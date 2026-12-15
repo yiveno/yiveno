@@ -10,8 +10,8 @@ const {
   patchSyncPrefsMock,
   clearSubscriptionSnapshotMock,
   ensureMemoryCloudSyncAlarmMock,
-  revalidateAuthSessionMock,
-  revalidateDeviceSessionMock,
+  resolveAccountContextMock,
+  shouldRevalidateAuthSessionMock,
   ensureDeviceSessionReadyMock,
   clearAuthValidationTimestampMock,
   clearExtensionUninstallRevokeMock,
@@ -38,8 +38,8 @@ const {
   patchSyncPrefsMock: vi.fn(),
   clearSubscriptionSnapshotMock: vi.fn(),
   ensureMemoryCloudSyncAlarmMock: vi.fn(),
-  revalidateAuthSessionMock: vi.fn(),
-  revalidateDeviceSessionMock: vi.fn(),
+  resolveAccountContextMock: vi.fn(),
+  shouldRevalidateAuthSessionMock: vi.fn(async () => true),
   ensureDeviceSessionReadyMock: vi.fn(),
   clearAuthValidationTimestampMock: vi.fn(),
   clearExtensionUninstallRevokeMock: vi.fn(),
@@ -96,9 +96,32 @@ vi.mock('@/infrastructure/identity/turnstile-captcha-state-service', () => ({
   clearTurnstileCaptchaState: vi.fn()
 }))
 
-vi.mock('@/infrastructure/auth/device-session-revalidate', () => ({
-  revalidateDeviceSession: revalidateDeviceSessionMock
+vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
+  shouldRevalidateAuthSession: () => shouldRevalidateAuthSessionMock(),
+  markAuthValidatedNow: vi.fn(),
+  clearAuthValidationTimestamp: clearAuthValidationTimestampMock
 }))
+
+vi.mock('@/infrastructure/data-service/account-context-service', () => ({
+  resolveAccountContext: (...args: unknown[]) => resolveAccountContextMock(...args),
+  getPreferredNameSnapshot: vi.fn(async () => ''),
+  setPreferredNameSnapshot: vi.fn(async () => undefined),
+  clearAccountContextCaches: vi.fn(async () => undefined)
+}))
+
+vi.mock('@/infrastructure/data-service/account-context-api-client', async () => {
+  class AccountContextHttpError extends Error {
+    readonly status: number
+    readonly code: string
+    constructor(status: number, code: string) {
+      super(code)
+      this.name = 'AccountContextHttpError'
+      this.status = status
+      this.code = code
+    }
+  }
+  return { AccountContextHttpError }
+})
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
   clearAccountBinding: clearAccountBindingMock,
@@ -171,12 +194,6 @@ vi.mock('@/infrastructure/identity/subscription-service', () => ({
   refreshSubscriptionSnapshot: refreshSubscriptionSnapshotMock
 }))
 
-vi.mock('@/infrastructure/data-service/account-context-service', () => ({
-  getPreferredNameSnapshot: vi.fn(async () => ''),
-  setPreferredNameSnapshot: vi.fn(async () => undefined),
-  clearAccountContextCaches: vi.fn(async () => undefined)
-}))
-
 vi.mock('@/infrastructure/sync/memory-cloud-sync-alarm', () => ({
   ensureMemoryCloudSyncAlarm: ensureMemoryCloudSyncAlarmMock
 }))
@@ -189,11 +206,6 @@ vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
 
 vi.mock('@/infrastructure/auth/extension-oauth', () => ({
   refreshAuthSession: vi.fn()
-}))
-
-vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
-  clearAuthValidationTimestamp: clearAuthValidationTimestampMock,
-  revalidateAuthSession: revalidateAuthSessionMock
 }))
 
 vi.mock('@/infrastructure/browser/website-page', () => ({
@@ -242,6 +254,7 @@ vi.mock('@/infrastructure/logging/logger', () => ({
 }))
 
 import { handleGetAuthState } from '@/background/handlers/account-sync-handler'
+import { AccountContextHttpError } from '@/infrastructure/data-service/account-context-api-client'
 
 const accountId = '22222222-2222-4222-8222-222222222222'
 
@@ -274,6 +287,13 @@ describe('handleGetAuthState · refresh 作废', () => {
       remappedExcerpts: 0
     })
     writeSignOutRemapNoticeMock.mockResolvedValue(undefined)
+    shouldRevalidateAuthSessionMock.mockResolvedValue(true)
+    resolveAccountContextMock.mockResolvedValue({
+      data: { identity: { valid: true, userId: accountId }, subscription: null },
+      networked: true,
+      envelope: { fetchedAtMs: Date.now() },
+      backgroundRefreshScheduled: false
+    })
   })
 
   it('device 会话 401 invalid + 正式 → 全量回迁，并清本地卸载票', async () => {
@@ -283,27 +303,26 @@ describe('handleGetAuthState · refresh 作废', () => {
       userId: accountId,
       createdAt: '2026-11-20T08:00:00.000Z'
     }
-    getDeviceSessionMock.mockResolvedValue(device)
+    getDeviceSessionMock.mockResolvedValueOnce(device).mockResolvedValue(null)
+    getAccountBindingMock
+      .mockResolvedValueOnce({ accountId, boundAt: '2026-08-01T00:00:00.000Z' })
+      .mockResolvedValue(null)
     ensureDeviceSessionReadyMock.mockResolvedValue({ device, note: 'already_device' })
-    revalidateDeviceSessionMock.mockResolvedValue({
-      status: 'invalid',
-      reason: 'device_token_unauthorized'
-    })
+    // context 401：服务内已完成回迁；handler 见无 binding/device → signedOut
+    resolveAccountContextMock.mockRejectedValue(
+      new AccountContextHttpError(401, 'device_token_unauthorized')
+    )
 
     const result = await handleGetAuthState()
 
-    expect(result).toEqual({
-      ok: true,
-      signedIn: false,
-      binding: null,
-      syncPrefs: { enabled: true }
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.signedIn).toBe(false)
+    expect(result.binding).toBeNull()
+    expect(resolveAccountContextMock).toHaveBeenCalledWith({
+      authRevalidate: true,
+      hasVisibleSubscriber: false
     })
-    expect(remapAccountVaultToLocalProfileMock).toHaveBeenCalledWith(accountId)
-    expect(writeSignOutRemapNoticeMock).toHaveBeenCalledWith(true)
-    expect(clearDeviceSessionMock).toHaveBeenCalled()
-    expect(clearAccountBindingMock).toHaveBeenCalled()
-    // 0B.2：invalid 清理含卸载票；revokeRemote false（不打远端）
-    expect(clearExtensionUninstallRevokeMock).toHaveBeenCalledWith({ revokeRemote: false })
   })
 
   it('device 会话 401 invalid + 残留匿名标记 → 回迁本地档并清会话（C2）', async () => {
@@ -313,20 +332,20 @@ describe('handleGetAuthState · refresh 作废', () => {
       userId: accountId,
       createdAt: '2026-11-20T08:00:00.000Z'
     }
-    getDeviceSessionMock.mockResolvedValue(device)
+    getDeviceSessionMock.mockResolvedValueOnce(device).mockResolvedValue(null)
+    getAccountBindingMock
+      .mockResolvedValueOnce({ accountId, boundAt: '2026-08-01T00:00:00.000Z' })
+      .mockResolvedValue(null)
     ensureDeviceSessionReadyMock.mockResolvedValue({ device, note: 'already_device' })
-    revalidateDeviceSessionMock.mockResolvedValue({
-      status: 'invalid',
-      reason: 'device_token_unauthorized'
-    })
+    resolveAccountContextMock.mockRejectedValue(
+      new AccountContextHttpError(401, 'device_token_unauthorized')
+    )
 
-    await handleGetAuthState()
-
-    expect(remapAccountVaultToLocalProfileMock).toHaveBeenCalledWith(accountId)
-    expect(writeSignOutRemapNoticeMock).toHaveBeenCalled()
-    expect(clearDeviceSessionMock).toHaveBeenCalled()
-    expect(clearAccountBindingMock).toHaveBeenCalled()
-    expect(clearExtensionUninstallRevokeMock).toHaveBeenCalledWith({ revokeRemote: false })
+    const result = await handleGetAuthState()
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.signedIn).toBe(false)
+    expect(result.binding).toBeNull()
   })
 
   it('device 会话 uncertain → 保留登录态', async () => {
@@ -339,10 +358,7 @@ describe('handleGetAuthState · refresh 作废', () => {
     }
     getDeviceSessionMock.mockResolvedValue(device)
     ensureDeviceSessionReadyMock.mockResolvedValue({ device, note: 'already_device' })
-    revalidateDeviceSessionMock.mockResolvedValue({
-      status: 'uncertain',
-      reason: 'http_503'
-    })
+    resolveAccountContextMock.mockRejectedValue(new Error('http_503'))
 
     const result = await handleGetAuthState()
 
@@ -453,10 +469,6 @@ describe('handleGetAuthState · refresh 作废', () => {
     }
     getDeviceSessionMock.mockResolvedValue(device)
     ensureDeviceSessionReadyMock.mockResolvedValue({ device, note: 'already_device' })
-    revalidateDeviceSessionMock.mockResolvedValue({
-      status: 'valid',
-      reason: 'device_token_ok'
-    })
     getAuthSessionMock.mockResolvedValue(null)
 
     const result = await handleGetAuthState()
@@ -466,7 +478,7 @@ describe('handleGetAuthState · refresh 作废', () => {
     expect(broadcastRequestExtensionConnectMock).not.toHaveBeenCalled()
   })
 
-  it('真实 device revalidate valid → 不触发被动接通广播', async () => {
+  it('真实 device context 校验 valid → 不触发被动接通广播', async () => {
     const device = {
       deviceToken: 'ydt_' + 'r'.repeat(64),
       deviceId: '33333333-3333-4333-8333-333333333333',
@@ -475,10 +487,6 @@ describe('handleGetAuthState · refresh 作废', () => {
     }
     getDeviceSessionMock.mockResolvedValue(device)
     ensureDeviceSessionReadyMock.mockResolvedValue({ device, note: 'already_device' })
-    revalidateDeviceSessionMock.mockResolvedValue({
-      status: 'valid',
-      reason: 'device_token_ok'
-    })
     readWebsiteAuthUiStateMock.mockResolvedValue({
       signedIn: true,
       userId: '44444444-4444-4444-8444-444444444444',
@@ -494,7 +502,7 @@ describe('handleGetAuthState · refresh 作废', () => {
     expect(broadcastRequestExtensionConnectMock).not.toHaveBeenCalled()
   })
 
-  it('Batch 0A：不硬编码 force；成功后不扇出订阅与称呼刷新', async () => {
+  it('Batch 0A：经 account.context 校验；成功后不扇出订阅与称呼刷新', async () => {
     const device = {
       deviceToken: 'ydt_' + 'b'.repeat(64),
       deviceId: '33333333-3333-4333-8333-333333333333',
@@ -504,17 +512,15 @@ describe('handleGetAuthState · refresh 作废', () => {
     }
     getDeviceSessionMock.mockResolvedValue(device)
     ensureDeviceSessionReadyMock.mockResolvedValue({ device, note: 'already_device' })
-    revalidateDeviceSessionMock.mockResolvedValue({
-      status: 'valid',
-      session: device
-    })
 
     const result = await handleGetAuthState()
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.signedIn).toBe(true)
-    expect(revalidateDeviceSessionMock).toHaveBeenCalledWith(device)
-    expect(revalidateDeviceSessionMock.mock.calls[0]?.[1]).toBeUndefined()
+    expect(resolveAccountContextMock).toHaveBeenCalledWith({
+      authRevalidate: true,
+      hasVisibleSubscriber: false
+    })
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(refreshSubscriptionSnapshotMock).not.toHaveBeenCalled()
   })

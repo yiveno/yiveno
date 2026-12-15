@@ -1,7 +1,8 @@
 /**
  * SW 单一资源协调核：single-flight + SWR 双继电器。
- * 同 epoch / 资源 / scope / 参数并发只允许一个在途；force 置 forceRequested 不被软窗短路；
- * epoch 变化作废旧 inflight 且不返还旧结果。
+ * inflight 按 paramKey 隔离；同 epoch / 资源 / scope / 参数并发只允许一个在途；
+ * force join 透传 forceReason；epoch 变化全清且不返还旧结果；
+ * markStale 无订阅者时置脏，下次 get 忽略 fresh 窗。
  */
 
 import { classifyCacheEnvelope, type CacheEnvelope } from '@/core/data-service/cache-envelope'
@@ -18,6 +19,8 @@ import { logger } from '@/infrastructure/logging/logger'
 export type CoordinatorFetchParams = {
   /** 可选查询参数指纹（如 reconcile） */
   reconcile?: boolean
+  /** AUTH 路径：网络不确定不回落旧信封 */
+  authRevalidate?: boolean
 }
 
 export type CoordinatorGetOptions = {
@@ -40,6 +43,8 @@ export type CoordinatorGetResult<T> = {
 type InflightState<T> = {
   promise: Promise<CoordinatorGetResult<T>>
   forceRequested: boolean
+  /** force join 时保存并透传给 fetchRemote */
+  forceReason: ForceFreshReason | null
   epoch: number
   paramKey: string
 }
@@ -54,15 +59,22 @@ type Fetcher<T> = (input: {
 type Reader<T> = () => Promise<CacheEnvelope<T> | null>
 
 function paramKeyOf(params?: CoordinatorFetchParams): string {
-  return params?.reconcile ? 'reconcile=1' : 'reconcile=0'
+  const parts = [
+    params?.reconcile ? 'reconcile=1' : 'reconcile=0',
+    params?.authRevalidate ? 'auth=1' : 'auth=0'
+  ]
+  return parts.join('&')
 }
 
 /**
- * 每资源一个协调器实例（本批 account.context 用）。
+ * 每资源一个协调器实例。
  */
 export class ResourceCoordinator<T> {
-  private inflight: InflightState<T> | null = null
+  /** 按 paramKey 隔离在途；epoch bump 全清 */
+  private inflightByParam = new Map<string, InflightState<T>>()
   private staleDiscardRecovering = false
+  /** markStale 无订阅者时置脏；下次 get 忽略 fresh 窗 */
+  private explicitlyStale = false
   private readonly resourceKey: DataResourceKey
   private readonly readLocal: Reader<T>
   private readonly fetchRemote: Fetcher<T>
@@ -82,14 +94,16 @@ export class ResourceCoordinator<T> {
     this.fetchRemote = input.fetchRemote
     this.scopeKeyResolver = input.scopeKeyResolver
     onSessionEpochBump(() => {
-      this.inflight = null
+      this.inflightByParam.clear()
+      this.explicitlyStale = false
     })
   }
 
-  /** 测试用：清空在途。 */
+  /** 测试用：清空在途与脏位。 */
   resetInflightForTests(): void {
-    this.inflight = null
+    this.inflightByParam.clear()
     this.staleDiscardRecovering = false
+    this.explicitlyStale = false
   }
 
   async get(options?: CoordinatorGetOptions): Promise<CoordinatorGetResult<T>> {
@@ -110,18 +124,24 @@ export class ResourceCoordinator<T> {
     const currentEpoch = getSessionEpoch()
     const pKey = paramKeyOf(options?.params)
 
-    if (this.inflight) {
-      if (this.inflight.epoch === currentEpoch && this.inflight.paramKey === pKey) {
+    const existingInflight = this.inflightByParam.get(pKey)
+    if (existingInflight) {
+      if (existingInflight.epoch === currentEpoch) {
         if (options?.force) {
-          this.inflight.forceRequested = true
+          existingInflight.forceRequested = true
+          // force join：保存并透传最新 forceReason
+          if (options.forceReason && isForceFreshReason(options.forceReason)) {
+            existingInflight.forceReason = options.forceReason
+          }
         }
-        return this.inflight.promise
+        return existingInflight.promise
       }
-      this.inflight = null
+      this.inflightByParam.delete(pKey)
     }
 
     const state: InflightState<T> = {
       forceRequested: Boolean(options?.force),
+      forceReason: options?.force ? (options.forceReason ?? null) : null,
       epoch: currentEpoch,
       paramKey: pKey,
       promise: null as unknown as Promise<CoordinatorGetResult<T>>
@@ -133,29 +153,34 @@ export class ResourceCoordinator<T> {
         const scopeKey = await this.scopeKeyResolver()
         // await 后复检：并发 force 可能已置位 → 不得软窗短路
         if (!state.forceRequested && existing && getSessionEpoch() === state.epoch) {
-          const freshness = classifyCacheEnvelope(existing, {
-            resourceKey: this.resourceKey,
-            scopeKey,
-            apiEnv: getDataServiceApiEnv(),
-            schemaVersion: entry.schemaVersion
-          })
-          if (freshness === 'fresh' && !state.forceRequested) {
-            return {
-              envelope: existing,
-              networked: false,
-              backgroundRefreshScheduled: false
+          // 显式脏位：忽略 fresh 窗，走网络刷新
+          if (this.explicitlyStale) {
+            this.explicitlyStale = false
+          } else {
+            const freshness = classifyCacheEnvelope(existing, {
+              resourceKey: this.resourceKey,
+              scopeKey,
+              apiEnv: getDataServiceApiEnv(),
+              schemaVersion: entry.schemaVersion
+            })
+            if (freshness === 'fresh' && !state.forceRequested) {
+              return {
+                envelope: existing,
+                networked: false,
+                backgroundRefreshScheduled: false
+              }
             }
-          }
-          if (freshness === 'stale_ok' && !state.forceRequested) {
-            // SWR：先返回快照；inflight 清空后再后台刷新，避免 join 到本轮软结果
-            const shouldBg = options?.hasVisibleSubscriber !== false
-            if (shouldBg) {
-              this.scheduleBackgroundRefresh(state.epoch, options?.params)
-            }
-            return {
-              envelope: existing,
-              networked: false,
-              backgroundRefreshScheduled: shouldBg
+            if (freshness === 'stale_ok' && !state.forceRequested) {
+              // SWR：先返回快照；inflight 清空后再后台刷新，避免 join 到本轮软结果
+              const shouldBg = options?.hasVisibleSubscriber !== false
+              if (shouldBg) {
+                this.scheduleBackgroundRefresh(state.epoch, options?.params)
+              }
+              return {
+                envelope: existing,
+                networked: false,
+                backgroundRefreshScheduled: shouldBg
+              }
             }
           }
         }
@@ -164,41 +189,45 @@ export class ResourceCoordinator<T> {
         }
       }
 
+      // 让出微任务：同 tick 的 force join 可先写入 forceReason / forceRequested
+      await Promise.resolve()
       const envelope = await this.fetchRemote({
         force: state.forceRequested,
-        forceReason: options?.forceReason ?? null,
+        forceReason: state.forceReason,
         params: options?.params ?? {},
         epochAtStart: state.epoch
       })
       if (getSessionEpoch() !== state.epoch) {
         throw new Error('session_generation_invalidated')
       }
+      this.explicitlyStale = false
       return {
         envelope,
         networked: true,
         backgroundRefreshScheduled: false
       }
     })().finally(() => {
-      if (this.inflight === state) {
-        this.inflight = null
+      if (this.inflightByParam.get(pKey) === state) {
+        this.inflightByParam.delete(pKey)
       }
     })
 
     state.promise = run
-    this.inflight = state
+    this.inflightByParam.set(pKey, state)
     return run
   }
 
   /**
-   * 事件失效默认 markStale：有活跃可见订阅者才后台刷新。
-   * 本批不单独持久 markStale 位——下次 get 见过期窗即刷新。
+   * 事件失效默认 markStale：有活跃可见订阅者才后台刷新；
+   * 无订阅者时置脏，下次 get 忽略 fresh 窗。
    */
   markStaleAndMaybeRefresh(input?: {
     hasVisibleSubscriber?: boolean
     params?: CoordinatorFetchParams
   }): void {
     if (input?.hasVisibleSubscriber === false) {
-      logger.info('DataService', 'markStale 无可见订阅者，仅等下次读', {
+      this.explicitlyStale = true
+      logger.info('DataService', 'markStale 无可见订阅者，置脏等下次读', {
         resourceKey: this.resourceKey
       })
       return

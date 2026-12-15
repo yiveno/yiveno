@@ -59,14 +59,33 @@ vi.mock('@/infrastructure/storage/chrome-storage-local', () => ({
 }))
 
 vi.mock('@/infrastructure/identity/subscription-service', () => ({
-  enforceSyncRequiresPro: vi.fn(async () => undefined)
+  enforceSyncRequiresPro: vi.fn(async () => undefined),
+  notifySubscriptionChanged: vi.fn()
+}))
+
+vi.mock('@/infrastructure/auth/device-invalid-remap', () => ({
+  enqueueDeviceInvalidRemap: vi.fn(async () => ({ aborted: false, flushOk: true, detail: 'ok' }))
+}))
+
+vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
+  markAuthValidatedNow: vi.fn(async () => undefined),
+  shouldRevalidateAuthSession: vi.fn(async () => true)
+}))
+
+vi.mock('@/infrastructure/storage/chrome-storage-session', () => ({
+  readChromeStorageSession: vi.fn(async () => null),
+  writeChromeStorageSession: vi.fn(async () => undefined),
+  removeChromeStorageSession: vi.fn(async () => undefined)
 }))
 
 import { bumpSessionEpoch, resetSessionEpochForTests } from '@/core/identity/session-epoch'
 import { makeCacheEnvelope } from '@/core/data-service/cache-envelope'
 import type { AccountContextData } from '@/core/data-service/account-context'
+import { SUBSCRIPTION_SNAPSHOT_STORAGE_KEY } from '@/core/identity/subscription-snapshot'
 import {
+  migrateLegacyAccountSnapshotsOnce,
   resetAccountContextCoordinatorForTests,
+  resetLegacyAccountSnapshotMigrationForTests,
   resolveAccountContext
 } from '@/infrastructure/data-service/account-context-service'
 import { AccountContextHttpError } from '@/infrastructure/data-service/account-context-api-client'
@@ -277,5 +296,106 @@ describe('account-context-service', () => {
     await expect(resolveAccountContext({ force: true })).rejects.toThrow(
       /invalid_force_fresh_reason/
     )
+  })
+
+  it('无 legacySub 迁移不产生 fresh 信封', async () => {
+    resetLegacyAccountSnapshotMigrationForTests()
+    storage.clear()
+    getDeviceSessionMock.mockResolvedValue({
+      deviceToken: 'ydt_' + 'a'.repeat(64),
+      deviceId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      userId: accountId,
+      createdAt: '2026-01-01T00:00:00.000Z'
+      // 无 preferredName 属性
+    })
+    await migrateLegacyAccountSnapshotsOnce()
+    expect(storage.get('yiveno.data.account.context')).toBeUndefined()
+
+    fetchAccountContextMock.mockResolvedValue(okContext())
+    const resolved = await resolveAccountContext()
+    expect(resolved.networked).toBe(true)
+    expect(fetchAccountContextMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('假空串称呼不占位：无 preferredName 属性不写称呼信封', async () => {
+    resetLegacyAccountSnapshotMigrationForTests()
+    storage.clear()
+    getDeviceSessionMock.mockResolvedValue({
+      deviceToken: 'ydt_' + 'a'.repeat(64),
+      deviceId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      userId: accountId,
+      createdAt: '2026-01-01T00:00:00.000Z'
+    })
+    await migrateLegacyAccountSnapshotsOnce()
+    expect(storage.get('yiveno.data.account.preferred_name')).toBeUndefined()
+    expect(setDeviceSessionMock).not.toHaveBeenCalled()
+  })
+
+  it('字段失败保留旧 Pro 且订阅 fetchedAt 不变', async () => {
+    const oldFetchedAt = Date.now() - 60_000
+    fetchAccountContextMock.mockResolvedValueOnce(okContext())
+    await resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
+    const subEnv = storage.get('yiveno.data.account.subscription') as { fetchedAtMs: number }
+    const compat = storage.get(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY) as { fetchedAt: string }
+    // 拨到已知 fetchedAt
+    subEnv.fetchedAtMs = oldFetchedAt
+    storage.set('yiveno.data.account.subscription', subEnv)
+    storage.set(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY, {
+      ...compat,
+      fetchedAt: new Date(oldFetchedAt).toISOString()
+    })
+
+    fetchAccountContextMock.mockResolvedValueOnce(
+      okContext({
+        subscription: null,
+        subscriptionError: 'subscription_status_failed'
+      })
+    )
+    await resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
+    const afterSub = storage.get('yiveno.data.account.subscription') as { fetchedAtMs: number }
+    const afterCompat = storage.get(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY) as { fetchedAt: string }
+    expect(afterSub.fetchedAtMs).toBe(oldFetchedAt)
+    expect(Date.parse(afterCompat.fetchedAt)).toBe(oldFetchedAt)
+  })
+
+  it('403 后旧 Pro 不复活', async () => {
+    fetchAccountContextMock.mockResolvedValueOnce(okContext())
+    await resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
+    expect(
+      (storage.get('yiveno.data.account.context') as { data: AccountContextData }).data.subscription
+        ?.isPro
+    ).toBe(true)
+
+    fetchAccountContextMock.mockRejectedValueOnce(
+      new AccountContextHttpError(403, 'subscription_forbidden')
+    )
+    const resolved = await resolveAccountContext({
+      force: true,
+      forceReason: 'user_explicit_retry'
+    })
+    expect(resolved.data.subscription).toBeNull()
+    expect(resolved.data.subscriptionError).toBe('subscription_forbidden')
+    expect(storage.get(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY)).toBeUndefined()
+    expect(storage.get('yiveno.data.account.subscription')).toBeUndefined()
+  })
+
+  it('异 scope 信封不合并返还', async () => {
+    storage.set(
+      'yiveno.data.account.context',
+      makeCacheEnvelope({
+        resourceKey: 'account.context',
+        scopeKey: 'other-account',
+        apiEnv: 'http://localhost:8787',
+        fetchedAtMs: Date.now(),
+        data: okContext()
+      })
+    )
+    fetchAccountContextMock.mockResolvedValue(okContext({ preferredName: '新' }))
+    const resolved = await resolveAccountContext({
+      force: true,
+      forceReason: 'user_explicit_retry'
+    })
+    expect(resolved.data.preferredName).toBe('新')
+    expect(fetchAccountContextMock).toHaveBeenCalled()
   })
 })

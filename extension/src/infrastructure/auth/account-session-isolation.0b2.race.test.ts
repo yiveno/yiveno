@@ -29,7 +29,8 @@ const {
   clearExtensionUninstallRevokeMock,
   writeSignOutRemapNoticeMock,
   flushAccountExcerptsToCloudMock,
-  revalidateDeviceSessionMock,
+  resolveAccountContextMock,
+  shouldRevalidateAuthSessionMock,
   writePortraitClusterCacheMock,
   writePortraitNarrativeCacheMock,
   writeChromeStorageLocalMock,
@@ -69,7 +70,8 @@ const {
   clearExtensionUninstallRevokeMock: vi.fn(),
   writeSignOutRemapNoticeMock: vi.fn(),
   flushAccountExcerptsToCloudMock: vi.fn(),
-  revalidateDeviceSessionMock: vi.fn(),
+  resolveAccountContextMock: vi.fn(),
+  shouldRevalidateAuthSessionMock: vi.fn(async () => true),
   writePortraitClusterCacheMock: vi.fn(),
   writePortraitNarrativeCacheMock: vi.fn(),
   writeChromeStorageLocalMock: vi.fn(),
@@ -226,7 +228,6 @@ vi.mock('@/infrastructure/storage/sign-out-remap-notice-storage', () => ({
 }))
 
 vi.mock('@/infrastructure/auth/device-session-revalidate', () => ({
-  revalidateDeviceSession: revalidateDeviceSessionMock,
   probeDeviceSessionAlive: vi.fn(async () => ({ kind: 'alive' as const, reason: 'ok' })),
   getExtensionApiBaseUrl: () => 'http://localhost:8787'
 }))
@@ -240,9 +241,30 @@ vi.mock('@/infrastructure/auth/clear-legacy-auth-session', () => ({
 }))
 
 vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
+  shouldRevalidateAuthSession: () => shouldRevalidateAuthSessionMock(),
   markAuthValidatedNow: vi.fn(async () => undefined),
   clearAuthValidationTimestamp: vi.fn(async () => undefined)
 }))
+
+vi.mock('@/infrastructure/data-service/account-context-service', () => ({
+  resolveAccountContext: (...args: unknown[]) => resolveAccountContextMock(...args),
+  getPreferredNameSnapshot: vi.fn(async () => ''),
+  clearAccountContextCaches: vi.fn()
+}))
+
+vi.mock('@/infrastructure/data-service/account-context-api-client', () => {
+  class AccountContextHttpError extends Error {
+    readonly status: number
+    readonly code: string
+    constructor(status: number, code: string) {
+      super(code)
+      this.name = 'AccountContextHttpError'
+      this.status = status
+      this.code = code
+    }
+  }
+  return { AccountContextHttpError }
+})
 
 vi.mock('@/infrastructure/identity/residual-provenance-service', () => ({
   recordResidualProvenance: vi.fn(async () => undefined)
@@ -571,40 +593,63 @@ describe('0B.2 账号隔离竞态', () => {
       createdAt: '2026-01-01T00:00:00.000Z'
     }
 
-    it('revalidate 期间同账号重连（token 已换）→ 放弃清理', async () => {
-      getDeviceSessionMock.mockResolvedValueOnce(device).mockResolvedValue({
+    it('回迁期间同账号重连（token 已换）→ 放弃清理', async () => {
+      const { enqueueDeviceInvalidRemap } =
+        await import('@/infrastructure/auth/device-invalid-remap')
+      // 入队后复核：getDeviceSession 返回新 token → 放弃
+      getDeviceSessionMock.mockResolvedValue({
         ...device,
         deviceToken: 'ydt_' + 'c'.repeat(64)
       })
-      getSyncPrefsMock.mockResolvedValue({ enabled: false })
-      revalidateDeviceSessionMock.mockResolvedValue({
-        status: 'invalid',
-        reason: 'revoked'
+      getAccountBindingMock.mockResolvedValue({
+        accountId,
+        boundAt: '2026-01-01T00:00:00.000Z'
       })
 
-      const result = await handleGetAuthState()
-      expect(result.ok).toBe(true)
+      const cleanup = await enqueueDeviceInvalidRemap({
+        deviceSession: device,
+        accountId,
+        reason: 'revoked'
+      })
+      expect(cleanup.aborted).toBe(true)
       expect(flushAccountExcerptsToCloudMock).not.toHaveBeenCalled()
       expect(clearDeviceSessionMock).not.toHaveBeenCalled()
       expect(clearExtensionUninstallRevokeMock).not.toHaveBeenCalled()
     })
 
-    it('正常 invalid → flush 后 bump、清卸载票、清会话', async () => {
+    it('正常 invalid → flush 后 bump、清卸载票、清会话；GET_AUTH_STATE 见已清会话', async () => {
+      const { enqueueDeviceInvalidRemap } =
+        await import('@/infrastructure/auth/device-invalid-remap')
+      const { AccountContextHttpError } =
+        await import('@/infrastructure/data-service/account-context-api-client')
       const epochBefore = getSessionEpoch()
       getDeviceSessionMock.mockResolvedValue(device)
+      getAccountBindingMock.mockResolvedValue({
+        accountId,
+        boundAt: '2026-01-01T00:00:00.000Z'
+      })
       getSyncPrefsMock.mockResolvedValue({ enabled: false })
-      revalidateDeviceSessionMock.mockResolvedValue({
-        status: 'invalid',
+
+      const cleanup = await enqueueDeviceInvalidRemap({
+        deviceSession: device,
+        accountId,
         reason: 'revoked'
       })
-
-      const result = await handleGetAuthState()
-      expect(result.ok && result.signedIn === false).toBe(true)
+      expect(cleanup.aborted).toBe(false)
       expect(flushAccountExcerptsToCloudMock).toHaveBeenCalledWith(accountId)
       expect(getSessionEpoch()).toBe(epochBefore + 1)
       expect(clearExtensionUninstallRevokeMock).toHaveBeenCalledWith({ revokeRemote: false })
       expect(clearDeviceSessionMock).toHaveBeenCalled()
       expect(clearAllAccountScopedCachesMock).toHaveBeenCalledWith('device_invalid')
+
+      // handler：context 401 后会话已清 → signedOut
+      getDeviceSessionMock.mockResolvedValueOnce(device).mockResolvedValue(null)
+      getAccountBindingMock
+        .mockResolvedValueOnce({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
+        .mockResolvedValue(null)
+      resolveAccountContextMock.mockRejectedValue(new AccountContextHttpError(401, 'revoked'))
+      const result = await handleGetAuthState()
+      expect(result.ok && result.signedIn === false).toBe(true)
     })
   })
 

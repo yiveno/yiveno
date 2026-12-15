@@ -20,7 +20,10 @@ import { clearEmbedCache } from '@/infrastructure/ai/embed-api-client'
 import { clearEmbedQuotaBreaker } from '@/infrastructure/ai/embed-quota-circuit-breaker'
 import { clearEmbedTransientBreaker } from '@/infrastructure/ai/embed-transient-circuit-breaker'
 import { clearSubscriptionSnapshot } from '@/infrastructure/identity/subscription-service'
-import { clearAccountContextCaches } from '@/infrastructure/data-service/account-context-service'
+import {
+  clearAccountContextBackoff,
+  clearAccountContextCaches
+} from '@/infrastructure/data-service/account-context-service'
 import { resetSyncPrefsToDefault } from '@/infrastructure/identity/sync-prefs-service'
 import { clearPortraitClusterCache } from '@/infrastructure/storage/portrait-cluster-cache-storage'
 import { clearPortraitNarrativeCache } from '@/infrastructure/storage/portrait-narrative-cache-storage'
@@ -75,6 +78,11 @@ export const ACCOUNT_SCOPED_CACHE_CLEARERS: readonly AccountScopedCacheClearer[]
     id: 'hostedQuotaBackoff',
     storageKeys: ['yiveno:hosted_quota_backoff'],
     clear: () => clearHostedQuotaBackoff()
+  },
+  {
+    id: 'accountContextBackoff',
+    storageKeys: ['yiveno:account_context_backoff'],
+    clear: () => clearAccountContextBackoff()
   },
   {
     id: 'llmParseCache',

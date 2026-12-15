@@ -5,10 +5,7 @@
 
 import { z } from 'zod'
 
-import {
-  clearAccountVaultOnSignOut,
-  remapAccountVaultToLocalProfile
-} from '@/application/identity/clear-account-vault-on-sign-out'
+import { clearAccountVaultOnSignOut } from '@/application/identity/clear-account-vault-on-sign-out'
 import { remapLocalProfileToAccountIfNoPendingExcerpts } from '@/application/identity/login-migration'
 import { summarizeOrphanOwnerBuckets } from '@/application/identity/orphan-owner-buckets'
 import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-data'
@@ -38,14 +35,15 @@ import type {
 import { readBrowserOnline } from '@/infrastructure/browser/browser-online'
 import { putMcpReadOnlyRemote } from '@/infrastructure/mcp/mcp-api-client'
 import { bumpSessionEpoch, onSessionEpochBump } from '@/core/identity/session-epoch'
-import { clearAllAccountScopedCaches } from '@/infrastructure/auth/account-scoped-cache-registry'
 import {
   captureAccountSessionContext,
   shouldDiscardStaleEpochWrite,
   shouldDiscardStaleSessionWrite
 } from '@/infrastructure/auth/session-epoch-guard'
-import { revalidateDeviceSession } from '@/infrastructure/auth/device-session-revalidate'
+import { shouldRevalidateAuthSession } from '@/infrastructure/auth/auth-validation-timestamp'
 import { ensureDeviceSessionReady } from '@/infrastructure/auth/ensure-device-session-ready'
+import { resolveAccountContext } from '@/infrastructure/data-service/account-context-service'
+import { AccountContextHttpError } from '@/infrastructure/data-service/account-context-api-client'
 import {
   clearTurnstileCaptchaRetryNeeded,
   isTurnstileCaptchaRetryNeeded
@@ -53,15 +51,10 @@ import {
 import { getTurnstileCaptchaState } from '@/infrastructure/identity/turnstile-captcha-state-service'
 import { TURNSTILE_CAPTCHA_BACKGROUND_COOLDOWN_MS } from '@/core/identity/turnstile-captcha-state'
 import { probeWebsiteSignedIn } from '@/infrastructure/auth/website-auth-probe'
-import { writeSignOutRemapNotice } from '@/infrastructure/storage/sign-out-remap-notice-storage'
 import { fetchAccountPreferredName } from '@/infrastructure/identity/account-profile-api-client'
-import {
-  clearDeviceSession,
-  getDeviceSession
-} from '@/infrastructure/identity/device-session-service'
+import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
 import { getTrialTokenSession } from '@/infrastructure/identity/trial-token-session-service'
 import {
-  clearAccountBinding,
   getAccountBinding,
   getOrCreateLocalProfile
 } from '@/infrastructure/identity/local-profile-service'
@@ -115,7 +108,6 @@ import {
   requireAccessToken
 } from '@/background/handlers/account-sync-shared'
 import { enqueueAccountSessionMutation } from '@/infrastructure/auth/account-session-mutation-queue'
-import { clearExtensionUninstallRevoke } from '@/infrastructure/auth/extension-uninstall-url'
 
 /**
  * SET_SYNC_ENABLED 与增量共用串行队列（mutex / promise chain）。
@@ -670,8 +662,8 @@ async function handleAuthSignOutUnlocked(
 }
 
 /**
- * GET_AUTH_STATE — ensure device 会话 → revalidate device。
- * 批 D：无 legacy Supabase 会话路径。
+ * GET_AUTH_STATE — ensure device 会话 → 经 account.context 校验（共用 single-flight）。
+ * 节流与 uncertain 语义不变；过期刷新不再 subscription + context 双发。
  */
 export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
   const startedAt = flowStart('Auth', 'GET_AUTH_STATE')
@@ -682,75 +674,55 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
       getSyncPrefs(),
       getDeviceSession()
     ])
-    /** 本次 revalidate 结果；无 binding/session 时不拉订阅。 */
+    /** 本次 revalidate 结果；无 binding/session 时不拉。 */
     let authRevalidateStatus: 'skipped' | 'valid' | 'invalid' | 'uncertain' | 'none' = 'none'
 
     if (binding && deviceSession) {
-      // 恢复 5 分钟 revalidate 节流；显式生命周期（登录/接通/退出/撤销）另走 force 路径
-      const revalidated = await revalidateDeviceSession(deviceSession)
-      authRevalidateStatus = revalidated.status
-      if (revalidated.status === 'invalid') {
-        // 与 handoff / 退出串行，避免清理与新会话交错
-        const cleanup = await enqueueAccountSessionMutation(async () => {
-          // revalidate 返回后重读：同账号重连或换号已替换 token 则放弃清理
-          const latestDevice = await getDeviceSession()
-          if (
-            !latestDevice ||
-            latestDevice.deviceToken !== deviceSession.deviceToken ||
-            latestDevice.userId !== deviceSession.userId
-          ) {
-            logger.info('Auth', 'device invalid 清理放弃：会话已被替换', {
-              hadDevice: Boolean(latestDevice),
-              sameToken: latestDevice?.deviceToken === deviceSession.deviceToken
-            })
-            return { aborted: true as const }
-          }
-          const displacedAccountId = binding.accountId
-          let flushOk = false
-          try {
-            await flushAccountExcerptsToCloud(displacedAccountId)
-            flushOk = true
-          } catch (error) {
-            logger.warn('Auth', 'device invalid 退登前 flush 失败（仍全量回迁）', error)
-          }
-          // flush 后再 bump：flush 不依赖 epoch；bump 拦截 remap 起的在途写回
-          bumpSessionEpoch('device_invalid')
-          try {
-            await remapAccountVaultToLocalProfile(displacedAccountId)
-          } catch (error) {
-            logger.warn('Auth', 'device invalid 退登回迁账号桶失败', error)
-          }
-          try {
-            await writeSignOutRemapNotice(flushOk)
-          } catch (error) {
-            logger.warn('Auth', '写回迁提示失败', error)
-          }
-          try {
-            await clearExtensionUninstallRevoke({ revokeRemote: false })
-          } catch (error) {
-            logger.warn('Auth', 'device invalid 清卸载票失败', error)
-          }
-          await clearDeviceSession()
-          await clearAccountBinding()
-          await clearAllAccountScopedCaches('device_invalid')
-          await ensureMemoryCloudSyncAlarm(false)
-          return { aborted: false as const, flushOk, detail: revalidated.reason }
-        })
-        if (cleanup.aborted) {
-          // 会话已换新：继续走下方正常 signedIn 路径
-        } else {
-          flowOk('Auth', 'GET_AUTH_STATE', startedAt, {
-            signedIn: false,
-            reason: 'device_revalidate_invalid',
-            detail: cleanup.detail,
-            flushOk: cleanup.flushOk,
-            remappedVault: true
+      // 5 分钟节流；显式生命周期（登录/接通/退出/撤销）另走 force 路径
+      if (!(await shouldRevalidateAuthSession())) {
+        authRevalidateStatus = 'skipped'
+      } else {
+        try {
+          // 收编进 account.context：成功同步刷新 AUTH_LAST_VALIDATED_AT 与信封
+          await resolveAccountContext({
+            authRevalidate: true,
+            hasVisibleSubscriber: false
           })
-          return {
-            ok: true,
-            signedIn: false,
-            binding: null,
-            syncPrefs: await getSyncPrefs()
+          authRevalidateStatus = 'valid'
+        } catch (error) {
+          const isInvalid =
+            error instanceof AccountContextHttpError &&
+            (error.status === 401 ||
+              (error.status === 403 && error.code === 'anonymous_not_allowed'))
+          if (isInvalid) {
+            authRevalidateStatus = 'invalid'
+            // context 侧已 await 整包回迁；若会话仍在（被 handoff 替换）则继续 signedIn
+            const stillAfterInvalid = await getAccountBinding()
+            const deviceAfterInvalid = await getDeviceSession()
+            if (!stillAfterInvalid || !deviceAfterInvalid) {
+              flowOk('Auth', 'GET_AUTH_STATE', startedAt, {
+                signedIn: false,
+                reason: 'device_revalidate_invalid',
+                detail:
+                  error instanceof AccountContextHttpError
+                    ? error.code
+                    : 'device_token_unauthorized',
+                remappedVault: true
+              })
+              return {
+                ok: true,
+                signedIn: false,
+                binding: null,
+                syncPrefs: await getSyncPrefs()
+              }
+            }
+            // 会话已换新：继续走下方正常 signedIn 路径
+          } else {
+            // 网络不确定：不清登录态
+            authRevalidateStatus = 'uncertain'
+            logger.warn('Auth', 'GET_AUTH_STATE context 校验不确定，保留登录态', {
+              error: error instanceof Error ? error.message : String(error)
+            })
           }
         }
       }

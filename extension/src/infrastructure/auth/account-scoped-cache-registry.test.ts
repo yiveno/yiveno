@@ -5,6 +5,7 @@ const {
   clearAuthValidationTimestampMock,
   resetSyncPrefsToDefaultMock,
   clearHostedQuotaBackoffMock,
+  clearAccountContextBackoffMock,
   clearLlmParseCacheMock,
   clearEmbedQuotaBreakerMock,
   clearEmbedTransientBreakerMock,
@@ -27,6 +28,7 @@ const {
   clearAuthValidationTimestampMock: vi.fn(),
   resetSyncPrefsToDefaultMock: vi.fn(),
   clearHostedQuotaBackoffMock: vi.fn(),
+  clearAccountContextBackoffMock: vi.fn(),
   clearLlmParseCacheMock: vi.fn(),
   clearEmbedQuotaBreakerMock: vi.fn(),
   clearEmbedTransientBreakerMock: vi.fn(),
@@ -51,7 +53,8 @@ vi.mock('@/infrastructure/identity/subscription-service', () => ({
 }))
 
 vi.mock('@/infrastructure/data-service/account-context-service', () => ({
-  clearAccountContextCaches: clearAccountContextCachesMock
+  clearAccountContextCaches: clearAccountContextCachesMock,
+  clearAccountContextBackoff: clearAccountContextBackoffMock
 }))
 
 vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
@@ -158,6 +161,7 @@ describe('account-scoped-cache-registry', () => {
     clearAuthValidationTimestampMock.mockResolvedValue(undefined)
     resetSyncPrefsToDefaultMock.mockResolvedValue({ enabled: false })
     clearHostedQuotaBackoffMock.mockResolvedValue(undefined)
+    clearAccountContextBackoffMock.mockResolvedValue(undefined)
     clearPortraitClusterCacheMock.mockResolvedValue(undefined)
     clearPortraitNarrativeCacheMock.mockResolvedValue(undefined)
     clearGsClueSamplesCacheMock.mockResolvedValue(undefined)
@@ -176,6 +180,7 @@ describe('account-scoped-cache-registry', () => {
         'authValidationTimestamp',
         'syncPrefsAndRuntime',
         'hostedQuotaBackoff',
+        'accountContextBackoff',
         'llmParseCache',
         'embedQuotaBreaker',
         'embedTransientBreaker',
@@ -203,6 +208,7 @@ describe('account-scoped-cache-registry', () => {
         'yiveno.data.account.preferred_name',
         'yiveno.data.ai.hosted_quota',
         'yiveno:hosted_quota_backoff',
+        'yiveno:account_context_backoff',
         'yiveno.embedQuotaBreaker',
         'yiveno.embedTransientBreaker',
         'yiveno:sync_prefs',
@@ -224,6 +230,7 @@ describe('account-scoped-cache-registry', () => {
     expect(clearAuthValidationTimestampMock).toHaveBeenCalledOnce()
     expect(resetSyncPrefsToDefaultMock).toHaveBeenCalledOnce()
     expect(clearHostedQuotaBackoffMock).toHaveBeenCalledOnce()
+    expect(clearAccountContextBackoffMock).toHaveBeenCalledOnce()
     expect(clearLlmParseCacheMock).toHaveBeenCalledOnce()
     expect(clearEmbedQuotaBreakerMock).toHaveBeenCalledWith('account_session_cleared')
     expect(clearEmbedTransientBreakerMock).toHaveBeenCalledWith('account_session_cleared')
@@ -252,6 +259,7 @@ describe('account-scoped-cache-registry', () => {
     expect(result.failed).toEqual(['subscriptionSnapshot'])
     expect(result.cleared.length).toBe(ACCOUNT_SCOPED_CACHE_CLEARERS.length - 1)
     expect(clearHostedQuotaBackoffMock).toHaveBeenCalledOnce()
+    expect(clearAccountContextBackoffMock).toHaveBeenCalledOnce()
     expect(clearLlmParseCacheMock).toHaveBeenCalledOnce()
     expect(clearEmbedCacheMock).toHaveBeenCalledOnce()
   })

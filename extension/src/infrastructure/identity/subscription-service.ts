@@ -56,7 +56,7 @@ export function onSubscriptionChanged(listener: SubscriptionChangedListener): ()
   return () => listeners.delete(listener)
 }
 
-/** 触发订阅变更事件（由 subscription-service 在刷新成功后调用）。 */
+/** 触发订阅变更事件（由 subscription-service / account.context 落盘后调用）。 */
 function emitSubscriptionChanged(event: SubscriptionChangedEvent): void {
   for (const listener of listeners) {
     try {
@@ -65,6 +65,11 @@ function emitSubscriptionChanged(event: SubscriptionChangedEvent): void {
       // 静默，不阻塞其他监听器
     }
   }
+}
+
+/** 外部落盘新订阅快照后通知（account.context persist 用）。 */
+export function notifySubscriptionChanged(event: SubscriptionChangedEvent): void {
+  emitSubscriptionChanged(event)
 }
 
 /** 读本地缓存；损坏则 null。 */

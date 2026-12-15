@@ -4,11 +4,16 @@
 
 import type { ZodType } from 'zod'
 
-import { CacheEnvelopeMetaSchema, type CacheEnvelope } from '@/core/data-service/cache-envelope'
+import {
+  classifyCacheEnvelope,
+  CacheEnvelopeMetaSchema,
+  type CacheEnvelope
+} from '@/core/data-service/cache-envelope'
 import {
   getDataResourceCatalogEntry,
   type DataResourceKey
 } from '@/core/data-service/resource-catalog'
+import { getDataServiceApiEnv } from '@/infrastructure/data-service/api-env'
 import {
   readChromeStorageLocal,
   removeChromeStorageLocal,
@@ -61,4 +66,34 @@ export async function clearAllAccountDataEnvelopes(): Promise<void> {
     'yiveno.data.account.preferred_name',
     'yiveno.data.ai.hosted_quota'
   ])
+}
+
+/**
+ * 统一校验 scopeKey / apiEnv / schemaVersion；不匹配 → null。
+ * previous 合并与错误回落须先过本校验，异号异环境不得合并或返还。
+ */
+export async function readMatchingLocalEnvelope<T>(input: {
+  resourceKey: DataResourceKey
+  dataSchema: ZodType<T>
+  scopeKey: string
+  apiEnv?: string
+}): Promise<CacheEnvelope<T> | null> {
+  const envelope = await readCacheEnvelope(input.resourceKey, input.dataSchema)
+  if (!envelope) {
+    return null
+  }
+  const entry = getDataResourceCatalogEntry(input.resourceKey)
+  if (!entry) {
+    return null
+  }
+  const freshness = classifyCacheEnvelope(envelope, {
+    resourceKey: input.resourceKey,
+    scopeKey: input.scopeKey,
+    apiEnv: input.apiEnv ?? getDataServiceApiEnv(),
+    schemaVersion: entry.schemaVersion
+  })
+  if (freshness === 'miss') {
+    return null
+  }
+  return envelope
 }

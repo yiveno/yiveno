@@ -1,0 +1,208 @@
+/**
+ * fetch 层请求计数：context 与 quota 两路；热快照零网络、过期合并 ≤1。
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const storage = vi.hoisted(() => new Map<string, unknown>())
+const getWorkerApiAccessTokenMock = vi.hoisted(() => vi.fn())
+const getAccountBindingMock = vi.hoisted(() => vi.fn())
+const getDeviceSessionMock = vi.hoisted(() => vi.fn())
+
+vi.mock('@/infrastructure/identity/worker-api-access-token', () => ({
+  getWorkerApiAccessToken: () => getWorkerApiAccessTokenMock()
+}))
+
+vi.mock('@/infrastructure/identity/local-profile-service', () => ({
+  getAccountBinding: () => getAccountBindingMock()
+}))
+
+vi.mock('@/infrastructure/identity/device-session-service', () => ({
+  getDeviceSession: () => getDeviceSessionMock(),
+  setDeviceSession: vi.fn()
+}))
+
+vi.mock('@/infrastructure/storage/chrome-storage-local', () => ({
+  readChromeStorageLocal: async (
+    key: string,
+    schema: { safeParse: (v: unknown) => { success: boolean; data?: unknown } }
+  ) => {
+    const raw = storage.get(key)
+    if (raw === undefined) return null
+    const parsed = schema.safeParse(raw)
+    return parsed.success ? parsed.data : null
+  },
+  writeChromeStorageLocal: async (key: string, value: unknown) => {
+    storage.set(key, value)
+  },
+  removeChromeStorageLocal: async (key: string | string[]) => {
+    for (const k of Array.isArray(key) ? key : [key]) {
+      storage.delete(k)
+    }
+  },
+  writeChromeStorageLocalEntries: async (entries: Record<string, unknown>) => {
+    for (const [k, v] of Object.entries(entries)) {
+      storage.set(k, v)
+    }
+  }
+}))
+
+vi.mock('@/infrastructure/storage/chrome-storage-session', () => ({
+  readChromeStorageSession: vi.fn(async () => null),
+  writeChromeStorageSession: vi.fn(async () => undefined),
+  removeChromeStorageSession: vi.fn(async () => undefined)
+}))
+
+vi.mock('@/infrastructure/identity/subscription-service', () => ({
+  enforceSyncRequiresPro: vi.fn(async () => undefined),
+  notifySubscriptionChanged: vi.fn()
+}))
+
+vi.mock('@/infrastructure/auth/device-invalid-remap', () => ({
+  enqueueDeviceInvalidRemap: vi.fn(async () => ({ aborted: false, flushOk: true, detail: 'ok' }))
+}))
+
+vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
+  markAuthValidatedNow: vi.fn(async () => undefined)
+}))
+
+import { resetSessionEpochForTests } from '@/core/identity/session-epoch'
+import { makeCacheEnvelope } from '@/core/data-service/cache-envelope'
+import {
+  resetAccountContextCoordinatorForTests,
+  resolveAccountContext
+} from '@/infrastructure/data-service/account-context-service'
+import {
+  resetHostedQuotaCoordinatorForTests,
+  resolveHostedQuota
+} from '@/infrastructure/data-service/hosted-quota-service'
+
+const accountId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+const token = 'ydt_' + 'a'.repeat(64)
+
+function countFetch(urlIncludes: string): number {
+  const fetchMock = globalThis.fetch as ReturnType<typeof vi.fn>
+  return fetchMock.mock.calls.filter(call => {
+    const input = call[0]
+    const url =
+      typeof input === 'string' ? input : input instanceof Request ? input.url : String(input)
+    return url.includes(urlIncludes)
+  }).length
+}
+
+describe('fetch 层请求预算 · context + quota', () => {
+  beforeEach(() => {
+    storage.clear()
+    resetSessionEpochForTests()
+    resetAccountContextCoordinatorForTests()
+    resetHostedQuotaCoordinatorForTests()
+    getWorkerApiAccessTokenMock.mockResolvedValue(token)
+    getAccountBindingMock.mockResolvedValue({
+      accountId,
+      boundAt: '2026-01-01T00:00:00.000Z'
+    })
+    getDeviceSessionMock.mockResolvedValue({
+      deviceToken: token,
+      deviceId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      userId: accountId,
+      createdAt: '2026-01-01T00:00:00.000Z'
+    })
+    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8787')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url =
+          typeof input === 'string' ? input : input instanceof Request ? input.url : String(input)
+        if (url.includes('/api/account/context')) {
+          return new Response(
+            JSON.stringify({
+              success: true,
+              data: {
+                identity: { valid: true, userId: accountId },
+                subscription: {
+                  isPro: false,
+                  tier: 'free',
+                  status: 'inactive',
+                  currentPeriodEnd: null,
+                  cancelAtPeriodEnd: false,
+                  planId: null
+                },
+                subscriptionError: null,
+                preferredName: '',
+                preferredNameError: null
+              }
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } }
+          )
+        }
+        if (url.includes('/api/ai/hosted/quota')) {
+          return new Response(
+            JSON.stringify({
+              model: 'deepseek-chat',
+              tier: 'free',
+              used: 1,
+              limit: 30,
+              remaining: 29,
+              dailyUsed: 1,
+              dailyLimit: 20,
+              dailyRemaining: 19,
+              monthKey: '2026-12',
+              resetsAt: '2027-01-01T00:00:00.000Z'
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } }
+          )
+        }
+        return new Response('not_found', { status: 404 })
+      })
+    )
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it('context：热快照零网络；过期合并至多 1', async () => {
+    await resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
+    expect(countFetch('/api/account/context')).toBe(1)
+
+    await Promise.all([resolveAccountContext(), resolveAccountContext(), resolveAccountContext()])
+    expect(countFetch('/api/account/context')).toBe(1)
+
+    const envelope = storage.get('yiveno.data.account.context') as { fetchedAtMs: number }
+    envelope.fetchedAtMs = Date.now() - 6 * 60 * 1000
+    storage.set('yiveno.data.account.context', envelope)
+
+    await resolveAccountContext({ hasVisibleSubscriber: true })
+    await vi.waitFor(() => expect(countFetch('/api/account/context')).toBe(2))
+  })
+
+  it('quota：热快照零网络；过期合并至多 1', async () => {
+    await resolveHostedQuota({ force: true, forceReason: 'user_explicit_retry' })
+    expect(countFetch('/api/ai/hosted/quota')).toBe(1)
+
+    storage.set(
+      'yiveno.data.ai.hosted_quota',
+      makeCacheEnvelope({
+        resourceKey: 'ai.hosted_quota',
+        scopeKey: accountId,
+        apiEnv: 'http://localhost:8787',
+        fetchedAtMs: Date.now(),
+        data: {
+          model: 'deepseek-chat',
+          tier: 'free',
+          used: 1,
+          limit: 30,
+          remaining: 29,
+          dailyUsed: 1,
+          dailyLimit: 20,
+          dailyRemaining: 19,
+          monthKey: '2026-12',
+          resetsAt: '2027-01-01T00:00:00.000Z'
+        }
+      })
+    )
+    resetHostedQuotaCoordinatorForTests()
+    await Promise.all([resolveHostedQuota(), resolveHostedQuota()])
+    expect(countFetch('/api/ai/hosted/quota')).toBe(1)
+  })
+})

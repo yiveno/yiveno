@@ -54,7 +54,30 @@ describe('hosted-quota-response', () => {
       embed: { used: 1, limit: 30, remaining: 29 }
     })
     expect(summary.monthKey).toBe('lifetime')
+    expect(summary.embedUsed).toBe(1)
+    expect(summary.embedLimit).toBe(30)
     expect(summary.embedRemaining).toBe(29)
     expect(summary.tier).toBe('trial')
+  })
+
+  test('试用 429 摘要与成功路径对齐：含 embed 三字段', () => {
+    const exceeded = toTrialHostedQuotaPublicSummary({
+      model: 'deepseek-chat',
+      llm: {
+        tier: 'trial',
+        used: 15,
+        limit: 15,
+        remaining: 0,
+        dailyUsed: 15,
+        dailyLimit: 15,
+        dailyRemaining: 0,
+        resetsAt: null
+      },
+      embed: { used: 3, limit: 30, remaining: 27 }
+    })
+    expect(exceeded.remaining).toBe(0)
+    expect(exceeded.embedUsed).toBe(3)
+    expect(exceeded.embedLimit).toBe(30)
+    expect(exceeded.embedRemaining).toBe(27)
   })
 })

@@ -236,6 +236,8 @@ export async function handleHostedComplete(
         used: quotaPeek.snapshot.used,
         limit: quotaPeek.snapshot.limit
       })
+      // 与成功路径对齐：429 附带 embed 摘要，回填不擦除 embedUsed/Limit/Remaining
+      const embed = trialEmbedSnapshotFromRecord(env, trial.trialRecord)
       const exceeded = toTrialHostedQuotaPublicSummary({
         model: resolveHostedQuotaModelName(env),
         llm: {
@@ -247,6 +249,11 @@ export async function handleHostedComplete(
           dailyLimit: quotaPeek.snapshot.dailyLimit,
           dailyRemaining: quotaPeek.snapshot.dailyRemaining,
           resetsAt: null
+        },
+        embed: {
+          used: embed.used,
+          limit: embed.limit,
+          remaining: embed.remaining
         }
       })
       return errorJson(

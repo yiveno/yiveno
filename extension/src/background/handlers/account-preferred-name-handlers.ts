@@ -117,6 +117,18 @@ export async function handleGetPreferredName(payload?: {
         flowFail('Account', 'GET_PREFERRED_NAME', startedAt, remoteError)
         return { ok: false, errorCode: 'PREFERRED_NAME_NOT_SIGNED_IN' }
       }
+      // 与订阅路径对齐：代际失效 → ok false
+      if (
+        remoteError instanceof Error &&
+        remoteError.message === 'session_generation_invalidated'
+      ) {
+        flowFail('Account', 'GET_PREFERRED_NAME', startedAt, remoteError)
+        return {
+          ok: false,
+          errorCode: 'PREFERRED_NAME_UPDATE_FAILED',
+          error: 'session_generation_invalidated'
+        }
+      }
       const preferredName = await getPreferredNameSnapshot()
       flowOk('Account', 'GET_PREFERRED_NAME', startedAt, {
         empty: preferredName.length === 0,

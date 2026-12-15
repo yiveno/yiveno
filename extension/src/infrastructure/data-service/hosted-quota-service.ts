@@ -1,6 +1,7 @@
 /**
  * ai.hosted_quota 服务：协调核 + 信封落盘 + AI 动作响应原地回填。
  * 热快照零网络；过期合并 ≤1；失败保留旧快照、不猜 0。
+ * 401/403 直接上抛；仅 matching scope/apiEnv 且未超 maxStale 时回落旧信封。
  */
 
 import {
@@ -8,8 +9,13 @@ import {
   HostedQuotaSnapshotSchema,
   type HostedQuotaSnapshotData
 } from '@/core/data-service/hosted-quota'
-import { makeCacheEnvelope, type CacheEnvelope } from '@/core/data-service/cache-envelope'
+import {
+  classifyCacheEnvelope,
+  makeCacheEnvelope,
+  type CacheEnvelope
+} from '@/core/data-service/cache-envelope'
 import type { ForceFreshReason } from '@/core/data-service/force-fresh-reason'
+import { getDataResourceCatalogEntry } from '@/core/data-service/resource-catalog'
 import { getSessionEpoch, isSessionEpochCurrent } from '@/core/identity/session-epoch'
 import {
   captureAccountSessionContext,
@@ -20,11 +26,13 @@ import { getAccountBinding } from '@/infrastructure/identity/local-profile-servi
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import {
   fetchHostedQuota,
+  HostedQuotaFetchError,
   type HostedQuotaSnapshot
 } from '@/infrastructure/ai/hosted-quota-api-client'
+import { WorkerApiError } from '@/infrastructure/ai/worker-api-error'
 import { getDataServiceApiEnv } from '@/infrastructure/data-service/api-env'
 import {
-  readCacheEnvelope,
+  readMatchingLocalEnvelope,
   writeCacheEnvelope
 } from '@/infrastructure/data-service/cache-envelope-storage'
 import { ResourceCoordinator } from '@/infrastructure/data-service/resource-coordinator'
@@ -67,7 +75,12 @@ export function toHostedQuotaClientSnapshot(data: HostedQuotaSnapshotData): Host
 }
 
 async function readLocalQuotaEnvelope(): Promise<CacheEnvelope<HostedQuotaSnapshotData> | null> {
-  return readCacheEnvelope('ai.hosted_quota', HostedQuotaSnapshotSchema)
+  const scopeKey = await resolveScopeKey()
+  return readMatchingLocalEnvelope({
+    resourceKey: 'ai.hosted_quota',
+    dataSchema: HostedQuotaSnapshotSchema,
+    scopeKey
+  })
 }
 
 async function persistQuotaEnvelope(
@@ -91,6 +104,16 @@ async function persistQuotaEnvelope(
     throw new Error('session_generation_invalidated')
   }
   return envelope
+}
+
+function isAuthStatusError(error: unknown): boolean {
+  if (error instanceof WorkerApiError && (error.status === 401 || error.status === 403)) {
+    return true
+  }
+  if (error instanceof HostedQuotaFetchError && (error.status === 401 || error.status === 403)) {
+    return true
+  }
+  return false
 }
 
 async function fetchAndPersist(input: {
@@ -119,16 +142,30 @@ async function fetchAndPersist(input: {
     }
     return await persistQuotaEnvelope(toEnvelopeData(remote), sessionCtx)
   } catch (error) {
+    // 401 / 403 直接上抛，不回落旧信封
+    if (isAuthStatusError(error)) {
+      throw error
+    }
     if (shouldDiscardStaleEpochWrite('hosted_quota_error', input.epochAtStart)) {
       throw new Error('session_generation_invalidated')
     }
+    // 仅 existing 匹配 scope/apiEnv 且未超 maxStale 时回落
     const existing = await readLocalQuotaEnvelope()
     if (existing) {
-      logger.warn('DataService', '托管配额拉取失败，沿用本地信封', {
-        fetchedAtMs: existing.fetchedAtMs,
-        error: error instanceof Error ? error.message : String(error)
+      const entry = getDataResourceCatalogEntry('ai.hosted_quota')
+      const freshness = classifyCacheEnvelope(existing, {
+        resourceKey: 'ai.hosted_quota',
+        scopeKey: sessionCtx.accountId ?? 'signed_out',
+        apiEnv: getDataServiceApiEnv(),
+        ...(entry ? { schemaVersion: entry.schemaVersion } : {})
       })
-      return existing
+      if (freshness === 'fresh' || freshness === 'stale_ok') {
+        logger.warn('DataService', '托管配额拉取失败，沿用本地信封', {
+          fetchedAtMs: existing.fetchedAtMs,
+          error: error instanceof Error ? error.message : String(error)
+        })
+        return existing
+      }
     }
     throw error
   }
@@ -173,7 +210,7 @@ export async function resolveHostedQuota(options?: HostedQuotaResolveOptions): P
 /**
  * AI 动作响应原地校准配额信封。
  * - 字段齐全 → 写信封并刷新 fetchedAt
- * - 字段不全 → 保留旧快照；若已过期则后台强制刷新（不猜）
+ * - 字段不全 → 保留旧快照；旧信封新鲜时零网络；仅过 freshTtl 且同 epoch 时非 force 后台刷新
  * - epoch 不匹配 → 丢弃，不污染新账号
  */
 export async function applyHostedQuotaActionBackfill(
@@ -192,12 +229,28 @@ export async function applyHostedQuotaActionBackfill(
   if (!summary) {
     logger.info('DataService', '动作配额回填字段不全，保留旧快照', {})
     const existing = await readLocalQuotaEnvelope()
-    if (existing) {
-      // 不全 → 按 TTL 后台刷新，不得猜测
+    if (!existing) {
+      return 'no_snapshot'
+    }
+    // 旧信封新鲜 → 零网络
+    const entry = getDataResourceCatalogEntry('ai.hosted_quota')
+    const scopeKey = sessionCtx.accountId ?? 'signed_out'
+    const freshness = classifyCacheEnvelope(existing, {
+      resourceKey: 'ai.hosted_quota',
+      scopeKey,
+      apiEnv: getDataServiceApiEnv(),
+      ...(entry ? { schemaVersion: entry.schemaVersion } : {})
+    })
+    if (freshness === 'fresh') {
+      return 'kept_old'
+    }
+    // 仅过 freshTtl 且同 epoch：非 force 后台刷新（删除无条件 force）
+    if (
+      (freshness === 'stale_ok' || freshness === 'expired') &&
+      isSessionEpochCurrent(epochAtStart)
+    ) {
       void getHostedQuotaCoordinator()
         .get({
-          force: true,
-          forceReason: 'mutation_reconcile',
           hasVisibleSubscriber: true
         })
         .catch(error => {
@@ -205,9 +258,8 @@ export async function applyHostedQuotaActionBackfill(
             error: error instanceof Error ? error.message : String(error)
           })
         })
-      return 'kept_old'
     }
-    return 'no_snapshot'
+    return 'kept_old'
   }
 
   try {

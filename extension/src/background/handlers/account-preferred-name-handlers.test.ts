@@ -147,7 +147,12 @@ describe('account-preferred-name-handlers', () => {
     })
     bumpSessionEpoch('account_switch')
     rejectRemote(new Error('session_generation_invalidated'))
-    await expect(pending).resolves.toEqual({ ok: true, preferredName: 'CachedName' })
+    // 与订阅路径对齐：代际失效 → ok false
+    await expect(pending).resolves.toEqual({
+      ok: false,
+      errorCode: 'PREFERRED_NAME_UPDATE_FAILED',
+      error: 'session_generation_invalidated'
+    })
     expect(setPreferredNameSnapshotMock).not.toHaveBeenCalled()
   })
 })

@@ -8,9 +8,14 @@ const getWorkerApiAccessTokenMock = vi.hoisted(() => vi.fn())
 const getAccountBindingMock = vi.hoisted(() => vi.fn())
 const storage = vi.hoisted(() => new Map<string, unknown>())
 
-vi.mock('@/infrastructure/ai/hosted-quota-api-client', () => ({
-  fetchHostedQuota: (...args: unknown[]) => fetchHostedQuotaMock(...args)
-}))
+vi.mock('@/infrastructure/ai/hosted-quota-api-client', async importOriginal => {
+  const actual =
+    await importOriginal<typeof import('@/infrastructure/ai/hosted-quota-api-client')>()
+  return {
+    ...actual,
+    fetchHostedQuota: (...args: unknown[]) => fetchHostedQuotaMock(...args)
+  }
+})
 
 vi.mock('@/infrastructure/identity/worker-api-access-token', () => ({
   getWorkerApiAccessToken: () => getWorkerApiAccessTokenMock()
@@ -168,7 +173,7 @@ describe('hosted-quota-service', () => {
     expect(resolved.data.used).toBe(30)
   })
 
-  it('回填字段不全：保留旧快照', async () => {
+  it('回填字段不全且信封新鲜：保留旧快照且零网络（严格零调用）', async () => {
     const old = quotaSnapshot({ used: 7 })
     storage.set(
       'yiveno.data.ai.hosted_quota',
@@ -180,12 +185,36 @@ describe('hosted-quota-service', () => {
         data: old
       })
     )
-    // 字段不全会按 TTL 后台刷新；mock 仍回旧值，禁止猜成 0
-    fetchHostedQuotaMock.mockResolvedValue(old)
+    fetchHostedQuotaMock.mockResolvedValue(quotaSnapshot({ used: 99 }))
     const outcome = await applyHostedQuotaActionBackfill({ quota: { used: 8 } })
     expect(outcome).toBe('kept_old')
+    // 假绿修复：新鲜信封不得后台 force / 不得发网络
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(fetchHostedQuotaMock).toHaveBeenCalledTimes(0)
     const resolved = await resolveHostedQuota()
+    expect(resolved.networked).toBe(false)
     expect(resolved.data.used).toBe(7)
+    expect(fetchHostedQuotaMock).toHaveBeenCalledTimes(0)
+  })
+
+  it('回填字段不全且过期：至多一次非 force 刷新', async () => {
+    const old = quotaSnapshot({ used: 7 })
+    storage.set(
+      'yiveno.data.ai.hosted_quota',
+      makeCacheEnvelope({
+        resourceKey: 'ai.hosted_quota',
+        scopeKey: accountId,
+        apiEnv: 'http://localhost:8787',
+        fetchedAtMs: Date.now() - 4 * 60 * 1000,
+        data: old
+      })
+    )
+    fetchHostedQuotaMock.mockResolvedValue(quotaSnapshot({ used: 9, remaining: 21 }))
+    const outcome = await applyHostedQuotaActionBackfill({ quota: { used: 8 } })
+    expect(outcome).toBe('kept_old')
+    await vi.waitFor(() => expect(fetchHostedQuotaMock).toHaveBeenCalledTimes(1))
+    // 非 force：走软窗/过期刷新路径，至多一次
+    expect(fetchHostedQuotaMock).toHaveBeenCalledTimes(1)
   })
 
   it('换号在途回填不污染', async () => {
@@ -210,7 +239,25 @@ describe('hosted-quota-service', () => {
     expect(resolved.data.used).toBe(2)
   })
 
-  it('拉取失败保留旧快照，不猜 0', async () => {
+  it('拉取失败：matching 且未超 maxStale 时保留旧快照，不猜 0', async () => {
+    // freshTtl=3min / maxStale=30min → 5min 为 stale_ok，可回落
+    storage.set(
+      'yiveno.data.ai.hosted_quota',
+      makeCacheEnvelope({
+        resourceKey: 'ai.hosted_quota',
+        scopeKey: accountId,
+        apiEnv: 'http://localhost:8787',
+        fetchedAtMs: Date.now() - 5 * 60 * 1000,
+        data: quotaSnapshot({ used: 11, remaining: 19 })
+      })
+    )
+    fetchHostedQuotaMock.mockRejectedValue(new Error('network_error'))
+    const resolved = await resolveHostedQuota({ force: true, forceReason: 'user_explicit_retry' })
+    expect(resolved.data.used).toBe(11)
+    expect(resolved.data.remaining).toBe(19)
+  })
+
+  it('拉取失败：已超 maxStale 不回落旧信封', async () => {
     storage.set(
       'yiveno.data.ai.hosted_quota',
       makeCacheEnvelope({
@@ -222,8 +269,8 @@ describe('hosted-quota-service', () => {
       })
     )
     fetchHostedQuotaMock.mockRejectedValue(new Error('network_error'))
-    const resolved = await resolveHostedQuota({ force: true, forceReason: 'user_explicit_retry' })
-    expect(resolved.data.used).toBe(11)
-    expect(resolved.data.remaining).toBe(19)
+    await expect(
+      resolveHostedQuota({ force: true, forceReason: 'user_explicit_retry' })
+    ).rejects.toThrow(/network_error/)
   })
 })
