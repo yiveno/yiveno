@@ -486,10 +486,12 @@ export function useSettingsPage() {
   /**
    * 设置页快捷键静态目录（首帧定行；异步只填键位值）。
    * = `_execute_action` + manifest 自定义命令白名单。
+   * 展示序：`voice_recall_open` 置末，紧贴下方语音开关；不改 manifest / 命令行为序。
    */
   const STATIC_SETTINGS_COMMAND_NAMES = [
     OPEN_RECALL_ACTION_COMMAND,
-    ...EXTENSION_COMMAND_IDS
+    ...EXTENSION_COMMAND_IDS.filter(id => id !== 'voice_recall_open'),
+    'voice_recall_open'
   ] as const
 
   const commandRows = computed(() => {

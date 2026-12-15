@@ -51,7 +51,7 @@
     }
   },
   "command_open_recall": {
-    "message": "Open Yiveno Find (side panel)"
+    "message": "Show or hide Yiveno"
   },
   "command_open_vault": {
     "message": "Open Yiveno Vault"
@@ -1898,7 +1898,7 @@
     "message": "Find with this"
   },
   "settings_open_shortcuts_action": {
-    "message": "Open browser shortcut settings"
+    "message": "Browser shortcut settings"
   },
   "settings_commands_loading": {
     "message": "Loading shortcuts…"
@@ -3620,7 +3620,7 @@
     "message": "Excerpt"
   },
   "command_title_open_recall": {
-    "message": "Open Find (side panel)"
+    "message": "Show or hide Yiveno"
   },
   "command_title_open_vault": {
     "message": "Open Vault"
@@ -3759,12 +3759,6 @@
   },
   "settings_help_link_support": {
     "message": "Support"
-  },
-  "settings_command_unbound_hint": {
-    "message": "Bind it in your browser's keyboard shortcuts settings"
-  },
-  "settings_command_selection_hint": {
-    "message": "Select text on the page first"
   },
   "settings_dual_thread_learning_outcome_top_pick": {
     "message": "Top pick shown"
@@ -4420,7 +4414,7 @@
     "message": "Couldn’t load what I’ve picked up about you. Try again."
   },
   "command_voice_recall_open": {
-    "message": "Voice find and open (bind in shortcuts)"
+    "message": "Find by voice"
   },
   "voice_recall_notification_opened_body": {
     "message": "Heard: $1 — opened in a new tab"
@@ -4438,13 +4432,10 @@
     "message": "Candidates ready — click to open the side panel"
   },
   "settings_voice_recall_open_title": {
-    "message": "Voice shortcut: find and open"
+    "message": "Voice shortcut"
   },
   "settings_voice_recall_open_hint": {
-    "message": "When on, your bound shortcut listens, finds, and opens a high-confidence match in a new tab. Bind the key under Chrome shortcuts."
-  },
-  "settings_voice_recall_privacy": {
-    "message": "Speech is transcribed by your browser’s speech service. Audio is not sent to Yiveno servers."
+    "message": "Browser transcription; confident matches open automatically. Audio isn't sent to Yiveno."
   },
   "common_cancel": {
     "message": "Cancel"

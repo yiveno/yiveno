@@ -51,7 +51,7 @@
     }
   },
   "command_open_recall": {
-    "message": "打开 Yiveno 找东西（侧边栏）"
+    "message": "显示/隐藏 Yiveno"
   },
   "command_open_vault": {
     "message": "打开 Yiveno 金库"
@@ -1895,7 +1895,7 @@
     "message": "用这段来找"
   },
   "settings_open_shortcuts_action": {
-    "message": "打开浏览器快捷键设置"
+    "message": "浏览器快捷键设置"
   },
   "settings_commands_loading": {
     "message": "正在加载快捷键…"
@@ -3617,7 +3617,7 @@
     "message": "摘录"
   },
   "command_title_open_recall": {
-    "message": "打开找东西（侧边栏）"
+    "message": "显示/隐藏 Yiveno"
   },
   "command_title_open_vault": {
     "message": "打开金库"
@@ -3759,12 +3759,6 @@
   },
   "settings_help_link_support": {
     "message": "支持"
-  },
-  "settings_command_unbound_hint": {
-    "message": "在浏览器快捷键设置中绑定"
-  },
-  "settings_command_selection_hint": {
-    "message": "使用前需先选中网页文字"
   },
   "settings_dual_thread_learning_outcome_top_pick": {
     "message": "有首选建议"
@@ -4420,7 +4414,7 @@
     "message": "没能读出我对你的了解，再试一次。"
   },
   "command_voice_recall_open": {
-    "message": "语音找并打开（请在快捷键页自行绑定）"
+    "message": "语音找东西"
   },
   "voice_recall_notification_opened_body": {
     "message": "听到：$1 — 已在新标签页打开"
@@ -4438,13 +4432,10 @@
     "message": "候选已备好 — 点开侧栏查看"
   },
   "settings_voice_recall_open_title": {
-    "message": "语音快捷键：找并打开"
+    "message": "语音快捷键"
   },
   "settings_voice_recall_open_hint": {
-    "message": "开启后，绑定的快捷键会听写、找东西，并在高置信时在新标签页打开。请到 Chrome 快捷键页自行绑定。"
-  },
-  "settings_voice_recall_privacy": {
-    "message": "语音由浏览器的语音服务转写。音频不会发到 Yiveno 服务器。"
+    "message": "由浏览器转写，高置信时直接打开；音频不发给 Yiveno。"
   },
   "common_cancel": {
     "message": "取消"

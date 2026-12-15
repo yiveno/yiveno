@@ -112,11 +112,12 @@ const EN: Record<string, string> = {
   recall_card_last_visited: 'Last visited $1',
   recall_card_saved_just_now: 'Just saved',
   recall_card_match_reason_aria: 'Why this fits: $1',
-  command_title_open_recall: 'Open Find (side panel)',
+  command_title_open_recall: 'Show or hide Yiveno',
   command_title_open_vault: 'Open Vault',
   command_title_open_settings: 'Open Settings',
   command_title_save_selection: 'Save Selected Text',
   command_title_save_selection_with_note: 'Save Selected Text With Note',
+  command_voice_recall_open: 'Find by voice',
   command_shortcut_unset: 'Not set'
 }
 

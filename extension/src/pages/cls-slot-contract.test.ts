@@ -197,14 +197,30 @@ describe('CLS 槽 · Settings DEF-03~09', () => {
     expect(page).toMatch(
       /STATIC_SETTINGS_COMMAND_NAMES[\s\S]*?commandRows|commandRows[\s\S]*?STATIC_SETTINGS_COMMAND_NAMES|OPEN_RECALL_ACTION_COMMAND[\s\S]*?commandRows/
     )
+    // 展示序：voice_recall_open 置末（紧贴语音开关）；不改 EXTENSION_COMMAND_IDS 定义序
+    expect(page).toMatch(
+      /STATIC_SETTINGS_COMMAND_NAMES\s*=\s*\[[\s\S]*?filter\(id\s*=>\s*id\s*!==\s*'voice_recall_open'\)[\s\S]*?'voice_recall_open'\s*\]/
+    )
   })
 
-  it('快捷键外跳行：无重复 label 空槽；文案后 open_in_new', () => {
+  it('快捷键区：无行内 unbound/selection hint；无语音 privacy extra-hint', () => {
+    const vue = readSrc('settings/SettingsSectionPanels.vue')
+    expect(vue).not.toMatch(/settings_command_unbound_hint/)
+    expect(vue).not.toMatch(/settings_command_selection_hint/)
+    expect(vue).not.toMatch(/settings_voice_recall_privacy/)
+    // 语音开关行不再挂 privacy 段（其它分区仍可有 #extra-hint）
+    expect(vue).not.toMatch(/settings_voice_recall_open_hint[\s\S]{0,200}#extra-hint/)
+  })
+
+  it('快捷键外跳行：无重复 label 空槽；文案后 open_in_new；无重复 title', () => {
     const vue = readSrc('settings/SettingsSectionPanels.vue')
     const css = readSrc('settings/settings-panel.css')
     expect(vue).not.toMatch(/AppFieldRow[^>]*settings_open_shortcuts/)
     expect(vue).toMatch(
       /settings-shortcuts-open-row[\s\S]*?settings_open_shortcuts_action[\s\S]*?AppIcon name="open_in_new"/
+    )
+    expect(vue).not.toMatch(
+      /settings-shortcuts-open-row[\s\S]*?:title="t\('settings_open_shortcuts_action'\)"/
     )
     expect(css).toMatch(/\.settings-shortcuts-open-row\s*\{[\s\S]*?justify-content:\s*flex-end/)
   })

@@ -533,14 +533,6 @@ button.settings-privacy-banner__link {
   color: var(--on-surface-muted);
 }
 
-.settings-command-hint {
-  margin: 0;
-  font-size: var(--text-caption);
-  font-weight: var(--font-weight-regular);
-  line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
-}
-
 /**
  * 登录 CTA 槽：仅 signed_out 挂 DOM（本机快照定拓扑；signed_in 不渲染）。
  * 几何对齐「说明 caption×relaxed（与 .settings-section-copy 同行高）+ gap + AppButton 40px」。

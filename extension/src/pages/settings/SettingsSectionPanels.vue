@@ -610,15 +610,6 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
               <li v-for="row in commandRows" :key="row.name" class="settings-command-row">
                 <div class="settings-command-meta">
                   <p class="settings-command-title">{{ row.title }}</p>
-                  <p v-if="row.unbound" class="settings-command-hint">
-                    {{ t('settings_command_unbound_hint') }}
-                  </p>
-                  <p
-                    v-if="row.name === 'save_selection' || row.name === 'save_selection_with_note'"
-                    class="settings-command-hint"
-                  >
-                    {{ t('settings_command_selection_hint') }}
-                  </p>
                 </div>
                 <p
                   class="settings-command-shortcut"
@@ -633,9 +624,6 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
               :label="t('settings_voice_recall_open_title')"
               :hint="t('settings_voice_recall_open_hint')"
             >
-              <template #extra-hint>
-                <p class="settings-field-row__hint">{{ t('settings_voice_recall_privacy') }}</p>
-              </template>
               <template #value>
                 <AppSwitch
                   :aria-label="t('settings_voice_recall_open_title')"
@@ -653,7 +641,6 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 type="button"
                 :busy="openingShortcuts"
                 :busy-label="t('settings_opening_shortcuts')"
-                :title="t('settings_open_shortcuts_action')"
                 variant="outlined"
                 @click="handleOpenShortcutsPage"
               >
