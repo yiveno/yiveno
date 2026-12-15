@@ -4407,7 +4407,7 @@
     "message": "语音快捷键"
   },
   "settings_voice_recall_open_hint": {
-    "message": "音频留在浏览器，不发给 Yiveno。",
+    "message": "由浏览器转写，高置信时直接打开；音频不发给 Yiveno。",
     "description": "UI string"
   },
   "common_cancel": {

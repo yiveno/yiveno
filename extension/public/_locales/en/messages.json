@@ -4407,7 +4407,7 @@
     "message": "Voice shortcut"
   },
   "settings_voice_recall_open_hint": {
-    "message": "Audio stays in the browser—never sent to Yiveno.",
+    "message": "Browser transcription; confident matches open automatically. Audio isn't sent to Yiveno.",
     "description": "UI string"
   },
   "common_cancel": {
