@@ -40,16 +40,17 @@ describe('resolveSignOutLocalOnlyCount / export warn', () => {
         accountPendingPreservableBySync: false
       })
     ).toBe(9)
+    // accountPendingPreservableBySync:true → 只计 localOnly（删 L103-105 必红）
     expect(
       resolveSignOutExportWarnCount({
-        pendingPushCount: 0,
-        pendingPreferenceCount: 0,
-        pendingBookmarkNoteCount: 0,
+        pendingPushCount: 4,
+        pendingPreferenceCount: 1,
+        pendingBookmarkNoteCount: 2,
         localProfileSyncableCount: 1,
         localProfileBookmarkNoteCount: 2,
         localProfilePreferenceCount: 0,
         readyImageCount: 0,
-        accountPendingPreservableBySync: false
+        accountPendingPreservableBySync: true
       })
     ).toBe(3)
   })
@@ -278,5 +279,61 @@ describe('resolveSignOutDialogBranch', () => {
     expect(
       shouldShowSignOutExportComposition({ kind: 'unsynced_can_sync', unsyncedCount: 1 })
     ).toBe(false)
+  })
+
+  it('订阅 loading 且仅账号 pending → loading（删守卫必红）', () => {
+    expect(
+      resolveSignOutDialogBranch({
+        ...base,
+        subscriptionKnown: false,
+        subscriptionLoading: true,
+        pendingPushCount: 2
+      })
+    ).toEqual({ kind: 'loading' })
+  })
+
+  it('订阅取数失败且仅账号 pending → status_unknown（删守卫必红）', () => {
+    expect(
+      resolveSignOutDialogBranch({
+        ...base,
+        subscriptionKnown: false,
+        subscriptionLoading: false,
+        pendingPushCount: 2
+      })
+    ).toEqual({ kind: 'status_unknown' })
+  })
+
+  it('本机独有 + 账号 pending → 导出并合计警告（删 L225-230 合并必红）', () => {
+    expect(
+      resolveSignOutDialogBranch({
+        ...base,
+        canSync: true,
+        pendingPushCount: 5,
+        localProfileBookmarkNoteCount: 1
+      })
+    ).toEqual({ kind: 'unsynced_cannot_sync', unsyncedCount: 6 })
+  })
+
+  it('本机独有时不因订阅未知阻断导出分支', () => {
+    expect(
+      resolveSignOutDialogBranch({
+        ...base,
+        subscriptionKnown: false,
+        subscriptionLoading: true,
+        localProfileBookmarkNoteCount: 1
+      })
+    ).toEqual({ kind: 'unsynced_cannot_sync', unsyncedCount: 1 })
+  })
+
+  it('仅 localProfileSyncableCount > 0 进导出；accountPendingPreservable 不影响 localOnly', () => {
+    expect(
+      resolveSignOutDialogBranch({
+        ...base,
+        canSync: true,
+        pendingPushCount: 0,
+        localProfileSyncableCount: 3,
+        localSyncableCount: 3
+      })
+    ).toEqual({ kind: 'unsynced_cannot_sync', unsyncedCount: 3 })
   })
 })

@@ -18,6 +18,7 @@ import {
   alignPreferenceAssets,
   runIncrementalPreferenceAssetSync
 } from '@/application/sync/preference-asset-sync'
+import { synthesizeUnbackfilledBookmarkNotes } from '@/application/sync/synthesize-unbackfilled-bookmark-notes'
 import { isBookmarkNoteTombstone } from '@/core/memory/bookmark-note-annotation'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
@@ -1021,6 +1022,10 @@ export async function handleGetSyncStatus(options?: {
     const assetBlocked = syncPrefs.assetPreferenceMergeBlocked === true
 
     const needLocalProfileAssetCounts = !binding || !sameOwnerAsLocal
+    // 存量 clues.note 未回填时只读合成进 pending / localOnly（零写；与回填同过滤）
+    const needAccountNoteSynth = Boolean(binding) && accountAgg.bookmarkNote > 0
+    const needLocalProfileNoteSynth =
+      needLocalProfileAssetCounts && localProfileAgg.bookmarkNote > 0
 
     const [
       orphanSummary,
@@ -1028,9 +1033,8 @@ export async function handleGetSyncStatus(options?: {
       preferenceCounts,
       accountPrefForSync,
       accountNotesAll,
-      localProfilePrefAlive,
-      localProfileNotesAlive,
-      readyImageCount
+      localProfileNotesRows,
+      ownerItemsForMediaAndNotes
     ] = await Promise.all([
       summarizeOrphanOwnerBuckets(),
       userPreferencesRepository.listDistinctOwnerIds(),
@@ -1045,30 +1049,57 @@ export async function handleGetSyncStatus(options?: {
           })
         : Promise.resolve([]),
       needLocalProfileAssetCounts
-        ? userPreferencesRepository.countByOwner(profile.localProfileId)
-        : Promise.resolve(0),
-      needLocalProfileAssetCounts
-        ? bookmarkNoteAnnotationRepository
-            .listByOwner(profile.localProfileId)
-            .then(rows => rows.filter(row => !isBookmarkNoteTombstone(row)).length)
-        : Promise.resolve(0),
-      // 只读：两桶活摘录 ready refs distinct sha256；不写 meta / 不 recount
-      (async () => {
-        const liveExcerpts = (
-          await Promise.all(
-            mediaOwnerIdsForCount.map(async ownerId => {
-              const items = await memoryItemRepository.listAllByOwnerId(ownerId)
-              return items.filter(item => item.type === 'text_excerpt')
-            })
-          )
-        ).flat()
-        return memoryMediaRepository.countDistinctReadySha256ForItems(
-          liveExcerpts.map(item => ({ ownerId: item.ownerId, id: item.id }))
-        )
-      })()
+        ? bookmarkNoteAnnotationRepository.listByOwner(profile.localProfileId)
+        : Promise.resolve([]),
+      // 只读：两桶条目一次扫描 → ready 图 + 未回填附注合成
+      Promise.all(
+        mediaOwnerIdsForCount.map(async ownerId => {
+          const items = await memoryItemRepository.listAllByOwnerId(ownerId)
+          return { ownerId, items }
+        })
+      )
     ])
+
+    const liveExcerpts = ownerItemsForMediaAndNotes.flatMap(({ items }) =>
+      items.filter(item => item.type === 'text_excerpt')
+    )
+    const readyImageCount = await memoryMediaRepository.countDistinctReadySha256ForItems(
+      liveExcerpts.map(item => ({ ownerId: item.ownerId, id: item.id }))
+    )
+
     // deprecated 存在计数（两桶亲写偏好）
     const localOnlyPreferenceCount = preferenceCounts.reduce((sum, n) => sum + n, 0)
+
+    // localProfile 偏好：复用 preferenceCounts，省一次 IDB 读
+    const localProfilePrefIndex = preferenceOwnerIdsForCount.indexOf(profile.localProfileId)
+    const localProfilePrefAlive =
+      localProfilePrefIndex >= 0 ? (preferenceCounts[localProfilePrefIndex] ?? 0) : 0
+
+    const accountNoteExistingKeys = new Set(accountNotesAll.map(row => row.urlKey))
+    const accountSynthNotes =
+      needAccountNoteSynth && binding
+        ? synthesizeUnbackfilledBookmarkNotes({
+            ownerId: binding.accountId,
+            items:
+              ownerItemsForMediaAndNotes.find(pair => pair.ownerId === binding.accountId)?.items ??
+              [],
+            existingUrlKeys: accountNoteExistingKeys
+          })
+        : []
+
+    const localProfileNotesAlive = needLocalProfileAssetCounts
+      ? localProfileNotesRows.filter(row => !isBookmarkNoteTombstone(row)).length
+      : 0
+    const localProfileNoteExistingKeys = new Set(localProfileNotesRows.map(row => row.urlKey))
+    const localProfileSynthNotes = needLocalProfileNoteSynth
+      ? synthesizeUnbackfilledBookmarkNotes({
+          ownerId: profile.localProfileId,
+          items:
+            ownerItemsForMediaAndNotes.find(pair => pair.ownerId === profile.localProfileId)
+              ?.items ?? [],
+          existingUrlKeys: localProfileNoteExistingKeys
+        })
+      : []
 
     // 账号桶 asset pending（未登录 → 0；与摘录 pending 同纪律）
     const pendingPreferenceCount = binding
@@ -1080,7 +1111,7 @@ export async function handleGetSyncStatus(options?: {
       : 0
     const pendingBookmarkNoteCount = binding
       ? countPendingBookmarkNotes({
-          rows: accountNotesAll,
+          rows: [...accountNotesAll, ...accountSynthNotes],
           assetLastPushedAt
         })
       : 0
@@ -1088,15 +1119,21 @@ export async function handleGetSyncStatus(options?: {
     // localProfile 残留恒 localOnly；同 owner 时并入账号 pending、此处为 0
     // 未登录：偏好/附注挂 localProfile → 全部 localOnly（无账号 pending 通道）
     const localProfilePreferenceCount = needLocalProfileAssetCounts ? localProfilePrefAlive : 0
-    const localProfileBookmarkNoteCount = needLocalProfileAssetCounts ? localProfileNotesAlive : 0
+    const localProfileBookmarkNoteCount = needLocalProfileAssetCounts
+      ? localProfileNotesAlive + localProfileSynthNotes.length
+      : 0
 
-    // 清设备：活跃条目为 0 时，偏好 / 孤儿桶残留仍可清（不改退出计数构成）
+    // 清设备：活跃条目为 0 时，偏好 / 附注 / 孤儿桶残留仍可清（不改退出计数构成）
     const keptOwnerIds = new Set<string>([profile.localProfileId])
     if (binding) {
       keptOwnerIds.add(binding.accountId)
     }
     const hasKeptOwnerPreferences = preferenceOwnerIds.some(id => keptOwnerIds.has(id))
-    const hasClearableLocalResidue = orphanSummary.orphanBucketCount > 0 || hasKeptOwnerPreferences
+    const hasClearableLocalResidue =
+      orphanSummary.orphanBucketCount > 0 ||
+      hasKeptOwnerPreferences ||
+      accountNotesAll.length > 0 ||
+      localProfileNotesAlive > 0
 
     const localFields = {
       syncEnabled: syncPrefs.enabled,

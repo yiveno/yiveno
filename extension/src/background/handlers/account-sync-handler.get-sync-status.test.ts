@@ -154,7 +154,12 @@ function excerpt(id: string, ownerId: string, updatedAt: string): MemoryItem {
   }
 }
 
-function bookmark(id: string, ownerId: string, updatedAt: string): MemoryItem {
+function bookmark(
+  id: string,
+  ownerId: string,
+  updatedAt: string,
+  options?: { url?: string; note?: string; deletedAt?: string | null }
+): MemoryItem {
   return {
     id,
     ownerId,
@@ -162,7 +167,7 @@ function bookmark(id: string, ownerId: string, updatedAt: string): MemoryItem {
     type: 'bookmark',
     payload: {
       title: 't',
-      url: 'https://example.com/b',
+      url: options?.url ?? 'https://example.com/b',
       domain: 'example.com',
       chromeBookmarkId: '1'
     },
@@ -172,11 +177,12 @@ function bookmark(id: string, ownerId: string, updatedAt: string): MemoryItem {
       tags: [],
       openCount: 0,
       settledCount: 0,
-      dismissCount: 0
+      dismissCount: 0,
+      ...(options?.note != null ? { note: options.note } : {})
     },
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt,
-    deletedAt: null
+    deletedAt: options?.deletedAt ?? null
   }
 }
 
@@ -465,10 +471,129 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     expect(result.localOnlyPreferenceCount).toBe(2)
     expect(result.localProfilePreferenceCount).toBe(1)
     expect(result.readyImageCount).toBe(4)
-    // 两桶存在计数 + localProfile 残留偏好各计一次
-    expect(countByOwnerMock).toHaveBeenCalledTimes(3)
+    // 两桶存在计数复用 preferenceCounts，不再对 localProfile 重读
+    expect(countByOwnerMock).toHaveBeenCalledTimes(2)
     expect(countDistinctReadySha256Mock).toHaveBeenCalledOnce()
     expect(listAllByOwnerIdMock).toHaveBeenCalled()
+  })
+
+  it('未回填 clues.note：账号桶合成进 pendingBookmarkNoteCount', async () => {
+    getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
+    getSyncPrefsMock.mockResolvedValue({
+      enabled: false,
+      assetLastPushedAt: undefined
+    })
+    listBookmarkNotesMock.mockResolvedValue([])
+    wireOwnerListMocks(ownerId => {
+      if (ownerId === accountId) {
+        return [
+          bookmark('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', accountId, '2026-03-01T00:00:00.000Z', {
+            url: 'https://example.com/legacy-note',
+            note: 'legacy account note'
+          })
+        ]
+      }
+      return []
+    })
+
+    const result = await handleGetSyncStatus()
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.pendingBookmarkNoteCount).toBe(1)
+    expect(result.localProfileBookmarkNoteCount).toBe(0)
+  })
+
+  it('未回填 clues.note：localProfile 桶合成进 localProfileBookmarkNoteCount', async () => {
+    getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
+    listBookmarkNotesMock.mockResolvedValue([])
+    wireOwnerListMocks(ownerId => {
+      if (ownerId === localProfileId) {
+        return [
+          bookmark(
+            'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+            localProfileId,
+            '2026-03-01T00:00:00.000Z',
+            {
+              url: 'https://example.com/lp-note',
+              note: 'legacy local note'
+            }
+          )
+        ]
+      }
+      return []
+    })
+
+    const result = await handleGetSyncStatus()
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.pendingBookmarkNoteCount).toBe(0)
+    expect(result.localProfileBookmarkNoteCount).toBe(1)
+  })
+
+  it('同 urlKey 已有墓碑/已回填 → 未回填合成不重计不复活', async () => {
+    getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
+    getSyncPrefsMock.mockResolvedValue({
+      enabled: true,
+      assetLastPushedAt: '2026-04-01T00:00:00.000Z'
+    })
+    const url = 'https://example.com/tomb'
+    listBookmarkNotesMock.mockImplementation(async (ownerId: string) => {
+      if (ownerId !== accountId) return []
+      return [
+        {
+          id: `${accountId}\0${url}`,
+          ownerId: accountId,
+          urlKey: url,
+          url,
+          note: null,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-02-01T00:00:00.000Z',
+          deletedAt: '2026-02-01T00:00:00.000Z'
+        }
+      ]
+    })
+    wireOwnerListMocks(ownerId => {
+      if (ownerId === accountId) {
+        return [
+          bookmark('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', accountId, '2026-05-01T00:00:00.000Z', {
+            url,
+            note: 'should not revive'
+          })
+        ]
+      }
+      return []
+    })
+
+    const result = await handleGetSyncStatus()
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    // 墓碑 updatedAt 未过水位 → pending 0；合成不得把 clues.note 再计一次
+    expect(result.pendingBookmarkNoteCount).toBe(0)
+  })
+
+  it('仅剩存活附注时 hasClearableLocalResidue 为真', async () => {
+    getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
+    wireOwnerListMocks(() => [])
+    listBookmarkNotesMock.mockImplementation(async (ownerId: string) => {
+      if (ownerId !== accountId) return []
+      return [
+        {
+          id: `${accountId}\0https://example.com/only-note`,
+          ownerId: accountId,
+          urlKey: 'https://example.com/only-note',
+          url: 'https://example.com/only-note',
+          note: 'residue',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-03-01T00:00:00.000Z'
+        }
+      ]
+    })
+
+    const result = await handleGetSyncStatus()
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.localCount).toBe(0)
+    expect(result.hasClearableLocalResidue).toBe(true)
   })
 
   it('账号偏好/附注相对 asset 水位计 pending；已同步不计', async () => {
