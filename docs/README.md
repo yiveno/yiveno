@@ -45,6 +45,7 @@
 - [`architecture/decisions/ADR-028-anonymous-device-auth.md`](./architecture/decisions/ADR-028-anonymous-device-auth.md) — 匿名认证（方案 C）+ 设备 token（D）
 - [`architecture/decisions/ADR-029-unified-bind-otp.md`](./architecture/decisions/ADR-029-unified-bind-otp.md) — 统一绑定 OTP（验邮箱归属后分叉 promote / claim）
 - [`architecture/2026-10-任务级模型路由方案.md`](./architecture/2026-10-任务级模型路由方案.md) — **phase0-1-landed**：taskKind 观测 + 同模路由插座（非 Agent 集群）；未配分档 env = 行为同今日
+- [`architecture/extension-layer-constitution.md`](./architecture/extension-layer-constitution.md) — **Normative**：`extension/src` 目录分层宪法（允许依赖矩阵；契约测试执法）
 
 **运维 / 工程（非规格，与正文冲突时以正文为准）**：
 
