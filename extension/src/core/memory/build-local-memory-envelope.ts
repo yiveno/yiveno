@@ -27,6 +27,8 @@ export type LocalMemoryBackupEnvelope = {
   sourceOwnerIds?: string[]
   /** v2：亲写偏好 */
   preferences?: unknown[]
+  /** v2：书签附注 annotation（仅存活行；墓碑不当存活附注） */
+  bookmarkNoteAnnotations?: unknown[]
   /** v2：画像事实 */
   portraitFacts?: unknown[]
   /** v2：画像了解墓碑（删除抑制；恢复须回导入） */
@@ -47,6 +49,7 @@ export type BuildLocalMemoryBackupInput = {
   sourceOwnerIds?: string[]
   exportedAt?: string
   preferences?: unknown[]
+  bookmarkNoteAnnotations?: unknown[]
   portraitFacts?: unknown[]
   portraitTombstones?: unknown[]
   portraitDenialEvidence?: unknown[]
@@ -73,6 +76,9 @@ export function buildLocalMemoryBackupEnvelope(
   }
   if (input.preferences != null) {
     envelope.preferences = [...input.preferences]
+  }
+  if (input.bookmarkNoteAnnotations != null) {
+    envelope.bookmarkNoteAnnotations = [...input.bookmarkNoteAnnotations]
   }
   if (input.portraitFacts != null) {
     envelope.portraitFacts = [...input.portraitFacts]

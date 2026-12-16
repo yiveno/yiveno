@@ -34,6 +34,13 @@ import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-not
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
 import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
+import {
+  BookmarkNoteAnnotationSchema,
+  buildBookmarkNoteAnnotationId,
+  isBookmarkNoteTombstone
+} from '@/core/memory/bookmark-note-annotation'
+import { projectAnnotationToBookmarks } from '@/application/memory/project-bookmark-note-annotation'
+import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import {
   buildMemoryNoteId,
@@ -123,6 +130,7 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
       parsed.items.length === 0 &&
       parsed.memoryNotes.length === 0 &&
       parsed.preferences.length === 0 &&
+      parsed.bookmarkNoteAnnotations.length === 0 &&
       parsed.portraitFacts.length === 0 &&
       parsed.portraitTombstones.length === 0
     ) {
@@ -245,6 +253,35 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
         currentOwnerId,
         noteIdRemap
       })
+    }
+
+    // v2：书签附注 annotation（仅接受存活行；禁止把墓碑当存活复活）
+    if (parsed.bookmarkNoteAnnotations.length > 0) {
+      for (const raw of parsed.bookmarkNoteAnnotations) {
+        const withOwner =
+          typeof raw === 'object' && raw != null
+            ? { ...(raw as Record<string, unknown>), ownerId: currentOwnerId }
+            : raw
+        const noteParsed = BookmarkNoteAnnotationSchema.safeParse(withOwner)
+        if (!noteParsed.success) {
+          continue
+        }
+        // 导入不得复活墓碑：跳过带 deletedAt 的行
+        if (isBookmarkNoteTombstone(noteParsed.data)) {
+          continue
+        }
+        const row = {
+          ...noteParsed.data,
+          ownerId: currentOwnerId,
+          id: buildBookmarkNoteAnnotationId(currentOwnerId, noteParsed.data.urlKey)
+        }
+        const local = await bookmarkNoteAnnotationRepository.getByUrlKey(currentOwnerId, row.urlKey)
+        if (local != null && local.updatedAt > row.updatedAt) {
+          continue
+        }
+        await bookmarkNoteAnnotationRepository.put(row)
+        await projectAnnotationToBookmarks(row)
+      }
     }
 
     // v2：亲写原文 → 墓碑 → 了解清单（裁决管线）→ 否定证据校验

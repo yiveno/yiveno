@@ -24,10 +24,12 @@ import {
   MEMORY_NOTES_STORE,
   MEMORY_PAGE_PREVIEW_STORE,
   MEMORY_REGION_PREVIEW_STORE,
+  BOOKMARK_NOTE_ANNOTATIONS_STORE,
   PORTRAIT_FACTS_STORE,
   USER_PREFERENCES_STORE
 } from '@/infrastructure/indexeddb/constants'
 import { behaviorStatsRepository } from '@/infrastructure/indexeddb/behavior-stats-repository'
+import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
 import { dreamingDuplicateGroupRepository } from '@/infrastructure/indexeddb/dreaming-duplicate-group-repository'
 import { keywordIndexRepository } from '@/infrastructure/indexeddb/keyword-index-repository'
 import {
@@ -97,7 +99,7 @@ const KEEP_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const DROP_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 const LOCAL_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
 
-/** 13 表：按 owner 统计行数（含 user_preferences）。 */
+/** 14 表：按 owner 统计行数（含 user_preferences + bookmark_note_annotations）。 */
 async function countOwnerRows(ownerId: string): Promise<Record<string, number>> {
   await initializeMemoryDatabase()
   return indexedDBManager.withTransaction(
@@ -114,6 +116,7 @@ async function countOwnerRows(ownerId: string): Promise<Record<string, number>> 
       BEHAVIOR_STATS_STORE,
       PORTRAIT_FACTS_STORE,
       USER_PREFERENCES_STORE,
+      BOOKMARK_NOTE_ANNOTATIONS_STORE,
       MEMORY_REGION_PREVIEW_STORE
     ],
     'readonly',
@@ -146,6 +149,7 @@ async function countOwnerRows(ownerId: string): Promise<Record<string, number>> 
         behavior_stats: await countByOwnerField(BEHAVIOR_STATS_STORE),
         portrait_facts: await countByOwnerField(PORTRAIT_FACTS_STORE),
         user_preferences: await countByOwnerField(USER_PREFERENCES_STORE),
+        bookmark_note_annotations: await countByOwnerField(BOOKMARK_NOTE_ANNOTATIONS_STORE),
         memory_region_previews: await countByOwnerField(MEMORY_REGION_PREVIEW_STORE)
       }
     }
@@ -282,6 +286,16 @@ async function seedOwnerDerived(ownerId: string, keepId: string, dropId: string)
     lastDecayAt: null
   })
 
+  await bookmarkNoteAnnotationRepository.put({
+    id: `${ownerId}\0https://keep.example/${ownerId}`,
+    ownerId,
+    urlKey: `https://keep.example/${ownerId}`,
+    url: `https://keep.example/${ownerId}`,
+    note: 'seed bookmark note for purge',
+    createdAt: nowIso,
+    updatedAt: nowIso
+  })
+
   await userPreferencesRepository.create({
     id: crypto.randomUUID(),
     ownerId,
@@ -384,6 +398,7 @@ describe('purgeOwnerLocalData / replaceOwnerItems 边界', () => {
     expect(before.memory_items).toBe(2)
     expect(before.portrait_facts).toBe(1)
     expect(before.user_preferences).toBe(1)
+    expect(before.bookmark_note_annotations).toBe(1)
     expect(before.behavior_stats).toBe(1)
     expect(before.memory_region_previews).toBe(2)
     expect(before.memory_page_previews).toBe(2)

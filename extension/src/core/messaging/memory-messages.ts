@@ -99,8 +99,11 @@ const retryExcerptMediaRefPayloadSchema = z.object({
 
 const updateMemoryNotePayloadSchema = z.object({
   id: z.uuid(),
-  /** 空字符串表示清除附注。 */
-  note: z.string().trim().max(500)
+  /**
+   * 空字符串表示清除附注。
+   * wire 上限 5000（书签新写）；摘录仍由 application 强制 500，禁止借本批抬摘录。
+   */
+  note: z.string().trim().max(5000)
 })
 
 const recordMemoryOpenPayloadSchema = z.object({
@@ -155,6 +158,7 @@ export type CaptureRegionPreviewFailureReason = z.infer<
 export const MemoryErrorCodeSchema = z.enum([
   'MEMORY_NOT_FOUND', // 条目不存在
   'MEMORY_OPERATION_FAILED', // 通用 Memory 操作失败
+  'MEMORY_NOTE_TOO_LONG', // 附注超类型上限（书签 5000 / 摘录 500）
   'CAPTURE_UNSAVABLE_PAGE', // 当前页不可存
   'CAPTURE_EMPTY_SELECTION', // 无有效选区
   'BOOKMARK_SYNC_DISABLED', // 书签同步未开（ADR-031）

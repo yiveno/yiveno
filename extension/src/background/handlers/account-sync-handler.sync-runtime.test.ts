@@ -134,7 +134,8 @@ vi.mock('@/application/identity/owner-bucket-migration-service', () => ({
     clearedMemoryLinkStatus: 0,
     remappedMediaRefs: 0,
     remappedMediaBlobs: 0,
-    remappedUserPreferences: 0
+    remappedUserPreferences: 0,
+    remappedBookmarkNoteAnnotations: 0
   }))
 }))
 

@@ -42,6 +42,7 @@ export const LOG_SCOPES = [
   'MemoryEnrichment', // 本机异步 LLM enrichment
   'MemoryEnrichmentBackfill', // 存量 enrichment 规则回填
   'MemorySync', // Memory 云同步 pull/push/replace
+  'BookmarkNote', // 书签附注 annotation 真相源 / 投影 / 回填
   'Msg', // background 消息分发
   'Nav', // 标签页导航打开
   'Omnibox', // 地址栏 Omnibox 找回

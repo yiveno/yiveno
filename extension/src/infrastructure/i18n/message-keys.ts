@@ -164,6 +164,7 @@ export const MESSAGE_KEYS = [
   'error_local_import_invalid_format',
   'error_local_import_unsupported_version',
   'error_memory_not_found',
+  'error_memory_note_too_long',
   'error_memory_operation_failed',
   'error_open_account',
   'error_open_review',

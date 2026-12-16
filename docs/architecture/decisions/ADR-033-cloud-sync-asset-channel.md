@@ -5,7 +5,7 @@ author: agent:cursor
 scope: docs/architecture/decisions
 status: 已接受
 upstream: 用户定版（云同步覆盖面批 A · 协议与云端）；ADR-017
-downstream: supabase migrations（user_preferences / bookmark_notes）；Worker /api/memory/sync/assets/*；扩展 SyncPrefs asset 水位；批 B 偏好同步已接线；批 C/D 消费
+downstream: supabase migrations（user_preferences / bookmark_notes）；Worker /api/memory/sync/assets/*；扩展 SyncPrefs asset 水位；批 B 偏好 + 批 C 附注已接线；批 D 计数
 ---
 
 # ADR-033: 云同步 asset 通道（亲写偏好 + 书签附注层）
@@ -31,7 +31,7 @@ downstream: supabase migrations（user_preferences / bookmark_notes）；Worker 
    云同步可感范围 = **摘录 + 亲写偏好 + 书签附注层**。书签 `MemoryItem` 本体仍不上云（ADR-017 第 2 条不变）。
 
 3. **书签附注层**  
-   按规范化 URL（`url_key`）附着；同 URL 共享；书签删附注存活；仅显式清附注产生墓碑。`url_key` 归一规则由批 C 落地（去 hash、host 小写、去默认端口、query 原样保留）。
+   按规范化 URL（`url_key`）附着；同 URL 共享；书签删附注存活；仅显式清附注产生墓碑。`url_key` 归一（批 C）：去 hash、host 小写、去默认端口、query 原样保留；本机真相源 = `bookmark_note_annotations`，`clues.note` 为投影。
 
 4. **亲写偏好**  
    每 owner 单例；LWW；首次对齐并集合并；超限阻断。云端单段原文上限 20000 字。
@@ -61,8 +61,8 @@ downstream: supabase migrations（user_preferences / bookmark_notes）；Worker 
 - Supabase：`user_preferences` / `bookmark_notes` 两表 + RLS（`(select auth.uid())` + `TO authenticated`）+ 存活行非空 CHECK + `(owner_id, updated_at DESC)` 索引；owner → `auth.users` CASCADE。
 - **生产部署时序（P1）：** 必须先执行 migration `20261216060000_create_sync_asset_tables`，再部署含 asset 端点 / delete-all·delete-account 覆盖两表的 Worker；否则生产缺表会导致 delete-all / delete-account **500**。
 - Worker：`POST /api/memory/sync/assets/pull`、`POST /api/memory/sync/assets/push`；`GET /status` 扩展可选 `assets`（失败隔离为 `null`）；`latestAssetUpdatedAt` 经 ISO 归一后 `Date.parse` 取最大。
-- 扩展：`SyncPrefs` 含 `assetLastPushedAt` / `assetLastPulledAt`；批 B 已接线亲写偏好对齐四象限 + 增量 LWW + asset 隐私 ack gate；附注消费属批 C。
-- 附注服务端 schema 上限放宽至 20000（存量超限可原样上云一次）；客户端新写 cap 5000 由批 C 执行。
+- 扩展：`SyncPrefs` 含 `assetLastPushedAt` / `assetLastPulledAt`；批 B 亲写偏好 + 批 C 书签附注（对齐/增量 LWW、push 切片、双写投影、remap/purge/orphan/export）均已接线；asset 隐私 ack gate（`PRIVACY_NOTICE_VERSION` 批 C → 6）。
+- 附注服务端 schema 上限 20000（存量超限可原样上云一次）；客户端新写 cap 5000（超限拒绝不截断）。
 
 **禁止：**
 

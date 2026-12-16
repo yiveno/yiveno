@@ -26,8 +26,8 @@ describe('hasAckedCurrentPrivacyNotice', () => {
     ).toBe(false)
   })
 
-  it('旧版 ack（v4）不算已确认当前 v5', () => {
-    expect(PRIVACY_NOTICE_VERSION).toBe(5)
+  it('旧版 ack（v4）不算已确认当前 v6', () => {
+    expect(PRIVACY_NOTICE_VERSION).toBe(6)
     expect(
       hasAckedCurrentPrivacyNotice({
         noticeAckedVersion: 4,

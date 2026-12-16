@@ -2617,6 +2617,7 @@ export function useSettingsPage() {
         memoryNotes: payload.memoryNotes,
         memoryNotesMeta: payload.memoryNotesMeta,
         preferences: payload.preferences,
+        bookmarkNoteAnnotations: payload.bookmarkNoteAnnotations,
         portraitFacts: payload.portraitFacts,
         portraitTombstones: payload.portraitTombstones
       })

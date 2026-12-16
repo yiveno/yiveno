@@ -34,6 +34,9 @@ import {
   PORTRAIT_TOMBSTONES_INDEX_BY_OWNER,
   USER_PREFERENCES_STORE,
   USER_PREFERENCES_INDEX_BY_OWNER,
+  BOOKMARK_NOTE_ANNOTATIONS_STORE,
+  BOOKMARK_NOTE_ANNOTATIONS_INDEX_BY_OWNER,
+  BOOKMARK_NOTE_ANNOTATIONS_INDEX_BY_OWNER_UPDATED,
   MEMORY_REGION_PREVIEW_STORE,
   MEMORY_REGION_PREVIEW_INDEX_BY_OWNER,
   MEMORY_REGION_PREVIEW_INDEX_BY_OWNER_CAPTURED,
@@ -291,6 +294,21 @@ export function upgradeMemoryDatabase(
     }
     if (!database.objectStoreNames.contains(MEMORY_MEDIA_META_STORE)) {
       database.createObjectStore(MEMORY_MEDIA_META_STORE, { keyPath: 'ownerId' })
+    }
+  }
+
+  // v16：书签附注 annotation（build-only + contains guard；回填由应用层幂等执行，不扫 memory_items）。
+  if (oldVersion < 16 && newVersion >= 16) {
+    if (!database.objectStoreNames.contains(BOOKMARK_NOTE_ANNOTATIONS_STORE)) {
+      const noteStore = database.createObjectStore(BOOKMARK_NOTE_ANNOTATIONS_STORE, {
+        keyPath: 'id'
+      })
+      noteStore.createIndex(BOOKMARK_NOTE_ANNOTATIONS_INDEX_BY_OWNER, 'ownerId', { unique: false })
+      noteStore.createIndex(
+        BOOKMARK_NOTE_ANNOTATIONS_INDEX_BY_OWNER_UPDATED,
+        ['ownerId', 'updatedAt'],
+        { unique: false }
+      )
     }
   }
 }

@@ -16,6 +16,7 @@ import { pagePreviewRepository } from '@/infrastructure/indexeddb/page-preview-r
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
 import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
 import { regionPreviewRepository } from '@/infrastructure/indexeddb/region-preview-repository'
+import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
@@ -55,6 +56,8 @@ export type RemapOwnerBucketResult = {
   remappedMediaBlobs: number
   /** 亲写偏好改写行数（仅全量；含墓碑随迁） */
   remappedUserPreferences: number
+  /** 书签附注 annotation 改写行数（仅全量；含墓碑随迁） */
+  remappedBookmarkNoteAnnotations: number
 }
 
 function emptyResult(): RemapOwnerBucketResult {
@@ -71,7 +74,8 @@ function emptyResult(): RemapOwnerBucketResult {
     clearedMemoryLinkStatus: 0,
     remappedMediaRefs: 0,
     remappedMediaBlobs: 0,
-    remappedUserPreferences: 0
+    remappedUserPreferences: 0,
+    remappedBookmarkNoteAnnotations: 0
   }
 }
 
@@ -153,6 +157,11 @@ export async function remapOwnerBucket(
       fromOwnerId,
       toOwnerId
     )
+    // 书签附注 annotation：逐 urlKey LWW；与偏好同属 asset，全量随迁
+    const remappedBookmarkNoteAnnotations = await bookmarkNoteAnnotationRepository.remapOwnerId(
+      fromOwnerId,
+      toOwnerId
+    )
     // 媒体旁路：全量迁 refs/blobs/meta；同 hash 合并去重。书签-only 不走此分支（媒体随摘录 purge）
     const remappedMedia = await memoryMediaRepository.remapOwnerId(fromOwnerId, toOwnerId)
 
@@ -184,7 +193,8 @@ export async function remapOwnerBucket(
       clearedMemoryLinkStatus,
       remappedMediaRefs: remappedMedia.remappedRefs,
       remappedMediaBlobs: remappedMedia.remappedBlobs,
-      remappedUserPreferences
+      remappedUserPreferences,
+      remappedBookmarkNoteAnnotations
     }
     flowOk('Identity', 'remapOwnerBucket', startedAt, {
       ...result,

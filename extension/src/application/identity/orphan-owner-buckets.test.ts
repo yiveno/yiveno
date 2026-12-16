@@ -5,6 +5,7 @@ const {
   getAccountBindingMock,
   listOwnerBucketSummariesMock,
   listPrefOwnersMock,
+  listBookmarkNoteOwnersMock,
   listFactOwnersMock,
   listMediaOwnersMock,
   listNoteOwnersMock,
@@ -25,6 +26,7 @@ const {
   getAccountBindingMock: vi.fn(),
   listOwnerBucketSummariesMock: vi.fn(),
   listPrefOwnersMock: vi.fn(),
+  listBookmarkNoteOwnersMock: vi.fn(),
   listFactOwnersMock: vi.fn(),
   listMediaOwnersMock: vi.fn(),
   listNoteOwnersMock: vi.fn(),
@@ -57,6 +59,12 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
 vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
   userPreferencesRepository: {
     listDistinctOwnerIds: listPrefOwnersMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => ({
+  bookmarkNoteAnnotationRepository: {
+    listDistinctOwnerIds: listBookmarkNoteOwnersMock
   }
 }))
 
@@ -154,6 +162,7 @@ const behaviorOnlyOrphanId = '66666666-6666-4666-8666-666666666666'
 
 function stubEmptyDistinctOwners() {
   listPrefOwnersMock.mockResolvedValue([])
+  listBookmarkNoteOwnersMock.mockResolvedValue([])
   listFactOwnersMock.mockResolvedValue([])
   listMediaOwnersMock.mockResolvedValue([])
   listNoteOwnersMock.mockResolvedValue([])

@@ -3,6 +3,7 @@ import { optionalProp } from '@/core/common/optional-props'
 import { invalidateBookmarkVaultTreeOnChromeChange } from '@/background/handlers/import-handler'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import { memoryItemService } from '@/application/memory/memory-item-service'
+import { BookmarkNoteLimitError } from '@/core/memory/bookmark-note-annotation'
 import { searchVaultByOmniboxKeyword } from '@/application/vault/vault-keyword-search'
 import { capturePagePreviewOnSave } from '@/application/memory/page-preview-capture-service'
 import { recordMemoryOpen } from '@/application/memory/record-memory-open'
@@ -449,6 +450,10 @@ export async function handleUpdateMemoryNote(payload: unknown): Promise<MemoryBa
     })
     return { ok: true, item }
   } catch (error) {
+    if (error instanceof BookmarkNoteLimitError) {
+      flowFail('Memory', '更新附注', startedAt, error)
+      return toErrorResponse('MEMORY_NOTE_TOO_LONG', error)
+    }
     flowFail('Memory', '更新附注', startedAt, error)
     return toErrorResponse('MEMORY_OPERATION_FAILED', error)
   }

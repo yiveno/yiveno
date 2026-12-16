@@ -2,6 +2,8 @@
 export const MEMORY_DATABASE_NAME = 'YivenoMemoryDB' as const
 
 /**
+ * v16：书签附注真相源 `bookmark_note_annotations`（按 owner+urlKey；云同步 asset；Backup 含；
+ * 升级建表后由应用层从书签 clues.note 幂等回填，不在 upgrade 事务扫 memory_items）。
  * v15：摘录媒体旁路三表 `memory_media_blobs` / `memory_item_media_refs` / `memory_media_meta`
  * （本地-only；不进 MemoryItem payload / 云同步；Backup 不含；升级只建表不扫 `memory_items`）。
  * v14：画像了解墓碑 `portrait_tombstones`（本地-only；Backup v2 可选含；旧 chrome.storage 抑制迁入）。
@@ -14,7 +16,7 @@ export const MEMORY_DATABASE_NAME = 'YivenoMemoryDB' as const
  * v7：命题向量派生表 `memory_note_embeddings`（可重算缓存；不进 Backup；恢复后重建）。
  * v6：死链巡检派生表 `memory_link_status`（可重算；不进 Backup）。
  */
-export const MEMORY_DATABASE_VERSION = 15 as const
+export const MEMORY_DATABASE_VERSION = 16 as const
 
 export const MEMORY_ITEM_STORE = 'memory_items' as const
 
@@ -94,6 +96,18 @@ export const USER_PREFERENCES_STORE = 'user_preferences' as const
 
 /** ownerId，按归属枚举亲写偏好。 */
 export const USER_PREFERENCES_INDEX_BY_OWNER = 'by_owner' as const
+
+/**
+ * 书签附注 annotation（真相源；云同步 asset；Backup 含）。
+ * keyPath = id（`${ownerId}\0${urlKey}`）；按 ownerId 分桶。
+ */
+export const BOOKMARK_NOTE_ANNOTATIONS_STORE = 'bookmark_note_annotations' as const
+
+/** ownerId，按归属枚举书签附注。 */
+export const BOOKMARK_NOTE_ANNOTATIONS_INDEX_BY_OWNER = 'by_owner' as const
+
+/** ownerId + updatedAt，增量 push / pull 扫描。 */
+export const BOOKMARK_NOTE_ANNOTATIONS_INDEX_BY_OWNER_UPDATED = 'by_owner_updated' as const
 
 /**
  * 框选裁剪截图（独立；本地-only；不进 Backup / 云同步）。

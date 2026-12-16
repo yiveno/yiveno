@@ -11,6 +11,7 @@ const {
   listByOwnerUpdatedMock,
   getMetaMock,
   listPrefsMock,
+  listBookmarkNotesMock,
   listFactsMock,
   listTombstonesMock,
   listRefsByItemMock,
@@ -23,6 +24,7 @@ const {
   listByOwnerUpdatedMock: vi.fn(),
   getMetaMock: vi.fn(),
   listPrefsMock: vi.fn(),
+  listBookmarkNotesMock: vi.fn(),
   listFactsMock: vi.fn(),
   listTombstonesMock: vi.fn(),
   listRefsByItemMock: vi.fn(),
@@ -56,6 +58,12 @@ vi.mock('@/infrastructure/indexeddb/memory-notes-meta-repository', () => ({
 vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
   userPreferencesRepository: {
     listByOwner: listPrefsMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => ({
+  bookmarkNoteAnnotationRepository: {
+    listByOwner: listBookmarkNotesMock
   }
 }))
 
@@ -164,6 +172,7 @@ describe('assembleSignOutPreservationZip', () => {
     listByOwnerUpdatedMock.mockResolvedValue([])
     getMetaMock.mockResolvedValue(null)
     listPrefsMock.mockResolvedValue([{ id: 'pref-1' }])
+    listBookmarkNotesMock.mockResolvedValue([])
     listFactsMock.mockResolvedValue([])
     listTombstonesMock.mockResolvedValue([])
   })

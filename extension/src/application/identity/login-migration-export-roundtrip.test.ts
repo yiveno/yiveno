@@ -19,9 +19,11 @@ const {
   invalidateBookmarkSyncAlignmentCacheMock,
   bumpMemoryVaultRevisionMock,
   listPreferencesByOwnerMock,
+  listBookmarkNotesByOwnerMock,
   listPortraitFactsByOwnerMock,
   listPortraitTombstonesByOwnerMock,
   listPrefDistinctOwnerIdsMock,
+  listBookmarkNoteDistinctOwnerIdsMock,
   listFactDistinctOwnerIdsMock,
   listMediaDistinctOwnerIdsMock,
   emptyDistinctOwnersMock,
@@ -47,9 +49,11 @@ const {
   invalidateBookmarkSyncAlignmentCacheMock: vi.fn(),
   bumpMemoryVaultRevisionMock: vi.fn(),
   listPreferencesByOwnerMock: vi.fn(),
+  listBookmarkNotesByOwnerMock: vi.fn(),
   listPortraitFactsByOwnerMock: vi.fn(),
   listPortraitTombstonesByOwnerMock: vi.fn(),
   listPrefDistinctOwnerIdsMock: vi.fn(),
+  listBookmarkNoteDistinctOwnerIdsMock: vi.fn(),
   listFactDistinctOwnerIdsMock: vi.fn(),
   listMediaDistinctOwnerIdsMock: vi.fn(),
   emptyDistinctOwnersMock: vi.fn(async () => []),
@@ -120,6 +124,15 @@ vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
     getById: getPreferenceByIdMock,
     put: vi.fn(async (row: unknown) => row),
     putMany: putPreferencesManyMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => ({
+  bookmarkNoteAnnotationRepository: {
+    listByOwner: listBookmarkNotesByOwnerMock,
+    listDistinctOwnerIds: listBookmarkNoteDistinctOwnerIdsMock,
+    put: vi.fn(async (row: unknown) => row),
+    getByUrlKey: vi.fn(async () => null)
   }
 }))
 
@@ -282,9 +295,11 @@ describe('login-migration Export 往返', () => {
     putMetaMock.mockResolvedValue(undefined)
     bumpMemoryVaultRevisionMock.mockResolvedValue(1)
     listPreferencesByOwnerMock.mockResolvedValue([])
+    listBookmarkNotesByOwnerMock.mockResolvedValue([])
     listPortraitFactsByOwnerMock.mockResolvedValue([])
     listPortraitTombstonesByOwnerMock.mockResolvedValue([])
     listPrefDistinctOwnerIdsMock.mockResolvedValue([])
+    listBookmarkNoteDistinctOwnerIdsMock.mockResolvedValue([])
     listFactDistinctOwnerIdsMock.mockResolvedValue([])
     listMediaDistinctOwnerIdsMock.mockResolvedValue([])
     putPreferencesManyMock.mockResolvedValue(0)

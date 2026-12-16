@@ -12,6 +12,7 @@ const {
   listByOwnerUpdatedMock,
   getMetaMock,
   listPreferencesMock,
+  listBookmarkNotesMock,
   listPortraitFactsMock,
   listPortraitTombstonesMock,
   exportLoginMigrationBackupMock
@@ -23,6 +24,7 @@ const {
   listByOwnerUpdatedMock: vi.fn(),
   getMetaMock: vi.fn(),
   listPreferencesMock: vi.fn(),
+  listBookmarkNotesMock: vi.fn(),
   listPortraitFactsMock: vi.fn(),
   listPortraitTombstonesMock: vi.fn(),
   exportLoginMigrationBackupMock: vi.fn()
@@ -55,6 +57,12 @@ vi.mock('@/infrastructure/indexeddb/memory-notes-meta-repository', () => ({
 vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
   userPreferencesRepository: {
     listByOwner: (...args: unknown[]) => listPreferencesMock(...args)
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => ({
+  bookmarkNoteAnnotationRepository: {
+    listByOwner: (...args: unknown[]) => listBookmarkNotesMock(...args)
   }
 }))
 
@@ -116,6 +124,7 @@ describe('assemble-local-memory-export', () => {
     countByOwnerMock.mockResolvedValue(0)
     getMetaMock.mockResolvedValue(null)
     listPreferencesMock.mockResolvedValue([])
+    listBookmarkNotesMock.mockResolvedValue([])
     listPortraitFactsMock.mockResolvedValue([])
     listPortraitTombstonesMock.mockResolvedValue([])
   })
@@ -154,6 +163,7 @@ describe('assemble-local-memory-export', () => {
       memoryNotesMeta: null,
       sourceOwnerIds: ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'],
       preferences: [],
+      bookmarkNoteAnnotations: [],
       portraitFacts: [],
       portraitTombstones: []
     })

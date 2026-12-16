@@ -108,6 +108,7 @@ export function useLoginMigrationDialog() {
         memoryNotesMeta: payload.memoryNotesMeta,
         sourceOwnerIds: payload.sourceOwnerIds,
         preferences: payload.preferences,
+        bookmarkNoteAnnotations: payload.bookmarkNoteAnnotations,
         portraitFacts: payload.portraitFacts,
         portraitTombstones: payload.portraitTombstones
       })

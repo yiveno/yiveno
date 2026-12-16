@@ -19,9 +19,11 @@ const {
   listByOwnerUpdatedMock,
   getMetaMock,
   listPreferencesByOwnerMock,
+  listBookmarkNotesByOwnerMock,
   listPortraitFactsByOwnerMock,
   listPortraitTombstonesByOwnerMock,
   listPrefDistinctOwnerIdsMock,
+  listBookmarkNoteDistinctOwnerIdsMock,
   listFactDistinctOwnerIdsMock,
   listMediaDistinctOwnerIdsMock,
   emptyDistinctOwnersMock
@@ -44,9 +46,11 @@ const {
   listByOwnerUpdatedMock: vi.fn(),
   getMetaMock: vi.fn(),
   listPreferencesByOwnerMock: vi.fn(),
+  listBookmarkNotesByOwnerMock: vi.fn(),
   listPortraitFactsByOwnerMock: vi.fn(),
   listPortraitTombstonesByOwnerMock: vi.fn(),
   listPrefDistinctOwnerIdsMock: vi.fn(),
+  listBookmarkNoteDistinctOwnerIdsMock: vi.fn(),
   listFactDistinctOwnerIdsMock: vi.fn(),
   listMediaDistinctOwnerIdsMock: vi.fn(),
   emptyDistinctOwnersMock: vi.fn(async () => [])
@@ -116,6 +120,13 @@ vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
       return Array.isArray(rows) ? rows.length : 0
     },
     listDistinctOwnerIds: listPrefDistinctOwnerIdsMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => ({
+  bookmarkNoteAnnotationRepository: {
+    listByOwner: listBookmarkNotesByOwnerMock,
+    listDistinctOwnerIds: listBookmarkNoteDistinctOwnerIdsMock
   }
 }))
 
@@ -192,9 +203,11 @@ describe('login-migration', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     listPreferencesByOwnerMock.mockResolvedValue([])
+    listBookmarkNotesByOwnerMock.mockResolvedValue([])
     listPortraitFactsByOwnerMock.mockResolvedValue([])
     listPortraitTombstonesByOwnerMock.mockResolvedValue([])
     listPrefDistinctOwnerIdsMock.mockResolvedValue([])
+    listBookmarkNoteDistinctOwnerIdsMock.mockResolvedValue([])
     listFactDistinctOwnerIdsMock.mockResolvedValue([])
     listMediaDistinctOwnerIdsMock.mockResolvedValue([])
     getOrCreateLocalProfileMock.mockResolvedValue({

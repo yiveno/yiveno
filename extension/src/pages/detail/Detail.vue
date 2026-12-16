@@ -7,6 +7,10 @@ import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
 import AppTextarea from '@/infrastructure/ui/AppTextarea.vue'
 
+import {
+  BOOKMARK_NOTE_CLIENT_MAX,
+  EXCERPT_NOTE_CLIENT_MAX
+} from '@/core/memory/bookmark-note-annotation'
 import type {
   BookmarkMemoryItem,
   MemoryItem,
@@ -58,8 +62,7 @@ const deleteConfirmOpen = ref(false)
 const deleteConfirmError = ref('')
 const vaultOpenError = ref('')
 
-/** 附注编辑（仅 clues.note，不改正文）。 */
-const NOTE_MAX_LENGTH = 500
+/** 附注编辑（仅 clues.note，不改正文）。书签 5000 / 摘录 500；禁止静默截断。 */
 const NOTE_TEXTAREA_ID = 'detail-note-editor'
 const noteEditing = ref(false)
 const noteSaving = ref(false)
@@ -78,6 +81,16 @@ const bookmark = computed((): BookmarkMemoryItem | null => {
   const current = item.value
   return current?.type === 'bookmark' ? current : null
 })
+
+/** 类型分流上限；存量超限时 maxlength 放宽以显示全文，保存仍拒超限。 */
+const noteMaxLength = computed(() => {
+  const cap = bookmark.value ? BOOKMARK_NOTE_CLIENT_MAX : EXCERPT_NOTE_CLIENT_MAX
+  return Math.max(cap, noteDraft.value.length)
+})
+
+const noteClientCap = computed(() =>
+  bookmark.value ? BOOKMARK_NOTE_CLIENT_MAX : EXCERPT_NOTE_CLIENT_MAX
+)
 
 const autoExtractEntry = ref<AutoExtractIndexEntry | null>(null)
 
@@ -395,7 +408,12 @@ async function saveNote(): Promise<void> {
   noteSaving.value = true
   noteError.value = ''
   try {
-    const note = noteDraft.value.trim().slice(0, NOTE_MAX_LENGTH)
+    const note = noteDraft.value.trim()
+    // 禁止静默截断：超类型上限直接明示
+    if (note.length > noteClientCap.value) {
+      noteError.value = tMemoryError('MEMORY_NOTE_TOO_LONG')
+      return
+    }
     const response = await updateMemoryNote({ id: current.id, note })
     if (!response.ok || !('item' in response)) {
       noteError.value = response.ok
@@ -738,7 +756,7 @@ onMounted(() => {
             <AppTextarea
               :id="NOTE_TEXTAREA_ID"
               v-model="noteDraft"
-              :maxlength="NOTE_MAX_LENGTH"
+              :maxlength="noteMaxLength"
               :placeholder="t('selection_toolbar_note_placeholder')"
               :disabled="noteSaving"
               :aria-label="t('detail_note_label')"
@@ -901,7 +919,7 @@ onMounted(() => {
             <AppTextarea
               :id="NOTE_TEXTAREA_ID"
               v-model="noteDraft"
-              :maxlength="NOTE_MAX_LENGTH"
+              :maxlength="noteMaxLength"
               :placeholder="t('selection_toolbar_note_placeholder')"
               :disabled="noteSaving"
               :aria-label="t('detail_note_label')"

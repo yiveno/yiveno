@@ -1690,7 +1690,7 @@
     "message": "Couldn't sync the MCP switch to the cloud. Local setting still saved—try again when you're online."
   },
   "settings_privacy_sync_confirm": {
-    "message": "Turning on cloud sync aligns excerpts on this device with your Yiveno cloud account, uploading local excerpts and your written preferences as needed. Bookmark notes and full bookmark URLs (including query strings) will upload when note sync ships; bookmark entries themselves stay local from this browser."
+    "message": "Turning on cloud sync aligns excerpts on this device with your Yiveno cloud account, uploading local excerpts, your written preferences, and bookmark notes with full bookmark URLs (including query strings) as needed. Bookmark entries themselves stay local from this browser."
   },
   "settings_sync_asset_preference_merge_blocked": {
     "message": "Your written preferences on this device and in the cloud are both long and can’t be merged yet (over 20,000 characters). Excerpt sync still works. Shorten either copy, then sync again."
@@ -2832,6 +2832,9 @@
   },
   "error_memory_not_found": {
     "message": "This memory was not found. It may have been deleted."
+  },
+  "error_memory_note_too_long": {
+    "message": "That note is too long. Shorten it, then save."
   },
   "error_memory_operation_failed": {
     "message": "Couldn’t finish that. Try again."

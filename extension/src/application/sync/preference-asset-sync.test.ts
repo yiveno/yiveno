@@ -13,7 +13,11 @@ const {
   getForSyncMock,
   listByOwnerMock,
   putMock,
-  hardDeleteMock
+  hardDeleteMock,
+  mergeNotesMock,
+  pushChunksMock,
+  backfillMock,
+  listAllByOwnerIdMock
 } = vi.hoisted(() => ({
   getPrivacyPrefsMock: vi.fn(),
   getSyncPrefsMock: vi.fn(),
@@ -23,7 +27,11 @@ const {
   getForSyncMock: vi.fn(),
   listByOwnerMock: vi.fn(),
   putMock: vi.fn(),
-  hardDeleteMock: vi.fn()
+  hardDeleteMock: vi.fn(),
+  mergeNotesMock: vi.fn(),
+  pushChunksMock: vi.fn(),
+  backfillMock: vi.fn(),
+  listAllByOwnerIdMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
@@ -46,6 +54,24 @@ vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
     listByOwner: (...args: unknown[]) => listByOwnerMock(...args),
     put: (...args: unknown[]) => putMock(...args),
     hardDeleteById: (...args: unknown[]) => hardDeleteMock(...args)
+  }
+}))
+
+vi.mock('@/application/sync/bookmark-note-asset-sync', () => ({
+  annotationToAssetPayload: (row: { urlKey: string }) => row,
+  mergeRemoteBookmarkNotes: (...args: unknown[]) => mergeNotesMock(...args),
+  pushAssetsWithBookmarkNoteChunks: (...args: unknown[]) => pushChunksMock(...args),
+  BOOKMARK_NOTE_PUSH_CHUNK_SIZE: 2000
+}))
+
+vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => ({
+  backfillBookmarkNoteAnnotationsFromBookmarks: (...args: unknown[]) => backfillMock(...args),
+  bookmarkNoteAnnotationRepository: {}
+}))
+
+vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
+  memoryItemRepository: {
+    listAllByOwnerId: (...args: unknown[]) => listAllByOwnerIdMock(...args)
   }
 }))
 
@@ -120,6 +146,23 @@ describe('preference-asset-sync', () => {
     putMock.mockImplementation(async (r: unknown) => r)
     hardDeleteMock.mockResolvedValue(undefined)
     pushMock.mockResolvedValue({ written: { writtenPreferences: 1, writtenBookmarkNotes: 0 } })
+    mergeNotesMock.mockResolvedValue({
+      appliedRemote: 0,
+      toPush: [],
+      maxUpdatedAt: null
+    })
+    pushChunksMock.mockImplementation(
+      async (input: { accessToken: string; preference?: unknown; bookmarkNotes: unknown[] }) => {
+        if (input.preference || input.bookmarkNotes.length > 0) {
+          await pushMock(input.accessToken, {
+            ...(input.preference ? { preference: input.preference } : {}),
+            ...(input.bookmarkNotes.length > 0 ? { bookmarkNotes: input.bookmarkNotes } : {})
+          })
+        }
+      }
+    )
+    backfillMock.mockResolvedValue({ written: 0, skipped: 0 })
+    listAllByOwnerIdMock.mockResolvedValue([])
   })
 
   it('未 ack → 零 pull/push', async () => {

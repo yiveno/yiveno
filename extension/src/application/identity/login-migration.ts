@@ -35,7 +35,10 @@ import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrai
 import type { PortraitTombstoneRecord } from '@/core/portrait/portrait-tombstone'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import type { PortraitFactRecord } from '@/core/portrait/portrait-facts'
+import type { BookmarkNoteAnnotation } from '@/core/memory/bookmark-note-annotation'
+import { isBookmarkNoteTombstone } from '@/core/memory/bookmark-note-annotation'
 import type { UserPreferenceRecord } from '@/core/preferences/user-preference'
+import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
@@ -252,6 +255,8 @@ export type LoginMigrationExportPayload = {
   sourceOwnerIds: string[]
   /** v2：亲写偏好（各源桶合并）。 */
   preferences: UserPreferenceRecord[]
+  /** v2：书签附注 annotation（各源桶合并；仅存活）。 */
+  bookmarkNoteAnnotations: BookmarkNoteAnnotation[]
   /** v2：画像事实（各源桶合并；过滤纯 invalid 且未进画像）。 */
   portraitFacts: PortraitFactRecord[]
   /** v2：画像墓碑（各源桶合并）。 */
@@ -336,6 +341,7 @@ export async function exportLoginMigrationBackup(
     const memoryNotes: MemoryNoteRecord[] = []
     const metas: MemoryNotesMeta[] = []
     const preferences: UserPreferenceRecord[] = []
+    const bookmarkNoteAnnotations: BookmarkNoteAnnotation[] = []
     const portraitFacts: PortraitFactRecord[] = []
     const portraitTombstones: PortraitTombstoneRecord[] = []
 
@@ -360,6 +366,11 @@ export async function exportLoginMigrationBackup(
       }
 
       preferences.push(...(await userPreferencesRepository.listByOwner(ownerId)))
+      bookmarkNoteAnnotations.push(
+        ...(
+          await bookmarkNoteAnnotationRepository.listByOwner(ownerId, { includeDeleted: true })
+        ).filter(row => !isBookmarkNoteTombstone(row))
+      )
       const facts = await portraitFactsRepository.listByOwner(ownerId)
       portraitFacts.push(...facts.filter(f => f.inPortrait || f.state !== 'invalid'))
       portraitTombstones.push(...(await portraitTombstonesRepository.listByOwner(ownerId)))
@@ -379,6 +390,7 @@ export async function exportLoginMigrationBackup(
       memoryNotesMeta,
       sourceOwnerIds,
       preferences,
+      bookmarkNoteAnnotations,
       portraitFacts,
       portraitTombstones
     }
@@ -389,6 +401,7 @@ export async function exportLoginMigrationBackup(
       hasMeta: payload.memoryNotesMeta != null,
       sourceOwnerCount: payload.sourceOwnerIds.length,
       preferenceCount: preferences.length,
+      bookmarkNoteAnnotationCount: bookmarkNoteAnnotations.length,
       portraitFactCount: portraitFacts.length,
       portraitTombstoneCount: portraitTombstones.length
     })

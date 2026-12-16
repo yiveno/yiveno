@@ -135,6 +135,24 @@ vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
   }
 }))
 
+vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => ({
+  backfillBookmarkNoteAnnotationsFromBookmarks: vi.fn(async () => ({ written: 0, skipped: 0 })),
+  bookmarkNoteAnnotationRepository: {
+    getByUrlKey: vi.fn(async () => null),
+    listUpdatedAfter: vi.fn(async () => []),
+    listByOwner: vi.fn(async () => []),
+    listDistinctOwnerIds: vi.fn(async () => []),
+    put: vi.fn(async (r: unknown) => r),
+    putMany: vi.fn(async () => undefined),
+    hardDeleteByOwner: vi.fn(async () => 0),
+    remapOwnerId: vi.fn(async () => 0)
+  }
+}))
+
+vi.mock('@/application/memory/project-bookmark-note-annotation', () => ({
+  projectAnnotationToBookmarks: vi.fn(async () => 0)
+}))
+
 vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
   memoryMediaRepository: {
     countDistinctReadySha256ForItems: vi.fn(async () => 0)
@@ -164,7 +182,8 @@ vi.mock('@/application/identity/owner-bucket-migration-service', () => ({
     clearedMemoryLinkStatus: 0,
     remappedMediaRefs: 0,
     remappedMediaBlobs: 0,
-    remappedUserPreferences: 0
+    remappedUserPreferences: 0,
+    remappedBookmarkNoteAnnotations: 0
   }))
 }))
 
@@ -367,7 +386,18 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
   })
 
   it('换号竞态：asset pull 返回后 generation 失效 → 不写水位/IDB', async () => {
-    const pulled = defer<{ preference: null; bookmarkNotes: never[] }>()
+    const pulled = defer<{
+      preference: {
+        id: string
+        ownerId: string
+        text: string
+        source: string
+        createdAt: string
+        updatedAt: string
+        deletedAt: null
+      }
+      bookmarkNotes: never[]
+    }>()
     pullRemoteSyncAssetsMock.mockReturnValue(pulled.promise)
 
     const setEnabledPromise = handleSetSyncEnabled(true)
@@ -382,10 +412,22 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
       accountId: '33333333-3333-4333-8333-333333333333',
       boundAt: '2026-01-02T00:00:00.000Z'
     })
-    pulled.resolve({ preference: null, bookmarkNotes: [] })
+    // 非空远端偏好：无代际守卫时会 putPref；失效后必须拦截
+    pulled.resolve({
+      preference: {
+        id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        ownerId: accountId,
+        text: 'stale remote preference',
+        source: 'manual',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-03-01T00:00:00.000Z',
+        deletedAt: null
+      },
+      bookmarkNotes: []
+    })
 
     await setEnabledPromise
-    // asset 水位/IDB 不得被旧账号在途结果推进（后续 alarm 代际失效可整体失败）
+    // asset 水位/IDB 不得被旧账号在途结果推进
     expect(assetWatermarkPatchCalls()).toHaveLength(0)
     expect(putPrefMock).not.toHaveBeenCalled()
   })
@@ -414,8 +456,23 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
   })
 
   it('handleIncrementalMemorySync：generation 失效 → 不写 asset、不推进水位', async () => {
-    syncPrefsState = { enabled: true }
-    const pulled = defer<{ preference: null; bookmarkNotes: never[] }>()
+    syncPrefsState = {
+      enabled: true,
+      assetLastPulledAt: '2026-01-01T00:00:00.000Z',
+      assetLastPushedAt: '2026-01-01T00:00:00.000Z'
+    }
+    const pulled = defer<{
+      preference: {
+        id: string
+        ownerId: string
+        text: string
+        source: string
+        createdAt: string
+        updatedAt: string
+        deletedAt: null
+      }
+      bookmarkNotes: never[]
+    }>()
     pullRemoteSyncAssetsMock.mockReturnValue(pulled.promise)
 
     const incrementalPromise = handleIncrementalMemorySync()
@@ -428,10 +485,114 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
       accountId: '33333333-3333-4333-8333-333333333333',
       boundAt: '2026-01-02T00:00:00.000Z'
     })
-    pulled.resolve({ preference: null, bookmarkNotes: [] })
+    pulled.resolve({
+      preference: {
+        id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        ownerId: accountId,
+        text: 'incremental stale remote',
+        source: 'manual',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-03-01T00:00:00.000Z',
+        deletedAt: null
+      },
+      bookmarkNotes: []
+    })
 
     await incrementalPromise
     expect(assetWatermarkPatchCalls()).toHaveLength(0)
     expect(putPrefMock).not.toHaveBeenCalled()
+  })
+
+  it('增量已有 asset 水位：走增量 LWW 分支，摘录 pull 与摘录水位仍推进', async () => {
+    const remoteUpdatedAt = '2026-02-10T12:00:00.000Z'
+    syncPrefsState = {
+      enabled: true,
+      lastPulledAt: '2026-01-01T00:00:00.000Z',
+      lastPushedAt: '2026-01-01T00:00:00.000Z',
+      assetLastPulledAt: '2026-01-15T00:00:00.000Z',
+      assetLastPushedAt: '2026-01-15T00:00:00.000Z'
+    }
+    pullRemoteMemoryItemsMock.mockResolvedValue([
+      {
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        ownerId: accountId,
+        sourceLocalProfileId: accountId,
+        type: 'text_excerpt',
+        payload: {
+          selectedText: 'excerpt body',
+          sourceUrl: 'https://example.com/a',
+          pageTitle: 't',
+          domain: 'example.com'
+        },
+        clues: {
+          keywords: [],
+          entities: [],
+          tags: [],
+          openCount: 0,
+          settledCount: 0,
+          dismissCount: 0
+        },
+        createdAt: '2026-02-01T00:00:00.000Z',
+        updatedAt: remoteUpdatedAt,
+        deletedAt: null
+      }
+    ])
+    pullRemoteSyncAssetsMock.mockResolvedValue({ preference: null, bookmarkNotes: [] })
+
+    const result = await handleIncrementalMemorySync()
+    expect(result.ok).toBe(true)
+    expect(pullRemoteMemoryItemsMock).toHaveBeenCalled()
+    expect(pullRemoteSyncAssetsMock).toHaveBeenCalled()
+    expect(putManyMock).toHaveBeenCalled()
+    const excerptPatches = patchSyncPrefsMock.mock.calls
+      .map(c => c[0] as Record<string, unknown>)
+      .filter(p => 'lastPulledAt' in p || 'lastPushedAt' in p)
+    expect(excerptPatches.length).toBeGreaterThan(0)
+    expect(
+      excerptPatches.some(
+        p => typeof p.lastPulledAt === 'string' && (p.lastPulledAt as string) >= remoteUpdatedAt
+      )
+    ).toBe(true)
+  })
+
+  it('增量已有 asset 水位 + 远端较新偏好：LWW 落盘且摘录水位推进', async () => {
+    syncPrefsState = {
+      enabled: true,
+      lastPulledAt: '2026-01-01T00:00:00.000Z',
+      lastPushedAt: '2026-01-01T00:00:00.000Z',
+      assetLastPulledAt: '2026-01-15T00:00:00.000Z',
+      assetLastPushedAt: '2026-01-15T00:00:00.000Z'
+    }
+    getForSyncMock.mockResolvedValue({
+      id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      ownerId: accountId,
+      kind: 'statement',
+      text: 'local older',
+      source: 'manual',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-10T00:00:00.000Z'
+    })
+    pullRemoteMemoryItemsMock.mockResolvedValue([])
+    pullRemoteSyncAssetsMock.mockResolvedValue({
+      preference: {
+        id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        ownerId: accountId,
+        text: 'remote newer',
+        source: 'manual',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-02-01T00:00:00.000Z',
+        deletedAt: null
+      },
+      bookmarkNotes: []
+    })
+
+    const result = await handleIncrementalMemorySync()
+    expect(result.ok).toBe(true)
+    expect(putPrefMock).toHaveBeenCalledWith(expect.objectContaining({ text: 'remote newer' }))
+    expect(pullRemoteMemoryItemsMock).toHaveBeenCalled()
+    const excerptPatches = patchSyncPrefsMock.mock.calls
+      .map(c => c[0] as Record<string, unknown>)
+      .filter(p => 'lastPulledAt' in p || 'lastPushedAt' in p)
+    expect(excerptPatches.length).toBeGreaterThan(0)
   })
 })

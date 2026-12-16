@@ -34,7 +34,9 @@ import {
 } from '@/infrastructure/indexeddb/memory-media-types'
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
 import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
+import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
+import { isBookmarkNoteTombstone } from '@/core/memory/bookmark-note-annotation'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
 /** zip 内 manifest（条数 / 资产 / 缺失引用）。 */
@@ -89,6 +91,7 @@ export async function assembleSignOutOwnerBucketsBackup(): Promise<{
   memoryNotes: MemoryNoteRecord[]
   memoryNotesMeta: MemoryNotesMeta | null
   preferences: Awaited<ReturnType<typeof userPreferencesRepository.listByOwner>>
+  bookmarkNoteAnnotations: Awaited<ReturnType<typeof bookmarkNoteAnnotationRepository.listByOwner>>
   portraitFacts: Awaited<ReturnType<typeof portraitFactsRepository.listByOwner>>
   portraitTombstones: Awaited<ReturnType<typeof portraitTombstonesRepository.listByOwner>>
   bookmarkNoteCount: number
@@ -102,6 +105,9 @@ export async function assembleSignOutOwnerBucketsBackup(): Promise<{
   const items: MemoryItem[] = []
   const memoryNotes: MemoryNoteRecord[] = []
   const preferences: Awaited<ReturnType<typeof userPreferencesRepository.listByOwner>> = []
+  const bookmarkNoteAnnotations: Awaited<
+    ReturnType<typeof bookmarkNoteAnnotationRepository.listByOwner>
+  > = []
   const portraitFacts: Awaited<ReturnType<typeof portraitFactsRepository.listByOwner>> = []
   const portraitTombstones: Awaited<ReturnType<typeof portraitTombstonesRepository.listByOwner>> =
     []
@@ -114,7 +120,7 @@ export async function assembleSignOutOwnerBucketsBackup(): Promise<{
     })
     items.push(...bucket)
     for (const item of bucket) {
-      // 软删书签不计入 bookmarkNoteCount（manifest 口径）
+      // 软删书签不计入 bookmarkNoteCount（manifest 口径；批 D 前仍读 clues.note）
       if (
         item.deletedAt == null &&
         item.type === 'bookmark' &&
@@ -136,6 +142,11 @@ export async function assembleSignOutOwnerBucketsBackup(): Promise<{
       metas.push(meta)
     }
     preferences.push(...(await userPreferencesRepository.listByOwner(ownerId)))
+    bookmarkNoteAnnotations.push(
+      ...(
+        await bookmarkNoteAnnotationRepository.listByOwner(ownerId, { includeDeleted: true })
+      ).filter(row => !isBookmarkNoteTombstone(row))
+    )
     portraitFacts.push(
       ...(await portraitFactsRepository.listByOwner(ownerId)).filter(
         fact => fact.inPortrait || fact.state !== 'invalid'
@@ -158,6 +169,7 @@ export async function assembleSignOutOwnerBucketsBackup(): Promise<{
     memoryNotes,
     memoryNotesMeta,
     preferences,
+    bookmarkNoteAnnotations,
     portraitFacts,
     portraitTombstones,
     bookmarkNoteCount
@@ -237,6 +249,7 @@ export async function assembleSignOutPreservationZip(): Promise<SignOutPreservat
       memoryNotesMeta: backup.memoryNotesMeta,
       sourceOwnerIds: backup.sourceOwnerIds,
       preferences: backup.preferences,
+      bookmarkNoteAnnotations: backup.bookmarkNoteAnnotations,
       portraitFacts: backup.portraitFacts,
       portraitTombstones: backup.portraitTombstones
     })

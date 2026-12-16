@@ -64,6 +64,7 @@ export function contentScriptT(key: MessageKey, substitutions?: string | string[
 const MEMORY_ERROR_KEYS = {
   MEMORY_NOT_FOUND: 'error_memory_not_found',
   MEMORY_OPERATION_FAILED: 'error_memory_operation_failed',
+  MEMORY_NOTE_TOO_LONG: 'error_memory_note_too_long',
   CAPTURE_UNSAVABLE_PAGE: 'error_capture_unsavable_page',
   CAPTURE_EMPTY_SELECTION: 'error_capture_empty_selection',
   BOOKMARK_SYNC_DISABLED: 'error_bookmark_sync_disabled',

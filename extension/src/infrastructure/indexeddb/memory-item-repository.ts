@@ -39,6 +39,7 @@ import {
   MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP,
   MEMORY_OWNER_TYPE_SCAN_PAGE_SIZE
 } from '@/infrastructure/indexeddb/memory-owner-type-scan'
+import { resolveBookmarkNoteFromAnnotation } from '@/infrastructure/indexeddb/bookmark-note-projection'
 import { initializeMemoryDatabase } from '@/infrastructure/indexeddb/memory-db'
 import { listDistinctOwnerIdsFromStore } from '@/infrastructure/indexeddb/list-distinct-owner-ids'
 import { keywordIndexRepository } from '@/infrastructure/indexeddb/keyword-index-repository'
@@ -262,11 +263,32 @@ export class MemoryItemRepository {
     await initializeMemoryDatabase()
   }
 
-  /** 写入 Bookmark MemoryItem。 */
+  /** 写入 Bookmark MemoryItem；若有 annotation 则投影 clues.note（禁止空灌覆盖）。 */
   async createBookmark(input: CreateBookmarkInput): Promise<MemoryItem> {
     const item = await this.buildBookmarkItem(input)
-    await this.put(item)
-    return item
+    if (item.type !== 'bookmark') {
+      throw new Error('createBookmark_expected_bookmark')
+    }
+    const projected = await resolveBookmarkNoteFromAnnotation({
+      ownerId: item.ownerId,
+      url: item.payload.url,
+      ...(item.clues.note != null ? { incomingNote: item.clues.note } : {})
+    })
+    const withNote: MemoryItem =
+      projected === item.clues.note?.trim() || (projected == null && !item.clues.note?.trim())
+        ? item
+        : {
+            ...item,
+            clues: projected
+              ? { ...item.clues, note: projected }
+              : (() => {
+                  const next = { ...item.clues }
+                  delete next.note
+                  return next
+                })()
+          }
+    await this.put(withNote)
+    return withNote
   }
 
   /**
@@ -561,6 +583,32 @@ export class MemoryItemRepository {
       now: () => new Date().toISOString()
     })
 
+    // annotation 真相源优先；无 annotation 时保留既有 clues.note（禁止空灌覆盖）
+    const incomingNote = existing.clues.note ?? next.clues.note
+    const projectedNote = await resolveBookmarkNoteFromAnnotation({
+      ownerId: existing.ownerId,
+      url: next.payload.url || existing.payload.url,
+      ...(incomingNote != null ? { incomingNote } : {})
+    })
+
+    const mergedClues = {
+      ...next.clues,
+      openCount: existing.clues.openCount,
+      lastOpenedAt: existing.clues.lastOpenedAt,
+      settledCount: existing.clues.settledCount,
+      lastSettledAt: existing.clues.lastSettledAt,
+      dismissCount: existing.clues.dismissCount,
+      lastDismissedAt: existing.clues.lastDismissedAt,
+      tags: mergeUniqueStrings(existing.clues.tags, next.clues.tags),
+      keywords: mergeUniqueStrings(existing.clues.keywords, next.clues.keywords),
+      entities: mergeUniqueStrings(existing.clues.entities, next.clues.entities)
+    }
+    if (projectedNote) {
+      mergedClues.note = projectedNote
+    } else {
+      delete mergedClues.note
+    }
+
     const merged: MemoryItem = {
       ...next,
       id: existing.id,
@@ -568,19 +616,7 @@ export class MemoryItemRepository {
       deletedAt: null,
       // 以 Chrome dateAdded 校正近因；无则保留原 createdAt
       createdAt: next.payload.chromeCreatedAt ?? existing.createdAt,
-      clues: {
-        ...next.clues,
-        openCount: existing.clues.openCount,
-        lastOpenedAt: existing.clues.lastOpenedAt,
-        settledCount: existing.clues.settledCount,
-        lastSettledAt: existing.clues.lastSettledAt,
-        dismissCount: existing.clues.dismissCount,
-        lastDismissedAt: existing.clues.lastDismissedAt,
-        tags: mergeUniqueStrings(existing.clues.tags, next.clues.tags),
-        keywords: mergeUniqueStrings(existing.clues.keywords, next.clues.keywords),
-        entities: mergeUniqueStrings(existing.clues.entities, next.clues.entities),
-        note: existing.clues.note ?? next.clues.note
-      }
+      clues: mergedClues
     }
 
     await this.put(merged)
@@ -926,8 +962,10 @@ export class MemoryItemRepository {
   /**
    * 更新 clues.note（书签/摘录事后补注）。
    * 空字符串清除附注；会更新 updatedAt。
+   * 书签双写由 application `MemoryItemService.updateNote` 编排；本方法仅写条目投影。
+   * @param updatedAtIso 可选；与 annotation 双写共用同一时刻
    */
-  async updateNote(id: string, note: string): Promise<MemoryItem | null> {
+  async updateNote(id: string, note: string, updatedAtIso?: string): Promise<MemoryItem | null> {
     const ownerId = await getCurrentOwnerId()
     const existing = await this.getById(id, ownerId)
     if (!existing) {
@@ -945,7 +983,7 @@ export class MemoryItemRepository {
     const updated: MemoryItem = {
       ...existing,
       clues: nextClues,
-      updatedAt: new Date().toISOString()
+      updatedAt: updatedAtIso ?? new Date().toISOString()
     }
 
     await this.put(updated)

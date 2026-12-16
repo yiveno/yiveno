@@ -1690,7 +1690,7 @@
     "message": "无法将 MCP 开关同步到云端。本机设置已保存——联网后再试。"
   },
   "settings_privacy_sync_confirm": {
-    "message": "开启云同步会将本机摘录与你的 Yiveno 云端账号对齐，本地摘录与亲写偏好原文将按需上传。书签附注与完整书签链接（含 query）会在附注同步上线后上传；书签条目本身仍留在本机浏览器。"
+    "message": "开启云同步会将本机摘录与你的 Yiveno 云端账号对齐，本地摘录、亲写偏好原文，以及书签附注与完整书签链接（含 query）将按需上传；书签条目本身仍留在本机浏览器。"
   },
   "settings_sync_asset_preference_merge_blocked": {
     "message": "本机与云端的亲写偏好都较长，暂时无法合并（合计超过 2 万字）。摘录同步照常。请改短任一侧后，再点立即同步。"
@@ -2832,6 +2832,9 @@
   },
   "error_memory_not_found": {
     "message": "找不到这条记忆。可能已删除。"
+  },
+  "error_memory_note_too_long": {
+    "message": "附注太长了，改短一点再保存。"
   },
   "error_memory_operation_failed": {
     "message": "没能完成。请再试一次。"
