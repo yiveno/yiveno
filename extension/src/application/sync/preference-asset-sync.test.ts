@@ -605,6 +605,47 @@ describe('preference-asset-sync', () => {
     expect(pullMock).toHaveBeenCalledWith(TOKEN)
   })
 
+  it('增量回填 written>0：localPushSince 置 null，旧附注入本轮 push', async () => {
+    const pushedAt = '2026-06-01T00:00:00.000Z'
+    const staleUrlKey = 'https://example.com/stale-backfill'
+    const noteRow = {
+      id: 'note-stale-backfill',
+      ownerId: OWNER,
+      urlKey: staleUrlKey,
+      url: staleUrlKey,
+      note: 'legacy',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      // 早于水位：若仍用 pushedAt 作 since 会被 listUpdatedAfter 跳过
+      updatedAt: '2026-03-01T00:00:00.000Z'
+    }
+    getSyncPrefsMock.mockResolvedValue({
+      enabled: true,
+      assetLastPulledAt: pushedAt,
+      assetLastPushedAt: pushedAt
+    })
+    getForSyncMock.mockResolvedValue(null)
+    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [] })
+    backfillMock.mockResolvedValue({ written: 1, skipped: 0 })
+    mergeNotesMock.mockResolvedValue({
+      appliedRemote: 0,
+      toPush: [noteRow],
+      maxUpdatedAt: noteRow.updatedAt
+    })
+    const r = await runIncrementalPreferenceAssetSync({
+      accessToken: TOKEN,
+      ownerId: OWNER,
+      isGenerationValid: alwaysValid
+    })
+    expect(r.ok).toBe(true)
+    expect(mergeNotesMock).toHaveBeenCalledWith(expect.objectContaining({ localPushSince: null }))
+    expect(pushMock).toHaveBeenCalledWith(
+      TOKEN,
+      expect.objectContaining({
+        bookmarkNotes: expect.arrayContaining([expect.objectContaining({ urlKey: staleUrlKey })])
+      })
+    )
+  })
+
   it('P1-4：水位不回退；双空不快进；push since 用 pushed', async () => {
     const pulledAt = '2026-03-01T00:00:00.000Z'
     const pushedAt = '2026-02-15T00:00:00.000Z'

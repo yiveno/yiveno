@@ -1049,7 +1049,9 @@ export async function handleGetSyncStatus(options?: {
           })
         : Promise.resolve([]),
       needLocalProfileAssetCounts
-        ? bookmarkNoteAnnotationRepository.listByOwner(profile.localProfileId)
+        ? bookmarkNoteAnnotationRepository.listByOwner(profile.localProfileId, {
+            includeDeleted: true
+          })
         : Promise.resolve([]),
       // 只读：两桶条目一次扫描 → ready 图 + 未回填附注合成
       Promise.all(
@@ -1109,11 +1111,12 @@ export async function handleGetSyncStatus(options?: {
           blocked: assetBlocked
         })
       : 0
+    // 合成行必未上云：勿并入 countPending（updatedAt=书签时可能 ≤ 水位漏报）
     const pendingBookmarkNoteCount = binding
       ? countPendingBookmarkNotes({
-          rows: [...accountNotesAll, ...accountSynthNotes],
+          rows: accountNotesAll,
           assetLastPushedAt
-        })
+        }) + accountSynthNotes.length
       : 0
 
     // localProfile 残留恒 localOnly；同 owner 时并入账号 pending、此处为 0
@@ -1129,11 +1132,12 @@ export async function handleGetSyncStatus(options?: {
       keptOwnerIds.add(binding.accountId)
     }
     const hasKeptOwnerPreferences = preferenceOwnerIds.some(id => keptOwnerIds.has(id))
+    // 两桶含墓碑（与 purgeOwnerLocalData / 偏好孤儿桶一致）；needLocal=false 时 rows=[]
     const hasClearableLocalResidue =
       orphanSummary.orphanBucketCount > 0 ||
       hasKeptOwnerPreferences ||
       accountNotesAll.length > 0 ||
-      localProfileNotesAlive > 0
+      localProfileNotesRows.length > 0
 
     const localFields = {
       syncEnabled: syncPrefs.enabled,

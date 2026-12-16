@@ -303,7 +303,7 @@ describe('resolveSignOutDialogBranch', () => {
     ).toEqual({ kind: 'status_unknown' })
   })
 
-  it('本机独有 + 账号 pending → 导出并合计警告（删 L225-230 合并必红）', () => {
+  it('本机独有 + 账号 pending → 导出并合计警告（删 L213-221 合并必红）', () => {
     expect(
       resolveSignOutDialogBranch({
         ...base,

@@ -94,4 +94,52 @@ describe('synthesizeUnbackfilledBookmarkNotes', () => {
       })
     ).toEqual([])
   })
+
+  it('同 urlKey 多书签：更新优先、同毫秒较长优先', () => {
+    const url = 'https://example.com/dup'
+    const newerWins = synthesizeUnbackfilledBookmarkNotes({
+      ownerId: OWNER,
+      existingUrlKeys: new Set(),
+      items: [
+        bookmarkItem({
+          url,
+          note: 'older-short',
+          updatedAt: '2026-01-01T00:00:00.000Z'
+        }),
+        {
+          ...bookmarkItem({
+            url,
+            note: 'newer-text',
+            updatedAt: '2026-02-01T00:00:00.000Z'
+          }),
+          id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+        }
+      ]
+    })
+    expect(newerWins).toHaveLength(1)
+    expect(newerWins[0]?.note).toBe('newer-text')
+    expect(newerWins[0]?.updatedAt).toBe('2026-02-01T00:00:00.000Z')
+
+    const longerWins = synthesizeUnbackfilledBookmarkNotes({
+      ownerId: OWNER,
+      existingUrlKeys: new Set(),
+      items: [
+        bookmarkItem({
+          url,
+          note: 'aa',
+          updatedAt: '2026-03-01T00:00:00.000Z'
+        }),
+        {
+          ...bookmarkItem({
+            url,
+            note: 'bbb',
+            updatedAt: '2026-03-01T00:00:00.000Z'
+          }),
+          id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+        }
+      ]
+    })
+    expect(longerWins).toHaveLength(1)
+    expect(longerWins[0]?.note).toBe('bbb')
+  })
 })

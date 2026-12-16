@@ -55,7 +55,9 @@ const {
   return {
     countByOwnerMock: vi.fn(async (_ownerId: string): Promise<number> => 0),
     getForSyncMock: vi.fn(async (_ownerId: string): Promise<unknown> => null),
-    listBookmarkNotesMock: vi.fn(async (_ownerId: string): Promise<unknown[]> => []),
+    listBookmarkNotesMock: vi.fn(
+      async (_ownerId: string, _options?: { includeDeleted?: boolean }): Promise<unknown[]> => []
+    ),
     countDistinctReadySha256Mock: vi.fn(async (_items: unknown[]): Promise<number> => 0),
     listAllByOwnerIdMock: vi.fn(async (_ownerId: string): Promise<unknown[]> => [])
   }
@@ -184,6 +186,15 @@ function bookmark(
     updatedAt,
     deletedAt: options?.deletedAt ?? null
   }
+}
+
+/** mock listByOwner：未传 includeDeleted 时剔除墓碑（与仓库默认一致）。 */
+function filterNotesMockByIncludeDeleted<T extends { deletedAt?: string | null }>(
+  rows: T[],
+  options?: { includeDeleted?: boolean }
+): T[] {
+  if (options?.includeDeleted === true) return rows
+  return rows.filter(row => row.deletedAt == null)
 }
 
 /** 按 list 结果驱动聚合游标口径（活跃 > 水位 / 无水位全计；软删仅水位存在时计）。 */
@@ -503,6 +514,32 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     expect(result.localProfileBookmarkNoteCount).toBe(0)
   })
 
+  it('未回填 clues.note：assetLastPushedAt 严大于书签 updatedAt 仍计 pending', async () => {
+    getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
+    getSyncPrefsMock.mockResolvedValue({
+      enabled: true,
+      // 亲写偏好已推进水位；旧备份书签 updatedAt 更早 → 合成行不得漏报
+      assetLastPushedAt: '2026-06-01T00:00:00.000Z'
+    })
+    listBookmarkNotesMock.mockResolvedValue([])
+    wireOwnerListMocks(ownerId => {
+      if (ownerId === accountId) {
+        return [
+          bookmark('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', accountId, '2026-03-01T00:00:00.000Z', {
+            url: 'https://example.com/stale-note',
+            note: 'old bookmark note'
+          })
+        ]
+      }
+      return []
+    })
+
+    const result = await handleGetSyncStatus()
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.pendingBookmarkNoteCount).toBe(1)
+  })
+
   it('未回填 clues.note：localProfile 桶合成进 localProfileBookmarkNoteCount', async () => {
     getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
     listBookmarkNotesMock.mockResolvedValue([])
@@ -537,21 +574,26 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
       assetLastPushedAt: '2026-04-01T00:00:00.000Z'
     })
     const url = 'https://example.com/tomb'
-    listBookmarkNotesMock.mockImplementation(async (ownerId: string) => {
-      if (ownerId !== accountId) return []
-      return [
-        {
-          id: `${accountId}\0${url}`,
-          ownerId: accountId,
-          urlKey: url,
-          url,
-          note: null,
-          createdAt: '2026-01-01T00:00:00.000Z',
-          updatedAt: '2026-02-01T00:00:00.000Z',
-          deletedAt: '2026-02-01T00:00:00.000Z'
-        }
-      ]
-    })
+    listBookmarkNotesMock.mockImplementation(
+      async (ownerId: string, options?: { includeDeleted?: boolean }) => {
+        if (ownerId !== accountId) return []
+        return filterNotesMockByIncludeDeleted(
+          [
+            {
+              id: `${accountId}\0${url}`,
+              ownerId: accountId,
+              urlKey: url,
+              url,
+              note: null,
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-02-01T00:00:00.000Z',
+              deletedAt: '2026-02-01T00:00:00.000Z'
+            }
+          ],
+          options
+        )
+      }
+    )
     wireOwnerListMocks(ownerId => {
       if (ownerId === accountId) {
         return [
@@ -571,28 +613,112 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     expect(result.pendingBookmarkNoteCount).toBe(0)
   })
 
-  it('仅剩存活附注时 hasClearableLocalResidue 为真', async () => {
+  it('localProfile 附注墓碑 + 同 urlKey clues.note → 不复活重计', async () => {
     getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
-    wireOwnerListMocks(() => [])
-    listBookmarkNotesMock.mockImplementation(async (ownerId: string) => {
-      if (ownerId !== accountId) return []
-      return [
-        {
-          id: `${accountId}\0https://example.com/only-note`,
-          ownerId: accountId,
-          urlKey: 'https://example.com/only-note',
-          url: 'https://example.com/only-note',
-          note: 'residue',
-          createdAt: '2026-01-01T00:00:00.000Z',
-          updatedAt: '2026-03-01T00:00:00.000Z'
-        }
-      ]
+    const url = 'https://example.com/lp-tomb'
+    listBookmarkNotesMock.mockImplementation(
+      async (ownerId: string, options?: { includeDeleted?: boolean }) => {
+        if (ownerId !== localProfileId) return []
+        return filterNotesMockByIncludeDeleted(
+          [
+            {
+              id: `${localProfileId}\0${url}`,
+              ownerId: localProfileId,
+              urlKey: url,
+              url,
+              note: null,
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-02-01T00:00:00.000Z',
+              deletedAt: '2026-02-01T00:00:00.000Z'
+            }
+          ],
+          options
+        )
+      }
+    )
+    wireOwnerListMocks(ownerId => {
+      if (ownerId === localProfileId) {
+        return [
+          bookmark(
+            'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+            localProfileId,
+            '2026-05-01T00:00:00.000Z',
+            {
+              url,
+              note: 'should not revive on localProfile'
+            }
+          )
+        ]
+      }
+      return []
     })
 
     const result = await handleGetSyncStatus()
     expect(result.ok).toBe(true)
     if (!result.ok) return
+    expect(result.localProfileBookmarkNoteCount).toBe(0)
+    expect(listBookmarkNotesMock).toHaveBeenCalledWith(localProfileId, { includeDeleted: true })
+  })
+
+  it('仅剩存活附注时 hasClearableLocalResidue 为真', async () => {
+    getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
+    wireOwnerListMocks(() => [])
+    listBookmarkNotesMock.mockImplementation(
+      async (ownerId: string, options?: { includeDeleted?: boolean }) => {
+        if (ownerId !== accountId) return []
+        return filterNotesMockByIncludeDeleted(
+          [
+            {
+              id: `${accountId}\0https://example.com/only-note`,
+              ownerId: accountId,
+              urlKey: 'https://example.com/only-note',
+              url: 'https://example.com/only-note',
+              note: 'residue',
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-03-01T00:00:00.000Z',
+              deletedAt: null as string | null
+            }
+          ],
+          options
+        )
+      }
+    )
+
+    const result = await handleGetSyncStatus()
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
     expect(result.localCount).toBe(0)
+    expect(result.hasClearableLocalResidue).toBe(true)
+  })
+
+  it('localProfile 仅剩附注墓碑时 hasClearableLocalResidue 为真', async () => {
+    getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
+    wireOwnerListMocks(() => [])
+    listBookmarkNotesMock.mockImplementation(
+      async (ownerId: string, options?: { includeDeleted?: boolean }) => {
+        if (ownerId !== localProfileId) return []
+        return filterNotesMockByIncludeDeleted(
+          [
+            {
+              id: `${localProfileId}\0https://example.com/lp-only-tomb`,
+              ownerId: localProfileId,
+              urlKey: 'https://example.com/lp-only-tomb',
+              url: 'https://example.com/lp-only-tomb',
+              note: null,
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-02-01T00:00:00.000Z',
+              deletedAt: '2026-02-01T00:00:00.000Z'
+            }
+          ],
+          options
+        )
+      }
+    )
+
+    const result = await handleGetSyncStatus()
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.localProfileBookmarkNoteCount).toBe(0)
     expect(result.hasClearableLocalResidue).toBe(true)
   })
 
@@ -613,20 +739,26 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-02-01T00:00:00.000Z'
     })
-    listBookmarkNotesMock.mockImplementation(async (ownerId: string) => {
-      if (ownerId !== accountId) return []
-      return [
-        {
-          id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-          ownerId: accountId,
-          urlKey: 'https://example.com/a',
-          url: 'https://example.com/a',
-          note: 'n',
-          createdAt: '2026-01-01T00:00:00.000Z',
-          updatedAt: '2026-02-01T00:00:00.000Z'
-        }
-      ]
-    })
+    listBookmarkNotesMock.mockImplementation(
+      async (ownerId: string, options?: { includeDeleted?: boolean }) => {
+        if (ownerId !== accountId) return []
+        return filterNotesMockByIncludeDeleted(
+          [
+            {
+              id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+              ownerId: accountId,
+              urlKey: 'https://example.com/a',
+              url: 'https://example.com/a',
+              note: 'n',
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-02-01T00:00:00.000Z',
+              deletedAt: null as string | null
+            }
+          ],
+          options
+        )
+      }
+    )
 
     const synced = await handleGetSyncStatus()
     expect(synced.ok).toBe(true)
@@ -643,20 +775,26 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-03-01T00:00:00.000Z'
     })
-    listBookmarkNotesMock.mockImplementation(async (ownerId: string) => {
-      if (ownerId !== accountId) return []
-      return [
-        {
-          id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-          ownerId: accountId,
-          urlKey: 'https://example.com/a',
-          url: 'https://example.com/a',
-          note: 'n',
-          createdAt: '2026-01-01T00:00:00.000Z',
-          updatedAt: '2026-03-01T00:00:00.000Z'
-        }
-      ]
-    })
+    listBookmarkNotesMock.mockImplementation(
+      async (ownerId: string, options?: { includeDeleted?: boolean }) => {
+        if (ownerId !== accountId) return []
+        return filterNotesMockByIncludeDeleted(
+          [
+            {
+              id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+              ownerId: accountId,
+              urlKey: 'https://example.com/a',
+              url: 'https://example.com/a',
+              note: 'n',
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-03-01T00:00:00.000Z',
+              deletedAt: null as string | null
+            }
+          ],
+          options
+        )
+      }
+    )
     const pending = await handleGetSyncStatus()
     expect(pending.ok).toBe(true)
     if (!pending.ok) return

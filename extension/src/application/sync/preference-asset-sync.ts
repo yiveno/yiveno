@@ -98,12 +98,13 @@ async function finalizeAssetRound(input: {
   return advanceAssetWatermarks(observed, input.isGenerationValid, input.flowName, input.startedAt)
 }
 
-/** 同步入口回填：账号桶 + localProfile 两桶（相同则去重）。 */
-async function ensureAnnotationBackfill(ownerId: string): Promise<void> {
+/** 同步入口回填：账号桶 + localProfile 两桶（相同则去重）；返回本轮实际写入行数。 */
+async function ensureAnnotationBackfill(ownerId: string): Promise<{ written: number }> {
   const profile = await getOrCreateLocalProfile()
   const ownerIds =
     profile.localProfileId === ownerId ? [ownerId] : [ownerId, profile.localProfileId]
-  await ensureBookmarkNoteAnnotationBackfill(ownerIds)
+  const result = await ensureBookmarkNoteAnnotationBackfill(ownerIds)
+  return { written: result.written }
 }
 
 export type PreferenceAssetSyncResult =
@@ -733,11 +734,12 @@ export async function runIncrementalPreferenceAssetSync(
       }
     }
 
-    await ensureAnnotationBackfill(input.ownerId)
+    // 本轮刚回填的旧附注 updatedAt 可能 ≤ 水位；written>0 时全量候选比对以免漏推
+    const backfill = await ensureAnnotationBackfill(input.ownerId)
     const noteMerge = await mergeRemoteBookmarkNotes({
       ownerId: input.ownerId,
       remoteNotes: pulled.bookmarkNotes,
-      localPushSince: syncPrefs.assetLastPushedAt ?? null,
+      localPushSince: backfill.written > 0 ? null : (syncPrefs.assetLastPushedAt ?? null),
       isGenerationValid: input.isGenerationValid
     })
 
