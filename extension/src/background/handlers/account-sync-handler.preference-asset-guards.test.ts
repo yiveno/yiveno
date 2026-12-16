@@ -29,34 +29,45 @@ const {
   getForSyncMock,
   listByOwnerPrefsMock,
   putPrefMock,
-  hardDeletePrefMock
-} = vi.hoisted(() => ({
-  getAccountBindingMock: vi.fn(),
-  getOrCreateLocalProfileMock: vi.fn(),
-  getSyncPrefsMock: vi.fn(),
-  patchSyncPrefsMock: vi.fn(),
-  getPrivacyPrefsMock: vi.fn(),
-  isProActiveFromSnapshotMock: vi.fn(),
-  listAllByOwnerIdMock: vi.fn(),
-  listByOwnerUpdatedAfterMock: vi.fn(),
-  aggregateOwnerSyncCountsMock: vi.fn(),
-  replaceOwnerItemsMock: vi.fn(),
-  putManyMock: vi.fn(),
-  pullRemoteMemoryItemsMock: vi.fn(),
-  pushRemoteMemoryItemsMock: vi.fn(),
-  fetchRemoteSyncStatusMock: vi.fn(),
-  replaceRemoteWithLocalItemsMock: vi.fn(),
-  ensureMemoryCloudSyncAlarmMock: vi.fn(),
-  patchSyncRuntimeMock: vi.fn(),
-  requireAccessTokenMock: vi.fn(),
-  pullRemoteSyncAssetsMock: vi.fn(),
-  pushRemoteSyncAssetsMock: vi.fn(),
-  remapLocalProfileMock: vi.fn(),
-  getForSyncMock: vi.fn(),
-  listByOwnerPrefsMock: vi.fn(),
-  putPrefMock: vi.fn(),
-  hardDeletePrefMock: vi.fn()
-}))
+  hardDeletePrefMock,
+  UserPreferenceLimitErrorMock
+} = vi.hoisted(() => {
+  class UserPreferenceLimitError extends Error {
+    errorCode = 'PREFERENCE_TEXT_TOO_LONG'
+    constructor() {
+      super('PREFERENCE_TEXT_TOO_LONG')
+      this.name = 'UserPreferenceLimitError'
+    }
+  }
+  return {
+    getAccountBindingMock: vi.fn(),
+    getOrCreateLocalProfileMock: vi.fn(),
+    getSyncPrefsMock: vi.fn(),
+    patchSyncPrefsMock: vi.fn(),
+    getPrivacyPrefsMock: vi.fn(),
+    isProActiveFromSnapshotMock: vi.fn(),
+    listAllByOwnerIdMock: vi.fn(),
+    listByOwnerUpdatedAfterMock: vi.fn(),
+    aggregateOwnerSyncCountsMock: vi.fn(),
+    replaceOwnerItemsMock: vi.fn(),
+    putManyMock: vi.fn(),
+    pullRemoteMemoryItemsMock: vi.fn(),
+    pushRemoteMemoryItemsMock: vi.fn(),
+    fetchRemoteSyncStatusMock: vi.fn(),
+    replaceRemoteWithLocalItemsMock: vi.fn(),
+    ensureMemoryCloudSyncAlarmMock: vi.fn(),
+    patchSyncRuntimeMock: vi.fn(),
+    requireAccessTokenMock: vi.fn(),
+    pullRemoteSyncAssetsMock: vi.fn(),
+    pushRemoteSyncAssetsMock: vi.fn(),
+    remapLocalProfileMock: vi.fn(),
+    getForSyncMock: vi.fn(),
+    listByOwnerPrefsMock: vi.fn(),
+    putPrefMock: vi.fn(),
+    hardDeletePrefMock: vi.fn(),
+    UserPreferenceLimitErrorMock: UserPreferenceLimitError
+  }
+})
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
   clearAccountBinding: vi.fn(),
@@ -113,13 +124,7 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
 }))
 
 vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
-  UserPreferenceLimitError: class UserPreferenceLimitError extends Error {
-    errorCode = 'PREFERENCE_TEXT_TOO_LONG'
-    constructor() {
-      super('PREFERENCE_TEXT_TOO_LONG')
-      this.name = 'UserPreferenceLimitError'
-    }
-  },
+  UserPreferenceLimitError: UserPreferenceLimitErrorMock,
   userPreferencesRepository: {
     listDistinctOwnerIds: vi.fn(async () => []),
     countByOwner: vi.fn(async () => 0),
@@ -207,12 +212,16 @@ vi.mock('@/background/handlers/account-sync-shared', async () => {
 import { PRIVACY_NOTICE_VERSION } from '@/core/identity/privacy-prefs'
 import { bumpSessionEpoch, resetSessionEpochForTests } from '@/core/identity/session-epoch'
 import {
+  handleIncrementalMemorySync,
   handleSetSyncEnabled,
   resetMemorySyncLifecycleForTests
 } from '@/background/handlers/account-sync-handler'
 
 const accountId = '22222222-2222-4222-8222-222222222222'
 const localProfileId = '11111111-1111-4111-8111-111111111111'
+
+/** 可变 syncPrefs：承接 patch，让首轮增量真实走到 asset 段（不再 sync_disabled 早退） */
+let syncPrefsState: Record<string, unknown> = { enabled: false }
 
 function defer<T>(): {
   promise: Promise<T>
@@ -228,11 +237,23 @@ function defer<T>(): {
   return { promise, resolve, reject }
 }
 
+function assetWatermarkPatchCalls(): unknown[] {
+  return patchSyncPrefsMock.mock.calls
+    .map(([arg]) => arg)
+    .filter(
+      arg =>
+        arg != null &&
+        typeof arg === 'object' &&
+        ('assetLastPulledAt' in arg || 'assetLastPushedAt' in arg)
+    )
+}
+
 describe('account-sync-handler preference asset guards（真实 asset 函数）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     resetMemorySyncLifecycleForTests()
     resetSessionEpochForTests()
+    syncPrefsState = { enabled: false }
     getAccountBindingMock.mockResolvedValue({
       accountId,
       boundAt: '2026-01-01T00:00:00.000Z'
@@ -243,13 +264,19 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
     })
     getPrivacyPrefsMock.mockResolvedValue({ noticeAckedVersion: PRIVACY_NOTICE_VERSION })
     isProActiveFromSnapshotMock.mockResolvedValue(true)
-    getSyncPrefsMock.mockResolvedValue({ enabled: false })
-    patchSyncPrefsMock.mockImplementation(async (p: object) => ({ enabled: true, ...p }))
+    getSyncPrefsMock.mockImplementation(async () => ({ ...syncPrefsState }))
+    patchSyncPrefsMock.mockImplementation(async (p: object) => {
+      syncPrefsState = { ...syncPrefsState, ...p }
+      return { ...syncPrefsState }
+    })
     patchSyncRuntimeMock.mockResolvedValue({ state: 'running' })
     ensureMemoryCloudSyncAlarmMock.mockResolvedValue(undefined)
+    // 与生产 aggregateOwnerSyncCounts shape 一致（total/syncable/pendingPush/bookmarkNote）
     aggregateOwnerSyncCountsMock.mockResolvedValue({
-      activeCount: 0,
-      softDeletedCount: 0
+      total: 0,
+      syncable: 0,
+      pendingPush: 0,
+      bookmarkNote: 0
     })
     listAllByOwnerIdMock.mockResolvedValue([])
     listByOwnerUpdatedAfterMock.mockResolvedValue([])
@@ -288,14 +315,55 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
     expect(remapLocalProfileMock).toHaveBeenCalledWith(localProfileId, accountId)
     expect(pullRemoteSyncAssetsMock).toHaveBeenCalled()
     expect(order.indexOf('remap')).toBeLessThan(order.indexOf('pull_asset'))
-    // 首对齐已跑 → 增量跳过 asset，不应二次 pull
+    // 首对齐已跑 → 增量经 skipPreferenceAssetSync 跳过 asset；删掉 skip 会二次 pull 致红
     expect(pullRemoteSyncAssetsMock).toHaveBeenCalledTimes(1)
+    expect(syncPrefsState.enabled).toBe(true)
     expect(patchSyncPrefsMock).toHaveBeenCalledWith(
       expect.objectContaining({
         assetLastPulledAt: expect.any(String),
         assetLastPushedAt: expect.any(String)
       })
     )
+    // 摘录增量水位亦推进（证明未 sync_disabled 早退）
+    expect(patchSyncPrefsMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        lastPulledAt: expect.any(String),
+        lastPushedAt: expect.any(String)
+      })
+    )
+  })
+
+  it('双边皆空 remap 超限：ASSET_MERGE_BLOCKED 保持、水位不推进、摘录增量仍成功', async () => {
+    remapLocalProfileMock.mockRejectedValue(new UserPreferenceLimitErrorMock())
+
+    const result = await handleSetSyncEnabled(true)
+    expect(result.ok).toBe(true)
+
+    // align 未跑 → 无 asset pull
+    expect(pullRemoteSyncAssetsMock).not.toHaveBeenCalled()
+    expect(assetWatermarkPatchCalls()).toHaveLength(0)
+
+    // 阻断态写入且未被 empty_empty align 清零
+    expect(syncPrefsState.assetPreferenceMergeBlocked).toBe(true)
+    expect(syncPrefsState.assetLastPulledAt).toBeUndefined()
+    expect(syncPrefsState.assetLastPushedAt).toBeUndefined()
+
+    // 摘录增量成功：水位推进且不因 remap 抛错返回 SYNC_INCREMENTAL_FAILED
+    expect(syncPrefsState.enabled).toBe(true)
+    expect(patchSyncPrefsMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        lastPulledAt: expect.any(String),
+        lastPushedAt: expect.any(String)
+      })
+    )
+
+    // 再跑独立增量：超限捕获后仍 ok，不写 asset
+    pullRemoteSyncAssetsMock.mockClear()
+    const incremental = await handleIncrementalMemorySync()
+    expect(incremental.ok).toBe(true)
+    expect(pullRemoteSyncAssetsMock).not.toHaveBeenCalled()
+    expect(syncPrefsState.assetPreferenceMergeBlocked).toBe(true)
+    expect(assetWatermarkPatchCalls()).toHaveLength(0)
   })
 
   it('换号竞态：asset pull 返回后 generation 失效 → 不写水位/IDB', async () => {
@@ -318,13 +386,7 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
 
     await setEnabledPromise
     // asset 水位/IDB 不得被旧账号在途结果推进（后续 alarm 代际失效可整体失败）
-    const assetWatermarkCalls = patchSyncPrefsMock.mock.calls.filter(
-      ([arg]) =>
-        arg != null &&
-        typeof arg === 'object' &&
-        ('assetLastPulledAt' in arg || 'assetLastPushedAt' in arg)
-    )
-    expect(assetWatermarkCalls).toHaveLength(0)
+    expect(assetWatermarkPatchCalls()).toHaveLength(0)
     expect(putPrefMock).not.toHaveBeenCalled()
   })
 
@@ -335,5 +397,41 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
     })
     await handleSetSyncEnabled(true)
     expect(pullRemoteSyncAssetsMock).not.toHaveBeenCalled()
+  })
+
+  it('handleIncrementalMemorySync：token.userId ≠ binding.accountId → 不写 asset、不推进水位', async () => {
+    syncPrefsState = { enabled: true }
+    requireAccessTokenMock.mockResolvedValue({
+      accessToken: 'ydt_other',
+      userId: '33333333-3333-4333-8333-333333333333'
+    })
+
+    const result = await handleIncrementalMemorySync()
+    expect(result.ok).toBe(true)
+    expect(pullRemoteSyncAssetsMock).not.toHaveBeenCalled()
+    expect(assetWatermarkPatchCalls()).toHaveLength(0)
+    expect(putPrefMock).not.toHaveBeenCalled()
+  })
+
+  it('handleIncrementalMemorySync：generation 失效 → 不写 asset、不推进水位', async () => {
+    syncPrefsState = { enabled: true }
+    const pulled = defer<{ preference: null; bookmarkNotes: never[] }>()
+    pullRemoteSyncAssetsMock.mockReturnValue(pulled.promise)
+
+    const incrementalPromise = handleIncrementalMemorySync()
+    await vi.waitFor(() => {
+      expect(pullRemoteSyncAssetsMock).toHaveBeenCalled()
+    })
+
+    bumpSessionEpoch('test_incremental_generation')
+    getAccountBindingMock.mockResolvedValue({
+      accountId: '33333333-3333-4333-8333-333333333333',
+      boundAt: '2026-01-02T00:00:00.000Z'
+    })
+    pulled.resolve({ preference: null, bookmarkNotes: [] })
+
+    await incrementalPromise
+    expect(assetWatermarkPatchCalls()).toHaveLength(0)
+    expect(putPrefMock).not.toHaveBeenCalled()
   })
 })

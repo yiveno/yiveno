@@ -185,6 +185,43 @@ async function shouldDiscardStaleMemorySyncWrite(
   return true
 }
 
+/**
+ * remap localProfile→账号桶；偏好并集超限时写 ASSET_MERGE_BLOCKED，不抛错拖垮摘录。
+ * @returns preferenceMergeBlocked — true 时调用方须跳过当轮 asset；源偏好仍在 localProfile
+ */
+async function remapLocalProfileCatchingPreferenceLimit(params: {
+  localProfileId: string
+  accountId: string
+  generation: MemorySyncGeneration
+  /** shouldDiscardStaleMemorySyncWrite 的 resource 标签 */
+  discardResource: string
+}): Promise<{
+  preferenceMergeBlocked: boolean
+  remapped: boolean
+  activeExcerptCount: number
+}> {
+  try {
+    const result = await remapLocalProfileToAccountIfNoPendingExcerpts(
+      params.localProfileId,
+      params.accountId
+    )
+    return { preferenceMergeBlocked: false, ...result }
+  } catch (remapError) {
+    if (remapError instanceof UserPreferenceLimitError) {
+      if (!(await shouldDiscardStaleMemorySyncWrite(params.discardResource, params.generation))) {
+        await patchSyncPrefs({ assetPreferenceMergeBlocked: true })
+      }
+      logger.warn('MemorySync', 'remap 偏好并集超限，阻断 asset', {
+        errorCode: 'ASSET_MERGE_BLOCKED',
+        discardResource: params.discardResource
+      })
+      // remapped=false：超限时源偏好仍在 localProfile，调用方不得 purge 源桶
+      return { preferenceMergeBlocked: true, remapped: false, activeExcerptCount: 0 }
+    }
+    throw remapError
+  }
+}
+
 async function readSyncPrefsSafe(
   fallbackEnabled: boolean
 ): Promise<Awaited<ReturnType<typeof getSyncPrefs>>> {
@@ -1332,35 +1369,30 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
     }
 
     // 摘录对齐之后、asset 首对齐之前：统一 remap localProfile（含双边皆空仅有偏好）
-    // 超限走 ASSET_MERGE_BLOCKED 语义，不抛错拖垮摘录
+    // 超限走 ASSET_MERGE_BLOCKED：跳过 align，保留阻断态，不推进 asset 水位
+    let assetRemapBlocked = false
     let assetAlignAttempted = false
     if (!(await shouldDiscardStaleMemorySyncWrite('set_enabled_asset_remap', generation))) {
       const profileForAsset = await getOrCreateLocalProfile()
-      try {
-        await remapLocalProfileToAccountIfNoPendingExcerpts(
-          profileForAsset.localProfileId,
-          binding.accountId
-        )
-      } catch (remapError) {
-        if (remapError instanceof UserPreferenceLimitError) {
-          if (
-            !(await shouldDiscardStaleMemorySyncWrite('set_enabled_asset_remap_limit', generation))
-          ) {
-            await patchSyncPrefs({ assetPreferenceMergeBlocked: true })
-          }
-          logger.warn('MemorySync', 'SET_SYNC_ENABLED remap 偏好并集超限，阻断 asset', {
-            errorCode: 'ASSET_MERGE_BLOCKED'
-          })
-        } else {
-          throw remapError
-        }
+      const remapResult = await remapLocalProfileCatchingPreferenceLimit({
+        localProfileId: profileForAsset.localProfileId,
+        accountId: binding.accountId,
+        generation,
+        discardResource: 'set_enabled_asset_remap_limit'
+      })
+      if (remapResult.preferenceMergeBlocked) {
+        assetRemapBlocked = true
+        assetAlignAttempted = true
       }
     }
 
     // 亲写偏好 asset 四象限（失败不回滚摘录/开关；超限阻断仅记状态）
     // 重新取 token 后须 token.userId === binding.accountId，且代际仍有效
     const assetGeneration = generation!
-    if (!(await shouldDiscardStaleMemorySyncWrite('set_enabled_asset_token', assetGeneration))) {
+    if (
+      !assetRemapBlocked &&
+      !(await shouldDiscardStaleMemorySyncWrite('set_enabled_asset_token', assetGeneration))
+    ) {
       const assetToken = await requireAccessToken()
       if (
         assetToken &&
@@ -1545,7 +1577,13 @@ export async function handleSyncMergeLocalAndRemote(
     if (await shouldDiscardStaleMemorySyncWrite('sync_merge_remap', gen)) {
       return { ok: false, errorCode: 'SYNC_MERGE_FAILED', error: 'generation_invalidated' }
     }
-    await remapLocalProfileToAccountIfNoPendingExcerpts(profile.localProfileId, binding.accountId)
+    // 偏好超限只记阻断态；merge 本路径不跑 asset，摘录对齐照常
+    await remapLocalProfileCatchingPreferenceLimit({
+      localProfileId: profile.localProfileId,
+      accountId: binding.accountId,
+      generation: gen,
+      discardResource: 'sync_merge_remap_limit'
+    })
     const localItems = await memoryItemRepository.listAllByOwnerId(binding.accountId, {
       includeDeleted: true
     })
@@ -1816,7 +1854,16 @@ async function runIncrementalMemorySync(generation: {
         error: 'generation_invalidated'
       }
     }
-    await remapLocalProfileToAccountIfNoPendingExcerpts(profile.localProfileId, binding.accountId)
+    const incrementalRemap = await remapLocalProfileCatchingPreferenceLimit({
+      localProfileId: profile.localProfileId,
+      accountId: binding.accountId,
+      generation: {
+        accountIdAtStart: generation.accountIdAtStart,
+        epochAtStart: generation.epochAtStart
+      },
+      discardResource: 'sync_incremental_remap_limit'
+    })
+    const skipAssetDueToRemapBlock = incrementalRemap.preferenceMergeBlocked
 
     const since = syncPrefs.lastPulledAt
     const remoteRaw = await pullRemoteMemoryItems(token.accessToken, {
@@ -1931,9 +1978,14 @@ async function runIncrementalMemorySync(generation: {
     // 摘录增量成功后串行跑偏好 asset；失败不拖垮摘录结果（状态分开记）
     let assetOk = true
     let assetSkipped = false
-    if (generation.skipPreferenceAssetSync === true) {
+    if (generation.skipPreferenceAssetSync === true || skipAssetDueToRemapBlock) {
       assetSkipped = true
-      logger.info('MemorySync', '本轮已做过 asset 对齐，跳过增量 asset')
+      logger.info(
+        'MemorySync',
+        skipAssetDueToRemapBlock
+          ? 'remap 偏好超限，跳过增量 asset'
+          : '本轮已做过 asset 对齐，跳过增量 asset'
+      )
     } else if (
       token.userId === binding.accountId &&
       (await isMemorySyncGenerationValid(generation.accountIdAtStart, generation.epochAtStart))
@@ -2016,7 +2068,13 @@ export async function handleSyncReplaceWithLocal(
     if (await shouldDiscardStaleMemorySyncWrite('sync_replace_local_remap', gen)) {
       return { ok: false, errorCode: 'SYNC_REPLACE_LOCAL_FAILED', error: 'generation_invalidated' }
     }
-    await remapLocalProfileToAccountIfNoPendingExcerpts(profile.localProfileId, binding.accountId)
+    // 偏好超限只记阻断态；replace 本路径不跑 asset，摘录盖云照常
+    await remapLocalProfileCatchingPreferenceLimit({
+      localProfileId: profile.localProfileId,
+      accountId: binding.accountId,
+      generation: gen,
+      discardResource: 'sync_replace_local_remap_limit'
+    })
     const items = await memoryItemRepository.listAllByOwnerId(binding.accountId, {
       includeDeleted: true
     })
@@ -2099,10 +2157,13 @@ export async function handleSyncReplaceWithRemote(
     if (await shouldDiscardStaleMemorySyncWrite('sync_replace_remote_remap', gen)) {
       return { ok: false, errorCode: 'SYNC_REPLACE_REMOTE_FAILED', error: 'generation_invalidated' }
     }
-    const localRemap = await remapLocalProfileToAccountIfNoPendingExcerpts(
-      profile.localProfileId,
-      binding.accountId
-    )
+    // 偏好超限只记阻断态；replace 本路径不跑 asset，云盖本机照常
+    const localRemap = await remapLocalProfileCatchingPreferenceLimit({
+      localProfileId: profile.localProfileId,
+      accountId: binding.accountId,
+      generation: gen,
+      discardResource: 'sync_replace_remote_remap_limit'
+    })
     const localItems = await memoryItemRepository.listAllByOwnerId(binding.accountId, {
       includeDeleted: true
     })
@@ -2141,8 +2202,9 @@ export async function handleSyncReplaceWithRemote(
     const remoteItems = filterCloudSyncableMemoryItems(remoteParsed)
     const merged = mergeMemoryItemsByUpdatedAt(localItems, remoteItems, binding.accountId)
 
-    // 有 pending 摘录时不得静默清空 localProfile 桶
+    // 有 pending 摘录时不得静默清空 localProfile 桶；偏好超限未 remap 完亦不得 purge 源桶
     if (
+      !localRemap.preferenceMergeBlocked &&
       profile.localProfileId !== binding.accountId &&
       (localRemap.remapped || localRemap.activeExcerptCount === 0)
     ) {
