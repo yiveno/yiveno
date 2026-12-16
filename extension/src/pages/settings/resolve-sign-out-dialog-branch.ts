@@ -1,14 +1,14 @@
 /**
- * 退出登录弹窗分支：五类计数。
- * 本机独有 = localProfile 可同步摘录 + 书签附注 + 亲写偏好 + ready 图片；
- * 任一非零 → 导出后退出（同步保全不了）。
+ * 退出登录弹窗分支：pending 口径五类计数。
+ * localOnly = localProfile 摘录 + localProfile 偏好/附注 + ready 图片；
+ * 账号 asset pending（偏好/附注）与摘录 pending 同类。
  */
 
 export type SignOutDialogBranch =
   | { kind: 'loading' } // 同步或订阅状态加载中（仅当分支判定依赖该状态）
-  | { kind: 'status_unknown' } // 取数失败 / 未确认
+  | { kind: 'status_unknown' } // 取数失败 / 未确认 / 缺计数字段
   | {
-      kind: 'all_synced' // 五类计数全零（含空库）
+      kind: 'all_synced' // 退出相关计数全零（含空库）
       /** 展示用：本机可同步摘录总数；0 = 空库文案 */
       localSyncableCount: number
     }
@@ -40,47 +40,66 @@ export type ResolveSignOutDialogBranchInput = {
   localProfileSyncableCount: number
   /** 本机可云同步摘录总数（兼容展示；all_synced 空库判定用） */
   localSyncableCount: number
-  /** 用户亲写附注的书签条数（不上云） */
-  bookmarkNoteCount: number
-  /** 亲写偏好段数（不上云；派生芯片不计） */
-  localOnlyPreferenceCount: number
-  /** ready 图片 distinct blob 数（不上云） */
+  /** 账号桶偏好 pending（0|1） */
+  pendingPreferenceCount: number
+  /** 账号桶附注 pending（N） */
+  pendingBookmarkNoteCount: number
+  /** localProfile 桶存活偏好（恒 localOnly） */
+  localProfilePreferenceCount: number
+  /** localProfile 桶存活附注（恒 localOnly） */
+  localProfileBookmarkNoteCount: number
+  /** ready 图片 distinct blob 数（不上云；恒 localOnly） */
   readyImageCount: number
+}
+
+/** 账号侧可走同步保全的 pending 合计（摘录 + 偏好 + 附注）。 */
+export function resolveSignOutAccountPendingCount(input: {
+  pendingPushCount: number
+  pendingPreferenceCount: number
+  pendingBookmarkNoteCount: number
+}): number {
+  return (
+    Math.max(0, input.pendingPushCount) +
+    Math.max(0, input.pendingPreferenceCount) +
+    Math.max(0, input.pendingBookmarkNoteCount)
+  )
 }
 
 /**
  * 本机独有、同步保全不了的资产数：
- * localProfile 摘录 + 书签附注 + 亲写偏好 + ready 图片。
+ * localProfile 摘录 + localProfile 偏好/附注 + ready 图片。
  */
 export function resolveSignOutLocalOnlyCount(input: {
   localProfileSyncableCount: number
-  bookmarkNoteCount: number
-  localOnlyPreferenceCount: number
+  localProfilePreferenceCount: number
+  localProfileBookmarkNoteCount: number
   readyImageCount: number
 }): number {
   return (
     Math.max(0, input.localProfileSyncableCount) +
-    Math.max(0, input.bookmarkNoteCount) +
-    Math.max(0, input.localOnlyPreferenceCount) +
+    Math.max(0, input.localProfilePreferenceCount) +
+    Math.max(0, input.localProfileBookmarkNoteCount) +
     Math.max(0, input.readyImageCount)
   )
 }
 
 /**
- * 导出分支警告条数：本机独有 +（若账号也不能靠同步保全）账号待同步。
- * 同步路径只清 pending；本机独有强制导出时一并计入账号 pending，避免漏警告。
+ * 导出分支警告条数：本机独有 +（若账号也不能靠同步保全）账号 pending。
+ * 同步路径只清账号 pending；本机独有强制导出时一并计入账号 pending，避免漏警告。
  */
 export function resolveSignOutExportWarnCount(input: {
   pendingPushCount: number
+  pendingPreferenceCount: number
+  pendingBookmarkNoteCount: number
   localProfileSyncableCount: number
-  bookmarkNoteCount: number
-  localOnlyPreferenceCount: number
+  localProfilePreferenceCount: number
+  localProfileBookmarkNoteCount: number
   readyImageCount: number
   /** 账号 pending 是否也能靠同步保全（仅 Pro 且无本机独有时为 true） */
   accountPendingPreservableBySync: boolean
 }): number {
   const localOnly = resolveSignOutLocalOnlyCount(input)
-  const accountPending = Math.max(0, input.pendingPushCount)
+  const accountPending = resolveSignOutAccountPendingCount(input)
   if (input.accountPendingPreservableBySync) {
     return localOnly
   }
@@ -90,8 +109,8 @@ export function resolveSignOutExportWarnCount(input: {
 /** 导出分支构成明细的用户可见类别（固定顺序；仅非零入列） */
 export type SignOutExportCompositionCategory =
   | 'unsynced_excerpts' // 未同步的摘录 = 账号待同步 + localProfile 可同步摘录
-  | 'bookmark_notes' // 书签附注
-  | 'written_preferences' // 亲写偏好
+  | 'bookmark_notes' // 书签附注（账号 pending + localProfile 残留）
+  | 'written_preferences' // 亲写偏好（账号 pending + localProfile 残留）
   | 'saved_images' // 已保存的图片
 
 export type SignOutExportCompositionPart = {
@@ -102,13 +121,16 @@ export type SignOutExportCompositionPart = {
 /**
  * 导出分支警告下的构成明细：只列非零类别，顺序固定。
  * 未同步的摘录 = pendingPushCount + localProfileSyncableCount。
+ * 附注/偏好 = 账号 pending + localProfile 残留（导出分支才展示；已同步账号侧为 0）。
  * 明细之和须等于 `resolveSignOutExportWarnCount(..., accountPendingPreservableBySync: false)`。
  */
 export function resolveSignOutExportComposition(input: {
   pendingPushCount: number
+  pendingPreferenceCount: number
+  pendingBookmarkNoteCount: number
   localProfileSyncableCount: number
-  bookmarkNoteCount: number
-  localOnlyPreferenceCount: number
+  localProfilePreferenceCount: number
+  localProfileBookmarkNoteCount: number
   readyImageCount: number
 }): SignOutExportCompositionPart[] {
   const parts: SignOutExportCompositionPart[] = []
@@ -117,11 +139,13 @@ export function resolveSignOutExportComposition(input: {
   if (unsyncedExcerpts > 0) {
     parts.push({ category: 'unsynced_excerpts', count: unsyncedExcerpts })
   }
-  const bookmarkNotes = Math.max(0, input.bookmarkNoteCount)
+  const bookmarkNotes =
+    Math.max(0, input.pendingBookmarkNoteCount) + Math.max(0, input.localProfileBookmarkNoteCount)
   if (bookmarkNotes > 0) {
     parts.push({ category: 'bookmark_notes', count: bookmarkNotes })
   }
-  const writtenPreferences = Math.max(0, input.localOnlyPreferenceCount)
+  const writtenPreferences =
+    Math.max(0, input.pendingPreferenceCount) + Math.max(0, input.localProfilePreferenceCount)
   if (writtenPreferences > 0) {
     parts.push({ category: 'written_preferences', count: writtenPreferences })
   }
@@ -150,9 +174,9 @@ export function shouldShowSignOutExportComposition(branch: SignOutDialogBranch):
  * 弹窗只渲染对应 i18n；空构成不选尾句。
  */
 export type SignOutExportCompositionFooterKind =
-  | 'non_excerpt_only' // 无未同步摘录：云同步只同步摘录，这些只在本机
+  | 'non_excerpt_only' // 无未同步摘录：本机独有 / 未同步偏好附注等
   | 'excerpts_only' // 只有未同步摘录：还没有云端副本
-  | 'mixed' // 摘录 + 附注/偏好/图片：摘录无副本；其余只在本机
+  | 'mixed' // 摘录 + 附注/偏好/图片
 
 export function resolveSignOutExportCompositionFooterKind(
   parts: SignOutExportCompositionPart[]
@@ -171,7 +195,7 @@ export function resolveSignOutExportCompositionFooterKind(
   return 'mixed'
 }
 
-/** 由五类计数映射退出弹窗唯一可见分支。 */
+/** 由 pending 口径计数映射退出弹窗唯一可见分支。 */
 export function resolveSignOutDialogBranch(
   input: ResolveSignOutDialogBranchInput
 ): SignOutDialogBranch {
@@ -182,7 +206,7 @@ export function resolveSignOutDialogBranch(
     return { kind: 'status_unknown' }
   }
 
-  const pending = Math.max(0, input.pendingPushCount)
+  const accountPending = resolveSignOutAccountPendingCount(input)
   const localOnly = resolveSignOutLocalOnlyCount(input)
 
   // 本机独有：同步保全不了 → 一律导出（不依赖订阅）
@@ -190,18 +214,14 @@ export function resolveSignOutDialogBranch(
     return {
       kind: 'unsynced_cannot_sync',
       unsyncedCount: resolveSignOutExportWarnCount({
-        pendingPushCount: pending,
-        localProfileSyncableCount: input.localProfileSyncableCount,
-        bookmarkNoteCount: input.bookmarkNoteCount,
-        localOnlyPreferenceCount: input.localOnlyPreferenceCount,
-        readyImageCount: input.readyImageCount,
+        ...input,
         accountPendingPreservableBySync: false
       })
     }
   }
 
-  // 仅账号待同步：分支依赖订阅
-  if (pending > 0) {
+  // 仅账号待同步（摘录 / 偏好 / 附注）：分支依赖订阅
+  if (accountPending > 0) {
     if (input.subscriptionLoading && !input.subscriptionKnown) {
       return { kind: 'loading' }
     }
@@ -209,11 +229,11 @@ export function resolveSignOutDialogBranch(
       return { kind: 'status_unknown' }
     }
     if (input.canSync) {
-      return { kind: 'unsynced_can_sync', unsyncedCount: pending }
+      return { kind: 'unsynced_can_sync', unsyncedCount: accountPending }
     }
     return {
       kind: 'unsynced_cannot_sync',
-      unsyncedCount: pending
+      unsyncedCount: accountPending
     }
   }
 

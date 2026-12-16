@@ -4855,13 +4855,13 @@
     }
   },
   "settings_sign_out_export_composition_footer_non_excerpt": {
-    "message": "云同步目前只同步摘录，这些内容只存在这台设备上。"
+    "message": "这些内容只存在这台设备上，退出时同步保不住。"
   },
   "settings_sign_out_export_composition_footer_excerpts_only": {
     "message": "这些摘录还没有云端副本，只存在这台设备上。"
   },
   "settings_sign_out_export_composition_footer_mixed": {
-    "message": "未同步的摘录还没有云端副本；云同步目前只同步摘录，其余内容只存在这台设备上。"
+    "message": "部分内容还没有云端副本；其余只存在这台设备上，退出时同步保不住。"
   },
   "settings_sign_out_export_composition_unsynced_excerpts_one": {
     "message": "未同步的摘录 $COUNT$",

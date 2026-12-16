@@ -353,22 +353,41 @@ export type GetSyncStatusResponse =
        */
       localProfileSyncableCount: number
       /**
-       * 本机带用户亲写附注的书签条数（标注层；不上云；退出警告/导出计入）。
-       * 账号桶 + localProfile 两桶合计（同 id 不重复扫时按两桶相加）。
+       * @deprecated 存在计数（两桶亲写附注线索/标注层合计）；不作退出分支。
+       * 退出 / 清数据请用 pendingBookmarkNoteCount + localProfileBookmarkNoteCount。
        */
       bookmarkNoteCount: number
       /**
-       * 账号桶 + localProfile 桶亲写偏好段数（不上云；系统默认/派生芯片不计）。
-       * 同 owner 不重复；孤儿桶不计。
+       * @deprecated 存在计数（两桶亲写偏好段合计）；不作退出分支。
+       * 退出 / 清数据请用 pendingPreferenceCount + localProfilePreferenceCount。
        */
       localOnlyPreferenceCount: number
       /**
-       * 账号桶 + localProfile 桶 ready 图片 distinct blob 数（不上云）。
+       * 账号桶偏好 pending（0|1；相对 assetLastPushedAt；blocked 时存活不得当已同步）。
+       * 与 pendingPushCount 同类：能同步 → unsynced_can_sync；不能 → 导出分支。
+       */
+      pendingPreferenceCount: number
+      /**
+       * 账号桶附注 pending（N；相对 assetLastPushedAt；无水位存活全计、墓碑不计）。
+       * 与 pendingPushCount 同类。
+       */
+      pendingBookmarkNoteCount: number
+      /**
+       * localProfile 桶存活偏好段数（同步通道只认账号桶 → 恒 localOnly）。
+       * 同 owner 时为 0（不与账号桶重复）。
+       */
+      localProfilePreferenceCount: number
+      /**
+       * localProfile 桶存活附注条数（恒 localOnly；同 owner 时为 0）。
+       */
+      localProfileBookmarkNoteCount: number
+      /**
+       * 账号桶 + localProfile 桶 ready 图片 distinct blob 数（不上云；恒 localOnly）。
        * 同 owner 不重复；孤儿桶不计。
        */
       readyImageCount: number
       /**
-       * 远端同步状态未知（token / 远端探测失败）；本机五类计数仍有效。
+       * 远端同步状态未知（token / 远端探测失败）；本机计数仍有效。
        * 缺省 / false = 远端已取到或未登录无需远端。
        */
       remoteStatusUnknown?: boolean

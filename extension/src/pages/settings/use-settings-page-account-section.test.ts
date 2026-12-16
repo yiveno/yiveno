@@ -168,6 +168,15 @@ function okSyncStatus(overrides?: Record<string, unknown>) {
     privacyNoticeAcked: true,
     pendingPushCount: 0,
     localSyncableCount: 3,
+    localProfileSyncableCount: 0,
+    bookmarkNoteCount: 0,
+    localOnlyPreferenceCount: 0,
+    pendingPreferenceCount: 0,
+    pendingBookmarkNoteCount: 0,
+    localProfilePreferenceCount: 0,
+    localProfileBookmarkNoteCount: 0,
+    readyImageCount: 0,
+    hasClearableLocalResidue: false,
     ...overrides
   }
 }

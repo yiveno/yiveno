@@ -15,7 +15,8 @@ const {
   listBookmarkNotesMock,
   listPortraitFactsMock,
   listPortraitTombstonesMock,
-  exportLoginMigrationBackupMock
+  exportLoginMigrationBackupMock,
+  ensureBookmarkNoteAnnotationBackfillMock
 } = vi.hoisted(() => ({
   getCurrentOwnerIdMock: vi.fn(),
   getAccountBindingMock: vi.fn(),
@@ -27,7 +28,11 @@ const {
   listBookmarkNotesMock: vi.fn(),
   listPortraitFactsMock: vi.fn(),
   listPortraitTombstonesMock: vi.fn(),
-  exportLoginMigrationBackupMock: vi.fn()
+  exportLoginMigrationBackupMock: vi.fn(),
+  ensureBookmarkNoteAnnotationBackfillMock: vi.fn(async (_ownerIds: readonly string[]) => ({
+    written: 0,
+    skipped: 0
+  }))
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -67,7 +72,10 @@ vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => 
 }))
 
 vi.mock('@/application/memory/ensure-bookmark-note-annotation-backfill', () => ({
-  ensureBookmarkNoteAnnotationBackfill: vi.fn(async () => ({ written: 0, skipped: 0 }))
+  ensureBookmarkNoteAnnotationBackfill: (
+    ownerIds: readonly string[]
+  ): Promise<{ written: number; skipped: number }> =>
+    ensureBookmarkNoteAnnotationBackfillMock(ownerIds)
 }))
 
 vi.mock('@/infrastructure/indexeddb/portrait-facts-repository', () => ({
@@ -144,6 +152,7 @@ describe('assemble-local-memory-export', () => {
     listAllByOwnerIdMock.mockResolvedValue([excerptWithEmbedding('item-1')])
     const payload = await assembleCurrentOwnerLocalMemoryBackup()
     expect(listAllByOwnerIdMock).toHaveBeenCalledWith('owner-1', { includeDeleted: true })
+    expect(ensureBookmarkNoteAnnotationBackfillMock).toHaveBeenCalledWith(['owner-1'])
     expect(payload.items).toHaveLength(1)
     expect(payload.items[0]?.clues.embedding).toBeUndefined()
     expect(payload.items[0]?.clues.embeddingModel).toBeUndefined()

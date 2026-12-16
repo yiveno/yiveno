@@ -67,8 +67,15 @@ vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => 
   }
 }))
 
+const ensureBookmarkNoteAnnotationBackfillMock = vi.hoisted(() =>
+  vi.fn(async (_ownerIds: readonly string[]) => ({ written: 0, skipped: 0 }))
+)
+
 vi.mock('@/application/memory/ensure-bookmark-note-annotation-backfill', () => ({
-  ensureBookmarkNoteAnnotationBackfill: vi.fn(async () => ({ written: 0, skipped: 0 }))
+  ensureBookmarkNoteAnnotationBackfill: (
+    ownerIds: readonly string[]
+  ): Promise<{ written: number; skipped: number }> =>
+    ensureBookmarkNoteAnnotationBackfillMock(ownerIds)
 }))
 
 vi.mock('@/infrastructure/indexeddb/portrait-facts-repository', () => ({
@@ -245,6 +252,12 @@ describe('assembleSignOutPreservationZip', () => {
     })
 
     const result = await assembleSignOutPreservationZip()
+    // 删回填行必红：须对导出两桶调 ensureBookmarkNoteAnnotationBackfill
+    expect(ensureBookmarkNoteAnnotationBackfillMock).toHaveBeenCalledWith(
+      expect.arrayContaining([localProfileId, accountId])
+    )
+    const backfillArgs = ensureBookmarkNoteAnnotationBackfillMock.mock.calls[0]
+    expect(backfillArgs?.[0]).toHaveLength(2)
     const entries = readZipStore(result.zipBytes)
     const paths = entries.map(e => e.path)
     expect(paths).toContain('backup.json')
@@ -262,7 +275,7 @@ describe('assembleSignOutPreservationZip', () => {
       new TextDecoder().decode(entries.find(e => e.path === 'manifest.json')!.bytes)
     ) as { bookmarkNoteCount: number; preferenceCount: number; assetCount: number }
     expect(manifest.bookmarkNoteCount).toBe(1)
-    // 与 GET_SYNC_STATUS.localOnlyPreferenceCount / readyImageCount 同口径（两桶亲写偏好 + ready blob）
+    // 与 GET_SYNC_STATUS 存在计数 / readyImageCount 同口径（两桶亲写偏好 + ready blob）
     expect(manifest.preferenceCount).toBe(2)
     expect(manifest.assetCount).toBe(1)
   })

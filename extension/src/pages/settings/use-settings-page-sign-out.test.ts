@@ -161,6 +161,10 @@ function okSyncStatus(overrides?: Record<string, unknown>) {
     localProfileSyncableCount: 0,
     bookmarkNoteCount: 0,
     localOnlyPreferenceCount: 0,
+    pendingPreferenceCount: 0,
+    pendingBookmarkNoteCount: 0,
+    localProfilePreferenceCount: 0,
+    localProfileBookmarkNoteCount: 0,
     readyImageCount: 0,
     hasClearableLocalResidue: false,
     lastPulledAt: null,
@@ -353,12 +357,12 @@ describe('退出弹窗三分支', () => {
     expect(harness.api.signOutError.value).toBe('settings_sign_out_export_failed')
   })
 
-  it('仅书签附注 → 导出分支；同步路径不会被当成主按钮', async () => {
+  it('仅 localProfile 书签附注 → 导出分支；同步路径不会被当成主按钮', async () => {
     fetchSyncStatusMock.mockResolvedValue(
       okSyncStatus({
         pendingPushCount: 0,
         localSyncableCount: 2,
-        bookmarkNoteCount: 3
+        localProfileBookmarkNoteCount: 3
       })
     )
     fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: true } })
@@ -371,6 +375,91 @@ describe('退出弹窗三分支', () => {
       kind: 'unsynced_cannot_sync',
       unsyncedCount: 3
     })
+  })
+
+  it('Pro 账号附注已同步（pending 0）→ all_synced，不因存在计数触发导出', async () => {
+    fetchSyncStatusMock.mockResolvedValue(
+      okSyncStatus({
+        pendingPushCount: 0,
+        localSyncableCount: 2,
+        bookmarkNoteCount: 3,
+        localOnlyPreferenceCount: 1,
+        pendingBookmarkNoteCount: 0,
+        pendingPreferenceCount: 0
+      })
+    )
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: true } })
+
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    await harness.api.openSignOutDialog()
+
+    expect(harness.api.signOutDialogBranch.value).toEqual({
+      kind: 'all_synced',
+      localSyncableCount: 2
+    })
+  })
+
+  it('asset pending 且 Pro → unsynced_can_sync', async () => {
+    fetchSyncStatusMock.mockResolvedValue(
+      okSyncStatus({
+        pendingPreferenceCount: 1,
+        pendingBookmarkNoteCount: 2
+      })
+    )
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: true } })
+
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    await harness.api.openSignOutDialog()
+
+    expect(harness.api.signOutDialogBranch.value).toEqual({
+      kind: 'unsynced_can_sync',
+      unsyncedCount: 3
+    })
+  })
+
+  it('asset pending 且 Free → 导出分支', async () => {
+    fetchSyncStatusMock.mockResolvedValue(
+      okSyncStatus({
+        pendingBookmarkNoteCount: 2
+      })
+    )
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: false } })
+
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    await harness.api.openSignOutDialog()
+
+    expect(harness.api.signOutDialogBranch.value).toEqual({
+      kind: 'unsynced_cannot_sync',
+      unsyncedCount: 2
+    })
+  })
+
+  it('缺 pending 字段 → status_unknown（不得填 0 当已同步）', async () => {
+    fetchSyncStatusMock.mockResolvedValue({
+      ok: true,
+      syncEnabled: true,
+      localCount: 2,
+      accountOwnerCount: 2,
+      localProfileOwnerCount: 0,
+      remoteCount: 2,
+      pendingPushCount: 0,
+      localSyncableCount: 2,
+      localProfileSyncableCount: 0,
+      readyImageCount: 0,
+      hasClearableLocalResidue: false,
+      privacyNoticeAcked: true
+      // 故意缺 pendingPreferenceCount 等新字段
+    })
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: true } })
+
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    await harness.api.openSignOutDialog()
+
+    expect(harness.api.signOutDialogBranch.value.kind).toBe('status_unknown')
   })
 
   it('localProfile 有摘录且账号 pending=0 → 不进 all_synced', async () => {
@@ -465,12 +554,12 @@ describe('退出弹窗三分支', () => {
     expect(harness.api.signOutError.value).toBe('settings_sign_out_sync_failed')
   })
 
-  it('仅亲写偏好非零 → 导出分支', async () => {
+  it('仅 localProfile 亲写偏好非零 → 导出分支', async () => {
     fetchSyncStatusMock.mockResolvedValue(
       okSyncStatus({
         pendingPushCount: 0,
         localSyncableCount: 0,
-        localOnlyPreferenceCount: 1
+        localProfilePreferenceCount: 1
       })
     )
     fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: true } })
@@ -505,13 +594,13 @@ describe('退出弹窗三分支', () => {
     })
   })
 
-  it('同步后复查偏好或图片非零不清空', async () => {
+  it('同步后复查 asset pending 非零不清空', async () => {
     fetchSyncStatusMock
       .mockResolvedValueOnce(okSyncStatus({ pendingPushCount: 1 }))
       .mockResolvedValueOnce(
         okSyncStatus({
           pendingPushCount: 0,
-          localOnlyPreferenceCount: 1,
+          pendingPreferenceCount: 1,
           readyImageCount: 0
         })
       )

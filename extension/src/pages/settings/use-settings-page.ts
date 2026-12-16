@@ -194,6 +194,11 @@ export function shouldShowAccountSyncFacts(input: { syncStatusKnown: boolean }):
   return input.syncStatusKnown
 }
 
+/** GET_SYNC_STATUS 计数字段：缺字段 / 非有限数 → null（禁止填 0 当已同步）。 */
+function readSyncStatusCount(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
+}
+
 /** 设置页状态与动作（从 Settings.vue 拆出，供分区子组件复用）。 */
 export function useSettingsPage() {
   const { success: showToastSuccess, error: showToastError } = useAppToast()
@@ -516,16 +521,28 @@ export function useSettingsPage() {
     runLoginMigrationImport
   } = useLoginMigrationDialog()
 
-  /** 本机带亲写附注的书签数（GET_SYNC_STATUS.bookmarkNoteCount） */
+  /**
+   * @deprecated 存在计数展示；不作退出分支（GET_SYNC_STATUS.bookmarkNoteCount）
+   */
   const bookmarkNoteCount = ref(0)
-  /** 亲写偏好段数（GET_SYNC_STATUS.localOnlyPreferenceCount） */
+  /**
+   * @deprecated 存在计数展示；不作退出分支（GET_SYNC_STATUS.localOnlyPreferenceCount）
+   */
   const localOnlyPreferenceCount = ref(0)
+  /** 账号桶偏好 pending（GET_SYNC_STATUS.pendingPreferenceCount） */
+  const pendingPreferenceCount = ref(0)
+  /** 账号桶附注 pending（GET_SYNC_STATUS.pendingBookmarkNoteCount） */
+  const pendingBookmarkNoteCount = ref(0)
+  /** localProfile 存活偏好（GET_SYNC_STATUS.localProfilePreferenceCount） */
+  const localProfilePreferenceCount = ref(0)
+  /** localProfile 存活附注（GET_SYNC_STATUS.localProfileBookmarkNoteCount） */
+  const localProfileBookmarkNoteCount = ref(0)
   /** ready 图片 distinct blob 数（GET_SYNC_STATUS.readyImageCount） */
   const readyImageCount = ref(0)
   /** 亲写偏好并对齐超限阻断（GET_SYNC_STATUS.assetPreferenceMergeBlocked） */
   const assetPreferenceMergeBlocked = ref(false)
 
-  /** 退出弹窗当前分支（五类计数；未知态不按已同步） */
+  /** 退出弹窗当前分支（pending 口径；未知态不按已同步） */
   const signOutDialogBranch = computed<SignOutDialogBranch>(() =>
     resolveSignOutDialogBranch({
       syncStatusKnown: syncStatusKnown.value,
@@ -537,8 +554,10 @@ export function useSettingsPage() {
       pendingPushCount: pendingPushCount.value,
       localProfileSyncableCount: localProfileSyncableCount.value,
       localSyncableCount: localSyncableCount.value,
-      bookmarkNoteCount: bookmarkNoteCount.value,
-      localOnlyPreferenceCount: localOnlyPreferenceCount.value,
+      pendingPreferenceCount: pendingPreferenceCount.value,
+      pendingBookmarkNoteCount: pendingBookmarkNoteCount.value,
+      localProfilePreferenceCount: localProfilePreferenceCount.value,
+      localProfileBookmarkNoteCount: localProfileBookmarkNoteCount.value,
       readyImageCount: readyImageCount.value
     })
   )
@@ -1809,12 +1828,50 @@ export function useSettingsPage() {
       syncLocalCount.value = response.localCount
       syncAccountOwnerCount.value = response.accountOwnerCount
       syncLocalProfileOwnerCount.value = response.localProfileOwnerCount
-      pendingPushCount.value = response.pendingPushCount ?? 0
-      localSyncableCount.value = response.localSyncableCount ?? 0
-      localProfileSyncableCount.value = response.localProfileSyncableCount ?? 0
-      bookmarkNoteCount.value = response.bookmarkNoteCount ?? 0
-      localOnlyPreferenceCount.value = response.localOnlyPreferenceCount ?? 0
-      readyImageCount.value = response.readyImageCount ?? 0
+      // 退出相关计数：缺字段 = 未知，禁止 ?? 0 当已同步
+      const nextPendingPush = readSyncStatusCount(response.pendingPushCount)
+      const nextLocalSyncable = readSyncStatusCount(response.localSyncableCount)
+      const nextLocalProfileSyncable = readSyncStatusCount(response.localProfileSyncableCount)
+      const nextPendingPreference = readSyncStatusCount(response.pendingPreferenceCount)
+      const nextPendingBookmarkNote = readSyncStatusCount(response.pendingBookmarkNoteCount)
+      const nextLocalProfilePreference = readSyncStatusCount(response.localProfilePreferenceCount)
+      const nextLocalProfileBookmarkNote = readSyncStatusCount(
+        response.localProfileBookmarkNoteCount
+      )
+      const nextReadyImage = readSyncStatusCount(response.readyImageCount)
+      if (
+        nextPendingPush == null ||
+        nextLocalSyncable == null ||
+        nextLocalProfileSyncable == null ||
+        nextPendingPreference == null ||
+        nextPendingBookmarkNote == null ||
+        nextLocalProfilePreference == null ||
+        nextLocalProfileBookmarkNote == null ||
+        nextReadyImage == null
+      ) {
+        syncStatusError.value = t('settings_error_sync_status')
+        syncStatusState.value = 'error'
+        syncStatusKnown.value = false
+        showToastError(t('settings_error_sync_status'))
+        return
+      }
+      pendingPushCount.value = nextPendingPush
+      localSyncableCount.value = nextLocalSyncable
+      localProfileSyncableCount.value = nextLocalProfileSyncable
+      pendingPreferenceCount.value = nextPendingPreference
+      pendingBookmarkNoteCount.value = nextPendingBookmarkNote
+      localProfilePreferenceCount.value = nextLocalProfilePreference
+      localProfileBookmarkNoteCount.value = nextLocalProfileBookmarkNote
+      readyImageCount.value = nextReadyImage
+      // deprecated 存在计数：仅展示；缺字段保持旧值不填 0
+      const nextBookmarkNoteExistence = readSyncStatusCount(response.bookmarkNoteCount)
+      if (nextBookmarkNoteExistence != null) {
+        bookmarkNoteCount.value = nextBookmarkNoteExistence
+      }
+      const nextPreferenceExistence = readSyncStatusCount(response.localOnlyPreferenceCount)
+      if (nextPreferenceExistence != null) {
+        localOnlyPreferenceCount.value = nextPreferenceExistence
+      }
       assetPreferenceMergeBlocked.value = response.assetPreferenceMergeBlocked === true
       hasClearableLocalResidue.value = response.hasClearableLocalResidue === true
       privacyNoticeAcked.value = response.privacyNoticeAcked
@@ -2919,6 +2976,10 @@ export function useSettingsPage() {
     localProfileSyncableCount.value = 0
     bookmarkNoteCount.value = 0
     localOnlyPreferenceCount.value = 0
+    pendingPreferenceCount.value = 0
+    pendingBookmarkNoteCount.value = 0
+    localProfilePreferenceCount.value = 0
+    localProfileBookmarkNoteCount.value = 0
     readyImageCount.value = 0
     assetPreferenceMergeBlocked.value = false
     hasClearableLocalResidue.value = false
@@ -3084,11 +3145,14 @@ export function useSettingsPage() {
         signOutError.value = t('settings_sign_out_recheck_failed')
         return
       }
+      // 复查须含 asset pending；任一非零不得清数据
       const stillUnpreserved =
         pendingPushCount.value > 0 ||
+        pendingPreferenceCount.value > 0 ||
+        pendingBookmarkNoteCount.value > 0 ||
         localProfileSyncableCount.value > 0 ||
-        bookmarkNoteCount.value > 0 ||
-        localOnlyPreferenceCount.value > 0 ||
+        localProfilePreferenceCount.value > 0 ||
+        localProfileBookmarkNoteCount.value > 0 ||
         readyImageCount.value > 0
       if (stillUnpreserved) {
         signOutError.value = t('settings_sign_out_sync_failed')
@@ -3700,6 +3764,10 @@ export function useSettingsPage() {
     localProfileSyncableCount,
     bookmarkNoteCount,
     localOnlyPreferenceCount,
+    pendingPreferenceCount,
+    pendingBookmarkNoteCount,
+    localProfilePreferenceCount,
+    localProfileBookmarkNoteCount,
     readyImageCount,
     assetPreferenceMergeBlocked,
     termsOfServiceUrl,

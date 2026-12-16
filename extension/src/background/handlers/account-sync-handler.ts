@@ -11,9 +11,14 @@ import { summarizeOrphanOwnerBuckets } from '@/application/identity/orphan-owner
 import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-data'
 import { purgeDeviceLocalVault } from '@/application/identity/purge-device-local-vault'
 import {
+  countPendingBookmarkNotes,
+  countPendingPreference
+} from '@/application/sync/count-asset-pending'
+import {
   alignPreferenceAssets,
   runIncrementalPreferenceAssetSync
 } from '@/application/sync/preference-asset-sync'
+import { isBookmarkNoteTombstone } from '@/core/memory/bookmark-note-annotation'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
 import { mergeMemoryItemsByUpdatedAt } from '@/core/memory/merge-memory-items-by-updated-at'
@@ -77,6 +82,7 @@ import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service
 import { hasAckedCurrentPrivacyNotice } from '@/core/identity/privacy-prefs'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
+import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
 import {
   UserPreferenceLimitError,
   userPreferencesRepository
@@ -1000,43 +1006,91 @@ export async function handleGetSyncStatus(options?: {
     // 本机可云同步摘录数（两桶去重；兼容字段）
     const localSyncableCount = accountAgg.syncable + localProfileSyncableCount
 
-    // 带亲写附注的书签（两桶去重）
+    // deprecated 存在计数（两桶 clues.note；不作退出分支）
     const bookmarkNoteCount =
       accountAgg.bookmarkNote + (sameOwnerAsLocal ? 0 : localProfileAgg.bookmarkNote)
 
-    // 亲写偏好 / ready 图：仅账号 + localProfile；孤儿不计；远端失败仍返回
+    // 亲写偏好 / 附注 / ready 图：仅账号 + localProfile；孤儿不计；远端失败仍返回
     const preferenceOwnerIdsForCount = binding
       ? sameOwnerAsLocal
         ? [binding.accountId]
         : [binding.accountId, profile.localProfileId]
       : [profile.localProfileId]
     const mediaOwnerIdsForCount = preferenceOwnerIdsForCount
+    const assetLastPushedAt = syncPrefs.assetLastPushedAt
+    const assetBlocked = syncPrefs.assetPreferenceMergeBlocked === true
 
-    const [orphanSummary, preferenceOwnerIds, preferenceCounts, readyImageCount] =
-      await Promise.all([
-        summarizeOrphanOwnerBuckets(),
-        userPreferencesRepository.listDistinctOwnerIds(),
-        Promise.all(
-          preferenceOwnerIdsForCount.map(ownerId => userPreferencesRepository.countByOwner(ownerId))
-        ),
-        // 只读：两桶活摘录 ready refs distinct sha256；不写 meta / 不 recount
-        (async () => {
-          const liveExcerpts = (
-            await Promise.all(
-              mediaOwnerIdsForCount.map(async ownerId => {
-                const items = await memoryItemRepository.listAllByOwnerId(ownerId)
-                return items.filter(item => item.type === 'text_excerpt')
-              })
-            )
-          ).flat()
-          return memoryMediaRepository.countDistinctReadySha256ForItems(
-            liveExcerpts.map(item => ({ ownerId: item.ownerId, id: item.id }))
+    const needLocalProfileAssetCounts = !binding || !sameOwnerAsLocal
+
+    const [
+      orphanSummary,
+      preferenceOwnerIds,
+      preferenceCounts,
+      accountPrefForSync,
+      accountNotesAll,
+      localProfilePrefAlive,
+      localProfileNotesAlive,
+      readyImageCount
+    ] = await Promise.all([
+      summarizeOrphanOwnerBuckets(),
+      userPreferencesRepository.listDistinctOwnerIds(),
+      Promise.all(
+        preferenceOwnerIdsForCount.map(ownerId => userPreferencesRepository.countByOwner(ownerId))
+      ),
+      // 账号桶偏好 pending 用 getForSync（含最新墓碑）；未登录无账号桶
+      binding ? userPreferencesRepository.getForSync(binding.accountId) : Promise.resolve(null),
+      binding
+        ? bookmarkNoteAnnotationRepository.listByOwner(binding.accountId, {
+            includeDeleted: true
+          })
+        : Promise.resolve([]),
+      needLocalProfileAssetCounts
+        ? userPreferencesRepository.countByOwner(profile.localProfileId)
+        : Promise.resolve(0),
+      needLocalProfileAssetCounts
+        ? bookmarkNoteAnnotationRepository
+            .listByOwner(profile.localProfileId)
+            .then(rows => rows.filter(row => !isBookmarkNoteTombstone(row)).length)
+        : Promise.resolve(0),
+      // 只读：两桶活摘录 ready refs distinct sha256；不写 meta / 不 recount
+      (async () => {
+        const liveExcerpts = (
+          await Promise.all(
+            mediaOwnerIdsForCount.map(async ownerId => {
+              const items = await memoryItemRepository.listAllByOwnerId(ownerId)
+              return items.filter(item => item.type === 'text_excerpt')
+            })
           )
-        })()
-      ])
+        ).flat()
+        return memoryMediaRepository.countDistinctReadySha256ForItems(
+          liveExcerpts.map(item => ({ ownerId: item.ownerId, id: item.id }))
+        )
+      })()
+    ])
+    // deprecated 存在计数（两桶亲写偏好）
     const localOnlyPreferenceCount = preferenceCounts.reduce((sum, n) => sum + n, 0)
 
-    // 清设备：活跃条目为 0 时，偏好 / 孤儿桶残留仍可清（不改五类退出计数构成）
+    // 账号桶 asset pending（未登录 → 0；与摘录 pending 同纪律）
+    const pendingPreferenceCount = binding
+      ? countPendingPreference({
+          row: accountPrefForSync,
+          assetLastPushedAt,
+          blocked: assetBlocked
+        })
+      : 0
+    const pendingBookmarkNoteCount = binding
+      ? countPendingBookmarkNotes({
+          rows: accountNotesAll,
+          assetLastPushedAt
+        })
+      : 0
+
+    // localProfile 残留恒 localOnly；同 owner 时并入账号 pending、此处为 0
+    // 未登录：偏好/附注挂 localProfile → 全部 localOnly（无账号 pending 通道）
+    const localProfilePreferenceCount = needLocalProfileAssetCounts ? localProfilePrefAlive : 0
+    const localProfileBookmarkNoteCount = needLocalProfileAssetCounts ? localProfileNotesAlive : 0
+
+    // 清设备：活跃条目为 0 时，偏好 / 孤儿桶残留仍可清（不改退出计数构成）
     const keptOwnerIds = new Set<string>([profile.localProfileId])
     if (binding) {
       keptOwnerIds.add(binding.accountId)
@@ -1055,13 +1109,15 @@ export async function handleGetSyncStatus(options?: {
       localProfileSyncableCount,
       bookmarkNoteCount,
       localOnlyPreferenceCount,
+      pendingPreferenceCount,
+      pendingBookmarkNoteCount,
+      localProfilePreferenceCount,
+      localProfileBookmarkNoteCount,
       readyImageCount,
       hasClearableLocalResidue,
       ...(syncPrefs.lastPulledAt ? { lastPulledAt: syncPrefs.lastPulledAt } : {}),
       ...(syncPrefs.lastPushedAt ? { lastPushedAt: syncPrefs.lastPushedAt } : {}),
-      ...(syncPrefs.assetPreferenceMergeBlocked === true
-        ? { assetPreferenceMergeBlocked: true as const }
-        : {})
+      ...(assetBlocked ? { assetPreferenceMergeBlocked: true as const } : {})
     } as const
 
     if (!binding) {
@@ -1072,8 +1128,10 @@ export async function handleGetSyncStatus(options?: {
         pendingPushCount,
         localSyncableCount,
         localProfileSyncableCount,
-        bookmarkNoteCount,
-        localOnlyPreferenceCount,
+        pendingPreferenceCount,
+        pendingBookmarkNoteCount,
+        localProfilePreferenceCount,
+        localProfileBookmarkNoteCount,
         readyImageCount
       })
       return {
@@ -1095,8 +1153,10 @@ export async function handleGetSyncStatus(options?: {
         pendingPushCount,
         localSyncableCount,
         localProfileSyncableCount,
-        bookmarkNoteCount,
-        localOnlyPreferenceCount,
+        pendingPreferenceCount,
+        pendingBookmarkNoteCount,
+        localProfilePreferenceCount,
+        localProfileBookmarkNoteCount,
         readyImageCount
       })
       return {
@@ -1112,7 +1172,7 @@ export async function handleGetSyncStatus(options?: {
 
     const token = await requireAccessToken()
     if (!token) {
-      // 远端未知：仍返回本机五类计数，不整包失败
+      // 远端未知：仍返回本机计数，不整包失败
       flowOk('MemorySync', 'GET_SYNC_STATUS', startedAt, {
         signedIn: true,
         remoteStatusUnknown: true,
@@ -1120,8 +1180,10 @@ export async function handleGetSyncStatus(options?: {
         pendingPushCount,
         localSyncableCount,
         localProfileSyncableCount,
-        bookmarkNoteCount,
-        localOnlyPreferenceCount,
+        pendingPreferenceCount,
+        pendingBookmarkNoteCount,
+        localProfilePreferenceCount,
+        localProfileBookmarkNoteCount,
         readyImageCount
       })
       return {
@@ -1145,8 +1207,10 @@ export async function handleGetSyncStatus(options?: {
         pendingPushCount,
         localSyncableCount,
         localProfileSyncableCount,
-        bookmarkNoteCount,
-        localOnlyPreferenceCount,
+        pendingPreferenceCount,
+        pendingBookmarkNoteCount,
+        localProfilePreferenceCount,
+        localProfileBookmarkNoteCount,
         readyImageCount
       })
 
@@ -1161,7 +1225,7 @@ export async function handleGetSyncStatus(options?: {
     } catch (remoteError) {
       // 远端 401：收敛到既有 device_invalid 协调者；不清登录于网络不确定
       await maybeEnqueueFormalSession401Remap(remoteError)
-      // 远端探测失败：本机计数（含亲写偏好 / ready 图）仍可用
+      // 远端探测失败：本机计数（含 asset pending / ready 图）仍可用
       flowOk('MemorySync', 'GET_SYNC_STATUS', startedAt, {
         signedIn: true,
         remoteStatusUnknown: true,
@@ -1169,8 +1233,10 @@ export async function handleGetSyncStatus(options?: {
         pendingPushCount,
         localSyncableCount,
         localProfileSyncableCount,
-        bookmarkNoteCount,
-        localOnlyPreferenceCount,
+        pendingPreferenceCount,
+        pendingBookmarkNoteCount,
+        localProfilePreferenceCount,
+        localProfileBookmarkNoteCount,
         readyImageCount,
         remoteError: remoteError instanceof Error ? remoteError.message : String(remoteError)
       })

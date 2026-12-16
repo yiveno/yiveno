@@ -143,7 +143,14 @@ vi.mock('@/application/identity/orphan-owner-buckets', () => ({
 vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
   userPreferencesRepository: {
     listDistinctOwnerIds: listPrefOwnersMock,
-    countByOwner: vi.fn(async () => 0)
+    countByOwner: vi.fn(async () => 0),
+    getForSync: vi.fn(async () => null)
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => ({
+  bookmarkNoteAnnotationRepository: {
+    listByOwner: vi.fn(async () => [])
   }
 }))
 

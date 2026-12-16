@@ -45,9 +45,17 @@ vi.mock('@/application/identity/orphan-owner-buckets', () => ({
   }))
 }))
 
-const { countByOwnerMock, countDistinctReadySha256Mock, listAllByOwnerIdMock } = vi.hoisted(() => {
+const {
+  countByOwnerMock,
+  getForSyncMock,
+  listBookmarkNotesMock,
+  countDistinctReadySha256Mock,
+  listAllByOwnerIdMock
+} = vi.hoisted(() => {
   return {
     countByOwnerMock: vi.fn(async (_ownerId: string): Promise<number> => 0),
+    getForSyncMock: vi.fn(async (_ownerId: string): Promise<unknown> => null),
+    listBookmarkNotesMock: vi.fn(async (_ownerId: string): Promise<unknown[]> => []),
     countDistinctReadySha256Mock: vi.fn(async (_items: unknown[]): Promise<number> => 0),
     listAllByOwnerIdMock: vi.fn(async (_ownerId: string): Promise<unknown[]> => [])
   }
@@ -56,7 +64,14 @@ const { countByOwnerMock, countDistinctReadySha256Mock, listAllByOwnerIdMock } =
 vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
   userPreferencesRepository: {
     listDistinctOwnerIds: vi.fn(async () => []),
-    countByOwner: countByOwnerMock
+    countByOwner: countByOwnerMock,
+    getForSync: getForSyncMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => ({
+  bookmarkNoteAnnotationRepository: {
+    listByOwner: listBookmarkNotesMock
   }
 }))
 
@@ -220,6 +235,9 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
       remoteCount: 0,
       latestUpdatedAt: null
     })
+    getForSyncMock.mockResolvedValue(null)
+    listBookmarkNotesMock.mockResolvedValue([])
+    countByOwnerMock.mockResolvedValue(0)
   })
 
   it('书签不计入 pendingPushCount 与 localSyncableCount', async () => {
@@ -414,6 +432,9 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     expect(result.localProfileSyncableCount).toBe(1)
     expect(result.localSyncableCount).toBe(2)
     expect(result.localOnlyPreferenceCount).toBe(2)
+    expect(result.pendingPreferenceCount).toBe(0)
+    expect(result.pendingBookmarkNoteCount).toBe(0)
+    expect(result.localProfilePreferenceCount).toBe(1)
     expect(result.readyImageCount).toBe(3)
   })
 
@@ -442,9 +463,116 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.localOnlyPreferenceCount).toBe(2)
+    expect(result.localProfilePreferenceCount).toBe(1)
     expect(result.readyImageCount).toBe(4)
-    expect(countByOwnerMock).toHaveBeenCalledTimes(2)
+    // 两桶存在计数 + localProfile 残留偏好各计一次
+    expect(countByOwnerMock).toHaveBeenCalledTimes(3)
     expect(countDistinctReadySha256Mock).toHaveBeenCalledOnce()
     expect(listAllByOwnerIdMock).toHaveBeenCalled()
+  })
+
+  it('账号偏好/附注相对 asset 水位计 pending；已同步不计', async () => {
+    getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
+    wireOwnerListMocks(() => [])
+    getSyncPrefsMock.mockResolvedValue({
+      enabled: true,
+      lastPushedAt: '2026-02-01T12:00:00.000Z',
+      assetLastPushedAt: '2026-02-01T00:00:00.000Z'
+    })
+    getForSyncMock.mockResolvedValue({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      ownerId: accountId,
+      kind: 'statement',
+      text: 'prefer dark',
+      source: 'manual',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-02-01T00:00:00.000Z'
+    })
+    listBookmarkNotesMock.mockImplementation(async (ownerId: string) => {
+      if (ownerId !== accountId) return []
+      return [
+        {
+          id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+          ownerId: accountId,
+          urlKey: 'https://example.com/a',
+          url: 'https://example.com/a',
+          note: 'n',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-02-01T00:00:00.000Z'
+        }
+      ]
+    })
+
+    const synced = await handleGetSyncStatus()
+    expect(synced.ok).toBe(true)
+    if (!synced.ok) return
+    expect(synced.pendingPreferenceCount).toBe(0)
+    expect(synced.pendingBookmarkNoteCount).toBe(0)
+
+    getForSyncMock.mockResolvedValue({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      ownerId: accountId,
+      kind: 'statement',
+      text: 'prefer dark',
+      source: 'manual',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-03-01T00:00:00.000Z'
+    })
+    listBookmarkNotesMock.mockImplementation(async (ownerId: string) => {
+      if (ownerId !== accountId) return []
+      return [
+        {
+          id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+          ownerId: accountId,
+          urlKey: 'https://example.com/a',
+          url: 'https://example.com/a',
+          note: 'n',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-03-01T00:00:00.000Z'
+        }
+      ]
+    })
+    const pending = await handleGetSyncStatus()
+    expect(pending.ok).toBe(true)
+    if (!pending.ok) return
+    expect(pending.pendingPreferenceCount).toBe(1)
+    expect(pending.pendingBookmarkNoteCount).toBe(1)
+  })
+
+  it('blocked=true：存活偏好计 pending（不得当已同步）', async () => {
+    getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
+    wireOwnerListMocks(() => [])
+    getSyncPrefsMock.mockResolvedValue({
+      enabled: true,
+      assetLastPushedAt: '2026-03-01T00:00:00.000Z',
+      assetPreferenceMergeBlocked: true
+    })
+    getForSyncMock.mockResolvedValue({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      ownerId: accountId,
+      kind: 'statement',
+      text: 'prefer dark',
+      source: 'manual',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-02-01T00:00:00.000Z'
+    })
+
+    const result = await handleGetSyncStatus()
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.pendingPreferenceCount).toBe(1)
+    expect(result.assetPreferenceMergeBlocked).toBe(true)
+  })
+
+  it('缺新字段不得被消费方当 0：handler 必返回 pending 字段', async () => {
+    getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
+    wireOwnerListMocks(() => [])
+    const result = await handleGetSyncStatus()
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(typeof result.pendingPreferenceCount).toBe('number')
+    expect(typeof result.pendingBookmarkNoteCount).toBe('number')
+    expect(typeof result.localProfilePreferenceCount).toBe('number')
+    expect(typeof result.localProfileBookmarkNoteCount).toBe('number')
   })
 })

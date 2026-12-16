@@ -22,7 +22,6 @@ const signOutDescribedById = useId()
 
 const {
   accountEmail,
-  bookmarkNoteCount,
   closeConfirmDialog,
   closeDeleteAccountDialog,
   closeSignOutDialog,
@@ -51,7 +50,8 @@ const {
   accountDevicesBusyId,
   dismissDeleteAfterExport,
   exportWorking,
-  localOnlyPreferenceCount,
+  localProfileBookmarkNoteCount,
+  localProfilePreferenceCount,
   localProfileSyncableCount,
   loginMigrationAction,
   loginMigrationBookmarkCount,
@@ -61,6 +61,8 @@ const {
   loginMigrationLoading,
   loginMigrationOpen,
   loginMigrationRecommendedAction,
+  pendingBookmarkNoteCount,
+  pendingPreferenceCount,
   pendingPushCount,
   readyImageCount,
   runConfirmDialog,
@@ -164,9 +166,11 @@ const signOutExportCompositionCopy = computed(() => {
   }
   const parts = resolveSignOutExportComposition({
     pendingPushCount: pendingPushCount.value,
+    pendingPreferenceCount: pendingPreferenceCount.value,
+    pendingBookmarkNoteCount: pendingBookmarkNoteCount.value,
     localProfileSyncableCount: localProfileSyncableCount.value,
-    bookmarkNoteCount: bookmarkNoteCount.value,
-    localOnlyPreferenceCount: localOnlyPreferenceCount.value,
+    localProfilePreferenceCount: localProfilePreferenceCount.value,
+    localProfileBookmarkNoteCount: localProfileBookmarkNoteCount.value,
     readyImageCount: readyImageCount.value
   })
   if (parts.length === 0) {

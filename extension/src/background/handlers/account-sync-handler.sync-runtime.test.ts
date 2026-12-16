@@ -101,7 +101,14 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
 vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
   userPreferencesRepository: {
     listDistinctOwnerIds: vi.fn(async () => []),
-    countByOwner: vi.fn(async () => 0)
+    countByOwner: vi.fn(async () => 0),
+    getForSync: vi.fn(async () => null)
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => ({
+  bookmarkNoteAnnotationRepository: {
+    listByOwner: vi.fn(async () => [])
   }
 }))
 

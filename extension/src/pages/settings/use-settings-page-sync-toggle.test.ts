@@ -199,6 +199,10 @@ describe('handleSyncToggle 乐观翻转', () => {
       localProfileSyncableCount: 0,
       bookmarkNoteCount: 0,
       localOnlyPreferenceCount: 0,
+      pendingPreferenceCount: 0,
+      pendingBookmarkNoteCount: 0,
+      localProfilePreferenceCount: 0,
+      localProfileBookmarkNoteCount: 0,
       readyImageCount: 0,
       hasClearableLocalResidue: false,
       privacyNoticeAcked: true
@@ -265,6 +269,10 @@ describe('handleSyncToggle 乐观翻转', () => {
       localProfileSyncableCount: 0,
       bookmarkNoteCount: 0,
       localOnlyPreferenceCount: 0,
+      pendingPreferenceCount: 0,
+      pendingBookmarkNoteCount: 0,
+      localProfilePreferenceCount: 0,
+      localProfileBookmarkNoteCount: 0,
       readyImageCount: 0,
       hasClearableLocalResidue: false,
       privacyNoticeAcked: true
@@ -326,6 +334,10 @@ describe('handleSyncToggle 乐观翻转', () => {
       localProfileSyncableCount: 0,
       bookmarkNoteCount: 0,
       localOnlyPreferenceCount: 0,
+      pendingPreferenceCount: 0,
+      pendingBookmarkNoteCount: 0,
+      localProfilePreferenceCount: 0,
+      localProfileBookmarkNoteCount: 0,
       readyImageCount: 0,
       hasClearableLocalResidue: false,
       privacyNoticeAcked: true
@@ -351,6 +363,10 @@ describe('handleSyncToggle 乐观翻转', () => {
       localProfileSyncableCount: 0,
       bookmarkNoteCount: 0,
       localOnlyPreferenceCount: 0,
+      pendingPreferenceCount: 0,
+      pendingBookmarkNoteCount: 0,
+      localProfilePreferenceCount: 0,
+      localProfileBookmarkNoteCount: 0,
       readyImageCount: 0,
       hasClearableLocalResidue: false,
       privacyNoticeAcked: true

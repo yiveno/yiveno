@@ -9,6 +9,7 @@ import { resetChromeBookmarkImportAfterLocalClear } from '@/application/capture/
 import { remapOwnerBucket } from '@/application/identity/owner-bucket-migration-service'
 import { summarizeOrphanOwnerBuckets } from '@/application/identity/orphan-owner-buckets'
 import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-data'
+import { ensureBookmarkNoteAnnotationBackfill } from '@/application/memory/ensure-bookmark-note-annotation-backfill'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import { DREAMING_SCHEMA_VERSION } from '@/core/dreaming/dreaming-constants'
 import type { MemoryItem } from '@/core/memory/memory-item'
@@ -344,6 +345,8 @@ export async function exportLoginMigrationBackup(
   const startedAt = flowStart('Identity', '登录残留 Export', { accountId })
   try {
     const { sourceOwnerIds } = await collectResidualSources(accountId)
+    // 读桶前先回填源桶标注层，避免登录残留 Export 漏附注
+    await ensureBookmarkNoteAnnotationBackfill(sourceOwnerIds)
     const items: MemoryItem[] = []
     const memoryNotes: MemoryNoteRecord[] = []
     const metas: MemoryNotesMeta[] = []

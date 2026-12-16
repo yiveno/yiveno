@@ -363,7 +363,11 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
     expect(pullRemoteMemoryItemsMock).toHaveBeenCalled()
   })
 
-  it('P2-2：bookmarkNotes 非空 → merge 路径跑通且摘录照推', async () => {
+  it('P2-2：bookmarkNotes 非空 → merge 落盘/投影/水位；摘录照推', async () => {
+    const { bookmarkNoteAnnotationRepository } =
+      await import('@/infrastructure/indexeddb/bookmark-note-annotation-repository')
+    const { projectAnnotationToBookmarks } =
+      await import('@/application/memory/project-bookmark-note-annotation')
     syncPrefsState = {
       enabled: true,
       assetLastPulledAt: '2026-01-15T00:00:00.000Z',
@@ -386,6 +390,34 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
     const result = await handleIncrementalMemorySync()
     expect(result.ok).toBe(true)
     expect(pullRemoteSyncAssetsMock).toHaveBeenCalled()
+    expect(pullRemoteMemoryItemsMock).toHaveBeenCalled()
+    // handler 吞 asset 失败不得假绿：远端附注须 put + 投影 + 推进 asset 水位
+    expect(bookmarkNoteAnnotationRepository.put).toHaveBeenCalled()
+    expect(projectAnnotationToBookmarks).toHaveBeenCalled()
+    expect(typeof syncPrefsState.assetLastPulledAt).toBe('string')
+    expect(syncPrefsState.assetLastPulledAt! >= '2026-02-01T00:00:00.000Z').toBe(true)
+  })
+
+  it('noticeAckedVersion=5（非当前 v6）→ asset 零 pull/push', async () => {
+    getPrivacyPrefsMock.mockResolvedValue({ noticeAckedVersion: 5 })
+    syncPrefsState = {
+      enabled: true,
+      assetLastPulledAt: '2026-01-15T00:00:00.000Z',
+      assetLastPushedAt: '2026-01-15T00:00:00.000Z'
+    }
+    getForSyncMock.mockResolvedValue({
+      id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      ownerId: accountId,
+      kind: 'statement',
+      text: 'should not push',
+      source: 'manual',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-03-01T00:00:00.000Z'
+    })
+    const result = await handleIncrementalMemorySync()
+    expect(result.ok).toBe(true)
+    expect(pullRemoteSyncAssetsMock).not.toHaveBeenCalled()
+    expect(pushRemoteSyncAssetsMock).not.toHaveBeenCalled()
     expect(pullRemoteMemoryItemsMock).toHaveBeenCalled()
   })
 

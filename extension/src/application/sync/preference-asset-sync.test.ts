@@ -69,22 +69,12 @@ vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
   }
 }))
 
-vi.mock('@/application/sync/bookmark-note-asset-sync', () => {
-  class AssetGenerationInvalidatedError extends Error {
-    readonly errorCode = 'ASSET_GENERATION_INVALIDATED' as const
-    constructor() {
-      super('ASSET_GENERATION_INVALIDATED')
-      this.name = 'AssetGenerationInvalidatedError'
-    }
-  }
-  return {
-    annotationToAssetPayload: (row: { urlKey: string }) => row,
-    mergeRemoteBookmarkNotes: (...args: unknown[]) => mergeNotesMock(...args),
-    pushAssetsWithBookmarkNoteChunks: (...args: unknown[]) => pushChunksMock(...args),
-    BOOKMARK_NOTE_PUSH_CHUNK_SIZE: 2000,
-    AssetGenerationInvalidatedError
-  }
-})
+vi.mock('@/application/sync/bookmark-note-asset-sync', () => ({
+  annotationToAssetPayload: (row: { urlKey: string }) => row,
+  mergeRemoteBookmarkNotes: (...args: unknown[]) => mergeNotesMock(...args),
+  pushAssetsWithBookmarkNoteChunks: (...args: unknown[]) => pushChunksMock(...args),
+  BOOKMARK_NOTE_PUSH_CHUNK_SIZE: 2000
+}))
 
 vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => ({
   backfillBookmarkNoteAnnotationsFromBookmarks: (...args: unknown[]) => backfillMock(...args),
@@ -712,5 +702,57 @@ describe('preference-asset-sync', () => {
         assetPreferenceMergeBlocked: false
       })
     )
+  })
+
+  it('偏好超限 blocked + 附注 toPush/maxUpdatedAt 混跑：保持 blocked、不推水位', async () => {
+    const pulledAt = '2026-02-01T00:00:00.000Z'
+    const noteRow = {
+      id: 'note-blocked-mix',
+      ownerId: OWNER,
+      urlKey: 'https://example.com/blocked-mix',
+      url: 'https://example.com/blocked-mix',
+      note: 'pending note',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-05-01T00:00:00.000Z'
+    }
+    getSyncPrefsMock.mockResolvedValue({
+      enabled: true,
+      assetLastPulledAt: pulledAt,
+      assetLastPushedAt: pulledAt,
+      assetPreferenceMergeBlocked: true
+    })
+    getForSyncMock.mockResolvedValue(localAlive('a'.repeat(USER_PREFERENCE_TEXT_MAX - 5)))
+    pullMock.mockResolvedValue({
+      preference: remoteAlive('b'.repeat(20)),
+      bookmarkNotes: [
+        {
+          ownerId: OWNER,
+          urlKey: noteRow.urlKey,
+          url: noteRow.url,
+          note: 'remote',
+          createdAt: noteRow.createdAt,
+          updatedAt: '2026-04-01T00:00:00.000Z',
+          deletedAt: null
+        }
+      ]
+    })
+    mergeNotesMock.mockResolvedValue({
+      appliedRemote: 0,
+      toPush: [noteRow],
+      maxUpdatedAt: noteRow.updatedAt
+    })
+    const r = await runIncrementalPreferenceAssetSync({
+      accessToken: TOKEN,
+      ownerId: OWNER,
+      isGenerationValid: alwaysValid
+    })
+    expect(r).toEqual({ ok: false, errorCode: 'ASSET_MERGE_BLOCKED' })
+    expect(mergeNotesMock).toHaveBeenCalled()
+    expect(patchSyncPrefsMock).toHaveBeenCalledWith({ assetPreferenceMergeBlocked: true })
+    expect(patchSyncPrefsMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({ assetLastPulledAt: expect.any(String) })
+    )
+    // 偏好阻断时不 finalize 附注 → 不得误推进水位
+    expect(pushChunksMock).not.toHaveBeenCalled()
   })
 })

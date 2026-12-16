@@ -89,6 +89,17 @@ vi.mock('@/application/memory/bookmark-sync-alignment-cache', () => ({
   invalidateBookmarkSyncAlignmentCache: invalidateBookmarkSyncAlignmentCacheMock
 }))
 
+const ensureBookmarkNoteAnnotationBackfillMock = vi.hoisted(() =>
+  vi.fn(async (_ownerIds: readonly string[]) => ({ written: 0, skipped: 0 }))
+)
+
+vi.mock('@/application/memory/ensure-bookmark-note-annotation-backfill', () => ({
+  ensureBookmarkNoteAnnotationBackfill: (
+    ownerIds: readonly string[]
+  ): Promise<{ written: number; skipped: number }> =>
+    ensureBookmarkNoteAnnotationBackfillMock(ownerIds)
+}))
+
 vi.mock('@/application/identity/purge-owner-local-data', () => ({
   purgeOwnerLocalData: purgeOwnerLocalDataMock
 }))
@@ -316,6 +327,7 @@ describe('login-migration', () => {
       recommendedAction: 'import'
     })
     const payload = await exportLoginMigrationBackup(accountId)
+    expect(ensureBookmarkNoteAnnotationBackfillMock).toHaveBeenCalledWith([orphanId])
     expect(payload.sourceOwnerIds).toEqual([orphanId])
     expect(payload.preferences).toHaveLength(1)
     expect(payload.portraitFacts).toHaveLength(1)
