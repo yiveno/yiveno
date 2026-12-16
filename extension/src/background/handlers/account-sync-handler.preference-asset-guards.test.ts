@@ -143,10 +143,16 @@ vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => 
     listByOwner: vi.fn(async () => []),
     listDistinctOwnerIds: vi.fn(async () => []),
     put: vi.fn(async (r: unknown) => r),
-    putMany: vi.fn(async () => undefined),
-    hardDeleteByOwner: vi.fn(async () => 0),
-    remapOwnerId: vi.fn(async () => 0)
+    hardDeleteById: vi.fn(async () => undefined),
+    hardDeleteTombstonesByOwner: vi.fn(async () => 0),
+    remapOwnerId: vi.fn(async () => 0),
+    upsertAliveNote: vi.fn(async (r: unknown) => r),
+    writeTombstone: vi.fn(async (r: unknown) => r)
   }
+}))
+
+vi.mock('@/application/memory/ensure-bookmark-note-annotation-backfill', () => ({
+  ensureBookmarkNoteAnnotationBackfill: vi.fn(async () => ({ written: 0, skipped: 0 }))
 }))
 
 vi.mock('@/application/memory/project-bookmark-note-annotation', () => ({
@@ -337,12 +343,8 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
     // 首对齐已跑 → 增量经 skipPreferenceAssetSync 跳过 asset；删掉 skip 会二次 pull 致红
     expect(pullRemoteSyncAssetsMock).toHaveBeenCalledTimes(1)
     expect(syncPrefsState.enabled).toBe(true)
-    expect(patchSyncPrefsMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        assetLastPulledAt: expect.any(String),
-        assetLastPushedAt: expect.any(String)
-      })
-    )
+    // P1-4：双空无观测不墙钟快进 asset 水位
+    expect(assetWatermarkPatchCalls()).toHaveLength(0)
     // 摘录增量水位亦推进（证明未 sync_disabled 早退）
     expect(patchSyncPrefsMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -350,6 +352,41 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
         lastPushedAt: expect.any(String)
       })
     )
+  })
+
+  it('P2-2：未 ack 隐私 → 摘录照跑、asset 零 pull', async () => {
+    getPrivacyPrefsMock.mockResolvedValue({})
+    syncPrefsState = { enabled: true }
+    const result = await handleIncrementalMemorySync()
+    expect(result.ok).toBe(true)
+    expect(pullRemoteSyncAssetsMock).not.toHaveBeenCalled()
+    expect(pullRemoteMemoryItemsMock).toHaveBeenCalled()
+  })
+
+  it('P2-2：bookmarkNotes 非空 → merge 路径跑通且摘录照推', async () => {
+    syncPrefsState = {
+      enabled: true,
+      assetLastPulledAt: '2026-01-15T00:00:00.000Z',
+      assetLastPushedAt: '2026-01-15T00:00:00.000Z'
+    }
+    pullRemoteSyncAssetsMock.mockResolvedValue({
+      preference: null,
+      bookmarkNotes: [
+        {
+          ownerId: accountId,
+          urlKey: 'https://example.com/note',
+          url: 'https://example.com/note',
+          note: 'from-remote',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-02-01T00:00:00.000Z',
+          deletedAt: null
+        }
+      ]
+    })
+    const result = await handleIncrementalMemorySync()
+    expect(result.ok).toBe(true)
+    expect(pullRemoteSyncAssetsMock).toHaveBeenCalled()
+    expect(pullRemoteMemoryItemsMock).toHaveBeenCalled()
   })
 
   it('双边皆空 remap 超限：ASSET_MERGE_BLOCKED 保持、水位不推进、摘录增量仍成功', async () => {

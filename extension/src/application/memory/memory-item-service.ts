@@ -441,8 +441,7 @@ export class MemoryItemService {
     }
 
     if (trimmed.length > EXCERPT_NOTE_CLIENT_MAX) {
-      // 摘录上限不变；复用稳定 errorCode 面（handler 映射 MEMORY_NOTE_TOO_LONG 仅书签；
-      // 摘录超限仍走 Zod wire max / 本处抛错归 MEMORY_OPERATION_FAILED——见遗留）
+      // 摘录上限不变；handler 将 BookmarkNoteLimitError 与 wire Zod too_big 均映射为 MEMORY_NOTE_TOO_LONG
       throw new BookmarkNoteLimitError('EXCERPT_NOTE_TOO_LONG')
     }
     return this.repository.updateNote(id, note, updatedAt)

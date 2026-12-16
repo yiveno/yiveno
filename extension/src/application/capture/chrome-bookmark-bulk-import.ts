@@ -12,6 +12,7 @@ import {
   getCurrentOwnerId,
   getOrCreateLocalProfile
 } from '@/infrastructure/identity/local-profile-service'
+import { resolveBookmarkNoteFromAnnotation } from '@/infrastructure/indexeddb/bookmark-note-projection'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { logger } from '@/infrastructure/logging/logger'
 import { readChromeBookmarkDeleteTombstoneIds } from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
@@ -163,8 +164,33 @@ export async function bulkPutChromeBookmarkLeaves(
       .filter(leaf => !existingLiveChromeIds.has(leaf.chromeBookmarkId))
     if (slice.length > 0) {
       const items = await buildBookmarkItemsFromChromeLeaves(slice)
-      await memoryItemRepository.putMany(items)
+      // 灌库落盘前投影孤儿 annotation → clues.note（与 createBookmark 同口径）
+      const projected: MemoryItem[] = []
       for (const item of items) {
+        if (item.type !== 'bookmark') {
+          projected.push(item)
+          continue
+        }
+        const note = await resolveBookmarkNoteFromAnnotation({
+          ownerId: item.ownerId,
+          url: item.payload.url,
+          ...(item.clues.note != null ? { incomingNote: item.clues.note } : {})
+        })
+        const current = item.clues.note?.trim()
+        if (note === current || (note == null && !current)) {
+          projected.push(item)
+          continue
+        }
+        const nextClues = { ...item.clues }
+        if (note) {
+          nextClues.note = note
+        } else {
+          delete nextClues.note
+        }
+        projected.push({ ...item, clues: nextClues })
+      }
+      await memoryItemRepository.putMany(projected)
+      for (const item of projected) {
         if (item.type === 'bookmark') {
           const chromeId = item.payload.chromeBookmarkId?.trim()
           if (chromeId) {

@@ -71,10 +71,16 @@ function emptySummary(
   }
 }
 
-/** 桶内是否有偏好说明或可导出画像（无 memory items 时仍须进残留决策）。 */
+/** 桶内是否有偏好 / 附注 / 可导出画像（无 memory items 时仍须进残留决策）。 */
 async function ownerHasPersonalizationAssets(ownerId: string): Promise<boolean> {
   const prefCount = await userPreferencesRepository.countByOwner(ownerId)
   if (prefCount > 0) {
+    return true
+  }
+  const noteRows = await bookmarkNoteAnnotationRepository.listByOwner(ownerId, {
+    includeDeleted: true
+  })
+  if (noteRows.length > 0) {
     return true
   }
   const facts = await portraitFactsRepository.listByOwner(ownerId)
@@ -129,12 +135,13 @@ async function collectResidualSources(accountId: string): Promise<{
     bookmarkCount += items.filter(item => item.type === 'bookmark').length
   }
 
-  // 仅有偏好/画像、不在 memory 桶摘要里的残留 owner
-  const [prefOwners, factOwners] = await Promise.all([
+  // 仅有偏好/附注/画像、不在 memory 桶摘要里的残留 owner
+  const [prefOwners, factOwners, noteOwners] = await Promise.all([
     userPreferencesRepository.listDistinctOwnerIds(),
-    portraitFactsRepository.listDistinctOwnerIds()
+    portraitFactsRepository.listDistinctOwnerIds(),
+    bookmarkNoteAnnotationRepository.listDistinctOwnerIds()
   ])
-  for (const ownerId of [...prefOwners, ...factOwners]) {
+  for (const ownerId of [...prefOwners, ...factOwners, ...noteOwners]) {
     if (ownerId === accountId || seen.has(ownerId)) {
       continue
     }

@@ -24,6 +24,7 @@ import type {
   AckPrivacyNoticeResponse
 } from '@/core/messaging/account-sync-messages'
 
+import { assembleCurrentOwnerLocalMemoryBackup } from '@/application/capture/assemble-local-memory-export'
 import { bumpSessionEpoch } from '@/core/identity/session-epoch'
 import { stripMemoryItemsEmbeddingsForUi } from '@/core/memory/strip-memory-item-embeddings-for-ui'
 import { enqueueAccountSessionMutation } from '@/infrastructure/auth/account-session-mutation-queue'
@@ -42,12 +43,6 @@ import {
   ackCurrentPrivacyNotice,
   clearPrivacyPrefs
 } from '@/infrastructure/identity/privacy-prefs-service'
-import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
-import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
-import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
-import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
-import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
-import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 import {
@@ -312,48 +307,32 @@ async function handleDeleteAccountUnlocked(captured: {
 
 /**
  * EXPORT_LOCAL_MEMORY — 遗留消息路径（UI 已改页面侧 IDB 组装）。
- * 若仍被调用：剥离 embedding 后返回，避免 IPC 撞 64MiB；notes/meta 失败则 fail-closed。
+ * 与主路径复用 assembleCurrentOwnerLocalMemoryBackup（含 bookmarkNoteAnnotations）。
  */
 export async function handleExportLocalMemory(): Promise<ExportLocalMemoryResponse> {
   const startedAt = flowStart('Privacy', 'EXPORT_LOCAL_MEMORY')
   try {
-    const ownerId =
-      (await getAccountBinding())?.accountId ?? (await getOrCreateLocalProfile()).localProfileId
-    const items = stripMemoryItemsEmbeddingsForUi(
-      await memoryItemRepository.listAllByOwnerId(ownerId, {
-        includeDeleted: true
-      })
-    )
-    // limit 先 count 再一次扫完，避开同 updatedAt 开区间分页丢行
-    const noteCount = await memoryNotesRepository.countByOwner(ownerId)
-    const memoryNotes =
-      noteCount === 0
-        ? []
-        : await memoryNotesRepository.listByOwnerUpdated({ ownerId, limit: noteCount })
-    const memoryNotesMeta = await memoryNotesMetaRepository.getMeta(ownerId)
-    const preferences = await userPreferencesRepository.listByOwner(ownerId)
-    const portraitFacts = (await portraitFactsRepository.listByOwner(ownerId)).filter(
-      fact => fact.inPortrait || fact.state !== 'invalid'
-    )
-    const portraitTombstones = await portraitTombstonesRepository.listByOwner(ownerId)
+    const backup = await assembleCurrentOwnerLocalMemoryBackup()
     flowOk('Privacy', 'EXPORT_LOCAL_MEMORY', startedAt, {
-      ownerId,
-      itemCount: items.length,
-      noteCount: memoryNotes.length,
-      hasMeta: memoryNotesMeta != null,
-      preferenceCount: preferences.length,
-      portraitFactCount: portraitFacts.length,
-      portraitTombstoneCount: portraitTombstones.length
+      ownerId: backup.ownerId,
+      itemCount: backup.items.length,
+      noteCount: backup.memoryNotes.length,
+      hasMeta: backup.memoryNotesMeta != null,
+      preferenceCount: backup.preferences.length,
+      bookmarkNoteAnnotationCount: backup.bookmarkNoteAnnotations.length,
+      portraitFactCount: backup.portraitFacts.length,
+      portraitTombstoneCount: backup.portraitTombstones.length
     })
     return {
       ok: true,
-      ownerId,
-      items,
-      memoryNotes,
-      memoryNotesMeta,
-      preferences,
-      portraitFacts,
-      portraitTombstones
+      ownerId: backup.ownerId,
+      items: backup.items,
+      memoryNotes: backup.memoryNotes,
+      memoryNotesMeta: backup.memoryNotesMeta,
+      preferences: backup.preferences,
+      bookmarkNoteAnnotations: backup.bookmarkNoteAnnotations,
+      portraitFacts: backup.portraitFacts,
+      portraitTombstones: backup.portraitTombstones
     }
   } catch (error) {
     flowFail('Privacy', 'EXPORT_LOCAL_MEMORY', startedAt, error)

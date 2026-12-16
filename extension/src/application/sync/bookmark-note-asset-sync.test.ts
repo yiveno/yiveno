@@ -170,4 +170,43 @@ describe('bookmark-note-asset-sync', () => {
     ).rejects.toThrow('chunk2 fail')
     expect(pushMock).toHaveBeenCalledTimes(2)
   })
+
+  it('P1-5：第二片前 generation 失效 → 停推、不发后续请求', async () => {
+    const notes = Array.from({ length: BOOKMARK_NOTE_PUSH_CHUNK_SIZE + 3 }, (_, i) =>
+      remoteRow(`n${i}`, '2026-01-01T00:00:00.000Z')
+    )
+    let calls = 0
+    await expect(
+      pushAssetsWithBookmarkNoteChunks({
+        accessToken: 'ydt_t',
+        bookmarkNotes: notes,
+        isGenerationValid: async () => {
+          calls += 1
+          return calls < 2
+        }
+      })
+    ).rejects.toMatchObject({ errorCode: 'ASSET_GENERATION_INVALIDATED' })
+    expect(pushMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('P1-5：merge 批量写中 generation 失效 → 停写盘', async () => {
+    getByUrlKeyMock.mockResolvedValue(null)
+    listUpdatedAfterMock.mockResolvedValue([])
+    let calls = 0
+    await expect(
+      mergeRemoteBookmarkNotes({
+        ownerId: OWNER,
+        remoteNotes: [
+          remoteRow('a', '2026-01-01T00:00:00.000Z'),
+          remoteRow('b', '2026-01-02T00:00:00.000Z')
+        ].map((row, i) => ({ ...row, urlKey: `https://example.com/${i}` })),
+        localPushSince: null,
+        isGenerationValid: async () => {
+          calls += 1
+          return calls < 2
+        }
+      })
+    ).rejects.toMatchObject({ errorCode: 'ASSET_GENERATION_INVALIDATED' })
+    expect(putMock).toHaveBeenCalledTimes(1)
+  })
 })

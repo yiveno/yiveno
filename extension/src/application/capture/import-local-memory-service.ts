@@ -40,7 +40,9 @@ import {
   isBookmarkNoteTombstone
 } from '@/core/memory/bookmark-note-annotation'
 import { projectAnnotationToBookmarks } from '@/application/memory/project-bookmark-note-annotation'
+import { normalizeBookmarkNoteUrlKey } from '@/core/memory/bookmark-note-url-key'
 import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
+import { resolveBookmarkNoteFromAnnotation } from '@/infrastructure/indexeddb/bookmark-note-projection'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import {
   buildMemoryNoteId,
@@ -161,11 +163,36 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
         })
         continue
       }
-      const fileItem = itemParsed.data
+      let fileItem = itemParsed.data
       const local = localById.get(fileItem.id)
       if (local != null && local.updatedAt > fileItem.updatedAt) {
         skippedItems += 1
         continue
+      }
+      // 保卫较新 annotation 投影：导入空/旧 clues.note 不得覆写
+      if (fileItem.type === 'bookmark') {
+        const { urlKey } = normalizeBookmarkNoteUrlKey(fileItem.payload.url)
+        const annotation = await bookmarkNoteAnnotationRepository.getByUrlKey(
+          currentOwnerId,
+          urlKey
+        )
+        if (annotation != null && annotation.updatedAt >= fileItem.updatedAt) {
+          const projected = await resolveBookmarkNoteFromAnnotation({
+            ownerId: currentOwnerId,
+            url: fileItem.payload.url,
+            ...(fileItem.clues.note != null ? { incomingNote: fileItem.clues.note } : {})
+          })
+          const current = fileItem.clues.note?.trim()
+          if (projected !== current && !(projected == null && !current)) {
+            const nextClues = { ...fileItem.clues }
+            if (projected) {
+              nextClues.note = projected
+            } else {
+              delete nextClues.note
+            }
+            fileItem = { ...fileItem, clues: nextClues }
+          }
+        }
       }
       itemsToPut.push(fileItem)
       restoredItems += 1

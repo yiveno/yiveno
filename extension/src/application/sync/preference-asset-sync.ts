@@ -5,13 +5,13 @@
  * 附注与偏好共用水位 / ack / 代际；偏好阻断时不推进水位、不清阻断态。
  */
 
+import { AssetGenerationInvalidatedError } from '@/application/sync/asset-generation-invalidated-error'
 import {
   annotationToAssetPayload,
   mergeRemoteBookmarkNotes,
   pushAssetsWithBookmarkNoteChunks
 } from '@/application/sync/bookmark-note-asset-sync'
-import { backfillBookmarkNoteAnnotationsFromBookmarks } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
-import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+import { ensureBookmarkNoteAnnotationBackfill } from '@/application/memory/ensure-bookmark-note-annotation-backfill'
 import { mergePreferenceTextParts } from '@/core/preferences/merge-preference-text'
 import {
   UserPreferenceRecordSchema,
@@ -19,6 +19,7 @@ import {
   type UserPreferenceRecord
 } from '@/core/preferences/user-preference'
 import { hasAckedCurrentPrivacyNotice } from '@/core/identity/privacy-prefs'
+import { getOrCreateLocalProfile } from '@/infrastructure/identity/local-profile-service'
 import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service'
 import { getSyncPrefs, patchSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
 import {
@@ -31,13 +32,14 @@ import { logger } from '@/infrastructure/logging/logger'
 
 type NoteMergeState = Awaited<ReturnType<typeof mergeRemoteBookmarkNotes>>
 
-function maxIso(...vals: Array<string | null | undefined>): string {
+/** 取非空 ISO 最大值；全空返回 null（禁止墙钟兜底）。 */
+function maxIsoOrNull(...vals: Array<string | null | undefined>): string | null {
   let best: string | null = null
   for (const v of vals) {
     if (v == null) continue
     if (best == null || v > best) best = v
   }
-  return best ?? new Date().toISOString()
+  return best
 }
 
 /** 推送偏好（可选）+ 待推附注切片；消费 noteMerge.toPush。 */
@@ -45,17 +47,22 @@ async function pushPreferenceAndPendingNotes(input: {
   accessToken: string
   preference?: UserPreferenceAssetPayload
   noteMerge: NoteMergeState
+  isGenerationValid: PreferenceAssetGenerationGuard
 }): Promise<void> {
   const notes = input.noteMerge.toPush.map(annotationToAssetPayload)
   input.noteMerge.toPush.length = 0
   await pushAssetsWithBookmarkNoteChunks({
     accessToken: input.accessToken,
     ...(input.preference ? { preference: input.preference } : {}),
-    bookmarkNotes: notes
+    bookmarkNotes: notes,
+    isGenerationValid: input.isGenerationValid
   })
 }
 
-/** 推送剩余附注后按偏好+附注最大 updatedAt 推进水位。 */
+/**
+ * 推送剩余附注后按本轮观测最大值推进水位（单调不回退）。
+ * 无观测（偏好/附注皆空）→ 不推水位、不清阻断态。
+ */
 async function finalizeAssetRound(input: {
   accessToken: string
   noteMerge: NoteMergeState
@@ -76,35 +83,27 @@ async function finalizeAssetRound(input: {
     try {
       await pushPreferenceAndPendingNotes({
         accessToken: input.accessToken,
-        noteMerge: input.noteMerge
+        noteMerge: input.noteMerge,
+        isGenerationValid: input.isGenerationValid
       })
     } catch (error) {
-      flowFail('MemorySync', input.flowName, input.startedAt, error)
-      return {
-        ok: false,
-        errorCode: 'ASSET_PUSH_FAILED',
-        ...(error instanceof Error ? { error: error.message } : {})
-      }
+      return mapAssetPushCatch(error, input.flowName, input.startedAt)
     }
   }
-  const watermark = maxIso(input.preferenceUpdatedAt, input.noteMerge.maxUpdatedAt)
-  return advanceAssetWatermarks(watermark, input.isGenerationValid, input.flowName, input.startedAt)
+  const observed = maxIsoOrNull(input.preferenceUpdatedAt, input.noteMerge.maxUpdatedAt)
+  if (observed == null) {
+    // 双空无观测：保持原水位与 blocked，禁止墙钟快进
+    return null
+  }
+  return advanceAssetWatermarks(observed, input.isGenerationValid, input.flowName, input.startedAt)
 }
 
+/** 同步入口回填：账号桶 + localProfile 两桶（相同则去重）。 */
 async function ensureAnnotationBackfill(ownerId: string): Promise<void> {
-  await backfillBookmarkNoteAnnotationsFromBookmarks({
-    ownerIds: [ownerId],
-    listBookmarks: async id => {
-      const items = await memoryItemRepository.listAllByOwnerId(id, { includeDeleted: true })
-      return items.map(item => ({
-        type: item.type,
-        ...(item.type === 'bookmark' ? { payload: { url: item.payload.url } } : {}),
-        ...(item.clues.note != null ? { clues: { note: item.clues.note } } : {}),
-        updatedAt: item.updatedAt,
-        ...(item.deletedAt != null ? { deletedAt: item.deletedAt } : {})
-      }))
-    }
-  })
+  const profile = await getOrCreateLocalProfile()
+  const ownerIds =
+    profile.localProfileId === ownerId ? [ownerId] : [ownerId, profile.localProfileId]
+  await ensureBookmarkNoteAnnotationBackfill(ownerIds)
 }
 
 export type PreferenceAssetSyncResult =
@@ -187,6 +186,28 @@ async function discardIfGenerationInvalid(
   return generationDiscarded()
 }
 
+/** push / merge 抛代际失效 → 统一映射；其它错误 → ASSET_PUSH_FAILED。 */
+function mapAssetPushCatch(
+  error: unknown,
+  flowName: string,
+  startedAt: number
+): PreferenceAssetSyncResult {
+  if (error instanceof AssetGenerationInvalidatedError) {
+    logger.info('MemorySync', '偏好 asset 代际/绑定已失效，丢弃在途写', { flow: flowName })
+    flowOk('MemorySync', flowName, startedAt, {
+      skipped: true,
+      reason: 'generation_invalidated'
+    })
+    return generationDiscarded()
+  }
+  flowFail('MemorySync', flowName, startedAt, error)
+  return {
+    ok: false,
+    errorCode: 'ASSET_PUSH_FAILED',
+    ...(error instanceof Error ? { error: error.message } : {})
+  }
+}
+
 async function advanceAssetWatermarks(
   updatedAt: string,
   isGenerationValid: PreferenceAssetGenerationGuard,
@@ -197,8 +218,14 @@ async function advanceAssetWatermarks(
   if (discarded) {
     return discarded
   }
+  const syncPrefs = await getSyncPrefs()
+  // 单调不回退：取已有双水位与本轮观测的 max
+  const next = maxIsoOrNull(syncPrefs.assetLastPulledAt, syncPrefs.assetLastPushedAt, updatedAt)
+  if (next == null) {
+    return null
+  }
   const wall = new Date().toISOString()
-  const capped = capWatermark(updatedAt, wall)
+  const capped = capWatermark(next, wall)
   await patchSyncPrefs({
     assetLastPulledAt: capped,
     assetLastPushedAt: capped,
@@ -284,7 +311,8 @@ export async function alignPreferenceAssets(
     const noteMerge = await mergeRemoteBookmarkNotes({
       ownerId: input.ownerId,
       remoteNotes: pulled.bookmarkNotes,
-      localPushSince: null
+      localPushSince: null,
+      isGenerationValid: input.isGenerationValid
     })
 
     const local = await userPreferencesRepository.getForSync(input.ownerId)
@@ -298,12 +326,12 @@ export async function alignPreferenceAssets(
 
     const wall = new Date().toISOString()
 
-    // 无 × 无 → 仍可能有附注待推；置水位含附注
+    // 无 × 无 → 仅按本轮附注观测推进；无观测不墙钟快进
     if (!hasLocal && !hasRemote) {
       const finalize = await finalizeAssetRound({
         accessToken: input.accessToken,
         noteMerge,
-        preferenceUpdatedAt: wall,
+        preferenceUpdatedAt: null,
         isGenerationValid: input.isGenerationValid,
         flowName,
         startedAt
@@ -331,15 +359,11 @@ export async function alignPreferenceAssets(
         await pushPreferenceAndPendingNotes({
           accessToken: input.accessToken,
           preference: toAssetPayload(local!),
-          noteMerge
+          noteMerge,
+          isGenerationValid: input.isGenerationValid
         })
       } catch (error) {
-        flowFail('MemorySync', flowName, startedAt, error)
-        return {
-          ok: false,
-          errorCode: 'ASSET_PUSH_FAILED',
-          ...(error instanceof Error ? { error: error.message } : {})
-        }
+        return mapAssetPushCatch(error, flowName, startedAt)
       }
       const watermarkDiscard = await finalizeAssetRound({
         accessToken: input.accessToken,
@@ -445,15 +469,11 @@ export async function alignPreferenceAssets(
             await pushPreferenceAndPendingNotes({
               accessToken: input.accessToken,
               preference: toAssetPayload(local!),
-              noteMerge
+              noteMerge,
+              isGenerationValid: input.isGenerationValid
             })
           } catch (error) {
-            flowFail('MemorySync', flowName, startedAt, error)
-            return {
-              ok: false,
-              errorCode: 'ASSET_PUSH_FAILED',
-              ...(error instanceof Error ? { error: error.message } : {})
-            }
+            return mapAssetPushCatch(error, flowName, startedAt)
           }
         }
         const winnerUpdatedAt = localNewer ? local!.updatedAt : remote!.updatedAt
@@ -518,15 +538,11 @@ export async function alignPreferenceAssets(
         await pushPreferenceAndPendingNotes({
           accessToken: input.accessToken,
           preference: toAssetPayload(merged),
-          noteMerge
+          noteMerge,
+          isGenerationValid: input.isGenerationValid
         })
       } catch (error) {
-        flowFail('MemorySync', flowName, startedAt, error)
-        return {
-          ok: false,
-          errorCode: 'ASSET_PUSH_FAILED',
-          ...(error instanceof Error ? { error: error.message } : {})
-        }
+        return mapAssetPushCatch(error, flowName, startedAt)
       }
       {
         const discarded = await discardIfGenerationInvalid(
@@ -580,15 +596,11 @@ export async function alignPreferenceAssets(
           await pushPreferenceAndPendingNotes({
             accessToken: input.accessToken,
             preference: toAssetPayload(local!),
-            noteMerge
+            noteMerge,
+            isGenerationValid: input.isGenerationValid
           })
         } catch (error) {
-          flowFail('MemorySync', flowName, startedAt, error)
-          return {
-            ok: false,
-            errorCode: 'ASSET_PUSH_FAILED',
-            ...(error instanceof Error ? { error: error.message } : {})
-          }
+          return mapAssetPushCatch(error, flowName, startedAt)
         }
         const watermarkDiscard = await finalizeAssetRound({
           accessToken: input.accessToken,
@@ -642,7 +654,7 @@ export async function alignPreferenceAssets(
       const finalize = await finalizeAssetRound({
         accessToken: input.accessToken,
         noteMerge,
-        preferenceUpdatedAt: wall,
+        preferenceUpdatedAt: null,
         isGenerationValid: input.isGenerationValid,
         flowName,
         startedAt
@@ -654,6 +666,9 @@ export async function alignPreferenceAssets(
     flowOk('MemorySync', flowName, startedAt, { quadrant: 'noop' })
     return { ok: true }
   } catch (error) {
+    if (error instanceof AssetGenerationInvalidatedError) {
+      return mapAssetPushCatch(error, flowName, startedAt)
+    }
     flowFail('MemorySync', flowName, startedAt, error)
     return {
       ok: false,
@@ -687,6 +702,10 @@ export async function runIncrementalPreferenceAssetSync(
     if (syncPrefs.assetLastPulledAt == null && syncPrefs.assetLastPushedAt == null) {
       return alignPreferenceAssets(input)
     }
+    // 偏好并集超限阻断态：走首对齐（异文超限分支不 finalize、保持 blocked）
+    if (syncPrefs.assetPreferenceMergeBlocked === true) {
+      return alignPreferenceAssets(input)
+    }
 
     const since = syncPrefs.assetLastPulledAt ?? undefined
     let pulled: Awaited<ReturnType<typeof pullRemoteSyncAssets>>
@@ -718,18 +737,18 @@ export async function runIncrementalPreferenceAssetSync(
     const noteMerge = await mergeRemoteBookmarkNotes({
       ownerId: input.ownerId,
       remoteNotes: pulled.bookmarkNotes,
-      localPushSince: syncPrefs.assetLastPulledAt ?? null
+      localPushSince: syncPrefs.assetLastPushedAt ?? null,
+      isGenerationValid: input.isGenerationValid
     })
 
     const local = await userPreferencesRepository.getForSync(input.ownerId)
     const remote = pulled.preference
 
     if (local == null && remote == null) {
-      const wall = new Date().toISOString()
       const finalize = await finalizeAssetRound({
         accessToken: input.accessToken,
         noteMerge,
-        preferenceUpdatedAt: wall,
+        preferenceUpdatedAt: null,
         isGenerationValid: input.isGenerationValid,
         flowName,
         startedAt
@@ -783,15 +802,11 @@ export async function runIncrementalPreferenceAssetSync(
         await pushPreferenceAndPendingNotes({
           accessToken: input.accessToken,
           preference: toAssetPayload(local),
-          noteMerge
+          noteMerge,
+          isGenerationValid: input.isGenerationValid
         })
       } catch (error) {
-        flowFail('MemorySync', flowName, startedAt, error)
-        return {
-          ok: false,
-          errorCode: 'ASSET_PUSH_FAILED',
-          ...(error instanceof Error ? { error: error.message } : {})
-        }
+        return mapAssetPushCatch(error, flowName, startedAt)
       }
       const watermarkDiscard = await finalizeAssetRound({
         accessToken: input.accessToken,
@@ -827,15 +842,11 @@ export async function runIncrementalPreferenceAssetSync(
         await pushPreferenceAndPendingNotes({
           accessToken: input.accessToken,
           preference: toAssetPayload(local!),
-          noteMerge
+          noteMerge,
+          isGenerationValid: input.isGenerationValid
         })
       } catch (error) {
-        flowFail('MemorySync', flowName, startedAt, error)
-        return {
-          ok: false,
-          errorCode: 'ASSET_PUSH_FAILED',
-          ...(error instanceof Error ? { error: error.message } : {})
-        }
+        return mapAssetPushCatch(error, flowName, startedAt)
       }
       const watermarkDiscard = await finalizeAssetRound({
         accessToken: input.accessToken,
@@ -883,7 +894,7 @@ export async function runIncrementalPreferenceAssetSync(
       const finalize = await finalizeAssetRound({
         accessToken: input.accessToken,
         noteMerge,
-        preferenceUpdatedAt: syncPrefs.assetLastPulledAt ?? new Date().toISOString(),
+        preferenceUpdatedAt: null,
         isGenerationValid: input.isGenerationValid,
         flowName,
         startedAt
@@ -895,6 +906,9 @@ export async function runIncrementalPreferenceAssetSync(
     flowOk('MemorySync', flowName, startedAt, { noop: true })
     return { ok: true }
   } catch (error) {
+    if (error instanceof AssetGenerationInvalidatedError) {
+      return mapAssetPushCatch(error, flowName, startedAt)
+    }
     flowFail('MemorySync', flowName, startedAt, error)
     return {
       ok: false,

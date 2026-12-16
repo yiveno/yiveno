@@ -66,7 +66,7 @@ describe('bookmark-note-annotation-repository / 双写投影回填', () => {
     await initializeMemoryDatabase()
   })
 
-  it('回填：同 urlKey 冲突取较新；相等取较长；摘录不回填；幂等', async () => {
+  it('回填：同 urlKey 冲突取较新；摘录不回填；已有不覆盖；幂等', async () => {
     const url = 'https://Example.com/path?q=1#frag'
     const { urlKey } = normalizeBookmarkNoteUrlKey(url)
     const a = createBookmarkMemoryItem({
@@ -74,14 +74,6 @@ describe('bookmark-note-annotation-repository / 双写投影回填', () => {
       sourceLocalProfileId: ownerId,
       payload: { title: 'A', url },
       clues: { note: 'short' },
-      captureEntry: 'popup',
-      now: () => olderIso
-    })
-    const b = createBookmarkMemoryItem({
-      ownerId,
-      sourceLocalProfileId: ownerId,
-      payload: { title: 'B', url },
-      clues: { note: 'longer-note-text' },
       captureEntry: 'popup',
       now: () => olderIso
     })
@@ -106,7 +98,7 @@ describe('bookmark-note-annotation-repository / 双写投影回填', () => {
       captureEntry: 'manual',
       now: () => newerIso
     })
-    await memoryItemRepository.putMany([a, b, c, excerpt])
+    await memoryItemRepository.putMany([a, c, excerpt])
 
     const listBookmarks = async (id: string) => {
       const items = await memoryItemRepository.listAllByOwnerId(id, { includeDeleted: true })
@@ -132,6 +124,125 @@ describe('bookmark-note-annotation-repository / 双写投影回填', () => {
     })
     expect(second.written).toBe(0)
     expect(second.skipped).toBeGreaterThan(0)
+  })
+
+  it('P2-1：相等 updatedAt 两候选取较长（集成层）', async () => {
+    const url = 'https://example.com/equal-ts'
+    const { urlKey } = normalizeBookmarkNoteUrlKey(url)
+    const a = createBookmarkMemoryItem({
+      ownerId,
+      sourceLocalProfileId: ownerId,
+      payload: { title: 'A', url },
+      clues: { note: 'short' },
+      captureEntry: 'popup',
+      now: () => olderIso
+    })
+    const b = createBookmarkMemoryItem({
+      ownerId,
+      sourceLocalProfileId: ownerId,
+      payload: { title: 'B', url },
+      clues: { note: 'longer-note-text' },
+      captureEntry: 'popup',
+      now: () => olderIso
+    })
+    await memoryItemRepository.putMany([a, b])
+    await backfillBookmarkNoteAnnotationsFromBookmarks({
+      ownerIds: [ownerId],
+      listBookmarks: async id => {
+        const items = await memoryItemRepository.listAllByOwnerId(id, { includeDeleted: true })
+        return items.map(item => ({
+          type: item.type,
+          payload: item.type === 'bookmark' ? { url: item.payload.url } : {},
+          ...(item.clues.note != null ? { clues: { note: item.clues.note } } : {}),
+          updatedAt: item.updatedAt
+        }))
+      }
+    })
+    const row = await bookmarkNoteAnnotationRepository.getByUrlKey(ownerId, urlKey)
+    expect(row?.note).toBe('longer-note-text')
+  })
+
+  it('P0-2：已有 annotation/墓碑不因书签较新 updatedAt 覆盖；软删书签不回填', async () => {
+    const url = 'https://example.com/no-overwrite'
+    const { urlKey } = normalizeBookmarkNoteUrlKey(url)
+    await bookmarkNoteAnnotationRepository.upsertAliveNote({
+      ownerId,
+      url,
+      note: 'kept-annotation',
+      updatedAt: olderIso,
+      enforceClientMax: false
+    })
+    const item = createBookmarkMemoryItem({
+      ownerId,
+      sourceLocalProfileId: ownerId,
+      payload: { title: 'T', url },
+      clues: { note: 'bookmark-old-note' },
+      captureEntry: 'popup',
+      now: () => newerIso
+    })
+    await memoryItemRepository.putMany([item])
+    const listBookmarks = async (id: string) => {
+      const items = await memoryItemRepository.listAllByOwnerId(id, { includeDeleted: true })
+      return items.map(row => ({
+        type: row.type,
+        payload: row.type === 'bookmark' ? { url: row.payload.url } : {},
+        ...(row.clues.note != null ? { clues: { note: row.clues.note } } : {}),
+        updatedAt: row.updatedAt,
+        ...(row.deletedAt != null ? { deletedAt: row.deletedAt } : {})
+      }))
+    }
+    const r1 = await backfillBookmarkNoteAnnotationsFromBookmarks({
+      ownerIds: [ownerId],
+      listBookmarks
+    })
+    expect(r1.written).toBe(0)
+    expect((await bookmarkNoteAnnotationRepository.getByUrlKey(ownerId, urlKey))?.note).toBe(
+      'kept-annotation'
+    )
+
+    await bookmarkNoteAnnotationRepository.writeTombstone({
+      ownerId,
+      url,
+      updatedAt: olderIso
+    })
+    const r2 = await backfillBookmarkNoteAnnotationsFromBookmarks({
+      ownerIds: [ownerId],
+      listBookmarks
+    })
+    expect(r2.written).toBe(0)
+    expect(
+      (await bookmarkNoteAnnotationRepository.getByUrlKey(ownerId, urlKey))?.deletedAt
+    ).toBeTruthy()
+
+    // 软删书签：existing==null 也不回填
+    await bookmarkNoteAnnotationRepository.hardDeleteById(
+      buildBookmarkNoteAnnotationId(ownerId, urlKey)
+    )
+    await memoryItemRepository.softDelete(item.id)
+    const soft = await memoryItemRepository.getById(item.id, ownerId, { includeDeleted: true })
+    expect(soft?.deletedAt).toBeTruthy()
+    const r3 = await backfillBookmarkNoteAnnotationsFromBookmarks({
+      ownerIds: [ownerId],
+      listBookmarks
+    })
+    expect(r3.written).toBe(0)
+    expect(await bookmarkNoteAnnotationRepository.getByUrlKey(ownerId, urlKey)).toBeNull()
+
+    // existing==null 且存活书签 → 仍回填
+    const live = createBookmarkMemoryItem({
+      ownerId,
+      sourceLocalProfileId: ownerId,
+      payload: { title: 'Live', url: 'https://example.com/live-backfill' },
+      clues: { note: 'fresh-stock' },
+      captureEntry: 'popup',
+      now: () => nowIso
+    })
+    await memoryItemRepository.putMany([live])
+    const r4 = await backfillBookmarkNoteAnnotationsFromBookmarks({
+      ownerIds: [ownerId],
+      listBookmarks
+    })
+    expect(r4.written).toBe(1)
   })
 
   it('存量超 CLIENT_MAX 原样回填；新写超限拒绝不落盘', async () => {
@@ -183,7 +294,7 @@ describe('bookmark-note-annotation-repository / 双写投影回填', () => {
     expect(reread?.clues.note).toBeUndefined()
   })
 
-  it('双写投影：同 URL 多书签共享；清附注写墓碑；删书签附注存活；摘录不建 annotation', async () => {
+  it('双写投影：同 URL 多书签共享；清附注写墓碑；摘录不建 annotation', async () => {
     const url = 'https://example.com/shared'
     const { urlKey } = normalizeBookmarkNoteUrlKey(url)
     const a = createBookmarkMemoryItem({
@@ -235,11 +346,25 @@ describe('bookmark-note-annotation-repository / 双写投影回填', () => {
     expect(tomb?.deletedAt).toBeTruthy()
     expect((await memoryItemRepository.getById(a.id))?.clues.note).toBeFalsy()
     expect((await memoryItemRepository.getById(b.id))?.clues.note).toBeFalsy()
+  })
 
+  it('P2-1：存活附注删书签后仍存活、不产墓碑', async () => {
+    const url = 'https://example.com/survive-delete'
+    const { urlKey } = normalizeBookmarkNoteUrlKey(url)
+    const a = createBookmarkMemoryItem({
+      ownerId,
+      sourceLocalProfileId: ownerId,
+      payload: { title: 'A', url },
+      captureEntry: 'popup',
+      now: () => nowIso
+    })
+    await memoryItemRepository.putMany([a])
+    const service = new MemoryItemService()
+    await service.updateNote(a.id, 'alive-note')
     await memoryItemRepository.softDelete(a.id)
-    await memoryItemRepository.softDelete(b.id)
-    const afterDelete = await bookmarkNoteAnnotationRepository.getByUrlKey(ownerId, urlKey)
-    expect(afterDelete?.id).toBe(buildBookmarkNoteAnnotationId(ownerId, urlKey))
-    expect(afterDelete?.deletedAt).toBeTruthy()
+    const after = await bookmarkNoteAnnotationRepository.getByUrlKey(ownerId, urlKey)
+    expect(after?.note).toBe('alive-note')
+    expect(after?.deletedAt).toBeUndefined()
+    expect(after?.id).toBe(buildBookmarkNoteAnnotationId(ownerId, urlKey))
   })
 })

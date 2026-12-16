@@ -287,6 +287,21 @@ describe('memory-handler', () => {
     expect(cleared.item.clues.note).toBeUndefined()
   })
 
+  it('P2-3：直调 wire 超 5000 → MEMORY_NOTE_TOO_LONG 且不落盘', async () => {
+    const captured = await memoryItemService.captureBookmark({
+      payload: { title: 'Cap', url: 'https://example.com/cap-note' },
+      captureEntry: 'popup'
+    })
+    const tooLong = 'x'.repeat(5001)
+    const result = await handleUpdateMemoryNote({
+      id: captured.id,
+      note: tooLong
+    })
+    expect(result).toMatchObject({ ok: false, errorCode: 'MEMORY_NOTE_TOO_LONG' })
+    const reread = await memoryItemService.getById(captured.id)
+    expect(reread?.clues.note).toBeUndefined()
+  })
+
   it('handleDeleteMemoryItem 可软删摘录', async () => {
     const captured = await handleCaptureTextExcerpt({
       selectedText: 'deletable excerpt',

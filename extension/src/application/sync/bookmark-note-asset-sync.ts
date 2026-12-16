@@ -10,6 +10,7 @@ import {
   pickBookmarkNoteLwwWinner,
   type BookmarkNoteAnnotation
 } from '@/core/memory/bookmark-note-annotation'
+import { AssetGenerationInvalidatedError } from '@/application/sync/asset-generation-invalidated-error'
 import { projectAnnotationToBookmarks } from '@/application/memory/project-bookmark-note-annotation'
 import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
 import type { BookmarkNoteAssetPayload } from '@/infrastructure/messaging/memory-sync-api-client'
@@ -18,6 +19,17 @@ import { logger } from '@/infrastructure/logging/logger'
 
 /** 与 Worker MEMORY_SYNC_BATCH_MAX 对齐。 */
 export const BOOKMARK_NOTE_PUSH_CHUNK_SIZE = 2000 as const
+
+export type BookmarkNoteGenerationGuard = () => Promise<boolean>
+
+async function assertGenerationValid(
+  isGenerationValid: BookmarkNoteGenerationGuard | undefined
+): Promise<void> {
+  if (isGenerationValid == null) return
+  if (!(await isGenerationValid())) {
+    throw new AssetGenerationInvalidatedError()
+  }
+}
 
 export function annotationToAssetPayload(row: BookmarkNoteAnnotation): BookmarkNoteAssetPayload {
   return {
@@ -57,6 +69,8 @@ export async function mergeRemoteBookmarkNotes(input: {
   remoteNotes: readonly BookmarkNoteAssetPayload[]
   /** 增量：仅考虑 updatedAt > since 的本机行参与 push 候选；null = 全量对齐 */
   localPushSince: string | null
+  /** 每条写盘前复检；失效抛 AssetGenerationInvalidatedError */
+  isGenerationValid?: BookmarkNoteGenerationGuard
 }): Promise<{
   appliedRemote: number
   toPush: BookmarkNoteAnnotation[]
@@ -72,6 +86,7 @@ export async function mergeRemoteBookmarkNotes(input: {
 
   // 1) 远端逐条 LWW
   for (const remote of input.remoteNotes) {
+    await assertGenerationValid(input.isGenerationValid)
     const local = await bookmarkNoteAnnotationRepository.getByUrlKey(input.ownerId, remote.urlKey)
     if (local == null) {
       const next = assetPayloadToAnnotation(remote, input.ownerId)
@@ -135,21 +150,25 @@ export async function mergeRemoteBookmarkNotes(input: {
 /**
  * 切片串行 push bookmarkNotes；preference 仅随首片（或无 notes 时单独发）。
  * 任一片失败整段抛错；已成功片靠 LWW 幂等重试。
+ * 每片网络 await 前复检 isGenerationValid；失效抛 AssetGenerationInvalidatedError。
  */
 export async function pushAssetsWithBookmarkNoteChunks(input: {
   accessToken: string
   preference?: Parameters<typeof pushRemoteSyncAssets>[1]['preference']
   bookmarkNotes: BookmarkNoteAssetPayload[]
+  isGenerationValid?: BookmarkNoteGenerationGuard
 }): Promise<void> {
   const notes = input.bookmarkNotes
   if (notes.length === 0) {
     if (input.preference) {
+      await assertGenerationValid(input.isGenerationValid)
       await pushRemoteSyncAssets(input.accessToken, { preference: input.preference })
     }
     return
   }
 
   for (let offset = 0; offset < notes.length; offset += BOOKMARK_NOTE_PUSH_CHUNK_SIZE) {
+    await assertGenerationValid(input.isGenerationValid)
     const chunk = notes.slice(offset, offset + BOOKMARK_NOTE_PUSH_CHUNK_SIZE)
     const isFirst = offset === 0
     await pushRemoteSyncAssets(input.accessToken, {

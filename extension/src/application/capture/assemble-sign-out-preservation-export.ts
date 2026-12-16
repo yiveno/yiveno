@@ -10,6 +10,7 @@ import {
   ReadyMediaBlobReadError
 } from '@/application/capture/export-ready-media-assets'
 import { mergeLoginMigrationNotesMeta } from '@/application/identity/login-migration'
+import { ensureBookmarkNoteAnnotationBackfill } from '@/application/memory/ensure-bookmark-note-annotation-backfill'
 import { buildLocalMemoryBackupEnvelope } from '@/core/memory/build-local-memory-envelope'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import type { ZipStoreEntry } from '@/core/common/zip-store'
@@ -101,6 +102,8 @@ export async function assembleSignOutOwnerBucketsBackup(): Promise<{
   if (binding && binding.accountId !== profile.localProfileId) {
     sourceOwnerIds.push(binding.accountId)
   }
+  // 保全导出前先回填导出涉及的两桶
+  await ensureBookmarkNoteAnnotationBackfill(sourceOwnerIds)
 
   const items: MemoryItem[] = []
   const memoryNotes: MemoryNoteRecord[] = []

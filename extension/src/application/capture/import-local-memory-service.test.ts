@@ -10,7 +10,9 @@ const {
   putMetaMock,
   invalidateBookmarkSyncAlignmentCacheMock,
   bumpMemoryVaultRevisionMock,
-  releaseMediaForMemoryItemsMock
+  releaseMediaForMemoryItemsMock,
+  getAnnotationByUrlKeyMock,
+  resolveBookmarkNoteMock
 } = vi.hoisted(() => ({
   getCurrentOwnerIdMock: vi.fn(),
   listAllByOwnerIdMock: vi.fn(),
@@ -21,7 +23,9 @@ const {
   putMetaMock: vi.fn(),
   invalidateBookmarkSyncAlignmentCacheMock: vi.fn(),
   bumpMemoryVaultRevisionMock: vi.fn(),
-  releaseMediaForMemoryItemsMock: vi.fn(async () => ({ releasedRefs: 0, deletedBlobs: 0 }))
+  releaseMediaForMemoryItemsMock: vi.fn(async () => ({ releasedRefs: 0, deletedBlobs: 0 })),
+  getAnnotationByUrlKeyMock: vi.fn(),
+  resolveBookmarkNoteMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -61,6 +65,22 @@ vi.mock('@/application/memory/bookmark-sync-alignment-cache', () => ({
 
 vi.mock('@/infrastructure/storage/memory-vault-revision-storage', () => ({
   bumpMemoryVaultRevision: bumpMemoryVaultRevisionMock
+}))
+
+vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => ({
+  bookmarkNoteAnnotationRepository: {
+    getByUrlKey: (...args: unknown[]) => getAnnotationByUrlKeyMock(...args),
+    put: vi.fn(async (r: unknown) => r),
+    listByOwner: vi.fn(async () => [])
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/bookmark-note-projection', () => ({
+  resolveBookmarkNoteFromAnnotation: (...args: unknown[]) => resolveBookmarkNoteMock(...args)
+}))
+
+vi.mock('@/application/memory/project-bookmark-note-annotation', () => ({
+  projectAnnotationToBookmarks: vi.fn(async () => 0)
 }))
 
 import {
@@ -162,6 +182,10 @@ describe('importLocalMemoryBackup', () => {
     countByOwnerMock.mockResolvedValue(1)
     putMetaMock.mockResolvedValue(undefined)
     bumpMemoryVaultRevisionMock.mockResolvedValue(1)
+    getAnnotationByUrlKeyMock.mockResolvedValue(null)
+    resolveBookmarkNoteMock.mockImplementation(
+      async (input: { incomingNote?: string }) => input.incomingNote?.trim() || undefined
+    )
   })
 
   it('有效文件恢复条目+命题+meta（计数精确）', async () => {
@@ -501,6 +525,50 @@ describe('importLocalMemoryBackup', () => {
     const putMeta = putMetaMock.mock.calls[0]?.[0]
     const remappedId = buildMemoryNoteId(OWNER, ITEM_ID, 0)
     expect(putMeta.noteHitCounts[`${remappedId}#semantic`]).toBe(2)
+  })
+
+  it('P1-2：旧备份导入时较新 annotation 投影不被空/旧 clues.note 覆盖', async () => {
+    const url = 'https://example.com/protect-note'
+    const bookmarkId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+    getAnnotationByUrlKeyMock.mockResolvedValue({
+      id: 'ann',
+      ownerId: OWNER,
+      urlKey: url,
+      url,
+      note: 'newer-annotation',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-03-01T00:00:00.000Z'
+    })
+    resolveBookmarkNoteMock.mockResolvedValue('newer-annotation')
+    const fileBookmark = {
+      id: bookmarkId,
+      ownerId: OWNER,
+      sourceLocalProfileId: PROFILE_ID,
+      type: 'bookmark' as const,
+      clues: {
+        keywords: [],
+        entities: [],
+        tags: [],
+        openCount: 0,
+        settledCount: 0,
+        dismissCount: 0
+      },
+      payload: { title: 'B', url, domain: 'example.com' },
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-15T00:00:00.000Z',
+      deletedAt: null
+    }
+    await importLocalMemoryBackup({
+      content: JSON.stringify({
+        formatVersion: 1,
+        ownerId: OWNER,
+        items: [fileBookmark],
+        memoryNotes: []
+      })
+    })
+    expect(putManyMock).toHaveBeenCalledOnce()
+    const written = putManyMock.mock.calls[0]?.[0] as Array<{ clues?: { note?: string } }>
+    expect(written[0]?.clues?.note).toBe('newer-annotation')
   })
 
   it('跨 owner 旧格式裸命中键仍重映射', async () => {

@@ -409,6 +409,26 @@ describe('login-migration', () => {
     })
   })
 
+  it('P0-3：仅附注残留（无摘录/偏好）→ 残留盘点命中 localProfile', async () => {
+    listAllByOwnerIdMock.mockResolvedValue([])
+    countByOwnerMock.mockResolvedValue(0)
+    listPortraitFactsByOwnerMock.mockResolvedValue([])
+    listBookmarkNotesByOwnerMock.mockResolvedValue([
+      {
+        id: 'ann-1',
+        ownerId: localProfileId,
+        urlKey: 'https://example.com/a',
+        note: 'residual',
+        updatedAt: '2026-01-01T00:00:00.000Z'
+      }
+    ])
+    listBookmarkNoteDistinctOwnerIdsMock.mockResolvedValue([localProfileId])
+    await expect(summarizeLoginMigration(accountId)).resolves.toMatchObject({
+      sourceOwnerIds: [localProfileId],
+      pending: true
+    })
+  })
+
   it('Import 多源 remapOwnerBucket 全部类型并 bump 库修订', async () => {
     listOwnerBucketSummariesMock.mockResolvedValue([
       { ownerId: orphanId, activeCount: 1, totalCount: 1 }

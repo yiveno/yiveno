@@ -6,14 +6,16 @@ const {
   remapOwnerBucketMock,
   purgeOwnerLocalDataMock,
   listByOwnerPrefsMock,
-  hardDeleteByIdMock
+  hardDeleteByIdMock,
+  hardDeleteNoteTombstonesMock
 } = vi.hoisted(() => ({
   getOrCreateLocalProfileMock: vi.fn(),
   listAllByOwnerIdMock: vi.fn(),
   remapOwnerBucketMock: vi.fn(),
   purgeOwnerLocalDataMock: vi.fn(),
   listByOwnerPrefsMock: vi.fn(),
-  hardDeleteByIdMock: vi.fn()
+  hardDeleteByIdMock: vi.fn(),
+  hardDeleteNoteTombstonesMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -45,6 +47,12 @@ vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
   }
 }))
 
+vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => ({
+  bookmarkNoteAnnotationRepository: {
+    hardDeleteTombstonesByOwner: (...args: unknown[]) => hardDeleteNoteTombstonesMock(...args)
+  }
+}))
+
 vi.mock('@/infrastructure/logging/flow-log', () => ({
   flowStart: () => 0,
   flowOk: vi.fn(),
@@ -68,6 +76,7 @@ describe('remapAccountVaultToLocalProfile / clearAccountVaultOnSignOut', () => {
     })
     listByOwnerPrefsMock.mockResolvedValue([])
     hardDeleteByIdMock.mockResolvedValue(undefined)
+    hardDeleteNoteTombstonesMock.mockResolvedValue(0)
     remapOwnerBucketMock.mockResolvedValue({
       remappedItems: 0,
       remappedRegionPreviews: 0,
@@ -193,7 +202,7 @@ describe('remapAccountVaultToLocalProfile / clearAccountVaultOnSignOut', () => {
     })
   })
 
-  it('默认回迁前硬清偏好墓碑、只迁存活', async () => {
+  it('默认回迁前硬清偏好与附注墓碑、只迁存活', async () => {
     const tombId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
     listByOwnerPrefsMock.mockResolvedValue([
       {
@@ -219,6 +228,7 @@ describe('remapAccountVaultToLocalProfile / clearAccountVaultOnSignOut', () => {
     listAllByOwnerIdMock.mockResolvedValue([])
     await remapAccountVaultToLocalProfile(accountId)
     expect(hardDeleteByIdMock).toHaveBeenCalledWith(tombId)
+    expect(hardDeleteNoteTombstonesMock).toHaveBeenCalledWith(accountId)
     expect(remapOwnerBucketMock).toHaveBeenCalledWith(accountId, localProfileId)
   })
 

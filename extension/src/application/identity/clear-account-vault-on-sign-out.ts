@@ -3,7 +3,7 @@
  * 默认（G1-a）：摘录 + 书签全部回迁到 localProfileId，不删。
  * opt-in `deleteLocalExcerpts`：旧口径 A——仅书签回迁，删除账号桶摘录等。
  *
- * 偏好墓碑：回迁前硬清账号桶墓碑，只迁存活偏好——禁止跨号静默吸收墓碑
+ * 偏好 / 附注墓碑：回迁前硬清账号桶墓碑，只迁存活行——禁止跨号静默吸收墓碑
  *（账号 B 登录后 remap localProfile 时用 A 的墓碑 LWW 删 B 云端/本机）。
  * 同账号再登：云端墓碑仍可由 sync 拉回；本机存活偏好经 signOutRemapMarker 恢复。
  */
@@ -12,6 +12,7 @@ import { remapOwnerBucket } from '@/application/identity/owner-bucket-migration-
 import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-data'
 import { getOrCreateLocalProfile } from '@/infrastructure/identity/local-profile-service'
 import { writeSignOutRemapMarker } from '@/infrastructure/identity/residual-provenance-service'
+import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { isUserPreferenceTombstone } from '@/core/preferences/user-preference'
@@ -28,6 +29,11 @@ async function hardDeletePreferenceTombstones(accountId: string): Promise<number
     }
   }
   return deleted
+}
+
+/** 硬清账号桶附注墓碑，只保留存活附注供后续 remap（与偏好同口径）。 */
+async function hardDeleteBookmarkNoteTombstones(accountId: string): Promise<number> {
+  return bookmarkNoteAnnotationRepository.hardDeleteTombstonesByOwner(accountId)
 }
 
 export interface RemapAccountVaultToLocalOptions {
@@ -95,8 +101,9 @@ export async function remapAccountVaultToLocalProfile(
       return { clearedCount, remappedBookmarks, remappedExcerpts: 0 }
     }
 
-    // 默认：全量回迁；偏好只迁存活，墓碑硬清（防跨号静默吸收）
+    // 默认：全量回迁；偏好/附注只迁存活，墓碑硬清（防跨号静默吸收）
     await hardDeletePreferenceTombstones(accountId)
+    await hardDeleteBookmarkNoteTombstones(accountId)
     const before = await memoryItemRepository.listAllByOwnerId(accountId, {
       includeDeleted: true
     })

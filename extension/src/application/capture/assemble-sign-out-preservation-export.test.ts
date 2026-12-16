@@ -67,6 +67,10 @@ vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => 
   }
 }))
 
+vi.mock('@/application/memory/ensure-bookmark-note-annotation-backfill', () => ({
+  ensureBookmarkNoteAnnotationBackfill: vi.fn(async () => ({ written: 0, skipped: 0 }))
+}))
+
 vi.mock('@/infrastructure/indexeddb/portrait-facts-repository', () => ({
   portraitFactsRepository: {
     listByOwner: listFactsMock

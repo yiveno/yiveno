@@ -43,6 +43,18 @@ vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
   patchSyncPrefs: (...args: unknown[]) => patchSyncPrefsMock(...args)
 }))
 
+vi.mock('@/infrastructure/identity/local-profile-service', () => ({
+  getOrCreateLocalProfile: vi.fn(async () => ({
+    localProfileId: '33333333-3333-4333-8333-333333333333',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    schemaVersion: 1
+  }))
+}))
+
+vi.mock('@/application/memory/ensure-bookmark-note-annotation-backfill', () => ({
+  ensureBookmarkNoteAnnotationBackfill: (...args: unknown[]) => backfillMock(...args)
+}))
+
 vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   pullRemoteSyncAssets: (...args: unknown[]) => pullMock(...args),
   pushRemoteSyncAssets: (...args: unknown[]) => pushMock(...args)
@@ -57,12 +69,22 @@ vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
   }
 }))
 
-vi.mock('@/application/sync/bookmark-note-asset-sync', () => ({
-  annotationToAssetPayload: (row: { urlKey: string }) => row,
-  mergeRemoteBookmarkNotes: (...args: unknown[]) => mergeNotesMock(...args),
-  pushAssetsWithBookmarkNoteChunks: (...args: unknown[]) => pushChunksMock(...args),
-  BOOKMARK_NOTE_PUSH_CHUNK_SIZE: 2000
-}))
+vi.mock('@/application/sync/bookmark-note-asset-sync', () => {
+  class AssetGenerationInvalidatedError extends Error {
+    readonly errorCode = 'ASSET_GENERATION_INVALIDATED' as const
+    constructor() {
+      super('ASSET_GENERATION_INVALIDATED')
+      this.name = 'AssetGenerationInvalidatedError'
+    }
+  }
+  return {
+    annotationToAssetPayload: (row: { urlKey: string }) => row,
+    mergeRemoteBookmarkNotes: (...args: unknown[]) => mergeNotesMock(...args),
+    pushAssetsWithBookmarkNoteChunks: (...args: unknown[]) => pushChunksMock(...args),
+    BOOKMARK_NOTE_PUSH_CHUNK_SIZE: 2000,
+    AssetGenerationInvalidatedError
+  }
+})
 
 vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => ({
   backfillBookmarkNoteAnnotationsFromBookmarks: (...args: unknown[]) => backfillMock(...args),
@@ -188,7 +210,7 @@ describe('preference-asset-sync', () => {
     expect(pullMock).not.toHaveBeenCalled()
   })
 
-  it('无×无 → 只置水位', async () => {
+  it('无×无且无附注观测 → 不墙钟快进水位', async () => {
     getForSyncMock.mockResolvedValue(null)
     pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [] })
     const r = await alignPreferenceAssets({
@@ -198,11 +220,9 @@ describe('preference-asset-sync', () => {
     })
     expect(r.ok).toBe(true)
     expect(pushMock).not.toHaveBeenCalled()
-    expect(patchSyncPrefsMock).toHaveBeenCalledWith(
+    expect(patchSyncPrefsMock).not.toHaveBeenCalledWith(
       expect.objectContaining({
-        assetLastPulledAt: expect.any(String),
-        assetLastPushedAt: expect.any(String),
-        assetPreferenceMergeBlocked: false
+        assetLastPulledAt: expect.any(String)
       })
     )
   })
@@ -566,5 +586,131 @@ describe('preference-asset-sync', () => {
     })
     expect(r).toMatchObject({ ok: false, errorCode: 'ASSET_PULL_FAILED' })
     expect(patchSyncPrefsMock).not.toHaveBeenCalled()
+  })
+
+  it('P0-1：blocked=true 增量改走 align；超限保持 blocked、不推水位', async () => {
+    const pulledAt = '2026-02-01T00:00:00.000Z'
+    getSyncPrefsMock.mockResolvedValue({
+      enabled: true,
+      assetLastPulledAt: pulledAt,
+      assetLastPushedAt: pulledAt,
+      assetPreferenceMergeBlocked: true
+    })
+    getForSyncMock.mockResolvedValue(localAlive('a'.repeat(USER_PREFERENCE_TEXT_MAX - 5)))
+    pullMock.mockResolvedValue({
+      preference: remoteAlive('b'.repeat(20)),
+      bookmarkNotes: []
+    })
+    const r = await runIncrementalPreferenceAssetSync({
+      accessToken: TOKEN,
+      ownerId: OWNER,
+      isGenerationValid: alwaysValid
+    })
+    expect(r).toEqual({ ok: false, errorCode: 'ASSET_MERGE_BLOCKED' })
+    expect(patchSyncPrefsMock).toHaveBeenCalledWith({ assetPreferenceMergeBlocked: true })
+    expect(patchSyncPrefsMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({ assetLastPulledAt: expect.any(String) })
+    )
+    // align 全量 pull（无 since）
+    expect(pullMock).toHaveBeenCalledWith(TOKEN)
+  })
+
+  it('P1-4：水位不回退；双空不快进；push since 用 pushed', async () => {
+    const pulledAt = '2026-03-01T00:00:00.000Z'
+    const pushedAt = '2026-02-15T00:00:00.000Z'
+    getSyncPrefsMock.mockResolvedValue({
+      enabled: true,
+      assetLastPulledAt: pulledAt,
+      assetLastPushedAt: pushedAt
+    })
+    getForSyncMock.mockResolvedValue(null)
+    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [] })
+    mergeNotesMock.mockResolvedValue({
+      appliedRemote: 0,
+      toPush: [],
+      maxUpdatedAt: null
+    })
+    const r = await runIncrementalPreferenceAssetSync({
+      accessToken: TOKEN,
+      ownerId: OWNER,
+      isGenerationValid: alwaysValid
+    })
+    expect(r.ok).toBe(true)
+    expect(mergeNotesMock).toHaveBeenCalledWith(
+      expect.objectContaining({ localPushSince: pushedAt })
+    )
+    // 无观测：不推进、不清 blocked
+    expect(patchSyncPrefsMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({ assetLastPulledAt: expect.any(String) })
+    )
+
+    // 偏好停在 T1、附注观测 T2 → 水位取 max(已有, 观测)
+    const t1 = '2026-01-01T00:00:00.000Z'
+    const t2 = '2026-04-01T00:00:00.000Z'
+    getSyncPrefsMock.mockResolvedValue({
+      enabled: true,
+      assetLastPulledAt: t2,
+      assetLastPushedAt: t2
+    })
+    getForSyncMock.mockResolvedValue(localAlive('only-pref', t1))
+    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [] })
+    mergeNotesMock.mockResolvedValue({
+      appliedRemote: 0,
+      toPush: [],
+      maxUpdatedAt: null
+    })
+    await runIncrementalPreferenceAssetSync({
+      accessToken: TOKEN,
+      ownerId: OWNER,
+      isGenerationValid: alwaysValid
+    })
+    expect(patchSyncPrefsMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        assetLastPulledAt: expect.any(String),
+        assetLastPushedAt: expect.any(String),
+        assetPreferenceMergeBlocked: false
+      })
+    )
+    const wm = patchSyncPrefsMock.mock.calls
+      .map(c => c[0] as Record<string, unknown>)
+      .find(p => typeof p.assetLastPulledAt === 'string')
+    expect(wm?.assetLastPulledAt).toBe(t2)
+  })
+
+  it('P2-2：偏好+附注混跑 finalize 推附注并推进水位', async () => {
+    getSyncPrefsMock.mockResolvedValue({
+      enabled: true,
+      assetLastPulledAt: '2026-01-01T00:00:00.000Z',
+      assetLastPushedAt: '2026-01-01T00:00:00.000Z'
+    })
+    getForSyncMock.mockResolvedValue(null)
+    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [] })
+    const noteRow = {
+      id: 'note-1',
+      ownerId: OWNER,
+      urlKey: 'https://example.com/n',
+      url: 'https://example.com/n',
+      note: 'n',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-05-01T00:00:00.000Z'
+    }
+    mergeNotesMock.mockResolvedValue({
+      appliedRemote: 0,
+      toPush: [noteRow],
+      maxUpdatedAt: '2026-05-01T00:00:00.000Z'
+    })
+    const r = await runIncrementalPreferenceAssetSync({
+      accessToken: TOKEN,
+      ownerId: OWNER,
+      isGenerationValid: alwaysValid
+    })
+    expect(r.ok).toBe(true)
+    expect(pushChunksMock).toHaveBeenCalled()
+    expect(patchSyncPrefsMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        assetLastPulledAt: expect.any(String),
+        assetPreferenceMergeBlocked: false
+      })
+    )
   })
 })

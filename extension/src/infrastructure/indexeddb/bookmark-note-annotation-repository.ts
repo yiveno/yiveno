@@ -312,15 +312,33 @@ export class BookmarkNoteAnnotationRepository {
       }
     )
   }
+
+  /**
+   * 硬清账号桶附注墓碑，只保留存活行供退登回迁。
+   * 与偏好墓碑同口径：禁止跨号静默吸收墓碑经 LWW 删对方云端/本机附注。
+   */
+  async hardDeleteTombstonesByOwner(ownerId: string): Promise<number> {
+    const rows = await this.listByOwner(ownerId, { includeDeleted: true })
+    let deleted = 0
+    for (const row of rows) {
+      if (!isBookmarkNoteTombstone(row)) continue
+      await this.hardDeleteById(row.id)
+      deleted += 1
+    }
+    if (deleted > 0) {
+      logger.info('BookmarkNote', '硬清附注墓碑', { ownerId, deleted })
+    }
+    return deleted
+  }
 }
 
 export const bookmarkNoteAnnotationRepository = new BookmarkNoteAnnotationRepository()
 
 /**
  * 从两桶书签 clues.note 幂等回填 annotation。
- * - 仅 bookmark；摘录不回填
+ * - 仅存活 bookmark；软删书签不回填；摘录不回填
  * - 同 owner 同 urlKey 冲突：updatedAt 较新；相等取较长文本
- * - 已有较新 annotation 不覆盖
+ * - 仅 existing == null 时写入（存量首次回填）；绝不覆盖已有 annotation / 墓碑
  * - 存量超 5000 原样写入（enforceClientMax=false）
  */
 export async function backfillBookmarkNoteAnnotationsFromBookmarks(input: {
@@ -344,6 +362,8 @@ export async function backfillBookmarkNoteAnnotationsFromBookmarks(input: {
 
     for (const item of items) {
       if (item.type !== 'bookmark') continue
+      // 软删书签：跳过（禁止用软删行的 updatedAt / 旧附注反盖 annotation）
+      if (item.deletedAt != null) continue
       const note = item.clues?.note?.trim()
       if (!note) continue
       const rawUrl = item.payload?.url?.trim()
@@ -361,8 +381,8 @@ export async function backfillBookmarkNoteAnnotationsFromBookmarks(input: {
 
     for (const [urlKey, candidate] of byKey) {
       const existing = await bookmarkNoteAnnotationRepository.getByUrlKey(ownerId, urlKey)
-      if (existing != null && existing.updatedAt >= candidate.updatedAt) {
-        // 已有同等或更新：不覆盖（幂等）
+      // 仅首次回填：已有 annotation / 墓碑一律不覆盖（即使书签 updatedAt 较新）
+      if (existing != null) {
         skipped += 1
         continue
       }

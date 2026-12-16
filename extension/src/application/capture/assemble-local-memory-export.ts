@@ -5,6 +5,7 @@
 
 import type { LoginMigrationExportPayload } from '@/application/identity/login-migration'
 import { exportLoginMigrationBackup } from '@/application/identity/login-migration'
+import { ensureBookmarkNoteAnnotationBackfill } from '@/application/memory/ensure-bookmark-note-annotation-backfill'
 import { stripMemoryItemEmbeddingsForUi } from '@/core/memory/strip-memory-item-embeddings-for-ui'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import {
@@ -52,6 +53,8 @@ export async function assembleCurrentOwnerLocalMemoryBackup(): Promise<Assembled
   const startedAt = flowStart('Privacy', '页面组装 Backup')
   try {
     const ownerId = await getCurrentOwnerId()
+    // 导出前先回填：未开同步时 localProfile 存量附注也须进 Backup
+    await ensureBookmarkNoteAnnotationBackfill([ownerId])
     const items = stripEmbeddingsFromBackupItems(
       await memoryItemRepository.listAllByOwnerId(ownerId, { includeDeleted: true })
     )

@@ -61,6 +61,7 @@ import { logger } from '@/infrastructure/logging/logger'
 import { addChromeBookmarkDeleteTombstone } from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
 import { bumpExcerptCaptureCount } from '@/infrastructure/storage/first-recall-onboarding-storage'
 import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
+import { ZodError } from 'zod'
 
 /** 将未知错误归约为 MemoryErrorCode（右键失败页内反馈等复用）。 */
 export function resolveMemoryErrorCode(error: unknown, fallback: MemoryErrorCode): MemoryErrorCode {
@@ -453,6 +454,16 @@ export async function handleUpdateMemoryNote(payload: unknown): Promise<MemoryBa
     if (error instanceof BookmarkNoteLimitError) {
       flowFail('Memory', '更新附注', startedAt, error)
       return toErrorResponse('MEMORY_NOTE_TOO_LONG', error)
+    }
+    // wire Zod max(5000) 先于 service：映射 MEMORY_NOTE_TOO_LONG（禁止落成 MEMORY_OPERATION_FAILED）
+    if (error instanceof ZodError) {
+      const noteTooLong = error.issues.some(
+        issue => issue.path.includes('note') && issue.code === 'too_big'
+      )
+      if (noteTooLong) {
+        flowFail('Memory', '更新附注', startedAt, error)
+        return toErrorResponse('MEMORY_NOTE_TOO_LONG', error)
+      }
     }
     flowFail('Memory', '更新附注', startedAt, error)
     return toErrorResponse('MEMORY_OPERATION_FAILED', error)

@@ -18,8 +18,12 @@ import { bulkPutChromeBookmarkLeaves } from '@/application/capture/chrome-bookma
 import { LOCAL_PROFILE_STORAGE_KEY, type LocalProfile } from '@/core/identity/local-profile'
 import type { ChromeBookmarkLeaf } from '@/infrastructure/browser/chrome-bookmark-reader'
 import { MEMORY_ITEM_BULK_IMPORT_BATCH_SIZE } from '@/infrastructure/indexeddb/constants'
+import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
+import {
+  initializeMemoryDatabase,
+  resetMemoryDatabaseInitializationForTests
+} from '@/infrastructure/indexeddb/memory-db'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
-import { resetMemoryDatabaseInitializationForTests } from '@/infrastructure/indexeddb/memory-db'
 
 type StorageMap = Record<string, unknown>
 
@@ -76,6 +80,7 @@ describe('chrome-bookmark-bulk-import', () => {
         indexedDB.deleteDatabase(database.name)
       }
     }
+    await initializeMemoryDatabase()
   })
 
   it('bulkPutChromeBookmarkLeaves 按批 putMany 写入', async () => {
@@ -155,6 +160,30 @@ describe('chrome-bookmark-bulk-import', () => {
     })
     expect(stored).toHaveLength(1)
     expect(stored[0]?.clues.note).toBe('保留附注')
+  })
+
+  it('P1-1：孤儿 annotation 先在 → 灌库后书签 clues.note 为 annotation 内容', async () => {
+    const url = 'https://example.com/orphan-note'
+    await bookmarkNoteAnnotationRepository.upsertAliveNote({
+      ownerId: localProfile.localProfileId,
+      url,
+      note: 'orphan-annotation',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      enforceClientMax: false
+    })
+    await bulkPutChromeBookmarkLeaves([
+      {
+        chromeBookmarkId: 'orphan-1',
+        title: 'Orphan',
+        url
+      }
+    ])
+    const stored = await memoryItemRepository.listByOwner({
+      type: 'bookmark',
+      limit: Number.MAX_SAFE_INTEGER
+    })
+    expect(stored).toHaveLength(1)
+    expect(stored[0]?.clues.note).toBe('orphan-annotation')
   })
 
   it('连续两次 offset 0 bulk 导入行数恒等于叶子数', async () => {
