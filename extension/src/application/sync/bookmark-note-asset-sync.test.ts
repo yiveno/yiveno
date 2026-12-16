@@ -36,6 +36,7 @@ vi.mock('@/infrastructure/logging/logger', () => ({
 
 import {
   BOOKMARK_NOTE_PUSH_CHUNK_SIZE,
+  annotationToAssetPayload,
   mergeRemoteBookmarkNotes,
   pushAssetsWithBookmarkNoteChunks
 } from '@/application/sync/bookmark-note-asset-sync'
@@ -44,16 +45,23 @@ import { buildBookmarkNoteAnnotationId } from '@/core/memory/bookmark-note-annot
 const OWNER = '33333333-3333-4333-8333-333333333333'
 const URL_KEY = 'https://example.com/a'
 
-function localRow(note: string, updatedAt: string, deletedAt?: string) {
+function localRow(
+  note: string,
+  updatedAt: string,
+  deletedAt?: string,
+  opts?: { backfillPendingPush?: boolean; urlKey?: string }
+) {
+  const urlKey = opts?.urlKey ?? URL_KEY
   return {
-    id: buildBookmarkNoteAnnotationId(OWNER, URL_KEY),
+    id: buildBookmarkNoteAnnotationId(OWNER, urlKey),
     ownerId: OWNER,
-    urlKey: URL_KEY,
-    url: URL_KEY,
+    urlKey,
+    url: urlKey,
     note: deletedAt ? null : note,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt,
-    ...(deletedAt ? { deletedAt } : {})
+    ...(deletedAt ? { deletedAt } : {}),
+    ...(opts?.backfillPendingPush === true ? { backfillPendingPush: true } : {})
   }
 }
 
@@ -208,5 +216,101 @@ describe('bookmark-note-asset-sync', () => {
       })
     ).rejects.toMatchObject({ errorCode: 'ASSET_GENERATION_INVALIDATED' })
     expect(putMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('annotationToAssetPayload 不含 backfillPendingPush 键', () => {
+    const payload = annotationToAssetPayload(
+      localRow('n', '2026-01-01T00:00:00.000Z', undefined, { backfillPendingPush: true })
+    )
+    expect(Object.prototype.hasOwnProperty.call(payload, 'backfillPendingPush')).toBe(false)
+    expect(payload).toEqual(
+      expect.objectContaining({
+        ownerId: OWNER,
+        urlKey: URL_KEY,
+        note: 'n'
+      })
+    )
+  })
+
+  describe('全量 remoteNotes LWW 过滤（真 merge，禁硬编码 toPush）', () => {
+    it('已同步相等行不进 toPush', async () => {
+      const ts = '2026-03-01T00:00:00.000Z'
+      const local = localRow('same', ts)
+      getByUrlKeyMock.mockResolvedValue(local)
+      listUpdatedAfterMock.mockResolvedValue([local])
+      const r = await mergeRemoteBookmarkNotes({
+        ownerId: OWNER,
+        remoteNotes: [remoteRow('same', ts)],
+        localPushSince: null
+      })
+      expect(r.toPush).toHaveLength(0)
+      expect(r.appliedRemote).toBe(1)
+    })
+
+    it('云端较新行胜出、本机被替换、不进 toPush', async () => {
+      const local = localRow('old', '2026-01-01T00:00:00.000Z', undefined, {
+        backfillPendingPush: true
+      })
+      getByUrlKeyMock.mockResolvedValue(local)
+      // remote 胜落后本机 list 反映替换后的行；此处模拟 list 已无待推旧行
+      listUpdatedAfterMock.mockResolvedValue([localRow('cloud-newer', '2026-04-01T00:00:00.000Z')])
+      const r = await mergeRemoteBookmarkNotes({
+        ownerId: OWNER,
+        remoteNotes: [remoteRow('cloud-newer', '2026-04-01T00:00:00.000Z')],
+        localPushSince: null
+      })
+      expect(putMock).toHaveBeenCalledWith(expect.objectContaining({ note: 'cloud-newer' }))
+      const written = putMock.mock.calls[0]![0] as Record<string, unknown>
+      expect(Object.prototype.hasOwnProperty.call(written, 'backfillPendingPush')).toBe(false)
+      expect(r.toPush).toHaveLength(0)
+      expect(r.appliedRemote).toBe(1)
+    })
+
+    it('云端墓碑较新不被旧标记行复活', async () => {
+      const local = localRow('alive', '2026-01-01T00:00:00.000Z', undefined, {
+        backfillPendingPush: true
+      })
+      getByUrlKeyMock.mockResolvedValue(local)
+      listUpdatedAfterMock.mockResolvedValue([])
+      const r = await mergeRemoteBookmarkNotes({
+        ownerId: OWNER,
+        remoteNotes: [remoteRow(null, '2026-02-01T00:00:00.000Z', '2026-02-01T00:00:00.000Z')],
+        localPushSince: null
+      })
+      expect(putMock).toHaveBeenCalledWith(
+        expect.objectContaining({ deletedAt: '2026-02-01T00:00:00.000Z' })
+      )
+      expect(r.toPush).toHaveLength(0)
+      expect(r.appliedRemote).toBe(1)
+    })
+
+    it('仅本机标记行进 toPush；本机较新行进 toPush', async () => {
+      const localOnly = localRow('solo', '2026-02-01T00:00:00.000Z', undefined, {
+        backfillPendingPush: true,
+        urlKey: 'https://example.com/solo'
+      })
+      const localNewer = localRow('newer', '2026-05-01T00:00:00.000Z', undefined, {
+        urlKey: 'https://example.com/newer'
+      })
+      getByUrlKeyMock.mockImplementation(async (_owner: string, urlKey: string) => {
+        if (urlKey === localNewer.urlKey) return localNewer
+        return null
+      })
+      listUpdatedAfterMock.mockResolvedValue([localOnly, localNewer])
+      const r = await mergeRemoteBookmarkNotes({
+        ownerId: OWNER,
+        remoteNotes: [
+          {
+            ...remoteRow('older-remote', '2026-01-01T00:00:00.000Z'),
+            urlKey: localNewer.urlKey,
+            url: localNewer.urlKey
+          }
+        ],
+        localPushSince: null
+      })
+      expect(r.toPush.map(row => row.urlKey).sort()).toEqual(
+        [localOnly.urlKey, localNewer.urlKey].sort()
+      )
+    })
   })
 })

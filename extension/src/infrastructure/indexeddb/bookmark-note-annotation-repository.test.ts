@@ -348,6 +348,84 @@ describe('bookmark-note-annotation-repository / 双写投影回填', () => {
     expect((await memoryItemRepository.getById(b.id))?.clues.note).toBeFalsy()
   })
 
+  it('回填新行带 backfillPendingPush；existing 不覆盖不补标记；编辑/墓碑无标记', async () => {
+    const url = 'https://example.com/pending-flag'
+    const { urlKey } = normalizeBookmarkNoteUrlKey(url)
+    const item = createBookmarkMemoryItem({
+      ownerId,
+      sourceLocalProfileId: ownerId,
+      payload: { title: 'P', url },
+      clues: { note: 'from-bookmark' },
+      captureEntry: 'popup',
+      now: () => olderIso
+    })
+    await memoryItemRepository.putMany([item])
+    const listBookmarks = async (id: string) => {
+      const items = await memoryItemRepository.listAllByOwnerId(id, { includeDeleted: true })
+      return items.map(row => ({
+        type: row.type,
+        payload: row.type === 'bookmark' ? { url: row.payload.url } : {},
+        ...(row.clues.note != null ? { clues: { note: row.clues.note } } : {}),
+        updatedAt: row.updatedAt,
+        ...(row.deletedAt != null ? { deletedAt: row.deletedAt } : {})
+      }))
+    }
+    const first = await backfillBookmarkNoteAnnotationsFromBookmarks({
+      ownerIds: [ownerId],
+      listBookmarks
+    })
+    expect(first.written).toBe(1)
+    const afterBackfill = await bookmarkNoteAnnotationRepository.getByUrlKey(ownerId, urlKey)
+    expect(afterBackfill?.backfillPendingPush).toBe(true)
+    expect(await bookmarkNoteAnnotationRepository.hasBackfillPendingPush(ownerId)).toBe(true)
+
+    const second = await backfillBookmarkNoteAnnotationsFromBookmarks({
+      ownerIds: [ownerId],
+      listBookmarks
+    })
+    expect(second.written).toBe(0)
+    expect(
+      (await bookmarkNoteAnnotationRepository.getByUrlKey(ownerId, urlKey))?.backfillPendingPush
+    ).toBe(true)
+
+    const edited = await bookmarkNoteAnnotationRepository.upsertAliveNote({
+      ownerId,
+      url,
+      note: 'edited-note',
+      updatedAt: newerIso
+    })
+    expect(edited.backfillPendingPush).toBeUndefined()
+    expect(Object.prototype.hasOwnProperty.call(edited, 'backfillPendingPush')).toBe(false)
+
+    const tomb = await bookmarkNoteAnnotationRepository.writeTombstone({
+      ownerId,
+      url,
+      updatedAt: nowIso
+    })
+    expect(tomb.backfillPendingPush).toBeUndefined()
+    expect(Object.prototype.hasOwnProperty.call(tomb, 'backfillPendingPush')).toBe(false)
+  })
+
+  it('remapOwnerId 后 backfillPendingPush 随行迁移', async () => {
+    const toOwnerId = '22222222-2222-4222-8222-222222222222'
+    const url = 'https://example.com/remap-flag'
+    const { urlKey } = normalizeBookmarkNoteUrlKey(url)
+    await bookmarkNoteAnnotationRepository.upsertAliveNote({
+      ownerId,
+      url,
+      note: 'migrate-me',
+      updatedAt: olderIso,
+      enforceClientMax: false,
+      backfillPendingPush: true
+    })
+    const remapped = await bookmarkNoteAnnotationRepository.remapOwnerId(ownerId, toOwnerId)
+    expect(remapped).toBe(1)
+    expect(await bookmarkNoteAnnotationRepository.getByUrlKey(ownerId, urlKey)).toBeNull()
+    const migrated = await bookmarkNoteAnnotationRepository.getByUrlKey(toOwnerId, urlKey)
+    expect(migrated?.backfillPendingPush).toBe(true)
+    expect(migrated?.note).toBe('migrate-me')
+  })
+
   it('P2-1：存活附注删书签后仍存活、不产墓碑', async () => {
     const url = 'https://example.com/survive-delete'
     const { urlKey } = normalizeBookmarkNoteUrlKey(url)

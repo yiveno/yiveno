@@ -48,7 +48,7 @@ export function countPendingPreference(input: {
 /**
  * 附注 pending：N。
  * - 无水位：仅存活
- * - 有水位：updatedAt 严格大于水位（含待推墓碑）
+ * - 有水位：updatedAt 严格大于水位（含待推墓碑），或存活行 backfillPendingPush===true（同一行只计一次）
  */
 export function countPendingBookmarkNotes(input: {
   rows: readonly BookmarkNoteAnnotation[]
@@ -58,5 +58,14 @@ export function countPendingBookmarkNotes(input: {
   if (assetLastPushedAt == null || assetLastPushedAt === '') {
     return rows.reduce((sum, row) => (isBookmarkNoteTombstone(row) ? sum : sum + 1), 0)
   }
-  return rows.reduce((sum, row) => (row.updatedAt > assetLastPushedAt ? sum + 1 : sum), 0)
+  return rows.reduce((sum, row) => {
+    if (row.updatedAt > assetLastPushedAt) {
+      return sum + 1
+    }
+    // 回填待推：仅存活计；墓碑带标记不计（靠水位严格大于）
+    if (!isBookmarkNoteTombstone(row) && row.backfillPendingPush === true) {
+      return sum + 1
+    }
+    return sum
+  }, 0)
 }

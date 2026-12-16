@@ -98,6 +98,12 @@ export class BookmarkNoteAnnotationRepository {
     return all.filter(row => row.updatedAt > since)
   }
 
+  /** 账号桶是否存在回填待推标记行（含墓碑；只读）。 */
+  async hasBackfillPendingPush(ownerId: string): Promise<boolean> {
+    const rows = await this.listByOwner(ownerId, { includeDeleted: true })
+    return rows.some(row => row.backfillPendingPush === true)
+  }
+
   /** 全表去重 ownerId（孤儿盘点；含墓碑）。 */
   async listDistinctOwnerIds(): Promise<string[]> {
     await this.ensureReady()
@@ -154,6 +160,10 @@ export class BookmarkNoteAnnotationRepository {
     createdAt?: string
     /** true = 强制 CLIENT_MAX（默认）；false = 允许存量长度至 ASSET_MAX */
     enforceClientMax?: boolean
+    /**
+     * 存量回填专用：写入本机待推标记。默认不带——普通编辑/新建构造新 record 天然清标记。
+     */
+    backfillPendingPush?: boolean
   }): Promise<BookmarkNoteAnnotation> {
     const trimmed = input.note.trim()
     if (!trimmed) {
@@ -186,7 +196,8 @@ export class BookmarkNoteAnnotationRepository {
       url: url || input.url.trim() || urlKey,
       note: trimmed,
       createdAt: existing?.createdAt ?? input.createdAt ?? input.updatedAt,
-      updatedAt: input.updatedAt
+      updatedAt: input.updatedAt,
+      ...(input.backfillPendingPush === true ? { backfillPendingPush: true } : {})
     })
     return this.put(record)
   }
@@ -382,6 +393,8 @@ export async function backfillBookmarkNoteAnnotationsFromBookmarks(input: {
     for (const [urlKey, candidate] of byKey) {
       const existing = await bookmarkNoteAnnotationRepository.getByUrlKey(ownerId, urlKey)
       // 仅首次回填：已有 annotation / 墓碑一律不覆盖（即使书签 updatedAt 较新）
+      // 亦不给既有行补 backfillPendingPush——既有行可能已同步；补标记会误触发全量 pull。
+      // 本修复上线前已落盘的无标记漏推行无法与已同步行区分；生产尚未部署批 C/D、无存量用户数据，不做追溯。
       if (existing != null) {
         skipped += 1
         continue
@@ -391,7 +404,8 @@ export async function backfillBookmarkNoteAnnotationsFromBookmarks(input: {
         url: candidate.url,
         note: candidate.note,
         updatedAt: candidate.updatedAt,
-        enforceClientMax: false
+        enforceClientMax: false,
+        backfillPendingPush: true
       })
       written += 1
     }

@@ -12,6 +12,7 @@ import {
   pushAssetsWithBookmarkNoteChunks
 } from '@/application/sync/bookmark-note-asset-sync'
 import { ensureBookmarkNoteAnnotationBackfill } from '@/application/memory/ensure-bookmark-note-annotation-backfill'
+import { BookmarkNoteAnnotationSchema } from '@/core/memory/bookmark-note-annotation'
 import { mergePreferenceTextParts } from '@/core/preferences/merge-preference-text'
 import {
   UserPreferenceRecordSchema,
@@ -26,6 +27,7 @@ import {
   pullRemoteSyncAssets,
   type UserPreferenceAssetPayload
 } from '@/infrastructure/messaging/memory-sync-api-client'
+import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
@@ -60,11 +62,40 @@ async function pushPreferenceAndPendingNotes(input: {
 }
 
 /**
+ * 水位推进成功后清账号桶全部 backfillPendingPush（单一收尾点）。
+ * 写失败只 log，不把已成功同步报成失败（下轮全量 pull 幂等重试）。
+ */
+async function clearBackfillPendingPushMarks(ownerId: string): Promise<void> {
+  try {
+    const rows = await bookmarkNoteAnnotationRepository.listByOwner(ownerId, {
+      includeDeleted: true
+    })
+    let cleared = 0
+    for (const row of rows) {
+      if (row.backfillPendingPush !== true) continue
+      const { backfillPendingPush: _drop, ...rest } = row
+      await bookmarkNoteAnnotationRepository.put(BookmarkNoteAnnotationSchema.parse(rest))
+      cleared += 1
+    }
+    if (cleared > 0) {
+      logger.info('MemorySync', '已清除回填待推标记', { ownerId, cleared })
+    }
+  } catch (error) {
+    logger.warn('MemorySync', '清除回填待推标记失败（下轮全量 pull 幂等重试）', {
+      ownerId,
+      error: error instanceof Error ? error.message : String(error)
+    })
+  }
+}
+
+/**
  * 推送剩余附注后按本轮观测最大值推进水位（单调不回退）。
- * 无观测（偏好/附注皆空）→ 不推水位、不清阻断态。
+ * 无观测（偏好/附注皆空）→ 不推水位、不清阻断态、不清待推标记
+ * （无观测时 merge 后不可能残留待推标记行：有标记则必有 updatedAt 观测或已进 toPush）。
  */
 async function finalizeAssetRound(input: {
   accessToken: string
+  ownerId: string
   noteMerge: NoteMergeState
   preferenceUpdatedAt: string | null
   isGenerationValid: PreferenceAssetGenerationGuard
@@ -95,7 +126,17 @@ async function finalizeAssetRound(input: {
     // 双空无观测：保持原水位与 blocked，禁止墙钟快进
     return null
   }
-  return advanceAssetWatermarks(observed, input.isGenerationValid, input.flowName, input.startedAt)
+  const watermarkResult = await advanceAssetWatermarks(
+    observed,
+    input.isGenerationValid,
+    input.flowName,
+    input.startedAt
+  )
+  // 仅水位推进成功（代际仍有效）后清标记；失败/代际失效/blocked 路径不经此
+  if (watermarkResult == null) {
+    await clearBackfillPendingPushMarks(input.ownerId)
+  }
+  return watermarkResult
 }
 
 /** 同步入口回填：账号桶 + localProfile 两桶（相同则去重）；返回本轮实际写入行数。 */
@@ -331,6 +372,7 @@ export async function alignPreferenceAssets(
     if (!hasLocal && !hasRemote) {
       const finalize = await finalizeAssetRound({
         accessToken: input.accessToken,
+        ownerId: input.ownerId,
         noteMerge,
         preferenceUpdatedAt: null,
         isGenerationValid: input.isGenerationValid,
@@ -368,6 +410,7 @@ export async function alignPreferenceAssets(
       }
       const watermarkDiscard = await finalizeAssetRound({
         accessToken: input.accessToken,
+        ownerId: input.ownerId,
         noteMerge,
         preferenceUpdatedAt: local!.updatedAt,
         isGenerationValid: input.isGenerationValid,
@@ -405,6 +448,7 @@ export async function alignPreferenceAssets(
       }
       const watermarkDiscard = await finalizeAssetRound({
         accessToken: input.accessToken,
+        ownerId: input.ownerId,
         noteMerge,
         preferenceUpdatedAt: remote!.updatedAt,
         isGenerationValid: input.isGenerationValid,
@@ -431,6 +475,7 @@ export async function alignPreferenceAssets(
         if (local!.updatedAt === remote!.updatedAt) {
           const watermarkDiscard = await finalizeAssetRound({
             accessToken: input.accessToken,
+            ownerId: input.ownerId,
             noteMerge,
             preferenceUpdatedAt: remote!.updatedAt,
             isGenerationValid: input.isGenerationValid,
@@ -480,6 +525,7 @@ export async function alignPreferenceAssets(
         const winnerUpdatedAt = localNewer ? local!.updatedAt : remote!.updatedAt
         const watermarkDiscard = await finalizeAssetRound({
           accessToken: input.accessToken,
+          ownerId: input.ownerId,
           noteMerge,
           preferenceUpdatedAt: winnerUpdatedAt,
           isGenerationValid: input.isGenerationValid,
@@ -566,6 +612,7 @@ export async function alignPreferenceAssets(
       }
       const watermarkDiscard = await finalizeAssetRound({
         accessToken: input.accessToken,
+        ownerId: input.ownerId,
         noteMerge,
         preferenceUpdatedAt: merged.updatedAt,
         isGenerationValid: input.isGenerationValid,
@@ -605,6 +652,7 @@ export async function alignPreferenceAssets(
         }
         const watermarkDiscard = await finalizeAssetRound({
           accessToken: input.accessToken,
+          ownerId: input.ownerId,
           noteMerge,
           preferenceUpdatedAt: local!.updatedAt,
           isGenerationValid: input.isGenerationValid,
@@ -637,6 +685,7 @@ export async function alignPreferenceAssets(
         }
         const watermarkDiscard = await finalizeAssetRound({
           accessToken: input.accessToken,
+          ownerId: input.ownerId,
           noteMerge,
           preferenceUpdatedAt: remote!.updatedAt,
           isGenerationValid: input.isGenerationValid,
@@ -654,6 +703,7 @@ export async function alignPreferenceAssets(
     {
       const finalize = await finalizeAssetRound({
         accessToken: input.accessToken,
+        ownerId: input.ownerId,
         noteMerge,
         preferenceUpdatedAt: null,
         isGenerationValid: input.isGenerationValid,
@@ -708,12 +758,22 @@ export async function runIncrementalPreferenceAssetSync(
       return alignPreferenceAssets(input)
     }
 
-    const since = syncPrefs.assetLastPulledAt ?? undefined
+    // 先回填再决策 pull：账号桶标记行须全量 pull + 完整 LWW，禁止增量 since 漏掉云端较新行后盲 upsert
+    await ensureAnnotationBackfill(input.ownerId)
+    const hasPendingBackfillPush = await bookmarkNoteAnnotationRepository.hasBackfillPendingPush(
+      input.ownerId
+    )
+
     let pulled: Awaited<ReturnType<typeof pullRemoteSyncAssets>>
     try {
-      pulled = await pullRemoteSyncAssets(input.accessToken, {
-        ...(since ? { since } : {})
-      })
+      if (hasPendingBackfillPush) {
+        pulled = await pullRemoteSyncAssets(input.accessToken)
+      } else {
+        const since = syncPrefs.assetLastPulledAt ?? undefined
+        pulled = await pullRemoteSyncAssets(input.accessToken, {
+          ...(since ? { since } : {})
+        })
+      }
     } catch (error) {
       flowFail('MemorySync', flowName, startedAt, error)
       return {
@@ -734,12 +794,10 @@ export async function runIncrementalPreferenceAssetSync(
       }
     }
 
-    // 本轮刚回填的旧附注 updatedAt 可能 ≤ 水位；written>0 时全量候选比对以免漏推
-    const backfill = await ensureAnnotationBackfill(input.ownerId)
     const noteMerge = await mergeRemoteBookmarkNotes({
       ownerId: input.ownerId,
       remoteNotes: pulled.bookmarkNotes,
-      localPushSince: backfill.written > 0 ? null : (syncPrefs.assetLastPushedAt ?? null),
+      localPushSince: hasPendingBackfillPush ? null : (syncPrefs.assetLastPushedAt ?? null),
       isGenerationValid: input.isGenerationValid
     })
 
@@ -749,6 +807,7 @@ export async function runIncrementalPreferenceAssetSync(
     if (local == null && remote == null) {
       const finalize = await finalizeAssetRound({
         accessToken: input.accessToken,
+        ownerId: input.ownerId,
         noteMerge,
         preferenceUpdatedAt: null,
         isGenerationValid: input.isGenerationValid,
@@ -776,6 +835,7 @@ export async function runIncrementalPreferenceAssetSync(
       await applyRemoteToLocal(input.ownerId, remote)
       const watermarkDiscard = await finalizeAssetRound({
         accessToken: input.accessToken,
+        ownerId: input.ownerId,
         noteMerge,
         preferenceUpdatedAt: remote.updatedAt,
         isGenerationValid: input.isGenerationValid,
@@ -812,6 +872,7 @@ export async function runIncrementalPreferenceAssetSync(
       }
       const watermarkDiscard = await finalizeAssetRound({
         accessToken: input.accessToken,
+        ownerId: input.ownerId,
         noteMerge,
         preferenceUpdatedAt: local.updatedAt,
         isGenerationValid: input.isGenerationValid,
@@ -852,6 +913,7 @@ export async function runIncrementalPreferenceAssetSync(
       }
       const watermarkDiscard = await finalizeAssetRound({
         accessToken: input.accessToken,
+        ownerId: input.ownerId,
         noteMerge,
         preferenceUpdatedAt: local!.updatedAt,
         isGenerationValid: input.isGenerationValid,
@@ -879,6 +941,7 @@ export async function runIncrementalPreferenceAssetSync(
       await applyRemoteToLocal(input.ownerId, remote!)
       const watermarkDiscard = await finalizeAssetRound({
         accessToken: input.accessToken,
+        ownerId: input.ownerId,
         noteMerge,
         preferenceUpdatedAt: remote!.updatedAt,
         isGenerationValid: input.isGenerationValid,
@@ -895,6 +958,7 @@ export async function runIncrementalPreferenceAssetSync(
     {
       const finalize = await finalizeAssetRound({
         accessToken: input.accessToken,
+        ownerId: input.ownerId,
         noteMerge,
         preferenceUpdatedAt: null,
         isGenerationValid: input.isGenerationValid,

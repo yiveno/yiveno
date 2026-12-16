@@ -26,16 +26,21 @@ function pref(updatedAt: string, deletedAt?: string): UserPreferenceRecord {
   }
 }
 
-function note(updatedAt: string, deletedAt?: string): BookmarkNoteAnnotation {
+function note(
+  updatedAt: string,
+  deletedAt?: string,
+  opts?: { backfillPendingPush?: boolean; urlKey?: string }
+): BookmarkNoteAnnotation {
   return {
     id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
     ownerId: OWNER,
-    urlKey: 'https://example.com/a',
-    url: 'https://example.com/a',
-    note: deletedAt ? '' : 'n',
+    urlKey: opts?.urlKey ?? 'https://example.com/a',
+    url: opts?.urlKey ?? 'https://example.com/a',
+    note: deletedAt ? null : 'n',
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt,
-    ...(deletedAt ? { deletedAt } : {})
+    ...(deletedAt ? { deletedAt } : {}),
+    ...(opts?.backfillPendingPush === true ? { backfillPendingPush: true } : {})
   }
 }
 
@@ -118,5 +123,46 @@ describe('countPendingBookmarkNotes', () => {
         assetLastPushedAt: wm
       })
     ).toBe(2)
+  })
+
+  it('有水位：backfillPendingPush 存活行即使 updatedAt≤水位也计；同行走水位不双计', () => {
+    const wm = '2026-06-01T00:00:00.000Z'
+    expect(
+      countPendingBookmarkNotes({
+        rows: [note('2026-03-01T00:00:00.000Z', undefined, { backfillPendingPush: true })],
+        assetLastPushedAt: wm
+      })
+    ).toBe(1)
+    expect(
+      countPendingBookmarkNotes({
+        rows: [
+          note('2026-07-01T00:00:00.000Z', undefined, {
+            backfillPendingPush: true,
+            urlKey: 'https://example.com/newer'
+          })
+        ],
+        assetLastPushedAt: wm
+      })
+    ).toBe(1)
+    expect(
+      countPendingBookmarkNotes({
+        rows: [note('2026-03-01T00:00:00.000Z')],
+        assetLastPushedAt: wm
+      })
+    ).toBe(0)
+  })
+
+  it('有水位：墓碑带标记不计（仅靠严格大于）', () => {
+    const wm = '2026-06-01T00:00:00.000Z'
+    expect(
+      countPendingBookmarkNotes({
+        rows: [
+          note('2026-03-01T00:00:00.000Z', '2026-03-01T00:00:00.000Z', {
+            backfillPendingPush: true
+          })
+        ],
+        assetLastPushedAt: wm
+      })
+    ).toBe(0)
   })
 })

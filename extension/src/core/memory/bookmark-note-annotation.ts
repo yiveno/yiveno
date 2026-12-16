@@ -36,7 +36,13 @@ export const BookmarkNoteAnnotationSchema = z
     note: z.string().max(BOOKMARK_NOTE_ASSET_NOTE_MAX).nullable(),
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
-    deletedAt: z.string().datetime().nullable().optional()
+    deletedAt: z.string().datetime().nullable().optional(),
+    /**
+     * 本机待推标记（I1/I3）：存量回填落盘后、尚未确认上云前为 true。
+     * 只影响 pending 计数与增量是否全量 pull；不进 wire、不参与 LWW/updatedAt 比较、不改用户文案。
+     * 旧行无此字段合法。
+     */
+    backfillPendingPush: z.boolean().optional()
   })
   .refine(
     row => {

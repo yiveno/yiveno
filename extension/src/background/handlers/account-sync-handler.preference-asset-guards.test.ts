@@ -141,6 +141,7 @@ vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => 
     getByUrlKey: vi.fn(async () => null),
     listUpdatedAfter: vi.fn(async () => []),
     listByOwner: vi.fn(async () => []),
+    hasBackfillPendingPush: vi.fn(async () => false),
     listDistinctOwnerIds: vi.fn(async () => []),
     put: vi.fn(async (r: unknown) => r),
     hardDeleteById: vi.fn(async () => undefined),

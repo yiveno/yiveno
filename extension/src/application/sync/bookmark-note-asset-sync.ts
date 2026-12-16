@@ -31,6 +31,7 @@ async function assertGenerationValid(
   }
 }
 
+/** 显式字段构造：绝不带出 backfillPendingPush（I3 wire 隔离）。 */
 export function annotationToAssetPayload(row: BookmarkNoteAnnotation): BookmarkNoteAssetPayload {
   return {
     ownerId: row.ownerId,
@@ -43,6 +44,7 @@ export function annotationToAssetPayload(row: BookmarkNoteAnnotation): BookmarkN
   }
 }
 
+/** remote 胜出落盘：不带 backfillPendingPush（退出待推）。 */
 export function assetPayloadToAnnotation(
   remote: BookmarkNoteAssetPayload,
   ownerId: string

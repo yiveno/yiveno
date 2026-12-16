@@ -17,7 +17,10 @@ const {
   mergeNotesMock,
   pushChunksMock,
   backfillMock,
-  listAllByOwnerIdMock
+  listAllByOwnerIdMock,
+  hasBackfillPendingPushMock,
+  noteListByOwnerMock,
+  notePutMock
 } = vi.hoisted(() => ({
   getPrivacyPrefsMock: vi.fn(),
   getSyncPrefsMock: vi.fn(),
@@ -31,7 +34,10 @@ const {
   mergeNotesMock: vi.fn(),
   pushChunksMock: vi.fn(),
   backfillMock: vi.fn(),
-  listAllByOwnerIdMock: vi.fn()
+  listAllByOwnerIdMock: vi.fn(),
+  hasBackfillPendingPushMock: vi.fn(),
+  noteListByOwnerMock: vi.fn(),
+  notePutMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
@@ -78,7 +84,11 @@ vi.mock('@/application/sync/bookmark-note-asset-sync', () => ({
 
 vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => ({
   backfillBookmarkNoteAnnotationsFromBookmarks: (...args: unknown[]) => backfillMock(...args),
-  bookmarkNoteAnnotationRepository: {}
+  bookmarkNoteAnnotationRepository: {
+    hasBackfillPendingPush: (...args: unknown[]) => hasBackfillPendingPushMock(...args),
+    listByOwner: (...args: unknown[]) => noteListByOwnerMock(...args),
+    put: (...args: unknown[]) => notePutMock(...args)
+  }
 }))
 
 vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
@@ -175,6 +185,9 @@ describe('preference-asset-sync', () => {
     )
     backfillMock.mockResolvedValue({ written: 0, skipped: 0 })
     listAllByOwnerIdMock.mockResolvedValue([])
+    hasBackfillPendingPushMock.mockResolvedValue(false)
+    noteListByOwnerMock.mockResolvedValue([])
+    notePutMock.mockImplementation(async (r: unknown) => r)
   })
 
   it('未 ack → 零 pull/push', async () => {
@@ -605,7 +618,7 @@ describe('preference-asset-sync', () => {
     expect(pullMock).toHaveBeenCalledWith(TOKEN)
   })
 
-  it('增量回填 written>0：localPushSince 置 null，旧附注入本轮 push', async () => {
+  it('增量：账号桶有 backfillPendingPush → 全量 pull、localPushSince=null、成功后清标记', async () => {
     const pushedAt = '2026-06-01T00:00:00.000Z'
     const staleUrlKey = 'https://example.com/stale-backfill'
     const noteRow = {
@@ -615,8 +628,8 @@ describe('preference-asset-sync', () => {
       url: staleUrlKey,
       note: 'legacy',
       createdAt: '2026-01-01T00:00:00.000Z',
-      // 早于水位：若仍用 pushedAt 作 since 会被 listUpdatedAfter 跳过
-      updatedAt: '2026-03-01T00:00:00.000Z'
+      updatedAt: '2026-03-01T00:00:00.000Z',
+      backfillPendingPush: true as const
     }
     getSyncPrefsMock.mockResolvedValue({
       enabled: true,
@@ -625,7 +638,10 @@ describe('preference-asset-sync', () => {
     })
     getForSyncMock.mockResolvedValue(null)
     pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [] })
-    backfillMock.mockResolvedValue({ written: 1, skipped: 0 })
+    // 导出先行：本轮回填 written=0，靠持久标记驱动全量
+    backfillMock.mockResolvedValue({ written: 0, skipped: 1 })
+    hasBackfillPendingPushMock.mockResolvedValue(true)
+    noteListByOwnerMock.mockResolvedValue([noteRow])
     mergeNotesMock.mockResolvedValue({
       appliedRemote: 0,
       toPush: [noteRow],
@@ -637,6 +653,7 @@ describe('preference-asset-sync', () => {
       isGenerationValid: alwaysValid
     })
     expect(r.ok).toBe(true)
+    expect(pullMock).toHaveBeenCalledWith(TOKEN)
     expect(mergeNotesMock).toHaveBeenCalledWith(expect.objectContaining({ localPushSince: null }))
     expect(pushMock).toHaveBeenCalledWith(
       TOKEN,
@@ -644,6 +661,157 @@ describe('preference-asset-sync', () => {
         bookmarkNotes: expect.arrayContaining([expect.objectContaining({ urlKey: staleUrlKey })])
       })
     )
+    expect(notePutMock).toHaveBeenCalledWith(
+      expect.not.objectContaining({ backfillPendingPush: true })
+    )
+    const cleared = notePutMock.mock.calls[0]![0] as Record<string, unknown>
+    expect(cleared.backfillPendingPush).toBeUndefined()
+  })
+
+  it('增量：标记行 push 失败 → ASSET_PUSH_FAILED、标记保留；重试全量 pull 成功后清标记', async () => {
+    const pushedAt = '2026-06-01T00:00:00.000Z'
+    const noteRow = {
+      id: 'note-fail-push',
+      ownerId: OWNER,
+      urlKey: 'https://example.com/fail',
+      url: 'https://example.com/fail',
+      note: 'legacy',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-03-01T00:00:00.000Z',
+      backfillPendingPush: true as const
+    }
+    getSyncPrefsMock.mockResolvedValue({
+      enabled: true,
+      assetLastPulledAt: pushedAt,
+      assetLastPushedAt: pushedAt
+    })
+    getForSyncMock.mockResolvedValue(null)
+    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [] })
+    hasBackfillPendingPushMock.mockResolvedValue(true)
+    noteListByOwnerMock.mockResolvedValue([noteRow])
+    mergeNotesMock.mockResolvedValue({
+      appliedRemote: 0,
+      toPush: [noteRow],
+      maxUpdatedAt: noteRow.updatedAt
+    })
+    pushChunksMock.mockRejectedValueOnce(new Error('push down'))
+    const fail = await runIncrementalPreferenceAssetSync({
+      accessToken: TOKEN,
+      ownerId: OWNER,
+      isGenerationValid: alwaysValid
+    })
+    expect(fail).toMatchObject({ ok: false, errorCode: 'ASSET_PUSH_FAILED' })
+    expect(notePutMock).not.toHaveBeenCalled()
+    // pending 证据（count 层）：标记行 updatedAt≤水位仍计 1
+    const { countPendingBookmarkNotes } = await import('@/application/sync/count-asset-pending')
+    expect(
+      countPendingBookmarkNotes({
+        rows: [noteRow],
+        assetLastPushedAt: pushedAt
+      })
+    ).toBeGreaterThanOrEqual(1)
+
+    // 重试成功
+    pushChunksMock.mockImplementation(
+      async (input: { accessToken: string; preference?: unknown; bookmarkNotes: unknown[] }) => {
+        if (input.preference || input.bookmarkNotes.length > 0) {
+          await pushMock(input.accessToken, {
+            ...(input.preference ? { preference: input.preference } : {}),
+            ...(input.bookmarkNotes.length > 0 ? { bookmarkNotes: input.bookmarkNotes } : {})
+          })
+        }
+      }
+    )
+    mergeNotesMock.mockResolvedValue({
+      appliedRemote: 0,
+      toPush: [noteRow],
+      maxUpdatedAt: noteRow.updatedAt
+    })
+    const ok = await runIncrementalPreferenceAssetSync({
+      accessToken: TOKEN,
+      ownerId: OWNER,
+      isGenerationValid: alwaysValid
+    })
+    expect(ok.ok).toBe(true)
+    expect(pullMock).toHaveBeenCalledWith(TOKEN)
+    expect(notePutMock).toHaveBeenCalled()
+  })
+
+  it('增量：仅 localProfile 回填 written>0、账号桶无标记 → 仍带 since、localPushSince=水位', async () => {
+    const pushedAt = '2026-06-01T00:00:00.000Z'
+    getSyncPrefsMock.mockResolvedValue({
+      enabled: true,
+      assetLastPulledAt: pushedAt,
+      assetLastPushedAt: pushedAt
+    })
+    getForSyncMock.mockResolvedValue(null)
+    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [] })
+    backfillMock.mockResolvedValue({ written: 1, skipped: 0 })
+    hasBackfillPendingPushMock.mockResolvedValue(false)
+    mergeNotesMock.mockResolvedValue({
+      appliedRemote: 0,
+      toPush: [],
+      maxUpdatedAt: null
+    })
+    const r = await runIncrementalPreferenceAssetSync({
+      accessToken: TOKEN,
+      ownerId: OWNER,
+      isGenerationValid: alwaysValid
+    })
+    expect(r.ok).toBe(true)
+    expect(pullMock).toHaveBeenCalledWith(TOKEN, { since: pushedAt })
+    expect(mergeNotesMock).toHaveBeenCalledWith(
+      expect.objectContaining({ localPushSince: pushedAt })
+    )
+  })
+
+  it('align 成功清标记；偏好超限 blocked 时标记保留', async () => {
+    const flagged = {
+      id: 'note-align-flag',
+      ownerId: OWNER,
+      urlKey: 'https://example.com/align-flag',
+      url: 'https://example.com/align-flag',
+      note: 'n',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-03-01T00:00:00.000Z',
+      backfillPendingPush: true as const
+    }
+    getForSyncMock.mockResolvedValue(null)
+    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [] })
+    noteListByOwnerMock.mockResolvedValue([flagged])
+    mergeNotesMock.mockResolvedValue({
+      appliedRemote: 0,
+      toPush: [flagged],
+      maxUpdatedAt: flagged.updatedAt
+    })
+    const ok = await alignPreferenceAssets({
+      accessToken: TOKEN,
+      ownerId: OWNER,
+      isGenerationValid: alwaysValid
+    })
+    expect(ok.ok).toBe(true)
+    expect(notePutMock).toHaveBeenCalled()
+    notePutMock.mockClear()
+
+    // blocked：异文超限不 finalize → 不清标记
+    getForSyncMock.mockResolvedValue(localAlive('a'.repeat(USER_PREFERENCE_TEXT_MAX - 5)))
+    pullMock.mockResolvedValue({
+      preference: remoteAlive('b'.repeat(20)),
+      bookmarkNotes: []
+    })
+    mergeNotesMock.mockResolvedValue({
+      appliedRemote: 0,
+      toPush: [flagged],
+      maxUpdatedAt: flagged.updatedAt
+    })
+    noteListByOwnerMock.mockResolvedValue([flagged])
+    const blocked = await alignPreferenceAssets({
+      accessToken: TOKEN,
+      ownerId: OWNER,
+      isGenerationValid: alwaysValid
+    })
+    expect(blocked).toEqual({ ok: false, errorCode: 'ASSET_MERGE_BLOCKED' })
+    expect(notePutMock).not.toHaveBeenCalled()
   })
 
   it('P1-4：水位不回退；双空不快进；push since 用 pushed', async () => {
