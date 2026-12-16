@@ -19,7 +19,10 @@ import {
   PortraitTombstoneRecordSchema
 } from '@/core/portrait/portrait-tombstone'
 import { extractPortraitDenialEvidence } from '@/core/portrait/portrait-user-write-contradiction'
-import { UserPreferenceRecordSchema } from '@/core/preferences/user-preference'
+import {
+  UserPreferenceRecordSchema,
+  type UserPreferenceRecord
+} from '@/core/preferences/user-preference'
 import { restorePortraitFactsOnImport } from '@/application/portrait/restore-portrait-facts-on-import'
 import { ensureCanonicalUserPreference } from '@/application/preferences/ensure-canonical-user-preference'
 import { syncPortraitContestedFromPreferenceDenials } from '@/application/preferences/sync-portrait-denial-contested'
@@ -47,6 +50,27 @@ import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-r
 
 /** 再导出：既有单测 / 调用方仍可从本模块导入。 */
 export { parsePropositionIndexFromNoteId, splitNoteHitKey }
+
+/**
+ * Backup 偏好行：Zod 通过且非墓碑才可进入导入候选（owner 覆写为当前桶）。
+ * newer-wins 仍由 {@link importLocalMemoryBackup} 查本机后决定。
+ */
+export function parseAlivePreferenceForImport(
+  raw: unknown,
+  ownerId: string
+): UserPreferenceRecord | null {
+  const withOwner =
+    typeof raw === 'object' && raw != null ? { ...(raw as Record<string, unknown>), ownerId } : raw
+  const prefParsed = UserPreferenceRecordSchema.safeParse(withOwner)
+  if (!prefParsed.success) {
+    return null
+  }
+  // 导入不得复活墓碑（导出亦不带墓碑；防御脏备份）
+  if (prefParsed.data.deletedAt != null) {
+    return null
+  }
+  return prefParsed.data
+}
 
 export class LocalMemoryImportError extends Error {
   readonly errorCode: LocalMemoryImportErrorCode
@@ -227,23 +251,15 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
     if (parsed.preferences.length > 0) {
       const prefsToPut = []
       for (const raw of parsed.preferences) {
-        const withOwner =
-          typeof raw === 'object' && raw != null
-            ? { ...(raw as Record<string, unknown>), ownerId: currentOwnerId }
-            : raw
-        const prefParsed = UserPreferenceRecordSchema.safeParse(withOwner)
-        if (!prefParsed.success) {
+        const pref = parseAlivePreferenceForImport(raw, currentOwnerId)
+        if (pref == null) {
           continue
         }
-        // 导入不得复活墓碑（导出亦不带墓碑；防御脏备份）
-        if (prefParsed.data.deletedAt != null) {
+        const local = await userPreferencesRepository.getById(pref.id)
+        if (local != null && local.updatedAt > pref.updatedAt) {
           continue
         }
-        const local = await userPreferencesRepository.getById(prefParsed.data.id)
-        if (local != null && local.updatedAt > prefParsed.data.updatedAt) {
-          continue
-        }
-        prefsToPut.push(prefParsed.data)
+        prefsToPut.push(pref)
       }
       if (prefsToPut.length > 0) {
         await userPreferencesRepository.putMany(prefsToPut)

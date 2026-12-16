@@ -77,7 +77,10 @@ import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service
 import { hasAckedCurrentPrivacyNotice } from '@/core/identity/privacy-prefs'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
-import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
+import {
+  UserPreferenceLimitError,
+  userPreferencesRepository
+} from '@/infrastructure/indexeddb/user-preferences-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 import {
@@ -1328,17 +1331,65 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
       await patchSyncPrefs({ enabled: true })
     }
 
-    // 摘录对齐之后：亲写偏好 asset 四象限（失败不回滚摘录/开关；超限阻断仅记状态）
-    const assetToken = await requireAccessToken()
-    if (assetToken) {
-      const assetAlign = await alignPreferenceAssets({
-        accessToken: assetToken.accessToken,
-        ownerId: binding.accountId
-      })
-      if (!assetAlign.ok) {
-        logger.warn('MemorySync', 'SET_SYNC_ENABLED 后 asset 对齐未完成（摘录已提交）', {
-          errorCode: assetAlign.errorCode,
-          error: assetAlign.error ?? null
+    // 摘录对齐之后、asset 首对齐之前：统一 remap localProfile（含双边皆空仅有偏好）
+    // 超限走 ASSET_MERGE_BLOCKED 语义，不抛错拖垮摘录
+    let assetAlignAttempted = false
+    if (!(await shouldDiscardStaleMemorySyncWrite('set_enabled_asset_remap', generation))) {
+      const profileForAsset = await getOrCreateLocalProfile()
+      try {
+        await remapLocalProfileToAccountIfNoPendingExcerpts(
+          profileForAsset.localProfileId,
+          binding.accountId
+        )
+      } catch (remapError) {
+        if (remapError instanceof UserPreferenceLimitError) {
+          if (
+            !(await shouldDiscardStaleMemorySyncWrite('set_enabled_asset_remap_limit', generation))
+          ) {
+            await patchSyncPrefs({ assetPreferenceMergeBlocked: true })
+          }
+          logger.warn('MemorySync', 'SET_SYNC_ENABLED remap 偏好并集超限，阻断 asset', {
+            errorCode: 'ASSET_MERGE_BLOCKED'
+          })
+        } else {
+          throw remapError
+        }
+      }
+    }
+
+    // 亲写偏好 asset 四象限（失败不回滚摘录/开关；超限阻断仅记状态）
+    // 重新取 token 后须 token.userId === binding.accountId，且代际仍有效
+    const assetGeneration = generation!
+    if (!(await shouldDiscardStaleMemorySyncWrite('set_enabled_asset_token', assetGeneration))) {
+      const assetToken = await requireAccessToken()
+      if (
+        assetToken &&
+        assetToken.userId === binding.accountId &&
+        (await isMemorySyncGenerationValid(
+          assetGeneration.accountIdAtStart,
+          assetGeneration.epochAtStart
+        ))
+      ) {
+        assetAlignAttempted = true
+        const assetAlign = await alignPreferenceAssets({
+          accessToken: assetToken.accessToken,
+          ownerId: binding.accountId,
+          isGenerationValid: () =>
+            isMemorySyncGenerationValid(
+              assetGeneration.accountIdAtStart,
+              assetGeneration.epochAtStart
+            )
+        })
+        if (!assetAlign.ok) {
+          logger.warn('MemorySync', 'SET_SYNC_ENABLED 后 asset 对齐未完成（摘录已提交）', {
+            errorCode: assetAlign.errorCode,
+            error: assetAlign.error ?? null
+          })
+        }
+      } else if (assetToken && assetToken.userId !== binding.accountId) {
+        logger.info('MemorySync', 'SET_SYNC_ENABLED asset 段 token/账号不一致，中止 asset', {
+          tokenUserId: assetToken.userId,
+          bindingAccountId: binding.accountId
         })
       }
     }
@@ -1350,8 +1401,10 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
     await ensureMemoryCloudSyncAlarm(true)
     alignmentCommitted = true
 
-    // 紧跟增量（无锁）；runtime 由包装层收口
-    const incremental = await handleIncrementalMemorySyncUnlocked()
+    // 紧跟增量（无锁）；本轮已跑过 asset 对齐则跳过同秒重复拉推
+    const incremental = await handleIncrementalMemorySyncUnlocked({
+      skipPreferenceAssetSync: assetAlignAttempted
+    })
     if (!incremental.ok) {
       flowOk('MemorySync', 'SET_SYNC_ENABLED', startedAt, {
         enabled: true,
@@ -1617,7 +1670,10 @@ export function handleIncrementalMemorySync(): Promise<RunIncrementalMemorySyncR
  * 增量无锁包装：读 binding 前先捕获代际；写 running 前复检代际有效；
  * 落盘 runtime/水位前复查代际与绑定未变。
  */
-async function handleIncrementalMemorySyncUnlocked(): Promise<RunIncrementalMemorySyncResponse> {
+async function handleIncrementalMemorySyncUnlocked(options?: {
+  /** SET_SYNC_ENABLED 本轮已跑过 asset 对齐时跳过，避免同秒重复拉推 */
+  skipPreferenceAssetSync?: boolean
+}): Promise<RunIncrementalMemorySyncResponse> {
   const epochAtStart = memorySyncEnableEpoch
   const bindingAtStart = await getAccountBinding()
   if (!bindingAtStart) {
@@ -1656,7 +1712,8 @@ async function handleIncrementalMemorySyncUnlocked(): Promise<RunIncrementalMemo
   try {
     const result = await runIncrementalMemorySync({
       accountIdAtStart,
-      epochAtStart
+      epochAtStart,
+      skipPreferenceAssetSync: options?.skipPreferenceAssetSync === true
     })
     if (!(await isMemorySyncGenerationValid(accountIdAtStart, epochAtStart))) {
       logger.info('MemorySync', '增量代际/绑定已失效，丢弃 runtime 回写', {
@@ -1709,6 +1766,7 @@ async function handleIncrementalMemorySyncUnlocked(): Promise<RunIncrementalMemo
 async function runIncrementalMemorySync(generation: {
   accountIdAtStart: string
   epochAtStart: number
+  skipPreferenceAssetSync?: boolean
 }): Promise<RunIncrementalMemorySyncResponse> {
   const startedAt = flowStart('MemorySync', 'INCREMENTAL_SYNC')
   try {
@@ -1871,14 +1929,34 @@ async function runIncrementalMemorySync(generation: {
     })
 
     // 摘录增量成功后串行跑偏好 asset；失败不拖垮摘录结果（状态分开记）
-    const assetResult = await runIncrementalPreferenceAssetSync({
-      accessToken: token.accessToken,
-      ownerId: binding.accountId
-    })
-    if (!assetResult.ok) {
-      logger.warn('MemorySync', '增量 asset 未完成（摘录增量已成功）', {
-        errorCode: assetResult.errorCode,
-        error: assetResult.error ?? null
+    let assetOk = true
+    let assetSkipped = false
+    if (generation.skipPreferenceAssetSync === true) {
+      assetSkipped = true
+      logger.info('MemorySync', '本轮已做过 asset 对齐，跳过增量 asset')
+    } else if (
+      token.userId === binding.accountId &&
+      (await isMemorySyncGenerationValid(generation.accountIdAtStart, generation.epochAtStart))
+    ) {
+      const assetResult = await runIncrementalPreferenceAssetSync({
+        accessToken: token.accessToken,
+        ownerId: binding.accountId,
+        isGenerationValid: () =>
+          isMemorySyncGenerationValid(generation.accountIdAtStart, generation.epochAtStart)
+      })
+      assetOk = assetResult.ok
+      assetSkipped = assetResult.ok ? (assetResult.skipped ?? false) : false
+      if (!assetResult.ok) {
+        logger.warn('MemorySync', '增量 asset 未完成（摘录增量已成功）', {
+          errorCode: assetResult.errorCode,
+          error: assetResult.error ?? null
+        })
+      }
+    } else if (token.userId !== binding.accountId) {
+      assetSkipped = true
+      logger.info('MemorySync', '增量 asset 段 token/账号不一致，跳过', {
+        tokenUserId: token.userId,
+        bindingAccountId: binding.accountId
       })
     }
 
@@ -1891,8 +1969,8 @@ async function runIncrementalMemorySync(generation: {
       since: since ?? null,
       lastPulledAt: nextPulledAt,
       lastPushedAt: nextPushedAt,
-      assetOk: assetResult.ok,
-      assetSkipped: assetResult.ok ? (assetResult.skipped ?? false) : false
+      assetOk,
+      assetSkipped
     })
 
     return {

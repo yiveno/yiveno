@@ -1,6 +1,7 @@
 /**
  * 亲写偏好 asset 通道：对齐四象限 + 日常增量 LWW（ADR-033 批 B）。
  * 与摘录同队列串行；失败不关同步总开关、不回滚摘录；本批 push 只带 preference。
+ * 写 IDB / push / 水位前须经 isGenerationValid（换号/退出后旧在途结果一律丢弃）。
  */
 
 import { mergePreferenceTextParts } from '@/core/preferences/merge-preference-text'
@@ -31,8 +32,12 @@ export type PreferenceAssetSyncResult =
         | 'ASSET_PUSH_FAILED' // push 失败
         | 'ASSET_MERGE_BLOCKED' // 并集超 20000
         | 'ASSET_APPLY_FAILED' // 本机写失败
+        | 'ASSET_GENERATION_INVALIDATED' // 换号/退出后代际失效，丢弃在途写
       error?: string
     }
+
+/** 代际仍有效才允许写 IDB / push / 水位；由 account-sync-handler 绑定既有 generation。 */
+export type PreferenceAssetGenerationGuard = () => Promise<boolean>
 
 function capWatermark(iso: string, wallClock: string): string {
   return iso > wallClock ? wallClock : iso
@@ -72,7 +77,41 @@ export async function hasAssetPrivacyAck(): Promise<boolean> {
   return hasAckedCurrentPrivacyNotice(prefs)
 }
 
-async function advanceAssetWatermarks(updatedAt: string): Promise<void> {
+function generationDiscarded(): PreferenceAssetSyncResult {
+  return {
+    ok: false,
+    errorCode: 'ASSET_GENERATION_INVALIDATED',
+    error: 'generation_invalidated'
+  }
+}
+
+/** 写前复检：失效则诚实返回，不推进水位、不写阻断态。 */
+async function discardIfGenerationInvalid(
+  isGenerationValid: PreferenceAssetGenerationGuard,
+  flowName: string,
+  startedAt: number
+): Promise<PreferenceAssetSyncResult | null> {
+  if (await isGenerationValid()) {
+    return null
+  }
+  logger.info('MemorySync', '偏好 asset 代际/绑定已失效，丢弃在途写', { flow: flowName })
+  flowOk('MemorySync', flowName, startedAt, {
+    skipped: true,
+    reason: 'generation_invalidated'
+  })
+  return generationDiscarded()
+}
+
+async function advanceAssetWatermarks(
+  updatedAt: string,
+  isGenerationValid: PreferenceAssetGenerationGuard,
+  flowName: string,
+  startedAt: number
+): Promise<PreferenceAssetSyncResult | null> {
+  const discarded = await discardIfGenerationInvalid(isGenerationValid, flowName, startedAt)
+  if (discarded) {
+    return discarded
+  }
   const wall = new Date().toISOString()
   const capped = capWatermark(updatedAt, wall)
   await patchSyncPrefs({
@@ -80,10 +119,20 @@ async function advanceAssetWatermarks(updatedAt: string): Promise<void> {
     assetLastPushedAt: capped,
     assetPreferenceMergeBlocked: false
   })
+  return null
 }
 
-async function markMergeBlocked(): Promise<void> {
+async function markMergeBlocked(
+  isGenerationValid: PreferenceAssetGenerationGuard,
+  flowName: string,
+  startedAt: number
+): Promise<PreferenceAssetSyncResult | null> {
+  const discarded = await discardIfGenerationInvalid(isGenerationValid, flowName, startedAt)
+  if (discarded) {
+    return discarded
+  }
   await patchSyncPrefs({ assetPreferenceMergeBlocked: true })
+  return null
 }
 
 async function applyRemoteToLocal(
@@ -99,17 +148,24 @@ async function applyRemoteToLocal(
   await userPreferencesRepository.put(fromAssetPayload({ ...remote, ownerId }))
 }
 
+export type PreferenceAssetSyncInput = {
+  accessToken: string
+  ownerId: string
+  /** 每次网络 await 之后、任何写之前强制复检 */
+  isGenerationValid: PreferenceAssetGenerationGuard
+}
+
 /**
  * 首次对齐（四象限）。触发：SET_SYNC_ENABLED 摘录对齐之后；或增量时 asset 水位皆空。
  */
-export async function alignPreferenceAssets(input: {
-  accessToken: string
-  ownerId: string
-}): Promise<PreferenceAssetSyncResult> {
+export async function alignPreferenceAssets(
+  input: PreferenceAssetSyncInput
+): Promise<PreferenceAssetSyncResult> {
   const startedAt = flowStart('MemorySync', 'alignPreferenceAssets', { ownerId: input.ownerId })
+  const flowName = 'alignPreferenceAssets'
   try {
     if (!(await hasAssetPrivacyAck())) {
-      flowOk('MemorySync', 'alignPreferenceAssets', startedAt, {
+      flowOk('MemorySync', flowName, startedAt, {
         skipped: true,
         reason: 'privacy_not_acked'
       })
@@ -120,11 +176,22 @@ export async function alignPreferenceAssets(input: {
     try {
       pulled = await pullRemoteSyncAssets(input.accessToken)
     } catch (error) {
-      flowFail('MemorySync', 'alignPreferenceAssets', startedAt, error)
+      flowFail('MemorySync', flowName, startedAt, error)
       return {
         ok: false,
         errorCode: 'ASSET_PULL_FAILED',
         ...(error instanceof Error ? { error: error.message } : {})
+      }
+    }
+
+    {
+      const discarded = await discardIfGenerationInvalid(
+        input.isGenerationValid,
+        flowName,
+        startedAt
+      )
+      if (discarded) {
+        return discarded
       }
     }
 
@@ -141,48 +208,92 @@ export async function alignPreferenceAssets(input: {
 
     // 无 × 无 → 只置水位基线
     if (!hasLocal && !hasRemote) {
+      const discarded = await discardIfGenerationInvalid(
+        input.isGenerationValid,
+        flowName,
+        startedAt
+      )
+      if (discarded) {
+        return discarded
+      }
       await patchSyncPrefs({
         assetLastPulledAt: wall,
         assetLastPushedAt: wall,
         assetPreferenceMergeBlocked: false
       })
-      flowOk('MemorySync', 'alignPreferenceAssets', startedAt, { quadrant: 'empty_empty' })
+      flowOk('MemorySync', flowName, startedAt, { quadrant: 'empty_empty' })
       return { ok: true }
     }
 
     // 有 × 无 → push 本机（含墓碑）
     if (hasLocal && !hasRemote) {
+      {
+        const discarded = await discardIfGenerationInvalid(
+          input.isGenerationValid,
+          flowName,
+          startedAt
+        )
+        if (discarded) {
+          return discarded
+        }
+      }
       try {
         await pushRemoteSyncAssets(input.accessToken, {
           preference: toAssetPayload(local!)
         })
       } catch (error) {
-        flowFail('MemorySync', 'alignPreferenceAssets', startedAt, error)
+        flowFail('MemorySync', flowName, startedAt, error)
         return {
           ok: false,
           errorCode: 'ASSET_PUSH_FAILED',
           ...(error instanceof Error ? { error: error.message } : {})
         }
       }
-      await advanceAssetWatermarks(local!.updatedAt)
-      flowOk('MemorySync', 'alignPreferenceAssets', startedAt, { quadrant: 'local_only' })
+      const watermarkDiscard = await advanceAssetWatermarks(
+        local!.updatedAt,
+        input.isGenerationValid,
+        flowName,
+        startedAt
+      )
+      if (watermarkDiscard) {
+        return watermarkDiscard
+      }
+      flowOk('MemorySync', flowName, startedAt, { quadrant: 'local_only' })
       return { ok: true }
     }
 
     // 无 × 有 → pull 写本机
     if (!hasLocal && hasRemote) {
+      {
+        const discarded = await discardIfGenerationInvalid(
+          input.isGenerationValid,
+          flowName,
+          startedAt
+        )
+        if (discarded) {
+          return discarded
+        }
+      }
       try {
         await applyRemoteToLocal(input.ownerId, remote!)
       } catch (error) {
-        flowFail('MemorySync', 'alignPreferenceAssets', startedAt, error)
+        flowFail('MemorySync', flowName, startedAt, error)
         return {
           ok: false,
           errorCode: 'ASSET_APPLY_FAILED',
           ...(error instanceof Error ? { error: error.message } : {})
         }
       }
-      await advanceAssetWatermarks(remote!.updatedAt)
-      flowOk('MemorySync', 'alignPreferenceAssets', startedAt, { quadrant: 'remote_only' })
+      const watermarkDiscard = await advanceAssetWatermarks(
+        remote!.updatedAt,
+        input.isGenerationValid,
+        flowName,
+        startedAt
+      )
+      if (watermarkDiscard) {
+        return watermarkDiscard
+      }
+      flowOk('MemorySync', flowName, startedAt, { quadrant: 'remote_only' })
       return { ok: true }
     }
 
@@ -194,18 +305,50 @@ export async function alignPreferenceAssets(input: {
       const localText = local!.text.trim()
       const remoteText = (remote!.text ?? '').trim()
       if (localText === remoteText) {
-        // 同文：取较新 updatedAt 收敛
-        const localNewer = local!.updatedAt >= remote!.updatedAt
-        const winner = localNewer ? local! : fromAssetPayload(remote!)
+        // 同文：严格大于才 local 胜；相等 → remote 胜；同文且相等可直接推进水位免无意义 push
+        const localNewer = local!.updatedAt > remote!.updatedAt
+        if (local!.updatedAt === remote!.updatedAt) {
+          const watermarkDiscard = await advanceAssetWatermarks(
+            remote!.updatedAt,
+            input.isGenerationValid,
+            flowName,
+            startedAt
+          )
+          if (watermarkDiscard) {
+            return watermarkDiscard
+          }
+          flowOk('MemorySync', flowName, startedAt, { quadrant: 'same_text_equal' })
+          return { ok: true }
+        }
         if (!localNewer) {
+          {
+            const discarded = await discardIfGenerationInvalid(
+              input.isGenerationValid,
+              flowName,
+              startedAt
+            )
+            if (discarded) {
+              return discarded
+            }
+          }
           await applyRemoteToLocal(input.ownerId, remote!)
         } else {
+          {
+            const discarded = await discardIfGenerationInvalid(
+              input.isGenerationValid,
+              flowName,
+              startedAt
+            )
+            if (discarded) {
+              return discarded
+            }
+          }
           try {
             await pushRemoteSyncAssets(input.accessToken, {
               preference: toAssetPayload(local!)
             })
           } catch (error) {
-            flowFail('MemorySync', 'alignPreferenceAssets', startedAt, error)
+            flowFail('MemorySync', flowName, startedAt, error)
             return {
               ok: false,
               errorCode: 'ASSET_PUSH_FAILED',
@@ -213,21 +356,33 @@ export async function alignPreferenceAssets(input: {
             }
           }
         }
-        await advanceAssetWatermarks(winner.updatedAt)
-        flowOk('MemorySync', 'alignPreferenceAssets', startedAt, { quadrant: 'same_text' })
+        const winnerUpdatedAt = localNewer ? local!.updatedAt : remote!.updatedAt
+        const watermarkDiscard = await advanceAssetWatermarks(
+          winnerUpdatedAt,
+          input.isGenerationValid,
+          flowName,
+          startedAt
+        )
+        if (watermarkDiscard) {
+          return watermarkDiscard
+        }
+        flowOk('MemorySync', flowName, startedAt, { quadrant: 'same_text' })
         return { ok: true }
       }
 
-      // 异文并集合并
+      // 异文并集合并：先 push 成功再落盘本机（避免 push 失败已改本机 updatedAt）
       let mergedText: string
       try {
         mergedText = mergePreferenceTextParts([local!.text, remote!.text ?? ''])
       } catch {
-        await markMergeBlocked()
+        const blockDiscard = await markMergeBlocked(input.isGenerationValid, flowName, startedAt)
+        if (blockDiscard) {
+          return blockDiscard
+        }
         logger.warn('MemorySync', '偏好对齐并集超限，阻断 asset 水位', {
           ownerId: input.ownerId
         })
-        flowOk('MemorySync', 'alignPreferenceAssets', startedAt, {
+        flowOk('MemorySync', flowName, startedAt, {
           ok: false,
           errorCode: 'ASSET_MERGE_BLOCKED'
         })
@@ -247,8 +402,39 @@ export async function alignPreferenceAssets(input: {
         createdAt: local!.createdAt <= remote!.createdAt ? local!.createdAt : remote!.createdAt,
         updatedAt: wall
       })
+      {
+        const discarded = await discardIfGenerationInvalid(
+          input.isGenerationValid,
+          flowName,
+          startedAt
+        )
+        if (discarded) {
+          return discarded
+        }
+      }
+      try {
+        await pushRemoteSyncAssets(input.accessToken, {
+          preference: toAssetPayload(merged)
+        })
+      } catch (error) {
+        flowFail('MemorySync', flowName, startedAt, error)
+        return {
+          ok: false,
+          errorCode: 'ASSET_PUSH_FAILED',
+          ...(error instanceof Error ? { error: error.message } : {})
+        }
+      }
+      {
+        const discarded = await discardIfGenerationInvalid(
+          input.isGenerationValid,
+          flowName,
+          startedAt
+        )
+        if (discarded) {
+          return discarded
+        }
+      }
       await userPreferencesRepository.put(merged)
-      // 清其它本地行
       const leftovers = await userPreferencesRepository.listByOwner(input.ownerId, {
         includeDeleted: true
       })
@@ -257,61 +443,93 @@ export async function alignPreferenceAssets(input: {
           await userPreferencesRepository.hardDeleteById(row.id)
         }
       }
-      try {
-        await pushRemoteSyncAssets(input.accessToken, {
-          preference: toAssetPayload(merged)
-        })
-      } catch (error) {
-        flowFail('MemorySync', 'alignPreferenceAssets', startedAt, error)
-        return {
-          ok: false,
-          errorCode: 'ASSET_PUSH_FAILED',
-          ...(error instanceof Error ? { error: error.message } : {})
-        }
+      const watermarkDiscard = await advanceAssetWatermarks(
+        merged.updatedAt,
+        input.isGenerationValid,
+        flowName,
+        startedAt
+      )
+      if (watermarkDiscard) {
+        return watermarkDiscard
       }
-      await advanceAssetWatermarks(merged.updatedAt)
-      flowOk('MemorySync', 'alignPreferenceAssets', startedAt, { quadrant: 'merge' })
+      flowOk('MemorySync', flowName, startedAt, { quadrant: 'merge' })
       return { ok: true }
     }
 
-    // 一侧墓碑一侧存活 → LWW；双墓碑亦 LWW
+    // 一侧墓碑一侧存活 → LWW；双墓碑亦 LWW；相等 → remote 胜（严格大于）
     if ((localTomb && remoteAlive) || (localAlive && remoteTomb) || bothTomb) {
-      const localNewer = local!.updatedAt >= remote!.updatedAt
+      const localNewer = local!.updatedAt > remote!.updatedAt
       if (localNewer) {
+        {
+          const discarded = await discardIfGenerationInvalid(
+            input.isGenerationValid,
+            flowName,
+            startedAt
+          )
+          if (discarded) {
+            return discarded
+          }
+        }
         try {
           await pushRemoteSyncAssets(input.accessToken, {
             preference: toAssetPayload(local!)
           })
         } catch (error) {
-          flowFail('MemorySync', 'alignPreferenceAssets', startedAt, error)
+          flowFail('MemorySync', flowName, startedAt, error)
           return {
             ok: false,
             errorCode: 'ASSET_PUSH_FAILED',
             ...(error instanceof Error ? { error: error.message } : {})
           }
         }
-        await advanceAssetWatermarks(local!.updatedAt)
+        const watermarkDiscard = await advanceAssetWatermarks(
+          local!.updatedAt,
+          input.isGenerationValid,
+          flowName,
+          startedAt
+        )
+        if (watermarkDiscard) {
+          return watermarkDiscard
+        }
       } else {
+        {
+          const discarded = await discardIfGenerationInvalid(
+            input.isGenerationValid,
+            flowName,
+            startedAt
+          )
+          if (discarded) {
+            return discarded
+          }
+        }
         try {
           await applyRemoteToLocal(input.ownerId, remote!)
         } catch (error) {
-          flowFail('MemorySync', 'alignPreferenceAssets', startedAt, error)
+          flowFail('MemorySync', flowName, startedAt, error)
           return {
             ok: false,
             errorCode: 'ASSET_APPLY_FAILED',
             ...(error instanceof Error ? { error: error.message } : {})
           }
         }
-        await advanceAssetWatermarks(remote!.updatedAt)
+        const watermarkDiscard = await advanceAssetWatermarks(
+          remote!.updatedAt,
+          input.isGenerationValid,
+          flowName,
+          startedAt
+        )
+        if (watermarkDiscard) {
+          return watermarkDiscard
+        }
       }
-      flowOk('MemorySync', 'alignPreferenceAssets', startedAt, { quadrant: 'tombstone_lww' })
+      flowOk('MemorySync', flowName, startedAt, { quadrant: 'tombstone_lww' })
       return { ok: true }
     }
 
-    flowOk('MemorySync', 'alignPreferenceAssets', startedAt, { quadrant: 'noop' })
+    flowOk('MemorySync', flowName, startedAt, { quadrant: 'noop' })
     return { ok: true }
   } catch (error) {
-    flowFail('MemorySync', 'alignPreferenceAssets', startedAt, error)
+    flowFail('MemorySync', flowName, startedAt, error)
     return {
       ok: false,
       errorCode: 'ASSET_APPLY_FAILED',
@@ -324,16 +542,16 @@ export async function alignPreferenceAssets(input: {
  * 日常增量 LWW（偏好单例全量比对，不依赖 since）。
  * asset 水位皆空 → 改走首次对齐。
  */
-export async function runIncrementalPreferenceAssetSync(input: {
-  accessToken: string
-  ownerId: string
-}): Promise<PreferenceAssetSyncResult> {
+export async function runIncrementalPreferenceAssetSync(
+  input: PreferenceAssetSyncInput
+): Promise<PreferenceAssetSyncResult> {
   const startedAt = flowStart('MemorySync', 'incrementalPreferenceAssets', {
     ownerId: input.ownerId
   })
+  const flowName = 'incrementalPreferenceAssets'
   try {
     if (!(await hasAssetPrivacyAck())) {
-      flowOk('MemorySync', 'incrementalPreferenceAssets', startedAt, {
+      flowOk('MemorySync', flowName, startedAt, {
         skipped: true,
         reason: 'privacy_not_acked'
       })
@@ -349,7 +567,7 @@ export async function runIncrementalPreferenceAssetSync(input: {
     try {
       pulled = await pullRemoteSyncAssets(input.accessToken)
     } catch (error) {
-      flowFail('MemorySync', 'incrementalPreferenceAssets', startedAt, error)
+      flowFail('MemorySync', flowName, startedAt, error)
       return {
         ok: false,
         errorCode: 'ASSET_PULL_FAILED',
@@ -357,42 +575,99 @@ export async function runIncrementalPreferenceAssetSync(input: {
       }
     }
 
+    {
+      const discarded = await discardIfGenerationInvalid(
+        input.isGenerationValid,
+        flowName,
+        startedAt
+      )
+      if (discarded) {
+        return discarded
+      }
+    }
+
     const local = await userPreferencesRepository.getForSync(input.ownerId)
     const remote = pulled.preference
 
     if (local == null && remote == null) {
+      {
+        const discarded = await discardIfGenerationInvalid(
+          input.isGenerationValid,
+          flowName,
+          startedAt
+        )
+        if (discarded) {
+          return discarded
+        }
+      }
       const wall = new Date().toISOString()
       await patchSyncPrefs({
         assetLastPulledAt: wall,
         assetLastPushedAt: wall,
         assetPreferenceMergeBlocked: false
       })
-      flowOk('MemorySync', 'incrementalPreferenceAssets', startedAt, { bothEmpty: true })
+      flowOk('MemorySync', flowName, startedAt, { bothEmpty: true })
       return { ok: true }
     }
 
     if (local == null && remote != null) {
+      {
+        const discarded = await discardIfGenerationInvalid(
+          input.isGenerationValid,
+          flowName,
+          startedAt
+        )
+        if (discarded) {
+          return discarded
+        }
+      }
       await applyRemoteToLocal(input.ownerId, remote)
-      await advanceAssetWatermarks(remote.updatedAt)
-      flowOk('MemorySync', 'incrementalPreferenceAssets', startedAt, { applied: 'remote' })
+      const watermarkDiscard = await advanceAssetWatermarks(
+        remote.updatedAt,
+        input.isGenerationValid,
+        flowName,
+        startedAt
+      )
+      if (watermarkDiscard) {
+        return watermarkDiscard
+      }
+      flowOk('MemorySync', flowName, startedAt, { applied: 'remote' })
       return { ok: true }
     }
 
     if (local != null && remote == null) {
+      {
+        const discarded = await discardIfGenerationInvalid(
+          input.isGenerationValid,
+          flowName,
+          startedAt
+        )
+        if (discarded) {
+          return discarded
+        }
+      }
       try {
         await pushRemoteSyncAssets(input.accessToken, {
           preference: toAssetPayload(local)
         })
       } catch (error) {
-        flowFail('MemorySync', 'incrementalPreferenceAssets', startedAt, error)
+        flowFail('MemorySync', flowName, startedAt, error)
         return {
           ok: false,
           errorCode: 'ASSET_PUSH_FAILED',
           ...(error instanceof Error ? { error: error.message } : {})
         }
       }
-      await advanceAssetWatermarks(local.updatedAt)
-      flowOk('MemorySync', 'incrementalPreferenceAssets', startedAt, { pushed: 'local' })
+      const watermarkDiscard = await advanceAssetWatermarks(
+        local.updatedAt,
+        input.isGenerationValid,
+        flowName,
+        startedAt
+      )
+      if (watermarkDiscard) {
+        return watermarkDiscard
+      }
+      flowOk('MemorySync', flowName, startedAt, { pushed: 'local' })
       return { ok: true }
     }
 
@@ -401,34 +676,70 @@ export async function runIncrementalPreferenceAssetSync(input: {
     const remoteNewerOrEqual = remote!.updatedAt >= local!.updatedAt
 
     if (localNewer) {
+      {
+        const discarded = await discardIfGenerationInvalid(
+          input.isGenerationValid,
+          flowName,
+          startedAt
+        )
+        if (discarded) {
+          return discarded
+        }
+      }
       try {
         await pushRemoteSyncAssets(input.accessToken, {
           preference: toAssetPayload(local!)
         })
       } catch (error) {
-        flowFail('MemorySync', 'incrementalPreferenceAssets', startedAt, error)
+        flowFail('MemorySync', flowName, startedAt, error)
         return {
           ok: false,
           errorCode: 'ASSET_PUSH_FAILED',
           ...(error instanceof Error ? { error: error.message } : {})
         }
       }
-      await advanceAssetWatermarks(local!.updatedAt)
-      flowOk('MemorySync', 'incrementalPreferenceAssets', startedAt, { winner: 'local' })
+      const watermarkDiscard = await advanceAssetWatermarks(
+        local!.updatedAt,
+        input.isGenerationValid,
+        flowName,
+        startedAt
+      )
+      if (watermarkDiscard) {
+        return watermarkDiscard
+      }
+      flowOk('MemorySync', flowName, startedAt, { winner: 'local' })
       return { ok: true }
     }
 
     if (remoteNewerOrEqual) {
+      {
+        const discarded = await discardIfGenerationInvalid(
+          input.isGenerationValid,
+          flowName,
+          startedAt
+        )
+        if (discarded) {
+          return discarded
+        }
+      }
       await applyRemoteToLocal(input.ownerId, remote!)
-      await advanceAssetWatermarks(remote!.updatedAt)
-      flowOk('MemorySync', 'incrementalPreferenceAssets', startedAt, { winner: 'remote' })
+      const watermarkDiscard = await advanceAssetWatermarks(
+        remote!.updatedAt,
+        input.isGenerationValid,
+        flowName,
+        startedAt
+      )
+      if (watermarkDiscard) {
+        return watermarkDiscard
+      }
+      flowOk('MemorySync', flowName, startedAt, { winner: 'remote' })
       return { ok: true }
     }
 
-    flowOk('MemorySync', 'incrementalPreferenceAssets', startedAt, { noop: true })
+    flowOk('MemorySync', flowName, startedAt, { noop: true })
     return { ok: true }
   } catch (error) {
-    flowFail('MemorySync', 'incrementalPreferenceAssets', startedAt, error)
+    flowFail('MemorySync', flowName, startedAt, error)
     return {
       ok: false,
       errorCode: 'ASSET_APPLY_FAILED',

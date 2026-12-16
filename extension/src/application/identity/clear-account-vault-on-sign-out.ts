@@ -2,6 +2,10 @@
  * 退出 / 被挤掉退登：处理本机账号桶 Memory。
  * 默认（G1-a）：摘录 + 书签全部回迁到 localProfileId，不删。
  * opt-in `deleteLocalExcerpts`：旧口径 A——仅书签回迁，删除账号桶摘录等。
+ *
+ * 偏好墓碑：回迁前硬清账号桶墓碑，只迁存活偏好——禁止跨号静默吸收墓碑
+ *（账号 B 登录后 remap localProfile 时用 A 的墓碑 LWW 删 B 云端/本机）。
+ * 同账号再登：云端墓碑仍可由 sync 拉回；本机存活偏好经 signOutRemapMarker 恢复。
  */
 
 import { remapOwnerBucket } from '@/application/identity/owner-bucket-migration-service'
@@ -9,7 +13,22 @@ import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-da
 import { getOrCreateLocalProfile } from '@/infrastructure/identity/local-profile-service'
 import { writeSignOutRemapMarker } from '@/infrastructure/identity/residual-provenance-service'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
+import { isUserPreferenceTombstone } from '@/core/preferences/user-preference'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
+
+/** 硬清账号桶偏好墓碑，只保留存活行供后续 remap。 */
+async function hardDeletePreferenceTombstones(accountId: string): Promise<number> {
+  const rows = await userPreferencesRepository.listByOwner(accountId, { includeDeleted: true })
+  let deleted = 0
+  for (const row of rows) {
+    if (isUserPreferenceTombstone(row)) {
+      await userPreferencesRepository.hardDeleteById(row.id)
+      deleted += 1
+    }
+  }
+  return deleted
+}
 
 export interface RemapAccountVaultToLocalOptions {
   /**
@@ -59,16 +78,11 @@ export async function remapAccountVaultToLocalProfile(
         memoryItemType: 'bookmark'
       })
       const remappedBookmarks = remapped.remappedItems
-      const remaining = await memoryItemRepository.listAllByOwnerId(accountId, {
-        includeDeleted: true
+      // 无论 memory_items 是否已空，均 purge（清偏好/墓碑等残留）
+      const purged = await purgeOwnerLocalData(accountId, {
+        clearGlobalPrivacyCaches: false
       })
-      let clearedCount = remaining.length
-      if (clearedCount > 0) {
-        const purged = await purgeOwnerLocalData(accountId, {
-          clearGlobalPrivacyCaches: false
-        })
-        clearedCount = purged.clearedItemCount
-      }
+      const clearedCount = purged.clearedItemCount
       await writeSignOutRemapMarker(accountId)
       flowOk('Identity', '账号桶回迁本地档', startedAt, {
         clearedCount,
@@ -81,7 +95,8 @@ export async function remapAccountVaultToLocalProfile(
       return { clearedCount, remappedBookmarks, remappedExcerpts: 0 }
     }
 
-    // 默认：全量回迁（含软删 + 不可重建资产），不删任何内容
+    // 默认：全量回迁；偏好只迁存活，墓碑硬清（防跨号静默吸收）
+    await hardDeletePreferenceTombstones(accountId)
     const before = await memoryItemRepository.listAllByOwnerId(accountId, {
       includeDeleted: true
     })

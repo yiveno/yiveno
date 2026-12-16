@@ -17,7 +17,8 @@ export function mergePreferenceTextParts(parts: readonly string[]): string {
   }
   const kept: string[] = []
   for (const part of trimmed) {
-    const containedInKept = kept.some(k => k.includes(part) && k !== part)
+    // 含完全相同段：k.includes(part) 对相等亦成立，须去重
+    const containedInKept = kept.some(k => k.includes(part))
     if (containedInKept) {
       continue
     }

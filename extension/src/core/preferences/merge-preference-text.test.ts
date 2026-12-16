@@ -13,6 +13,10 @@ describe('mergePreferenceTextParts', () => {
     expect(mergePreferenceTextParts(['hello world', 'hello'])).toBe('hello world')
   })
 
+  it('完全相同重复段只保留一段', () => {
+    expect(mergePreferenceTextParts(['same text', 'same text'])).toBe('same text')
+  })
+
   it('超上限抛错不截断', () => {
     const a = 'x'.repeat(USER_PREFERENCE_TEXT_MAX - 10)
     const b = 'y'.repeat(20)

@@ -4,12 +4,16 @@ const {
   getOrCreateLocalProfileMock,
   listAllByOwnerIdMock,
   remapOwnerBucketMock,
-  purgeOwnerLocalDataMock
+  purgeOwnerLocalDataMock,
+  listByOwnerPrefsMock,
+  hardDeleteByIdMock
 } = vi.hoisted(() => ({
   getOrCreateLocalProfileMock: vi.fn(),
   listAllByOwnerIdMock: vi.fn(),
   remapOwnerBucketMock: vi.fn(),
-  purgeOwnerLocalDataMock: vi.fn()
+  purgeOwnerLocalDataMock: vi.fn(),
+  listByOwnerPrefsMock: vi.fn(),
+  hardDeleteByIdMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -34,6 +38,13 @@ vi.mock('@/application/identity/purge-owner-local-data', () => ({
   purgeOwnerLocalData: purgeOwnerLocalDataMock
 }))
 
+vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
+  userPreferencesRepository: {
+    listByOwner: (...args: unknown[]) => listByOwnerPrefsMock(...args),
+    hardDeleteById: (...args: unknown[]) => hardDeleteByIdMock(...args)
+  }
+}))
+
 vi.mock('@/infrastructure/logging/flow-log', () => ({
   flowStart: () => 0,
   flowOk: vi.fn(),
@@ -55,6 +66,8 @@ describe('remapAccountVaultToLocalProfile / clearAccountVaultOnSignOut', () => {
       localProfileId,
       createdAt: '2026-08-01T00:00:00.000Z'
     })
+    listByOwnerPrefsMock.mockResolvedValue([])
+    hardDeleteByIdMock.mockResolvedValue(undefined)
     remapOwnerBucketMock.mockResolvedValue({
       remappedItems: 0,
       remappedRegionPreviews: 0,
@@ -151,7 +164,7 @@ describe('remapAccountVaultToLocalProfile / clearAccountVaultOnSignOut', () => {
     })
   })
 
-  it('deleteLocalExcerpts: true 无剩余则不 purge', async () => {
+  it('deleteLocalExcerpts: true 无 memory_items 仍 purge（清偏好/墓碑）', async () => {
     remapOwnerBucketMock.mockResolvedValue({
       remappedItems: 1,
       remappedRegionPreviews: 0,
@@ -167,6 +180,7 @@ describe('remapAccountVaultToLocalProfile / clearAccountVaultOnSignOut', () => {
       remappedMediaBlobs: 0
     })
     listAllByOwnerIdMock.mockResolvedValue([])
+    purgeOwnerLocalDataMock.mockResolvedValue({ clearedItemCount: 0 })
     await expect(
       clearAccountVaultOnSignOut(accountId, { deleteLocalExcerpts: true })
     ).resolves.toEqual({
@@ -174,7 +188,38 @@ describe('remapAccountVaultToLocalProfile / clearAccountVaultOnSignOut', () => {
       remappedBookmarks: 1,
       remappedExcerpts: 0
     })
-    expect(purgeOwnerLocalDataMock).not.toHaveBeenCalled()
+    expect(purgeOwnerLocalDataMock).toHaveBeenCalledWith(accountId, {
+      clearGlobalPrivacyCaches: false
+    })
+  })
+
+  it('默认回迁前硬清偏好墓碑、只迁存活', async () => {
+    const tombId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+    listByOwnerPrefsMock.mockResolvedValue([
+      {
+        id: tombId,
+        ownerId: accountId,
+        kind: 'statement',
+        text: '',
+        source: 'manual',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-02T00:00:00.000Z',
+        deletedAt: '2026-01-02T00:00:00.000Z'
+      },
+      {
+        id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+        ownerId: accountId,
+        kind: 'statement',
+        text: 'alive',
+        source: 'manual',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-03T00:00:00.000Z'
+      }
+    ])
+    listAllByOwnerIdMock.mockResolvedValue([])
+    await remapAccountVaultToLocalProfile(accountId)
+    expect(hardDeleteByIdMock).toHaveBeenCalledWith(tombId)
+    expect(remapOwnerBucketMock).toHaveBeenCalledWith(accountId, localProfileId)
   })
 
   it('默认空桶仍调用全量 remapOwnerBucket（资产表可能非空）', async () => {

@@ -350,9 +350,8 @@ export class UserPreferencesRepository {
       return 0
     }
 
-    const toAlive = await this.listByOwner(toOwnerId)
-    const toAll = await this.listByOwner(toOwnerId, { includeDeleted: true })
-    const toCurrent = toAlive[0] ?? toAll[0] ?? null
+    // 目标侧与 getForSync 一致：优先存活，否则按 updatedAt 降序取最新墓碑
+    const toCurrent = await this.getForSync(toOwnerId)
 
     // 取源侧「当前」：优先存活，否则最新墓碑
     const fromAlive = fromRows.filter(r => !isUserPreferenceTombstone(r))
