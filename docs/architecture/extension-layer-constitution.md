@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17T06:19:55+08:00
-updated: 2026-12-17T06:19:55+08:00
+updated: 2026-12-17T06:45:00+08:00
 author: agent:cursor
 scope: extension/src 目录分层宪法（层定位 / 允许依赖矩阵 / 落位判定 / 存量违规分档）
 status: normative
@@ -9,7 +9,6 @@ upstream:
   - .cursor/rules/project.mdc（分层边界）
 downstream:
   - extension/src/tests/layer-dependency.contract.test.ts（执法本文矩阵）
-  - 批 2：infrastructure/ui → src/ui 物理迁移
 ---
 
 # 扩展目录分层宪法
@@ -17,7 +16,7 @@ downstream:
 > **执法：** `extension/src/tests/layer-dependency.contract.test.ts` 扫描生产源码，断言本文允许依赖矩阵。  
 > **枚举证据：** 全量 import 快照 `d901c5afd`（2026-12-17）；生产跨层违规 **221** 条 / **14** 组（另见特殊边：`ui → infrastructure/messaging` 1、`offscreen` 外向 6）。  
 > **路径别名：** `extension/tsconfig.json` 中 `@/*` → `./src/*`。  
-> **ui 现址：** `extension/src/infrastructure/ui`（逻辑层 `ui`）；批 2 才物理迁到 `src/ui`——契约测试层映射须写成**单点常量**，迁移后只改一处。
+> **ui 现址：** `extension/src/ui`（逻辑层 `ui`；批 2 已从 `infrastructure/ui` 物理迁入）——契约测试层映射为**单点常量** `LAYER_MAP.uiPathPrefix`。
 
 ---
 
@@ -28,7 +27,7 @@ downstream:
 | **core**           | 与宿主无关的规则 / 类型 / 算法 / 契约常量                                             |
 | **application**    | 用例编排 service                                                                      |
 | **infrastructure** | 宿主适配（IndexedDB / `chrome.storage` / 网络 / embedding / 消息网关）                |
-| **ui**             | 共享 Vue 组件与交互原语（现 `infrastructure/ui`，待迁 `src/ui`）                      |
+| **ui**             | 共享 Vue 组件与交互原语（`extension/src/ui`）                                         |
 | **background**     | SW 入口 / listener / handler 薄适配（解包 / 鉴权 / 回包；**新业务逻辑禁入** handler） |
 | **pages**          | 扩展页面 Vue                                                                          |
 | **content**        | 内容脚本；只经消息与 SW 通信                                                          |
@@ -41,7 +40,7 @@ downstream:
 
 ## 2. 允许依赖矩阵（生产代码）
 
-同层边不计。`infrastructure/ui` 判为 **ui**；`infrastructure/messaging` 判为网关子层 **infrastructure/messaging**；`infrastructure` 其余判 **infrastructure**。指向 `src` 外部（packages / node_modules / 逃出 `src`）的边不计入矩阵。
+同层边不计。`ui` 判为 **ui**；`infrastructure/messaging` 判为网关子层 **infrastructure/messaging**；`infrastructure` 其余判 **infrastructure**。指向 `src` 外部（packages / node_modules / 逃出 `src`）的边不计入矩阵。
 
 | 源层                        | 允许目标                                                | 禁止                                                                                          |
 | --------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -84,7 +83,7 @@ downstream:
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | **随改动收敛**  | `pages` 直连 `infrastructure` 等随页面改动逐步收敛到 `background-client` / `application`；handler 瘦身随改动修，不单开大重构 |
 | **优先清理**    | 生产直连 `dev` 的 **4** 条边优先清理                                                                                         |
-| **批2迁移相关** | `ui` 物理迁 `src/ui` 为批 2 机械批；相关违规随迁移路径一并处理                                                               |
+| **批2迁移相关** | 批 2 已完成 `infrastructure/ui` → `src/ui` 物理迁移；本档锁定的跨层违规（如 `ui→infrastructure`）仍随改动收敛，不许新增      |
 
 特殊边（不计入 221 矩阵 allowlist，单独断言）：
 

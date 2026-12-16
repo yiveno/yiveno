@@ -8,8 +8,8 @@ import {
 } from '@/core/recall/clamp-recall-clue-text'
 import { t } from '@/infrastructure/i18n/t'
 import { navigateActiveTab } from '@/infrastructure/messaging/background-client'
-import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
-import { useAppToast } from '@/infrastructure/ui/use-app-toast'
+import AppIcon from '@/ui/icons/AppIcon.vue'
+import { useAppToast } from '@/ui/use-app-toast'
 import {
   CLUE_URL_CHIP_ATTR,
   ensureClueEditorCaretSlots,

@@ -1,6 +1,6 @@
 /**
  * ES-1：extension pages Vue 模板 AST 红线（设计标准 §6.4 / §6.5）。
- * 原语目录（infrastructure/ui）不在 pages glob 内，天然豁免。
+ * 原语目录（ui）不在 pages glob 内，天然豁免。
  *
  * 规则 id（allowlist.rules）：
  * - no-bare-input / no-bare-textarea / no-bare-select

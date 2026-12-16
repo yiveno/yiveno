@@ -3,7 +3,7 @@ import { computed } from 'vue'
 
 import type { MemoryMediaFailureCode } from '@/application/memory/load-excerpt-media-display'
 import { t } from '@/infrastructure/i18n/t'
-import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
+import AppIcon from '@/ui/icons/AppIcon.vue'
 import { excerptMediaFailureMessageKey } from '@/pages/detail/excerpt-markdown/excerpt-media-failure-copy'
 import type { MdRemoteImagePlaceholder } from '@/pages/detail/excerpt-markdown/types'
 

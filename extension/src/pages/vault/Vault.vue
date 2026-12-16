@@ -10,12 +10,12 @@ import {
   useId,
   watch
 } from 'vue'
-import AppButtonGroup from '@/infrastructure/ui/AppButtonGroup.vue'
-import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
-import AppInput from '@/infrastructure/ui/AppInput.vue'
-import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
-import AppMenuButton from '@/infrastructure/ui/AppMenuButton.vue'
-import AppSectionTabs from '@/infrastructure/ui/AppSectionTabs.vue'
+import AppButtonGroup from '@/ui/AppButtonGroup.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
+import AppInput from '@/ui/AppInput.vue'
+import AppConfirmModal from '@/ui/AppConfirmModal.vue'
+import AppMenuButton from '@/ui/AppMenuButton.vue'
+import AppSectionTabs from '@/ui/AppSectionTabs.vue'
 
 import type { BookmarkVaultIndex } from '@/core/memory/bookmark-vault-index'
 import { buildBookmarkVaultNodeMap } from '@/core/memory/bookmark-vault-index'
@@ -70,9 +70,9 @@ import {
   recordMemoryOpen,
   searchVaultItems
 } from '@/infrastructure/messaging/background-client'
-import AppAnimatedNumber from '@/infrastructure/ui/AppAnimatedNumber.vue'
-import { splitI18nAroundSubstitution } from '@/infrastructure/ui/app-animated-number'
-import AppPageHeader from '@/infrastructure/ui/AppPageHeader.vue'
+import AppAnimatedNumber from '@/ui/AppAnimatedNumber.vue'
+import { splitI18nAroundSubstitution } from '@/ui/app-animated-number'
+import AppPageHeader from '@/ui/AppPageHeader.vue'
 import {
   shouldClearExcerptListLoading,
   shouldSetExcerptListLoadingOnFlatReload,
@@ -86,7 +86,7 @@ import {
   filterBrowseUnionToExcerptAssets,
   shouldSetLoadStateLoadingOnPanelLoad
 } from '@/pages/vault/vault-panel-tab-switch'
-import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
+import AppIcon from '@/ui/icons/AppIcon.vue'
 import ManualExcerptCaptureModal from '@/pages/vault/ManualExcerptCaptureModal.vue'
 import { resolveVaultListAriaLabelKey } from '@/pages/vault/vault-list-aria-label'
 import { resolveVaultToolbarSearchA11y } from '@/pages/vault/vault-toolbar-search-a11y'
@@ -109,8 +109,8 @@ import {
   collectBookmarkExportableMemoryIds,
   type ExcerptVaultListRow
 } from '@/pages/vault/vault-excerpt-list-rows'
-import AppToastHost from '@/infrastructure/ui/AppToastHost.vue'
-import { useAppToast } from '@/infrastructure/ui/use-app-toast'
+import AppToastHost from '@/ui/AppToastHost.vue'
+import { useAppToast } from '@/ui/use-app-toast'
 import {
   copyDetailExportToClipboard,
   downloadDetailExport

@@ -15,7 +15,7 @@ const pageContextSource = readFileSync(
   join(dir, 'components/RecallPageContextControls.vue'),
   'utf8'
 )
-const headerSource = readFileSync(join(dir, '../../infrastructure/ui/AppPageHeader.vue'), 'utf8')
+const headerSource = readFileSync(join(dir, '../../ui/AppPageHeader.vue'), 'utf8')
 const explainSource = readFileSync(join(dir, '../../core/recall/explain-recall-match.ts'), 'utf8')
 
 describe('Side Panel 排版批契约', () => {

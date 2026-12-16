@@ -12,7 +12,7 @@ import {
   type AccentPreference
 } from '@/core/settings/accent-preference'
 import { COLOR_SCHEME_DOM_ATTR } from '@/core/settings/color-mode'
-import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
+import AppIcon from '@/ui/icons/AppIcon.vue'
 
 defineOptions({ name: 'SettingsAccentPicker' })
 

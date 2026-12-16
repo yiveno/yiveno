@@ -33,7 +33,7 @@ import {
   portraitApproveFact,
   portraitDeclineFact
 } from '@/infrastructure/messaging/background-client'
-import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppButton from '@/ui/AppButton.vue'
 import {
   portraitActionFailureToastKey,
   selectIdlePortraitFactIds,

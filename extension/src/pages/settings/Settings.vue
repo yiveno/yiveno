@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { provide } from 'vue'
-import AppPageHeader from '@/infrastructure/ui/AppPageHeader.vue'
-import AppSectionTabs from '@/infrastructure/ui/AppSectionTabs.vue'
-import AppToastHost from '@/infrastructure/ui/AppToastHost.vue'
+import AppPageHeader from '@/ui/AppPageHeader.vue'
+import AppSectionTabs from '@/ui/AppSectionTabs.vue'
+import AppToastHost from '@/ui/AppToastHost.vue'
 import SettingsPageDialogs from '@/pages/settings/SettingsPageDialogs.vue'
 import SettingsSectionPanels from '@/pages/settings/SettingsSectionPanels.vue'
 import { useSettingsPage } from '@/pages/settings/use-settings-page'

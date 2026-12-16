@@ -7,8 +7,7 @@
  * 真扫描 extension/src 生产 .ts/.vue（排除 *.test/spec、*.d.ts、tests/）；
  * 不 import 被扫源码、不依赖 dist。
  *
- * 层映射单点：LAYER_MAP / resolveLogicalLayer —— 批 2 将 infrastructure/ui
- * 迁到 src/ui 时只改此处。
+ * 层映射单点：LAYER_MAP / resolveLogicalLayer —— ui 现址 src/ui。
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
@@ -19,15 +18,15 @@ import { describe, expect, it } from 'vitest'
 const SRC_ROOT = join(import.meta.dirname, '..')
 
 /**
- * 逻辑层映射单点（批 2 ui 物理迁移时只改这里）。
- * - infrastructure/ui → ui
+ * 逻辑层映射单点。
+ * - ui/ → ui
  * - infrastructure/messaging → infrastructure/messaging（网关子层）
  * - infrastructure 其余 → infrastructure
  * - 其它以 src 一级目录为层
  */
 const LAYER_MAP = {
-  /** ui 现址前缀；迁到 src/ui 后改为 'ui/' 或删除特殊分支。 */
-  uiPathPrefix: 'infrastructure/ui/',
+  /** ui 现址前缀（src/ui）。 */
+  uiPathPrefix: 'ui/',
   messagingPathPrefix: 'infrastructure/messaging/'
 } as const
 
@@ -35,6 +34,7 @@ const KNOWN_TOPS = new Set([
   'core',
   'application',
   'infrastructure',
+  'ui',
   'background',
   'pages',
   'content',
@@ -154,38 +154,38 @@ const MATRIX_ALLOWLIST: readonly MatrixAllowRow[] = [
     tier: '随改动收敛'
   },
   {
-    from: 'infrastructure/ui/AppAccountIdentityChip.vue',
+    from: 'ui/AppAccountIdentityChip.vue',
     toLayer: 'infrastructure',
     count: 1,
     tier: '批2迁移相关'
   },
   {
-    from: 'infrastructure/ui/AppModal.vue',
+    from: 'ui/AppModal.vue',
     toLayer: 'infrastructure',
     count: 1,
     tier: '批2迁移相关'
   },
-  { from: 'infrastructure/ui/AppPageHeader.vue', toLayer: 'dev', count: 1, tier: '优先清理' },
+  { from: 'ui/AppPageHeader.vue', toLayer: 'dev', count: 1, tier: '优先清理' },
   {
-    from: 'infrastructure/ui/AppPageHeader.vue',
+    from: 'ui/AppPageHeader.vue',
     toLayer: 'infrastructure',
     count: 6,
     tier: '批2迁移相关'
   },
   {
-    from: 'infrastructure/ui/AppToast.vue',
+    from: 'ui/AppToast.vue',
     toLayer: 'infrastructure',
     count: 1,
     tier: '批2迁移相关'
   },
   {
-    from: 'infrastructure/ui/AppVaultItemFavicon.vue',
+    from: 'ui/AppVaultItemFavicon.vue',
     toLayer: 'infrastructure',
     count: 1,
     tier: '批2迁移相关'
   },
   {
-    from: 'infrastructure/ui/color-mode/install-extension-color-mode.ts',
+    from: 'ui/color-mode/install-extension-color-mode.ts',
     toLayer: 'infrastructure',
     count: 2,
     tier: '批2迁移相关'
@@ -578,7 +578,7 @@ const EXPECTED_GROUP_COUNTS: Readonly<Record<string, number>> = {
 }
 
 /** ui → infrastructure/messaging 允许网关边（文件级）。 */
-const UI_MESSAGING_ALLOWLIST = ['infrastructure/ui/AppPageHeader.vue'] as const
+const UI_MESSAGING_ALLOWLIST = ['ui/AppPageHeader.vue'] as const
 
 /** offscreen 外向边聚合 allowlist。 */
 const OFFSCREEN_ALLOWLIST: readonly { from: string; toLayer: string; count: number }[] = [
@@ -624,7 +624,7 @@ function toPosix(p: string): string {
 }
 
 function resolveLogicalLayer(relPosix: string): LogicalLayer {
-  if (relPosix === 'infrastructure/ui' || relPosix.startsWith(LAYER_MAP.uiPathPrefix)) {
+  if (relPosix === 'ui' || relPosix.startsWith(LAYER_MAP.uiPathPrefix)) {
     return 'ui'
   }
   if (

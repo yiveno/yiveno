@@ -5,8 +5,8 @@
  * P1-18：停滞可跳过、读失败可重试（不重启 pipeline）。
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import AppButton from '@/infrastructure/ui/AppButton.vue'
-import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
+import AppButton from '@/ui/AppButton.vue'
+import AppLinearProgress from '@/ui/AppLinearProgress.vue'
 import {
   resolveCloudPrepFailedCopyKey,
   type CloudPreparationStatus

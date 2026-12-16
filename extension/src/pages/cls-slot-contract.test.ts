@@ -45,7 +45,7 @@ describe('CLS 槽 · 1 SidePanel 空槽清理（DEF-12/13/14）', () => {
 
   it('Side Panel 无结果导出入口（只找不导出）', () => {
     const panel = readSrc('sidepanel/SidePanel.vue')
-    const header = readSrc('../infrastructure/ui/AppPageHeader.vue')
+    const header = readSrc('../ui/AppPageHeader.vue')
     // 禁止顶栏导出 / 底栏导出条 / 多选接线
     expect(panel).not.toMatch(/show-detail-export|DetailExportBar|useDetailExport|detailExportMode/)
     expect(panel).not.toMatch(/detail-export-pressed|enterDetailExportMode/)
@@ -347,7 +347,7 @@ describe('CLS 槽 · Vault/Detail/GS DEF-19/21/22/24/25', () => {
 
 describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
   it('DEF-01：身份芯片图标槽恒在 + 三态同宽锁', () => {
-    const vue = readSrc('../infrastructure/ui/AppAccountIdentityChip.vue')
+    const vue = readSrc('../ui/AppAccountIdentityChip.vue')
     expect(vue).toMatch(/app-account-identity-chip__icon-slot/)
     expect(vue).toMatch(/\.app-account-identity-chip__icon-slot\s*\{[^}]*width:\s*14px/)
     expect(vue).toMatch(/\.app-account-identity-chip\s*\{[\s\S]*?min-width:\s*4\.25rem/)

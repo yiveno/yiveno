@@ -71,7 +71,7 @@ vi.mock('@/infrastructure/i18n/background-error', () => ({
   tSettingsError: (code: string) => code
 }))
 
-vi.mock('@/infrastructure/ui/use-app-toast', () => ({
+vi.mock('@/ui/use-app-toast', () => ({
   useAppToast: () => ({
     success: vi.fn(),
     error: showToastErrorMock

@@ -6,9 +6,9 @@ import {
   SETTINGS_HASH_CHROME_BOOKMARK_SYNC
 } from '@/core/settings/settings-sections'
 import { PREFERRED_NAME_MAX_LENGTH } from '@/core/identity/preferred-name'
-import AppInput from '@/infrastructure/ui/AppInput.vue'
-import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
-import AppAccountIdentityChip from '@/infrastructure/ui/AppAccountIdentityChip.vue'
+import AppInput from '@/ui/AppInput.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
+import AppAccountIdentityChip from '@/ui/AppAccountIdentityChip.vue'
 import { BILLING_PLAN_DISPLAY } from '@/core/identity/billing-plan-display'
 import { resolveUiLocale, type UiLocalePreference } from '@/core/i18n/ui-locale'
 import {
@@ -16,18 +16,15 @@ import {
   formatVaultSavedAt
 } from '@/infrastructure/i18n/format-vault-saved-at'
 import { getUILanguage } from '@/infrastructure/i18n/t'
-import AppButton from '@/infrastructure/ui/AppButton.vue'
-import AppButtonGroup from '@/infrastructure/ui/AppButtonGroup.vue'
-import AppFieldRow from '@/infrastructure/ui/AppFieldRow.vue'
-import AppOutlinedGroupLabel from '@/infrastructure/ui/AppOutlinedGroupLabel.vue'
-import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
-import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
-import AppRadioGroup from '@/infrastructure/ui/AppRadioGroup.vue'
-import AppSwitch from '@/infrastructure/ui/AppSwitch.vue'
-import {
-  formatRemainingQuotaPercentLabel,
-  resolveQuotaMeterState
-} from '@/infrastructure/ui/quota-meter-state'
+import AppButton from '@/ui/AppButton.vue'
+import AppButtonGroup from '@/ui/AppButtonGroup.vue'
+import AppFieldRow from '@/ui/AppFieldRow.vue'
+import AppOutlinedGroupLabel from '@/ui/AppOutlinedGroupLabel.vue'
+import AppIcon from '@/ui/icons/AppIcon.vue'
+import AppLinearProgress from '@/ui/AppLinearProgress.vue'
+import AppRadioGroup from '@/ui/AppRadioGroup.vue'
+import AppSwitch from '@/ui/AppSwitch.vue'
+import { formatRemainingQuotaPercentLabel, resolveQuotaMeterState } from '@/ui/quota-meter-state'
 import SelectionToolbarActionsEditor from '@/pages/settings/SelectionToolbarActionsEditor.vue'
 import SettingsAccentPicker from '@/pages/settings/SettingsAccentPicker.vue'
 import SettingsColorModePicker from '@/pages/settings/SettingsColorModePicker.vue'

@@ -2,9 +2,9 @@
 import { computed, ref, watch } from 'vue'
 
 import { pickNextDistinctClueIndex } from '@/core/onboarding/gs-clue-samples'
-import AppButton from '@/infrastructure/ui/AppButton.vue'
-import AppEmptyState from '@/infrastructure/ui/AppEmptyState.vue'
-import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
+import AppButton from '@/ui/AppButton.vue'
+import AppEmptyState from '@/ui/AppEmptyState.vue'
+import AppIcon from '@/ui/icons/AppIcon.vue'
 import { t } from '@/infrastructure/i18n/t'
 import { shouldSubmitGsComposerOnEnter } from '@/pages/getting-started/gs-composer-enter'
 import type { GettingStartedRecallCard } from '@/pages/getting-started/map-getting-started-recall-card'

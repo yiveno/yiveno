@@ -16,7 +16,7 @@ import {
   type SpeechDictationStatus
 } from '@/core/speech/speech-dictation'
 import { t } from '@/infrastructure/i18n/t'
-import { showAppToast } from '@/infrastructure/ui/use-app-toast'
+import { showAppToast } from '@/ui/use-app-toast'
 import {
   openExtensionMicrophoneSiteSettings,
   requestExtensionMicrophoneAccess

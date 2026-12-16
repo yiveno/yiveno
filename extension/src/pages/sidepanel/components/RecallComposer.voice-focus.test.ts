@@ -58,7 +58,7 @@ vi.mock('@/pages/sidepanel/use-voice-input-meter', async () => {
   }
 })
 
-vi.mock('@/infrastructure/ui/use-app-toast', () => ({
+vi.mock('@/ui/use-app-toast', () => ({
   useAppToast: () => ({
     info: vi.fn(),
     warning: vi.fn(),

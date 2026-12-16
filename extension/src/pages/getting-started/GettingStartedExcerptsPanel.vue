@@ -10,7 +10,7 @@ import {
   writeRecallPrefill
 } from '@/infrastructure/storage/first-recall-onboarding-storage'
 import { markInstallOnboardingDone } from '@/infrastructure/storage/install-onboarding-storage'
-import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppButton from '@/ui/AppButton.vue'
 import { openGettingStartedRecallShell } from '@/pages/getting-started/getting-started-actions'
 import {
   deriveGettingStartedExcerptPhase,

@@ -9,10 +9,10 @@ import type { AccountDeviceListItem } from '@/core/messaging/account-sync-messag
 import type { UiLocalePreference } from '@/core/i18n/ui-locale'
 import type { AccentPreference } from '@/core/settings/accent-preference'
 import type { ColorModePreference } from '@/core/settings/color-mode'
-import { applyAccentPreferenceToDocument } from '@/infrastructure/ui/color-mode/apply-accent-preference'
-import { applyColorModePreferenceToDocument } from '@/infrastructure/ui/color-mode/apply-color-scheme'
-import { runColorSchemeViewTransition } from '@/infrastructure/ui/color-mode/theme-view-transition'
-import { resolveScrollBehavior } from '@/infrastructure/ui/prefers-reduced-motion'
+import { applyAccentPreferenceToDocument } from '@/ui/color-mode/apply-accent-preference'
+import { applyColorModePreferenceToDocument } from '@/ui/color-mode/apply-color-scheme'
+import { runColorSchemeViewTransition } from '@/ui/color-mode/theme-view-transition'
+import { resolveScrollBehavior } from '@/ui/prefers-reduced-motion'
 import { resolveAccountIdentityState } from '@/core/identity/account-identity-state'
 import {
   isSubscriptionSnapshotFresh,
@@ -157,7 +157,7 @@ import {
 } from '@/infrastructure/browser/save-binary-file'
 import { getWebsiteBaseUrl } from '@/infrastructure/browser/website-page'
 import { readContentExtractOwnerScanStatus } from '@/infrastructure/storage/content-extract-owner-scan-status-storage'
-import { useAppToast } from '@/infrastructure/ui/use-app-toast'
+import { useAppToast } from '@/ui/use-app-toast'
 import {
   readSettingsSectionFromLocation,
   resolveSettingsHistoryWriteMode,

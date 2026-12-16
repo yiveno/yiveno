@@ -8,10 +8,10 @@ import { MANUAL_TEXT_EXCERPT_SOURCE_MAX_LENGTH } from '@/core/capture/manual-tex
 import { TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH } from '@/core/capture/text-excerpt-selection'
 import { t } from '@/infrastructure/i18n/t'
 import { captureManualTextExcerpt } from '@/infrastructure/messaging/background-client'
-import AppButton from '@/infrastructure/ui/AppButton.vue'
-import AppInput from '@/infrastructure/ui/AppInput.vue'
-import AppModal from '@/infrastructure/ui/AppModal.vue'
-import AppTextarea from '@/infrastructure/ui/AppTextarea.vue'
+import AppButton from '@/ui/AppButton.vue'
+import AppInput from '@/ui/AppInput.vue'
+import AppModal from '@/ui/AppModal.vue'
+import AppTextarea from '@/ui/AppTextarea.vue'
 
 defineOptions({ name: 'ManualExcerptCaptureModal' })
 

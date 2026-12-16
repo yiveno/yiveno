@@ -14,7 +14,7 @@ import {
 } from '@/infrastructure/browser/download-local-memory-envelope'
 import { tAccountSyncError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
-import { useAppToast } from '@/infrastructure/ui/use-app-toast'
+import { useAppToast } from '@/ui/use-app-toast'
 import type { LoginMigrationRecommendedAction } from '@/application/identity/login-migration'
 import type { LoginMigrationAction } from '@/core/messaging/account-sync-messages'
 

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, inject, useId } from 'vue'
-import AppButton from '@/infrastructure/ui/AppButton.vue'
-import AppButtonGroup from '@/infrastructure/ui/AppButtonGroup.vue'
-import AppCheckbox from '@/infrastructure/ui/AppCheckbox.vue'
-import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
-import AppModal from '@/infrastructure/ui/AppModal.vue'
+import AppButton from '@/ui/AppButton.vue'
+import AppButtonGroup from '@/ui/AppButtonGroup.vue'
+import AppCheckbox from '@/ui/AppCheckbox.vue'
+import AppConfirmModal from '@/ui/AppConfirmModal.vue'
+import AppModal from '@/ui/AppModal.vue'
 import LoginMigrationDialog from '@/pages/shared/LoginMigrationDialog.vue'
 import {
   resolveSignOutExportComposition,

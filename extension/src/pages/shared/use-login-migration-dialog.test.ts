@@ -33,7 +33,7 @@ vi.mock('@/infrastructure/i18n/background-error', () => ({
   tAccountSyncError: (code: string) => code
 }))
 
-vi.mock('@/infrastructure/ui/use-app-toast', () => ({
+vi.mock('@/ui/use-app-toast', () => ({
   useAppToast: () => ({
     success: showToastSuccessMock,
     error: vi.fn()

@@ -10,7 +10,7 @@ import type { ColorModePreference } from '@/core/settings/color-mode'
 import {
   setThemeTransitionOrigin,
   setThemeTransitionOriginFromElement
-} from '@/infrastructure/ui/color-mode/theme-view-transition'
+} from '@/ui/color-mode/theme-view-transition'
 
 defineOptions({ name: 'SettingsColorModePicker' })
 

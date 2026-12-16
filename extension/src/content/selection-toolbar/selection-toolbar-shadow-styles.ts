@@ -4,7 +4,7 @@ import darkCss from '@yiveno/design-tokens/css/dark.css?raw'
 import semanticColorsCss from '@yiveno/design-tokens/css/semantic-colors.css?raw'
 
 import selectionToolbarComponentCss from '@/content/selection-toolbar/selection-toolbar-component.css?raw'
-import selectionToolbarChromeCss from '@/infrastructure/ui/selection-toolbar-chrome.css?raw'
+import selectionToolbarChromeCss from '@/ui/selection-toolbar-chrome.css?raw'
 
 /**
  * Shadow 内无法继承页面 token；将 design-token CSS 作用域改到 host 后注入 closed shadow。
@@ -18,7 +18,7 @@ export function scopeDesignTokensToShadowHost(rawCss: string): string {
 
 /**
  * 划选菜单 chrome 共享样式（与 Settings 配置标签同源）。
- * 权威文件：infrastructure/ui/selection-toolbar-chrome.css。
+ * 权威文件：ui/selection-toolbar-chrome.css。
  */
 export const SELECTION_TOOLBAR_CHROME_CSS = selectionToolbarChromeCss
 

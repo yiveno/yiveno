@@ -12,8 +12,8 @@ import semanticColorsCss from '@yiveno/design-tokens/css/semantic-colors.css?raw
 import { remainingEchoCollapseMs } from '@/core/recall/capture-echo-ui'
 import voiceFeedbackBannerComponentCss from '@/content/selection-toolbar/voice-feedback-banner-component.css?raw'
 import { scopeDesignTokensToShadowHost } from '@/content/selection-toolbar/selection-toolbar-shadow-styles'
-import { applyAccentPreferenceToElement } from '@/infrastructure/ui/color-mode/apply-accent-preference'
-import { applyColorSchemeToElement } from '@/infrastructure/ui/color-mode/apply-color-scheme'
+import { applyAccentPreferenceToElement } from '@/ui/color-mode/apply-accent-preference'
+import { applyColorSchemeToElement } from '@/ui/color-mode/apply-color-scheme'
 import { DEFAULT_ACCENT_PREFERENCE, type AccentPreference } from '@/core/settings/accent-preference'
 import { resolveEffectiveColorScheme, type ColorModePreference } from '@/core/settings/color-mode'
 

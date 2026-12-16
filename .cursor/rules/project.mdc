@@ -295,19 +295,19 @@ Background **无** `window` / `document` / `localStorage`。用全局 `setTimeou
 
 **13 个 App 原语（§6.5；`AppSelect` 暂缓）：**
 
-- `extension/src/infrastructure/ui/AppButton.vue`
-- `extension/src/infrastructure/ui/AppIconButton.vue`
-- `extension/src/infrastructure/ui/AppButtonGroup.vue`
-- `extension/src/infrastructure/ui/AppInput.vue`
-- `extension/src/infrastructure/ui/AppTextarea.vue`
-- `extension/src/infrastructure/ui/AppSwitch.vue`
-- `extension/src/infrastructure/ui/AppCheckbox.vue`
-- `extension/src/infrastructure/ui/AppRadioGroup.vue`
-- `extension/src/infrastructure/ui/AppMenuButton.vue`
-- `extension/src/infrastructure/ui/AppFieldRow.vue`
-- `extension/src/infrastructure/ui/AppModal.vue`
-- `extension/src/infrastructure/ui/AppConfirmModal.vue`
-- `extension/src/infrastructure/ui/AppToast.vue`
+- `extension/src/ui/AppButton.vue`
+- `extension/src/ui/AppIconButton.vue`
+- `extension/src/ui/AppButtonGroup.vue`
+- `extension/src/ui/AppInput.vue`
+- `extension/src/ui/AppTextarea.vue`
+- `extension/src/ui/AppSwitch.vue`
+- `extension/src/ui/AppCheckbox.vue`
+- `extension/src/ui/AppRadioGroup.vue`
+- `extension/src/ui/AppMenuButton.vue`
+- `extension/src/ui/AppFieldRow.vue`
+- `extension/src/ui/AppModal.vue`
+- `extension/src/ui/AppConfirmModal.vue`
+- `extension/src/ui/AppToast.vue`
 
 **四大 PageShell（§6.3 代表页）：**
 

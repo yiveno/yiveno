@@ -4,7 +4,7 @@
  */
 
 import { isBookmarkVaultTreeFullyExpanded } from '@/core/memory/bookmark-vault-index'
-import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
+import type { AppIconName } from '@/ui/icons/icon-paths'
 
 /** 单钮下一动作。 */
 export type VaultTreeExpandToggleAction = 'expand' | 'collapse'

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, useId } from 'vue'
 
-import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppButton from '@/ui/AppButton.vue'
 import { t } from '@/infrastructure/i18n/t'
 import { logger } from '@/infrastructure/logging/logger'
 

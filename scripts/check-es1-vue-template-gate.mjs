@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * ES-1 轻门禁：allowlist ≤10；红绿探针在
- * extension/src/infrastructure/ui/es1-vue-template-redlines.contract.test.ts（规则单测留仓）。
+ * extension/src/ui/es1-vue-template-redlines.contract.test.ts（规则单测留仓）。
  */
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'

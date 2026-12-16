@@ -9,12 +9,12 @@ import {
 } from '@/core/memory/vault-excerpt-virtual-list'
 import { resolveBookmarkVaultVisibleSlice } from '@/core/memory/bookmark-vault-virtual-list'
 import { t } from '@/infrastructure/i18n/t'
-import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
-import AppSkeleton from '@/infrastructure/ui/AppSkeleton.vue'
-import AppVaultItemCard from '@/infrastructure/ui/AppVaultItemCard.vue'
-import AppVaultItemFavicon from '@/infrastructure/ui/AppVaultItemFavicon.vue'
-import VaultHighlightText from '@/infrastructure/ui/VaultHighlightText.vue'
-import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
+import AppSkeleton from '@/ui/AppSkeleton.vue'
+import AppVaultItemCard from '@/ui/AppVaultItemCard.vue'
+import AppVaultItemFavicon from '@/ui/AppVaultItemFavicon.vue'
+import VaultHighlightText from '@/ui/VaultHighlightText.vue'
+import AppIcon from '@/ui/icons/AppIcon.vue'
 import {
   resolveAutoExtractEntryForUrl,
   type AutoExtractIndexEntry

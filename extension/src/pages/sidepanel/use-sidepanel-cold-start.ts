@@ -94,7 +94,7 @@ import {
   RECALL_PREFILL_SESSION_KEY
 } from '@/infrastructure/storage/first-recall-onboarding-storage'
 import { MEMORY_VAULT_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-vault-revision-key'
-import { showAppToast } from '@/infrastructure/ui/use-app-toast'
+import { showAppToast } from '@/ui/use-app-toast'
 
 /**
  * 冷启动库探测签名：pipeline / enrichment 批次指纹。

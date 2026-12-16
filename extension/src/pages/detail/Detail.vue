@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import AppButton from '@/infrastructure/ui/AppButton.vue'
-import AppButtonGroup from '@/infrastructure/ui/AppButtonGroup.vue'
-import AppEmptyState from '@/infrastructure/ui/AppEmptyState.vue'
-import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
-import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
-import AppTextarea from '@/infrastructure/ui/AppTextarea.vue'
+import AppButton from '@/ui/AppButton.vue'
+import AppButtonGroup from '@/ui/AppButtonGroup.vue'
+import AppEmptyState from '@/ui/AppEmptyState.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
+import AppConfirmModal from '@/ui/AppConfirmModal.vue'
+import AppTextarea from '@/ui/AppTextarea.vue'
 
 import {
   BOOKMARK_NOTE_CLIENT_MAX,
@@ -28,10 +28,10 @@ import {
 } from '@/infrastructure/messaging/background-client'
 import { isOpenableExternalSourceUrl } from '@/infrastructure/browser/active-tab-reader'
 import { openExtensionVaultPage } from '@/infrastructure/browser/extension-pages'
-import AppPageHeader from '@/infrastructure/ui/AppPageHeader.vue'
-import AppToastHost from '@/infrastructure/ui/AppToastHost.vue'
-import { useAppToast } from '@/infrastructure/ui/use-app-toast'
-import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
+import AppPageHeader from '@/ui/AppPageHeader.vue'
+import AppToastHost from '@/ui/AppToastHost.vue'
+import { useAppToast } from '@/ui/use-app-toast'
+import AppIcon from '@/ui/icons/AppIcon.vue'
 import { detectMarkdown } from '@/core/excerpt-format/detect-markdown'
 import { buildDetailBookmarkOpenTraceLabel } from '@/pages/detail/detail-bookmark-open-trace'
 import { readDetailSkeletonKindFromLocation } from '@/pages/detail/detail-skeleton-kind'

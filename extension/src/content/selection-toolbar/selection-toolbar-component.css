@@ -1,6 +1,6 @@
 /**
  * 划词浮层组件样式（仅 var()；stylelint 覆盖本文件）。
- * chrome（.toolbar / .action-button / .divider）见 infrastructure/ui/selection-toolbar-chrome.css，
+ * chrome（.toolbar / .action-button / .divider）见 ui/selection-toolbar-chrome.css，
  * 由 selection-toolbar-shadow-styles.ts 与本文件拼接注入。
  */
 

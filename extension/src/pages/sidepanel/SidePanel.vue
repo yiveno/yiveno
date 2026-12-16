@@ -4,12 +4,12 @@ import {
   markAccumulatedForDialogState,
   toCloneableAccumulated
 } from '@/pages/sidepanel/cloneable-recall-dialog-accumulated'
-import AppButton from '@/infrastructure/ui/AppButton.vue'
-import AppButtonGroup from '@/infrastructure/ui/AppButtonGroup.vue'
-import AppEmptyState from '@/infrastructure/ui/AppEmptyState.vue'
-import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
-import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
-import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
+import AppButton from '@/ui/AppButton.vue'
+import AppButtonGroup from '@/ui/AppButtonGroup.vue'
+import AppEmptyState from '@/ui/AppEmptyState.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
+import AppLinearProgress from '@/ui/AppLinearProgress.vue'
+import AppIcon from '@/ui/icons/AppIcon.vue'
 
 import {
   msUntilCaptchaRetry,
@@ -94,9 +94,9 @@ import {
 import { readBrowserOnline, subscribeBrowserOnline } from '@/infrastructure/browser/browser-online'
 import { subscribeActiveTabNavigation } from '@/infrastructure/browser/subscribe-active-tab-navigation'
 import { subscribeGettingStartedTabOpen } from '@/infrastructure/browser/subscribe-getting-started-tab-open'
-import AppPageHeader from '@/infrastructure/ui/AppPageHeader.vue'
-import AppToastHost from '@/infrastructure/ui/AppToastHost.vue'
-import { useAppToast } from '@/infrastructure/ui/use-app-toast'
+import AppPageHeader from '@/ui/AppPageHeader.vue'
+import AppToastHost from '@/ui/AppToastHost.vue'
+import { useAppToast } from '@/ui/use-app-toast'
 import LoginMigrationDialog from '@/pages/shared/LoginMigrationDialog.vue'
 import {
   resolveSidepanelBannerStack,

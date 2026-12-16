@@ -7,7 +7,7 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 
 import { getRegionPreview } from '@/infrastructure/messaging/background-client'
 import { t } from '@/infrastructure/i18n/t'
-import VaultHighlightText from '@/infrastructure/ui/VaultHighlightText.vue'
+import VaultHighlightText from '@/ui/VaultHighlightText.vue'
 import type {
   VaultHoverDetailFields,
   VaultHoverDetailPlacement

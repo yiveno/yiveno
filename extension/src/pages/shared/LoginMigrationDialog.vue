@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
-import AppButton from '@/infrastructure/ui/AppButton.vue'
-import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
-import AppModal from '@/infrastructure/ui/AppModal.vue'
+import AppButton from '@/ui/AppButton.vue'
+import AppConfirmModal from '@/ui/AppConfirmModal.vue'
+import AppModal from '@/ui/AppModal.vue'
 import { t } from '@/infrastructure/i18n/t'
 import type { LoginMigrationRecommendedAction } from '@/application/identity/login-migration'
 import type { LoginMigrationAction } from '@/pages/shared/use-login-migration-dialog'

@@ -20,7 +20,7 @@ import { normalizeTextExcerptSelection } from '@/core/capture/text-excerpt-selec
 import { resolveEffectiveColorScheme, type ColorModePreference } from '@/core/settings/color-mode'
 import regionCaptureComponentCss from '@/content/selection-toolbar/region-capture.css?raw'
 import { scopeDesignTokensToShadowHost } from '@/content/selection-toolbar/selection-toolbar-shadow-styles'
-import { applyColorSchemeToElement } from '@/infrastructure/ui/color-mode/apply-color-scheme'
+import { applyColorSchemeToElement } from '@/ui/color-mode/apply-color-scheme'
 import { contentScriptT as t } from '@/infrastructure/i18n/content-script-i18n'
 
 const REGION_HOST_ID = 'yiveno-region-capture-host'

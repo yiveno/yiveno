@@ -25,9 +25,9 @@ import {
   writeRecallPrefill
 } from '@/infrastructure/storage/first-recall-onboarding-storage'
 import { markInstallOnboardingDone } from '@/infrastructure/storage/install-onboarding-storage'
-import AppButton from '@/infrastructure/ui/AppButton.vue'
-import AppButtonGroup from '@/infrastructure/ui/AppButtonGroup.vue'
-import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
+import AppButton from '@/ui/AppButton.vue'
+import AppButtonGroup from '@/ui/AppButtonGroup.vue'
+import AppLinearProgress from '@/ui/AppLinearProgress.vue'
 import {
   deriveGettingStartedProgress,
   isGettingStartedInventorySettling,

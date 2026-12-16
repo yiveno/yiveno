@@ -13,8 +13,8 @@ import {
   startExcerptMediaRepair
 } from '@/infrastructure/messaging/background-client'
 import { MEMORY_VAULT_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-vault-revision-key'
-import AppButton from '@/infrastructure/ui/AppButton.vue'
-import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
+import AppButton from '@/ui/AppButton.vue'
+import AppLinearProgress from '@/ui/AppLinearProgress.vue'
 import { logger } from '@/infrastructure/logging/logger'
 
 defineOptions({ name: 'VaultExcerptMediaRepairBar' })

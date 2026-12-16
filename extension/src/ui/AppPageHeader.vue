@@ -1,0 +1,757 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+
+import { resolveAccountIdentityState } from '@/core/identity/account-identity-state'
+import type { AccountContextData } from '@/core/data-service/account-context'
+import { DEVICE_SESSION_STORAGE_KEY, DeviceSessionSchema } from '@/core/identity/device-session'
+import {
+  TRIAL_TOKEN_SESSION_STORAGE_KEY,
+  TrialTokenSessionSchema
+} from '@/core/identity/trial-token-session'
+import type { SubscriptionSnapshot } from '@/core/identity/subscription-snapshot'
+import { watchAuthSessionStorage } from '@/infrastructure/auth/watch-auth-session-storage'
+import { openExtensionVaultPage } from '@/infrastructure/browser/extension-pages'
+import { openExtensionOptionsPage } from '@/infrastructure/browser/extension-pages'
+import { openExtensionAccountSettings } from '@/infrastructure/browser/website-page'
+import { useResource } from '@/infrastructure/data-service/use-resource'
+import { t } from '@/infrastructure/i18n/t'
+import { authSignIn } from '@/infrastructure/messaging/background-client'
+import AppAccountIdentityChip from '@/ui/AppAccountIdentityChip.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
+import AppIcon from '@/ui/icons/AppIcon.vue'
+
+defineOptions({ name: 'AppPageHeader' })
+
+const props = withDefaults(
+  defineProps<{
+    /** 当前页面对应导航项；该入口不展示，避免自跳。 */
+    current?: 'vault' | 'settings' | 'none'
+    /** Side Panel：展示「新找一轮」入口（图标 + title/aria）。 */
+    showNewFind?: boolean
+    /** 有活动线程时可点；空壳时禁用。 */
+    newFindEnabled?: boolean
+    /**
+     * 是否展示右侧导航（账号 / 金库 / 设置 / DEV）。
+     * Getting Started 等首跑激活页可关，避免首屏 chrome 抢注意力。
+     */
+    showNav?: boolean
+    /**
+     * 是否展示左侧 logo + 产品名。
+     * Side Panel 默认关：Chrome 面板标题已有品牌，再放会重复；无品牌时导航右对齐。
+     */
+    showBrand?: boolean
+    /** Side Panel：本场找回会话标题（字面；无品牌时占左侧）。 */
+    sessionTitle?: string | null
+    /** 标题前缀（可见 This find / 这次找回）。 */
+    sessionTitleLabel?: string | null
+    /** 标题 a11y（This find: …）。 */
+    sessionTitleAria?: string | null
+    /**
+     * 为 true 时品牌文案 / 会话标题渲染为 h1（视觉 class 不变）。
+     * Side Panel 主壳传 true；其它页保持默认，避免重复 h1。
+     */
+    titleHeading?: boolean
+    /**
+     * 是否展示页头身份胶囊（头像 + trial/Free/Pro 档位合并）。
+     * 有导航的顶栏默认开：Side Panel / Vault / Settings / Detail / Review 统一右上角。
+     * 关时仍保留独立账号头像入口；Pro 头像渐变环不受本开关影响。
+     */
+    showIdentityChip?: boolean
+  }>(),
+  {
+    current: 'none',
+    showNewFind: false,
+    newFindEnabled: false,
+    showNav: true,
+    showBrand: true,
+    sessionTitle: null,
+    sessionTitleLabel: null,
+    sessionTitleAria: null,
+    titleHeading: false,
+    showIdentityChip: true
+  }
+)
+
+const emit = defineEmits<{
+  /** 打开金库或设置失败时通知父级。 */
+  navigateError: [message: string]
+  /** 用户显式开新找回线程。 */
+  newFind: []
+}>()
+
+const signedIn = ref(false)
+/** 本地 device/trial 已读完；未完成前不向 resolver 猜 signedIn。 */
+const authKnown = ref(false)
+/** 首帧本地身份读已结束（成功或失败）；失败不得把 authKnown 置 true。 */
+const authHydrated = ref(false)
+/** 安装级试用令牌（无账号） */
+const hasInstallTrialToken = ref(false)
+const avatarUrl = ref('')
+const accountLabel = ref('')
+const accountBusy = ref(false)
+/** 头像图加载失败时回退图标，避免裂图。 */
+const avatarBroken = ref(false)
+
+/** account.context：首帧只读 storage；后台经 SW 协调核刷新。 */
+const accountContext = useResource<AccountContextData>('account.context')
+
+/** 由 context 信封派生订阅快照；无信封 / 字段未知 → null（不猜 Free）。 */
+const subscriptionSnapshot = computed((): SubscriptionSnapshot | null => {
+  const envelope = accountContext.envelope.value
+  const sub = envelope?.data.subscription
+  if (!envelope || !sub) {
+    return null
+  }
+  return {
+    isPro: sub.isPro,
+    tier: sub.tier,
+    status: sub.status,
+    currentPeriodEnd: sub.currentPeriodEnd,
+    cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+    fetchedAt: new Date(envelope.fetchedAtMs).toISOString(),
+    planId: sub.planId ?? null
+  }
+})
+
+const showVault = computed(() => props.current !== 'vault')
+const showSettings = computed(() => props.current !== 'settings')
+/** DEV-only：测试工作台入口；生产构建为 false，按钮不渲染。 */
+const showProbeConsole = import.meta.env.DEV
+
+/** 无品牌时：有会话标题则占左侧；空闲则整行工具条右对齐。 */
+const showSessionTitle = computed(() => !props.showBrand && Boolean(props.sessionTitle?.trim()))
+const headerLayoutClass = computed(() => {
+  if (props.showBrand) {
+    return null
+  }
+  return showSessionTitle.value ? 'app-page-header--with-session' : 'app-page-header--nav-only'
+})
+
+const showAvatarImage = computed(
+  () => signedIn.value && Boolean(avatarUrl.value) && !avatarBroken.value
+)
+
+/** 账号中性身份签；auth 未就绪时传 null，避免猜态。 */
+const identityState = computed(() =>
+  resolveAccountIdentityState({
+    signedIn: authKnown.value ? signedIn.value : null,
+    snapshot: subscriptionSnapshot.value,
+    hasInstallTrialToken: authKnown.value ? hasInstallTrialToken.value : null
+  })
+)
+
+/**
+ * 档位尚未可展示：本地身份未 hydrate，或已登录但 context 仍 unknown（超 maxStale / miss）。
+ * pending 用同几何槽，禁止用 trial/Free/Pro 文案冒充；不猜 Free。
+ */
+const identityPending = computed(() => {
+  if (!authHydrated.value || !accountContext.hydrated.value) {
+    return true
+  }
+  if (!authKnown.value || signedIn.value !== true) {
+    return false
+  }
+  return accountContext.freshness.value === 'unknown' || subscriptionSnapshot.value === null
+})
+
+/** 扩展包内 logo：浅色保持主标；深色切 mono-dark（跟随系统，零布局偏移）。 */
+const brandLogoLightUrl = chrome.runtime.getURL('images/logo-mark.svg')
+const brandLogoDarkUrl = chrome.runtime.getURL('images/logo-mark-mono-dark.svg')
+
+const accountTitle = computed(() => {
+  if (identityPending.value || !authKnown.value) {
+    return t('nav_account')
+  }
+  if (!signedIn.value) {
+    return t('nav_sign_in')
+  }
+  const parts = [t('nav_account')]
+  if (accountLabel.value) {
+    parts.push(accountLabel.value)
+  }
+  if (identityState.value === 'trial') {
+    parts.push(t('account_identity_trial'))
+  } else if (identityState.value === 'free') {
+    parts.push(t('settings_subscription_tier_free'))
+  } else if (identityState.value === 'pro') {
+    parts.push(t('settings_subscription_tier_pro'))
+  }
+  return parts.join(' · ')
+})
+
+/**
+ * 首帧只读 chrome.storage.local（零网络、零 IPC 等待）。
+ * device_session → 头像/登录；trial → 试用签；Pro 来自 account.context 信封。
+ */
+async function hydrateIdentityFromLocalStorage(): Promise<void> {
+  try {
+    const bag = await chrome.storage.local.get([
+      DEVICE_SESSION_STORAGE_KEY,
+      TRIAL_TOKEN_SESSION_STORAGE_KEY
+    ])
+    const deviceParsed = DeviceSessionSchema.safeParse(bag[DEVICE_SESSION_STORAGE_KEY])
+    const trialParsed = TrialTokenSessionSchema.safeParse(bag[TRIAL_TOKEN_SESSION_STORAGE_KEY])
+    authKnown.value = true
+    if (deviceParsed.success) {
+      signedIn.value = true
+      avatarUrl.value = deviceParsed.data.avatarUrl?.trim() ?? ''
+      accountLabel.value =
+        deviceParsed.data.displayName?.trim() || deviceParsed.data.email?.trim() || ''
+      avatarBroken.value = false
+      hasInstallTrialToken.value = false
+    } else {
+      signedIn.value = false
+      avatarUrl.value = ''
+      accountLabel.value = ''
+      hasInstallTrialToken.value = trialParsed.success
+    }
+  } catch {
+    // 读失败保留既有状态，不猜测未登录；不置 authKnown
+  } finally {
+    authHydrated.value = true
+  }
+}
+
+async function handleOpenVault() {
+  try {
+    await openExtensionVaultPage()
+  } catch {
+    emit('navigateError', t('error_open_vault'))
+  }
+}
+
+async function handleOpenSettings() {
+  try {
+    await openExtensionOptionsPage()
+  } catch {
+    emit('navigateError', t('error_open_settings'))
+  }
+}
+
+/** 打开 DEV 测试工作台；动态 import，避免生产包静态依赖 src/dev。 */
+async function handleOpenProbeConsole() {
+  if (!import.meta.env.DEV) {
+    return
+  }
+  try {
+    const { openProbeConsolePage } = await import('@/dev/probe-console/open-probe-console-page')
+    await openProbeConsolePage()
+  } catch {
+    emit('navigateError', 'Could not open the DEV test workbench.')
+  }
+}
+
+async function handleOpenAccount() {
+  if (accountBusy.value) {
+    return
+  }
+  accountBusy.value = true
+  try {
+    if (signedIn.value) {
+      await openExtensionAccountSettings()
+      return
+    }
+    const response = await authSignIn()
+    if (!response.ok) {
+      emit('navigateError', t('settings_error_auth_sign_in'))
+    }
+  } catch {
+    emit(
+      'navigateError',
+      signedIn.value ? t('error_open_account') : t('settings_error_auth_sign_in')
+    )
+  } finally {
+    accountBusy.value = false
+  }
+}
+
+function handleNewFind() {
+  if (!props.newFindEnabled) {
+    return
+  }
+  emit('newFind')
+}
+
+/** 取消登录态订阅。 */
+let stopWatchAuthSession: (() => void) | null = null
+
+onMounted(() => {
+  void hydrateIdentityFromLocalStorage()
+  stopWatchAuthSession = watchAuthSessionStorage(() => {
+    void hydrateIdentityFromLocalStorage()
+  })
+})
+
+onUnmounted(() => {
+  stopWatchAuthSession?.()
+  stopWatchAuthSession = null
+})
+
+// 刷新统一归 useResource（挂载 / 切 active）；退登·换号·清缓存删除信封时零请求、同几何未知态
+</script>
+
+<template>
+  <div class="app-page-header" :class="headerLayoutClass">
+    <div v-if="showBrand" class="app-page-header__brand-row">
+      <span class="app-page-header__logo-picture" aria-hidden="true">
+        <img
+          class="app-page-header__logo app-page-header__logo--light"
+          :src="brandLogoLightUrl"
+          alt=""
+          width="20"
+          height="20"
+          decoding="async"
+        />
+        <img
+          class="app-page-header__logo app-page-header__logo--dark"
+          :src="brandLogoDarkUrl"
+          alt=""
+          width="20"
+          height="20"
+          decoding="async"
+        />
+      </span>
+      <component :is="titleHeading ? 'h1' : 'p'" class="app-page-header__brand">{{
+        t('app_name')
+      }}</component>
+    </div>
+    <div v-else-if="showSessionTitle" class="app-page-header__session">
+      <component
+        :is="titleHeading ? 'h1' : 'p'"
+        class="app-page-header__session-heading"
+        :role="titleHeading ? undefined : 'status'"
+        :aria-label="sessionTitleAria || undefined"
+      >
+        <span v-if="sessionTitleLabel" class="app-page-header__session-label">
+          {{ sessionTitleLabel }}
+        </span>
+        <span class="app-page-header__session-title" :title="sessionTitle || undefined">{{
+          sessionTitle
+        }}</span>
+      </component>
+    </div>
+    <!-- Side Panel 空闲：无品牌无会话标题时仍保留唯一 h1（视觉隐藏，布局不变） -->
+    <h1 v-else-if="titleHeading" class="app-page-header__visually-hidden">{{ t('app_name') }}</h1>
+    <!-- 导航 + 身份胶囊捆成工具行：有会话标题换行时胶囊仍跟 icon 同行，不跟标题跑 -->
+    <div v-if="showNav" class="app-page-header__tools">
+      <nav class="app-page-header__nav" :aria-label="t('nav_aria_label')">
+        <!-- 操作组：本场找相关 -->
+        <span v-if="showNewFind" class="app-page-header__nav-group app-page-header__nav-group--ops">
+          <AppIconButton
+            :title="t('nav_new_find')"
+            :aria-label="t('nav_new_find')"
+            :disabled="!newFindEnabled"
+            @click="handleNewFind"
+          >
+            <AppIcon name="message_circle_plus" size="22px" />
+          </AppIconButton>
+        </span>
+        <!-- 导航组：跨页入口；无身份胶囊时账号入口也在此 -->
+        <span class="app-page-header__nav-group app-page-header__nav-group--pages">
+          <AppIconButton
+            v-if="!showIdentityChip"
+            :title="accountTitle"
+            :aria-label="accountTitle"
+            :disabled="accountBusy"
+            @click="handleOpenAccount"
+          >
+            <span
+              class="app-page-header__avatar-wrap"
+              :class="{ 'app-page-header__avatar-wrap--pro': identityState === 'pro' }"
+            >
+              <img
+                v-if="showAvatarImage"
+                class="app-page-header__avatar"
+                :src="avatarUrl"
+                alt=""
+                width="22"
+                height="22"
+                referrerpolicy="no-referrer"
+                @error="avatarBroken = true"
+              />
+              <span v-else-if="signedIn" class="app-page-header__avatar-picture" aria-hidden="true">
+                <img
+                  class="app-page-header__avatar app-page-header__avatar--brand app-page-header__logo--light"
+                  :src="brandLogoLightUrl"
+                  alt=""
+                  width="22"
+                  height="22"
+                  decoding="async"
+                />
+                <img
+                  class="app-page-header__avatar app-page-header__avatar--brand app-page-header__logo--dark"
+                  :src="brandLogoDarkUrl"
+                  alt=""
+                  width="22"
+                  height="22"
+                  decoding="async"
+                />
+              </span>
+              <AppIcon v-else name="account_circle" size="22px" />
+            </span>
+          </AppIconButton>
+          <AppIconButton
+            v-if="showVault"
+            :title="t('nav_vault')"
+            :aria-label="t('nav_vault')"
+            @click="handleOpenVault"
+          >
+            <AppIcon name="library_books" size="22px" />
+          </AppIconButton>
+          <AppIconButton
+            v-if="showSettings"
+            :title="t('nav_settings')"
+            :aria-label="t('nav_settings')"
+            @click="handleOpenSettings"
+          >
+            <AppIcon name="settings" size="22px" />
+          </AppIconButton>
+          <span v-if="showProbeConsole" class="app-page-header__dev-only">
+            <AppIconButton
+              :title="t('nav_probe_workbench')"
+              :aria-label="t('nav_probe_workbench')"
+              @click="handleOpenProbeConsole"
+            >
+              <AppIcon name="package" size="22px" />
+            </AppIconButton>
+          </span>
+        </span>
+      </nav>
+      <!-- Side Panel：头像 + 档位合并为单个身份胶囊（可点进账号）；禁贴边出血裁切 -->
+      <button
+        v-if="showIdentityChip"
+        type="button"
+        class="app-page-header__identity-capsule"
+        :class="{ 'app-page-header__identity-capsule--pro': identityState === 'pro' }"
+        :title="accountTitle"
+        :aria-label="accountTitle"
+        :aria-busy="identityPending ? 'true' : undefined"
+        :disabled="accountBusy"
+        @click="handleOpenAccount"
+      >
+        <span
+          class="app-page-header__avatar-wrap"
+          :class="{ 'app-page-header__avatar-wrap--pro': identityState === 'pro' }"
+        >
+          <img
+            v-if="showAvatarImage"
+            class="app-page-header__avatar"
+            :src="avatarUrl"
+            alt=""
+            width="22"
+            height="22"
+            referrerpolicy="no-referrer"
+            @error="avatarBroken = true"
+          />
+          <span v-else-if="signedIn" class="app-page-header__avatar-picture" aria-hidden="true">
+            <img
+              class="app-page-header__avatar app-page-header__avatar--brand app-page-header__logo--light"
+              :src="brandLogoLightUrl"
+              alt=""
+              width="22"
+              height="22"
+              decoding="async"
+            />
+            <img
+              class="app-page-header__avatar app-page-header__avatar--brand app-page-header__logo--dark"
+              :src="brandLogoDarkUrl"
+              alt=""
+              width="22"
+              height="22"
+              decoding="async"
+            />
+          </span>
+          <AppIcon v-else name="account_circle" size="22px" />
+        </span>
+        <AppAccountIdentityChip
+          :state="identityState"
+          :pending="identityPending"
+          variant="pill"
+          embedded
+        />
+      </button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.app-page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  max-width: 100%;
+  container-type: inline-size;
+  container-name: page-header;
+}
+
+/* 无品牌、无会话：整行工具条靠右 */
+.app-page-header--nav-only {
+  justify-content: flex-end;
+}
+
+/* 无品牌、有会话标题：标题吃左侧剩余宽，工具行靠右；窄宽时标题与工具行整组换行 */
+.app-page-header--with-session {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  row-gap: var(--space-2xs);
+}
+
+/* basis 让窄宽先整行换行；min-width:0 仍保证标题单行省略 */
+.app-page-header--with-session .app-page-header__session {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.app-page-header__brand-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.app-page-header__session {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+/* 导航 + 身份胶囊：同一行；左右与壳 gutter 对称，禁止贴边出血裁切 */
+.app-page-header__tools {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 0 1 auto;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-width: 0;
+  max-width: 100%;
+  margin-left: auto;
+}
+
+.app-page-header__nav-group {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0;
+}
+
+/* 操作组与导航组之间留一小段，组内仍叠热区 */
+.app-page-header__nav-group--ops + .app-page-header__nav-group--pages {
+  margin-left: var(--space-2xs);
+}
+
+/*
+ * 身份胶囊：头像 + 档位文案合并；弹性宽，禁止定宽 + overflow 裁字。
+ */
+.app-page-header__identity-capsule {
+  display: inline-flex;
+  flex-shrink: 0;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2xs);
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  height: 40px;
+  margin: 0;
+  padding: 0 var(--space-sm) 0 var(--space-2xs);
+  border: none;
+  border-radius: var(--radius-full);
+  color: var(--on-surface-muted);
+  background: color-mix(in srgb, var(--on-surface-muted) 12%, transparent);
+  cursor: pointer;
+}
+
+.app-page-header__identity-capsule:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--on-surface-muted) 18%, transparent);
+}
+
+.app-page-header__identity-capsule:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.app-page-header__identity-capsule:disabled {
+  cursor: default;
+  filter: var(--disabled-filter);
+}
+
+.app-page-header__identity-capsule--pro {
+  color: var(--pro-on-soft);
+  background: var(--pro-gradient-soft);
+}
+
+.app-page-header__identity-capsule--pro:hover:not(:disabled) {
+  /* 压过通用 hover 换底；渐变保留 + inset 轻叠（禁 filter / 几何变换） */
+  background: var(--pro-gradient-soft);
+  box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--surface-ink) 6%, transparent);
+}
+
+/*
+ * 窄栏（≤320px）：藏 DEV 等次要入口，保证身份胶囊不被挤没。
+ * 360px 生产构建（无 DEV）布局不回退。
+ */
+@container page-header (max-width: 320px) {
+  .app-page-header__dev-only {
+    display: none;
+  }
+
+  .app-page-header__identity-capsule {
+    flex-shrink: 0;
+  }
+}
+
+.app-page-header__session-heading {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: var(--space-2xs);
+  min-width: 0;
+  margin: 0;
+  line-height: var(--leading-snug);
+}
+
+.app-page-header__session-label {
+  flex-shrink: 0;
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-medium);
+  color: var(--on-surface-muted);
+}
+
+.app-page-header__session-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--text-meta);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+  color: var(--on-surface);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-page-header__logo-picture {
+  display: block;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  line-height: 0;
+}
+
+.app-page-header__logo {
+  display: block;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+/*
+ * Logo 跟 documentElement data-color-scheme（单点判定），不跟系统媒体。
+ * 须压过 `.app-page-header__avatar { display: block }`：头像区 brand fallback
+ * 同时挂 logo--light/dark，若特异性不够会双标叠出半透明 Y 痕迹。
+ */
+.app-page-header__logo--dark,
+.app-page-header__avatar.app-page-header__logo--dark {
+  display: none;
+}
+
+:global(:root[data-color-scheme='dark']) .app-page-header__logo--light,
+:global(:root[data-color-scheme='dark']) .app-page-header__avatar.app-page-header__logo--light {
+  display: none;
+}
+
+:global(:root[data-color-scheme='dark']) .app-page-header__logo--dark,
+:global(:root[data-color-scheme='dark']) .app-page-header__avatar.app-page-header__logo--dark {
+  display: block;
+}
+
+.app-page-header__avatar-picture {
+  display: block;
+  width: 22px;
+  height: 22px;
+  line-height: 0;
+}
+
+.app-page-header__brand {
+  margin: 0;
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--on-surface-muted);
+}
+
+.app-page-header__nav {
+  display: flex;
+  flex-wrap: nowrap;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.app-page-header__avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 50%;
+  line-height: 0;
+}
+
+/*
+ * Pro 头像环：绝对定位伪元素外扩 2px + mask 挖空成环，不改盒模型 →
+ * Pro/非 Pro 零布局偏移。仅 identityState === pro；unknown 不加环（不猜）。
+ */
+.app-page-header__avatar-wrap--pro::after {
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  background: var(--pro-gradient);
+  pointer-events: none;
+  content: '';
+
+  /* 只留约 2px 环带；半透明品牌标不会透出整块渐变 */
+
+  /* mask 几何色：用语义 surface-ink，禁止组件直触 Brand Core --ink */
+  mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - 2px),
+    var(--surface-ink) calc(100% - 2px)
+  );
+}
+
+.app-page-header__avatar {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.app-page-header__avatar--brand {
+  box-sizing: border-box;
+  padding: 2px;
+  object-fit: contain;
+
+  /* 无头像品牌标：中性底，不跟 Accent */
+  background: color-mix(in srgb, var(--on-surface) 8%, transparent);
+}
+
+/* 空闲 Side Panel：仅 a11y 文档大纲用，不占布局、不可见 */
+.app-page-header__visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+  overflow: hidden;
+
+  /* sr-only：clip 已弃用，与 settings-file-input 同口径 */
+  clip-path: inset(50%);
+}
+</style>

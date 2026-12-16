@@ -83,9 +83,9 @@ import {
   USER_SETTINGS_STORAGE_KEY
 } from '@/content/selection-toolbar/selection-toolbar-settings-lite'
 import type { SelectionToolbarActionConfig } from '@/core/settings/selection-toolbar-actions'
-import { SELECTION_TOOLBAR_ACTION_ICONS } from '@/infrastructure/ui/selection-toolbar-chrome'
-import { applyAccentPreferenceToElement } from '@/infrastructure/ui/color-mode/apply-accent-preference'
-import { applyColorSchemeToElement } from '@/infrastructure/ui/color-mode/apply-color-scheme'
+import { SELECTION_TOOLBAR_ACTION_ICONS } from '@/ui/selection-toolbar-chrome'
+import { applyAccentPreferenceToElement } from '@/ui/color-mode/apply-accent-preference'
+import { applyColorSchemeToElement } from '@/ui/color-mode/apply-color-scheme'
 import { DEFAULT_ACCENT_PREFERENCE, type AccentPreference } from '@/core/settings/accent-preference'
 import type { ColorModePreference } from '@/core/settings/color-mode'
 import {
@@ -99,11 +99,7 @@ import {
 import { SELECTION_TOOLBAR_CRITICAL_MESSAGE_KEYS } from '@/infrastructure/i18n/selection-toolbar-critical-keys'
 import type { MessageKey } from '@/infrastructure/i18n/message-keys'
 import { writeRecallPrefill } from '@/infrastructure/storage/first-recall-onboarding-storage'
-import {
-  getAppIconNodes,
-  getAppIconViewBox,
-  type AppIconName
-} from '@/infrastructure/ui/icons/icon-paths'
+import { getAppIconNodes, getAppIconViewBox, type AppIconName } from '@/ui/icons/icon-paths'
 import { getSelectionToolbarShadowStyles } from '@/content/selection-toolbar/selection-toolbar-shadow-styles'
 
 const TOOLBAR_HOST_ID = 'yiveno-selection-toolbar-host'

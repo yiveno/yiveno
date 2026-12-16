@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-const uiDir = resolve(import.meta.dirname, '../../infrastructure/ui')
+const uiDir = resolve(import.meta.dirname, '../../ui')
 const settingsDir = import.meta.dirname
 
 function readUi(name: string): string {
@@ -73,11 +73,9 @@ describe('Settings 描边分组契约（三修）', () => {
     const personalization = readSettings('SettingsPersonalizationPanel.vue')
     const combined = `${panels}\n${personalization}`
 
-    expect(panels).toContain(
-      "import AppOutlinedGroupLabel from '@/infrastructure/ui/AppOutlinedGroupLabel.vue'"
-    )
+    expect(panels).toContain("import AppOutlinedGroupLabel from '@/ui/AppOutlinedGroupLabel.vue'")
     expect(personalization).toContain(
-      "import AppOutlinedGroupLabel from '@/infrastructure/ui/AppOutlinedGroupLabel.vue'"
+      "import AppOutlinedGroupLabel from '@/ui/AppOutlinedGroupLabel.vue'"
     )
     // label 背景取页面底色 token（深浅同构，禁写死色）
     expect(shared).toMatch(/\.app-outlined-group__label\s*\{[\s\S]*?background:\s*var\(--surface\)/)

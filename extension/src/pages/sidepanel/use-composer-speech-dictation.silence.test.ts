@@ -34,7 +34,7 @@ vi.mock('@/infrastructure/i18n/t', () => ({
   getEffectiveUiLocale: () => 'en'
 }))
 
-vi.mock('@/infrastructure/ui/use-app-toast', () => ({
+vi.mock('@/ui/use-app-toast', () => ({
   showAppToast: vi.fn()
 }))
 

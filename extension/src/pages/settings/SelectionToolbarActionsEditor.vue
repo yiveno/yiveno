@@ -10,10 +10,10 @@ import type {
   SelectionToolbarActionConfig,
   SelectionToolbarActionId
 } from '@/core/settings/selection-toolbar-actions'
-import { prefersReducedMotion } from '@/infrastructure/ui/prefers-reduced-motion'
-import { SELECTION_TOOLBAR_ACTION_ICONS } from '@/infrastructure/ui/selection-toolbar-chrome'
-import '@/infrastructure/ui/selection-toolbar-chrome.css'
-import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
+import { prefersReducedMotion } from '@/ui/prefers-reduced-motion'
+import { SELECTION_TOOLBAR_ACTION_ICONS } from '@/ui/selection-toolbar-chrome'
+import '@/ui/selection-toolbar-chrome.css'
+import AppIcon from '@/ui/icons/AppIcon.vue'
 import { t } from '@/infrastructure/i18n/t'
 
 defineOptions({ name: 'SelectionToolbarActionsEditor' })

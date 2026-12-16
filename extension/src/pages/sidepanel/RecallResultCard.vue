@@ -5,8 +5,8 @@ import type { RecallHighlightPart } from '@/core/recall/highlight-recall-text'
 import { isOpenableExternalSourceUrl } from '@/infrastructure/browser/active-tab-reader'
 import { getChromeFaviconUrl } from '@/infrastructure/browser/chrome-favicon'
 import { t } from '@/infrastructure/i18n/t'
-import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
-import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
+import type { AppIconName } from '@/ui/icons/icon-paths'
+import AppIcon from '@/ui/icons/AppIcon.vue'
 import {
   buildRecallEvidencePayload,
   scheduleRecallEvidenceWhenVisible

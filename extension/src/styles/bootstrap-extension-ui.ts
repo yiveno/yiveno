@@ -5,8 +5,8 @@
  */
 
 import '@/styles/extension-ui.css'
-import { bindScrollingScrollbarIndicator } from '@/infrastructure/ui/bind-scrolling-scrollbar'
-import { installExtensionColorMode } from '@/infrastructure/ui/color-mode/install-extension-color-mode'
+import { bindScrollingScrollbarIndicator } from '@/ui/bind-scrolling-scrollbar'
+import { installExtensionColorMode } from '@/ui/color-mode/install-extension-color-mode'
 
 // 颜色模式：对齐 storage + 媒体变化；首帧防闪靠各页 HTML 内联脚本
 installExtensionColorMode()

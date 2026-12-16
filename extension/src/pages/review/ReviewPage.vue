@@ -18,11 +18,11 @@ import {
 } from '@/infrastructure/browser/extension-pages'
 import { getUILanguage, t } from '@/infrastructure/i18n/t'
 import { fetchDailyReview } from '@/infrastructure/messaging/background-client'
-import AppButton from '@/infrastructure/ui/AppButton.vue'
-import AppEmptyState from '@/infrastructure/ui/AppEmptyState.vue'
-import AppPageHeader from '@/infrastructure/ui/AppPageHeader.vue'
-import AppToastHost from '@/infrastructure/ui/AppToastHost.vue'
-import { useAppToast } from '@/infrastructure/ui/use-app-toast'
+import AppButton from '@/ui/AppButton.vue'
+import AppEmptyState from '@/ui/AppEmptyState.vue'
+import AppPageHeader from '@/ui/AppPageHeader.vue'
+import AppToastHost from '@/ui/AppToastHost.vue'
+import { useAppToast } from '@/ui/use-app-toast'
 
 defineOptions({ name: 'ReviewPage' })
 

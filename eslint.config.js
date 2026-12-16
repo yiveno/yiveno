@@ -358,8 +358,7 @@ const indexedDbImportPatterns = [
 const infraVueImportPatterns = [
   {
     group: ['**/*.vue'],
-    message:
-      'infrastructure 子目录（除 ui/）禁止依赖 Vue 组件；UI 组件仅允许位于 infrastructure/ui/**。'
+    message: 'infrastructure 子目录禁止依赖 Vue 组件；UI 组件仅允许位于 extension/src/ui/**。'
   }
 ]
 
@@ -741,7 +740,7 @@ export default [
     }
   },
 
-  // 其余 extension/src（content / dev / infrastructure/ui / …）：禁 bookmarks+storage+supabase
+  // 其余 extension/src（content / dev / ui / …）：禁 bookmarks+storage+supabase
   {
     files: ['extension/src/**/*.{ts,tsx,vue,js}'],
     ignores: [

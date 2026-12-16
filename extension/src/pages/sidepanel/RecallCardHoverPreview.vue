@@ -10,8 +10,8 @@ import { isOpenableExternalSourceUrl } from '@/infrastructure/browser/active-tab
 import { getChromeFaviconUrl } from '@/infrastructure/browser/chrome-favicon'
 import { t } from '@/infrastructure/i18n/t'
 import { getPagePreview } from '@/infrastructure/messaging/background-client'
-import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
-import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
+import AppIcon from '@/ui/icons/AppIcon.vue'
+import type { AppIconName } from '@/ui/icons/icon-paths'
 import type { RecallCardModel } from '@/pages/sidepanel/RecallResultCard.vue'
 import {
   placeHoverPreviewInPanel,
