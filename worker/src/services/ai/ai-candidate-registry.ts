@@ -66,7 +66,8 @@ export type AiCandidateEntry = {
  * 与 gateway-compat / deepseek adapter 读取的 Secret 对齐。
  */
 export const AI_CANDIDATE_KNOWN_API_KEY_ENV_NAMES = [
-  'DEEPSEEK_API_KEY',
+  'CF_AIG_RUN_TOKEN',
+  'DEEPSEEK_API_KEY', // gateway-compat deepseek/ 前缀仍可读；原生 deepseek 用 CF_AIG_RUN_TOKEN
   'OPENAI_API_KEY',
   'GOOGLE_AI_API_KEY',
   'GROQ_API_KEY'
@@ -78,11 +79,12 @@ export const AI_CANDIDATE_REGISTRY: readonly AiCandidateEntry[] = [
     candidateId: 'deepseek-flash',
     providerId: 'deepseek',
     model: 'deepseek-flash',
-    apiKeyEnv: 'DEEPSEEK_API_KEY',
+    apiKeyEnv: 'CF_AIG_RUN_TOKEN',
     privacyTier: 'paid_standard',
     qualifiedTaskKinds: [...AI_CHAT_TASK_KINDS],
     evalNote:
-      '2026-11-27：现任生产对照组（AI_PROVIDER=deepseek）；全部 taskKind 合格；Batch 2 注册表落地。',
+      '2026-11-27：现任生产对照组（AI_PROVIDER=deepseek）；全部 taskKind 合格；Batch 2 注册表落地。' +
+      '2026-12-17：原生路径改 Gateway BYOK（CF_AIG_RUN_TOKEN），不持 DEEPSEEK_API_KEY。',
     enabled: true
   },
   {

@@ -14,6 +14,7 @@ export const SHARED_OPTIONAL_KEYS = Object.freeze([
   'DODO_PRODUCT_ID_FOUNDING_MONTHLY',
   'DODO_PRODUCT_ID_FOUNDING_ANNUAL',
   'BILLING_FOUNDING_ENABLED',
+  'CF_AIG_RUN_TOKEN',
   'DEEPSEEK_API_KEY',
   'OPENAI_API_KEY',
   'GOOGLE_AI_API_KEY',
@@ -47,7 +48,7 @@ export const WORKER_KEYS = Object.freeze([
   'SUPABASE_ANON_KEY',
   'SUPABASE_SERVICE_ROLE_KEY',
   'WEBSITE_URL',
-  'DEEPSEEK_API_KEY',
+  'CF_AIG_RUN_TOKEN',
   'OPENAI_API_KEY',
   'GOOGLE_AI_API_KEY',
   'GROQ_API_KEY',
@@ -166,6 +167,8 @@ export const WORKER_OPTIONAL_KEYS = Object.freeze([
   'AI_EXTRACT_PRO_MONTHLY_QUOTA',
   'AI_ROUTING_MODE',
   'AI_GATEWAY_TOKEN',
+  /** 仅 gateway-compat deepseek/；原生路径不读；可经 .dev.vars.local 注入 */
+  'DEEPSEEK_API_KEY',
   'SUBSCRIPTION_RECONCILE_SCHEDULED_ENABLED'
 ])
 
@@ -176,7 +179,7 @@ export const WORKER_BINDINGS = Object.freeze(['AI', 'EMAIL', 'AI_USAGE_KV', 'AI_
 export const LEGACY_ENV_KEYS = Object.freeze([])
 
 export const PRODUCTION_SECRET_GROUPS = Object.freeze({
-  core: Object.freeze(['SUPABASE_SERVICE_ROLE_KEY', 'DEEPSEEK_API_KEY', 'TURNSTILE_SECRET_KEY']),
+  core: Object.freeze(['SUPABASE_SERVICE_ROLE_KEY', 'CF_AIG_RUN_TOKEN', 'TURNSTILE_SECRET_KEY']),
   dodo: Object.freeze([
     'DODO_PAYMENTS_API_KEY',
     'DODO_PAYMENTS_WEBHOOK_KEY',
@@ -191,6 +194,7 @@ export const PRODUCTION_SECRET_GROUPS = Object.freeze({
     'ALIYUN_DM_ACCESS_KEY_ID',
     'ALIYUN_DM_ACCESS_KEY_SECRET',
     'AI_GATEWAY_TOKEN',
+    'DEEPSEEK_API_KEY', // 存量 secret；验收后删除。gateway-compat deepseek/ 可选；原生路径不读
     'OPENAI_API_KEY',
     'GOOGLE_AI_API_KEY',
     'GROQ_API_KEY',
@@ -269,10 +273,21 @@ const KEY_META_OVERRIDES = Object.freeze({
     targets: 'worker/.dev.vars.local（可选）',
     authority: '本地覆盖层；勿手改生成的 .dev.vars'
   },
+  CF_AIG_RUN_TOKEN: {
+    category: 'secret',
+    targets: 'shared/profile → worker',
+    authority: 'Worker 必需；AI Gateway Run token（cf-aig-authorization）；deepseek 原生 BYOK 路径'
+  },
   AI_GATEWAY_TOKEN: {
     category: 'secret',
     targets: 'worker optional / production secret',
-    authority: '可选；Authenticated Gateway 时需要'
+    authority: '可选；仅 AI_PROVIDER=gateway-compat 时可能需要'
+  },
+  DEEPSEEK_API_KEY: {
+    category: 'secret',
+    targets: 'shared optional（eval / gateway-compat；不进 WORKER_KEYS 主路径）',
+    authority:
+      '原生 deepseek 已改 Gateway BYOK，Worker 主路径不读；留作 extension eval / gateway-compat；生产存量待验收后删'
   },
   CLOUDFLARE_API_TOKEN: {
     category: 'secret',

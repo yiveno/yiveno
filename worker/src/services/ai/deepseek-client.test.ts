@@ -3,8 +3,10 @@ import type { Env } from '../../types/env'
 
 function createEnv(overrides: Record<string, unknown> = {}): Env {
   return {
-    DEEPSEEK_API_KEY: 'deepseek-test-key',
+    CF_AIG_RUN_TOKEN: 'cf-aig-test-token',
     AI_HOSTED_MODEL: 'deepseek-flash',
+    AI_GATEWAY_ACCOUNT_ID: 'acc-test',
+    AI_GATEWAY_ID: 'yiveno',
     ...overrides
   } as unknown as Env
 }
@@ -118,12 +120,16 @@ describe('completeWithDeepSeek', () => {
     }
   })
 
-  test('配置 AI Gateway 时请求打到 gateway.ai.cloudflare.com', async () => {
-    const fetchMock = mock(async (input: RequestInfo | URL) => {
+  test('请求打到 gateway.ai.cloudflare.com 且带 BYOK 头', async () => {
+    const fetchMock = mock(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       expect(url).toBe(
         'https://gateway.ai.cloudflare.com/v1/acc-test/yiveno/deepseek/chat/completions'
       )
+      const headers = new Headers(init?.headers)
+      expect(headers.get('cf-aig-authorization')).toBe('Bearer cf-aig-test-token')
+      expect(headers.get('cf-aig-byok-alias')).toBe('yiveno-gateway-byok')
+      expect(headers.has('authorization')).toBe(false)
       return new Response(
         JSON.stringify({
           choices: [{ message: { content: 'gw-ok' }, finish_reason: 'stop' }]
@@ -137,36 +143,22 @@ describe('completeWithDeepSeek', () => {
 
     try {
       const { completeWithDeepSeek } = await import('./deepseek-ai-chat-provider')
-      const result = await completeWithDeepSeek(
-        createEnv({
-          AI_GATEWAY_ACCOUNT_ID: 'acc-test',
-          AI_GATEWAY_ID: 'yiveno'
-        }),
-        'hello'
-      )
+      const result = await completeWithDeepSeek(createEnv(), 'hello')
       expect(result.text).toBe('gw-ok')
+      expect(fetchMock).toHaveBeenCalledTimes(1)
     } finally {
       globalThis.fetch = originalFetch
     }
   })
 
-  test('Gateway 401 且无 AI_GATEWAY_TOKEN 时回退直连', async () => {
+  test('Gateway 401 不回退直连', async () => {
     const urls: string[] = []
     const fetchMock = mock(async (input: RequestInfo | URL) => {
-      const url = String(input)
-      urls.push(url)
-      if (url.includes('gateway.ai.cloudflare.com')) {
-        return new Response(JSON.stringify({ error: { message: 'Unauthorized' } }), {
-          status: 401,
-          headers: { 'content-type': 'application/json' }
-        })
-      }
-      return new Response(
-        JSON.stringify({
-          choices: [{ message: { content: 'direct-ok' }, finish_reason: 'stop' }]
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } }
-      )
+      urls.push(String(input))
+      return new Response(JSON.stringify({ error: { message: 'Unauthorized' } }), {
+        status: 401,
+        headers: { 'content-type': 'application/json' }
+      })
     })
 
     const originalFetch = globalThis.fetch
@@ -174,48 +166,11 @@ describe('completeWithDeepSeek', () => {
 
     try {
       const { completeWithDeepSeek } = await import('./deepseek-ai-chat-provider')
-      const result = await completeWithDeepSeek(
-        createEnv({
-          AI_GATEWAY_ACCOUNT_ID: 'acc-test',
-          AI_GATEWAY_ID: 'yiveno'
-        }),
-        'hello'
+      await expect(completeWithDeepSeek(createEnv(), 'hello')).rejects.toThrow(
+        'ai_gateway_unauthorized'
       )
-      expect(result.text).toBe('direct-ok')
+      expect(urls).toHaveLength(1)
       expect(urls[0]).toContain('gateway.ai.cloudflare.com')
-      expect(urls[1]).toContain('api.deepseek.com')
-    } finally {
-      globalThis.fetch = originalFetch
-    }
-  })
-
-  test('有 AI_GATEWAY_TOKEN 时带上 cf-aig-authorization', async () => {
-    const fetchMock = mock(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      const headers = new Headers(init?.headers)
-      expect(headers.get('cf-aig-authorization')).toBe('Bearer cf-aig-test-token')
-      expect(headers.get('authorization')).toBe('Bearer deepseek-test-key')
-      return new Response(
-        JSON.stringify({
-          choices: [{ message: { content: 'authed-ok' }, finish_reason: 'stop' }]
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } }
-      )
-    })
-
-    const originalFetch = globalThis.fetch
-    globalThis.fetch = fetchMock as unknown as typeof fetch
-
-    try {
-      const { completeWithDeepSeek } = await import('./deepseek-ai-chat-provider')
-      const result = await completeWithDeepSeek(
-        createEnv({
-          AI_GATEWAY_ACCOUNT_ID: 'acc-test',
-          AI_GATEWAY_ID: 'yiveno',
-          AI_GATEWAY_TOKEN: 'cf-aig-test-token'
-        }),
-        'hello'
-      )
-      expect(result.text).toBe('authed-ok')
     } finally {
       globalThis.fetch = originalFetch
     }

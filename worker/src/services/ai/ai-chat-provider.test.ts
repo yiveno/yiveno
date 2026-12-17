@@ -6,7 +6,9 @@ import { AiProviderError } from './ai-provider-error'
 
 function env(overrides: Record<string, unknown> = {}): Env {
   return {
-    DEEPSEEK_API_KEY: 'k',
+    CF_AIG_RUN_TOKEN: 'cf-aig-test-token',
+    AI_GATEWAY_ACCOUNT_ID: 'acc-test',
+    AI_GATEWAY_ID: 'yiveno',
     ...overrides
   } as unknown as Env
 }

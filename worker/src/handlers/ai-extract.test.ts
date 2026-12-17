@@ -21,7 +21,9 @@ function createEnv(overrides: Record<string, unknown> = {}): Env {
     SUPABASE_SERVICE_ROLE_KEY: 'service-role-key',
     WEBSITE_URL: 'https://example.com',
     AI_USAGE_KV: createKvMock() as unknown as Env['AI_USAGE_KV'],
-    DEEPSEEK_API_KEY: 'test-key',
+    CF_AIG_RUN_TOKEN: 'cf-aig-test-token',
+    AI_GATEWAY_ACCOUNT_ID: 'acc-test',
+    AI_GATEWAY_ID: 'yiveno',
     ...overrides
   } as unknown as Env
 }

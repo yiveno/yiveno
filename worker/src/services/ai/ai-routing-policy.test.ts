@@ -150,7 +150,7 @@ function paidCandidate(id: string, overrides: Partial<AiCandidateEntry> = {}): A
     candidateId: id,
     providerId: 'deepseek',
     model: `${id}-model`,
-    apiKeyEnv: 'DEEPSEEK_API_KEY',
+    apiKeyEnv: 'CF_AIG_RUN_TOKEN',
     privacyTier: 'paid_standard',
     qualifiedTaskKinds: [...AI_CHAT_TASK_KINDS],
     evalNote: 'test',

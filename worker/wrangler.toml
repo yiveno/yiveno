@@ -42,7 +42,7 @@ AI_HOSTED_MODEL_DREAMING = "deepseek-flash"
 AI_HOSTED_MONTHLY_QUOTA = "1000"
 # 聊天补全 Provider（默认 deepseek；换厂商时改此值并实现对应 adapter）
 AI_PROVIDER = "deepseek"
-# 未配 AI Gateway 时的直连回退；配置了 AI_GATEWAY_* 后实际走 Gateway
+# DeepSeek provider 根（原生 adapter 经 AI_GATEWAY_* BYOK；本值仅作 URL 解析回落）
 DEEPSEEK_API_BASE = "https://api.deepseek.com"
 # Cloudflare AI Gateway（Dashboard → AI → AI Gateway 创建名为 yiveno 的 gateway）
 AI_GATEWAY_ACCOUNT_ID = "231a6a08dec7fe0133fbaac8c5e55b2a"

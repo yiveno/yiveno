@@ -93,7 +93,9 @@ function createEnv(overrides: Record<string, unknown> = {}): Env {
     SUPABASE_SERVICE_ROLE_KEY: 'service-role-key',
     WEBSITE_URL: 'https://example.com',
     TURNSTILE_SECRET_KEY: 'secret',
-    DEEPSEEK_API_KEY: 'sk-test',
+    CF_AIG_RUN_TOKEN: 'cf-aig-test-token',
+    AI_GATEWAY_ACCOUNT_ID: 'acc-test',
+    AI_GATEWAY_ID: 'yiveno',
     AI_USAGE_KV: createKvMock(),
     AI: {
       run: async () => ({

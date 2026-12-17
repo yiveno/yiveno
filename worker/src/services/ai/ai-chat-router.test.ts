@@ -27,7 +27,9 @@ const originalConsoleWarn = console.warn
 function env(overrides: Record<string, unknown> = {}): Env {
   return {
     AI_PROVIDER: 'deepseek',
-    DEEPSEEK_API_KEY: 'sk-test',
+    CF_AIG_RUN_TOKEN: 'cf-aig-test-token',
+    AI_GATEWAY_ACCOUNT_ID: 'acc-test',
+    AI_GATEWAY_ID: 'yiveno',
     AI_HOSTED_MODEL: 'deepseek-flash',
     ...overrides
   } as unknown as Env
@@ -829,7 +831,7 @@ function paidCandidate(id: string, overrides: Partial<AiCandidateEntry> = {}): A
     candidateId: id,
     providerId: 'deepseek',
     model: overrides.model ?? `${id}-model`,
-    apiKeyEnv: 'DEEPSEEK_API_KEY',
+    apiKeyEnv: 'CF_AIG_RUN_TOKEN',
     privacyTier: 'paid_standard',
     qualifiedTaskKinds: [...AI_CHAT_TASK_KINDS],
     evalNote: 'test',

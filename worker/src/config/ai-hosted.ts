@@ -2,7 +2,7 @@
  * 托管 LLM 服务端配置
  *
  * 配额与模型由服务端控制，前端仅展示。
- * DeepSeek 默认经 Cloudflare AI Gateway 转发（观测 / 限流 / 预算）；未配 Gateway 时直连。
+ * DeepSeek 经 Cloudflare AI Gateway BYOK 转发（观测 / 限流 / 预算）；Worker 不持 DeepSeek 钥匙。
  */
 
 /** 默认托管模型 */
@@ -23,7 +23,7 @@ export const AI_HOSTED_PRO_DAILY_CAP = 120
 /** 匿名试用：LLM 终身次数（不按月重置） */
 export const AI_HOSTED_ANONYMOUS_LIFETIME_QUOTA = 15
 
-/** DeepSeek API 默认 Base URL（直连回退） */
+/** DeepSeek API 默认 Base URL（未配 Gateway 时的 URL 解析回落；原生 adapter 仍要求 Gateway） */
 export const DEEPSEEK_DEFAULT_BASE_URL = 'https://api.deepseek.com'
 
 /** Cloudflare AI Gateway 根域名 */

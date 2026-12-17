@@ -87,10 +87,22 @@ export type Env = Cloudflare.Env & {
    */
   AI_ROUTING_MODE?: string
   /**
-   * AI Gateway Authenticated Gateway 的 Run token。
-   * 写入请求头 `cf-aig-authorization`；未配置且 Gateway 开鉴权时会 401（客户端将回退直连）。
+   * AI Gateway Run token（deepseek 原生 adapter 必需）。
+   * 写入 `cf-aig-authorization`；与 BYOK 别名 `yiveno-gateway-byok` 联用。
+   * 生产 Secret；本地经 env sync → `.dev.vars`。
+   * 亦见于 Cloudflare.Env（types:gen）；此处作语义说明与缺绑定兜底。
+   */
+  CF_AIG_RUN_TOKEN?: string
+  /**
+   * AI Gateway Authenticated Gateway 的 Run token（仅 `AI_PROVIDER=gateway-compat`）。
+   * deepseek 原生路径改用 `CF_AIG_RUN_TOKEN`，不再读本键。
    */
   AI_GATEWAY_TOKEN?: string
+  /**
+   * DeepSeek API key（可选；仅 `AI_PROVIDER=gateway-compat` 且模型前缀 deepseek/）。
+   * deepseek 原生 adapter 经 Gateway BYOK，不读本键。
+   */
+  DEEPSEEK_API_KEY?: string
   /**
    * OpenAI API key（可选；仅 `AI_PROVIDER=gateway-compat` 且模型前缀 openai/ 时需要）。
    */

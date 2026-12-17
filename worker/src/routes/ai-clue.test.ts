@@ -19,7 +19,9 @@ function createBaseEnv(overrides: Record<string, unknown> = {}): Env {
     SUPABASE_ANON_KEY: 'anon-key',
     SUPABASE_SERVICE_ROLE_KEY: 'service-role-key',
     WEBSITE_URL: 'https://example.com',
-    DEEPSEEK_API_KEY: 'deepseek-test-key',
+    CF_AIG_RUN_TOKEN: 'cf-aig-test-token',
+    AI_GATEWAY_ACCOUNT_ID: 'acc-test',
+    AI_GATEWAY_ID: 'yiveno',
     AI_HOSTED_MODEL: 'deepseek-flash',
     AI_HOSTED_MONTHLY_QUOTA: '999',
     AI_USAGE_KV: createKvMock() as Env['AI_USAGE_KV'],
@@ -40,7 +42,7 @@ describe('POST /api/ai/clue/complete', () => {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ prompt: 'hello' })
       }),
-      createBaseEnv({ DEEPSEEK_API_KEY: '' })
+      createBaseEnv({ CF_AIG_RUN_TOKEN: '' })
     )
     expect(response.status).toBe(503)
     const payload = (await response.json()) as { error?: string }
@@ -135,7 +137,7 @@ describe('POST /api/ai/clue/complete', () => {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({})
       },
-      createBaseEnv({ DEEPSEEK_API_KEY: '' })
+      createBaseEnv({ CF_AIG_RUN_TOKEN: '' })
     )
     // 无 key → 503；证明路由可达
     expect(response.status).toBe(503)

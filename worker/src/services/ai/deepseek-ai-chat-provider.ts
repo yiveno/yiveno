@@ -1,15 +1,14 @@
 /**
  * DeepSeek Chat Completions adapter（第一个 AiChatProvider 实现）。
  *
- * 默认经 Cloudflare AI Gateway 转发；未配置 Gateway 时直连 api.deepseek.com。
- * Gateway 若开启 Authenticated Gateway，需 Secret `AI_GATEWAY_TOKEN` → 头 `cf-aig-authorization`。
- * 经 Gateway 时发 `cf-aig-collect-log-payload: false`，关闭 prompt/response 正文落盘（元数据日志仍保留）。
- * 经 Gateway 时发 `cf-aig-skip-cache: true`（缓存键不含用户身份且命中仍扣配额，收益近零故关闭）。
- * 上游失败抛 AiProviderError（结构化 kind / status / vendorCode）；保留 2009 与 Gateway 401 归因文案。
+ * 经 Cloudflare AI Gateway BYOK 转发：Worker 不持有 DeepSeek 钥匙。
+ * 鉴权头仅 `cf-aig-authorization`（Bearer `CF_AIG_RUN_TOKEN`）与
+ * `cf-aig-byok-alias: yiveno-gateway-byok`；不含 `Authorization`。
+ * 恒发 `cf-aig-collect-log-payload: false` 与 `cf-aig-skip-cache: true`。
+ * Gateway 非 2xx / 网络失败诚实报错，不回退直连、不静默降级。
  */
 
 import {
-  DEEPSEEK_DEFAULT_BASE_URL,
   resolveDeepSeekChatCompletionsUrl,
   isDeepSeekAiGatewayEnabled,
   resolveHostedModel,
@@ -17,7 +16,6 @@ import {
 } from '../../config/ai-hosted'
 import { resolveCompletionTokensHardCap } from '../../config/ai-task-kind'
 import type { Env } from '../../types/env'
-import { warn as logWarn } from '../../utils/logger'
 import type {
   AiChatCompleteRequest,
   AiChatCompleteResult,
@@ -36,7 +34,10 @@ import {
 
 const PROVIDER_ID = 'deepseek'
 
-/** Gateway / DeepSeek 错误体；code 2009 = provider 拒 key（可能是 number 或 string） */
+/** AI Gateway BYOK 别名（Dashboard 录入；非默认别名，请求必须带此头） */
+const CF_AIG_BYOK_ALIAS = 'yiveno-gateway-byok'
+
+/** Gateway / DeepSeek 错误体；code 2009 = BYOK 侧 key 被拒（可能是 number 或 string） */
 interface DeepSeekChatResponse {
   choices?: Array<{
     finish_reason?: string
@@ -60,19 +61,6 @@ interface DeepSeekChatResponse {
   }
 }
 
-/** 401 成因：2009 = provider 拒 key；否则按网关鉴权解释 */
-type AuthFailCause = 'provider_key_rejected' | 'gateway_auth' | 'unknown'
-
-function resolveAuthFailCause(errorCode: number | string | undefined): AuthFailCause {
-  if (errorCode !== undefined && String(errorCode) === '2009') {
-    return 'provider_key_rejected'
-  }
-  if (errorCode !== undefined) {
-    return 'gateway_auth'
-  }
-  return 'unknown'
-}
-
 function buildChatBody(
   model: string,
   messages: AiChatMessage[],
@@ -89,47 +77,30 @@ function buildChatBody(
   })
 }
 
-function buildAuthHeaders(env: Env, apiKey: string, viaGateway: boolean): Record<string, string> {
-  const headers: Record<string, string> = {
+/**
+ * Gateway BYOK 请求头：不得含 Authorization，不得引用 DeepSeek 钥匙。
+ */
+function buildGatewayByokHeaders(runToken: string): Record<string, string> {
+  return {
     'content-type': 'application/json',
-    authorization: `Bearer ${apiKey}`,
-    'user-agent': viaGateway
-      ? 'yiveno-worker/deepseek-via-aigateway'
-      : 'yiveno-worker/deepseek-direct'
+    'user-agent': 'yiveno-worker/deepseek-via-aigateway',
+    'cf-aig-authorization': `Bearer ${runToken}`,
+    'cf-aig-byok-alias': CF_AIG_BYOK_ALIAS,
+    // 只关 payload 正文日志；token/费用/延迟等元数据仍由 Gateway 采集
+    'cf-aig-collect-log-payload': 'false',
+    'cf-aig-skip-cache': 'true'
   }
-  const gatewayToken = env.AI_GATEWAY_TOKEN?.trim()
-  if (viaGateway && gatewayToken) {
-    headers['cf-aig-authorization'] = `Bearer ${gatewayToken}`
-  }
-  // 只关 payload 正文日志；token/费用/延迟等元数据仍由 Gateway 采集
-  if (viaGateway) {
-    headers['cf-aig-collect-log-payload'] = 'false'
-    headers['cf-aig-skip-cache'] = 'true'
-  }
-  return headers
 }
 
-function formatUpstreamError(
-  viaGateway: boolean,
-  status: number,
-  message: string,
-  hasGatewayToken: boolean,
-  errorCode?: number | string
-): string {
+function formatUpstreamError(status: number, message: string, errorCode?: number | string): string {
   if (status === 401 && String(errorCode) === '2009') {
     return (
-      'deepseek_api_key_rejected: DeepSeek 拒绝了 API key（错误码 2009）。' +
-      '请检查 DEEPSEEK_API_KEY 是否有效或账户是否欠费。'
+      'deepseek_byok_key_rejected: Gateway BYOK 侧 DeepSeek key 被拒（错误码 2009）。' +
+      '请检查 AI Gateway 别名 yiveno-gateway-byok 录入的钥匙或账户余额。'
     )
   }
-  if (viaGateway && status === 401) {
-    if (!hasGatewayToken) {
-      return (
-        'ai_gateway_unauthorized: Gateway 开启了 Authenticated Gateway，但未配置 AI_GATEWAY_TOKEN。' +
-        '请在 Dashboard 关闭鉴权，或创建 Run token 写入 Secret AI_GATEWAY_TOKEN（头 cf-aig-authorization）。'
-      )
-    }
-    return `ai_gateway_unauthorized: ${message}（检查 AI_GATEWAY_TOKEN 是否有效）`
+  if (status === 401) {
+    return `ai_gateway_unauthorized: ${message || 'Unauthorized'}（检查 CF_AIG_RUN_TOKEN 与 cf-aig-byok-alias）`
   }
   return message || 'deepseek_request_failed'
 }
@@ -154,38 +125,23 @@ async function readJsonPayload(
 }
 
 function throwDeepSeekUpstreamFailure(args: {
-  viaGateway: boolean
-  path: 'gateway' | 'direct'
   model: string
   status: number
   statusText: string
   headers: Headers
-  hasGatewayToken: boolean
   payload: DeepSeekChatResponse | null
   rawPreview?: string
-  /** 直连回退失败时附加说明 */
-  directFallbackSuffix?: string
 }): never {
   const err = args.payload?.error
   const failMessage = err?.message || args.statusText || 'deepseek_request_failed'
   const vendorCode = normalizeVendorCode(err?.code)
-  const causeCore = formatUpstreamError(
-    args.viaGateway,
-    args.status,
-    failMessage,
-    args.hasGatewayToken,
-    err?.code
-  )
-  const causeMessage = args.directFallbackSuffix
-    ? `${causeCore}${args.directFallbackSuffix}`
-    : causeCore
+  const causeMessage = formatUpstreamError(args.status, failMessage, err?.code)
 
   const detailsSource = {
-    path: args.path,
+    path: 'gateway' as const,
     ...(err?.type !== undefined ? { type: err.type } : {}),
     ...(err?.details !== undefined ? { vendorDetails: err.details } : {}),
-    ...(args.rawPreview ? { rawPreview: args.rawPreview } : {}),
-    ...(args.directFallbackSuffix ? { directFallback: true } : {})
+    ...(args.rawPreview ? { rawPreview: args.rawPreview } : {})
   }
   const details = sanitizeAiProviderDetails(detailsSource)
   const rateLimitHeaders = pickRateLimitHeaders(args.headers)
@@ -217,21 +173,30 @@ export const deepseekAiChatProvider: AiChatProvider = {
   id: PROVIDER_ID,
 
   isConfigured(env: Env): boolean {
-    return Boolean(env.DEEPSEEK_API_KEY?.trim())
+    return Boolean(env.CF_AIG_RUN_TOKEN?.trim())
   },
 
   async complete(env: Env, request: AiChatCompleteRequest): Promise<AiChatCompleteResult> {
-    const apiKey = env.DEEPSEEK_API_KEY?.trim()
-    if (!apiKey) {
+    const runToken = env.CF_AIG_RUN_TOKEN?.trim()
+    if (!runToken) {
       throw new AiProviderError({
         kind: 'misconfigured',
         providerId: PROVIDER_ID,
         vendor: 'deepseek',
-        causeMessage: 'DEEPSEEK_API_KEY 未配置'
+        causeMessage: 'CF_AIG_RUN_TOKEN 未配置'
       })
     }
 
-    const viaGateway = isDeepSeekAiGatewayEnabled(env)
+    if (!isDeepSeekAiGatewayEnabled(env)) {
+      throw new AiProviderError({
+        kind: 'misconfigured',
+        providerId: PROVIDER_ID,
+        vendor: 'deepseek',
+        causeMessage:
+          'deepseek_gateway_required: DeepSeek 仅经 AI Gateway BYOK；需配置 AI_GATEWAY_ACCOUNT_ID 与 AI_GATEWAY_ID'
+      })
+    }
+
     const completionsUrl = resolveDeepSeekChatCompletionsUrl(env)
     const model = request.model?.trim() || resolveHostedModel(env)
     // 尊重任务天花板（dreaming 可达 3000）；无 taskKind 仍硬顶 1024
@@ -242,7 +207,6 @@ export const deepseekAiChatProvider: AiChatProvider = {
     )
     const temperature = request.temperature ?? 0.6
     const disableThinking = request.disableThinking !== false
-    const hasGatewayToken = Boolean(env.AI_GATEWAY_TOKEN?.trim())
     const messages = resolveMessages(request)
     const body = buildChatBody(model, messages, maxTokens, temperature, disableThinking)
 
@@ -250,7 +214,7 @@ export const deepseekAiChatProvider: AiChatProvider = {
     try {
       response = await fetch(completionsUrl, {
         method: 'POST',
-        headers: buildAuthHeaders(env, apiKey, viaGateway),
+        headers: buildGatewayByokHeaders(runToken),
         body
       })
     } catch (err) {
@@ -266,97 +230,22 @@ export const deepseekAiChatProvider: AiChatProvider = {
       })
     }
 
-    // Gateway 鉴权开了但未配 CF token：回退直连，避免本地线索理解整段挂死
-    if (viaGateway && response.status === 401 && !hasGatewayToken) {
-      const gatewayParsed = await readJsonPayload(response)
-      const gatewayFailPayload = gatewayParsed.ok ? gatewayParsed.payload : {}
-      const gatewayErrorCode = gatewayFailPayload.error?.code
-      const authFailCause = resolveAuthFailCause(gatewayErrorCode)
-      logWarn('deepseek_gateway_401_fallback_direct', {
-        status: 401,
-        errorCode: gatewayErrorCode ?? null,
-        authFailCause,
-        path: 'direct_retry',
-        model
-      })
-
-      const directUrl = `${DEEPSEEK_DEFAULT_BASE_URL}/v1/chat/completions`
-      try {
-        response = await fetch(directUrl, {
-          method: 'POST',
-          headers: buildAuthHeaders(env, apiKey, false),
-          body
-        })
-      } catch (err) {
-        const kind = classifyFetchFailure(err)
-        const causeMessage =
-          err instanceof Error ? err.message : `deepseek_fetch_failed:${String(err)}`
-        throw new AiProviderError({
-          kind,
-          providerId: PROVIDER_ID,
-          vendor: 'deepseek',
-          model,
-          causeMessage: `${causeMessage}；直连回退亦失败: ${causeMessage}`,
-          details: sanitizeAiProviderDetails({ path: 'direct', directFallback: true })
-        })
-      }
-
-      if (!response.ok) {
-        const parsed = await readJsonPayload(response)
-        if (parsed.ok) {
-          const failMessage =
-            parsed.payload.error?.message || response.statusText || 'deepseek_request_failed'
-          throwDeepSeekUpstreamFailure({
-            viaGateway: false,
-            path: 'direct',
-            model,
-            status: response.status,
-            statusText: response.statusText,
-            headers: response.headers,
-            hasGatewayToken: false,
-            payload: parsed.payload,
-            directFallbackSuffix: `；直连回退亦失败: ${failMessage}`
-          })
-        }
-        throwDeepSeekUpstreamFailure({
-          viaGateway: false,
-          path: 'direct',
-          model,
-          status: response.status,
-          statusText: response.statusText,
-          headers: response.headers,
-          hasGatewayToken: false,
-          payload: null,
-          rawPreview: parsed.rawPreview,
-          directFallbackSuffix: `；直连回退亦失败: ${response.statusText || 'deepseek_request_failed'}`
-        })
-      }
-      logWarn('deepseek_gateway_401_fallback_direct_ok', {
-        path: 'direct',
-        model
-      })
-    } else if (!response.ok) {
+    if (!response.ok) {
       const parsed = await readJsonPayload(response)
       if (parsed.ok) {
         throwDeepSeekUpstreamFailure({
-          viaGateway,
-          path: viaGateway ? 'gateway' : 'direct',
           model,
           status: response.status,
           statusText: response.statusText,
           headers: response.headers,
-          hasGatewayToken,
           payload: parsed.payload
         })
       }
       throwDeepSeekUpstreamFailure({
-        viaGateway,
-        path: viaGateway ? 'gateway' : 'direct',
         model,
         status: response.status,
         statusText: response.statusText,
         headers: response.headers,
-        hasGatewayToken,
         payload: null,
         rawPreview: parsed.rawPreview
       })
