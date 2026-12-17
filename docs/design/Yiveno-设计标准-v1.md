@@ -583,11 +583,11 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 - 遮罩用 `--on-surface` / `--ink` 混透明或非 `--overlay-scrim` 色
 - hover/focus 几何变换
 
-**实现：** `extension/src/infrastructure/ui/AppModal.vue`；**Teleport → `body`**（避开滚动祖先 / transform 包含块）；遮罩 `position:fixed` 相对**视口**；面板竖向 **`align-items:start` + 固定顶偏移**（`max(--space-xl, 12vh)`），**禁止**按整页高度 `place-items:center` 垂直居中。业务页只填 slot，不复制 overlay CSS。
+**实现：** `extension/src/ui/AppModal.vue`；**Teleport → `body`**（避开滚动祖先 / transform 包含块）；遮罩 `position:fixed` 相对**视口**；面板竖向 **`align-items:start` + 固定顶偏移**（`max(--space-xl, 12vh)`），**禁止**按整页高度 `place-items:center` 垂直居中。业务页只填 slot，不复制 overlay CSS。
 
 **确认类（`AppConfirmModal`）：** Cancel + Confirm 双按钮薄封装；确认默认 `filled`（含非 danger；可被 `confirmVariant` 覆盖）；`confirmTone="danger"` → `filled` + `tone=danger`，初焦落取消；取消默认 `outlined`。正文用 `body` prop 或 default slot；多按钮/表单仍直接用 `AppModal`。
 
-**带输入草稿的弹窗（Normative · 设置页视觉批 S1）：** 一律走 `AppModal` 且**不得** `closeOnBackdrop=true`（默认已禁）；仅纯只读浏览可显式放行并写明理由。契约测试：`extension/src/infrastructure/ui/app-modal-draft-backdrop.contract.test.ts`。
+**带输入草稿的弹窗（Normative · 设置页视觉批 S1）：** 一律走 `AppModal` 且**不得** `closeOnBackdrop=true`（默认已禁）；仅纯只读浏览可显式放行并写明理由。契约测试：`extension/src/ui/app-modal-draft-backdrop.contract.test.ts`。
 
 #### 6.2.1a 用量剩余量指示器（Settings「使用情况」· Normative · S1）
 
@@ -616,7 +616,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **选中态：** 轨道 `--surface-raised`；当前项字色 `--on-surface` + 字重 semibold。选中**底与左缘竖条**由独立指示层承担（`--surface-accent-soft` + accent 竖条宽 `--space-2xs`）；指示层 `transform` 在 tab 间平移（竖排上下 / 横排左右），**零布局跳位**；`prefers-reduced-motion` 取消过渡、直落新位。禁止纯 `#fff` 块（与纸色底反差过强）；右侧面板仍用 `--surface-white`。键盘方向键仍同步选中与焦点（既有 WAI-ARIA Tabs）。
 
-**实现：** `extension/src/infrastructure/ui/AppSectionTabs.vue`；`items[].label` 由页面经 `t()` 解析；`panelId` + `idPrefix`（`useId()`）关联右侧 `role="tabpanel"`。
+**实现：** `extension/src/ui/AppSectionTabs.vue`；`items[].label` 由页面经 `t()` 解析；`panelId` + `idPrefix`（`useId()`）关联右侧 `role="tabpanel"`。
 
 #### 6.2.3 轻提示 Toast（`AppToast` / `AppToastHost`）
 
@@ -778,7 +778,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **组合：** 仅在异步内容区用多块拼**镜像终态**轮廓；Vault 骨架卡 = 图标方块 + 标题条 + 域名条，行高对齐 `BOOKMARK_VAULT_ROW_HEIGHT`。**禁止**把页面 chrome 与静态文案包进骨架列。
 
-**实现：** `extension/src/infrastructure/ui/AppSkeleton.vue`。
+**实现：** `extension/src/ui/AppSkeleton.vue`。
 
 #### 6.2.9 滚动数字（`AppAnimatedNumber`）
 
@@ -790,7 +790,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **无障碍：** 组件 `aria-hidden`；调用方用终值拼完整 `aria-label` / `role="status"` 文案，**禁止**让读屏播报中间帧。
 
-**实现：** `extension/src/infrastructure/ui/AppAnimatedNumber.vue` · `app-animated-number.ts`。
+**实现：** `extension/src/ui/AppAnimatedNumber.vue` · `app-animated-number.ts`。
 
 #### 6.2.10 空状态（`AppEmptyState`）
 
@@ -806,7 +806,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **已接线：** Vault 空库（`importSurface empty` / 平铺 rows=0）· 查找无结果 · Detail 异常/空终态 · Review 关/零命题/加载失败 · Getting Started 书签空库与试找无命中。
 
-**实现：** `extension/src/infrastructure/ui/AppEmptyState.vue`。
+**实现：** `extension/src/ui/AppEmptyState.vue`。
 
 #### 6.2.11 内容刷新等待（模糊遮罩 + loading 图标）
 
@@ -1057,7 +1057,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 | 项   | 要求                                                                                                                             |
 | ---- | -------------------------------------------------------------------------------------------------------------------------------- |
-| 组件 | 共享原语 `AppInfoTip`（`infrastructure/ui/`）；禁止各页自造气泡                                                                  |
+| 组件 | 共享原语 `AppInfoTip`（`ui/`）；禁止各页自造气泡                                                                                 |
 | 位置 | **紧跟 label 后**（`AppFieldRow` / `AppRadioGroup` option 等）                                                                   |
 | 图标 | Lucide `info`；小尺寸（约 14px）；常态 muted，hover/focus → accent；**无圆形底**（对齐 icon 去圆标准）；不与开关等主控件抢注意力 |
 | 可达 | 三路：hover（短延迟防误触）· 键盘 focus · 点击切换；**Esc** 关闭；`aria-describedby` 关联；icon 有 `aria-label`                  |

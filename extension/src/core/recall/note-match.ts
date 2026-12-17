@@ -15,7 +15,7 @@ import type { MemoryItem } from '@/core/memory/memory-item'
 import type { NoteProvenance } from '@/core/recall/recall-result'
 import { memoryNoteEmbeddingRepository } from '@/infrastructure/indexeddb/memory-note-embedding-repository'
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
-import type { MemoryNoteRecord } from '@/infrastructure/indexeddb/memory-notes-types'
+import type { MemoryNoteRecord } from '@/core/dreaming/memory-notes-types'
 import { logger } from '@/infrastructure/logging/logger'
 
 /** 查询侧 note 扫描上限（设计稿 §5.4 / §10：≤2000 行/查询）。 */

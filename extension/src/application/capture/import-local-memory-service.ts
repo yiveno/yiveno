@@ -52,7 +52,7 @@ import {
   splitNoteHitKey,
   type MemoryNoteRecord,
   type MemoryNotesMeta
-} from '@/infrastructure/indexeddb/memory-notes-types'
+} from '@/core/dreaming/memory-notes-types'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'

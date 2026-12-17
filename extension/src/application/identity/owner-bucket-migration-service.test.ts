@@ -52,7 +52,7 @@ import { buildMemoryLinkStatusId } from '@/infrastructure/indexeddb/memory-link-
 import { memoryNoteEmbeddingRepository } from '@/infrastructure/indexeddb/memory-note-embedding-repository'
 import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
-import { buildMemoryNoteId } from '@/infrastructure/indexeddb/memory-notes-types'
+import { buildMemoryNoteId } from '@/core/dreaming/memory-notes-types'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { pagePreviewRepository } from '@/infrastructure/indexeddb/page-preview-repository'
 import {

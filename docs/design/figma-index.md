@@ -9,7 +9,7 @@ upstream:
   - docs/design/brand-assets/README.md
   - docs/design/Yiveno-设计标准-v1.md
   - packages/design-tokens/css/brand.css
-  - extension/src/infrastructure/ui/
+  - extension/src/ui/
 downstream:
   - Figma folder 639346673
   - docs/design/brand-assets/_captures/（仅再生脚本；PNG 不入库）
@@ -46,7 +46,7 @@ downstream:
 
 | Figma Component                                                                                                                                                          | 代码                                                               |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| `AppButton`                                                                                                                                                              | `extension/src/infrastructure/ui/AppButton.vue`                    |
+| `AppButton`                                                                                                                                                              | `extension/src/ui/AppButton.vue`                                   |
 | `AppButtonGroup`                                                                                                                                                         | `…/AppButtonGroup.vue`（相邻按钮唯一容器 · `gap: --space-xs`）     |
 | `AppSwitch`                                                                                                                                                              | `…/AppSwitch.vue`                                                  |
 | `AppIconButton`                                                                                                                                                          | `…/AppIconButton.vue`（字形占位；真 path → `icons/icon-paths.ts`） |

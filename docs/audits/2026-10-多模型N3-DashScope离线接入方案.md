@@ -198,7 +198,7 @@ cd extension && \
 **单测：**
 
 ```bash
-cd extension && bun run test:run -- src/core/recall/understand/openai-compatible-chat
+cd extension && bun run test:run -- src/infrastructure/ai/openai-compatible-chat
 ```
 
 ---

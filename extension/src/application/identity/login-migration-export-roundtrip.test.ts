@@ -202,7 +202,7 @@ import { exportLoginMigrationBackup } from '@/application/identity/login-migrati
 import { importLocalMemoryBackup } from '@/application/capture/import-local-memory-service'
 import { buildLocalMemoryBackupEnvelope } from '@/core/memory/build-local-memory-envelope'
 import { parseLocalMemoryBackup } from '@/core/memory/parse-local-memory-export'
-import { buildMemoryNoteId } from '@/infrastructure/indexeddb/memory-notes-types'
+import { buildMemoryNoteId } from '@/core/dreaming/memory-notes-types'
 
 const accountId = '22222222-2222-4222-8222-222222222222'
 const localProfileId = '11111111-1111-4111-8111-111111111111'

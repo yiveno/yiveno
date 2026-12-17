@@ -12,7 +12,7 @@ import {
   makeDreamingEvalNote,
   type DreamingOfflineGroupSpec
 } from './dreaming-eval-corpus'
-import type { MemoryNoteRecord } from '@/infrastructure/indexeddb/memory-notes-types'
+import type { MemoryNoteRecord } from '@/core/dreaming/memory-notes-types'
 
 function asEvalId(id: string): RecallEvalItemId {
   return id as RecallEvalItemId

@@ -28,7 +28,7 @@ import type { ParsedRecallClue } from '../src/core/recall/parse-recall-clue-type
 import {
   resolveOpenAiCompatibleChatCompletionsUrl,
   type OpenAiCompatibleChatCompat
-} from '../src/core/recall/understand/openai-compatible-chat'
+} from '../src/infrastructure/ai/openai-compatible-chat'
 import {
   createOpenAiCompatibleCompleter,
   type LlmChatCompleter

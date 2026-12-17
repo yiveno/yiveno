@@ -214,7 +214,7 @@ vi.mock('@/infrastructure/browser/browser-online', () => ({
   readBrowserOnline: () => true
 }))
 
-vi.mock('@/infrastructure/auth/account-scoped-cache-registry', () => ({
+vi.mock('@/application/auth/account-scoped-cache-registry', () => ({
   clearAllAccountScopedCaches: clearAllAccountScopedCachesMock
 }))
 
@@ -343,6 +343,10 @@ vi.mock('@/infrastructure/storage/chrome-storage-local', () => ({
   writeChromeStorageLocal: writeChromeStorageLocalMock,
   removeChromeStorageLocal: vi.fn(),
   writeChromeStorageLocalEntries: vi.fn()
+}))
+
+vi.mock('@/application/auth/flush-account-excerpts-to-cloud', () => ({
+  flushAccountExcerptsToCloud: flushAccountExcerptsToCloudMock
 }))
 
 vi.mock('@/background/handlers/account-sync-shared', async () => {
@@ -594,8 +598,7 @@ describe('0B.2 账号隔离竞态', () => {
     }
 
     it('回迁期间同账号重连（token 已换）→ 放弃清理', async () => {
-      const { enqueueDeviceInvalidRemap } =
-        await import('@/infrastructure/auth/device-invalid-remap')
+      const { enqueueDeviceInvalidRemap } = await import('@/application/auth/device-invalid-remap')
       // 入队后复核：getDeviceSession 返回新 token → 放弃
       getDeviceSessionMock.mockResolvedValue({
         ...device,
@@ -618,8 +621,7 @@ describe('0B.2 账号隔离竞态', () => {
     })
 
     it('正常 invalid → flush 后 bump、清卸载票、清会话；GET_AUTH_STATE 见已清会话', async () => {
-      const { enqueueDeviceInvalidRemap } =
-        await import('@/infrastructure/auth/device-invalid-remap')
+      const { enqueueDeviceInvalidRemap } = await import('@/application/auth/device-invalid-remap')
       const { AccountContextHttpError } =
         await import('@/infrastructure/data-service/account-context-api-client')
       const epochBefore = getSessionEpoch()

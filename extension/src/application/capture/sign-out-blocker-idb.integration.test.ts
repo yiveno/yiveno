@@ -35,7 +35,7 @@ import {
   buildMemoryNoteId,
   createEmptyMemoryNotesMeta,
   type MemoryNoteRecord
-} from '@/infrastructure/indexeddb/memory-notes-types'
+} from '@/core/dreaming/memory-notes-types'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import {
   getSyncPrefs,

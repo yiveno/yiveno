@@ -7,7 +7,7 @@ const enqueueDeviceInvalidRemapMock = vi.hoisted(() => vi.fn())
 const getDeviceSessionMock = vi.hoisted(() => vi.fn())
 const getAccountBindingMock = vi.hoisted(() => vi.fn())
 
-vi.mock('@/infrastructure/auth/device-invalid-remap', () => ({
+vi.mock('@/application/auth/device-invalid-remap', () => ({
   enqueueDeviceInvalidRemap: (...args: unknown[]) => enqueueDeviceInvalidRemapMock(...args)
 }))
 

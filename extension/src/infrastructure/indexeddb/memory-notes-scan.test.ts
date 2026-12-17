@@ -15,7 +15,7 @@ import {
   DREAMING_NOTE_SCAN_LIMIT,
   findNoteMatchesForQuery
 } from '@/core/recall/note-match'
-import type { MemoryNoteRecord } from '@/infrastructure/indexeddb/memory-notes-types'
+import type { MemoryNoteRecord } from '@/core/dreaming/memory-notes-types'
 
 describe('memory-notes-scan', () => {
   it('listByOwnerUpdated 按 limit 截断（经 findNoteMatchesForQuery 的 scan 注入）', async () => {

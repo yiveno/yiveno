@@ -7,7 +7,7 @@ import {
   type DreamRunCursor
 } from '@/core/dreaming/dream-run-cursor'
 import { DREAMING_COMPILE_BATCH_SIZE } from '@/core/dreaming/dreaming-constants'
-import type { MemoryNoteRecord } from '@/infrastructure/indexeddb/memory-notes-types'
+import type { MemoryNoteRecord } from '@/core/dreaming/memory-notes-types'
 
 vi.mock('@/application/dreaming/dreaming-llm-client', () => ({
   requestDreamingCompileBatch: vi.fn()

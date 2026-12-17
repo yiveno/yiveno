@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url'
 import {
   resolveOpenAiCompatibleChatCompletionsUrl,
   type OpenAiCompatibleChatCompat
-} from '../src/core/recall/understand/openai-compatible-chat'
+} from '../src/infrastructure/ai/openai-compatible-chat'
 import {
   createOpenAiCompatibleCompleter,
   type LlmChatCompleter

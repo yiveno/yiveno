@@ -38,7 +38,7 @@ import type {
 import { clearLlmParseCache } from '../src/core/recall/understand/llm-parse-cache'
 import { parseLlmChatUsage } from '../src/core/recall/understand/llm-chat-usage'
 import type { LlmChatCompleter } from '../src/core/recall/understand/parse-recall-clue-with-llm'
-import type { OpenAiCompatibleChatCompat } from '../src/core/recall/understand/openai-compatible-chat'
+import type { OpenAiCompatibleChatCompat } from '../src/infrastructure/ai/openai-compatible-chat'
 import { resolveRecallTopic } from '../src/core/recall/recall-topic'
 import { understandRecallClue } from '../src/core/recall/understand/understand-recall-clue'
 

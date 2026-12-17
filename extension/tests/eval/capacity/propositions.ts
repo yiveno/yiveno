@@ -4,10 +4,7 @@
  */
 
 import type { MemoryItem } from '@/core/memory/memory-item'
-import {
-  buildMemoryNoteId,
-  type MemoryNoteRecord
-} from '@/infrastructure/indexeddb/memory-notes-types'
+import { buildMemoryNoteId, type MemoryNoteRecord } from '@/core/dreaming/memory-notes-types'
 
 import {
   CAPACITY_EMBEDDING_DIM,

@@ -30,7 +30,7 @@ import {
   createEmptyMemoryNotesMeta,
   type MemoryNoteRecord,
   type MemoryNotesMeta
-} from '@/infrastructure/indexeddb/memory-notes-types'
+} from '@/core/dreaming/memory-notes-types'
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
 import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
 import type { PortraitTombstoneRecord } from '@/core/portrait/portrait-tombstone'

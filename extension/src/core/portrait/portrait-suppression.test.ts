@@ -6,7 +6,7 @@ import {
   isPortraitInferenceSuppressed,
   type PortraitSuppressionRule
 } from '@/core/portrait/portrait-suppression'
-import type { MemoryNoteRecord } from '@/infrastructure/indexeddb/memory-notes-types'
+import type { MemoryNoteRecord } from '@/core/dreaming/memory-notes-types'
 
 const OWNER = '11111111-1111-4111-8111-111111111111'
 const NOW_ISO = '2026-12-09T12:00:00.000Z'

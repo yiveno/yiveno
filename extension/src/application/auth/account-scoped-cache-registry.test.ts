@@ -152,7 +152,7 @@ import {
   ACCOUNT_SCOPED_CACHE_CLEARERS,
   clearAllAccountScopedCaches,
   listAccountScopedStorageKeys
-} from '@/infrastructure/auth/account-scoped-cache-registry'
+} from '@/application/auth/account-scoped-cache-registry'
 
 describe('account-scoped-cache-registry', () => {
   beforeEach(() => {

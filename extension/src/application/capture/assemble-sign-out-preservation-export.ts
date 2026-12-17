@@ -23,10 +23,7 @@ import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-rep
 import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
 import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
-import type {
-  MemoryNoteRecord,
-  MemoryNotesMeta
-} from '@/infrastructure/indexeddb/memory-notes-types'
+import type { MemoryNoteRecord, MemoryNotesMeta } from '@/core/dreaming/memory-notes-types'
 import {
   MemoryMediaBlobMetaSchema,
   MemoryMediaRefRecordSchema,

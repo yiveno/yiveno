@@ -3,13 +3,13 @@
  * 批 D：Bearer 仅 device token。
  */
 
+import { clearAllAccountScopedCaches } from '@/application/auth/account-scoped-cache-registry'
+import { flushAccountExcerptsToCloud } from '@/application/auth/flush-account-excerpts-to-cloud'
 import { resetChromeBookmarkImportAfterLocalClear } from '@/application/capture/import-chrome-bookmarks-service'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import { syncChromeBookmarkSyncListenersWithSyncSetting } from '@/background/listeners/chrome-bookmark-sync'
-import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
-import { MemoryItemSchema, type MemoryItem } from '@/core/memory/memory-item'
 import { bumpSessionEpoch } from '@/core/identity/session-epoch'
-import { clearAllAccountScopedCaches } from '@/infrastructure/auth/account-scoped-cache-registry'
+import { MemoryItemSchema, type MemoryItem } from '@/core/memory/memory-item'
 import { clearExtensionUninstallRevoke } from '@/infrastructure/auth/extension-uninstall-url'
 import { revokeOwnDeviceToken } from '@/infrastructure/auth/device-register-api-client'
 import { clearLegacyAuthSessionIfNeeded } from '@/infrastructure/auth/clear-legacy-auth-session'
@@ -18,23 +18,19 @@ import {
   getDeviceSession
 } from '@/infrastructure/identity/device-session-service'
 import { clearAccountBinding } from '@/infrastructure/identity/local-profile-service'
-import {
-  getSyncPrefs,
-  patchSyncPrefs,
-  resetSyncPrefsToDefault
-} from '@/infrastructure/identity/sync-prefs-service'
+import { getSyncPrefs, resetSyncPrefsToDefault } from '@/infrastructure/identity/sync-prefs-service'
+
+export { flushAccountExcerptsToCloud }
 import {
   clearAllResidualProvenance,
   clearSignOutRemapMarker
 } from '@/infrastructure/identity/residual-provenance-service'
 import { clearRecallTelemetryEvents } from '@/infrastructure/analytics/recall-telemetry-store'
 import { clearRecallOutcomePairs } from '@/infrastructure/storage/recall-outcome-pairs-storage'
-import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { updateUserSettings } from '@/infrastructure/settings/user-settings-service'
 import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
 import { clearChromeBookmarkDeleteTombstones } from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
 import { logger } from '@/infrastructure/logging/logger'
-import { replaceRemoteWithLocalItems } from '@/infrastructure/messaging/memory-sync-api-client'
 import { ensureMemoryCloudSyncAlarm } from '@/infrastructure/sync/memory-cloud-sync-alarm'
 
 /**
@@ -117,32 +113,6 @@ export async function finishSignOutSession(
   // 订阅快照 / syncPrefs 水位 / auth 校验戳 / embed·quota·llm 等统一走注册表
   await clearAllAccountScopedCaches('sign_out')
   await ensureMemoryCloudSyncAlarm(false)
-}
-
-/**
- * 将当前账号桶摘录 flush 到云端（ADR-017 面）。
- * 失败抛错；调用方决定是否仍退出。
- */
-export async function flushAccountExcerptsToCloud(accountId: string): Promise<number> {
-  const items = await memoryItemRepository.listAllByOwnerId(accountId, {
-    includeDeleted: true
-  })
-  const outbound = filterCloudSyncableMemoryItems(items)
-  if (outbound.length === 0) {
-    return 0
-  }
-  const token = await requireAccessToken()
-  if (!token) {
-    throw new Error('SYNC_NOT_AUTHENTICATED')
-  }
-  const result = await replaceRemoteWithLocalItems(token.accessToken, outbound, {
-    allowDestructiveShrink: true
-  })
-  await patchSyncPrefs({
-    enabled: true,
-    lastPushedAt: new Date().toISOString()
-  })
-  return result.written
 }
 
 /**

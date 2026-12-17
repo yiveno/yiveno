@@ -3,10 +3,12 @@
  * 入队后按最新会话复核 token，避免与 handoff 交错清错号。
  */
 
+import { clearAllAccountScopedCaches } from '@/application/auth/account-scoped-cache-registry'
+import { flushAccountExcerptsToCloud } from '@/application/auth/flush-account-excerpts-to-cloud'
+import { remapAccountVaultToLocalProfile } from '@/application/identity/clear-account-vault-on-sign-out'
 import { bumpSessionEpoch } from '@/core/identity/session-epoch'
 import type { DeviceSession } from '@/core/identity/device-session'
 import { enqueueAccountSessionMutation } from '@/infrastructure/auth/account-session-mutation-queue'
-import { clearAllAccountScopedCaches } from '@/infrastructure/auth/account-scoped-cache-registry'
 import { clearExtensionUninstallRevoke } from '@/infrastructure/auth/extension-uninstall-url'
 import {
   clearAccountBinding,
@@ -16,9 +18,9 @@ import {
   clearDeviceSession,
   getDeviceSession
 } from '@/infrastructure/identity/device-session-service'
-import { ensureMemoryCloudSyncAlarm } from '@/infrastructure/sync/memory-cloud-sync-alarm'
-import { writeSignOutRemapNotice } from '@/infrastructure/storage/sign-out-remap-notice-storage'
 import { logger } from '@/infrastructure/logging/logger'
+import { writeSignOutRemapNotice } from '@/infrastructure/storage/sign-out-remap-notice-storage'
+import { ensureMemoryCloudSyncAlarm } from '@/infrastructure/sync/memory-cloud-sync-alarm'
 
 export type DeviceInvalidRemapResult =
   { aborted: true } | { aborted: false; flushOk: boolean; detail: string }
@@ -59,8 +61,6 @@ export async function enqueueDeviceInvalidRemap(input: {
 
     let flushOk = false
     try {
-      const { flushAccountExcerptsToCloud } =
-        await import('@/background/handlers/account-sync-shared')
       await flushAccountExcerptsToCloud(displacedAccountId)
       flushOk = true
     } catch (error) {
@@ -69,8 +69,6 @@ export async function enqueueDeviceInvalidRemap(input: {
 
     bumpSessionEpoch('device_invalid')
     try {
-      const { remapAccountVaultToLocalProfile } =
-        await import('@/application/identity/clear-account-vault-on-sign-out')
       await remapAccountVaultToLocalProfile(displacedAccountId)
     } catch (error) {
       logger.warn('Auth', 'device invalid 退登回迁账号桶失败', error)

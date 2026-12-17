@@ -4,7 +4,7 @@
  */
 
 import type { PreferenceOperator } from '@/core/recall/parse-recall-clue-types'
-import type { BehaviorStatsRecord } from '@/infrastructure/indexeddb/behavior-stats-types'
+import type { BehaviorStatsRecord } from '@/core/behavior/behavior-stats-types'
 
 const MS_PER_DAY = 86_400_000
 

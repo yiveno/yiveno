@@ -7,7 +7,7 @@ import { join, relative } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { listAccountScopedStorageKeys } from '@/infrastructure/auth/account-scoped-cache-registry'
+import { listAccountScopedStorageKeys } from '@/application/auth/account-scoped-cache-registry'
 
 const SRC_ROOT = join(import.meta.dirname, '../..')
 

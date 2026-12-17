@@ -43,7 +43,7 @@ vi.mock('@/application/identity/clear-account-vault-on-sign-out', () => ({
 vi.mock('@/infrastructure/auth/device-register-api-client', () => ({
   revokeOwnDeviceToken: revokeOwnDeviceTokenMock
 }))
-vi.mock('@/infrastructure/auth/account-scoped-cache-registry', () => ({
+vi.mock('@/application/auth/account-scoped-cache-registry', () => ({
   clearAllAccountScopedCaches: clearAllAccountScopedCachesMock
 }))
 vi.mock('@/infrastructure/auth/extension-uninstall-url', () => ({
@@ -65,7 +65,7 @@ vi.mock('@/infrastructure/auth/device-session-revalidate', () => ({
 import {
   clearLegacyAnonymousDeviceSessionIfNeeded,
   clearLegacyAnonymousStorageKeys
-} from '@/infrastructure/auth/clear-legacy-anonymous-device-session'
+} from '@/application/auth/clear-legacy-anonymous-device-session'
 import { resetAccountSessionMutationQueueForTests } from '@/infrastructure/auth/account-session-mutation-queue'
 
 function defer<T>(): {

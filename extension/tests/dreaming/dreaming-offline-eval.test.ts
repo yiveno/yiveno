@@ -24,7 +24,7 @@ import { judgeRecallEvalCase } from '../eval/run-recall-eval'
 import { findNoteMatchesForQuery } from '@/core/recall/note-match'
 import { recallByKeywordWithParsedClue } from '@/core/recall/orchestrate-keyword-recall'
 import type { RecallResult } from '@/core/recall/recall-result'
-import { hasMemoryNoteSourceCitation } from '@/infrastructure/indexeddb/memory-notes-types'
+import { hasMemoryNoteSourceCitation } from '@/core/dreaming/memory-notes-types'
 import { resetMemoryDatabaseInitializationForTests } from '@/infrastructure/indexeddb/memory-db'
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
 

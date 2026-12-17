@@ -21,7 +21,7 @@ import {
   MemoryNoteRecordSchema,
   parsePropositionIndexFromNoteId,
   type MemoryNoteRecord
-} from '@/infrastructure/indexeddb/memory-notes-types'
+} from '@/core/dreaming/memory-notes-types'
 import { listDistinctOwnerIdsFromStore } from '@/infrastructure/indexeddb/list-distinct-owner-ids'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { logger } from '@/infrastructure/logging/logger'

@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LOCAL_PROFILE_STORAGE_KEY, type LocalProfile } from '@/core/identity/local-profile'
 import { resetMemoryDatabaseInitializationForTests } from '@/infrastructure/indexeddb/memory-db'
 import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
-import { buildMemoryNoteId } from '@/infrastructure/indexeddb/memory-notes-types'
+import { buildMemoryNoteId } from '@/core/dreaming/memory-notes-types'
 
 type StorageMap = Record<string, unknown>
 

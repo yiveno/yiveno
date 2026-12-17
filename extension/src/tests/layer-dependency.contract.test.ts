@@ -2,12 +2,13 @@
  * 扩展目录分层宪法 · 层依赖契约。
  *
  * 权威矩阵：docs/architecture/extension-layer-constitution.md
- * 枚举证据快照：d901c5afd（2026-12-17）· 生产跨层违规 221 / 14 组。
+ * 枚举证据快照：0db879dd（2026-12-17 修订批基线）· 精确锁边；矩阵违规只许减少。
  *
- * 真扫描 extension/src 生产 .ts/.vue（排除 *.test/spec、*.d.ts、tests/）；
+ * 真扫描 extension/src 生产源码（.ts/.tsx/.vue/.js/.mjs/.mts/.css；排除 *.test/spec、*.d.ts、tests/、fixtures）；
  * 不 import 被扫源码、不依赖 dist。
  *
- * 层映射单点：LAYER_MAP / resolveLogicalLayer —— ui 现址 src/ui。
+ * 层映射单点：LAYER_MAP / resolveLogicalLayer —— ui 现址 src/ui；
+ * infrastructure/{messaging,i18n,logging} 为横切子层常量。
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
@@ -20,15 +21,26 @@ const SRC_ROOT = join(import.meta.dirname, '..')
 /**
  * 逻辑层映射单点。
  * - ui/ → ui
- * - infrastructure/messaging → infrastructure/messaging（网关子层）
+ * - infrastructure/{messaging,i18n,logging} → 横切子层（同待遇；仅依赖 core 与彼此）
  * - infrastructure 其余 → infrastructure
  * - 其它以 src 一级目录为层
  */
 const LAYER_MAP = {
   /** ui 现址前缀（src/ui）。 */
   uiPathPrefix: 'ui/',
-  messagingPathPrefix: 'infrastructure/messaging/'
+  /** 横切子层前缀（单点常量）。 */
+  crossCuttingPrefixes: [
+    'infrastructure/messaging/',
+    'infrastructure/i18n/',
+    'infrastructure/logging/'
+  ] as const
 } as const
+
+const CROSS_CUTTING_LAYERS = new Set([
+  'infrastructure/messaging',
+  'infrastructure/i18n',
+  'infrastructure/logging'
+])
 
 const KNOWN_TOPS = new Set([
   'core',
@@ -45,556 +57,681 @@ const KNOWN_TOPS = new Set([
 ])
 
 /** 处置分档（与宪法 §4 一致）。 */
-type DisposalTier = '随改动收敛' | '优先清理' | '批2迁移相关'
+type DisposalTier = '随改动收敛' | '优先清理' | 'ui原语存量' | '框架无关原语存量'
 
-type MatrixAllowRow = {
+type PreciseEdgeAllow = {
   from: string
-  toLayer: string
-  count: number
+  to: string
   tier: DisposalTier
+  /** import type / typeof import() / type X = import() */
+  typeOnly?: boolean
 }
 
 /**
- * 矩阵违规 allowlist：源文件 → 目标层 → 边数。
- * 只许减少不许新增；修复后须同步删行 / 降 count。
+ * 矩阵违规精确锁边：(from, targetRelPath)。
+ * 新增 / 消失 / 换血都红；失败信息列 file:line。
  */
-const MATRIX_ALLOWLIST: readonly MatrixAllowRow[] = [
-  { from: 'background/handlers/message-handler.ts', toLayer: 'dev', count: 1, tier: '优先清理' },
-  { from: 'background/main.ts', toLayer: 'dev', count: 1, tier: '优先清理' },
+const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
   {
     from: 'content/selection-toolbar/main.ts',
-    toLayer: 'infrastructure',
-    count: 7,
-    tier: '随改动收敛'
-  },
-  { from: 'content/selection-toolbar/main.ts', toLayer: 'ui', count: 4, tier: '随改动收敛' },
-  {
-    from: 'content/selection-toolbar/region-capture.ts',
-    toLayer: 'infrastructure',
-    count: 1,
+    to: 'infrastructure/browser/active-tab-reader',
     tier: '随改动收敛'
   },
   {
-    from: 'content/selection-toolbar/region-capture.ts',
-    toLayer: 'ui',
-    count: 1,
+    from: 'content/selection-toolbar/main.ts',
+    to: 'infrastructure/browser/selection-context-page',
     tier: '随改动收敛'
+  },
+  {
+    from: 'content/selection-toolbar/main.ts',
+    to: 'infrastructure/storage/first-recall-onboarding-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'content/selection-toolbar/main.ts',
+    to: 'ui/color-mode/apply-accent-preference',
+    tier: '框架无关原语存量'
+  },
+  {
+    from: 'content/selection-toolbar/main.ts',
+    to: 'ui/color-mode/apply-color-scheme',
+    tier: '框架无关原语存量'
+  },
+  {
+    from: 'content/selection-toolbar/main.ts',
+    to: 'ui/icons/icon-paths',
+    tier: '框架无关原语存量'
+  },
+  {
+    from: 'content/selection-toolbar/main.ts',
+    to: 'ui/selection-toolbar-chrome',
+    tier: '框架无关原语存量'
+  },
+  {
+    from: 'content/selection-toolbar/region-capture.ts',
+    to: 'ui/color-mode/apply-color-scheme',
+    tier: '框架无关原语存量'
   },
   {
     from: 'content/selection-toolbar/selection-toolbar-shadow-styles.ts',
-    toLayer: 'ui',
-    count: 1,
-    tier: '随改动收敛'
+    to: 'ui/selection-toolbar-chrome',
+    tier: '框架无关原语存量'
   },
   {
     from: 'content/selection-toolbar/voice-feedback-banner.ts',
-    toLayer: 'ui',
-    count: 2,
+    to: 'ui/color-mode/apply-accent-preference',
+    tier: '框架无关原语存量'
+  },
+  {
+    from: 'content/selection-toolbar/voice-feedback-banner.ts',
+    to: 'ui/color-mode/apply-color-scheme',
+    tier: '框架无关原语存量'
+  },
+  { from: 'core/recall/keyword-filter.ts', to: 'infrastructure/logging/logger', tier: '优先清理' },
+  {
+    from: 'core/recall/note-match.ts',
+    to: 'infrastructure/indexeddb/memory-note-embedding-repository',
+    tier: '优先清理'
+  },
+  {
+    from: 'core/recall/note-match.ts',
+    to: 'infrastructure/indexeddb/memory-notes-repository',
+    tier: '优先清理'
+  },
+  { from: 'core/recall/note-match.ts', to: 'infrastructure/logging/logger', tier: '优先清理' },
+  {
+    from: 'core/recall/understand/parse-recall-clue-with-llm.ts',
+    to: 'infrastructure/ai/openai-compatible-chat',
+    tier: '优先清理'
+  },
+  { from: 'core/settings/user-settings.ts', to: 'infrastructure/logging/logger', tier: '优先清理' },
+  {
+    from: 'infrastructure/auth/apply-incoming-device-session.ts',
+    to: 'application/auth/account-scoped-cache-registry',
+    tier: '优先清理'
+  },
+  {
+    from: 'infrastructure/auth/formal-session-401-remap.ts',
+    to: 'application/auth/device-invalid-remap',
+    tier: '优先清理'
+  },
+  {
+    from: 'infrastructure/data-service/account-context-service.ts',
+    to: 'application/auth/device-invalid-remap',
+    tier: '优先清理'
+  },
+  {
+    from: 'pages/detail/Detail.vue',
+    to: 'infrastructure/browser/active-tab-reader',
     tier: '随改动收敛'
   },
   {
-    from: 'core/behavior/rank-behavior-domains.ts',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'core/dreaming/build-daily-review.ts',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'core/messaging/account-sync-messages.ts',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'core/portrait/compile-portrait-facts-core.ts',
-    toLayer: 'infrastructure',
-    count: 2,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'core/recall/keyword-filter.ts',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  { from: 'core/recall/note-match.ts', toLayer: 'infrastructure', count: 4, tier: '随改动收敛' },
-  {
-    from: 'core/settings/user-settings.ts',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'infrastructure/auth/account-scoped-cache-registry.ts',
-    toLayer: 'application',
-    count: 5,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'infrastructure/auth/clear-legacy-anonymous-device-session.ts',
-    toLayer: 'application',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'infrastructure/auth/device-invalid-remap.ts',
-    toLayer: 'application',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'infrastructure/auth/device-invalid-remap.ts',
-    toLayer: 'background',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'ui/AppAccountIdentityChip.vue',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '批2迁移相关'
-  },
-  {
-    from: 'ui/AppModal.vue',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '批2迁移相关'
-  },
-  { from: 'ui/AppPageHeader.vue', toLayer: 'dev', count: 1, tier: '优先清理' },
-  {
-    from: 'ui/AppPageHeader.vue',
-    toLayer: 'infrastructure',
-    count: 6,
-    tier: '批2迁移相关'
-  },
-  {
-    from: 'ui/AppToast.vue',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '批2迁移相关'
-  },
-  {
-    from: 'ui/AppVaultItemFavicon.vue',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '批2迁移相关'
-  },
-  {
-    from: 'ui/color-mode/install-extension-color-mode.ts',
-    toLayer: 'infrastructure',
-    count: 2,
-    tier: '批2迁移相关'
-  },
-  { from: 'pages/detail/Detail.vue', toLayer: 'infrastructure', count: 4, tier: '随改动收敛' },
-  {
-    from: 'pages/detail/excerpt-markdown/excerpt-media-failure-copy.ts',
-    toLayer: 'application',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/detail/excerpt-markdown/excerpt-media-failure-copy.ts',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/detail/excerpt-markdown/excerpt-media-session.ts',
-    toLayer: 'application',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/detail/excerpt-markdown/excerpt-media-session.ts',
-    toLayer: 'infrastructure',
-    count: 1,
+    from: 'pages/detail/Detail.vue',
+    to: 'infrastructure/browser/extension-pages',
     tier: '随改动收敛'
   },
   {
     from: 'pages/detail/excerpt-markdown/ExcerptRemoteImage.vue',
-    toLayer: 'application',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/detail/excerpt-markdown/ExcerptRemoteImage.vue',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
+    to: 'application/memory/load-excerpt-media-display',
+    tier: '随改动收敛',
+    typeOnly: true
   },
   {
     from: 'pages/detail/excerpt-markdown/ExcerptRemoteImagePlaceholder.vue',
-    toLayer: 'application',
-    count: 1,
-    tier: '随改动收敛'
+    to: 'application/memory/load-excerpt-media-display',
+    tier: '随改动收敛',
+    typeOnly: true
   },
   {
-    from: 'pages/detail/excerpt-markdown/ExcerptRemoteImagePlaceholder.vue',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
+    from: 'pages/detail/excerpt-markdown/excerpt-media-failure-copy.ts',
+    to: 'application/memory/load-excerpt-media-display',
+    tier: '随改动收敛',
+    typeOnly: true
   },
-  { from: 'pages/detail/main.ts', toLayer: 'infrastructure', count: 1, tier: '随改动收敛' },
   {
-    from: 'pages/getting-started/getting-started-progress.ts',
-    toLayer: 'infrastructure',
-    count: 1,
+    from: 'pages/detail/excerpt-markdown/excerpt-media-session.ts',
+    to: 'application/memory/load-excerpt-media-display',
     tier: '随改动收敛'
   },
   {
     from: 'pages/getting-started/GettingStarted.vue',
-    toLayer: 'infrastructure',
-    count: 6,
+    to: 'infrastructure/browser/side-panel',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/getting-started/GettingStarted.vue',
+    to: 'infrastructure/storage/bookmark-import-decision-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/getting-started/GettingStarted.vue',
+    to: 'infrastructure/storage/first-recall-onboarding-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/getting-started/GettingStarted.vue',
+    to: 'infrastructure/storage/install-onboarding-storage',
     tier: '随改动收敛'
   },
   {
     from: 'pages/getting-started/GettingStartedBookmarksPanel.vue',
-    toLayer: 'infrastructure',
-    count: 7,
+    to: 'infrastructure/browser/side-panel',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/getting-started/GettingStartedBookmarksPanel.vue',
+    to: 'infrastructure/settings/user-settings-service',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/getting-started/GettingStartedBookmarksPanel.vue',
+    to: 'infrastructure/storage/first-recall-onboarding-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/getting-started/GettingStartedBookmarksPanel.vue',
+    to: 'infrastructure/storage/install-onboarding-storage',
     tier: '随改动收敛'
   },
   {
     from: 'pages/getting-started/GettingStartedExcerptsPanel.vue',
-    toLayer: 'infrastructure',
-    count: 5,
+    to: 'infrastructure/browser/side-panel',
     tier: '随改动收敛'
   },
   {
-    from: 'pages/getting-started/GettingStartedPassage.vue',
-    toLayer: 'infrastructure',
-    count: 2,
+    from: 'pages/getting-started/GettingStartedExcerptsPanel.vue',
+    to: 'infrastructure/storage/first-recall-onboarding-storage',
     tier: '随改动收敛'
   },
   {
-    from: 'pages/getting-started/GettingStartedRecallPanel.vue',
-    toLayer: 'infrastructure',
-    count: 1,
+    from: 'pages/getting-started/GettingStartedExcerptsPanel.vue',
+    to: 'infrastructure/storage/install-onboarding-storage',
     tier: '随改动收敛'
   },
-  { from: 'pages/getting-started/main.ts', toLayer: 'content', count: 1, tier: '随改动收敛' },
+  {
+    from: 'pages/getting-started/getting-started-progress.ts',
+    to: 'infrastructure/storage/first-recall-onboarding-storage',
+    tier: '随改动收敛'
+  },
   {
     from: 'pages/getting-started/main.ts',
-    toLayer: 'infrastructure',
-    count: 3,
+    to: 'content/selection-toolbar/main',
     tier: '随改动收敛'
   },
   {
     from: 'pages/getting-started/use-getting-started-in-page-recall.ts',
-    toLayer: 'infrastructure',
-    count: 3,
+    to: 'infrastructure/storage/first-recall-onboarding-storage',
     tier: '随改动收敛'
   },
-  { from: 'pages/review/main.ts', toLayer: 'infrastructure', count: 1, tier: '随改动收敛' },
-  { from: 'pages/review/ReviewPage.vue', toLayer: 'infrastructure', count: 2, tier: '随改动收敛' },
-  { from: 'pages/settings/main.ts', toLayer: 'infrastructure', count: 1, tier: '随改动收敛' },
   {
-    from: 'pages/settings/SelectionToolbarActionsEditor.vue',
-    toLayer: 'infrastructure',
-    count: 1,
+    from: 'pages/review/ReviewPage.vue',
+    to: 'infrastructure/browser/extension-pages',
     tier: '随改动收敛'
   },
-  { from: 'pages/settings/Settings.vue', toLayer: 'infrastructure', count: 1, tier: '随改动收敛' },
   {
     from: 'pages/settings/SettingsPersonalizationPanel.vue',
-    toLayer: 'infrastructure',
-    count: 4,
+    to: 'infrastructure/browser/clipboard-and-download',
     tier: '随改动收敛'
   },
   {
-    from: 'pages/settings/SettingsSectionPanels.vue',
-    toLayer: 'infrastructure',
-    count: 2,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/settings/use-settings-page.ts',
-    toLayer: 'application',
-    count: 4,
+    from: 'pages/settings/SettingsPersonalizationPanel.vue',
+    to: 'infrastructure/browser/extension-tab',
     tier: '随改动收敛'
   },
   {
     from: 'pages/settings/use-settings-page.ts',
-    toLayer: 'infrastructure',
-    count: 21,
+    to: 'application/capture/assemble-local-memory-export',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page.ts',
+    to: 'application/capture/assemble-sign-out-preservation-export',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page.ts',
+    to: 'application/capture/import-local-memory-service',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page.ts',
+    to: 'application/capture/import-sign-out-preservation-zip',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page.ts',
+    to: 'infrastructure/auth/auth-validation-timestamp',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page.ts',
+    to: 'infrastructure/auth/watch-auth-session-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page.ts',
+    to: 'infrastructure/auth/watch-website-auth-ui-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page.ts',
+    to: 'infrastructure/auth/website-auth-ui-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page.ts',
+    to: 'infrastructure/browser/browser-online',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page.ts',
+    to: 'infrastructure/browser/download-local-memory-envelope',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page.ts',
+    to: 'infrastructure/browser/save-binary-file',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page.ts',
+    to: 'infrastructure/browser/website-page',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page.ts',
+    to: 'infrastructure/data-service/page-snapshot-reader',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page.ts',
+    to: 'infrastructure/identity/device-session-service',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page.ts',
+    to: 'infrastructure/identity/privacy-prefs-service',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page.ts',
+    to: 'infrastructure/identity/sync-prefs-service',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page.ts',
+    to: 'infrastructure/identity/sync-runtime-service',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page.ts',
+    to: 'infrastructure/identity/trial-token-session-service',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page.ts',
+    to: 'infrastructure/settings/user-settings-service',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page.ts',
+    to: 'infrastructure/storage/content-extract-owner-scan-status-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page.ts',
+    to: 'infrastructure/storage/memory-vault-revision-key',
     tier: '随改动收敛'
   },
   {
     from: 'pages/shared/LoginMigrationDialog.vue',
-    toLayer: 'application',
-    count: 1,
-    tier: '随改动收敛'
+    to: 'application/identity/login-migration',
+    tier: '随改动收敛',
+    typeOnly: true
   },
   {
-    from: 'pages/shared/LoginMigrationDialog.vue',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/shared/use-login-migration-dialog.ts',
-    toLayer: 'application',
-    count: 2,
+    from: 'pages/shared/bootstrap-extension-ui.ts',
+    to: 'infrastructure/storage/nlg-gate-metrics-storage',
     tier: '随改动收敛'
   },
   {
     from: 'pages/shared/use-login-migration-dialog.ts',
-    toLayer: 'infrastructure',
-    count: 3,
+    to: 'application/capture/assemble-local-memory-export',
     tier: '随改动收敛'
   },
   {
-    from: 'pages/sidepanel/components/ColdStartGate.vue',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
+    from: 'pages/shared/use-login-migration-dialog.ts',
+    to: 'application/identity/login-migration',
+    tier: '随改动收敛',
+    typeOnly: true
   },
   {
-    from: 'pages/sidepanel/components/PortraitPanel.vue',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/components/RecallComposer.vue',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/components/RecallConversation.vue',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/components/RecallPageContextControls.vue',
-    toLayer: 'infrastructure',
-    count: 2,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/composer/clue-editor-dom.ts',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/composer/ClueFormattedText.vue',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/composer/enrich-clue-url-chips.ts',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  { from: 'pages/sidepanel/main.ts', toLayer: 'infrastructure', count: 1, tier: '随改动收敛' },
-  {
-    from: 'pages/sidepanel/recall-match-card.ts',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/recall-outcome-lazy.ts',
-    toLayer: 'application',
-    count: 2,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/recall-result-card-helpers.ts',
-    toLayer: 'infrastructure',
-    count: 1,
+    from: 'pages/shared/use-login-migration-dialog.ts',
+    to: 'infrastructure/browser/download-local-memory-envelope',
     tier: '随改动收敛'
   },
   {
     from: 'pages/sidepanel/RecallCardHoverPreview.vue',
-    toLayer: 'infrastructure',
-    count: 3,
+    to: 'infrastructure/browser/active-tab-reader',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/RecallCardHoverPreview.vue',
+    to: 'infrastructure/browser/chrome-favicon',
     tier: '随改动收敛'
   },
   {
     from: 'pages/sidepanel/RecallResultCard.vue',
-    toLayer: 'infrastructure',
-    count: 3,
+    to: 'infrastructure/browser/active-tab-reader',
     tier: '随改动收敛'
   },
   {
-    from: 'pages/sidepanel/resolve-website-connect-failed-copy.ts',
-    toLayer: 'infrastructure',
-    count: 1,
+    from: 'pages/sidepanel/RecallResultCard.vue',
+    to: 'infrastructure/browser/chrome-favicon',
     tier: '随改动收敛'
   },
-  { from: 'pages/sidepanel/SidePanel.vue', toLayer: 'application', count: 1, tier: '随改动收敛' },
   {
     from: 'pages/sidepanel/SidePanel.vue',
-    toLayer: 'infrastructure',
-    count: 17,
+    to: 'application/capture/assemble-local-memory-export',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/SidePanel.vue',
+    to: 'infrastructure/analytics/recall-telemetry-recorder',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/SidePanel.vue',
+    to: 'infrastructure/auth/watch-auth-session-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/SidePanel.vue',
+    to: 'infrastructure/auth/watch-website-auth-ui-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/SidePanel.vue',
+    to: 'infrastructure/auth/website-auth-ui-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/SidePanel.vue',
+    to: 'infrastructure/browser/browser-online',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/SidePanel.vue',
+    to: 'infrastructure/browser/download-local-memory-envelope',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/SidePanel.vue',
+    to: 'infrastructure/browser/extension-pages',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/SidePanel.vue',
+    to: 'infrastructure/browser/subscribe-active-tab-navigation',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/SidePanel.vue',
+    to: 'infrastructure/browser/subscribe-getting-started-tab-open',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/SidePanel.vue',
+    to: 'infrastructure/data-service/page-snapshot-reader',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/SidePanel.vue',
+    to: 'infrastructure/storage/first-recall-onboarding-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/SidePanel.vue',
+    to: 'infrastructure/storage/sign-out-remap-notice-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/SidePanel.vue',
+    to: 'infrastructure/storage/voice-recall-handoff-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/SidePanel.vue',
+    to: 'infrastructure/storage/website-connect-banner-dismiss-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/composer/ClueFormattedText.vue',
+    to: 'infrastructure/browser/chrome-favicon',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/composer/clue-editor-dom.ts',
+    to: 'infrastructure/browser/chrome-favicon',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/recall-outcome-lazy.ts',
+    to: 'application/recall/commit-recall-outcome',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/recall-outcome-lazy.ts',
+    to: 'application/recall/record-open-confirm-outcome',
     tier: '随改动收敛'
   },
   {
     from: 'pages/sidepanel/use-composer-speech-dictation.ts',
-    toLayer: 'infrastructure',
-    count: 5,
+    to: 'infrastructure/browser/microphone-permission',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/use-composer-speech-dictation.ts',
+    to: 'infrastructure/speech/browser-speech-recognition',
     tier: '随改动收敛'
   },
   {
     from: 'pages/sidepanel/use-recall-outcome-session.ts',
-    toLayer: 'infrastructure',
-    count: 2,
-    tier: '随改动收敛'
+    to: 'infrastructure/analytics/recall-telemetry-recorder',
+    tier: '随改动收敛',
+    typeOnly: true
   },
   {
     from: 'pages/sidepanel/use-recall-result-cards.ts',
-    toLayer: 'infrastructure',
-    count: 3,
-    tier: '随改动收敛'
+    to: 'infrastructure/analytics/recall-telemetry-recorder',
+    tier: '随改动收敛',
+    typeOnly: true
   },
   {
-    from: 'pages/sidepanel/use-recall-shell-scroll.ts',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/use-recall-visible-progress.ts',
-    toLayer: 'infrastructure',
-    count: 1,
+    from: 'pages/sidepanel/use-recall-result-cards.ts',
+    to: 'infrastructure/storage/first-recall-onboarding-storage',
     tier: '随改动收敛'
   },
   {
     from: 'pages/sidepanel/use-sidepanel-cold-start.ts',
-    toLayer: 'infrastructure',
-    count: 6,
+    to: 'infrastructure/browser/extension-tab',
     tier: '随改动收敛'
   },
   {
-    from: 'pages/sidepanel/use-voice-input-meter.ts',
-    toLayer: 'infrastructure',
-    count: 1,
+    from: 'pages/sidepanel/use-sidepanel-cold-start.ts',
+    to: 'infrastructure/storage/bookmark-import-decision-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/use-sidepanel-cold-start.ts',
+    to: 'infrastructure/storage/cold-start-post-release-banner-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/use-sidepanel-cold-start.ts',
+    to: 'infrastructure/storage/first-recall-onboarding-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/use-sidepanel-cold-start.ts',
+    to: 'infrastructure/storage/memory-vault-revision-key',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/vault/Vault.vue',
+    to: 'infrastructure/auth/watch-auth-session-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/vault/Vault.vue',
+    to: 'infrastructure/recall/detail-export-client',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/vault/Vault.vue',
+    to: 'infrastructure/recall/detail-export-selection',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/vault/Vault.vue',
+    to: 'infrastructure/storage/memory-vault-revision-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/vault/VaultExcerptMediaRepairBar.vue',
+    to: 'infrastructure/storage/memory-vault-revision-key',
     tier: '随改动收敛'
   },
   {
     from: 'pages/vault/bookmark-vault-tree-expanded.ts',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/vault/BookmarkVaultTree.vue',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/vault/BookmarkVaultTreeRow.vue',
-    toLayer: 'infrastructure',
-    count: 2,
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/vault/ExcerptVaultList.vue',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  { from: 'pages/vault/main.ts', toLayer: 'infrastructure', count: 1, tier: '随改动收敛' },
-  {
-    from: 'pages/vault/ManualExcerptCaptureModal.vue',
-    toLayer: 'infrastructure',
-    count: 1,
+    to: 'infrastructure/storage/chrome-storage-session',
     tier: '随改动收敛'
   },
   {
     from: 'pages/vault/vault-auto-extract-index.ts',
-    toLayer: 'infrastructure',
-    count: 1,
+    to: 'infrastructure/indexeddb/page-preview-types',
     tier: '随改动收敛'
   },
   {
-    from: 'pages/vault/vault-excerpt-list-rows.ts',
-    toLayer: 'infrastructure',
-    count: 2,
-    tier: '随改动收敛'
+    from: 'ui/AppPageHeader.vue',
+    to: 'infrastructure/auth/watch-auth-session-storage',
+    tier: 'ui原语存量'
   },
   {
-    from: 'pages/vault/vault-item-hover-detail.ts',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
+    from: 'ui/AppPageHeader.vue',
+    to: 'infrastructure/browser/extension-pages',
+    tier: 'ui原语存量'
   },
-  { from: 'pages/vault/Vault.vue', toLayer: 'infrastructure', count: 7, tier: '随改动收敛' },
+  { from: 'ui/AppPageHeader.vue', to: 'infrastructure/browser/website-page', tier: 'ui原语存量' },
   {
-    from: 'pages/vault/VaultExcerptMediaRepairBar.vue',
-    toLayer: 'infrastructure',
-    count: 3,
-    tier: '随改动收敛'
+    from: 'ui/AppPageHeader.vue',
+    to: 'infrastructure/data-service/use-resource',
+    tier: 'ui原语存量'
   },
   {
-    from: 'pages/vault/VaultItemHoverDetailCard.vue',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
+    from: 'ui/AppVaultItemFavicon.vue',
+    to: 'infrastructure/browser/chrome-favicon',
+    tier: 'ui原语存量'
   },
   {
-    from: 'pages/vault/VaultResultContent.vue',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  { from: 'styles/bootstrap-extension-ui.ts', toLayer: 'dev', count: 1, tier: '优先清理' },
-  {
-    from: 'styles/bootstrap-extension-ui.ts',
-    toLayer: 'infrastructure',
-    count: 1,
-    tier: '随改动收敛'
-  },
-  { from: 'styles/bootstrap-extension-ui.ts', toLayer: 'ui', count: 2, tier: '批2迁移相关' }
+    from: 'ui/color-mode/install-extension-color-mode.ts',
+    to: 'infrastructure/settings/user-settings-service',
+    tier: 'ui原语存量'
+  }
 ]
 
-/** 期望分组计数（快照 d901c5afd）。 */
-const EXPECTED_GROUP_COUNTS: Readonly<Record<string, number>> = {
-  'pages->infrastructure': 152,
-  'pages->application': 14,
-  'ui->infrastructure': 12,
-  'core->infrastructure': 11,
-  'content->infrastructure': 8,
-  'content->ui': 8,
-  'infrastructure->application': 7,
-  'background->dev': 2,
-  'styles->ui': 2,
-  'infrastructure->background': 1,
-  'ui->dev': 1,
-  'pages->content': 1,
-  'styles->infrastructure': 1,
-  'styles->dev': 1
-}
-
-/** ui → infrastructure/messaging 允许网关边（文件级）。 */
-const UI_MESSAGING_ALLOWLIST = ['ui/AppPageHeader.vue'] as const
-
-/** offscreen 外向边聚合 allowlist。 */
-const OFFSCREEN_ALLOWLIST: readonly { from: string; toLayer: string; count: number }[] = [
-  { from: 'offscreen/offscreen-message.ts', toLayer: 'core', count: 1 },
-  { from: 'offscreen/run-speech-dictation.ts', toLayer: 'core', count: 2 },
-  { from: 'offscreen/run-speech-dictation.ts', toLayer: 'infrastructure', count: 3 }
+/** ui → infrastructure/messaging：禁止，仅存量例外精确锁定。 */
+const UI_MESSAGING_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
+  {
+    from: 'ui/AppPageHeader.vue',
+    to: 'infrastructure/messaging/background-client',
+    tier: '优先清理'
+  }
 ]
 
-/** core 内允许的 fetch( 调用点（相对 src）。 */
-const CORE_FETCH_ALLOWLIST = ['core/recall/understand/openai-compatible-chat.ts'] as const
+/** offscreen 薄适配边（browser / speech）。 */
+const OFFSCREEN_THIN_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
+  {
+    from: 'offscreen/run-speech-dictation.ts',
+    to: 'infrastructure/browser/microphone-permission',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'offscreen/run-speech-dictation.ts',
+    to: 'infrastructure/speech/browser-speech-recognition',
+    tier: '随改动收敛'
+  }
+]
+
+/**
+ * 生产 → dev 合法模式白名单（须含 import.meta.env.DEV 守卫文本）。
+ * SW：静态 import + vite prodDevStubs；页面：DEV 守卫 + 动态 import()。
+ */
+const DEV_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
+  {
+    from: 'background/handlers/message-handler.ts',
+    to: 'dev/probe/debug-dev-handler',
+    tier: '优先清理'
+  },
+  {
+    from: 'background/main.ts',
+    to: 'dev/probe/expose-recall-probe-seed-debug',
+    tier: '优先清理'
+  },
+  {
+    from: 'pages/shared/bootstrap-extension-ui.ts',
+    to: 'dev/cls-probe/install-cls-probe',
+    tier: '优先清理'
+  },
+  {
+    from: 'ui/AppPageHeader.vue',
+    to: 'dev/probe-console/open-probe-console-page',
+    tier: '优先清理'
+  }
+]
+
+/** 横切子层 i18n/logging 对外依赖存量（仅可依赖 core 与彼此；其余精确锁定）。 */
+const CROSS_CUTTING_OUTBOUND_ALLOWLIST: readonly PreciseEdgeAllow[] = [
+  {
+    from: 'infrastructure/i18n/t.ts',
+    to: 'infrastructure/settings/user-settings-service',
+    tier: '优先清理'
+  },
+  {
+    from: 'infrastructure/i18n/t.ts',
+    to: 'infrastructure/storage/chrome-storage-session',
+    tier: '优先清理'
+  }
+]
+
+/** 动态 import() 非常量 / require() 生产存量（现无；占位防漏）。 */
+const DYNAMIC_NONCONST_ALLOWLIST: readonly string[] = []
+const REQUIRE_ALLOWLIST: readonly string[] = []
+
+/**
+ * core 纯度：宿主 / DOM / 网络间接访问存量（文件 + 模式）。
+ * command-display：typeof navigator 防护，非运行时依赖。
+ */
+const CORE_PURITY_ALLOWLIST: readonly {
+  file: string
+  /** 对照原文（未剥字面量） */
+  pattern: RegExp
+  reason: string
+}[] = [
+  {
+    file: 'core/commands/command-display.ts',
+    pattern: /typeof\s+navigator\s*!==\s*['"]undefined['"]\s*\?\s*navigator\.userAgent/,
+    reason: '快捷键展示用 UA 探测；typeof 防护，非硬依赖宿主'
+  }
+]
 
 type LogicalLayer =
   | 'core'
   | 'application'
   | 'infrastructure'
   | 'infrastructure/messaging'
+  | 'infrastructure/i18n'
+  | 'infrastructure/logging'
   | 'ui'
   | 'background'
   | 'pages'
@@ -608,15 +745,18 @@ type LogicalLayer =
 type ImportHit = {
   path: string
   line: number
+  typeOnly: boolean
+  kind: 'static' | 'dynamic' | 'css'
 }
 
 type Edge = {
   from: string
   fromLayer: LogicalLayer
-  toLayer: string
-  toLayerFine: LogicalLayer
+  to: string
+  toLayer: LogicalLayer
   line: number
   importPath: string
+  typeOnly: boolean
 }
 
 function toPosix(p: string): string {
@@ -627,26 +767,20 @@ function resolveLogicalLayer(relPosix: string): LogicalLayer {
   if (relPosix === 'ui' || relPosix.startsWith(LAYER_MAP.uiPathPrefix)) {
     return 'ui'
   }
-  if (
-    relPosix === 'infrastructure/messaging' ||
-    relPosix.startsWith(LAYER_MAP.messagingPathPrefix)
-  ) {
-    return 'infrastructure/messaging'
+  for (const prefix of LAYER_MAP.crossCuttingPrefixes) {
+    const layer = prefix.slice(0, -1)
+    if (relPosix === layer || relPosix.startsWith(prefix)) {
+      return layer
+    }
   }
   const top = relPosix.split('/')[0] ?? ''
   if (top === 'infrastructure') return 'infrastructure'
   return top
 }
 
-/** 违规聚合目标层：非允许的 messaging 边并入 infrastructure（14 组口径）。 */
-function aggregateTargetLayer(fine: LogicalLayer): string {
-  if (fine === 'infrastructure/messaging') return 'infrastructure'
-  return fine
-}
-
 function sameLayerFamily(a: LogicalLayer, b: LogicalLayer): boolean {
   if (a === b) return true
-  const infra = new Set(['infrastructure', 'infrastructure/messaging'])
+  const infra = new Set(['infrastructure', ...CROSS_CUTTING_LAYERS])
   return infra.has(a) && infra.has(b)
 }
 
@@ -655,14 +789,42 @@ function isMatrixAllowed(src: LogicalLayer, tgt: LogicalLayer): boolean {
   if (tgt === 'dev') return false
   const allow: Record<string, ReadonlySet<string>> = {
     core: new Set(['core']),
-    application: new Set(['core', 'infrastructure', 'infrastructure/messaging']),
+    application: new Set([
+      'core',
+      'infrastructure',
+      'infrastructure/messaging',
+      'infrastructure/i18n',
+      'infrastructure/logging'
+    ]),
     infrastructure: new Set(['core']),
-    'infrastructure/messaging': new Set(['core']),
-    ui: new Set(['core', 'styles', 'infrastructure/messaging']),
-    background: new Set(['application', 'core', 'infrastructure', 'infrastructure/messaging']),
-    pages: new Set(['ui', 'styles', 'core', 'infrastructure/messaging']),
-    content: new Set(['core', 'styles']),
-    offscreen: new Set(),
+    'infrastructure/messaging': new Set(['core', 'infrastructure/i18n', 'infrastructure/logging']),
+    'infrastructure/i18n': new Set(['core', 'infrastructure/logging']),
+    'infrastructure/logging': new Set(['core', 'infrastructure/i18n']),
+    ui: new Set(['core', 'styles', 'infrastructure/i18n', 'infrastructure/logging']),
+    background: new Set([
+      'application',
+      'core',
+      'infrastructure',
+      'infrastructure/messaging',
+      'infrastructure/i18n',
+      'infrastructure/logging'
+    ]),
+    pages: new Set([
+      'ui',
+      'styles',
+      'core',
+      'infrastructure/messaging',
+      'infrastructure/i18n',
+      'infrastructure/logging'
+    ]),
+    content: new Set([
+      'core',
+      'styles',
+      'infrastructure/messaging',
+      'infrastructure/i18n',
+      'infrastructure/logging'
+    ]),
+    offscreen: new Set(['core', 'infrastructure/logging']),
     styles: new Set()
   }
   const set = allow[src]
@@ -670,23 +832,40 @@ function isMatrixAllowed(src: LogicalLayer, tgt: LogicalLayer): boolean {
   return set.has(tgt)
 }
 
-function stripComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '\n').replace(/(^|[^:])\/\/.*$/gm, '$1')
-}
-
-function extractVueScript(source: string): string {
-  const scripts: string[] = []
-  const re = /<script\b[^>]*>([\s\S]*?)<\/script>/gi
-  for (const m of source.matchAll(re)) {
-    scripts.push(m[1] ?? '')
-  }
-  return scripts.join('\n')
-}
-
 /**
- * 去掉字符串 / 模板字面量（保留插值表达式），避免夹具假阳性。
- * 用于 core 纯度扫描；import 路径提取在注释剥离后的原文上做。
+ * 先保护字符串字面量，再剥注释，避免注释/字符串假阳性。
  */
+function stripComments(source: string): string {
+  const placeholders: string[] = []
+  const protect = (m: string): string => {
+    placeholders.push(m)
+    return `__STR${placeholders.length - 1}__`
+  }
+  let s = source.replace(
+    /'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\]|\$\{[^}]*\})*`/g,
+    protect
+  )
+  s = s.replace(/\/\*[\s\S]*?\*\//g, '\n').replace(/(^|[^:])\/\/.*$/gm, '$1')
+  for (let i = 0; i < placeholders.length; i++) {
+    s = s.replace(`__STR${i}__`, placeholders[i]!)
+  }
+  return s
+}
+
+function extractVueScriptAndStyle(source: string): string {
+  const parts: string[] = []
+  for (const re of [
+    /<script\b[^>]*>([\s\S]*?)<\/script>/gi,
+    /<style\b[^>]*>([\s\S]*?)<\/style>/gi
+  ]) {
+    for (const m of source.matchAll(re)) {
+      parts.push(m[1] ?? '')
+    }
+  }
+  return parts.join('\n')
+}
+
+/** 去掉字符串 / 模板字面量（保留插值），供 core 纯度扫描。 */
 function stripStringLiterals(source: string): string {
   let out = ''
   let i = 0
@@ -751,49 +930,75 @@ function stripStringLiterals(source: string): string {
   return out
 }
 
+function stripAssetQuery(importPath: string): string {
+  const q = importPath.indexOf('?')
+  return q === -1 ? importPath : importPath.slice(0, q)
+}
+
 function extractImportPaths(source: string): ImportHit[] {
   const code = stripComments(source)
   const hits: ImportHit[] = []
   const seen = new Set<string>()
   const lineAt = (idx: number): number => code.slice(0, idx).split('\n').length
 
-  const patterns: RegExp[] = [
-    /\bimport\s*['"]([^'"]+)['"]/g,
-    /\bimport\s+(?:type\s+)?(?:\{[^}]*\}|\*\s+as\s+\w+|\w+)(?:\s*,\s*(?:\{[^}]*\}|\*\s+as\s+\w+|\w+))?\s+from\s*['"]([^'"]+)['"]/g,
-    /\bexport\s+(?:type\s+)?(?:\{[^}]*\}|\*(?:\s+as\s+\w+)?)\s+from\s*['"]([^'"]+)['"]/g,
-    /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g
+  type Pat = { re: RegExp; typeOnly: boolean; kind: ImportHit['kind'] }
+  const patterns: Pat[] = [
+    { re: /\bimport\s*['"]([^'"]+)['"]/g, typeOnly: false, kind: 'static' },
+    {
+      re: /\bimport\s+type\s+(?:\{[^}]*\}|\*\s+as\s+\w+|\w+)(?:\s*,\s*(?:\{[^}]*\}|\*\s+as\s+\w+|\w+))?\s+from\s*['"]([^'"]+)['"]/g,
+      typeOnly: true,
+      kind: 'static'
+    },
+    {
+      re: /\bimport\s+(?:\{[^}]*\}|\*\s+as\s+\w+|\w+)(?:\s*,\s*(?:\{[^}]*\}|\*\s+as\s+\w+|\w+))?\s+from\s*['"]([^'"]+)['"]/g,
+      typeOnly: false,
+      kind: 'static'
+    },
+    {
+      re: /\bexport\s+type\s+(?:\{[^}]*\}|\*(?:\s+as\s+\w+)?)\s+from\s*['"]([^'"]+)['"]/g,
+      typeOnly: true,
+      kind: 'static'
+    },
+    {
+      re: /\bexport\s+(?:\{[^}]*\}|\*(?:\s+as\s+\w+)?)\s+from\s*['"]([^'"]+)['"]/g,
+      typeOnly: false,
+      kind: 'static'
+    },
+    { re: /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g, typeOnly: false, kind: 'dynamic' },
+    { re: /\btypeof\s+import\s*\(\s*['"]([^'"]+)['"]\s*\)/g, typeOnly: true, kind: 'dynamic' },
+    { re: /(?::|=)\s*import\s*\(\s*['"]([^'"]+)['"]\s*\)/g, typeOnly: true, kind: 'dynamic' },
+    { re: /@import\s+(?:url\()?['"]([^'"]+)['"]/g, typeOnly: false, kind: 'css' }
   ]
 
-  for (const re of patterns) {
+  for (const { re, typeOnly, kind } of patterns) {
     for (const m of code.matchAll(re)) {
       const idx = m.index ?? 0
-      if (re.source.includes('\\(')) {
-        const before = code.slice(Math.max(0, idx - 16), idx)
-        if (/\btypeof\s*$/.test(before)) continue
-      }
       const importPath = m[1]
       if (!importPath) continue
       const key = `${idx}|${importPath}`
       if (seen.has(key)) continue
       seen.add(key)
-      hits.push({ path: importPath, line: lineAt(idx) })
+      hits.push({ path: importPath, line: lineAt(idx), typeOnly, kind })
     }
   }
   return hits
 }
 
 function resolveImportToSrcRel(fromRel: string, importPath: string): string | null {
-  if (importPath.startsWith('@/')) {
-    return importPath.slice(2).replace(/\.(ts|tsx|vue|js|mjs|cjs)$/, '')
+  const cleaned = stripAssetQuery(importPath)
+  if (cleaned.startsWith('@/')) {
+    return cleaned.slice(2).replace(/\.(ts|tsx|vue|js|mjs|cjs|mts|css)$/, '')
   }
-  if (importPath.startsWith('.')) {
-    const abs = resolve(SRC_ROOT, dirname(fromRel), importPath)
+  if (cleaned.startsWith('.')) {
+    const abs = resolve(SRC_ROOT, dirname(fromRel), cleaned)
     const rel = toPosix(relative(SRC_ROOT, abs))
     if (rel.startsWith('..')) return null
-    return rel.replace(/\.(ts|tsx|vue|js|mjs|cjs)$/, '')
+    return rel.replace(/\.(ts|tsx|vue|js|mjs|cjs|mts|css)$/, '')
   }
   return null
 }
+
+const PROD_EXTS = new Set(['.ts', '.tsx', '.vue', '.js', '.mjs', '.mts', '.css'])
 
 function walkProductionFiles(): Array<{ abs: string; rel: string }> {
   const out: Array<{ abs: string; rel: string }> = []
@@ -802,11 +1007,13 @@ function walkProductionFiles(): Array<{ abs: string; rel: string }> {
       const abs = join(dir, name)
       const st = statSync(abs)
       if (st.isDirectory()) {
+        if (name === 'fixtures' || name === 'fixture') continue
         walk(abs)
         continue
       }
       const lower = name.toLowerCase()
-      if (!lower.endsWith('.ts') && !lower.endsWith('.vue')) continue
+      const ext = lower.includes('.') ? `.${lower.split('.').pop()}` : ''
+      if (!PROD_EXTS.has(ext)) continue
       if (lower.endsWith('.d.ts')) continue
       if (lower.includes('.test.') || lower.includes('.spec.')) continue
       const rel = toPosix(relative(SRC_ROOT, abs))
@@ -818,14 +1025,33 @@ function walkProductionFiles(): Array<{ abs: string; rel: string }> {
   return out
 }
 
-function scanEdges(): {
+function formatEdge(e: Edge): string {
+  return `${e.from}:${e.line} -> ${e.to} (${e.importPath}${e.typeOnly ? ', typeOnly' : ''})`
+}
+
+function edgeKey(from: string, to: string): string {
+  return `${from}\t${to}`
+}
+
+function scanAll(): {
   matrix: Edge[]
-  offscreen: Edge[]
   uiMessaging: Edge[]
+  offscreenThin: Edge[]
+  devEdges: Edge[]
+  crossOutbound: Edge[]
+  dynamicNonConst: string[]
+  requires: string[]
+  probeImports: string[]
 } {
   const matrix: Edge[] = []
-  const offscreen: Edge[] = []
   const uiMessaging: Edge[] = []
+  const offscreenThin: Edge[] = []
+  const devEdges: Edge[] = []
+  const crossOutbound: Edge[] = []
+  const dynamicNonConst: string[] = []
+  const requires: string[] = []
+  const probeImports: string[] = []
+  const seenMatrix = new Set<string>()
 
   for (const { abs, rel } of walkProductionFiles()) {
     const top = rel.split('/')[0] ?? ''
@@ -835,236 +1061,288 @@ function scanEdges(): {
 
     let source = readFileSync(abs, 'utf8')
     if (rel.endsWith('.vue')) {
-      source = extractVueScript(source)
+      source = extractVueScriptAndStyle(source)
       if (!source) continue
     }
 
+    const codeForDyn = stripComments(source)
+    const lineAt = (idx: number): number => codeForDyn.slice(0, idx).split('\n').length
+
+    for (const m of codeForDyn.matchAll(/\brequire\s*\(/g)) {
+      const hit = `${rel}:${lineAt(m.index ?? 0)}`
+      if (!(REQUIRE_ALLOWLIST as readonly string[]).includes(hit)) {
+        requires.push(hit)
+      }
+    }
+
+    for (const m of codeForDyn.matchAll(/\bimport\s*\(\s*([^)]+)\)/g)) {
+      const arg = (m[1] ?? '').trim()
+      const before = codeForDyn.slice(Math.max(0, (m.index ?? 0) - 10), m.index ?? 0)
+      if (/\btypeof\s*$/.test(before)) continue
+      if (/^['"`]/.test(arg) && !arg.includes('${')) continue
+      const hit = `${rel}:${lineAt(m.index ?? 0)} ${arg.slice(0, 80)}`
+      const allowKey = hit.split(' ')[0]!
+      if (!(DYNAMIC_NONCONST_ALLOWLIST as readonly string[]).includes(allowKey)) {
+        dynamicNonConst.push(hit)
+      }
+    }
+
     for (const hit of extractImportPaths(source)) {
+      if (hit.path.startsWith('@yiveno/probe')) {
+        probeImports.push(`${rel}:${hit.line} ${hit.path}`)
+        continue
+      }
+
       const resolved = resolveImportToSrcRel(rel, hit.path)
       if (resolved == null) continue
       const tgtTop = resolved.split('/')[0] ?? ''
       if (!KNOWN_TOPS.has(tgtTop)) continue
       const tgtFine = resolveLogicalLayer(resolved)
+
+      if (
+        (srcLayer === 'infrastructure/i18n' || srcLayer === 'infrastructure/logging') &&
+        !resolved.startsWith('core/') &&
+        !resolved.startsWith('infrastructure/i18n/') &&
+        !resolved.startsWith('infrastructure/logging/') &&
+        resolved.split('/')[0] === 'infrastructure'
+      ) {
+        crossOutbound.push({
+          from: rel,
+          fromLayer: srcLayer,
+          to: resolved,
+          toLayer: tgtFine,
+          line: hit.line,
+          importPath: hit.path,
+          typeOnly: hit.typeOnly
+        })
+      }
+
       if (sameLayerFamily(srcLayer, tgtFine)) continue
 
       if (srcLayer === 'ui' && tgtFine === 'infrastructure/messaging') {
         uiMessaging.push({
           from: rel,
           fromLayer: srcLayer,
-          toLayer: 'infrastructure/messaging',
-          toLayerFine: tgtFine,
+          to: resolved,
+          toLayer: tgtFine,
           line: hit.line,
-          importPath: hit.path
+          importPath: hit.path,
+          typeOnly: hit.typeOnly
+        })
+        continue
+      }
+
+      if (
+        srcLayer === 'offscreen' &&
+        (resolved.startsWith('infrastructure/browser/') ||
+          resolved.startsWith('infrastructure/speech/'))
+      ) {
+        offscreenThin.push({
+          from: rel,
+          fromLayer: srcLayer,
+          to: resolved,
+          toLayer: tgtFine,
+          line: hit.line,
+          importPath: hit.path,
+          typeOnly: hit.typeOnly
+        })
+        continue
+      }
+
+      if (tgtFine === 'dev') {
+        devEdges.push({
+          from: rel,
+          fromLayer: srcLayer,
+          to: resolved,
+          toLayer: tgtFine,
+          line: hit.line,
+          importPath: hit.path,
+          typeOnly: hit.typeOnly
         })
         continue
       }
 
       if (isMatrixAllowed(srcLayer, tgtFine)) continue
 
-      const edge: Edge = {
+      const key = edgeKey(rel, resolved)
+      if (seenMatrix.has(key)) continue
+      seenMatrix.add(key)
+
+      matrix.push({
         from: rel,
         fromLayer: srcLayer,
-        toLayer: aggregateTargetLayer(tgtFine),
-        toLayerFine: tgtFine,
+        to: resolved,
+        toLayer: tgtFine,
         line: hit.line,
-        importPath: hit.path
-      }
-
-      if (srcLayer === 'offscreen') {
-        offscreen.push(edge)
-        continue
-      }
-      matrix.push(edge)
+        importPath: hit.path,
+        typeOnly: hit.typeOnly
+      })
     }
   }
 
-  return { matrix, offscreen, uiMessaging }
-}
-
-function aggregateFileTarget(edges: Edge[]): Map<string, Edge[]> {
-  const map = new Map<string, Edge[]>()
-  for (const e of edges) {
-    const key = `${e.from}\t${e.toLayer}`
-    const list = map.get(key)
-    if (list) list.push(e)
-    else map.set(key, [e])
+  return {
+    matrix,
+    uiMessaging,
+    offscreenThin,
+    devEdges,
+    crossOutbound,
+    dynamicNonConst,
+    requires,
+    probeImports
   }
-  return map
 }
 
-function formatEdgeDetail(e: Edge): string {
-  return `${e.from}:${e.line} -> ${e.toLayerFine} (${e.importPath})`
+function diffPreciseAllow(
+  actual: Edge[],
+  allow: readonly PreciseEdgeAllow[],
+  label: string
+): string[] {
+  const actualMap = new Map<string, Edge>()
+  for (const e of actual) {
+    actualMap.set(edgeKey(e.from, e.to), e)
+  }
+  const expectedMap = new Map(allow.map(r => [edgeKey(r.from, r.to), r]))
+  const problems: string[] = []
+  for (const [key, e] of actualMap) {
+    if (!expectedMap.has(key)) {
+      problems.push(`新增 ${label}: ${formatEdge(e)}`)
+    }
+  }
+  for (const [, exp] of expectedMap) {
+    const key = edgeKey(exp.from, exp.to)
+    if (!actualMap.has(key)) {
+      problems.push(`allowlist 残留（已无此边） ${label}: ${exp.from} -> ${exp.to} [${exp.tier}]`)
+    }
+  }
+  return problems
 }
 
 describe('extension 层依赖宪法契约', () => {
-  const scanned = scanEdges()
+  const scanned = scanAll()
 
-  it('矩阵违规与 allowlist 逐项相等（221 / 14 组；只许减少）', () => {
-    const agg = aggregateFileTarget(scanned.matrix)
-    const actualRows = [...agg.entries()]
-      .map(([key, list]) => {
-        const [from, toLayer] = key.split('\t')
-        return {
-          from: from!,
-          toLayer: toLayer!,
-          count: list.length,
-          fromLayer: list[0]!.fromLayer
-        }
-      })
-      .sort((a, b) => a.from.localeCompare(b.from) || a.toLayer.localeCompare(b.toLayer))
-
-    const expectedMap = new Map<string, MatrixAllowRow>(
-      MATRIX_ALLOWLIST.map(r => [`${r.from}\t${r.toLayer}`, r])
-    )
-    const actualMap = new Map(actualRows.map(r => [`${r.from}\t${r.toLayer}`, r]))
-
-    const extras: string[] = []
-    const missing: string[] = []
-    const countMismatch: string[] = []
-
-    for (const [key, actual] of actualMap) {
-      const exp = expectedMap.get(key)
-      if (!exp) {
-        const edges = agg.get(key) ?? []
-        extras.push(
-          `新增 ${actual.from} -> ${actual.toLayer} x${actual.count}: ${edges.map(formatEdgeDetail).join('; ')}`
-        )
-        continue
-      }
-      if (actual.count !== exp.count) {
-        const edges = agg.get(key) ?? []
-        countMismatch.push(
-          `${actual.from} -> ${actual.toLayer}: 期望 ${exp.count} 实际 ${actual.count}; ${edges.map(formatEdgeDetail).join('; ')}`
-        )
-      }
-    }
-    for (const [key, exp] of expectedMap) {
-      if (!actualMap.has(key)) {
-        missing.push(
-          `allowlist 残留（文件已无此违规）: ${exp.from} -> ${exp.toLayer} x${exp.count} [${exp.tier}]`
-        )
-      }
-    }
-
-    const total = scanned.matrix.length
-    const groups = new Map<string, number>()
-    for (const e of scanned.matrix) {
-      const g = `${e.fromLayer}->${e.toLayer}`
-      groups.set(g, (groups.get(g) ?? 0) + 1)
-    }
-
-    const groupMismatch: string[] = []
-    for (const [g, n] of Object.entries(EXPECTED_GROUP_COUNTS)) {
-      if ((groups.get(g) ?? 0) !== n) {
-        groupMismatch.push(`${g}: 期望 ${n} 实际 ${groups.get(g) ?? 0}`)
-      }
-    }
-    for (const [g, n] of groups) {
-      if (!(g in EXPECTED_GROUP_COUNTS)) {
-        groupMismatch.push(`意外分组 ${g}: ${n}`)
-      }
-    }
-
-    const problems = [...extras, ...missing, ...countMismatch, ...groupMismatch]
-    expect(problems, ['层依赖矩阵漂移:', ...problems, `合计实际=${total}`].join('\n')).toEqual([])
-    expect(total).toBe(221)
-    expect(groups.size).toBe(14)
+  it('矩阵违规与精确 allowlist 逐边相等（115；只许减少）', () => {
+    const problems = diffPreciseAllow(scanned.matrix, MATRIX_EDGE_ALLOWLIST, '矩阵')
+    expect(
+      problems,
+      ['层依赖矩阵漂移:', ...problems, `合计实际=${scanned.matrix.length}`].join('\n')
+    ).toEqual([])
+    expect(scanned.matrix.length).toBe(MATRIX_EDGE_ALLOWLIST.length)
   })
 
-  it('core 纯度：禁 chrome.* 运行时 / indexedDB / vue import；fetch 仅 allowlist', () => {
-    const chromeHits: string[] = []
-    const idbHits: string[] = []
-    const vueHits: string[] = []
-    const fetchHits: string[] = []
+  it('特殊边：ui→messaging / offscreen 薄适配 / DEV 白名单 / 横切对外', () => {
+    const problems = [
+      ...diffPreciseAllow(scanned.uiMessaging, UI_MESSAGING_EDGE_ALLOWLIST, 'ui→messaging'),
+      ...diffPreciseAllow(scanned.offscreenThin, OFFSCREEN_THIN_EDGE_ALLOWLIST, 'offscreen薄适配'),
+      ...diffPreciseAllow(scanned.devEdges, DEV_EDGE_ALLOWLIST, 'DEV'),
+      ...diffPreciseAllow(scanned.crossOutbound, CROSS_CUTTING_OUTBOUND_ALLOWLIST, '横切对外')
+    ]
 
+    for (const row of DEV_EDGE_ALLOWLIST) {
+      const abs = join(SRC_ROOT, row.from)
+      const text = readFileSync(abs, 'utf8')
+      expect(text, `DEV 白名单文件须含 import.meta.env.DEV: ${row.from}`).toContain(
+        'import.meta.env.DEV'
+      )
+    }
+
+    expect(problems, ['特殊边漂移:', ...problems].join('\n')).toEqual([])
+  })
+
+  it('动态 import() 非常量参数与 require() 生产禁止；禁 @yiveno/probe*', () => {
+    expect(
+      [...scanned.dynamicNonConst, ...scanned.requires, ...scanned.probeImports],
+      [
+        '动态/require/probe 漂移:',
+        ...scanned.dynamicNonConst,
+        ...scanned.requires,
+        ...scanned.probeImports
+      ].join('\n')
+    ).toEqual([])
+  })
+
+  it('infrastructure/messaging 禁止 re-export 非 core/非 messaging 符号', () => {
+    const hits: string[] = []
+    for (const { abs, rel } of walkProductionFiles()) {
+      if (!rel.startsWith('infrastructure/messaging/')) continue
+      if (!rel.endsWith('.ts') && !rel.endsWith('.tsx') && !rel.endsWith('.js')) continue
+      const code = stripComments(readFileSync(abs, 'utf8'))
+      const re =
+        /\bexport\s+(?:type\s+)?(?:\{[^}]*\}|\*(?:\s+as\s+\w+)?)\s+from\s*['"]([^'"]+)['"]/g
+      for (const m of code.matchAll(re)) {
+        const raw = m[1] ?? ''
+        const resolved = resolveImportToSrcRel(rel, raw)
+        const line = code.slice(0, m.index ?? 0).split('\n').length
+        if (resolved == null) {
+          hits.push(`${rel}:${line} re-export '${raw}'`)
+          continue
+        }
+        if (resolved.startsWith('core/') || resolved.startsWith('infrastructure/messaging/')) {
+          continue
+        }
+        hits.push(`${rel}:${line} re-export '${raw}' -> ${resolved}`)
+      }
+    }
+    expect(hits, ['messaging re-export 漂移:', ...hits].join('\n')).toEqual([])
+  })
+
+  it('core 纯度：禁宿主/DOM/间接 chrome·fetch；vue/IDB；存量精确 allowlist', () => {
+    const forbiddenRes: { name: string; re: RegExp }[] = [
+      { name: 'chrome.', re: /\bchrome\./g },
+      { name: 'globalThis.chrome', re: /\bglobalThis\.chrome\b/g },
+      { name: 'chrome[', re: /\bchrome\s*\[/g },
+      { name: 'indexedDB', re: /\bindexedDB\b/g },
+      { name: 'window', re: /\bwindow\b/g },
+      { name: 'document', re: /\bdocument\b/g },
+      { name: 'localStorage', re: /\blocalStorage\b/g },
+      { name: 'sessionStorage', re: /\bsessionStorage\b/g },
+      { name: 'navigator', re: /\bnavigator\b/g },
+      { name: 'location', re: /\blocation\b/g },
+      { name: 'HTMLElement', re: /\bHTMLElement\b/g },
+      { name: 'XMLHttpRequest', re: /\bXMLHttpRequest\b/g },
+      { name: 'WebSocket', re: /\bWebSocket\b/g },
+      { name: 'EventSource', re: /\bEventSource\b/g },
+      { name: 'Worker', re: /\bWorker\b/g },
+      { name: 'BroadcastChannel', re: /\bBroadcastChannel\b/g },
+      { name: 'caches', re: /\bcaches\b/g },
+      { name: 'browser.', re: /\bbrowser\./g },
+      { name: 'globalThis.fetch', re: /\bglobalThis\.fetch\b/g },
+      { name: 'fetch(', re: /\bfetch\s*\(/g }
+    ]
+
+    const hits: string[] = []
     for (const { abs, rel } of walkProductionFiles()) {
       if (!rel.startsWith('core/')) continue
       let source = readFileSync(abs, 'utf8')
-      if (rel.endsWith('.vue')) source = extractVueScript(source)
+      if (rel.endsWith('.vue')) source = extractVueScriptAndStyle(source)
 
-      // vue import：在注释剥离后的 import 扫描
       for (const hit of extractImportPaths(source)) {
         if (hit.path === 'vue' || hit.path.startsWith('vue/')) {
-          vueHits.push(`${rel}:${hit.line} import '${hit.path}'`)
+          hits.push(`${rel}:${hit.line} import '${hit.path}'`)
         }
       }
 
       const code = stripStringLiterals(stripComments(source))
       const lineAt = (idx: number): number => code.slice(0, idx).split('\n').length
+      const originalLines = source.split('\n')
 
-      for (const m of code.matchAll(/\bchrome\./g)) {
-        chromeHits.push(`${rel}:${lineAt(m.index ?? 0)} chrome.`)
-      }
-      for (const m of code.matchAll(/\bindexedDB\b/g)) {
-        idbHits.push(`${rel}:${lineAt(m.index ?? 0)} indexedDB`)
-      }
-      for (const m of code.matchAll(/\bfetch\s*\(/g)) {
-        const line = lineAt(m.index ?? 0)
-        if ((CORE_FETCH_ALLOWLIST as readonly string[]).includes(rel)) continue
-        fetchHits.push(`${rel}:${line} fetch(`)
-      }
-    }
-
-    // allowlist 文件必须仍存在至少一处 fetch(
-    for (const allow of CORE_FETCH_ALLOWLIST) {
-      const abs = join(SRC_ROOT, allow)
-      const code = stripStringLiterals(stripComments(readFileSync(abs, 'utf8')))
-      expect(code, `core fetch allowlist 文件应仍含 fetch(: ${allow}`).toMatch(/\bfetch\s*\(/)
-    }
-
-    expect(
-      [...chromeHits, ...idbHits, ...vueHits, ...fetchHits],
-      ['core 纯度漂移:', ...chromeHits, ...idbHits, ...vueHits, ...fetchHits].join('\n')
-    ).toEqual([])
-  })
-
-  it('特殊边：ui→messaging 仅 allowlist；offscreen 外向仅 allowlist', () => {
-    const uiMsgFiles = [...new Set(scanned.uiMessaging.map(e => e.from))].sort()
-    const uiMsgExtras = scanned.uiMessaging.filter(
-      e => !(UI_MESSAGING_ALLOWLIST as readonly string[]).includes(e.from)
-    )
-    const uiMsgMissing = UI_MESSAGING_ALLOWLIST.filter(
-      f => !scanned.uiMessaging.some(e => e.from === f)
-    )
-
-    expect(
-      [
-        ...uiMsgExtras.map(formatEdgeDetail),
-        ...uiMsgMissing.map(f => `allowlist 残留 ui messaging: ${f}`)
-      ],
-      [
-        `ui→messaging 期望文件 ${UI_MESSAGING_ALLOWLIST.join(', ')} 实际 ${uiMsgFiles.join(', ') || '(无)'}`,
-        ...uiMsgExtras.map(formatEdgeDetail)
-      ].join('\n')
-    ).toEqual([])
-    expect(scanned.uiMessaging.length).toBe(1)
-
-    const offAgg = aggregateFileTarget(scanned.offscreen)
-    const offActual = [...offAgg.entries()].map(([key, list]) => {
-      const [from, toLayer] = key.split('\t')
-      return { from: from!, toLayer: toLayer!, count: list.length, edges: list }
-    })
-    const offExpected = new Map<string, (typeof OFFSCREEN_ALLOWLIST)[number]>(
-      OFFSCREEN_ALLOWLIST.map(r => [`${r.from}\t${r.toLayer}`, r])
-    )
-    const offProblems: string[] = []
-    for (const row of offActual) {
-      const key = `${row.from}\t${row.toLayer}`
-      const exp = offExpected.get(key)
-      if (!exp) {
-        offProblems.push(`新增 offscreen ${row.edges.map(formatEdgeDetail).join('; ')}`)
-      } else if (exp.count !== row.count) {
-        offProblems.push(
-          `offscreen ${row.from} -> ${row.toLayer}: 期望 ${exp.count} 实际 ${row.count}; ${row.edges.map(formatEdgeDetail).join('; ')}`
-        )
+      for (const { name, re } of forbiddenRes) {
+        for (const m of code.matchAll(re)) {
+          const line = lineAt(m.index ?? 0)
+          const originalSnippet = originalLines[line - 1] ?? ''
+          const allowed = CORE_PURITY_ALLOWLIST.some(
+            a => a.file === rel && a.pattern.test(originalSnippet)
+          )
+          if (allowed) continue
+          hits.push(`${rel}:${line} ${name}`)
+        }
       }
     }
-    for (const [key, exp] of offExpected) {
-      if (!offAgg.has(key)) {
-        offProblems.push(`allowlist 残留 offscreen: ${exp.from} -> ${exp.toLayer} x${exp.count}`)
-      }
+
+    for (const a of CORE_PURITY_ALLOWLIST) {
+      const text = readFileSync(join(SRC_ROOT, a.file), 'utf8')
+      expect(text, `core 纯度 allowlist 应仍匹配: ${a.file} (${a.reason})`).toMatch(a.pattern)
     }
-    expect(offProblems, ['offscreen 特殊边漂移:', ...offProblems].join('\n')).toEqual([])
-    expect(scanned.offscreen.length).toBe(6)
+
+    expect(hits, ['core 纯度漂移:', ...hits].join('\n')).toEqual([])
   })
 })

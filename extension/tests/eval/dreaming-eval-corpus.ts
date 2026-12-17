@@ -16,10 +16,7 @@ import {
   type NoteMatchCandidate,
   type NoteMatchSet
 } from '@/core/recall/note-match'
-import {
-  buildMemoryNoteId,
-  type MemoryNoteRecord
-} from '@/infrastructure/indexeddb/memory-notes-types'
+import { buildMemoryNoteId, type MemoryNoteRecord } from '@/core/dreaming/memory-notes-types'
 
 /** Dreaming eval 固定条目 id（接在 RECALL_EVAL_IDS …128 之后，自 …129 起）。 */
 export const DREAMING_EVAL_IDS = {

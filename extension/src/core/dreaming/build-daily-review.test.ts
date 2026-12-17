@@ -8,10 +8,7 @@ import {
   partitionNotesByLocalDay
 } from '@/core/dreaming/build-daily-review'
 import { DREAMING_SCHEMA_VERSION } from '@/core/dreaming/dreaming-constants'
-import {
-  buildMemoryNoteId,
-  type MemoryNoteRecord
-} from '@/infrastructure/indexeddb/memory-notes-types'
+import { buildMemoryNoteId, type MemoryNoteRecord } from '@/core/dreaming/memory-notes-types'
 
 const OWNER = '11111111-1111-4111-8111-111111111111'
 const SOURCE_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'

@@ -251,18 +251,18 @@ UI 消息 shape（必须）：
 ```
 
 - `chrome.bookmarks.*` / `chrome.tabs.*` / `contextMenus` 等：仅 `extension/src/background/**`（及 SW 调用的 `infrastructure/browser/*`）。
-- UI：`extension/src/infrastructure/messaging/background-client.ts`，禁止直连 IndexedDB / 原生 Chrome 数据 API。
+- UI：`extension/src/infrastructure/messaging/background-client.ts`，禁止直连 IndexedDB / 原生 Chrome 数据 API；**禁止** pages 直连 `application/`（经 background-client → SW；类型下沉 `core/`；存量运行时边精确 allowlist 随改动收敛）。
 - **禁止发明**新 message `type`：先改 `extension/src/core/messaging/*` 再接线。
-- **DDD 边界机器强制**（`eslint.config.js` · **GATE-01 / Queue 2A**）：`files` glob **相对仓根、与 cwd 无关**；`no-restricted-imports` / `no-restricted-syntax` **按层一块合并**（禁止后块整块覆盖）。生效面：`core/` 无 chrome.* / window.localStorage；`core/` 与 UI 直连 IndexedDB 阻断；presentation 禁 `chrome.bookmarks` / `chrome.tabs`；`infrastructure/{非 ui}/**` 禁依赖 .vue；禁直连 `@supabase/supabase-js`（走 adapter）。**防复发：** `bun run doc:check` → `scripts/check-eslint-architecture-gate.mjs`（仓根 / `extension/` 两种 cwd print-config 一致 + 红绿探针）。message type ↔ handler ↔ schema ↔ 产品文档 §4 ↔ registry 同由 `doc:check` 校验。违反 → `lint:check` / `doc:check` 红。
+- **DDD 边界机器强制**（`eslint.config.js` · **GATE-01 / Queue 2A**）：`files` glob **相对仓根、与 cwd 无关**；`no-restricted-imports` / `no-restricted-syntax` **按层一块合并**（禁止后块整块覆盖）。生效面：`core/` 无 chrome.* / window.localStorage；`core/` 与 UI 直连 IndexedDB 阻断；presentation 禁 `chrome.bookmarks` / `chrome.tabs`；`infrastructure/**` 禁依赖 .vue；禁直连 `@supabase/supabase-js`（走 adapter）。分层宪法执法：`extension/src/tests/layer-dependency.contract.test.ts`（权威 `docs/architecture/extension-layer-constitution.md`）。**防复发：** `bun run doc:check` → `scripts/check-eslint-architecture-gate.mjs`（仓根 / `extension/` 两种 cwd print-config 一致 + 红绿探针）。message type ↔ handler ↔ schema ↔ 产品文档 §4 ↔ registry 同由 `doc:check` 校验。违反 → `lint:check` / `doc:check` 红。
 
 ### 2. DDD 分层
 
 ```
-pages/（或未来 presentation/）
-  → application/（可依赖 infrastructure）
-  → core/（Zod 领域与消息；无 Chrome / 无 IDB）
-infrastructure/（IndexedDB、browser、storage、messaging client）
-background/（SW：handlers + listeners + bootstrap）
+pages/ → infrastructure/messaging（background-client）→ Background
+Background → application/（可依赖 infrastructure）→ core/
+pages/ 禁止直连 application/（类型下沉 core；存量运行时边 allowlist 收敛到 background-client）
+infrastructure/（IndexedDB、browser、storage、messaging / i18n / logging 横切）
+ui/（共享原语；禁 messaging，仅存量例外）
 ```
 
 ### 3. IndexedDB 唯一入口

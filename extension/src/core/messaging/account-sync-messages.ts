@@ -5,10 +5,7 @@ import type { SubscriptionSnapshot } from '@/core/identity/subscription-snapshot
 import type { SyncPrefs } from '@/core/identity/sync-prefs'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import type { BackgroundMessageScope } from '@/core/messaging/constants'
-import type {
-  MemoryNoteRecord,
-  MemoryNotesMeta
-} from '@/infrastructure/indexeddb/memory-notes-types'
+import type { MemoryNoteRecord, MemoryNotesMeta } from '@/core/dreaming/memory-notes-types'
 
 /** 账户 / 同步面向 UI 的稳定错误码。 */
 export const AccountSyncErrorCodeSchema = z.enum([

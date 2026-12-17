@@ -89,7 +89,7 @@ import {
   parsePropositionIndexFromNoteId,
   splitNoteHitKey
 } from '@/application/capture/import-local-memory-service'
-import { buildMemoryNoteId } from '@/infrastructure/indexeddb/memory-notes-types'
+import { buildMemoryNoteId } from '@/core/dreaming/memory-notes-types'
 
 const OWNER = '11111111-1111-4111-8111-111111111111'
 const OTHER_OWNER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'

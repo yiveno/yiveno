@@ -6,7 +6,7 @@
 import { makeDreamingEvalNote } from './dreaming-eval-corpus'
 import { HYBRID_FAKE_EMBEDDING_DIM } from './hybrid-fake-embedding'
 import { noteTextMatchesTerm } from '@/core/recall/note-match'
-import type { MemoryNoteRecord } from '@/infrastructure/indexeddb/memory-notes-types'
+import type { MemoryNoteRecord } from '@/core/dreaming/memory-notes-types'
 
 const DIM = HYBRID_FAKE_EMBEDDING_DIM
 

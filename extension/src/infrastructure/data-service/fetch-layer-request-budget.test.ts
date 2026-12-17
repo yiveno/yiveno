@@ -57,7 +57,7 @@ vi.mock('@/infrastructure/identity/subscription-service', () => ({
   notifySubscriptionChanged: vi.fn()
 }))
 
-vi.mock('@/infrastructure/auth/device-invalid-remap', () => ({
+vi.mock('@/application/auth/device-invalid-remap', () => ({
   enqueueDeviceInvalidRemap: vi.fn(async () => ({ aborted: false, flushOk: true, detail: 'ok' }))
 }))
 

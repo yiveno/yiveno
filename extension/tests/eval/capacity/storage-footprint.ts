@@ -4,7 +4,7 @@
  */
 
 import type { MemoryItem } from '@/core/memory/memory-item'
-import type { MemoryNoteRecord } from '@/infrastructure/indexeddb/memory-notes-types'
+import type { MemoryNoteRecord } from '@/core/dreaming/memory-notes-types'
 import { collectFilterIndexFields, normalizeRecallText } from '@/core/recall/keyword-filter'
 
 import { CAPACITY_EMBEDDING_DIM } from './constants'

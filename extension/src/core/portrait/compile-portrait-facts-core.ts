@@ -33,8 +33,8 @@ import {
   type PortraitSuppressionRule
 } from '@/core/portrait/portrait-suppression'
 import { type PortraitTombstoneRecord } from '@/core/portrait/portrait-tombstone'
-import type { BehaviorStatsRecord } from '@/infrastructure/indexeddb/behavior-stats-types'
-import type { MemoryNoteRecord } from '@/infrastructure/indexeddb/memory-notes-types'
+import type { BehaviorStatsRecord } from '@/core/behavior/behavior-stats-types'
+import type { MemoryNoteRecord } from '@/core/dreaming/memory-notes-types'
 
 const MS_PER_DAY = 86_400_000
 const CROSS_CHECK_WINDOW_DAYS = 90

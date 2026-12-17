@@ -4,7 +4,7 @@ import { bootSelectionToolbar, isSelectionToolbarBooted } from '@/content/select
 import { bootExtensionPage } from '@/infrastructure/i18n/extension-i18n-boot'
 import { t } from '@/infrastructure/i18n/t'
 import { logger } from '@/infrastructure/logging/logger'
-import '@/styles/bootstrap-extension-ui'
+import '@/pages/shared/bootstrap-extension-ui'
 
 void bootExtensionPage('getting_started').then(() => {
   /** 扩展页无法 executeScript 注入划词脚本；显式 boot 并写入 DOM 供真机探测（跨隔离世界）。 */

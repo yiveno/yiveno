@@ -64,7 +64,7 @@ vi.mock('@/infrastructure/storage/chrome-storage-session', () => ({
   removeChromeStorageSession: vi.fn(async () => undefined)
 }))
 
-vi.mock('@/infrastructure/auth/device-invalid-remap', () => ({
+vi.mock('@/application/auth/device-invalid-remap', () => ({
   enqueueDeviceInvalidRemap: vi.fn(async () => ({ aborted: false, flushOk: true, detail: 'ok' }))
 }))
 

@@ -4,7 +4,7 @@
  * 网络不确定 / 非 401 不调用；无 device+binding 不入队。
  */
 
-import { enqueueDeviceInvalidRemap } from '@/infrastructure/auth/device-invalid-remap'
+import { enqueueDeviceInvalidRemap } from '@/application/auth/device-invalid-remap'
 import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
 import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
 import { FetchFailureError } from '@/infrastructure/logging/fetch-failure'

@@ -10,7 +10,7 @@ import {
   completeOpenAiCompatibleChat,
   completeOpenAiCompatibleChatDetailed,
   type OpenAiCompatibleChatConfig
-} from '@/core/recall/understand/openai-compatible-chat'
+} from '@/infrastructure/ai/openai-compatible-chat'
 import type { ParsedRecallClue, RecallClueIntent } from '@/core/recall/parse-recall-clue-types'
 import type { LlmChatCompleteOptions } from '@/core/recall/understand/ai-chat-task-kind'
 import type { LlmChatDetailedResult } from '@/core/recall/understand/llm-chat-usage'

@@ -12,7 +12,7 @@ import {
   MemoryNotesMetaSchema,
   remapNoteHitCountKey,
   type MemoryNotesMeta
-} from '@/infrastructure/indexeddb/memory-notes-types'
+} from '@/core/dreaming/memory-notes-types'
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
 import { listDistinctOwnerIdsFromStore } from '@/infrastructure/indexeddb/list-distinct-owner-ids'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'

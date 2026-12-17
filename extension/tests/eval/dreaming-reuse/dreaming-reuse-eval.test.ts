@@ -8,10 +8,7 @@ import { DREAMING_SCHEMA_VERSION } from '@/core/dreaming/dreaming-constants'
 import { createTextExcerptMemoryItem } from '@/core/memory/create-memory-item'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { buildNoteMatchSet, findNoteMatchesForQuery } from '@/core/recall/note-match'
-import {
-  buildMemoryNoteId,
-  type MemoryNoteRecord
-} from '@/infrastructure/indexeddb/memory-notes-types'
+import { buildMemoryNoteId, type MemoryNoteRecord } from '@/core/dreaming/memory-notes-types'
 
 import { HYBRID_FAKE_EMBEDDING_DIM, makeFakeEmbedding } from '../hybrid-fake-embedding'
 import {

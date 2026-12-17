@@ -106,7 +106,7 @@ pages/             (Vue UI; only one component imports infra/messaging directly:
 application/      (UI-facing application services; depends on core + infrastructure/indexeddb + infrastructure/identity + infrastructure/messaging + infrastructure/storage)
    │
    ▼
-core/             (Pure TS, Zod schemas, message contracts, understand pipeline; depends on NO chrome.* or IDB; only AI api-client import path goes through core/recall/understand/openai-compatible-chat)
+core/             (Pure TS, Zod schemas, message contracts, understand pipeline; depends on NO chrome.* or IDB; only AI api-client import path goes through infrastructure/ai/openai-compatible-chat)
    │
    ▼
 infrastructure/   (Chrome API wrappers, IndexedDB manager, messaging client, identity session, AI HTTP clients, storage, settings, logging)
@@ -117,7 +117,7 @@ background/       (SW entry; depends on application + core + infrastructure/dev 
 
 **实际"硬"边界（enforced）：**
 
-- `core/**` 的导入白名单只能向上指：`core/*` → `core/*`；任何 chrome.\*、IndexedDB、env 都在 infrastructure。代码里 `core/recall/understand/openai-compatible-chat.ts` 直接做 fetch —— 但只 fetch OpenAI-compatible 协议（无 chrome API）。
+- `core/**` 的导入白名单只能向上指：`core/*` → `core/*`；任何 chrome.\*、IndexedDB、env 都在 infrastructure。代码里 `infrastructure/ai/openai-compatible-chat.ts` 直接做 fetch —— 但只 fetch OpenAI-compatible 协议（无 chrome API）。
 - `core/messaging/*` 是所有 `BackgroundMessage` 的 union 源；`infrastructure/messaging/background-client.ts` 只 export typed helpers，类型来自 core。
 - `infrastructure/indexeddb/manager.ts` 是**唯一** `indexedDB.open` 入口；`MemoryItemRepository` / `KeywordIndexRepository` 都通过 `indexedDBManager.withTransaction(...)` 间接访问；搜索未发现 application/ 或 pages/ 直接 `indexedDB.open(...)` 调用（边界真实 enforced）。
 - `chrome.*` API 调用集中在 `infrastructure/browser/**` 与 `background/listeners/**`；唯一的页面级例外是 `pages/sidepanel/main.ts` 的入口（Vite 多入口页），无逻辑 chrome 调用。

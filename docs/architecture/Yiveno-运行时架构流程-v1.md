@@ -182,7 +182,7 @@ flowchart LR
 | 场景                     | 文件                                                | 原因                                                                      |
 | ------------------------ | --------------------------------------------------- | ------------------------------------------------------------------------- |
 | 登录态变化同步           | `infrastructure/auth/watch-auth-session-storage.ts` | 已有统一封装；UI 复用即可                                                 |
-| 订阅/订阅快照变化        | `infrastructure/ui/AppPageHeader.vue`               | 顶栏身份胶囊即时响应 trial/free/pro；未 settle 同几何槽，unknown 不猜档位 |
+| 订阅/订阅快照变化        | `ui/AppPageHeader.vue`                              | 顶栏身份胶囊即时响应 trial/free/pro；未 settle 同几何槽，unknown 不猜档位 |
 | Getting Started 进度刷新 | `pages/getting-started/*.vue`                       | GS 独立扩展页，需监听 settings/excerpt 计数变化以更新 Continue 文案       |
 | 划词工具栏状态变化       | `content/selection-toolbar/main.ts`                 | content script 与 background 的轻量同步                                   |
 

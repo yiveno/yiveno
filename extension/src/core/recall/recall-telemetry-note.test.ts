@@ -4,7 +4,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { buildMemoryNoteId } from '@/infrastructure/indexeddb/memory-notes-types'
+import { buildMemoryNoteId } from '@/core/dreaming/memory-notes-types'
 
 const appendMock = vi.hoisted(() => vi.fn(async (_event: Record<string, unknown>) => {}))
 

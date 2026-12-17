@@ -4,7 +4,7 @@ import {
   completeOpenAiCompatibleChatDetailed,
   resolveOpenAiCompatibleChatCompletionsUrl
 } from './openai-compatible-chat'
-import { createOpenAiCompatibleCompleter } from './parse-recall-clue-with-llm'
+import { createOpenAiCompatibleCompleter } from '@/core/recall/understand/parse-recall-clue-with-llm'
 
 const messages = [{ role: 'user' as const, content: 'parse this' }]
 const originalFetch = globalThis.fetch

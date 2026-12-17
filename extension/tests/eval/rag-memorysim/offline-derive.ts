@@ -8,10 +8,7 @@ import { resolve } from 'node:path'
 import { buildPropositionEmbeddingText } from '@/core/dreaming/build-proposition-embedding-text'
 import { DREAMING_SCHEMA_VERSION } from '@/core/dreaming/dreaming-constants'
 import type { MemoryItem } from '@/core/memory/memory-item'
-import {
-  buildMemoryNoteId,
-  type MemoryNoteRecord
-} from '@/infrastructure/indexeddb/memory-notes-types'
+import { buildMemoryNoteId, type MemoryNoteRecord } from '@/core/dreaming/memory-notes-types'
 
 import {
   RAG_MS_DERIVED_DIR,

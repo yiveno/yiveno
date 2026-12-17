@@ -856,7 +856,7 @@ Yiveno 同时承载两条相互促进、**不互相替代**的线程：
 7. `:hover|:focus|:active` 禁止 `translate` / `scale` / `rotate`；只用背景 / opacity / shadow / outline / state layer（浮层入场与 pop/shake 例外见 §3）。
 8. 实现范围以 **§1 状态表**为准；未标「已上线」= 不得当成已有行为，也不得在 UI 暗示已可用。
 9. 本机找：**关键词 + Hybrid**（有 embedding 则融合；无则降级关键词）；**不分 Free/Pro**。**理解层里程碑 M1**：允许「任意线索 → 精确检索约束」；门禁后口语可走 LLM（可关；失败/配额用尽降级规则）。不得全库喂模型，不得模型返回无真实 MemoryItem id 的答案。
-10. UI 图标：**Lucide 线框按需内联**于 `extension/src/infrastructure/ui/icons/`（`icon-paths.ts`），经 `AppIcon` / `AppIconButton` 使用。唯一图标源；禁止另引 Font Awesome 等第二套体系；禁止依赖图标字体 / Google Fonts CDN（扩展离线）。控件用自研 `AppButton` / `AppSwitch` 等，消费 Brand Roles。
+10. UI 图标：**Lucide 线框按需内联**于 `extension/src/ui/icons/`（`icon-paths.ts`），经 `AppIcon` / `AppIconButton` 使用。唯一图标源；禁止另引 Font Awesome 等第二套体系；禁止依赖图标字体 / Google Fonts CDN（扩展离线）。控件用自研 `AppButton` / `AppSwitch` 等，消费 Brand Roles。
 11. **图标优先于文案**：工具操作、导航、重复出现的动作尽量用通识图标代替可见文字；hover（及键盘聚焦）用 `title`（及 `aria-label`）展示完整文案，文案仍经 `t()`。不适用于主按钮 CTA、说明性正文、空状态、表单标签等必须读字的场景。
 12. **验收先于合入**：Recall / Capture 用户可感变更须先有 `recall-eval` **`must` case** 或 §5 可复现手动步骤（详见 §1.1）；禁止无归属合入。
 
@@ -932,7 +932,7 @@ Side Panel 内：有命中时按符合度排序交付邻域（**首屏 ≤5**；
 | Placeholder × 追问芯片双通道   | `docs/engineering/Recall-Placeholder与追问芯片-双通道.md`（实现分期；Normative §7.0）       |
 | 摘录详情                       | `extension/src/pages/detail/Detail.vue`                                                     |
 | 金库                           | `extension/src/pages/vault/Vault.vue`                                                       |
-| UI 图标（Lucide 内联）         | `extension/src/infrastructure/ui/icons/`                                                    |
+| UI 图标（Lucide 内联）         | `extension/src/ui/icons/`                                                                   |
 | 扩展 i18n（`t` / locales）     | `extension/src/infrastructure/i18n/` + `public/_locales/`                                   |
 
 ---

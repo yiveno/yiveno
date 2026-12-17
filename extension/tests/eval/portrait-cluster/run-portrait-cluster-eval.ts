@@ -4,7 +4,7 @@
  */
 
 import { buildPortraitClusterMessages } from '@/core/portrait/portrait-cluster-prompt'
-import { completeOpenAiCompatibleChat } from '@/core/recall/understand/openai-compatible-chat'
+import { completeOpenAiCompatibleChat } from '@/infrastructure/ai/openai-compatible-chat'
 import { PORTRAIT_CLUSTER_EVAL_CASES } from './cases'
 import { scorePortraitClusterCase, summarizePortraitClusterScores } from './score'
 

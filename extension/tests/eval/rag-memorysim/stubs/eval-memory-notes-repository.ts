@@ -10,7 +10,7 @@ class EvalMemoryNotesRepository {
   async listByOwnerUpdated(input: {
     ownerId: string
     limit: number
-  }): Promise<import('@/infrastructure/indexeddb/memory-notes-types').MemoryNoteRecord[]> {
+  }): Promise<import('@/core/dreaming/memory-notes-types').MemoryNoteRecord[]> {
     return listEvalNotesByOwner(input.ownerId, input.limit)
   }
 

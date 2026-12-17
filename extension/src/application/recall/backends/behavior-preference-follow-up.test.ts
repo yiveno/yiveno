@@ -3,7 +3,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { BehaviorStatsRecord } from '@/infrastructure/indexeddb/behavior-stats-types'
+import type { BehaviorStatsRecord } from '@/core/behavior/behavior-stats-types'
 import { setReplyLocaleCatalogForTests, setUiLocaleCatalogForTests } from '@/infrastructure/i18n/t'
 import enMessages from '../../../../public/_locales/en/messages.json'
 import zhMessages from '../../../../public/_locales/zh_CN/messages.json'

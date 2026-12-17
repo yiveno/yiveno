@@ -12,7 +12,7 @@ upstream:
   - docs/diagrams/README.md
   - docs/engineering/Yiveno-Mermaid图表规范.md
   - packages/design-tokens/
-  - extension/src/infrastructure/ui/
+  - extension/src/ui/
   - CHROMEWEBSTORE.md
   - EDGEADDONS.md
 downstream:
@@ -46,20 +46,20 @@ FigJam 仅作可选协作白板；**不当** UI 或品牌权威。
 
 ### 2.1 仓内已有「UI 相关」资产
 
-| 类别                    | 位置                                                                 | 现状                                             | 是否在 Figma                                        |
-| ----------------------- | -------------------------------------------------------------------- | ------------------------------------------------ | --------------------------------------------------- |
-| Brand Core / Roles      | `packages/design-tokens/css/brand.css`、`DESIGN.md`、设计标准 §2–§3  | 已冻结、官网+扩展消费                            | **00 Brand Variables**（权威仍 brand.css）          |
-| Logo / mark SVG·PNG     | `docs/design/brand-assets/logo/` → sync → `public/`                  | LFS 母本 + 发版脚本                              | **00 Assets · ship masters**（Components）          |
-| 扩展图标 16–512         | `brand-assets/chrome-extension/`                                     | 母本齐全                                         | **00** SVG + size ladder 16/32/48/128/256/512       |
-| CWS / Edge promo + 截图 | `brand-assets/chrome-web-store/`                                     | promo ✅；Screenshot 1–3 产品空态 ✅；Capture ⬜ | **30** 已叠 01–03                                   |
-| 营销应用图 / OG         | `brand-assets/applications/`、`website/public/og-image.jpg`          | 有母本                                           | **00** Applications + OG；favicon/touch 套          |
-| 色板参考图              | `docs/design/brand/color-palette.png`                                | 参考物料                                         | **00** Assets 参考图（Variables 仍权威）            |
-| 扩展 App\* 控件         | `extension/src/infrastructure/ui/*`（Button/Modal/Toast/Tabs/Card…） | 代码即实现                                       | **核心已迁**（见 figma-index 对照表）               |
-| 扩展图标路径            | `AppIcon` + `icon-paths`（非外链 Lucide 包）                         | 内联 path 闭集                                   | 否（Figma 仅占位字形）                              |
-| 产品主壳                | Side Panel / Getting Started / Vault / Detail / Settings             | 大 Vue 面                                        | **20** 中保真（含 Settings / Detail；真机截图暂缓） |
-| 官网营销 7 屏           | `website/src/pages` + 设计标准 §6.1                                  | 代码实现 IA                                      | **10** 布局级 comps（实现仍 Astro）                 |
-| 官网账号/登录           | LoginForm / Account / Pricing 等                                     | 代码                                             | **10 Auth shells**（Login / Account；Pricing 未开） |
-| 业务流程图              | MD Mermaid + `docs/diagrams/registry.json`                           | 工程单源已定                                     | **明确不进 Figma**                                  |
+| 类别                    | 位置                                                                | 现状                                             | 是否在 Figma                                        |
+| ----------------------- | ------------------------------------------------------------------- | ------------------------------------------------ | --------------------------------------------------- |
+| Brand Core / Roles      | `packages/design-tokens/css/brand.css`、`DESIGN.md`、设计标准 §2–§3 | 已冻结、官网+扩展消费                            | **00 Brand Variables**（权威仍 brand.css）          |
+| Logo / mark SVG·PNG     | `docs/design/brand-assets/logo/` → sync → `public/`                 | LFS 母本 + 发版脚本                              | **00 Assets · ship masters**（Components）          |
+| 扩展图标 16–512         | `brand-assets/chrome-extension/`                                    | 母本齐全                                         | **00** SVG + size ladder 16/32/48/128/256/512       |
+| CWS / Edge promo + 截图 | `brand-assets/chrome-web-store/`                                    | promo ✅；Screenshot 1–3 产品空态 ✅；Capture ⬜ | **30** 已叠 01–03                                   |
+| 营销应用图 / OG         | `brand-assets/applications/`、`website/public/og-image.jpg`         | 有母本                                           | **00** Applications + OG；favicon/touch 套          |
+| 色板参考图              | `docs/design/brand/color-palette.png`                               | 参考物料                                         | **00** Assets 参考图（Variables 仍权威）            |
+| 扩展 App\* 控件         | `extension/src/ui/*`（Button/Modal/Toast/Tabs/Card…）               | 代码即实现                                       | **核心已迁**（见 figma-index 对照表）               |
+| 扩展图标路径            | `AppIcon` + `icon-paths`（非外链 Lucide 包）                        | 内联 path 闭集                                   | 否（Figma 仅占位字形）                              |
+| 产品主壳                | Side Panel / Getting Started / Vault / Detail / Settings            | 大 Vue 面                                        | **20** 中保真（含 Settings / Detail；真机截图暂缓） |
+| 官网营销 7 屏           | `website/src/pages` + 设计标准 §6.1                                 | 代码实现 IA                                      | **10** 布局级 comps（实现仍 Astro）                 |
+| 官网账号/登录           | LoginForm / Account / Pricing 等                                    | 代码                                             | **10 Auth shells**（Login / Account；Pricing 未开） |
+| 业务流程图              | MD Mermaid + `docs/diagrams/registry.json`                          | 工程单源已定                                     | **明确不进 Figma**                                  |
 
 ### 2.2 Figma 侧（本会话可验证）
 

@@ -5,7 +5,7 @@
  */
 
 import type { MemoryItem } from '@/core/memory/memory-item'
-import type { BehaviorStatsRecord } from '@/infrastructure/indexeddb/behavior-stats-types'
+import type { BehaviorStatsRecord } from '@/core/behavior/behavior-stats-types'
 import { stringHashU32 } from '../string-hash-u32'
 import { HYBRID_FAKE_EMBEDDING_DIM, makeFakeEmbedding } from '../hybrid-fake-embedding'
 import {

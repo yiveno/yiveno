@@ -118,7 +118,7 @@ vi.mock('@/infrastructure/sync/memory-cloud-sync-alarm', () => ({
 }))
 
 import { applyIncomingDeviceSession } from './apply-incoming-device-session'
-import { clearAllAccountScopedCaches } from './account-scoped-cache-registry'
+import { clearAllAccountScopedCaches } from '@/application/auth/account-scoped-cache-registry'
 
 const session = {
   deviceToken: `ydt_${'b'.repeat(64)}`,

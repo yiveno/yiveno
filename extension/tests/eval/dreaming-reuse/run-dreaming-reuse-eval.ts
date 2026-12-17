@@ -15,10 +15,7 @@ import {
 import type { NoteProvenance } from '@/core/recall/recall-result'
 import { DREAMING_SCHEMA_VERSION } from '@/core/dreaming/dreaming-constants'
 import type { MemoryItem } from '@/core/memory/memory-item'
-import {
-  buildMemoryNoteId,
-  type MemoryNoteRecord
-} from '@/infrastructure/indexeddb/memory-notes-types'
+import { buildMemoryNoteId, type MemoryNoteRecord } from '@/core/dreaming/memory-notes-types'
 
 import { runStage2Case } from '../clue-chain/stage2/run-case'
 import type { Stage2Task } from '../clue-chain/stage2/types'

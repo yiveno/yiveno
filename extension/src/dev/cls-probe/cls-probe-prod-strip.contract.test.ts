@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest'
 describe('CLS 探针 · 生产剔除契约', () => {
   it('bootstrap-extension-ui 仅 DEV 动态 import install-cls-probe', () => {
     const boot = readFileSync(
-      resolve(import.meta.dirname, '../../styles/bootstrap-extension-ui.ts'),
+      resolve(import.meta.dirname, '../../pages/shared/bootstrap-extension-ui.ts'),
       'utf8'
     )
     expect(boot).toContain('import.meta.env.DEV')

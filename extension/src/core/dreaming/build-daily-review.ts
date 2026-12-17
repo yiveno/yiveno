@@ -6,7 +6,7 @@
 import {
   hasMemoryNoteSourceCitation,
   type MemoryNoteRecord
-} from '@/infrastructure/indexeddb/memory-notes-types'
+} from '@/core/dreaming/memory-notes-types'
 
 /** 第一节最多渲染的命题行数。 */
 export const DAILY_REVIEW_GROUP_NOTE_LIMIT = 20 as const

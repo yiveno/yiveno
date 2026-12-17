@@ -33,7 +33,7 @@ import {
   shouldDiscardStaleEpochWrite,
   shouldDiscardStaleSessionWrite
 } from '@/infrastructure/auth/session-epoch-guard'
-import { enqueueDeviceInvalidRemap } from '@/infrastructure/auth/device-invalid-remap'
+import { enqueueDeviceInvalidRemap } from '@/application/auth/device-invalid-remap'
 import { markAuthValidatedNow } from '@/infrastructure/auth/auth-validation-timestamp'
 import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
 import {

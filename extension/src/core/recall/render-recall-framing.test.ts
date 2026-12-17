@@ -5,7 +5,7 @@ import { createTextExcerptMemoryItem } from '@/core/memory/create-memory-item'
 import { renderRecallFraming } from '@/core/recall/render-recall-framing'
 import type { RecallFramingCandidateFacts } from '@/core/recall/recall-framing-facts'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
-import { buildMemoryNoteId } from '@/infrastructure/indexeddb/memory-notes-types'
+import { buildMemoryNoteId } from '@/core/dreaming/memory-notes-types'
 
 const translate = (key: string, subs?: string | string[]) => {
   const table: Record<string, string> = {

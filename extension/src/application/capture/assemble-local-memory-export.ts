@@ -21,10 +21,7 @@ import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/boo
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import type { BookmarkNoteAnnotation } from '@/core/memory/bookmark-note-annotation'
 import { isBookmarkNoteTombstone } from '@/core/memory/bookmark-note-annotation'
-import type {
-  MemoryNoteRecord,
-  MemoryNotesMeta
-} from '@/infrastructure/indexeddb/memory-notes-types'
+import type { MemoryNoteRecord, MemoryNotesMeta } from '@/core/dreaming/memory-notes-types'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
 /** 当前 owner Backup 载荷（与历史 EXPORT_LOCAL_MEMORY 成功体同构，已剥向量）。 */

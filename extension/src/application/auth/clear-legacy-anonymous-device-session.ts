@@ -11,7 +11,7 @@ import {
 } from '@/core/identity/turnstile-captcha-state'
 import { bumpSessionEpoch } from '@/core/identity/session-epoch'
 import { enqueueAccountSessionMutation } from '@/infrastructure/auth/account-session-mutation-queue'
-import { clearAllAccountScopedCaches } from '@/infrastructure/auth/account-scoped-cache-registry'
+import { clearAllAccountScopedCaches } from '@/application/auth/account-scoped-cache-registry'
 import { revokeOwnDeviceToken } from '@/infrastructure/auth/device-register-api-client'
 import { probeDeviceSessionAlive } from '@/infrastructure/auth/device-session-revalidate'
 import { clearExtensionUninstallRevoke } from '@/infrastructure/auth/extension-uninstall-url'

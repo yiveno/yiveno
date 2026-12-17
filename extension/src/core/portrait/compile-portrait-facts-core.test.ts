@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest'
 
 import { compilePortraitFactsCore } from '@/core/portrait/compile-portrait-facts-core'
 import type { PortraitFactRecord } from '@/core/portrait/portrait-facts'
-import type { BehaviorStatsRecord } from '@/infrastructure/indexeddb/behavior-stats-types'
-import type { MemoryNoteRecord } from '@/infrastructure/indexeddb/memory-notes-types'
+import type { BehaviorStatsRecord } from '@/core/behavior/behavior-stats-types'
+import type { MemoryNoteRecord } from '@/core/dreaming/memory-notes-types'
 
 const OWNER = '11111111-1111-4111-8111-111111111111'
 const NOW_MS = Date.UTC(2026, 10, 25)

@@ -7,7 +7,7 @@ import { createApp, type Component } from 'vue'
 import { ProbeConsole, registerProbeTestLogEmitter } from '@yiveno/probe/console'
 import { logger } from '@/infrastructure/logging/logger'
 import { awaitWarnErrorLogRingIdle } from '@/infrastructure/logging/warn-error-log-ring'
-import '@/styles/bootstrap-extension-ui'
+import '@/pages/shared/bootstrap-extension-ui'
 
 /** 可识别标记：真机验收 / 巡检冒烟搜此字面 */
 const PROBE_TEST_WARN_MARKER = '[probe-console] TEST_WARN ring-buffer smoke'

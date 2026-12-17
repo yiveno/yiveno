@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { MemoryItemSchema } from '@/core/memory/memory-item'
-import { BehaviorStatsRecordSchema } from '@/infrastructure/indexeddb/behavior-stats-types'
+import { BehaviorStatsRecordSchema } from '@/core/behavior/behavior-stats-types'
 import { rankBehaviorDomains } from '@/core/behavior/rank-behavior-domains'
 import { stableStringifyStage2 } from '../clue-chain/stage2/generate-dataset'
 import { USER_SIM_PERSONAS } from './personas'

@@ -2,7 +2,7 @@
  * eval 内存命题 / 向量仓：供 Dreaming-Sem / MemorySim 注入，不碰 IDB。
  */
 
-import type { MemoryNoteRecord } from '@/infrastructure/indexeddb/memory-notes-types'
+import type { MemoryNoteRecord } from '@/core/dreaming/memory-notes-types'
 import type { MemoryNoteEmbeddingLoaded } from '@/infrastructure/indexeddb/memory-note-embedding-types'
 import { RAG_MS_EMBED_MODEL } from '../constants'
 

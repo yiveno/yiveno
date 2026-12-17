@@ -13,7 +13,7 @@ import {
   normalizeBehaviorUrl,
   type BehaviorStatsRecord,
   type BehaviorStatsUpsertInput
-} from '@/infrastructure/indexeddb/behavior-stats-types'
+} from '@/core/behavior/behavior-stats-types'
 import { logger } from '@/infrastructure/logging/logger'
 
 function parseRecord(raw: unknown): BehaviorStatsRecord | null {

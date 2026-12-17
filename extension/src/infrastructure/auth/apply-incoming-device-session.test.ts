@@ -41,7 +41,7 @@ vi.mock('@/infrastructure/identity/residual-provenance-service', () => ({
   recordResidualProvenance: recordResidualProvenanceMock
 }))
 
-vi.mock('@/infrastructure/auth/account-scoped-cache-registry', () => ({
+vi.mock('@/application/auth/account-scoped-cache-registry', () => ({
   clearAllAccountScopedCaches: clearAllAccountScopedCachesMock
 }))
 

@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { rankBehaviorDomains } from '@/core/behavior/rank-behavior-domains'
-import type { BehaviorStatsRecord } from '@/infrastructure/indexeddb/behavior-stats-types'
+import type { BehaviorStatsRecord } from '@/core/behavior/behavior-stats-types'
 
 const NOW = Date.UTC(2026, 10, 24, 12, 0, 0)
 const DAY = 86_400_000

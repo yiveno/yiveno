@@ -16,7 +16,7 @@ import { registerLinkStatusSweepAlarmListener } from '@/background/listeners/lin
 import { registerMemoryCloudSyncAlarmListener } from '@/background/listeners/memory-cloud-sync-alarm'
 import { registerOmniboxListeners } from '@/background/listeners/omnibox'
 import { registerSelectionToolbarKeepaliveListener } from '@/background/listeners/selection-toolbar-keepalive'
-import { clearLegacyAnonymousDeviceSessionIfNeeded } from '@/infrastructure/auth/clear-legacy-anonymous-device-session'
+import { clearLegacyAnonymousDeviceSessionIfNeeded } from '@/application/auth/clear-legacy-anonymous-device-session'
 import { clearLegacyAuthSessionIfNeeded } from '@/infrastructure/auth/clear-legacy-auth-session'
 import { ensureDeviceSessionReady } from '@/infrastructure/auth/ensure-device-session-ready'
 import { ensureExtensionUninstallFeedbackUrl } from '@/infrastructure/auth/extension-uninstall-url'

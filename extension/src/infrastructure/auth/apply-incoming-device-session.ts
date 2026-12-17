@@ -11,7 +11,7 @@ import {
   type DeviceSession
 } from '@/core/identity/device-session'
 import { ACCOUNT_BINDING_STORAGE_KEY, AccountBindingSchema } from '@/core/identity/local-profile'
-import { clearAllAccountScopedCaches } from '@/infrastructure/auth/account-scoped-cache-registry'
+import { clearAllAccountScopedCaches } from '@/application/auth/account-scoped-cache-registry'
 import { markAuthValidatedNow } from '@/infrastructure/auth/auth-validation-timestamp'
 import { clearLegacyAuthSessionIfNeeded } from '@/infrastructure/auth/clear-legacy-auth-session'
 import { setDeviceSession } from '@/infrastructure/identity/device-session-service'

@@ -78,7 +78,7 @@ export function checkRecallProdUnchanged(input: {
     'extension/src/core/dreaming',
     'extension/src/infrastructure/indexeddb/memory-notes-repository.ts',
     'extension/src/infrastructure/indexeddb/memory-notes-meta-repository.ts',
-    'extension/src/infrastructure/indexeddb/memory-notes-types.ts',
+    'extension/src/core/dreaming/memory-notes-types.ts',
     'extension/src/infrastructure/indexeddb/memory-note-embedding-repository.ts',
     'extension/src/infrastructure/indexeddb/memory-note-embedding-types.ts'
   ]

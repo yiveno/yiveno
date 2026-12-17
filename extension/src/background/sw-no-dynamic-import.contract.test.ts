@@ -9,6 +9,7 @@
  * | application/memory/excerpt-media-repair-service.ts:425 | SW 可达（memory-handler） | 改静态 import pagePreviewRepository |
  * | application/capture/chrome-bookmark-bulk-import.ts:248 | SW 可达（清库/重导入） | 抽 chrome-bookmark-repair-session-gate 破环后静态 import |
  * | application/vault/vault-keyword-search.ts:22 | SW 可达（类型位 inline import()） | 改顶层 import type VaultChromeBookmarkLeaf |
+ * | application/auth/device-invalid-remap.ts（自 infrastructure/auth 迁入） | SW 可达 | 动态 import → 静态 import flush/remap |
  *
  * 纯页面 allowlist：当前为空。新增动态 import 仅当确认非 SW 可达时，
  * 按确切相对路径加入 DYNAMIC_IMPORT_ALLOWLIST，并在本注释写明为何纯页面、由谁调用。
