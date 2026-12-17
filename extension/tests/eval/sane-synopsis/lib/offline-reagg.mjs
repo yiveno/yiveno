@@ -42,7 +42,9 @@ export function extractRuntimeSignals(frozen, run = null) {
 
 /**
  * 救援分流判据（运行时信号 only）。
- * @type {Record<string, { id: string, label: string, trigger: (signals: ReturnType<typeof extractRuntimeSignals>) => boolean }>}
+ * 用固定键对象而非 `Record<string, …>`，避免索引访问被标成 possibly undefined。
+ * @typedef {{ id: string, label: string, trigger: (signals: ReturnType<typeof extractRuntimeSignals>) => boolean }} RescueRouter
+ * @type {{ not_protected: RescueRouter, empty_or_kw_weak: RescueRouter }}
  */
 export const RESCUE_ROUTERS = {
   /** 判据 A：词面领先者未达生产 protected（margin/score 门槛）→ 视为 A0 弱 */
