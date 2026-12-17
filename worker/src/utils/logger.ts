@@ -1,7 +1,8 @@
 /**
  * 结构化日志工具
  *
- * 用于在 Cloudflare Workers 中记录结构化日志，便于在 Dashboard 中查询和分析
+ * 用于在 Cloudflare Workers 中记录结构化日志，便于在 Dashboard 中查询和分析。
+ * 凡经本模块出口的字符串（message / error / stack / data 任意深度）均做 secret 脱敏。
  */
 
 /**
@@ -19,6 +20,48 @@ export enum LogLevel {
 }
 
 const TEST_LOG_OVERRIDE_ENV = 'WORKER_TEST_LOGS'
+
+/** 脱敏替换字面量 */
+const REDACTED = '[REDACTED]'
+
+/** 递归脱敏最大深度（防异常嵌套撑爆） */
+const MAX_REDACT_DEPTH = 12
+
+/**
+ * 出口保留字段：data 不得覆盖这三项
+ */
+const RESERVED_LOG_KEYS = new Set(['timestamp', 'level', 'message'])
+
+/**
+ * 键名归一化后整键命中即敏感（小写、去连字符与下划线）
+ */
+const SENSITIVE_KEY_EXACT = new Set([
+  'authorization',
+  'cookie',
+  'setcookie',
+  'apikey',
+  'secret',
+  'password',
+  'passwd',
+  'privatekey',
+  'servicerolekey',
+  'accesstoken',
+  'refreshtoken',
+  'devicetoken',
+  'sessiontoken',
+  'webhooksecret'
+])
+
+/**
+ * 键名归一化后以此后缀结尾、且值为字符串时整值脱敏
+ * （tokenCount / tokensUsed / quotaTokens 等不以这些后缀结尾，不命中）
+ */
+const SENSITIVE_KEY_SUFFIXES = ['token', 'secret', 'password', 'apikey'] as const
+
+/**
+ * logRequest 附加数据中一律剥离的键（避免经 additionalData 回灌 query）
+ */
+const LOG_REQUEST_STRIP_KEYS = new Set(['query', 'search', 'url'])
 
 /**
  * 日志条目接口
@@ -52,6 +95,102 @@ export function toLogError(err: unknown): string {
   }
 }
 
+/** 键名归一化：小写，去掉连字符与下划线 */
+function normalizeLogKey(key: string): string {
+  return key.toLowerCase().replace(/[-_]/g, '')
+}
+
+/**
+ * 键名是否应按敏感处理。
+ * 数字 / 布尔诊断值（tokenCount、hasToken）永不按键替换。
+ */
+function shouldRedactByKey(key: string, value: LogValue): boolean {
+  if (typeof value === 'number' || typeof value === 'boolean') return false
+
+  const normalized = normalizeLogKey(key)
+  if (SENSITIVE_KEY_EXACT.has(normalized)) return true
+
+  if (typeof value !== 'string') return false
+  return SENSITIVE_KEY_SUFFIXES.some(suffix => normalized.endsWith(suffix))
+}
+
+/**
+ * 值模式过滤：只替换 secret 片段，保留上下文可读性。
+ * 不误伤普通英文、UUID、userId、requestId、模型名。
+ */
+function scrubSecretPatterns(input: string): string {
+  let out = input
+
+  // Bearer 后跟的令牌
+  out = out.replace(/\bBearer\s+(\S+)/gi, `Bearer ${REDACTED}`)
+
+  // sk- 开头的长串（API key 形态）
+  out = out.replace(/\bsk-[A-Za-z0-9_-]{16,}\b/g, REDACTED)
+
+  // JWT 三段式（eyJ 开头、两段点分隔）
+  out = out.replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, REDACTED)
+
+  // 键值对形态赋值（api_key / apikey / secret / token / password / authorization）
+  out = out.replace(
+    /\b(api[_-]?key|secret|token|password|authorization)\s*[:=]\s*["']?[^\s"'&,;]+["']?/gi,
+    (_match, key: string) => `${key}=${REDACTED}`
+  )
+
+  // URL query 中敏感参数的值
+  out = out.replace(
+    /([?&])(token|api[_-]?key|secret|password|code)=([^&#\s]*)/gi,
+    (_match, sep: string, key: string) => `${sep}${key}=${REDACTED}`
+  )
+
+  return out
+}
+
+/**
+ * 递归脱敏 data（不修改入参，返回新结构）
+ */
+function redactLogValue(value: LogValue, depth: number, key?: string): LogValue {
+  if (key !== undefined && shouldRedactByKey(key, value)) {
+    return REDACTED
+  }
+
+  if (typeof value === 'string') {
+    return scrubSecretPatterns(value)
+  }
+
+  if (
+    value === null ||
+    value === undefined ||
+    typeof value === 'number' ||
+    typeof value === 'boolean'
+  ) {
+    return value
+  }
+
+  if (depth >= MAX_REDACT_DEPTH) {
+    return '[MaxDepth]'
+  }
+
+  if (Array.isArray(value)) {
+    return value.map(item => redactLogValue(item, depth + 1))
+  }
+
+  const out: Record<string, LogValue> = {}
+  for (const [childKey, childValue] of Object.entries(value)) {
+    out[childKey] = redactLogValue(childValue, depth + 1, childKey)
+  }
+  return out
+}
+
+function redactLogData(data: LogData): LogData {
+  const out: LogData = {}
+  for (const [key, value] of Object.entries(data)) {
+    // 保留字段由出口层覆盖；此处跳过避免无意义处理
+    if (RESERVED_LOG_KEYS.has(key)) continue
+    out[key] = redactLogValue(value, 0, key)
+  }
+  return out
+}
+
 /**
  * 记录结构化日志
  *
@@ -62,11 +201,15 @@ export function toLogError(err: unknown): string {
 export function log(level: LogLevel, message: string, data?: LogData): void {
   if (!shouldEmitLogs()) return
 
+  const redactedMessage = scrubSecretPatterns(message)
+  const redactedData = data ? redactLogData(data) : undefined
+
+  // 保留字段最后写入，胜过 data 同名键
   const logEntry: LogEntry = {
+    ...redactedData,
     timestamp: new Date().toISOString(),
     level,
-    message,
-    ...data
+    message: redactedMessage
   }
 
   // 根据级别选择输出方式
@@ -104,7 +247,7 @@ export function error(message: string, data?: LogData): void {
 }
 
 /**
- * 记录请求信息
+ * 记录请求信息（不记 query；additionalData 中的 query/search/url 一律剥离）
  *
  * @param request - HTTP 请求对象
  * @param additionalData - 附加数据
@@ -112,12 +255,19 @@ export function error(message: string, data?: LogData): void {
 export function logRequest(request: Request, additionalData?: LogData): void {
   const url = new URL(request.url)
 
+  const safeAdditional: LogData = {}
+  if (additionalData) {
+    for (const [key, value] of Object.entries(additionalData)) {
+      if (LOG_REQUEST_STRIP_KEYS.has(key)) continue
+      safeAdditional[key] = value
+    }
+  }
+
   info('收到请求', {
     method: request.method,
     path: url.pathname,
-    query: url.search,
     userAgent: request.headers.get('user-agent'),
-    ...additionalData
+    ...safeAdditional
   })
 }
 
