@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import type { RecallHighlightPart } from '@/core/recall/highlight-recall-text'
 import { isOpenableExternalSourceUrl } from '@/infrastructure/browser/active-tab-reader'
@@ -303,54 +303,6 @@ function handlePreviewPointerLeave(event: PointerEvent): void {
   dismissHoverPreviewFully()
 }
 
-/** 主卡正文/标题展开（本地态；勿复用 expanded prop——那是重复组兄弟列表） */
-const isBodyExpanded = ref(false)
-const isBodyTruncated = ref(false)
-const bodyClampRef = ref<HTMLElement | null>(null)
-let bodyResizeObserver: ResizeObserver | undefined
-
-const showBodyExpandControl = computed(() => isBodyExpanded.value || isBodyTruncated.value)
-
-/** 线夹 / 单行省略均可能截断：line-clamp 看高度，书签标题看宽度 */
-function measureBodyTruncation(): void {
-  const el = bodyClampRef.value
-  if (!el) {
-    isBodyTruncated.value = false
-    return
-  }
-  if (isBodyExpanded.value) {
-    return
-  }
-  isBodyTruncated.value = el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth
-}
-
-function setupBodyClampObserver(): void {
-  bodyResizeObserver?.disconnect()
-  const el = bodyClampRef.value
-  if (!el || typeof ResizeObserver === 'undefined') {
-    return
-  }
-  bodyResizeObserver = new ResizeObserver(() => {
-    measureBodyTruncation()
-  })
-  bodyResizeObserver.observe(el)
-}
-
-async function remountBodyClampMeasure(): Promise<void> {
-  await nextTick()
-  measureBodyTruncation()
-  setupBodyClampObserver()
-}
-
-function handleToggleBodyExpand(event: MouseEvent): void {
-  event.preventDefault()
-  event.stopPropagation()
-  isBodyExpanded.value = !isBodyExpanded.value
-  if (!isBodyExpanded.value) {
-    void remountBodyClampMeasure()
-  }
-}
-
 onMounted(() => {
   stopEvidenceObserver = scheduleRecallEvidenceWhenVisible(
     () => cardGroupRef.value,
@@ -361,29 +313,12 @@ onMounted(() => {
       }
     }
   )
-  void remountBodyClampMeasure()
 })
 
 onUnmounted(() => {
   stopEvidenceObserver?.()
-  bodyResizeObserver?.disconnect()
   dismissHoverPreviewFully()
 })
-
-watch(
-  () =>
-    [
-      props.card.id,
-      props.card.excerpt,
-      props.card.title,
-      props.compact,
-      props.card.itemKind
-    ] as const,
-  () => {
-    isBodyExpanded.value = false
-    void remountBodyClampMeasure()
-  }
-)
 
 function handleMoreClick(event: MouseEvent): void {
   event.preventDefault()
@@ -421,7 +356,6 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
         'recall-card-shell--bookmark': card.itemKind === 'bookmark',
         'recall-card-shell--has-open-source':
           card.itemKind === 'text_excerpt' && Boolean(card.sourceUrl),
-        'recall-card-shell--has-expand': showBodyExpandControl,
         'recall-card-shell--hover-preview-focus': hoverPreviewVisible,
         'is-keyboard-selected': keyboardSelected
       }"
@@ -468,11 +402,9 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
         <!-- 摘录：正文 → 出处+时间同排 → 附注 → 理由；书签：标题 → 附注 → 理由 → 域名+时间同排 -->
         <p
           v-if="card.excerpt"
-          ref="bodyClampRef"
           class="recall-card-body"
           :class="{
-            'recall-card-body--compact': compact,
-            'recall-card-body--expanded': isBodyExpanded
+            'recall-card-body--compact': compact
           }"
         >
           <RecallHighlightText :parts="card.excerptParts" />
@@ -480,11 +412,9 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
         <component
           :is="topPick ? 'h2' : 'h3'"
           v-else
-          ref="bodyClampRef"
           class="recall-card-title"
           :class="{
-            'recall-card-title--compact': compact,
-            'recall-card-title--expanded': isBodyExpanded
+            'recall-card-title--compact': compact
           }"
           :title="card.itemKind === 'bookmark' ? card.title : undefined"
         >
@@ -547,19 +477,6 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
           </p>
         </div>
       </a>
-
-      <!-- 正文/标题展开：在 <a> 外，避免可交互嵌套；仅截断时出现 -->
-      <button
-        v-if="showBodyExpandControl"
-        type="button"
-        class="recall-card-body-expand"
-        :aria-expanded="isBodyExpanded"
-        :title="isBodyExpanded ? t('recall_card_body_collapse') : t('recall_card_body_expand')"
-        :aria-label="isBodyExpanded ? t('recall_card_body_collapse') : t('recall_card_body_expand')"
-        @click="handleToggleBodyExpand"
-      >
-        {{ isBodyExpanded ? t('recall_card_body_collapse') : t('recall_card_body_expand') }}
-      </button>
 
       <!-- 次要热区：在 <a> 外，避免可交互嵌套；减「详情再点打开原文」一步 -->
       <button
@@ -868,7 +785,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   padding-left: var(--space-md);
 }
 
-/* 书签：标题 / URL 单行省略；完整内容靠原生 title；展开后见 --expanded */
+/* 书签：标题 / URL 单行省略；完整内容靠悬停预览 + 原生 title */
 .recall-card--bookmark .recall-card-title {
   margin: 0 0 var(--space-xs);
   font-weight: var(--font-weight-semibold);
@@ -876,12 +793,6 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.recall-card--bookmark .recall-card-title--expanded {
-  white-space: normal;
-  overflow: visible;
-  text-overflow: unset;
 }
 
 .recall-card--bookmark .recall-card-subtitle {
@@ -1032,13 +943,6 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   line-clamp: 2;
 }
 
-.recall-card-body--expanded {
-  display: block;
-  -webkit-line-clamp: unset;
-  line-clamp: unset;
-  overflow: visible;
-}
-
 .recall-card-note {
   display: -webkit-box;
   margin: 0 0 var(--space-2xs);
@@ -1063,10 +967,10 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   color: var(--accent);
 }
 
-/* 命中解释：顶边再抬一层，与正文预览拉开；底边留给展开全文热区 */
+/* 命中解释：顶边再抬一层，与正文预览拉开；底边跟内容收口（全文靠悬停预览） */
 .recall-card-reason {
   display: -webkit-box;
-  margin: var(--space-2xs) 0 var(--space-xs);
+  margin: var(--space-2xs) 0 0;
   font-size: var(--text-meta);
   line-height: var(--leading-relaxed);
 
@@ -1161,42 +1065,8 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 }
 
 .recall-card-shell--has-open-source > .recall-card {
-  /* pill 在右下角：只抬底边（与 --has-expand 同带），禁止全高 padding-right */
+  /* pill 在右下角：只抬底边，禁止全高 padding-right */
   padding-bottom: calc(var(--space-sm) + var(--space-xl));
-}
-
-.recall-card-shell--has-expand > .recall-card {
-  padding-bottom: calc(var(--space-sm) + var(--space-xl));
-}
-
-.recall-card-body-expand {
-  position: absolute;
-  bottom: var(--space-xs);
-  left: var(--space-xs);
-  z-index: 1;
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 2rem;
-  margin: 0;
-  padding: 0 var(--space-sm);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-family: inherit;
-  font-size: var(--text-meta);
-  white-space: nowrap;
-  color: var(--on-surface);
-  background: var(--surface-chrome);
-  cursor: pointer;
-}
-
-.recall-card-body-expand:hover {
-  background: color-mix(in srgb, var(--on-surface) 8%, var(--surface-chrome));
-}
-
-.recall-card-body-expand:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 
 .recall-card-open-source {

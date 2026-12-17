@@ -338,8 +338,67 @@ describe('RecallResultCard 焦点环与内距（排版批）', () => {
     const style = styleMatch![1]!
 
     expect(style).toMatch(/\.recall-card-body\s*\{[^}]*margin:\s*0\s+0\s+var\(--space-xs\)/)
-    expect(style).toMatch(
-      /\.recall-card-reason\s*\{[^}]*margin:\s*var\(--space-2xs\)\s+0\s+var\(--space-xs\)/
+    expect(style).toMatch(/\.recall-card-reason\s*\{[^}]*margin:\s*var\(--space-2xs\)\s+0\s+0/)
+  })
+})
+
+/**
+ * 定版：卡内「展开全文」已移除；截断正文靠悬停预览，不留底栏热区空槽。
+ */
+describe('RecallResultCard 无展开全文按钮', () => {
+  const mounts: MountResult[] = []
+
+  beforeEach(() => {
+    vi.stubGlobal('chrome', {
+      runtime: {
+        getURL: (path: string) => `chrome-extension://test${path}`
+      },
+      i18n: {
+        getUILanguage: () => 'en',
+        getMessage: (key: string) => key
+      }
+    })
+  })
+
+  afterEach(() => {
+    for (const m of mounts.splice(0)) {
+      m.app.unmount()
+      m.root.remove()
+    }
+    vi.unstubAllGlobals()
+  })
+
+  it('样式契约：无 body-expand / has-expand 底栏抬高', () => {
+    const source = readFileSync(RESULT_CARD_VUE_PATH, 'utf8')
+    expect(source).not.toContain('recall-card-body-expand')
+    expect(source).not.toContain('recall-card-shell--has-expand')
+    expect(source).not.toContain('recall_card_body_expand')
+    expect(source).not.toContain('isBodyExpanded')
+  })
+
+  it('挂载：长摘录 / 书签卡不渲染展开全文按钮', async () => {
+    const excerpt = mountCard(
+      baseCard({
+        id: 'ex-long',
+        itemKind: 'text_excerpt',
+        typeLabel: 'Text excerpt',
+        excerpt: 'A'.repeat(800)
+      })
     )
+    mounts.push(excerpt)
+    const bookmark = mountCard(
+      baseCard({
+        id: 'bm-long',
+        itemKind: 'bookmark',
+        typeLabel: 'Bookmark',
+        title: 'B'.repeat(200)
+      })
+    )
+    mounts.push(bookmark)
+    await nextTick()
+
+    expect(excerpt.root.querySelector('.recall-card-body-expand')).toBeNull()
+    expect(bookmark.root.querySelector('.recall-card-body-expand')).toBeNull()
+    expect(excerpt.root.querySelector('.recall-card-shell--has-expand')).toBeNull()
   })
 })

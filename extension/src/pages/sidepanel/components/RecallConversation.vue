@@ -1144,7 +1144,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 
           <!--
             快速反馈区：追问芯片（硬收窄）+「都不是」（否定本轮候选）同区异形。
-            芯片在前；否定 = 无边框幽灵 text 钮（弱于展开全文；非 pill / 非 outlined）。
+            芯片在前；否定 = 无边框幽灵 text 钮（弱于卡内「打开原文」有边框热区；非 pill / 非 outlined）。
           -->
           <div
             v-if="
@@ -1976,7 +1976,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 }
 
 /*
- * 否定反馈：无边框幽灵 text 钮；密度低于追问芯片与卡内「展开全文」（后者有 border + chrome 底）。
+ * 否定反馈：无边框幽灵 text 钮；密度低于追问芯片与卡内「打开原文」（后者有 border + chrome 底）。
  */
 :deep(.assistant-turn-dismiss) {
   min-height: 28px;

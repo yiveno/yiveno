@@ -1137,12 +1137,6 @@
       }
     }
   },
-  "recall_card_body_expand": {
-    "message": "展开全文"
-  },
-  "recall_card_body_collapse": {
-    "message": "收起"
-  },
   "recall_card_preview_aria": {
     "message": "这条已存页面的预览"
   },

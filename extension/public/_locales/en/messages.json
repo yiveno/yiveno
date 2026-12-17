@@ -1137,12 +1137,6 @@
       }
     }
   },
-  "recall_card_body_expand": {
-    "message": "Show full text"
-  },
-  "recall_card_body_collapse": {
-    "message": "Show less"
-  },
   "recall_card_preview_aria": {
     "message": "Preview of this saved page"
   },

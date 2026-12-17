@@ -572,8 +572,6 @@ export const MESSAGE_KEYS = [
   'portrait_summary_lead_more',
   'portrait_summary_pending_count',
   'portrait_summary_region_aria',
-  'recall_card_body_collapse',
-  'recall_card_body_expand',
   'recall_card_last_visited',
   'recall_card_match_reason_aria',
   'recall_card_preview_aria',
