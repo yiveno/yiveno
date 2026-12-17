@@ -9,6 +9,13 @@ import { run as runPhase0 } from './phase0/run-phase0'
 import { createTextExcerptMemoryItem } from '@/core/memory/create-memory-item'
 import { mulberry32, fisherYatesPerm, applyPerm } from './lib/sample.mjs'
 import { buildSynopsisPrompt, formatSynopsisLine, applyLeaderGuard } from './lib/synopsis.mjs'
+import {
+  extractRuntimeSignals,
+  fuseA0PrefixA1Fill,
+  applyStrategy,
+  RESCUE_ROUTERS,
+  hitAt
+} from './lib/offline-reagg.mjs'
 
 describe('sane-synopsis contract', () => {
   it('pipeline 常量与 stage-removal 语料口径对齐', () => {
@@ -92,5 +99,54 @@ describe('sane-synopsis contract', () => {
     expect(noop[0]).toBe('a')
     const off = applyLeaderGuard(['b', 'a'], { leaderId: 'a', protected: false }, false)
     expect(off[0]).toBe('b')
+  })
+
+  it('offline-reagg：分流信号不读 gold；融合保留 A0 top1', () => {
+    const frozen = {
+      keywordLeader: {
+        leaderId: 'L',
+        leaderScore: 40,
+        margin: 20,
+        protected: true
+      },
+      unionIds: ['a', 'b', 'c'],
+      candidates: [
+        { id: 'a', keywordScore: 10, semanticCosine: 0.9 },
+        { id: 'b', keywordScore: 0, semanticCosine: 0.2 }
+      ],
+      goldId: 'SHOULD_NOT_APPEAR_IN_SIGNALS',
+      fullRankStrict: 99
+    }
+    const signals = extractRuntimeSignals(frozen, { a0Top5: ['a', 'b'] })
+    expect(signals.keywordLeaderProtected).toBe(true)
+    expect(signals.keywordHitCount).toBe(1)
+    expect(signals.a0Empty).toBe(false)
+    expect(JSON.stringify(signals)).not.toMatch(/SHOULD_NOT_APPEAR|fullRankStrict|99/)
+
+    expect(RESCUE_ROUTERS.not_protected.trigger(signals)).toBe(false)
+    expect(
+      RESCUE_ROUTERS.empty_or_kw_weak.trigger(
+        extractRuntimeSignals(
+          {
+            ...frozen,
+            keywordLeader: { ...frozen.keywordLeader, leaderScore: 5, protected: false }
+          },
+          { a0Top5: [] }
+        )
+      )
+    ).toBe(true)
+
+    const fused = fuseA0PrefixA1Fill(['a0', 'x'], ['a1', 'a0', 'a2'], false, 1)
+    expect(fused[0]).toBe('a0')
+    expect(fused).toEqual(['a0', 'a1', 'a2', 'x'])
+
+    const s4 = applyStrategy(
+      'S4:a0_top1_a1_fill',
+      { a0Top5: ['a0'], a1Top5: ['a1'], abstain: false },
+      signals
+    )
+    expect(s4.llmCall).toBe(1)
+    expect(s4.rankedIds[0]).toBe('a0')
+    expect(hitAt(['g', 'x'], 'g', 1)).toBe(true)
   })
 })

@@ -1,0 +1,1934 @@
+{
+  "schemaVersion": 1,
+  "kind": "sane-synopsis-rescue-offline",
+  "head": "d5eff9568d4f8f73981b3d51df18f40109d2fd4f",
+  "source": {
+    "deanchorCases": "runs/phase1-deanchor-cases.json",
+    "frozen": "runs/frozen-candidates.json",
+    "deanchorSummary": "runs/phase1-deanchor-summary.json",
+    "deanchorHead": "79d9703951bec91f7e6d6a28783b4d4994d0ab18",
+    "completeness": {
+      "expectedLlmRuns": 1326,
+      "parseOkRuns": 1326,
+      "parseFailRuns": 0,
+      "missingRuns": 0,
+      "resumedOkRows": 432,
+      "balanceAbort": false,
+      "balanceAbortError": null
+    },
+    "zeroLlm": true,
+    "noProbeRerun": true
+  },
+  "producedAt": "2026-12-17T11:06:14.716Z",
+  "runsPerCase": 3,
+  "sampling": {
+    "overallPositive": 286,
+    "salvageable": 200,
+    "concrete_ctrl": 100,
+    "negative": 156,
+    "overlap": 14
+  },
+  "latencyReusedFromConfirmation": {
+    "note": "延迟沿用确认轮实测，本批不重测",
+    "latencyMs": {
+      "p50": 396,
+      "p95": 930,
+      "n": 894
+    }
+  },
+  "productionKeywordLeaderThresholds": {
+    "minScore": 18,
+    "margin": 18
+  },
+  "signalCoverage": {
+    "caseCount": 442,
+    "runCount": 1326,
+    "fields": {
+      "keywordLeader": {
+        "field": "keywordLeader",
+        "source": "frozen-candidates",
+        "present": 442,
+        "denom": 442,
+        "coverage": 1
+      },
+      "keywordLeader.protected": {
+        "field": "keywordLeader.protected",
+        "source": "frozen-candidates",
+        "present": 442,
+        "denom": 442,
+        "coverage": 1
+      },
+      "keywordLeader.margin": {
+        "field": "keywordLeader.margin",
+        "source": "frozen-candidates",
+        "present": 442,
+        "denom": 442,
+        "coverage": 1
+      },
+      "keywordLeader.leaderScore": {
+        "field": "keywordLeader.leaderScore",
+        "source": "frozen-candidates",
+        "present": 442,
+        "denom": 442,
+        "coverage": 1
+      },
+      "keywordLeader.leaderId": {
+        "field": "keywordLeader.leaderId",
+        "source": "frozen-candidates",
+        "present": 282,
+        "denom": 442,
+        "coverage": 0.6380090497737556
+      },
+      "unionIds.length": {
+        "field": "unionIds",
+        "source": "frozen-candidates",
+        "present": 442,
+        "denom": 442,
+        "coverage": 1,
+        "notes": "双池并集规模"
+      },
+      "candidates.length": {
+        "field": "candidates",
+        "source": "frozen-candidates",
+        "present": 442,
+        "denom": 442,
+        "coverage": 1,
+        "notes": "并集候选数（≈ A0 候选池）"
+      },
+      "candidates[].keywordScore": {
+        "field": "candidates[].keywordScore",
+        "source": "frozen-candidates",
+        "present": 442,
+        "denom": 442,
+        "coverage": 1,
+        "notes": "可派生 keywordHitCount"
+      },
+      "candidates[].semanticCosine": {
+        "field": "candidates[].semanticCosine",
+        "source": "frozen-candidates",
+        "present": 442,
+        "denom": 442,
+        "coverage": 1,
+        "notes": "可派生 semanticHitCount；无独立「佐证状态」字段"
+      },
+      "run.a0Top5": {
+        "field": "a0Top5",
+        "source": "phase1-deanchor-cases.runs",
+        "present": 1326,
+        "denom": 1326,
+        "coverage": 1,
+        "notes": "A0 邻域是否空"
+      },
+      "gold_*_NOT_FOR_ROUTING": {
+        "field": "goldId / fullRankStrict / goldInUnion / bands",
+        "source": "frozen + cases",
+        "present": 442,
+        "denom": 442,
+        "coverage": 1,
+        "notes": "覆盖存在但分流禁止使用（gold 泄漏）"
+      }
+    },
+    "missing": [
+      {
+        "wanted": "独立「佐证状态」枚举（evidence status）",
+        "status": "缺失",
+        "note": "仅有 candidates[].semanticCosine；无单独 evidence/佐证门字段可作分流"
+      },
+      {
+        "wanted": "关键词池 / 语义池分列规模（非并集）",
+        "status": "部分可得",
+        "note": "可用 keywordHitCount / semanticHitCount 近似；无原生 poolSize 字段"
+      },
+      {
+        "wanted": "A0 领先 margin（RRF/融合分，非词面）",
+        "status": "缺失",
+        "note": "仅有 keywordLeader.margin（词面分差）；无 full-rank score margin"
+      }
+    ]
+  },
+  "routerTriggerRates": {
+    "not_protected": {
+      "label": "keywordLeader.protected === false（生产门槛 score≥18 且 margin≥18）",
+      "triggerRate": 0.8484162895927602,
+      "triggers": 1125,
+      "denom": 1326
+    },
+    "empty_or_kw_weak": {
+      "label": "a0Top5 空 OR keywordHitCount===0 OR leaderScore < 18",
+      "triggerRate": 0.36199095022624433,
+      "triggers": 480,
+      "denom": 1326
+    }
+  },
+  "fusionRule": {
+    "id": "S4:a0_top1_a1_fill",
+    "rule": "ranked = A0[:1] ⊕ A1（去重）⊕ A0 余量，截 top5；A1 abstain 时不并入 A1",
+    "llmCallsPerQuery": 1
+  },
+  "strategies": {
+    "S0": {
+      "label": "A0 现管线",
+      "all_sampled": {
+        "positiveCases": 286,
+        "negativeCases": 0,
+        "runsCounted": 858,
+        "rAt1Strict": 0.08391608391608392,
+        "rAt5Strict": 0.23776223776223776,
+        "mrrStrict": 0.1382867132867133,
+        "rAt1Adjusted": 0.11888111888111888,
+        "rAt5Adjusted": 0.2972027972027972,
+        "mrrAdjusted": 0.1382867132867133,
+        "pairwiseAt5": {
+          "repair": 0,
+          "breakage": 0,
+          "net": 0,
+          "netPp": 0
+        },
+        "pairwiseAt1": {
+          "repair": 0,
+          "breakage": 0,
+          "net": 0,
+          "netPp": 0
+        },
+        "negFH": 0,
+        "negFHRaw": 0,
+        "negDenom": 0,
+        "llmCallsPerQuery": 0,
+        "rescueTriggerRate": null,
+        "rescueTriggers": 0
+      },
+      "salvageable": {
+        "positiveCases": 200,
+        "negativeCases": 0,
+        "runsCounted": 600,
+        "rAt1Strict": 0,
+        "rAt5Strict": 0,
+        "mrrStrict": 0,
+        "rAt1Adjusted": 0.03,
+        "rAt5Adjusted": 0.05,
+        "mrrAdjusted": 0,
+        "pairwiseAt5": {
+          "repair": 0,
+          "breakage": 0,
+          "net": 0,
+          "netPp": 0
+        },
+        "pairwiseAt1": {
+          "repair": 0,
+          "breakage": 0,
+          "net": 0,
+          "netPp": 0
+        },
+        "negFH": 0,
+        "negFHRaw": 0,
+        "negDenom": 0,
+        "llmCallsPerQuery": 0,
+        "rescueTriggerRate": null,
+        "rescueTriggers": 0
+      },
+      "concrete_ctrl": {
+        "positiveCases": 100,
+        "negativeCases": 0,
+        "runsCounted": 300,
+        "rAt1Strict": 0.24,
+        "rAt5Strict": 0.68,
+        "mrrStrict": 0.3955000000000001,
+        "rAt1Adjusted": 0.32,
+        "rAt5Adjusted": 0.8,
+        "mrrAdjusted": 0.3955000000000001,
+        "pairwiseAt5": {
+          "repair": 0,
+          "breakage": 0,
+          "net": 0,
+          "netPp": 0
+        },
+        "pairwiseAt1": {
+          "repair": 0,
+          "breakage": 0,
+          "net": 0,
+          "netPp": 0
+        },
+        "negFH": 0,
+        "negFHRaw": 0,
+        "negDenom": 0,
+        "llmCallsPerQuery": 0,
+        "rescueTriggerRate": null,
+        "rescueTriggers": 0
+      },
+      "negative": {
+        "positiveCases": 0,
+        "negativeCases": 156,
+        "runsCounted": 0,
+        "rAt1Strict": 0,
+        "rAt5Strict": 0,
+        "mrrStrict": 0,
+        "rAt1Adjusted": 0,
+        "rAt5Adjusted": 0,
+        "mrrAdjusted": 0,
+        "pairwiseAt5": {
+          "repair": 0,
+          "breakage": 0,
+          "net": 0,
+          "netPp": 0
+        },
+        "pairwiseAt1": {
+          "repair": 0,
+          "breakage": 0,
+          "net": 0,
+          "netPp": 0
+        },
+        "negFH": 11,
+        "negFHRaw": 33,
+        "negDenom": 156,
+        "llmCallsPerQuery": 0,
+        "rescueTriggerRate": null,
+        "rescueTriggers": 0
+      }
+    },
+    "S1": {
+      "label": "A1 全量替换（对照，不判门）",
+      "all_sampled": {
+        "positiveCases": 286,
+        "negativeCases": 0,
+        "runsCounted": 858,
+        "rAt1Strict": 0.08158508158508158,
+        "rAt5Strict": 0.4020979020979021,
+        "mrrStrict": 0.1898407148407149,
+        "rAt1Adjusted": 0.12237762237762238,
+        "rAt5Adjusted": 0.42657342657342656,
+        "mrrAdjusted": 0.1898407148407149,
+        "pairwiseAt5": {
+          "repair": 209,
+          "breakage": 68,
+          "net": 141,
+          "netPp": 16.433566433566433
+        },
+        "pairwiseAt1": {
+          "repair": 60,
+          "breakage": 62,
+          "net": -2,
+          "netPp": -0.2331002331002331
+        },
+        "negFH": 0,
+        "negFHRaw": 0,
+        "negDenom": 0,
+        "llmCallsPerQuery": 1,
+        "rescueTriggerRate": null,
+        "rescueTriggers": 0
+      },
+      "salvageable": {
+        "positiveCases": 200,
+        "negativeCases": 0,
+        "runsCounted": 600,
+        "rAt1Strict": 0.06166666666666667,
+        "rAt5Strict": 0.2916666666666667,
+        "mrrStrict": 0.13730555555555565,
+        "rAt1Adjusted": 0.07333333333333333,
+        "rAt5Adjusted": 0.30666666666666664,
+        "mrrAdjusted": 0.13730555555555565,
+        "pairwiseAt5": {
+          "repair": 175,
+          "breakage": 0,
+          "net": 175,
+          "netPp": 29.166666666666668
+        },
+        "pairwiseAt1": {
+          "repair": 37,
+          "breakage": 0,
+          "net": 37,
+          "netPp": 6.166666666666667
+        },
+        "negFH": 0,
+        "negFHRaw": 0,
+        "negDenom": 0,
+        "llmCallsPerQuery": 1,
+        "rescueTriggerRate": null,
+        "rescueTriggers": 0
+      },
+      "concrete_ctrl": {
+        "positiveCases": 100,
+        "negativeCases": 0,
+        "runsCounted": 300,
+        "rAt1Strict": 0.13,
+        "rAt5Strict": 0.6366666666666667,
+        "mrrStrict": 0.3066111111111111,
+        "rAt1Adjusted": 0.23,
+        "rAt5Adjusted": 0.6866666666666666,
+        "mrrAdjusted": 0.3066111111111111,
+        "pairwiseAt5": {
+          "repair": 55,
+          "breakage": 68,
+          "net": -13,
+          "netPp": -4.333333333333334
+        },
+        "pairwiseAt1": {
+          "repair": 29,
+          "breakage": 62,
+          "net": -33,
+          "netPp": -11
+        },
+        "negFH": 0,
+        "negFHRaw": 0,
+        "negDenom": 0,
+        "llmCallsPerQuery": 1,
+        "rescueTriggerRate": null,
+        "rescueTriggers": 0
+      },
+      "negative": {
+        "positiveCases": 0,
+        "negativeCases": 156,
+        "runsCounted": 0,
+        "rAt1Strict": 0,
+        "rAt5Strict": 0,
+        "mrrStrict": 0,
+        "rAt1Adjusted": 0,
+        "rAt5Adjusted": 0,
+        "mrrAdjusted": 0,
+        "pairwiseAt5": {
+          "repair": 0,
+          "breakage": 0,
+          "net": 0,
+          "netPp": 0
+        },
+        "pairwiseAt1": {
+          "repair": 0,
+          "breakage": 0,
+          "net": 0,
+          "netPp": 0
+        },
+        "negFH": 0.6666666666666666,
+        "negFHRaw": 2,
+        "negDenom": 156,
+        "llmCallsPerQuery": 1,
+        "rescueTriggerRate": null,
+        "rescueTriggers": 0
+      }
+    },
+    "S2": {
+      "label": "A2 leader guard 现形态",
+      "all_sampled": {
+        "positiveCases": 286,
+        "negativeCases": 0,
+        "runsCounted": 858,
+        "rAt1Strict": 0.07226107226107226,
+        "rAt5Strict": 0.39044289044289043,
+        "mrrStrict": 0.1789821289821291,
+        "rAt1Adjusted": 0.11538461538461539,
+        "rAt5Adjusted": 0.4149184149184149,
+        "mrrAdjusted": 0.1789821289821291,
+        "pairwiseAt5": {
+          "repair": 201,
+          "breakage": 70,
+          "net": 131,
+          "netPp": 15.268065268065268
+        },
+        "pairwiseAt1": {
+          "repair": 49,
+          "breakage": 59,
+          "net": -10,
+          "netPp": -1.1655011655011656
+        },
+        "negFH": 0,
+        "negFHRaw": 0,
+        "negDenom": 0,
+        "llmCallsPerQuery": 1,
+        "rescueTriggerRate": null,
+        "rescueTriggers": 0
+      },
+      "salvageable": {
+        "positiveCases": 200,
+        "negativeCases": 0,
+        "runsCounted": 600,
+        "rAt1Strict": 0.055,
+        "rAt5Strict": 0.28,
+        "mrrStrict": 0.127388888888889,
+        "rAt1Adjusted": 0.07,
+        "rAt5Adjusted": 0.295,
+        "mrrAdjusted": 0.127388888888889,
+        "pairwiseAt5": {
+          "repair": 168,
+          "breakage": 0,
+          "net": 168,
+          "netPp": 28.000000000000004
+        },
+        "pairwiseAt1": {
+          "repair": 33,
+          "breakage": 0,
+          "net": 33,
+          "netPp": 5.5
+        },
+        "negFH": 0,
+        "negFHRaw": 0,
+        "negDenom": 0,
+        "llmCallsPerQuery": 1,
+        "rescueTriggerRate": null,
+        "rescueTriggers": 0
+      },
+      "concrete_ctrl": {
+        "positiveCases": 100,
+        "negativeCases": 0,
+        "runsCounted": 300,
+        "rAt1Strict": 0.11,
+        "rAt5Strict": 0.6233333333333333,
+        "mrrStrict": 0.2900000000000001,
+        "rAt1Adjusted": 0.22,
+        "rAt5Adjusted": 0.6766666666666666,
+        "mrrAdjusted": 0.2900000000000001,
+        "pairwiseAt5": {
+          "repair": 53,
+          "breakage": 70,
+          "net": -17,
+          "netPp": -5.666666666666666
+        },
+        "pairwiseAt1": {
+          "repair": 20,
+          "breakage": 59,
+          "net": -39,
+          "netPp": -13
+        },
+        "negFH": 0,
+        "negFHRaw": 0,
+        "negDenom": 0,
+        "llmCallsPerQuery": 1,
+        "rescueTriggerRate": null,
+        "rescueTriggers": 0
+      },
+      "negative": {
+        "positiveCases": 0,
+        "negativeCases": 156,
+        "runsCounted": 0,
+        "rAt1Strict": 0,
+        "rAt5Strict": 0,
+        "mrrStrict": 0,
+        "rAt1Adjusted": 0,
+        "rAt5Adjusted": 0,
+        "mrrAdjusted": 0,
+        "pairwiseAt5": {
+          "repair": 0,
+          "breakage": 0,
+          "net": 0,
+          "netPp": 0
+        },
+        "pairwiseAt1": {
+          "repair": 0,
+          "breakage": 0,
+          "net": 0,
+          "netPp": 0
+        },
+        "negFH": 0.6666666666666666,
+        "negFHRaw": 2,
+        "negDenom": 156,
+        "llmCallsPerQuery": 1,
+        "rescueTriggerRate": null,
+        "rescueTriggers": 0
+      }
+    },
+    "S3:not_protected": {
+      "label": "救援 · 判据 A：!keywordLeader.protected",
+      "all_sampled": {
+        "positiveCases": 286,
+        "negativeCases": 0,
+        "runsCounted": 858,
+        "rAt1Strict": 0.07226107226107226,
+        "rAt5Strict": 0.3275058275058275,
+        "mrrStrict": 0.15907148407148405,
+        "rAt1Adjusted": 0.11538461538461539,
+        "rAt5Adjusted": 0.36596736596736595,
+        "mrrAdjusted": 0.15907148407148405,
+        "pairwiseAt5": {
+          "repair": 141,
+          "breakage": 64,
+          "net": 77,
+          "netPp": 8.974358974358974
+        },
+        "pairwiseAt1": {
+          "repair": 49,
+          "breakage": 59,
+          "net": -10,
+          "netPp": -1.1655011655011656
+        },
+        "negFH": 0,
+        "negFHRaw": 0,
+        "negDenom": 0,
+        "llmCallsPerQuery": 0.7727272727272727,
+        "rescueTriggerRate": 0.7727272727272727,
+        "rescueTriggers": 663
+      },
+      "salvageable": {
+        "positiveCases": 200,
+        "negativeCases": 0,
+        "runsCounted": 600,
+        "rAt1Strict": 0.055,
+        "rAt5Strict": 0.20333333333333334,
+        "mrrStrict": 0.10341666666666674,
+        "rAt1Adjusted": 0.07,
+        "rAt5Adjusted": 0.225,
+        "mrrAdjusted": 0.10341666666666674,
+        "pairwiseAt5": {
+          "repair": 122,
+          "breakage": 0,
+          "net": 122,
+          "netPp": 20.333333333333332
+        },
+        "pairwiseAt1": {
+          "repair": 33,
+          "breakage": 0,
+          "net": 33,
+          "netPp": 5.5
+        },
+        "negFH": 0,
+        "negFHRaw": 0,
+        "negDenom": 0,
+        "llmCallsPerQuery": 0.76,
+        "rescueTriggerRate": 0.76,
+        "rescueTriggers": 456
+      },
+      "concrete_ctrl": {
+        "positiveCases": 100,
+        "negativeCases": 0,
+        "runsCounted": 300,
+        "rAt1Strict": 0.11,
+        "rAt5Strict": 0.5766666666666667,
+        "mrrStrict": 0.27377777777777773,
+        "rAt1Adjusted": 0.22,
+        "rAt5Adjusted": 0.66,
+        "mrrAdjusted": 0.27377777777777773,
+        "pairwiseAt5": {
+          "repair": 33,
+          "breakage": 64,
+          "net": -31,
+          "netPp": -10.333333333333334
+        },
+        "pairwiseAt1": {
+          "repair": 20,
+          "breakage": 59,
+          "net": -39,
+          "netPp": -13
+        },
+        "negFH": 0,
+        "negFHRaw": 0,
+        "negDenom": 0,
+        "llmCallsPerQuery": 0.79,
+        "rescueTriggerRate": 0.79,
+        "rescueTriggers": 237
+      },
+      "negative": {
+        "positiveCases": 0,
+        "negativeCases": 156,
+        "runsCounted": 0,
+        "rAt1Strict": 0,
+        "rAt5Strict": 0,
+        "mrrStrict": 0,
+        "rAt1Adjusted": 0,
+        "rAt5Adjusted": 0,
+        "mrrAdjusted": 0,
+        "pairwiseAt5": {
+          "repair": 0,
+          "breakage": 0,
+          "net": 0,
+          "netPp": 0
+        },
+        "pairwiseAt1": {
+          "repair": 0,
+          "breakage": 0,
+          "net": 0,
+          "netPp": 0
+        },
+        "negFH": 2.6666666666666665,
+        "negFHRaw": 8,
+        "negDenom": 156,
+        "llmCallsPerQuery": 0.9871794871794872,
+        "rescueTriggerRate": 0.9871794871794872,
+        "rescueTriggers": 462
+      }
+    },
+    "S3:empty_or_kw_weak": {
+      "label": "救援 · 判据 B：a0 空 OR kwHits=0 OR leaderScore<18",
+      "all_sampled": {
+        "positiveCases": 286,
+        "negativeCases": 0,
+        "runsCounted": 858,
+        "rAt1Strict": 0.08508158508158509,
+        "rAt5Strict": 0.24475524475524477,
+        "mrrStrict": 0.1418803418803419,
+        "rAt1Adjusted": 0.12004662004662005,
+        "rAt5Adjusted": 0.3041958041958042,
+        "mrrAdjusted": 0.1418803418803419,
+        "pairwiseAt5": {
+          "repair": 6,
+          "breakage": 0,
+          "net": 6,
+          "netPp": 0.6993006993006993
+        },
+        "pairwiseAt1": {
+          "repair": 1,
+          "breakage": 0,
+          "net": 1,
+          "netPp": 0.11655011655011654
+        },
+        "negFH": 0,
+        "negFHRaw": 0,
+        "negDenom": 0,
+        "llmCallsPerQuery": 0.04195804195804196,
+        "rescueTriggerRate": 0.04195804195804196,
+        "rescueTriggers": 36
+      },
+      "salvageable": {
+        "positiveCases": 200,
+        "negativeCases": 0,
+        "runsCounted": 600,
+        "rAt1Strict": 0.0016666666666666668,
+        "rAt5Strict": 0.01,
+        "mrrStrict": 0.005138888888888888,
+        "rAt1Adjusted": 0.03166666666666667,
+        "rAt5Adjusted": 0.06,
+        "mrrAdjusted": 0.005138888888888888,
+        "pairwiseAt5": {
+          "repair": 6,
+          "breakage": 0,
+          "net": 6,
+          "netPp": 1
+        },
+        "pairwiseAt1": {
+          "repair": 1,
+          "breakage": 0,
+          "net": 1,
+          "netPp": 0.16666666666666669
+        },
+        "negFH": 0,
+        "negFHRaw": 0,
+        "negDenom": 0,
+        "llmCallsPerQuery": 0.06,
+        "rescueTriggerRate": 0.06,
+        "rescueTriggers": 36
+      },
+      "concrete_ctrl": {
+        "positiveCases": 100,
+        "negativeCases": 0,
+        "runsCounted": 300,
+        "rAt1Strict": 0.24,
+        "rAt5Strict": 0.68,
+        "mrrStrict": 0.3955000000000001,
+        "rAt1Adjusted": 0.32,
+        "rAt5Adjusted": 0.8,
+        "mrrAdjusted": 0.3955000000000001,
+        "pairwiseAt5": {
+          "repair": 0,
+          "breakage": 0,
+          "net": 0,
+          "netPp": 0
+        },
+        "pairwiseAt1": {
+          "repair": 0,
+          "breakage": 0,
+          "net": 0,
+          "netPp": 0
+        },
+        "negFH": 0,
+        "negFHRaw": 0,
+        "negDenom": 0,
+        "llmCallsPerQuery": 0,
+        "rescueTriggerRate": 0,
+        "rescueTriggers": 0
+      },
+      "negative": {
+        "positiveCases": 0,
+        "negativeCases": 156,
+        "runsCounted": 0,
+        "rAt1Strict": 0,
+        "rAt5Strict": 0,
+        "mrrStrict": 0,
+        "rAt1Adjusted": 0,
+        "rAt5Adjusted": 0,
+        "mrrAdjusted": 0,
+        "pairwiseAt5": {
+          "repair": 0,
+          "breakage": 0,
+          "net": 0,
+          "netPp": 0
+        },
+        "pairwiseAt1": {
+          "repair": 0,
+          "breakage": 0,
+          "net": 0,
+          "netPp": 0
+        },
+        "negFH": 8,
+        "negFHRaw": 24,
+        "negDenom": 156,
+        "llmCallsPerQuery": 0.9487179487179487,
+        "rescueTriggerRate": 0.9487179487179487,
+        "rescueTriggers": 444
+      }
+    },
+    "S4:a0_top1_a1_fill": {
+      "label": "融合 · A0 top1 保护 + A1 补位进 top5",
+      "all_sampled": {
+        "positiveCases": 286,
+        "negativeCases": 0,
+        "runsCounted": 858,
+        "rAt1Strict": 0.08508158508158509,
+        "rAt5Strict": 0.3962703962703963,
+        "mrrStrict": 0.1870046620046621,
+        "rAt1Adjusted": 0.12004662004662005,
+        "rAt5Adjusted": 0.42424242424242425,
+        "mrrAdjusted": 0.1870046620046621,
+        "pairwiseAt5": {
+          "repair": 186,
+          "breakage": 50,
+          "net": 136,
+          "netPp": 15.85081585081585
+        },
+        "pairwiseAt1": {
+          "repair": 1,
+          "breakage": 0,
+          "net": 1,
+          "netPp": 0.11655011655011654
+        },
+        "negFH": 0,
+        "negFHRaw": 0,
+        "negDenom": 0,
+        "llmCallsPerQuery": 1,
+        "rescueTriggerRate": null,
+        "rescueTriggers": 0
+      },
+      "salvageable": {
+        "positiveCases": 200,
+        "negativeCases": 0,
+        "runsCounted": 600,
+        "rAt1Strict": 0.0016666666666666668,
+        "rAt5Strict": 0.25666666666666665,
+        "mrrStrict": 0.08591666666666678,
+        "rAt1Adjusted": 0.03166666666666667,
+        "rAt5Adjusted": 0.27666666666666667,
+        "mrrAdjusted": 0.08591666666666678,
+        "pairwiseAt5": {
+          "repair": 154,
+          "breakage": 0,
+          "net": 154,
+          "netPp": 25.666666666666664
+        },
+        "pairwiseAt1": {
+          "repair": 1,
+          "breakage": 0,
+          "net": 1,
+          "netPp": 0.16666666666666669
+        },
+        "negFH": 0,
+        "negFHRaw": 0,
+        "negDenom": 0,
+        "llmCallsPerQuery": 1,
+        "rescueTriggerRate": null,
+        "rescueTriggers": 0
+      },
+      "concrete_ctrl": {
+        "positiveCases": 100,
+        "negativeCases": 0,
+        "runsCounted": 300,
+        "rAt1Strict": 0.24,
+        "rAt5Strict": 0.6833333333333333,
+        "mrrStrict": 0.3854444444444444,
+        "rAt1Adjusted": 0.32,
+        "rAt5Adjusted": 0.7433333333333333,
+        "mrrAdjusted": 0.3854444444444444,
+        "pairwiseAt5": {
+          "repair": 51,
+          "breakage": 50,
+          "net": 1,
+          "netPp": 0.33333333333333337
+        },
+        "pairwiseAt1": {
+          "repair": 0,
+          "breakage": 0,
+          "net": 0,
+          "netPp": 0
+        },
+        "negFH": 0,
+        "negFHRaw": 0,
+        "negDenom": 0,
+        "llmCallsPerQuery": 1,
+        "rescueTriggerRate": null,
+        "rescueTriggers": 0
+      },
+      "negative": {
+        "positiveCases": 0,
+        "negativeCases": 156,
+        "runsCounted": 0,
+        "rAt1Strict": 0,
+        "rAt5Strict": 0,
+        "mrrStrict": 0,
+        "rAt1Adjusted": 0,
+        "rAt5Adjusted": 0,
+        "mrrAdjusted": 0,
+        "pairwiseAt5": {
+          "repair": 0,
+          "breakage": 0,
+          "net": 0,
+          "netPp": 0
+        },
+        "pairwiseAt1": {
+          "repair": 0,
+          "breakage": 0,
+          "net": 0,
+          "netPp": 0
+        },
+        "negFH": 11,
+        "negFHRaw": 33,
+        "negDenom": 156,
+        "llmCallsPerQuery": 1,
+        "rescueTriggerRate": null,
+        "rescueTriggers": 0
+      }
+    }
+  },
+  "gatesPreregistered": {
+    "note": "S1 全量只作对照不判门；救援/融合当且仅当三门全过才值得进生产设计讨论",
+    "byStrategy": {
+      "S3:not_protected": {
+        "g1_overall_r5_net_pp": {
+          "rule": "整体 per-run R@5 net ≥ +3pp（相对 S0）",
+          "valuePp": 8.974358974358976,
+          "pass": true
+        },
+        "g2_concrete_r1_drop_pp": {
+          "rule": "concrete per-run R@1 下降 ≤ 2pp",
+          "dropPp": 13,
+          "a0": 0.24,
+          "strategy": 0.11,
+          "pass": false
+        },
+        "g3_negFH": {
+          "rule": "negFH 不高于 A0",
+          "a0": 11,
+          "strategy": 2.6666666666666665,
+          "pass": true
+        },
+        "allPass": false
+      },
+      "S3:empty_or_kw_weak": {
+        "g1_overall_r5_net_pp": {
+          "rule": "整体 per-run R@5 net ≥ +3pp（相对 S0）",
+          "valuePp": 0.6993006993007006,
+          "pass": false
+        },
+        "g2_concrete_r1_drop_pp": {
+          "rule": "concrete per-run R@1 下降 ≤ 2pp",
+          "dropPp": 0,
+          "a0": 0.24,
+          "strategy": 0.24,
+          "pass": true
+        },
+        "g3_negFH": {
+          "rule": "negFH 不高于 A0",
+          "a0": 11,
+          "strategy": 8,
+          "pass": true
+        },
+        "allPass": false
+      },
+      "S4:a0_top1_a1_fill": {
+        "g1_overall_r5_net_pp": {
+          "rule": "整体 per-run R@5 net ≥ +3pp（相对 S0）",
+          "valuePp": 15.850815850815852,
+          "pass": true
+        },
+        "g2_concrete_r1_drop_pp": {
+          "rule": "concrete per-run R@1 下降 ≤ 2pp",
+          "dropPp": 0,
+          "a0": 0.24,
+          "strategy": 0.24,
+          "pass": true
+        },
+        "g3_negFH": {
+          "rule": "negFH 不高于 A0",
+          "a0": 11,
+          "strategy": 11,
+          "pass": true
+        },
+        "allPass": true
+      }
+    }
+  },
+  "verdict": {
+    "line": "融合形态值得进生产设计讨论；救援形态（试过的两种判据）不值得。门：融合三门过；救援分别卡 concrete 降幅 / R@5 net。",
+    "fusionWorthDiscussing": true,
+    "rescueWorthDiscussing": false
+  },
+  "a1RunVariance": {
+    "note": "正例 overall 上 A1 各 run 的 R@1/R@5 命中率；stdev=总体标准差",
+    "rAt1ByRun": [0.055944055944055944, 0.11538461538461539, 0.07342657342657342],
+    "rAt5ByRun": [0.3916083916083916, 0.4125874125874126, 0.4020979020979021],
+    "rAt1Mean": 0.08158508158508158,
+    "rAt5Mean": 0.4020979020979021,
+    "rAt1Stdev": 0.02494281417136678,
+    "rAt5Stdev": 0.008564649450290836
+  },
+  "concreteDamageVsA1": {
+    "damagedCaseCount": 23,
+    "concreteCaseCount": 100,
+    "routerPreIdentification": {
+      "not_protected": {
+        "identified": 21,
+        "denom": 23,
+        "rate": 0.9130434782608695,
+        "note": "「识别」= 受损案上分流会触发（事前信号亮）。触发救援反而走 A1，不能保护 R@1；高识别率说明该判据无法把 concrete 强案留在 A0。"
+      },
+      "empty_or_kw_weak": {
+        "identified": 0,
+        "denom": 23,
+        "rate": 0,
+        "note": "「识别」= 受损案上分流会触发（事前信号亮）。触发救援反而走 A1，不能保护 R@1；高识别率说明该判据无法把 concrete 强案留在 A0。"
+      }
+    },
+    "cases": [
+      {
+        "taskId": "indie-dev-researcher:q-015",
+        "clueType": "concrete",
+        "damagedRunCount": 2,
+        "signals": {
+          "keywordLeaderProtected": false,
+          "keywordLeaderMargin": 0,
+          "keywordLeaderScore": 335,
+          "unionSize": 19,
+          "candidateCount": 19,
+          "keywordHitCount": 6,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": true,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": true,
+            "damaged": false
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          }
+        ]
+      },
+      {
+        "taskId": "product-manager:q-010",
+        "clueType": "concrete",
+        "damagedRunCount": 3,
+        "signals": {
+          "keywordLeaderProtected": false,
+          "keywordLeaderMargin": 2,
+          "keywordLeaderScore": 371,
+          "unionSize": 21,
+          "candidateCount": 21,
+          "keywordHitCount": 14,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": true,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          }
+        ]
+      },
+      {
+        "taskId": "product-manager:q-005",
+        "clueType": "concrete",
+        "damagedRunCount": 3,
+        "signals": {
+          "keywordLeaderProtected": false,
+          "keywordLeaderMargin": 1,
+          "keywordLeaderScore": 395,
+          "unionSize": 13,
+          "candidateCount": 13,
+          "keywordHitCount": 11,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": true,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          }
+        ]
+      },
+      {
+        "taskId": "scene-memory-user:q-001",
+        "clueType": "concrete",
+        "damagedRunCount": 3,
+        "signals": {
+          "keywordLeaderProtected": false,
+          "keywordLeaderMargin": 5,
+          "keywordLeaderScore": 387,
+          "unionSize": 20,
+          "candidateCount": 20,
+          "keywordHitCount": 17,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": true,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          }
+        ]
+      },
+      {
+        "taskId": "indie-dev-researcher:q-012",
+        "clueType": "concrete",
+        "damagedRunCount": 3,
+        "signals": {
+          "keywordLeaderProtected": false,
+          "keywordLeaderMargin": 2,
+          "keywordLeaderScore": 484,
+          "unionSize": 26,
+          "candidateCount": 26,
+          "keywordHitCount": 9,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": true,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          }
+        ]
+      },
+      {
+        "taskId": "casual-light-user:q-015",
+        "clueType": "concrete",
+        "damagedRunCount": 3,
+        "signals": {
+          "keywordLeaderProtected": false,
+          "keywordLeaderMargin": 2,
+          "keywordLeaderScore": 397,
+          "unionSize": 13,
+          "candidateCount": 13,
+          "keywordHitCount": 13,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": true,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          }
+        ]
+      },
+      {
+        "taskId": "indie-dev-researcher:q-008",
+        "clueType": "concrete",
+        "damagedRunCount": 3,
+        "signals": {
+          "keywordLeaderProtected": false,
+          "keywordLeaderMargin": 1,
+          "keywordLeaderScore": 389,
+          "unionSize": 24,
+          "candidateCount": 24,
+          "keywordHitCount": 8,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": true,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          }
+        ]
+      },
+      {
+        "taskId": "misremembering-user:q-015",
+        "clueType": "concrete",
+        "damagedRunCount": 3,
+        "signals": {
+          "keywordLeaderProtected": false,
+          "keywordLeaderMargin": 3,
+          "keywordLeaderScore": 389,
+          "unionSize": 9,
+          "candidateCount": 9,
+          "keywordHitCount": 9,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": true,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          }
+        ]
+      },
+      {
+        "taskId": "academic-researcher:q-004",
+        "clueType": "concrete",
+        "damagedRunCount": 3,
+        "signals": {
+          "keywordLeaderProtected": false,
+          "keywordLeaderMargin": 4,
+          "keywordLeaderScore": 391,
+          "unionSize": 11,
+          "candidateCount": 11,
+          "keywordHitCount": 6,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": true,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          }
+        ]
+      },
+      {
+        "taskId": "knowledge-worker:q-003",
+        "clueType": "concrete",
+        "damagedRunCount": 3,
+        "signals": {
+          "keywordLeaderProtected": false,
+          "keywordLeaderMargin": 4,
+          "keywordLeaderScore": 357,
+          "unionSize": 11,
+          "candidateCount": 11,
+          "keywordHitCount": 6,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": true,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          }
+        ]
+      },
+      {
+        "taskId": "casual-light-user:q-002",
+        "clueType": "concrete",
+        "damagedRunCount": 3,
+        "signals": {
+          "keywordLeaderProtected": false,
+          "keywordLeaderMargin": 1,
+          "keywordLeaderScore": 381,
+          "unionSize": 16,
+          "candidateCount": 16,
+          "keywordHitCount": 12,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": true,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          }
+        ]
+      },
+      {
+        "taskId": "scene-memory-user:q-002",
+        "clueType": "concrete",
+        "damagedRunCount": 3,
+        "signals": {
+          "keywordLeaderProtected": false,
+          "keywordLeaderMargin": 2,
+          "keywordLeaderScore": 388,
+          "unionSize": 12,
+          "candidateCount": 12,
+          "keywordHitCount": 6,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": true,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          }
+        ]
+      },
+      {
+        "taskId": "task-sprinter:q-008",
+        "clueType": "concrete",
+        "damagedRunCount": 2,
+        "signals": {
+          "keywordLeaderProtected": true,
+          "keywordLeaderMargin": 53,
+          "keywordLeaderScore": 383,
+          "unionSize": 11,
+          "candidateCount": 11,
+          "keywordHitCount": 10,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": false,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": true,
+            "damaged": false
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          }
+        ]
+      },
+      {
+        "taskId": "misremembering-user:q-012",
+        "clueType": "concrete",
+        "damagedRunCount": 1,
+        "signals": {
+          "keywordLeaderProtected": true,
+          "keywordLeaderMargin": 53,
+          "keywordLeaderScore": 385,
+          "unionSize": 8,
+          "candidateCount": 8,
+          "keywordHitCount": 7,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": false,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": true,
+            "damaged": false
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": true,
+            "damaged": false
+          }
+        ]
+      },
+      {
+        "taskId": "task-sprinter:q-009",
+        "clueType": "concrete",
+        "damagedRunCount": 3,
+        "signals": {
+          "keywordLeaderProtected": false,
+          "keywordLeaderMargin": 4,
+          "keywordLeaderScore": 399,
+          "unionSize": 11,
+          "candidateCount": 11,
+          "keywordHitCount": 9,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": true,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          }
+        ]
+      },
+      {
+        "taskId": "academic-researcher:q-010",
+        "clueType": "concrete",
+        "damagedRunCount": 3,
+        "signals": {
+          "keywordLeaderProtected": false,
+          "keywordLeaderMargin": 0,
+          "keywordLeaderScore": 95,
+          "unionSize": 4,
+          "candidateCount": 4,
+          "keywordHitCount": 4,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": true,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          }
+        ]
+      },
+      {
+        "taskId": "misremembering-user:q-016",
+        "clueType": "concrete",
+        "damagedRunCount": 1,
+        "signals": {
+          "keywordLeaderProtected": false,
+          "keywordLeaderMargin": 0,
+          "keywordLeaderScore": 397,
+          "unionSize": 10,
+          "candidateCount": 10,
+          "keywordHitCount": 7,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": true,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": true,
+            "damaged": false
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": true,
+            "damaged": false
+          }
+        ]
+      },
+      {
+        "taskId": "deep-researcher:q-013",
+        "clueType": "concrete",
+        "damagedRunCount": 3,
+        "signals": {
+          "keywordLeaderProtected": false,
+          "keywordLeaderMargin": 4,
+          "keywordLeaderScore": 386,
+          "unionSize": 14,
+          "candidateCount": 14,
+          "keywordHitCount": 9,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": true,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          }
+        ]
+      },
+      {
+        "taskId": "hoarder:q-011",
+        "clueType": "concrete",
+        "damagedRunCount": 3,
+        "signals": {
+          "keywordLeaderProtected": false,
+          "keywordLeaderMargin": 3,
+          "keywordLeaderScore": 332,
+          "unionSize": 9,
+          "candidateCount": 9,
+          "keywordHitCount": 9,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": true,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          }
+        ]
+      },
+      {
+        "taskId": "indie-dev-researcher:q-006",
+        "clueType": "concrete",
+        "damagedRunCount": 3,
+        "signals": {
+          "keywordLeaderProtected": false,
+          "keywordLeaderMargin": 3,
+          "keywordLeaderScore": 393,
+          "unionSize": 5,
+          "candidateCount": 5,
+          "keywordHitCount": 4,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": true,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          }
+        ]
+      },
+      {
+        "taskId": "non-organizer:q-012",
+        "clueType": "concrete",
+        "damagedRunCount": 3,
+        "signals": {
+          "keywordLeaderProtected": false,
+          "keywordLeaderMargin": 0,
+          "keywordLeaderScore": 326,
+          "unionSize": 23,
+          "candidateCount": 23,
+          "keywordHitCount": 6,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": true,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          }
+        ]
+      },
+      {
+        "taskId": "hoarder:q-004",
+        "clueType": "concrete",
+        "damagedRunCount": 3,
+        "signals": {
+          "keywordLeaderProtected": false,
+          "keywordLeaderMargin": 3,
+          "keywordLeaderScore": 335,
+          "unionSize": 38,
+          "candidateCount": 38,
+          "keywordHitCount": 26,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": true,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          }
+        ]
+      },
+      {
+        "taskId": "deep-researcher:q-006",
+        "clueType": "concrete",
+        "damagedRunCount": 2,
+        "signals": {
+          "keywordLeaderProtected": false,
+          "keywordLeaderMargin": 0,
+          "keywordLeaderScore": 398,
+          "unionSize": 21,
+          "candidateCount": 21,
+          "keywordHitCount": 11,
+          "a0Empty": false
+        },
+        "routerWouldTrigger": {
+          "not_protected": true,
+          "empty_or_kw_weak": false
+        },
+        "perRun": [
+          {
+            "runIdx": 0,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 1,
+            "a0R1": true,
+            "a1R1": false,
+            "damaged": true
+          },
+          {
+            "runIdx": 2,
+            "a0R1": true,
+            "a1R1": true,
+            "damaged": false
+          }
+        ]
+      }
+    ]
+  },
+  "quickTablePp": {
+    "S0": {
+      "all_r1": 8.39,
+      "all_r5": 23.78,
+      "all_r5_net_pp": 0,
+      "salv_r1": 0,
+      "salv_r5": 0,
+      "conc_r1": 24,
+      "conc_r5": 68,
+      "conc_r1_drop_pp": 0,
+      "negFH": 11,
+      "llmPerQuery": 0
+    },
+    "S1": {
+      "all_r1": 8.16,
+      "all_r5": 40.21,
+      "all_r5_net_pp": 16.43,
+      "salv_r1": 6.17,
+      "salv_r5": 29.17,
+      "conc_r1": 13,
+      "conc_r5": 63.67,
+      "conc_r1_drop_pp": 11,
+      "negFH": 0.6666666666666666,
+      "llmPerQuery": 1
+    },
+    "S2": {
+      "all_r1": 7.23,
+      "all_r5": 39.04,
+      "all_r5_net_pp": 15.27,
+      "salv_r1": 5.5,
+      "salv_r5": 28,
+      "conc_r1": 11,
+      "conc_r5": 62.33,
+      "conc_r1_drop_pp": 13,
+      "negFH": 0.6666666666666666,
+      "llmPerQuery": 1
+    },
+    "S3:not_protected": {
+      "all_r1": 7.23,
+      "all_r5": 32.75,
+      "all_r5_net_pp": 8.97,
+      "salv_r1": 5.5,
+      "salv_r5": 20.33,
+      "conc_r1": 11,
+      "conc_r5": 57.67,
+      "conc_r1_drop_pp": 13,
+      "negFH": 2.6666666666666665,
+      "llmPerQuery": 0.7727272727272727
+    },
+    "S3:empty_or_kw_weak": {
+      "all_r1": 8.51,
+      "all_r5": 24.48,
+      "all_r5_net_pp": 0.7,
+      "salv_r1": 0.17,
+      "salv_r5": 1,
+      "conc_r1": 24,
+      "conc_r5": 68,
+      "conc_r1_drop_pp": 0,
+      "negFH": 8,
+      "llmPerQuery": 0.04195804195804196
+    },
+    "S4:a0_top1_a1_fill": {
+      "all_r1": 8.51,
+      "all_r5": 39.63,
+      "all_r5_net_pp": 15.85,
+      "salv_r1": 0.17,
+      "salv_r5": 25.67,
+      "conc_r1": 24,
+      "conc_r5": 68.33,
+      "conc_r1_drop_pp": 0,
+      "negFH": 11,
+      "llmPerQuery": 1
+    }
+  }
+}
