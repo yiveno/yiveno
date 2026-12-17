@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * 结果卡悬停预览浮层：与 Vault 悬浮卡同构——固定 aspect-ratio 截图槽 + meta；
- * ready 只填 img，不整卡换 DOM（DEF-17）。
+ * 结果卡悬停预览浮层：有本机截图才挂 aside；加载中 / missing / 失败零容器。
+ * 有图时固定 aspect-ratio 截图槽 + meta（DEF-17 · 无图不占空槽）。
  * 不访问目标站；仅读本机 GET_PAGE_PREVIEW。
  */
 import { computed, onUnmounted, ref, watch } from 'vue'
@@ -28,9 +28,31 @@ const props = defineProps<{
   panelRect: DOMRect | null
 }>()
 
+const emit = defineEmits<{
+  /** 浮层是否实际挂载（仅 ready+有图）；供锚定卡聚焦描边对齐 */
+  layerPresenceChange: [present: boolean]
+}>()
+
 const objectUrl = ref<string | null>(null)
 const loadState = ref<'idle' | 'loading' | 'ready' | 'missing'>('idle')
 const placement = ref<HoverPreviewPlacement | null>(null)
+
+/** 仅图就绪才挂浮层；overlay 不防布局偏移，无需空框占位。 */
+const showPreviewLayer = computed(
+  () =>
+    props.visible &&
+    placement.value !== null &&
+    loadState.value === 'ready' &&
+    Boolean(objectUrl.value)
+)
+
+watch(
+  showPreviewLayer,
+  present => {
+    emit('layerPresenceChange', present)
+  },
+  { immediate: true }
+)
 
 const kindIcon = computed<AppIconName>(() =>
   props.card.itemKind === 'bookmark' ? 'bookmark' : 'format_quote'
@@ -142,18 +164,25 @@ async function loadPreview(): Promise<void> {
       return
     }
     // 路径②：有响应但无有效 dataUrl
+    const errorCode =
+      !response.ok && 'errorCode' in response && typeof response.errorCode === 'string'
+        ? response.errorCode
+        : undefined
     const diag = formatHoverPreviewDiag('missing', {
       cardId: props.card.id,
       url,
       ok: response.ok,
+      errorCode,
       dataUrlType: dataUrl == null ? String(dataUrl) : Object.prototype.toString.call(dataUrl),
       dataUrlLength: typeof dataUrl === 'string' ? dataUrl.length : undefined,
       dataUrlPrefix: typeof dataUrl === 'string' ? dataUrl.slice(0, 30) : undefined,
       width: 'width' in response ? response.width : undefined,
       height: 'height' in response ? response.height : undefined
     })
-    // ok=true 但无图：SW 无缓存预览属预期 → debug；ok=false 才 warn
-    if (response.ok) {
+    // 预期缺图（无缓存 / 无效 dataUrl / PAGE_PREVIEW_NOT_FOUND）→ debug，不进扩展错误页
+    // 其它 ok=false（如 MEMORY_OPERATION_FAILED）→ warn
+    const expectedMissing = response.ok || errorCode === 'PAGE_PREVIEW_NOT_FOUND'
+    if (expectedMissing) {
       // eslint-disable-next-line no-console -- 预期缺图诊断走 debug，非 warn
       console.debug(diag)
     } else {
@@ -194,9 +223,9 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- AUD-14 / DEF-17：与 Vault 悬浮卡同构 — aside + 固定截图槽 + meta；ready 只填 img -->
+  <!-- AUD-14 / DEF-17：有图才挂 aside；截图槽 + meta；无图/加载中零容器 -->
   <aside
-    v-if="visible && placement"
+    v-if="showPreviewLayer"
     class="recall-card-hover-preview"
     role="note"
     :aria-label="t('recall_card_preview_aria')"
@@ -207,13 +236,11 @@ onUnmounted(() => {
     <div class="recall-card-hover-preview__body">
       <div
         class="recall-card-hover-preview__shot"
-        :data-shot-ready="loadState === 'ready' && objectUrl ? 'true' : 'false'"
-        :data-media-state="
-          loadState === 'loading' ? 'loading' : loadState === 'ready' ? 'ready' : 'missing'
-        "
+        data-shot-ready="true"
+        data-media-state="ready"
         aria-hidden="true"
       >
-        <img v-if="loadState === 'ready' && objectUrl" :src="objectUrl" alt="" decoding="async" />
+        <img :src="objectUrl!" alt="" decoding="async" />
       </div>
       <div class="recall-card-hover-preview__meta">
         <div class="recall-card-hover-preview__title-row">
@@ -269,7 +296,7 @@ onUnmounted(() => {
   padding: var(--space-sm, 8px);
 }
 
-/* DEF-17：固定 aspect 截图槽（对齐 Vault 16/9）；ready 只填 img 不换 DOM */
+/* DEF-17：有图才挂本槽；固定 aspect（对齐 Vault 16/9） */
 .recall-card-hover-preview__shot {
   aspect-ratio: 16 / 9;
   width: 100%;

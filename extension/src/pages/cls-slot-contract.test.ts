@@ -390,18 +390,20 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
     )
   })
 
-  it('DEF-17：悬停预览同构截图槽；ready 只填 img', () => {
+  it('DEF-17：悬停预览有图才挂 aside；无空截图槽占位', () => {
     const vue = readSrc('sidepanel/RecallCardHoverPreview.vue')
     expect(vue).toMatch(/recall-card-hover-preview__shot/)
     expect(vue).toMatch(/aspect-ratio:\s*16\s*\/\s*9/)
     expect(vue).toMatch(/data-shot-ready/)
-    // 禁 ready 整卡换脸：不得 v-if ready 独占 aside 子树卸载 meta
-    expect(vue).not.toMatch(
-      /v-if="loadState === 'ready' && objectUrl"[\s\S]{0,80}class="recall-card-hover-preview__shot"/
-    )
-    expect(vue).toMatch(
-      /class="recall-card-hover-preview__shot"[\s\S]*?<img v-if="loadState === 'ready' && objectUrl"/
-    )
+    // 整层门控：showPreviewLayer（ready+有图）；禁 visible&&placement 空挂
+    expect(vue).toMatch(/v-if="showPreviewLayer"/)
+    expect(vue).not.toMatch(/v-if="visible && placement"/)
+    // 有图才挂层 → 槽内 img 恒在（无需再 v-if ready 填图）
+    expect(vue).toMatch(/class="recall-card-hover-preview__shot"[\s\S]*?<img :src="objectUrl!"/)
+    // Vault 区域截图槽同口径：仅 showRegionShot（图就绪）挂槽
+    const vault = readSrc('vault/VaultItemHoverDetailCard.vue')
+    expect(vault).toMatch(/v-if="showRegionShot"/)
+    expect(vault).not.toMatch(/showRegionShotSlot/)
   })
 
   it('DEF-18：冷启动门禁进度条下固定两行状态区', () => {

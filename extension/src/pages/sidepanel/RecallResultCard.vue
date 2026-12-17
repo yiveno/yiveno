@@ -179,6 +179,8 @@ let stopEvidenceObserver: (() => void) | undefined
  * 停稳且指针仍在卡上则重武装（不必挪开再移入）。
  */
 const hoverPreviewVisible = ref(false)
+/** 子浮层实际挂载（有图 ready）；无图时不拉聚焦描边 */
+const hoverPreviewLayerPresent = ref(false)
 const hoverAnchorRect = ref<DOMRect | null>(null)
 const hoverPanelRect = ref<DOMRect | null>(null)
 const hoverPreviewController = createHoverPreviewDelayController()
@@ -226,9 +228,14 @@ function attachHoverPreviewEscapeDismiss(): void {
 function hideHoverPreviewLayer(): void {
   hoverPreviewController.cancelAll()
   hoverPreviewVisible.value = false
+  hoverPreviewLayerPresent.value = false
   hoverAnchorRect.value = null
   hoverPanelRect.value = null
   detachHoverPreviewEscapeDismiss()
+}
+
+function onHoverPreviewLayerPresenceChange(present: boolean): void {
+  hoverPreviewLayerPresent.value = present
 }
 
 function scheduleHoverPreviewShow(): void {
@@ -356,7 +363,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
         'recall-card-shell--bookmark': card.itemKind === 'bookmark',
         'recall-card-shell--has-open-source':
           card.itemKind === 'text_excerpt' && Boolean(card.sourceUrl),
-        'recall-card-shell--hover-preview-focus': hoverPreviewVisible,
+        'recall-card-shell--hover-preview-focus': hoverPreviewLayerPresent,
         'is-keyboard-selected': keyboardSelected
       }"
       @pointerenter="handlePreviewPointerEnter"
@@ -651,6 +658,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
         :visible="hoverPreviewVisible"
         :anchor-rect="hoverAnchorRect"
         :panel-rect="hoverPanelRect"
+        @layer-presence-change="onHoverPreviewLayerPresenceChange"
       />
     </Teleport>
   </div>
