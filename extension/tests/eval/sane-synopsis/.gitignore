@@ -1,0 +1,4 @@
+# 大体量中间产物可本地复跑（>2MiB 禁入库）；summary 默认入库
+runs/frozen-candidates.json
+runs/phase1-cases.json
+runs/*.tmp.json

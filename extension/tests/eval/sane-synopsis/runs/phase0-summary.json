@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "kind": "sane-synopsis-phase0",
+  "head": "e60f09eebdfc9c6a6dc0f7fec17d8ce613343119",
+  "startedAt": "2026-12-17T01:22:33.342Z",
+  "finishedAt": "2026-12-17T01:26:04.439Z",
+  "seed": 42,
+  "endIso": "2026-11-28",
+  "nowMs": 1795867200000,
+  "hardAccept": {
+    "totalCases": 1040,
+    "rankedIdsMatchFull": 1040,
+    "ok": true
+  },
+  "counts": {
+    "positive": 884,
+    "negative": 156,
+    "goldInUnion": 725,
+    "salvageableAll": 479,
+    "salvageableAssocVague": 236,
+    "salvageableAssocVagueRate": 0.2669683257918552,
+    "inUnionNotInNbAll": 214,
+    "rank6to50All": 265,
+    "rank6to50OfPositiveRate": 0.2997737556561086
+  },
+  "ceilingByType": [
+    {
+      "clueType": "associative",
+      "positive": 220,
+      "salvageableRankGt5": 135,
+      "inUnionNotInNb": 120,
+      "rank6to50": 15,
+      "salvageableRateOfType": 0.6136363636363636,
+      "salvageableRateOfAllPositive": 0.15271493212669685,
+      "rank6to50RateOfType": 0.06818181818181818
+    },
+    {
+      "clueType": "concrete",
+      "positive": 200,
+      "salvageableRankGt5": 68,
+      "inUnionNotInNb": 22,
+      "rank6to50": 46,
+      "salvageableRateOfType": 0.34,
+      "salvageableRateOfAllPositive": 0.07692307692307693,
+      "rank6to50RateOfType": 0.23
+    },
+    {
+      "clueType": "paraphrase",
+      "positive": 204,
+      "salvageableRankGt5": 97,
+      "inUnionNotInNb": 2,
+      "rank6to50": 95,
+      "salvageableRateOfType": 0.47549019607843135,
+      "salvageableRateOfAllPositive": 0.10972850678733032,
+      "rank6to50RateOfType": 0.46568627450980393
+    },
+    {
+      "clueType": "temporal",
+      "positive": 130,
+      "salvageableRankGt5": 78,
+      "inUnionNotInNb": 27,
+      "rank6to50": 51,
+      "salvageableRateOfType": 0.6,
+      "salvageableRateOfAllPositive": 0.08823529411764706,
+      "rank6to50RateOfType": 0.3923076923076923
+    },
+    {
+      "clueType": "vague",
+      "positive": 130,
+      "salvageableRankGt5": 101,
+      "inUnionNotInNb": 43,
+      "rank6to50": 58,
+      "salvageableRateOfType": 0.7769230769230769,
+      "salvageableRateOfAllPositive": 0.11425339366515837,
+      "rank6to50RateOfType": 0.4461538461538462
+    }
+  ],
+  "phase0Gate": {
+    "rule": "associative+vague salvageable / positives >= 5%",
+    "salvageableAssocVague": 236,
+    "positiveCount": 884,
+    "rate": 0.2669683257918552,
+    "pass": true
+  },
+  "arms": {
+    "A0_FULL": {
+      "rAt1Strict": 0.07918552036199095,
+      "rAt5Strict": 0.27828054298642535,
+      "mrrStrict": 0.17456310902828703,
+      "rAt1Adjusted": 0.11538461538461539,
+      "rAt5Adjusted": 0.35407239819004527,
+      "mrrAdjusted": 0.22994837175246402,
+      "rAt1Count": 70,
+      "rAt5Count": 246,
+      "negFH": 11,
+      "negDenom": 156
+    },
+    "S5_FTS": {
+      "rAt1Strict": 0.053167420814479636,
+      "rAt5Strict": 0.2680995475113122,
+      "mrrStrict": 0.15096919536975545,
+      "rAt1Adjusted": 0.09615384615384616,
+      "rAt5Adjusted": 0.35407239819004527,
+      "mrrAdjusted": 0.21371996827147524,
+      "rAt1Count": 47,
+      "rAt5Count": 237,
+      "negFH": 8,
+      "negDenom": 156
+    }
+  },
+  "freezeFormat": {
+    "path": "runs/frozen-candidates.json",
+    "excerptMaxChars": 2000,
+    "unionOrder": "RRF order then residual union members",
+    "note": "candidates[] 含 id/type/title/domain/date/note/excerpt/keywordScore/semanticCosine/rrfRank/siblingKey"
+  }
+}
