@@ -43,21 +43,21 @@ downstream:
 
 同层边不计。`ui` 判为 **ui**；`infrastructure/{messaging,i18n,logging}` 判为横切子层；`infrastructure` 其余判 **infrastructure**。指向 `src` 外部（packages / node_modules / 逃出 `src`）的边不计入矩阵。
 
-**横切子层（同 messaging 待遇）：** `pages` / `ui` / `content` / `offscreen` / `application` / `background` 允许 import `infrastructure/i18n` 与 `infrastructure/logging`。`core` 仍禁止（纯度）；存量 logger 边精确 allowlist、优先清理。i18n / logging **自身**只可依赖 `core` 与彼此，禁其它层（存量对外边精确 allowlist）。
+**横切子层（同 messaging 待遇）：** `pages` / `ui` / `content` / `offscreen` / `application` / `background` 允许 import `infrastructure/i18n` 与 `infrastructure/logging`。`core` 仍禁止（纯度）；存量 logger 边精确 allowlist、优先清理。i18n / logging **自身**只可依赖 `core` 与彼此，**禁** `infrastructure/messaging` 与其它 infrastructure 子目录（契约对源为 i18n/logging 的对外边强制进 crossOutbound，禁止靠同族静默放行；存量精确 allowlist）。
 
-| 源层               | 允许目标                                                                 | 禁止                                                                                                                         |
-| ------------------ | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| **core**           | 仅 `core` 与 packages 类型                                               | 其它 `src` 层；宿主 / DOM / `chrome.*` 运行时（见契约 core 纯度）                                                            |
-| **application**    | `core`、`infrastructure`（含 messaging / i18n / logging）                | `pages` / `background` / `content` / `dev` / `ui` / `offscreen`                                                              |
-| **infrastructure** | `core`                                                                   | `application` / `pages` / `background` / `ui` / `dev` / `content` / `offscreen`                                              |
-| **ui**             | `core`、`styles`、`infrastructure/i18n`、`infrastructure/logging`        | `application` / `background` / `content` / `dev`；`infrastructure/messaging`（仅存量例外）；以及 `infrastructure` 其它子目录 |
-| **background**     | `application`、`core`、`infrastructure`（含 messaging / i18n / logging） | `pages` / `ui` / `content` / `dev` / `offscreen`                                                                             |
-| **pages**          | `ui`、`styles`、`core`、`infrastructure/messaging` / i18n / logging      | `application` / `background` / `content` / `dev`；以及 `infrastructure` 其它子目录                                           |
-| **content**        | `core`、`styles`、`infrastructure/messaging` / i18n / logging            | `application` / `pages` / `background` / `ui` / `dev`；以及 `infrastructure` 其它子目录                                      |
-| **offscreen**      | `core`（含 `core/messaging`）、`infrastructure/logging`                  | `application` / `pages` / `background` / `ui` / `content` / `dev`；browser/speech 薄适配仅存量精确 allowlist                 |
-| **dev**            | 可 import 任意层                                                         | —（生产代码**禁** import `dev`，合法模式见下）                                                                               |
-| **styles**         | （无业务层）                                                             | `core` / `application` / `infrastructure` / `ui` / `background` / `pages` / `content` / `dev`                                |
-| **tests**          | 不受矩阵约束                                                             | 只放跨层构建契约与全局 mock；层内测试仍共置                                                                                  |
+| 源层               | 允许目标                                                                       | 禁止                                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| **core**           | 仅 `core` 与 packages 类型                                                     | 其它 `src` 层；宿主 / DOM / `chrome.*` 运行时（见契约 core 纯度）                                                            |
+| **application**    | `core`、`infrastructure`（含 messaging / i18n / logging）                      | `pages` / `background` / `content` / `dev` / `ui` / `offscreen`                                                              |
+| **infrastructure** | `core`                                                                         | `application` / `pages` / `background` / `ui` / `dev` / `content` / `offscreen`                                              |
+| **ui**             | `core`、`styles`、`infrastructure/i18n`、`infrastructure/logging`              | `application` / `background` / `content` / `dev`；`infrastructure/messaging`（仅存量例外）；以及 `infrastructure` 其它子目录 |
+| **background**     | `application`、`core`、`infrastructure`（含 messaging / i18n / logging）       | `pages` / `ui` / `content` / `dev` / `offscreen`                                                                             |
+| **pages**          | `ui`、`styles`、`core`、`infrastructure/messaging` / i18n / logging            | `application` / `background` / `content` / `dev`；以及 `infrastructure` 其它子目录                                           |
+| **content**        | `core`、`styles`、`infrastructure/messaging` / i18n / logging                  | `application` / `pages` / `background` / `ui` / `dev`；以及 `infrastructure` 其它子目录                                      |
+| **offscreen**      | `core`（含 `core/messaging`）、`infrastructure/i18n`、`infrastructure/logging` | `application` / `pages` / `background` / `ui` / `content` / `dev`；browser/speech 薄适配仅存量精确 allowlist                 |
+| **dev**            | 可 import 任意层                                                               | —（生产代码**禁** import `dev`，合法模式见下）                                                                               |
+| **styles**         | （无业务层）                                                                   | `core` / `application` / `infrastructure` / `ui` / `background` / `pages` / `content` / `dev`                                |
+| **tests**          | 不受矩阵约束                                                                   | 只放跨层构建契约与全局 mock；层内测试仍共置                                                                                  |
 
 ### 2.1 生产直连 `dev` 合法模式
 
@@ -103,8 +103,8 @@ MV3 单向数据流：页面经 `infrastructure/messaging/background-client` 与
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | **Web Worker 入口**     | `infrastructure/<切片>/`（或与驱动同目录）；禁止放 `core/`                                                                    |
 | **WASM 资产与 loader**  | 资产随构建管线；loader 属 **infrastructure**                                                                                  |
-| **codegen 生成代码**    | 生成物落对应层；契约扫描豁免 `*.gen.ts` / 约定目录（若引入须同步契约）                                                        |
-| **测试夹具**            | 命名 `*.fixture.*` 或目录 `fixtures/`；**不被**生产扫描误扫                                                                   |
+| **codegen 生成代码**    | 生成物落对应层；契约 `walkProductionFiles` **排除** `*.gen.ts` / `*.gen.tsx` / `*.gen.js`                                     |
+| **测试夹具**            | 命名 `*.fixture.*` 或目录 `fixtures/`；契约排除二者，避免生产扫描误扫                                                         |
 | **vendored 第三方**     | `infrastructure/vendor/`（或 packages）；禁止塞进 `core/`                                                                     |
 | **跨层共享 DTO**        | 被 ≥2 层消费的存储记录类型 / 用例 DTO / 消息 payload / 错误码 / i18n key 类型 → **必落 `core/`**                              |
 | **页面引导脚本**        | `pages/shared/`（例：`bootstrap-extension-ui.ts`）；**不**放 `styles/`                                                        |

@@ -4,7 +4,8 @@
  * 权威矩阵：docs/architecture/extension-layer-constitution.md
  * 枚举证据快照：0db879dd（2026-12-17 修订批基线）· 精确锁边；矩阵违规只许减少。
  *
- * 真扫描 extension/src 生产源码（.ts/.tsx/.vue/.js/.mjs/.mts/.css；排除 *.test/spec、*.d.ts、tests/、fixtures）；
+ * 真扫描 extension/src 生产源码（.ts/.tsx/.vue/.js/.mjs/.mts/.css；
+ * 排除 *.test/spec、*.d.ts、*.fixture.*、*.gen.ts、tests/、fixtures/）；
  * 不 import 被扫源码、不依赖 dist。
  *
  * 层映射单点：LAYER_MAP / resolveLogicalLayer —— ui 现址 src/ui；
@@ -824,7 +825,7 @@ function isMatrixAllowed(src: LogicalLayer, tgt: LogicalLayer): boolean {
       'infrastructure/i18n',
       'infrastructure/logging'
     ]),
-    offscreen: new Set(['core', 'infrastructure/logging']),
+    offscreen: new Set(['core', 'infrastructure/i18n', 'infrastructure/logging']),
     styles: new Set()
   }
   const set = allow[src]
@@ -834,6 +835,7 @@ function isMatrixAllowed(src: LogicalLayer, tgt: LogicalLayer): boolean {
 
 /**
  * 先保护字符串字面量，再剥注释，避免注释/字符串假阳性。
+ * 块注释替换保留换行数，保证失败信息 file:line 准确。
  */
 function stripComments(source: string): string {
   const placeholders: string[] = []
@@ -845,7 +847,11 @@ function stripComments(source: string): string {
     /'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\]|\$\{[^}]*\})*`/g,
     protect
   )
-  s = s.replace(/\/\*[\s\S]*?\*\//g, '\n').replace(/(^|[^:])\/\/.*$/gm, '$1')
+  s = s.replace(/\/\*[\s\S]*?\*\//g, block => {
+    const newlines = block.split('\n').length - 1
+    return newlines > 0 ? '\n'.repeat(newlines) : ''
+  })
+  s = s.replace(/(^|[^:])\/\/.*$/gm, '$1')
   for (let i = 0; i < placeholders.length; i++) {
     s = s.replace(`__STR${i}__`, placeholders[i]!)
   }
@@ -1016,6 +1022,10 @@ function walkProductionFiles(): Array<{ abs: string; rel: string }> {
       if (!PROD_EXTS.has(ext)) continue
       if (lower.endsWith('.d.ts')) continue
       if (lower.includes('.test.') || lower.includes('.spec.')) continue
+      if (lower.includes('.fixture.')) continue
+      if (lower.endsWith('.gen.ts') || lower.endsWith('.gen.tsx') || lower.endsWith('.gen.js')) {
+        continue
+      }
       const rel = toPosix(relative(SRC_ROOT, abs))
       if (rel.startsWith('tests/')) continue
       out.push({ abs, rel })
@@ -1029,8 +1039,50 @@ function formatEdge(e: Edge): string {
   return `${e.from}:${e.line} -> ${e.to} (${e.importPath}${e.typeOnly ? ', typeOnly' : ''})`
 }
 
-function edgeKey(from: string, to: string): string {
-  return `${from}\t${to}`
+/** 精确边键：含 typeOnly，避免 type 边吞掉同路径 runtime 边。 */
+function edgeKey(from: string, to: string, typeOnly: boolean): string {
+  return `${from}\t${to}\t${typeOnly ? 'type' : 'runtime'}`
+}
+
+/** 动态 import() 参数是否为单个单/双引号字符串字面量（模板字符串不算常量）。 */
+function isSingleQuotedStringLiteral(arg: string): boolean {
+  const t = arg.trim()
+  return /^'(?:\\.|[^'\\])*'$/.test(t) || /^"(?:\\.|[^"\\])*"$/.test(t)
+}
+
+/** 从 `import(` 后取平衡括号内参数（支持嵌套）。 */
+function readImportCallArg(
+  code: string,
+  openParenIdx: number
+): { arg: string; end: number } | null {
+  let i = openParenIdx + 1
+  let depth = 1
+  const start = i
+  while (i < code.length && depth > 0) {
+    const ch = code[i]
+    if (ch === "'" || ch === '"' || ch === '`') {
+      const quote = ch
+      i++
+      while (i < code.length) {
+        if (code[i] === '\\') {
+          i += 2
+          continue
+        }
+        if (code[i] === quote) {
+          i++
+          break
+        }
+        i++
+      }
+      continue
+    }
+    if (ch === '(') depth++
+    else if (ch === ')') depth--
+    if (depth > 0) i++
+    else break
+  }
+  if (depth !== 0) return null
+  return { arg: code.slice(start, i).trim(), end: i }
 }
 
 function scanAll(): {
@@ -1075,13 +1127,17 @@ function scanAll(): {
       }
     }
 
-    for (const m of codeForDyn.matchAll(/\bimport\s*\(\s*([^)]+)\)/g)) {
-      const arg = (m[1] ?? '').trim()
-      const before = codeForDyn.slice(Math.max(0, (m.index ?? 0) - 10), m.index ?? 0)
+    for (const m of codeForDyn.matchAll(/\bimport\s*\(/g)) {
+      const idx = m.index ?? 0
+      const before = codeForDyn.slice(Math.max(0, idx - 10), idx)
       if (/\btypeof\s*$/.test(before)) continue
-      if (/^['"`]/.test(arg) && !arg.includes('${')) continue
-      const hit = `${rel}:${lineAt(m.index ?? 0)} ${arg.slice(0, 80)}`
-      const allowKey = hit.split(' ')[0]!
+      const openParen = idx + m[0].length - 1
+      const parsed = readImportCallArg(codeForDyn, openParen)
+      if (!parsed) continue
+      // 仅单个 '...' / "..." 算常量计边；模板字符串 / 拼接 / 变量 / 表达式一律红
+      if (isSingleQuotedStringLiteral(parsed.arg)) continue
+      const hit = `${rel}:${lineAt(idx)} ${parsed.arg.slice(0, 80).replace(/\s+/g, ' ')}`
+      const allowKey = `${rel}:${lineAt(idx)}`
       if (!(DYNAMIC_NONCONST_ALLOWLIST as readonly string[]).includes(allowKey)) {
         dynamicNonConst.push(hit)
       }
@@ -1099,22 +1155,25 @@ function scanAll(): {
       if (!KNOWN_TOPS.has(tgtTop)) continue
       const tgtFine = resolveLogicalLayer(resolved)
 
-      if (
-        (srcLayer === 'infrastructure/i18n' || srcLayer === 'infrastructure/logging') &&
-        !resolved.startsWith('core/') &&
-        !resolved.startsWith('infrastructure/i18n/') &&
-        !resolved.startsWith('infrastructure/logging/') &&
-        resolved.split('/')[0] === 'infrastructure'
-      ) {
-        crossOutbound.push({
-          from: rel,
-          fromLayer: srcLayer,
-          to: resolved,
-          toLayer: tgtFine,
-          line: hit.line,
-          importPath: hit.path,
-          typeOnly: hit.typeOnly
-        })
+      // i18n/logging 自身只可依赖 core 与彼此：对外（含 messaging）强制进 crossOutbound，
+      // 禁止靠 sameLayerFamily 与 messaging 同族静默放行。
+      if (srcLayer === 'infrastructure/i18n' || srcLayer === 'infrastructure/logging') {
+        const selfOrPeer =
+          resolved.startsWith('core/') ||
+          resolved.startsWith('infrastructure/i18n/') ||
+          resolved.startsWith('infrastructure/logging/')
+        if (!selfOrPeer && resolved.split('/')[0] === 'infrastructure') {
+          crossOutbound.push({
+            from: rel,
+            fromLayer: srcLayer,
+            to: resolved,
+            toLayer: tgtFine,
+            line: hit.line,
+            importPath: hit.path,
+            typeOnly: hit.typeOnly
+          })
+          continue
+        }
       }
 
       if (sameLayerFamily(srcLayer, tgtFine)) continue
@@ -1164,7 +1223,7 @@ function scanAll(): {
 
       if (isMatrixAllowed(srcLayer, tgtFine)) continue
 
-      const key = edgeKey(rel, resolved)
+      const key = edgeKey(rel, resolved, hit.typeOnly)
       if (seenMatrix.has(key)) continue
       seenMatrix.add(key)
 
@@ -1199,19 +1258,28 @@ function diffPreciseAllow(
 ): string[] {
   const actualMap = new Map<string, Edge>()
   for (const e of actual) {
-    actualMap.set(edgeKey(e.from, e.to), e)
+    actualMap.set(edgeKey(e.from, e.to, e.typeOnly), e)
   }
-  const expectedMap = new Map(allow.map(r => [edgeKey(r.from, r.to), r]))
+  const expectedMap = new Map(allow.map(r => [edgeKey(r.from, r.to, Boolean(r.typeOnly)), r]))
   const problems: string[] = []
   for (const [key, e] of actualMap) {
-    if (!expectedMap.has(key)) {
+    const exp = expectedMap.get(key)
+    if (!exp) {
       problems.push(`新增 ${label}: ${formatEdge(e)}`)
+      continue
+    }
+    if (Boolean(exp.typeOnly) !== e.typeOnly) {
+      problems.push(
+        `typeOnly 漂移 ${label}: ${e.from} -> ${e.to} 期望 typeOnly=${Boolean(exp.typeOnly)} 实际=${e.typeOnly}`
+      )
     }
   }
   for (const [, exp] of expectedMap) {
-    const key = edgeKey(exp.from, exp.to)
+    const key = edgeKey(exp.from, exp.to, Boolean(exp.typeOnly))
     if (!actualMap.has(key)) {
-      problems.push(`allowlist 残留（已无此边） ${label}: ${exp.from} -> ${exp.to} [${exp.tier}]`)
+      problems.push(
+        `allowlist 残留（已无此边） ${label}: ${exp.from} -> ${exp.to}${exp.typeOnly ? ' (typeOnly)' : ''} [${exp.tier}]`
+      )
     }
   }
   return problems
