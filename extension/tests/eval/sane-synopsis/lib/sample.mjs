@@ -35,6 +35,34 @@ export function sampleWithoutReplacement(arr, k, rng) {
 }
 
 /**
+ * Fisher-Yates 置换：perm[呈现位] = 原始候选下标（0-based）。
+ * @param {number} n
+ * @param {() => number} rng
+ * @returns {number[]}
+ */
+export function fisherYatesPerm(n, rng) {
+  const perm = Array.from({ length: n }, (_, i) => i)
+  for (let i = n - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1))
+    const tmp = perm[i]
+    perm[i] = perm[j]
+    perm[j] = tmp
+  }
+  return perm
+}
+
+/**
+ * 按 perm 重排数组（perm[i] = 原下标）。
+ * @template T
+ * @param {T[]} arr
+ * @param {number[]} perm
+ * @returns {T[]}
+ */
+export function applyPerm(arr, perm) {
+  return perm.map(idx => arr[idx])
+}
+
+/**
  * 按类型比例抽可救池（超限时）。
  * @template {{ clueType: string }} T
  * @param {T[]} salvageable

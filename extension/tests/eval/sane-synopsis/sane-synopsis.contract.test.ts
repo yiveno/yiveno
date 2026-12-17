@@ -1,5 +1,5 @@
 /**
- * SANE synopsis 探针契约单测（零网络）：挂住 knip entry，并校验 synopsis 解析 / 抽样。
+ * SANE synopsis 探针契约单测（零网络）：挂住 knip entry，并校验 synopsis 解析 / 抽样 / 去锚定。
  */
 import { describe, expect, it } from 'vitest'
 import { SEED, EXPECTED_CASES, END_ISO } from './lib/pipeline'
@@ -7,6 +7,8 @@ import { itemTitle, queryAwareExcerpt } from './lib/item-fields'
 // 挂住 Phase 0 入口，避免 knip 报 unused file（不执行 run）
 import { run as runPhase0 } from './phase0/run-phase0'
 import { createTextExcerptMemoryItem } from '@/core/memory/create-memory-item'
+import { mulberry32, fisherYatesPerm, applyPerm } from './lib/sample.mjs'
+import { buildSynopsisPrompt, formatSynopsisLine, applyLeaderGuard } from './lib/synopsis.mjs'
 
 describe('sane-synopsis contract', () => {
   it('pipeline 常量与 stage-removal 语料口径对齐', () => {
@@ -35,5 +37,60 @@ describe('sane-synopsis contract', () => {
       clues: { title: 'Clues title wins' }
     })
     expect(itemTitle(item)).toBe('Clues title wins')
+  })
+
+  it('fisherYatesPerm：是置换且不同种子不同序', () => {
+    const n = 12
+    const p1 = fisherYatesPerm(n, mulberry32(10007))
+    const p2 = fisherYatesPerm(n, mulberry32(20011))
+    expect(p1).toHaveLength(n)
+    expect([...p1].sort((a, b) => a - b)).toEqual([...Array(n).keys()])
+    expect(p1).not.toEqual(p2)
+    expect(p1.every((v, i) => v === i)).toBe(false)
+    const src = Array.from({ length: n }, (_, i) => `c${i}`)
+    expect(applyPerm(src, p1)).toHaveLength(n)
+    expect(new Set(applyPerm(src, p1)).size).toBe(n)
+  })
+
+  it('synopsis 文本不含分/RRF/rrfRank；护栏按 leaderId 非呈现位', () => {
+    const cands = [
+      {
+        id: 'a',
+        type: 'text_excerpt',
+        domain: 'ex.com',
+        date: '2024-01-01',
+        title: 'Alpha',
+        note: '',
+        excerpt: 'alpha body',
+        keywordScore: 999,
+        semanticCosine: 0.99,
+        rrfRank: 1
+      },
+      {
+        id: 'b',
+        type: 'bookmark',
+        domain: 'ex.com',
+        date: '2024-02-01',
+        title: 'Beta',
+        note: 'n',
+        excerpt: 'beta body',
+        keywordScore: 1,
+        semanticCosine: 0.1,
+        rrfRank: 2
+      }
+    ]
+    const line = formatSynopsisLine(cands[0]!, 'alpha', 1)
+    expect(line).not.toMatch(/rrf|score|cosine|999|0\.99/i)
+    const built = buildSynopsisPrompt('alpha', cands)
+    const blob = built.messages.map(m => m.content).join('\n')
+    expect(blob).not.toMatch(/rrfRank|keywordScore|semanticCosine/i)
+    expect(built.idMap['1']).toBe('a')
+
+    const guarded = applyLeaderGuard(['b', 'a'], { leaderId: 'a', protected: true }, false)
+    expect(guarded[0]).toBe('a')
+    const noop = applyLeaderGuard(['a', 'b'], { leaderId: 'a', protected: true }, false)
+    expect(noop[0]).toBe('a')
+    const off = applyLeaderGuard(['b', 'a'], { leaderId: 'a', protected: false }, false)
+    expect(off[0]).toBe('b')
   })
 })
