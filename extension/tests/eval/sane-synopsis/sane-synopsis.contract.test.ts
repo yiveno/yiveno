@@ -13,6 +13,9 @@ import {
   extractRuntimeSignals,
   fuseA0PrefixA1Fill,
   applyStrategy,
+  applyS4AbstainGate,
+  applyS4ProtectedSkip,
+  applyS4Combo,
   RESCUE_ROUTERS,
   hitAt
 } from './lib/offline-reagg.mjs'
@@ -148,5 +151,59 @@ describe('sane-synopsis contract', () => {
     expect(s4.llmCall).toBe(1)
     expect(s4.rankedIds[0]).toBe('a0')
     expect(hitAt(['g', 'x'], 'g', 1)).toBe(true)
+  })
+
+  it('offline-reagg：abstain 门与 protected 跳过只读运行时信号', () => {
+    const protSignals = extractRuntimeSignals({
+      keywordLeader: { leaderId: 'L', leaderScore: 40, margin: 20, protected: true },
+      unionIds: ['a'],
+      candidates: [{ id: 'a', keywordScore: 40 }]
+    })
+    const weakSignals = extractRuntimeSignals({
+      keywordLeader: { leaderId: null, leaderScore: 5, margin: 1, protected: false },
+      unionIds: ['a'],
+      candidates: [{ id: 'a', keywordScore: 5 }]
+    })
+
+    // abstain ∧ !protected → 诚实空
+    const empty = applyS4AbstainGate(
+      { a0Top5: ['a0', 'x'], a1Top5: ['a1'], abstain: true },
+      weakSignals
+    )
+    expect(empty.mode).toBe('abstain_empty')
+    expect(empty.rankedIds).toEqual([])
+    expect(empty.llmCall).toBe(1)
+
+    // abstain ∧ protected → 保留 top1
+    const keep = applyS4AbstainGate(
+      { a0Top5: ['a0', 'x'], a1Top5: ['a1'], abstain: true },
+      protSignals
+    )
+    expect(keep.mode).toBe('abstain_keep_top1')
+    expect(keep.rankedIds).toEqual(['a0'])
+
+    // protected 跳过：不调 LLM，纯 A0
+    const skipped = applyS4ProtectedSkip(
+      { a0Top5: ['a0', 'x'], a1Top5: ['a1'], abstain: false },
+      protSignals
+    )
+    expect(skipped.mode).toBe('skip_a1')
+    expect(skipped.llmCall).toBe(0)
+    expect(skipped.rankedIds).toEqual(['a0', 'x'])
+
+    // 组合：prot 跳过优先于 abstain 门
+    const comboSkip = applyS4Combo({ a0Top5: ['a0'], a1Top5: [], abstain: true }, protSignals, {
+      protectedSkip: true
+    })
+    expect(comboSkip.mode).toBe('skip_a1')
+    expect(comboSkip.llmCall).toBe(0)
+
+    const comboGate = applyStrategy(
+      'S4:combo_gate',
+      { a0Top5: ['a0'], a1Top5: ['a1'], abstain: true },
+      weakSignals
+    )
+    expect(comboGate.mode).toBe('abstain_empty')
+    expect(comboGate.rankedIds).toEqual([])
   })
 })

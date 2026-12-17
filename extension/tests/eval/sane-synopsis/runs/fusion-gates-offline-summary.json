@@ -1,0 +1,245 @@
+{
+  "schemaVersion": 1,
+  "kind": "sane-synopsis-fusion-gates-offline",
+  "head": "35e1f0be23ad016bb554dca81043a7a550182e79",
+  "source": {
+    "deanchorCases": "runs/phase1-deanchor-cases.json",
+    "frozen": "runs/frozen-candidates.json",
+    "deanchorSummary": "runs/phase1-deanchor-summary.json",
+    "rescueOfflineSummary": "runs/rescue-offline-summary.json",
+    "deanchorHead": "79d9703951bec91f7e6d6a28783b4d4994d0ab18",
+    "rescueHead": "d5eff9568d4f8f73981b3d51df18f40109d2fd4f",
+    "completeness": {
+      "expectedLlmRuns": 1326,
+      "parseOkRuns": 1326,
+      "parseFailRuns": 0,
+      "missingRuns": 0,
+      "resumedOkRows": 432,
+      "balanceAbort": false,
+      "balanceAbortError": null
+    },
+    "zeroLlm": true,
+    "noProbeRerun": true
+  },
+  "producedAt": "2026-12-17T19:57:01.016Z",
+  "runsPerCase": 3,
+  "sampling": {
+    "overallPositive": 286,
+    "salvageable": 200,
+    "concrete_ctrl": 100,
+    "negative": 156,
+    "overlap": 14
+  },
+  "thresholds": {
+    "abstainConcreteR1DropMaxPp": 2,
+    "protSkipR5LossMaxPp": 1,
+    "keywordLeaderMinScore": 18,
+    "keywordLeaderMargin": 18
+  },
+  "abstainGateTable": {
+    "rule": "A1 abstain ∧ !keywordLeader.protected → 诚实空；abstain ∧ protected → 保留 A0 top1；否则 S4",
+    "a1AbstainRate": {
+      "positive": {
+        "raw": 2,
+        "denom": 858,
+        "rate": 0.002331002331002331
+      },
+      "negative": {
+        "raw": 466,
+        "denom": 468,
+        "rate": 0.9957264957264957
+      }
+    },
+    "negativeInterception": {
+      "negativeCases": 156,
+      "s4NegFH": 11,
+      "s4NegFHRaw": 33,
+      "gateNegFH": 2.6666666666666665,
+      "gateNegFHRaw": 8,
+      "interceptRaw": 25,
+      "interceptMean": 8.333333333333334,
+      "interceptRateOfNegRuns": 0.053418803418803416,
+      "note": "拦截 = S4 非空 FH 且门后变空；negFH 为 per-run 均值（raw / runsPerCase）"
+    },
+    "positiveFalseBlock": {
+      "positiveCases": 286,
+      "overall": {
+        "emptyRaw": 2,
+        "emptyRate": 0.002331002331002331,
+        "breakR1Raw": 0,
+        "breakR5Raw": 0
+      },
+      "salvageable": {
+        "emptyRaw": 2,
+        "emptyRate": 0.0033333333333333335
+      },
+      "concrete": {
+        "emptyRaw": 0,
+        "emptyRate": 0,
+        "breakR1Raw": 0,
+        "breakR5Raw": 0,
+        "rAt1_s0": 0.24,
+        "rAt1_s4": 0.24,
+        "rAt1_gate": 0.24,
+        "rAt1DropVsS4Pp": 0,
+        "note": "误拦影响 = 相对 S4 的 concrete R@1 降幅（pp）"
+      }
+    },
+    "gate": {
+      "rule": "abstain 门误拦使 concrete R@1 下降 > 2pp → 不通过",
+      "concreteR1DropPp": 0,
+      "maxPp": 2,
+      "pass": true
+    }
+  },
+  "protectedSubsetTable": {
+    "productionThresholds": {
+      "minScore": 18,
+      "margin": 18
+    },
+    "subsetScale": {
+      "protectedTrue": {
+        "positiveCases": 65,
+        "negativeCases": 2,
+        "totalCases": 67
+      },
+      "protectedFalse": {
+        "positiveCases": 221,
+        "negativeCases": 154,
+        "totalCases": 375
+      }
+    },
+    "protectedTrue": {
+      "label": "keywordLeader.protected === true",
+      "caseCount": 65,
+      "runs": 195,
+      "s0": {
+        "rAt1": 0.046153846153846156,
+        "rAt5": 0.15384615384615385
+      },
+      "s4": {
+        "rAt1": 0.046153846153846156,
+        "rAt5": 0.4307692307692308,
+        "rAt5NetPp": 27.692307692307693,
+        "rAt1NetPp": 0
+      },
+      "skipTriggerGainLoss": {
+        "note": "跳过触发 = 该子集改走纯 A0；增益损失 = S4 − A0（pp）",
+        "rAt5LossPp": 27.692307692307693,
+        "rAt1LossPp": 0
+      }
+    },
+    "protectedFalse": {
+      "label": "keywordLeader.protected === false",
+      "caseCount": 221,
+      "runs": 663,
+      "s0": {
+        "rAt1": 0.09502262443438914,
+        "rAt5": 0.26244343891402716
+      },
+      "s4": {
+        "rAt1": 0.09653092006033183,
+        "rAt5": 0.3861236802413273,
+        "rAt5NetPp": 12.368024132730016,
+        "rAt1NetPp": 0.1508295625942685
+      },
+      "skipTriggerGainLoss": {
+        "note": "跳过触发 = 该子集改走纯 A0；增益损失 = S4 − A0（pp）",
+        "rAt5LossPp": 12.368024132730016,
+        "rAt1LossPp": 0.15082956259426933
+      }
+    },
+    "overallSkipImpact": {
+      "s4RAt5NetPp": 15.85081585081585,
+      "protSkipRAt5NetPp": 9.557109557109557,
+      "rAt5LossVsS4Pp": 6.293706293706297,
+      "rAt1LossVsS4Pp": 0,
+      "llmCallsPerQuery_s4": 1,
+      "llmCallsPerQuery_protSkip": 0.8484162895927602
+    },
+    "gate": {
+      "rule": "protected 跳过使整体 R@5 net 损失 > 1pp → 不建议跳过",
+      "rAt5LossPp": 6.293706293706297,
+      "maxPp": 1,
+      "recommendSkip": false,
+      "pass": false,
+      "conclusion": "数据不建议 protected 跳过触发（整体 R@5 net 损失 6.29pp > 1pp；protected 子集上 S4 仍有大幅 R@5 补位增益）"
+    }
+  },
+  "comboFinalTable": {
+    "note": "第 2 项不支持跳过 → 推荐组合 = S4 + abstain 门（不含 protected 跳过）；下表仍并列对照",
+    "recommendedId": "S4:combo_gate",
+    "rows": {
+      "S0": {
+        "id": "S0",
+        "label": "A0 现管线",
+        "all_r1": 8.39,
+        "all_r5": 23.78,
+        "all_r5_net_pp": 0,
+        "salv_r1": 0,
+        "salv_r5": 0,
+        "conc_r1": 24,
+        "conc_r5": 68,
+        "conc_r1_drop_vs_s0_pp": 0,
+        "negFH": 11,
+        "llmPerQuery": 0
+      },
+      "S4:a0_top1_a1_fill": {
+        "id": "S4:a0_top1_a1_fill",
+        "label": "融合 · A0 top1 + A1 补位",
+        "all_r1": 8.51,
+        "all_r5": 39.63,
+        "all_r5_net_pp": 15.85,
+        "salv_r1": 0.17,
+        "salv_r5": 25.67,
+        "conc_r1": 24,
+        "conc_r5": 68.33,
+        "conc_r1_drop_vs_s0_pp": 0,
+        "negFH": 11,
+        "llmPerQuery": 1
+      },
+      "S4:combo_gate": {
+        "id": "S4:combo_gate",
+        "label": "S4 + abstain 门",
+        "all_r1": 8.51,
+        "all_r5": 39.63,
+        "all_r5_net_pp": 15.85,
+        "salv_r1": 0.17,
+        "salv_r5": 25.67,
+        "conc_r1": 24,
+        "conc_r5": 68.33,
+        "conc_r1_drop_vs_s0_pp": 0,
+        "negFH": 2.6666666666666665,
+        "llmPerQuery": 1
+      },
+      "S4:combo_gate_prot_skip": {
+        "id": "S4:combo_gate_prot_skip",
+        "label": "S4 + abstain 门 + protected 跳过",
+        "all_r1": 8.51,
+        "all_r5": 33.33,
+        "all_r5_net_pp": 9.56,
+        "salv_r1": 0.17,
+        "salv_r5": 18,
+        "conc_r1": 24,
+        "conc_r5": 63.67,
+        "conc_r1_drop_vs_s0_pp": 0,
+        "negFH": 2.6666666666666665,
+        "llmPerQuery": 0.8484162895927602
+      }
+    }
+  },
+  "verdict": {
+    "abstainGate": {
+      "pass": true,
+      "concreteR1DropPp": 0,
+      "detail": "过：concrete R@1 误拦降幅 0pp ≤ 2pp"
+    },
+    "protectedSkip": {
+      "pass": false,
+      "recommendSkip": false,
+      "rAt5LossPp": 6.293706293706297,
+      "detail": "不过（不建议跳过）：整体 R@5 net 损失 6.29pp > 1pp"
+    },
+    "line": "abstain 门过；protected 跳过不过（不建议跳过）；推荐组合=S4:combo_gate"
+  }
+}

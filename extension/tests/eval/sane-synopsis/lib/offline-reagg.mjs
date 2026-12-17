@@ -152,14 +152,15 @@ export function applyStrategy(strategyId, run, signals, opts = {}) {
   const abstain = Boolean(run?.abstain)
 
   if (strategyId === 'S0') {
-    return { rankedIds: [...a0], llmCall: 0, rescued: false, routerId: null }
+    return { rankedIds: [...a0], llmCall: 0, rescued: false, routerId: null, mode: 'a0' }
   }
   if (strategyId === 'S1') {
     return {
       rankedIds: abstain ? [] : [...a1],
       llmCall: 1,
       rescued: false,
-      routerId: null
+      routerId: null,
+      mode: abstain ? 'a1_abstain' : 'a1'
     }
   }
   if (strategyId === 'S2') {
@@ -167,7 +168,8 @@ export function applyStrategy(strategyId, run, signals, opts = {}) {
       rankedIds: abstain ? [] : [...a2],
       llmCall: 1,
       rescued: false,
-      routerId: null
+      routerId: null,
+      mode: abstain ? 'a2_abstain' : 'a2'
     }
   }
   if (strategyId.startsWith('S3:')) {
@@ -180,10 +182,11 @@ export function applyStrategy(strategyId, run, signals, opts = {}) {
         rankedIds: abstain ? [] : [...a1],
         llmCall: 1,
         rescued: true,
-        routerId
+        routerId,
+        mode: abstain ? 'rescue_abstain' : 'rescue_a1'
       }
     }
-    return { rankedIds: [...a0], llmCall: 0, rescued: false, routerId }
+    return { rankedIds: [...a0], llmCall: 0, rescued: false, routerId, mode: 'a0' }
   }
   if (strategyId === 'S4:a0_top1_a1_fill') {
     const protectN = opts.protectN ?? 1
@@ -191,10 +194,115 @@ export function applyStrategy(strategyId, run, signals, opts = {}) {
       rankedIds: fuseA0PrefixA1Fill(a0, a1, abstain, protectN),
       llmCall: 1,
       rescued: false,
-      routerId: null
+      routerId: null,
+      mode: abstain ? 'fuse_abstain_keep_a0' : 'fuse'
     }
   }
+  // S4 + abstain 双信号弃答门：A1 abstain 且 !protected → 诚实空；abstain 且 protected → 仅留 A0 top1
+  if (strategyId === 'S4:abstain_gate') {
+    return applyS4AbstainGate(run, signals, opts)
+  }
+  // S4 + protected 跳过触发：protected → 纯 A0、不调 LLM；否则 S4 融合
+  if (strategyId === 'S4:protected_skip') {
+    return applyS4ProtectedSkip(run, signals, opts)
+  }
+  // 组合：先 protected 跳过（若启用），再叠 abstain 门
+  if (strategyId === 'S4:combo_gate') {
+    return applyS4Combo(run, signals, { ...opts, protectedSkip: false })
+  }
+  if (strategyId === 'S4:combo_gate_prot_skip') {
+    return applyS4Combo(run, signals, { ...opts, protectedSkip: true })
+  }
   throw new Error(`unknown strategy: ${strategyId}`)
+}
+
+/**
+ * abstain 双信号弃答门（生产设计核数）：
+ * - A1 abstain ∧ !keywordLeader.protected → 诚实空结果
+ * - A1 abstain ∧ protected → 保留 A0 top1
+ * - 非 abstain → 常规 S4 融合
+ * @param {any} run
+ * @param {ReturnType<typeof extractRuntimeSignals>} signals
+ * @param {{ protectN?: number }} [opts]
+ */
+export function applyS4AbstainGate(run, signals, opts = {}) {
+  const a0 = Array.isArray(run?.a0Top5) ? run.a0Top5 : []
+  const a1 = Array.isArray(run?.a1Top5) ? run.a1Top5 : []
+  const abstain = Boolean(run?.abstain)
+  const protectN = opts.protectN ?? 1
+  if (abstain) {
+    if (signals.keywordLeaderProtected) {
+      return {
+        rankedIds: a0.slice(0, Math.max(0, protectN)),
+        llmCall: 1,
+        rescued: false,
+        routerId: null,
+        mode: 'abstain_keep_top1'
+      }
+    }
+    return {
+      rankedIds: [],
+      llmCall: 1,
+      rescued: false,
+      routerId: null,
+      mode: 'abstain_empty'
+    }
+  }
+  return {
+    rankedIds: fuseA0PrefixA1Fill(a0, a1, false, protectN),
+    llmCall: 1,
+    rescued: false,
+    routerId: null,
+    mode: 'fuse'
+  }
+}
+
+/**
+ * protected 强命中跳过 A1 触发：protected → A0 全量、llmCall=0；否则 S4。
+ * @param {any} run
+ * @param {ReturnType<typeof extractRuntimeSignals>} signals
+ * @param {{ protectN?: number }} [opts]
+ */
+export function applyS4ProtectedSkip(run, signals, opts = {}) {
+  const a0 = Array.isArray(run?.a0Top5) ? run.a0Top5 : []
+  if (signals.keywordLeaderProtected) {
+    return {
+      rankedIds: [...a0],
+      llmCall: 0,
+      rescued: false,
+      routerId: null,
+      mode: 'skip_a1'
+    }
+  }
+  const a1 = Array.isArray(run?.a1Top5) ? run.a1Top5 : []
+  const abstain = Boolean(run?.abstain)
+  const protectN = opts.protectN ?? 1
+  return {
+    rankedIds: fuseA0PrefixA1Fill(a0, a1, abstain, protectN),
+    llmCall: 1,
+    rescued: false,
+    routerId: null,
+    mode: abstain ? 'fuse_abstain_keep_a0' : 'fuse'
+  }
+}
+
+/**
+ * 组合形态：可选 protected 跳过 + abstain 门。
+ * @param {any} run
+ * @param {ReturnType<typeof extractRuntimeSignals>} signals
+ * @param {{ protectN?: number, protectedSkip?: boolean }} [opts]
+ */
+export function applyS4Combo(run, signals, opts = {}) {
+  if (opts.protectedSkip && signals.keywordLeaderProtected) {
+    return {
+      rankedIds: [...(Array.isArray(run?.a0Top5) ? run.a0Top5 : [])],
+      llmCall: 0,
+      rescued: false,
+      routerId: null,
+      mode: 'skip_a1'
+    }
+  }
+  return applyS4AbstainGate(run, signals, opts)
 }
 
 /**
