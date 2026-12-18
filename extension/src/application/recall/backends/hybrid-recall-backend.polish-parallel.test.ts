@@ -106,7 +106,9 @@ vi.mock('@/core/recall/sane/complete-sane-fusion', async importOriginal => {
         keywordLeaderProtected: false,
         latencyMs: null,
         latencyBucket: null,
-        fallbackReason: 'test_force_skip_for_polish_parallel'
+        fallbackReason: 'test_force_skip_for_polish_parallel',
+        triggerReason: 'test_force_skip_for_polish_parallel',
+        a1SelectedCount: null
       }
     }))
   }

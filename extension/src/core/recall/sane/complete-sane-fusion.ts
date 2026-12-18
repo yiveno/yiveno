@@ -54,6 +54,10 @@ export type CompleteSaneFusionMeta = {
   latencyMs: number | null
   latencyBucket: SaneFusionMeta['latencyBucket'] | null
   fallbackReason: string | null
+  /** shouldTriggerSane.reason（触发或未触发均填；不记 clue） */
+  triggerReason: string | null
+  /** A1 解析选出的 id 数；未调用先选则为 null */
+  a1SelectedCount: number | null
 }
 
 /** 稳定 fallbackReason；禁止把 error.message 原文写入埋点。 */
@@ -127,7 +131,9 @@ export function prepareSanePendingResult(input: CompleteSaneFusionInput): {
       keywordLeaderProtected: protectedFlag,
       latencyMs: null,
       latencyBucket: null,
-      fallbackReason: decision.reason
+      fallbackReason: decision.reason,
+      triggerReason: decision.reason,
+      a1SelectedCount: null
     }
     return {
       shouldRun: false,
@@ -150,7 +156,9 @@ export function prepareSanePendingResult(input: CompleteSaneFusionInput): {
     keywordLeaderProtected: protectedFlag,
     latencyMs: null,
     latencyBucket: null,
-    fallbackReason: null
+    fallbackReason: null,
+    triggerReason: decision.reason,
+    a1SelectedCount: null
   }
   return {
     shouldRun: true,
@@ -180,7 +188,9 @@ export async function runSaneFusionFill(
     keywordLeaderProtected: protectedFlag,
     latencyMs: null,
     latencyBucket: null,
-    fallbackReason: null
+    fallbackReason: null,
+    triggerReason: 'fill_started',
+    a1SelectedCount: null
   }
 
   if (!complete) {
@@ -289,11 +299,13 @@ export async function runSaneFusionFill(
           called: true,
           latencyMs,
           latencyBucket,
-          fallbackReason: parsed.parseError ?? 'parse_failed'
+          fallbackReason: parsed.parseError ?? 'parse_failed',
+          a1SelectedCount: 0
         }
       }
     }
 
+    const a1SelectedCount = parsed.selectedIds.length
     const applied = applySaneFusionToResult({
       a0Result: input.a0Result,
       a1SelectedIds: parsed.selectedIds,
@@ -326,7 +338,8 @@ export async function runSaneFusionFill(
           called: true,
           latencyMs,
           latencyBucket,
-          fallbackReason: 'top1_invariant'
+          fallbackReason: 'top1_invariant',
+          a1SelectedCount
         }
       }
     }
@@ -336,7 +349,8 @@ export async function runSaneFusionFill(
       mode: applied.saneFusion?.mode ?? null,
       abstain: parsed.abstain,
       latencyMs,
-      rankedCount: applied.totalRankedCount
+      rankedCount: applied.totalRankedCount,
+      a1SelectedCount
     })
 
     return {
@@ -350,7 +364,9 @@ export async function runSaneFusionFill(
         keywordLeaderProtected: protectedFlag,
         latencyMs,
         latencyBucket,
-        fallbackReason: null
+        fallbackReason: null,
+        triggerReason: 'fill_started',
+        a1SelectedCount
       }
     }
   } catch (error) {
@@ -383,7 +399,8 @@ export async function runSaneFusionFill(
         called: true,
         latencyMs,
         latencyBucket,
-        fallbackReason: reason
+        fallbackReason: reason,
+        a1SelectedCount: null
       }
     }
   } finally {

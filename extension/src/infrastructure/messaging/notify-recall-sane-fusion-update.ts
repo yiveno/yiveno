@@ -1,6 +1,7 @@
 import type { RecallSaneFusionUpdateMessage } from '@/core/messaging/ui-messages'
 import { UI_MESSAGE_SCOPE } from '@/core/messaging/ui-messages'
 import type { RecallResult } from '@/core/recall/recall-result'
+import { recordSaneFusionDevDecision } from '@/infrastructure/debug/sane-fusion-dev-decision-store'
 import { logger } from '@/infrastructure/logging/logger'
 
 /**
@@ -26,11 +27,22 @@ export function notifyRecallSaneFusionUpdate(input: {
   } catch {
     // 测试环境或 runtime 不可用：忽略
   }
+  const sane = input.result.saneFusion
   logger.info('Recall', 'SANE 融合补位推送', {
     progressRequestId: input.progressRequestId,
     outcome: input.result.outcome,
-    saneStatus: input.result.saneFusion?.status ?? null,
-    saneMode: input.result.saneFusion?.mode ?? null,
+    saneStatus: sane?.status ?? null,
+    saneMode: sane?.mode ?? null,
     rankedCount: input.result.totalRankedCount
+  })
+  // DEV：标记推送已发出，等待 UI 写 accept/discard（不记 clue）
+  void recordSaneFusionDevDecision({
+    status: sane?.status ?? 'fallback',
+    mode: sane?.mode ?? null,
+    rankedCountAfter: input.result.totalRankedCount,
+    latencyMs: sane?.latencyMs ?? null,
+    fallbackReason: sane?.fallbackReason ?? null,
+    keywordLeaderProtected: Boolean(sane?.keywordLeaderProtected),
+    uiPush: 'awaiting'
   })
 }

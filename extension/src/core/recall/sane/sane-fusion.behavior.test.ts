@@ -544,6 +544,9 @@ describe('SANE prepare + complete 端到端', () => {
     })
     expect(meta.status).toBe('applied')
     expect(meta.called).toBe(true)
+    expect(meta.triggerReason).toBeTruthy()
+    expect(typeof meta.a1SelectedCount).toBe('number')
+    expect(meta.a1SelectedCount).toBeGreaterThan(0)
     expect(meta).not.toHaveProperty('clue')
     expect(rankedIdsFromRecallResult(result)[0]).toBe('a0')
     expect(complete).toHaveBeenCalledWith(

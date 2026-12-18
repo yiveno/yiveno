@@ -92,6 +92,7 @@ import {
   prepareSanePendingResult,
   runSaneFusionFill
 } from '@/core/recall/sane/complete-sane-fusion'
+import { recordSaneFusionDevDecision } from '@/infrastructure/debug/sane-fusion-dev-decision-store'
 import { detectSaneKeywordLeader } from '@/core/recall/sane/fuse-sane-ranking'
 import type { SaneKeywordLeaderSignal } from '@/core/recall/sane/sane-types'
 import { parseRecallClue } from '@/core/recall/parse-recall-clue'
@@ -1979,12 +1980,26 @@ export class HybridRecallBackend implements RecallBackend {
         trace
       })
       result = sanePrepared.result
+      // DEV：A0 交付瞬间记触发判定（不记 clue）；UI 接受态稍后补写
+      void recordSaneFusionDevDecision({
+        triggered: sanePrepared.meta.triggered,
+        triggerReason: sanePrepared.meta.triggerReason,
+        status: sanePrepared.meta.status,
+        mode: sanePrepared.meta.mode ?? null,
+        a1SelectedCount: null,
+        rankedCountAfter: result.totalRankedCount,
+        latencyMs: null,
+        fallbackReason: sanePrepared.meta.fallbackReason,
+        keywordLeaderProtected: sanePrepared.meta.keywordLeaderProtected,
+        uiPush: sanePrepared.shouldRun ? 'awaiting' : 'not_applicable'
+      })
       if (sanePrepared.shouldRun) {
         saneShouldRunAsync = true
         skipNarrowPolishForQuota = true
         trace('info', 'SANE：A0 先交付，A1 异步补位', {
           keywordLeaderProtected: keywordLeader.protected,
-          rankedCount: result.totalRankedCount
+          rankedCount: result.totalRankedCount,
+          triggerReason: sanePrepared.meta.triggerReason
         })
       } else {
         // 未触发 SANE → 保留既有条件裁决（fitContext 非空或弱档；原 skip 条件）
@@ -2158,7 +2173,20 @@ export class HybridRecallBackend implements RecallBackend {
         ],
         trace
       })
-        .then(({ result: filled }) => {
+        .then(({ result: filled, meta: fillMeta }) => {
+          // DEV：A1 终态（选中数 / 耗时 / mode）；uiPush 仍 awaiting，等推送后 UI 写回
+          void recordSaneFusionDevDecision({
+            triggered: true,
+            triggerReason: fillMeta.triggerReason,
+            status: fillMeta.status,
+            mode: fillMeta.mode ?? null,
+            a1SelectedCount: fillMeta.a1SelectedCount,
+            rankedCountAfter: filled.totalRankedCount,
+            latencyMs: fillMeta.latencyMs,
+            fallbackReason: fillMeta.fallbackReason,
+            keywordLeaderProtected: fillMeta.keywordLeaderProtected,
+            uiPush: 'awaiting'
+          })
           const patched = withReplyLang(attachRecallFraming(filled, replyTranslate))
           onUpdate?.({ result: patched })
         })
