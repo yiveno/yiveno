@@ -123,7 +123,10 @@ import {
 import { applyBroadThemeBrowseNormalization } from '@/core/recall/broad-theme-browse'
 import { hasRecallTopicAnchor, withRecallTopic } from '@/core/recall/recall-topic'
 import { buildNonRecallCannedFallback } from '@/core/recall/understand/build-non-recall-canned-fallback'
-import { shouldBypassNonRecallGateForVaultHit } from '@/core/recall/understand/should-bypass-non-recall-for-vault-hit'
+import {
+  applyVaultHitNonRecallBypassToParsed,
+  shouldBypassNonRecallGateForVaultHit
+} from '@/core/recall/understand/should-bypass-non-recall-for-vault-hit'
 import {
   corroborationTermsFromParsed,
   retrievalContentTerms,
@@ -1514,6 +1517,9 @@ export class HybridRecallBackend implements RecallBackend {
       })
     }
     let bypassNonRecallGateForVaultHit = false
+    /** Gate A+ 观测：是否打捞补主题词 / 检索词面数（不记原文）。 */
+    let topicTermsSalvaged = false
+    let retrievalTermCountAfterGate: number | undefined
     if (
       !bypassNonRecallGateForBehaviorFollowUp &&
       !isOmniboxEntry &&
@@ -1528,15 +1534,16 @@ export class HybridRecallBackend implements RecallBackend {
           items: probeItems
         })
         if (bypassNonRecallGateForVaultHit) {
-          // 清非召回槽，后续按 recall 走 merge / 检索
-          const { intent: _intent, assistantReply: _reply, ...recallParsed } = currentParsed
-          void _intent
-          void _reply
-          currentParsed = recallParsed
+          // 清非召回槽 + 打捞拉丁实体词（防 question 掏空槽后掉进 missing_topic 吞卡）
+          const patch = applyVaultHitNonRecallBypassToParsed(normalizedClue, currentParsed)
+          currentParsed = patch.parsed
+          topicTermsSalvaged = patch.topicTermsSalvaged
+          retrievalTermCountAfterGate = patch.retrievalTermCount
           trace('info', 'Recall：库内强词面命中，豁免 Gate A+ 非召回短路', {
-            clue: normalizedClue,
             understandSource: understood.source,
-            probeItemCount: probeItems.length
+            probeItemCount: probeItems.length,
+            topicTermsSalvaged: patch.topicTermsSalvaged,
+            retrievalTermCount: patch.retrievalTermCount
           })
         }
       } catch (error) {
@@ -1551,6 +1558,22 @@ export class HybridRecallBackend implements RecallBackend {
       currentParsed.intent === 'chitchat' ||
       currentParsed.intent === 'question' ||
       currentParsed.intent === 'instruction'
+    const nonRecallGateTiming: Pick<
+      RecallPipelineTiming,
+      'nonRecallGate' | 'topicTermsSalvaged' | 'retrievalTermCount'
+    > = bypassNonRecallGateForVaultHit
+      ? {
+          nonRecallGate: 'bypass_vault_hit',
+          ...(topicTermsSalvaged ? { topicTermsSalvaged: true } : {}),
+          ...(retrievalTermCountAfterGate === undefined
+            ? {}
+            : { retrievalTermCount: retrievalTermCountAfterGate })
+        }
+      : bypassNonRecallGateForBehaviorFollowUp
+        ? { nonRecallGate: 'bypass_behavior_follow_up' }
+        : isNonRecallIntent
+          ? { nonRecallGate: 'short_circuit' }
+          : { nonRecallGate: 'n/a' }
     // 非召回：永不 merge / 不回写 accumulated（有无 reply 都短路；缺 reply 用 canned）
     // MCP：不生成对话回复、不扣二次配额
     if (
@@ -1563,7 +1586,8 @@ export class HybridRecallBackend implements RecallBackend {
         candidateLoadMs: 0,
         retrieveMs: 0,
         totalMs: Date.now() - pipelineStartedAt,
-        understandSource: understood.source
+        understandSource: understood.source,
+        ...nonRecallGateTiming
       }
       if (isMcpEntry) {
         trace('info', 'Recall：MCP 非召回短路（无对话回复）', {
@@ -1749,11 +1773,14 @@ export class HybridRecallBackend implements RecallBackend {
         candidateLoadMs: 0,
         retrieveMs: 0,
         totalMs: Date.now() - pipelineStartedAt,
-        understandSource: understood.source
+        understandSource: understood.source,
+        ...nonRecallGateTiming
       }
       trace('info', 'Hybrid Recall：缺主题锚，未进检索', {
         entry,
-        clue: normalizedClue
+        topicTermsSalvaged,
+        retrievalTermCount: retrievalTermCountAfterGate ?? null,
+        nonRecallGate: nonRecallGateTiming.nonRecallGate ?? null
       })
       return {
         outcome: 'no_match',
@@ -2214,7 +2241,8 @@ export class HybridRecallBackend implements RecallBackend {
       understandSource: understood.source,
       usedHybrid,
       ...(queryEmbedMs > 0 ? { queryEmbedMs } : {}),
-      ...(timeSoftReopen ? { timeSoftReopen: true } : {})
+      ...(timeSoftReopen ? { timeSoftReopen: true } : {}),
+      ...nonRecallGateTiming
     }
 
     const finalResult = withReplyLang({

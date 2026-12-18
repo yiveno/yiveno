@@ -23,6 +23,23 @@ export type RecallPipelineTiming = {
   usedHybrid?: boolean | undefined
   /** 内容佐证空窗后是否做过一次时间 soft 回退（ADR-011 例外） */
   timeSoftReopen?: boolean | undefined
+  /**
+   * Gate A+ 非召回门处置（dev / 归因；不记 clue 原文）。
+   * - short_circuit：闲聊/问答/指令短路
+   * - bypass_vault_hit：库内强词面豁免后继续检索
+   * - bypass_behavior_follow_up：行为偏好空跟进豁免
+   * - n/a：未触非召回门
+   */
+  nonRecallGate?:
+    | 'short_circuit' // 非召回短路
+    | 'bypass_vault_hit' // 库内强词面豁免
+    | 'bypass_behavior_follow_up' // 行为偏好跟进豁免
+    | 'n/a' // 未触非召回门
+    | undefined
+  /** Gate A+ vault-hit 豁免后是否打捞补过主题词（不记词面）。 */
+  topicTermsSalvaged?: boolean | undefined
+  /** 打捞/合并后检索词面数（content∪bridge；不记原文）。 */
+  retrievalTermCount?: number | undefined
 }
 
 /** 可见进展峰值阶段（体验度量 · 非 §5.9 TTE KPI）。 */

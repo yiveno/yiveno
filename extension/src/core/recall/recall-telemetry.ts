@@ -35,7 +35,15 @@ export const RecallPipelineTimingSchema = z.object({
   /** 是否走 Hybrid 融合 */
   usedHybrid: z.boolean().optional(),
   /** 内容佐证空窗后是否做过一次时间 soft 回退（ADR-011 例外） */
-  timeSoftReopen: z.boolean().optional()
+  timeSoftReopen: z.boolean().optional(),
+  /** Gate A+ 非召回门处置（不记 clue） */
+  nonRecallGate: z
+    .enum(['short_circuit', 'bypass_vault_hit', 'bypass_behavior_follow_up', 'n/a'])
+    .optional(),
+  /** vault-hit 豁免后是否打捞补主题词 */
+  topicTermsSalvaged: z.boolean().optional(),
+  /** 检索词面数（不记词面本身） */
+  retrievalTermCount: z.number().int().nonnegative().optional()
 })
 
 /** 遥测事件公共头。 */

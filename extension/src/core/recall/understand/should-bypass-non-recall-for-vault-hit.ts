@@ -1,11 +1,19 @@
 /**
  * Gate A+ 本地兜底：云端把 how-to 判成 world question 时，
  * 若库内已有强词面命中，仍走检索，不给纯问答答复。
+ *
+ * 豁免后若模型按非召回约定掏空 content/bridge，会掉进 H-topic `missing_topic`
+ * （「我还不知道你要找什么」无卡）。此处确定性打捞线索里的拉丁实体词补回主题锚。
  */
 import { filterKeywordMatchesBeforeCollapse } from '@/core/recall/build-recall-result'
 import { RECALL_TOP_PICK_MIN_SCORE } from '@/core/recall/keyword-filter-weights'
 import type { MemoryItem } from '@/core/memory/memory-item'
-import type { RecallClueIntent } from '@/core/recall/parse-recall-clue-types'
+import type { ParsedRecallClue, RecallClueIntent } from '@/core/recall/parse-recall-clue-types'
+import { RECALL_RULES_CONTENT_RESIDUAL_NOISE } from '@/core/recall/parse-recall-clue-lexicon'
+import { normalizeRecallText } from '@/core/recall/keyword-filter'
+import { isGenericTopicTerm } from '@/core/recall/recall-topic'
+import { preservePlatformChannelTerms } from '@/core/recall/understand/ground-llm-parse-slots'
+import { retrievalContentTerms } from '@/core/recall/content-term-corroboration'
 
 export type BypassNonRecallForVaultHitInput = {
   /** 理解层 intent（仅 question 触发探库）。 */
@@ -15,6 +23,62 @@ export type BypassNonRecallForVaultHitInput = {
   /** 本机有效条目（探库用）。 */
   items: readonly MemoryItem[]
 }
+
+/**
+ * how-to / 问句虚词：打捞时剔除，避免把 how/to 当主题锚。
+ * 不含 status / notifications / set 等可对齐标题的实词。
+ */
+const LATIN_QUESTION_FUNCTION_WORDS = new Set(
+  [
+    'how',
+    'to',
+    'a',
+    'an',
+    'the',
+    'and',
+    'or',
+    'of',
+    'in',
+    'on',
+    'for',
+    'with',
+    'is',
+    'are',
+    'was',
+    'were',
+    'do',
+    'does',
+    'did',
+    'can',
+    'could',
+    'should',
+    'would',
+    'what',
+    'who',
+    'why',
+    'when',
+    'where',
+    'which',
+    'my',
+    'me',
+    'you',
+    'your',
+    'i',
+    'we',
+    'our',
+    'it',
+    'its',
+    'this',
+    'that',
+    'these',
+    'those',
+    'please'
+  ].map(term => normalizeRecallText(term))
+)
+
+const RULES_RESIDUAL_NOISE = new Set(
+  RECALL_RULES_CONTENT_RESIDUAL_NOISE.map(term => normalizeRecallText(term)).filter(Boolean)
+)
 
 /**
  * 是否因库内强词面命中而豁免非召回短路。
@@ -34,4 +98,87 @@ export function shouldBypassNonRecallGateForVaultHit(
   const matches = filterKeywordMatchesBeforeCollapse([...input.items], clue)
   const best = matches[0]
   return Boolean(best && best.score >= RECALL_TOP_PICK_MIN_SCORE)
+}
+
+/**
+ * 从线索打捞拉丁实体词（品牌/产品名等），供 Gate A+ 豁免后补主题锚。
+ * 不产出中文整句块（避免「怎么设状态…」整段无法佐证英文标题）。
+ */
+export function salvageLatinEntityTokensFromClue(clue: string): string[] {
+  const raw = clue.trim()
+  if (!raw) {
+    return []
+  }
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const match of raw.matchAll(/[A-Za-z][A-Za-z0-9_-]{1,31}/g)) {
+    const normalized = normalizeRecallText(match[0] ?? '')
+    if (!normalized || normalized.length < 2) {
+      continue
+    }
+    if (LATIN_QUESTION_FUNCTION_WORDS.has(normalized)) {
+      continue
+    }
+    if (RULES_RESIDUAL_NOISE.has(normalized) || isGenericTopicTerm(normalized)) {
+      continue
+    }
+    if (seen.has(normalized)) {
+      continue
+    }
+    seen.add(normalized)
+    out.push(normalized)
+  }
+  return out
+}
+
+export type VaultHitBypassParsedPatch = {
+  /** 清掉 intent / assistantReply 后的 parsed（可含打捞补词）。 */
+  parsed: ParsedRecallClue
+  /** 是否新并入了打捞/平台词（观测用；不记原文）。 */
+  topicTermsSalvaged: boolean
+  /** 打捞后检索词面数（content∪bridge；不记词面本身）。 */
+  retrievalTermCount: number
+}
+
+/**
+ * Gate A+ 库内命中豁免：清非召回槽，并把线索拉丁实体词并入 contentTerms。
+ * 模型按 question 约定掏空槽位时，仍保住主题锚，避免掉进 missing_topic 吞卡。
+ */
+export function applyVaultHitNonRecallBypassToParsed(
+  clue: string,
+  parsed: ParsedRecallClue
+): VaultHitBypassParsedPatch {
+  const { intent: _intent, assistantReply: _reply, ...recallParsed } = parsed
+  void _intent
+  void _reply
+
+  const beforeCount = retrievalContentTerms(recallParsed).length
+  const salvagedLatin = salvageLatinEntityTokensFromClue(clue)
+  const withPlatform = preservePlatformChannelTerms(clue, [...recallParsed.contentTerms])
+  const seen = new Set(withPlatform.map(term => normalizeRecallText(term)).filter(Boolean))
+  const merged = [...withPlatform]
+  let added = false
+  for (const token of salvagedLatin) {
+    if (seen.has(token)) {
+      continue
+    }
+    seen.add(token)
+    merged.push(token)
+    added = true
+  }
+  // 平台表面相对原 contentTerms 亦算打捞
+  if (withPlatform.length > recallParsed.contentTerms.length) {
+    added = true
+  }
+
+  const next: ParsedRecallClue = {
+    ...recallParsed,
+    contentTerms: merged
+  }
+  const afterCount = retrievalContentTerms(next).length
+  return {
+    parsed: next,
+    topicTermsSalvaged: added || (beforeCount === 0 && afterCount > 0),
+    retrievalTermCount: afterCount
+  }
 }
