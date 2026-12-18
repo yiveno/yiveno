@@ -50,6 +50,11 @@ export type LlmChatCompleteOptions = {
   taskKind: HostedCompleteTaskKind
   /** 本次调用的 temperature；不传则各 completer 用各自默认值（解析为 0）。 */
   temperature?: number
+  /**
+   * 可选中止信号（如 SANE 1500ms 硬超时）。
+   * 与客户端默认超时常量合并；abort 后底层 fetch 中止，避免超时后仍扣配额。
+   */
+  signal?: AbortSignal
 }
 
 /**

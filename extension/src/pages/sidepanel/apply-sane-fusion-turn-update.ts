@@ -14,7 +14,29 @@ export type SaneFusionTurnCardBuilder = (
 ) => RecallCardModel
 
 /**
- * 用融合后的 RecallResult 重写邻域卡；清掉 pending/占位。
+ * 是否接受本轮 SANE 补位推送（独立守卫；与可见进度 requestId 解耦）。
+ * 过期补位（新一轮已开始 / 守卫已清）→ 丢弃。
+ */
+export function shouldAcceptSaneFusionUpdate(
+  activeGuardId: string | null | undefined,
+  payloadRequestId: string
+): boolean {
+  if (!activeGuardId || !payloadRequestId) return false
+  return activeGuardId === payloadRequestId
+}
+
+/**
+ * 从 RecallResult 抽出 UI 实际渲染的有序候选（topPick ⊕ alsoPossible）。
+ * need_a_clue 写回后 top1 在 alsoPossible；此处统一拼接，防再吞。
+ */
+export function rankedMatchesForSaneTurn(
+  result: RecallResult
+): NonNullable<RecallResult['topPick']>[] {
+  return [...(result.topPick ? [result.topPick] : []), ...result.alsoPossible]
+}
+
+/**
+ * 用融合后的 RecallResult 重写邻域卡；清掉 pending/占位灰块。
  * 非助手轮原样返回。
  */
 export function applySaneFusionTurnUpdate(
@@ -38,11 +60,7 @@ export function applySaneFusionTurnUpdate(
     }
   }
 
-  const ranked =
-    result.outcome === 'top_pick'
-      ? [...(result.topPick ? [result.topPick] : []), ...result.alsoPossible]
-      : [...result.alsoPossible]
-
+  const ranked = rankedMatchesForSaneTurn(result)
   const cards = ranked.map((match, index) => toCard(match, index))
   const total = result.totalRankedCount || cards.length
   const visibleCount = Math.min(RECALL_RESULT_PAGE_SIZE, cards.length)

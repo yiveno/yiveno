@@ -1968,6 +1968,7 @@ export class HybridRecallBackend implements RecallBackend {
       const saneComplete = shouldOmitClueLlmCompleterWhenBrowserOffline(readBrowserOnline())
         ? null
         : getClueLlmCompleter()
+      // SANE：弱/空/protected 触发；强 top_pick 且 !protected 不抢 fitContext 裁决席位
       const sanePrepared = prepareSanePendingResult({
         a0Result: result,
         query: merge.effectiveRaw,
@@ -1986,7 +1987,7 @@ export class HybridRecallBackend implements RecallBackend {
           rankedCount: result.totalRankedCount
         })
       } else {
-        // 未触发 SANE → 保留既有条件裁决（fitContext / 弱档）
+        // 未触发 SANE → 保留既有条件裁决（fitContext 非空或弱档；原 skip 条件）
         const adjudicateComplete = saneComplete
         const fitContext = effectiveParsedForFraming.fitContext ?? []
         const adjudicated = await completeConditionalLlmAdjudicate({
@@ -2150,6 +2151,11 @@ export class HybridRecallBackend implements RecallBackend {
         online: readBrowserOnline(),
         skip: false,
         keywordLeader,
+        // 双池 RRF 邻域 ≤50（与 buildRecallResult 池软顶对齐）
+        candidatePool: [
+          ...(finalResult.topPick ? [finalResult.topPick] : []),
+          ...finalResult.alsoPossible
+        ],
         trace
       })
         .then(({ result: filled }) => {

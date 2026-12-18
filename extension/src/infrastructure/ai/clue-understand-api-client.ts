@@ -3,6 +3,7 @@
  * 失败抛 `HostedCompleteError`（带 kind），与 hosted client 对称；UI 只读 kind。
  */
 
+import { combineAbortSignals } from '@/core/recall/sane/combine-abort-signals'
 import { resolveClientMaxTokensForTask } from '@/core/recall/understand/ai-chat-task-kind'
 import type { LlmChatCompleteOptions } from '@/core/recall/understand/ai-chat-task-kind'
 import {
@@ -61,6 +62,9 @@ async function requestClueCompleteDetailed(
 
   let response: Response
   try {
+    const signal =
+      combineAbortSignals([AbortSignal.timeout(CLUE_LLM_COMPLETE_TIMEOUT_MS), options.signal]) ??
+      AbortSignal.timeout(CLUE_LLM_COMPLETE_TIMEOUT_MS)
     response = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -70,7 +74,7 @@ async function requestClueCompleteDetailed(
         temperature: options.temperature ?? 0,
         taskKind
       }),
-      signal: AbortSignal.timeout(CLUE_LLM_COMPLETE_TIMEOUT_MS)
+      signal
     })
   } catch (error) {
     const durationMs = Date.now() - startedAt

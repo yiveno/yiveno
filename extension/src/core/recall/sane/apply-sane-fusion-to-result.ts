@@ -1,10 +1,17 @@
 /**
  * 将 SANE 融合序写回 RecallResult（A0 top1 保护；abstain 门两分支）。
+ *
+ * need_a_clue 口径：topPick=null，有序候选全在 alsoPossible（与 Side Panel / 裁决席写回一致），
+ * 避免 UI 只读 alsoPossible 时吞掉 top1。
  */
 
+import { RECALL_RESULT_POOL_LIMIT } from '@/core/recall/build-recall-result'
 import { applySaneAbstainGate } from '@/core/recall/sane/fuse-sane-ranking'
 import type { SaneFusionMeta } from '@/core/recall/sane/sane-types'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
+
+/** A1 synopsis 候选池上限（双池 RRF 邻域 ≤50）。 */
+export const SANE_CANDIDATE_POOL_LIMIT = RECALL_RESULT_POOL_LIMIT
 
 /** 从结果抽出有序 id（topPick ⊕ alsoPossible）。 */
 export function rankedIdsFromRecallResult(result: RecallResult): string[] {
@@ -22,6 +29,26 @@ export function collectSanePool(result: RecallResult): RecallMatch[] {
 }
 
 /**
+ * 截取 ≤50 的 synopsis 候选池；可注入更宽的双池 RRF 邻域。
+ */
+export function resolveSaneCandidatePool(
+  a0Result: RecallResult,
+  candidatePool?: readonly RecallMatch[]
+): RecallMatch[] {
+  const source = candidatePool ?? collectSanePool(a0Result)
+  const seen = new Set<string>()
+  const out: RecallMatch[] = []
+  for (const match of source) {
+    const id = match.item.id
+    if (!id || seen.has(id)) continue
+    seen.add(id)
+    out.push(match)
+    if (out.length >= SANE_CANDIDATE_POOL_LIMIT) break
+  }
+  return out
+}
+
+/**
  * 按融合 id 序重排；未知 id 跳过。
  * abstain_empty → 诚实空（沿用既有 emptyKind 口径，不写死文案）。
  */
@@ -31,6 +58,8 @@ export function applySaneFusionToResult(input: {
   abstain: boolean
   keywordLeaderProtected: boolean
   meta: Omit<SaneFusionMeta, 'mode' | 'status'> & { status: SaneFusionMeta['status'] }
+  /** 可选：双池 RRF ≤50 完整候选（供 A1 选到首屏外 id 时解析）。 */
+  candidatePool?: readonly RecallMatch[]
 }): RecallResult {
   const a0Ids = rankedIdsFromRecallResult(input.a0Result)
   const fused = applySaneAbstainGate({
@@ -40,9 +69,12 @@ export function applySaneFusionToResult(input: {
     keywordLeaderProtected: input.keywordLeaderProtected
   })
 
-  const poolById = new Map(collectSanePool(input.a0Result).map(m => [m.item.id, m]))
-  // A1 可能从候选池选到 A0 首屏外的 id——调用方须把完整候选 match 并入 poolById
-  const byId = poolById
+  const poolMatches = resolveSaneCandidatePool(input.a0Result, input.candidatePool)
+  const byId = new Map(poolMatches.map(m => [m.item.id, m]))
+  // 确保 A0 首屏 id 可解析（即使注入池缺漏）
+  for (const match of collectSanePool(input.a0Result)) {
+    if (!byId.has(match.item.id)) byId.set(match.item.id, match)
+  }
 
   const saneFusion: SaneFusionMeta = {
     status: input.meta.status,
@@ -86,20 +118,31 @@ export function applySaneFusionToResult(input: {
     }
   }
 
-  const topPick =
-    fused.mode === 'abstain_keep_top1' ? (orderedMatches[0] ?? null) : orderedMatches[0]!
-  const alsoPossible = fused.mode === 'abstain_keep_top1' ? [] : orderedMatches.slice(1)
-
   // 保留 A0 的 outcome 门（top_pick vs need_a_clue），除非只剩空
   let outcome = input.a0Result.outcome
   if (fused.mode === 'abstain_keep_top1') {
-    outcome = topPick
-      ? input.a0Result.outcome === 'need_a_clue'
+    outcome =
+      input.a0Result.outcome === 'need_a_clue'
         ? 'need_a_clue'
-        : 'top_pick'
-      : 'no_match'
-  } else if (topPick) {
-    outcome = input.a0Result.outcome === 'no_match' ? 'need_a_clue' : input.a0Result.outcome
+        : input.a0Result.outcome === 'no_match'
+          ? 'need_a_clue'
+          : 'top_pick'
+  } else if (input.a0Result.outcome === 'no_match') {
+    outcome = 'need_a_clue'
+  }
+
+  /**
+   * need_a_clue：UI 只渲染 alsoPossible → top1 必须进 alsoPossible，topPick=null。
+   * top_pick：topPick=头，alsoPossible=余量（abstain_keep_top1 时余量为空）。
+   */
+  let topPick: RecallMatch | null
+  let alsoPossible: RecallMatch[]
+  if (outcome === 'need_a_clue') {
+    topPick = null
+    alsoPossible = fused.mode === 'abstain_keep_top1' ? orderedMatches.slice(0, 1) : orderedMatches
+  } else {
+    topPick = orderedMatches[0] ?? null
+    alsoPossible = fused.mode === 'abstain_keep_top1' ? [] : orderedMatches.slice(1)
   }
 
   const { emptyKind: _a0EmptyKind, ...a0Rest } = input.a0Result

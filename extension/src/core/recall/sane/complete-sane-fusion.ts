@@ -1,13 +1,13 @@
 /**
  * SANE synopsis 先选：洗牌 → hosted LLM → 引用校验 → abstain 门融合。
- * 超时 / 失败 → 静默回落 A0（不报错）。
+ * 超时 / 失败 → 静默回落 A0（不报错）；超时 abort 底层 fetch 以免继续扣配额。
  */
 
 import {
   applySaneFusionToResult,
   attachSaneFusionMeta,
-  collectSanePool,
-  rankedIdsFromRecallResult
+  rankedIdsFromRecallResult,
+  resolveSaneCandidatePool
 } from '@/core/recall/sane/apply-sane-fusion-to-result'
 import {
   buildSaneSynopsisMessages,
@@ -15,10 +15,14 @@ import {
   shuffleSaneCandidates
 } from '@/core/recall/sane/build-sane-synopsis'
 import { parseSaneSelection } from '@/core/recall/sane/parse-sane-selection'
+import {
+  recordSaneFusionCircuitFailure,
+  recordSaneFusionCircuitSuccess
+} from '@/core/recall/sane/sane-fusion-circuit-breaker'
 import { SANE_FUSION_TIMEOUT_MS, bucketSaneLatencyMs } from '@/core/recall/sane/sane-latency-bucket'
 import { shouldTriggerSane } from '@/core/recall/sane/should-trigger-sane'
 import type { SaneFusionMeta, SaneKeywordLeaderSignal } from '@/core/recall/sane/sane-types'
-import type { RecallResult } from '@/core/recall/recall-result'
+import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
 import type { ClueFlowTrace } from '@/core/recall/understand/clue-flow-trace'
 import { noopClueFlowTrace } from '@/core/recall/understand/clue-flow-trace'
 import type { LlmChatCompleter } from '@/core/recall/understand/parse-recall-clue-with-llm'
@@ -36,6 +40,8 @@ export type CompleteSaneFusionInput = {
   timeoutMs?: number
   /** 测试可注入洗牌 rng */
   shuffleRng?: () => number
+  /** 双池 RRF ≤50 邻域（缺省从 a0Result 抽） */
+  candidatePool?: readonly RecallMatch[]
 }
 
 export type CompleteSaneFusionMeta = {
@@ -50,22 +56,27 @@ export type CompleteSaneFusionMeta = {
   fallbackReason: string | null
 }
 
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new HostedCompleteError('timeout', 'sane_fusion_timeout'))
-    }, timeoutMs)
-    promise.then(
-      value => {
-        clearTimeout(timer)
-        resolve(value)
-      },
-      error => {
-        clearTimeout(timer)
-        reject(error)
-      }
-    )
-  })
+/** 稳定 fallbackReason；禁止把 error.message 原文写入埋点。 */
+export function resolveSaneFallbackReason(error: unknown): string {
+  if (error instanceof HostedCompleteError) {
+    return error.kind
+  }
+  if (
+    error instanceof DOMException &&
+    (error.name === 'AbortError' || error.name === 'TimeoutError')
+  ) {
+    return 'timeout'
+  }
+  if (error instanceof Error) {
+    if (
+      /timeout|AbortError|aborted/i.test(error.name) ||
+      /timeout|AbortError|aborted/i.test(error.message)
+    ) {
+      return 'timeout'
+    }
+    return 'error'
+  }
+  return 'unknown'
 }
 
 /**
@@ -91,17 +102,22 @@ export function prepareSanePendingResult(input: CompleteSaneFusionInput): {
   result: RecallResult
   meta: CompleteSaneFusionMeta
 } {
+  const protectedFlag = Boolean(input.keywordLeader.protected)
   const decision = shouldTriggerSane({
     result: input.a0Result,
     online: input.online,
     hasCompleter: Boolean(input.complete),
-    skip: input.skip
+    skip: input.skip,
+    keywordLeaderProtected: protectedFlag
   })
-  const protectedFlag = Boolean(input.keywordLeader.protected)
 
   if (!decision.trigger) {
     const status: SaneFusionMeta['status'] =
-      decision.reason === 'offline' || decision.reason === 'no_completer' ? 'fallback' : 'skipped'
+      decision.reason === 'offline' ||
+      decision.reason === 'no_completer' ||
+      decision.reason === 'circuit_open'
+        ? 'fallback'
+        : 'skipped'
     const meta: CompleteSaneFusionMeta = {
       triggered: false,
       called: false,
@@ -179,27 +195,21 @@ export async function runSaneFusionFill(
     }
   }
 
-  const pool = collectSanePool(input.a0Result)
+  const pool = resolveSaneCandidatePool(input.a0Result, input.candidatePool)
   if (pool.length === 0) {
-    // 空池仍触发：等价 abstain；走门
-    const emptyApplied = applySaneFusionToResult({
-      a0Result: input.a0Result,
-      a1SelectedIds: [],
-      abstain: true,
-      keywordLeaderProtected: protectedFlag,
-      meta: { status: 'applied', latencyMs: 0, latencyBucket: bucketSaneLatencyMs(0) }
+    // 空池：不误标 abstain；no_match 可挂过 pending，此处诚实回落 A0
+    trace('info', 'SANE：空候选池，回落 A0（不标 abstain）', {
+      outcome: input.a0Result.outcome,
+      emptyKind: input.a0Result.emptyKind ?? null
     })
     return {
-      result: emptyApplied,
-      meta: {
-        ...baseMeta,
-        called: false,
-        status: 'applied',
-        mode: emptyApplied.saneFusion?.mode ?? 'abstain_empty',
-        abstain: true,
-        latencyMs: 0,
-        latencyBucket: bucketSaneLatencyMs(0)
-      }
+      result: attachSaneFusionMeta(input.a0Result, {
+        status: 'fallback',
+        mode: 'a0_only',
+        keywordLeaderProtected: protectedFlag,
+        fallbackReason: 'empty_pool'
+      }),
+      meta: { ...baseMeta, fallbackReason: 'empty_pool' }
     }
   }
 
@@ -209,6 +219,10 @@ export async function runSaneFusionFill(
   )
   const built = buildSaneSynopsisMessages(input.query, shuffled)
   const startedAt = Date.now()
+  const abortController = new AbortController()
+  let timeoutTimer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+    abortController.abort()
+  }, timeoutMs)
 
   try {
     trace('info', 'SANE：synopsis 先选开始', {
@@ -216,10 +230,38 @@ export async function runSaneFusionFill(
       keywordLeaderProtected: protectedFlag,
       timeoutMs
     })
-    const text = await withTimeout(
-      complete(built.messages, { taskKind: 'sane_synopsis' }),
-      timeoutMs
-    )
+    // abort 中止底层 fetch；同时 race 拒绝，避免 mock/慢完成在超时后仍写成 applied
+    const text = await new Promise<string>((resolve, reject) => {
+      const onAbort = (): void => {
+        reject(new HostedCompleteError('timeout', 'sane_fusion_timeout'))
+      }
+      if (abortController.signal.aborted) {
+        onAbort()
+        return
+      }
+      abortController.signal.addEventListener('abort', onAbort, { once: true })
+      void complete(built.messages, {
+        taskKind: 'sane_synopsis',
+        signal: abortController.signal
+      }).then(
+        value => {
+          abortController.signal.removeEventListener('abort', onAbort)
+          if (abortController.signal.aborted) {
+            onAbort()
+            return
+          }
+          resolve(value)
+        },
+        error => {
+          abortController.signal.removeEventListener('abort', onAbort)
+          reject(error)
+        }
+      )
+    })
+    if (timeoutTimer !== null) {
+      clearTimeout(timeoutTimer)
+      timeoutTimer = null
+    }
     const latencyMs = Date.now() - startedAt
     const latencyBucket = bucketSaneLatencyMs(latencyMs)
     const parsed = parseSaneSelection(text, {
@@ -228,6 +270,7 @@ export async function runSaneFusionFill(
     })
 
     if (!parsed.ok && !parsed.abstain) {
+      recordSaneFusionCircuitFailure()
       trace('warn', 'SANE：解析失败，回落 A0', {
         parseError: parsed.parseError ?? null,
         latencyMs
@@ -256,6 +299,7 @@ export async function runSaneFusionFill(
       a1SelectedIds: parsed.selectedIds,
       abstain: parsed.abstain,
       keywordLeaderProtected: protectedFlag,
+      candidatePool: pool,
       meta: { status: 'applied', latencyMs, latencyBucket }
     })
 
@@ -263,6 +307,7 @@ export async function runSaneFusionFill(
     const a0Top1 = rankedIdsFromRecallResult(input.a0Result)[0]
     const fusedTop1 = rankedIdsFromRecallResult(applied)[0]
     if (applied.saneFusion?.mode === 'fuse' && a0Top1 && fusedTop1 && a0Top1 !== fusedTop1) {
+      recordSaneFusionCircuitFailure()
       trace('error', 'SANE：融合破坏 top1 不变量，强制回落 A0', {
         a0Top1,
         fusedTop1
@@ -286,6 +331,7 @@ export async function runSaneFusionFill(
       }
     }
 
+    recordSaneFusionCircuitSuccess()
     trace('info', 'SANE：融合完成', {
       mode: applied.saneFusion?.mode ?? null,
       abstain: parsed.abstain,
@@ -308,19 +354,15 @@ export async function runSaneFusionFill(
       }
     }
   } catch (error) {
+    if (timeoutTimer !== null) {
+      clearTimeout(timeoutTimer)
+      timeoutTimer = null
+    }
+    abortController.abort()
     const latencyMs = Date.now() - startedAt
     const latencyBucket = bucketSaneLatencyMs(latencyMs)
-    const isTimeout =
-      error instanceof HostedCompleteError
-        ? error.kind === 'timeout'
-        : error instanceof Error && /timeout|AbortError/i.test(error.message)
-    const reason = isTimeout
-      ? 'timeout'
-      : error instanceof HostedCompleteError
-        ? error.kind
-        : error instanceof Error
-          ? error.message
-          : 'unknown'
+    const reason = resolveSaneFallbackReason(error)
+    recordSaneFusionCircuitFailure()
 
     trace('info', 'SANE：失败/超时，静默回落 A0', {
       reason,
@@ -343,6 +385,10 @@ export async function runSaneFusionFill(
         latencyBucket,
         fallbackReason: reason
       }
+    }
+  } finally {
+    if (timeoutTimer !== null) {
+      clearTimeout(timeoutTimer)
     }
   }
 }

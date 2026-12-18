@@ -3,6 +3,7 @@
  * 失败抛 `HostedCompleteError`（带 kind），供 UI 诚实归因；日志文案保持原口径。
  */
 
+import { combineAbortSignals } from '@/core/recall/sane/combine-abort-signals'
 import { resolveClientMaxTokensForTask } from '@/core/recall/understand/ai-chat-task-kind'
 import { CLUE_LLM_COMPLETE_TIMEOUT_MS } from '@/core/recall/understand/clue-llm-timeout'
 import {
@@ -99,6 +100,9 @@ async function requestHostedCompleteDetailed(
 
   let response: Response
   try {
+    const signal =
+      combineAbortSignals([AbortSignal.timeout(CLUE_LLM_COMPLETE_TIMEOUT_MS), options.signal]) ??
+      AbortSignal.timeout(CLUE_LLM_COMPLETE_TIMEOUT_MS)
     response = await fetch(url, {
       method: 'POST',
       headers: {
@@ -111,7 +115,7 @@ async function requestHostedCompleteDetailed(
         temperature: options.temperature ?? 0,
         taskKind
       }),
-      signal: AbortSignal.timeout(CLUE_LLM_COMPLETE_TIMEOUT_MS)
+      signal
     })
   } catch (error) {
     const durationMs = Date.now() - startedAt
