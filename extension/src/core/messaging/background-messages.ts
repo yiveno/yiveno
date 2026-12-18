@@ -62,10 +62,13 @@ import type {
 
 export { BACKGROUND_MESSAGE_SCOPE }
 
-/** 消息分发层失败（未知 type / 未捕获异常）。 */
+/** 消息分发层失败（未知 type / handler 抛错 / 无回执 / 发送失败）。 */
 export const DispatchErrorCodeSchema = z.enum([
   'UNKNOWN_MESSAGE_TYPE', // 未知消息 type
-  'MESSAGE_DISPATCH_FAILED' // 分发未捕获异常
+  'MESSAGE_HANDLER_FAILED', // SW handler 未捕获异常
+  'MESSAGE_NO_RESPONSE', // sendMessage 回执 undefined（通道断开/未 return true）
+  'MESSAGE_SEND_FAILED', // chrome.runtime.sendMessage 本身抛错
+  'MESSAGE_DISPATCH_FAILED' // 旧码：兼容存量调用方；新路径改用上面细分码
 ])
 
 export type DispatchErrorCode = z.infer<typeof DispatchErrorCodeSchema>

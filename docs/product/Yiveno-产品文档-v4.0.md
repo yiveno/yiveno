@@ -1231,18 +1231,18 @@ Side Panel 内：有命中时按符合度排序交付邻域（**首屏 ≤5**；
 
 **消息域 `errorCode`（已落地）：**
 
-| 域       | code                                                                              | 含义                             |
-| -------- | --------------------------------------------------------------------------------- | -------------------------------- |
-| Memory   | `MEMORY_NOT_FOUND`                                                                | 记忆不存在或已删                 |
-| Memory   | `MEMORY_OPERATION_FAILED`                                                         | 其它 Memory 操作失败             |
-| Memory   | `CAPTURE_UNSAVABLE_PAGE`                                                          | 不可保存选区的页面               |
-| Memory   | `CAPTURE_EMPTY_SELECTION`                                                         | 选区为空                         |
-| Recall   | `RECALL_FAILED`                                                                   | 线索找失败                       |
-| Settings | `SETTINGS_READ_FAILED` / `SETTINGS_UPDATE_FAILED`                                 | 读写用户设置失败                 |
-| Import   | `IMPORT_STATUS_READ_FAILED` / `VAULT_TREE_READ_FAILED` / `GS_CLUE_SAMPLES_FAILED` | 导入状态 / 书签树 / GS 示意 clue |
-| Commands | `COMMANDS_READ_FAILED` / `SHORTCUTS_PAGE_OPEN_FAILED`                             | 快捷键列表 / 打开设置页失败      |
-| Identity | `IDENTITY_READ_FAILED`                                                            | 本地身份读取失败                 |
-| Dispatch | `UNKNOWN_MESSAGE_TYPE` / `MESSAGE_DISPATCH_FAILED`                                | 未知消息或分发未捕获异常         |
+| 域       | code                                                                                                                                     | 含义                                                |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Memory   | `MEMORY_NOT_FOUND`                                                                                                                       | 记忆不存在或已删                                    |
+| Memory   | `MEMORY_OPERATION_FAILED`                                                                                                                | 其它 Memory 操作失败                                |
+| Memory   | `CAPTURE_UNSAVABLE_PAGE`                                                                                                                 | 不可保存选区的页面                                  |
+| Memory   | `CAPTURE_EMPTY_SELECTION`                                                                                                                | 选区为空                                            |
+| Recall   | `RECALL_FAILED`                                                                                                                          | 线索找失败                                          |
+| Settings | `SETTINGS_READ_FAILED` / `SETTINGS_UPDATE_FAILED`                                                                                        | 读写用户设置失败                                    |
+| Import   | `IMPORT_STATUS_READ_FAILED` / `VAULT_TREE_READ_FAILED` / `GS_CLUE_SAMPLES_FAILED`                                                        | 导入状态 / 书签树 / GS 示意 clue                    |
+| Commands | `COMMANDS_READ_FAILED` / `SHORTCUTS_PAGE_OPEN_FAILED`                                                                                    | 快捷键列表 / 打开设置页失败                         |
+| Identity | `IDENTITY_READ_FAILED`                                                                                                                   | 本地身份读取失败                                    |
+| Dispatch | `UNKNOWN_MESSAGE_TYPE` / `MESSAGE_HANDLER_FAILED` / `MESSAGE_NO_RESPONSE` / `MESSAGE_SEND_FAILED`（旧码 `MESSAGE_DISPATCH_FAILED` 兼容） | 未知消息 / handler 抛错 / 无回执 / sendMessage 抛错 |
 
 书签 bulk 导入持久状态失败时写 `errorCode: BOOKMARK_IMPORT_FAILED`（`ChromeBookmarkImportState`）。
 

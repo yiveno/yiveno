@@ -153,7 +153,7 @@ export async function sendBackgroundMessage<TResponse extends BackgroundMessageR
     if (response === undefined) {
       return {
         ok: false,
-        errorCode: 'MESSAGE_DISPATCH_FAILED',
+        errorCode: 'MESSAGE_NO_RESPONSE',
         error: 'Background 无响应'
       } as TResponse
     }
@@ -161,7 +161,7 @@ export async function sendBackgroundMessage<TResponse extends BackgroundMessageR
   } catch (error) {
     return {
       ok: false,
-      errorCode: 'MESSAGE_DISPATCH_FAILED',
+      errorCode: 'MESSAGE_SEND_FAILED',
       ...(error instanceof Error ? { error: error.message } : {})
     } as TResponse
   }

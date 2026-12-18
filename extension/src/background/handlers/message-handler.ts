@@ -474,7 +474,7 @@ export function handleBackgroundMessage(
       flowFail('Msg', 'background 消息', startedAt, error, { type: typed.type })
       sendResponse({
         ok: false,
-        errorCode: 'MESSAGE_DISPATCH_FAILED',
+        errorCode: 'MESSAGE_HANDLER_FAILED',
         ...(error instanceof Error ? { error: error.message } : {})
       })
     })

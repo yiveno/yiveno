@@ -8,7 +8,7 @@ describe('sendBackgroundMessage', () => {
     vi.clearAllMocks()
   })
 
-  it('runtime 抛错时返回 MESSAGE_DISPATCH_FAILED', async () => {
+  it('runtime 抛错时返回 MESSAGE_SEND_FAILED', async () => {
     vi.stubGlobal('chrome', {
       runtime: {
         sendMessage: vi.fn().mockRejectedValue(new Error('Receiving end does not exist'))
@@ -22,12 +22,12 @@ describe('sendBackgroundMessage', () => {
 
     expect(result).toEqual({
       ok: false,
-      errorCode: 'MESSAGE_DISPATCH_FAILED',
+      errorCode: 'MESSAGE_SEND_FAILED',
       error: 'Receiving end does not exist'
     })
   })
 
-  it('undefined 响应时返回 MESSAGE_DISPATCH_FAILED', async () => {
+  it('undefined 响应时返回 MESSAGE_NO_RESPONSE', async () => {
     vi.stubGlobal('chrome', {
       runtime: {
         sendMessage: vi.fn().mockResolvedValue(undefined)
@@ -41,7 +41,7 @@ describe('sendBackgroundMessage', () => {
 
     expect(result).toEqual({
       ok: false,
-      errorCode: 'MESSAGE_DISPATCH_FAILED',
+      errorCode: 'MESSAGE_NO_RESPONSE',
       error: 'Background 无响应'
     })
   })

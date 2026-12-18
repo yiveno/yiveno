@@ -248,7 +248,7 @@ async function sendProbeMessage<T>(message: {
     if (response === undefined) {
       return {
         ok: false,
-        errorCode: 'MESSAGE_DISPATCH_FAILED',
+        errorCode: 'MESSAGE_NO_RESPONSE',
         error: 'Background 无响应'
       } as T
     }
@@ -256,7 +256,7 @@ async function sendProbeMessage<T>(message: {
   } catch (error) {
     return {
       ok: false,
-      errorCode: 'MESSAGE_DISPATCH_FAILED',
+      errorCode: 'MESSAGE_SEND_FAILED',
       ...(error instanceof Error ? { error: error.message } : {})
     } as T
   }

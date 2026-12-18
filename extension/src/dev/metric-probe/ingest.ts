@@ -19,7 +19,8 @@ import {
   type ProbeFlushStatusSnapshot
 } from '@/dev/metric-probe/flush-status'
 import { isMetricProbeInternalScope, runInMetricProbeScope } from '@/dev/metric-probe/reentrancy'
-import type { ProbeFlushResult } from '@/dev/metric-probe/reporter'
+import { writeReportQueue } from '@/dev/metric-probe/report-queue'
+import { flushProbeReportQueue, type ProbeFlushResult } from '@/dev/metric-probe/reporter'
 import { whitelistProbeSample } from '@/dev/metric-probe/whitelist'
 import type { ProbeRawSample } from '@/dev/metric-probe/types'
 import { hasProbeWriteToken } from '@/dev/metric-probe/write-token'
@@ -49,7 +50,7 @@ async function maybeImmediateFlush(
   if (!force && !shouldImmediateFlush(events)) {
     return null
   }
-  const { flushProbeReportQueue } = await import('@/dev/metric-probe/reporter')
+  // SW 禁止动态 import()（HTML 规范）；须静态 import（90971036 动态 import → MESSAGE_DISPATCH_FAILED）
   return flushProbeReportQueue()
 }
 
@@ -120,7 +121,6 @@ export async function handleProbeFlushTick(): Promise<void> {
     await writeAggregatorState(flushed.state)
     await dualSinkProbeEvents(flushed.events)
   })
-  const { flushProbeReportQueue } = await import('@/dev/metric-probe/reporter')
   await flushProbeReportQueue()
 }
 
@@ -129,7 +129,6 @@ export async function handleProbeResetBaseline(): Promise<{ ok: true; buildId: s
   return runInMetricProbeScope(async () => {
     const buildId = getProbeBuildId()
     await writeAggregatorState(resetAggregatorBaseline(buildId))
-    const { writeReportQueue } = await import('@/dev/metric-probe/report-queue')
     await writeReportQueue({ events: [] })
     return { ok: true as const, buildId }
   })

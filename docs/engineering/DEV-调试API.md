@@ -306,7 +306,7 @@ await yiveno.backdateMemorySavedAt({
 
 生产构建：`errorCode: 'DEV_ONLY'`。
 
-**探针中继（DEV · B2）：** 扩展页 CLS 等探针只 `DEV_PROBE_SAMPLE` 送原始样本；SW 单写者聚合 → `console.warn` + 上报队列。**首报 / synthetic 立即 flush**（不等 alarm）；窗末汇总可等 alarm / 周期兜底。禁止上报 clue / 标题 / URL / note / 账号标识。写令牌键 `yiveno.dev.metricProbe.writeToken.v1` **仅 SW 读**（保存后回读确认）。状态行暴露队列待发 / 上次 flush 成败归因。生产包 vite alias 空桩，零上报。
+**探针中继（DEV · B2）：** 扩展页 CLS 等探针只 `DEV_PROBE_SAMPLE` 送原始样本；SW 单写者聚合 → `console.warn` + 上报队列。**首报 / synthetic 立即 flush**（不等 alarm；`ingest` **静态** import `reporter`，禁止 SW 动态 `import()`）。窗末汇总可等 alarm / 周期兜底。禁止上报 clue / 标题 / URL / note / 账号标识。写令牌键 `yiveno.dev.metricProbe.writeToken.v1` **仅 SW 读**（保存后回读确认）。状态行暴露队列待发 / 上次 flush 成败归因；分发失败细分 `UNKNOWN_MESSAGE_TYPE` / `MESSAGE_HANDLER_FAILED` / `MESSAGE_NO_RESPONSE` / `MESSAGE_SEND_FAILED`（旧码 `MESSAGE_DISPATCH_FAILED` 兼容）。生产包 vite alias 空桩，零上报。
 
 ---
 

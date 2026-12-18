@@ -915,9 +915,14 @@ export function useSettingsPage() {
       const response = await fetchUserSettings()
       if (!response.ok) {
         settingsState.value = 'error'
-        // MESSAGE_DISPATCH_FAILED 等非 Settings 码不能走 tSettingsError（会得到 undefined）
+        // 分发层失败码非 Settings 码，不能走 tSettingsError（会得到 undefined）
         const code = response.errorCode as string
-        if (code === 'MESSAGE_DISPATCH_FAILED') {
+        if (
+          code === 'MESSAGE_HANDLER_FAILED' ||
+          code === 'MESSAGE_NO_RESPONSE' ||
+          code === 'MESSAGE_SEND_FAILED' ||
+          code === 'MESSAGE_DISPATCH_FAILED'
+        ) {
           logger.warn('Settings', '读取设置消息分发失败', {
             error: 'error' in response ? response.error : undefined
           })

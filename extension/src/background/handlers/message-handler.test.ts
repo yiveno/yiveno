@@ -251,7 +251,7 @@ describe('handleBackgroundMessage', () => {
     expect(sendImport.mock.calls[0]?.[0]).toEqual({ ok: true, state: null })
   })
 
-  it('状态消息 dispatch 抛错仍 flowFail 且 MESSAGE_DISPATCH_FAILED', async () => {
+  it('状态消息 dispatch 抛错仍 flowFail 且 MESSAGE_HANDLER_FAILED', async () => {
     handleGetColdStartStatusMock.mockRejectedValueOnce(new Error('status boom'))
     const sendResponse = vi.fn()
     handleBackgroundMessage(
@@ -267,7 +267,7 @@ describe('handleBackgroundMessage', () => {
     expect(flowFailMock.mock.calls[0]?.[0]).toBe('Msg')
     expect(sendResponse.mock.calls[0]?.[0]).toEqual({
       ok: false,
-      errorCode: 'MESSAGE_DISPATCH_FAILED',
+      errorCode: 'MESSAGE_HANDLER_FAILED',
       error: 'status boom'
     })
   })

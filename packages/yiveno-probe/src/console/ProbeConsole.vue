@@ -990,11 +990,25 @@ async function triggerSyntheticProbe(): Promise<void> {
   try {
     const res = await probeTriggerSynthetic()
     if (!res.ok) {
+      const code = res.errorCode ?? 'UNKNOWN'
+      const detail = 'error' in res && typeof res.error === 'string' ? res.error : ''
+      const classify =
+        code === 'UNKNOWN_MESSAGE_TYPE'
+          ? '未知消息类型'
+          : code === 'MESSAGE_HANDLER_FAILED'
+            ? 'handler 抛错'
+            : code === 'MESSAGE_NO_RESPONSE'
+              ? '回执超时/无响应'
+              : code === 'MESSAGE_SEND_FAILED'
+                ? '发送失败'
+                : code === 'NO_WRITE_TOKEN'
+                  ? '无写令牌'
+                  : code
       const line =
         res.statusLine ??
-        (res.errorCode === 'NO_WRITE_TOKEN'
+        (code === 'NO_WRITE_TOKEN'
           ? '请先录入写令牌，再触发测试探针'
-          : `synthetic 失败：${res.errorCode ?? ''}`)
+          : `synthetic 失败：${classify}${detail ? ` · ${detail}` : ''}`)
       relayStatusLine.value = line
       setStatus(line)
       return
