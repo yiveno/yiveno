@@ -88,6 +88,12 @@ import {
 } from '@/core/recall/merge-recall-dialog-turn'
 import { enrichEmptyRecallResult } from '@/core/recall/enrich-empty-recall-result'
 import { completeConditionalLlmAdjudicate } from '@/core/recall/adjudicate/complete-llm-adjudicate'
+import {
+  prepareSanePendingResult,
+  runSaneFusionFill
+} from '@/core/recall/sane/complete-sane-fusion'
+import { detectSaneKeywordLeader } from '@/core/recall/sane/fuse-sane-ranking'
+import type { SaneKeywordLeaderSignal } from '@/core/recall/sane/sane-types'
 import { parseRecallClue } from '@/core/recall/parse-recall-clue'
 import {
   applyParsedClueScoreBoosts,
@@ -354,7 +360,12 @@ async function finalizeKeywordResult(
     /** 当前轮次（相关度衰减）。 */
     conditionTurn?: number
   }
-): Promise<{ result: RecallResult; effectiveParsed: ParsedRecallClue; timeSoftReopen: boolean }> {
+): Promise<{
+  result: RecallResult
+  effectiveParsed: ParsedRecallClue
+  timeSoftReopen: boolean
+  keywordLeader: SaneKeywordLeaderSignal
+}> {
   const linkStatusByItemId =
     options?.behaviorProfile === 'omnibox' ? undefined : options?.linkStatusByItemId
   const base = recallByKeywordWithParsedClue(items, displayClue, {
@@ -407,6 +418,9 @@ async function finalizeKeywordResult(
           currentTurn: options.conditionTurn ?? 0,
           ...(effectiveParsed.timeRange ? { timeRange: effectiveParsed.timeRange } : {})
         })
+  const keywordLeader = detectSaneKeywordLeader(
+    withConditionBoosts.map(m => ({ id: m.item.id, score: m.score }))
+  )
   return {
     result: injectTopic(
       buildRecallResult(displayClue, withConditionBoosts, {
@@ -424,7 +438,8 @@ async function finalizeKeywordResult(
       effectiveParsed
     ),
     effectiveParsed,
-    timeSoftReopen
+    timeSoftReopen,
+    keywordLeader
   }
 }
 
@@ -956,6 +971,7 @@ export async function fuseHybridMatches(input: {
   result: RecallResult
   effectiveParsed: ParsedRecallClue
   timeSoftReopen: boolean
+  keywordLeader: SaneKeywordLeaderSignal
 } | null> {
   // 代际须在读 accessToken 之前捕获
   const hybridEmbedEpochAtStart = getSessionEpoch()
@@ -1159,7 +1175,10 @@ export async function fuseHybridMatches(input: {
         effectiveParsed
       ),
       effectiveParsed,
-      timeSoftReopen
+      timeSoftReopen,
+      keywordLeader: detectSaneKeywordLeader(
+        keywordScored.map(m => ({ id: m.item.id, score: m.score }))
+      )
     }
   }
 
@@ -1192,7 +1211,10 @@ export async function fuseHybridMatches(input: {
   return {
     result,
     effectiveParsed,
-    timeSoftReopen
+    timeSoftReopen,
+    keywordLeader: detectSaneKeywordLeader(
+      keywordScored.map(m => ({ id: m.item.id, score: m.score }))
+    )
   }
 }
 
@@ -1825,8 +1847,17 @@ export class HybridRecallBackend implements RecallBackend {
     let timeSoftReopen = false
     /** 纯约束浏览：豁免条件 LLM 裁决。 */
     let usedConstraintNeighborhood = false
-    /** 本轮已调用裁决席位 → 跳过 narrow_polish 抵消配额。 */
+    /** 本轮已调用裁决席位 / SANE → 跳过 narrow_polish 抵消配额。 */
     let skipNarrowPolishForQuota = false
+    /** 词面领先者信号（SANE abstain 门）；缺省未保护。 */
+    let keywordLeader: SaneKeywordLeaderSignal = {
+      leaderId: null,
+      leaderScore: 0,
+      margin: 0,
+      protected: false
+    }
+    /** SANE 是否将异步跑 A1（A0 先返回）。 */
+    let saneShouldRunAsync = false
 
     // 零锚点助手发令 / 无内容且无约束：诚实空，禁止 raw 整句或类型邻域冒充推荐
     if (shouldSkipRecallAsZeroAnchor(normalizedClue, merged)) {
@@ -1855,6 +1886,7 @@ export class HybridRecallBackend implements RecallBackend {
       result = finalized.result
       effectiveParsedForFraming = finalized.effectiveParsed
       timeSoftReopen = finalized.timeSoftReopen
+      keywordLeader = finalized.keywordLeader
     } else if (isOmniboxEntry) {
       // Omnibox 本机快跳（ADR-007 · ADR-021）：已知锚点 → 纯本地关键词（无 Hybrid / 无向量 / 无 Outcome）。
       // 不做查询侧静态缩写字典扩词（ADR-005）；缩写/口语残差 → Side Panel。
@@ -1872,6 +1904,7 @@ export class HybridRecallBackend implements RecallBackend {
       result = finalized.result
       effectiveParsedForFraming = finalized.effectiveParsed
       timeSoftReopen = finalized.timeSoftReopen
+      keywordLeader = finalized.keywordLeader
     } else {
       const hybrid =
         (await fuseHybridMatches({
@@ -1900,6 +1933,7 @@ export class HybridRecallBackend implements RecallBackend {
         result = hybrid.result
         effectiveParsedForFraming = hybrid.effectiveParsed
         timeSoftReopen = hybrid.timeSoftReopen
+        keywordLeader = hybrid.keywordLeader
       } else {
         const finalized = await finalizeKeywordResult(
           normalizedClue,
@@ -1918,52 +1952,71 @@ export class HybridRecallBackend implements RecallBackend {
         result = finalized.result
         effectiveParsedForFraming = finalized.effectiveParsed
         timeSoftReopen = finalized.timeSoftReopen
+        keywordLeader = finalized.keywordLeader
       }
     }
 
     const retrieveMs = Date.now() - retrieveStartedAt
     const postProcessStartedAt = Date.now()
 
-    // 条件 LLM 裁决：Hybrid/关键词汇合 + 硬佐证/类型硬门/折叠之后、outcome 定版呈现之前。
-    // 豁免：omnibox / 纯约束浏览 / 行为偏好（已早退）/ 零候选 / 离线。
-    // query 吃 merge.effectiveRaw（细化轮合并线索），不吃当轮裸句。
+    // SANE synopsis 融合：弱/空/protected 全触发；A0 先返回、A1 异步补位。
+    // 与条件裁决互斥（每 query 至多 1 次选序 LLM）；危机/身份/非检索由 shouldTriggerSane 排除。
     if (!isOmniboxEntry) {
       if (!shouldOmitClueLlmCompleterWhenBrowserOffline(readBrowserOnline())) {
         await ensureClueLlmCompleterReady()
       }
-      const adjudicateComplete = shouldOmitClueLlmCompleterWhenBrowserOffline(readBrowserOnline())
+      const saneComplete = shouldOmitClueLlmCompleterWhenBrowserOffline(readBrowserOnline())
         ? null
         : getClueLlmCompleter()
-      const fitContext = effectiveParsedForFraming.fitContext ?? []
-      const adjudicated = await completeConditionalLlmAdjudicate({
-        result,
+      const sanePrepared = prepareSanePendingResult({
+        a0Result: result,
         query: merge.effectiveRaw,
-        complete: adjudicateComplete,
+        complete: saneComplete,
         online: readBrowserOnline(),
-        // fitContext 非空时解除约束邻域豁免（席位内再判）
-        skip: usedConstraintNeighborhood && fitContext.length === 0,
-        fitContext,
-        softAvoidContext: effectiveParsedForFraming.softAvoidContext ?? [],
-        objectTypes: effectiveParsedForFraming.objectTypes ?? [],
-        trace,
-        replyLanguage: stickyReply
+        skip: false,
+        keywordLeader,
+        trace
       })
-      result = adjudicated.result
-      // 契合/裁决触发轮：跳过 narrow_polish，抵消配额（单轮总调用不增）
-      if (adjudicated.meta.triggered && adjudicated.meta.called) {
+      result = sanePrepared.result
+      if (sanePrepared.shouldRun) {
+        saneShouldRunAsync = true
         skipNarrowPolishForQuota = true
-      }
-      if (adjudicated.meta.triggered) {
-        trace('info', 'LLM 裁决：汇合点完成', {
-          called: adjudicated.meta.called,
-          fitMode: adjudicated.meta.fitMode,
-          rerankStatus: adjudicated.meta.rerankStatus,
-          triggerReason: adjudicated.meta.triggerReason,
-          top1LexicalHits: adjudicated.meta.top1LexicalHits,
-          latencyMs: adjudicated.meta.latencyMs,
-          outcome: result.outcome,
-          emptyKind: result.emptyKind ?? null
+        trace('info', 'SANE：A0 先交付，A1 异步补位', {
+          keywordLeaderProtected: keywordLeader.protected,
+          rankedCount: result.totalRankedCount
         })
+      } else {
+        // 未触发 SANE → 保留既有条件裁决（fitContext / 弱档）
+        const adjudicateComplete = saneComplete
+        const fitContext = effectiveParsedForFraming.fitContext ?? []
+        const adjudicated = await completeConditionalLlmAdjudicate({
+          result,
+          query: merge.effectiveRaw,
+          complete: adjudicateComplete,
+          online: readBrowserOnline(),
+          skip: usedConstraintNeighborhood && fitContext.length === 0,
+          fitContext,
+          softAvoidContext: effectiveParsedForFraming.softAvoidContext ?? [],
+          objectTypes: effectiveParsedForFraming.objectTypes ?? [],
+          trace,
+          replyLanguage: stickyReply
+        })
+        result = adjudicated.result
+        if (adjudicated.meta.triggered && adjudicated.meta.called) {
+          skipNarrowPolishForQuota = true
+        }
+        if (adjudicated.meta.triggered) {
+          trace('info', 'LLM 裁决：汇合点完成', {
+            called: adjudicated.meta.called,
+            fitMode: adjudicated.meta.fitMode,
+            rerankStatus: adjudicated.meta.rerankStatus,
+            triggerReason: adjudicated.meta.triggerReason,
+            top1LexicalHits: adjudicated.meta.top1LexicalHits,
+            latencyMs: adjudicated.meta.latencyMs,
+            outcome: result.outcome,
+            emptyKind: result.emptyKind ?? null
+          })
+        }
       }
     }
 
@@ -2021,10 +2074,12 @@ export class HybridRecallBackend implements RecallBackend {
 
     // narrow 与 framing LLM 输入互不依赖（narrow 看芯片/邻域宽；framing 看 facts）→ 并行
     // 已知权衡：并行可能同轮双计 hosted LLM 配额（竞态）；不改计数实现，记为已知取舍。
+    // SANE pending：只用规则 framing，尽快返回 A0（A1 异步补位；不叠 framing LLM）。
     const withFramingRules = attachRecallFraming(enriched, replyTranslate)
     if (skipNarrowPolishForQuota) {
-      trace('info', 'Narrow 举例：本轮已用裁决席位，跳过 LLM 润色以抵消配额', {
-        rerankStatus: enriched.rerankStatus ?? null
+      trace('info', 'Narrow 举例：本轮已用选序席位，跳过 LLM 润色以抵消配额', {
+        rerankStatus: enriched.rerankStatus ?? null,
+        sanePending: saneShouldRunAsync
       })
     }
     // 触发轮不传 complete → 只用确定性举例，不烧 narrow_polish 配额
@@ -2034,17 +2089,18 @@ export class HybridRecallBackend implements RecallBackend {
       trace,
       ...(!skipNarrowPolishForQuota && complete ? { complete } : {})
     })
-    const framingLlmPromise = complete
-      ? attachRecallFramingLlmPolish(withFramingRules, {
-          complete,
-          ...(completeDetailed ? { completeDetailed } : {}),
-          clue: normalizedClue,
-          parsed: effectiveParsedForFraming,
-          trace,
-          replyLanguage: stickyReply,
-          translate: replyTranslate
-        })
-      : Promise.resolve(withFramingRules)
+    const framingLlmPromise =
+      saneShouldRunAsync || !complete
+        ? Promise.resolve(withFramingRules)
+        : attachRecallFramingLlmPolish(withFramingRules, {
+            complete,
+            ...(completeDetailed ? { completeDetailed } : {}),
+            clue: normalizedClue,
+            parsed: effectiveParsedForFraming,
+            trace,
+            replyLanguage: stickyReply,
+            translate: replyTranslate
+          })
     const [withNarrowExamples, withFramingLlm] = await Promise.all([
       narrowPromise,
       framingLlmPromise
@@ -2074,6 +2130,39 @@ export class HybridRecallBackend implements RecallBackend {
       ...(timeSoftReopen ? { timeSoftReopen: true } : {})
     }
 
+    const finalResult = withReplyLang({
+      ...withFollowUp,
+      pipelineTiming,
+      ...pickUnderstandAttributionFields(understood),
+      visibleProgressStages: [...visibleProgressStages]
+    })
+
+    // A0 已定版：异步跑 A1；超时/失败静默回落（回调仍推送 fallback 元数据，UI 可不改卡）。
+    if (saneShouldRunAsync) {
+      const saneComplete = shouldOmitClueLlmCompleterWhenBrowserOffline(readBrowserOnline())
+        ? null
+        : getClueLlmCompleter()
+      const onUpdate = options?.onSaneFusionUpdate
+      void runSaneFusionFill({
+        a0Result: finalResult,
+        query: merge.effectiveRaw,
+        complete: saneComplete,
+        online: readBrowserOnline(),
+        skip: false,
+        keywordLeader,
+        trace
+      })
+        .then(({ result: filled }) => {
+          const patched = withReplyLang(attachRecallFraming(filled, replyTranslate))
+          onUpdate?.({ result: patched })
+        })
+        .catch(error => {
+          trace('warn', 'SANE：异步补位异常（已忽略）', {
+            error: error instanceof Error ? error.message : String(error)
+          })
+        })
+    }
+
     trace('info', 'Hybrid Recall：流水线结束', {
       durationMs: pipelineTiming.totalMs,
       understandMs: pipelineTiming.understandMs,
@@ -2084,20 +2173,16 @@ export class HybridRecallBackend implements RecallBackend {
       usedHybrid,
       understandSource: understood.source,
       understandMode: understood.mode,
-      outcome: withFollowUp.outcome,
-      emptyKind: withFollowUp.emptyKind ?? null,
-      relatedGuessId: withFollowUp.relatedGuess?.item.id ?? null,
-      followUpSource: withFollowUp.assistantFollowUp?.source ?? 'rules',
-      topPickId: withFollowUp.topPick?.item.id ?? null,
-      narrowExampleCount: withFollowUp.composerNarrowExamples?.length ?? 0,
-      framingSource: withFollowUp.recallFraming?.source ?? null
+      outcome: finalResult.outcome,
+      emptyKind: finalResult.emptyKind ?? null,
+      relatedGuessId: finalResult.relatedGuess?.item.id ?? null,
+      followUpSource: finalResult.assistantFollowUp?.source ?? 'rules',
+      topPickId: finalResult.topPick?.item.id ?? null,
+      narrowExampleCount: finalResult.composerNarrowExamples?.length ?? 0,
+      framingSource: finalResult.recallFraming?.source ?? null,
+      sanePending: saneShouldRunAsync
     })
 
-    return withReplyLang({
-      ...withFollowUp,
-      pipelineTiming,
-      ...pickUnderstandAttributionFields(understood),
-      visibleProgressStages: [...visibleProgressStages]
-    })
+    return finalResult
   }
 }

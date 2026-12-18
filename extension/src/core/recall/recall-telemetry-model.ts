@@ -124,6 +124,18 @@ export type RecallTelemetryEvent =
       /** 普通划词 / 框选确认层 */
       source: 'selection' | 'region_confirm'
     })
+  | (TelemetryBase & {
+      type: 'sane_fusion'
+      /** 是否触发 A1 */
+      triggered: boolean
+      status: 'pending' | 'applied' | 'skipped' | 'fallback'
+      mode: 'fuse' | 'abstain_empty' | 'abstain_keep_top1' | 'a0_only' | null
+      abstain: boolean
+      keywordLeaderProtected: boolean
+      latencyMs: number | null
+      latencyBucket: 'b0_299' | 'b300_599' | 'b600_999' | 'b1000_1499' | 'b1500_plus' | null
+      fallbackReason: string | null
+    })
 
 /** `evidence_visible.anchor` 上限（埋点预览，非 UI 展示宽度）。 */
 export const RECALL_TELEMETRY_EVIDENCE_ANCHOR_MAX_CHARS = 200

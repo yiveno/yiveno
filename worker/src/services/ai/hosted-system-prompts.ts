@@ -110,6 +110,15 @@ const LLM_FIT_RERANK: SystemFingerprint = {
   ]
 }
 
+/** 与扩展 build-sane-synopsis.ts system 首段 / 锚行逐字一致。 */
+const SANE_SYNOPSIS: SystemFingerprint = {
+  prefix: 'You are a retrieval reranker for a personal saved-items vault.',
+  anchors: [
+    'Output STRICT JSON only with this schema:',
+    '- Do not invent numbers. Do not include scores or explanations.'
+  ]
+}
+
 function matchesFingerprint(system: string, fp: SystemFingerprint): boolean {
   if (!system.startsWith(fp.prefix)) {
     return false
@@ -160,6 +169,8 @@ export function validateHostedSystemPrompt(
       return matchesFingerprint(text, PORTRAIT_CLUSTER)
     case 'llm_adjudicate':
       return matchesFingerprint(text, LLM_ADJUDICATE) || matchesFingerprint(text, LLM_FIT_RERANK)
+    case 'sane_synopsis':
+      return matchesFingerprint(text, SANE_SYNOPSIS)
   }
 }
 
@@ -172,5 +183,6 @@ export const HOSTED_SYSTEM_PROMPT_PREFIXES = {
   narrow_polish: NARROW_POLISH.prefix,
   portrait_narrative: PORTRAIT_NARRATIVE.prefix,
   portrait_cluster: PORTRAIT_CLUSTER.prefix,
-  llm_adjudicate: LLM_ADJUDICATE.prefix
+  llm_adjudicate: LLM_ADJUDICATE.prefix,
+  sane_synopsis: SANE_SYNOPSIS.prefix
 } as const

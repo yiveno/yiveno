@@ -18,6 +18,7 @@ import {
   RECALL_TTE_TASK_TIMEOUT_MS,
   truncateRecallTelemetryAnchor
 } from '@/core/recall/recall-telemetry-model'
+import type { SaneFusionTelemetryPayload } from '@/core/recall/sane/sane-types'
 
 interface ActiveRecallTelemetryTask {
   taskId: string
@@ -279,6 +280,27 @@ export function createRecallTelemetryRecorder() {
     })
   }
 
+  /** SANE 融合观测（触发/abstain/回落/延迟分桶；不记 clue）。 */
+  function recordSaneFusion(input: SaneFusionTelemetryPayload): void {
+    if (!active) {
+      return
+    }
+    emit({
+      type: 'sane_fusion',
+      taskId: active.taskId,
+      traceId: active.traceId,
+      triggered: input.triggered,
+      status: input.status,
+      mode: input.mode,
+      abstain: input.abstain,
+      keywordLeaderProtected: input.keywordLeaderProtected,
+      latencyMs: input.latencyMs,
+      latencyBucket: input.latencyBucket,
+      fallbackReason: input.fallbackReason,
+      at: nowIso()
+    })
+  }
+
   function getActiveTaskId(): string | null {
     return active?.taskId ?? null
   }
@@ -291,6 +313,7 @@ export function createRecallTelemetryRecorder() {
     recordSourceOpened,
     recordUserConfirmed,
     recordWaitAbandoned,
+    recordSaneFusion,
     clearActiveTask,
     getActiveTaskId
   }

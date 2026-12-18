@@ -43,7 +43,14 @@ import {
   resolveRecallFailedResponseCopy,
   resolveRecallThrownCopy
 } from '@/pages/sidepanel/resolve-recall-failed-copy'
-import { parseRecallVisibleProgressMessage } from '@/core/messaging/ui-messages'
+import {
+  parseRecallSaneFusionUpdateMessage,
+  parseRecallVisibleProgressMessage
+} from '@/core/messaging/ui-messages'
+import {
+  applySaneFusionTurnUpdate,
+  resolveSanePendingPlaceholders
+} from '@/pages/sidepanel/apply-sane-fusion-turn-update'
 import { tRecallError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
 import { buildPortraitSummaryViewModel } from '@/core/portrait/render-portrait-summary'
@@ -1467,6 +1474,15 @@ async function runRecall(
           ...(response.result.behaviorPreference && !response.result.behaviorPreference.exhausted
             ? { behaviorTryAnotherHint: t('behavior_pref_try_another_hint') }
             : {}),
+          ...(() => {
+            const saneSlots = resolveSanePendingPlaceholders(response.result)
+            return saneSlots.pending
+              ? {
+                  saneFusionPending: true,
+                  sanePlaceholderCount: saneSlots.placeholderCount
+                }
+              : {}
+          })(),
           allowDismiss: rankedCards.length > 0 && !response.result.behaviorPreference
         })
       )
@@ -1509,6 +1525,15 @@ async function runRecall(
           ...(response.result.composerNarrowExamples?.length
             ? { composerNarrowExamples: response.result.composerNarrowExamples }
             : {}),
+          ...(() => {
+            const saneSlots = resolveSanePendingPlaceholders(response.result)
+            return saneSlots.pending
+              ? {
+                  saneFusionPending: true,
+                  sanePlaceholderCount: saneSlots.placeholderCount
+                }
+              : {}
+          })(),
           allowDismiss: candidateCards.length > 0
         })
       )
@@ -1678,6 +1703,20 @@ async function runRecall(
       ...(response.result.pipelineTiming ? { pipelineTiming: response.result.pipelineTiming } : {}),
       waitProgress: completedWaitProgress
     })
+    // SANE：A0 交付时记一次（pending/skipped/fallback）；A1 完成再记 applied
+    if (response.result.saneFusion) {
+      const saneMeta = response.result.saneFusion
+      recallTelemetry.recordSaneFusion({
+        triggered: saneMeta.status === 'pending' || saneMeta.status === 'applied',
+        status: saneMeta.status,
+        mode: saneMeta.mode ?? null,
+        abstain: false,
+        keywordLeaderProtected: Boolean(saneMeta.keywordLeaderProtected),
+        latencyMs: saneMeta.latencyMs ?? null,
+        latencyBucket: saneMeta.latencyBucket ?? null,
+        fallbackReason: saneMeta.fallbackReason ?? null
+      })
+    }
 
     // Dreaming Phase 4：命题命中遥测（只记渲染到的卡；rank 按渲染顺序，topPick 为 0）。
     // noteId 即命题行 id，不含命题文本。现有 Recall 指标的触发条件不变。
@@ -2014,6 +2053,56 @@ function handleRecallVisibleProgressPush(message: unknown): void {
   enqueueRecallVisibleProgressStage(parsed.payload.stage)
 }
 
+/** SANE A1 异步补位：按 progressRequestId 过滤后改写最近 pending 助手轮。 */
+function handleRecallSaneFusionUpdatePush(message: unknown): void {
+  const parsed = parseRecallSaneFusionUpdateMessage(message)
+  if (!parsed) {
+    return
+  }
+  if (parsed.payload.progressRequestId !== recallProgressRequestId.value) {
+    return
+  }
+  const result = parsed.payload.result
+  const meta = result.saneFusion
+  if (meta) {
+    recallTelemetry.recordSaneFusion({
+      triggered: meta.status !== 'skipped',
+      status: meta.status,
+      mode: meta.mode ?? null,
+      abstain: meta.mode === 'abstain_empty' || meta.mode === 'abstain_keep_top1',
+      keywordLeaderProtected: Boolean(meta.keywordLeaderProtected),
+      latencyMs: meta.latencyMs ?? null,
+      latencyBucket: meta.latencyBucket ?? null,
+      fallbackReason: meta.fallbackReason ?? null
+    })
+  }
+  // fallback 且邻域未变：只清 pending 占位
+  const turns = conversationTurns.value
+  let patched = false
+  for (let i = turns.length - 1; i >= 0; i -= 1) {
+    const turn = turns[i]
+    if (!turn || turn.role !== 'assistant' || !turn.saneFusionPending) {
+      continue
+    }
+    if (meta?.status === 'fallback') {
+      turns[i] = {
+        ...turn,
+        saneFusionPending: false,
+        sanePlaceholderCount: 0
+      }
+    } else {
+      turns[i] = applySaneFusionTurnUpdate(turn, result, (match, rank) =>
+        toMatchCard(match, result.effectiveClue ?? result.clue, { rank })
+      )
+    }
+    patched = true
+    break
+  }
+  if (patched) {
+    conversationTurns.value = [...turns]
+  }
+}
+
 /** Gate 放行（跳过 / 自然完成）后把焦点交回 composer */
 watch(showColdStartGate, (blocked, wasBlocked) => {
   if (wasBlocked && !blocked) {
@@ -2025,6 +2114,7 @@ watch(showColdStartGate, (blocked, wasBlocked) => {
 
 onMounted(() => {
   chrome.runtime.onMessage.addListener(handleRecallVisibleProgressPush)
+  chrome.runtime.onMessage.addListener(handleRecallSaneFusionUpdatePush)
   chrome.storage.onChanged.addListener(handleSidePanelStorageChanged)
   isBrowserOnline.value = readBrowserOnline()
   stopBrowserOnline = subscribeBrowserOnline(online => {
@@ -2109,6 +2199,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   chrome.runtime.onMessage.removeListener(handleRecallVisibleProgressPush)
+  chrome.runtime.onMessage.removeListener(handleRecallSaneFusionUpdatePush)
   chrome.storage.onChanged.removeListener(handleSidePanelStorageChanged)
   clearCaptchaRetryTimer()
   clearRecallVisibleProgressUi()

@@ -23,13 +23,14 @@ const FINGERPRINT_HOSTED_TASK_KINDS = [
   'narrow_polish',
   'portrait_narrative',
   'portrait_cluster',
-  'llm_adjudicate'
+  'llm_adjudicate',
+  'sane_synopsis'
 ] as const
 
 describe('AI_CHAT_TASK_REGISTRY 内部一致性', () => {
-  test('kind 全集 11 个且无重复', () => {
-    expect(AI_CHAT_TASK_REGISTRY).toHaveLength(11)
-    expect(new Set(AI_CHAT_TASK_KINDS).size).toBe(11)
+  test('kind 全集 12 个且无重复', () => {
+    expect(AI_CHAT_TASK_REGISTRY).toHaveLength(12)
+    expect(new Set(AI_CHAT_TASK_KINDS).size).toBe(12)
   })
 
   test('每 kind 有 maxTokens', () => {
@@ -61,6 +62,7 @@ describe('parseAiChatTaskKind', () => {
     expect(parseAiChatTaskKind('portrait_narrative')).toBe('portrait_narrative')
     expect(parseAiChatTaskKind('portrait_cluster')).toBe('portrait_cluster')
     expect(parseAiChatTaskKind('llm_adjudicate')).toBe('llm_adjudicate')
+    expect(parseAiChatTaskKind('sane_synopsis')).toBe('sane_synopsis')
     expect(parseAiChatTaskKind('dreaming')).toBe('dreaming')
     expect(parseAiChatTaskKind('extract')).toBe('extract')
   })

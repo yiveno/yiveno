@@ -51,6 +51,7 @@ export const AI_CHAT_TASK_REGISTRY = [
   { kind: 'portrait_narrative', route: 'hosted', maxTokens: 256, tier: 'nlg' }, // 画像摘要自然语言组装
   { kind: 'portrait_cluster', route: 'hosted', maxTokens: 512, tier: 'nlg' }, // 待确认项语义聚类
   { kind: 'llm_adjudicate', route: 'hosted', maxTokens: 1600, tier: 'nlu' }, // 条件裁决 / 契合重排（Top5 或 fit Top12）
+  { kind: 'sane_synopsis', route: 'hosted', maxTokens: 512, tier: 'nlu' }, // SANE synopsis 先选（A1 融合）
   { kind: 'enrichment', route: 'dedicated', maxTokens: 400, tier: 'enrichment' }, // Capture enrichment
   { kind: 'gs_samples', route: 'dedicated', maxTokens: 700, tier: 'gs_samples' }, // Getting Started 示意 clue
   { kind: 'dreaming', route: 'dedicated', maxTokens: 3000, tier: 'dreaming' }, // 夜间命题编译

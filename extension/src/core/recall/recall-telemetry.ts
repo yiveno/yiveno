@@ -193,6 +193,32 @@ export const RecallTelemetryEventSchema = z.discriminatedUnion('type', [
       'selection', // 普通划词工具条
       'region_confirm' // 框选确认层
     ])
+  }),
+  telemetryBaseSchema.extend({
+    type: z.literal('sane_fusion'),
+    /** 是否触发 A1（不记 clue 原文） */
+    triggered: z.boolean(),
+    status: z.enum([
+      'pending', // A0 已交付
+      'applied', // 已并入 / abstain 门生效
+      'skipped', // 未触发
+      'fallback' // 超时/失败回落
+    ]),
+    mode: z
+      .enum([
+        'fuse', // S4 融合
+        'abstain_empty', // 诚实空
+        'abstain_keep_top1', // 仅 top1
+        'a0_only' // 未并入 A1
+      ])
+      .nullable(),
+    abstain: z.boolean(),
+    keywordLeaderProtected: z.boolean(),
+    latencyMs: z.number().int().nonnegative().nullable(),
+    latencyBucket: z
+      .enum(['b0_299', 'b300_599', 'b600_999', 'b1000_1499', 'b1500_plus'])
+      .nullable(),
+    fallbackReason: z.string().max(120).nullable()
   })
 ])
 

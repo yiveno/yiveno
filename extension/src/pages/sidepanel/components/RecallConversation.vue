@@ -966,6 +966,14 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                     @toggle-expand="() => handleToggleExpand(item.id)"
                   />
                 </li>
+                <!-- SANE：A1 pending 时固定几何占位（与真实卡同槽高；仅数据位可变） -->
+                <li
+                  v-for="slotIndex in turn.sanePlaceholderCount ?? 0"
+                  :key="`sane-ph-${turn.id}-${slotIndex}`"
+                  class="assistant-turn-candidate-slot--placeholder"
+                  aria-hidden="true"
+                  data-testid="sane-result-slot-placeholder"
+                />
               </ol>
               <div
                 v-if="canShowMore(turn) || visibleCapNoteLabel(turn)"
@@ -1993,6 +2001,14 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* SANE 缺省占位：与紧凑结果卡同槽高，保证 A0/A1 几何固定 */
+.assistant-turn-candidate-slot--placeholder {
+  min-height: 4.5rem;
+  border-radius: var(--radius-md, 8px);
+  background: color-mix(in srgb, var(--on-surface-muted) 18%, transparent);
+  opacity: 0.45;
 }
 
 /* 邻域入场：仅 opacity stagger；禁止几何变换（设计标准 §5.3–5.4） */

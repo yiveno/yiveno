@@ -87,6 +87,12 @@ export type AssistantTurn = {
    * 画像可查性摘要视图（已翻译分组/措辞；批准/忽略交互）。
    */
   portraitSummaryView?: PortraitSummaryViewModel
+  /**
+   * SANE A1 异步补位中：首屏固定槽几何，缺卡位用 placeholder 占位。
+   */
+  saneFusionPending?: boolean
+  /** 固定几何占位槽数（与真实卡合计 = 首屏 PAGE_SIZE）。 */
+  sanePlaceholderCount?: number
   allowDismiss: boolean
 }
 

@@ -36,6 +36,20 @@ export type RecallVisibleProgressMessage = {
   }
 }
 
+/**
+ * SW 通知：SANE A1 异步补位完成（A0 已先经 RECALL_WITH_CLUE 返回）。
+ * Side Panel 按 progressRequestId 过滤；超时回落可不改卡。
+ */
+export type RecallSaneFusionUpdateMessage = {
+  scope: UiMessageScope
+  type: 'RECALL_SANE_FUSION_UPDATE' // SANE 融合补位
+  payload: {
+    progressRequestId: string
+    /** 融合后的完整结果（含 saneFusion 元数据） */
+    result: import('@/core/recall/recall-result').RecallResult
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -83,6 +97,51 @@ export function parseRecallVisibleProgressMessage(
     payload: {
       progressRequestId,
       stage: stage as RecallVisibleProgressStage
+    }
+  }
+}
+
+/**
+ * 解析 SANE 融合补位推送；非法则返回 null。
+ * result 形状由 SW 保证；此处只校验外壳与 outcome 闭集。
+ */
+export function parseRecallSaneFusionUpdateMessage(
+  value: unknown
+): RecallSaneFusionUpdateMessage | null {
+  if (!isRecord(value) || value.scope !== UI_MESSAGE_SCOPE) {
+    return null
+  }
+  if (value.type !== 'RECALL_SANE_FUSION_UPDATE' || !isRecord(value.payload)) {
+    return null
+  }
+  const progressRequestId = value.payload.progressRequestId
+  const result = value.payload.result
+  if (
+    typeof progressRequestId !== 'string' ||
+    progressRequestId.length < 1 ||
+    progressRequestId.length > 128
+  ) {
+    return null
+  }
+  if (!isRecord(result) || typeof result.outcome !== 'string') {
+    return null
+  }
+  if (
+    result.outcome !== 'top_pick' &&
+    result.outcome !== 'need_a_clue' &&
+    result.outcome !== 'no_match'
+  ) {
+    return null
+  }
+  if (!Array.isArray(result.alsoPossible)) {
+    return null
+  }
+  return {
+    scope: UI_MESSAGE_SCOPE,
+    type: 'RECALL_SANE_FUSION_UPDATE',
+    payload: {
+      progressRequestId,
+      result: result as unknown as RecallSaneFusionUpdateMessage['payload']['result']
     }
   }
 }

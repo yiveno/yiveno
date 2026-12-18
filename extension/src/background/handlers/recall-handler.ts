@@ -18,6 +18,7 @@ import {
 import { extractDomainFromUrl } from '@/core/memory/payload'
 import { normalizePageContextDomain, urlForPageContext } from '@/core/recall/page-context-mode'
 import { notifyRecallVisibleProgress } from '@/infrastructure/messaging/notify-recall-visible-progress'
+import { notifyRecallSaneFusionUpdate } from '@/infrastructure/messaging/notify-recall-sane-fusion-update'
 import { logger } from '@/infrastructure/logging/logger'
 
 /**
@@ -144,9 +145,20 @@ export async function handleRecallWithClue(payload: unknown): Promise<RecallBack
               if (getActiveRecall(source) === input.recallId) {
                 notifyRecallVisibleProgress({ progressRequestId, stage })
               }
+            },
+            onSaneFusionUpdate: fusionUpdate => {
+              if (getActiveRecall(source) !== input.recallId) {
+                return
+              }
+              notifyRecallSaneFusionUpdate({
+                progressRequestId,
+                result: fusionUpdate.result
+              })
             }
           }
-        : {})
+        : {
+            // 无 progressRequestId 时仍可跑 SANE，但无法推 UI 补位（Omnibox 等不注入）
+          })
     })
     logger.info('Recall', 'RECALL_WITH_CLUE 完成', {
       source,

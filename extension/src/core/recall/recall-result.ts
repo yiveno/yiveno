@@ -20,6 +20,7 @@ import type {
 } from '@/core/recall/understand/understand-recall-clue'
 import type { RecallVisibleProgressStage } from '@/core/recall/visible-progress'
 import type { RecallRerankStatus } from '@/core/recall/adjudicate/llm-adjudicate-types'
+import type { SaneFusionMeta } from '@/core/recall/sane/sane-types'
 
 /**
  * 命题出处（随 RecallMatch 走；设计稿 §1.1 + 本批扩展）。
@@ -253,6 +254,11 @@ export interface RecallResult {
    * bilingual 危机卡不钉；UI 写入 activeReplyLanguage。
    */
   replyLanguageSticky?: 'en' | 'zh'
+  /**
+   * SANE synopsis 融合元数据（A0 先渲染 / A1 异步补位）。
+   * 缺省 = 未走 SANE 路径。
+   */
+  saneFusion?: SaneFusionMeta
 }
 
 /** UI 展示用的 MemoryItem 摘要（可见面；非存储契约）。 */

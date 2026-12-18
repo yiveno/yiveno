@@ -20,6 +20,7 @@ import {
   buildLlmAdjudicateSystemPrompt,
   buildLlmFitRerankSystemPrompt
 } from '@/core/recall/adjudicate/build-llm-adjudicate-prompt'
+import { buildSaneSynopsisMessages } from '@/core/recall/sane/build-sane-synopsis'
 
 /** extension/src/core/recall/understand → 仓库根 → worker 指纹表。 */
 const WORKER_FINGERPRINT_PATH = resolve(
@@ -142,7 +143,8 @@ describe('hosted-system-prompt 指纹跨包契约', () => {
       'PORTRAIT_NARRATIVE',
       'PORTRAIT_CLUSTER',
       'LLM_ADJUDICATE',
-      'LLM_FIT_RERANK'
+      'LLM_FIT_RERANK',
+      'SANE_SYNOPSIS'
     ] as const
     for (const name of required) {
       expect(byName.has(name), `缺指纹常量 ${name}`).toBe(true)
@@ -168,5 +170,19 @@ describe('hosted-system-prompt 指纹跨包契约', () => {
     assertFingerprint(buildPortraitClusterSystemPrompt(), byName.get('PORTRAIT_CLUSTER')!)
     assertFingerprint(buildLlmAdjudicateSystemPrompt(), byName.get('LLM_ADJUDICATE')!)
     assertFingerprint(buildLlmFitRerankSystemPrompt(), byName.get('LLM_FIT_RERANK')!)
+    assertFingerprint(
+      buildSaneSynopsisMessages('clue', [
+        {
+          id: '00000000-0000-4000-8000-000000000001',
+          type: 'bookmark',
+          domain: 'example.com',
+          date: '2026-01-01',
+          title: 'Example',
+          note: '',
+          excerpt: 'hello world'
+        }
+      ]).messages.find(m => m.role === 'system')?.content ?? '',
+      byName.get('SANE_SYNOPSIS')!
+    )
   })
 })

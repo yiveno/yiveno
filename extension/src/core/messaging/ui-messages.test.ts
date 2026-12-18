@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   isUiScopedMessage,
   parseChromeBookmarkTreeChangedMessage,
+  parseRecallSaneFusionUpdateMessage,
   parseRecallVisibleProgressMessage,
   UI_MESSAGE_SCOPE
 } from '@/core/messaging/ui-messages'
@@ -29,6 +30,34 @@ describe('ui-messages', () => {
       type: 'RECALL_VISIBLE_PROGRESS',
       payload: { progressRequestId: 'req-1', stage: 'narrowing' }
     })
+  })
+
+  it('解析 RECALL_SANE_FUSION_UPDATE', () => {
+    const result = {
+      outcome: 'top_pick',
+      topPick: null,
+      alsoPossible: [],
+      totalRankedCount: 0,
+      clue: 'x'
+    }
+    expect(
+      parseRecallSaneFusionUpdateMessage({
+        scope: UI_MESSAGE_SCOPE,
+        type: 'RECALL_SANE_FUSION_UPDATE',
+        payload: { progressRequestId: 'req-sane', result }
+      })
+    ).toEqual({
+      scope: 'ui',
+      type: 'RECALL_SANE_FUSION_UPDATE',
+      payload: { progressRequestId: 'req-sane', result }
+    })
+    expect(
+      parseRecallSaneFusionUpdateMessage({
+        scope: UI_MESSAGE_SCOPE,
+        type: 'RECALL_SANE_FUSION_UPDATE',
+        payload: { progressRequestId: 'req', result: { outcome: 'bogus', alsoPossible: [] } }
+      })
+    ).toBeNull()
   })
 
   it('拒绝 background scope 与未知 type', () => {

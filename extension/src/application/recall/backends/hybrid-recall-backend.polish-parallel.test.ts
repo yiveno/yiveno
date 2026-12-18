@@ -89,6 +89,29 @@ vi.mock('@/infrastructure/ai/embed-api-client', () => ({
   requestWorkerEmbeddings: vi.fn(async () => ({ model: '@cf/baai/bge-m3', dim: 4, embeddings: [] }))
 }))
 
+// 本测只验 narrow∥framing；SANE 触发会跳过 polish 配额抵消 → 强制不跑 SANE
+vi.mock('@/core/recall/sane/complete-sane-fusion', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/core/recall/sane/complete-sane-fusion')>()
+  return {
+    ...actual,
+    prepareSanePendingResult: vi.fn((input: { a0Result: unknown }) => ({
+      shouldRun: false,
+      result: input.a0Result,
+      meta: {
+        triggered: false,
+        called: false,
+        status: 'skipped',
+        mode: 'a0_only',
+        abstain: false,
+        keywordLeaderProtected: false,
+        latencyMs: null,
+        latencyBucket: null,
+        fallbackReason: 'test_force_skip_for_polish_parallel'
+      }
+    }))
+  }
+})
+
 import { HybridRecallBackend } from '@/application/recall/backends/hybrid-recall-backend'
 
 type StorageMap = Record<string, unknown>

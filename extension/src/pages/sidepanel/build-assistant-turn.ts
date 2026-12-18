@@ -37,6 +37,10 @@ export function createAssistantTurn(input: {
   behaviorTryAnotherHint?: string
   /** 画像可查性摘要视图 */
   portraitSummaryView?: PortraitSummaryViewModel
+  /** SANE A1 pending */
+  saneFusionPending?: boolean
+  /** SANE 固定几何占位槽数 */
+  sanePlaceholderCount?: number
   allowDismiss?: boolean
 }): ConversationTurn {
   return {
@@ -80,6 +84,12 @@ export function createAssistantTurn(input: {
     ...(input.portraitSummaryView === undefined
       ? {}
       : { portraitSummaryView: input.portraitSummaryView }),
+    ...(input.saneFusionPending === undefined
+      ? {}
+      : { saneFusionPending: input.saneFusionPending }),
+    ...(input.sanePlaceholderCount === undefined
+      ? {}
+      : { sanePlaceholderCount: input.sanePlaceholderCount }),
     allowDismiss: input.allowDismiss ?? false
   }
 }

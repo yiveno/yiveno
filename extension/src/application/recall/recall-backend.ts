@@ -16,6 +16,11 @@ import type { RecallVisibleProgressStage } from '@/core/recall/visible-progress'
  */
 export type RecallEntryPoint = 'sidepanel' | 'omnibox' | 'mcp'
 
+/** SANE A1 异步补位完成推送（A0 已先经 RECALL_WITH_CLUE 返回）。 */
+export type SaneFusionUpdatePayload = {
+  result: RecallResult
+}
+
 export type RecallWithClueOptions = {
   /** Side Panel 多轮上下文；Omnibox 不传。 */
   context?: RecallDialogContext
@@ -26,6 +31,11 @@ export type RecallWithClueOptions = {
    * 仅 Side Panel 路径注入；Omnibox 不推。
    */
   onVisibleProgress?: (stage: RecallVisibleProgressStage) => void
+  /**
+   * SANE 融合异步补位（A0 先返回后推送）。
+   * 超时/失败不调用或推送 status=fallback 的同结果。
+   */
+  onSaneFusionUpdate?: (payload: SaneFusionUpdatePayload) => void
 }
 
 export interface RecallBackend {
