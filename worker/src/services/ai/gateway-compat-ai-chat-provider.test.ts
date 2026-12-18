@@ -628,7 +628,7 @@ describe('gatewayCompatAiChatProvider · 结构化上游错误', () => {
         expect(e.vendorCode).toBe('404')
         expect(e.message).toContain('models/yiveno-nonexistent-model-batch1-probe is not found')
         expect(e.details).toEqual({ status: 'NOT_FOUND' })
-        expect(e.kind).toBe('unknown')
+        expect(e.kind).toBe('http_4xx')
       }
     } finally {
       globalThis.fetch = originalFetch

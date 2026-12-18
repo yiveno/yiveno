@@ -61,6 +61,14 @@ describe('classifyAiProviderError', () => {
     expect(classifyAiProviderError({ status: 500 })).toBe('upstream_5xx')
   })
 
+  test('其余 4xx → http_4xx（不吞既有 401/402/403/408/429）', () => {
+    expect(classifyAiProviderError({ status: 400, message: 'bad request' })).toBe('http_4xx')
+    expect(classifyAiProviderError({ status: 404, message: 'not found' })).toBe('http_4xx')
+    expect(classifyAiProviderError({ status: 422, message: 'unprocessable' })).toBe('http_4xx')
+    expect(classifyAiProviderError({ status: 401 })).toBe('auth_failed')
+    expect(classifyAiProviderError({ status: 429 })).toBe('rate_limit_minute')
+  })
+
   test('forcedKind 覆盖 status', () => {
     expect(classifyAiProviderError({ status: 429, forcedKind: 'empty_response' })).toBe(
       'empty_response'
@@ -73,6 +81,7 @@ describe('classifyAiProviderError', () => {
     )
     expect(classifyAiProviderError({ forcedKind: 'network' })).toBe('network')
     expect(classifyAiProviderError({ forcedKind: 'unknown' })).toBe('unknown')
+    expect(classifyAiProviderError({ status: 400, forcedKind: 'http_4xx' })).toBe('http_4xx')
   })
 })
 

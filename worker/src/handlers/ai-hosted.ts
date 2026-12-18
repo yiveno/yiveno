@@ -35,7 +35,13 @@ import {
   validateHostedSystemPrompt,
   type HostedCompleteTaskKind
 } from '../services/ai/hosted-system-prompts'
-import { info as logInfo, logError } from '../utils/logger'
+import { AiProviderError, type AiProviderErrorKind } from '../services/ai/ai-provider-error'
+import { error as logErrorLevel, info as logInfo } from '../utils/logger'
+
+/** hosted/complete catch：结构化失败 kind；非 AiProviderError → unknown。 */
+function resolveHostedCompleteFailureKind(err: unknown): AiProviderErrorKind {
+  return err instanceof AiProviderError ? err.kind : 'unknown'
+}
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string }
 
@@ -337,15 +343,19 @@ export async function handleHostedComplete(
       )
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
-      logError(err, {
+      const stack = err instanceof Error ? err.stack : undefined
+      // 与 hosted_complete_ok 对称：message=hosted_complete_failed，带 AiProviderError.kind；不记 clue/用户正文
+      logErrorLevel('hosted_complete_failed', {
         path: '/api/ai/hosted/complete',
         installId: trial.trialRecord.installId,
         isTrial: true,
         taskKind,
         model,
+        kind: resolveHostedCompleteFailureKind(err),
         latencyMs: Date.now() - startedAt,
         outcome: 'provider_error',
-        detail: message
+        detail: message,
+        ...(stack ? { stack } : {})
       })
       return errorJson({ error: 'hosted_complete_failed' }, 500, origin)
     }
@@ -434,14 +444,18 @@ export async function handleHostedComplete(
   } catch (err) {
     // provider 失败不扣（peek-then-commit）
     const message = err instanceof Error ? err.message : String(err)
-    logError(err, {
+    const stack = err instanceof Error ? err.stack : undefined
+    // 与 hosted_complete_ok 对称：message=hosted_complete_failed，带 AiProviderError.kind；不记 clue/用户正文
+    logErrorLevel('hosted_complete_failed', {
       path: '/api/ai/hosted/complete',
       userId,
       taskKind,
       model,
+      kind: resolveHostedCompleteFailureKind(err),
       latencyMs: Date.now() - startedAt,
       outcome: 'provider_error',
-      detail: message
+      detail: message,
+      ...(stack ? { stack } : {})
     })
     return errorJson({ error: 'hosted_complete_failed' }, 500, origin)
   }

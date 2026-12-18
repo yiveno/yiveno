@@ -671,6 +671,112 @@ describe('hosted ai routes', () => {
     }
   })
 
+  test('hosted_complete_failed 日志带 kind；响应 status/body 不变', async () => {
+    type Captured = { message: string; entry: Record<string, unknown> }
+    const cases: Array<{
+      label: string
+      expectedKind: string
+      fetchImpl: () => Promise<Response>
+    }> = [
+      {
+        label: 'network',
+        expectedKind: 'network',
+        fetchImpl: async () => {
+          throw new Error('provider down')
+        }
+      },
+      {
+        label: 'timeout',
+        expectedKind: 'timeout',
+        fetchImpl: async () => {
+          const err = new Error('The operation was aborted')
+          err.name = 'AbortError'
+          throw err
+        }
+      },
+      {
+        label: 'upstream_5xx',
+        expectedKind: 'upstream_5xx',
+        fetchImpl: async () =>
+          new Response(JSON.stringify({ error: { message: 'overloaded' } }), {
+            status: 503,
+            headers: { 'content-type': 'application/json' }
+          })
+      },
+      {
+        label: 'http_4xx',
+        expectedKind: 'http_4xx',
+        fetchImpl: async () =>
+          new Response(JSON.stringify({ error: { message: 'bad request' } }), {
+            status: 400,
+            headers: { 'content-type': 'application/json' }
+          })
+      },
+      {
+        label: 'invalid_response',
+        expectedKind: 'invalid_response',
+        fetchImpl: async () =>
+          new Response('not-json{{{', {
+            status: 200,
+            headers: { 'content-type': 'application/json' }
+          })
+      }
+    ]
+
+    for (const c of cases) {
+      const { handleHostedComplete } = await importHostedHandlersAsPro()
+      const prevTestLogs = process.env.WORKER_TEST_LOGS
+      process.env.WORKER_TEST_LOGS = '1'
+      const captured: Captured[] = []
+      const originalError = console.error
+      console.error = ((raw?: unknown) => {
+        if (typeof raw !== 'string') return
+        try {
+          const entry = JSON.parse(raw) as Record<string, unknown>
+          const message = typeof entry.message === 'string' ? entry.message : ''
+          captured.push({ message, entry })
+        } catch {
+          /* ignore */
+        }
+      }) as typeof console.error
+
+      const originalFetch = globalThis.fetch
+      globalThis.fetch = mock(c.fetchImpl) as unknown as typeof fetch
+      const clueProbe = 'SECRET_CLUE_SHOULD_NOT_APPEAR_IN_LOG'
+      try {
+        const response = await handleHostedComplete(
+          new Request('http://localhost/api/ai/hosted/complete', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ messages: validMessages('nlu', clueProbe) })
+          }),
+          createBaseEnv(),
+          TEST_USER_ID
+        )
+        expect(response.status).toBe(500)
+        const data = (await response.json()) as { error: string }
+        expect(data.error).toBe('hosted_complete_failed')
+        expect(Object.keys(data)).toEqual(['error'])
+
+        const failed = captured.find(row => row.message === 'hosted_complete_failed')
+        expect(failed).toBeDefined()
+        expect(failed!.entry.kind).toBe(c.expectedKind)
+        expect(failed!.entry.outcome).toBe('provider_error')
+        expect(typeof failed!.entry.latencyMs).toBe('number')
+        const blob = JSON.stringify(failed!.entry)
+        expect(blob).not.toContain(clueProbe)
+      } finally {
+        globalThis.fetch = originalFetch
+        console.error = originalError
+        if (prevTestLogs === undefined) {
+          delete process.env.WORKER_TEST_LOGS
+        } else {
+          process.env.WORKER_TEST_LOGS = prevTestLogs
+        }
+      }
+    }
+  })
+
   test('校验失败不扣配额（missing_messages）', async () => {
     const { handleHostedComplete } = await importHostedHandlersAsPro()
     const monthKey = `ai_usage:${TEST_USER_ID}:${new Date().toISOString().slice(0, 7)}`

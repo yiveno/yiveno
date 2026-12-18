@@ -11,10 +11,11 @@ export type AiProviderErrorKind =
   | 'quota_exhausted_daily' // 日额度耗尽（429 + 日配额语义）
   | 'payment_required' // 402 或余额不足
   | 'auth_failed' // 401 / 403
-  | 'upstream_5xx' // 上游 5xx
+  | 'http_4xx' // 其余上游 4xx（非 401/402/403/408/429）
+  | 'upstream_5xx' // 上游 5xx（观测口径 ≈ http_5xx）
   | 'timeout' // 408 / AbortError / 超时文案
   | 'network' // fetch 网络失败（非 Abort）
-  | 'invalid_response' // 2xx 但 JSON/结构不符
+  | 'invalid_response' // 2xx 但 JSON/结构不符（观测口径 ≈ parse）
   | 'empty_response' // 2xx 但无文本
   | 'misconfigured' // 缺 key / Gateway / 前缀非法 / 未知 provider
   | 'unknown' // 其余
@@ -127,6 +128,10 @@ export function classifyAiProviderError(input: ClassifyAiProviderErrorInput): Ai
   }
   if (status !== undefined && status >= 500 && status <= 599) {
     return 'upstream_5xx'
+  }
+  // 既有 401/402/403/408/429 已在上方返回；其余 4xx 单独成类便于 24h 计数
+  if (status !== undefined && status >= 400 && status <= 499) {
+    return 'http_4xx'
   }
   return 'unknown'
 }
