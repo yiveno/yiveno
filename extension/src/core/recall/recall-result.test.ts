@@ -25,8 +25,10 @@ describe('formatMatchedFields', () => {
     expect(formatMatchedFields([], testTranslateEn)).toBe('Related to your clue')
   })
 
-  it('有线索时委托 explainRecallMatch', () => {
-    expect(formatMatchedFields(['title'], testTranslateEn, 'retention')).toContain('Found')
+  it('有线索但无 item 时不编造字段命中引用', () => {
+    // formatMatchedFields 兼容路径常不传 item → 须降级无引用归因，禁止「Found “clue” in title」
+    expect(formatMatchedFields(['title'], testTranslateEn, 'retention')).toBe('Related via title')
+    expect(formatMatchedFields(['title'], testTranslateEn, 'retention')).not.toContain('Found')
   })
 })
 

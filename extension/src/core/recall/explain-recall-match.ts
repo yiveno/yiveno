@@ -177,7 +177,8 @@ export function truncateRecallExplainText(text: string, maxLength: number): stri
 
 /**
  * 在主因字段的可检索文本中，找线索里命中的 token（优先更长）。
- * 无 item 或找不到时回退到线索首个 token / 整句截断。
+ * 引用词必须真实出现在声称字段；无 item / 字段无命中 → null（由 explain 降级为无引用归因）。
+ * **禁止**回退线索整句或任意未校验 token（2026-12-18 造假归因修复）。
  */
 export function findMatchedClueToken(input: {
   clue: string
@@ -194,25 +195,28 @@ export function findMatchedClueToken(input: {
   // memory_note：token 取命题的 matchedTerms[0]。命题文本不在 collectFilterIndexFields 里，
   // 不加此分支会回退到线索首个 token，造成错误归因。无 matchedTerms 时返回 null（不编造）。
   if (input.primaryField === 'memory_note') {
-    return input.noteMatchedTerms?.[0] ?? null
+    const term = input.noteMatchedTerms?.[0]?.trim()
+    return term && term.length > 0 ? term : null
+  }
+
+  // 无条目无法做字段包含校验 → 禁止引用
+  if (!input.item) {
+    return null
   }
 
   const sortedTokens = [...tokens].sort((a, b) => b.length - a.length)
+  const fieldTexts = collectFilterIndexFields(input.item)
+    .filter(entry => entry.field === input.primaryField)
+    .map(entry => normalizeRecallText(entry.text))
+    .filter(text => text.length > 0)
 
-  if (input.item) {
-    const fieldTexts = collectFilterIndexFields(input.item)
-      .filter(entry => entry.field === input.primaryField)
-      .map(entry => normalizeRecallText(entry.text))
-      .filter(text => text.length > 0)
-
-    for (const token of sortedTokens) {
-      if (fieldTexts.some(text => text.includes(token))) {
-        return token
-      }
+  for (const token of sortedTokens) {
+    if (fieldTexts.some(text => text.includes(token))) {
+      return token
     }
   }
 
-  return sortedTokens[0] ?? null
+  return null
 }
 
 /** 生成命中解释。 */

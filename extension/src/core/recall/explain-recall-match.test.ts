@@ -246,4 +246,144 @@ describe('explain-recall-match', () => {
     expect(explanation.primary).toContain('product retention')
     expect(explanation.primary).not.toMatch(/…/)
   })
+
+  /**
+   * 诚实归因不变量：引用词须真实出现在声称字段；线索整句不得在未逐字命中时被引用。
+   * （2026-12-18 真机：「在标题中找到『讲机器学习的那门课』」造假）
+   */
+  describe('引用词须真实出现在声称字段', () => {
+    it('标题：命中词真实存在时引用该词（非整句）', () => {
+      // 对照属实样本：标题只有 design，不写 Material Design 3 整句
+      const item = createBookmarkMemoryItem({
+        ...baseContext,
+        payload: {
+          title: 'Using design tokens in apps',
+          url: 'https://m3.material.io/styles/color'
+        }
+      })
+      const explanation = explainRecallMatch(
+        { clue: 'Material Design 3', matchedFields: ['title'], item },
+        testTranslateEn
+      )
+      expect(explanation.primary).toBe('Found “design” in title')
+      expect(explanation.primary).not.toContain('Material Design 3')
+      expect(findMatchedClueToken({ clue: 'Material Design 3', primaryField: 'title', item })).toBe(
+        'design'
+      )
+    })
+
+    it('标题：线索整句不在标题时归因不得出现整句引用', () => {
+      const clue = '讲机器学习的那门课'
+      const item = createBookmarkMemoryItem({
+        ...baseContext,
+        payload: {
+          title: 'Supervised Machine Learning · Week 3',
+          url: 'https://example.com/ml-week3'
+        }
+      })
+      const explanation = explainRecallMatch(
+        { clue, matchedFields: ['title', 'embedding'], item },
+        testTranslateEn
+      )
+      expect(explanation.reasonLine).not.toContain(clue)
+      expect(explanation.primary).not.toMatch(/Found “.+” in title/)
+      expect(findMatchedClueToken({ clue, primaryField: 'title', item })).toBeNull()
+    })
+
+    it('无关卡：不得声称标题命中整句线索', () => {
+      const clue = '但愿人长久'
+      const item = createBookmarkMemoryItem({
+        ...baseContext,
+        payload: {
+          title: 'All-hands agenda · Q4 planning',
+          url: 'https://example.com/all-hands'
+        }
+      })
+      const explanation = explainRecallMatch(
+        { clue, matchedFields: ['title'], item },
+        testTranslateEn
+      )
+      expect(explanation.reasonLine).not.toContain(clue)
+      expect(explanation.primary).not.toMatch(/Found “/)
+    })
+
+    it('URL：命中词真实存在时引用该词', () => {
+      const item = createBookmarkMemoryItem({
+        ...baseContext,
+        payload: { title: 'Docs hub', url: 'https://docs.example.com/expense-policy' }
+      })
+      const explanation = explainRecallMatch(
+        { clue: 'expense-policy refund', matchedFields: ['url'], item },
+        testTranslateEn
+      )
+      expect(explanation.primary).toBe('Found “expense-policy” in url')
+      expect(explanation.primary).not.toContain('refund')
+    })
+
+    it('域名：命中词真实存在时引用该词', () => {
+      const item = createBookmarkMemoryItem({
+        ...baseContext,
+        payload: { title: 'Blog', url: 'https://retention.example.com/post' }
+      })
+      const explanation = explainRecallMatch(
+        { clue: 'retention analytics', matchedFields: ['domain'], item },
+        testTranslateEn
+      )
+      expect(explanation.primary).toBe('Found “retention” in domain')
+      expect(explanation.primary).not.toContain('analytics')
+    })
+
+    it('附注：命中词真实存在时引用该词', () => {
+      const item = createBookmarkMemoryItem({
+        ...baseContext,
+        payload: { title: 'HR portal', url: 'https://example.com/hr' },
+        clues: { note: 'company meal reimbursement checklist' }
+      })
+      const explanation = explainRecallMatch(
+        { clue: 'reimbursement meals', matchedFields: ['note'], item },
+        testTranslateEn
+      )
+      expect(explanation.primary).toBe('Found “reimbursement” in note')
+    })
+
+    it('摘录正文：命中词真实存在时引用该词；整句不在正文时不得引用整句', () => {
+      const item = createTextExcerptMemoryItem({
+        ...baseContext,
+        payload: {
+          selectedText: 'Pomodoro study blocks that actually stick with spaced review.',
+          sourceUrl: 'https://example.com/pomodoro',
+          pageTitle: 'Focus tips'
+        }
+      })
+      const hit = explainRecallMatch(
+        { clue: 'pomodoro blocks', matchedFields: ['textExcerpt'], item },
+        testTranslateEn
+      )
+      expect(hit.primary).toMatch(/Found “pomodoro/i)
+      expect(hit.primary).toContain('excerpt')
+
+      const chineseClue = '讲学习方法的视频'
+      const miss = explainRecallMatch(
+        { clue: chineseClue, matchedFields: ['textExcerpt'], item },
+        testTranslateEn
+      )
+      expect(miss.reasonLine).not.toContain(chineseClue)
+      expect(miss.primary).not.toMatch(/Found “.+” in excerpt/)
+    })
+
+    it('无 item 时不得用线索整句冒充实字段命中', () => {
+      expect(
+        findMatchedClueToken({
+          clue: '讲机器学习的那门课',
+          primaryField: 'title'
+        })
+      ).toBeNull()
+      const explanation = explainRecallMatch(
+        { clue: '讲机器学习的那门课', matchedFields: ['title'] },
+        testTranslateEn
+      )
+      expect(explanation.reasonLine).not.toContain('讲机器学习的那门课')
+      expect(explanation.primary).not.toMatch(/Found “/)
+    })
+  })
 })
