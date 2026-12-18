@@ -55,6 +55,14 @@ import { cleanupProbeVault } from '@/dev/probe/recall-probe-cleanup-service'
 import { purgeProbeNoiseFromVault } from '@/dev/probe/recall-probe-purge-service'
 import { seedRecallProbeCorpus } from '@/dev/probe/recall-probe-seed-service'
 import { importUserSimVisiblePackage } from '@/dev/probe/recall-probe-usersim-import-service'
+import {
+  handleDevProbeClearWriteToken,
+  handleDevProbeHasWriteToken,
+  handleDevProbeResetBaseline,
+  handleDevProbeSample,
+  handleDevProbeSetWriteToken,
+  handleDevProbeTriggerSynthetic
+} from '@/dev/metric-probe/handler'
 
 /** 处理全部 DEV_* 消息。 */
 export async function handleDebugBackgroundMessage(
@@ -395,6 +403,18 @@ export async function handleDebugBackgroundMessage(
         return failed
       }
     }
+    case 'DEV_PROBE_SAMPLE':
+      return handleDevProbeSample(message.payload)
+    case 'DEV_PROBE_SET_WRITE_TOKEN':
+      return handleDevProbeSetWriteToken(message.payload)
+    case 'DEV_PROBE_CLEAR_WRITE_TOKEN':
+      return handleDevProbeClearWriteToken()
+    case 'DEV_PROBE_HAS_WRITE_TOKEN':
+      return handleDevProbeHasWriteToken()
+    case 'DEV_PROBE_TRIGGER_SYNTHETIC':
+      return handleDevProbeTriggerSynthetic()
+    case 'DEV_PROBE_RESET_BASELINE':
+      return handleDevProbeResetBaseline()
     default: {
       return {
         ok: false,

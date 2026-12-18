@@ -1,17 +1,11 @@
 /**
  * DEV-only：扩展页挂 PerformanceObserver(layout-shift)。
+ * 原始样本 sendMessage → SW 共享聚合器（双 sink）；页侧不做第二层聚合。
  * 生产构建：`import.meta.env.DEV` 为 false → 引用方 DCE 剔除本模块。
  */
 
-import {
-  appendClsProbeEntry,
-  isSameClsProbeSourceGroup,
-  type ClsProbeEntryInput
-} from '@/dev/cls-probe/cls-probe-aggregate'
-import { formatClsProbeWarnLine } from '@/dev/cls-probe/cls-probe-format'
 import { resolveClsProbePageId } from '@/dev/cls-probe/cls-probe-page-id'
 import { describeClsSourceNode } from '@/dev/cls-probe/cls-probe-selector'
-import { readClsProbeState, writeClsProbeState } from '@/dev/cls-probe/cls-probe-store'
 import { logger } from '@/infrastructure/logging/logger'
 
 type LayoutShiftLike = PerformanceEntry & {
@@ -22,9 +16,7 @@ type LayoutShiftLike = PerformanceEntry & {
 
 let installed = false
 let observer: PerformanceObserver | null = null
-/** 串行写 storage，避免并发丢条目 */
-let writeChain: Promise<void> = Promise.resolve()
-/** 本页文档实例 id（累计 warn 按文档隔离） */
+/** 本页文档实例 id（累计按文档隔离） */
 let documentId = ''
 
 function createDocumentId(): string {
@@ -46,7 +38,7 @@ function resolvePageId(): string {
   }
 }
 
-function entryFromShift(shift: LayoutShiftLike, page: string, docId: string): ClsProbeEntryInput {
+function sendSample(shift: LayoutShiftLike, page: string, docId: string): void {
   const sources: string[] = []
   for (const src of shift.sources ?? []) {
     const sel = describeClsSourceNode(src.node)
@@ -54,7 +46,8 @@ function entryFromShift(shift: LayoutShiftLike, page: string, docId: string): Cl
       sources.push(sel)
     }
   }
-  return {
+  const payload: Record<string, unknown> = {
+    probeId: 'cls-probe',
     value: shift.value,
     startTime: shift.startTime,
     recordedAt: Date.now(),
@@ -63,53 +56,15 @@ function entryFromShift(shift: LayoutShiftLike, page: string, docId: string): Cl
     page,
     documentId: docId
   }
-}
-
-function enqueuePersist(entry: ClsProbeEntryInput): void {
-  writeChain = writeChain
-    .then(async () => {
-      const prev = await readClsProbeState()
-      const { state, warns, aggregated } = appendClsProbeEntry(prev, entry)
-      await writeClsProbeState(state)
-
-      const matched = state.entries.find(e => isSameClsProbeSourceGroup(e, entry))
-      const repeatCount = matched?.repeatCount
-      const maxValue = matched?.maxValue
-
-      logger.info('DevProbe', aggregated ? 'CLS layout-shift（同源聚合）' : 'CLS layout-shift', {
-        value: entry.value,
-        startTime: entry.startTime,
-        hadRecentInput: entry.hadRecentInput,
-        sources: entry.sources,
-        page: entry.page,
-        documentId: entry.documentId,
-        cumulativeScore: state.cumulativeScore,
-        aggregated,
-        ...(repeatCount != null ? { repeatCount } : {}),
-        ...(maxValue != null ? { maxValue } : {})
-      })
-
-      const formatInput = {
-        value: entry.value,
-        cumulative: state.cumulativeScore,
-        page: entry.page,
-        sources: entry.sources,
-        hadRecentInput: entry.hadRecentInput,
-        startTime: entry.startTime,
-        ...(repeatCount != null ? { repeatCount } : {}),
-        ...(maxValue != null ? { maxValue } : {})
-      }
-
-      if (warns.includes('single')) {
-        console.warn(formatClsProbeWarnLine('single', formatInput))
-      }
-      if (warns.includes('cumulative')) {
-        console.warn(formatClsProbeWarnLine('cumulative', formatInput))
-      }
+  try {
+    void chrome.runtime.sendMessage({
+      scope: 'background',
+      type: 'DEV_PROBE_SAMPLE',
+      payload
     })
-    .catch(error => {
-      logger.warn('DevProbe', 'CLS 探针落盘失败', { error })
-    })
+  } catch (error) {
+    logger.warn('DevProbe', 'CLS 样本送 SW 失败', { error })
+  }
 }
 
 /**
@@ -137,11 +92,11 @@ export function installClsProbe(): void {
         if (typeof shift.value !== 'number' || typeof shift.hadRecentInput !== 'boolean') {
           continue
         }
-        enqueuePersist(entryFromShift(shift, page, documentId))
+        sendSample(shift, page, documentId)
       }
     })
     observer.observe({ type: 'layout-shift', buffered: true })
-    logger.info('DevProbe', 'CLS 探针已挂载', { page, documentId })
+    logger.info('DevProbe', 'CLS 探针已挂载（共享聚合）', { page, documentId })
   } catch (error) {
     installed = false
     observer = null

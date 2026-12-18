@@ -2,6 +2,7 @@
  * Vite 配置主入口
  */
 
+import { execSync } from 'node:child_process'
 import { defineConfig } from 'vite'
 import { resolve } from 'path'
 import { PROJECT_ROOT, SRC_DIR, logBuildConfig } from './vite/constants'
@@ -9,9 +10,21 @@ import { createPlugins } from './vite/plugins'
 import { createBuildConfig } from './vite/build'
 import { createServerConfig } from './vite/server'
 
+function resolveProbeBuildId(): string {
+  try {
+    return execSync('git rev-parse --short HEAD', {
+      cwd: PROJECT_ROOT,
+      encoding: 'utf8'
+    }).trim()
+  } catch {
+    return 'dev-unknown'
+  }
+}
+
 export default defineConfig(({ mode }) => {
   logBuildConfig()
 
+  const probeBuildId = resolveProbeBuildId()
   const probeConsoleEntry = resolve(SRC_DIR, 'dev/probe-console/index.html')
   const pageEntries = [
     resolve(SRC_DIR, 'pages/sidepanel/index.html'),
@@ -33,6 +46,14 @@ export default defineConfig(({ mode }) => {
           '@/dev/probe/expose-recall-probe-seed-debug': resolve(
             SRC_DIR,
             'dev/probe/expose-recall-probe-seed-debug.prod-stub.ts'
+          ),
+          '@/dev/metric-probe/runtime': resolve(
+            SRC_DIR,
+            'dev/metric-probe/runtime.prod-stub.ts'
+          ),
+          '@/dev/metric-probe/handler': resolve(
+            SRC_DIR,
+            'dev/metric-probe/handler.prod-stub.ts'
           ),
           '@/infrastructure/debug/expose-clue-gateway-debug': resolve(
             SRC_DIR,
@@ -82,7 +103,8 @@ export default defineConfig(({ mode }) => {
 
     define: {
       __VUE_OPTIONS_API__: false,
-      __VUE_PROD_DEVTOOLS__: false
+      __VUE_PROD_DEVTOOLS__: false,
+      __YIVENO_PROBE_BUILD_ID__: JSON.stringify(probeBuildId)
     },
 
     worker: {

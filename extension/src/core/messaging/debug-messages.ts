@@ -699,6 +699,72 @@ export type DevProbeUsersimImportResponse =
       error?: string
     }
 
+/** DEV：原始探针样本 → SW 共享聚合器 */
+export type DevProbeSampleMessage = {
+  scope: BackgroundMessageScope
+  type: 'DEV_PROBE_SAMPLE'
+  payload: Record<string, unknown>
+}
+
+export type DevProbeSampleResponse =
+  | {
+      ok: true
+      eventCount: number
+      droppedUnknownFields: number
+    }
+  | {
+      ok: false
+      errorCode: 'DEV_ONLY' | 'UNKNOWN_PROBE' | 'INVALID_SAMPLE' | 'PROBE_INTERNAL_SUPPRESSED'
+      error?: string
+    }
+
+/** DEV：录入中继写令牌（密码框；SW 存 local，不回显） */
+export type DevProbeSetWriteTokenMessage = {
+  scope: BackgroundMessageScope
+  type: 'DEV_PROBE_SET_WRITE_TOKEN'
+  payload: { token: string }
+}
+
+export type DevProbeSetWriteTokenResponse =
+  { ok: true } | { ok: false; errorCode: 'DEV_ONLY' | 'INVALID_TOKEN'; error?: string }
+
+/** DEV：清除写令牌 */
+export type DevProbeClearWriteTokenMessage = {
+  scope: BackgroundMessageScope
+  type: 'DEV_PROBE_CLEAR_WRITE_TOKEN'
+}
+
+export type DevProbeClearWriteTokenResponse =
+  { ok: true } | { ok: false; errorCode: 'DEV_ONLY'; error?: string }
+
+/** DEV：是否已配置写令牌（不回显） */
+export type DevProbeHasWriteTokenMessage = {
+  scope: BackgroundMessageScope
+  type: 'DEV_PROBE_HAS_WRITE_TOKEN'
+}
+
+export type DevProbeHasWriteTokenResponse =
+  { ok: true; configured: boolean } | { ok: false; errorCode: 'DEV_ONLY'; error?: string }
+
+/** DEV：触发 synthetic 测试探针 */
+export type DevProbeTriggerSyntheticMessage = {
+  scope: BackgroundMessageScope
+  type: 'DEV_PROBE_TRIGGER_SYNTHETIC'
+}
+
+export type DevProbeTriggerSyntheticResponse =
+  | { ok: true; eventCount: number }
+  | { ok: false; errorCode: 'DEV_ONLY' | 'SYNTHETIC_FAILED'; error?: string }
+
+/** DEV：重置验收基线（清聚合计数与 buildId 基线） */
+export type DevProbeResetBaselineMessage = {
+  scope: BackgroundMessageScope
+  type: 'DEV_PROBE_RESET_BASELINE'
+}
+
+export type DevProbeResetBaselineResponse =
+  { ok: true; buildId: string } | { ok: false; errorCode: 'DEV_ONLY'; error?: string }
+
 export type DebugBackgroundMessage =
   | DevSeedRecallProbeMessage
   | DevPurgeProbeNoiseMessage
@@ -716,6 +782,12 @@ export type DebugBackgroundMessage =
   | DevDiffProbeRunsMessage
   | DevProbeSeedAssertMessage
   | DevProbeUsersimImportMessage
+  | DevProbeSampleMessage
+  | DevProbeSetWriteTokenMessage
+  | DevProbeClearWriteTokenMessage
+  | DevProbeHasWriteTokenMessage
+  | DevProbeTriggerSyntheticMessage
+  | DevProbeResetBaselineMessage
 export type DebugBackgroundResponse =
   | DevSeedRecallProbeResponse
   | DevPurgeProbeNoiseResponse
@@ -733,6 +805,12 @@ export type DebugBackgroundResponse =
   | DevDiffProbeRunsResponse
   | DevProbeSeedAssertResponse
   | DevProbeUsersimImportResponse
+  | DevProbeSampleResponse
+  | DevProbeSetWriteTokenResponse
+  | DevProbeClearWriteTokenResponse
+  | DevProbeHasWriteTokenResponse
+  | DevProbeTriggerSyntheticResponse
+  | DevProbeResetBaselineResponse
 
 export function parseSeedRecallProbePayload(value: unknown): SeedRecallProbePayload {
   return seedRecallProbePayloadSchema.parse(value ?? {})

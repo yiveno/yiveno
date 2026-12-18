@@ -27,6 +27,7 @@ import { exposeMemoryDevDebug } from '@/infrastructure/debug/expose-memory-dev-d
 import { exposeRecallTelemetryDebug } from '@/infrastructure/debug/expose-recall-telemetry-debug'
 import { exposeDualThreadDebug } from '@/infrastructure/debug/expose-dual-thread-debug'
 import { exposeRecallProbeSeedDebug } from '@/dev/probe/expose-recall-probe-seed-debug'
+import { registerMetricProbeRuntime } from '@/dev/metric-probe/runtime'
 import { logger } from '@/infrastructure/logging/logger'
 
 /**
@@ -43,6 +44,7 @@ if (import.meta.env.DEV) {
   exposeRecallProbeSeedDebug()
   exposeRecallTelemetryDebug()
   exposeDualThreadDebug()
+  registerMetricProbeRuntime()
   const id = chrome.runtime.id
   console.info(
     `[yiveno] DEV Probe Console → chrome-extension://${id}/probe-console.html（权威 UI；SW yiveno.* 为辅）`

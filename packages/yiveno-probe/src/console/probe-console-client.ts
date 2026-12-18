@@ -395,3 +395,50 @@ export async function probeUsersimImport(
     payload
   })
 }
+
+export type ProbeSetWriteTokenResponse = { ok: true } | FailResponse
+export type ProbeClearWriteTokenResponse = { ok: true } | FailResponse
+export type ProbeHasWriteTokenResponse = { ok: true; configured: boolean } | FailResponse
+export type ProbeTriggerSyntheticResponse = { ok: true; eventCount: number } | FailResponse
+export type ProbeResetBaselineResponse = { ok: true; buildId: string } | FailResponse
+
+/** 录入中继写令牌（不回显；仅 SW 持久化）。 */
+export async function probeSetWriteToken(token: string): Promise<ProbeSetWriteTokenResponse> {
+  return sendProbeMessage({
+    scope: 'background',
+    type: 'DEV_PROBE_SET_WRITE_TOKEN',
+    payload: { token }
+  })
+}
+
+/** 清除写令牌。 */
+export async function probeClearWriteToken(): Promise<ProbeClearWriteTokenResponse> {
+  return sendProbeMessage({
+    scope: 'background',
+    type: 'DEV_PROBE_CLEAR_WRITE_TOKEN'
+  })
+}
+
+/** 是否已配置写令牌（布尔，不回显）。 */
+export async function probeHasWriteToken(): Promise<ProbeHasWriteTokenResponse> {
+  return sendProbeMessage({
+    scope: 'background',
+    type: 'DEV_PROBE_HAS_WRITE_TOKEN'
+  })
+}
+
+/** 触发 synthetic 测试探针。 */
+export async function probeTriggerSynthetic(): Promise<ProbeTriggerSyntheticResponse> {
+  return sendProbeMessage({
+    scope: 'background',
+    type: 'DEV_PROBE_TRIGGER_SYNTHETIC'
+  })
+}
+
+/** 重置验收基线（清聚合计数与 buildId 基线）。 */
+export async function probeResetBaseline(): Promise<ProbeResetBaselineResponse> {
+  return sendProbeMessage({
+    scope: 'background',
+    type: 'DEV_PROBE_RESET_BASELINE'
+  })
+}

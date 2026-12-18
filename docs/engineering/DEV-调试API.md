@@ -296,8 +296,16 @@ await yiveno.backdateMemorySavedAt({
 | `DEV_BACKDATE_MEMORY_SAVED_AT` | `BackdateMemorySavedAtPayload`    | `DevBackdateMemorySavedAtResponse` | 与 `yiveno.backdateMemorySavedAt` 同实现          |
 | `DEV_PROBE_VAULT_SNAPSHOT`     | —                                 | `DevProbeVaultSnapshotResponse`    | Probe Console 库盘点                              |
 | `DEV_LIST_PROBE_FIXTURES`      | `{ personas? }`                   | `DevListProbeFixturesResponse`     | 精选夹具目录（不写库）                            |
+| `DEV_PROBE_SAMPLE`             | 白名单样本字段                    | `DevProbeSampleResponse`           | 原始样本 → SW 共享聚合器（双 sink）               |
+| `DEV_PROBE_SET_WRITE_TOKEN`    | `{ token }`                       | `DevProbeSetWriteTokenResponse`    | 录入中继写令牌（仅 SW `storage.local`，不回显）   |
+| `DEV_PROBE_CLEAR_WRITE_TOKEN`  | —                                 | `DevProbeClearWriteTokenResponse`  | 清除写令牌                                        |
+| `DEV_PROBE_HAS_WRITE_TOKEN`    | —                                 | `DevProbeHasWriteTokenResponse`    | 是否已配置写令牌（布尔，不回显）                  |
+| `DEV_PROBE_TRIGGER_SYNTHETIC`  | —                                 | `DevProbeTriggerSyntheticResponse` | 触发 synthetic 测试探针                           |
+| `DEV_PROBE_RESET_BASELINE`     | —                                 | `DevProbeResetBaselineResponse`    | 重置验收基线（清聚合计数与 buildId 基线）         |
 
 生产构建：`errorCode: 'DEV_ONLY'`。
+
+**探针中继（DEV · B2）：** 扩展页 CLS 等探针只 `DEV_PROBE_SAMPLE` 送原始样本；SW 单写者聚合 → `console.warn` + 批量 POST `https://yiveno-probe-relay…/probe`。禁止上报 clue / 标题 / URL / note / 账号标识。写令牌键 `yiveno.dev.metricProbe.writeToken.v1` **仅 SW 读**。生产包 vite alias 空桩，零上报。
 
 ---
 
@@ -317,12 +325,15 @@ await yiveno.backdateMemorySavedAt({
 
 以下为 `chrome.storage.local` / `session` 持久化键，**不是**控制台脚本；勿与 §3 混用。
 
-| 键                                  | 用途                            | 配置方式                                        |
-| ----------------------------------- | ------------------------------- | ----------------------------------------------- |
-| `yiveno.recallTelemetry`            | TTE 本机环形缓冲                | 自动写入；DEV 用 `listRecallTelemetryEvents` 读 |
-| `yiveno.dev.lastSaneFusionDecision` | session：最近一次 SANE 融合判定 | DEV；`getLastSaneFusionDecision`；**不**记 clue |
-| `yiveno.dev.clueLlm`                | 开发用线索 LLM（OpenAI 兼容）   | DevTools → Application → Storage 手填 JSON      |
-| `yiveno.userSettings`               | 用户设置                        | Settings UI                                     |
-| `yiveno.recallPrefill`              | Side Panel 预填 clue            | `OPEN_RECALL_SHELL` 等                          |
+| 键                                      | 用途                            | 配置方式                                        |
+| --------------------------------------- | ------------------------------- | ----------------------------------------------- |
+| `yiveno.recallTelemetry`                | TTE 本机环形缓冲                | 自动写入；DEV 用 `listRecallTelemetryEvents` 读 |
+| `yiveno.dev.lastSaneFusionDecision`     | session：最近一次 SANE 融合判定 | DEV；`getLastSaneFusionDecision`；**不**记 clue |
+| `yiveno.dev.clueLlm`                    | 开发用线索 LLM（OpenAI 兼容）   | DevTools → Application → Storage 手填 JSON      |
+| `yiveno.dev.metricProbe.writeToken.v1`  | 探针中继写令牌（仅 SW）         | Probe Console 录入；**禁止**打日志 / 进产物     |
+| `yiveno.dev.metricProbe.aggregator.v1`  | 共享聚合器持久态                | SW；防回收丢失                                  |
+| `yiveno.dev.metricProbe.reportQueue.v1` | 上报暂存队列                    | SW；失败补报 `replayed=true`                    |
+| `yiveno.userSettings`                   | 用户设置                        | Settings UI                                     |
+| `yiveno.recallPrefill`                  | Side Panel 预填 clue            | `OPEN_RECALL_SHELL` 等                          |
 
 完整行为以产品文档与 `extension/src/infrastructure/storage/`、`core/settings/` 为准。

@@ -1,0 +1,24 @@
+/**
+ * 探针通信 chrome.storage.local 键（仅 SW 读写令牌；页侧不得读令牌）。
+ */
+
+/** 聚合器持久态 */
+export const PROBE_AGGREGATOR_STORAGE_KEY = 'yiveno.dev.metricProbe.aggregator.v1'
+
+/** 上报暂存队列 */
+export const PROBE_REPORT_QUEUE_STORAGE_KEY = 'yiveno.dev.metricProbe.reportQueue.v1'
+
+/**
+ * 写令牌袋。仅 SW 读取；禁止写入构建产物、禁止打日志。
+ * 形状：`{ writeToken: string }`；清除则 remove 键。
+ */
+export const PROBE_WRITE_TOKEN_STORAGE_KEY = 'yiveno.dev.metricProbe.writeToken.v1'
+
+/** 上报器退避态 */
+export const PROBE_REPORTER_BACKOFF_STORAGE_KEY = 'yiveno.dev.metricProbe.reporterBackoff.v1'
+
+/** 中继 URL（DEV 硬编码；生产 stub 无此字面） */
+export const PROBE_RELAY_URL = 'https://yiveno-probe-relay.cqw547847.workers.dev/probe'
+
+/** alarms 名 */
+export const PROBE_FLUSH_ALARM_NAME = 'yiveno.dev.metricProbe.flush'

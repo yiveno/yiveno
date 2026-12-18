@@ -1,0 +1,38 @@
+/**
+ * 双 sink · console：保持 cls-probe 既有降噪文案口径。
+ */
+
+import { formatClsProbeWarnLine } from '@/dev/cls-probe/cls-probe-format'
+import type { ProbeAggregateEvent } from '@/dev/metric-probe/types'
+
+/** 将聚合事件落到 console.warn（cls 口径 + overflow 短行） */
+export function emitProbeAggregateToConsole(event: ProbeAggregateEvent): void {
+  if (event.probeId === 'cls-probe') {
+    const formatInput = {
+      value: event.value,
+      cumulative: event.cumulative ?? event.maxSessionCumulative ?? 0,
+      page: event.page ?? '',
+      sources: event.sources ?? [],
+      hadRecentInput: event.hadRecentInput ?? false,
+      startTime: event.startTime ?? 0,
+      ...(event.repeatCount != null && event.repeatCount > 1
+        ? { repeatCount: event.repeatCount }
+        : {}),
+      ...(Number.isFinite(event.maxValue) ? { maxValue: event.maxValue } : {})
+    }
+    if (event.kind === 'cumulative') {
+      console.warn(formatClsProbeWarnLine('cumulative', formatInput))
+      return
+    }
+    if (event.kind === 'first' || event.kind === 'escalate' || event.kind === 'window_summary') {
+      console.warn(formatClsProbeWarnLine('single', formatInput))
+      return
+    }
+  }
+
+  if (event.kind === 'overflow') {
+    console.warn(
+      `[yiveno][metric-probe] overflow probeId=${event.probeId} droppedKeys≈${event.count} maxValue=${event.maxValue}`
+    )
+  }
+}

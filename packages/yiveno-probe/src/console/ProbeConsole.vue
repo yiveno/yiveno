@@ -52,6 +52,11 @@ import {
   probeSeedAssert,
   probeSeedRecall,
   probeUsersimImport,
+  probeSetWriteToken,
+  probeClearWriteToken,
+  probeHasWriteToken,
+  probeTriggerSynthetic,
+  probeResetBaseline,
   type ProbeBatchProgressView,
   type ProbeBatchReportView,
   type ProbeCleanupPayload,
@@ -923,7 +928,85 @@ function formatDelta(delta: number, metric: string): string {
   return `${sign}${Number.isInteger(delta) ? delta : delta.toFixed(1)}`
 }
 
-/** DEV CLS 探针会话态（扩展页 PerformanceObserver → storage.session） */
+/** 中继写令牌 / synthetic / 基线（固定槽，不因状态重排） */
+const relayTokenInput = ref('')
+const relayTokenConfigured = ref(false)
+const relayBusy = ref(false)
+const relayStatusLine = ref('—')
+
+async function refreshRelayTokenStatus(): Promise<void> {
+  const res = await probeHasWriteToken()
+  if (res.ok) {
+    relayTokenConfigured.value = res.configured
+    relayStatusLine.value = res.configured ? '写令牌已配置' : '未配置写令牌'
+  } else {
+    relayStatusLine.value = `状态不可用：${res.errorCode ?? ''}`
+  }
+}
+
+async function saveRelayWriteToken(): Promise<void> {
+  relayBusy.value = true
+  try {
+    const res = await probeSetWriteToken(relayTokenInput.value)
+    relayTokenInput.value = ''
+    if (!res.ok) {
+      relayStatusLine.value = `录入失败：${res.errorCode ?? ''}`
+      return
+    }
+    await refreshRelayTokenStatus()
+    setStatus('写令牌已保存（仅 SW）')
+  } finally {
+    relayBusy.value = false
+  }
+}
+
+async function clearRelayWriteToken(): Promise<void> {
+  relayBusy.value = true
+  try {
+    const res = await probeClearWriteToken()
+    if (!res.ok) {
+      relayStatusLine.value = `清除失败：${res.errorCode ?? ''}`
+      return
+    }
+    await refreshRelayTokenStatus()
+    setStatus('写令牌已清除')
+  } finally {
+    relayBusy.value = false
+  }
+}
+
+async function triggerSyntheticProbe(): Promise<void> {
+  relayBusy.value = true
+  try {
+    const res = await probeTriggerSynthetic()
+    if (!res.ok) {
+      relayStatusLine.value = `synthetic 失败：${res.errorCode ?? ''}`
+      setStatus(`synthetic 失败：${res.errorCode ?? ''}`)
+      return
+    }
+    relayStatusLine.value = `synthetic 已触发 · events=${res.eventCount}`
+    setStatus(`synthetic 已触发 · events=${res.eventCount}`)
+  } finally {
+    relayBusy.value = false
+  }
+}
+
+async function resetProbeBaseline(): Promise<void> {
+  relayBusy.value = true
+  try {
+    const res = await probeResetBaseline()
+    if (!res.ok) {
+      relayStatusLine.value = `重置失败：${res.errorCode ?? ''}`
+      return
+    }
+    relayStatusLine.value = `基线已重置 · buildId=${res.buildId}`
+    setStatus(`验收基线已重置 · buildId=${res.buildId}`)
+  } finally {
+    relayBusy.value = false
+  }
+}
+
+/** DEV CLS 探针会话态（扩展页 → SW 聚合 → storage.session 镜像） */
 const clsProbeState = ref<ClsProbeConsoleState>({ entries: [], cumulativeScore: 0 })
 const clsProbeBusy = ref(false)
 
@@ -1024,6 +1107,7 @@ onMounted(() => {
   }
   void refreshRunHistory()
   void refreshClsProbe()
+  void refreshRelayTokenStatus()
   void refreshWarnErrorLog()
 })
 
@@ -1467,15 +1551,78 @@ onUnmounted(() => {
       <p v-if="usersimImportResultLine" class="pc-estimate">{{ usersimImportResultLine }}</p>
     </section>
 
+    <section class="pc-card pc-relay-card" aria-labelledby="pc-relay">
+      <h2 id="pc-relay">探针中继（DEV）</h2>
+      <p class="pc-hint">
+        录入写令牌后，聚合事件批量 POST 到中继。令牌仅 SW 存
+        <code>chrome.storage.local</code>，本页不回显。生产包零上报。
+      </p>
+      <div class="pc-relay-status" aria-live="polite">{{ relayStatusLine }}</div>
+      <div class="pc-relay-row">
+        <label class="pc-relay-label" for="pc-relay-token">写令牌</label>
+        <input
+          id="pc-relay-token"
+          v-model="relayTokenInput"
+          class="pc-relay-input"
+          type="password"
+          autocomplete="off"
+          spellcheck="false"
+          :disabled="relayBusy"
+          aria-label="中继写令牌"
+          title="中继写令牌"
+        />
+      </div>
+      <div class="pc-actions pc-relay-actions">
+        <button
+          type="button"
+          class="pc-btn"
+          :disabled="relayBusy || relayTokenInput.trim().length === 0"
+          aria-label="保存写令牌"
+          title="保存写令牌"
+          @click="saveRelayWriteToken"
+        >
+          保存令牌
+        </button>
+        <button
+          type="button"
+          class="pc-btn ghost"
+          :disabled="relayBusy || !relayTokenConfigured"
+          aria-label="清除写令牌"
+          title="清除写令牌"
+          @click="clearRelayWriteToken"
+        >
+          清除令牌
+        </button>
+        <button
+          type="button"
+          class="pc-btn"
+          :disabled="relayBusy"
+          aria-label="触发 synthetic 测试探针"
+          title="触发 synthetic 测试探针"
+          @click="triggerSyntheticProbe"
+        >
+          触发测试探针
+        </button>
+        <button
+          type="button"
+          class="pc-btn ghost"
+          :disabled="relayBusy"
+          aria-label="重置验收基线"
+          title="重置验收基线"
+          @click="resetProbeBaseline"
+        >
+          重置基线
+        </button>
+      </div>
+    </section>
+
     <section class="pc-card" aria-labelledby="pc-cls">
       <h2 id="pc-cls">CLS 探针（DEV）</h2>
       <p class="pc-hint">
-        扩展页（Vault / Settings / Side Panel / Detail / Review / GS）加载时挂
-        PerformanceObserver(layout-shift)。计分仅
-        <code>hadRecentInput === false</code>（§5.7）。下方列表 =
-        会话历史（可跨文档）；上方「文档计分累计」= 最近一次写入文档的 warn 口径（同
-        documentId），与跨文档条目数勿混读。单条 &gt;0.01 或单文档累计跨过 0.05（只 warn
-        一次）会在页控制台打单行字符串 warn。生产包不含本探针。
+        扩展页挂 PerformanceObserver(layout-shift)，原始样本送 SW 共享聚合器（双 sink：console.warn
+        + 中继队列）。计分仅
+        <code>hadRecentInput === false</code>（§5.7）。下方列表 = 会话历史镜像；「文档计分累计」=
+        最近写入文档 warn 口径。同源首报 + 窗内汇总；生产包不含本探针。
       </p>
       <p class="pc-estimate">
         文档计分累计（warn 口径）
@@ -1730,6 +1877,52 @@ onUnmounted(() => {
   border: 1px solid #e5e7eb;
   border-radius: 10px;
   background: #fff;
+}
+
+/* 中继区：固定几何，状态只改文案不重排 */
+.pc-relay-card {
+  min-height: 168px;
+}
+
+.pc-relay-status {
+  box-sizing: border-box;
+  min-height: 32px;
+  margin: 0 0 10px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.35;
+  background: #f3f4f6;
+}
+
+.pc-relay-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+
+.pc-relay-label {
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.pc-relay-input {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  height: 40px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.pc-relay-actions {
+  min-height: 40px;
+  align-items: center;
 }
 
 .pc-card h2 {
