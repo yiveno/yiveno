@@ -2388,6 +2388,7 @@ Chrome API / 选区
   → 网关对本轮（硬噪音仍拒）
   → understand(本轮) → ParsedRecallClue_current（同次 LLM 含意图）
   → 意图为非召回（chitchat / question / instruction）→ 默认短路返回自然回复（emptyKind=chitchat），不进检索、不计结算；**例外（Gate A+ 库内强词面豁免 · 2026-12-18）：** `intent=question` 且本机关键词 Top1 分 ≥ Top Pick 门槛时，清非召回槽、继续下行检索（防 how-to 问法误路由为纯问答而漏已存卡）；探库失败则保持原短路。**豁免后主题锚打捞（2026-12-18 · 2026-12-19 补中文）：** 模型按非召回约定掏空 `contentTerms`/`bridgeTerms` 时，确定性并入线索拉丁实体词 + 规则路径中文内容词（及平台/渠道表面），避免中文标题原词 / 纯中文 how-to 掉进 `missing_topic`「我还不知道你要找什么」无卡；真 vague（无非泛词内容锚）仍可缺锚。`pipelineTiming.nonRecallGate` / `topicTermsSalvaged` / `retrievalTermCount` 可观测（不记 clue 原文）。
+  → **纯中文 how-to / 疑问整句切分（Normative · 2026-12-19）：** 规则 filler 闭集剥 `怎么/怎样/如何/怎么写|设|解决|…` 与疑问助词 `是/吗/呢/…`（及 `真的是` 等框），再抽 contentTerms；**整句永不作单一 topic 锚**。LLM 落地同口径（`extractContentTermsAfterCluePeel`）。切出实体/主题锚 + 意图框剥离；真 vague 仍无主题锚 → `missing_topic` / need_a_clue；负例假命中为零。禁止按单条例子加灰名单。
   → merge(accumulated, current) → ParsedRecallClue_merged
   → 本轮无主题锚且非约束邻域（H-topic）→ 未进检索，emptyKind=missing_topic（明示缺主题 + 只问一问）；**含明确实体词且库内标题/域名强匹配的线索不得落此口**（须出卡或诚实检索空）
   → 排除 dismissedIds → keyword Filter + 软加权；有 timeRange 则硬过滤

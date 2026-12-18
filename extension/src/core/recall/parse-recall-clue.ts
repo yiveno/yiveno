@@ -265,6 +265,20 @@ function maskStatusEmotionSurfaces(text: string): string {
   return maskSurfaceList(text, RECALL_STATUS_EMOTION_SURFACES)
 }
 
+/**
+ * 剥 clue filler / 状态情绪后抽 contentTerms（再整词剔残噪声）。
+ * 供 LLM 落地：模型把纯中文 how-to 整句塞进单一 contentTerm 时，与规则路径同口径切开。
+ */
+export function extractContentTermsAfterCluePeel(text: string): string[] {
+  const normalized = normalizeRecallText(text)
+  if (!normalized.trim()) {
+    return []
+  }
+  return stripRulesContentResidualNoise(
+    extractContentTerms(maskStatusEmotionSurfaces(maskFillerSurfaces(normalized)))
+  )
+}
+
 const RULES_CONTENT_RESIDUAL_NOISE = new Set(
   RECALL_RULES_CONTENT_RESIDUAL_NOISE.map(term => normalizeRecallText(term)).filter(Boolean)
 )

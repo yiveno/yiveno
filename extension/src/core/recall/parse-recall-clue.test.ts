@@ -6,6 +6,7 @@ import {
   resolveRelativeTimeRange,
   timeConfidenceForRelativeLabel
 } from '@/core/recall/parse-recall-clue'
+import { hasRecallTopicAnchor, withRecallTopic } from '@/core/recall/recall-topic'
 
 /** 固定时钟：2026-07-28 正午 UTC，便于断言时间窗。 */
 const NOW_MS = Date.parse('2026-07-28T12:00:00.000Z')
@@ -367,5 +368,44 @@ describe('parseRecallClue', () => {
   it('中文「昨天没看完的文章」→ half_read', () => {
     const parsed = parseRecallClue('昨天没看完的文章', { nowMs: NOW_MS })
     expect(parsed.behaviorHints).toContain('half_read')
+  })
+})
+
+describe('parseRecallClue · 纯中文 how-to/疑问整句切分', () => {
+  it.each([
+    ['怎么设状态暂停通知', ['状态暂停通知'], '怎么设状态暂停通知'],
+    ['黎曼猜想怎么解决', ['黎曼猜想'], '黎曼猜想怎么解决'],
+    ['辩证法是诡辩吗', ['辩证法', '诡辩'], '辩证法是诡辩吗'],
+    ['怎么写论文中心句', ['论文中心句'], '怎么写论文中心句']
+  ] as const)('%s → 主题锚切分，整句不作单一 topic', (clue, expectedTerms, whole) => {
+    const parsed = parseRecallClue(clue, { nowMs: NOW_MS })
+    expect(parsed.contentTerms).not.toContain(whole)
+    expect(parsed.contentTerms).not.toEqual([whole])
+    for (const term of expectedTerms) {
+      expect(parsed.contentTerms).toContain(term)
+    }
+  })
+
+  it('对照不回退：逻辑学怎么思考 / 辩证法真的是诡辩吗 / Slack 中英混合', () => {
+    const logic = parseRecallClue('逻辑学怎么思考', { nowMs: NOW_MS })
+    expect(logic.contentTerms).toContain('逻辑学')
+    expect(logic.contentTerms).not.toEqual(['逻辑学怎么思考'])
+
+    const dialectic = parseRecallClue('辩证法真的是诡辩吗', { nowMs: NOW_MS })
+    expect(dialectic.contentTerms).toEqual(expect.arrayContaining(['辩证法', '诡辩']))
+    expect(dialectic.contentTerms).not.toContain('辩证法真的是诡辩吗')
+
+    const slack = parseRecallClue('Slack怎么设状态暂停通知', { nowMs: NOW_MS })
+    expect(slack.contentTerms).toEqual(expect.arrayContaining(['slack', '状态暂停通知']))
+    expect(slack.contentTerms).not.toContain('slack怎么设状态暂停通知')
+  })
+
+  it('真 vague → 无主题锚（泛词可留 contentTerms 但不撑检索）', () => {
+    expect(
+      hasRecallTopicAnchor(withRecallTopic(parseRecallClue('那个东西', { nowMs: NOW_MS })))
+    ).toBe(false)
+    expect(
+      hasRecallTopicAnchor(withRecallTopic(parseRecallClue('帮我找找', { nowMs: NOW_MS })))
+    ).toBe(false)
   })
 })

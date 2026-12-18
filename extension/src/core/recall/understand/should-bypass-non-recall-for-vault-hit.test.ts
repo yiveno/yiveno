@@ -118,8 +118,9 @@ describe('salvageCjkContentTokensFromClue', () => {
     expect(tokens.some(term => term.includes('辩证法') || term.includes('诡辩'))).toBe(true)
   })
 
-  it('F1-02 纯中文 how-to → 打捞中文内容块', () => {
+  it('F1-02 纯中文 how-to → 打捞切分后的中文主题锚（非整句）', () => {
     const tokens = salvageCjkContentTokensFromClue(PURE_CN_HOWTO_CLUE)
+    expect(tokens).not.toContain(PURE_CN_HOWTO_CLUE)
     expect(tokens.length).toBeGreaterThan(0)
     expect(tokens.some(term => term.includes('状态') || term.includes('通知'))).toBe(true)
   })

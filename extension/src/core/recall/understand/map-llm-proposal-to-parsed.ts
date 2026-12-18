@@ -13,6 +13,7 @@ import { reconcilePositiveAndExcludeTerms } from '@/core/recall/exclude-content-
 import {
   dropWeakPageObjectType,
   extractContentTerms,
+  extractContentTermsAfterCluePeel,
   reinforceBookmarkObjectType,
   reinforceRecentlySavedBehavior,
   reinforceSongObjectType,
@@ -233,9 +234,10 @@ export function mapLlmProposalToParsedClue(
       ? objectTypeOtherTrimmed
       : undefined
 
+  // 先 peel filler（含中文 how-to/疑问框），避免整句 CJK 作单一 contentTerm
   let contentTerms = stripGroundedSurfacesFromTerms(
     clue,
-    extractContentTerms(proposal.contentTerms.join(' ')),
+    extractContentTermsAfterCluePeel(proposal.contentTerms.join(' ')),
     {
       ...(timeLabel ? { timeLabel } : {}),
       ...(objectTypes.length > 0 ? { objectTypes } : {}),
