@@ -744,6 +744,8 @@ NA 分立：`a while ago` / `some time ago` → 数周；`a while back` → `few
       - 软加分：tags / 词面（与其它类型同规）
       - 硬门额外：无冲突媒体 tag 的摘录/书签可作文章载体（防新闻书签无词面被整池切空）；**禁止**把载体规则用于软加分（否则全摘录齐加分压扁排序）
     - **条件硬门：** `video` 仅当线索含 video/movie/film/视频等强表面（裸 `clip` 不硬切，避免误杀摘录）
+      - **条目类型证据（与保存形态分计）：** tags / 词典词面 **或** 闭集视频平台 host（YouTube / `youtu.be` / Bilibili / 爱奇艺 / 优酷 / 腾讯视频等）/ 通用看片路径形态（`/watch` · `/video(s)/` · `/embed/`）。判的是**内容类型**，不得因书签 vs 摘录整类排除视频内容；**禁止** enrichment 据此回写 `video` tag（host→类型写库仍禁，ADR-005）
+      - 库内确无视频内容证据 → 诚实 `constrained_none`（假命中为零）；歌曲等其它类型硬门不受视频平台 host 污染
     - **仅软排：** `quote` / `page` / `bookmark`（`excerpt`→quote、弱 page 等易与资产词面混淆）
     - **宽主题浏览（Normative · 2026-12-14 · 意外输入批 2C）：** 单主题 / 「关于 X 的东西」类宽包装（无时间硬窗、无排除、无多内容细节、**无 `fitContext`**）→ 主题词抬进 `contentTerms`、**本路径不挂 `typeAnchor`**（硬门实现不变；精确类型线索仍硬切）。带 `fitContext` 的请求**不**走宽主题去锚，保类型硬门。交付相关/最近邻域 + 候选承载收窄；库内确无该主题才诚实弃答。
   → Hybrid（有向量则 RRF；交付前同样过类型硬门，空集不降级关键词绕过）

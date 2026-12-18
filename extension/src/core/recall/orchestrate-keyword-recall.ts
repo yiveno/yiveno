@@ -53,6 +53,7 @@ import {
   RECALL_OBJECT_TYPE_CANONICAL_SURFACES,
   RECALL_OBJECT_TYPE_LEXICON
 } from '@/core/recall/parse-recall-clue-lexicon'
+import { itemHasVideoPlatformOrUrlEvidence } from '@/core/recall/video-type-item-evidence'
 import type {
   ParsedRecallClue,
   RecallObjectType,
@@ -449,7 +450,9 @@ export function shouldApplyTypeHardGate(typeAnchor: RecallObjectType, clue: stri
  * 证据规则：
  * - bookmark（objectType）：资产 kind → MemoryItem.type === 'bookmark'
  * - 其余：tags 含 slug，或标题/域名/正文/附注/URL/keywords 含词典词面
- *   （跳过 clueOnly；ASCII 词边界；**禁止** host→类型灰名单）
+ *   （跳过 clueOnly；ASCII 词边界）
+ * - video 额外：闭集视频平台 host / URL 路径形态（内容类型证据；**不**按书签 vs 摘录整类排除；
+ *   **禁止** enrichment 据此写 tag——见 `video-type-item-evidence.ts`）
  *
  * 注意：article 软加分**不含**「凡摘录/书签皆文章」——否则全库齐加分压扁排序。
  * 硬门空集判定另见 {@link memoryItemMatchesObjectTypeForHardGate}。
@@ -470,7 +473,16 @@ export function memoryItemMatchesObjectType(
 
   const blob = collectItemMatchBlob(item)
   const surfaces = OBJECT_TYPE_SURFACES.get(objectType) ?? []
-  return surfaces.some(surface => surface.length > 0 && itemBlobHasSurface(blob, surface))
+  if (surfaces.some(surface => surface.length > 0 && itemBlobHasSurface(blob, surface))) {
+    return true
+  }
+
+  // 视频：平台 host / 看片路径 = 内容类型证据（书签电影无「电影」词面时硬门不得整类清空）
+  if (objectType === 'video') {
+    return itemHasVideoPlatformOrUrlEvidence(item)
+  }
+
+  return false
 }
 
 /**

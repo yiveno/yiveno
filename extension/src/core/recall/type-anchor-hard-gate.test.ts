@@ -3,7 +3,10 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { createTextExcerptMemoryItem } from '@/core/memory/create-memory-item'
+import {
+  createBookmarkMemoryItem,
+  createTextExcerptMemoryItem
+} from '@/core/memory/create-memory-item'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import {
   enrichEmptyRecallResult,
@@ -17,6 +20,7 @@ import {
   shouldApplyTypeHardGate
 } from '@/core/recall/orchestrate-keyword-recall'
 import { parseRecallClue } from '@/core/recall/parse-recall-clue'
+import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
 import { withTypeAnchor } from '@/core/recall/type-anchor'
 
 const NOW_MS = Date.parse('2026-12-14T00:00:00.000Z')
@@ -179,5 +183,152 @@ describe('typeAnchor · 硬门过滤', () => {
     expect(
       filterMatchesByTypeAnchor(matches, 'quote', { clue: 'excerpt about neuro' })
     ).toHaveLength(1)
+  })
+})
+
+describe('typeAnchor · video 硬门不挡书签形态视频内容', () => {
+  function bookmark(input: {
+    id: string
+    title: string
+    url: string
+    domain: string
+    tags?: string[]
+  }): MemoryItem {
+    const item = createBookmarkMemoryItem({
+      ownerId: OWNER,
+      sourceLocalProfileId: PROFILE,
+      now: () => '2026-12-01T10:00:00.000Z',
+      payload: {
+        title: input.title,
+        url: input.url,
+        domain: input.domain
+      },
+      ...(input.tags ? { clues: { tags: input.tags } } : {})
+    })
+    return { ...item, id: input.id }
+  }
+
+  /** 模拟 LLM 拆好的内容词（规则路径常把整段中文粘成一词，本批测类型门而非分词）。 */
+  function withVideoContent(
+    clue: string,
+    contentTerms: string[],
+    base: ParsedRecallClue = parseRecallClue(clue, { nowMs: NOW_MS })
+  ): ParsedRecallClue {
+    return {
+      ...base,
+      contentTerms,
+      objectTypes: ['video'],
+      typeAnchor: 'video'
+    }
+  }
+
+  it('爱奇艺电影书签（标题无 video 词面）过 video 硬门；歌曲书签不污染', () => {
+    const movie = bookmark({
+      id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      title: '漫威 复仇者联盟',
+      url: 'https://www.iqiyi.com/v_19rr7p0g.html',
+      domain: 'www.iqiyi.com'
+    })
+    const songBm = bookmark({
+      id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+      title: '漫威主题曲',
+      url: 'https://music.163.com/song?id=1',
+      domain: 'music.163.com',
+      tags: ['song']
+    })
+    expect(movie.clues.tags).not.toContain('video')
+    expect(memoryItemMatchesObjectType(movie, 'video')).toBe(true)
+    expect(memoryItemMatchesObjectType(songBm, 'video')).toBe(false)
+
+    const clue = '想看漫威电影'
+    const result = recallByKeywordWithParsedClue([movie, songBm], clue, {
+      nowMs: NOW_MS,
+      parsed: withVideoContent(clue, ['漫威'])
+    })
+    const pool = [...(result.topPick ? [result.topPick] : []), ...result.alsoPossible]
+    expect(result.outcome).not.toBe('no_match')
+    expect(pool.some(match => match.item.id === movie.id)).toBe(true)
+    expect(pool.every(match => memoryItemMatchesObjectType(match.item, 'video'))).toBe(true)
+    expect(pool.some(match => match.item.id === songBm.id)).toBe(false)
+  })
+
+  it('youtu.be / youtube.com 书签均认 video；标题对齐时可召回', () => {
+    const ytCom = bookmark({
+      id: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
+      title: '哲学论证是不是抬杠',
+      url: 'https://www.youtube.com/watch?v=phil01',
+      domain: 'www.youtube.com'
+    })
+    const ytBe = bookmark({
+      id: '99999999-9999-4999-8999-999999999999',
+      title: '哲学论证是不是抬杠',
+      url: 'https://youtu.be/phil01',
+      domain: 'youtu.be'
+    })
+    expect(memoryItemMatchesObjectType(ytCom, 'video')).toBe(true)
+    expect(memoryItemMatchesObjectType(ytBe, 'video')).toBe(true)
+
+    const clue = '讲哲学论证是不是抬杠的视频'
+    for (const item of [ytCom, ytBe]) {
+      const result = recallByKeywordWithParsedClue([item], clue, {
+        nowMs: NOW_MS,
+        parsed: withVideoContent(clue, ['哲学', '论证', '抬杠'])
+      })
+      const url = item.type === 'bookmark' ? item.payload.url : ''
+      expect(result.outcome, url).not.toBe('no_match')
+      expect(result.topPick?.item.id ?? result.alsoPossible[0]?.item.id).toBe(item.id)
+    }
+  })
+
+  it('库无视频内容 → video 线索诚实 constrained_none（假命中为零）', () => {
+    const articleOnly = bookmark({
+      id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+      title: '漫威宇宙设定资料',
+      url: 'https://example.com/marvel-wiki',
+      domain: 'example.com'
+    })
+    const songOnly = excerpt({
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      title: '缓解心情的歌单',
+      text: '一首缓解心情的歌 · calm mood song',
+      tags: ['song']
+    })
+    expect(memoryItemMatchesObjectType(articleOnly, 'video')).toBe(false)
+
+    const clue = '想看漫威电影'
+    const result = recallByKeywordWithParsedClue([articleOnly, songOnly], clue, {
+      nowMs: NOW_MS,
+      parsed: withVideoContent(clue, ['漫威'])
+    })
+    expect(result.outcome).toBe('no_match')
+    expect(result.emptyKind).toBe('constrained_none')
+    expect(result.parsed?.typeAnchor).toBe('video')
+  })
+
+  it('歌曲型线索不被视频平台书签污染', () => {
+    const movie = bookmark({
+      id: 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff',
+      title: '漫威 配乐欣赏',
+      url: 'https://www.iqiyi.com/v_score.html',
+      domain: 'iqiyi.com'
+    })
+    const songBm = bookmark({
+      id: 'cccccccc-dddd-4eee-8fff-aaaaaaaaaaaa',
+      title: '漫威主题曲',
+      url: 'https://music.163.com/song?id=99',
+      domain: 'music.163.com',
+      tags: ['song']
+    })
+    const clue = '找首漫威的歌'
+    const parsed = parseRecallClue(clue, { nowMs: NOW_MS })
+    expect(parsed.typeAnchor).toBe('song')
+    const result = recallByKeywordWithParsedClue([movie, songBm], clue, {
+      nowMs: NOW_MS,
+      parsed: { ...parsed, contentTerms: ['漫威'] }
+    })
+    const pool = [...(result.topPick ? [result.topPick] : []), ...result.alsoPossible]
+    expect(pool.length).toBeGreaterThan(0)
+    expect(pool.every(match => memoryItemMatchesObjectType(match.item, 'song'))).toBe(true)
+    expect(pool.some(match => match.item.id === movie.id)).toBe(false)
   })
 })
