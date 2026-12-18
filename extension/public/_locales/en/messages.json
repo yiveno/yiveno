@@ -4461,6 +4461,18 @@
   "manual_excerpt_saving": {
     "message": "Saving…"
   },
+  "manual_excerpt_discard_title": {
+    "message": "Discard this content?"
+  },
+  "manual_excerpt_discard_body": {
+    "message": "This has not been saved yet. Discarding will remove the text, source, and note."
+  },
+  "manual_excerpt_discard_keep": {
+    "message": "Keep editing"
+  },
+  "manual_excerpt_discard_confirm": {
+    "message": "Discard"
+  },
   "manual_excerpt_duplicate": {
     "message": "This text is already saved. Change the source if you want to keep another copy."
   },

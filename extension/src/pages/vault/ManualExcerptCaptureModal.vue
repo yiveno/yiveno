@@ -10,6 +10,7 @@ import { EXCERPT_NOTE_CLIENT_MAX } from '@/core/memory/bookmark-note-annotation'
 import { t } from '@/infrastructure/i18n/t'
 import { captureManualTextExcerpt } from '@/infrastructure/messaging/background-client'
 import AppButton from '@/ui/AppButton.vue'
+import AppConfirmModal from '@/ui/AppConfirmModal.vue'
 import AppInput from '@/ui/AppInput.vue'
 import AppModal from '@/ui/AppModal.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
@@ -30,12 +31,21 @@ const sourceDraft = ref('')
 const noteDraft = ref('')
 const saving = ref(false)
 const formError = ref<'duplicate' | 'failed' | null>(null)
+/** 有草稿时关闭前的抛弃确认层。 */
+const discardConfirmOpen = ref(false)
 const bodyTextareaId = 'manual-excerpt-body'
 const sourceInputId = 'manual-excerpt-source'
 const noteTextareaId = 'manual-excerpt-note'
 
 const canSave = computed(() => bodyDraft.value.trim().length > 0 && !saving.value)
 const atBodyLimit = computed(() => bodyDraft.value.length >= TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH)
+/** 任一字段 trim 后非空即有草稿；纯空白不算。 */
+const hasDraft = computed(
+  () =>
+    bodyDraft.value.trim().length > 0 ||
+    sourceDraft.value.trim().length > 0 ||
+    noteDraft.value.trim().length > 0
+)
 /** 固定高度状态行：上限提示 / duplicate / 失败，避免布局跳变。 */
 const statusMessage = computed(() => {
   if (formError.value === 'duplicate') {
@@ -56,6 +66,7 @@ function resetDraft(): void {
   noteDraft.value = ''
   formError.value = null
   saving.value = false
+  discardConfirmOpen.value = false
 }
 
 async function focusBody(): Promise<void> {
@@ -72,14 +83,35 @@ watch(
     if (open) {
       resetDraft()
       void focusBody()
+      return
     }
+    discardConfirmOpen.value = false
   }
 )
 
+/** 统一关闭入口：saving 不关；无草稿直接关；有草稿先确认。 */
 function handleClose(): void {
   if (saving.value) {
     return
   }
+  if (!hasDraft.value) {
+    emit('close')
+    return
+  }
+  discardConfirmOpen.value = true
+}
+
+/** 继续编辑：只关确认层，草稿保留（焦点由 AppConfirmModal 还原）。 */
+function handleDiscardKeep(): void {
+  discardConfirmOpen.value = false
+}
+
+/** 确认抛弃：关闭原弹窗；saving 中不得关。 */
+function handleDiscardConfirm(): void {
+  if (saving.value) {
+    return
+  }
+  discardConfirmOpen.value = false
   emit('close')
 }
 
@@ -128,6 +160,7 @@ function onComposerKeydown(event: KeyboardEvent): void {
     :title="t('manual_excerpt_title')"
     :description="t('manual_excerpt_hint')"
     :loading="saving"
+    :close-on-escape="!discardConfirmOpen"
     @close="handleClose"
   >
     <div class="manual-excerpt-form">
@@ -198,6 +231,18 @@ function onComposerKeydown(event: KeyboardEvent): void {
       </AppButton>
     </template>
   </AppModal>
+
+  <AppConfirmModal
+    :open="discardConfirmOpen"
+    :title="t('manual_excerpt_discard_title')"
+    :body="t('manual_excerpt_discard_body')"
+    :cancel-label="t('manual_excerpt_discard_keep')"
+    :confirm-label="t('manual_excerpt_discard_confirm')"
+    confirm-tone="danger"
+    :loading="saving"
+    @close="handleDiscardKeep"
+    @confirm="handleDiscardConfirm"
+  />
 </template>
 
 <style scoped>

@@ -1,5 +1,5 @@
 /**
- * ManualExcerptCaptureModal：空正文禁用、附注可选、duplicate/失败保留草稿、成功 emit saved。
+ * ManualExcerptCaptureModal：附注可选、抛弃确认、duplicate/失败保留草稿、成功 emit saved。
  */
 import { createApp, h, nextTick, type App } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -46,11 +46,19 @@ function modalRoot(): HTMLElement {
   return document.body
 }
 
-function findSaveButton(): HTMLButtonElement {
+function findButtonByLabel(label: string): HTMLButtonElement {
   const buttons = [...modalRoot().querySelectorAll('button')]
-  const save = buttons.find(button => button.textContent?.trim() === 'manual_excerpt_save')
-  expect(save).toBeTruthy()
-  return save as HTMLButtonElement
+  const match = buttons.find(button => button.textContent?.trim() === label)
+  expect(match, `button ${label}`).toBeTruthy()
+  return match as HTMLButtonElement
+}
+
+function findSaveButton(): HTMLButtonElement {
+  return findButtonByLabel('manual_excerpt_save')
+}
+
+function findCancelButton(): HTMLButtonElement {
+  return findButtonByLabel('common_cancel')
 }
 
 function findBody(): HTMLTextAreaElement {
@@ -71,12 +79,28 @@ function findNote(): HTMLTextAreaElement {
   return area as HTMLTextAreaElement
 }
 
+function discardConfirmVisible(): boolean {
+  return Boolean(modalRoot().textContent?.includes('manual_excerpt_discard_title'))
+}
+
 async function setFieldValue(
   el: HTMLInputElement | HTMLTextAreaElement,
   value: string
 ): Promise<void> {
   el.value = value
   el.dispatchEvent(new Event('input', { bubbles: true }))
+  await nextTick()
+}
+
+async function pressEscape(): Promise<void> {
+  document.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+  )
+  await nextTick()
+}
+
+async function clickCancel(): Promise<void> {
+  findCancelButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await nextTick()
 }
 
@@ -99,6 +123,121 @@ describe('ManualExcerptCaptureModal', () => {
     mounts.push(m)
     await nextTick()
     expect(findSaveButton().disabled).toBe(true)
+  })
+
+  it('空表单点取消直接 emit close，不出现确认弹窗', async () => {
+    const m = mountModal()
+    mounts.push(m)
+    await nextTick()
+
+    await clickCancel()
+
+    expect(m.onClose).toHaveBeenCalledTimes(1)
+    expect(discardConfirmVisible()).toBe(false)
+  })
+
+  it('纯空白不算草稿，直接关闭', async () => {
+    const m = mountModal()
+    mounts.push(m)
+    await nextTick()
+
+    await setFieldValue(findBody(), '   \n  ')
+    await setFieldValue(findSource(), '  ')
+    await setFieldValue(findNote(), '\t  ')
+    await clickCancel()
+
+    expect(m.onClose).toHaveBeenCalledTimes(1)
+    expect(discardConfirmVisible()).toBe(false)
+  })
+
+  it('正文有内容时点取消先确认且不 emit close', async () => {
+    const m = mountModal()
+    mounts.push(m)
+    await nextTick()
+
+    await setFieldValue(findBody(), 'draft body')
+    await clickCancel()
+
+    expect(m.onClose).not.toHaveBeenCalled()
+    expect(discardConfirmVisible()).toBe(true)
+    expect(findBody().value).toBe('draft body')
+  })
+
+  it('来源有内容时点取消先确认', async () => {
+    const m = mountModal()
+    mounts.push(m)
+    await nextTick()
+
+    await setFieldValue(findSource(), 'meeting notes')
+    await clickCancel()
+
+    expect(m.onClose).not.toHaveBeenCalled()
+    expect(discardConfirmVisible()).toBe(true)
+    expect(findSource().value).toBe('meeting notes')
+  })
+
+  it('附注有内容时点取消先确认', async () => {
+    const m = mountModal()
+    mounts.push(m)
+    await nextTick()
+
+    await setFieldValue(findNote(), 'later note')
+    await clickCancel()
+
+    expect(m.onClose).not.toHaveBeenCalled()
+    expect(discardConfirmVisible()).toBe(true)
+    expect(findNote().value).toBe('later note')
+  })
+
+  it('有草稿按 Esc 先确认；确认层再 Esc 只关确认层并保留草稿', async () => {
+    const m = mountModal()
+    mounts.push(m)
+    await nextTick()
+
+    await setFieldValue(findBody(), 'esc draft')
+    await setFieldValue(findNote(), 'esc note')
+    await pressEscape()
+
+    expect(m.onClose).not.toHaveBeenCalled()
+    expect(discardConfirmVisible()).toBe(true)
+
+    await pressEscape()
+
+    expect(m.onClose).not.toHaveBeenCalled()
+    expect(discardConfirmVisible()).toBe(false)
+    expect(findBody().value).toBe('esc draft')
+    expect(findNote().value).toBe('esc note')
+  })
+
+  it('点继续编辑保留全部草稿；点抛弃内容才 emit close', async () => {
+    const m = mountModal()
+    mounts.push(m)
+    await nextTick()
+
+    await setFieldValue(findBody(), 'keep body')
+    await setFieldValue(findSource(), 'keep source')
+    await setFieldValue(findNote(), 'keep note')
+    await clickCancel()
+    expect(discardConfirmVisible()).toBe(true)
+
+    findButtonByLabel('manual_excerpt_discard_keep').dispatchEvent(
+      new MouseEvent('click', { bubbles: true })
+    )
+    await nextTick()
+
+    expect(m.onClose).not.toHaveBeenCalled()
+    expect(discardConfirmVisible()).toBe(false)
+    expect(findBody().value).toBe('keep body')
+    expect(findSource().value).toBe('keep source')
+    expect(findNote().value).toBe('keep note')
+
+    await clickCancel()
+    findButtonByLabel('manual_excerpt_discard_confirm').dispatchEvent(
+      new MouseEvent('click', { bubbles: true })
+    )
+    await nextTick()
+
+    expect(m.onClose).toHaveBeenCalledTimes(1)
   })
 
   it('有备注：payload 带 trim 后 note', async () => {
@@ -148,7 +287,7 @@ describe('ManualExcerptCaptureModal', () => {
     expect(m.onSaved).toHaveBeenCalledTimes(1)
   })
 
-  it('duplicate：不关表单、保留正文/来源/备注草稿、显示 duplicate 文案', async () => {
+  it('duplicate 后取消仍弹确认，且保留草稿', async () => {
     captureManualTextExcerptMock.mockResolvedValue({
       ok: true,
       item: { id: 'x' },
@@ -169,13 +308,17 @@ describe('ManualExcerptCaptureModal', () => {
 
     expect(m.onSaved).not.toHaveBeenCalled()
     expect(m.onClose).not.toHaveBeenCalled()
+    expect(modalRoot().textContent).toContain('manual_excerpt_duplicate')
+
+    await clickCancel()
+    expect(m.onClose).not.toHaveBeenCalled()
+    expect(discardConfirmVisible()).toBe(true)
     expect(findBody().value).toBe('same text')
     expect(findSource().value).toBe('meeting')
     expect(findNote().value).toBe('kept note')
-    expect(modalRoot().textContent).toContain('manual_excerpt_duplicate')
   })
 
-  it('失败：不关表单、保留草稿（含备注）、显示失败文案', async () => {
+  it('失败后取消仍弹确认，且保留草稿', async () => {
     captureManualTextExcerptMock.mockResolvedValue({
       ok: false,
       errorCode: 'MEMORY_OPERATION_FAILED'
@@ -192,14 +335,16 @@ describe('ManualExcerptCaptureModal', () => {
     await Promise.resolve()
     await nextTick()
 
-    expect(m.onSaved).not.toHaveBeenCalled()
+    expect(modalRoot().textContent).toContain('manual_excerpt_failed')
+
+    await clickCancel()
     expect(m.onClose).not.toHaveBeenCalled()
+    expect(discardConfirmVisible()).toBe(true)
     expect(findBody().value).toBe('keep me')
     expect(findNote().value).toBe('keep note')
-    expect(modalRoot().textContent).toContain('manual_excerpt_failed')
   })
 
-  it('成功非 duplicate：emit saved 并关闭', async () => {
+  it('成功非 duplicate：emit saved 并关闭，不弹确认', async () => {
     captureManualTextExcerptMock.mockResolvedValue({
       ok: true,
       item: { id: 'new' },
@@ -218,6 +363,7 @@ describe('ManualExcerptCaptureModal', () => {
 
     expect(m.onSaved).toHaveBeenCalledTimes(1)
     expect(m.onClose).toHaveBeenCalledTimes(1)
+    expect(discardConfirmVisible()).toBe(false)
   })
 
   it('有草稿时点遮罩不关闭、不丢正文', async () => {
@@ -233,6 +379,7 @@ describe('ManualExcerptCaptureModal', () => {
     await nextTick()
 
     expect(m.onClose).not.toHaveBeenCalled()
+    expect(discardConfirmVisible()).toBe(false)
     expect(findBody().value).toBe('keep draft')
   })
 })

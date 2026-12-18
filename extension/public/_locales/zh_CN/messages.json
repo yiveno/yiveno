@@ -4461,6 +4461,18 @@
   "manual_excerpt_saving": {
     "message": "正在存…"
   },
+  "manual_excerpt_discard_title": {
+    "message": "抛弃这段内容？"
+  },
+  "manual_excerpt_discard_body": {
+    "message": "还没存好，抛弃后文字、来源和附注都会消失。"
+  },
+  "manual_excerpt_discard_keep": {
+    "message": "继续编辑"
+  },
+  "manual_excerpt_discard_confirm": {
+    "message": "抛弃内容"
+  },
   "manual_excerpt_duplicate": {
     "message": "这段已经存过了。想另存一条，可以换个来源。"
   },
