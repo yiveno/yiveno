@@ -15,7 +15,6 @@ import {
   getRecallDuplicateKey,
   serializeRecallDuplicateKey
 } from '@/core/recall/collapse-recall-duplicates'
-import { retrievalContentTerms } from '@/core/recall/content-term-corroboration'
 import { RECALL_TOP_PICK_MIN_SCORE } from '@/core/recall/keyword-filter'
 import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch } from '@/core/recall/recall-result'
@@ -325,7 +324,7 @@ describe('buildRecallResult · bridgeTerms 跨语言交付佐证', () => {
     }
   })
 
-  it('中→英：仅 contentTerms 硬滤空；含 bridgeTerms 的检索词集放行英文摘录', () => {
+  it('中→英：仅 contentTerms 硬滤空；含 bridgeTerms 分计放行英文摘录', () => {
     const matches: RecallMatch[] = [
       { item: enExcerpt, score: RECALL_TOP_PICK_MIN_SCORE + 10, matchedFields: ['embedding'] }
     ]
@@ -335,33 +334,37 @@ describe('buildRecallResult · bridgeTerms 跨语言交付佐证', () => {
       confidence: 'medium'
     }
     const empty = buildRecallResult(zhOnly.raw, matches, {
-      contentTerms: retrievalContentTerms(zhOnly)
+      contentTerms: zhOnly.contentTerms
     })
     expect(empty.outcome).toBe('no_match')
 
+    const zhBridgeTerms = ['visibility', 'asynchronous', 'observer', 'intersection']
     const withBridge: ParsedRecallClue = {
       ...zhOnly,
-      bridgeTerms: ['visibility', 'asynchronous', 'observer', 'intersection']
+      bridgeTerms: zhBridgeTerms
     }
     const hit = buildRecallResult(withBridge.raw, matches, {
-      contentTerms: retrievalContentTerms(withBridge)
+      contentTerms: withBridge.contentTerms,
+      bridgeTerms: zhBridgeTerms
     })
     expect(hit.outcome).toBe('top_pick')
     expect(hit.topPick?.item.id).toBe(enExcerpt.id)
   })
 
-  it('英→中：bridgeTerms 放行中文摘录；同语言英文线索不回归', () => {
+  it('英→中：bridgeTerms 分计放行中文摘录；同语言英文线索不回归', () => {
     const zhMatches: RecallMatch[] = [
       { item: zhExcerpt, score: RECALL_TOP_PICK_MIN_SCORE + 10, matchedFields: ['embedding'] }
     ]
+    const enBridgeTerms = ['异步', '可见性', '观察', '接口']
     const enClue: ParsedRecallClue = {
       raw: 'async visibility observer interface docs',
       contentTerms: ['async', 'visibility', 'observer', 'interface'],
-      bridgeTerms: ['异步', '可见性', '观察', '接口'],
+      bridgeTerms: enBridgeTerms,
       confidence: 'medium'
     }
     const zhHit = buildRecallResult(enClue.raw, zhMatches, {
-      contentTerms: retrievalContentTerms(enClue)
+      contentTerms: enClue.contentTerms,
+      bridgeTerms: enBridgeTerms
     })
     expect(zhHit.outcome).toBe('top_pick')
     expect(zhHit.topPick?.item.id).toBe(zhExcerpt.id)
@@ -376,7 +379,7 @@ describe('buildRecallResult · bridgeTerms 跨语言交付佐证', () => {
       confidence: 'medium'
     }
     const sameHit = buildRecallResult(sameLang.raw, enMatches, {
-      contentTerms: retrievalContentTerms(sameLang)
+      contentTerms: sameLang.contentTerms
     })
     expect(sameHit.outcome).toBe('top_pick')
     expect(sameHit.topPick?.item.id).toBe(enExcerpt.id)

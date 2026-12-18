@@ -30,6 +30,7 @@ import {
   looksLikeNonRecallLifeRequest
 } from '@/core/recall/non-recall-clue-surfaces'
 import {
+  corroborationTermsFromParsed,
   retrievalContentTerms,
   filterMatchesByContentTermCorroboration,
   parsedClueForTimeSoftReopen,
@@ -708,11 +709,15 @@ export function applyTimeFilterThenContentCorroborationWithSoftReopen(
   timeSoftReopen: boolean
 } {
   const hardTimed = filterMatchesByParsedTimeRange(scoredMatches, parsed, nowMs)
-  const corroborationTerms = retrievalContentTerms(parsed)
+  const { contentTerms: corroborationContent, bridgeTerms: corroborationBridge } =
+    corroborationTermsFromParsed(parsed)
+  const bridgeOpts =
+    corroborationBridge.length > 0 ? { bridgeTerms: corroborationBridge } : undefined
   let corroborated = filterMatchesByContentTermCorroboration(
     hardTimed,
-    corroborationTerms,
-    noteMatches
+    corroborationContent,
+    noteMatches,
+    bridgeOpts
   )
   // 明确排除：词面命中任一 excludeContentTerms → 硬剔除（不因排除空池做时间 soft 回退）
   corroborated = filterMatchesByExcludeContentTerms(corroborated, parsed.excludeContentTerms)
@@ -721,7 +726,12 @@ export function applyTimeFilterThenContentCorroborationWithSoftReopen(
   }
   const softParsed = parsedClueForTimeSoftReopen(parsed)
   const softTimed = filterMatchesByParsedTimeRange(scoredMatches, softParsed, nowMs)
-  corroborated = filterMatchesByContentTermCorroboration(softTimed, corroborationTerms, noteMatches)
+  corroborated = filterMatchesByContentTermCorroboration(
+    softTimed,
+    corroborationContent,
+    noteMatches,
+    bridgeOpts
+  )
   corroborated = filterMatchesByExcludeContentTerms(corroborated, softParsed.excludeContentTerms)
   return {
     matches: corroborated,
@@ -926,12 +936,16 @@ export function recallByKeywordWithParsedClue(
     return right.item.updatedAt.localeCompare(left.item.updatedAt)
   })
 
+  const deliveryCorroboration = corroborationTermsFromParsed(parsed)
   const collapsed = collapseRecallMatches(rescored, {
     limit: poolLimit + RECALL_COLLAPSE_BACKFILL_EXTRA,
     ...(effectiveNoteMatches ? { noteMatchTerms: retrievalContentTerms(parsed) } : {})
   })
   const result = buildRecallResult(raw, collapsed, {
-    contentTerms: retrievalContentTerms(parsed),
+    contentTerms: deliveryCorroboration.contentTerms,
+    ...(deliveryCorroboration.bridgeTerms.length > 0
+      ? { bridgeTerms: deliveryCorroboration.bridgeTerms }
+      : {}),
     ...(effectiveNoteMatches ? { noteMatches: effectiveNoteMatches } : {})
   })
   const withTopic = injectTopic(result, parsed)

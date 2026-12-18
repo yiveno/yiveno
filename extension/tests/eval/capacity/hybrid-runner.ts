@@ -22,6 +22,7 @@ import {
 } from '@/core/recall/extract-document-index-tokens'
 import { KEYWORD_INDEX_CANDIDATE_ID_CAP } from '@/infrastructure/indexeddb/constants'
 import {
+  corroborationTermsFromParsed,
   filterMatchesByContentTermCorroboration,
   parsedClueForTimeSoftReopen,
   retrievalContentTerms,
@@ -260,7 +261,12 @@ export function runCapacityRecallCase(input: {
     const parsed = parseRecallClue(input.clue.clue, { nowMs: CAPACITY_NOW_MS })
     const contentTerms = [...(parsed.contentTerms ?? [])]
     const filterClue = contentTerms.join(' ').trim() || parsed.raw
-    const corroborationTerms = retrievalContentTerms(parsed)
+    const retrievalTerms = retrievalContentTerms(parsed)
+    const deliveryCorroboration = corroborationTermsFromParsed(parsed)
+    const bridgeOpts =
+      deliveryCorroboration.bridgeTerms.length > 0
+        ? { bridgeTerms: deliveryCorroboration.bridgeTerms }
+        : undefined
     const queryVector = capacityQueryEmbedding(input.clue.embeddingAnchor)
 
     // 对齐生产：倒排候选 cap 后再精排 / 余弦（禁止每线索全库 keyword 打分）
@@ -278,7 +284,7 @@ export function runCapacityRecallCase(input: {
       filterKeywordMatchesBeforeCollapse(scanItems, filterClue, {})
         .map(match => applyParsedClueScoreBoosts(match, parsed))
         .filter(match => !isGenericOnlyHitAgainstSpecificClue(filterClue, match.item)),
-      { limit: HYBRID_KEYWORD_POOL, noteMatchTerms: corroborationTerms }
+      { limit: HYBRID_KEYWORD_POOL, noteMatchTerms: retrievalTerms }
     )
     const keywordMs = nowMs() - keywordStart
 
@@ -345,13 +351,19 @@ export function runCapacityRecallCase(input: {
     let fused = fuseWithParsed(parsed)
     let softRanked = softPenalizeMatchesByContentTermCorroboration(
       fused,
-      corroborationTerms,
-      undefined
+      deliveryCorroboration.contentTerms,
+      undefined,
+      bridgeOpts
     )
     softRanked = filterMatchesByExcludeContentTerms(softRanked, parsed.excludeContentTerms)
 
     const hardCount = filterMatchesByExcludeContentTerms(
-      filterMatchesByContentTermCorroboration(fused, corroborationTerms, undefined),
+      filterMatchesByContentTermCorroboration(
+        fused,
+        deliveryCorroboration.contentTerms,
+        undefined,
+        bridgeOpts
+      ),
       parsed.excludeContentTerms
     ).length
     let effectiveParsed = parsed
@@ -360,8 +372,9 @@ export function runCapacityRecallCase(input: {
       fused = fuseWithParsed(effectiveParsed)
       softRanked = softPenalizeMatchesByContentTermCorroboration(
         fused,
-        corroborationTerms,
-        undefined
+        deliveryCorroboration.contentTerms,
+        undefined,
+        bridgeOpts
       )
       softRanked = filterMatchesByExcludeContentTerms(
         softRanked,
@@ -374,8 +387,9 @@ export function runCapacityRecallCase(input: {
       // 跳过 applyStoredOutcomePairsToMatches（需 chrome.storage；空 pairs 时恒等）
       let afterPairs = softPenalizeMatchesByContentTermCorroboration(
         softRanked,
-        corroborationTerms,
-        undefined
+        deliveryCorroboration.contentTerms,
+        undefined,
+        bridgeOpts
       )
       afterPairs = filterMatchesByExcludeContentTerms(
         afterPairs,
@@ -383,10 +397,13 @@ export function runCapacityRecallCase(input: {
       )
       const collapsed = collapseRecallMatches(afterPairs, {
         limit: RECALL_RESULT_POOL_LIMIT + RECALL_COLLAPSE_BACKFILL_EXTRA,
-        noteMatchTerms: corroborationTerms
+        noteMatchTerms: retrievalTerms
       })
       result = buildRecallResult(input.clue.clue, collapsed, {
-        contentTerms: corroborationTerms
+        contentTerms: deliveryCorroboration.contentTerms,
+        ...(deliveryCorroboration.bridgeTerms.length > 0
+          ? { bridgeTerms: deliveryCorroboration.bridgeTerms }
+          : {})
       })
       if (result.outcome === 'no_match') result = null
     }

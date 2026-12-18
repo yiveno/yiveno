@@ -130,6 +130,11 @@ export function buildRecallResult(
   collapsedGroups: RecallMatch[],
   options?: {
     contentTerms?: readonly string[]
+    /**
+     * 跨语言桥接词（与 contentTerms 分计）。
+     * 单独命中不构成主题佐证；须 ≥2 桥接词面或 content 命中。
+     */
+    bridgeTerms?: readonly string[]
     topic?: TopicDescriptor
     /** 命题命中集（Phase 4）；约束邻域与 Omnibox 路径不传。 */
     noteMatches?: NoteMatchSet
@@ -141,15 +146,19 @@ export function buildRecallResult(
   }
 ): RecallResult {
   const contentTerms = options?.contentTerms
+  const bridgeTerms = options?.bridgeTerms
   const topic = options?.topic
   const noteMatches = options?.noteMatches
   const topPickMinScore = options?.topPickMinScore ?? RECALL_TOP_PICK_MIN_SCORE
-  const groups =
-    contentTerms && contentTerms.length > 0
-      ? collapsedGroups.filter(match =>
-          itemCorroboratesContentTerms(match.item, contentTerms, noteMatches)
-        )
-      : collapsedGroups
+  const hasCorroborationTerms =
+    (contentTerms !== undefined && contentTerms.length > 0) ||
+    (bridgeTerms !== undefined && bridgeTerms.length > 0)
+  const corroborationOpts = bridgeTerms && bridgeTerms.length > 0 ? { bridgeTerms } : undefined
+  const groups = hasCorroborationTerms
+    ? collapsedGroups.filter(match =>
+        itemCorroboratesContentTerms(match.item, contentTerms, noteMatches, corroborationOpts)
+      )
+    : collapsedGroups
 
   if (groups.length === 0) {
     return emptyRecallResult(clue, topic)
@@ -160,12 +169,11 @@ export function buildRecallResult(
     return emptyRecallResult(clue, topic)
   }
 
-  // 安全带：有 contentTerms 却无佐证（漏网）→ 诚实空
+  // 安全带：有 content/bridge 却无佐证（漏网）→ 诚实空
   // 命题锚定的条目不是「未佐证」，不触发安全带（同一判定、同一集）。
   if (
-    contentTerms &&
-    contentTerms.length > 0 &&
-    !itemCorroboratesContentTerms(best.item, contentTerms, noteMatches)
+    hasCorroborationTerms &&
+    !itemCorroboratesContentTerms(best.item, contentTerms, noteMatches, corroborationOpts)
   ) {
     return emptyRecallResult(clue, topic)
   }

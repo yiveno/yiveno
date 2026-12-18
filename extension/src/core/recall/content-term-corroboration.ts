@@ -71,15 +71,45 @@ export function effectiveContentTermsForRecall(parsed: ParsedRecallClue): string
 }
 
 /**
- * 检索/佐证词集：`contentTerms ∪ bridgeTerms`（剥弱残留、去重、归一化）。
- * 交付层硬佐证、Hybrid soft penalty、keyword Filter、topic 派生 tokens 统一经此收敛。
- * 禁止各调用点自行拼接；UI 展示继续用 {@link effectiveContentTermsForRecall} / 原始 contentTerms。
+ * 检索/Filter 词集：`contentTerms ∪ bridgeTerms`（剥弱残留、去重、归一化）。
+ * 用于倒排 / keyword Filter / topic 派生等**检索**面。
+ * **交付硬佐证**须用 {@link corroborationTermsFromParsed} 分计 content / bridge，
+ * 禁止把本函数结果整表当 contentTerms 喂给佐证门（单桥接假命中）。
+ * UI 展示继续用 {@link effectiveContentTermsForRecall} / 原始 contentTerms。
  */
 export function retrievalContentTerms(parsed: ParsedRecallClue): string[] {
   return normalizeContentTermsForCorroboration([
     ...parsed.contentTerms,
     ...(parsed.bridgeTerms ?? [])
   ])
+}
+
+/**
+ * 佐证门用词集：content 与 bridge **分计**（均剥弱残留）。
+ * 桥接词单独命中字段不构成主题佐证，须第二独立证据（见 {@link itemCorroboratesContentTerms}）。
+ */
+export function corroborationTermsFromParsed(parsed: ParsedRecallClue): {
+  contentTerms: string[]
+  bridgeTerms: string[]
+} {
+  return {
+    contentTerms: normalizeContentTermsForCorroboration(parsed.contentTerms),
+    bridgeTerms: normalizeContentTermsForCorroboration(parsed.bridgeTerms)
+  }
+}
+
+/** 内容佐证可选参：桥接分计 + 强语义第二证据。 */
+export type ContentTermCorroborationOptions = {
+  /**
+   * 跨语言桥接词（与 contentTerms 分计）。
+   * 单独命中标题/URL/正文子串或词干 **不**构成主题佐证。
+   */
+  bridgeTerms?: readonly string[]
+  /**
+   * 强语义分已过既有门槛时，可作为「单桥接」的第二独立证据。
+   * 仅调用方显式声明；禁止把普通 embedding 弱近邻自动当成强语义。
+   */
+  strongSemantic?: boolean
 }
 
 /** 与 orchestrate.resolveEffectiveTimeConfidence 对齐（避免循环依赖）。 */
@@ -237,26 +267,49 @@ export function indexFieldCorroboratesTerm(
 }
 
 /**
- * 条目索引字段是否对任一 contentTerm 有词面佐证，或有命题锚（设计稿 §2.1 选 A）。
+ * 条目字段是否命中某一佐证词（url/domain 受限）。
+ */
+function itemFieldsHitTerm(item: MemoryItem, term: string): boolean {
+  const fields = collectFilterIndexFields(item)
+  return fields.some(field => indexFieldCorroboratesTerm(field.field, field.text, term))
+}
+
+/**
+ * 条目索引字段是否对 content / bridge 有足够词面佐证，或有命题锚（设计稿 §2.1 选 A）。
  * noteMatches 有该源 id 即通过（第 0 条 + 七条件已在构建集时验过，此处只查集）。
  * **url/domain 不吃 path 子串**（NEG-05：bridge「research」撞 owl.purdue path）。
+ *
+ * 桥接分计（Normative · 2026-12-18）：
+ * - 任一 **content** 词命中字段 → 通过（同语言词面）
+ * - 仅 **bridge** 命中：须 ≥2 个独立桥接词命中，或 1 个桥接 + `strongSemantic`
+ * - 单桥接撞标题子串（如黑洞→blackout）→ **不**通过
  */
 export function itemCorroboratesContentTerms(
   item: MemoryItem,
   contentTerms: readonly string[] | undefined,
-  noteMatches?: NoteMatchSet
+  noteMatches?: NoteMatchSet,
+  options?: ContentTermCorroborationOptions
 ): boolean {
-  const terms = normalizeContentTermsForCorroboration(contentTerms)
-  if (terms.length === 0) {
+  const content = normalizeContentTermsForCorroboration(contentTerms)
+  const bridge = normalizeContentTermsForCorroboration(options?.bridgeTerms)
+  if (content.length === 0 && bridge.length === 0) {
     return true
   }
   if (noteMatches?.has(item.id)) {
     return true
   }
-  const fields = collectFilterIndexFields(item)
-  return terms.some(term =>
-    fields.some(field => indexFieldCorroboratesTerm(field.field, field.text, term))
-  )
+  const contentHitCount = content.filter(term => itemFieldsHitTerm(item, term)).length
+  if (contentHitCount >= 1) {
+    return true
+  }
+  const bridgeHitCount = bridge.filter(term => itemFieldsHitTerm(item, term)).length
+  if (bridgeHitCount >= 2) {
+    return true
+  }
+  if (bridgeHitCount >= 1 && options?.strongSemantic === true) {
+    return true
+  }
+  return false
 }
 
 /**
@@ -291,18 +344,25 @@ export function filterContentTermsAppearingOnMatches(
 }
 
 /**
- * 有有效 contentTerms 时只保留有佐证的命中；有效词空则原样返回。
+ * 有有效 content / bridge 词时只保留有佐证的命中；两边皆空则原样返回。
  */
 export function filterMatchesByContentTermCorroboration(
   matches: RecallMatch[],
   contentTerms: readonly string[] | undefined,
-  noteMatches?: NoteMatchSet
+  noteMatches?: NoteMatchSet,
+  options?: ContentTermCorroborationOptions
 ): RecallMatch[] {
-  const terms = normalizeContentTermsForCorroboration(contentTerms)
-  if (terms.length === 0) {
+  const content = normalizeContentTermsForCorroboration(contentTerms)
+  const bridge = normalizeContentTermsForCorroboration(options?.bridgeTerms)
+  if (content.length === 0 && bridge.length === 0) {
     return matches
   }
-  return matches.filter(match => itemCorroboratesContentTerms(match.item, terms, noteMatches))
+  return matches.filter(match =>
+    itemCorroboratesContentTerms(match.item, content, noteMatches, {
+      ...(bridge.length > 0 ? { bridgeTerms: bridge } : {}),
+      ...(options?.strongSemantic === true ? { strongSemantic: true } : {})
+    })
+  )
 }
 
 /**
@@ -321,14 +381,20 @@ export const HYBRID_CORROBORATION_SOFT_PENALTY = 8
 export function softPenalizeMatchesByContentTermCorroboration(
   matches: RecallMatch[],
   contentTerms: readonly string[] | undefined,
-  noteMatches?: NoteMatchSet
+  noteMatches?: NoteMatchSet,
+  options?: ContentTermCorroborationOptions
 ): RecallMatch[] {
-  const terms = normalizeContentTermsForCorroboration(contentTerms)
-  if (terms.length === 0 || matches.length === 0) {
+  const content = normalizeContentTermsForCorroboration(contentTerms)
+  const bridge = normalizeContentTermsForCorroboration(options?.bridgeTerms)
+  if ((content.length === 0 && bridge.length === 0) || matches.length === 0) {
     return matches
   }
+  const corroborationOpts: ContentTermCorroborationOptions = {
+    ...(bridge.length > 0 ? { bridgeTerms: bridge } : {}),
+    ...(options?.strongSemantic === true ? { strongSemantic: true } : {})
+  }
   return matches.map(match => {
-    if (itemCorroboratesContentTerms(match.item, terms, noteMatches)) {
+    if (itemCorroboratesContentTerms(match.item, content, noteMatches, corroborationOpts)) {
       return match
     }
     const penalizedScore = Math.max(1, match.score - HYBRID_CORROBORATION_SOFT_PENALTY)

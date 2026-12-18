@@ -125,6 +125,7 @@ import { hasRecallTopicAnchor, withRecallTopic } from '@/core/recall/recall-topi
 import { buildNonRecallCannedFallback } from '@/core/recall/understand/build-non-recall-canned-fallback'
 import { shouldBypassNonRecallGateForVaultHit } from '@/core/recall/understand/should-bypass-non-recall-for-vault-hit'
 import {
+  corroborationTermsFromParsed,
   retrievalContentTerms,
   filterMatchesByContentTermCorroboration,
   parsedClueForTimeSoftReopen,
@@ -399,16 +400,21 @@ async function finalizeKeywordResult(
   })
   // §7.2 P3：本机 Outcome 对软调整（正例须内容佐证）。
   // Omnibox 模式（ADR-007）：单次命中即走，无多轮 Outcome 历史，跳过以省内存 + IDB 读。
-  const corroborationTerms = retrievalContentTerms(effectiveParsed)
+  const deliveryCorroboration = corroborationTermsFromParsed(effectiveParsed)
+  const bridgeOpts =
+    deliveryCorroboration.bridgeTerms.length > 0
+      ? { bridgeTerms: deliveryCorroboration.bridgeTerms }
+      : undefined
   const withPairs = options?.skipOutcomePairs
     ? matches
     : await applyStoredOutcomePairsToMatches(matches, pairClue, {
-        contentTerms: corroborationTerms
+        contentTerms: deliveryCorroboration.contentTerms
       })
   const corroborated = filterMatchesByContentTermCorroboration(
     withPairs,
-    corroborationTerms,
-    options?.noteMatches
+    deliveryCorroboration.contentTerms,
+    options?.noteMatches,
+    bridgeOpts
   )
   // A 层条件 boost：Omnibox / 行为偏好不走；无条件时原样
   const withConditionBoosts =
@@ -426,7 +432,10 @@ async function finalizeKeywordResult(
   return {
     result: injectTopic(
       buildRecallResult(displayClue, withConditionBoosts, {
-        contentTerms: corroborationTerms,
+        contentTerms: deliveryCorroboration.contentTerms,
+        ...(deliveryCorroboration.bridgeTerms.length > 0
+          ? { bridgeTerms: deliveryCorroboration.bridgeTerms }
+          : {}),
         ...(options?.noteMatches ? { noteMatches: options.noteMatches } : {}),
         ...(base.topic
           ? {
@@ -983,7 +992,12 @@ export async function fuseHybridMatches(input: {
     return null
   }
 
-  const corroborationTerms = retrievalContentTerms(input.parsed)
+  const retrievalTerms = retrievalContentTerms(input.parsed)
+  const deliveryCorroboration = corroborationTermsFromParsed(input.parsed)
+  const bridgeOpts =
+    deliveryCorroboration.bridgeTerms.length > 0
+      ? { bridgeTerms: deliveryCorroboration.bridgeTerms }
+      : undefined
   const evalOverrides = input.evalOverrides
 
   // 先全量打分再折叠到 Hybrid 关键词池，避免重复书签占满 HYBRID_KEYWORD_POOL
@@ -995,7 +1009,7 @@ export async function fuseHybridMatches(input: {
     })
       .map(match => applyParsedClueScoreBoosts(match, input.parsed))
       .filter(match => !isGenericOnlyHitAgainstSpecificClue(input.filterClue, match.item)),
-    { limit: HYBRID_KEYWORD_POOL, noteMatchTerms: corroborationTerms }
+    { limit: HYBRID_KEYWORD_POOL, noteMatchTerms: retrievalTerms }
   )
 
   const embeddedCandidates = input.items.flatMap(item => {
@@ -1103,13 +1117,19 @@ export async function fuseHybridMatches(input: {
   // 交付仍经 buildRecallResult 硬滤；硬滤后空 → return null 降级全库关键词。
   let softRanked = softPenalizeMatchesByContentTermCorroboration(
     fused,
-    corroborationTerms,
-    input.noteMatches
+    deliveryCorroboration.contentTerms,
+    input.noteMatches,
+    bridgeOpts
   )
   // 明确排除硬过滤（与 keyword 同规；软佐证不保证排除，故此处硬切）
   softRanked = filterMatchesByExcludeContentTerms(softRanked, input.parsed.excludeContentTerms)
   const hardCorroboratedCount = filterMatchesByExcludeContentTerms(
-    filterMatchesByContentTermCorroboration(fused, corroborationTerms, input.noteMatches),
+    filterMatchesByContentTermCorroboration(
+      fused,
+      deliveryCorroboration.contentTerms,
+      input.noteMatches,
+      bridgeOpts
+    ),
     input.parsed.excludeContentTerms
   ).length
   let effectiveParsed = input.parsed
@@ -1121,14 +1141,20 @@ export async function fuseHybridMatches(input: {
     fused = fuseWithParsed(effectiveParsed)
     softRanked = softPenalizeMatchesByContentTermCorroboration(
       fused,
-      corroborationTerms,
-      input.noteMatches
+      deliveryCorroboration.contentTerms,
+      input.noteMatches,
+      bridgeOpts
     )
     softRanked = filterMatchesByExcludeContentTerms(softRanked, effectiveParsed.excludeContentTerms)
     input.trace('info', 'Hybrid：硬佐证空窗，已做一次时间 soft 回退', {
       afterSoftCount: softRanked.length,
       afterHardCount: filterMatchesByExcludeContentTerms(
-        filterMatchesByContentTermCorroboration(fused, corroborationTerms, input.noteMatches),
+        filterMatchesByContentTermCorroboration(
+          fused,
+          deliveryCorroboration.contentTerms,
+          input.noteMatches,
+          bridgeOpts
+        ),
         effectiveParsed.excludeContentTerms
       ).length
     })
@@ -1145,13 +1171,14 @@ export async function fuseHybridMatches(input: {
   }
 
   const withPairs = await applyStoredOutcomePairsToMatches(softRanked, input.pairClue, {
-    contentTerms: corroborationTerms
+    contentTerms: deliveryCorroboration.contentTerms
   })
   // 与上一步同源 soft penalty；交付硬滤在 buildRecallResult。
   let afterPairs = softPenalizeMatchesByContentTermCorroboration(
     withPairs,
-    corroborationTerms,
-    input.noteMatches
+    deliveryCorroboration.contentTerms,
+    input.noteMatches,
+    bridgeOpts
   )
   afterPairs = filterMatchesByExcludeContentTerms(afterPairs, effectiveParsed.excludeContentTerms)
 
@@ -1186,10 +1213,13 @@ export async function fuseHybridMatches(input: {
 
   const collapsed = collapseRecallMatches(afterPairs, {
     limit: RECALL_RESULT_POOL_LIMIT + RECALL_COLLAPSE_BACKFILL_EXTRA,
-    noteMatchTerms: corroborationTerms
+    noteMatchTerms: retrievalTerms
   })
   const result = buildRecallResult(input.displayClue, collapsed, {
-    contentTerms: corroborationTerms,
+    contentTerms: deliveryCorroboration.contentTerms,
+    ...(deliveryCorroboration.bridgeTerms.length > 0
+      ? { bridgeTerms: deliveryCorroboration.bridgeTerms }
+      : {}),
     ...(input.noteMatches ? { noteMatches: input.noteMatches } : {}),
     ...(evalOverrides?.topPickMinScore === undefined
       ? {}

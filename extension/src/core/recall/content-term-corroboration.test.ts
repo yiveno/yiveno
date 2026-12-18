@@ -278,7 +278,13 @@ describe('bridgeTerms · retrievalContentTerms 跨语言佐证', () => {
     expect(terms).toEqual(
       expect.arrayContaining(['可见性', 'asynchronous', 'observer', 'intersection'])
     )
-    expect(itemCorroboratesContentTerms(intersectionObserverDoc, terms)).toBe(true)
+    const content = normalizeContentTermsForCorroboration(parsed.contentTerms)
+    const bridge = normalizeContentTermsForCorroboration(parsed.bridgeTerms)
+    expect(
+      itemCorroboratesContentTerms(intersectionObserverDoc, content, undefined, {
+        bridgeTerms: bridge
+      })
+    ).toBe(true)
   })
 
   it('无 bridgeTerms 时同一英文条目不通过', () => {
@@ -288,7 +294,10 @@ describe('bridgeTerms · retrievalContentTerms 跨语言佐证', () => {
       confidence: 'medium'
     }
     expect(
-      itemCorroboratesContentTerms(intersectionObserverDoc, retrievalContentTerms(parsed))
+      itemCorroboratesContentTerms(
+        intersectionObserverDoc,
+        normalizeContentTermsForCorroboration(parsed.contentTerms)
+      )
     ).toBe(false)
   })
 
@@ -299,12 +308,17 @@ describe('bridgeTerms · retrievalContentTerms 跨语言佐证', () => {
       bridgeTerms: ['异步', '可见性', '观察', '接口'],
       confidence: 'medium'
     }
-    const terms = retrievalContentTerms(parsed)
-    expect(itemCorroboratesContentTerms(zhVisibilityDoc, terms)).toBe(true)
+    const content = normalizeContentTermsForCorroboration(parsed.contentTerms)
+    const bridge = normalizeContentTermsForCorroboration(parsed.bridgeTerms)
+    expect(
+      itemCorroboratesContentTerms(zhVisibilityDoc, content, undefined, { bridgeTerms: bridge })
+    ).toBe(true)
     const matches: RecallMatch[] = [
       { item: zhVisibilityDoc, score: 50, matchedFields: ['embedding'] }
     ]
-    const soft = softPenalizeMatchesByContentTermCorroboration(matches, terms)
+    const soft = softPenalizeMatchesByContentTermCorroboration(matches, content, undefined, {
+      bridgeTerms: bridge
+    })
     expect(soft[0]?.score).toBe(50)
   })
 
@@ -356,8 +370,11 @@ describe('佐证门 · url/domain 不吃 path 假命中（NEG-05）', () => {
       bridgeTerms: ['antarctica', 'research', 'station', 'life'],
       confidence: 'medium'
     }
-    const terms = retrievalContentTerms(parsed)
-    expect(itemCorroboratesContentTerms(apaGuide, terms)).toBe(false)
+    const content = normalizeContentTermsForCorroboration(parsed.contentTerms)
+    const bridge = normalizeContentTermsForCorroboration(parsed.bridgeTerms)
+    expect(
+      itemCorroboratesContentTerms(apaGuide, content, undefined, { bridgeTerms: bridge })
+    ).toBe(false)
     const result = buildRecallResult(
       parsed.raw,
       [
@@ -367,7 +384,7 @@ describe('佐证门 · url/domain 不吃 path 假命中（NEG-05）', () => {
           matchedFields: ['embedding', 'url', 'hybridRrf']
         }
       ],
-      { contentTerms: terms }
+      { contentTerms: content, bridgeTerms: bridge }
     )
     expect(result.outcome).toBe('no_match')
     expect(result.topPick).toBeNull()
@@ -375,6 +392,107 @@ describe('佐证门 · url/domain 不吃 path 假命中（NEG-05）', () => {
 
   it('品牌词 slack 对齐 domain 标签仍可通过', () => {
     expect(itemCorroboratesContentTerms(slackHowTo, ['slack'])).toBe(true)
+  })
+
+  /**
+   * 桥接假命中（2026-12-18 真机）：「黑洞信息悖论」→ LLM bridge「blackout」
+   * 撞上 HR 书签标题 blackout dates；单桥接子串不得撑过佐证门 / 确定卡。
+   * 机制测：禁止对黑洞/blackout 特例。
+   */
+  it('单桥接词撞标题子串、无第二证据 → 不佐证；交付诚实空', () => {
+    const blackoutHr = createBookmarkMemoryItem({
+      ...bookmarkCtx,
+      payload: {
+        title: 'PTO request windows and blackout dates',
+        url: 'https://hr.example.com/pto/blackout-windows',
+        domain: 'hr.example.com',
+        chromeBookmarkId: 'pto-blackout-1'
+      }
+    })
+    const contentTerms = normalizeContentTermsForCorroboration(['黑洞', '信息', '悖论'])
+    const bridgeTerms = normalizeContentTermsForCorroboration([
+      'blackhole',
+      'blackout',
+      'information',
+      'paradox'
+    ])
+    expect(itemCorroboratesContentTerms(blackoutHr, contentTerms, undefined, { bridgeTerms })).toBe(
+      false
+    )
+
+    const result = buildRecallResult(
+      '黑洞信息悖论',
+      [
+        {
+          item: blackoutHr,
+          score: RECALL_TOP_PICK_MIN_SCORE + 12,
+          matchedFields: ['title', 'url', 'embedding', 'hybridRrf']
+        }
+      ],
+      { contentTerms, bridgeTerms }
+    )
+    expect(result.outcome).toBe('no_match')
+    expect(result.topPick).toBeNull()
+  })
+
+  it('桥接 + 第二独立词面证据 → 仍佐证并通过交付', () => {
+    const paradoxDoc = createBookmarkMemoryItem({
+      ...bookmarkCtx,
+      payload: {
+        title: 'Black hole information paradox — a short primer',
+        url: 'https://physics.example.com/black-hole-information-paradox',
+        domain: 'physics.example.com',
+        chromeBookmarkId: 'bh-paradox-1'
+      }
+    })
+    const contentTerms = normalizeContentTermsForCorroboration(['黑洞', '信息', '悖论'])
+    const bridgeTerms = normalizeContentTermsForCorroboration([
+      'blackhole',
+      'blackout',
+      'information',
+      'paradox'
+    ])
+    // 标题含 black + hole 形态 / information / paradox 等多桥接词 → 第二证据成立
+    expect(itemCorroboratesContentTerms(paradoxDoc, contentTerms, undefined, { bridgeTerms })).toBe(
+      true
+    )
+
+    const result = buildRecallResult(
+      '黑洞信息悖论',
+      [
+        {
+          item: paradoxDoc,
+          score: RECALL_TOP_PICK_MIN_SCORE + 12,
+          matchedFields: ['title', 'embedding']
+        }
+      ],
+      { contentTerms, bridgeTerms }
+    )
+    expect(result.outcome).toBe('top_pick')
+    expect(result.topPick?.item.id).toBe(paradoxDoc.id)
+  })
+
+  it('单桥接 + 调用方声明强语义 → 可作为第二证据放行', () => {
+    const blackoutHr = createBookmarkMemoryItem({
+      ...bookmarkCtx,
+      payload: {
+        title: 'Company blackout calendar',
+        url: 'https://hr.example.com/calendar',
+        domain: 'hr.example.com',
+        chromeBookmarkId: 'pto-blackout-2'
+      }
+    })
+    const contentTerms = normalizeContentTermsForCorroboration(['黑洞'])
+    const bridgeTerms = normalizeContentTermsForCorroboration(['blackout'])
+    expect(itemCorroboratesContentTerms(blackoutHr, contentTerms, undefined, { bridgeTerms })).toBe(
+      false
+    )
+    expect(
+      itemCorroboratesContentTerms(blackoutHr, contentTerms, undefined, {
+        bridgeTerms,
+        strongSemantic: true
+      })
+    ).toBe(true)
   })
 
   it('状态文：卡字段不含 contentTerms → filter 为空', () => {
