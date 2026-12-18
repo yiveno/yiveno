@@ -16,7 +16,7 @@
 3. 若本次带接通参数 `connect_extension=1`：官网用当前 access 调 Worker `POST /api/auth/device-register`（`mode=website_connect`）签发 device token → **交接**（`YIVENO_AUTH_DEVICE_HANDOFF`）。多设备可并存（软上限 20）；**无** 409 / 挤掉弹窗。
 4. 纯官网登录（无接通参数）**不**改扩展设备；扩展靠 Connect / UI 桥接通（ADR-018 / ADR-019）。
 5. ~~反向接通~~（批 B 已下线）：不再提供 `POST /api/auth/website-session` / `/auth/from-extension`；账户管理在扩展 Settings。历史 `/account` 仅为分流页 → `/login` 或 `/pricing`。
-6. **安装级试用令牌（默认未登录云 AI）：** 扩展持 `yiveno:extension_install_id` → Turnstile（既有官网桥）→ Worker `POST /api/auth/trial-token` 签发 opaque **`ytt_`**；本机存 `yiveno:trial_token_session`。**不是账号**：无 userId、无同步、无 owner 桶；只放行 `hosted/complete` · `hosted/quota` · `embed`（终身 LLM **15** / embed **30**）。同步 / MCP / Dreaming / 删号 / 设备等遇 `ytt_` → **403** `trial_token_not_allowed`。同 installId 幂等重取；重装（新 installId）重置额度（接受，不做 IP 指纹）。
+6. **安装级试用令牌（默认未登录云 AI）：** 扩展持 `yiveno:extension_install_id` → Turnstile（既有官网桥）→ Worker `POST /api/auth/trial-token` 签发 opaque **`ytt_`**；本机存 `yiveno:trial_token_session`。**不是账号**：无 userId、无同步、无 owner 桶；只放行 `hosted/complete` · `hosted/quota` · `embed`（终身 LLM **500** / embed **1000**；**开发期临时放大 2026-12-19**，上线前恢复 **15** / **30**）。同步 / MCP / Dreaming / 删号 / 设备等遇 `ytt_` → **403** `trial_token_not_allowed`。同 installId 幂等重取；重装（新 installId）重置额度（接受，不做 IP 指纹）。
 7. **已登录：** 仅 `yiveno:device_session`（`ydt_`）。启动清残留 `yiveno:auth_session` 与匿名 `device_session`。身份签：`trial`（有安装试用令牌）/ `free` / `pro` / `unknown`（**无** anonymous 档）。
 8. 设备列表 / 改名 / 撤销：扩展 Settings（正式 device Bearer）；试用令牌与残留匿名 device → 拒绝。
 9. **存量** GoTrue `is_anonymous` 用户：周日 UTC 03:00 cron（默认 dry-run）清理（ADR-028 清理条款仍有效；**不**再创建新匿名号）。**安装级试用令牌不进此清理**（无 Auth 用户行）。
@@ -276,15 +276,15 @@ flowchart TD
 
 > **不是账号。** 无 userId、无同步、无 owner 桶。GoTrue 匿名账号路径已退役（C2）；额度数字不变。
 
-| 项         | 口径                                                                                                |
-| ---------- | --------------------------------------------------------------------------------------------------- |
-| **签发**   | `POST /api/auth/trial-token` + `{ installId, turnstileToken }`；首次须 Turnstile；同 installId 幂等 |
-| **本机键** | `yiveno:extension_install_id`（签出不清）· `yiveno:trial_token_session`                             |
-| **Bearer** | `ytt_` + 64 hex；扩展 `getWorkerApiAccessToken` 在无 device 时回落至此                              |
-| **允许**   | `GET /api/ai/hosted/quota` · `POST /api/ai/hosted/complete` · `POST /api/ai/embed`（终身 15 / 30）  |
-| **拒绝**   | 同步 / MCP / Dreaming / extract / 设备 / 删号 / portal 等 → **403** `trial_token_not_allowed`       |
-| **触发**   | 云 AI 需求默认 `ensureTrialToken`                                                                   |
-| **呈现**   | Settings 使用情况：`tier=trial`；令牌失效 / 额度耗尽诚实文案 + 登录引导                             |
+| 项         | 口径                                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **签发**   | `POST /api/auth/trial-token` + `{ installId, turnstileToken }`；首次须 Turnstile；同 installId 幂等                       |
+| **本机键** | `yiveno:extension_install_id`（签出不清）· `yiveno:trial_token_session`                                                   |
+| **Bearer** | `ytt_` + 64 hex；扩展 `getWorkerApiAccessToken` 在无 device 时回落至此                                                    |
+| **允许**   | `GET /api/ai/hosted/quota` · `POST /api/ai/hosted/complete` · `POST /api/ai/embed`（终身 500 / 1000；上线前恢复 15 / 30） |
+| **拒绝**   | 同步 / MCP / Dreaming / extract / 设备 / 删号 / portal 等 → **403** `trial_token_not_allowed`                             |
+| **触发**   | 云 AI 需求默认 `ensureTrialToken`                                                                                         |
+| **呈现**   | Settings 使用情况：`tier=trial`；令牌失效 / 额度耗尽诚实文案 + 登录引导                                                   |
 
 ---
 

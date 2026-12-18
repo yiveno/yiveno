@@ -6,7 +6,7 @@
  * - 闲聊二次回复的 system 含动态行（日期 / intent / previousReply）；nlu 一 taskKind 对应解析版与闲聊版两套 prompt。
  * - 硬搬服务端模板会拆扩展侧 builders；更彻底的服务端模板渲染另立批。
  * - 残留风险：攻击者可在规范 system 后追加指令（后缀注入）；但须持有效 device token，
- *   且受自有配额约束（匿名终身 15 次），滥用价值有限。
+ *   且受自有配额约束（匿名终身次数；开发期临时 500，上线前恢复 15），滥用价值有限。
  */
 
 import { HOSTED_ROUTE_TASK_KINDS, type HostedRouteTaskKind } from '../../config/ai-task-kind'

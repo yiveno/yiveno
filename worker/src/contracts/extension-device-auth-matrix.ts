@@ -294,7 +294,7 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     anonymous: 'forbid_403',
     trialToken: 'allow',
     extensionPathLiterals: ['/api/ai/embed'],
-    note: 'embeddings；匿名/试用终身 30'
+    note: 'embeddings；匿名/试用终身 1000（开发期临时；上线前恢复 30）'
   },
   {
     method: 'POST',

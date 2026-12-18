@@ -137,8 +137,8 @@ describe('trial-token 全链', () => {
     }
     expect(body.success).toBe(true)
     expect(body.data.trialToken.startsWith(TRIAL_TOKEN_PREFIX)).toBe(true)
-    expect(body.data.hostedLimit).toBe(15)
-    expect(body.data.embedLimit).toBe(30)
+    expect(body.data.hostedLimit).toBe(500)
+    expect(body.data.embedLimit).toBe(1000)
     expect(body.data.reused).toBe(false)
   })
 
@@ -201,9 +201,9 @@ describe('trial-token 全链', () => {
     }
     expect(body.tier).toBe('trial')
     expect(body.used).toBe(2)
-    expect(body.limit).toBe(15)
+    expect(body.limit).toBe(500)
     expect(body.embedUsed).toBe(5)
-    expect(body.embedLimit).toBe(30)
+    expect(body.embedLimit).toBe(1000)
     expect(body.monthKey).toBe('lifetime')
     expect(body.resetsAt).toBeNull()
   })
@@ -214,7 +214,7 @@ describe('trial-token 全链', () => {
     await putTrialTokenRecord(env, token, {
       installId: INSTALL_ID,
       createdAt: new Date().toISOString(),
-      hostedUsed: 14,
+      hostedUsed: 499,
       embedUsed: 0
     })
 
@@ -234,9 +234,9 @@ describe('trial-token 全链', () => {
     expect(ok.status).toBe(200)
     const okBody = (await ok.json()) as { quota: { tier: string; used: number } }
     expect(okBody.quota.tier).toBe('trial')
-    expect(okBody.quota.used).toBe(15)
+    expect(okBody.quota.used).toBe(500)
     const record = await getTrialTokenRecord(env, token)
-    expect(record?.hostedUsed).toBe(15)
+    expect(record?.hostedUsed).toBe(500)
 
     const denied = await app.request(
       '/api/ai/hosted/complete',
@@ -287,7 +287,7 @@ describe('trial-token 全链', () => {
       installId: INSTALL_ID,
       createdAt: new Date().toISOString(),
       hostedUsed: 0,
-      embedUsed: 30
+      embedUsed: 1000
     })
     const denied = await app.request(
       '/api/ai/embed',

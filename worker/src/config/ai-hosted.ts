@@ -9,19 +9,24 @@
 export const AI_HOSTED_DEFAULT_MODEL = 'deepseek-flash'
 
 /** 登录 Free：每月 Clue LLM 次数（Normative 起步值） */
-export const AI_HOSTED_FREE_MONTHLY_QUOTA = 60
+// 开发期临时放大（2026-12-19）；上线前恢复 60
+export const AI_HOSTED_FREE_MONTHLY_QUOTA = 2000
 
 /** Pro：每月 Clue LLM 次数（Normative 起步值） */
-export const AI_HOSTED_PRO_MONTHLY_QUOTA = 1000
+// 开发期临时放大（2026-12-19）；上线前恢复 1000
+export const AI_HOSTED_PRO_MONTHLY_QUOTA = 20000
 
 /** 登录 Free：日软盖 */
-export const AI_HOSTED_FREE_DAILY_CAP = 10
+// 开发期临时放大（2026-12-19）；上线前恢复 10
+export const AI_HOSTED_FREE_DAILY_CAP = 200
 
 /** Pro：日软盖 */
-export const AI_HOSTED_PRO_DAILY_CAP = 120
+// 开发期临时放大（2026-12-19）；上线前恢复 120
+export const AI_HOSTED_PRO_DAILY_CAP = 2000
 
 /** 匿名试用：LLM 终身次数（不按月重置） */
-export const AI_HOSTED_ANONYMOUS_LIFETIME_QUOTA = 15
+// 开发期临时放大（2026-12-19）；上线前恢复 15
+export const AI_HOSTED_ANONYMOUS_LIFETIME_QUOTA = 500
 
 /** DeepSeek API 默认 Base URL（未配 Gateway 时的 URL 解析回落；原生 adapter 仍要求 Gateway） */
 export const DEEPSEEK_DEFAULT_BASE_URL = 'https://api.deepseek.com'

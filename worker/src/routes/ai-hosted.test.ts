@@ -583,7 +583,7 @@ describe('hosted ai routes', () => {
     expect(response.status).toBe(200)
     const data = (await response.json()) as { model: string; limit: number }
     expect(data.model).toBe('deepseek-flash')
-    expect(data.limit).toBe(1000)
+    expect(data.limit).toBe(20000)
   })
 
   test('handleHostedQuota returns free tier limit when not pro', async () => {
@@ -601,8 +601,8 @@ describe('hosted ai routes', () => {
     expect(response.status).toBe(200)
     const data = (await response.json()) as { tier: string; limit: number; dailyLimit: number }
     expect(data.tier).toBe('free')
-    expect(data.limit).toBe(60)
-    expect(data.dailyLimit).toBe(10)
+    expect(data.limit).toBe(2000)
+    expect(data.dailyLimit).toBe(200)
   })
 
   test('handleHostedComplete accepts valid parse messages（缺省 taskKind=nlu）', async () => {

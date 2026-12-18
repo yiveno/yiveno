@@ -13,8 +13,9 @@ export const TRIAL_TOKEN_PREFIX = 'ytt_' as const
 const TRIALTOK_PREFIX = 'trialtok:' as const
 const INSTALL_TRIAL_PREFIX = 'install_trial:' as const
 
-/** 试用 embed 终身上限（与匿名档同 Normative 30） */
-export const TRIAL_EMBED_LIFETIME_QUOTA = 30
+/** 试用 embed 终身上限（与匿名档同数；线索 15→500 同比例 30→1000） */
+// 开发期临时放大（2026-12-19）；上线前恢复 30
+export const TRIAL_EMBED_LIFETIME_QUOTA = 1000
 
 /** 试用令牌权威记录（计数在此；无 userId） */
 export type TrialTokenRecord = {

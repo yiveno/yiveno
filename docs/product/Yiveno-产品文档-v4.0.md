@@ -1266,11 +1266,13 @@ schema：`extension/src/core/messaging/*`、`chrome-bookmark-import-state.ts`。
 
 **托管 LLM 配额（Normative · 起步值，env 可调）：**
 
-| 档位      | Clue LLM（口语理解） | 日软盖        | 用尽                       |
-| --------- | -------------------- | ------------- | -------------------------- |
-| 未登录    | 0（仅规则）          | —             | —                          |
-| 登录 Free | **60 次/月**         | **10 次/日**  | 降级规则理解，**不禁止找** |
-| Pro       | **1 000 次/月**      | **120 次/日** | 同左                       |
+> **开发期临时放大（2026-12-19）：** 下表为当前生效值。上线前恢复：Free **60**/月·**10**/日；Pro **1 000**/月·**120**/日；试用终身 LLM **15** / embed **30**。
+
+| 档位      | Clue LLM（口语理解） | 日软盖          | 用尽                       |
+| --------- | -------------------- | --------------- | -------------------------- |
+| 未登录    | 0（仅规则）          | —               | —                          |
+| 登录 Free | **2 000 次/月**      | **200 次/日**   | 降级规则理解，**不禁止找** |
+| Pro       | **20 000 次/月**     | **2 000 次/日** | 同左                       |
 
 计量（成功计费 · peek-then-commit）：一次成功的 `POST /api/ai/hosted/complete` = 1；`POST /api/ai/embed` 一次成功 batch = 1；`POST /api/ai/enrichment/complete` 用户日配额与 IP 日配额均在成功 parse 后各 +1。校验失败 / provider 失败 / parse 失败 / 无效 body **不扣**。正式 hosted/embed 路径须登录 Bearer。`/api/ai/clue/complete` 仅开发/兜底（IP 日配额）。Enrichment 月配额（Free 30 / Pro 500）后续接线；此前仍走现有日配额。
 
@@ -1930,7 +1932,7 @@ Chrome API / 选区
 - **登录态对齐（Normative）**：
   - **本段用词（读契约前）：** **设备注册** = Worker `POST /api/auth/device-register` 签发 **device token**（opaque Bearer；扩展持久化 `yiveno:device_session`）；**交接** = 把 device 载荷写入扩展（消息 `YIVENO_AUTH_DEVICE_HANDOFF`；**≠** Omnibox 换赛道）；**探测登录态** = 官网询问扩展是否已登录及用户（`STATUS_PROBE` / `YIVENO_EXTENSION_AUTH_STATUS_PROBE`）；**作废票** = `uninstallRevokeToken`（payload=`{userId,deviceId}`，消费时撤该设备 token；≠ refresh）；**keep_local** = 设备撤销等非用户主动退登时，将账号桶（摘录+书签）全量回迁本地档；**用户主动退出**默认 `clear_local`（清空本机账号资料）；**静默并库** = 登录后偷偷并入本机摘录（旧称 absorb，**禁止**）；**接通参数** = URL `connect_extension=1`。旧 `extension-session` mint / 单活跃租约 / 挤掉弹窗 **已退役**（`POST /api/auth/extension-session` → **410**）。详释见 `docs/AUTH_GUIDE.md` · `docs/device-token-design.md`。
   - **登录方式（Normative · 官网唯一入口）：** `/login` 提供 **Email OTP**（`signInWithOtp` → 用户输入邮件验证码 `verifyOtp`；邮件模板内 magic link 亦可回跳 `/auth/callback`）与 **Google / Microsoft** OAuth。三者建立的均为带 **email** 的 Supabase Auth user，再走下方**设备注册并交接**（device token）。**禁止**扩展本机 OAuth 弹窗作主路径。**未上线：** 手机号短信、微信/支付宝 IdP、邮箱密码。运维须在 Supabase 启用 Email、模板含 `{{ .Token }}`；生产 SMTP 用阿里云 DirectMail。**Email OTP 位数（Normative）：** Dashboard **Email OTP length** 与仓内 `EMAIL_OTP_LENGTH`（`website/src/services/auth-email.ts`）**精确一致**（当前 **6**）；客户端校验精确 6 位、无区间容差。**Email OTP 防刷（Normative）：** Supabase Attack Protection **必须开启** Cloudflare Turnstile（人机验证产品）；官网发码前完成 bot check 并传 `captchaToken`；Secret 只存 Dashboard。另配合 Auth Rate Limits（发信配额 / 同邮箱间隔 / IP）。**官网重发冷却（Normative）：** 发码成功后 **60s** UI 冷却；截止时间存 **`sessionStorage`**（同标签刷新/后退恢复剩余秒与 Code 区，不自动再发；关标签丢弃）；验码成功清键。码区态邮箱只读；**换邮箱**出口（en：_Use a different email_；经官网 `i18n` en/zh_CN；或改成另一地址）须清冷却键并收起码区，方可换址重发。`/login` 用户可见文案走 `website/src/i18n`。硬闸仍是服务端限流。详见 `docs/AUTH_GUIDE.md`。
-  - **安装级试用令牌（Normative · 批 C1）：** 未登录需云 AI 时默认走安装级 opaque Bearer（`ytt_`；`POST /api/auth/trial-token` + `installId` + Turnstile）。**不是账号**：无 userId、无同步、无 owner 桶；本机键 `yiveno:extension_install_id` + `yiveno:trial_token_session`。只放行托管 LLM / embed / 配额只读（终身 **15** / **30**，与匿名档同数）；同步 / MCP / Dreaming / 删号 / 设备等 → **403** `trial_token_not_allowed`。同 install 幂等；重装重置额度（接受）。额度耗尽 / 令牌失效须诚实文案 + 登录引导。详释 `docs/AUTH_GUIDE.md`。
+  - **安装级试用令牌（Normative · 批 C1）：** 未登录需云 AI 时默认走安装级 opaque Bearer（`ytt_`；`POST /api/auth/trial-token` + `installId` + Turnstile）。**不是账号**：无 userId、无同步、无 owner 桶；本机键 `yiveno:extension_install_id` + `yiveno:trial_token_session`。只放行托管 LLM / embed / 配额只读（终身 **500** / **1000**，与匿名档同数；**开发期临时放大 2026-12-19**，上线前恢复 **15** / **30**）；同步 / MCP / Dreaming / 删号 / 设备等 → **403** `trial_token_not_allowed`。同 install 幂等；重装重置额度（接受）。额度耗尽 / 令牌失效须诚实文案 + 登录引导。详释 `docs/AUTH_GUIDE.md`。
   - **匿名试用与转正（已退役 · C2 · 原 ADR-028 / ADR-029）：** **已删除。** 身份两态：未登录试用（安装级试用令牌 · 额度不变）/ 已登录（官网 Connect → `device-register` `website_connect`）。启动时清本机残留匿名 `device_session` 并 remap 摘录桶回 `localProfile`。服务端存量匿名用户靠 `anonymous-cleanup` 自然过期（不迁移计数）。云 AI 未登录只走试用令牌；Turnstile 页仍服务试用签发。
   - **匿名超期清理（Normative · ADR-028）：** 每周日 UTC 03:00 Worker cron 扫描 `is_anonymous=true` 且（`last_sign_in_at` 超 **90** 天，或从未登录且 `created_at` 超 90 天）的 Auth 用户；已转正永不入选。删除顺序：撤该用户全部 device token → 删 `user_meta` → 删匿名配额 key → Admin `deleteUser`。每轮上限 **500**。默认 **dry-run**（`ANON_CLEANUP_DRY_RUN` 未设或非 `'false'` 只记日志）；运维确认删除集后再显式关 dry-run。匿名行无云端业务数据，删除前不备份；本机库不受影响。
   - 登录：仅当本次带扩展接通意图（`/login?connect_extension=1&extension_id=…` 写入 sessionStorage）时，官网 **Email OTP / OAuth** / 已登录收尾才**设备注册**。流程：官网先**探测扩展登录态**——**已登录且同一 `userId` → 跳过注册**；否则 → Worker `POST /api/auth/device-register`（`mode=website_connect`，Bearer=官网 access）签发 device token → **交接**（`YIVENO_AUTH_DEVICE_HANDOFF`）回传扩展（并记住 `extension_id`）；交接可附一次性**作废票**。**禁止**把官网 refresh_token 直接递给扩展。**禁止**仅凭 `yiveno_last_extension_id` 静默重注册。**禁止**仅凭 `extension_id` 静默注册（`extension_id` **只**记回传目标）。注册/交接失败 → `/login?extension_connected=0`（接通失败态）；handoff 失败须尽力 `device-revoke-self` 回滚刚发的设备。成功 → 登录页接通完成态。

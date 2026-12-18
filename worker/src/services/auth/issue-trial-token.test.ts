@@ -44,7 +44,7 @@ describe('issueTrialToken', () => {
     } as unknown as Env
   })
 
-  test('首次签发：Turnstile 通过 → 返回 ytt_ 令牌与 15/30 上限', async () => {
+  test('首次签发：Turnstile 通过 → 返回 ytt_ 令牌与 500/1000 上限', async () => {
     const result = await issueTrialToken(
       env,
       { installId: INSTALL_A, turnstileToken: 'tok', ip: '1.1.1.1' },
@@ -54,8 +54,8 @@ describe('issueTrialToken', () => {
     if (!result.ok) return
     expect(result.trialToken.startsWith(TRIAL_TOKEN_PREFIX)).toBe(true)
     expect(result.reused).toBe(false)
-    expect(result.hostedLimit).toBe(15)
-    expect(result.embedLimit).toBe(30)
+    expect(result.hostedLimit).toBe(500)
+    expect(result.embedLimit).toBe(1000)
     expect(result.hostedUsed).toBe(0)
     expect(result.embedUsed).toBe(0)
 

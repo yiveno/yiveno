@@ -5,7 +5,7 @@
  * - `/enrichment/complete`：Capture enrichment（双栈 Bearer；用户+IP 日配额）
  * - `/gs-clue-samples/complete`：Getting Started 示意 clue（双栈 Bearer 含匿名；用户+IP 日配额）
  * - `/hosted/*`：托管口语 LLM（三栈：device / supabase / 试用令牌 + 月/终身配额）
- * - `/embed`：embeddings（三栈；试用终身 30）
+ * - `/embed`：embeddings（三栈；试用终身 1000；上线前恢复 30）
  * - `/dreaming/complete`：夜间命题批量编译（双栈 Bearer；匿名 403；拒试用令牌）
  * - `/extract/complete`：打开库内页内容提炼（双栈 Bearer；匿名 403；独立配额）
  * - `/preference/parse`：偏好自由文本轻量解析（双栈 Bearer；计 1 次 hosted 配额）
@@ -80,7 +80,7 @@ aiRouter.post('/gs-clue-samples/complete', deviceAuth(), async c => {
 /**
  * POST /api/ai/embed
  *
- * Workers AI bge-m3；三栈鉴权；匿名/试用终身 30 次调用。
+ * Workers AI bge-m3；三栈鉴权；匿名/试用终身 1000 次调用（上线前恢复 30）。
  */
 aiRouter.post('/embed', deviceAuthOrTrialAuth(), async c => {
   if (readIsTrial(c)) {
