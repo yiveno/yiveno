@@ -331,4 +331,85 @@ describe('typeAnchor · video 硬门不挡书签形态视频内容', () => {
     expect(pool.every(match => memoryItemMatchesObjectType(match.item, 'song'))).toBe(true)
     expect(pool.some(match => match.item.id === movie.id)).toBe(false)
   })
+
+  /**
+   * 真机续修：LLM 常把英文放 content、中文主题放 bridge；单桥接过不了佐证门，
+   * 类型证据根本没机会判 → 整类 0 卡「没有相关的视频」。
+   * 线索原文已出现的桥接词须当 content 佐证（非灰名单同义）。
+   */
+  it('无实体词视频泛找：英文 content + 线索表面中文 bridge → 平台书签进邻域', () => {
+    const movie = bookmark({
+      id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeffff',
+      title: '漫威 复仇者联盟',
+      url: 'https://www.iqiyi.com/v_marvel.html',
+      domain: 'www.iqiyi.com'
+    })
+    const mathYt = bookmark({
+      id: 'bbbbbbbb-cccc-4ddd-8eee-ffffaaaaaaaa',
+      title: '线性代数本质 · 数学可视化',
+      url: 'https://www.youtube.com/watch?v=math01',
+      domain: 'www.youtube.com'
+    })
+    const songBm = bookmark({
+      id: 'cccccccc-dddd-4eee-8fff-aaaabbbbcccc',
+      title: '漫威主题曲',
+      url: 'https://music.163.com/song?id=42',
+      domain: 'music.163.com',
+      tags: ['song']
+    })
+
+    const marvelClue = '想看漫威电影'
+    const marvel = recallByKeywordWithParsedClue([movie, mathYt, songBm], marvelClue, {
+      nowMs: NOW_MS,
+      parsed: withVideoContent(marvelClue, ['marvel'], {
+        ...parseRecallClue(marvelClue, { nowMs: NOW_MS }),
+        contentTerms: ['marvel'],
+        bridgeTerms: ['漫威'],
+        objectTypes: ['video'],
+        typeAnchor: 'video'
+      })
+    })
+    const marvelPool = [...(marvel.topPick ? [marvel.topPick] : []), ...marvel.alsoPossible]
+    expect(marvel.outcome).not.toBe('no_match')
+    expect(marvelPool.some(match => match.item.id === movie.id)).toBe(true)
+    expect(marvelPool.every(match => memoryItemMatchesObjectType(match.item, 'video'))).toBe(true)
+    expect(marvelPool.some(match => match.item.id === songBm.id)).toBe(false)
+
+    const mathClue = '找个讲数学的视频看看'
+    const math = recallByKeywordWithParsedClue([movie, mathYt, songBm], mathClue, {
+      nowMs: NOW_MS,
+      parsed: withVideoContent(mathClue, ['math'], {
+        ...parseRecallClue(mathClue, { nowMs: NOW_MS }),
+        contentTerms: ['math'],
+        bridgeTerms: ['数学'],
+        objectTypes: ['video'],
+        typeAnchor: 'video'
+      })
+    })
+    const mathPool = [...(math.topPick ? [math.topPick] : []), ...math.alsoPossible]
+    expect(math.outcome).not.toBe('no_match')
+    expect(mathPool.some(match => match.item.id === mathYt.id)).toBe(true)
+    expect(mathPool.some(match => match.item.id === movie.id)).toBe(false)
+  })
+
+  it('桥接词未出现在线索原文 → 仍按单桥接门禁（假 cognate 不升 content）', () => {
+    const movie = bookmark({
+      id: 'dddddddd-eeee-4fff-8aaa-bbbbbbbbcccc',
+      title: 'PTO blackout dates',
+      url: 'https://www.youtube.com/watch?v=hr01',
+      domain: 'www.youtube.com'
+    })
+    const clue = '讲黑洞信息悖论的视频'
+    const result = recallByKeywordWithParsedClue([movie], clue, {
+      nowMs: NOW_MS,
+      parsed: withVideoContent(clue, ['黑洞'], {
+        ...parseRecallClue(clue, { nowMs: NOW_MS }),
+        contentTerms: ['黑洞'],
+        bridgeTerms: ['blackout'],
+        objectTypes: ['video'],
+        typeAnchor: 'video'
+      })
+    })
+    expect(result.outcome).toBe('no_match')
+  })
 })

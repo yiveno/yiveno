@@ -143,8 +143,16 @@ export function enrichEmptyRecallResult(
     }
   }
 
-  // 仅类型锚硬门空：按类型诚实弃答（「没有相关的歌曲」）；不挂无关同类猜测
+  // 仅类型锚：库内确无该类型证据 → constrained_none（「没有相关的歌曲/视频」）；
+  // 库内有类型证据、本轮主题/佐证未命中 → unconstrained（勿把主题漏检误报成类型空）
   if (parsed.typeAnchor && !parsed.timeRange) {
+    if (hasConstrainedMemoryHit(items, parsed)) {
+      return {
+        ...result,
+        emptyKind: 'unconstrained',
+        relatedGuess: null
+      }
+    }
     return {
       ...result,
       emptyKind: 'constrained_none',

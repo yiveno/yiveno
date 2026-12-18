@@ -5,6 +5,7 @@ import {
   groundObjectTypes,
   groundTimeLabel,
   preservePlatformChannelTerms,
+  promoteClueSurfaceBridgeTermsToContent,
   stripGroundedSurfacesFromTerms
 } from '@/core/recall/understand/ground-llm-parse-slots'
 import { shouldReclassifyQuestionAsRecall } from '@/core/recall/understand/reclassify-question-as-recall'
@@ -286,7 +287,7 @@ export function mapLlmProposalToParsedClue(
     excludeContentTerms.map(term => normalizeRecallText(term)).filter(Boolean)
   )
   const bridgeSeen = new Set<string>()
-  const bridgeTerms: string[] = []
+  const bridgeRaw: string[] = []
   for (const term of extractContentTerms((proposal.bridgeTerms ?? []).join(' '))) {
     const bridgeNormalized = normalizeRecallText(term)
     if (
@@ -300,11 +301,15 @@ export function mapLlmProposalToParsedClue(
       continue
     }
     bridgeSeen.add(bridgeNormalized)
-    bridgeTerms.push(bridgeNormalized)
-    if (bridgeTerms.length >= BRIDGE_TERMS_MAX) {
+    bridgeRaw.push(bridgeNormalized)
+    if (bridgeRaw.length >= BRIDGE_TERMS_MAX) {
       break
     }
   }
+  // 线索原文已出现的 bridge → content（防英文 content + 单中文 bridge 整类空）
+  const promotedSlots = promoteClueSurfaceBridgeTermsToContent(clue, contentTerms, bridgeRaw)
+  contentTerms = promotedSlots.contentTerms
+  const bridgeTerms = promotedSlots.bridgeTerms
 
   const hasTime = Boolean(timeRange)
   const hasObject = objectTypes.length > 0

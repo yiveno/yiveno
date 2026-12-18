@@ -328,6 +328,47 @@ export function preservePlatformChannelTerms(clue: string, terms: string[]): str
   return out
 }
 
+/**
+ * 线索原文已出现的桥接词 → 升为 contentTerms（离开 bridge）。
+ *
+ * 动机：LLM 常把英文放 content、把用户写过的中文主题放 bridge；
+ * 单桥接过不了佐证门 → 中文库标题对得上却整类空。用户字面是主题佐证，不是跨语言猜词。
+ * **不**升线索里没有的 bridge（假 cognate / NEG-05 仍挡）。
+ */
+export function promoteClueSurfaceBridgeTermsToContent(
+  clue: string,
+  contentTerms: readonly string[],
+  bridgeTerms: readonly string[]
+): { contentTerms: string[]; bridgeTerms: string[] } {
+  const normalizedClue = normalizeRecallText(clue)
+  const contentOut: string[] = []
+  const contentSeen = new Set<string>()
+  for (const term of contentTerms) {
+    const normalized = normalizeRecallText(term)
+    if (!normalized || contentSeen.has(normalized)) {
+      continue
+    }
+    contentSeen.add(normalized)
+    contentOut.push(normalized)
+  }
+  const bridgeOut: string[] = []
+  const bridgeSeen = new Set<string>()
+  for (const term of bridgeTerms) {
+    const normalized = normalizeRecallText(term)
+    if (!normalized || bridgeSeen.has(normalized) || contentSeen.has(normalized)) {
+      continue
+    }
+    if (normalizedClue && clueHasSurface(normalizedClue, normalized)) {
+      contentSeen.add(normalized)
+      contentOut.push(normalized)
+      continue
+    }
+    bridgeSeen.add(normalized)
+    bridgeOut.push(normalized)
+  }
+  return { contentTerms: contentOut, bridgeTerms: bridgeOut }
+}
+
 /** 从 contentTerms 去掉已用于时间/类型/行为的词面 token，减少 verse/from 等泄漏。 */
 export function stripGroundedSurfacesFromTerms(
   clue: string,

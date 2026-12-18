@@ -7,7 +7,8 @@ import { PARSE_GOLD_NOW_MS } from '../../../../tests/eval/parse-gold-now'
 import {
   clueHasObjectTypeFormUncertainty,
   groundObjectTypes,
-  preservePlatformChannelTerms
+  preservePlatformChannelTerms,
+  promoteClueSurfaceBridgeTermsToContent
 } from '@/core/recall/understand/ground-llm-parse-slots'
 import { mapLlmProposalToParsedClue } from '@/core/recall/understand/map-llm-proposal-to-parsed'
 
@@ -62,6 +63,24 @@ describe('preservePlatformChannelTerms · 平台/渠道表面', () => {
 
   it('线索未出现的平台名不发明', () => {
     expect(preservePlatformChannelTerms('讲时间价值的观点', [])).toEqual([])
+  })
+})
+
+describe('promoteClueSurfaceBridgeTermsToContent · 线索表面 bridge 升 content', () => {
+  it('线索已写的中文 bridge → 升 content；未写的假 cognate 留 bridge', () => {
+    const promoted = promoteClueSurfaceBridgeTermsToContent(
+      '想看漫威电影',
+      ['marvel'],
+      ['漫威', 'blackout']
+    )
+    expect(promoted.contentTerms).toEqual(expect.arrayContaining(['marvel', '漫威']))
+    expect(promoted.bridgeTerms).toEqual(['blackout'])
+  })
+
+  it('线索未出现的 bridge 不升', () => {
+    const promoted = promoteClueSurfaceBridgeTermsToContent('讲黑洞的视频', ['黑洞'], ['blackout'])
+    expect(promoted.contentTerms).toEqual(['黑洞'])
+    expect(promoted.bridgeTerms).toEqual(['blackout'])
   })
 })
 

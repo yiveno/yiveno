@@ -408,8 +408,9 @@ describe('bridgeTerms · 跨语言桥接（retrieval-only）', () => {
   })
 
   it('hasContent / confidence 不因 bridgeTerms 抬高', () => {
+    // bridge 不在线索原文 → 不升 content；仅跨语言桥接不得抬置信度
     const parsed = mapLlmProposalToParsedClue(
-      'hello',
+      '你好',
       {
         timeLabel: null,
         objectTypes: null,
@@ -419,8 +420,24 @@ describe('bridgeTerms · 跨语言桥接（retrieval-only）', () => {
       },
       PARSE_GOLD_NOW_MS
     )
-    // contentTerms 空 → hasContent false；bridge 不得抬置信度；空 bridge 经去重后若无 content 也不写
     expect(parsed.contentTerms).toEqual([])
+    expect(parsed.bridgeTerms).toEqual(['hello'])
     expect(parsed.confidence).toBe('low')
+  })
+
+  it('线索原文已出现的 bridge → 升 content（英文 content 翻转不整类空）', () => {
+    const parsed = mapLlmProposalToParsedClue(
+      '想看漫威电影',
+      {
+        timeLabel: null,
+        objectTypes: ['video'],
+        contentTerms: ['marvel'],
+        bridgeTerms: ['漫威'],
+        confidence: 'medium'
+      },
+      PARSE_GOLD_NOW_MS
+    )
+    expect(parsed.contentTerms).toEqual(expect.arrayContaining(['marvel', '漫威']))
+    expect(parsed.bridgeTerms ?? []).not.toContain('漫威')
   })
 })

@@ -63,6 +63,24 @@ describe('enrichEmptyRecallResult', () => {
     expect(result.relatedGuess).toBeNull()
   })
 
+  it('类型锚在库内有证据、本轮主题未命中 → unconstrained（勿误报类型空）', () => {
+    const parsed = parseRecallClue('想看漫威电影', { nowMs: NOW_MS })
+    expect(parsed.typeAnchor).toBe('video')
+    const result = enrichEmptyRecallResult(
+      {
+        outcome: 'no_match',
+        topPick: null,
+        alsoPossible: [],
+        totalRankedCount: 0,
+        clue: parsed.raw
+      },
+      [videoBookmark('2026-07-01T10:00:00.000Z', 'Unrelated cooking vlog')],
+      parsed
+    )
+    expect(result.emptyKind).toBe('unconstrained')
+    expect(result.relatedGuess).toBeNull()
+  })
+
   it('窗内无同类 → constrained_none + 最近同类猜测', () => {
     const parsed = parseRecallClue('the movie I watched yesterday', { nowMs: NOW_MS })
     const older = videoBookmark('2026-07-01T10:00:00.000Z', 'Old film notes')

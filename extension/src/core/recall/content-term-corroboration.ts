@@ -21,6 +21,7 @@ import {
 } from '@/core/recall/keyword-filter'
 import { RECALL_ORTHOGRAPHIC_ACRONYM_MAX_LEN } from '@/core/recall/keyword-filter-weights'
 import { timeConfidenceForRelativeLabel } from '@/core/recall/parse-recall-clue'
+import { promoteClueSurfaceBridgeTermsToContent } from '@/core/recall/understand/ground-llm-parse-slots'
 
 /**
  * 弱偏好/发令残留：可进 contentTerms，但不得当 Filter 词面，也不得单独撑过佐证门。
@@ -86,15 +87,21 @@ export function retrievalContentTerms(parsed: ParsedRecallClue): string[] {
 
 /**
  * 佐证门用词集：content 与 bridge **分计**（均剥弱残留）。
- * 桥接词单独命中字段不构成主题佐证，须第二独立证据（见 {@link itemCorroboratesContentTerms}）。
+ * 线索原文已出现的 bridge 先升 content（见 {@link promoteClueSurfaceBridgeTermsToContent}），
+ * 再分计；未升的桥接词单独命中字段不构成主题佐证，须第二独立证据（见 {@link itemCorroboratesContentTerms}）。
  */
 export function corroborationTermsFromParsed(parsed: ParsedRecallClue): {
   contentTerms: string[]
   bridgeTerms: string[]
 } {
+  const promoted = promoteClueSurfaceBridgeTermsToContent(
+    parsed.raw,
+    parsed.contentTerms,
+    parsed.bridgeTerms ?? []
+  )
   return {
-    contentTerms: normalizeContentTermsForCorroboration(parsed.contentTerms),
-    bridgeTerms: normalizeContentTermsForCorroboration(parsed.bridgeTerms)
+    contentTerms: normalizeContentTermsForCorroboration(promoted.contentTerms),
+    bridgeTerms: normalizeContentTermsForCorroboration(promoted.bridgeTerms)
   }
 }
 
