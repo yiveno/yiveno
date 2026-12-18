@@ -2,6 +2,7 @@
  * 从 RecallResult 构建列表级 Framing 事实（确定性；供静态模板或 LLM 润色）。
  */
 import { COMPOSER_PLACEHOLDER_NARROW_MIN_RANKED } from '@/core/recall/compute-composer-placeholder'
+import { filterContentTermsAppearingOnMatches } from '@/core/recall/content-term-corroboration'
 import { pickPrimaryMatchedField } from '@/core/recall/explain-recall-match'
 import { extractDomainFromUrl } from '@/core/memory/payload'
 import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
@@ -323,12 +324,16 @@ export function buildRecallFramingFacts(
     result.understandSource === 'rules_fallback' &&
     (result.understandErrorKind === 'quota_daily' || result.understandErrorKind === 'quota_monthly')
 
+  // 立场句措辞须出现在卡字段；听懂行（P1）仍用完整 contentTerms
+  const stanceEvidenceTerms = filterContentTermsAppearingOnMatches(understood.contentTerms, pool)
+
   return {
     kind: 'candidates',
     understood,
     retrievalPath: inferRetrievalPath(pool),
     buckets: bucketsForRender,
     stance: result.outcome === 'top_pick' ? 'confident_neighborhood' : 'weak_candidates',
+    stanceEvidenceTerms,
     ...(ambiguity ? { ambiguity } : {}),
     counts: { total, shown },
     isWideNeighborhood: isWide,

@@ -107,17 +107,22 @@ function renderBuckets(buckets: RecallFramingBucket[], translate: TranslateFn): 
 
 /**
  * 立场句：由真实理解证据参数化；禁止置信百分比；无证据不编造「不错的起点」。
- * - 有 contentTerms / objectTypes / timeLabel → 对应证据句（强弱档同一参数化）
+ * - 有 stanceEvidenceTerms（卡字段含校验）→ 「对上了…这类措辞」
+ * - contentTerms 未过卡字段校验 → 不得声称对上；改走类型/时间/弱档
  * - 弱候选且无槽位证据 → framing_p4_weak（可能相关、不够钉死）
  * - 强邻域且无槽位证据 → 省略立场句
  */
 function renderStance(
   stance: 'confident_neighborhood' | 'weak_candidates',
   understood: RecallFramingUnderstood,
-  translate: TranslateFn
+  translate: TranslateFn,
+  stanceEvidenceTerms?: readonly string[]
 ): string {
-  if (understood.contentTerms.length > 0) {
-    const terms = understood.contentTerms.slice(0, 3).join(translate('framing_list_sep'))
+  // 显式传入（含空数组）时以卡字段校验结果为准；未传则兼容旧调用用 contentTerms
+  const claimTerms =
+    stanceEvidenceTerms !== undefined ? stanceEvidenceTerms : understood.contentTerms
+  if (claimTerms.length > 0) {
+    const terms = claimTerms.slice(0, 3).join(translate('framing_list_sep'))
     return translate('framing_p4_evidence_terms', [terms])
   }
   if (understood.objectTypes.length > 0) {
@@ -213,7 +218,7 @@ export function renderRecallFramingRulesBody(
     ...(includeUnderstood ? [renderUnderstood(facts.understood, translate)] : []),
     renderRetrievalPath(facts.retrievalPath, translate),
     renderBuckets(facts.buckets, translate),
-    renderStance(facts.stance, facts.understood, translate)
+    renderStance(facts.stance, facts.understood, translate, facts.stanceEvidenceTerms)
   ]
 
   if (facts.ambiguity) {

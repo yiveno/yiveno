@@ -172,6 +172,7 @@ describe('renderRecallFraming', () => {
       retrievalPath: 'literal',
       buckets: [],
       stance: 'weak_candidates',
+      stanceEvidenceTerms: ['mood'],
       counts: { total: 3, shown: 3 },
       isWideNeighborhood: false
     }
@@ -184,6 +185,30 @@ describe('renderRecallFraming', () => {
     expect(text).not.toMatch(/found in/i)
     expect(text).not.toMatch(/\d+%/)
     expect(text).not.toContain('framing_p4_confident')
+  })
+
+  it('stanceEvidenceTerms 空：不声称对上 contentTerms 措辞，弱档降级', () => {
+    const facts: RecallFramingCandidateFacts = {
+      kind: 'candidates',
+      understood: {
+        objectTypes: [],
+        contentTerms: ['南极', '科考站', '生活'],
+        behaviorHints: [],
+        noteHint: false
+      },
+      retrievalPath: 'hybrid',
+      buckets: [],
+      stance: 'weak_candidates',
+      stanceEvidenceTerms: [],
+      counts: { total: 1, shown: 1 },
+      isWideNeighborhood: false
+    }
+    const text = renderRecallFraming(facts, translate, { omitUnderstood: true })
+    expect(text).not.toMatch(/南极|科考站|生活/)
+    expect(text).not.toMatch(/Matched wording/i)
+    expect(text).toContain(
+      'These might be related — nothing here is strong enough to pin down yet.'
+    )
   })
 
   it('弱候选无槽位证据时仅 P4 用弱档句，P2 仍报路径', () => {

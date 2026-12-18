@@ -17,7 +17,16 @@ function excerpt(id: string, overrides: Partial<MemoryItem> = {}): MemoryItem {
       domain: 'www.youtube.com',
       sourceUrl: `https://www.youtube.com/watch?v=${id}`
     },
-    clues: {},
+    clues: {
+      keywords: [],
+      entities: [],
+      tags: [],
+      openCount: 0,
+      settledCount: 0,
+      dismissCount: 0,
+      textExcerpt: `Excerpt body ${id}`,
+      title: `Page ${id}`
+    },
     ...overrides
   } as MemoryItem
 }
@@ -192,5 +201,46 @@ describe('buildRecallFramingFacts', () => {
     if (facts?.kind !== 'candidates') return
     expect(facts.understood.topicTerms).toBeUndefined()
     expect(facts.understood.contentTerms).toEqual(['something'])
+  })
+
+  it('stanceEvidenceTerms：卡字段不含 contentTerms → 空数组（状态文不得声称对上）', () => {
+    const pool = [
+      match(
+        excerpt('apa', {
+          payload: {
+            selectedText: 'APA formatting rules',
+            pageTitle: 'APA Formatting and Style Guide',
+            domain: 'owl.purdue.edu',
+            sourceUrl:
+              'https://owl.purdue.edu/owl/research_and_citation/apa_style/apa_formatting_and_style_guide/general_format.html'
+          },
+          clues: {
+            keywords: [],
+            entities: [],
+            tags: [],
+            openCount: 0,
+            settledCount: 0,
+            dismissCount: 0,
+            title: 'APA Formatting and Style Guide',
+            textExcerpt: 'APA formatting rules',
+            sourceUrl:
+              'https://owl.purdue.edu/owl/research_and_citation/apa_style/apa_formatting_and_style_guide/general_format.html',
+            domain: 'owl.purdue.edu'
+          }
+        }),
+        ['embedding', 'url', 'hybridRrf'],
+        25
+      )
+    ]
+    const result = candidateResult('need_a_clue', pool, {
+      raw: '我收藏的讲南极科考站生活的长文',
+      contentTerms: ['南极', '科考站', '生活'],
+      confidence: 'medium'
+    })
+    const facts = buildRecallFramingFacts(result)
+    expect(facts?.kind).toBe('candidates')
+    if (facts?.kind !== 'candidates') return
+    expect(facts.understood.contentTerms).toEqual(['南极', '科考站', '生活'])
+    expect(facts.stanceEvidenceTerms).toEqual([])
   })
 })

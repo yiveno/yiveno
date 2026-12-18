@@ -85,6 +85,11 @@ export const RecallFramingCandidateFactsSchema = z.object({
   retrievalPath: RecallFramingRetrievalPathSchema,
   buckets: z.array(RecallFramingBucketSchema),
   stance: RecallFramingStanceSchema,
+  /**
+   * 立场句可声称「对上了」的措辞：须真实出现在邻域卡片索引字段中。
+   * 与 understood.contentTerms（听懂了什么）分离；空数组 → 降级无具体措辞表述。
+   */
+  stanceEvidenceTerms: z.array(z.string()).optional(),
   ambiguity: RecallFramingAmbiguitySchema.optional(),
   counts: RecallFramingCountsSchema,
   isWideNeighborhood: z.boolean(),

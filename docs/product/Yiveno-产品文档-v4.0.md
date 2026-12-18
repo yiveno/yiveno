@@ -675,7 +675,7 @@ Yiveno 要跨越“内容搜索”的分水岭，必须具备**对象理解（ob
 **内容佐证门 × 硬筛空/弱窗（Normative · 2026-09-11 · ADR-011 例外；Hybrid 计数澄清 2026-11-02）：**  
 优先级：**禁止甩无关**（见上节空结果）**>** 日历硬筛 **>** 弱语义填屏。当 `contentTerms` 非空时：
 
-1. **交付邻域**必须对至少一个**有效** contentTerm（与 Filter 同源：剥掉 `like`/`good` 等弱偏好残留后再判）在条目索引字段（title / textExcerpt / excerptContext / pageTitle / summary / domain / url / keywords / tags / **note**）上有**词面佐证**（与 keyword-filter 归一/折叠同规；**禁止**内容别名表）。不得仅靠弱 embedding / `hybridRrf` / `outcomePair` / 类型·时间加成交付邻域。
+1. **交付邻域**必须对至少一个**有效** contentTerm（与 Filter 同源：剥掉 `like`/`good` 等弱偏好残留后再判；检索集含 `bridgeTerms`）在条目索引字段（title / textExcerpt / excerptContext / pageTitle / summary / domain / url / keywords / tags / **note**）上有**词面佐证**（与 keyword-filter 归一/折叠同规；**禁止**内容别名表）。**url / domain 受限：** host 形态线索（`example.com`）或品牌短词对齐 **host 标签**（如 `slack` ↔ `slack.com`）可通过；**禁止**用 URL path / query 子串假佐证（如 bridge `research` 撞 `…/research_and_citation/…`）。不得仅靠弱 embedding / `hybridRrf` / `outcomePair` / 类型·时间加成交付邻域。
 2. **high 仍先硬筛**（含 `recently_saved` 合成 `recent` 窗；有 contentTerms 的关键词/Hybrid 路径同样适用）。硬筛 + **硬佐证**后池空 → **同一 clue 内容优先回退一次**：时间按 soft（不硬切窗外；窗内仍可软加分），Framing 用 **Around**（诚实提示时间可能不准）；只接受有佐证的命中。Hybrid 交付硬滤后仍空 → **降级全库关键词**再试；仍空 → 诚实 `no_match`。
 3. **Hybrid 排序 vs 回退计数（分计）：** Hybrid 融合后可对未佐证项做 **soft penalty**（保留语义近邻排序，避免 contentTerms 误判 hard-veto）。**soft 回退是否触发必须以硬佐证计数为准**——禁止用 soft 池长冒充「窗非空」导致该回退却不回退、假 `no_match`。交付仍走硬滤（`buildRecallResult`）；关键词路径全程硬佐证。**语义近邻位次保护（AG-OPT-03 Batch 3C）：** 等权 RRF 之后，对语义序 Top-N（N=首屏条数）保证融合位次不差于其语义名次（`liftSemanticTopInHybridFusion`）；词面领先者已占首位时不得挤掉。通用通道机制，非内容灰名单；**不**放宽佐证门 / `RECALL_MIN_MATCH_SCORE`。
 4. **无有效 contentTerms**（纯类型/时间/刚存，或仅剩弱残留）：不启用本门，避免误伤约束邻域。
@@ -2329,14 +2329,14 @@ Chrome API / 选区
 
 **内容优先级（气泡内按序呈现；靠前者优先完整，靠后者可省略）：**
 
-| 级     | 块             | 含义                                                             | 数据来源（须可核对）                                                         |
-| ------ | -------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| **P1** | **听懂**       | 本轮约束摘要（类型 / 时间 / **Topic 词面** / 词面 / 附注信号）   | `parsed` merged；`topicTerms`（Gap 2 · 独立于 contentTerms）                 |
-| **P2** | **为何有列表** | 检索路径一句话（字面命中 / 类型邻域 / Hybrid 语义 / 行为软加权） | 池内主因字段分布 + `outcome`                                                 |
-| **P3** | **邻域形状**   | 候选大致分几类（例：YouTube 书签 · 设计摘录 · 带 note）          | **确定性分桶**（域名、bookmark vs excerpt、note、主因字段）；禁止 LLM 发明簇 |
-| **P4** | **把握度**     | 高置信邻域 vs 弱命中不够钉死                                     | `top_pick` / `need_a_clue` + N                                               |
-| **P5** | **还困惑什么** | 一句诚实澄清（区分候选的唯一维度）                               | 仅 `need_a_clue` 或宽邻域 `top_pick`（N≥宽门槛）；**至多一问**               |
-| **P6** | **计数**       | `N related · showing 1–k`                                        | 现有 `totalRankedCount` / 分页                                               |
+| 级     | 块             | 含义                                                                                                                                                     | 数据来源（须可核对）                                                         |
+| ------ | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| **P1** | **听懂**       | 本轮约束摘要（类型 / 时间 / **Topic 词面** / 词面 / 附注信号）                                                                                           | `parsed` merged；`topicTerms`（Gap 2 · 独立于 contentTerms）                 |
+| **P2** | **为何有列表** | 检索路径一句话（字面命中 / 类型邻域 / Hybrid 语义 / 行为软加权）                                                                                         | 池内主因字段分布 + `outcome`                                                 |
+| **P3** | **邻域形状**   | 候选大致分几类（例：YouTube 书签 · 设计摘录 · 带 note）                                                                                                  | **确定性分桶**（域名、bookmark vs excerpt、note、主因字段）；禁止 LLM 发明簇 |
+| **P4** | **把握度**     | 高置信邻域 vs 弱命中不够钉死；若声称「对上了某措辞」，**该词须真实出现在邻域卡片索引字段**（`stanceEvidenceTerms`；不过校验则降级为无具体措辞 / 弱档句） | `top_pick` / `need_a_clue` + 卡字段含校验                                    |
+| **P5** | **还困惑什么** | 一句诚实澄清（区分候选的唯一维度）                                                                                                                       | 仅 `need_a_clue` 或宽邻域 `top_pick`（N≥宽门槛）；**至多一问**               |
+| **P6** | **计数**       | `N related · showing 1–k`                                                                                                                                | 现有 `totalRankedCount` / 分页                                               |
 
 **按 outcome 的默认覆盖（实现默认；可单测）：**
 
@@ -2383,7 +2383,7 @@ Chrome API / 选区
   → 空库门禁（库存计数为 0 且非噪音 / 非规则可识别非召回 / 非行为偏好会话）→ emptyKind=vault_empty；未理解、未检索、不计结算、不消耗配额；计数失败或未知 → 不谎报空库，继续下行
   → 网关对本轮（硬噪音仍拒）
   → understand(本轮) → ParsedRecallClue_current（同次 LLM 含意图）
-  → 意图为非召回（chitchat / question / instruction）→ 第二次调用生成自然回复（temperature 0.8；解析仍为同次调用 temperature 0），短路返回（emptyKind=chitchat），不进检索、不计结算
+  → 意图为非召回（chitchat / question / instruction）→ 默认短路返回自然回复（emptyKind=chitchat），不进检索、不计结算；**例外（Gate A+ 库内强词面豁免 · 2026-12-18）：** `intent=question` 且本机关键词 Top1 分 ≥ Top Pick 门槛时，清非召回槽、继续下行检索（防 how-to 问法误路由为纯问答而漏已存卡）；探库失败则保持原短路
   → merge(accumulated, current) → ParsedRecallClue_merged
   → 本轮无主题锚且非约束邻域（H-topic）→ 未进检索，emptyKind=missing_topic（明示缺主题 + 只问一问）
   → 排除 dismissedIds → keyword Filter + 软加权；有 timeRange 则硬过滤

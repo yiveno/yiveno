@@ -123,6 +123,7 @@ import {
 import { applyBroadThemeBrowseNormalization } from '@/core/recall/broad-theme-browse'
 import { hasRecallTopicAnchor, withRecallTopic } from '@/core/recall/recall-topic'
 import { buildNonRecallCannedFallback } from '@/core/recall/understand/build-non-recall-canned-fallback'
+import { shouldBypassNonRecallGateForVaultHit } from '@/core/recall/understand/should-bypass-non-recall-for-vault-hit'
 import {
   retrievalContentTerms,
   filterMatchesByContentTermCorroboration,
@@ -1462,7 +1463,9 @@ export class HybridRecallBackend implements RecallBackend {
     // Gate A+：非召回意图短路（须 intent + 非空回复双全；缺一则 fail-open 走正常 recall）
     // 行为偏好跟进豁免：活跃算子 + 无新槽位 + instruction + 显式跟进闭集（换一个/next/more…）
     // 删书签/导出/写诗等 instruction 不得豁免
-    const currentParsedForGate = understood.parsed
+    // 库内强词面命中豁免：question 被误路由为纯问答时，仍进检索取回已存卡
+    let currentParsed = understood.parsed
+    const currentParsedForGate = currentParsed
     const isPureBehaviorFollowUpForGate =
       !currentParsedForGate.preferenceOperator &&
       !currentParsedForGate.timeRange &&
@@ -1480,13 +1483,51 @@ export class HybridRecallBackend implements RecallBackend {
         accumulatedOperator: accumulated?.preferenceOperator ?? null
       })
     }
+    let bypassNonRecallGateForVaultHit = false
+    if (
+      !bypassNonRecallGateForBehaviorFollowUp &&
+      !isOmniboxEntry &&
+      !isMcpEntry &&
+      currentParsedForGate.intent === 'question'
+    ) {
+      try {
+        const probeItems = await memoryItemService.listAllActive()
+        bypassNonRecallGateForVaultHit = shouldBypassNonRecallGateForVaultHit({
+          intent: currentParsedForGate.intent,
+          clue: normalizedClue,
+          items: probeItems
+        })
+        if (bypassNonRecallGateForVaultHit) {
+          // 清非召回槽，后续按 recall 走 merge / 检索
+          const { intent: _intent, assistantReply: _reply, ...recallParsed } = currentParsed
+          void _intent
+          void _reply
+          currentParsed = recallParsed
+          trace('info', 'Recall：库内强词面命中，豁免 Gate A+ 非召回短路', {
+            clue: normalizedClue,
+            understandSource: understood.source,
+            probeItemCount: probeItems.length
+          })
+        }
+      } catch (error) {
+        // 探库失败 = 未知：保持原非召回短路（不因探库失败误进检索）
+        trace('warn', 'Recall：Gate A+ 库内探词失败，保持非召回短路', {
+          error: error instanceof Error ? error.message : String(error)
+        })
+        bypassNonRecallGateForVaultHit = false
+      }
+    }
     const isNonRecallIntent =
-      understood.parsed.intent === 'chitchat' ||
-      understood.parsed.intent === 'question' ||
-      understood.parsed.intent === 'instruction'
+      currentParsed.intent === 'chitchat' ||
+      currentParsed.intent === 'question' ||
+      currentParsed.intent === 'instruction'
     // 非召回：永不 merge / 不回写 accumulated（有无 reply 都短路；缺 reply 用 canned）
     // MCP：不生成对话回复、不扣二次配额
-    if (isNonRecallIntent && !bypassNonRecallGateForBehaviorFollowUp) {
+    if (
+      isNonRecallIntent &&
+      !bypassNonRecallGateForBehaviorFollowUp &&
+      !bypassNonRecallGateForVaultHit
+    ) {
       const pipelineTiming: RecallPipelineTiming = {
         understandMs,
         candidateLoadMs: 0,
@@ -1497,7 +1538,7 @@ export class HybridRecallBackend implements RecallBackend {
       if (isMcpEntry) {
         trace('info', 'Recall：MCP 非召回短路（无对话回复）', {
           clue: normalizedClue,
-          intent: understood.parsed.intent ?? null,
+          intent: currentParsed.intent ?? null,
           understandSource: understood.source
         })
         return {
@@ -1513,13 +1554,13 @@ export class HybridRecallBackend implements RecallBackend {
         }
       }
       const reply =
-        understood.parsed.assistantReply?.trim() ||
-        buildNonRecallCannedFallback(normalizedClue, understood.parsed.intent, stickyReply)
+        currentParsed.assistantReply?.trim() ||
+        buildNonRecallCannedFallback(normalizedClue, currentParsed.intent, stickyReply)
       trace('info', 'Recall：非召回意图短路（不进 accumulated）', {
         clue: normalizedClue,
-        intent: understood.parsed.intent ?? null,
+        intent: currentParsed.intent ?? null,
         understandSource: understood.source,
-        usedCanned: !understood.parsed.assistantReply?.trim()
+        usedCanned: !currentParsed.assistantReply?.trim()
       })
       return withReplyLang({
         outcome: 'no_match',
@@ -1537,7 +1578,7 @@ export class HybridRecallBackend implements RecallBackend {
 
     const merge = mergeRecallDialogTurn({
       accumulated,
-      currentParsed: understood.parsed,
+      currentParsed,
       priorUserUtterances,
       currentUtterance: normalizedClue,
       priorConditions,

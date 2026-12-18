@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import type { MemoryItem } from '@/core/memory/memory-item'
+import { createBookmarkMemoryItem } from '@/core/memory/create-memory-item'
 import {
   effectiveContentTermsForRecall,
   fieldCorroboratesTerm,
+  filterContentTermsAppearingOnMatches,
   filterMatchesByContentTermCorroboration,
   HYBRID_CORROBORATION_SOFT_PENALTY,
   itemCorroboratesContentTerms,
@@ -13,6 +15,8 @@ import {
   shouldAttemptTimeSoftReopen,
   softPenalizeMatchesByContentTermCorroboration
 } from '@/core/recall/content-term-corroboration'
+import { buildRecallResult } from '@/core/recall/build-recall-result'
+import { RECALL_TOP_PICK_MIN_SCORE } from '@/core/recall/keyword-filter-weights'
 import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch } from '@/core/recall/recall-result'
 
@@ -316,5 +320,82 @@ describe('bridgeTerms · retrievalContentTerms 跨语言佐证', () => {
     // 检索：content ∪ bridge，剥弱残留（good/like/fun 进 WEAK 表）→ retention + 保留
     expect(retrievalContentTerms(parsed)).toEqual(['retention', '保留'])
     expect(normalizeContentTermsForCorroboration(['like', 'good', 'fun', '保留'])).toEqual(['保留'])
+  })
+})
+
+describe('佐证门 · url/domain 不吃 path 假命中（NEG-05）', () => {
+  const bookmarkCtx = {
+    ownerId,
+    sourceLocalProfileId: profileId
+  }
+
+  const apaGuide = createBookmarkMemoryItem({
+    ...bookmarkCtx,
+    payload: {
+      title: 'APA Formatting and Style Guide',
+      url: 'https://owl.purdue.edu/owl/research_and_citation/apa_style/apa_formatting_and_style_guide/general_format.html',
+      domain: 'owl.purdue.edu',
+      chromeBookmarkId: 'apa-1'
+    }
+  })
+
+  const slackHowTo = createBookmarkMemoryItem({
+    ...bookmarkCtx,
+    payload: {
+      title: 'How to set a status and pause notifications',
+      url: 'https://slack.com/help/articles/201527484-Set-a-status-and-pause-notifications',
+      domain: 'slack.com',
+      chromeBookmarkId: 'slack-1'
+    }
+  })
+
+  it('bridge「research」仅撞 URL path → 不佐证；交付诚实空', () => {
+    const parsed: ParsedRecallClue = {
+      raw: '我收藏的讲南极科考站生活的长文',
+      contentTerms: ['南极', '科考站', '生活'],
+      bridgeTerms: ['antarctica', 'research', 'station', 'life'],
+      confidence: 'medium'
+    }
+    const terms = retrievalContentTerms(parsed)
+    expect(itemCorroboratesContentTerms(apaGuide, terms)).toBe(false)
+    const result = buildRecallResult(
+      parsed.raw,
+      [
+        {
+          item: apaGuide,
+          score: RECALL_TOP_PICK_MIN_SCORE + 7,
+          matchedFields: ['embedding', 'url', 'hybridRrf']
+        }
+      ],
+      { contentTerms: terms }
+    )
+    expect(result.outcome).toBe('no_match')
+    expect(result.topPick).toBeNull()
+  })
+
+  it('品牌词 slack 对齐 domain 标签仍可通过', () => {
+    expect(itemCorroboratesContentTerms(slackHowTo, ['slack'])).toBe(true)
+  })
+
+  it('状态文：卡字段不含 contentTerms → filter 为空', () => {
+    const filtered = filterContentTermsAppearingOnMatches(
+      ['南极', '科考站', '生活'],
+      [
+        {
+          item: apaGuide,
+          score: 20,
+          matchedFields: ['embedding', 'url', 'hybridRrf']
+        }
+      ]
+    )
+    expect(filtered).toEqual([])
+  })
+
+  it('状态文：标题含词 → 保留可声称措辞', () => {
+    const filtered = filterContentTermsAppearingOnMatches(
+      ['status', 'pause', 'notifications'],
+      [{ item: slackHowTo, score: 34, matchedFields: ['title'] }]
+    )
+    expect(filtered.sort()).toEqual(['notifications', 'pause', 'status'])
   })
 })

@@ -183,9 +183,63 @@ export function fieldCorroboratesTerm(originalField: string, term: string): bool
   return false
 }
 
+/** url / domain 字段：禁止用 URL path 子串假佐证（如 research ⊂ research_and_citation）。 */
+const URL_OR_DOMAIN_FIELDS = new Set(['url', 'domain'])
+
+/**
+ * 从 url 或 domain 字段抽出 host（小写、去 www）。
+ * path / query 一律丢掉，避免 path 词面冒充内容佐证。
+ */
+function hostFromUrlOrDomainField(text: string): string {
+  const trimmed = text.trim()
+  if (!trimmed) {
+    return ''
+  }
+  try {
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) {
+      return stripRecallHostWwwPrefix(new URL(trimmed).hostname.toLowerCase())
+    }
+  } catch {
+    // 非绝对 URL：按裸 host / domain 处理
+  }
+  const bareHost = trimmed.split('/')[0]?.split('?')[0] ?? ''
+  return stripRecallHostWwwPrefix(normalizeRecallText(bareHost))
+}
+
+/**
+ * url/domain 是否允许用该 term 佐证：
+ * - host 形态线索（example.com）→ 走既有 fieldCorroboratesTerm
+ * - 品牌短词（slack）→ 仅对齐 host 标签（slack.com），不对齐 path
+ */
+function urlOrDomainFieldCorroboratesTerm(fieldText: string, term: string): boolean {
+  if (looksLikeRecallHostClue(term)) {
+    return fieldCorroboratesTerm(fieldText, term)
+  }
+  const host = hostFromUrlOrDomainField(fieldText)
+  if (!host || !term) {
+    return false
+  }
+  return host.split('.').some(label => label === term)
+}
+
+/**
+ * 单索引字段是否可作 contentTerm 佐证（url/domain 受限，防 path 假命中）。
+ */
+export function indexFieldCorroboratesTerm(
+  fieldName: string,
+  fieldText: string,
+  term: string
+): boolean {
+  if (URL_OR_DOMAIN_FIELDS.has(fieldName)) {
+    return urlOrDomainFieldCorroboratesTerm(fieldText, term)
+  }
+  return fieldCorroboratesTerm(fieldText, term)
+}
+
 /**
  * 条目索引字段是否对任一 contentTerm 有词面佐证，或有命题锚（设计稿 §2.1 选 A）。
  * noteMatches 有该源 id 即通过（第 0 条 + 七条件已在构建集时验过，此处只查集）。
+ * **url/domain 不吃 path 子串**（NEG-05：bridge「research」撞 owl.purdue path）。
  */
 export function itemCorroboratesContentTerms(
   item: MemoryItem,
@@ -200,7 +254,40 @@ export function itemCorroboratesContentTerms(
     return true
   }
   const fields = collectFilterIndexFields(item)
-  return terms.some(term => fields.some(field => fieldCorroboratesTerm(field.text, term)))
+  return terms.some(term =>
+    fields.some(field => indexFieldCorroboratesTerm(field.field, field.text, term))
+  )
+}
+
+/**
+ * 状态文 / 归因：只保留真实出现在邻域卡片索引字段中的 contentTerms。
+ * 不过包含校验的词不得写入「对上了…这类措辞」。
+ */
+export function filterContentTermsAppearingOnMatches(
+  terms: readonly string[],
+  matches: readonly RecallMatch[]
+): string[] {
+  if (terms.length === 0 || matches.length === 0) {
+    return []
+  }
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const raw of terms) {
+    const term = normalizeRecallText(raw)
+    if (!term || seen.has(term)) {
+      continue
+    }
+    const appears = matches.some(match => {
+      const fields = collectFilterIndexFields(match.item)
+      return fields.some(field => indexFieldCorroboratesTerm(field.field, field.text, term))
+    })
+    if (!appears) {
+      continue
+    }
+    seen.add(term)
+    out.push(raw.trim() || term)
+  }
+  return out
 }
 
 /**
