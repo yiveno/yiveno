@@ -52,7 +52,17 @@ function toRelayPayload(event: ProbeAggregateEvent): Record<string, unknown> {
       : {}),
     ...(event.lifetimeCount != null ? { lifetimeCount: event.lifetimeCount } : {}),
     buildId: event.buildId,
-    ts: event.ts
+    ts: event.ts,
+    // error fingerprint：仅白名单字段，绝不带 message / clue / url / note
+    ...(event.level ? { level: event.level } : {}),
+    ...(event.scope ? { scope: event.scope } : {}),
+    ...(event.templateId ? { templateId: event.templateId } : {}),
+    ...(event.errorName ? { errorName: event.errorName } : {}),
+    ...(event.stackTopFrame ? { stackTopFrame: event.stackTopFrame } : {}),
+    ...(event.httpStatus != null ? { httpStatus: event.httpStatus } : {}),
+    ...(event.errorCode ? { errorCode: event.errorCode } : {}),
+    ...(event.storageOp ? { storageOp: event.storageOp } : {}),
+    ...(event.host ? { host: event.host } : {})
   }
 }
 

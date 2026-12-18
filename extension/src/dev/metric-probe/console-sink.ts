@@ -1,5 +1,5 @@
 /**
- * 双 sink · console：保持 cls-probe 既有降噪文案口径。
+ * 双 sink · console：保持 cls-probe 既有降噪文案口径；error/warn 指纹短行（无 message 原文）。
  */
 
 import { formatClsProbeWarnLine } from '@/dev/cls-probe/cls-probe-format'
@@ -26,6 +26,17 @@ export function emitProbeAggregateToConsole(event: ProbeAggregateEvent): void {
     }
     if (event.kind === 'first' || event.kind === 'escalate' || event.kind === 'window_summary') {
       console.warn(formatClsProbeWarnLine('single', formatInput))
+      return
+    }
+  }
+
+  if (event.probeId === 'error-fingerprint' || event.probeId === 'warn-fingerprint') {
+    if (event.kind === 'first' || event.kind === 'escalate' || event.kind === 'window_summary') {
+      const tpl = event.templateId ? ` tpl=${event.templateId}` : ''
+      const name = event.errorName ? ` err=${event.errorName}` : ''
+      console.warn(
+        `[yiveno][${event.probeId}] ${event.kind} sev=${event.severity}${tpl}${name} key=${event.aggregateKey} count=${event.count}`
+      )
       return
     }
   }

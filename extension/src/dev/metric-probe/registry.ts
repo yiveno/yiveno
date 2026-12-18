@@ -44,6 +44,42 @@ function buildClsAggregateKey(sample: ProbeRawSample): string {
   return withSyntheticKeyPrefix(base, sample.synthetic)
 }
 
+/** 聚合键 = level+scope+模板 id，或 level+scope+errorName+stackTopFrame */
+function buildErrorFingerprintAggregateKey(sample: ProbeRawSample): string {
+  const level = sample.level ?? 'error'
+  const scope = sample.scope ?? ''
+  let base: string
+  if (sample.templateId) {
+    const slotParts = [
+      sample.httpStatus != null ? `http:${sample.httpStatus}` : '',
+      sample.errorCode ? `code:${sample.errorCode}` : '',
+      sample.storageOp ? `op:${sample.storageOp}` : ''
+    ].filter(Boolean)
+    base = `${level}|${scope}|tpl:${sample.templateId}|${slotParts.join('|')}`
+  } else {
+    base = `${level}|${scope}|${sample.errorName ?? 'Unknown'}|${sample.stackTopFrame ?? ''}`
+  }
+  return withSyntheticKeyPrefix(base, sample.synthetic)
+}
+
+const ERROR_FINGERPRINT_SAMPLE_FIELDS = [
+  'probeId',
+  'value',
+  'page',
+  'recordedAt',
+  'synthetic',
+  'level',
+  'scope',
+  'templateId',
+  'errorName',
+  'stackTopFrame',
+  'httpStatus',
+  'errorCode',
+  'storageOp',
+  'host',
+  'severity'
+] as const
+
 /** 闭集注册表 */
 export const PROBE_REGISTRY: Readonly<Record<string, ProbeRegistryEntry>> = {
   'cls-probe': {
@@ -68,6 +104,28 @@ export const PROBE_REGISTRY: Readonly<Record<string, ProbeRegistryEntry>> = {
     cumulativeThreshold: 0.05,
     isScoreable: sample => sample.hadRecentInput === false,
     buildAggregateKey: buildClsAggregateKey
+  },
+  'error-fingerprint': {
+    id: 'error-fingerprint',
+    category: 'error',
+    severity: 'P1',
+    allowedSampleFields: ERROR_FINGERPRINT_SAMPLE_FIELDS,
+    // value>0 即首报；无更高阶梯
+    frequencyLadder: [0],
+    windowMs: 60_000,
+    newKeyBurstCapPerMinute: 20,
+    buildAggregateKey: buildErrorFingerprintAggregateKey
+  },
+  'warn-fingerprint': {
+    id: 'warn-fingerprint',
+    category: 'error',
+    // 低于 error-fingerprint 一档
+    severity: 'P2',
+    allowedSampleFields: ERROR_FINGERPRINT_SAMPLE_FIELDS,
+    frequencyLadder: [0],
+    windowMs: 60_000,
+    newKeyBurstCapPerMinute: 20,
+    buildAggregateKey: buildErrorFingerprintAggregateKey
   }
 }
 

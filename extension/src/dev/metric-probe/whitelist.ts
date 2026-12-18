@@ -2,12 +2,16 @@
  * 白名单裁剪：未登记字段丢弃并计数，不得透传。
  */
 
+import { sanitizeStackFrame } from '@/dev/error-fingerprint/sanitize-stack'
 import { getProbeRegistryEntry } from '@/dev/metric-probe/registry'
-import type { ProbeRawSample } from '@/dev/metric-probe/types'
+import type { ProbeRawSample, ProbeSeverity } from '@/dev/metric-probe/types'
 
 export type WhitelistResult =
   | { ok: true; sample: ProbeRawSample; droppedFieldCount: number }
   | { ok: false; reason: 'unknown_probe' | 'invalid_sample'; droppedFieldCount: number }
+
+const SEVERITIES = new Set<string>(['P0', 'P1', 'P2'])
+const STORAGE_OPS = new Set<string>(['storage_set', 'idb_tx', 'idb_request', 'idb_open'])
 
 /**
  * 按注册表裁剪样本。
@@ -62,6 +66,54 @@ export function whitelistProbeSample(raw: unknown): WhitelistResult {
   }
   if (bag.synthetic === true) {
     sample.synthetic = true
+  }
+
+  // error/warn-fingerprint 字段（仅当注册表允许时写入）
+  if (allowed.has('level') && (bag.level === 'error' || bag.level === 'warn')) {
+    sample.level = bag.level
+  }
+  if (allowed.has('scope') && typeof bag.scope === 'string' && bag.scope.trim()) {
+    sample.scope = bag.scope.trim().slice(0, 64)
+  }
+  if (allowed.has('templateId') && typeof bag.templateId === 'string' && bag.templateId.trim()) {
+    sample.templateId = bag.templateId.trim().slice(0, 96)
+  }
+  if (allowed.has('errorName') && typeof bag.errorName === 'string' && bag.errorName.trim()) {
+    sample.errorName = bag.errorName.trim().slice(0, 80)
+  }
+  if (
+    allowed.has('stackTopFrame') &&
+    typeof bag.stackTopFrame === 'string' &&
+    bag.stackTopFrame.trim()
+  ) {
+    // content 等宿主可能送未脱敏帧；统一在 SW 白名单侧再剥一次
+    sample.stackTopFrame = sanitizeStackFrame(bag.stackTopFrame.trim())
+  }
+  if (
+    allowed.has('httpStatus') &&
+    typeof bag.httpStatus === 'number' &&
+    Number.isFinite(bag.httpStatus)
+  ) {
+    sample.httpStatus = bag.httpStatus
+  }
+  if (allowed.has('errorCode') && typeof bag.errorCode === 'string' && bag.errorCode.trim()) {
+    sample.errorCode = bag.errorCode.trim().slice(0, 64)
+  }
+  if (
+    allowed.has('storageOp') &&
+    typeof bag.storageOp === 'string' &&
+    STORAGE_OPS.has(bag.storageOp)
+  ) {
+    const op = bag.storageOp
+    if (op === 'storage_set' || op === 'idb_tx' || op === 'idb_request' || op === 'idb_open') {
+      sample.storageOp = op
+    }
+  }
+  if (allowed.has('host') && typeof bag.host === 'string' && bag.host.trim()) {
+    sample.host = bag.host.trim().slice(0, 64)
+  }
+  if (allowed.has('severity') && typeof bag.severity === 'string' && SEVERITIES.has(bag.severity)) {
+    sample.severity = bag.severity as ProbeSeverity
   }
 
   return { ok: true, sample, droppedFieldCount }

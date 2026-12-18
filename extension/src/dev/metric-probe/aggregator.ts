@@ -59,7 +59,7 @@ function baseEventFields(
     eventId: createProbeEventId(entry.id, nowMs),
     probeId: entry.id,
     category: entry.category,
-    severity: entry.severity,
+    severity: sample.severity ?? entry.severity,
     aggregateKey,
     page: sample.page ?? null,
     ...(sample.synthetic ? { synthetic: true } : {}),
@@ -67,7 +67,16 @@ function baseEventFields(
     ts: nowMs,
     ...(sample.sources ? { sources: sample.sources } : {}),
     ...(sample.hadRecentInput != null ? { hadRecentInput: sample.hadRecentInput } : {}),
-    ...(sample.startTime != null ? { startTime: sample.startTime } : {})
+    ...(sample.startTime != null ? { startTime: sample.startTime } : {}),
+    ...(sample.level ? { level: sample.level } : {}),
+    ...(sample.scope ? { scope: sample.scope } : {}),
+    ...(sample.templateId ? { templateId: sample.templateId } : {}),
+    ...(sample.errorName ? { errorName: sample.errorName } : {}),
+    ...(sample.stackTopFrame ? { stackTopFrame: sample.stackTopFrame } : {}),
+    ...(sample.httpStatus != null ? { httpStatus: sample.httpStatus } : {}),
+    ...(sample.errorCode ? { errorCode: sample.errorCode } : {}),
+    ...(sample.storageOp ? { storageOp: sample.storageOp } : {}),
+    ...(sample.host ? { host: sample.host } : {})
   }
 }
 

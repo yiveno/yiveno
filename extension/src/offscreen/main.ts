@@ -4,3 +4,17 @@ import { handleOffscreenRuntimeMessage } from '@/offscreen/offscreen-message'
 chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
   return handleOffscreenRuntimeMessage(message, sendResponse)
 })
+
+/*
+ * DEV-only：error/warn 指纹全局捕获 → sendMessage 给 SW。
+ * 生产 mode DCE。
+ */
+if (import.meta.env.DEV) {
+  void import('@/dev/error-fingerprint/install-error-fingerprint-probe')
+    .then(({ installErrorFingerprintProbe }) => {
+      installErrorFingerprintProbe({ hostScope: 'VoiceRecall' })
+    })
+    .catch(() => {
+      // 静默
+    })
+}

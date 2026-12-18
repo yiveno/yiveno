@@ -19,8 +19,8 @@ void import('@/infrastructure/storage/nlg-gate-metrics-storage')
   })
 
 /*
- * DEV-only CLS 探针（§5.7 Layout Instability）：动态 import + import.meta.env.DEV，
- * 生产 mode 下 Vite 将 DEV 置 false → 整段 DCE，产物不含 install-cls-probe。
+ * DEV-only CLS 探针（§5.7 Layout Instability）+ error/warn 指纹探针：
+ * 动态 import + import.meta.env.DEV；生产 mode DCE，产物不含上述 install。
  */
 if (import.meta.env.DEV) {
   void import('@/dev/cls-probe/install-cls-probe')
@@ -29,5 +29,12 @@ if (import.meta.env.DEV) {
     })
     .catch(() => {
       // 静默：探针失败不影响产品页
+    })
+  void import('@/dev/error-fingerprint/install-error-fingerprint-probe')
+    .then(({ installErrorFingerprintProbe }) => {
+      installErrorFingerprintProbe({ hostScope: 'SidePanel' })
+    })
+    .catch(() => {
+      // 静默
     })
 }

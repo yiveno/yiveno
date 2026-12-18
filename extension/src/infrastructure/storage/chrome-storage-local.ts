@@ -4,6 +4,7 @@
  */
 
 import { logger } from '@/infrastructure/logging/logger'
+import { invokeStorageWriteFailureHook } from '@/infrastructure/storage/storage-write-failure-hook'
 
 /** 与 Zod safeParse 结果结构兼容（调用方传入 schema，本文件不依赖 zod 运行时）。 */
 type SafeParseSuccess<T> = { success: true; data: T }
@@ -41,12 +42,27 @@ export async function readChromeStorageLocal<T>(
   return parsed.data
 }
 
+function reportStorageSetFailure(error: unknown): void {
+  const errorName =
+    error instanceof Error && error.name.trim()
+      ? error.name.trim()
+      : error && typeof error === 'object' && typeof (error as { name?: unknown }).name === 'string'
+        ? String((error as { name: string }).name)
+        : 'Error'
+  invokeStorageWriteFailureHook({ storageOp: 'storage_set', errorName })
+}
+
 /** 写入 chrome.storage.local。 */
 export async function writeChromeStorageLocal<T extends Record<string, unknown>>(
   key: string,
   value: T
 ): Promise<void> {
-  await chrome.storage.local.set({ [key]: value })
+  try {
+    await chrome.storage.local.set({ [key]: value })
+  } catch (error) {
+    reportStorageSetFailure(error)
+    throw error
+  }
 }
 
 /**
@@ -55,7 +71,12 @@ export async function writeChromeStorageLocal<T extends Record<string, unknown>>
 export async function writeChromeStorageLocalEntries(
   entries: Record<string, Record<string, unknown>>
 ): Promise<void> {
-  await chrome.storage.local.set(entries)
+  try {
+    await chrome.storage.local.set(entries)
+  } catch (error) {
+    reportStorageSetFailure(error)
+    throw error
+  }
 }
 
 /** 删除 chrome.storage.local 中的键。 */

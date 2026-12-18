@@ -9,7 +9,13 @@ import { describe, expect, it } from 'vitest'
 
 const DIST_PROD = resolve(import.meta.dirname, '../../../dist-prod')
 const RELAY_NEEDLE = 'yiveno-probe-relay'
-const REPORT_MARKERS = ['DEV_PROBE_SAMPLE', 'metricProbe.reportQueue', 'PROBE_RELAY_URL'] as const
+const REPORT_MARKERS = [
+  'DEV_PROBE_SAMPLE',
+  'metricProbe.reportQueue',
+  'PROBE_RELAY_URL',
+  'error-fingerprint',
+  'warn-fingerprint'
+] as const
 
 function walkFiles(dir: string): string[] {
   if (!existsSync(dir)) {

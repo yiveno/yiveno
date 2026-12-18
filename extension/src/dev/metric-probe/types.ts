@@ -28,6 +28,21 @@ export type ProbeRawSample = {
   startTime?: number
   recordedAt?: number
   synthetic?: boolean
+  /** error/warn-fingerprint */
+  level?: 'error' | 'warn'
+  scope?: string
+  templateId?: string
+  errorName?: string
+  stackTopFrame?: string
+  /** HTTP 状态码（不剥） */
+  httpStatus?: number
+  /** 闭集错误码 / 存储错误名槽 */
+  errorCode?: string
+  storageOp?: 'storage_set' | 'idb_tx' | 'idb_request' | 'idb_open'
+  /** 环境族前置：hostname */
+  host?: string
+  /** 模板可覆盖默认 severity（如环境族 P2） */
+  severity?: ProbeSeverity
 }
 
 /** 上报 / console 共用的聚合事件 */
@@ -57,6 +72,16 @@ export type ProbeAggregateEvent = {
   startTime?: number
   cumulative?: number
   repeatCount?: number
+  /** error fingerprint 透传（白名单字段；无 message） */
+  templateId?: string
+  errorName?: string
+  stackTopFrame?: string
+  httpStatus?: number
+  errorCode?: string
+  storageOp?: string
+  host?: string
+  level?: 'error' | 'warn'
+  scope?: string
 }
 
 /** 开窗态（内存 / storage） */

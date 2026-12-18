@@ -4,6 +4,19 @@
  * Memory DB schema 经 `memory-db` 注册；所有本地持久化事务必须经此管理器，
  * 禁止领域/UI 直接调用原生 IndexedDB API。
  */
+
+import { invokeIdbWriteFailureHook } from '@/infrastructure/indexeddb/idb-write-failure-hook'
+
+function reportIdbFailure(storageOp: 'idb_tx' | 'idb_request' | 'idb_open', error: unknown): void {
+  const errorName =
+    error instanceof Error && error.name.trim()
+      ? error.name.trim()
+      : error && typeof error === 'object' && typeof (error as { name?: unknown }).name === 'string'
+        ? String((error as { name: string }).name)
+        : 'Error'
+  invokeIdbWriteFailureHook({ storageOp, errorName })
+}
+
 export interface IndexedDBDefinition {
   name: string
   version: number
@@ -19,15 +32,27 @@ export interface IndexedDBDefinition {
 export function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error ?? new Error('IndexedDB 请求失败'))
+    request.onerror = () => {
+      const err = request.error ?? new Error('IndexedDB 请求失败')
+      reportIdbFailure('idb_request', err)
+      reject(err)
+    }
   })
 }
 
 function waitForTransaction(transaction: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     transaction.oncomplete = () => resolve()
-    transaction.onerror = () => reject(transaction.error ?? new Error('IndexedDB 事务失败'))
-    transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB 事务已取消'))
+    transaction.onerror = () => {
+      const err = transaction.error ?? new Error('IndexedDB 事务失败')
+      reportIdbFailure('idb_tx', err)
+      reject(err)
+    }
+    transaction.onabort = () => {
+      const err = transaction.error ?? new Error('IndexedDB 事务已取消')
+      reportIdbFailure('idb_tx', err)
+      reject(err)
+    }
   })
 }
 
@@ -82,7 +107,11 @@ export class IndexedDBManager {
         }
         resolve(database)
       }
-      request.onerror = () => reject(request.error ?? new Error('IndexedDB 初始化失败'))
+      request.onerror = () => {
+        const err = request.error ?? new Error('IndexedDB 初始化失败')
+        reportIdbFailure('idb_open', err)
+        reject(err)
+      }
     })
   }
 

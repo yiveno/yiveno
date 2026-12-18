@@ -5,6 +5,7 @@ import {
   type FetchFailureKind
 } from '@/infrastructure/logging/fetch-failure'
 import { appendWarnErrorLogRing } from '@/infrastructure/logging/warn-error-log-ring'
+import { invokeWarnErrorProbeHook } from '@/infrastructure/logging/warn-error-probe-hook'
 
 /** Service Worker 与页面均可使用的轻量日志接口。 */
 type LogData = unknown
@@ -247,6 +248,8 @@ function write(
     console[level](prefix)
     // DEV 环形缓冲：门控在 append 模块内；失败吞掉、不阻塞本调用
     appendWarnErrorLogRing({ ts, level, scope, message: line })
+    // DEV 指纹探针：仅模板 id / 栈顶帧等；不上报 message 原文（hook 内处理）
+    invokeWarnErrorProbeHook({ level, scope, message: line, data })
     return
   }
   if (data === undefined) {

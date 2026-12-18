@@ -102,6 +102,39 @@ import { writeRecallPrefill } from '@/infrastructure/storage/first-recall-onboar
 import { getAppIconNodes, getAppIconViewBox, type AppIconName } from '@/ui/icons/icon-paths'
 import { getSelectionToolbarShadowStyles } from '@/content/selection-toolbar/selection-toolbar-shadow-styles'
 
+/*
+ * DEV-only：content 全局 error → 极薄 sendMessage（禁止 import error-fingerprint，
+ * 以免拖大 selection-toolbar 主包 gzip；脱敏在 SW whitelist/ingest）。
+ */
+if (import.meta.env.DEV) {
+  const sendContentErrorSample = (errorName: string): void => {
+    try {
+      void chrome.runtime.sendMessage({
+        scope: 'background',
+        type: 'DEV_PROBE_SAMPLE',
+        payload: {
+          probeId: 'error-fingerprint',
+          value: 1,
+          level: 'error',
+          scope: 'Capture',
+          errorName: errorName.slice(0, 80),
+          page: 'content-script'
+        }
+      })
+    } catch {
+      // 扩展重载等：吞掉
+    }
+  }
+  globalThis.addEventListener('error', ev => {
+    const err = (ev as ErrorEvent).error
+    sendContentErrorSample(err instanceof Error && err.name ? err.name : 'Error')
+  })
+  globalThis.addEventListener('unhandledrejection', ev => {
+    const reason = (ev as PromiseRejectionEvent).reason
+    sendContentErrorSample(reason instanceof Error && reason.name ? reason.name : 'Error')
+  })
+}
+
 const TOOLBAR_HOST_ID = 'yiveno-selection-toolbar-host'
 const NOTE_MAX_LENGTH = 500
 /**

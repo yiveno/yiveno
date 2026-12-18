@@ -685,8 +685,23 @@ const DEV_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     tier: '优先清理'
   },
   {
+    from: 'background/main.ts',
+    to: 'dev/metric-probe/runtime',
+    tier: '优先清理'
+  },
+  {
     from: 'pages/shared/bootstrap-extension-ui.ts',
     to: 'dev/cls-probe/install-cls-probe',
+    tier: '优先清理'
+  },
+  {
+    from: 'pages/shared/bootstrap-extension-ui.ts',
+    to: 'dev/error-fingerprint/install-error-fingerprint-probe',
+    tier: '优先清理'
+  },
+  {
+    from: 'offscreen/main.ts',
+    to: 'dev/error-fingerprint/install-error-fingerprint-probe',
     tier: '优先清理'
   },
   {
