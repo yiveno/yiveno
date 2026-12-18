@@ -4443,6 +4443,9 @@
   "manual_excerpt_source_label": {
     "message": "Source (optional)"
   },
+  "manual_excerpt_note_label": {
+    "message": "Note (optional)"
+  },
   "manual_excerpt_source_placeholder": {
     "message": "For example: meeting notes, a book, or a link"
   },

@@ -1,6 +1,6 @@
 /**
- * 手动摘录输入归一化：正文 / 派生标题 / 可选来源（URL 或说明）。
- * 禁止为非 http(s) 文本伪造 href。
+ * 手动摘录输入归一化：正文 / 派生标题 / 可选来源（URL 或说明）/ 可选附注。
+ * 禁止为非 http(s) 文本伪造 href；附注只 trim、不静默截断超限。
  */
 
 import { optionalProp } from '@/core/common/optional-props'
@@ -23,15 +23,19 @@ export interface NormalizedManualTextExcerpt {
   sourceUrl?: string
   domain?: string
   sourceLabel?: string
+  /** 写入 clues.note；仅非空附注。 */
+  note?: string
 }
 
 /**
  * 归一化手动摘录草稿。
  * 正文 trim 后为空 → null；正文上限与选区路径一致（10_000）。
+ * 附注仅 trim；空/纯空白不带 note；不在此截断超限（由 wire schema 拒绝）。
  */
 export function normalizeManualTextExcerpt(input: {
   text: string
   source?: string
+  note?: string
 }): NormalizedManualTextExcerpt | null {
   const selectedText = input.text.trim().slice(0, TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH)
   if (!selectedText) {
@@ -40,12 +44,14 @@ export function normalizeManualTextExcerpt(input: {
 
   const title = deriveManualExcerptTitle(selectedText)
   const sourceFields = resolveManualSourceFields(input.source)
+  const note = input.note?.trim()
 
   return {
     selectedText,
     title,
     pageTitle: '',
-    ...sourceFields
+    ...sourceFields,
+    ...(note ? { note } : {})
   }
 }
 

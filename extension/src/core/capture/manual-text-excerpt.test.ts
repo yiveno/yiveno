@@ -62,4 +62,12 @@ describe('normalizeManualTextExcerpt', () => {
     expect(js?.sourceUrl).toBeUndefined()
     expect(js?.sourceLabel).toBe('javascript:alert(1)')
   })
+
+  it('附注非空 → trim 后带 note；空/纯空白不带 note；不静默截断超长', () => {
+    expect(normalizeManualTextExcerpt({ text: 'body', note: '  keep  ' })?.note).toBe('keep')
+    expect(normalizeManualTextExcerpt({ text: 'body', note: '   \n ' })?.note).toBeUndefined()
+    expect(normalizeManualTextExcerpt({ text: 'body' })?.note).toBeUndefined()
+    const long = 'x'.repeat(600)
+    expect(normalizeManualTextExcerpt({ text: 'body', note: long })?.note).toBe(long)
+  })
 })

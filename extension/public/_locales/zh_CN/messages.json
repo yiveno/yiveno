@@ -4443,6 +4443,9 @@
   "manual_excerpt_source_label": {
     "message": "来源（可不填）"
   },
+  "manual_excerpt_note_label": {
+    "message": "附注（可不填）"
+  },
   "manual_excerpt_source_placeholder": {
     "message": "比如：会议记录、某本书，或粘贴链接"
   },

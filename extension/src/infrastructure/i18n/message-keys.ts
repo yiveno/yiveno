@@ -344,6 +344,7 @@ export const MESSAGE_KEYS = [
   'manual_excerpt_failed',
   'manual_excerpt_hint',
   'manual_excerpt_limit',
+  'manual_excerpt_note_label',
   'manual_excerpt_open_aria',
   'manual_excerpt_save',
   'manual_excerpt_saved',

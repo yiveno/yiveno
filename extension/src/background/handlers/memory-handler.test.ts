@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LOCAL_PROFILE_STORAGE_KEY, type LocalProfile } from '@/core/identity/local-profile'
 import { DEFAULT_USER_SETTINGS, USER_SETTINGS_STORAGE_KEY } from '@/core/settings/user-settings'
 import {
+  handleCaptureManualTextExcerpt,
   handleCaptureTextExcerpt,
   handleClearPagePreviewCache,
   handleDeleteMemoryItem,
@@ -137,6 +138,73 @@ describe('memory-handler', () => {
     }
     expect(response.item.type).toBe('text_excerpt')
     expect(response.item.clues.note).toBe('want to revisit this')
+  })
+
+  it('handleCaptureManualTextExcerpt 非空 note 落到 clues.note；无 note 时 clues 仅 title', async () => {
+    const withNote = await handleCaptureManualTextExcerpt({
+      text: 'manual excerpt with note body',
+      note: '  vault note  '
+    })
+    expect(withNote.ok).toBe(true)
+    if (!withNote.ok || !('item' in withNote)) {
+      return
+    }
+    expect(withNote.item.type).toBe('text_excerpt')
+    expect(withNote.item.clues.captureEntry).toBe('manual')
+    expect(withNote.item.clues.note).toBe('vault note')
+    expect(withNote.item.clues.title).toBeTruthy()
+
+    const withoutNote = await handleCaptureManualTextExcerpt({
+      text: 'manual excerpt without note body'
+    })
+    expect(withoutNote.ok).toBe(true)
+    if (!withoutNote.ok || !('item' in withoutNote)) {
+      return
+    }
+    expect(withoutNote.item.clues.note).toBeUndefined()
+    expect(withoutNote.item.clues.title).toBeTruthy()
+  })
+
+  it('手动路径 duplicate：已有附注不覆盖；无附注时可补写', async () => {
+    const first = await handleCaptureManualTextExcerpt({
+      text: 'manual dup note body',
+      note: 'original note'
+    })
+    expect(first.ok).toBe(true)
+    if (!first.ok || !('item' in first)) {
+      return
+    }
+
+    const overwriteAttempt = await handleCaptureManualTextExcerpt({
+      text: 'manual dup note body',
+      note: 'should not replace'
+    })
+    expect(overwriteAttempt.ok).toBe(true)
+    if (!overwriteAttempt.ok || !('item' in overwriteAttempt)) {
+      return
+    }
+    expect(overwriteAttempt.duplicate).toBe(true)
+    expect(overwriteAttempt.item.clues.note).toBe('original note')
+
+    const bare = await handleCaptureManualTextExcerpt({
+      text: 'manual dup fill note body'
+    })
+    expect(bare.ok).toBe(true)
+    if (!bare.ok || !('item' in bare)) {
+      return
+    }
+    expect(bare.item.clues.note).toBeUndefined()
+
+    const filled = await handleCaptureManualTextExcerpt({
+      text: 'manual dup fill note body',
+      note: 'filled later'
+    })
+    expect(filled.ok).toBe(true)
+    if (!filled.ok || !('item' in filled)) {
+      return
+    }
+    expect(filled.duplicate).toBe(true)
+    expect(filled.item.clues.note).toBe('filled later')
   })
 
   it('框选 regionCapture：截图失败不挡保存', async () => {

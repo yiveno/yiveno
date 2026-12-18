@@ -1,11 +1,12 @@
 <script setup lang="ts">
 /**
- * Vault 手动存摘录表单：正文 + 可选来源；成功 emit saved。
+ * Vault 手动存摘录表单：正文 + 可选来源 + 可选附注；成功 emit saved。
  */
 import { computed, nextTick, ref, watch } from 'vue'
 
 import { MANUAL_TEXT_EXCERPT_SOURCE_MAX_LENGTH } from '@/core/capture/manual-text-excerpt'
 import { TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH } from '@/core/capture/text-excerpt-selection'
+import { EXCERPT_NOTE_CLIENT_MAX } from '@/core/memory/bookmark-note-annotation'
 import { t } from '@/infrastructure/i18n/t'
 import { captureManualTextExcerpt } from '@/infrastructure/messaging/background-client'
 import AppButton from '@/ui/AppButton.vue'
@@ -26,10 +27,12 @@ const emit = defineEmits<{
 
 const bodyDraft = ref('')
 const sourceDraft = ref('')
+const noteDraft = ref('')
 const saving = ref(false)
 const formError = ref<'duplicate' | 'failed' | null>(null)
 const bodyTextareaId = 'manual-excerpt-body'
 const sourceInputId = 'manual-excerpt-source'
+const noteTextareaId = 'manual-excerpt-note'
 
 const canSave = computed(() => bodyDraft.value.trim().length > 0 && !saving.value)
 const atBodyLimit = computed(() => bodyDraft.value.length >= TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH)
@@ -50,6 +53,7 @@ const statusMessage = computed(() => {
 function resetDraft(): void {
   bodyDraft.value = ''
   sourceDraft.value = ''
+  noteDraft.value = ''
   formError.value = null
   saving.value = false
 }
@@ -87,9 +91,11 @@ async function handleSave(): Promise<void> {
   formError.value = null
   try {
     const source = sourceDraft.value.trim()
+    const note = noteDraft.value.trim()
     const response = await captureManualTextExcerpt({
       text: bodyDraft.value,
-      ...(source ? { source } : {})
+      ...(source ? { source } : {}),
+      ...(note ? { note } : {})
     })
     if (!response.ok) {
       formError.value = 'failed'
@@ -150,6 +156,20 @@ function onComposerKeydown(event: KeyboardEvent): void {
         :maxlength="MANUAL_TEXT_EXCERPT_SOURCE_MAX_LENGTH"
         :placeholder="t('manual_excerpt_source_placeholder')"
         :disabled="saving"
+        @keydown="onComposerKeydown"
+      />
+
+      <label class="manual-excerpt-label" :for="noteTextareaId">{{
+        t('manual_excerpt_note_label')
+      }}</label>
+      <AppTextarea
+        :id="noteTextareaId"
+        v-model="noteDraft"
+        :rows="2"
+        :maxlength="EXCERPT_NOTE_CLIENT_MAX"
+        :placeholder="t('selection_toolbar_note_placeholder')"
+        :disabled="saving"
+        resize="none"
         @keydown="onComposerKeydown"
       />
 

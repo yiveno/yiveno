@@ -48,10 +48,12 @@ const captureTextExcerptPayloadSchema = z.object({
   ...capturePreviewTabContextSchema
 })
 
-/** Vault 手动录入摘录：正文 + 可选来源说明或链接。 */
+/** Vault 手动录入摘录：正文 + 可选来源说明或链接 + 可选附注（clues.note）。 */
 const captureManualTextExcerptPayloadSchema = z.object({
   text: z.string().min(1),
-  source: z.string().max(200).optional()
+  source: z.string().max(200).optional(),
+  /** 用户附注（写入 clues.note；口径与划选摘录一致）。 */
+  note: z.string().trim().max(500).optional()
 })
 
 const listMemoryItemsPayloadSchema = z

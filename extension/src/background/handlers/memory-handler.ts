@@ -97,7 +97,8 @@ export async function handleCaptureManualTextExcerpt(
     const input = parseCaptureManualTextExcerptPayload(payload)
     const normalized = normalizeManualTextExcerpt({
       text: input.text,
-      ...optionalProp('source', input.source)
+      ...optionalProp('source', input.source),
+      ...optionalProp('note', input.note)
     })
     if (!normalized) {
       flowOk('Capture', '手动录入摘录', startedAt, {
@@ -118,7 +119,8 @@ export async function handleCaptureManualTextExcerpt(
           ...optionalProp('sourceLabel', normalized.sourceLabel)
         },
         clues: {
-          title: normalized.title
+          title: normalized.title,
+          ...optionalProp('note', normalized.note)
         },
         captureEntry: 'manual'
       },
@@ -139,6 +141,7 @@ export async function handleCaptureManualTextExcerpt(
       id: item.id,
       entry: 'manual',
       textPreview: previewText(normalized.selectedText),
+      hasNote: Boolean(normalized.note),
       duplicate,
       mediaRefCount,
       hasSourceUrl: Boolean(normalized.sourceUrl),

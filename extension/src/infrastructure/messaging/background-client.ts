@@ -300,7 +300,7 @@ export async function captureTextExcerpt(
   return sendBackgroundMessage<MemoryBackgroundResponse>(message)
 }
 
-/** Vault 手动录入摘录（正文 + 可选来源）。 */
+/** Vault 手动录入摘录（正文 + 可选来源 + 可选附注）。 */
 export async function captureManualTextExcerpt(
   payload: CaptureManualTextExcerptMessage['payload']
 ): Promise<MemoryBackgroundResponse> {
