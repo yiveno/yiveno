@@ -17,6 +17,9 @@ export const PROBE_WRITE_TOKEN_STORAGE_KEY = 'yiveno.dev.metricProbe.writeToken.
 /** 上报器退避态 */
 export const PROBE_REPORTER_BACKOFF_STORAGE_KEY = 'yiveno.dev.metricProbe.reporterBackoff.v1'
 
+/** 上次 flush 诚实状态（队列深度 / 成败归因） */
+export const PROBE_FLUSH_STATUS_STORAGE_KEY = 'yiveno.dev.metricProbe.flushStatus.v1'
+
 /** 中继 URL（DEV 硬编码；生产 stub 无此字面） */
 export const PROBE_RELAY_URL = 'https://yiveno-probe-relay.cqw547847.workers.dev/probe'
 

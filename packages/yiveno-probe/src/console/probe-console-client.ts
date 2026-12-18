@@ -396,10 +396,37 @@ export async function probeUsersimImport(
   })
 }
 
-export type ProbeSetWriteTokenResponse = { ok: true } | FailResponse
+export type ProbeSetWriteTokenResponse = { ok: true; configured: true } | FailResponse
 export type ProbeClearWriteTokenResponse = { ok: true } | FailResponse
-export type ProbeHasWriteTokenResponse = { ok: true; configured: boolean } | FailResponse
-export type ProbeTriggerSyntheticResponse = { ok: true; eventCount: number } | FailResponse
+export type ProbeHasWriteTokenResponse =
+  { ok: true; configured: boolean; statusLine?: string; queuePending?: number } | FailResponse
+export type ProbeTriggerSyntheticResponse =
+  | {
+      ok: true
+      eventCount: number
+      triggeredAt: number
+      triggerId: string
+      flushedImmediately: boolean
+      sent: number
+      queuePending: number
+      statusLine: string
+      flushFailed: boolean
+      failureKind: string | null
+    }
+  | (FailResponse & { statusLine?: string })
+export type ProbeGetFlushStatusResponse =
+  | {
+      ok: true
+      tokenConfigured: boolean
+      statusLine: string
+      queuePending: number
+      lastFlushOk: boolean | null
+      lastSent: number
+      lastFailureKind: string | null
+      lastSuccessAt: number | null
+      lastHttpStatus: number | null
+    }
+  | FailResponse
 export type ProbeResetBaselineResponse = { ok: true; buildId: string } | FailResponse
 
 /** 录入中继写令牌（不回显；仅 SW 持久化）。 */
@@ -432,6 +459,14 @@ export async function probeTriggerSynthetic(): Promise<ProbeTriggerSyntheticResp
   return sendProbeMessage({
     scope: 'background',
     type: 'DEV_PROBE_TRIGGER_SYNTHETIC'
+  })
+}
+
+/** 读 flush 诚实状态。 */
+export async function probeGetFlushStatus(): Promise<ProbeGetFlushStatusResponse> {
+  return sendProbeMessage({
+    scope: 'background',
+    type: 'DEV_PROBE_GET_FLUSH_STATUS'
   })
 }
 

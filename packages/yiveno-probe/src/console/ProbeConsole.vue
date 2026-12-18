@@ -56,6 +56,7 @@ import {
   probeClearWriteToken,
   probeHasWriteToken,
   probeTriggerSynthetic,
+  probeGetFlushStatus,
   probeResetBaseline,
   type ProbeBatchProgressView,
   type ProbeBatchReportView,
@@ -935,12 +936,21 @@ const relayBusy = ref(false)
 const relayStatusLine = ref('—')
 
 async function refreshRelayTokenStatus(): Promise<void> {
-  const res = await probeHasWriteToken()
+  const res = await probeGetFlushStatus()
   if (res.ok) {
-    relayTokenConfigured.value = res.configured
-    relayStatusLine.value = res.configured ? '写令牌已配置' : '未配置写令牌'
+    relayTokenConfigured.value = res.tokenConfigured
+    const tokenBit = res.tokenConfigured ? '写令牌已配置' : '未配置写令牌'
+    relayStatusLine.value = `${tokenBit} · ${res.statusLine}`
+    return
+  }
+  const fallback = await probeHasWriteToken()
+  if (fallback.ok) {
+    relayTokenConfigured.value = fallback.configured
+    relayStatusLine.value = fallback.configured
+      ? `写令牌已配置 · ${fallback.statusLine ?? '—'}`
+      : '未配置写令牌（请先录入）'
   } else {
-    relayStatusLine.value = `状态不可用：${res.errorCode ?? ''}`
+    relayStatusLine.value = `状态不可用：${res.errorCode ?? fallback.errorCode ?? ''}`
   }
 }
 
@@ -954,7 +964,7 @@ async function saveRelayWriteToken(): Promise<void> {
       return
     }
     await refreshRelayTokenStatus()
-    setStatus('写令牌已保存（仅 SW）')
+    setStatus('写令牌已保存并回读确认（仅 SW）')
   } finally {
     relayBusy.value = false
   }
@@ -980,12 +990,21 @@ async function triggerSyntheticProbe(): Promise<void> {
   try {
     const res = await probeTriggerSynthetic()
     if (!res.ok) {
-      relayStatusLine.value = `synthetic 失败：${res.errorCode ?? ''}`
-      setStatus(`synthetic 失败：${res.errorCode ?? ''}`)
+      const line =
+        res.statusLine ??
+        (res.errorCode === 'NO_WRITE_TOKEN'
+          ? '请先录入写令牌，再触发测试探针'
+          : `synthetic 失败：${res.errorCode ?? ''}`)
+      relayStatusLine.value = line
+      setStatus(line)
       return
     }
-    relayStatusLine.value = `synthetic 已触发 · events=${res.eventCount}`
-    setStatus(`synthetic 已触发 · events=${res.eventCount}`)
+    const when = new Date(res.triggeredAt).toISOString()
+    const flushBit = res.flushFailed
+      ? `flush失败 ${res.failureKind ?? 'unknown'} 队列=${res.queuePending}`
+      : `flush成功 sent=${res.sent} 队列=${res.queuePending}`
+    relayStatusLine.value = `synthetic ${res.triggerId} · events=${res.eventCount} · ${when} · ${flushBit} · ${res.statusLine}`
+    setStatus(`synthetic ${res.triggerId} · ${flushBit}`)
   } finally {
     relayBusy.value = false
   }

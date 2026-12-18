@@ -300,12 +300,13 @@ await yiveno.backdateMemorySavedAt({
 | `DEV_PROBE_SET_WRITE_TOKEN`    | `{ token }`                       | `DevProbeSetWriteTokenResponse`    | 录入中继写令牌（仅 SW `storage.local`，不回显）   |
 | `DEV_PROBE_CLEAR_WRITE_TOKEN`  | —                                 | `DevProbeClearWriteTokenResponse`  | 清除写令牌                                        |
 | `DEV_PROBE_HAS_WRITE_TOKEN`    | —                                 | `DevProbeHasWriteTokenResponse`    | 是否已配置写令牌（布尔，不回显）                  |
-| `DEV_PROBE_TRIGGER_SYNTHETIC`  | —                                 | `DevProbeTriggerSyntheticResponse` | 触发 synthetic 测试探针                           |
+| `DEV_PROBE_TRIGGER_SYNTHETIC`  | —                                 | `DevProbeTriggerSyntheticResponse` | synthetic：无令牌拒发；触发后**立即 flush**       |
+| `DEV_PROBE_GET_FLUSH_STATUS`   | —                                 | `DevProbeGetFlushStatusResponse`   | 队列待发 / 上次 flush 成败归因 / 上次成功时间     |
 | `DEV_PROBE_RESET_BASELINE`     | —                                 | `DevProbeResetBaselineResponse`    | 重置验收基线（清聚合计数与 buildId 基线）         |
 
 生产构建：`errorCode: 'DEV_ONLY'`。
 
-**探针中继（DEV · B2）：** 扩展页 CLS 等探针只 `DEV_PROBE_SAMPLE` 送原始样本；SW 单写者聚合 → `console.warn` + 批量 POST `https://yiveno-probe-relay…/probe`。禁止上报 clue / 标题 / URL / note / 账号标识。写令牌键 `yiveno.dev.metricProbe.writeToken.v1` **仅 SW 读**。生产包 vite alias 空桩，零上报。
+**探针中继（DEV · B2）：** 扩展页 CLS 等探针只 `DEV_PROBE_SAMPLE` 送原始样本；SW 单写者聚合 → `console.warn` + 上报队列。**首报 / synthetic 立即 flush**（不等 alarm）；窗末汇总可等 alarm / 周期兜底。禁止上报 clue / 标题 / URL / note / 账号标识。写令牌键 `yiveno.dev.metricProbe.writeToken.v1` **仅 SW 读**（保存后回读确认）。状态行暴露队列待发 / 上次 flush 成败归因。生产包 vite alias 空桩，零上报。
 
 ---
 
@@ -333,6 +334,7 @@ await yiveno.backdateMemorySavedAt({
 | `yiveno.dev.metricProbe.writeToken.v1`  | 探针中继写令牌（仅 SW）         | Probe Console 录入；**禁止**打日志 / 进产物     |
 | `yiveno.dev.metricProbe.aggregator.v1`  | 共享聚合器持久态                | SW；防回收丢失                                  |
 | `yiveno.dev.metricProbe.reportQueue.v1` | 上报暂存队列                    | SW；失败补报 `replayed=true`                    |
+| `yiveno.dev.metricProbe.flushStatus.v1` | 上次 flush 诚实状态             | 队列深度 / 成败归因；Probe Console 状态行       |
 | `yiveno.userSettings`                   | 用户设置                        | Settings UI                                     |
 | `yiveno.recallPrefill`                  | Side Panel 预填 clue            | `OPEN_RECALL_SHELL` 等                          |
 

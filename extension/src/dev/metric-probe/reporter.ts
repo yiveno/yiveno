@@ -1,5 +1,6 @@
 /**
  * 批量上报中继：≤20/批；失败暂存补报（replayed=true）；令牌仅内存短用。
+ * 结果写入 flush-status（诚实归因，不打令牌日志）。
  */
 
 import {
@@ -7,13 +8,30 @@ import {
   noteProbeFlushSuccess,
   scheduleProbeFlushAlarm
 } from '@/dev/metric-probe/flush-alarm'
+import {
+  classifyHttpFailure,
+  readFlushStatus,
+  writeFlushStatus,
+  type ProbeFlushFailureKind,
+  type ProbeFlushStatusSnapshot
+} from '@/dev/metric-probe/flush-status'
 import { readReportQueue, writeReportQueue } from '@/dev/metric-probe/report-queue'
-import { runInMetricProbeScope, isMetricProbeInternalScope } from '@/dev/metric-probe/reentrancy'
+import { runInMetricProbeScope } from '@/dev/metric-probe/reentrancy'
 import { PROBE_RELAY_URL } from '@/dev/metric-probe/storage-keys'
 import type { ProbeAggregateEvent } from '@/dev/metric-probe/types'
 import { readProbeWriteToken } from '@/dev/metric-probe/write-token'
 
 const MAX_BATCH = 20
+
+export type ProbeFlushResult = {
+  sent: number
+  skippedNoToken: boolean
+  failed: boolean
+  failureKind: ProbeFlushFailureKind | null
+  httpStatus: number | null
+  queuePending: number
+  status: ProbeFlushStatusSnapshot
+}
 
 function toRelayPayload(event: ProbeAggregateEvent): Record<string, unknown> {
   return {
@@ -38,27 +56,71 @@ function toRelayPayload(event: ProbeAggregateEvent): Record<string, unknown> {
   }
 }
 
+async function persistFlushOutcome(partial: {
+  ok: boolean
+  sent: number
+  failureKind: ProbeFlushFailureKind | null
+  httpStatus: number | null
+}): Promise<ProbeFlushStatusSnapshot> {
+  const queue = await readReportQueue()
+  const prev = await readFlushStatus()
+  const now = Date.now()
+  const next: ProbeFlushStatusSnapshot = {
+    queuePending: queue.events.length,
+    lastFlushAt: now,
+    lastFlushOk: partial.ok,
+    lastSent: partial.sent,
+    lastFailureKind: partial.failureKind,
+    lastSuccessAt: partial.ok ? now : prev.lastSuccessAt,
+    lastHttpStatus: partial.httpStatus
+  }
+  await writeFlushStatus(next)
+  return next
+}
+
 /**
- * flush 上报队列。无令牌则跳过（保留队列）。
+ * flush 上报队列。无令牌则跳过（保留队列）并记 no_token。
  * 成功从队列头移除；失败整批标 replayed 并退避。
  */
-export async function flushProbeReportQueue(): Promise<{
-  sent: number
-  skippedNoToken: boolean
-  failed: boolean
-}> {
-  if (isMetricProbeInternalScope()) {
-    // 已在内部 scope 时仍允许 flush（由 runInMetricProbeScope 包裹）
-  }
+export async function flushProbeReportQueue(): Promise<ProbeFlushResult> {
   return runInMetricProbeScope(async () => {
     const token = await readProbeWriteToken()
     if (!token) {
-      return { sent: 0, skippedNoToken: true, failed: false }
+      const status = await persistFlushOutcome({
+        ok: false,
+        sent: 0,
+        failureKind: 'no_token',
+        httpStatus: null
+      })
+      return {
+        sent: 0,
+        skippedNoToken: true,
+        failed: true,
+        failureKind: 'no_token',
+        httpStatus: null,
+        queuePending: status.queuePending,
+        status
+      }
     }
 
     const queue = await readReportQueue()
     if (queue.events.length === 0) {
-      return { sent: 0, skippedNoToken: false, failed: false }
+      const status = await persistFlushOutcome({
+        ok: true,
+        sent: 0,
+        failureKind: null,
+        httpStatus: null
+      })
+      // 空队列不算失败；lastFlushOk=true / sent=0
+      return {
+        sent: 0,
+        skippedNoToken: false,
+        failed: false,
+        failureKind: null,
+        httpStatus: null,
+        queuePending: 0,
+        status: { ...status, lastFlushOk: true, lastFailureKind: null }
+      }
     }
 
     const batch = queue.events.slice(0, MAX_BATCH)
@@ -75,25 +137,67 @@ export async function flushProbeReportQueue(): Promise<{
         body: JSON.stringify(body)
       })
       if (!res.ok) {
+        const kind = classifyHttpFailure(res.status)
         const marked = batch.map(e => ({ ...e, replayed: true as const }))
         await writeReportQueue({ events: [...marked, ...rest] })
-        const delaySec = await noteProbeFlushFailure()
+        await noteProbeFlushFailure()
         await scheduleProbeFlushAlarm('backoff')
-        void delaySec
-        return { sent: 0, skippedNoToken: false, failed: true }
+        const status = await persistFlushOutcome({
+          ok: false,
+          sent: 0,
+          failureKind: kind,
+          httpStatus: res.status
+        })
+        return {
+          sent: 0,
+          skippedNoToken: false,
+          failed: true,
+          failureKind: kind,
+          httpStatus: res.status,
+          queuePending: status.queuePending,
+          status
+        }
       }
       await writeReportQueue({ events: rest })
       await noteProbeFlushSuccess()
       if (rest.length > 0) {
         await scheduleProbeFlushAlarm('soon')
       }
-      return { sent: batch.length, skippedNoToken: false, failed: false }
+      const status = await persistFlushOutcome({
+        ok: true,
+        sent: batch.length,
+        failureKind: null,
+        httpStatus: res.status
+      })
+      return {
+        sent: batch.length,
+        skippedNoToken: false,
+        failed: false,
+        failureKind: null,
+        httpStatus: res.status,
+        queuePending: status.queuePending,
+        status
+      }
     } catch {
       const marked = batch.map(e => ({ ...e, replayed: true as const }))
       await writeReportQueue({ events: [...marked, ...rest] })
       await noteProbeFlushFailure()
       await scheduleProbeFlushAlarm('backoff')
-      return { sent: 0, skippedNoToken: false, failed: true }
+      const status = await persistFlushOutcome({
+        ok: false,
+        sent: 0,
+        failureKind: 'network',
+        httpStatus: null
+      })
+      return {
+        sent: 0,
+        skippedNoToken: false,
+        failed: true,
+        failureKind: 'network',
+        httpStatus: null,
+        queuePending: status.queuePending,
+        status
+      }
     }
   })
 }

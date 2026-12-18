@@ -726,7 +726,12 @@ export type DevProbeSetWriteTokenMessage = {
 }
 
 export type DevProbeSetWriteTokenResponse =
-  { ok: true } | { ok: false; errorCode: 'DEV_ONLY' | 'INVALID_TOKEN'; error?: string }
+  | { ok: true; configured: true }
+  | {
+      ok: false
+      errorCode: 'DEV_ONLY' | 'INVALID_TOKEN' | 'TOKEN_PERSIST_FAILED'
+      error?: string
+    }
 
 /** DEV：清除写令牌 */
 export type DevProbeClearWriteTokenMessage = {
@@ -744,7 +749,8 @@ export type DevProbeHasWriteTokenMessage = {
 }
 
 export type DevProbeHasWriteTokenResponse =
-  { ok: true; configured: boolean } | { ok: false; errorCode: 'DEV_ONLY'; error?: string }
+  | { ok: true; configured: boolean; statusLine: string; queuePending: number }
+  | { ok: false; errorCode: 'DEV_ONLY'; error?: string }
 
 /** DEV：触发 synthetic 测试探针 */
 export type DevProbeTriggerSyntheticMessage = {
@@ -753,8 +759,44 @@ export type DevProbeTriggerSyntheticMessage = {
 }
 
 export type DevProbeTriggerSyntheticResponse =
-  | { ok: true; eventCount: number }
-  | { ok: false; errorCode: 'DEV_ONLY' | 'SYNTHETIC_FAILED'; error?: string }
+  | {
+      ok: true
+      eventCount: number
+      triggeredAt: number
+      triggerId: string
+      flushedImmediately: boolean
+      sent: number
+      queuePending: number
+      statusLine: string
+      flushFailed: boolean
+      failureKind: string | null
+    }
+  | {
+      ok: false
+      errorCode: 'DEV_ONLY' | 'SYNTHETIC_FAILED' | 'NO_WRITE_TOKEN'
+      error?: string
+      statusLine?: string
+    }
+
+/** DEV：读 flush 诚实状态 */
+export type DevProbeGetFlushStatusMessage = {
+  scope: BackgroundMessageScope
+  type: 'DEV_PROBE_GET_FLUSH_STATUS'
+}
+
+export type DevProbeGetFlushStatusResponse =
+  | {
+      ok: true
+      tokenConfigured: boolean
+      statusLine: string
+      queuePending: number
+      lastFlushOk: boolean | null
+      lastSent: number
+      lastFailureKind: string | null
+      lastSuccessAt: number | null
+      lastHttpStatus: number | null
+    }
+  | { ok: false; errorCode: 'DEV_ONLY'; error?: string }
 
 /** DEV：重置验收基线（清聚合计数与 buildId 基线） */
 export type DevProbeResetBaselineMessage = {
@@ -787,6 +829,7 @@ export type DebugBackgroundMessage =
   | DevProbeClearWriteTokenMessage
   | DevProbeHasWriteTokenMessage
   | DevProbeTriggerSyntheticMessage
+  | DevProbeGetFlushStatusMessage
   | DevProbeResetBaselineMessage
 export type DebugBackgroundResponse =
   | DevSeedRecallProbeResponse
@@ -810,6 +853,7 @@ export type DebugBackgroundResponse =
   | DevProbeClearWriteTokenResponse
   | DevProbeHasWriteTokenResponse
   | DevProbeTriggerSyntheticResponse
+  | DevProbeGetFlushStatusResponse
   | DevProbeResetBaselineResponse
 
 export function parseSeedRecallProbePayload(value: unknown): SeedRecallProbePayload {

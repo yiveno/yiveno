@@ -4,6 +4,7 @@
 
 import type {
   DevProbeClearWriteTokenResponse,
+  DevProbeGetFlushStatusResponse,
   DevProbeHasWriteTokenResponse,
   DevProbeResetBaselineResponse,
   DevProbeSampleResponse,
@@ -32,6 +33,10 @@ export async function handleDevProbeHasWriteToken(): Promise<DevProbeHasWriteTok
 }
 
 export async function handleDevProbeTriggerSynthetic(): Promise<DevProbeTriggerSyntheticResponse> {
+  return DENY
+}
+
+export async function handleDevProbeGetFlushStatus(): Promise<DevProbeGetFlushStatusResponse> {
   return DENY
 }
 

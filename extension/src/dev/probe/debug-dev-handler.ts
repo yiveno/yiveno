@@ -57,6 +57,7 @@ import { seedRecallProbeCorpus } from '@/dev/probe/recall-probe-seed-service'
 import { importUserSimVisiblePackage } from '@/dev/probe/recall-probe-usersim-import-service'
 import {
   handleDevProbeClearWriteToken,
+  handleDevProbeGetFlushStatus,
   handleDevProbeHasWriteToken,
   handleDevProbeResetBaseline,
   handleDevProbeSample,
@@ -413,6 +414,8 @@ export async function handleDebugBackgroundMessage(
       return handleDevProbeHasWriteToken()
     case 'DEV_PROBE_TRIGGER_SYNTHETIC':
       return handleDevProbeTriggerSynthetic()
+    case 'DEV_PROBE_GET_FLUSH_STATUS':
+      return handleDevProbeGetFlushStatus()
     case 'DEV_PROBE_RESET_BASELINE':
       return handleDevProbeResetBaseline()
     default: {

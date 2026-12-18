@@ -1,12 +1,14 @@
 /**
- * DEV 探针通信消息处理（令牌 / 样本 / synthetic / 重置基线）。
+ * DEV 探针通信消息处理（令牌 / 样本 / synthetic / 重置基线 / flush 状态）。
  */
 
 import {
+  handleProbeGetFlushStatus,
   handleProbeResetBaseline,
   handleProbeSampleIngest,
   handleProbeSyntheticTrigger
 } from '@/dev/metric-probe/ingest'
+import { formatFlushStatusLine, readFlushStatus } from '@/dev/metric-probe/flush-status'
 import {
   clearProbeWriteToken,
   hasProbeWriteToken,
@@ -14,6 +16,7 @@ import {
 } from '@/dev/metric-probe/write-token'
 import type {
   DevProbeClearWriteTokenResponse,
+  DevProbeGetFlushStatusResponse,
   DevProbeHasWriteTokenResponse,
   DevProbeResetBaselineResponse,
   DevProbeSampleResponse,
@@ -60,7 +63,12 @@ export async function handleDevProbeSetWriteToken(
     return { ok: false, errorCode: 'INVALID_TOKEN' }
   }
   await setProbeWriteToken(token)
-  return { ok: true }
+  // 回读确认落盘（与「保存成功」回执一致）
+  const configured = await hasProbeWriteToken()
+  if (!configured) {
+    return { ok: false, errorCode: 'TOKEN_PERSIST_FAILED' }
+  }
+  return { ok: true, configured: true }
 }
 
 export async function handleDevProbeClearWriteToken(): Promise<DevProbeClearWriteTokenResponse> {
@@ -76,7 +84,13 @@ export async function handleDevProbeHasWriteToken(): Promise<DevProbeHasWriteTok
     return { ok: false, errorCode: 'DEV_ONLY' }
   }
   const configured = await hasProbeWriteToken()
-  return { ok: true, configured }
+  const status = await readFlushStatus()
+  return {
+    ok: true,
+    configured,
+    statusLine: formatFlushStatusLine(status),
+    queuePending: status.queuePending
+  }
 }
 
 export async function handleDevProbeTriggerSynthetic(): Promise<DevProbeTriggerSyntheticResponse> {
@@ -85,9 +99,45 @@ export async function handleDevProbeTriggerSynthetic(): Promise<DevProbeTriggerS
   }
   const result = await handleProbeSyntheticTrigger()
   if (!result.ok) {
+    if (result.errorCode === 'NO_WRITE_TOKEN') {
+      return {
+        ok: false,
+        errorCode: 'NO_WRITE_TOKEN',
+        ...(result.statusLine != null ? { statusLine: result.statusLine } : {})
+      }
+    }
     return { ok: false, errorCode: 'SYNTHETIC_FAILED', error: result.errorCode }
   }
-  return { ok: true, eventCount: result.eventCount }
+  return {
+    ok: true,
+    eventCount: result.eventCount,
+    triggeredAt: result.triggeredAt,
+    triggerId: result.triggerId,
+    flushedImmediately: result.flushedImmediately,
+    sent: result.flush?.sent ?? 0,
+    queuePending: result.status.queuePending,
+    statusLine: result.statusLine,
+    flushFailed: result.flush?.failed === true,
+    failureKind: result.flush?.failureKind ?? null
+  }
+}
+
+export async function handleDevProbeGetFlushStatus(): Promise<DevProbeGetFlushStatusResponse> {
+  if (!import.meta.env.DEV) {
+    return { ok: false, errorCode: 'DEV_ONLY' }
+  }
+  const result = await handleProbeGetFlushStatus()
+  return {
+    ok: true,
+    tokenConfigured: result.tokenConfigured,
+    statusLine: result.statusLine,
+    queuePending: result.status.queuePending,
+    lastFlushOk: result.status.lastFlushOk,
+    lastSent: result.status.lastSent,
+    lastFailureKind: result.status.lastFailureKind,
+    lastSuccessAt: result.status.lastSuccessAt,
+    lastHttpStatus: result.status.lastHttpStatus
+  }
 }
 
 export async function handleDevProbeResetBaseline(): Promise<DevProbeResetBaselineResponse> {
