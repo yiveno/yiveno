@@ -15,6 +15,7 @@ import {
   dropWeakPageObjectType,
   extractContentTerms,
   extractContentTermsAfterCluePeel,
+  parseRecallClue,
   reinforceBookmarkObjectType,
   reinforceRecentlySavedBehavior,
   reinforceSongObjectType,
@@ -248,6 +249,23 @@ export function mapLlmProposalToParsedClue(
   contentTerms = dropMisleadingNoteContentTerm(normalized, contentTerms)
   // 平台/渠道表面：clue 中出现则确定性补回，避免模型只留主题词挤掉来源实体
   contentTerms = preservePlatformChannelTerms(clue, contentTerms)
+  // 线索表面中文主题：仅当已有非空 content 且尚无 CJK 时并入（防英文-only 丢掉用户字面；
+  // 空 content 不发明主题，避免「你好」+ 仅 bridge 被抬成 hasContent）
+  {
+    const hasCjkContent = contentTerms.some(term => /[\u3400-\u9fff]/.test(term))
+    if (contentTerms.length > 0 && !hasCjkContent) {
+      const clueSurfaceTerms = parseRecallClue(clue, { nowMs }).contentTerms
+      const seen = new Set(contentTerms.map(term => normalizeRecallText(term)).filter(Boolean))
+      for (const term of clueSurfaceTerms) {
+        const folded = normalizeRecallText(term)
+        if (!folded || !/[\u3400-\u9fff]/.test(folded) || seen.has(folded)) {
+          continue
+        }
+        seen.add(folded)
+        contentTerms.push(folded)
+      }
+    }
+  }
 
   // 刚存/类型约束线索：剥掉模型常残留的虚词，避免挡约束邻域；保留真实内容词
   const hasConstraintSlots =

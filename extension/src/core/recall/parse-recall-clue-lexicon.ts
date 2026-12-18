@@ -449,6 +449,15 @@ export const RECALL_CLUE_FILLER_SURFACES: string[] = [
   '想听',
   '听听',
   '听一听',
+  // 看/讲 框（视频泛找：「想看漫威」「讲数学的视频」；更长优先）
+  '想看看',
+  '想看',
+  '看看',
+  '来看',
+  '去看',
+  '来讲',
+  '去讲',
+  '讲讲',
 
   // 中文 how-to / 疑问意图框（闭集产品槽；更长优先）
   // 剥开后留下实体/主题块；禁止整句 CJK 作单一 topic 锚（2026-12-19）
@@ -562,7 +571,7 @@ export const RECALL_RULES_CONTENT_RESIDUAL_NOISE: string[] = [
   '有点',
   '真的',
   '好想',
-  // how-to 框剥净后可能残留的意图动词 / 结构助词（整词剔除；不子串）
+  // how-to / 看讲框剥净后可能残留的意图动词 / 结构助词（整词剔除；不子串）
   '解决',
   '思考',
   '处理',
@@ -572,6 +581,9 @@ export const RECALL_RULES_CONTENT_RESIDUAL_NOISE: string[] = [
   '证明',
   '实现',
   '配置',
+  '看看',
+  '想看',
+  '讲',
   '的',
   'im',
   "i'm",
@@ -580,4 +592,21 @@ export const RECALL_RULES_CONTENT_RESIDUAL_NOISE: string[] = [
   'gimme',
   'pls',
   'please'
+]
+
+/**
+ * 中文内容词上的观看/讲解框前缀（更长优先）。
+ * 用于 sticky 块「讲哲学论证」「想看漫威」剥成可对标题的主题锚；
+ * 单字「讲」仅当剥后剩余 ≥2 字，避免「讲座」被剖成「座」。
+ */
+export const RECALL_CHINESE_CONTENT_FRAMING_PREFIXES: string[] = [
+  '想看看',
+  '想看',
+  '看看',
+  '来看',
+  '去看',
+  '来讲',
+  '去讲',
+  '讲讲',
+  '讲'
 ]

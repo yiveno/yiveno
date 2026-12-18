@@ -10,6 +10,7 @@ import { normalizeRecallText } from '@/core/recall/keyword-filter'
 import {
   isYearScaleTimeSurfaceBlockedBySeason,
   RECALL_BEHAVIOR_LEXICON,
+  RECALL_CHINESE_CONTENT_FRAMING_PREFIXES,
   RECALL_CLUE_FILLER_SURFACES,
   RECALL_NOTE_HINT_LEXICON,
   RECALL_OBJECT_TYPE_LEXICON,
@@ -266,7 +267,7 @@ function maskStatusEmotionSurfaces(text: string): string {
 }
 
 /**
- * 剥 clue filler / 状态情绪后抽 contentTerms（再整词剔残噪声）。
+ * 剥 clue filler / 状态情绪后抽 contentTerms（再框前缀 + 整词剔残噪声）。
  * 供 LLM 落地：模型把纯中文 how-to 整句塞进单一 contentTerm 时，与规则路径同口径切开。
  */
 export function extractContentTermsAfterCluePeel(text: string): string[] {
@@ -274,7 +275,7 @@ export function extractContentTermsAfterCluePeel(text: string): string[] {
   if (!normalized.trim()) {
     return []
   }
-  return stripRulesContentResidualNoise(
+  return normalizeRulesContentTerms(
     extractContentTerms(maskStatusEmotionSurfaces(maskFillerSurfaces(normalized)))
   )
 }
@@ -282,6 +283,57 @@ export function extractContentTermsAfterCluePeel(text: string): string[] {
 const RULES_CONTENT_RESIDUAL_NOISE = new Set(
   RECALL_RULES_CONTENT_RESIDUAL_NOISE.map(term => normalizeRecallText(term)).filter(Boolean)
 )
+
+const CHINESE_CONTENT_FRAMING_PREFIXES = [...RECALL_CHINESE_CONTENT_FRAMING_PREFIXES].sort(
+  (left, right) => right.length - left.length
+)
+
+/**
+ * 剥中文内容词上的观看/讲解框前缀与尾「的」。
+ * 单字「讲」仅当剥后剩余 ≥2 字（防「讲座」→「座」）。
+ */
+export function peelChineseContentTermFraming(term: string): string {
+  let current = normalizeRecallText(term)
+  if (!current || !/[\u3400-\u9fff]/.test(current)) {
+    return current
+  }
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const prefix of CHINESE_CONTENT_FRAMING_PREFIXES) {
+      if (!current.startsWith(prefix) || current.length <= prefix.length) {
+        continue
+      }
+      const rest = current.slice(prefix.length)
+      // 单字「讲」：剩余须 ≥2，避免剖短实体（讲座）
+      if (prefix.length === 1 && rest.length < 2) {
+        continue
+      }
+      current = rest
+      changed = true
+      break
+    }
+  }
+  while (current.endsWith('的') && current.length > 1) {
+    current = current.slice(0, -1)
+  }
+  return current
+}
+
+/** 框前缀剥离 + 整词剔残噪声；规则与 LLM peel 同口径。 */
+function normalizeRulesContentTerms(terms: string[]): string[] {
+  const peeled: string[] = []
+  const seen = new Set<string>()
+  for (const term of terms) {
+    const next = peelChineseContentTermFraming(term)
+    if (!next || seen.has(next)) {
+      continue
+    }
+    seen.add(next)
+    peeled.push(next)
+  }
+  return stripRulesContentResidualNoise(peeled)
+}
 
 /** 整词剔除规则路径残片（找/现在/need…）；不子串，保实体块。 */
 function stripRulesContentResidualNoise(terms: string[]): string[] {
@@ -394,7 +446,7 @@ export function parseRecallClue(
 
   // filler → 状态/情绪：后者须在抽 contentTerms 前盖掉，避免「心情很差」整块硬佐证
   const residue = maskStatusEmotionSurfaces(maskFillerSurfaces(maskSpans(normalized, allSpans)))
-  const rawContentTerms = stripRulesContentResidualNoise(extractContentTerms(residue))
+  const rawContentTerms = normalizeRulesContentTerms(extractContentTerms(residue))
 
   const timeLabel = timeHits.values[0]
   const timeRange = timeLabel ? resolveRelativeTimeRange(timeLabel, nowMs) : undefined
@@ -417,8 +469,8 @@ export function parseRecallClue(
     normalized,
     rawContentTerms
   )
-  // 排除侧也可能沾状态词残片；正词再剥一次残噪声
-  const contentTerms = stripRulesContentResidualNoise(excludedTerms)
+  // 排除侧也可能沾状态词残片；正词再走框前缀 + 残噪声
+  const contentTerms = normalizeRulesContentTerms(excludedTerms)
 
   const hasTime = Boolean(timeRange)
   const hasObject = objectTypes.length > 0
