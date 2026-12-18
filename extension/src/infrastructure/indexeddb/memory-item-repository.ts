@@ -1535,6 +1535,8 @@ export class MemoryItemRepository {
     syncable: number
     pendingPush: number
     bookmarkNote: number
+    /** 待推最老条目 updatedAt（ISO）；无 pending 为 null（探针积压用） */
+    oldestPendingUpdatedAt: string | null
   }> {
     await this.ensureReady()
     const includeDeleted = options.includeDeleted ?? false
@@ -1549,6 +1551,7 @@ export class MemoryItemRepository {
       let syncable = 0
       let pendingPush = 0
       let bookmarkNote = 0
+      let oldestPendingUpdatedAt: string | null = null
 
       await new Promise<void>((resolve, reject) => {
         const request = index.openCursor(range)
@@ -1571,13 +1574,22 @@ export class MemoryItemRepository {
               }
             }
             if (isCloudSyncableMemoryItem(light)) {
+              let isPending = false
               if (light.deletedAt != null) {
                 // 软删墓碑：无水位不计（空库退出不被拦）
                 if (lastPushedAt && light.updatedAt > lastPushedAt) {
                   pendingPush += 1
+                  isPending = true
                 }
               } else if (!lastPushedAt || light.updatedAt > lastPushedAt) {
                 pendingPush += 1
+                isPending = true
+              }
+              if (
+                isPending &&
+                (oldestPendingUpdatedAt == null || light.updatedAt < oldestPendingUpdatedAt)
+              ) {
+                oldestPendingUpdatedAt = light.updatedAt
               }
             }
           }
@@ -1586,7 +1598,7 @@ export class MemoryItemRepository {
         request.onerror = () => reject(request.error ?? new Error('IndexedDB 游标读取失败'))
       })
 
-      return { total, syncable, pendingPush, bookmarkNote }
+      return { total, syncable, pendingPush, bookmarkNote, oldestPendingUpdatedAt }
     })
   }
 

@@ -126,6 +126,51 @@ export const PROBE_REGISTRY: Readonly<Record<string, ProbeRegistryEntry>> = {
     windowMs: 60_000,
     newKeyBurstCapPerMinute: 20,
     buildAggregateKey: buildErrorFingerprintAggregateKey
+  },
+  'link-failure-rate': {
+    id: 'link-failure-rate',
+    category: 'link',
+    severity: 'P1',
+    allowedSampleFields: [
+      'probeId',
+      'value',
+      'recordedAt',
+      'synthetic',
+      'linkName',
+      'cause',
+      'sampleCount',
+      'failureCount',
+      'consecutiveFailures',
+      'httpStatus'
+    ],
+    // value=失败比率 >0 即首报
+    frequencyLadder: [0],
+    windowMs: 60_000,
+    newKeyBurstCapPerMinute: 10,
+    buildAggregateKey: sample =>
+      withSyntheticKeyPrefix(
+        `link-failure-rate|${sample.linkName ?? ''}|${sample.cause ?? ''}`,
+        sample.synthetic
+      )
+  },
+  'sync-backlog': {
+    id: 'sync-backlog',
+    category: 'link',
+    severity: 'P2',
+    allowedSampleFields: [
+      'probeId',
+      'value',
+      'recordedAt',
+      'synthetic',
+      'linkName',
+      'backlogAgeMinutes',
+      'backlogCount'
+    ],
+    frequencyLadder: [0],
+    windowMs: 60_000,
+    newKeyBurstCapPerMinute: 5,
+    buildAggregateKey: sample =>
+      withSyntheticKeyPrefix(`sync-backlog|${sample.linkName ?? 'sync'}`, sample.synthetic)
   }
 }
 

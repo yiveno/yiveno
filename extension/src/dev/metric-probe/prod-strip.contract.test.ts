@@ -14,7 +14,10 @@ const REPORT_MARKERS = [
   'metricProbe.reportQueue',
   'PROBE_RELAY_URL',
   'error-fingerprint',
-  'warn-fingerprint'
+  'warn-fingerprint',
+  'link-failure-rate',
+  'sync-backlog',
+  'metricProbe.linkFailureRate'
 ] as const
 
 function walkFiles(dir: string): string[] {

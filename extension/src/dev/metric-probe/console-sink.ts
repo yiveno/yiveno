@@ -41,6 +41,24 @@ export function emitProbeAggregateToConsole(event: ProbeAggregateEvent): void {
     }
   }
 
+  if (event.probeId === 'link-failure-rate') {
+    if (event.kind === 'first' || event.kind === 'escalate' || event.kind === 'window_summary') {
+      console.warn(
+        `[yiveno][link-failure-rate] ${event.kind} sev=${event.severity} link=${event.linkName ?? ''} cause=${event.cause ?? ''} rate=${event.value} fail=${event.failureCount ?? '?'}/${event.sampleCount ?? '?'} streak=${event.consecutiveFailures ?? '?'}`
+      )
+      return
+    }
+  }
+
+  if (event.probeId === 'sync-backlog') {
+    if (event.kind === 'first' || event.kind === 'escalate' || event.kind === 'window_summary') {
+      console.warn(
+        `[yiveno][sync-backlog] ${event.kind} sev=${event.severity} ageMin=${event.backlogAgeMinutes ?? event.value} count=${event.backlogCount ?? '?'}`
+      )
+      return
+    }
+  }
+
   if (event.kind === 'overflow') {
     console.warn(
       `[yiveno][metric-probe] overflow probeId=${event.probeId} droppedKeys≈${event.count} maxValue=${event.maxValue}`

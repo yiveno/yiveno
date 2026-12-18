@@ -54,6 +54,13 @@ function baseEventFields(
   | 'sources'
   | 'hadRecentInput'
   | 'startTime'
+  | 'linkName'
+  | 'cause'
+  | 'sampleCount'
+  | 'failureCount'
+  | 'consecutiveFailures'
+  | 'backlogAgeMinutes'
+  | 'backlogCount'
 > {
   return {
     eventId: createProbeEventId(entry.id, nowMs),
@@ -76,7 +83,16 @@ function baseEventFields(
     ...(sample.httpStatus != null ? { httpStatus: sample.httpStatus } : {}),
     ...(sample.errorCode ? { errorCode: sample.errorCode } : {}),
     ...(sample.storageOp ? { storageOp: sample.storageOp } : {}),
-    ...(sample.host ? { host: sample.host } : {})
+    ...(sample.host ? { host: sample.host } : {}),
+    ...(sample.linkName ? { linkName: sample.linkName } : {}),
+    ...(sample.cause ? { cause: sample.cause } : {}),
+    ...(sample.sampleCount != null ? { sampleCount: sample.sampleCount } : {}),
+    ...(sample.failureCount != null ? { failureCount: sample.failureCount } : {}),
+    ...(sample.consecutiveFailures != null
+      ? { consecutiveFailures: sample.consecutiveFailures }
+      : {}),
+    ...(sample.backlogAgeMinutes != null ? { backlogAgeMinutes: sample.backlogAgeMinutes } : {}),
+    ...(sample.backlogCount != null ? { backlogCount: sample.backlogCount } : {})
   }
 }
 

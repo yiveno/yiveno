@@ -1,0 +1,101 @@
+/**
+ * 业务调用点：链路成败上报（DEV hook；生产 no-op）。
+ * 分类只用既有错误类型字段，禁止 message 嗅探用户内容。
+ */
+
+import { HostedCompleteError } from '@/core/recall/understand/clue-llm-failure-kind'
+import { WorkerApiError } from '@/infrastructure/ai/worker-api-error'
+import {
+  invokeLinkFailureRateHook,
+  type LinkFailureRateLinkName
+} from '@/infrastructure/dev-hooks/link-failure-rate-hook'
+import { FetchFailureError, classifyFetchFailureKind } from '@/infrastructure/logging/fetch-failure'
+
+function readApiHost(): string {
+  try {
+    const fromEnv = import.meta.env.VITE_API_BASE_URL?.trim()
+    const base = fromEnv ? fromEnv.replace(/\/$/, '') : 'http://localhost:8787'
+    return new URL(base).hostname
+  } catch {
+    return 'localhost'
+  }
+}
+
+function readOnline(): boolean {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') {
+      return navigator.onLine
+    }
+  } catch {
+    // ignore
+  }
+  return true
+}
+
+function classifyCause(error: unknown): { cause: string; httpStatus?: number } {
+  if (error instanceof HostedCompleteError) {
+    return {
+      cause: error.kind,
+      ...(error.status != null ? { httpStatus: error.status } : {})
+    }
+  }
+  if (error instanceof WorkerApiError) {
+    return {
+      cause: error.code,
+      ...(error.status != null ? { httpStatus: error.status } : {})
+    }
+  }
+  if (error instanceof FetchFailureError) {
+    return {
+      cause: error.failureKind,
+      ...(error.status != null ? { httpStatus: error.status } : {})
+    }
+  }
+
+  const name =
+    error instanceof Error
+      ? error.name
+      : typeof DOMException !== 'undefined' && error instanceof DOMException
+        ? error.name
+        : undefined
+  if (name === 'TimeoutError') {
+    return { cause: 'timeout' }
+  }
+  if (name === 'AbortError') {
+    const kind = classifyFetchFailureKind(error)
+    return { cause: kind === 'timeout' ? 'timeout' : 'aborted' }
+  }
+  if (error instanceof TypeError) {
+    return { cause: 'network' }
+  }
+  if (error instanceof Error && error.message.trim()) {
+    const msg = error.message.trim()
+    if (/^[A-Z][A-Z0-9_]{2,63}$/.test(msg) || /^[a-z][a-z0-9_]{2,63}$/.test(msg)) {
+      return { cause: msg.slice(0, 64) }
+    }
+  }
+  return { cause: 'unknown' }
+}
+
+/** 报告成功 */
+export function reportLinkSuccess(link: LinkFailureRateLinkName): void {
+  invokeLinkFailureRateHook({
+    link,
+    ok: true,
+    online: readOnline(),
+    host: readApiHost()
+  })
+}
+
+/** 报告失败 */
+export function reportLinkFailure(link: LinkFailureRateLinkName, error: unknown): void {
+  const classified = classifyCause(error)
+  invokeLinkFailureRateHook({
+    link,
+    ok: false,
+    cause: classified.cause,
+    ...(classified.httpStatus != null ? { httpStatus: classified.httpStatus } : {}),
+    online: readOnline(),
+    host: readApiHost()
+  })
+}

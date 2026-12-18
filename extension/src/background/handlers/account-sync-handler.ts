@@ -987,7 +987,7 @@ export async function handleGetSyncStatus(options?: {
           binding.accountId,
           syncPrefs.lastPushedAt ? { lastPushedAt: syncPrefs.lastPushedAt } : {}
         )
-      : { total: 0, syncable: 0, pendingPush: 0, bookmarkNote: 0 }
+      : { total: 0, syncable: 0, pendingPush: 0, bookmarkNote: 0, oldestPendingUpdatedAt: null }
     const localProfileAgg = sameOwnerAsLocal
       ? accountAgg
       : await memoryItemRepository.aggregateOwnerSyncCounts(profile.localProfileId)

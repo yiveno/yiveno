@@ -25,3 +25,9 @@ export const PROBE_RELAY_URL = 'https://yiveno-probe-relay.cqw547847.workers.dev
 
 /** alarms 名 */
 export const PROBE_FLUSH_ALARM_NAME = 'yiveno.dev.metricProbe.flush'
+
+/** 链路失败率滚动窗态（SW 单写者） */
+export const LINK_FAILURE_RATE_STORAGE_KEY = 'yiveno.dev.metricProbe.linkFailureRate.v1'
+
+/** 扩展 SW 启动时刻（content-channel context_invalidated 60s 宽限） */
+export const PROBE_EXTENSION_BOOT_AT_KEY = 'yiveno.dev.metricProbe.extensionBootAt.v1'

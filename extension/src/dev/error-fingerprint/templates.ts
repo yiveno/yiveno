@@ -170,6 +170,34 @@ export const ERROR_FINGERPRINT_TEMPLATES: readonly ErrorTemplateDefinition[] = [
       const m = ctx.message.match(/\bHTTP\s+(\d{3})\b/i)
       return m?.[1] ? { httpStatus: Number(m[1]) } : {}
     }
+  },
+  {
+    id: 'content.receiving_end',
+    scope: 'content-channel',
+    severity: 'P2',
+    match: ctx => {
+      const code = readErrorCode(ctx.data)
+      return (
+        code === 'receiving_end' ||
+        ctx.message.includes('Receiving end does not exist') ||
+        ctx.errorName === 'ReceivingEndError'
+      )
+    },
+    extractSlots: () => ({ errorCode: 'receiving_end' })
+  },
+  {
+    id: 'content.context_invalidated',
+    scope: 'content-channel',
+    severity: 'P2',
+    match: ctx => {
+      const code = readErrorCode(ctx.data)
+      return (
+        code === 'context_invalidated' ||
+        ctx.message.includes('Extension context invalidated') ||
+        ctx.errorName === 'ContextInvalidatedError'
+      )
+    },
+    extractSlots: () => ({ errorCode: 'context_invalidated' })
   }
 ]
 

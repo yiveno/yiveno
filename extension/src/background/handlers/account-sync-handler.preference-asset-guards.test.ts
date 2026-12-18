@@ -315,12 +315,13 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
     })
     patchSyncRuntimeMock.mockResolvedValue({ state: 'running' })
     ensureMemoryCloudSyncAlarmMock.mockResolvedValue(undefined)
-    // 与生产 aggregateOwnerSyncCounts shape 一致（total/syncable/pendingPush/bookmarkNote）
+    // 与生产 aggregateOwnerSyncCounts shape 一致
     aggregateOwnerSyncCountsMock.mockResolvedValue({
       total: 0,
       syncable: 0,
       pendingPush: 0,
-      bookmarkNote: 0
+      bookmarkNote: 0,
+      oldestPendingUpdatedAt: null
     })
     listAllByOwnerIdMock.mockResolvedValue([])
     listByOwnerUpdatedAfterMock.mockResolvedValue([])

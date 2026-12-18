@@ -62,6 +62,10 @@ import {
   normalizePagePreviewUrlKey
 } from '@/infrastructure/indexeddb/page-preview-types'
 import { regionPreviewRepository } from '@/infrastructure/indexeddb/region-preview-repository'
+import {
+  reportLinkFailure,
+  reportLinkSuccess
+} from '@/infrastructure/dev-hooks/report-link-outcome'
 import { flowFail, flowOk, flowStart, previewText } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 import { addChromeBookmarkDeleteTombstone } from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
@@ -153,9 +157,11 @@ export async function handleCaptureManualTextExcerpt(
       hasSourceUrl: Boolean(normalized.sourceUrl),
       hasSourceLabel: Boolean(normalized.sourceLabel)
     })
+    reportLinkSuccess('local-save')
     return { ok: true, item, duplicate }
   } catch (error) {
     flowFail('Capture', '手动录入摘录', startedAt, error)
+    reportLinkFailure('local-save', error)
     return toErrorResponse('MEMORY_OPERATION_FAILED', error)
   }
 }
@@ -274,6 +280,7 @@ export async function handleCaptureTextExcerpt(
       }
     }
 
+    reportLinkSuccess('local-save')
     return {
       ok: true,
       item,
@@ -283,6 +290,7 @@ export async function handleCaptureTextExcerpt(
   } catch (error) {
     flowFail('Capture', '捕获摘录', startedAt, error)
     void flashActionBadge('error')
+    reportLinkFailure('local-save', error)
     return toErrorResponse('MEMORY_OPERATION_FAILED', error)
   }
 }

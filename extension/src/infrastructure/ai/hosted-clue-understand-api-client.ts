@@ -22,6 +22,10 @@ import type {
 import type { LlmChatCompleteOptions } from '@/core/recall/understand/ai-chat-task-kind'
 import { getSessionEpoch } from '@/core/identity/session-epoch'
 import { scheduleHostedQuotaActionBackfill } from '@/infrastructure/data-service/schedule-hosted-quota-backfill'
+import {
+  reportLinkFailure,
+  reportLinkSuccess
+} from '@/infrastructure/dev-hooks/report-link-outcome'
 import { logger } from '@/infrastructure/logging/logger'
 
 export interface HostedCompleteApiResponse {
@@ -84,7 +88,9 @@ async function requestHostedCompleteDetailed(
 ): Promise<LlmChatDetailedResult> {
   const accessToken = await accessTokenProvider()
   if (!accessToken) {
-    throw new HostedCompleteError('auth', 'hosted_missing_auth')
+    const authErr = new HostedCompleteError('auth', 'hosted_missing_auth')
+    reportLinkFailure('hosted-understand', authErr)
+    throw authErr
   }
 
   const taskKind = options.taskKind
@@ -131,7 +137,9 @@ async function requestHostedCompleteDetailed(
         outcome: 'timeout',
         failureKind: 'timeout'
       })
-      throw new HostedCompleteError('timeout', 'hosted_complete_timeout')
+      const timeoutErr = new HostedCompleteError('timeout', 'hosted_complete_timeout')
+      reportLinkFailure('hosted-understand', timeoutErr)
+      throw timeoutErr
     }
     logger.error('ClueLlm', '托管请求网络失败', {
       url,
@@ -142,10 +150,12 @@ async function requestHostedCompleteDetailed(
       error: error instanceof Error ? error.message : String(error)
     })
     // 网络失败显式标 network；不经 classify 猜（无 status 时 classify 只给 unknown）
-    throw new HostedCompleteError(
+    const networkErr = new HostedCompleteError(
       'network',
       error instanceof Error ? error.message : 'hosted_complete_network'
     )
+    reportLinkFailure('hosted-understand', networkErr)
+    throw networkErr
   }
 
   const payload = (await response.json().catch(() => ({}))) as HostedCompleteApiResponse
@@ -175,7 +185,7 @@ async function requestHostedCompleteDetailed(
       kind === 'quota_monthly' || kind === 'quota_daily' || kind === 'anonymous_quota_exhausted'
         ? readQuotaSnapshot(payload)
         : undefined
-    throw new HostedCompleteError(
+    const httpErr = new HostedCompleteError(
       kind,
       workerError || response.statusText || 'hosted_complete_failed',
       {
@@ -183,6 +193,8 @@ async function requestHostedCompleteDetailed(
         ...(quota ? { quota } : {})
       }
     )
+    reportLinkFailure('hosted-understand', httpErr)
+    throw httpErr
   }
   // 成功已扣：顺路校准；字段不全时服务保留旧快照
   scheduleHostedQuotaActionBackfill(payload, epochAtStart)
@@ -196,9 +208,11 @@ async function requestHostedCompleteDetailed(
       model: payload.model,
       failureKind: 'invalid_response'
     })
-    throw new HostedCompleteError('empty_response', 'hosted_complete_empty', {
+    const emptyErr = new HostedCompleteError('empty_response', 'hosted_complete_empty', {
       status: response.status
     })
+    reportLinkFailure('hosted-understand', emptyErr)
+    throw emptyErr
   }
 
   const usage = parseLlmChatUsage(payload)
@@ -216,6 +230,7 @@ async function requestHostedCompleteDetailed(
     textLength: text.length,
     outcome: 'ok'
   })
+  reportLinkSuccess('hosted-understand')
   return {
     text,
     usage,

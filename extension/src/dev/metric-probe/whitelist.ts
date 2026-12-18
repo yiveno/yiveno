@@ -116,5 +116,48 @@ export function whitelistProbeSample(raw: unknown): WhitelistResult {
     sample.severity = bag.severity as ProbeSeverity
   }
 
+  // link-failure-rate / sync-backlog
+  if (allowed.has('linkName') && typeof bag.linkName === 'string' && bag.linkName.trim()) {
+    sample.linkName = bag.linkName.trim().slice(0, 64)
+  }
+  if (allowed.has('cause') && typeof bag.cause === 'string' && bag.cause.trim()) {
+    sample.cause = bag.cause.trim().slice(0, 64)
+  }
+  if (
+    allowed.has('sampleCount') &&
+    typeof bag.sampleCount === 'number' &&
+    Number.isFinite(bag.sampleCount)
+  ) {
+    sample.sampleCount = bag.sampleCount
+  }
+  if (
+    allowed.has('failureCount') &&
+    typeof bag.failureCount === 'number' &&
+    Number.isFinite(bag.failureCount)
+  ) {
+    sample.failureCount = bag.failureCount
+  }
+  if (
+    allowed.has('consecutiveFailures') &&
+    typeof bag.consecutiveFailures === 'number' &&
+    Number.isFinite(bag.consecutiveFailures)
+  ) {
+    sample.consecutiveFailures = bag.consecutiveFailures
+  }
+  if (
+    allowed.has('backlogAgeMinutes') &&
+    typeof bag.backlogAgeMinutes === 'number' &&
+    Number.isFinite(bag.backlogAgeMinutes)
+  ) {
+    sample.backlogAgeMinutes = bag.backlogAgeMinutes
+  }
+  if (
+    allowed.has('backlogCount') &&
+    typeof bag.backlogCount === 'number' &&
+    Number.isFinite(bag.backlogCount)
+  ) {
+    sample.backlogCount = bag.backlogCount
+  }
+
   return { ok: true, sample, droppedFieldCount }
 }

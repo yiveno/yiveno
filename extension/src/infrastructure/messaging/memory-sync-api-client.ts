@@ -4,6 +4,10 @@
 
 import type { MemoryItem } from '@/core/memory/memory-item'
 import {
+  reportLinkFailure,
+  reportLinkSuccess
+} from '@/infrastructure/dev-hooks/report-link-outcome'
+import {
   classifyFetchFailure,
   httpFetchFailure,
   invalidResponseFetchFailure
@@ -207,9 +211,11 @@ export async function pullRemoteMemoryItems(
       })
     })
     flowOk('MemorySync', 'pull 云端', startedAt, { count: data.items.length })
+    reportLinkSuccess('sync-pull')
     return data.items
   } catch (error) {
     flowFail('MemorySync', 'pull 云端', startedAt, error)
+    reportLinkFailure('sync-pull', error)
     throw error
   }
 }
@@ -237,9 +243,11 @@ export async function pushRemoteMemoryItems(
       written += data.written
     }
     flowOk('MemorySync', 'push 云端', startedAt, { written })
+    reportLinkSuccess('sync-push')
     return { written }
   } catch (error) {
     flowFail('MemorySync', 'push 云端', startedAt, error)
+    reportLinkFailure('sync-push', error)
     throw error
   }
 }

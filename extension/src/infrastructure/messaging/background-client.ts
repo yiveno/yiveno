@@ -143,6 +143,10 @@ import type {
   UpdateUserPreferenceResponse
 } from '@/core/messaging/preference-messages'
 import type { DeletePortraitUnderstandingMode } from '@/core/preferences/delete-portrait-understanding-mode'
+import {
+  classifyContentChannelCause,
+  invokeContentChannelProbeHook
+} from '@/infrastructure/dev-hooks/content-channel-probe-hook'
 
 /** 向 Background 发送消息并返回响应。 */
 export async function sendBackgroundMessage<TResponse extends BackgroundMessageResponse>(
@@ -159,6 +163,11 @@ export async function sendBackgroundMessage<TResponse extends BackgroundMessageR
     }
     return response as TResponse
   } catch (error) {
+    // DEV：页/content ↔ SW 通道断开 → 指纹探针（receiving_end / context_invalidated）
+    const cause = classifyContentChannelCause(error)
+    if (cause) {
+      invokeContentChannelProbeHook({ cause })
+    }
     return {
       ok: false,
       errorCode: 'MESSAGE_SEND_FAILED',

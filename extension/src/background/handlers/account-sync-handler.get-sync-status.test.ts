@@ -219,7 +219,27 @@ function wireOwnerListMocks(
           typeof item.clues?.note === 'string' &&
           item.clues.note.trim().length > 0
       ).length
-      return { total: active.length, syncable: syncable.length, pendingPush, bookmarkNote }
+      const pendingItems = all.filter(item => {
+        if (item.type !== 'text_excerpt') return false
+        if (item.deletedAt != null) {
+          return Boolean(options.lastPushedAt) && item.updatedAt > options.lastPushedAt!
+        }
+        return !options.lastPushedAt || item.updatedAt > options.lastPushedAt
+      })
+      const oldestPendingUpdatedAt =
+        pendingItems.length === 0
+          ? null
+          : pendingItems.reduce(
+              (min, item) => (item.updatedAt < min ? item.updatedAt : min),
+              pendingItems[0]!.updatedAt
+            )
+      return {
+        total: active.length,
+        syncable: syncable.length,
+        pendingPush,
+        bookmarkNote,
+        oldestPendingUpdatedAt
+      }
     }
   )
   listAllByOwnerIdMock.mockImplementation(async (ownerId: string) => {

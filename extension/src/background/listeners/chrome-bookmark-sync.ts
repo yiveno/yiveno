@@ -7,6 +7,10 @@ import {
 import { ensureChromeBookmarkRepairAlarm } from '@/infrastructure/sync/chrome-bookmark-repair-alarm'
 import { ensureBackgroundBootstrapped } from '@/background/bootstrap-ready'
 import { flashActionBadge } from '@/infrastructure/browser/action-badge'
+import {
+  reportLinkFailure,
+  reportLinkSuccess
+} from '@/infrastructure/dev-hooks/report-link-outcome'
 import { logger } from '@/infrastructure/logging/logger'
 import { invalidateBookmarkVaultTreeOnChromeChange } from '@/background/handlers/import-handler'
 import { notifyChromeBookmarkTreeChanged } from '@/infrastructure/messaging/notify-chrome-bookmark-tree-changed'
@@ -33,11 +37,13 @@ function onBookmarkCreated(id: string, bookmark: chrome.bookmarks.BookmarkTreeNo
     .then(result => {
       if (result.captured) {
         void flashActionBadge('success')
+        reportLinkSuccess('local-save')
       }
     })
     .catch(error => {
       logger.error('ChromeBookmarkSync', 'onCreated 同步失败', { id, error })
       void flashActionBadge('error')
+      reportLinkFailure('local-save', error)
     })
     .finally(() => {
       // 目录改名等不进 Memory，仍须刷新金库只读树（仅同步开启时本监听才挂着）
@@ -50,6 +56,7 @@ function onBookmarkChanged(id: string, changeInfo: { title?: string; url?: strin
     .then(() => handleChromeBookmarkChanged(id))
     .catch(error => {
       logger.error('ChromeBookmarkSync', 'onChanged 同步失败', { id, changeInfo, error })
+      reportLinkFailure('local-save', error)
     })
     .finally(() => {
       notifyBookmarkVaultTreeRefresh()

@@ -4,11 +4,13 @@
  */
 
 import { buildErrorFingerprintSample } from '@/dev/error-fingerprint/build-sample'
+import { emitContentChannelDisconnectSample } from '@/dev/error-fingerprint/emit-content-channel'
 import { emitErrorFingerprintSample } from '@/dev/error-fingerprint/emit-sample'
 import {
   installErrorFingerprintGlobalHandlers,
   resetErrorFingerprintGlobalHandlersForTests
 } from '@/dev/error-fingerprint/install-global-handlers'
+import { setContentChannelProbeHook } from '@/infrastructure/dev-hooks/content-channel-probe-hook'
 import { setIdbWriteFailureHook } from '@/infrastructure/indexeddb/idb-write-failure-hook'
 import { setWarnErrorProbeHook } from '@/infrastructure/logging/warn-error-probe-hook'
 import {
@@ -43,6 +45,13 @@ export function installErrorFingerprintProbe(options: InstallErrorFingerprintOpt
   installed = true
 
   const mode = options.mode ?? 'full'
+
+  setContentChannelProbeHook(input => {
+    if (isMetricProbeInternalScope()) {
+      return
+    }
+    void emitContentChannelDisconnectSample(input.cause)
+  })
 
   setWarnErrorProbeHook(input => {
     if (isMetricProbeInternalScope()) {
@@ -139,5 +148,6 @@ export function resetErrorFingerprintProbeForTests(): void {
   setWarnErrorProbeHook(null)
   setStorageWriteFailureHook(null)
   setIdbWriteFailureHook(null)
+  setContentChannelProbeHook(null)
   resetErrorFingerprintGlobalHandlersForTests()
 }

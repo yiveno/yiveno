@@ -14,6 +14,10 @@ import { isTransientEmbedError } from '@/infrastructure/ai/embed-transient-circu
 import { parseWorkerErrorResponse, WorkerApiError } from '@/infrastructure/ai/worker-api-error'
 import { scheduleHostedQuotaActionBackfill } from '@/infrastructure/data-service/schedule-hosted-quota-backfill'
 import {
+  reportLinkFailure,
+  reportLinkSuccess
+} from '@/infrastructure/dev-hooks/report-link-outcome'
+import {
   classifyFetchFailure,
   FetchFailureError,
   invalidResponseFetchFailure
@@ -290,6 +294,8 @@ export async function requestWorkerEmbeddings(
       cacheHit: cacheHitCount,
       fetchCount: missTexts.length
     })
+    // 仅真实网络请求计入失败率窗（全缓存命中不计）
+    reportLinkSuccess('embed')
     return {
       model: body.data.model,
       dim,
@@ -309,6 +315,7 @@ export async function requestWorkerEmbeddings(
     } else {
       flowFail('Embed', 'Worker embed 请求', startedAt, classified)
     }
+    reportLinkFailure('embed', classified)
     throw classified
   }
 }

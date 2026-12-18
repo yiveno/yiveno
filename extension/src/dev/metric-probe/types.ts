@@ -43,6 +43,14 @@ export type ProbeRawSample = {
   host?: string
   /** 模板可覆盖默认 severity（如环境族 P2） */
   severity?: ProbeSeverity
+  /** link-failure-rate / sync-backlog */
+  linkName?: string
+  cause?: string
+  sampleCount?: number
+  failureCount?: number
+  consecutiveFailures?: number
+  backlogAgeMinutes?: number
+  backlogCount?: number
 }
 
 /** 上报 / console 共用的聚合事件 */
@@ -82,6 +90,14 @@ export type ProbeAggregateEvent = {
   host?: string
   level?: 'error' | 'warn'
   scope?: string
+  /** link-failure-rate / sync-backlog 透传 */
+  linkName?: string
+  cause?: string
+  sampleCount?: number
+  failureCount?: number
+  consecutiveFailures?: number
+  backlogAgeMinutes?: number
+  backlogCount?: number
 }
 
 /** 开窗态（内存 / storage） */
