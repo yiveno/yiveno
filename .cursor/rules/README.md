@@ -29,7 +29,7 @@
 | `dev-chinese-plain.mdc`      | 沟通 **附录**（鉴权词表等）                                            | 本仓对照表变更                            |
 | `testing-real-vault.mdc`     | 维护者真库测试偏好                                                     | 维护者偏好变更                            |
 | `mcp-chrome-tab-reuse.mdc`   | Chrome DevTools MCP **开页先复用标签**                                 | MCP 开页堆重复标签 / 真机流程变更         |
-| `collaboration.mdc`          | 三方协作契约（用户 / Muse / Cursor）                                   | 分工变更                                  |
+| `collaboration.mdc`          | 三方协作契约（用户 / Muse / Cursor；含 UI 流水线 / 在线·接管验证模式） | 分工、UI 批规格/证据、验证模式变更        |
 | `doc-report-meta.mdc`        | 长篇报告命名 + frontmatter 时间戳（globs：audits/archive/engineering） | 写审计/工程长文时                         |
 | `extension-gesture-gate.mdc` | 手势门详表与检查法（globs：`extension/**`）                            | 改扩展权限 / Side Panel 开壳路径          |
 | `store-disclosure.mdc`       | CWS/Edge 商店披露与 `CHROMEWEBSTORE.md` 模板说明                       | 改 manifest 权限或商店披露                |

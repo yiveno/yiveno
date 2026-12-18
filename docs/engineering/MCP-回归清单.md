@@ -1,10 +1,10 @@
 ---
 created: 2026-11-18T14:11:00+08:00
-updated: 2026-12-09T20:02:08+08:00
+updated: 2026-12-18T22:21:56+08:00
 author: agent:cursor
 scope: Cursor MCP 定向冒烟（何时跑 / 范围上限 / 证据）+ 扩展面移交参考条目
 status: active
-upstream: .cursor/rules/collaboration.mdc「测试分工」· project.mdc「MCP 定向冒烟」
+upstream: .cursor/rules/collaboration.mdc「测试分工」·「在线 / 接管双模式」· project.mdc「MCP 定向冒烟」
 downstream: 每批执行提示词（写明 MCP 范围或明示不跑）· 阿黄真机验收 · Antigravity 扩展页审计
 ---
 
@@ -12,14 +12,17 @@ downstream: 每批执行提示词（写明 MCP 范围或明示不跑）· 阿黄
 
 > **理由（相对旧「每批全量回归清单」）：** 2026-12-09 验证分工改版后，Cursor MCP **只做定向冒烟**；扩展页 Cursor 宿主挂不上。旧「本批面 + 相邻面必跑」口径废止。本文件改为：Cursor 何时跑 / 范围上限 / 证据格式；文末扩展面条目供**阿黄真机 / Antigravity**对照，**不**派给 Cursor 冒充通过。权威分工见 `collaboration.mdc`「测试分工」。
 >
+> **在线 / 接管：** 验证强度由用户口令切换（见 `collaboration.mdc`「在线 / 接管双模式」）。**在线模式不要求** chrome-devtools MCP；**接管模式**才按本表跑定向冒烟。不得从消息来源推断模式。
+>
 > **结果写进每批汇报，不写回本文件。**
 
 ## Cursor：何时跑
 
 | 批次类型                            | Cursor MCP                                              |
 | ----------------------------------- | ------------------------------------------------------- |
+| **在线模式**（用户口令未接管）      | **不跑** MCP；门禁冒烟 + 汇报；UI 由用户亲眼验收        |
 | 纯逻辑 / 文档 / token / 仅 rules    | **不跑**；门禁 + 相关单测足够；提示词写「本批不跑 MCP」 |
-| 触动官网 / 普通网页 / 可挂页面流程  | **仅当提示词写明 MCP 范围**时跑定向冒烟                 |
+| 触动官网 / 普通网页 / 可挂页面流程  | **接管模式且**提示词写明 MCP 范围时跑定向冒烟           |
 | 仅触动 `chrome-extension://` 扩展页 | Cursor **不跑**扩展页；移交阿黄 / Antigravity           |
 
 ## Cursor：范围上限
@@ -43,6 +46,8 @@ downstream: 每批执行提示词（写明 MCP 范围或明示不跑）· 阿黄
 ## 前置指针（不复述全文）
 
 - 验证分工：`collaboration.mdc`「测试分工」
+- 在线 / 接管模式：`collaboration.mdc`「在线 / 接管双模式」
+- UI 批规格 / 证据 / 缺陷归因：`collaboration.mdc`「UI 流水线」
 - 打包：`collaboration.mdc`「打包」· `project.mdc`「打包归属」（Cursor 不 `build*`；`dist/` 靠常驻 watch）
 - 真实库：`testing-real-vault.mdc`（阿黄 / Antigravity 真机仍适用）
 
