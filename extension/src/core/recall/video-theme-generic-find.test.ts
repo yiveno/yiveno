@@ -164,3 +164,100 @@ describe('视频泛找 · 标题含主题词须进池（三形态）', () => {
     expect(result.outcome).toBe('no_match')
   })
 })
+
+describe('视频泛找 · LLM 整句/粘类型后缀须剥净后进池', () => {
+  const zhPhilosophy = bookmark({
+    id: 'aaaaaaaa-bbbb-4ccc-8ddd-111111111111',
+    title: '哲学论证是不是抬杠',
+    url: 'https://www.youtube.com/watch?v=phil-llm',
+    domain: 'www.youtube.com'
+  })
+  const zhMath = bookmark({
+    id: 'bbbbbbbb-cccc-4ddd-8eee-222222222222',
+    title: '线性代数本质 · 数学可视化',
+    url: 'https://www.youtube.com/watch?v=math-llm',
+    domain: 'www.youtube.com'
+  })
+  const iqiyiMarvel = bookmark({
+    id: 'cccccccc-dddd-4eee-8fff-333333333333',
+    title: '漫威 复仇者联盟',
+    url: 'https://www.iqiyi.com/v_marvel_llm.html',
+    domain: 'www.iqiyi.com'
+  })
+  const vault = [zhPhilosophy, zhMath, iqiyiMarvel]
+
+  it.each([
+    [
+      'FZ-05 LLM 整句塞 contentTerms',
+      '讲哲学论证是不是抬杠的视频',
+      ['讲哲学论证是不是抬杠的视频'],
+      zhPhilosophy.id,
+      ['哲学论证', '抬杠']
+    ],
+    [
+      'A-02 LLM 整句塞 contentTerms',
+      '找个讲数学的视频看看',
+      ['找个讲数学的视频看看'],
+      zhMath.id,
+      ['数学']
+    ],
+    ['A-03 LLM 整句塞 contentTerms', '想看漫威电影', ['想看漫威电影'], iqiyiMarvel.id, ['漫威']]
+  ] as const)('%s → 剥净类型后缀并出卡', (_label, clue, contentTerms, hitId, expectedTerms) => {
+    const parsed = mapLlmProposalToParsedClue(
+      clue,
+      {
+        intent: 'recall',
+        objectTypes: ['video'],
+        contentTerms: [...contentTerms],
+        bridgeTerms: [],
+        confidence: 'high'
+      },
+      NOW_MS
+    )
+    expect(parsed.typeAnchor).toBe('video')
+    for (const term of expectedTerms) {
+      expect(parsed.contentTerms).toContain(term)
+    }
+    // 禁止类型词粘在主题块上（否则佐证要求整块 ⊆ 标题 → 空池）
+    expect(parsed.contentTerms.some(term => /视频|电影/.test(term))).toBe(false)
+
+    const result = recallByKeywordWithParsedClue(vault, clue, { nowMs: NOW_MS, parsed })
+    const pool = [...(result.topPick ? [result.topPick] : []), ...result.alsoPossible]
+    expect(result.outcome).not.toBe('no_match')
+    expect(pool.some(match => match.item.id === hitId)).toBe(true)
+  })
+
+  it('真 vague 整句不发明主题锚', () => {
+    const parsed = mapLlmProposalToParsedClue(
+      '那个东西',
+      {
+        intent: 'recall',
+        objectTypes: null,
+        contentTerms: ['那个东西'],
+        bridgeTerms: [],
+        confidence: 'low'
+      },
+      NOW_MS
+    )
+    const result = recallByKeywordWithParsedClue(vault, '那个东西', { nowMs: NOW_MS, parsed })
+    expect(result.outcome).toBe('no_match')
+  })
+
+  it('整段恰为单一类型词面时保留（objectTypes 丢弃后 contentTerms 不空）', () => {
+    const parsed = mapLlmProposalToParsedClue(
+      'find that thing',
+      {
+        intent: 'recall',
+        // 故意塞非法类型：整字段丢弃后 contentTerms 仍须保留 poem
+        objectTypes: ['poem', 'spreadsheet'] as unknown as ['poem'],
+        contentTerms: ['poem'],
+        bridgeTerms: [],
+        confidence: 'low',
+        noteHint: false
+      },
+      NOW_MS
+    )
+    expect(parsed.objectTypes).toBeUndefined()
+    expect(parsed.contentTerms).toEqual(['poem'])
+  })
+})

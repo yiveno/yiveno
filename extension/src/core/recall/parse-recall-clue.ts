@@ -20,6 +20,9 @@ import {
   type RecallLexiconEntry,
   type RecallRelativeTimeLabel
 } from '@/core/recall/parse-recall-clue-lexicon'
+
+/** 对象类型词面（供 peel 盖掉，与规则路径 lexicon 占位同口径）。 */
+const RECALL_OBJECT_TYPE_SURFACES: string[] = RECALL_OBJECT_TYPE_LEXICON.map(entry => entry.surface)
 import {
   ParsedRecallClueSchema,
   type ParsedRecallClue,
@@ -267,16 +270,36 @@ function maskStatusEmotionSurfaces(text: string): string {
 }
 
 /**
- * 剥 clue filler / 状态情绪后抽 contentTerms（再框前缀 + 整词剔残噪声）。
- * 供 LLM 落地：模型把纯中文 how-to 整句塞进单一 contentTerm 时，与规则路径同口径切开。
+ * 对象类型词面盖掉（视频/电影/video…），与规则路径 lexicon 占位同口径。
+ * LLM 常把整句（含类型词）塞进单一 contentTerm；不盖则粘成「数学的视频」「漫威电影」，
+ * 佐证要求整块 ⊆ 标题 → 标题只含主题词时整类空。
+ * 整段恰为单一类型词面时不盖：objectTypes 校验丢弃后 contentTerms 可能只剩 `poem` 等，须保留。
+ */
+function maskObjectTypeSurfaces(text: string): string {
+  const folded = normalizeRecallText(text).trim()
+  if (
+    folded.length > 0 &&
+    RECALL_OBJECT_TYPE_SURFACES.some(surface => normalizeRecallText(surface) === folded)
+  ) {
+    return text
+  }
+  return maskSurfaceList(text, RECALL_OBJECT_TYPE_SURFACES)
+}
+
+/**
+ * 剥类型词面 / filler / 状态情绪后抽 contentTerms（再框前缀 + 整词剔残噪声）。
+ * 供 LLM 落地：模型把纯中文 how-to / 视频泛找整句塞进单一 contentTerm 时，与规则路径同口径切开。
  */
 export function extractContentTermsAfterCluePeel(text: string): string[] {
   const normalized = normalizeRecallText(text)
   if (!normalized.trim()) {
     return []
   }
+  // 顺序对齐规则路径：先类型占位，再 filler / 状态，再抽词 + 框前缀
   return normalizeRulesContentTerms(
-    extractContentTerms(maskStatusEmotionSurfaces(maskFillerSurfaces(normalized)))
+    extractContentTerms(
+      maskStatusEmotionSurfaces(maskFillerSurfaces(maskObjectTypeSurfaces(normalized)))
+    )
   )
 }
 
