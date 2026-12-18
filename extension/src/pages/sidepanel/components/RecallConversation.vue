@@ -510,6 +510,15 @@ function hasAssistantResultCards(turn: AssistantTurn): boolean {
   return (turn.candidateCards?.length ?? 0) > 0
 }
 
+/**
+ * 卡后三行（after-cards / quick-feedback / show-more）是否与终态邻域同帧挂载。
+ * SANE A0 `saneFusionPending` 时不挂：避免 A1 换真卡撑高 ol 时把已挂三行整体下推（CLS）。
+ * A1 清 pending 后与终态卡同一更新挂载；非 SANE 无 pending → 与首屏卡同帧。
+ */
+function shouldMountAfterCardsChrome(turn: AssistantTurn): boolean {
+  return hasAssistantResultCards(turn) && !turn.saneFusionPending
+}
+
 /** Framing/助手正文是否有可渲染内容（避免卡后空段落）。 */
 function hasAssistantCopy(turn: AssistantTurn): boolean {
   if (turn.textSegments && turn.textSegments.length > 0) {
@@ -991,9 +1000,15 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                   data-testid="sane-result-slot-placeholder"
                 />
               </ol>
+              <!--
+                CLS：show-more 与 after-cards/feedback 同口径——SANE pending 不挂；
+                非 pending 时与终态卡同帧；有溢出填钮，无溢出同高空槽。
+              -->
               <div
-                v-if="canShowMore(turn) || visibleCapNoteLabel(turn)"
+                v-if="shouldMountAfterCardsChrome(turn)"
                 class="assistant-turn-show-more"
+                data-testid="assistant-turn-show-more"
+                :aria-hidden="canShowMore(turn) || visibleCapNoteLabel(turn) ? undefined : 'true'"
               >
                 <AppButtonGroup v-if="canShowMore(turn)" class="assistant-turn-show-more__actions">
                   <AppButton
@@ -1021,99 +1036,99 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 
           <!--
             AUD-15：内联设置链 button 不得嵌在 p 内。
-            SANE pending/几何保留时预留卡后说明书槽，避免 framing 晚到顶动布局。
+            CLS：与终态卡同帧挂载（SANE pending 不预挂）；无文案时空槽定高，只填充不晚挂。
           -->
           <div
-            v-if="
-              hasAssistantResultCards(turn) &&
-              (hasAssistantCopy(turn) || turn.saneFusionPending || turn.saneGeometryRetain)
-            "
+            v-if="shouldMountAfterCardsChrome(turn)"
             class="assistant-turn-copy assistant-turn-copy--after-cards"
             :class="{ 'assistant-turn-copy--error': turn.tone === 'error' }"
+            data-testid="assistant-turn-after-cards"
           >
-            <template v-if="turn.textSegments && turn.textSegments.length > 0">
-              <template v-for="(segment, segmentIndex) in turn.textSegments">
-                <button
-                  v-if="segment.kind === 'open_bookmark_sync_settings'"
-                  :key="`after-bookmark-${segmentIndex}`"
-                  type="button"
-                  class="assistant-turn-inline-link"
-                  :title="t('popup_empty_import_bookmarks_aria')"
-                  :aria-label="t('popup_empty_import_bookmarks_aria')"
-                  @click="emit('openBookmarkIngestSettings')"
-                >
-                  {{ segment.text }}
-                </button>
-                <button
-                  v-else-if="segment.kind === 'open_behavior_import_settings'"
-                  :key="`after-behavior-${segmentIndex}`"
-                  type="button"
-                  class="assistant-turn-inline-link"
-                  :title="segment.text"
-                  :aria-label="segment.text"
-                  @click="emit('openBehaviorImportSettings')"
-                >
-                  {{ segment.text }}
-                </button>
-                <button
-                  v-else-if="segment.kind === 'open_ai_settings'"
-                  :key="`after-ai-${segmentIndex}`"
-                  type="button"
-                  class="assistant-turn-inline-link"
-                  :title="segment.text"
-                  :aria-label="segment.text"
-                  @click="emit('openAiSettings')"
-                >
-                  {{ segment.text }}
-                </button>
-                <button
-                  v-else-if="segment.kind === 'open_account_settings'"
-                  :key="`after-account-${segmentIndex}`"
-                  type="button"
-                  class="assistant-turn-inline-link"
-                  :title="segment.text"
-                  :aria-label="segment.text"
-                  @click="emit('openAccountSettings')"
-                >
-                  {{ segment.text }}
-                </button>
-                <button
-                  v-else-if="segment.kind === 'open_vault'"
-                  :key="`after-vault-${segmentIndex}`"
-                  type="button"
-                  class="assistant-turn-inline-link"
-                  :title="segment.text"
-                  :aria-label="segment.text"
-                  @click="emit('openVault')"
-                >
-                  {{ segment.text }}
-                </button>
-                <button
-                  v-else-if="segment.kind === 'start_new_find'"
-                  :key="`after-newfind-${segmentIndex}`"
-                  type="button"
-                  class="assistant-turn-inline-link"
-                  :title="segment.text"
-                  :aria-label="segment.text"
-                  @click="emit('startNewFind')"
-                >
-                  {{ segment.text }}
-                </button>
-                <button
-                  v-else-if="segment.kind === 'clear_type_retry'"
-                  :key="`after-cleartype-${segmentIndex}`"
-                  type="button"
-                  class="assistant-turn-inline-link"
-                  :title="segment.text"
-                  :aria-label="segment.text"
-                  @click="emit('clearTypeRetry')"
-                >
-                  {{ segment.text }}
-                </button>
-                <span v-else :key="`after-text-${segmentIndex}`">{{ segment.text }}</span>
+            <template v-if="hasAssistantCopy(turn)">
+              <template v-if="turn.textSegments && turn.textSegments.length > 0">
+                <template v-for="(segment, segmentIndex) in turn.textSegments">
+                  <button
+                    v-if="segment.kind === 'open_bookmark_sync_settings'"
+                    :key="`after-bookmark-${segmentIndex}`"
+                    type="button"
+                    class="assistant-turn-inline-link"
+                    :title="t('popup_empty_import_bookmarks_aria')"
+                    :aria-label="t('popup_empty_import_bookmarks_aria')"
+                    @click="emit('openBookmarkIngestSettings')"
+                  >
+                    {{ segment.text }}
+                  </button>
+                  <button
+                    v-else-if="segment.kind === 'open_behavior_import_settings'"
+                    :key="`after-behavior-${segmentIndex}`"
+                    type="button"
+                    class="assistant-turn-inline-link"
+                    :title="segment.text"
+                    :aria-label="segment.text"
+                    @click="emit('openBehaviorImportSettings')"
+                  >
+                    {{ segment.text }}
+                  </button>
+                  <button
+                    v-else-if="segment.kind === 'open_ai_settings'"
+                    :key="`after-ai-${segmentIndex}`"
+                    type="button"
+                    class="assistant-turn-inline-link"
+                    :title="segment.text"
+                    :aria-label="segment.text"
+                    @click="emit('openAiSettings')"
+                  >
+                    {{ segment.text }}
+                  </button>
+                  <button
+                    v-else-if="segment.kind === 'open_account_settings'"
+                    :key="`after-account-${segmentIndex}`"
+                    type="button"
+                    class="assistant-turn-inline-link"
+                    :title="segment.text"
+                    :aria-label="segment.text"
+                    @click="emit('openAccountSettings')"
+                  >
+                    {{ segment.text }}
+                  </button>
+                  <button
+                    v-else-if="segment.kind === 'open_vault'"
+                    :key="`after-vault-${segmentIndex}`"
+                    type="button"
+                    class="assistant-turn-inline-link"
+                    :title="segment.text"
+                    :aria-label="segment.text"
+                    @click="emit('openVault')"
+                  >
+                    {{ segment.text }}
+                  </button>
+                  <button
+                    v-else-if="segment.kind === 'start_new_find'"
+                    :key="`after-newfind-${segmentIndex}`"
+                    type="button"
+                    class="assistant-turn-inline-link"
+                    :title="segment.text"
+                    :aria-label="segment.text"
+                    @click="emit('startNewFind')"
+                  >
+                    {{ segment.text }}
+                  </button>
+                  <button
+                    v-else-if="segment.kind === 'clear_type_retry'"
+                    :key="`after-cleartype-${segmentIndex}`"
+                    type="button"
+                    class="assistant-turn-inline-link"
+                    :title="segment.text"
+                    :aria-label="segment.text"
+                    @click="emit('clearTypeRetry')"
+                  >
+                    {{ segment.text }}
+                  </button>
+                  <span v-else :key="`after-text-${segmentIndex}`">{{ segment.text }}</span>
+                </template>
               </template>
+              <template v-else>{{ turn.text }}</template>
             </template>
-            <template v-else>{{ turn.text }}</template>
           </div>
 
           <p v-if="turn.behaviorTryAnotherHint" class="assistant-turn-behavior-hint" role="note">
@@ -1175,16 +1190,12 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
           <!--
             快速反馈区：追问芯片（硬收窄）+「都不是」（否定本轮候选）同区异形。
             芯片在前；否定 = 无边框幽灵 text 钮（弱于卡内「打开原文」有边框热区；非 pill / 非 outlined）。
+            CLS：与终态卡同帧挂载（SANE pending 不预挂）；无芯片时空槽定高，只填充。
           -->
-          <!-- SANE：pending/几何保留时预留反馈行高，避免「都不是」/芯片晚现顶动 -->
           <div
-            v-if="
-              (turn.suggestions && turn.suggestions.length > 0) ||
-              (turn.allowDismiss && latestDismissibleAssistantId === turn.id) ||
-              turn.saneFusionPending ||
-              turn.saneGeometryRetain
-            "
+            v-if="shouldMountAfterCardsChrome(turn)"
             class="assistant-turn-quick-feedback"
+            data-testid="assistant-turn-quick-feedback"
           >
             <button
               v-for="suggestion in turn.suggestions ?? []"
@@ -1864,13 +1875,21 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   text-wrap: pretty;
 }
 
-/* 有邻域卡时：说明书退居卡后，略降字号/对比，不抢扫读；定高防 framing 晚到 CLS */
+/*
+ * 有邻域卡时：说明书退居卡后，略降字号/对比，不抢扫读。
+ * 固定两行盒高 + clamp：与卡同帧挂载后，文案到达只填充、不撑高（CLS 源：after-cards）。
+ */
 .assistant-turn-copy--after-cards {
-  min-height: calc(var(--text-meta) * var(--leading-relaxed) * 2);
+  display: -webkit-box;
+  height: calc(var(--text-meta) * var(--leading-relaxed) * 2);
   margin-top: var(--space-2xs);
+  overflow: hidden;
   font-size: var(--text-meta);
   line-height: var(--leading-relaxed);
   color: var(--on-surface-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .assistant-turn-inline-link {
@@ -1977,20 +1996,26 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
     both;
 }
 
-/* 定高与 pill 行齐，防快速反馈区晚挂载顶动（CLS 源：assistant-turn-quick-feedback） */
+/*
+ * 与 pill 行齐的固定盒高（有卡同帧挂载；无芯片时空槽）。
+ * --space-xl = 32px = pill 高；单行 nowrap 防 wrap 撑第二行（CLS 源：quick-feedback）。
+ */
 .assistant-turn-quick-feedback {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-wrap: nowrap;
   gap: var(--space-xs) var(--space-sm);
-  min-height: calc(32px + var(--space-2xs));
+  align-items: center;
+  height: calc(var(--space-xl) + var(--space-2xs));
   padding-top: var(--space-2xs);
+  overflow: hidden;
 }
 
 .assistant-turn-pill {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
-  min-height: 32px;
+  height: var(--space-xl);
+  min-height: var(--space-xl);
   padding: 0 var(--space-sm);
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
@@ -2074,11 +2099,23 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   animation-delay: 200ms;
 }
 
+/*
+ * 与 AppButton text（36px = --space-xl + --space-2xs）齐的固定行高。
+ * 候选块内恒挂：无溢出空槽、有溢出只填充；禁晚挂推 after-cards / feedback（CLS 源：show-more）。
+ */
 .assistant-turn-show-more {
-  display: grid;
-  gap: var(--space-2xs);
-  justify-items: start;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-2xs) var(--space-sm);
+  align-items: center;
+  height: calc(var(--space-2xs) + var(--space-xl) + var(--space-2xs));
   padding-top: var(--space-2xs);
+  overflow: hidden;
+}
+
+.assistant-turn-show-more__actions {
+  flex: 0 0 auto;
+  min-width: 0;
 }
 
 @keyframes recall-result-card-enter {

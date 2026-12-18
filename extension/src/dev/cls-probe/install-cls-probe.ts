@@ -3,7 +3,11 @@
  * 生产构建：`import.meta.env.DEV` 为 false → 引用方 DCE 剔除本模块。
  */
 
-import { appendClsProbeEntry, type ClsProbeEntry } from '@/dev/cls-probe/cls-probe-aggregate'
+import {
+  appendClsProbeEntry,
+  isSameClsProbeSourceGroup,
+  type ClsProbeEntryInput
+} from '@/dev/cls-probe/cls-probe-aggregate'
 import { formatClsProbeWarnLine } from '@/dev/cls-probe/cls-probe-format'
 import { resolveClsProbePageId } from '@/dev/cls-probe/cls-probe-page-id'
 import { describeClsSourceNode } from '@/dev/cls-probe/cls-probe-selector'
@@ -42,7 +46,7 @@ function resolvePageId(): string {
   }
 }
 
-function entryFromShift(shift: LayoutShiftLike, page: string, docId: string): ClsProbeEntry {
+function entryFromShift(shift: LayoutShiftLike, page: string, docId: string): ClsProbeEntryInput {
   const sources: string[] = []
   for (const src of shift.sources ?? []) {
     const sel = describeClsSourceNode(src.node)
@@ -61,21 +65,28 @@ function entryFromShift(shift: LayoutShiftLike, page: string, docId: string): Cl
   }
 }
 
-function enqueuePersist(entry: ClsProbeEntry): void {
+function enqueuePersist(entry: ClsProbeEntryInput): void {
   writeChain = writeChain
     .then(async () => {
       const prev = await readClsProbeState()
-      const { state, warns } = appendClsProbeEntry(prev, entry)
+      const { state, warns, aggregated } = appendClsProbeEntry(prev, entry)
       await writeClsProbeState(state)
 
-      logger.info('DevProbe', 'CLS layout-shift', {
+      const matched = state.entries.find(e => isSameClsProbeSourceGroup(e, entry))
+      const repeatCount = matched?.repeatCount
+      const maxValue = matched?.maxValue
+
+      logger.info('DevProbe', aggregated ? 'CLS layout-shift（同源聚合）' : 'CLS layout-shift', {
         value: entry.value,
         startTime: entry.startTime,
         hadRecentInput: entry.hadRecentInput,
         sources: entry.sources,
         page: entry.page,
         documentId: entry.documentId,
-        cumulativeScore: state.cumulativeScore
+        cumulativeScore: state.cumulativeScore,
+        aggregated,
+        ...(repeatCount != null ? { repeatCount } : {}),
+        ...(maxValue != null ? { maxValue } : {})
       })
 
       const formatInput = {
@@ -84,7 +95,9 @@ function enqueuePersist(entry: ClsProbeEntry): void {
         page: entry.page,
         sources: entry.sources,
         hadRecentInput: entry.hadRecentInput,
-        startTime: entry.startTime
+        startTime: entry.startTime,
+        ...(repeatCount != null ? { repeatCount } : {}),
+        ...(maxValue != null ? { maxValue } : {})
       }
 
       if (warns.includes('single')) {

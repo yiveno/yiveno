@@ -447,4 +447,51 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
       /\.region-confirm-empty\.is-hidden\s*\{[\s\S]*?display:\s*block\s*!important/
     )
   })
+
+  it('DEF-28：终态卡同帧挂载 after-cards / quick-feedback / show-more；SANE pending 不预挂；固定盒高', () => {
+    const conv = readSrc('sidepanel/components/RecallConversation.vue')
+    // 挂载门：shouldMountAfterCardsChrome = 有卡 && !saneFusionPending（与终态卡同帧）
+    expect(conv).toMatch(
+      /function shouldMountAfterCardsChrome\(turn: AssistantTurn\): boolean \{\s*return hasAssistantResultCards\(turn\) && !turn\.saneFusionPending/
+    )
+    expect(conv).toMatch(
+      /v-if="shouldMountAfterCardsChrome\(turn\)"[\s\S]*?data-testid="assistant-turn-after-cards"/
+    )
+    expect(conv).toMatch(
+      /v-if="shouldMountAfterCardsChrome\(turn\)"[\s\S]*?data-testid="assistant-turn-quick-feedback"/
+    )
+    expect(conv).toMatch(
+      /v-if="shouldMountAfterCardsChrome\(turn\)"[\s\S]*?data-testid="assistant-turn-show-more"/
+    )
+    // 禁：after-cards 直接绑 hasAssistantResultCards（会在 SANE A0 预挂）
+    expect(conv).not.toMatch(
+      /v-if="hasAssistantResultCards\(turn\)"\s*\n\s*class="assistant-turn-copy assistant-turn-copy--after-cards"/
+    )
+    expect(conv).not.toMatch(
+      /hasAssistantResultCards\(turn\)\s*&&\s*\([\s\S]*?hasAssistantCopy\(turn\)/
+    )
+    // show-more：禁仅靠 canShowMore 晚挂
+    expect(conv).not.toMatch(
+      /v-if="canShowMore\(turn\)\s*\|\|\s*visibleCapNoteLabel\(turn\)"[\s\S]*?assistant-turn-show-more/
+    )
+    expect(conv).toMatch(
+      /\.assistant-turn-show-more\s*\{[\s\S]*?height:\s*calc\(\s*var\(--space-2xs\)\s*\+\s*var\(--space-xl\)\s*\+\s*var\(--space-2xs\)\s*\)/
+    )
+    expect(conv).toMatch(/\.assistant-turn-show-more\s*\{[\s\S]*?flex-wrap:\s*nowrap/)
+    expect(conv).not.toMatch(
+      /\.assistant-turn-show-more\s*\{[^}]*36px|\.assistant-turn-show-more\s*\{[^}]*32px/
+    )
+    // 固定 height（非仅 min-height）+ clamp / nowrap
+    expect(conv).toMatch(
+      /\.assistant-turn-copy--after-cards\s*\{[\s\S]*?height:\s*calc\(\s*var\(--text-meta\)\s*\*\s*var\(--leading-relaxed\)\s*\*\s*2\s*\)/
+    )
+    expect(conv).toMatch(/\.assistant-turn-copy--after-cards\s*\{[\s\S]*?line-clamp:\s*2/)
+    expect(conv).toMatch(
+      /\.assistant-turn-quick-feedback\s*\{[\s\S]*?height:\s*calc\(\s*var\(--space-xl\)\s*\+\s*var\(--space-2xs\)\s*\)/
+    )
+    expect(conv).toMatch(/\.assistant-turn-quick-feedback\s*\{[\s\S]*?flex-wrap:\s*nowrap/)
+    // 禁硬编码 32px 行高（改走 --space-xl）
+    expect(conv).not.toMatch(/\.assistant-turn-quick-feedback\s*\{[^}]*32px/)
+    expect(conv).not.toMatch(/\.assistant-turn-pill\s*\{[^}]*min-height:\s*32px/)
+  })
 })

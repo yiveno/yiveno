@@ -7,6 +7,10 @@ export const CLS_PROBE_STORAGE_KEY = 'yiveno.dev.clsProbe.v1'
 
 export type ClsProbeConsoleEntry = {
   value: number
+  /** 同源最大单条；旧条可缺省 */
+  maxValue?: number
+  /** 同源命中次数；旧条可缺省 */
+  repeatCount?: number
   startTime: number
   recordedAt: number
   hadRecentInput: boolean
@@ -56,6 +60,12 @@ function parseState(raw: unknown): ClsProbeConsoleState {
     }
     const documentId =
       typeof e.documentId === 'string' && e.documentId.length > 0 ? e.documentId : undefined
+    const maxValue =
+      typeof e.maxValue === 'number' && Number.isFinite(e.maxValue) ? e.maxValue : undefined
+    const repeatCount =
+      typeof e.repeatCount === 'number' && Number.isFinite(e.repeatCount) && e.repeatCount >= 1
+        ? Math.floor(e.repeatCount)
+        : undefined
     entries.push({
       value: e.value,
       startTime: e.startTime,
@@ -63,7 +73,9 @@ function parseState(raw: unknown): ClsProbeConsoleState {
       hadRecentInput: e.hadRecentInput,
       page: e.page,
       sources: e.sources.filter((s): s is string => typeof s === 'string'),
-      ...(documentId != null ? { documentId } : {})
+      ...(documentId != null ? { documentId } : {}),
+      ...(maxValue != null ? { maxValue } : {}),
+      ...(repeatCount != null ? { repeatCount } : {})
     })
   }
   const cumulativeDocumentId =

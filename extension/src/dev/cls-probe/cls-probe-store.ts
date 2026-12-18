@@ -43,8 +43,19 @@ const clsProbeStateSchema = {
       }
       const documentId =
         typeof e.documentId === 'string' && e.documentId.length > 0 ? e.documentId : undefined
+      const maxValue =
+        typeof e.maxValue === 'number' && Number.isFinite(e.maxValue) ? e.maxValue : e.value
+      const repeatCount =
+        typeof e.repeatCount === 'number' && Number.isFinite(e.repeatCount) && e.repeatCount >= 1
+          ? Math.floor(e.repeatCount)
+          : 1
+      const scoreSum =
+        typeof e.scoreSum === 'number' && Number.isFinite(e.scoreSum) ? e.scoreSum : e.value
       entries.push({
         value: e.value,
+        maxValue,
+        repeatCount,
+        scoreSum,
         startTime: e.startTime,
         recordedAt: e.recordedAt,
         hadRecentInput: e.hadRecentInput,
