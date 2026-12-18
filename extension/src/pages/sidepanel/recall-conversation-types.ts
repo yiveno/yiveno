@@ -91,8 +91,12 @@ export type AssistantTurn = {
    * SANE A1 异步补位中：首屏固定槽几何，缺卡位用 placeholder 占位。
    */
   saneFusionPending?: boolean
-  /** 固定几何占位槽数（与真实卡合计 = 首屏 PAGE_SIZE）。 */
+  /** 固定几何占位槽数（与真实卡合计 = 首屏 PAGE_SIZE）；完成后为 0（不留灰块）。 */
   sanePlaceholderCount?: number
+  /**
+   * SANE 曾挂几何：补位/fallback 后用 CSS 定高承接，避免卸 ol / 灰块消失导致跳动。
+   */
+  saneGeometryRetain?: boolean
   allowDismiss: boolean
 }
 

@@ -943,13 +943,29 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             </div>
 
             <div
-              v-if="turn.candidateCards && turn.candidateCards.length > 0"
+              v-if="
+                (turn.candidateCards && turn.candidateCards.length > 0) ||
+                (turn.sanePlaceholderCount ?? 0) > 0 ||
+                turn.saneFusionPending ||
+                turn.saneGeometryRetain
+              "
               class="assistant-turn-candidates-block"
+              :class="{
+                'assistant-turn-candidates-block--sane-geometry':
+                  turn.saneFusionPending || turn.saneGeometryRetain
+              }"
             >
               <p v-if="turn.candidateSectionLabel" class="assistant-turn-candidates-label">
                 {{ turn.candidateSectionLabel }}
               </p>
-              <ol class="assistant-turn-candidates">
+              <!-- 0 候选仍挂 ol：固定容器只换内容，避免卸载跳动 -->
+              <ol
+                class="assistant-turn-candidates"
+                :class="{
+                  'assistant-turn-candidates--sane-geometry':
+                    turn.saneFusionPending || turn.saneGeometryRetain
+                }"
+              >
                 <li v-for="(item, index) in visibleCandidateCards(turn)" :key="item.id">
                   <RecallResultCard
                     :card="item"
@@ -966,7 +982,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                     @toggle-expand="() => handleToggleExpand(item.id)"
                   />
                 </li>
-                <!-- SANE：A1 pending 时固定几何占位（与真实卡同槽高；仅数据位可变） -->
+                <!-- SANE：仅 pending 时灰占位；完成后不留灰块 -->
                 <li
                   v-for="slotIndex in turn.sanePlaceholderCount ?? 0"
                   :key="`sane-ph-${turn.id}-${slotIndex}`"
@@ -1003,9 +1019,15 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             </div>
           </div>
 
-          <!-- AUD-15：内联设置链 button 不得嵌在 p 内 -->
+          <!--
+            AUD-15：内联设置链 button 不得嵌在 p 内。
+            SANE pending/几何保留时预留卡后说明书槽，避免 framing 晚到顶动布局。
+          -->
           <div
-            v-if="hasAssistantResultCards(turn) && hasAssistantCopy(turn)"
+            v-if="
+              hasAssistantResultCards(turn) &&
+              (hasAssistantCopy(turn) || turn.saneFusionPending || turn.saneGeometryRetain)
+            "
             class="assistant-turn-copy assistant-turn-copy--after-cards"
             :class="{ 'assistant-turn-copy--error': turn.tone === 'error' }"
           >
@@ -1154,10 +1176,13 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             快速反馈区：追问芯片（硬收窄）+「都不是」（否定本轮候选）同区异形。
             芯片在前；否定 = 无边框幽灵 text 钮（弱于卡内「打开原文」有边框热区；非 pill / 非 outlined）。
           -->
+          <!-- SANE：pending/几何保留时预留反馈行高，避免「都不是」/芯片晚现顶动 -->
           <div
             v-if="
               (turn.suggestions && turn.suggestions.length > 0) ||
-              (turn.allowDismiss && latestDismissibleAssistantId === turn.id)
+              (turn.allowDismiss && latestDismissibleAssistantId === turn.id) ||
+              turn.saneFusionPending ||
+              turn.saneGeometryRetain
             "
             class="assistant-turn-quick-feedback"
           >
@@ -1839,9 +1864,10 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   text-wrap: pretty;
 }
 
-/* 有邻域卡时：说明书退居卡后，略降字号/对比，不抢扫读 */
+/* 有邻域卡时：说明书退居卡后，略降字号/对比，不抢扫读；定高防 framing 晚到 CLS */
 .assistant-turn-copy--after-cards {
   margin-top: var(--space-2xs);
+  min-height: calc(var(--text-meta) * var(--leading-relaxed) * 2);
   font-size: var(--text-meta);
   line-height: var(--leading-relaxed);
   color: var(--on-surface-muted);
@@ -1951,12 +1977,14 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
     both;
 }
 
+/* 定高与 pill 行齐，防快速反馈区晚挂载顶动（CLS 源：assistant-turn-quick-feedback） */
 .assistant-turn-quick-feedback {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-xs) var(--space-sm);
   padding-top: var(--space-2xs);
+  min-height: calc(32px + var(--space-2xs));
 }
 
 .assistant-turn-pill {
@@ -2003,7 +2031,12 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   list-style: none;
 }
 
-/* SANE 缺省占位：与紧凑结果卡同槽高，保证 A0/A1 几何固定 */
+/* SANE：pending/完成后定高容器（5 槽），只换内容；fallback 不坍缩 */
+.assistant-turn-candidates--sane-geometry {
+  min-height: calc(4.5rem * 5 + var(--space-xs) * 4);
+}
+
+/* SANE 缺省占位：仅 pending；与紧凑结果卡同槽高 */
 .assistant-turn-candidate-slot--placeholder {
   min-height: 4.5rem;
   border-radius: var(--radius-md, 8px);

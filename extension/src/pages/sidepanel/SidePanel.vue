@@ -49,8 +49,10 @@ import {
 } from '@/core/messaging/ui-messages'
 import {
   applySaneFusionTurnUpdate,
-  resolveSanePendingPlaceholders
+  resolveSanePendingPlaceholders,
+  shouldAcceptSaneFusionUpdate
 } from '@/pages/sidepanel/apply-sane-fusion-turn-update'
+import { recordSaneFusionDevDecision } from '@/infrastructure/debug/sane-fusion-dev-decision-store'
 import { tRecallError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
 import { buildPortraitSummaryViewModel } from '@/core/portrait/render-portrait-summary'
@@ -192,6 +194,14 @@ const {
     recallTelemetry.recordWaitAbandoned(input)
   }
 })
+
+/**
+ * SANE A1 补位独立守卫（与可见进度 requestId 解耦）。
+ * finishRecallVisibleProgressUi 会清零进度 id；本守卫保留至补位到达或新一轮查询。
+ */
+const saneFusionGuardId = ref<string | null>(null)
+/** 本轮已记过的终端 SANE 埋点状态，防 A0/A1 重复记同一终态。 */
+let lastSaneTelemetryKey: string | null = null
 
 /** 官网已登录 → 是否同步连到本扩展 */
 const showWebsiteConnectBanner = ref(false)
@@ -729,6 +739,8 @@ async function completeNewFindSession(reason: string): Promise<void> {
   await flushOutcomeSession(reason, true)
   recallRequestId += 1
   isRecallRefreshing.value = false
+  saneFusionGuardId.value = null
+  lastSaneTelemetryKey = null
   clearRecallVisibleProgressUi()
   dialogState.value = {
     priorUserUtterances: [],
@@ -1203,6 +1215,9 @@ async function runRecall(
   const supersedeWaitProgress =
     recallProgressStartedAt.value > 0 ? snapshotWaitProgress() : undefined
   isRecallRefreshing.value = true
+  // 新一轮：换 SANE 守卫（过期补位丢弃）；与进度 id 同值但生命周期独立
+  saneFusionGuardId.value = progressRequestId
+  lastSaneTelemetryKey = null
   startRecallVisibleProgressUi(progressRequestId)
   const seedResult = options?.seedResult
 
@@ -1703,19 +1718,23 @@ async function runRecall(
       ...(response.result.pipelineTiming ? { pipelineTiming: response.result.pipelineTiming } : {}),
       waitProgress: completedWaitProgress
     })
-    // SANE：A0 交付时记一次（pending/skipped/fallback）；A1 完成再记 applied
+    // SANE：A0 交付记 pending/skipped/fallback；A1 终端态另记（去重键防同态双记）
     if (response.result.saneFusion) {
       const saneMeta = response.result.saneFusion
-      recallTelemetry.recordSaneFusion({
-        triggered: saneMeta.status === 'pending' || saneMeta.status === 'applied',
-        status: saneMeta.status,
-        mode: saneMeta.mode ?? null,
-        abstain: false,
-        keywordLeaderProtected: Boolean(saneMeta.keywordLeaderProtected),
-        latencyMs: saneMeta.latencyMs ?? null,
-        latencyBucket: saneMeta.latencyBucket ?? null,
-        fallbackReason: saneMeta.fallbackReason ?? null
-      })
+      const telemetryKey = `${progressRequestId}:${saneMeta.status}`
+      if (lastSaneTelemetryKey !== telemetryKey) {
+        lastSaneTelemetryKey = telemetryKey
+        recallTelemetry.recordSaneFusion({
+          triggered: saneMeta.status === 'pending' || saneMeta.status === 'applied',
+          status: saneMeta.status,
+          mode: saneMeta.mode ?? null,
+          abstain: false,
+          keywordLeaderProtected: Boolean(saneMeta.keywordLeaderProtected),
+          latencyMs: saneMeta.latencyMs ?? null,
+          latencyBucket: saneMeta.latencyBucket ?? null,
+          fallbackReason: saneMeta.fallbackReason ?? null
+        })
+      }
     }
 
     // Dreaming Phase 4：命题命中遥测（只记渲染到的卡；rank 按渲染顺序，topPick 为 0）。
@@ -2053,30 +2072,36 @@ function handleRecallVisibleProgressPush(message: unknown): void {
   enqueueRecallVisibleProgressStage(parsed.payload.stage)
 }
 
-/** SANE A1 异步补位：按 progressRequestId 过滤后改写最近 pending 助手轮。 */
+/** SANE A1 异步补位：按独立守卫过滤（不被进度 finish 清零误杀）；过期轮次仍丢弃。 */
 function handleRecallSaneFusionUpdatePush(message: unknown): void {
   const parsed = parseRecallSaneFusionUpdateMessage(message)
   if (!parsed) {
     return
   }
-  if (parsed.payload.progressRequestId !== recallProgressRequestId.value) {
+  if (!shouldAcceptSaneFusionUpdate(saneFusionGuardId.value, parsed.payload.progressRequestId)) {
+    // DEV：证明推送到达但被守卫丢弃（不记 clue）
+    void recordSaneFusionDevDecision({ uiPush: 'discarded_guard' })
     return
   }
   const result = parsed.payload.result
   const meta = result.saneFusion
-  if (meta) {
-    recallTelemetry.recordSaneFusion({
-      triggered: meta.status !== 'skipped',
-      status: meta.status,
-      mode: meta.mode ?? null,
-      abstain: meta.mode === 'abstain_empty' || meta.mode === 'abstain_keep_top1',
-      keywordLeaderProtected: Boolean(meta.keywordLeaderProtected),
-      latencyMs: meta.latencyMs ?? null,
-      latencyBucket: meta.latencyBucket ?? null,
-      fallbackReason: meta.fallbackReason ?? null
-    })
+  if (meta && meta.status !== 'pending') {
+    const telemetryKey = `${parsed.payload.progressRequestId}:${meta.status}`
+    if (lastSaneTelemetryKey !== telemetryKey) {
+      lastSaneTelemetryKey = telemetryKey
+      recallTelemetry.recordSaneFusion({
+        triggered: meta.status !== 'skipped',
+        status: meta.status,
+        mode: meta.mode ?? null,
+        abstain: meta.mode === 'abstain_empty' || meta.mode === 'abstain_keep_top1',
+        keywordLeaderProtected: Boolean(meta.keywordLeaderProtected),
+        latencyMs: meta.latencyMs ?? null,
+        latencyBucket: meta.latencyBucket ?? null,
+        fallbackReason: meta.fallbackReason ?? null
+      })
+    }
   }
-  // fallback 且邻域未变：只清 pending 占位
+  // fallback 且邻域未变：清 pending，保留容器几何（不卸 ol / 不骤坍）
   const turns = conversationTurns.value
   let patched = false
   for (let i = turns.length - 1; i >= 0; i -= 1) {
@@ -2088,19 +2113,37 @@ function handleRecallSaneFusionUpdatePush(message: unknown): void {
       turns[i] = {
         ...turn,
         saneFusionPending: false,
-        sanePlaceholderCount: 0
+        // 不留灰块；几何由 CSS min-height 承接，避免 fallback 坍缩跳动
+        sanePlaceholderCount: 0,
+        saneGeometryRetain: true
       }
     } else {
-      turns[i] = applySaneFusionTurnUpdate(turn, result, (match, rank) =>
-        toMatchCard(match, result.effectiveClue ?? result.clue, { rank })
-      )
+      turns[i] = {
+        ...applySaneFusionTurnUpdate(turn, result, (match, rank) =>
+          toMatchCard(match, result.effectiveClue ?? result.clue, { rank })
+        ),
+        saneGeometryRetain: true
+      }
     }
     patched = true
     break
   }
   if (patched) {
     conversationTurns.value = [...turns]
+    void recordSaneFusionDevDecision({
+      status: meta?.status ?? 'applied',
+      mode: meta?.mode ?? null,
+      rankedCountAfter: result.totalRankedCount,
+      latencyMs: meta?.latencyMs ?? null,
+      fallbackReason: meta?.fallbackReason ?? null,
+      keywordLeaderProtected: Boolean(meta?.keywordLeaderProtected),
+      uiPush: 'accepted'
+    })
+  } else {
+    void recordSaneFusionDevDecision({ uiPush: 'discarded_no_pending_turn' })
   }
+  // 本轮补位已消费：清守卫，后续迟到推送丢弃
+  saneFusionGuardId.value = null
 }
 
 /** Gate 放行（跳过 / 自然完成）后把焦点交回 composer */
