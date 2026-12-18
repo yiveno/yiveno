@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createBookmarkMemoryItem } from '@/core/memory/create-memory-item'
 import {
   applyVaultHitNonRecallBypassToParsed,
+  salvageCjkContentTokensFromClue,
   salvageLatinEntityTokensFromClue,
   shouldBypassNonRecallGateForVaultHit
 } from '@/core/recall/understand/should-bypass-non-recall-for-vault-hit'
@@ -15,6 +16,10 @@ const baseContext = {
 }
 
 const SLACK_CLUE = 'Slack怎么设状态暂停通知'
+/** E-05：中文疑问句 = 库内条目标题原词。 */
+const DIALECTIC_CLUE = '辩证法真的是诡辩吗'
+/** F1-02：纯中文 how-to（无线丁实体）。 */
+const PURE_CN_HOWTO_CLUE = '怎么设状态暂停通知'
 
 describe('shouldBypassNonRecallGateForVaultHit', () => {
   const slackHowTo = createBookmarkMemoryItem({
@@ -99,6 +104,30 @@ describe('salvageLatinEntityTokensFromClue', () => {
     expect(tokens).not.toContain('a')
     expect(tokens).not.toContain('in')
   })
+
+  it('纯中文标题原词 / how-to → 拉丁打捞仍空（由 CJK 打捞承接）', () => {
+    expect(salvageLatinEntityTokensFromClue(DIALECTIC_CLUE)).toEqual([])
+    expect(salvageLatinEntityTokensFromClue(PURE_CN_HOWTO_CLUE)).toEqual([])
+  })
+})
+
+describe('salvageCjkContentTokensFromClue', () => {
+  it('E-05 中文疑问句标题原词 → 打捞非泛词中文内容块', () => {
+    const tokens = salvageCjkContentTokensFromClue(DIALECTIC_CLUE)
+    expect(tokens.length).toBeGreaterThan(0)
+    expect(tokens.some(term => term.includes('辩证法') || term.includes('诡辩'))).toBe(true)
+  })
+
+  it('F1-02 纯中文 how-to → 打捞中文内容块', () => {
+    const tokens = salvageCjkContentTokensFromClue(PURE_CN_HOWTO_CLUE)
+    expect(tokens.length).toBeGreaterThan(0)
+    expect(tokens.some(term => term.includes('状态') || term.includes('通知'))).toBe(true)
+  })
+
+  it('真 vague 正例 → 不打捞主题锚', () => {
+    expect(salvageCjkContentTokensFromClue('那个东西')).toEqual([])
+    expect(salvageCjkContentTokensFromClue('帮我找找')).toEqual([])
+  })
 })
 
 describe('applyVaultHitNonRecallBypassToParsed', () => {
@@ -139,5 +168,25 @@ describe('applyVaultHitNonRecallBypassToParsed', () => {
     expect(patch.parsed.contentTerms).toEqual([])
     expect(patch.topicTermsSalvaged).toBe(false)
     expect(hasRecallTopicAnchor(withRecallTopic(patch.parsed))).toBe(false)
+  })
+
+  it('E-05 标题原词掏空槽 → 打捞中文主题锚', () => {
+    const patch = applyVaultHitNonRecallBypassToParsed(
+      DIALECTIC_CLUE,
+      questionEmptySlots(DIALECTIC_CLUE)
+    )
+    expect(patch.parsed.intent).toBeUndefined()
+    expect(patch.topicTermsSalvaged).toBe(true)
+    expect(patch.retrievalTermCount).toBeGreaterThan(0)
+    expect(hasRecallTopicAnchor(withRecallTopic(patch.parsed))).toBe(true)
+  })
+
+  it('F1-02 纯中文 how-to 掏空槽 → 打捞中文主题锚', () => {
+    const patch = applyVaultHitNonRecallBypassToParsed(
+      PURE_CN_HOWTO_CLUE,
+      questionEmptySlots(PURE_CN_HOWTO_CLUE)
+    )
+    expect(patch.topicTermsSalvaged).toBe(true)
+    expect(hasRecallTopicAnchor(withRecallTopic(patch.parsed))).toBe(true)
   })
 })

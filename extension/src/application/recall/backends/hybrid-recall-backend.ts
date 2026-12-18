@@ -1539,7 +1539,7 @@ export class HybridRecallBackend implements RecallBackend {
           items: probeItems
         })
         if (bypassNonRecallGateForVaultHit) {
-          // 清非召回槽 + 打捞拉丁实体词（防 question 掏空槽后掉进 missing_topic 吞卡）
+          // 清非召回槽 + 打捞拉丁实体/中文内容词（防 question 掏空槽后掉进 missing_topic 吞卡）
           const patch = applyVaultHitNonRecallBypassToParsed(normalizedClue, currentParsed)
           currentParsed = patch.parsed
           topicTermsSalvaged = patch.topicTermsSalvaged

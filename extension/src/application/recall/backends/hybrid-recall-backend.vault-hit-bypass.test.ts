@@ -12,6 +12,10 @@ import zhMessages from '../../../../public/_locales/zh_CN/messages.json'
 const OWNER_ID = '11111111-1111-4111-8111-111111111111'
 const PROFILE_ID = '22222222-2222-4222-8222-222222222222'
 const SLACK_CLUE = 'Slack怎么设状态暂停通知'
+/** E-05：中文疑问句 = YouTube 书签标题原词。 */
+const DIALECTIC_CLUE = '辩证法真的是诡辩吗'
+/** F1-02：纯中文 how-to（无线丁实体）。 */
+const PURE_CN_HOWTO_CLUE = '怎么设状态暂停通知'
 
 const {
   understandRecallClueMock,
@@ -81,6 +85,28 @@ const slackHowTo = createBookmarkMemoryItem({
     url: 'https://slack.com/help/articles/201527484-Set-a-status-and-pause-notifications',
     domain: 'slack.com',
     chromeBookmarkId: '1'
+  }
+})
+
+const dialecticVideo = createBookmarkMemoryItem({
+  ownerId: OWNER_ID,
+  sourceLocalProfileId: PROFILE_ID,
+  payload: {
+    title: DIALECTIC_CLUE,
+    url: 'https://www.youtube.com/watch?v=m31-dialectic',
+    domain: 'youtube.com',
+    chromeBookmarkId: '31'
+  }
+})
+
+const pureCnHowTo = createBookmarkMemoryItem({
+  ownerId: OWNER_ID,
+  sourceLocalProfileId: PROFILE_ID,
+  payload: {
+    title: PURE_CN_HOWTO_CLUE,
+    url: 'https://example.com/help/pause-notifications-zh',
+    domain: 'example.com',
+    chromeBookmarkId: '32'
   }
 })
 
@@ -157,5 +183,79 @@ describe('HybridRecallBackend · Gate A+ vault-hit + 空槽打捞', () => {
     expect(result.topPick).toBeNull()
     expect(result.alsoPossible).toEqual([])
     expect(listForKeywordRecallMock).not.toHaveBeenCalled()
+  })
+
+  it('E-05 question + 掏空槽 + 中文标题原词库命中 → 出卡，非 missing_topic', async () => {
+    listAllActiveMock.mockResolvedValue([dialecticVideo])
+    listForKeywordRecallMock.mockResolvedValue({
+      items: [dialecticVideo],
+      source: 'scan' as const
+    })
+    understandRecallClueMock.mockResolvedValue({
+      disposition: 'proceed',
+      rejectReason: null,
+      mode: 'semantic',
+      source: 'llm',
+      clueTruncated: false,
+      parsed: {
+        raw: DIALECTIC_CLUE,
+        contentTerms: [],
+        confidence: 'low',
+        intent: 'question',
+        assistantReply: '辩证法与诡辩在哲学史上有不同界定……'
+      },
+      filterClue: ''
+    })
+
+    const backend = new HybridRecallBackend()
+    const result = await backend.recallWithClue(DIALECTIC_CLUE, { entry: 'sidepanel' })
+
+    expect(result.emptyKind).not.toBe('missing_topic')
+    expect(result.emptyKind).not.toBe('chitchat')
+    expect(result.outcome === 'top_pick' || result.outcome === 'need_a_clue').toBe(true)
+    const ids = [
+      ...(result.topPick ? [result.topPick.item.id] : []),
+      ...result.alsoPossible.map(match => match.item.id)
+    ]
+    expect(ids).toContain(dialecticVideo.id)
+    expect(result.pipelineTiming?.nonRecallGate).toBe('bypass_vault_hit')
+    expect(result.pipelineTiming?.topicTermsSalvaged).toBe(true)
+  })
+
+  it('F1-02 question + 掏空槽 + 纯中文 how-to 库命中 → 出卡，非 missing_topic', async () => {
+    listAllActiveMock.mockResolvedValue([pureCnHowTo])
+    listForKeywordRecallMock.mockResolvedValue({
+      items: [pureCnHowTo],
+      source: 'scan' as const
+    })
+    understandRecallClueMock.mockResolvedValue({
+      disposition: 'proceed',
+      rejectReason: null,
+      mode: 'semantic',
+      source: 'llm',
+      clueTruncated: false,
+      parsed: {
+        raw: PURE_CN_HOWTO_CLUE,
+        contentTerms: [],
+        confidence: 'low',
+        intent: 'question',
+        assistantReply: '可以在个人资料里设置状态并暂停通知。'
+      },
+      filterClue: ''
+    })
+
+    const backend = new HybridRecallBackend()
+    const result = await backend.recallWithClue(PURE_CN_HOWTO_CLUE, { entry: 'sidepanel' })
+
+    expect(result.emptyKind).not.toBe('missing_topic')
+    expect(result.emptyKind).not.toBe('chitchat')
+    expect(result.outcome === 'top_pick' || result.outcome === 'need_a_clue').toBe(true)
+    const ids = [
+      ...(result.topPick ? [result.topPick.item.id] : []),
+      ...result.alsoPossible.map(match => match.item.id)
+    ]
+    expect(ids).toContain(pureCnHowTo.id)
+    expect(result.pipelineTiming?.nonRecallGate).toBe('bypass_vault_hit')
+    expect(result.pipelineTiming?.topicTermsSalvaged).toBe(true)
   })
 })

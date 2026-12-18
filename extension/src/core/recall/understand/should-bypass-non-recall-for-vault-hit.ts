@@ -3,17 +3,24 @@
  * 若库内已有强词面命中，仍走检索，不给纯问答答复。
  *
  * 豁免后若模型按非召回约定掏空 content/bridge，会掉进 H-topic `missing_topic`
- * （「我还不知道你要找什么」无卡）。此处确定性打捞线索里的拉丁实体词补回主题锚。
+ * （「我还不知道你要找什么」无卡）。此处确定性打捞线索里的拉丁实体词
+ * 与规则路径中文内容词补回主题锚（不新造内容别名灰名单）。
  */
 import { filterKeywordMatchesBeforeCollapse } from '@/core/recall/build-recall-result'
 import { RECALL_TOP_PICK_MIN_SCORE } from '@/core/recall/keyword-filter-weights'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import type { ParsedRecallClue, RecallClueIntent } from '@/core/recall/parse-recall-clue-types'
+import { parseRecallClue } from '@/core/recall/parse-recall-clue'
 import { RECALL_RULES_CONTENT_RESIDUAL_NOISE } from '@/core/recall/parse-recall-clue-lexicon'
 import { normalizeRecallText } from '@/core/recall/keyword-filter'
 import { isGenericTopicTerm } from '@/core/recall/recall-topic'
 import { preservePlatformChannelTerms } from '@/core/recall/understand/ground-llm-parse-slots'
 import { retrievalContentTerms } from '@/core/recall/content-term-corroboration'
+
+/** 词面是否含汉字（CJK 统一表意文字块）。 */
+function termHasCjk(term: string): boolean {
+  return /[\u3400-\u9fff]/.test(term)
+}
 
 export type BypassNonRecallForVaultHitInput = {
   /** 理解层 intent（仅 question 触发探库）。 */
@@ -102,7 +109,7 @@ export function shouldBypassNonRecallGateForVaultHit(
 
 /**
  * 从线索打捞拉丁实体词（品牌/产品名等），供 Gate A+ 豁免后补主题锚。
- * 不产出中文整句块（避免「怎么设状态…」整段无法佐证英文标题）。
+ * 中文内容块由 {@link salvageCjkContentTokensFromClue} 承接（可对齐中文标题）。
  */
 export function salvageLatinEntityTokensFromClue(clue: string): string[] {
   const raw = clue.trim()
@@ -131,6 +138,35 @@ export function salvageLatinEntityTokensFromClue(clue: string): string[] {
   return out
 }
 
+/**
+ * 从线索打捞规则路径中文内容词，供 Gate A+ 豁免后补主题锚。
+ * 复用 `parseRecallClue` 的 filler/噪声剥离 + 泛词门，不新造内容别名表。
+ * 真 vague（「那个东西」「帮我找找」）剥净后无非泛词 → 空。
+ */
+export function salvageCjkContentTokensFromClue(clue: string): string[] {
+  const raw = clue.trim()
+  if (!raw) {
+    return []
+  }
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const term of parseRecallClue(raw).contentTerms) {
+    const normalized = normalizeRecallText(term)
+    if (!normalized || !termHasCjk(normalized)) {
+      continue
+    }
+    if (RULES_RESIDUAL_NOISE.has(normalized) || isGenericTopicTerm(normalized)) {
+      continue
+    }
+    if (seen.has(normalized)) {
+      continue
+    }
+    seen.add(normalized)
+    out.push(normalized)
+  }
+  return out
+}
+
 export type VaultHitBypassParsedPatch = {
   /** 清掉 intent / assistantReply 后的 parsed（可含打捞补词）。 */
   parsed: ParsedRecallClue
@@ -141,7 +177,7 @@ export type VaultHitBypassParsedPatch = {
 }
 
 /**
- * Gate A+ 库内命中豁免：清非召回槽，并把线索拉丁实体词并入 contentTerms。
+ * Gate A+ 库内命中豁免：清非召回槽，并把线索拉丁实体词 / 中文内容词并入 contentTerms。
  * 模型按 question 约定掏空槽位时，仍保住主题锚，避免掉进 missing_topic 吞卡。
  */
 export function applyVaultHitNonRecallBypassToParsed(
@@ -153,12 +189,15 @@ export function applyVaultHitNonRecallBypassToParsed(
   void _reply
 
   const beforeCount = retrievalContentTerms(recallParsed).length
-  const salvagedLatin = salvageLatinEntityTokensFromClue(clue)
+  const salvagedTokens = [
+    ...salvageLatinEntityTokensFromClue(clue),
+    ...salvageCjkContentTokensFromClue(clue)
+  ]
   const withPlatform = preservePlatformChannelTerms(clue, [...recallParsed.contentTerms])
   const seen = new Set(withPlatform.map(term => normalizeRecallText(term)).filter(Boolean))
   const merged = [...withPlatform]
   let added = false
-  for (const token of salvagedLatin) {
+  for (const token of salvagedTokens) {
     if (seen.has(token)) {
       continue
     }

@@ -2383,7 +2383,7 @@ Chrome API / 选区
   → 空库门禁（库存计数为 0 且非噪音 / 非规则可识别非召回 / 非行为偏好会话）→ emptyKind=vault_empty；未理解、未检索、不计结算、不消耗配额；计数失败或未知 → 不谎报空库，继续下行
   → 网关对本轮（硬噪音仍拒）
   → understand(本轮) → ParsedRecallClue_current（同次 LLM 含意图）
-  → 意图为非召回（chitchat / question / instruction）→ 默认短路返回自然回复（emptyKind=chitchat），不进检索、不计结算；**例外（Gate A+ 库内强词面豁免 · 2026-12-18）：** `intent=question` 且本机关键词 Top1 分 ≥ Top Pick 门槛时，清非召回槽、继续下行检索（防 how-to 问法误路由为纯问答而漏已存卡）；探库失败则保持原短路。**豁免后主题锚打捞（2026-12-18）：** 模型按非召回约定掏空 `contentTerms`/`bridgeTerms` 时，确定性并入线索拉丁实体词（及平台/渠道表面），避免掉进 `missing_topic`「我还不知道你要找什么」无卡；无拉丁实体的真 vague 仍可缺锚。`pipelineTiming.nonRecallGate` / `topicTermsSalvaged` / `retrievalTermCount` 可观测（不记 clue 原文）。
+  → 意图为非召回（chitchat / question / instruction）→ 默认短路返回自然回复（emptyKind=chitchat），不进检索、不计结算；**例外（Gate A+ 库内强词面豁免 · 2026-12-18）：** `intent=question` 且本机关键词 Top1 分 ≥ Top Pick 门槛时，清非召回槽、继续下行检索（防 how-to 问法误路由为纯问答而漏已存卡）；探库失败则保持原短路。**豁免后主题锚打捞（2026-12-18 · 2026-12-19 补中文）：** 模型按非召回约定掏空 `contentTerms`/`bridgeTerms` 时，确定性并入线索拉丁实体词 + 规则路径中文内容词（及平台/渠道表面），避免中文标题原词 / 纯中文 how-to 掉进 `missing_topic`「我还不知道你要找什么」无卡；真 vague（无非泛词内容锚）仍可缺锚。`pipelineTiming.nonRecallGate` / `topicTermsSalvaged` / `retrievalTermCount` 可观测（不记 clue 原文）。
   → merge(accumulated, current) → ParsedRecallClue_merged
   → 本轮无主题锚且非约束邻域（H-topic）→ 未进检索，emptyKind=missing_topic（明示缺主题 + 只问一问）；**含明确实体词且库内标题/域名强匹配的线索不得落此口**（须出卡或诚实检索空）
   → 排除 dismissedIds → keyword Filter + 软加权；有 timeRange 则硬过滤
