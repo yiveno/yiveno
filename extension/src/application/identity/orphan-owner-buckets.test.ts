@@ -20,7 +20,8 @@ const {
   listNoteEmbeddingOwnersMock,
   listDedupeMetaOwnersMock,
   listKeywordPostingOwnersMock,
-  listSuppressionOwnersMock
+  listSuppressionOwnersMock,
+  listNoteEntryOwnersMock
 } = vi.hoisted(() => ({
   getOrCreateLocalProfileMock: vi.fn(),
   getAccountBindingMock: vi.fn(),
@@ -41,7 +42,8 @@ const {
   listDreamingOwnersMock: vi.fn(),
   listNoteEmbeddingOwnersMock: vi.fn(),
   listDedupeMetaOwnersMock: vi.fn(),
-  listSuppressionOwnersMock: vi.fn()
+  listSuppressionOwnersMock: vi.fn(),
+  listNoteEntryOwnersMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -65,6 +67,12 @@ vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
 vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => ({
   bookmarkNoteAnnotationRepository: {
     listDistinctOwnerIds: listBookmarkNoteOwnersMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/note-entry-repository', () => ({
+  noteEntryRepository: {
+    listDistinctOwnerIds: listNoteEntryOwnersMock
   }
 }))
 
@@ -178,6 +186,7 @@ function stubEmptyDistinctOwners() {
   listNoteEmbeddingOwnersMock.mockResolvedValue([])
   listDedupeMetaOwnersMock.mockResolvedValue([])
   listSuppressionOwnersMock.mockResolvedValue([])
+  listNoteEntryOwnersMock.mockResolvedValue([])
 }
 
 describe('orphan-owner-buckets', () => {

@@ -20,7 +20,12 @@ const {
   listAllByOwnerIdMock,
   hasBackfillPendingPushMock,
   noteListByOwnerMock,
-  notePutMock
+  notePutMock,
+  noteTimelineBackfillMock,
+  noteEntryListByOwnerMock,
+  noteEntryPutMock,
+  noteEntryHasPendingMock,
+  mergeEntriesMock
 } = vi.hoisted(() => ({
   getPrivacyPrefsMock: vi.fn(),
   getSyncPrefsMock: vi.fn(),
@@ -37,7 +42,21 @@ const {
   listAllByOwnerIdMock: vi.fn(),
   hasBackfillPendingPushMock: vi.fn(),
   noteListByOwnerMock: vi.fn(),
-  notePutMock: vi.fn()
+  notePutMock: vi.fn(),
+  noteTimelineBackfillMock: vi.fn(async (_ownerIds: readonly string[]) => ({
+    written: 0,
+    skipped: 0
+  })),
+  noteEntryListByOwnerMock: vi.fn(
+    async (_ownerId: string, _opts?: { includeDeleted?: boolean }) => []
+  ),
+  noteEntryPutMock: vi.fn(async (row: unknown) => row),
+  noteEntryHasPendingMock: vi.fn(async (_ownerId: string) => false),
+  mergeEntriesMock: vi.fn(async (_input?: unknown) => ({
+    appliedRemote: 0,
+    toPush: [],
+    maxUpdatedAt: null
+  }))
 }))
 
 vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
@@ -59,6 +78,33 @@ vi.mock('@/infrastructure/identity/local-profile-service', () => ({
 
 vi.mock('@/application/memory/ensure-bookmark-note-annotation-backfill', () => ({
   ensureBookmarkNoteAnnotationBackfill: (...args: unknown[]) => backfillMock(...args)
+}))
+
+vi.mock('@/application/memory/note-timeline-service', () => ({
+  ensureNoteEntriesBackfill: (
+    ownerIds: readonly string[]
+  ): Promise<{ written: number; skipped: number }> => noteTimelineBackfillMock(ownerIds)
+}))
+
+vi.mock('@/application/sync/note-entry-asset-sync', () => ({
+  noteEntryToAssetPayload: (row: { id: string }) => row,
+  mergeRemoteNoteEntries: (
+    ...args: Parameters<typeof mergeEntriesMock>
+  ): ReturnType<typeof mergeEntriesMock> => mergeEntriesMock(...args),
+  synthesizeLegacyProjectionsAfterPull: vi.fn(async () => 0)
+}))
+
+vi.mock('@/infrastructure/indexeddb/note-entry-repository', () => ({
+  noteEntryRepository: {
+    listByOwner: (
+      ...args: Parameters<typeof noteEntryListByOwnerMock>
+    ): ReturnType<typeof noteEntryListByOwnerMock> => noteEntryListByOwnerMock(...args),
+    put: (...args: Parameters<typeof noteEntryPutMock>): ReturnType<typeof noteEntryPutMock> =>
+      noteEntryPutMock(...args),
+    hasBackfillPendingPush: (
+      ...args: Parameters<typeof noteEntryHasPendingMock>
+    ): ReturnType<typeof noteEntryHasPendingMock> => noteEntryHasPendingMock(...args)
+  }
 }))
 
 vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
@@ -174,11 +220,18 @@ describe('preference-asset-sync', () => {
       maxUpdatedAt: null
     })
     pushChunksMock.mockImplementation(
-      async (input: { accessToken: string; preference?: unknown; bookmarkNotes: unknown[] }) => {
-        if (input.preference || input.bookmarkNotes.length > 0) {
+      async (input: {
+        accessToken: string
+        preference?: unknown
+        bookmarkNotes: unknown[]
+        noteEntries?: unknown[]
+      }) => {
+        const entries = input.noteEntries ?? []
+        if (input.preference || input.bookmarkNotes.length > 0 || entries.length > 0) {
           await pushMock(input.accessToken, {
             ...(input.preference ? { preference: input.preference } : {}),
-            ...(input.bookmarkNotes.length > 0 ? { bookmarkNotes: input.bookmarkNotes } : {})
+            ...(input.bookmarkNotes.length > 0 ? { bookmarkNotes: input.bookmarkNotes } : {}),
+            ...(entries.length > 0 ? { noteEntries: entries } : {})
           })
         }
       }
@@ -188,6 +241,15 @@ describe('preference-asset-sync', () => {
     hasBackfillPendingPushMock.mockResolvedValue(false)
     noteListByOwnerMock.mockResolvedValue([])
     notePutMock.mockImplementation(async (r: unknown) => r)
+    noteTimelineBackfillMock.mockResolvedValue({ written: 0, skipped: 0 })
+    noteEntryListByOwnerMock.mockResolvedValue([])
+    noteEntryPutMock.mockImplementation(async (r: unknown) => r)
+    noteEntryHasPendingMock.mockResolvedValue(false)
+    mergeEntriesMock.mockResolvedValue({
+      appliedRemote: 0,
+      toPush: [],
+      maxUpdatedAt: null
+    })
   })
 
   it('未 ack → 零 pull/push', async () => {
@@ -215,7 +277,7 @@ describe('preference-asset-sync', () => {
 
   it('无×无且无附注观测 → 不墙钟快进水位', async () => {
     getForSyncMock.mockResolvedValue(null)
-    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [] })
+    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [], noteEntries: [] })
     const r = await alignPreferenceAssets({
       accessToken: TOKEN,
       ownerId: OWNER,
@@ -232,7 +294,7 @@ describe('preference-asset-sync', () => {
 
   it('有×无 → push 本机', async () => {
     getForSyncMock.mockResolvedValue(localAlive('local'))
-    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [] })
+    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [], noteEntries: [] })
     const r = await alignPreferenceAssets({
       accessToken: TOKEN,
       ownerId: OWNER,
@@ -253,7 +315,8 @@ describe('preference-asset-sync', () => {
     getForSyncMock.mockResolvedValue(null)
     pullMock.mockResolvedValue({
       preference: remoteAlive('remote'),
-      bookmarkNotes: []
+      bookmarkNotes: [],
+      noteEntries: []
     })
     const r = await alignPreferenceAssets({
       accessToken: TOKEN,
@@ -269,7 +332,8 @@ describe('preference-asset-sync', () => {
     getForSyncMock.mockResolvedValue(localAlive('same', '2026-04-01T00:00:00.000Z'))
     pullMock.mockResolvedValue({
       preference: remoteAlive('same', '2026-02-01T00:00:00.000Z'),
-      bookmarkNotes: []
+      bookmarkNotes: [],
+      noteEntries: []
     })
     const r = await alignPreferenceAssets({
       accessToken: TOKEN,
@@ -285,7 +349,8 @@ describe('preference-asset-sync', () => {
     getForSyncMock.mockResolvedValue(localAlive('same', ts))
     pullMock.mockResolvedValue({
       preference: remoteAlive('same', ts),
-      bookmarkNotes: []
+      bookmarkNotes: [],
+      noteEntries: []
     })
     const r = await alignPreferenceAssets({
       accessToken: TOKEN,
@@ -307,7 +372,8 @@ describe('preference-asset-sync', () => {
     getForSyncMock.mockResolvedValue(localAlive('alpha'))
     pullMock.mockResolvedValue({
       preference: remoteAlive('beta'),
-      bookmarkNotes: []
+      bookmarkNotes: [],
+      noteEntries: []
     })
     const order: string[] = []
     pushMock.mockImplementation(async () => {
@@ -336,7 +402,8 @@ describe('preference-asset-sync', () => {
     getForSyncMock.mockResolvedValue(localAlive('alpha'))
     pullMock.mockResolvedValue({
       preference: remoteAlive('beta'),
-      bookmarkNotes: []
+      bookmarkNotes: [],
+      noteEntries: []
     })
     pushMock.mockRejectedValue(new Error('push_fail'))
     const r = await alignPreferenceAssets({
@@ -352,7 +419,8 @@ describe('preference-asset-sync', () => {
     getForSyncMock.mockResolvedValue(localAlive('a'.repeat(USER_PREFERENCE_TEXT_MAX - 5)))
     pullMock.mockResolvedValue({
       preference: remoteAlive('b'.repeat(20)),
-      bookmarkNotes: []
+      bookmarkNotes: [],
+      noteEntries: []
     })
     const r = await alignPreferenceAssets({
       accessToken: TOKEN,
@@ -371,7 +439,8 @@ describe('preference-asset-sync', () => {
     getForSyncMock.mockResolvedValue(localAlive('short local'))
     pullMock.mockResolvedValue({
       preference: remoteAlive('short remote'),
-      bookmarkNotes: []
+      bookmarkNotes: [],
+      noteEntries: []
     })
     const r = await alignPreferenceAssets({
       accessToken: TOKEN,
@@ -391,7 +460,11 @@ describe('preference-asset-sync', () => {
 
     it('local 存活 × remote 墓碑较新 → 写本机墓碑', async () => {
       getForSyncMock.mockResolvedValue(localAlive('alive', older))
-      pullMock.mockResolvedValue({ preference: remoteTomb(newer), bookmarkNotes: [] })
+      pullMock.mockResolvedValue({
+        preference: remoteTomb(newer),
+        bookmarkNotes: [],
+        noteEntries: []
+      })
       const r = await alignPreferenceAssets({
         accessToken: TOKEN,
         ownerId: OWNER,
@@ -404,7 +477,11 @@ describe('preference-asset-sync', () => {
 
     it('local 存活 × remote 墓碑较旧 → push 本机存活', async () => {
       getForSyncMock.mockResolvedValue(localAlive('alive', newer))
-      pullMock.mockResolvedValue({ preference: remoteTomb(older), bookmarkNotes: [] })
+      pullMock.mockResolvedValue({
+        preference: remoteTomb(older),
+        bookmarkNotes: [],
+        noteEntries: []
+      })
       const r = await alignPreferenceAssets({
         accessToken: TOKEN,
         ownerId: OWNER,
@@ -419,7 +496,8 @@ describe('preference-asset-sync', () => {
       getForSyncMock.mockResolvedValue(localTomb(older))
       pullMock.mockResolvedValue({
         preference: remoteAlive('remote', newer),
-        bookmarkNotes: []
+        bookmarkNotes: [],
+        noteEntries: []
       })
       const r = await alignPreferenceAssets({
         accessToken: TOKEN,
@@ -434,7 +512,8 @@ describe('preference-asset-sync', () => {
       getForSyncMock.mockResolvedValue(localTomb(newer))
       pullMock.mockResolvedValue({
         preference: remoteAlive('remote', older),
-        bookmarkNotes: []
+        bookmarkNotes: [],
+        noteEntries: []
       })
       const r = await alignPreferenceAssets({
         accessToken: TOKEN,
@@ -452,7 +531,11 @@ describe('preference-asset-sync', () => {
 
     it('双墓碑相等 updatedAt → remote 胜（写本机、不 push）', async () => {
       getForSyncMock.mockResolvedValue(localTomb(equal))
-      pullMock.mockResolvedValue({ preference: remoteTomb(equal), bookmarkNotes: [] })
+      pullMock.mockResolvedValue({
+        preference: remoteTomb(equal),
+        bookmarkNotes: [],
+        noteEntries: []
+      })
       const r = await alignPreferenceAssets({
         accessToken: TOKEN,
         ownerId: OWNER,
@@ -465,7 +548,11 @@ describe('preference-asset-sync', () => {
 
     it('存活×墓碑相等 updatedAt → remote 胜', async () => {
       getForSyncMock.mockResolvedValue(localAlive('alive', equal))
-      pullMock.mockResolvedValue({ preference: remoteTomb(equal), bookmarkNotes: [] })
+      pullMock.mockResolvedValue({
+        preference: remoteTomb(equal),
+        bookmarkNotes: [],
+        noteEntries: []
+      })
       const r = await alignPreferenceAssets({
         accessToken: TOKEN,
         ownerId: OWNER,
@@ -481,7 +568,7 @@ describe('preference-asset-sync', () => {
     let valid = true
     pullMock.mockImplementation(async () => {
       valid = false
-      return { preference: remoteAlive('remote'), bookmarkNotes: [] }
+      return { preference: remoteAlive('remote'), bookmarkNotes: [], noteEntries: [] }
     })
     getForSyncMock.mockResolvedValue(null)
     const r = await alignPreferenceAssets({
@@ -503,7 +590,8 @@ describe('preference-asset-sync', () => {
     getForSyncMock.mockResolvedValue(localAlive('newer', '2026-06-01T00:00:00.000Z'))
     pullMock.mockResolvedValue({
       preference: remoteAlive('older', '2026-02-01T00:00:00.000Z'),
-      bookmarkNotes: []
+      bookmarkNotes: [],
+      noteEntries: []
     })
     const r = await runIncrementalPreferenceAssetSync({
       accessToken: TOKEN,
@@ -523,7 +611,8 @@ describe('preference-asset-sync', () => {
     getForSyncMock.mockResolvedValue(localAlive('local', '2026-02-01T00:00:00.000Z'))
     pullMock.mockResolvedValue({
       preference: remoteAlive('remote', '2026-02-01T00:00:00.000Z'),
-      bookmarkNotes: []
+      bookmarkNotes: [],
+      noteEntries: []
     })
     const r = await runIncrementalPreferenceAssetSync({
       accessToken: TOKEN,
@@ -545,7 +634,8 @@ describe('preference-asset-sync', () => {
     getForSyncMock.mockResolvedValue(localTomb(tombTs))
     pullMock.mockResolvedValue({
       preference: remoteAlive('should not resurrect', '2026-02-01T00:00:00.000Z'),
-      bookmarkNotes: []
+      bookmarkNotes: [],
+      noteEntries: []
     })
     const r = await runIncrementalPreferenceAssetSync({
       accessToken: TOKEN,
@@ -565,7 +655,7 @@ describe('preference-asset-sync', () => {
   it('增量水位皆空 → 走首次对齐', async () => {
     getSyncPrefsMock.mockResolvedValue({ enabled: true })
     getForSyncMock.mockResolvedValue(null)
-    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [] })
+    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [], noteEntries: [] })
     const r = await runIncrementalPreferenceAssetSync({
       accessToken: TOKEN,
       ownerId: OWNER,
@@ -602,7 +692,8 @@ describe('preference-asset-sync', () => {
     getForSyncMock.mockResolvedValue(localAlive('a'.repeat(USER_PREFERENCE_TEXT_MAX - 5)))
     pullMock.mockResolvedValue({
       preference: remoteAlive('b'.repeat(20)),
-      bookmarkNotes: []
+      bookmarkNotes: [],
+      noteEntries: []
     })
     const r = await runIncrementalPreferenceAssetSync({
       accessToken: TOKEN,
@@ -637,7 +728,7 @@ describe('preference-asset-sync', () => {
       assetLastPushedAt: pushedAt
     })
     getForSyncMock.mockResolvedValue(null)
-    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [] })
+    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [], noteEntries: [] })
     // 导出先行：本轮回填 written=0，靠持久标记驱动全量
     backfillMock.mockResolvedValue({ written: 0, skipped: 1 })
     hasBackfillPendingPushMock.mockResolvedValue(true)
@@ -686,7 +777,7 @@ describe('preference-asset-sync', () => {
       assetLastPushedAt: pushedAt
     })
     getForSyncMock.mockResolvedValue(null)
-    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [] })
+    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [], noteEntries: [] })
     hasBackfillPendingPushMock.mockResolvedValue(true)
     noteListByOwnerMock.mockResolvedValue([noteRow])
     mergeNotesMock.mockResolvedValue({
@@ -713,11 +804,18 @@ describe('preference-asset-sync', () => {
 
     // 重试成功
     pushChunksMock.mockImplementation(
-      async (input: { accessToken: string; preference?: unknown; bookmarkNotes: unknown[] }) => {
-        if (input.preference || input.bookmarkNotes.length > 0) {
+      async (input: {
+        accessToken: string
+        preference?: unknown
+        bookmarkNotes: unknown[]
+        noteEntries?: unknown[]
+      }) => {
+        const entries = input.noteEntries ?? []
+        if (input.preference || input.bookmarkNotes.length > 0 || entries.length > 0) {
           await pushMock(input.accessToken, {
             ...(input.preference ? { preference: input.preference } : {}),
-            ...(input.bookmarkNotes.length > 0 ? { bookmarkNotes: input.bookmarkNotes } : {})
+            ...(input.bookmarkNotes.length > 0 ? { bookmarkNotes: input.bookmarkNotes } : {}),
+            ...(entries.length > 0 ? { noteEntries: entries } : {})
           })
         }
       }
@@ -745,7 +843,7 @@ describe('preference-asset-sync', () => {
       assetLastPushedAt: pushedAt
     })
     getForSyncMock.mockResolvedValue(null)
-    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [] })
+    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [], noteEntries: [] })
     backfillMock.mockResolvedValue({ written: 1, skipped: 0 })
     hasBackfillPendingPushMock.mockResolvedValue(false)
     mergeNotesMock.mockResolvedValue({
@@ -777,7 +875,7 @@ describe('preference-asset-sync', () => {
       backfillPendingPush: true as const
     }
     getForSyncMock.mockResolvedValue(null)
-    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [] })
+    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [], noteEntries: [] })
     noteListByOwnerMock.mockResolvedValue([flagged])
     mergeNotesMock.mockResolvedValue({
       appliedRemote: 0,
@@ -797,7 +895,8 @@ describe('preference-asset-sync', () => {
     getForSyncMock.mockResolvedValue(localAlive('a'.repeat(USER_PREFERENCE_TEXT_MAX - 5)))
     pullMock.mockResolvedValue({
       preference: remoteAlive('b'.repeat(20)),
-      bookmarkNotes: []
+      bookmarkNotes: [],
+      noteEntries: []
     })
     mergeNotesMock.mockResolvedValue({
       appliedRemote: 0,
@@ -823,7 +922,7 @@ describe('preference-asset-sync', () => {
       assetLastPushedAt: pushedAt
     })
     getForSyncMock.mockResolvedValue(null)
-    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [] })
+    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [], noteEntries: [] })
     mergeNotesMock.mockResolvedValue({
       appliedRemote: 0,
       toPush: [],
@@ -852,7 +951,7 @@ describe('preference-asset-sync', () => {
       assetLastPushedAt: t2
     })
     getForSyncMock.mockResolvedValue(localAlive('only-pref', t1))
-    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [] })
+    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [], noteEntries: [] })
     mergeNotesMock.mockResolvedValue({
       appliedRemote: 0,
       toPush: [],
@@ -883,7 +982,7 @@ describe('preference-asset-sync', () => {
       assetLastPushedAt: '2026-01-01T00:00:00.000Z'
     })
     getForSyncMock.mockResolvedValue(null)
-    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [] })
+    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [], noteEntries: [] })
     const noteRow = {
       id: 'note-1',
       ownerId: OWNER,

@@ -17,6 +17,7 @@ import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-fac
 import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
 import { regionPreviewRepository } from '@/infrastructure/indexeddb/region-preview-repository'
 import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
+import { noteEntryRepository } from '@/infrastructure/indexeddb/note-entry-repository'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
@@ -58,6 +59,8 @@ export type RemapOwnerBucketResult = {
   remappedUserPreferences: number
   /** 书签附注 annotation 改写行数（仅全量；含墓碑随迁） */
   remappedBookmarkNoteAnnotations: number
+  /** 附注时间轴节点改写行数（仅全量；含墓碑随迁） */
+  remappedNoteEntries: number
 }
 
 function emptyResult(): RemapOwnerBucketResult {
@@ -75,7 +78,8 @@ function emptyResult(): RemapOwnerBucketResult {
     remappedMediaRefs: 0,
     remappedMediaBlobs: 0,
     remappedUserPreferences: 0,
-    remappedBookmarkNoteAnnotations: 0
+    remappedBookmarkNoteAnnotations: 0,
+    remappedNoteEntries: 0
   }
 }
 
@@ -162,6 +166,8 @@ export async function remapOwnerBucket(
       fromOwnerId,
       toOwnerId
     )
+    // 附注时间轴：逐节点 id LWW；与 annotation 同属 asset，全量随迁
+    const remappedNoteEntries = await noteEntryRepository.remapOwnerId(fromOwnerId, toOwnerId)
     // 媒体旁路：全量迁 refs/blobs/meta；同 hash 合并去重。书签-only 不走此分支（媒体随摘录 purge）
     const remappedMedia = await memoryMediaRepository.remapOwnerId(fromOwnerId, toOwnerId)
 
@@ -194,7 +200,8 @@ export async function remapOwnerBucket(
       remappedMediaRefs: remappedMedia.remappedRefs,
       remappedMediaBlobs: remappedMedia.remappedBlobs,
       remappedUserPreferences,
-      remappedBookmarkNoteAnnotations
+      remappedBookmarkNoteAnnotations,
+      remappedNoteEntries
     }
     flowOk('Identity', 'remapOwnerBucket', startedAt, {
       ...result,

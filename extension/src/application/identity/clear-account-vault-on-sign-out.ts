@@ -14,6 +14,7 @@ import { getOrCreateLocalProfile } from '@/infrastructure/identity/local-profile
 import { writeSignOutRemapMarker } from '@/infrastructure/identity/residual-provenance-service'
 import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+import { noteEntryRepository } from '@/infrastructure/indexeddb/note-entry-repository'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { isUserPreferenceTombstone } from '@/core/preferences/user-preference'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
@@ -34,6 +35,11 @@ async function hardDeletePreferenceTombstones(accountId: string): Promise<number
 /** 硬清账号桶附注墓碑，只保留存活附注供后续 remap（与偏好同口径）。 */
 async function hardDeleteBookmarkNoteTombstones(accountId: string): Promise<number> {
   return bookmarkNoteAnnotationRepository.hardDeleteTombstonesByOwner(accountId)
+}
+
+/** 硬清账号桶时间轴墓碑，只保留存活节点供后续 remap。 */
+async function hardDeleteNoteEntryTombstones(accountId: string): Promise<number> {
+  return noteEntryRepository.hardDeleteTombstonesByOwner(accountId)
 }
 
 export interface RemapAccountVaultToLocalOptions {
@@ -104,6 +110,7 @@ export async function remapAccountVaultToLocalProfile(
     // 默认：全量回迁；偏好/附注只迁存活，墓碑硬清（防跨号静默吸收）
     await hardDeletePreferenceTombstones(accountId)
     await hardDeleteBookmarkNoteTombstones(accountId)
+    await hardDeleteNoteEntryTombstones(accountId)
     const before = await memoryItemRepository.listAllByOwnerId(accountId, {
       includeDeleted: true
     })

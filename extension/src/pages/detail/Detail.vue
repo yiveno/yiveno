@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppEmptyState from '@/ui/AppEmptyState.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppConfirmModal from '@/ui/AppConfirmModal.vue'
-import AppTextarea from '@/ui/AppTextarea.vue'
 
 import {
   BOOKMARK_NOTE_CLIENT_MAX,
@@ -23,8 +22,7 @@ import {
   deleteMemoryItem,
   getMemoryItem,
   listAutoExtractIndex,
-  recordMemoryOpen,
-  updateMemoryNote
+  recordMemoryOpen
 } from '@/infrastructure/messaging/background-client'
 import { isOpenableExternalSourceUrl } from '@/infrastructure/browser/active-tab-reader'
 import { openExtensionVaultPage } from '@/infrastructure/browser/extension-pages'
@@ -39,6 +37,7 @@ import {
   resolveDetailSubtitleKey,
   shouldReserveExtractedBadgeSlot
 } from '@/pages/detail/detail-subtitle'
+import DetailNoteTimeline from '@/pages/detail/DetailNoteTimeline.vue'
 import ExcerptMarkdownView from '@/pages/detail/excerpt-markdown/ExcerptMarkdownView.vue'
 import ExcerptPlainView from '@/pages/detail/excerpt-markdown/ExcerptPlainView.vue'
 import {
@@ -62,14 +61,6 @@ const deleteConfirmOpen = ref(false)
 const deleteConfirmError = ref('')
 const vaultOpenError = ref('')
 
-/** 附注编辑（仅 clues.note，不改正文）。书签 5000 / 摘录 500；禁止静默截断。 */
-const NOTE_TEXTAREA_ID = 'detail-note-editor'
-const noteEditing = ref(false)
-const noteSaving = ref(false)
-const noteDraft = ref('')
-const noteError = ref('')
-/** 打开附注编辑前的触发按钮，退出后还原焦点（UIUX-25） */
-const noteEditTriggerEl = ref<HTMLElement | null>(null)
 const { error: showToastError, success: showToastSuccess } = useAppToast()
 
 const excerpt = computed((): TextExcerptMemoryItem | null => {
@@ -82,12 +73,7 @@ const bookmark = computed((): BookmarkMemoryItem | null => {
   return current?.type === 'bookmark' ? current : null
 })
 
-/** 类型分流上限；存量超限时 maxlength 放宽以显示全文，保存仍拒超限。 */
-const noteMaxLength = computed(() => {
-  const cap = bookmark.value ? BOOKMARK_NOTE_CLIENT_MAX : EXCERPT_NOTE_CLIENT_MAX
-  return Math.max(cap, noteDraft.value.length)
-})
-
+/** 时间轴新写上限：书签 5000 / 摘录 500。 */
 const noteClientCap = computed(() =>
   bookmark.value ? BOOKMARK_NOTE_CLIENT_MAX : EXCERPT_NOTE_CLIENT_MAX
 )
@@ -114,9 +100,6 @@ const reserveExtractedBadgeSlot = computed(() => {
     sourceUrl: current.payload.sourceUrl
   })
 })
-
-/** 附注：摘录与书签共用当前 item 的 clues.note。 */
-const noteText = computed(() => item.value?.clues.note?.trim() || '')
 
 /** 正文是否按 Markdown 排版（显示层；不改 selectedText）。 */
 const excerptLooksMarkdown = computed(() => {
@@ -354,85 +337,19 @@ function handleDelete() {
   openDeleteConfirm()
 }
 
-function startNoteEdit(event?: Event): void {
-  const trigger = event?.currentTarget
-  noteEditTriggerEl.value = trigger instanceof HTMLElement ? trigger : null
-  noteDraft.value = noteText.value
-  noteError.value = ''
-  noteEditing.value = true
-}
-
-function cancelNoteEdit(): void {
-  if (noteSaving.value) {
-    return
-  }
-  noteEditing.value = false
-  noteDraft.value = ''
-  noteError.value = ''
-  const trigger = noteEditTriggerEl.value
-  noteEditTriggerEl.value = null
-  void nextTick(() => {
-    trigger?.focus()
-  })
-}
-
-function onNoteEditKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || !noteEditing.value || noteSaving.value) {
-    return
-  }
-  event.preventDefault()
-  cancelNoteEdit()
-}
-
-watch(noteEditing, editing => {
-  if (editing) {
-    document.addEventListener('keydown', onNoteEditKeydown)
-    void nextTick(() => {
-      document.getElementById(NOTE_TEXTAREA_ID)?.focus()
-    })
-    return
-  }
-  document.removeEventListener('keydown', onNoteEditKeydown)
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener('keydown', onNoteEditKeydown)
-})
-
-async function saveNote(): Promise<void> {
+/** 时间轴变更后重读条目，刷新兼容投影（clues.note）。 */
+async function onNoteTimelineChanged(): Promise<void> {
   const current = item.value
-  if (!current || noteSaving.value) {
+  if (!current) {
     return
   }
-
-  noteSaving.value = true
-  noteError.value = ''
   try {
-    const note = noteDraft.value.trim()
-    // 禁止静默截断：超类型上限直接明示
-    if (note.length > noteClientCap.value) {
-      noteError.value = tMemoryError('MEMORY_NOTE_TOO_LONG')
-      return
+    const response = await getMemoryItem({ id: current.id })
+    if (response.ok && 'item' in response && response.item) {
+      item.value = response.item
     }
-    const response = await updateMemoryNote({ id: current.id, note })
-    if (!response.ok || !('item' in response)) {
-      noteError.value = response.ok
-        ? t('detail_note_save_failed')
-        : tMemoryError(response.errorCode)
-      return
-    }
-    item.value = response.item
-    noteEditing.value = false
-    noteDraft.value = ''
-    const trigger = noteEditTriggerEl.value
-    noteEditTriggerEl.value = null
-    void nextTick(() => {
-      trigger?.focus()
-    })
   } catch {
-    noteError.value = t('detail_note_save_failed')
-  } finally {
-    noteSaving.value = false
+    // 忽略：投影刷新失败不影响时间轴本体
   }
 }
 
@@ -515,14 +432,17 @@ onMounted(() => {
           <section class="detail-note" :aria-label="t('detail_note_label')">
             <div class="detail-note-head">
               <h2 class="detail-note-label">{{ t('detail_note_label') }}</h2>
-              <AppIconButton
+              <!-- DEF-21：与 ready 文字「添加附注」同几何，禁标题行跳 -->
+              <AppButton
                 type="button"
+                variant="outlined"
                 disabled
                 :title="t('detail_note_add_aria')"
                 :aria-label="t('detail_note_add_aria')"
               >
-                <AppIcon name="edit_note" size="20px" />
-              </AppIconButton>
+                <AppIcon name="edit_note" size="18px" />
+                {{ t('detail_note_add_aria') }}
+              </AppButton>
             </div>
             <div class="detail-value-slot detail-value-slot--note" />
           </section>
@@ -542,15 +462,27 @@ onMounted(() => {
             <div class="detail-page-row">
               <span class="detail-value-slot detail-value-slot--page" />
             </div>
-            <div class="detail-meta">
-              <span class="detail-type">{{ t('detail_type_excerpt') }}</span>
-              <span class="detail-value-slot detail-value-slot--extract" />
-              <span class="detail-value-slot detail-value-slot--domain" />
-              <span class="detail-value-slot detail-value-slot--time" />
+            <div class="detail-meta-bar">
+              <div class="detail-meta">
+                <span class="detail-type">{{ t('detail_type_excerpt') }}</span>
+                <span class="detail-value-slot detail-value-slot--extract" />
+                <span class="detail-value-slot detail-value-slot--domain" />
+                <span class="detail-value-slot detail-value-slot--time" />
+              </div>
+              <AppIconButton
+                type="button"
+                class="detail-delete"
+                tone="danger"
+                disabled
+                :title="t('detail_delete')"
+                :aria-label="t('detail_delete')"
+              >
+                <AppIcon name="delete" size="18px" />
+              </AppIconButton>
             </div>
           </div>
 
-          <!-- loading 壳镜像 ready 工具条行（模式组 + 复制），禁 ready 增行推挤正文 -->
+          <!-- loading 壳镜像 ready：模式组（若有）与正文；复制在正文下居左 -->
           <div class="detail-excerpt-toolbar">
             <div
               class="detail-excerpt-mode"
@@ -564,27 +496,38 @@ onMounted(() => {
                 {{ t('detail_excerpt_view_original') }}
               </button>
             </div>
-            <AppButton type="button" variant="outlined" disabled>
-              {{ t('detail_copy_original') }}
-            </AppButton>
           </div>
 
           <div class="detail-excerpt-body">
             <div class="detail-value-slot detail-value-slot--body" />
           </div>
 
+          <div class="detail-excerpt-copy-row">
+            <AppIconButton
+              type="button"
+              class="detail-copy"
+              disabled
+              :title="t('detail_copy_original')"
+              :aria-label="t('detail_copy_original')"
+            >
+              <AppIcon name="content_copy" size="18px" />
+            </AppIconButton>
+          </div>
+
           <section class="detail-note" :aria-label="t('detail_note_label')">
             <div class="detail-note-head">
               <h2 class="detail-note-label">{{ t('detail_note_label') }}</h2>
-              <!-- DEF-21：与 ready 同几何禁用编辑钮，禁标题行 +22px 跳 -->
-              <AppIconButton
+              <!-- DEF-21：与 ready 文字「添加附注」同几何，禁标题行跳 -->
+              <AppButton
                 type="button"
+                variant="outlined"
                 disabled
                 :title="t('detail_note_add_aria')"
                 :aria-label="t('detail_note_add_aria')"
               >
-                <AppIcon name="edit_note" size="20px" />
-              </AppIconButton>
+                <AppIcon name="edit_note" size="18px" />
+                {{ t('detail_note_add_aria') }}
+              </AppButton>
             </div>
             <div class="detail-value-slot detail-value-slot--note" />
           </section>
@@ -596,16 +539,6 @@ onMounted(() => {
                 {{ t('detail_open_source') }}
               </AppButton>
             </div>
-            <AppIconButton
-              type="button"
-              class="detail-delete"
-              tone="danger"
-              disabled
-              :title="t('detail_delete')"
-              :aria-label="t('detail_delete')"
-            >
-              <AppIcon name="delete" size="20px" />
-            </AppIconButton>
           </div>
         </article>
       </template>
@@ -738,53 +671,12 @@ onMounted(() => {
 
         <p class="detail-bookmark-index-only">{{ t('detail_bookmark_index_only') }}</p>
 
-        <section class="detail-note" :aria-label="t('detail_note_label')">
-          <div class="detail-note-head">
-            <h2 class="detail-note-label">{{ t('detail_note_label') }}</h2>
-            <AppIconButton
-              v-if="!noteEditing"
-              type="button"
-              :title="noteText ? t('detail_note_edit_aria') : t('detail_note_add_aria')"
-              :aria-label="noteText ? t('detail_note_edit_aria') : t('detail_note_add_aria')"
-              @click="startNoteEdit($event)"
-            >
-              <AppIcon name="edit_note" size="20px" />
-            </AppIconButton>
-          </div>
-
-          <template v-if="noteEditing">
-            <AppTextarea
-              :id="NOTE_TEXTAREA_ID"
-              v-model="noteDraft"
-              :maxlength="noteMaxLength"
-              :placeholder="t('selection_toolbar_note_placeholder')"
-              :disabled="noteSaving"
-              :aria-label="t('detail_note_label')"
-            />
-            <p v-if="noteError" class="detail-inline-error" role="alert">{{ noteError }}</p>
-            <AppButtonGroup class="detail-note-actions" justify="end">
-              <AppButton
-                type="button"
-                variant="outlined"
-                :disabled="noteSaving"
-                @click="cancelNoteEdit"
-              >
-                {{ t('common_cancel') }}
-              </AppButton>
-              <AppButton
-                type="button"
-                variant="filled"
-                :busy="noteSaving"
-                :busy-label="t('selection_toolbar_note_saving')"
-                @click="saveNote"
-              >
-                {{ t('selection_toolbar_note_save') }}
-              </AppButton>
-            </AppButtonGroup>
-          </template>
-          <p v-else-if="noteText" class="detail-note-body">{{ noteText }}</p>
-          <p v-else class="detail-note-empty">{{ t('detail_note_empty') }}</p>
-        </section>
+        <DetailNoteTimeline
+          :memory-item-id="bookmark.id"
+          :client-max="noteClientCap"
+          :context-title="bookmark.payload.title"
+          @changed="onNoteTimelineChanged"
+        />
 
         <p v-if="errorMessage" class="detail-inline-error" role="alert">{{ errorMessage }}</p>
 
@@ -804,45 +696,58 @@ onMounted(() => {
       </article>
 
       <article v-else-if="viewState === 'ready' && excerpt" class="detail-article">
-        <!-- DEF-23：pageTitle 独立单行 ellipsis；类型/来源/域名/时间/提炼固定第二行 -->
+        <!-- DEF-23：pageTitle 独立单行；元信息行右对齐删除（与「文本摘录」同行） -->
         <div class="detail-meta-stack">
           <div class="detail-page-row">
             <span class="detail-page" :title="excerpt.payload.pageTitle.trim() || undefined">
               {{ excerpt.payload.pageTitle.trim() || '\u00a0' }}
             </span>
           </div>
-          <div class="detail-meta">
-            <span class="detail-type">{{ t('detail_type_excerpt') }}</span>
-            <span
-              v-if="reserveExtractedBadgeSlot"
-              class="detail-extracted-badge-slot"
-              :data-badge-ready="showExtractedBadge ? 'true' : 'false'"
-            >
-              <button
-                v-if="showExtractedBadge"
-                type="button"
-                class="detail-extracted-badge"
-                :title="t('vault_extracted_badge')"
-                :aria-label="t('vault_extracted_badge')"
-                @click="openExtractDetail"
+          <div class="detail-meta-bar">
+            <div class="detail-meta">
+              <span class="detail-type">{{ t('detail_type_excerpt') }}</span>
+              <span
+                v-if="reserveExtractedBadgeSlot"
+                class="detail-extracted-badge-slot"
+                :data-badge-ready="showExtractedBadge ? 'true' : 'false'"
               >
-                {{ t('vault_extracted_badge') }}
-              </button>
-            </span>
-            <span
-              v-if="excerptSource?.sourceLabel"
-              class="detail-source-label"
-              :title="excerptSource.sourceLabel"
+                <button
+                  v-if="showExtractedBadge"
+                  type="button"
+                  class="detail-extracted-badge"
+                  :title="t('vault_extracted_badge')"
+                  :aria-label="t('vault_extracted_badge')"
+                  @click="openExtractDetail"
+                >
+                  {{ t('vault_extracted_badge') }}
+                </button>
+              </span>
+              <span
+                v-if="excerptSource?.sourceLabel"
+                class="detail-source-label"
+                :title="excerptSource.sourceLabel"
+              >
+                {{ excerptSource.sourceLabel }}
+              </span>
+              <span v-else-if="showManualSourceMeta" class="detail-source-manual">
+                {{ t('manual_excerpt_source_manual') }}
+              </span>
+              <span v-if="excerpt.payload.domain" class="detail-domain">{{
+                excerpt.payload.domain
+              }}</span>
+              <span v-if="createdAtLabel" class="detail-time">{{ createdAtLabel }}</span>
+            </div>
+            <AppIconButton
+              type="button"
+              class="detail-delete"
+              tone="danger"
+              :title="deleting ? t('detail_deleting') : t('detail_delete')"
+              :aria-label="deleting ? t('detail_deleting') : t('detail_delete')"
+              :disabled="deleting"
+              @click="handleDelete"
             >
-              {{ excerptSource.sourceLabel }}
-            </span>
-            <span v-else-if="showManualSourceMeta" class="detail-source-manual">
-              {{ t('manual_excerpt_source_manual') }}
-            </span>
-            <span v-if="excerpt.payload.domain" class="detail-domain">{{
-              excerpt.payload.domain
-            }}</span>
-            <span v-if="createdAtLabel" class="detail-time">{{ createdAtLabel }}</span>
+              <AppIcon name="delete" size="18px" />
+            </AppIconButton>
           </div>
         </div>
 
@@ -873,14 +778,6 @@ onMounted(() => {
               {{ t('detail_excerpt_view_original') }}
             </button>
           </div>
-          <AppButton type="button" variant="outlined" @click="copySelectedTextOriginal">
-            {{ t('detail_copy_original') }}
-          </AppButton>
-        </div>
-        <div v-else class="detail-excerpt-toolbar detail-excerpt-toolbar--plain">
-          <AppButton type="button" variant="outlined" @click="copySelectedTextOriginal">
-            {{ t('detail_copy_original') }}
-          </AppButton>
         </div>
 
         <div class="detail-excerpt-body">
@@ -901,61 +798,32 @@ onMounted(() => {
           {{ excerpt.payload.contextAfter }}…
         </p>
 
-        <section class="detail-note" :aria-label="t('detail_note_label')">
-          <div class="detail-note-head">
-            <h2 class="detail-note-label">{{ t('detail_note_label') }}</h2>
-            <AppIconButton
-              v-if="!noteEditing"
-              type="button"
-              :title="noteText ? t('detail_note_edit_aria') : t('detail_note_add_aria')"
-              :aria-label="noteText ? t('detail_note_edit_aria') : t('detail_note_add_aria')"
-              @click="startNoteEdit($event)"
-            >
-              <AppIcon name="edit_note" size="20px" />
-            </AppIconButton>
-          </div>
+        <!-- 复制：正文下居左 icon（参考 GPT） -->
+        <div class="detail-excerpt-copy-row">
+          <AppIconButton
+            type="button"
+            class="detail-copy"
+            :title="t('detail_copy_original')"
+            :aria-label="t('detail_copy_original')"
+            @click="copySelectedTextOriginal"
+          >
+            <AppIcon name="content_copy" size="18px" />
+          </AppIconButton>
+        </div>
 
-          <template v-if="noteEditing">
-            <AppTextarea
-              :id="NOTE_TEXTAREA_ID"
-              v-model="noteDraft"
-              :maxlength="noteMaxLength"
-              :placeholder="t('selection_toolbar_note_placeholder')"
-              :disabled="noteSaving"
-              :aria-label="t('detail_note_label')"
-            />
-            <p v-if="noteError" class="detail-inline-error" role="alert">{{ noteError }}</p>
-            <AppButtonGroup class="detail-note-actions" justify="end">
-              <AppButton
-                type="button"
-                variant="outlined"
-                :disabled="noteSaving"
-                @click="cancelNoteEdit"
-              >
-                {{ t('common_cancel') }}
-              </AppButton>
-              <AppButton
-                type="button"
-                variant="filled"
-                :busy="noteSaving"
-                :busy-label="t('selection_toolbar_note_saving')"
-                @click="saveNote"
-              >
-                {{ t('selection_toolbar_note_save') }}
-              </AppButton>
-            </AppButtonGroup>
-          </template>
-          <p v-else-if="noteText" class="detail-note-body">{{ noteText }}</p>
-          <p v-else class="detail-note-empty">{{ t('detail_note_empty') }}</p>
-        </section>
+        <DetailNoteTimeline
+          :memory-item-id="excerpt.id"
+          :client-max="noteClientCap"
+          :context-title="excerpt.payload.pageTitle"
+          @changed="onNoteTimelineChanged"
+        />
 
         <p v-if="errorMessage" class="detail-inline-error" role="alert">{{ errorMessage }}</p>
 
-        <div class="detail-actions">
-          <!-- 主 CTA 槽位恒占位：无原文时不卸高度，避免与 pending 帧重排 -->
+        <!-- 无原文链不占底栏：避免附注下大片空白；有 CTA 时仅靠 article gap，与卡片 padding 同档 -->
+        <div v-if="showOpenSource" class="detail-actions">
           <div class="detail-actions-primary">
             <AppButton
-              v-if="showOpenSource"
               :href="excerpt.payload.sourceUrl"
               target="_blank"
               rel="noopener noreferrer"
@@ -966,17 +834,6 @@ onMounted(() => {
               {{ t('detail_open_source') }}
             </AppButton>
           </div>
-          <AppIconButton
-            type="button"
-            class="detail-delete"
-            tone="danger"
-            :title="deleting ? t('detail_deleting') : t('detail_delete')"
-            :aria-label="deleting ? t('detail_deleting') : t('detail_delete')"
-            :disabled="deleting"
-            @click="handleDelete"
-          >
-            <AppIcon name="delete" size="20px" />
-          </AppIconButton>
         </div>
       </article>
     </div>
@@ -1004,6 +861,8 @@ onMounted(() => {
 
   /* 与金库/设置同宽外层，顶栏 Logo/右上图标切页零横跳 */
   max-width: 960px;
+
+  /* 页面自然滚动：正文超出可滚到底；禁整页 overflow 隐藏或视口高锁死 */
   min-height: 100vh;
   margin: 0 auto;
   padding: var(--page-shell-padding-top) var(--page-shell-padding-x)
@@ -1137,10 +996,23 @@ onMounted(() => {
   min-height: calc(var(--text-caption) * var(--leading-snug));
 }
 
+/* 元信息左 + 删除右（与「文本摘录」同行居右） */
+.detail-meta-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  min-width: 0;
+  min-height: 40px;
+}
+
 .detail-meta {
   display: flex;
   flex-wrap: wrap;
+  flex: 1 1 auto;
+  align-items: center;
   gap: var(--space-xs) var(--space-sm);
+  min-width: 0;
   min-height: calc(var(--text-caption) * var(--leading-snug));
   font-size: var(--text-caption);
   color: var(--on-surface-muted);
@@ -1213,16 +1085,21 @@ onMounted(() => {
 .detail-excerpt-toolbar {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: center;
   gap: var(--space-sm);
-
-  /* 与 AppButton outlined（min-height 40px）同高，排版分段 ↔ 复制原文零错位 */
   min-height: 40px;
 }
 
-.detail-excerpt-toolbar--plain {
-  justify-content: flex-end;
+.detail-excerpt-copy-row {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  min-height: 40px;
+}
+
+.detail-copy {
+  flex-shrink: 0;
 }
 
 .detail-excerpt-mode {
@@ -1332,7 +1209,9 @@ onMounted(() => {
   align-items: center;
   gap: var(--space-sm);
   min-height: 2.5rem;
-  margin-top: var(--space-2xs);
+
+  /* 与卡片 gap 同档；禁再叠 margin 造成附注下空白偏大 */
+  margin-top: 0;
 }
 
 .detail-actions-primary {
@@ -1352,6 +1231,7 @@ onMounted(() => {
 }
 
 .detail-delete {
+  flex-shrink: 0;
 }
 
 .detail-bookmark-index-only {

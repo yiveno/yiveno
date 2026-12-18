@@ -9,6 +9,10 @@ import {
   stripPreferenceOperatorForDocumentPath
 } from '@/application/recall/behavior-preference-recall'
 import { resolvePortraitInspect } from '@/application/portrait/resolve-portrait-inspect'
+import {
+  attachAliveNoteBodiesToItems,
+  loadAliveNoteBodiesMaps
+} from '@/application/memory/attach-alive-note-bodies'
 import { memoryItemService } from '@/application/memory/memory-item-service'
 import { mergeNoteMatchesForRecall } from '@/application/recall/note-match-merge'
 import {
@@ -157,6 +161,7 @@ import {
   gateWorkerEmbedRequest,
   tripEmbedQuotaBreakerFromError
 } from '@/infrastructure/ai/embed-quota-circuit-breaker'
+import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
 import {
@@ -1879,7 +1884,15 @@ export class HybridRecallBackend implements RecallBackend {
     const candidateLoadMs = listedTimed.ms
     const queryVector = embedTimed.vector
     const queryEmbedMs = embedTimed.ms
-    const listedItems = listedResult.items
+    // 候选挂上全部存活时间轴正文（WeakMap 覆盖；不改 clues.note 投影、不双计）
+    let listedItems = listedResult.items
+    try {
+      const ownerIdForNotes = await getCurrentOwnerId()
+      const noteMaps = await loadAliveNoteBodiesMaps(ownerIdForNotes)
+      listedItems = attachAliveNoteBodiesToItems(listedItems, noteMaps)
+    } catch {
+      // fail-open：挂载失败仍走投影
+    }
 
     // Dreaming Phase 4：命题合并（仅非 Omnibox 入口）。
     // 合并点在 excludeDismissedMemoryItems 之前：命题合并进来的条目同样过 dismiss 过滤与 sourceScope 过滤。

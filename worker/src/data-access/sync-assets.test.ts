@@ -11,6 +11,7 @@ import {
   pullSyncAssets,
   upsertSyncAssets,
   type BookmarkNoteRow,
+  type NoteEntryRow,
   type UserPreferenceRow
 } from './sync-assets'
 import type { Env } from '../types/env'
@@ -52,11 +53,14 @@ function makeNote(index: number, overrides: Partial<BookmarkNoteRow> = {}): Book
 type MockState = {
   preferences: UserPreferenceRow[]
   notes: BookmarkNoteRow[]
+  entries: NoteEntryRow[]
   upsertPrefCalls: number
   upsertNoteCalls: number
+  upsertEntryCalls: number
   tableCalls: string[]
   failPrefCount?: boolean
   failNoteCount?: boolean
+  failEntryCount?: boolean
 }
 
 function createAssetMockClient(state: MockState) {
@@ -135,6 +139,16 @@ function createAssetMockClient(state: MockState) {
             }
             return Promise.resolve({ error: null })
           }
+          if (table === 'user_note_entries') {
+            state.upsertEntryCalls += 1
+            const list = (Array.isArray(rows) ? rows : [rows]) as NoteEntryRow[]
+            for (const row of list) {
+              const idx = state.entries.findIndex(r => r.id === row.id)
+              if (idx >= 0) state.entries[idx] = row
+              else state.entries.push(row)
+            }
+            return Promise.resolve({ error: null })
+          }
           return Promise.resolve({ error: { message: 'unexpected_table' } })
         },
         delete() {
@@ -209,6 +223,37 @@ function createAssetMockClient(state: MockState) {
             return
           }
 
+          if (table === 'user_note_entries') {
+            if (state.failEntryCount && head && wantCount) {
+              resolve({ data: null, count: null, error: { message: 'entry_count_fail' } })
+              return
+            }
+            let rows = state.entries.filter(r => !eqOwner || r.owner_id === eqOwner)
+            if (since) rows = rows.filter(r => r.updated_at > since!)
+            if (isNullDeleted) rows = rows.filter(r => r.deleted_at == null)
+            if (deleting) {
+              state.entries = state.entries.filter(r => r.owner_id !== eqOwner)
+              resolve({ data: null, count: null, error: null })
+              return
+            }
+            if (head && wantCount) {
+              resolve({ data: null, count: rows.length, error: null })
+              return
+            }
+            const sorted = [...rows].sort((a, b) => {
+              if (a.updated_at !== b.updated_at) {
+                return a.updated_at < b.updated_at ? 1 : -1
+              }
+              return a.id < b.id ? 1 : -1
+            })
+            resolve({
+              data: ranged ? sorted.slice(from, to + 1) : (sorted[0] ?? null),
+              count: null,
+              error: null
+            })
+            return
+          }
+
           resolve({ data: null, count: null, error: { message: `unknown_table:${table}` } })
         }
       }
@@ -239,8 +284,10 @@ describe('pullSyncAssets', () => {
     const state: MockState = {
       preferences: [tombstonePref],
       notes: [oldNote, tombstoneNote],
+      entries: [],
       upsertPrefCalls: 0,
       upsertNoteCalls: 0,
+      upsertEntryCalls: 0,
       tableCalls: []
     }
     spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(
@@ -265,8 +312,10 @@ describe('pullSyncAssets', () => {
     const state: MockState = {
       preferences: [],
       notes: [makeNote(1), makeNote(2), makeNote(3)],
+      entries: [],
       upsertPrefCalls: 0,
       upsertNoteCalls: 0,
+      upsertEntryCalls: 0,
       tableCalls: []
     }
     spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(
@@ -282,8 +331,10 @@ describe('upsertSyncAssets', () => {
     const state: MockState = {
       preferences: [],
       notes: [],
+      entries: [],
       upsertPrefCalls: 0,
       upsertNoteCalls: 0,
+      upsertEntryCalls: 0,
       tableCalls: []
     }
     spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(
@@ -310,7 +361,11 @@ describe('upsertSyncAssets', () => {
         }
       ]
     })
-    expect(written).toEqual({ writtenPreferences: 1, writtenBookmarkNotes: 1 })
+    expect(written).toEqual({
+      writtenPreferences: 1,
+      writtenBookmarkNotes: 1,
+      writtenNoteEntries: 0
+    })
     expect(state.upsertPrefCalls).toBe(1)
     expect(state.upsertNoteCalls).toBe(1)
   })
@@ -321,8 +376,10 @@ describe('getSyncAssetStatus', () => {
     const state: MockState = {
       preferences: [],
       notes: [],
+      entries: [],
       upsertPrefCalls: 0,
       upsertNoteCalls: 0,
+      upsertEntryCalls: 0,
       tableCalls: []
     }
     spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(
@@ -332,6 +389,7 @@ describe('getSyncAssetStatus', () => {
     expect(status).toEqual({
       preferenceCount: 0,
       bookmarkNoteCount: 0,
+      noteEntryCount: 0,
       latestAssetUpdatedAt: null
     })
   })
@@ -340,8 +398,10 @@ describe('getSyncAssetStatus', () => {
     const state: MockState = {
       preferences: [],
       notes: [],
+      entries: [],
       upsertPrefCalls: 0,
       upsertNoteCalls: 0,
+      upsertEntryCalls: 0,
       tableCalls: [],
       failPrefCount: true
     }
@@ -358,8 +418,10 @@ describe('getSyncAssetStatus', () => {
     const state: MockState = {
       preferences: [makePref({ updated_at: prefAt })],
       notes: [makeNote(1, { updated_at: noteAtRaw })],
+      entries: [],
       upsertPrefCalls: 0,
       upsertNoteCalls: 0,
+      upsertEntryCalls: 0,
       tableCalls: []
     }
     spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(
@@ -376,15 +438,21 @@ describe('deleteAllSyncAssetsForOwner', () => {
     const state: MockState = {
       preferences: [makePref(), makePref({ owner_id: OTHER })],
       notes: [makeNote(1), makeNote(2), makeNote(3, { owner_id: OTHER })],
+      entries: [],
       upsertPrefCalls: 0,
       upsertNoteCalls: 0,
+      upsertEntryCalls: 0,
       tableCalls: []
     }
     spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(
       createAssetMockClient(state) as never
     )
     const result = await deleteAllSyncAssetsForOwner(env, OWNER)
-    expect(result).toEqual({ deletedPreferences: 1, deletedBookmarkNotes: 2 })
+    expect(result).toEqual({
+      deletedPreferences: 1,
+      deletedBookmarkNotes: 2,
+      deletedNoteEntries: 0
+    })
     expect(state.preferences.every(r => r.owner_id !== OWNER)).toBe(true)
     expect(state.notes.every(r => r.owner_id !== OWNER)).toBe(true)
   })

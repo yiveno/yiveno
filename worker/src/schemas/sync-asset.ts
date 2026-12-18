@@ -63,3 +63,74 @@ export const BookmarkNoteAssetSchema = z
   )
 
 export type BookmarkNoteAsset = z.infer<typeof BookmarkNoteAssetSchema>
+
+/** 附注时间轴节点服务端上限（数值与 BOOKMARK_NOTE_ASSET_NOTE_MAX 对齐；存量原样上云）。 */
+export const NOTE_ENTRY_ASSET_BODY_MAX = 20000 as const
+
+/** 附注时间轴节点 asset 行（按节点 id；墓碑 body 可空）。 */
+export const NoteEntryAssetSchema = z
+  .object({
+    id: z.string().min(1).max(512),
+    ownerId: z.uuid(),
+    anchorKind: z.enum(['memory_item', 'bookmark_url']),
+    memoryItemId: z.uuid().nullable(),
+    urlKey: z.string().min(1).max(BOOKMARK_NOTE_URL_MAX).nullable(),
+    url: z.string().min(1).max(BOOKMARK_NOTE_URL_MAX).nullable(),
+    /** 存活行须非空；墓碑可空 */
+    body: z.string().max(NOTE_ENTRY_ASSET_BODY_MAX).nullable(),
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
+    deletedAt: z.iso.datetime().nullable().optional(),
+    origin: z.string().min(1).max(64)
+  })
+  .superRefine((row, ctx) => {
+    if (row.anchorKind === 'memory_item') {
+      if (row.memoryItemId == null) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'note_entry_memory_item_id_required',
+          path: ['memoryItemId']
+        })
+      }
+      if (row.urlKey != null || row.url != null) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'note_entry_memory_item_must_not_have_url',
+          path: ['urlKey']
+        })
+      }
+    } else {
+      if (row.urlKey == null || row.url == null) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'note_entry_bookmark_url_required',
+          path: ['urlKey']
+        })
+      }
+      if (row.memoryItemId != null) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'note_entry_bookmark_must_not_have_memory_item_id',
+          path: ['memoryItemId']
+        })
+      }
+    }
+    const tombstone = row.deletedAt != null
+    if (tombstone) {
+      if (row.body !== null) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'note_entry_tombstone_body_must_be_null',
+          path: ['body']
+        })
+      }
+    } else if (row.body === null || row.body.length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'note_entry_alive_body_required',
+        path: ['body']
+      })
+    }
+  })
+
+export type NoteEntryAsset = z.infer<typeof NoteEntryAssetSchema>

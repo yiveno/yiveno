@@ -183,7 +183,7 @@ describe('memory media · v15', () => {
   })
 
   it('v14→v15：旧数据完好、三表与索引存在、重复升级幂等', async () => {
-    expect(MEMORY_DATABASE_VERSION).toBe(16)
+    expect(MEMORY_DATABASE_VERSION).toBe(17)
     const v14 = await openMemoryDbAtVersion(14)
     expect(v14.objectStoreNames.contains(MEMORY_MEDIA_BLOB_STORE)).toBe(false)
     expect(v14.objectStoreNames.contains(MEMORY_ITEM_STORE)).toBe(true)

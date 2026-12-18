@@ -7,6 +7,7 @@
  * **禁止** import Recall 侧模块（keyword-filter / weights / orchestrate / parse / recall-result）。
  */
 import { replaceMarkdownImagesWithAlt } from '@/core/excerpt-format/extract-markdown-images'
+import { getAliveNoteBodiesOverride } from '@/core/memory/alive-note-bodies-override'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { resolveMemoryItemSavedAtMs } from '@/core/memory/memory-item-saved-at'
 
@@ -97,7 +98,15 @@ export function collectKeywordSearchableFields(item: MemoryItem): KeywordConform
   }
 
   const { clues } = item
-  push('note', clues.note)
+  // Vault 搜索：有时间轴覆盖时用节点正文（与 Filter 同口径、不双计）
+  const override = getAliveNoteBodiesOverride(item)
+  if (override != null) {
+    for (const entry of override) {
+      push('note', entry.body)
+    }
+  } else {
+    push('note', clues.note)
+  }
 
   if (item.type === 'bookmark') {
     push('title', clues.title)

@@ -22,6 +22,7 @@ import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-fac
 import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
 import { regionPreviewRepository } from '@/infrastructure/indexeddb/region-preview-repository'
 import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
+import { noteEntryRepository } from '@/infrastructure/indexeddb/note-entry-repository'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { listPortraitSuppressionOwnerIds } from '@/infrastructure/storage/portrait-suppression-storage'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
@@ -55,6 +56,7 @@ export async function listAllOwnerKeyedOwnerIds(): Promise<string[]> {
     memorySummaries,
     prefOwners,
     bookmarkNoteOwners,
+    noteEntryOwners,
     factOwners,
     mediaOwners,
     noteOwners,
@@ -74,6 +76,7 @@ export async function listAllOwnerKeyedOwnerIds(): Promise<string[]> {
     memoryItemRepository.listOwnerBucketSummaries(),
     userPreferencesRepository.listDistinctOwnerIds(),
     bookmarkNoteAnnotationRepository.listDistinctOwnerIds(),
+    noteEntryRepository.listDistinctOwnerIds(),
     portraitFactsRepository.listDistinctOwnerIds(),
     memoryMediaRepository.listDistinctOwnerIds(),
     memoryNotesRepository.listDistinctOwnerIds(),
@@ -97,6 +100,7 @@ export async function listAllOwnerKeyedOwnerIds(): Promise<string[]> {
   for (const list of [
     prefOwners,
     bookmarkNoteOwners,
+    noteEntryOwners,
     factOwners,
     mediaOwners,
     noteOwners,

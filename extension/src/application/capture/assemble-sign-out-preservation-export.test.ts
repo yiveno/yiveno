@@ -15,7 +15,9 @@ const {
   listFactsMock,
   listTombstonesMock,
   listRefsByItemMock,
-  getBlobMock
+  getBlobMock,
+  ensureNoteEntriesBackfillMock,
+  listNoteEntriesMock
 } = vi.hoisted(() => ({
   getAccountBindingMock: vi.fn(),
   getOrCreateLocalProfileMock: vi.fn(),
@@ -28,7 +30,14 @@ const {
   listFactsMock: vi.fn(),
   listTombstonesMock: vi.fn(),
   listRefsByItemMock: vi.fn(),
-  getBlobMock: vi.fn()
+  getBlobMock: vi.fn(),
+  ensureNoteEntriesBackfillMock: vi.fn(async (_ownerIds: readonly string[]) => ({
+    written: 0,
+    skipped: 0
+  })),
+  listNoteEntriesMock: vi.fn(
+    async (_ownerId: string, _opts?: { includeDeleted?: boolean }): Promise<unknown[]> => []
+  )
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -76,6 +85,19 @@ vi.mock('@/application/memory/ensure-bookmark-note-annotation-backfill', () => (
     ownerIds: readonly string[]
   ): Promise<{ written: number; skipped: number }> =>
     ensureBookmarkNoteAnnotationBackfillMock(ownerIds)
+}))
+
+vi.mock('@/application/memory/note-timeline-service', () => ({
+  ensureNoteEntriesBackfill: (
+    ownerIds: readonly string[]
+  ): Promise<{ written: number; skipped: number }> => ensureNoteEntriesBackfillMock(ownerIds)
+}))
+
+vi.mock('@/infrastructure/indexeddb/note-entry-repository', () => ({
+  noteEntryRepository: {
+    listByOwner: (ownerId: string, opts?: { includeDeleted?: boolean }): Promise<unknown[]> =>
+      listNoteEntriesMock(ownerId, opts)
+  }
 }))
 
 vi.mock('@/infrastructure/indexeddb/portrait-facts-repository', () => ({
@@ -184,6 +206,7 @@ describe('assembleSignOutPreservationZip', () => {
     getMetaMock.mockResolvedValue(null)
     listPrefsMock.mockResolvedValue([{ id: 'pref-1' }])
     listBookmarkNotesMock.mockResolvedValue([])
+    listNoteEntriesMock.mockResolvedValue([])
     listFactsMock.mockResolvedValue([])
     listTombstonesMock.mockResolvedValue([])
   })
@@ -197,6 +220,26 @@ describe('assembleSignOutPreservationZip', () => {
       if (ownerId === accountId) return [accountExcerpt, noteBookmark]
       if (ownerId === localProfileId) return [localExcerpt]
       return []
+    })
+
+    // manifest.bookmarkNoteCount 按存活 bookmark_url 时间轴节点计（非 annotation 行）
+    listNoteEntriesMock.mockImplementation(async (ownerId: string) => {
+      if (ownerId !== accountId) return []
+      return [
+        {
+          id: 'nlb_test_bookmark_note',
+          ownerId: accountId,
+          anchorKind: 'bookmark_url' as const,
+          memoryItemId: null,
+          urlKey: 'https://example.com/b',
+          url: 'https://example.com/b',
+          body: 'my note',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-02T00:00:00.000Z',
+          deletedAt: null,
+          origin: 'user_detail' as const
+        }
+      ]
     })
 
     listRefsByItemMock.mockImplementation(async (ownerId: string, itemId: string) => {

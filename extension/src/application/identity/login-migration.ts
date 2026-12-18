@@ -10,6 +10,7 @@ import { remapOwnerBucket } from '@/application/identity/owner-bucket-migration-
 import { summarizeOrphanOwnerBuckets } from '@/application/identity/orphan-owner-buckets'
 import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-data'
 import { ensureBookmarkNoteAnnotationBackfill } from '@/application/memory/ensure-bookmark-note-annotation-backfill'
+import { ensureNoteEntriesBackfill } from '@/application/memory/note-timeline-service'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import { DREAMING_SCHEMA_VERSION } from '@/core/dreaming/dreaming-constants'
 import type { MemoryItem } from '@/core/memory/memory-item'
@@ -38,8 +39,10 @@ import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-prefe
 import type { PortraitFactRecord } from '@/core/portrait/portrait-facts'
 import type { BookmarkNoteAnnotation } from '@/core/memory/bookmark-note-annotation'
 import { isBookmarkNoteTombstone } from '@/core/memory/bookmark-note-annotation'
+import type { NoteEntry } from '@/core/memory/note-entry'
 import type { UserPreferenceRecord } from '@/core/preferences/user-preference'
 import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
+import { noteEntryRepository } from '@/infrastructure/indexeddb/note-entry-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
@@ -82,6 +85,10 @@ async function ownerHasPersonalizationAssets(ownerId: string): Promise<boolean> 
     includeDeleted: true
   })
   if (noteRows.length > 0) {
+    return true
+  }
+  const timelineRows = await noteEntryRepository.listByOwner(ownerId, { includeDeleted: true })
+  if (timelineRows.length > 0) {
     return true
   }
   const facts = await portraitFactsRepository.listByOwner(ownerId)
@@ -137,12 +144,13 @@ async function collectResidualSources(accountId: string): Promise<{
   }
 
   // 仅有偏好/附注/画像、不在 memory 桶摘要里的残留 owner
-  const [prefOwners, factOwners, noteOwners] = await Promise.all([
+  const [prefOwners, factOwners, noteOwners, noteEntryOwners] = await Promise.all([
     userPreferencesRepository.listDistinctOwnerIds(),
     portraitFactsRepository.listDistinctOwnerIds(),
-    bookmarkNoteAnnotationRepository.listDistinctOwnerIds()
+    bookmarkNoteAnnotationRepository.listDistinctOwnerIds(),
+    noteEntryRepository.listDistinctOwnerIds()
   ])
-  for (const ownerId of [...prefOwners, ...factOwners, ...noteOwners]) {
+  for (const ownerId of [...prefOwners, ...factOwners, ...noteOwners, ...noteEntryOwners]) {
     if (ownerId === accountId || seen.has(ownerId)) {
       continue
     }
@@ -265,6 +273,8 @@ export type LoginMigrationExportPayload = {
   preferences: UserPreferenceRecord[]
   /** v2：书签附注 annotation（各源桶合并；仅存活）。 */
   bookmarkNoteAnnotations: BookmarkNoteAnnotation[]
+  /** v2：附注时间轴节点（各源桶合并；含墓碑语义）。 */
+  noteEntries: NoteEntry[]
   /** v2：画像事实（各源桶合并；过滤纯 invalid 且未进画像）。 */
   portraitFacts: PortraitFactRecord[]
   /** v2：画像墓碑（各源桶合并）。 */
@@ -345,13 +355,15 @@ export async function exportLoginMigrationBackup(
   const startedAt = flowStart('Identity', '登录残留 Export', { accountId })
   try {
     const { sourceOwnerIds } = await collectResidualSources(accountId)
-    // 读桶前先回填源桶标注层，避免登录残留 Export 漏附注
+    // 读桶前先回填源桶标注层与时间轴，避免登录残留 Export 漏附注
     await ensureBookmarkNoteAnnotationBackfill(sourceOwnerIds)
+    await ensureNoteEntriesBackfill(sourceOwnerIds)
     const items: MemoryItem[] = []
     const memoryNotes: MemoryNoteRecord[] = []
     const metas: MemoryNotesMeta[] = []
     const preferences: UserPreferenceRecord[] = []
     const bookmarkNoteAnnotations: BookmarkNoteAnnotation[] = []
+    const noteEntries: NoteEntry[] = []
     const portraitFacts: PortraitFactRecord[] = []
     const portraitTombstones: PortraitTombstoneRecord[] = []
 
@@ -381,6 +393,9 @@ export async function exportLoginMigrationBackup(
           await bookmarkNoteAnnotationRepository.listByOwner(ownerId, { includeDeleted: true })
         ).filter(row => !isBookmarkNoteTombstone(row))
       )
+      noteEntries.push(
+        ...(await noteEntryRepository.listByOwner(ownerId, { includeDeleted: true }))
+      )
       const facts = await portraitFactsRepository.listByOwner(ownerId)
       portraitFacts.push(...facts.filter(f => f.inPortrait || f.state !== 'invalid'))
       portraitTombstones.push(...(await portraitTombstonesRepository.listByOwner(ownerId)))
@@ -401,6 +416,7 @@ export async function exportLoginMigrationBackup(
       sourceOwnerIds,
       preferences,
       bookmarkNoteAnnotations,
+      noteEntries,
       portraitFacts,
       portraitTombstones
     }
@@ -412,6 +428,7 @@ export async function exportLoginMigrationBackup(
       sourceOwnerCount: payload.sourceOwnerIds.length,
       preferenceCount: preferences.length,
       bookmarkNoteAnnotationCount: bookmarkNoteAnnotations.length,
+      noteEntryCount: noteEntries.length,
       portraitFactCount: portraitFacts.length,
       portraitTombstoneCount: portraitTombstones.length
     })

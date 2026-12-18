@@ -7,6 +7,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   BOOKMARK_NOTE_ASSET_NOTE_MAX,
   BookmarkNoteAssetSchema,
+  NoteEntryAssetSchema,
   USER_PREFERENCE_ASSET_TEXT_MAX,
   UserPreferenceAssetSchema
 } from './sync-asset'
@@ -102,5 +103,46 @@ describe('BookmarkNoteAssetSchema', () => {
       updatedAt: NOW
     })
     expect(parsed.success).toBe(false)
+  })
+})
+
+describe('NoteEntryAssetSchema', () => {
+  const ITEM = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+
+  test('接受定长哈希前缀 id（摘录 / 书签 / 合成三类）', () => {
+    const ids = [`nle_${'a'.repeat(64)}`, `nlb_${'b'.repeat(64)}`, `nls_${'c'.repeat(64)}`]
+    for (const id of ids) {
+      const parsed = NoteEntryAssetSchema.safeParse({
+        id,
+        ownerId: OWNER,
+        anchorKind: 'memory_item',
+        memoryItemId: ITEM,
+        urlKey: null,
+        url: null,
+        body: 'ok',
+        createdAt: NOW,
+        updatedAt: NOW,
+        deletedAt: null,
+        origin: 'legacy_excerpt_migration'
+      })
+      expect(parsed.success).toBe(true)
+    }
+  })
+
+  test('拒绝超 512 的 id', () => {
+    expect(
+      NoteEntryAssetSchema.safeParse({
+        id: 'x'.repeat(513),
+        ownerId: OWNER,
+        anchorKind: 'memory_item',
+        memoryItemId: ITEM,
+        urlKey: null,
+        url: null,
+        body: 'ok',
+        createdAt: NOW,
+        updatedAt: NOW,
+        origin: 'user_detail'
+      }).success
+    ).toBe(false)
   })
 })

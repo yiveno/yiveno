@@ -39,6 +39,7 @@
 | [ADR-031](./ADR-031-chrome-bookmark-sync-single-switch.md)        | 书签单一同步开关（取代 Import ≠ Sync）                                | 已接受   |
 | [ADR-032](./ADR-032-source-connection-naming-and-ownership.md)    | 来源命名消歧与连接所有权契约（跟随 vs 云同步 · M/V/S/D）              | 已接受   |
 | [ADR-033](./ADR-033-cloud-sync-asset-channel.md)                  | 云同步 asset 通道（亲写偏好 + 书签附注层；独立端点/表/水位）          | 已接受   |
+| [ADR-034](./ADR-034-note-timeline.md)                             | 附注时间轴（NoteEntry 真相源；clues.note / annotation = 投影）        | 已接受   |
 
 **新增 ADR：** 先写本文目录 + 文件，再在产品文档 / `CURRENT.md` 引用。
 

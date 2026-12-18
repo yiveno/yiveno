@@ -87,7 +87,7 @@ describe('memory-sync-api-client assets', () => {
     const data = await pullRemoteSyncAssets('ydt_test', {
       since: '2026-12-01T00:00:00.000Z'
     })
-    expect(data).toEqual({ preference: null, bookmarkNotes: [] })
+    expect(data).toEqual({ preference: null, bookmarkNotes: [], noteEntries: [] })
     expect(fetchMock).toHaveBeenCalledOnce()
   })
 

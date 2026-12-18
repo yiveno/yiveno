@@ -125,7 +125,8 @@ describe('POST /api/memory/sync/assets/push', () => {
     const { env, token } = await seedAuthed(false)
     const upsertSpy = spyOn(syncAssets, 'upsertSyncAssets').mockResolvedValue({
       writtenPreferences: 0,
-      writtenBookmarkNotes: 0
+      writtenBookmarkNotes: 0,
+      writtenNoteEntries: 0
     })
     const app = createApp()
     const res = await app.request(
@@ -146,7 +147,8 @@ describe('POST /api/memory/sync/assets/push', () => {
     const { env, token } = await seedAuthed(true)
     const upsertSpy = spyOn(syncAssets, 'upsertSyncAssets').mockResolvedValue({
       writtenPreferences: 1,
-      writtenBookmarkNotes: 0
+      writtenBookmarkNotes: 0,
+      writtenNoteEntries: 0
     })
     const app = createApp()
     const res = await app.request(
@@ -169,7 +171,8 @@ describe('POST /api/memory/sync/assets/push', () => {
     const { env, token } = await seedAuthed(true)
     const upsertSpy = spyOn(syncAssets, 'upsertSyncAssets').mockResolvedValue({
       writtenPreferences: 1,
-      writtenBookmarkNotes: 1
+      writtenBookmarkNotes: 1,
+      writtenNoteEntries: 0
     })
     const app = createApp()
     const res = await app.request(
@@ -202,7 +205,8 @@ describe('POST /api/memory/sync/assets/push', () => {
     const { env, token } = await seedAuthed(true)
     const upsertSpy = spyOn(syncAssets, 'upsertSyncAssets').mockResolvedValue({
       writtenPreferences: 0,
-      writtenBookmarkNotes: 0
+      writtenBookmarkNotes: 0,
+      writtenNoteEntries: 0
     })
     const app = createApp()
     const res = await app.request(
@@ -223,7 +227,8 @@ describe('POST /api/memory/sync/assets/push', () => {
     const { env, token } = await seedAuthed(true)
     const upsertSpy = spyOn(syncAssets, 'upsertSyncAssets').mockResolvedValue({
       writtenPreferences: 0,
-      writtenBookmarkNotes: 0
+      writtenBookmarkNotes: 0,
+      writtenNoteEntries: 0
     })
     const notes = Array.from({ length: 2001 }, (_, i) => ({
       ownerId: USER_ID,
@@ -252,7 +257,8 @@ describe('POST /api/memory/sync/assets/push', () => {
     const { env, token } = await seedAuthed(true)
     const upsertSpy = spyOn(syncAssets, 'upsertSyncAssets').mockResolvedValue({
       writtenPreferences: 0,
-      writtenBookmarkNotes: 0
+      writtenBookmarkNotes: 0,
+      writtenNoteEntries: 0
     })
     const app = createApp()
     const prefRes = await app.request(
@@ -303,12 +309,14 @@ describe('POST /api/memory/sync/assets/push', () => {
       storedNotes = (input.bookmarkNotes ?? []) as Array<typeof tombstoneNote>
       return {
         writtenPreferences: input.preference ? 1 : 0,
-        writtenBookmarkNotes: storedNotes.length
+        writtenBookmarkNotes: storedNotes.length,
+        writtenNoteEntries: 0
       }
     })
     spyOn(syncAssets, 'pullSyncAssets').mockImplementation(async () => ({
       preference: storedPref,
-      bookmarkNotes: storedNotes
+      bookmarkNotes: storedNotes,
+      noteEntries: []
     }))
 
     const app = createApp()
@@ -330,7 +338,8 @@ describe('POST /api/memory/sync/assets/push', () => {
     }
     expect(pushBody.data.written).toEqual({
       writtenPreferences: 1,
-      writtenBookmarkNotes: 1
+      writtenBookmarkNotes: 1,
+      writtenNoteEntries: 0
     })
 
     const pullRes = await app.request(
@@ -362,7 +371,8 @@ describe('POST /api/memory/sync/assets/pull', () => {
     const { env, token } = await seedAuthed(false)
     const pullSpy = spyOn(syncAssets, 'pullSyncAssets').mockResolvedValue({
       preference: null,
-      bookmarkNotes: []
+      bookmarkNotes: [],
+      noteEntries: []
     })
     const app = createApp()
     const res = await app.request(

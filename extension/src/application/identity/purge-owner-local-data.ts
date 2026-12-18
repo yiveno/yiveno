@@ -24,6 +24,7 @@ import { pagePreviewRepository } from '@/infrastructure/indexeddb/page-preview-r
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
 import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
 import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
+import { noteEntryRepository } from '@/infrastructure/indexeddb/note-entry-repository'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { regionPreviewRepository } from '@/infrastructure/indexeddb/region-preview-repository'
 import { clearPortraitSuppressionsForOwner } from '@/infrastructure/storage/portrait-suppression-storage'
@@ -79,6 +80,7 @@ export async function purgeOwnerLocalData(
     await portraitTombstonesRepository.clearByOwner(ownerId)
     await userPreferencesRepository.clearByOwner(ownerId)
     await bookmarkNoteAnnotationRepository.clearByOwner(ownerId)
+    await noteEntryRepository.clearByOwner(ownerId)
     await clearPortraitSuppressionsForOwner(ownerId)
     await initializeMemoryDatabase()
     await indexedDBManager.withTransaction(

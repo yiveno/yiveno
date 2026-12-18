@@ -25,8 +25,10 @@ import {
 } from '../schemas/memory-item'
 import {
   BookmarkNoteAssetSchema,
+  NoteEntryAssetSchema,
   UserPreferenceAssetSchema,
   type BookmarkNoteAsset,
+  type NoteEntryAsset,
   type UserPreferenceAsset
 } from '../schemas/sync-asset'
 import { denyUnlessActivePro } from '../services/memory/require-pro-for-sync'
@@ -73,7 +75,8 @@ const ReplaceBodySchema = z.object({
 
 const AssetsPushBodySchema = z.object({
   preference: UserPreferenceAssetSchema.optional(),
-  bookmarkNotes: z.array(BookmarkNoteAssetSchema).max(MEMORY_SYNC_BATCH_MAX).optional()
+  bookmarkNotes: z.array(BookmarkNoteAssetSchema).max(MEMORY_SYNC_BATCH_MAX).optional(),
+  noteEntries: z.array(NoteEntryAssetSchema).max(MEMORY_SYNC_BATCH_MAX).optional()
 })
 
 /** 拒绝非本人 ownerId 的条目。 */
@@ -90,11 +93,15 @@ function assertOwnerItems(userId: string, items: MemoryItem[]): MemoryItem[] | n
 function assertOwnerAssets(
   userId: string,
   preference: UserPreferenceAsset | undefined,
-  notes: BookmarkNoteAsset[]
+  notes: BookmarkNoteAsset[],
+  noteEntries: NoteEntryAsset[]
 ): boolean {
   if (preference && preference.ownerId !== userId) return false
   for (const note of notes) {
     if (note.ownerId !== userId) return false
+  }
+  for (const entry of noteEntries) {
+    if (entry.ownerId !== userId) return false
   }
   return true
 }
@@ -339,6 +346,7 @@ memorySyncRouter.post('/assets/pull', async c => {
       userId,
       hasPreference: data.preference != null,
       bookmarkNoteCount: data.bookmarkNotes.length,
+      noteEntryCount: data.noteEntries.length,
       since: parsed.data.since ?? null
     })
     return c.json({ success: true, data })
@@ -360,7 +368,7 @@ memorySyncRouter.post('/assets/pull', async c => {
 
 /**
  * POST /api/memory/sync/assets/push
- * 盲 upsert；preference 与 bookmarkNotes 至少其一非空。
+ * 盲 upsert；preference / bookmarkNotes / noteEntries 至少其一非空。
  */
 memorySyncRouter.post('/assets/push', async c => {
   const denied = await requireProForSync(c)
@@ -381,24 +389,27 @@ memorySyncRouter.post('/assets/push', async c => {
 
   const preference = parsed.data.preference
   const bookmarkNotes = parsed.data.bookmarkNotes ?? []
+  const noteEntries = parsed.data.noteEntries ?? []
   const hasPreference = preference != null
-  if (!hasPreference && bookmarkNotes.length === 0) {
+  if (!hasPreference && bookmarkNotes.length === 0 && noteEntries.length === 0) {
     return c.json({ error: 'invalid_payload' }, 400)
   }
 
-  if (!assertOwnerAssets(userId, preference, bookmarkNotes)) {
+  if (!assertOwnerAssets(userId, preference, bookmarkNotes, noteEntries)) {
     return c.json({ error: 'owner_mismatch' }, 403)
   }
 
   try {
     const written = await upsertSyncAssets(c.env, {
       ...(preference ? { preference } : {}),
-      ...(bookmarkNotes.length > 0 ? { bookmarkNotes } : {})
+      ...(bookmarkNotes.length > 0 ? { bookmarkNotes } : {}),
+      ...(noteEntries.length > 0 ? { noteEntries } : {})
     })
     info('[MemorySync] assets push', {
       userId,
       writtenPreferences: written.writtenPreferences,
-      writtenBookmarkNotes: written.writtenBookmarkNotes
+      writtenBookmarkNotes: written.writtenBookmarkNotes,
+      writtenNoteEntries: written.writtenNoteEntries
     })
     return c.json({ success: true, data: { written } })
   } catch (err) {

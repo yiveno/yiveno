@@ -12,6 +12,7 @@ import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-da
 import { purgeDeviceLocalVault } from '@/application/identity/purge-device-local-vault'
 import {
   countPendingBookmarkNotes,
+  countPendingNoteEntries,
   countPendingPreference
 } from '@/application/sync/count-asset-pending'
 import {
@@ -84,6 +85,7 @@ import { hasAckedCurrentPrivacyNotice } from '@/core/identity/privacy-prefs'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
 import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
+import { noteEntryRepository } from '@/infrastructure/indexeddb/note-entry-repository'
 import {
   UserPreferenceLimitError,
   userPreferencesRepository
@@ -1034,6 +1036,8 @@ export async function handleGetSyncStatus(options?: {
       accountPrefForSync,
       accountNotesAll,
       localProfileNotesRows,
+      accountNoteEntriesAll,
+      localProfileNoteEntriesRows,
       ownerItemsForMediaAndNotes
     ] = await Promise.all([
       summarizeOrphanOwnerBuckets(),
@@ -1052,6 +1056,12 @@ export async function handleGetSyncStatus(options?: {
         ? bookmarkNoteAnnotationRepository.listByOwner(profile.localProfileId, {
             includeDeleted: true
           })
+        : Promise.resolve([]),
+      binding
+        ? noteEntryRepository.listByOwner(binding.accountId, { includeDeleted: true })
+        : Promise.resolve([]),
+      needLocalProfileAssetCounts
+        ? noteEntryRepository.listByOwner(profile.localProfileId, { includeDeleted: true })
         : Promise.resolve([]),
       // 只读：两桶条目一次扫描 → ready 图 + 未回填附注合成
       Promise.all(
@@ -1112,18 +1122,29 @@ export async function handleGetSyncStatus(options?: {
         })
       : 0
     // 合成行必未上云：勿并入 countPending（updatedAt=书签时可能 ≤ 水位漏报）
+    // 过渡期：时间轴 pending 并入 pendingBookmarkNoteCount（同 asset 通道，不另开字段）
     const pendingBookmarkNoteCount = binding
       ? countPendingBookmarkNotes({
           rows: accountNotesAll,
           assetLastPushedAt
-        }) + accountSynthNotes.length
+        }) +
+        countPendingNoteEntries({
+          rows: accountNoteEntriesAll,
+          assetLastPushedAt
+        }) +
+        accountSynthNotes.length
       : 0
 
     // localProfile 残留恒 localOnly；同 owner 时并入账号 pending、此处为 0
     // 未登录：偏好/附注挂 localProfile → 全部 localOnly（无账号 pending 通道）
     const localProfilePreferenceCount = needLocalProfileAssetCounts ? localProfilePrefAlive : 0
     const localProfileBookmarkNoteCount = needLocalProfileAssetCounts
-      ? localProfileNotesAlive + localProfileSynthNotes.length
+      ? localProfileNotesAlive +
+        countPendingNoteEntries({
+          rows: localProfileNoteEntriesRows,
+          assetLastPushedAt: null
+        }) +
+        localProfileSynthNotes.length
       : 0
 
     // 清设备：活跃条目为 0 时，偏好 / 附注 / 孤儿桶残留仍可清（不改退出计数构成）
@@ -1137,7 +1158,9 @@ export async function handleGetSyncStatus(options?: {
       orphanSummary.orphanBucketCount > 0 ||
       hasKeptOwnerPreferences ||
       accountNotesAll.length > 0 ||
-      localProfileNotesRows.length > 0
+      localProfileNotesRows.length > 0 ||
+      accountNoteEntriesAll.length > 0 ||
+      localProfileNoteEntriesRows.length > 0
 
     const localFields = {
       syncEnabled: syncPrefs.enabled,

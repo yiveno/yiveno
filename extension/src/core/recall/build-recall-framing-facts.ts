@@ -4,6 +4,7 @@
 import { COMPOSER_PLACEHOLDER_NARROW_MIN_RANKED } from '@/core/recall/compute-composer-placeholder'
 import { filterContentTermsAppearingOnMatches } from '@/core/recall/content-term-corroboration'
 import { pickPrimaryMatchedField } from '@/core/recall/explain-recall-match'
+import { getAliveNoteBodiesOverride } from '@/core/memory/alive-note-bodies-override'
 import { extractDomainFromUrl } from '@/core/memory/payload'
 import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
 import type {
@@ -138,7 +139,12 @@ function buildBuckets(pool: RecallMatch[]): RecallFramingBucket[] {
     } else {
       bookmarkCount += 1
     }
-    if (match.item.clues.note?.trim()) {
+    // 有时间轴覆盖时按任一存活节点计；否则读 clues.note 投影（不双计）
+    const noteOverride = getAliveNoteBodiesOverride(match.item)
+    if (
+      (noteOverride != null && noteOverride.some(entry => entry.body.trim().length > 0)) ||
+      (noteOverride == null && match.item.clues.note?.trim())
+    ) {
       withNoteCount += 1
     }
     const primary = pickPrimaryMatchedField(match.matchedFields)

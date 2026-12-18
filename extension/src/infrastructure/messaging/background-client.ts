@@ -70,7 +70,6 @@ import type {
   GetPagePreviewMessage,
   GetRegionPreviewMessage,
   DeleteMemoryItemMessage,
-  UpdateMemoryNoteMessage,
   RecordMemoryOpenMessage,
   RecordRecallDismissMessage,
   RecordRecallSettleMessage,
@@ -427,16 +426,48 @@ export async function deleteMemoryItem(
   return sendBackgroundMessage<MemoryBackgroundResponse>(message)
 }
 
-/** 更新 MemoryItem 附注（`clues.note`；书签/摘录）。 */
-export async function updateMemoryNote(
-  payload: UpdateMemoryNoteMessage['payload']
+/** 列出条目附注时间轴存活节点。 */
+export async function listNoteEntries(
+  payload: import('@/core/messaging/memory-messages').ListNoteEntriesMessage['payload']
 ): Promise<MemoryBackgroundResponse> {
-  const message: UpdateMemoryNoteMessage = {
+  return sendBackgroundMessage<MemoryBackgroundResponse>({
     scope: 'background',
-    type: 'UPDATE_MEMORY_NOTE',
+    type: 'LIST_NOTE_ENTRIES',
     payload
-  }
-  return sendBackgroundMessage<MemoryBackgroundResponse>(message)
+  })
+}
+
+/** 追加附注时间轴节点。 */
+export async function addNoteEntry(
+  payload: import('@/core/messaging/memory-messages').AddNoteEntryMessage['payload']
+): Promise<MemoryBackgroundResponse> {
+  return sendBackgroundMessage<MemoryBackgroundResponse>({
+    scope: 'background',
+    type: 'ADD_NOTE_ENTRY',
+    payload
+  })
+}
+
+/** 编辑附注时间轴节点正文。 */
+export async function updateNoteEntry(
+  payload: import('@/core/messaging/memory-messages').UpdateNoteEntryMessage['payload']
+): Promise<MemoryBackgroundResponse> {
+  return sendBackgroundMessage<MemoryBackgroundResponse>({
+    scope: 'background',
+    type: 'UPDATE_NOTE_ENTRY',
+    payload
+  })
+}
+
+/** 删除附注时间轴节点（墓碑）。 */
+export async function deleteNoteEntry(
+  payload: import('@/core/messaging/memory-messages').DeleteNoteEntryMessage['payload']
+): Promise<MemoryBackgroundResponse> {
+  return sendBackgroundMessage<MemoryBackgroundResponse>({
+    scope: 'background',
+    type: 'DELETE_NOTE_ENTRY',
+    payload
+  })
 }
 
 /** 记录 MemoryItem 打开（openCount / lastOpenedAt）。 */

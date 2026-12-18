@@ -13,6 +13,7 @@ import {
 } from '@/core/recall/build-recall-result'
 import { collapseRecallMatches } from '@/core/recall/collapse-recall-duplicates'
 import { pickPostingLookupTokens } from '@/core/recall/extract-document-index-tokens'
+import { getAliveNoteBodiesOverride } from '@/core/memory/alive-note-bodies-override'
 import {
   applyStalePenaltiesToMatches,
   computeBehaviorBoost,
@@ -347,11 +348,19 @@ export function filterMatchesByParsedTimeRange(
 
 function collectItemMatchBlob(item: MemoryItem): string {
   const { clues } = item
+  // 时间轴覆盖优先；无覆盖才用 clues.note 投影（禁止双计）
+  const override = getAliveNoteBodiesOverride(item)
+  const noteParts =
+    override != null
+      ? override.map(entry => entry.body)
+      : clues.note?.trim()
+        ? [clues.note.trim()]
+        : []
   const parts = [
     clues.title,
     clues.textExcerpt,
     clues.summary,
-    clues.note,
+    ...noteParts,
     clues.domain,
     ...clues.keywords,
     ...clues.tags,
@@ -648,7 +657,11 @@ export function applyParsedClueScoreBoosts(
     boost += RECALL_ORCHESTRATION_OBJECT_TYPE_BOOST
   }
 
-  if (parsed.noteHint && match.item.clues.note?.trim()) {
+  if (
+    parsed.noteHint &&
+    (getAliveNoteBodiesOverride(match.item)?.some(entry => entry.body.trim().length > 0) ||
+      match.item.clues.note?.trim())
+  ) {
     boost += RECALL_ORCHESTRATION_NOTE_HINT_BOOST
   }
 

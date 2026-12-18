@@ -4,6 +4,7 @@ import {
   createBookmarkMemoryItem,
   createTextExcerptMemoryItem
 } from '@/core/memory/create-memory-item'
+import { withAliveNoteBodies } from '@/core/memory/alive-note-bodies-override'
 import { testTranslateEn } from '@/core/i18n/test-translate-en'
 import {
   explainRecallMatch,
@@ -344,6 +345,34 @@ describe('explain-recall-match', () => {
         testTranslateEn
       )
       expect(explanation.primary).toBe('Found “reimbursement” in note')
+    })
+
+    it('时间轴历史节点命中：归因带节点日期；不叠投影', () => {
+      const base = createTextExcerptMemoryItem({
+        ...baseContext,
+        payload: {
+          selectedText: 'expense report body',
+          sourceUrl: 'https://example.com/exp',
+          pageTitle: 'Expenses'
+        },
+        clues: { note: 'projection should not be used when override present' }
+      })
+      const item = withAliveNoteBodies(base, [
+        {
+          body: 'old meal reimbursement note',
+          createdAt: '2026-01-15T12:00:00.000Z'
+        },
+        {
+          body: 'newer unrelated remark',
+          createdAt: '2026-03-01T12:00:00.000Z'
+        }
+      ])
+      const explanation = explainRecallMatch(
+        { clue: 'reimbursement', matchedFields: ['note'], item },
+        testTranslateEn
+      )
+      expect(explanation.primary).toBe('Found “reimbursement” in note from 2026-01-15')
+      expect(explanation.primary).not.toContain('projection')
     })
 
     it('摘录正文：命中词真实存在时引用该词；整句不在正文时不得引用整句', () => {

@@ -341,7 +341,11 @@ describe('bookmark-note-annotation-repository / 双写投影回填', () => {
     })
     expect((await memoryItemRepository.getById(excerpt.id))?.clues.note).toBe('excerpt-only')
 
-    await service.updateNote(b.id, '')
+    // 空串 UPDATE_MEMORY_NOTE 已退役；清附注走节点删除 → 投影墓碑
+    const entries = await service.listNoteEntries(b.id)
+    expect(entries?.length).toBeGreaterThan(0)
+    const latest = entries![0]!
+    await service.deleteNoteEntryForItem({ memoryItemId: b.id, noteEntryId: latest.id })
     const tomb = await bookmarkNoteAnnotationRepository.getByUrlKey(ownerId, urlKey)
     expect(tomb?.deletedAt).toBeTruthy()
     expect((await memoryItemRepository.getById(a.id))?.clues.note).toBeFalsy()

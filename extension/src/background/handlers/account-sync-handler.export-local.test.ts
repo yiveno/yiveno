@@ -33,6 +33,7 @@ describe('handleExportLocalMemory', () => {
       memoryNotesMeta: SAMPLE_META,
       preferences: [],
       bookmarkNoteAnnotations: [{ id: 'note-ann', note: 'n' }],
+      noteEntries: [],
       portraitFacts: [],
       portraitTombstones: []
     })
@@ -46,6 +47,7 @@ describe('handleExportLocalMemory', () => {
     expect(response.memoryNotes).toEqual([SAMPLE_NOTE])
     expect(response.memoryNotesMeta).toEqual(SAMPLE_META)
     expect(response.bookmarkNoteAnnotations).toEqual([{ id: 'note-ann', note: 'n' }])
+    expect(response.noteEntries).toEqual([])
     expect(assembleBackupMock).toHaveBeenCalledOnce()
   })
 
@@ -67,6 +69,7 @@ describe('handleExportLocalMemory', () => {
       memoryNotesMeta: null,
       preferences: [],
       bookmarkNoteAnnotations: [],
+      noteEntries: [],
       portraitFacts: [],
       portraitTombstones: []
     })
@@ -79,6 +82,7 @@ describe('handleExportLocalMemory', () => {
       memoryNotesMeta: null,
       preferences: [],
       bookmarkNoteAnnotations: [],
+      noteEntries: [],
       portraitFacts: [],
       portraitTombstones: []
     })

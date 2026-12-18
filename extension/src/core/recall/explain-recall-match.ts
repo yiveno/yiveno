@@ -3,13 +3,14 @@
  * 纯函数；文案经注入的 translate，无 Chrome / DOM 依赖。
  */
 import type { TranslateFn } from '@/core/i18n/translate'
+import { getAliveNoteBodiesOverride } from '@/core/memory/alive-note-bodies-override'
+import type { MemoryItem } from '@/core/memory/memory-item'
 import { formatCluePlainForUserDisplay } from '@/core/recall/clue-plain-url'
 import {
   collectFilterIndexFields,
   normalizeRecallText,
   tokenizeRecallClue
 } from '@/core/recall/keyword-filter'
-import type { MemoryItem } from '@/core/memory/memory-item'
 
 const FIELD_LABEL_KEYS: Record<string, string> = {
   title: 'explain_field_title',
@@ -267,6 +268,15 @@ export function explainRecallMatch(
               ...optionalItem(input.item),
               ...(input.noteMatchedTerms ? { noteMatchedTerms: input.noteMatchedTerms } : {})
             })
+            // 时间轴覆盖命中：归因带节点创建日期（历史节点可区分；投影路径无日期）
+            if (primaryField === 'note' && input.item) {
+              const dated = formatDatedNoteExplain({
+                item: input.item,
+                token,
+                translate
+              })
+              if (dated) return dated
+            }
             return token
               ? translate('explain_reason_field_contains', [
                   fieldLabel,
@@ -339,4 +349,43 @@ export function shortenClueForRetry(clue: string): string | null {
 
 function optionalItem(item: MemoryItem | undefined): { item: MemoryItem } | Record<string, never> {
   return item ? { item } : {}
+}
+
+/** 节点创建日可见文案（ISO 日；无效则 null）。core 不调 locale API。 */
+export function formatNoteEntryCreatedAtForExplain(iso: string): string | null {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return null
+  return iso.slice(0, 10)
+}
+
+/**
+ * 命中时间轴节点时的带日期归因；无覆盖或找不到命中节点 → null（回退普通附注句）。
+ */
+export function formatDatedNoteExplain(input: {
+  item: MemoryItem
+  token: string | null
+  translate: TranslateFn
+}): string | null {
+  const override = getAliveNoteBodiesOverride(input.item)
+  if (override == null || override.length === 0) return null
+
+  let hit = override[0]!
+  if (input.token) {
+    const normalizedToken = normalizeRecallText(input.token)
+    const matched = override.find(entry =>
+      normalizeRecallText(entry.body).includes(normalizedToken)
+    )
+    if (matched) hit = matched
+  }
+
+  const dateLabel = formatNoteEntryCreatedAtForExplain(hit.createdAt)
+  if (!dateLabel) return null
+
+  if (input.token) {
+    return input.translate('explain_reason_dated_note_contains', [
+      dateLabel,
+      formatExplainInterpolationForDisplay(input.token)
+    ])
+  }
+  return input.translate('explain_reason_dated_note_related', dateLabel)
 }

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { CaptureEntrySchema } from '@/core/memory/capture-entry'
 import { SupportedMemoryItemTypeSchema } from '@/core/memory/memory-item-type'
 import type { MemoryItem } from '@/core/memory/memory-item'
+import type { NoteEntry } from '@/core/memory/note-entry'
 import type { CaptureEchoUiPresentation } from '@/core/recall/capture-echo-ui'
 import type { DetailExport } from '@/core/recall/detail-export'
 import { RECALL_RESULT_POOL_LIMIT } from '@/core/recall/build-recall-result'
@@ -102,10 +103,35 @@ const retryExcerptMediaRefPayloadSchema = z.object({
 const updateMemoryNotePayloadSchema = z.object({
   id: z.uuid(),
   /**
-   * 空字符串表示清除附注。
-   * wire 上限 5000（书签新写）；摘录仍由 application 强制 500，禁止借本批抬摘录。
+   * 非空 → 追加时间轴节点（兼容旧 UPDATE_MEMORY_NOTE）。
+   * 空串不再表示清空整轴（须 DELETE_NOTE_ENTRY）。
+   * wire 上限 5000（书签新写）；摘录仍由 application 强制 500。
    */
-  note: z.string().trim().max(5000)
+  note: z.string().trim().min(1).max(5000)
+})
+
+/** 按 MemoryItem 列出附注时间轴存活节点。 */
+const listNoteEntriesPayloadSchema = z.object({
+  memoryItemId: z.uuid()
+})
+
+/** 详情：追加时间轴节点。 */
+const addNoteEntryPayloadSchema = z.object({
+  memoryItemId: z.uuid(),
+  body: z.string().trim().min(1).max(5000)
+})
+
+/** 详情：编辑单节点正文。 */
+const updateNoteEntryPayloadSchema = z.object({
+  memoryItemId: z.uuid(),
+  noteEntryId: z.string().min(1),
+  body: z.string().trim().min(1).max(5000)
+})
+
+/** 详情：删除单节点（写墓碑）。 */
+const deleteNoteEntryPayloadSchema = z.object({
+  memoryItemId: z.uuid(),
+  noteEntryId: z.string().min(1)
 })
 
 const recordMemoryOpenPayloadSchema = z.object({
@@ -270,11 +296,39 @@ export type DeleteMemoryItemMessage = {
   payload: z.infer<typeof deleteMemoryItemPayloadSchema>
 }
 
-/** 更新 MemoryItem 的 clues.note（书签/摘录事后补注）。 */
+/** 更新 MemoryItem 的 clues.note（兼容：非空追加时间轴节点）。 */
 export type UpdateMemoryNoteMessage = {
   scope: BackgroundMessageScope
   type: 'UPDATE_MEMORY_NOTE'
   payload: z.infer<typeof updateMemoryNotePayloadSchema>
+}
+
+/** 列出条目附注时间轴存活节点。 */
+export type ListNoteEntriesMessage = {
+  scope: BackgroundMessageScope
+  type: 'LIST_NOTE_ENTRIES'
+  payload: z.infer<typeof listNoteEntriesPayloadSchema>
+}
+
+/** 追加附注时间轴节点。 */
+export type AddNoteEntryMessage = {
+  scope: BackgroundMessageScope
+  type: 'ADD_NOTE_ENTRY'
+  payload: z.infer<typeof addNoteEntryPayloadSchema>
+}
+
+/** 编辑附注时间轴节点正文。 */
+export type UpdateNoteEntryMessage = {
+  scope: BackgroundMessageScope
+  type: 'UPDATE_NOTE_ENTRY'
+  payload: z.infer<typeof updateNoteEntryPayloadSchema>
+}
+
+/** 删除附注时间轴节点（墓碑）。 */
+export type DeleteNoteEntryMessage = {
+  scope: BackgroundMessageScope
+  type: 'DELETE_NOTE_ENTRY'
+  payload: z.infer<typeof deleteNoteEntryPayloadSchema>
 }
 
 /** 记录用户打开某条 Memory（写 openCount / lastOpenedAt）。 */
@@ -389,6 +443,10 @@ export type MemoryBackgroundMessage =
   | GetMemoryItemMessage
   | DeleteMemoryItemMessage
   | UpdateMemoryNoteMessage
+  | ListNoteEntriesMessage
+  | AddNoteEntryMessage
+  | UpdateNoteEntryMessage
+  | DeleteNoteEntryMessage
   | RecordMemoryOpenMessage
   | RecordRecallDismissMessage
   | RecordRecallSettleMessage
@@ -403,6 +461,12 @@ export type MemoryItemSuccessResponse = {
   duplicate?: boolean
   /** 框选裁剪 JPEG data URL（有 regionCapture 时尽力返回；duplicate 也返回但不落 store） */
   regionPreviewDataUrl?: string
+}
+
+/** 时间轴列表成功响应（字段名 noteEntries，避免与 LIST_AUTO_EXTRACT_INDEX.entries 并集歧义）。 */
+export type ListNoteEntriesSuccessResponse = {
+  ok: true
+  noteEntries: NoteEntry[]
 }
 
 export type MemoryItemListSuccessResponse = {
@@ -579,6 +643,7 @@ export type ClearPagePreviewCacheSuccessResponse = {
 export type MemoryBackgroundResponse =
   | MemoryItemSuccessResponse
   | MemoryItemListSuccessResponse
+  | ListNoteEntriesSuccessResponse
   | ListAutoExtractIndexSuccessResponse
   | MemoryDismissSuccessResponse
   | MemoryEmbeddingBackfillSuccessResponse
@@ -637,6 +702,22 @@ export function parseDeleteMemoryItemPayload(value: unknown) {
 
 export function parseUpdateMemoryNotePayload(value: unknown) {
   return updateMemoryNotePayloadSchema.parse(value)
+}
+
+export function parseListNoteEntriesPayload(value: unknown) {
+  return listNoteEntriesPayloadSchema.parse(value)
+}
+
+export function parseAddNoteEntryPayload(value: unknown) {
+  return addNoteEntryPayloadSchema.parse(value)
+}
+
+export function parseUpdateNoteEntryPayload(value: unknown) {
+  return updateNoteEntryPayloadSchema.parse(value)
+}
+
+export function parseDeleteNoteEntryPayload(value: unknown) {
+  return deleteNoteEntryPayloadSchema.parse(value)
 }
 
 export function parseRecordMemoryOpenPayload(value: unknown) {

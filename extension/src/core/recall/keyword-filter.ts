@@ -1,4 +1,5 @@
 import { replaceMarkdownImagesWithAlt } from '@/core/excerpt-format/extract-markdown-images'
+import { getAliveNoteBodiesOverride } from '@/core/memory/alive-note-bodies-override'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { isShellBookmarkTitle, weakAnchorScorePenalty } from '@/core/memory/corpus-quality-gate'
 import { resolveTextExcerptSource } from '@/core/memory/text-excerpt-source'
@@ -447,7 +448,14 @@ export function collectFilterIndexFields(item: MemoryItem): FilterIndexField[] {
   push('summary', clues.summary)
   push('domain', clues.domain)
   push('url', clues.sourceUrl)
-  push('note', clues.note)
+  const noteBodies = getAliveNoteBodiesOverride(item)
+  if (noteBodies != null) {
+    for (const entry of noteBodies) {
+      push('note', entry.body)
+    }
+  } else {
+    push('note', clues.note)
+  }
   if (clues.keywords.length > 0) {
     push('keywords', clues.keywords.join(' '))
   }

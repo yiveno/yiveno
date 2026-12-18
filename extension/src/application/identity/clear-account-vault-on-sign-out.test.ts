@@ -7,7 +7,8 @@ const {
   purgeOwnerLocalDataMock,
   listByOwnerPrefsMock,
   hardDeleteByIdMock,
-  hardDeleteNoteTombstonesMock
+  hardDeleteNoteTombstonesMock,
+  hardDeleteNoteEntryTombstonesMock
 } = vi.hoisted(() => ({
   getOrCreateLocalProfileMock: vi.fn(),
   listAllByOwnerIdMock: vi.fn(),
@@ -15,7 +16,8 @@ const {
   purgeOwnerLocalDataMock: vi.fn(),
   listByOwnerPrefsMock: vi.fn(),
   hardDeleteByIdMock: vi.fn(),
-  hardDeleteNoteTombstonesMock: vi.fn()
+  hardDeleteNoteTombstonesMock: vi.fn(),
+  hardDeleteNoteEntryTombstonesMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -53,6 +55,12 @@ vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => 
   }
 }))
 
+vi.mock('@/infrastructure/indexeddb/note-entry-repository', () => ({
+  noteEntryRepository: {
+    hardDeleteTombstonesByOwner: (...args: unknown[]) => hardDeleteNoteEntryTombstonesMock(...args)
+  }
+}))
+
 vi.mock('@/infrastructure/logging/flow-log', () => ({
   flowStart: () => 0,
   flowOk: vi.fn(),
@@ -77,6 +85,7 @@ describe('remapAccountVaultToLocalProfile / clearAccountVaultOnSignOut', () => {
     listByOwnerPrefsMock.mockResolvedValue([])
     hardDeleteByIdMock.mockResolvedValue(undefined)
     hardDeleteNoteTombstonesMock.mockResolvedValue(0)
+    hardDeleteNoteEntryTombstonesMock.mockResolvedValue(0)
     remapOwnerBucketMock.mockResolvedValue({
       remappedItems: 0,
       remappedRegionPreviews: 0,

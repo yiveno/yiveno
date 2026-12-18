@@ -3,6 +3,9 @@
  * 不改变 keyword-filter 打分；仅供候选预过滤。
  */
 
+import { withAliveNoteBodies } from '@/core/memory/alive-note-bodies-override'
+import { normalizeBookmarkNoteUrlKey } from '@/core/memory/bookmark-note-url-key'
+import { isNoteEntryAlive } from '@/core/memory/note-entry'
 import {
   extractDocumentIndexTokens,
   pickPostingLookupTokens,
@@ -11,6 +14,7 @@ import {
 } from '@/core/recall/extract-document-index-tokens'
 import { safeParseMemoryItem, type MemoryItem } from '@/core/memory/memory-item'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
+import { noteEntryRepository } from '@/infrastructure/indexeddb/note-entry-repository'
 import {
   KEYWORD_INDEX_CANDIDATE_ID_CAP,
   KEYWORD_INDEX_META_STORE,
@@ -330,9 +334,46 @@ export class KeywordIndexRepository {
       }
     )
 
+    // 重建时挂上全部存活时间轴正文，使历史附注可被倒排命中
+    const byMemoryItemId = new Map<string, { body: string; createdAt: string }[]>()
+    const byUrlKey = new Map<string, { body: string; createdAt: string }[]>()
+    try {
+      const rows = await noteEntryRepository.listByOwner(ownerId, { includeDeleted: false })
+      for (const row of rows) {
+        if (!isNoteEntryAlive(row)) continue
+        const body = row.body?.trim()
+        if (!body) continue
+        const entry = { body, createdAt: row.createdAt }
+        if (row.anchorKind === 'memory_item' && row.memoryItemId) {
+          const list = byMemoryItemId.get(row.memoryItemId) ?? []
+          list.push(entry)
+          byMemoryItemId.set(row.memoryItemId, list)
+        } else if (row.anchorKind === 'bookmark_url' && row.urlKey) {
+          const list = byUrlKey.get(row.urlKey) ?? []
+          list.push(entry)
+          byUrlKey.set(row.urlKey, list)
+        }
+      }
+    } catch {
+      // fail-open：无时间轴仍按投影重建
+    }
+
     const tokenToIds = new Map<string, string[]>()
     for (const item of items) {
-      for (const token of extractDocumentIndexTokens(item)) {
+      let indexed: MemoryItem = item
+      if (item.type === 'text_excerpt') {
+        const bodies = byMemoryItemId.get(item.id)
+        if (bodies && bodies.length > 0) {
+          indexed = withAliveNoteBodies(item, bodies)
+        }
+      } else if (item.type === 'bookmark') {
+        const { urlKey } = normalizeBookmarkNoteUrlKey(item.payload.url)
+        const bodies = byUrlKey.get(urlKey)
+        if (bodies && bodies.length > 0) {
+          indexed = withAliveNoteBodies(item, bodies)
+        }
+      }
+      for (const token of extractDocumentIndexTokens(indexed)) {
         const list = tokenToIds.get(token)
         if (list) {
           list.push(item.id)

@@ -16,7 +16,9 @@ const {
   listPortraitFactsMock,
   listPortraitTombstonesMock,
   exportLoginMigrationBackupMock,
-  ensureBookmarkNoteAnnotationBackfillMock
+  ensureBookmarkNoteAnnotationBackfillMock,
+  ensureNoteEntriesBackfillMock,
+  listNoteEntriesMock
 } = vi.hoisted(() => ({
   getCurrentOwnerIdMock: vi.fn(),
   getAccountBindingMock: vi.fn(),
@@ -32,7 +34,12 @@ const {
   ensureBookmarkNoteAnnotationBackfillMock: vi.fn(async (_ownerIds: readonly string[]) => ({
     written: 0,
     skipped: 0
-  }))
+  })),
+  ensureNoteEntriesBackfillMock: vi.fn(async (_ownerIds: readonly string[]) => ({
+    written: 0,
+    skipped: 0
+  })),
+  listNoteEntriesMock: vi.fn(async () => [])
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -76,6 +83,18 @@ vi.mock('@/application/memory/ensure-bookmark-note-annotation-backfill', () => (
     ownerIds: readonly string[]
   ): Promise<{ written: number; skipped: number }> =>
     ensureBookmarkNoteAnnotationBackfillMock(ownerIds)
+}))
+
+vi.mock('@/application/memory/note-timeline-service', () => ({
+  ensureNoteEntriesBackfill: (
+    ownerIds: readonly string[]
+  ): Promise<{ written: number; skipped: number }> => ensureNoteEntriesBackfillMock(ownerIds)
+}))
+
+vi.mock('@/infrastructure/indexeddb/note-entry-repository', () => ({
+  noteEntryRepository: {
+    listByOwner: (...args: unknown[]) => listNoteEntriesMock(...(args as []))
+  }
 }))
 
 vi.mock('@/infrastructure/indexeddb/portrait-facts-repository', () => ({
@@ -137,6 +156,7 @@ describe('assemble-local-memory-export', () => {
     getMetaMock.mockResolvedValue(null)
     listPreferencesMock.mockResolvedValue([])
     listBookmarkNotesMock.mockResolvedValue([])
+    listNoteEntriesMock.mockResolvedValue([])
     listPortraitFactsMock.mockResolvedValue([])
     listPortraitTombstonesMock.mockResolvedValue([])
   })
@@ -153,6 +173,8 @@ describe('assemble-local-memory-export', () => {
     const payload = await assembleCurrentOwnerLocalMemoryBackup()
     expect(listAllByOwnerIdMock).toHaveBeenCalledWith('owner-1', { includeDeleted: true })
     expect(ensureBookmarkNoteAnnotationBackfillMock).toHaveBeenCalledWith(['owner-1'])
+    expect(ensureNoteEntriesBackfillMock).toHaveBeenCalledWith(['owner-1'])
+    expect(payload.noteEntries).toEqual([])
     expect(payload.items).toHaveLength(1)
     expect(payload.items[0]?.clues.embedding).toBeUndefined()
     expect(payload.items[0]?.clues.embeddingModel).toBeUndefined()
@@ -177,6 +199,7 @@ describe('assemble-local-memory-export', () => {
       sourceOwnerIds: ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'],
       preferences: [],
       bookmarkNoteAnnotations: [],
+      noteEntries: [],
       portraitFacts: [],
       portraitTombstones: []
     })

@@ -2731,6 +2731,30 @@
   "detail_note_add_aria": {
     "message": "添加附注"
   },
+  "detail_note_form_add_title": {
+    "message": "添加附注"
+  },
+  "detail_note_form_edit_title": {
+    "message": "编辑附注"
+  },
+  "detail_note_form_limit": {
+    "message": "已到字数上限。"
+  },
+  "detail_note_form_saving": {
+    "message": "正在保存…"
+  },
+  "detail_note_discard_title": {
+    "message": "抛弃这段附注？"
+  },
+  "detail_note_discard_body": {
+    "message": "还没存好，抛弃后刚写的内容会消失。"
+  },
+  "detail_note_discard_keep": {
+    "message": "继续编辑"
+  },
+  "detail_note_discard_confirm": {
+    "message": "抛弃内容"
+  },
   "detail_note_edit_aria": {
     "message": "编辑附注"
   },
@@ -3273,6 +3297,28 @@
       "field": {
         "content": "$1",
         "example": "title"
+      }
+    }
+  },
+  "explain_reason_dated_note_contains": {
+    "message": "附注（$date$）里找到「$token$」",
+    "placeholders": {
+      "date": {
+        "content": "$1",
+        "example": "2026-01-15"
+      },
+      "token": {
+        "content": "$2",
+        "example": "报销"
+      }
+    }
+  },
+  "explain_reason_dated_note_related": {
+    "message": "与你 $date$ 的附注相关",
+    "placeholders": {
+      "date": {
+        "content": "$1",
+        "example": "2026-01-15"
       }
     }
   },
@@ -5064,5 +5110,64 @@
   "settings_personalization_export_v2_tip": {
     "message": "Markdown 含亲写原文、了解分档与来源日期、已失效分区。JSON 含双时间、墓碑和否定证据，可经数据管理 Backup 恢复。勾选浏览习惯时只导出域名汇总。",
     "description": "UI string"
+  },
+  "detail_note_created_at_title": {
+    "message": "创建于 $DATETIME$",
+    "placeholders": {
+      "datetime": {
+        "content": "$1"
+      }
+    }
+  },
+  "detail_note_edited_at_title": {
+    "message": "编辑于 $DATETIME$",
+    "placeholders": {
+      "datetime": {
+        "content": "$1"
+      }
+    }
+  },
+  "detail_note_delete_aria": {
+    "message": "删除附注"
+  },
+  "detail_note_delete_confirm": {
+    "message": "删除这条附注？"
+  },
+  "detail_note_delete_confirm_aria": {
+    "message": "删除"
+  },
+  "detail_note_expand_body": {
+    "message": "展开全文"
+  },
+  "detail_note_collapse_body": {
+    "message": "收起"
+  },
+  "detail_note_expand_list": {
+    "message": "展开其余 $COUNT$ 条",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "detail_note_collapse_list": {
+    "message": "收起"
+  },
+  "detail_note_fold_remaining": {
+    "message": "其余 $COUNT$ 条",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "detail_note_fold_collapse": {
+    "message": "收起"
+  },
+  "detail_note_load_failed": {
+    "message": "无法加载附注"
+  },
+  "detail_note_empty_body": {
+    "message": "先写点内容"
   }
 }

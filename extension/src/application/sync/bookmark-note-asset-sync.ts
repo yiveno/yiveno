@@ -13,7 +13,10 @@ import {
 import { AssetGenerationInvalidatedError } from '@/application/sync/asset-generation-invalidated-error'
 import { projectAnnotationToBookmarks } from '@/application/memory/project-bookmark-note-annotation'
 import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
-import type { BookmarkNoteAssetPayload } from '@/infrastructure/messaging/memory-sync-api-client'
+import type {
+  BookmarkNoteAssetPayload,
+  NoteEntryAssetPayload
+} from '@/infrastructure/messaging/memory-sync-api-client'
 import { pushRemoteSyncAssets } from '@/infrastructure/messaging/memory-sync-api-client'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -150,7 +153,7 @@ export async function mergeRemoteBookmarkNotes(input: {
 }
 
 /**
- * 切片串行 push bookmarkNotes；preference 仅随首片（或无 notes 时单独发）。
+ * 切片串行 push bookmarkNotes + noteEntries；preference 仅随首片（或全空时单独发）。
  * 任一片失败整段抛错；已成功片靠 LWW 幂等重试。
  * 每片网络 await 前复检 isGenerationValid；失效抛 AssetGenerationInvalidatedError。
  */
@@ -158,10 +161,12 @@ export async function pushAssetsWithBookmarkNoteChunks(input: {
   accessToken: string
   preference?: Parameters<typeof pushRemoteSyncAssets>[1]['preference']
   bookmarkNotes: BookmarkNoteAssetPayload[]
+  noteEntries?: NoteEntryAssetPayload[]
   isGenerationValid?: BookmarkNoteGenerationGuard
 }): Promise<void> {
   const notes = input.bookmarkNotes
-  if (notes.length === 0) {
+  const entries = input.noteEntries ?? []
+  if (notes.length === 0 && entries.length === 0) {
     if (input.preference) {
       await assertGenerationValid(input.isGenerationValid)
       await pushRemoteSyncAssets(input.accessToken, { preference: input.preference })
@@ -169,16 +174,29 @@ export async function pushAssetsWithBookmarkNoteChunks(input: {
     return
   }
 
-  for (let offset = 0; offset < notes.length; offset += BOOKMARK_NOTE_PUSH_CHUNK_SIZE) {
+  // 统一按 chunk 尺寸轮转：先推完 bookmarkNotes，再推 noteEntries；preference 仅第一片
+  let sentFirst = false
+  const sendChunk = async (chunk: {
+    bookmarkNotes?: BookmarkNoteAssetPayload[]
+    noteEntries?: NoteEntryAssetPayload[]
+  }) => {
     await assertGenerationValid(input.isGenerationValid)
-    const chunk = notes.slice(offset, offset + BOOKMARK_NOTE_PUSH_CHUNK_SIZE)
-    const isFirst = offset === 0
+    const isFirst = !sentFirst
+    sentFirst = true
     await pushRemoteSyncAssets(input.accessToken, {
       ...(isFirst && input.preference ? { preference: input.preference } : {}),
-      bookmarkNotes: chunk
+      ...chunk
     })
   }
 
-  // 偏好未随首片发出（notes 为空已在上面处理）；若有 notes 但无 preference 也 OK
-  // 若 preference 存在且 notes 非空：已随首片发送
+  for (let offset = 0; offset < notes.length; offset += BOOKMARK_NOTE_PUSH_CHUNK_SIZE) {
+    await sendChunk({
+      bookmarkNotes: notes.slice(offset, offset + BOOKMARK_NOTE_PUSH_CHUNK_SIZE)
+    })
+  }
+  for (let offset = 0; offset < entries.length; offset += BOOKMARK_NOTE_PUSH_CHUNK_SIZE) {
+    await sendChunk({
+      noteEntries: entries.slice(offset, offset + BOOKMARK_NOTE_PUSH_CHUNK_SIZE)
+    })
+  }
 }

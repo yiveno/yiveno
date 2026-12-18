@@ -39,9 +39,12 @@ import {
   buildBookmarkNoteAnnotationId,
   isBookmarkNoteTombstone
 } from '@/core/memory/bookmark-note-annotation'
+import { NoteEntrySchema, pickNoteEntryLwwWinner } from '@/core/memory/note-entry'
 import { projectAnnotationToBookmarks } from '@/application/memory/project-bookmark-note-annotation'
+import { refreshNoteProjectionForAnchor } from '@/application/memory/note-timeline-service'
 import { normalizeBookmarkNoteUrlKey } from '@/core/memory/bookmark-note-url-key'
 import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
+import { noteEntryRepository } from '@/infrastructure/indexeddb/note-entry-repository'
 import { resolveBookmarkNoteFromAnnotation } from '@/infrastructure/indexeddb/bookmark-note-projection'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import {
@@ -133,6 +136,7 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
       parsed.memoryNotes.length === 0 &&
       parsed.preferences.length === 0 &&
       parsed.bookmarkNoteAnnotations.length === 0 &&
+      parsed.noteEntries.length === 0 &&
       parsed.portraitFacts.length === 0 &&
       parsed.portraitTombstones.length === 0
     ) {
@@ -308,6 +312,52 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
         }
         await bookmarkNoteAnnotationRepository.put(row)
         await projectAnnotationToBookmarks(row)
+      }
+    }
+
+    // v2：附注时间轴节点（按 id LWW；确定性 id 随 owner 改写由 schema 内 id 决定）
+    if (parsed.noteEntries.length > 0) {
+      const touchedAnchors = new Set<string>()
+      for (const raw of parsed.noteEntries) {
+        const withOwner =
+          typeof raw === 'object' && raw != null
+            ? { ...(raw as Record<string, unknown>), ownerId: currentOwnerId }
+            : raw
+        const entryParsed = NoteEntrySchema.safeParse(withOwner)
+        if (!entryParsed.success) {
+          continue
+        }
+        const row = { ...entryParsed.data, ownerId: currentOwnerId }
+        const local = await noteEntryRepository.getById(row.id)
+        if (local != null) {
+          const { localWins } = pickNoteEntryLwwWinner(row, local)
+          if (!localWins) {
+            continue
+          }
+        }
+        await noteEntryRepository.put(row)
+        if (row.anchorKind === 'memory_item' && row.memoryItemId) {
+          touchedAnchors.add(`mi:${row.memoryItemId}`)
+        } else if (row.anchorKind === 'bookmark_url' && row.urlKey && row.url) {
+          touchedAnchors.add(`url:${row.urlKey}\0${row.url}`)
+        }
+      }
+      for (const key of touchedAnchors) {
+        if (key.startsWith('mi:')) {
+          await refreshNoteProjectionForAnchor({
+            ownerId: currentOwnerId,
+            anchor: { kind: 'memory_item', memoryItemId: key.slice(3) }
+          })
+        } else if (key.startsWith('url:')) {
+          const rest = key.slice(4)
+          const sep = rest.indexOf('\0')
+          const urlKey = sep >= 0 ? rest.slice(0, sep) : rest
+          const url = sep >= 0 ? rest.slice(sep + 1) : rest
+          await refreshNoteProjectionForAnchor({
+            ownerId: currentOwnerId,
+            anchor: { kind: 'bookmark_url', url, urlKey }
+          })
+        }
       }
     }
 

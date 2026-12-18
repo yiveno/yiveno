@@ -11,7 +11,10 @@ import {
 } from '@/application/capture/export-ready-media-assets'
 import { mergeLoginMigrationNotesMeta } from '@/application/identity/login-migration'
 import { ensureBookmarkNoteAnnotationBackfill } from '@/application/memory/ensure-bookmark-note-annotation-backfill'
+import { ensureNoteEntriesBackfill } from '@/application/memory/note-timeline-service'
 import { buildLocalMemoryBackupEnvelope } from '@/core/memory/build-local-memory-envelope'
+import type { NoteEntry } from '@/core/memory/note-entry'
+import { isNoteEntryAlive } from '@/core/memory/note-entry'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import type { ZipStoreEntry } from '@/core/common/zip-store'
 import { buildDetailExportAssetFileName } from '@/core/recall/detail-export-media'
@@ -33,6 +36,7 @@ import {
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
 import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
 import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
+import { noteEntryRepository } from '@/infrastructure/indexeddb/note-entry-repository'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { isBookmarkNoteTombstone } from '@/core/memory/bookmark-note-annotation'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
@@ -90,6 +94,7 @@ export async function assembleSignOutOwnerBucketsBackup(): Promise<{
   memoryNotesMeta: MemoryNotesMeta | null
   preferences: Awaited<ReturnType<typeof userPreferencesRepository.listByOwner>>
   bookmarkNoteAnnotations: Awaited<ReturnType<typeof bookmarkNoteAnnotationRepository.listByOwner>>
+  noteEntries: NoteEntry[]
   portraitFacts: Awaited<ReturnType<typeof portraitFactsRepository.listByOwner>>
   portraitTombstones: Awaited<ReturnType<typeof portraitTombstonesRepository.listByOwner>>
   bookmarkNoteCount: number
@@ -101,6 +106,7 @@ export async function assembleSignOutOwnerBucketsBackup(): Promise<{
   }
   // 保全导出前先回填导出涉及的两桶
   await ensureBookmarkNoteAnnotationBackfill(sourceOwnerIds)
+  await ensureNoteEntriesBackfill(sourceOwnerIds)
 
   const items: MemoryItem[] = []
   const memoryNotes: MemoryNoteRecord[] = []
@@ -108,6 +114,7 @@ export async function assembleSignOutOwnerBucketsBackup(): Promise<{
   const bookmarkNoteAnnotations: Awaited<
     ReturnType<typeof bookmarkNoteAnnotationRepository.listByOwner>
   > = []
+  const noteEntries: NoteEntry[] = []
   const portraitFacts: Awaited<ReturnType<typeof portraitFactsRepository.listByOwner>> = []
   const portraitTombstones: Awaited<ReturnType<typeof portraitTombstonesRepository.listByOwner>> =
     []
@@ -119,17 +126,6 @@ export async function assembleSignOutOwnerBucketsBackup(): Promise<{
       includeDeleted: true
     })
     items.push(...bucket)
-    for (const item of bucket) {
-      // 软删书签不计入 bookmarkNoteCount（manifest 口径；批 D 前仍读 clues.note）
-      if (
-        item.deletedAt == null &&
-        item.type === 'bookmark' &&
-        typeof item.clues?.note === 'string' &&
-        item.clues.note.trim().length > 0
-      ) {
-        bookmarkNoteCount += 1
-      }
-    }
 
     const noteCount = await memoryNotesRepository.countByOwner(ownerId)
     if (noteCount > 0) {
@@ -147,6 +143,15 @@ export async function assembleSignOutOwnerBucketsBackup(): Promise<{
         await bookmarkNoteAnnotationRepository.listByOwner(ownerId, { includeDeleted: true })
       ).filter(row => !isBookmarkNoteTombstone(row))
     )
+    const ownerEntries = await noteEntryRepository.listByOwner(ownerId, { includeDeleted: true })
+    noteEntries.push(...ownerEntries)
+    // manifest：按 URL 锚点存活节点计数（与 annotation 并存过渡期不双计同一 URL）
+    const urlKeysWithAlive = new Set(
+      ownerEntries
+        .filter(row => isNoteEntryAlive(row) && row.anchorKind === 'bookmark_url' && row.urlKey)
+        .map(row => row.urlKey as string)
+    )
+    bookmarkNoteCount += urlKeysWithAlive.size
     portraitFacts.push(
       ...(await portraitFactsRepository.listByOwner(ownerId)).filter(
         fact => fact.inPortrait || fact.state !== 'invalid'
@@ -170,6 +175,7 @@ export async function assembleSignOutOwnerBucketsBackup(): Promise<{
     memoryNotesMeta,
     preferences,
     bookmarkNoteAnnotations,
+    noteEntries,
     portraitFacts,
     portraitTombstones,
     bookmarkNoteCount
@@ -250,6 +256,7 @@ export async function assembleSignOutPreservationZip(): Promise<SignOutPreservat
       sourceOwnerIds: backup.sourceOwnerIds,
       preferences: backup.preferences,
       bookmarkNoteAnnotations: backup.bookmarkNoteAnnotations,
+      noteEntries: backup.noteEntries,
       portraitFacts: backup.portraitFacts,
       portraitTombstones: backup.portraitTombstones
     })

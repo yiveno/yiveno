@@ -22,6 +22,7 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
     createTextExcerpt: vi.fn(),
     upsertBookmarkFromChrome: vi.fn(),
     getByChromeBookmarkId: vi.fn(),
+    getById: vi.fn(),
     listByOwner: vi.fn(),
     listAllActiveByOwner: vi.fn(),
     hasAnyActiveByOwner: vi.fn(),
@@ -30,6 +31,14 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
     getManyByIds: vi.fn(),
     updateNote: vi.fn()
   }
+}))
+
+vi.mock('@/application/memory/note-timeline-service', () => ({
+  attachCaptureNote: vi.fn(async () => null),
+  appendNoteEntry: vi.fn(async () => null),
+  updateNoteEntryBody: vi.fn(async () => null),
+  deleteNoteEntry: vi.fn(async () => null),
+  listAliveNotesForMemoryItem: vi.fn(async () => [])
 }))
 
 vi.mock('@/infrastructure/indexeddb/keyword-index-repository', () => ({
@@ -86,6 +95,7 @@ describe('MemoryItemService captureTextExcerpt · enqueueExcerptMedia', () => {
         const refs = await options.buildMediaRefs(item)
         mediaRefCount = refs.length
       }
+      vi.mocked(memoryItemRepository.getById).mockResolvedValue(item)
       return { item, duplicate: false, mediaRefCount }
     })
   }
@@ -216,6 +226,8 @@ describe('MemoryItemService LLM enrichment 调度', () => {
       duplicate: false,
       mediaRefCount: 0
     })
+    // 落库后会 getById 再读投影；须与 create 返回同 id（避免前序用例残留 mock）
+    vi.mocked(memoryItemRepository.getById).mockResolvedValue(item as never)
     const service = new MemoryItemService(memoryItemRepository)
     await service.captureTextExcerpt({
       ownerId: 'o',

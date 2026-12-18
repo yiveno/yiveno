@@ -40,6 +40,8 @@ const localMemoryBackupEnvelopeSchema = z.object({
   preferences: z.array(z.unknown()).optional(),
   /** v2：书签附注 annotation（存活行） */
   bookmarkNoteAnnotations: z.array(z.unknown()).optional(),
+  /** v2：附注时间轴节点（含墓碑） */
+  noteEntries: z.array(z.unknown()).optional(),
   /** v2：画像事实（含 state / sources） */
   portraitFacts: z.array(z.unknown()).optional(),
   /** v2：画像了解墓碑 */
@@ -61,6 +63,7 @@ export type ParsedLocalMemoryBackup = {
   memoryNotesMeta: unknown | null
   preferences: unknown[]
   bookmarkNoteAnnotations: unknown[]
+  noteEntries: unknown[]
   portraitFacts: unknown[]
   portraitTombstones: unknown[]
   /** v2：亲写否定证据清单（与亲写正文对照；无独立 IDB 表） */
@@ -96,6 +99,7 @@ export function parseLocalMemoryBackup(content: string): ParsedLocalMemoryBackup
     memoryNotesMeta,
     preferences,
     bookmarkNoteAnnotations,
+    noteEntries,
     portraitFacts,
     portraitTombstones,
     portraitDenialEvidence,
@@ -129,6 +133,7 @@ export function parseLocalMemoryBackup(content: string): ParsedLocalMemoryBackup
     memoryNotesMeta: memoryNotesMeta === undefined ? null : memoryNotesMeta,
     preferences: preferences ?? [],
     bookmarkNoteAnnotations: bookmarkNoteAnnotations ?? [],
+    noteEntries: noteEntries ?? [],
     portraitFacts: portraitFacts ?? [],
     portraitTombstones: portraitTombstones ?? [],
     portraitDenialEvidence: portraitDenialEvidence ?? [],

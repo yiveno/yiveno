@@ -91,6 +91,8 @@ const EN: Record<string, string> = {
   explain_reason_behavior_preference: 'Ranked from your browsing activity',
   explain_reason_field_contains: 'Found “$2” in $1',
   explain_reason_field_related: 'Related via $1',
+  explain_reason_dated_note_contains: 'Found “$2” in note from $1',
+  explain_reason_dated_note_related: 'Related via note from $1',
   explain_secondary_also: 'Also: $1',
   explain_reason_joiner: '; ',
   explain_list_separator: ', ',

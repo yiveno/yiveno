@@ -320,6 +320,7 @@ export async function handleExportLocalMemory(): Promise<ExportLocalMemoryRespon
       hasMeta: backup.memoryNotesMeta != null,
       preferenceCount: backup.preferences.length,
       bookmarkNoteAnnotationCount: backup.bookmarkNoteAnnotations.length,
+      noteEntryCount: backup.noteEntries.length,
       portraitFactCount: backup.portraitFacts.length,
       portraitTombstoneCount: backup.portraitTombstones.length
     })
@@ -331,6 +332,7 @@ export async function handleExportLocalMemory(): Promise<ExportLocalMemoryRespon
       memoryNotesMeta: backup.memoryNotesMeta,
       preferences: backup.preferences,
       bookmarkNoteAnnotations: backup.bookmarkNoteAnnotations,
+      noteEntries: backup.noteEntries,
       portraitFacts: backup.portraitFacts,
       portraitTombstones: backup.portraitTombstones
     }

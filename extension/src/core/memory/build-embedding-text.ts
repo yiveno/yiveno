@@ -5,6 +5,7 @@
 
 import { replaceMarkdownImagesWithAlt } from '@/core/excerpt-format/extract-markdown-images'
 import type { MemoryItem } from '@/core/memory/memory-item'
+import { getAliveNoteBodiesOverride } from '@/core/memory/alive-note-bodies-override'
 
 const MAX_TITLE = 200
 const MAX_EXCERPT = 800
@@ -41,7 +42,12 @@ export function buildEmbeddingTextFromMemoryItem(item: MemoryItem): string {
     item.type === 'text_excerpt'
       ? clipExcerptBody(item.clues.textExcerpt ?? item.payload.selectedText, MAX_EXCERPT)
       : clipExcerptBody(item.clues.textExcerpt ?? item.clues.summary, MAX_EXCERPT)
-  const note = clip(item.clues.note, MAX_NOTE)
+  const override = getAliveNoteBodiesOverride(item)
+  const noteSource =
+    override != null && override.length > 0
+      ? override.map(entry => entry.body).join('\n')
+      : (item.clues.note ?? '')
+  const note = clip(noteSource, MAX_NOTE)
   const keywords = clip(item.clues.keywords.join(' '), MAX_KEYWORDS)
 
   const parts = [title, excerpt, note, keywords].filter(Boolean)

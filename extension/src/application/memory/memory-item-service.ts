@@ -5,7 +5,13 @@
 
 import { buildExcerptMediaPendingRefs } from '@/application/memory/build-excerpt-media-pending-refs'
 import { kickExcerptMediaQueue } from '@/application/memory/excerpt-media-queue'
-import { projectAnnotationToBookmarks } from '@/application/memory/project-bookmark-note-annotation'
+import {
+  appendNoteEntry,
+  attachCaptureNote,
+  deleteNoteEntry,
+  listAliveNotesForMemoryItem,
+  updateNoteEntryBody
+} from '@/application/memory/note-timeline-service'
 import { scheduleAsyncMemoryEmbedding } from '@/application/memory/schedule-async-memory-embedding'
 import { scheduleAsyncMemoryLlmEnrichment } from '@/application/memory/schedule-async-memory-llm-enrichment'
 import {
@@ -21,7 +27,7 @@ import {
 import type { CreateBookmarkInput, CreateTextExcerptInput } from '@/core/memory/create-memory-item'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import type { SupportedMemoryItemType } from '@/core/memory/memory-item-type'
-import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
+import { NoteEntryLimitError } from '@/core/memory/note-entry'
 import {
   buildFilterClueFromParsed,
   pickPostingLookupTokensFromParsed,
@@ -74,7 +80,8 @@ export class MemoryItemService {
   /**
    * 捕获选中文本为 Text Excerpt MemoryItem；落库后异步稀疏 LLM enrichment + Pro embedding。
    * 命中保存去重时跳过 enrichment/embedding（已存条目落库时已调度过，不重复烧配额）。
-   * 重复且本次带附注、已存条目无附注 → 补写附注；已存已有附注则保留原附注。
+   * 附注走时间轴：新建 = 首节点；duplicate = 追加新节点（不覆盖、不因已有附注丢弃）。
+   * 节点写入失败向上抛——不得假报全成功。
    */
   async captureTextExcerpt(
     input: CreateTextExcerptInput,
@@ -83,8 +90,20 @@ export class MemoryItemService {
       enqueueExcerptMedia?: boolean
     }
   ): Promise<{ item: MemoryItem; duplicate: boolean; mediaRefCount: number }> {
+    // 条目落库不经 clues.note 直写；附注统一由时间轴落节点后再投影
+    const noteForTimeline = input.clues?.note
+    const inputWithoutNote: CreateTextExcerptInput = input.clues?.note
+      ? {
+          ...input,
+          clues: (() => {
+            const { note: _drop, ...rest } = input.clues
+            return rest
+          })()
+        }
+      : input
+
     const created = options?.enqueueExcerptMedia
-      ? await this.repository.createTextExcerpt(input, {
+      ? await this.repository.createTextExcerpt(inputWithoutNote, {
           buildMediaRefs: async item => {
             if (item.type !== 'text_excerpt') {
               return []
@@ -97,34 +116,36 @@ export class MemoryItemService {
             })
           }
         })
-      : await this.repository.createTextExcerpt(input)
-    if (created.duplicate) {
-      const note = input.clues?.note?.trim()
-      if (note && !created.item.clues.note?.trim()) {
-        const updated = await this.repository.updateNote(created.item.id, note)
-        return {
-          item: updated ?? created.item,
-          duplicate: true,
-          mediaRefCount: 0
-        }
-      }
-      return { item: created.item, duplicate: true, mediaRefCount: 0 }
+      : await this.repository.createTextExcerpt(inputWithoutNote)
+
+    if (noteForTimeline?.trim()) {
+      await attachCaptureNote({
+        item: created.item,
+        note: noteForTimeline,
+        duplicate: created.duplicate
+      })
     }
-    scheduleAsyncMemoryLlmEnrichment(created.item.id)
-    scheduleAsyncMemoryEmbedding(created.item.id)
+
+    const item = (await this.repository.getById(created.item.id)) ?? created.item
+
+    if (created.duplicate) {
+      return { item, duplicate: true, mediaRefCount: 0 }
+    }
+    scheduleAsyncMemoryLlmEnrichment(item.id)
+    scheduleAsyncMemoryEmbedding(item.id)
     // 摘录已落库：kick 失败不得把保存报失败；pending refs 由 alarm / 下次唤醒续跑
     if (options?.enqueueExcerptMedia && created.mediaRefCount > 0) {
       try {
         kickExcerptMediaQueue()
       } catch (error) {
         logger.warn('Memory', '摘录媒体队列启动失败（条目已保存，将由闹钟续跑）', {
-          memoryItemId: created.item.id,
+          memoryItemId: item.id,
           mediaRefCount: created.mediaRefCount,
           error: error instanceof Error ? error.message : String(error)
         })
       }
     }
-    return created
+    return { item, duplicate: false, mediaRefCount: created.mediaRefCount }
   }
 
   /** 列出当前用户的 MemoryItem。 */
@@ -402,9 +423,8 @@ export class MemoryItemService {
   }
 
   /**
-   * 更新 clues.note（书签/摘录事后补注）。
-   * 书签：annotation 真相源双写 + 同 urlKey 投影；清附注写墓碑。
-   * 摘录：只写 clues.note，不建 annotation；上限仍 500。
+   * 兼容旧 UPDATE_MEMORY_NOTE：非空 → 追加时间轴节点并刷新投影；空串 → 拒绝（须按节点 DELETE）。
+   * 书签 / 摘录共用时间轴；上限仍按锚点 CLIENT_MAX。
    */
   async updateNote(id: string, note: string): Promise<MemoryItem | null> {
     const existing = await this.repository.getById(id)
@@ -413,38 +433,74 @@ export class MemoryItemService {
     }
 
     const trimmed = note.trim()
-    const updatedAt = new Date().toISOString()
-
-    if (existing.type === 'bookmark') {
-      if (trimmed.length > BOOKMARK_NOTE_CLIENT_MAX) {
-        throw new BookmarkNoteLimitError()
-      }
-      const url = existing.payload.url?.trim()
-      if (!url) {
-        throw new Error('bookmark_missing_url')
-      }
-      const annotation = trimmed
-        ? await bookmarkNoteAnnotationRepository.upsertAliveNote({
-            ownerId: existing.ownerId,
-            url,
-            note: trimmed,
-            updatedAt
-          })
-        : await bookmarkNoteAnnotationRepository.writeTombstone({
-            ownerId: existing.ownerId,
-            url,
-            updatedAt
-          })
-      await projectAnnotationToBookmarks(annotation)
-      // 投影后重读本条（同 url 多书签已同步）
-      return this.repository.getById(id)
+    if (!trimmed) {
+      throw new Error('NOTE_ENTRY_CLEAR_USE_DELETE')
     }
 
-    if (trimmed.length > EXCERPT_NOTE_CLIENT_MAX) {
-      // 摘录上限不变；handler 将 BookmarkNoteLimitError 与 wire Zod too_big 均映射为 MEMORY_NOTE_TOO_LONG
-      throw new BookmarkNoteLimitError('EXCERPT_NOTE_TOO_LONG')
+    try {
+      if (existing.type === 'bookmark') {
+        const url = existing.payload.url?.trim()
+        if (!url) {
+          throw new Error('bookmark_missing_url')
+        }
+        if (trimmed.length > BOOKMARK_NOTE_CLIENT_MAX) {
+          throw new NoteEntryLimitError()
+        }
+        await appendNoteEntry({
+          ownerId: existing.ownerId,
+          anchor: { kind: 'bookmark_url', url },
+          body: trimmed,
+          origin: 'user_detail'
+        })
+      } else {
+        if (trimmed.length > EXCERPT_NOTE_CLIENT_MAX) {
+          throw new NoteEntryLimitError('EXCERPT_NOTE_TOO_LONG')
+        }
+        await appendNoteEntry({
+          ownerId: existing.ownerId,
+          anchor: { kind: 'memory_item', memoryItemId: existing.id },
+          body: trimmed,
+          origin: 'user_detail'
+        })
+      }
+    } catch (error) {
+      if (error instanceof NoteEntryLimitError) {
+        throw new BookmarkNoteLimitError(error.message)
+      }
+      throw error
     }
-    return this.repository.updateNote(id, note, updatedAt)
+
+    return this.repository.getById(id)
+  }
+
+  /** 详情时间轴：列出条目存活附注节点。 */
+  async listNoteEntries(id: string) {
+    const existing = await this.repository.getById(id)
+    if (!existing) return null
+    return listAliveNotesForMemoryItem(existing)
+  }
+
+  /** 详情时间轴：编辑单节点正文。 */
+  async updateNoteEntry(input: { memoryItemId: string; noteEntryId: string; body: string }) {
+    const existing = await this.repository.getById(input.memoryItemId)
+    if (!existing) return null
+    await updateNoteEntryBody({
+      ownerId: existing.ownerId,
+      id: input.noteEntryId,
+      body: input.body
+    })
+    return this.repository.getById(input.memoryItemId)
+  }
+
+  /** 详情时间轴：删除单节点（墓碑）。 */
+  async deleteNoteEntryForItem(input: { memoryItemId: string; noteEntryId: string }) {
+    const existing = await this.repository.getById(input.memoryItemId)
+    if (!existing) return null
+    await deleteNoteEntry({
+      ownerId: existing.ownerId,
+      id: input.noteEntryId
+    })
+    return this.repository.getById(input.memoryItemId)
   }
 
   /** 书签树对齐表（chromeId / URL → Memory id；含附注）。 */

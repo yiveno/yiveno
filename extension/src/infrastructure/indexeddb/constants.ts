@@ -2,6 +2,8 @@
 export const MEMORY_DATABASE_NAME = 'YivenoMemoryDB' as const
 
 /**
+ * v17：附注时间轴 `note_entries`（按节点 id；云同步 asset `noteEntries`；Backup 含；
+ * 升级只建表与索引，存量 clues.note / bookmark annotation 由应用层幂等回填，不在 upgrade 扫 memory_items）。
  * v16：书签附注真相源 `bookmark_note_annotations`（按 owner+urlKey；云同步 asset；Backup 含；
  * 升级建表后由应用层从书签 clues.note 幂等回填，不在 upgrade 事务扫 memory_items）。
  * v15：摘录媒体旁路三表 `memory_media_blobs` / `memory_item_media_refs` / `memory_media_meta`
@@ -16,7 +18,7 @@ export const MEMORY_DATABASE_NAME = 'YivenoMemoryDB' as const
  * v7：命题向量派生表 `memory_note_embeddings`（可重算缓存；不进 Backup；恢复后重建）。
  * v6：死链巡检派生表 `memory_link_status`（可重算；不进 Backup）。
  */
-export const MEMORY_DATABASE_VERSION = 16 as const
+export const MEMORY_DATABASE_VERSION = 17 as const
 
 export const MEMORY_ITEM_STORE = 'memory_items' as const
 
@@ -108,6 +110,30 @@ export const BOOKMARK_NOTE_ANNOTATIONS_INDEX_BY_OWNER = 'by_owner' as const
 
 /** ownerId + updatedAt，增量 push / pull 扫描。 */
 export const BOOKMARK_NOTE_ANNOTATIONS_INDEX_BY_OWNER_UPDATED = 'by_owner_updated' as const
+
+/**
+ * 附注时间轴节点（真相源；云同步 asset；Backup 含）。
+ * keyPath = id；按 ownerId 分桶。
+ */
+export const NOTE_ENTRIES_STORE = 'note_entries' as const
+
+/** ownerId，按归属枚举时间轴节点。 */
+export const NOTE_ENTRIES_INDEX_BY_OWNER = 'by_owner' as const
+
+/** ownerId + updatedAt，增量 push / pull 扫描。 */
+export const NOTE_ENTRIES_INDEX_BY_OWNER_UPDATED = 'by_owner_updated' as const
+
+/** ownerId + memoryItemId，按摘录锚点查询。 */
+export const NOTE_ENTRIES_INDEX_BY_OWNER_MEMORY_ITEM = 'by_owner_memory_item' as const
+
+/** ownerId + urlKey，按书签 URL 锚点查询。 */
+export const NOTE_ENTRIES_INDEX_BY_OWNER_URL_KEY = 'by_owner_url_key' as const
+
+/**
+ * 附注时间轴存量回填标记（每 owner 一条；本地-only）。
+ * keyPath = ownerId。
+ */
+export const NOTE_ENTRIES_BACKFILL_META_STORE = 'note_entries_backfill_meta' as const
 
 /**
  * 框选裁剪截图（独立；本地-only；不进 Backup / 云同步）。

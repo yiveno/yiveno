@@ -4,6 +4,8 @@ import { invalidateBookmarkVaultTreeOnChromeChange } from '@/background/handlers
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import { memoryItemService } from '@/application/memory/memory-item-service'
 import { BookmarkNoteLimitError } from '@/core/memory/bookmark-note-annotation'
+import { NoteEntryLimitError } from '@/core/memory/note-entry'
+import { appendNoteEntry } from '@/application/memory/note-timeline-service'
 import { searchVaultByOmniboxKeyword } from '@/application/vault/vault-keyword-search'
 import { capturePagePreviewOnSave } from '@/application/memory/page-preview-capture-service'
 import { recordMemoryOpen } from '@/application/memory/record-memory-open'
@@ -34,7 +36,11 @@ import {
   parseExportDetailExportPayload,
   parseGetExcerptMediaRepairInventoryPayload,
   parseRetryExcerptMediaRefPayload,
-  parseUpdateMemoryNotePayload
+  parseUpdateMemoryNotePayload,
+  parseListNoteEntriesPayload,
+  parseAddNoteEntryPayload,
+  parseUpdateNoteEntryPayload,
+  parseDeleteNoteEntryPayload
 } from '@/core/messaging/memory-messages'
 import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
 import { kickExcerptMediaQueue } from '@/application/memory/excerpt-media-queue'
@@ -436,7 +442,7 @@ export async function handleDeleteMemoryItem(payload: unknown): Promise<MemoryBa
   }
 }
 
-/** 更新 clues.note（书签/摘录事后补注）。 */
+/** 兼容：非空附注追加时间轴节点并刷新投影。 */
 export async function handleUpdateMemoryNote(payload: unknown): Promise<MemoryBackgroundResponse> {
   const startedAt = flowStart('Memory', '更新附注')
   try {
@@ -454,14 +460,15 @@ export async function handleUpdateMemoryNote(payload: unknown): Promise<MemoryBa
     })
     return { ok: true, item }
   } catch (error) {
-    if (error instanceof BookmarkNoteLimitError) {
+    if (error instanceof BookmarkNoteLimitError || error instanceof NoteEntryLimitError) {
       flowFail('Memory', '更新附注', startedAt, error)
       return toErrorResponse('MEMORY_NOTE_TOO_LONG', error)
     }
     // wire Zod max(5000) 先于 service：映射 MEMORY_NOTE_TOO_LONG（禁止落成 MEMORY_OPERATION_FAILED）
     if (error instanceof ZodError) {
       const noteTooLong = error.issues.some(
-        issue => issue.path.includes('note') && issue.code === 'too_big'
+        issue =>
+          (issue.path.includes('note') || issue.path.includes('body')) && issue.code === 'too_big'
       )
       if (noteTooLong) {
         flowFail('Memory', '更新附注', startedAt, error)
@@ -469,6 +476,134 @@ export async function handleUpdateMemoryNote(payload: unknown): Promise<MemoryBa
       }
     }
     flowFail('Memory', '更新附注', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
+/** 列出条目存活附注时间轴。 */
+export async function handleListNoteEntries(payload: unknown): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('Memory', '列出附注时间轴')
+  try {
+    const input = parseListNoteEntriesPayload(payload)
+    const entries = await memoryItemService.listNoteEntries(input.memoryItemId)
+    if (entries == null) {
+      flowOk('Memory', '列出附注时间轴', startedAt, { id: input.memoryItemId, found: false })
+      return toErrorResponse('MEMORY_NOT_FOUND')
+    }
+    flowOk('Memory', '列出附注时间轴', startedAt, {
+      id: input.memoryItemId,
+      count: entries.length
+    })
+    return { ok: true, noteEntries: entries }
+  } catch (error) {
+    flowFail('Memory', '列出附注时间轴', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
+/** 详情追加时间轴节点。 */
+export async function handleAddNoteEntry(payload: unknown): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('Memory', '追加附注节点')
+  try {
+    const input = parseAddNoteEntryPayload(payload)
+    const existing = await memoryItemService.getById(input.memoryItemId)
+    if (!existing) {
+      flowOk('Memory', '追加附注节点', startedAt, { id: input.memoryItemId, found: false })
+      return toErrorResponse('MEMORY_NOT_FOUND')
+    }
+    if (existing.type === 'bookmark') {
+      const url = existing.payload.url?.trim()
+      if (!url) {
+        return toErrorResponse('MEMORY_OPERATION_FAILED')
+      }
+      await appendNoteEntry({
+        ownerId: existing.ownerId,
+        anchor: { kind: 'bookmark_url', url },
+        body: input.body,
+        origin: 'user_detail'
+      })
+    } else {
+      await appendNoteEntry({
+        ownerId: existing.ownerId,
+        anchor: { kind: 'memory_item', memoryItemId: existing.id },
+        body: input.body,
+        origin: 'user_detail'
+      })
+    }
+    invalidateBookmarkSyncAlignmentCache()
+    invalidateBookmarkVaultTreeOnChromeChange()
+    const item = await memoryItemService.getById(input.memoryItemId)
+    if (!item) {
+      return toErrorResponse('MEMORY_NOT_FOUND')
+    }
+    flowOk('Memory', '追加附注节点', startedAt, { id: item.id })
+    return { ok: true, item }
+  } catch (error) {
+    if (error instanceof NoteEntryLimitError || error instanceof BookmarkNoteLimitError) {
+      flowFail('Memory', '追加附注节点', startedAt, error)
+      return toErrorResponse('MEMORY_NOTE_TOO_LONG', error)
+    }
+    if (error instanceof ZodError) {
+      const tooBig = error.issues.some(
+        issue => issue.path.includes('body') && issue.code === 'too_big'
+      )
+      if (tooBig) {
+        flowFail('Memory', '追加附注节点', startedAt, error)
+        return toErrorResponse('MEMORY_NOTE_TOO_LONG', error)
+      }
+    }
+    flowFail('Memory', '追加附注节点', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
+/** 编辑时间轴节点正文。 */
+export async function handleUpdateNoteEntry(payload: unknown): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('Memory', '编辑附注节点')
+  try {
+    const input = parseUpdateNoteEntryPayload(payload)
+    const item = await memoryItemService.updateNoteEntry({
+      memoryItemId: input.memoryItemId,
+      noteEntryId: input.noteEntryId,
+      body: input.body
+    })
+    if (!item) {
+      flowOk('Memory', '编辑附注节点', startedAt, { id: input.memoryItemId, found: false })
+      return toErrorResponse('MEMORY_NOT_FOUND')
+    }
+    invalidateBookmarkSyncAlignmentCache()
+    invalidateBookmarkVaultTreeOnChromeChange()
+    flowOk('Memory', '编辑附注节点', startedAt, { id: item.id, noteEntryId: input.noteEntryId })
+    return { ok: true, item }
+  } catch (error) {
+    if (error instanceof NoteEntryLimitError || error instanceof BookmarkNoteLimitError) {
+      flowFail('Memory', '编辑附注节点', startedAt, error)
+      return toErrorResponse('MEMORY_NOTE_TOO_LONG', error)
+    }
+    flowFail('Memory', '编辑附注节点', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
+/** 删除时间轴节点（墓碑）。 */
+export async function handleDeleteNoteEntry(payload: unknown): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('Memory', '删除附注节点')
+  try {
+    const input = parseDeleteNoteEntryPayload(payload)
+    const item = await memoryItemService.deleteNoteEntryForItem({
+      memoryItemId: input.memoryItemId,
+      noteEntryId: input.noteEntryId
+    })
+    if (!item) {
+      flowOk('Memory', '删除附注节点', startedAt, { id: input.memoryItemId, found: false })
+      return toErrorResponse('MEMORY_NOT_FOUND')
+    }
+    invalidateBookmarkSyncAlignmentCache()
+    invalidateBookmarkVaultTreeOnChromeChange()
+    flowOk('Memory', '删除附注节点', startedAt, { id: item.id, noteEntryId: input.noteEntryId })
+    return { ok: true, item }
+  } catch (error) {
+    flowFail('Memory', '删除附注节点', startedAt, error)
     return toErrorResponse('MEMORY_OPERATION_FAILED', error)
   }
 }

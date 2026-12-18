@@ -601,6 +601,7 @@ export async function deleteAllCloudMemoryForOwner(
   deletedBackups: number
   deletedPreferences: number
   deletedBookmarkNotes: number
+  deletedNoteEntries: number
 }> {
   const supabase = requireClient(env)
 
@@ -664,12 +665,14 @@ export async function deleteAllCloudMemoryForOwner(
     deletedItems,
     deletedBackups,
     deletedPreferences: assets.deletedPreferences,
-    deletedBookmarkNotes: assets.deletedBookmarkNotes
+    deletedBookmarkNotes: assets.deletedBookmarkNotes,
+    deletedNoteEntries: assets.deletedNoteEntries
   })
   return {
     deletedItems,
     deletedBackups,
     deletedPreferences: assets.deletedPreferences,
-    deletedBookmarkNotes: assets.deletedBookmarkNotes
+    deletedBookmarkNotes: assets.deletedBookmarkNotes,
+    deletedNoteEntries: assets.deletedNoteEntries
   }
 }

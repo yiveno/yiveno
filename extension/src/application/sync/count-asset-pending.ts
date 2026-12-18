@@ -7,6 +7,7 @@ import {
   isBookmarkNoteTombstone,
   type BookmarkNoteAnnotation
 } from '@/core/memory/bookmark-note-annotation'
+import { isNoteEntryTombstone, type NoteEntry } from '@/core/memory/note-entry'
 import {
   isUserPreferenceTombstone,
   type UserPreferenceRecord
@@ -64,6 +65,28 @@ export function countPendingBookmarkNotes(input: {
     }
     // 回填待推：仅存活计；墓碑带标记不计（靠水位严格大于）
     if (!isBookmarkNoteTombstone(row) && row.backfillPendingPush === true) {
+      return sum + 1
+    }
+    return sum
+  }, 0)
+}
+
+/**
+ * 时间轴节点 pending：N（与 bookmarkNotes 同口径）。
+ */
+export function countPendingNoteEntries(input: {
+  rows: readonly NoteEntry[]
+  assetLastPushedAt: string | null | undefined
+}): number {
+  const { rows, assetLastPushedAt } = input
+  if (assetLastPushedAt == null || assetLastPushedAt === '') {
+    return rows.reduce((sum, row) => (isNoteEntryTombstone(row) ? sum : sum + 1), 0)
+  }
+  return rows.reduce((sum, row) => {
+    if (row.updatedAt > assetLastPushedAt) {
+      return sum + 1
+    }
+    if (!isNoteEntryTombstone(row) && row.backfillPendingPush === true) {
       return sum + 1
     }
     return sum

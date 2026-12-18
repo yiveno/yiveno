@@ -165,7 +165,7 @@ describe('memory-handler', () => {
     expect(withoutNote.item.clues.title).toBeTruthy()
   })
 
-  it('手动路径 duplicate：已有附注不覆盖；无附注时可补写', async () => {
+  it('手动路径 duplicate：有附注时追加节点（投影=最新）；无附注时可补写', async () => {
     const first = await handleCaptureManualTextExcerpt({
       text: 'manual dup note body',
       note: 'original note'
@@ -175,16 +175,17 @@ describe('memory-handler', () => {
       return
     }
 
-    const overwriteAttempt = await handleCaptureManualTextExcerpt({
+    const appendAttempt = await handleCaptureManualTextExcerpt({
       text: 'manual dup note body',
-      note: 'should not replace'
+      note: 'second look'
     })
-    expect(overwriteAttempt.ok).toBe(true)
-    if (!overwriteAttempt.ok || !('item' in overwriteAttempt)) {
+    expect(appendAttempt.ok).toBe(true)
+    if (!appendAttempt.ok || !('item' in appendAttempt)) {
       return
     }
-    expect(overwriteAttempt.duplicate).toBe(true)
-    expect(overwriteAttempt.item.clues.note).toBe('original note')
+    expect(appendAttempt.duplicate).toBe(true)
+    // 投影 = 最近存活；历史节点仍在时间轴（ADR-034）
+    expect(appendAttempt.item.clues.note).toBe('second look')
 
     const bare = await handleCaptureManualTextExcerpt({
       text: 'manual dup fill note body'
@@ -344,15 +345,14 @@ describe('memory-handler', () => {
     }
     expect(updated.item.clues.note).toBe('plan for the leadership review')
 
+    // 空串不得清空整轴；须 DELETE_NOTE_ENTRY
     const cleared = await handleUpdateMemoryNote({
       id: captured.id,
       note: ''
     })
-    expect(cleared.ok).toBe(true)
-    if (!cleared.ok || !('item' in cleared)) {
-      return
-    }
-    expect(cleared.item.clues.note).toBeUndefined()
+    expect(cleared.ok).toBe(false)
+    const reread = await memoryItemService.getById(captured.id)
+    expect(reread?.clues.note).toBe('plan for the leadership review')
   })
 
   it('P2-3：直调 wire 超 5000 → MEMORY_NOTE_TOO_LONG 且不落盘', async () => {

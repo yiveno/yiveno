@@ -52,6 +52,7 @@ export const APP_ICON_NAMES = [
   'looks_two',
   'message_circle_plus',
   'mic',
+  'more_horiz',
   'note',
   'open_in_new',
   'package',
@@ -127,6 +128,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   looks_two: 'custom-step-2',
   message_circle_plus: 'MessageCirclePlus',
   mic: 'Mic',
+  more_horiz: 'MoreHorizontal',
   note: 'Notebook',
   open_in_new: 'ExternalLink',
   package: 'Package',
@@ -489,6 +491,12 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'M12 19v3' }],
     ['path', { d: 'M19 10v2a7 7 0 0 1-14 0v-2' }],
     ['rect', { x: '9', y: '2', width: '6', height: '13', rx: '3' }]
+  ] as const,
+  // Lucide MoreHorizontal：附注时间轴折叠入口（还有更多）
+  more_horiz: [
+    ['circle', { cx: '12', cy: '12', r: '1' }],
+    ['circle', { cx: '19', cy: '12', r: '1' }],
+    ['circle', { cx: '5', cy: '12', r: '1' }]
   ] as const,
   note: [
     ['path', { d: 'M2 6h4' }],

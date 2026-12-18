@@ -37,6 +37,12 @@ import {
   BOOKMARK_NOTE_ANNOTATIONS_STORE,
   BOOKMARK_NOTE_ANNOTATIONS_INDEX_BY_OWNER,
   BOOKMARK_NOTE_ANNOTATIONS_INDEX_BY_OWNER_UPDATED,
+  NOTE_ENTRIES_STORE,
+  NOTE_ENTRIES_INDEX_BY_OWNER,
+  NOTE_ENTRIES_INDEX_BY_OWNER_UPDATED,
+  NOTE_ENTRIES_INDEX_BY_OWNER_MEMORY_ITEM,
+  NOTE_ENTRIES_INDEX_BY_OWNER_URL_KEY,
+  NOTE_ENTRIES_BACKFILL_META_STORE,
   MEMORY_REGION_PREVIEW_STORE,
   MEMORY_REGION_PREVIEW_INDEX_BY_OWNER,
   MEMORY_REGION_PREVIEW_INDEX_BY_OWNER_CAPTURED,
@@ -309,6 +315,30 @@ export function upgradeMemoryDatabase(
         ['ownerId', 'updatedAt'],
         { unique: false }
       )
+    }
+  }
+
+  // v17：附注时间轴（build-only + contains guard；存量回填由应用层幂等执行，不扫 memory_items）。
+  if (oldVersion < 17 && newVersion >= 17) {
+    if (!database.objectStoreNames.contains(NOTE_ENTRIES_STORE)) {
+      const timelineStore = database.createObjectStore(NOTE_ENTRIES_STORE, {
+        keyPath: 'id'
+      })
+      timelineStore.createIndex(NOTE_ENTRIES_INDEX_BY_OWNER, 'ownerId', { unique: false })
+      timelineStore.createIndex(NOTE_ENTRIES_INDEX_BY_OWNER_UPDATED, ['ownerId', 'updatedAt'], {
+        unique: false
+      })
+      timelineStore.createIndex(
+        NOTE_ENTRIES_INDEX_BY_OWNER_MEMORY_ITEM,
+        ['ownerId', 'memoryItemId'],
+        { unique: false }
+      )
+      timelineStore.createIndex(NOTE_ENTRIES_INDEX_BY_OWNER_URL_KEY, ['ownerId', 'urlKey'], {
+        unique: false
+      })
+    }
+    if (!database.objectStoreNames.contains(NOTE_ENTRIES_BACKFILL_META_STORE)) {
+      database.createObjectStore(NOTE_ENTRIES_BACKFILL_META_STORE, { keyPath: 'ownerId' })
     }
   }
 }

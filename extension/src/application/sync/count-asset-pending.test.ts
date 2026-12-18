@@ -6,9 +6,11 @@ import { describe, expect, it } from 'vitest'
 
 import {
   countPendingBookmarkNotes,
+  countPendingNoteEntries,
   countPendingPreference
 } from '@/application/sync/count-asset-pending'
 import type { BookmarkNoteAnnotation } from '@/core/memory/bookmark-note-annotation'
+import type { NoteEntry } from '@/core/memory/note-entry'
 import type { UserPreferenceRecord } from '@/core/preferences/user-preference'
 
 const OWNER = '22222222-2222-4222-8222-222222222222'
@@ -164,5 +166,54 @@ describe('countPendingBookmarkNotes', () => {
         assetLastPushedAt: wm
       })
     ).toBe(0)
+  })
+})
+
+function entry(
+  updatedAt: string,
+  deletedAt?: string,
+  opts?: { backfillPendingPush?: boolean }
+): NoteEntry {
+  return {
+    id: 'nle_pending_test',
+    ownerId: OWNER,
+    anchorKind: 'memory_item',
+    memoryItemId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+    urlKey: null,
+    url: null,
+    body: deletedAt ? null : 'timeline note',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt,
+    deletedAt: deletedAt ?? null,
+    origin: 'user_detail',
+    ...(opts?.backfillPendingPush === true ? { backfillPendingPush: true } : {})
+  }
+}
+
+describe('countPendingNoteEntries', () => {
+  it('无水位：存活全计、墓碑不计', () => {
+    expect(
+      countPendingNoteEntries({
+        rows: [
+          entry('2026-01-01T00:00:00.000Z'),
+          entry('2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z')
+        ],
+        assetLastPushedAt: undefined
+      })
+    ).toBe(1)
+  })
+
+  it('有水位：严格大于或存活 backfillPendingPush', () => {
+    const wm = '2026-06-01T00:00:00.000Z'
+    expect(
+      countPendingNoteEntries({
+        rows: [
+          entry('2026-03-01T00:00:00.000Z'),
+          entry('2026-07-01T00:00:00.000Z'),
+          entry('2026-03-01T00:00:00.000Z', undefined, { backfillPendingPush: true })
+        ],
+        assetLastPushedAt: wm
+      })
+    ).toBe(2)
   })
 })

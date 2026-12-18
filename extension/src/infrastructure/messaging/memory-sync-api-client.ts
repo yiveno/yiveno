@@ -50,6 +50,8 @@ export function stripLocalOnlyClueFieldsForCloud(item: MemoryItem): MemoryItem {
 export type SyncAssetsStatusData = {
   preferenceCount: number
   bookmarkNoteCount: number
+  /** 可选：旧 Worker 可能缺此字段 */
+  noteEntryCount?: number
   latestAssetUpdatedAt: string | null
 }
 
@@ -83,15 +85,32 @@ export type BookmarkNoteAssetPayload = {
   deletedAt?: string | null
 }
 
+/** 云端附注时间轴节点 asset 行（ADR-034）。 */
+export type NoteEntryAssetPayload = {
+  id: string
+  ownerId: string
+  anchorKind: 'memory_item' | 'bookmark_url'
+  memoryItemId: string | null
+  urlKey: string | null
+  url: string | null
+  body: string | null
+  createdAt: string
+  updatedAt: string
+  deletedAt?: string | null
+  origin: string
+}
+
 export type SyncAssetsPullData = {
   preference: UserPreferenceAssetPayload | null
   bookmarkNotes: BookmarkNoteAssetPayload[]
+  noteEntries: NoteEntryAssetPayload[]
 }
 
 export type SyncAssetsPushResult = {
   written: {
     writtenPreferences: number
     writtenBookmarkNotes: number
+    writtenNoteEntries?: number
   }
 }
 
@@ -101,6 +120,7 @@ export type CloudDeleteCounts = {
   deletedBackups: number
   deletedPreferences?: number
   deletedBookmarkNotes?: number
+  deletedNoteEntries?: number
 }
 
 interface ApiSuccess<T> {
@@ -335,8 +355,7 @@ export async function deleteRemoteAccount(accessToken: string): Promise<CloudDel
 }
 
 /**
- * 拉取云端 asset（偏好 + 书签附注）。
- * 批 B：偏好同步生命周期已接线；附注消费属批 C。
+ * 拉取云端 asset（偏好 + 书签附注投影 + 时间轴节点）。
  */
 export async function pullRemoteSyncAssets(
   accessToken: string,
@@ -352,11 +371,18 @@ export async function pullRemoteSyncAssets(
         ...(options.since ? { since: options.since } : {})
       })
     })
+    // 旧 Worker 可能缺 noteEntries；本机按空数组兼容
+    const normalized: SyncAssetsPullData = {
+      preference: data.preference,
+      bookmarkNotes: data.bookmarkNotes ?? [],
+      noteEntries: data.noteEntries ?? []
+    }
     flowOk('MemorySync', 'pull 云端 asset', startedAt, {
-      hasPreference: data.preference != null,
-      bookmarkNoteCount: data.bookmarkNotes.length
+      hasPreference: normalized.preference != null,
+      bookmarkNoteCount: normalized.bookmarkNotes.length,
+      noteEntryCount: normalized.noteEntries.length
     })
-    return data
+    return normalized
   } catch (error) {
     flowFail('MemorySync', 'pull 云端 asset', startedAt, error)
     throw error
@@ -364,19 +390,20 @@ export async function pullRemoteSyncAssets(
 }
 
 /**
- * 推送云端 asset（偏好 + 书签附注）。
- * 批 B：偏好 push 已接线（调用面不得带 bookmarkNotes）；附注属批 C。
+ * 推送云端 asset（偏好 + 书签附注投影 + 时间轴节点）。
  */
 export async function pushRemoteSyncAssets(
   accessToken: string,
   payload: {
     preference?: UserPreferenceAssetPayload
     bookmarkNotes?: BookmarkNoteAssetPayload[]
+    noteEntries?: NoteEntryAssetPayload[]
   }
 ): Promise<SyncAssetsPushResult> {
   const startedAt = flowStart('MemorySync', 'push 云端 asset', {
     hasPreference: payload.preference != null,
-    bookmarkNoteCount: payload.bookmarkNotes?.length ?? 0
+    bookmarkNoteCount: payload.bookmarkNotes?.length ?? 0,
+    noteEntryCount: payload.noteEntries?.length ?? 0
   })
   try {
     const data = await memorySyncFetch<{
@@ -387,12 +414,16 @@ export async function pushRemoteSyncAssets(
         ...(payload.preference ? { preference: payload.preference } : {}),
         ...(payload.bookmarkNotes && payload.bookmarkNotes.length > 0
           ? { bookmarkNotes: payload.bookmarkNotes }
+          : {}),
+        ...(payload.noteEntries && payload.noteEntries.length > 0
+          ? { noteEntries: payload.noteEntries }
           : {})
       })
     })
     flowOk('MemorySync', 'push 云端 asset', startedAt, {
       writtenPreferences: data.written.writtenPreferences,
-      writtenBookmarkNotes: data.written.writtenBookmarkNotes
+      writtenBookmarkNotes: data.written.writtenBookmarkNotes,
+      writtenNoteEntries: data.written.writtenNoteEntries ?? 0
     })
     return { written: data.written }
   } catch (error) {

@@ -100,6 +100,23 @@ vi.mock('@/application/memory/ensure-bookmark-note-annotation-backfill', () => (
     ensureBookmarkNoteAnnotationBackfillMock(ownerIds)
 }))
 
+const ensureNoteEntriesBackfillMock = vi.hoisted(() =>
+  vi.fn(async (_ownerIds: readonly string[]) => ({ written: 0, skipped: 0 }))
+)
+
+vi.mock('@/application/memory/note-timeline-service', () => ({
+  ensureNoteEntriesBackfill: (
+    ownerIds: readonly string[]
+  ): Promise<{ written: number; skipped: number }> => ensureNoteEntriesBackfillMock(ownerIds)
+}))
+
+vi.mock('@/infrastructure/indexeddb/note-entry-repository', () => ({
+  noteEntryRepository: {
+    listByOwner: vi.fn(async () => []),
+    listDistinctOwnerIds: emptyDistinctOwnersMock
+  }
+}))
+
 vi.mock('@/application/identity/purge-owner-local-data', () => ({
   purgeOwnerLocalData: purgeOwnerLocalDataMock
 }))

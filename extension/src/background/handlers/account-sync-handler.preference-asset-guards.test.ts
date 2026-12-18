@@ -156,6 +156,24 @@ vi.mock('@/application/memory/ensure-bookmark-note-annotation-backfill', () => (
   ensureBookmarkNoteAnnotationBackfill: vi.fn(async () => ({ written: 0, skipped: 0 }))
 }))
 
+vi.mock('@/application/memory/note-timeline-service', () => ({
+  ensureNoteEntriesBackfill: vi.fn(async () => ({ written: 0, skipped: 0 }))
+}))
+
+vi.mock('@/infrastructure/indexeddb/note-entry-repository', () => ({
+  noteEntryRepository: {
+    getById: vi.fn(async () => null),
+    listByOwner: vi.fn(async () => []),
+    listUpdatedAfter: vi.fn(async () => []),
+    listDistinctOwnerIds: vi.fn(async () => []),
+    put: vi.fn(async (r: unknown) => r),
+    hardDeleteById: vi.fn(async () => undefined),
+    hasBackfillPendingPush: vi.fn(async () => false),
+    putBackfillMeta: vi.fn(async () => undefined),
+    getBackfillMeta: vi.fn(async () => null)
+  }
+}))
+
 vi.mock('@/application/memory/project-bookmark-note-annotation', () => ({
   projectAnnotationToBookmarks: vi.fn(async () => 0)
 }))
@@ -322,7 +340,11 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
     pushRemoteSyncAssetsMock.mockResolvedValue({
       written: { writtenPreferences: 0, writtenBookmarkNotes: 0 }
     })
-    pullRemoteSyncAssetsMock.mockResolvedValue({ preference: null, bookmarkNotes: [] })
+    pullRemoteSyncAssetsMock.mockResolvedValue({
+      preference: null,
+      bookmarkNotes: [],
+      noteEntries: []
+    })
   })
 
   it('双边皆空：先 remapLocalProfile 再跑真实 alignPreferenceAssets', async () => {
@@ -333,7 +355,7 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
     })
     pullRemoteSyncAssetsMock.mockImplementation(async () => {
       order.push('pull_asset')
-      return { preference: null, bookmarkNotes: [] }
+      return { preference: null, bookmarkNotes: [], noteEntries: [] }
     })
 
     const result = await handleSetSyncEnabled(true)
@@ -386,7 +408,8 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
           updatedAt: '2026-02-01T00:00:00.000Z',
           deletedAt: null
         }
-      ]
+      ],
+      noteEntries: []
     })
     const result = await handleIncrementalMemorySync()
     expect(result.ok).toBe(true)
@@ -467,6 +490,7 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
         deletedAt: null
       }
       bookmarkNotes: never[]
+      noteEntries: never[]
     }>()
     pullRemoteSyncAssetsMock.mockReturnValue(pulled.promise)
 
@@ -493,7 +517,8 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
         updatedAt: '2026-03-01T00:00:00.000Z',
         deletedAt: null
       },
-      bookmarkNotes: []
+      bookmarkNotes: [],
+      noteEntries: []
     })
 
     await setEnabledPromise
@@ -542,6 +567,7 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
         deletedAt: null
       }
       bookmarkNotes: never[]
+      noteEntries: never[]
     }>()
     pullRemoteSyncAssetsMock.mockReturnValue(pulled.promise)
 
@@ -565,7 +591,8 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
         updatedAt: '2026-03-01T00:00:00.000Z',
         deletedAt: null
       },
-      bookmarkNotes: []
+      bookmarkNotes: [],
+      noteEntries: []
     })
 
     await incrementalPromise
@@ -607,7 +634,11 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
         deletedAt: null
       }
     ])
-    pullRemoteSyncAssetsMock.mockResolvedValue({ preference: null, bookmarkNotes: [] })
+    pullRemoteSyncAssetsMock.mockResolvedValue({
+      preference: null,
+      bookmarkNotes: [],
+      noteEntries: []
+    })
 
     const result = await handleIncrementalMemorySync()
     expect(result.ok).toBe(true)
@@ -653,7 +684,8 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
         updatedAt: '2026-02-01T00:00:00.000Z',
         deletedAt: null
       },
-      bookmarkNotes: []
+      bookmarkNotes: [],
+      noteEntries: []
     })
 
     const result = await handleIncrementalMemorySync()

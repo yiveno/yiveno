@@ -18,9 +18,12 @@ import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-r
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
 import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
 import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
+import { noteEntryRepository } from '@/infrastructure/indexeddb/note-entry-repository'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import type { BookmarkNoteAnnotation } from '@/core/memory/bookmark-note-annotation'
 import { isBookmarkNoteTombstone } from '@/core/memory/bookmark-note-annotation'
+import type { NoteEntry } from '@/core/memory/note-entry'
+import { ensureNoteEntriesBackfill } from '@/application/memory/note-timeline-service'
 import type { MemoryNoteRecord, MemoryNotesMeta } from '@/core/dreaming/memory-notes-types'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
@@ -33,6 +36,8 @@ export type AssembledLocalMemoryBackup = {
   preferences: Awaited<ReturnType<typeof userPreferencesRepository.listByOwner>>
   /** 书签附注 annotation（仅存活；墓碑不当存活附注导出） */
   bookmarkNoteAnnotations: BookmarkNoteAnnotation[]
+  /** 附注时间轴（含墓碑，供恢复语义） */
+  noteEntries: NoteEntry[]
   portraitFacts: Awaited<ReturnType<typeof portraitFactsRepository.listByOwner>>
   portraitTombstones: Awaited<ReturnType<typeof portraitTombstonesRepository.listByOwner>>
 }
@@ -52,6 +57,7 @@ export async function assembleCurrentOwnerLocalMemoryBackup(): Promise<Assembled
     const ownerId = await getCurrentOwnerId()
     // 导出前先回填：未开同步时 localProfile 存量附注也须进 Backup
     await ensureBookmarkNoteAnnotationBackfill([ownerId])
+    await ensureNoteEntriesBackfill([ownerId])
     const items = stripEmbeddingsFromBackupItems(
       await memoryItemRepository.listAllByOwnerId(ownerId, { includeDeleted: true })
     )
@@ -65,6 +71,7 @@ export async function assembleCurrentOwnerLocalMemoryBackup(): Promise<Assembled
     const bookmarkNoteAnnotations = (
       await bookmarkNoteAnnotationRepository.listByOwner(ownerId, { includeDeleted: true })
     ).filter(row => !isBookmarkNoteTombstone(row))
+    const noteEntries = await noteEntryRepository.listByOwner(ownerId, { includeDeleted: true })
     const portraitFacts = (await portraitFactsRepository.listByOwner(ownerId)).filter(
       fact => fact.inPortrait || fact.state !== 'invalid'
     )
@@ -76,6 +83,7 @@ export async function assembleCurrentOwnerLocalMemoryBackup(): Promise<Assembled
       hasMeta: memoryNotesMeta != null,
       preferenceCount: preferences.length,
       bookmarkNoteAnnotationCount: bookmarkNoteAnnotations.length,
+      noteEntryCount: noteEntries.length,
       portraitFactCount: portraitFacts.length,
       portraitTombstoneCount: portraitTombstones.length
     })
@@ -86,6 +94,7 @@ export async function assembleCurrentOwnerLocalMemoryBackup(): Promise<Assembled
       memoryNotesMeta,
       preferences,
       bookmarkNoteAnnotations,
+      noteEntries,
       portraitFacts,
       portraitTombstones
     }

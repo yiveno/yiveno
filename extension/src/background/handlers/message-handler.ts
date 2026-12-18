@@ -101,7 +101,11 @@ import {
   handleRecordMemoryOpen,
   handleRecordRecallDismiss,
   handleRecordRecallSettle,
-  handleUpdateMemoryNote
+  handleUpdateMemoryNote,
+  handleListNoteEntries,
+  handleAddNoteEntry,
+  handleUpdateNoteEntry,
+  handleDeleteNoteEntry
 } from '@/background/handlers/memory-handler'
 import {
   handleGetRecallPageContext,
@@ -286,6 +290,14 @@ async function dispatchBackgroundMessage(
       return handleDeleteMemoryItem(message.payload)
     case 'UPDATE_MEMORY_NOTE':
       return handleUpdateMemoryNote(message.payload)
+    case 'LIST_NOTE_ENTRIES':
+      return handleListNoteEntries(message.payload)
+    case 'ADD_NOTE_ENTRY':
+      return handleAddNoteEntry(message.payload)
+    case 'UPDATE_NOTE_ENTRY':
+      return handleUpdateNoteEntry(message.payload)
+    case 'DELETE_NOTE_ENTRY':
+      return handleDeleteNoteEntry(message.payload)
     case 'RECORD_MEMORY_OPEN':
       return handleRecordMemoryOpen(message.payload)
     case 'RECORD_RECALL_DISMISS':

@@ -565,6 +565,8 @@ export type ExportLocalMemoryResponse =
       preferences?: unknown[]
       /** 书签附注 annotation（与页面侧 assemble 同构；仅存活）。 */
       bookmarkNoteAnnotations?: unknown[]
+      /** 附注时间轴节点（含墓碑语义；可空数组）。 */
+      noteEntries?: unknown[]
       /** v2：画像事实（可空数组）。 */
       portraitFacts?: unknown[]
       /** v2：画像墓碑（可空数组）。 */

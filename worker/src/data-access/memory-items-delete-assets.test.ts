@@ -105,6 +105,7 @@ function createDeleteMock(state: DeleteState) {
             if (table === 'memory_sync_backups') state.deleted.backup = true
             if (table === 'user_preferences') state.deleted.pref = true
             if (table === 'bookmark_notes') state.deleted.note = true
+            if (table === 'user_note_entries') state.deleted.entry = true
             resolve({ data: null, count: null, error: null })
             return
           }
@@ -118,7 +119,9 @@ function createDeleteMock(state: DeleteState) {
                     ? state.prefCount
                     : table === 'bookmark_notes'
                       ? state.noteCount
-                      : 0
+                      : table === 'user_note_entries'
+                        ? (state.entryCount ?? 0)
+                        : 0
             resolve({ data: null, count, error: null })
             return
           }
@@ -140,7 +143,11 @@ function createReplaceMock(state: ReplaceState) {
   return {
     from(table: string) {
       state.tableCalls.push(table)
-      if (table === 'user_preferences' || table === 'bookmark_notes') {
+      if (
+        table === 'user_preferences' ||
+        table === 'bookmark_notes' ||
+        table === 'user_note_entries'
+      ) {
         throw new Error(`asset_table_touched:${table}`)
       }
       if (table === 'memory_sync_backups') {
@@ -271,16 +278,19 @@ describe('deleteAllCloudMemoryForOwner asset 扩面', () => {
       deletedItems: 3,
       deletedBackups: 1,
       deletedPreferences: 1,
-      deletedBookmarkNotes: 4
+      deletedBookmarkNotes: 4,
+      deletedNoteEntries: 0
     })
     expect(state.deleted).toEqual({
       memory: true,
       backup: true,
       pref: true,
-      note: true
+      note: true,
+      entry: true
     })
     expect(state.tableCalls).toContain('user_preferences')
     expect(state.tableCalls).toContain('bookmark_notes')
+    expect(state.tableCalls).toContain('user_note_entries')
   })
 })
 
@@ -301,6 +311,7 @@ describe('replace / restore 不碰 asset（I3）', () => {
     )
     expect(state.tableCalls).not.toContain('user_preferences')
     expect(state.tableCalls).not.toContain('bookmark_notes')
+    expect(state.tableCalls).not.toContain('user_note_entries')
   })
 
   test('restoreMemoryItemsFromLatestBackup 零 asset 表调用', async () => {
@@ -314,7 +325,11 @@ describe('replace / restore 不碰 asset（I3）', () => {
     const client = {
       from(table: string) {
         state.tableCalls.push(table)
-        if (table === 'user_preferences' || table === 'bookmark_notes') {
+        if (
+          table === 'user_preferences' ||
+          table === 'bookmark_notes' ||
+          table === 'user_note_entries'
+        ) {
           throw new Error(`asset_table_touched:${table}`)
         }
         if (table === 'memory_sync_backups') {
@@ -384,5 +399,6 @@ describe('replace / restore 不碰 asset（I3）', () => {
     expect(result.restored).toBe(1)
     expect(state.tableCalls).not.toContain('user_preferences')
     expect(state.tableCalls).not.toContain('bookmark_notes')
+    expect(state.tableCalls).not.toContain('user_note_entries')
   })
 })

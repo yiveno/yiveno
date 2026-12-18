@@ -164,11 +164,11 @@ Capture（入库 · 根）
 
 ### 4.3 附注 vs 线索 vs clues 字段 ★（最易混）
 
-| 概念                 | 英文                       | 中文                  | 是什么                                                                 | 不是什么                    |
-| -------------------- | -------------------------- | --------------------- | ---------------------------------------------------------------------- | --------------------------- |
-| **附注**             | `clues.note` / **note**    | 附注                  | 存于**条目上**、给未来自己的短提示（Capture 时或事后写入）             | 独立笔记库；`note` 条目类型 |
-| **线索（用户输入）** | **clue**                   | 线索                  | **Recall 时**用户在 composer 输入的口语                                | `MemoryItem.clues` 整包     |
-| **条目线索字段**     | `clues`（MemoryItem 字段） | 条目 clues / 线索字段 | 条目上的可问元数据：`note`、`tags`、`keywords`、`entities`、行为字段等 | 用户本轮 Recall 输入        |
+| 概念                 | 英文                       | 中文                  | 是什么                                                                                                                   | 不是什么                                  |
+| -------------------- | -------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
+| **附注**             | `clues.note` / **note**    | 附注                  | 给未来自己的短提示；**真相源 = 时间轴节点 `note_entries`（ADR-034）**；`clues.note` / bookmark annotation = 最近存活投影 | 独立笔记库；`note` 条目类型；把投影当整轴 |
+| **线索（用户输入）** | **clue**                   | 线索                  | **Recall 时**用户在 composer 输入的口语                                                                                  | `MemoryItem.clues` 整包                   |
+| **条目线索字段**     | `clues`（MemoryItem 字段） | 条目 clues / 线索字段 | 条目上的可问元数据：`note`、`tags`、`keywords`、`entities`、行为字段等                                                   | 用户本轮 Recall 输入                      |
 
 ```
 用户说的 clue              →  动词侧 · 本轮找东西输入
@@ -343,14 +343,14 @@ MemoryItem.clues.note      →  附注 · 存时写的私有提示
 
 ## 10. 代码与消息锚点（速查）
 
-| 概念     | 主要锚点                                                   |
-| -------- | ---------------------------------------------------------- |
-| 用户线索 | `clue` · `RECALL_WITH_CLUE` · `parseRecallClue`            |
-| 条目     | `MemoryItem` · `indexedDBManager`                          |
-| 附注     | `clues.note` · `UPDATE_MEMORY_NOTE`                        |
-| Outcome  | `RecallOutcome`: `top_pick` \| `need_a_clue` \| `no_match` |
-| 折叠键   | `getMemoryFoldKey` · `derive-memory-duplicate-key.ts`      |
-| i18n     | `popup_clue_*` · `t()` · `_locales/en/messages.json`       |
+| 概念     | 主要锚点                                                                       |
+| -------- | ------------------------------------------------------------------------------ |
+| 用户线索 | `clue` · `RECALL_WITH_CLUE` · `parseRecallClue`                                |
+| 条目     | `MemoryItem` · `indexedDBManager`                                              |
+| 附注     | `note_entries` · `clues.note`（投影）· `UPDATE_MEMORY_NOTE` / `ADD_NOTE_ENTRY` |
+| Outcome  | `RecallOutcome`: `top_pick` \| `need_a_clue` \| `no_match`                     |
+| 折叠键   | `getMemoryFoldKey` · `derive-memory-duplicate-key.ts`                          |
+| i18n     | `popup_clue_*` · `t()` · `_locales/en/messages.json`                           |
 
 ### 10.1 遥测事件（TTE 七事件）
 

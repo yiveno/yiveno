@@ -137,6 +137,19 @@ vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => 
   }
 }))
 
+vi.mock('@/application/memory/note-timeline-service', () => ({
+  ensureNoteEntriesBackfill: vi.fn(async () => ({ written: 0, skipped: 0 }))
+}))
+
+vi.mock('@/infrastructure/indexeddb/note-entry-repository', () => ({
+  noteEntryRepository: {
+    listByOwner: vi.fn(async () => []),
+    listDistinctOwnerIds: emptyDistinctOwnersMock,
+    put: vi.fn(async (row: unknown) => row),
+    getById: vi.fn(async () => null)
+  }
+}))
+
 vi.mock('@/infrastructure/indexeddb/portrait-facts-repository', () => ({
   portraitFactsRepository: {
     listByOwner: listPortraitFactsByOwnerMock,

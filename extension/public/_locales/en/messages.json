@@ -2731,6 +2731,30 @@
   "detail_note_add_aria": {
     "message": "Add note"
   },
+  "detail_note_form_add_title": {
+    "message": "Add note"
+  },
+  "detail_note_form_edit_title": {
+    "message": "Edit note"
+  },
+  "detail_note_form_limit": {
+    "message": "You've reached the character limit."
+  },
+  "detail_note_form_saving": {
+    "message": "Saving…"
+  },
+  "detail_note_discard_title": {
+    "message": "Discard this note?"
+  },
+  "detail_note_discard_body": {
+    "message": "This has not been saved yet. Discarding will remove what you typed."
+  },
+  "detail_note_discard_keep": {
+    "message": "Keep editing"
+  },
+  "detail_note_discard_confirm": {
+    "message": "Discard"
+  },
   "detail_note_edit_aria": {
     "message": "Edit note"
   },
@@ -3273,6 +3297,28 @@
       "field": {
         "content": "$1",
         "example": "title"
+      }
+    }
+  },
+  "explain_reason_dated_note_contains": {
+    "message": "Found “$token$” in note from $date$",
+    "placeholders": {
+      "date": {
+        "content": "$1",
+        "example": "2026-01-15"
+      },
+      "token": {
+        "content": "$2",
+        "example": "reimbursement"
+      }
+    }
+  },
+  "explain_reason_dated_note_related": {
+    "message": "Related via note from $date$",
+    "placeholders": {
+      "date": {
+        "content": "$1",
+        "example": "2026-01-15"
       }
     }
   },
@@ -5064,5 +5110,64 @@
   "settings_personalization_export_v2_tip": {
     "message": "Markdown has your words, trust tiers with source dates, and a no-longer-current section. JSON keeps dual dates, tombstones, and denials—re-import via Backup restore. Checked browsing habits export domains only.",
     "description": "UI string"
+  },
+  "detail_note_created_at_title": {
+    "message": "Created $DATETIME$",
+    "placeholders": {
+      "datetime": {
+        "content": "$1"
+      }
+    }
+  },
+  "detail_note_edited_at_title": {
+    "message": "Edited $DATETIME$",
+    "placeholders": {
+      "datetime": {
+        "content": "$1"
+      }
+    }
+  },
+  "detail_note_delete_aria": {
+    "message": "Delete note"
+  },
+  "detail_note_delete_confirm": {
+    "message": "Delete this note?"
+  },
+  "detail_note_delete_confirm_aria": {
+    "message": "Delete"
+  },
+  "detail_note_expand_body": {
+    "message": "Show more"
+  },
+  "detail_note_collapse_body": {
+    "message": "Show less"
+  },
+  "detail_note_expand_list": {
+    "message": "Show $COUNT$ more",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "detail_note_collapse_list": {
+    "message": "Show less"
+  },
+  "detail_note_fold_remaining": {
+    "message": "$COUNT$ more notes",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "detail_note_fold_collapse": {
+    "message": "Show less"
+  },
+  "detail_note_load_failed": {
+    "message": "Could not load notes"
+  },
+  "detail_note_empty_body": {
+    "message": "Write something first"
   }
 }

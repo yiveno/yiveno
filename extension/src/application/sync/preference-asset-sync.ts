@@ -11,8 +11,15 @@ import {
   mergeRemoteBookmarkNotes,
   pushAssetsWithBookmarkNoteChunks
 } from '@/application/sync/bookmark-note-asset-sync'
+import {
+  mergeRemoteNoteEntries,
+  noteEntryToAssetPayload,
+  synthesizeLegacyProjectionsAfterPull
+} from '@/application/sync/note-entry-asset-sync'
 import { ensureBookmarkNoteAnnotationBackfill } from '@/application/memory/ensure-bookmark-note-annotation-backfill'
+import { ensureNoteEntriesBackfill } from '@/application/memory/note-timeline-service'
 import { BookmarkNoteAnnotationSchema } from '@/core/memory/bookmark-note-annotation'
+import { NoteEntrySchema } from '@/core/memory/note-entry'
 import { mergePreferenceTextParts } from '@/core/preferences/merge-preference-text'
 import {
   UserPreferenceRecordSchema,
@@ -28,11 +35,13 @@ import {
   type UserPreferenceAssetPayload
 } from '@/infrastructure/messaging/memory-sync-api-client'
 import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
+import { noteEntryRepository } from '@/infrastructure/indexeddb/note-entry-repository'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 
 type NoteMergeState = Awaited<ReturnType<typeof mergeRemoteBookmarkNotes>>
+type EntryMergeState = Awaited<ReturnType<typeof mergeRemoteNoteEntries>>
 
 /** 取非空 ISO 最大值；全空返回 null（禁止墙钟兜底）。 */
 function maxIsoOrNull(...vals: Array<string | null | undefined>): string | null {
@@ -44,25 +53,29 @@ function maxIsoOrNull(...vals: Array<string | null | undefined>): string | null 
   return best
 }
 
-/** 推送偏好（可选）+ 待推附注切片；消费 noteMerge.toPush。 */
+/** 推送偏好（可选）+ 待推书签投影 + 时间轴切片。 */
 async function pushPreferenceAndPendingNotes(input: {
   accessToken: string
   preference?: UserPreferenceAssetPayload
   noteMerge: NoteMergeState
+  entryMerge: EntryMergeState
   isGenerationValid: PreferenceAssetGenerationGuard
 }): Promise<void> {
   const notes = input.noteMerge.toPush.map(annotationToAssetPayload)
+  const entries = input.entryMerge.toPush.map(noteEntryToAssetPayload)
   input.noteMerge.toPush.length = 0
+  input.entryMerge.toPush.length = 0
   await pushAssetsWithBookmarkNoteChunks({
     accessToken: input.accessToken,
     ...(input.preference ? { preference: input.preference } : {}),
     bookmarkNotes: notes,
+    noteEntries: entries,
     isGenerationValid: input.isGenerationValid
   })
 }
 
 /**
- * 水位推进成功后清账号桶全部 backfillPendingPush（单一收尾点）。
+ * 水位推进成功后清账号桶全部 backfillPendingPush（annotation + note_entries）。
  * 写失败只 log，不把已成功同步报成失败（下轮全量 pull 幂等重试）。
  */
 async function clearBackfillPendingPushMarks(ownerId: string): Promise<void> {
@@ -77,6 +90,13 @@ async function clearBackfillPendingPushMarks(ownerId: string): Promise<void> {
       await bookmarkNoteAnnotationRepository.put(BookmarkNoteAnnotationSchema.parse(rest))
       cleared += 1
     }
+    const entryRows = await noteEntryRepository.listByOwner(ownerId, { includeDeleted: true })
+    for (const row of entryRows) {
+      if (row.backfillPendingPush !== true) continue
+      const { backfillPendingPush: _drop, ...rest } = row
+      await noteEntryRepository.put(NoteEntrySchema.parse(rest))
+      cleared += 1
+    }
     if (cleared > 0) {
       logger.info('MemorySync', '已清除回填待推标记', { ownerId, cleared })
     }
@@ -89,20 +109,19 @@ async function clearBackfillPendingPushMarks(ownerId: string): Promise<void> {
 }
 
 /**
- * 推送剩余附注后按本轮观测最大值推进水位（单调不回退）。
- * 无观测（偏好/附注皆空）→ 不推水位、不清阻断态、不清待推标记
- * （无观测时 merge 后不可能残留待推标记行：有标记则必有 updatedAt 观测或已进 toPush）。
+ * 推送剩余附注/时间轴后按本轮观测最大值推进水位（单调不回退）。
  */
 async function finalizeAssetRound(input: {
   accessToken: string
   ownerId: string
   noteMerge: NoteMergeState
+  entryMerge: EntryMergeState
   preferenceUpdatedAt: string | null
   isGenerationValid: PreferenceAssetGenerationGuard
   flowName: string
   startedAt: number
 }): Promise<PreferenceAssetSyncResult | null> {
-  if (input.noteMerge.toPush.length > 0) {
+  if (input.noteMerge.toPush.length > 0 || input.entryMerge.toPush.length > 0) {
     const discarded = await discardIfGenerationInvalid(
       input.isGenerationValid,
       input.flowName,
@@ -115,13 +134,18 @@ async function finalizeAssetRound(input: {
       await pushPreferenceAndPendingNotes({
         accessToken: input.accessToken,
         noteMerge: input.noteMerge,
+        entryMerge: input.entryMerge,
         isGenerationValid: input.isGenerationValid
       })
     } catch (error) {
       return mapAssetPushCatch(error, input.flowName, input.startedAt)
     }
   }
-  const observed = maxIsoOrNull(input.preferenceUpdatedAt, input.noteMerge.maxUpdatedAt)
+  const observed = maxIsoOrNull(
+    input.preferenceUpdatedAt,
+    input.noteMerge.maxUpdatedAt,
+    input.entryMerge.maxUpdatedAt
+  )
   if (observed == null) {
     // 双空无观测：保持原水位与 blocked，禁止墙钟快进
     return null
@@ -139,13 +163,39 @@ async function finalizeAssetRound(input: {
   return watermarkResult
 }
 
-/** 同步入口回填：账号桶 + localProfile 两桶（相同则去重）；返回本轮实际写入行数。 */
+/** 同步入口回填：书签 annotation + 时间轴节点；账号桶 + localProfile。 */
 async function ensureAnnotationBackfill(ownerId: string): Promise<{ written: number }> {
   const profile = await getOrCreateLocalProfile()
   const ownerIds =
     profile.localProfileId === ownerId ? [ownerId] : [ownerId, profile.localProfileId]
-  const result = await ensureBookmarkNoteAnnotationBackfill(ownerIds)
-  return { written: result.written }
+  const annotation = await ensureBookmarkNoteAnnotationBackfill(ownerIds)
+  const timeline = await ensureNoteEntriesBackfill(ownerIds)
+  return { written: annotation.written + timeline.written }
+}
+
+/** pull 后合并书签投影 + 时间轴，并做旧客户端投影合成。 */
+async function mergePulledAssetNotes(input: {
+  ownerId: string
+  remoteNotes: Parameters<typeof mergeRemoteBookmarkNotes>[0]['remoteNotes']
+  remoteEntries: Parameters<typeof mergeRemoteNoteEntries>[0]['remoteEntries']
+  localPushSince: string | null
+  isGenerationValid: PreferenceAssetGenerationGuard
+}): Promise<{ noteMerge: NoteMergeState; entryMerge: EntryMergeState }> {
+  const noteMerge = await mergeRemoteBookmarkNotes({
+    ownerId: input.ownerId,
+    remoteNotes: input.remoteNotes,
+    localPushSince: input.localPushSince,
+    isGenerationValid: input.isGenerationValid
+  })
+  const entryMerge = await mergeRemoteNoteEntries({
+    ownerId: input.ownerId,
+    remoteEntries: input.remoteEntries,
+    localPushSince: input.localPushSince,
+    isGenerationValid: input.isGenerationValid
+  })
+  // 过渡期：旧客户端改了单条投影 → 合成新节点（确定性 id）
+  await synthesizeLegacyProjectionsAfterPull(input.ownerId)
+  return { noteMerge, entryMerge }
 }
 
 export type PreferenceAssetSyncResult =
@@ -350,9 +400,10 @@ export async function alignPreferenceAssets(
     }
 
     await ensureAnnotationBackfill(input.ownerId)
-    const noteMerge = await mergeRemoteBookmarkNotes({
+    const { noteMerge, entryMerge } = await mergePulledAssetNotes({
       ownerId: input.ownerId,
       remoteNotes: pulled.bookmarkNotes,
+      remoteEntries: pulled.noteEntries,
       localPushSince: null,
       isGenerationValid: input.isGenerationValid
     })
@@ -374,6 +425,7 @@ export async function alignPreferenceAssets(
         accessToken: input.accessToken,
         ownerId: input.ownerId,
         noteMerge,
+        entryMerge,
         preferenceUpdatedAt: null,
         isGenerationValid: input.isGenerationValid,
         flowName,
@@ -403,6 +455,7 @@ export async function alignPreferenceAssets(
           accessToken: input.accessToken,
           preference: toAssetPayload(local!),
           noteMerge,
+          entryMerge,
           isGenerationValid: input.isGenerationValid
         })
       } catch (error) {
@@ -412,6 +465,7 @@ export async function alignPreferenceAssets(
         accessToken: input.accessToken,
         ownerId: input.ownerId,
         noteMerge,
+        entryMerge,
         preferenceUpdatedAt: local!.updatedAt,
         isGenerationValid: input.isGenerationValid,
         flowName,
@@ -450,6 +504,7 @@ export async function alignPreferenceAssets(
         accessToken: input.accessToken,
         ownerId: input.ownerId,
         noteMerge,
+        entryMerge,
         preferenceUpdatedAt: remote!.updatedAt,
         isGenerationValid: input.isGenerationValid,
         flowName,
@@ -477,6 +532,7 @@ export async function alignPreferenceAssets(
             accessToken: input.accessToken,
             ownerId: input.ownerId,
             noteMerge,
+            entryMerge,
             preferenceUpdatedAt: remote!.updatedAt,
             isGenerationValid: input.isGenerationValid,
             flowName,
@@ -516,6 +572,7 @@ export async function alignPreferenceAssets(
               accessToken: input.accessToken,
               preference: toAssetPayload(local!),
               noteMerge,
+              entryMerge,
               isGenerationValid: input.isGenerationValid
             })
           } catch (error) {
@@ -527,6 +584,7 @@ export async function alignPreferenceAssets(
           accessToken: input.accessToken,
           ownerId: input.ownerId,
           noteMerge,
+          entryMerge,
           preferenceUpdatedAt: winnerUpdatedAt,
           isGenerationValid: input.isGenerationValid,
           flowName,
@@ -586,6 +644,7 @@ export async function alignPreferenceAssets(
           accessToken: input.accessToken,
           preference: toAssetPayload(merged),
           noteMerge,
+          entryMerge,
           isGenerationValid: input.isGenerationValid
         })
       } catch (error) {
@@ -614,6 +673,7 @@ export async function alignPreferenceAssets(
         accessToken: input.accessToken,
         ownerId: input.ownerId,
         noteMerge,
+        entryMerge,
         preferenceUpdatedAt: merged.updatedAt,
         isGenerationValid: input.isGenerationValid,
         flowName,
@@ -645,6 +705,7 @@ export async function alignPreferenceAssets(
             accessToken: input.accessToken,
             preference: toAssetPayload(local!),
             noteMerge,
+            entryMerge,
             isGenerationValid: input.isGenerationValid
           })
         } catch (error) {
@@ -654,6 +715,7 @@ export async function alignPreferenceAssets(
           accessToken: input.accessToken,
           ownerId: input.ownerId,
           noteMerge,
+          entryMerge,
           preferenceUpdatedAt: local!.updatedAt,
           isGenerationValid: input.isGenerationValid,
           flowName,
@@ -687,6 +749,7 @@ export async function alignPreferenceAssets(
           accessToken: input.accessToken,
           ownerId: input.ownerId,
           noteMerge,
+          entryMerge,
           preferenceUpdatedAt: remote!.updatedAt,
           isGenerationValid: input.isGenerationValid,
           flowName,
@@ -705,6 +768,7 @@ export async function alignPreferenceAssets(
         accessToken: input.accessToken,
         ownerId: input.ownerId,
         noteMerge,
+        entryMerge,
         preferenceUpdatedAt: null,
         isGenerationValid: input.isGenerationValid,
         flowName,
@@ -760,9 +824,9 @@ export async function runIncrementalPreferenceAssetSync(
 
     // 先回填再决策 pull：账号桶标记行须全量 pull + 完整 LWW，禁止增量 since 漏掉云端较新行后盲 upsert
     await ensureAnnotationBackfill(input.ownerId)
-    const hasPendingBackfillPush = await bookmarkNoteAnnotationRepository.hasBackfillPendingPush(
-      input.ownerId
-    )
+    const hasPendingBackfillPush =
+      (await bookmarkNoteAnnotationRepository.hasBackfillPendingPush(input.ownerId)) ||
+      (await noteEntryRepository.hasBackfillPendingPush(input.ownerId))
 
     let pulled: Awaited<ReturnType<typeof pullRemoteSyncAssets>>
     try {
@@ -794,9 +858,10 @@ export async function runIncrementalPreferenceAssetSync(
       }
     }
 
-    const noteMerge = await mergeRemoteBookmarkNotes({
+    const { noteMerge, entryMerge } = await mergePulledAssetNotes({
       ownerId: input.ownerId,
       remoteNotes: pulled.bookmarkNotes,
+      remoteEntries: pulled.noteEntries,
       localPushSince: hasPendingBackfillPush ? null : (syncPrefs.assetLastPushedAt ?? null),
       isGenerationValid: input.isGenerationValid
     })
@@ -809,6 +874,7 @@ export async function runIncrementalPreferenceAssetSync(
         accessToken: input.accessToken,
         ownerId: input.ownerId,
         noteMerge,
+        entryMerge,
         preferenceUpdatedAt: null,
         isGenerationValid: input.isGenerationValid,
         flowName,
@@ -837,6 +903,7 @@ export async function runIncrementalPreferenceAssetSync(
         accessToken: input.accessToken,
         ownerId: input.ownerId,
         noteMerge,
+        entryMerge,
         preferenceUpdatedAt: remote.updatedAt,
         isGenerationValid: input.isGenerationValid,
         flowName,
@@ -865,6 +932,7 @@ export async function runIncrementalPreferenceAssetSync(
           accessToken: input.accessToken,
           preference: toAssetPayload(local),
           noteMerge,
+          entryMerge,
           isGenerationValid: input.isGenerationValid
         })
       } catch (error) {
@@ -874,6 +942,7 @@ export async function runIncrementalPreferenceAssetSync(
         accessToken: input.accessToken,
         ownerId: input.ownerId,
         noteMerge,
+        entryMerge,
         preferenceUpdatedAt: local.updatedAt,
         isGenerationValid: input.isGenerationValid,
         flowName,
@@ -906,6 +975,7 @@ export async function runIncrementalPreferenceAssetSync(
           accessToken: input.accessToken,
           preference: toAssetPayload(local!),
           noteMerge,
+          entryMerge,
           isGenerationValid: input.isGenerationValid
         })
       } catch (error) {
@@ -915,6 +985,7 @@ export async function runIncrementalPreferenceAssetSync(
         accessToken: input.accessToken,
         ownerId: input.ownerId,
         noteMerge,
+        entryMerge,
         preferenceUpdatedAt: local!.updatedAt,
         isGenerationValid: input.isGenerationValid,
         flowName,
@@ -943,6 +1014,7 @@ export async function runIncrementalPreferenceAssetSync(
         accessToken: input.accessToken,
         ownerId: input.ownerId,
         noteMerge,
+        entryMerge,
         preferenceUpdatedAt: remote!.updatedAt,
         isGenerationValid: input.isGenerationValid,
         flowName,
@@ -960,6 +1032,7 @@ export async function runIncrementalPreferenceAssetSync(
         accessToken: input.accessToken,
         ownerId: input.ownerId,
         noteMerge,
+        entryMerge,
         preferenceUpdatedAt: null,
         isGenerationValid: input.isGenerationValid,
         flowName,
