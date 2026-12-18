@@ -488,6 +488,11 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
   },
   {
     from: 'pages/sidepanel/SidePanel.vue',
+    to: 'infrastructure/debug/sane-fusion-dev-decision-store',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/SidePanel.vue',
     to: 'infrastructure/storage/first-recall-onboarding-storage',
     tier: '随改动收敛'
   },

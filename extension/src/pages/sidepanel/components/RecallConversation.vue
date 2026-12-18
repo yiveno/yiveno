@@ -1866,8 +1866,8 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 
 /* 有邻域卡时：说明书退居卡后，略降字号/对比，不抢扫读；定高防 framing 晚到 CLS */
 .assistant-turn-copy--after-cards {
-  margin-top: var(--space-2xs);
   min-height: calc(var(--text-meta) * var(--leading-relaxed) * 2);
+  margin-top: var(--space-2xs);
   font-size: var(--text-meta);
   line-height: var(--leading-relaxed);
   color: var(--on-surface-muted);
@@ -1983,8 +1983,8 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-xs) var(--space-sm);
-  padding-top: var(--space-2xs);
   min-height: calc(32px + var(--space-2xs));
+  padding-top: var(--space-2xs);
 }
 
 .assistant-turn-pill {

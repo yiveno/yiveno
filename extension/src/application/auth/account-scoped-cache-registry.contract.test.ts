@@ -42,6 +42,8 @@ const DEVICE_SCOPED_KEYS: Readonly<Record<string, string>> = {
   'yiveno.coldStartPostReleaseBannerDismissedReadyAt': '本机冷启动条关闭',
   'yiveno.uiLocaleCatalog.v2': '本机 locale catalog 缓存',
   'yiveno.dev.warnErrorLogRing.v1': '本机开发者 warn 环（非账号）',
+  'yiveno.dev.lastSaneFusionDecision':
+    '本机 DEV：最近一次 SANE 融合判定快照（session；非账号；不含 clue）',
   // 非 yiveno 前缀：Vault / Library 书签树展开态（chrome.storage.session）
   vault_bookmark_tree_expanded_v1: '设备级 UI：本机会话书签树展开文件夹；跟浏览器会话不跟账号桶',
   library_bookmark_tree_expanded_v1: '设备级 UI 遗留键（Vault 改名前）；迁移后删除，跟设备会话'
