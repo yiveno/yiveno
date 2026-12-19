@@ -8,6 +8,7 @@ import type { ClueUnderstandingSource } from '../src/core/recall/understand/unde
 import type { ClueUnderstandingMode } from '../src/core/recall/understand/select-clue-understanding-mode'
 import type { ClueProcessingRejectReason } from '../src/core/recall/understand/select-clue-processing-disposition'
 import type {
+  ParsedRecallClue,
   RecallBehaviorHint,
   RecallClueConfidence,
   RecallClueIntent,
@@ -39,6 +40,11 @@ export type NluTryParsedSlotsView = {
   noteHint: boolean
   /** 内容检索词（剥时间/类型等后的词） */
   contentTerms: string[]
+  /**
+   * 跨语言 / 同文种桥接锚（retrieval-only）。
+   * 与 contentTerms 同形态：始终投影为数组；缺省或空 → `[]`（不省略键）。
+   */
+  bridgeTerms: string[]
   /** 明确排除词（not the …）；空 = 无排除槽 */
   excludeContentTerms: string[]
   /** 解析置信度 high / medium / low */
@@ -59,6 +65,34 @@ export type NluTryParsedSlotsView = {
     /** strong=有具体内容词；weak=仅弱指向 */
     strength: 'strong' | 'weak' // 强 | 弱
   } | null
+}
+
+/**
+ * 从 `ParsedRecallClue` 投影终端可读槽位（去掉 embedding 等大字段）。
+ * `bridgeTerms` 始终显式输出（空集 → `[]`，不省略）。
+ */
+export function formatParsedSlots(parsed: ParsedRecallClue): NluTryParsedSlotsView {
+  return {
+    timeLabel: parsed.timeRange?.label ?? null,
+    timeRange: parsed.timeRange ? { from: parsed.timeRange.from, to: parsed.timeRange.to } : null,
+    timeConfidence: parsed.timeConfidence ?? null,
+    objectTypes: parsed.objectTypes ?? [],
+    behaviorHints: parsed.behaviorHints ?? [],
+    noteHint: parsed.noteHint ?? false,
+    contentTerms: parsed.contentTerms,
+    bridgeTerms: parsed.bridgeTerms ?? [],
+    excludeContentTerms: parsed.excludeContentTerms ?? [],
+    confidence: parsed.confidence,
+    intent: parsed.intent ?? 'recall',
+    assistantReply: parsed.assistantReply ?? null,
+    topic: parsed.topic
+      ? {
+          terms: parsed.topic.terms,
+          source: parsed.topic.source,
+          strength: parsed.topic.strength
+        }
+      : null
+  }
 }
 
 /**

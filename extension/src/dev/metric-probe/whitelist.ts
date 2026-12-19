@@ -159,5 +159,29 @@ export function whitelistProbeSample(raw: unknown): WhitelistResult {
     sample.backlogCount = bag.backlogCount
   }
 
+  // bridge-corroboration：只拷贝有限计数，拒绝词集原文
+  const bridgeCountFields = [
+    'bridgeTermCount',
+    'sameLanguageBridgeCount',
+    'contentHitZeroCount',
+    'contentHitPositiveCount',
+    'bridgeHitZeroCount',
+    'bridgeHitOneCount',
+    'bridgeHitTwoPlusCount',
+    'corroboratedDeliveryCount',
+    'pureSemanticDeliveryCount',
+    'strongCount',
+    'candidateCount'
+  ] as const
+  for (const field of bridgeCountFields) {
+    if (
+      allowed.has(field) &&
+      typeof bag[field] === 'number' &&
+      Number.isFinite(bag[field] as number)
+    ) {
+      sample[field] = bag[field] as number
+    }
+  }
+
   return { ok: true, sample, droppedFieldCount }
 }

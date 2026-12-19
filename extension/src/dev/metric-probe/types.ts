@@ -51,6 +51,18 @@ export type ProbeRawSample = {
   consecutiveFailures?: number
   backlogAgeMinutes?: number
   backlogCount?: number
+  /** bridge-corroboration：聚合计数（无词集原文） */
+  bridgeTermCount?: number
+  sameLanguageBridgeCount?: number
+  contentHitZeroCount?: number
+  contentHitPositiveCount?: number
+  bridgeHitZeroCount?: number
+  bridgeHitOneCount?: number
+  bridgeHitTwoPlusCount?: number
+  corroboratedDeliveryCount?: number
+  pureSemanticDeliveryCount?: number
+  strongCount?: number
+  candidateCount?: number
 }
 
 /** 上报 / console 共用的聚合事件 */
@@ -98,6 +110,18 @@ export type ProbeAggregateEvent = {
   consecutiveFailures?: number
   backlogAgeMinutes?: number
   backlogCount?: number
+  /** bridge-corroboration 透传（仅计数） */
+  bridgeTermCount?: number
+  sameLanguageBridgeCount?: number
+  contentHitZeroCount?: number
+  contentHitPositiveCount?: number
+  bridgeHitZeroCount?: number
+  bridgeHitOneCount?: number
+  bridgeHitTwoPlusCount?: number
+  corroboratedDeliveryCount?: number
+  pureSemanticDeliveryCount?: number
+  strongCount?: number
+  candidateCount?: number
 }
 
 /** 开窗态（内存 / storage） */

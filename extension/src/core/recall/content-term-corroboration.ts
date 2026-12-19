@@ -294,6 +294,66 @@ function itemFieldsHitTerm(item: MemoryItem, term: string): boolean {
   return fields.some(field => indexFieldCorroboratesTerm(field.field, field.text, term))
 }
 
+/** 单条候选的 content / bridge 票数与是否过佐证门（只读；不改门规则）。 */
+export type ContentTermCorroborationCounts = {
+  /** 命中索引字段的有效 content 词数 */
+  contentHitCount: number
+  /** 命中索引字段的有效 bridge 词数 */
+  bridgeHitCount: number
+  /** 是否具备强语义第二证据声明 */
+  strongSemantic: boolean
+  /** 是否过佐证门（与 {@link itemCorroboratesContentTerms} 同口径） */
+  corroborated: boolean
+}
+
+/**
+ * 分计 content / bridge 票数并判定是否过佐证门。
+ * 规则与 {@link itemCorroboratesContentTerms} 同一实现；本函数仅多返回票数供 DEV 观测。
+ */
+export function countItemContentTermCorroboration(
+  item: MemoryItem,
+  contentTerms: readonly string[] | undefined,
+  noteMatches?: NoteMatchSet,
+  options?: ContentTermCorroborationOptions
+): ContentTermCorroborationCounts {
+  const content = normalizeContentTermsForCorroboration(contentTerms)
+  const bridge = normalizeContentTermsForCorroboration(options?.bridgeTerms)
+  const strongSemantic = itemHasStrongSemanticDeclaration(item.id, options)
+  if (content.length === 0 && bridge.length === 0) {
+    return {
+      contentHitCount: 0,
+      bridgeHitCount: 0,
+      strongSemantic,
+      corroborated: true
+    }
+  }
+  if (noteMatches?.has(item.id)) {
+    return {
+      contentHitCount: 0,
+      bridgeHitCount: 0,
+      strongSemantic,
+      corroborated: true
+    }
+  }
+  const contentHitCount = content.filter(term => itemFieldsHitTerm(item, term)).length
+  if (contentHitCount >= 1) {
+    return {
+      contentHitCount,
+      bridgeHitCount: bridge.filter(term => itemFieldsHitTerm(item, term)).length,
+      strongSemantic,
+      corroborated: true
+    }
+  }
+  const bridgeHitCount = bridge.filter(term => itemFieldsHitTerm(item, term)).length
+  if (bridgeHitCount >= 2) {
+    return { contentHitCount, bridgeHitCount, strongSemantic, corroborated: true }
+  }
+  if (bridgeHitCount >= 1 && strongSemantic) {
+    return { contentHitCount, bridgeHitCount, strongSemantic, corroborated: true }
+  }
+  return { contentHitCount, bridgeHitCount, strongSemantic, corroborated: false }
+}
+
 /**
  * 条目索引字段是否对 content / bridge 有足够词面佐证，或有命题锚（设计稿 §2.1 选 A）。
  * noteMatches 有该源 id 即通过（第 0 条 + 七条件已在构建集时验过，此处只查集）。
@@ -310,26 +370,7 @@ export function itemCorroboratesContentTerms(
   noteMatches?: NoteMatchSet,
   options?: ContentTermCorroborationOptions
 ): boolean {
-  const content = normalizeContentTermsForCorroboration(contentTerms)
-  const bridge = normalizeContentTermsForCorroboration(options?.bridgeTerms)
-  if (content.length === 0 && bridge.length === 0) {
-    return true
-  }
-  if (noteMatches?.has(item.id)) {
-    return true
-  }
-  const contentHitCount = content.filter(term => itemFieldsHitTerm(item, term)).length
-  if (contentHitCount >= 1) {
-    return true
-  }
-  const bridgeHitCount = bridge.filter(term => itemFieldsHitTerm(item, term)).length
-  if (bridgeHitCount >= 2) {
-    return true
-  }
-  if (bridgeHitCount >= 1 && itemHasStrongSemanticDeclaration(item.id, options)) {
-    return true
-  }
-  return false
+  return countItemContentTermCorroboration(item, contentTerms, noteMatches, options).corroborated
 }
 
 /**

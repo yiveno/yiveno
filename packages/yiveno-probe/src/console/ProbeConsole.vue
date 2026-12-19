@@ -28,6 +28,11 @@ import {
 import { deleteCustomRecipe, listAllRecipes, upsertCustomRecipe } from '../recipe/recipe-storage'
 import type { ProbeSeedPayload } from '../presets/seed-payload'
 import {
+  clearBridgeCorroborationConsoleState,
+  readBridgeCorroborationConsoleState,
+  type BridgeCorroborationConsoleState
+} from './bridge-corroboration-console'
+import {
   clearClsProbeConsoleState,
   readClsProbeConsoleState,
   type ClsProbeConsoleEntry,
@@ -1074,6 +1079,38 @@ function formatClsValue(v: number): string {
   return v.toFixed(4)
 }
 
+/** DEV bridge/content 佐证判定（最近一次 Recall） */
+const bridgeCorrState = ref<BridgeCorroborationConsoleState>({
+  at: null,
+  contentTerms: [],
+  bridgeTerms: [],
+  candidates: []
+})
+const bridgeCorrBusy = ref(false)
+
+async function refreshBridgeCorroboration(): Promise<void> {
+  bridgeCorrBusy.value = true
+  try {
+    bridgeCorrState.value = await readBridgeCorroborationConsoleState()
+  } finally {
+    bridgeCorrBusy.value = false
+  }
+}
+
+async function clearBridgeCorroboration(): Promise<void> {
+  bridgeCorrBusy.value = true
+  try {
+    bridgeCorrState.value = await clearBridgeCorroborationConsoleState()
+    setStatus('bridge 佐证判定已清空')
+  } finally {
+    bridgeCorrBusy.value = false
+  }
+}
+
+function formatBridgeCosine(v: number | null): string {
+  return v == null ? '—' : v.toFixed(4)
+}
+
 /** DEV warn/error 环形缓冲（logger → chrome.storage.local） */
 const warnErrorLogEntries = ref<WarnErrorLogConsoleEntry[]>([])
 const warnErrorLogBusy = ref(false)
@@ -1140,6 +1177,7 @@ onMounted(() => {
   }
   void refreshRunHistory()
   void refreshClsProbe()
+  void refreshBridgeCorroboration()
   void refreshRelayTokenStatus()
   void refreshWarnErrorLog()
 })
@@ -1647,6 +1685,70 @@ onUnmounted(() => {
           重置基线
         </button>
       </div>
+    </section>
+
+    <section class="pc-card" aria-labelledby="pc-bridge-corr">
+      <h2 id="pc-bridge-corr">bridge 佐证判定（DEV）</h2>
+      <p class="pc-hint">
+        最近一次 Side Panel / Hybrid Recall 的
+        <code>bridgeTerms</code> /
+        <code>contentTerms</code> 全集与候选佐证票数。词集仅本机可读；telemetry
+        只报聚合计数。生产包不含本面。
+      </p>
+      <p class="pc-estimate">
+        <template v-if="bridgeCorrState.at">at {{ bridgeCorrState.at }}</template>
+        <template v-else>尚无记录</template>
+        · content {{ bridgeCorrState.contentTerms.length }} · bridge
+        {{ bridgeCorrState.bridgeTerms.length }} · 候选
+        {{ bridgeCorrState.candidates.length }}
+      </p>
+      <div class="pc-actions">
+        <button
+          type="button"
+          class="pc-btn"
+          :disabled="bridgeCorrBusy"
+          @click="refreshBridgeCorroboration"
+        >
+          刷新
+        </button>
+        <button
+          type="button"
+          class="pc-btn ghost"
+          :disabled="bridgeCorrBusy || bridgeCorrState.at == null"
+          @click="clearBridgeCorroboration"
+        >
+          清空
+        </button>
+      </div>
+      <template v-if="bridgeCorrState.at">
+        <p class="pc-hint">
+          contentTerms：
+          <code>{{
+            bridgeCorrState.contentTerms.length ? bridgeCorrState.contentTerms.join(', ') : '（空）'
+          }}</code>
+        </p>
+        <p class="pc-hint">
+          bridgeTerms：
+          <code>{{
+            bridgeCorrState.bridgeTerms.length ? bridgeCorrState.bridgeTerms.join(', ') : '（空）'
+          }}</code>
+        </p>
+        <ul v-if="bridgeCorrState.candidates.length > 0" class="pc-list">
+          <li v-for="(row, idx) in bridgeCorrState.candidates" :key="`${row.title}-${idx}`">
+            <strong>{{ row.title }}</strong>
+            · content={{ row.contentHitCount }} · bridge={{ row.bridgeHitCount }} · strong={{
+              row.strongSemantic ? 'yes' : 'no'
+            }}
+            · 佐证={{ row.corroborated ? 'pass' : 'fail' }} · path={{ row.deliveryPath }} · cos={{
+              formatBridgeCosine(row.cosine)
+            }}
+          </li>
+        </ul>
+        <p v-else class="pc-hint">无候选摘要。</p>
+      </template>
+      <p v-else class="pc-hint">
+        尚无判定。在 Side Panel 跑一次 Recall 后点刷新（勿依赖 DevTools 控制台）。
+      </p>
     </section>
 
     <section class="pc-card" aria-labelledby="pc-cls">

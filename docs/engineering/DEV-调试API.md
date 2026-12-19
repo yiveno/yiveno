@@ -70,22 +70,23 @@
 
 ## 3. `globalThis.yiveno` API 总表
 
-| API                                          | 类型                | 干什么                 | 实现                                                             | 专题文档                                                        |
-| -------------------------------------------- | ------------------- | ---------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------- |
-| `yiveno.seedRecallProbe(payload?)`           | `async`             | 种入召回探针语料       | `src/dev/probe/expose-recall-probe-seed-debug.ts` → seed-service | 产品文档 §5.11.1a；[Omnibox-手测步骤](./Omnibox-手测步骤.md) §2 |
-| `yiveno.cleanupProbe(payload)`               | `async`             | 按选项批量清理         | 同上 → cleanup-service                                           | 本文 §0                                                         |
-| `yiveno.purgeProbeNoise()`                   | `async`             | 清除噪声/多样性层      | 同上 → purge-service                                             | [TTE checklist](./TTE-种子用户研究-checklist.md)                |
-| `yiveno.backdateMemorySavedAt(input)`        | `async`             | 回溯保存时刻           | `infrastructure/debug/expose-memory-dev-debug.ts`                | 冷却手测；禁冒充 Beta                                           |
-| `yiveno.runProbeOmniboxSmoke()`              | `async`             | Omnibox 11 条冒烟      | `src/dev/probe/recall-probe-omnibox-smoke.ts`                    | Omnibox 手测 §2.1                                               |
-| `yiveno.runProbeBatch(payload?)`             | `async`             | 数据驱动批量探针       | `src/dev/probe/probe-batch-runner.ts`                            | 本文 §0；≠ smoke                                                |
-| `yiveno.probeOmniboxCopyPaste`               | `readonly string[]` | 地址栏复制块           | 同上                                                             | 同上 §4.1–4.2                                                   |
-| `yiveno.listRecallTelemetryEvents()`         | `async`             | TTE + 体验遥测缓冲     | `expose-recall-telemetry-debug.ts`                               | R4-Phase-E；产品文档 §5.9 / §7.0                                |
-| `yiveno.summarizeVisibleProgressTelemetry()` | `async`             | 可见进展放弃率等汇总   | 同上（`summarize-visible-progress-telemetry`）                   | §7.0 体验；**禁**冒充 §5.9                                      |
-| `yiveno.getLastSaneFusionDecision()`         | `async`             | 最近一次 SANE 融合判定 | 同上 → `sane-fusion-dev-decision-store`                          | 区分 A0 直出 vs A1 补位；UI 接受/丢弃；**不**记 clue            |
-| `yiveno.exportDualThreadAggregateSketch()`   | `async`             | 暗线匿名汇总草图       | `expose-dual-thread-debug.ts`                                    | [暗线基建](./暗线基建-失败归因与受控适应.md)；无 clue/原文      |
-| `yiveno.assessKnownGoldRecallGap(input)`     | sync                | 已知金标漏召阶段       | 同上                                                             | 区分未存/候选漏/排序；研究用                                    |
-| `yiveno.checkClueGateway(clue)`              | sync                | 噪音网关试跑           | `expose-clue-gateway-debug.ts`                                   | —                                                               |
-| `checkClueGateway(clue)`                     | sync                | 同上（历史兼容）       | 同上                                                             | —                                                               |
+| API                                           | 类型                | 干什么                   | 实现                                                             | 专题文档                                                                             |
+| --------------------------------------------- | ------------------- | ------------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `yiveno.seedRecallProbe(payload?)`            | `async`             | 种入召回探针语料         | `src/dev/probe/expose-recall-probe-seed-debug.ts` → seed-service | 产品文档 §5.11.1a；[Omnibox-手测步骤](./Omnibox-手测步骤.md) §2                      |
+| `yiveno.cleanupProbe(payload)`                | `async`             | 按选项批量清理           | 同上 → cleanup-service                                           | 本文 §0                                                                              |
+| `yiveno.purgeProbeNoise()`                    | `async`             | 清除噪声/多样性层        | 同上 → purge-service                                             | [TTE checklist](./TTE-种子用户研究-checklist.md)                                     |
+| `yiveno.backdateMemorySavedAt(input)`         | `async`             | 回溯保存时刻             | `infrastructure/debug/expose-memory-dev-debug.ts`                | 冷却手测；禁冒充 Beta                                                                |
+| `yiveno.runProbeOmniboxSmoke()`               | `async`             | Omnibox 11 条冒烟        | `src/dev/probe/recall-probe-omnibox-smoke.ts`                    | Omnibox 手测 §2.1                                                                    |
+| `yiveno.runProbeBatch(payload?)`              | `async`             | 数据驱动批量探针         | `src/dev/probe/probe-batch-runner.ts`                            | 本文 §0；≠ smoke                                                                     |
+| `yiveno.probeOmniboxCopyPaste`                | `readonly string[]` | 地址栏复制块             | 同上                                                             | 同上 §4.1–4.2                                                                        |
+| `yiveno.listRecallTelemetryEvents()`          | `async`             | TTE + 体验遥测缓冲       | `expose-recall-telemetry-debug.ts`                               | R4-Phase-E；产品文档 §5.9 / §7.0                                                     |
+| `yiveno.summarizeVisibleProgressTelemetry()`  | `async`             | 可见进展放弃率等汇总     | 同上（`summarize-visible-progress-telemetry`）                   | §7.0 体验；**禁**冒充 §5.9                                                           |
+| `yiveno.getLastSaneFusionDecision()`          | `async`             | 最近一次 SANE 融合判定   | 同上 → `sane-fusion-dev-decision-store`                          | 区分 A0 直出 vs A1 补位；UI 接受/丢弃；**不**记 clue                                 |
+| `yiveno.getLastBridgeCorroborationDecision()` | `async`             | 最近一次 bridge 佐证判定 | 同上 → `bridge-corroboration-dev-decision-store`                 | DEV 本机可读 `bridgeTerms`/`contentTerms` 与票数；telemetry 只报聚合计数；生产零上报 |
+| `yiveno.exportDualThreadAggregateSketch()`    | `async`             | 暗线匿名汇总草图         | `expose-dual-thread-debug.ts`                                    | [暗线基建](./暗线基建-失败归因与受控适应.md)；无 clue/原文                           |
+| `yiveno.assessKnownGoldRecallGap(input)`      | sync                | 已知金标漏召阶段         | 同上                                                             | 区分未存/候选漏/排序；研究用                                                         |
+| `yiveno.checkClueGateway(clue)`               | sync                | 噪音网关试跑             | `expose-clue-gateway-debug.ts`                                   | —                                                                                    |
+| `checkClueGateway(clue)`                      | sync                | 同上（历史兼容）         | 同上                                                             | —                                                                                    |
 
 **门禁：** 上表全部仅 DEV；`vite build --mode production` 不挂载、不产出 Probe Console。
 
@@ -213,6 +214,15 @@ const d = await yiveno.getLastSaneFusionDecision()
 
 关注字段：`triggerReason` · `a1SelectedCount` · `latencyMs` · `mode` · `uiPush`。
 
+### 4.3a3 `yiveno.getLastBridgeCorroborationDecision`
+
+**作用：** 读最近一次 Hybrid/关键词交付的 bridge / content 佐证判定（`chrome.storage.session` 键 `yiveno.dev.lastBridgeCorroborationDecision`）。**DEV 本机可见词集**；**telemetry / 中继只报聚合计数**；**生产零上报**。权威 UI：Probe Console「bridge 佐证判定」区块（刷新即可，勿依赖 DevTools）。
+
+```js
+const d = await yiveno.getLastBridgeCorroborationDecision()
+// d.bridgeTerms / d.contentTerms · d.candidates[].{contentHitCount,bridgeHitCount,strongSemantic,corroborated,deliveryPath,cosine,title}
+```
+
 ---
 
 ### 4.3b `yiveno.exportDualThreadAggregateSketch`
@@ -306,7 +316,7 @@ await yiveno.backdateMemorySavedAt({
 
 生产构建：`errorCode: 'DEV_ONLY'`。
 
-**探针中继（DEV · B2/B3a/B3b）：** 扩展页 CLS 等探针只 `DEV_PROBE_SAMPLE` 送原始样本；SW 单写者聚合 → `console.warn` + 上报队列。**首报 / synthetic 立即 flush**（不等 alarm；`ingest` **静态** import `reporter`，禁止 SW 动态 `import()`）。窗末汇总可等 alarm / 周期兜底。禁止上报 clue / 标题 / URL / note / 账号标识。写令牌键 `yiveno.dev.metricProbe.writeToken.v1` **仅 SW 读**（保存后回读确认）。状态行暴露队列待发 / 上次 flush 成败归因；分发失败细分 `UNKNOWN_MESSAGE_TYPE` / `MESSAGE_HANDLER_FAILED` / `MESSAGE_NO_RESPONSE` / `MESSAGE_SEND_FAILED`（旧码 `MESSAGE_DISPATCH_FAILED` 兼容）。生产包 vite alias 空桩，零上报。
+**探针中继（DEV · B2/B3a/B3b）：** 扩展页 CLS 等探针只 `DEV_PROBE_SAMPLE` 送原始样本；SW 单写者聚合 → `console.warn` + 上报队列。**首报 / synthetic 立即 flush**（不等 alarm；`ingest` **静态** import `reporter`，禁止 SW 动态 `import()`）。窗末汇总可等 alarm / 周期兜底。禁止上报 clue / 标题 / URL / note / 账号标识。写令牌键 `yiveno.dev.metricProbe.writeToken.v1` **仅 SW 读**（保存后回读确认）。状态行暴露队列待发 / 上次 flush 成败归因；分发失败细分 `UNKNOWN_MESSAGE_TYPE` / `MESSAGE_HANDLER_FAILED` / `MESSAGE_NO_RESPONSE` / `MESSAGE_SEND_FAILED`（旧码 `MESSAGE_DISPATCH_FAILED` 兼容）。生产包 vite alias 空桩，零上报。**bridge-corroboration（P2 · data）：** Hybrid 交付后本机判定写 session（词集仅 Probe Console / `getLastBridgeCorroborationDecision`）；telemetry 只报 `bridgeTermCount` / 同文种锚计数 / 票数分布 / 交付路径计数等聚合字段，**禁止**上报词集原文。
 
 **error/warn 指纹（DEV · B3a）：** 登记 `error-fingerprint`（P1）/ `warn-fingerprint`（P2，低一档）；category=`error`。结构化模板白名单命中只报 `templateId`+槽值（如 HTTP 状态码）；未知只报 `level`+`scope`+`errorName`+`stackTopFrame`（剥扩展 id / 本机路径），**绝不**上报动态 message 原文。logger warn/error → 环形缓冲照旧 + 指纹样本进同一聚合双 sink；SW/扩展页/offscreen 挂全局 `error`/`unhandledrejection`；content 只 `sendMessage` 样本。IndexedDB 事务失败 / `chrome.storage.local.set` 失败接入（scope 区分 idb/storage；报错误名与操作枚举，不报 key/内容）。环境族例：`auth.device_probe_timeout.localhost` 绑 `host=localhost`（复核 2026-12-19），severity=P2，禁裸 cause 永久静默。content-channel：`content.receiving_end` / `content.context_invalidated`（P2；扩展 reload 后 60s 内 `context_invalidated` 归预期不报）。
 
@@ -330,18 +340,19 @@ await yiveno.backdateMemorySavedAt({
 
 以下为 `chrome.storage.local` / `session` 持久化键，**不是**控制台脚本；勿与 §3 混用。
 
-| 键                                          | 用途                            | 配置方式                                        |
-| ------------------------------------------- | ------------------------------- | ----------------------------------------------- |
-| `yiveno.recallTelemetry`                    | TTE 本机环形缓冲                | 自动写入；DEV 用 `listRecallTelemetryEvents` 读 |
-| `yiveno.dev.lastSaneFusionDecision`         | session：最近一次 SANE 融合判定 | DEV；`getLastSaneFusionDecision`；**不**记 clue |
-| `yiveno.dev.clueLlm`                        | 开发用线索 LLM（OpenAI 兼容）   | DevTools → Application → Storage 手填 JSON      |
-| `yiveno.dev.metricProbe.writeToken.v1`      | 探针中继写令牌（仅 SW）         | Probe Console 录入；**禁止**打日志 / 进产物     |
-| `yiveno.dev.metricProbe.linkFailureRate.v1` | 链路失败率滚动窗态（SW）        | B3b 自动写入；禁含用户内容                      |
-| `yiveno.dev.metricProbe.extensionBootAt.v1` | 扩展 SW 启动时刻                | content-channel 60s 宽限                        |
-| `yiveno.dev.metricProbe.aggregator.v1`      | 共享聚合器持久态                | SW；防回收丢失                                  |
-| `yiveno.dev.metricProbe.reportQueue.v1`     | 上报暂存队列                    | SW；失败补报 `replayed=true`                    |
-| `yiveno.dev.metricProbe.flushStatus.v1`     | 上次 flush 诚实状态             | 队列深度 / 成败归因；Probe Console 状态行       |
-| `yiveno.userSettings`                       | 用户设置                        | Settings UI                                     |
-| `yiveno.recallPrefill`                      | Side Panel 预填 clue            | `OPEN_RECALL_SHELL` 等                          |
+| 键                                           | 用途                              | 配置方式                                                                           |
+| -------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------- |
+| `yiveno.recallTelemetry`                     | TTE 本机环形缓冲                  | 自动写入；DEV 用 `listRecallTelemetryEvents` 读                                    |
+| `yiveno.dev.lastSaneFusionDecision`          | session：最近一次 SANE 融合判定   | DEV；`getLastSaneFusionDecision`；**不**记 clue                                    |
+| `yiveno.dev.lastBridgeCorroborationDecision` | session：最近一次 bridge 佐证判定 | DEV 本机可读词集；Probe Console「bridge 佐证判定」；telemetry 只报计数；生产零上报 |
+| `yiveno.dev.clueLlm`                         | 开发用线索 LLM（OpenAI 兼容）     | DevTools → Application → Storage 手填 JSON                                         |
+| `yiveno.dev.metricProbe.writeToken.v1`       | 探针中继写令牌（仅 SW）           | Probe Console 录入；**禁止**打日志 / 进产物                                        |
+| `yiveno.dev.metricProbe.linkFailureRate.v1`  | 链路失败率滚动窗态（SW）          | B3b 自动写入；禁含用户内容                                                         |
+| `yiveno.dev.metricProbe.extensionBootAt.v1`  | 扩展 SW 启动时刻                  | content-channel 60s 宽限                                                           |
+| `yiveno.dev.metricProbe.aggregator.v1`       | 共享聚合器持久态                  | SW；防回收丢失                                                                     |
+| `yiveno.dev.metricProbe.reportQueue.v1`      | 上报暂存队列                      | SW；失败补报 `replayed=true`                                                       |
+| `yiveno.dev.metricProbe.flushStatus.v1`      | 上次 flush 诚实状态               | 队列深度 / 成败归因；Probe Console 状态行                                          |
+| `yiveno.userSettings`                        | 用户设置                          | Settings UI                                                                        |
+| `yiveno.recallPrefill`                       | Side Panel 预填 clue              | `OPEN_RECALL_SHELL` 等                                                             |
 
 完整行为以产品文档与 `extension/src/infrastructure/storage/`、`core/settings/` 为准。

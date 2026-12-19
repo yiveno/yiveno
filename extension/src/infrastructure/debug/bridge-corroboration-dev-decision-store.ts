@@ -1,0 +1,192 @@
+/**
+ * DEV：最近一次 Recall 的 bridge/content 佐证判定快照。
+ * 写入 chrome.storage.session（SW 与 Probe Console 跨上下文可读）；无 chrome 时回落内存。
+ * 仅 import.meta.env.DEV 写入；可含词集与标题，**禁止** clue / URL / note / 账号。
+ */
+
+import type { BridgeCorroborationObsSnapshot } from '@/core/recall/bridge-corroboration-obs'
+import {
+  readChromeStorageSession,
+  writeChromeStorageSession
+} from '@/infrastructure/storage/chrome-storage-session'
+
+/** chrome.storage.session 键（DEV 观测；非遥测环）。 */
+export const BRIDGE_CORROBORATION_DEV_DECISION_KEY = 'yiveno.dev.lastBridgeCorroborationDecision'
+
+/** 最近一次佐证判定（本机可读词集；禁止 clue）。 */
+export type BridgeCorroborationDevDecision = BridgeCorroborationObsSnapshot & {
+  at: string
+}
+
+export type BridgeCorroborationDevDecisionPatch = BridgeCorroborationObsSnapshot & {
+  /** 缺省刷新为 now */
+  at?: string
+}
+
+/** 测试 / 无 chrome 时的内存回落。 */
+let memoryDecision: BridgeCorroborationDevDecision | null = null
+
+function isDevBuild(): boolean {
+  return Boolean(import.meta.env.DEV)
+}
+
+function isChromeSessionAvailable(): boolean {
+  try {
+    return typeof chrome !== 'undefined' && Boolean(chrome.storage?.session)
+  } catch {
+    return false
+  }
+}
+
+function parseCandidate(raw: unknown): BridgeCorroborationDevDecision['candidates'][number] | null {
+  if (!raw || typeof raw !== 'object') {
+    return null
+  }
+  const bag = raw as Record<string, unknown>
+  if (
+    typeof bag.title !== 'string' ||
+    typeof bag.contentHitCount !== 'number' ||
+    typeof bag.bridgeHitCount !== 'number' ||
+    typeof bag.strongSemantic !== 'boolean' ||
+    typeof bag.corroborated !== 'boolean' ||
+    (bag.deliveryPath !== 'corroborated' &&
+      bag.deliveryPath !== 'pure-semantic' &&
+      bag.deliveryPath !== 'none')
+  ) {
+    return null
+  }
+  const cosine =
+    bag.cosine === null
+      ? null
+      : typeof bag.cosine === 'number' && Number.isFinite(bag.cosine)
+        ? bag.cosine
+        : null
+  return {
+    title: bag.title,
+    contentHitCount: bag.contentHitCount,
+    bridgeHitCount: bag.bridgeHitCount,
+    strongSemantic: bag.strongSemantic,
+    corroborated: bag.corroborated,
+    deliveryPath: bag.deliveryPath,
+    cosine
+  }
+}
+
+const decisionSchema = {
+  safeParse(
+    raw: unknown
+  ):
+    | { success: true; data: BridgeCorroborationDevDecision }
+    | { success: false; error: { issues: unknown[] } } {
+    if (!raw || typeof raw !== 'object') {
+      return { success: false, error: { issues: ['not_object'] } }
+    }
+    const bag = raw as Record<string, unknown>
+    // 硬拒：任何含查询原文 / URL / note / 账号的键都不入库
+    if (
+      'clue' in bag ||
+      'query' in bag ||
+      'effectiveRaw' in bag ||
+      'url' in bag ||
+      'note' in bag ||
+      'accountId' in bag
+    ) {
+      return { success: false, error: { issues: ['forbidden_field'] } }
+    }
+    if (typeof bag.at !== 'string') {
+      return { success: false, error: { issues: ['at'] } }
+    }
+    if (!Array.isArray(bag.contentTerms) || !Array.isArray(bag.bridgeTerms)) {
+      return { success: false, error: { issues: ['terms'] } }
+    }
+    if (!Array.isArray(bag.candidates)) {
+      return { success: false, error: { issues: ['candidates'] } }
+    }
+    const contentTerms = bag.contentTerms.filter((t): t is string => typeof t === 'string')
+    const bridgeTerms = bag.bridgeTerms.filter((t): t is string => typeof t === 'string')
+    const candidates: BridgeCorroborationDevDecision['candidates'] = []
+    for (const row of bag.candidates) {
+      const parsed = parseCandidate(row)
+      if (parsed) {
+        candidates.push(parsed)
+      }
+    }
+    return {
+      success: true,
+      data: {
+        at: bag.at,
+        contentTerms,
+        bridgeTerms,
+        candidates
+      }
+    }
+  }
+}
+
+/** 写入最近一次佐证判定（DEV only；生产 no-op）。 */
+export async function recordBridgeCorroborationDevDecision(
+  patch: BridgeCorroborationDevDecisionPatch
+): Promise<BridgeCorroborationDevDecision | null> {
+  if (!isDevBuild()) {
+    return null
+  }
+  const asRecord = patch as unknown as Record<string, unknown>
+  if (
+    'clue' in asRecord ||
+    'query' in asRecord ||
+    'url' in asRecord ||
+    'note' in asRecord ||
+    'accountId' in asRecord
+  ) {
+    return memoryDecision
+  }
+  const next: BridgeCorroborationDevDecision = {
+    at: patch.at ?? new Date().toISOString(),
+    contentTerms: [...patch.contentTerms],
+    bridgeTerms: [...patch.bridgeTerms],
+    candidates: patch.candidates.map(row => ({ ...row }))
+  }
+  memoryDecision = next
+  if (isChromeSessionAvailable()) {
+    try {
+      await writeChromeStorageSession(BRIDGE_CORROBORATION_DEV_DECISION_KEY, next)
+    } catch {
+      // session 不可用：保留内存
+    }
+  }
+  return next
+}
+
+/** 读最近一次判定（DEV；生产恒 null）。 */
+export async function getLastBridgeCorroborationDevDecision(): Promise<BridgeCorroborationDevDecision | null> {
+  if (!isDevBuild()) {
+    return null
+  }
+  if (isChromeSessionAvailable()) {
+    try {
+      const fromSession = await readChromeStorageSession(
+        BRIDGE_CORROBORATION_DEV_DECISION_KEY,
+        decisionSchema
+      )
+      if (fromSession) {
+        memoryDecision = fromSession
+        return fromSession
+      }
+    } catch {
+      // fall through
+    }
+  }
+  return memoryDecision
+}
+
+/** 测试用：清空内存与（若可用）session。 */
+export async function resetBridgeCorroborationDevDecisionForTests(): Promise<void> {
+  memoryDecision = null
+  if (isChromeSessionAvailable()) {
+    try {
+      await chrome.storage.session.remove(BRIDGE_CORROBORATION_DEV_DECISION_KEY)
+    } catch {
+      // ignore
+    }
+  }
+}

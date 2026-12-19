@@ -3,6 +3,7 @@
  * 生产由 vite alias 指到 stub（本模块含 error-fingerprint 静态 import，禁止 SW 动态 import）。
  */
 
+import { installBridgeCorroborationProbe } from '@/dev/bridge-corroboration/install'
 import { installErrorFingerprintProbe } from '@/dev/error-fingerprint/install-error-fingerprint-probe'
 import { checkSyncBacklogProbeFromSw } from '@/dev/link-failure-rate/check-backlog-sw'
 import { installLinkFailureRateProbe } from '@/dev/link-failure-rate/install'
@@ -28,6 +29,8 @@ export function registerMetricProbeRuntime(): void {
   installErrorFingerprintProbe({ hostScope: 'Background' })
   // 链路失败率：滚动窗 → 同双 sink
   installLinkFailureRateProbe()
+  // bridge 佐证：本机判定 + 聚合计数 → 同双 sink
+  installBridgeCorroborationProbe()
 
   if (typeof chrome === 'undefined' || !chrome.alarms) {
     return

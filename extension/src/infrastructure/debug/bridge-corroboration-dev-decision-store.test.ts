@@ -1,0 +1,87 @@
+/**
+ * DEV bridge 佐证判定记录：结构含 bridgeTerms / 计数；禁止 clue 字段。
+ */
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.stubEnv('DEV', true)
+
+import {
+  getLastBridgeCorroborationDevDecision,
+  recordBridgeCorroborationDevDecision,
+  resetBridgeCorroborationDevDecisionForTests
+} from '@/infrastructure/debug/bridge-corroboration-dev-decision-store'
+
+describe('bridge-corroboration-dev-decision-store', () => {
+  beforeEach(async () => {
+    await resetBridgeCorroborationDevDecisionForTests()
+  })
+
+  it('记录 bridgeTerms / contentTerms / 候选计数；可读回且无 clue', async () => {
+    await recordBridgeCorroborationDevDecision({
+      contentTerms: ['数学'],
+      bridgeTerms: ['线性代数', 'algebra'],
+      candidates: [
+        {
+          title: '线性代数导论',
+          contentHitCount: 0,
+          bridgeHitCount: 1,
+          strongSemantic: false,
+          corroborated: false,
+          deliveryPath: 'none',
+          cosine: 0.4289
+        },
+        {
+          title: '辩证法导论',
+          contentHitCount: 0,
+          bridgeHitCount: 0,
+          strongSemantic: true,
+          corroborated: false,
+          deliveryPath: 'pure-semantic',
+          cosine: 0.5824
+        }
+      ]
+    })
+    const last = await getLastBridgeCorroborationDevDecision()
+    expect(last).not.toBeNull()
+    expect(last?.bridgeTerms).toEqual(['线性代数', 'algebra'])
+    expect(last?.contentTerms).toEqual(['数学'])
+    expect(last?.candidates).toHaveLength(2)
+    expect(last?.candidates[0]?.bridgeHitCount).toBe(1)
+    expect(last?.candidates[1]?.deliveryPath).toBe('pure-semantic')
+    expect(last).not.toHaveProperty('clue')
+    expect(last).not.toHaveProperty('query')
+    expect(last).not.toHaveProperty('url')
+  })
+
+  it('空 bridgeTerms 显式空数组不崩', async () => {
+    await recordBridgeCorroborationDevDecision({
+      contentTerms: [],
+      bridgeTerms: [],
+      candidates: []
+    })
+    const last = await getLastBridgeCorroborationDevDecision()
+    expect(last?.bridgeTerms).toEqual([])
+    expect(last?.contentTerms).toEqual([])
+    expect(last?.candidates).toEqual([])
+  })
+
+  it('误带 clue 字段时拒绝写入', async () => {
+    await recordBridgeCorroborationDevDecision({
+      contentTerms: ['数学'],
+      bridgeTerms: ['algebra'],
+      candidates: []
+    })
+    const before = await getLastBridgeCorroborationDevDecision()
+    await recordBridgeCorroborationDevDecision({
+      contentTerms: ['x'],
+      bridgeTerms: ['y'],
+      candidates: [],
+      // @ts-expect-error 故意污染
+      clue: 'MUST_NOT_STORE'
+    })
+    const after = await getLastBridgeCorroborationDevDecision()
+    expect(after?.contentTerms).toEqual(before?.contentTerms)
+    expect(JSON.stringify(after)).not.toContain('MUST_NOT_STORE')
+  })
+})

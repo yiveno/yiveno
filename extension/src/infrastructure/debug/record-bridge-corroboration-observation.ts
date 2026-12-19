@@ -1,0 +1,42 @@
+/**
+ * DEV：Hybrid 交付后记录本机判定 + 触发聚合探针钩子（零交付行为变更）。
+ * 生产 import.meta.env.DEV=false → 整函数空操作。
+ */
+
+import {
+  aggregateBridgeCorroborationCounts,
+  buildBridgeCorroborationObsSnapshot
+} from '@/core/recall/bridge-corroboration-obs'
+import type { NoteMatchSet } from '@/core/recall/note-match'
+import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
+import { recordBridgeCorroborationDevDecision } from '@/infrastructure/debug/bridge-corroboration-dev-decision-store'
+import { invokeBridgeCorroborationProbeHook } from '@/infrastructure/dev-hooks/bridge-corroboration-probe-hook'
+import { logger } from '@/infrastructure/logging/logger'
+
+/**
+ * 异步记录最近一次 bridge 佐证观测（本机词集 + telemetry 计数钩子）。
+ * 失败只打日志，不抛、不改 Recall 结果。
+ */
+export function recordBridgeCorroborationObservation(input: {
+  contentTerms: readonly string[]
+  bridgeTerms: readonly string[]
+  candidates: readonly RecallMatch[]
+  result: RecallResult
+  strongSemanticItemIds?: ReadonlySet<string>
+  semanticSimilarityById?: ReadonlyMap<string, number>
+  noteMatches?: NoteMatchSet
+}): void {
+  if (!import.meta.env.DEV) {
+    return
+  }
+  void (async () => {
+    try {
+      const snapshot = buildBridgeCorroborationObsSnapshot(input)
+      await recordBridgeCorroborationDevDecision(snapshot)
+      const counts = aggregateBridgeCorroborationCounts(snapshot)
+      invokeBridgeCorroborationProbeHook(counts)
+    } catch (error) {
+      logger.warn('DevProbe', 'bridge 佐证观测记录失败', { error })
+    }
+  })()
+}

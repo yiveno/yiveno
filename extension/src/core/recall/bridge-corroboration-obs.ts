@@ -1,0 +1,221 @@
+/**
+ * bridge / content 佐证可观测快照（纯函数 · 零交付行为变更）。
+ * DEV 本机可读词集；telemetry 只取聚合计数。
+ */
+
+import type { MemoryItem } from '@/core/memory/memory-item'
+import {
+  countItemContentTermCorroboration,
+  type ContentTermCorroborationOptions
+} from '@/core/recall/content-term-corroboration'
+import type { NoteMatchSet } from '@/core/recall/note-match'
+import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
+
+/** 候选交付路径（DEV / 聚合枚举；禁止含 clue）。 */
+export type BridgeCorroborationDeliveryPath =
+  | 'corroborated' // 过词面佐证门后交付
+  | 'pure-semantic' // 零字面纯语义出口交付
+  | 'none' // 未进入交付邻域
+
+/** 单条候选佐证摘要（本机可读；标题仅 DEV）。 */
+export type BridgeCorroborationCandidateObs = {
+  /** DEV 本机定位用标题；不得进 telemetry */
+  title: string
+  contentHitCount: number
+  bridgeHitCount: number
+  strongSemantic: boolean
+  corroborated: boolean
+  deliveryPath: BridgeCorroborationDeliveryPath
+  /** 余弦数值；未知为 null */
+  cosine: number | null
+}
+
+/** 最近一次 Recall 佐证观测快照（禁止含 clue / URL / note / 账号）。 */
+export type BridgeCorroborationObsSnapshot = {
+  contentTerms: string[]
+  bridgeTerms: string[]
+  candidates: BridgeCorroborationCandidateObs[]
+}
+
+/** telemetry 聚合计数（白名单字段；无词集原文）。 */
+export type BridgeCorroborationAggregateCounts = {
+  bridgeTermCount: number
+  sameLanguageBridgeCount: number
+  contentHitZeroCount: number
+  contentHitPositiveCount: number
+  bridgeHitZeroCount: number
+  bridgeHitOneCount: number
+  bridgeHitTwoPlusCount: number
+  corroboratedDeliveryCount: number
+  pureSemanticDeliveryCount: number
+  strongCount: number
+  candidateCount: number
+}
+
+const CJK_CHAR = /[\u3400-\u9fff]/
+
+/** 词面是否含汉字（同文种锚粗检）。 */
+export function termHasCjk(term: string): boolean {
+  return CJK_CHAR.test(term)
+}
+
+/**
+ * 与 contentTerms 主文种一致的 bridge 词数。
+ * content 含 CJK → 计 CJK bridge；否则计非 CJK bridge。
+ */
+export function countSameLanguageBridgeTerms(
+  contentTerms: readonly string[],
+  bridgeTerms: readonly string[]
+): number {
+  const contentHasCjk = contentTerms.some(termHasCjk)
+  if (contentHasCjk) {
+    return bridgeTerms.filter(termHasCjk).length
+  }
+  return bridgeTerms.filter(term => term.length > 0 && !termHasCjk(term)).length
+}
+
+/** 从 MemoryItem 取 DEV 本机标题（不进 telemetry）。 */
+export function resolveBridgeCorroborationDevTitle(item: MemoryItem): string {
+  const fromClues = item.clues.title?.trim()
+  if (fromClues) {
+    return fromClues
+  }
+  if (item.type === 'bookmark') {
+    const title = item.payload.title.trim()
+    if (title) {
+      return title
+    }
+  } else {
+    const pageTitle = item.payload.pageTitle.trim()
+    if (pageTitle) {
+      return pageTitle
+    }
+  }
+  return item.id.slice(0, 12)
+}
+
+function collectDeliveredIds(result: RecallResult): Set<string> {
+  const ids = new Set<string>()
+  if (result.topPick) {
+    ids.add(result.topPick.item.id)
+  }
+  for (const match of result.alsoPossible) {
+    ids.add(match.item.id)
+  }
+  return ids
+}
+
+/**
+ * 从候选池 + 交付结果构建观测快照（只读；不改排序/过滤）。
+ */
+export function buildBridgeCorroborationObsSnapshot(input: {
+  contentTerms: readonly string[]
+  bridgeTerms: readonly string[]
+  candidates: readonly RecallMatch[]
+  result: RecallResult
+  strongSemanticItemIds?: ReadonlySet<string>
+  semanticSimilarityById?: ReadonlyMap<string, number>
+  noteMatches?: NoteMatchSet
+  /** 候选上限（DEV 列表）；默认 24 */
+  candidateLimit?: number
+}): BridgeCorroborationObsSnapshot {
+  const contentTerms = [...input.contentTerms]
+  const bridgeTerms = [...input.bridgeTerms]
+  const deliveredIds = collectDeliveredIds(input.result)
+  const limit = input.candidateLimit ?? 24
+  const opts: ContentTermCorroborationOptions | undefined =
+    bridgeTerms.length > 0 ||
+    (input.strongSemanticItemIds != null && input.strongSemanticItemIds.size > 0)
+      ? {
+          ...(bridgeTerms.length > 0 ? { bridgeTerms } : {}),
+          ...(input.strongSemanticItemIds && input.strongSemanticItemIds.size > 0
+            ? { strongSemanticItemIds: input.strongSemanticItemIds }
+            : {})
+        }
+      : undefined
+
+  const candidates: BridgeCorroborationCandidateObs[] = []
+  for (const match of input.candidates.slice(0, limit)) {
+    const counts = countItemContentTermCorroboration(
+      match.item,
+      contentTerms,
+      input.noteMatches,
+      opts
+    )
+    const delivered = deliveredIds.has(match.item.id)
+    let deliveryPath: BridgeCorroborationDeliveryPath = 'none'
+    if (delivered && counts.corroborated) {
+      deliveryPath = 'corroborated'
+    } else if (delivered && !counts.corroborated) {
+      deliveryPath = 'pure-semantic'
+    }
+    const cosineRaw = input.semanticSimilarityById?.get(match.item.id)
+    const cosine =
+      cosineRaw != null && Number.isFinite(cosineRaw) ? Number(cosineRaw.toFixed(4)) : null
+    candidates.push({
+      title: resolveBridgeCorroborationDevTitle(match.item),
+      contentHitCount: counts.contentHitCount,
+      bridgeHitCount: counts.bridgeHitCount,
+      strongSemantic: counts.strongSemantic,
+      corroborated: counts.corroborated,
+      deliveryPath,
+      cosine
+    })
+  }
+
+  return { contentTerms, bridgeTerms, candidates }
+}
+
+/** 从快照派生 telemetry 聚合计数（无词集原文）。 */
+export function aggregateBridgeCorroborationCounts(
+  snapshot: BridgeCorroborationObsSnapshot
+): BridgeCorroborationAggregateCounts {
+  let contentHitZeroCount = 0
+  let contentHitPositiveCount = 0
+  let bridgeHitZeroCount = 0
+  let bridgeHitOneCount = 0
+  let bridgeHitTwoPlusCount = 0
+  let corroboratedDeliveryCount = 0
+  let pureSemanticDeliveryCount = 0
+  let strongCount = 0
+
+  for (const row of snapshot.candidates) {
+    if (row.contentHitCount <= 0) {
+      contentHitZeroCount += 1
+    } else {
+      contentHitPositiveCount += 1
+    }
+    if (row.bridgeHitCount <= 0) {
+      bridgeHitZeroCount += 1
+    } else if (row.bridgeHitCount === 1) {
+      bridgeHitOneCount += 1
+    } else {
+      bridgeHitTwoPlusCount += 1
+    }
+    if (row.deliveryPath === 'corroborated') {
+      corroboratedDeliveryCount += 1
+    } else if (row.deliveryPath === 'pure-semantic') {
+      pureSemanticDeliveryCount += 1
+    }
+    if (row.strongSemantic) {
+      strongCount += 1
+    }
+  }
+
+  return {
+    bridgeTermCount: snapshot.bridgeTerms.length,
+    sameLanguageBridgeCount: countSameLanguageBridgeTerms(
+      snapshot.contentTerms,
+      snapshot.bridgeTerms
+    ),
+    contentHitZeroCount,
+    contentHitPositiveCount,
+    bridgeHitZeroCount,
+    bridgeHitOneCount,
+    bridgeHitTwoPlusCount,
+    corroboratedDeliveryCount,
+    pureSemanticDeliveryCount,
+    strongCount,
+    candidateCount: snapshot.candidates.length
+  }
+}

@@ -62,7 +62,31 @@ function toRelayPayload(event: ProbeAggregateEvent): Record<string, unknown> {
     ...(event.httpStatus != null ? { httpStatus: event.httpStatus } : {}),
     ...(event.errorCode ? { errorCode: event.errorCode } : {}),
     ...(event.storageOp ? { storageOp: event.storageOp } : {}),
-    ...(event.host ? { host: event.host } : {})
+    ...(event.host ? { host: event.host } : {}),
+    // bridge-corroboration：仅聚合计数
+    ...(event.bridgeTermCount != null ? { bridgeTermCount: event.bridgeTermCount } : {}),
+    ...(event.sameLanguageBridgeCount != null
+      ? { sameLanguageBridgeCount: event.sameLanguageBridgeCount }
+      : {}),
+    ...(event.contentHitZeroCount != null
+      ? { contentHitZeroCount: event.contentHitZeroCount }
+      : {}),
+    ...(event.contentHitPositiveCount != null
+      ? { contentHitPositiveCount: event.contentHitPositiveCount }
+      : {}),
+    ...(event.bridgeHitZeroCount != null ? { bridgeHitZeroCount: event.bridgeHitZeroCount } : {}),
+    ...(event.bridgeHitOneCount != null ? { bridgeHitOneCount: event.bridgeHitOneCount } : {}),
+    ...(event.bridgeHitTwoPlusCount != null
+      ? { bridgeHitTwoPlusCount: event.bridgeHitTwoPlusCount }
+      : {}),
+    ...(event.corroboratedDeliveryCount != null
+      ? { corroboratedDeliveryCount: event.corroboratedDeliveryCount }
+      : {}),
+    ...(event.pureSemanticDeliveryCount != null
+      ? { pureSemanticDeliveryCount: event.pureSemanticDeliveryCount }
+      : {}),
+    ...(event.strongCount != null ? { strongCount: event.strongCount } : {}),
+    ...(event.candidateCount != null ? { candidateCount: event.candidateCount } : {})
   }
 }
 

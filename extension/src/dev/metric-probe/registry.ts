@@ -171,6 +171,36 @@ export const PROBE_REGISTRY: Readonly<Record<string, ProbeRegistryEntry>> = {
     newKeyBurstCapPerMinute: 5,
     buildAggregateKey: sample =>
       withSyntheticKeyPrefix(`sync-backlog|${sample.linkName ?? 'sync'}`, sample.synthetic)
+  },
+  'bridge-corroboration': {
+    id: 'bridge-corroboration',
+    category: 'data',
+    severity: 'P2',
+    allowedSampleFields: [
+      'probeId',
+      'value',
+      'recordedAt',
+      'synthetic',
+      'bridgeTermCount',
+      'sameLanguageBridgeCount',
+      'contentHitZeroCount',
+      'contentHitPositiveCount',
+      'bridgeHitZeroCount',
+      'bridgeHitOneCount',
+      'bridgeHitTwoPlusCount',
+      'corroboratedDeliveryCount',
+      'pureSemanticDeliveryCount',
+      'strongCount',
+      'candidateCount'
+    ],
+    frequencyLadder: [0],
+    windowMs: 60_000,
+    newKeyBurstCapPerMinute: 30,
+    buildAggregateKey: sample =>
+      withSyntheticKeyPrefix(
+        `bridge-corroboration|sl:${sample.sameLanguageBridgeCount ?? 0}|bt:${sample.bridgeTermCount ?? 0}`,
+        sample.synthetic
+      )
   }
 }
 

@@ -61,6 +61,17 @@ function baseEventFields(
   | 'consecutiveFailures'
   | 'backlogAgeMinutes'
   | 'backlogCount'
+  | 'bridgeTermCount'
+  | 'sameLanguageBridgeCount'
+  | 'contentHitZeroCount'
+  | 'contentHitPositiveCount'
+  | 'bridgeHitZeroCount'
+  | 'bridgeHitOneCount'
+  | 'bridgeHitTwoPlusCount'
+  | 'corroboratedDeliveryCount'
+  | 'pureSemanticDeliveryCount'
+  | 'strongCount'
+  | 'candidateCount'
 > {
   return {
     eventId: createProbeEventId(entry.id, nowMs),
@@ -92,7 +103,30 @@ function baseEventFields(
       ? { consecutiveFailures: sample.consecutiveFailures }
       : {}),
     ...(sample.backlogAgeMinutes != null ? { backlogAgeMinutes: sample.backlogAgeMinutes } : {}),
-    ...(sample.backlogCount != null ? { backlogCount: sample.backlogCount } : {})
+    ...(sample.backlogCount != null ? { backlogCount: sample.backlogCount } : {}),
+    ...(sample.bridgeTermCount != null ? { bridgeTermCount: sample.bridgeTermCount } : {}),
+    ...(sample.sameLanguageBridgeCount != null
+      ? { sameLanguageBridgeCount: sample.sameLanguageBridgeCount }
+      : {}),
+    ...(sample.contentHitZeroCount != null
+      ? { contentHitZeroCount: sample.contentHitZeroCount }
+      : {}),
+    ...(sample.contentHitPositiveCount != null
+      ? { contentHitPositiveCount: sample.contentHitPositiveCount }
+      : {}),
+    ...(sample.bridgeHitZeroCount != null ? { bridgeHitZeroCount: sample.bridgeHitZeroCount } : {}),
+    ...(sample.bridgeHitOneCount != null ? { bridgeHitOneCount: sample.bridgeHitOneCount } : {}),
+    ...(sample.bridgeHitTwoPlusCount != null
+      ? { bridgeHitTwoPlusCount: sample.bridgeHitTwoPlusCount }
+      : {}),
+    ...(sample.corroboratedDeliveryCount != null
+      ? { corroboratedDeliveryCount: sample.corroboratedDeliveryCount }
+      : {}),
+    ...(sample.pureSemanticDeliveryCount != null
+      ? { pureSemanticDeliveryCount: sample.pureSemanticDeliveryCount }
+      : {}),
+    ...(sample.strongCount != null ? { strongCount: sample.strongCount } : {}),
+    ...(sample.candidateCount != null ? { candidateCount: sample.candidateCount } : {})
   }
 }
 

@@ -99,6 +99,7 @@ import {
   prepareSanePendingResult,
   runSaneFusionFill
 } from '@/core/recall/sane/complete-sane-fusion'
+import { recordBridgeCorroborationObservation } from '@/infrastructure/debug/record-bridge-corroboration-observation'
 import { recordSaneFusionDevDecision } from '@/infrastructure/debug/sane-fusion-dev-decision-store'
 import { detectSaneKeywordLeader } from '@/core/recall/sane/fuse-sane-ranking'
 import type { SaneKeywordLeaderSignal } from '@/core/recall/sane/sane-types'
@@ -441,25 +442,31 @@ async function finalizeKeywordResult(
   const keywordLeader = detectSaneKeywordLeader(
     withConditionBoosts.map(m => ({ id: m.item.id, score: m.score }))
   )
+  const keywordBuilt = buildRecallResult(displayClue, withConditionBoosts, {
+    contentTerms: deliveryCorroboration.contentTerms,
+    ...(deliveryCorroboration.bridgeTerms.length > 0
+      ? { bridgeTerms: deliveryCorroboration.bridgeTerms }
+      : {}),
+    ...(options?.noteMatches ? { noteMatches: options.noteMatches } : {}),
+    ...(base.topic
+      ? {
+          topic: {
+            displayName: base.topic.displayName,
+            tokens: base.topic.tokens
+          }
+        }
+      : {})
+  })
+  const keywordResult = injectTopic(keywordBuilt, effectiveParsed)
+  recordBridgeCorroborationObservation({
+    contentTerms: deliveryCorroboration.contentTerms,
+    bridgeTerms: deliveryCorroboration.bridgeTerms,
+    candidates: withConditionBoosts,
+    result: keywordResult,
+    ...(options?.noteMatches ? { noteMatches: options.noteMatches } : {})
+  })
   return {
-    result: injectTopic(
-      buildRecallResult(displayClue, withConditionBoosts, {
-        contentTerms: deliveryCorroboration.contentTerms,
-        ...(deliveryCorroboration.bridgeTerms.length > 0
-          ? { bridgeTerms: deliveryCorroboration.bridgeTerms }
-          : {}),
-        ...(options?.noteMatches ? { noteMatches: options.noteMatches } : {}),
-        ...(base.topic
-          ? {
-              topic: {
-                displayName: base.topic.displayName,
-                tokens: base.topic.tokens
-              }
-            }
-          : {})
-      }),
-      effectiveParsed
-    ),
+    result: keywordResult,
     effectiveParsed,
     timeSoftReopen,
     keywordLeader
@@ -1271,6 +1278,15 @@ export async function fuseHybridMatches(input: {
     semanticSimilarityById,
     typeHardGateApplied: applyHardGate,
     allowPureSemanticDelivery
+  })
+  recordBridgeCorroborationObservation({
+    contentTerms: deliveryCorroboration.contentTerms,
+    bridgeTerms: deliveryCorroboration.bridgeTerms,
+    candidates: collapsed,
+    result,
+    ...(strongSemanticItemIds.size > 0 ? { strongSemanticItemIds } : {}),
+    semanticSimilarityById,
+    ...(input.noteMatches ? { noteMatches: input.noteMatches } : {})
   })
   // 交付硬滤后空邻域 → 降级关键词（soft 回退后仍无词面佐证、或仅噪音 soft 池）
   if (result.outcome === 'no_match') {

@@ -59,6 +59,15 @@ export function emitProbeAggregateToConsole(event: ProbeAggregateEvent): void {
     }
   }
 
+  if (event.probeId === 'bridge-corroboration') {
+    if (event.kind === 'first' || event.kind === 'escalate' || event.kind === 'window_summary') {
+      console.warn(
+        `[yiveno][bridge-corroboration] ${event.kind} sev=${event.severity} bt=${event.bridgeTermCount ?? '?'} sl=${event.sameLanguageBridgeCount ?? event.value} corr=${event.corroboratedDeliveryCount ?? '?'} pure=${event.pureSemanticDeliveryCount ?? '?'} strong=${event.strongCount ?? '?'}`
+      )
+      return
+    }
+  }
+
   if (event.kind === 'overflow') {
     console.warn(
       `[yiveno][metric-probe] overflow probeId=${event.probeId} droppedKeys≈${event.count} maxValue=${event.maxValue}`

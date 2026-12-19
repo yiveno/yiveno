@@ -24,7 +24,6 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { INTENT_EVAL_MUST } from '../tests/eval/intent-eval-cases'
-import type { ParsedRecallClue } from '../src/core/recall/parse-recall-clue-types'
 import {
   resolveOpenAiCompatibleChatCompletionsUrl,
   type OpenAiCompatibleChatCompat
@@ -38,7 +37,7 @@ import {
   type UnderstandRecallClueResult
 } from '../src/core/recall/understand/understand-recall-clue'
 import type { ClueUnderstandingMode } from '../src/core/recall/understand/select-clue-understanding-mode'
-import type { NluTryNextStageHandoff, NluTryParsedSlotsView, NluTryReport } from './nlu-try-report'
+import { formatParsedSlots, type NluTryNextStageHandoff, type NluTryReport } from './nlu-try-report'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(scriptDir, '../..')
@@ -118,30 +117,6 @@ function resolveClueFromArgv(argv: string[]): string | null {
   const args = argv.slice(2).filter(item => item !== '--')
   const joined = args.join(' ').trim()
   return joined.length > 0 ? joined : null
-}
-
-/** 终端可读槽位摘要（去掉 embedding 等大字段）。类型见 `NluTryParsedSlotsView`。 */
-function formatParsedSlots(parsed: ParsedRecallClue): NluTryParsedSlotsView {
-  return {
-    timeLabel: parsed.timeRange?.label ?? null,
-    timeRange: parsed.timeRange ? { from: parsed.timeRange.from, to: parsed.timeRange.to } : null,
-    timeConfidence: parsed.timeConfidence ?? null,
-    objectTypes: parsed.objectTypes ?? [],
-    behaviorHints: parsed.behaviorHints ?? [],
-    noteHint: parsed.noteHint ?? false,
-    contentTerms: parsed.contentTerms,
-    excludeContentTerms: parsed.excludeContentTerms ?? [],
-    confidence: parsed.confidence,
-    intent: parsed.intent ?? 'recall',
-    assistantReply: parsed.assistantReply ?? null,
-    topic: parsed.topic
-      ? {
-          terms: parsed.topic.terms,
-          source: parsed.topic.source,
-          strength: parsed.topic.strength
-        }
-      : null
-  }
 }
 
 /**
