@@ -52,6 +52,9 @@ vi.mock('@/infrastructure/browser/browser-online', async importOriginal => {
 
 import { fuseHybridMatches } from '@/application/recall/backends/hybrid-recall-backend'
 import { createRecallFlowTrace } from '@/application/recall/create-recall-flow-trace'
+import { HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE } from '@/core/recall/hybrid-fusion'
+import { buildLlmParseClueMessages } from '@/core/recall/understand/build-llm-parse-prompt'
+import { parseRecallClue } from '@/core/recall/parse-recall-clue'
 
 const OWNER = '11111111-1111-4111-8111-111111111111'
 const PROFILE = '22222222-2222-4222-8222-222222222222'
@@ -404,5 +407,281 @@ describe('fuseHybridMatches · 视频泛找佐证语义接线', () => {
     expect(a03Fused).not.toBeNull()
     expect(a03Fused!.result.outcome).not.toBe('no_match')
     expect(poolIds(a03Fused!.result)).toContain(avengersVideo.id)
+  })
+})
+
+describe('视频单主题泛找 · 理解层 bridge 锚 + 纯语义 0.55', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getWorkerApiAccessTokenMock.mockResolvedValue('test-token-video-semantic')
+    getClueLlmCompleterMock.mockReturnValue(async () => ({ reply: 'ok', chips: [] }))
+    applyStoredOutcomePairsToMatchesMock.mockImplementation(async matches => matches)
+  })
+
+  it('纯语义交付常量 = 0.55', () => {
+    expect(HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE).toBe(0.55)
+  })
+
+  it('prompt 要求单主题泛找产出下位/关联 bridge（非仅跨语言）', () => {
+    const system = buildLlmParseClueMessages('clue').find(m => m.role === 'system')?.content ?? ''
+    expect(system).toMatch(/bridgeTerms/)
+    // 机制锚：单主题 + 下位/关联；禁止只写 cross-language
+    expect(system).toMatch(/hyponym|related|narrower|subordinate|instance/i)
+    expect(system).toMatch(/single[- ]theme|one topic|type \+ one topic/i)
+  })
+
+  it('形态甲 · 上位主题→下位实例标题：≥2 关联 bridge 命中标题、余弦约 0.43（< strong）仍出卡', async () => {
+    // 构造词：植物学 → 标题「光合作用与叶绿体」（禁止只靠真机「数学/线性代数」）
+    const query = makeSeedUnitVector('clue-botany-theme', DIM)
+    const hyponymVideo = bookmark({
+      id: 'a1111111-bbbb-4ccc-8ddd-eeeeeeee0001',
+      title: '光合作用与叶绿体',
+      url: 'https://www.youtube.com/watch?v=photo-chloro',
+      domain: 'www.youtube.com',
+      embedding: makeVectorAtCosine(query, 0.4289, 'photo-chloro')
+    })
+    const distractor = bookmark({
+      id: 'a1111111-bbbb-4ccc-8ddd-eeeeeeee0002',
+      title: 'Weekend cooking vlog',
+      url: 'https://www.youtube.com/watch?v=cook-botany-neg',
+      domain: 'www.youtube.com',
+      embedding: makeVectorAtCosine(query, 0.35, 'cook-botany')
+    })
+    const clue = '找个讲植物学的视频看看'
+    const parsed = videoThemeParsed(clue, {
+      contentTerms: ['植物学'],
+      // LLM 按新 prompt 产出下位/关联锚；两词均命中标题 → bridge≥2 过门（不依赖 strong）
+      bridgeTerms: ['光合作用', '叶绿体', 'botany']
+    })
+    expect(parsed.contentTerms).toContain('植物学')
+    expect(parsed.bridgeTerms).toEqual(expect.arrayContaining(['光合作用', '叶绿体', 'botany']))
+
+    const fused = await fuseHybridMatches({
+      displayClue: clue,
+      pairClue: clue,
+      items: [hyponymVideo, distractor],
+      filterClue: '植物学 光合作用 叶绿体 botany video',
+      parsed,
+      clueEmbeddingText: '植物学 botany',
+      queryVector: query,
+      trace: createRecallFlowTrace('RecallFlow')
+    })
+    expect(fused).not.toBeNull()
+    expect(fused!.result.outcome).not.toBe('no_match')
+    expect(poolIds(fused!.result)).toContain(hyponymVideo.id)
+    expect(poolIds(fused!.result)).not.toContain(distractor.id)
+  })
+
+  it('形态乙 · 系列名→作品名标题：零字面、余弦约 0.569 走纯语义弱候选出卡', async () => {
+    // 构造词：星战 → 标题「帝国反击战」（系列/品牌 vs 作品名）
+    const query = makeSeedUnitVector('clue-starwars-theme', DIM)
+    const episodeVideo = bookmark({
+      id: 'b2222222-cccc-4ddd-8eee-ffffffff0001',
+      title: '帝国反击战',
+      url: 'https://www.iqiyi.com/v_empire_strikes.html',
+      domain: 'www.iqiyi.com',
+      embedding: makeVectorAtCosine(query, 0.569, 'empire-strikes')
+    })
+    const songBm = bookmark({
+      id: 'b2222222-cccc-4ddd-8eee-ffffffff0002',
+      title: '星战主题曲',
+      url: 'https://music.163.com/song?id=starwars-theme',
+      domain: 'music.163.com',
+      tags: ['song'],
+      embedding: makeVectorAtCosine(query, 0.58, 'starwars-song')
+    })
+    const clue = '想看星战电影'
+    const parsed = videoThemeParsed(clue, {
+      contentTerms: ['星战'],
+      bridgeTerms: ['starwars']
+    })
+    // bridge/content 均不命中「帝国反击战」字面 → 靠纯语义出口
+    expect(parsed.contentTerms).toContain('星战')
+
+    const fused = await fuseHybridMatches({
+      displayClue: clue,
+      pairClue: clue,
+      items: [episodeVideo, songBm],
+      filterClue: '星战 starwars movie video',
+      parsed,
+      clueEmbeddingText: '星战 movie',
+      queryVector: query,
+      trace: createRecallFlowTrace('RecallFlow')
+    })
+    expect(fused).not.toBeNull()
+    expect(fused!.result.outcome).toBe('need_a_clue')
+    expect(fused!.result.topPick).toBeNull()
+    expect(poolIds(fused!.result)).toContain(episodeVideo.id)
+    expect(poolIds(fused!.result)).not.toContain(songBm.id)
+  })
+
+  it('负例三形态 + 近邻 0.53：诚实空、假命中零（守 0.55 余量）', async () => {
+    // 构造库与真机 NEG 同形态：库中无主题条目，仅弱近邻视频
+    const cases = [
+      {
+        label: 'NEG-瓷器',
+        clue: '那个讲宋代青瓷烧制的视频',
+        contentTerms: ['宋代', '青瓷', '烧制'] as string[],
+        cosine: 0.495
+      },
+      {
+        label: 'NEG-机械表',
+        clue: '我存的那个教人修怀表机芯的教程视频',
+        contentTerms: ['怀表', '机芯'] as string[],
+        cosine: 0.4828
+      },
+      {
+        label: 'NEG-梯田',
+        clue: '那个用航拍拍梯田的纪录片片段',
+        contentTerms: ['航拍', '梯田'] as string[],
+        cosine: 0.5173
+      },
+      {
+        // 落在真机 NEG 最高 0.5173 与阈值 0.55 之间：证明降阈不吞近邻假命中
+        label: 'NEG-近邻0.53',
+        clue: '那个讲深海热泉微生物的视频',
+        contentTerms: ['深海', '热泉', '微生物'] as string[],
+        cosine: 0.53
+      }
+    ] as const
+
+    for (const row of cases) {
+      const query = makeSeedUnitVector(`clue-neg-${row.label}`, DIM)
+      const unrelated = bookmark({
+        id: `c3333333-dddd-4eee-8fff-${row.label.padStart(12, '0').slice(-12)}`,
+        title: 'Random cooking vlog',
+        url: `https://www.youtube.com/watch?v=neg-${row.label}`,
+        domain: 'www.youtube.com',
+        embedding: makeVectorAtCosine(query, row.cosine, `neg-${row.label}`)
+      })
+      const parsed = videoThemeParsed(row.clue, {
+        contentTerms: [...row.contentTerms],
+        bridgeTerms: []
+      })
+      const fused = await fuseHybridMatches({
+        displayClue: row.clue,
+        pairClue: row.clue,
+        items: [unrelated],
+        filterClue: `${row.contentTerms.join(' ')} video`,
+        parsed,
+        clueEmbeddingText: row.contentTerms.join(' '),
+        queryVector: query,
+        trace: createRecallFlowTrace('RecallFlow')
+      })
+      if (fused == null) {
+        expect(fused, row.label).toBeNull()
+      } else {
+        expect(fused.result.outcome, row.label).toBe('no_match')
+        expect(poolIds(fused.result), row.label).toHaveLength(0)
+      }
+    }
+  })
+
+  it('防回退：FZ-05 多词主题出卡；P-05 实体词 top；真 vague need_a_clue；歌曲不进视频', async () => {
+    const philQuery = makeSeedUnitVector('clue-phil-fz05', DIM)
+    const philVideo = bookmark({
+      id: 'd4444444-eeee-4fff-8aaa-111111111111',
+      title: '哲学论证是不是抬杠',
+      url: 'https://www.youtube.com/watch?v=phil-fz05',
+      domain: 'www.youtube.com',
+      embedding: makeVectorAtCosine(philQuery, 0.64, 'phil-fz05')
+    })
+    const fzClue = '讲哲学论证是不是抬杠的视频'
+    const fzParsed = videoThemeParsed(fzClue, {
+      contentTerms: ['讲哲学论证是不是抬杠的视频'],
+      bridgeTerms: []
+    })
+    expect(fzParsed.contentTerms.some(term => /哲学|抬杠/.test(term))).toBe(true)
+    const fzFused = await fuseHybridMatches({
+      displayClue: fzClue,
+      pairClue: fzClue,
+      items: [philVideo],
+      filterClue: fzParsed.contentTerms.join(' '),
+      parsed: fzParsed,
+      clueEmbeddingText: fzParsed.contentTerms.join(' '),
+      queryVector: philQuery,
+      trace: createRecallFlowTrace('RecallFlow')
+    })
+    expect(fzFused).not.toBeNull()
+    expect(fzFused!.result.outcome).not.toBe('no_match')
+    expect(poolIds(fzFused!.result)).toContain(philVideo.id)
+
+    const p05Query = makeSeedUnitVector('clue-iqiyi-four', DIM)
+    const fourHeroes = bookmark({
+      id: 'd4444444-eeee-4fff-8aaa-222222222222',
+      title: '四大名捕',
+      url: 'https://www.iqiyi.com/v_four_heroes.html',
+      domain: 'www.iqiyi.com',
+      embedding: makeVectorAtCosine(p05Query, 0.72, 'four-heroes')
+    })
+    const p05Clue = '爱奇艺上那部四人英雄电影'
+    const p05Parsed = videoThemeParsed(p05Clue, {
+      contentTerms: ['爱奇艺', '四人', '英雄'],
+      bridgeTerms: ['iqiyi']
+    })
+    const p05Fused = await fuseHybridMatches({
+      displayClue: p05Clue,
+      pairClue: p05Clue,
+      items: [fourHeroes],
+      filterClue: '爱奇艺 四人 英雄 iqiyi movie',
+      parsed: p05Parsed,
+      clueEmbeddingText: '爱奇艺 四人 英雄 movie',
+      queryVector: p05Query,
+      trace: createRecallFlowTrace('RecallFlow')
+    })
+    expect(p05Fused).not.toBeNull()
+    expect(p05Fused!.result.outcome).toBe('top_pick')
+    expect(p05Fused!.result.topPick?.item.id).toBe(fourHeroes.id)
+
+    const vague = parseRecallClue('那个东西', { nowMs: NOW_MS })
+    const vagueFused = await fuseHybridMatches({
+      displayClue: '那个东西',
+      pairClue: '那个东西',
+      items: [philVideo, fourHeroes],
+      filterClue: '',
+      parsed: vague,
+      clueEmbeddingText: '那个东西',
+      queryVector: makeSeedUnitVector('clue-vague', DIM),
+      trace: createRecallFlowTrace('RecallFlow')
+    })
+    // 真 vague：无主题锚 → 诚实空或 need_a_clue 无乱出实体卡；不得 top_pick
+    if (vagueFused != null) {
+      expect(vagueFused.result.outcome).not.toBe('top_pick')
+      if (vagueFused.result.outcome === 'need_a_clue') {
+        // 允许弱提示，但不得把无关视频当主题命中硬交付为 top
+        expect(vagueFused.result.topPick).toBeNull()
+      }
+    }
+
+    const songQuery = makeSeedUnitVector('clue-song-guard', DIM)
+    const songOnly = bookmark({
+      id: 'd4444444-eeee-4fff-8aaa-333333333333',
+      title: '漫威主题曲',
+      url: 'https://music.163.com/song?id=marvel-guard',
+      domain: 'music.163.com',
+      tags: ['song'],
+      embedding: makeVectorAtCosine(songQuery, 0.7, 'marvel-song-guard')
+    })
+    const songClue = '想看漫威电影'
+    const songParsed = videoThemeParsed(songClue, {
+      contentTerms: ['漫威'],
+      bridgeTerms: ['marvel']
+    })
+    const songFused = await fuseHybridMatches({
+      displayClue: songClue,
+      pairClue: songClue,
+      items: [songOnly],
+      filterClue: '漫威 marvel movie',
+      parsed: songParsed,
+      clueEmbeddingText: '漫威 movie',
+      queryVector: songQuery,
+      trace: createRecallFlowTrace('RecallFlow')
+    })
+    if (songFused == null) {
+      expect(songFused).toBeNull()
+    } else {
+      expect(poolIds(songFused.result)).not.toContain(songOnly.id)
+      expect(songFused.result.outcome).toBe('no_match')
+    }
   })
 })

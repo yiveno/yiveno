@@ -78,9 +78,10 @@ export const HYBRID_STRONG_SEMANTIC_MIN_COSINE = 0.48
 
 /**
  * 零字面纯语义交付（仅 `need_a_clue`）：须更高余弦。
- * 标定依据：NEG 形态最高约 0.35；正例约 0.70；取 0.58–0.65 带中值 0.60。
+ * 标定依据（2026-12-19 视频单主题泛找）：真机 NEG 最高约 0.5173；系列名→作品名正例约 0.57；
+ * 取 0.55（相对 0.5173 余量约 0.033；近邻负例须靠测试守住）。强语义门槛 0.48 不变。
  */
-export const HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE = 0.6
+export const HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE = 0.55
 
 /** 无词面命中时，用余弦映射到 RecallMatch.score 的系数（0.4 → 20，可过 Top Pick 下限）。 */
 export const HYBRID_SEMANTIC_SCORE_SCALE = 50

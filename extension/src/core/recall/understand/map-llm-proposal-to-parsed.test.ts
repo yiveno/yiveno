@@ -317,10 +317,11 @@ describe('C2 · portraitQuery 透传', () => {
 })
 
 describe('bridgeTerms · 跨语言桥接（retrieval-only）', () => {
-  it('prompt 含 bridgeTerms 跨语言等价指令', () => {
+  it('prompt 含 bridgeTerms 跨语言 + 单主题下位/关联指令', () => {
     const system = buildLlmParseClueMessages('clue').find(m => m.role === 'system')?.content ?? ''
     expect(system).toContain('bridgeTerms')
     expect(system).toMatch(/cross-language|retrieval-only/i)
+    expect(system).toMatch(/hyponym|related|narrower|subordinate|instance/i)
   })
 
   it('提取 bridgeTerms；与 contentTerms 去重', () => {
