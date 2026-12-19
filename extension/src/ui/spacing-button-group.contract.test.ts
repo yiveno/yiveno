@@ -79,6 +79,13 @@ export const SPACING_AB_ALLOWLIST: ReadonlyArray<{
     pattern: 'A',
     reason:
       '页头导航图标簇刻意 gap:0（40×40 热区邻接，见 .app-page-header__nav-group）；非文本按钮组标准间距场景'
+  },
+  {
+    file: 'extension/src/pages/detail/DetailNoteTimeline.vue',
+    pattern: 'A',
+    line: 970,
+    reason:
+      '附注区标题行图标簇刻意 gap:0（.detail-note-head-actions；展开/新增 40×40 热区邻接）；与 AppPageHeader 同属非文本按钮组标准间距场景，改 AppButtonGroup 会变成 --space-xs 视觉重设计'
   }
 ]
 

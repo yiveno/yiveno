@@ -154,6 +154,13 @@ vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => 
   }
 }))
 
+// ADR-034：GET_SYNC_STATUS 并入 note entry；空库替身
+vi.mock('@/infrastructure/indexeddb/note-entry-repository', () => ({
+  noteEntryRepository: {
+    listByOwner: vi.fn(async () => [])
+  }
+}))
+
 vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
   memoryMediaRepository: {
     countDistinctReadySha256ForItems: vi.fn(async () => 0)
