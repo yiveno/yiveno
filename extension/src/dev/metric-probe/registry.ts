@@ -201,6 +201,28 @@ export const PROBE_REGISTRY: Readonly<Record<string, ProbeRegistryEntry>> = {
         `bridge-corroboration|sl:${sample.sameLanguageBridgeCount ?? 0}|bt:${sample.bridgeTermCount ?? 0}`,
         sample.synthetic
       )
+  },
+  'selection-gesture': {
+    id: 'selection-gesture',
+    category: 'data',
+    severity: 'P2',
+    allowedSampleFields: [
+      'probeId',
+      'value',
+      'recordedAt',
+      'synthetic',
+      'selectionSource',
+      'selectionLengthBucket',
+      'selectionMenuOutcome'
+    ],
+    frequencyLadder: [0],
+    windowMs: 60_000,
+    newKeyBurstCapPerMinute: 60,
+    buildAggregateKey: sample =>
+      withSyntheticKeyPrefix(
+        `selection-gesture|${sample.selectionSource ?? ''}|${sample.selectionLengthBucket ?? ''}|${sample.selectionMenuOutcome ?? ''}`,
+        sample.synthetic
+      )
   }
 }
 

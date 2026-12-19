@@ -1,5 +1,6 @@
 /**
  * counted 后不得被 generic running / clearProgress 抹条；落定须经满格。
+ * 呈现层已无 meter；本测只断言 runtime 计数字段。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -15,7 +16,6 @@ vi.mock('@/infrastructure/storage/chrome-storage-local', () => ({
 }))
 
 import { SYNC_PROGRESS_CONTINUUM_SCALE } from '@/core/identity/sync-progress-continuum'
-import { resolveSyncProgressMeter } from '@/core/identity/sync-status-view'
 import {
   patchSyncRuntime,
   settleSyncRuntimeSuccess
@@ -44,24 +44,18 @@ describe('sync-runtime progress guard', () => {
     expect(next.progressProcessed).toBe(429)
     expect(next.progressTotal).toBe(SYNC_PROGRESS_CONTINUUM_SCALE)
     expect(next.progressPhase).toBe('align_merge')
-    expect(resolveSyncProgressMeter(next, { runningUi: true }).mode).toBe('counted')
   })
 
-  it('enable 全链：有计数时 meter 不得因缺 phase / runningUi 变 indeterminate', () => {
-    const meter = resolveSyncProgressMeter(
-      {
-        state: 'running',
-        progressProcessed: 429,
-        progressTotal: SYNC_PROGRESS_CONTINUUM_SCALE
-        // 故意无 phase：模拟尾段 generic patch 后
-      },
-      { runningUi: true }
-    )
-    expect(meter.mode).toBe('counted')
-    if (meter.mode === 'counted') {
-      expect(meter.processed).toBe(429)
-      expect(meter.ratio).toBeLessThan(1)
+  it('enable 全链：有计数时 clearProgress 不得抹分子', async () => {
+    store.value = {
+      state: 'running',
+      startedAt: '2026-12-20T00:00:00.000Z',
+      progressProcessed: 429,
+      progressTotal: SYNC_PROGRESS_CONTINUUM_SCALE
     }
+    const next = await patchSyncRuntime({ state: 'running' }, { clearProgress: true })
+    expect(next.progressProcessed).toBe(429)
+    expect(next.progressTotal).toBe(SYNC_PROGRESS_CONTINUUM_SCALE)
   })
 
   it('空工作落定：满格后才允许 clearProgress 收起', async () => {

@@ -7,6 +7,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppLinearProgress from '@/ui/AppLinearProgress.vue'
+import AppSpinner from '@/ui/AppSpinner.vue'
 import {
   resolveCloudPrepFailedCopyKey,
   type CloudPreparationStatus
@@ -135,8 +136,8 @@ const showAiStep = computed(() => {
 })
 
 /**
- * P6：有确定计数时传 0–1 value；否则显式不确定态。
- * import：imported/total；ai：written/attempted。
+ * 仅真分母出条：import = imported/total；ai = written/attempted。
+ * 分母≤0 或其它阶段 → null（旁侧 spinner，禁止 0% 占位）。
  */
 const progressValue = computed((): number | null => {
   const s = props.state
@@ -156,22 +157,23 @@ const progressValue = computed((): number | null => {
       <p class="cold-start-gate__eyebrow">{{ t('cold_start_eyebrow') }}</p>
       <h1 class="cold-start-gate__title">{{ t(stageTitleKey) }}</h1>
       <p class="cold-start-gate__body">{{ t(stageBodyKey) }}</p>
-      <AppLinearProgress
-        v-if="progressValue !== null"
-        class="cold-start-gate__bar"
-        :value="progressValue"
-        :sheen="true"
-        :aria-label="t('cold_start_progress_aria')"
-      />
-      <AppLinearProgress
-        v-else
-        class="cold-start-gate__bar"
-        indeterminate
-        indeterminate-reason="cold-start-count-unknown"
-        :aria-label="t('cold_start_progress_aria')"
-      />
+      <div class="cold-start-gate__progress" data-testid="cold-start-gate-progress">
+        <AppLinearProgress
+          v-if="progressValue !== null"
+          class="cold-start-gate__bar"
+          :value="progressValue"
+          :sheen="true"
+          :aria-label="t('cold_start_progress_aria')"
+        />
+        <AppSpinner
+          v-else
+          class="cold-start-gate__spinner"
+          size="var(--text-body)"
+          :aria-label="t('cold_start_progress_aria')"
+        />
+      </div>
       <!--
-        DEF-18：进度条下固定两行状态区——counts / hint / 错误 / 重试在区内切换，
+        DEF-18：进度区下固定两行状态区——counts / hint / 错误 / 重试在区内切换，
         禁 v-if 增删导致面板高增减居中抖动。
       -->
       <div class="cold-start-gate__status" data-testid="cold-start-gate-status">
@@ -317,11 +319,22 @@ const progressValue = computed((): number | null => {
   color: transparent;
 }
 
-.cold-start-gate__bar {
+.cold-start-gate__progress {
+  display: flex;
+  align-items: center;
   margin-top: var(--space-2xs);
+  min-height: calc(var(--text-body) * var(--leading-snug));
 }
 
-/* DEF-18：进度条下固定两行状态区（detail + 错误/动作） */
+.cold-start-gate__bar {
+  width: 100%;
+}
+
+.cold-start-gate__spinner {
+  color: var(--accent);
+}
+
+/* DEF-18：进度区下固定两行状态区（detail + 错误/动作） */
 .cold-start-gate__status {
   display: grid;
   gap: var(--space-2xs);

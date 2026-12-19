@@ -22,6 +22,7 @@ import AppFieldRow from '@/ui/AppFieldRow.vue'
 import AppOutlinedGroupLabel from '@/ui/AppOutlinedGroupLabel.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppLinearProgress from '@/ui/AppLinearProgress.vue'
+import AppSpinner from '@/ui/AppSpinner.vue'
 import AppRadioGroup from '@/ui/AppRadioGroup.vue'
 import AppSwitch from '@/ui/AppSwitch.vue'
 import { formatRemainingQuotaPercentLabel, resolveQuotaMeterState } from '@/ui/quota-meter-state'
@@ -193,7 +194,6 @@ const {
   behaviorImportStatusCopy,
   showBehaviorImportProgress,
   syncStatusView,
-  syncProgressMeter,
   syncIconSpinning,
   syncRuntimeKnown,
   handleSyncStatusRefreshClick,
@@ -470,24 +470,17 @@ const planTierNavAria = computed(() => {
   return t('settings_tab_plan_usage')
 })
 
-/** 状态行文案：四态 + 空槽；进行中 / 失败带计数仅「正在同步…」+ 真实百分比（无阶段名、无 x/1000）。 */
+/**
+ * 状态行文案：四态 + 空槽。
+ * 同步中仅「正在同步…」+ spinner（无阶段 key / 无百分比折算）；失败用失败文案。
+ */
 const syncStatusText = computed(() => {
   const view = syncStatusView.value
-  const meter = syncProgressMeter.value
   switch (view.kind) {
-    case 'running': {
-      if (meter.mode === 'counted') {
-        return t('settings_sync_progress_counted', [String(meter.percent)])
-      }
+    case 'running':
       return t('settings_sync_now_working')
-    }
-    case 'error': {
-      // 失败：保留真实百分比位置（不跳满格）
-      if (meter.mode === 'counted') {
-        return t('settings_sync_progress_failed_counted', [String(meter.percent)])
-      }
+    case 'error':
       return t('settings_sync_status_failed')
-    }
     case 'last': {
       const time = view.lastCompletedAt ? formatLocalizedDateTime(view.lastCompletedAt) : ''
       return time ? t('settings_sync_last_pulled', [time]) : t('settings_sync_never')
@@ -498,28 +491,6 @@ const syncStatusText = computed(() => {
     default:
       return ''
   }
-})
-
-/**
- * 同步行进度展示：仅 counted 确定态（禁止 indeterminate 异样浅轨）；
- * running 首帧 value=0；error 停真实 ratio。
- */
-const syncProgressBar = computed(() => {
-  const meter = syncProgressMeter.value
-  const view = syncStatusView.value
-  if (view.kind === 'running' && meter.mode === 'counted') {
-    return {
-      value: meter.ratio,
-      sheen: true
-    }
-  }
-  if (view.kind === 'error' && meter.mode === 'counted') {
-    return {
-      value: meter.ratio,
-      sheen: false
-    }
-  }
-  return null
 })
 
 /** 设备行副文案：平台 · 浏览器 · 最近活跃（空段过滤）。 */
@@ -631,8 +602,14 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
             <AppLinearProgress
               v-if="chromeBookmarkImportProgressValue !== null"
               class="settings-long-running-progress"
-              :value="chromeBookmarkImportProgressValue ?? undefined"
+              :value="chromeBookmarkImportProgressValue"
               :sheen="true"
+              :aria-label="chromeBookmarkImportStatusCopy"
+            />
+            <AppSpinner
+              v-else-if="chromeBookmarkImportStatusKind === 'running'"
+              class="settings-long-running-progress settings-long-running-spinner"
+              size="var(--text-body)"
               :aria-label="chromeBookmarkImportStatusCopy"
             />
           </div>
@@ -1500,12 +1477,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   aria-hidden="true"
                 />
               </p>
-              <AppLinearProgress
-                v-if="syncProgressBar !== null"
-                class="settings-sync-status-row__progress"
-                data-testid="settings-sync-progress"
-                :value="syncProgressBar.value"
-                :sheen="syncProgressBar.sheen"
+              <AppSpinner
+                v-if="syncStatusView.kind === 'running'"
+                class="settings-sync-status-row__spinner"
+                data-testid="settings-sync-spinner"
+                size="var(--text-body)"
                 :aria-label="syncStatusText"
               />
               <AppIconButton
@@ -2021,11 +1997,10 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 />
               </template>
             </AppFieldRow>
-            <AppLinearProgress
+            <AppSpinner
               v-if="showBehaviorImportProgress"
-              class="settings-long-running-progress"
-              indeterminate
-              indeterminate-reason="settings-behavior-import-working"
+              class="settings-long-running-progress settings-long-running-spinner"
+              size="var(--text-body)"
               :aria-label="
                 behaviorImportStatusCopy || t('settings_behavior_import_progress', ['0'])
               "

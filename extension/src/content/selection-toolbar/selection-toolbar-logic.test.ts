@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest'
 
 import {
   buildSelectionToolbarRenderSlots,
+  classifySelectionGesture,
   computeSelectionToolbarAnchor,
   joinToolbarAriaLabels,
   matchNoteDraft,
   resolveScrolledSelectionAnchor,
   resolveSelectionAnchorRect,
+  SELECTION_DRAG_THRESHOLD_PX,
   SELECTION_TOOLBAR_ANCHOR_GAP_PX,
+  selectionLengthBucket,
   shouldEvaluateSelectionOnChange,
   shouldHideToolbarOnEmptySelection,
   shouldShowSelectionToolbar,
@@ -15,6 +18,147 @@ import {
 } from '@/content/selection-toolbar/selection-toolbar-logic'
 
 describe('selection-toolbar-logic', () => {
+  describe('classifySelectionGesture', () => {
+    it('detail=1 无位移 → drag', () => {
+      expect(
+        classifySelectionGesture({
+          detail: 1,
+          downX: 10,
+          downY: 10,
+          upX: 10,
+          upY: 10
+        })
+      ).toBe('drag')
+    })
+
+    it('detail=1 大位移 → drag', () => {
+      expect(
+        classifySelectionGesture({
+          detail: 1,
+          downX: 0,
+          downY: 0,
+          upX: 40,
+          upY: 0
+        })
+      ).toBe('drag')
+    })
+
+    it('detail=2 无位移 → dblclick-suppressed', () => {
+      expect(
+        classifySelectionGesture({
+          detail: 2,
+          downX: 5,
+          downY: 5,
+          upX: 5,
+          upY: 5
+        })
+      ).toBe('dblclick-suppressed')
+    })
+
+    it('detail=2 位移 3.9px → dblclick-suppressed', () => {
+      expect(
+        classifySelectionGesture({
+          detail: 2,
+          downX: 0,
+          downY: 0,
+          upX: 3.9,
+          upY: 0
+        })
+      ).toBe('dblclick-suppressed')
+    })
+
+    it('detail=2 位移恰 4px → dblclick-drag', () => {
+      expect(SELECTION_DRAG_THRESHOLD_PX).toBe(4)
+      expect(
+        classifySelectionGesture({
+          detail: 2,
+          downX: 0,
+          downY: 0,
+          upX: 4,
+          upY: 0
+        })
+      ).toBe('dblclick-drag')
+    })
+
+    it('detail=2 位移 20px → dblclick-drag', () => {
+      expect(
+        classifySelectionGesture({
+          detail: 2,
+          downX: 0,
+          downY: 0,
+          upX: 20,
+          upY: 0
+        })
+      ).toBe('dblclick-drag')
+    })
+
+    it('detail=3 无位移 → dblclick-suppressed', () => {
+      expect(
+        classifySelectionGesture({
+          detail: 3,
+          downX: 1,
+          downY: 1,
+          upX: 1,
+          upY: 1
+        })
+      ).toBe('dblclick-suppressed')
+    })
+
+    it('detail=3 有位移 → dblclick-drag', () => {
+      expect(
+        classifySelectionGesture({
+          detail: 3,
+          downX: 0,
+          downY: 0,
+          upX: 0,
+          upY: 10
+        })
+      ).toBe('dblclick-drag')
+    })
+
+    it('detail=null → drag', () => {
+      expect(
+        classifySelectionGesture({
+          detail: null,
+          downX: 0,
+          downY: 0,
+          upX: 0,
+          upY: 0
+        })
+      ).toBe('drag')
+    })
+
+    it('detail=2 但 downX=null → drag（证据不足）', () => {
+      expect(
+        classifySelectionGesture({
+          detail: 2,
+          downX: null,
+          downY: 0,
+          upX: 0,
+          upY: 0
+        })
+      ).toBe('drag')
+    })
+  })
+
+  describe('selectionLengthBucket', () => {
+    it('边界长度分桶', () => {
+      expect(selectionLengthBucket('a')).toBe('1-4')
+      expect(selectionLengthBucket('abcd')).toBe('1-4')
+      expect(selectionLengthBucket('abcde')).toBe('5-12')
+      expect(selectionLengthBucket('abcdefghijkl')).toBe('5-12')
+      expect(selectionLengthBucket('abcdefghijklm')).toBe('13-40')
+      expect(selectionLengthBucket('a'.repeat(40))).toBe('13-40')
+      expect(selectionLengthBucket('a'.repeat(41))).toBe('41+')
+    })
+
+    it('首尾空白 trim 后分桶；空串归 1-4', () => {
+      expect(selectionLengthBucket('  ab  ')).toBe('1-4')
+      expect(selectionLengthBucket('   ')).toBe('1-4')
+      expect(selectionLengthBucket('')).toBe('1-4')
+    })
+  })
+
   it('computeSelectionToolbarAnchor 优先显示在选区上方', () => {
     expect(computeSelectionToolbarAnchor({ top: 80, left: 100, width: 120, height: 20 })).toEqual({
       top: 36,

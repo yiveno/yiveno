@@ -3,8 +3,6 @@ import { z } from 'zod'
 export {
   COLD_START_PIPELINE_STORAGE_KEY,
   COLD_START_PIPELINE_VERSION,
-  getColdStartOverallPercent,
-  getColdStartProgressDisplay,
   shouldShowColdStartGate,
   shouldShowColdStartPostReleaseBanner,
   type ColdStartPipelineState,

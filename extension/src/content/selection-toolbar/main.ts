@@ -35,16 +35,19 @@ import {
 } from '@/content/selection-toolbar/region-capture'
 import {
   buildSelectionToolbarRenderSlots,
+  classifySelectionGesture,
   computeSelectionToolbarAnchor,
   joinToolbarAriaLabels,
   matchNoteDraft,
   resolveScrolledSelectionAnchor,
   resolveSelectionAnchorRect,
   SELECTION_TOOLBAR_SHOW_DELAY_MS,
+  selectionLengthBucket,
   shouldEvaluateSelectionOnChange,
   shouldHideToolbarOnEmptySelection,
   shouldShowSelectionToolbar,
-  shouldStashNoteDraft
+  shouldStashNoteDraft,
+  type SelectionGestureSource
 } from '@/content/selection-toolbar/selection-toolbar-logic'
 import {
   isSelectionToolbarStatusLocked,
@@ -104,9 +107,18 @@ import { getAppIconNodes, getAppIconViewBox, type AppIconName } from '@/ui/icons
 import { getSelectionToolbarShadowStyles } from '@/content/selection-toolbar/selection-toolbar-shadow-styles'
 
 /*
- * DEV-only：content 全局 error → 极薄 sendMessage（禁止 import error-fingerprint，
- * 以免拖大 selection-toolbar 主包 gzip；脱敏在 SW whitelist/ingest）。
+ * DEV-only：content 全局 error / selection-gesture → 极薄 sendMessage
+ *（禁止 import metric-probe / error-fingerprint，以免拖大 content 包；脱敏在 SW）。
  */
+type SelectionGestureProbeFields = {
+  selectionSource: SelectionGestureSource
+  selectionLengthBucket: '1-4' | '5-12' | '13-40' | '41+'
+  selectionMenuOutcome: 'shown' | 'action' | 'none'
+}
+
+/** DEV 下赋值；生产为 null（字面量随 DEV 守卫消除）。 */
+let sendSelectionGestureSample: ((fields: SelectionGestureProbeFields) => void) | null = null
+
 if (import.meta.env.DEV) {
   const sendContentErrorSample = (errorName: string): void => {
     try {
@@ -134,6 +146,24 @@ if (import.meta.env.DEV) {
     const reason = (ev as PromiseRejectionEvent).reason
     sendContentErrorSample(reason instanceof Error && reason.name ? reason.name : 'Error')
   })
+
+  sendSelectionGestureSample = (fields: SelectionGestureProbeFields): void => {
+    try {
+      void chrome.runtime.sendMessage({
+        scope: 'background',
+        type: 'DEV_PROBE_SAMPLE',
+        payload: {
+          probeId: 'selection-gesture',
+          value: 1,
+          selectionSource: fields.selectionSource,
+          selectionLengthBucket: fields.selectionLengthBucket,
+          selectionMenuOutcome: fields.selectionMenuOutcome
+        }
+      })
+    } catch {
+      // 扩展重载等：吞掉
+    }
+  }
 }
 
 const TOOLBAR_HOST_ID = 'yiveno-selection-toolbar-host'
@@ -255,12 +285,37 @@ let regionConfirmAnchor: { top: number; left: number; width: number; height: num
 /** 鼠标按下中（拖拽选词过程中 selectionchange 不评估展示） */
 let mouseDown = false
 /**
+ * 最近一次主键 mousedown 的 detail/坐标（工具条外）；mouseup 一次消费后置 null。
+ * 用于双击抑制分流；非 0 键 / 工具条内按下不覆盖。
+ */
+let lastMouseDownGesture: { detail: number; x: number; y: number } | null = null
+/**
  * 最近一次划选 mouseup 的视口坐标；键盘选区路径会清掉。
  * 仅初次展示 actions 浮层时传入定位；附注滚动跟随 / 框选确认仍用选区矩形。
  */
 let lastPointerAnchor: { x: number; y: number } | null = null
 /** 最近一次选区类按键时间（键盘唤出守卫） */
 let lastSelectionKeyDownAt: number | null = null
+/**
+ * 本次已展示菜单的手势探针会话（仅内存；无选区原文进载荷）。
+ * hide 后清空；同选区重复 show 不重复发 shown。
+ */
+let lastShownGestureSession: {
+  source: Exclude<SelectionGestureSource, 'dblclick-suppressed'>
+  lengthBucket: '1-4' | '5-12' | '13-40' | '41+'
+  selectedText: string
+  actionEmitted: boolean
+} | null = null
+/**
+ * 双击抑制后的误伤回收窗口（30s）：选区原文仅存内存，绝不进探针。
+ */
+let suppressedGestureRecovery: {
+  selectedText: string
+  lengthBucket: '1-4' | '5-12' | '13-40' | '41+'
+  expiresAt: number
+  actionEmitted: boolean
+} | null = null
+const SUPPRESSED_GESTURE_RECOVERY_MS = 30_000
 /** 扩展热重载后旧 content script 仍存活时置 true，停止一切 Chrome API / DOM 交互 */
 let tornDown = false
 let listenersRegistered = false
@@ -1253,6 +1308,7 @@ async function handleFindWithSelectionClick(): Promise<void> {
 
   // 框选确认同线：clue 来自编辑框规范文本；空文本与 save 同步不触发
   if (regionConfirmExtracted && regionConfirmInput && regionConfirmResolve) {
+    // 框选确认层动作不发 selection-gesture action
     const built = buildRegionConfirmSelection(regionConfirmInput.value, {
       ...(regionConfirmExtracted.contextBefore
         ? { contextBefore: regionConfirmExtracted.contextBefore }
@@ -1291,6 +1347,7 @@ async function handleFindWithSelectionClick(): Promise<void> {
     return
   }
 
+  emitSelectionGestureActionIfNeeded()
   capturePendingSelection()
   const selectedText = pendingCapture?.selectedText || getSelectedText()
   const prefill = buildRecallPrefillClue(selectedText)
@@ -1383,6 +1440,7 @@ function openNotePanel(): void {
 
   // 框选确认同线：正文来自编辑框；空文本不打开附注
   if (regionConfirmExtracted && regionConfirmInput && regionConfirmResolve) {
+    // 框选确认层动作不发 selection-gesture action
     const text = regionConfirmInput.value.trim()
     if (!text) {
       syncRegionConfirmSaveEnabled()
@@ -1411,6 +1469,7 @@ function openNotePanel(): void {
     // 必须在 textarea.focus() 之前快照：聚焦会清掉页内选区
     snapshotPendingSelectionRange()
     capturePendingSelection()
+    emitSelectionGestureActionIfNeeded()
   }
   if (!pendingCapture?.selectedText) {
     const gone = safeT('selection_toolbar_selection_gone')
@@ -1569,6 +1628,7 @@ function hideToolbar(): void {
   clearShowTimer()
   clearHideTimer()
   lastPointerAnchor = null
+  lastShownGestureSession = null
   if (hostElement) {
     hostElement.style.display = 'none'
   }
@@ -1576,7 +1636,87 @@ function hideToolbar(): void {
   clearPendingCapture()
 }
 
-function showToolbarAt(rect: DOMRect): void {
+/**
+ * 菜单真正展示后发 selection-gesture shown（DEV）；同选区文本不重复发。
+ */
+function emitSelectionGestureShownIfNeeded(
+  gestureSource: Exclude<SelectionGestureSource, 'dblclick-suppressed'>,
+  selectedText: string
+): void {
+  if (!selectedText) {
+    return
+  }
+  if (lastShownGestureSession?.selectedText === selectedText) {
+    return
+  }
+  const lengthBucket = selectionLengthBucket(selectedText)
+  sendSelectionGestureSample?.({
+    selectionSource: gestureSource,
+    selectionLengthBucket: lengthBucket,
+    selectionMenuOutcome: 'shown'
+  })
+  lastShownGestureSession = {
+    source: gestureSource,
+    lengthBucket,
+    selectedText,
+    actionEmitted: false
+  }
+}
+
+/** 用户对已展示菜单点 save/find/note：同一次展示只发一次 action。 */
+function emitSelectionGestureActionIfNeeded(): void {
+  const session = lastShownGestureSession
+  if (!session || session.actionEmitted) {
+    return
+  }
+  sendSelectionGestureSample?.({
+    selectionSource: session.source,
+    selectionLengthBucket: session.lengthBucket,
+    selectionMenuOutcome: 'action'
+  })
+  session.actionEmitted = true
+}
+
+/**
+ * 抑制后 30s 内快捷键保存/附注且选区文本完全一致 → 误伤回收 action；只发一次。
+ * 旁路 fire-and-forget，不改调用方返回值与时序。
+ */
+function maybeEmitSuppressedRecoveryAction(currentSelectedText: string): void {
+  const recovery = suppressedGestureRecovery
+  if (!recovery || recovery.actionEmitted) {
+    return
+  }
+  if (Date.now() >= recovery.expiresAt) {
+    suppressedGestureRecovery = null
+    return
+  }
+  if (currentSelectedText !== recovery.selectedText) {
+    suppressedGestureRecovery = null
+    return
+  }
+  sendSelectionGestureSample?.({
+    selectionSource: 'dblclick-suppressed',
+    selectionLengthBucket: recovery.lengthBucket,
+    selectionMenuOutcome: 'action'
+  })
+  suppressedGestureRecovery = null
+}
+
+/** 选区变化或超时后清掉抑制回收记录（原文不进探针）。 */
+function clearSuppressedRecoveryIfStaleOrChanged(currentSelectedText: string): void {
+  const recovery = suppressedGestureRecovery
+  if (!recovery) {
+    return
+  }
+  if (Date.now() >= recovery.expiresAt || currentSelectedText !== recovery.selectedText) {
+    suppressedGestureRecovery = null
+  }
+}
+
+function showToolbarAt(
+  rect: DOMRect,
+  gestureSource: Exclude<SelectionGestureSource, 'dblclick-suppressed'>
+): void {
   if (!ensureLiveContext()) {
     return
   }
@@ -1589,6 +1729,8 @@ function showToolbarAt(rect: DOMRect): void {
   capturePendingSelection()
   // 有 mouseup 点则锚释放点；键盘选区 lastPointerAnchor 为 null → 选区矩形回落
   positionToolbar(rect, 36, lastPointerAnchor)
+  const shownText = pendingCapture?.selectedText || getSelectedText()
+  emitSelectionGestureShownIfNeeded(gestureSource, shownText)
 }
 
 function scheduleHideToolbar(delayMs = 0): void {
@@ -1768,6 +1910,7 @@ async function handleSaveClick(
 
   // 框选确认同线（含从确认打开的附注）：正文走编辑框 → submitRegionConfirm → 随后 persist
   if (regionConfirmExtracted && regionConfirmResolve) {
+    // 框选确认层动作不发 selection-gesture action
     if (options.withNote) {
       const raw = noteInput?.value.trim() ?? ''
       if (!raw) {
@@ -1780,6 +1923,8 @@ async function handleSaveClick(
     }
     return submitRegionConfirm()
   }
+
+  emitSelectionGestureActionIfNeeded()
 
   const capture = resolveCaptureForSave()
   const selectedText = capture?.selectedText ?? ''
@@ -2160,6 +2305,9 @@ async function handleShortcutSave(): Promise<ContentSelectionCommandResponse> {
     return { ok: false, errorCode: 'CAPTURE_UNSAVABLE_PAGE' }
   }
 
+  // 抑制误伤回收：与抑制时同用 getSelectedText() 比对；旁路不改返回值与时序
+  maybeEmitSuppressedRecoveryAction(getSelectedText())
+
   clearPendingCapture()
   capturePendingSelection()
   if (!pendingCapture?.selectedText) {
@@ -2180,6 +2328,9 @@ async function handleShortcutOpenNote(): Promise<ContentSelectionCommandResponse
   if (!isSavablePageUrl(window.location.href)) {
     return { ok: false, errorCode: 'CAPTURE_UNSAVABLE_PAGE' }
   }
+
+  // 抑制误伤回收：与抑制时同用 getSelectedText() 比对；旁路不改返回值与时序
+  maybeEmitSuppressedRecoveryAction(getSelectedText())
 
   clearPendingCapture()
   capturePendingSelection()
@@ -2304,12 +2455,22 @@ function preemptStatusFeedbackForNewSelection(): void {
   setBusy(false)
 }
 
-function evaluateSelectionAndMaybeShow(): void {
+/**
+ * 评估选区并可能延迟展示浮层。
+ * @param gestureSource 本次唤起的手势来源（探针 shown 用；排程时记下，真正 show 才发）
+ */
+function evaluateSelectionAndMaybeShow(gestureSource: SelectionGestureSource): void {
   if (!ensureLiveContext()) {
     return
   }
 
+  // 抑制来源不应走到展示路径（调用方已分流）；兜底直接收起
+  if (gestureSource === 'dblclick-suppressed') {
+    return
+  }
+
   const selectedText = getSelectedText()
+  clearSuppressedRecoveryIfStaleOrChanged(selectedText)
   const hasValidNewSelection = shouldShowSelectionToolbar({
     enabled: toolbarEnabled,
     selectedText,
@@ -2340,6 +2501,7 @@ function evaluateSelectionAndMaybeShow(): void {
   // 同步快照：delay 期间部分页面会清选区（中文站点更常见），仍要能弹出浮层
   capturePendingSelection()
 
+  const sourceForShow = gestureSource
   showTimer = setTimeout(() => {
     showTimer = null
     runGuarded(() => {
@@ -2365,10 +2527,48 @@ function evaluateSelectionAndMaybeShow(): void {
       }
 
       showToolbarAt(
-        new DOMRect(anchorRect.left, anchorRect.top, anchorRect.width, anchorRect.height)
+        new DOMRect(anchorRect.left, anchorRect.top, anchorRect.width, anchorRect.height),
+        sourceForShow
       )
     })
   }, SELECTION_TOOLBAR_SHOW_DELAY_MS)
+}
+
+/**
+ * 双击抑制：收起已显示菜单与待展示状态（意图优先于回执，含 status lock）。
+ * 可计数时发 outcome=none；空选区/不可保存则静默收起不发探针。
+ */
+function suppressToolbarForDblclickGesture(): void {
+  const selectedText = getSelectedText()
+  const countable = shouldShowSelectionToolbar({
+    enabled: toolbarEnabled,
+    selectedText,
+    isSavablePage: isSavablePageUrl(window.location.href)
+  })
+
+  clearShowTimer()
+  if (isStatusFeedbackLocked()) {
+    preemptStatusFeedbackForNewSelection()
+  }
+  hideToolbar()
+  lastSelectionKeyDownAt = null
+
+  if (!countable) {
+    return
+  }
+
+  const lengthBucket = selectionLengthBucket(selectedText)
+  sendSelectionGestureSample?.({
+    selectionSource: 'dblclick-suppressed',
+    selectionLengthBucket: lengthBucket,
+    selectionMenuOutcome: 'none'
+  })
+  suppressedGestureRecovery = {
+    selectedText,
+    lengthBucket,
+    expiresAt: Date.now() + SUPPRESSED_GESTURE_RECOVERY_MS,
+    actionEmitted: false
+  }
 }
 
 function isEventInsideToolbar(event: Event): boolean {
@@ -2393,8 +2593,20 @@ function handleScroll(): void {
   })
 }
 
-function handleMouseDownTracker(): void {
+function handleMouseDownTracker(event: MouseEvent): void {
   mouseDown = true
+  // 仅主键且工具条外记录手势；其余不覆盖既有记录
+  if (event.button !== 0) {
+    return
+  }
+  if (isEventInsideToolbar(event)) {
+    return
+  }
+  lastMouseDownGesture = {
+    detail: event.detail,
+    x: event.clientX,
+    y: event.clientY
+  }
 }
 
 function handleMouseUpTracker(): void {
@@ -2409,9 +2621,23 @@ function handleMouseUp(event: MouseEvent): void {
     if (isEventInsideToolbar(event)) {
       return
     }
+    const down = lastMouseDownGesture
+    // 一次消费，防陈旧 mousedown 误伤下一次 mouseup
+    lastMouseDownGesture = null
+    const source = classifySelectionGesture({
+      detail: down?.detail ?? null,
+      downX: down?.x ?? null,
+      downY: down?.y ?? null,
+      upX: event.clientX,
+      upY: event.clientY
+    })
+    if (source === 'dblclick-suppressed') {
+      suppressToolbarForDblclickGesture()
+      return
+    }
     // 记录释放点：延迟展示期间选区矩形可能漂移，菜单仍应贴近鼠标
     lastPointerAnchor = { x: event.clientX, y: event.clientY }
-    evaluateSelectionAndMaybeShow()
+    evaluateSelectionAndMaybeShow(source)
   })
 }
 
@@ -2466,6 +2692,7 @@ function handleSelectionChange(): void {
     }
     const text = getSelectedText()
     if (text) {
+      clearSuppressedRecoveryIfStaleOrChanged(text)
       if (
         shouldEvaluateSelectionOnChange({
           mouseDown,
@@ -2478,10 +2705,11 @@ function handleSelectionChange(): void {
       ) {
         // 键盘选区无 mouseup 释放点 → 清掉陈旧指针，回落选区矩形锚定
         lastPointerAnchor = null
-        evaluateSelectionAndMaybeShow()
+        evaluateSelectionAndMaybeShow('keyboard')
       }
       return
     }
+    clearSuppressedRecoveryIfStaleOrChanged('')
     // 勿在 delay / 快照撑起展示期间因短暂空选区取消弹出（与 evaluateSelection 快照策略一致）
     const toolbarVisible = hostElement !== null && hostElement.style.display !== 'none'
     if (
@@ -2767,7 +2995,10 @@ function teardown(): void {
   lastSavedItemId = null
   regionCaptureInFlight = false
   mouseDown = false
+  lastMouseDownGesture = null
   lastSelectionKeyDownAt = null
+  lastShownGestureSession = null
+  suppressedGestureRecovery = null
   clearPendingCapture()
   dismissVoiceFeedbackBanner()
 }

@@ -18,6 +18,7 @@ import AppButton from '@/ui/AppButton.vue'
 import AppEmptyState from '@/ui/AppEmptyState.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppLinearProgress from '@/ui/AppLinearProgress.vue'
+import AppSpinner from '@/ui/AppSpinner.vue'
 import AppSkeleton from '@/ui/AppSkeleton.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import BookmarkVaultTree from '@/pages/vault/BookmarkVaultTree.vue'
@@ -253,11 +254,10 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
           :sheen="true"
           :aria-label="t('vault_bookmark_import_progress_aria')"
         />
-        <AppLinearProgress
+        <AppSpinner
           v-else
-          class="vault-import-bar"
-          indeterminate
-          indeterminate-reason="vault-bookmark-import-total-unknown"
+          class="vault-import-spinner"
+          size="var(--text-title)"
           :aria-label="t('vault_bookmark_import_progress_aria')"
         />
       </div>
@@ -352,11 +352,10 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
             :sheen="true"
             :aria-label="t('vault_bookmark_import_progress_aria')"
           />
-          <AppLinearProgress
+          <AppSpinner
             v-else
-            class="vault-import-bar"
-            indeterminate
-            indeterminate-reason="vault-bookmark-import-banner-total-unknown"
+            class="vault-import-spinner"
+            size="var(--text-title)"
             :aria-label="t('vault_bookmark_import_progress_aria')"
           />
         </div>
@@ -600,5 +599,10 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
 .vault-import-bar {
   width: 100%;
   max-width: 20rem;
+}
+
+.vault-import-spinner {
+  color: var(--accent);
+  min-height: calc(var(--text-title) * var(--leading-snug));
 }
 </style>

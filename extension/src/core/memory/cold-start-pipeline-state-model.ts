@@ -61,68 +61,6 @@ export function shouldShowColdStartGate(state: ColdStartPipelineState | null): b
   return state.status === 'running' || state.status === 'pending'
 }
 
-/**
- * 综合进度 0–100（阶段权重占位：import 40 / rules 30 / ai 30）。
- * AI 阶段在超时前可不到 100；ready 时恒为 100。
- * idle/pending 仍返回 0；UI 应优先用 getColdStartProgressDisplay，避免与卡住假 0% 混淆。
- */
-export function getColdStartOverallPercent(state: ColdStartPipelineState): number {
-  if (state.status === 'ready' || state.stage === 'done') {
-    return 100
-  }
-
-  if (state.stage === 'idle' || state.status === 'pending') {
-    return 0
-  }
-
-  if (state.stage === 'import') {
-    const total = state.importTotalCount
-    if (!total || total <= 0) {
-      return 5
-    }
-    return Math.min(40, Math.round((state.importImportedCount / total) * 40))
-  }
-
-  if (state.stage === 'rules') {
-    // 规则阶段多为整库扫描；无细粒度时落在区间中部
-    if (state.rulesScanned > 0) {
-      return 55
-    }
-    return 42
-  }
-
-  if (state.stage === 'ai') {
-    const written = state.aiEmbedWritten
-    const attempted = state.aiEmbedAttempted
-    if (attempted > 0) {
-      return Math.min(99, 70 + Math.round((written / attempted) * 25))
-    }
-    if (state.aiLlmEnqueued > 0) {
-      return 78
-    }
-    return 72
-  }
-
-  return 0
-}
-
-/** 冷启动门禁进度条展示：确定百分比或不确定动画。 */
-export type ColdStartProgressDisplay =
-  { mode: 'determinate'; percent: number } | { mode: 'indeterminate' }
-
-/**
- * 门禁进度条展示：仅 ready/done 为确定 100%；进行中一律 indeterminate（无假百分比）。
- * getColdStartOverallPercent 数值契约不变（非 Gate 展示用）。
- */
-export function getColdStartProgressDisplay(
-  state: ColdStartPipelineState
-): ColdStartProgressDisplay {
-  if (state.status === 'ready' || state.stage === 'done') {
-    return { mode: 'determinate', percent: 100 }
-  }
-  return { mode: 'indeterminate' }
-}
-
 /** 放行后轻条兜底可见窗口（自 readyAt 起；仅 composable 预约刷新用，展示判定不靠 TTL）。 */
 export const COLD_START_POST_RELEASE_BANNER_TTL_MS = 5 * 60_000
 

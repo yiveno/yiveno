@@ -1,5 +1,5 @@
 /**
- * AppLinearProgress：条高 token、确定态过渡/流光、不确定态 reduced-motion。
+ * AppLinearProgress：条高 token、确定态过渡/流光、value 必填、禁 indeterminate。
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -25,7 +25,7 @@ describe('AppLinearProgress 样式契约（G1）', () => {
     )
   })
 
-  it('流光：sheen 默认 false；伪元素 transform；满格/不定态不流光', () => {
+  it('流光：sheen 默认 false；伪元素 transform；满格不流光', () => {
     expect(source).toContain('sheen: false')
     expect(source).toContain('app-linear-progress--sheen')
     expect(source).toContain('app-linear-sheen')
@@ -34,15 +34,11 @@ describe('AppLinearProgress 样式契约（G1）', () => {
     expect(source).toContain('return clampedRatio.value < 1')
   })
 
-  it('不确定动画含 prefers-reduced-motion: reduce 静态半宽条降级', () => {
+  it('无 indeterminate；value 必填；reduced-motion 保留确定态过渡/流光降级', () => {
+    expect(source).not.toMatch(/indeterminate/i)
+    expect(source).toMatch(/value:\s*number/)
+    expect(source).not.toMatch(/value\?:\s*number/)
     expect(source).toContain('prefers-reduced-motion: reduce')
-    expect(source).toContain('app-linear-progress__bar--indeterminate')
-    expect(source).toMatch(
-      /prefers-reduced-motion:\s*reduce[\s\S]*app-linear-progress__bar--indeterminate[\s\S]*width:\s*50%/
-    )
-    expect(source).toMatch(
-      /prefers-reduced-motion:\s*reduce[\s\S]*app-linear-progress__bar--indeterminate[\s\S]*animation:\s*none/
-    )
     expect(source).toMatch(/prefers-reduced-motion:\s*reduce[\s\S]*transition:\s*none/)
     expect(source).toMatch(
       /prefers-reduced-motion:\s*reduce[\s\S]*app-linear-progress--sheen[\s\S]*content:\s*none/
@@ -53,5 +49,19 @@ describe('AppLinearProgress 样式契约（G1）', () => {
     expect(source).toContain("spectrum?: 'discrete' | 'battery'")
     expect(source).toContain('color-mix(in srgb, var(--danger)')
     expect(source).toContain('data-spectrum')
+  })
+
+  it('aria-valuenow 恒输出 round(clampedRatio * 100)', () => {
+    expect(source).toContain(':aria-valuenow="Math.round(clampedRatio * 100)"')
+    expect(source).toContain('role="progressbar"')
+    expect(source).toContain(':aria-valuemin="0"')
+    expect(source).toContain(':aria-valuemax="100"')
+  })
+
+  it('tone / sheen prop 仍在', () => {
+    expect(source).toContain("tone?: 'accent' | 'warning' | 'danger'")
+    expect(source).toContain('sheen?: boolean')
+    expect(source).toContain('app-linear-progress--warning')
+    expect(source).toContain('app-linear-progress--danger')
   })
 })

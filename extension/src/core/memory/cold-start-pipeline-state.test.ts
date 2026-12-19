@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  getColdStartOverallPercent,
-  getColdStartProgressDisplay,
   shouldShowColdStartGate,
   shouldShowColdStartPostReleaseBanner,
   type ColdStartPipelineState
@@ -29,59 +27,6 @@ describe('cold-start-pipeline-state', () => {
     expect(shouldShowColdStartGate(base({ status: 'pending' }))).toBe(true)
     expect(shouldShowColdStartGate(base({ status: 'running' }))).toBe(true)
     expect(shouldShowColdStartGate(base({ status: 'ready', stage: 'done' }))).toBe(false)
-  })
-
-  it('综合进度按阶段加权', () => {
-    expect(getColdStartOverallPercent(base({ status: 'ready', stage: 'done' }))).toBe(100)
-    expect(
-      getColdStartOverallPercent(
-        base({
-          stage: 'import',
-          importImportedCount: 50,
-          importTotalCount: 100
-        })
-      )
-    ).toBe(20)
-    expect(getColdStartOverallPercent(base({ stage: 'rules', rulesScanned: 10 }))).toBe(55)
-    expect(
-      getColdStartOverallPercent(
-        base({
-          stage: 'ai',
-          aiEmbedAttempted: 10,
-          aiEmbedWritten: 5
-        })
-      )
-    ).toBe(83)
-  })
-
-  it('getColdStartProgressDisplay：仅 ready/done determinate；其余 indeterminate', () => {
-    expect(getColdStartProgressDisplay(base({ status: 'pending', stage: 'idle' }))).toEqual({
-      mode: 'indeterminate'
-    })
-    expect(getColdStartProgressDisplay(base({ status: 'running', stage: 'idle' }))).toEqual({
-      mode: 'indeterminate'
-    })
-    expect(
-      getColdStartProgressDisplay(
-        base({ stage: 'import', importImportedCount: 0, importTotalCount: undefined })
-      )
-    ).toEqual({ mode: 'indeterminate' })
-    expect(
-      getColdStartProgressDisplay(
-        base({
-          stage: 'import',
-          importImportedCount: 50,
-          importTotalCount: 100
-        })
-      )
-    ).toEqual({ mode: 'indeterminate' })
-    expect(getColdStartProgressDisplay(base({ stage: 'rules', rulesScanned: 10 }))).toEqual({
-      mode: 'indeterminate'
-    })
-    expect(getColdStartProgressDisplay(base({ status: 'ready', stage: 'done' }))).toEqual({
-      mode: 'determinate',
-      percent: 100
-    })
   })
 })
 

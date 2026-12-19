@@ -12,6 +12,14 @@ export type WhitelistResult =
 
 const SEVERITIES = new Set<string>(['P0', 'P1', 'P2'])
 const STORAGE_OPS = new Set<string>(['storage_set', 'idb_tx', 'idb_request', 'idb_open'])
+const SELECTION_SOURCES = new Set<string>([
+  'drag',
+  'dblclick-drag',
+  'dblclick-suppressed',
+  'keyboard'
+])
+const SELECTION_LENGTH_BUCKETS = new Set<string>(['1-4', '5-12', '13-40', '41+'])
+const SELECTION_MENU_OUTCOMES = new Set<string>(['shown', 'action', 'none'])
 
 /**
  * 按注册表裁剪样本。
@@ -180,6 +188,43 @@ export function whitelistProbeSample(raw: unknown): WhitelistResult {
       Number.isFinite(bag[field] as number)
     ) {
       sample[field] = bag[field] as number
+    }
+  }
+
+  // selection-gesture：闭集枚举；枚举外丢弃该字段，样本其余照常
+  if (
+    allowed.has('selectionSource') &&
+    typeof bag.selectionSource === 'string' &&
+    SELECTION_SOURCES.has(bag.selectionSource)
+  ) {
+    const source = bag.selectionSource
+    if (
+      source === 'drag' ||
+      source === 'dblclick-drag' ||
+      source === 'dblclick-suppressed' ||
+      source === 'keyboard'
+    ) {
+      sample.selectionSource = source
+    }
+  }
+  if (
+    allowed.has('selectionLengthBucket') &&
+    typeof bag.selectionLengthBucket === 'string' &&
+    SELECTION_LENGTH_BUCKETS.has(bag.selectionLengthBucket)
+  ) {
+    const bucket = bag.selectionLengthBucket
+    if (bucket === '1-4' || bucket === '5-12' || bucket === '13-40' || bucket === '41+') {
+      sample.selectionLengthBucket = bucket
+    }
+  }
+  if (
+    allowed.has('selectionMenuOutcome') &&
+    typeof bag.selectionMenuOutcome === 'string' &&
+    SELECTION_MENU_OUTCOMES.has(bag.selectionMenuOutcome)
+  ) {
+    const outcome = bag.selectionMenuOutcome
+    if (outcome === 'shown' || outcome === 'action' || outcome === 'none') {
+      sample.selectionMenuOutcome = outcome
     }
   }
 

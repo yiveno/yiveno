@@ -222,7 +222,7 @@ button.settings-privacy-banner__link {
 }
 
 /**
- * 同步状态行：文案左 | 进度条中（max 200px）| 立即同步按钮右钉。
+ * 同步状态行：文案左 | spinner（同步中）| 立即同步按钮右钉。
  * 右内边距与上方 .settings-toggle 同为 --space-md，按钮右端与开关右端共竖线。
  * gap = --space-md（16px，与卡内水平 padding 同档）；行高钉 40px 三态一致。
  * 覆盖 .settings-group__status 上下 padding，避免 border-box 挤扁按钮。
@@ -252,13 +252,10 @@ button.settings-privacy-banner__link {
   white-space: nowrap;
 }
 
-/** 文案后生长、封顶；剩余空档由按钮 margin-left:auto 吃掉，文案长短不挪按钮 */
-.settings-sync-status-row__progress {
-  flex: 1 1 auto;
-  width: auto;
-  max-width: var(--progress-inline-max-width);
-  min-width: 0;
-  margin: 0;
+/** 同步中 spinner：定高行内不撑高；剩余空档由按钮 margin-left:auto 吃掉 */
+.settings-sync-status-row__spinner {
+  flex: 0 0 auto;
+  color: var(--accent);
 }
 
 /**
@@ -332,6 +329,15 @@ button.settings-privacy-banner__link {
   width: calc(100% - 2 * var(--space-md));
   max-width: 100%;
   margin: 0 var(--space-md) var(--space-sm);
+}
+
+/** 长任务无真计数：spinner 槽与条同外边距；定高避免条↔spinner 切跳 */
+.settings-long-running-spinner {
+  display: inline-flex;
+  box-sizing: border-box;
+  min-height: calc(var(--text-body) * var(--leading-snug));
+  width: auto;
+  color: var(--accent);
 }
 
 .settings-long-running-progress--inline {

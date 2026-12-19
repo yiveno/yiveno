@@ -6,6 +6,66 @@ import type {
 /** mouseup 后延迟展示，避开 Chrome / 站点自带选区条的短暂空选区。 */
 export const SELECTION_TOOLBAR_SHOW_DELAY_MS = 120
 
+/**
+ * 双击/三击后判定「是否有拖动扩展选区」的欧氏距离阈值（px）。
+ * 小于此值视为点选抑制；≥ 此值视为 dblclick-drag 放行。
+ */
+export const SELECTION_DRAG_THRESHOLD_PX = 4
+
+/** 划词唤起菜单的手势来源（探针闭集；不含框选确认层）。 */
+export type SelectionGestureSource =
+  | 'drag' // 普通拖选 / 证据不足放行
+  | 'dblclick-drag' // 双击后拖动扩展选区
+  | 'dblclick-suppressed' // 双击/三击无位移 → 抑制菜单
+  | 'keyboard' // 键盘选区唤出
+
+/**
+ * 按 mousedown detail 与按下→松开位移分类手势。
+ * - detail null / <2 → drag（含无 mousedown 记录的 mouseup）
+ * - detail≥2 但缺 down 坐标 → drag（证据不足不抑制）
+ * - detail≥2 且距离 < 4 → dblclick-suppressed
+ * - detail≥2 且距离 ≥ 4 → dblclick-drag
+ */
+export function classifySelectionGesture(input: {
+  detail: number | null
+  downX: number | null
+  downY: number | null
+  upX: number
+  upY: number
+}): SelectionGestureSource {
+  if (input.detail === null || input.detail < 2) {
+    return 'drag'
+  }
+  if (input.downX === null || input.downY === null) {
+    return 'drag'
+  }
+  const dx = input.upX - input.downX
+  const dy = input.upY - input.downY
+  const distance = Math.sqrt(dx * dx + dy * dy)
+  if (distance < SELECTION_DRAG_THRESHOLD_PX) {
+    return 'dblclick-suppressed'
+  }
+  return 'dblclick-drag'
+}
+
+/**
+ * 选区长度分桶（trim 后；空串归 1-4，调用方本就只在有选区时报）。
+ * 仅作探针聚合键，不作展示门槛。
+ */
+export function selectionLengthBucket(selectedText: string): '1-4' | '5-12' | '13-40' | '41+' {
+  const len = selectedText.trim().length
+  if (len <= 4) {
+    return '1-4'
+  }
+  if (len <= 12) {
+    return '5-12'
+  }
+  if (len <= 40) {
+    return '13-40'
+  }
+  return '41+'
+}
+
 /** 划词浮层定位与可见性纯函数（无 DOM 依赖）。 */
 
 export interface SelectionToolbarAnchor {

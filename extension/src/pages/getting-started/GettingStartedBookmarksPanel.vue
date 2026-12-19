@@ -28,6 +28,7 @@ import { markInstallOnboardingDone } from '@/infrastructure/storage/install-onbo
 import AppButton from '@/ui/AppButton.vue'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppLinearProgress from '@/ui/AppLinearProgress.vue'
+import AppSpinner from '@/ui/AppSpinner.vue'
 import {
   deriveGettingStartedProgress,
   isGettingStartedInventorySettling,
@@ -565,17 +566,16 @@ onUnmounted(() => {
           </p>
           <p class="gs-bookmarks__consent-detail">{{ importDetailLine }}</p>
           <AppLinearProgress
-            v-if="importPercent === undefined"
-            class="gs-bookmarks__consent-bar"
-            indeterminate
-            indeterminate-reason="bookmark-import-total-unknown"
-            :aria-label="t('getting_started_consent_progress_aria')"
-          />
-          <AppLinearProgress
-            v-else
+            v-if="importPercent !== undefined"
             class="gs-bookmarks__consent-bar"
             :value="importPercent"
             :sheen="true"
+            :aria-label="t('getting_started_consent_progress_aria')"
+          />
+          <AppSpinner
+            v-else
+            class="gs-bookmarks__consent-spinner"
+            size="var(--text-body)"
             :aria-label="t('getting_started_consent_progress_aria')"
           />
         </div>
@@ -732,6 +732,13 @@ onUnmounted(() => {
   width: 100%;
   max-width: 100%;
   margin-top: var(--space-2xs);
+}
+
+.gs-bookmarks__consent-spinner {
+  display: inline-flex;
+  margin-top: var(--space-2xs);
+  min-height: calc(var(--text-body) * var(--leading-snug));
+  color: var(--accent);
 }
 
 .gs-bookmarks__recall {

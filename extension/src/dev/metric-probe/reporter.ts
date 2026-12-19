@@ -86,7 +86,11 @@ function toRelayPayload(event: ProbeAggregateEvent): Record<string, unknown> {
       ? { pureSemanticDeliveryCount: event.pureSemanticDeliveryCount }
       : {}),
     ...(event.strongCount != null ? { strongCount: event.strongCount } : {}),
-    ...(event.candidateCount != null ? { candidateCount: event.candidateCount } : {})
+    ...(event.candidateCount != null ? { candidateCount: event.candidateCount } : {}),
+    // selection-gesture：仅闭集枚举，无选区原文
+    ...(event.selectionSource ? { selectionSource: event.selectionSource } : {}),
+    ...(event.selectionLengthBucket ? { selectionLengthBucket: event.selectionLengthBucket } : {}),
+    ...(event.selectionMenuOutcome ? { selectionMenuOutcome: event.selectionMenuOutcome } : {})
   }
 }
 

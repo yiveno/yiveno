@@ -9,8 +9,6 @@ import {
   mapBandOpenToContinuum,
   resolveSyncProgressPlanKind
 } from '@/core/identity/sync-progress-continuum'
-import { resolveSyncProgressMeter } from '@/core/identity/sync-status-view'
-
 describe('sync-progress-continuum', () => {
   it('开同步 plan：align → pull 仍为 enable', () => {
     expect(resolveSyncProgressPlanKind('align_merge')).toBe('enable')
@@ -104,15 +102,5 @@ describe('sync-progress-continuum', () => {
       processed: SYNC_PROGRESS_CONTINUUM_SCALE,
       total: SYNC_PROGRESS_CONTINUUM_SCALE
     })
-    const meter = resolveSyncProgressMeter({
-      state: 'running',
-      progressPhase: 'asset',
-      progressProcessed: done.processed,
-      progressTotal: done.total
-    })
-    expect(meter.mode).toBe('counted')
-    if (meter.mode === 'counted') {
-      expect(meter.ratio).toBe(1)
-    }
   })
 })

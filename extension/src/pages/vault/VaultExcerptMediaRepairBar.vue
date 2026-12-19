@@ -15,6 +15,7 @@ import {
 import { MEMORY_VAULT_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-vault-revision-key'
 import AppButton from '@/ui/AppButton.vue'
 import AppLinearProgress from '@/ui/AppLinearProgress.vue'
+import AppSpinner from '@/ui/AppSpinner.vue'
 import { logger } from '@/infrastructure/logging/logger'
 
 defineOptions({ name: 'VaultExcerptMediaRepairBar' })
@@ -45,10 +46,10 @@ const showContent = computed(
   () => excerptCount.value > 0 || phase.value === 'running' || phase.value === 'summary'
 )
 
-/** AppLinearProgress 确定态 value 为 0–1。 */
-const progressValue = computed(() => {
+/** 真计数条：total>0 时 0–1；否则 null（旁侧 spinner）。 */
+const progressValue = computed((): number | null => {
   if (total.value <= 0) {
-    return undefined
+    return null
   }
   const done = completed.value + failed.value
   return Math.min(1, done / total.value)
@@ -297,11 +298,16 @@ watch(showContent, () => {
         }}
       </p>
       <AppLinearProgress
+        v-if="progressValue !== null"
         class="vault-excerpt-media-repair__bar"
         :value="progressValue"
-        :indeterminate="progressValue === undefined"
-        indeterminate-reason="vault-excerpt-media-repair"
-        :sheen="progressValue !== undefined"
+        :sheen="true"
+        :aria-label="t('vault_excerpt_media_repair_progress_aria')"
+      />
+      <AppSpinner
+        v-else
+        class="vault-excerpt-media-repair__spinner"
+        size="var(--text-body)"
         :aria-label="t('vault_excerpt_media_repair_progress_aria')"
       />
       <AppButton
@@ -363,5 +369,10 @@ watch(showContent, () => {
 .vault-excerpt-media-repair__bar {
   width: 100%;
   max-width: 20rem;
+}
+
+.vault-excerpt-media-repair__spinner {
+  color: var(--accent);
+  min-height: calc(var(--text-body) * var(--leading-snug));
 }
 </style>

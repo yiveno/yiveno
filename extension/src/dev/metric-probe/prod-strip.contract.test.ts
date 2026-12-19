@@ -19,7 +19,8 @@ const REPORT_MARKERS = [
   'sync-backlog',
   'metricProbe.linkFailureRate',
   'bridge-corroboration',
-  'lastBridgeCorroborationDecision'
+  'lastBridgeCorroborationDecision',
+  'selection-gesture'
 ] as const
 
 function walkFiles(dir: string): string[] {

@@ -63,6 +63,12 @@ export type ProbeRawSample = {
   pureSemanticDeliveryCount?: number
   strongCount?: number
   candidateCount?: number
+  /** selection-gesture：手势来源（闭集） */
+  selectionSource?: 'drag' | 'dblclick-drag' | 'dblclick-suppressed' | 'keyboard'
+  /** selection-gesture：选区 trim 长度桶（闭集；无原文） */
+  selectionLengthBucket?: '1-4' | '5-12' | '13-40' | '41+'
+  /** selection-gesture：菜单结果（闭集） */
+  selectionMenuOutcome?: 'shown' | 'action' | 'none'
 }
 
 /** 上报 / console 共用的聚合事件 */
@@ -122,6 +128,10 @@ export type ProbeAggregateEvent = {
   pureSemanticDeliveryCount?: number
   strongCount?: number
   candidateCount?: number
+  /** selection-gesture 透传（闭集枚举；无选区原文） */
+  selectionSource?: 'drag' | 'dblclick-drag' | 'dblclick-suppressed' | 'keyboard'
+  selectionLengthBucket?: '1-4' | '5-12' | '13-40' | '41+'
+  selectionMenuOutcome?: 'shown' | 'action' | 'none'
 }
 
 /** 开窗态（内存 / storage） */

@@ -72,6 +72,9 @@ function baseEventFields(
   | 'pureSemanticDeliveryCount'
   | 'strongCount'
   | 'candidateCount'
+  | 'selectionSource'
+  | 'selectionLengthBucket'
+  | 'selectionMenuOutcome'
 > {
   return {
     eventId: createProbeEventId(entry.id, nowMs),
@@ -126,7 +129,12 @@ function baseEventFields(
       ? { pureSemanticDeliveryCount: sample.pureSemanticDeliveryCount }
       : {}),
     ...(sample.strongCount != null ? { strongCount: sample.strongCount } : {}),
-    ...(sample.candidateCount != null ? { candidateCount: sample.candidateCount } : {})
+    ...(sample.candidateCount != null ? { candidateCount: sample.candidateCount } : {}),
+    ...(sample.selectionSource ? { selectionSource: sample.selectionSource } : {}),
+    ...(sample.selectionLengthBucket
+      ? { selectionLengthBucket: sample.selectionLengthBucket }
+      : {}),
+    ...(sample.selectionMenuOutcome ? { selectionMenuOutcome: sample.selectionMenuOutcome } : {})
   }
 }
 

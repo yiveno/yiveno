@@ -119,7 +119,6 @@ import { SYNC_RUNTIME_STALE_RUNNING_MS, type SyncRuntime } from '@/core/identity
 import {
   isSyncIconSpinning,
   isSyncRuntimeRunningFresh,
-  resolveSyncProgressMeter,
   resolveSyncStatusView
 } from '@/core/identity/sync-status-view'
 import { formatLocalizedDateTime } from '@/infrastructure/i18n/format-vault-saved-at'
@@ -1217,17 +1216,6 @@ export function useSettingsPage() {
       runtime: syncRuntime.value,
       nowMs: Date.now(),
       localSpinning: syncIconSpinning.value
-    })
-  })
-
-  /**
-   * 状态行进度：始终 counted 确定态条；runningUi=本地 spinning → 首帧 0/SCALE。
-   * 禁止 indeterminate 异样样式出现在同步行。
-   */
-  const syncProgressMeter = computed(() => {
-    void syncRuntimeStaleTick.value
-    return resolveSyncProgressMeter(syncRuntime.value, {
-      runningUi: syncIconSpinning.value
     })
   })
 
@@ -3722,7 +3710,6 @@ export function useSettingsPage() {
     behaviorImportStatusCopy,
     showBehaviorImportProgress,
     syncStatusView,
-    syncProgressMeter,
     syncIconSpinning,
     syncRuntime,
     syncRuntimeKnown,

@@ -226,6 +226,9 @@ function findVisibleLoadingCopyViolationsInText(
   return found
 }
 
+/**
+ * G-3：AppLinearProgress 必须 `:value=`；严禁 indeterminate / indeterminate-reason。
+ */
 function findAppLinearProgressContractViolations(
   files: readonly string[] = listExtensionSrcFiles()
 ): string[] {
@@ -240,20 +243,44 @@ function findAppLinearProgressContractViolations(
     let match: RegExpExecArray | null
     while ((match = re.exec(text)) !== null) {
       const attrs = match[1] ?? ''
-      const hasValue = /\b:?value\s*=/.test(attrs)
-      const hasIndeterminate = /\bindeterminate\b/.test(attrs)
-      if (!hasValue && !hasIndeterminate) {
-        violations.push(rel)
+      // 须 v-bind `:value=`（冒号紧贴 value）；勿用 \b:value（JS 词界落在冒号后）
+      const hasBoundValue = /:value\s*=/.test(attrs)
+      const hasIndeterminate =
+        /\bindeterminate\b/.test(attrs) ||
+        /\bindeterminate-reason\s*=/.test(attrs) ||
+        /\bindeterminateReason\s*=/.test(attrs)
+      if (!hasBoundValue) {
+        violations.push(`${rel}#missing-bound-value`)
         break
       }
-      if (
-        hasIndeterminate &&
-        !/\bindeterminate-reason\s*=/.test(attrs) &&
-        !/\bindeterminateReason\s*=/.test(attrs)
-      ) {
-        violations.push(`${rel}#missing-indeterminate-reason`)
+      if (hasIndeterminate) {
+        violations.push(`${rel}#forbidden-indeterminate`)
         break
       }
+    }
+  }
+  return violations
+}
+
+/**
+ * 禁止呈现层手写 role=progressbar 或原生 progress 元素绕过 AppLinearProgress。
+ * AppLinearProgress.vue 本体除外。
+ */
+function findRawProgressbarBypassViolations(
+  files: readonly string[] = listExtensionSrcFiles()
+): string[] {
+  const violations: string[] = []
+  for (const abs of files) {
+    if (!abs.endsWith('.vue')) {
+      continue
+    }
+    const rel = toSrcRel(abs)
+    if (rel === 'ui/AppLinearProgress.vue') {
+      continue
+    }
+    const text = readFileSync(abs, 'utf8')
+    if (/role\s*=\s*["']progressbar["']/.test(text) || /<progress\b/i.test(text)) {
+      violations.push(rel)
     }
   }
   return violations
@@ -315,9 +342,22 @@ const PROBE_BAD_LOADING_COPY = `
 </template>
 `
 
-const PROBE_BAD_LINEAR = `
+const PROBE_BAD_LINEAR_NO_VALUE = `
 <template>
   <AppLinearProgress :aria-label="t('vault_loading')" />
+</template>
+`
+
+const PROBE_BAD_LINEAR_INDETERMINATE = `
+<template>
+  <AppLinearProgress indeterminate indeterminate-reason="probe" :aria-label="t('vault_loading')" />
+</template>
+`
+
+const PROBE_BAD_RAW_PROGRESSBAR = `
+<template>
+  <div role="progressbar" aria-valuenow="40"></div>
+  <progress value="40" max="100" />
 </template>
 `
 
@@ -337,7 +377,6 @@ const PROBE_GOOD_LOADING_COPY = `
 const PROBE_GOOD_LINEAR = `
 <template>
   <AppLinearProgress :value="0.4" :aria-label="t('vault_loading')" />
-  <AppLinearProgress indeterminate indeterminate-reason="probe" :aria-label="t('vault_loading')" />
 </template>
 `
 
@@ -389,34 +428,48 @@ describe('G-2+ 可见加载文案（自动提取 key）', () => {
   })
 })
 
-describe('G-3 AppLinearProgress value / indeterminate', () => {
-  it('红灯：无 value 且无 indeterminate 被拦', () => {
-    const attrsMatch = PROBE_BAD_LINEAR.match(/<AppLinearProgress\b([\s\S]*?)(?:\/>|>)/)
+describe('G-3 AppLinearProgress value 必填 / 禁 indeterminate', () => {
+  it('红灯：无 :value= 被拦', () => {
+    const attrsMatch = PROBE_BAD_LINEAR_NO_VALUE.match(/<AppLinearProgress\b([\s\S]*?)(?:\/>|>)/)
     expect(attrsMatch).toBeTruthy()
     const attrs = attrsMatch?.[1] ?? ''
-    expect(/\b:?value\s*=/.test(attrs)).toBe(false)
-    expect(/\bindeterminate\b/.test(attrs)).toBe(false)
+    expect(/:value\s*=/.test(attrs)).toBe(false)
   })
 
-  it('绿灯：value 或 indeterminate+reason 合规', () => {
+  it('红灯：indeterminate / indeterminate-reason 被拦', () => {
+    const attrsMatch = PROBE_BAD_LINEAR_INDETERMINATE.match(
+      /<AppLinearProgress\b([\s\S]*?)(?:\/>|>)/
+    )
+    expect(attrsMatch).toBeTruthy()
+    const attrs = attrsMatch?.[1] ?? ''
+    expect(/\bindeterminate\b/.test(attrs)).toBe(true)
+    expect(/:value\s*=/.test(attrs)).toBe(false)
+  })
+
+  it('红灯：手写 role=progressbar / 原生 progress 被拦', () => {
+    expect(/role\s*=\s*["']progressbar["']/.test(PROBE_BAD_RAW_PROGRESSBAR)).toBe(true)
+    expect(/<progress\b/i.test(PROBE_BAD_RAW_PROGRESSBAR)).toBe(true)
+  })
+
+  it('绿灯：仅 :value= 合规', () => {
     const re = /<AppLinearProgress\b([\s\S]*?)(?:\/>|>)/g
     let match: RegExpExecArray | null
     let count = 0
     while ((match = re.exec(PROBE_GOOD_LINEAR)) !== null) {
       count += 1
       const attrs = match[1] ?? ''
-      const hasValue = /\b:?value\s*=/.test(attrs)
-      const hasIndeterminate = /\bindeterminate\b/.test(attrs)
-      expect(hasValue || hasIndeterminate).toBe(true)
-      if (hasIndeterminate) {
-        expect(/\bindeterminate-reason\s*=/.test(attrs)).toBe(true)
-      }
+      expect(/:value\s*=/.test(attrs)).toBe(true)
+      expect(/\bindeterminate\b/.test(attrs)).toBe(false)
     }
-    expect(count).toBe(2)
+    expect(count).toBe(1)
   })
 
   it('绿灯：全仓 AppLinearProgress 调用合规', () => {
     expect(findAppLinearProgressContractViolations()).toEqual([])
+  })
+
+  it('绿灯：全仓无绕过 progressbar / 原生 progress', () => {
+    expect(findRawProgressbarBypassViolations()).toEqual([])
   })
 })
 
