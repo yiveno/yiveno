@@ -1,7 +1,7 @@
 /**
  * 官网产品面英文文案（美式英语；与 `zh.ts` 键对称）。
  * 新增键：先写本表与 zh，再在组件用 `t('…')` / `data-yiveno-i18n` / `tFormat`；禁止写死用户可见句。
- * 覆盖：卸载、壳导航/页脚、Pricing/Account/Support、法律页壳键、`/login`、营销首页、FAQ（JSON-LD 仍英文 FAQ_ENTRIES）。
+ * 覆盖：卸载、壳导航/页脚、Pricing/Account/Support、法律页壳键、`/login`、营销首页、FAQ（JSON-LD `FAQ_ENTRIES` 由本表组装）。
  * Privacy/Terms 长文：同页双语 prose（`data-yiveno-legal-locale`），不进本字典。
  */
 export const en = {
@@ -11,6 +11,15 @@ export const en = {
 
   /** 扩展匿名 signup：/auth/turnstile 最小页（无登录要求） */
   'turnstile.meta.title': 'Bot check · Yiveno',
+  'turnstile.meta.description': 'Complete a quick bot check so the Yiveno extension can continue.',
+  'checkout.meta.title': 'Checkout · Yiveno',
+  'checkout.meta.description': 'Start checkout from Yiveno pricing.',
+  'logout.meta.title': 'Sign out · Yiveno',
+  'logout.meta.description': 'Sign out of Yiveno.',
+  'auth.callback.meta.title': 'Signing in · Yiveno',
+  'auth.callback.meta.description': 'Completing Yiveno sign-in.',
+  'auth.probe.meta.title': 'Connecting · Yiveno',
+  'auth.probe.meta.description': 'Checking whether you are signed in on the Yiveno website.',
   'turnstile.status.loading': 'Preparing a quick check…',
   'turnstile.status.ready':
     'Yiveno is running a quick check so its cloud features can work. This tab closes on its own when the check finishes.',
@@ -76,14 +85,14 @@ export const en = {
     'Signed in on the website, but this browser’s extension is already signed in with a different account. Sign out of the extension first, then Connect again.',
   'login.error.noToken': "Sign-in didn't finish. Please try again.",
   'login.error.sessionError': 'Could not save your sign-in session',
-  'login.error.authError': 'Sign-in failed unexpectedly',
+  'login.error.authError': 'Sign-in failed unexpectedly. Please try again.',
   'login.error.oauthError':
     "We couldn't finish sign-in with that provider. Try again or use email.",
   'login.error.generic': 'Sign-in failed. Please try again.',
   'login.error.turnstileNotConfigured':
     'Email sign-in bot check is not configured. Use Google / Microsoft, or ask the site owner to finish setup.',
   'login.error.turnstileLoadFailed': 'Bot check failed to load. Try Google / Microsoft.',
-  'login.error.checkSession': 'Could not check sign-in status',
+  'login.error.checkSession': 'Could not check sign-in status. Refresh and try again.',
   'login.error.invalidEmail': 'Enter a valid email address.',
   'login.error.botCheckPending': 'Bot check is still running. Wait a moment and try again.',
   'login.error.sendFailed': "We couldn't send a code. Check the address and try again.",
@@ -336,13 +345,13 @@ export const en = {
     'Yiveno is not a bookmark manager, notes app, chatbot, or AI organizer as its primary promise. It does not claim one guaranteed correct link; closest fits are suggestions, not an oracle.',
   'faq.recall.q': 'How does Find work?',
   'faq.recall.a':
-    'You type a clue in everyday language — you do not need the exact title. Yiveno ranks a neighborhood of saved things that best match what you remember. Top pick is a suggestion; you decide which item is right.',
+    'You type a clue in everyday language — you do not need the exact title. Yiveno shows closely related saved things that best match what you remember. Top pick is a suggestion; you decide which item is right.',
   'faq.data.q': 'Where is my data stored?',
   'faq.data.a':
-    'By default, what you Capture stays on your device (local IndexedDB). Signing in does not by itself upload your vault. Cloud sync of text excerpts is optional and account-scoped. We do not sell your collection or use your saved content to train public models.',
+    'By default, what you Capture stays on your device (stored locally in your browser). Signing in does not by itself upload your vault. Cloud sync of text excerpts is optional and account-scoped. We do not sell your collection or use your saved content to train public models.',
   'faq.pricing.q': 'What is Free vs Pro?',
   'faq.pricing.a':
-    'Find quality on your device is the same on Free and Pro. Free is $0. Pro display anchors are $7.99/month or $59.99/year (USD) and add excerpt sync across devices plus higher limits for cloud help with your clues. Checkout uses USD anchors; local currency on the receipt may reflect exchange rates.',
+    'Find quality on your device is the same on Free and Pro. Free is $0. Pro is $7.99/month or $59.99/year (USD) and adds excerpt sync across devices plus higher limits for cloud help with your clues. Checkout prices are in USD; local currency on your receipt may differ.',
   'faq.install.q': 'Can I install Yiveno today?',
   'faq.install.a':
     'Not from the public Chrome Web Store or Microsoft Edge Add-ons yet. When listed, mainland desktop prefers Edge Add-ons. We will not ask you to sideload a ZIP as the main install path.'

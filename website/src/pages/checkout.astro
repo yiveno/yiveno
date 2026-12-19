@@ -4,10 +4,16 @@
  */
 import MainLayout from '../layouts/MainLayout.astro'
 import AppNav from '../components/AppNav.astro'
+import { en } from '../i18n/en'
 import '../styles/pages.css'
 ---
 
-<MainLayout noindex title="Checkout · Yiveno" description="Start checkout from Yiveno pricing.">
+<MainLayout
+  noindex
+  title={en['checkout.meta.title']}
+  description={en['checkout.meta.description']}
+  i18nTitleKey="checkout.meta.title"
+>
   <AppNav slot="nav" />
   <article class="page page--narrow">
     <h1 class="page__title">Checkout</h1>

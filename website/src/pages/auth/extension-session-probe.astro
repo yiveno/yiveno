@@ -1,13 +1,15 @@
 ---
 import MainLayout from '../../layouts/MainLayout.astro'
 import ExtensionSessionProbe from '../../components/ExtensionSessionProbe.vue'
+import { en } from '../../i18n/en'
 import '../../styles/pages.css'
 ---
 
 <MainLayout
   noindex
-  title="Connecting · Yiveno"
-  description="Checking whether you are signed in on the Yiveno website."
+  title={en['auth.probe.meta.title']}
+  description={en['auth.probe.meta.description']}
+  i18nTitleKey="auth.probe.meta.title"
 >
   <ExtensionSessionProbe client:load />
 </MainLayout>

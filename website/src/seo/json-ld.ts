@@ -1,7 +1,10 @@
 /**
  * 官网 JSON-LD 构建（GEO / 常规 SEO）。
  * 事实须与可见文案、yiveno-docs/specs/billing/pricing.md、Install CTA 一致；禁止 InStock 冒充可装。
+ * FAQ 英文答案与 `i18n/en.ts` 单源（FAQ_ENTRIES 由 en 键组装）。
  */
+
+import { en } from '../i18n/en'
 
 export const CANONICAL_ORIGIN = 'https://yiveno.com'
 
@@ -91,36 +94,18 @@ export function buildFaqPageJsonLd(entries: FaqEntry[]): Record<string, unknown>
   }
 }
 
-/** 官网 FAQ 可见条目（单一权威；页面与 JSON-LD 共用） */
-export const FAQ_ENTRIES: FaqEntry[] = [
-  {
-    question: 'What is Yiveno?',
-    answer:
-      'Yiveno is the thing that finds what you saved. Capture pages or passages with low friction, then Find by saying what you remember. It returns a short list of closest fits — you pick. It is a Chromium browser extension for Microsoft Edge and Google Chrome.'
-  },
-  {
-    question: "What isn't Yiveno?",
-    answer:
-      'Yiveno is not a bookmark manager, notes app, chatbot, or AI organizer as its primary promise. It does not claim one guaranteed correct link; closest fits are suggestions, not an oracle.'
-  },
-  {
-    question: 'How does Find work?',
-    answer:
-      'You type a clue in everyday language — you do not need the exact title. Yiveno ranks a neighborhood of saved things that best match what you remember. Top pick is a suggestion; you decide which item is right.'
-  },
-  {
-    question: 'Where is my data stored?',
-    answer:
-      'By default, what you Capture stays on your device (local IndexedDB). Signing in does not by itself upload your vault. Cloud sync of text excerpts is optional and account-scoped. We do not sell your collection or use your saved content to train public models.'
-  },
-  {
-    question: 'What is Free vs Pro?',
-    answer:
-      'Find quality on your device is the same on Free and Pro. Free is $0. Pro display anchors are $7.99/month or $59.99/year (USD) and add excerpt sync across devices plus higher limits for cloud help with your clues. Checkout uses USD anchors; local currency on the receipt may reflect exchange rates.'
-  },
-  {
-    question: 'Can I install Yiveno today?',
-    answer:
-      'Not from the public Chrome Web Store or Microsoft Edge Add-ons yet. When listed, mainland desktop prefers Edge Add-ons. We will not ask you to sideload a ZIP as the main install path.'
-  }
-]
+/** FAQ 键序：与 faq.astro 可见区一致；文案权威 = en.ts */
+const FAQ_I18N_KEYS = [
+  { q: 'faq.what_is.q', a: 'faq.what_is.a' },
+  { q: 'faq.what_isnt.q', a: 'faq.what_isnt.a' },
+  { q: 'faq.recall.q', a: 'faq.recall.a' },
+  { q: 'faq.data.q', a: 'faq.data.a' },
+  { q: 'faq.pricing.q', a: 'faq.pricing.a' },
+  { q: 'faq.install.q', a: 'faq.install.a' }
+] as const
+
+/** 官网 FAQ 可见条目（单一权威；页面与 JSON-LD 共用英文） */
+export const FAQ_ENTRIES: FaqEntry[] = FAQ_I18N_KEYS.map(({ q, a }) => ({
+  question: en[q],
+  answer: en[a]
+}))

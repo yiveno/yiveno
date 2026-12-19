@@ -11,7 +11,7 @@
  * - page preview cache → page previews / 页面预览图；通用 cache 不出现
  * - Proposition → note / insight；小结（可数）
  * - Weak match → possibly related / 可能相关
- * - Follow → Follow Chrome bookmarks；zh 自动收录 Chrome 书签（存量改名批 D）
+ * - Follow → Auto-add Chrome bookmarks；zh 自动收录 Chrome 书签
  * - Memory 三层：容器 Vault/金库；数据对象 saved items/已存内容；仅品牌叙事保留「记忆」
  * - Sync 机制词 → 只说同步结果
  *
@@ -148,46 +148,20 @@ export const PRODUCT_SURFACE_EXEMPT_KEYS: Readonly<Record<string, string>> = {
 
   // —— 占位符名 $token$（chrome.i18n 占位，非产品词）· 批 D ——
   explain_reason_field_contains: '占位符名 $token$ · 批 D 收口',
-  explain_reason_dated_note_contains: '占位符名 $token$ · 批 D 收口',
-
-  // —— 批 D 待改（Vault 空态 / Follow 改名 / 清库回灌等）——
-  vault_empty_all_body: '批 D 待改 · 混排资产流',
-  vault_empty_bookmarks_body: '批 D 待改 · 此树中',
-  getting_started_excerpts_load_failed: '批 D 待改 · 库存',
-  settings_data_clear_device_confirm_signed_in: '批 D 待改 · 回灌'
+  explain_reason_dated_note_contains: '占位符名 $token$ · 批 D 收口'
 }
 
-/** 官网字面量豁免（file:line）；legal IndexedDB 与批 D 双源备忘。 */
+/** 官网字面量豁免（file:line）；仅 legal 隐私正文 IndexedDB（En/Zh 各 1；仓库仅此 2 处）。 */
 export const PRODUCT_SURFACE_WEBSITE_EXEMPTIONS: readonly ProductSurfaceWebsiteExemption[] = [
   {
-    file: 'website/src/seo/json-ld.ts',
-    line: 114,
-    reason: 'legal 隐私正文 IndexedDB · 批 A 豁免'
+    file: 'website/src/components/legal/PrivacyProseEn.astro',
+    line: 36,
+    reason: 'legal 隐私正文 IndexedDB · 永久豁免'
   },
   {
-    file: 'website/src/seo/json-ld.ts',
-    line: 119,
-    reason: '批 D 待改 · display anchors（FAQ 双源）'
-  },
-  {
-    file: 'website/src/i18n/en.ts',
-    line: 342,
-    reason: 'legal 隐私正文 IndexedDB · 批 A 豁免'
-  },
-  {
-    file: 'website/src/i18n/en.ts',
-    line: 345,
-    reason: '批 D 待改 · display anchors（FAQ 双源）'
-  },
-  {
-    file: 'website/src/i18n/zh.ts',
-    line: 317,
-    reason: '批 D 待改 · 邻域（FAQ 双源）'
-  },
-  {
-    file: 'website/src/i18n/zh.ts',
-    line: 320,
-    reason: 'legal 隐私正文 IndexedDB · 批 A 豁免'
+    file: 'website/src/components/legal/PrivacyProseZh.astro',
+    line: 34,
+    reason: 'legal 隐私正文 IndexedDB · 永久豁免'
   }
 ]
 

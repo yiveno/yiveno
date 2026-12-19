@@ -2,10 +2,16 @@
 import MainLayout from '../../layouts/MainLayout.astro'
 import AppNav from '../../components/AppNav.astro'
 import AuthCallback from '../../components/AuthCallback.vue'
+import { en } from '../../i18n/en'
 import '../../styles/pages.css'
 ---
 
-<MainLayout noindex title="Signing in · Yiveno" description="Completing Yiveno sign-in.">
+<MainLayout
+  noindex
+  title={en['auth.callback.meta.title']}
+  description={en['auth.callback.meta.description']}
+  i18nTitleKey="auth.callback.meta.title"
+>
   <AppNav slot="nav" />
   <AuthCallback client:load />
 </MainLayout>

@@ -12,6 +12,15 @@ export const zh = {
 
   /** 扩展匿名 signup：/auth/turnstile 最小页（无登录要求） */
   'turnstile.meta.title': '人机验证 · Yiveno',
+  'turnstile.meta.description': '完成一次快速人机验证，以便 Yiveno 扩展继续。',
+  'checkout.meta.title': '结账 · Yiveno',
+  'checkout.meta.description': '从 Yiveno 定价页开始结账。',
+  'logout.meta.title': '退出 · Yiveno',
+  'logout.meta.description': '退出 Yiveno 官网登录。',
+  'auth.callback.meta.title': '正在登录 · Yiveno',
+  'auth.callback.meta.description': '正在完成 Yiveno 登录。',
+  'auth.probe.meta.title': '正在连接 · Yiveno',
+  'auth.probe.meta.description': '正在确认你是否已在 Yiveno 官网登录。',
   'turnstile.status.loading': '正在准备快速验证…',
   'turnstile.status.ready':
     'Yiveno 正在做一次快速验证，验证通过后云端功能就能用了。这个标签页会在验证完成后自动关闭。',
@@ -28,7 +37,7 @@ export const zh = {
   'login.connect_done.title': '扩展已接通',
   'login.connect_done.lede':
     '这台浏览器上的扩展已经接到你的账户。你可以关掉这个标签，回到扩展继续找东西。',
-  'login.connect_done.guide': '账户、设备与套餐管理请在扩展 Settings → 账户。',
+  'login.connect_done.guide': '账户、设备与套餐管理请在扩展设置 → 账户。',
   'login.connect_done.pricing': '查看定价',
   'login.hint.default': '用于账户与账单。你存过的东西仍在本机——同步是可选的。',
 
@@ -60,23 +69,23 @@ export const zh = {
   'login.toast.newCodeSent': '新验证码已发到 {email}',
   'login.toast.resendWait': '请再等 {seconds} 秒再重新获取验证码。',
 
-  'login.error.connectExtension': '没能连上扩展。请先装好 Yiveno，再点 Connect 重试。',
+  'login.error.connectExtension': '没能连上扩展。请先装好 Yiveno，再点连接重试。',
   'login.error.connectAccountMismatch':
-    '这个浏览器里的扩展已经用另一个账号登录了。请先在扩展里退出，再点 Connect。',
+    '这个浏览器里的扩展已经用另一个账号登录了。请先在扩展里退出，再点连接。',
   'login.status.signingIn': '正在登录…',
   'login.status.connectingExtension': '正在连接扩展…',
-  'login.status.connectFailed': '官网已登录，但扩展没接上。请在侧栏点 Connect，或到设置里登录。',
+  'login.status.connectFailed': '官网已登录，但扩展没接上。请在侧栏点连接，或到设置里登录。',
   'login.status.connectAccountMismatch':
-    '官网已登录，但这个浏览器里的扩展已经用另一个账号登录了。请先在扩展里退出，再点 Connect。',
+    '官网已登录，但这个浏览器里的扩展已经用另一个账号登录了。请先在扩展里退出，再点连接。',
   'login.error.noToken': '登录没完成。请再试一次。',
-  'login.error.sessionError': '没法保存登录状态',
-  'login.error.authError': '登录意外失败了',
+  'login.error.sessionError': '没法保存登录状态。请刷新后再试。',
+  'login.error.authError': '登录意外失败了。请再试一次。',
   'login.error.oauthError': '没能用该账号完成登录。请再试一次，或改用邮箱。',
   'login.error.generic': '登录失败。请再试一次。',
   'login.error.turnstileNotConfigured':
     '邮箱登录的人机验证还没配好。请改用 Google / Microsoft，或请站点管理员完成配置。',
   'login.error.turnstileLoadFailed': '人机验证加载失败。请改用 Google / Microsoft。',
-  'login.error.checkSession': '没法确认登录状态',
+  'login.error.checkSession': '没法确认登录状态。请刷新后再试。',
   'login.error.invalidEmail': '请输入有效的邮箱地址。',
   'login.error.botCheckPending': '人机验证还在进行。稍等一下再试。',
   'login.error.sendFailed': '验证码没发出去。请检查邮箱地址后再试。',
@@ -118,7 +127,7 @@ export const zh = {
   'uninstall.feedback.error.rateLimited': '这个网络请求太频繁了，稍后再试一次。',
   'uninstall.feedback.error.sendFailed': '没发出去 — 再试一次？',
 
-  'uninstall.feedback.revokeFailed': '后台静默退出没完成。你的官网登录和金库没有变化。',
+  'uninstall.feedback.revokeFailed': '没能在后台完成退出。你的官网登录和金库没有变化。',
 
   'uninstall.done.title': '谢谢，这很有帮助',
   'uninstall.done.lede': '我们会用它把找东西体验做得更好。',
@@ -163,7 +172,7 @@ export const zh = {
   'pricing.pro.f2': '跨设备云同步',
   'pricing.pro.f3': '更高的云端线索协助额度',
   'pricing.pro.f4': '更高的每日云端智能匹配次数上限',
-  'pricing.pro.manage_in_extension': '在扩展 Settings → 账户里管理订阅。',
+  'pricing.pro.manage_in_extension': '在扩展设置 → 账户里管理订阅。',
   'pricing.pro.subscribe': '升级到 Pro',
   'pricing.pro.sign_in_subscribe': '登录后升级 Pro',
   'pricing.pro.opening': '打开中…',
@@ -314,13 +323,13 @@ export const zh = {
     'Yiveno 的主承诺不是书签管理器、笔记应用、聊天机器人或 AI 整理工具。它不声称永远押中那一条链接；相近结果是建议，不是神谕。',
   'faq.recall.q': '找东西怎么工作？',
   'faq.recall.a':
-    '用日常语言输入一条线索——不必记得确切标题。Yiveno 会排出与你记忆最贴近的邻域。置顶建议只是建议；哪一条对，由你决定。',
+    '用日常语言输入一条线索——不必记得确切标题。Yiveno 会排出与你记忆最贴近的相关内容。置顶建议只是建议；哪一条对，由你决定。',
   'faq.data.q': '我的数据存在哪里？',
   'faq.data.a':
-    '默认情况下，你存下的内容留在本机（本地 IndexedDB）。登录本身不会上传金库。摘录云同步是可选的，并绑定账户。我们不出售你的收藏，也不用你存过的内容训练公开模型。',
+    '默认情况下，你存下的内容留在本机（存在你浏览器本地）。登录本身不会上传金库。摘录云同步是可选的，并绑定账户。我们不出售你的收藏，也不用你存过的内容训练公开模型。',
   'faq.pricing.q': 'Free 和 Pro 有什么区别？',
   'faq.pricing.a':
-    '本机找东西的质量，Free 与 Pro 相同。Free 为 $0。Pro 展示价为每月 $7.99 或每年 $59.99（美元），并增加跨设备摘录同步，以及更高的云端线索协助额度。结账以美元标价；收据上的本地货币可能反映汇率。',
+    '本机找东西的质量，Free 与 Pro 相同。Free 为 $0。Pro 为每月 $7.99 或每年 $59.99（美元），并增加跨设备摘录同步，以及更高的云端线索协助额度。结账以美元标价；收据上的本地货币可能不同。',
   'faq.install.q': '现在能安装 Yiveno 吗？',
   'faq.install.a':
     '目前还不能从公开的 Chrome 应用商店或 Microsoft Edge 扩展商店安装。上架后，大陆桌面以 Edge 扩展商店为主。我们不会把侧载 ZIP 当作主要安装方式。'

@@ -218,7 +218,7 @@
     "message": "Saving…"
   },
   "popup_import_failed_fallback": {
-    "message": "Bookmark follow failed. Try again. If it keeps failing, reload the extension and try again."
+    "message": "Couldn’t auto-add bookmarks. Try again. If it keeps failing, reload the extension and try again."
   },
   "cold_start_eyebrow": {
     "message": "First-time setup"
@@ -283,21 +283,7 @@
     }
   },
   "cold_start_detail_ai": {
-    "message": "Improving fuzzy find $written$ / $attempted$ · queued $queued$",
-    "placeholders": {
-      "written": {
-        "content": "$1",
-        "example": "8"
-      },
-      "attempted": {
-        "content": "$2",
-        "example": "12"
-      },
-      "queued": {
-        "content": "$3",
-        "example": "20"
-      }
-    }
+    "message": "Preparing better finds…"
   },
   "cold_start_detail_enrichment": {
     "message": "Preparing $queued$ for better finds",
@@ -1535,7 +1521,7 @@
     }
   },
   "settings_data_clear_local_done_sync_off": {
-    "message": "Cleared $COUNT$ local items; following Chrome bookmarks is off (browser bookmarks unchanged)",
+    "message": "Cleared $COUNT$ local items; Auto-add Chrome bookmarks is off (browser bookmarks unchanged)",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -2244,13 +2230,13 @@
     "message": "Nothing saved yet"
   },
   "vault_empty_all_body": {
-    "message": "Save an excerpt or turn on following Chrome bookmarks—your vault stream will show up here."
+    "message": "Save an excerpt or turn on Auto-add Chrome bookmarks—they'll show up here."
   },
   "vault_empty_bookmarks_title": {
     "message": "No bookmarks yet"
   },
   "vault_empty_bookmarks_body": {
-    "message": "Bookmarks you add in this browser show up in this tree; once they're followed into Yiveno you can find them."
+    "message": "Bookmarks you add in this browser show up here; once Auto-add brings them into Yiveno, you can find them."
   },
   "vault_empty_excerpts_title": {
     "message": "No text excerpts yet"
@@ -2399,10 +2385,10 @@
     "message": "Delete excerpt"
   },
   "vault_bookmark_importing_title": {
-    "message": "Following bookmarks…"
+    "message": "Auto-adding bookmarks…"
   },
   "vault_bookmark_importing_body": {
-    "message": "Yiveno is bringing your Chrome bookmarks into this vault (first full follow). This can take a moment on a large set."
+    "message": "Yiveno is bringing your Chrome bookmarks into this vault (first full Auto-add). This can take a moment on a large set."
   },
   "vault_bookmark_import_progress_detail": {
     "message": "$imported$ / $total$",
@@ -2421,16 +2407,16 @@
     "message": "Working on it…"
   },
   "vault_bookmark_import_progress_aria": {
-    "message": "Bookmark follow progress"
+    "message": "Bookmark Auto-add progress"
   },
   "vault_bookmark_import_failed_title": {
-    "message": "Bookmark follow failed"
+    "message": "Couldn’t auto-add bookmarks"
   },
   "vault_bookmark_import_retry": {
-    "message": "Retry follow"
+    "message": "Retry Auto-add"
   },
   "vault_bookmark_sync_off": {
-    "message": "Following Chrome bookmarks is off. Turn it on in Settings → Capture, then try again."
+    "message": "Auto-add Chrome bookmarks is off. Turn it on in Settings → Capture, then try again."
   },
   "vault_bookmark_unsynced": {
     "message": "Not in memory"
@@ -2844,10 +2830,10 @@
     "message": "Selection is empty. Select text again, then save."
   },
   "error_bookmark_sync_disabled": {
-    "message": "“Follow Chrome bookmarks” is off. Turn it on in Settings → Capture."
+    "message": "“Auto-add Chrome bookmarks” is off. Turn it on in Settings → Capture."
   },
   "error_import_status_read_failed": {
-    "message": "Couldn’t read bookmark follow status. Try again."
+    "message": "Couldn’t read Auto-add status. Try again."
   },
   "error_cold_start_status_read_failed": {
     "message": "Couldn’t read first-time setup status. Try again."
@@ -2862,7 +2848,7 @@
     "message": "Nothing in your vault yet"
   },
   "popup_empty_no_memory_body_importing": {
-    "message": "We're still following your bookmarks. You can also highlight a line to keep—once it’s saved, find it in your own words."
+    "message": "We’re still auto-adding your bookmarks. You can also highlight a line to keep—once it’s saved, find it in your own words."
   },
   "popup_empty_no_memory_body_prefix": {
     "message": " "
@@ -2871,7 +2857,7 @@
     "message": ", or highlight a line to save. Then come back and find it in your own words."
   },
   "popup_empty_no_memory_body_ingest_on_empty": {
-    "message": "Save a highlight, or check following Chrome bookmarks in Settings."
+    "message": "Save a highlight, or check Auto-add Chrome bookmarks in Settings."
   },
   "popup_empty_vault_empty_title": {
     "message": "Nothing saved yet"
@@ -2883,16 +2869,16 @@
     "message": " or save an excerpt first, then try again in your own words."
   },
   "popup_empty_vault_empty_body_importing": {
-    "message": "We're still following your bookmarks. Save an excerpt if you want something to find right away."
+    "message": "We’re still auto-adding your bookmarks. Save an excerpt if you want something to find right away."
   },
   "popup_empty_vault_empty_body_ingest_on_empty": {
     "message": "Your vault is still empty. Save a highlight, then come back with any clue in your own words."
   },
   "popup_empty_import_bookmarks": {
-    "message": "Follow Chrome bookmarks"
+    "message": "Auto-add Chrome bookmarks"
   },
   "popup_empty_import_bookmarks_aria": {
-    "message": "Open Settings to turn on following Chrome bookmarks"
+    "message": "Open Settings to turn on Auto-add Chrome bookmarks"
   },
   "popup_first_save_title": {
     "message": "Save a line first"
@@ -2907,13 +2893,13 @@
     "message": "."
   },
   "popup_first_save_body_importing": {
-    "message": "We're following your bookmarks. You can also highlight a line now—once it is saved, find it in your own words."
+    "message": "We’re auto-adding your bookmarks. You can also highlight a line now—once it is saved, find it in your own words."
   },
   "popup_getting_started_quiet_title": {
     "message": "What you save will appear here"
   },
   "popup_getting_started_quiet_body": {
-    "message": "There's nothing here yet. Start with the Getting Started guide—turn on following Chrome bookmarks or save a demo line."
+    "message": "There’s nothing here yet. Start with the Getting Started guide—turn on Auto-add Chrome bookmarks or save a demo line."
   },
   "popup_first_data_title": {
     "message": "Nice work"
@@ -2931,16 +2917,16 @@
     "message": "Getting started"
   },
   "getting_started_consent_aria": {
-    "message": "Follow Chrome bookmarks"
+    "message": "Auto-add Chrome bookmarks"
   },
   "getting_started_consent_title": {
-    "message": "Follow your browser bookmarks"
+    "message": "Auto-add your browser bookmarks"
   },
   "getting_started_consent_body": {
-    "message": "Turn on following to bring your Chrome bookmarks into Yiveno on this device and keep following new ones — so you can find them later, even when you don’t remember exactly what they’re called."
+    "message": "Turn on Auto-add to bring your Chrome bookmarks into Yiveno on this device and keep adding new ones — so you can find them later, even when you don’t remember exactly what they’re called."
   },
   "getting_started_consent_cta": {
-    "message": "Agree and follow"
+    "message": "Agree and Auto-add"
   },
   "getting_started_consent_failed": {
     "message": "Couldn’t start that just now. Try again."
@@ -2952,13 +2938,13 @@
     "message": "Couldn’t check your excerpts. Try again."
   },
   "getting_started_consent_importing_title": {
-    "message": "Following your bookmarks…"
+    "message": "Auto-adding your bookmarks…"
   },
   "getting_started_consent_importing_body": {
-    "message": "You can keep going while we bring them in."
+    "message": "You can keep using Yiveno while Auto-add runs."
   },
   "getting_started_consent_progress_aria": {
-    "message": "Bookmark follow progress"
+    "message": "Bookmark Auto-add progress"
   },
   "getting_started_consent_progress_detail": {
     "message": "$imported$ of $total$",
@@ -2977,19 +2963,19 @@
     "message": "Working on it…"
   },
   "getting_started_consent_authorized_title": {
-    "message": "Following Chrome bookmarks is on."
+    "message": "Auto-add Chrome bookmarks is on."
   },
   "getting_started_consent_authorized_body": {
     "message": "Pick a clue below to try finding one."
   },
   "getting_started_consent_failed_title": {
-    "message": "Couldn’t finish following"
+    "message": "Auto-add didn’t finish"
   },
   "getting_started_consent_failed_body": {
-    "message": "Your permission is saved. Retry follow, or try finding what you already have."
+    "message": "Your permission is saved. You can retry Auto-add, or try finding what you already have."
   },
   "getting_started_consent_retry": {
-    "message": "Try following again"
+    "message": "Retry Auto-add"
   },
   "getting_started_hero_title": {
     "message": "Give Yiveno something to remember."
@@ -3001,7 +2987,7 @@
     "message": "Continue to Yiveno"
   },
   "getting_started_continue_without": {
-    "message": "Continue without following"
+    "message": "Skip Auto-add for now"
   },
   "getting_started_tabs_aria": {
     "message": "Vault sources"
@@ -3052,10 +3038,10 @@
     "message": "I remember reading something about missing things that never happened. It had a quiet, almost nostalgic feeling."
   },
   "getting_started_importing_title": {
-    "message": "Following bookmarks…"
+    "message": "Auto-adding bookmarks…"
   },
   "getting_started_importing_body": {
-    "message": "Hang tight—once the first follow finishes, you can try finding one in your own words."
+    "message": "Hang on—once the first Auto-add finishes, you can try finding something in your own words."
   },
   "getting_started_empty_title": {
     "message": "No bookmarks to find yet"
@@ -3636,7 +3622,7 @@
     "message": "Not set"
   },
   "getting_started_consent_detail_what": {
-    "message": "Yiveno reads your Chrome bookmarks (titles, URLs, folders) into the vault on this device, then keeps following new ones."
+    "message": "Yiveno reads your Chrome bookmarks (titles, URLs, folders) into the vault on this device, then keeps auto-adding new ones."
   },
   "getting_started_consent_detail_local": {
     "message": "Your bookmarks stay on this device. They are never uploaded or shared with anyone."
@@ -3652,7 +3638,7 @@
     "description": "UI string"
   },
   "settings_toggle_chrome_bookmark_sync": {
-    "message": "Follow Chrome bookmarks"
+    "message": "Auto-add Chrome bookmarks"
   },
   "sidepanel_recall_deeper_reading_quota_monthly": {
     "message": "This month’s clue-help allowance is used up ($USED$/$LIMIT$). Using on-device understanding instead. It resets next month.",
@@ -3701,22 +3687,22 @@
     "message": "Cloud understanding returned nothing useful. Using on-device understanding instead. Try again in a moment."
   },
   "popup_miss_bookmarks_not_imported_prefix": {
-    "message": "Also: following Chrome bookmarks is off, so bookmark content isn't findable right now. Please "
+    "message": "Also: Auto-add Chrome bookmarks is off, so bookmark content isn’t findable right now. Please "
   },
   "popup_miss_bookmarks_not_imported_suffix": {
     "message": " first, then come back and find it."
   },
   "popup_miss_bookmarks_importing": {
-    "message": "Also: we're still following your Chrome bookmarks. Try again once the first follow finishes."
+    "message": "Also: we’re still auto-adding your Chrome bookmarks. Try again once the first Auto-add finishes."
   },
   "popup_recall_failed_offline": {
     "message": "You're offline, and Find needs a connection. Reconnect and try again."
   },
   "error_bookmark_import_read_failed": {
-    "message": "Couldn't read Chrome bookmarks. Check bookmark permission, then retry follow."
+    "message": "Couldn’t read Chrome bookmarks. Check bookmark permission, then retry Auto-add."
   },
   "error_bookmark_import_write_failed": {
-    "message": "Couldn't save followed bookmarks to Yiveno storage. Free some space and retry."
+    "message": "Couldn’t save auto-added bookmarks to Yiveno storage. Free some space and retry."
   },
   "settings_error_sync_incremental_offline": {
     "message": "You're offline, so sync can't run. Reconnect and try again."
@@ -3740,7 +3726,7 @@
     "message": "open Settings to sign in"
   },
   "popup_miss_bookmarks_stale_prefix": {
-    "message": "Also: $COUNT$ new Chrome bookmarks haven't been followed in yet (follow is off) — what you're looking for might be among them. Please ",
+    "message": "Also: $COUNT$ new Chrome bookmarks haven’t been auto-added yet (Auto-add is off) — what you’re looking for might be among them. Please ",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -4818,7 +4804,7 @@
     }
   },
   "settings_chrome_bookmark_sync_progress": {
-    "message": "Following bookmarks: $imported$ of $total$",
+    "message": "Auto-adding bookmarks: $imported$ of $total$",
     "placeholders": {
       "imported": {
         "content": "$1"
@@ -4829,7 +4815,7 @@
     }
   },
   "settings_chrome_bookmark_sync_progress_unknown": {
-    "message": "Following bookmarks…"
+    "message": "Auto-adding bookmarks…"
   },
   "popup_reply_miss_consecutive": {
     "message": "Still nothing close. Want to start a new find instead?"
@@ -5025,14 +5011,14 @@
     "message": "This permanently deletes excerpts, images, bookmark index, preferences, and behavior data stored by Yiveno on this device. Cloud copies (if any) and Chrome bookmarks stay. Unsynced data cannot be restored. Continue?"
   },
   "settings_data_clear_device_confirm_signed_in": {
-    "message": "This permanently deletes excerpts, images, bookmark index, preferences, and behavior data stored by Yiveno on this device, and signs you out so sync can’t refill it. Cloud copies (if any) and Chrome bookmarks stay. Unsynced data cannot be restored. Continue?"
+    "message": "This permanently deletes excerpts, images, bookmark index, preferences, and behavior data stored by Yiveno on this device, and signs you out so sync can't bring them back. Cloud copies (if any) and Chrome bookmarks stay. Unsynced data cannot be restored. Continue?"
   },
   "app_info_tip_more": {
     "message": "More information",
     "description": "AppInfoTip icon aria-label"
   },
   "settings_chrome_bookmark_sync_tip": {
-    "message": "When on, all current bookmarks are imported, then new ones follow automatically. When off, bookmarks already in the vault stay; Chrome changes are no longer followed.",
+    "message": "When on, all current bookmarks are imported, then new ones are auto-added. When off, bookmarks already in the vault stay; Chrome changes are no longer auto-added.",
     "description": "UI string"
   },
   "settings_toggle_selection_toolbar_tip": {

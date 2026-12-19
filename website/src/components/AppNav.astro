@@ -5,6 +5,7 @@
 import AuthNav from './AuthNav.vue'
 import UiBridgeHost from './UiBridgeHost.vue'
 import YMark from './home/YMark.astro'
+import { en } from '../i18n/en'
 
 interface Props {
   waitlist?: boolean
@@ -13,7 +14,12 @@ interface Props {
 const { waitlist = false } = Astro.props
 ---
 
-<nav class="site-nav" class:list={[{ 'site-nav--waitlist': waitlist }]} aria-label="Primary">
+<nav
+  class="site-nav"
+  class:list={[{ 'site-nav--waitlist': waitlist }]}
+  aria-label={en['nav.aria_primary']}
+  data-yiveno-i18n-aria="nav.aria_primary"
+>
   <a href="/" class="site-nav__brand">
     <YMark class="site-nav__logo" size={28} />
     <span class="site-nav__name">Yiveno</span>

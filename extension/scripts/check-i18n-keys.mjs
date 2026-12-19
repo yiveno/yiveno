@@ -32,7 +32,10 @@ const settingsDir = join(extensionRoot, 'src/pages/settings')
 const websiteScanTargets = [
   join(repoRoot, 'website/src/i18n/en.ts'),
   join(repoRoot, 'website/src/i18n/zh.ts'),
-  join(repoRoot, 'website/src/seo/json-ld.ts')
+  join(repoRoot, 'website/src/seo/json-ld.ts'),
+  // legal 正文多为 HTML 文本（非引号字面量）；见下方 .astro 行扫
+  join(repoRoot, 'website/src/components/legal/PrivacyProseEn.astro'),
+  join(repoRoot, 'website/src/components/legal/PrivacyProseZh.astro')
 ]
 
 function loadMessageKeys(path) {
@@ -184,6 +187,14 @@ for (const absPath of websiteScanTargets) {
   }
   const lines = source.split('\n')
   const literals = extractStringLiterals(source)
+  // legal Astro prose：HTML 正文不在引号内；仅补扫含 IndexedDB 的行（其它法律专名不进产品面门）
+  if (relFile.includes('/legal/') && relFile.endsWith('.astro')) {
+    for (let i = 0; i < lines.length; i++) {
+      const lineText = lines[i] ?? ''
+      if (!/IndexedDB/i.test(lineText)) continue
+      literals.push({ text: lineText, line: i + 1 })
+    }
+  }
 
   for (const lit of literals) {
     const exempt = isWebsiteLineExempt(relFile, lit.line)
