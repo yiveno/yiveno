@@ -2,8 +2,12 @@
  * 摘录正文是否像 Markdown（保守计分；仅显示层决策，不改存储）。
  */
 
+import { SELECTION_MISSING_IMAGE_URL } from '@/core/capture/selection-dom-to-markdown'
 import type { CaptureEntry } from '@/core/memory/capture-entry-model'
-import { hasParseableHttpMarkdownImage } from '@/core/excerpt-format/extract-markdown-images'
+import {
+  extractMarkdownImages,
+  hasParseableHttpMarkdownImage
+} from '@/core/excerpt-format/extract-markdown-images'
 
 /** ATX 标题：行首 1–6 个井号后必须有空格。 */
 const RE_ATX_HEADING = /^#{1,6} /m
@@ -21,22 +25,37 @@ const RE_BOLD_PAIR = /\*\*[^*\n]+\*\*/
 const RE_MD_LINK = /\[[^\]]*]\([^)]+\)/
 
 /**
- * 保守检测：命中 ≥2 类信号，或围栏/表格/可解析 http(s) 图片任一强信号 → true。
- * `region_capture` 恒否（框选 OCR/纯文本，不当 Markdown）。
+ * 正文是否含可投影的 Markdown 图片（http(s) 或选区缺失哨兵）。
+ * 用于详情进排版，避免「有图语法却被当纯文本」静默丢占位。
+ */
+function hasProjectableMarkdownImage(text: string): boolean {
+  if (hasParseableHttpMarkdownImage(text)) {
+    return true
+  }
+  return extractMarkdownImages(text).some(img => img.rawUrl.trim() === SELECTION_MISSING_IMAGE_URL)
+}
+
+/**
+ * 保守检测：命中 ≥2 类信号，或围栏/表格/可投影图片任一强信号 → true。
+ * `region_capture`：无图时恒否（框选 OCR/纯文本不当 Markdown）；**仅含可投影图片时进排版**。
  * 单普通链接仍须凑满两类，不因单链接放宽。
  */
 export function detectMarkdown(text: string, captureEntry?: CaptureEntry): boolean {
-  if (captureEntry === 'region_capture') {
-    return false
-  }
   if (!text) {
     return false
   }
 
+  const hasImage = hasProjectableMarkdownImage(text)
+
+  // 框选：只放开「含图」强信号，其它 Markdown 形貌仍不当排版（OCR/纯文本防误判）
+  if (captureEntry === 'region_capture') {
+    return hasImage
+  }
+
   const hasFence = RE_FENCE.test(text)
   const hasTable = RE_TABLE_SEP.test(text)
-  // 可解析 http(s) 图片与围栏/表格同属强信号（单图摘录进排版视图）
-  if (hasFence || hasTable || hasParseableHttpMarkdownImage(text)) {
+  // 可投影图片与围栏/表格同属强信号（单图摘录进排版视图）
+  if (hasFence || hasTable || hasImage) {
     return true
   }
 

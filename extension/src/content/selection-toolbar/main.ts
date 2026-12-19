@@ -9,6 +9,7 @@ import {
   toolbarHideDelayAfterEchoMs,
   type CaptureEchoUiPresentation
 } from '@/core/recall/capture-echo-ui'
+import { extractRichSelectionFromSelection } from '@/core/capture/extract-rich-selection'
 import { extractSelectionContextOnPage } from '@/infrastructure/browser/selection-context-page'
 import {
   isGettingStartedPageUrl,
@@ -416,9 +417,25 @@ function getSelectedText(): string {
   return window.getSelection()?.toString().trim() ?? ''
 }
 
+/**
+ * 划词保存用选区：优先富文本（含图 Markdown）；失败再回退纯文本上下文。
+ * 禁止只用 toString——相交 img 时会静默丢图。
+ */
+function extractCaptureSelection(): {
+  selectedText: string
+  contextBefore?: string
+  contextAfter?: string
+} | null {
+  const rich = extractRichSelectionFromSelection(window.getSelection(), window.location.href)
+  if (rich) {
+    return rich
+  }
+  return extractSelectionContextOnPage()
+}
+
 /** 在选区仍有效时写入快照；已有快照且当前选区为空则保留旧快照。 */
 function capturePendingSelection(): void {
-  const context = extractSelectionContextOnPage()
+  const context = extractCaptureSelection()
   const selectedText = context?.selectedText ?? getSelectedText()
   if (!selectedText) {
     return
@@ -2643,7 +2660,8 @@ function installPageApi(): void {
   target[SELECTION_TOOLBAR_PAGE_API_KEY] = {
     ownerRuntimeId: bootRuntimeId,
     runCommand: (type: SelectionToolbarCommandType) =>
-      type === 'SELECTION_SAVE' ? handleShortcutSave() : handleShortcutOpenNote()
+      type === 'SELECTION_SAVE' ? handleShortcutSave() : handleShortcutOpenNote(),
+    getSelectionContext: () => extractCaptureSelection()
   }
 }
 

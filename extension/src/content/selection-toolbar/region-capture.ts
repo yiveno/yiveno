@@ -16,6 +16,10 @@ import {
   type RegionImageAltCandidate,
   type RegionTextNodeCandidate
 } from '@/core/capture/region-text-extraction'
+import {
+  SELECTION_MISSING_IMAGE_URL,
+  resolveHtmlImageUrl
+} from '@/core/capture/selection-dom-to-markdown'
 import { normalizeTextExcerptSelection } from '@/core/capture/text-excerpt-selection'
 import { resolveEffectiveColorScheme, type ColorModePreference } from '@/core/settings/color-mode'
 import regionCaptureComponentCss from '@/content/selection-toolbar/region-capture.css?raw'
@@ -131,17 +135,15 @@ export function extractTextFromRegionBox(region: {
 
   const images: RegionImageAltCandidate[] = []
   for (const img of Array.from(document.body.querySelectorAll('img'))) {
-    const alt = img.getAttribute('alt') ?? ''
-    if (!alt.trim()) {
-      continue
-    }
     const rect = img.getBoundingClientRect()
     if (rect.width <= 0 || rect.height <= 0) {
       continue
     }
+    const resolved = resolveHtmlImageUrl(img, window.location.href)
     images.push({
-      alt,
-      rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+      alt: img.getAttribute('alt') ?? '',
+      rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+      imageUrl: resolved ?? SELECTION_MISSING_IMAGE_URL
     })
   }
 

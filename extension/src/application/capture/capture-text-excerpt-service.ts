@@ -67,21 +67,26 @@ export async function captureTextExcerptFromPage(
       throw new CodedError('CAPTURE_EMPTY_SELECTION')
     }
 
-    const result = await memoryItemService.captureTextExcerpt({
-      payload: {
-        selectedText: selection.selectedText,
-        sourceUrl: input.sourceUrl,
-        pageTitle: input.pageTitle.trim() || input.sourceUrl,
-        ...optionalProp('contextBefore', selection.contextBefore),
-        ...optionalProp('contextAfter', selection.contextAfter)
+    const result = await memoryItemService.captureTextExcerpt(
+      {
+        payload: {
+          selectedText: selection.selectedText,
+          sourceUrl: input.sourceUrl,
+          pageTitle: input.pageTitle.trim() || input.sourceUrl,
+          ...optionalProp('contextBefore', selection.contextBefore),
+          ...optionalProp('contextAfter', selection.contextAfter)
+        },
+        captureEntry: input.captureEntry
       },
-      captureEntry: input.captureEntry
-    })
+      // 右键等路径：正文含 Markdown 图时入队本机媒体
+      { enqueueExcerptMedia: true }
+    )
     flowOk('Capture', '页面选区捕获', startedAt, {
       id: result.item.id,
       entry: input.captureEntry,
       textPreview: previewText(selection.selectedText),
-      duplicate: result.duplicate
+      duplicate: result.duplicate,
+      mediaRefCount: result.mediaRefCount
     })
     return result
   } catch (error) {

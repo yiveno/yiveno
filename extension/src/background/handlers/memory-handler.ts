@@ -213,17 +213,21 @@ export async function handleCaptureTextExcerpt(
       }
     }
 
-    const { item, duplicate } = await memoryItemService.captureTextExcerpt({
-      payload: {
-        selectedText: input.selectedText,
-        sourceUrl: input.sourceUrl,
-        pageTitle: input.pageTitle,
-        contextBefore: input.contextBefore,
-        contextAfter: input.contextAfter
+    const { item, duplicate, mediaRefCount } = await memoryItemService.captureTextExcerpt(
+      {
+        payload: {
+          selectedText: input.selectedText,
+          sourceUrl: input.sourceUrl,
+          pageTitle: input.pageTitle,
+          contextBefore: input.contextBefore,
+          contextAfter: input.contextAfter
+        },
+        ...optionalProp('clues', input.note ? { note: input.note } : undefined),
+        captureEntry: input.captureEntry ?? 'context_menu'
       },
-      ...optionalProp('clues', input.note ? { note: input.note } : undefined),
-      captureEntry: input.captureEntry ?? 'context_menu'
-    })
+      // 与手动摘录同口径：正文含 Markdown 图时入队本机媒体，禁止只存远程字面
+      { enqueueExcerptMedia: true }
+    )
     if (!duplicate) {
       void flashActionBadge('success')
       void bumpExcerptCaptureCount().catch(error => {
@@ -239,6 +243,7 @@ export async function handleCaptureTextExcerpt(
       textPreview: previewText(input.selectedText),
       hasNote: Boolean(input.note),
       duplicate,
+      mediaRefCount,
       hasRegionCapture: Boolean(input.regionCapture),
       hasRegionPreview: Boolean(regionPreviewDataUrl)
     })

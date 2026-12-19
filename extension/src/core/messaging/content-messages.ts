@@ -84,9 +84,18 @@ export type ContentSelectionCommandErrorResponse = {
 export type ContentSelectionCommandResponse =
   ContentSelectionCommandSuccessResponse | ContentSelectionCommandErrorResponse
 
+/** 页内选区快照（含图 Markdown）；供右键等路径经 page API 读取。 */
+export type SelectionToolbarSelectionContext = {
+  selectedText: string
+  contextBefore?: string
+  contextAfter?: string
+}
+
 /** 页内 API：供 SW executeScript 调用。 */
 export type SelectionToolbarPageApi = {
   runCommand: (type: SelectionToolbarCommandType) => Promise<ContentSelectionCommandResponse>
+  /** 同步读取当前选区（富文本含图）；无选区返回 null */
+  getSelectionContext?: () => SelectionToolbarSelectionContext | null
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

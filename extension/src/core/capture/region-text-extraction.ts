@@ -39,10 +39,15 @@ export type RegionSelectedTextUnit = {
   documentOrder: number
 }
 
-/** 图片 alt 候选。 */
+/** 图片候选（框选相交时写入 Markdown 媒体引用，禁止只留 alt 丢图）。 */
 export type RegionImageAltCandidate = {
   alt: string
   rect: RegionClientRect
+  /**
+   * 已解析的绝对 http(s) 地址；取不到时由调用方填缺失哨兵。
+   * 写入 selectedText 为 `![alt](imageUrl)`。
+   */
+  imageUrl: string
 }
 
 export type RegionExtractionResult = {
@@ -127,18 +132,15 @@ export function shouldIncludeTextNode(
 }
 
 /**
- * img alt：元素矩形与框重叠 ≥50% 且 alt 非空。
+ * img 是否与框相交到可入库：元素矩形与框重叠 ≥50%（不再要求 alt 非空——空 alt 仍须保留媒体引用）。
+ * `alt` 参数保留以兼容旧调用；仅几何判定。
  */
 export function shouldIncludeImageAlt(
   elementRect: RegionClientRect,
   region: RegionCaptureBox,
-  alt: string,
+  _alt?: string,
   overlapRatio = IMAGE_ALT_OVERLAP_RATIO
 ): boolean {
-  const trimmed = alt.trim()
-  if (!trimmed) {
-    return false
-  }
   const area = rectArea(elementRect)
   if (area <= 0) {
     return false
@@ -213,16 +215,18 @@ export function extractRegionText(input: {
   }
 
   for (const image of input.images ?? []) {
-    if (!shouldIncludeImageAlt(image.rect, input.region, image.alt)) {
+    if (!shouldIncludeImageAlt(image.rect, input.region)) {
+      continue
+    }
+    const imageUrl = image.imageUrl.trim()
+    if (!imageUrl) {
       continue
     }
     const alt = collapseNodeWhitespace(image.alt)
-    if (!alt) {
-      continue
-    }
-    // 图片 alt 文档序：用 top/left 参与阅读序；order 取极大值段避免抢文本节点上下文
+    const escapedAlt = alt.replace(/\[/g, '\\[').replace(/\]/g, '\\]')
+    // 图片文档序：用 top/left 参与阅读序；order 取极大值段避免抢文本节点上下文
     selectedUnits.push({
-      text: alt,
+      text: `![${escapedAlt}](${imageUrl})`,
       top: image.rect.top,
       left: image.rect.left,
       lineHeight: Math.max(1, image.rect.height),

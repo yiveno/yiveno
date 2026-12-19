@@ -47,7 +47,7 @@ describe('detectMarkdown', () => {
     expect(detectMarkdown('- only one bullet line\nplain after')).toBe(false)
   })
 
-  it('captureEntry=region_capture 恒否', () => {
+  it('captureEntry=region_capture 无图 Markdown 形貌仍恒否', () => {
     expect(detectMarkdown(FULL_MARKDOWN_SAMPLE, 'region_capture')).toBe(false)
   })
 
@@ -71,9 +71,11 @@ describe('detectMarkdown', () => {
     expect(detectMarkdown('See [docs](https://example.com/path) for more.')).toBe(false)
   })
 
-  it('region_capture 含图仍恒否', () => {
-    expect(detectMarkdown('![diagram](https://cdn.example.com/a.png)', 'region_capture')).toBe(
-      false
-    )
+  it('region_capture 含可解析图片 → 真（详情须能投影图，禁止静默丢图）', () => {
+    expect(detectMarkdown('![diagram](https://cdn.example.com/a.png)', 'region_capture')).toBe(true)
+  })
+
+  it('region_capture 无图纯文本仍恒否', () => {
+    expect(detectMarkdown('## Title\n\n- a\n- b', 'region_capture')).toBe(false)
   })
 })

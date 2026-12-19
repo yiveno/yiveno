@@ -92,15 +92,27 @@ describe('region-text-extraction extractRegionText', () => {
       region,
       textNodes: [],
       documentTextNodes: [],
-      images: [{ alt: '  a cat  ', rect: { left: 0, top: 0, width: 100, height: 100 } }]
+      images: [
+        {
+          alt: '  a cat  ',
+          rect: { left: 0, top: 0, width: 100, height: 100 },
+          imageUrl: 'https://cdn.example.com/cat.png'
+        }
+      ]
     })
-    expect(withAlt?.selectedText).toBe('a cat')
+    expect(withAlt?.selectedText).toBe('![a cat](https://cdn.example.com/cat.png)')
 
     const without = extractRegionText({
       region,
       textNodes: [],
       documentTextNodes: [],
-      images: [{ alt: 'dog', rect: { left: 60, top: 0, width: 100, height: 100 } }]
+      images: [
+        {
+          alt: 'dog',
+          rect: { left: 60, top: 0, width: 100, height: 100 },
+          imageUrl: 'https://cdn.example.com/dog.png'
+        }
+      ]
     })
     expect(without).toBeNull()
   })
