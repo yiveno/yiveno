@@ -1,7 +1,7 @@
 /**
  * L2 召回消融用例：固定 `goldParsed`，禁止策略内重新 parse。
  *
- * 样本设计权威：`docs/audits/2026-10-L2召回消融-样本设计与实现差异.md`
+ * 样本设计权威：`yiveno-docs` `reports/repo-audits/2026-10-L2召回消融-样本设计与实现差异.md`
  * - `labelConfidence=ambiguous`：金标可能争议，仍跑表但不做算法/模型结论。
  */
 

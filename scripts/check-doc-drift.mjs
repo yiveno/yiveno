@@ -139,12 +139,10 @@ if (!existsSync(REGISTRY_PATH)) {
 
 errors.push(...checkCurrent(CURRENT_PATH))
 
-/** 双线程暗线基建：权威文件 + core 脚手架必须存在（口子门禁）。 */
+/** 双线程暗线基建：权威文件 + core 脚手架必须存在（口子门禁；dual-thread-notes 模板已迁 yiveno-docs archive/repo-archive/research/dual-thread-notes/）。 */
 const DUAL_THREAD_REQUIRED_PATHS = [
   'docs/product/Yiveno-双线程发展原则.md',
   'docs/engineering/暗线基建-失败归因与受控适应.md',
-  'docs/archive/research/dual-thread-notes/_TEMPLATE.md',
-  'docs/archive/research/dual-thread-notes/README.md',
   'extension/src/core/recall/dual-thread/recall-failure-attribution.ts',
   'extension/src/core/recall/dual-thread/recall-adaptation-config.ts',
   'extension/src/core/recall/dual-thread/dual-thread-aggregate.ts'

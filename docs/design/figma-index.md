@@ -5,7 +5,7 @@ author: agent:cursor
 scope: Yiveno Figma Design 库索引（MCP 无法枚举 folder，仓内维护 URL）
 status: active
 upstream:
-  - docs/audits/2026-10-UI资产与Figma职责分配.md
+  - yiveno-docs reports/repo-audits/2026-10-UI资产与Figma职责分配.md
   - docs/design/brand-assets/README.md
   - docs/design/Yiveno-设计标准-v1.md
   - packages/design-tokens/css/brand.css
@@ -19,7 +19,7 @@ downstream:
 # Figma 设计库索引
 
 > **Folder：** [yiveno · UI / brand](https://www.figma.com/files/folder/639346673)（`projectId`=`639346673`）  
-> **职责：** 见 [`../audits/2026-10-UI资产与Figma职责分配.md`](../audits/2026-10-UI资产与Figma职责分配.md)  
+> **职责：** 见 `yiveno-docs` `reports/repo-audits/2026-10-UI资产与Figma职责分配.md`  
 > **业务逻辑图：** 不在此库；见 [`../diagrams/`](../diagrams/README.md)（Mermaid 单源）
 
 ## 权威链（勿颠倒）

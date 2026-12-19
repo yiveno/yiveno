@@ -309,7 +309,7 @@ BGE 消融要打 **Yiveno Worker** `POST /api/ai/embed`（鉴权后才出真实�
 
 **门禁：**
 
-- **消融：** workflow 默认 `RETRIEVAL_ABLATION_GATE_MODE=vs_baseline`——对照 `docs/audits/2026-10-L2召回消融-real-run-b2-aligned.json` 主口径 include；召回/MRR/nDCG 不得降、negFP 不得升。本地默认 `off`（仅测量）。
+- **消融：** workflow 默认 `RETRIEVAL_ABLATION_GATE_MODE=vs_baseline`——对照 `extension/tests/eval/fixtures/2026-10-L2召回消融-real-run-b2-aligned.json` 主口径 include；召回/MRR/nDCG 不得降、negFP 不得升。本地默认 `off`（仅测量）。
 - **理解层：** 验收 / 试跑 = `cd extension && bun run nlu:try -- "<真实 clue>"`；定死 `PARSE_GOLD_CASES` 批跑 must **已退役**。`test:must` 仍跑 eval 目录机制与其它套件，**不**再绿金标口语全表。
 
 **触发：** `workflow_dispatch`（改 embed / 发版前）+ **每周一 06:00 UTC cron** 跑消融（人忘了跑的兜底；Secrets 未配会红）。**不**挡 PR。

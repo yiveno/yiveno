@@ -8,7 +8,7 @@
 > **Omnibox 本机快跳（2026-10-31 · 读法 ADR-021）：** `runtime.omnibox-offline-recall`（§3.5 · ADR-007；图 id 历史名含 offline＝本机 lookup，≠离线产品）；初登见 [`docs/diagrams/reports/2026-10-Omnibox-Offline-Recall图表补齐.md`](../diagrams/reports/2026-10-Omnibox-Offline-Recall图表补齐.md)；第十六阶段语义复核见 [`docs/diagrams/reports/2026-10-Omnibox-Offline-Recall语义复核.md`](../diagrams/reports/2026-10-Omnibox-Offline-Recall语义复核.md)。
 > **书签 Chrome→IDB 灌库（2026-10-31）：** `runtime.bookmark-chrome-ingest`（§3.1.1 · ≠ 划词 Capture · 不上云）；报告见 [`docs/diagrams/reports/2026-10-Bookmark-Chrome-Ingest图表补齐.md`](../diagrams/reports/2026-10-Bookmark-Chrome-Ingest图表补齐.md)。  
 > **仍以代码 + 产品文档 / ADR / registry 为准**的部分：完整 message 清单、Hybrid 算法细节、Settings/云同步/Account 深路径。  
-> 漂移记录：[`docs/audits/2026-10-运行时架构文档与实现漂移.md`](../audits/2026-10-运行时架构文档与实现漂移.md)。  
+> 漂移记录：`yiveno-docs` `reports/repo-audits/2026-10-运行时架构文档与实现漂移.md`。  
 > **纪律：** 勿把架构长文默认当成 HEAD 同刻快照；先对代码与最新产品文档，再决定本文哪些段需要更新。
 > 面向“避免以后走弯路”的工程化梳理：把产品主链路（Capture → Recall → Open → feedback）与代码级实现链路（UI → background-client → Background handler → application/service → core → infrastructure/IndexedDB）对齐。
 
@@ -227,7 +227,7 @@ flowchart LR
 ### 2.6 RecallBackend（现行 · 2026-10-30 校正）
 
 > **曾写：** Keyword = 主实现、Hybrid = 未启用骨架、`createRecallBackend()` 固定 Keyword。  
-> **现行已否：** 见下方；完整漂移说明见 [`2026-10-运行时架构文档与实现漂移.md`](../audits/2026-10-运行时架构文档与实现漂移.md)。
+> **现行已否：** 见下方；完整漂移说明见 `yiveno-docs` `reports/repo-audits/2026-10-运行时架构文档与实现漂移.md`。
 
 `application/recall` 仍用 `RecallBackend` 契约收口入口，但**生产主路径已是 Hybrid**：
 

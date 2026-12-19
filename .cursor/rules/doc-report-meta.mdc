@@ -1,11 +1,11 @@
 ---
-globs: docs/audits/**/*.md,docs/archive/**/*.md,docs/engineering/**/*.md
+globs: docs/engineering/**/*.md
 alwaysApply: false
 ---
 
 # 长篇报告 / 审计元数据（本仓 L2）
 
-> **指针：** always 核心见 `project.mdc`「AI 行为」——长篇交付落 `docs/audits/`（结案可迁 `docs/archive/audits/`），并按本文件写 frontmatter。
+> **指针：** always 核心见 `project.mdc`「AI 行为」——长篇交付落独立文档仓 `yiveno-docs` 的 `reports/`（结案可迁 `yiveno-docs` `archive/`；代码仓 `docs/audits/` 不再是落点），并按本文件写 frontmatter。
 
 ## 命名与标题
 

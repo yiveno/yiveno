@@ -800,7 +800,7 @@ export async function runDeciderFlashGateAEval(): Promise<void> {
     created: createdStamp
   })
 
-  const outDir = resolve(repoRoot, 'docs/audits')
+  const outDir = resolve(repoRoot, 'extension/tests/eval/output')
   mkdirSync(outDir, { recursive: true })
   const outPath = resolve(outDir, '2026-11-17-decider-flash-gate-a-eval.md')
   writeFileSync(outPath, md, 'utf8')

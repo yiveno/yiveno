@@ -70,7 +70,6 @@
       "docPaths": [
         "docs/product/Yiveno-产品文档-v4.0.md",
         "docs/architecture/decisions/ADR-001-side-panel-recall-shell.md",
-        "docs/audits/2026-10-运行时架构文档与实现漂移.md",
         "docs/AUTH_GUIDE.md",
         "docs/architecture/decisions/ADR-017-cloud-sync-excerpt-only.md"
       ],
@@ -248,10 +247,7 @@
         "extension/src/background/handlers/memory-handler.ts",
         "extension/src/infrastructure/messaging/background-client.ts"
       ],
-      "docPaths": [
-        "docs/product/Yiveno-产品文档-v4.0.md",
-        "docs/archive/engineering/R4-Outcome-Labeling-P2-校准.md"
-      ],
+      "docPaths": ["docs/product/Yiveno-产品文档-v4.0.md"],
       "notes": "open≠settled；D>B/B′>C1>C5>C2；C2 默认可解析不写 settled；A Mark 已下线；与 open/dismiss 单通道图分工"
     },
     {

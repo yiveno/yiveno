@@ -273,7 +273,7 @@ bun run tte:summarize -- path/to/P001-telemetry-export.json
 cat export.json | bun run tte:summarize
 ```
 
-**注意：** 本工具为研究用，**非** Beta 宣称或生产监控。详见 `docs/archive/research/`。
+**注意：** 本工具为研究用，**非** Beta 宣称或生产监控。详见 `yiveno-docs` `archive/repo-archive/research/`。
 
 ### `reranker:2b0:*`（意外输入批 2B-0）
 
@@ -287,7 +287,7 @@ bun run reranker:2b0:probe
 bun run reranker:2b0:calibrate
 ```
 
-**代码位置：** `extension/tests/eval/reranker-2b0/`（见该目录 README）。结论文档：`docs/audits/2026-12-意外输入批2B-0-reranker探针与校准.md`。
+**代码位置：** `extension/tests/eval/reranker-2b0/`（见该目录 README）。结论文档：`yiveno-docs` `reports/repo-audits/2026-12-意外输入批2B-0-reranker探针与校准.md`。
 
 ### `llm-adjudicate:2b1`（意外输入批 2B-1）
 
@@ -302,7 +302,7 @@ LLM_ADJ_2B1_LIMIT=5 bun run llm-adjudicate:2b1
 bun run llm-adjudicate:2b1
 ```
 
-**代码位置：** `extension/tests/eval/llm-adjudicate-2b1/`。结论文档：`docs/audits/2026-12-意外输入批2B-1-条件LLM裁决离线探针.md`。
+**代码位置：** `extension/tests/eval/llm-adjudicate-2b1/`。结论文档：`yiveno-docs` `reports/repo-audits/2026-12-意外输入批2B-1-条件LLM裁决离线探针.md`。
 
 ### `fit-context:*`（双向 NLU · 处境契合离线探针）
 
@@ -320,7 +320,7 @@ bun run fit-context:parse
 bun run fit-context:rank
 ```
 
-**代码位置：** `extension/tests/eval/fit-context-probe/`。结论文档：`docs/audits/2026-12-双向NLU-处境契合离线探针.md`。
+**代码位置：** `extension/tests/eval/fit-context-probe/`。结论文档：`yiveno-docs` `reports/repo-audits/2026-12-双向NLU-处境契合离线探针.md`。
 
 ---
 

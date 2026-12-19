@@ -5,7 +5,7 @@ author: agent:cursor
 scope: docs/architecture/decisions
 status: 已接受
 upstream: docs/product/Yiveno-产品文档-v4.0.md（§7 · 诚实归因军规）
-downstream: clue-llm-failure-kind；Side Panel miss / deeper-reading tip；background-error 映射；docs/audits/2026-11-17-honest-attribution-audit.md
+downstream: clue-llm-failure-kind；Side Panel miss / deeper-reading tip；background-error 映射；docs/audits/2026-11-17-honest-attribution-audit.md（已迁 yiveno-docs reports/repo-audits/2026-11-17-honest-attribution-audit.md）
 ---
 
 # ADR-026: 用户可见失败/空态/降级诚实归因
@@ -42,4 +42,4 @@ downstream: clue-llm-failure-kind；Side Panel miss / deeper-reading tip；backg
 
 ## 暂缓
 
-调用点暂无法细分的泛泛文案清单与下一步 → `docs/audits/2026-11-17-honest-attribution-audit.md`。
+调用点暂无法细分的泛泛文案清单与下一步 → `docs/audits/2026-11-17-honest-attribution-audit.md`（已迁 yiveno-docs `reports/repo-audits/2026-11-17-honest-attribution-audit.md`）。

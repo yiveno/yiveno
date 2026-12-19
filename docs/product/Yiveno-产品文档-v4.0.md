@@ -4,7 +4,7 @@
 > **Normative（必须遵守）**= §0–§7。**Non-normative（背景，勿当实现范围）**= 附录 A。  
 > **术语唯一权威：** `Yiveno-术语表.md`（同目录）——所有概念叫法与边界以术语表为准；本文写行为/契约时可引用词条，**不得**与术语表异义重复定义。  
 > 工程细则可旁挂 `.cursor/rules/project.mdc` / `AGENTS.md`；**术语冲突**以术语表为准，**行为/契约冲突**以本文 Normative 为准，并回写 rules。  
-> **市场研究（已归档 · Non-normative）：** 竞品与 TTE 一手研究见 `docs/archive/research/`；**已吸收进 Normative 的章节**见 §0.1、§0.1.1、§5.9、§8 Phase E / R4、附录 A.6。
+> **市场研究（已归档 · Non-normative）：** 竞品与 TTE 一手研究见 `yiveno-docs` `archive/repo-archive/research/`；**已吸收进 Normative 的章节**见 §0.1、§0.1.1、§5.9、§8 Phase E / R4、附录 A.6。
 
 ---
 
@@ -23,7 +23,7 @@
 
 **D-01 能力口径（Normative · 取代旧「Recall 唯一核心」）：** **入库 Capture 为根**；**Recall 是衍生品（守 · 心理保单）**，不是唯一核心能力。价值沿 **三条衍生树** 展开：① **被动找**（Recall）② **在场连**（Contextual Echo：保存时回响 P0、阅读时回响 P1；搜索时回响为 P1 第二层内部名）③ **向外喂**（AI Context / Reuse · 带出处证据包）。**一守一攻：** 守 = Recall 被动兜底（放心扔进来、一点模糊印象也能走进邻域）；攻 = 主动增值（保存时回响 + 已知快调并行为 P0；阅读时回响为 P1；MVP 落点 = 保存瞬间）。
 
-**工程/市场等价表述（对内 · Normative）：** 与竞品、投资人沟通时可等价称为 **Personal Knowledge Retrieval（个人知识召回）**——用户**主动 Capture** 的个人痕迹，经口语线索被**可靠找到并带可验证来源**，或在保存/阅读现场被**诚实唤醒复用**；不是 AI 书签管理器、不是 PKM 编辑器、不是生活助理。长期平台形态（仅在本品命题与留存验证后）可演进为 **User-authorized Context Layer for AI（用户授权的 AI 上下文层）**；**当前不得**当作对外主 slogan 或 sprint 范围。竞争与市场的一手研究（已归档 · Non-normative）见 `docs/archive/research/`；**已吸收进本文 Normative 的结论以本文为准**。
+**工程/市场等价表述（对内 · Normative）：** 与竞品、投资人沟通时可等价称为 **Personal Knowledge Retrieval（个人知识召回）**——用户**主动 Capture** 的个人痕迹，经口语线索被**可靠找到并带可验证来源**，或在保存/阅读现场被**诚实唤醒复用**；不是 AI 书签管理器、不是 PKM 编辑器、不是生活助理。长期平台形态（仅在本品命题与留存验证后）可演进为 **User-authorized Context Layer for AI（用户授权的 AI 上下文层）**；**当前不得**当作对外主 slogan 或 sprint 范围。竞争与市场的一手研究（已归档 · Non-normative）见 `yiveno-docs` `archive/repo-archive/research/`；**已吸收进本文 Normative 的结论以本文为准**。
 
 **对外最短印象（Normative · 防跑题）：** 用户心里只应留下一句——**「那个找东西的」**（英：_the one that finds things_ / _Find what you saved_）。  
 不是个人助理、不是整理器、不是第二大脑全能壳、不是「好像啥都做」、不是「永远押中那一条的 AI」、不是全网「猜你喜欢」。做产品最忌写跑题：印象一散，用户既记不住你，也不再信任找东西承诺。  
@@ -260,7 +260,7 @@ Yiveno 解决的**不是**「某一类内容找不到」的单点痛点，而是
 
 #### 竞争边界与市场坐标（Normative · 2026-08 市场对齐）
 
-> 背景证据与竞品坐标见 `docs/archive/research/`；本节为**产品边界**，不是功能清单。
+> 背景证据与竞品坐标见 `yiveno-docs` `archive/repo-archive/research/`；本节为**产品边界**，不是功能清单。
 
 个人信息再利用市场可粗分为五层；Yiveno **不抢** L1/L5 默认入口，**必须兼容** L1，在 **L2–L4 之间的「可靠 retrieval → 可授权复用」** 桥梁上立身：
 
@@ -805,7 +805,7 @@ NA 分立：`a while ago` / `some time ago` → 数周；`a while back` → `few
 > **权威正文：** [`Yiveno-双线程发展原则.md`](./Yiveno-双线程发展原则.md)。  
 > **不可逆约束摘要：** [`ADR-016`](../architecture/decisions/ADR-016-environment-feedback-evolution.md)。  
 > **工程子集**（证据 → 受控手段适应）：[`Yiveno-环境反馈驱动进化-原则.md`](./Yiveno-环境反馈驱动进化-原则.md)——**不得**与双线程正文抢权重。  
-> **暗线研究记录：** [`docs/archive/research/dual-thread-notes/`](../archive/research/dual-thread-notes/)。  
+> **暗线研究记录：** `yiveno-docs` `archive/repo-archive/research/dual-thread-notes/`。  
 > **状态：** 原则 Normative；**不**表示已搞懂人脑或已上线「研究系统」。当前明线主线仍见 `CURRENT.md`（如 §5.9）。
 
 Yiveno 同时承载两条相互促进、**不互相替代**的线程：
@@ -913,30 +913,30 @@ Side Panel 内：有命中时按符合度排序交付邻域（**首屏 ≤5**；
 
 ### 0.5 权威路径速查
 
-| 主题                           | 路径                                                                                        |
-| ------------------------------ | ------------------------------------------------------------------------------------------- |
-| **R4 Phase E 验收与 eval**     | `docs/archive/engineering/R4-Phase-E-验收与eval.md`（已归档）；Normative 摘要 §5.10 / §5.11 |
-| **TTE 种子用户研究 checklist** | `docs/engineering/TTE-种子用户研究-checklist.md`；Normative 门槛 §5.9                       |
-| **TTE 研究包模板**             | `docs/archive/research/tte-beta-template/`；复制后本地填数据，勿 commit PII（已归档）       |
-| MemoryItem / clues / payload   | `extension/src/core/memory/`                                                                |
-| 语料适配器契约（R2）           | `docs/engineering/语料适配器契约.md` + `core/memory/corpus-adapter-contract.ts`             |
-| 关键词倒排 Phase 1             | `docs/engineering/关键词倒排索引-Phase1.md` + `keyword-index-repository.ts`                 |
-| Background 消息联合类型        | `extension/src/core/messaging/background-messages.ts`                                       |
-| UI 发消息                      | `extension/src/infrastructure/messaging/background-client.ts`                               |
-| SW 分发                        | `extension/src/background/handlers/message-handler.ts`                                      |
-| Recall                         | `extension/src/application/recall/recall-service.ts`                                        |
-| Omnibox / Vault 全字符匹配     | `extension/src/core/search/keyword-conformance.ts`                                          |
-| Omnibox                        | `extension/src/background/listeners/omnibox.ts`                                             |
-| Commands（快捷键）             | `extension/src/background/listeners/commands.ts`                                            |
-| Command ID 契约                | `extension/src/core/commands/command-ids.ts`                                                |
-| Settings                       | `extension/src/pages/settings/Settings.vue`                                                 |
-| Settings 分区（`?section=`）   | `extension/src/core/settings/settings-sections.ts`                                          |
-| Side Panel（Recall 主壳）      | `extension/src/pages/sidepanel/`                                                            |
-| Placeholder × 追问芯片双通道   | `docs/engineering/Recall-Placeholder与追问芯片-双通道.md`（实现分期；Normative §7.0）       |
-| 摘录详情                       | `extension/src/pages/detail/Detail.vue`                                                     |
-| 金库                           | `extension/src/pages/vault/Vault.vue`                                                       |
-| UI 图标（Lucide 内联）         | `extension/src/ui/icons/`                                                                   |
-| 扩展 i18n（`t` / locales）     | `extension/src/infrastructure/i18n/` + `public/_locales/`                                   |
+| 主题                           | 路径                                                                                                              |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| **R4 Phase E 验收与 eval**     | `yiveno-docs` `archive/repo-archive/engineering/R4-Phase-E-验收与eval.md`（已归档）；Normative 摘要 §5.10 / §5.11 |
+| **TTE 种子用户研究 checklist** | `docs/engineering/TTE-种子用户研究-checklist.md`；Normative 门槛 §5.9                                             |
+| **TTE 研究包模板**             | `yiveno-docs` `archive/repo-archive/research/tte-beta-template/`；复制后本地填数据，勿 commit PII（已归档）       |
+| MemoryItem / clues / payload   | `extension/src/core/memory/`                                                                                      |
+| 语料适配器契约（R2）           | `docs/engineering/语料适配器契约.md` + `core/memory/corpus-adapter-contract.ts`                                   |
+| 关键词倒排 Phase 1             | `docs/engineering/关键词倒排索引-Phase1.md` + `keyword-index-repository.ts`                                       |
+| Background 消息联合类型        | `extension/src/core/messaging/background-messages.ts`                                                             |
+| UI 发消息                      | `extension/src/infrastructure/messaging/background-client.ts`                                                     |
+| SW 分发                        | `extension/src/background/handlers/message-handler.ts`                                                            |
+| Recall                         | `extension/src/application/recall/recall-service.ts`                                                              |
+| Omnibox / Vault 全字符匹配     | `extension/src/core/search/keyword-conformance.ts`                                                                |
+| Omnibox                        | `extension/src/background/listeners/omnibox.ts`                                                                   |
+| Commands（快捷键）             | `extension/src/background/listeners/commands.ts`                                                                  |
+| Command ID 契约                | `extension/src/core/commands/command-ids.ts`                                                                      |
+| Settings                       | `extension/src/pages/settings/Settings.vue`                                                                       |
+| Settings 分区（`?section=`）   | `extension/src/core/settings/settings-sections.ts`                                                                |
+| Side Panel（Recall 主壳）      | `extension/src/pages/sidepanel/`                                                                                  |
+| Placeholder × 追问芯片双通道   | `docs/engineering/Recall-Placeholder与追问芯片-双通道.md`（实现分期；Normative §7.0）                             |
+| 摘录详情                       | `extension/src/pages/detail/Detail.vue`                                                                           |
+| 金库                           | `extension/src/pages/vault/Vault.vue`                                                                             |
+| UI 图标（Lucide 内联）         | `extension/src/ui/icons/`                                                                                         |
+| 扩展 i18n（`t` / locales）     | `extension/src/infrastructure/i18n/` + `public/_locales/`                                                         |
 
 ---
 
@@ -1406,13 +1406,13 @@ schema：`extension/src/core/messaging/*`、`chrome-bookmark-import-state.ts`。
 - **P1 / Phase B**：Hybrid/embedding（召回不分档）+ §7.1 首批 **已接线**；**倒排 Phase 1（候选预过滤）已接线**；**选区预填已接线**（划选浮层「用这段来找」、不必先存 → composer 可改、不自动提交；与 GS/Omnibox `autoSubmit` 分岔）
 - **P2 / Phase C**：账户 UI + 云同步铺路 **已完成切片**；隐私 P0（说明 + 开同步确认 + **官网 `/privacy`**）**已上线**；隐私 P1（**关 AI / ToS**）**已上线**；**数据**分区（整库导出 / 清除本机 / 删云端 / 删账号）**已上线**；**书签灌库开关**已上线；分享仍待
 - **P3 / Phase D**：标签/失效链接/统计等轻管理余项（摘录删除已提前上线）
-- **Phase E / R4**：**证据与复用**——见 **§5.10** 手工 + **§5.11** eval must + §5.9 TTE 门槛 + **§7.2 Outcome Labeling**；工程旁挂 `docs/archive/engineering/R4-Phase-E-验收与eval.md`（已归档）
+- **Phase E / R4**：**证据与复用**——见 **§5.10** 手工 + **§5.11** eval must + §5.9 TTE 门槛 + **§7.2 Outcome Labeling**；工程旁挂 `yiveno-docs` `archive/repo-archive/engineering/R4-Phase-E-验收与eval.md`（已归档）
 
 **禁止重做**：双面板重组、复杂拖拽整理、AI 聚类主卖点、大规模书签树编辑。
 
 ### 5.9 体验质量指标（Normative · 2026-08 市场对齐 · 2026-12 方向定稿层级对齐）
 
-> **协议细则**（ECS 打分表、任务模板、四周实验流程）见 `docs/archive/research/tte-beta-2026-09/`（Non-normative；已归档）；**可执行 checklist** 见 [`docs/engineering/TTE-种子用户研究-checklist.md`](../engineering/TTE-种子用户研究-checklist.md)；**本文指标名为 Normative 门禁**。  
+> **协议细则**（ECS 打分表、任务模板、四周实验流程）见 `yiveno-docs` `archive/repo-archive/research/tte-beta-2026-09/`（Non-normative；已归档）；**可执行 checklist** 见 [`docs/engineering/TTE-种子用户研究-checklist.md`](../engineering/TTE-种子用户研究-checklist.md)；**本文指标名为 Normative 门禁**。  
 > **指标层级（Normative · 2026-12）：** 产品**北极星**与**辅指标**的**唯一定义**见 **§7.00**（与 §0.1 同口径）——**库复用率（30 天）**为北极星；每天新增入库数 / 新存唤旧存点开率 / 7 日保存留存为辅指标；**R@5** 为回归护栏。本节**不**另立北极星；下表只定**守侧共尺**（邻域履约、Verified、TTE）的实现定义、埋点与阶段门槛。
 
 #### 守侧共尺（实现与埋点 · 非产品北极星）
@@ -1475,7 +1475,7 @@ schema：`extension/src/core/messaging/*`、`chrome-bookmark-import-state.ts`。
 
 > 目标：证明 **Explain → Reuse** 闭环可手测、可复现；与 §5.8 冷启动互补。  
 > 预计耗时：§5.10.1–2 约 15 分钟；全量含导入/MCP 约 45 分钟。  
-> **工程旁挂（实现锚点 / eval case id）：** [`docs/archive/engineering/R4-Phase-E-验收与eval.md`](../archive/engineering/R4-Phase-E-验收与eval.md)（已归档）
+> **工程旁挂（实现锚点 / eval case id）：** `yiveno-docs` `archive/repo-archive/engineering/R4-Phase-E-验收与eval.md`（已归档）
 
 **合入门禁：** R4 任一子项标「已上线」前，须对应小节 **全绿** + §5.11 相关 must 绿（若适用）+ §1.1 归属已填。
 
@@ -1586,7 +1586,7 @@ schema：`extension/src/core/messaging/*`、`chrome-bookmark-import-state.ts`。
 
 ### 5.11 recall-eval must 规格（R4 · Normative）
 
-> **实现位置：** `extension/tests/eval/`；旁挂 [`docs/archive/engineering/R4-Phase-E-验收与eval.md`](../archive/engineering/R4-Phase-E-验收与eval.md)（已归档）
+> **实现位置：** `extension/tests/eval/`；旁挂 `yiveno-docs` `archive/repo-archive/engineering/R4-Phase-E-验收与eval.md`（已归档）
 
 #### 5.11.1 期望形态（与代码对齐）
 
@@ -2366,7 +2366,7 @@ Chrome API / 选区
 2. **追问只为收窄已有候选。** 仅 `need_a_clue`（或等价：已返回可点选候选）可追问。目的是区分候选，不是补全时间/类型空表。**永远禁止**固定顺序全局问卷（先问哪天再问文章/歌/代码）。优先 LLM 结合候选上下文生成下一句（Zod/门禁；计入托管配额）；失败 → 静态不确定文案、不发规则芯片。
 3. **疑似记错时：可荐最近同类，但必须硬标为猜测。** 仅当库中确有真实 `MemoryItem`；**禁止编造**。UI 与主答案分离；文案明示「猜测 / 不是答案」。猜测卡**不是**追问对话，不附带问卷芯片。
 
-**诚实归因（2026-11-17 军规 · ADR-026）**：不要用任何泛泛的提示敷衍用户，任何状态都应告知真实原因。每个用户可见的失败 / 空态 / 降级提示必须能回答"为什么"，原因具体到用户能行动的程度；只有调用点确实无法知道原因时才允许用泛泛文案，且须记日志。静默 fail-open 仍可静默（降级后结果仍然好时不打扰用户）。审计清单见 `docs/audits/2026-11-17-honest-attribution-audit.md`。
+**诚实归因（2026-11-17 军规 · ADR-026）**：不要用任何泛泛的提示敷衍用户，任何状态都应告知真实原因。每个用户可见的失败 / 空态 / 降级提示必须能回答"为什么"，原因具体到用户能行动的程度；只有调用点确实无法知道原因时才允许用泛泛文案，且须记日志。静默 fail-open 仍可静默（降级后结果仍然好时不打扰用户）。审计清单见 `yiveno-docs` `reports/repo-audits/2026-11-17-honest-attribution-audit.md`。
 
 **结果三分（实现与产品共用）：**
 
@@ -2712,7 +2712,7 @@ RecallOutcomeEvent {
 
 **P1 实现切片（2026-08-24 / 2026-08-27）：** New find 出口条（Found / None / Skip）；open dwell 粗测（供 C1）；出口写 settled 防双计。**关 Panel：** 静默结算（**不**停放、**不**下次打开补问）。**（2026-08-26：结果卡 Mark 已下线；2026-08-27：撤 exit park。）**
 
-**P2 实现切片（2026-08-24）：** `recall-outcome-calibration`：`RECALL_OUTCOME_C2_SETTLE_ENABLED=false`（C2 可解析、**不写** settled）；工程旁挂 [`R4-Outcome-Labeling-P2-校准.md`](../archive/engineering/R4-Outcome-Labeling-P2-校准.md)（已归档）。**开 C2 进 settled 须过旁挂 gold 门后再改常量。**（2026-08-26：去掉 Mark↔隐式对拍；改以出口 Found / gold 为准。）
+**P2 实现切片（2026-08-24）：** `recall-outcome-calibration`：`RECALL_OUTCOME_C2_SETTLE_ENABLED=false`（C2 可解析、**不写** settled）；工程旁挂 `yiveno-docs` `archive/repo-archive/engineering/R4-Outcome-Labeling-P2-校准.md`（已归档）。**开 C2 进 settled 须过旁挂 gold 门后再改常量。**（2026-08-26：去掉 Mark↔隐式对拍；改以出口 Found / gold 为准。）
 
 **P3 实现切片（2026-08-24）：** 本机 `chrome.storage.local` ring buffer 持久化 settled `(clue fingerprint → target)` 与 `none_in_results` 硬负例；Hybrid / 关键词 finalize 路径软升权 / 降权重排（`applyOutcomePairScoreAdjustments`）；**禁止**用人设建档。eval 纯关键词路径不读 storage（保持确定性）。
 
@@ -2826,9 +2826,9 @@ RecallOutcomeEvent {
 
 ### A.6 市场与竞品研究（背景 · 方向决策输入）
 
-**一手竞品与市场研究（2026-08-23 · 已归档）：** 仓库 [`docs/archive/research/`](../archive/research/README.md)（Manus AI；证据 log + 战略分析 + TTE 协议 + 建议；Non-normative）。**Normative 结论已回写本文 §0.1 / §0.1.1 / §5.9 / §8 R4**；细节坐标、定价锚点、竞品秒数**不得**从研究文档直接抄作已测性能。
+**一手竞品与市场研究（2026-08-23 · 已归档）：** `yiveno-docs` `archive/repo-archive/research/`（Manus AI；证据 log + 战略分析 + TTE 协议 + 建议；Non-normative）。**Normative 结论已回写本文 §0.1 / §0.1.1 / §5.9 / §8 R4**；细节坐标、定价锚点、竞品秒数**不得**从研究文档直接抄作已测性能。
 
-**早期调研 v1（已归档）：** [`Yiveno-市场调研-v1.md`](../archive/product/Yiveno-市场调研-v1.md)（2026-07-29；二手综合 + 待验证假设）。**竞品格局、五层栈、TTE、种子用户分群** 以 `docs/archive/research/` 为准；v1 的「继续开发前门槛」中与本文冲突者，**以本文 Normative 为准**。
+**早期调研 v1（已归档）：** `yiveno-docs` `archive/repo-archive/product/Yiveno-市场调研-v1.md`（2026-07-29；二手综合 + 待验证假设）。**竞品格局、五层栈、TTE、种子用户分群** 以 `yiveno-docs` `archive/repo-archive/research/` 为准；v1 的「继续开发前门槛」中与本文冲突者，**以本文 Normative 为准**。
 
 - **语言与区域：** 以 §0.1.1「市场语言策略」为准（当前 American English only P0）。
 - **暂缓（除非 §5.9 门槛已过）：** 扩大非英语 parser、自主 Agent、默认 history 抓取、知识图谱首发、多连接器 Logo 墙。
@@ -2922,4 +2922,4 @@ RecallOutcomeEvent {
 | 2026-12-02     | **Vault Batch 2.1：** 浏览「全部」与 `SEARCH_VAULT_ITEMS` 并入 Chrome 书签树叶子（同 URL 去重、Memory 优先；未入库仅读合成、不灌库 · ADR-024）；§1 / §4 同步                                                                                                                                                                                                                  |
 | 2026-12-02     | **Vault Batch 2：** 默认全部混排资产流 + 类型筛选（全部/摘录/书签）；搜索走 Omnibox 本机打分（`SEARCH_VAULT_ITEMS`）；旧 `?type=` 兼容；§1 / §4 同步                                                                                                                                                                                                                          |
 | 2026-12-01     | **Checkout 回跳复核 + 投影跨环境防护：** `POST /api/billing/checkout/verify`（Dodo API 校验 metadata + active → `dodo_verify`）；投影写前查 `profiles`，异环境 user → `unknown_user` 跳过；`billing.md` / §A.3.1 / §A.3.2                                                                                                                                                     |
-| 2026-11 及更早 | 见归档文件 [`docs/archive/product/Yiveno-产品文档-v4.0-修订记录.md`](../archive/product/Yiveno-产品文档-v4.0-修订记录.md)                                                                                                                                                                                                                                                     |
+| 2026-11 及更早 | 见归档文件 `yiveno-docs` `archive/repo-archive/product/Yiveno-产品文档-v4.0-修订记录.md`                                                                                                                                                                                                                                                                                      |

@@ -24,7 +24,7 @@
  *   RETRIEVAL_ABLATION_GATE_MODE  off（默认）| vs_baseline
  *     vs_baseline：对照快照主口径 include 指标；召回/MRR/nDCG 不得降、negFP 不得升
  *   RETRIEVAL_ABLATION_BASELINE_PATH  vs_baseline 快照（相对仓库根或绝对）；
- *     默认 docs/audits/2026-10-L2召回消融-real-run-b2-aligned.json
+ *     默认 extension/tests/eval/fixtures/2026-10-L2召回消融-real-run-b2-aligned.json
  *
  * 禁止：fake embedding / embeddingAnchor / 空向量续算。
  */
@@ -53,7 +53,8 @@ const repoRoot = resolve(scriptDir, '../..')
 
 const DEFAULT_EVAL_EMAIL = 'retrieval-ablation-local@yiveno.dev'
 /** 与 B2 对齐 real-run 同档；vs_baseline 默认对照。 */
-const DEFAULT_ABLATION_BASELINE_REL = 'docs/audits/2026-10-L2召回消融-real-run-b2-aligned.json'
+const DEFAULT_ABLATION_BASELINE_REL =
+  'extension/tests/eval/fixtures/2026-10-L2召回消融-real-run-b2-aligned.json'
 
 type AblationGateMode = 'off' | 'vs_baseline'
 
@@ -631,7 +632,7 @@ export async function runRetrievalAblationRealCli(): Promise<void> {
     process.exitCode = 1
   }
 
-  const outDir = resolve(repoRoot, 'docs/audits')
+  const outDir = resolve(repoRoot, 'extension/tests/eval/output')
   mkdirSync(outDir, { recursive: true })
   // 默认写入 B2 对齐新快照，不覆盖旧 real-run.json（可用 RETRIEVAL_ABLATION_OUT 覆盖路径）
   const outPath = resolve(

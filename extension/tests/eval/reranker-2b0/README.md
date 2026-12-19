@@ -24,4 +24,4 @@ Workers AI `@cf/baai/bge-reranker-base` **探针 + 校准包**。只服务拍板
 
 - `fixtures/probe-quadrants.json` · `fixtures/calibration-pack.json`
 - `runs/latest-probe-summary.json` · `runs/latest-calibration-summary.json`
-- 结论文档：`docs/audits/2026-12-意外输入批2B-0-reranker探针与校准.md`
+- 结论文档：`yiveno-docs` `reports/repo-audits/2026-12-意外输入批2B-0-reranker探针与校准.md`

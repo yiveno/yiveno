@@ -6,7 +6,7 @@ scope: Mermaid 第八阶段 · Normative/交叉引用失效路径校准（只改
 status: done
 upstream:
   - docs/diagrams/reports/2026-10-Outcome-Settlement图表补齐.md
-  - docs/archive/README.md
+  - yiveno-docs archive/repo-archive/README.md
   - docs/diagrams/registry.json
   - docs/product/Yiveno-产品文档-v4.0.md
 downstream:

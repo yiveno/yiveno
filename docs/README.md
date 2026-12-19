@@ -24,7 +24,7 @@
 - [`product/Yiveno-国际化-CN-NA.md`](./product/Yiveno-国际化-CN-NA.md) — **Normative**：中国 + 北美双市场 i18n 八项轴、冻结与残差（en / zh_CN）
 - [`product/Yiveno-环境反馈驱动进化-原则.md`](./product/Yiveno-环境反馈驱动进化-原则.md) — **工程子集**：证据 → 受控手段适应与 R5 分期（服从双线程正文）
 - [`product/Yiveno-数据授权与本机反馈链路.md`](./product/Yiveno-数据授权与本机反馈链路.md) — **细节权威**：A/B/C 用途授权 + 本机链路；短锚在产品文档 §5.5.1；清除适应信号已接线
-- [`archive/research/dual-thread-notes/`](./archive/research/dual-thread-notes/) — 暗线研究笔记（模板；私人数据不入仓）
+- `yiveno-docs` `archive/repo-archive/research/dual-thread-notes/` — 暗线研究笔记（模板；私人数据不入仓）
 - [`engineering/暗线基建-失败归因与受控适应.md`](./engineering/暗线基建-失败归因与受控适应.md) — 失败归因 / 适应旋钮登记 / 匿名草图 / 门禁（脚手架）
 - [`product/Recall-Request-模型与Discovery边界.md`](./product/Recall-Request-模型与Discovery边界.md) — **Normative（2026-10-06 晋升 · D1 已裁决）**：Recall 必要条件 / Topic 两种来源 / Discovery 边界；完整正文在本文件；产品文档 §7.05 为摘要引用
 - [`architecture/decisions/ADR-014-recall-request-topic-two-sources.md`](./architecture/decisions/ADR-014-recall-request-topic-two-sources.md) — 上述草案的 ADR 落档（D1-B 退化弱 Topic 模型化）
@@ -79,16 +79,12 @@
 - [`design/brand-assets/README.md`](./design/brand-assets/README.md) — 仓内母本
 - [`design/brand-asset-release-checklist.md`](./design/brand-asset-release-checklist.md) — 母本 → `public/` → 商店/官网
 - [`design/figma-index.md`](./design/figma-index.md) — Figma Design 库 URL 索引（意图/comps；发版母本仍为 brand-assets）
-- [`audits/2026-10-UI资产与Figma职责分配.md`](./audits/2026-10-UI资产与Figma职责分配.md) — UI 资产职责分配（P0 已落地）
+- `yiveno-docs` `reports/repo-audits/2026-10-UI资产与Figma职责分配.md` — UI 资产职责分配（P0 已落地）
 
-**审计（工作区活跃）：**
+**审计与研究（已迁独立文档仓 `yiveno-docs`）：**
 
-- [`audits/`](./audits/) — 现行审计落盘；例：[`2026-10-国内化与多市场准备审计.md`](./audits/2026-10-国内化与多市场准备审计.md)、[`2026-10-多模型架构第一阶段准备工作.md`](./audits/2026-10-多模型架构第一阶段准备工作.md)、[`2026-10-多模型N1N2基线与N3对比准备.md`](./audits/2026-10-多模型N1N2基线与N3对比准备.md)、[`2026-10-多模型N3候选选型报告.md`](./audits/2026-10-多模型N3候选选型报告.md)、[`2026-10-多模型N3第二厂商桌面选型.md`](./audits/2026-10-多模型N3第二厂商桌面选型.md)、[`2026-10-多模型N3-OpenAI离线接入方案.md`](./audits/2026-10-多模型N3-OpenAI离线接入方案.md)、[`2026-10-多模型N3国内第二厂商桌面选型.md`](./audits/2026-10-多模型N3国内第二厂商桌面选型.md)、[`2026-10-三类模型独立评测与归因方案.md`](./audits/2026-10-三类模型独立评测与归因方案.md)、[`2026-10-L2召回消融实验报告.md`](./audits/2026-10-L2召回消融实验报告.md)、[`2026-10-L2召回消融-样本设计与实现差异.md`](./audits/2026-10-L2召回消融-样本设计与实现差异.md)、[`2026-10-L2召回消融-指标与金标审计.md`](./audits/2026-10-L2召回消融-指标与金标审计.md)、[`2026-10-B2否定约束生产链路审计.md`](./audits/2026-10-B2否定约束生产链路审计.md)、[`2026-10-B2否定约束最小闭环落地.md`](./audits/2026-10-B2否定约束最小闭环落地.md)、[`2026-10-B2否定约束生产回归审计.md`](./audits/2026-10-B2否定约束生产回归审计.md)、[`2026-10-B2排除匹配收紧落地.md`](./audits/2026-10-B2排除匹配收紧落地.md)、[`2026-10-运行时架构文档与实现漂移.md`](./audits/2026-10-运行时架构文档与实现漂移.md)（早期运行时架构文 ≠ HEAD 快照）
-
-**归档（参考 · 非权威）：**
-
-- [`archive/README.md`](./archive/README.md) — 历史文档入口（TTE 研究、市场调研、过时工程文档、审计快照等）
-- [`archive/audits/`](./archive/audits/) — 2026-09 Reality Map / Phase1–2（已过期；勿当现行真相）
+- `yiveno-docs` `reports/repo-audits/` — 历史审计报告落盘（新长篇审计/设计稿/方案均落 `yiveno-docs` `reports/`，代码仓 `docs/audits/` 不再是落点）
+- `yiveno-docs` `archive/repo-archive/` — 历史归档文档入口（TTE 研究、市场调研、过时工程文档、2026-09 审计快照等；非权威）
 
 `extension/docs/` 已清空；i18n 方案定稿前不在此目录维护占位文档。
 

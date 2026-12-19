@@ -12,7 +12,7 @@ downstream:
   - docs/product/Yiveno-环境反馈驱动进化-原则.md（工程子集）
   - docs/product/Yiveno-改版计划-v1.md · R5
   - docs/product/AGENT-TASK-BRIEF.template.md
-  - docs/archive/research/dual-thread-notes/
+  - docs/archive/research/dual-thread-notes/（已迁 yiveno-docs archive/repo-archive/research/dual-thread-notes/）
   - 任何参数适应 / 策略适应实现
 ---
 
@@ -66,5 +66,5 @@ downstream:
 ## 参考
 
 - `docs/product/Yiveno-双线程发展原则.md`
-- `docs/archive/research/dual-thread-notes/`
+- `docs/archive/research/dual-thread-notes/`（已迁 yiveno-docs `archive/repo-archive/research/dual-thread-notes/`）
 - §7.2 / §5.9 / §0.1.0

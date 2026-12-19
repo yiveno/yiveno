@@ -109,7 +109,7 @@ alwaysApply: true
 ✅ 用户可感改动：相关单测通过后，验证按 `collaboration.mdc`「测试分工」+ 下节「MCP 定向冒烟」（Cursor **不**对 `chrome-extension://` 冒充通过）
 ✅ 排查问题：能挂上的页面**优先**用 Chrome DevTools MCP 拿证据；扩展页 Cursor 宿主挂不上 → 移交阿黄 / Antigravity（见下「MCP 排查优先」）
 ✅ 扩展改动：维护根目录 `CHROMEWEBSTORE.md`（manifest 权限/上架/审核）；详规见 `store-disclosure.mdc`
-✅ 长篇交付（审计报告 / 设计稿 / 大型方案 / 跨多文件 dump）：写到**工作区** `docs/audits/`（结案可迁 `docs/archive/audits/`），按 `doc-report-meta.mdc` 写 frontmatter；写入后**在对话内明确告诉用户落盘路径**；**不**主动问是否 commit
+✅ 长篇交付（审计报告 / 设计稿 / 大型方案 / 跨多文件 dump）：写到独立文档仓 `yiveno-docs` 的 `reports/`（结案可迁 `yiveno-docs` `archive/`；代码仓 `docs/audits/` 不再是落点），按 `doc-report-meta.mdc` 写 frontmatter；写入后**在对话内明确告诉用户落盘路径**；**不**主动问是否 commit
 ```
 
 ### 打包归属（硬规则 · 维护者独占）

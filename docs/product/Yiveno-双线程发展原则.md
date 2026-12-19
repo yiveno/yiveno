@@ -12,7 +12,7 @@ downstream:
   - docs/architecture/decisions/ADR-016-environment-feedback-evolution.md
   - docs/product/Yiveno-环境反馈驱动进化-原则.md（工程子集）
   - docs/product/AGENT-TASK-BRIEF.template.md
-  - docs/archive/research/dual-thread-notes/
+  - yiveno-docs archive/repo-archive/research/dual-thread-notes/
 ---
 
 # Yiveno 双线程发展原则
@@ -135,12 +135,12 @@ Yiveno 同时承载两条**相互促进、但不互相替代**的发展线程：
 
 暗线「有没有在做」用**独立研究记录**证明，不用功能堆砌或对外叙事证明。
 
-| 项       | 约定                                                                                 |
-| -------- | ------------------------------------------------------------------------------------ |
-| **位置** | [`docs/archive/research/dual-thread-notes/`](../archive/research/dual-thread-notes/) |
-| **模板** | 同目录 `_TEMPLATE.md`                                                                |
-| **必含** | 假设、数据来源、替代解释、验证方法与结果、置信度                                     |
-| **禁止** | commit 私人遥测原文、完整私人库导出、可识别用户内容；事后编故事冒充事先假设          |
+| 项       | 约定                                                                        |
+| -------- | --------------------------------------------------------------------------- |
+| **位置** | `yiveno-docs` `archive/repo-archive/research/dual-thread-notes/`            |
+| **模板** | 同目录 `_TEMPLATE.md`                                                       |
+| **必含** | 假设、数据来源、替代解释、验证方法与结果、置信度                            |
+| **禁止** | commit 私人遥测原文、完整私人库导出、可识别用户内容；事后编故事冒充事先假设 |
 
 工程侧受控适应、Outcome、eval 等细节见环境反馈原则文档（子集）与 §7.2 / §5.9。
 

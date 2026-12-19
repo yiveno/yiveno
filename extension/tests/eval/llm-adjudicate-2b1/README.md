@@ -26,4 +26,4 @@
 - `runs/latest-adjudicate-summary.json` · `runs/latest-adjudicate-slim.json`（入库）
 - `runs/round1-*` / `runs/round2-*`（两轮对比摘要+精简明细）
 - 完整 `latest-adjudicate.json` / 时间戳 dump **本地-only**（>2MiB，pre-commit 拒收）
-- 结论文档：`docs/audits/2026-12-意外输入批2B-1-条件LLM裁决离线探针.md`
+- 结论文档：`yiveno-docs` `reports/repo-audits/2026-12-意外输入批2B-1-条件LLM裁决离线探针.md`

@@ -39,4 +39,4 @@
 
 ## 参考
 
-- [`docs/archive/research/tte-beta-2026-09/time-confidence-plan.md`](../archive/research/tte-beta-2026-09/time-confidence-plan.md)（Non-normative；归档）
+- `docs/archive/research/tte-beta-2026-09/time-confidence-plan.md`（Non-normative；归档；已迁 yiveno-docs `archive/repo-archive/research/tte-beta-2026-09/time-confidence-plan.md`）

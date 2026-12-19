@@ -107,4 +107,4 @@ Recall Request 的 Topic 允许两种来源，二者**择一成立**即可让请
 
 - [`docs/product/Recall-Request-模型与Discovery边界.md`](../../product/Recall-Request-模型与Discovery边界.md)（Normative 正文）
 - [`docs/product/Yiveno-产品文档-v4.0.md` §7.05](../../product/Yiveno-产品文档-v4.0.md)
-- [`docs/archive/research/tte-beta-2026-09/`](../../archive/research/tte-beta-2026-09/README.md)（已归档的种子研究，含 Topic 触发失败 case）
+- `docs/archive/research/tte-beta-2026-09/`（已归档的种子研究，含 Topic 触发失败 case；已迁 yiveno-docs `archive/repo-archive/research/tte-beta-2026-09/README.md`）
