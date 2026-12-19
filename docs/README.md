@@ -78,7 +78,7 @@
 - [`design/DESIGN.md`](./design/DESIGN.md) — 设计系统机器可读摘要（YAML tokens）
 - [`design/brand-assets/README.md`](./design/brand-assets/README.md) — 仓内母本
 - [`design/brand-asset-release-checklist.md`](./design/brand-asset-release-checklist.md) — 母本 → `public/` → 商店/官网
-- [`design/figma-index.md`](./design/figma-index.md) — Figma Design 库 URL 索引（意图/comps；发版母本仍为 brand-assets）
+- `yiveno-docs` `specs/design/figma-index.md` — Figma Design 库 URL 索引（意图/comps；发版母本仍为 brand-assets）
 - `yiveno-docs` `reports/repo-audits/2026-10-UI资产与Figma职责分配.md` — UI 资产职责分配（P0 已落地）
 
 **审计与研究（已迁独立文档仓 `yiveno-docs`）：**
