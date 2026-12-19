@@ -16,9 +16,17 @@ import {
   softPenalizeMatchesByContentTermCorroboration
 } from '@/core/recall/content-term-corroboration'
 import { buildRecallResult } from '@/core/recall/build-recall-result'
+import {
+  HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE,
+  HYBRID_STRONG_SEMANTIC_MIN_COSINE
+} from '@/core/recall/hybrid-fusion'
 import { RECALL_TOP_PICK_MIN_SCORE } from '@/core/recall/keyword-filter-weights'
-import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
+import type { ParsedRecallClue, RecallObjectType } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch } from '@/core/recall/recall-result'
+import {
+  aggregateBridgeCorroborationCounts,
+  buildBridgeCorroborationObsSnapshot
+} from '@/core/recall/bridge-corroboration-obs'
 
 const ownerId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const profileId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
@@ -515,5 +523,205 @@ describe('佐证门 · url/domain 不吃 path 假命中（NEG-05）', () => {
       [{ item: slackHowTo, score: 34, matchedFields: ['title'] }]
     )
     expect(filtered.sort()).toEqual(['notifications', 'pause', 'status'])
+  })
+})
+
+describe('佐证门 · bridge≥1 + 类型命中（第四条放行）', () => {
+  const bookmarkCtx = {
+    ownerId,
+    sourceLocalProfileId: profileId
+  }
+
+  /** 中性夹具：主题词不进实现条件；类型命中用 tag stub。 */
+  const topicVideo = createBookmarkMemoryItem({
+    ...bookmarkCtx,
+    payload: {
+      title: 'Intro to Alpha Topic Series',
+      url: 'https://learn.example.com/watch/alpha-topic-01',
+      domain: 'learn.example.com',
+      chromeBookmarkId: 'alpha-topic-vid-1'
+    },
+    clues: {
+      title: 'Intro to Alpha Topic Series',
+      textExcerpt: 'A short primer on alpha topic fundamentals.',
+      keywords: [],
+      entities: [],
+      tags: ['video'],
+      openCount: 0,
+      settledCount: 0,
+      dismissCount: 0
+    }
+  })
+
+  const unrelatedArticle = createBookmarkMemoryItem({
+    ...bookmarkCtx,
+    payload: {
+      title: 'Office calendars and leave policy',
+      url: 'https://hr.example.com/leave-policy',
+      domain: 'hr.example.com',
+      chromeBookmarkId: 'hr-leave-1'
+    },
+    clues: {
+      title: 'Office calendars and leave policy',
+      textExcerpt: 'How leave windows work.',
+      keywords: [],
+      entities: [],
+      tags: ['article'],
+      openCount: 0,
+      settledCount: 0,
+      dismissCount: 0
+    }
+  })
+
+  const contentTerms = normalizeContentTermsForCorroboration(['主题词甲'])
+  const bridgeTerms = normalizeContentTermsForCorroboration(['alpha'])
+  /** 标签含 slug 即命中；模拟既有类型判定，禁止学科词硬编码。 */
+  const matchByTag = (item: MemoryItem, objectType: RecallObjectType): boolean =>
+    item.clues.tags.some(tag => tag.toLowerCase() === objectType)
+
+  const typeHitOpts = {
+    bridgeTerms,
+    objectTypes: ['video'] as const satisfies readonly RecallObjectType[],
+    matchesObjectType: matchByTag
+  }
+
+  it('A-02 形态：content 0、bridge 1、低于 strong、类型命中 → 佐证过且可交付', () => {
+    expect(itemCorroboratesContentTerms(topicVideo, contentTerms, undefined, typeHitOpts)).toBe(
+      true
+    )
+    const result = buildRecallResult(
+      '找个讲主题词甲的视频看看',
+      [
+        {
+          item: topicVideo,
+          score: RECALL_TOP_PICK_MIN_SCORE + 8,
+          matchedFields: ['embedding', 'title']
+        }
+      ],
+      {
+        contentTerms,
+        bridgeTerms,
+        objectTypes: ['video'],
+        matchesObjectType: matchByTag
+      }
+    )
+    expect(result.outcome).toBe('top_pick')
+    expect(result.topPick?.item.id).toBe(topicVideo.id)
+  })
+
+  it('类型不命中 → 不放行', () => {
+    expect(
+      itemCorroboratesContentTerms(topicVideo, contentTerms, undefined, {
+        bridgeTerms,
+        objectTypes: ['song'],
+        matchesObjectType: matchByTag
+      })
+    ).toBe(false)
+  })
+
+  it('无类型约束 → 不放行（防无约束当命中）', () => {
+    expect(
+      itemCorroboratesContentTerms(topicVideo, contentTerms, undefined, {
+        bridgeTerms,
+        matchesObjectType: matchByTag
+      })
+    ).toBe(false)
+    expect(
+      itemCorroboratesContentTerms(topicVideo, contentTerms, undefined, {
+        bridgeTerms,
+        objectTypes: [],
+        matchesObjectType: matchByTag
+      })
+    ).toBe(false)
+  })
+
+  it('bridge=0 + 类型命中 + 低于 strong/纯语义 → 不放行', () => {
+    expect(
+      itemCorroboratesContentTerms(topicVideo, contentTerms, undefined, {
+        objectTypes: ['video'],
+        matchesObjectType: matchByTag
+      })
+    ).toBe(false)
+  })
+
+  it('负例误伤 0：类型命中但 bridge0；以及 bridge1 但类型不命中', () => {
+    expect(
+      itemCorroboratesContentTerms(unrelatedArticle, contentTerms, undefined, {
+        objectTypes: ['article'],
+        matchesObjectType: matchByTag
+      })
+    ).toBe(false)
+    expect(
+      itemCorroboratesContentTerms(unrelatedArticle, contentTerms, undefined, {
+        bridgeTerms,
+        objectTypes: ['video'],
+        matchesObjectType: matchByTag
+      })
+    ).toBe(false)
+    const filtered = filterMatchesByContentTermCorroboration(
+      [
+        { item: unrelatedArticle, score: 40, matchedFields: ['embedding'] },
+        {
+          item: topicVideo,
+          score: 30,
+          matchedFields: ['embedding']
+          // bridge 命中 alpha 在标题；类型 video
+        }
+      ],
+      contentTerms,
+      undefined,
+      typeHitOpts
+    )
+    expect(filtered.map(m => m.item.id)).toEqual([topicVideo.id])
+  })
+
+  it('既有三条路径不回归：content≥1 / bridge≥2 / bridge1+strong', () => {
+    expect(itemCorroboratesContentTerms(topicVideo, ['alpha'])).toBe(true)
+    expect(
+      itemCorroboratesContentTerms(topicVideo, contentTerms, undefined, {
+        bridgeTerms: ['alpha', 'intro']
+      })
+    ).toBe(true)
+    expect(
+      itemCorroboratesContentTerms(topicVideo, contentTerms, undefined, {
+        bridgeTerms,
+        strongSemantic: true
+      })
+    ).toBe(true)
+  })
+
+  it('阈值常量未变：strong 0.48 / 纯语义 0.55', () => {
+    expect(HYBRID_STRONG_SEMANTIC_MIN_COSINE).toBe(0.48)
+    expect(HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE).toBe(0.55)
+  })
+
+  it('可观测：新增路径放行时记录显示佐证过（deliveryPath=corroborated）', () => {
+    const candidates: RecallMatch[] = [
+      { item: topicVideo, score: 40, matchedFields: ['embedding'] }
+    ]
+    const result = buildRecallResult('找个讲主题词甲的视频看看', candidates, {
+      contentTerms,
+      bridgeTerms,
+      objectTypes: ['video'],
+      matchesObjectType: matchByTag
+    })
+    expect(result.outcome).not.toBe('no_match')
+    const snapshot = buildBridgeCorroborationObsSnapshot({
+      contentTerms,
+      bridgeTerms,
+      candidates,
+      result,
+      objectTypes: ['video'],
+      matchesObjectType: matchByTag,
+      semanticSimilarityById: new Map([[topicVideo.id, 0.4289]])
+    })
+    expect(snapshot.candidates[0]?.corroborated).toBe(true)
+    expect(snapshot.candidates[0]?.deliveryPath).toBe('corroborated')
+    expect(snapshot.candidates[0]?.bridgeHitCount).toBe(1)
+    expect(snapshot.candidates[0]?.strongSemantic).toBe(false)
+    const counts = aggregateBridgeCorroborationCounts(snapshot)
+    expect(counts.corroboratedDeliveryCount).toBe(1)
+    expect(counts.pureSemanticDeliveryCount).toBe(0)
+    expect(JSON.stringify(counts)).not.toContain('主题词甲')
   })
 })

@@ -110,6 +110,7 @@ import {
   filterMatchesByParsedTimeRange,
   filterMatchesByTypeAnchor,
   injectTopic,
+  memoryItemMatchesObjectType,
   memoryItemMatchesObjectTypeForHardGate,
   recallByKeywordWithParsedClue,
   shouldApplyTypeHardGate,
@@ -142,7 +143,8 @@ import {
   filterMatchesByContentTermCorroboration,
   parsedClueForTimeSoftReopen,
   shouldAttemptTimeSoftReopen,
-  softPenalizeMatchesByContentTermCorroboration
+  softPenalizeMatchesByContentTermCorroboration,
+  withObjectTypeCorroborationOptions
 } from '@/core/recall/content-term-corroboration'
 import { filterMatchesByExcludeContentTerms } from '@/core/recall/exclude-content-terms'
 import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
@@ -414,10 +416,17 @@ async function finalizeKeywordResult(
   // §7.2 P3：本机 Outcome 对软调整（正例须内容佐证）。
   // Omnibox 模式（ADR-007）：单次命中即走，无多轮 Outcome 历史，跳过以省内存 + IDB 读。
   const deliveryCorroboration = corroborationTermsFromParsed(effectiveParsed)
-  const bridgeOpts =
-    deliveryCorroboration.bridgeTerms.length > 0
+  const objectTypeOpts = withObjectTypeCorroborationOptions(
+    effectiveParsed.objectTypes,
+    memoryItemMatchesObjectType
+  )
+  const bridgeOpts = {
+    ...(deliveryCorroboration.bridgeTerms.length > 0
       ? { bridgeTerms: deliveryCorroboration.bridgeTerms }
-      : undefined
+      : {}),
+    ...(objectTypeOpts ?? {})
+  }
+  const corroborationOpts = Object.keys(bridgeOpts).length > 0 ? bridgeOpts : undefined
   const withPairs = options?.skipOutcomePairs
     ? matches
     : await applyStoredOutcomePairsToMatches(matches, pairClue, {
@@ -427,7 +436,7 @@ async function finalizeKeywordResult(
     withPairs,
     deliveryCorroboration.contentTerms,
     options?.noteMatches,
-    bridgeOpts
+    corroborationOpts
   )
   // A 层条件 boost：Omnibox / 行为偏好不走；无条件时原样
   const withConditionBoosts =
@@ -448,6 +457,7 @@ async function finalizeKeywordResult(
       ? { bridgeTerms: deliveryCorroboration.bridgeTerms }
       : {}),
     ...(options?.noteMatches ? { noteMatches: options.noteMatches } : {}),
+    ...(objectTypeOpts ?? {}),
     ...(base.topic
       ? {
           topic: {
@@ -463,6 +473,7 @@ async function finalizeKeywordResult(
     bridgeTerms: deliveryCorroboration.bridgeTerms,
     candidates: withConditionBoosts,
     result: keywordResult,
+    ...(objectTypeOpts ?? {}),
     ...(options?.noteMatches ? { noteMatches: options.noteMatches } : {})
   })
   return {
@@ -1013,10 +1024,16 @@ export async function fuseHybridMatches(input: {
 
   const retrievalTerms = retrievalContentTerms(input.parsed)
   const deliveryCorroboration = corroborationTermsFromParsed(input.parsed)
-  const bridgeOpts =
-    deliveryCorroboration.bridgeTerms.length > 0
+  const objectTypeOpts = withObjectTypeCorroborationOptions(
+    input.parsed.objectTypes,
+    memoryItemMatchesObjectType
+  )
+  const bridgeOpts = {
+    ...(deliveryCorroboration.bridgeTerms.length > 0
       ? { bridgeTerms: deliveryCorroboration.bridgeTerms }
-      : undefined
+      : {}),
+    ...(objectTypeOpts ?? {})
+  }
   const evalOverrides = input.evalOverrides
 
   // 先全量打分再折叠到 Hybrid 关键词池，避免重复书签占满 HYBRID_KEYWORD_POOL
@@ -1121,7 +1138,7 @@ export async function fuseHybridMatches(input: {
   })
   const strongSemanticItemIds = strongSemanticItemIdsFromSimilarity(semanticSimilarityById)
   const corroborationBridgeOpts = {
-    ...(bridgeOpts ?? {}),
+    ...bridgeOpts,
     ...(strongSemanticItemIds.size > 0 ? { strongSemanticItemIds } : {})
   }
   // 纯语义出口四重锁：在线 completer 裁决可用才开
@@ -1275,6 +1292,7 @@ export async function fuseHybridMatches(input: {
       ? {}
       : { topPickMinScore: evalOverrides.topPickMinScore }),
     ...(strongSemanticItemIds.size > 0 ? { strongSemanticItemIds } : {}),
+    ...(objectTypeOpts ?? {}),
     semanticSimilarityById,
     typeHardGateApplied: applyHardGate,
     allowPureSemanticDelivery
@@ -1285,6 +1303,7 @@ export async function fuseHybridMatches(input: {
     candidates: collapsed,
     result,
     ...(strongSemanticItemIds.size > 0 ? { strongSemanticItemIds } : {}),
+    ...(objectTypeOpts ?? {}),
     semanticSimilarityById,
     ...(input.noteMatches ? { noteMatches: input.noteMatches } : {})
   })

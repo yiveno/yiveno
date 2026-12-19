@@ -141,12 +141,13 @@ describe('视频泛找 · 标题含主题词须进池（三形态）', () => {
     expect(poolTitles(result)).toContain(bookmarkTitle(iqiyiMarvel))
   })
 
-  it('负例：假 cognate 单桥接仍诚实空', () => {
+  it('负例：假 cognate 单桥接 + 类型不命中仍诚实空', () => {
+    // 类型约束 video；条目无视频证据 → 第四条不放行；单 bridge 假 cognate 不得出卡
     const blackout = bookmark({
       id: 'eeeeeeee-ffff-4aaa-8bbb-ccccccccdddd',
       title: 'PTO blackout dates',
-      url: 'https://www.youtube.com/watch?v=hr01',
-      domain: 'www.youtube.com'
+      url: 'https://hr.example.com/pto/blackout-windows',
+      domain: 'hr.example.com'
     })
     const clue = '讲黑洞信息悖论的视频'
     const parsed = mapLlmProposalToParsedClue(

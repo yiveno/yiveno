@@ -9,6 +9,7 @@ import {
   type ContentTermCorroborationOptions
 } from '@/core/recall/content-term-corroboration'
 import type { NoteMatchSet } from '@/core/recall/note-match'
+import type { RecallObjectType } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
 
 /** 候选交付路径（DEV / 聚合枚举；禁止含 clue）。 */
@@ -114,6 +115,8 @@ export function buildBridgeCorroborationObsSnapshot(input: {
   candidates: readonly RecallMatch[]
   result: RecallResult
   strongSemanticItemIds?: ReadonlySet<string>
+  objectTypes?: readonly RecallObjectType[]
+  matchesObjectType?: (item: MemoryItem, objectType: RecallObjectType) => boolean
   semanticSimilarityById?: ReadonlyMap<string, number>
   noteMatches?: NoteMatchSet
   /** 候选上限（DEV 列表）；默认 24 */
@@ -123,13 +126,22 @@ export function buildBridgeCorroborationObsSnapshot(input: {
   const bridgeTerms = [...input.bridgeTerms]
   const deliveredIds = collectDeliveredIds(input.result)
   const limit = input.candidateLimit ?? 24
+  const hasObjectTypeOpts =
+    Boolean(input.objectTypes && input.objectTypes.length > 0) && input.matchesObjectType != null
   const opts: ContentTermCorroborationOptions | undefined =
     bridgeTerms.length > 0 ||
-    (input.strongSemanticItemIds != null && input.strongSemanticItemIds.size > 0)
+    (input.strongSemanticItemIds != null && input.strongSemanticItemIds.size > 0) ||
+    hasObjectTypeOpts
       ? {
           ...(bridgeTerms.length > 0 ? { bridgeTerms } : {}),
           ...(input.strongSemanticItemIds && input.strongSemanticItemIds.size > 0
             ? { strongSemanticItemIds: input.strongSemanticItemIds }
+            : {}),
+          ...(hasObjectTypeOpts
+            ? {
+                objectTypes: input.objectTypes,
+                matchesObjectType: input.matchesObjectType
+              }
             : {})
         }
       : undefined

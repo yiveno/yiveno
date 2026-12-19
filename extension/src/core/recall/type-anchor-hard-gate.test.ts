@@ -392,15 +392,16 @@ describe('typeAnchor · video 硬门不挡书签形态视频内容', () => {
     expect(mathPool.some(match => match.item.id === movie.id)).toBe(false)
   })
 
-  it('桥接词未出现在线索原文 → 仍按单桥接门禁（假 cognate 不升 content）', () => {
-    const movie = bookmark({
+  it('假 cognate 单桥接 + 类型不命中 → 仍诚实空（不升 content；第四条不放行）', () => {
+    // 非视频 host：类型约束 video 不命中；单 bridge「blackout」不得冒充主题佐证
+    const hrDoc = bookmark({
       id: 'dddddddd-eeee-4fff-8aaa-bbbbbbbbcccc',
       title: 'PTO blackout dates',
-      url: 'https://www.youtube.com/watch?v=hr01',
-      domain: 'www.youtube.com'
+      url: 'https://hr.example.com/pto/blackout-windows',
+      domain: 'hr.example.com'
     })
     const clue = '讲黑洞信息悖论的视频'
-    const result = recallByKeywordWithParsedClue([movie], clue, {
+    const result = recallByKeywordWithParsedClue([hrDoc], clue, {
       nowMs: NOW_MS,
       parsed: withVideoContent(clue, ['黑洞'], {
         ...parseRecallClue(clue, { nowMs: NOW_MS }),

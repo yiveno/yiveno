@@ -3,11 +3,13 @@
  * 生产 import.meta.env.DEV=false → 整函数空操作。
  */
 
+import type { MemoryItem } from '@/core/memory/memory-item'
 import {
   aggregateBridgeCorroborationCounts,
   buildBridgeCorroborationObsSnapshot
 } from '@/core/recall/bridge-corroboration-obs'
 import type { NoteMatchSet } from '@/core/recall/note-match'
+import type { RecallObjectType } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
 import { recordBridgeCorroborationDevDecision } from '@/infrastructure/debug/bridge-corroboration-dev-decision-store'
 import { invokeBridgeCorroborationProbeHook } from '@/infrastructure/dev-hooks/bridge-corroboration-probe-hook'
@@ -23,6 +25,8 @@ export function recordBridgeCorroborationObservation(input: {
   candidates: readonly RecallMatch[]
   result: RecallResult
   strongSemanticItemIds?: ReadonlySet<string>
+  objectTypes?: readonly RecallObjectType[]
+  matchesObjectType?: (item: MemoryItem, objectType: RecallObjectType) => boolean
   semanticSimilarityById?: ReadonlyMap<string, number>
   noteMatches?: NoteMatchSet
 }): void {

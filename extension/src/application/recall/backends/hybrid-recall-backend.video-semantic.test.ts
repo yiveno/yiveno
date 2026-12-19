@@ -153,7 +153,7 @@ describe('fuseHybridMatches · 视频泛找佐证语义接线', () => {
     applyStoredOutcomePairsToMatchesMock.mockImplementation(async matches => matches)
   })
 
-  it('单 bridge 强语义：Marvel/Math 英文标题余弦约 0.72 出卡；黑洞+blackout 约 0.15 仍空', async () => {
+  it('单 bridge 强语义：Marvel/Math 英文标题余弦约 0.72 出卡；黑洞+blackout 类型不命中约 0.15 仍空', async () => {
     const marvelQuery = makeSeedUnitVector('clue-marvel-theme', DIM)
     const mathQuery = makeSeedUnitVector('clue-math-theme', DIM)
     const marvelVideo = bookmark({
@@ -170,11 +170,12 @@ describe('fuseHybridMatches · 视频泛找佐证语义接线', () => {
       domain: 'www.youtube.com',
       embedding: makeVectorAtCosine(mathQuery, 0.72, 'math-video')
     })
-    const blackoutVideo = bookmark({
+    // 非视频 host：类型不命中 → 第四条不放行；弱余弦亦不得靠单 bridge 出卡
+    const blackoutHr = bookmark({
       id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeee0003',
       title: 'PTO blackout dates',
-      url: 'https://www.youtube.com/watch?v=blackout-hr',
-      domain: 'www.youtube.com',
+      url: 'https://hr.example.com/pto/blackout-windows',
+      domain: 'hr.example.com',
       embedding: makeVectorAtCosine(makeSeedUnitVector('clue-blackhole', DIM), 0.15, 'blackout')
     })
 
@@ -227,14 +228,14 @@ describe('fuseHybridMatches · 视频泛找佐证语义接线', () => {
     const holeFused = await fuseHybridMatches({
       displayClue: holeClue,
       pairClue: holeClue,
-      items: [blackoutVideo],
+      items: [blackoutHr],
       filterClue: '黑洞 blackout video',
       parsed: holeParsed,
       clueEmbeddingText: '黑洞 blackout',
       queryVector: makeSeedUnitVector('clue-blackhole', DIM),
       trace: createRecallFlowTrace('RecallFlow')
     })
-    // 弱余弦不得靠单 bridge 出卡；fuse 可 null（降级）或诚实 no_match
+    // 类型不命中 + 弱余弦：不得靠单 bridge 出卡；fuse 可 null（降级）或诚实 no_match
     if (holeFused == null) {
       expect(holeFused).toBeNull()
     } else {

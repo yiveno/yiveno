@@ -35,7 +35,8 @@ import {
   retrievalContentTerms,
   filterMatchesByContentTermCorroboration,
   parsedClueForTimeSoftReopen,
-  shouldAttemptTimeSoftReopen
+  shouldAttemptTimeSoftReopen,
+  withObjectTypeCorroborationOptions
 } from '@/core/recall/content-term-corroboration'
 import type { NoteMatchSet } from '@/core/recall/note-match'
 import { filterMatchesByExcludeContentTerms } from '@/core/recall/exclude-content-terms'
@@ -736,13 +737,20 @@ export function applyTimeFilterThenContentCorroborationWithSoftReopen(
   const hardTimed = filterMatchesByParsedTimeRange(scoredMatches, parsed, nowMs)
   const { contentTerms: corroborationContent, bridgeTerms: corroborationBridge } =
     corroborationTermsFromParsed(parsed)
-  const bridgeOpts =
-    corroborationBridge.length > 0 ? { bridgeTerms: corroborationBridge } : undefined
+  const objectTypeOpts = withObjectTypeCorroborationOptions(
+    parsed.objectTypes,
+    memoryItemMatchesObjectType
+  )
+  const bridgeOpts = {
+    ...(corroborationBridge.length > 0 ? { bridgeTerms: corroborationBridge } : {}),
+    ...(objectTypeOpts ?? {})
+  }
+  const corroborationOpts = Object.keys(bridgeOpts).length > 0 ? bridgeOpts : undefined
   let corroborated = filterMatchesByContentTermCorroboration(
     hardTimed,
     corroborationContent,
     noteMatches,
-    bridgeOpts
+    corroborationOpts
   )
   // 明确排除：词面命中任一 excludeContentTerms → 硬剔除（不因排除空池做时间 soft 回退）
   corroborated = filterMatchesByExcludeContentTerms(corroborated, parsed.excludeContentTerms)
@@ -755,7 +763,7 @@ export function applyTimeFilterThenContentCorroborationWithSoftReopen(
     softTimed,
     corroborationContent,
     noteMatches,
-    bridgeOpts
+    corroborationOpts
   )
   corroborated = filterMatchesByExcludeContentTerms(corroborated, softParsed.excludeContentTerms)
   return {
@@ -962,6 +970,10 @@ export function recallByKeywordWithParsedClue(
   })
 
   const deliveryCorroboration = corroborationTermsFromParsed(parsed)
+  const deliveryObjectTypeOpts = withObjectTypeCorroborationOptions(
+    parsed.objectTypes,
+    memoryItemMatchesObjectType
+  )
   const collapsed = collapseRecallMatches(rescored, {
     limit: poolLimit + RECALL_COLLAPSE_BACKFILL_EXTRA,
     ...(effectiveNoteMatches ? { noteMatchTerms: retrievalContentTerms(parsed) } : {})
@@ -971,7 +983,8 @@ export function recallByKeywordWithParsedClue(
     ...(deliveryCorroboration.bridgeTerms.length > 0
       ? { bridgeTerms: deliveryCorroboration.bridgeTerms }
       : {}),
-    ...(effectiveNoteMatches ? { noteMatches: effectiveNoteMatches } : {})
+    ...(effectiveNoteMatches ? { noteMatches: effectiveNoteMatches } : {}),
+    ...(deliveryObjectTypeOpts ?? {})
   })
   const withTopic = injectTopic(result, parsed)
   if (!timeSoftReopen) {

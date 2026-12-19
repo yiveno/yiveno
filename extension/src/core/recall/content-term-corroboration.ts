@@ -6,7 +6,7 @@
  */
 
 import type { MemoryItem } from '@/core/memory/memory-item'
-import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
+import type { ParsedRecallClue, RecallObjectType } from '@/core/recall/parse-recall-clue-types'
 import type { NoteMatchSet } from '@/core/recall/note-match'
 import type { RecallMatch } from '@/core/recall/recall-result'
 import {
@@ -105,7 +105,7 @@ export function corroborationTermsFromParsed(parsed: ParsedRecallClue): {
   }
 }
 
-/** 内容佐证可选参：桥接分计 + 强语义第二证据。 */
+/** 内容佐证可选参：桥接分计 + 强语义第二证据 + 类型命中。 */
 export type ContentTermCorroborationOptions = {
   /**
    * 跨语言桥接词（与 contentTerms 分计）。
@@ -122,6 +122,16 @@ export type ContentTermCorroborationOptions = {
    * 与 {@link strongSemantic} 任一成立即可；禁止对整池一刀切冒充。
    */
   strongSemanticItemIds?: ReadonlySet<string>
+  /**
+   * 线索解析出的明确类型约束（`ParsedRecallClue.objectTypes`）。
+   * 空 / 未传 → 类型命中为假；不得把无约束当命中。
+   */
+  objectTypes?: readonly RecallObjectType[]
+  /**
+   * 既有类型判定（交付路径传 `memoryItemMatchesObjectType`）。
+   * 有 `objectTypes` 时须传；未传 → 类型命中为假。
+   */
+  matchesObjectType?: (item: MemoryItem, objectType: RecallObjectType) => boolean
 }
 
 /** 该条目是否具备强语义第二证据声明。 */
@@ -130,6 +140,39 @@ function itemHasStrongSemanticDeclaration(
   options?: ContentTermCorroborationOptions
 ): boolean {
   return options?.strongSemantic === true || options?.strongSemanticItemIds?.has(itemId) === true
+}
+
+/**
+ * 类型命中：线索有明确类型约束，且本条目与约束一致（既有判定函数）。
+ * 无约束 / 无判定函数 → 假。
+ */
+function itemHasObjectTypeMatch(
+  item: MemoryItem,
+  options?: ContentTermCorroborationOptions
+): boolean {
+  const types = options?.objectTypes
+  if (!types || types.length === 0) {
+    return false
+  }
+  const matches = options?.matchesObjectType
+  if (!matches) {
+    return false
+  }
+  return types.some(type => matches(item, type))
+}
+
+/**
+ * 组装佐证 options 的类型约束段（有明确 objectTypes 时才写入）。
+ * 调用方传入既有 `memoryItemMatchesObjectType`，禁止平行类型体系。
+ */
+export function withObjectTypeCorroborationOptions(
+  objectTypes: readonly RecallObjectType[] | undefined,
+  matchesObjectType: (item: MemoryItem, objectType: RecallObjectType) => boolean
+): Pick<ContentTermCorroborationOptions, 'objectTypes' | 'matchesObjectType'> | undefined {
+  if (!objectTypes || objectTypes.length === 0) {
+    return undefined
+  }
+  return { objectTypes, matchesObjectType }
 }
 
 /** 与 orchestrate.resolveEffectiveTimeConfidence 对齐（避免循环依赖）。 */
@@ -351,6 +394,10 @@ export function countItemContentTermCorroboration(
   if (bridgeHitCount >= 1 && strongSemantic) {
     return { contentHitCount, bridgeHitCount, strongSemantic, corroborated: true }
   }
+  // 第四条：单桥接 + 类型命中（线索有明确类型约束且条目一致）
+  if (bridgeHitCount >= 1 && itemHasObjectTypeMatch(item, options)) {
+    return { contentHitCount, bridgeHitCount, strongSemantic, corroborated: true }
+  }
   return { contentHitCount, bridgeHitCount, strongSemantic, corroborated: false }
 }
 
@@ -359,10 +406,11 @@ export function countItemContentTermCorroboration(
  * noteMatches 有该源 id 即通过（第 0 条 + 七条件已在构建集时验过，此处只查集）。
  * **url/domain 不吃 path 子串**（NEG-05：bridge「research」撞 owl.purdue path）。
  *
- * 桥接分计（Normative · 2026-12-18）：
+ * 桥接分计（Normative · 2026-12-18；类型命中路径 2026-12-19）：
  * - 任一 **content** 词命中字段 → 通过（同语言词面）
- * - 仅 **bridge** 命中：须 ≥2 个独立桥接词命中，或 1 个桥接 + `strongSemantic`
- * - 单桥接撞标题子串（如黑洞→blackout）→ **不**通过
+ * - 仅 **bridge** 命中：须 ≥2 个独立桥接词命中，或 1 个桥接 + `strongSemantic`，
+ *   或 1 个桥接 + 类型命中（线索有明确 `objectTypes` 且条目匹配）
+ * - 单桥接撞标题子串且无第二证据（如黑洞→blackout）→ **不**通过
  */
 export function itemCorroboratesContentTerms(
   item: MemoryItem,
@@ -424,7 +472,11 @@ export function filterMatchesByContentTermCorroboration(
       ...(options?.strongSemantic === true ? { strongSemantic: true } : {}),
       ...(options?.strongSemanticItemIds && options.strongSemanticItemIds.size > 0
         ? { strongSemanticItemIds: options.strongSemanticItemIds }
-        : {})
+        : {}),
+      ...(options?.objectTypes && options.objectTypes.length > 0
+        ? { objectTypes: options.objectTypes }
+        : {}),
+      ...(options?.matchesObjectType ? { matchesObjectType: options.matchesObjectType } : {})
     })
   )
 }
@@ -458,7 +510,11 @@ export function softPenalizeMatchesByContentTermCorroboration(
     ...(options?.strongSemantic === true ? { strongSemantic: true } : {}),
     ...(options?.strongSemanticItemIds && options.strongSemanticItemIds.size > 0
       ? { strongSemanticItemIds: options.strongSemanticItemIds }
-      : {})
+      : {}),
+    ...(options?.objectTypes && options.objectTypes.length > 0
+      ? { objectTypes: options.objectTypes }
+      : {}),
+    ...(options?.matchesObjectType ? { matchesObjectType: options.matchesObjectType } : {})
   }
   return matches.map(match => {
     if (itemCorroboratesContentTerms(match.item, content, noteMatches, corroborationOpts)) {

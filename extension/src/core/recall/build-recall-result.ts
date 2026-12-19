@@ -11,7 +11,7 @@ import {
 import { itemCorroboratesContentTerms } from '@/core/recall/content-term-corroboration'
 import { HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE } from '@/core/recall/hybrid-fusion'
 import type { NoteMatchSet } from '@/core/recall/note-match'
-import type { TopicDescriptor } from '@/core/recall/parse-recall-clue-types'
+import type { RecallObjectType, TopicDescriptor } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
 import type { MemoryItem } from '@/core/memory/memory-item'
 
@@ -149,6 +149,14 @@ export function buildRecallResult(
      */
     strongSemanticItemIds?: ReadonlySet<string>
     /**
+     * 线索明确类型约束；与 {@link matchesObjectType} 一起作单桥接第二证据。
+     */
+    objectTypes?: readonly RecallObjectType[]
+    /**
+     * 既有类型判定（通常 `memoryItemMatchesObjectType`）。
+     */
+    matchesObjectType?: (item: MemoryItem, objectType: RecallObjectType) => boolean
+    /**
      * 零字面纯语义出口四重锁之一：条目余弦表（交付用更高门槛）。
      */
     semanticSimilarityById?: ReadonlyMap<string, number>
@@ -172,17 +180,25 @@ export function buildRecallResult(
   const noteMatches = options?.noteMatches
   const topPickMinScore = options?.topPickMinScore ?? RECALL_TOP_PICK_MIN_SCORE
   const strongSemanticItemIds = options?.strongSemanticItemIds
+  const objectTypes = options?.objectTypes
+  const matchesObjectType = options?.matchesObjectType
   const hasCorroborationTerms =
     (contentTerms !== undefined && contentTerms.length > 0) ||
     (bridgeTerms !== undefined && bridgeTerms.length > 0)
+  const objectTypeCorroboration =
+    objectTypes && objectTypes.length > 0 && matchesObjectType
+      ? { objectTypes, matchesObjectType }
+      : undefined
   const corroborationOpts =
     (bridgeTerms && bridgeTerms.length > 0) ||
-    (strongSemanticItemIds && strongSemanticItemIds.size > 0)
+    (strongSemanticItemIds && strongSemanticItemIds.size > 0) ||
+    objectTypeCorroboration
       ? {
           ...(bridgeTerms && bridgeTerms.length > 0 ? { bridgeTerms } : {}),
           ...(strongSemanticItemIds && strongSemanticItemIds.size > 0
             ? { strongSemanticItemIds }
-            : {})
+            : {}),
+          ...(objectTypeCorroboration ?? {})
         }
       : undefined
   const groups = hasCorroborationTerms
