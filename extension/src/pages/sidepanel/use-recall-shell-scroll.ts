@@ -182,16 +182,19 @@ export function useRecallShellScroll(
     })
   }
 
-  watch(
-    () => [conversationTurns.value.length, isRecallRefreshing.value] as const,
-    async () => {
-      await nextTick()
-      // 邻域卡挂载可能再晚一拍；多等一帧 DOM，减少锚点 query 空窗
-      await nextTick()
-      scrollRecallAfterConversationUpdate()
-      syncRecallShellScrollState()
-    }
-  )
+  /**
+   * 仅在「轮次数 / 刷新态」变化时滚会话（新找、结果落地）。
+   * 必须用多源浅比较：禁止 `() => [length, flag]` 数组字面量——
+   * show-more 等同 length 的 map 替换也会因新数组引用误触发，
+   * 进而 scheduleRecallShellScrollChildToStart 把邻域锚点拽回视口顶（H8）。
+   */
+  watch([() => conversationTurns.value.length, isRecallRefreshing], async () => {
+    await nextTick()
+    // 邻域卡挂载可能再晚一拍；多等一帧 DOM，减少锚点 query 空窗
+    await nextTick()
+    scrollRecallAfterConversationUpdate()
+    syncRecallShellScrollState()
+  })
 
   watch(recallBodyRef, (element, _previous, onCleanup) => {
     recallBodyResizeObserver?.disconnect()
