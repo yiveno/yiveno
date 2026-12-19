@@ -511,12 +511,13 @@ function hasAssistantResultCards(turn: AssistantTurn): boolean {
 }
 
 /**
- * 卡后三行（after-cards / quick-feedback / show-more）是否与终态邻域同帧挂载。
- * SANE A0 `saneFusionPending` 时不挂：避免 A1 换真卡撑高 ol 时把已挂三行整体下推（CLS）。
- * A1 清 pending 后与终态卡同一更新挂载；非 SANE 无 pending → 与首屏卡同帧。
+ * 卡后三行（after-cards / quick-feedback / show-more）是否挂载同高预留槽。
+ * 有邻域卡即挂（含 SANE `saneFusionPending`）：pending 空槽、ready 只填充。
+ * 禁 pending 整块不挂 → 清除后整块晚插推下方（H22 / CLS）。
+ * SANE ol 已有定高占位槽，A1 换真卡不撑高，三行可提前占位。
  */
 function shouldMountAfterCardsChrome(turn: AssistantTurn): boolean {
-  return hasAssistantResultCards(turn) && !turn.saneFusionPending
+  return hasAssistantResultCards(turn)
 }
 
 /** Framing/助手正文是否有可渲染内容（避免卡后空段落）。 */
@@ -1001,8 +1002,8 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                 />
               </ol>
               <!--
-                CLS：show-more 与 after-cards/feedback 同口径——SANE pending 不挂；
-                非 pending 时与终态卡同帧；有溢出填钮，无溢出同高空槽。
+                CLS / H22：show-more 与 after-cards/feedback 同口径——有卡即挂同高槽；
+                SANE pending 空槽，ready 只填充；有溢出填钮，无溢出同高空槽。
               -->
               <div
                 v-if="shouldMountAfterCardsChrome(turn)"
@@ -1036,7 +1037,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 
           <!--
             AUD-15：内联设置链 button 不得嵌在 p 内。
-            CLS：与终态卡同帧挂载（SANE pending 不预挂）；无文案时空槽定高，只填充不晚挂。
+            CLS / H22：有卡即挂同高槽（含 SANE pending）；无文案时空槽定高，只填充不晚挂。
           -->
           <div
             v-if="shouldMountAfterCardsChrome(turn)"
@@ -1190,7 +1191,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
           <!--
             快速反馈区：追问芯片（硬收窄）+「都不是」（否定本轮候选）同区异形。
             芯片在前；否定 = 无边框幽灵 text 钮（弱于卡内「打开原文」有边框热区；非 pill / 非 outlined）。
-            CLS：与终态卡同帧挂载（SANE pending 不预挂）；无芯片时空槽定高，只填充。
+            CLS / H22：有卡即挂同高槽（含 SANE pending）；无芯片时空槽定高，只填充。
           -->
           <div
             v-if="shouldMountAfterCardsChrome(turn)"

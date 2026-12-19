@@ -118,13 +118,14 @@ const showSettings = computed(() => props.current !== 'settings')
 /** DEV-only：测试工作台入口；生产构建为 false，按钮不渲染。 */
 const showProbeConsole = import.meta.env.DEV
 
-/** 无品牌时：有会话标题则占左侧；空闲则整行工具条右对齐。 */
+/** 无品牌时：有会话标题则填左侧槽；空标题仍挂同几何槽（H21，禁晚挂推顶栏高）。 */
 const showSessionTitle = computed(() => !props.showBrand && Boolean(props.sessionTitle?.trim()))
 const headerLayoutClass = computed(() => {
   if (props.showBrand) {
     return null
   }
-  return showSessionTitle.value ? 'app-page-header--with-session' : 'app-page-header--nav-only'
+  // Side Panel 等无品牌页：恒 with-session，空槽 data-empty 收窄，禁 nav-only↔session 布局跳变
+  return 'app-page-header--with-session'
 })
 
 const showAvatarImage = computed(
@@ -315,8 +316,18 @@ onUnmounted(() => {
         t('app_name')
       }}</component>
     </div>
-    <div v-else-if="showSessionTitle" class="app-page-header__session">
+    <!--
+      H21：无品牌时会话槽恒挂——空/满同几何；标题晚到只填充，禁 v-else-if 晚插推顶栏。
+      空槽内仍放 visually-hidden h1（a11y 大纲），不占流。
+    -->
+    <div
+      v-if="!showBrand"
+      class="app-page-header__session"
+      data-testid="app-page-header-session-slot"
+      :data-empty="showSessionTitle ? 'false' : 'true'"
+    >
       <component
+        v-if="showSessionTitle"
         :is="titleHeading ? 'h1' : 'p'"
         class="app-page-header__session-heading"
         :role="titleHeading ? undefined : 'status'"
@@ -329,9 +340,8 @@ onUnmounted(() => {
           sessionTitle
         }}</span>
       </component>
+      <h1 v-else-if="titleHeading" class="app-page-header__visually-hidden">{{ t('app_name') }}</h1>
     </div>
-    <!-- Side Panel 空闲：无品牌无会话标题时仍保留唯一 h1（视觉隐藏，布局不变） -->
-    <h1 v-else-if="titleHeading" class="app-page-header__visually-hidden">{{ t('app_name') }}</h1>
     <!-- 导航 + 身份胶囊捆成工具行：有会话标题换行时胶囊仍跟 icon 同行，不跟标题跑 -->
     <div v-if="showNav" class="app-page-header__tools">
       <nav class="app-page-header__nav" :aria-label="t('nav_aria_label')">
@@ -486,22 +496,35 @@ onUnmounted(() => {
   container-name: page-header;
 }
 
-/* 无品牌、无会话：整行工具条靠右 */
+/* 无品牌、无会话：整行工具条靠右（遗留；Side Panel 已恒 with-session） */
 .app-page-header--nav-only {
   justify-content: flex-end;
 }
 
-/* 无品牌、有会话标题：标题吃左侧剩余宽，工具行靠右；窄宽时标题与工具行整组换行 */
+/*
+ * 无品牌会话槽：标题吃左侧剩余宽，工具行靠右。
+ * H21：nowrap 单行 + 标题省略，禁 wrap 跃第二行推整壳顶距（CLS 0.229 源）。
+ */
 .app-page-header--with-session {
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: space-between;
-  row-gap: var(--space-2xs);
+  align-items: center;
+  min-width: 0;
 }
 
-/* basis 让窄宽先整行换行；min-width:0 仍保证标题单行省略 */
-.app-page-header--with-session .app-page-header__session {
+/* 有标题：吃剩余宽并单行省略；空槽收窄为零宽，不挤工具行 */
+.app-page-header--with-session .app-page-header__session:not([data-empty='true']) {
   flex: 1 1 12rem;
   min-width: 0;
+}
+
+.app-page-header--with-session .app-page-header__session[data-empty='true'] {
+  flex: 0 0 0;
+  width: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
 }
 
 .app-page-header__brand-row {

@@ -622,6 +622,61 @@ describe('AppPageHeader Pro 头像环源码契约', () => {
   })
 })
 
+describe('AppPageHeader H21 会话标题槽几何（pending/ready 同高）', () => {
+  const mounts: MountResult[] = []
+
+  beforeEach(() => {
+    fetchSubscriptionStatusMock.mockReset()
+    setSignedOutLocal()
+  })
+
+  afterEach(() => {
+    for (const m of mounts.splice(0)) {
+      m.app.unmount()
+      m.root.remove()
+    }
+  })
+
+  it('无品牌：空标题与有标题均挂 session-slot；顶栏高度恒等', async () => {
+    const empty = mountHeader({
+      showBrand: false,
+      showNav: true,
+      showIdentityChip: true,
+      showNewFind: true,
+      titleHeading: true
+    })
+    mounts.push(empty)
+    await nextTick()
+    const emptySlot = empty.root.querySelector('[data-testid="app-page-header-session-slot"]')
+    expect(emptySlot).toBeTruthy()
+    expect(emptySlot?.getAttribute('data-empty')).toBe('true')
+    const emptyHeader = empty.root.querySelector('.app-page-header') as HTMLElement
+    const emptyHeight = emptyHeader.getBoundingClientRect().height
+
+    const filled = mountHeader({
+      showBrand: false,
+      showNav: true,
+      showIdentityChip: true,
+      showNewFind: true,
+      titleHeading: true,
+      sessionTitle: 'Find something long enough',
+      sessionTitleAria: 'This find: Find something long enough'
+    })
+    mounts.push(filled)
+    await nextTick()
+    const filledSlot = filled.root.querySelector('[data-testid="app-page-header-session-slot"]')
+    expect(filledSlot).toBeTruthy()
+    expect(filledSlot?.getAttribute('data-empty')).toBe('false')
+    const filledHeader = filled.root.querySelector('.app-page-header') as HTMLElement
+    const filledHeight = filledHeader.getBoundingClientRect().height
+    expect(filledHeight).toBe(emptyHeight)
+    if (emptyHeight > 0) {
+      // 工具行 40px 热区；nowrap 单行，禁空→满跃双行
+      expect(emptyHeight).toBeLessThanOrEqual(48)
+    }
+  })
+})
+
 describe('AppPageHeader 窄栏（≤320px）样式契约', () => {
   const headerSource = readFileSync(resolvePath(import.meta.dirname, 'AppPageHeader.vue'), 'utf8')
 
