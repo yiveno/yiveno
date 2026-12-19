@@ -200,7 +200,7 @@
     "message": "Opening…"
   },
   "selection_toolbar_failed": {
-    "message": "Save failed"
+    "message": "Couldn’t save. Try again."
   },
   "selection_toolbar_selection_gone": {
     "message": "Selection is gone"
@@ -318,10 +318,10 @@
     "message": "Fuzzy-find polish (best effort)"
   },
   "cold_start_post_release_banner": {
-    "message": "You can find things now—but it’s not at its best yet. We’re still enriching your vault in the background. Give it a few minutes."
+    "message": "You can find things now—but it’s not at its best yet. Yiveno is still organizing your vault in the background. Give it a few minutes."
   },
   "cold_start_post_release_banner_progress": {
-    "message": "You can find things now—but it’s not at its best yet. Enriching your vault… $DONE$ of $TOTAL$.",
+    "message": "You can find things now—but it’s not at its best yet. Organizing your vault… $DONE$ of $TOTAL$.",
     "placeholders": {
       "done": {
         "content": "$1",
@@ -334,7 +334,7 @@
     }
   },
   "cold_start_post_release_banner_paused": {
-    "message": "You can find things now. Vault enrichment paused at $DONE$ of $TOTAL$ (daily AI limit). It’ll resume later.",
+    "message": "You can find things now. Vault organizing paused at $DONE$ of $TOTAL$ (daily AI limit). It’ll resume later.",
     "placeholders": {
       "done": {
         "content": "$1",
@@ -347,7 +347,7 @@
     }
   },
   "cold_start_post_release_progress_aria": {
-    "message": "Vault enrichment progress"
+    "message": "Vault organizing progress"
   },
   "cold_start_post_release_dismiss": {
     "message": "Dismiss"
@@ -449,7 +449,7 @@
     "message": "Vault is still preparing in the background. Finding is available."
   },
   "cold_start_gate_read_failed": {
-    "message": "Couldn’t read startup status."
+    "message": "Couldn’t read startup status. Try again."
   },
   "cold_start_gate_retry": {
     "message": "Retry"
@@ -908,7 +908,7 @@
     }
   },
   "popup_reply_ranked_weak_partial": {
-    "message": "$total$ weak matches · showing $from$–$to$:",
+    "message": "$total$ possibly related · showing $from$–$to$:",
     "placeholders": {
       "total": {
         "content": "$1",
@@ -925,7 +925,7 @@
     }
   },
   "popup_reply_ranked_weak_all": {
-    "message": "$total$ weak matches:",
+    "message": "$total$ possibly related:",
     "placeholders": {
       "total": {
         "content": "$1",
@@ -1281,7 +1281,7 @@
     "message": "That device will need to sign in again. Saved items on that device stay local."
   },
   "settings_account_devices_load_failed": {
-    "message": "Couldn’t load devices"
+    "message": "Couldn’t load devices. Try again."
   },
   "settings_account_devices_offline": {
     "message": "Can’t reach the server. Check your connection and try again."
@@ -1308,7 +1308,7 @@
     "message": "Opening plan…"
   },
   "settings_usage_manage_plan_failed": {
-    "message": "Couldn’t open plan management"
+    "message": "Couldn’t open plan management. Try again."
   },
   "settings_usage_manage_plan_not_pro": {
     "message": "Plan management needs an active Pro plan"
@@ -1509,19 +1509,19 @@
     "message": "Remove"
   },
   "error_local_import_invalid_format": {
-    "message": "That file doesn’t look like a Yiveno backup we can read"
+    "message": "That file doesn’t look like a Yiveno backup we can read. Pick a different file."
   },
   "error_local_import_unsupported_version": {
     "message": "This backup was made with a newer Yiveno—update the extension and try again"
   },
   "error_local_import_empty": {
-    "message": "That backup has nothing to restore"
+    "message": "That backup has nothing to restore. Pick a different file."
   },
   "error_local_import_in_progress": {
     "message": "A restore is already running—wait for it to finish"
   },
   "error_local_import_failed": {
-    "message": "Could not restore that backup"
+    "message": "Couldn’t restore that backup. Try again."
   },
   "settings_data_clear_disabled_vault_empty": {
     "message": "Nothing to clear — your vault is empty."
@@ -1579,7 +1579,7 @@
     "message": "Last contribution: never"
   },
   "settings_dual_thread_last_contrib_failed": {
-    "message": "Last share didn't go through."
+    "message": "Last share didn’t go through. Try again later."
   },
   "settings_dual_thread_delete_contributed": {
     "message": "Delete contributed summaries"
@@ -1594,10 +1594,10 @@
     "message": "Sign in to delete contributed summaries."
   },
   "settings_dual_thread_delete_failed": {
-    "message": "Could not delete contributed summaries."
+    "message": "Couldn’t delete contributed summaries. Try again."
   },
   "settings_dual_thread_status_failed": {
-    "message": "Could not load learning summary."
+    "message": "Couldn’t load learning summary. Try again."
   },
   "settings_dual_thread_learning_heading": {
     "message": "Learning record"
@@ -1662,10 +1662,10 @@
     "message": "Local finding adaptation records cleared"
   },
   "settings_error_local_clear": {
-    "message": "Failed to clear local memory"
+    "message": "Couldn’t clear what you saved on this device. Try again."
   },
   "settings_error_local_recall_adaptation_clear": {
-    "message": "Failed to clear local finding adaptation records"
+    "message": "Couldn’t clear local finding adaptation records. Try again."
   },
   "settings_privacy_banner_title": {
     "message": "We value your privacy"
@@ -1789,16 +1789,16 @@
     "message": "Confirm the privacy notice before turning on cloud sync"
   },
   "settings_error_privacy_ack": {
-    "message": "Could not save the privacy notice confirmation"
+    "message": "Couldn’t save the privacy notice confirmation. Try again."
   },
   "settings_error_cloud_delete": {
-    "message": "Could not delete cloud memories"
+    "message": "Couldn’t delete cloud copies. Try again."
   },
   "settings_error_account_delete": {
-    "message": "Could not delete account"
+    "message": "Couldn’t delete account. Try again."
   },
   "settings_error_local_export": {
-    "message": "Could not export local memories"
+    "message": "Couldn’t export what you saved on this device. Try again."
   },
   "settings_ai_details_summary": {
     "message": "How AI is used"
@@ -1830,14 +1830,14 @@
     "message": "Check saved links weekly"
   },
   "settings_link_sweep_toggle_hint": {
-    "message": "Dead links are only down-ranked—never deleted.",
+    "message": "Dead links are only shown lower—never deleted.",
     "description": "UI string"
   },
   "settings_ai_model_note": {
     "message": "How requests are routed:"
   },
   "settings_ai_bullet_clue": {
-    "message": "Clue understanding: when you’re signed in, requests go through our servers; if quota runs out or something fails, we fall back to rules."
+    "message": "Clue understanding: when you’re signed in, requests go through our cloud; if your allowance runs out or something fails, we fall back to on-device understanding."
   },
   "settings_ai_bullet_enrichment": {
     "message": "When you save: occasional background suggestions; we validate them before writing, and never overwrite your note."
@@ -2066,10 +2066,10 @@
     "message": "Back to choices"
   },
   "settings_error_login_migration": {
-    "message": "Couldn’t finish that vault choice"
+    "message": "Couldn’t finish that vault choice. Try again."
   },
   "settings_error_login_migration_status": {
-    "message": "Couldn’t check for local saves to import"
+    "message": "Couldn’t check for local saves to import. Try again."
   },
   "settings_sync_toggle": {
     "message": "Sync memories to the cloud"
@@ -2120,10 +2120,10 @@
     "message": "Sync didn't finish. Try again."
   },
   "settings_error_sync_pull_limit_exceeded": {
-    "message": "Your cloud vault is larger than the sync safety limit. Sync stopped without truncating your data."
+    "message": "There’s too much to sync in one go. Nothing was cut off — tap Sync now to continue."
   },
   "settings_error_sync_pull_count_mismatch": {
-    "message": "Cloud sync got an incomplete page of items. Sync stopped so nothing is silently dropped."
+    "message": "Sync didn’t finish — some items didn’t come through cleanly. Tap Sync now to continue."
   },
   "settings_sync_local_count": {
     "message": "On this device: $COUNT$",
@@ -2148,16 +2148,16 @@
     "message": "Sign-in is not configured in this build"
   },
   "settings_error_auth_sign_in": {
-    "message": "Could not sign in"
+    "message": "Couldn’t sign in. Try again."
   },
   "settings_error_auth_sign_out": {
-    "message": "Could not sign out"
+    "message": "Couldn’t sign out. Try again."
   },
   "settings_error_auth_state": {
-    "message": "Could not load account status"
+    "message": "Couldn’t load account status. Try again."
   },
   "settings_error_auth_profile_refresh": {
-    "message": "Could not refresh profile photo"
+    "message": "Couldn’t refresh profile photo. Try again."
   },
   "settings_error_sync_not_authenticated": {
     "message": "Sign in required for sync"
@@ -2166,25 +2166,25 @@
     "message": "Cloud sync requires an active Pro subscription"
   },
   "settings_error_sync_status": {
-    "message": "Could not load sync status"
+    "message": "Couldn’t load sync status. Try again."
   },
   "settings_error_sync_prefs": {
-    "message": "Could not update sync settings"
+    "message": "Couldn’t update sync settings. Try again."
   },
   "settings_error_sync_replace_local": {
-    "message": "Could not replace cloud with this device"
+    "message": "Couldn’t copy this device to the cloud. Try again."
   },
   "settings_error_sync_replace_local_empty": {
-    "message": "This device has no memories; cannot overwrite the cloud with an empty vault"
+    "message": "This device has nothing saved yet, so it can’t overwrite the cloud. Save something first, or cancel."
   },
   "settings_error_sync_replace_remote": {
-    "message": "Could not replace this device with the cloud"
+    "message": "Couldn’t bring cloud content onto this device. Try again."
   },
   "settings_error_sync_merge": {
     "message": "Sync didn't finish. What's on this device and in the cloud is still there. Try again."
   },
   "settings_error_subscription_status": {
-    "message": "Couldn’t load subscription status"
+    "message": "Couldn’t load subscription status. Try again."
   },
   "settings_subscription_tier_free": {
     "message": "Free"
@@ -2196,13 +2196,13 @@
     "message": "Cloud sync requires Pro."
   },
   "settings_ai_quota_loading": {
-    "message": "Loading clue-help quota…"
+    "message": "Loading clue-help allowance…"
   },
   "settings_ai_quota_sign_in": {
     "message": "Sign in to use cloud clue help and see monthly/daily limits here."
   },
   "settings_ai_quota_failed": {
-    "message": "Could not load clue-help quota."
+    "message": "Couldn’t load clue-help allowance. Try again."
   },
   "settings_ai_quota_summary": {
     "message": "Cloud clue help · $TIER$: $USED$ / $LIMIT$ this month, $DAILY_USED$ / $DAILY_LIMIT$ today. When the limit is reached, understanding falls back to rules; find still works.",
@@ -2225,16 +2225,16 @@
     }
   },
   "settings_error_load_commands": {
-    "message": "Could not load shortcuts"
+    "message": "Couldn’t load shortcuts. Try again."
   },
   "settings_error_open_shortcuts": {
-    "message": "Could not open the shortcuts page"
+    "message": "Couldn’t open the shortcuts page. Try again."
   },
   "settings_error_load": {
     "message": "Couldn't load settings. Tap Retry. If it keeps failing, reload the extension on chrome://extensions."
   },
   "settings_error_update": {
-    "message": "Could not update settings"
+    "message": "Couldn’t update settings. Try again."
   },
   "vault_title": {
     "message": "Vault"
@@ -2303,7 +2303,7 @@
     "message": "Retry"
   },
   "vault_load_failed": {
-    "message": "Could not load the vault"
+    "message": "Couldn’t load your vault. Try again."
   },
   "vault_invalid_response": {
     "message": "Something went wrong loading this. Try again."
@@ -2416,7 +2416,7 @@
     "message": "Delete this excerpt? You will not be able to find it afterward."
   },
   "vault_delete_failed": {
-    "message": "Could not delete"
+    "message": "Couldn’t delete. Try again."
   },
   "vault_delete_excerpt_aria": {
     "message": "Delete excerpt"
@@ -2519,7 +2519,7 @@
     "message": "Note"
   },
   "vault_note_save_failed": {
-    "message": "Could not save note"
+    "message": "Couldn’t save your note. Try again."
   },
   "detail_export_format_markdown": {
     "message": "Markdown"
@@ -2553,7 +2553,7 @@
     "message": "One of the selected items is missing or was removed"
   },
   "error_detail_export_operation_failed": {
-    "message": "Could not copy or download details"
+    "message": "Couldn’t copy or download. Try again."
   },
   "error_page_preview_not_found": {
     "message": "No saved preview for this page yet"
@@ -2598,16 +2598,16 @@
     "message": "Excerpt image storage"
   },
   "settings_media_usage_detail": {
-    "message": "$1 MB used · $2 images · soft warning at $3 MB"
+    "message": "$1 MB used · $2 images · reminder at $3 MB"
   },
   "settings_media_usage_unavailable": {
     "message": "Couldn't read usage right now. Try again later."
   },
   "settings_media_usage_meter_aria": {
-    "message": "On-device excerpt image storage versus the 500 MB soft warning line"
+    "message": "On-device excerpt image storage versus the 500 MB reminder"
   },
   "settings_media_soft_quota_warn": {
-    "message": "You’re past the 500 MB soft warning line. New images can still be saved; free space by deleting excerpts you no longer need."
+    "message": "You’re past the 500 MB reminder. New images can still be saved; free space by deleting excerpts you no longer need."
   },
   "settings_media_clear_previews": {
     "message": "Clear page preview cache"
@@ -2623,7 +2623,7 @@
     "message": "Cleared $1 page previews"
   },
   "settings_media_clear_previews_failed": {
-    "message": "Couldn’t clear page previews"
+    "message": "Couldn’t clear page previews. Try again."
   },
   "settings_privacy_export_media_note": {
     "message": "Backup JSON does not include image binaries—repair images in Vault after restore.",
@@ -2666,7 +2666,7 @@
     "message": "Back to vault"
   },
   "detail_error_title": {
-    "message": "Could not load"
+    "message": "Couldn’t load this page. Try again."
   },
   "detail_retry": {
     "message": "Retry"
@@ -2717,10 +2717,10 @@
     "message": "Delete this excerpt? You will not be able to find it afterward."
   },
   "detail_delete_failed": {
-    "message": "Could not delete"
+    "message": "Couldn’t delete. Try again."
   },
   "detail_load_failed": {
-    "message": "Could not load"
+    "message": "Couldn’t load this item. Try again."
   },
   "detail_invalid_response": {
     "message": "Something went wrong loading this. Try again."
@@ -2762,7 +2762,7 @@
     "message": "Edit note"
   },
   "detail_note_save_failed": {
-    "message": "Could not save note"
+    "message": "Couldn’t save your note. Try again."
   },
   "detail_excerpt_view_mode_aria": {
     "message": "Excerpt display"
@@ -2777,7 +2777,7 @@
     "message": "Copy original"
   },
   "detail_copy_original_failed": {
-    "message": "Could not copy"
+    "message": "Couldn’t copy. Try again."
   },
   "detail_copy_original_done": {
     "message": "Copied"
@@ -2786,7 +2786,7 @@
     "message": "Image not saved yet"
   },
   "detail_excerpt_image_load_failed": {
-    "message": "Couldn't load image"
+    "message": "Couldn’t load this image. Try again."
   },
   "detail_excerpt_view_original_image": {
     "message": "View original image"
@@ -2870,10 +2870,10 @@
     "message": "“Follow Chrome bookmarks” is off. Turn it on in Settings → Capture."
   },
   "error_import_status_read_failed": {
-    "message": "Could not read bookmark follow status"
+    "message": "Couldn’t read bookmark follow status. Try again."
   },
   "error_cold_start_status_read_failed": {
-    "message": "Could not read first-time setup status"
+    "message": "Couldn’t read first-time setup status. Try again."
   },
   "error_gs_clue_samples_failed": {
     "message": "Couldn’t prepare a sample clue. Try typing one yourself."
@@ -3437,7 +3437,7 @@
     "message": "These match the kind you pointed at."
   },
   "framing_rules_quota_degraded": {
-    "message": "Using on-device rules for now — situational fit ranking isn't available until tomorrow."
+    "message": "Using on-device understanding for now — situational fit ranking isn’t available until tomorrow."
   },
   "framing_p2_hybrid": {
     "message": "Wording and related meaning shaped this list."
@@ -3678,7 +3678,7 @@
     "message": "Follow Chrome bookmarks"
   },
   "sidepanel_recall_deeper_reading_quota_monthly": {
-    "message": "This month's clue-help allowance is used up ($USED$/$LIMIT$). Using on-device rules instead. It resets next month.",
+    "message": "This month’s clue-help allowance is used up ($USED$/$LIMIT$). Using on-device understanding instead. It resets next month.",
     "placeholders": {
       "USED": {
         "content": "$1"
@@ -3689,10 +3689,10 @@
     }
   },
   "sidepanel_recall_deeper_reading_quota_monthly_no_numbers": {
-    "message": "This month's clue-help allowance is used up. Using on-device rules instead. It resets next month."
+    "message": "This month’s clue-help allowance is used up. Using on-device understanding instead. It resets next month."
   },
   "sidepanel_recall_deeper_reading_quota_daily": {
-    "message": "Today's clue-help allowance is used up ($DAILY_USED$/$DAILY_LIMIT$). Using on-device rules instead. It resets tomorrow.",
+    "message": "Today’s clue-help allowance is used up ($DAILY_USED$/$DAILY_LIMIT$). Using on-device understanding instead. It resets tomorrow.",
     "placeholders": {
       "DAILY_USED": {
         "content": "$1"
@@ -3703,25 +3703,25 @@
     }
   },
   "sidepanel_recall_deeper_reading_quota_daily_no_numbers": {
-    "message": "Today's clue-help allowance is used up. Using on-device rules instead. It resets tomorrow."
+    "message": "Today’s clue-help allowance is used up. Using on-device understanding instead. It resets tomorrow."
   },
   "sidepanel_recall_deeper_reading_timeout": {
-    "message": "Cloud understanding timed out (no response in 12s). Using on-device rules instead."
+    "message": "Cloud understanding timed out. Using on-device understanding instead. Try again in a moment."
   },
   "sidepanel_recall_deeper_reading_network": {
-    "message": "Can't reach the cloud understanding service. Using on-device rules instead. Check your connection and try again."
+    "message": "Can’t reach cloud understanding. Using on-device understanding instead. Check your connection and try again."
   },
   "sidepanel_recall_deeper_reading_auth": {
-    "message": "Your sign-in has expired, so cloud understanding isn't available. Using on-device rules instead. Please sign in again."
+    "message": "Your sign-in has expired, so cloud understanding isn’t available. Using on-device understanding instead. Please sign in again."
   },
   "sidepanel_recall_deeper_reading_provider_error": {
-    "message": "The cloud understanding service hit a temporary error. Using on-device rules instead. Try again later."
+    "message": "Cloud understanding hit a temporary problem. Using on-device understanding instead. Try again later."
   },
   "sidepanel_recall_deeper_reading_not_configured": {
-    "message": "The cloud understanding service isn't configured. Using on-device rules instead."
+    "message": "Cloud understanding isn’t available on this build. Using on-device understanding instead."
   },
   "sidepanel_recall_deeper_reading_empty_response": {
-    "message": "Cloud understanding returned an empty result. Using on-device rules instead."
+    "message": "Cloud understanding returned nothing useful. Using on-device understanding instead. Try again in a moment."
   },
   "popup_miss_bookmarks_not_imported_prefix": {
     "message": "Also: following Chrome bookmarks is off, so bookmark content isn't findable right now. Please "
@@ -3745,19 +3745,19 @@
     "message": "You're offline, so sync can't run. Reconnect and try again."
   },
   "settings_ai_quota_failed_offline": {
-    "message": "You're offline, so clue-help quota can't load. Reconnect and try again."
+    "message": "You’re offline, so clue-help allowance can’t load. Reconnect and try again."
   },
   "settings_ai_quota_failed_server": {
-    "message": "Couldn't load clue-help quota from the server. Try again later."
+    "message": "Couldn’t load clue-help allowance from the cloud. Try again later."
   },
   "popup_miss_degraded_ai_off_prefix": {
-    "message": "Also: AI assistance is off, so this uses rules-only understanding with no semantic matching. Please "
+    "message": "Also: AI assistance is off, so this uses on-device understanding only. Please "
   },
   "popup_miss_degraded_ai_off_link": {
     "message": "open Settings to turn on AI assistance"
   },
   "popup_miss_degraded_not_signed_in_prefix": {
-    "message": "Also: you're not signed in, so this uses rules-only understanding with no semantic matching. Please "
+    "message": "Also: you’re not signed in, so this uses on-device understanding only. Please "
   },
   "popup_miss_degraded_not_signed_in_link": {
     "message": "open Settings to sign in"
@@ -3846,7 +3846,7 @@
     "message": "Loading your review…"
   },
   "review_load_failed": {
-    "message": "Could not load the daily review"
+    "message": "Couldn’t load daily review. Try again."
   },
   "review_retry": {
     "message": "Retry"
@@ -4146,13 +4146,13 @@
     "message": "Not this one? Say “try another”."
   },
   "error_behavior_import_status_read_failed": {
-    "message": "Couldn’t read browsing habits status"
+    "message": "Couldn’t read browsing habits status. Try again."
   },
   "error_behavior_import_start_failed": {
-    "message": "Couldn’t start reading browsing history"
+    "message": "Couldn’t start reading browsing history. Try again."
   },
   "error_behavior_clear_failed": {
-    "message": "Couldn’t clear browsing activity data"
+    "message": "Couldn’t clear browsing activity data. Try again."
   },
   "portrait_intro": {
     "message": "Here’s what I’ve picked up about you so far."
@@ -4572,7 +4572,7 @@
     "message": "Unknown — open Privacy & learning"
   },
   "settings_personalization_load_error": {
-    "message": "Couldn’t load this section."
+    "message": "Couldn’t load this section. Try again."
   },
   "settings_personalization_block_notes": {
     "message": "My preferences"
@@ -4715,7 +4715,7 @@
     "message": "Export ready."
   },
   "settings_personalization_err_failed": {
-    "message": "Something went wrong."
+    "message": "Something went wrong. Try again."
   },
   "settings_personalization_err_preference_text_too_long": {
     "message": "That note is too long (max 20000 characters). Nothing was truncated."
@@ -4724,7 +4724,7 @@
     "message": "You already have a preference note. Edit the existing one instead of adding another."
   },
   "settings_personalization_err_preference_failed": {
-    "message": "Something went wrong."
+    "message": "Something went wrong. Try again."
   },
   "settings_personalization_import_open": {
     "message": "Import from AI"
@@ -4742,7 +4742,7 @@
     "message": "Saved"
   },
   "settings_personalization_save_status_error": {
-    "message": "Couldn’t save."
+    "message": "Couldn’t save. Try again."
   },
   "settings_personalization_save_status_dirty": {
     "message": "Unsaved changes"
@@ -4802,16 +4802,16 @@
     "message": "Preference note updated."
   },
   "settings_personalization_err_optimize_provider": {
-    "message": "Couldn’t reach Yiveno AI. Your note wasn’t changed, and this try shouldn’t count."
+    "message": "Couldn’t reach Yiveno AI. Your note wasn’t changed, and this try shouldn’t count. Check your connection and try again."
   },
   "settings_personalization_err_optimize_schema": {
-    "message": "Yiveno AI returned something we couldn’t use. Your note wasn’t changed."
+    "message": "Yiveno AI returned something we couldn’t use. Your note wasn’t changed. Try again."
   },
   "settings_personalization_err_optimize_quota": {
-    "message": "AI quota is used up for now. Your note wasn’t changed."
+    "message": "AI allowance is used up for now. Your note wasn’t changed. Try again later."
   },
   "settings_personalization_err_optimize_failed": {
-    "message": "Couldn’t optimize that note. Nothing was changed."
+    "message": "Couldn’t polish that note. Nothing was changed. Try again."
   },
   "settings_personalization_clear_all_btn": {
     "message": "Clear"
@@ -5007,13 +5007,13 @@
     "message": "Exporting…"
   },
   "settings_sign_out_sync_failed": {
-    "message": "Sync didn’t finish. Your data on this device was not cleared."
+    "message": "Sync didn’t finish, so nothing on this device was cleared. Try syncing again."
   },
   "settings_sign_out_recheck_failed": {
-    "message": "Couldn’t recheck local status after sync. Your data on this device was not cleared."
+    "message": "Couldn’t recheck this device after sync, so nothing was cleared. Try again."
   },
   "settings_sign_out_export_failed": {
-    "message": "Export didn’t finish. Your data on this device was not cleared."
+    "message": "Export didn’t finish, so nothing on this device was cleared. Try exporting again."
   },
   "settings_sign_out_export_cancelled": {
     "message": "Export was cancelled. Your data on this device was not cleared."
@@ -5168,7 +5168,7 @@
     "message": "Show less"
   },
   "detail_note_load_failed": {
-    "message": "Could not load notes"
+    "message": "Couldn’t load your notes. Try again in a moment."
   },
   "detail_note_empty_body": {
     "message": "Write something first"

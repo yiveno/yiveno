@@ -57,6 +57,9 @@ describe('product-surface-label-policy', () => {
     expect(findProductSurfaceL1Hit('需要登录态才能抓取', 'zh_CN')).toBe('登录态')
     expect(findProductSurfaceL1Hit('已是最新', 'zh_CN')).toBeNull()
     expect(findProductSurfaceL1Hit('保存时理解剩余次数', 'zh_CN')).toBeNull()
+    // 「匹配额度」跨词粘连不得误报「配额」
+    expect(findProductSurfaceL1Hit('更高的每日云端智能匹配额度', 'zh_CN')).toBeNull()
+    expect(findProductSurfaceL1Hit('AI 配额暂时用完了', 'zh_CN')).toBe('配额')
   })
 
   it('豁免 key 放行可豁免 L1，Search 永不豁免', () => {

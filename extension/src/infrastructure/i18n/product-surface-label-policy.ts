@@ -150,39 +150,6 @@ export const PRODUCT_SURFACE_EXEMPT_KEYS: Readonly<Record<string, string>> = {
   explain_reason_field_contains: '占位符名 $token$ · 批 D 收口',
   explain_reason_dated_note_contains: '占位符名 $token$ · 批 D 收口',
 
-  // —— 批 B 待改（配额 / enrichment / weak match / 降权 / 规则理解 等）——
-  cold_start_post_release_banner: '批 B 待改 · 充实',
-  cold_start_post_release_banner_progress: '批 B 待改 · 充实',
-  cold_start_post_release_banner_paused: '批 B 待改 · enrichment / 充实',
-  cold_start_post_release_progress_aria: '批 B 待改 · enrichment / 充实',
-  popup_reply_ranked_weak_partial: '批 B 待改 · weak matches / 弱候选',
-  popup_reply_ranked_weak_all: '批 B 待改 · weak matches / 弱候选',
-  settings_link_sweep_toggle_hint: '批 B 待改 · down-ranked / 降权',
-  settings_ai_bullet_clue: '批 B 待改 · quota / 配额 / servers',
-  settings_ai_quota_loading: '批 B 待改 · quota / 配额',
-  settings_ai_quota_failed: '批 B 待改 · quota / 配额',
-  settings_ai_quota_failed_offline: '批 B 待改 · quota / 配额',
-  settings_ai_quota_failed_server: '批 B 待改 · quota / 配额 / server',
-  settings_personalization_err_optimize_quota: '批 B 待改 · quota / 配额',
-  settings_personalization_optimize_quota_hint: '批 B 待改 · 配额',
-  settings_personalization_err_optimize_provider: '批 B 待改 · 配额',
-  framing_rules_quota_degraded: '批 B 待改 · 规则理解',
-  sidepanel_recall_deeper_reading_quota_monthly: '批 B 待改 · 规则理解',
-  sidepanel_recall_deeper_reading_quota_monthly_no_numbers: '批 B 待改 · 规则理解',
-  sidepanel_recall_deeper_reading_quota_daily: '批 B 待改 · 规则理解',
-  sidepanel_recall_deeper_reading_quota_daily_no_numbers: '批 B 待改 · 规则理解',
-  sidepanel_recall_deeper_reading_timeout: '批 B 待改 · 规则理解',
-  sidepanel_recall_deeper_reading_network: '批 B 待改 · 规则理解',
-  sidepanel_recall_deeper_reading_auth: '批 B 待改 · 规则理解',
-  sidepanel_recall_deeper_reading_provider_error: '批 B 待改 · 规则理解',
-  sidepanel_recall_deeper_reading_not_configured: '批 B 待改 · 规则理解',
-  sidepanel_recall_deeper_reading_empty_response: '批 B 待改 · 规则理解',
-  popup_miss_degraded_ai_off_prefix: '批 B 待改 · 语义匹配 / 规则理解',
-  popup_miss_degraded_not_signed_in_prefix: '批 B 待改 · 语义匹配 / 规则理解',
-  settings_media_usage_detail: '批 B 待改 · 软警告线',
-  settings_media_usage_meter_aria: '批 B 待改 · 软警告线',
-  settings_media_soft_quota_warn: '批 B 待改 · 软警告线',
-
   // —— 批 C 待改（命题 / 归因 / 墓碑 / Memory 叙事）——
   settings_dual_thread_learning_no_attributions: '批 C 待改 · attributions / 归因',
   review_featured_latest_today: '批 C 待改 · proposition / 命题',
@@ -227,11 +194,6 @@ export const PRODUCT_SURFACE_WEBSITE_EXEMPTIONS: readonly ProductSurfaceWebsiteE
   },
   {
     file: 'website/src/i18n/zh.ts',
-    line: 165,
-    reason: '批 B 待改 · 配额（Pricing 文案）'
-  },
-  {
-    file: 'website/src/i18n/zh.ts',
     line: 317,
     reason: '批 D 待改 · 邻域（FAQ 双源）'
   },
@@ -259,8 +221,21 @@ function firstMatch(text: string, patterns: RegExp[]): string | null {
   return null
 }
 
+/**
+ * 中文子串命中；「配额」排除「匹配额度」跨词粘连假阳性（匹+配+额+度）。
+ */
 function firstSubstring(text: string, needles: readonly string[]): string | null {
   for (const needle of needles) {
+    if (needle === '配额') {
+      let from = 0
+      while (from < text.length) {
+        const idx = text.indexOf('配额', from)
+        if (idx < 0) break
+        if (idx === 0 || text[idx - 1] !== '匹') return '配额'
+        from = idx + 2
+      }
+      continue
+    }
     if (text.includes(needle)) return needle
   }
   return null

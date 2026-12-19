@@ -200,7 +200,7 @@
     "message": "正在打开…"
   },
   "selection_toolbar_failed": {
-    "message": "保存失败"
+    "message": "没能保存。再试一次。"
   },
   "selection_toolbar_selection_gone": {
     "message": "选区已消失"
@@ -318,10 +318,10 @@
     "message": "模糊找东西改进（尽力而为）"
   },
   "cold_start_post_release_banner": {
-    "message": "现在就能找东西了——但还没到最佳状态。我们仍在后台充实你的金库。再等几分钟就好。"
+    "message": "现在就能找东西了——但还没到最佳状态。Yiveno 仍在后台整理你的金库。再等几分钟就好。"
   },
   "cold_start_post_release_banner_progress": {
-    "message": "现在就能找东西了——但还没到最佳状态。正在充实金库… $DONE$ / $TOTAL$。",
+    "message": "现在就能找东西了——但还没到最佳状态。正在整理金库… $DONE$ / $TOTAL$。",
     "placeholders": {
       "done": {
         "content": "$1",
@@ -334,7 +334,7 @@
     }
   },
   "cold_start_post_release_banner_paused": {
-    "message": "现在就能找东西了。金库充实已暂停在 $DONE$ / $TOTAL$（今日 AI 限额）。稍后会继续。",
+    "message": "现在就能找东西了。金库整理已暂停在 $DONE$ / $TOTAL$（今日 AI 上限）。稍后会继续。",
     "placeholders": {
       "done": {
         "content": "$1",
@@ -347,7 +347,7 @@
     }
   },
   "cold_start_post_release_progress_aria": {
-    "message": "金库充实进度"
+    "message": "金库整理进度"
   },
   "cold_start_post_release_dismiss": {
     "message": "关闭"
@@ -449,7 +449,7 @@
     "message": "库还在后台准备，找东西已可用。"
   },
   "cold_start_gate_read_failed": {
-    "message": "没能读到启动状态。"
+    "message": "没能读到启动状态。再试一次。"
   },
   "cold_start_gate_retry": {
     "message": "重试"
@@ -908,7 +908,7 @@
     }
   },
   "popup_reply_ranked_weak_partial": {
-    "message": "共 $total$ 条弱候选 · 显示 $from$–$to$：",
+    "message": "共 $total$ 条可能相关 · 显示 $from$–$to$：",
     "placeholders": {
       "total": {
         "content": "$1",
@@ -925,7 +925,7 @@
     }
   },
   "popup_reply_ranked_weak_all": {
-    "message": "共 $total$ 条弱候选：",
+    "message": "共 $total$ 条可能相关：",
     "placeholders": {
       "total": {
         "content": "$1",
@@ -1281,7 +1281,7 @@
     "message": "该设备需要重新登录。设备上的本机库仍留在当地。"
   },
   "settings_account_devices_load_failed": {
-    "message": "设备列表加载失败"
+    "message": "没能加载设备列表。再试一次。"
   },
   "settings_account_devices_offline": {
     "message": "连不上服务器，请检查网络后重试。"
@@ -1308,7 +1308,7 @@
     "message": "正在打开套餐…"
   },
   "settings_usage_manage_plan_failed": {
-    "message": "打不开套餐管理"
+    "message": "打不开套餐管理。再试一次。"
   },
   "settings_usage_manage_plan_not_pro": {
     "message": "管理套餐需要有效的 Pro"
@@ -1509,19 +1509,19 @@
     "message": "清除与删除"
   },
   "error_local_import_invalid_format": {
-    "message": "这个文件不像可读的 Yiveno 备份"
+    "message": "这个文件不像可读的 Yiveno 备份。请换一个文件。"
   },
   "error_local_import_unsupported_version": {
     "message": "这份备份来自更新版 Yiveno——请升级扩展后再试"
   },
   "error_local_import_empty": {
-    "message": "这份备份里没有可恢复的内容"
+    "message": "这份备份里没有可恢复的内容。请换一个文件。"
   },
   "error_local_import_in_progress": {
     "message": "已有恢复在进行——请等它完成"
   },
   "error_local_import_failed": {
-    "message": "无法恢复该备份"
+    "message": "没能恢复这份备份。再试一次。"
   },
   "settings_data_clear_disabled_vault_empty": {
     "message": "金库是空的，没有可清的内容。"
@@ -1579,7 +1579,7 @@
     "message": "上次贡献：从未"
   },
   "settings_dual_thread_last_contrib_failed": {
-    "message": "上次分享没成功。"
+    "message": "上次分享没成功。稍后再试。"
   },
   "settings_dual_thread_delete_contributed": {
     "message": "删除已贡献的汇总"
@@ -1594,10 +1594,10 @@
     "message": "登录后才能删除已贡献的汇总。"
   },
   "settings_dual_thread_delete_failed": {
-    "message": "删除已贡献的汇总失败。"
+    "message": "没能删除已贡献的汇总。再试一次。"
   },
   "settings_dual_thread_status_failed": {
-    "message": "无法加载学习记录。"
+    "message": "没能加载学习记录。再试一次。"
   },
   "settings_dual_thread_learning_heading": {
     "message": "学习记录"
@@ -1662,10 +1662,10 @@
     "message": "已清除本机找东西学习记录"
   },
   "settings_error_local_clear": {
-    "message": "清空本机记忆失败"
+    "message": "没能清空本机已存内容。再试一次。"
   },
   "settings_error_local_recall_adaptation_clear": {
-    "message": "清除本机找东西学习记录失败"
+    "message": "没能清除本机找东西学习记录。再试一次。"
   },
   "settings_privacy_banner_title": {
     "message": "我们重视你的隐私"
@@ -1789,16 +1789,16 @@
     "message": "开启云同步前请先确认隐私说明"
   },
   "settings_error_privacy_ack": {
-    "message": "无法保存隐私说明确认"
+    "message": "没能保存隐私说明确认。再试一次。"
   },
   "settings_error_cloud_delete": {
-    "message": "无法删除云端记忆"
+    "message": "没能删除云端副本。再试一次。"
   },
   "settings_error_account_delete": {
-    "message": "无法删除账号"
+    "message": "没能删除账号。再试一次。"
   },
   "settings_error_local_export": {
-    "message": "无法导出本机记忆"
+    "message": "没能导出本机已存内容。再试一次。"
   },
   "settings_ai_details_summary": {
     "message": "AI 如何使用"
@@ -1830,14 +1830,14 @@
     "message": "每周检查已存链接"
   },
   "settings_link_sweep_toggle_hint": {
-    "message": "失效链接只降权、不删除。",
+    "message": "失效链接只会排得靠后、不删除。",
     "description": "UI string"
   },
   "settings_ai_model_note": {
     "message": "请求如何路由："
   },
   "settings_ai_bullet_clue": {
-    "message": "线索理解：已登录时经我们的服务器；若配额用尽或失败，会回退到规则。"
+    "message": "线索理解：已登录时经我们的云端；若额度用尽或失败，会改用本机理解。"
   },
   "settings_ai_bullet_enrichment": {
     "message": "保存时：偶尔有后台建议；写入前会校验，且绝不会覆盖你的附注。"
@@ -2066,10 +2066,10 @@
     "message": "返回选择"
   },
   "settings_error_login_migration": {
-    "message": "无法完成该金库选择"
+    "message": "没能完成该金库选择。再试一次。"
   },
   "settings_error_login_migration_status": {
-    "message": "无法检查可导入的本机保存"
+    "message": "没能检查可导入的本机保存。再试一次。"
   },
   "settings_sync_toggle": {
     "message": "将记忆同步到云端"
@@ -2120,10 +2120,10 @@
     "message": "同步没完成。再试一次。"
   },
   "settings_error_sync_pull_limit_exceeded": {
-    "message": "云端库超过同步安全上限。已停手，不会悄悄截断你的数据。"
+    "message": "内容太多，一次没同步完。没有截断任何内容——再点一次立即同步继续。"
   },
   "settings_error_sync_pull_count_mismatch": {
-    "message": "云同步这一页没拿全。已停手，避免静默丢条。"
+    "message": "同步没完成——有些内容没传完整。再点一次立即同步继续。"
   },
   "settings_sync_local_count": {
     "message": "本机：$COUNT$",
@@ -2148,16 +2148,16 @@
     "message": "此构建未配置登录"
   },
   "settings_error_auth_sign_in": {
-    "message": "无法登录"
+    "message": "没能登录。再试一次。"
   },
   "settings_error_auth_sign_out": {
-    "message": "无法退出登录"
+    "message": "没能退出。再试一次。"
   },
   "settings_error_auth_state": {
-    "message": "无法加载账号状态"
+    "message": "没能加载账号状态。再试一次。"
   },
   "settings_error_auth_profile_refresh": {
-    "message": "无法刷新头像"
+    "message": "没能刷新头像。再试一次。"
   },
   "settings_error_sync_not_authenticated": {
     "message": "同步需要登录"
@@ -2166,25 +2166,25 @@
     "message": "云同步需要有效的 Pro 订阅"
   },
   "settings_error_sync_status": {
-    "message": "无法加载同步状态"
+    "message": "没能加载同步状态。再试一次。"
   },
   "settings_error_sync_prefs": {
-    "message": "无法更新同步设置"
+    "message": "没能更新同步设置。再试一次。"
   },
   "settings_error_sync_replace_local": {
-    "message": "无法用本机覆盖云端"
+    "message": "没能把本机内容同步到云端。再试一次。"
   },
   "settings_error_sync_replace_local_empty": {
-    "message": "本机没有记忆；不能用空库覆盖云端"
+    "message": "本机还没有已存内容，不能覆盖云端。请先存点东西，或取消。"
   },
   "settings_error_sync_replace_remote": {
-    "message": "无法用云端覆盖本机"
+    "message": "没能把云端内容同步到本机。再试一次。"
   },
   "settings_error_sync_merge": {
     "message": "同步没完成。本机和云端的内容都还在。再试一次。"
   },
   "settings_error_subscription_status": {
-    "message": "无法加载订阅状态"
+    "message": "没能加载订阅状态。再试一次。"
   },
   "settings_subscription_tier_free": {
     "message": "Free"
@@ -2196,13 +2196,13 @@
     "message": "云同步需要 Pro。"
   },
   "settings_ai_quota_loading": {
-    "message": "正在加载线索帮助配额…"
+    "message": "正在加载线索帮助额度…"
   },
   "settings_ai_quota_sign_in": {
     "message": "登录后可使用云端线索帮助，并在此查看月/日限额。"
   },
   "settings_ai_quota_failed": {
-    "message": "无法加载线索帮助配额。"
+    "message": "没能加载线索帮助额度。再试一次。"
   },
   "settings_ai_quota_summary": {
     "message": "云端线索帮助 · $TIER$：$USED$ / $LIMIT$ 本月，$DAILY_USED$ / $DAILY_LIMIT$ 今日。达到限额后，理解回退到规则；找东西仍可用。",
@@ -2225,16 +2225,16 @@
     }
   },
   "settings_error_load_commands": {
-    "message": "无法加载快捷键"
+    "message": "没能加载快捷键。再试一次。"
   },
   "settings_error_open_shortcuts": {
-    "message": "无法打开快捷键页"
+    "message": "没能打开快捷键页。再试一次。"
   },
   "settings_error_load": {
     "message": "没法加载设置。先点重试；还不行就到 chrome://extensions 重新加载扩展。"
   },
   "settings_error_update": {
-    "message": "无法更新设置"
+    "message": "没能更新设置。再试一次。"
   },
   "vault_title": {
     "message": "金库"
@@ -2303,7 +2303,7 @@
     "message": "重试"
   },
   "vault_load_failed": {
-    "message": "无法加载金库"
+    "message": "没能打开金库。再试一次。"
   },
   "vault_invalid_response": {
     "message": "加载出错了。请再试一次。"
@@ -2416,7 +2416,7 @@
     "message": "删除这条摘录？之后将无法再找到它。"
   },
   "vault_delete_failed": {
-    "message": "无法删除"
+    "message": "没能删除。再试一次。"
   },
   "vault_delete_excerpt_aria": {
     "message": "删除摘录"
@@ -2519,7 +2519,7 @@
     "message": "附注"
   },
   "vault_note_save_failed": {
-    "message": "无法保存附注"
+    "message": "没能保存附注。再试一次。"
   },
   "detail_export_format_markdown": {
     "message": "Markdown"
@@ -2553,7 +2553,7 @@
     "message": "所选条目中有一项缺失或已删除"
   },
   "error_detail_export_operation_failed": {
-    "message": "无法复制或下载详情"
+    "message": "没能复制或下载。再试一次。"
   },
   "error_page_preview_not_found": {
     "message": "还没有这页的预览图"
@@ -2598,16 +2598,16 @@
     "message": "摘录图片占用"
   },
   "settings_media_usage_detail": {
-    "message": "已用 $1 MB · $2 张图 · 软警告线 $3 MB"
+    "message": "已用 $1 MB · $2 张图 · $3 MB 时提醒"
   },
   "settings_media_usage_unavailable": {
     "message": "暂时读不到用量，稍后再试。"
   },
   "settings_media_usage_meter_aria": {
-    "message": "本机摘录图片相对 500 MB 软警告线的用量"
+    "message": "本机摘录图片相对 500 MB 提醒线的用量"
   },
   "settings_media_soft_quota_warn": {
-    "message": "已超过 500 MB 软警告线。仍可继续保存图片；要腾地方请逐条删掉不再需要的摘录。"
+    "message": "已超过 500 MB 提醒。仍可继续保存图片；要腾地方请逐条删掉不再需要的摘录。"
   },
   "settings_media_clear_previews": {
     "message": "清理页面预览缓存"
@@ -2623,7 +2623,7 @@
     "message": "已清理 $1 条页面预览"
   },
   "settings_media_clear_previews_failed": {
-    "message": "清理页面预览失败"
+    "message": "没能清理页面预览。再试一次。"
   },
   "settings_privacy_export_media_note": {
     "message": "备份 JSON 不含图片二进制；恢复后请在金库修复图片。",
@@ -2666,7 +2666,7 @@
     "message": "返回金库"
   },
   "detail_error_title": {
-    "message": "无法加载"
+    "message": "没能打开这一页。再试一次。"
   },
   "detail_retry": {
     "message": "重试"
@@ -2717,10 +2717,10 @@
     "message": "删除这条摘录？之后将无法再找到它。"
   },
   "detail_delete_failed": {
-    "message": "无法删除"
+    "message": "没能删除。再试一次。"
   },
   "detail_load_failed": {
-    "message": "无法加载"
+    "message": "没能加载。再试一次。"
   },
   "detail_invalid_response": {
     "message": "加载出错了。请再试一次。"
@@ -2762,7 +2762,7 @@
     "message": "编辑附注"
   },
   "detail_note_save_failed": {
-    "message": "无法保存附注"
+    "message": "没能保存附注。再试一次。"
   },
   "detail_excerpt_view_mode_aria": {
     "message": "摘录显示方式"
@@ -2777,7 +2777,7 @@
     "message": "复制原文"
   },
   "detail_copy_original_failed": {
-    "message": "无法复制"
+    "message": "没能复制。再试一次。"
   },
   "detail_copy_original_done": {
     "message": "已复制"
@@ -2786,7 +2786,7 @@
     "message": "图片尚未入库"
   },
   "detail_excerpt_image_load_failed": {
-    "message": "图片加载失败"
+    "message": "没能加载这张图。再试一次。"
   },
   "detail_excerpt_view_original_image": {
     "message": "查看原图"
@@ -2870,10 +2870,10 @@
     "message": "「跟随 Chrome 书签」已关闭。请在设置 → 保存 中开启。"
   },
   "error_import_status_read_failed": {
-    "message": "无法读取书签跟随状态"
+    "message": "没能读取书签跟随状态。再试一次。"
   },
   "error_cold_start_status_read_failed": {
-    "message": "无法读取首次设置状态"
+    "message": "没能读取首次设置状态。再试一次。"
   },
   "error_gs_clue_samples_failed": {
     "message": "无法准备示例线索。请自己输入一条试试。"
@@ -3437,7 +3437,7 @@
     "message": "这些符合你指出的类型。"
   },
   "framing_rules_quota_degraded": {
-    "message": "当前用本机规则理解；契合排序暂不可用，明天恢复。"
+    "message": "当前用本机理解；契合排序暂不可用，明天恢复。"
   },
   "framing_p2_hybrid": {
     "message": "措辞与相关含义共同形成了这份列表。"
@@ -3678,7 +3678,7 @@
     "message": "跟随 Chrome 书签"
   },
   "sidepanel_recall_deeper_reading_quota_monthly": {
-    "message": "本月线索帮助次数已用完（$USED$/$LIMIT$），已改用本机规则理解。下月恢复。",
+    "message": "本月线索帮助次数已用完（$USED$/$LIMIT$），已改用本机理解。下月恢复。",
     "placeholders": {
       "USED": {
         "content": "$1"
@@ -3689,10 +3689,10 @@
     }
   },
   "sidepanel_recall_deeper_reading_quota_monthly_no_numbers": {
-    "message": "本月线索帮助次数已用完，已改用本机规则理解。下月恢复。"
+    "message": "本月线索帮助次数已用完，已改用本机理解。下月恢复。"
   },
   "sidepanel_recall_deeper_reading_quota_daily": {
-    "message": "今日线索帮助次数已用完（$DAILY_USED$/$DAILY_LIMIT$），已改用本机规则理解。明天恢复。",
+    "message": "今日线索帮助次数已用完（$DAILY_USED$/$DAILY_LIMIT$），已改用本机理解。明天恢复。",
     "placeholders": {
       "DAILY_USED": {
         "content": "$1"
@@ -3703,25 +3703,25 @@
     }
   },
   "sidepanel_recall_deeper_reading_quota_daily_no_numbers": {
-    "message": "今日线索帮助次数已用完，已改用本机规则理解。明天恢复。"
+    "message": "今日线索帮助次数已用完，已改用本机理解。明天恢复。"
   },
   "sidepanel_recall_deeper_reading_timeout": {
-    "message": "云端理解超时（12 秒无响应），已改用本机规则理解。"
+    "message": "云端理解超时，已改用本机理解。稍后再试一次。"
   },
   "sidepanel_recall_deeper_reading_network": {
-    "message": "连不上云端理解服务，已改用本机规则理解。请检查网络后重试。"
+    "message": "连不上云端理解，已改用本机理解。请检查网络后重试。"
   },
   "sidepanel_recall_deeper_reading_auth": {
-    "message": "登录已过期，云端理解不可用，已改用本机规则理解。请重新登录。"
+    "message": "登录已过期，云端理解不可用，已改用本机理解。请重新登录。"
   },
   "sidepanel_recall_deeper_reading_provider_error": {
-    "message": "云端理解服务暂时出错，已改用本机规则理解。稍后再试。"
+    "message": "云端理解暂时出错，已改用本机理解。稍后再试。"
   },
   "sidepanel_recall_deeper_reading_not_configured": {
-    "message": "云端理解服务未配置，已改用本机规则理解。"
+    "message": "当前版本没有云端理解，已改用本机理解。"
   },
   "sidepanel_recall_deeper_reading_empty_response": {
-    "message": "云端理解返回了空结果，已改用本机规则理解。"
+    "message": "云端理解没有返回可用结果，已改用本机理解。稍后再试一次。"
   },
   "popup_miss_bookmarks_not_imported_prefix": {
     "message": "另外：跟随 Chrome 书签还没开，书签类内容现在找不到。请先"
@@ -3745,19 +3745,19 @@
     "message": "网络已断开，无法同步。请联网后再试。"
   },
   "settings_ai_quota_failed_offline": {
-    "message": "网络已断开，无法加载线索帮助配额。请联网后再试。"
+    "message": "网络已断开，无法加载线索帮助额度。请联网后再试。"
   },
   "settings_ai_quota_failed_server": {
-    "message": "无法从服务器加载线索帮助配额。请稍后再试。"
+    "message": "没能从云端加载线索帮助额度。请稍后再试。"
   },
   "popup_miss_degraded_ai_off_prefix": {
-    "message": "另外：AI 辅助已关闭，当前只用规则理解，也不做语义匹配。请先"
+    "message": "另外：AI 辅助已关闭，当前只用本机理解。请先"
   },
   "popup_miss_degraded_ai_off_link": {
     "message": "打开设置，开启 AI 辅助"
   },
   "popup_miss_degraded_not_signed_in_prefix": {
-    "message": "另外：你还没登录，当前只用规则理解，也不做语义匹配。请先"
+    "message": "另外：你还没登录，当前只用本机理解。请先"
   },
   "popup_miss_degraded_not_signed_in_link": {
     "message": "打开设置，登录账号"
@@ -3846,7 +3846,7 @@
     "message": "正在加载回顾…"
   },
   "review_load_failed": {
-    "message": "加载每日回顾失败"
+    "message": "没能加载每日回顾。再试一次。"
   },
   "review_retry": {
     "message": "重试"
@@ -4146,13 +4146,13 @@
     "message": "不是这个？说「换一个」。"
   },
   "error_behavior_import_status_read_failed": {
-    "message": "读不到浏览习惯状态"
+    "message": "读不到浏览习惯状态。再试一次。"
   },
   "error_behavior_import_start_failed": {
-    "message": "没法开始读取浏览记录"
+    "message": "没法开始读取浏览记录。再试一次。"
   },
   "error_behavior_clear_failed": {
-    "message": "清除行为数据失败"
+    "message": "没能清除行为数据。再试一次。"
   },
   "portrait_intro": {
     "message": "目前我对你的了解大概是这些。"
@@ -4572,7 +4572,7 @@
     "message": "未知 — 打开隐私与学习栏"
   },
   "settings_personalization_load_error": {
-    "message": "这一栏没加载出来。"
+    "message": "这一栏没加载出来。再试一次。"
   },
   "settings_personalization_block_notes": {
     "message": "我的偏好"
@@ -4715,7 +4715,7 @@
     "message": "导出已就绪。"
   },
   "settings_personalization_err_failed": {
-    "message": "出了点问题。"
+    "message": "出了点问题。再试一次。"
   },
   "settings_personalization_err_preference_text_too_long": {
     "message": "这段说明太长了（最多 20000 字）。没有截断，请自行缩短。"
@@ -4724,7 +4724,7 @@
     "message": "已有一段偏好说明。请直接改现有内容，不要再新建一段。"
   },
   "settings_personalization_err_preference_failed": {
-    "message": "出了点问题。"
+    "message": "出了点问题。再试一次。"
   },
   "settings_personalization_import_open": {
     "message": "从AI导入"
@@ -4742,7 +4742,7 @@
     "message": "已保存"
   },
   "settings_personalization_save_status_error": {
-    "message": "保存失败。"
+    "message": "没能保存。再试一次。"
   },
   "settings_personalization_save_status_dirty": {
     "message": "有未保存改动"
@@ -4787,7 +4787,7 @@
     "message": "新加了 $1 条了解。"
   },
   "settings_personalization_optimize_quota_hint": {
-    "message": "这次已计 1 次配额。确认后才会替换并自动保存；取消则原文不动。"
+    "message": "这次已计 1 次额度。确认后才会替换并自动保存；取消则原文不动。"
   },
   "settings_personalization_optimize_original": {
     "message": "原文"
@@ -4802,16 +4802,16 @@
     "message": "偏好正文已更新。"
   },
   "settings_personalization_err_optimize_provider": {
-    "message": "连不上 Yiveno AI。原文没改，这次通常不计配额。"
+    "message": "连不上 Yiveno AI。原文没改，这次通常不计额度。请检查网络后再试。"
   },
   "settings_personalization_err_optimize_schema": {
-    "message": "Yiveno AI 返回了不可用结果。原文没改。"
+    "message": "Yiveno AI 返回了不可用结果。原文没改。再试一次。"
   },
   "settings_personalization_err_optimize_quota": {
-    "message": "AI 配额暂时用完了。原文没改。"
+    "message": "AI 额度暂时用完了。原文没改。稍后再试。"
   },
   "settings_personalization_err_optimize_failed": {
-    "message": "这次优化没做成。原文没改。"
+    "message": "这次优化没做成。原文没改。再试一次。"
   },
   "settings_personalization_clear_all_btn": {
     "message": "清除"
@@ -5007,13 +5007,13 @@
     "message": "导出中…"
   },
   "settings_sign_out_sync_failed": {
-    "message": "同步未完成，这台设备上的资料没有清除。"
+    "message": "同步没完成，这台设备上的资料没有清除。请再同步一次。"
   },
   "settings_sign_out_recheck_failed": {
-    "message": "同步后无法复查本机状态，这台设备上的资料没有清除。"
+    "message": "同步后没能复查本机状态，资料没有清除。再试一次。"
   },
   "settings_sign_out_export_failed": {
-    "message": "导出未完成，这台设备上的资料没有清除。"
+    "message": "导出没完成，这台设备上的资料没有清除。请再导出一次。"
   },
   "settings_sign_out_export_cancelled": {
     "message": "已取消导出，这台设备上的资料没有清除。"
@@ -5168,7 +5168,7 @@
     "message": "收起"
   },
   "detail_note_load_failed": {
-    "message": "无法加载附注"
+    "message": "没能加载附注。稍后再试一次。"
   },
   "detail_note_empty_body": {
     "message": "先写点内容"

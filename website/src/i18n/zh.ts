@@ -162,7 +162,7 @@ export const zh = {
   'pricing.pro.f1': '与 Free 同档找东西质量',
   'pricing.pro.f2': '跨设备云同步',
   'pricing.pro.f3': '更高的云端线索协助额度',
-  'pricing.pro.f4': '更高的每日云端智能匹配额度',
+  'pricing.pro.f4': '更高的每日云端智能匹配次数上限',
   'pricing.pro.manage_in_extension': '在扩展 Settings → 账户里管理订阅。',
   'pricing.pro.subscribe': '升级到 Pro',
   'pricing.pro.sign_in_subscribe': '登录后升级 Pro',
