@@ -317,11 +317,22 @@ describe('C2 · portraitQuery 透传', () => {
 })
 
 describe('bridgeTerms · 跨语言桥接（retrieval-only）', () => {
-  it('prompt 含 bridgeTerms 跨语言 + 单主题下位/关联指令', () => {
+  it('prompt 含 bridgeTerms 跨语言 + 单主题同文种硬约束', () => {
     const system = buildLlmParseClueMessages('clue').find(m => m.role === 'system')?.content ?? ''
     expect(system).toContain('bridgeTerms')
     expect(system).toMatch(/cross-language|retrieval-only/i)
-    expect(system).toMatch(/hyponym|related|narrower|subordinate|instance/i)
+    expect(system).toMatch(/hyponym|related|narrower|subordinate|instance|work/i)
+    // 硬约束：≥2 同文种标题向锚；跨语言不得占满/替代；禁只堆英文学科百科
+    expect(system).toMatch(/at least 2|≥\s*2|MUST include at least 2/i)
+    expect(system).toMatch(/SAME language as the clue|same language as the clue/i)
+    expect(system).toMatch(/title[- ]facing|appear verbatim|same-language title/i)
+    expect(system).toMatch(
+      /MUST NOT fill every slot|must not fill every slot|MUST NOT replace|must not replace/i
+    )
+    expect(system).toMatch(/encyclopedia|encyclopedic|discipline/i)
+    expect(system).toMatch(/Form OK|Form BAD|form example|BAD form/i)
+    // 多词实体：优先同文种整词，禁止拆碎占满 12 槽
+    expect(system).toMatch(/fragment|split.*entity|do NOT split|don't split/i)
   })
 
   it('提取 bridgeTerms；与 contentTerms 去重', () => {

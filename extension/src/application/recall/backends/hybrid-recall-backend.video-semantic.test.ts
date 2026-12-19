@@ -422,12 +422,19 @@ describe('视频单主题泛找 · 理解层 bridge 锚 + 纯语义 0.55', () =>
     expect(HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE).toBe(0.55)
   })
 
-  it('prompt 要求单主题泛找产出下位/关联 bridge（非仅跨语言）', () => {
+  it('prompt 要求单主题泛找产出 ≥2 同文种标题向 bridge（非仅跨语言百科）', () => {
     const system = buildLlmParseClueMessages('clue').find(m => m.role === 'system')?.content ?? ''
     expect(system).toMatch(/bridgeTerms/)
-    // 机制锚：单主题 + 下位/关联；禁止只写 cross-language
-    expect(system).toMatch(/hyponym|related|narrower|subordinate|instance/i)
+    // 机制锚：单主题 + 下位/作品；硬约束同文种 ≥2；跨语言仅补充
+    expect(system).toMatch(/hyponym|related|narrower|subordinate|instance|work/i)
     expect(system).toMatch(/single[- ]theme|one topic|type \+ one topic/i)
+    expect(system).toMatch(/at least 2|≥\s*2|MUST include at least 2/i)
+    expect(system).toMatch(/SAME language as the clue|same language as the clue/i)
+    expect(system).toMatch(/title[- ]facing|appear verbatim|same-language title/i)
+    expect(system).toMatch(
+      /MUST NOT fill every slot|must not fill every slot|MUST NOT replace|must not replace/i
+    )
+    expect(system).toMatch(/encyclopedia|encyclopedic|discipline/i)
   })
 
   it('形态甲 · 上位主题→下位实例标题：≥2 关联 bridge 命中标题、余弦约 0.43（< strong）仍出卡', async () => {
