@@ -20,6 +20,22 @@ describe('buildClueEmbeddingText', () => {
     ).toBe('atomic bomb movie')
   })
 
+  it('非电影视频：objectTypes=video 但无线索电影词 → 拼 video 不硬拼 movie', () => {
+    const parsed = {
+      raw: '找个讲数学的视频看看',
+      contentTerms: ['数学'],
+      objectTypes: ['video'],
+      confidence: 'high'
+    } as ParsedRecallClue
+    expect(
+      buildClueEmbeddingText({
+        effectiveClue: '找个讲数学的视频看看',
+        parsed,
+        rawClue: '找个讲数学的视频看看'
+      })
+    ).toBe('数学 video')
+  })
+
   it('无 contentTerms 时退回 effectiveClue', () => {
     expect(
       buildClueEmbeddingText({

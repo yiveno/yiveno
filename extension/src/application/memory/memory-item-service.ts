@@ -30,7 +30,9 @@ import type { SupportedMemoryItemType } from '@/core/memory/memory-item-type'
 import { NoteEntryLimitError } from '@/core/memory/note-entry'
 import {
   buildFilterClueFromParsed,
+  memoryItemMatchesObjectTypeForHardGate,
   pickPostingLookupTokensFromParsed,
+  shouldApplyTypeHardGate,
   shouldRecallByConstraintNeighborhood
 } from '@/core/recall/orchestrate-keyword-recall'
 // objectType surfaces 仅用于倒排探针（与 content filterClue 分开打分，避免拼句改分词）
@@ -372,10 +374,24 @@ export class MemoryItemService {
                 surface && filterMemoryItemsByKeyword(merged, surface, { limit: 1 }).length > 0
               )
             })
+          // 类型硬门触发且倒排池内类型证据为 0：非视频主题词会锁死 inverted，挡掉标题无主题词的视频
+          const typeAnchor = input.parsed.typeAnchor
+          const hardGateClue = input.parsed.raw || input.rawClue
+          const typeHardGateLocked =
+            Boolean(typeAnchor) &&
+            shouldApplyTypeHardGate(typeAnchor!, hardGateClue) &&
+            !merged.some(item => memoryItemMatchesObjectTypeForHardGate(item, typeAnchor!))
           if (keywordProbe.length === 0 && !typeBridgeProbe) {
             logger.info('Memory', 'Recall 候选：倒排预过滤无关键词命中，降级全表扫', {
               invertedCount: items.length,
               mergedCount: merged.length,
+              rebuilt: lookup.rebuilt
+            })
+          } else if (typeHardGateLocked) {
+            logger.info('Memory', 'Recall 候选：倒排无类型证据，降级全表扫', {
+              invertedCount: items.length,
+              mergedCount: merged.length,
+              typeAnchor,
               rebuilt: lookup.rebuilt
             })
           } else {

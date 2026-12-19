@@ -117,6 +117,19 @@ export type ContentTermCorroborationOptions = {
    * 仅调用方显式声明；禁止把普通 embedding 弱近邻自动当成强语义。
    */
   strongSemantic?: boolean
+  /**
+   * 按条目声明强语义（Hybrid 按余弦门槛生成）。
+   * 与 {@link strongSemantic} 任一成立即可；禁止对整池一刀切冒充。
+   */
+  strongSemanticItemIds?: ReadonlySet<string>
+}
+
+/** 该条目是否具备强语义第二证据声明。 */
+function itemHasStrongSemanticDeclaration(
+  itemId: string,
+  options?: ContentTermCorroborationOptions
+): boolean {
+  return options?.strongSemantic === true || options?.strongSemanticItemIds?.has(itemId) === true
 }
 
 /** 与 orchestrate.resolveEffectiveTimeConfidence 对齐（避免循环依赖）。 */
@@ -313,7 +326,7 @@ export function itemCorroboratesContentTerms(
   if (bridgeHitCount >= 2) {
     return true
   }
-  if (bridgeHitCount >= 1 && options?.strongSemantic === true) {
+  if (bridgeHitCount >= 1 && itemHasStrongSemanticDeclaration(item.id, options)) {
     return true
   }
   return false
@@ -367,7 +380,10 @@ export function filterMatchesByContentTermCorroboration(
   return matches.filter(match =>
     itemCorroboratesContentTerms(match.item, content, noteMatches, {
       ...(bridge.length > 0 ? { bridgeTerms: bridge } : {}),
-      ...(options?.strongSemantic === true ? { strongSemantic: true } : {})
+      ...(options?.strongSemantic === true ? { strongSemantic: true } : {}),
+      ...(options?.strongSemanticItemIds && options.strongSemanticItemIds.size > 0
+        ? { strongSemanticItemIds: options.strongSemanticItemIds }
+        : {})
     })
   )
 }
@@ -398,7 +414,10 @@ export function softPenalizeMatchesByContentTermCorroboration(
   }
   const corroborationOpts: ContentTermCorroborationOptions = {
     ...(bridge.length > 0 ? { bridgeTerms: bridge } : {}),
-    ...(options?.strongSemantic === true ? { strongSemantic: true } : {})
+    ...(options?.strongSemantic === true ? { strongSemantic: true } : {}),
+    ...(options?.strongSemanticItemIds && options.strongSemanticItemIds.size > 0
+      ? { strongSemanticItemIds: options.strongSemanticItemIds }
+      : {})
   }
   return matches.map(match => {
     if (itemCorroboratesContentTerms(match.item, content, noteMatches, corroborationOpts)) {

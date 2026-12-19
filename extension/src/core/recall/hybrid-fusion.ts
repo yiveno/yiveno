@@ -70,6 +70,18 @@ export const HYBRID_SEMANTIC_NEIGHBOR_LIMIT_EXPANDED = 100
 /** 过低余弦视为噪声，不进入融合。 */
 export const HYBRID_MIN_COSINE_SIMILARITY = 0.28
 
+/**
+ * 单桥接第二证据（`strongSemantic`）：余弦 ≥ 本门槛才可声明。
+ * 标定依据：假 cognate / NEG 弱近邻约 0.15–0.35；正例视频约 0.70–0.72；取中间偏严 0.48。
+ */
+export const HYBRID_STRONG_SEMANTIC_MIN_COSINE = 0.48
+
+/**
+ * 零字面纯语义交付（仅 `need_a_clue`）：须更高余弦。
+ * 标定依据：NEG 形态最高约 0.35；正例约 0.70；取 0.58–0.65 带中值 0.60。
+ */
+export const HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE = 0.6
+
 /** 无词面命中时，用余弦映射到 RecallMatch.score 的系数（0.4 → 20，可过 Top Pick 下限）。 */
 export const HYBRID_SEMANTIC_SCORE_SCALE = 50
 
@@ -92,6 +104,47 @@ export function rankIdsByCosineToQuery(
     .filter(entry => entry.similarity >= minSimilarity)
     .sort((left, right) => right.similarity - left.similarity)
     .slice(0, Math.max(0, limit))
+}
+
+/**
+ * 类型硬门触发时：优先保留类型命中近邻，再填非类型，避免非视频占满 Top-K 挤出视频。
+ * `preferItemIds` 空则退回普通截断。
+ */
+export function selectSemanticNeighborsForHybrid(input: {
+  ranked: readonly { id: string; similarity: number }[]
+  limit: number
+  preferItemIds?: ReadonlySet<string>
+}): { id: string; similarity: number }[] {
+  const limit = Math.max(0, input.limit)
+  if (limit === 0) {
+    return []
+  }
+  const prefer = input.preferItemIds
+  if (!prefer || prefer.size === 0) {
+    return input.ranked.slice(0, limit).map(entry => ({ ...entry }))
+  }
+  const preferred = input.ranked.filter(entry => prefer.has(entry.id))
+  const others = input.ranked.filter(entry => !prefer.has(entry.id))
+  const selectedPreferred = preferred.slice(0, limit)
+  const remaining = limit - selectedPreferred.length
+  const selectedOthers = others.slice(0, Math.max(0, remaining))
+  return [...selectedPreferred, ...selectedOthers]
+    .sort((left, right) => right.similarity - left.similarity)
+    .map(entry => ({ ...entry }))
+}
+
+/** 由余弦表生成强语义条目 id 集（单桥接第二证据）。 */
+export function strongSemanticItemIdsFromSimilarity(
+  similarityById: ReadonlyMap<string, number>,
+  minCosine: number = HYBRID_STRONG_SEMANTIC_MIN_COSINE
+): Set<string> {
+  const ids = new Set<string>()
+  for (const [id, similarity] of similarityById) {
+    if (similarity >= minCosine) {
+      ids.add(id)
+    }
+  }
+  return ids
 }
 
 /** 语义-only 命中的词面分：四舍五入后的余弦 × 系数。 */

@@ -7,11 +7,15 @@ import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
 
 const MAX_TOTAL = 2000
 
-const MOVIE_HINT_TERMS = new Set(['movie', 'movies', 'film', 'films', 'video', 'videos'])
+/** 电影类表面（仅这些才拼 movie 提示）。 */
+const MOVIE_HINT_TERMS = new Set(['movie', 'movies', 'film', 'films'])
+/** 一般视频表面（拼 video，不硬抬成 movie）。 */
+const VIDEO_HINT_TERMS = new Set(['video', 'videos'])
 
 /**
- * 有非泛词 contentTerms 时：只用锚点词（+ 可选 movie 类型提示），不拼整句口语。
+ * 有非泛词 contentTerms 时：只用锚点词（+ 可选类型提示），不拼整句口语。
  * 整句含 review/saved 等会把向量拉向无关「Weekly review」/小品影评，冲淡 atomic/bomb。
+ * 非电影视频：仅线索含电影类词才拼 movie；一般拼 video。
  */
 export function buildClueEmbeddingText(input: {
   effectiveClue?: string
@@ -26,11 +30,18 @@ export function buildClueEmbeddingText(input: {
   if (specificTerms.length > 0) {
     const hints: string[] = []
     const wantsMovie =
-      input.parsed?.objectTypes?.includes('video') === true ||
       terms.some(term => MOVIE_HINT_TERMS.has(term.toLowerCase())) ||
-      /\b(movie|film|video)s?\b/i.test(effective)
+      /\b(movie|film)s?\b/i.test(effective) ||
+      /电影|影片/.test(effective)
+    const wantsVideo =
+      input.parsed?.objectTypes?.includes('video') === true ||
+      terms.some(term => VIDEO_HINT_TERMS.has(term.toLowerCase())) ||
+      /\bvideos?\b/i.test(effective) ||
+      /视频/.test(effective)
     if (wantsMovie) {
       hints.push('movie')
+    } else if (wantsVideo) {
+      hints.push('video')
     }
     joined = [...new Set([...specificTerms, ...hints])].join(' ').trim()
   } else if (terms.length > 0) {

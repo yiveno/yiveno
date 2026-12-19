@@ -955,6 +955,51 @@ describe('MemoryItemService listForKeywordRecall', () => {
     }
   })
 
+  it('倒排不锁死：主题词命中非视频、视频标题无主题词且类型命中数为 0 → 降级 scan', async () => {
+    const themeArticle = createBookmarkMemoryItem({
+      ownerId: 'o',
+      sourceLocalProfileId: 'p',
+      payload: {
+        title: '漫威宇宙设定资料',
+        url: 'https://wiki.example.com/mcu-lore',
+        domain: 'wiki.example.com'
+      }
+    })
+    const videoNoTheme = createBookmarkMemoryItem({
+      ownerId: 'o',
+      sourceLocalProfileId: 'p',
+      payload: {
+        title: '复仇者联盟4',
+        url: 'https://www.iqiyi.com/v_avengers4_lock.html',
+        domain: 'www.iqiyi.com'
+      }
+    })
+    // 倒排只回非视频主题命中；视频标题无「漫威」故不在 posting
+    vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockResolvedValue({
+      ids: [themeArticle.id],
+      rebuilt: false
+    })
+    vi.mocked(memoryItemRepository.getManyByIds).mockResolvedValue([themeArticle])
+    vi.mocked(memoryItemRepository.listByOwner).mockImplementation(async options => {
+      // 摘录合并不得误灌书签；全表扫才带回视频
+      if (options?.type === 'text_excerpt') {
+        return []
+      }
+      return [themeArticle, videoNoTheme]
+    })
+    const service = new MemoryItemService(memoryItemRepository)
+    const parsed = parseRecallClue('想看漫威的视频')
+    expect(parsed.typeAnchor).toBe('video')
+
+    const result = await service.listForKeywordRecall({
+      rawClue: '想看漫威的视频',
+      parsed
+    })
+
+    expect(result.source).toBe('scan')
+    expect(result.items.map(item => item.id)).toContain(videoNoTheme.id)
+  })
+
   /**
    * AG-OPT-03：约束邻域按 type 保底配额；老摘录不得清空当日新书签。
    */

@@ -65,6 +65,7 @@ import {
 } from '@/core/recall/extract-composer-narrow-examples'
 import {
   HYBRID_KEYWORD_POOL,
+  HYBRID_MIN_COSINE_SIMILARITY,
   HYBRID_SEMANTIC_NEIGHBOR_LIMIT,
   HYBRID_SEMANTIC_NEIGHBOR_LIMIT_EXPANDED,
   isKeywordLeaderProtected,
@@ -72,7 +73,9 @@ import {
   preferKeywordLeaderInHybridFusion,
   rankIdsByCosineToQuery,
   scoreFromCosineSimilarity,
-  sortIdsByRrf
+  selectSemanticNeighborsForHybrid,
+  sortIdsByRrf,
+  strongSemanticItemIdsFromSimilarity
 } from '@/core/recall/hybrid-fusion'
 import {
   applyStalePenaltiesToMatches,
@@ -106,6 +109,7 @@ import {
   filterMatchesByParsedTimeRange,
   filterMatchesByTypeAnchor,
   injectTopic,
+  memoryItemMatchesObjectTypeForHardGate,
   recallByKeywordWithParsedClue,
   shouldApplyTypeHardGate,
   shouldRecallByConstraintNeighborhood,
@@ -1082,9 +1086,40 @@ export async function fuseHybridMatches(input: {
     keywordScored.length === 0
       ? HYBRID_SEMANTIC_NEIGHBOR_LIMIT_EXPANDED
       : (evalOverrides?.semanticNeighborLimit ?? HYBRID_SEMANTIC_NEIGHBOR_LIMIT)
-  const semanticScored = rankIdsByCosineToQuery(queryVector, embeddedCandidates, {
-    limit: semanticLimit
-  }).flatMap(neighbor => {
+  // 先全量过门槛排序，再按类型硬门预留近邻；similarity 表供强语义 / 纯语义出口。
+  const rankedSemanticAll = rankIdsByCosineToQuery(queryVector, embeddedCandidates, {
+    limit: Math.max(embeddedCandidates.length, semanticLimit),
+    minSimilarity: HYBRID_MIN_COSINE_SIMILARITY
+  })
+  const semanticSimilarityById = new Map(
+    rankedSemanticAll.map(neighbor => [neighbor.id, neighbor.similarity] as const)
+  )
+  const typeAnchorForSemantic = input.parsed.typeAnchor
+  const hardGateClueForSemantic = input.parsed.raw || input.displayClue
+  const applyHardGateForSemantic = Boolean(
+    typeAnchorForSemantic && shouldApplyTypeHardGate(typeAnchorForSemantic, hardGateClueForSemantic)
+  )
+  const typePreferIds =
+    applyHardGateForSemantic && typeAnchorForSemantic
+      ? new Set(
+          input.items
+            .filter(item => memoryItemMatchesObjectTypeForHardGate(item, typeAnchorForSemantic))
+            .map(item => item.id)
+        )
+      : undefined
+  const semanticNeighbors = selectSemanticNeighborsForHybrid({
+    ranked: rankedSemanticAll,
+    limit: semanticLimit,
+    ...(typePreferIds && typePreferIds.size > 0 ? { preferItemIds: typePreferIds } : {})
+  })
+  const strongSemanticItemIds = strongSemanticItemIdsFromSimilarity(semanticSimilarityById)
+  const corroborationBridgeOpts = {
+    ...(bridgeOpts ?? {}),
+    ...(strongSemanticItemIds.size > 0 ? { strongSemanticItemIds } : {})
+  }
+  // 纯语义出口四重锁：在线 completer 裁决可用才开
+  const allowPureSemanticDelivery = getClueLlmCompleter() != null
+  const semanticScored = semanticNeighbors.flatMap(neighbor => {
     const item = itemsById.get(neighbor.id)
     if (!item) {
       return []
@@ -1127,7 +1162,7 @@ export async function fuseHybridMatches(input: {
     fused,
     deliveryCorroboration.contentTerms,
     input.noteMatches,
-    bridgeOpts
+    corroborationBridgeOpts
   )
   // 明确排除硬过滤（与 keyword 同规；软佐证不保证排除，故此处硬切）
   softRanked = filterMatchesByExcludeContentTerms(softRanked, input.parsed.excludeContentTerms)
@@ -1136,7 +1171,7 @@ export async function fuseHybridMatches(input: {
       fused,
       deliveryCorroboration.contentTerms,
       input.noteMatches,
-      bridgeOpts
+      corroborationBridgeOpts
     ),
     input.parsed.excludeContentTerms
   ).length
@@ -1151,7 +1186,7 @@ export async function fuseHybridMatches(input: {
       fused,
       deliveryCorroboration.contentTerms,
       input.noteMatches,
-      bridgeOpts
+      corroborationBridgeOpts
     )
     softRanked = filterMatchesByExcludeContentTerms(softRanked, effectiveParsed.excludeContentTerms)
     input.trace('info', 'Hybrid：硬佐证空窗，已做一次时间 soft 回退', {
@@ -1161,7 +1196,7 @@ export async function fuseHybridMatches(input: {
           fused,
           deliveryCorroboration.contentTerms,
           input.noteMatches,
-          bridgeOpts
+          corroborationBridgeOpts
         ),
         effectiveParsed.excludeContentTerms
       ).length
@@ -1186,7 +1221,7 @@ export async function fuseHybridMatches(input: {
     withPairs,
     deliveryCorroboration.contentTerms,
     input.noteMatches,
-    bridgeOpts
+    corroborationBridgeOpts
   )
   afterPairs = filterMatchesByExcludeContentTerms(afterPairs, effectiveParsed.excludeContentTerms)
 
@@ -1231,7 +1266,11 @@ export async function fuseHybridMatches(input: {
     ...(input.noteMatches ? { noteMatches: input.noteMatches } : {}),
     ...(evalOverrides?.topPickMinScore === undefined
       ? {}
-      : { topPickMinScore: evalOverrides.topPickMinScore })
+      : { topPickMinScore: evalOverrides.topPickMinScore }),
+    ...(strongSemanticItemIds.size > 0 ? { strongSemanticItemIds } : {}),
+    semanticSimilarityById,
+    typeHardGateApplied: applyHardGate,
+    allowPureSemanticDelivery
   })
   // 交付硬滤后空邻域 → 降级关键词（soft 回退后仍无词面佐证、或仅噪音 soft 池）
   if (result.outcome === 'no_match') {

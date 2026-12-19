@@ -9,6 +9,7 @@ import {
   recallMatchConflictsWithTopPick
 } from '@/core/recall/collapse-recall-duplicates'
 import { itemCorroboratesContentTerms } from '@/core/recall/content-term-corroboration'
+import { HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE } from '@/core/recall/hybrid-fusion'
 import type { NoteMatchSet } from '@/core/recall/note-match'
 import type { TopicDescriptor } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
@@ -143,6 +144,26 @@ export function buildRecallResult(
      * 仅 harness / sweep 传入；产品路径勿传。
      */
     topPickMinScore?: number
+    /**
+     * 按条目声明强语义（单桥接第二证据）；由 Hybrid 按余弦门槛生成。
+     */
+    strongSemanticItemIds?: ReadonlySet<string>
+    /**
+     * 零字面纯语义出口四重锁之一：条目余弦表（交付用更高门槛）。
+     */
+    semanticSimilarityById?: ReadonlyMap<string, number>
+    /**
+     * 零字面纯语义出口四重锁：类型硬门已切过（调用方保证 groups 已硬切）。
+     */
+    typeHardGateApplied?: boolean
+    /**
+     * 零字面纯语义出口四重锁：在线 completer 裁决可用才启用。
+     */
+    allowPureSemanticDelivery?: boolean
+    /**
+     * 零字面纯语义交付余弦门槛（默认 {@link HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE}）。
+     */
+    pureSemanticMinCosine?: number
   }
 ): RecallResult {
   const contentTerms = options?.contentTerms
@@ -150,10 +171,20 @@ export function buildRecallResult(
   const topic = options?.topic
   const noteMatches = options?.noteMatches
   const topPickMinScore = options?.topPickMinScore ?? RECALL_TOP_PICK_MIN_SCORE
+  const strongSemanticItemIds = options?.strongSemanticItemIds
   const hasCorroborationTerms =
     (contentTerms !== undefined && contentTerms.length > 0) ||
     (bridgeTerms !== undefined && bridgeTerms.length > 0)
-  const corroborationOpts = bridgeTerms && bridgeTerms.length > 0 ? { bridgeTerms } : undefined
+  const corroborationOpts =
+    (bridgeTerms && bridgeTerms.length > 0) ||
+    (strongSemanticItemIds && strongSemanticItemIds.size > 0)
+      ? {
+          ...(bridgeTerms && bridgeTerms.length > 0 ? { bridgeTerms } : {}),
+          ...(strongSemanticItemIds && strongSemanticItemIds.size > 0
+            ? { strongSemanticItemIds }
+            : {})
+        }
+      : undefined
   const groups = hasCorroborationTerms
     ? collapsedGroups.filter(match =>
         itemCorroboratesContentTerms(match.item, contentTerms, noteMatches, corroborationOpts)
@@ -161,6 +192,32 @@ export function buildRecallResult(
     : collapsedGroups
 
   if (groups.length === 0) {
+    // 受控纯语义出口（四重锁）：过类型硬门 + 高余弦 + 在线裁决 completer + 仅 need_a_clue
+    const similarityById = options?.semanticSimilarityById
+    const pureMin = options?.pureSemanticMinCosine ?? HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
+    if (
+      hasCorroborationTerms &&
+      options?.typeHardGateApplied === true &&
+      options?.allowPureSemanticDelivery === true &&
+      similarityById &&
+      similarityById.size > 0
+    ) {
+      const pureSemanticGroups = collapsedGroups.filter(match => {
+        const similarity = similarityById.get(match.item.id) ?? 0
+        return similarity >= pureMin
+      })
+      if (pureSemanticGroups.length > 0) {
+        const pool = buildRankedRecallPool(pureSemanticGroups, { withTopConflictFilter: false })
+        return {
+          outcome: 'need_a_clue',
+          topPick: null,
+          alsoPossible: pool,
+          totalRankedCount: pool.length,
+          clue,
+          ...(topic ? { topic } : {})
+        }
+      }
+    }
     return emptyRecallResult(clue, topic)
   }
 
