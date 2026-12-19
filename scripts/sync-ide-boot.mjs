@@ -1,16 +1,20 @@
 #!/usr/bin/env bun
 /**
- * 从 docs/product/CURRENT.md 同步 session-boot.mdc 的「当下」块（消灭手双写）。
+ * 从文档仓 specs/product/CURRENT.md 同步 session-boot.mdc 的「当下」块（消灭手双写）。
+ * 文档仓路径优先取环境变量 YIVENO_DOCS_DIR，默认 ../yiveno-docs。
  *
- *   bun run sync:ide-boot        # 写入
- *   bun run sync:ide-boot --check  # 仅校验，漂移则 exit 1
+ *   bun run sync:ide-boot                 # 写入（文档仓缺失时报错退出 1）
+ *   bun run sync:ide-boot --check         # 校验（文档仓缺失时降级结构自检并退出 0）
+ *   bun run sync:ide-boot --check --require-docs  # 强制双仓对拍（文档仓缺失则退出 1）
  */
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { hasDocsRepo, resolveDocsRepoRoot } from './lib/docs-repo.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const CURRENT_PATH = join(root, 'docs/product/CURRENT.md')
+const docsRoot = resolveDocsRepoRoot(root)
+const CURRENT_PATH = join(docsRoot, 'specs/product/CURRENT.md')
 const SESSION_BOOT_PATH = join(root, '.cursor/rules/session-boot.mdc')
 
 const START = '<!-- SYNC:IDE_BOOT:START -->'
@@ -70,7 +74,7 @@ function buildSyncBlock(parsed) {
   return `${START}
 **最后更新：** ${parsed.date}
 
-> **每会话首条：** 用户应粘贴 [\`AGENT-TASK-BRIEF.template.md\`](../../docs/product/AGENT-TASK-BRIEF.template.md)（In/Out/验收/禁止）。
+> **每会话首条：** 用户应粘贴 [\`yiveno-docs/specs/product/AGENT-TASK-BRIEF.template.md\`](../../../yiveno-docs/specs/product/AGENT-TASK-BRIEF.template.md)（In/Out/验收/禁止）。
 
 ## 当下
 
@@ -85,7 +89,45 @@ function buildSyncBlock(parsed) {
 ${END}`
 }
 
-function syncSessionBoot(checkOnly) {
+/** 校验 session-boot.mdc 同步标记完整且包含合法 YYYY-MM-DD 日期（单仓降级用）。 */
+function checkBootStructureOnly() {
+  if (!existsSync(SESSION_BOOT_PATH)) {
+    console.error('❌ 缺少 .cursor/rules/session-boot.mdc')
+    process.exit(1)
+  }
+  const boot = readFileSync(SESSION_BOOT_PATH, 'utf8')
+  const startIdx = boot.indexOf(START)
+  const endIdx = boot.indexOf(END)
+  if (startIdx < 0 || endIdx < 0 || endIdx <= startIdx) {
+    console.error(`❌ session-boot.mdc 缺少或损坏 ${START} / ${END} 标记`)
+    process.exit(1)
+  }
+  const inner = boot.slice(startIdx, endIdx)
+  const date = inner.match(/最后更新[\s\S]{0,24}(\d{4}-\d{2}-\d{2})/)?.[1]
+  if (!date) {
+    console.error('❌ session-boot.mdc 同步块缺少合法「最后更新：YYYY-MM-DD」')
+    process.exit(1)
+  }
+  console.log(
+    `ℹ️  skip CURRENT.md 对拍（未找到 yiveno-docs：${docsRoot}）；session-boot.mdc 结构自检通过（${date}）`
+  )
+}
+
+function syncSessionBoot(checkOnly, requireDocs) {
+  const currentAvailable = hasDocsRepo(docsRoot) && existsSync(CURRENT_PATH)
+
+  if (!currentAvailable) {
+    if (checkOnly && !requireDocs) {
+      checkBootStructureOnly()
+      return
+    }
+    console.error(
+      `❌ 未找到文档仓 CURRENT.md（期望路径：${CURRENT_PATH}）。\n` +
+        '   请先 clone yiveno-docs 到 ../yiveno-docs，或设置环境变量 YIVENO_DOCS_DIR 指向文档仓后再执行。'
+    )
+    process.exit(1)
+  }
+
   const current = readFileSync(CURRENT_PATH, 'utf8')
   const parsed = parseCurrent(current)
   const block = buildSyncBlock(parsed)
@@ -115,5 +157,7 @@ function syncSessionBoot(checkOnly) {
   console.log(`✅ 已同步 session-boot.mdc ← CURRENT.md（${parsed.date}）`)
 }
 
-const checkOnly = process.argv.includes('--check')
-syncSessionBoot(checkOnly)
+const args = process.argv.slice(2)
+const checkOnly = args.includes('--check')
+const requireDocs = args.includes('--require-docs')
+syncSessionBoot(checkOnly, requireDocs)

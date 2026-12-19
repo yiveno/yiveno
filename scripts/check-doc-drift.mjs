@@ -2,22 +2,29 @@
 /**
  * 文档 ↔ 代码漂移门禁：
  * 1. background message type：registry ↔ handler ↔ messaging schema
- * 2. 产品文档 §4 核心 type 表 ⊆ registry
- * 3. CURRENT.md 存在且含更新日期
+ * 2. 产品文档 §4 核心 type 表 ⊆ registry（读文档仓；缺失时 skip）
+ * 3. CURRENT.md 存在且含更新日期（读文档仓；缺失时降级校验 session-boot.mdc 块结构与日期）
  * 4. session-boot.mdc「当下」块与 CURRENT 同步（sync-ide-boot --check）
  */
 import { readFileSync, existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { hasDocsRepo, resolveDocsRepoRoot } from './lib/docs-repo.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const docsRoot = resolveDocsRepoRoot(root)
+const docsAvailable = hasDocsRepo(docsRoot)
 
 const REGISTRY_PATH = join(root, 'docs/engineering/background-message-types.registry')
 const HANDLER_PATH = join(root, 'extension/src/background/handlers/message-handler.ts')
-const PRODUCT_DOC_PATH = join(root, 'docs/product/Yiveno-产品文档-v4.0.md')
-const CURRENT_PATH = join(root, 'docs/product/CURRENT.md')
+const PRODUCT_DOC_PATH = join(docsRoot, 'specs/product/Yiveno-产品文档-v4.0.md')
+const CURRENT_PATH = join(docsRoot, 'specs/product/CURRENT.md')
+const SESSION_BOOT_PATH = join(root, '.cursor/rules/session-boot.mdc')
 const SYNC_SCRIPT = join(root, 'scripts/sync-ide-boot.mjs')
+
+const BOOT_START = '<!-- SYNC:IDE_BOOT:START -->'
+const BOOT_END = '<!-- SYNC:IDE_BOOT:END -->'
 
 const MESSAGING_SCHEMA_FILES = [
   'extension/src/core/messaging/background-messages.ts',
@@ -94,20 +101,32 @@ function extractLastUpdatedDate(text) {
   return match?.[1] ?? null
 }
 
-function checkCurrent(path) {
-  const errors = []
-  if (!existsSync(path)) {
-    errors.push('缺少 docs/product/CURRENT.md')
-    return errors
+/** 单仓降级校验：文档仓不可用时校验 session-boot.mdc 同步块完整且含合法日期。 */
+function checkSessionBootFallback(bootPath) {
+  const errs = []
+  if (!existsSync(bootPath)) {
+    errs.push('缺少 .cursor/rules/session-boot.mdc')
+    return { errors: errs, date: null }
   }
-  const text = read(path)
-  if (!extractLastUpdatedDate(text)) {
-    errors.push('CURRENT.md 缺少「最后更新：YYYY-MM-DD」')
+  const text = read(bootPath)
+  const startIdx = text.indexOf(BOOT_START)
+  const endIdx = text.indexOf(BOOT_END)
+  if (startIdx < 0 || endIdx < 0 || endIdx <= startIdx) {
+    errs.push(`session-boot.mdc 缺少或损坏 ${BOOT_START} / ${BOOT_END} 标记`)
+    return { errors: errs, date: null }
   }
-  return errors
+  const block = text.slice(startIdx, endIdx)
+  const date = extractLastUpdatedDate(block)
+  if (!date) {
+    errs.push('session-boot.mdc 同步块缺少合法「最后更新：YYYY-MM-DD」')
+  }
+  return { errors: errs, date }
 }
 
 const errors = []
+const notes = []
+let section4Checked = false
+let currentDateLabel = '?'
 
 if (!existsSync(REGISTRY_PATH)) {
   errors.push(`缺少 registry: ${REGISTRY_PATH}`)
@@ -115,7 +134,6 @@ if (!existsSync(REGISTRY_PATH)) {
   const registry = new Set(loadRegistry(REGISTRY_PATH))
   const handler = extractHandlerTypes(read(HANDLER_PATH))
   const schema = extractSchemaTypes(MESSAGING_SCHEMA_FILES)
-  const docCore = extractProductDocSection4Types(read(PRODUCT_DOC_PATH))
 
   const registryOnly = diffOnlyIn(registry, handler)
   const handlerOnly = diffOnlyIn(handler, registry)
@@ -131,18 +149,35 @@ if (!existsSync(REGISTRY_PATH)) {
     errors.push(`handler case 在 messaging schema 中无 type 定义: ${handlerNotInSchema.join(', ')}`)
   }
 
-  const docNotInRegistry = diffOnlyIn(docCore, registry)
-  if (docNotInRegistry.length > 0) {
-    errors.push(`产品文档 §4 核心 type 未在 registry 登记: ${docNotInRegistry.join(', ')}`)
+  if (docsAvailable && existsSync(PRODUCT_DOC_PATH)) {
+    const docCore = extractProductDocSection4Types(read(PRODUCT_DOC_PATH))
+    const docNotInRegistry = diffOnlyIn(docCore, registry)
+    if (docNotInRegistry.length > 0) {
+      errors.push(`产品文档 §4 核心 type 未在 registry 登记: ${docNotInRegistry.join(', ')}`)
+    }
+    section4Checked = true
+  } else {
+    notes.push(`skip 产品文档 §4 校验（未找到文档仓文件：${PRODUCT_DOC_PATH}）`)
   }
 }
 
-errors.push(...checkCurrent(CURRENT_PATH))
+if (docsAvailable && existsSync(CURRENT_PATH)) {
+  const currentText = read(CURRENT_PATH)
+  const date = extractLastUpdatedDate(currentText)
+  if (!date) {
+    errors.push('CURRENT.md 缺少「最后更新：YYYY-MM-DD」')
+  } else {
+    currentDateLabel = date
+  }
+} else {
+  notes.push(`skip CURRENT.md 校验（未找到文档仓文件：${CURRENT_PATH}；降级校验 session-boot.mdc）`)
+  const fallback = checkSessionBootFallback(SESSION_BOOT_PATH)
+  errors.push(...fallback.errors)
+  currentDateLabel = fallback.date ? `${fallback.date} (boot-fallback)` : '?'
+}
 
-/** 双线程暗线基建：权威文件 + core 脚手架必须存在（口子门禁；dual-thread-notes 模板已迁 yiveno-docs archive/repo-archive/research/dual-thread-notes/）。 */
+/** 双线程暗线基建：core 脚手架必须存在（散文权威文档已迁 yiveno-docs，不再由代码仓存在性门禁钉住）。 */
 const DUAL_THREAD_REQUIRED_PATHS = [
-  'docs/product/Yiveno-双线程发展原则.md',
-  'docs/engineering/暗线基建-失败归因与受控适应.md',
   'extension/src/core/recall/dual-thread/recall-failure-attribution.ts',
   'extension/src/core/recall/dual-thread/recall-adaptation-config.ts',
   'extension/src/core/recall/dual-thread/dual-thread-aggregate.ts'
@@ -152,6 +187,10 @@ for (const rel of DUAL_THREAD_REQUIRED_PATHS) {
   if (!existsSync(abs)) {
     errors.push(`暗线基建缺失: ${rel}`)
   }
+}
+
+for (const note of notes) {
+  console.log(`ℹ️  ${note}`)
 }
 
 if (errors.length > 0) {
@@ -194,7 +233,7 @@ if (es1Gate.status !== 0) {
 }
 
 const registryCount = existsSync(REGISTRY_PATH) ? loadRegistry(REGISTRY_PATH).length : 0
-const currentDate = extractLastUpdatedDate(read(CURRENT_PATH)) ?? '?'
+const sec4Summary = section4Checked ? '§4 core ⊆ registry' : '§4 skipped (no docs-repo)'
 console.log(
-  `✅ doc-drift ok（registry ${registryCount} types · CURRENT ${currentDate} · session-boot synced · §4 core ⊆ registry · GATE-01 · ES-1）`
+  `✅ doc-drift ok（registry ${registryCount} types · CURRENT ${currentDateLabel} · session-boot synced · ${sec4Summary} · GATE-01 · ES-1）`
 )

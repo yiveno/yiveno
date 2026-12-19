@@ -1,14 +1,30 @@
 /**
  * Mermaid 图表清单与宿主 MD 解析（供 sync-diagrams / check 共用）
+ * 支持 `docs-repo:<rel>` 跨仓路径表达，指向独立文档仓（YIVENO_DOCS_DIR 或 ../yiveno-docs）。
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+  DOCS_REPO_PREFIX,
+  hasDocsRepo as checkDocsRepoExists,
+  isDocsRepoPath,
+  resolveDocsRepoRoot,
+  stripDocsRepoPrefix
+} from './docs-repo.mjs'
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
+export const DOCS_REPO_ROOT = resolveDocsRepoRoot(root)
 export const REGISTRY_PATH = join(root, 'docs/diagrams/registry.json')
 export const CACHE_DIR = join(root, 'docs/diagrams/.cache')
 export const BRIEF_PATH = join(CACHE_DIR, 'SYNC-BRIEF.md')
+
+export { DOCS_REPO_PREFIX, isDocsRepoPath, stripDocsRepoPrefix }
+
+/** 当前环境是否可访问独立文档仓。 */
+export function hasDocsRepo() {
+  return checkDocsRepoExists(DOCS_REPO_ROOT)
+}
 
 export const ALLOWED_KINDS = new Set(['flowchart', 'sequence', 'state', 'mindmap', 'er'])
 export const ALLOWED_STATUS = new Set(['implemented', 'designed', 'planned'])
@@ -50,7 +66,11 @@ export function rel(absPath) {
   return relative(root, absPath).split('\\').join('/')
 }
 
+/** 将代码仓相对路径或 `docs-repo:<rel>` 跨仓路径解析为绝对路径。 */
 export function absFromRepo(repoPath) {
+  if (isDocsRepoPath(repoPath)) {
+    return join(DOCS_REPO_ROOT, stripDocsRepoPrefix(repoPath))
+  }
   return join(root, repoPath)
 }
 
@@ -227,11 +247,9 @@ export function matchDiagramPaths(changedPath, entry) {
   return hits
 }
 
-/** 图表 tooling 元路径（变更时标 meta，非业务语义命中） */
+/** 图表 tooling 元路径（变更时标 meta，非业务语义命中；散文规范已迁 yiveno-docs，此处仅留代码仓元路径） */
 export const DIAGRAM_META_PATH_PREFIXES = [
   'docs/diagrams/registry.json',
-  'docs/diagrams/README.md',
-  'docs/engineering/Yiveno-Mermaid图表规范.md',
   'scripts/sync-diagrams.mjs',
   'scripts/lib/mermaid-diagrams.mjs',
   'scripts/diagram-change-impact.mjs'

@@ -3,6 +3,7 @@
  * 业务逻辑 Mermaid 图表：清单校验 + Agent 同步 Brief
  *
  * 不调用外部 LLM API。语义审阅由 Cursor Agent 按 Brief 执行。
+ * 支持 `docs-repo:<rel>` 跨仓路径；单仓 CI 缺失文档仓时仅校验 codePaths 并跳过文档校验。
  *
  * 用法：
  *   bun run docs:sync-diagrams           # 校验 + 写 Brief
@@ -16,10 +17,13 @@ import {
   ALLOWED_STATUS,
   BRIEF_PATH,
   CACHE_DIR,
+  DOCS_REPO_ROOT,
   REGISTRY_PATH,
   absFromRepo,
   extractAnchoredDiagrams,
   findUnanchoredMermaid,
+  hasDocsRepo,
+  isDocsRepoPath,
   latestMtimeMs,
   loadRegistry,
   pathExists,
@@ -107,6 +111,7 @@ function buildBrief(syncRows, filterId) {
 function main() {
   const errors = []
   const warnings = []
+  const docsAvailable = hasDocsRepo()
 
   let registry
   try {
@@ -129,21 +134,35 @@ function main() {
     byId.set(d.id, d)
     if (!ALLOWED_KINDS.has(d.kind)) errors.push(`${d.id}: kind 非法 ${d.kind}`)
     if (!ALLOWED_STATUS.has(d.status)) errors.push(`${d.id}: status 非法 ${d.status}`)
-    if (!d.doc) errors.push(`${d.id}: 缺少 doc`)
-    else if (!pathExists(d.doc)) errors.push(`${d.id}: 宿主不存在 ${d.doc}`)
+    if (!d.doc) {
+      errors.push(`${d.id}: 缺少 doc`)
+    } else if ((!isDocsRepoPath(d.doc) || docsAvailable) && !pathExists(d.doc)) {
+      errors.push(`${d.id}: 宿主不存在 ${d.doc}`)
+    }
     for (const p of d.codePaths || []) {
       if (!pathExists(p)) errors.push(`${d.id}: codePath 不存在 ${p}`)
     }
     for (const p of d.docPaths || []) {
-      if (!pathExists(p)) errors.push(`${d.id}: docPath 不存在 ${p}`)
+      if ((!isDocsRepoPath(p) || docsAvailable) && !pathExists(p)) {
+        errors.push(`${d.id}: docPath 不存在 ${p}`)
+      }
     }
   }
 
-  const docsNeeded = new Set(entries.map(d => d.doc))
+  if (!docsAvailable) {
+    console.log(
+      `ℹ️  NOTE: skip doc checks（未找到 yiveno-docs：${DOCS_REPO_ROOT}；仅校验 codePaths 与仓内路径）`
+    )
+  }
+
+  const docsNeeded = new Set(
+    entries.map(d => d.doc).filter(doc => doc && (!isDocsRepoPath(doc) || docsAvailable))
+  )
   /** @type {Map<string, ReturnType<typeof extractAnchoredDiagrams>>} */
   const anchorsByDoc = new Map()
 
   for (const doc of docsNeeded) {
+    if (!pathExists(doc)) continue
     const md = readText(absFromRepo(doc))
     const anchored = extractAnchoredDiagrams(md, doc)
     anchorsByDoc.set(doc, anchored)
@@ -176,6 +195,7 @@ function main() {
   const syncRows = []
 
   for (const entry of entries) {
+    if (isDocsRepoPath(entry.doc) && !docsAvailable) continue
     const anchored = anchorsByDoc.get(entry.doc) || []
     const anchor = anchored.find(a => a.id === entry.id)
     if (!anchor || anchor.error) continue
@@ -215,11 +235,19 @@ function main() {
     process.exit(1)
   }
 
+  const modeNote = docsAvailable ? '' : ' · codePaths-only (no docs-repo)'
   ok(
-    `diagrams 校验通过（${entries.length} 张${idFilter ? ` · id=${idFilter}` : ''}）· ${rel(REGISTRY_PATH)}`
+    `diagrams 校验通过（${entries.length} 张${idFilter ? ` · id=${idFilter}` : ''}${modeNote}）· ${rel(REGISTRY_PATH)}`
   )
 
   if (checkOnly) process.exit(0)
+
+  if (!docsAvailable) {
+    fail(
+      `生成 SYNC-BRIEF 需要文档仓（未找到：${DOCS_REPO_ROOT}）；请 clone yiveno-docs 到 ../yiveno-docs 或设置 YIVENO_DOCS_DIR`
+    )
+    process.exit(1)
+  }
 
   mkdirSync(CACHE_DIR, { recursive: true })
   writeFileSync(BRIEF_PATH, buildBrief(syncRows, idFilter), 'utf8')
@@ -230,7 +258,7 @@ function main() {
   2. 按其中「必读路径」重审代码与权威文档（勿只信旧图）
   3. 只改确需更新的 Mermaid / 锚点 / registry
   4. bun run docs:check-diagrams
-  5. 重大同步写报告到 docs/diagrams/reports/
+  5. 重大同步写报告到 yiveno-docs/reports/diagrams/
 `)
 }
 

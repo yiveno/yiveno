@@ -10,7 +10,7 @@ alwaysApply: true
 <!-- SYNC:IDE_BOOT:START -->
 **最后更新：** 2026-12-13
 
-> **每会话首条：** 用户应粘贴 [`AGENT-TASK-BRIEF.template.md`](../../docs/product/AGENT-TASK-BRIEF.template.md)（In/Out/验收/禁止）。
+> **每会话首条：** 用户应粘贴 [`yiveno-docs/specs/product/AGENT-TASK-BRIEF.template.md`](../../../yiveno-docs/specs/product/AGENT-TASK-BRIEF.template.md)（In/Out/验收/禁止）。
 
 ## 当下
 
