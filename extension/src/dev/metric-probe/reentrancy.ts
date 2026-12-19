@@ -18,12 +18,3 @@ export async function runInMetricProbeScope<T>(fn: () => Promise<T>): Promise<T>
     depth -= 1
   }
 }
-
-export function runInMetricProbeScopeSync<T>(fn: () => T): T {
-  depth += 1
-  try {
-    return fn()
-  } finally {
-    depth -= 1
-  }
-}

@@ -75,7 +75,15 @@ type DeleteState = {
   backupCount: number
   prefCount: number
   noteCount: number
-  deleted: { memory: boolean; backup: boolean; pref: boolean; note: boolean }
+  /** note entry 表计数（ADR-034） */
+  entryCount: number
+  deleted: {
+    memory: boolean
+    backup: boolean
+    pref: boolean
+    note: boolean
+    entry: boolean
+  }
   tableCalls: string[]
 }
 
@@ -268,7 +276,8 @@ describe('deleteAllCloudMemoryForOwner asset 扩面', () => {
       backupCount: 1,
       prefCount: 1,
       noteCount: 4,
-      deleted: { memory: false, backup: false, pref: false, note: false },
+      entryCount: 0,
+      deleted: { memory: false, backup: false, pref: false, note: false, entry: false },
       tableCalls: []
     }
     spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(createDeleteMock(state) as never)

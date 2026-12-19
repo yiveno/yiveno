@@ -23,7 +23,8 @@ describe('deleteAccountForOwner asset 覆盖', () => {
       deletedItems: 2,
       deletedBackups: 1,
       deletedPreferences: 1,
-      deletedBookmarkNotes: 5
+      deletedBookmarkNotes: 5,
+      deletedNoteEntries: 0
     })
     spyOn(dualThread, 'deleteAllDualThreadSketchesForUser').mockResolvedValue({
       deletedCount: 0
@@ -39,6 +40,7 @@ describe('deleteAccountForOwner asset 覆盖', () => {
       deletedBackups: 1,
       deletedPreferences: 1,
       deletedBookmarkNotes: 5,
+      deletedNoteEntries: 0,
       deletedDualThreadSketches: 0
     })
   })

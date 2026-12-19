@@ -334,7 +334,13 @@ describe('POST /api/memory/sync/assets/push', () => {
     )
     expect(pushRes.status).toBe(200)
     const pushBody = (await pushRes.json()) as {
-      data: { written: { writtenPreferences: number; writtenBookmarkNotes: number } }
+      data: {
+        written: {
+          writtenPreferences: number
+          writtenBookmarkNotes: number
+          writtenNoteEntries: number
+        }
+      }
     }
     expect(pushBody.data.written).toEqual({
       writtenPreferences: 1,
@@ -429,6 +435,7 @@ describe('GET /api/memory/sync/status assets', () => {
     spyOn(syncAssets, 'getSyncAssetStatus').mockResolvedValue({
       preferenceCount: 0,
       bookmarkNoteCount: 0,
+      noteEntryCount: 0,
       latestAssetUpdatedAt: null
     })
     const app = createApp()
@@ -443,6 +450,7 @@ describe('GET /api/memory/sync/status assets', () => {
         assets: {
           preferenceCount: number
           bookmarkNoteCount: number
+          noteEntryCount: number
           latestAssetUpdatedAt: null
         }
       }
@@ -450,6 +458,7 @@ describe('GET /api/memory/sync/status assets', () => {
     expect(body.data.assets).toEqual({
       preferenceCount: 0,
       bookmarkNoteCount: 0,
+      noteEntryCount: 0,
       latestAssetUpdatedAt: null
     })
   })
@@ -462,7 +471,8 @@ describe('delete-all / delete-account 覆盖 asset', () => {
       deletedItems: 2,
       deletedBackups: 1,
       deletedPreferences: 1,
-      deletedBookmarkNotes: 3
+      deletedBookmarkNotes: 3,
+      deletedNoteEntries: 0
     })
     const app = createApp()
     const res = await app.request(
