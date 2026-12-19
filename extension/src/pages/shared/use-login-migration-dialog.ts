@@ -72,12 +72,7 @@ export function useLoginMigrationDialog() {
         loginMigrationError.value = t('settings_error_login_migration')
         return
       }
-      showToastSuccess(
-        t('settings_login_migration_import_done', [
-          String(response.importedExcerpts),
-          String(response.remappedLocalBookmarks)
-        ])
-      )
+      showToastSuccess(t('settings_login_migration_import_done'))
       loginMigrationOpen.value = false
     } catch {
       loginMigrationError.value = t('settings_error_login_migration')

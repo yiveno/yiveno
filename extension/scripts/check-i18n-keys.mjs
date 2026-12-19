@@ -2,22 +2,38 @@
 /**
  * Validate en/zh_CN messages.json keys against MESSAGE_KEYS and product-surface forbidden labels.
  * 另扫设置页 `t('…')` 字面 key，防止漏登 messages（设备区 raw key 真机回归）。
+ * 产品面：L1 硬禁报错 / L3 软提示 warn；官网 en.ts·zh.ts·json-ld.ts 按字符串字面量扫。
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { scanEnMessagesForProductSurfaceViolations } from '../src/infrastructure/i18n/product-surface-label-policy.ts'
+import {
+  findProductSurfaceL1Hit,
+  findProductSurfaceL3Hit,
+  findStaleProductSurfaceExemptKeys,
+  isNeverExemptProductSurfaceMatch,
+  PRODUCT_SURFACE_EXEMPT_KEYS,
+  PRODUCT_SURFACE_WEBSITE_EXEMPTIONS,
+  scanMessagesForProductSurfaceViolations
+} from '../src/infrastructure/i18n/product-surface-label-policy.ts'
 import {
   collectTLiteralKeysFromSources,
   findMissingSettingsPageLocaleKeys
 } from '../src/infrastructure/i18n/settings-page-message-keys.ts'
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const enPath = join(root, 'public/_locales/en/messages.json')
-const zhPath = join(root, 'public/_locales/zh_CN/messages.json')
-const keysTsPath = join(root, 'src/infrastructure/i18n/message-keys.ts')
-const settingsDir = join(root, 'src/pages/settings')
+const extensionRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
+const repoRoot = join(extensionRoot, '..')
+const enPath = join(extensionRoot, 'public/_locales/en/messages.json')
+const zhPath = join(extensionRoot, 'public/_locales/zh_CN/messages.json')
+const keysTsPath = join(extensionRoot, 'src/infrastructure/i18n/message-keys.ts')
+const settingsDir = join(extensionRoot, 'src/pages/settings')
+
+const websiteScanTargets = [
+  join(repoRoot, 'website/src/i18n/en.ts'),
+  join(repoRoot, 'website/src/i18n/zh.ts'),
+  join(repoRoot, 'website/src/seo/json-ld.ts')
+]
 
 function loadMessageKeys(path) {
   const json = JSON.parse(readFileSync(path, 'utf8'))
@@ -48,6 +64,7 @@ const enMessages = JSON.parse(readFileSync(enPath, 'utf8'))
 const zhMessages = JSON.parse(readFileSync(zhPath, 'utf8'))
 
 const errors = []
+const warnings = []
 
 const onlyDeclared = diff(declared, en)
 const onlyLocale = diff(en, declared)
@@ -91,26 +108,107 @@ for (const key of en) {
   }
 }
 
-const forbiddenViolations = scanEnMessagesForProductSurfaceViolations(enMessages)
-if (forbiddenViolations.length > 0) {
-  const preview = forbiddenViolations
-    .slice(0, 8)
-    .map(v => `${v.key} (${v.matched})`)
-    .join(', ')
-  const suffix = forbiddenViolations.length > 8 ? ` …共 ${forbiddenViolations.length} 条` : ''
-  errors.push(`产品面禁用词 Search/Library: ${preview}${suffix}`)
+const staleExempt = findStaleProductSurfaceExemptKeys(en)
+if (staleExempt.length > 0) {
+  errors.push(
+    `产品面豁免清单腐烂（en 无此 key）: ${staleExempt.slice(0, 12).join(', ')}${
+      staleExempt.length > 12 ? ` …共 ${staleExempt.length}` : ''
+    }`
+  )
 }
 
-const zhSearchHits = [...zh].filter(key => /搜索/.test(zhMessages[key]?.message ?? ''))
-if (zhSearchHits.length > 0) {
-  errors.push(`zh_CN 含禁用「搜索」: ${zhSearchHits.slice(0, 8).join(', ')}`)
+const enScan = scanMessagesForProductSurfaceViolations(enMessages, 'en')
+const zhScan = scanMessagesForProductSurfaceViolations(zhMessages, 'zh_CN')
+for (const row of [...enScan.errors, ...zhScan.errors]) {
+  errors.push(
+    `产品面 L1 禁用词 ${row.locale} ${row.key} (${row.matched}): ${row.message.slice(0, 80)}`
+  )
+}
+for (const row of [...enScan.warnings, ...zhScan.warnings]) {
+  warnings.push(
+    `产品面 L3 软提示 ${row.locale} ${row.key} (${row.matched}): ${row.message.slice(0, 80)}`
+  )
 }
 
-const zhLibraryHits = [...zh].filter(key =>
-  /资料库|\bLibrary\b/i.test(zhMessages[key]?.message ?? '')
-)
-if (zhLibraryHits.length > 0) {
-  errors.push(`zh_CN 含禁用「资料库/Library」: ${zhLibraryHits.slice(0, 8).join(', ')}`)
+/** 从源文件抽取字符串字面量（单/双引号与简单模板字面量）。 */
+function extractStringLiterals(source) {
+  const out = []
+  const re = /(['"`])((?:\\.|(?!\1)[^\\])*)\1/g
+  let match
+  while ((match = re.exec(source)) !== null) {
+    const quote = match[1]
+    let raw = match[2]
+    if (quote === '`') {
+      // 跳过含插值的模板（本批只扫静态 SEO/FAQ 字面）
+      if (raw.includes('${')) continue
+    }
+    raw = raw.replace(/\\n/g, '\n').replace(/\\'/g, "'").replace(/\\"/g, '"').replace(/\\\\/g, '\\')
+    if (!raw.trim()) continue
+    const before = source.slice(0, match.index)
+    const line = before.split('\n').length
+    out.push({ text: raw, line })
+  }
+  return out
+}
+
+function isWebsiteLineExempt(relFile, line) {
+  return PRODUCT_SURFACE_WEBSITE_EXEMPTIONS.some(e => e.file === relFile && e.line === line)
+}
+
+/** 官网字面量同时扫 en + zh L1/L3（中英混排 FAQ / legal）。 */
+function classifyWebsiteLiteralHit(text, exempt) {
+  const l1En = findProductSurfaceL1Hit(text, 'en')
+  const l1Zh = findProductSurfaceL1Hit(text, 'zh_CN')
+  const l1 = l1En || l1Zh
+  if (l1) {
+    if (!exempt || isNeverExemptProductSurfaceMatch(l1)) {
+      return { level: 'L1', matched: l1 }
+    }
+  }
+  if (exempt) return null
+  const l3 = findProductSurfaceL3Hit(text, 'en') || findProductSurfaceL3Hit(text, 'zh_CN')
+  if (l3) return { level: 'L3', matched: l3 }
+  return null
+}
+
+for (const absPath of websiteScanTargets) {
+  const relFile = absPath.slice(repoRoot.length + 1).replaceAll('\\', '/')
+  let source
+  try {
+    source = readFileSync(absPath, 'utf8')
+  } catch (error) {
+    errors.push(
+      `官网扫描读文件失败 ${relFile}: ${error instanceof Error ? error.message : String(error)}`
+    )
+    continue
+  }
+  const lines = source.split('\n')
+  const literals = extractStringLiterals(source)
+
+  for (const lit of literals) {
+    const exempt = isWebsiteLineExempt(relFile, lit.line)
+    const hit = classifyWebsiteLiteralHit(lit.text, exempt)
+    if (!hit) continue
+    const preview = lit.text.replace(/\s+/g, ' ').slice(0, 80)
+    if (hit.level === 'L1') {
+      errors.push(`产品面 L1 禁用词 ${relFile}:${lit.line} (${hit.matched}): ${preview}`)
+    } else {
+      warnings.push(`产品面 L3 软提示 ${relFile}:${lit.line} (${hit.matched}): ${preview}`)
+    }
+  }
+
+  // 官网豁免行必须仍含 L1 命中，否则清单腐烂
+  for (const exemption of PRODUCT_SURFACE_WEBSITE_EXEMPTIONS) {
+    if (exemption.file !== relFile) continue
+    const lineText = lines[exemption.line - 1] ?? ''
+    const stillHits =
+      findProductSurfaceL1Hit(lineText, 'en') || findProductSurfaceL1Hit(lineText, 'zh_CN')
+    if (!stillHits) {
+      errors.push(
+        `产品面官网豁免腐烂 ${exemption.file}:${exemption.line}（行内已无 L1 命中；${exemption.reason}）`
+      )
+    }
+  }
 }
 
 function listSettingsPageSources(dir) {
@@ -164,6 +262,10 @@ if (settingsMissing.zhMissing.length > 0) {
   )
 }
 
+for (const line of warnings) {
+  console.warn(`⚠ ${line}`)
+}
+
 if (errors.length > 0) {
   console.error('❌ i18n key 校验失败:')
   for (const line of errors) {
@@ -172,6 +274,7 @@ if (errors.length > 0) {
   process.exit(1)
 }
 
+const exemptCount = Object.keys(PRODUCT_SURFACE_EXEMPT_KEYS).length
 console.log(
-  `✅ i18n keys aligned (en / zh_CN / MESSAGE_KEYS, ${en.size} keys, settings t() ${settingsKeys.length}, forbidden-label scan ok)`
+  `✅ i18n keys aligned (en / zh_CN / MESSAGE_KEYS, ${en.size} keys, settings t() ${settingsKeys.length}, product-surface L1 ok, L3 warns ${warnings.length}, exempt keys ${exemptCount})`
 )

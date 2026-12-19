@@ -67,7 +67,7 @@ export function buildHomeJsonLdGraph(): Record<string, unknown> {
             priceCurrency: 'USD',
             availability: 'https://schema.org/PreOrder',
             description:
-              'Display anchor $7.99/month or $59.99/year (USD). Adds excerpt cloud sync across devices and higher cloud clue help. Not a claim of a live public paid base; Chromium stores not listed yet.'
+              '$7.99/month or $59.99/year (USD). Adds excerpt cloud sync across devices and higher cloud clue help.'
           }
         ]
       }

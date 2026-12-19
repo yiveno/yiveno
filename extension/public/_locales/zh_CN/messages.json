@@ -374,7 +374,7 @@
     "message": "连接失败——网站没有及时响应。请再试一次。"
   },
   "sidepanel_website_connect_failed_token_rejected": {
-    "message": "连接失败：扩展拒绝了登录令牌，本站与扩展可能不在同一服务器环境。"
+    "message": "连接失败。先确认扩展和本站登录的是同一账号，再试一次。"
   },
   "sidepanel_website_connect_dismiss_aria": {
     "message": "关闭网站连接提示"
@@ -1579,7 +1579,7 @@
     "message": "上次贡献：从未"
   },
   "settings_dual_thread_last_contrib_failed": {
-    "message": "上次贡献：上次分享失败。"
+    "message": "上次分享没成功。"
   },
   "settings_dual_thread_delete_contributed": {
     "message": "删除已贡献的汇总"
@@ -1687,7 +1687,7 @@
     "message": "开启云同步会将本机摘录与你的 Yiveno 云端账号对齐，本地摘录、亲写偏好原文，以及书签附注与完整书签链接（含 query）将按需上传；书签条目本身仍留在本机浏览器。"
   },
   "settings_sync_asset_preference_merge_blocked": {
-    "message": "本机与云端的亲写偏好都较长，暂时无法合并（合计超过 2 万字）。摘录同步照常。请改短任一侧后，再点立即同步。"
+    "message": "本机与云端的亲写偏好都较长，暂时合不到一起（合计超过 2 万字）。摘录同步照常。请改短任一侧后，再点立即同步。"
   },
   "settings_privacy_sync_consent_before": {
     "message": "我已阅读并同意"
@@ -1961,7 +1961,7 @@
     "message": "试用额度暂时不可用。登录后可继续用云端 AI，或稍后再试。"
   },
   "settings_trial_quota_embed": {
-    "message": "摘录向量剩余：$REMAINING$/$LIMIT$",
+    "message": "保存时理解剩余次数：$REMAINING$/$LIMIT$",
     "placeholders": {
       "REMAINING": {
         "content": "$1"
@@ -1990,7 +1990,7 @@
     "message": "处理本机上的其他保存？"
   },
   "settings_login_migration_copy": {
-    "message": "这台设备上还有属于其他账号、或未登录时留下的保存，当前账号看不到它们。请选择如何处理 — 我们不会悄悄合并或删除。"
+    "message": "这台设备上还有属于其他账号、或未登录时留下的保存，当前账号看不到它们。请选择如何处理 — 我们不会悄悄加入或删除。"
   },
   "settings_login_migration_counts_excerpts": {
     "message": "待决定的摘录：$EXCERPTS$",
@@ -2009,7 +2009,7 @@
     }
   },
   "settings_login_migration_import": {
-    "message": "合并到此账号"
+    "message": "加入此账号"
   },
   "settings_login_migration_import_hint": {
     "message": "把这些保存移入当前账号（仍在本机）。书签记录一并归属；云同步仍需 Pro。"
@@ -2027,15 +2027,7 @@
     "message": "删除这些本机保存；浏览器里的书签本身不受影响"
   },
   "settings_login_migration_import_done": {
-    "message": "已合并 $1 条摘录与 $2 条书签记录到此账号",
-    "placeholders": {
-      "1": {
-        "content": "$1"
-      },
-      "2": {
-        "content": "$2"
-      }
-    }
+    "message": "已加入此账号"
   },
   "settings_login_migration_export_done": {
     "message": "已导出 $1 条保存",
@@ -2105,15 +2097,10 @@
     }
   },
   "settings_sync_now_done": {
-    "message": "已同步：收到 $PULLED$ · 发送 $PUSHED$",
-    "placeholders": {
-      "PULLED": {
-        "content": "$1"
-      },
-      "PUSHED": {
-        "content": "$2"
-      }
-    }
+    "message": "已同步"
+  },
+  "settings_sync_now_up_to_date": {
+    "message": "已是最新"
   },
   "settings_sync_last_pulled": {
     "message": "上次同步：$TIME$",
@@ -2130,7 +2117,7 @@
     "message": "尚未同步"
   },
   "settings_error_sync_incremental": {
-    "message": "增量同步失败"
+    "message": "同步没完成。再试一次。"
   },
   "settings_error_sync_pull_limit_exceeded": {
     "message": "云端库超过同步安全上限。已停手，不会悄悄截断你的数据。"
@@ -2194,7 +2181,7 @@
     "message": "无法用云端覆盖本机"
   },
   "settings_error_sync_merge": {
-    "message": "无法在本机与云端之间合并记忆"
+    "message": "同步没完成。本机和云端的内容都还在。再试一次。"
   },
   "settings_error_subscription_status": {
     "message": "无法加载订阅状态"
@@ -2581,7 +2568,7 @@
     "message": "图片修复已在进行中"
   },
   "vault_excerpt_media_repair_prompt": {
-    "message": "有 $1 条摘录的图片还没存进本机（共 $2 张）。点一下会逐张抓取。"
+    "message": "有 $1 条摘录的图片还没存进本机（共 $2 张）。点一下逐张保存。"
   },
   "vault_excerpt_media_repair_action": {
     "message": "存到本机"
@@ -2823,7 +2810,7 @@
     "message": "手动保存本机副本"
   },
   "detail_excerpt_media_fail_auth": {
-    "message": "需要登录态才能抓取这张图"
+    "message": "需要先在原站登录，才能保存这张图"
   },
   "detail_excerpt_media_fail_gone": {
     "message": "原图已失效"
@@ -2856,7 +2843,7 @@
     "message": "不保存局域网内的图片"
   },
   "detail_excerpt_media_fail_redirect": {
-    "message": "抓取时跳转次数过多"
+    "message": "这张图一直跳转，没能保存"
   },
   "detail_excerpt_media_fail_decode": {
     "message": "无法解码这张图"
@@ -3755,7 +3742,7 @@
     "message": "跟随的书签写不进 Yiveno 存储。请腾出一些空间后重试。"
   },
   "settings_error_sync_incremental_offline": {
-    "message": "网络已断开，无法做增量同步。请联网后再试。"
+    "message": "网络已断开，无法同步。请联网后再试。"
   },
   "settings_ai_quota_failed_offline": {
     "message": "网络已断开，无法加载线索帮助配额。请联网后再试。"
@@ -3847,7 +3834,7 @@
     "message": "每日回顾"
   },
   "review_subtitle": {
-    "message": "一屏看看 Dreaming 半小时内整理出的新联系。"
+    "message": "一屏看看半小时内整理出的新联系。"
   },
   "review_nav_open": {
     "message": "每日回顾"
@@ -3968,19 +3955,19 @@
     }
   },
   "review_empty_dreaming_off_title": {
-    "message": "Dreaming 当前不可用"
+    "message": "每日回顾暂时不可用"
   },
   "review_empty_dreaming_off_body": {
-    "message": "这台设备现在没有在整理新联系。设置里还没有 Dreaming 开关可关。"
+    "message": "这台设备现在没有在整理新联系。"
   },
   "review_empty_no_notes_title": {
     "message": "还没有命题"
   },
   "review_empty_no_notes_body": {
-    "message": "保存新内容后，Dreaming 会在半小时内整理出新联系。"
+    "message": "保存新内容后，半小时内会整理出新联系。"
   },
   "review_empty_not_signed_in_body": {
-    "message": "登录后 Dreaming 才会整理出新联系。"
+    "message": "登录后才会整理出新联系。"
   },
   "review_empty_no_yesterday": {
     "message": "昨天没有新整理的命题"

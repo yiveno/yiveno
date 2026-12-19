@@ -2933,17 +2933,20 @@ export function useSettingsPage() {
           void loadSyncRuntime()
           return
         }
-        showToastError(
-          response.error
-            ? `${tAccountSyncError(response.errorCode)}（${response.error}）`
-            : tAccountSyncError(response.errorCode)
-        )
+        if (response.error) {
+          // 裸 error 只进日志；用户面只显映射句（文案标准：真实但不裸露）
+          logger.warn('Settings', '立即同步失败 detail 未拼进 Toast', {
+            errorCode: response.errorCode,
+            error: response.error
+          })
+        }
+        showToastError(tAccountSyncError(response.errorCode))
         void loadSyncRuntime()
         return
       }
-      showToastSuccess(
-        t('settings_sync_now_done', [String(response.pulled), String(response.pushed)])
-      )
+      // 0·0 说「已是最新」；有进出量只说「已同步」（计数留在日志/状态刷新，不进 Toast）
+      const upToDate = response.pulled === 0 && response.pushed === 0
+      showToastSuccess(upToDate ? t('settings_sync_now_up_to_date') : t('settings_sync_now_done'))
       await refreshSyncStatus()
     } catch {
       showToastError(

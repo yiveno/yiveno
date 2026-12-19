@@ -81,7 +81,7 @@ describe('background-error · 诚实归因映射', () => {
         errorCode: 'ACCOUNT_DEVICES_FAILED',
         error: 'something_else'
       })
-    ).toBe('devices failed（something_else）')
+    ).toBe('devices failed')
     expect(formatAccountDevicesError({ errorCode: 'ACCOUNT_DEVICES_NOT_SIGNED_IN' })).toBe(
       'auth state'
     )

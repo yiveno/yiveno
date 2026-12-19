@@ -75,7 +75,7 @@
     "message": "New find"
   },
   "nav_vault": {
-    "message": "Memory"
+    "message": "Vault"
   },
   "nav_settings": {
     "message": "Settings"
@@ -374,7 +374,7 @@
     "message": "Couldn't connect — the website didn't respond in time. Try again."
   },
   "sidepanel_website_connect_failed_token_rejected": {
-    "message": "Couldn't connect: the extension rejected the sign-in token. This site and the extension may be using different servers."
+    "message": "Couldn't connect. Make sure the extension and this site are signed in to the same account, then try again."
   },
   "sidepanel_website_connect_dismiss_aria": {
     "message": "Close website connect notice"
@@ -1579,7 +1579,7 @@
     "message": "Last contribution: never"
   },
   "settings_dual_thread_last_contrib_failed": {
-    "message": "Last contribution: last upload failed."
+    "message": "Last share didn't go through."
   },
   "settings_dual_thread_delete_contributed": {
     "message": "Delete contributed summaries"
@@ -1687,7 +1687,7 @@
     "message": "Turning on cloud sync aligns excerpts on this device with your Yiveno cloud account, uploading local excerpts, your written preferences, and bookmark notes with full bookmark URLs (including query strings) as needed. Bookmark entries themselves stay local from this browser."
   },
   "settings_sync_asset_preference_merge_blocked": {
-    "message": "Your written preferences on this device and in the cloud are both long and can’t be merged yet (over 20,000 characters). Excerpt sync still works. Shorten either copy, then sync again."
+    "message": "Your written preferences on this device and in the cloud are both long, so they can't be combined yet (over 20,000 characters). Excerpt sync still works. Shorten either copy, then sync again."
   },
   "settings_privacy_sync_consent_before": {
     "message": "I have read and agree to "
@@ -1961,7 +1961,7 @@
     "message": "Your trial allowance isn't available right now. Sign in to keep using cloud AI, or try again later."
   },
   "settings_trial_quota_embed": {
-    "message": "Excerpt embeddings left: $REMAINING$/$LIMIT$",
+    "message": "Save-time understanding left: $REMAINING$/$LIMIT$",
     "placeholders": {
       "REMAINING": {
         "content": "$1"
@@ -1990,7 +1990,7 @@
     "message": "Decide on other saves on this device?"
   },
   "settings_login_migration_copy": {
-    "message": "This device still holds saves from another account, or from before you signed in. The current account can't see them. Choose what happens — we won't quietly merge or delete anything."
+    "message": "This device still holds saves from another account, or from before you signed in. The current account can't see them. Choose what happens — we won't quietly add or delete anything."
   },
   "settings_login_migration_counts_excerpts": {
     "message": "Excerpts to decide on: $EXCERPTS$",
@@ -2009,7 +2009,7 @@
     }
   },
   "settings_login_migration_import": {
-    "message": "Merge into this account"
+    "message": "Add to this account"
   },
   "settings_login_migration_import_hint": {
     "message": "Move these saves into the current account (they stay on this device). Bookmark records move too; cloud sync still needs Pro."
@@ -2027,15 +2027,7 @@
     "message": "Remove these saves from this device; bookmarks in your browser are untouched"
   },
   "settings_login_migration_import_done": {
-    "message": "Merged $1 excerpts and $2 bookmark records into this account",
-    "placeholders": {
-      "1": {
-        "content": "$1"
-      },
-      "2": {
-        "content": "$2"
-      }
-    }
+    "message": "Added to this account"
   },
   "settings_login_migration_export_done": {
     "message": "Exported $1 saves",
@@ -2105,15 +2097,10 @@
     }
   },
   "settings_sync_now_done": {
-    "message": "Synced: received $PULLED$ · sent $PUSHED$",
-    "placeholders": {
-      "PULLED": {
-        "content": "$1"
-      },
-      "PUSHED": {
-        "content": "$2"
-      }
-    }
+    "message": "Synced"
+  },
+  "settings_sync_now_up_to_date": {
+    "message": "Already up to date"
   },
   "settings_sync_last_pulled": {
     "message": "Last sync: $TIME$",
@@ -2130,7 +2117,7 @@
     "message": "Not synced yet"
   },
   "settings_error_sync_incremental": {
-    "message": "Incremental sync failed"
+    "message": "Sync didn't finish. Try again."
   },
   "settings_error_sync_pull_limit_exceeded": {
     "message": "Your cloud vault is larger than the sync safety limit. Sync stopped without truncating your data."
@@ -2194,7 +2181,7 @@
     "message": "Could not replace this device with the cloud"
   },
   "settings_error_sync_merge": {
-    "message": "Could not merge memories between this device and the cloud"
+    "message": "Sync didn't finish. What's on this device and in the cloud is still there. Try again."
   },
   "settings_error_subscription_status": {
     "message": "Couldn’t load subscription status"
@@ -2581,7 +2568,7 @@
     "message": "Image repair is already running"
   },
   "vault_excerpt_media_repair_prompt": {
-    "message": "$1 excerpts still have images that aren’t saved on this device ($2 images). Tap once to fetch them one by one."
+    "message": "$1 excerpts still have images that aren’t saved on this device ($2 images). Tap once to save them one by one."
   },
   "vault_excerpt_media_repair_action": {
     "message": "Save images on this device"
@@ -2823,7 +2810,7 @@
     "message": "Save local copy"
   },
   "detail_excerpt_media_fail_auth": {
-    "message": "Needs a signed-in session to fetch this image"
+    "message": "Sign in on the original site first, then save this image"
   },
   "detail_excerpt_media_fail_gone": {
     "message": "Original image is gone"
@@ -2856,7 +2843,7 @@
     "message": "Local network images aren’t saved"
   },
   "detail_excerpt_media_fail_redirect": {
-    "message": "Too many redirects while fetching the image"
+    "message": "This image kept redirecting and couldn't be saved"
   },
   "detail_excerpt_media_fail_decode": {
     "message": "Couldn’t decode this image"
@@ -3755,7 +3742,7 @@
     "message": "Couldn't save followed bookmarks to Yiveno storage. Free some space and retry."
   },
   "settings_error_sync_incremental_offline": {
-    "message": "You're offline, so incremental sync can't run. Reconnect and try again."
+    "message": "You're offline, so sync can't run. Reconnect and try again."
   },
   "settings_ai_quota_failed_offline": {
     "message": "You're offline, so clue-help quota can't load. Reconnect and try again."
@@ -3847,7 +3834,7 @@
     "message": "Daily review"
   },
   "review_subtitle": {
-    "message": "A one-screen look at new connections Dreaming organized within the last half hour."
+    "message": "A one-screen look at new connections organized within the last half hour."
   },
   "review_nav_open": {
     "message": "Daily review"
@@ -3968,19 +3955,19 @@
     }
   },
   "review_empty_dreaming_off_title": {
-    "message": "Dreaming is not available right now"
+    "message": "Daily review isn't available right now"
   },
   "review_empty_dreaming_off_body": {
-    "message": "New connections are not being organized on this device right now. There is no Settings switch for Dreaming yet."
+    "message": "New connections are not being organized on this device right now."
   },
   "review_empty_no_notes_title": {
     "message": "No notes yet"
   },
   "review_empty_no_notes_body": {
-    "message": "Save something new and Dreaming will organize new connections within half an hour."
+    "message": "Save something new and new connections will be organized within half an hour."
   },
   "review_empty_not_signed_in_body": {
-    "message": "Sign in so Dreaming can organize new connections."
+    "message": "Sign in so new connections can be organized."
   },
   "review_empty_no_yesterday": {
     "message": "Nothing newly organized yesterday"

@@ -7,6 +7,7 @@ import type { RecallErrorCode } from '@/core/messaging/recall-messages'
 import type { SettingsErrorCode } from '@/core/messaging/settings-messages'
 import type { MessageKey } from '@/infrastructure/i18n/message-keys'
 import { t } from '@/infrastructure/i18n/t'
+import { logger } from '@/infrastructure/logging/logger'
 
 const SETTINGS_ERROR_MESSAGE_KEYS: Record<SettingsErrorCode, MessageKey> = {
   SETTINGS_READ_FAILED: 'settings_error_load',
@@ -140,7 +141,8 @@ export function formatAccountDevicesError(input: {
     return t('settings_account_devices_unavailable')
   }
   if (detail) {
-    return `${t('settings_account_devices_load_failed')}（${detail}）`
+    // 裸 detail 只进日志；用户面只显映射句（文案标准：真实但不裸露）
+    logger.warn('Account', '设备列表失败 detail 未映射到专用文案', { detail })
   }
   return t('settings_account_devices_load_failed')
 }

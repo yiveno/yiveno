@@ -5,8 +5,13 @@ import { describe, expect, it } from 'vitest'
 
 import {
   assertProductSurfaceLabelAllowed,
+  classifyProductSurfaceHit,
   findProductSurfaceLabelViolation,
-  scanEnMessagesForProductSurfaceViolations
+  findProductSurfaceL1Hit,
+  findStaleProductSurfaceExemptKeys,
+  PRODUCT_SURFACE_EXEMPT_KEYS,
+  scanEnMessagesForProductSurfaceViolations,
+  scanMessagesForProductSurfaceViolations
 } from '@/infrastructure/i18n/product-surface-label-policy'
 
 const enMessagesPath = join(
@@ -40,30 +45,52 @@ describe('product-surface-label-policy', () => {
     expect(findProductSurfaceLabelViolation('Your vault is large')).toBeNull()
   })
 
-  it('scanEnMessagesForProductSurfaceViolations 对全量 en messages 无禁用词', () => {
+  it('L1 en 新词表命中与不命中', () => {
+    expect(findProductSurfaceL1Hit('Dreaming organized notes', 'en')).toMatch(/dreaming/i)
+    expect(findProductSurfaceL1Hit('Excerpt embeddings left', 'en')).toMatch(/embeddings/i)
+    expect(findProductSurfaceL1Hit('Already up to date', 'en')).toBeNull()
+    expect(findProductSurfaceL1Hit('Save-time understanding left', 'en')).toBeNull()
+  })
+
+  it('L1 zh 新词表命中与不命中', () => {
+    expect(findProductSurfaceL1Hit('摘录向量剩余', 'zh_CN')).toBe('向量')
+    expect(findProductSurfaceL1Hit('需要登录态才能抓取', 'zh_CN')).toBe('登录态')
+    expect(findProductSurfaceL1Hit('已是最新', 'zh_CN')).toBeNull()
+    expect(findProductSurfaceL1Hit('保存时理解剩余次数', 'zh_CN')).toBeNull()
+  })
+
+  it('豁免 key 放行可豁免 L1，Search 永不豁免', () => {
+    const exemptKey = Object.keys(PRODUCT_SURFACE_EXEMPT_KEYS)[0]
+    expect(exemptKey).toBeTruthy()
+    expect(classifyProductSurfaceHit('Clue-help quota left', 'en', { keyExempt: true })).toBeNull()
+    expect(classifyProductSurfaceHit('Search your vault', 'en', { keyExempt: true })).toEqual({
+      level: 'L1',
+      matched: 'Search'
+    })
+    expect(classifyProductSurfaceHit('请用搜索找东西', 'zh_CN', { keyExempt: true })).toEqual({
+      level: 'L1',
+      matched: '搜索'
+    })
+  })
+
+  it('scanEnMessagesForProductSurfaceViolations 对全量 en messages 无 L1（豁免后）', () => {
     const violations = scanEnMessagesForProductSurfaceViolations(loadEnMessages())
     expect(violations).toEqual([])
   })
 
-  it('scanEnMessagesForProductSurfaceViolations 检出违规 key', () => {
-    const violations = scanEnMessagesForProductSurfaceViolations({
-      ok_key: { message: 'Find it' },
-      bad_key: { message: 'Search your vault' },
-      searched_key: {
-        message: 'That clue was long, so I only searched the first part.'
-      }
-    })
-    expect(violations).toEqual([
+  it('scanMessagesForProductSurfaceViolations 检出未豁免 L1', () => {
+    const { errors } = scanMessagesForProductSurfaceViolations(
       {
-        key: 'bad_key',
-        message: 'Search your vault',
-        matched: 'Search'
+        ok_key: { message: 'Find it' },
+        bad_key: { message: 'Search your vault' },
+        quota_key: { message: 'Your quota is empty' }
       },
-      {
-        key: 'searched_key',
-        message: 'That clue was long, so I only searched the first part.',
-        matched: 'searched'
-      }
-    ])
+      'en'
+    )
+    expect(errors.map(v => v.key).sort()).toEqual(['bad_key', 'quota_key'])
+  })
+
+  it('豁免清单无腐烂 key（相对 en messages）', () => {
+    expect(findStaleProductSurfaceExemptKeys(Object.keys(loadEnMessages()))).toEqual([])
   })
 })
