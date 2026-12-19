@@ -87,13 +87,13 @@
     "message": "登录"
   },
   "error_open_vault": {
-    "message": "无法打开金库"
+    "message": "没能打开金库。再试一次。"
   },
   "error_open_settings": {
-    "message": "无法打开设置"
+    "message": "没能打开设置。再试一次。"
   },
   "error_open_account": {
-    "message": "无法打开账号页"
+    "message": "没能打开账号页。再试一次。"
   },
   "page_title_sidepanel": {
     "message": "Yiveno"
@@ -300,7 +300,7 @@
     }
   },
   "cold_start_detail_enrichment": {
-    "message": "已将 $queued$ 项加入更智能匹配队列",
+    "message": "正在为更准的找东西准备 $queued$ 项",
     "placeholders": {
       "queued": {
         "content": "$1",
@@ -315,7 +315,7 @@
     "message": "金库准备"
   },
   "cold_start_step_ai": {
-    "message": "模糊找东西改进（尽力而为）"
+    "message": "尽量把找东西做得更准"
   },
   "cold_start_post_release_banner": {
     "message": "现在就能找东西了——但还没到最佳状态。Yiveno 仍在后台整理你的金库。再等几分钟就好。"
@@ -1603,24 +1603,19 @@
     "message": "学习记录"
   },
   "settings_dual_thread_learning_event_count": {
-    "message": "样本量（事件数）：$1",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
-      }
-    }
+    "message": "本机最近的找东西记录"
   },
   "settings_dual_thread_learning_outcomes": {
-    "message": "结果分布"
+    "message": "找的结果"
   },
   "settings_dual_thread_learning_confirms": {
-    "message": "确认分布"
+    "message": "你确认过的"
   },
   "settings_dual_thread_learning_timing": {
     "message": "找东西花了多久"
   },
   "settings_dual_thread_learning_timing_samples": {
-    "message": "计时次数：$1",
+    "message": "有计时的找：$1",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -1647,7 +1642,7 @@
     "message": "哪里没找对"
   },
   "settings_dual_thread_learning_no_attributions": {
-    "message": "暂无归因记录"
+    "message": "这里暂时还没什么可看的"
   },
   "settings_data_clear_recall_adaptation": {
     "message": "清除本机找东西学习记录"
@@ -1714,12 +1709,7 @@
     "message": "导出"
   },
   "settings_privacy_export_done": {
-    "message": "已导出 $COUNT$ 条本机条目",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
-      }
-    }
+    "message": "已从本机导出"
   },
   "settings_privacy_restore": {
     "message": "恢复备份"
@@ -1728,7 +1718,7 @@
     "message": "恢复"
   },
   "settings_privacy_restore_done": {
-    "message": "已恢复 $ITEMS$ 条记忆、$NOTES$ 条命题（跳过 $SKIPPED$ 条）",
+    "message": "已恢复 $ITEMS$ 条已存内容、$NOTES$ 条小结（跳过 $SKIPPED$ 条）",
     "placeholders": {
       "ITEMS": {
         "content": "$1"
@@ -1751,12 +1741,7 @@
     "message": "这将永久删除云端记忆与备份（无法从备份恢复）。本机数据默认保留。继续？"
   },
   "settings_privacy_delete_cloud_done": {
-    "message": "已删除 $COUNT$ 条云端条目并关闭同步",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
-      }
-    }
+    "message": "已删除云端副本并关闭同步"
   },
   "settings_privacy_delete_account": {
     "message": "删除账号"
@@ -1772,15 +1757,7 @@
     "message": "这将永久删除你的账号（云端记忆、登录身份，以及此账号的本机记忆）。无法撤销。若只想退出登录，请用账户。继续？"
   },
   "settings_privacy_delete_account_done": {
-    "message": "账号已删除（云端 $CLOUD$ 条；本机清空 $LOCAL$ 条）",
-    "placeholders": {
-      "CLOUD": {
-        "content": "$1"
-      },
-      "LOCAL": {
-        "content": "$2"
-      }
-    }
+    "message": "账号已删除"
   },
   "settings_privacy_working": {
     "message": "处理中…"
@@ -1834,13 +1811,13 @@
     "description": "UI string"
   },
   "settings_ai_model_note": {
-    "message": "请求如何路由："
+    "message": "云端线索帮助怎么提供："
   },
   "settings_ai_bullet_clue": {
     "message": "线索理解：已登录时经我们的云端；若额度用尽或失败，会改用本机理解。"
   },
   "settings_ai_bullet_enrichment": {
-    "message": "保存时：偶尔有后台建议；写入前会校验，且绝不会覆盖你的附注。"
+    "message": "保存时，Yiveno 偶尔会在后台给出建议，且绝不会覆盖你的附注。"
   },
   "settings_ai_bullet_boundary": {
     "message": "默认不会把整库发给模型；模型不能直接改你的金库。"
@@ -2205,7 +2182,7 @@
     "message": "没能加载线索帮助额度。再试一次。"
   },
   "settings_ai_quota_summary": {
-    "message": "云端线索帮助 · $TIER$：$USED$ / $LIMIT$ 本月，$DAILY_USED$ / $DAILY_LIMIT$ 今日。达到限额后，理解回退到规则；找东西仍可用。",
+    "message": "云端线索帮助 · $TIER$：$USED$ / $LIMIT$ 本月，$DAILY_USED$ / $DAILY_LIMIT$ 今日。达到上限后，改用本机理解；找东西仍可用。",
     "placeholders": {
       "TIER": {
         "content": "$1"
@@ -3889,7 +3866,7 @@
     }
   },
   "review_featured_shared_older": {
-    "message": "它提到的「$1」在你过去的 $2 条命题里也出现过",
+    "message": "它提到的「$1」在你过去的 $2 条小结里也出现过",
     "placeholders": {
       "term": {
         "content": "$1",
@@ -3911,10 +3888,10 @@
     }
   },
   "review_featured_latest_today": {
-    "message": "今天最新的一条命题"
+    "message": "今天最新的一条小结"
   },
   "review_featured_latest_yesterday": {
-    "message": "昨天最新的一条命题"
+    "message": "昨天最新的一条小结"
   },
   "review_stale_reference_only": {
     "message": "仅供参考"
@@ -3961,7 +3938,7 @@
     "message": "这台设备现在没有在整理新联系。"
   },
   "review_empty_no_notes_title": {
-    "message": "还没有命题"
+    "message": "还没有小结"
   },
   "review_empty_no_notes_body": {
     "message": "保存新内容后，半小时内会整理出新联系。"
@@ -3970,7 +3947,7 @@
     "message": "登录后才会整理出新联系。"
   },
   "review_empty_no_yesterday": {
-    "message": "昨天没有新整理的命题"
+    "message": "昨天没有新整理的小结"
   },
   "review_open_vault": {
     "message": "打开金库"
@@ -4456,7 +4433,7 @@
     "message": "语音快捷键"
   },
   "settings_voice_recall_open_hint": {
-    "message": "由浏览器转写，高置信时直接打开；音频不发给 Yiveno。",
+    "message": "由浏览器转写成文字；够清楚时可以直接打开。音频只留在本机。",
     "description": "UI string"
   },
   "common_cancel": {
@@ -4656,7 +4633,7 @@
     "message": "删除这条了解"
   },
   "settings_personalization_notes_count": {
-    "message": "命题"
+    "message": "小结"
   },
   "settings_personalization_notes_count_value": {
     "message": "本机 $1 条 — 打开每日回顾"
@@ -5063,7 +5040,7 @@
     "description": "UI string"
   },
   "settings_voice_recall_open_tip": {
-    "message": "由浏览器转写；高置信匹配时可直接打开。",
+    "message": "由浏览器转写成文字；够清楚时可以直接打开。",
     "description": "UI string"
   },
   "settings_content_extract_toggle_tip": {
@@ -5079,11 +5056,11 @@
     "description": "UI string"
   },
   "settings_dual_thread_local_learning_tip": {
-    "message": "本机本来就有找东西过程记录（500 条滚动）。此开关打开本机分析并展示汇总，暂不改检索。关掉只停分析，记录保留。",
+    "message": "本机本来就会留下最近找东西的简短记录。此开关只打开本机分析并展示汇总，暂时不改变找东西本身。关掉只停分析，记录保留。",
     "description": "UI string"
   },
   "settings_dual_thread_contribute_hint": {
-    "message": "只把汇总计数发给 Yiveno 研究端，不含线索原文、标题、链接。",
+    "message": "只把匿名汇总发给 Yiveno，不含线索原文、标题、链接。",
     "description": "UI string"
   },
   "settings_dual_thread_contribute_tip": {
@@ -5111,7 +5088,7 @@
     "description": "UI string"
   },
   "settings_personalization_export_v2_tip": {
-    "message": "Markdown 含亲写原文、了解分档与来源日期、已失效分区。JSON 含双时间、墓碑和否定证据，可经数据管理 Backup 恢复。勾选浏览习惯时只导出域名汇总。",
+    "message": "Markdown 含你写过的原文、已确认或已失效的了解及来源日期。JSON 含更完整的历史（含你否定过的记录），用数据管理里的备份恢复时，不会把你已去掉的再带回来。勾选浏览习惯时只导出域名汇总。",
     "description": "UI string"
   },
   "detail_note_created_at_title": {

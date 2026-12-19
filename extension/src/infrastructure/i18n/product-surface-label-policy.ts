@@ -139,7 +139,7 @@ export const PRODUCT_SURFACE_EXEMPT_KEYS: Readonly<Record<string, string>> = {
   settings_privacy_export_media_note: '下载备份类（Backup JSON / binaries）· 批 A 豁免',
 
   // —— 模型透明度句 ——
-  settings_ai_model_note: '模型透明度句（routed）· 批 A 豁免',
+  settings_ai_model_note: '模型透明度句（云端线索帮助说明）· 批 A 豁免',
   settings_ai_bullet_boundary: '模型透明度句（send / model）· 批 A 豁免',
 
   // —— JSON 格式名 ——
@@ -149,19 +149,6 @@ export const PRODUCT_SURFACE_EXEMPT_KEYS: Readonly<Record<string, string>> = {
   // —— 占位符名 $token$（chrome.i18n 占位，非产品词）· 批 D ——
   explain_reason_field_contains: '占位符名 $token$ · 批 D 收口',
   explain_reason_dated_note_contains: '占位符名 $token$ · 批 D 收口',
-
-  // —— 批 C 待改（命题 / 归因 / 墓碑 / Memory 叙事）——
-  settings_dual_thread_learning_no_attributions: '批 C 待改 · attributions / 归因',
-  review_featured_latest_today: '批 C 待改 · proposition / 命题',
-  review_featured_latest_yesterday: '批 C 待改 · 命题',
-  review_featured_shared_older: '批 C 待改 · 命题',
-  review_empty_no_notes_title: '批 C 待改 · 命题',
-  review_empty_no_yesterday: '批 C 待改 · 命题',
-  settings_personalization_notes_count: '批 C 待改 · 命题',
-  settings_privacy_restore_done: '批 C 待改 · 命题（zh）/ memories 叙事',
-  settings_personalization_export_v2_tip: '批 C 待改 · tombstones / 墓碑',
-  settings_voice_recall_open_hint: '批 C 待改 · 高置信',
-  settings_voice_recall_open_tip: '批 C 待改 · 高置信',
 
   // —— 批 D 待改（Vault 空态 / Follow 改名 / 清库回灌等）——
   vault_empty_all_body: '批 D 待改 · 混排资产流',

@@ -87,13 +87,13 @@
     "message": "Sign in"
   },
   "error_open_vault": {
-    "message": "Could not open the vault"
+    "message": "Couldn’t open the vault. Try again."
   },
   "error_open_settings": {
-    "message": "Could not open Settings"
+    "message": "Couldn’t open Settings. Try again."
   },
   "error_open_account": {
-    "message": "Could not open the account page"
+    "message": "Couldn’t open the account page. Try again."
   },
   "page_title_sidepanel": {
     "message": "Yiveno"
@@ -300,7 +300,7 @@
     }
   },
   "cold_start_detail_enrichment": {
-    "message": "Queued $queued$ for smarter matching",
+    "message": "Preparing $queued$ for better finds",
     "placeholders": {
       "queued": {
         "content": "$1",
@@ -315,7 +315,7 @@
     "message": "Vault preparation"
   },
   "cold_start_step_ai": {
-    "message": "Fuzzy-find polish (best effort)"
+    "message": "Getting better at finding (when it can)"
   },
   "cold_start_post_release_banner": {
     "message": "You can find things now—but it’s not at its best yet. Yiveno is still organizing your vault in the background. Give it a few minutes."
@@ -1603,24 +1603,19 @@
     "message": "Learning record"
   },
   "settings_dual_thread_learning_event_count": {
-    "message": "Events in sample: $1",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
-      }
-    }
+    "message": "Recent finds on this device"
   },
   "settings_dual_thread_learning_outcomes": {
-    "message": "Results"
+    "message": "How finds ended"
   },
   "settings_dual_thread_learning_confirms": {
-    "message": "Confirmations"
+    "message": "What you confirmed"
   },
   "settings_dual_thread_learning_timing": {
     "message": "How long finds took"
   },
   "settings_dual_thread_learning_timing_samples": {
-    "message": "Timed finds: $1",
+    "message": "Finds with a timing: $1",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -1647,7 +1642,7 @@
     "message": "Where finds went wrong"
   },
   "settings_dual_thread_learning_no_attributions": {
-    "message": "No attributions yet"
+    "message": "Nothing to show here yet"
   },
   "settings_data_clear_recall_adaptation": {
     "message": "Clear local finding adaptation records"
@@ -1714,12 +1709,7 @@
     "message": "Export"
   },
   "settings_privacy_export_done": {
-    "message": "Exported $COUNT$ local item(s)",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
-      }
-    }
+    "message": "Exported from this device"
   },
   "settings_privacy_restore": {
     "message": "Restore backup"
@@ -1728,7 +1718,7 @@
     "message": "Restore"
   },
   "settings_privacy_restore_done": {
-    "message": "Restored $ITEMS$ memories and $NOTES$ notes (skipped $SKIPPED$)",
+    "message": "Restored $ITEMS$ saved items and $NOTES$ notes (skipped $SKIPPED$)",
     "placeholders": {
       "ITEMS": {
         "content": "$1"
@@ -1751,12 +1741,7 @@
     "message": "This permanently deletes cloud memories and backups (not recoverable from backup). Local data stays by default. Continue?"
   },
   "settings_privacy_delete_cloud_done": {
-    "message": "Deleted $COUNT$ cloud item(s) and turned sync off",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
-      }
-    }
+    "message": "Cloud copies deleted; sync is off"
   },
   "settings_privacy_delete_account": {
     "message": "Delete account"
@@ -1772,15 +1757,7 @@
     "message": "This permanently deletes your account (cloud memories, login identity, and this account’s local memories). It cannot be undone. To sign out only, use Account. Continue?"
   },
   "settings_privacy_delete_account_done": {
-    "message": "Account deleted ($CLOUD$ cloud item(s); cleared $LOCAL$ local item(s))",
-    "placeholders": {
-      "CLOUD": {
-        "content": "$1"
-      },
-      "LOCAL": {
-        "content": "$2"
-      }
-    }
+    "message": "Account deleted"
   },
   "settings_privacy_working": {
     "message": "Working…"
@@ -1834,13 +1811,13 @@
     "description": "UI string"
   },
   "settings_ai_model_note": {
-    "message": "How requests are routed:"
+    "message": "How cloud clue help is provided:"
   },
   "settings_ai_bullet_clue": {
     "message": "Clue understanding: when you’re signed in, requests go through our cloud; if your allowance runs out or something fails, we fall back to on-device understanding."
   },
   "settings_ai_bullet_enrichment": {
-    "message": "When you save: occasional background suggestions; we validate them before writing, and never overwrite your note."
+    "message": "When you save, Yiveno may occasionally suggest extras in the background—and never overwrites your note."
   },
   "settings_ai_bullet_boundary": {
     "message": "We don’t send your entire vault to a model by default; models can’t directly change your vault."
@@ -2205,7 +2182,7 @@
     "message": "Couldn’t load clue-help allowance. Try again."
   },
   "settings_ai_quota_summary": {
-    "message": "Cloud clue help · $TIER$: $USED$ / $LIMIT$ this month, $DAILY_USED$ / $DAILY_LIMIT$ today. When the limit is reached, understanding falls back to rules; find still works.",
+    "message": "Cloud clue help · $TIER$: $USED$ / $LIMIT$ this month, $DAILY_USED$ / $DAILY_LIMIT$ today. When the limit is reached, understanding switches to on-device; Find still works.",
     "placeholders": {
       "TIER": {
         "content": "$1"
@@ -3889,7 +3866,7 @@
     }
   },
   "review_featured_shared_older": {
-    "message": "It mentions \"$1\", which also appears in $2 of your older notes",
+    "message": "It mentions \"$1\", which also appears in $2 of your older insights",
     "placeholders": {
       "term": {
         "content": "$1",
@@ -3911,10 +3888,10 @@
     }
   },
   "review_featured_latest_today": {
-    "message": "The latest proposition from today"
+    "message": "The latest insight from today"
   },
   "review_featured_latest_yesterday": {
-    "message": "Yesterday's newest note"
+    "message": "Yesterday’s newest insight"
   },
   "review_stale_reference_only": {
     "message": "For reference only"
@@ -4456,7 +4433,7 @@
     "message": "Voice shortcut"
   },
   "settings_voice_recall_open_hint": {
-    "message": "Browser transcription; confident matches open automatically. Audio isn't sent to Yiveno.",
+    "message": "The browser turns speech into text; clear matches can open on their own. Audio stays on this device.",
     "description": "UI string"
   },
   "common_cancel": {
@@ -4656,7 +4633,7 @@
     "message": "Delete this understanding"
   },
   "settings_personalization_notes_count": {
-    "message": "Derived notes"
+    "message": "Insights"
   },
   "settings_personalization_notes_count_value": {
     "message": "$1 on this device — open daily review"
@@ -5028,7 +5005,7 @@
     "message": "Clearing didn’t finish. You’re still signed in. You can retry."
   },
   "settings_privacy_restore_images_partial": {
-    "message": "$COUNT$ image(s) couldn’t be restored from the file. Other items were restored.",
+    "message": "$COUNT$ images couldn’t be restored from the file. Other items were restored.",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -5063,7 +5040,7 @@
     "description": "UI string"
   },
   "settings_voice_recall_open_tip": {
-    "message": "The browser transcribes speech. High-confidence matches can open automatically.",
+    "message": "The browser turns speech into text. Clear matches can open on their own.",
     "description": "UI string"
   },
   "settings_content_extract_toggle_tip": {
@@ -5079,11 +5056,11 @@
     "description": "UI string"
   },
   "settings_dual_thread_local_learning_tip": {
-    "message": "Yiveno already keeps a local find-session log (rolling 500). This switch turns on-device analysis for display only—it does not change retrieval yet. Turning off stops analysis; the log stays.",
+    "message": "Yiveno already keeps a short local log of recent finds. This switch only turns on on-device analysis for display—it doesn’t change how Find works yet. Turning off stops analysis; the log stays.",
     "description": "UI string"
   },
   "settings_dual_thread_contribute_hint": {
-    "message": "Only aggregated counts go to Yiveno research—never clue text, titles, or links.",
+    "message": "Only anonymized totals are shared with Yiveno—never clue text, titles, or links.",
     "description": "UI string"
   },
   "settings_dual_thread_contribute_tip": {
@@ -5111,7 +5088,7 @@
     "description": "UI string"
   },
   "settings_personalization_export_v2_tip": {
-    "message": "Markdown has your words, trust tiers with source dates, and a no-longer-current section. JSON keeps dual dates, tombstones, and denials—re-import via Backup restore. Checked browsing habits export domains only.",
+    "message": "Markdown keeps your words, what you’ve confirmed or marked outdated, and when each came from. JSON keeps the fuller history—including records you denied—so a backup restore won’t bring back what you already removed. Checked browsing habits export domains only.",
     "description": "UI string"
   },
   "detail_note_created_at_title": {
