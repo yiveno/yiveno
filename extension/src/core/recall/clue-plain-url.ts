@@ -175,7 +175,7 @@ export function serializeClueSegmentsToPlain(segments: CluePlainSegment[]): stri
 /**
  * **仅用户可见展示**：把 clue 纯文本里的 URL 换成缩短 host/path。
  * 不碰传输/存储/会话字面（prior utterances、RECALL_WITH_CLUE、aria 完整标题等仍用原文）。
- * 权威原则：`docs/product/Yiveno-可见与契约分面-体验原则.md`。
+ * 权威原则：`yiveno-docs/specs/product/Yiveno-可见与契约分面-体验原则.md`。
  */
 export function formatCluePlainForUserDisplay(plain: string): string {
   const trimmed = plain.trim()

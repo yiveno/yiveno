@@ -11,11 +11,11 @@
 
 ## 文档与决策
 
-- [ ] 行为/契约有变 → 已同步 [`Yiveno-产品文档-v4.0.md`](docs/product/Yiveno-产品文档-v4.0.md) 或工程文档
-- [ ] 换波次/焦点有变 → 已更新 [`CURRENT.md`](docs/product/CURRENT.md) 并运行 `bun run sync:ide-boot`
-- [ ] 不可逆分叉 → 已写/更新 [`docs/architecture/decisions/`](docs/architecture/decisions/) ADR
-- [ ] 术语/禁用词有变 → 已更新 [`Yiveno-术语表.md`](docs/product/Yiveno-术语表.md)
-- [ ] 品牌视觉有变 → 已改 [`docs/design/brand-assets/`](docs/design/brand-assets/) 并运行 `bun run sync:brand-assets`（见 [Checklist](docs/design/brand-asset-release-checklist.md)）
+- [ ] 行为/契约有变 → 已同步 `yiveno-docs/specs/product/Yiveno-产品文档-v4.0.md` 或工程文档
+- [ ] 换波次/焦点有变 → 已更新 `yiveno-docs/specs/product/CURRENT.md` 并运行 `bun run sync:ide-boot`
+- [ ] 不可逆分叉 → 已写/更新 `yiveno-docs/decisions/adr/` ADR
+- [ ] 术语/禁用词有变 → 已更新 `yiveno-docs/specs/product/Yiveno-术语表.md`
+- [ ] 品牌视觉有变 → 已改 [`docs/design/brand-assets/`](docs/design/brand-assets/) 并运行 `bun run sync:brand-assets`（见 `yiveno-docs/specs/design/brand-asset-release-checklist.md`）
 
 ## 验收归属（§1.1 · 至少勾一项）
 
@@ -36,12 +36,12 @@
 
 ## 双线程（§0.1.2 / ADR-016 · 方案/新能力必填；纯修回归可勾 N/A）
 
-权威：[`Yiveno-双线程发展原则.md`](docs/product/Yiveno-双线程发展原则.md)
+权威：`yiveno-docs/specs/product/Yiveno-双线程发展原则.md`
 
 - [ ] **N/A（纯修回归）** — 无新方案/新能力
 - [ ] 已填五问（用户问题 / 可观测 / 可证伪假设 / 如何改善产品 / 如何可靠）或在 PR 正文贴 Brief 节选
 - [ ] 出口：双赢 / 仅明线 / 仅暗线（离线+`dual-thread-notes`）
-- [ ] 若动受控适应旋钮 → 已对照 [`暗线基建-失败归因与受控适应.md`](docs/engineering/暗线基建-失败归因与受控适应.md) 登记表与 eval 门；Omnibox 禁区未突破 ADR-007
+- [ ] 若动受控适应旋钮 → 已对照 `yiveno-docs/specs/engineering/暗线基建-失败归因与受控适应.md` 登记表与 eval 门；Omnibox 禁区未突破 ADR-007
 - [ ] 未把行为数据写成「人脑定律」；未为暗线损害体验或默认上传私人全文
 
 ## 禁止项自检

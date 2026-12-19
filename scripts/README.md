@@ -1,7 +1,7 @@
 # Scripts 目录
 
 > 本目录包含 Yiveno 仓库的自动化脚本，分为**门禁脚本**（CI / git hook 强制）和**工具脚本**（按需使用）。  
-> **现行门禁单一索引：** [`docs/engineering/门禁地图.md`](../docs/engineering/门禁地图.md)（本 README 只列脚本入口，不复制 L1/L2/L3 整表）。
+> **现行门禁单一索引：** `yiveno-docs/specs/engineering/门禁地图.md`（本 README 只列脚本入口，不复制 L1/L2/L3 整表）。
 
 ---
 
@@ -105,7 +105,7 @@ bun run docs:sync-diagrams --id <id>    # 单图
 bun run docs:check-diagrams             # 仅门禁（CI / doc:check:all）
 ```
 
-**规范：** `docs/engineering/Yiveno-Mermaid图表规范.md` · `docs/diagrams/README.md`
+**规范：** `yiveno-docs/specs/engineering/Yiveno-Mermaid图表规范.md` · `yiveno-docs/specs/diagrams/README.md`
 
 ---
 
@@ -127,7 +127,7 @@ bun run docs:diagram-impact --base HEAD --id runtime.omnibox-offline-recall
 
 **输出：** stdout Markdown（或 `--json`）；可选 `--write-brief` → `docs/diagrams/.cache/DIAGRAM-CHANGE-IMPACT.md`（gitignore）。
 
-**报告：** `docs/diagrams/reports/2026-10-图表变更感知机制.md`
+**报告：** `yiveno-docs/reports/diagrams/2026-10-图表变更感知机制.md`
 
 ---
 
@@ -185,7 +185,7 @@ bun run watch              # = env:sync:dev + 启动 mprocs
 
 ### `sync-ide-boot.mjs`
 
-**作用：** 将 `docs/product/CURRENT.md` 的「当下」块同步至 `.cursor/rules/session-boot.mdc`。
+**作用：** 将 `yiveno-docs/specs/product/CURRENT.md` 的「当下」块同步至 `.cursor/rules/session-boot.mdc`。
 
 **背景：** `CURRENT.md` 是当下焦点的唯一手写源；`session-boot.mdc` 是 Cursor 每会话自动注入的「当下事实」。本脚本消除两处手双写。
 
@@ -229,7 +229,7 @@ bun run sync:brand-assets         # 同步（如有差异则写入）
 bun run sync:brand-assets --check # 仅校验，不同步
 ```
 
-**详细说明：** 见 `docs/design/brand-asset-release-checklist.md`。
+**详细说明：** 见 `yiveno-docs/specs/design/brand-asset-release-checklist.md`。
 
 ---
 
@@ -366,7 +366,7 @@ bun run check:commit-message -- .git/COMMIT_EDITMSG  # 手动调试
 
 ## GitHub Actions Workflows（`.github/workflows/`）
 
-> 门禁层级与命令权威表：[`docs/engineering/门禁地图.md`](../docs/engineering/门禁地图.md)。此处只做路径索引。
+> 门禁层级与命令权威表：`yiveno-docs/specs/engineering/门禁地图.md`。此处只做路径索引。
 
 | Workflow                                                                      | 触发                        | 职责摘要                                                                                         |
 | ----------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------ |

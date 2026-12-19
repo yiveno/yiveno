@@ -5,7 +5,7 @@ alwaysApply: true
 
 # Session Boot（Agent 开机层）
 
-> **本文件 = Cursor 每会话自动注入的「当下事实」。** 「当下」块由 `docs/product/CURRENT.md` 生成；改焦点时 **只改 CURRENT**，再 `bun run sync:ide-boot`（`doc:check` 会校验）。
+> **本文件 = Cursor 每会话自动注入的「当下事实」。** 「当下」块由 `yiveno-docs/specs/product/CURRENT.md` 生成；改焦点时 **只改 CURRENT**，再 `bun run sync:ide-boot`（`doc:check` 会校验）。
 
 <!-- SYNC:IDE_BOOT:START -->
 **最后更新：** 2026-12-13
@@ -65,15 +65,15 @@ alwaysApply: true
 | 主题                | 路径                                                |
 | ------------------- | --------------------------------------------------- |
 | 改版计划 / 市场调研 | **禁止**会话开头通读；仅任务明确需要时 `@` 对应章节 |
-| 术语                | `docs/product/Yiveno-术语表.md`                     |
-| 行为契约            | `docs/product/Yiveno-产品文档-v4.0.md` §0–§7        |
-| 当下详版            | `docs/product/CURRENT.md`                           |
-| ADR 全文            | `docs/architecture/decisions/`                      |
-| 完整纪律            | `.cursor/rules/project.mdc`                         |
+| 术语                | `yiveno-docs/specs/product/Yiveno-术语表.md`             |
+| 行为契约            | `yiveno-docs/specs/product/Yiveno-产品文档-v4.0.md` §0–§7 |
+| 当下详版            | `yiveno-docs/specs/product/CURRENT.md`                   |
+| ADR 全文            | `yiveno-docs/decisions/adr/`                             |
+| 完整纪律            | `.cursor/rules/project.mdc`                              |
 
 ## 任务纪律
 
-- **用户首条应含 Task Brief**（模板 `docs/product/AGENT-TASK-BRIEF.template.md`）：In/Out/验收/禁止；**以 Brief 的 scope 为准**
+- **用户首条应含 Task Brief**（模板 `yiveno-docs/specs/product/AGENT-TASK-BRIEF.template.md`）：In/Out/验收/禁止；**以 Brief 的 scope 为准**
 - **长会话收尾：** 模板内「会话收尾 · Handoff」→ 新会话首条粘贴 Handoff 块；提示词收尾若写明 commit + push → **照做**（2026-11-24 用户定）
 - 提示词已写明 commit + push 指令时照做即可，**不问**「要不要 commit / push」
 - **已排序且无冲突** → 按优先级依次落地；可问「做到哪一步」，**勿**问「选 A 还是 B」

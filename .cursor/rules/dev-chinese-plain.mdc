@@ -11,7 +11,7 @@ alwaysApply: false
 ## 产品面 vs 开发者面
 
 - **产品面 UI：** en + zh_CN；规则见 `project.mdc`「产品语言」。  
-- **产品概念叫法：** 以 `docs/product/Yiveno-术语表.md` 为准（clue / Recall / 附注）。  
+- **产品概念叫法：** 以 `yiveno-docs/specs/product/Yiveno-术语表.md` 为准（clue / Recall / 附注）。  
 - **行为/证据/交付：** `agent-core.mdc`；本附录只管本仓用词对照。
 
 ## 鉴权域常见对照（非闭集）
@@ -39,7 +39,7 @@ Omnibox「handoff → Side Panel」等**另一含义**须写清「换赛道交�
 
 ## 图表
 
-与 `docs/engineering/Yiveno-Mermaid图表规范.md` 一并遵守（节点中文行为句、复杂域名词表、禁裸消息字面量主路径）。
+与 `yiveno-docs/specs/engineering/Yiveno-Mermaid图表规范.md` 一并遵守（节点中文行为句、复杂域名词表、禁裸消息字面量主路径）。
 
 ## 适用范围（本仓）
 

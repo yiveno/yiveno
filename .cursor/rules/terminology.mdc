@@ -5,8 +5,8 @@ alwaysApply: true
 
 # Yiveno 术语（硬规则）
 
-**术语定义唯一权威：** `docs/product/Yiveno-术语表.md`（Normative Glossary）。  
-冲突时：**术语含义以术语表为准**；行为/契约以 `docs/product/Yiveno-产品文档-v4.0.md` §0–§7 为准。
+**术语定义唯一权威：** `yiveno-docs/specs/product/Yiveno-术语表.md`（Normative Glossary）。  
+冲突时：**术语含义以术语表为准**；行为/契约以 `yiveno-docs/specs/product/Yiveno-产品文档-v4.0.md` §0–§7 为准。
 
 ## 必记锚点
 
@@ -52,4 +52,4 @@ MemoryItem.clues.note   →  附注（Capture 时/事后写的提示）
 
 ## 完整定义
 
-见 `docs/product/Yiveno-术语表.md`（§1–§12）。
+见 `yiveno-docs/specs/product/Yiveno-术语表.md`（§1–§12）。

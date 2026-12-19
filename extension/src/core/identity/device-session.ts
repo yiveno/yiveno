@@ -3,7 +3,7 @@ import { z } from 'zod'
 /**
  * 扩展侧持久化的设备会话（D 方案 device token）。
  * 不存 Supabase access/refresh；Bearer 仅用 deviceToken。
- * 权威：docs/device-token-design.md §1.4 / §4。
+ * 权威：yiveno-docs/specs/auth/device-token-design.md §1.4 / §4。
  * 旧落盘若含遗留匿名标记字段，Zod 默认 strip 未知键，不报错。
  */
 export const DeviceSessionSchema = z.object({

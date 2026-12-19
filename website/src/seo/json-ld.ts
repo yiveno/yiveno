@@ -1,6 +1,6 @@
 /**
  * 官网 JSON-LD 构建（GEO / 常规 SEO）。
- * 事实须与可见文案、docs/pricing.md、Install CTA 一致；禁止 InStock 冒充可装。
+ * 事实须与可见文案、yiveno-docs/specs/billing/pricing.md、Install CTA 一致；禁止 InStock 冒充可装。
  */
 
 export const CANONICAL_ORIGIN = 'https://yiveno.com'

@@ -8,7 +8,7 @@
  *   await yiveno.getLastSaneFusionDecision()
  *   await yiveno.getLastBridgeCorroborationDecision()
  *
- * 总索引：docs/engineering/DEV-调试API.md
+ * 总索引：yiveno-docs/specs/engineering/DEV-调试API.md
  */
 
 import type { RecallTelemetryEvent } from '@/core/recall/recall-telemetry'

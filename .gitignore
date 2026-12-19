@@ -116,10 +116,6 @@ coverage/
 .nyc_output/
 test-results/
 reports/
-# 图表审阅报告（docs/diagrams/README：可提交；勿被上方 reports/ 吞掉）
-!docs/diagrams/reports/
-!docs/diagrams/reports/**
-
 # Mermaid 同步命令生成的 Agent Brief（可再生成 · 勿提交）
 docs/diagrams/.cache/
 

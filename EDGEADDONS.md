@@ -158,4 +158,4 @@ https://yiveno.com/privacy
 
 ## Edge 真机验收（提交前）
 
-清单权威：[`docs/engineering/Edge-真机验收清单.md`](docs/engineering/Edge-真机验收清单.md)。加载路径 = 仓库根 `dist/`（`cd extension && bun run build`）。覆盖：Side Panel、Capture、书签灌库、Find、Omnibox `yi`、官网桥（含 yiveno.cn）、`edge://extensions/shortcuts`、卸载页。
+清单权威：`yiveno-docs/specs/engineering/Edge-真机验收清单.md`。加载路径 = 仓库根 `dist/`（`cd extension && bun run build`）。覆盖：Side Panel、Capture、书签灌库、Find、Omnibox `yi`、官网桥（含 yiveno.cn）、`edge://extensions/shortcuts`、卸载页。

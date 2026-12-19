@@ -313,7 +313,7 @@ function buildMarkdownReport(result, { base, pathsMode, idFilter, commandLine })
   lines.push('1. 对每个命中 id：打开宿主 MD 中对应 Mermaid，对照本次 diff 中的命中文件')
   lines.push('2. 仅在行为/契约相对图有差异时改图；无差异则在对话注明「已复核无改」')
   lines.push('3. `bun run docs:check-diagrams`')
-  lines.push('4. 重大同步写 `docs/diagrams/reports/`')
+  lines.push('4. 重大同步写 `yiveno-docs/reports/diagrams/`')
   lines.push('')
   return lines.join('\n')
 }

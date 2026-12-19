@@ -1,7 +1,7 @@
 /**
  * Yiveno Brand Core + Product Roles + Layout tokens（v1 冻结，可外推）
  *
- * 权威：docs/design/Yiveno-设计标准-v1.md §2–§3 · DESIGN.md
+ * 权威：yiveno-docs/specs/design/Yiveno-设计标准-v1.md §2–§3 · yiveno-docs/specs/design/DESIGN.md
  * 官网 / 扩展业务 CSS 消费本文件；扩展自研 App* 控件。
  *
  * 组件层只消费 Product Roles / Spacing / Typography / Shape；

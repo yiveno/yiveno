@@ -2,7 +2,7 @@
  * 官网首屏关键壳：字体 / 布局 / Nav + reset。
  * Brand Core + Product Roles：@yiveno/design-tokens/css/brand.css
  * （MainLayout 以 ?raw 拼接内联；本文件不再重复 hex。）
- * 规范：docs/design/Yiveno-设计标准-v1.md · DESIGN.md
+ * 规范：yiveno-docs/specs/design/Yiveno-设计标准-v1.md · yiveno-docs/specs/design/DESIGN.md
  */
 :root {
   --font-display: 'Fraunces', 'Fraunces Fallback', Georgia, 'Times New Roman', serif;

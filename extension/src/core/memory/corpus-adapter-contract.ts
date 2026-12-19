@@ -2,7 +2,7 @@
  * 语料适配器（Corpus Adapter）契约旁挂类型。
  *
  * 产品 Normative：产品文档 §0.1.1「语料源可插拔」。
- * 工程说明：`docs/engineering/语料适配器契约.md`。
+ * 工程说明：`yiveno-docs/specs/engineering/语料适配器契约.md`。
  *
  * 本文件**不**实现第三方连接器；只固定插头形状与准入清单，避免日后各写一套。
  */
@@ -42,7 +42,7 @@ export type CorpusQualityGateResult = {
 
 /**
  * 外部语料源准入检查项 id（实现侧 checklist；顺序即推荐审题顺序）。
- * 与 `docs/engineering/语料适配器契约.md` §5 对齐。
+ * 与 `yiveno-docs/specs/engineering/语料适配器契约.md` §5 对齐。
  */
 export const CORPUS_ADAPTER_ADMISSION_CHECKS = [
   'proposition_before_after_recall', // 命题：接入前后口语找回对比

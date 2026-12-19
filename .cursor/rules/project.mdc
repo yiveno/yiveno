@@ -13,7 +13,7 @@ alwaysApply: true
 **仓库归属（勿误判）：** GitHub **Org** `yiveno` · 主仓 [`yiveno/yiveno`](https://github.com/yiveno/yiveno)；对应品牌 [`yiveno.com`](https://yiveno.com)，**不是**维护者个人名下的实验仓。
 
 **权威优先级（冲突时）：**
-**Agent 开机层** `.cursor/rules/session-boot.mdc`（alwaysApply · 当下+冻结）> **术语定义** `docs/product/Yiveno-术语表.md`（Glossary · 唯一权威）> **当下详版** `docs/product/CURRENT.md`（**只改本文** → `bun run sync:ide-boot`）> `docs/product/Yiveno-产品文档-v4.0.md`（Normative §0–§7 · 行为/契约）> **架构决策** `docs/architecture/decisions/` > **视觉/品牌** `docs/design/Yiveno-设计标准-v1.md`（≈ `docs/design/DESIGN.md`）> **本文件**（Yiveno AI 协作脚手架的**本仓权威**；`AGENTS.md` 为跨 IDE 薄指针）> 其它 steering。  
+**Agent 开机层** `.cursor/rules/session-boot.mdc`（alwaysApply · 当下+冻结）> **术语定义** `yiveno-docs/specs/product/Yiveno-术语表.md`（Glossary · 唯一权威）> **当下详版** `yiveno-docs/specs/product/CURRENT.md`（**只改本文** → `bun run sync:ide-boot`）> `yiveno-docs/specs/product/Yiveno-产品文档-v4.0.md`（Normative §0–§7 · 行为/契约）> **架构决策** `yiveno-docs/decisions/adr/` > **视觉/品牌** `yiveno-docs/specs/design/Yiveno-设计标准-v1.md`（≈ `yiveno-docs/specs/design/DESIGN.md`）> **本文件**（Yiveno AI 协作脚手架的**本仓权威**；`AGENTS.md` 为跨 IDE 薄指针）> 其它 steering。  
 改术语/概念叫法 → **先改术语表**再同步产品文档、设计标准、`.cursor/rules/terminology.mdc`、代码与 i18n。  
 改架构/消息协议/UI 硬约束 → **先改产品文档再改代码与本文件**；不可逆决策 → **补 ADR** 并更新 `CURRENT.md` + `bun run sync:ide-boot`；改品牌色/字体/物料气质 → **先改设计标准再改官网 CSS / MD token / logo**。附录 A 非实现范围。
 
@@ -24,14 +24,14 @@ alwaysApply: true
 
 | 改动面 | 必须同步的文档 |
 | --- | --- |
-| 术语 / 概念叫法 / 禁用词 | `docs/product/Yiveno-术语表.md`（Glossary · 唯一权威） |
-| **换波次 / 本周焦点** | `docs/product/CURRENT.md` → `bun run sync:ide-boot` |
-| **不可逆架构/产品分叉** | `docs/architecture/decisions/`（ADR）+ 产品文档 |
-| **可见面 vs 契约面（展示/传输）** | `docs/product/Yiveno-可见与契约分面-体验原则.md` + 产品文档 §0.1.3 |
-| 产品行为 / Recall / Capture / 配额 / 折叠键 / 消息协议 / 分层边界 | `docs/product/Yiveno-产品文档-v4.0.md`（Normative） |
-| 视觉 / 品牌 / token / 控件气质 | `docs/design/Yiveno-设计标准-v1.md`（及 `docs/design/DESIGN.md` 摘要若受影响） |
+| 术语 / 概念叫法 / 禁用词 | `yiveno-docs/specs/product/Yiveno-术语表.md`（Glossary · 唯一权威） |
+| **换波次 / 本周焦点** | `yiveno-docs/specs/product/CURRENT.md` → `bun run sync:ide-boot` |
+| **不可逆架构/产品分叉** | `yiveno-docs/decisions/adr/`（ADR）+ 产品文档 |
+| **可见面 vs 契约面（展示/传输）** | `yiveno-docs/specs/product/Yiveno-可见与契约分面-体验原则.md` + 产品文档 §0.1.3 |
+| 产品行为 / Recall / Capture / 配额 / 折叠键 / 消息协议 / 分层边界 | `yiveno-docs/specs/product/Yiveno-产品文档-v4.0.md`（Normative） |
+| 视觉 / 品牌 / token / 控件气质 | `yiveno-docs/specs/design/Yiveno-设计标准-v1.md`（及 `yiveno-docs/specs/design/DESIGN.md` 摘要若受影响） |
 | 环境变量 / 部署 / Worker 绑定 | `docs/ENVIRONMENT.md` 等既有工程文档 |
-| 工程约定（日志、倒排、语料适配器等） | 对应 `docs/engineering/*` |
+| 工程约定（日志、倒排、语料适配器等） | 对应 `yiveno-docs/specs/engineering/*` |
 | 新增 Background `message type` | `docs/engineering/background-message-types.registry` + `core/messaging/*` + handler +（核心表）产品文档 §4 |
 | manifest 权限 / `host_permissions` / CWS 上架披露 | 根目录 `CHROMEWEBSTORE.md` |
 | AI 行为 / 架构硬规则 | 本文件 + `AGENTS.md`（与产品文档冲突时仍以产品文档为准） |
@@ -105,7 +105,7 @@ alwaysApply: true
 ✅ 允许：改代码 + 对话内简述改动（文档同步仍必选）
 ✅ 用户要求 commit 时：message **必须中文**（`commit-message-core.mdc` + 本仓 `commit-message.mdc`）
 ✅ 代码注释 / JSDoc：**必须中文**（标识符、API 专有名词可保留英文）
-✅ 新增业务逻辑：**必须**有清晰 log + 中文注释（见 docs/engineering/业务日志与注释约定.md）
+✅ 新增业务逻辑：**必须**有清晰 log + 中文注释（见 yiveno-docs/specs/engineering/业务日志与注释约定.md）
 ✅ 用户可感改动：相关单测通过后，验证按 `collaboration.mdc`「测试分工」+ 下节「MCP 定向冒烟」（Cursor **不**对 `chrome-extension://` 冒充通过）
 ✅ 排查问题：能挂上的页面**优先**用 Chrome DevTools MCP 拿证据；扩展页 Cursor 宿主挂不上 → 移交阿黄 / Antigravity（见下「MCP 排查优先」）
 ✅ 扩展改动：维护根目录 `CHROMEWEBSTORE.md`（manifest 权限/上架/审核）；详规见 `store-disclosure.mdc`
@@ -139,7 +139,7 @@ alwaysApply: true
 
 ### Chrome 扩展 Agent Skills（优先级）
 
-**优先级（硬覆盖）：** `chrome-extensions` / `modern-web-guidance` / `impeccable` **只作参考**。与本文件、术语表、产品文档、或 `docs/design/Yiveno-设计标准-v1.md` 冲突时，**一律以 Yiveno 权威为准**；通用 skill 示例不得压过手势门口径（`extension-gesture-gate.mdc`）。
+**优先级（硬覆盖）：** `chrome-extensions` / `modern-web-guidance` / `impeccable` **只作参考**。与本文件、术语表、产品文档、或 `yiveno-docs/specs/design/Yiveno-设计标准-v1.md` 冲突时，**一律以 Yiveno 权威为准**；通用 skill 示例不得压过手势门口径（`extension-gesture-gate.mdc`）。
 
 **手势门红线：** `chrome.permissions.request` 与 `chrome.sidePanel.open` 只能在页面 handler 的同步前缀、首个 `await` 之前调用；SW **永不**调 `permissions.request`。详表与检查法见 `extension-gesture-gate.mdc`。
 
@@ -183,7 +183,7 @@ alwaysApply: true
 4. 按提示词范围用 `fill` / `click` / `wait_for` / `take_snapshot` / 控制台与网络工具；**禁止**用 `evaluate_script` 直调扩展消息冒充 UI 测试。
 5. 报完成时按提示词证据格式简述；扩展页项写「MCP 不可达，移交阿黄 / Antigravity」。
 
-扩展面条目与证据格式细则：`docs/engineering/MCP-回归清单.md`（定向冒烟 + 扩展面移交参考）。
+扩展面条目与证据格式细则：`yiveno-docs/specs/engineering/MCP-回归清单.md`（定向冒烟 + 扩展面移交参考）。
 
 ### MCP 排查优先（硬规则）
 
@@ -226,7 +226,7 @@ alwaysApply: true
 - 禁止：书签自动归夹当爽点、用查阅书签当主 demo、独立笔记主路径、过早 LLM/助理主卖点、空结果偏好建档闲聊、过早平台化、**神谕式唯一答案承诺**、**用通用 AI Search 冒充长期护城河**、**无痕迹时提前摊牌人生记忆产品**、**把双关后手当固定 Phase**、**用哲学句替代「那个找东西的」**。
 - Free/Pro：本机召回质量同档（关键词 + Hybrid）；付费锚 **Stock > Flow**（跨端同步 / 防死链副本 / 命题巡检 / 高阶导出）；LLM/embed 配额仅用量边界。未标「已上线」不得暗示可用（§0.4）。
 - **LLM 边界**（产品文档 §0.1.1 / §0.3 / M1）：概率生成不保证真实性 → 只做 NLU/意图/NLG（及候选上重排解释）；**禁止**直接查插改删数据平面。允许「结构化提议 → Zod/门禁 → 确定性代码执行」；事实源始终是 IndexedDB MemoryItem。**AI 是能力核心，不是宣传招牌。**
-- **语料适配器：** 摘录/书签为现有源；书签属浏览器，Yiveno 不做第三方书签导入。改版波次见 `docs/product/Yiveno-改版计划-v1.md`。
+- **语料适配器：** 摘录/书签为现有源；书签属浏览器，Yiveno 不做第三方书签导入。改版波次见 `yiveno-docs/specs/product/Yiveno-改版计划-v1.md`。
 - **M1：** 口语 → 精确检索约束；**有 LLM 默认理解**（规则仅降级）；Filter 仍关键词 + 硬约束。默认经 Cloudflare hosted/clue complete；可选 `yiveno.dev.clueLlm` 直连调试。见产品文档 §0.1.0。
 
 ---
@@ -253,7 +253,7 @@ UI 消息 shape（必须）：
 - `chrome.bookmarks.*` / `chrome.tabs.*` / `contextMenus` 等：仅 `extension/src/background/**`（及 SW 调用的 `infrastructure/browser/*`）。
 - UI：`extension/src/infrastructure/messaging/background-client.ts`，禁止直连 IndexedDB / 原生 Chrome 数据 API；**禁止** pages 直连 `application/`（经 background-client → SW；类型下沉 `core/`；存量运行时边精确 allowlist 随改动收敛）。
 - **禁止发明**新 message `type`：先改 `extension/src/core/messaging/*` 再接线。
-- **DDD 边界机器强制**（`eslint.config.js` · **GATE-01 / Queue 2A**）：`files` glob **相对仓根、与 cwd 无关**；`no-restricted-imports` / `no-restricted-syntax` **按层一块合并**（禁止后块整块覆盖）。生效面：`core/` 无 chrome.* / window.localStorage；`core/` 与 UI 直连 IndexedDB 阻断；presentation 禁 `chrome.bookmarks` / `chrome.tabs`；`infrastructure/**` 禁依赖 .vue；禁直连 `@supabase/supabase-js`（走 adapter）。分层宪法执法：`extension/src/tests/layer-dependency.contract.test.ts`（权威 `docs/architecture/extension-layer-constitution.md`）。**防复发：** `bun run doc:check` → `scripts/check-eslint-architecture-gate.mjs`（仓根 / `extension/` 两种 cwd print-config 一致 + 红绿探针）。message type ↔ handler ↔ schema ↔ 产品文档 §4 ↔ registry 同由 `doc:check` 校验。违反 → `lint:check` / `doc:check` 红。
+- **DDD 边界机器强制**（`eslint.config.js` · **GATE-01 / Queue 2A**）：`files` glob **相对仓根、与 cwd 无关**；`no-restricted-imports` / `no-restricted-syntax` **按层一块合并**（禁止后块整块覆盖）。生效面：`core/` 无 chrome.* / window.localStorage；`core/` 与 UI 直连 IndexedDB 阻断；presentation 禁 `chrome.bookmarks` / `chrome.tabs`；`infrastructure/**` 禁依赖 .vue；禁直连 `@supabase/supabase-js`（走 adapter）。分层宪法执法：`extension/src/tests/layer-dependency.contract.test.ts`（权威 `yiveno-docs/specs/architecture/extension-layer-constitution.md`）。**防复发：** `bun run doc:check` → `scripts/check-eslint-architecture-gate.mjs`（仓根 / `extension/` 两种 cwd print-config 一致 + 红绿探针）。message type ↔ handler ↔ schema ↔ 产品文档 §4 ↔ registry 同由 `doc:check` 校验。违反 → `lint:check` / `doc:check` 红。
 
 ### 2. DDD 分层
 
@@ -291,7 +291,7 @@ Background **无** `window` / `document` / `localStorage`。用全局 `setTimeou
 
 ## 组件查表（RULE-1 · 薄指针）
 
-> **条文权威：** [`docs/design/Yiveno-设计标准-v1.md`](../../docs/design/Yiveno-设计标准-v1.md) **§6**（组件 × 状态 / 页壳 / 弹窗交互）。本处**只列路径**，不复制条文。
+> **条文权威：** `yiveno-docs/specs/design/Yiveno-设计标准-v1.md` **§6**（组件 × 状态 / 页壳 / 弹窗交互）。本处**只列路径**，不复制条文。
 
 **13 个 App 原语（§6.5；`AppSelect` 暂缓）：**
 
@@ -332,9 +332,9 @@ Background **无** `window` / `document` / `localStorage`。用全局 `setTimeou
 
 ## 代码约定
 
-- TS：禁止 `any` / `as any`；外部数据 Zod 校验；**注释与 JSDoc 必须中文**（专有名词可保留英文）。**字符串联合 / `z.enum` 每个成员须行尾或 JSDoc 中文释义**（见 `docs/engineering/业务日志与注释约定.md`）。
+- TS：禁止 `any` / `as any`；外部数据 Zod 校验；**注释与 JSDoc 必须中文**（专有名词可保留英文）。**字符串联合 / `z.enum` 每个成员须行尾或 JSDoc 中文释义**（见 `yiveno-docs/specs/engineering/业务日志与注释约定.md`）。
 - **CSS / JS 展示分工：** 可见截断、自适应宽度、行数 clamp → **CSS**；JS/`core` → 业务与数据。禁止固定字符数硬截 UI 标题/标签/reason/preview 冒充布局省略。允许病态安全上限与真业务/协议限（omnibox、embedding、表单 max、预填短线索、telemetry）。详见 `AGENTS.md`「代码约定」。
-- **业务可观测性**：新增/改动业务路径必须有中文注释 + 关键步骤 log（开始/分支/成功失败）；失败禁止静默。扩展优先 `infrastructure/logging/flow-log.ts`；**scope 闭集** `log-scopes.ts`（`LogScope`）；Recall 理解层用注入 `trace`。长文本用 preview。详见 `docs/engineering/业务日志与注释约定.md`。
+- **业务可观测性**：新增/改动业务路径必须有中文注释 + 关键步骤 log（开始/分支/成功失败）；失败禁止静默。扩展优先 `infrastructure/logging/flow-log.ts`；**scope 闭集** `log-scopes.ts`（`LogScope`）；Recall 理解层用注入 `trace`。长文本用 preview。详见 `yiveno-docs/specs/engineering/业务日志与注释约定.md`。
 - Vue：`defineOptions({ name: 'ComponentName' })`。
 - 依赖：当前 extension 核心为 Vue + Zod；**不要**为约定空挂 mitt / Immer / VueUse / Pinia（需要时再引入）。
 - 锁文件：跟踪根目录 **`bun.lock`**（勿再忽略）；忽略旧 `bun.lockb`。

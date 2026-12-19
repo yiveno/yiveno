@@ -2,7 +2,7 @@
  * 语料锚点质量评估（R2 差距 G3 · R3 检索硬化切片）。
  *
  * 不新增持久化字段：写库仍靠 Zod；召回侧对 weak 降权，避免空壳书签假装可找回。
- * 产品：`docs/engineering/语料适配器契约.md`；类型：`corpus-adapter-contract.ts`。
+ * 产品：`yiveno-docs/specs/engineering/语料适配器契约.md`；类型：`corpus-adapter-contract.ts`。
  */
 
 import type { CorpusQualityGateResult } from '@/core/memory/corpus-adapter-contract'

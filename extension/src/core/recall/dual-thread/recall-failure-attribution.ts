@@ -2,7 +2,7 @@
  * 暗线 · Recall 失败环节归因（双线程基建）。
  * 纯 schema + 辅助映射；不自动判定根因、无 Chrome 依赖。
  *
- * 权威说明：docs/engineering/暗线基建-失败归因与受控适应.md
+ * 权威说明：yiveno-docs/specs/engineering/暗线基建-失败归因与受控适应.md
  */
 
 import { z } from 'zod'

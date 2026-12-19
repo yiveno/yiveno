@@ -5,8 +5,8 @@
  * 用法：
  *   await yiveno.exportDualThreadAggregateSketch()
  *
- * 总索引：docs/engineering/DEV-调试API.md
- * 权威：docs/engineering/暗线基建-失败归因与受控适应.md
+ * 总索引：yiveno-docs/specs/engineering/DEV-调试API.md
+ * 权威：yiveno-docs/specs/engineering/暗线基建-失败归因与受控适应.md
  */
 
 import {

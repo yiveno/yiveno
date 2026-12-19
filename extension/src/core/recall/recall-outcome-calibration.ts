@@ -11,7 +11,7 @@ export const RECALL_OUTCOME_DWELL_THRESHOLD_MS = 10_000
 /**
  * C2 是否允许写入 settled 正例。
  * Normative：默认 false；仅当相对 gold / 出口 Found 的 False target 过门后改为 true。
- * @see docs/engineering/R4-Outcome-Labeling-P2-校准.md
+ * @see yiveno-docs/archive/repo-archive/engineering/R4-Outcome-Labeling-P2-校准.md
  */
 export const RECALL_OUTCOME_C2_SETTLE_ENABLED = false
 

@@ -6,7 +6,7 @@
  *   await yiveno.seedRecallProbe({ replace: true, personas: ['researcher','creator','developer'] })
  *   await yiveno.cleanupProbe({ noiseOrDiversity: true, removeProbeFolder: true })
  *
- * 总索引：docs/engineering/DEV-调试API.md
+ * 总索引：yiveno-docs/specs/engineering/DEV-调试API.md
  */
 
 import {

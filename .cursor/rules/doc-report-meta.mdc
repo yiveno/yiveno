@@ -1,5 +1,5 @@
 ---
-globs: docs/engineering/**/*.md
+description: 在独立文档仓 yiveno-docs/reports/ 撰写或修改长篇审计报告、设计稿、方案报告时加载。规定中文命名与 YAML frontmatter 时间戳规范。
 alwaysApply: false
 ---
 

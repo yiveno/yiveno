@@ -7,7 +7,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178c6?logo=typescript)](https://www.typescriptlang.org)
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-Worker-f38020?logo=cloudflare)](https://workers.cloudflare.com)
 
-Yiveno：**那个找东西的**（Capture 低负担 + Recall 高置信邻域；Top1=建议）。基于 Vue 3 + TypeScript + Cloudflare Worker 的 Monorepo。产品规格以 [`docs/product/Yiveno-产品文档-v4.0.md`](docs/product/Yiveno-产品文档-v4.0.md) 为准；**术语**见 [`docs/product/Yiveno-术语表.md`](docs/product/Yiveno-术语表.md)。
+Yiveno：**那个找东西的**（Capture 低负担 + Recall 高置信邻域；Top1=建议）。基于 Vue 3 + TypeScript + Cloudflare Worker 的 Monorepo。产品规格以 `yiveno-docs/specs/product/Yiveno-产品文档-v4.0.md` 为准；**术语**见 `yiveno-docs/specs/product/Yiveno-术语表.md`。
 
 **仓库与品牌：** 本仓归 GitHub Organization **[`yiveno`](https://github.com/yiveno)**（[`yiveno/yiveno`](https://github.com/yiveno/yiveno)），对应独立产品 **[yiveno.com](https://yiveno.com)**，不是维护者个人名下的 side project。
 
@@ -30,7 +30,7 @@ Yiveno：**那个找东西的**（Capture 低负担 + Recall 高置信邻域；T
 ### 前置要求
 
 - **Bun** >= 1.0.0 ([安装指南](https://bun.sh))
-- **Git LFS**（品牌母本大图；[ADR-006](docs/architecture/decisions/ADR-006-brand-assets-git-lfs.md)）
+- **Git LFS**（品牌母本大图；`yiveno-docs/decisions/adr/ADR-006-brand-assets-git-lfs.md`）
 - **Chrome** / **Edge** 浏览器 (Manifest V3支持)
 
 ### 安装依赖
@@ -130,10 +130,10 @@ bun run --cwd extension build:prod
 
 后续找品牌规范、logo 母本、favicon、商店宣传图，优先看这 4 个入口：
 
-- 视觉规范：`docs/design/Yiveno-设计标准-v1.md`
-- 设计摘要：`docs/design/DESIGN.md`
-- **品牌发版母本：** `docs/design/brand-assets/` → [`brand-asset-release-checklist.md`](docs/design/brand-asset-release-checklist.md)（`bun run sync:brand-assets`）
-- 项目内正式品牌资产目录：`docs/design/brand-assets/README.md`
+- 视觉规范：`yiveno-docs/specs/design/Yiveno-设计标准-v1.md`
+- 设计摘要：`yiveno-docs/specs/design/DESIGN.md`
+- **品牌发版母本：** `docs/design/brand-assets/` → `yiveno-docs/specs/design/brand-asset-release-checklist.md`（`bun run sync:brand-assets`）
+- 项目内正式品牌资产目录说明：`yiveno-docs/specs/design/brand-assets-README.md`
 
 运行时使用中的资产位置：
 
@@ -169,12 +169,11 @@ yiveno/                             # Monorepo 根目录
 │   └── yiveno-probe/              # DEV 探针语料 / Probe Console
 │
 ├── scripts/                        # 跨 workspace 脚本（见 scripts/README.md）
-├── docs/
-│   ├── product/                   # CURRENT、术语表、产品文档
-│   ├── design/                    # 设计标准 + DESIGN.md 摘要
-│   ├── architecture/              # ADR
-│   ├── engineering/               # 工程约定
-│   └── （归档/研究材料已迁独立文档仓 yiveno-docs archive/repo-archive/）
+├── docs/                           # 仅存机器契约与 LFS 品牌母本（见 docs/README.md）
+│   ├── ENVIRONMENT.md             # env 契约回写目标
+│   ├── diagrams/registry.json     # Mermaid 业务图注册表
+│   ├── engineering/background-message-types.registry
+│   └── design/brand-assets/       # LFS 品牌母本与截图脚本（散文正本全量在 yiveno-docs）
 │
 ├── supabase/                       # 数据库迁移
 ├── .cursor/rules/                  # Cursor Agent 规则（唯一激活 IDE 入口）
@@ -195,7 +194,7 @@ yiveno/                             # Monorepo 根目录
 
 ### 架构分层（Extension）
 
-DDD 分层（约定见 [产品文档 v4.0](docs/product/Yiveno-产品文档-v4.0.md)）：
+DDD 分层（约定见 `yiveno-docs/specs/product/Yiveno-产品文档-v4.0.md`）：
 
 ```
 ┌─────────────────────────────────────────┐
@@ -330,8 +329,8 @@ bun run --cwd worker db:reset # 重置本地数据库
 
 ### 📦 产品文档（唯一正文）
 
-- [Yiveno 术语表](docs/product/Yiveno-术语表.md)（概念叫法唯一权威）
-- [Yiveno 产品文档 v4.0](docs/product/Yiveno-产品文档-v4.0.md)
+- `yiveno-docs/specs/product/Yiveno-术语表.md`（概念叫法唯一权威）
+- `yiveno-docs/specs/product/Yiveno-产品文档-v4.0.md`（产品文档 v4.0）
 - [`docs/` 目录说明](docs/README.md)
 - [环境变量方案](docs/ENVIRONMENT.md)
 
@@ -339,7 +338,7 @@ bun run --cwd worker db:reset # 重置本地数据库
 
 ### 🏗️ 架构与工程
 
-- 以 [产品文档 v4.0](docs/product/Yiveno-产品文档-v4.0.md) 为准；仓库内若仍有独立架构 `.md` 与正文冲突，以正文为准。
+- 以 `yiveno-docs/specs/product/Yiveno-产品文档-v4.0.md` 为准；散文与 ADR 正本全量维护于独立文档仓 `yiveno-docs`。
 - Cursor 规则：`.cursor/rules/project.mdc`
 - AI 协作：`AGENTS.md`
 

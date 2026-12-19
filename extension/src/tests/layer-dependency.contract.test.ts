@@ -1,7 +1,7 @@
 /**
  * 扩展目录分层宪法 · 层依赖契约。
  *
- * 权威矩阵：docs/architecture/extension-layer-constitution.md
+ * 权威矩阵：yiveno-docs/specs/architecture/extension-layer-constitution.md
  * 枚举证据快照：0db879dd（2026-12-17 修订批基线）· 精确锁边；矩阵违规只许减少。
  *
  * 真扫描 extension/src 生产源码（.ts/.tsx/.vue/.js/.mjs/.mts/.css；

@@ -6,7 +6,7 @@ alwaysApply: false
 # CI / 门禁 / 本地工具链（本仓 L2）
 
 > **always 保留：** Problems 混 ESLint 说明；试听懂必跑 `nlu:try`、禁加回 `parse-gold`。见 `project.mdc`「验证」。  
-> **现行门禁单一索引权威：** [`docs/engineering/门禁地图.md`](../../docs/engineering/门禁地图.md)（L1/L2/L3 · hooks 三件 · CI 三 job · 周检 · SL/ES/G）。本文件只补工具链职责，**不**再复制整表。
+> **现行门禁单一索引权威：** `yiveno-docs/specs/engineering/门禁地图.md`（L1/L2/L3 · hooks 三件 · CI 三 job · 周检 · SL/ES/G）。本文件只补工具链职责，**不**再复制整表。
 
 ## 质量门禁三层职责
 
@@ -45,5 +45,5 @@ pre-push **不跑** ESLint、全仓 typecheck、**任何 build/打包**（本机
 - 日常：`bun run typecheck`（workspaces 并行；extension=`vue-tsc -b` 整图 app+node+vitest）、`bun run lint:check`、`bun run i18n:check`、目标单测
 - 三端并行：`bun run watch` / `bun run dev`（mprocs）或 `bun run watch:stream`（混流）；扩展重建后需 `chrome://extensions` 刷新
 - 合并前 / 发布前：`bun run typecheck:force`、`bun run lint:check`、`bun run i18n:check`、`bun run doc:check:all`、`bun run env:contract:check`、`bun run test:run`（extension+worker+website+probe）、全口径 `bun run knip`
-- 品牌视觉发版：改 `docs/design/brand-assets/` → `bun run sync:brand-assets`（见 `docs/design/brand-asset-release-checklist.md`）；母本走 Git LFS，clone 后 `bun run setup:git-lfs`（ADR-006）
+- 品牌视觉发版：改 `docs/design/brand-assets/` → `bun run sync:brand-assets`（见 `yiveno-docs/specs/design/brand-asset-release-checklist.md`）；母本走 Git LFS，clone 后 `bun run setup:git-lfs`（ADR-006）
 - Knip：全口径必须写 `bun run knip`（包装 `scripts/run-knip.mjs`，固定仓根 cwd + `knip.json`）；`knip:extension`；其它 workspace 经包装传 `--workspace`；**禁止**在汇报里简写漏 cwd。zod 4 起与 knip `zod/mini` 兼容，已不再用 `.cache/knip-runner` 隔离安装。

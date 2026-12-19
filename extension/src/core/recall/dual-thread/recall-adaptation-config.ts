@@ -2,7 +2,7 @@
  * 暗线 · 受控适应配置登记（脚手架）。
  * 只登记「有哪些旋钮、在哪、如何回退」——**不**在运行时自动改值。
  *
- * 权威：docs/engineering/暗线基建-失败归因与受控适应.md · ADR-016
+ * 权威：yiveno-docs/specs/engineering/暗线基建-失败归因与受控适应.md · ADR-016
  */
 
 import { z } from 'zod'

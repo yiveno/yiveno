@@ -6,7 +6,7 @@
  *   checkClueGateway('asdasd')
  *   yiveno.checkClueGateway('poem')
  *
- * 总索引：docs/engineering/DEV-调试API.md
+ * 总索引：yiveno-docs/specs/engineering/DEV-调试API.md
  */
 
 import { selectClueProcessingDisposition } from '@/core/recall/understand/select-clue-processing-disposition'
