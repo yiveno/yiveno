@@ -13,7 +13,7 @@ import type {
  *
  * 仍被 `metrics.ts` 槽位一致率与 `diffParseGoldSlots` 使用。
  * 全表 `PARSE_GOLD_CASES` 与 `ParseGoldCase` 门禁壳已随 parse-gold:llm 报告链退役删除
- *（历史表见 `docs/audits/snapshots/`）。
+ *（历史表见 `yiveno-docs` `reports/repo-audits/snapshots/`）。
  */
 export interface ParseGoldSlots {
   timeLabel?: RecallRelativeTimeLabel | null

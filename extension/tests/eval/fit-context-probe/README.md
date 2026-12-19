@@ -40,4 +40,4 @@
 - `runs/latest-rank-summary.json` · `latest-rank-slim.json`
 - `runs/round1-*` / `round2-*`（两轮对比）
 - 完整时间戳 dump：本地-only（gitignore）
-- 结论文档：`docs/audits/2026-12-双向NLU-处境契合离线探针.md`
+- 结论文档：`yiveno-docs` `reports/repo-audits/2026-12-双向NLU-处境契合离线探针.md`

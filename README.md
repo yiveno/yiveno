@@ -174,7 +174,7 @@ yiveno/                             # Monorepo 根目录
 │   ├── design/                    # 设计标准 + DESIGN.md 摘要
 │   ├── architecture/              # ADR
 │   ├── engineering/               # 工程约定
-│   └── archive/                   # 已归档研究 / 历史工程材料
+│   └── （归档/研究材料已迁独立文档仓 yiveno-docs archive/repo-archive/）
 │
 ├── supabase/                       # 数据库迁移
 ├── .cursor/rules/                  # Cursor Agent 规则（唯一激活 IDE 入口）
@@ -191,7 +191,7 @@ yiveno/                             # Monorepo 根目录
 └── bun.lock
 ```
 
-**本地可删、会再生成：** `dist/`、`artifacts/`、`.cache/`、`.astro/`、`.env.runtime/`（见 `docs/ENVIRONMENT.md`）。研究材料在 `docs/archive/`；历史 `yiveno-brand-kit/` 已移除。
+**本地可删、会再生成：** `dist/`、`artifacts/`、`.cache/`、`.astro/`、`.env.runtime/`（见 `docs/ENVIRONMENT.md`）。研究材料在独立文档仓 `yiveno-docs` `archive/repo-archive/`；历史 `yiveno-brand-kit/` 已移除。
 
 ### 架构分层（Extension）
 
