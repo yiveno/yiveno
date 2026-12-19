@@ -127,7 +127,7 @@ describe('bookmark-note-asset-sync', () => {
     expect(r.appliedRemote).toBe(1)
   })
 
-  it('push 切片：超过 CHUNK 分片，preference 仅首片', async () => {
+  it('push 切片：超过 CHUNK 分片，preference 仅首片；进度分子随片完成推进', async () => {
     const notes = Array.from({ length: BOOKMARK_NOTE_PUSH_CHUNK_SIZE + 3 }, (_, i) =>
       remoteRow(`n${i}`, '2026-01-01T00:00:00.000Z')
     )
@@ -140,10 +140,14 @@ describe('bookmark-note-asset-sync', () => {
       updatedAt: '2026-01-01T00:00:00.000Z',
       deletedAt: null
     }
+    const progressLog: Array<{ processed: number; total: number }> = []
     await pushAssetsWithBookmarkNoteChunks({
       accessToken: 'ydt_t',
       preference,
-      bookmarkNotes: notes
+      bookmarkNotes: notes,
+      onBatchProgress: p => {
+        progressLog.push({ ...p })
+      }
     })
     expect(pushMock).toHaveBeenCalledTimes(2)
     expect(pushMock.mock.calls[0]![1]).toEqual(
@@ -161,6 +165,10 @@ describe('bookmark-note-asset-sync', () => {
       })
     )
     expect((pushMock.mock.calls[1]![1] as { preference?: unknown }).preference).toBeUndefined()
+    expect(progressLog).toEqual([
+      { processed: BOOKMARK_NOTE_PUSH_CHUNK_SIZE, total: BOOKMARK_NOTE_PUSH_CHUNK_SIZE + 3 },
+      { processed: BOOKMARK_NOTE_PUSH_CHUNK_SIZE + 3, total: BOOKMARK_NOTE_PUSH_CHUNK_SIZE + 3 }
+    ])
   })
 
   it('push 中途失败抛错（已成功片靠 LWW 幂等）', async () => {

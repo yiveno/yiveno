@@ -163,6 +163,11 @@ export async function pushAssetsWithBookmarkNoteChunks(input: {
   bookmarkNotes: BookmarkNoteAssetPayload[]
   noteEntries?: NoteEntryAssetPayload[]
   isGenerationValid?: BookmarkNoteGenerationGuard
+  /**
+   * 每片 HTTP 成功后回调（processed=已推条数累计，total=notes+entries）。
+   * 仅偏好、无附注切片时不回调（整包无中间计数）。
+   */
+  onBatchProgress?: (progress: { processed: number; total: number }) => void | Promise<void>
 }): Promise<void> {
   const notes = input.bookmarkNotes
   const entries = input.noteEntries ?? []
@@ -174,29 +179,42 @@ export async function pushAssetsWithBookmarkNoteChunks(input: {
     return
   }
 
+  const total = notes.length + entries.length
+  let processed = 0
+
   // 统一按 chunk 尺寸轮转：先推完 bookmarkNotes，再推 noteEntries；preference 仅第一片
   let sentFirst = false
   const sendChunk = async (chunk: {
     bookmarkNotes?: BookmarkNoteAssetPayload[]
     noteEntries?: NoteEntryAssetPayload[]
+    chunkCount: number
   }) => {
     await assertGenerationValid(input.isGenerationValid)
     const isFirst = !sentFirst
     sentFirst = true
     await pushRemoteSyncAssets(input.accessToken, {
       ...(isFirst && input.preference ? { preference: input.preference } : {}),
-      ...chunk
+      ...(chunk.bookmarkNotes ? { bookmarkNotes: chunk.bookmarkNotes } : {}),
+      ...(chunk.noteEntries ? { noteEntries: chunk.noteEntries } : {})
     })
+    processed += chunk.chunkCount
+    if (input.onBatchProgress) {
+      await input.onBatchProgress({ processed, total })
+    }
   }
 
   for (let offset = 0; offset < notes.length; offset += BOOKMARK_NOTE_PUSH_CHUNK_SIZE) {
+    const slice = notes.slice(offset, offset + BOOKMARK_NOTE_PUSH_CHUNK_SIZE)
     await sendChunk({
-      bookmarkNotes: notes.slice(offset, offset + BOOKMARK_NOTE_PUSH_CHUNK_SIZE)
+      bookmarkNotes: slice,
+      chunkCount: slice.length
     })
   }
   for (let offset = 0; offset < entries.length; offset += BOOKMARK_NOTE_PUSH_CHUNK_SIZE) {
+    const slice = entries.slice(offset, offset + BOOKMARK_NOTE_PUSH_CHUNK_SIZE)
     await sendChunk({
-      noteEntries: entries.slice(offset, offset + BOOKMARK_NOTE_PUSH_CHUNK_SIZE)
+      noteEntries: slice,
+      chunkCount: slice.length
     })
   }
 }

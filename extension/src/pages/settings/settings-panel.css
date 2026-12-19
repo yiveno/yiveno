@@ -221,27 +221,66 @@ button.settings-privacy-banner__link {
   align-items: center;
 }
 
-/** 同步状态行：固定行高；左文案右纯图标；切换只换内容不改几何 */
+/**
+ * 同步状态行：文案左 | 进度条中（max 200px）| 立即同步按钮右钉。
+ * 右内边距与上方 .settings-toggle 同为 --space-md，按钮右端与开关右端共竖线。
+ * gap = --space-md（16px，与卡内水平 padding 同档）；行高钉 40px 三态一致。
+ * 覆盖 .settings-group__status 上下 padding，避免 border-box 挤扁按钮。
+ */
+.settings-group__card .settings-group__status.settings-sync-status-row {
+  padding-block: 0;
+  padding-inline: var(--space-md);
+}
+
 .settings-sync-status-row {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: var(--space-sm);
+  gap: var(--space-md);
   box-sizing: border-box;
   min-height: 40px;
+  height: 40px;
+  /* 焦点环用 inset，禁止溢出分隔线；勿 hidden 裁切 */
+  overflow: visible;
 }
 
 .settings-sync-status-row__text {
-  flex: 1;
-  min-width: 0;
+  flex: 0 0 auto;
   margin: 0;
   font-size: var(--text-meta);
   line-height: var(--leading-snug);
   color: var(--on-surface-muted);
+  white-space: nowrap;
+}
+
+/** 文案后生长、封顶；剩余空档由按钮 margin-left:auto 吃掉，文案长短不挪按钮 */
+.settings-sync-status-row__progress {
+  flex: 1 1 auto;
+  width: auto;
+  max-width: var(--progress-inline-max-width);
+  min-width: 0;
+  margin: 0;
+}
+
+/**
+ * 立即同步：margin-left:auto 钉右端（与开关同 padding-inline-end）。
+ * 盒 32×32 落在 40px 行内；focus-visible inset，环不溢出分隔线。
+ * 选择器含 .app-icon-button 以压过组件 scoped 40×40。
+ * 同步中仅换旋转 icon，盒尺寸不变。
+ */
+.settings-sync-status-row .app-icon-button.settings-sync-status-row__refresh {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+}
+
+.settings-sync-status-row .app-icon-button.settings-sync-status-row__refresh:focus-visible {
+  outline-offset: -2px;
 }
 
 .settings-sync-status-row__refresh--spinning {
   cursor: default;
+  pointer-events: none;
 }
 
 .settings-sync-status-row__refresh--spinning svg {

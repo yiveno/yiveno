@@ -160,6 +160,7 @@ const progressValue = computed((): number | null => {
         v-if="progressValue !== null"
         class="cold-start-gate__bar"
         :value="progressValue"
+        :sheen="true"
         :aria-label="t('cold_start_progress_aria')"
       />
       <AppLinearProgress

@@ -2088,6 +2088,22 @@
   "settings_sync_now_working": {
     "message": "Syncing…"
   },
+  "settings_sync_progress_counted": {
+    "message": "Syncing… · $PERCENT$%",
+    "placeholders": {
+      "PERCENT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_sync_progress_failed_counted": {
+    "message": "Sync failed at $PERCENT$%. Click the icon to retry.",
+    "placeholders": {
+      "PERCENT": {
+        "content": "$1"
+      }
+    }
+  },
   "settings_sync_now_done": {
     "message": "Synced: received $PULLED$ · sent $PUSHED$",
     "placeholders": {

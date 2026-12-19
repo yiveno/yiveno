@@ -1074,6 +1074,8 @@ export const MESSAGE_KEYS = [
   'settings_sync_now_done',
   'settings_sync_now_working',
   'settings_sync_pro_required_hint',
+  'settings_sync_progress_counted',
+  'settings_sync_progress_failed_counted',
   'settings_sync_remote_count',
   'settings_sync_sign_in_required',
   'settings_sync_status_failed',

@@ -71,6 +71,10 @@ vi.mock('@/infrastructure/identity/sync-runtime-service', () => ({
     state: 'idle' as const,
     ...patch
   })),
+  settleSyncRuntimeSuccess: vi.fn(async () => ({
+    state: 'idle' as const,
+    lastCompletedAt: new Date().toISOString()
+  })),
   setSyncRuntime: vi.fn(),
   resetSyncRuntimeToDefault: vi.fn(async () => ({ state: 'idle' as const })),
   watchSyncRuntimeStorage: vi.fn(() => () => undefined)

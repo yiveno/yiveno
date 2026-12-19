@@ -14,11 +14,12 @@ const fetchBehaviorHistoryImportStatusMock = vi.hoisted(() => vi.fn())
 const fetchLoginMigrationStatusMock = vi.hoisted(() => vi.fn())
 const fetchAiHostedQuotaMock = vi.hoisted(() => vi.fn())
 const setSyncEnabledMock = vi.hoisted(() => vi.fn())
+const ackPrivacyNoticeMock = vi.hoisted(() => vi.fn())
 const showToastErrorMock = vi.hoisted(() => vi.fn())
 const getSyncRuntimeMock = vi.hoisted(() => vi.fn())
 
 vi.mock('@/infrastructure/messaging/background-client', () => ({
-  ackPrivacyNotice: vi.fn(),
+  ackPrivacyNotice: (...args: unknown[]) => ackPrivacyNoticeMock(...args),
   authSignIn: vi.fn(),
   authSignOut: vi.fn(),
   clearLocalMemory: vi.fn(),
@@ -101,6 +102,7 @@ vi.mock('@/infrastructure/browser/website-page', () => ({
 vi.mock('@/infrastructure/identity/sync-runtime-service', () => ({
   getSyncRuntime: (...args: unknown[]) => getSyncRuntimeMock(...args),
   patchSyncRuntime: vi.fn(),
+  settleSyncRuntimeSuccess: vi.fn(),
   setSyncRuntime: vi.fn(),
   resetSyncRuntimeToDefault: vi.fn(),
   watchSyncRuntimeStorage: () => () => {}
@@ -392,5 +394,170 @@ describe('handleSyncToggle 乐观翻转', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('privacy_sync 确认后弹窗立即关闭，不在弹窗内 loading', async () => {
+    harness = mountPage()
+    const { api } = harness
+    await api.loadSyncContext()
+    api.subscriptionIsPro.value = true
+    api.privacyNoticeAcked.value = false
+    api.syncEnabled.value = false
+
+    await api.handleSyncToggle(true)
+    expect(api.confirmDialogAction.value).toBe('privacy_sync')
+    api.privacySyncConsentChecked.value = true
+
+    let resolveAck: (value: unknown) => void = () => undefined
+    ackPrivacyNoticeMock.mockReturnValue(
+      new Promise(resolve => {
+        resolveAck = resolve
+      })
+    )
+    setSyncEnabledMock.mockResolvedValue({
+      ok: true,
+      syncPrefs: { enabled: true },
+      localCount: 0,
+      remoteCount: 0
+    })
+
+    const running = api.runConfirmDialog()
+    // 确认瞬间：弹窗已关、无处理中文案驱动、ack 仍在飞
+    expect(api.confirmDialogAction.value).toBe(null)
+    expect(api.confirmDialogOpen.value).toBe(false)
+    expect(api.confirmDialogLoading.value).toBe(false)
+    expect(ackPrivacyNoticeMock).toHaveBeenCalled()
+    expect(api.savingSync.value).toBe(true)
+
+    resolveAck({ ok: true })
+    await running
+    expect(api.savingSync.value).toBe(false)
+    expect(api.syncEnabled.value).toBe(true)
+    expect(api.privacyNoticeAcked.value).toBe(true)
+  })
+
+  it('同步进行期开关不可翻转；落定后恢复可点', async () => {
+    harness = mountPage()
+    const { api } = harness
+    await api.loadSyncContext()
+    api.subscriptionIsPro.value = true
+    api.privacyNoticeAcked.value = true
+    api.syncEnabled.value = false
+
+    let resolveEnable: (value: unknown) => void = () => undefined
+    setSyncEnabledMock.mockReturnValue(
+      new Promise(resolve => {
+        resolveEnable = resolve
+      })
+    )
+
+    const pending = api.handleSyncToggle(true)
+    expect(api.syncEnabled.value).toBe(true)
+    expect(api.savingSync.value).toBe(true)
+    expect(api.syncToggleDisabled.value).toBe(true)
+
+    // 进行期再点关闭：无效果、不排队
+    await api.handleSyncToggle(false)
+    expect(api.syncEnabled.value).toBe(true)
+    expect(setSyncEnabledMock).toHaveBeenCalledTimes(1)
+
+    resolveEnable({
+      ok: true,
+      syncPrefs: { enabled: true },
+      localCount: 0,
+      remoteCount: 0
+    })
+    fetchSyncStatusMock.mockResolvedValue({
+      ok: true,
+      syncEnabled: true,
+      localCount: 0,
+      accountOwnerCount: 0,
+      localProfileOwnerCount: 0,
+      remoteCount: 0,
+      pendingPushCount: 0,
+      localSyncableCount: 0,
+      localProfileSyncableCount: 0,
+      bookmarkNoteCount: 0,
+      localOnlyPreferenceCount: 0,
+      pendingPreferenceCount: 0,
+      pendingBookmarkNoteCount: 0,
+      localProfilePreferenceCount: 0,
+      localProfileBookmarkNoteCount: 0,
+      readyImageCount: 0,
+      hasClearableLocalResidue: false,
+      privacyNoticeAcked: true
+    })
+    await pending
+    expect(api.savingSync.value).toBe(false)
+    expect(api.syncToggleDisabled.value).toBe(false)
+
+    // 落定后可再关
+    setSyncEnabledMock.mockResolvedValue({
+      ok: true,
+      syncPrefs: { enabled: false },
+      localCount: 0,
+      remoteCount: 0
+    })
+    await api.handleSyncToggle(false)
+    expect(api.syncEnabled.value).toBe(false)
+    expect(setSyncEnabledMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('关同步进行期同样禁用；点击开启不翻转', async () => {
+    harness = mountPage()
+    const { api } = harness
+    await api.loadSyncContext()
+    api.subscriptionIsPro.value = true
+    api.privacyNoticeAcked.value = true
+    api.syncEnabled.value = true
+
+    let resolveDisable: (value: unknown) => void = () => undefined
+    setSyncEnabledMock.mockReturnValue(
+      new Promise(resolve => {
+        resolveDisable = resolve
+      })
+    )
+
+    const pending = api.handleSyncToggle(false)
+    expect(api.syncEnabled.value).toBe(false)
+    expect(api.savingSync.value).toBe(true)
+    expect(api.syncToggleDisabled.value).toBe(true)
+
+    await api.handleSyncToggle(true)
+    expect(api.syncEnabled.value).toBe(false)
+    expect(setSyncEnabledMock).toHaveBeenCalledTimes(1)
+
+    resolveDisable({
+      ok: true,
+      syncPrefs: { enabled: false },
+      localCount: 0,
+      remoteCount: 0
+    })
+    await pending
+    expect(api.savingSync.value).toBe(false)
+    expect(api.syncToggleDisabled.value).toBe(false)
+  })
+
+  it('取消 privacy_sync 弹窗零副作用', async () => {
+    harness = mountPage()
+    const { api } = harness
+    await api.loadSyncContext()
+    api.subscriptionIsPro.value = true
+    api.privacyNoticeAcked.value = false
+    api.syncEnabled.value = false
+
+    await api.handleSyncToggle(true)
+    expect(api.confirmDialogAction.value).toBe('privacy_sync')
+    api.privacySyncConsentChecked.value = true
+
+    api.closeConfirmDialog()
+    expect(api.confirmDialogAction.value).toBe(null)
+    expect(api.pendingSyncEnable.value).toBe(null)
+    expect(api.privacySyncConsentChecked.value).toBe(false)
+    expect(api.syncEnabled.value).toBe(false)
+    expect(api.privacyNoticeAcked.value).toBe(false)
+    expect(ackPrivacyNoticeMock).not.toHaveBeenCalled()
+    expect(setSyncEnabledMock).not.toHaveBeenCalled()
+    expect(api.savingSync.value).toBe(false)
   })
 })

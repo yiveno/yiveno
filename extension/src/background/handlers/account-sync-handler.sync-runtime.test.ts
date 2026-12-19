@@ -60,6 +60,19 @@ vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
 vi.mock('@/infrastructure/identity/sync-runtime-service', () => ({
   getSyncRuntime: vi.fn(async () => ({ state: 'idle' as const })),
   patchSyncRuntime: patchSyncRuntimeMock,
+  settleSyncRuntimeSuccess: vi.fn(async () => {
+    await patchSyncRuntimeMock({
+      state: 'running',
+      progressProcessed: 1000,
+      progressTotal: 1000
+    })
+    const idle = {
+      state: 'idle' as const,
+      lastCompletedAt: new Date().toISOString()
+    }
+    await patchSyncRuntimeMock(idle)
+    return idle
+  }),
   setSyncRuntime: vi.fn(),
   resetSyncRuntimeToDefault: vi.fn(async () => ({ state: 'idle' as const })),
   watchSyncRuntimeStorage: vi.fn(() => () => undefined)
@@ -259,11 +272,18 @@ describe('SET_SYNC_ENABLED / 增量 sync_runtime 写入', () => {
     ensureMemoryCloudSyncAlarmMock.mockResolvedValue(undefined)
   })
 
-  it('增量成功：写 running → idle+lastCompletedAt', async () => {
+  it('增量成功：写 running 0/SCALE → 满格 → idle+lastCompletedAt', async () => {
     syncPrefsState = { enabled: true }
     const result = await handleIncrementalMemorySync()
     expect(result.ok).toBe(true)
-    expect(runtimeWrites[0]).toMatchObject({ state: 'running' })
+    expect(runtimeWrites[0]).toMatchObject({
+      state: 'running',
+      progressProcessed: 0,
+      progressTotal: 1000
+    })
+    expect(runtimeWrites.some(w => w.progressProcessed === 1000 && w.progressTotal === 1000)).toBe(
+      true
+    )
     expect(runtimeWrites.at(-1)).toMatchObject({ state: 'idle' })
     expect(typeof runtimeWrites.at(-1)?.lastCompletedAt).toBe('string')
   })

@@ -2456,6 +2456,7 @@ onUnmounted(() => {
                 v-if="showColdStartEnrichmentProgressBar"
                 class="recall-post-release-bar"
                 :value="coldStartEnrichmentProgressRatio"
+                :sheen="true"
                 :aria-label="t('cold_start_post_release_progress_aria')"
               />
             </div>

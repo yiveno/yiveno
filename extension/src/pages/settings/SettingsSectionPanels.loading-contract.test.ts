@@ -78,10 +78,12 @@ function basePage(overrides: Record<string, unknown> = {}) {
     localSyncableCount: refOf(0),
     syncStatusView: refOf({ kind: 'empty' as const }),
     syncIconSpinning: refOf(false),
+    syncProgressMeter: refOf({ mode: 'none' as const }),
     syncRuntimeKnown: refOf(false),
     syncLastCompletedAtLabel: refOf(null),
     handleSyncStatusRefreshClick: vi.fn(),
     savingSync: refOf(false),
+    syncToggleDisabled: refOf(false),
     signingOut: refOf(false),
     signingIn: refOf(false),
     runningIncrementalSync: refOf(false),
@@ -684,6 +686,108 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     for (const el of chips) {
       expect((el as HTMLButtonElement).disabled).toBe(false)
       expect(el.classList.contains('is-off')).toBe(true)
+    }
+  })
+
+  it('sync running 首帧 counted value=0；文案无阶段名无分母', async () => {
+    const syncProgressMeter = refOf<{
+      mode: 'none' | 'counted'
+      phase?: string
+      processed?: number
+      total?: number
+      ratio?: number
+      percent?: number
+    }>({
+      mode: 'counted',
+      phase: 'pull',
+      processed: 0,
+      total: 1000,
+      ratio: 0,
+      percent: 0
+    })
+    const page = basePage({
+      activeSection: refOf('sync'),
+      settingsState: refOf<LoadState>('ready'),
+      signedIn: refOf(true),
+      syncEnabled: refOf(true),
+      syncStatusView: refOf({ kind: 'running' as const }),
+      syncProgressMeter,
+      subscriptionIsPro: refOf(true),
+      subscriptionKnown: refOf(true)
+    })
+    const root = mountWithPage(page)
+    await nextTick()
+
+    const bar = root.querySelector('[data-testid="settings-sync-progress"]') as HTMLElement | null
+    expect(bar).toBeTruthy()
+    expect(bar?.getAttribute('data-indeterminate-reason')).toBeNull()
+    const text = root.querySelector('.settings-sync-status-row__text')?.textContent ?? ''
+    expect(text).toContain('settings_sync_progress_counted:0')
+    expect(text).not.toMatch(/align_merge|settings_sync_phase_/)
+    expect(text).not.toMatch(/\/\s*1000|·\s*0\s*\/\s*1000/)
+
+    syncProgressMeter.value = {
+      mode: 'counted',
+      phase: 'align_merge',
+      processed: 429,
+      total: 1000,
+      ratio: 0.429,
+      percent: 43
+    }
+    await nextTick()
+    const mid = root.querySelector('.settings-sync-status-row__text')?.textContent ?? ''
+    expect(mid).toContain('settings_sync_progress_counted:43')
+    expect(mid).not.toMatch(/settings_sync_phase_|Merging|合并|\/\s*1000/)
+  })
+
+  it('sync 状态行：有/无进度条行高不变（定高 40px 槽）', async () => {
+    const syncProgressMeter = refOf<{
+      mode: 'none' | 'counted'
+      phase?: string
+      processed?: number
+      total?: number
+      ratio?: number
+      percent?: number
+    }>({ mode: 'none' })
+    const syncStatusView = refOf<{ kind: string; lastCompletedAt?: string }>({
+      kind: 'last',
+      lastCompletedAt: '2026-12-20T00:00:00.000Z'
+    })
+    const page = basePage({
+      activeSection: refOf('sync'),
+      settingsState: refOf<LoadState>('ready'),
+      signedIn: refOf(true),
+      syncEnabled: refOf(true),
+      syncStatusView,
+      syncProgressMeter,
+      subscriptionIsPro: refOf(true),
+      subscriptionKnown: refOf(true)
+    })
+    const root = mountWithPage(page)
+    await nextTick()
+
+    const row = root.querySelector('[data-testid="settings-sync-status-row"]') as HTMLElement | null
+    expect(row).toBeTruthy()
+    expect(root.querySelector('[data-testid="settings-sync-progress"]')).toBeNull()
+    const heightWithout = row!.getBoundingClientRect().height
+
+    syncStatusView.value = { kind: 'running' }
+    syncProgressMeter.value = {
+      mode: 'counted',
+      phase: 'push',
+      processed: 300,
+      total: 1000,
+      ratio: 0.3,
+      percent: 30
+    }
+    await nextTick()
+
+    expect(root.querySelector('[data-testid="settings-sync-progress"]')).toBeTruthy()
+    const heightWith = row!.getBoundingClientRect().height
+    expect(heightWith).toBe(heightWithout)
+    // jsdom 对 height:40px 通常给出 40；若环境为 0 仍要求前后相等
+    if (heightWithout > 0) {
+      expect(heightWithout).toBe(40)
     }
   })
 

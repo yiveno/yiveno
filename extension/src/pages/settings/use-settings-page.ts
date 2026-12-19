@@ -119,6 +119,7 @@ import { SYNC_RUNTIME_STALE_RUNNING_MS, type SyncRuntime } from '@/core/identity
 import {
   isSyncIconSpinning,
   isSyncRuntimeRunningFresh,
+  resolveSyncProgressMeter,
   resolveSyncStatusView
 } from '@/core/identity/sync-status-view'
 import { formatLocalizedDateTime } from '@/infrastructure/i18n/format-vault-saved-at'
@@ -412,6 +413,10 @@ export function useSettingsPage() {
   /** localProfile 桶可云同步摘录数（GET_SYNC_STATUS.localProfileSyncableCount） */
   const localProfileSyncableCount = ref(0)
   const savingSync = ref(false)
+  /** 同步开关禁用：未登录 / 非 Pro / 开或关同步进行中（防交错点击） */
+  const syncToggleDisabled = computed(
+    () => !signedIn.value || !subscriptionIsPro.value || savingSync.value
+  )
   const runningIncrementalSync = ref(false)
   /** 同步运行态（完成时间 / 进行中 / 失败）；与水位 lastPulledAt 分离。 */
   const syncRuntime = ref<SyncRuntime | null>(null)
@@ -1212,6 +1217,17 @@ export function useSettingsPage() {
       runtime: syncRuntime.value,
       nowMs: Date.now(),
       localSpinning: syncIconSpinning.value
+    })
+  })
+
+  /**
+   * 状态行进度：始终 counted 确定态条；runningUi=本地 spinning → 首帧 0/SCALE。
+   * 禁止 indeterminate 异样样式出现在同步行。
+   */
+  const syncProgressMeter = computed(() => {
+    void syncRuntimeStaleTick.value
+    return resolveSyncProgressMeter(syncRuntime.value, {
+      runningUi: syncIconSpinning.value
     })
   })
 
@@ -2542,7 +2558,8 @@ export function useSettingsPage() {
       case 'delete_cloud':
         return dataWorking.value
       case 'privacy_sync':
-        return savingSync.value
+        // 确认后立即关弹窗；进度改走开关禁用 + 状态行 icon，不在弹窗内 loading
+        return false
       case 'delete_dual_thread_contributed':
         return dualThreadDeleteWorking.value
       case 'clear_behavior':
@@ -2581,7 +2598,8 @@ export function useSettingsPage() {
     try {
       const ack = await ackPrivacyNotice()
       if (!ack.ok) {
-        confirmDialogError.value = tAccountSyncError(ack.errorCode)
+        // 弹窗已关：失败改 toast，不依赖弹窗内 error
+        showToastError(tAccountSyncError(ack.errorCode))
         return false
       }
       privacyNoticeAcked.value = true
@@ -2592,20 +2610,18 @@ export function useSettingsPage() {
       const response = await setSyncEnabled(nextValue)
       if (!response.ok) {
         if (response.error === 'generation_invalidated') {
-          // 代际失效：静默中止，清退出续跑标记，避免旧同意链误触发退登
-          pendingSignOutAfterSyncEnable.value = false
+          // 代际失效：静默中止（pending 在 finally 清，避免旧同意链误触发退登）
           void loadSyncContext()
           void loadSyncRuntime()
           return true
         }
         bumpSyncEnabledWriteEpoch()
         syncEnabled.value = previous
-        confirmDialogError.value = tAccountSyncError(response.errorCode)
+        showToastError(tAccountSyncError(response.errorCode))
         return false
       }
       syncEnabled.value = response.syncPrefs.enabled
       await refreshSyncStatus()
-      pendingSignOutAfterSyncEnable.value = false
       if (continueSignOut) {
         // 同意并开启后继续同步 + 退出（异步，不挡关确认弹窗）
         void flushSyncThenClearForSignOut()
@@ -2618,10 +2634,13 @@ export function useSettingsPage() {
         bumpSyncEnabledWriteEpoch()
         syncEnabled.value = previous
       }
-      confirmDialogError.value = t('settings_error_sync_prefs')
+      showToastError(t('settings_error_sync_prefs'))
       return false
     } finally {
       savingSync.value = false
+      // 弹窗已先关：此处清 pending，避免失败后残留可误续跑
+      pendingSyncEnable.value = null
+      pendingSignOutAfterSyncEnable.value = false
     }
   }
 
@@ -2646,9 +2665,14 @@ export function useSettingsPage() {
       case 'delete_cloud':
         ok = await executeDeleteCloudMemory()
         break
-      case 'privacy_sync':
-        ok = await executePrivacySyncEnable()
-        break
+      case 'privacy_sync': {
+        // 确认框只确认：立即关弹窗；ack + 开同步在后台继续（保留 pending 供 execute 读）
+        confirmDialogAction.value = null
+        privacySyncConsentChecked.value = false
+        await executePrivacySyncEnable()
+        // 已关弹窗；不再走 closeConfirmDialog（避免 loading 守卫与重复清场）
+        return
+      }
       case 'delete_dual_thread_contributed':
         ok = await executeDeleteDualThreadContributedSketches()
         break
@@ -3695,6 +3719,7 @@ export function useSettingsPage() {
     behaviorImportStatusCopy,
     showBehaviorImportProgress,
     syncStatusView,
+    syncProgressMeter,
     syncIconSpinning,
     syncRuntime,
     syncRuntimeKnown,
@@ -3708,6 +3733,7 @@ export function useSettingsPage() {
     savingSelectionToolbarActions,
     savingVoiceRecallOpen,
     savingSync,
+    syncToggleDisabled,
     savingUiLocale,
     savingColorMode,
     savingAccent,

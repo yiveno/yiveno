@@ -250,6 +250,7 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
           v-if="result.importSurface.percent !== undefined"
           class="vault-import-bar"
           :value="result.importSurface.percent"
+          :sheen="true"
           :aria-label="t('vault_bookmark_import_progress_aria')"
         />
         <AppLinearProgress
@@ -348,6 +349,7 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
             v-if="result.importSurface.banner.percent !== undefined"
             class="vault-import-bar"
             :value="result.importSurface.banner.percent"
+            :sheen="true"
             :aria-label="t('vault_bookmark_import_progress_aria')"
           />
           <AppLinearProgress

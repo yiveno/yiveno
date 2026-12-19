@@ -1,12 +1,14 @@
 /**
- * 同步状态行纯函数：四态文案 + stale running + spinning 三源。
+ * 同步状态行纯函数：四态文案 + stale running + spinning 三源 + 进度 meter。
  */
 import { describe, expect, it } from 'vitest'
 
+import { SYNC_PROGRESS_CONTINUUM_SCALE } from '@/core/identity/sync-progress-continuum'
 import { SYNC_RUNTIME_STALE_RUNNING_MS } from '@/core/identity/sync-runtime'
 import {
   isSyncIconSpinning,
   isSyncRuntimeRunningFresh,
+  resolveSyncProgressMeter,
   resolveSyncStatusView
 } from '@/core/identity/sync-status-view'
 
@@ -157,5 +159,102 @@ describe('resolveSyncStatusView', () => {
         nowMs: NOW
       })
     ).toEqual({ kind: 'never' })
+  })
+})
+
+describe('resolveSyncProgressMeter', () => {
+  it('idle 无阶段 → none', () => {
+    expect(resolveSyncProgressMeter({ state: 'idle' })).toEqual({ mode: 'none' })
+    expect(resolveSyncProgressMeter(null)).toEqual({ mode: 'none' })
+  })
+
+  it('首帧（runningUi / running 无计数）→ counted 0/SCALE，非 indeterminate', () => {
+    expect(resolveSyncProgressMeter({ state: 'idle' }, { runningUi: true })).toEqual({
+      mode: 'counted',
+      phase: 'pull',
+      processed: 0,
+      total: SYNC_PROGRESS_CONTINUUM_SCALE,
+      ratio: 0,
+      percent: 0
+    })
+    expect(resolveSyncProgressMeter({ state: 'running' })).toEqual({
+      mode: 'counted',
+      phase: 'pull',
+      processed: 0,
+      total: SYNC_PROGRESS_CONTINUUM_SCALE,
+      ratio: 0,
+      percent: 0
+    })
+  })
+
+  it('仅阶段无数 → counted 0/SCALE（禁止 indeterminate 异样条）', () => {
+    expect(
+      resolveSyncProgressMeter({
+        state: 'running',
+        progressPhase: 'align_merge'
+      })
+    ).toEqual({
+      mode: 'counted',
+      phase: 'align_merge',
+      processed: 0,
+      total: SYNC_PROGRESS_CONTINUUM_SCALE,
+      ratio: 0,
+      percent: 0
+    })
+  })
+
+  it('分子只随真实计数字段推进；percent 真实折算', () => {
+    expect(
+      resolveSyncProgressMeter({
+        state: 'running',
+        progressPhase: 'align_merge',
+        progressProcessed: 0,
+        progressTotal: SYNC_PROGRESS_CONTINUUM_SCALE
+      })
+    ).toEqual({
+      mode: 'counted',
+      phase: 'align_merge',
+      processed: 0,
+      total: SYNC_PROGRESS_CONTINUUM_SCALE,
+      ratio: 0,
+      percent: 0
+    })
+    expect(
+      resolveSyncProgressMeter({
+        state: 'running',
+        progressPhase: 'align_merge',
+        progressProcessed: 429,
+        progressTotal: SYNC_PROGRESS_CONTINUUM_SCALE
+      })
+    ).toEqual({
+      mode: 'counted',
+      phase: 'align_merge',
+      processed: 429,
+      total: SYNC_PROGRESS_CONTINUUM_SCALE,
+      ratio: 0.429,
+      percent: 43
+    })
+  })
+
+  it('失败不跳满格：停在真实 processed / percent', () => {
+    const meter = resolveSyncProgressMeter({
+      state: 'error',
+      lastErrorCode: 'SYNC_INCREMENTAL_FAILED',
+      progressPhase: 'push',
+      progressProcessed: 200,
+      progressTotal: SYNC_PROGRESS_CONTINUUM_SCALE
+    })
+    expect(meter).toEqual({
+      mode: 'counted',
+      phase: 'push',
+      processed: 200,
+      total: SYNC_PROGRESS_CONTINUUM_SCALE,
+      ratio: 0.2,
+      percent: 20
+    })
+    if (meter.mode === 'counted') {
+      expect(meter.ratio).toBeLessThan(1)
+      expect(meter.percent).toBeLessThan(100)
+    }
   })
 })

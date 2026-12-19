@@ -180,4 +180,9 @@
   --radius-xl: 16px;
   --radius-full: 9999px;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ── Progress（AppLinearProgress 默认条高；额度条等可局部覆盖） ── */
+  --progress-height: 6px;
+  /** 同步状态行内联进度条最大宽度 */
+  --progress-inline-max-width: 200px;
 }

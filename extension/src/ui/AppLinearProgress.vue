@@ -2,6 +2,7 @@
 /**
  * 自研线性进度条。
  * G-3：确定态必须传 value（0–1）；不确定态须显式 indeterminate + indeterminateReason。
+ * 条高走 --progress-height；确定态检查点滑动 + 可选流光（进行中）。
  */
 import { computed } from 'vue'
 
@@ -37,11 +38,17 @@ const props = withDefaults(
      * 色谱：`battery` = 剩余量电池语义（满=accent 绿 → 空=danger 红连续混色）。
      */
     spectrum?: 'discrete' | 'battery' | undefined
+    /**
+     * 确定态进行中斜纹流光（sheen）。失败停位 / 静态用量条传 false；value≥1 时组件内强制关。
+     * 命名不用 shimmer：G-1 禁自建骨架 shimmer 关键帧；进度流光走独立标识。
+     */
+    sheen?: boolean | undefined
   }>(),
   {
     tone: 'accent',
     indeterminate: false,
-    spectrum: 'discrete'
+    spectrum: 'discrete',
+    sheen: false
   }
 )
 
@@ -78,7 +85,25 @@ if (import.meta.env.DEV) {
   }
 }
 
-const isIndeterminateBar = props.indeterminate === true
+const isIndeterminateBar = computed(() => props.indeterminate === true)
+
+const clampedRatio = computed(() => {
+  if (typeof props.value !== 'number' || !Number.isFinite(props.value)) {
+    return 0
+  }
+  return Math.min(1, Math.max(0, props.value))
+})
+
+/** 斜纹流光：仅确定态、未满格、且父声明进行中。 */
+const showSheen = computed(() => {
+  if (isIndeterminateBar.value) {
+    return false
+  }
+  if (props.sheen !== true) {
+    return false
+  }
+  return clampedRatio.value < 1
+})
 </script>
 
 <template>
@@ -86,14 +111,15 @@ const isIndeterminateBar = props.indeterminate === true
     class="app-linear-progress"
     :class="{
       'app-linear-progress--warning': spectrum !== 'battery' && tone === 'warning',
-      'app-linear-progress--danger': spectrum !== 'battery' && tone === 'danger'
+      'app-linear-progress--danger': spectrum !== 'battery' && tone === 'danger',
+      'app-linear-progress--sheen': showSheen
     }"
     :style="batteryToneStyle"
     role="progressbar"
     :aria-label="ariaLabel"
     :aria-valuemin="0"
     :aria-valuemax="100"
-    :aria-valuenow="isIndeterminateBar ? undefined : Math.round((value ?? 0) * 100)"
+    :aria-valuenow="isIndeterminateBar ? undefined : Math.round(clampedRatio * 100)"
     :aria-valuetext="ariaValueText"
     :data-indeterminate-reason="isIndeterminateBar ? indeterminateReason : undefined"
     :data-spectrum="spectrum === 'battery' ? 'battery' : undefined"
@@ -101,11 +127,7 @@ const isIndeterminateBar = props.indeterminate === true
     <div
       class="app-linear-progress__bar"
       :class="{ 'app-linear-progress__bar--indeterminate': isIndeterminateBar }"
-      :style="
-        isIndeterminateBar
-          ? undefined
-          : { width: `${Math.min(100, Math.max(0, (value ?? 0) * 100))}%` }
-      "
+      :style="isIndeterminateBar ? undefined : { width: `${clampedRatio * 100}%` }"
     />
   </div>
 </template>
@@ -114,10 +136,12 @@ const isIndeterminateBar = props.indeterminate === true
 .app-linear-progress {
   --app-linear-progress-tone: var(--accent);
 
+  position: relative;
   width: 100%;
-  height: 4px;
+  height: var(--progress-height);
   border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--app-linear-progress-tone) 18%, var(--surface));
+  /* 轨道对比略加强：18% → 28% */
+  background: color-mix(in srgb, var(--app-linear-progress-tone) 28%, var(--surface));
   overflow: hidden;
 }
 
@@ -130,10 +154,30 @@ const isIndeterminateBar = props.indeterminate === true
 }
 
 .app-linear-progress__bar {
+  position: relative;
   height: 100%;
   border-radius: inherit;
   background: var(--app-linear-progress-tone);
-  transition: width var(--motion-duration-short) var(--motion-easing-standard);
+  /* 检查点跳变平滑滑动 */
+  transition: width var(--motion-duration-medium) var(--motion-easing-standard);
+  overflow: hidden;
+}
+
+/* 进行中斜纹流光：伪元素 translateX，不改 width/触发布局 */
+.app-linear-progress--sheen .app-linear-progress__bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 25%,
+    color-mix(in srgb, var(--surface-raised) 45%, transparent) 50%,
+    transparent 75%
+  );
+  background-size: 200% 100%;
+  transform: translateX(-100%);
+  animation: app-linear-sheen 1.4s var(--motion-easing-standard) infinite;
+  pointer-events: none;
 }
 
 .app-linear-progress__bar--indeterminate {
@@ -158,8 +202,23 @@ const isIndeterminateBar = props.indeterminate === true
   }
 }
 
-/** 减少动效：停不定动画，改为静态半宽条 */
+@keyframes app-linear-sheen {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/** 减少动效：停不定动画与流光；宽度过渡直落 */
 @media (prefers-reduced-motion: reduce) {
+  .app-linear-progress__bar {
+    transition: none;
+  }
+
+  .app-linear-progress--sheen .app-linear-progress__bar::after {
+    content: none;
+    animation: none;
+  }
+
   .app-linear-progress__bar--indeterminate {
     width: 50%;
     margin-left: 0;

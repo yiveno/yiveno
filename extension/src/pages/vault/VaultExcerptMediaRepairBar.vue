@@ -301,6 +301,7 @@ watch(showContent, () => {
         :value="progressValue"
         :indeterminate="progressValue === undefined"
         indeterminate-reason="vault-excerpt-media-repair"
+        :sheen="progressValue !== undefined"
         :aria-label="t('vault_excerpt_media_repair_progress_aria')"
       />
       <AppButton

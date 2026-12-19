@@ -2088,6 +2088,22 @@
   "settings_sync_now_working": {
     "message": "正在同步…"
   },
+  "settings_sync_progress_counted": {
+    "message": "正在同步… · $PERCENT$%",
+    "placeholders": {
+      "PERCENT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_sync_progress_failed_counted": {
+    "message": "同步失败于 $PERCENT%，点击图标重试",
+    "placeholders": {
+      "PERCENT": {
+        "content": "$1"
+      }
+    }
+  },
   "settings_sync_now_done": {
     "message": "已同步：收到 $PULLED$ · 发送 $PUSHED$",
     "placeholders": {

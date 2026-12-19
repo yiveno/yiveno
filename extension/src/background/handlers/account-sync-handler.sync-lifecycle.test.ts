@@ -60,6 +60,19 @@ vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
 vi.mock('@/infrastructure/identity/sync-runtime-service', () => ({
   getSyncRuntime: vi.fn(async () => ({ state: 'idle' as const })),
   patchSyncRuntime: patchSyncRuntimeMock,
+  settleSyncRuntimeSuccess: vi.fn(async () => {
+    await patchSyncRuntimeMock({
+      state: 'running',
+      progressProcessed: 1000,
+      progressTotal: 1000
+    })
+    const idle = {
+      state: 'idle' as const,
+      lastCompletedAt: new Date().toISOString()
+    }
+    await patchSyncRuntimeMock(idle)
+    return idle
+  }),
   setSyncRuntime: vi.fn(),
   resetSyncRuntimeToDefault: vi.fn(async () => ({ state: 'idle' as const })),
   watchSyncRuntimeStorage: vi.fn(() => () => undefined)
@@ -326,13 +339,17 @@ describe('同步生命周期串行化与守卫', () => {
     )
   })
 
-  it('remoteStatusUnknown → failOpen，不得误开', async () => {
+  it('remoteStatusUnknown → 未写 running 即失败，不得误开', async () => {
     fetchRemoteSyncStatusMock.mockRejectedValue(new Error('remote_down'))
     const result = await handleSetSyncEnabled(true)
     expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.errorCode).toBe('SYNC_STATUS_FAILED')
+    }
     expect(syncPrefsState.enabled).toBe(false)
-    expect(ensureMemoryCloudSyncAlarmMock).toHaveBeenCalledWith(false)
-    expect(runtimeWrites.at(-1)).toMatchObject({ state: 'error' })
+    // status 在 running 之前失败：无 failOpen 回滚副作用，且不得留下 running
+    expect(runtimeWrites.some(w => w.state === 'running')).toBe(false)
+    expect(ensureMemoryCloudSyncAlarmMock).not.toHaveBeenCalledWith(true)
   })
 
   it('增量成功后后续抛错：保留 idle+lastCompletedAt', async () => {

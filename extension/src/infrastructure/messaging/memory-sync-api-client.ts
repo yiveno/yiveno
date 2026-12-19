@@ -220,10 +220,20 @@ export async function pullRemoteMemoryItems(
   }
 }
 
+/** push 分片完成后的真实进度回调（processed=已成功条数累计，total=本轮待推总数）。 */
+export type MemorySyncPushBatchProgress = {
+  processed: number
+  total: number
+}
+
 /** 批量 upsert 到云端（增量上云，非整侧 replace）；自动按 2000 批切开。 */
 export async function pushRemoteMemoryItems(
   accessToken: string,
-  items: MemoryItem[]
+  items: MemoryItem[],
+  options?: {
+    /** 每批 HTTP 成功后回调；禁止用于估算/定时推进 */
+    onBatchProgress?: (progress: MemorySyncPushBatchProgress) => void | Promise<void>
+  }
 ): Promise<{ written: number }> {
   const startedAt = flowStart('MemorySync', 'push 云端', { count: items.length })
   try {
@@ -233,6 +243,7 @@ export async function pushRemoteMemoryItems(
     }
 
     const batchSize = 2000
+    const total = items.length
     let written = 0
     for (let i = 0; i < items.length; i += batchSize) {
       const slice = items.slice(i, i + batchSize).map(stripLocalOnlyClueFieldsForCloud)
@@ -241,6 +252,9 @@ export async function pushRemoteMemoryItems(
         body: JSON.stringify({ items: slice })
       })
       written += data.written
+      if (options?.onBatchProgress) {
+        await options.onBatchProgress({ processed: written, total })
+      }
     }
     flowOk('MemorySync', 'push 云端', startedAt, { written })
     reportLinkSuccess('sync-push')

@@ -575,6 +575,7 @@ onUnmounted(() => {
             v-else
             class="gs-bookmarks__consent-bar"
             :value="importPercent"
+            :sheen="true"
             :aria-label="t('getting_started_consent_progress_aria')"
           />
         </div>
