@@ -50,7 +50,17 @@
     sans-serif;
 }
 
+/* 全视口遮罩：洞口用 clip-path，拖拽不改 width/height（避布局重排） */
 .region-capture__mask {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  background: var(--overlay-scrim);
+  pointer-events: none;
+}
+
+/* 选区描边：translate 定位 + 尺寸；仅轻量框，无巨大 box-shadow */
+.region-capture__frame {
   position: fixed;
   top: 0;
   left: 0;
@@ -58,8 +68,8 @@
   width: 0;
   height: 0;
   border: 1px solid var(--border-on-inverse);
-  box-shadow: 0 0 0 9999px var(--overlay-scrim);
   pointer-events: none;
+  transform-origin: 0 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -417,11 +417,12 @@ onUnmounted(() => {
   position: relative;
   cursor: grab;
   touch-action: none;
-  will-change: transform;
 }
 
+/* will-change 仅拖拽期按需；禁常驻占合成层 */
 .selection-toolbar-actions-editor__toolbar .action-button.is-dragging {
   cursor: grabbing;
+  will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {

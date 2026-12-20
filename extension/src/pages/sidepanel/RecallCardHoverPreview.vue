@@ -240,7 +240,7 @@ onUnmounted(() => {
         data-media-state="ready"
         aria-hidden="true"
       >
-        <img :src="objectUrl!" alt="" decoding="async" />
+        <img :src="objectUrl!" alt="" width="320" height="180" decoding="async" />
       </div>
       <div class="recall-card-hover-preview__meta">
         <div class="recall-card-hover-preview__title-row">

@@ -83,7 +83,7 @@ const showSheen = computed(() => {
     :aria-valuetext="ariaValueText"
     :data-spectrum="spectrum === 'battery' ? 'battery' : undefined"
   >
-    <div class="app-linear-progress__bar" :style="{ width: `${clampedRatio * 100}%` }" />
+    <div class="app-linear-progress__bar" :style="{ transform: `scaleX(${clampedRatio})` }" />
   </div>
 </template>
 
@@ -110,11 +110,14 @@ const showSheen = computed(() => {
 
 .app-linear-progress__bar {
   position: relative;
+  width: 100%;
   height: 100%;
   border-radius: inherit;
   background: var(--app-linear-progress-tone);
-  /* 检查点跳变平滑滑动 */
-  transition: width var(--motion-duration-medium) var(--motion-easing-standard);
+  transform: scaleX(0);
+  transform-origin: left center;
+  /* 检查点跳变：scaleX 合成层过渡，避免 width 触发布局 */
+  transition: transform var(--motion-duration-medium) var(--motion-easing-standard);
   overflow: hidden;
 }
 

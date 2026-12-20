@@ -788,6 +788,9 @@ function ensureToolbarHost(): void {
   savedRegionThumbEl = document.createElement('img')
   savedRegionThumbEl.className = 'saved-region-thumb is-hidden'
   savedRegionThumbEl.alt = ''
+  savedRegionThumbEl.width = 320
+  savedRegionThumbEl.height = 180
+  savedRegionThumbEl.decoding = 'async'
   savedRegionThumbSlot.append(savedRegionThumbEl)
   const undoLabelInit = safeT('region_capture_undo') ?? 'Undo'
   savedUndoButton = createToolbarIconButton(
@@ -844,6 +847,9 @@ function ensureToolbarHost(): void {
   regionConfirmThumbEl = document.createElement('img')
   regionConfirmThumbEl.className = 'region-confirm-thumb is-hidden'
   regionConfirmThumbEl.alt = ''
+  regionConfirmThumbEl.width = 320
+  regionConfirmThumbEl.height = 180
+  regionConfirmThumbEl.decoding = 'async'
   regionConfirmThumbSlot.append(regionConfirmThumbEl)
   regionConfirmInput = document.createElement('textarea')
   regionConfirmInput.className = 'region-confirm-input'

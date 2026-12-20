@@ -243,13 +243,16 @@ const voiceTitle = computed(() => {
   return voiceButtonLabel.value
 })
 
-/** 柱高 px：跟电平；装饰用，不用 transform。 */
+/** 柱高：跟电平；定高 + scaleY，避免 height 过渡触发布局。 */
+const METER_BAR_MAX_PX = 22
 const meterBarStyles = computed(() => {
   const minPx = 4
-  const maxPx = 22
-  return voiceMeter.barLevels.value.map(ratio => ({
-    height: `${Math.round(minPx + ratio * (maxPx - minPx))}px`
-  }))
+  return voiceMeter.barLevels.value.map(ratio => {
+    const h = minPx + ratio * (METER_BAR_MAX_PX - minPx)
+    return {
+      transform: `scaleY(${Math.max(0.01, h / METER_BAR_MAX_PX)})`
+    }
+  })
 })
 
 /** 与 CSS `.recall-input` 单行行高对齐；多行由 scrollHeight 撑开，空态固定单行。 */
@@ -1226,16 +1229,18 @@ defineExpose({ focus, startVoiceDictation })
   display: block;
   flex: 0 0 auto;
   width: 3px;
+  height: 22px;
   min-height: 4px;
   border-radius: var(--radius-full);
   background: var(--voice-meter-bar);
-  transition: height var(--motion-duration-fast) linear;
+  transform-origin: center bottom;
+  transition: transform var(--motion-duration-fast) linear;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .recall-voice-meter__bar {
-    height: 8px !important;
     opacity: 0.7;
+    transform: scaleY(0.36) !important;
     transition: none;
   }
 }

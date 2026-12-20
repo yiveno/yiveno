@@ -206,6 +206,24 @@ const frameStyle = computed((): Record<string, string> | undefined => {
   return { aspectRatio: aspectRatio.value }
 })
 
+/**
+ * 供 <img width/height> 预留（浏览器据此锁 aspect，减 CLS）。
+ * 有自然尺寸优先；未知时 inline 用 1:1、block 用 16:9（显示几何仍由 CSS / frame 管）。
+ */
+const imgIntrinsicSize = computed((): { width: number; height: number } => {
+  const entry = mediaEntry.value
+  if (entry?.width && entry.height && entry.width > 0 && entry.height > 0) {
+    return { width: entry.width, height: entry.height }
+  }
+  if (aspectRatio.value) {
+    const parts = aspectRatio.value.split('/').map(s => Number(s.trim()))
+    if (parts.length === 2 && parts[0]! > 0 && parts[1]! > 0) {
+      return { width: Math.round(parts[0]!), height: Math.round(parts[1]!) }
+    }
+  }
+  return props.layout === 'inline' ? { width: 1, height: 1 } : { width: 16, height: 9 }
+})
+
 const canShowImg = computed(
   () =>
     Boolean(displaySrc.value) &&
@@ -473,6 +491,8 @@ defineExpose({
       class="ex-md-remote-img-inline"
       :src="displaySrc"
       :alt="accessibleAlt"
+      :width="imgIntrinsicSize.width"
+      :height="imgIntrinsicSize.height"
       loading="lazy"
       decoding="async"
       referrerpolicy="no-referrer"
@@ -512,6 +532,8 @@ defineExpose({
           class="ex-md-remote-img__img"
           :src="displaySrc"
           :alt="accessibleAlt"
+          :width="imgIntrinsicSize.width"
+          :height="imgIntrinsicSize.height"
           loading="lazy"
           decoding="async"
           referrerpolicy="no-referrer"

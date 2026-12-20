@@ -78,7 +78,10 @@ export function createClueUrlChipElement(href: string): HTMLSpanElement {
   const favicon = document.createElement('img')
   favicon.className = `${CLUE_URL_CHIP_CLASS}__favicon`
   favicon.alt = ''
+  favicon.width = 12
+  favicon.height = 12
   favicon.draggable = false
+  favicon.decoding = 'async'
   try {
     favicon.src = getChromeFaviconUrl(href, 16)
   } catch {

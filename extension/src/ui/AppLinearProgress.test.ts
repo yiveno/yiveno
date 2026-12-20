@@ -19,10 +19,13 @@ describe('AppLinearProgress 样式契约（G1）', () => {
     expect(source).not.toMatch(/height:\s*4px/)
   })
 
-  it('确定态 width 过渡用中时长 + 标准缓动', () => {
+  it('确定态 scaleX 过渡用中时长 + 标准缓动', () => {
     expect(source).toContain(
-      'transition: width var(--motion-duration-medium) var(--motion-easing-standard)'
+      'transition: transform var(--motion-duration-medium) var(--motion-easing-standard)'
     )
+    expect(source).toContain('transform-origin: left center')
+    expect(source).toContain('scaleX(${clampedRatio})')
+    expect(source).not.toMatch(/transition:\s*width\b/)
   })
 
   it('流光：sheen 默认 false；伪元素 transform；满格不流光', () => {

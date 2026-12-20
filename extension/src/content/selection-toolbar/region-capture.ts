@@ -68,6 +68,7 @@ export type RegionCaptureOutcome =
 type ActiveSession = {
   host: HTMLElement
   mask: HTMLElement
+  frame: HTMLElement
   hint: HTMLElement
   live: HTMLElement
   resolve: (outcome: RegionCaptureOutcome) => void
@@ -187,23 +188,33 @@ export function normalizeDragRect(
   }
 }
 
+/**
+ * 更新遮罩洞口与描边框。
+ * 遮罩：全视口 + clip-path evenodd 挖洞（不改 width/height，避每帧布局）。
+ * 描边：translate 定位 + 显式宽高（1px 边不缩放，几何与旧 box-shadow 洞口一致）。
+ */
 function updateMaskHole(
   mask: HTMLElement,
+  frame: HTMLElement,
   rect: { x: number; y: number; width: number; height: number } | null
 ): void {
   if (!rect || rect.width <= 0 || rect.height <= 0) {
-    mask.style.boxShadow = '0 0 0 9999px var(--overlay-scrim)'
-    mask.style.left = '0'
-    mask.style.top = '0'
-    mask.style.width = '0'
-    mask.style.height = '0'
+    mask.style.clipPath = 'none'
+    frame.style.width = '0'
+    frame.style.height = '0'
+    frame.style.transform = 'translate3d(0, 0, 0)'
+    frame.style.opacity = '0'
     return
   }
-  mask.style.left = `${rect.x}px`
-  mask.style.top = `${rect.y}px`
-  mask.style.width = `${rect.width}px`
-  mask.style.height = `${rect.height}px`
-  mask.style.boxShadow = '0 0 0 9999px var(--overlay-scrim)'
+  const { x, y, width, height } = rect
+  const x2 = x + width
+  const y2 = y + height
+  // evenodd：外矩形（视口）减内矩形（选区）
+  mask.style.clipPath = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${x}px ${y}px, ${x}px ${y2}px, ${x2}px ${y2}px, ${x2}px ${y}px, ${x}px ${y}px)`
+  frame.style.width = `${width}px`
+  frame.style.height = `${height}px`
+  frame.style.transform = `translate3d(${x}px, ${y}px, 0)`
+  frame.style.opacity = '1'
 }
 
 function announceLive(live: HTMLElement, message: string): void {
@@ -307,7 +318,12 @@ export function startRegionCaptureOverlay(options?: {
     const mask = document.createElement('div')
     mask.className = 'region-capture__mask'
 
-    shadow.append(style, live, hint, mask)
+    const frame = document.createElement('div')
+    frame.className = 'region-capture__frame'
+    frame.setAttribute('aria-hidden', 'true')
+    frame.style.opacity = '0'
+
+    shadow.append(style, live, hint, mask, frame)
     document.documentElement.append(host)
 
     try {
@@ -319,6 +335,7 @@ export function startRegionCaptureOverlay(options?: {
     const session: ActiveSession = {
       host,
       mask,
+      frame,
       hint,
       live,
       resolve,
@@ -348,7 +365,7 @@ export function startRegionCaptureOverlay(options?: {
         event.clientX,
         event.clientY
       )
-      updateMaskHole(mask, session.currentRect)
+      updateMaskHole(mask, frame, session.currentRect)
       host.setPointerCapture(event.pointerId)
     }
 
@@ -363,7 +380,7 @@ export function startRegionCaptureOverlay(options?: {
         event.clientX,
         event.clientY
       )
-      updateMaskHole(mask, session.currentRect)
+      updateMaskHole(mask, frame, session.currentRect)
     }
 
     const onPointerUp = (event: PointerEvent) => {

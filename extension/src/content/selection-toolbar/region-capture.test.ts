@@ -20,9 +20,26 @@ describe('region-capture 取消与几何', () => {
     expect(styles).toContain('var(--on-surface-inverse)')
     expect(styles).toContain('var(--border-on-inverse)')
     expect(styles).toContain('.region-capture__hint')
+    expect(styles).toContain('.region-capture__frame')
     expect(styles).toContain('.ui-visually-hidden')
     expect(styles).toContain('region-capture__live')
     expect(REGION_CAPTURE_COMPONENT_CSS).not.toContain('clip-path: inset(50%)')
+    // 遮罩用全视口 + clip-path 挖洞；禁巨大 box-shadow 洞口方案
+    expect(REGION_CAPTURE_COMPONENT_CSS).not.toMatch(/box-shadow:\s*0\s+0\s+0\s+9999px/)
+  })
+
+  it('拖拽更新走 clip-path / translate，不每帧改 mask width/height', () => {
+    const src = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), 'region-capture.ts'),
+      'utf8'
+    )
+    expect(src).toContain('mask.style.clipPath')
+    expect(src).toContain('polygon(evenodd')
+    expect(src).toContain('translate3d')
+    expect(src).toContain('region-capture__frame')
+    expect(src).not.toMatch(/mask\.style\.width\s*=/)
+    expect(src).not.toMatch(/mask\.style\.height\s*=/)
+    expect(src).not.toMatch(/mask\.style\.boxShadow/)
   })
 
   it(':host 中 all:initial 必须在 position/pointer-events 之前（否则框选层失效）', () => {

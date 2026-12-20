@@ -575,6 +575,12 @@ onMounted(() => {
   list-style: none;
 }
 
+/* 长回顾列表：跳过屏外绘制；预估含正文+引用+来源与分隔 */
+.review-note {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 5.5rem;
+}
+
 .review-note + .review-note {
   margin-top: var(--space-md);
   padding-top: var(--space-md);

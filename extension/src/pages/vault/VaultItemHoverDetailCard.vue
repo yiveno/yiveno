@@ -257,7 +257,14 @@ const resolvedHighlightTerms = computed(() => props.highlightTerms ?? null)
             class="vault-hover-detail__shot"
             :data-shot-ready="showRegionShot ? 'true' : 'false'"
           >
-            <img v-if="showRegionShot" :src="regionPreviewDataUrl!" alt="" />
+            <img
+              v-if="showRegionShot"
+              :src="regionPreviewDataUrl!"
+              alt=""
+              width="320"
+              height="180"
+              decoding="async"
+            />
           </div>
         </section>
 

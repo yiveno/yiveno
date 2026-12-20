@@ -99,7 +99,10 @@ function onChipKeydown(href: string, event: KeyboardEvent): void {
           class="clue-url-chip__favicon"
           :src="faviconSrc(segment.href)"
           alt=""
+          width="12"
+          height="12"
           draggable="false"
+          decoding="async"
           @error="($event.target as HTMLImageElement).hidden = true"
         />
         <span class="clue-url-chip__label">{{ chipLabel(segment.href) }}</span>
