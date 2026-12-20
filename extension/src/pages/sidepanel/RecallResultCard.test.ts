@@ -265,13 +265,35 @@ describe('RecallResultCard UIUX-20 布局（角标/pill 不挤正文）', () => 
     expect(noSrcShell?.classList.contains('recall-card-shell--has-open-source')).toBe(false)
     expect(noSrcShell?.querySelector('.recall-type-chip--corner')).toBeTruthy()
     expect(noSrcShell?.querySelector('.recall-card-open-source')).toBeNull()
+    // baseCard 带 Sample title → 正式标题主行 + 正文次行
+    expect(noSrcShell?.querySelector('.recall-card-title')).toBeTruthy()
     expect(noSrcShell?.querySelector('.recall-card-body')).toBeTruthy()
 
     const srcShell = excerptWithSource.root.querySelector('.recall-card-shell')
     expect(srcShell?.classList.contains('recall-card-shell--has-open-source')).toBe(true)
     expect(srcShell?.querySelector('.recall-type-chip--corner')).toBeTruthy()
     expect(srcShell?.querySelector('.recall-card-open-source')).toBeTruthy()
+    expect(srcShell?.querySelector('.recall-card-title')).toBeTruthy()
     expect(srcShell?.querySelector('.recall-card-body')).toBeTruthy()
+  })
+
+  it('挂载：摘录无正式标题时仅正文，不留空标题槽', async () => {
+    const mounted = mountCard(
+      baseCard({
+        id: 'ex-derived',
+        itemKind: 'text_excerpt',
+        typeLabel: 'Text excerpt',
+        title: '',
+        excerpt: 'derived body only',
+        excerptParts: [{ text: 'derived body only', hit: false }]
+      })
+    )
+    mounts.push(mounted)
+    await nextTick()
+
+    const shell = mounted.root.querySelector('.recall-card-shell')
+    expect(shell?.querySelector('.recall-card-title')).toBeNull()
+    expect(shell?.querySelector('.recall-card-body')?.textContent).toContain('derived body only')
   })
 
   it('挂载：sibling 有来源摘录带 has-open-source，无全高右缩进依赖', async () => {

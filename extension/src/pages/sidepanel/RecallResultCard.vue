@@ -104,6 +104,22 @@ const reasonAriaLabel = computed(() => {
   return t('recall_card_match_reason_aria', reason)
 })
 
+/** 摘录正式标题（llm/user）非空时作主行；derived 空标题不占槽。 */
+const showFormalExcerptTitle = computed(
+  () => props.card.itemKind === 'text_excerpt' && props.card.title.trim().length > 0
+)
+
+/** 书签 / 无正文摘录 / 有正式标题的摘录：渲染标题节点。 */
+const showPrimaryTitle = computed(() => showFormalExcerptTitle.value || !props.card.excerpt)
+
+function siblingShowsFormalTitle(sibling: RecallCardModel): boolean {
+  return sibling.itemKind === 'text_excerpt' && sibling.title.trim().length > 0
+}
+
+function siblingShowsPrimaryTitle(sibling: RecallCardModel): boolean {
+  return siblingShowsFormalTitle(sibling) || !sibling.excerpt
+}
+
 /** 书签角标用 Chrome 缓存 favicon；失败回退 Lucide bookmark。 */
 const brokenFaviconIds = ref<ReadonlySet<string>>(new Set())
 
@@ -282,7 +298,21 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
         rel="noopener noreferrer"
         @click="handleOpen($event, card.id, card.url, card.telemetryRank)"
       >
-        <!-- 摘录：正文 → 出处+时间同排 → 附注 → 理由；书签：标题 → 附注 → 理由 → 域名+时间同排 -->
+        <!--
+          摘录：有正式标题 → 标题主行 + 正文次行；无正式标题 → 仅正文。
+          书签：标题 → 附注 → 理由 → 域名+时间同排。
+        -->
+        <component
+          :is="topPick ? 'h2' : 'h3'"
+          v-if="showPrimaryTitle"
+          class="recall-card-title"
+          :class="{
+            'recall-card-title--compact': compact
+          }"
+          :title="card.itemKind === 'bookmark' ? card.title : undefined"
+        >
+          <RecallHighlightText :parts="card.titleParts" />
+        </component>
         <p
           v-if="card.excerpt"
           class="recall-card-body"
@@ -292,17 +322,6 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
         >
           <RecallHighlightText :parts="card.excerptParts" />
         </p>
-        <component
-          :is="topPick ? 'h2' : 'h3'"
-          v-else
-          class="recall-card-title"
-          :class="{
-            'recall-card-title--compact': compact
-          }"
-          :title="card.itemKind === 'bookmark' ? card.title : undefined"
-        >
-          <RecallHighlightText :parts="card.titleParts" />
-        </component>
         <p
           v-if="card.noteProvenanceLine"
           class="recall-card-note"
@@ -441,16 +460,16 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
           rel="noopener noreferrer"
           @click="handleOpen($event, sibling.id, sibling.url, sibling.telemetryRank)"
         >
-          <p v-if="sibling.excerpt" class="recall-card-body recall-card-body--compact">
-            <RecallHighlightText :parts="sibling.excerptParts" />
-          </p>
           <h3
-            v-else
+            v-if="siblingShowsPrimaryTitle(sibling)"
             class="recall-card-title recall-card-title--compact"
             :title="sibling.itemKind === 'bookmark' ? sibling.title : undefined"
           >
             <RecallHighlightText :parts="sibling.titleParts" />
           </h3>
+          <p v-if="sibling.excerpt" class="recall-card-body recall-card-body--compact">
+            <RecallHighlightText :parts="sibling.excerptParts" />
+          </p>
           <div
             v-if="sibling.itemKind === 'text_excerpt' && sibling.subtitle"
             class="recall-card-provenance-row recall-card-provenance-row--compact"

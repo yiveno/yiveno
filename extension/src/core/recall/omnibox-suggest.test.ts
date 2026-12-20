@@ -145,6 +145,29 @@ describe('omnibox-suggest', () => {
     expect(suggest?.description).not.toMatch(/<match>Key retention metrics overview for day-one/)
   })
 
+  it('摘录有正式标题时主文优先正式标题（压过页名）', () => {
+    const match: RecallMatch = {
+      item: createTextExcerptMemoryItem({
+        ...baseContext,
+        payload: {
+          selectedText: 'Key retention metrics overview for day-one and day-seven return visits.',
+          sourceUrl: 'https://notes.example.com/post',
+          pageTitle: 'Growth notes'
+        },
+        clues: {
+          title: 'Imaging: from echo to maps',
+          titleSource: 'llm'
+        }
+      }),
+      score: 36,
+      matchedFields: ['textExcerpt']
+    }
+
+    const suggest = recallMatchToOmniboxSuggest(match, suggestOptions)
+    expect(suggest?.description).toContain('<match>Imaging: from echo to maps</match>')
+    expect(suggest?.description).not.toContain('<match>Growth notes</match>')
+  })
+
   it('摘录无页名时退回正文锚点', () => {
     const match: RecallMatch = {
       item: createTextExcerptMemoryItem({

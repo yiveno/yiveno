@@ -5,7 +5,8 @@ import type { BookmarkVaultIndexNode } from '@/core/memory/bookmark-vault-index'
 import { BOOKMARK_VAULT_ROW_HEIGHT } from '@/core/memory/bookmark-vault-index'
 import {
   buildExcerptVaultRowMetrics,
-  getExcerptVaultRowStride
+  excerptVaultRowUsesTitledHeight,
+  getExcerptVaultRowStrideForRow
 } from '@/core/memory/vault-excerpt-virtual-list'
 import { resolveBookmarkVaultVisibleSlice } from '@/core/memory/bookmark-vault-virtual-list'
 import { t } from '@/infrastructure/i18n/t'
@@ -106,7 +107,7 @@ const scrollContainerRef = shallowRef<HTMLElement | null>(null)
 const scrollTop = shallowRef(0)
 const viewportHeight = shallowRef(480)
 
-const rowMetrics = computed(() => buildExcerptVaultRowMetrics(props.rows.length))
+const rowMetrics = computed(() => buildExcerptVaultRowMetrics(props.rows))
 
 const visibleSlice = computed(() =>
   resolveBookmarkVaultVisibleSlice(
@@ -259,8 +260,8 @@ onUnmounted(() => {
   disconnectLoadMoreObserver()
 })
 
-function excerptRowStyle(): { height: string } {
-  return { height: `${getExcerptVaultRowStride()}px` }
+function excerptRowStyle(row: ExcerptVaultListRow): { height: string } {
+  return { height: `${getExcerptVaultRowStrideForRow(row)}px` }
 }
 
 function isDetailExportSelected(id: string): boolean {
@@ -308,7 +309,7 @@ function handleRowLoseInterest(row: ExcerptVaultListRow): void {
 
 function excerptRowHoverStyle(row: ExcerptVaultListRow): Record<string, string> {
   return {
-    ...excerptRowStyle(),
+    ...excerptRowStyle(row),
     'anchor-name': vaultHoverDetailAnchorName(row.id),
     'interest-delay': hoverInterestDelay
   }
@@ -364,7 +365,8 @@ function bookmarkTitleLinkAriaLabel(row: ExcerptVaultListRow): string {
  * 混排时前置类型标签（aria-label 覆盖子节点，不能靠 visually-hidden）。
  */
 function activateAriaLabelFor(row: ExcerptVaultListRow): string {
-  const summary = row.excerpt || row.title || row.subtitle
+  // 有正式标题时以标题为可访问名；无标题沿用正文/副标题
+  const summary = row.title.trim() || row.excerpt || row.subtitle
   const sourceName =
     row.kind === 'text_excerpt'
       ? row.pageTitle || row.domain || row.sourceLabel || null
@@ -467,7 +469,10 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
             :key="row.id"
             v-memo="excerptRowMemoDeps(row)"
             class="excerpt-vault-item"
-            :class="{ 'excerpt-vault-item--hover-active': hoverActiveCardId === row.id }"
+            :class="{
+              'excerpt-vault-item--hover-active': hoverActiveCardId === row.id,
+              'excerpt-vault-item--titled': excerptVaultRowUsesTitledHeight(row)
+            }"
             role="listitem"
             :interestfor="detailExportMode ? undefined : hoverPreviewId"
             :style="excerptRowHoverStyle(row)"
@@ -507,11 +512,20 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
                   <p v-else-if="row.kind === 'bookmark' && row.title" class="lib-item-title">
                     <VaultHighlightText :text="row.title" :terms="highlightTerms" />
                   </p>
+                  <!-- 摘录正式标题（llm/user）：主行标题 + 次行正文；derived 空标题不占槽 -->
+                  <span
+                    v-else-if="row.kind === 'text_excerpt' && row.title"
+                    class="lib-item-excerpt-stack"
+                  >
+                    <p class="lib-item-title">
+                      <VaultHighlightText :text="row.title" :terms="highlightTerms" />
+                    </p>
+                    <p v-if="row.excerpt" class="lib-item-body">
+                      <VaultHighlightText :text="row.excerpt" :terms="highlightTerms" />
+                    </p>
+                  </span>
                   <p v-else-if="row.excerpt" class="lib-item-body">
                     <VaultHighlightText :text="row.excerpt" :terms="highlightTerms" />
-                  </p>
-                  <p v-else-if="row.title" class="lib-item-title">
-                    <VaultHighlightText :text="row.title" :terms="highlightTerms" />
                   </p>
                 </span>
               </template>
@@ -694,8 +708,13 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
   padding-bottom: var(--vault-list-row-gap, var(--space-xs));
   content-visibility: auto;
 
-  /* 统一卡片 stride = BOOKMARK_VAULT_ROW_HEIGHT + GAP = 71+8 */
+  /* 单行 stride = 71+8；双行见 --titled */
   contain-intrinsic-size: auto 79px;
+}
+
+.excerpt-vault-item--titled {
+  /* 双行内容高 90 + gap 8 */
+  contain-intrinsic-size: auto 98px;
 }
 
 .excerpt-vault-load-sentinel {

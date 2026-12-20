@@ -182,3 +182,21 @@ a.lib-item-title--link:focus-visible {
   width: 100%;
   min-width: 0;
 }
+
+/*
+ * 摘录正式标题 + 正文：列栈塞进 #title 槽；各行仍单行截断。
+ * 虚拟列表双行内容高 = EXCERPT_VAULT_TITLED_ROW_HEIGHT（90）。
+ */
+.lib-item-excerpt-stack {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+
+.lib-item-excerpt-stack .lib-item-title,
+.lib-item-excerpt-stack .lib-item-body {
+  flex: 0 0 auto;
+  width: 100%;
+}

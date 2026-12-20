@@ -6,12 +6,16 @@ import {
 } from '@/core/memory/bookmark-vault-index'
 import {
   buildExcerptVaultRowMetrics,
-  getExcerptVaultRowStride
+  EXCERPT_VAULT_TITLED_ROW_HEIGHT,
+  excerptVaultRowUsesTitledHeight,
+  getExcerptVaultRowContentHeight,
+  getExcerptVaultRowStride,
+  getExcerptVaultRowStrideForRow
 } from '@/core/memory/vault-excerpt-virtual-list'
 import { resolveBookmarkVaultVisibleSlice } from '@/core/memory/bookmark-vault-virtual-list'
 
-/** 与 vault-item-card-content.css / AppVaultItemCard 排版对齐的内容高上限（px） */
-function clampCeilingContentHeight(): number {
+/** 与 vault-item-card-content.css / AppVaultItemCard 排版对齐的单行内容高上限（px） */
+function clampCeilingSingleContentHeight(): number {
   const cardChrome = 26 // padding --space-sm×2=24 + border 2
   const titleOrExcerptLine = 14 * 1.4 // --text-body × --leading-snug（单行）
   const footer = 12 * 1.4 // --text-caption × --leading-snug
@@ -19,21 +23,63 @@ function clampCeilingContentHeight(): number {
   return cardChrome + titleOrExcerptLine + gap + footer
 }
 
+/** 正式标题 + 正文双行内容高上限（px） */
+function clampCeilingTitledContentHeight(): number {
+  const cardChrome = 26
+  const titleLine = 14 * 1.4
+  const bodyLine = 14 * 1.4
+  const footer = 12 * 1.4
+  const gap = BOOKMARK_VAULT_ROW_GAP_PX
+  return cardChrome + titleLine + bodyLine + gap + footer
+}
+
 describe('vault-excerpt-virtual-list', () => {
-  it('统一 stride = 基础行高 + gap', () => {
-    expect(getExcerptVaultRowStride()).toBe(BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_ROW_GAP_PX)
+  it('单行 stride = 基础行高 + gap；双行 stride = 双行内容高 + gap', () => {
+    expect(getExcerptVaultRowStride(false)).toBe(
+      BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_ROW_GAP_PX
+    )
+    expect(getExcerptVaultRowStride(true)).toBe(
+      EXCERPT_VAULT_TITLED_ROW_HEIGHT + BOOKMARK_VAULT_ROW_GAP_PX
+    )
   })
 
-  it('混合行可切片渲染窗口', () => {
-    const rowCount = 40
-    const metrics = buildExcerptVaultRowMetrics(rowCount)
-    const slice = resolveBookmarkVaultVisibleSlice(metrics, rowCount, 200, 480, 4)
-    expect(slice.end - slice.start).toBeLessThan(rowCount)
+  it('仅 text_excerpt 且 title 非空走双行高', () => {
+    expect(excerptVaultRowUsesTitledHeight({ kind: 'text_excerpt', title: 'Formal' })).toBe(true)
+    expect(excerptVaultRowUsesTitledHeight({ kind: 'text_excerpt', title: '  ' })).toBe(false)
+    expect(excerptVaultRowUsesTitledHeight({ kind: 'bookmark', title: 'Bookmark' })).toBe(false)
+  })
+
+  it('混合行：双行与单行 stride 分算，切片窗口稳定', () => {
+    const rows = [
+      { kind: 'text_excerpt', title: '' },
+      { kind: 'text_excerpt', title: 'LLM title' },
+      { kind: 'bookmark', title: 'BM' },
+      { kind: 'text_excerpt', title: 'User title' }
+    ]
+    const metrics = buildExcerptVaultRowMetrics(rows)
+    expect(metrics.heights[0]).toBe(getExcerptVaultRowStride(false))
+    expect(metrics.heights[1]).toBe(getExcerptVaultRowStride(true))
+    expect(metrics.heights[2]).toBe(getExcerptVaultRowStride(false))
+    expect(metrics.heights[3]).toBe(getExcerptVaultRowStride(true))
+    expect(metrics.totalHeight).toBe(
+      getExcerptVaultRowStride(false) * 2 + getExcerptVaultRowStride(true) * 2
+    )
+    const slice = resolveBookmarkVaultVisibleSlice(metrics, rows.length, 0, 200, 1)
     expect(slice.end - slice.start).toBeGreaterThan(0)
+    expect(slice.end - slice.start).toBeLessThanOrEqual(rows.length)
   })
 
-  it('行高定额 ≥ clamp 上限内容高', () => {
-    expect(BOOKMARK_VAULT_ROW_HEIGHT).toBeGreaterThanOrEqual(Math.ceil(clampCeilingContentHeight()))
-    expect(getExcerptVaultRowStride()).toBe(BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_ROW_GAP_PX)
+  it('行高定额 ≥ clamp 上限内容高（单行 / 双行）', () => {
+    expect(BOOKMARK_VAULT_ROW_HEIGHT).toBeGreaterThanOrEqual(
+      Math.ceil(clampCeilingSingleContentHeight())
+    )
+    expect(EXCERPT_VAULT_TITLED_ROW_HEIGHT).toBeGreaterThanOrEqual(
+      Math.ceil(clampCeilingTitledContentHeight())
+    )
+    expect(getExcerptVaultRowContentHeight(false)).toBe(BOOKMARK_VAULT_ROW_HEIGHT)
+    expect(getExcerptVaultRowContentHeight(true)).toBe(EXCERPT_VAULT_TITLED_ROW_HEIGHT)
+    expect(getExcerptVaultRowStrideForRow({ kind: 'text_excerpt', title: 'x' })).toBe(
+      getExcerptVaultRowStride(true)
+    )
   })
 })

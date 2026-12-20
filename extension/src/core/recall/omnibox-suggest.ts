@@ -215,7 +215,7 @@ export function recallMatchToOmniboxSuggest(
     return null
   }
 
-  // 主文：书签=标题；摘录优先页名（可扫如 Chrome），无页名再退正文锚点
+  // 主文：书签=标题；摘录优先正式标题（llm/user），再页名，再正文锚点
   const pageTitle = match.item.type === 'text_excerpt' ? match.item.payload.pageTitle.trim() : ''
   const excerptSnippet =
     match.item.type === 'text_excerpt'
@@ -223,7 +223,7 @@ export function recallMatchToOmniboxSuggest(
       : ''
   const primaryText =
     match.item.type === 'text_excerpt'
-      ? pageTitle || excerptSnippet || display.subtitle || display.url || openHref
+      ? display.title || pageTitle || excerptSnippet || display.subtitle || display.url || openHref
       : display.title || display.subtitle || display.url || openHref
   const primary = escapeOmniboxXml(truncateOmniboxText(primaryText, PRIMARY_MAX))
   const host = escapeOmniboxXml(
