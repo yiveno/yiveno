@@ -33,7 +33,6 @@ const emit = defineEmits<{
 const objectUrl = ref<string | null>(null)
 const loadState = ref<'idle' | 'loading' | 'ready' | 'missing'>('idle')
 const popoverOpen = ref(false)
-const bubbleRef = ref<HTMLElement | null>(null)
 
 /** 仅图就绪且 popover 开才算「层在」；overlay 不防布局偏移。 */
 const showPreviewContent = computed(
@@ -205,7 +204,6 @@ const interestDelayStyle = computed(() => ({
   -->
   <aside
     :id="previewId"
-    ref="bubbleRef"
     class="recall-card-hover-preview"
     :class="{ 'recall-card-hover-preview--ready': showPreviewContent }"
     :style="{

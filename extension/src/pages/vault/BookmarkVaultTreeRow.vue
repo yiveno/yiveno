@@ -37,7 +37,7 @@ const props = withDefaults(
     /** 悬浮详情锚定本行：注意力聚焦强调 */
     hoverFocusActive?: boolean
     /** 共享气泡 id；有字段时 interestfor 直绑 */
-    hoverPreviewId?: string
+    hoverPreviewId?: string | undefined
     /** interest-delay（与 VAULT_HOVER_DETAIL_SHOW_DELAY_MS 同源） */
     hoverInterestDelay?: string
     /** 搜索高亮词项；空则不高亮 */
