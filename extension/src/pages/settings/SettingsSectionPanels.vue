@@ -2492,7 +2492,14 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
   </template>
 
   <template v-else-if="activeSection === 'appearance'">
-    <section class="settings-block" aria-labelledby="settings-appearance-heading">
+    <!--
+      appearance：关 content-visibility 以免 paint contain 干扰锚；
+      卡 overflow:visible 作 popover 顶层之外的祖先裁切兜底。
+    -->
+    <section
+      class="settings-block settings-block--appearance"
+      aria-labelledby="settings-appearance-heading"
+    >
       <div class="settings-section-head">
         <h2 id="settings-appearance-heading" class="settings-section-title">
           {{ t('settings_tab_appearance') }}
@@ -2523,7 +2530,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
       </div>
       <div class="settings-card-stack">
         <section class="settings-group">
-          <div class="settings-group__card">
+          <div class="settings-group__card settings-group__card--appearance">
             <div class="settings-field-row settings-field-row--color-mode">
               <div class="settings-field-row__copy">
                 <p class="settings-field-row__label">{{ t('settings_color_mode_label') }}</p>

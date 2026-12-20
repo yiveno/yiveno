@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * Appearance · Accent 下拉：色点 + 名称 + 箭头；菜单项色点+名称+选中对勾。
- * 菜单 popover=auto + CSS anchor（顶层，避开 overflow:hidden）；色点 light-dark()。
+ * 菜单 popover=auto（top layer）+ position-area / position-try 翻转；
+ * 色点左浅右深同时画双态；运行时强调色只读 --accent 系 token。
  * 焦点：展开后走 DOM focus 漫游（option tabindex=-1）；不写 aria-activedescendant。
  */
 import { computed, nextTick, ref, useId, watch } from 'vue'

@@ -2,102 +2,60 @@
  * 扩展专属 Accent 强调色预设覆盖（由 DOM `data-accent` 驱动）。
  *
  * - 仅由 extension-ui.css / 划词·语音 Shadow 注入；官网不 import 本文件。
- * - Sage 为默认：不写选择器，吃 brand.css / dark.css 原值（零差异）。
+ * - Sage 为默认：不写选择器，吃 dark.css 的 light-dark 原值（零差异）。
  * - 只覆写强调色系三元：`--accent` / `--accent-hover` / `--on-accent`。
  *   派生项（focus-ring / surface-accent-soft / voice-meter / primary-alpha）
  *   经 `var(--accent)` 自动跟随；`semantic-info` 已解耦为中性语义色、不随 Accent。
  *   Pro 渐变不在此文件、不随 Accent。
- * - 与 `data-color-scheme` 正交：浅色用未带 scheme 的选择器；深色用
- *   `:root[data-color-scheme='dark'][data-accent='…']`（须在 dark.css 之后加载）。
+ * - 每预设浅/深一对同色相字面，经 `light-dark()` 随 `:root` color-scheme 切换
+ *  （由 `data-color-scheme` 驱动）；禁再写 `data-color-scheme=dark` 分块。
  */
 
 /* ── Blue ── */
 :root[data-accent='blue'] {
-  --accent: #2a5a8c;
-  --accent-hover: #224a73;
-  --on-accent: #d6e8f7;
-}
-
-:root[data-color-scheme='dark'][data-accent='blue'] {
-  --accent: #6eb0e8;
-  --accent-hover: #88beec;
-  --on-accent: #0f1a24;
+  --accent: light-dark(#2a5a8c, #6eb0e8);
+  --accent-hover: light-dark(#224a73, #88beec);
+  --on-accent: light-dark(#d6e8f7, #0f1a24);
 }
 
 /* ── Amber ── */
 :root[data-accent='amber'] {
-  --accent: #7a4e14;
-  --accent-hover: #644010;
-  --on-accent: #f7ecd8;
-}
-
-:root[data-color-scheme='dark'][data-accent='amber'] {
-  --accent: #e0b05a;
-  --accent-hover: #e6be78;
-  --on-accent: #1a1408;
+  --accent: light-dark(#7a4e14, #e0b05a);
+  --accent-hover: light-dark(#644010, #e6be78);
+  --on-accent: light-dark(#f7ecd8, #1a1408);
 }
 
 /* ── Rose ── */
 :root[data-accent='rose'] {
-  --accent: #8a3048;
-  --accent-hover: #71273b;
-  --on-accent: #f7dfe6;
-}
-
-:root[data-color-scheme='dark'][data-accent='rose'] {
-  --accent: #e088a0;
-  --accent-hover: #e69db1;
-  --on-accent: #1c1014;
+  --accent: light-dark(#8a3048, #e088a0);
+  --accent-hover: light-dark(#71273b, #e69db1);
+  --on-accent: light-dark(#f7dfe6, #1c1014);
 }
 
 /* ── Violet ── */
 :root[data-accent='violet'] {
-  --accent: #5a3488;
-  --accent-hover: #4a2b70;
-  --on-accent: #ebe0f7;
-}
-
-:root[data-color-scheme='dark'][data-accent='violet'] {
-  --accent: #b894e0;
-  --accent-hover: #c5a7e6;
-  --on-accent: #140f1c;
+  --accent: light-dark(#5a3488, #b894e0);
+  --accent-hover: light-dark(#4a2b70, #c5a7e6);
+  --on-accent: light-dark(#ebe0f7, #140f1c);
 }
 
 /* ── Graphite ── */
 :root[data-accent='graphite'] {
-  --accent: #3a4240;
-  --accent-hover: #303634;
-  --on-accent: #e4e8e6;
-}
-
-:root[data-color-scheme='dark'][data-accent='graphite'] {
-  --accent: #a8b2ae;
-  --accent-hover: #b8c0bd;
-  --on-accent: #121614;
+  --accent: light-dark(#3a4240, #a8b2ae);
+  --accent-hover: light-dark(#303634, #b8c0bd);
+  --on-accent: light-dark(#e4e8e6, #121614);
 }
 
 /* ── Teal ── */
 :root[data-accent='teal'] {
-  --accent: #1a5f5b;
-  --accent-hover: #154e4b;
-  --on-accent: #d5f0ed;
-}
-
-:root[data-color-scheme='dark'][data-accent='teal'] {
-  --accent: #5ec4bc;
-  --accent-hover: #7bcfc8;
-  --on-accent: #0c1a18;
+  --accent: light-dark(#1a5f5b, #5ec4bc);
+  --accent-hover: light-dark(#154e4b, #7bcfc8);
+  --on-accent: light-dark(#d5f0ed, #0c1a18);
 }
 
 /* ── Terracotta ── */
 :root[data-accent='terracotta'] {
-  --accent: #8a3d28;
-  --accent-hover: #713221;
-  --on-accent: #f6e4dc;
-}
-
-:root[data-color-scheme='dark'][data-accent='terracotta'] {
-  --accent: #e09270;
-  --accent-hover: #e6a68a;
-  --on-accent: #1a120e;
+  --accent: light-dark(#8a3d28, #e09270);
+  --accent-hover: light-dark(#713221, #e6a68a);
+  --on-accent: light-dark(#f6e4dc, #1a120e);
 }

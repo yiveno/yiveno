@@ -57,8 +57,24 @@ const SURFACES = {
   }
 } as const
 
-describe('Accent 对比度（16 组）', () => {
-  it('基础 + 叠加混色态全达标（正文≥4.5；图标/焦点环≥3）', () => {
+describe('Accent 对比度（16 组 · 浅/深双档）', () => {
+  it('每预设须同时具备浅档与深档三元', () => {
+    for (const id of ACCENT_PREFERENCES) {
+      const light = ACCENT_TOKEN_VALUES[id].light
+      const dark = ACCENT_TOKEN_VALUES[id].dark
+      expect(light.accent, `${id}/light.accent`).toMatch(/^#[0-9a-fA-F]{6}$/)
+      expect(dark.accent, `${id}/dark.accent`).toMatch(/^#[0-9a-fA-F]{6}$/)
+      expect(light.accent.toLowerCase(), `${id} 浅深 accent 不得同值`).not.toBe(
+        dark.accent.toLowerCase()
+      )
+      expect(light.accentHover).toMatch(/^#[0-9a-fA-F]{6}$/)
+      expect(dark.accentHover).toMatch(/^#[0-9a-fA-F]{6}$/)
+      expect(light.onAccent).toMatch(/^#[0-9a-fA-F]{6}$/)
+      expect(dark.onAccent).toMatch(/^#[0-9a-fA-F]{6}$/)
+    }
+  })
+
+  it('浅档对浅底≥4.5、深档对深底≥4.5；叠加混色态全达标（正文≥4.5；图标/焦点环≥3）', () => {
     const rows: {
       preset: string
       scheme: string

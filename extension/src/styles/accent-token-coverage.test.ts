@@ -1,5 +1,5 @@
 /**
- * Accent 覆盖完整性：非默认预设 × 浅/深 必须写齐强调三元；Sage 不得另写覆盖块。
+ * Accent 覆盖完整性：非默认预设须 light-dark 双档三元；Sage 不得另写覆盖块。
  */
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -32,42 +32,60 @@ function tokensInBlock(body: string): Set<string> {
   return found
 }
 
+function lightDarkPair(body: string, token: string): { light: string; dark: string } | null {
+  const re = new RegExp(
+    `${token.replace(/-/g, '\\-')}\\s*:\\s*light-dark\\(\\s*(#[0-9a-fA-F]{6})\\s*,\\s*(#[0-9a-fA-F]{6})\\s*\\)`,
+    'i'
+  )
+  const m = body.match(re)
+  if (!m) {
+    return null
+  }
+  return { light: m[1]!.toLowerCase(), dark: m[2]!.toLowerCase() }
+}
+
 describe('accent.css 覆盖完整性', () => {
   const accentCss = readFileSync(resolve(root, 'packages/design-tokens/css/accent.css'), 'utf8')
 
-  it('Sage 不写选择器（默认吃 brand/dark）', () => {
+  it('Sage 不写选择器（默认吃 dark.css light-dark）', () => {
     expect(accentCss).not.toMatch(/data-accent\s*=\s*['"]sage['"]/)
   })
 
-  it('七个非默认预设 × 浅/深 各有选择器且三元齐全', () => {
+  it('七个非默认预设各一块选择器；三元齐全且为 light-dark 双档', () => {
     const nonDefault = ACCENT_PREFERENCES.filter(id => id !== 'sage')
     for (const id of nonDefault) {
-      const lightSel = `:root[data-accent='${id}']`
-      const darkSel = `:root[data-color-scheme='dark'][data-accent='${id}']`
-      const lightBody = parseBlockBody(accentCss, lightSel)
-      const darkBody = parseBlockBody(accentCss, darkSel)
-      expect(lightBody, `缺浅色块 ${lightSel}`).not.toBeNull()
-      expect(darkBody, `缺深色块 ${darkSel}`).not.toBeNull()
+      const sel = `:root[data-accent='${id}']`
+      const body = parseBlockBody(accentCss, sel)
+      expect(body, `缺块 ${sel}`).not.toBeNull()
+      expect(accentCss).not.toMatch(
+        new RegExp(`data-color-scheme\\s*=\\s*['"]dark['"][^\\]]*data-accent\\s*=\\s*['"]${id}['"]`)
+      )
       for (const token of REQUIRED_ACCENT_TOKENS) {
-        expect(tokensInBlock(lightBody!), `浅色 ${id} 缺 ${token}`).toContain(token)
-        expect(tokensInBlock(darkBody!), `深色 ${id} 缺 ${token}`).toContain(token)
+        expect(tokensInBlock(body!), `${id} 缺 ${token}`).toContain(token)
+        const pair = lightDarkPair(body!, token)
+        expect(pair, `${id} ${token} 须 light-dark(浅, 深)`).not.toBeNull()
       }
     }
   })
 
-  it('accent.css 色值与 ACCENT_TOKEN_VALUES 对齐', () => {
+  it('accent.css light-dark 双档与 ACCENT_TOKEN_VALUES 对齐', () => {
     const nonDefault = ACCENT_PREFERENCES.filter(id => id !== 'sage') as AccentPreference[]
+    const tokenMap = {
+      '--accent': 'accent',
+      '--accent-hover': 'accentHover',
+      '--on-accent': 'onAccent'
+    } as const
     for (const id of nonDefault) {
-      for (const scheme of ['light', 'dark'] as const) {
-        const sel =
-          scheme === 'light'
-            ? `:root[data-accent='${id}']`
-            : `:root[data-color-scheme='dark'][data-accent='${id}']`
-        const body = parseBlockBody(accentCss, sel)!
-        const expected = ACCENT_TOKEN_VALUES[id][scheme]
-        expect(body).toContain(`--accent: ${expected.accent}`)
-        expect(body).toContain(`--accent-hover: ${expected.accentHover}`)
-        expect(body).toContain(`--on-accent: ${expected.onAccent}`)
+      const body = parseBlockBody(accentCss, `:root[data-accent='${id}']`)!
+      for (const [cssToken, key] of Object.entries(tokenMap)) {
+        const pair = lightDarkPair(body, cssToken)!
+        const expected = ACCENT_TOKEN_VALUES[id]
+        expect(pair.light).toBe(
+          expected.light[key as 'accent' | 'accentHover' | 'onAccent'].toLowerCase()
+        )
+        expect(pair.dark).toBe(
+          expected.dark[key as 'accent' | 'accentHover' | 'onAccent'].toLowerCase()
+        )
       }
     }
   })

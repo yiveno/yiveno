@@ -134,7 +134,7 @@ describe('SettingsAccentPicker', () => {
     expect(heightAfter).toBe(heightBefore)
   })
 
-  it('色点 data-accent + CSS light-dark；源码无 MutationObserver', async () => {
+  it('色点 data-accent + 左浅右深双态；菜单 :popover-open + position-try；无 MutationObserver', async () => {
     const { trigger } = mount()
     await nextTick()
     const swatch = trigger.querySelector<HTMLElement>('.settings-accent-picker__swatch')
@@ -144,8 +144,12 @@ describe('SettingsAccentPicker', () => {
     expect(vueSrc).not.toMatch(/MutationObserver/)
     const css = readFileSync(resolve(import.meta.dirname, 'settings-panel.css'), 'utf8')
     expect(css).toMatch(
-      /\.settings-accent-picker__swatch\[data-accent=['"]sage['"]\]\s*\{[\s\S]*?light-dark\(/
+      /\.settings-accent-picker__swatch\[data-accent=['"]sage['"]\]\s*\{[\s\S]*?linear-gradient\(\s*to right/
     )
+    expect(css).toMatch(/\.settings-accent-picker__menu:popover-open\s*\{/)
+    expect(css).toMatch(/position-try-fallbacks:\s*flip-block/)
+    expect(css).toMatch(/\.settings-group__card--appearance\s*\{[\s\S]*?overflow:\s*visible/)
+    expect(css).toMatch(/\.settings-block--appearance\s*\{[\s\S]*?content-visibility:\s*visible/)
   })
 
   it('ArrowDown 打开；Esc 关闭并把焦点还回触发器', async () => {

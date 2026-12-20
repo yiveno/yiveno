@@ -31,7 +31,7 @@ export const DEFAULT_ACCENT_PREFERENCE: AccentPreference = 'sage'
 
 /**
  * 扩展页 / Shadow host 上的 Accent 属性。
- * accent.css 只认本属性 × `data-color-scheme`。
+ * accent.css 认本属性；浅/深经 light-dark() 跟 color-scheme（由 data-color-scheme 驱动）。
  */
 export const ACCENT_DOM_ATTR = 'data-accent' as const
 
