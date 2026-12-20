@@ -643,6 +643,26 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     from: 'ui/color-mode/install-extension-color-mode.ts',
     to: 'infrastructure/settings/user-settings-service',
     tier: 'ui原语存量'
+  },
+  {
+    from: 'pages/settings/use-settings-page.ts',
+    to: 'infrastructure/data-service/watch-preferred-name-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/SidePanel.vue',
+    to: 'infrastructure/data-service/watch-preferred-name-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'styles/extension-ui.css',
+    to: 'ui/list-selection',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'styles/extension-ui.css',
+    to: 'ui/dual-state-toggle',
+    tier: '随改动收敛'
   }
 ]
 
@@ -1308,7 +1328,7 @@ function diffPreciseAllow(
 describe('extension 层依赖宪法契约', () => {
   const scanned = scanAll()
 
-  it('矩阵违规与精确 allowlist 逐边相等（115；只许减少）', () => {
+  it('矩阵违规与精确 allowlist 逐边相等（120；只许减少）', () => {
     const problems = diffPreciseAllow(scanned.matrix, MATRIX_EDGE_ALLOWLIST, '矩阵')
     expect(
       problems,

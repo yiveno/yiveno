@@ -116,7 +116,9 @@ function classifyRole(name: string): RoleKind | null {
     return null
   }
 
-  if (/^--on-/.test(name) || name === '--pro-on-soft') return 'text'
+  // Pro 胶囊炫彩专用：白字 / 半透明环只铺在 --pro-gradient 上，不对全表面扫
+  if (name === '--pro-on-soft' || name === '--pro-avatar-ring') return null
+  if (/^--on-/.test(name)) return 'text'
   if (/^--yiveno-semantic-/.test(name)) return 'text'
   if (name === '--danger' || name === '--accent' || name === '--accent-hover') return 'text'
   if (name === '--border-control') return 'non-text'

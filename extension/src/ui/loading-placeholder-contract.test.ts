@@ -523,7 +523,13 @@ describe('pending 静态文案抽样（Detail / Review / GS）', () => {
     expect(bookmarks).toContain("t('getting_started_consent_title')")
     expect(excerpts).toContain("inventoryLoadState === 'loading'")
     expect(excerpts).toContain("t('getting_started_excerpts_heading')")
-    expect(recall).toContain(':busy-label="t(\'getting_started_looking\')"')
+    // icon 优先：提交钮 busy 态用 title/aria-label 承载 looking，无可见 looking 旁白
+    expect(recall).toMatch(
+      /:title="busy \? t\('getting_started_looking'\) : t\('getting_started_composer_submit'\)"/
+    )
+    expect(recall).toMatch(
+      /:aria-label="busy \? t\('getting_started_looking'\) : t\('getting_started_composer_submit'\)"/
+    )
     expect(recall).not.toMatch(/class="gs-recall__looking"/)
     expect(recall).toContain('gs-recall__visually-hidden')
   })

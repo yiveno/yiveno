@@ -226,7 +226,7 @@ describe('recall-shell-empty-copy', () => {
       popup_first_save_body_suffix: { message: string }
     }
     expect(zh.popup_getting_started_quiet_body.message).toBe(
-      '这里还没有任何数据。先看看开始使用页的介绍吧，开启跟随 Chrome 书签或存一句演示都可以。'
+      '这里还没有任何数据。先看看开始使用页的介绍吧，开启自动收录 Chrome 书签或存一句演示都可以。'
     )
     const zhFirstSaveBody =
       zh.popup_first_save_body_prefix.message +
