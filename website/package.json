@@ -3,7 +3,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "./dev.sh --host --port 3001",
+    "dev": "./dev.sh --port 3001",
     "build:dev:compile": "astro build --mode development",
     "build:prod:compile": "astro build",
     "build:dev": "bun --no-env-file ../scripts/dev-env.mjs sync --profile=development --target=website --quiet && bun run build:dev:compile",
