@@ -1,10 +1,15 @@
 /**
- * AppScrollJump 组件：不可滚不挂；显隐 class；点击滚顶/滚底。
+ * AppScrollJump：常驻挂载；目标挂 scroll-jump-scroller；点击滚顶/滚底。
+ * 显隐 / 环进度 / 贴边禁用由 CSS scroll-state + animation-timeline（jsdom 不测计算样式）。
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { createApp, h, nextTick, ref, type App } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import AppScrollJump from '@/ui/AppScrollJump.vue'
+import { SCROLL_JUMP_SCROLLER_CLASS } from '@/ui/app-scroll-jump'
 
 vi.mock('@/infrastructure/i18n/t', () => ({
   t: (key: string) => key
@@ -18,12 +23,12 @@ describe('AppScrollJump.vue', () => {
       app.unmount()
     }
     document.body.replaceChildren()
+    document.documentElement.classList.remove(SCROLL_JUMP_SCROLLER_CLASS)
     vi.restoreAllMocks()
   })
 
   function mountJump(target: HTMLElement | 'document' | null): {
     root: HTMLElement
-    targetEl: HTMLElement | null
   } {
     const root = document.createElement('div')
     document.body.appendChild(root)
@@ -38,49 +43,17 @@ describe('AppScrollJump.vue', () => {
     })
     app.mount(root)
     mounts.push(app)
-    return { root, targetEl: target === 'document' ? null : target }
+    return { root }
   }
 
-  function makeScrollEl(opts: {
-    scrollTop: number
-    clientHeight: number
-    scrollHeight: number
-  }): HTMLElement {
+  function makeScrollEl(): HTMLElement {
     const el = document.createElement('div')
-    Object.defineProperty(el, 'scrollTop', {
-      value: opts.scrollTop,
-      writable: true,
-      configurable: true
-    })
-    Object.defineProperty(el, 'clientHeight', {
-      value: opts.clientHeight,
-      configurable: true
-    })
-    Object.defineProperty(el, 'scrollHeight', {
-      value: opts.scrollHeight,
-      configurable: true
-    })
-    el.scrollTo = vi.fn((options?: ScrollToOptions | number) => {
-      if (typeof options === 'object' && options.top != null) {
-        Object.defineProperty(el, 'scrollTop', {
-          value: options.top,
-          writable: true,
-          configurable: true
-        })
-      }
-    }) as HTMLElement['scrollTo']
+    el.scrollTo = vi.fn() as HTMLElement['scrollTo']
     return el
   }
 
-  it('不可滚时不挂载胶囊', async () => {
-    const el = makeScrollEl({ scrollTop: 0, clientHeight: 400, scrollHeight: 400 })
-    const { root } = mountJump(el)
-    await nextTick()
-    expect(root.querySelector('[data-testid="app-scroll-jump"]')).toBeNull()
-  })
-
-  it('可滚时宿主 style 为 position:fixed 且默认 inset token', async () => {
-    const el = makeScrollEl({ scrollTop: 0, clientHeight: 200, scrollHeight: 1000 })
+  it('常驻挂载；宿主 style 为 position:fixed 且默认 inset token', async () => {
+    const el = makeScrollEl()
     const { root } = mountJump(el)
     await nextTick()
     const host = root.querySelector<HTMLElement>('[data-testid="app-scroll-jump"]')
@@ -90,41 +63,36 @@ describe('AppScrollJump.vue', () => {
     expect(host?.style.bottom).toBe('var(--space-lg)')
   })
 
-  it('可滚且在顶部：挂载并 visible；顶部段 disabled', async () => {
-    const el = makeScrollEl({ scrollTop: 0, clientHeight: 200, scrollHeight: 1000 })
+  it('挂载时给目标挂 scroll-jump-scroller；卸载卸类', async () => {
+    const el = makeScrollEl()
     const { root } = mountJump(el)
     await nextTick()
-    const host = root.querySelector('[data-testid="app-scroll-jump"]')
-    expect(host).toBeTruthy()
-    expect(host?.classList.contains('app-scroll-jump--visible')).toBe(true)
-    const top = root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-top"]')
-    const bottom = root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-bottom"]')
-    expect(top?.disabled).toBe(true)
-    expect(bottom?.disabled).toBe(false)
+    expect(el.classList.contains(SCROLL_JUMP_SCROLLER_CLASS)).toBe(true)
+    for (const app of mounts.splice(0)) {
+      app.unmount()
+    }
+    root.remove()
+    expect(el.classList.contains(SCROLL_JUMP_SCROLLER_CLASS)).toBe(false)
   })
 
-  it('贴底时置底段 disabled', async () => {
-    const el = makeScrollEl({ scrollTop: 800, clientHeight: 200, scrollHeight: 1000 })
-    const { root } = mountJump(el)
+  it('document 目标挂到 documentElement', async () => {
+    mountJump('document')
     await nextTick()
-    const top = root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-top"]')
-    const bottom = root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-bottom"]')
-    expect(top?.disabled).toBe(false)
-    expect(bottom?.disabled).toBe(true)
+    expect(document.documentElement.classList.contains(SCROLL_JUMP_SCROLLER_CLASS)).toBe(true)
   })
 
   it('点击置底调用 scrollTo', async () => {
-    const el = makeScrollEl({ scrollTop: 0, clientHeight: 200, scrollHeight: 1000 })
+    const el = makeScrollEl()
     const { root } = mountJump(el)
     await nextTick()
     root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-bottom"]')?.click()
     expect(el.scrollTo).toHaveBeenCalledWith(
-      expect.objectContaining({ top: 1000, behavior: expect.any(String) })
+      expect.objectContaining({ top: expect.any(Number), behavior: expect.any(String) })
     )
   })
 
   it('点击置顶调用 scrollTo(0)', async () => {
-    const el = makeScrollEl({ scrollTop: 400, clientHeight: 200, scrollHeight: 1000 })
+    const el = makeScrollEl()
     const { root } = mountJump(el)
     await nextTick()
     root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-top"]')?.click()
@@ -133,108 +101,27 @@ describe('AppScrollJump.vue', () => {
     )
   })
 
-  it('内容高度由不足一屏变为超一屏且无 scroll 时挂载', async () => {
-    const el = makeScrollEl({ scrollTop: 0, clientHeight: 200, scrollHeight: 200 })
+  it('进度环 path 常挂（CSS timeline 驱动；不再按 progress 卸 path）', async () => {
+    const el = makeScrollEl()
     const { root } = mountJump(el)
     await nextTick()
-    expect(root.querySelector('[data-testid="app-scroll-jump"]')).toBeNull()
-
-    Object.defineProperty(el, 'scrollHeight', {
-      value: 1000,
-      configurable: true
-    })
-    // 仅内容变高：子节点 mutation，不派发 scroll
-    el.appendChild(document.createElement('div'))
-    await nextTick()
-    await Promise.resolve()
-
-    const host = root.querySelector('[data-testid="app-scroll-jump"]')
-    expect(host).toBeTruthy()
-    expect(host?.classList.contains('app-scroll-jump--visible')).toBe(true)
+    expect(root.querySelector('[data-testid="app-scroll-jump-ring"]')).toBeTruthy()
+    expect(root.querySelector('[data-testid="app-scroll-jump-ring-progress"]')).toBeTruthy()
   })
 
-  it('内容高度由超一屏收回且无 scroll 时卸载', async () => {
-    const el = makeScrollEl({ scrollTop: 0, clientHeight: 200, scrollHeight: 1000 })
-    el.appendChild(document.createElement('div'))
-    const { root } = mountJump(el)
-    await nextTick()
-    expect(root.querySelector('[data-testid="app-scroll-jump"]')).toBeTruthy()
-
-    Object.defineProperty(el, 'scrollHeight', {
-      value: 200,
-      configurable: true
-    })
-    el.replaceChildren()
-    await nextTick()
-    await Promise.resolve()
-
-    expect(root.querySelector('[data-testid="app-scroll-jump"]')).toBeNull()
-  })
-
-  it('环 dash：顶 0 无弧 / 中 0.5 / 底 1 满环', async () => {
-    // progress=0：不挂载进度 path（避免 round linecap 端帽圆点）
-    {
-      for (const app of mounts.splice(0)) {
-        app.unmount()
-      }
-      document.body.replaceChildren()
-      const el = makeScrollEl({
-        scrollTop: 0,
-        clientHeight: 200,
-        scrollHeight: 1000
-      })
-      const { root } = mountJump(el)
-      await nextTick()
-      expect(root.querySelector('[data-testid="app-scroll-jump-ring-progress"]')).toBeNull()
-      expect(root.querySelector('[data-testid="app-scroll-jump-ring"]')).toBeTruthy()
-    }
-
-    const cases = [
-      { scrollTop: 400, dash: '50 100' },
-      { scrollTop: 800, dash: '100 100' }
-    ] as const
-    for (const row of cases) {
-      for (const app of mounts.splice(0)) {
-        app.unmount()
-      }
-      document.body.replaceChildren()
-      const el = makeScrollEl({
-        scrollTop: row.scrollTop,
-        clientHeight: 200,
-        scrollHeight: 1000
-      })
-      const { root } = mountJump(el)
-      await nextTick()
-      const progress = root.querySelector('[data-testid="app-scroll-jump-ring-progress"]')
-      expect(progress).toBeTruthy()
-      expect(progress?.getAttribute('stroke-dasharray')).toBe(row.dash)
-    }
-  })
-
-  it('progress 变化不改变 shell footprint', async () => {
-    const el = makeScrollEl({ scrollTop: 0, clientHeight: 200, scrollHeight: 1000 })
-    const { root } = mountJump(el)
-    await nextTick()
-    const shell = root.querySelector('[data-testid="app-scroll-jump-shell"]')
-    expect(shell).toBeTruthy()
-    const before = {
-      w: (shell as HTMLElement).offsetWidth,
-      h: (shell as HTMLElement).offsetHeight
-    }
-    Object.defineProperty(el, 'scrollTop', {
-      value: 800,
-      writable: true,
-      configurable: true
-    })
-    el.dispatchEvent(new Event('scroll'))
-    await nextTick()
-    const after = {
-      w: (shell as HTMLElement).offsetWidth,
-      h: (shell as HTMLElement).offsetHeight
-    }
-    expect(after).toEqual(before)
-    // footprint 由 CSS 固定宽高；jsdom 可能量出 0，只断言 progress 前后不变
-    const progress = root.querySelector('[data-testid="app-scroll-jump-ring-progress"]')
-    expect(progress?.getAttribute('stroke-dasharray')).toBe('100 100')
+  it('源码契约：无 JS 量测显隐；CSS 含 scroll-state 与 animation-timeline', () => {
+    const vue = readFileSync(resolve(import.meta.dirname, 'AppScrollJump.vue'), 'utf8')
+    expect(vue).not.toMatch(
+      /resolveAppScrollJumpMetrics|resolveScrollProgress|ResizeObserver|MutationObserver/
+    )
+    expect(vue).toMatch(/SCROLL_JUMP_SCROLLER_CLASS|scroll-jump-scroller/)
+    const css = readFileSync(
+      resolve(import.meta.dirname, '../../../packages/design-tokens/css/scroll-jump.css'),
+      'utf8'
+    )
+    expect(css).toMatch(/@container scroll-jump scroll-state\(scrollable:\s*y\)/)
+    expect(css).toMatch(/animation-timeline:\s*--scroll-jump-progress/)
+    expect(css).toMatch(/scroll-state\(scrollable:\s*top\)/)
+    expect(css).toMatch(/scroll-state\(scrollable:\s*bottom\)/)
   })
 })

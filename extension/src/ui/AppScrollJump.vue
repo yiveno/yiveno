@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
  * 长滚动面一键到顶/到底：右下角竖排悬浮胶囊（上置顶 / 下置底）。
- * 外围 stadium 环表示位置占比（填充=已滚过）；几何权威 design-tokens。
+ * 显隐 / 贴边禁用：目标容器 `@container scroll-state`；进度环：`animation-timeline` 命名轴。
+ * 点击仍走 JS scrollTo；官网 WebsiteScrollJump 保持原 JS 量测不动。
  */
-import { computed, onMounted, onUnmounted, ref, watch, type CSSProperties } from 'vue'
+import { computed, onMounted, onUnmounted, watch, type CSSProperties } from 'vue'
 
 import {
   SCROLL_JUMP_RING_PATH_D,
@@ -11,11 +12,7 @@ import {
 } from '@yiveno/design-tokens/scroll-jump-geometry'
 import { t } from '@/infrastructure/i18n/t'
 import {
-  APP_SCROLL_JUMP_RING_PATH_LENGTH,
-  readAppScrollJumpGeometry,
-  resolveAppScrollJumpMetrics,
-  resolveScrollProgress,
-  resolveScrollProgressDashLength,
+  SCROLL_JUMP_SCROLLER_CLASS,
   scrollAppJumpTargetToBottom,
   scrollAppJumpTargetToTop,
   type AppScrollJumpTarget
@@ -28,7 +25,8 @@ const props = withDefaults(
   defineProps<{
     /**
      * 滚动目标：HTMLElement = 容器滚动；`'document'` = 页面视口滚动。
-     * 组件不猜容器。视觉定位一律 fixed 贴视口右下空白，不压内容列。
+     * 组件须为该目标的 DOM 子孙（document → 在 html 下即可），以便 scroll-state 查询命中。
+     * 视觉定位一律 fixed 贴视口右下空白，不压内容列。
      */
     target: AppScrollJumpTarget | null
     /** 距底边距（CSS 长度；token 表达式）；避让底栏时由接入点覆盖 */
@@ -49,21 +47,8 @@ const emit = defineEmits<{
   jumpBottom: []
 }>()
 
-const canScroll = ref(false)
-const visible = ref(false)
-const topDisabled = ref(true)
-const bottomDisabled = ref(true)
-/** 位置占比 0..1；与显隐同一 sync 路径更新 */
-const scrollProgress = ref(0)
-
 const topLabel = computed(() => t('ui_scroll_to_top'))
 const bottomLabel = computed(() => t('ui_scroll_to_bottom'))
-
-/** pathLength=100 时 dash 已填长度；空白段恒 100 */
-const ringDashLength = computed(() =>
-  resolveScrollProgressDashLength(scrollProgress.value, APP_SCROLL_JUMP_RING_PATH_LENGTH)
-)
-const ringDasharray = computed(() => `${ringDashLength.value} ${APP_SCROLL_JUMP_RING_PATH_LENGTH}`)
 
 const hostStyle = computed((): CSSProperties => ({
   position: 'fixed',
@@ -71,167 +56,59 @@ const hostStyle = computed((): CSSProperties => ({
   bottom: props.insetBottom
 }))
 
-function syncMetrics(): void {
-  const geometry = readAppScrollJumpGeometry(props.target)
-  if (!geometry) {
-    canScroll.value = false
-    visible.value = false
-    topDisabled.value = true
-    bottomDisabled.value = true
-    scrollProgress.value = 0
+let markedScroller: HTMLElement | null = null
+
+function unmarkScroller(): void {
+  if (!markedScroller) {
     return
   }
-  const metrics = resolveAppScrollJumpMetrics(geometry)
-  canScroll.value = metrics.canScroll
-  visible.value = metrics.visible
-  topDisabled.value = metrics.topDisabled
-  bottomDisabled.value = metrics.bottomDisabled
-  scrollProgress.value = resolveScrollProgress(geometry)
+  markedScroller.classList.remove(SCROLL_JUMP_SCROLLER_CLASS)
+  markedScroller = null
 }
 
-function onScrollOrResize(): void {
-  syncMetrics()
-}
-
-function bindTargetListeners(target: AppScrollJumpTarget | null): () => void {
+/** 给目标挂 scroll-state 容器类（幂等；换 target 时卸旧挂新）。 */
+function markScroller(target: AppScrollJumpTarget | null): void {
+  unmarkScroller()
   if (target == null) {
-    return () => undefined
-  }
-  if (target === 'document') {
-    window.addEventListener('scroll', onScrollOrResize, { passive: true })
-    window.addEventListener('resize', onScrollOrResize, { passive: true })
-    return () => {
-      window.removeEventListener('scroll', onScrollOrResize)
-      window.removeEventListener('resize', onScrollOrResize)
-    }
-  }
-  target.addEventListener('scroll', onScrollOrResize, { passive: true })
-  return () => {
-    target.removeEventListener('scroll', onScrollOrResize)
-  }
-}
-
-let unbindTarget: (() => void) | null = null
-let resizeObserver: ResizeObserver | null = null
-let mutationObserver: MutationObserver | null = null
-
-function teardownObservers(): void {
-  unbindTarget?.()
-  unbindTarget = null
-  resizeObserver?.disconnect()
-  resizeObserver = null
-  mutationObserver?.disconnect()
-  mutationObserver = null
-}
-
-/** 容器尺寸 + 内容子树变化都刷新（虚拟列表增高无 scroll 时亦须更新）。 */
-function bindContentObservers(target: AppScrollJumpTarget): void {
-  if (typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(() => {
-      syncMetrics()
-    })
-  }
-  if (typeof MutationObserver !== 'undefined') {
-    mutationObserver = new MutationObserver(records => {
-      if (resizeObserver && target !== 'document') {
-        for (const record of records) {
-          for (const node of record.addedNodes) {
-            if (node instanceof Element) {
-              resizeObserver.observe(node)
-            }
-          }
-        }
-      }
-      syncMetrics()
-    })
-  }
-
-  if (target === 'document') {
-    const root = document.documentElement
-    resizeObserver?.observe(root)
-    if (document.body) {
-      resizeObserver?.observe(document.body)
-    }
-    mutationObserver?.observe(root, {
-      childList: true,
-      subtree: true,
-      attributes: true
-    })
     return
   }
-
-  resizeObserver?.observe(target)
-  for (const child of target.children) {
-    if (child instanceof Element) {
-      resizeObserver?.observe(child)
-    }
-  }
-  mutationObserver?.observe(target, {
-    childList: true,
-    subtree: true,
-    attributes: true
-  })
-}
-
-function setupObservers(target: AppScrollJumpTarget | null): void {
-  teardownObservers()
-  unbindTarget = bindTargetListeners(target)
-  if (target != null) {
-    bindContentObservers(target)
-  }
-  syncMetrics()
+  const el = target === 'document' ? document.documentElement : target
+  el.classList.add(SCROLL_JUMP_SCROLLER_CLASS)
+  markedScroller = el
 }
 
 watch(
   () => props.target,
   target => {
-    setupObservers(target)
+    markScroller(target)
   }
 )
 
 onMounted(() => {
-  setupObservers(props.target)
+  markScroller(props.target)
 })
 
 onUnmounted(() => {
-  teardownObservers()
+  unmarkScroller()
 })
 
 function handleJumpTop(): void {
-  if (topDisabled.value) {
-    return
-  }
   scrollAppJumpTargetToTop(props.target)
   emit('jumpTop')
-  requestAnimationFrame(() => {
-    syncMetrics()
-  })
 }
 
 function handleJumpBottom(): void {
-  if (bottomDisabled.value) {
-    return
-  }
   scrollAppJumpTargetToBottom(props.target)
   emit('jumpBottom')
-  requestAnimationFrame(() => {
-    syncMetrics()
-  })
 }
 </script>
 
 <template>
-  <div
-    v-if="canScroll"
-    class="scroll-jump app-scroll-jump"
-    :class="{ 'scroll-jump--visible': visible }"
-    :style="hostStyle"
-    data-testid="app-scroll-jump"
-  >
-    <!--
-      竖排：上置顶 / 下置底；shell footprint 用 --scroll-jump-* token。
-      环 path 来自 design-tokens；progress=0 不挂载（round linecap 零弧端帽）。
-    -->
+  <!--
+    常驻挂载：显隐 / 贴边禁用由 @container scroll-state 驱动（不可滚 → opacity0 + pointer-events none）。
+    环 progress 常挂；animation-timeline 在 0% 时 dashoffset 满隐，无 round linecap 端帽圆点。
+  -->
+  <div class="scroll-jump app-scroll-jump" :style="hostStyle" data-testid="app-scroll-jump">
     <div class="scroll-jump__shell" data-testid="app-scroll-jump-shell">
       <svg
         class="scroll-jump__ring"
@@ -243,12 +120,9 @@ function handleJumpBottom(): void {
       >
         <path class="scroll-jump__ring-track" pathLength="100" :d="SCROLL_JUMP_RING_PATH_D" />
         <path
-          v-if="ringDashLength > 0"
           class="scroll-jump__ring-progress"
           pathLength="100"
           :d="SCROLL_JUMP_RING_PATH_D"
-          :stroke-dasharray="ringDasharray"
-          stroke-dashoffset="0"
           data-testid="app-scroll-jump-ring-progress"
         />
       </svg>
@@ -258,7 +132,6 @@ function handleJumpBottom(): void {
           class="scroll-jump__seg scroll-jump__seg--top"
           :title="topLabel"
           :aria-label="topLabel"
-          :disabled="topDisabled"
           data-testid="app-scroll-jump-top"
           @click="handleJumpTop"
         >
@@ -270,7 +143,6 @@ function handleJumpBottom(): void {
           class="scroll-jump__seg scroll-jump__seg--bottom"
           :title="bottomLabel"
           :aria-label="bottomLabel"
-          :disabled="bottomDisabled"
           data-testid="app-scroll-jump-bottom"
           @click="handleJumpBottom"
         >

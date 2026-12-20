@@ -18,6 +18,9 @@ import {
   type ScrollJumpTarget
 } from '@yiveno/design-tokens/scroll-jump'
 
+/** 挂到滚动目标：container-type:scroll-state + 命名 scroll-timeline（见 scroll-jump.css） */
+export const SCROLL_JUMP_SCROLLER_CLASS = 'scroll-jump-scroller'
+
 /** @deprecated 请优先用 SCROLL_JUMP_EDGE_THRESHOLD_PX；保留别名兼容存量 import */
 export const APP_SCROLL_JUMP_EDGE_THRESHOLD_PX = SCROLL_JUMP_EDGE_THRESHOLD_PX
 

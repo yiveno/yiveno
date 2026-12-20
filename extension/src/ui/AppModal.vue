@@ -1,20 +1,15 @@
 <script setup lang="ts">
 /**
- * Yiveno Modal Dialog：遮罩 + 卡片 + 标题/内容/操作区；内置 Esc、焦点陷阱。
+ * Yiveno Modal Dialog：原生 `<dialog showModal>` + `closedby`；顶层焦点陷阱 / Esc 由 UA。
  * Teleport → body；竖向固定顶偏移（可视区内），不按整页高度垂直居中。
- * 可选右上角关闭 X（showCloseButton；默认关，不改变既有弹窗）。
+ * loading 时 closedby=none + cancel preventDefault，禁止关闭。
  */
-import { computed, nextTick, onUnmounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 
 import { t } from '@/infrastructure/i18n/t'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
-import {
-  bindModalFocusTrap,
-  ensureModalFocusRestoreTracking,
-  resolveModalRestoreFocus
-} from '@/ui/use-modal-focus-trap'
 
 defineOptions({ name: 'AppModal' })
 
@@ -33,10 +28,10 @@ const props = withDefaults(
     describedByIds?: string | string[] | undefined
     /** sm=420px；md=520px（多选项弹层） */
     size?: 'sm' | 'md'
-    /** Esc 关闭 */
+    /** Esc 关闭（映射 closedby；loading 时强制禁） */
     closeOnEscape?: boolean
     /**
-     * 点遮罩关闭（默认关）。
+     * 点遮罩关闭（默认关；映射 closedby=any）。
      * 仅纯只读浏览弹窗可显式 true；确认 / 表单 / 不可逆一律禁。
      */
     closeOnBackdrop?: boolean
@@ -45,7 +40,7 @@ const props = withDefaults(
      * 无页脚取消、又需鼠标可见关闭时显式开启；loading 时禁用。
      */
     showCloseButton?: boolean
-    /** 进行中时禁止关闭 */
+    /** 进行中时禁止关闭（含 Esc / 光驱退 / X） */
     loading?: boolean
   }>(),
   {
@@ -61,11 +56,11 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const panelRef = ref<HTMLElement | null>(null)
+const dialogRef = ref<HTMLDialogElement | null>(null)
 const titleId = useId()
 const descriptionId = `${titleId}-desc`
-let releaseFocusTrap: (() => void) | null = null
-let releaseEscapeListener: (() => void) | null = null
+/** 忽略程序 close() 触发的原生 close（由 open=false 驱动，勿再 emit） */
+let closingFromProp = false
 
 const ariaDescribedBy = computed(() => {
   const ids: string[] = []
@@ -85,6 +80,22 @@ const ariaDescribedBy = computed(() => {
   return ids.length > 0 ? ids.join(' ') : undefined
 })
 
+/**
+ * closedby：loading → none；光驱退+Esc → any；仅 Esc → closerequest；皆禁 → none。
+ */
+const closedBy = computed(() => {
+  if (props.loading) {
+    return 'none'
+  }
+  if (props.closeOnBackdrop) {
+    return 'any'
+  }
+  if (props.closeOnEscape) {
+    return 'closerequest'
+  }
+  return 'none'
+})
+
 function requestClose(): void {
   if (props.loading) {
     return
@@ -92,152 +103,126 @@ function requestClose(): void {
   emit('close')
 }
 
-/** 遮罩点击：仅 closeOnBackdrop 显式放行时关闭 */
-function handleBackdropClick(): void {
-  if (!props.closeOnBackdrop) {
+/** loading 时拦住 Esc / 光驱退（closedby=none 兜底；cancel 再防一层） */
+function onDialogCancel(event: Event): void {
+  if (props.loading || (!props.closeOnEscape && !props.closeOnBackdrop)) {
+    event.preventDefault()
+  }
+}
+
+/** 用户经 closedby / 表单 method=dialog 关闭 → 回写 open */
+function onDialogClose(): void {
+  if (closingFromProp) {
+    closingFromProp = false
     return
   }
-  requestClose()
-}
-
-function bindEscapeListener(): void {
-  const onDocumentKeyDown = (event: KeyboardEvent) => {
-    if (!props.open || !props.closeOnEscape || props.loading) {
-      return
-    }
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      requestClose()
-    }
-  }
-
-  document.addEventListener('keydown', onDocumentKeyDown)
-  releaseEscapeListener = () => {
-    document.removeEventListener('keydown', onDocumentKeyDown)
-    releaseEscapeListener = null
+  if (props.open) {
+    emit('close')
   }
 }
 
-function teardownModalListeners(): void {
-  releaseFocusTrap?.()
-  releaseFocusTrap = null
-  releaseEscapeListener?.()
-  releaseEscapeListener = null
-}
-
-async function setupModalListeners(): Promise<void> {
-  // 同步捕获：nextTick / busy 禁用前写入本层还原目标
-  ensureModalFocusRestoreTracking()
-  const restoreFocusTo = resolveModalRestoreFocus()
-  teardownModalListeners()
+async function syncDialogOpen(open: boolean): Promise<void> {
   await nextTick()
-  if (!props.open || !panelRef.value) {
+  const dialog = dialogRef.value
+  if (!dialog) {
     return
   }
-  releaseFocusTrap = bindModalFocusTrap(panelRef.value, { restoreFocusTo })
-  bindEscapeListener()
+  if (open) {
+    if (!dialog.open) {
+      dialog.showModal()
+    }
+    return
+  }
+  if (dialog.open) {
+    closingFromProp = true
+    dialog.close()
+  }
 }
 
 watch(
   () => props.open,
   open => {
-    if (open) {
-      void setupModalListeners()
-      return
-    }
-    teardownModalListeners()
+    void syncDialogOpen(open)
   },
   { immediate: true }
 )
-
-onUnmounted(() => {
-  teardownModalListeners()
-})
 </script>
 
 <template>
   <!--
-    Teleport 到 body：避开 Settings 等滚动祖先 / transform 包含块，
-    保证 fixed 相对视口。竖向用固定顶偏移，禁按整页高度垂直居中。
+    Teleport 到 body：避开 Settings 等滚动祖先 / transform 包含块。
+    原生 dialog 顶层 + ::backdrop；竖向顶偏移，禁整页垂直居中。
   -->
   <Teleport to="body">
-    <!-- 点遮罩默认不关（须 closeOnBackdrop）；内容区点击不关；Esc / 可选 X / 操作按钮不变 -->
-    <div v-if="open" class="app-modal-backdrop" @click.self="handleBackdropClick">
-      <div
-        ref="panelRef"
-        class="app-modal"
-        :class="`app-modal--${size}`"
-        role="dialog"
-        aria-modal="true"
-        :aria-labelledby="titleId"
-        :aria-describedby="ariaDescribedBy"
-        tabindex="-1"
-      >
-        <div class="app-modal__header">
-          <h2 :id="titleId" class="app-modal__title">{{ title }}</h2>
-          <AppIconButton
-            v-if="showCloseButton"
-            type="button"
-            class="app-modal__close"
-            :disabled="loading"
-            :title="t('common_close')"
-            :aria-label="t('common_close')"
-            @click="requestClose"
-          >
-            <AppIcon name="close" />
-          </AppIconButton>
-        </div>
-        <p v-if="description" :id="descriptionId" class="app-modal__description ui-muted-meta">
-          {{ description }}
-        </p>
-
-        <div class="app-modal__body">
-          <slot />
-        </div>
-
-        <div v-if="$slots.error" class="app-modal__error" role="alert">
-          <slot name="error" />
-        </div>
-
-        <AppButtonGroup
-          v-if="$slots.actions"
-          class="app-modal__actions"
-          justify="end"
-          align="center"
+    <dialog
+      v-show="open"
+      ref="dialogRef"
+      class="app-modal"
+      :class="`app-modal--${size}`"
+      :closedby="closedBy"
+      :aria-labelledby="titleId"
+      :aria-describedby="ariaDescribedBy"
+      @cancel="onDialogCancel"
+      @close="onDialogClose"
+    >
+      <div class="app-modal__header">
+        <h2 :id="titleId" class="app-modal__title">{{ title }}</h2>
+        <AppIconButton
+          v-if="showCloseButton"
+          type="button"
+          class="app-modal__close"
+          :disabled="loading"
+          :title="t('common_close')"
+          :aria-label="t('common_close')"
+          @click="requestClose"
         >
-          <slot name="actions" />
-        </AppButtonGroup>
+          <AppIcon name="close" />
+        </AppIconButton>
       </div>
-    </div>
+      <p v-if="description" :id="descriptionId" class="app-modal__description ui-muted-meta">
+        {{ description }}
+      </p>
+
+      <div class="app-modal__body">
+        <slot />
+      </div>
+
+      <div v-if="$slots.error" class="app-modal__error" role="alert">
+        <slot name="error" />
+      </div>
+
+      <AppButtonGroup v-if="$slots.actions" class="app-modal__actions" justify="end" align="center">
+        <slot name="actions" />
+      </AppButtonGroup>
+    </dialog>
   </Teleport>
 </template>
 
 <style scoped>
-.app-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-modal);
-  display: grid;
-  place-items: start center;
-
-  /* 顶：固定偏移（≥ xl）；左右底：lg。禁按长页面垂直居中 */
-  padding: max(var(--space-xl), 12vh) var(--space-lg) var(--space-lg);
-  background: var(--overlay-scrim);
-  overflow: auto;
-}
-
+/*
+ * 原生 dialog：自身即面板；::backdrop 吃遮罩。
+ * 竖向顶对齐：max(--space-xl, 12vh) 顶边距，禁 place-items:center 整页居中。
+ */
 .app-modal {
   display: grid;
   gap: var(--space-sm);
+  box-sizing: border-box;
   width: min(100%, 420px);
+  max-width: calc(100vw - 2 * var(--space-lg));
   max-height: min(90vh, 640px);
+  margin: max(var(--space-xl), 12vh) auto var(--space-lg);
   padding: var(--space-md);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   outline: none;
+  color: var(--on-surface);
   background: var(--surface-card);
   overflow: auto;
   box-shadow: var(--shadow-ink-md);
+}
+
+.app-modal::backdrop {
+  background: var(--overlay-scrim);
 }
 
 .app-modal--md {

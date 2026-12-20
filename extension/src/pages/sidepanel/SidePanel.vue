@@ -2690,16 +2690,15 @@ onUnmounted(() => {
           @request-sign-in="handleRequestSignInFromRecall"
           @retry-turn="handleRetryTurn"
         />
+        <!-- 须在 .recall-body 内：scroll-state / 命名 timeline 只命中子孙；fixed 仍贴视口 -->
+        <AppScrollJump
+          :target="recallBodyRef"
+          inset-bottom="calc(var(--recall-dock-clearance) - var(--space-2xs))"
+          inset-right="var(--space-md)"
+          @jump-top="markScrollJumpedToTop"
+          @jump-bottom="markScrollJumpedToBottom"
+        />
       </div>
-
-      <!-- fixed 贴视口右下；insetBottom 避让浮底 composer -->
-      <AppScrollJump
-        :target="recallBodyRef"
-        inset-bottom="calc(var(--recall-dock-clearance) - var(--space-2xs))"
-        inset-right="var(--space-md)"
-        @jump-top="markScrollJumpedToTop"
-        @jump-bottom="markScrollJumpedToBottom"
-      />
 
       <!-- ChatGPT 式浮底：叠在会话滚动之上；半透明壳下可隐约看见内容 -->
       <div class="recall-float-dock">

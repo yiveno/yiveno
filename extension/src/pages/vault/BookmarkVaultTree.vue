@@ -349,14 +349,14 @@ watch(
 const handleScroll = createVaultVirtualScrollHandler(scrollTop)
 
 const {
+  hoverPreviewId,
+  hoverInterestDelay,
   hoverVisible,
   hoverActiveCardId,
   hoverFields,
-  hoverPlacement,
-  onCardPointerEnter,
-  onCardPointerLeave,
-  onCardFocusIn,
-  onCardFocusOut,
+  hoverAnchorName,
+  onCardInterest,
+  onCardLoseInterest,
   dismissHover
 } = useVaultItemHoverDetail({
   isDisabled: () => props.showDetailExportSelection === true
@@ -474,25 +474,27 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
             :highlight-terms="highlightTerms"
             :tree-tab-index="treeRowTabIndex(row.chromeId)"
             :data-tree-chrome-id="row.chromeId"
+            :hover-preview-id="showDetailExportSelection === true ? undefined : hoverPreviewId"
+            :hover-interest-delay="hoverInterestDelay"
             @toggle-folder="toggleFolder"
             @open-bookmark="$emit('openBookmark', $event)"
             @toggle-detail-export-selection="$emit('toggleDetailExportSelection', $event)"
-            @hover-enter="onCardPointerEnter($event.cardId, $event.anchorEl, $event.fields)"
-            @hover-leave="onCardPointerLeave"
-            @hover-focus-in="onCardFocusIn($event.cardId, $event.anchorEl, $event.fields)"
-            @hover-focus-out="onCardFocusOut($event.cardId, $event.relatedTarget, $event.cardRoot)"
+            @hover-interest="onCardInterest($event.cardId, $event.fields)"
+            @hover-lose-interest="onCardLoseInterest"
             @tree-focus="onTreeRowFocus"
           />
         </div>
       </div>
       <VaultItemHoverDetailCard
+        :preview-id="hoverPreviewId"
+        :anchor-name="hoverAnchorName"
         :visible="hoverVisible"
         :fields="hoverFields"
-        :placement="hoverPlacement"
         :highlight-terms="highlightTerms"
       />
+      <!-- 须在滚动容器内：scroll-state / 命名 timeline 只命中子孙 -->
+      <AppScrollJump :target="scrollContainerRef" />
     </div>
-    <AppScrollJump :target="scrollContainerRef" />
   </div>
 </template>
 

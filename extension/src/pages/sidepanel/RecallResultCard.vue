@@ -14,12 +14,9 @@ import {
 import { isFaviconBroken, withBrokenFavicon } from '@/pages/sidepanel/recall-result-card-favicon'
 import { resolveRecallCardClickAction } from '@/pages/sidepanel/recall-result-card-interaction'
 import {
-  bindHoverPreviewEscapeDismiss,
-  bindHoverPreviewScrollDismiss,
-  createHoverPreviewDelayController,
-  createHoverPreviewScrollRearm,
-  resolveRecallHoverPreviewScrollRoot,
-  shouldIgnoreHoverPreviewPointerLeave
+  RECALL_CARD_PREVIEW_HOVER_DELAY_MS,
+  recallHoverPreviewAnchorName,
+  recallHoverPreviewElementId
 } from '@/pages/sidepanel/recall-card-hover-preview'
 import RecallCardHoverPreview from '@/pages/sidepanel/RecallCardHoverPreview.vue'
 import RecallHighlightText from '@/pages/sidepanel/RecallHighlightText.vue'
@@ -174,140 +171,20 @@ function handleOpen(event: MouseEvent, id: string, url: string, rank?: number): 
 const cardGroupRef = ref<HTMLElement | null>(null)
 let stopEvidenceObserver: (() => void) | undefined
 
-/**
- * 悬停预览：延迟出层；会话区滚动立刻收起；
- * 停稳且指针仍在卡上则重武装（不必挪开再移入）。
- */
-const hoverPreviewVisible = ref(false)
-/** 子浮层实际挂载（有图 ready）；无图时不拉聚焦描边 */
+/** 子浮层实际露内容（有图 ready）；无图时不拉聚焦描边 */
 const hoverPreviewLayerPresent = ref(false)
-const hoverAnchorRect = ref<DOMRect | null>(null)
-const hoverPanelRect = ref<DOMRect | null>(null)
-const hoverPreviewController = createHoverPreviewDelayController()
-const hoverPreviewScrollRearm = createHoverPreviewScrollRearm()
-/** 指针是否仍在本卡（scroll 收起不清除；leave 才清） */
-let hoverPointerInside = false
-/** 解绑会话区 scroll → 收起预览 */
-let stopHoverPreviewScrollDismiss: (() => void) | undefined
-/** 解绑 Escape → 收起预览（不挪焦点） */
-let stopHoverPreviewEscapeDismiss: (() => void) | undefined
 
-function readHoverRects(): { anchor: DOMRect; panel: DOMRect } | null {
-  const shell = cardGroupRef.value?.querySelector('.recall-card-shell') as HTMLElement | null
-  const anchorEl = shell ?? cardGroupRef.value
-  if (!anchorEl) {
-    return null
-  }
-  const panelEl =
-    (anchorEl.closest('.recall-shell') as HTMLElement | null) ?? document.documentElement
-  return { anchor: anchorEl.getBoundingClientRect(), panel: panelEl.getBoundingClientRect() }
-}
+const hoverPreviewId = computed(() => recallHoverPreviewElementId(props.card.id))
+const hoverPreviewAnchorName = computed(() => recallHoverPreviewAnchorName(props.card.id))
 
-function detachHoverPreviewScrollDismiss(): void {
-  stopHoverPreviewScrollDismiss?.()
-  stopHoverPreviewScrollDismiss = undefined
-}
-
-function detachHoverPreviewEscapeDismiss(): void {
-  stopHoverPreviewEscapeDismiss?.()
-  stopHoverPreviewEscapeDismiss = undefined
-}
-
-function attachHoverPreviewEscapeDismiss(): void {
-  detachHoverPreviewEscapeDismiss()
-  // AUD-14：Esc 单独关浮层，不移走焦点（不传 restoreFocusTo）
-  stopHoverPreviewEscapeDismiss = bindHoverPreviewEscapeDismiss({
-    shouldDismiss: () => hoverPreviewVisible.value,
-    onDismiss: () => {
-      hideHoverPreviewLayer()
-    }
-  })
-}
-
-/** 只藏浮层 / 清待显示；不改 pointerInside，也不解绑 scroll。 */
-function hideHoverPreviewLayer(): void {
-  hoverPreviewController.cancelAll()
-  hoverPreviewVisible.value = false
-  hoverPreviewLayerPresent.value = false
-  hoverAnchorRect.value = null
-  hoverPanelRect.value = null
-  detachHoverPreviewEscapeDismiss()
-}
+/** 壳：interestfor + 实例锚名；延迟与 §6.2.6 同源 */
+const hoverShellStyle = computed(() => ({
+  'anchor-name': hoverPreviewAnchorName.value,
+  'interest-delay': `${RECALL_CARD_PREVIEW_HOVER_DELAY_MS}ms`
+}))
 
 function onHoverPreviewLayerPresenceChange(present: boolean): void {
   hoverPreviewLayerPresent.value = present
-}
-
-function scheduleHoverPreviewShow(): void {
-  hoverPreviewController.enter(props.card.id, () => {
-    if (!hoverPointerInside) {
-      return
-    }
-    const rects = readHoverRects()
-    if (!rects) {
-      return
-    }
-    hoverAnchorRect.value = rects.anchor
-    hoverPanelRect.value = rects.panel
-    hoverPreviewVisible.value = true
-    attachHoverPreviewEscapeDismiss()
-  })
-}
-
-/**
- * 会话区滚动：立刻收起；停稳后若仍悬停则再延迟出层。
- * 保持 scroll 监听，连续滚动只重置 settle 计时。
- */
-function onHoverPreviewSessionScroll(): void {
-  hideHoverPreviewLayer()
-  hoverPreviewScrollRearm.noteScroll(
-    () => hoverPointerInside,
-    () => {
-      scheduleHoverPreviewShow()
-    }
-  )
-}
-
-function attachHoverPreviewScrollDismiss(): void {
-  detachHoverPreviewScrollDismiss()
-  stopHoverPreviewScrollDismiss = bindHoverPreviewScrollDismiss(
-    resolveRecallHoverPreviewScrollRoot(cardGroupRef.value),
-    onHoverPreviewSessionScroll
-  )
-}
-
-/** 真正离开 / 卸载：清标记、取消重武装、解绑 scroll、藏层。 */
-function dismissHoverPreviewFully(): void {
-  hoverPointerInside = false
-  hoverPreviewScrollRearm.cancel()
-  detachHoverPreviewScrollDismiss()
-  hideHoverPreviewLayer()
-}
-
-function handlePreviewPointerEnter(): void {
-  hoverPointerInside = true
-  hoverPreviewScrollRearm.cancel()
-  // 延迟未出层时滚动也要取消：进入即绑 scroll
-  attachHoverPreviewScrollDismiss()
-  scheduleHoverPreviewShow()
-}
-
-function handlePreviewPointerLeave(event: PointerEvent): void {
-  // 滚轮滚动时偶发 leave 但坐标仍在主卡壳内：忽略，交给 scroll 收起 + 停稳重武装
-  // 边界用 shell（非整组），避免移到 sibling 列表时误保留预览
-  const shell =
-    (cardGroupRef.value?.querySelector('.recall-card-shell') as HTMLElement | null) ??
-    cardGroupRef.value
-  if (
-    shouldIgnoreHoverPreviewPointerLeave({
-      group: shell,
-      clientX: event.clientX,
-      clientY: event.clientY
-    })
-  ) {
-    return
-  }
-  dismissHoverPreviewFully()
 }
 
 onMounted(() => {
@@ -324,7 +201,6 @@ onMounted(() => {
 
 onUnmounted(() => {
   stopEvidenceObserver?.()
-  dismissHoverPreviewFully()
 })
 
 function handleMoreClick(event: MouseEvent): void {
@@ -366,8 +242,8 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
         'recall-card-shell--hover-preview-focus': hoverPreviewLayerPresent,
         'is-keyboard-selected': keyboardSelected
       }"
-      @pointerenter="handlePreviewPointerEnter"
-      @pointerleave="handlePreviewPointerLeave"
+      :interestfor="hoverPreviewId"
+      :style="hoverShellStyle"
     >
       <span
         class="recall-type-chip recall-type-chip--corner"
@@ -652,15 +528,12 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
       </li>
     </ul>
 
-    <Teleport to="body">
-      <RecallCardHoverPreview
-        :card="card"
-        :visible="hoverPreviewVisible"
-        :anchor-rect="hoverAnchorRect"
-        :panel-rect="hoverPanelRect"
-        @layer-presence-change="onHoverPreviewLayerPresenceChange"
-      />
-    </Teleport>
+    <RecallCardHoverPreview
+      :card="card"
+      :preview-id="hoverPreviewId"
+      :anchor-name="hoverPreviewAnchorName"
+      @layer-presence-change="onHoverPreviewLayerPresenceChange"
+    />
   </div>
 </template>
 

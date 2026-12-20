@@ -1,40 +1,15 @@
 /**
- * AUD-14：悬浮详情 Esc 关浮层、不挪焦点、捕获阶段拦截外层。
- * @vitest-environment happy-dom
+ * useVaultItemHoverDetail：interest 写字段；loseinterest / dismiss 清层。
+ * Esc 由 popover=hint UA 处理，不再手写捕获监听。
  */
 import { createApp, defineComponent, nextTick, type App } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { useVaultItemHoverDetail } from '@/pages/vault/use-vault-item-hover-detail'
+import {
+  useVaultItemHoverDetail,
+  vaultHoverDetailAnchorName
+} from '@/pages/vault/use-vault-item-hover-detail'
 import type { VaultHoverDetailFields } from '@/pages/vault/vault-item-hover-detail'
-
-vi.mock('@/pages/vault/vault-item-hover-detail', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/pages/vault/vault-item-hover-detail')>()
-  return {
-    ...actual,
-    placeVaultHoverDetailCard: () => ({
-      side: 'below' as const,
-      left: 10,
-      top: 20,
-      width: 280,
-      maxHeight: 200,
-      arrowOffsetX: 24
-    }),
-    bindVaultHoverDetailScrollDismiss: () => () => undefined,
-    resolveVaultHoverDetailScrollRoot: () => null,
-    createVaultHoverDetailController: () => ({
-      enter: (_id: string, show: () => void) => {
-        show()
-      },
-      leave: (_id: string, hide: () => void) => {
-        hide()
-      },
-      cancelAll: (hide: () => void) => {
-        hide()
-      }
-    })
-  }
-})
 
 const SAMPLE_FIELDS: VaultHoverDetailFields = {
   kind: 'text_excerpt',
@@ -51,7 +26,7 @@ const SAMPLE_FIELDS: VaultHoverDetailFields = {
   regionPreviewMemoryItemId: null
 }
 
-describe('useVaultItemHoverDetail Esc', () => {
+describe('useVaultItemHoverDetail interest', () => {
   let app: App | null = null
   let host: HTMLElement | null = null
   let api: ReturnType<typeof useVaultItemHoverDetail> | null = null
@@ -59,17 +34,12 @@ describe('useVaultItemHoverDetail Esc', () => {
   beforeEach(() => {
     host = document.createElement('div')
     document.body.appendChild(host)
-    const anchor = document.createElement('button')
-    anchor.type = 'button'
-    anchor.textContent = 'card'
-    host.appendChild(anchor)
     const mountPoint = document.createElement('div')
     host.appendChild(mountPoint)
     app = createApp(
       defineComponent({
         setup() {
           api = useVaultItemHoverDetail({ isDisabled: () => false })
-          api.onCardPointerEnter('c1', anchor, SAMPLE_FIELDS)
           return () => null
         }
       })
@@ -85,28 +55,40 @@ describe('useVaultItemHoverDetail Esc', () => {
     api = null
   })
 
-  it('Esc 关闭可见浮层且 stopPropagation，焦点不变', async () => {
+  it('interest 写入字段与实例锚名；loseinterest 清层', async () => {
     await nextTick()
+    api!.onCardInterest('c1', SAMPLE_FIELDS)
     expect(api?.hoverVisible.value).toBe(true)
-    const focusTarget = host!.querySelector('button')
-    expect(focusTarget).toBeTruthy()
-    focusTarget!.focus()
-    expect(document.activeElement).toBe(focusTarget)
+    expect(api?.hoverActiveCardId.value).toBe('c1')
+    expect(api?.hoverFields.value?.contentText).toBe('hello')
+    expect(api?.hoverAnchorName.value).toBe(vaultHoverDetailAnchorName('c1'))
 
-    const outer = vi.fn()
-    document.addEventListener('keydown', outer)
-    const event = new KeyboardEvent('keydown', {
-      key: 'Escape',
-      bubbles: true,
-      cancelable: true
-    })
-    document.dispatchEvent(event)
-    await nextTick()
-
+    api!.onCardLoseInterest('c1')
     expect(api?.hoverVisible.value).toBe(false)
-    expect(document.activeElement).toBe(focusTarget)
-    // 捕获阶段已 stopPropagation → 冒泡监听不应收到
-    expect(outer).not.toHaveBeenCalled()
-    document.removeEventListener('keydown', outer)
+    expect(api?.hoverFields.value).toBeNull()
+  })
+
+  it('dismissHover 清层', async () => {
+    await nextTick()
+    api!.onCardInterest('c1', SAMPLE_FIELDS)
+    api!.dismissHover()
+    expect(api?.hoverVisible.value).toBe(false)
+    expect(api?.hoverActiveCardId.value).toBeNull()
+  })
+
+  it('异卡 loseinterest 不误清当前卡', async () => {
+    await nextTick()
+    api!.onCardInterest('c1', SAMPLE_FIELDS)
+    api!.onCardLoseInterest('other')
+    expect(api?.hoverVisible.value).toBe(true)
+    expect(api?.hoverActiveCardId.value).toBe('c1')
+  })
+})
+
+describe('vaultHoverDetailAnchorName', () => {
+  it('同 id 稳定；异 id 不撞', () => {
+    expect(vaultHoverDetailAnchorName('a/b')).toBe(vaultHoverDetailAnchorName('a/b'))
+    expect(vaultHoverDetailAnchorName('a/b')).not.toBe(vaultHoverDetailAnchorName('a/c'))
+    expect(vaultHoverDetailAnchorName('x')).toMatch(/^--vault-hover-/)
   })
 })

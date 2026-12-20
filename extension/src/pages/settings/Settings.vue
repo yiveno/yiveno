@@ -57,8 +57,9 @@ const settingsPanelRef = ref<HTMLElement | null>(null)
           :aria-label="activeSectionLabel"
         >
           <SettingsSectionPanels />
+          <!-- 须在滚动容器内：scroll-state / 命名 timeline 只命中子孙 -->
+          <AppScrollJump :target="settingsPanelRef" />
         </section>
-        <AppScrollJump :target="settingsPanelRef" />
       </div>
     </div>
 

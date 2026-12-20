@@ -1,7 +1,9 @@
 /**
  * 滚动跳转胶囊竖排几何 token + 共享胶囊/分段/环/分隔样式。
  * 与 js/scroll-jump-geometry.ts / js/scroll-jump.ts 数值对齐。
- * 扩展 / 官网 Vue 只留 host 定位差异（fixed + inset）；禁止页面另写 40/81/50.5 魔法数。
+ * 扩展 AppScrollJump：显隐/贴边 = scroll-state；进度环 = 命名 scroll-timeline。
+ * 官网 WebsiteScrollJump 仍用 JS 量测 + .scroll-jump--visible（不吃 scroll-state）。
+ * 两端 Vue 只留 host 定位差异（fixed + inset）；禁止页面另写 40/81/50.5 魔法数。
  */
 
 :root {
@@ -21,9 +23,21 @@
   --scroll-jump-ring-stroke: 2.5px;
 }
 
+/**
+ * 扩展面滚动目标（AppScrollJump 挂类）：
+ * scroll-state 供子孙胶囊查询；命名 timeline 供进度环 animation-timeline。
+ */
+.scroll-jump-scroller {
+  container-type: scroll-state;
+  container-name: scroll-jump;
+  scroll-timeline-name: --scroll-jump-progress;
+  scroll-timeline-axis: block;
+}
+
 /*
- * 共享壳：两端 Vue 挂 .scroll-jump；可见态 / shell / 环 / 胶囊 / 段 / 分隔同此。
+ * 共享壳：两端 Vue 挂 .scroll-jump；shell / 环 / 胶囊 / 段 / 分隔同此。
  * host 的 position/right/bottom 由组件 inline style 提供（默认 inset 各端不同）。
+ * 扩展默认隐；官网仍用 .scroll-jump--visible（JS）。
  */
 .scroll-jump {
   z-index: calc(var(--z-base) + 4);
@@ -42,6 +56,15 @@
   opacity: 1;
   pointer-events: auto;
   transform: translateY(0);
+}
+
+/* 扩展：可滚即显（须为 .scroll-jump-scroller 子孙） */
+@container scroll-jump scroll-state(scrollable: y) {
+  .app-scroll-jump.scroll-jump {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -84,6 +107,28 @@
 .scroll-jump__ring-progress {
   stroke: var(--accent);
   transition: none;
+}
+
+/*
+ * 扩展进度环：pathLength=100；顶满隐 → 底满显。
+ * 官网 WebsiteScrollJump 仍用 JS 设 stroke-dasharray，不挂本动画。
+ */
+.app-scroll-jump .scroll-jump__ring-progress {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: scroll-jump-ring-fill linear;
+  animation-timeline: --scroll-jump-progress;
+  animation-range: 0% 100%;
+}
+
+@keyframes scroll-jump-ring-fill {
+  from {
+    stroke-dashoffset: 100;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
 .scroll-jump__capsule {
@@ -153,6 +198,33 @@
 .scroll-jump__seg:disabled {
   filter: var(--disabled-filter);
   cursor: not-allowed;
+}
+
+/*
+ * 扩展贴边禁用：scroll-state(scrollable: top/bottom)。
+ * 默认当禁；能朝该向滚时恢复可点。官网仍用 :disabled 属性。
+ */
+.app-scroll-jump .scroll-jump__seg--top,
+.app-scroll-jump .scroll-jump__seg--bottom {
+  filter: var(--disabled-filter);
+  pointer-events: none;
+  cursor: not-allowed;
+}
+
+@container scroll-jump scroll-state(scrollable: top) {
+  .app-scroll-jump .scroll-jump__seg--top {
+    filter: none;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+}
+
+@container scroll-jump scroll-state(scrollable: bottom) {
+  .app-scroll-jump .scroll-jump__seg--bottom {
+    filter: none;
+    pointer-events: auto;
+    cursor: pointer;
+  }
 }
 
 .scroll-jump__divider {

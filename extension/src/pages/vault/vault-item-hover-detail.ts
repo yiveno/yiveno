@@ -1,5 +1,5 @@
 /**
- * Vault 资产卡悬浮详情：延迟出层 / 移出宽限 / 视口定位 / 字段组装。
+ * Vault 资产卡悬浮详情：字段组装（摆放/延迟改 CSS interestfor + popover）。
  * 纯逻辑，便于单测；不拦点击（浮层 pointer-events: none）。
  */
 
@@ -10,40 +10,11 @@ import { formatVaultSavedAt } from '@/infrastructure/i18n/format-vault-saved-at'
 /** 悬停多久后出详情卡（避免快速划过闪烁）。 */
 export const VAULT_HOVER_DETAIL_SHOW_DELAY_MS = 280
 
-/** 移出后多久才真正收起（短抖动宽限）。 */
-export const VAULT_HOVER_DETAIL_LEAVE_GRACE_MS = 120
-
 /** 详情卡目标宽。 */
 export const VAULT_HOVER_DETAIL_WIDTH_PX = 360
 
-/** 详情卡与锚点卡片的间距。 */
-export const VAULT_HOVER_DETAIL_GAP_PX = 8
-
-/** 与视口边缘的最小间距。 */
-export const VAULT_HOVER_DETAIL_EDGE_PADDING_PX = 8
-
-/** 箭头相对锚点左缘的理想偏移。 */
-export const VAULT_HOVER_DETAIL_ARROW_INSET_PX = 24
-
 /** 摘录正文展示上限（字面；过长截断 + 省略提示）。 */
 export const VAULT_HOVER_EXCERPT_MAX_CHARS = 600
-
-export type VaultHoverDetailPlacement = {
-  /**
-   * 下方摆放时用 top（position: fixed）。
-   * 上方摆放时不设 top，改用 bottom，避免依赖真实卡高。
-   */
-  top?: number
-  /** 上方摆放：相对视口底边的距离（= viewport.height - anchor.top + gap）。 */
-  bottom?: number
-  left: number
-  width: number
-  maxHeight: number
-  /** 相对锚点卡片：下方系或上方系 */
-  side: 'below' | 'above'
-  /** 箭头相对详情卡左缘的偏移（随 left 夹紧修正）。 */
-  arrowOffsetX: number
-}
 
 /** 时间行标签 i18n key（存入于 / 收藏于 / 更新于）。 */
 export type VaultHoverTimeLabelKey =
@@ -275,191 +246,5 @@ export function buildVaultHoverDetailFields(
     primaryTimeLabelKey,
     primaryTimeValue,
     updatedTimeValue
-  }
-}
-
-/**
- * 视口内相对锚点矩形摆放详情卡（position: fixed）。
- * 默认锚点下方、left 对齐锚点左缘后夹紧；下方不够且上方更大时翻到上方（用 bottom 定位）。
- */
-export function placeVaultHoverDetailCard(input: {
-  viewport: Pick<DOMRect, 'top' | 'left' | 'right' | 'bottom' | 'width' | 'height'>
-  /** 触发行 / 卡片的 getBoundingClientRect */
-  anchor: Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom' | 'width' | 'height'>
-  cardWidth?: number
-  cardHeightEstimate?: number
-}): VaultHoverDetailPlacement {
-  const pad = VAULT_HOVER_DETAIL_EDGE_PADDING_PX
-  const gap = VAULT_HOVER_DETAIL_GAP_PX
-  const estimate = input.cardHeightEstimate ?? 280
-  const viewport = input.viewport
-  const anchor = input.anchor
-
-  const width = Math.min(
-    input.cardWidth ?? VAULT_HOVER_DETAIL_WIDTH_PX,
-    Math.max(120, viewport.width - pad * 2)
-  )
-
-  const spaceBelow = viewport.bottom - anchor.bottom - gap
-  const spaceAbove = anchor.top - viewport.top - gap
-  const side: 'below' | 'above' =
-    spaceBelow < estimate && spaceAbove > spaceBelow ? 'above' : 'below'
-
-  const minLeft = viewport.left + pad
-  const maxLeft = viewport.right - width - pad
-  const left = Math.min(Math.max(anchor.left, minLeft), Math.max(minLeft, maxLeft))
-
-  const idealArrowX = anchor.left + VAULT_HOVER_DETAIL_ARROW_INSET_PX
-  const arrowOffsetX = Math.min(Math.max(idealArrowX - left, pad), Math.max(pad, width - pad))
-
-  if (side === 'below') {
-    const top = anchor.bottom + gap
-    return {
-      top,
-      left,
-      width,
-      maxHeight: Math.max(96, viewport.bottom - top - pad),
-      side,
-      arrowOffsetX
-    }
-  }
-
-  return {
-    bottom: viewport.height - anchor.top + gap,
-    left,
-    width,
-    maxHeight: Math.max(96, spaceAbove - pad),
-    side,
-    arrowOffsetX
-  }
-}
-
-type TimerHandle = ReturnType<typeof setTimeout>
-
-/**
- * 延迟显示 + 移出宽限控制器（同一时间只服务一张卡）。
- * leave 后 graceMs 内再 enter 同卡 → 保持显示 / 续上待显示，不闪烁。
- */
-export function createVaultHoverDetailController(options?: {
-  showDelayMs?: number
-  leaveGraceMs?: number
-  schedule?: (fn: () => void, ms: number) => TimerHandle
-  cancel?: (id: TimerHandle) => void
-}) {
-  const showDelayMs = options?.showDelayMs ?? VAULT_HOVER_DETAIL_SHOW_DELAY_MS
-  const leaveGraceMs = options?.leaveGraceMs ?? VAULT_HOVER_DETAIL_LEAVE_GRACE_MS
-  const schedule = options?.schedule ?? ((fn, ms) => setTimeout(fn, ms))
-  const cancelTimer = options?.cancel ?? ((id: TimerHandle) => clearTimeout(id))
-
-  let showTimer: TimerHandle | null = null
-  let leaveTimer: TimerHandle | null = null
-  let activeCardId: string | null = null
-  let visibleCardId: string | null = null
-
-  function clearShowTimer(): void {
-    if (showTimer !== null) {
-      cancelTimer(showTimer)
-      showTimer = null
-    }
-  }
-
-  function clearLeaveTimer(): void {
-    if (leaveTimer !== null) {
-      cancelTimer(leaveTimer)
-      leaveTimer = null
-    }
-  }
-
-  return {
-    /**
-     * 指针进入 / 键盘聚焦：首次 delay 后 onShow；
-     * 已有其它卡 visible 时换卡立即 onShow（不重走 delay）。
-     */
-    enter(cardId: string, onShow: () => void): void {
-      clearLeaveTimer()
-      if (visibleCardId === cardId && showTimer === null) {
-        activeCardId = cardId
-        return
-      }
-      if (activeCardId === cardId && showTimer !== null) {
-        return
-      }
-      clearShowTimer()
-      activeCardId = cardId
-      // 换卡直切：当前已有其它卡可见 → 立即切换内容，避免 280ms 空白闪烁
-      if (visibleCardId !== null && visibleCardId !== cardId) {
-        visibleCardId = cardId
-        onShow()
-        return
-      }
-      showTimer = schedule(() => {
-        showTimer = null
-        visibleCardId = cardId
-        onShow()
-      }, showDelayMs)
-    },
-    /** 指针离开 / 失焦：取消待显示；已显示则 grace 后 onHide。 */
-    leave(cardId: string, onHide: () => void): void {
-      if (activeCardId !== cardId && visibleCardId !== cardId) {
-        return
-      }
-      clearShowTimer()
-      clearLeaveTimer()
-      leaveTimer = schedule(() => {
-        leaveTimer = null
-        if (activeCardId === cardId) {
-          activeCardId = null
-        }
-        if (visibleCardId === cardId) {
-          visibleCardId = null
-          onHide()
-        }
-      }, leaveGraceMs)
-    },
-    /** 强制取消（滚动 / 卸载 / 导出模式）。 */
-    cancelAll(onHide?: () => void): void {
-      clearShowTimer()
-      clearLeaveTimer()
-      const wasVisible = visibleCardId !== null
-      activeCardId = null
-      visibleCardId = null
-      if (wasVisible) {
-        onHide?.()
-      }
-    },
-    getActiveCardId(): string | null {
-      return activeCardId
-    },
-    getVisibleCardId(): string | null {
-      return visibleCardId
-    }
-  }
-}
-
-/** 滚动根：Vault 列表容器。 */
-export function resolveVaultHoverDetailScrollRoot(from: Element | null): HTMLElement | null {
-  if (!from) {
-    return null
-  }
-  return (
-    (from.closest('.excerpt-vault-scroll') as HTMLElement | null) ??
-    (from.closest('.bookmark-tree-scroll') as HTMLElement | null)
-  )
-}
-
-/** 绑定滚动即收起。 */
-export function bindVaultHoverDetailScrollDismiss(
-  scrollRoot: EventTarget | null,
-  onDismiss: () => void
-): () => void {
-  if (!scrollRoot) {
-    return () => {}
-  }
-  const handler = (): void => {
-    onDismiss()
-  }
-  scrollRoot.addEventListener('scroll', handler, { passive: true })
-  return () => {
-    scrollRoot.removeEventListener('scroll', handler)
   }
 }

@@ -18,6 +18,7 @@ import {
 } from '@/pages/vault/vault-bookmark-detail-href'
 import { buildVaultCardActivateAriaLabel } from '@/pages/vault/vault-card-activate-aria-label'
 import type { VaultHoverDetailFields } from '@/pages/vault/vault-item-hover-detail'
+import { vaultHoverDetailAnchorName } from '@/pages/vault/use-vault-item-hover-detail'
 
 defineOptions({ name: 'BookmarkVaultTreeRow' })
 
@@ -35,6 +36,10 @@ const props = withDefaults(
     hoverDetailFields?: VaultHoverDetailFields | null
     /** 悬浮详情锚定本行：注意力聚焦强调 */
     hoverFocusActive?: boolean
+    /** 共享气泡 id；有字段时 interestfor 直绑 */
+    hoverPreviewId?: string
+    /** interest-delay（与 VAULT_HOVER_DETAIL_SHOW_DELAY_MS 同源） */
+    hoverInterestDelay?: string
     /** 搜索高亮词项；空则不高亮 */
     highlightTerms?: readonly string[]
     /** 树 roving tabindex：当前焦点行 */
@@ -56,27 +61,30 @@ const emit = defineEmits<{
     }
   ]
   toggleDetailExportSelection: [memoryItemId: string]
-  hoverEnter: [
-    payload: {
-      cardId: string
-      anchorEl: HTMLElement
-      fields: VaultHoverDetailFields
-    }
-  ]
-  hoverLeave: [cardId: string]
-  hoverFocusIn: [payload: { cardId: string; anchorEl: HTMLElement; fields: VaultHoverDetailFields }]
-  hoverFocusOut: [
-    payload: { cardId: string; relatedTarget: EventTarget | null; cardRoot: Element | null }
-  ]
+  hoverInterest: [payload: { cardId: string; fields: VaultHoverDetailFields }]
+  hoverLoseInterest: [cardId: string]
   /** 行获得焦点时上报，供树同步 roving 焦点 id */
   treeFocus: [chromeId: string]
 }>()
 
 /** 行高留给虚拟列表 stride；缩进步长交给 CSS（--vault-tree-indent-step × --tree-depth）。 */
-const rowStyle = computed(() => ({
-  height: `${getBookmarkVaultRowStride(props.row)}px`,
-  '--tree-depth': String(props.row.depth)
-}))
+const rowStyle = computed(() => {
+  const base: Record<string, string> = {
+    height: `${getBookmarkVaultRowStride(props.row)}px`,
+    '--tree-depth': String(props.row.depth)
+  }
+  if (props.hoverDetailFields && props.hoverPreviewId) {
+    base['anchor-name'] = vaultHoverDetailAnchorName(props.row.chromeId)
+    if (props.hoverInterestDelay) {
+      base['interest-delay'] = props.hoverInterestDelay
+    }
+  }
+  return base
+})
+
+const rowInterestFor = computed(() =>
+  props.hoverDetailFields && props.hoverPreviewId ? props.hoverPreviewId : undefined
+)
 
 /** aria-level = 深度 + 1（根为 1）。 */
 const treeAriaLevel = computed(() => props.row.depth + 1)
@@ -223,45 +231,19 @@ function hoverCardId(): string {
   return props.row.chromeId
 }
 
-function emitHoverEnter(event: PointerEvent): void {
+function emitHoverInterest(): void {
   const fields = props.hoverDetailFields
-  const current = event.currentTarget
-  if (!fields || !(current instanceof HTMLElement)) {
+  if (!fields) {
     return
   }
-  emit('hoverEnter', {
-    cardId: hoverCardId(),
-    anchorEl: current,
-    fields
-  })
+  emit('hoverInterest', { cardId: hoverCardId(), fields })
 }
 
-function emitHoverLeave(): void {
+function emitHoverLoseInterest(): void {
   if (!props.hoverDetailFields) {
     return
   }
-  emit('hoverLeave', hoverCardId())
-}
-
-function emitHoverFocusIn(event: FocusEvent): void {
-  const fields = props.hoverDetailFields
-  const current = event.currentTarget
-  if (!fields || !(current instanceof HTMLElement)) {
-    return
-  }
-  emit('hoverFocusIn', { cardId: hoverCardId(), anchorEl: current, fields })
-}
-
-function emitHoverFocusOut(event: FocusEvent): void {
-  if (!props.hoverDetailFields) {
-    return
-  }
-  const current = event.currentTarget
-  emit('hoverFocusOut', {
-    cardId: hoverCardId(),
-    relatedTarget: event.relatedTarget,
-    cardRoot: current instanceof Element ? current : null
-  })
+  emit('hoverLoseInterest', hoverCardId())
 }
 
 function onTreeRowFocus(): void {
@@ -298,12 +280,11 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
       row.kind === 'bookmark' ? 'tree-row--bookmark' : 'tree-row--folder',
       { 'tree-row--hover-active': hoverFocusActive === true }
     ]"
+    :interestfor="rowInterestFor"
     :style="rowStyle"
     @focus="onTreeRowFocus"
-    @pointerenter="emitHoverEnter"
-    @pointerleave="emitHoverLeave"
-    @focusin="emitHoverFocusIn"
-    @focusout="emitHoverFocusOut"
+    @interest="emitHoverInterest"
+    @loseinterest="emitHoverLoseInterest"
     @keydown="row.kind === 'folder' ? onFolderKeydown($event) : onBookmarkTreeKeydown($event)"
   >
     <template v-if="row.kind === 'folder'">

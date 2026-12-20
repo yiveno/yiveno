@@ -33,7 +33,10 @@ import {
   resolveChromeIdForVaultFolderPath,
   type VaultHoverDetailFields
 } from '@/pages/vault/vault-item-hover-detail'
-import { useVaultItemHoverDetail } from '@/pages/vault/use-vault-item-hover-detail'
+import {
+  useVaultItemHoverDetail,
+  vaultHoverDetailAnchorName
+} from '@/pages/vault/use-vault-item-hover-detail'
 import { createVaultVirtualScrollHandler } from '@/pages/vault/use-vault-virtual-scroll'
 import { isVaultBatchSelectableItem } from '@/pages/vault/vault-batch-selection'
 
@@ -116,14 +119,14 @@ const renderedRows = computed(() =>
 const handleScroll = createVaultVirtualScrollHandler(scrollTop)
 
 const {
+  hoverPreviewId,
+  hoverInterestDelay,
   hoverVisible,
   hoverActiveCardId,
   hoverFields,
-  hoverPlacement,
-  onCardPointerEnter,
-  onCardPointerLeave,
-  onCardFocusIn,
-  onCardFocusOut,
+  hoverAnchorName,
+  onCardInterest,
+  onCardLoseInterest,
   dismissHover
 } = useVaultItemHoverDetail({
   isDisabled: () => props.detailExportMode
@@ -289,25 +292,20 @@ function buildHoverFieldsForRow(row: ExcerptVaultListRow): VaultHoverDetailField
   })
 }
 
-function hoverAnchorFromEvent(event: Event): HTMLElement | null {
-  const current = event.currentTarget
-  return current instanceof HTMLElement ? current : null
+function handleRowInterest(row: ExcerptVaultListRow): void {
+  onCardInterest(row.id, buildHoverFieldsForRow(row))
 }
 
-function handleRowPointerEnter(row: ExcerptVaultListRow, event: PointerEvent): void {
-  onCardPointerEnter(row.id, hoverAnchorFromEvent(event), buildHoverFieldsForRow(row))
+function handleRowLoseInterest(row: ExcerptVaultListRow): void {
+  onCardLoseInterest(row.id)
 }
 
-function handleRowPointerLeave(row: ExcerptVaultListRow): void {
-  onCardPointerLeave(row.id)
-}
-
-function handleRowFocusIn(row: ExcerptVaultListRow, event: FocusEvent): void {
-  onCardFocusIn(row.id, hoverAnchorFromEvent(event), buildHoverFieldsForRow(row))
-}
-
-function handleRowFocusOut(row: ExcerptVaultListRow, event: FocusEvent): void {
-  onCardFocusOut(row.id, event.relatedTarget, hoverAnchorFromEvent(event))
+function excerptRowHoverStyle(row: ExcerptVaultListRow): Record<string, string> {
+  return {
+    ...excerptRowStyle(),
+    'anchor-name': vaultHoverDetailAnchorName(row.id),
+    'interest-delay': hoverInterestDelay
+  }
 }
 
 function excerptExtractHref(row: ExcerptVaultListRow): string | null {
@@ -449,11 +447,10 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
             class="excerpt-vault-item"
             :class="{ 'excerpt-vault-item--hover-active': hoverActiveCardId === row.id }"
             role="listitem"
-            :style="excerptRowStyle()"
-            @pointerenter="handleRowPointerEnter(row, $event)"
-            @pointerleave="handleRowPointerLeave(row)"
-            @focusin="handleRowFocusIn(row, $event)"
-            @focusout="handleRowFocusOut(row, $event)"
+            :interestfor="detailExportMode ? undefined : hoverPreviewId"
+            :style="excerptRowHoverStyle(row)"
+            @interest="handleRowInterest(row)"
+            @loseinterest="handleRowLoseInterest(row)"
           >
             <AppVaultItemCard
               :href="row.href"
@@ -594,13 +591,15 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
         </p>
       </div>
       <VaultItemHoverDetailCard
+        :preview-id="hoverPreviewId"
+        :anchor-name="hoverAnchorName"
         :visible="hoverVisible"
         :fields="hoverFields"
-        :placement="hoverPlacement"
         :highlight-terms="highlightTerms"
       />
+      <!-- 须在滚动容器内：scroll-state / 命名 timeline 只命中子孙 -->
+      <AppScrollJump :target="scrollContainerRef" />
     </div>
-    <AppScrollJump :target="scrollContainerRef" />
   </div>
 </template>
 

@@ -15,10 +15,7 @@ import AppIcon from '@/ui/icons/AppIcon.vue'
 import ExcerptVaultList from '@/pages/vault/ExcerptVaultList.vue'
 import VaultItemHoverDetailCard from '@/pages/vault/VaultItemHoverDetailCard.vue'
 import type { ExcerptVaultListRow } from '@/pages/vault/vault-excerpt-list-rows'
-import type {
-  VaultHoverDetailFields,
-  VaultHoverDetailPlacement
-} from '@/pages/vault/vault-item-hover-detail'
+import type { VaultHoverDetailFields } from '@/pages/vault/vault-item-hover-detail'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
@@ -49,15 +46,6 @@ const SAMPLE_FIELDS: VaultHoverDetailFields = {
   primaryTimeValue: 'Jan 1',
   updatedTimeValue: null,
   regionPreviewMemoryItemId: '11111111-1111-4111-8111-111111111111'
-}
-
-const SAMPLE_PLACEMENT: VaultHoverDetailPlacement = {
-  side: 'below',
-  top: 80,
-  left: 24,
-  width: 320,
-  maxHeight: 400,
-  arrowOffsetX: 40
 }
 
 type MountResult = { app: App; root: HTMLElement }
@@ -152,9 +140,10 @@ describe('CLS 批2 · hover 卡两态高恒等', () => {
       setup() {
         return () =>
           h(VaultItemHoverDetailCard, {
+            previewId: 'vault-hover-cls',
+            anchorName: '--vault-hover-cls',
             visible: true,
-            fields: SAMPLE_FIELDS,
-            placement: SAMPLE_PLACEMENT
+            fields: SAMPLE_FIELDS
           })
       }
     })

@@ -1,7 +1,6 @@
 /**
- * AppModal：默认禁点遮罩 / opt-in 可关 / 内容区不关 / Esc 仍关；describedby 与焦点还原。
+ * AppModal：原生 dialog showModal + closedby；loading 禁关；describedby。
  * Teleport → body 后 DOM 在 document，不在挂载 root。
- * 用 createApp 挂载（仓内尚无 @vue/test-utils）。
  */
 
 import { readFileSync } from 'node:fs'
@@ -11,7 +10,6 @@ import { createApp, h, nextTick, ref, type App } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import AppModal from '@/ui/AppModal.vue'
-import { resetModalFocusStateForTest } from '@/ui/use-modal-focus-trap'
 
 type MountResult = {
   app: App
@@ -19,13 +17,9 @@ type MountResult = {
   onClose: ReturnType<typeof vi.fn>
 }
 
-/** Teleport 后弹层在 body，不在挂载 root。 */
-function findDialog(): HTMLElement | null {
-  return document.body.querySelector('[role="dialog"]')
-}
-
-function findBackdrop(): HTMLElement | null {
-  return document.body.querySelector('.app-modal-backdrop')
+/** Teleport 后弹层在 body。 */
+function findDialog(): HTMLDialogElement | null {
+  return document.body.querySelector('dialog.app-modal')
 }
 
 function mountModal(props: {
@@ -62,29 +56,33 @@ describe('AppModal 关闭交互', () => {
       m.app.unmount()
       m.root.remove()
     }
-    resetModalFocusStateForTest()
     document.body.innerHTML = ''
   })
 
-  it('Teleport 到 body；竖向固定顶偏移（非 place-items center）', async () => {
+  it('Teleport 到 body；原生 dialog + ::backdrop 顶偏移（非 place-items center）', async () => {
     const m = mountModal({})
     mounts.push(m)
     await nextTick()
-    const backdrop = findBackdrop()
-    expect(backdrop).toBeTruthy()
-    expect(m.root.contains(backdrop)).toBe(false)
-    expect(document.body.contains(backdrop)).toBe(true)
+    await nextTick()
+    const dialog = findDialog()
+    expect(dialog).toBeTruthy()
+    expect(dialog?.tagName).toBe('DIALOG')
+    expect(m.root.contains(dialog)).toBe(false)
+    expect(document.body.contains(dialog)).toBe(true)
     const src = readFileSync(resolve(import.meta.dirname, 'AppModal.vue'), 'utf8')
     expect(src).toMatch(/<Teleport\s+to="body">/)
-    // 竖向顶对齐：place-items:start center 或拆写 align-items:start
-    expect(src).toMatch(/place-items:\s*start\s+center|align-items:\s*start/)
-    // 禁整页双向居中（place-items:center 单值）
+    expect(src).toMatch(/showModal\(/)
+    expect(src).toMatch(/closedby/)
+    expect(src).toMatch(/::backdrop/)
+    expect(src).toMatch(/max\(var\(--space-xl\),\s*12vh\)/)
     expect(src).not.toMatch(/place-items:\s*center\s*;/)
+    expect(src).not.toMatch(/use-modal-focus-trap/)
   })
 
   it('description 时 aria-describedby 指向可见描述节点', async () => {
     const m = mountModal({ description: 'Visible help copy' })
     mounts.push(m)
+    await nextTick()
     await nextTick()
     const dialog = findDialog()
     const describedBy = dialog?.getAttribute('aria-describedby')
@@ -119,12 +117,13 @@ describe('AppModal 关闭交互', () => {
     app.mount(root)
     mounts.push({ app, root, onClose })
     await nextTick()
+    await nextTick()
     const dialog = findDialog()
     expect(dialog?.getAttribute('aria-describedby')).toBe('sign-out-copy')
     expect(document.body.querySelector('#sign-out-copy')?.textContent).toContain('keep local')
   })
 
-  it('关闭后焦点还原到打开前触发钮（含打开瞬间已落 body）', async () => {
+  it('关闭后焦点还原到打开前触发钮', async () => {
     const trigger = document.createElement('button')
     trigger.type = 'button'
     trigger.textContent = 'Open settings dialog'
@@ -153,12 +152,11 @@ describe('AppModal 关闭交互', () => {
     app.mount(root)
     mounts.push({ app, root, onClose })
 
-    // 模拟异步：先失焦到 body，再打开
-    trigger.blur()
     open.value = true
     await nextTick()
     await nextTick()
-    expect(findDialog()).toBeTruthy()
+    const dialog = findDialog()
+    expect(dialog?.open).toBe(true)
 
     open.value = false
     await nextTick()
@@ -166,47 +164,44 @@ describe('AppModal 关闭交互', () => {
     expect(document.activeElement).toBe(trigger)
   })
 
-  it('默认点遮罩本身 → 不关闭', async () => {
+  it('默认 closedby=closerequest（禁光驱退，允 Esc）', async () => {
     const m = mountModal({})
     mounts.push(m)
     await nextTick()
-    const backdrop = findBackdrop()
-    expect(backdrop).toBeTruthy()
-    backdrop!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    expect(m.onClose).not.toHaveBeenCalled()
+    await nextTick()
+    expect(findDialog()?.getAttribute('closedby')).toBe('closerequest')
   })
 
-  it('closeOnBackdrop=true 时点遮罩 → emit close', async () => {
+  it('closeOnBackdrop=true → closedby=any', async () => {
     const m = mountModal({ closeOnBackdrop: true })
     mounts.push(m)
     await nextTick()
-    findBackdrop()!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    expect(m.onClose).toHaveBeenCalledTimes(1)
-  })
-
-  it('点弹窗内容区 → 不关闭', async () => {
-    const m = mountModal({ closeOnBackdrop: true })
-    mounts.push(m)
     await nextTick()
-    const panel = document.body.querySelector('.app-modal')
-    expect(panel).toBeTruthy()
-    panel!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    expect(m.onClose).not.toHaveBeenCalled()
+    expect(findDialog()?.getAttribute('closedby')).toBe('any')
   })
 
-  it('Esc → 仍关闭', async () => {
-    const m = mountModal({})
-    mounts.push(m)
-    await nextTick()
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    expect(m.onClose).toHaveBeenCalledTimes(1)
-  })
-
-  it('loading 时即便 opt-in 点遮罩也不关闭', async () => {
+  it('loading → closedby=none；cancel 被拦截', async () => {
     const m = mountModal({ loading: true, closeOnBackdrop: true })
     mounts.push(m)
     await nextTick()
-    findBackdrop()!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+    const dialog = findDialog()
+    expect(dialog?.getAttribute('closedby')).toBe('none')
+    const cancel = new Event('cancel', { cancelable: true })
+    dialog?.dispatchEvent(cancel)
+    expect(cancel.defaultPrevented).toBe(true)
     expect(m.onClose).not.toHaveBeenCalled()
+  })
+
+  it('原生 close 事件 → emit close', async () => {
+    const m = mountModal({})
+    mounts.push(m)
+    await nextTick()
+    await nextTick()
+    const dialog = findDialog()
+    expect(dialog?.open).toBe(true)
+    dialog?.close()
+    await nextTick()
+    expect(m.onClose).toHaveBeenCalledTimes(1)
   })
 })

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * 结果卡悬停预览浮层：有本机截图才挂 aside；加载中 / missing / 失败零容器。
- * 有图时固定 aspect-ratio 截图槽 + meta（DEF-17 · 无图不占空槽）。
+ * 结果卡悬停预览：popover=hint + interestfor 隐式锚；等宽 cover 邻项改 CSS position-area / anchor-size。
+ * 有本机截图才露内容（DEF-17）；加载中 / missing / 失败零可视。
  * 不访问目标站；仅读本机 GET_PAGE_PREVIEW。
  */
 import { computed, onUnmounted, ref, watch } from 'vue'
@@ -13,41 +13,35 @@ import { getPagePreview } from '@/infrastructure/messaging/background-client'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import type { AppIconName } from '@/ui/icons/icon-paths'
 import type { RecallCardModel } from '@/pages/sidepanel/RecallResultCard.vue'
-import {
-  placeHoverPreviewInPanel,
-  type HoverPreviewPlacement
-} from '@/pages/sidepanel/recall-card-hover-preview'
+import { RECALL_CARD_PREVIEW_HOVER_DELAY_MS } from '@/pages/sidepanel/recall-card-hover-preview'
 
 defineOptions({ name: 'RecallCardHoverPreview' })
 
 const props = defineProps<{
   card: RecallCardModel
-  visible: boolean
-  /** 锚定结果卡壳矩形（等宽盖邻项摆放） */
-  anchorRect: DOMRect | null
-  panelRect: DOMRect | null
+  /** 气泡 id；调用方 interestfor 直绑 */
+  previewId: string
+  /** 实例锚名（dashed-ident），防同页多卡抢锚 */
+  anchorName: string
 }>()
 
 const emit = defineEmits<{
-  /** 浮层是否实际挂载（仅 ready+有图）；供锚定卡聚焦描边对齐 */
+  /** 浮层是否实际露内容（ready+有图且 popover open）；供锚定卡聚焦描边对齐 */
   layerPresenceChange: [present: boolean]
 }>()
 
 const objectUrl = ref<string | null>(null)
 const loadState = ref<'idle' | 'loading' | 'ready' | 'missing'>('idle')
-const placement = ref<HoverPreviewPlacement | null>(null)
+const popoverOpen = ref(false)
+const bubbleRef = ref<HTMLElement | null>(null)
 
-/** 仅图就绪才挂浮层；overlay 不防布局偏移，无需空框占位。 */
-const showPreviewLayer = computed(
-  () =>
-    props.visible &&
-    placement.value !== null &&
-    loadState.value === 'ready' &&
-    Boolean(objectUrl.value)
+/** 仅图就绪且 popover 开才算「层在」；overlay 不防布局偏移。 */
+const showPreviewContent = computed(
+  () => loadState.value === 'ready' && Boolean(objectUrl.value) && popoverOpen.value
 )
 
 watch(
-  showPreviewLayer,
+  showPreviewContent,
   present => {
     emit('layerPresenceChange', present)
   },
@@ -90,20 +84,6 @@ const domainLine = computed(() => {
   return ''
 })
 
-const previewStyle = computed(() => {
-  const p = placement.value
-  if (!p) {
-    return undefined
-  }
-  return {
-    top: `${p.top}px`,
-    left: `${p.left}px`,
-    width: `${p.width}px`,
-    height: `${p.height}px`,
-    maxHeight: `${p.maxHeight}px`
-  }
-})
-
 /**
  * 释放 objectUrl。
  * data: URL 上 URL.revokeObjectURL 是无操作，无需特判——勿「修复」成跳过。
@@ -113,17 +93,6 @@ function revokeObjectUrl(): void {
     URL.revokeObjectURL(objectUrl.value)
     objectUrl.value = null
   }
-}
-
-function recomputePlacement(): void {
-  if (!props.panelRect || !props.anchorRect) {
-    placement.value = null
-    return
-  }
-  placement.value = placeHoverPreviewInPanel({
-    panel: props.panelRect,
-    anchor: props.anchorRect
-  })
 }
 
 /**
@@ -144,16 +113,14 @@ async function loadPreview(): Promise<void> {
   loadState.value = 'loading'
   const url = resolveHoverPreviewLookupUrl(props.card)
   if (!url) {
-    // 路径①：无 lookup URL（如摘录仅 detail.html）— 静默 fallback，不打日志
     loadState.value = 'missing'
     return
   }
   try {
     const response = await getPagePreview({ url })
-    if (!props.visible) {
+    if (!popoverOpen.value) {
       return
     }
-    // SW 回传 data URL（消息通道 JSON 序列化；Blob/ArrayBuffer 到不了面板）
     const dataUrl =
       response.ok && 'dataUrl' in response && typeof response.dataUrl === 'string'
         ? response.dataUrl
@@ -163,7 +130,6 @@ async function loadPreview(): Promise<void> {
       loadState.value = 'ready'
       return
     }
-    // 路径②：有响应但无有效 dataUrl
     const errorCode =
       !response.ok && 'errorCode' in response && typeof response.errorCode === 'string'
         ? response.errorCode
@@ -179,8 +145,6 @@ async function loadPreview(): Promise<void> {
       width: 'width' in response ? response.width : undefined,
       height: 'height' in response ? response.height : undefined
     })
-    // 预期缺图（无缓存 / 无效 dataUrl / PAGE_PREVIEW_NOT_FOUND）→ debug，不进扩展错误页
-    // 其它 ok=false（如 MEMORY_OPERATION_FAILED）→ warn
     const expectedMissing = response.ok || errorCode === 'PAGE_PREVIEW_NOT_FOUND'
     if (expectedMissing) {
       // eslint-disable-next-line no-console -- 预期缺图诊断走 debug，非 warn
@@ -197,43 +161,65 @@ async function loadPreview(): Promise<void> {
         error: error instanceof Error ? error.message : String(error)
       })
     )
-    if (props.visible) {
+    if (popoverOpen.value) {
       loadState.value = 'missing'
     }
   }
 }
 
-watch(
-  () => [props.visible, props.card.id, props.anchorRect, props.panelRect] as const,
-  ([visible]) => {
-    if (!visible) {
-      revokeObjectUrl()
-      loadState.value = 'idle'
-      placement.value = null
-      return
-    }
-    recomputePlacement()
+function onToggle(event: Event): void {
+  const next = (event as ToggleEvent).newState === 'open'
+  popoverOpen.value = next
+  if (next) {
     void loadPreview()
+    return
+  }
+  revokeObjectUrl()
+  loadState.value = 'idle'
+}
+
+watch(
+  () => props.card.id,
+  () => {
+    if (popoverOpen.value) {
+      void loadPreview()
+    }
   }
 )
 
 onUnmounted(() => {
   revokeObjectUrl()
 })
+
+/** interest-delay 与设计标准 §6.2.6 同源常量 */
+const interestDelayStyle = computed(() => ({
+  // 触发器侧写在壳上；此处仅文档化常量引用，避免魔法数漂移
+  ['--recall-hover-preview-delay' as string]: `${RECALL_CARD_PREVIEW_HOVER_DELAY_MS}ms`
+}))
 </script>
 
 <template>
-  <!-- AUD-14 / DEF-17：有图才挂 aside；截图槽 + meta；无图/加载中零容器 -->
+  <!--
+    popover=hint：Esc / 失趣由 UA；定位吃实例锚名 + position-area（下方优先翻上）。
+    DEF-17：无图时气泡仍可能 open，但内容零高零边，不占可视层。
+  -->
   <aside
-    v-if="showPreviewLayer"
+    :id="previewId"
+    ref="bubbleRef"
     class="recall-card-hover-preview"
+    :class="{ 'recall-card-hover-preview--ready': showPreviewContent }"
+    :style="{
+      ...interestDelayStyle,
+      'position-anchor': anchorName
+    }"
+    popover="hint"
     role="note"
     :aria-label="t('recall_card_preview_aria')"
     aria-hidden="true"
-    :style="previewStyle"
+    @toggle="onToggle"
     @pointerdown.stop
   >
-    <div class="recall-card-hover-preview__body">
+    <div v-if="showPreviewContent" class="recall-card-hover-preview__body">
       <div
         class="recall-card-hover-preview__shot"
         data-shot-ready="true"
@@ -281,14 +267,29 @@ onUnmounted(() => {
 
 <style scoped>
 .recall-card-hover-preview {
-  position: fixed;
-  z-index: var(--z-modal);
-  border: 1px solid var(--border);
+  /* 重置 UA popover 居中；贴实例锚；等宽盖邻项 */
+  box-sizing: border-box;
+  inset: auto;
+  width: anchor-size(width);
+  max-width: min(100vw - 16px, anchor-size(width));
+  max-height: min(70vh, 420px);
+  margin: 0;
+  padding: 0;
+  border: none;
   border-radius: var(--radius);
-  background: var(--surface-card);
-  pointer-events: none;
+  background: transparent;
   overflow: auto;
+  pointer-events: none;
+  position-area: block-end;
+  position-try-fallbacks: flip-block;
+  margin-block-start: var(--space-xs);
+}
+
+.recall-card-hover-preview--ready {
+  border: 1px solid var(--border);
+  background: var(--surface-card);
   box-shadow: var(--shadow-ink-sm);
+  z-index: var(--z-modal);
 }
 
 .recall-card-hover-preview__body {
