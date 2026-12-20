@@ -1966,6 +1966,8 @@ onUnmounted(() => {
   align-items: center;
   gap: var(--space-sm);
   margin-left: auto;
+  /* 与 AppIconButton 热区同高：browse 钮 v-if 增减不改 header 高（CLS 批2） */
+  min-height: 40px;
 }
 
 /* 与其它工具栏 icon 同口径：常态无描边，仅 accent 色（批 V5.1） */

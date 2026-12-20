@@ -207,9 +207,12 @@ onUnmounted(() => {
 })
 
 /**
- * 仅图就绪才挂截图槽；加载中 / 失败 / 无图零占位。
- * 悬浮卡为 overlay，插入不推移列表，无需空框防偏移。
+ * 有 region id → 截图槽恒挂（aspect 预留）；图只填充。
+ * 无 region id → 不挂空槽。loading/ready 两态盒高恒等（治 H10 卡内晚撑）。
  */
+const showRegionShotSlot = computed(() => Boolean(renderFields.value?.regionPreviewMemoryItemId))
+
+/** 图就绪才填 img；槽位本身由 showRegionShotSlot 预留。 */
 const showRegionShot = computed(
   () => Boolean(regionPreviewDataUrl.value) && !regionPreviewLoading.value
 )
@@ -234,7 +237,7 @@ const resolvedHighlightTerms = computed(() => props.highlightTerms ?? null)
       <div class="vault-hover-detail__body">
         <!-- 内容组 -->
         <section
-          v-if="renderFields.contentText || renderFields.note || showRegionShot"
+          v-if="renderFields.contentText || renderFields.note || showRegionShotSlot"
           class="vault-hover-detail__group"
         >
           <p v-if="renderFields.contentText" class="vault-hover-detail__content">
@@ -249,8 +252,12 @@ const resolvedHighlightTerms = computed(() => props.highlightTerms ?? null)
               <VaultHighlightText :text="renderFields.note" :terms="resolvedHighlightTerms" />
             </span>
           </p>
-          <div v-if="showRegionShot" class="vault-hover-detail__shot" data-shot-ready="true">
-            <img :src="regionPreviewDataUrl!" alt="" />
+          <div
+            v-if="showRegionShotSlot"
+            class="vault-hover-detail__shot"
+            :data-shot-ready="showRegionShot ? 'true' : 'false'"
+          >
+            <img v-if="showRegionShot" :src="regionPreviewDataUrl!" alt="" />
           </div>
         </section>
 

@@ -537,38 +537,53 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
       class="excerpt-vault-load-sentinel"
       aria-hidden="true"
     />
-    <!-- V4：尾部镜像卡骨架；失败行内重试（禁不确定进度条） -->
-    <template v-if="loadingMore">
-      <p class="excerpt-vault-visually-hidden" role="status">{{ t('vault_loading') }}</p>
-      <ul class="excerpt-vault-load-more-skel" aria-hidden="true">
-        <li
-          class="excerpt-vault-load-more-skel__card"
-          :style="{ height: `${BOOKMARK_VAULT_ROW_HEIGHT}px` }"
+    <!--
+      尾槽定高（= 行高）：骨架 / 失败 / 到底只填充，互切不推挤（CLS 批2）。
+      无三者时不挂空槽。
+    -->
+    <div
+      v-if="loadingMore || loadingMoreError || showEndNote"
+      class="excerpt-vault-tail"
+      data-testid="excerpt-vault-tail"
+      :style="{ minHeight: `${BOOKMARK_VAULT_ROW_HEIGHT}px` }"
+    >
+      <template v-if="loadingMore">
+        <p class="excerpt-vault-visually-hidden" role="status">{{ t('vault_loading') }}</p>
+        <ul class="excerpt-vault-load-more-skel" aria-hidden="true">
+          <li
+            class="excerpt-vault-load-more-skel__card"
+            :style="{ height: `${BOOKMARK_VAULT_ROW_HEIGHT}px` }"
+          >
+            <div class="excerpt-vault-load-more-skel__main">
+              <AppSkeleton width="62%" height="14px" />
+            </div>
+            <div class="excerpt-vault-load-more-skel__footer">
+              <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
+              <AppSkeleton width="28%" height="12px" />
+            </div>
+          </li>
+        </ul>
+      </template>
+      <div v-else-if="loadingMoreError" class="excerpt-vault-load-more-error" role="alert">
+        <p class="excerpt-vault-load-status">{{ loadingMoreError }}</p>
+        <AppIconButton
+          type="button"
+          :title="t('vault_retry')"
+          :aria-label="t('vault_retry')"
+          @click="emit('loadMore')"
         >
-          <div class="excerpt-vault-load-more-skel__main">
-            <AppSkeleton width="62%" height="14px" />
-          </div>
-          <div class="excerpt-vault-load-more-skel__footer">
-            <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
-            <AppSkeleton width="28%" height="12px" />
-          </div>
-        </li>
-      </ul>
-    </template>
-    <div v-else-if="loadingMoreError" class="excerpt-vault-load-more-error" role="alert">
-      <p class="excerpt-vault-load-status">{{ loadingMoreError }}</p>
-      <AppIconButton
-        type="button"
-        :title="t('vault_retry')"
-        :aria-label="t('vault_retry')"
-        @click="emit('loadMore')"
+          <AppIcon name="refresh" size="20px" />
+        </AppIconButton>
+      </div>
+      <p
+        v-else-if="showEndNote"
+        class="excerpt-vault-load-status"
+        data-testid="excerpt-vault-load-status"
+        role="status"
       >
-        <AppIcon name="refresh" size="20px" />
-      </AppIconButton>
+        {{ t('vault_list_end') }}
+      </p>
     </div>
-    <p v-else-if="showEndNote" class="excerpt-vault-load-status" role="status">
-      {{ t('vault_list_end') }}
-    </p>
     <VaultItemHoverDetailCard
       :visible="hoverVisible"
       :fields="hoverFields"
@@ -649,6 +664,17 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
   clip-path: inset(50%);
 }
 
+/* 尾槽：骨架/失败/到底同盒；71=BOOKMARK_VAULT_ROW_HEIGHT，inline 同步钉死 */
+.excerpt-vault-tail {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 71px;
+}
+
 /* DEF-20：加载更多骨架间距与真实列表一致（padding-bottom gap，禁额外 margin-top） */
 .excerpt-vault-load-more-skel {
   display: flex;
@@ -687,14 +713,14 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
   justify-content: center;
   align-items: center;
   gap: var(--space-sm);
-  margin: var(--space-sm) 0 0;
-  padding-bottom: var(--space-sm);
+  margin: 0;
+  padding: 0;
 }
 
 .excerpt-vault-load-status {
   flex-shrink: 0;
-  margin: var(--space-sm) 0 0;
-  padding-bottom: var(--space-sm);
+  margin: 0;
+  padding: 0;
   font-size: var(--text-meta);
   line-height: var(--leading-snug);
   text-align: center;
