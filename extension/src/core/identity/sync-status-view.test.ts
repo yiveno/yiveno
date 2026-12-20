@@ -281,6 +281,90 @@ describe('resolveSyncProgressPresentation', () => {
     ).toEqual({ mode: 'none' })
   })
 
+  it('满条 80/80 仍 running：收起 counted，改 unknown（阶段 + collapsedFullLatch）', () => {
+    const out = resolveSyncProgressPresentation({
+      runtime: {
+        state: 'running',
+        progressPhase: 'align_merge',
+        progressProcessed: 80,
+        progressTotal: 80,
+        progressCountKind: SYNC_PROGRESS_COUNT_KIND_RAW
+      },
+      runningUi: true,
+      previousCounted: { phase: 'align_merge', processed: 71, total: 80 }
+    })
+    expect(out).toMatchObject({
+      mode: 'unknown',
+      phase: 'align_merge',
+      phaseGroup: 'align',
+      collapsedFullLatch: { phase: 'align_merge', processed: 80, total: 80 }
+    })
+    expect(out).not.toMatchObject({ mode: 'counted' })
+  })
+
+  it('满条后无计数段：不 sticky 满格条，保持 unknown', () => {
+    const out = resolveSyncProgressPresentation({
+      runtime: { state: 'running', progressPhase: 'pull' },
+      runningUi: true,
+      previousCounted: { phase: 'align_merge', processed: 80, total: 80 }
+    })
+    expect(out).toMatchObject({
+      mode: 'unknown',
+      phase: 'pull',
+      phaseGroup: 'pull'
+    })
+    expect(out).not.toMatchObject({ mode: 'counted', total: 80 })
+  })
+
+  it('未满 counted 仍出条（71/80）', () => {
+    const out = resolveSyncProgressPresentation({
+      runtime: {
+        state: 'running',
+        progressPhase: 'align_merge',
+        progressProcessed: 71,
+        progressTotal: 80,
+        progressCountKind: SYNC_PROGRESS_COUNT_KIND_RAW
+      },
+      runningUi: true
+    })
+    expect(out).toMatchObject({
+      mode: 'counted',
+      processed: 71,
+      total: 80,
+      ratio: 71 / 80
+    })
+  })
+
+  it('失败态满格仍 counted 停位（不收起）', () => {
+    const out = resolveSyncProgressPresentation({
+      runtime: {
+        state: 'error',
+        progressPhase: 'align_merge',
+        progressProcessed: 80,
+        progressTotal: 80,
+        progressCountKind: SYNC_PROGRESS_COUNT_KIND_RAW,
+        lastErrorCode: 'SYNC_INCREMENTAL_FAILED'
+      },
+      runningUi: false
+    })
+    expect(out).toMatchObject({
+      mode: 'counted',
+      processed: 80,
+      total: 80,
+      ratio: 1
+    })
+  })
+
+  it('落定 idle：none（满条收起语义不改变落定）', () => {
+    expect(
+      resolveSyncProgressPresentation({
+        runtime: { state: 'idle', lastCompletedAt: '2026-12-20T00:10:00.000Z' },
+        runningUi: false,
+        previousCounted: { phase: 'align_merge', processed: 80, total: 80 }
+      })
+    ).toEqual({ mode: 'none' })
+  })
+
   it('真实 500/1000（带 raw 标记）正常出条，不因 total===SCALE 误拒', () => {
     const out = resolveSyncProgressPresentation({
       runtime: {
@@ -432,5 +516,23 @@ describe('advanceSyncProgressCountedLatch', () => {
         statusKind: 'running'
       })
     ).toEqual(previous)
+  })
+
+  it('满条收起 unknown：latch 推进到满格', () => {
+    const previous = { phase: 'align_merge' as const, processed: 71, total: 80 }
+    const full = { phase: 'align_merge' as const, processed: 80, total: 80 }
+    expect(
+      advanceSyncProgressCountedLatch({
+        previous,
+        presentation: {
+          mode: 'unknown',
+          phase: 'align_merge',
+          phaseGroup: 'align',
+          collapsedFullLatch: full
+        },
+        runningUi: true,
+        statusKind: 'running'
+      })
+    ).toEqual(full)
   })
 })

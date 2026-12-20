@@ -725,7 +725,7 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     expect(text).not.toMatch(/1000|%/)
   })
 
-  it('sync 未知段：中间槽空置无 spinner 无条；通用同步中文案；无合成计数', async () => {
+  it('sync 未知段：中间槽空置无 spinner 无条；阶段文案；无合成计数', async () => {
     const syncStatusView = refOf<{ kind: string; lastCompletedAt?: string }>({
       kind: 'running'
     })
@@ -752,10 +752,45 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     expect(root.querySelector('[data-testid="settings-sync-spinner"]')).toBeNull()
     expect(root.querySelector('.settings-sync-status-row AppSpinner')).toBeNull()
     const text = root.querySelector('.settings-sync-status-row__text')?.textContent ?? ''
-    expect(text).toContain('settings_sync_now_working')
-    expect(text).not.toContain('settings_sync_phase_pull')
-    expect(text).not.toContain('settings_sync_phase_align')
+    expect(text).toContain('settings_sync_phase_pull')
     expect(text).not.toMatch(/\d+\s*\/\s*\d+/)
+  })
+
+  it('sync 满条收起：unknown 阶段文案无条无计数；无中间 spinner', async () => {
+    const syncStatusView = refOf<{ kind: string; lastCompletedAt?: string }>({
+      kind: 'running'
+    })
+    const syncProgressPresentation = refOf({
+      mode: 'unknown' as const,
+      phase: 'align_merge' as const,
+      phaseGroup: 'align' as const,
+      collapsedFullLatch: {
+        phase: 'align_merge' as const,
+        processed: 80,
+        total: 80
+      }
+    })
+    const page = basePage({
+      activeSection: refOf('sync'),
+      settingsState: refOf<LoadState>('ready'),
+      signedIn: refOf(true),
+      syncEnabled: refOf(true),
+      syncStatusView,
+      syncProgressPresentation,
+      syncIconSpinning: refOf(true),
+      subscriptionIsPro: refOf(true),
+      subscriptionKnown: refOf(true)
+    })
+    const root = mountWithPage(page)
+    await nextTick()
+
+    expect(root.querySelector('[data-testid="settings-sync-progress"]')).toBeNull()
+    expect(root.querySelector('[data-testid="settings-sync-spinner"]')).toBeNull()
+    const text = root.querySelector('.settings-sync-status-row__text')?.textContent ?? ''
+    expect(text).toContain('settings_sync_phase_align')
+    expect(text).not.toMatch(/80/)
+    const refresh = root.querySelector('.settings-sync-status-row__refresh')
+    expect(refresh?.classList.contains('settings-sync-status-row__refresh--spinning')).toBe(true)
   })
 
   it('sync 状态行三态：空闲 / 未知空槽 / counted 条——行高与 meter 槽同位', async () => {
@@ -804,8 +839,8 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     expect(root.querySelector('[data-testid="settings-sync-spinner"]')).toBeNull()
     expect(root.querySelector('[data-testid="settings-sync-progress"]')).toBeNull()
     const textUnknown = root.querySelector('.settings-sync-status-row__text')?.textContent ?? ''
-    expect(textUnknown).toContain('settings_sync_now_working')
-    expect(textUnknown).not.toContain('settings_sync_phase_align')
+    expect(textUnknown).toContain('settings_sync_phase_align')
+    expect(textUnknown).not.toMatch(/\d+\s*\/\s*\d+/)
     const heightUnknown = row!.getBoundingClientRect().height
 
     syncProgressPresentation.value = {

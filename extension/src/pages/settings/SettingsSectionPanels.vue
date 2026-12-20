@@ -492,7 +492,7 @@ function syncPhaseGroupLabel(
 /**
  * 状态行文案：四态 + 空槽。
  * running：counted = 阶段名 + 原始 processed/total；
- * 未知段（含空工作 / SCALE 残留）= 通用「正在同步…」，禁止挂对齐等阶段名。
+ * unknown（含满条收起 / 无计数段）= 当前阶段文案（现有 phase i18n）；无 phase 则通用「正在同步…」。
  */
 const syncStatusText = computed(() => {
   const view = syncStatusView.value
@@ -506,7 +506,9 @@ const syncStatusText = computed(() => {
           String(progress.total)
         ])
       }
-      // unknown / none：通用同步中；空工作与短暂未知窗口不挂阶段专名
+      if (progress.mode === 'unknown') {
+        return syncPhaseGroupLabel(progress.phaseGroup)
+      }
       return t('settings_sync_now_working')
     }
     case 'error':

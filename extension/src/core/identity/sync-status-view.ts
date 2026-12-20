@@ -110,10 +110,16 @@ export function resolveSyncProgressPhaseGroup(
   return null
 }
 
+export type SyncProgressCountedLatch = {
+  phase: SyncRuntimeProgressPhase
+  processed: number
+  total: number
+}
+
 /**
  * 同步行进度呈现（本阶段原始计数；禁止 continuum / 百分比折算字段）。
- * - counted：total>0 且 processed≤total（中间出条）
- * - unknown：运行中但无成对计数（中间槽空置；加载由右侧按钮旋转；文案用通用「正在同步…」）
+ * - counted：未满的可信 raw 计数（中间出条 + 计数文案）
+ * - unknown：无计数 / 满条收起后（中间槽空置；阶段文案；加载由右侧按钮旋转）
  * - none：空闲收起
  */
 export type SyncProgressPresentation =
@@ -122,6 +128,11 @@ export type SyncProgressPresentation =
       mode: 'unknown'
       phase: SyncRuntimeProgressPhase | null
       phaseGroup: SyncProgressPhaseGroup | null
+      /**
+       * 满条收起：本帧由满格 counted 切到 unknown。
+       * latch 须推进到该满格，避免后续无计数窗 sticky 未满条。
+       */
+      collapsedFullLatch?: SyncProgressCountedLatch
     }
   | {
       mode: 'counted'
@@ -132,12 +143,6 @@ export type SyncProgressPresentation =
       /** processed/total，供 AppLinearProgress value */
       ratio: number
     }
-
-export type SyncProgressCountedLatch = {
-  phase: SyncRuntimeProgressPhase
-  processed: number
-  total: number
-}
 
 function buildCounted(
   phase: SyncRuntimeProgressPhase,
@@ -156,10 +161,23 @@ function buildCounted(
   }
 }
 
+function buildUnknown(input: {
+  phase: SyncRuntimeProgressPhase | null
+  collapsedFullLatch?: SyncProgressCountedLatch
+}): Extract<SyncProgressPresentation, { mode: 'unknown' }> {
+  return {
+    mode: 'unknown',
+    phase: input.phase,
+    phaseGroup: resolveSyncProgressPhaseGroup(input.phase),
+    ...(input.collapsedFullLatch ? { collapsedFullLatch: input.collapsedFullLatch } : {})
+  }
+}
+
 /**
  * 由 runtime 推导同步行进度。
- * - 落定删计数空窗：runningUi 仍真时保持 previousCounted，禁止合成 0 条
+ * - 落定删计数空窗：runningUi 仍真且上一帧未满时保持 previousCounted，禁止合成 0 条
  * - 同阶段 processed 只进不退；阶段名变化才允许重开
+ * - 满条（processed≥total）后：收起条与计数，改 unknown（阶段文案）；失败态仍可停满格 counted
  */
 export function resolveSyncProgressPresentation(input: {
   runtime: SyncRuntime | null | undefined
@@ -171,6 +189,10 @@ export function resolveSyncProgressPresentation(input: {
   const runtime = input.runtime ?? null
   const phase = runtime?.progressPhase
   const previous = input.previousCounted ?? null
+  const runningUi = input.runningUi === true
+  const runtimeRunning = runtime?.state === 'running'
+  const running = runningUi || runtimeRunning
+  const isError = runtime?.state === 'error'
 
   // 仅信任带 progressCountKind:'raw' 的成对计数；无标记残留（含旧 continuum）→ 不当 counted
   if (hasTrustedRawProgressCounts(runtime)) {
@@ -188,20 +210,34 @@ export function resolveSyncProgressPresentation(input: {
     ) {
       nextProcessed = previous.processed
     }
+    // 满条且仍在加载：收起满格条（不停满条）；失败态保留 counted 停位
+    if (nextProcessed >= total && running && !isError) {
+      return buildUnknown({
+        phase: resolvedPhase,
+        collapsedFullLatch: {
+          phase: resolvedPhase,
+          processed: total,
+          total
+        }
+      })
+    }
     return buildCounted(resolvedPhase, nextProcessed, total)
   }
 
-  const running = input.runningUi === true || runtime?.state === 'running'
   if (running) {
-    // 落定空窗：保持上一 counted 帧，禁止合成 0；无标记残留走 unknown
     if (previous) {
+      // 满条后进入无计数段：收起，显阶段文案；未满空窗仍保持 counted
+      if (previous.processed >= previous.total) {
+        return buildUnknown({
+          phase: typeof phase === 'string' ? phase : previous.phase,
+          collapsedFullLatch: previous
+        })
+      }
       return buildCounted(previous.phase, previous.processed, previous.total)
     }
-    return {
-      mode: 'unknown',
-      phase: typeof phase === 'string' ? phase : null,
-      phaseGroup: resolveSyncProgressPhaseGroup(phase)
-    }
+    return buildUnknown({
+      phase: typeof phase === 'string' ? phase : null
+    })
   }
 
   // 失败：有 raw 标记走上方；无计数 / 无标记残留则收起
@@ -226,6 +262,10 @@ export function advanceSyncProgressCountedLatch(input: {
       processed: input.presentation.processed,
       total: input.presentation.total
     }
+  }
+  if (input.presentation.mode === 'unknown' && input.presentation.collapsedFullLatch) {
+    // 满条收起：latch 推到满格，后续无计数窗不再 sticky 未满
+    return input.presentation.collapsedFullLatch
   }
   if (!input.runningUi && input.statusKind !== 'running') {
     return null
