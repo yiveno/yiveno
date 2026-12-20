@@ -177,7 +177,7 @@ onUnmounted(() => {
           <div class="gs-excerpts__value-slot gs-excerpts__value-slot--cta" />
         </div>
       </div>
-      <p class="gs-excerpts__visually-hidden" role="status">
+      <p class="ui-visually-hidden gs-excerpts__visually-hidden" role="status">
         {{ t('getting_started_consent_progress_indeterminate') }}
       </p>
     </template>
@@ -295,18 +295,6 @@ onUnmounted(() => {
 .gs-excerpts__value-slot--cta {
   width: 9.5rem;
   height: 2.5rem;
-}
-
-.gs-excerpts__visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  clip-path: inset(50%);
 }
 
 .gs-excerpts__error-block {

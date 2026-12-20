@@ -365,7 +365,7 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
       <template v-if="extractedDetailHref" #badge>
         <button
           type="button"
-          class="lib-item-flag lib-item-flag--button"
+          class="lib-item-flag lib-item-flag--button ui-focus-ring--radius-2px"
           :title="t('vault_extracted_badge')"
           :aria-label="t('vault_extracted_badge')"
           @click="openExtractDetail"

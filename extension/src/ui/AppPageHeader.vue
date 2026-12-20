@@ -340,7 +340,9 @@ onUnmounted(() => {
           sessionTitle
         }}</span>
       </component>
-      <h1 v-else-if="titleHeading" class="app-page-header__visually-hidden">{{ t('app_name') }}</h1>
+      <h1 v-else-if="titleHeading" class="ui-visually-hidden app-page-header__visually-hidden">
+        {{ t('app_name') }}
+      </h1>
     </div>
     <!-- 导航 + 身份胶囊捆成工具行：有会话标题换行时胶囊仍跟 icon 同行，不跟标题跑 -->
     <div v-if="showNav" class="app-page-header__tools">
@@ -764,17 +766,4 @@ onUnmounted(() => {
 }
 
 /* 空闲 Side Panel：仅 a11y 文档大纲用，不占布局、不可见 */
-.app-page-header__visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  white-space: nowrap;
-  overflow: hidden;
-
-  /* sr-only：clip 已弃用，与 settings-file-input 同口径 */
-  clip-path: inset(50%);
-}
 </style>

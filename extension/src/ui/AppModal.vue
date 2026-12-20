@@ -187,7 +187,7 @@ onUnmounted(() => {
             <AppIcon name="close" />
           </AppIconButton>
         </div>
-        <p v-if="description" :id="descriptionId" class="app-modal__description">
+        <p v-if="description" :id="descriptionId" class="app-modal__description ui-muted-meta">
           {{ description }}
         </p>
 
@@ -264,13 +264,6 @@ onUnmounted(() => {
 
   /* 与标题顶对齐：略负边距抵消 icon 钮热区，避免顶栏虚胖 */
   margin: calc(var(--space-2xs) * -1) calc(var(--space-2xs) * -1) 0 0;
-}
-
-.app-modal__description {
-  margin: 0;
-  font-size: var(--text-meta);
-  line-height: var(--leading-relaxed);
-  color: var(--on-surface-muted);
 }
 
 .app-modal__body {

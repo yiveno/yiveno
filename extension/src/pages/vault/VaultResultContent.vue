@@ -168,12 +168,12 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
 
 <template>
   <div class="vault-result-content">
-    <p v-if="showListRefreshing" class="vault-visually-hidden" role="status">
+    <p v-if="showListRefreshing" class="ui-visually-hidden vault-visually-hidden" role="status">
       {{ t('vault_loading') }}
     </p>
 
     <template v-if="result.kind === 'loading'">
-      <p class="vault-visually-hidden" role="status">{{ t('vault_loading') }}</p>
+      <p class="ui-visually-hidden vault-visually-hidden" role="status">{{ t('vault_loading') }}</p>
       <!-- V2：树骨架 stride=真实行高+间距；平铺卡同 71+gap（白名单） -->
       <ul
         v-if="result.listShape === 'tree'"
@@ -244,7 +244,7 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
     <template v-else-if="result.kind === 'tree'">
       <div v-if="result.importSurface.type === 'waiting'" class="vault-empty" role="status">
         <p class="vault-empty-title">{{ t('vault_bookmark_importing_title') }}</p>
-        <p class="vault-empty-copy">{{ t('vault_bookmark_importing_body') }}</p>
+        <p class="vault-empty-copy ui-muted-meta">{{ t('vault_bookmark_importing_body') }}</p>
         <p class="vault-import-detail">{{ result.importSurface.detailLine }}</p>
         <AppLinearProgress
           v-if="result.importSurface.percent !== undefined"
@@ -266,7 +266,7 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
         role="alert"
       >
         <p class="vault-empty-title">{{ t('vault_bookmark_import_failed_title') }}</p>
-        <p class="vault-empty-copy">{{ result.importSurface.reason }}</p>
+        <p class="vault-empty-copy ui-muted-meta">{{ result.importSurface.reason }}</p>
         <AppIconButton
           type="button"
           :disabled="retryingBookmarkImport"
@@ -486,18 +486,6 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
   padding-bottom: calc(var(--space-sm) + var(--space-xs));
 }
 
-.vault-visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
 .vault-refresh-overlay {
   position: absolute;
   inset: 0;
@@ -565,13 +553,6 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
   margin: 0;
   font-size: var(--text-body);
   font-weight: var(--font-weight-semibold);
-}
-
-.vault-empty-copy {
-  margin: 0;
-  font-size: var(--text-meta);
-  line-height: var(--leading-relaxed);
-  color: var(--on-surface-muted);
 }
 
 /* DEF-20：树内容态横幅槽恒定高（detail+bar+底距），禁 none→progress 异步插入下推 */

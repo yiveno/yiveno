@@ -1001,9 +1001,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                     </template>
                     <template v-else>
                       <p class="settings-field-row__label settings-device-row__name">
-                        <span class="settings-device-row__name-text" :title="device.name">{{
-                          device.name
-                        }}</span>
+                        <span
+                          class="settings-device-row__name-text ui-ellipsis"
+                          :title="device.name"
+                          >{{ device.name }}</span
+                        >
                         <span v-if="device.isCurrent" class="settings-device-row__badge">
                           {{ t('settings_account_devices_current') }}
                         </span>
@@ -1709,8 +1711,8 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
             </AppFieldRow>
 
             <details class="settings-details">
-              <summary class="settings-details__summary">
-                <span class="settings-details__summary-label">
+              <summary class="settings-details__summary ui-focus-ring--radius-sm">
+                <span class="settings-details__summary-label ui-focus-ring--radius-sm">
                   {{ t('settings_ai_details_summary') }}
                 </span>
                 <AppIcon
@@ -1794,7 +1796,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
               {{ t('settings_privacy_banner_title') }}
             </p>
             <a
-              class="settings-privacy-banner__link"
+              class="settings-privacy-banner__link ui-focus-ring--radius-2px"
               :href="privacyPolicyUrl"
               :title="t('settings_privacy_open_policy')"
               target="_blank"
@@ -1864,8 +1866,8 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 </template>
               </AppFieldRow>
               <details v-if="dualThreadLocalLearningEnabled" class="settings-details">
-                <summary class="settings-details__summary">
-                  <span class="settings-details__summary-label">
+                <summary class="settings-details__summary ui-focus-ring--radius-sm">
+                  <span class="settings-details__summary-label ui-focus-ring--radius-sm">
                     {{ t('settings_dual_thread_learning_heading') }}
                   </span>
                   <AppIcon
@@ -1877,7 +1879,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 </summary>
                 <div class="settings-dual-thread-learning" aria-live="polite">
                   <template v-if="dualThreadLearningLoading">
-                    <p class="settings-visually-hidden" role="status">
+                    <p class="settings-visually-hidden ui-visually-hidden" role="status">
                       {{ t('settings_privacy_working') }}
                     </p>
                     <div class="settings-dual-thread-learning__busy" aria-hidden="true">
@@ -2302,7 +2304,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 <input
                   :ref="bindRestoreFileInput"
                   type="file"
-                  class="settings-file-input"
+                  class="settings-file-input ui-visually-hidden"
                   accept=".json,.zip,application/json,application/zip"
                   tabindex="-1"
                   aria-hidden="true"
@@ -2563,10 +2565,10 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           </div>
         </section>
 
-        <p v-if="savingColorMode" class="settings-visually-hidden" role="status">
+        <p v-if="savingColorMode" class="settings-visually-hidden ui-visually-hidden" role="status">
           {{ t('settings_color_mode_saving') }}
         </p>
-        <p v-if="savingAccent" class="settings-visually-hidden" role="status">
+        <p v-if="savingAccent" class="settings-visually-hidden ui-visually-hidden" role="status">
           {{ t('settings_accent_saving') }}
         </p>
         <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
@@ -2651,7 +2653,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   {{ t('settings_toggle_voice_result_notification_disabled_reason') }}
                   <button
                     type="button"
-                    class="settings-privacy-banner__link settings-goto-shortcuts-link"
+                    class="settings-privacy-banner__link settings-goto-shortcuts-link ui-focus-ring--radius-2px"
                     @click="openSettingsSection('shortcuts')"
                   >
                     <AppIcon name="keyboard" size="14px" aria-hidden="true" />
@@ -2738,7 +2740,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           </div>
         </fieldset>
 
-        <p v-if="savingUiLocale" class="settings-visually-hidden" role="status">
+        <p v-if="savingUiLocale" class="settings-visually-hidden ui-visually-hidden" role="status">
           {{ t('settings_language_saving') }}
         </p>
         <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>

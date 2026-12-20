@@ -1,6 +1,9 @@
 /**
  * 列表选中标识（Normative · 设计标准 §6.2.2a）
  * 几何只在此定义；AppSectionTabs / 可复用列表表面消费本文件，禁止复制改数值。
+ *
+ * 滑动选中：指示层 + CSS anchor positioning（Chrome/Edge ≥148；禁 JS 量测）。
+ * 选中行设 anchor-name；指示层 position-anchor + inset: anchor(*) 贴行盒并 transition。
  */
 
 :root {
@@ -9,57 +12,32 @@
   --list-selection-accent-inset-inline: var(--space-2xs);
   --list-selection-accent-height-ratio: 0.6;
 
-  /* 选中底色（指示层或项自身） */
+  /* 选中底色（指示层） */
   --list-selection-fill: color-mix(in srgb, var(--on-surface) 8%, transparent);
 
   /* 菜单 roving 当前项（无持久选中时 = 焦点视觉） */
   --list-selection-roving-fill: var(--surface-chrome);
 
-  /* 行盒：触达高 + 垂直/水平 padding（内容盒恒定） */
+  /* 行盒：触达高 + 垂直/水平 padding（内容盒恒定；选中/未选/hover 同值） */
   --list-selection-row-min-height: 36px;
   --list-selection-row-pad-block: var(--space-2xs);
+
+  /*
+   * 水平内边距 = 对齐轴单值（§6.3.0）：与描边组嵌边 label（≈--space-sm）同轴。
+   * 不变量：accent-inset + accent-width + accent-to-icon-gap ≤ pad-inline
+   *（4+4+4 = 12 = --space-sm；短条停在 icon 左留白内，不压 icon）。
+   */
   --list-selection-row-pad-inline: var(--space-sm);
+  --list-selection-accent-to-icon-gap: var(--space-2xs);
 
-  /* 指示层默认圆角（贴边场景由 JS 覆写 borderRadius） */
-  --list-selection-indicator-radius: var(--radius-xs);
-}
+  /* 指示层圆角跟随默认行盒（表面可覆写 token） */
+  --list-selection-indicator-radius: var(--radius-sm);
 
-/**
- * 滑动选中指示层：底色 + 左缘短条（::before）。
- * 短条 top/height 由 resolveListSelectionAccentPillVars 写入 CSS 变量。
- */
-.list-selection-indicator {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 0;
-  box-sizing: border-box;
-  overflow: hidden;
-  border-radius: var(--list-selection-indicator-radius);
-  background: var(--list-selection-fill);
-  pointer-events: none;
-}
-
-.list-selection-indicator::before {
-  position: absolute;
-  top: var(--list-selection-accent-top, 20%);
-  bottom: auto;
-  left: var(--list-selection-accent-inset-inline);
-  width: var(--list-selection-accent-width);
-  height: var(--list-selection-accent-height, 60%);
-  border-radius: var(--radius-full);
-  background: var(--accent);
-  pointer-events: none;
-  transition: opacity var(--motion-duration-fast) var(--motion-easing-standard);
-  content: '';
-}
-
-.list-selection-indicator--ready {
-  transition:
-    transform var(--motion-duration-medium) var(--motion-easing-standard),
-    width var(--motion-duration-medium) var(--motion-easing-standard),
-    height var(--motion-duration-medium) var(--motion-easing-standard),
-    border-radius var(--motion-duration-medium) var(--motion-easing-standard);
+  /*
+   * 锚名（dashed-ident）。默认单名；多实例由宿主覆写
+   * --list-selection-anchor-name: --list-selection-<idPrefix>
+   */
+  --list-selection-anchor-name: --list-selection-tab-anchor;
 }
 
 /** 有专属选中样式的列表项：焦点=选中，不另画 focus 框 */
@@ -75,14 +53,56 @@
   background: var(--list-selection-roving-fill);
 }
 
-/** 项自身承载选中底（无独立指示层时） */
+/**
+ * 选中行：只挂锚名（指示层追逐此锚）。
+ * 底色/短条在 .list-selection-indicator，避免与指示层叠画。
+ */
 .list-selection-item--selected {
+  anchor-name: var(--list-selection-anchor-name);
+}
+
+/**
+ * 滑动选中指示层：绝对定位 + anchor 贴选中行盒；不占流。
+ * 短条 ::before 相对指示层（=行盒）居中。
+ */
+.list-selection-indicator {
+  position: absolute;
+  z-index: 0;
+  box-sizing: border-box;
+  pointer-events: none;
+  position-anchor: var(--list-selection-anchor-name);
+  inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+  overflow: hidden;
+  border-radius: var(--list-selection-indicator-radius);
   background: var(--list-selection-fill);
+  transition:
+    inset var(--motion-duration-medium) var(--motion-easing-standard),
+    border-radius var(--motion-duration-medium) var(--motion-easing-standard);
+}
+
+.list-selection-indicator::before {
+  position: absolute;
+  top: calc((1 - var(--list-selection-accent-height-ratio)) * 50%);
+  left: var(--list-selection-accent-inset-inline);
+  width: var(--list-selection-accent-width);
+  height: calc(var(--list-selection-accent-height-ratio) * 100%);
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  pointer-events: none;
+  content: '';
+}
+
+/**
+ * 行内 Lucide/stroke icon 光学居中（相对相邻正文）。
+ * glyph 在 24 盒内略偏下；发丝上移 1px（设计标准允许的光学微调），全表面共用，禁逐项魔法数。
+ */
+.list-selection-item__icon {
+  flex-shrink: 0;
+  translate: 0 -1px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .list-selection-indicator--ready,
-  .list-selection-indicator::before {
+  .list-selection-indicator {
     transition: none;
   }
 }

@@ -39,12 +39,14 @@ const markByTone: Record<SoftToastTone, string> = {
       <div
         v-for="item in items"
         :key="item.id"
-        class="soft-toast"
-        :class="`soft-toast--${item.tone}`"
+        class="soft-toast ui-toast"
+        :class="[`soft-toast--${item.tone}`, `ui-toast--${item.tone}`]"
         :role="item.tone === 'error' ? 'alert' : 'status'"
         :aria-live="item.tone === 'error' ? 'assertive' : 'polite'"
       >
-        <span class="soft-toast__mark" aria-hidden="true">{{ markByTone[item.tone] }}</span>
+        <span class="soft-toast__mark ui-toast__tone-bg" aria-hidden="true">{{
+          markByTone[item.tone]
+        }}</span>
         <p class="soft-toast__message">{{ item.message }}</p>
       </div>
     </div>
@@ -93,23 +95,7 @@ const markByTone: Record<SoftToastTone, string> = {
   line-height: 1.15rem;
   text-align: center;
   color: var(--on-inverse);
-  background: var(--yiveno-semantic-info);
-}
-
-.soft-toast--info .soft-toast__mark {
-  background: var(--yiveno-semantic-info);
-}
-
-.soft-toast--success .soft-toast__mark {
-  background: var(--yiveno-semantic-success);
-}
-
-.soft-toast--warning .soft-toast__mark {
-  background: var(--yiveno-semantic-warning);
-}
-
-.soft-toast--error .soft-toast__mark {
-  background: var(--yiveno-semantic-error);
+  /* 四态底色 → design-tokens .ui-toast--* + .ui-toast__tone-bg */
 }
 
 .soft-toast__message {

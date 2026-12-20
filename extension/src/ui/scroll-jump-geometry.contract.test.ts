@@ -29,10 +29,10 @@ describe('scroll-jump 竖排几何契约', () => {
     expect(SCROLL_JUMP_RING_PATH_D.startsWith('M 25.25 1.25')).toBe(true)
   })
 
-  it('AppScrollJump：竖排 flex + token；禁横排 73×40 / 旧 viewBox', () => {
+  it('AppScrollJump：挂共享 .scroll-jump；禁横排 73×40 / 旧 viewBox', () => {
     const vue = readFileSync(vuePath, 'utf8')
-    expect(vue).toMatch(/flex-direction:\s*column/)
-    expect(vue).toMatch(/--scroll-jump-capsule-width/)
+    expect(vue).toMatch(/class="scroll-jump app-scroll-jump"/)
+    expect(vue).toMatch(/scroll-jump__capsule/)
     expect(vue).toMatch(/SCROLL_JUMP_RING_PATH_D/)
     expect(vue).toMatch(/SCROLL_JUMP_RING_VIEWBOX/)
     expect(vue).not.toMatch(/viewBox="0 0 83\.5 50\.5"/)
@@ -40,10 +40,13 @@ describe('scroll-jump 竖排几何契约', () => {
     expect(vue).not.toMatch(/height:\s*40px/)
   })
 
-  it('scroll-jump.css 导出竖排 token', () => {
+  it('scroll-jump.css 导出竖排 token + 共享胶囊样式', () => {
     const css = readFileSync(cssPath, 'utf8')
     expect(css).toMatch(/--scroll-jump-seg:\s*40px/)
     expect(css).toMatch(/--scroll-jump-capsule-height:\s*calc/)
     expect(css).toMatch(/--scroll-jump-shell-width:\s*calc/)
+    expect(css).toMatch(/flex-direction:\s*column/)
+    expect(css).toMatch(/\.scroll-jump__capsule/)
+    expect(css).toMatch(/\.scroll-jump__seg/)
   })
 })

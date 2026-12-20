@@ -15,7 +15,8 @@
 }
 
 .action-button,
-.status-button {
+.status-button,
+.note-action-button {
   margin: 0;
   padding: calc(var(--space-2xs) + 2px) var(--space-sm);
   border: none;
@@ -60,12 +61,14 @@
 }
 
 .action-button:hover:not(:disabled),
-.status-button:hover:not(:disabled) {
+.status-button:hover:not(:disabled),
+.note-action-button:hover:not(:disabled) {
   background: var(--yiveno-primary-alpha-10);
 }
 
 .action-button:focus-visible,
-.status-button:focus-visible {
+.status-button:focus-visible,
+.note-action-button:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }

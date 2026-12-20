@@ -441,7 +441,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
           :class="{ 'recall-card-provenance-row--compact': compact }"
         >
           <p class="recall-card-subtitle recall-card-subtitle--provenance" :title="card.subtitle">
-            <span class="recall-card-subtitle-text">
+            <span class="recall-card-subtitle-text ui-ellipsis">
               <RecallHighlightText :parts="card.subtitleParts" />
             </span>
           </p>
@@ -473,7 +473,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
           :class="{ 'recall-card-provenance-row--compact': compact }"
         >
           <p class="recall-card-subtitle" :title="card.subtitle || undefined">
-            <span class="recall-card-subtitle-text">
+            <span class="recall-card-subtitle-text ui-ellipsis">
               <RecallHighlightText :parts="card.subtitleParts" />
             </span>
           </p>
@@ -583,7 +583,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
               class="recall-card-subtitle recall-card-subtitle--provenance recall-card-subtitle--compact"
               :title="sibling.subtitle"
             >
-              <span class="recall-card-subtitle-text">
+              <span class="recall-card-subtitle-text ui-ellipsis">
                 <RecallHighlightText :parts="sibling.subtitleParts" />
               </span>
             </p>
@@ -616,7 +616,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
             class="recall-card-provenance-row recall-card-provenance-row--compact"
           >
             <p class="recall-card-subtitle" :title="sibling.subtitle || undefined">
-              <span class="recall-card-subtitle-text">
+              <span class="recall-card-subtitle-text ui-ellipsis">
                 <RecallHighlightText :parts="sibling.subtitleParts" />
               </span>
             </p>
@@ -807,13 +807,6 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   min-width: 0;
   margin-top: 2px;
   overflow: hidden;
-}
-
-.recall-card--bookmark .recall-card-subtitle-text {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .recall-card--has-more {

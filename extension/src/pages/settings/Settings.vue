@@ -32,7 +32,7 @@ const settingsPanelRef = ref<HTMLElement | null>(null)
   <main class="settings-shell">
     <header class="settings-header">
       <AppPageHeader current="settings" class="settings-header-top" />
-      <h1 class="settings-title">{{ t('settings_title') }}</h1>
+      <h1 class="settings-title ui-page-title">{{ t('settings_title') }}</h1>
       <p class="settings-subtitle">{{ t('settings_subtitle') }}</p>
     </header>
 
@@ -87,13 +87,6 @@ const settingsPanelRef = ref<HTMLElement | null>(null)
 
 .settings-header-top {
   margin-bottom: var(--space-2xs);
-}
-
-.settings-title {
-  margin: 0 0 var(--space-xs);
-  font-size: var(--text-display);
-  font-weight: var(--font-weight-semibold, 600);
-  line-height: var(--leading-tight);
 }
 
 .settings-subtitle {

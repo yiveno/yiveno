@@ -18,7 +18,7 @@
 
 /*
  * 列表选中标识（§6.2.2a）：Settings / Vault tab / 菜单等共享。
- * 经 bootstrap-extension-ui → 本入口全局挂载；禁止 Vue `<style src>` 引入纯 css
+ * 经 bootstrap-extension-ui → 本入口全局挂载；禁止 Vue `\3c style src>` 引入纯 css
  *（plugin-vue transformStyle 对无 scoped 的 src css 会挂）。
  * 先例：本文件 @import tokens；组件侧另见 AppVaultItemCard 脚本 import css。
  */
@@ -27,8 +27,12 @@
 
 /* 细滚动条悬停/滚动显形（权威：design-tokens/css/scrollbar.css） */
 @import url('@yiveno/design-tokens/css/scrollbar.css');
-/* 滚动跳转胶囊竖排几何 token */
+
+/* 滚动跳转胶囊竖排几何 token + 共享胶囊样式 */
 @import url('@yiveno/design-tokens/css/scroll-jump.css');
+
+/* 跨面工具类：visually-hidden / ellipsis / focus-ring / toast 四态 */
+@import url('@yiveno/design-tokens/css/ui-utilities.css');
 
 * {
   box-sizing: border-box;
@@ -80,6 +84,22 @@ select {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface-card);
+}
+
+/** 页面主标题（detail / review / settings / vault 同源） */
+.ui-page-title {
+  margin: 0 0 var(--space-xs);
+  font-size: var(--text-display);
+  font-weight: var(--font-weight-semibold, 600);
+  line-height: var(--leading-tight);
+}
+
+/** 次级文案 muted meta（text-meta + muted + relaxed） */
+.ui-muted-meta {
+  margin: 0;
+  font-size: var(--text-meta);
+  line-height: var(--leading-relaxed);
+  color: var(--on-surface-muted);
 }
 
 /*

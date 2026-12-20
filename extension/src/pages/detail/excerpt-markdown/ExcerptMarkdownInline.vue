@@ -80,7 +80,7 @@ function inlinePlaceholderFromLink(
       <a
         v-else
         :key="'link-' + index"
-        class="ex-md-link"
+        class="ex-md-link ui-focus-ring--radius-2px"
         :href="node.href"
         target="_blank"
         rel="noopener noreferrer"

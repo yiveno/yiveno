@@ -499,7 +499,7 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
               <template v-if="excerptExtractHref(row)" #badge>
                 <button
                   type="button"
-                  class="lib-item-flag lib-item-flag--button"
+                  class="lib-item-flag lib-item-flag--button ui-focus-ring--radius-2px"
                   :title="t('vault_extracted_badge')"
                   :aria-label="t('vault_extracted_badge')"
                   @click="openExtractDetail($event, excerptExtractHref(row)!)"
@@ -555,7 +555,9 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
         :style="{ minHeight: `${BOOKMARK_VAULT_ROW_HEIGHT}px` }"
       >
         <template v-if="loadingMore">
-          <p class="excerpt-vault-visually-hidden" role="status">{{ t('vault_loading') }}</p>
+          <p class="ui-visually-hidden excerpt-vault-visually-hidden" role="status">
+            {{ t('vault_loading') }}
+          </p>
           <ul class="excerpt-vault-load-more-skel" aria-hidden="true">
             <li
               class="excerpt-vault-load-more-skel__card"
@@ -669,18 +671,6 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
   width: 100%;
   height: 1px;
   pointer-events: none;
-}
-
-.excerpt-vault-visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  clip-path: inset(50%);
 }
 
 /* 尾槽：骨架/失败/到底同盒；71=BOOKMARK_VAULT_ROW_HEIGHT，inline 同步钉死 */

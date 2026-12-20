@@ -22,6 +22,7 @@ import {
 } from '@/core/capture/selection-dom-to-markdown'
 import { normalizeTextExcerptSelection } from '@/core/capture/text-excerpt-selection'
 import { resolveEffectiveColorScheme, type ColorModePreference } from '@/core/settings/color-mode'
+import uiUtilitiesCss from '@yiveno/design-tokens/css/ui-utilities.css?raw'
 import regionCaptureComponentCss from '@/content/selection-toolbar/region-capture.css?raw'
 import { scopeDesignTokensToShadowHost } from '@/content/selection-toolbar/selection-toolbar-shadow-styles'
 import { applyColorSchemeToElement } from '@/ui/color-mode/apply-color-scheme'
@@ -38,6 +39,7 @@ export function getRegionCaptureStyles(): string {
     scopeDesignTokensToShadowHost(semanticColorsCss),
     scopeDesignTokensToShadowHost(darkCss),
     scopeDesignTokensToShadowHost(accentCss),
+    uiUtilitiesCss,
     regionCaptureComponentCss
   ].join('\n')
 }
@@ -289,7 +291,7 @@ export function startRegionCaptureOverlay(options?: {
     style.textContent = getRegionCaptureStyles()
 
     const live = document.createElement('div')
-    live.className = 'region-capture__live'
+    live.className = 'region-capture__live ui-visually-hidden'
     live.setAttribute('role', 'status')
     live.setAttribute('aria-live', 'polite')
     live.setAttribute('aria-atomic', 'true')

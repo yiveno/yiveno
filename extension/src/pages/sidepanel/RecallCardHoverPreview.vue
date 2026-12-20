@@ -260,7 +260,9 @@ onUnmounted(() => {
         <p v-if="card.excerpt" class="recall-card-hover-preview__excerpt">{{ card.excerpt }}</p>
         <p v-else-if="card.note" class="recall-card-hover-preview__excerpt">{{ card.note }}</p>
         <div class="recall-card-hover-preview__foot">
-          <span v-if="domainLine" class="recall-card-hover-preview__domain">{{ domainLine }}</span>
+          <span v-if="domainLine" class="recall-card-hover-preview__domain ui-ellipsis">{{
+            domainLine
+          }}</span>
           <time
             v-if="card.savedAtLabel"
             class="recall-card-hover-preview__saved"
@@ -365,13 +367,6 @@ onUnmounted(() => {
   gap: var(--space-xs);
   font-size: var(--text-caption);
   color: var(--on-surface-muted);
-}
-
-.recall-card-hover-preview__domain {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .recall-card-hover-preview__saved {

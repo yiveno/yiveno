@@ -151,7 +151,7 @@ defineExpose({
     <!-- 导入中：进度专用面（豁免 AppEmptyState；与 Vault 导入等待同口径） -->
     <template v-if="vaultPhase === 'importing'">
       <p class="gs-recall__status-title">{{ t('getting_started_importing_title') }}</p>
-      <p class="gs-recall__status-body">{{ t('getting_started_importing_body') }}</p>
+      <p class="gs-recall__status-body ui-muted-meta">{{ t('getting_started_importing_body') }}</p>
     </template>
 
     <AppEmptyState
@@ -202,7 +202,7 @@ defineExpose({
         <p class="gs-recall__suggestions-lead">{{ t('getting_started_oral_sample_lead') }}</p>
         <!-- 样句生成：同高槽位占位，禁可见加载文案 -->
         <template v-if="oralCluesGenerating && oralClues.length === 0">
-          <p class="gs-recall__visually-hidden" role="status">
+          <p class="ui-visually-hidden gs-recall__visually-hidden" role="status">
             {{ t('getting_started_oral_sample_generating') }}
           </p>
           <div class="gs-recall__oral-slot" aria-hidden="true">
@@ -259,7 +259,7 @@ defineExpose({
         </ul>
       </div>
 
-      <p v-if="error" class="gs-recall__error" role="alert">{{ error }}</p>
+      <p v-if="error" class="gs-recall__error ui-muted-meta" role="alert">{{ error }}</p>
 
       <div v-if="primaryCard" class="gs-recall__results" aria-live="polite">
         <article class="gs-recall__card gs-recall__card--primary">
@@ -301,7 +301,9 @@ defineExpose({
             {{ t('getting_started_found_yes') }}
           </AppButton>
         </div>
-        <p v-else class="gs-recall__done">{{ t('getting_started_you_found_something') }}</p>
+        <p v-else class="gs-recall__done ui-muted-meta">
+          {{ t('getting_started_you_found_something') }}
+        </p>
       </div>
 
       <AppEmptyState
@@ -326,27 +328,6 @@ defineExpose({
   font-size: var(--text-body);
   font-weight: var(--font-weight-semibold);
   line-height: var(--leading-snug);
-}
-
-.gs-recall__status-body,
-.gs-recall__error,
-.gs-recall__done {
-  margin: 0;
-  font-size: var(--text-meta);
-  line-height: var(--leading-relaxed);
-  color: var(--on-surface-muted);
-}
-
-.gs-recall__visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  clip-path: inset(50%);
 }
 
 .gs-recall__oral-slot {

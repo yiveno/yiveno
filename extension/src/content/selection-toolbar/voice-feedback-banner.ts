@@ -132,13 +132,7 @@ export function showVoiceFeedbackBanner(input: {
 
   const host = doc.createElement('div')
   host.id = VOICE_FEEDBACK_HOST_ID
-  // host 本身不接事件，避免挡页面；仅 banner 本体 pointer-events: auto
-  host.style.pointerEvents = 'none'
-  host.style.position = 'fixed'
-  host.style.top = '16px'
-  host.style.left = '50%'
-  host.style.transform = 'translateX(-50%)'
-  host.style.zIndex = '2147483647'
+  // host 定位 / pointer-events 仅走 voice-feedback-banner-component.css :host（禁 JS 双写）
   const prefersDark =
     typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)').matches : false
   applyColorSchemeToElement(
@@ -155,7 +149,6 @@ export function showVoiceFeedbackBanner(input: {
   banner.className = 'banner'
   banner.setAttribute('role', 'status')
   banner.setAttribute('aria-live', 'polite')
-  banner.style.pointerEvents = 'auto'
 
   const body = doc.createElement('div')
   body.className = 'banner__body'

@@ -22,9 +22,10 @@ describe('WebsiteScrollJump fixed 定位契约', () => {
     expect(vue).toMatch(/website-scroll-jump-ring-progress/)
   })
 
-  it('竖排：column + 共享 geometry；禁横排旧 viewBox', () => {
+  it('竖排：共享 .scroll-jump + geometry；禁横排旧 viewBox', () => {
     const vue = readFileSync(vuePath, 'utf8')
-    expect(vue).toMatch(/flex-direction:\s*column/)
+    expect(vue).toMatch(/class="scroll-jump website-scroll-jump"/)
+    expect(vue).toMatch(/scroll-jump__capsule/)
     expect(vue).toMatch(/@yiveno\/design-tokens\/scroll-jump-geometry/)
     expect(vue).toMatch(/SCROLL_JUMP_RING_PATH_D/)
     expect(vue).not.toMatch(/viewBox="0 0 83\.5 50\.5"/)

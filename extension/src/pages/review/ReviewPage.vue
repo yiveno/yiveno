@@ -201,13 +201,15 @@ onMounted(() => {
   <main class="review-shell">
     <header class="review-header">
       <AppPageHeader current="none" class="review-header-top" @navigate-error="showToastError" />
-      <h1 class="review-title">{{ t('review_title') }}</h1>
+      <h1 class="review-title ui-page-title">{{ t('review_title') }}</h1>
       <p class="review-subtitle">{{ t('review_subtitle') }}</p>
     </header>
 
     <!-- DEF-27：loading 镜像 ready 多节结构（今日/分组/精选），禁单节→多节推标题 -->
     <template v-if="loadState === 'loading'">
-      <p class="review-visually-hidden" role="status">{{ t('review_loading') }}</p>
+      <p class="ui-visually-hidden review-visually-hidden" role="status">
+        {{ t('review_loading') }}
+      </p>
       <div class="review-body review-pending" aria-hidden="true">
         <section class="review-section" aria-labelledby="review-today-heading-pending">
           <h2 id="review-today-heading-pending" class="review-section-title">
@@ -487,30 +489,11 @@ onMounted(() => {
   margin-bottom: var(--space-2xs);
 }
 
-.review-title {
-  margin: 0 0 var(--space-xs);
-  font-size: var(--text-display);
-  font-weight: var(--font-weight-semibold, 600);
-  line-height: var(--leading-tight);
-}
-
 .review-subtitle {
   margin: 0;
   font-size: var(--text-body);
   line-height: var(--leading-relaxed);
   color: var(--on-surface-muted);
-}
-
-.review-visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  clip-path: inset(50%);
 }
 
 .review-pending .review-section {

@@ -43,6 +43,9 @@ describe('selection-toolbar-chrome 同源契约', () => {
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toMatch(/^\.toolbar\s*\{/m)
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toMatch(/^\.divider\s*\{/m)
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toMatch(/^\.action-button--icon\s*\{/m)
+    // note-action-button 基座已并入 chrome；组件侧不得再散写同值基座
+    expect(SELECTION_TOOLBAR_CHROME_CSS).toMatch(/\.note-action-button\b/)
+    expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toMatch(/^\.note-action-button\s*\{/m)
   })
 
   it('Settings 编辑器引用共享 chrome CSS 与同源类名/图标模块', () => {

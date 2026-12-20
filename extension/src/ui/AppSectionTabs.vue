@@ -2,12 +2,11 @@
 /**
  * 页内分区 Tab（侧栏 / 窄屏顶栏 chips）；WAI-ARIA Tabs 模式。
  * 跨页导航用 AppPageHeader nav，不用本组件。
- * 选中框：绝对定位指示层 transform 平移（竖排上下 / 横排左右）；减动效直落。
+ * 选中标识：共享指示层 + CSS anchor（贴选中行盒滑动）；禁 JS 量测。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { resolveAppSectionTabIndex } from '@/ui/app-section-tabs-keyboard'
-import { resolveListSelectionAccentPillVars } from '@/ui/list-selection-accent-pill'
 import AppOutlinedGroupLabel from '@/ui/AppOutlinedGroupLabel.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import type { AppIconName } from '@/ui/icons/icon-paths'
@@ -67,32 +66,7 @@ function onNarrowMediaChange(event: MediaQueryListEvent): void {
   syncNarrowViewport(event.matches)
 }
 
-const rootRef = ref<HTMLElement | null>(null)
-const tabButtonRefs = ref<Array<HTMLButtonElement | null>>([])
-/** 首帧量完几何后再开 transition，避免挂载时从 0 滑入 */
-const indicatorReady = ref(false)
-const indicatorStyle = ref<Record<string, string>>({
-  width: '0px',
-  height: '0px',
-  transform: 'translate(0px, 0px)'
-})
-
-function setTabButtonRef(el: unknown, index: number): void {
-  if (el instanceof HTMLButtonElement) {
-    tabButtonRefs.value[index] = el
-  } else if (el == null) {
-    tabButtonRefs.value[index] = null
-  }
-}
-
-const selectedIndex = computed(() =>
-  Math.max(
-    0,
-    props.items.findIndex(item => item.id === props.modelValue)
-  )
-)
-
-/** 按 groupLabel 切开的导航组（全局 index 供键盘 / 指示层对齐）。 */
+/** 按 groupLabel 切开的导航组（全局 index 供键盘对齐）。 */
 type SectionTabGroup = {
   label?: string
   entries: Array<{ item: AppSectionTabItem; index: number }>
@@ -125,106 +99,6 @@ const showOutlinedGroups = computed(
     props.items.some(item => Boolean(item.groupLabel))
 )
 
-/**
- * plain 描边组：指示层左右贴内壁；末项/单项向下贴底。
- * 不上延进组顶 padding（嵌边标题区）：避免选中底色从标题字下透出/染色。
- * 不改 tab 内容盒。
- */
-function resolveOutlinedIndicatorStyle(
-  rootRect: DOMRect,
-  button: HTMLButtonElement,
-  group: Element
-): Record<string, string> {
-  const groupRect = group.getBoundingClientRect()
-  const groupStyle = getComputedStyle(group)
-  const borderLeft = Number.parseFloat(groupStyle.borderLeftWidth) || 0
-  const borderRight = Number.parseFloat(groupStyle.borderRightWidth) || 0
-  const borderBottom = Number.parseFloat(groupStyle.borderBottomWidth) || 0
-  const tabs = [...group.querySelectorAll<HTMLButtonElement>('.app-section-tabs__tab')]
-  const isLast = tabs[tabs.length - 1] === button
-  const isOnly = tabs.length === 1
-  const buttonRect = button.getBoundingClientRect()
-
-  const innerLeft = groupRect.left + borderLeft
-  const innerWidth = groupRect.width - borderLeft - borderRight
-  const innerBottom = groupRect.bottom - borderBottom
-
-  // 上界 = 内容盒顶（不进入标题区）；下界末项贴组底
-  const top = buttonRect.top
-  let bottom = buttonRect.bottom
-  if (isLast || isOnly) {
-    bottom = innerBottom
-  }
-
-  const radius = groupStyle.borderRadius.split(/\s+/)[0] || '0px'
-  // 仅贴底时吃组底角；首项不上延故顶角直角（不进标题区）
-  let borderRadius = '0'
-  if (isLast || isOnly) {
-    borderRadius = `0 0 ${radius} ${radius}`
-  }
-
-  return {
-    width: `${Math.round(innerWidth)}px`,
-    height: `${Math.round(bottom - top)}px`,
-    transform: `translate(${Math.round(innerLeft - rootRect.left)}px, ${Math.round(top - rootRect.top)}px)`,
-    borderRadius,
-    ...resolveListSelectionAccentPillVars(top, buttonRect)
-  }
-}
-
-/**
- * card 竖排（Vault 等）：指示层左右贴根内壁；短条仍相对内容盒。
- * 与 Settings 描边组同一套共享指示层视觉（list-selection.css）。
- */
-function resolveCardTrackIndicatorStyle(
-  root: HTMLElement,
-  rootRect: DOMRect,
-  button: HTMLButtonElement
-): Record<string, string> {
-  const rootStyle = getComputedStyle(root)
-  const padLeft = Number.parseFloat(rootStyle.paddingLeft) || 0
-  const padRight = Number.parseFloat(rootStyle.paddingRight) || 0
-  const buttonRect = button.getBoundingClientRect()
-  const innerLeft = rootRect.left + padLeft
-  const innerWidth = rootRect.width - padLeft - padRight
-  return {
-    width: `${Math.round(innerWidth)}px`,
-    height: `${Math.round(buttonRect.height)}px`,
-    transform: `translate(${Math.round(innerLeft - rootRect.left)}px, ${Math.round(buttonRect.top - rootRect.top)}px)`,
-    borderRadius: 'var(--list-selection-indicator-radius)',
-    ...resolveListSelectionAccentPillVars(buttonRect.top, buttonRect)
-  }
-}
-
-/** 按选中 tab 几何写指示框（相对 tablist 根；仅 transform/宽高/圆角，零重排）。 */
-function syncIndicator(): void {
-  const root = rootRef.value
-  const button = tabButtonRefs.value[selectedIndex.value]
-  if (!root || !button) {
-    return
-  }
-  const rootRect = root.getBoundingClientRect()
-  const group = showOutlinedGroups.value ? button.closest('.app-section-tabs__group') : null
-  if (group) {
-    indicatorStyle.value = resolveOutlinedIndicatorStyle(rootRect, button, group)
-    return
-  }
-  // Vault 等 card 竖排：左右贴轨，与 Settings 共享选中标识
-  if (props.appearance === 'card' && tabOrientation.value === 'vertical') {
-    indicatorStyle.value = resolveCardTrackIndicatorStyle(root, rootRect, button)
-    return
-  }
-  const buttonRect = button.getBoundingClientRect()
-  // 横排等：指示层 = 内容盒；短条仍按内容盒居中
-  indicatorStyle.value = {
-    width: `${Math.round(buttonRect.width)}px`,
-    height: `${Math.round(buttonRect.height)}px`,
-    transform: `translate(${Math.round(buttonRect.left - rootRect.left)}px, ${Math.round(buttonRect.top - rootRect.top)}px)`,
-    borderRadius: 'var(--list-selection-indicator-radius)',
-    ...resolveListSelectionAccentPillVars(buttonRect.top, buttonRect)
-  }
-}
-
 const tabOrientation = computed<'horizontal' | 'vertical'>(() => {
   if (props.layout === 'top') {
     return 'horizontal'
@@ -238,6 +112,14 @@ const tabOrientation = computed<'horizontal' | 'vertical'>(() => {
 
 /** 竖排 18px / 窄屏横排 16px（仅图标尺寸硬编码，见任务约定）。 */
 const iconSizePx = computed(() => (tabOrientation.value === 'horizontal' ? 16 : 18))
+
+/**
+ * 本实例锚名（dashed-ident），避免同页多 tablist 抢同一 anchor-name。
+ * 只写入 CSS 变量；定位几何仍全在 list-selection.css。
+ */
+const selectionAnchorVarStyle = computed(() => ({
+  '--list-selection-anchor-name': `--list-selection-${props.idPrefix}`
+}))
 
 function tabButtonId(itemId: string): string {
   return `${props.idPrefix}-tab-${itemId}`
@@ -268,22 +150,10 @@ watch(
   async () => {
     await nextTick()
     scrollActiveTabIntoView()
-    syncIndicator()
   }
 )
 
-watch(
-  () => props.items,
-  async () => {
-    await nextTick()
-    syncIndicator()
-  },
-  { deep: true }
-)
-
-let resizeObserver: ResizeObserver | null = null
-
-onMounted(async () => {
+onMounted(() => {
   if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
     narrowMediaQuery = window.matchMedia(NARROW_VIEWPORT_MQ)
     syncNarrowViewport(narrowMediaQuery.matches)
@@ -291,26 +161,11 @@ onMounted(async () => {
   } else {
     syncNarrowViewport(false)
   }
-
-  await nextTick()
-  syncIndicator()
-  // 下一帧再开过渡，避免首帧 width 0→实宽动画
-  requestAnimationFrame(() => {
-    indicatorReady.value = true
-  })
-  if (typeof ResizeObserver === 'function' && rootRef.value) {
-    resizeObserver = new ResizeObserver(() => {
-      syncIndicator()
-    })
-    resizeObserver.observe(rootRef.value)
-  }
 })
 
 onBeforeUnmount(() => {
   narrowMediaQuery?.removeEventListener('change', onNarrowMediaChange)
   narrowMediaQuery = null
-  resizeObserver?.disconnect()
-  resizeObserver = null
 })
 
 /** 方向键 / Home / End 在 tab 间移动焦点与选中态。 */
@@ -336,7 +191,6 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 
 <template>
   <div
-    ref="rootRef"
     class="app-section-tabs"
     :class="{
       'app-section-tabs--side': layout === 'side',
@@ -345,17 +199,13 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
       'app-section-tabs--plain': appearance === 'plain',
       'app-section-tabs--card': appearance === 'card'
     }"
+    :style="selectionAnchorVarStyle"
     role="tablist"
     :aria-label="ariaLabel"
     :aria-orientation="tabOrientation"
   >
-    <!-- 选中框：共享 list-selection 指示层；transform 平移；不进 tab 序列 -->
-    <div
-      class="app-section-tabs__indicator list-selection-indicator"
-      :class="{ 'list-selection-indicator--ready': indicatorReady }"
-      :style="indicatorStyle"
-      aria-hidden="true"
-    />
+    <!-- 选中框：共享 list-selection 指示层；CSS anchor 贴选中行；不进 tab 序列 -->
+    <div class="app-section-tabs__indicator list-selection-indicator" aria-hidden="true" />
     <!-- Settings plain 竖排：描边分组容器；label 嵌上边框（同源 app-outlined-group） -->
     <template v-if="showOutlinedGroups">
       <div
@@ -370,11 +220,13 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
           v-for="{ item, index } in group.entries"
           :id="tabButtonId(item.id)"
           :key="item.id"
-          :ref="el => setTabButtonRef(el, index)"
           type="button"
           role="tab"
           class="app-section-tabs__tab list-selection-item"
-          :class="{ 'app-section-tabs__tab--active': modelValue === item.id }"
+          :class="{
+            'app-section-tabs__tab--active': modelValue === item.id,
+            'list-selection-item--selected': modelValue === item.id
+          }"
           :aria-selected="modelValue === item.id"
           :aria-controls="panelId"
           :tabindex="modelValue === item.id ? 0 : -1"
@@ -383,11 +235,18 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
         >
           <AppIcon
             v-if="item.icon"
-            class="app-section-tabs__icon"
+            class="app-section-tabs__icon list-selection-item__icon"
             :name="item.icon"
             :size="iconSizePx"
           />
-          <span class="app-section-tabs__label">{{ item.label }}</span>
+          <!--
+            字重 sizer：选中 semibold 与未选 medium 叠同格，行盒取 semibold 度量；
+            避免字重切换改变 flex 交叉轴中心，导致 icon 相对文字光学下偏（零位移）。
+          -->
+          <span class="app-section-tabs__label">
+            <span class="app-section-tabs__label-sizer" aria-hidden="true">{{ item.label }}</span>
+            <span class="app-section-tabs__label-text">{{ item.label }}</span>
+          </span>
         </button>
       </div>
     </template>
@@ -404,11 +263,13 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
         </div>
         <button
           :id="tabButtonId(item.id)"
-          :ref="el => setTabButtonRef(el, index)"
           type="button"
           role="tab"
           class="app-section-tabs__tab list-selection-item"
-          :class="{ 'app-section-tabs__tab--active': modelValue === item.id }"
+          :class="{
+            'app-section-tabs__tab--active': modelValue === item.id,
+            'list-selection-item--selected': modelValue === item.id
+          }"
           :aria-selected="modelValue === item.id"
           :aria-controls="panelId"
           :tabindex="modelValue === item.id ? 0 : -1"
@@ -417,11 +278,14 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
         >
           <AppIcon
             v-if="item.icon"
-            class="app-section-tabs__icon"
+            class="app-section-tabs__icon list-selection-item__icon"
             :name="item.icon"
             :size="iconSizePx"
           />
-          <span class="app-section-tabs__label">{{ item.label }}</span>
+          <span class="app-section-tabs__label">
+            <span class="app-section-tabs__label-sizer" aria-hidden="true">{{ item.label }}</span>
+            <span class="app-section-tabs__label-text">{{ item.label }}</span>
+          </span>
         </button>
       </div>
     </template>
@@ -465,8 +329,7 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 
 /*
  * 组内布局：描边壳来自 .app-outlined-group。
- * 内容盒恒定（同高、上下 padding 相等）；贴边只走底色层（指示层 / tab::after）。
- * 顶 padding = 嵌边 label 清空气（不进 tab 盒）；底 0 → 末项底色可贴底。
+ * 内容盒恒定；选中底在指示层（anchor 贴行盒），组壳不参与定位。
  */
 .app-section-tabs--plain .app-section-tabs__group {
   display: grid;
@@ -474,46 +337,9 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   padding: var(--space-sm) 0 0;
 }
 
-/* 组内 tab：直角内容盒；底色由 ::after / 指示层承担，禁止改 padding 拉高 */
+/* 组内 tab：宽贴组内壁；圆角跟行盒（指示层同 token，不写 plain/card 分支几何） */
 .app-section-tabs--plain .app-section-tabs__group .app-section-tabs__tab {
   width: 100%;
-  border-radius: 0;
-  background: transparent;
-}
-
-/*
- * hover 底色层：绝对定位不占流；左右贴齐内容盒宽（指示层另扩满组宽）。
- * 禁上延进组顶 padding（标题区）；末项/单项仅底角 = 组 --radius-lg。
- */
-.app-section-tabs--plain .app-section-tabs__group .app-section-tabs__tab::after {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  content: '';
-  transition: background-color var(--motion-duration-fast) var(--motion-easing-standard);
-}
-
-.app-section-tabs--plain .app-section-tabs__group .app-section-tabs__tab:hover {
-  background: transparent;
-}
-
-.app-section-tabs--plain .app-section-tabs__group .app-section-tabs__tab:hover::after {
-  background: var(--surface-chrome);
-}
-
-.app-section-tabs--plain .app-section-tabs__group .app-section-tabs__tab--active:hover::after {
-  background: transparent;
-}
-
-/* 末项 / 单项：底色可贴组底；顶不进标题区 */
-.app-section-tabs--plain .app-section-tabs__group .app-section-tabs__tab:last-of-type::after {
-  border-end-start-radius: var(--radius-lg);
-  border-end-end-radius: var(--radius-lg);
-}
-
-.app-section-tabs--plain .app-section-tabs__group .app-section-tabs__tab:only-of-type::after {
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 
 .app-section-tabs--side,
@@ -541,9 +367,9 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 
   /*
    * 对齐轴（§6.3）：分组标题左缘 = 菜单图标左缘
-   * （与 tab 水平内边距 --space-sm 同值；图标在 padding 之后）
+   * （与 tab 水平内边距 --list-selection-row-pad-inline 同值；图标在 padding 之后）
    */
-  padding: 0 var(--space-sm);
+  padding: 0 var(--list-selection-row-pad-inline);
   font-size: var(--text-caption);
   font-weight: var(--font-weight-semibold);
   line-height: var(--leading-snug);
@@ -564,8 +390,6 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 .app-section-tabs__item:first-child .app-section-tabs__group-label {
   margin-top: 0;
 }
-
-/* 选中指示层：list-selection.css（.list-selection-indicator）；此处不重复底色/短条 */
 
 .app-section-tabs__tab {
   position: relative;
@@ -595,35 +419,60 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
     color var(--motion-duration-fast) var(--motion-easing-standard);
 }
 
-/* 导航 icon 常态 accent；标签字色仍跟 tab（批 V6） */
+/* 导航 icon 常态 accent；光学上移见 .list-selection-item__icon（批 V6 + B5 纠错） */
 .app-section-tabs__icon {
-  flex-shrink: 0;
   color: var(--accent);
 }
 
+/*
+ * 标签双层同格：sizer 恒 semibold 锁宽高；可见层继承 tab 字重（medium↔semibold）。
+ * 选中/未选/hover 切换零位移，icon 与文字光学中心不随字重漂移。
+ */
 .app-section-tabs__label {
+  display: inline-grid;
   min-width: 0;
+  justify-items: start;
+}
+
+.app-section-tabs__label-sizer,
+.app-section-tabs__label-text {
+  grid-area: 1 / 1;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-section-tabs__label-sizer {
+  font-weight: var(--font-weight-semibold);
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.app-section-tabs__label-text {
+  font-weight: inherit;
 }
 
 .app-section-tabs--top .app-section-tabs__tab {
   text-align: center;
 }
 
-/* hover：中性 chrome 浅底；与选中指示层一眼可分（§6.3） */
+/* hover：中性 chrome；选中行透明，底色只走指示层（不叠冲边） */
 .app-section-tabs__tab:hover {
   background: var(--surface-chrome);
 }
 
 /* 焦点=选中：outline 由 .list-selection-item（list-selection.css）统一关掉 */
 
-/* 选中仅改字重/字色；底与左缘条由共享指示层承担（滑动不跳位） */
+/* 选中字重/字色；底+短条由共享指示层（anchor）承担 */
 .app-section-tabs__tab--active {
   font-weight: var(--font-weight-semibold);
   color: var(--on-surface);
-  background: transparent;
 }
 
-.app-section-tabs--plain .app-section-tabs__group .app-section-tabs__tab--active:hover,
+.app-section-tabs__tab.list-selection-item--selected:hover,
 .app-section-tabs__tab--active:hover {
   background: transparent;
 }
@@ -652,10 +501,6 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 
 @media (prefers-reduced-motion: reduce) {
   .app-section-tabs__tab {
-    transition: none;
-  }
-
-  .app-section-tabs--plain .app-section-tabs__group .app-section-tabs__tab::after {
     transition: none;
   }
 }

@@ -1598,7 +1598,7 @@ onUnmounted(() => {
   <main class="vault-shell">
     <header class="vault-header">
       <AppPageHeader current="vault" class="vault-header-top" @navigate-error="showToastError" />
-      <h1 class="vault-title">{{ t('vault_title') }}</h1>
+      <h1 class="vault-title ui-page-title">{{ t('vault_title') }}</h1>
       <p class="vault-subtitle">{{ t('vault_subtitle') }}</p>
     </header>
 
@@ -1899,13 +1899,6 @@ onUnmounted(() => {
 .vault-asset-total--slot {
   /* 定高占位：与真实总数行同高，无可见文案 */
   visibility: hidden;
-}
-
-.vault-title {
-  margin: 0 0 var(--space-xs);
-  font-size: var(--text-display);
-  font-weight: var(--font-weight-semibold, 600);
-  line-height: var(--leading-tight);
 }
 
 .vault-subtitle {

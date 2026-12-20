@@ -422,7 +422,7 @@ onMounted(() => {
         >
           <AppIcon name="arrow_left" size="18px" />
         </AppIconButton>
-        <h1 class="detail-title">{{ t('detail_title') }}</h1>
+        <h1 class="detail-title ui-page-title">{{ t('detail_title') }}</h1>
         <!-- D1：副标题定高槽，异步到达只填充、不增高推挤正文 -->
         <p
           class="detail-subtitle detail-subtitle--slot"
@@ -437,7 +437,9 @@ onMounted(() => {
       </header>
 
       <template v-if="viewState === 'loading'">
-        <p class="detail-visually-hidden" role="status">{{ t('detail_loading') }}</p>
+        <p class="ui-visually-hidden detail-visually-hidden" role="status">
+          {{ t('detail_loading') }}
+        </p>
         <!-- DEF-22：type=bookmark 不挂摘录工具栏/正文；骨架镜像书签 ready 几何 -->
         <article
           v-if="detailSkeletonKind === 'bookmark'"
@@ -456,7 +458,9 @@ onMounted(() => {
             </div>
           </div>
 
-          <p class="detail-bookmark-index-only">{{ t('detail_bookmark_index_only') }}</p>
+          <p class="detail-bookmark-index-only ui-muted-meta">
+            {{ t('detail_bookmark_index_only') }}
+          </p>
 
           <section class="detail-note" :aria-label="t('detail_note_label')">
             <div class="detail-note-head">
@@ -697,7 +701,9 @@ onMounted(() => {
           </div>
         </div>
 
-        <p class="detail-bookmark-index-only">{{ t('detail_bookmark_index_only') }}</p>
+        <p class="detail-bookmark-index-only ui-muted-meta">
+          {{ t('detail_bookmark_index_only') }}
+        </p>
 
         <DetailNoteTimeline
           :memory-item-id="bookmark.id"
@@ -933,13 +939,6 @@ onMounted(() => {
   margin: 0 0 var(--space-xs);
 }
 
-.detail-title {
-  margin: 0 0 var(--space-xs);
-  font-size: var(--text-display);
-  font-weight: var(--font-weight-semibold, 600);
-  line-height: var(--leading-tight);
-}
-
 .detail-subtitle {
   margin: 0;
   font-size: var(--text-body);
@@ -999,18 +998,6 @@ onMounted(() => {
   height: calc(var(--text-meta) * var(--leading-relaxed));
   min-height: calc(var(--text-meta) * var(--leading-relaxed));
   border-radius: var(--radius-sm);
-}
-
-.detail-visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  clip-path: inset(50%);
 }
 
 .detail-article {
@@ -1231,13 +1218,6 @@ onMounted(() => {
   color: var(--on-surface);
 }
 
-.detail-note-empty {
-  margin: 0;
-  font-size: var(--text-meta);
-  line-height: var(--leading-relaxed);
-  color: var(--on-surface-muted);
-}
-
 .detail-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1268,13 +1248,6 @@ onMounted(() => {
 
 .detail-delete {
   flex-shrink: 0;
-}
-
-.detail-bookmark-index-only {
-  margin: 0;
-  font-size: var(--text-meta);
-  line-height: var(--leading-relaxed);
-  color: var(--on-surface-muted);
 }
 
 /* 行为痕迹：进 detail-meta 同行；无痕迹不多占高；过长单行 ellipsis */

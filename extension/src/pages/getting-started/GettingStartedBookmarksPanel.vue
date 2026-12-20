@@ -485,7 +485,7 @@ onUnmounted(() => {
           </ul>
           <div class="gs-bookmarks__value-slot gs-bookmarks__value-slot--cta" />
         </div>
-        <p class="gs-bookmarks__visually-hidden" role="status">
+        <p class="ui-visually-hidden gs-bookmarks__visually-hidden" role="status">
           {{ t('getting_started_consent_progress_indeterminate') }}
         </p>
       </template>
@@ -673,18 +673,6 @@ onUnmounted(() => {
 
   /* 与 .gs-bookmarks__consent-actions 同顶距，禁 loading→need_consent +4px */
   margin-top: var(--space-2xs);
-}
-
-.gs-bookmarks__visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  clip-path: inset(50%);
 }
 
 .gs-bookmarks__consent-title {

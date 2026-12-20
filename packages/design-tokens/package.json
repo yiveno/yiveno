@@ -28,9 +28,19 @@
       "require": "./css/scroll-jump.css",
       "default": "./css/scroll-jump.css"
     },
+    "./css/ui-utilities.css": {
+      "style": "./css/ui-utilities.css",
+      "import": "./css/ui-utilities.css",
+      "require": "./css/ui-utilities.css",
+      "default": "./css/ui-utilities.css"
+    },
     "./scroll-jump-geometry": {
       "import": "./js/scroll-jump-geometry.ts",
       "default": "./js/scroll-jump-geometry.ts"
+    },
+    "./scroll-jump": {
+      "import": "./js/scroll-jump.ts",
+      "default": "./js/scroll-jump.ts"
     },
     "./bind-scrolling-scrollbar": {
       "import": "./js/bind-scrolling-scrollbar.ts",

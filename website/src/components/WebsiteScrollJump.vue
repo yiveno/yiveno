@@ -216,29 +216,25 @@ function handleJumpBottom(): void {
 <template>
   <div
     v-if="canScroll"
-    class="website-scroll-jump"
-    :class="{ 'website-scroll-jump--visible': visible }"
+    class="scroll-jump website-scroll-jump"
+    :class="{ 'scroll-jump--visible': visible }"
     :style="hostStyle"
     data-testid="website-scroll-jump"
   >
-    <div class="website-scroll-jump__shell" data-testid="website-scroll-jump-shell">
+    <div class="scroll-jump__shell" data-testid="website-scroll-jump-shell">
       <svg
-        class="website-scroll-jump__ring"
+        class="scroll-jump__ring"
         :viewBox="SCROLL_JUMP_RING_VIEWBOX"
         fill="none"
         aria-hidden="true"
         focusable="false"
         data-testid="website-scroll-jump-ring"
       >
-        <path
-          class="website-scroll-jump__ring-track"
-          pathLength="100"
-          :d="SCROLL_JUMP_RING_PATH_D"
-        />
+        <path class="scroll-jump__ring-track" pathLength="100" :d="SCROLL_JUMP_RING_PATH_D" />
         <!-- progress=0 不挂载：round linecap 零弧长仍画端帽圆点 -->
         <path
           v-if="ringDashLength > 0"
-          class="website-scroll-jump__ring-progress"
+          class="scroll-jump__ring-progress"
           pathLength="100"
           :d="SCROLL_JUMP_RING_PATH_D"
           :stroke-dasharray="ringDasharray"
@@ -246,10 +242,10 @@ function handleJumpBottom(): void {
           data-testid="website-scroll-jump-ring-progress"
         />
       </svg>
-      <div class="website-scroll-jump__capsule" role="group" :aria-label="groupLabel">
+      <div class="scroll-jump__capsule" role="group" :aria-label="groupLabel">
         <button
           type="button"
-          class="website-scroll-jump__seg website-scroll-jump__seg--top"
+          class="scroll-jump__seg scroll-jump__seg--top"
           :title="topLabel"
           :aria-label="topLabel"
           :disabled="topDisabled"
@@ -257,7 +253,7 @@ function handleJumpBottom(): void {
           @click="handleJumpTop"
         >
           <svg
-            class="website-scroll-jump__icon"
+            class="scroll-jump__icon"
             viewBox="0 0 24 24"
             width="18"
             height="18"
@@ -282,10 +278,10 @@ function handleJumpBottom(): void {
             />
           </svg>
         </button>
-        <span class="website-scroll-jump__divider" aria-hidden="true" />
+        <span class="scroll-jump__divider" aria-hidden="true" />
         <button
           type="button"
-          class="website-scroll-jump__seg website-scroll-jump__seg--bottom"
+          class="scroll-jump__seg scroll-jump__seg--bottom"
           :title="bottomLabel"
           :aria-label="bottomLabel"
           :disabled="bottomDisabled"
@@ -293,7 +289,7 @@ function handleJumpBottom(): void {
           @click="handleJumpBottom"
         >
           <svg
-            class="website-scroll-jump__icon"
+            class="scroll-jump__icon"
             viewBox="0 0 24 24"
             width="18"
             height="18"
@@ -322,148 +318,3 @@ function handleJumpBottom(): void {
     </div>
   </div>
 </template>
-
-<style scoped>
-.website-scroll-jump {
-  z-index: 4;
-  display: flex;
-  justify-content: flex-end;
-  align-items: flex-end;
-  pointer-events: none;
-  opacity: 0;
-  transform: translateY(var(--space-2xs));
-  transition:
-    opacity var(--motion-duration-fast) var(--motion-easing-standard),
-    transform var(--motion-duration-fast) var(--motion-easing-standard);
-}
-
-.website-scroll-jump--visible {
-  pointer-events: auto;
-  opacity: 1;
-  transform: translateY(0);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .website-scroll-jump {
-    transition: none;
-  }
-}
-
-.website-scroll-jump__shell {
-  position: relative;
-  display: inline-flex;
-  box-sizing: border-box;
-  width: var(--scroll-jump-shell-width);
-  height: var(--scroll-jump-shell-height);
-  padding: var(--scroll-jump-shell-pad);
-  pointer-events: none;
-}
-
-.website-scroll-jump__ring {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.website-scroll-jump__ring-track,
-.website-scroll-jump__ring-progress {
-  fill: none;
-  stroke-width: var(--scroll-jump-ring-stroke);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.website-scroll-jump__ring-track {
-  stroke: var(--border);
-}
-
-.website-scroll-jump__ring-progress {
-  stroke: var(--accent);
-  transition: none;
-}
-
-.website-scroll-jump__capsule {
-  display: inline-flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  align-items: stretch;
-  width: var(--scroll-jump-capsule-width);
-  height: var(--scroll-jump-capsule-height);
-  overflow: hidden;
-  pointer-events: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-full);
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-popover-sm);
-}
-
-.website-scroll-jump__seg {
-  display: inline-flex;
-  flex: 0 0 auto;
-  justify-content: center;
-  align-items: center;
-  box-sizing: border-box;
-  width: 100%;
-  height: var(--scroll-jump-seg);
-  padding: 0;
-  border: none;
-  color: var(--accent);
-  background: transparent;
-  cursor: pointer;
-  transition:
-    background-color var(--motion-duration-fast) var(--motion-easing-standard),
-    color var(--motion-duration-fast) var(--motion-easing-standard),
-    filter var(--motion-duration-fast) var(--motion-easing-standard);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .website-scroll-jump__seg {
-    transition: none;
-  }
-}
-
-.website-scroll-jump__seg:hover:not(:disabled) {
-  color: var(--accent-hover);
-  background: color-mix(
-    in srgb,
-    var(--accent) calc(var(--state-hover-opacity) * 100%),
-    transparent
-  );
-}
-
-.website-scroll-jump__seg:active:not(:disabled) {
-  color: var(--accent-hover);
-  background: color-mix(
-    in srgb,
-    var(--accent) calc(var(--state-pressed-opacity) * 100%),
-    transparent
-  );
-}
-
-.website-scroll-jump__seg:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-  z-index: 1;
-}
-
-.website-scroll-jump__seg:disabled {
-  filter: var(--disabled-filter);
-  cursor: not-allowed;
-}
-
-.website-scroll-jump__divider {
-  flex: 0 0 auto;
-  width: auto;
-  height: var(--scroll-jump-divider);
-  margin-inline: var(--space-2xs);
-  background: var(--border);
-}
-
-.website-scroll-jump__icon {
-  display: block;
-  flex-shrink: 0;
-}
-</style>

@@ -20,8 +20,9 @@ describe('region-capture 取消与几何', () => {
     expect(styles).toContain('var(--on-surface-inverse)')
     expect(styles).toContain('var(--border-on-inverse)')
     expect(styles).toContain('.region-capture__hint')
-    expect(styles).toContain('.region-capture__live')
-    expect(REGION_CAPTURE_COMPONENT_CSS).toContain('.region-capture__live')
+    expect(styles).toContain('.ui-visually-hidden')
+    expect(styles).toContain('region-capture__live')
+    expect(REGION_CAPTURE_COMPONENT_CSS).not.toContain('clip-path: inset(50%)')
   })
 
   it(':host 中 all:initial 必须在 position/pointer-events 之前（否则框选层失效）', () => {

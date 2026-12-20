@@ -78,7 +78,7 @@ const resolvedConfirmVariant = computed<'filled' | 'outlined'>(() => {
     :close-on-escape="closeOnEscape"
     @close="emit('close')"
   >
-    <p v-if="body" :id="bodyId" class="app-confirm-modal__body">{{ body }}</p>
+    <p v-if="body" :id="bodyId" class="app-confirm-modal__body ui-muted-meta">{{ body }}</p>
     <slot />
 
     <template v-if="error" #error>{{ error }}</template>
@@ -108,12 +108,3 @@ const resolvedConfirmVariant = computed<'filled' | 'outlined'>(() => {
     </template>
   </AppModal>
 </template>
-
-<style scoped>
-.app-confirm-modal__body {
-  margin: 0;
-  font-size: var(--text-meta);
-  line-height: var(--leading-relaxed);
-  color: var(--on-surface-muted);
-}
-</style>

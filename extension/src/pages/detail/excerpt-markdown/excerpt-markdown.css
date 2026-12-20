@@ -127,12 +127,6 @@
   color: var(--accent-hover);
 }
 
-.ex-md-link:focus-visible {
-  border-radius: 2px;
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
 /* 远程图片：详情排版直接渲染 img；失败/不安全协议回退占位 */
 .ex-md-remote-img {
   display: flex;
@@ -154,12 +148,6 @@
   max-width: 100%;
   text-decoration: none;
   color: inherit;
-}
-
-.ex-md-remote-img__media-link:focus-visible {
-  border-radius: var(--radius-sm);
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 
 .ex-md-remote-img__frame {
@@ -247,22 +235,10 @@
   color: var(--accent-hover);
 }
 
-.ex-md-remote-img__action:focus-visible {
-  border-radius: 2px;
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
 .ex-md-remote-img-inline-link {
   display: inline;
   text-decoration: none;
   color: inherit;
-}
-
-.ex-md-remote-img-inline-link:focus-visible {
-  border-radius: 2px;
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 
 .ex-md-remote-img-inline {
@@ -360,12 +336,6 @@
   color: var(--accent-hover);
 }
 
-.ex-md-img-ph__action:focus-visible {
-  border-radius: 2px;
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
 .ex-md-img-ph__btn {
   display: inline-flex;
   align-items: center;
@@ -384,12 +354,6 @@
 
 .ex-md-img-ph__btn:hover {
   color: var(--accent-hover);
-}
-
-.ex-md-img-ph__btn:focus-visible {
-  border-radius: 2px;
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 
 .ex-md-img-ph__btn:disabled {
@@ -418,10 +382,4 @@
 
 .ex-md-img-ph__status-link:hover {
   color: var(--accent-hover);
-}
-
-.ex-md-img-ph__status-link:focus-visible {
-  border-radius: 2px;
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }

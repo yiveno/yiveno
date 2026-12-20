@@ -55,17 +55,13 @@ describe('Settings 描边分组契约（三修）', () => {
     expect(tabs).toMatch(
       /\.app-section-tabs--plain\s+\.app-section-tabs__group\s*\{[\s\S]*?padding:\s*var\(--space-sm\)\s+0\s+0/
     )
-    // 底色不进标题区：禁 first::after 负 top 上延
+    // 底色不进标题区：禁 first::after 负 top；指示层 CSS anchor，无 JS 量测
     expect(tabs).not.toMatch(
       /\.app-section-tabs__tab:first-of-type::after\s*\{[\s\S]*?top:\s*calc\(-1\s*\*\s*var\(--space-sm\)\)/
     )
-    expect(tabs).toMatch(
-      /\.app-section-tabs__tab:last-of-type::after\s*\{[\s\S]*?border-end-start-radius:\s*var\(--radius-lg\)/
-    )
-    expect(tabs).toMatch(
-      /\.app-section-tabs__tab:only-of-type::after\s*\{[\s\S]*?border-radius:\s*0\s+0\s+var\(--radius-lg\)/
-    )
-    expect(tabs).toContain('resolveOutlinedIndicatorStyle')
+    expect(tabs).not.toContain('resolveOutlinedIndicatorStyle')
+    expect(tabs).toContain('list-selection-item--selected')
+    expect(tabs).toContain('list-selection-indicator')
     expect(panelCss).toMatch(
       /\.settings-card-stack\s*\{[\s\S]*?gap:\s*var\(--app-outlined-group-gap/
     )

@@ -1,6 +1,7 @@
 /**
- * 滚动跳转胶囊竖排几何 token（与 js/scroll-jump-geometry.ts 数值对齐）。
- * 扩展 / 官网组件 scoped 样式消费这些变量，禁止页面另写 40/81/50.5 魔法数。
+ * 滚动跳转胶囊竖排几何 token + 共享胶囊/分段/环/分隔样式。
+ * 与 js/scroll-jump-geometry.ts / js/scroll-jump.ts 数值对齐。
+ * 扩展 / 官网 Vue 只留 host 定位差异（fixed + inset）；禁止页面另写 40/81/50.5 魔法数。
  */
 
 :root {
@@ -18,4 +19,151 @@
     var(--scroll-jump-capsule-height) + 2 * var(--scroll-jump-shell-pad)
   );
   --scroll-jump-ring-stroke: 2.5px;
+}
+
+/*
+ * 共享壳：两端 Vue 挂 .scroll-jump；可见态 / shell / 环 / 胶囊 / 段 / 分隔同此。
+ * host 的 position/right/bottom 由组件 inline style 提供（默认 inset 各端不同）。
+ */
+.scroll-jump {
+  z-index: 4;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(var(--space-2xs));
+  transition:
+    opacity var(--motion-duration-fast) var(--motion-easing-standard),
+    transform var(--motion-duration-fast) var(--motion-easing-standard);
+}
+
+.scroll-jump--visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-jump {
+    transition: none;
+  }
+}
+
+.scroll-jump__shell {
+  position: relative;
+  display: inline-flex;
+  box-sizing: border-box;
+  width: var(--scroll-jump-shell-width);
+  height: var(--scroll-jump-shell-height);
+  padding: var(--scroll-jump-shell-pad);
+  pointer-events: none;
+}
+
+.scroll-jump__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.scroll-jump__ring-track,
+.scroll-jump__ring-progress {
+  fill: none;
+  stroke-width: var(--scroll-jump-ring-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.scroll-jump__ring-track {
+  stroke: var(--border);
+}
+
+.scroll-jump__ring-progress {
+  stroke: var(--accent);
+  transition: none;
+}
+
+.scroll-jump__capsule {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  box-sizing: border-box;
+  width: var(--scroll-jump-capsule-width);
+  height: var(--scroll-jump-capsule-height);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--surface-raised);
+  pointer-events: auto;
+  overflow: hidden;
+  box-shadow: var(--shadow-popover-sm);
+}
+
+.scroll-jump__seg {
+  display: inline-flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--scroll-jump-seg);
+  padding: 0;
+  border: none;
+  color: var(--accent);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-easing-standard),
+    color var(--motion-duration-fast) var(--motion-easing-standard),
+    filter var(--motion-duration-fast) var(--motion-easing-standard);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-jump__seg {
+    transition: none;
+  }
+}
+
+.scroll-jump__seg:hover:not(:disabled) {
+  color: var(--accent-hover);
+  background: color-mix(
+    in srgb,
+    var(--accent) calc(var(--state-hover-opacity) * 100%),
+    transparent
+  );
+}
+
+.scroll-jump__seg:active:not(:disabled) {
+  color: var(--accent-hover);
+  background: color-mix(
+    in srgb,
+    var(--accent) calc(var(--state-pressed-opacity) * 100%),
+    transparent
+  );
+}
+
+.scroll-jump__seg:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.scroll-jump__seg:disabled {
+  filter: var(--disabled-filter);
+  cursor: not-allowed;
+}
+
+.scroll-jump__divider {
+  flex: 0 0 auto;
+  width: auto;
+  height: var(--scroll-jump-divider);
+  margin-inline: var(--space-2xs);
+  background: var(--border);
+}
+
+.scroll-jump__icon {
+  display: block;
+  flex-shrink: 0;
 }

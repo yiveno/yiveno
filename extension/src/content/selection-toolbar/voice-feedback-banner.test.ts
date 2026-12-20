@@ -52,9 +52,11 @@ describe('voice-feedback-banner', () => {
     expect(isVoiceFeedbackBannerMounted()).toBe(true)
     const host = document.getElementById(VOICE_FEEDBACK_HOST_ID)
     expect(host).toBeTruthy()
-    expect(host?.style.pointerEvents).toBe('none')
+    // 定位 / pointer-events 仅 CSS :host / .banner（禁 JS 双写）
+    const shadowCss = host?.shadowRoot?.querySelector('style')?.textContent ?? ''
+    expect(shadowCss).toMatch(/:host\s*\{[^}]*pointer-events:\s*none/s)
+    expect(shadowCss).toMatch(/\.banner\s*\{[^}]*pointer-events:\s*auto/s)
     const banner = host?.shadowRoot?.querySelector('.banner') as HTMLElement | null
-    expect(banner?.style.pointerEvents).toBe('auto')
     expect(banner?.textContent).toContain('No strong match')
 
     vi.advanceTimersByTime(VOICE_FEEDBACK_AUTO_DISMISS_MS - 1)

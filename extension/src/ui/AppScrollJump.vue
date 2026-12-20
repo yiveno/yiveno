@@ -223,8 +223,8 @@ function handleJumpBottom(): void {
 <template>
   <div
     v-if="canScroll"
-    class="app-scroll-jump"
-    :class="{ 'app-scroll-jump--visible': visible }"
+    class="scroll-jump app-scroll-jump"
+    :class="{ 'scroll-jump--visible': visible }"
     :style="hostStyle"
     data-testid="app-scroll-jump"
   >
@@ -232,19 +232,19 @@ function handleJumpBottom(): void {
       竖排：上置顶 / 下置底；shell footprint 用 --scroll-jump-* token。
       环 path 来自 design-tokens；progress=0 不挂载（round linecap 零弧端帽）。
     -->
-    <div class="app-scroll-jump__shell" data-testid="app-scroll-jump-shell">
+    <div class="scroll-jump__shell" data-testid="app-scroll-jump-shell">
       <svg
-        class="app-scroll-jump__ring"
+        class="scroll-jump__ring"
         :viewBox="SCROLL_JUMP_RING_VIEWBOX"
         fill="none"
         aria-hidden="true"
         focusable="false"
         data-testid="app-scroll-jump-ring"
       >
-        <path class="app-scroll-jump__ring-track" pathLength="100" :d="SCROLL_JUMP_RING_PATH_D" />
+        <path class="scroll-jump__ring-track" pathLength="100" :d="SCROLL_JUMP_RING_PATH_D" />
         <path
           v-if="ringDashLength > 0"
-          class="app-scroll-jump__ring-progress"
+          class="scroll-jump__ring-progress"
           pathLength="100"
           :d="SCROLL_JUMP_RING_PATH_D"
           :stroke-dasharray="ringDasharray"
@@ -252,10 +252,10 @@ function handleJumpBottom(): void {
           data-testid="app-scroll-jump-ring-progress"
         />
       </svg>
-      <div class="app-scroll-jump__capsule" role="group" :aria-label="t('ui_scroll_jump_group')">
+      <div class="scroll-jump__capsule" role="group" :aria-label="t('ui_scroll_jump_group')">
         <button
           type="button"
-          class="app-scroll-jump__seg app-scroll-jump__seg--top"
+          class="scroll-jump__seg scroll-jump__seg--top"
           :title="topLabel"
           :aria-label="topLabel"
           :disabled="topDisabled"
@@ -264,10 +264,10 @@ function handleJumpBottom(): void {
         >
           <AppIcon name="chevrons_up" size="18px" />
         </button>
-        <span class="app-scroll-jump__divider" aria-hidden="true" />
+        <span class="scroll-jump__divider" aria-hidden="true" />
         <button
           type="button"
-          class="app-scroll-jump__seg app-scroll-jump__seg--bottom"
+          class="scroll-jump__seg scroll-jump__seg--bottom"
           :title="bottomLabel"
           :aria-label="bottomLabel"
           :disabled="bottomDisabled"
@@ -280,148 +280,3 @@ function handleJumpBottom(): void {
     </div>
   </div>
 </template>
-
-<style scoped>
-/*
- * 竖排几何（token：--scroll-jump-* · design-tokens/css/scroll-jump.css）：
- * - fixed 贴视口右下；宽收窄 = 单段 40；高 = 两段 + 分隔
- * - 默认 inset：右 --space-md、底 --space-lg；z-index:4
- */
-.app-scroll-jump {
-  z-index: 4;
-  display: flex;
-  justify-content: flex-end;
-  align-items: flex-end;
-  pointer-events: none;
-  opacity: 0;
-  transform: translateY(var(--space-2xs));
-  transition:
-    opacity var(--motion-duration-fast) var(--motion-easing-standard),
-    transform var(--motion-duration-fast) var(--motion-easing-standard);
-}
-
-.app-scroll-jump--visible {
-  pointer-events: auto;
-  opacity: 1;
-  transform: translateY(0);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-scroll-jump {
-    transition: none;
-  }
-}
-
-.app-scroll-jump__shell {
-  position: relative;
-  display: inline-flex;
-  box-sizing: border-box;
-  width: var(--scroll-jump-shell-width);
-  height: var(--scroll-jump-shell-height);
-  padding: var(--scroll-jump-shell-pad);
-  pointer-events: none;
-}
-
-.app-scroll-jump__ring {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.app-scroll-jump__ring-track,
-.app-scroll-jump__ring-progress {
-  fill: none;
-  stroke-width: var(--scroll-jump-ring-stroke);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.app-scroll-jump__ring-track {
-  stroke: var(--border);
-}
-
-.app-scroll-jump__ring-progress {
-  stroke: var(--accent);
-  transition: none;
-}
-
-.app-scroll-jump__capsule {
-  display: inline-flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  align-items: stretch;
-  width: var(--scroll-jump-capsule-width);
-  height: var(--scroll-jump-capsule-height);
-  overflow: hidden;
-  pointer-events: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-full);
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-popover-sm);
-}
-
-.app-scroll-jump__seg {
-  display: inline-flex;
-  flex: 0 0 auto;
-  justify-content: center;
-  align-items: center;
-  box-sizing: border-box;
-  width: 100%;
-  height: var(--scroll-jump-seg);
-  padding: 0;
-  border: none;
-  color: var(--accent);
-  background: transparent;
-  cursor: pointer;
-  transition:
-    background-color var(--motion-duration-fast) var(--motion-easing-standard),
-    color var(--motion-duration-fast) var(--motion-easing-standard),
-    filter var(--motion-duration-fast) var(--motion-easing-standard);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-scroll-jump__seg {
-    transition: none;
-  }
-}
-
-.app-scroll-jump__seg:hover:not(:disabled) {
-  color: var(--accent-hover);
-  background: color-mix(
-    in srgb,
-    var(--accent) calc(var(--state-hover-opacity) * 100%),
-    transparent
-  );
-}
-
-.app-scroll-jump__seg:active:not(:disabled) {
-  color: var(--accent-hover);
-  background: color-mix(
-    in srgb,
-    var(--accent) calc(var(--state-pressed-opacity) * 100%),
-    transparent
-  );
-}
-
-.app-scroll-jump__seg:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-  z-index: 1;
-}
-
-.app-scroll-jump__seg:disabled {
-  filter: var(--disabled-filter);
-  cursor: not-allowed;
-}
-
-.app-scroll-jump__divider {
-  flex: 0 0 auto;
-  width: auto;
-  height: var(--scroll-jump-divider);
-  margin-inline: var(--space-2xs);
-  background: var(--border);
-}
-</style>

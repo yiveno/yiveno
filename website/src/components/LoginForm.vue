@@ -835,7 +835,7 @@ function scheduleClearLoadingIfStillHere(): void {
               d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58Z"
             />
           </svg>
-          <span class="visually-hidden" aria-live="polite">
+          <span class="ui-visually-hidden visually-hidden" aria-live="polite">
             {{ loadingProvider === 'google' ? t('login.oauth.redirecting') : '' }}
           </span>
         </button>
@@ -861,7 +861,7 @@ function scheduleClearLoadingIfStillHere(): void {
             <path fill="#00A4EF" d="M0 9.5h8.5V18H0z" />
             <path fill="#FFB900" d="M9.5 9.5H18V18H9.5z" />
           </svg>
-          <span class="visually-hidden" aria-live="polite">
+          <span class="ui-visually-hidden visually-hidden" aria-live="polite">
             {{ loadingProvider === 'microsoft' ? t('login.oauth.redirecting') : '' }}
           </span>
         </button>
@@ -929,18 +929,6 @@ function scheduleClearLoadingIfStillHere(): void {
     opacity: 1;
     transform: translateY(0);
   }
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
 }
 
 .login-form .page__title {

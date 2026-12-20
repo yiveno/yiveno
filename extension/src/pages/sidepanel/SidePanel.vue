@@ -2521,7 +2521,11 @@ onUnmounted(() => {
             <p v-if="vaultState === 'ready' && !firstSaveGuidanceMode" class="recall-greeting">
               {{ idleGreeting }}
             </p>
-            <p v-else-if="vaultState === 'unknown'" class="recall-visually-hidden" role="status">
+            <p
+              v-else-if="vaultState === 'unknown'"
+              class="ui-visually-hidden recall-visually-hidden"
+              role="status"
+            >
               {{ t('popup_vault_unknown_title') }}
             </p>
           </div>
@@ -2572,7 +2576,7 @@ onUnmounted(() => {
                         v-if="segment.kind === 'open_bookmark_sync_settings'"
                         :key="`bookmark-${segmentIndex}`"
                         type="button"
-                        class="recall-empty-inline-link"
+                        class="recall-empty-inline-link ui-focus-ring--radius-2px"
                         :title="t('popup_empty_import_bookmarks_aria')"
                         :aria-label="t('popup_empty_import_bookmarks_aria')"
                         @click="handleOpenBookmarkIngestSettings"
@@ -2583,7 +2587,7 @@ onUnmounted(() => {
                         v-else-if="segment.kind === 'open_ai_settings'"
                         :key="`ai-${segmentIndex}`"
                         type="button"
-                        class="recall-empty-inline-link"
+                        class="recall-empty-inline-link ui-focus-ring--radius-2px"
                         :title="segment.text"
                         :aria-label="segment.text"
                         @click="handleOpenAiSettings"
@@ -2594,7 +2598,7 @@ onUnmounted(() => {
                         v-else-if="segment.kind === 'open_account_settings'"
                         :key="`account-${segmentIndex}`"
                         type="button"
-                        class="recall-empty-inline-link"
+                        class="recall-empty-inline-link ui-focus-ring--radius-2px"
                         :title="segment.text"
                         :aria-label="segment.text"
                         @click="handleOpenAccountSettings"
@@ -2605,7 +2609,7 @@ onUnmounted(() => {
                         v-else-if="segment.kind === 'open_help_settings'"
                         :key="`help-${segmentIndex}`"
                         type="button"
-                        class="recall-empty-inline-link"
+                        class="recall-empty-inline-link ui-focus-ring--radius-2px"
                         :title="segment.text"
                         :aria-label="segment.text"
                         @click="handleOpenHelpSettings"
@@ -3144,18 +3148,6 @@ onUnmounted(() => {
   background: var(--surface-card);
 }
 
-.recall-visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
 /* 断网薄适配条（ADR-021）：本机提示加强；非故障红、非整壳换肤、非离线产品；中性底不跟 Accent */
 .recall-website-connect--offline {
   align-items: flex-start;
@@ -3466,12 +3458,6 @@ onUnmounted(() => {
 .recall-empty-inline-link:focus-visible {
   outline: none;
   opacity: 0.85;
-}
-
-.recall-empty-inline-link:focus-visible {
-  border-radius: 2px;
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 
 /*

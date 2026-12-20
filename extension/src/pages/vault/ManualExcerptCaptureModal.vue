@@ -164,7 +164,7 @@ function onComposerKeydown(event: KeyboardEvent): void {
     @close="handleClose"
   >
     <div class="manual-excerpt-form">
-      <label class="manual-excerpt-label" :for="bodyTextareaId">{{
+      <label class="manual-excerpt-label ui-muted-meta" :for="bodyTextareaId">{{
         t('manual_excerpt_body_label')
       }}</label>
       <AppTextarea
@@ -178,7 +178,7 @@ function onComposerKeydown(event: KeyboardEvent): void {
         @keydown="onComposerKeydown"
       />
 
-      <label class="manual-excerpt-label" :for="sourceInputId">{{
+      <label class="manual-excerpt-label ui-muted-meta" :for="sourceInputId">{{
         t('manual_excerpt_source_label')
       }}</label>
       <AppInput
@@ -192,7 +192,7 @@ function onComposerKeydown(event: KeyboardEvent): void {
         @keydown="onComposerKeydown"
       />
 
-      <label class="manual-excerpt-label" :for="noteTextareaId">{{
+      <label class="manual-excerpt-label ui-muted-meta" :for="noteTextareaId">{{
         t('manual_excerpt_note_label')
       }}</label>
       <AppTextarea
@@ -249,13 +249,6 @@ function onComposerKeydown(event: KeyboardEvent): void {
 .manual-excerpt-form {
   display: grid;
   gap: var(--space-xs);
-}
-
-.manual-excerpt-label {
-  margin: 0;
-  font-size: var(--text-meta);
-  line-height: var(--leading-relaxed);
-  color: var(--on-surface-muted);
 }
 
 .manual-excerpt-source-input {

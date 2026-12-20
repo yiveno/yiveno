@@ -86,7 +86,7 @@ function onActionClick(): void {
     <AppIcon name="image" size="14px" />
     <a
       v-if="inlineActionHref && !canRetry && !canManualSave"
-      class="ex-md-img-ph__status-link"
+      class="ex-md-img-ph__status-link ui-focus-ring--radius-2px"
       :href="inlineActionHref"
       target="_blank"
       rel="noopener noreferrer"
@@ -100,7 +100,7 @@ function onActionClick(): void {
     <button
       v-if="canManualSave"
       type="button"
-      class="ex-md-img-ph__btn"
+      class="ex-md-img-ph__btn ui-focus-ring--radius-2px"
       :disabled="actionPending"
       :title="manualSaveLabel"
       :aria-label="manualSaveLabel"
@@ -112,7 +112,7 @@ function onActionClick(): void {
     <button
       v-else-if="canRetry"
       type="button"
-      class="ex-md-img-ph__btn"
+      class="ex-md-img-ph__btn ui-focus-ring--radius-2px"
       :disabled="actionPending"
       :title="retryLabel"
       :aria-label="retryLabel"
@@ -141,7 +141,7 @@ function onActionClick(): void {
       <button
         v-if="canManualSave"
         type="button"
-        class="ex-md-img-ph__btn"
+        class="ex-md-img-ph__btn ui-focus-ring--radius-2px"
         :disabled="actionPending"
         :title="manualSaveLabel"
         :aria-label="manualSaveLabel"
@@ -153,7 +153,7 @@ function onActionClick(): void {
       <button
         v-else-if="canRetry"
         type="button"
-        class="ex-md-img-ph__btn"
+        class="ex-md-img-ph__btn ui-focus-ring--radius-2px"
         :disabled="actionPending"
         :title="retryLabel"
         :aria-label="retryLabel"
@@ -163,7 +163,7 @@ function onActionClick(): void {
       </button>
       <a
         v-if="node.imageHref"
-        class="ex-md-img-ph__action"
+        class="ex-md-img-ph__action ui-focus-ring--radius-2px"
         :href="node.imageHref"
         target="_blank"
         rel="noopener noreferrer"
@@ -172,7 +172,7 @@ function onActionClick(): void {
       </a>
       <a
         v-if="node.sourceHref"
-        class="ex-md-img-ph__action"
+        class="ex-md-img-ph__action ui-focus-ring--radius-2px"
         :href="node.sourceHref"
         target="_blank"
         rel="noopener noreferrer"

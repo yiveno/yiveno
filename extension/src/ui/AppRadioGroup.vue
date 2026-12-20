@@ -131,7 +131,7 @@ async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
     >
       <input
         :ref="el => setInputRef(el, index)"
-        class="app-radio__input"
+        class="app-radio__input ui-visually-hidden"
         type="radio"
         :name="groupName"
         :value="option.value"
@@ -186,20 +186,6 @@ async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
   /* 保留选中色相；蒙版滤镜（批 V5.1 · 取代 muted + 裸 opacity） */
   filter: var(--disabled-filter);
   cursor: not-allowed;
-}
-
-.app-radio__input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  white-space: nowrap;
-  overflow: hidden;
-
-  /* sr-only：clip 已弃用 */
-  clip-path: inset(50%);
 }
 
 .app-radio__dot {

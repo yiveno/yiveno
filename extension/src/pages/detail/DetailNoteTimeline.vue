@@ -1002,7 +1002,9 @@ function foldAriaLabel(): string {
     <div ref="scrollRef" class="detail-note-scroll">
       <div v-if="loading" class="detail-note-loading" aria-hidden="true">
         <div class="detail-note-item detail-note-item--skeleton">
-          <div class="detail-note-time detail-value-slot detail-value-slot--note-time" />
+          <div
+            class="detail-note-time detail-value-slot detail-value-slot--note-time ui-focus-ring--radius-sm"
+          />
           <div class="detail-note-rail" aria-hidden="true">
             <span class="detail-note-dot detail-note-dot--skeleton" />
           </div>
@@ -1011,7 +1013,9 @@ function foldAriaLabel(): string {
           </div>
         </div>
         <div class="detail-note-item detail-note-item--skeleton">
-          <div class="detail-note-time detail-value-slot detail-value-slot--note-time" />
+          <div
+            class="detail-note-time detail-value-slot detail-value-slot--note-time ui-focus-ring--radius-sm"
+          />
           <div class="detail-note-rail" aria-hidden="true">
             <span class="detail-note-dot detail-note-dot--skeleton" />
           </div>
@@ -1020,7 +1024,9 @@ function foldAriaLabel(): string {
           </div>
         </div>
         <div class="detail-note-item detail-note-item--skeleton">
-          <div class="detail-note-time detail-value-slot detail-value-slot--note-time" />
+          <div
+            class="detail-note-time detail-value-slot detail-value-slot--note-time ui-focus-ring--radius-sm"
+          />
           <div class="detail-note-rail" aria-hidden="true">
             <span class="detail-note-dot detail-note-dot--skeleton" />
           </div>
@@ -1091,7 +1097,7 @@ function foldAriaLabel(): string {
               }"
             >
               <div
-                class="detail-note-time"
+                class="detail-note-time ui-focus-ring--radius-sm"
                 tabindex="0"
                 :title="timeColumnA11y(entry)"
                 :aria-label="timeColumnA11y(entry)"
@@ -1391,12 +1397,6 @@ function foldAriaLabel(): string {
   color: var(--on-surface-muted);
   cursor: default;
   transition: opacity var(--detail-note-dur) var(--detail-note-ease);
-}
-
-.detail-note-time:focus-visible {
-  border-radius: var(--radius-sm);
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 
 .detail-note-time__created {

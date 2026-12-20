@@ -204,7 +204,9 @@ function onComposerKeydown(event: KeyboardEvent): void {
         {{ contextLine }}
       </p>
 
-      <label class="detail-note-form-label" :for="textareaId">{{ t('detail_note_label') }}</label>
+      <label class="detail-note-form-label ui-muted-meta" :for="textareaId">{{
+        t('detail_note_label')
+      }}</label>
       <AppTextarea
         :id="textareaId"
         v-model="draft"
@@ -271,13 +273,6 @@ function onComposerKeydown(event: KeyboardEvent): void {
   color: var(--on-surface-muted);
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.detail-note-form-label {
-  margin: 0;
-  font-size: var(--text-meta);
-  line-height: var(--leading-relaxed);
-  color: var(--on-surface-muted);
 }
 
 .detail-note-form-textarea {

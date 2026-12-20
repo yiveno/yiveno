@@ -131,7 +131,7 @@ onUnmounted(() => {
         height="28"
         decoding="async"
       />
-      <span class="auth-nav__name">{{ user.name }}</span>
+      <span class="auth-nav__name ui-ellipsis">{{ user.name }}</span>
     </a>
   </div>
 </template>
@@ -185,13 +185,6 @@ onUnmounted(() => {
   background: color-mix(in srgb, var(--border) 70%, transparent);
   opacity: 0.85;
   animation: auth-nav-skel 1.2s ease-in-out infinite;
-}
-
-.auth-nav__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
 }
 
 .nav-link {

@@ -463,7 +463,7 @@ defineExpose({
 
   <a
     v-else-if="layout === 'inline' && canShowImg && displaySrc"
-    class="ex-md-remote-img-inline-link"
+    class="ex-md-remote-img-inline-link ui-focus-ring--radius-2px"
     :href="node.imageHref || displaySrc"
     target="_blank"
     rel="noopener noreferrer"
@@ -491,7 +491,7 @@ defineExpose({
 
   <figure v-else-if="canShowImg && displaySrc" class="ex-md-remote-img">
     <a
-      class="ex-md-remote-img__media-link"
+      class="ex-md-remote-img__media-link ui-focus-ring--radius-sm"
       :href="node.imageHref || displaySrc"
       target="_blank"
       rel="noopener noreferrer"
@@ -528,7 +528,7 @@ defineExpose({
       </p>
       <div v-if="sourceHostname && node.sourceHref" class="ex-md-remote-img__actions">
         <a
-          class="ex-md-remote-img__action"
+          class="ex-md-remote-img__action ui-focus-ring--radius-2px"
           :href="node.sourceHref"
           target="_blank"
           rel="noopener noreferrer"

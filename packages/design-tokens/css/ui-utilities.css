@@ -1,0 +1,77 @@
+/**
+ * 跨面 UI 工具类（扩展 + 官网 + Shadow 注入可 raw 拼接）。
+ * 几何零变化：只搬家既有散写声明，禁止在此改值。
+ */
+
+/* 读屏可见、视觉隐藏（clip-path；禁 clip:rect） */
+.ui-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* 单行省略（min-width:0 供 flex 子项收缩） */
+.ui-ellipsis {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/*
+ * 焦点环两档（outline 2px + offset 2px）：
+ * - 默认无圆角
+ * - --radius-sm 档另加 border-radius: var(--radius-sm)
+ * border-radius: 2px 字面量档与 radius-sm（8px）不一致 → 不在此合并
+ */
+.ui-focus-ring:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.ui-focus-ring--radius-sm:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* 字面 border-radius: 2px 档（与 --radius-sm=8px 不一致，禁止并入 radius-sm） */
+.ui-focus-ring--radius-2px:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/*
+ * Toast 四态着色真源：设 --ui-toast-tone；
+ * 前景（扩展 icon）/ 背景（官网 mark）各挂子类。
+ */
+.ui-toast--info {
+  --ui-toast-tone: var(--yiveno-semantic-info);
+}
+
+.ui-toast--success {
+  --ui-toast-tone: var(--yiveno-semantic-success);
+}
+
+.ui-toast--warning {
+  --ui-toast-tone: var(--yiveno-semantic-warning);
+}
+
+.ui-toast--error {
+  --ui-toast-tone: var(--yiveno-semantic-error);
+}
+
+.ui-toast__tone-fg {
+  color: var(--ui-toast-tone);
+}
+
+.ui-toast__tone-bg {
+  background: var(--ui-toast-tone);
+}

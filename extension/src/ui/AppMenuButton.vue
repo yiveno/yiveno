@@ -244,7 +244,7 @@ onBeforeUnmount(() => {
       @keydown="handleTriggerKeyDown"
     >
       <AppIcon v-if="icon" :name="icon" :size="iconOnly ? '22px' : '18px'" aria-hidden="true" />
-      <span v-if="!iconOnly" class="app-menu-button__label">{{ label }}</span>
+      <span v-if="!iconOnly" class="app-menu-button__label ui-ellipsis">{{ label }}</span>
       <AppIcon
         v-if="!iconOnly"
         class="app-menu-button__chevron"
@@ -390,13 +390,6 @@ onBeforeUnmount(() => {
 .app-menu-button__trigger:disabled {
   filter: var(--disabled-filter);
   cursor: not-allowed;
-}
-
-.app-menu-button__label {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .app-menu-button__chevron {

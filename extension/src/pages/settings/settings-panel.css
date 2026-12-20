@@ -156,12 +156,6 @@ button.settings-privacy-banner__link {
   text-underline-offset: 0.12em;
 }
 
-.settings-privacy-banner__link:focus-visible {
-  border-radius: 2px;
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
 /**
  * 设置页卡片纵向堆叠。
  * 含描边分组时用同源组间距 token（> 组内行距；容纳嵌边 label）。
@@ -422,32 +416,7 @@ button.settings-privacy-banner__link {
   border-top: 1px solid var(--border);
 }
 
-.settings-file-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  white-space: nowrap;
-  overflow: hidden;
-
-  /* sr-only：clip 已弃用，改用 clip-path */
-  clip-path: inset(50%);
-}
-
 /** 加载态 aria 文案：视觉隐藏，保留读屏 */
-.settings-visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
 
 /** 异步数值位同几何占位（无 shimmer；到达只填充；条几何对齐剩余量指示器 8px×5.5rem） */
 .settings-value-slot__bar {
@@ -821,12 +790,6 @@ button.settings-privacy-banner__link {
   }
 }
 
-.settings-details__summary:focus-visible {
-  border-radius: var(--radius-sm);
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
 .settings-details__lead {
   margin: var(--space-xs) 0 var(--space-2xs);
   font-size: var(--text-caption);
@@ -1018,13 +981,6 @@ button.settings-privacy-banner__link {
   align-items: baseline;
   gap: var(--space-2xs);
   min-width: 0;
-}
-
-.settings-device-row__name-text {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .settings-device-row__meta {

@@ -411,7 +411,7 @@ const signOutButtonsDisabled = computed(
     >
       {{ t('settings_privacy_sync_consent_before')
       }}<a
-        class="settings-privacy-sync-consent__link"
+        class="settings-privacy-sync-consent__link ui-focus-ring--radius-2px"
         :href="privacyPolicyUrl"
         :title="t('settings_privacy_open_policy')"
         target="_blank"
@@ -438,12 +438,6 @@ const signOutButtonsDisabled = computed(
 .settings-privacy-sync-consent__link:focus-visible {
   text-decoration: underline;
   text-underline-offset: 0.12em;
-}
-
-.settings-privacy-sync-consent__link:focus-visible {
-  border-radius: 2px;
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 
 .settings-privacy-sync-consent__link:hover {

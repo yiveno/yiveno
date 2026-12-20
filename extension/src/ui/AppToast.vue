@@ -55,8 +55,8 @@ function handleFocusOut(event: FocusEvent): void {
 
 <template>
   <div
-    class="app-toast"
-    :class="`app-toast--${props.tone}`"
+    class="app-toast ui-toast"
+    :class="[`app-toast--${props.tone}`, `ui-toast--${props.tone}`]"
     :role="props.tone === 'error' ? 'alert' : 'status'"
     :aria-live="props.tone === 'error' ? undefined : 'polite'"
     @pointerenter="handlePause"
@@ -64,7 +64,7 @@ function handleFocusOut(event: FocusEvent): void {
     @focusin="handlePause"
     @focusout="handleFocusOut"
   >
-    <AppIcon class="app-toast__icon" :name="iconByTone[props.tone]" size="18px" />
+    <AppIcon class="app-toast__icon ui-toast__tone-fg" :name="iconByTone[props.tone]" size="18px" />
     <p class="app-toast__message">{{ props.message }}</p>
     <button
       v-if="props.action"
@@ -110,21 +110,7 @@ function handleFocusOut(event: FocusEvent): void {
   flex-shrink: 0;
 }
 
-.app-toast--info .app-toast__icon {
-  color: var(--yiveno-semantic-info);
-}
-
-.app-toast--success .app-toast__icon {
-  color: var(--yiveno-semantic-success);
-}
-
-.app-toast--warning .app-toast__icon {
-  color: var(--yiveno-semantic-warning);
-}
-
-.app-toast--error .app-toast__icon {
-  color: var(--yiveno-semantic-error);
-}
+/* 四态着色 → design-tokens .ui-toast--* + .ui-toast__tone-fg */
 
 .app-toast__message {
   flex: 0 1 auto;

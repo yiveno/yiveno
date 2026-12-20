@@ -816,7 +816,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                   v-if="segment.kind === 'open_bookmark_sync_settings'"
                   :key="`bookmark-${segmentIndex}`"
                   type="button"
-                  class="assistant-turn-inline-link"
+                  class="assistant-turn-inline-link ui-focus-ring--radius-2px"
                   :title="t('popup_empty_import_bookmarks_aria')"
                   :aria-label="t('popup_empty_import_bookmarks_aria')"
                   @click="emit('openBookmarkIngestSettings')"
@@ -827,7 +827,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                   v-else-if="segment.kind === 'open_behavior_import_settings'"
                   :key="`behavior-${segmentIndex}`"
                   type="button"
-                  class="assistant-turn-inline-link"
+                  class="assistant-turn-inline-link ui-focus-ring--radius-2px"
                   :title="segment.text"
                   :aria-label="segment.text"
                   @click="emit('openBehaviorImportSettings')"
@@ -838,7 +838,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                   v-else-if="segment.kind === 'open_ai_settings'"
                   :key="`ai-${segmentIndex}`"
                   type="button"
-                  class="assistant-turn-inline-link"
+                  class="assistant-turn-inline-link ui-focus-ring--radius-2px"
                   :title="segment.text"
                   :aria-label="segment.text"
                   @click="emit('openAiSettings')"
@@ -849,7 +849,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                   v-else-if="segment.kind === 'open_account_settings'"
                   :key="`account-${segmentIndex}`"
                   type="button"
-                  class="assistant-turn-inline-link"
+                  class="assistant-turn-inline-link ui-focus-ring--radius-2px"
                   :title="segment.text"
                   :aria-label="segment.text"
                   @click="emit('openAccountSettings')"
@@ -860,7 +860,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                   v-else-if="segment.kind === 'open_vault'"
                   :key="`vault-${segmentIndex}`"
                   type="button"
-                  class="assistant-turn-inline-link"
+                  class="assistant-turn-inline-link ui-focus-ring--radius-2px"
                   :title="segment.text"
                   :aria-label="segment.text"
                   @click="emit('openVault')"
@@ -871,7 +871,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                   v-else-if="segment.kind === 'start_new_find'"
                   :key="`newfind-${segmentIndex}`"
                   type="button"
-                  class="assistant-turn-inline-link"
+                  class="assistant-turn-inline-link ui-focus-ring--radius-2px"
                   :title="segment.text"
                   :aria-label="segment.text"
                   @click="emit('startNewFind')"
@@ -882,7 +882,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                   v-else-if="segment.kind === 'clear_type_retry'"
                   :key="`cleartype-${segmentIndex}`"
                   type="button"
-                  class="assistant-turn-inline-link"
+                  class="assistant-turn-inline-link ui-focus-ring--radius-2px"
                   :title="segment.text"
                   :aria-label="segment.text"
                   @click="emit('clearTypeRetry')"
@@ -1139,7 +1139,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                     v-if="segment.kind === 'open_bookmark_sync_settings'"
                     :key="`after-bookmark-${segmentIndex}`"
                     type="button"
-                    class="assistant-turn-inline-link"
+                    class="assistant-turn-inline-link ui-focus-ring--radius-2px"
                     :title="t('popup_empty_import_bookmarks_aria')"
                     :aria-label="t('popup_empty_import_bookmarks_aria')"
                     @click="emit('openBookmarkIngestSettings')"
@@ -1150,7 +1150,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                     v-else-if="segment.kind === 'open_behavior_import_settings'"
                     :key="`after-behavior-${segmentIndex}`"
                     type="button"
-                    class="assistant-turn-inline-link"
+                    class="assistant-turn-inline-link ui-focus-ring--radius-2px"
                     :title="segment.text"
                     :aria-label="segment.text"
                     @click="emit('openBehaviorImportSettings')"
@@ -1161,7 +1161,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                     v-else-if="segment.kind === 'open_ai_settings'"
                     :key="`after-ai-${segmentIndex}`"
                     type="button"
-                    class="assistant-turn-inline-link"
+                    class="assistant-turn-inline-link ui-focus-ring--radius-2px"
                     :title="segment.text"
                     :aria-label="segment.text"
                     @click="emit('openAiSettings')"
@@ -1172,7 +1172,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                     v-else-if="segment.kind === 'open_account_settings'"
                     :key="`after-account-${segmentIndex}`"
                     type="button"
-                    class="assistant-turn-inline-link"
+                    class="assistant-turn-inline-link ui-focus-ring--radius-2px"
                     :title="segment.text"
                     :aria-label="segment.text"
                     @click="emit('openAccountSettings')"
@@ -1183,7 +1183,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                     v-else-if="segment.kind === 'open_vault'"
                     :key="`after-vault-${segmentIndex}`"
                     type="button"
-                    class="assistant-turn-inline-link"
+                    class="assistant-turn-inline-link ui-focus-ring--radius-2px"
                     :title="segment.text"
                     :aria-label="segment.text"
                     @click="emit('openVault')"
@@ -1194,7 +1194,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                     v-else-if="segment.kind === 'start_new_find'"
                     :key="`after-newfind-${segmentIndex}`"
                     type="button"
-                    class="assistant-turn-inline-link"
+                    class="assistant-turn-inline-link ui-focus-ring--radius-2px"
                     :title="segment.text"
                     :aria-label="segment.text"
                     @click="emit('startNewFind')"
@@ -1205,7 +1205,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                     v-else-if="segment.kind === 'clear_type_retry'"
                     :key="`after-cleartype-${segmentIndex}`"
                     type="button"
-                    class="assistant-turn-inline-link"
+                    class="assistant-turn-inline-link ui-focus-ring--radius-2px"
                     :title="segment.text"
                     :aria-label="segment.text"
                     @click="emit('clearTypeRetry')"
@@ -2032,12 +2032,6 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   outline: none;
   color: var(--accent);
   opacity: 0.85;
-}
-
-.assistant-turn-inline-link:focus-visible {
-  border-radius: 2px;
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 
 .assistant-turn-neighborhood {
