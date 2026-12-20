@@ -5,7 +5,6 @@ import {
   isRecallShellNearBottom,
   isRecallShellNearTop,
   readRecallShellScrollState,
-  resolveRecallShellScrollJumpDirection,
   scheduleRecallShellScrollChildToStart,
   scheduleRecallShellScrollToBottom,
   scrollRecallShellChildToStart,
@@ -109,37 +108,6 @@ describe('recall-shell-scroll', () => {
       () => true
     )
     expect(element.scrollTop).toBe(800)
-  })
-
-  it('resolveRecallShellScrollJumpDirection 未贴底优先 down、贴底 up', () => {
-    expect(
-      resolveRecallShellScrollJumpDirection({
-        nearTop: true,
-        nearBottom: false,
-        canScroll: true
-      })
-    ).toBe('down')
-    expect(
-      resolveRecallShellScrollJumpDirection({
-        nearTop: false,
-        nearBottom: false,
-        canScroll: true
-      })
-    ).toBe('down')
-    expect(
-      resolveRecallShellScrollJumpDirection({
-        nearTop: false,
-        nearBottom: true,
-        canScroll: true
-      })
-    ).toBe('up')
-    expect(
-      resolveRecallShellScrollJumpDirection({
-        nearTop: true,
-        nearBottom: true,
-        canScroll: false
-      })
-    ).toBeNull()
   })
 
   it('scrollRecallShellToTop / ToBottom 直接写 scrollTop', () => {

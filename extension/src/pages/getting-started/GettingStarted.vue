@@ -10,6 +10,7 @@ import { readExcerptCaptureCount } from '@/infrastructure/storage/first-recall-o
 import { writeBookmarkImportSkipped } from '@/infrastructure/storage/bookmark-import-decision-storage'
 import { markInstallOnboardingDone } from '@/infrastructure/storage/install-onboarding-storage'
 import AppButton from '@/ui/AppButton.vue'
+import AppScrollJump from '@/ui/AppScrollJump.vue'
 import AppSectionTabs from '@/ui/AppSectionTabs.vue'
 import type { AppSectionTabItem } from '@/ui/AppSectionTabs.vue'
 import GettingStartedBookmarksPanel from '@/pages/getting-started/GettingStartedBookmarksPanel.vue'
@@ -143,6 +144,7 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <AppScrollJump target="document" position="fixed" />
   <main class="getting-started">
     <header class="getting-started__header">
       <p class="getting-started__eyebrow">{{ t('getting_started_eyebrow') }}</p>

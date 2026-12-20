@@ -1,0 +1,125 @@
+/**
+ * AppScrollJump 组件：不可滚不挂；显隐 class；点击滚顶/滚底。
+ */
+import { createApp, h, nextTick, ref, type App } from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import AppScrollJump from '@/ui/AppScrollJump.vue'
+
+vi.mock('@/infrastructure/i18n/t', () => ({
+  t: (key: string) => key
+}))
+
+describe('AppScrollJump.vue', () => {
+  const mounts: App[] = []
+
+  afterEach(() => {
+    for (const app of mounts.splice(0)) {
+      app.unmount()
+    }
+    document.body.replaceChildren()
+    vi.restoreAllMocks()
+  })
+
+  function mountJump(target: HTMLElement | 'document' | null): {
+    root: HTMLElement
+    targetEl: HTMLElement | null
+  } {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const targetRef = ref<HTMLElement | 'document' | null>(target)
+    const app = createApp({
+      setup() {
+        return () =>
+          h(AppScrollJump, {
+            target: targetRef.value,
+            position: 'absolute'
+          })
+      }
+    })
+    app.mount(root)
+    mounts.push(app)
+    return { root, targetEl: target === 'document' ? null : target }
+  }
+
+  function makeScrollEl(opts: {
+    scrollTop: number
+    clientHeight: number
+    scrollHeight: number
+  }): HTMLElement {
+    const el = document.createElement('div')
+    Object.defineProperty(el, 'scrollTop', {
+      value: opts.scrollTop,
+      writable: true,
+      configurable: true
+    })
+    Object.defineProperty(el, 'clientHeight', {
+      value: opts.clientHeight,
+      configurable: true
+    })
+    Object.defineProperty(el, 'scrollHeight', {
+      value: opts.scrollHeight,
+      configurable: true
+    })
+    el.scrollTo = vi.fn((options?: ScrollToOptions | number) => {
+      if (typeof options === 'object' && options.top != null) {
+        Object.defineProperty(el, 'scrollTop', {
+          value: options.top,
+          writable: true,
+          configurable: true
+        })
+      }
+    }) as HTMLElement['scrollTo']
+    return el
+  }
+
+  it('不可滚时不挂载胶囊', async () => {
+    const el = makeScrollEl({ scrollTop: 0, clientHeight: 400, scrollHeight: 400 })
+    const { root } = mountJump(el)
+    await nextTick()
+    expect(root.querySelector('[data-testid="app-scroll-jump"]')).toBeNull()
+  })
+
+  it('可滚且距底超一屏：挂载并 visible；顶部段 disabled', async () => {
+    const el = makeScrollEl({ scrollTop: 0, clientHeight: 200, scrollHeight: 1000 })
+    const { root } = mountJump(el)
+    await nextTick()
+    const host = root.querySelector('[data-testid="app-scroll-jump"]')
+    expect(host).toBeTruthy()
+    expect(host?.classList.contains('app-scroll-jump--visible')).toBe(true)
+    const top = root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-top"]')
+    const bottom = root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-bottom"]')
+    expect(top?.disabled).toBe(true)
+    expect(bottom?.disabled).toBe(false)
+  })
+
+  it('贴底时置底段 disabled', async () => {
+    const el = makeScrollEl({ scrollTop: 800, clientHeight: 200, scrollHeight: 1000 })
+    const { root } = mountJump(el)
+    await nextTick()
+    const top = root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-top"]')
+    const bottom = root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-bottom"]')
+    expect(top?.disabled).toBe(false)
+    expect(bottom?.disabled).toBe(true)
+  })
+
+  it('点击置底调用 scrollTo', async () => {
+    const el = makeScrollEl({ scrollTop: 0, clientHeight: 200, scrollHeight: 1000 })
+    const { root } = mountJump(el)
+    await nextTick()
+    root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-bottom"]')?.click()
+    expect(el.scrollTo).toHaveBeenCalledWith(
+      expect.objectContaining({ top: 1000, behavior: expect.any(String) })
+    )
+  })
+
+  it('点击置顶调用 scrollTo(0)', async () => {
+    const el = makeScrollEl({ scrollTop: 400, clientHeight: 200, scrollHeight: 1000 })
+    const { root } = mountJump(el)
+    await nextTick()
+    root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-top"]')?.click()
+    expect(el.scrollTo).toHaveBeenCalledWith(
+      expect.objectContaining({ top: 0, behavior: expect.any(String) })
+    )
+  })
+})

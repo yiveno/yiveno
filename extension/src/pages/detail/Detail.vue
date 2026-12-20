@@ -27,6 +27,7 @@ import {
 import { isOpenableExternalSourceUrl } from '@/infrastructure/browser/active-tab-reader'
 import { openExtensionVaultPage } from '@/infrastructure/browser/extension-pages'
 import AppPageHeader from '@/ui/AppPageHeader.vue'
+import AppScrollJump from '@/ui/AppScrollJump.vue'
 import AppToastHost from '@/ui/AppToastHost.vue'
 import { useAppToast } from '@/ui/use-app-toast'
 import AppIcon from '@/ui/icons/AppIcon.vue'
@@ -372,6 +373,7 @@ onMounted(() => {
 
 <template>
   <AppToastHost />
+  <AppScrollJump target="document" position="fixed" />
   <main class="detail-shell">
     <!-- 顶栏与金库/设置同宽外层；阅读栏另居中，切页 Logo/右上图标零横跳 -->
     <header class="detail-chrome-header">

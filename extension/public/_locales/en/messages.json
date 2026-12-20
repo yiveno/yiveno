@@ -697,10 +697,10 @@
     "message": "Dismiss"
   },
   "sidepanel_scroll_to_top": {
-    "message": "Scroll to top"
+    "message": "Jump to top"
   },
   "sidepanel_scroll_to_bottom": {
-    "message": "Scroll to bottom"
+    "message": "Jump to bottom"
   },
   "sidepanel_clue_too_long": {
     "message": "That clue is too long — keep it under $1 characters.",
@@ -5161,5 +5161,14 @@
   },
   "detail_note_empty_body": {
     "message": "Write something first"
+  },
+  "ui_scroll_jump_group": {
+    "message": "Scroll jump"
+  },
+  "ui_scroll_to_top": {
+    "message": "Jump to top"
+  },
+  "ui_scroll_to_bottom": {
+    "message": "Jump to bottom"
   }
 }

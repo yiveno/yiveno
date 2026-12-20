@@ -21,6 +21,8 @@ export const APP_ICON_NAMES = [
   'close',
   'chevron_right',
   'chevron_up',
+  'chevrons_down',
+  'chevrons_up',
   'circle_alert',
   'clipboard_paste',
   'cloud',
@@ -97,6 +99,8 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   close: 'X',
   chevron_right: 'ChevronRight',
   chevron_up: 'ChevronUp',
+  chevrons_down: 'ChevronsDown',
+  chevrons_up: 'ChevronsUp',
   circle_alert: 'CircleAlert',
   clipboard_paste: 'ClipboardPaste',
   cloud: 'Cloud',
@@ -240,6 +244,14 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
   ] as const,
   chevron_right: [['path', { d: 'm9 18 6-6-6-6' }]] as const,
   chevron_up: [['path', { d: 'm18 15-6-6-6 6' }]] as const,
+  chevrons_down: [
+    ['path', { d: 'm7 6 5 5 5-5' }],
+    ['path', { d: 'm7 13 5 5 5-5' }]
+  ] as const,
+  chevrons_up: [
+    ['path', { d: 'm17 11-5-5-5 5' }],
+    ['path', { d: 'm17 18-5-5-5 5' }]
+  ] as const,
   circle_alert: [
     ['circle', { cx: '12', cy: '12', r: '10' }],
     ['line', { x1: '12', x2: '12', y1: '8', y2: '12' }],

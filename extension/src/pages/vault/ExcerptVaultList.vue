@@ -10,6 +10,7 @@ import {
 import { resolveBookmarkVaultVisibleSlice } from '@/core/memory/bookmark-vault-virtual-list'
 import { t } from '@/infrastructure/i18n/t'
 import AppIconButton from '@/ui/AppIconButton.vue'
+import AppScrollJump from '@/ui/AppScrollJump.vue'
 import AppSkeleton from '@/ui/AppSkeleton.vue'
 import AppVaultItemCard from '@/ui/AppVaultItemCard.vue'
 import AppVaultItemFavicon from '@/ui/AppVaultItemFavicon.vue'
@@ -427,173 +428,187 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
 </script>
 
 <template>
-  <div
-    ref="scrollContainerRef"
-    class="excerpt-vault-scroll"
-    :class="{ 'excerpt-vault-scroll--hover-focus': hoverVisible }"
-    role="list"
-    :aria-label="listAriaLabel || t('vault_tab_excerpts')"
-    @scroll="handleScroll"
-  >
-    <div class="excerpt-vault-spacer" :style="{ height: `${rowMetrics.totalHeight}px` }">
-      <div
-        class="excerpt-vault-window"
-        :style="{ transform: `translateY(${visibleSlice.paddingTop}px)` }"
-      >
+  <div class="excerpt-vault-scroll-host">
+    <div
+      ref="scrollContainerRef"
+      class="excerpt-vault-scroll"
+      :class="{ 'excerpt-vault-scroll--hover-focus': hoverVisible }"
+      role="list"
+      :aria-label="listAriaLabel || t('vault_tab_excerpts')"
+      @scroll="handleScroll"
+    >
+      <div class="excerpt-vault-spacer" :style="{ height: `${rowMetrics.totalHeight}px` }">
         <div
-          v-for="row in renderedRows"
-          :key="row.id"
-          v-memo="excerptRowMemoDeps(row)"
-          class="excerpt-vault-item"
-          :class="{ 'excerpt-vault-item--hover-active': hoverActiveCardId === row.id }"
-          role="listitem"
-          :style="excerptRowStyle()"
-          @pointerenter="handleRowPointerEnter(row, $event)"
-          @pointerleave="handleRowPointerLeave(row)"
-          @focusin="handleRowFocusIn(row, $event)"
-          @focusout="handleRowFocusOut(row, $event)"
+          class="excerpt-vault-window"
+          :style="{ transform: `translateY(${visibleSlice.paddingTop}px)` }"
         >
-          <AppVaultItemCard
-            :href="row.href"
-            :activate-aria-label="activateAriaLabelFor(row)"
-            :detail-export-active="
-              detailExportMode &&
-              isVaultBatchSelectableItem({ kind: row.kind, chromeOnly: row.chromeOnly })
-            "
-            :detail-export-selected="isDetailExportSelected(row.id)"
-            :hover-focus-active="hoverActiveCardId === row.id"
-            :item-kind="row.kind === 'bookmark' ? 'bookmark' : 'text_excerpt'"
-            fill-height
-            @activate="emit('activate', $event, row)"
+          <div
+            v-for="row in renderedRows"
+            :key="row.id"
+            v-memo="excerptRowMemoDeps(row)"
+            class="excerpt-vault-item"
+            :class="{ 'excerpt-vault-item--hover-active': hoverActiveCardId === row.id }"
+            role="listitem"
+            :style="excerptRowStyle()"
+            @pointerenter="handleRowPointerEnter(row, $event)"
+            @pointerleave="handleRowPointerLeave(row)"
+            @focusin="handleRowFocusIn(row, $event)"
+            @focusout="handleRowFocusOut(row, $event)"
           >
-            <template #title>
-              <span class="lib-item-title-with-flag">
-                <a
-                  v-if="row.kind === 'bookmark' && row.sourceUrl"
-                  class="lib-item-title lib-item-title--link"
-                  :href="row.sourceUrl"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  :aria-label="bookmarkTitleLinkAriaLabel(row)"
-                  @click="handleBookmarkTitleLinkClick(row)"
-                  @auxclick="handleBookmarkTitleLinkAuxclick($event, row)"
-                >
-                  <VaultHighlightText :text="row.title || row.sourceUrl" :terms="highlightTerms" />
-                </a>
-                <p v-else-if="row.kind === 'bookmark' && row.title" class="lib-item-title">
-                  <VaultHighlightText :text="row.title" :terms="highlightTerms" />
-                </p>
-                <p v-else-if="row.excerpt" class="lib-item-body">
-                  <VaultHighlightText :text="row.excerpt" :terms="highlightTerms" />
-                </p>
-                <p v-else-if="row.title" class="lib-item-title">
-                  <VaultHighlightText :text="row.title" :terms="highlightTerms" />
-                </p>
-              </span>
-            </template>
-            <template v-if="excerptExtractHref(row)" #badge>
-              <button
-                type="button"
-                class="lib-item-flag lib-item-flag--button"
-                :aria-label="t('vault_extracted_badge')"
-                @click="openExtractDetail($event, excerptExtractHref(row)!)"
-              >
-                {{ t('vault_extracted_badge') }}
-              </button>
-            </template>
-            <template v-if="showSourceFooter(row)" #footer>
-              <div class="lib-item-source-row">
-                <span class="lib-item-source-row__origin">
-                  <AppVaultItemFavicon
-                    v-if="row.sourceUrl"
-                    :page-url="row.sourceUrl"
-                    fallback-icon="globe"
-                    :size="14"
-                  />
-                  <!-- 手动无来源：与 favicon 同位同尺，保多选勾选槽 -->
-                  <AppIcon
-                    v-else-if="isManualSourcePlaceholder(row)"
-                    name="keyboard"
-                    :size="14"
-                    class="lib-item-source-row__manual-icon"
-                  />
-                  <p v-if="sourceFooterLabel(row)" class="lib-item-subtitle">
-                    <VaultHighlightText :text="sourceFooterLabel(row)!" :terms="highlightTerms" />
+            <AppVaultItemCard
+              :href="row.href"
+              :activate-aria-label="activateAriaLabelFor(row)"
+              :detail-export-active="
+                detailExportMode &&
+                isVaultBatchSelectableItem({ kind: row.kind, chromeOnly: row.chromeOnly })
+              "
+              :detail-export-selected="isDetailExportSelected(row.id)"
+              :hover-focus-active="hoverActiveCardId === row.id"
+              :item-kind="row.kind === 'bookmark' ? 'bookmark' : 'text_excerpt'"
+              fill-height
+              @activate="emit('activate', $event, row)"
+            >
+              <template #title>
+                <span class="lib-item-title-with-flag">
+                  <a
+                    v-if="row.kind === 'bookmark' && row.sourceUrl"
+                    class="lib-item-title lib-item-title--link"
+                    :href="row.sourceUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    :aria-label="bookmarkTitleLinkAriaLabel(row)"
+                    @click="handleBookmarkTitleLinkClick(row)"
+                    @auxclick="handleBookmarkTitleLinkAuxclick($event, row)"
+                  >
+                    <VaultHighlightText
+                      :text="row.title || row.sourceUrl"
+                      :terms="highlightTerms"
+                    />
+                  </a>
+                  <p v-else-if="row.kind === 'bookmark' && row.title" class="lib-item-title">
+                    <VaultHighlightText :text="row.title" :terms="highlightTerms" />
+                  </p>
+                  <p v-else-if="row.excerpt" class="lib-item-body">
+                    <VaultHighlightText :text="row.excerpt" :terms="highlightTerms" />
+                  </p>
+                  <p v-else-if="row.title" class="lib-item-title">
+                    <VaultHighlightText :text="row.title" :terms="highlightTerms" />
                   </p>
                 </span>
-                <time v-if="row.savedAtLabel" class="lib-item-saved-at" :datetime="row.savedAt">{{
-                  row.savedAtLabel
-                }}</time>
-              </div>
-            </template>
-          </AppVaultItemCard>
+              </template>
+              <template v-if="excerptExtractHref(row)" #badge>
+                <button
+                  type="button"
+                  class="lib-item-flag lib-item-flag--button"
+                  :aria-label="t('vault_extracted_badge')"
+                  @click="openExtractDetail($event, excerptExtractHref(row)!)"
+                >
+                  {{ t('vault_extracted_badge') }}
+                </button>
+              </template>
+              <template v-if="showSourceFooter(row)" #footer>
+                <div class="lib-item-source-row">
+                  <span class="lib-item-source-row__origin">
+                    <AppVaultItemFavicon
+                      v-if="row.sourceUrl"
+                      :page-url="row.sourceUrl"
+                      fallback-icon="globe"
+                      :size="14"
+                    />
+                    <!-- 手动无来源：与 favicon 同位同尺，保多选勾选槽 -->
+                    <AppIcon
+                      v-else-if="isManualSourcePlaceholder(row)"
+                      name="keyboard"
+                      :size="14"
+                      class="lib-item-source-row__manual-icon"
+                    />
+                    <p v-if="sourceFooterLabel(row)" class="lib-item-subtitle">
+                      <VaultHighlightText :text="sourceFooterLabel(row)!" :terms="highlightTerms" />
+                    </p>
+                  </span>
+                  <time v-if="row.savedAtLabel" class="lib-item-saved-at" :datetime="row.savedAt">{{
+                    row.savedAtLabel
+                  }}</time>
+                </div>
+              </template>
+            </AppVaultItemCard>
+          </div>
         </div>
       </div>
-    </div>
-    <!-- 无缝预取哨兵：须在滚动容器内，root=本列表 -->
-    <div
-      v-if="hasMore"
-      ref="loadSentinelRef"
-      class="excerpt-vault-load-sentinel"
-      aria-hidden="true"
-    />
-    <!--
+      <!-- 无缝预取哨兵：须在滚动容器内，root=本列表 -->
+      <div
+        v-if="hasMore"
+        ref="loadSentinelRef"
+        class="excerpt-vault-load-sentinel"
+        aria-hidden="true"
+      />
+      <!--
       尾槽定高（= 行高）：骨架 / 失败 / 到底只填充，互切不推挤（CLS 批2）。
       无三者时不挂空槽。
     -->
-    <div
-      v-if="loadingMore || loadingMoreError || showEndNote"
-      class="excerpt-vault-tail"
-      data-testid="excerpt-vault-tail"
-      :style="{ minHeight: `${BOOKMARK_VAULT_ROW_HEIGHT}px` }"
-    >
-      <template v-if="loadingMore">
-        <p class="excerpt-vault-visually-hidden" role="status">{{ t('vault_loading') }}</p>
-        <ul class="excerpt-vault-load-more-skel" aria-hidden="true">
-          <li
-            class="excerpt-vault-load-more-skel__card"
-            :style="{ height: `${BOOKMARK_VAULT_ROW_HEIGHT}px` }"
-          >
-            <div class="excerpt-vault-load-more-skel__main">
-              <AppSkeleton width="62%" height="14px" />
-            </div>
-            <div class="excerpt-vault-load-more-skel__footer">
-              <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
-              <AppSkeleton width="28%" height="12px" />
-            </div>
-          </li>
-        </ul>
-      </template>
-      <div v-else-if="loadingMoreError" class="excerpt-vault-load-more-error" role="alert">
-        <p class="excerpt-vault-load-status">{{ loadingMoreError }}</p>
-        <AppIconButton
-          type="button"
-          :title="t('vault_retry')"
-          :aria-label="t('vault_retry')"
-          @click="emit('loadMore')"
-        >
-          <AppIcon name="refresh" size="20px" />
-        </AppIconButton>
-      </div>
-      <p
-        v-else-if="showEndNote"
-        class="excerpt-vault-load-status"
-        data-testid="excerpt-vault-load-status"
-        role="status"
+      <div
+        v-if="loadingMore || loadingMoreError || showEndNote"
+        class="excerpt-vault-tail"
+        data-testid="excerpt-vault-tail"
+        :style="{ minHeight: `${BOOKMARK_VAULT_ROW_HEIGHT}px` }"
       >
-        {{ t('vault_list_end') }}
-      </p>
+        <template v-if="loadingMore">
+          <p class="excerpt-vault-visually-hidden" role="status">{{ t('vault_loading') }}</p>
+          <ul class="excerpt-vault-load-more-skel" aria-hidden="true">
+            <li
+              class="excerpt-vault-load-more-skel__card"
+              :style="{ height: `${BOOKMARK_VAULT_ROW_HEIGHT}px` }"
+            >
+              <div class="excerpt-vault-load-more-skel__main">
+                <AppSkeleton width="62%" height="14px" />
+              </div>
+              <div class="excerpt-vault-load-more-skel__footer">
+                <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
+                <AppSkeleton width="28%" height="12px" />
+              </div>
+            </li>
+          </ul>
+        </template>
+        <div v-else-if="loadingMoreError" class="excerpt-vault-load-more-error" role="alert">
+          <p class="excerpt-vault-load-status">{{ loadingMoreError }}</p>
+          <AppIconButton
+            type="button"
+            :title="t('vault_retry')"
+            :aria-label="t('vault_retry')"
+            @click="emit('loadMore')"
+          >
+            <AppIcon name="refresh" size="20px" />
+          </AppIconButton>
+        </div>
+        <p
+          v-else-if="showEndNote"
+          class="excerpt-vault-load-status"
+          data-testid="excerpt-vault-load-status"
+          role="status"
+        >
+          {{ t('vault_list_end') }}
+        </p>
+      </div>
+      <VaultItemHoverDetailCard
+        :visible="hoverVisible"
+        :fields="hoverFields"
+        :placement="hoverPlacement"
+        :highlight-terms="highlightTerms"
+      />
     </div>
-    <VaultItemHoverDetailCard
-      :visible="hoverVisible"
-      :fields="hoverFields"
-      :placement="hoverPlacement"
-      :highlight-terms="highlightTerms"
-    />
+    <AppScrollJump :target="scrollContainerRef" position="absolute" />
   </div>
 </template>
 
 <style scoped>
+.excerpt-vault-scroll-host {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
 .excerpt-vault-scroll {
   --vault-list-row-gap: var(--space-xs);
 

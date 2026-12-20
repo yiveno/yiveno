@@ -1,21 +1,16 @@
 /**
- * Side Panel 滚动胶水：浮底间隙、黏底、邻域锚点、跳转钮、ResizeObserver。
- * 从 SidePanel.vue 机械抽出；纯滚动工具仍见 recall-shell-scroll.ts。
+ * Side Panel 滚动胶水：浮底间隙、黏底、邻域锚点、ResizeObserver。
+ * 一键到顶/到底 UI 归共享 `AppScrollJump`；本文件只保留黏底与会话滚动策略。
  */
 
-import { computed, nextTick, ref, watch, type ComputedRef, type Ref } from 'vue'
+import { nextTick, ref, watch, type Ref } from 'vue'
 
-import { t } from '@/infrastructure/i18n/t'
 import type { ConversationTurn } from '@/pages/sidepanel/recall-conversation-types'
 import {
   createRecallShellScrollListener,
   readRecallShellScrollState,
-  resolveRecallShellScrollJumpDirection,
   scheduleRecallShellScrollChildToStart,
   scheduleRecallShellScrollToBottom,
-  scrollRecallShellToBottom,
-  scrollRecallShellToTop,
-  type RecallShellScrollJumpDirection,
   type RecallShellScrollState
 } from '@/pages/sidepanel/recall-shell-scroll'
 
@@ -29,12 +24,13 @@ export type UseRecallShellScrollOptions = {
 
 export type UseRecallShellScrollResult = {
   stickToBottom: Ref<boolean>
-  scrollJumpDirection: Ref<RecallShellScrollJumpDirection | null>
-  scrollJumpLabel: ComputedRef<string>
   recallShellScrollListener: (event: Event) => void
   scrollRecallToBottom: () => void
   scrollRecallAfterConversationUpdate: () => void
-  handleScrollJump: () => void
+  /** AppScrollJump 置顶后：取消黏底 */
+  markScrollJumpedToTop: () => void
+  /** AppScrollJump 置底后：打开黏底 */
+  markScrollJumpedToBottom: () => void
   syncRecallFloatDockClearance: () => void
   syncRecallShellScrollState: () => void
 }
@@ -53,15 +49,13 @@ export function useRecallShellScroll(
 
   /** 靠近底部时跟随新消息；用户上翻后暂停。 */
   const stickToBottom = ref(true)
-  /** 单一跳转钮朝向：down=到底、up=置顶；null=隐藏。 */
-  const scrollJumpDirection = ref<RecallShellScrollJumpDirection | null>(null)
   let recallBodyResizeObserver: ResizeObserver | null = null
   let recallFloatDockResizeObserver: ResizeObserver | null = null
   /** 合并 ResizeObserver → 下一帧布局同步，避免 loop 警告。 */
   let recallBodyResizeRaf: number | null = null
   let recallFloatDockResizeRaf: number | null = null
 
-  /** 浮底高度 → CSS 变量，供 body 底垫与跳转钮定位。 */
+  /** 浮底高度 → CSS 变量，供 body 底垫与 AppScrollJump inset 定位。 */
   function syncRecallFloatDockClearance(): void {
     const dock = recallFloatDockRef.value
     const region = recallScrollRegionRef.value
@@ -69,7 +63,7 @@ export function useRecallShellScroll(
       return
     }
     const height = dock ? Math.ceil(dock.getBoundingClientRect().height) : 0
-    // 跳转钮与浮底之间再留一小段空隙
+    // 跳转胶囊与浮底之间再留一小段空隙
     const clearance = Math.max(96, height + 12)
     const next = `${clearance}px`
     // 同值守卫：未变则跳过 setProperty，减少 RO 反馈环
@@ -81,23 +75,15 @@ export function useRecallShellScroll(
 
   function applyRecallShellScrollState(state: RecallShellScrollState): void {
     stickToBottom.value = state.nearBottom
-    scrollJumpDirection.value = resolveRecallShellScrollJumpDirection(state)
   }
 
   function syncRecallShellScrollState(): void {
     const element = recallBodyRef.value
     if (!element) {
-      scrollJumpDirection.value = null
       return
     }
     applyRecallShellScrollState(readRecallShellScrollState(element))
   }
-
-  const scrollJumpLabel = computed(() =>
-    scrollJumpDirection.value === 'up'
-      ? t('sidepanel_scroll_to_top')
-      : t('sidepanel_scroll_to_bottom')
-  )
 
   const recallShellScrollListener = createRecallShellScrollListener(applyRecallShellScrollState)
 
@@ -167,16 +153,15 @@ export function useRecallShellScroll(
     }
   }
 
-  function handleScrollJump(): void {
-    if (scrollJumpDirection.value === 'up') {
-      scrollRecallShellToTop(recallBodyRef.value)
-      stickToBottom.value = false
-    } else if (scrollJumpDirection.value === 'down') {
-      stickToBottom.value = true
-      scrollRecallShellToBottom(recallBodyRef.value)
-    } else {
-      return
-    }
+  function markScrollJumpedToTop(): void {
+    stickToBottom.value = false
+    requestAnimationFrame(() => {
+      syncRecallShellScrollState()
+    })
+  }
+
+  function markScrollJumpedToBottom(): void {
+    stickToBottom.value = true
     requestAnimationFrame(() => {
       syncRecallShellScrollState()
     })
@@ -200,7 +185,6 @@ export function useRecallShellScroll(
     recallBodyResizeObserver?.disconnect()
     recallBodyResizeObserver = null
     if (!element) {
-      scrollJumpDirection.value = null
       return
     }
     syncRecallShellScrollState()
@@ -259,12 +243,11 @@ export function useRecallShellScroll(
 
   return {
     stickToBottom,
-    scrollJumpDirection,
-    scrollJumpLabel,
     recallShellScrollListener,
     scrollRecallToBottom,
     scrollRecallAfterConversationUpdate,
-    handleScrollJump,
+    markScrollJumpedToTop,
+    markScrollJumpedToBottom,
     syncRecallFloatDockClearance,
     syncRecallShellScrollState
   }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { provide } from 'vue'
+import { provide, ref } from 'vue'
 import AppPageHeader from '@/ui/AppPageHeader.vue'
+import AppScrollJump from '@/ui/AppScrollJump.vue'
 import AppSectionTabs from '@/ui/AppSectionTabs.vue'
 import AppToastHost from '@/ui/AppToastHost.vue'
 import SettingsPageDialogs from '@/pages/settings/SettingsPageDialogs.vue'
@@ -21,6 +22,9 @@ const {
   settingsActiveTabId,
   activeSectionLabel
 } = page
+
+/** 右侧面板为内部滚动容器；跳转胶囊 absolute 贴宿主。 */
+const settingsPanelRef = ref<HTMLElement | null>(null)
 </script>
 
 <template>
@@ -43,15 +47,19 @@ const {
         :id-prefix="settingsSectionTabsId"
       />
 
-      <section
-        :id="settingsPanelId"
-        class="settings-panel"
-        role="tabpanel"
-        :aria-labelledby="settingsActiveTabId"
-        :aria-label="activeSectionLabel"
-      >
-        <SettingsSectionPanels />
-      </section>
+      <div class="settings-panel-host">
+        <section
+          :id="settingsPanelId"
+          ref="settingsPanelRef"
+          class="settings-panel"
+          role="tabpanel"
+          :aria-labelledby="settingsActiveTabId"
+          :aria-label="activeSectionLabel"
+        >
+          <SettingsSectionPanels />
+        </section>
+        <AppScrollJump :target="settingsPanelRef" position="absolute" />
+      </div>
     </div>
 
     <SettingsPageDialogs />
@@ -133,6 +141,19 @@ const {
 
   /* 内容变高出现滚动条时不挤内容横移 */
   scrollbar-gutter: stable;
+}
+
+.settings-panel-host {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.settings-panel-host > .settings-panel {
+  flex: 1;
 }
 
 .settings-panel {

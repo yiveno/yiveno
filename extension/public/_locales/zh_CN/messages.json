@@ -697,10 +697,10 @@
     "message": "关闭"
   },
   "sidepanel_scroll_to_top": {
-    "message": "一键置顶"
+    "message": "到顶部"
   },
   "sidepanel_scroll_to_bottom": {
-    "message": "一键到底"
+    "message": "到底部"
   },
   "sidepanel_clue_too_long": {
     "message": "线索有点长 — 最多 $1 字，先精简一下。",
@@ -5161,5 +5161,14 @@
   },
   "detail_note_empty_body": {
     "message": "先写点内容"
+  },
+  "ui_scroll_jump_group": {
+    "message": "滚动跳转"
+  },
+  "ui_scroll_to_top": {
+    "message": "到顶部"
+  },
+  "ui_scroll_to_bottom": {
+    "message": "到底部"
   }
 }

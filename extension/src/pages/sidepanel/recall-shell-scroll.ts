@@ -41,24 +41,6 @@ export function isRecallShellNearTop(
   return readRecallShellScrollState(element, thresholdPx).nearTop
 }
 
-/** 单一跳转钮朝向：未贴底优先 ↓；仅贴底时 ↑。 */
-export type RecallShellScrollJumpDirection = 'up' | 'down'
-
-export function resolveRecallShellScrollJumpDirection(
-  state: RecallShellScrollState
-): RecallShellScrollJumpDirection | null {
-  if (!state.canScroll) {
-    return null
-  }
-  if (!state.nearBottom) {
-    return 'down'
-  }
-  if (!state.nearTop) {
-    return 'up'
-  }
-  return null
-}
-
 /** 将 scroll 事件合并到每帧最多一次，减轻快速滚动时的布局读取。 */
 export function createRecallShellScrollListener(
   onScrollStateChange: (state: RecallShellScrollState) => void,

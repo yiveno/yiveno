@@ -9,6 +9,7 @@ import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppEmptyState from '@/ui/AppEmptyState.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppLinearProgress from '@/ui/AppLinearProgress.vue'
+import AppScrollJump from '@/ui/AppScrollJump.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 
 import {
@@ -553,10 +554,9 @@ const recallScrollRegionRef = ref<HTMLElement | null>(null)
 
 const {
   stickToBottom,
-  scrollJumpDirection,
-  scrollJumpLabel,
   recallShellScrollListener,
-  handleScrollJump
+  markScrollJumpedToTop,
+  markScrollJumpedToBottom
 } = useRecallShellScroll({
   recallBodyRef,
   recallFloatDockRef,
@@ -2667,23 +2667,15 @@ onUnmounted(() => {
         />
       </div>
 
-      <div v-if="scrollJumpDirection" class="recall-scroll-jump">
-        <AppIconButton
-          class="recall-scroll-jump__btn"
-          type="button"
-          :title="scrollJumpLabel"
-          :aria-label="scrollJumpLabel"
-          @click="handleScrollJump"
-        >
-          <span
-            class="recall-scroll-jump__glyph"
-            :class="{ 'recall-scroll-jump__glyph--up': scrollJumpDirection === 'up' }"
-            aria-hidden="true"
-          >
-            <AppIcon name="arrow_downward" size="18px" />
-          </span>
-        </AppIconButton>
-      </div>
+      <!-- 右下角避让浮底 composer：insetBottom 吃 --recall-dock-clearance -->
+      <AppScrollJump
+        :target="recallBodyRef"
+        position="absolute"
+        inset-bottom="calc(var(--recall-dock-clearance) - var(--space-2xs))"
+        inset-right="var(--space-md)"
+        @jump-top="markScrollJumpedToTop"
+        @jump-bottom="markScrollJumpedToBottom"
+      />
 
       <!-- ChatGPT 式浮底：叠在会话滚动之上；半透明壳下可隐约看见内容 -->
       <div ref="recallFloatDockRef" class="recall-float-dock">
@@ -3344,66 +3336,6 @@ onUnmounted(() => {
 
 .recall-body--empty {
   padding-bottom: max(var(--recall-dock-clearance), var(--space-md));
-}
-
-.recall-scroll-jump {
-  position: absolute;
-  right: 0;
-
-  /* clearance 已含 dock 高 + 空隙；再略抬一点避开壳顶 */
-  bottom: calc(var(--recall-dock-clearance) - var(--space-2xs));
-  left: 0;
-  z-index: 4;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  pointer-events: none;
-}
-
-/* 去圈图标钮：仅 arrow；常态只显 icon；吃 accent（批 V6）；文案只走 title / aria-label */
-.recall-scroll-jump .recall-scroll-jump__btn {
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: none;
-  color: var(--accent);
-  background: transparent;
-  pointer-events: auto;
-  box-shadow: none;
-}
-
-.recall-scroll-jump .recall-scroll-jump__btn:hover:not(:disabled) {
-  color: var(--accent-hover);
-  background: color-mix(
-    in srgb,
-    var(--accent) calc(var(--state-hover-opacity) * 100%),
-    transparent
-  );
-}
-
-.recall-scroll-jump .recall-scroll-jump__btn:active:not(:disabled) {
-  color: var(--accent-hover);
-  background: color-mix(
-    in srgb,
-    var(--accent) calc(var(--state-pressed-opacity) * 100%),
-    transparent
-  );
-}
-
-/* 方向态旋转（非 hover/focus）；↓ 为基态，↑ = 180° */
-.recall-scroll-jump__glyph {
-  display: inline-flex;
-  transition: transform var(--motion-duration-fast) var(--motion-easing-standard);
-}
-
-.recall-scroll-jump__glyph--up {
-  transform: rotate(180deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .recall-scroll-jump__glyph {
-    transition: none;
-  }
 }
 
 .recall-empty {

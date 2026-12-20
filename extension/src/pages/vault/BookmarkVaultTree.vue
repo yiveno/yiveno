@@ -39,6 +39,7 @@ import {
 } from '@/pages/vault/vault-item-hover-detail'
 import { useVaultItemHoverDetail } from '@/pages/vault/use-vault-item-hover-detail'
 import { createVaultVirtualScrollHandler } from '@/pages/vault/use-vault-virtual-scroll'
+import AppScrollJump from '@/ui/AppScrollJump.vue'
 
 defineOptions({ name: 'BookmarkVaultTree' })
 
@@ -491,11 +492,13 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
         :highlight-terms="highlightTerms"
       />
     </div>
+    <AppScrollJump :target="scrollContainerRef" position="absolute" />
   </div>
 </template>
 
 <style scoped>
 .bookmark-tree {
+  position: relative;
   display: flex;
   flex-direction: column;
   flex: 1;
