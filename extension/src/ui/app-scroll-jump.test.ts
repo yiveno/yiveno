@@ -1,5 +1,5 @@
 /**
- * AppScrollJump 纯逻辑：不可滚 / 一屏阈值显隐 / 贴边禁用 / 滚顶滚底 / reduced-motion。
+ * AppScrollJump 纯逻辑：不可滚不挂 / 可滚即显 / 贴边禁用 / 滚顶滚底 / reduced-motion。
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -33,22 +33,23 @@ describe('app-scroll-jump', () => {
     })
   })
 
-  it('可滚但距顶与距底都不足一屏：隐藏', () => {
-    // 总溢出 300，一屏 400 → 无论位置两端都 < 一屏
-    expect(
-      resolveAppScrollJumpMetrics({
-        scrollTop: 100,
-        clientHeight: 400,
-        scrollHeight: 700,
-        maxScrollTop: 300
-      })
-    ).toMatchObject({
+  it('总高约两屏、滚到中段（两端均不足一屏）：可滚即 visible', () => {
+    // clientHeight=400、scrollHeight=800 → maxScroll=400；中段 scrollTop=200 时距顶/底均 < 一屏
+    const metrics = resolveAppScrollJumpMetrics({
+      scrollTop: 200,
+      clientHeight: 400,
+      scrollHeight: 800,
+      maxScrollTop: 400
+    })
+    expect(metrics).toEqual({
       canScroll: true,
-      visible: false
+      visible: true,
+      topDisabled: false,
+      bottomDisabled: false
     })
   })
 
-  it('距底超过一屏：显示；在顶部时置顶段禁用', () => {
+  it('可滚且在顶部：visible；置顶段禁用', () => {
     const metrics = resolveAppScrollJumpMetrics({
       scrollTop: 0,
       clientHeight: 200,
@@ -63,7 +64,7 @@ describe('app-scroll-jump', () => {
     })
   })
 
-  it('距顶超过一屏且贴底：显示；置底段禁用', () => {
+  it('可滚且贴底：visible；置底段禁用', () => {
     const metrics = resolveAppScrollJumpMetrics(
       {
         scrollTop: 800,
@@ -81,7 +82,7 @@ describe('app-scroll-jump', () => {
     })
   })
 
-  it('中部长内容两端皆超一屏：两段可点', () => {
+  it('可滚中段长内容：visible；两段可点', () => {
     const metrics = resolveAppScrollJumpMetrics({
       scrollTop: 400,
       clientHeight: 200,

@@ -25,8 +25,8 @@ export type AppScrollJumpMetrics = {
   /** 内容高于可视区 → 可挂载 */
   canScroll: boolean
   /**
-   * 距顶或距底至少一端超过约一屏才显示。
-   * 可滚但两端都不足一屏 → 隐藏（仍可挂载，由 UI 用 opacity 收）。
+   * 可滚即显（与 canScroll 同真）；不可滚不挂。
+   * 废除「距任一端超约一屏才显」旧阈值。
    */
   visible: boolean
   /** 已在顶部 → 置顶段禁用 */
@@ -75,10 +75,10 @@ export function resolveAppScrollJumpMetrics(
     return { canScroll: false, visible: false, topDisabled: true, bottomDisabled: true }
   }
 
-  const oneScreen = Math.max(1, geometry.clientHeight)
   const distanceFromTop = geometry.scrollTop
   const distanceFromBottom = Math.max(0, geometry.maxScrollTop - geometry.scrollTop)
-  const visible = distanceFromTop >= oneScreen || distanceFromBottom >= oneScreen
+  // 可滚即显；贴边仅禁用对应段，不隐藏整颗胶囊
+  const visible = true
   const topDisabled = distanceFromTop < edgeThresholdPx
   const bottomDisabled = distanceFromBottom < edgeThresholdPx
 

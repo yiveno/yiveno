@@ -80,7 +80,7 @@ describe('AppScrollJump.vue', () => {
     expect(root.querySelector('[data-testid="app-scroll-jump"]')).toBeNull()
   })
 
-  it('可滚且距底超一屏：挂载并 visible；顶部段 disabled', async () => {
+  it('可滚且在顶部：挂载并 visible；顶部段 disabled', async () => {
     const el = makeScrollEl({ scrollTop: 0, clientHeight: 200, scrollHeight: 1000 })
     const { root } = mountJump(el)
     await nextTick()
