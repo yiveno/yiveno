@@ -160,4 +160,54 @@ describe('AppScrollJump.vue', () => {
 
     expect(root.querySelector('[data-testid="app-scroll-jump"]')).toBeNull()
   })
+
+  it('环 dash：顶 0 / 中 0.5 / 底 1', async () => {
+    const cases = [
+      { scrollTop: 0, dash: '0 100' },
+      { scrollTop: 400, dash: '50 100' },
+      { scrollTop: 800, dash: '100 100' }
+    ] as const
+    for (const row of cases) {
+      for (const app of mounts.splice(0)) {
+        app.unmount()
+      }
+      document.body.replaceChildren()
+      const el = makeScrollEl({
+        scrollTop: row.scrollTop,
+        clientHeight: 200,
+        scrollHeight: 1000
+      })
+      const { root } = mountJump(el)
+      await nextTick()
+      const progress = root.querySelector('[data-testid="app-scroll-jump-ring-progress"]')
+      expect(progress?.getAttribute('stroke-dasharray')).toBe(row.dash)
+    }
+  })
+
+  it('progress 变化不改变 shell footprint', async () => {
+    const el = makeScrollEl({ scrollTop: 0, clientHeight: 200, scrollHeight: 1000 })
+    const { root } = mountJump(el)
+    await nextTick()
+    const shell = root.querySelector('[data-testid="app-scroll-jump-shell"]')
+    expect(shell).toBeTruthy()
+    const before = {
+      w: (shell as HTMLElement).offsetWidth,
+      h: (shell as HTMLElement).offsetHeight
+    }
+    Object.defineProperty(el, 'scrollTop', {
+      value: 800,
+      writable: true,
+      configurable: true
+    })
+    el.dispatchEvent(new Event('scroll'))
+    await nextTick()
+    const after = {
+      w: (shell as HTMLElement).offsetWidth,
+      h: (shell as HTMLElement).offsetHeight
+    }
+    expect(after).toEqual(before)
+    // footprint 由 CSS 固定宽高；jsdom 可能量出 0，只断言 progress 前后不变
+    const progress = root.querySelector('[data-testid="app-scroll-jump-ring-progress"]')
+    expect(progress?.getAttribute('stroke-dasharray')).toBe('100 100')
+  })
 })

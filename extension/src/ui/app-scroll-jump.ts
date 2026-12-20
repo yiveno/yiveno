@@ -85,6 +85,37 @@ export function resolveAppScrollJumpMetrics(
   return { canScroll, visible, topDisabled, bottomDisabled }
 }
 
+/**
+ * 滚动位置占比（0=顶，1=底）。
+ * 分母 = scrollHeight - clientHeight；≤0 时返回 0；结果钳制到 [0, 1]。
+ */
+export function resolveScrollProgress(geometry: AppScrollJumpGeometry): number {
+  const range = geometry.scrollHeight - geometry.clientHeight
+  if (range <= 0) {
+    return 0
+  }
+  const raw = geometry.scrollTop / range
+  if (raw <= 0) {
+    return 0
+  }
+  if (raw >= 1) {
+    return 1
+  }
+  return raw
+}
+
+/** 环形进度 pathLength 归一化长度（与 SVG pathLength 一致）。 */
+export const APP_SCROLL_JUMP_RING_PATH_LENGTH = 100
+
+/** progress → stroke-dasharray 已填段长度（空白段恒为 pathLength）。 */
+export function resolveScrollProgressDashLength(
+  progress: number,
+  pathLength = APP_SCROLL_JUMP_RING_PATH_LENGTH
+): number {
+  const clamped = progress <= 0 ? 0 : progress >= 1 ? 1 : progress
+  return clamped * pathLength
+}
+
 /** 平滑或瞬时滚到顶（尊重 prefers-reduced-motion）。 */
 export function scrollAppJumpTargetToTop(target: AppScrollJumpTarget | null): void {
   if (target == null) {

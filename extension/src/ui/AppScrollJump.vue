@@ -1,14 +1,17 @@
 <script setup lang="ts">
 /**
  * 长滚动面一键到顶/到底：右下角悬浮胶囊，两段 icon（chevrons-up / chevrons-down）。
- * 滚动容器由 prop 传入；不可滚不挂载；两端都不足一屏时隐藏；贴边段 disabled 蒙版。
+ * 外围 stadium 环表示位置占比（填充=已滚过）；滚动容器由 prop 传入。
  */
 import { computed, onMounted, onUnmounted, ref, watch, type CSSProperties } from 'vue'
 
 import { t } from '@/infrastructure/i18n/t'
 import {
+  APP_SCROLL_JUMP_RING_PATH_LENGTH,
   readAppScrollJumpGeometry,
   resolveAppScrollJumpMetrics,
+  resolveScrollProgress,
+  resolveScrollProgressDashLength,
   scrollAppJumpTargetToBottom,
   scrollAppJumpTargetToTop,
   type AppScrollJumpTarget
@@ -49,9 +52,17 @@ const canScroll = ref(false)
 const visible = ref(false)
 const topDisabled = ref(true)
 const bottomDisabled = ref(true)
+/** 位置占比 0..1；与显隐同一 sync 路径更新 */
+const scrollProgress = ref(0)
 
 const topLabel = computed(() => t('ui_scroll_to_top'))
 const bottomLabel = computed(() => t('ui_scroll_to_bottom'))
+
+/** pathLength=100 时 dash 已填长度；空白段恒 100 */
+const ringDashLength = computed(() =>
+  resolveScrollProgressDashLength(scrollProgress.value, APP_SCROLL_JUMP_RING_PATH_LENGTH)
+)
+const ringDasharray = computed(() => `${ringDashLength.value} ${APP_SCROLL_JUMP_RING_PATH_LENGTH}`)
 
 const hostStyle = computed((): CSSProperties => ({
   position: props.position,
@@ -66,6 +77,7 @@ function syncMetrics(): void {
     visible.value = false
     topDisabled.value = true
     bottomDisabled.value = true
+    scrollProgress.value = 0
     return
   }
   const metrics = resolveAppScrollJumpMetrics(geometry)
@@ -73,6 +85,7 @@ function syncMetrics(): void {
   visible.value = metrics.visible
   topDisabled.value = metrics.topDisabled
   bottomDisabled.value = metrics.bottomDisabled
+  scrollProgress.value = resolveScrollProgress(geometry)
 }
 
 function onScrollOrResize(): void {
@@ -214,30 +227,62 @@ function handleJumpBottom(): void {
     :style="hostStyle"
     data-testid="app-scroll-jump"
   >
-    <div class="app-scroll-jump__capsule" role="group" :aria-label="t('ui_scroll_jump_group')">
-      <button
-        type="button"
-        class="app-scroll-jump__seg app-scroll-jump__seg--top"
-        :title="topLabel"
-        :aria-label="topLabel"
-        :disabled="topDisabled"
-        data-testid="app-scroll-jump-top"
-        @click="handleJumpTop"
+    <!--
+      shell = 固定 footprint（胶囊 + 环间隙 + 线宽）；环绝对铺满，progress 不改尺寸。
+      SVG stadium：viewBox 对齐 shell；path 顶中起顺时针；pathLength=100。
+    -->
+    <div class="app-scroll-jump__shell" data-testid="app-scroll-jump-shell">
+      <svg
+        class="app-scroll-jump__ring"
+        viewBox="0 0 83.5 50.5"
+        fill="none"
+        aria-hidden="true"
+        focusable="false"
+        data-testid="app-scroll-jump-ring"
       >
-        <AppIcon name="chevrons_up" size="18px" />
-      </button>
-      <span class="app-scroll-jump__divider" aria-hidden="true" />
-      <button
-        type="button"
-        class="app-scroll-jump__seg app-scroll-jump__seg--bottom"
-        :title="bottomLabel"
-        :aria-label="bottomLabel"
-        :disabled="bottomDisabled"
-        data-testid="app-scroll-jump-bottom"
-        @click="handleJumpBottom"
-      >
-        <AppIcon name="chevrons_down" size="18px" />
-      </button>
+        <!--
+          stadium：顶中起顺时针；中心线 inset 1.25；
+          外壳 83.5×50.5 = 胶囊 73×40 + 2×(4+1.25)
+        -->
+        <path
+          class="app-scroll-jump__ring-track"
+          pathLength="100"
+          d="M 41.75 1.25 H 58.25 A 24 24 0 0 1 58.25 49.25 H 25.25 A 24 24 0 0 1 25.25 1.25 H 41.75"
+        />
+        <path
+          class="app-scroll-jump__ring-progress"
+          pathLength="100"
+          d="M 41.75 1.25 H 58.25 A 24 24 0 0 1 58.25 49.25 H 25.25 A 24 24 0 0 1 25.25 1.25 H 41.75"
+          :stroke-dasharray="ringDasharray"
+          stroke-dashoffset="0"
+          data-testid="app-scroll-jump-ring-progress"
+        />
+      </svg>
+      <div class="app-scroll-jump__capsule" role="group" :aria-label="t('ui_scroll_jump_group')">
+        <button
+          type="button"
+          class="app-scroll-jump__seg app-scroll-jump__seg--top"
+          :title="topLabel"
+          :aria-label="topLabel"
+          :disabled="topDisabled"
+          data-testid="app-scroll-jump-top"
+          @click="handleJumpTop"
+        >
+          <AppIcon name="chevrons_up" size="18px" />
+        </button>
+        <span class="app-scroll-jump__divider" aria-hidden="true" />
+        <button
+          type="button"
+          class="app-scroll-jump__seg app-scroll-jump__seg--bottom"
+          :title="bottomLabel"
+          :aria-label="bottomLabel"
+          :disabled="bottomDisabled"
+          data-testid="app-scroll-jump-bottom"
+          @click="handleJumpBottom"
+        >
+          <AppIcon name="chevrons_down" size="18px" />
+        </button>
+      </div>
     </div>
   </div>
 </template>
@@ -245,11 +290,9 @@ function handleJumpBottom(): void {
 <style scoped>
 /*
  * 几何合同（token 化）：
- * - 胶囊高 = 40px（对齐 AppIconButton 热区）
- * - 段宽 = 36px；分隔 1px
- * - 默认 inset：右 --space-md、底 --space-lg（Side Panel 由 prop 抬过 composer）
- * - 圆角 --radius-full；阴影 --shadow-popover-sm；描边 --border
- * - 窄 Side Panel：右下角 absolute + insetBottom 跟 --recall-dock-clearance，不挡 composer
+ * - 胶囊高 = 40px（对齐 AppIconButton 热区）；段宽 36px；分隔 1px → 宽 73
+ * - shell padding = --space-2xs（环与边框间隙）+ 半线宽；环线宽 2.5px
+ * - 默认 inset：右 --space-md、底 --space-lg
  */
 .app-scroll-jump {
   z-index: 4;
@@ -276,9 +319,49 @@ function handleJumpBottom(): void {
   }
 }
 
+.app-scroll-jump__shell {
+  position: relative;
+  display: inline-flex;
+  box-sizing: border-box;
+  /* 固定 footprint：胶囊 73×40 + 环间隙与半线宽；progress 不改此尺寸 */
+  width: calc(73px + 2 * (var(--space-2xs) + 1.25px));
+  height: calc(40px + 2 * (var(--space-2xs) + 1.25px));
+  padding: calc(var(--space-2xs) + 1.25px);
+  pointer-events: none;
+}
+
+.app-scroll-jump__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.app-scroll-jump__ring-track,
+.app-scroll-jump__ring-progress {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.app-scroll-jump__ring-track {
+  stroke: var(--border);
+}
+
+.app-scroll-jump__ring-progress {
+  stroke: var(--accent);
+  /* 禁止 dash 过渡：平滑滚动驱动弧；reduced-motion 直跳由 scroll behavior 保证 */
+  transition: none;
+}
+
 .app-scroll-jump__capsule {
   display: inline-flex;
+  box-sizing: border-box;
   align-items: stretch;
+  width: 73px;
   height: 40px;
   overflow: hidden;
   pointer-events: auto;

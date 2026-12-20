@@ -7,6 +7,7 @@ import {
   APP_SCROLL_JUMP_EDGE_THRESHOLD_PX,
   readAppScrollJumpGeometry,
   resolveAppScrollJumpMetrics,
+  resolveScrollProgress,
   scrollAppJumpTargetToBottom,
   scrollAppJumpTargetToTop
 } from '@/ui/app-scroll-jump'
@@ -159,5 +160,72 @@ describe('app-scroll-jump', () => {
     expect(scrollTo).toHaveBeenCalledWith(
       expect.objectContaining({ behavior: 'smooth', top: expect.any(Number) })
     )
+  })
+
+  describe('resolveScrollProgress', () => {
+    it('顶部 0、中间 0.5、底部 1', () => {
+      expect(
+        resolveScrollProgress({
+          scrollTop: 0,
+          clientHeight: 200,
+          scrollHeight: 1000,
+          maxScrollTop: 800
+        })
+      ).toBe(0)
+      expect(
+        resolveScrollProgress({
+          scrollTop: 400,
+          clientHeight: 200,
+          scrollHeight: 1000,
+          maxScrollTop: 800
+        })
+      ).toBe(0.5)
+      expect(
+        resolveScrollProgress({
+          scrollTop: 800,
+          clientHeight: 200,
+          scrollHeight: 1000,
+          maxScrollTop: 800
+        })
+      ).toBe(1)
+    })
+
+    it('overscroll 上下钳制到 0..1', () => {
+      expect(
+        resolveScrollProgress({
+          scrollTop: -20,
+          clientHeight: 200,
+          scrollHeight: 1000,
+          maxScrollTop: 800
+        })
+      ).toBe(0)
+      expect(
+        resolveScrollProgress({
+          scrollTop: 900,
+          clientHeight: 200,
+          scrollHeight: 1000,
+          maxScrollTop: 800
+        })
+      ).toBe(1)
+    })
+
+    it('分母为零返回 0', () => {
+      expect(
+        resolveScrollProgress({
+          scrollTop: 0,
+          clientHeight: 400,
+          scrollHeight: 400,
+          maxScrollTop: 0
+        })
+      ).toBe(0)
+      expect(
+        resolveScrollProgress({
+          scrollTop: 10,
+          clientHeight: 500,
+          scrollHeight: 400,
+          maxScrollTop: 0
+        })
+      ).toBe(0)
+    })
   })
 })

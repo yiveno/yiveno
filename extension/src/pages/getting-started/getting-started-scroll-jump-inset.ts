@@ -8,7 +8,8 @@ export const GETTING_STARTED_FOOTER_HEIGHT_CSS =
   'calc(var(--space-md) + 40px + var(--space-md))' as const
 
 /**
- * 胶囊距底 = footer 高各项 + `--space-sm` 空隙（比 footer 多一段，不压 Continue）。
+ * 胶囊+环 footprint 距底 = footer 高 + `--space-sm` + `--space-2xs`
+ *（环外伸约半线宽+间隙，须大于 sticky footer，不压 Continue）。
  */
 export const GETTING_STARTED_SCROLL_JUMP_INSET_BOTTOM_CSS =
-  'calc(var(--space-md) + 40px + var(--space-md) + var(--space-sm))' as const
+  'calc(var(--space-md) + 40px + var(--space-md) + var(--space-sm) + var(--space-2xs))' as const

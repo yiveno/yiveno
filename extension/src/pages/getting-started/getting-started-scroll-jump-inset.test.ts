@@ -20,6 +20,7 @@ describe('getting-started-scroll-jump-inset', () => {
     expect(GETTING_STARTED_SCROLL_JUMP_INSET_BOTTOM_CSS).toContain('var(--space-md)')
     expect(GETTING_STARTED_SCROLL_JUMP_INSET_BOTTOM_CSS).toContain('40px')
     expect(GETTING_STARTED_SCROLL_JUMP_INSET_BOTTOM_CSS).toContain('var(--space-sm)')
+    expect(GETTING_STARTED_SCROLL_JUMP_INSET_BOTTOM_CSS).toContain('var(--space-2xs)')
     expect(GETTING_STARTED_SCROLL_JUMP_INSET_BOTTOM_CSS.length).toBeGreaterThan(
       GETTING_STARTED_FOOTER_HEIGHT_CSS.length
     )
