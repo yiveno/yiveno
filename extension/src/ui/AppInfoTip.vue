@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
  * Label 旁 info 图标 + 浮层机制说明（B 档）。
- * 三路可达：悬停（短延迟）、键盘 focus、点击切换；Esc 关闭；overlay 不占文档流。
+ * 触发：interestfor + popover=hint（悬停/焦点/UA 延时）；点击 togglePopover；
+ * 定位：隐式锚 + position-area / position-try；无 JS 量测/翻转/延时/外部点击。
  */
-import { nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { ref, useId } from 'vue'
 
 import AppIcon from '@/ui/icons/AppIcon.vue'
 
@@ -18,99 +19,24 @@ const props = defineProps<{
 
 const tipId = useId()
 const open = ref(false)
-/** 点击切换钉住；悬停/焦点离开时不因 unpin 以外的路径关掉 */
-const pinned = ref(false)
-const triggerRef = ref<HTMLButtonElement | null>(null)
 const bubbleRef = ref<HTMLElement | null>(null)
-const coords = ref({ top: 0, left: 0 })
 
-const HOVER_DELAY_MS = 280
-const VIEWPORT_MARGIN = 8
-const GAP = 6
-
-let hoverTimer: ReturnType<typeof setTimeout> | null = null
-
-function clearHoverTimer(): void {
-  if (hoverTimer == null) {
-    return
-  }
-  clearTimeout(hoverTimer)
-  hoverTimer = null
-}
-
-function positionBubble(): void {
-  const trigger = triggerRef.value
-  const bubble = bubbleRef.value
-  if (!trigger || !bubble) {
-    return
-  }
-  const tr = trigger.getBoundingClientRect()
-  const br = bubble.getBoundingClientRect()
-  let top = tr.top - br.height - GAP
-  if (top < VIEWPORT_MARGIN) {
-    top = tr.bottom + GAP
-  }
-  if (top + br.height > window.innerHeight - VIEWPORT_MARGIN) {
-    top = Math.max(VIEWPORT_MARGIN, window.innerHeight - VIEWPORT_MARGIN - br.height)
-  }
-  let left = tr.left + tr.width / 2 - br.width / 2
-  left = Math.min(Math.max(VIEWPORT_MARGIN, left), window.innerWidth - VIEWPORT_MARGIN - br.width)
-  coords.value = { top, left }
-}
-
-async function show(): Promise<void> {
-  if (!props.text.trim()) {
-    return
-  }
-  open.value = true
-  await nextTick()
-  positionBubble()
-}
-
-function hideUnlessPinned(): void {
-  if (pinned.value) {
-    return
-  }
-  open.value = false
-}
-
-function closeAll(): void {
-  clearHoverTimer()
-  pinned.value = false
-  open.value = false
-}
-
-function onPointerEnter(): void {
-  clearHoverTimer()
-  hoverTimer = setTimeout(() => {
-    void show()
-  }, HOVER_DELAY_MS)
-}
-
-function onPointerLeave(): void {
-  clearHoverTimer()
-  hideUnlessPinned()
-}
-
-function onFocus(): void {
-  clearHoverTimer()
-  void show()
-}
-
-function onBlur(): void {
-  hideUnlessPinned()
+function onToggle(event: Event): void {
+  const next = (event as Event & { newState?: string }).newState
+  open.value = next === 'open'
 }
 
 function onClick(event: MouseEvent): void {
   event.preventDefault()
   event.stopPropagation()
-  clearHoverTimer()
-  if (pinned.value) {
-    closeAll()
+  if (!props.text.trim()) {
     return
   }
-  pinned.value = true
-  void show()
+  const bubble = bubbleRef.value
+  if (!bubble || typeof bubble.togglePopover !== 'function') {
+    return
+  }
+  bubble.togglePopover()
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -119,82 +45,37 @@ function onKeydown(event: KeyboardEvent): void {
   }
   event.preventDefault()
   event.stopPropagation()
-  closeAll()
+  const bubble = bubbleRef.value
+  if (bubble && typeof bubble.hidePopover === 'function') {
+    bubble.hidePopover()
+  }
 }
-
-function onDocumentPointerDown(event: PointerEvent): void {
-  if (!pinned.value || !open.value) {
-    return
-  }
-  const target = event.target
-  if (!(target instanceof Node)) {
-    return
-  }
-  if (triggerRef.value?.contains(target) || bubbleRef.value?.contains(target)) {
-    return
-  }
-  closeAll()
-}
-
-function onViewportChange(): void {
-  if (!open.value) {
-    return
-  }
-  positionBubble()
-}
-
-watch(
-  () => props.text,
-  () => {
-    if (open.value) {
-      void nextTick(() => positionBubble())
-    }
-  }
-)
-
-onMounted(() => {
-  document.addEventListener('pointerdown', onDocumentPointerDown, true)
-  window.addEventListener('resize', onViewportChange)
-  window.addEventListener('scroll', onViewportChange, true)
-})
-
-onBeforeUnmount(() => {
-  clearHoverTimer()
-  document.removeEventListener('pointerdown', onDocumentPointerDown, true)
-  window.removeEventListener('resize', onViewportChange)
-  window.removeEventListener('scroll', onViewportChange, true)
-})
 </script>
 
 <template>
   <span class="app-info-tip" @keydown="onKeydown">
     <button
-      ref="triggerRef"
       type="button"
       class="app-info-tip__trigger"
+      :interestfor="text.trim() ? tipId : undefined"
       :aria-label="ariaLabel"
       :aria-expanded="open ? 'true' : 'false'"
       :aria-describedby="open ? tipId : undefined"
-      @pointerenter="onPointerEnter"
-      @pointerleave="onPointerLeave"
-      @focus="onFocus"
-      @blur="onBlur"
       @click="onClick"
     >
       <AppIcon name="info" size="14px" aria-hidden="true" />
     </button>
-    <Teleport to="body">
-      <div
-        v-show="open"
-        :id="tipId"
-        ref="bubbleRef"
-        class="app-info-tip__bubble"
-        role="tooltip"
-        :style="{ top: `${coords.top}px`, left: `${coords.left}px` }"
-      >
-        {{ text }}
-      </div>
-    </Teleport>
+    <div
+      v-if="text.trim()"
+      :id="tipId"
+      ref="bubbleRef"
+      class="app-info-tip__bubble"
+      popover="hint"
+      role="tooltip"
+      @toggle="onToggle"
+    >
+      {{ text }}
+    </div>
   </span>
 </template>
 
@@ -235,13 +116,18 @@ onBeforeUnmount(() => {
   outline-offset: 1px;
 }
 
+/*
+ * interestfor 触发时触发器为隐式锚；覆盖 UA popover 居中。
+ * position-area + try：上优先，溢出翻下。
+ */
 .app-info-tip__bubble {
-  position: fixed;
-  z-index: var(--z-popover);
   box-sizing: border-box;
+  inset: auto;
   width: max-content;
   max-width: min(18rem, calc(100vw - 16px));
+  margin: 0;
   padding: var(--space-2xs) var(--space-xs);
+  border: none;
   border-radius: var(--radius-sm);
   font-size: var(--text-caption);
   font-weight: var(--font-weight-regular);
@@ -251,6 +137,12 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
   color: var(--on-inverse);
   background: var(--on-surface);
-  pointer-events: none;
+  position-area: block-start;
+  position-try-fallbacks: flip-block;
+  margin-block-end: 6px;
+}
+
+.app-info-tip__bubble:popover-open {
+  z-index: var(--z-popover);
 }
 </style>

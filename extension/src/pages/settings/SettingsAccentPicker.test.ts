@@ -1,8 +1,10 @@
 /**
- * Accent 下拉：Teleport+fixed 不顶布局；键盘 / aria 不回归。
+ * Accent 下拉：popover=auto 顶层；键盘 / aria 不回归。
  * @vitest-environment happy-dom
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick, type App } from 'vue'
 
 import type { AccentPreference } from '@/core/settings/accent-preference'
@@ -23,12 +25,43 @@ describe('SettingsAccentPicker', () => {
   let app: App | null = null
   let host: HTMLElement | null = null
 
+  beforeEach(() => {
+    function dispatchToggle(el: HTMLElement, newState: 'open' | 'closed'): void {
+      const oldState = newState === 'open' ? 'closed' : 'open'
+      el.dispatchEvent(
+        Object.assign(new Event('toggle'), { newState, oldState }) as Event & {
+          newState: string
+          oldState: string
+        }
+      )
+    }
+    HTMLElement.prototype.showPopover = vi.fn(function (this: HTMLElement) {
+      this.setAttribute('data-test-open', '1')
+      dispatchToggle(this, 'open')
+    })
+    HTMLElement.prototype.hidePopover = vi.fn(function (this: HTMLElement) {
+      this.removeAttribute('data-test-open')
+      dispatchToggle(this, 'closed')
+    })
+    HTMLElement.prototype.togglePopover = vi.fn(function (this: HTMLElement) {
+      if (this.getAttribute('data-test-open') === '1') {
+        this.hidePopover()
+        return false
+      }
+      this.showPopover()
+      return true
+    })
+  })
+
   afterEach(() => {
     app?.unmount()
     app = null
     host?.remove()
     host = null
     document.body.querySelectorAll('.settings-accent-picker__menu').forEach(el => el.remove())
+    Reflect.deleteProperty(HTMLElement.prototype, 'showPopover')
+    Reflect.deleteProperty(HTMLElement.prototype, 'hidePopover')
+    Reflect.deleteProperty(HTMLElement.prototype, 'togglePopover')
   })
 
   function mount(modelValue: AccentPreference = 'sage'): {
@@ -82,25 +115,37 @@ describe('SettingsAccentPicker', () => {
     expect(document.getElementById(nameId!)?.textContent).toBe('Sage')
   })
 
-  it('展开时菜单 Teleport 到 body 且为 fixed，卡片高度不变；无 aria-activedescendant', async () => {
+  it('展开时菜单 popover=auto；卡片高度不变；无 aria-activedescendant', async () => {
     const { card, trigger } = mount()
     const heightBefore = card.getBoundingClientRect().height
     trigger.click()
     await nextTick()
     await nextTick()
-    await nextTick()
 
-    const menu = document.body.querySelector<HTMLElement>('.settings-accent-picker__menu')
+    const menu = card.querySelector<HTMLElement>('.settings-accent-picker__menu')
     expect(menu).toBeTruthy()
-    expect(card.contains(menu!)).toBe(false)
-    // 几何由 inline style 写入（CSS 文件未进本单测）
-    expect(menu!.getAttribute('style') ?? '').toMatch(/position:\s*fixed/)
+    expect(menu!.getAttribute('popover')).toBe('auto')
     expect(menu!.getAttribute('role')).toBe('listbox')
     expect(menu!.hasAttribute('aria-activedescendant')).toBe(false)
     expect(menu!.querySelectorAll('[role="option"]')).toHaveLength(8)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
 
     const heightAfter = card.getBoundingClientRect().height
     expect(heightAfter).toBe(heightBefore)
+  })
+
+  it('色点 data-accent + CSS light-dark；源码无 MutationObserver', async () => {
+    const { trigger } = mount()
+    await nextTick()
+    const swatch = trigger.querySelector<HTMLElement>('.settings-accent-picker__swatch')
+    expect(swatch).toBeTruthy()
+    expect(swatch!.getAttribute('data-accent')).toBe('sage')
+    const vueSrc = readFileSync(resolve(import.meta.dirname, 'SettingsAccentPicker.vue'), 'utf8')
+    expect(vueSrc).not.toMatch(/MutationObserver/)
+    const css = readFileSync(resolve(import.meta.dirname, 'settings-panel.css'), 'utf8')
+    expect(css).toMatch(
+      /\.settings-accent-picker__swatch\[data-accent=['"]sage['"]\]\s*\{[\s\S]*?light-dark\(/
+    )
   })
 
   it('ArrowDown 打开；Esc 关闭并把焦点还回触发器', async () => {
@@ -109,8 +154,7 @@ describe('SettingsAccentPicker', () => {
     trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
     await nextTick()
     await nextTick()
-    await nextTick()
-    const menu = document.body.querySelector<HTMLElement>('.settings-accent-picker__menu')
+    const menu = host!.querySelector<HTMLElement>('.settings-accent-picker__menu')
     expect(menu).toBeTruthy()
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
 
@@ -128,8 +172,7 @@ describe('SettingsAccentPicker', () => {
     trigger.click()
     await nextTick()
     await nextTick()
-    await nextTick()
-    const menu = document.body.querySelector<HTMLElement>('.settings-accent-picker__menu')
+    const menu = host!.querySelector<HTMLElement>('.settings-accent-picker__menu')
     expect(menu).toBeTruthy()
     const options = [...menu!.querySelectorAll<HTMLElement>('[role="option"]')]
     expect(options).toHaveLength(8)
@@ -147,14 +190,14 @@ describe('SettingsAccentPicker', () => {
     expect(document.activeElement).toBe(options[7])
   })
 
-  it('点击菜单外关闭', async () => {
+  it('popover light-dismiss：hidePopover 后 aria-expanded 关', async () => {
     const { trigger } = mount()
     trigger.click()
     await nextTick()
-    await nextTick()
-    await nextTick()
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
-    document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    const menu = host!.querySelector<HTMLElement>('.settings-accent-picker__menu')
+    expect(menu).toBeTruthy()
+    menu!.hidePopover()
     await nextTick()
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
   })

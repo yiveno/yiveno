@@ -1120,23 +1120,22 @@ button.settings-privacy-banner__link {
   gap: var(--space-xs);
 }
 
-/* 选中框：绝对层 transform 滑动；卡本身透明边框占位，切换零重排 */
+/*
+ * 选中框：CSS anchor（复用 list-selection 模式：选中卡挂 anchor-name；
+ * 指示层 position-anchor + inset: anchor(*)；禁 position-area / JS 量测）。
+ * 视觉 = accent 描边框（非 list-selection 底+短条）。
+ */
 .settings-color-mode-picker__indicator {
   position: absolute;
-  top: 0;
-  left: 0;
   z-index: calc(var(--z-base) + 1);
   box-sizing: border-box;
+  pointer-events: none;
+  position-anchor: var(--list-selection-anchor-name);
+  inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
   border: 2px solid var(--accent);
   border-radius: var(--radius);
-  pointer-events: none;
-}
-
-.settings-color-mode-picker__indicator--ready {
-  transition:
-    transform var(--motion-duration-medium) var(--motion-easing-standard),
-    width var(--motion-duration-medium) var(--motion-easing-standard),
-    height var(--motion-duration-medium) var(--motion-easing-standard);
+  background: transparent;
+  transition: inset var(--motion-duration-medium) var(--motion-easing-standard);
 }
 
 .settings-color-mode-card {
@@ -1280,6 +1279,7 @@ button.settings-privacy-banner__link {
   color: var(--on-surface);
   background: var(--surface-raised);
   cursor: pointer;
+  anchor-name: var(--settings-accent-anchor);
 }
 
 .settings-accent-picker__trigger:hover:not(:disabled) {
@@ -1304,6 +1304,44 @@ button.settings-privacy-banner__link {
   border-radius: var(--radius-full);
 }
 
+/*
+ * 色点 light-dark：跟 :root color-scheme（由 data-color-scheme 驱动）。
+ * 色值与 ACCENT_TOKEN_VALUES.*.accent 同源；禁 MutationObserver 读 scheme。
+ */
+/* stylelint-disable color-no-hex -- Accent 色点与 accent-preference 同源字面量 */
+.settings-accent-picker__swatch[data-accent='sage'] {
+  background: light-dark(#4b6054, #8fad9c);
+}
+
+.settings-accent-picker__swatch[data-accent='blue'] {
+  background: light-dark(#2a5a8c, #6eb0e8);
+}
+
+.settings-accent-picker__swatch[data-accent='amber'] {
+  background: light-dark(#7a4e14, #e0b05a);
+}
+
+.settings-accent-picker__swatch[data-accent='rose'] {
+  background: light-dark(#8a3048, #e088a0);
+}
+
+.settings-accent-picker__swatch[data-accent='violet'] {
+  background: light-dark(#5a3488, #b894e0);
+}
+
+.settings-accent-picker__swatch[data-accent='graphite'] {
+  background: light-dark(#3a4240, #a8b2ae);
+}
+
+.settings-accent-picker__swatch[data-accent='teal'] {
+  background: light-dark(#1a5f5b, #5ec4bc);
+}
+
+.settings-accent-picker__swatch[data-accent='terracotta'] {
+  background: light-dark(#8a3d28, #e09270);
+}
+/* stylelint-enable color-no-hex */
+
 .settings-accent-picker__name {
   flex: 1;
   font-size: var(--text-meta);
@@ -1317,15 +1355,16 @@ button.settings-privacy-banner__link {
 }
 
 /*
- * 菜单 Teleport 到 body + fixed（几何由组件写 inline）。
- * 勿改回 absolute 挂在 card 内：settings-group__card overflow:hidden 会裁切。
+ * 菜单 popover=auto：顶层逃出 settings-group__card overflow:hidden。
+ * 宽≥触发器；右缘对齐；下优先、溢出翻上。禁 JS 量测。
  */
 .settings-accent-picker__menu {
-  position: fixed;
   z-index: var(--z-popover);
   display: grid;
   gap: var(--space-3xs);
   box-sizing: border-box;
+  inset: auto;
+  width: max(anchor-size(width), 140px);
   margin: 0;
   padding: var(--space-2xs);
   border: 1px solid var(--border);
@@ -1333,6 +1372,19 @@ button.settings-privacy-banner__link {
   background: var(--surface-raised);
   box-shadow: var(--shadow-menu);
   list-style: none;
+  position-anchor: var(--settings-accent-anchor);
+  top: calc(anchor(bottom) + 4px);
+  right: anchor(right);
+  left: auto;
+  bottom: auto;
+  position-try-fallbacks: --settings-accent-menu-above;
+}
+
+@position-try --settings-accent-menu-above {
+  top: auto;
+  bottom: calc(anchor(top) + 4px);
+  right: anchor(right);
+  left: auto;
 }
 
 .settings-accent-picker__option {
@@ -1382,7 +1434,7 @@ button.settings-privacy-banner__link {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .settings-color-mode-picker__indicator--ready {
+  .settings-color-mode-picker__indicator {
     transition: none;
   }
 }

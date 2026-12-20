@@ -1,5 +1,5 @@
 /**
- * AppInfoTip：悬停延迟 / 焦点 / 点击切换 / Esc / aria 契约。
+ * AppInfoTip：interestfor / popover=hint / 点击 toggle / Esc / aria 契约。
  * @vitest-environment happy-dom
  */
 import { createApp, h, nextTick, type App } from 'vue'
@@ -25,11 +25,37 @@ function mountTip(text = 'Mechanism detail'): MountResult {
   return { app, root }
 }
 
-describe('AppInfoTip 三路触发与 aria', () => {
+describe('AppInfoTip interestfor + popover hint', () => {
   const mounts: MountResult[] = []
 
   beforeEach(() => {
-    vi.useFakeTimers()
+    // happy-dom 无 ToggleEvent / Popover；桩出供点击与 aria 同步
+    function dispatchToggle(el: HTMLElement, newState: 'open' | 'closed'): void {
+      const oldState = newState === 'open' ? 'closed' : 'open'
+      el.dispatchEvent(
+        Object.assign(new Event('toggle'), { newState, oldState }) as Event & {
+          newState: string
+          oldState: string
+        }
+      )
+    }
+    HTMLElement.prototype.showPopover = vi.fn(function (this: HTMLElement) {
+      dispatchToggle(this, 'open')
+    })
+    HTMLElement.prototype.hidePopover = vi.fn(function (this: HTMLElement) {
+      dispatchToggle(this, 'closed')
+    })
+    HTMLElement.prototype.togglePopover = vi.fn(function (this: HTMLElement) {
+      const open = this.getAttribute('data-test-open') === '1'
+      if (open) {
+        this.removeAttribute('data-test-open')
+        this.hidePopover()
+        return false
+      }
+      this.setAttribute('data-test-open', '1')
+      this.showPopover()
+      return true
+    })
   })
 
   afterEach(() => {
@@ -37,70 +63,68 @@ describe('AppInfoTip 三路触发与 aria', () => {
       m.app.unmount()
       m.root.remove()
     }
-    vi.useRealTimers()
+    Reflect.deleteProperty(HTMLElement.prototype, 'showPopover')
+    Reflect.deleteProperty(HTMLElement.prototype, 'hidePopover')
+    Reflect.deleteProperty(HTMLElement.prototype, 'togglePopover')
   })
 
-  it('悬停短延迟后显示；aria-describedby 关联 tooltip', async () => {
+  it('触发钮挂 interestfor；气泡 popover=hint + role=tooltip', async () => {
     const m = mountTip()
     mounts.push(m)
     await nextTick()
     const trigger = m.root.querySelector<HTMLButtonElement>('.app-info-tip__trigger')
+    const bubble = m.root.querySelector<HTMLElement>('.app-info-tip__bubble')
     expect(trigger).toBeTruthy()
+    expect(bubble).toBeTruthy()
     expect(trigger!.getAttribute('aria-label')).toBe('More information')
     expect(trigger!.getAttribute('aria-expanded')).toBe('false')
-
-    trigger!.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }))
-    await nextTick()
-    expect(trigger!.getAttribute('aria-expanded')).toBe('false')
-
-    await vi.advanceTimersByTimeAsync(280)
-    await nextTick()
-    expect(trigger!.getAttribute('aria-expanded')).toBe('true')
-    const describedBy = trigger!.getAttribute('aria-describedby')
-    expect(describedBy).toBeTruthy()
-    const bubble = document.getElementById(describedBy!)
-    expect(bubble).toBeTruthy()
+    const interestFor = trigger!.getAttribute('interestfor')
+    expect(interestFor).toBeTruthy()
+    expect(bubble!.id).toBe(interestFor)
+    expect(bubble!.getAttribute('popover')).toBe('hint')
     expect(bubble!.getAttribute('role')).toBe('tooltip')
     expect(bubble!.textContent).toContain('Mechanism detail')
   })
 
-  it('键盘 focus 立即显示；Esc 关闭且焦点仍在触发钮', async () => {
+  it('点击 togglePopover；aria-expanded / aria-describedby 随 toggle 同步', async () => {
+    const m = mountTip()
+    mounts.push(m)
+    await nextTick()
+    const trigger = m.root.querySelector<HTMLButtonElement>('.app-info-tip__trigger')
+    const bubble = m.root.querySelector<HTMLElement>('.app-info-tip__bubble')
+    expect(trigger && bubble).toBeTruthy()
+
+    trigger!.click()
+    await nextTick()
+    expect(bubble!.togglePopover).toHaveBeenCalled()
+    expect(trigger!.getAttribute('aria-expanded')).toBe('true')
+    expect(trigger!.getAttribute('aria-describedby')).toBe(bubble!.id)
+
+    trigger!.click()
+    await nextTick()
+    expect(trigger!.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('Esc 关闭且焦点仍在触发钮', async () => {
     const m = mountTip()
     mounts.push(m)
     await nextTick()
     const wrap = m.root.querySelector<HTMLElement>('.app-info-tip')
     const trigger = m.root.querySelector<HTMLButtonElement>('.app-info-tip__trigger')
-    expect(wrap && trigger).toBeTruthy()
+    const bubble = m.root.querySelector<HTMLElement>('.app-info-tip__bubble')
+    expect(wrap && trigger && bubble).toBeTruthy()
+
     trigger!.focus()
-    trigger!.dispatchEvent(new FocusEvent('focus'))
+    trigger!.click()
     await nextTick()
     expect(trigger!.getAttribute('aria-expanded')).toBe('true')
-    expect(document.activeElement).toBe(trigger)
 
     wrap!.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
     )
     await nextTick()
+    expect(bubble!.hidePopover).toHaveBeenCalled()
     expect(trigger!.getAttribute('aria-expanded')).toBe('false')
     expect(document.activeElement).toBe(trigger)
-  })
-
-  it('点击切换钉住显示；再点关闭', async () => {
-    const m = mountTip()
-    mounts.push(m)
-    await nextTick()
-    const trigger = m.root.querySelector<HTMLButtonElement>('.app-info-tip__trigger')
-    expect(trigger).toBeTruthy()
-    trigger!.click()
-    await nextTick()
-    expect(trigger!.getAttribute('aria-expanded')).toBe('true')
-
-    trigger!.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }))
-    await nextTick()
-    expect(trigger!.getAttribute('aria-expanded')).toBe('true')
-
-    trigger!.click()
-    await nextTick()
-    expect(trigger!.getAttribute('aria-expanded')).toBe('false')
   })
 })

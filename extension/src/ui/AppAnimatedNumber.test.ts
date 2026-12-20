@@ -1,8 +1,8 @@
 /**
- * AppAnimatedNumber：终值到达、reduced-motion 直切、卸载取消 rAF。
+ * AppAnimatedNumber：CSS 变量终值、首挂不开过渡类、i18n 拆分。
  */
 import { createApp, h, nextTick, reactive, type App } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import AppAnimatedNumber from '@/ui/AppAnimatedNumber.vue'
 import {
@@ -38,14 +38,14 @@ describe('app-animated-number 纯函数', () => {
       suffix: ' saved'
     })
   })
+
+  it('时长常量与 CSS 契约对齐', () => {
+    expect(ANIMATED_NUMBER_DURATION_MS).toBe(300)
+  })
 })
 
 describe('AppAnimatedNumber', () => {
   const mounts: MountResult[] = []
-  let rafQueue: FrameRequestCallback[] = []
-  let nextRafId = 1
-  let cancelSpy: ReturnType<typeof vi.fn>
-  let reducedMotion = false
 
   function mountNumber(initial: number): MountResult {
     const state = reactive<MountState>({ value: initial })
@@ -62,117 +62,42 @@ describe('AppAnimatedNumber', () => {
     return result
   }
 
-  function textOf(root: HTMLElement): string {
-    return root.querySelector('.app-animated-number')?.textContent?.trim() ?? ''
-  }
-
-  /** 推进一帧；返回是否还有挂起的 rAF。 */
-  function flushOneFrame(now: number): boolean {
-    const cbs = rafQueue.splice(0)
-    for (const cb of cbs) {
-      cb(now)
+  function elOf(root: HTMLElement): HTMLElement {
+    const el = root.querySelector<HTMLElement>('.app-animated-number')
+    if (!el) {
+      throw new Error('missing .app-animated-number')
     }
-    return rafQueue.length > 0
+    return el
   }
-
-  function flushUntilIdle(startNow: number): void {
-    let now = startNow
-    let guard = 0
-    while (rafQueue.length > 0 && guard < 40) {
-      now += ANIMATED_NUMBER_DURATION_MS / 5
-      flushOneFrame(now)
-      guard += 1
-    }
-  }
-
-  beforeEach(() => {
-    rafQueue = []
-    nextRafId = 1
-    reducedMotion = false
-    cancelSpy = vi.fn((id: number) => {
-      void id
-      rafQueue = []
-    })
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-      rafQueue.push(cb)
-      const id = nextRafId
-      nextRafId += 1
-      return id
-    })
-    vi.stubGlobal('cancelAnimationFrame', cancelSpy)
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query.includes('prefers-reduced-motion') ? reducedMotion : false,
-      media: query,
-      onchange: null,
-      addListener: () => undefined,
-      removeListener: () => undefined,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-      dispatchEvent: () => false
-    }))
-    const frozenNow = 1_000
-    vi.spyOn(performance, 'now').mockImplementation(() => frozenNow)
-  })
 
   afterEach(() => {
     for (const m of mounts.splice(0)) {
       m.app.unmount()
       m.root.remove()
     }
-    vi.restoreAllMocks()
-    vi.unstubAllGlobals()
   })
 
-  it('首次挂载直接显示终值，不入队 rAF', async () => {
+  it('首次挂载直接写终值 CSS 变量；首帧无 --animate', async () => {
     const m = mountNumber(42)
     await nextTick()
-    expect(textOf(m.root)).toBe('42')
-    expect(rafQueue).toHaveLength(0)
+    const el = elOf(m.root)
+    expect(el.style.getPropertyValue('--app-animated-number').trim()).toBe('42')
+    expect(el.getAttribute('aria-hidden')).toBe('true')
+    // onMounted+nextTick 后才开过渡
+    expect(el.classList.contains('app-animated-number--animate')).toBe(false)
+    await nextTick()
+    expect(el.classList.contains('app-animated-number--animate')).toBe(true)
   })
 
-  it('值变化后滚动至终值', async () => {
+  it('值变化时更新 CSS 变量（动画由 CSS transition 承担）', async () => {
     const m = mountNumber(10)
     await nextTick()
-    expect(textOf(m.root)).toBe('10')
+    await nextTick()
+    expect(elOf(m.root).style.getPropertyValue('--app-animated-number').trim()).toBe('10')
 
     m.state.value = 20
     await nextTick()
-    expect(rafQueue.length).toBeGreaterThan(0)
-
-    // 首帧：elapsed≈0 → 仍接近起点
-    flushOneFrame(1_000)
-    await nextTick()
-    expect(Number(textOf(m.root))).toBeGreaterThanOrEqual(10)
-
-    flushUntilIdle(1_000)
-    await nextTick()
-    expect(textOf(m.root)).toBe('20')
-    expect(rafQueue).toHaveLength(0)
-  })
-
-  it('prefers-reduced-motion 时直接切换到终值', async () => {
-    reducedMotion = true
-    const m = mountNumber(5)
-    await nextTick()
-    m.state.value = 99
-    await nextTick()
-    expect(textOf(m.root)).toBe('99')
-    expect(rafQueue).toHaveLength(0)
-  })
-
-  it('卸载时取消未完成的 rAF', async () => {
-    const m = mountNumber(1)
-    await nextTick()
-    m.state.value = 100
-    await nextTick()
-    expect(rafQueue.length).toBeGreaterThan(0)
-
-    cancelSpy.mockClear()
-    m.app.unmount()
-    m.root.remove()
-    mounts.splice(mounts.indexOf(m), 1)
-
-    expect(cancelSpy).toHaveBeenCalled()
-    expect(rafQueue).toHaveLength(0)
+    expect(elOf(m.root).style.getPropertyValue('--app-animated-number').trim()).toBe('20')
+    expect(elOf(m.root).classList.contains('app-animated-number--animate')).toBe(true)
   })
 })

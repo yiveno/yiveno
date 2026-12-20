@@ -3,6 +3,8 @@
  */
 import { createApp, nextTick, type App } from 'vue'
 import { afterEach, describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 import SettingsColorModePicker from '@/pages/settings/SettingsColorModePicker.vue'
 
@@ -46,6 +48,8 @@ describe('SettingsColorModePicker', () => {
     expect(radios[1]!.getAttribute('aria-checked')).toBe('false')
     expect(radios[0]!.hasAttribute('aria-pressed')).toBe(false)
     expect(radios[1]!.hasAttribute('aria-pressed')).toBe(false)
+    expect(radios[0]!.classList.contains('list-selection-item--selected')).toBe(true)
+    expect(radios[1]!.classList.contains('list-selection-item--selected')).toBe(false)
 
     ;(radios[2] as HTMLButtonElement).click()
     await nextTick()
@@ -70,12 +74,28 @@ describe('SettingsColorModePicker', () => {
     expect(document.activeElement).toBe(dark)
   })
 
-  it('选中指示层存在且用 transform 定位（不依赖 aria-pressed）', async () => {
+  it('选中指示层存在；无 JS transform 量测；根覆写实例锚名', async () => {
     mountPicker('system')
     await nextTick()
+    const root = host!.querySelector<HTMLElement>('.settings-color-mode-picker')
     const indicator = host!.querySelector('.settings-color-mode-picker__indicator')
+    expect(root).toBeTruthy()
     expect(indicator).toBeTruthy()
-    expect((indicator as HTMLElement).style.transform).toMatch(/translate\(/)
+    expect((indicator as HTMLElement).getAttribute('style')).toBeNull()
     expect(host!.querySelector('[aria-pressed]')).toBeNull()
+    const anchorVar = root!.style.getPropertyValue('--list-selection-anchor-name').trim()
+    expect(anchorVar).toMatch(/^--settings-color-mode-/)
+  })
+
+  it('settings-panel.css：指示层用 inset anchor，禁 position-area / transform 量测', () => {
+    const css = readFileSync(resolve(import.meta.dirname, 'settings-panel.css'), 'utf8')
+    expect(css).toMatch(
+      /\.settings-color-mode-picker__indicator\s*\{[\s\S]*?inset:\s*anchor\(top\)\s+anchor\(right\)\s+anchor\(bottom\)\s+anchor\(left\)/
+    )
+    expect(css).toMatch(
+      /\.settings-color-mode-picker__indicator\s*\{[\s\S]*?position-anchor:\s*var\(--list-selection-anchor-name\)/
+    )
+    expect(css).not.toMatch(/settings-color-mode-picker__indicator[\s\S]{0,400}position-area:/)
+    expect(css).not.toMatch(/settings-color-mode-picker__indicator--ready/)
   })
 })

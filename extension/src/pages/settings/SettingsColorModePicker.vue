@@ -2,9 +2,9 @@
 /**
  * 外观 · 颜色模式三档卡片单选。
  * 评估：AppRadioGroup 仅承载圆点+文案行，无卡面预览壳 → 保留手写 radiogroup；键盘与 aria 对齐原语。
- * 选中框：绝对定位指示层 transform 滑动（不重排）；减动效时无过渡直接落位。
+ * 选中框：CSS anchor（实例锚名 + inset: anchor(*)；禁 position-area / JS 量测）。
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, useId } from 'vue'
 
 import type { ColorModePreference } from '@/core/settings/color-mode'
 import {
@@ -49,44 +49,18 @@ const options: readonly {
   }
 ]
 
-const rootRef = ref<HTMLElement | null>(null)
 const buttonRefs = ref<Array<HTMLButtonElement | null>>([])
-/** 首帧量完几何后再开 transition，避免挂载时从 0 滑入 */
-const indicatorReady = ref(false)
-const indicatorStyle = ref<Record<string, string>>({
-  width: '0px',
-  height: '0px',
-  transform: 'translate(0px, 0px)'
-})
-
-const selectedIndex = computed(() =>
-  Math.max(
-    0,
-    options.findIndex(option => option.value === props.modelValue)
-  )
-)
+/** 本实例锚名，避免与同页 AppSectionTabs 抢 --list-selection-anchor-name */
+const instanceAnchor = `--settings-color-mode-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+const selectionAnchorVarStyle = computed(() => ({
+  '--list-selection-anchor-name': instanceAnchor
+}))
 
 function setButtonRef(el: unknown, index: number): void {
   if (el instanceof HTMLButtonElement) {
     buttonRefs.value[index] = el
   } else if (el == null) {
     buttonRefs.value[index] = null
-  }
-}
-
-/** 按选中卡几何写指示框（相对 picker 根；仅 transform/宽高，不重排卡）。 */
-function syncIndicator(): void {
-  const root = rootRef.value
-  const button = buttonRefs.value[selectedIndex.value]
-  if (!root || !button) {
-    return
-  }
-  const rootRect = root.getBoundingClientRect()
-  const buttonRect = button.getBoundingClientRect()
-  indicatorStyle.value = {
-    width: `${Math.round(buttonRect.width)}px`,
-    height: `${Math.round(buttonRect.height)}px`,
-    transform: `translate(${Math.round(buttonRect.left - rootRect.left)}px, ${Math.round(buttonRect.top - rootRect.top)}px)`
   }
 }
 
@@ -138,58 +112,25 @@ async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
   await nextTick()
   buttonRefs.value[next]?.focus()
 }
-
-watch(
-  () => props.modelValue,
-  async () => {
-    await nextTick()
-    syncIndicator()
-  }
-)
-
-let resizeObserver: ResizeObserver | null = null
-
-onMounted(async () => {
-  await nextTick()
-  syncIndicator()
-  // 下一帧再开过渡，避免首帧 width 0→实宽动画
-  requestAnimationFrame(() => {
-    indicatorReady.value = true
-  })
-  if (typeof ResizeObserver === 'function' && rootRef.value) {
-    resizeObserver = new ResizeObserver(() => {
-      syncIndicator()
-    })
-    resizeObserver.observe(rootRef.value)
-  }
-})
-
-onBeforeUnmount(() => {
-  resizeObserver?.disconnect()
-  resizeObserver = null
-})
 </script>
 
 <template>
   <div
-    ref="rootRef"
     class="settings-color-mode-picker"
+    :style="selectionAnchorVarStyle"
     role="radiogroup"
     :aria-label="groupLabel"
     :aria-disabled="disabled ? 'true' : undefined"
   >
-    <div
-      class="settings-color-mode-picker__indicator"
-      :class="{ 'settings-color-mode-picker__indicator--ready': indicatorReady }"
-      :style="indicatorStyle"
-      aria-hidden="true"
-    />
+    <!-- 选中框：CSS anchor 贴选中卡；无短条（表面覆写指示层视觉） -->
+    <div class="settings-color-mode-picker__indicator" aria-hidden="true" />
     <button
       v-for="(option, index) in options"
       :key="option.value"
       :ref="el => setButtonRef(el, index)"
       type="button"
       class="settings-color-mode-card list-selection-item"
+      :class="{ 'list-selection-item--selected': modelValue === option.value }"
       role="radio"
       :aria-checked="modelValue === option.value ? 'true' : 'false'"
       :aria-label="option.label()"
