@@ -1,21 +1,38 @@
 /**
- * H22：卡后三件套（show-more / after-cards / quick-feedback）几何契约。
- * pending（saneFusionPending）与 ready 须同高预留槽——禁 pending 整块不挂、ready 晚插推下方。
+ * CLS 批1 残余：卡后三件套挂载门 + 候选区定高（方案一）几何契约。
+ * - pending 无卡亦挂三槽；pending/ready 槽高恒等
+ * - 初筛→融合（5→1）三件套 top 恒等（候选区定高 + 初筛限高）
+ * - 无结果 / 1 条直达不留空槽；多条终态不截断
  */
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
 import { createApp, h, nextTick, type App } from 'vue'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { AssistantTurn } from '@/pages/sidepanel/recall-conversation-types'
 import type { RecallCardModel } from '@/pages/sidepanel/RecallResultCard.vue'
 
+const here = dirname(fileURLToPath(import.meta.url))
+
+function readConv(): string {
+  return readFileSync(join(here, 'components/RecallConversation.vue'), 'utf8')
+}
+
 /**
- * 与 RecallConversation.shouldMountAfterCardsChrome 同语义（有卡即挂）。
- * 测试内联镜像：生产改口径时本测与 cls-slot DEF-28 同红。
+ * 与 RecallConversation.shouldMountAfterCardsChrome 目标语义对齐（源码契约另钉）。
+ * 有卡 / sane pending / 占位槽 → 挂；无结果 retain alone → 不挂。
  */
 function shouldMountAfterCardsChrome(
   turn: Pick<
     AssistantTurn,
-    'primaryCard' | 'relatedGuessCard' | 'candidateCards' | 'saneFusionPending'
+    | 'primaryCard'
+    | 'relatedGuessCard'
+    | 'candidateCards'
+    | 'saneFusionPending'
+    | 'sanePlaceholderCount'
+    | 'saneGeometryRetain'
   >
 ): boolean {
   if (turn.primaryCard) {
@@ -24,7 +41,36 @@ function shouldMountAfterCardsChrome(
   if (turn.relatedGuessCard) {
     return true
   }
-  return (turn.candidateCards?.length ?? 0) > 0
+  if ((turn.candidateCards?.length ?? 0) > 0) {
+    return true
+  }
+  if (turn.saneFusionPending) {
+    return true
+  }
+  if ((turn.sanePlaceholderCount ?? 0) > 0) {
+    return true
+  }
+  return false
+}
+
+/** 方案一：pending 或（retain 且 ≤1 可见卡）锁候选区定高。 */
+function usesSaneCandidateGeometryLock(
+  turn: Pick<
+    AssistantTurn,
+    'saneFusionPending' | 'saneGeometryRetain' | 'candidateCards' | 'visibleCount'
+  >
+): boolean {
+  if (turn.saneFusionPending) {
+    return true
+  }
+  if (!turn.saneGeometryRetain) {
+    return false
+  }
+  const n = Math.min(
+    turn.visibleCount ?? turn.candidateCards?.length ?? 0,
+    turn.candidateCards?.length ?? 0
+  )
+  return n > 0 && n <= 1
 }
 
 function makeCard(id: string): RecallCardModel {
@@ -44,78 +90,118 @@ function makeCard(id: string): RecallCardModel {
 
 type MountResult = { app: App; root: HTMLElement }
 
-/** 最小卡后三槽：高度表达式与 RecallConversation.vue 定高槽对齐。 */
-function mountChromeSlots(opts: {
-  saneFusionPending: boolean
-  fillCopy: boolean
-  fillFeedback: boolean
-  fillShowMore: boolean
-}): MountResult {
-  const turn = {
-    primaryCard: makeCard('p1'),
-    candidateCards: [makeCard('c1')],
-    saneFusionPending: opts.saneFusionPending
+const SLOT_CSS = `
+  .fixture { position: relative; }
+  .assistant-turn-candidates--sane-geometry {
+    box-sizing: border-box;
+    height: calc(4.5rem * 5 + 8px * 4);
+    overflow: hidden;
   }
+  .assistant-turn-candidates--sane-screening > li {
+    box-sizing: border-box;
+    max-height: 4.5rem;
+    overflow: hidden;
+  }
+  .assistant-turn-candidates > li.tall {
+    height: 160px;
+    background: #ccc;
+  }
+  .assistant-turn-copy--after-cards {
+    box-sizing: border-box;
+    height: calc(12px * 1.5 * 2);
+    margin-top: 4px;
+    overflow: hidden;
+  }
+  .assistant-turn-quick-feedback {
+    box-sizing: border-box;
+    display: flex;
+    height: calc(32px + 4px);
+    padding-top: 4px;
+    overflow: hidden;
+  }
+  .assistant-turn-show-more {
+    box-sizing: border-box;
+    display: flex;
+    height: calc(4px + 32px + 4px);
+    padding-top: 4px;
+    overflow: hidden;
+  }
+`
+
+function mountNeighborhoodFixture(opts: {
+  pending: boolean
+  retain: boolean
+  cardCount: number
+  placeholderCount: number
+  tallCards: boolean
+}): MountResult {
+  const cards = Array.from({ length: opts.cardCount }, (_, i) => makeCard(`c${i + 1}`))
+  const turn = {
+    candidateCards: cards,
+    visibleCount: cards.length,
+    saneFusionPending: opts.pending,
+    sanePlaceholderCount: opts.placeholderCount,
+    saneGeometryRetain: opts.retain
+  }
+  const mountChrome = shouldMountAfterCardsChrome(turn)
+  const lock = usesSaneCandidateGeometryLock(turn)
+  const screening = opts.pending
   const root = document.createElement('div')
   document.body.appendChild(root)
   const style = document.createElement('style')
-  style.textContent = `
-    .assistant-turn-copy--after-cards {
-      box-sizing: border-box;
-      height: calc(12px * 1.5 * 2);
-      margin-top: 4px;
-      overflow: hidden;
-    }
-    .assistant-turn-quick-feedback {
-      box-sizing: border-box;
-      display: flex;
-      height: calc(32px + 4px);
-      padding-top: 4px;
-      overflow: hidden;
-    }
-    .assistant-turn-show-more {
-      box-sizing: border-box;
-      display: flex;
-      height: calc(4px + 32px + 4px);
-      padding-top: 4px;
-      overflow: hidden;
-    }
-  `
+  style.textContent = SLOT_CSS
   root.appendChild(style)
   const app = createApp({
     setup() {
-      const mount = shouldMountAfterCardsChrome(turn)
       return () =>
-        h('div', { class: 'fixture' }, [
-          mount
-            ? h(
-                'div',
-                {
-                  class: 'assistant-turn-show-more',
-                  'data-testid': 'assistant-turn-show-more'
-                },
-                opts.fillShowMore ? 'more' : ''
+        h('div', { class: 'fixture', 'data-testid': 'fixture' }, [
+          h(
+            'ol',
+            {
+              class: [
+                'assistant-turn-candidates',
+                lock ? 'assistant-turn-candidates--sane-geometry' : '',
+                screening ? 'assistant-turn-candidates--sane-screening' : ''
+              ]
+                .filter(Boolean)
+                .join(' '),
+              'data-testid': 'candidates'
+            },
+            [
+              ...cards.map(card =>
+                h('li', {
+                  key: card.id,
+                  class: opts.tallCards ? 'tall' : '',
+                  'data-testid': `card-${card.id}`
+                })
+              ),
+              ...Array.from({ length: opts.placeholderCount }, (_, i) =>
+                h('li', {
+                  key: `ph-${i}`,
+                  class: 'assistant-turn-candidate-slot--placeholder',
+                  style: { minHeight: '4.5rem' },
+                  'data-testid': 'sane-result-slot-placeholder'
+                })
               )
+            ]
+          ),
+          mountChrome
+            ? h('div', {
+                class: 'assistant-turn-show-more',
+                'data-testid': 'assistant-turn-show-more'
+              })
             : null,
-          mount
-            ? h(
-                'div',
-                {
-                  class: 'assistant-turn-copy assistant-turn-copy--after-cards',
-                  'data-testid': 'assistant-turn-after-cards'
-                },
-                opts.fillCopy ? 'framing copy line one\nline two' : ''
-              )
+          mountChrome
+            ? h('div', {
+                class: 'assistant-turn-copy assistant-turn-copy--after-cards',
+                'data-testid': 'assistant-turn-after-cards'
+              })
             : null,
-          mount
-            ? h(
-                'div',
-                {
-                  class: 'assistant-turn-quick-feedback',
-                  'data-testid': 'assistant-turn-quick-feedback'
-                },
-                opts.fillFeedback ? 'chip' : ''
-              )
+          mountChrome
+            ? h('div', {
+                class: 'assistant-turn-quick-feedback',
+                'data-testid': 'assistant-turn-quick-feedback'
+              })
             : null
         ])
     }
@@ -124,7 +210,43 @@ function mountChromeSlots(opts: {
   return { app, root }
 }
 
-describe('H22 卡后三件套 · pending/ready 同高', () => {
+describe('H22 残余 · 挂载门', () => {
+  it('pending 无卡仅占位：三槽须挂载', () => {
+    expect(
+      shouldMountAfterCardsChrome({
+        saneFusionPending: true,
+        sanePlaceholderCount: 5
+      })
+    ).toBe(true)
+  })
+
+  it('无结果终态（仅 retain、无卡无 pending）：不挂空槽', () => {
+    expect(
+      shouldMountAfterCardsChrome({
+        saneGeometryRetain: true,
+        saneFusionPending: false,
+        sanePlaceholderCount: 0,
+        candidateCards: []
+      })
+    ).toBe(false)
+  })
+
+  it('源码：shouldMountAfterCardsChrome 含 pending/占位，禁仅 hasAssistantResultCards', () => {
+    const conv = readConv()
+    expect(conv).toMatch(
+      /function shouldMountAfterCardsChrome\(turn: AssistantTurn\): boolean \{[\s\S]*?saneFusionPending/
+    )
+    expect(conv).toMatch(
+      /function shouldMountAfterCardsChrome\(turn: AssistantTurn\): boolean \{[\s\S]*?sanePlaceholderCount/
+    )
+    // 旧口径：仅 return hasAssistantResultCards(turn) → 红
+    expect(conv).not.toMatch(
+      /function shouldMountAfterCardsChrome\(turn: AssistantTurn\): boolean \{\s*return hasAssistantResultCards\(turn\)\s*\}/
+    )
+  })
+})
+
+describe('H22 残余 · 候选区定高与三件套 top', () => {
   const mounts: MountResult[] = []
 
   afterEach(() => {
@@ -134,56 +256,129 @@ describe('H22 卡后三件套 · pending/ready 同高', () => {
     }
   })
 
-  it('saneFusionPending 与清除后：三槽均挂载且高度恒等（空槽→填充）', async () => {
-    const pending = mountChromeSlots({
-      saneFusionPending: true,
-      fillCopy: false,
-      fillFeedback: false,
-      fillShowMore: false
+  it('pending 无卡与 ready 有卡：三槽高度恒等', async () => {
+    const pending = mountNeighborhoodFixture({
+      pending: true,
+      retain: false,
+      cardCount: 0,
+      placeholderCount: 5,
+      tallCards: false
     })
     mounts.push(pending)
     await nextTick()
-
-    const ready = mountChromeSlots({
-      saneFusionPending: false,
-      fillCopy: true,
-      fillFeedback: true,
-      fillShowMore: true
+    const ready = mountNeighborhoodFixture({
+      pending: false,
+      retain: true,
+      cardCount: 1,
+      placeholderCount: 0,
+      tallCards: false
     })
     mounts.push(ready)
     await nextTick()
 
-    for (const testId of [
+    for (const id of [
       'assistant-turn-show-more',
       'assistant-turn-after-cards',
       'assistant-turn-quick-feedback'
     ] as const) {
-      const pendingEl = pending.root.querySelector(
-        `[data-testid="${testId}"]`
-      ) as HTMLElement | null
-      const readyEl = ready.root.querySelector(`[data-testid="${testId}"]`) as HTMLElement | null
-      expect(pendingEl, `pending 须挂 ${testId}`).toBeTruthy()
-      expect(readyEl, `ready 须挂 ${testId}`).toBeTruthy()
-      const pendingH = pendingEl!.getBoundingClientRect().height
-      const readyH = readyEl!.getBoundingClientRect().height
-      expect(readyH).toBe(pendingH)
-      if (pendingH > 0) {
-        expect(pendingH).toBeGreaterThan(0)
-      }
+      const a = pending.root.querySelector(`[data-testid="${id}"]`) as HTMLElement
+      const b = ready.root.querySelector(`[data-testid="${id}"]`) as HTMLElement
+      expect(a).toBeTruthy()
+      expect(b).toBeTruthy()
+      expect(b.getBoundingClientRect().height).toBe(a.getBoundingClientRect().height)
     }
   })
 
-  it('有卡时挂载门不依赖 saneFusionPending（防回归旧「pending 卸挂」）', () => {
-    const withCardsPending = {
-      primaryCard: makeCard('p1'),
-      saneFusionPending: true as const
+  it('初筛 5 高大卡→融合 1 条：三件套 top 恒等', async () => {
+    const screening = mountNeighborhoodFixture({
+      pending: true,
+      retain: false,
+      cardCount: 5,
+      placeholderCount: 0,
+      tallCards: true
+    })
+    mounts.push(screening)
+    await nextTick()
+    const fused = mountNeighborhoodFixture({
+      pending: false,
+      retain: true,
+      cardCount: 1,
+      placeholderCount: 0,
+      tallCards: true
+    })
+    mounts.push(fused)
+    await nextTick()
+
+    for (const id of [
+      'assistant-turn-show-more',
+      'assistant-turn-after-cards',
+      'assistant-turn-quick-feedback'
+    ] as const) {
+      const a = screening.root.querySelector(`[data-testid="${id}"]`) as HTMLElement
+      const b = fused.root.querySelector(`[data-testid="${id}"]`) as HTMLElement
+      expect(a).toBeTruthy()
+      expect(b).toBeTruthy()
+      expect(b.getBoundingClientRect().top).toBe(a.getBoundingClientRect().top)
     }
-    const withCardsReady = {
-      primaryCard: makeCard('p1'),
-      saneFusionPending: false as const
-    }
-    expect(shouldMountAfterCardsChrome(withCardsPending)).toBe(true)
-    expect(shouldMountAfterCardsChrome(withCardsReady)).toBe(true)
-    expect(shouldMountAfterCardsChrome({ saneFusionPending: false })).toBe(false)
+  })
+
+  it('无结果终态：无三槽节点', async () => {
+    const empty = mountNeighborhoodFixture({
+      pending: false,
+      retain: true,
+      cardCount: 0,
+      placeholderCount: 0,
+      tallCards: false
+    })
+    mounts.push(empty)
+    await nextTick()
+    expect(empty.root.querySelector('[data-testid="assistant-turn-show-more"]')).toBeNull()
+    expect(empty.root.querySelector('[data-testid="assistant-turn-after-cards"]')).toBeNull()
+    expect(empty.root.querySelector('[data-testid="assistant-turn-quick-feedback"]')).toBeNull()
+  })
+
+  it('1 条直达（无 pending/retain）：候选区无 sane 定高锁', async () => {
+    const direct = mountNeighborhoodFixture({
+      pending: false,
+      retain: false,
+      cardCount: 1,
+      placeholderCount: 0,
+      tallCards: true
+    })
+    mounts.push(direct)
+    await nextTick()
+    const ol = direct.root.querySelector('[data-testid="candidates"]')
+    expect(ol?.classList.contains('assistant-turn-candidates--sane-geometry')).toBe(false)
+  })
+
+  it('多条终态：不定高锁截断（无 sane-geometry 锁）', async () => {
+    const multi = mountNeighborhoodFixture({
+      pending: false,
+      retain: true,
+      cardCount: 3,
+      placeholderCount: 0,
+      tallCards: true
+    })
+    mounts.push(multi)
+    await nextTick()
+    const ol = multi.root.querySelector('[data-testid="candidates"]')
+    expect(ol?.classList.contains('assistant-turn-candidates--sane-geometry')).toBe(false)
+    expect(ol?.classList.contains('assistant-turn-candidates--sane-screening')).toBe(false)
+  })
+
+  it('源码：sane-geometry 用固定 height（非仅 min-height）+ 初筛限高类', () => {
+    const conv = readConv()
+    expect(conv).toMatch(
+      /\.assistant-turn-candidates--sane-geometry\s*\{[\s\S]*?height:\s*calc\(\s*4\.5rem\s*\*\s*5/
+    )
+    expect(conv).toMatch(/assistant-turn-candidates--sane-screening/)
+    expect(conv).toMatch(
+      /\.assistant-turn-candidates--sane-screening\s*>\s*li[\s\S]*?max-height:\s*4\.5rem/
+    )
+    const geoBlock = conv.match(/\.assistant-turn-candidates--sane-geometry\s*\{[^}]*\}/)?.[0]
+    expect(geoBlock).toBeTruthy()
+    expect(geoBlock).toMatch(/\bheight:\s*calc/)
+    // 禁只写 min-height 不定高（初筛大卡仍可撑破）
+    expect(geoBlock).not.toMatch(/min-height:\s*calc\(\s*4\.5rem\s*\*\s*5/)
   })
 })

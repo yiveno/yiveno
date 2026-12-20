@@ -512,12 +512,39 @@ function hasAssistantResultCards(turn: AssistantTurn): boolean {
 
 /**
  * 卡后三行（after-cards / quick-feedback / show-more）是否挂载同高预留槽。
- * 有邻域卡即挂（含 SANE `saneFusionPending`）：pending 空槽、ready 只填充。
- * 禁 pending 整块不挂 → 清除后整块晚插推下方（H22 / CLS）。
- * SANE ol 已有定高占位槽，A1 换真卡不撑高，三行可提前占位。
+ * 有卡 / SANE pending / 占位槽 → 挂空槽（ready 只填充）。
+ * 无卡且仅 `saneGeometryRetain`（无结果终态）→ 不挂，禁空槽。
  */
 function shouldMountAfterCardsChrome(turn: AssistantTurn): boolean {
-  return hasAssistantResultCards(turn)
+  if (hasAssistantResultCards(turn)) {
+    return true
+  }
+  if (turn.saneFusionPending) {
+    return true
+  }
+  if ((turn.sanePlaceholderCount ?? 0) > 0) {
+    return true
+  }
+  return false
+}
+
+/**
+ * 方案一：候选区定高锁——pending 全程锁；retain 且可见 ≤1 卡锁（防 5→1 上移）；
+ * 多条终态解锁，让位于真实卡高（不截断）。
+ */
+function usesSaneCandidateGeometryLock(turn: AssistantTurn): boolean {
+  if (turn.saneFusionPending) {
+    return true
+  }
+  if (!turn.saneGeometryRetain || !hasAssistantResultCards(turn)) {
+    return false
+  }
+  return visibleCandidateCards(turn).length <= 1
+}
+
+/** 初筛期：卡内容 clamp 到占位槽高，禁撑破定高容器。 */
+function usesSaneScreeningClamp(turn: AssistantTurn): boolean {
+  return Boolean(turn.saneFusionPending)
 }
 
 /** Framing/助手正文是否有可渲染内容（避免卡后空段落）。 */
@@ -956,24 +983,23 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
               v-if="
                 (turn.candidateCards && turn.candidateCards.length > 0) ||
                 (turn.sanePlaceholderCount ?? 0) > 0 ||
-                turn.saneFusionPending ||
-                turn.saneGeometryRetain
+                turn.saneFusionPending
               "
               class="assistant-turn-candidates-block"
               :class="{
                 'assistant-turn-candidates-block--sane-geometry':
-                  turn.saneFusionPending || turn.saneGeometryRetain
+                  usesSaneCandidateGeometryLock(turn)
               }"
             >
               <p v-if="turn.candidateSectionLabel" class="assistant-turn-candidates-label">
                 {{ turn.candidateSectionLabel }}
               </p>
-              <!-- 0 候选仍挂 ol：固定容器只换内容，避免卸载跳动 -->
+              <!-- 0 候选仍挂 ol：定高容器只换内容；无结果 retain alone 不挂（禁空高） -->
               <ol
                 class="assistant-turn-candidates"
                 :class="{
-                  'assistant-turn-candidates--sane-geometry':
-                    turn.saneFusionPending || turn.saneGeometryRetain
+                  'assistant-turn-candidates--sane-geometry': usesSaneCandidateGeometryLock(turn),
+                  'assistant-turn-candidates--sane-screening': usesSaneScreeningClamp(turn)
                 }"
               >
                 <li v-for="(item, index) in visibleCandidateCards(turn)" :key="item.id">
@@ -2057,14 +2083,27 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   list-style: none;
 }
 
-/* SANE：pending/完成后定高容器（5 槽），只换内容；fallback 不坍缩 */
+/*
+ * 方案一：SANE 候选区定高（5×4.5rem + 4×gap），贯穿 pending→初筛→单卡终态。
+ * 用 height（非仅 min-height）封顶，禁初筛大卡撑破后再坍缩推三件套。
+ * 定高 = 72px×5 + 8px×4 = 392px（--space-xs=8px 时）；单卡终态最大空白 ≈ 392−72 = 320px。
+ */
 .assistant-turn-candidates--sane-geometry {
-  min-height: calc(4.5rem * 5 + var(--space-xs) * 4);
+  box-sizing: border-box;
+  height: calc(4.5rem * 5 + var(--space-xs) * 4);
+  overflow: hidden;
+}
+
+/* 初筛：每卡 clamp 到占位槽高，内容溢出裁切，不撑高定高容器 */
+.assistant-turn-candidates--sane-screening > li {
+  max-height: 4.5rem;
+  overflow: hidden;
 }
 
 /* SANE 缺省占位：仅 pending；与紧凑结果卡同槽高 */
 .assistant-turn-candidate-slot--placeholder {
   min-height: 4.5rem;
+  height: 4.5rem;
   border-radius: var(--radius-md, 8px);
   background: color-mix(in srgb, var(--on-surface-muted) 18%, transparent);
   opacity: 0.45;

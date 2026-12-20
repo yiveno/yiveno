@@ -448,13 +448,27 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
     )
   })
 
-  it('DEF-28 / H22：有卡即预留 after-cards / quick-feedback / show-more 同高槽；SANE pending 不整块卸挂；固定盒高', () => {
+  it('DEF-28 / H22：有卡或 SANE pending/占位即预留三槽；候选区定高+初筛限高；固定盒高', () => {
     const conv = readSrc('sidepanel/components/RecallConversation.vue')
-    // H22：挂载门 = 有卡即挂（含 saneFusionPending）；pending 空槽、ready 只填充——禁 !saneFusionPending 整块晚插
+    // H22 残余：挂载门含 saneFusionPending / sanePlaceholderCount；禁仅 hasAssistantResultCards
     expect(conv).toMatch(
+      /function shouldMountAfterCardsChrome\(turn: AssistantTurn\): boolean \{[\s\S]*?saneFusionPending/
+    )
+    expect(conv).toMatch(
+      /function shouldMountAfterCardsChrome\(turn: AssistantTurn\): boolean \{[\s\S]*?sanePlaceholderCount/
+    )
+    expect(conv).not.toMatch(
       /function shouldMountAfterCardsChrome\(turn: AssistantTurn\): boolean \{\s*return hasAssistantResultCards\(turn\)\s*\}/
     )
     expect(conv).not.toMatch(/shouldMountAfterCardsChrome[\s\S]{0,160}!turn\.saneFusionPending/)
+    // 方案一：候选区固定 height + 初筛 max-height 限高
+    expect(conv).toMatch(
+      /\.assistant-turn-candidates--sane-geometry\s*\{[\s\S]*?height:\s*calc\(\s*4\.5rem\s*\*\s*5/
+    )
+    expect(conv).toMatch(/assistant-turn-candidates--sane-screening/)
+    expect(conv).toMatch(
+      /\.assistant-turn-candidates--sane-screening\s*>\s*li[\s\S]*?max-height:\s*4\.5rem/
+    )
     expect(conv).toMatch(
       /v-if="shouldMountAfterCardsChrome\(turn\)"[\s\S]*?data-testid="assistant-turn-after-cards"/
     )
