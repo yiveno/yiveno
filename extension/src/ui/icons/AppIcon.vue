@@ -44,8 +44,14 @@ const viewBox = computed(() => getAppIconViewBox(props.name))
 </template>
 
 <style scoped>
+/*
+ * 宿主可覆写（无需 :deep）：
+ * --app-icon-color · --app-icon-animation（keyframes 名由宿主 scoped 注入）
+ */
 .app-icon {
   display: block;
   flex-shrink: 0;
+  color: var(--app-icon-color, currentColor);
+  animation: var(--app-icon-animation, none);
 }
 </style>

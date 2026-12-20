@@ -360,11 +360,15 @@ onBeforeUnmount(() => {
   background: transparent;
 }
 
+/*
+ * iconOnly outlined hover：默认 accent-hover；Vault 导出钮可覆写
+ * --app-menu-icon-only-hover-color: var(--accent) 与批操作钮同口径。
+ */
 .app-menu-button__trigger--icon-only.app-menu-button__trigger--outlined:hover:not(:disabled),
 .app-menu-button__trigger--icon-only.app-menu-button__trigger--outlined.app-menu-button__trigger--open:not(
     :disabled
   ) {
-  color: var(--accent-hover);
+  color: var(--app-menu-icon-only-hover-color, var(--accent-hover));
   background: color-mix(
     in srgb,
     var(--accent) calc(var(--state-hover-opacity) * 100%),

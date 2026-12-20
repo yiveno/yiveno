@@ -26,14 +26,12 @@ describe('Side Panel 排版批契约', () => {
     expect(portraitPanelSource).toContain('portrait_entry_open')
   })
 
-  it('顶栏工具行 gap 收紧 + 次行 text 钮压高', () => {
-    expect(sidePanelSource).toContain('.recall-header-top :deep(.app-page-header__nav)')
-    expect(sidePanelSource).toMatch(
-      /\.recall-header-top\s+:deep\(\.app-page-header__nav\)\s*\{[^}]*gap:\s*0/
-    )
-    expect(sidePanelSource).toMatch(
-      /\.recall-review-entry\s+:deep\(\.app-button--text\)\s*\{[^}]*min-height:\s*32px/
-    )
+  it('顶栏工具行 gap 收紧 + 次行 text 钮压高（CSS 变量接口，禁 :deep）', () => {
+    expect(sidePanelSource).toMatch(/--app-page-header-nav-gap:\s*0/)
+    expect(sidePanelSource).toMatch(/--app-button-text-min-height:\s*32px/)
+    expect(sidePanelSource).not.toMatch(/:deep\(\.app-page-header__nav\)/)
+    expect(sidePanelSource).not.toMatch(/:deep\(\.app-button--text\)/)
+    expect(headerSource).toMatch(/gap:\s*var\(--app-page-header-nav-gap,\s*var\(--space-2xs\)\)/)
     expect(sidePanelSource).toMatch(/\.recall-header\s*\{[^}]*margin-bottom:\s*var\(--space-xs\)/)
   })
 })

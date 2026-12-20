@@ -90,7 +90,9 @@ describe('Settings 描边分组契约（三修）', () => {
     )
     // label 本体透明（组内底色可透出）；仅 1px 缺口用页面底 token（深浅同构，禁写死色）
     expect(shared).toMatch(/\.app-outlined-group__label\s*\{[\s\S]*?background:\s*transparent/)
-    expect(shared).toMatch(/\.app-outlined-group__label\s*\{[\s\S]*?z-index:\s*2/)
+    expect(shared).toMatch(
+      /\.app-outlined-group__label\s*\{[\s\S]*?z-index:\s*calc\(var\(--z-base\)\s*\+\s*2\)/
+    )
     expect(shared).toMatch(/--app-outlined-group-label-gap-fill:\s*var\(--surface\)/)
     expect(shared).toMatch(
       /\.app-outlined-group__label::before\s*\{[\s\S]*?background:\s*var\(--app-outlined-group-label-gap-fill\)/
@@ -135,7 +137,9 @@ describe('Settings 描边分组契约（三修）', () => {
     expect(shared).toMatch(
       /\.app-outlined-group__label\s*\{[\s\S]*?font-weight:\s*var\(--font-weight-semibold\)/
     )
-    expect(shared).toMatch(/\.app-outlined-group__label\s*\{[\s\S]*?letter-spacing:\s*0\.04em/)
+    expect(shared).toMatch(
+      /\.app-outlined-group__label\s*\{[\s\S]*?letter-spacing:\s*var\(--app-outlined-group-label-letter-spacing,\s*0\.04em\)/
+    )
     expect(shared).toMatch(/\.app-outlined-group__label\s*\{[\s\S]*?padding:\s*0\s+2px/)
     expect(shared).toMatch(/\.app-outlined-group__label\s*\{[\s\S]*?background:\s*transparent/)
     expect(shared).not.toMatch(

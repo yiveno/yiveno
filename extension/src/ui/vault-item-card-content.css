@@ -107,6 +107,15 @@ a.lib-item-title--link:focus-visible {
   color: var(--accent);
 }
 
+/*
+ * 操作模式：盖住页脚 favicon / 手动录入 icon，槽位几何不变（visibility 保占位）。
+ * 本文件全局（非 scoped）→ 直接后代选择器，禁组件内 :deep。
+ */
+.app-vault-item-card--detail-export .lib-item-source-row__origin .app-vault-item-favicon,
+.app-vault-item-card--detail-export .lib-item-source-row__origin .lib-item-source-row__manual-icon {
+  visibility: hidden;
+}
+
 /* 有备注时的行尾短标签（书签树标题行；与域名同字号 muted） */
 .lib-item-note-mark {
   flex-shrink: 0;

@@ -161,12 +161,21 @@ defineExpose({
   cursor: not-allowed;
 }
 
+/*
+ * 几何可由宿主经 CSS 变量覆写（挂在 field 根即可继承，无需 :deep）：
+ * --app-textarea-height / min-height / max-height / padding-right / padding-bottom / overflow-y
+ */
 .app-textarea {
   display: block;
   box-sizing: border-box;
   width: 100%;
+  height: var(--app-textarea-height, auto);
+  min-height: var(--app-textarea-min-height, unset);
+  max-height: var(--app-textarea-max-height, none);
   margin: 0;
   padding: var(--space-sm);
+  padding-right: var(--app-textarea-padding-right, var(--space-sm));
+  padding-bottom: var(--app-textarea-padding-bottom, var(--space-sm));
   border: none;
   border-radius: inherit;
   outline: none;
@@ -175,6 +184,7 @@ defineExpose({
   line-height: var(--leading-relaxed);
   color: inherit;
   background: transparent;
+  overflow-y: var(--app-textarea-overflow-y, visible);
   resize: vertical;
 }
 

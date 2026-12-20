@@ -172,9 +172,14 @@ const isDisabled = computed(() => props.disabled || props.busy)
   );
 }
 
+/*
+ * text 密度可由宿主覆写（无需 :deep）：
+ * --app-button-text-min-height / --app-button-text-padding / --app-button-text-font-size
+ */
 .app-button--text {
-  min-height: 36px;
-  padding: 0 var(--space-sm);
+  min-height: var(--app-button-text-min-height, 36px);
+  padding: var(--app-button-text-padding, 0 var(--space-sm));
+  font-size: var(--app-button-text-font-size, var(--text-body));
   color: var(--accent);
   background: transparent;
 }

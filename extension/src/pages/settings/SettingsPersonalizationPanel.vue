@@ -1528,20 +1528,15 @@ function toggleExpiredUnderstanding(): void {
 }
 
 .settings-personalization-textarea {
+  /* 固定默认高度；溢出内部滚动；AI 图标留位（--app-textarea-*，禁 :deep） */
+  --app-textarea-height: 120px;
+  --app-textarea-min-height: 120px;
+  --app-textarea-max-height: 280px;
+  --app-textarea-padding-right: calc(var(--space-section) + var(--space-sm));
+  --app-textarea-padding-bottom: calc(var(--space-section) + var(--space-2xs));
+  --app-textarea-overflow-y: auto;
+
   width: 100%;
-}
-
-.settings-personalization-textarea :deep(.app-textarea) {
-  /* 固定默认高度；溢出内部滚动；允许用户纵向拖高，禁异步自动撑高推挤下卡 */
-  height: 120px;
-  min-height: 120px;
-  max-height: 280px;
-  resize: vertical;
-
-  /* 右下角 AI 图标留位（热区对齐 --space-section=40），避免遮字 */
-  padding-right: calc(var(--space-section) + var(--space-sm));
-  padding-bottom: calc(var(--space-section) + var(--space-2xs));
-  overflow-y: auto;
 }
 
 .settings-personalization-ai-anchor {
@@ -1551,13 +1546,13 @@ function toggleExpiredUnderstanding(): void {
   z-index: calc(var(--z-base) + 1);
 }
 
-.settings-personalization-ai-anchor--busy :deep(.app-icon) {
-  animation: settings-personalization-ai-spin var(--motion-duration-spin) linear infinite;
+.settings-personalization-ai-anchor--busy {
+  --app-icon-animation: settings-personalization-ai-spin var(--motion-duration-spin) linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .settings-personalization-ai-anchor--busy :deep(.app-icon) {
-    animation: none;
+  .settings-personalization-ai-anchor--busy {
+    --app-icon-animation: none;
   }
 }
 
@@ -1640,8 +1635,11 @@ function toggleExpiredUnderstanding(): void {
   pointer-events: none;
 }
 
-/* E2：框内右下角纯 icon 复制；40×40 热区与 AppIconButton 对齐，态切换零位移 */
-.settings-personalization-instruction-box :deep(.settings-personalization-copy-capsule) {
+/*
+ * E2：框内右下角纯 icon 复制；挂 AppIconButton 根 class → 子根可无 :deep。
+ * 40×40 热区与 AppIconButton 对齐，态切换零位移。
+ */
+.settings-personalization-instruction-box .settings-personalization-copy-capsule {
   position: absolute;
   right: var(--space-sm);
   bottom: var(--space-sm);
@@ -1652,7 +1650,7 @@ function toggleExpiredUnderstanding(): void {
 }
 
 .settings-personalization-instruction-box
-  :deep(.settings-personalization-copy-capsule:hover:not(:disabled)) {
+  .settings-personalization-copy-capsule:hover:not(:disabled) {
   background: color-mix(in srgb, var(--on-surface) 6%, var(--surface-raised));
 }
 

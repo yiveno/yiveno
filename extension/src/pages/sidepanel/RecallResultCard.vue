@@ -1071,6 +1071,9 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 }
 
 .recall-card-open-source {
+  /* icon 色经 --app-icon-color（禁 :deep） */
+  --app-icon-color: var(--accent);
+
   position: absolute;
   right: var(--space-xs);
   bottom: var(--space-xs);
@@ -1090,10 +1093,6 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   color: var(--on-surface);
   background: var(--surface-chrome);
   cursor: pointer;
-}
-
-.recall-card-open-source :deep(.app-icon) {
-  color: var(--accent);
 }
 
 .recall-card-open-source:hover {

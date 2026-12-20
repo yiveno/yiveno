@@ -69,8 +69,10 @@ withDefaults(
   background: color-mix(in srgb, var(--accent) 10%, var(--surface));
 }
 
+/* 宿主可覆写 --app-empty-state-title-min-height（Side Panel vault-pending 槽） */
 .app-empty-state-title {
   max-width: 20rem;
+  min-height: var(--app-empty-state-title-min-height, unset);
   margin: 0;
   font-size: var(--text-body);
   font-weight: var(--font-weight-semibold);

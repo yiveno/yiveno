@@ -2065,51 +2065,39 @@ onUnmounted(() => {
 
 /*
  * 嵌入工具栏查找：只保留外层 `.vault-toolbar-search` 一层描边；
- * AppInput 外壳边框 / 焦点环全部去掉（:deep 压过子组件 scoped）。
+ * AppInput 外壳边框 / 焦点环经 --app-input-* 抹掉（禁 :deep）。
  * 外层 `--expanded:focus-within` 已保留焦点态。
  */
 .vault-toolbar-search-input {
+  --app-input-height: 100%;
+  --app-input-padding: 0;
+  --app-input-border: none;
+  --app-input-radius: 0;
+  --app-input-bg: transparent;
+  --app-input-shadow: none;
+  --app-input-border-hover: transparent;
+  --app-input-bg-hover: transparent;
+  --app-input-shadow-hover: none;
+  --app-input-outline-hover: none;
+  --app-input-focus-outline: none;
+  --app-input-focus-outline-offset: 0;
+  --app-input-focus-bg: transparent;
+  --app-input-focus-shadow: none;
+
   flex: 1 1 auto;
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
   height: 100%;
   margin: 0;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  outline: none;
-  background: transparent;
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--motion-duration-panel) var(--motion-easing-standard);
 }
 
-.vault-toolbar-search :deep(.app-input.vault-toolbar-search-input) {
-  height: 100%;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  outline: none;
-  background: transparent;
-  box-shadow: none;
-}
-
-/* 交互态只锁色面，不重复几何属性（stylelint no-motion-on-interaction） */
-.vault-toolbar-search :deep(.app-input.vault-toolbar-search-input:hover),
-.vault-toolbar-search :deep(.app-input.vault-toolbar-search-input:focus-within) {
-  outline: none;
-  background: transparent;
-  box-shadow: none;
-}
-
 .vault-toolbar-search--expanded .vault-toolbar-search-input {
   opacity: 1;
   pointer-events: auto;
-}
-
-.vault-toolbar-search :deep(.app-input.vault-toolbar-search-input .app-input__control) {
-  color: var(--on-surface);
 }
 
 .vault-toolbar-search-clear {
@@ -2149,24 +2137,12 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 
-/* 导出 menu：accent 色相恒在；disabled 由原语 --disabled-filter 蒙版（批 V5.1） */
-.vault-export-menu-btn
-  :deep(.app-menu-button__trigger--icon-only.app-menu-button__trigger--outlined) {
-  border-color: transparent;
-  color: var(--accent);
-  background: transparent;
-}
-
-.vault-export-menu-btn
-  :deep(
-    .app-menu-button__trigger--icon-only.app-menu-button__trigger--outlined:hover:not(:disabled)
-  ) {
-  color: var(--accent);
-  background: color-mix(
-    in srgb,
-    var(--accent) calc(var(--state-hover-opacity) * 100%),
-    transparent
-  );
+/*
+ * 导出 menu：iconOnly+outlined 基态已由 AppMenuButton 提供；
+ * hover 色锁 accent（与批操作钮同口径）经 --app-menu-icon-only-hover-color。
+ */
+.vault-export-menu-btn {
+  --app-menu-icon-only-hover-color: var(--accent);
 }
 
 @media (prefers-reduced-motion: reduce) {

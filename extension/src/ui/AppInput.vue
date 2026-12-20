@@ -143,28 +143,39 @@ defineExpose({
 </template>
 
 <style scoped>
+/*
+ * 外壳可由宿主经 CSS 变量覆写（挂在根 class 即可，无需 :deep）：
+ * --app-input-height / padding / border / radius / bg / shadow /
+ * --app-input-border-hover / --app-input-focus-outline / --app-input-focus-bg / --app-input-focus-shadow
+ */
 .app-input {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2xs);
   box-sizing: border-box;
   width: 100%;
-  height: 36px;
+  height: var(--app-input-height, 36px);
   margin: 0;
-  padding: 0 var(--space-sm);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius);
+  padding: var(--app-input-padding, 0 var(--space-sm));
+  border: var(--app-input-border, 1px solid var(--border-control));
+  border-radius: var(--app-input-radius, var(--radius));
   color: var(--on-surface);
-  background: var(--surface-card);
+  background: var(--app-input-bg, var(--surface-card));
+  box-shadow: var(--app-input-shadow, none);
 }
 
 .app-input:hover:not(.app-input--disabled) {
-  border-color: var(--border-strong);
+  border-color: var(--app-input-border-hover, var(--border-strong));
+  background: var(--app-input-bg-hover, var(--app-input-bg, var(--surface-card)));
+  box-shadow: var(--app-input-shadow-hover, var(--app-input-shadow, none));
+  outline: var(--app-input-outline-hover, none);
 }
 
 .app-input:focus-within:not(.app-input--invalid) {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  outline: var(--app-input-focus-outline, 2px solid var(--focus-ring));
+  outline-offset: var(--app-input-focus-outline-offset, 2px);
+  background: var(--app-input-focus-bg, var(--app-input-bg, var(--surface-card)));
+  box-shadow: var(--app-input-focus-shadow, var(--app-input-shadow, none));
 }
 
 .app-input--invalid {

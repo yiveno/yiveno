@@ -270,25 +270,15 @@ onUnmounted(() => {
   min-width: 0;
 }
 
-/* GS 页内减弱 Tab 选中重量：上下文切换，不是大按钮 */
+/*
+ * GS 页内减弱 Tab 字阶：上下文切换，不是大按钮。
+ * class 挂在 AppSectionTabs 根上（= .app-section-tabs）；经 --app-section-tabs-font-size。
+ * 旧同根死选择器（曾误写后代穿透）已删；active 字重已由组件默认 semibold。
+ */
 .getting-started__tabs {
+  --app-section-tabs-font-size: var(--text-meta);
+
   width: 100%;
-}
-
-.getting-started__tabs :deep(.app-section-tabs) {
-  padding: var(--space-2xs);
-  background: color-mix(in srgb, var(--surface-raised) 70%, transparent);
-}
-
-.getting-started__tabs :deep(.app-section-tabs__tab) {
-  /* padding 吃共享 list-selection token；此处只缩字阶 */
-  font-size: var(--text-meta);
-  font-weight: var(--font-weight-medium);
-}
-
-/* 选中态走共享 list-selection 指示层；此处不另覆写底色 */
-.getting-started__tabs :deep(.app-section-tabs__tab--active) {
-  font-weight: var(--font-weight-semibold);
 }
 
 .getting-started__panel {

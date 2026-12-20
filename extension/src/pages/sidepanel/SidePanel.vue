@@ -3060,6 +3060,11 @@ onUnmounted(() => {
 }
 
 .recall-review-entry {
+  /* 次行 text 钮 meta 密度（--app-button-text-*，禁 :deep） */
+  --app-button-text-min-height: 32px;
+  --app-button-text-padding: 0 var(--space-2xs);
+  --app-button-text-font-size: var(--text-meta);
+
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -3070,27 +3075,14 @@ onUnmounted(() => {
   margin: 0;
 }
 
-.recall-header-top {
-  margin-bottom: 0;
-}
-
 /*
- * 顶栏工具行收紧：图标间距压到 0（热区仍 40×40 叠边）、身份签贴导航；
- * 头高只靠减行距 / 去重复入口下降，不改 AppIconButton 规范尺寸。
+ * 顶栏工具行收紧：图标间距压到 0（热区仍 40×40 叠边）；
+ * 经 --app-page-header-nav-gap（tools column-gap 与组件默认同值，旧 :deep 已删）。
  */
-.recall-header-top :deep(.app-page-header__nav) {
-  gap: 0;
-}
+.recall-header-top {
+  --app-page-header-nav-gap: 0;
 
-.recall-header-top :deep(.app-page-header__tools) {
-  column-gap: var(--space-2xs);
-}
-
-/* 次行入口：text 钮纵向压到 meta 密度，避免与工具行叠出第三视觉带 */
-.recall-review-entry :deep(.app-button--text) {
-  min-height: 32px;
-  padding: 0 var(--space-2xs);
-  font-size: var(--text-meta);
+  margin-bottom: 0;
 }
 
 /* 页头 icon 跟 AppIconButton 默认 accent（批 V6；勿再盖中性色） */
@@ -3234,8 +3226,11 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 
-/* 底栏 chrome 的 gap 已管纵向节奏；去掉 composer 内额外上边距避免叠距 */
-.recall-bottom-chrome .recall-composer-dock :deep(.recall-form) {
+/*
+ * 底栏 chrome 的 gap 已管纵向节奏；去掉 composer 内额外上边距避免叠距。
+ * .recall-form 在 RecallComposer 根上 → 子根可无 :deep 命中。
+ */
+.recall-bottom-chrome .recall-composer-dock .recall-form {
   margin-top: 0;
   padding-top: 0;
 }
@@ -3399,9 +3394,9 @@ onUnmounted(() => {
   text-overflow: ellipsis;
 }
 
-/* unknown 库态：与 AppEmptyState 标题/正文行同几何，无业务文案、无 CTA */
-.recall-empty--vault-pending :deep(.app-empty-state-title) {
-  min-height: calc(var(--text-body) * var(--leading-snug));
+/* unknown 库态：与 AppEmptyState 标题行同几何（--app-empty-state-title-min-height） */
+.recall-empty--vault-pending {
+  --app-empty-state-title-min-height: calc(var(--text-body) * var(--leading-snug));
 }
 
 .recall-empty-copy--pending {

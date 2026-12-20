@@ -275,16 +275,16 @@ function onComposerKeydown(event: KeyboardEvent): void {
   text-overflow: ellipsis;
 }
 
+/* 默认 3 行；超过 8 行内部滚动（--app-textarea-*，禁 :deep） */
 .detail-note-form-textarea {
+  --app-textarea-max-height: calc(
+    var(--text-body) * var(--leading-relaxed) * 8 + var(--space-sm) * 2
+  );
+  --app-textarea-overflow-y: auto;
+
   box-sizing: border-box;
   width: 100%;
   max-width: 100%;
-}
-
-/* 默认 3 行；超过 8 行内部滚动 */
-.detail-note-form-textarea :deep(.app-textarea) {
-  max-height: calc(var(--text-body) * var(--leading-relaxed) * 8 + var(--space-sm) * 2);
-  overflow: auto;
 }
 
 .detail-note-form-status {

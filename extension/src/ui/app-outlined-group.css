@@ -51,7 +51,9 @@
   font-size: var(--text-body);
   font-weight: var(--font-weight-semibold);
   line-height: var(--leading-snug);
-  letter-spacing: 0.04em;
+  /* Settings plain 导航组可覆写 transform / letter-spacing（见 AppSectionTabs） */
+  letter-spacing: var(--app-outlined-group-label-letter-spacing, 0.04em);
+  text-transform: var(--app-outlined-group-label-text-transform, none);
   color: var(--on-surface-muted);
   background: transparent;
   user-select: none;

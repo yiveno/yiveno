@@ -295,7 +295,10 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 <style src="./app-outlined-group.css"></style>
 
 <style scoped>
-/* list-selection.css 经 styles/extension-ui.css 全局 @import；勿再用 style src */
+/*
+ * list-selection.css 经 styles/extension-ui.css 全局 @import；勿再用 style src。
+ * 宿主可覆写：--app-section-tabs-font-size（Getting Started 缩到 meta）。
+ */
 .app-section-tabs {
   position: relative;
   display: grid;
@@ -380,10 +383,13 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   pointer-events: none;
 }
 
-/* plain 描边组：同源 label 再加导航组大写字距 */
-.app-section-tabs--plain :deep(.app-outlined-group__label) {
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+/*
+ * plain 描边组：同源 label 再加导航组大写字距。
+ * 经 CSS 变量交给 app-outlined-group（禁 :deep 穿透子组件）。
+ */
+.app-section-tabs--plain {
+  --app-outlined-group-label-text-transform: uppercase;
+  --app-outlined-group-label-letter-spacing: 0.06em;
 }
 
 /* contents 包装后 :first-child 相对 wrapper；改用首项选择器（card 扁平行） */
@@ -407,7 +413,7 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 
   /* font 简写须在 longhand 之前，否则 inherit 会冲掉字号/字重/行高 */
   font: inherit;
-  font-size: var(--text-body);
+  font-size: var(--app-section-tabs-font-size, var(--text-body));
   font-weight: var(--font-weight-medium);
   line-height: var(--leading-snug);
   text-align: left;

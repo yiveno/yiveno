@@ -418,7 +418,11 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
   display: block;
 }
 
-/* 树行获焦时卡片外环（主激活 tabindex=-1，环由行焦点表达） */
+/*
+ * 树行获焦时卡片外环（主激活 tabindex=-1，环由行焦点表达）。
+ * 保留 :deep：焦点在树行、环在子卡 body；body 的 box-shadow 还承担摘录左轨 paint，
+ * 不宜用单一 CSS 变量覆写（会冲类型 paint）。B4 保留项。
+ */
 .tree-row--bookmark:focus-visible :deep(.app-vault-item-card__body) {
   outline: 2px solid transparent;
   box-shadow: inset 0 0 0 2px var(--focus-ring);

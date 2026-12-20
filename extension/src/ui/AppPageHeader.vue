@@ -544,7 +544,10 @@ onUnmounted(() => {
   min-width: 0;
 }
 
-/* 导航 + 身份胶囊：同一行；左右与壳 gutter 对称，禁止贴边出血裁切 */
+/*
+ * 导航 + 身份胶囊：同一行；左右与壳 gutter 对称，禁止贴边出血裁切。
+ * 宿主可覆写 --app-page-header-tools-column-gap（Side Panel 顶栏收紧）。
+ */
 .app-page-header__tools {
   display: flex;
   flex-wrap: wrap;
@@ -552,6 +555,7 @@ onUnmounted(() => {
   justify-content: flex-end;
   align-items: center;
   gap: var(--space-2xs);
+  column-gap: var(--app-page-header-tools-column-gap, var(--space-2xs));
   min-width: 0;
   max-width: 100%;
   margin-left: auto;
@@ -713,12 +717,13 @@ onUnmounted(() => {
   color: var(--on-surface-muted);
 }
 
+/* 宿主可覆写 --app-page-header-nav-gap（Side Panel 顶栏压到 0） */
 .app-page-header__nav {
   display: flex;
   flex-wrap: nowrap;
   flex: 0 0 auto;
   align-items: center;
-  gap: var(--space-2xs);
+  gap: var(--app-page-header-nav-gap, var(--space-2xs));
 }
 
 .app-page-header__avatar-wrap {

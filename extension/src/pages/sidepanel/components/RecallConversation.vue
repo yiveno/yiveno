@@ -2154,10 +2154,15 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 /*
  * 否定反馈：无边框幽灵 text 钮；密度低于追问芯片与卡内「打开原文」（后者有 border + chrome 底）。
  */
-:deep(.assistant-turn-dismiss) {
-  min-height: 28px;
-  padding: 0 var(--space-2xs);
-  font-size: var(--text-caption);
+/*
+ * 「都不是」挂 AppButton 根 class → 子根可无 :deep；
+ * 密度走 --app-button-text-*（与组件 text 变体接口对齐）。
+ */
+.assistant-turn-dismiss {
+  --app-button-text-min-height: 28px;
+  --app-button-text-padding: 0 var(--space-2xs);
+  --app-button-text-font-size: var(--text-caption);
+
   font-weight: var(--font-weight-medium);
   line-height: 1;
   color: var(--on-surface-muted);

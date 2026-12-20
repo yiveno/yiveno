@@ -897,26 +897,17 @@ onUnmounted(() => {
   }
 }
 
-.plan--pro :deep(.ui-btn:not(.ui-btn--primary)) {
-  border-color: color-mix(in srgb, var(--hero-fg) 25%, transparent);
-  background: color-mix(in srgb, var(--hero-fg) 9%, transparent);
-  color: color-mix(in srgb, var(--hero-fg) 90%, transparent);
-}
-
-.plan--pro :deep(.ui-btn:not(.ui-btn--primary):hover),
-.plan--pro :deep(.ui-btn:not(.ui-btn--primary):focus-visible) {
-  background: color-mix(in srgb, var(--hero-fg) 15%, transparent);
-}
-
-.plan--pro :deep(.ui-btn--primary) {
-  background: color-mix(in srgb, var(--hero-fg) 14%, transparent);
-  border-color: color-mix(in srgb, var(--hero-fg) 30%, transparent);
-  color: var(--on-ink);
-}
-
-.plan--pro :deep(.ui-btn--primary):hover,
-.plan--pro :deep(.ui-btn--primary):focus-visible {
-  background: color-mix(in srgb, var(--hero-fg) 22%, transparent);
+/* Pro sage 卡：经 --ui-btn-* 共享接口覆写（禁 :deep 穿透） */
+.plan--pro {
+  --ui-btn-border-color: color-mix(in srgb, var(--hero-fg) 25%, transparent);
+  --ui-btn-bg: color-mix(in srgb, var(--hero-fg) 9%, transparent);
+  --ui-btn-fg: color-mix(in srgb, var(--hero-fg) 90%, transparent);
+  --ui-btn-bg-hover: color-mix(in srgb, var(--hero-fg) 15%, transparent);
+  --ui-btn-primary-bg: color-mix(in srgb, var(--hero-fg) 14%, transparent);
+  --ui-btn-primary-border-color: color-mix(in srgb, var(--hero-fg) 30%, transparent);
+  --ui-btn-primary-fg: var(--on-ink);
+  --ui-btn-primary-bg-hover: color-mix(in srgb, var(--hero-fg) 22%, transparent);
+  --ui-btn-primary-border-hover: color-mix(in srgb, var(--hero-fg) 30%, transparent);
 }
 
 .pricing-page__fx-note {

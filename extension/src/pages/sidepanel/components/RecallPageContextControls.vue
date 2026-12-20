@@ -464,6 +464,9 @@ onUnmounted(() => {
 }
 
 .page-context__source {
+  /* 选项 icon 常态 accent；标签字色仍 muted（--app-icon-color，禁 :deep） */
+  --app-icon-color: var(--accent);
+
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -479,11 +482,6 @@ onUnmounted(() => {
   background: color-mix(in srgb, var(--on-surface) 4%, transparent);
   cursor: pointer;
   font: inherit;
-}
-
-/* 选项 icon 常态 accent；标签字色仍 muted（批 V6） */
-.page-context__source :deep(.app-icon) {
-  color: var(--accent);
 }
 
 .page-context__source-label {
@@ -503,12 +501,10 @@ onUnmounted(() => {
 }
 
 .page-context__source--on {
+  --app-icon-color: var(--accent);
+
   color: var(--on-surface);
   background: color-mix(in srgb, var(--accent) 16%, var(--surface-card));
-}
-
-.page-context__source--on :deep(.app-icon) {
-  color: var(--accent);
 }
 
 .page-context__source--on:hover:not(:disabled) {

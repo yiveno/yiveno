@@ -35,13 +35,16 @@ withDefaults(
 </template>
 
 <style scoped>
-/* 常态只显 icon：无边框/无圆形或方形描边/无圆底；热区 40×40；hover/active 浅底 */
+/*
+ * 常态只显 icon：无边框/无圆形或方形描边/无圆底；热区默认 40×40；hover/active 浅底。
+ * 宿主可覆写 --app-icon-button-size（宽高同值；Vault 行内动作 28）。
+ */
 .app-icon-button {
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  width: 40px;
-  height: 40px;
+  width: var(--app-icon-button-size, 40px);
+  height: var(--app-icon-button-size, 40px);
   padding: 0;
   border: none;
   border-radius: var(--radius);

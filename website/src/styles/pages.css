@@ -191,7 +191,10 @@ body[data-chrome='default'] #main {
   justify-content: center;
 }
 
-/* ── 按钮（内页 / Vue 组件共用类名） ── */
+/*
+ * 按钮（内页 / Vue 组件共用类名）。
+ * 宿主可覆写 --ui-btn-* / --ui-btn-primary-*（Pricing Pro sage 卡）。
+ */
 .ui-btn {
   display: inline-flex;
   align-items: center;
@@ -199,9 +202,9 @@ body[data-chrome='default'] #main {
   min-height: 44px;
   padding: 0 var(--space-lg);
   border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--ink);
+  border: 1px solid var(--ui-btn-border-color, var(--border));
+  background: var(--ui-btn-bg, var(--surface-2));
+  color: var(--ui-btn-fg, var(--ink));
   font: inherit;
   font-size: var(--text-body);
   font-weight: var(--font-weight-medium);
@@ -217,8 +220,8 @@ body[data-chrome='default'] #main {
 
 .ui-btn:hover,
 .ui-btn:focus-visible {
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: var(--ui-btn-bg-hover, color-mix(in srgb, var(--accent) 12%, var(--surface)));
+  border-color: var(--ui-btn-border-hover, color-mix(in srgb, var(--accent) 35%, var(--border)));
 }
 
 .ui-btn:focus-visible {
@@ -232,16 +235,16 @@ body[data-chrome='default'] #main {
 }
 
 .ui-btn--primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
+  background: var(--ui-btn-primary-bg, var(--accent));
+  border-color: var(--ui-btn-primary-border-color, var(--accent));
+  color: var(--ui-btn-primary-fg, var(--on-accent));
 }
 
 .ui-btn--primary:hover,
 .ui-btn--primary:focus-visible {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
-  color: var(--on-accent);
+  background: var(--ui-btn-primary-bg-hover, var(--accent-hover));
+  border-color: var(--ui-btn-primary-border-hover, var(--accent-hover));
+  color: var(--ui-btn-primary-fg, var(--on-accent));
 }
 
 .ui-btn--ghost {

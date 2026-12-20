@@ -364,12 +364,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   flex-shrink: 0;
 }
 
-/* 操作模式：盖住页脚 favicon / 手动录入 icon，槽位几何不变（visibility 保占位） */
-.app-vault-item-card--detail-export :deep(.lib-item-source-row__origin .app-vault-item-favicon),
-.app-vault-item-card--detail-export
-  :deep(.lib-item-source-row__origin .lib-item-source-row__manual-icon) {
-  visibility: hidden;
-}
+/* detail-export 盖页脚 favicon：规则在 vault-item-card-content.css（全局，禁 :deep） */
 
 /* 尺寸由槽位内容决定（混排类型位 24px / 书签树 favicon 等） */
 .app-vault-item-card__leading {
@@ -386,6 +381,12 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
 }
 
 .lib-item-actions {
+  /*
+   * AUD-05 触控：右侧图标钮 ≥28px（--app-icon-button-size，禁 :deep）。
+   * 绝对定位 → 不抬高首行 / 不改 BOOKMARK_VAULT_ROW_HEIGHT=71 列表节奏。
+   */
+  --app-icon-button-size: 28px;
+
   position: absolute;
   top: var(--space-sm);
   right: var(--space-sm);
@@ -395,14 +396,5 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   align-items: center;
   gap: var(--space-2xs);
   pointer-events: auto;
-}
-
-/*
- * AUD-05 触控：右侧图标钮 ≥28px（无 28 的 space token；间距仍走 --space-*）。
- * 绝对定位 → 不抬高首行 / 不改 BOOKMARK_VAULT_ROW_HEIGHT=71 列表节奏。
- */
-.lib-item-actions :deep(.app-icon-button) {
-  width: 28px;
-  height: 28px;
 }
 </style>
