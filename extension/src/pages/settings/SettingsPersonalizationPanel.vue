@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * Settings「偏好与了解」：canonical 文本域（右下角 sparkles 单击优化）+ 瘦身导入弹窗 + 了解清单 + 导出。
- * 芯片自动提炼：正文保存成功或优化确认替换后后台跑；失败静默只记日志。
+ * 芯片自动提炼：正文保存成功后后台跑；失败静默只记日志。
+ * 优化表达：结果直接填入输入框 + 回退；失焦/防抖保存成功后回退消失（无对照确认弹窗）。
  */
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 
@@ -20,6 +21,10 @@ import {
   resetCopyInstructionFeedback,
   succeedCopyInstructionFeedback
 } from '@/core/preferences/copy-instruction-feedback'
+import {
+  decideOptimizeInlineArrival,
+  shouldClearOptimizeRevertAfterSave
+} from '@/core/preferences/preference-optimize-inline'
 import { PREFERENCE_OPTIMIZE_TEXT_MAX } from '@/core/preferences/preference-optimize-limit'
 import { selectAutoExtractChipTexts } from '@/core/preferences/select-auto-extract-chips'
 import {
@@ -93,7 +98,12 @@ const props = defineProps<{
   behaviorHistoryEnabled: boolean | null
 }>()
 
-const { success: showToastSuccess, error: showToastError, show: showToast } = useAppToast()
+const {
+  success: showToastSuccess,
+  error: showToastError,
+  info: showToastInfo,
+  show: showToast
+} = useAppToast()
 
 const AUTOSAVE_MS = 800
 /** 保存成功后合并自动提炼（本机模板）；避免连敲重复解析 */
@@ -137,12 +147,10 @@ let autoExtractQueuedText: string | null = null
 /** 已对这段正文跑过自动提炼（成功或无可写芯片），同文不重跑 */
 let lastAutoExtractText = ''
 
-/** 优化表达：单击 sparkles 即调；对照预览确认后替换 */
-const optimizePreviewOpen = ref(false)
+/** 优化表达：单击 sparkles 即调；结果内联填入，可回退到优化前 */
 const optimizeBusy = ref(false)
-const optimizeApplyBusy = ref(false)
-const optimizeOriginal = ref('')
-const optimizeResult = ref('')
+/** 非空 = 可回退；值为优化前草稿快照 */
+const optimizeRevertTo = ref<string | null>(null)
 
 const deleteBusy = ref(false)
 /** soft 删除待提交墓碑：撤销窗内可恢复且不记 tombstone */
@@ -219,7 +227,9 @@ const showPreferenceStatusChrome = computed(
 const hasDraftText = computed(() => draftText.value.trim().length > 0)
 
 /** 优化进行中：sparkles 转 loading，禁重复触发；编辑与自动提炼不阻塞 */
-const aiActionBusy = computed(() => optimizeBusy.value || optimizeApplyBusy.value)
+const aiActionBusy = computed(() => optimizeBusy.value)
+
+const optimizeRevertPending = computed(() => optimizeRevertTo.value != null)
 
 const canTriggerOptimize = computed(
   () => loadState.value === 'ready' && hasDraftText.value && !overLimit.value && !aiActionBusy.value
@@ -325,6 +335,15 @@ async function persistDraft(): Promise<void> {
       lastSavedText: text,
       resaveQueued: false
     }
+    // 与已存正文一致：回退入口不再需要
+    if (
+      shouldClearOptimizeRevertAfterSave({
+        revertPending: optimizeRevertTo.value != null,
+        saveSucceeded: true
+      })
+    ) {
+      optimizeRevertTo.value = null
+    }
     return
   }
   if (text.length > USER_PREFERENCE_TEXT_MAX) {
@@ -382,6 +401,14 @@ async function persistDraft(): Promise<void> {
     const factRes = await listPortraitUnderstanding()
     if (factRes.ok) {
       applyUnderstandingFacts(factRes.facts, factRes.noteCount)
+    }
+    if (
+      shouldClearOptimizeRevertAfterSave({
+        revertPending: optimizeRevertTo.value != null,
+        saveSucceeded: true
+      })
+    ) {
+      optimizeRevertTo.value = null
     }
     if (done.shouldResave) {
       scheduleAutosave()
@@ -544,12 +571,13 @@ function closeImportModal(): void {
   importModalOpen.value = false
 }
 
-/** sparkles 单击：直接触发优化表达（无菜单、无配额确认弹窗）。 */
+/** sparkles 单击：直接触发优化表达（无菜单、无配额确认弹窗、无对照确认弹窗）。 */
 async function handleOptimizeClick(): Promise<void> {
   if (!canTriggerOptimize.value) {
     return
   }
-  const text = draftText.value.trim()
+  const snapshotAtRequest = draftText.value
+  const text = snapshotAtRequest.trim()
   if (!text) {
     return
   }
@@ -563,8 +591,6 @@ async function handleOptimizeClick(): Promise<void> {
     return
   }
   optimizeBusy.value = true
-  optimizeOriginal.value = text
-  optimizeResult.value = ''
   try {
     const res = await optimizePreferenceText({
       text,
@@ -590,8 +616,29 @@ async function handleOptimizeClick(): Promise<void> {
       }
       return
     }
-    optimizeResult.value = res.optimizedText
-    optimizePreviewOpen.value = true
+    const decision = decideOptimizeInlineArrival({
+      currentDraft: draftText.value,
+      snapshotAtRequest,
+      optimizedText: res.optimizedText,
+      maxTextLength: USER_PREFERENCE_TEXT_MAX
+    })
+    if (decision.kind === 'skip') {
+      showToastInfo(props.t('settings_personalization_optimize_skipped'))
+      return
+    }
+    if (decision.kind === 'reject_too_long') {
+      showToastError(props.t('settings_personalization_err_preference_text_too_long'))
+      return
+    }
+    suppressDraftWatch = true
+    draftText.value = decision.nextDraft
+    await nextTick()
+    suppressDraftWatch = false
+    optimizeRevertTo.value = decision.revertTo
+    autosave.value = onPreferenceDraftEdited(autosave.value, draftText.value)
+    if (autosave.value.status === 'dirty') {
+      scheduleAutosave()
+    }
   } catch {
     showToastError(props.t('settings_personalization_err_optimize_failed'))
   } finally {
@@ -599,41 +646,22 @@ async function handleOptimizeClick(): Promise<void> {
   }
 }
 
-function closeOptimizePreview(): void {
-  if (optimizeApplyBusy.value) {
+/** 回退到优化前正文；回退按钮随即消失。 */
+function handleOptimizeRevert(): void {
+  const revertTo = optimizeRevertTo.value
+  if (revertTo == null) {
     return
   }
-  optimizePreviewOpen.value = false
-  optimizeResult.value = ''
-  optimizeOriginal.value = ''
-}
-
-async function applyOptimizeResult(): Promise<void> {
-  if (optimizeApplyBusy.value || !optimizeResult.value.trim()) {
-    return
-  }
-  if (optimizeResult.value.length > USER_PREFERENCE_TEXT_MAX) {
-    showToastError(props.t('settings_personalization_err_preference_text_too_long'))
-    return
-  }
-  optimizeApplyBusy.value = true
-  try {
-    suppressDraftWatch = true
-    draftText.value = optimizeResult.value
-    await nextTick()
+  suppressDraftWatch = true
+  draftText.value = revertTo
+  void nextTick().then(() => {
     suppressDraftWatch = false
+    optimizeRevertTo.value = null
     autosave.value = onPreferenceDraftEdited(autosave.value, draftText.value)
-    await persistDraft()
-    if (autosave.value.status === 'error') {
-      return
+    if (autosave.value.status === 'dirty') {
+      scheduleAutosave()
     }
-    showToastSuccess(props.t('settings_personalization_optimize_applied'))
-    optimizePreviewOpen.value = false
-    optimizeResult.value = ''
-    optimizeOriginal.value = ''
-  } finally {
-    optimizeApplyBusy.value = false
-  }
+  })
 }
 
 function clearPendingDeleteTimer(): void {
@@ -988,6 +1016,15 @@ function toggleExpiredUnderstanding(): void {
               :class="{ 'settings-personalization-ai-anchor--busy': aiActionBusy }"
             >
               <AppIconButton
+                v-if="optimizeRevertPending"
+                type="button"
+                :title="t('settings_personalization_optimize_revert')"
+                :aria-label="t('settings_personalization_optimize_revert')"
+                @click="handleOptimizeRevert"
+              >
+                <AppIcon name="undo" />
+              </AppIconButton>
+              <AppIconButton
                 type="button"
                 :disabled="!canTriggerOptimize"
                 :title="
@@ -1016,6 +1053,12 @@ function toggleExpiredUnderstanding(): void {
           <!-- 底栏同行：左状态自适应，右导入钮定宽 -->
           <div class="settings-personalization-footer-row">
             <div class="settings-personalization-status-row" aria-live="polite">
+              <p
+                v-if="optimizeRevertPending"
+                class="settings-field-row__hint settings-personalization-status"
+              >
+                {{ t('settings_personalization_optimize_quota_hint') }}
+              </p>
               <template v-if="showPreferenceStatusChrome">
                 <p
                   v-if="preferenceSaveStatusLabel"
@@ -1429,38 +1472,6 @@ function toggleExpiredUnderstanding(): void {
         </AppIconButton>
       </div>
     </AppModal>
-
-    <!-- 优化表达：原文 / 改写对照；小字明示本次已计 1 次配额 -->
-    <AppModal
-      :open="optimizePreviewOpen"
-      :title="t('settings_personalization_optimize_preview_title')"
-      :description="t('settings_personalization_optimize_preview_desc')"
-      size="md"
-      :loading="optimizeApplyBusy"
-      @close="closeOptimizePreview"
-    >
-      <p class="settings-field-row__label">{{ t('settings_personalization_optimize_original') }}</p>
-      <pre class="settings-personalization-compare">{{ optimizeOriginal }}</pre>
-      <p class="settings-field-row__label">{{ t('settings_personalization_optimize_result') }}</p>
-      <pre class="settings-personalization-compare">{{ optimizeResult }}</pre>
-      <p class="settings-field-row__hint settings-field-row__hint--block">
-        {{ t('settings_personalization_optimize_quota_hint') }}
-      </p>
-      <template #actions>
-        <AppButton type="button" variant="text" @click="closeOptimizePreview">
-          {{ t('common_cancel') }}
-        </AppButton>
-        <AppButton
-          type="button"
-          variant="filled"
-          :busy="optimizeApplyBusy"
-          :disabled="!optimizeResult.trim()"
-          @click="applyOptimizeResult"
-        >
-          {{ t('settings_personalization_optimize_apply') }}
-        </AppButton>
-      </template>
-    </AppModal>
   </section>
 </template>
 
@@ -1528,11 +1539,13 @@ function toggleExpiredUnderstanding(): void {
 }
 
 .settings-personalization-textarea {
-  /* 固定默认高度；溢出内部滚动；AI 图标留位（--app-textarea-*，禁 :deep） */
+  /* 固定默认高度；溢出内部滚动；sparkles+回退双图标右留位（禁 :deep） */
   --app-textarea-height: 120px;
   --app-textarea-min-height: 120px;
   --app-textarea-max-height: 280px;
-  --app-textarea-padding-right: calc(var(--space-section) + var(--space-sm));
+  --app-textarea-padding-right: calc(
+    (var(--app-icon-button-size, 40px) * 2) + var(--space-2xs) + var(--space-sm)
+  );
   --app-textarea-padding-bottom: calc(var(--space-section) + var(--space-2xs));
   --app-textarea-overflow-y: auto;
 
@@ -1544,6 +1557,10 @@ function toggleExpiredUnderstanding(): void {
   right: var(--space-2xs);
   bottom: var(--space-2xs);
   z-index: calc(var(--z-base) + 1);
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2xs);
 }
 
 .settings-personalization-ai-anchor--busy {
@@ -1653,21 +1670,5 @@ function toggleExpiredUnderstanding(): void {
 .settings-personalization-instruction-box
   .settings-personalization-copy-capsule:hover:not(:disabled) {
   background: color-mix(in srgb, var(--on-surface) 6%, var(--surface-raised));
-}
-
-.settings-personalization-compare {
-  max-height: 160px;
-  margin: 0 0 var(--space-xs);
-  padding: var(--space-xs) var(--space-sm);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-family: inherit;
-  font-size: var(--text-meta);
-  line-height: inherit;
-  white-space: pre-wrap;
-  color: var(--on-surface);
-  background: color-mix(in srgb, var(--on-surface) 4%, var(--surface-card));
-  overflow: auto;
-  overscroll-behavior: contain;
 }
 </style>

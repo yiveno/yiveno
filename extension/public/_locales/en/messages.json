@@ -4739,29 +4739,17 @@
   "settings_personalization_ai_optimize": {
     "message": "Optimize wording"
   },
-  "settings_personalization_optimize_preview_title": {
-    "message": "Review optimized note"
-  },
-  "settings_personalization_optimize_preview_desc": {
-    "message": "Compare the original and the rewrite. Confirm to replace your note and save. Cancel leaves the original untouched."
-  },
   "settings_personalization_auto_extract_added": {
     "message": "Added $1 understanding chips."
   },
   "settings_personalization_optimize_quota_hint": {
-    "message": "This try counted as 1 AI use. Confirm to replace your note and save; cancel leaves the original untouched."
+    "message": "Counted as 1 AI use"
   },
-  "settings_personalization_optimize_original": {
-    "message": "Original"
+  "settings_personalization_optimize_revert": {
+    "message": "Revert to before optimize"
   },
-  "settings_personalization_optimize_result": {
-    "message": "Optimized"
-  },
-  "settings_personalization_optimize_apply": {
-    "message": "Replace and save"
-  },
-  "settings_personalization_optimize_applied": {
-    "message": "Preference note updated."
+  "settings_personalization_optimize_skipped": {
+    "message": "You edited the note, so this optimize result was skipped."
   },
   "settings_personalization_err_optimize_provider": {
     "message": "Couldn’t reach Yiveno AI. Your note wasn’t changed, and this try shouldn’t count. Check your connection and try again."

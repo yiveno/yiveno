@@ -4739,29 +4739,17 @@
   "settings_personalization_ai_optimize": {
     "message": "优化表达"
   },
-  "settings_personalization_optimize_preview_title": {
-    "message": "核对优化结果"
-  },
-  "settings_personalization_optimize_preview_desc": {
-    "message": "对照原文与改写版。确认后才会替换并自动保存；取消则原文不动。"
-  },
   "settings_personalization_auto_extract_added": {
     "message": "新加了 $1 条了解。"
   },
   "settings_personalization_optimize_quota_hint": {
-    "message": "这次已计 1 次额度。确认后才会替换并自动保存；取消则原文不动。"
+    "message": "已计 1 次额度"
   },
-  "settings_personalization_optimize_original": {
-    "message": "原文"
+  "settings_personalization_optimize_revert": {
+    "message": "回退到优化前"
   },
-  "settings_personalization_optimize_result": {
-    "message": "改写版"
-  },
-  "settings_personalization_optimize_apply": {
-    "message": "替换并保存"
-  },
-  "settings_personalization_optimize_applied": {
-    "message": "偏好正文已更新。"
+  "settings_personalization_optimize_skipped": {
+    "message": "你改过原文，这次优化结果已跳过。"
   },
   "settings_personalization_err_optimize_provider": {
     "message": "连不上 Yiveno AI。原文没改，这次通常不计额度。请检查网络后再试。"
