@@ -2,7 +2,7 @@
 /**
  * Settings「偏好与了解」：canonical 文本域（右下角 sparkles 单击优化）+ 瘦身导入弹窗 + 了解清单 + 导出。
  * 芯片自动提炼：正文保存成功后后台跑；失败静默只记日志。
- * 优化表达：结果直接填入输入框 + 回退；失焦/防抖保存成功后回退消失（无对照确认弹窗）。
+ * 优化表达：结果直接填入 → 待确认（暂停防抖、回退常驻）；失焦保存成功后回退消失。
  */
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 
@@ -23,7 +23,8 @@ import {
 } from '@/core/preferences/copy-instruction-feedback'
 import {
   decideOptimizeInlineArrival,
-  shouldClearOptimizeRevertAfterSave
+  shouldClearOptimizeRevertAfterSave,
+  shouldScheduleDebouncedAutosave
 } from '@/core/preferences/preference-optimize-inline'
 import { PREFERENCE_OPTIMIZE_TEXT_MAX } from '@/core/preferences/preference-optimize-limit'
 import { selectAutoExtractChipTexts } from '@/core/preferences/select-auto-extract-chips'
@@ -298,10 +299,15 @@ onUnmounted(() => {
   clearCopyInstructionResetTimer()
 })
 
-function scheduleAutosave(): void {
+function clearAutosaveTimer(): void {
   if (autosaveTimer != null) {
     clearTimeout(autosaveTimer)
+    autosaveTimer = null
   }
+}
+
+function scheduleAutosave(): void {
+  clearAutosaveTimer()
   autosaveTimer = setTimeout(() => {
     void persistDraft()
   }, AUTOSAVE_MS)
@@ -312,8 +318,19 @@ watch(draftText, () => {
     return
   }
   autosave.value = onPreferenceDraftEdited(autosave.value, draftText.value)
-  if (autosave.value.status === 'dirty') {
+  const dirty = autosave.value.status === 'dirty'
+  if (
+    shouldScheduleDebouncedAutosave({
+      draftDirty: dirty,
+      optimizePendingConfirm: optimizeRevertTo.value != null
+    })
+  ) {
     scheduleAutosave()
+    return
+  }
+  // 待确认态或未 dirty：清掉已排队防抖，避免定时先于失焦保存
+  if (optimizeRevertTo.value != null) {
+    clearAutosaveTimer()
   }
 })
 
@@ -509,10 +526,7 @@ async function runAutoExtract(text: string): Promise<void> {
 }
 
 function handleTextareaBlur(): void {
-  if (autosaveTimer != null) {
-    clearTimeout(autosaveTimer)
-    autosaveTimer = null
-  }
+  clearAutosaveTimer()
   void persistDraft()
 }
 
@@ -630,15 +644,15 @@ async function handleOptimizeClick(): Promise<void> {
       showToastError(props.t('settings_personalization_err_preference_text_too_long'))
       return
     }
+    // 先入待确认：清已排队防抖，再写草稿（watch 见 pending 不再 schedule）
+    clearAutosaveTimer()
+    optimizeRevertTo.value = decision.revertTo
     suppressDraftWatch = true
     draftText.value = decision.nextDraft
     await nextTick()
     suppressDraftWatch = false
-    optimizeRevertTo.value = decision.revertTo
     autosave.value = onPreferenceDraftEdited(autosave.value, draftText.value)
-    if (autosave.value.status === 'dirty') {
-      scheduleAutosave()
-    }
+    // 待确认态：不 scheduleAutosave；失焦才 persistDraft
   } catch {
     showToastError(props.t('settings_personalization_err_optimize_failed'))
   } finally {
@@ -646,19 +660,25 @@ async function handleOptimizeClick(): Promise<void> {
   }
 }
 
-/** 回退到优化前正文；回退按钮随即消失。 */
+/** 回退到优化前正文；退出待确认并恢复正常防抖保存。 */
 function handleOptimizeRevert(): void {
   const revertTo = optimizeRevertTo.value
   if (revertTo == null) {
     return
   }
+  clearAutosaveTimer()
   suppressDraftWatch = true
   draftText.value = revertTo
   void nextTick().then(() => {
     suppressDraftWatch = false
     optimizeRevertTo.value = null
     autosave.value = onPreferenceDraftEdited(autosave.value, draftText.value)
-    if (autosave.value.status === 'dirty') {
+    if (
+      shouldScheduleDebouncedAutosave({
+        draftDirty: autosave.value.status === 'dirty',
+        optimizePendingConfirm: false
+      })
+    ) {
       scheduleAutosave()
     }
   })

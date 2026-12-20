@@ -48,3 +48,16 @@ export function shouldClearOptimizeRevertAfterSave(input: {
 }): boolean {
   return input.revertPending && input.saveSucceeded
 }
+
+/**
+ * 优化结果已填入、尚未失焦确认 = 待确认态。
+ * 此间草稿可 dirty，但**不得**排队防抖保存（避免 800ms 定时先于失焦清掉回退）。
+ * 普通手动编辑（无待确认）仍走防抖。
+ */
+export function shouldScheduleDebouncedAutosave(input: {
+  draftDirty: boolean
+  /** 非空回退快照 = 待确认 */
+  optimizePendingConfirm: boolean
+}): boolean {
+  return input.draftDirty && !input.optimizePendingConfirm
+}

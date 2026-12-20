@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 
 import {
   decideOptimizeInlineArrival,
-  shouldClearOptimizeRevertAfterSave
+  shouldClearOptimizeRevertAfterSave,
+  shouldScheduleDebouncedAutosave
 } from '@/core/preferences/preference-optimize-inline'
 
 describe('decideOptimizeInlineArrival', () => {
@@ -79,5 +80,31 @@ describe('shouldClearOptimizeRevertAfterSave', () => {
     expect(shouldClearOptimizeRevertAfterSave({ revertPending: false, saveSucceeded: true })).toBe(
       false
     )
+  })
+})
+
+describe('shouldScheduleDebouncedAutosave（待确认态）', () => {
+  it('待确认 + dirty → 不排队防抖（回退不被提前清）', () => {
+    expect(
+      shouldScheduleDebouncedAutosave({ draftDirty: true, optimizePendingConfirm: true })
+    ).toBe(false)
+  })
+
+  it('无待确认 + dirty → 正常防抖', () => {
+    expect(
+      shouldScheduleDebouncedAutosave({ draftDirty: true, optimizePendingConfirm: false })
+    ).toBe(true)
+  })
+
+  it('待确认但未 dirty → 不排队', () => {
+    expect(
+      shouldScheduleDebouncedAutosave({ draftDirty: false, optimizePendingConfirm: true })
+    ).toBe(false)
+  })
+
+  it('普通编辑 idle → 不排队', () => {
+    expect(
+      shouldScheduleDebouncedAutosave({ draftDirty: false, optimizePendingConfirm: false })
+    ).toBe(false)
   })
 })
