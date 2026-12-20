@@ -121,13 +121,16 @@ UI 批次完成汇报**须含**：
 
 ## 浏览器下限与现代布局
 
-> **定版：** 2026-12-20。目标用户为高版本 Chrome；布局与样式优先现代特性，不为旧浏览器兼容付复杂度。
+> **定版：** 2026-12-21（Chrome/Edge **148** 首发定版）。目标用户为高版本 Chromium；布局与样式优先现代特性，不为旧浏览器兼容付复杂度。
 
-- **下限 Chrome 120**；`extension/public/manifest.json` 的 `minimum_chrome_version` 须同步为字符串 `"120"`（构建从该源复制到 `dist/`，改源头不改产物）。
+- **下限 Chrome/Edge 148**（首发定版）：`extension/public/manifest.json` 的 `minimum_chrome_version` 须同步为字符串 `"148"`（构建从该源复制到 `dist/`，改源头不改产物）。**之后只在明确特性收益时才抬**——抬下限会让低版本存量用户**静默停止更新**，禁止无收益抬版本。
+- **148 及以前特性直接用**，**不写** `@supports` 降级分支。可用档含：anchor positioning `position-area`、`interpolate-size`、`light-dark()`、scroll-state container queries、`::details-content`、customizable `<select>`、增强 `attr()`、`text-box-trim`、`interestfor`。
 - **布局优先** flex / grid（含 subgrid、`gap`、逻辑属性）；**响应式优先** container queries，而非视口媒体查询凑布局。
 - **选择器与层叠**可用 `:has`、`@layer`、CSS nesting；**颜色与尺寸**可用 `color-mix`、`oklch`、`clamp`、`dvh`。
-- **禁止**为低于 120 的浏览器写兼容回退、`float` 布局、绝对定位硬凑排版。
-- **下限外新特性**（anchor positioning、scroll-driven animations 等）默认不用；确需使用须在本批汇报说明理由。
+- **禁止**为低于 148 的浏览器写兼容回退、`float` 布局、绝对定位硬凑排版。
+- **不为** `browser.*` 命名空间迁移 `chrome.*`（扩展面保持 `chrome.*`）。
+- **官网跨浏览器**不受 148 单引擎红利：新特性进官网须**逐项**判 Safari / Firefox 可达性；扩展面可用 ≠ 官网默认可写。
+- **测试口径：** 当前稳定版真机验；下限只做 manifest 门禁；用到 **140+** 特性时针对性核版本。
 
 ## 举例是类指针，不是单条规格
 

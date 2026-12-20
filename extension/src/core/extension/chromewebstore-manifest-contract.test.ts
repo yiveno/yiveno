@@ -97,9 +97,9 @@ describe('CHROMEWEBSTORE ↔ manifest 契约', () => {
     expect(content).toMatch(new RegExp(`\\|\\s*${manifest.version}\\s+\\|`))
   })
 
-  it('minimum_chrome_version 为 120（浏览器下限）', () => {
+  it('minimum_chrome_version 为 148（浏览器下限）', () => {
     const manifest = readManifest()
-    expect(manifest.minimum_chrome_version).toBe('120')
+    expect(manifest.minimum_chrome_version).toBe('148')
   })
 
   it('content_scripts 产物在 manifest 与 CHROMEWEBSTORE 中披露', () => {
