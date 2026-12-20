@@ -2,6 +2,7 @@
  * 将 logger / 全局错误 / 存储失败 收成白名单样本（无 message 原文）。
  */
 
+import type { RejectionReasonKind } from '@/dev/error-fingerprint/classify-rejection-reason'
 import { matchErrorTemplate } from '@/dev/error-fingerprint/templates'
 import {
   extractHostFromUnknown,
@@ -19,6 +20,8 @@ export type BuildErrorFingerprintInput = {
   storageOp?: 'storage_set' | 'idb_tx' | 'idb_request' | 'idb_open'
   page?: string
   errorOverride?: unknown
+  /** unhandledrejection 原因形态（闭集；不上报原文） */
+  reasonKind?: RejectionReasonKind
 }
 
 function pickErrorFromData(data: unknown): unknown {
@@ -42,15 +45,23 @@ function isStorageOp(value: unknown): value is StorageOp {
   )
 }
 
+const REASON_KINDS = new Set<string>(['error', 'dom_exception', 'string', 'object', 'other'])
+
+function isReasonKind(value: unknown): value is RejectionReasonKind {
+  return typeof value === 'string' && REASON_KINDS.has(value)
+}
+
 function slotsToSampleFields(slots: Partial<Record<string, string | number>>): {
   httpStatus?: number
   errorCode?: string
   storageOp?: StorageOp
+  reasonKind?: RejectionReasonKind
 } {
   const out: {
     httpStatus?: number
     errorCode?: string
     storageOp?: StorageOp
+    reasonKind?: RejectionReasonKind
   } = {}
   if (typeof slots.httpStatus === 'number' && Number.isFinite(slots.httpStatus)) {
     out.httpStatus = slots.httpStatus
@@ -60,6 +71,9 @@ function slotsToSampleFields(slots: Partial<Record<string, string | number>>): {
   }
   if (isStorageOp(slots.storageOp)) {
     out.storageOp = slots.storageOp
+  }
+  if (isReasonKind(slots.reasonKind)) {
+    out.reasonKind = slots.reasonKind
   }
   return out
 }
@@ -74,6 +88,14 @@ export function buildErrorFingerprintSample(input: BuildErrorFingerprintInput): 
   const stackTopFrame = extractSanitizedStackTopFrame(errorObj)
   const host = extractHostFromUnknown(input.data)
 
+  const reasonKind =
+    input.reasonKind ??
+    (input.data &&
+    typeof input.data === 'object' &&
+    isReasonKind((input.data as { reasonKind?: unknown }).reasonKind)
+      ? ((input.data as { reasonKind: RejectionReasonKind }).reasonKind as RejectionReasonKind)
+      : undefined)
+
   const hit = matchErrorTemplate({
     level: input.level,
     scope: input.scope,
@@ -81,7 +103,8 @@ export function buildErrorFingerprintSample(input: BuildErrorFingerprintInput): 
     data: input.data,
     host,
     errorName,
-    ...(input.storageOp ? { storageOp: input.storageOp } : {})
+    ...(input.storageOp ? { storageOp: input.storageOp } : {}),
+    ...(reasonKind ? { reasonKind } : {})
   })
 
   const probeId = input.level === 'warn' ? 'warn-fingerprint' : 'error-fingerprint'
@@ -97,6 +120,7 @@ export function buildErrorFingerprintSample(input: BuildErrorFingerprintInput): 
     ...(input.page ? { page: input.page } : {}),
     ...(host ? { host } : {}),
     ...(severity ? { severity } : {}),
+    ...(reasonKind ? { reasonKind } : {}),
     recordedAt: Date.now()
   }
 

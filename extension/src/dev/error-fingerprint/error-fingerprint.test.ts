@@ -207,6 +207,8 @@ describe('error-fingerprint · 全局捕获三宿主（源码契约）', () => {
       'utf8'
     )
     expect(boot).toMatch(/import\('@\/dev\/error-fingerprint\/install-error-fingerprint-probe'\)/)
+    expect(boot).toMatch(/installErrorFingerprintProbe\(\)/)
+    expect(boot).not.toContain("hostScope: 'SidePanel'")
 
     const offscreen = readFileSync(resolve(import.meta.dirname, '../../offscreen/main.ts'), 'utf8')
     expect(offscreen).toMatch(

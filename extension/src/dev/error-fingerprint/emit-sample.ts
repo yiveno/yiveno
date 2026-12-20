@@ -5,6 +5,7 @@
 
 import { isMetricProbeInternalScope } from '@/dev/metric-probe/reentrancy'
 import type { ProbeRawSample } from '@/dev/metric-probe/types'
+import { logger } from '@/infrastructure/logging/logger'
 
 function resolvePageLabel(): string | undefined {
   try {
@@ -35,12 +36,36 @@ export function emitErrorFingerprintSample(sample: ProbeRawSample): void {
   }
 
   try {
-    void chrome.runtime.sendMessage({
+    const sent = chrome.runtime.sendMessage({
       scope: 'background',
       type: 'DEV_PROBE_SAMPLE',
       payload: withPage
-    })
-  } catch {
-    // 扩展重载等：吞掉
+    }) as void | Promise<unknown>
+    // MV3 Promise 路径：须 catch，否则页全局 unhandledrejection 反标探针自身
+    if (sent && typeof (sent as Promise<unknown>).then === 'function') {
+      void (sent as Promise<unknown>).catch((error: unknown) => {
+        const reasonKind =
+          typeof DOMException !== 'undefined' && error instanceof DOMException
+            ? 'dom_exception'
+            : error instanceof Error
+              ? 'error'
+              : typeof error === 'string'
+                ? 'string'
+                : error && typeof error === 'object'
+                  ? 'object'
+                  : 'other'
+        logger.warn('DevProbe', 'error-fingerprint 样本送 SW 失败', { reasonKind })
+      })
+    }
+  } catch (error) {
+    const reasonKind =
+      error instanceof Error
+        ? 'error'
+        : typeof error === 'string'
+          ? 'string'
+          : error && typeof error === 'object'
+            ? 'object'
+            : 'other'
+    logger.warn('DevProbe', 'error-fingerprint 样本送 SW 同步失败', { reasonKind })
   }
 }

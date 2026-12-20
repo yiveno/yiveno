@@ -43,6 +43,8 @@ export type ProbeRawSample = {
   host?: string
   /** 模板可覆盖默认 severity（如环境族 P2） */
   severity?: ProbeSeverity
+  /** unhandledrejection 原因形态（闭集；无原文） */
+  reasonKind?: 'error' | 'dom_exception' | 'string' | 'object' | 'other'
   /** link-failure-rate / sync-backlog */
   linkName?: string
   cause?: string
@@ -108,6 +110,7 @@ export type ProbeAggregateEvent = {
   host?: string
   level?: 'error' | 'warn'
   scope?: string
+  reasonKind?: 'error' | 'dom_exception' | 'string' | 'object' | 'other'
   /** link-failure-rate / sync-backlog 透传 */
   linkName?: string
   cause?: string

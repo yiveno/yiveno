@@ -53,7 +53,8 @@ function buildErrorFingerprintAggregateKey(sample: ProbeRawSample): string {
     const slotParts = [
       sample.httpStatus != null ? `http:${sample.httpStatus}` : '',
       sample.errorCode ? `code:${sample.errorCode}` : '',
-      sample.storageOp ? `op:${sample.storageOp}` : ''
+      sample.storageOp ? `op:${sample.storageOp}` : '',
+      sample.reasonKind ? `rk:${sample.reasonKind}` : ''
     ].filter(Boolean)
     base = `${level}|${scope}|tpl:${sample.templateId}|${slotParts.join('|')}`
   } else {
@@ -77,7 +78,8 @@ const ERROR_FINGERPRINT_SAMPLE_FIELDS = [
   'errorCode',
   'storageOp',
   'host',
-  'severity'
+  'severity',
+  'reasonKind'
 ] as const
 
 /** 闭集注册表 */

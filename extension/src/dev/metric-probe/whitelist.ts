@@ -12,6 +12,7 @@ export type WhitelistResult =
 
 const SEVERITIES = new Set<string>(['P0', 'P1', 'P2'])
 const STORAGE_OPS = new Set<string>(['storage_set', 'idb_tx', 'idb_request', 'idb_open'])
+const REASON_KINDS = new Set<string>(['error', 'dom_exception', 'string', 'object', 'other'])
 const SELECTION_SOURCES = new Set<string>([
   'drag',
   'dblclick-drag',
@@ -122,6 +123,22 @@ export function whitelistProbeSample(raw: unknown): WhitelistResult {
   }
   if (allowed.has('severity') && typeof bag.severity === 'string' && SEVERITIES.has(bag.severity)) {
     sample.severity = bag.severity as ProbeSeverity
+  }
+  if (
+    allowed.has('reasonKind') &&
+    typeof bag.reasonKind === 'string' &&
+    REASON_KINDS.has(bag.reasonKind)
+  ) {
+    const kind = bag.reasonKind
+    if (
+      kind === 'error' ||
+      kind === 'dom_exception' ||
+      kind === 'string' ||
+      kind === 'object' ||
+      kind === 'other'
+    ) {
+      sample.reasonKind = kind
+    }
   }
 
   // link-failure-rate / sync-backlog

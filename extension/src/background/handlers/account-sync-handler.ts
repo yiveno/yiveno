@@ -1374,6 +1374,34 @@ async function reportMemorySyncProgress(
   }
 }
 
+/** 成功落定 idle（失败只 warn，避免未 catch 的 settle 拒绝冒泡）。 */
+async function settleMemorySyncRuntimeSuccessSafe(): Promise<void> {
+  try {
+    await settleSyncRuntimeSuccess()
+  } catch (error) {
+    logger.warn('MemorySync', '同步成功落定 runtime 失败', {
+      errorName: error instanceof Error ? error.name : typeof error
+    })
+  }
+}
+
+/** 关键路径写 runtime（失败归因；调用方决定是否继续）。 */
+async function patchMemorySyncRuntimeSafe(
+  patch: Parameters<typeof patchSyncRuntime>[0],
+  options?: Parameters<typeof patchSyncRuntime>[1],
+  logLabel = '同步 runtime 写入失败'
+): Promise<boolean> {
+  try {
+    await patchSyncRuntime(patch, options)
+    return true
+  } catch (error) {
+    logger.warn('MemorySync', logLabel, {
+      errorName: error instanceof Error ? error.name : typeof error
+    })
+    return false
+  }
+}
+
 /**
  * 增量段开段：写本阶段原始计数。
  * knownWorkTotal>0 → 0/total（立刻 counted 出条）；
@@ -1745,12 +1773,13 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
 
     // 摘录增量已成功但 asset 首对齐失败：落定 error，清完成时间，禁止冒充全成功
     if (assetPartialFailureCode) {
-      await patchSyncRuntime(
+      await patchMemorySyncRuntimeSafe(
         {
           state: 'error',
           lastErrorCode: 'SYNC_INCREMENTAL_FAILED'
         },
-        { clearStartedAt: true, clearLastCompletedAt: true }
+        { clearStartedAt: true, clearLastCompletedAt: true },
+        'asset 部分失败写 runtime 失败'
       )
       flowOk('MemorySync', 'SET_SYNC_ENABLED', startedAt, {
         enabled: true,
@@ -2131,31 +2160,29 @@ async function handleIncrementalMemorySyncUnlocked(options?: {
         return result
       }
       // 落定前必经满格，再 idle 收起
-      await settleSyncRuntimeSuccess()
+      await settleMemorySyncRuntimeSuccessSafe()
     } else {
       // 失败：保留 progress* 停在真实位置；清完成时间防冒充全成功
-      await patchSyncRuntime(
+      await patchMemorySyncRuntimeSafe(
         {
           state: 'error',
           lastErrorCode: result.errorCode
         },
-        { clearStartedAt: true, clearLastCompletedAt: true }
+        { clearStartedAt: true, clearLastCompletedAt: true },
+        '增量失败写 runtime 失败'
       )
     }
     return result
   } catch (error) {
     if (await isMemorySyncGenerationValid(accountIdAtStart, epochAtStart)) {
-      try {
-        await patchSyncRuntime(
-          {
-            state: 'error',
-            lastErrorCode: 'SYNC_INCREMENTAL_FAILED'
-          },
-          { clearStartedAt: true, clearLastCompletedAt: true }
-        )
-      } catch (runtimeError) {
-        logger.warn('MemorySync', '增量异常写 runtime 失败', runtimeError)
-      }
+      await patchMemorySyncRuntimeSafe(
+        {
+          state: 'error',
+          lastErrorCode: 'SYNC_INCREMENTAL_FAILED'
+        },
+        { clearStartedAt: true, clearLastCompletedAt: true },
+        '增量异常写 runtime 失败'
+      )
     }
     throw error
   }

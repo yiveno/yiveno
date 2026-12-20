@@ -32,9 +32,10 @@ if (import.meta.env.DEV) {
     })
   void import('@/dev/error-fingerprint/install-error-fingerprint-probe')
     .then(({ installErrorFingerprintProbe }) => {
-      installErrorFingerprintProbe({ hostScope: 'SidePanel' })
+      // hostScope 由探针按 pathname 解析；禁止写死 SidePanel
+      installErrorFingerprintProbe()
     })
     .catch(() => {
-      // 静默
+      // 静默：探针失败不影响产品页
     })
 }

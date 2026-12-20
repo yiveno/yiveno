@@ -10,6 +10,7 @@ import {
   installErrorFingerprintGlobalHandlers,
   resetErrorFingerprintGlobalHandlersForTests
 } from '@/dev/error-fingerprint/install-global-handlers'
+import { resolveErrorFingerprintHostScopeFromLocation } from '@/dev/error-fingerprint/resolve-error-fingerprint-host-scope'
 import { setContentChannelProbeHook } from '@/infrastructure/dev-hooks/content-channel-probe-hook'
 import { setIdbWriteFailureHook } from '@/infrastructure/indexeddb/idb-write-failure-hook'
 import { setWarnErrorProbeHook } from '@/infrastructure/logging/warn-error-probe-hook'
@@ -23,8 +24,12 @@ let installed = false
 let storageSetWrapped = false
 
 export type InstallErrorFingerprintOptions = {
-  /** 全局捕获用的日志 scope 字面（闭集成员或 DevProbe） */
-  hostScope: string
+  /**
+   * 全局捕获用的日志 scope 字面。
+   * 扩展页可省略 → 按 pathname 映射 Settings/Vault/SidePanel/…；
+   * SW / offscreen 须显式传入（Background / VoiceRecall）。
+   */
+  hostScope?: string
   /**
    * content script：只挂全局捕获 + sendMessage，不注册 SW 侧 storage/idb hook
    *（storage/idb hook 在各上下文注册无害，但 content 通常无 IDB 管理器）。
@@ -35,7 +40,7 @@ export type InstallErrorFingerprintOptions = {
 /**
  * 幂等安装。非 DEV no-op。
  */
-export function installErrorFingerprintProbe(options: InstallErrorFingerprintOptions): void {
+export function installErrorFingerprintProbe(options: InstallErrorFingerprintOptions = {}): void {
   if (!import.meta.env.DEV) {
     return
   }
@@ -45,6 +50,7 @@ export function installErrorFingerprintProbe(options: InstallErrorFingerprintOpt
   installed = true
 
   const mode = options.mode ?? 'full'
+  const hostScope = options.hostScope ?? resolveErrorFingerprintHostScopeFromLocation()
 
   setContentChannelProbeHook(input => {
     if (isMetricProbeInternalScope()) {
@@ -102,7 +108,7 @@ export function installErrorFingerprintProbe(options: InstallErrorFingerprintOpt
     wrapChromeStorageLocalSetOnce()
   }
 
-  installErrorFingerprintGlobalHandlers(options.hostScope)
+  installErrorFingerprintGlobalHandlers(hostScope)
 }
 
 /**

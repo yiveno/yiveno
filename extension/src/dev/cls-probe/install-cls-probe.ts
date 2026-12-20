@@ -57,13 +57,18 @@ function sendSample(shift: LayoutShiftLike, page: string, docId: string): void {
     documentId: docId
   }
   try {
-    void chrome.runtime.sendMessage({
+    const sent = chrome.runtime.sendMessage({
       scope: 'background',
       type: 'DEV_PROBE_SAMPLE',
       payload
-    })
-  } catch (error) {
-    logger.warn('DevProbe', 'CLS 样本送 SW 失败', { error })
+    }) as void | Promise<unknown>
+    if (sent && typeof (sent as Promise<unknown>).then === 'function') {
+      void (sent as Promise<unknown>).catch(() => {
+        logger.warn('DevProbe', 'CLS 样本送 SW 失败', { reasonKind: 'promise' })
+      })
+    }
+  } catch {
+    logger.warn('DevProbe', 'CLS 样本送 SW 同步失败', { reasonKind: 'sync' })
   }
 }
 

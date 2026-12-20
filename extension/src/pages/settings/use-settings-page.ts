@@ -3009,11 +3009,19 @@ export function useSettingsPage() {
       }
       syncRuntime.value = next
       syncRuntimeKnown.value = true
-    } catch {
-      // 未知态：文字位留空槽；过期读不改 known
+    } catch (error) {
+      // 未知态：文字位留空槽；过期读不改 known。须归因，禁止空 catch 漏全局。
       if (seq !== syncRuntimeReadSeq) {
         return
       }
+      logger.warn('Settings', '读 sync_runtime 失败（保持未知态）', {
+        errorName:
+          error instanceof Error
+            ? error.name
+            : error && typeof error === 'object'
+              ? 'Object'
+              : typeof error
+      })
     }
   }
 
@@ -3530,7 +3538,16 @@ export function useSettingsPage() {
       void refreshWebsiteAuthMismatch()
     })
     stopWatchSyncRuntime = watchSyncRuntimeStorage(() => {
-      void loadSyncRuntime()
+      void loadSyncRuntime().catch(error => {
+        logger.warn('Settings', 'watchSyncRuntime → loadSyncRuntime 未处理失败', {
+          errorName:
+            error instanceof Error
+              ? error.name
+              : error && typeof error === 'object'
+                ? 'Object'
+                : typeof error
+        })
+      })
     })
     void loadSyncRuntime()
     chrome.storage.onChanged.addListener(onVaultRevisionStorageChanged)

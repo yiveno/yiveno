@@ -98,6 +98,7 @@ function baseEventFields(
     ...(sample.errorCode ? { errorCode: sample.errorCode } : {}),
     ...(sample.storageOp ? { storageOp: sample.storageOp } : {}),
     ...(sample.host ? { host: sample.host } : {}),
+    ...(sample.reasonKind ? { reasonKind: sample.reasonKind } : {}),
     ...(sample.linkName ? { linkName: sample.linkName } : {}),
     ...(sample.cause ? { cause: sample.cause } : {}),
     ...(sample.sampleCount != null ? { sampleCount: sample.sampleCount } : {}),

@@ -4,12 +4,22 @@
  */
 
 import { buildErrorFingerprintSample } from '@/dev/error-fingerprint/build-sample'
+import {
+  classifyRejectionReason,
+  type RejectionReasonKind
+} from '@/dev/error-fingerprint/classify-rejection-reason'
 import { emitErrorFingerprintSample } from '@/dev/error-fingerprint/emit-sample'
 import { isMetricProbeInternalScope } from '@/dev/metric-probe/reentrancy'
 
 let installed = false
 
-function emitFromGlobal(level: 'error', scope: string, message: string, error: unknown): void {
+function emitFromGlobal(
+  level: 'error',
+  scope: string,
+  message: string,
+  error: unknown,
+  extras?: { reasonKind?: RejectionReasonKind }
+): void {
   if (isMetricProbeInternalScope()) {
     return
   }
@@ -18,7 +28,8 @@ function emitFromGlobal(level: 'error', scope: string, message: string, error: u
     scope,
     message,
     data: error,
-    errorOverride: error instanceof Error ? error : undefined
+    errorOverride: error instanceof Error ? error : undefined,
+    ...(extras?.reasonKind ? { reasonKind: extras.reasonKind } : {})
   })
   emitErrorFingerprintSample(sample)
 }
@@ -53,9 +64,17 @@ export function installErrorFingerprintGlobalHandlers(hostScope: string): void {
 
   root.addEventListener('unhandledrejection', (ev: Event) => {
     const rejection = ev as PromiseRejectionEvent
-    const reason = rejection.reason
-    const err = reason instanceof Error ? reason : new Error('unhandledrejection')
-    emitFromGlobal('error', hostScope, 'unhandledrejection', err)
+    const classified = classifyRejectionReason(rejection.reason)
+    // 禁止合成 Error：非 Error reason 不造假栈（否则 stackTopFrame 落在探针自身）
+    const data =
+      classified.errorForStack ??
+      ({
+        reasonKind: classified.reasonKind,
+        name: classified.errorName
+      } as const)
+    emitFromGlobal('error', hostScope, 'unhandledrejection', data, {
+      reasonKind: classified.reasonKind
+    })
   })
 }
 

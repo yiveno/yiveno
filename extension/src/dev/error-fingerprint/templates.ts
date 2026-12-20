@@ -6,7 +6,7 @@
 import type { ProbeSeverity } from '@/dev/metric-probe/types'
 
 /** 模板允许的槽位键（闭集） */
-export type ErrorTemplateSlotKey = 'httpStatus' | 'errorCode' | 'storageOp'
+export type ErrorTemplateSlotKey = 'httpStatus' | 'errorCode' | 'storageOp' | 'reasonKind'
 
 export type ErrorTemplateMatchContext = {
   level: 'warn' | 'error'
@@ -17,6 +17,8 @@ export type ErrorTemplateMatchContext = {
   host: string
   errorName: string
   storageOp?: string
+  /** unhandledrejection 原因形态 */
+  reasonKind?: string
 }
 
 export type ErrorTemplateDefinition = {
@@ -198,6 +200,39 @@ export const ERROR_FINGERPRINT_TEMPLATES: readonly ErrorTemplateDefinition[] = [
       )
     },
     extractSlots: () => ({ errorCode: 'context_invalidated' })
+  },
+  {
+    id: 'global.unhandledrejection',
+    scope: '*',
+    match: ctx => {
+      if (ctx.message !== 'unhandledrejection') {
+        return false
+      }
+      const kind =
+        ctx.reasonKind ??
+        (ctx.data &&
+        typeof ctx.data === 'object' &&
+        typeof (ctx.data as { reasonKind?: unknown }).reasonKind === 'string'
+          ? String((ctx.data as { reasonKind: string }).reasonKind)
+          : '')
+      return (
+        kind === 'error' ||
+        kind === 'dom_exception' ||
+        kind === 'string' ||
+        kind === 'object' ||
+        kind === 'other'
+      )
+    },
+    extractSlots: ctx => {
+      const kind =
+        ctx.reasonKind ??
+        (ctx.data &&
+        typeof ctx.data === 'object' &&
+        typeof (ctx.data as { reasonKind?: unknown }).reasonKind === 'string'
+          ? String((ctx.data as { reasonKind: string }).reasonKind)
+          : 'other')
+      return { reasonKind: kind }
+    }
   }
 ]
 
