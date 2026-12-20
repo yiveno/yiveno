@@ -122,4 +122,42 @@ describe('AppScrollJump.vue', () => {
       expect.objectContaining({ top: 0, behavior: expect.any(String) })
     )
   })
+
+  it('内容高度由不足一屏变为超一屏且无 scroll 时挂载', async () => {
+    const el = makeScrollEl({ scrollTop: 0, clientHeight: 200, scrollHeight: 200 })
+    const { root } = mountJump(el)
+    await nextTick()
+    expect(root.querySelector('[data-testid="app-scroll-jump"]')).toBeNull()
+
+    Object.defineProperty(el, 'scrollHeight', {
+      value: 1000,
+      configurable: true
+    })
+    // 仅内容变高：子节点 mutation，不派发 scroll
+    el.appendChild(document.createElement('div'))
+    await nextTick()
+    await Promise.resolve()
+
+    const host = root.querySelector('[data-testid="app-scroll-jump"]')
+    expect(host).toBeTruthy()
+    expect(host?.classList.contains('app-scroll-jump--visible')).toBe(true)
+  })
+
+  it('内容高度由超一屏收回且无 scroll 时卸载', async () => {
+    const el = makeScrollEl({ scrollTop: 0, clientHeight: 200, scrollHeight: 1000 })
+    el.appendChild(document.createElement('div'))
+    const { root } = mountJump(el)
+    await nextTick()
+    expect(root.querySelector('[data-testid="app-scroll-jump"]')).toBeTruthy()
+
+    Object.defineProperty(el, 'scrollHeight', {
+      value: 200,
+      configurable: true
+    })
+    el.replaceChildren()
+    await nextTick()
+    await Promise.resolve()
+
+    expect(root.querySelector('[data-testid="app-scroll-jump"]')).toBeNull()
+  })
 })

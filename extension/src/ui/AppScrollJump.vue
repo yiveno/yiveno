@@ -99,22 +99,71 @@ function bindTargetListeners(target: AppScrollJumpTarget | null): () => void {
 
 let unbindTarget: (() => void) | null = null
 let resizeObserver: ResizeObserver | null = null
+let mutationObserver: MutationObserver | null = null
 
 function teardownObservers(): void {
   unbindTarget?.()
   unbindTarget = null
   resizeObserver?.disconnect()
   resizeObserver = null
+  mutationObserver?.disconnect()
+  mutationObserver = null
+}
+
+/** 容器尺寸 + 内容子树变化都刷新（虚拟列表增高无 scroll 时亦须更新）。 */
+function bindContentObservers(target: AppScrollJumpTarget): void {
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => {
+      syncMetrics()
+    })
+  }
+  if (typeof MutationObserver !== 'undefined') {
+    mutationObserver = new MutationObserver(records => {
+      if (resizeObserver && target !== 'document') {
+        for (const record of records) {
+          for (const node of record.addedNodes) {
+            if (node instanceof Element) {
+              resizeObserver.observe(node)
+            }
+          }
+        }
+      }
+      syncMetrics()
+    })
+  }
+
+  if (target === 'document') {
+    const root = document.documentElement
+    resizeObserver?.observe(root)
+    if (document.body) {
+      resizeObserver?.observe(document.body)
+    }
+    mutationObserver?.observe(root, {
+      childList: true,
+      subtree: true,
+      attributes: true
+    })
+    return
+  }
+
+  resizeObserver?.observe(target)
+  for (const child of target.children) {
+    if (child instanceof Element) {
+      resizeObserver?.observe(child)
+    }
+  }
+  mutationObserver?.observe(target, {
+    childList: true,
+    subtree: true,
+    attributes: true
+  })
 }
 
 function setupObservers(target: AppScrollJumpTarget | null): void {
   teardownObservers()
   unbindTarget = bindTargetListeners(target)
-  if (target != null && target !== 'document' && typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(() => {
-      syncMetrics()
-    })
-    resizeObserver.observe(target)
+  if (target != null) {
+    bindContentObservers(target)
   }
   syncMetrics()
 }

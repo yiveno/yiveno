@@ -7,9 +7,7 @@ import {
   readRecallShellScrollState,
   scheduleRecallShellScrollChildToStart,
   scheduleRecallShellScrollToBottom,
-  scrollRecallShellChildToStart,
-  scrollRecallShellToBottom,
-  scrollRecallShellToTop
+  scrollRecallShellChildToStart
 } from '@/pages/sidepanel/recall-shell-scroll'
 
 describe('recall-shell-scroll', () => {
@@ -108,21 +106,6 @@ describe('recall-shell-scroll', () => {
       () => true
     )
     expect(element.scrollTop).toBe(800)
-  })
-
-  it('scrollRecallShellToTop / ToBottom 直接写 scrollTop', () => {
-    const element = document.createElement('div')
-    Object.defineProperty(element, 'scrollHeight', { value: 900, configurable: true })
-    Object.defineProperty(element, 'scrollTop', { value: 300, writable: true, configurable: true })
-
-    scrollRecallShellToTop(element)
-    expect(element.scrollTop).toBe(0)
-
-    scrollRecallShellToBottom(element)
-    expect(element.scrollTop).toBe(900)
-
-    scrollRecallShellToTop(null)
-    scrollRecallShellToBottom(null)
   })
 
   it('scrollRecallShellChildToStart 把子元素对齐到容器顶（含 offset）', () => {

@@ -85,22 +85,6 @@ export function scheduleRecallShellScrollToBottom(
   })
 }
 
-/** 一键置顶（由 CSS `scroll-behavior` 决定是否平滑）。 */
-export function scrollRecallShellToTop(element: HTMLElement | null): void {
-  if (!element) {
-    return
-  }
-  element.scrollTop = 0
-}
-
-/** 一键到底；调用方通常同时打开黏底跟随。 */
-export function scrollRecallShellToBottom(element: HTMLElement | null): void {
-  if (!element) {
-    return
-  }
-  element.scrollTop = element.scrollHeight
-}
-
 /**
  * 将子元素对齐到滚动容器可视区顶部（仅改 scrollElement.scrollTop；不调 window.scrollIntoView）。
  * 先卡后 Framing 后，盲黏底会把首卡顶出视口——结果落地应滚到邻域锚点。

@@ -12,6 +12,7 @@ import { markInstallOnboardingDone } from '@/infrastructure/storage/install-onbo
 import AppButton from '@/ui/AppButton.vue'
 import AppScrollJump from '@/ui/AppScrollJump.vue'
 import AppSectionTabs from '@/ui/AppSectionTabs.vue'
+import { GETTING_STARTED_SCROLL_JUMP_INSET_BOTTOM_CSS } from '@/pages/getting-started/getting-started-scroll-jump-inset'
 import type { AppSectionTabItem } from '@/ui/AppSectionTabs.vue'
 import GettingStartedBookmarksPanel from '@/pages/getting-started/GettingStartedBookmarksPanel.vue'
 import GettingStartedExcerptsPanel from '@/pages/getting-started/GettingStartedExcerptsPanel.vue'
@@ -144,7 +145,11 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <AppScrollJump target="document" position="fixed" />
+  <AppScrollJump
+    target="document"
+    position="fixed"
+    :inset-bottom="GETTING_STARTED_SCROLL_JUMP_INSET_BOTTOM_CSS"
+  />
   <main class="getting-started">
     <header class="getting-started__header">
       <p class="getting-started__eyebrow">{{ t('getting_started_eyebrow') }}</p>
@@ -318,7 +323,10 @@ onUnmounted(() => {
   align-items: center;
   box-sizing: border-box;
 
-  /* 定高条：上 pad + AppButton min-height 40 + 下 pad（含原 page-shell 底呼吸） */
+  /*
+   * 定高条：上 pad + AppButton min-height 40 + 下 pad（含原 page-shell 底呼吸）。
+   * 表达式须与 GETTING_STARTED_FOOTER_HEIGHT_CSS 逐字一致（门禁测）。
+   */
   height: calc(var(--space-md) + 40px + var(--space-md));
 
   /* 空/短 panel：自由空间吸收于此，footer 顶距不随 panel 增高跳 */
