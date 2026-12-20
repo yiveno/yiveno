@@ -212,10 +212,16 @@ onUnmounted(() => {
 
 <style scoped>
 .getting-started {
+  /* H18：一屏 flex 列；panel 异步增高由 footer margin-top:auto 吸收，顶距恒等 */
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   max-width: 640px;
+  min-height: 100dvh;
   margin: 0 auto;
-  padding: var(--space-lg) var(--space-lg) var(--page-shell-padding-bottom);
+
+  /* 底距并入 sticky 定高条，避免与预留叠双重空白 */
+  padding: var(--space-lg) var(--space-lg) 0;
   color: var(--on-surface);
   background: var(--surface);
 }
@@ -253,7 +259,12 @@ onUnmounted(() => {
 
 .getting-started__layout {
   display: grid;
+  flex: 1 1 auto;
   gap: var(--space-md);
+
+  /* 内容预留底距：承接原 footer margin-top 视觉缝，长内容不贴 sticky 条 */
+  padding-bottom: var(--space-xl);
+  min-width: 0;
 }
 
 /* GS 页内减弱 Tab 选中重量：上下文切换，不是大按钮 */
@@ -287,7 +298,8 @@ onUnmounted(() => {
 }
 
 .getting-started__continue-error {
-  margin: var(--space-md) 0 0;
+  flex: 0 0 auto;
+  margin: 0;
   font-size: var(--text-meta);
   line-height: var(--leading-relaxed);
   text-align: center;
@@ -295,10 +307,21 @@ onUnmounted(() => {
 }
 
 .getting-started__footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   display: flex;
+  flex: 0 0 auto;
   justify-content: center;
-  margin-top: var(--space-xl);
-  padding-top: var(--space-md);
+  align-items: center;
+  box-sizing: border-box;
+
+  /* 定高条：上 pad + AppButton min-height 40 + 下 pad（含原 page-shell 底呼吸） */
+  height: calc(var(--space-md) + 40px + var(--space-md));
+
+  /* 空/短 panel：自由空间吸收于此，footer 顶距不随 panel 增高跳 */
+  margin-top: auto;
+  background: var(--surface);
 }
 
 .getting-started__continue {

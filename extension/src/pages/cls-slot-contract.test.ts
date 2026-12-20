@@ -119,6 +119,30 @@ describe('CLS 槽 · 5 Vault error 计数同高', () => {
   })
 })
 
+describe('CLS 槽 · H18 GS footer 顶距恒等', () => {
+  it('footer sticky bottom 定高条 + 内容预留底距；空/满靠 margin-top:auto 恒等', () => {
+    const vue = readSrc('getting-started/GettingStarted.vue')
+    // 壳：一屏 flex 列，空/短 panel 时 footer 钉视口底
+    expect(vue).toMatch(/\.getting-started\s*\{[\s\S]*?min-height:\s*100dvh/)
+    expect(vue).toMatch(/\.getting-started\s*\{[\s\S]*?display:\s*flex/)
+    expect(vue).toMatch(/\.getting-started\s*\{[\s\S]*?flex-direction:\s*column/)
+    // 内容预留底距（长内容与 sticky 条分离；承接原 footer margin-top 视觉缝）
+    expect(vue).toMatch(/\.getting-started__layout\s*\{[\s\S]*?padding-bottom:\s*var\(--space-xl\)/)
+    // sticky bottom 定高条：space-md + AppButton 40px + space-md
+    expect(vue).toMatch(/\.getting-started__footer\s*\{[\s\S]*?position:\s*sticky/)
+    expect(vue).toMatch(/\.getting-started__footer\s*\{[\s\S]*?bottom:\s*0/)
+    expect(vue).toMatch(
+      /\.getting-started__footer\s*\{[\s\S]*?height:\s*calc\(\s*var\(--space-md\)\s*\+\s*40px\s*\+\s*var\(--space-md\)\s*\)/
+    )
+    // 空/满顶距恒等：自由空间由 margin-top:auto 吸收，禁仅靠 space-xl 流式顶距
+    expect(vue).toMatch(/\.getting-started__footer\s*\{[\s\S]*?margin-top:\s*auto/)
+    expect(vue).not.toMatch(/\.getting-started__footer\s*\{[^}]*margin-top:\s*var\(--space-xl\)/)
+    // continue 定宽 sizer 勿动
+    expect(vue).toMatch(/getting-started__continue-sizer/)
+    expect(vue).toMatch(/getting-started__continue-inner/)
+  })
+})
+
 describe('CLS 槽 · GS 书签授权卡无 sync 建议卡', () => {
   it('无独立 sync-suggest section / 建议卡文案；授权态只展示 authorized 文案', () => {
     const vue = readSrc('getting-started/GettingStartedBookmarksPanel.vue')
