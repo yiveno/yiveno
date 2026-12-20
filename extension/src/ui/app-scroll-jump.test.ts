@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   APP_SCROLL_JUMP_EDGE_THRESHOLD_PX,
+  appScrollJumpUsesInstantBehavior,
   readAppScrollJumpGeometry,
   resolveAppScrollJumpMetrics,
   resolveScrollProgress,
@@ -143,6 +144,7 @@ describe('app-scroll-jump', () => {
     Object.defineProperty(el, 'scrollHeight', { value: 500, configurable: true })
     el.scrollTo = scrollTo as HTMLElement['scrollTo']
 
+    expect(appScrollJumpUsesInstantBehavior()).toBe(true)
     scrollAppJumpTargetToTop(el)
     expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'auto' })
   })

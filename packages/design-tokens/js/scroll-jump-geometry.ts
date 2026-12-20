@@ -9,8 +9,11 @@ export const SCROLL_JUMP_SEG_PX = 40
 /** 段间分隔线厚度 */
 export const SCROLL_JUMP_DIVIDER_PX = 1
 
-/** 竖排胶囊：宽 = 单段；高 = 两段 + 分隔 */
-export const SCROLL_JUMP_CAPSULE_WIDTH_PX = SCROLL_JUMP_SEG_PX
+/**
+ * 竖排胶囊：宽 = 单段；高 = 两段 + 分隔。
+ * 宽用字面量 40（与 SEG 同值），避免 knip Duplicate exports（同引用双名）。
+ */
+export const SCROLL_JUMP_CAPSULE_WIDTH_PX = 40
 export const SCROLL_JUMP_CAPSULE_HEIGHT_PX = SCROLL_JUMP_SEG_PX * 2 + SCROLL_JUMP_DIVIDER_PX
 
 /** 环线半宽（stroke 2.5 → 1.25） */
