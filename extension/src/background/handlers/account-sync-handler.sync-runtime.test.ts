@@ -22,7 +22,10 @@ const {
   replaceRemoteWithLocalItemsMock,
   ensureMemoryCloudSyncAlarmMock,
   patchSyncRuntimeMock,
-  requireAccessTokenMock
+  settleSyncRuntimeSuccessMock,
+  requireAccessTokenMock,
+  alignPreferenceAssetsMock,
+  runIncrementalPreferenceAssetSyncMock
 } = vi.hoisted(() => ({
   getAccountBindingMock: vi.fn(),
   getOrCreateLocalProfileMock: vi.fn(),
@@ -41,7 +44,30 @@ const {
   replaceRemoteWithLocalItemsMock: vi.fn(),
   ensureMemoryCloudSyncAlarmMock: vi.fn(),
   patchSyncRuntimeMock: vi.fn(),
-  requireAccessTokenMock: vi.fn()
+  settleSyncRuntimeSuccessMock: vi.fn(async () => {
+    await patchSyncRuntimeMock({
+      state: 'running',
+      progressProcessed: 1,
+      progressTotal: 1
+    })
+    const idle = {
+      state: 'idle' as const,
+      lastCompletedAt: new Date().toISOString()
+    }
+    await patchSyncRuntimeMock(idle)
+    return idle
+  }),
+  requireAccessTokenMock: vi.fn(),
+  alignPreferenceAssetsMock: vi.fn(
+    async (): Promise<{ ok: true } | { ok: false; errorCode: string; error?: string }> => ({
+      ok: true
+    })
+  ),
+  runIncrementalPreferenceAssetSyncMock: vi.fn(
+    async (): Promise<{ ok: true } | { ok: false; errorCode: string; error?: string }> => ({
+      ok: true
+    })
+  )
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -60,19 +86,7 @@ vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
 vi.mock('@/infrastructure/identity/sync-runtime-service', () => ({
   getSyncRuntime: vi.fn(async () => ({ state: 'idle' as const })),
   patchSyncRuntime: patchSyncRuntimeMock,
-  settleSyncRuntimeSuccess: vi.fn(async () => {
-    await patchSyncRuntimeMock({
-      state: 'running',
-      progressProcessed: 1000,
-      progressTotal: 1000
-    })
-    const idle = {
-      state: 'idle' as const,
-      lastCompletedAt: new Date().toISOString()
-    }
-    await patchSyncRuntimeMock(idle)
-    return idle
-  }),
+  settleSyncRuntimeSuccess: settleSyncRuntimeSuccessMock,
   setSyncRuntime: vi.fn(),
   resetSyncRuntimeToDefault: vi.fn(async () => ({ state: 'idle' as const })),
   watchSyncRuntimeStorage: vi.fn(() => () => undefined)
@@ -166,10 +180,10 @@ vi.mock('@/application/identity/owner-bucket-migration-service', () => ({
   }))
 }))
 
-/** 本批 asset 对齐/增量：生命周期单测不测偏好通道，桩为成功 */
+/** 本批 asset 对齐/增量：默认成功；部分失败用例可改桩 */
 vi.mock('@/application/sync/preference-asset-sync', () => ({
-  alignPreferenceAssets: vi.fn(async () => ({ ok: true })),
-  runIncrementalPreferenceAssetSync: vi.fn(async () => ({ ok: true })),
+  alignPreferenceAssets: alignPreferenceAssetsMock,
+  runIncrementalPreferenceAssetSync: runIncrementalPreferenceAssetSyncMock,
   hasAssetPrivacyAck: vi.fn(async () => true)
 }))
 
@@ -224,6 +238,8 @@ describe('SET_SYNC_ENABLED / 增量 sync_runtime 写入', () => {
     enabled: boolean
     lastPulledAt?: string
     lastPushedAt?: string
+    assetLastPulledAt?: string
+    assetLastPushedAt?: string
   }
   let runtimeWrites: Array<Record<string, unknown>>
 
@@ -243,7 +259,7 @@ describe('SET_SYNC_ENABLED / 增量 sync_runtime 写入', () => {
       createdAt: '2026-08-01T00:00:00.000Z',
       schemaVersion: 1
     })
-    requireAccessTokenMock.mockResolvedValue({ accessToken: 'at' })
+    requireAccessTokenMock.mockResolvedValue({ accessToken: 'at', userId: accountId })
     getPrivacyPrefsMock.mockResolvedValue({ noticeAckedVersion: PRIVACY_NOTICE_VERSION })
     isProActiveFromSnapshotMock.mockResolvedValue(true)
     getSyncPrefsMock.mockImplementation(async () => ({ ...syncPrefsState }))
@@ -270,20 +286,20 @@ describe('SET_SYNC_ENABLED / 增量 sync_runtime 写入', () => {
     fetchRemoteSyncStatusMock.mockResolvedValue({ remoteCount: 0, latestUpdatedAt: null })
     replaceRemoteWithLocalItemsMock.mockResolvedValue({ written: 0, backupId: 'b1' })
     ensureMemoryCloudSyncAlarmMock.mockResolvedValue(undefined)
+    alignPreferenceAssetsMock.mockResolvedValue({ ok: true })
+    runIncrementalPreferenceAssetSyncMock.mockResolvedValue({ ok: true })
   })
 
-  it('增量成功：写 running 0/SCALE → 满格 → idle+lastCompletedAt', async () => {
+  it('增量成功（空工作）：running 首帧无阶段专名 → settle → idle+lastCompletedAt', async () => {
     syncPrefsState = { enabled: true }
     const result = await handleIncrementalMemorySync()
     expect(result.ok).toBe(true)
     expect(runtimeWrites[0]).toMatchObject({
-      state: 'running',
-      progressProcessed: 0,
-      progressTotal: 1000
+      state: 'running'
     })
-    expect(runtimeWrites.some(w => w.progressProcessed === 1000 && w.progressTotal === 1000)).toBe(
-      true
-    )
+    // 空工作：首帧不抢写 pull；全程不得挂 SCALE 合成分母
+    expect(runtimeWrites[0]?.progressPhase).toBeUndefined()
+    expect(runtimeWrites.some(w => w.progressTotal === 1000)).toBe(false)
     expect(runtimeWrites.at(-1)).toMatchObject({ state: 'idle' })
     expect(typeof runtimeWrites.at(-1)?.lastCompletedAt).toBe('string')
   })
@@ -298,6 +314,36 @@ describe('SET_SYNC_ENABLED / 增量 sync_runtime 写入', () => {
       lastErrorCode: expect.any(String)
     })
     expect(syncPrefsState.enabled).toBe(true)
+  })
+
+  it('增量：摘录成功但 asset pull 失败 → 部分失败落定 error，不 idle 冒充全成功', async () => {
+    // 水位非空 → 走 runIncrementalPreferenceAssetSync（非首对齐）
+    syncPrefsState = {
+      enabled: true,
+      lastPulledAt: '2026-01-01T00:00:00.000Z',
+      lastPushedAt: '2026-01-01T00:00:00.000Z',
+      assetLastPulledAt: '2026-01-01T00:00:00.000Z',
+      assetLastPushedAt: '2026-01-01T00:00:00.000Z'
+    }
+    runIncrementalPreferenceAssetSyncMock.mockResolvedValue({
+      ok: false as const,
+      errorCode: 'ASSET_PULL_FAILED' as const,
+      error: 'asset_pull_failed'
+    })
+    const result = await handleIncrementalMemorySync()
+    expect(result.ok).toBe(false)
+    expect(result).toMatchObject({
+      errorCode: 'SYNC_INCREMENTAL_FAILED',
+      error: 'ASSET_PULL_FAILED'
+    })
+    expect(runtimeWrites.at(-1)).toMatchObject({
+      state: 'error',
+      lastErrorCode: 'SYNC_INCREMENTAL_FAILED'
+    })
+    expect(syncPrefsState.enabled).toBe(true)
+    // 本轮仅一次 asset 调用（无紧循环重试）
+    expect(runIncrementalPreferenceAssetSyncMock).toHaveBeenCalledTimes(1)
+    expect(alignPreferenceAssetsMock).not.toHaveBeenCalled()
   })
 
   it('开启：对齐+增量皆成功 → SET ok；末态 idle', async () => {
@@ -316,6 +362,122 @@ describe('SET_SYNC_ENABLED / 增量 sync_runtime 写入', () => {
     expect(syncPrefsState.enabled).toBe(true)
     expect(ensureMemoryCloudSyncAlarmMock).toHaveBeenCalledWith(true)
     expect(runtimeWrites.at(-1)).toMatchObject({ state: 'error' })
+  })
+
+  it('开启：摘录对齐成功但 asset 首对齐失败 → 保开、SET ok、runtime 部分失败', async () => {
+    alignPreferenceAssetsMock.mockResolvedValue({
+      ok: false as const,
+      errorCode: 'ASSET_PULL_FAILED' as const,
+      error: 'asset_pull_failed'
+    })
+    const result = await handleSetSyncEnabled(true)
+    expect(result.ok).toBe(true)
+    expect(syncPrefsState.enabled).toBe(true)
+    expect(ensureMemoryCloudSyncAlarmMock).toHaveBeenCalledWith(true)
+    expect(alignPreferenceAssetsMock).toHaveBeenCalledTimes(1)
+    // 首对齐已失败 → 增量 skip asset，不得二次拉
+    expect(runIncrementalPreferenceAssetSyncMock).not.toHaveBeenCalled()
+    // 增量摘录成功也不得 settle 写完成时间（否则覆盖失败态）
+    expect(settleSyncRuntimeSuccessMock).not.toHaveBeenCalled()
+    expect(runtimeWrites.at(-1)).toMatchObject({
+      state: 'error',
+      lastErrorCode: 'SYNC_INCREMENTAL_FAILED'
+    })
+    expect(runtimeWrites.at(-1)?.lastCompletedAt).toBeUndefined()
+    // 末次 error 落定须清完成时间
+    const errorPatchCalls = patchSyncRuntimeMock.mock.calls.filter(
+      (c: unknown[]) => (c[0] as { state?: string })?.state === 'error'
+    )
+    expect(errorPatchCalls.length).toBeGreaterThan(0)
+    const lastErrorOpts = errorPatchCalls.at(-1)?.[1] as
+      { clearLastCompletedAt?: boolean } | undefined
+    expect(lastErrorOpts?.clearLastCompletedAt).toBe(true)
+  })
+
+  it('开启：asset 失败后增量摘录成功 → 不得用 idle+lastCompletedAt 冒充全成功', async () => {
+    // 双边非空 → merge 对齐；asset 失败；增量仍 ok
+    listAllByOwnerIdMock.mockResolvedValue([
+      {
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        ownerId: accountId,
+        sourceLocalProfileId: accountId,
+        type: 'text_excerpt',
+        payload: {
+          selectedText: 'x',
+          sourceUrl: 'https://example.com/p',
+          pageTitle: 't',
+          domain: 'example.com'
+        },
+        clues: {
+          note: '',
+          keywords: [],
+          entities: [],
+          tags: [],
+          openCount: 0,
+          settledCount: 0,
+          dismissCount: 0
+        },
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-02-01T00:00:00.000Z',
+        deletedAt: null
+      }
+    ])
+    aggregateOwnerSyncCountsMock.mockResolvedValue({
+      total: 1,
+      syncable: 1,
+      pendingPush: 1,
+      bookmarkNote: 0
+    })
+    fetchRemoteSyncStatusMock.mockResolvedValue({
+      remoteCount: 1,
+      latestUpdatedAt: '2026-02-01T00:00:00.000Z'
+    })
+    pullRemoteMemoryItemsMock.mockResolvedValue([
+      {
+        id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        ownerId: accountId,
+        sourceLocalProfileId: accountId,
+        type: 'text_excerpt',
+        payload: {
+          selectedText: 'y',
+          sourceUrl: 'https://example.com/q',
+          pageTitle: 'q',
+          domain: 'example.com'
+        },
+        clues: {
+          note: '',
+          keywords: [],
+          entities: [],
+          tags: [],
+          openCount: 0,
+          settledCount: 0,
+          dismissCount: 0
+        },
+        createdAt: '2026-01-02T00:00:00.000Z',
+        updatedAt: '2026-02-02T00:00:00.000Z',
+        deletedAt: null
+      }
+    ])
+    replaceRemoteWithLocalItemsMock.mockResolvedValue({ written: 2, backupId: 'bak' })
+    alignPreferenceAssetsMock.mockResolvedValue({
+      ok: false as const,
+      errorCode: 'ASSET_PULL_FAILED' as const,
+      error: 'asset_pull_failed'
+    })
+
+    const result = await handleSetSyncEnabled(true)
+    expect(result.ok).toBe(true)
+    expect(syncPrefsState.enabled).toBe(true)
+    expect(settleSyncRuntimeSuccessMock).not.toHaveBeenCalled()
+    const idleAfterError = runtimeWrites.some(
+      w => w.state === 'idle' && typeof w.lastCompletedAt === 'string'
+    )
+    // 允许对齐过程中的 running 帧；禁止成功 settle 的 idle+完成时间
+    expect(idleAfterError).toBe(false)
+    expect(runtimeWrites.at(-1)).toMatchObject({
+      state: 'error',
+      lastErrorCode: 'SYNC_INCREMENTAL_FAILED'
+    })
   })
 
   it('开启：对齐提交前失败 → failOpen 回滚 enabled=false', async () => {

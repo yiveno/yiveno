@@ -15,12 +15,12 @@ export const SyncRuntimeStateSchema = z.enum([
  * 仅标注当前真实段；有分片计数的段才配 progressProcessed/Total。
  */
 export const SyncRuntimeProgressPhaseSchema = z.enum([
-  'align_local', // 开同步：本机盖云（整侧 replace · 无中间计数）
-  'align_remote', // 开同步：云盖本机（pull+本机写 · 无中间计数）
-  'align_merge', // 开同步：双边合并（pull+replace · 无中间计数）
-  'pull', // 增量/对齐：云端 pull（开段 counted：已知 remoteCount 或延续/bootstrap）
-  'push', // 增量：摘录 push（按 2000 批 · 可计数；空段延续分母）
-  'asset' // 偏好/附注 asset push（按 2000 片 · 可计数；空段延续分母）
+  'align_local', // 开同步：本机盖云（整侧 replace · 开段用并集 total）
+  'align_remote', // 开同步：云盖本机（pull+本机写 · 开段用云端 total）
+  'align_merge', // 开同步：双边合并（pull+replace · 开段用并集上界）
+  'pull', // 增量：云端 pull（已知 remoteCount 时 counted；否则仅阶段）
+  'push', // 增量：摘录 push（按批 counted；空段仅阶段）
+  'asset' // 偏好/附注 asset push（按片 counted；空段仅阶段）
 ])
 
 export type SyncRuntimeProgressPhase = z.infer<typeof SyncRuntimeProgressPhaseSchema>
@@ -43,12 +43,62 @@ export const SyncRuntimeSchema = z.object({
    */
   progressProcessed: z.number().int().nonnegative().optional(),
   /**
-   * 本段总数（开段时已知）。仅分片段写入；缺省或与 processed 不成对 → UI 不显示百分比。
+   * 本段总数（开段时已知）。仅分片段写入；缺省或与 processed 不成对 → UI 未知段空槽。
    */
-  progressTotal: z.number().int().positive().optional()
+  progressTotal: z.number().int().positive().optional(),
+  /**
+   * 计数字段版本标记。仅本阶段原始计数写入时置 `'raw'`。
+   * 缺标记的旧 storage 残留（含 continuum 折算帧）不得当 counted 展示。
+   */
+  progressCountKind: z.literal('raw').optional()
 })
 
 export type SyncRuntime = z.infer<typeof SyncRuntimeSchema>
+
+/** 写入侧原始计数标记（与 progressProcessed/Total 成对出现）。 */
+export const SYNC_PROGRESS_COUNT_KIND_RAW = 'raw' as const
+
+/** 是否为本阶段原始计数（有成对 processed/total 且带 raw 标记）。 */
+export function hasTrustedRawProgressCounts(
+  runtime:
+    | Pick<SyncRuntime, 'progressProcessed' | 'progressTotal' | 'progressCountKind'>
+    | null
+    | undefined
+): boolean {
+  if (!runtime || runtime.progressCountKind !== SYNC_PROGRESS_COUNT_KIND_RAW) {
+    return false
+  }
+  return (
+    typeof runtime.progressProcessed === 'number' &&
+    typeof runtime.progressTotal === 'number' &&
+    Number.isFinite(runtime.progressProcessed) &&
+    Number.isFinite(runtime.progressTotal) &&
+    runtime.progressTotal > 0 &&
+    runtime.progressProcessed >= 0
+  )
+}
+
+/**
+ * 有计数但对但无 raw 标记 → 旧残留（含 continuum），不得当真实段。
+ */
+export function isUntrustedProgressCountResidual(
+  runtime:
+    | Pick<SyncRuntime, 'progressProcessed' | 'progressTotal' | 'progressCountKind'>
+    | null
+    | undefined
+): boolean {
+  if (!runtime || runtime.progressCountKind === SYNC_PROGRESS_COUNT_KIND_RAW) {
+    return false
+  }
+  return (
+    typeof runtime.progressProcessed === 'number' &&
+    typeof runtime.progressTotal === 'number' &&
+    Number.isFinite(runtime.progressProcessed) &&
+    Number.isFinite(runtime.progressTotal) &&
+    runtime.progressTotal > 0 &&
+    runtime.progressProcessed >= 0
+  )
+}
 
 /** chrome.storage.local 键名。 */
 export const SYNC_RUNTIME_STORAGE_KEY = 'yiveno:sync_runtime' as const

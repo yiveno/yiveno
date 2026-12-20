@@ -46,13 +46,6 @@ import type {
 import { readBrowserOnline } from '@/infrastructure/browser/browser-online'
 import { putMcpReadOnlyRemote } from '@/infrastructure/mcp/mcp-api-client'
 import { clampAlignProcessed, resolveAlignOpenTotal } from '@/core/identity/sync-align-progress'
-import {
-  SYNC_PROGRESS_CONTINUUM_SCALE,
-  mapBandCheckpointToContinuum,
-  mapBandOpenToContinuum,
-  phaseToBand,
-  resolveSyncProgressPlanKind
-} from '@/core/identity/sync-progress-continuum'
 import { bumpSessionEpoch, onSessionEpochBump } from '@/core/identity/session-epoch'
 import {
   captureAccountSessionContext,
@@ -80,7 +73,6 @@ import {
 } from '@/infrastructure/identity/local-profile-service'
 import { getSyncPrefs, patchSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
 import {
-  getSyncRuntime,
   patchSyncRuntime,
   settleSyncRuntimeSuccess
 } from '@/infrastructure/identity/sync-runtime-service'
@@ -1369,7 +1361,7 @@ export async function handleSetMcpReadOnly(enabled: boolean): Promise<SetMcpRead
 
 /**
  * 写同步进度到 runtime（失败只 warn，不拖垮同步主路径）。
- * 增量中途禁止 clearProgressCounts（会导致条消失落到 phase_only）。
+ * 计数字段为本阶段原始 processed/total，禁止 continuum 折算。
  */
 async function reportMemorySyncProgress(
   patch: Parameters<typeof patchSyncRuntime>[0],
@@ -1383,80 +1375,63 @@ async function reportMemorySyncProgress(
 }
 
 /**
- * 连续进度开段：单一分母 SCALE；分子抬到本 band 起点（不重置为 0）。
- * knownWorkTotal===0 → 空段，直接满本 band；>0 开段 ratio=0；null 同开段。
+ * 增量段开段：写本阶段原始计数。
+ * knownWorkTotal>0 → 0/total（立刻 counted 出条）；
+ * knownWorkTotal===0（本段确认无活）→ 不清阶段专名挂起，只清计数；
+ * knownWorkTotal===null（分母尚未知）→ 短暂 unknown：清计数 + 标 phase（UI 用通用「正在同步…」）。
  */
 async function reportCountedSegmentOpen(
   phase: 'pull' | 'push' | 'asset',
   knownWorkTotal: number | null
-): Promise<{ processed: number; total: number }> {
-  const runtime = await getSyncRuntime()
-  const planKind = resolveSyncProgressPlanKind(phase, runtime.progressPhase)
-  const band = phaseToBand(phase)
-  const continuum =
-    knownWorkTotal === 0
-      ? mapBandCheckpointToContinuum({
-          planKind,
-          band,
-          bandRatio: 1,
-          previousProcessed: runtime.progressProcessed
-        })
-      : mapBandOpenToContinuum({
-          planKind,
-          band,
-          previousProcessed: runtime.progressProcessed
-        })
-  await reportMemorySyncProgress({
-    progressPhase: phase,
-    progressProcessed: continuum.processed,
-    progressTotal: continuum.total
-  })
-  return continuum
+): Promise<{ processed: number; total: number } | null> {
+  if (knownWorkTotal != null && knownWorkTotal > 0) {
+    const open = { processed: 0, total: knownWorkTotal }
+    await reportMemorySyncProgress({
+      progressPhase: phase,
+      progressProcessed: open.processed,
+      progressTotal: open.total
+    })
+    return open
+  }
+  if (knownWorkTotal === 0) {
+    // 本段无活：禁止挂 pull/push 阶段名；清计数等 settle 收起
+    await reportMemorySyncProgress({}, { clearProgressCounts: true })
+    return null
+  }
+  // 分母未知短暂窗：禁止合成 0/SCALE 或 0/1；只标阶段供日志，UI 未知段走通用文案
+  await reportMemorySyncProgress({ progressPhase: phase }, { clearProgressCounts: true })
+  return null
 }
 
-/** 连续进度检查点：段内真实比例折算进同一 SCALE；分子单调不减。 */
+/** 增量段检查点：本阶段原始 processed/total。 */
 async function reportCountedSegmentCheckpoint(
   phase: 'pull' | 'push' | 'asset',
   segmentProcessed: number,
   segmentTotal: number
 ): Promise<void> {
-  const runtime = await getSyncRuntime()
-  const planKind = resolveSyncProgressPlanKind(phase, runtime.progressPhase)
-  const band = phaseToBand(phase)
-  const bandRatio =
-    segmentTotal > 0 ? clampAlignProcessed(segmentProcessed, segmentTotal) / segmentTotal : 1
-  const continuum = mapBandCheckpointToContinuum({
-    planKind,
-    band,
-    bandRatio,
-    previousProcessed: runtime.progressProcessed
-  })
+  if (!(segmentTotal > 0)) {
+    return
+  }
   await reportMemorySyncProgress({
     progressPhase: phase,
-    progressProcessed: continuum.processed,
-    progressTotal: continuum.total
+    progressProcessed: clampAlignProcessed(segmentProcessed, segmentTotal),
+    progressTotal: segmentTotal
   })
 }
 
-/** 对齐段检查点 → 连续轴（plan=enable）。 */
-async function reportAlignContinuumCheckpoint(
+/** 对齐段检查点：本阶段原始 processed/total。 */
+async function reportAlignSegmentCheckpoint(
   phase: 'align_local' | 'align_remote' | 'align_merge',
   alignProcessed: number,
   alignTotal: number
 ): Promise<void> {
-  const runtime = await getSyncRuntime()
-  const bandRatio =
-    alignTotal > 0 ? clampAlignProcessed(alignProcessed, alignTotal) / alignTotal : 1
-  const continuum = mapBandCheckpointToContinuum({
-    planKind: 'enable',
-    band: 'align',
-    bandRatio,
-    previousProcessed: runtime.progressProcessed
-  })
+  if (!(alignTotal > 0)) {
+    return
+  }
   await reportMemorySyncProgress({
     progressPhase: phase,
-    progressProcessed: continuum.processed,
-    progressTotal: continuum.total
+    progressProcessed: clampAlignProcessed(alignProcessed, alignTotal),
+    progressTotal: alignTotal
   })
 }
 
@@ -1560,7 +1535,10 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
       }
       await patchSyncPrefs({ enabled: false })
       await ensureMemoryCloudSyncAlarm(false)
-      await patchSyncRuntime({ state: 'error', lastErrorCode: errorCode }, { clearStartedAt: true })
+      await patchSyncRuntime(
+        { state: 'error', lastErrorCode: errorCode },
+        { clearStartedAt: true, clearLastCompletedAt: true }
+      )
       return {
         ok: false,
         errorCode,
@@ -1584,7 +1562,7 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
     const runningStartedAt = new Date().toISOString()
 
     if (statusBefore.localCount > 0 && statusBefore.remoteCount === 0) {
-      // 对齐段必须 counted：开段并集=本机条数；与 running 同写
+      // 对齐段 counted：开段并集=本机条数；与 running 同写
       const alignTotal = resolveAlignOpenTotal({
         branch: 'align_local',
         localCount: statusBefore.localCount,
@@ -1596,7 +1574,7 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
           startedAt: runningStartedAt,
           progressPhase: 'align_local',
           progressProcessed: 0,
-          progressTotal: SYNC_PROGRESS_CONTINUUM_SCALE
+          progressTotal: alignTotal
         },
         { clearLastErrorCode: true }
       )
@@ -1620,7 +1598,7 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
           startedAt: runningStartedAt,
           progressPhase: 'align_remote',
           progressProcessed: 0,
-          progressTotal: SYNC_PROGRESS_CONTINUUM_SCALE
+          progressTotal: alignTotal
         },
         { clearLastErrorCode: true }
       )
@@ -1644,7 +1622,7 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
           startedAt: runningStartedAt,
           progressPhase: 'align_merge',
           progressProcessed: 0,
-          progressTotal: SYNC_PROGRESS_CONTINUUM_SCALE
+          progressTotal: alignTotal
         },
         { clearLastErrorCode: true }
       )
@@ -1656,7 +1634,7 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
         return failOpen(merged.errorCode, merged.error)
       }
     } else {
-      // 两边皆空：首帧即 counted 0/SCALE（禁止 indeterminate）；落定仍经满格
+      // 两边皆空：仅阶段（无合成分母）；落定走 settle（无计数可直接清）
       if (await shouldDiscardStaleMemorySyncWrite('set_enabled_empty_both_prefs', generation)) {
         return { ok: false, errorCode: 'SYNC_PREFS_UPDATE_FAILED', error: 'generation_invalidated' }
       }
@@ -1664,11 +1642,9 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
         {
           state: 'running',
           startedAt: runningStartedAt,
-          progressPhase: 'pull',
-          progressProcessed: 0,
-          progressTotal: SYNC_PROGRESS_CONTINUUM_SCALE
+          progressPhase: 'pull'
         },
-        { clearLastErrorCode: true }
+        { clearLastErrorCode: true, clearProgressCounts: true }
       )
       runtimeStarted = true
       await patchSyncPrefs({ enabled: true })
@@ -1694,7 +1670,9 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
 
     // 亲写偏好 asset 四象限（失败不回滚摘录/开关；超限阻断仅记状态）
     // 重新取 token 后须 token.userId === binding.accountId，且代际仍有效
+    // asset 失败：本轮单次尝试、不紧循环重试；落定后写 runtime error（部分失败），禁止冒充全成功
     const assetGeneration = generation!
+    let assetPartialFailureCode: string | null = null
     if (
       !assetRemapBlocked &&
       !(await shouldDiscardStaleMemorySyncWrite('set_enabled_asset_token', assetGeneration))
@@ -1719,6 +1697,7 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
             )
         })
         if (!assetAlign.ok) {
+          assetPartialFailureCode = assetAlign.errorCode
           logger.warn('MemorySync', 'SET_SYNC_ENABLED 后 asset 对齐未完成（摘录已提交）', {
             errorCode: assetAlign.errorCode,
             error: assetAlign.error ?? null
@@ -1741,15 +1720,18 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
 
     // 紧跟增量（无锁）；本轮已跑过 asset 对齐则跳过同秒重复拉推。
     // carryProgress：对齐段 counted 延续到增量 pull，避免中途条消失。
+    // asset 已失败：禁止增量 settle 写 lastCompletedAt（否则会冒充全成功，且与 UI 读竞态）。
     const incremental = await handleIncrementalMemorySyncUnlocked({
       skipPreferenceAssetSync: assetAlignAttempted,
-      carryProgress: true
+      carryProgress: true,
+      skipSettleOnSuccess: Boolean(assetPartialFailureCode)
     })
     if (!incremental.ok) {
       flowOk('MemorySync', 'SET_SYNC_ENABLED', startedAt, {
         enabled: true,
         incrementalFailed: true,
-        incrementalErrorCode: incremental.errorCode
+        incrementalErrorCode: incremental.errorCode,
+        assetPartialFailure: assetPartialFailureCode
       })
       const statusAfterFail = await handleGetSyncStatus()
       return {
@@ -1760,6 +1742,28 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
       }
     }
     incrementalSucceeded = true
+
+    // 摘录增量已成功但 asset 首对齐失败：落定 error，清完成时间，禁止冒充全成功
+    if (assetPartialFailureCode) {
+      await patchSyncRuntime(
+        {
+          state: 'error',
+          lastErrorCode: 'SYNC_INCREMENTAL_FAILED'
+        },
+        { clearStartedAt: true, clearLastCompletedAt: true }
+      )
+      flowOk('MemorySync', 'SET_SYNC_ENABLED', startedAt, {
+        enabled: true,
+        assetPartialFailure: assetPartialFailureCode
+      })
+      const statusAfterAssetFail = await handleGetSyncStatus()
+      return {
+        ok: true,
+        syncPrefs: await readSyncPrefsSafe(true),
+        localCount: statusAfterAssetFail.ok ? statusAfterAssetFail.localCount : 0,
+        remoteCount: statusAfterAssetFail.ok ? statusAfterAssetFail.remoteCount : 0
+      }
+    }
 
     const status = await handleGetSyncStatus()
     if (!status.ok) {
@@ -1810,7 +1814,7 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
               state: 'error',
               lastErrorCode: 'SYNC_PREFS_UPDATE_FAILED'
             },
-            { clearStartedAt: true }
+            { clearStartedAt: true, clearLastCompletedAt: true }
           )
         }
       } catch (runtimeError) {
@@ -1836,7 +1840,7 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
               state: 'error',
               lastErrorCode: 'SYNC_PREFS_UPDATE_FAILED'
             },
-            { clearStartedAt: true }
+            { clearStartedAt: true, clearLastCompletedAt: true }
           )
         }
       } catch (rollbackError) {
@@ -1897,6 +1901,10 @@ export async function handleSyncMergeLocalAndRemote(
     const localItems = await memoryItemRepository.listAllByOwnerId(binding.accountId, {
       includeDeleted: true
     })
+    // 检查点：本机枚举完成（真实步；整包 pull 前可见条）
+    if (alignTotal != null) {
+      await reportAlignSegmentCheckpoint('align_merge', localItems.length, alignTotal)
+    }
     // pull 为对齐子步：并入 align_merge 计数，不单独 phase_only
     const remoteRaw = await pullRemoteMemoryItems(token.accessToken)
     const remoteParsed = parseCloudItems(remoteRaw)
@@ -1921,8 +1929,13 @@ export async function handleSyncMergeLocalAndRemote(
 
     // ADR-017：仅摘录参与云侧并集；本机 bookmark 保留在 merged 内但不出站
     const remoteItems = filterCloudSyncableMemoryItems(remoteParsed)
+    // 检查点：云端 pull 完成（整包请求结束跳变；分子=本机+云侧已见上界内真实量）
     if (alignTotal != null) {
-      await reportAlignContinuumCheckpoint('align_merge', remoteItems.length, alignTotal)
+      await reportAlignSegmentCheckpoint(
+        'align_merge',
+        localItems.length + remoteItems.length,
+        alignTotal
+      )
     }
     const merged = mergeMemoryItemsByUpdatedAt(localItems, remoteItems, binding.accountId)
     if (merged.length < remoteItems.length || merged.length < localItems.length) {
@@ -1930,7 +1943,7 @@ export async function handleSyncMergeLocalAndRemote(
       return { ok: false, errorCode: 'SYNC_MERGE_FAILED', error: 'merge_shrunk' }
     }
     if (alignTotal != null) {
-      await reportAlignContinuumCheckpoint('align_merge', merged.length, alignTotal)
+      await reportAlignSegmentCheckpoint('align_merge', merged.length, alignTotal)
     }
 
     const outbound = filterCloudSyncableMemoryItems(merged)
@@ -1952,7 +1965,7 @@ export async function handleSyncMergeLocalAndRemote(
       lastPulledAt: now
     })
     if (alignTotal != null) {
-      await reportAlignContinuumCheckpoint('align_merge', alignTotal, alignTotal)
+      await reportAlignSegmentCheckpoint('align_merge', alignTotal, alignTotal)
     }
 
     flowOk('MemorySync', 'SYNC_MERGE_LOCAL_REMOTE', startedAt, {
@@ -2036,6 +2049,11 @@ async function handleIncrementalMemorySyncUnlocked(options?: {
    * 「立即同步」入口默认 false（新开一轮）。
    */
   carryProgress?: boolean
+  /**
+   * asset 首对齐已失败：增量摘录成功也不写 idle+lastCompletedAt，
+   * 由调用方落定 error（避免完成时间覆盖失败态）。
+   */
+  skipSettleOnSuccess?: boolean
 }): Promise<RunIncrementalMemorySyncResponse> {
   const epochAtStart = memorySyncEnableEpoch
   const bindingAtStart = await getAccountBinding()
@@ -2077,16 +2095,14 @@ async function handleIncrementalMemorySyncUnlocked(options?: {
       { clearLastErrorCode: true }
     )
   } else {
-    // 独立增量：首帧即 counted 0/SCALE（禁止先 indeterminate）
+    // 独立增量首帧：running + 清计数；不抢写 pull 阶段名（空工作则全程通用「正在同步…」至 settle；
+    // 有活后由 reportCountedSegmentOpen 立刻写 0/total 出条）。
     await patchSyncRuntime(
       {
         state: 'running',
-        startedAt: new Date().toISOString(),
-        progressPhase: 'pull',
-        progressProcessed: 0,
-        progressTotal: SYNC_PROGRESS_CONTINUUM_SCALE
+        startedAt: new Date().toISOString()
       },
-      { clearLastErrorCode: true }
+      { clearLastErrorCode: true, clearProgress: true }
     )
   }
 
@@ -2094,7 +2110,8 @@ async function handleIncrementalMemorySyncUnlocked(options?: {
     const result = await runIncrementalMemorySync({
       accountIdAtStart,
       epochAtStart,
-      skipPreferenceAssetSync: options?.skipPreferenceAssetSync === true
+      skipPreferenceAssetSync: options?.skipPreferenceAssetSync === true,
+      carryProgress: options?.carryProgress === true
     })
     if (!(await isMemorySyncGenerationValid(accountIdAtStart, epochAtStart))) {
       logger.info('MemorySync', '增量代际/绑定已失效，丢弃 runtime 回写', {
@@ -2109,16 +2126,20 @@ async function handleIncrementalMemorySyncUnlocked(options?: {
       }
     }
     if (result.ok) {
+      if (options?.skipSettleOnSuccess === true) {
+        // 调用方将落定 error：不写 lastCompletedAt
+        return result
+      }
       // 落定前必经满格，再 idle 收起
       await settleSyncRuntimeSuccess()
     } else {
-      // 失败：保留 progress* 停在真实位置
+      // 失败：保留 progress* 停在真实位置；清完成时间防冒充全成功
       await patchSyncRuntime(
         {
           state: 'error',
           lastErrorCode: result.errorCode
         },
-        { clearStartedAt: true }
+        { clearStartedAt: true, clearLastCompletedAt: true }
       )
     }
     return result
@@ -2130,7 +2151,7 @@ async function handleIncrementalMemorySyncUnlocked(options?: {
             state: 'error',
             lastErrorCode: 'SYNC_INCREMENTAL_FAILED'
           },
-          { clearStartedAt: true }
+          { clearStartedAt: true, clearLastCompletedAt: true }
         )
       } catch (runtimeError) {
         logger.warn('MemorySync', '增量异常写 runtime 失败', runtimeError)
@@ -2144,6 +2165,8 @@ async function runIncrementalMemorySync(generation: {
   accountIdAtStart: string
   epochAtStart: number
   skipPreferenceAssetSync?: boolean
+  /** 对齐后紧跟：未知分母 / 空段不得 clearProgressCounts 抹掉已有 counted */
+  carryProgress?: boolean
 }): Promise<RunIncrementalMemorySyncResponse> {
   const startedAt = flowStart('MemorySync', 'INCREMENTAL_SYNC')
   try {
@@ -2205,21 +2228,27 @@ async function runIncrementalMemorySync(generation: {
     const skipAssetDueToRemapBlock = incrementalRemap.preferenceMergeBlocked
 
     const since = syncPrefs.lastPulledAt
-    // pull 开段 counted：全量用 status.remoteCount；增量 since 不可知则延续上一段 / bootstrap
+    // pull 开段 counted：全量用 status.remoteCount（含 0=确认空段）；增量 since 分母不可知 → null 短暂 unknown
     let pullKnownTotal: number | null = null
     if (!since) {
       try {
         const remoteStatusBefore = await fetchRemoteSyncStatus(token.accessToken)
-        pullKnownTotal = remoteStatusBefore.remoteCount > 0 ? remoteStatusBefore.remoteCount : null
+        // 0 亦为已知：走空段开段（不挂阶段名）；>0 立刻 0/total 出条
+        pullKnownTotal = Math.max(0, Math.floor(remoteStatusBefore.remoteCount))
       } catch (statusError) {
         logger.warn(
           'MemorySync',
-          '增量 pull 前 status 失败（继续 pull，用延续/bootstrap）',
+          '增量 pull 前 status 失败（继续 pull，分母未知短暂窗）',
           statusError
         )
       }
     }
-    await reportCountedSegmentOpen('pull', pullKnownTotal)
+    // carryProgress + 分母未知：保留对齐 counted，禁止 clear 抹条（未知段才走 phase_only）
+    if (pullKnownTotal != null) {
+      await reportCountedSegmentOpen('pull', pullKnownTotal)
+    } else if (generation.carryProgress !== true) {
+      await reportCountedSegmentOpen('pull', null)
+    }
     const remoteRaw = await pullRemoteMemoryItems(token.accessToken, {
       ...(since ? { since } : {})
     })
@@ -2293,17 +2322,21 @@ async function runIncrementalMemorySync(generation: {
       await memoryItemRepository.putMany(changedLocally)
     }
 
-    // pull 写回检查点：段内真实比例折算进连续轴（未知条数 → 本 band 满）
+    // pull 写回检查点：本阶段原始计数（禁止合成 1/1）
     if (pullKnownTotal != null && pullKnownTotal > 0) {
       await reportCountedSegmentCheckpoint('pull', remoteItems.length, pullKnownTotal)
-    } else {
-      // 无事先 total：写回完成即满 pull band（分子相对开段单调）
-      await reportCountedSegmentCheckpoint('pull', 1, 1)
+    } else if (remoteItems.length > 0) {
+      // 事先未知：完成后用真实条数记满本段
+      await reportCountedSegmentCheckpoint('pull', remoteItems.length, remoteItems.length)
     }
 
     const toPush = selectMemoryItemsToPush(merged, syncPrefs.lastPushedAt)
-    // push：有工作开段 ratio=0；空段 knownWorkTotal=0 满本 band（连续轴不重置）
-    await reportCountedSegmentOpen('push', toPush.length)
+    // push：有工作开段 0/total；空段在 carry 时保留上段 counted，禁止 clear 抹条
+    if (toPush.length > 0) {
+      await reportCountedSegmentOpen('push', toPush.length)
+    } else if (generation.carryProgress !== true) {
+      await reportCountedSegmentOpen('push', 0)
+    }
     const pushResult = await pushRemoteMemoryItems(token.accessToken, toPush, {
       onBatchProgress: async progress => {
         await reportCountedSegmentCheckpoint('push', progress.processed, progress.total)
@@ -2354,9 +2387,10 @@ async function runIncrementalMemorySync(generation: {
       lastPushedAt: nextPushedAt
     })
 
-    // 摘录增量成功后串行跑偏好 asset；失败不拖垮摘录结果（状态分开记）
+    // 摘录增量成功后串行跑偏好 asset；本轮单次、失败不回滚摘录水位，但须以部分失败落定（禁止冒充全成功）
     let assetOk = true
     let assetSkipped = false
+    let assetErrorCode: string | null = null
     if (generation.skipPreferenceAssetSync === true || skipAssetDueToRemapBlock) {
       assetSkipped = true
       logger.info(
@@ -2378,6 +2412,7 @@ async function runIncrementalMemorySync(generation: {
       assetOk = assetResult.ok
       assetSkipped = assetResult.ok ? (assetResult.skipped ?? false) : false
       if (!assetResult.ok) {
+        assetErrorCode = assetResult.errorCode
         logger.warn('MemorySync', '增量 asset 未完成（摘录增量已成功）', {
           errorCode: assetResult.errorCode,
           error: assetResult.error ?? null
@@ -2401,8 +2436,18 @@ async function runIncrementalMemorySync(generation: {
       lastPulledAt: nextPulledAt,
       lastPushedAt: nextPushedAt,
       assetOk,
-      assetSkipped
+      assetSkipped,
+      assetErrorCode
     })
+
+    // 摘录水位已推进；asset 失败 → 整轮标失败供 UI 显示「同步失败，点击图标重试」
+    if (!assetOk) {
+      return {
+        ok: false,
+        errorCode: 'SYNC_INCREMENTAL_FAILED',
+        error: assetErrorCode ?? 'asset_sync_failed'
+      }
+    }
 
     return {
       ok: true,
@@ -2459,6 +2504,10 @@ export async function handleSyncReplaceWithLocal(
     const items = await memoryItemRepository.listAllByOwnerId(binding.accountId, {
       includeDeleted: true
     })
+    // 检查点：本机枚举完成（整包 replace 前可见条）
+    if (alignTotal != null) {
+      await reportAlignSegmentCheckpoint('align_local', items.length, alignTotal)
+    }
     const outbound = filterCloudSyncableMemoryItems(items)
 
     // 本机同步面为空时：云端有数 → 拒；两边皆空 → 跳过写云（无备份）
@@ -2482,7 +2531,7 @@ export async function handleSyncReplaceWithLocal(
       }
       await patchSyncPrefs({ enabled: true })
       if (alignTotal != null) {
-        await reportAlignContinuumCheckpoint('align_local', alignTotal, alignTotal)
+        await reportAlignSegmentCheckpoint('align_local', alignTotal, alignTotal)
       }
       flowOk('MemorySync', 'SYNC_REPLACE_WITH_LOCAL', startedAt, {
         written: 0,
@@ -2503,7 +2552,7 @@ export async function handleSyncReplaceWithLocal(
       lastPushedAt: new Date().toISOString()
     })
     if (alignTotal != null) {
-      await reportAlignContinuumCheckpoint('align_local', alignTotal, alignTotal)
+      await reportAlignSegmentCheckpoint('align_local', alignTotal, alignTotal)
     }
 
     flowOk('MemorySync', 'SYNC_REPLACE_WITH_LOCAL', startedAt, result)
@@ -2591,7 +2640,7 @@ export async function handleSyncReplaceWithRemote(
     const remoteItems = filterCloudSyncableMemoryItems(remoteParsed)
     // 检查点 1：pull 完成（并入 align_remote，不另开 pull phase）
     if (alignTotal != null) {
-      await reportAlignContinuumCheckpoint('align_remote', remoteItems.length, alignTotal)
+      await reportAlignSegmentCheckpoint('align_remote', remoteItems.length, alignTotal)
     }
     const merged = mergeMemoryItemsByUpdatedAt(localItems, remoteItems, binding.accountId)
 
@@ -2646,7 +2695,7 @@ export async function handleSyncReplaceWithRemote(
     })
     // 检查点 2：写回完成 → align band 满
     if (alignTotal != null) {
-      await reportAlignContinuumCheckpoint('align_remote', alignTotal, alignTotal)
+      await reportAlignSegmentCheckpoint('align_remote', alignTotal, alignTotal)
     }
 
     flowOk('MemorySync', 'SYNC_REPLACE_WITH_REMOTE', startedAt, {

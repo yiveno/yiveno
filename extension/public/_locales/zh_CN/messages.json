@@ -2043,6 +2043,32 @@
   "settings_sync_now_working": {
     "message": "正在同步…"
   },
+  "settings_sync_phase_align": {
+    "message": "正在对齐…"
+  },
+  "settings_sync_phase_pull": {
+    "message": "正在取回…"
+  },
+  "settings_sync_phase_push": {
+    "message": "正在送出…"
+  },
+  "settings_sync_phase_asset": {
+    "message": "正在同步附加内容…"
+  },
+  "settings_sync_progress_phase_counts": {
+    "message": "$PHASE$ · $PROCESSED$/$TOTAL$",
+    "placeholders": {
+      "PHASE": {
+        "content": "$1"
+      },
+      "PROCESSED": {
+        "content": "$2"
+      },
+      "TOTAL": {
+        "content": "$3"
+      }
+    }
+  },
   "settings_sync_progress_counted": {
     "message": "正在同步… · $PERCENT$%",
     "placeholders": {

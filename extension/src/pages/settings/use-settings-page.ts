@@ -117,9 +117,12 @@ import {
 import { hasAckedCurrentPrivacyNotice } from '@/core/identity/privacy-prefs'
 import { SYNC_RUNTIME_STALE_RUNNING_MS, type SyncRuntime } from '@/core/identity/sync-runtime'
 import {
+  advanceSyncProgressCountedLatch,
   isSyncIconSpinning,
   isSyncRuntimeRunningFresh,
-  resolveSyncStatusView
+  resolveSyncProgressPresentation,
+  resolveSyncStatusView,
+  type SyncProgressCountedLatch
 } from '@/core/identity/sync-status-view'
 import { formatLocalizedDateTime } from '@/infrastructure/i18n/format-vault-saved-at'
 import { getTrialTokenSession } from '@/infrastructure/identity/trial-token-session-service'
@@ -434,6 +437,11 @@ export function useSettingsPage() {
    * 晚到 status 不得覆盖较新一轮或用户刚切换的 syncEnabled。
    */
   let syncStatusReadSeq = 0
+  /**
+   * sync_runtime 读序号：仅 loadSyncRuntime 递增。
+   * 防 settle idle 与随后 error 落定竞态——晚到的 idle 读不得盖住更新的 error。
+   */
+  let syncRuntimeReadSeq = 0
   /**
    * auth 上下文序号：仅 loadSyncContext 递增。
    * 与 syncStatusReadSeq 解耦，避免 section watcher 的 refreshSyncStatus 误杀 auth settle。
@@ -1218,6 +1226,41 @@ export function useSettingsPage() {
       localSpinning: syncIconSpinning.value
     })
   })
+
+  /**
+   * 落定空窗 / 同阶段单调：上一帧 counted latch。
+   * 必须非响应式：若用 ref 且 computed 读取、watch(presentation) 写回 → Maximum recursive updates。
+   * 只在 watch(输入) 回调里推进；computed 只读计算。
+   */
+  let syncProgressCountedLatch: SyncProgressCountedLatch | null = null
+
+  /** 同步行进度：本阶段原始计数 / 未知段中间空槽 / 空闲收起。 */
+  const syncProgressPresentation = computed(() => {
+    void syncRuntimeStaleTick.value
+    return resolveSyncProgressPresentation({
+      runtime: syncRuntime.value,
+      runningUi: syncIconSpinning.value,
+      previousCounted: syncProgressCountedLatch
+    })
+  })
+
+  watch(
+    [syncRuntime, syncIconSpinning, syncRuntimeStaleTick, syncStatusView],
+    () => {
+      const presentation = resolveSyncProgressPresentation({
+        runtime: syncRuntime.value,
+        runningUi: syncIconSpinning.value,
+        previousCounted: syncProgressCountedLatch
+      })
+      syncProgressCountedLatch = advanceSyncProgressCountedLatch({
+        previous: syncProgressCountedLatch,
+        presentation,
+        runningUi: syncIconSpinning.value,
+        statusKind: syncStatusView.value.kind
+      })
+    },
+    { immediate: true }
+  )
 
   /** running 时挂 timer；到 startedAt+5min 触发 tick；换 runtime / 卸载时清理。 */
   function scheduleSyncRuntimeStaleHeal(runtime: SyncRuntime | null): void {
@@ -2958,11 +3001,19 @@ export function useSettingsPage() {
 
   /** 读 sync_runtime；首读失败不猜测值（known 保持 false）。 */
   async function loadSyncRuntime(): Promise<void> {
+    const seq = ++syncRuntimeReadSeq
     try {
-      syncRuntime.value = await getSyncRuntime()
+      const next = await getSyncRuntime()
+      if (seq !== syncRuntimeReadSeq) {
+        return
+      }
+      syncRuntime.value = next
       syncRuntimeKnown.value = true
     } catch {
-      // 未知态：文字位留空槽
+      // 未知态：文字位留空槽；过期读不改 known
+      if (seq !== syncRuntimeReadSeq) {
+        return
+      }
     }
   }
 
@@ -3710,6 +3761,7 @@ export function useSettingsPage() {
     behaviorImportStatusCopy,
     showBehaviorImportProgress,
     syncStatusView,
+    syncProgressPresentation,
     syncIconSpinning,
     syncRuntime,
     syncRuntimeKnown,

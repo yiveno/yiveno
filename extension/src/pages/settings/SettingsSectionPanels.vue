@@ -194,6 +194,7 @@ const {
   behaviorImportStatusCopy,
   showBehaviorImportProgress,
   syncStatusView,
+  syncProgressPresentation,
   syncIconSpinning,
   syncRuntimeKnown,
   handleSyncStatusRefreshClick,
@@ -470,15 +471,44 @@ const planTierNavAria = computed(() => {
   return t('settings_tab_plan_usage')
 })
 
+/** 阶段分组 → 用户面文案（说结果不说机制）。 */
+function syncPhaseGroupLabel(
+  group: 'align' | 'pull' | 'push' | 'asset' | null | undefined
+): string {
+  switch (group) {
+    case 'align':
+      return t('settings_sync_phase_align')
+    case 'pull':
+      return t('settings_sync_phase_pull')
+    case 'push':
+      return t('settings_sync_phase_push')
+    case 'asset':
+      return t('settings_sync_phase_asset')
+    default:
+      return t('settings_sync_now_working')
+  }
+}
+
 /**
  * 状态行文案：四态 + 空槽。
- * 同步中仅「正在同步…」+ spinner（无阶段 key / 无百分比折算）；失败用失败文案。
+ * running：counted = 阶段名 + 原始 processed/total；
+ * 未知段（含空工作 / SCALE 残留）= 通用「正在同步…」，禁止挂对齐等阶段名。
  */
 const syncStatusText = computed(() => {
   const view = syncStatusView.value
+  const progress = syncProgressPresentation.value
   switch (view.kind) {
-    case 'running':
+    case 'running': {
+      if (progress.mode === 'counted') {
+        return t('settings_sync_progress_phase_counts', [
+          syncPhaseGroupLabel(progress.phaseGroup),
+          String(progress.processed),
+          String(progress.total)
+        ])
+      }
+      // unknown / none：通用同步中；空工作与短暂未知窗口不挂阶段专名
       return t('settings_sync_now_working')
+    }
     case 'error':
       return t('settings_sync_status_failed')
     case 'last': {
@@ -491,6 +521,19 @@ const syncStatusText = computed(() => {
     default:
       return ''
   }
+})
+
+/** counted 段进度条；未知段中间槽空置（加载由右侧按钮旋转表达）；空闲收起。 */
+const syncProgressBar = computed(() => {
+  const view = syncStatusView.value
+  const progress = syncProgressPresentation.value
+  if (view.kind === 'running' && progress.mode === 'counted') {
+    return { value: progress.ratio, sheen: true }
+  }
+  if (view.kind === 'error' && progress.mode === 'counted') {
+    return { value: progress.ratio, sheen: false }
+  }
+  return null
 })
 
 /** 设备行副文案：平台 · 浏览器 · 最近活跃（空段过滤）。 */
@@ -1469,32 +1512,39 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
               class="settings-group__status settings-sync-status-row"
               data-testid="settings-sync-status-row"
             >
-              <p class="settings-sync-status-row__text">
-                <template v-if="syncStatusText">{{ syncStatusText }}</template>
-                <span
-                  v-else
-                  class="settings-value-slot__line settings-value-slot__line--mid"
-                  aria-hidden="true"
+              <div class="settings-sync-status-row__start">
+                <p class="settings-sync-status-row__text" aria-live="polite">
+                  <template v-if="syncStatusText">{{ syncStatusText }}</template>
+                  <span
+                    v-else
+                    class="settings-value-slot__line settings-value-slot__line--mid"
+                    aria-hidden="true"
+                  />
+                </p>
+              </div>
+              <div class="settings-sync-status-row__meter" data-testid="settings-sync-meter">
+                <AppLinearProgress
+                  v-if="syncProgressBar !== null"
+                  class="settings-sync-status-row__progress"
+                  data-testid="settings-sync-progress"
+                  :value="syncProgressBar.value"
+                  :sheen="syncProgressBar.sheen"
+                  :aria-label="syncStatusText"
                 />
-              </p>
-              <AppSpinner
-                v-if="syncStatusView.kind === 'running'"
-                class="settings-sync-status-row__spinner"
-                data-testid="settings-sync-spinner"
-                size="var(--text-body)"
-                :aria-label="syncStatusText"
-              />
-              <AppIconButton
-                type="button"
-                class="settings-sync-status-row__refresh"
-                :class="{ 'settings-sync-status-row__refresh--spinning': syncIconSpinning }"
-                :title="t('settings_sync_now')"
-                :aria-label="t('settings_sync_now')"
-                :aria-disabled="syncIconSpinning ? 'true' : undefined"
-                @click="handleSyncStatusRefreshClick"
-              >
-                <AppIcon name="refresh" size="18px" />
-              </AppIconButton>
+              </div>
+              <div class="settings-sync-status-row__end">
+                <AppIconButton
+                  type="button"
+                  class="settings-sync-status-row__refresh"
+                  :class="{ 'settings-sync-status-row__refresh--spinning': syncIconSpinning }"
+                  :title="t('settings_sync_now')"
+                  :aria-label="t('settings_sync_now')"
+                  :aria-disabled="syncIconSpinning ? 'true' : undefined"
+                  @click="handleSyncStatusRefreshClick"
+                >
+                  <AppIcon name="refresh" size="18px" />
+                </AppIconButton>
+              </div>
             </div>
             <p
               v-if="signedIn && syncEnabled && assetPreferenceMergeBlocked"

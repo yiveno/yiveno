@@ -22,6 +22,8 @@ import {
 interface ExtensionManifest {
   version?: string
   description?: string
+  /** 浏览器下限（与 collaboration「浏览器下限与现代布局」同步） */
+  minimum_chrome_version?: string
   permissions?: string[]
   host_permissions?: string[]
   content_scripts?: Array<{ js?: string[] }>
@@ -93,6 +95,11 @@ describe('CHROMEWEBSTORE ↔ manifest 契约', () => {
     const content = readCwsDoc()
     expect(manifest.version).toBeTruthy()
     expect(content).toMatch(new RegExp(`\\|\\s*${manifest.version}\\s+\\|`))
+  })
+
+  it('minimum_chrome_version 为 120（浏览器下限）', () => {
+    const manifest = readManifest()
+    expect(manifest.minimum_chrome_version).toBe('120')
   })
 
   it('content_scripts 产物在 manifest 与 CHROMEWEBSTORE 中披露', () => {

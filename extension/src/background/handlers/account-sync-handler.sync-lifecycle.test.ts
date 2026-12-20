@@ -63,8 +63,8 @@ vi.mock('@/infrastructure/identity/sync-runtime-service', () => ({
   settleSyncRuntimeSuccess: vi.fn(async () => {
     await patchSyncRuntimeMock({
       state: 'running',
-      progressProcessed: 1000,
-      progressTotal: 1000
+      progressProcessed: 1,
+      progressTotal: 1
     })
     const idle = {
       state: 'idle' as const,

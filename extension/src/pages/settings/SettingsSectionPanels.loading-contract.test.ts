@@ -77,6 +77,7 @@ function basePage(overrides: Record<string, unknown> = {}) {
     pendingPushCount: refOf(0),
     localSyncableCount: refOf(0),
     syncStatusView: refOf({ kind: 'empty' as const }),
+    syncProgressPresentation: refOf({ mode: 'none' as const }),
     syncIconSpinning: refOf(false),
     syncRuntimeKnown: refOf(false),
     syncLastCompletedAtLabel: refOf(null),
@@ -688,9 +689,17 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     }
   })
 
-  it('sync running：无进度条；spinner + 同步中文案；无阶段名/百分比', async () => {
+  it('sync counted：有进度条；阶段名 + processed/total；无 SCALE/百分比折算', async () => {
     const syncStatusView = refOf<{ kind: string; lastCompletedAt?: string }>({
       kind: 'running'
+    })
+    const syncProgressPresentation = refOf({
+      mode: 'counted' as const,
+      phase: 'align_merge' as const,
+      phaseGroup: 'align' as const,
+      processed: 12,
+      total: 78,
+      ratio: 12 / 78
     })
     const page = basePage({
       activeSection: refOf('sync'),
@@ -698,24 +707,32 @@ describe('SettingsSectionPanels 加载占位契约', () => {
       signedIn: refOf(true),
       syncEnabled: refOf(true),
       syncStatusView,
+      syncProgressPresentation,
       subscriptionIsPro: refOf(true),
       subscriptionKnown: refOf(true)
     })
     const root = mountWithPage(page)
     await nextTick()
 
-    expect(root.querySelector('[data-testid="settings-sync-progress"]')).toBeNull()
-    expect(root.querySelector('[data-testid="settings-sync-spinner"]')).toBeTruthy()
+    expect(root.querySelector('[data-testid="settings-sync-meter"]')).toBeTruthy()
+    expect(root.querySelector('[data-testid="settings-sync-progress"]')).toBeTruthy()
+    expect(root.querySelector('[data-testid="settings-sync-spinner"]')).toBeNull()
     const text = root.querySelector('.settings-sync-status-row__text')?.textContent ?? ''
-    expect(text).toContain('settings_sync_now_working')
-    expect(text).not.toMatch(/align_merge|settings_sync_phase_|settings_sync_progress_counted/)
-    expect(text).not.toMatch(/\/\s*1000|·\s*0\s*\/\s*1000/)
+    // t mock：key:phaseLabel,processed,total
+    expect(text).toContain('settings_sync_progress_phase_counts')
+    expect(text).toContain('settings_sync_phase_align')
+    expect(text).toContain('12,78')
+    expect(text).not.toMatch(/1000|%/)
   })
 
-  it('sync 状态行：有/无 spinner 行高不变（定高 40px 槽）', async () => {
+  it('sync 未知段：中间槽空置无 spinner 无条；通用同步中文案；无合成计数', async () => {
     const syncStatusView = refOf<{ kind: string; lastCompletedAt?: string }>({
-      kind: 'last',
-      lastCompletedAt: '2026-12-20T00:00:00.000Z'
+      kind: 'running'
+    })
+    const syncProgressPresentation = refOf({
+      mode: 'unknown' as const,
+      phase: 'pull' as const,
+      phaseGroup: 'pull' as const
     })
     const page = basePage({
       activeSection: refOf('sync'),
@@ -723,6 +740,44 @@ describe('SettingsSectionPanels 加载占位契约', () => {
       signedIn: refOf(true),
       syncEnabled: refOf(true),
       syncStatusView,
+      syncProgressPresentation,
+      subscriptionIsPro: refOf(true),
+      subscriptionKnown: refOf(true)
+    })
+    const root = mountWithPage(page)
+    await nextTick()
+
+    expect(root.querySelector('[data-testid="settings-sync-meter"]')).toBeTruthy()
+    expect(root.querySelector('[data-testid="settings-sync-progress"]')).toBeNull()
+    expect(root.querySelector('[data-testid="settings-sync-spinner"]')).toBeNull()
+    expect(root.querySelector('.settings-sync-status-row AppSpinner')).toBeNull()
+    const text = root.querySelector('.settings-sync-status-row__text')?.textContent ?? ''
+    expect(text).toContain('settings_sync_now_working')
+    expect(text).not.toContain('settings_sync_phase_pull')
+    expect(text).not.toContain('settings_sync_phase_align')
+    expect(text).not.toMatch(/\d+\s*\/\s*\d+/)
+  })
+
+  it('sync 状态行三态：空闲 / 未知空槽 / counted 条——行高与 meter 槽同位', async () => {
+    const syncStatusView = refOf<{ kind: string; lastCompletedAt?: string }>({
+      kind: 'last',
+      lastCompletedAt: '2026-12-20T00:00:00.000Z'
+    })
+    const syncProgressPresentation = refOf<{
+      mode: string
+      phase?: string
+      phaseGroup?: string
+      processed?: number
+      total?: number
+      ratio?: number
+    }>({ mode: 'none' })
+    const page = basePage({
+      activeSection: refOf('sync'),
+      settingsState: refOf<LoadState>('ready'),
+      signedIn: refOf(true),
+      syncEnabled: refOf(true),
+      syncStatusView,
+      syncProgressPresentation,
       subscriptionIsPro: refOf(true),
       subscriptionKnown: refOf(true)
     })
@@ -733,18 +788,44 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     expect(row).toBeTruthy()
     expect(root.querySelector('[data-testid="settings-sync-progress"]')).toBeNull()
     expect(root.querySelector('[data-testid="settings-sync-spinner"]')).toBeNull()
-    const heightWithout = row!.getBoundingClientRect().height
+    const heightIdle = row!.getBoundingClientRect().height
+    const meterIdle = root.querySelector('[data-testid="settings-sync-meter"]')
 
     syncStatusView.value = { kind: 'running' }
+    syncProgressPresentation.value = {
+      mode: 'unknown',
+      phase: 'align_merge',
+      phaseGroup: 'align'
+    }
     await nextTick()
-
-    expect(root.querySelector('[data-testid="settings-sync-spinner"]')).toBeTruthy()
+    const meterUnknown = root.querySelector('[data-testid="settings-sync-meter"]')
+    expect(meterUnknown).toBeTruthy()
+    expect(meterUnknown).toBe(meterIdle)
+    expect(root.querySelector('[data-testid="settings-sync-spinner"]')).toBeNull()
     expect(root.querySelector('[data-testid="settings-sync-progress"]')).toBeNull()
-    const heightWith = row!.getBoundingClientRect().height
-    expect(heightWith).toBe(heightWithout)
-    // jsdom 对 height:40px 通常给出 40；若环境为 0 仍要求前后相等
-    if (heightWithout > 0) {
-      expect(heightWithout).toBe(40)
+    const textUnknown = root.querySelector('.settings-sync-status-row__text')?.textContent ?? ''
+    expect(textUnknown).toContain('settings_sync_now_working')
+    expect(textUnknown).not.toContain('settings_sync_phase_align')
+    const heightUnknown = row!.getBoundingClientRect().height
+
+    syncProgressPresentation.value = {
+      mode: 'counted',
+      phase: 'push',
+      phaseGroup: 'push',
+      processed: 2,
+      total: 5,
+      ratio: 0.4
+    }
+    await nextTick()
+    expect(root.querySelector('[data-testid="settings-sync-meter"]')).toBe(meterUnknown)
+    expect(root.querySelector('[data-testid="settings-sync-progress"]')).toBeTruthy()
+    expect(root.querySelector('[data-testid="settings-sync-spinner"]')).toBeNull()
+    const heightBar = row!.getBoundingClientRect().height
+
+    expect(heightUnknown).toBe(heightIdle)
+    expect(heightBar).toBe(heightIdle)
+    if (heightIdle > 0) {
+      expect(heightIdle).toBe(40)
     }
   })
 

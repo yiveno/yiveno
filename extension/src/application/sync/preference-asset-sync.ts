@@ -30,12 +30,8 @@ import { hasAckedCurrentPrivacyNotice } from '@/core/identity/privacy-prefs'
 import { getOrCreateLocalProfile } from '@/infrastructure/identity/local-profile-service'
 import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service'
 import { getSyncPrefs, patchSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
-import {
-  mapBandCheckpointToContinuum,
-  mapBandOpenToContinuum,
-  resolveSyncProgressPlanKind
-} from '@/core/identity/sync-progress-continuum'
-import { getSyncRuntime, patchSyncRuntime } from '@/infrastructure/identity/sync-runtime-service'
+import { clampAlignProcessed } from '@/core/identity/sync-align-progress'
+import { patchSyncRuntime } from '@/infrastructure/identity/sync-runtime-service'
 import {
   pullRemoteSyncAssets,
   type UserPreferenceAssetPayload
@@ -73,27 +69,17 @@ async function pushPreferenceAndPendingNotes(input: {
   input.entryMerge.toPush.length = 0
   const assetTotal = notes.length + entries.length
   try {
-    const runtime = await getSyncRuntime()
-    const planKind = resolveSyncProgressPlanKind('asset', runtime.progressPhase)
-    // 有分片：开段 ratio=0；空段（仅偏好）：满 asset band，分子不回退
-    const continuum =
-      assetTotal > 0
-        ? mapBandOpenToContinuum({
-            planKind,
-            band: 'asset',
-            previousProcessed: runtime.progressProcessed
-          })
-        : mapBandCheckpointToContinuum({
-            planKind,
-            band: 'asset',
-            bandRatio: 1,
-            previousProcessed: runtime.progressProcessed
-          })
-    await patchSyncRuntime({
-      progressPhase: 'asset',
-      progressProcessed: continuum.processed,
-      progressTotal: continuum.total
-    })
+    if (assetTotal > 0) {
+      // 本阶段原始计数 0/total
+      await patchSyncRuntime({
+        progressPhase: 'asset',
+        progressProcessed: 0,
+        progressTotal: assetTotal
+      })
+    } else {
+      // 空段（仅偏好）：只标阶段，不造假分母
+      await patchSyncRuntime({ progressPhase: 'asset' }, { clearProgressCounts: true })
+    }
   } catch (error) {
     logger.warn('MemorySync', 'asset 进度开段写入失败（不影响推送）', error)
   }
@@ -106,21 +92,14 @@ async function pushPreferenceAndPendingNotes(input: {
     ...(assetTotal > 0
       ? {
           onBatchProgress: async (progress: { processed: number; total: number }) => {
+            if (!(progress.total > 0)) {
+              return
+            }
             try {
-              const runtime = await getSyncRuntime()
-              const planKind = resolveSyncProgressPlanKind('asset', runtime.progressPhase)
-              const bandRatio =
-                progress.total > 0 ? Math.min(1, progress.processed / progress.total) : 1
-              const continuum = mapBandCheckpointToContinuum({
-                planKind,
-                band: 'asset',
-                bandRatio,
-                previousProcessed: runtime.progressProcessed
-              })
               await patchSyncRuntime({
                 progressPhase: 'asset',
-                progressProcessed: continuum.processed,
-                progressTotal: continuum.total
+                progressProcessed: clampAlignProcessed(progress.processed, progress.total),
+                progressTotal: progress.total
               })
             } catch (error) {
               logger.warn('MemorySync', 'asset 分片进度写入失败（不影响推送）', error)

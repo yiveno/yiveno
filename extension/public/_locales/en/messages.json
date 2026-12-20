@@ -2043,6 +2043,32 @@
   "settings_sync_now_working": {
     "message": "Syncing…"
   },
+  "settings_sync_phase_align": {
+    "message": "Matching up…"
+  },
+  "settings_sync_phase_pull": {
+    "message": "Getting updates…"
+  },
+  "settings_sync_phase_push": {
+    "message": "Sending updates…"
+  },
+  "settings_sync_phase_asset": {
+    "message": "Syncing extras…"
+  },
+  "settings_sync_progress_phase_counts": {
+    "message": "$PHASE$ · $PROCESSED$/$TOTAL$",
+    "placeholders": {
+      "PHASE": {
+        "content": "$1"
+      },
+      "PROCESSED": {
+        "content": "$2"
+      },
+      "TOTAL": {
+        "content": "$3"
+      }
+    }
+  },
   "settings_sync_progress_counted": {
     "message": "Syncing… · $PERCENT$%",
     "placeholders": {

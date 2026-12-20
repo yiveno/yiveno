@@ -560,4 +560,69 @@ describe('handleSyncToggle 乐观翻转', () => {
     expect(setSyncEnabledMock).not.toHaveBeenCalled()
     expect(api.savingSync.value).toBe(false)
   })
+
+  it('counted 进度回流不引发递归更新；idle 后开关可点', async () => {
+    harness = mountPage()
+    const { api } = harness
+    await api.loadSyncContext()
+    api.subscriptionIsPro.value = true
+    api.privacyNoticeAcked.value = true
+    api.syncEnabled.value = false
+
+    // 旧实现：watch(presentation) 写 latch ref → computed 再读 → Maximum recursive updates
+    expect(() => {
+      for (let i = 0; i < 30; i++) {
+        api.syncRuntime.value = {
+          state: 'running',
+          startedAt: new Date().toISOString(),
+          progressPhase: 'align_merge',
+          progressProcessed: Math.min(12 + i, 78),
+          progressTotal: 78,
+          progressCountKind: 'raw'
+        }
+        api.syncRuntimeKnown.value = true
+        void api.syncProgressPresentation.value
+        void api.syncStatusView.value
+        void api.syncIconSpinning.value
+      }
+    }).not.toThrow()
+
+    expect(api.syncProgressPresentation.value.mode).toBe('counted')
+
+    api.syncRuntime.value = {
+      state: 'idle',
+      lastCompletedAt: new Date().toISOString()
+    }
+    void api.syncProgressPresentation.value
+    expect(api.syncToggleDisabled.value).toBe(false)
+
+    setSyncEnabledMock.mockResolvedValue({
+      ok: true,
+      syncPrefs: { enabled: true },
+      localCount: 0,
+      remoteCount: 0
+    })
+    fetchSyncStatusMock.mockResolvedValue({
+      ok: true,
+      syncEnabled: true,
+      localCount: 0,
+      accountOwnerCount: 0,
+      localProfileOwnerCount: 0,
+      remoteCount: 0,
+      pendingPushCount: 0,
+      localSyncableCount: 0,
+      localProfileSyncableCount: 0,
+      bookmarkNoteCount: 0,
+      localOnlyPreferenceCount: 0,
+      pendingPreferenceCount: 0,
+      pendingBookmarkNoteCount: 0,
+      localProfilePreferenceCount: 0,
+      localProfileBookmarkNoteCount: 0,
+      readyImageCount: 0,
+      hasClearableLocalResidue: false,
+      privacyNoticeAcked: true
+    })
+    await api.handleSyncToggle(true)
+    expect(api.syncEnabled.value).toBe(true)
+  })
 })

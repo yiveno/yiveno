@@ -1,6 +1,8 @@
-import { SYNC_PROGRESS_CONTINUUM_SCALE } from '@/core/identity/sync-progress-continuum'
 import {
   createDefaultSyncRuntime,
+  hasTrustedRawProgressCounts,
+  isUntrustedProgressCountResidual,
+  SYNC_PROGRESS_COUNT_KIND_RAW,
   SYNC_RUNTIME_STORAGE_KEY,
   SyncRuntimeSchema,
   type SyncRuntime
@@ -22,39 +24,48 @@ export async function setSyncRuntime(runtime: SyncRuntime): Promise<void> {
   await writeChromeStorageLocal(SYNC_RUNTIME_STORAGE_KEY, parsed)
 }
 
-/** 当前是否已有可用连续计数（禁止被 clear / generic running 抹掉）。 */
-function hasContinuumCounts(runtime: SyncRuntime): boolean {
+/** 本段已满（processed≥total）；落定 clear 前须满足，或失败 error。 */
+function isProgressSegmentFull(runtime: SyncRuntime): boolean {
   return (
+    hasTrustedRawProgressCounts(runtime) &&
     typeof runtime.progressProcessed === 'number' &&
     typeof runtime.progressTotal === 'number' &&
-    Number.isFinite(runtime.progressProcessed) &&
-    Number.isFinite(runtime.progressTotal) &&
-    runtime.progressTotal > 0 &&
-    runtime.progressProcessed >= 0
+    runtime.progressProcessed >= runtime.progressTotal
   )
 }
 
-function isContinuumFull(runtime: SyncRuntime): boolean {
-  return (
-    hasContinuumCounts(runtime) &&
-    runtime.progressProcessed === SYNC_PROGRESS_CONTINUUM_SCALE &&
-    runtime.progressTotal === SYNC_PROGRESS_CONTINUUM_SCALE
-  )
+/** 清 progress* 计数与 raw 标记（保留或清除 phase 由调用方决定）。 */
+function deleteProgressCounts(target: SyncRuntime): void {
+  delete target.progressProcessed
+  delete target.progressTotal
+  delete target.progressCountKind
+}
+
+/** 清阶段 + 计数 + 标记。 */
+function deleteAllProgress(target: SyncRuntime): void {
+  delete target.progressPhase
+  deleteProgressCounts(target)
 }
 
 /**
  * 局部更新运行态。
  * `clearLastErrorCode` / `clearStartedAt` / `clearProgress*` 用于成功或换段时物理去掉可选键。
  *
- * 硬约束（纠错轮七）：一次操作内已有 counted 后，
- * - 禁止 clearProgress / clearProgressCounts 抹条（除非落定 idle 且已满格，或失败 error）
+ * 硬约束：一次操作内已有 trusted raw counted 后，
+ * - 禁止 clearProgress / clearProgressCounts 抹条（除非落定 idle 且本段已满，或失败 error）
  * - generic running 补丁不得丢掉已有 progress*
+ * 写入成对计数时自动打 `progressCountKind: 'raw'`；无标记残留剥掉不计。
  */
 export async function patchSyncRuntime(
   patch: Partial<SyncRuntime>,
   options?: {
     clearLastErrorCode?: boolean
     clearStartedAt?: boolean
+    /**
+     * 部分失败落定：清掉本轮 settle 写入的 lastCompletedAt，
+     * 避免 UI 在 state 竞态窗读到 idle+完成时间冒充全成功。
+     */
+    clearLastCompletedAt?: boolean
     /** 成功收起 / 新一轮 running 开头：清阶段与计数 */
     clearProgress?: boolean
     /** 换到无中间计数的整包段：保留 phase（由 patch 覆盖），只清计数 */
@@ -69,9 +80,13 @@ export async function patchSyncRuntime(
   if (options?.clearStartedAt) {
     delete merged.startedAt
   }
+  if (options?.clearLastCompletedAt) {
+    delete merged.lastCompletedAt
+  }
 
   const nextState = merged.state
-  const hadCounts = hasContinuumCounts(current)
+  // 无 raw 标记的残留不计「有 counted 禁抹」，避免旧帧锁死
+  const hadCounts = hasTrustedRawProgressCounts(current)
   const wantClearProgress = options?.clearProgress === true
   const wantClearCounts = options?.clearProgressCounts === true
   const effectiveCounts: SyncRuntime = {
@@ -81,38 +96,67 @@ export async function patchSyncRuntime(
         ? patch.progressProcessed
         : current.progressProcessed,
     progressTotal:
-      typeof patch.progressTotal === 'number' ? patch.progressTotal : current.progressTotal
+      typeof patch.progressTotal === 'number' ? patch.progressTotal : current.progressTotal,
+    progressCountKind:
+      patch.progressCountKind ??
+      (typeof patch.progressProcessed === 'number' && typeof patch.progressTotal === 'number'
+        ? SYNC_PROGRESS_COUNT_KIND_RAW
+        : current.progressCountKind)
+  }
+
+  // 成对写入计数 → 打 raw 标记（真实 total 亦可为 1000）
+  if (
+    typeof patch.progressProcessed === 'number' &&
+    typeof patch.progressTotal === 'number' &&
+    patch.progressTotal > 0 &&
+    patch.progressProcessed >= 0
+  ) {
+    merged.progressCountKind = SYNC_PROGRESS_COUNT_KIND_RAW
+  }
+
+  // 无标记残留：剥掉计数，只留 phase（若有）
+  if (isUntrustedProgressCountResidual(merged)) {
+    deleteProgressCounts(merged)
   }
 
   if (hadCounts && (wantClearProgress || wantClearCounts)) {
-    const settleIdleFull = nextState === 'idle' && isContinuumFull(effectiveCounts)
+    const settleIdleFull = nextState === 'idle' && isProgressSegmentFull(effectiveCounts)
     const settleError = nextState === 'error'
-    if (settleIdleFull || settleError) {
+    // 换段清计数：本段已满，或 progressPhase 已切换（新阶段原始计数 / 未知段空槽）
+    const phaseChanged =
+      typeof patch.progressPhase === 'string' && patch.progressPhase !== current.progressPhase
+    const clearCountsOnRestart =
+      wantClearCounts &&
+      !wantClearProgress &&
+      (isProgressSegmentFull(current) ||
+        phaseChanged ||
+        (current.state === 'error' && nextState === 'running'))
+    // 新一轮 running 开头（idle/error→running）：允许 clearProgress 抹阶段与计数
+    const clearProgressOnNewRound =
+      wantClearProgress &&
+      nextState === 'running' &&
+      (current.state === 'idle' || current.state === 'error')
+    if (settleIdleFull || settleError || clearCountsOnRestart || clearProgressOnNewRound) {
       if (wantClearProgress) {
-        delete merged.progressPhase
-        delete merged.progressProcessed
-        delete merged.progressTotal
+        deleteAllProgress(merged)
       } else if (wantClearCounts) {
-        delete merged.progressProcessed
-        delete merged.progressTotal
+        deleteProgressCounts(merged)
       }
     } else {
-      // 拒绝抹条：保留 current 的 progress*（未满格不得 idle 收起）
+      // 拒绝抹条：保留 current 的 progress* + raw 标记（未满格不得 idle 收起）
       merged.progressPhase = current.progressPhase
       merged.progressProcessed = current.progressProcessed
       merged.progressTotal = current.progressTotal
+      merged.progressCountKind = current.progressCountKind
       if (nextState === 'idle') {
-        // 未满格禁止伪装落定：保持 running，避免 UI 闪 indeterminate
+        // 未满格禁止伪装落定：保持 running
         merged.state = 'running'
       }
     }
   } else if (wantClearProgress) {
-    delete merged.progressPhase
-    delete merged.progressProcessed
-    delete merged.progressTotal
+    deleteAllProgress(merged)
   } else if (wantClearCounts) {
-    delete merged.progressProcessed
-    delete merged.progressTotal
+    deleteProgressCounts(merged)
   }
 
   // generic running 且 patch 未带计数：强制保留已有 counted（防尾段重启）
@@ -120,10 +164,13 @@ export async function patchSyncRuntime(
     hadCounts &&
     nextState === 'running' &&
     patch.progressProcessed === undefined &&
-    patch.progressTotal === undefined
+    patch.progressTotal === undefined &&
+    !wantClearCounts &&
+    !wantClearProgress
   ) {
     merged.progressProcessed = current.progressProcessed
     merged.progressTotal = current.progressTotal
+    merged.progressCountKind = current.progressCountKind
     if (patch.progressPhase === undefined && current.progressPhase) {
       merged.progressPhase = current.progressPhase
     }
@@ -135,18 +182,20 @@ export async function patchSyncRuntime(
 }
 
 /**
- * 成功落定：先写满格（SCALE/SCALE），再 idle 收起进度。
- * 空工作亦须经此路径；禁止跳过满格直接 clearProgress。
+ * 成功落定：若有本段计数则先写满本段，再 idle 收起进度。
+ * 无计数段（未知段中间槽空置）可直接 clearProgress。
  */
 export async function settleSyncRuntimeSuccess(): Promise<SyncRuntime> {
   const current = await getSyncRuntime()
-  const phase = current.progressPhase ?? 'asset'
-  await patchSyncRuntime({
-    state: 'running',
-    progressPhase: phase,
-    progressProcessed: SYNC_PROGRESS_CONTINUUM_SCALE,
-    progressTotal: SYNC_PROGRESS_CONTINUUM_SCALE
-  })
+  if (hasTrustedRawProgressCounts(current) && typeof current.progressTotal === 'number') {
+    const phase = current.progressPhase ?? 'asset'
+    await patchSyncRuntime({
+      state: 'running',
+      progressPhase: phase,
+      progressProcessed: current.progressTotal,
+      progressTotal: current.progressTotal
+    })
+  }
   return patchSyncRuntime(
     {
       state: 'idle',
