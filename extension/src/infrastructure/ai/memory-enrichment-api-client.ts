@@ -19,6 +19,8 @@ export type MemoryEnrichmentCompleteInput = {
   url?: string
   domain?: string
   note?: string
+  /** 手动摘录待生成标题时传 true；缺省/false 不要求 Worker 产出 title。 */
+  wantTitle?: boolean
   ruleHints?: Pick<MemoryClueEnrichment, 'tags' | 'keywords' | 'entities'>
 }
 
@@ -55,6 +57,7 @@ export async function requestMemoryEnrichmentProposal(
   logger.info('MemoryEnrichment', '提议请求开始', {
     url,
     titlePreview: input.title?.slice(0, 48),
+    wantTitle: Boolean(input.wantTitle),
     hasRuleHints: Boolean(input.ruleHints)
   })
   const startedAt = Date.now()

@@ -37,6 +37,19 @@ describe('parseMemoryEnrichmentProposal', () => {
     expect(parseMemoryEnrichmentProposal({ keywords: ['a'], note: 'hack' })).toBeNull()
   })
 
+  it('接受 title；截断 60；空串变 undefined', () => {
+    expect(
+      parseMemoryEnrichmentProposal({
+        title: `  ${'x'.repeat(80)}  `,
+        summary: 'hook'
+      })
+    ).toEqual({
+      title: 'x'.repeat(60),
+      summary: 'hook'
+    })
+    expect(parseMemoryEnrichmentProposal({ title: '   ' })).toEqual({})
+  })
+
   it('JSON shape 常量可供 LLM prompt 引用', () => {
     expect(MEMORY_ENRICHMENT_PROPOSAL_JSON_SHAPE).toContain('"keywords"')
   })
@@ -92,6 +105,15 @@ describe('mergeMemoryClueEnrichment', () => {
       proposal: { summary: 'Short recall hook about WWII video' }
     })
     expect(merged.summary).toBe('Short recall hook about WWII video')
+  })
+
+  it('透传 proposal.title（写回层再按 titleSource 门控）', () => {
+    const merged = mergeMemoryClueEnrichment({
+      rule,
+      proposal: { title: 'Ultrasound imaging: from sound to tissue maps', keywords: ['ultrasound'] }
+    })
+    expect(merged.title).toBe('Ultrasound imaging: from sound to tissue maps')
+    expect(merged.keywords).toEqual(expect.arrayContaining(['ultrasound']))
   })
 
   it('applyMergedEnrichmentToClues 不碰 note', () => {

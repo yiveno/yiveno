@@ -2,10 +2,28 @@ import { z } from 'zod'
 
 import { CaptureEntrySchema } from '@/core/memory/capture-entry'
 
+/**
+ * 手动摘录标题来源（仅 text_excerpt + captureEntry=manual 有意义）。
+ * - derived：正文首行派生（临时；Vault/Recall 卡不展示）
+ * - llm：异步 enrichment 命题标题
+ * - user：用户显式填写/编辑（锁定，永不被 enrichment 覆盖）
+ */
+export const MemoryTitleSourceSchema = z.enum([
+  'derived', // 正文首行派生
+  'llm', // enrichment 命题标题
+  'user' // 用户编辑锁定
+])
+
+export type MemoryTitleSource = z.infer<typeof MemoryTitleSourceSchema>
+
 /** 可寻回记忆线索；MVP 保留扩展位，写入时尽量填充内容/上下文线索。 */
 export const MemoryCluesSchema = z.object({
   /** 标题（书签名 / 页标题等） */
   title: z.string().optional(),
+  /**
+   * 标题来源（手动摘录）；缺省：仅手动摘录按 derived 理解，划词/书签不参与标题生成。
+   */
+  titleSource: MemoryTitleSourceSchema.optional(),
   /** 摘录正文（text_excerpt 主内容） */
   textExcerpt: z.string().optional(),
   /** 摘要（enrichment / 展示） */

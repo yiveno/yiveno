@@ -74,6 +74,26 @@ describe('getMemoryItemDisplay', () => {
       typeLabel: 'Excerpt'
     })
   })
+
+  it('手动摘录 llm/user 显示正式标题；derived 与缺省不显示', () => {
+    const derived = createTextExcerptMemoryItem({
+      ...baseContext,
+      payload: { selectedText: 'Body about imaging', pageTitle: '' },
+      clues: { title: 'Body about imaging', titleSource: 'derived' },
+      captureEntry: 'manual'
+    })
+    const llm = {
+      ...derived,
+      clues: { ...derived.clues, title: 'Imaging: from echo to maps', titleSource: 'llm' as const }
+    }
+    const user = {
+      ...derived,
+      clues: { ...derived.clues, title: 'My own title', titleSource: 'user' as const }
+    }
+    expect(getMemoryItemDisplay(derived, testTranslateEn).title).toBe('')
+    expect(getMemoryItemDisplay(llm, testTranslateEn).title).toBe('Imaging: from echo to maps')
+    expect(getMemoryItemDisplay(user, testTranslateEn).title).toBe('My own title')
+  })
 })
 
 describe('formatExcerptProvenance', () => {

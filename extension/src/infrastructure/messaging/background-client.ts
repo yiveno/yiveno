@@ -70,6 +70,7 @@ import type {
   GetPagePreviewMessage,
   GetRegionPreviewMessage,
   DeleteMemoryItemMessage,
+  UpdateMemoryTitleMessage,
   RecordMemoryOpenMessage,
   RecordRecallDismissMessage,
   RecordRecallSettleMessage,
@@ -430,6 +431,18 @@ export async function deleteMemoryItem(
   const message: DeleteMemoryItemMessage = {
     scope: 'background',
     type: 'DELETE_MEMORY_ITEM',
+    payload
+  }
+  return sendBackgroundMessage<MemoryBackgroundResponse>(message)
+}
+
+/** 更新手动摘录正式标题（titleSource=user；SW 侧 force 重排 embedding）。 */
+export async function updateMemoryTitle(
+  payload: UpdateMemoryTitleMessage['payload']
+): Promise<MemoryBackgroundResponse> {
+  const message: UpdateMemoryTitleMessage = {
+    scope: 'background',
+    type: 'UPDATE_MEMORY_TITLE',
     payload
   }
   return sendBackgroundMessage<MemoryBackgroundResponse>(message)

@@ -1,16 +1,25 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  enqueuePendingManualExcerptTitleEnrichments,
+  PENDING_MANUAL_TITLE_ENRICHMENT_SCAN_LIMIT,
   resetAsyncMemoryLlmEnrichmentQueueForTests,
   runAsyncMemoryLlmEnrichment,
   scheduleAsyncMemoryLlmEnrichment
 } from '@/application/memory/schedule-async-memory-llm-enrichment'
-import { createBookmarkMemoryItem } from '@/core/memory/create-memory-item'
+import {
+  createBookmarkMemoryItem,
+  createTextExcerptMemoryItem
+} from '@/core/memory/create-memory-item'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import type { MemoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 
 vi.mock('@/application/memory/build-merged-memory-enrichment', () => ({
   buildMergedMemoryEnrichment: vi.fn()
+}))
+
+vi.mock('@/application/memory/schedule-async-memory-embedding', () => ({
+  scheduleAsyncMemoryEmbedding: vi.fn()
 }))
 
 vi.mock('@/infrastructure/settings/user-settings-service', () => ({
@@ -33,6 +42,7 @@ vi.mock('@/application/onboarding/cold-start-enrichment-batch-store', () => ({
 }))
 
 import { buildMergedMemoryEnrichment } from '@/application/memory/build-merged-memory-enrichment'
+import { scheduleAsyncMemoryEmbedding } from '@/application/memory/schedule-async-memory-embedding'
 import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
 
 function createRepoMock(item: MemoryItem | null, listItems: MemoryItem[] = []) {
@@ -43,6 +53,11 @@ function createRepoMock(item: MemoryItem | null, listItems: MemoryItem[] = []) {
     putEnrichmentClues
   } as unknown as MemoryItemRepository
   return { repo, putEnrichmentClues }
+}
+
+const owner = {
+  ownerId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  sourceLocalProfileId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 }
 
 describe('runAsyncMemoryLlmEnrichment', () => {
@@ -302,5 +317,242 @@ describe('scheduleAsyncMemoryLlmEnrichment', () => {
     // schedule 应解除熔断；直接再跑一次模拟入队后执行
     scheduleAsyncMemoryLlmEnrichment(item.id)
     await expect(runAsyncMemoryLlmEnrichment(item.id, repo)).resolves.toBe('written')
+  })
+})
+
+describe('手动摘录命题标题写回', () => {
+  afterEach(() => {
+    resetAsyncMemoryLlmEnrichmentQueueForTests()
+    vi.mocked(buildMergedMemoryEnrichment).mockReset()
+    vi.mocked(scheduleAsyncMemoryEmbedding).mockClear()
+  })
+
+  it('derived 写入提议标题并置 llm，force 重排 embedding', async () => {
+    const item = createTextExcerptMemoryItem({
+      ...owner,
+      payload: {
+        selectedText: 'Ultrasound imaging turns sound echoes into tissue maps',
+        pageTitle: ''
+      },
+      clues: {
+        title: 'Ultrasound imaging turns sound echoes into tissue maps',
+        titleSource: 'derived'
+      },
+      captureEntry: 'manual'
+    })
+    const { repo, putEnrichmentClues } = createRepoMock(item)
+    vi.mocked(buildMergedMemoryEnrichment).mockResolvedValue({
+      rule: { tags: [], keywords: [], entities: [] },
+      proposal: {
+        title: 'B 超成像：从声波反射到二维组织图像',
+        summary: 'hook'
+      },
+      merged: {
+        tags: [],
+        keywords: [],
+        entities: [],
+        summary: 'hook',
+        title: 'B 超成像：从声波反射到二维组织图像'
+      },
+      path: 'rule_plus_llm'
+    })
+
+    await expect(runAsyncMemoryLlmEnrichment(item.id, repo)).resolves.toBe('written')
+    const written = (putEnrichmentClues.mock.calls as unknown as MemoryItem[][])[0]?.[0]
+    expect(written?.clues.title).toBe('B 超成像：从声波反射到二维组织图像')
+    expect(written?.clues.titleSource).toBe('llm')
+    expect(written?.updatedAt).toBe(item.updatedAt)
+    expect(scheduleAsyncMemoryEmbedding).toHaveBeenCalledWith(item.id, { force: true })
+    expect(vi.mocked(buildMergedMemoryEnrichment).mock.calls[0]?.[0]?.wantTitle).toBe(true)
+  })
+
+  it('titleSource=user 时丢弃提议标题，其余字段照常合并', async () => {
+    const item = createTextExcerptMemoryItem({
+      ...owner,
+      payload: { selectedText: 'Body text long enough for gate', pageTitle: '' },
+      clues: { title: 'User locked', titleSource: 'user' },
+      captureEntry: 'manual'
+    })
+    const { repo, putEnrichmentClues } = createRepoMock(item)
+    vi.mocked(buildMergedMemoryEnrichment).mockResolvedValue({
+      rule: { tags: [], keywords: [], entities: [] },
+      proposal: { title: 'Should not apply', keywords: ['keep'], summary: 's' },
+      merged: {
+        tags: [],
+        keywords: ['keep'],
+        entities: [],
+        summary: 's',
+        title: 'Should not apply'
+      },
+      path: 'rule_plus_llm'
+    })
+
+    await expect(runAsyncMemoryLlmEnrichment(item.id, repo)).resolves.toBe('written')
+    const written = (putEnrichmentClues.mock.calls as unknown as MemoryItem[][])[0]?.[0]
+    expect(written?.clues.title).toBe('User locked')
+    expect(written?.clues.titleSource).toBe('user')
+    expect(written?.clues.summary).toBe('s')
+    expect(written?.clues.keywords).toEqual(['keep'])
+    expect(scheduleAsyncMemoryEmbedding).not.toHaveBeenCalled()
+  })
+
+  it('提议等于派生原文 → 保持 derived 不写 llm', async () => {
+    const derived = 'Same derived title line for comparison'
+    const item = createTextExcerptMemoryItem({
+      ...owner,
+      payload: { selectedText: `${derived}\nmore body`, pageTitle: '' },
+      clues: { title: derived, titleSource: 'derived', summary: 'already' },
+      captureEntry: 'manual'
+    })
+    const { repo, putEnrichmentClues } = createRepoMock(item)
+    vi.mocked(buildMergedMemoryEnrichment).mockResolvedValue({
+      rule: { tags: [], keywords: [], entities: [] },
+      proposal: { title: derived, keywords: ['kw'] },
+      merged: { tags: [], keywords: ['kw'], entities: [], title: derived },
+      path: 'rule_plus_llm'
+    })
+
+    await expect(runAsyncMemoryLlmEnrichment(item.id, repo)).resolves.toBe('written')
+    const written = (putEnrichmentClues.mock.calls as unknown as MemoryItem[][])[0]?.[0]
+    expect(written?.clues.title).toBe(derived)
+    expect(written?.clues.titleSource).toBe('derived')
+    expect(written?.clues.keywords).toEqual(['kw'])
+    expect(scheduleAsyncMemoryEmbedding).not.toHaveBeenCalled()
+  })
+
+  it('enrichment 期间 embedding 写入后 re-get 不丢向量', async () => {
+    const base = createTextExcerptMemoryItem({
+      ...owner,
+      payload: { selectedText: 'Body for race with embedding vector', pageTitle: '' },
+      clues: { title: 'Body for race with embedding vector', titleSource: 'derived' },
+      captureEntry: 'manual'
+    })
+    const withEmbedding: MemoryItem = {
+      ...base,
+      clues: {
+        ...base.clues,
+        embedding: [0.1, 0.2, 0.3],
+        embeddingModel: '@cf/baai/bge-m3',
+        embeddingDim: 3
+      }
+    }
+    const putEnrichmentClues = vi.fn(async () => undefined)
+    let getCount = 0
+    const repo = {
+      getById: vi.fn(async () => {
+        getCount += 1
+        // 首次门禁读 base；写回前 re-get 得 withEmbedding
+        return getCount === 1 ? base : withEmbedding
+      }),
+      listByOwner: vi.fn(async () => []),
+      putEnrichmentClues
+    } as unknown as MemoryItemRepository
+
+    vi.mocked(buildMergedMemoryEnrichment).mockResolvedValue({
+      rule: { tags: [], keywords: [], entities: [] },
+      proposal: { title: 'Race: embedding preserved', summary: 's' },
+      merged: {
+        tags: [],
+        keywords: [],
+        entities: [],
+        summary: 's',
+        title: 'Race: embedding preserved'
+      },
+      path: 'rule_plus_llm'
+    })
+
+    await expect(runAsyncMemoryLlmEnrichment(base.id, repo)).resolves.toBe('written')
+    const written = (putEnrichmentClues.mock.calls as unknown as MemoryItem[][])[0]?.[0]
+    expect(written?.clues.embedding).toEqual([0.1, 0.2, 0.3])
+    expect(written?.clues.title).toBe('Race: embedding preserved')
+    expect(written?.clues.titleSource).toBe('llm')
+  })
+
+  it('enrichment 期间用户改标题后提议标题不覆盖', async () => {
+    const base = createTextExcerptMemoryItem({
+      ...owner,
+      payload: { selectedText: 'Body while user edits title field', pageTitle: '' },
+      clues: { title: 'Body while user edits title field', titleSource: 'derived' },
+      captureEntry: 'manual'
+    })
+    const userLocked: MemoryItem = {
+      ...base,
+      clues: { ...base.clues, title: 'Edited by user', titleSource: 'user' }
+    }
+    const putEnrichmentClues = vi.fn(async () => undefined)
+    let getCount = 0
+    const repo = {
+      getById: vi.fn(async () => {
+        getCount += 1
+        return getCount === 1 ? base : userLocked
+      }),
+      listByOwner: vi.fn(async () => []),
+      putEnrichmentClues
+    } as unknown as MemoryItemRepository
+
+    vi.mocked(buildMergedMemoryEnrichment).mockResolvedValue({
+      rule: { tags: [], keywords: [], entities: [] },
+      proposal: { title: 'LLM wants overwrite', keywords: ['k'] },
+      merged: {
+        tags: [],
+        keywords: ['k'],
+        entities: [],
+        title: 'LLM wants overwrite'
+      },
+      path: 'rule_plus_llm'
+    })
+
+    await expect(runAsyncMemoryLlmEnrichment(base.id, repo)).resolves.toBe('written')
+    const written = (putEnrichmentClues.mock.calls as unknown as MemoryItem[][])[0]?.[0]
+    expect(written?.clues.title).toBe('Edited by user')
+    expect(written?.clues.titleSource).toBe('user')
+    expect(written?.clues.keywords).toEqual(['k'])
+  })
+})
+
+describe('enqueuePendingManualExcerptTitleEnrichments', () => {
+  afterEach(() => {
+    resetAsyncMemoryLlmEnrichmentQueueForTests()
+  })
+
+  it('上限 20 且只扫手动待生成', async () => {
+    const pending = Array.from({ length: 25 }, (_, index) =>
+      createTextExcerptMemoryItem({
+        ...owner,
+        payload: {
+          selectedText: `Pending manual excerpt body number ${index} with signal`,
+          pageTitle: ''
+        },
+        clues: {
+          title: `Pending manual excerpt body number ${index}`,
+          titleSource: 'derived'
+        },
+        captureEntry: 'manual'
+      })
+    )
+    const selection = createTextExcerptMemoryItem({
+      ...owner,
+      payload: {
+        selectedText: 'Selection should not enqueue for title',
+        pageTitle: 'P',
+        sourceUrl: 'https://example.com/s'
+      },
+      captureEntry: 'selection_toolbar'
+    })
+    const userLocked = createTextExcerptMemoryItem({
+      ...owner,
+      payload: { selectedText: 'User already locked title body text', pageTitle: '' },
+      clues: { title: 'Locked', titleSource: 'user' },
+      captureEntry: 'manual'
+    })
+    const repo = {
+      getById: vi.fn(),
+      listByOwner: vi.fn(async () => [...pending, selection, userLocked]),
+      putEnrichmentClues: vi.fn()
+    } as unknown as MemoryItemRepository
+
+    const result = await enqueuePendingManualExcerptTitleEnrichments(repo)
+    expect(result.enqueued).toBe(PENDING_MANUAL_TITLE_ENRICHMENT_SCAN_LIMIT)
+    expect(result.scanned).toBe(pending.length + 2)
   })
 })

@@ -31,6 +31,7 @@ const CJK_NGRAM_CHAR_CAP = 600
  */
 const INDEX_FIELD_PRIORITY: Readonly<Record<string, number>> = {
   title: 0,
+  excerptTitle: 0,
   pageTitle: 1,
   note: 2,
   keywords: 3,
@@ -44,10 +45,11 @@ const INDEX_FIELD_PRIORITY: Readonly<Record<string, number>> = {
 
 /**
  * 高优先字段各自配额（在总 400 内分账）。
- * 长摘录不得占满后再轮到 title/note。
+ * 长摘录不得占满后再轮到 title/note/excerptTitle。
  */
 const PRIORITY_FIELD_QUOTA: Readonly<Record<string, number>> = {
   title: 64,
+  excerptTitle: 64,
   pageTitle: 64,
   note: 80
 }

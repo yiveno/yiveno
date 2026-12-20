@@ -11,6 +11,7 @@ import {
   enqueueMissingMemoryEmbeddings,
   type MemoryEmbedBackfillResult
 } from '@/application/memory/schedule-async-memory-embedding'
+import { enqueuePendingManualExcerptTitleEnrichments } from '@/application/memory/schedule-async-memory-llm-enrichment'
 import { resolveHostedQuota } from '@/infrastructure/data-service/hosted-quota-service'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { logger } from '@/infrastructure/logging/logger'
@@ -102,6 +103,16 @@ export async function runSilentMemoryEmbeddingMaintenance(
         embedBudget === null
           ? EMBEDDING_BACKFILL_BATCH_LIMIT
           : Math.min(EMBEDDING_BACKFILL_BATCH_LIMIT, embedBudget)
+
+      // 同挂点：手动摘录标题待生成补 enrichment（上限 20；与 embed 分计）
+      const titleEnqueue = await enqueuePendingManualExcerptTitleEnrichments()
+      if (titleEnqueue.enqueued > 0) {
+        logger.info('MemoryEmbed', '无感维护已附带标题待生成 enrichment 入队', {
+          reason,
+          titleEnqueued: titleEnqueue.enqueued,
+          titleScanned: titleEnqueue.scanned
+        })
+      }
 
       // 同步写摘录：不被 sync finalize 清队列打断
       const excerptResult = await backfillMissingMemoryEmbeddings(undefined, syncLimit)

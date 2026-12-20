@@ -102,6 +102,7 @@ import {
   handleRecordRecallDismiss,
   handleRecordRecallSettle,
   handleUpdateMemoryNote,
+  handleUpdateMemoryTitle,
   handleListNoteEntries,
   handleAddNoteEntry,
   handleUpdateNoteEntry,
@@ -290,6 +291,8 @@ async function dispatchBackgroundMessage(
       return handleDeleteMemoryItem(message.payload)
     case 'UPDATE_MEMORY_NOTE':
       return handleUpdateMemoryNote(message.payload)
+    case 'UPDATE_MEMORY_TITLE':
+      return handleUpdateMemoryTitle(message.payload)
     case 'LIST_NOTE_ENTRIES':
       return handleListNoteEntries(message.payload)
     case 'ADD_NOTE_ENTRY':

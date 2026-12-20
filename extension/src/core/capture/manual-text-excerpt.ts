@@ -6,6 +6,7 @@
 import { optionalProp } from '@/core/common/optional-props'
 import { TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH } from '@/core/capture/text-excerpt-selection'
 import { replaceMarkdownImagesWithAlt } from '@/core/excerpt-format/extract-markdown-images'
+import type { MemoryTitleSource } from '@/core/memory/clues'
 import { extractDomainFromUrl } from '@/core/memory/payload'
 
 /** 手动录入派生标题上限（clues.title）。 */
@@ -16,8 +17,10 @@ export const MANUAL_TEXT_EXCERPT_SOURCE_MAX_LENGTH = 200 as const
 
 export interface NormalizedManualTextExcerpt {
   selectedText: string
-  /** 写入 clues.title；由正文首行派生。 */
+  /** 写入 clues.title；用户填了用用户值，否则正文首行派生。 */
   title: string
+  /** 标题来源：用户填了 = user，否则 = derived（异步 LLM 可改写）。 */
+  titleSource: MemoryTitleSource
   /** 手动路径恒为空字符串，不拿首行冒充页标题。 */
   pageTitle: ''
   sourceUrl?: string
@@ -30,25 +33,33 @@ export interface NormalizedManualTextExcerpt {
 /**
  * 归一化手动摘录草稿。
  * 正文 trim 后为空 → null；正文上限与选区路径一致（10_000）。
+ * 可选 title：非空 → 用户锁定；空 → 正文首行派生。
  * 附注仅 trim；空/纯空白不带 note；不在此截断超限（由 wire schema 拒绝）。
  */
 export function normalizeManualTextExcerpt(input: {
   text: string
   source?: string
   note?: string
+  /** 可选用户标题；空则派生。 */
+  title?: string
 }): NormalizedManualTextExcerpt | null {
   const selectedText = input.text.trim().slice(0, TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH)
   if (!selectedText) {
     return null
   }
 
-  const title = deriveManualExcerptTitle(selectedText)
+  const userTitle = input.title?.trim()
+  const title = userTitle
+    ? truncateManualExcerptTitle(userTitle)
+    : deriveManualExcerptTitle(selectedText)
+  const titleSource: MemoryTitleSource = userTitle ? 'user' : 'derived'
   const sourceFields = resolveManualSourceFields(input.source)
   const note = input.note?.trim()
 
   return {
     selectedText,
     title,
+    titleSource,
     pageTitle: '',
     ...sourceFields,
     ...(note ? { note } : {})

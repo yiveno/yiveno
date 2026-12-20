@@ -36,10 +36,14 @@ function cappedTokenList(max: number) {
     .optional()
 }
 
+/** enrichment 命题标题硬上限（字符；空串变 undefined）。 */
+export const MEMORY_ENRICHMENT_TITLE_MAX_LENGTH = 60 as const
+
 /**
  * LLM enrichment 提议 schema。
  * - tags / keywords / entities：English canonical 优先（与规则 enrichment 对齐）
  * - summary：短摘要，供解释/追问；不作唯一真相
+ * - title：手动摘录命题标题（wantTitle 时）；硬上限 60
  * - objectType：对象类型 slug；merge 时写入 tags
  * - 禁止：note、embedding、任意写库指令
  */
@@ -54,6 +58,15 @@ export const MemoryEnrichmentProposalSchema = z
       .max(280)
       .transform(value => {
         const trimmed = value.trim().slice(0, 280)
+        return trimmed.length > 0 ? trimmed : undefined
+      })
+      .optional(),
+    title: z
+      .string()
+      .trim()
+      .max(MEMORY_ENRICHMENT_TITLE_MAX_LENGTH * 2)
+      .transform(value => {
+        const trimmed = value.trim().slice(0, MEMORY_ENRICHMENT_TITLE_MAX_LENGTH)
         return trimmed.length > 0 ? trimmed : undefined
       })
       .optional(),
@@ -103,11 +116,21 @@ function coerceProposalJson(raw: unknown): unknown {
   }
 }
 
-/** 供 Worker / 客户端拼 prompt：只描述可写字段。 */
+/** 供 Worker / 客户端拼 prompt：只描述可写字段（基线；wantTitle 时 Worker 另加 title）。 */
 export const MEMORY_ENRICHMENT_PROPOSAL_JSON_SHAPE = `{
   "objectType": "video|article|song|poem|code|command|page|password|quote",
   "tags": ["english-slug", "..."],
   "keywords": ["english recall keyword", "..."],
   "entities": ["English Canonical Name", "..."],
   "summary": "one short sentence for recall, not a review"
+}` as const
+
+/** wantTitle 时 JSON shape（含 title）。 */
+export const MEMORY_ENRICHMENT_PROPOSAL_JSON_SHAPE_WITH_TITLE = `{
+  "objectType": "video|article|song|poem|code|command|page|password|quote",
+  "tags": ["english-slug", "..."],
+  "keywords": ["english recall keyword", "..."],
+  "entities": ["English Canonical Name", "..."],
+  "summary": "one short sentence for recall, not a review",
+  "title": "one concrete proposition title, same language as body"
 }` as const

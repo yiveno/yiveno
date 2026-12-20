@@ -14,6 +14,8 @@ import {
 } from '@/application/memory/note-timeline-service'
 import { scheduleAsyncMemoryEmbedding } from '@/application/memory/schedule-async-memory-embedding'
 import { scheduleAsyncMemoryLlmEnrichment } from '@/application/memory/schedule-async-memory-llm-enrichment'
+import { isManualExcerptTitlePending } from '@/core/memory/manual-excerpt-title'
+import { shouldRequestLlmMemoryEnrichment } from '@/core/memory/should-request-llm-memory-enrichment'
 import {
   RECALL_FALLBACK_SCAN_LIMIT,
   RECALL_SCAN_LIMIT
@@ -131,6 +133,10 @@ export class MemoryItemService {
     const item = (await this.repository.getById(created.item.id)) ?? created.item
 
     if (created.duplicate) {
+      // 手动摘录 duplicate：标题仍待生成时补 enrichment（不入队 embedding）
+      if (isManualExcerptTitlePending(item) && shouldRequestLlmMemoryEnrichment(item)) {
+        scheduleAsyncMemoryLlmEnrichment(item.id)
+      }
       return { item, duplicate: true, mediaRefCount: 0 }
     }
     scheduleAsyncMemoryLlmEnrichment(item.id)
@@ -436,6 +442,22 @@ export class MemoryItemService {
   /** 软删除 MemoryItem。 */
   async softDelete(id: string): Promise<MemoryItem | null> {
     return this.repository.softDelete(id)
+  }
+
+  /**
+   * 手动摘录标题编辑：写 titleSource=user、更新 updatedAt，并 force 重排 embedding。
+   */
+  async updateTitle(id: string, title: string): Promise<MemoryItem | null> {
+    const updated = await this.repository.updateTitle(id, title)
+    if (!updated) {
+      return null
+    }
+    scheduleAsyncMemoryEmbedding(updated.id, { force: true })
+    logger.info('Memory', '手动摘录标题已更新（user 锁定）', {
+      itemId: updated.id,
+      titlePreview: updated.clues.title?.slice(0, 48)
+    })
+    return updated
   }
 
   /**

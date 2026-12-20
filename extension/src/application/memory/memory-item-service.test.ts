@@ -29,7 +29,8 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
     listAutoExtractExcerpts: vi.fn(),
     countActiveByOwner: vi.fn(),
     getManyByIds: vi.fn(),
-    updateNote: vi.fn()
+    updateNote: vi.fn(),
+    updateTitle: vi.fn()
   }
 }))
 
@@ -155,6 +156,7 @@ describe('MemoryItemService captureTextExcerpt · enqueueExcerptMedia', () => {
       duplicate: true,
       mediaRefCount: 0
     })
+    vi.mocked(memoryItemRepository.getById).mockResolvedValue(item)
     const service = new MemoryItemService(memoryItemRepository)
 
     const result = await service.captureTextExcerpt(excerptInput, {
@@ -163,7 +165,51 @@ describe('MemoryItemService captureTextExcerpt · enqueueExcerptMedia', () => {
 
     expect(result.duplicate).toBe(true)
     expect(kickExcerptMediaQueue).not.toHaveBeenCalled()
+    // 无 titleSource=derived 的手动待生成 → 不补 enrichment
     expect(scheduleAsyncMemoryLlmEnrichment).not.toHaveBeenCalled()
+    expect(scheduleAsyncMemoryEmbedding).not.toHaveBeenCalled()
+  })
+
+  it('duplicate 手动摘录标题待生成时入队 enrichment，不入队 embedding', async () => {
+    const item = createTextExcerptMemoryItem({
+      ownerId: 'o',
+      sourceLocalProfileId: 'p',
+      payload: {
+        selectedText: 'Concrete body for pending title generation path',
+        pageTitle: ''
+      },
+      clues: {
+        title: 'Concrete body for pending title generation path',
+        titleSource: 'derived'
+      },
+      captureEntry: 'manual'
+    })
+    vi.mocked(memoryItemRepository.createTextExcerpt).mockResolvedValue({
+      item,
+      duplicate: true,
+      mediaRefCount: 0
+    })
+    vi.mocked(memoryItemRepository.getById).mockResolvedValue(item)
+    const service = new MemoryItemService(memoryItemRepository)
+
+    const result = await service.captureTextExcerpt(
+      {
+        payload: {
+          selectedText: 'Concrete body for pending title generation path',
+          pageTitle: ''
+        },
+        clues: {
+          title: 'Concrete body for pending title generation path',
+          titleSource: 'derived'
+        },
+        captureEntry: 'manual'
+      },
+      { enqueueExcerptMedia: true }
+    )
+
+    expect(result.duplicate).toBe(true)
+    expect(scheduleAsyncMemoryLlmEnrichment).toHaveBeenCalledWith(item.id)
+    expect(scheduleAsyncMemoryEmbedding).not.toHaveBeenCalled()
   })
 
   it('kick 同步抛错仍返回已保存条目', async () => {

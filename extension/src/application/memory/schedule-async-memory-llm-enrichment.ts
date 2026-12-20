@@ -4,6 +4,7 @@
  * 不阻塞 Capture；串行队列；失败降级（保留规则层 + 可选域名基座）。
  */
 
+import { scheduleAsyncMemoryEmbedding } from '@/application/memory/schedule-async-memory-embedding'
 import { enrichInputFromMemoryItem, enrichMemoryClues } from '@/core/memory/enrich-memory-clues'
 import { getEnrichmentReuseKey } from '@/core/memory/derive-memory-duplicate-key'
 import {
@@ -13,6 +14,11 @@ import {
   mergeDomainProfileIntoExisting,
   type DomainEnrichmentProfile
 } from '@/core/memory/domain-enrichment-profile'
+import {
+  isManualExcerptTitlePending,
+  isManualTextExcerpt,
+  shouldWantEnrichmentTitle
+} from '@/core/memory/manual-excerpt-title'
 import {
   applyMergedEnrichmentToClues,
   mergeMemoryClueEnrichment,
@@ -341,10 +347,12 @@ export async function runAsyncMemoryLlmEnrichment(
 
   try {
     const source = enrichInputFromMemoryItem(item)
+    const wantTitle = shouldWantEnrichmentTitle(item)
     const result = await buildMergedMemoryEnrichment({
       source,
       existing,
-      requestLlmProposal: true
+      requestLlmProposal: true,
+      ...(wantTitle ? { wantTitle: true } : {})
     })
 
     if (result.path === 'quota_exceeded') {
@@ -365,12 +373,36 @@ export async function runAsyncMemoryLlmEnrichment(
       return 'skipped'
     }
 
-    const nextClues = applyMergedEnrichmentToClues(item.clues, result.merged)
+    // 写回前 re-get：防覆盖期间写入的 embedding / 附注投影 / 用户改标题
+    const latest = (await repository.getById(itemId)) ?? item
+    const nextClues = applyMergedEnrichmentToClues(latest.clues, result.merged)
+
+    // 标题写回：仅手动摘录 + 最新非 user + 提议非空且 ≠ 现有派生原文 → 写 llm；相等则保持 derived
+    let titleWritten = false
+    const proposalTitle = result.merged.title?.trim()
+    if (
+      proposalTitle &&
+      isManualTextExcerpt(latest) &&
+      latest.clues.titleSource !== 'user' &&
+      isManualExcerptTitlePending(latest)
+    ) {
+      const existingTitle = latest.clues.title?.trim() ?? ''
+      if (proposalTitle !== existingTitle) {
+        nextClues.title = proposalTitle
+        nextClues.titleSource = 'llm'
+        titleWritten = true
+      }
+      // 等于派生原文：保持 derived，不写 titleSource=llm
+    } else if (proposalTitle && latest.clues.titleSource === 'user') {
+      logger.info('MemoryEnrichment', '丢弃提议标题：用户已锁定', { itemId })
+    }
+
     const changed =
-      !sameStringListIgnoreCase(nextClues.tags ?? [], item.clues.tags) ||
-      !sameStringListIgnoreCase(nextClues.keywords ?? [], item.clues.keywords) ||
-      !sameStringListIgnoreCase(nextClues.entities ?? [], item.clues.entities) ||
-      (result.merged.summary !== undefined && result.merged.summary !== item.clues.summary)
+      !sameStringListIgnoreCase(nextClues.tags ?? [], latest.clues.tags) ||
+      !sameStringListIgnoreCase(nextClues.keywords ?? [], latest.clues.keywords) ||
+      !sameStringListIgnoreCase(nextClues.entities ?? [], latest.clues.entities) ||
+      (result.merged.summary !== undefined && result.merged.summary !== latest.clues.summary) ||
+      titleWritten
 
     if (!changed) {
       logger.info('MemoryEnrichment', '异步 LLM 合并无新增字段', { itemId })
@@ -378,7 +410,7 @@ export async function runAsyncMemoryLlmEnrichment(
     }
 
     const nextItem: MemoryItem = {
-      ...item,
+      ...latest,
       clues: nextClues
       // 不改 updatedAt：enrichment ≠ 用户内容变更
     }
@@ -389,6 +421,7 @@ export async function runAsyncMemoryLlmEnrichment(
       result.path === 'rule_plus_llm' &&
       !shouldDiscardStaleEpochWrite('enrichment_reuse_cache', epochAtStart)
     ) {
+      // reuse/donor 路径禁止带标题（标题是条目特异命题）——缓存亦不存 title
       setCachedEnrichmentReuse(reuseKey, {
         tags: nextClues.tags ?? [],
         keywords: nextClues.keywords ?? [],
@@ -397,6 +430,10 @@ export async function runAsyncMemoryLlmEnrichment(
     }
     rememberDomainProfileFromItem(nextItem, domainKey, epochAtStart)
 
+    if (titleWritten) {
+      scheduleAsyncMemoryEmbedding(itemId, { force: true })
+    }
+
     logger.info('MemoryEnrichment', '异步 LLM enrichment 已写回', {
       itemId,
       path: result.path,
@@ -404,7 +441,9 @@ export async function runAsyncMemoryLlmEnrichment(
       tagCount: nextClues.tags?.length ?? 0,
       keywordCount: nextClues.keywords?.length ?? 0,
       entityCount: nextClues.entities?.length ?? 0,
-      hasSummary: Boolean(nextClues.summary)
+      hasSummary: Boolean(nextClues.summary),
+      titleWritten,
+      wantTitle
     })
     return 'written'
   } catch (error) {
@@ -467,6 +506,42 @@ export function scheduleAsyncMemoryLlmEnrichment(
         error: error instanceof Error ? error.message : String(error)
       })
     })
+}
+
+/** 维护扫描：单次最多入队的「手动摘录标题待生成」条数。 */
+export const PENDING_MANUAL_TITLE_ENRICHMENT_SCAN_LIMIT = 20
+
+/**
+ * 扫描手动摘录标题待生成条目并入队 enrichment（上限 20；须 AI 开启）。
+ * 挂在无感 embedding 维护同挂点，不另开独立队列。
+ */
+export async function enqueuePendingManualExcerptTitleEnrichments(
+  repository: MemoryItemRepository = memoryItemRepository,
+  limit = PENDING_MANUAL_TITLE_ENRICHMENT_SCAN_LIMIT
+): Promise<{ enqueued: number; scanned: number }> {
+  const settings = await getUserSettings()
+  if (!settings.aiFeaturesEnabled) {
+    return { enqueued: 0, scanned: 0 }
+  }
+
+  const candidates = await repository.listByOwner({
+    type: 'text_excerpt',
+    limit: Math.max(limit * 5, 100)
+  })
+  const pending = candidates.filter(
+    item => isManualExcerptTitlePending(item) && shouldRequestLlmMemoryEnrichment(item)
+  )
+  const toEnqueue = pending.slice(0, limit)
+  for (const item of toEnqueue) {
+    scheduleAsyncMemoryLlmEnrichment(item.id)
+  }
+  logger.info('MemoryEnrichment', '标题待生成维护入队', {
+    scanned: candidates.length,
+    pending: pending.length,
+    enqueued: toEnqueue.length,
+    limit
+  })
+  return { enqueued: toEnqueue.length, scanned: candidates.length }
 }
 
 /** 测试用：重置串行队列与熔断。 */

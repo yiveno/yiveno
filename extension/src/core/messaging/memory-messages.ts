@@ -49,12 +49,14 @@ const captureTextExcerptPayloadSchema = z.object({
   ...capturePreviewTabContextSchema
 })
 
-/** Vault 手动录入摘录：正文 + 可选来源说明或链接 + 可选附注（clues.note）。 */
+/** Vault 手动录入摘录：正文 + 可选来源说明或链接 + 可选附注（clues.note）+ 可选标题。 */
 const captureManualTextExcerptPayloadSchema = z.object({
   text: z.string().min(1),
   source: z.string().max(200).optional(),
   /** 用户附注（写入 clues.note；口径与划选摘录一致）。 */
-  note: z.string().trim().max(500).optional()
+  note: z.string().trim().max(500).optional(),
+  /** 可选用户标题；非空 → titleSource=user；空 → 派生 + 异步生成。 */
+  title: z.string().trim().max(80).optional()
 })
 
 const listMemoryItemsPayloadSchema = z
@@ -108,6 +110,13 @@ const updateMemoryNotePayloadSchema = z.object({
    * wire 上限 5000（书签新写）；摘录仍由 application 强制 500。
    */
   note: z.string().trim().min(1).max(5000)
+})
+
+/** Detail：更新手动摘录正式标题（写入 clues.title + titleSource=user）。 */
+const updateMemoryTitlePayloadSchema = z.object({
+  id: z.uuid(),
+  /** 非空标题；空串由 UI 拒绝，不落库。上限与手动录入一致（80）。 */
+  title: z.string().trim().min(1).max(80)
 })
 
 /** 按 MemoryItem 列出附注时间轴存活节点。 */
@@ -303,6 +312,13 @@ export type UpdateMemoryNoteMessage = {
   payload: z.infer<typeof updateMemoryNotePayloadSchema>
 }
 
+/** 更新手动摘录 clues.title（锁定 titleSource=user；更新 updatedAt）。 */
+export type UpdateMemoryTitleMessage = {
+  scope: BackgroundMessageScope
+  type: 'UPDATE_MEMORY_TITLE'
+  payload: z.infer<typeof updateMemoryTitlePayloadSchema>
+}
+
 /** 列出条目附注时间轴存活节点。 */
 export type ListNoteEntriesMessage = {
   scope: BackgroundMessageScope
@@ -443,6 +459,7 @@ export type MemoryBackgroundMessage =
   | GetMemoryItemMessage
   | DeleteMemoryItemMessage
   | UpdateMemoryNoteMessage
+  | UpdateMemoryTitleMessage
   | ListNoteEntriesMessage
   | AddNoteEntryMessage
   | UpdateNoteEntryMessage
@@ -702,6 +719,10 @@ export function parseDeleteMemoryItemPayload(value: unknown) {
 
 export function parseUpdateMemoryNotePayload(value: unknown) {
   return updateMemoryNotePayloadSchema.parse(value)
+}
+
+export function parseUpdateMemoryTitlePayload(value: unknown) {
+  return updateMemoryTitlePayloadSchema.parse(value)
 }
 
 export function parseListNoteEntriesPayload(value: unknown) {

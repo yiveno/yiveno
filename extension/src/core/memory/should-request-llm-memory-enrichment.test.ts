@@ -45,4 +45,43 @@ describe('shouldRequestLlmMemoryEnrichment', () => {
     })
     expect(shouldRequestLlmMemoryEnrichment(item)).toBe(true)
   })
+
+  it('手动摘录已有 summary 且标题待生成时仍请求（title_pending）', () => {
+    const item = createTextExcerptMemoryItem({
+      ownerId: 'o',
+      sourceLocalProfileId: 'p',
+      payload: {
+        selectedText: 'Concrete proposition body about ultrasound imaging',
+        pageTitle: ''
+      },
+      clues: {
+        title: 'Concrete proposition body about ultrasound imaging',
+        titleSource: 'derived',
+        summary: 'already has summary'
+      },
+      captureEntry: 'manual'
+    })
+    expect(evaluateLlmMemoryEnrichmentGate(item)).toEqual({
+      shouldRequest: true,
+      reason: 'title_pending'
+    })
+  })
+
+  it('划词摘录有 summary 仍跳过（不因标题待生成）', () => {
+    const item = createTextExcerptMemoryItem({
+      ownerId: 'o',
+      sourceLocalProfileId: 'p',
+      payload: {
+        selectedText: 'Selection body with enough characters',
+        sourceUrl: 'https://example.com/s',
+        pageTitle: 'Page title'
+      },
+      clues: { summary: 'done' },
+      captureEntry: 'selection_toolbar'
+    })
+    expect(evaluateLlmMemoryEnrichmentGate(item)).toEqual({
+      shouldRequest: false,
+      reason: 'has_summary'
+    })
+  })
 })

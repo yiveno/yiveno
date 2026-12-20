@@ -70,6 +70,8 @@ let queueGeneration = 0
 let authPaused = false
 /** 本会话已因 IndexedDB 配额停止后续 embed 写库。 */
 let quotaPaused = false
+/** force 入队的条目：绕过 hasCurrentModelEmbedding 跳过（标题写回 / 用户改标题）。 */
+const forceEmbeddingItemIds = new Set<string>()
 
 function sleep(ms: number): Promise<void> {
   return new Promise(resolve => {
@@ -103,6 +105,7 @@ function isAuthEmbedError(error: unknown): boolean {
 export function clearAsyncMemoryEmbeddingQueue(reason = 'manual'): void {
   queueGeneration += 1
   queue = Promise.resolve()
+  forceEmbeddingItemIds.clear()
   clearMemoryDuplicateReuseCaches()
   logger.info('MemoryEmbed', '异步 embed 队列已清空', {
     reason,
@@ -249,11 +252,14 @@ export type MemoryEmbedOutcome =
 
 /**
  * 对单条 MemoryItem 生成 embedding 并写回（不改 updatedAt）。
+ * @param options.force 绕过「已有当前模型向量」跳过（标题变更后重算）。
  */
 export async function runAsyncMemoryEmbedding(
   itemId: string,
-  repository: MemoryItemRepository = memoryItemRepository
+  repository: MemoryItemRepository = memoryItemRepository,
+  options: { force?: boolean } = {}
 ): Promise<MemoryEmbedOutcome> {
+  const force = Boolean(options.force)
   const settings = await getUserSettings()
   if (!settings.aiFeaturesEnabled) {
     logger.info('MemoryEmbed', '异步 embed 跳过：用户已关闭 AI', { itemId })
@@ -289,12 +295,17 @@ export async function runAsyncMemoryEmbedding(
     return 'skipped'
   }
 
-  if (hasCurrentModelEmbedding(item)) {
+  if (!force && hasCurrentModelEmbedding(item)) {
     logger.info('MemoryEmbed', '异步 embed 跳过：已有当前模型向量', { itemId })
     return 'skipped'
   }
 
-  const reuseKey = getEmbedReuseKey(item)
+  if (force) {
+    logger.info('MemoryEmbed', '异步 embed 强制重算（绕过已有向量）', { itemId })
+  }
+
+  // force：标题已变，禁止复用旧向量（含 donor/cache）
+  const reuseKey = force ? null : getEmbedReuseKey(item)
   if (reuseKey) {
     let vectorSource = getCachedEmbeddingReuse(reuseKey)
     let reuseSource: 'cache' | 'donor' | null = vectorSource ? 'cache' : null
@@ -447,8 +458,13 @@ export async function runAsyncMemoryEmbedding(
 
 /**
  * Fire-and-forget：Capture 返回后入队。
+ * @param options.force 标题写回 / 用户改标题后强制重算；串行队列保证读到最新标题。
+ * 注意：sync reconcile 清队列时，未跑完的 force 任务会丢，旧向量可能残留（本批不另建机制）。
  */
-export function scheduleAsyncMemoryEmbedding(itemId: string): void {
+export function scheduleAsyncMemoryEmbedding(
+  itemId: string,
+  options: { force?: boolean } = {}
+): void {
   const id = itemId.trim()
   if (!id) {
     return
@@ -470,16 +486,24 @@ export function scheduleAsyncMemoryEmbedding(itemId: string): void {
     return
   }
 
+  const force = Boolean(options.force)
+  if (force) {
+    forceEmbeddingItemIds.add(id)
+  }
+
   const scheduledGeneration = queueGeneration
   queue = queue
     .then(async () => {
       if (scheduledGeneration !== queueGeneration) {
         return
       }
-      await runAsyncMemoryEmbedding(id)
+      const runForce = forceEmbeddingItemIds.has(id)
+      forceEmbeddingItemIds.delete(id)
+      await runAsyncMemoryEmbedding(id, memoryItemRepository, { force: runForce })
       await sleep(EMBEDDING_JOB_GAP_MS)
     })
     .catch(error => {
+      forceEmbeddingItemIds.delete(id)
       logger.warn('MemoryEmbed', '异步队列任务异常', {
         itemId: id,
         error: error instanceof Error ? error.message : String(error)

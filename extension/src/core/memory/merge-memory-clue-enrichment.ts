@@ -34,6 +34,11 @@ export type MergedMemoryClueEnrichment = {
    * undefined 表示调用方勿改 summary。
    */
   summary?: string | undefined
+  /**
+   * 透传 proposal.title；写回层再按 titleSource / 手动摘录门控决定是否落库。
+   * undefined = 调用方勿改 title。
+   */
+  title?: string | undefined
 }
 
 /**
@@ -73,11 +78,15 @@ export function mergeMemoryClueEnrichment(
         ? proposalSummary
         : undefined
 
+  const proposalTitle = proposal?.title?.trim()
+  const title = proposalTitle && proposalTitle.length > 0 ? proposalTitle : undefined
+
   return {
     tags,
     keywords,
     entities,
-    ...(summary !== undefined ? { summary } : {})
+    ...(summary !== undefined ? { summary } : {}),
+    ...(title !== undefined ? { title } : {})
   }
 }
 

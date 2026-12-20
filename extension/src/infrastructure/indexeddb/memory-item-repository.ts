@@ -991,6 +991,39 @@ export class MemoryItemRepository {
   }
 
   /**
+   * 更新手动摘录正式标题：clues.title + titleSource=user；更新 updatedAt。
+   * 倒排 token 随 put 增量更新。空标题拒绝（调用方应先校验）。
+   */
+  async updateTitle(id: string, title: string): Promise<MemoryItem | null> {
+    const ownerId = await getCurrentOwnerId()
+    const existing = await this.getById(id, ownerId)
+    if (!existing || existing.type !== 'text_excerpt') {
+      return null
+    }
+    if (existing.clues.captureEntry !== 'manual') {
+      return null
+    }
+
+    const trimmed = title.trim()
+    if (!trimmed) {
+      return null
+    }
+
+    const updated: MemoryItem = {
+      ...existing,
+      clues: {
+        ...existing.clues,
+        title: trimmed.slice(0, 80),
+        titleSource: 'user'
+      },
+      updatedAt: new Date().toISOString()
+    }
+
+    await this.put(updated)
+    return updated
+  }
+
+  /**
    * 断开 Bookmark 与 Chrome 书签 id 的链接（清探针文件夹前保留 Memory）。
    */
   async detachChromeBookmarkLink(id: string): Promise<MemoryItem | null> {

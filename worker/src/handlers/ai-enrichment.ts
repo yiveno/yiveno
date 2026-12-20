@@ -162,6 +162,7 @@ export async function handleEnrichmentComplete(
     titleLength: body.title?.length ?? 0,
     textLength: body.text?.length ?? 0,
     hasRuleHints: Boolean(body.ruleHints),
+    wantTitle: Boolean(body.wantTitle),
     viaAiGateway
   })
 
@@ -225,7 +226,10 @@ export async function handleEnrichmentComplete(
       disableThinking: true,
       model,
       messages: [
-        { role: 'system', content: buildEnrichmentSystemPrompt() },
+        {
+          role: 'system',
+          content: buildEnrichmentSystemPrompt({ wantTitle: Boolean(body.wantTitle) })
+        },
         { role: 'user', content: buildEnrichmentUserPrompt(body) }
       ],
       taskKind: 'enrichment',

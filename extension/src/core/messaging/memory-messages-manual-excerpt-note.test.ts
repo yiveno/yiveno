@@ -33,4 +33,22 @@ describe('parseCaptureManualTextExcerptPayload · note', () => {
       })
     ).toThrow(ZodError)
   })
+
+  it('接受可选 title（上限 80）', () => {
+    expect(
+      parseCaptureManualTextExcerptPayload({
+        text: 'manual body',
+        title: '  My title  '
+      })
+    ).toMatchObject({ text: 'manual body', title: 'My title' })
+  })
+
+  it('title 超 80 被拒', () => {
+    expect(() =>
+      parseCaptureManualTextExcerptPayload({
+        text: 'manual body',
+        title: 'x'.repeat(81)
+      })
+    ).toThrow(ZodError)
+  })
 })

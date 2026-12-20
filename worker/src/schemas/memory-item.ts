@@ -23,8 +23,17 @@ const TextExcerptOriginSchema = z.enum([
   'auto_extract' // 打开库内页后自动提炼
 ])
 
+/** 手动摘录标题来源（与 extension MemoryTitleSourceSchema 对齐）。 */
+const MemoryTitleSourceSchema = z.enum([
+  'derived', // 正文首行派生
+  'llm', // enrichment 命题标题
+  'user' // 用户编辑锁定
+])
+
 const MemoryCluesSchema = z.object({
   title: z.string().optional(),
+  /** 标题来源（手动摘录）；缺省仅手动摘录按 derived 理解 */
+  titleSource: MemoryTitleSourceSchema.optional(),
   textExcerpt: z.string().optional(),
   summary: z.string().optional(),
   keywords: z.array(z.string()).default([]),

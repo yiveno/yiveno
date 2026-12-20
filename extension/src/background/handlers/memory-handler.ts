@@ -37,6 +37,7 @@ import {
   parseGetExcerptMediaRepairInventoryPayload,
   parseRetryExcerptMediaRefPayload,
   parseUpdateMemoryNotePayload,
+  parseUpdateMemoryTitlePayload,
   parseListNoteEntriesPayload,
   parseAddNoteEntryPayload,
   parseUpdateNoteEntryPayload,
@@ -108,7 +109,8 @@ export async function handleCaptureManualTextExcerpt(
     const normalized = normalizeManualTextExcerpt({
       text: input.text,
       ...optionalProp('source', input.source),
-      ...optionalProp('note', input.note)
+      ...optionalProp('note', input.note),
+      ...optionalProp('title', input.title)
     })
     if (!normalized) {
       flowOk('Capture', '手动录入摘录', startedAt, {
@@ -130,6 +132,7 @@ export async function handleCaptureManualTextExcerpt(
         },
         clues: {
           title: normalized.title,
+          titleSource: normalized.titleSource,
           ...optionalProp('note', normalized.note)
         },
         captureEntry: 'manual'
@@ -456,6 +459,30 @@ export async function handleDeleteMemoryItem(payload: unknown): Promise<MemoryBa
 }
 
 /** 兼容：非空附注追加时间轴节点并刷新投影。 */
+/** 更新手动摘录正式标题（titleSource=user）。 */
+export async function handleUpdateMemoryTitle(payload: unknown): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('Memory', '更新摘录标题')
+  try {
+    const input = parseUpdateMemoryTitlePayload(payload)
+    const item = await memoryItemService.updateTitle(input.id, input.title)
+    if (!item) {
+      flowOk('Memory', '更新摘录标题', startedAt, { id: input.id, found: false })
+      return toErrorResponse('MEMORY_NOT_FOUND')
+    }
+    void bumpMemoryVaultRevision().catch(error => {
+      logger.warn('Memory', '库修订信号更新失败', error)
+    })
+    flowOk('Memory', '更新摘录标题', startedAt, {
+      id: item.id,
+      titleLength: input.title.trim().length
+    })
+    return { ok: true, item }
+  } catch (error) {
+    flowFail('Memory', '更新摘录标题', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
 export async function handleUpdateMemoryNote(payload: unknown): Promise<MemoryBackgroundResponse> {
   const startedAt = flowStart('Memory', '更新附注')
   try {

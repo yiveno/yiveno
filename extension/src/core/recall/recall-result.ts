@@ -306,9 +306,15 @@ export function getMemoryItemDisplay(item: MemoryItem, translate: TranslateFn): 
   }
 
   const source = resolveTextExcerptSource(item)
+  // 正式标题：仅 llm / user；derived / 缺省不冒充正式标题（Vault / Recall 卡）
+  const titleSource = item.clues.titleSource
+  const formalTitle =
+    (titleSource === 'llm' || titleSource === 'user') && item.clues.title?.trim()
+      ? item.clues.title.trim()
+      : ''
   // 扫读卡显示层去 Markdown 符号；契约面 selectedText 不变
   return {
-    title: '',
+    title: formalTitle,
     subtitle: source.provenanceLabel,
     url: source.sourceUrl ?? '',
     excerpt: previewExcerptText(item.payload.selectedText, item.clues.captureEntry),

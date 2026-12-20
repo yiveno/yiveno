@@ -24,8 +24,22 @@ describe('normalizeManualTextExcerpt', () => {
     expect(result!.title.endsWith('…')).toBe(true)
     expect(result!.title).toHaveLength(MANUAL_TEXT_EXCERPT_TITLE_MAX_LENGTH)
     expect(result!.title).toBe(deriveManualExcerptTitle(firstLine))
+    expect(result!.titleSource).toBe('derived')
     expect(result!.sourceUrl).toBeUndefined()
     expect(result!.sourceLabel).toBeUndefined()
+  })
+
+  it('用户填了标题 → titleSource=user；留空 → derived', () => {
+    const withUser = normalizeManualTextExcerpt({
+      text: 'body first line\nmore',
+      title: '  My locked title  '
+    })
+    expect(withUser?.title).toBe('My locked title')
+    expect(withUser?.titleSource).toBe('user')
+
+    const empty = normalizeManualTextExcerpt({ text: 'body first line', title: '   ' })
+    expect(empty?.titleSource).toBe('derived')
+    expect(empty?.title).toBe('body first line')
   })
 
   it('deriveManualExcerptTitle 未超长不加省略号', () => {

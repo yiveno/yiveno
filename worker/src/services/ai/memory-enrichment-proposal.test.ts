@@ -2,9 +2,12 @@ import { describe, expect, test } from 'bun:test'
 
 import {
   ENRICHMENT_OBJECT_TYPES,
+  EnrichmentCompleteRequestSchema,
   parseEnrichmentProposalText,
+  buildEnrichmentSystemPrompt,
   buildEnrichmentUserPrompt,
-  filterEnrichmentProposal
+  filterEnrichmentProposal,
+  MemoryEnrichmentProposalSchema
 } from './memory-enrichment-proposal'
 
 describe('memory-enrichment-proposal', () => {
@@ -108,5 +111,69 @@ describe('memory-enrichment-proposal', () => {
       keywords: ['wwii'],
       entities: ['Hitler']
     })
+  })
+
+  test('接受 title；截断 60；空串变 undefined', () => {
+    const parsed = MemoryEnrichmentProposalSchema.safeParse({
+      title: `  ${'x'.repeat(80)}  `,
+      summary: 'hook'
+    })
+    expect(parsed.success).toBe(true)
+    if (parsed.success) {
+      expect(parsed.data.title).toBe('x'.repeat(60))
+      expect(parsed.data.summary).toBe('hook')
+    }
+    const empty = MemoryEnrichmentProposalSchema.safeParse({ title: '   ' })
+    expect(empty.success).toBe(true)
+    if (empty.success) {
+      expect(empty.data.title).toBeUndefined()
+    }
+  })
+
+  test('wantTitle 缺省时旧请求体仍通过', () => {
+    const parsed = EnrichmentCompleteRequestSchema.safeParse({
+      title: 't',
+      text: 'body'
+    })
+    expect(parsed.success).toBe(true)
+    if (parsed.success) {
+      expect(parsed.data.wantTitle).toBeUndefined()
+    }
+  })
+
+  test('wantTitle 时 system prompt 含命题标题约束；不含时与现状一致', () => {
+    const withTitle = buildEnrichmentSystemPrompt({ wantTitle: true })
+    expect(withTitle).toContain('TITLE RULES')
+    expect(withTitle).toContain('"title"')
+    expect(withTitle).toContain('user_note')
+
+    const without = buildEnrichmentSystemPrompt()
+    expect(without).not.toContain('TITLE RULES')
+    expect(without).toContain('"summary"')
+  })
+
+  test('wantTitle 时 user prompt 要求产出 title', () => {
+    const prompt = buildEnrichmentUserPrompt(
+      { text: 'body', wantTitle: true },
+      { untrustedDataNonce: 'n' }
+    )
+    expect(prompt).toContain('JSON key "title"')
+  })
+
+  test('filter 保留中文标题（不走 CJK 丢弃）', () => {
+    const filtered = filterEnrichmentProposal(
+      {
+        title: 'B 超成像：从声波反射到二维组织图像',
+        tags: ['imaging', '超声'],
+        keywords: ['ultrasound']
+      },
+      {
+        text: 'ultrasound imaging body',
+        title: 'old'
+      }
+    )
+    expect(filtered.title).toBe('B 超成像：从声波反射到二维组织图像')
+    expect(filtered.tags).toEqual(['imaging'])
+    expect(filtered.keywords).toEqual(['ultrasound'])
   })
 })

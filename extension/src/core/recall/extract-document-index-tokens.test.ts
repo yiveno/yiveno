@@ -84,6 +84,27 @@ describe('extract-document-index-tokens', () => {
     )
   })
 
+  it('长正文下 excerptTitle 标题词不被 400 上限饿死', () => {
+    const longBody = Array.from({ length: 200 }, (_, i) => `fillerword${i}`).join(' ')
+    const item = createTextExcerptMemoryItem({
+      ownerId,
+      sourceLocalProfileId,
+      payload: {
+        selectedText: longBody,
+        pageTitle: '',
+        sourceLabel: 'notes'
+      },
+      clues: {
+        title: 'UniquePropositionMarker ultrasound imaging',
+        titleSource: 'llm'
+      },
+      captureEntry: 'manual'
+    })
+    const tokens = new Set(extractDocumentIndexTokens(item))
+    expect(tokens.has('uniquepropositionmarker') || tokens.has('ultrasound')).toBe(true)
+    expect(tokens.size).toBeLessThanOrEqual(400)
+  })
+
   it('unionPostingItemIds 保序去重', () => {
     expect(unionPostingItemIds([['a', 'b'], ['b', 'c'], ['a']])).toEqual(['a', 'b', 'c'])
   })

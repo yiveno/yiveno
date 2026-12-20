@@ -63,7 +63,8 @@ function buildClues(
     lastSettledAt: base?.lastSettledAt ?? defaults.lastSettledAt,
     dismissCount: base?.dismissCount ?? defaults.dismissCount ?? 0,
     lastDismissedAt: base?.lastDismissedAt ?? defaults.lastDismissedAt,
-    note: base?.note ?? defaults.note
+    note: base?.note ?? defaults.note,
+    titleSource: base?.titleSource ?? defaults.titleSource
   }
 }
 

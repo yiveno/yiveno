@@ -25,6 +25,8 @@ export type BuildMergedMemoryEnrichmentInput = {
    * 默认 false（规则-only）；开启后失败降级为规则合并。
    */
   requestLlmProposal?: boolean | undefined
+  /** 手动摘录待生成标题时 true；透传 Worker wantTitle。 */
+  wantTitle?: boolean | undefined
 }
 
 export type BuildMergedMemoryEnrichmentResult = {
@@ -75,6 +77,7 @@ export async function buildMergedMemoryEnrichment(
   try {
     const { proposal } = await requestMemoryEnrichmentProposal({
       ...input.source,
+      ...(input.wantTitle ? { wantTitle: true } : {}),
       ruleHints: {
         tags: rule.tags,
         keywords: rule.keywords,
@@ -90,7 +93,9 @@ export async function buildMergedMemoryEnrichment(
       tagCount: merged.tags.length,
       keywordCount: merged.keywords.length,
       entityCount: merged.entities.length,
-      hasSummary: Boolean(merged.summary)
+      hasSummary: Boolean(merged.summary),
+      hasTitle: Boolean(merged.title),
+      wantTitle: Boolean(input.wantTitle)
     })
     return { rule, proposal, merged, path: 'rule_plus_llm' }
   } catch (error) {
