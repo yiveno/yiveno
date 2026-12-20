@@ -21,6 +21,7 @@ import type { TurnstileCaptchaFailureReason } from '@/core/identity/turnstile-ca
 import { TURNSTILE_CAPTCHA_STATE_STORAGE_KEY } from '@/core/identity/turnstile-captcha-state'
 import { isWebsiteAccountMismatch } from '@/core/identity/website-account-mismatch'
 import { watchAuthSessionStorage } from '@/infrastructure/auth/watch-auth-session-storage'
+import { watchPreferredNameStorage } from '@/infrastructure/data-service/watch-preferred-name-storage'
 import { clearClueUrlChipTitleCache } from '@/pages/sidepanel/composer/enrich-clue-url-chips'
 import { watchWebsiteAuthUiStorage } from '@/infrastructure/auth/watch-website-auth-ui-storage'
 import { readWebsiteAuthUiState } from '@/infrastructure/auth/website-auth-ui-storage'
@@ -2038,6 +2039,8 @@ async function handlePanelCloseOutcome(): Promise<void> {
 
 /** 取消登录态 storage 订阅。 */
 let stopWatchAuthSession: (() => void) | null = null
+/** 取消称呼信封订阅（Settings 保存 → 问候即时更新）。 */
+let stopWatchPreferredName: (() => void) | null = null
 /** 取消官网登录 UI 态（Connect）订阅。 */
 let stopWatchWebsiteAuthUi: (() => void) | null = null
 /** 取消浏览器 online/offline 订阅。 */
@@ -2200,6 +2203,10 @@ onMounted(() => {
     clearClueUrlChipTitleCache()
     void loadGreetingIdentity()
   })
+  // 称呼信封 = 单一数据源；Settings 保存成功后问候/空态文案即时跟
+  stopWatchPreferredName = watchPreferredNameStorage(name => {
+    preferredName.value = name
+  })
   stopWatchWebsiteAuthUi = watchWebsiteAuthUiStorage(() => {
     if (document.visibilityState !== 'visible') {
       return
@@ -2254,6 +2261,8 @@ onUnmounted(() => {
   stopColdStartPolling()
   stopWatchAuthSession?.()
   stopWatchAuthSession = null
+  stopWatchPreferredName?.()
+  stopWatchPreferredName = null
   stopWatchWebsiteAuthUi?.()
   stopWatchWebsiteAuthUi = null
   document.removeEventListener('visibilitychange', handleSidePanelVisibilityChange)
@@ -2708,7 +2717,8 @@ onUnmounted(() => {
               v-for="(candidate, index) in outcomeExitDisplayCandidates"
               :key="candidate.id"
               type="button"
-              class="recall-outcome-exit__pick"
+              class="recall-outcome-exit__pick list-selection-item"
+              :class="{ 'list-selection-item--selected': selectedExitFoundId === candidate.id }"
               role="option"
               :aria-selected="selectedExitFoundId === candidate.id"
               :tabindex="index === outcomeExitTabbableIndex ? 0 : -1"
@@ -2970,15 +2980,12 @@ onUnmounted(() => {
   overflow-wrap: anywhere;
 }
 
-.recall-outcome-exit__pick[aria-selected='true'] {
+.recall-outcome-exit__pick.list-selection-item--selected {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  background: var(--yiveno-primary-alpha-10);
+  background: var(--list-selection-fill);
 }
 
-.recall-outcome-exit__pick:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
+/* 焦点 outline：list-selection-item */
 
 .recall-thread-pivot {
   display: grid;

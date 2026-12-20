@@ -104,7 +104,7 @@ describe('AppAccountIdentityChip 身份签图标与读屏', () => {
     )
   })
 
-  it('pro：cloud 图标 + account_identity_aria_pro + 渐变签类', async () => {
+  it('pro：无功能图标 + account_identity_aria_pro + 炫彩签类（icon 槽仍占位）', async () => {
     const m = mountChip({ state: 'pro' })
     mounts.push(m)
     await nextTick()
@@ -113,7 +113,8 @@ describe('AppAccountIdentityChip 身份签图标与读屏', () => {
     expect(chip).toBeTruthy()
     expect(chip!.getAttribute('role')).toBe('status')
     expect(chip!.getAttribute('aria-label')).toBe('account_identity_aria_pro')
-    expectIconName(chip!, 'cloud')
+    expect(chip!.querySelector('svg.app-icon')).toBeNull()
+    expect(chip!.querySelector('.app-account-identity-chip__icon-slot')).toBeTruthy()
     expect(chip!.textContent?.replace(/\s+/g, ' ').trim()).toContain(
       'settings_subscription_tier_pro'
     )
@@ -172,8 +173,8 @@ describe('AppAccountIdentityChip 源码契约 · Pro 渐变只消费 token', () 
     'utf8'
   )
 
-  it('Pro 签样式引用 --pro-gradient-soft / --pro-on-soft，无硬编码 hex 渐变', () => {
-    expect(chipSource).toContain('var(--pro-gradient-soft)')
+  it('Pro 签样式引用 --pro-gradient / --pro-on-soft，无硬编码 hex 渐变', () => {
+    expect(chipSource).toContain('var(--pro-gradient)')
     expect(chipSource).toContain('var(--pro-on-soft)')
     expect(chipSource).not.toMatch(/background:\s*linear-gradient\([^v]*#[0-9a-fA-F]{3,8}/)
   })
@@ -181,9 +182,45 @@ describe('AppAccountIdentityChip 源码契约 · Pro 渐变只消费 token', () 
   it('CLS 批2：tabular + ::before sizer；pending 仍用 __slot', () => {
     expect(chipSource).toContain('font-variant-numeric: tabular-nums')
     expect(chipSource).toContain("content: 'Trial'")
+    expect(chipSource).toContain("content: 'PRO'")
+    expect(chipSource).toContain('letter-spacing: 0.08em')
     expect(chipSource).toContain("content: '试用'")
     expect(chipSource).toContain('app-account-identity-chip__sizer')
     expect(chipSource).toContain('showLoadingSlot')
     expect(chipSource).toContain('app-account-identity-chip__slot')
+  })
+
+  it('修正十：Pro 大写 + 无云标；embedded 仍挂空 icon 槽', () => {
+    expect(chipSource).toContain('text-transform: uppercase')
+    expect(chipSource).toContain(
+      'app-account-identity-chip--pro.app-account-identity-chip--embedded'
+    )
+    expect(chipSource).toContain("props.state === 'pro'")
+    expect(chipSource).not.toMatch(/case 'pro':\s*return 'cloud'/)
+  })
+})
+
+describe('AppAccountIdentityChip embedded Pro', () => {
+  const mounts: MountResult[] = []
+
+  afterEach(() => {
+    for (const m of mounts.splice(0)) {
+      m.app.unmount()
+      m.root.remove()
+    }
+  })
+
+  it('embedded pro：--pro + 无图标 + 文案；底透明；icon 槽 DOM 在但 CSS 隐藏', async () => {
+    const m = mountChip({ state: 'pro', embedded: true })
+    mounts.push(m)
+    await nextTick()
+    const chip = m.root.querySelector('.app-account-identity-chip')
+    expect(chip).toBeTruthy()
+    expect(chip!.classList.contains('app-account-identity-chip--pro')).toBe(true)
+    expect(chip!.classList.contains('app-account-identity-chip--embedded')).toBe(true)
+    expect(chip!.querySelector('svg.app-icon')).toBeNull()
+    expect(chip!.textContent?.replace(/\s+/g, ' ').trim()).toContain(
+      'settings_subscription_tier_pro'
+    )
   })
 })

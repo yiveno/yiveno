@@ -1,6 +1,6 @@
 /**
  * Material outlined 分组容器（Settings 左栏导航组 / 右栏内容分区同源）。
- * 组框 = 最淡 --border；label 嵌上边框，背景 --surface（深浅同构）。
+ * 组框 = 最淡 --border；label 嵌上边框。
  *
  * 字阶：容器标题 ≥ 组内行 label；同档（--text-body）时靠 semibold + muted + 位置区分，
  * 不要求大一档；禁止父级字号小于子级。
@@ -12,6 +12,12 @@
 
   /* 嵌边 label 半高顶距，防 sticky / overflow 裁切（随 body 档） */
   --app-outlined-group-label-overhang: calc(var(--text-body) * var(--leading-snug) / 2);
+
+  /*
+   * label 只遮断 1px 边框线的填色（默认页面底 --surface，深浅同构）。
+   * 右栏若组外底不是 --surface，可在容器上覆写本 token。
+   */
+  --app-outlined-group-label-gap-fill: var(--surface);
 }
 
 .app-outlined-group {
@@ -31,14 +37,15 @@
 }
 
 /**
- * 嵌上边框 label：左右最小呼吸 padding 遮断边框线（2px 光学）；
- * 遮断底严格 --surface（页面底色 token，深浅同构；禁 raised / 写死色）。
+ * 嵌上边框 label：本体背景透明（组内选中/hover 底色可透出，禁异色方块）；
+ * 仅 ::before 1px 条遮断边框线（填色 token，深浅同构；禁写死色）。
  */
 .app-outlined-group__label {
   position: absolute;
   top: 0;
   left: calc(var(--space-sm) - 2px);
-  z-index: 1;
+  /* 高于组内 tab（z-index:1）与贴边 hover/选中底，避免盖住标题字 */
+  z-index: 2;
   margin: 0;
   padding: 0 2px;
   font-size: var(--text-body);
@@ -46,8 +53,21 @@
   line-height: var(--leading-snug);
   letter-spacing: 0.04em;
   color: var(--on-surface-muted);
-  background: var(--surface);
+  background: transparent;
   user-select: none;
   pointer-events: none;
   transform: translateY(-50%);
+}
+
+/* 边框线缺口：与页面底同色 token，高度严格 1px，不盖组内底色 */
+.app-outlined-group__label::before {
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  z-index: -1;
+  height: 1px;
+  pointer-events: none;
+  background: var(--app-outlined-group-label-gap-fill);
+  transform: translateY(-50%);
+  content: '';
 }

@@ -121,14 +121,18 @@ async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
     return
   }
   let next = index
+  // 首尾停住不循环（列表焦点=选中全局规则）
   if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-    next = (index + 1) % options.length
+    next = Math.min(index + 1, options.length - 1)
   } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-    next = (index - 1 + options.length) % options.length
+    next = Math.max(index - 1, 0)
   } else {
     return
   }
   event.preventDefault()
+  if (next === index) {
+    return
+  }
   const nextButton = buttonRefs.value[next]
   select(options[next]!.value, nextButton)
   await nextTick()
@@ -185,7 +189,7 @@ onBeforeUnmount(() => {
       :key="option.value"
       :ref="el => setButtonRef(el, index)"
       type="button"
-      class="settings-color-mode-card"
+      class="settings-color-mode-card list-selection-item"
       role="radio"
       :aria-checked="modelValue === option.value ? 'true' : 'false'"
       :aria-label="option.label()"

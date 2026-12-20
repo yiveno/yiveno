@@ -52,7 +52,7 @@ describe('SettingsColorModePicker', () => {
     expect(emitted).toEqual(['dark'])
   })
 
-  it('方向键切换选中并把 focus 同步到新项', async () => {
+  it('方向键切换选中并把 focus 同步到新项；首尾停住', async () => {
     const { emitted } = mountPicker('light')
     await nextTick()
     const radios = host!.querySelectorAll('[role="radio"]')
@@ -60,6 +60,11 @@ describe('SettingsColorModePicker', () => {
     const dark = radios[2] as HTMLButtonElement
     light.focus()
     light.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    await nextTick()
+    expect(emitted).toEqual(['dark'])
+    expect(document.activeElement).toBe(dark)
+
+    dark.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
     await nextTick()
     expect(emitted).toEqual(['dark'])
     expect(document.activeElement).toBe(dark)

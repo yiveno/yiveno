@@ -16,10 +16,12 @@ export function resolveAppSectionTabIndex(input: {
       return input.lastIndex
     case 'ArrowRight':
     case 'ArrowDown':
-      return input.currentIndex >= input.lastIndex ? 0 : input.currentIndex + 1
+      // 到尾停住不循环（跨 group 仍按扁平 items 序连续移动）
+      return Math.min(input.currentIndex + 1, input.lastIndex)
     case 'ArrowLeft':
     case 'ArrowUp':
-      return input.currentIndex <= 0 ? input.lastIndex : input.currentIndex - 1
+      // 到首停住不循环
+      return Math.max(input.currentIndex - 1, 0)
     default:
       return null
   }

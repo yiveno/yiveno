@@ -63,7 +63,8 @@ function focusMenuItem(index: number): void {
   if (items.length === 0) {
     return
   }
-  const clamped = ((index % items.length) + items.length) % items.length
+  // 首尾停住不循环（菜单 roving 焦点=当前项视觉）
+  const clamped = Math.max(0, Math.min(index, items.length - 1))
   items[clamped]?.focus()
 }
 
@@ -259,7 +260,7 @@ onBeforeUnmount(() => {
           v-for="(item, index) in items"
           :key="item.id"
           type="button"
-          class="app-menu-button__item"
+          class="app-menu-button__item list-selection-item list-selection-item--roving"
           role="menuitem"
           @click="handleItemClick(item.id)"
           @keydown="handleItemKeyDown($event, index)"
@@ -462,17 +463,10 @@ onBeforeUnmount(() => {
 }
 
 .app-menu-button__item:hover {
-  background: color-mix(
-    in srgb,
-    var(--on-surface) calc(var(--state-hover-opacity) * 100%),
-    transparent
-  );
+  background: var(--list-selection-roving-fill);
 }
 
-.app-menu-button__item:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-}
+/* 焦点=当前项：list-selection-item--roving（list-selection.css） */
 
 @media (prefers-reduced-motion: reduce) {
   .app-menu-button__trigger,

@@ -78,9 +78,9 @@ describe('accent.css 覆盖完整性', () => {
     expect(brand).not.toMatch(/data-accent/)
   })
 
-  it('深色 Pro 渐变钉死 sage hex，不跟 var(--accent)', () => {
+  it('深色 Pro 炫彩渐变钉死提亮 hex，不跟 var(--accent)', () => {
     const darkCss = readFileSync(resolve(root, 'packages/design-tokens/css/dark.css'), 'utf8')
-    expect(darkCss).toMatch(/--pro-gradient:\s*linear-gradient\([^)]*#8fad9c/)
+    expect(darkCss).toMatch(/--pro-gradient:\s*linear-gradient\(120deg,\s*#14a39a/)
     expect(darkCss).not.toMatch(/--pro-gradient:\s*linear-gradient\([^)]*var\(--accent\)/)
   })
 })

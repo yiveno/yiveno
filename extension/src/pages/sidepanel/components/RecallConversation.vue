@@ -366,7 +366,8 @@ function focusEchoMenuItem(index: number): void {
   if (items.length === 0) {
     return
   }
-  const clamped = ((index % items.length) + items.length) % items.length
+  // 首尾停住不循环（菜单 roving 焦点=当前项视觉）
+  const clamped = Math.max(0, Math.min(index, items.length - 1))
   items[clamped]?.focus()
 }
 
@@ -692,7 +693,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                       v-for="option in echoTimeOptions(chip)"
                       :key="`${chip.id}-${option.value}`"
                       type="button"
-                      class="assistant-turn-echo-menu-item"
+                      class="assistant-turn-echo-menu-item list-selection-item list-selection-item--roving"
                       role="menuitem"
                       @click="commitEchoCorrection(option.value)"
                     >
@@ -707,7 +708,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                       v-for="option in echoObjectTypeOptions(chip)"
                       :key="`${chip.id}-${option.value}`"
                       type="button"
-                      class="assistant-turn-echo-menu-item"
+                      class="assistant-turn-echo-menu-item list-selection-item list-selection-item--roving"
                       role="menuitem"
                       @click="commitEchoCorrection(option.value)"
                     >
@@ -717,7 +718,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                   <template v-else-if="chip.kind === 'content_term'">
                     <button
                       type="button"
-                      class="assistant-turn-echo-menu-item"
+                      class="assistant-turn-echo-menu-item list-selection-item list-selection-item--roving"
                       role="menuitem"
                       @click="commitEchoDropTerm(chip)"
                     >
@@ -901,7 +902,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                           v-for="option in echoTimeOptions(chip)"
                           :key="`${chip.id}-lead-${option.value}`"
                           type="button"
-                          class="assistant-turn-echo-menu-item"
+                          class="assistant-turn-echo-menu-item list-selection-item list-selection-item--roving"
                           role="menuitem"
                           @click="commitEchoCorrection(option.value)"
                         >
@@ -916,7 +917,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                           v-for="option in echoObjectTypeOptions(chip)"
                           :key="`${chip.id}-lead-${option.value}`"
                           type="button"
-                          class="assistant-turn-echo-menu-item"
+                          class="assistant-turn-echo-menu-item list-selection-item list-selection-item--roving"
                           role="menuitem"
                           @click="commitEchoCorrection(option.value)"
                         >
@@ -926,7 +927,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                       <template v-else-if="chip.kind === 'content_term'">
                         <button
                           type="button"
-                          class="assistant-turn-echo-menu-item"
+                          class="assistant-turn-echo-menu-item list-selection-item list-selection-item--roving"
                           role="menuitem"
                           @click="commitEchoDropTerm(chip)"
                         >
@@ -1868,13 +1869,10 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 }
 
 .assistant-turn-echo-menu-item:hover {
-  background: var(--surface-chrome);
+  background: var(--list-selection-roving-fill);
 }
 
-.assistant-turn-echo-menu-item:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
+/* 焦点：list-selection-item--roving */
 
 .assistant-turn-deeper-tip {
   max-width: 42ch;

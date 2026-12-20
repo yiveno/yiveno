@@ -995,7 +995,6 @@ export const MESSAGE_KEYS = [
   'settings_privacy_banner_learn_more',
   'settings_privacy_banner_title',
   'settings_privacy_delete_account',
-  'settings_privacy_delete_account_action',
   'settings_privacy_delete_account_confirm',
   'settings_privacy_delete_account_done',
   'settings_privacy_delete_account_hint',

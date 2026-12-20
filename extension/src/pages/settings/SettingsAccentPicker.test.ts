@@ -35,6 +35,7 @@ describe('SettingsAccentPicker', () => {
     card: HTMLElement
     trigger: HTMLButtonElement
     labelId: string
+    emitted: AccentPreference[]
   } {
     host = document.createElement('div')
     document.body.appendChild(host)
@@ -52,18 +53,22 @@ describe('SettingsAccentPicker', () => {
     const mountPoint = document.createElement('div')
     card.appendChild(mountPoint)
 
+    const emitted: AccentPreference[] = []
     app = createApp(SettingsAccentPicker, {
       modelValue,
       groupLabel: 'Accent color',
       labelledBy: labelId,
-      labels: LABELS
+      labels: LABELS,
+      'onUpdate:modelValue': (value: AccentPreference) => {
+        emitted.push(value)
+      }
     })
     app.mount(mountPoint)
     const trigger = card.querySelector<HTMLButtonElement>('.settings-accent-picker__trigger')
     if (!trigger) {
       throw new Error('missing trigger')
     }
-    return { card, trigger, labelId }
+    return { card, trigger, labelId, emitted }
   }
 
   it('触发钮用 aria-labelledby 串联字段标题与当前色名，无覆盖性 aria-label', async () => {
@@ -116,6 +121,30 @@ describe('SettingsAccentPicker', () => {
     await nextTick()
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
     expect(document.activeElement).toBe(trigger)
+  })
+
+  it('选项内 ArrowDown 切换选中且菜单保持开；末项再下停住', async () => {
+    const { trigger, emitted } = mount('sage')
+    trigger.click()
+    await nextTick()
+    await nextTick()
+    await nextTick()
+    const menu = document.body.querySelector<HTMLElement>('.settings-accent-picker__menu')
+    expect(menu).toBeTruthy()
+    const options = [...menu!.querySelectorAll<HTMLElement>('[role="option"]')]
+    expect(options).toHaveLength(8)
+
+    options[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    await nextTick()
+    expect(emitted).toEqual(['blue'])
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    expect(document.activeElement).toBe(options[1])
+
+    options[7]!.focus()
+    options[7]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    await nextTick()
+    expect(emitted).toEqual(['blue'])
+    expect(document.activeElement).toBe(options[7])
   })
 
   it('点击菜单外关闭', async () => {

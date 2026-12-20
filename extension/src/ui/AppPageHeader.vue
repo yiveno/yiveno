@@ -568,7 +568,8 @@ onUnmounted(() => {
 }
 
 /*
- * 身份胶囊：头像 + 档位文案合并；弹性宽，禁止定宽 + overflow 裁字。
+ * 身份胶囊（修正十一）：内容自适应收紧；左右内边距对称 --space-xs（8px）；
+ * 头像↔档位 gap --space-2xs；高/头像/渐变/字形不变。
  */
 .app-page-header__identity-capsule {
   display: inline-flex;
@@ -577,15 +578,18 @@ onUnmounted(() => {
   align-items: center;
   gap: var(--space-2xs);
   box-sizing: border-box;
+  width: fit-content;
   min-width: 0;
   max-width: 100%;
   height: 40px;
   margin: 0;
-  padding: 0 var(--space-sm) 0 var(--space-2xs);
+  padding: 0 var(--space-xs);
   border: none;
   border-radius: var(--radius-full);
   color: var(--on-surface-muted);
   background: color-mix(in srgb, var(--on-surface-muted) 12%, transparent);
+  /* Pro 头像环 ::after 外扩 2px；禁止 hidden 裁环 */
+  overflow: visible;
   cursor: pointer;
 }
 
@@ -605,13 +609,13 @@ onUnmounted(() => {
 
 .app-page-header__identity-capsule--pro {
   color: var(--pro-on-soft);
-  background: var(--pro-gradient-soft);
+  background: var(--pro-gradient);
 }
 
 .app-page-header__identity-capsule--pro:hover:not(:disabled) {
-  /* 压过通用 hover 换底；渐变保留 + inset 轻叠（禁 filter / 几何变换） */
-  background: var(--pro-gradient-soft);
-  box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--surface-ink) 6%, transparent);
+  /* 压过通用 hover 换底；炫彩保留 + 白半透明 inset（禁 filter / 几何变换） */
+  background: var(--pro-gradient);
+  box-shadow: inset 0 0 0 999px color-mix(in srgb, #ffffff 10%, transparent);
 }
 
 /*
@@ -722,28 +726,24 @@ onUnmounted(() => {
   align-items: center;
   border-radius: 50%;
   line-height: 0;
+  overflow: visible;
 }
 
 /*
- * Pro 头像环：绝对定位伪元素外扩 2px + mask 挖空成环，不改盒模型 →
+ * Pro 头像环（修正十）：白半透明描边环；伪元素外扩 + mask，不改盒模型 →
  * Pro/非 Pro 零布局偏移。仅 identityState === pro；unknown 不加环（不猜）。
+ * mask 停色须实色 #000（禁 mask 内嵌套 var()）。
  */
 .app-page-header__avatar-wrap--pro::after {
   position: absolute;
   inset: -2px;
   border-radius: 50%;
-  background: var(--pro-gradient);
+  background: var(--pro-avatar-ring);
   pointer-events: none;
   content: '';
 
-  /* 只留约 2px 环带；半透明品牌标不会透出整块渐变 */
-
-  /* mask 几何色：用语义 surface-ink，禁止组件直触 Brand Core --ink */
-  mask: radial-gradient(
-    farthest-side,
-    transparent calc(100% - 2px),
-    var(--surface-ink) calc(100% - 2px)
-  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
 }
 
 .app-page-header__avatar {

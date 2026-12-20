@@ -10,15 +10,15 @@ describe('resolveAppSectionTabIndex', () => {
     expect(resolveAppSectionTabIndex({ key: 'End', currentIndex: 1, lastIndex: last })).toBe(last)
   })
 
-  it('方向键循环', () => {
+  it('方向键连续移动；到首尾停住不循环', () => {
     expect(resolveAppSectionTabIndex({ key: 'ArrowRight', currentIndex: 2, lastIndex: last })).toBe(
       3
     )
     expect(
       resolveAppSectionTabIndex({ key: 'ArrowDown', currentIndex: last, lastIndex: last })
-    ).toBe(0)
+    ).toBe(last)
     expect(resolveAppSectionTabIndex({ key: 'ArrowLeft', currentIndex: 0, lastIndex: last })).toBe(
-      last
+      0
     )
     expect(resolveAppSectionTabIndex({ key: 'ArrowUp', currentIndex: 4, lastIndex: last })).toBe(3)
   })

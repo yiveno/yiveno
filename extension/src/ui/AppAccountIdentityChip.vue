@@ -2,7 +2,8 @@
 /**
  * 账号档位签：trial / free / pro 出真实文案；unknown 不出档位文案。
  * pending = 异步未 settle → 同几何加载占位（禁用 trial 等猜测值冒充）。
- * 已 settle 文案：tabular + 多 locale sizer 定宽（对齐最长档位字，禁 Trial↔Free 挤宽）。
+ * 已 settle：独立 pill 留 icon 槽 + sizer；embedded 藏 icon 槽、字槽 sizer 锁三态零位移。
+ * Pro（修正十）：大写 PRO + 炫彩渐变底；不挂云/星/皇冠；嵌胶囊底由外层承担。
  */
 import { computed } from 'vue'
 
@@ -28,7 +29,7 @@ const props = withDefaults(
      */
     variant?: 'pill' | 'tab'
     /**
-     * 嵌进页头身份胶囊：去自有底/定宽，只留档位文案（+ 可选档位 icon）。
+     * 嵌进页头身份胶囊：去自有底；字槽 + icon 槽几何与独立 pill 对齐。
      * 读屏名由外层胶囊按钮 aria-label 承担。
      */
     embedded?: boolean
@@ -40,7 +41,7 @@ const props = withDefaults(
   }
 )
 
-/** 仅 confirmed 档位出文案；unknown / pending 为空。 */
+/** 仅 confirmed 档位出文案；unknown / pending 为空。可见 Pro 经 CSS 大写为 PRO。 */
 const label = computed(() => {
   if (props.pending || props.state === 'unknown') {
     return ''
@@ -58,11 +59,11 @@ const label = computed(() => {
 })
 
 /**
- * 已知态图标：按「数据在哪」区分（本机 / 账号无云同步 / 云同步可用）；
- * 同尺寸同色，不做颜色或填充等级编码。pending / unknown 无图标。
+ * 档位小图标：仅 trial / free（本机 / 无云同步示意）。
+ * Pro 不挂功能图标（云同步只是权益之一；身份 = 炫彩渐变 + PRO）；槽仍占位 → 零位移。
  */
 const iconName = computed((): AppIconName | null => {
-  if (props.pending || props.state === 'unknown') {
+  if (props.pending || props.state === 'unknown' || props.state === 'pro') {
     return null
   }
   switch (props.state) {
@@ -70,8 +71,6 @@ const iconName = computed((): AppIconName | null => {
       return 'smartphone'
     case 'free':
       return 'user'
-    case 'pro':
-      return 'cloud'
     default:
       return null
   }
@@ -98,7 +97,8 @@ const showLoadingSlot = computed(() => props.pending)
 const isUnresolved = computed(() => props.state === 'unknown' || props.pending)
 const isTab = computed(() => props.variant === 'tab' && !props.embedded)
 const isEmbedded = computed(() => props.embedded)
-const showProPaint = computed(() => props.state === 'pro' && !props.pending && !props.embedded)
+/** confirmed Pro：挂 --pro（大写 + 白字）；独立 pill 炫彩底，嵌胶囊底由外层承担。 */
+const isPro = computed(() => props.state === 'pro' && !props.pending)
 </script>
 
 <template>
@@ -109,7 +109,7 @@ const showProPaint = computed(() => props.state === 'pro' && !props.pending && !
       'app-account-identity-chip--pending': showLoadingSlot,
       'app-account-identity-chip--tab': isTab,
       'app-account-identity-chip--embedded': isEmbedded,
-      'app-account-identity-chip--pro': showProPaint
+      'app-account-identity-chip--pro': isPro
     }"
     :role="isUnresolved || isEmbedded ? undefined : 'status'"
     :aria-label="isUnresolved || isEmbedded ? undefined : ariaLabel"
@@ -117,15 +117,12 @@ const showProPaint = computed(() => props.state === 'pro' && !props.pending && !
     :aria-busy="showLoadingSlot ? 'true' : undefined"
   >
     <!--
-      DEF-01：图标槽恒在（14px），pending/unknown 不可见占位；ready 填真实 icon。
-      禁 ready 突插 icon 导致 56↔60px 横跳。
+      DEF-01：图标槽恒在（14px）；Pro 空槽、trial/free 填 icon；pending/unknown 空槽。
+      禁 ready 突插 / 套餐切换挤宽。
     -->
-    <span v-if="!isEmbedded" class="app-account-identity-chip__icon-slot" aria-hidden="true">
+    <span class="app-account-identity-chip__icon-slot" aria-hidden="true">
       <AppIcon v-if="iconName" :name="iconName" :size="14" />
     </span>
-    <!--
-      pending / settle 同宽：共用 sizer 栈定宽；pending 叠加载条，settle 叠档位文案。
-    -->
     <span class="app-account-identity-chip__label-stack">
       <span
         class="app-account-identity-chip__sizer app-account-identity-chip__sizer--trial"
@@ -158,8 +155,9 @@ const showProPaint = computed(() => props.state === 'pro' && !props.pending && !
   gap: var(--space-2xs);
   box-sizing: border-box;
 
-  /* DEF-01：锁三态同宽（icon 槽 + 最长档位字 + padding） */
-  min-width: 4.25rem;
+  /* 独立 pill：内容自适应；左右 --space-xs 等距（约 8px） */
+  width: fit-content;
+  min-width: 0;
   height: 22px;
   padding: 0 var(--space-xs);
   border-radius: var(--radius-full);
@@ -169,10 +167,10 @@ const showProPaint = computed(() => props.state === 'pro' && !props.pending && !
   text-align: center;
   white-space: nowrap;
   color: var(--on-surface-muted);
+  /* Free / trial：克制中性灰洗 */
   background: color-mix(in srgb, var(--on-surface-muted) 12%, transparent);
 }
 
-/* DEF-01：14×14 图标占位恒在；无 icon 时仍占几何 */
 .app-account-identity-chip__icon-slot {
   display: inline-flex;
   flex-shrink: 0;
@@ -182,30 +180,41 @@ const showProPaint = computed(() => props.state === 'pro' && !props.pending && !
   height: 14px;
 }
 
-/* 页头贴边页签（遗留）：定宽定高对齐图标行；内侧（左）圆角，靠边（右）方角 */
+/* Pro / pending / unknown：无 icon 时不占 14px 空槽，避免 PRO 两侧虚空 */
+.app-account-identity-chip__icon-slot:not(:has(svg)) {
+  display: none;
+}
+
 .app-account-identity-chip--tab {
   width: 3.5rem;
   height: 40px;
   border-radius: var(--radius-full) 0 0 var(--radius-full);
 }
 
-/* 嵌进身份胶囊：透明底、自适应宽，只贡献档位字 / 占位槽 */
+/*
+ * 嵌进身份胶囊：透明底；无强制 min-width；藏 icon 槽（头像已在胶囊内）→
+ * trial/free/pro 同为「字槽」几何，套餐切换零位移且胶囊明显缩短。
+ */
 .app-account-identity-chip--embedded {
-  min-width: 3.5rem;
+  width: fit-content;
+  min-width: 0;
   height: auto;
   padding: 0;
   border-radius: 0;
+  gap: 0;
   color: inherit;
   background: transparent;
 }
 
-/* 已解析 unknown：占几何槽，无底色无文案（不猜档位） */
+.app-account-identity-chip--embedded .app-account-identity-chip__icon-slot {
+  display: none;
+}
+
 .app-account-identity-chip--unknown {
   color: transparent;
   background: transparent;
 }
 
-/* 加载占位：同 min-width，禁可见「加载中」文案 */
 .app-account-identity-chip--pending {
   color: transparent;
 }
@@ -223,7 +232,6 @@ const showProPaint = computed(() => props.state === 'pro' && !props.pending && !
   background: color-mix(in srgb, currentColor 28%, transparent);
 }
 
-/* 定宽字槽：叠放 ::before sizer 取最长 locale；tabular 减档位残差 */
 .app-account-identity-chip__label-stack {
   display: grid;
   justify-items: center;
@@ -240,8 +248,6 @@ const showProPaint = computed(() => props.state === 'pro' && !props.pending && !
 
 .app-account-identity-chip__label-stack > .app-account-identity-chip__slot {
   place-self: center center;
-
-  /* 叠在 sizer 格内时取消白空约束，保持加载条几何 */
   white-space: normal;
   font-variant-numeric: normal;
 }
@@ -249,6 +255,15 @@ const showProPaint = computed(() => props.state === 'pro' && !props.pending && !
 .app-account-identity-chip__sizer {
   visibility: hidden;
   pointer-events: none;
+}
+
+/*
+ * 独立签：sizer 不参与定宽（否则锁成 Trial/试用宽，PRO 两侧大空）。
+ * embedded 仍用 sizer 锁三态字宽 → 胶囊内套餐切换零位移。
+ */
+.app-account-identity-chip:not(.app-account-identity-chip--embedded)
+  .app-account-identity-chip__sizer {
+  display: none;
 }
 
 .app-account-identity-chip__sizer--trial::before {
@@ -259,17 +274,30 @@ const showProPaint = computed(() => props.state === 'pro' && !props.pending && !
   content: 'Free';
 }
 
+/* 与可见大写 PRO + 0.08em 字距同宽 */
 .app-account-identity-chip__sizer--pro::before {
-  content: 'Pro';
+  content: 'PRO';
+  letter-spacing: 0.08em;
 }
 
 .app-account-identity-chip__sizer--trial-zh::before {
   content: '试用';
 }
 
-/* confirmed Pro：浅渐变底 + 深色字；trial/Free/unknown/pending 保持中性 */
+/*
+ * confirmed Pro：白字 semibold 大写 PRO；独立 pill 炫彩底；
+ * embedded 透明底（继承胶囊白字），不叠第二层渐变。
+ */
 .app-account-identity-chip--pro {
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--pro-on-soft);
-  background: var(--pro-gradient-soft);
+  background: var(--pro-gradient);
+}
+
+.app-account-identity-chip--pro.app-account-identity-chip--embedded {
+  color: inherit;
+  background: transparent;
 }
 </style>

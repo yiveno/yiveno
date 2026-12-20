@@ -1482,10 +1482,7 @@ button.settings-privacy-banner__link {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
-.settings-color-mode-card:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
+/* 焦点=选中：list-selection-item（list-selection.css） */
 
 .settings-color-mode-card[aria-checked='true'] .settings-color-mode-card__label {
   color: var(--on-surface);
@@ -1677,18 +1674,10 @@ button.settings-privacy-banner__link {
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
-.settings-accent-picker__option:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-}
-
-.settings-accent-picker__option[aria-selected='true'] {
-  background: var(--surface-accent-soft);
-}
-
-.settings-accent-picker__option[aria-selected='true']:focus-visible {
-  outline-color: var(--accent);
+/* 选中底吃共享 fill；焦点 outline 由 list-selection-item 关掉 */
+.settings-accent-picker__option.list-selection-item--selected,
+.settings-accent-picker__option.list-selection-item--selected:hover {
+  background: var(--list-selection-fill);
 }
 
 .settings-accent-picker__check {

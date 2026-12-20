@@ -752,21 +752,21 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           class="settings-section-head__action-slot"
           :aria-hidden="!(accountSectionState === 'ready' && signedIn) ? 'true' : undefined"
         >
-          <AppButton
+          <AppIconButton
             v-if="accountSectionState === 'ready' && signedIn"
             type="button"
             class="settings-section-head__action"
-            :busy="openingSignOut || signingOut"
-            :busy-label="
-              openingSignOut ? t('settings_privacy_working') : t('settings_account_signing_out')
+            :title="
+              openingSignOut || signingOut
+                ? t('settings_account_signing_out')
+                : t('settings_account_sign_out')
             "
-            :disabled="savingSync"
-            :title="t('settings_account_sign_out')"
-            variant="outlined"
+            :disabled="savingSync || openingSignOut || signingOut"
+            :aria-busy="openingSignOut || signingOut ? 'true' : undefined"
             @click="openSignOutDialog"
           >
-            {{ t('settings_account_sign_out') }}
-          </AppButton>
+            <AppIcon name="logout" size="18px" />
+          </AppIconButton>
         </div>
       </div>
 
@@ -1066,18 +1066,20 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
               :hint="t('settings_privacy_delete_account_hint')"
             >
               <template #value>
-                <AppButton
+                <AppIconButton
                   type="button"
                   tone="danger"
-                  :busy="dataWorking"
-                  :busy-label="t('settings_privacy_working')"
+                  :title="
+                    dataWorking
+                      ? t('settings_privacy_working')
+                      : t('settings_privacy_delete_account')
+                  "
                   :disabled="dataWorking || signingOut || savingSync"
-                  :title="t('settings_privacy_delete_account')"
-                  variant="outlined"
+                  :aria-busy="dataWorking ? 'true' : undefined"
                   @click="openDeleteAccountDialog"
                 >
-                  {{ t('settings_privacy_delete_account_action') }}
-                </AppButton>
+                  <AppIcon name="delete" size="18px" />
+                </AppIconButton>
               </template>
             </AppFieldRow>
           </div>

@@ -59,9 +59,10 @@ export function resolveOutcomeExitPickIndex(input: {
     case 'End':
       return input.lastIndex
     case 'ArrowDown':
-      return input.currentIndex >= input.lastIndex ? 0 : input.currentIndex + 1
+      // 首尾停住不循环（列表焦点=选中）
+      return input.currentIndex >= input.lastIndex ? input.lastIndex : input.currentIndex + 1
     case 'ArrowUp':
-      return input.currentIndex <= 0 ? input.lastIndex : input.currentIndex - 1
+      return input.currentIndex <= 0 ? 0 : input.currentIndex - 1
     default:
       return null
   }

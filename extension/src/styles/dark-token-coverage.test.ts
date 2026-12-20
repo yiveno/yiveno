@@ -39,6 +39,7 @@ export const THEME_SENSITIVE_TOKENS = [
   '--pro-gradient',
   '--pro-gradient-soft',
   '--pro-on-soft',
+  '--pro-avatar-ring',
   '--shadow-ink-sm',
   '--shadow-ink-md',
   '--shadow-lift-up',

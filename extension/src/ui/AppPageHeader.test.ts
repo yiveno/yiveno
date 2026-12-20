@@ -351,12 +351,17 @@ describe('AppPageHeader identity chip', () => {
         .querySelector('.app-page-header__identity-capsule')
         ?.classList.contains('app-page-header__identity-capsule--pro')
     ).toBe(true)
-    // embedded 档位字不自带渐变底；Pro 色由胶囊承担
+    // embedded：挂 --pro（大写 PRO）；浅底仍由胶囊承担（chip 透明底）
     expect(
       m.root
         .querySelector('.app-account-identity-chip')
         ?.classList.contains('app-account-identity-chip--pro')
-    ).toBe(false)
+    ).toBe(true)
+    expect(
+      m.root
+        .querySelector('.app-account-identity-chip')
+        ?.classList.contains('app-account-identity-chip--embedded')
+    ).toBe(true)
   })
 
   it('Pro 降级为 Free 后头像环与签渐变类消失', async () => {
@@ -603,14 +608,18 @@ function hasProAvatarRing(root: HTMLElement): boolean {
 describe('AppPageHeader Pro 头像环源码契约', () => {
   const headerSource = readFileSync(resolvePath(import.meta.dirname, 'AppPageHeader.vue'), 'utf8')
 
-  it('环用 --pro-gradient，且仅挂 --pro 修饰类', () => {
+  it('环用 --pro-avatar-ring，胶囊底用 --pro-gradient；仅挂 --pro 修饰类', () => {
     expect(headerSource).toContain('app-page-header__avatar-wrap--pro')
+    expect(headerSource).toContain('var(--pro-avatar-ring)')
     expect(headerSource).toContain('var(--pro-gradient)')
     expect(headerSource).toContain("identityState === 'pro'")
     expect(headerSource).toContain('identityPending')
     expect(headerSource).not.toContain('headerIdentityState')
     expect(headerSource).not.toMatch(/unknown['"]\s*\?\s*['"]trial/)
     expect(headerSource).not.toMatch(/background:\s*linear-gradient\([^v]*#[0-9a-fA-F]{3,8}/)
+    expect(headerSource).toContain('-webkit-mask:')
+    expect(headerSource).toMatch(/mask:[\s\S]*#000/)
+    expect(headerSource).not.toMatch(/mask:[\s\S]*var\(--surface-ink\)/)
   })
 
   it('brand fallback 的 logo--dark 显隐规则压过 avatar display:block（防双标叠 Y）', () => {

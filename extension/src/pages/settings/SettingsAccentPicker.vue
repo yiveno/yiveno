@@ -222,10 +222,11 @@ function onOptionKeydown(event: KeyboardEvent, index: number): void {
     return
   }
   let next = index
+  // 首尾停住；方向键同步选中并保焦（菜单不关，至 Enter/Space/点击才收）
   if (event.key === 'ArrowDown') {
-    next = (index + 1) % ACCENT_PREFERENCES.length
+    next = Math.min(index + 1, ACCENT_PREFERENCES.length - 1)
   } else if (event.key === 'ArrowUp') {
-    next = (index - 1 + ACCENT_PREFERENCES.length) % ACCENT_PREFERENCES.length
+    next = Math.max(index - 1, 0)
   } else if (event.key === 'Home') {
     next = 0
   } else if (event.key === 'End') {
@@ -238,6 +239,13 @@ function onOptionKeydown(event: KeyboardEvent, index: number): void {
     return
   }
   event.preventDefault()
+  if (next === index) {
+    return
+  }
+  const nextId = ACCENT_PREFERENCES[next]!
+  if (nextId !== props.modelValue) {
+    emit('update:modelValue', nextId)
+  }
   const options = listboxRef.value?.querySelectorAll<HTMLElement>('[role="option"]')
   options?.[next]?.focus({ preventScroll: true })
 }
@@ -280,7 +288,8 @@ function onOptionKeydown(event: KeyboardEvent, index: number): void {
           :id="`settings-accent-option-${id}`"
           :key="id"
           role="option"
-          class="settings-accent-picker__option"
+          class="settings-accent-picker__option list-selection-item"
+          :class="{ 'list-selection-item--selected': modelValue === id }"
           :aria-selected="modelValue === id ? 'true' : 'false'"
           tabindex="-1"
           @click.stop="select(id)"

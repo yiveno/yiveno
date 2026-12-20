@@ -14,14 +14,14 @@ import {
 describe('resolveOutcomeExitPickIndex', () => {
   const last = 2
 
-  it('Home/End 到首尾；ArrowDown/ArrowUp 循环', () => {
+  it('Home/End 到首尾；ArrowDown/ArrowUp 首尾停住不循环', () => {
     expect(resolveOutcomeExitPickIndex({ key: 'Home', currentIndex: 1, lastIndex: last })).toBe(0)
     expect(resolveOutcomeExitPickIndex({ key: 'End', currentIndex: 0, lastIndex: last })).toBe(last)
     expect(
       resolveOutcomeExitPickIndex({ key: 'ArrowDown', currentIndex: last, lastIndex: last })
-    ).toBe(0)
+    ).toBe(last)
     expect(resolveOutcomeExitPickIndex({ key: 'ArrowUp', currentIndex: 0, lastIndex: last })).toBe(
-      last
+      0
     )
     expect(resolveOutcomeExitPickIndex({ key: 'Tab', currentIndex: 0, lastIndex: last })).toBeNull()
   })

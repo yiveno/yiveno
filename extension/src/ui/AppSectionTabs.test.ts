@@ -10,9 +10,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import AppSectionTabs from '@/ui/AppSectionTabs.vue'
 
 describe('AppSectionTabs 样式契约（F3）', () => {
-  it('tab min-height 36px', () => {
+  it('tab min-height 吃共享 --list-selection-row-min-height（36px）', () => {
     const source = readFileSync(resolve(import.meta.dirname, 'AppSectionTabs.vue'), 'utf8')
-    expect(source).toMatch(/\.app-section-tabs__tab\s*\{[\s\S]*?min-height:\s*36px/)
+    const listSelection = readFileSync(resolve(import.meta.dirname, 'list-selection.css'), 'utf8')
+    expect(source).toMatch(
+      /\.app-section-tabs__tab\s*\{[\s\S]*?min-height:\s*var\(--list-selection-row-min-height\)/
+    )
+    expect(listSelection).toMatch(/--list-selection-row-min-height:\s*36px/)
   })
 
   it('默认 appearance=card；plain 去卡片壳（Settings 隔离）', () => {
@@ -40,28 +44,50 @@ describe('AppSectionTabs 样式契约（F3）', () => {
       /\.app-section-tabs__group-label\s*\{[\s\S]*?padding:\s*0\s+var\(--space-sm\)/
     )
     expect(source).toMatch(
-      /\.app-section-tabs__tab\s*\{[\s\S]*?padding:\s*var\(--space-2xs\)\s+var\(--space-sm\)/
+      /\.app-section-tabs__tab\s*\{[\s\S]*?padding:\s*var\(--list-selection-row-pad-block\)\s+var\(--list-selection-row-pad-inline\)/
     )
   })
 
-  it('hover 用 surface-chrome；选中框在指示层 accent-soft + 伪元素左缘竖条（§6.3.1）', () => {
+  it('hover 用 surface-chrome；选中指示层走共享 list-selection（底+短条；§6.2.2a）', () => {
     const source = readFileSync(resolve(import.meta.dirname, 'AppSectionTabs.vue'), 'utf8')
+    const listSelection = readFileSync(resolve(import.meta.dirname, 'list-selection.css'), 'utf8')
     expect(source).toMatch(
       /\.app-section-tabs__tab:hover\s*\{[\s\S]*?background:\s*var\(--surface-chrome\)/
     )
-    expect(source).toMatch(
+    // 共享样式走 extension-ui 全局 @import（禁 Vue style src 纯 css）
+    const extensionUi = readFileSync(
+      resolve(import.meta.dirname, '../styles/extension-ui.css'),
+      'utf8'
+    )
+    expect(extensionUi).toMatch(/@import\s+url\(['"]\.\.\/ui\/list-selection\.css['"]\)/)
+    expect(source).not.toMatch(/<style\s+src=["'].*list-selection\.css/)
+    expect(source).toContain('list-selection-indicator')
+    expect(source).toContain('list-selection-item')
+    expect(source).toContain('resolveListSelectionAccentPillVars')
+    expect(source).toContain('resolveCardTrackIndicatorStyle')
+    // 几何只在共享层；组件内禁止再写指示层底色/短条
+    expect(source).not.toMatch(/\.app-section-tabs__indicator::before\s*\{/)
+    expect(source).not.toMatch(
       /\.app-section-tabs__indicator\s*\{[\s\S]*?background:\s*var\(--surface-accent-soft\)/
     )
-    expect(source).toMatch(/\.app-section-tabs__indicator::before\s*\{/)
-    expect(source).toMatch(
-      /\.app-section-tabs__indicator::before\s*\{[\s\S]*?width:\s*var\(--space-2xs\)/
+    expect(listSelection).toMatch(
+      /\.list-selection-indicator\s*\{[\s\S]*?background:\s*var\(--list-selection-fill\)/
     )
-    expect(source).toMatch(
-      /\.app-section-tabs__indicator::before\s*\{[\s\S]*?background:\s*var\(--accent\)/
+    expect(listSelection).toMatch(
+      /\.list-selection-indicator::before\s*\{[\s\S]*?width:\s*var\(--list-selection-accent-width\)/
     )
+    expect(listSelection).toMatch(
+      /\.list-selection-indicator::before\s*\{[\s\S]*?left:\s*var\(--list-selection-accent-inset-inline\)/
+    )
+    expect(listSelection).toMatch(
+      /\.list-selection-indicator::before\s*\{[\s\S]*?border-radius:\s*var\(--radius-full\)/
+    )
+    expect(listSelection).toMatch(
+      /\.list-selection-indicator::before\s*\{[\s\S]*?height:\s*var\(--list-selection-accent-height/
+    )
+    expect(listSelection).toMatch(/\.list-selection-item:focus-visible\s*\{[\s\S]*?outline:\s*none/)
     // 选中底不挂在 tab 上（由指示层 transform 滑动）
     expect(source).toMatch(/\.app-section-tabs__tab--active\s*\{[\s\S]*?background:\s*transparent/)
-    // 禁止再靠 inset 阴影做选中条（圆角弯钩裁切）
     expect(source).not.toMatch(
       /\.app-section-tabs__tab--active\s*\{[\s\S]*?box-shadow:\s*inset\s+var\(--space-2xs\)/
     )
@@ -82,29 +108,61 @@ describe('AppSectionTabs 样式契约（F3）', () => {
       /\.app-outlined-group\s*\{[\s\S]*?border-radius:\s*var\(--radius-lg\)/
     )
     expect(sharedCss).toMatch(/\.app-outlined-group__label\s*\{[\s\S]*?position:\s*absolute/)
+    expect(sharedCss).toMatch(/\.app-outlined-group__label\s*\{[\s\S]*?background:\s*transparent/)
     expect(sharedCss).toMatch(
-      /\.app-outlined-group__label\s*\{[\s\S]*?background:\s*var\(--surface\)/
+      /\.app-outlined-group__label::before\s*\{[\s\S]*?background:\s*var\(--app-outlined-group-label-gap-fill\)/
     )
+    expect(sharedCss).toMatch(/--app-outlined-group-label-gap-fill:\s*var\(--surface\)/)
     expect(sharedCss).toMatch(
       /\.app-outlined-group__label\s*\{[\s\S]*?transform:\s*translateY\(-50%\)/
     )
   })
 
-  it('Settings plain：选中态无整行填充胶囊（弱浅底 + 左缘竖条；tab 自身无填充）', () => {
+  it('Settings / Vault 共用 list-selection 弱浅底；tab 自身无填充', () => {
     const source = readFileSync(resolve(import.meta.dirname, 'AppSectionTabs.vue'), 'utf8')
-    // plain 指示层禁用 accent-soft 整行胶囊，改弱浅底
-    expect(source).toMatch(
-      /\.app-section-tabs--plain\s+\.app-section-tabs__indicator\s*\{[\s\S]*?background:\s*(?!var\(--surface-accent-soft\))/
+    const listSelection = readFileSync(resolve(import.meta.dirname, 'list-selection.css'), 'utf8')
+    // 禁止组件内再挂 accent-soft / 表面私有指示层底色
+    expect(source).not.toMatch(/surface-accent-soft/)
+    expect(listSelection).toMatch(
+      /--list-selection-fill:\s*color-mix\(in srgb,\s*var\(--on-surface\)\s+8%/
     )
-    expect(source).not.toMatch(
-      /\.app-section-tabs--plain\s+\.app-section-tabs__indicator\s*\{[^}]*background:\s*var\(--surface-accent-soft\)/
-    )
-    // tab 选中自身仍透明，禁止挂整行填充胶囊
     expect(source).toMatch(/\.app-section-tabs__tab--active\s*\{[\s\S]*?background:\s*transparent/)
     expect(source).not.toMatch(
       /\.app-section-tabs__tab--active\s*\{[\s\S]*?background:\s*var\(--surface-accent-soft\)/
     )
-    expect(source).toMatch(/\.app-section-tabs__indicator::before\s*\{/)
+  })
+
+  it('Settings plain 描边组：贴边只走底色层；内容盒 padding 恒定；末项底角 = 组 --radius-lg', () => {
+    const source = readFileSync(resolve(import.meta.dirname, 'AppSectionTabs.vue'), 'utf8')
+    const sharedCss = readFileSync(resolve(import.meta.dirname, 'app-outlined-group.css'), 'utf8')
+    expect(sharedCss).toMatch(
+      /\.app-outlined-group\s*\{[\s\S]*?border-radius:\s*var\(--radius-lg\)/
+    )
+    expect(source).toMatch(
+      /\.app-section-tabs--plain\s+\.app-section-tabs__group\s*\{[\s\S]*?gap:\s*0/
+    )
+    // 组顶 padding 留给嵌边 label；不并入 tab 盒
+    expect(source).toMatch(
+      /\.app-section-tabs--plain\s+\.app-section-tabs__group\s*\{[\s\S]*?padding:\s*var\(--space-sm\)\s+0\s+0/
+    )
+    // 底色不上延进标题区（禁 first 负 top）；末项/单项仅底角
+    expect(source).not.toMatch(
+      /\.app-section-tabs__tab:first-of-type::after\s*\{[\s\S]*?top:\s*calc\(-1\s*\*\s*var\(--space-sm\)\)/
+    )
+    expect(source).toMatch(
+      /\.app-section-tabs__tab:last-of-type::after\s*\{[\s\S]*?border-end-end-radius:\s*var\(--radius-lg\)/
+    )
+    expect(source).toMatch(
+      /\.app-section-tabs__tab:only-of-type::after\s*\{[\s\S]*?border-radius:\s*0\s+0\s+var\(--radius-lg\)/
+    )
+    expect(source).toContain('resolveOutlinedIndicatorStyle')
+    expect(sharedCss).toMatch(/\.app-outlined-group__label\s*\{[\s\S]*?z-index:\s*2/)
+    expect(source).not.toMatch(/\.app-section-tabs__tab:first-of-type\s*\{[\s\S]*?padding-top:/)
+    expect(source).not.toMatch(/\.app-section-tabs__tab:last-of-type\s*\{[\s\S]*?padding-bottom:/)
+    // 全员同一内容盒 padding（上下相等；共享 list-selection token）
+    expect(source).toMatch(
+      /\.app-section-tabs__tab\s*\{[\s\S]*?padding:\s*var\(--list-selection-row-pad-block\)\s+var\(--list-selection-row-pad-inline\)/
+    )
   })
 })
 

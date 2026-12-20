@@ -1736,9 +1736,6 @@
     "message": "Closes this account and deletes cloud and local memories for this identity.",
     "description": "UI string"
   },
-  "settings_privacy_delete_account_action": {
-    "message": "Delete"
-  },
   "settings_privacy_delete_account_confirm": {
     "message": "This permanently deletes your account (cloud memories, login identity, and this account’s local memories). It cannot be undone. To sign out only, use Account. Continue?"
   },

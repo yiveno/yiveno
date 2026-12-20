@@ -95,6 +95,7 @@ import type { BehaviorHistoryImportState } from '@/core/behavior/behavior-histor
 import type { ChromeBookmarkImportState } from '@/core/memory/chrome-bookmark-import-state'
 import type { ImportErrorCode } from '@/core/messaging/import-messages'
 import { watchAuthSessionStorage } from '@/infrastructure/auth/watch-auth-session-storage'
+import { watchPreferredNameStorage } from '@/infrastructure/data-service/watch-preferred-name-storage'
 import { clearUnderstandingLayoutHint } from '@/pages/settings/personalization-understanding-layout-hint'
 import { watchWebsiteAuthUiStorage } from '@/infrastructure/auth/watch-website-auth-ui-storage'
 import { readWebsiteAuthUiState } from '@/infrastructure/auth/website-auth-ui-storage'
@@ -3335,8 +3336,9 @@ export function useSettingsPage() {
     signOutError.value = t('settings_sign_out_export_cancelled')
   }
 
-  /** 取消登录态 / 官网 UI 桥 storage 订阅。 */
+  /** 取消登录态 / 官网 UI 桥 / 称呼信封 storage 订阅。 */
   let stopWatchAuthSession: (() => void) | null = null
+  let stopWatchPreferredName: (() => void) | null = null
   let stopWatchWebsiteAuthUi: (() => void) | null = null
   let stopWatchSyncRuntime: (() => void) | null = null
 
@@ -3533,6 +3535,13 @@ export function useSettingsPage() {
       void hydrateAuthTopologyFromLocalSnapshot()
       void loadSyncContext({ forceAuthContext: true })
     })
+    // 称呼信封变更：他页写入时同步展示；编辑中 / 保存中不抢草稿
+    stopWatchPreferredName = watchPreferredNameStorage(name => {
+      if (preferredNameEditing.value || savingPreferredName.value) {
+        return
+      }
+      preferredName.value = name
+    })
     stopWatchWebsiteAuthUi = watchWebsiteAuthUiStorage(() => {
       // 仅刷新官网/扩展登录态不一致横幅；被动接通已退役，不再扇出 GET_AUTH_STATE
       void refreshWebsiteAuthMismatch()
@@ -3563,6 +3572,8 @@ export function useSettingsPage() {
   onUnmounted(() => {
     stopWatchAuthSession?.()
     stopWatchAuthSession = null
+    stopWatchPreferredName?.()
+    stopWatchPreferredName = null
     stopWatchWebsiteAuthUi?.()
     stopWatchWebsiteAuthUi = null
     stopWatchSyncRuntime?.()

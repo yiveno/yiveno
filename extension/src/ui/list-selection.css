@@ -1,0 +1,88 @@
+/**
+ * 列表选中标识（Normative · 设计标准 §6.2.2a）
+ * 几何只在此定义；AppSectionTabs / 可复用列表表面消费本文件，禁止复制改数值。
+ */
+
+:root {
+  /* 左缘短条：宽 / 左呼吸距 / 相对内容盒高度比 */
+  --list-selection-accent-width: var(--space-2xs);
+  --list-selection-accent-inset-inline: var(--space-2xs);
+  --list-selection-accent-height-ratio: 0.6;
+
+  /* 选中底色（指示层或项自身） */
+  --list-selection-fill: color-mix(in srgb, var(--on-surface) 8%, transparent);
+
+  /* 菜单 roving 当前项（无持久选中时 = 焦点视觉） */
+  --list-selection-roving-fill: var(--surface-chrome);
+
+  /* 行盒：触达高 + 垂直/水平 padding（内容盒恒定） */
+  --list-selection-row-min-height: 36px;
+  --list-selection-row-pad-block: var(--space-2xs);
+  --list-selection-row-pad-inline: var(--space-sm);
+
+  /* 指示层默认圆角（贴边场景由 JS 覆写 borderRadius） */
+  --list-selection-indicator-radius: var(--radius-xs);
+}
+
+/**
+ * 滑动选中指示层：底色 + 左缘短条（::before）。
+ * 短条 top/height 由 resolveListSelectionAccentPillVars 写入 CSS 变量。
+ */
+.list-selection-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: var(--list-selection-indicator-radius);
+  background: var(--list-selection-fill);
+  pointer-events: none;
+}
+
+.list-selection-indicator::before {
+  position: absolute;
+  top: var(--list-selection-accent-top, 20%);
+  bottom: auto;
+  left: var(--list-selection-accent-inset-inline);
+  width: var(--list-selection-accent-width);
+  height: var(--list-selection-accent-height, 60%);
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  pointer-events: none;
+  transition: opacity var(--motion-duration-fast) var(--motion-easing-standard);
+  content: '';
+}
+
+.list-selection-indicator--ready {
+  transition:
+    transform var(--motion-duration-medium) var(--motion-easing-standard),
+    width var(--motion-duration-medium) var(--motion-easing-standard),
+    height var(--motion-duration-medium) var(--motion-easing-standard),
+    border-radius var(--motion-duration-medium) var(--motion-easing-standard);
+}
+
+/** 有专属选中样式的列表项：焦点=选中，不另画 focus 框 */
+.list-selection-item:focus,
+.list-selection-item:focus-visible {
+  outline: none;
+}
+
+/** 菜单等 roving：焦点项用共享浅底，不另画描边 */
+.list-selection-item--roving:focus,
+.list-selection-item--roving:focus-visible {
+  outline: none;
+  background: var(--list-selection-roving-fill);
+}
+
+/** 项自身承载选中底（无独立指示层时） */
+.list-selection-item--selected {
+  background: var(--list-selection-fill);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .list-selection-indicator--ready,
+  .list-selection-indicator::before {
+    transition: none;
+  }
+}

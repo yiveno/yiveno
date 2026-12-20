@@ -112,7 +112,7 @@ describe('AppMenuButton 键盘与回焦', () => {
     expect(document.activeElement).toBe(items[2])
   })
 
-  it('菜单内 ArrowDown/ArrowUp 循环；Home/End 到首尾', async () => {
+  it('菜单内 ArrowDown/ArrowUp 首尾停住；Home/End 到首尾', async () => {
     const m = mountMenu()
     mounts.push(m)
     await nextTick()
@@ -130,12 +130,12 @@ describe('AppMenuButton 键盘与回焦', () => {
     expect(document.activeElement).toBe(items[2])
 
     items[2]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
-    expect(document.activeElement).toBe(items[0])
-
-    items[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
     expect(document.activeElement).toBe(items[2])
 
-    items[2]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+    items[2]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
+    expect(document.activeElement).toBe(items[1])
+
+    items[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
     expect(document.activeElement).toBe(items[0])
 
     items[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))

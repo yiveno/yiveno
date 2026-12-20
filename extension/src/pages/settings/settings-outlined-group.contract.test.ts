@@ -41,16 +41,31 @@ const RIGHT_SECTION_LABEL_KEYS = [
 ] as const
 
 describe('Settings 描边分组契约（三修）', () => {
-  it('组间距 token：--app-outlined-group-gap > 组内 --space-2xs；左右同吃', () => {
+  it('组间距 token：--app-outlined-group-gap；组内贴边只走底色层；左右同吃', () => {
     const shared = readUi('app-outlined-group.css')
     const tabs = readUi('AppSectionTabs.vue')
     const panelCss = readSettings('settings-panel.css')
 
     expect(shared).toMatch(/--app-outlined-group-gap:\s*var\(--space-lg\)/)
     expect(tabs).toMatch(/gap:\s*var\(--app-outlined-group-gap\)/)
+    // 组内零项间缝；顶 padding 仅 label 清空气（不进 tab）；底色层圆角 = 组 --radius-lg
     expect(tabs).toMatch(
-      /\.app-section-tabs--plain\s+\.app-section-tabs__group\s*\{[\s\S]*?gap:\s*var\(--space-2xs\)/
+      /\.app-section-tabs--plain\s+\.app-section-tabs__group\s*\{[\s\S]*?gap:\s*0/
     )
+    expect(tabs).toMatch(
+      /\.app-section-tabs--plain\s+\.app-section-tabs__group\s*\{[\s\S]*?padding:\s*var\(--space-sm\)\s+0\s+0/
+    )
+    // 底色不进标题区：禁 first::after 负 top 上延
+    expect(tabs).not.toMatch(
+      /\.app-section-tabs__tab:first-of-type::after\s*\{[\s\S]*?top:\s*calc\(-1\s*\*\s*var\(--space-sm\)\)/
+    )
+    expect(tabs).toMatch(
+      /\.app-section-tabs__tab:last-of-type::after\s*\{[\s\S]*?border-end-start-radius:\s*var\(--radius-lg\)/
+    )
+    expect(tabs).toMatch(
+      /\.app-section-tabs__tab:only-of-type::after\s*\{[\s\S]*?border-radius:\s*0\s+0\s+var\(--radius-lg\)/
+    )
+    expect(tabs).toContain('resolveOutlinedIndicatorStyle')
     expect(panelCss).toMatch(
       /\.settings-card-stack\s*\{[\s\S]*?gap:\s*var\(--app-outlined-group-gap/
     )
@@ -67,7 +82,7 @@ describe('Settings 描边分组契约（三修）', () => {
     expect(settingsPage).toContain('--app-outlined-group-label-overhang')
   })
 
-  it('右侧分区 label 同源组件：AppOutlinedGroupLabel 枚举无漏项；深色同构 --surface', () => {
+  it('右侧分区 label 同源组件：AppOutlinedGroupLabel 枚举无漏项；透明底 + 1px 边框缺口 token', () => {
     const shared = readUi('app-outlined-group.css')
     const panels = readSettings('SettingsSectionPanels.vue')
     const personalization = readSettings('SettingsPersonalizationPanel.vue')
@@ -77,8 +92,14 @@ describe('Settings 描边分组契约（三修）', () => {
     expect(personalization).toContain(
       "import AppOutlinedGroupLabel from '@/ui/AppOutlinedGroupLabel.vue'"
     )
-    // label 背景取页面底色 token（深浅同构，禁写死色）
-    expect(shared).toMatch(/\.app-outlined-group__label\s*\{[\s\S]*?background:\s*var\(--surface\)/)
+    // label 本体透明（组内底色可透出）；仅 1px 缺口用页面底 token（深浅同构，禁写死色）
+    expect(shared).toMatch(/\.app-outlined-group__label\s*\{[\s\S]*?background:\s*transparent/)
+    expect(shared).toMatch(/\.app-outlined-group__label\s*\{[\s\S]*?z-index:\s*2/)
+    expect(shared).toMatch(/--app-outlined-group-label-gap-fill:\s*var\(--surface\)/)
+    expect(shared).toMatch(
+      /\.app-outlined-group__label::before\s*\{[\s\S]*?background:\s*var\(--app-outlined-group-label-gap-fill\)/
+    )
+    expect(shared).toMatch(/\.app-outlined-group__label::before\s*\{[\s\S]*?height:\s*1px/)
     expect(shared).not.toMatch(/background:\s*#/)
 
     for (const key of RIGHT_SECTION_LABEL_KEYS) {
@@ -120,7 +141,7 @@ describe('Settings 描边分组契约（三修）', () => {
     )
     expect(shared).toMatch(/\.app-outlined-group__label\s*\{[\s\S]*?letter-spacing:\s*0\.04em/)
     expect(shared).toMatch(/\.app-outlined-group__label\s*\{[\s\S]*?padding:\s*0\s+2px/)
-    expect(shared).toMatch(/\.app-outlined-group__label\s*\{[\s\S]*?background:\s*var\(--surface\)/)
+    expect(shared).toMatch(/\.app-outlined-group__label\s*\{[\s\S]*?background:\s*transparent/)
     expect(shared).not.toMatch(
       /\.app-outlined-group__label\s*\{[\s\S]*?font-size:\s*var\(--text-caption\)/
     )

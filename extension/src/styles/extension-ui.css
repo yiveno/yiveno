@@ -17,6 +17,14 @@
 @import url('@yiveno/design-tokens/css/accent.css');
 
 /*
+ * 列表选中标识（§6.2.2a）：Settings / Vault tab / 菜单等共享。
+ * 经 bootstrap-extension-ui → 本入口全局挂载；禁止 Vue `<style src>` 引入纯 css
+ *（plugin-vue transformStyle 对无 scoped 的 src css 会挂）。
+ * 先例：本文件 @import tokens；组件侧另见 AppVaultItemCard 脚本 import css。
+ */
+@import url('../ui/list-selection.css');
+
+/*
  * 全局细滚动条：默认拇指透明；容器 :hover 或 .is-scrolling（滚动中 JS 类）时显示。
  * 停止滚动约 800ms 后由 bind-scrolling-scrollbar 移除 .is-scrolling。
  * 标准属性 + WebKit 伪元素；色值只用既有 token（--border）。

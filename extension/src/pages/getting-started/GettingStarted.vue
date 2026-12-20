@@ -281,12 +281,12 @@ onUnmounted(() => {
 }
 
 .getting-started__tabs :deep(.app-section-tabs__tab) {
-  padding: var(--space-2xs) var(--space-sm);
+  /* padding 吃共享 list-selection token；此处只缩字阶 */
   font-size: var(--text-meta);
   font-weight: var(--font-weight-medium);
 }
 
-/* 选中态回归 AppSectionTabs 默认 --surface-accent-soft，不另覆写中性灰 */
+/* 选中态走共享 list-selection 指示层；此处不另覆写底色 */
 .getting-started__tabs :deep(.app-section-tabs__tab--active) {
   font-weight: var(--font-weight-semibold);
 }

@@ -404,8 +404,10 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     expect(head!.className).toBe(headClassBefore)
     expect(root.querySelector('.settings-section-head__action-slot')).toBe(slot)
     expect(title!.nextElementSibling).toBe(slot)
-    expect(root.textContent).toContain('settings_account_sign_out')
-    expect(slot!.querySelector('.settings-section-head__action')).toBeTruthy()
+    const signOutBtn = slot!.querySelector('.settings-section-head__action')
+    expect(signOutBtn).toBeTruthy()
+    expect(signOutBtn!.getAttribute('title')).toBe('settings_account_sign_out')
+    expect(signOutBtn!.getAttribute('aria-label')).toBe('settings_account_sign_out')
   })
 
   it('account unknown→已登录：版式槽填充，仍无登录入口', async () => {

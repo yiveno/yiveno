@@ -114,11 +114,40 @@ const excerptLooksMarkdown = computed(() => {
 /** formatted = 排版；original = 原文 pre-wrap。仅 Markdown 时出现切换。 */
 const excerptViewMode = ref<'formatted' | 'original'>('formatted')
 
+const EXCERPT_VIEW_MODES = ['formatted', 'original'] as const
+
 watch(excerptLooksMarkdown, looks => {
   if (!looks) {
     excerptViewMode.value = 'formatted'
   }
 })
+
+/** 摘录视图双钮：方向键切换选中并移焦；首尾停住。 */
+function onExcerptModeKeydown(
+  event: KeyboardEvent,
+  mode: (typeof EXCERPT_VIEW_MODES)[number]
+): void {
+  const index = EXCERPT_VIEW_MODES.indexOf(mode)
+  if (index < 0) {
+    return
+  }
+  let next = index
+  if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+    next = Math.min(index + 1, EXCERPT_VIEW_MODES.length - 1)
+  } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+    next = Math.max(index - 1, 0)
+  } else {
+    return
+  }
+  if (next === index) {
+    return
+  }
+  event.preventDefault()
+  excerptViewMode.value = EXCERPT_VIEW_MODES[next]!
+  const group = (event.currentTarget as HTMLElement | null)?.closest('.detail-excerpt-mode')
+  const buttons = group?.querySelectorAll<HTMLButtonElement>('.detail-excerpt-mode__btn')
+  buttons?.[next]?.focus()
+}
 
 async function copySelectedTextOriginal(): Promise<void> {
   const text = excerpt.value?.payload.selectedText
@@ -765,17 +794,23 @@ onMounted(() => {
           >
             <button
               type="button"
-              class="detail-excerpt-mode__btn"
+              class="detail-excerpt-mode__btn list-selection-item"
+              :class="{ 'list-selection-item--selected': excerptViewMode === 'formatted' }"
               :aria-pressed="excerptViewMode === 'formatted'"
+              :tabindex="excerptViewMode === 'formatted' ? 0 : -1"
               @click="excerptViewMode = 'formatted'"
+              @keydown="onExcerptModeKeydown($event, 'formatted')"
             >
               {{ t('detail_excerpt_view_formatted') }}
             </button>
             <button
               type="button"
-              class="detail-excerpt-mode__btn"
+              class="detail-excerpt-mode__btn list-selection-item"
+              :class="{ 'list-selection-item--selected': excerptViewMode === 'original' }"
               :aria-pressed="excerptViewMode === 'original'"
+              :tabindex="excerptViewMode === 'original' ? 0 : -1"
               @click="excerptViewMode = 'original'"
+              @keydown="onExcerptModeKeydown($event, 'original')"
             >
               {{ t('detail_excerpt_view_original') }}
             </button>
@@ -1130,20 +1165,14 @@ onMounted(() => {
   cursor: pointer;
 }
 
-.detail-excerpt-mode__btn[aria-pressed='true'] {
+.detail-excerpt-mode__btn[aria-pressed='true'],
+.detail-excerpt-mode__btn.list-selection-item--selected {
   color: var(--on-surface);
-  background: var(--surface-accent-soft);
+  background: var(--list-selection-fill);
   box-shadow: none;
 }
 
-.detail-excerpt-mode__btn:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-.detail-excerpt-mode__btn[aria-pressed='true']:focus-visible {
-  outline-color: var(--accent);
-}
+/* 焦点 outline：list-selection-item */
 
 .detail-excerpt-body {
   min-width: 0;
