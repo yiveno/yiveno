@@ -435,3 +435,93 @@ describe('POST /api/ai/enrichment/complete', () => {
     }
   })
 })
+
+describe('POST /api/ai/enrichment/title', () => {
+  afterEach(() => {
+    mock.restore()
+  })
+
+  test('缺少 text → 400 missing_text', async () => {
+    const { handleTitleComplete } = await import('../handlers/ai-enrichment')
+    const response = await handleTitleComplete(
+      new Request('http://localhost/api/ai/enrichment/title', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({})
+      }),
+      createBaseEnv(),
+      TEST_USER_ID
+    )
+    expect(response.status).toBe(400)
+    const payload = (await response.json()) as { error?: string }
+    expect(payload.error).toBe('invalid_body')
+  })
+
+  test('成功返回 title；schema 拒绝空 title', async () => {
+    const { parseTitleCompleteText } = await import('../services/ai/memory-enrichment-proposal')
+    expect(parseTitleCompleteText('{"title":"Imaging: echo to maps"}')?.title).toBe(
+      'Imaging: echo to maps'
+    )
+    expect(parseTitleCompleteText('{"title":""}')).toBeNull()
+    expect(parseTitleCompleteText('not json')).toBeNull()
+
+    const fetchMock = mock(
+      async () =>
+        new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: { content: JSON.stringify({ title: 'Concrete proposition title' }) },
+                finish_reason: 'stop'
+              }
+            ],
+            usage: { total_tokens: 12 }
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        )
+    )
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = fetchMock as unknown as typeof fetch
+
+    try {
+      const { handleTitleComplete } = await import('../handlers/ai-enrichment')
+      const response = await handleTitleComplete(
+        new Request('http://localhost/api/ai/enrichment/title', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ text: 'Ultrasound imaging maps tissue from echo.' })
+        }),
+        createBaseEnv(),
+        TEST_USER_ID
+      )
+      expect(response.status).toBe(200)
+      const json = (await response.json()) as { title?: string; provider?: string }
+      expect(json.provider).toBe('enrichment_title')
+      expect(json.title).toBe('Concrete proposition title')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  test('配额超限 → 429 供扩展静默降级', async () => {
+    const { handleTitleComplete } = await import('../handlers/ai-enrichment')
+    const day = new Date().toISOString().slice(0, 10)
+    const response = await handleTitleComplete(
+      new Request('http://localhost/api/ai/enrichment/title', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text: 'enough body for quota path' })
+      }),
+      createBaseEnv({
+        AI_ENRICHMENT_DAILY_LIMIT: '1',
+        AI_USAGE_KV: createKvMock({
+          [`enrich_ai:user:${TEST_USER_ID}:${day}`]: '1'
+        }) as unknown as Env['AI_USAGE_KV']
+      }),
+      TEST_USER_ID
+    )
+    expect(response.status).toBe(429)
+    const payload = (await response.json()) as { error?: string }
+    expect(payload.error).toBe('quota_exceeded')
+  })
+})

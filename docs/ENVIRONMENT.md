@@ -217,7 +217,7 @@ bun run env:docs:sync
     - Gateway 非 2xx / 网络失败诚实报错，**不**回退直连
     - `DEEPSEEK_API_KEY` 仅留作 extension eval / `AI_PROVIDER=gateway-compat` deepseek/ 前缀；生产存量 secret 验收后另删
     - Handler 经 `resolveAiChatCompleter(env)` 走路由层；`resolveAiChatProvider(env)` 仍解析现行单 provider。业务不直连 DeepSeek 客户端
-    - Capture enrichment：`POST /api/ai/enrichment/complete`；可选 `AI_ENRICHMENT_PROXY_ENABLED=false` 关闭；`AI_ENRICHMENT_DAILY_LIMIT`（默认 80，按 IP）
+    - Capture enrichment：`POST /api/ai/enrichment/complete`；轻量命题标题 `POST /api/ai/enrichment/title`（同 enrichment 用户+IP 日配额池）；可选 `AI_ENRICHMENT_PROXY_ENABLED=false` 关闭；`AI_ENRICHMENT_DAILY_LIMIT`（默认 80）
     - Getting Started 示意 clue：`POST /api/ai/gs-clue-samples/complete`；可选 `AI_GS_CLUE_SAMPLES_PROXY_ENABLED=false` 关闭；`AI_GS_CLUE_SAMPLES_DAILY_LIMIT`（默认 40，按 IP）
 - `website`
   - 本地读取 `website/.env.development`（由 `env:sync:dev` 生成；production 同步写 `website/.env.production`，互不覆盖）

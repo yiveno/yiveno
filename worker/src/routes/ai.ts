@@ -3,6 +3,7 @@
  *
  * - `/clue/complete`：开发/未登录降级路径（IP 日配额；正式 Pro 走 hosted）
  * - `/enrichment/complete`：Capture enrichment（双栈 Bearer；用户+IP 日配额）
+ * - `/enrichment/title`：手动摘录轻量命题标题（同 enrichment 配额池）
  * - `/gs-clue-samples/complete`：Getting Started 示意 clue（双栈 Bearer 含匿名；用户+IP 日配额）
  * - `/hosted/*`：托管口语 LLM（三栈：device / supabase / 试用令牌 + 月/终身配额）
  * - `/embed`：embeddings（三栈；试用终身 1000；上线前恢复 30）
@@ -16,7 +17,7 @@ import { Hono } from 'hono'
 import type { Env } from '../types/env'
 import { handleClueComplete } from '../handlers/ai-clue'
 import { handleEmbed } from '../handlers/ai-embed'
-import { handleEnrichmentComplete } from '../handlers/ai-enrichment'
+import { handleEnrichmentComplete, handleTitleComplete } from '../handlers/ai-enrichment'
 import { handleGsClueSamplesComplete } from '../handlers/ai-gs-clue-samples'
 import { handleDreamingComplete } from '../handlers/ai-dreaming'
 import { handleExtractComplete } from '../handlers/ai-extract'
@@ -64,6 +65,16 @@ aiRouter.post('/clue/complete', async c => {
 aiRouter.post('/enrichment/complete', deviceAuth(), async c => {
   const userId = c.get('supabaseUserId')
   return handleEnrichmentComplete(c.req.raw, c.env, userId)
+})
+
+/**
+ * POST /api/ai/enrichment/title
+ *
+ * 手动摘录弹窗轻量命题标题（只返回 title；同 enrichment 用户+IP 日配额）。
+ */
+aiRouter.post('/enrichment/title', deviceAuth(), async c => {
+  const userId = c.get('supabaseUserId')
+  return handleTitleComplete(c.req.raw, c.env, userId)
 })
 
 /**

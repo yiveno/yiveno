@@ -42,6 +42,31 @@ describe('normalizeManualTextExcerpt', () => {
     expect(empty?.title).toBe('body first line')
   })
 
+  it('显式 titleSource=llm / user / derived 三分支', () => {
+    const llm = normalizeManualTextExcerpt({
+      text: 'body first line\nmore',
+      title: 'Imaging: echo to maps',
+      titleSource: 'llm'
+    })
+    expect(llm?.title).toBe('Imaging: echo to maps')
+    expect(llm?.titleSource).toBe('llm')
+
+    const user = normalizeManualTextExcerpt({
+      text: 'body first line',
+      title: 'My edit',
+      titleSource: 'user'
+    })
+    expect(user?.titleSource).toBe('user')
+
+    const derivedExplicit = normalizeManualTextExcerpt({
+      text: 'body first line',
+      title: 'ignored when derived',
+      titleSource: 'derived'
+    })
+    expect(derivedExplicit?.title).toBe('body first line')
+    expect(derivedExplicit?.titleSource).toBe('derived')
+  })
+
   it('deriveManualExcerptTitle 未超长不加省略号', () => {
     expect(deriveManualExcerptTitle('short title')).toBe('short title')
   })

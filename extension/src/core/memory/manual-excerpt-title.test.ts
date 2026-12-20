@@ -47,6 +47,13 @@ describe('manual-excerpt-title', () => {
     expect(isManualExcerptTitlePending(bookmark)).toBe(false)
   })
 
+  it('isFormalExcerptTitleSource：仅 llm/user 为正式标题', () => {
+    expect(isFormalExcerptTitleSource('llm')).toBe(true)
+    expect(isFormalExcerptTitleSource('user')).toBe(true)
+    expect(isFormalExcerptTitleSource('derived')).toBe(false)
+    expect(isFormalExcerptTitleSource(undefined)).toBe(false)
+  })
+
   it('titleSource=user / llm 不再待生成；derived 与缺省待生成', () => {
     const userLocked = createTextExcerptMemoryItem({
       ...owner,

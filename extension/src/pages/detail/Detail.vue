@@ -1,15 +1,21 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppEmptyState from '@/ui/AppEmptyState.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppConfirmModal from '@/ui/AppConfirmModal.vue'
+import AppInput from '@/ui/AppInput.vue'
 
+import { MANUAL_TEXT_EXCERPT_TITLE_MAX_LENGTH } from '@/core/capture/manual-text-excerpt'
 import {
   BOOKMARK_NOTE_CLIENT_MAX,
   EXCERPT_NOTE_CLIENT_MAX
 } from '@/core/memory/bookmark-note-annotation'
+import {
+  isFormalExcerptTitleSource,
+  isManualExcerptTitlePending
+} from '@/core/memory/manual-excerpt-title'
 import type {
   BookmarkMemoryItem,
   MemoryItem,
@@ -22,7 +28,8 @@ import {
   deleteMemoryItem,
   getMemoryItem,
   listAutoExtractIndex,
-  recordMemoryOpen
+  recordMemoryOpen,
+  updateMemoryTitle
 } from '@/infrastructure/messaging/background-client'
 import { isOpenableExternalSourceUrl } from '@/infrastructure/browser/active-tab-reader'
 import { openExtensionVaultPage } from '@/infrastructure/browser/extension-pages'
@@ -304,6 +311,108 @@ const showManualSourceMeta = computed(() => {
   const source = excerptSource.value
   return Boolean(source && source.kind === 'manual' && !source.sourceLabel)
 })
+
+/** 手动摘录：正式标题仅 llm/user；derived/缺省显示生成中占位。划词保持 pageTitle。 */
+const isManualExcerpt = computed(() => excerptSource.value?.kind === 'manual')
+
+/** 手动摘录标题仍待生成（derived / 缺省 titleSource）。 */
+const isManualTitlePending = computed(() => {
+  const current = excerpt.value
+  return Boolean(current && isManualExcerptTitlePending(current))
+})
+
+/**
+ * 标题行可见文案：
+ * - 手动 + 正式来源 → clues.title
+ * - 手动 + 待生成 → 空（模板用占位文案，禁露派生截断）
+ * - 划词 → pageTitle
+ */
+const excerptHeaderTitle = computed(() => {
+  const current = excerpt.value
+  if (!current) {
+    return ''
+  }
+  if (isManualExcerpt.value) {
+    if (isFormalExcerptTitleSource(current.clues.titleSource)) {
+      return current.clues.title?.trim() ?? ''
+    }
+    return ''
+  }
+  return current.payload.pageTitle.trim()
+})
+
+const titleEditing = ref(false)
+const titleDraft = ref('')
+const titleSaving = ref(false)
+const titleEditInputId = 'detail-excerpt-title-edit'
+
+function beginEditExcerptTitle(): void {
+  if (!isManualExcerpt.value || titleSaving.value) {
+    return
+  }
+  // 待生成时编辑框从空开始，不预填派生截断
+  titleDraft.value = isManualTitlePending.value ? '' : excerptHeaderTitle.value
+  titleEditing.value = true
+  void nextTick(() => {
+    const host = document.getElementById(titleEditInputId)
+    if (host instanceof HTMLInputElement) {
+      host.focus()
+      host.select()
+    }
+  })
+}
+
+function cancelEditExcerptTitle(): void {
+  if (titleSaving.value) {
+    return
+  }
+  titleEditing.value = false
+  titleDraft.value = ''
+}
+
+async function saveEditExcerptTitle(): Promise<void> {
+  const current = excerpt.value
+  if (!current || titleSaving.value) {
+    return
+  }
+  const next = titleDraft.value.trim()
+  // 空标题不保存，回退原值
+  if (!next) {
+    cancelEditExcerptTitle()
+    return
+  }
+  if (next === (current.clues.title?.trim() ?? '')) {
+    cancelEditExcerptTitle()
+    return
+  }
+  titleSaving.value = true
+  try {
+    const response = await updateMemoryTitle({ id: current.id, title: next })
+    if (!response.ok || !('item' in response) || !response.item) {
+      showToastError(t('detail_excerpt_title_save_failed'))
+      return
+    }
+    item.value = response.item
+    titleEditing.value = false
+    titleDraft.value = ''
+  } catch {
+    showToastError(t('detail_excerpt_title_save_failed'))
+  } finally {
+    titleSaving.value = false
+  }
+}
+
+function onExcerptTitleKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    void saveEditExcerptTitle()
+    return
+  }
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    cancelEditExcerptTitle()
+  }
+}
 
 /** 页顶副标题：按来源诚实呈现；未就绪不展示固定原页暗示文案 */
 const detailSubtitleKey = computed(() =>
@@ -731,12 +840,62 @@ onMounted(() => {
       </article>
 
       <article v-else-if="viewState === 'ready' && excerpt" class="detail-article">
-        <!-- DEF-23：pageTitle 独立单行；元信息行右对齐删除（与「文本摘录」同行） -->
+        <!-- DEF-23：标题行恒在（手动=clues.title；划词=pageTitle）；空值占位禁跳位 -->
         <div class="detail-meta-stack">
-          <div class="detail-page-row">
-            <span class="detail-page" :title="excerpt.payload.pageTitle.trim() || undefined">
-              {{ excerpt.payload.pageTitle.trim() || '\u00a0' }}
-            </span>
+          <div class="detail-page-row detail-page-row--with-edit">
+            <template v-if="titleEditing && isManualExcerpt">
+              <AppInput
+                :id="titleEditInputId"
+                v-model="titleDraft"
+                class="detail-title-edit-input"
+                type="text"
+                :maxlength="MANUAL_TEXT_EXCERPT_TITLE_MAX_LENGTH"
+                :disabled="titleSaving"
+                @keydown="onExcerptTitleKeydown"
+              />
+              <AppIconButton
+                type="button"
+                :title="t('detail_save_excerpt_title')"
+                :aria-label="t('detail_save_excerpt_title')"
+                :disabled="titleSaving"
+                @click="saveEditExcerptTitle"
+              >
+                <AppIcon name="check" size="18px" />
+              </AppIconButton>
+              <AppIconButton
+                type="button"
+                :title="t('detail_cancel_excerpt_title_edit')"
+                :aria-label="t('detail_cancel_excerpt_title_edit')"
+                :disabled="titleSaving"
+                @click="cancelEditExcerptTitle"
+              >
+                <AppIcon name="close" size="18px" />
+              </AppIconButton>
+            </template>
+            <template v-else>
+              <span
+                class="detail-page"
+                :class="{ 'detail-page--title-pending': isManualTitlePending }"
+                :title="isManualTitlePending ? undefined : excerptHeaderTitle || undefined"
+                :aria-busy="isManualTitlePending ? 'true' : undefined"
+              >
+                <template v-if="isManualTitlePending">{{
+                  t('detail_excerpt_title_generating')
+                }}</template>
+                <template v-else>{{ excerptHeaderTitle || '\u00a0' }}</template>
+              </span>
+              <AppIconButton
+                v-if="isManualExcerpt"
+                type="button"
+                class="detail-title-edit"
+                :title="t('detail_edit_excerpt_title')"
+                :aria-label="t('detail_edit_excerpt_title')"
+                :disabled="titleSaving"
+                @click="beginEditExcerptTitle"
+              >
+                <AppIcon name="edit_note" size="18px" />
+              </AppIconButton>
+            </template>
           </div>
           <div class="detail-meta-bar">
             <div class="detail-meta">
@@ -1021,6 +1180,27 @@ onMounted(() => {
   min-height: calc(var(--text-caption) * var(--leading-snug));
 }
 
+.detail-page-row--with-edit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-height: 40px;
+}
+
+.detail-page-row--with-edit .detail-page {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.detail-title-edit-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.detail-title-edit {
+  flex-shrink: 0;
+}
+
 /* 元信息左 + 删除右（与「文本摘录」同行居右） */
 .detail-meta-bar {
   display: flex;
@@ -1087,12 +1267,19 @@ onMounted(() => {
 .detail-source-manual {
   display: block;
   max-width: 100%;
+  /* 与占位「标题生成中…」同行高：字号/行高恒定，态切换零跳位 */
+  min-height: calc(var(--text-caption) * var(--leading-snug));
   font-size: var(--text-caption);
   line-height: var(--leading-snug);
   white-space: nowrap;
   color: var(--on-surface-muted);
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* 待生成占位：同几何，略淡以区分正式标题 */
+.detail-page--title-pending {
+  color: color-mix(in srgb, var(--on-surface-muted) 72%, transparent);
 }
 
 .detail-value-slot--extract {

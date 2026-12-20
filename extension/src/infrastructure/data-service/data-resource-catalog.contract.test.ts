@@ -34,6 +34,7 @@ const NON_DATA_SERVICE_API_ALLOWLIST = new Set([
   '/api/ai/clue/complete',
   '/api/ai/dreaming/complete',
   '/api/ai/enrichment/complete',
+  '/api/ai/enrichment/title',
   '/api/ai/extract/complete',
   '/api/ai/gs-clue-samples/complete',
   '/api/ai/preference/parse',

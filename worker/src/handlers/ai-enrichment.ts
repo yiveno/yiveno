@@ -11,9 +11,13 @@ import { isAiChatProviderConfigured, resolveAiChatProvider } from '../services/a
 import { resolveAiChatCompleter } from '../services/ai/ai-chat-router'
 import {
   EnrichmentCompleteRequestSchema,
+  TitleCompleteRequestSchema,
   buildEnrichmentSystemPrompt,
   buildEnrichmentUserPrompt,
-  parseEnrichmentProposalText
+  buildTitleOnlySystemPrompt,
+  buildTitleOnlyUserPrompt,
+  parseEnrichmentProposalText,
+  parseTitleCompleteText
 } from '../services/ai/memory-enrichment-proposal'
 import { buildAiGateRejectedLogFields } from '../services/ai/ai-gate-log'
 import { okJson, errorJson } from '../utils/response'
@@ -298,5 +302,192 @@ export async function handleEnrichmentComplete(
       detail: message
     })
     return errorJson({ error: 'enrichment_complete_failed' }, 500, origin)
+  }
+}
+
+/**
+ * POST /api/ai/enrichment/title
+ * 轻量命题标题（复用 enrichment 日配额池；只产出 title）。
+ */
+export async function handleTitleComplete(
+  request: Request,
+  env: Env,
+  userId: string
+): Promise<Response> {
+  const origin = request.headers.get('origin')
+  const startedAt = Date.now()
+  const ip = clientIp(request)
+
+  let providerId = 'unknown'
+  try {
+    providerId = resolveAiChatProvider(env).id
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    logInfo('enrichment_title_rejected', {
+      reason: 'ai_provider_unsupported',
+      userId,
+      ip,
+      detail: message
+    })
+    return errorJson({ error: 'ai_provider_unsupported' }, 503, origin)
+  }
+
+  if (!isAiChatProviderConfigured(env)) {
+    logInfo('enrichment_title_rejected', {
+      reason: 'ai_provider_not_configured',
+      userId,
+      ip,
+      providerId
+    })
+    return errorJson({ error: 'ai_provider_not_configured' }, 503, origin)
+  }
+
+  if (env.AI_ENRICHMENT_PROXY_ENABLED?.trim() === 'false') {
+    logInfo('enrichment_title_rejected', {
+      reason: 'enrichment_proxy_disabled',
+      userId,
+      ip
+    })
+    return errorJson({ error: 'enrichment_proxy_disabled' }, 403, origin)
+  }
+
+  const json = request.method === 'POST' ? await request.json().catch(() => null) : null
+  const bodyParsed = TitleCompleteRequestSchema.safeParse(json ?? {})
+  if (!bodyParsed.success) {
+    logInfo('enrichment_title_rejected', { reason: 'invalid_body', userId, ip })
+    return errorJson({ error: 'invalid_body' }, 400, origin)
+  }
+
+  const body = bodyParsed.data
+  if (!body.text.trim()) {
+    logInfo('enrichment_title_rejected', { reason: 'missing_text', userId, ip })
+    return errorJson({ error: 'missing_text' }, 400, origin)
+  }
+
+  const model = resolveHostedModelForTask(env, 'enrichment')
+  const viaAiGateway = isDeepSeekAiGatewayEnabled(env)
+  const day = utcDayKey()
+  logInfo('enrichment_title_start', {
+    userId,
+    ip,
+    providerId,
+    model,
+    textLength: body.text.length,
+    viaAiGateway
+  })
+
+  const userKey = `enrich_ai:user:${userId}:${day}`
+  const ipKey = `enrich_ai:${ip}:${day}`
+  const userPeek = await peekEnrichmentDailyQuota(env, userKey)
+  if (!userPeek.allowed) {
+    if (userPeek.reason === 'kv_not_configured') {
+      logInfo('enrichment_title_rejected', { reason: 'kv_not_configured', userId, ip })
+      return errorJson({ error: 'kv_not_configured' }, 503, origin)
+    }
+    logInfo('enrichment_title_quota_exceeded', {
+      userId,
+      ip,
+      scope: 'user',
+      used: userPeek.used,
+      limit: userPeek.limit
+    })
+    return errorJson(
+      { error: 'quota_exceeded', used: userPeek.used, limit: userPeek.limit },
+      429,
+      origin
+    )
+  }
+
+  const ipPeek = await peekEnrichmentDailyQuota(env, ipKey)
+  if (!ipPeek.allowed) {
+    if (ipPeek.reason === 'kv_not_configured') {
+      logInfo('enrichment_title_rejected', { reason: 'kv_not_configured', userId, ip })
+      return errorJson({ error: 'kv_not_configured' }, 503, origin)
+    }
+    logInfo('enrichment_title_quota_exceeded', {
+      userId,
+      ip,
+      scope: 'ip',
+      used: ipPeek.used,
+      limit: ipPeek.limit
+    })
+    return errorJson(
+      { error: 'quota_exceeded', used: userPeek.used, limit: userPeek.limit },
+      429,
+      origin
+    )
+  }
+
+  try {
+    const completer = resolveAiChatCompleter(env)
+    const result = await completer.complete(env, {
+      prompt: ' ',
+      maxTokens: Math.min(120, resolveHostedMaxTokensForTask('enrichment', undefined)),
+      temperature: 0,
+      disableThinking: true,
+      model,
+      messages: [
+        { role: 'system', content: buildTitleOnlySystemPrompt() },
+        { role: 'user', content: buildTitleOnlyUserPrompt(body) }
+      ],
+      taskKind: 'enrichment',
+      priority: 'interactive'
+    })
+
+    const parsed = parseTitleCompleteText(result.text)
+    if (!parsed) {
+      logInfo('enrichment_title_parse_failed', {
+        ...buildAiGateRejectedLogFields('enrichment', 'parse_failed'),
+        userId,
+        ip,
+        providerId,
+        textLength: result.text.length,
+        durationMs: Date.now() - startedAt
+      })
+      return errorJson({ error: 'enrichment_title_parse_failed' }, 502, origin)
+    }
+
+    const userQuota = await commitEnrichmentDailyQuota(env, userKey, userPeek)
+    await commitEnrichmentDailyQuota(env, ipKey, ipPeek)
+
+    logInfo('enrichment_title_ok', {
+      userId,
+      ip,
+      durationMs: Date.now() - startedAt,
+      providerId: result.providerId,
+      model: result.model || resolveHostedModel(env),
+      tokensUsed: result.tokensUsed,
+      titlePreview: parsed.title.slice(0, 48),
+      quotaUsed: userQuota.used,
+      quotaLimit: userQuota.limit,
+      viaAiGateway
+    })
+
+    return okJson(
+      {
+        title: parsed.title,
+        provider: 'enrichment_title',
+        providerId: result.providerId,
+        model: result.model || resolveHostedModel(env),
+        tokensUsed: result.tokensUsed,
+        quota: {
+          used: userQuota.used,
+          limit: userQuota.limit,
+          remaining: Math.max(0, userQuota.limit - userQuota.used)
+        }
+      },
+      origin
+    )
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    logError(err, {
+      path: '/api/ai/enrichment/title',
+      userId,
+      ip,
+      durationMs: Date.now() - startedAt,
+      providerId,
+      detail: message
+    })
+    return errorJson({ error: 'enrichment_title_failed' }, 500, origin)
   }
 }

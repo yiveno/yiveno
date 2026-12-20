@@ -310,6 +310,18 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
   },
   {
     method: 'POST',
+    path: '/api/ai/enrichment/title',
+    routePathLiteral: '/enrichment/title',
+    routeFile: 'routes/ai.ts',
+    middlewareLiteral: 'deviceAuth',
+    middlewareMount: 'per_route',
+    routerVar: 'aiRouter',
+    allowedTokens: ['device'],
+    anonymous: 'forbid_403',
+    extensionPathLiterals: ['/api/ai/enrichment/title']
+  },
+  {
+    method: 'POST',
     path: '/api/ai/gs-clue-samples/complete',
     routePathLiteral: '/gs-clue-samples/complete',
     routeFile: 'routes/ai.ts',

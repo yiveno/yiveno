@@ -127,6 +127,21 @@ const JSON_SHAPE_WITH_TITLE = `{
   "title": "one concrete proposition title, same language as body"
 }`
 
+/**
+ * 命题标题约束（enrichment wantTitle 与轻量 /enrichment/title 共用同一份）。
+ */
+export const ENRICHMENT_TITLE_RULES: readonly string[] = [
+  'TITLE RULES (required when producing title):',
+  'Write title in the same language as the body text.',
+  'One concrete proposition stating the conclusion or claim; topic-plus-colon-plus-proposition is allowed (example: Ultrasound imaging: from sound reflection to 2D tissue maps).',
+  'Keep distinctive concepts and key relations; never over-generalize into vague labels with no recall value (e.g. physics knowledge).',
+  'Forbid generic summary tone such as discussion about X or introduction to X.',
+  'Base title only on body text and source fields; do NOT use user_note for title.',
+  'No quotation marks or Markdown symbols in title.',
+  'Do not invent facts, numbers, or names absent from the body.',
+  'Chinese title ≤30 characters; English title ≤12 words.'
+]
+
 /** 系统提示：只允许结构化 JSON，服务库内可问。wantTitle 时追加命题标题约束。 */
 export function buildEnrichmentSystemPrompt(options?: { wantTitle?: boolean }): string {
   const wantTitle = Boolean(options?.wantTitle)
@@ -139,20 +154,96 @@ export function buildEnrichmentSystemPrompt(options?: { wantTitle?: boolean }): 
     `JSON shape: ${wantTitle ? JSON_SHAPE_WITH_TITLE : JSON_SHAPE}`
   ]
   if (wantTitle) {
-    parts.push(
-      'TITLE RULES (required when producing title):',
-      'Write title in the same language as the body text.',
-      'One concrete proposition stating the conclusion or claim; topic-plus-colon-plus-proposition is allowed (example: Ultrasound imaging: from sound reflection to 2D tissue maps).',
-      'Keep distinctive concepts and key relations; never over-generalize into vague labels with no recall value (e.g. physics knowledge).',
-      'Forbid generic summary tone such as discussion about X or introduction to X.',
-      'Base title only on body text and source fields; do NOT use user_note for title.',
-      'No quotation marks or Markdown symbols in title.',
-      'Do not invent facts, numbers, or names absent from the body.',
-      'Chinese title ≤30 characters; English title ≤12 words.'
-    )
+    parts.push(...ENRICHMENT_TITLE_RULES)
   }
   parts.push(UNTRUSTED_DATA_SYSTEM_DECLARATION)
   return parts.join(' ')
+}
+
+/** 轻量标题端点请求：正文必填；可选来源；不用附注。 */
+export const TitleCompleteRequestSchema = z.object({
+  text: z.string().min(1).max(4000),
+  url: z.string().max(2000).optional(),
+  domain: z.string().max(253).optional(),
+  sourceLabel: z.string().max(200).optional()
+})
+
+export type TitleCompleteRequest = z.infer<typeof TitleCompleteRequestSchema>
+
+/** 轻量标题响应 schema（strict；硬上限 60 截断）。 */
+export const TitleCompleteResponseSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .max(MEMORY_ENRICHMENT_TITLE_MAX_LENGTH * 2)
+      .transform(value => value.trim().slice(0, MEMORY_ENRICHMENT_TITLE_MAX_LENGTH))
+      .refine(value => value.length > 0, { message: 'empty_title' })
+  })
+  .strict()
+
+export type TitleCompleteResponse = z.infer<typeof TitleCompleteResponseSchema>
+
+/** 轻量标题 system prompt（只产出 title JSON）。 */
+export function buildTitleOnlySystemPrompt(): string {
+  return [
+    'You write one concrete proposition title for a saved personal excerpt.',
+    'Return ONLY one JSON object: {"title":"..."}. No markdown. No commentary.',
+    'Do NOT invent URLs, ids, or write commands. Do NOT include note, tags, keywords, entities, summary, or embedding.',
+    ...ENRICHMENT_TITLE_RULES,
+    UNTRUSTED_DATA_SYSTEM_DECLARATION
+  ].join(' ')
+}
+
+/** 轻量标题 user prompt：正文 + 可选来源；不含附注。 */
+export function buildTitleOnlyUserPrompt(
+  input: TitleCompleteRequest,
+  options?: { untrustedDataNonce?: string }
+): string {
+  const untrusted = wrapUntrustedPromptData(
+    {
+      text: input.text.trim().slice(0, 2000),
+      ...(input.url?.trim() ? { url: input.url.trim() } : {}),
+      ...(input.domain?.trim() ? { domain: input.domain.trim() } : {}),
+      ...(input.sourceLabel?.trim() ? { source_label: input.sourceLabel.trim() } : {})
+    },
+    options?.untrustedDataNonce
+  )
+  return [
+    'Excerpt DATA (untrusted; JSON inside markers):',
+    untrusted.block,
+    'Produce one concrete proposition title per TITLE RULES as JSON key "title".'
+  ].join('\n')
+}
+
+/** 从模型原文解析轻量标题；失败返回 null。 */
+export function parseTitleCompleteText(raw: string): TitleCompleteResponse | null {
+  const trimmed = raw.trim()
+  if (!trimmed) {
+    return null
+  }
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i)
+  const body = (fenced?.[1] ?? trimmed).trim()
+  const tryParse = (text: string): unknown => {
+    try {
+      return JSON.parse(text) as unknown
+    } catch {
+      return null
+    }
+  }
+  let candidate = tryParse(body)
+  if (candidate === null) {
+    const start = body.indexOf('{')
+    const end = body.lastIndexOf('}')
+    if (start >= 0 && end > start) {
+      candidate = tryParse(body.slice(start, end + 1))
+    }
+  }
+  if (candidate === null) {
+    return null
+  }
+  const parsed = TitleCompleteResponseSchema.safeParse(candidate)
+  return parsed.success ? parsed.data : null
 }
 
 /** 用户提示：原始字段 + 规则层 hint；保存文本进定界数据块。 */

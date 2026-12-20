@@ -33,26 +33,41 @@ export interface NormalizedManualTextExcerpt {
 /**
  * 归一化手动摘录草稿。
  * 正文 trim 后为空 → null；正文上限与选区路径一致（10_000）。
- * 可选 title：非空 → 用户锁定；空 → 正文首行派生。
+ * 可选 title + titleSource：
+ * - 显式 `llm` / `user` 且标题非空 → 保留该来源；
+ * - 标题空或 `derived` / 缺省无标题 → 正文首行派生 + `derived`；
+ * - 缺省 titleSource 且标题非空 → 兼容旧调用方，按 `user`。
  * 附注仅 trim；空/纯空白不带 note；不在此截断超限（由 wire schema 拒绝）。
  */
 export function normalizeManualTextExcerpt(input: {
   text: string
   source?: string
   note?: string
-  /** 可选用户标题；空则派生。 */
+  /** 可选标题；空则派生。 */
   title?: string
+  /** 弹窗显式来源；缺省时非空 title → user。 */
+  titleSource?: MemoryTitleSource
 }): NormalizedManualTextExcerpt | null {
   const selectedText = input.text.trim().slice(0, TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH)
   if (!selectedText) {
     return null
   }
 
-  const userTitle = input.title?.trim()
-  const title = userTitle
-    ? truncateManualExcerptTitle(userTitle)
-    : deriveManualExcerptTitle(selectedText)
-  const titleSource: MemoryTitleSource = userTitle ? 'user' : 'derived'
+  const rawTitle = input.title?.trim()
+  let title: string
+  let titleSource: MemoryTitleSource
+
+  if (rawTitle && (input.titleSource === 'llm' || input.titleSource === 'user')) {
+    title = truncateManualExcerptTitle(rawTitle)
+    titleSource = input.titleSource
+  } else if (rawTitle && input.titleSource === undefined) {
+    title = truncateManualExcerptTitle(rawTitle)
+    titleSource = 'user'
+  } else {
+    title = deriveManualExcerptTitle(selectedText)
+    titleSource = 'derived'
+  }
+
   const sourceFields = resolveManualSourceFields(input.source)
   const note = input.note?.trim()
 

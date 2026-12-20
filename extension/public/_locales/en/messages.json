@@ -4443,10 +4443,10 @@
     "message": "Save a piece of text"
   },
   "manual_excerpt_title": {
-    "message": "Save a piece of text"
+    "message": "Add excerpt"
   },
   "manual_excerpt_body_label": {
-    "message": "Text"
+    "message": "Content"
   },
   "manual_excerpt_body_placeholder": {
     "message": "Paste or type the text you want to keep."
@@ -4456,6 +4456,42 @@
   },
   "manual_excerpt_note_label": {
     "message": "Note (optional)"
+  },
+  "manual_excerpt_title_field_label": {
+    "message": "Title (optional)"
+  },
+  "manual_excerpt_title_field_placeholder": {
+    "message": "Auto-generated from content, editable"
+  },
+  "manual_excerpt_generate_title": {
+    "message": "Generate title"
+  },
+  "manual_excerpt_title_generating": {
+    "message": "Generating title"
+  },
+  "manual_excerpt_clear_title": {
+    "message": "Clear title"
+  },
+  "manual_excerpt_clear_source": {
+    "message": "Clear source"
+  },
+  "manual_excerpt_clear_note": {
+    "message": "Clear note"
+  },
+  "detail_edit_excerpt_title": {
+    "message": "Edit title"
+  },
+  "detail_save_excerpt_title": {
+    "message": "Save title"
+  },
+  "detail_cancel_excerpt_title_edit": {
+    "message": "Cancel editing title"
+  },
+  "detail_excerpt_title_generating": {
+    "message": "Generating title…"
+  },
+  "detail_excerpt_title_save_failed": {
+    "message": "Could not save the title. Try again."
   },
   "manual_excerpt_source_placeholder": {
     "message": "For example: meeting notes, a book, or a link"

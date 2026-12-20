@@ -55,8 +55,14 @@ const captureManualTextExcerptPayloadSchema = z.object({
   source: z.string().max(200).optional(),
   /** 用户附注（写入 clues.note；口径与划选摘录一致）。 */
   note: z.string().trim().max(500).optional(),
-  /** 可选用户标题；非空 → titleSource=user；空 → 派生 + 异步生成。 */
-  title: z.string().trim().max(80).optional()
+  /**
+   * 可选标题；配合 titleSource：
+   * - 空 → 派生 + 异步补生成（derived）
+   * - 非空 + llm → 弹窗已生成未改
+   * - 非空 + user / 缺省 → 用户锁定
+   */
+  title: z.string().trim().max(80).optional(),
+  titleSource: z.enum(['derived', 'llm', 'user']).optional()
 })
 
 const listMemoryItemsPayloadSchema = z

@@ -4443,19 +4443,55 @@
     "message": "手动存一段文字"
   },
   "manual_excerpt_title": {
-    "message": "存一段文字"
+    "message": "添加摘录"
   },
   "manual_excerpt_body_label": {
-    "message": "文字"
+    "message": "内容"
   },
   "manual_excerpt_body_placeholder": {
     "message": "把要留下的文字粘贴或打在这里。"
   },
   "manual_excerpt_source_label": {
-    "message": "来源（可不填）"
+    "message": "来源（可选）"
   },
   "manual_excerpt_note_label": {
-    "message": "附注（可不填）"
+    "message": "附注（可选）"
+  },
+  "manual_excerpt_title_field_label": {
+    "message": "标题（可选）"
+  },
+  "manual_excerpt_title_field_placeholder": {
+    "message": "根据内容自动生成，可编辑"
+  },
+  "manual_excerpt_generate_title": {
+    "message": "生成标题"
+  },
+  "manual_excerpt_title_generating": {
+    "message": "正在生成标题"
+  },
+  "manual_excerpt_clear_title": {
+    "message": "清空标题"
+  },
+  "manual_excerpt_clear_source": {
+    "message": "清空来源"
+  },
+  "manual_excerpt_clear_note": {
+    "message": "清空附注"
+  },
+  "detail_edit_excerpt_title": {
+    "message": "编辑标题"
+  },
+  "detail_save_excerpt_title": {
+    "message": "保存标题"
+  },
+  "detail_cancel_excerpt_title_edit": {
+    "message": "取消编辑标题"
+  },
+  "detail_excerpt_title_generating": {
+    "message": "标题生成中…"
+  },
+  "detail_excerpt_title_save_failed": {
+    "message": "标题没存上，再试一次。"
   },
   "manual_excerpt_source_placeholder": {
     "message": "比如：会议记录、某本书，或粘贴链接"

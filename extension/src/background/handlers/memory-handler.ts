@@ -110,7 +110,8 @@ export async function handleCaptureManualTextExcerpt(
       text: input.text,
       ...optionalProp('source', input.source),
       ...optionalProp('note', input.note),
-      ...optionalProp('title', input.title)
+      ...optionalProp('title', input.title),
+      ...optionalProp('titleSource', input.titleSource)
     })
     if (!normalized) {
       flowOk('Capture', '手动录入摘录', startedAt, {
