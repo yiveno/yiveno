@@ -180,9 +180,10 @@ function scanDisabledViolations(): string[] {
 describe('disabled-filter 契约（批 V5.1）', () => {
   it('token 定义：--disabled-filter = opacity(0.55) saturate(0.65)', () => {
     const brand = readFileSync(join(REPO_ROOT, 'packages/design-tokens/css/brand.css'), 'utf8')
-    expect(brand).toMatch(/--disabled-opacity:\s*0\.55/)
-    expect(brand).toMatch(/--disabled-saturate:\s*0\.65/)
     expect(brand).toMatch(/--disabled-filter:\s*opacity\(0\.55\)\s+saturate\(0\.65\)/)
+    // 校准分量已内联进 filter；禁止再挂独立校准常量 token
+    expect(brand).not.toMatch(/--disabled-opacity\s*:/)
+    expect(brand).not.toMatch(/--disabled-saturate\s*:/)
   })
 
   it('红探针：中性灰 / 裸 opacity 应判违规', () => {

@@ -14,13 +14,9 @@
   --sec-y: clamp(88px, 11vw, 128px);
 
   /*
-   * 官网响应式断点（Normative · §6.1.1）
-   * 仅作文档/DevTools 对照；@media 必须写字面量，勿 var()。
-   * md 640 · lg 960 · xl 1280（少用）
+   * 官网响应式断点（Normative · §6.1.1）：md 640 · lg 960 · xl 1280（少用）。
+   * @media 必须写字面量，勿 CSS 变量（变量不能可靠用于 media query）。
    */
-  --bp-md: 640px;
-  --bp-lg: 960px;
-  --bp-xl: 1280px;
 
   /* Nav 场景覆盖（不升为跨产品角色） */
   --nav-bg: var(--surface);

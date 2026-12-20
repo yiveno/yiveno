@@ -180,7 +180,7 @@
   color: var(--accent);
 }
 
-.capture-mock__ext :global(svg) {
+.capture-mock__ext svg {
   display: block;
 }
 

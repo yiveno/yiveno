@@ -350,11 +350,6 @@ button.settings-privacy-banner__link {
   border-top: 1px solid var(--border);
 }
 
-.settings-group__card .settings-toggle + .settings-action-row--embedded,
-.settings-group__card .settings-action-row--embedded + .settings-toggle {
-  border-top: 1px solid var(--border);
-}
-
 /** 组内状态行（导入/Pro 提示等） */
 .settings-group__card .settings-group__status {
   margin: 0;
@@ -384,31 +379,12 @@ button.settings-privacy-banner__link {
   color: var(--accent);
 }
 
-.settings-long-running-progress--inline {
-  width: 100%;
-  margin: var(--space-sm) 0 0;
-}
-
 .settings-group__card .settings-group__status + .settings-long-running-progress {
   margin-top: calc(-1 * var(--space-xs));
 }
 
 .settings-group__card .settings-long-running-progress + .settings-toggle,
-.settings-group__card .settings-long-running-progress + .settings-action-row--embedded,
 .settings-group__card .settings-long-running-progress + .settings-field-row {
-  border-top: 1px solid var(--border);
-}
-
-.settings-group__card .settings-status-strip {
-  border: none;
-  border-radius: 0;
-  background: transparent;
-}
-
-.settings-group__card .settings-toggle + .settings-status-strip,
-.settings-group__card .settings-skeleton-toggle + .settings-status-strip,
-.settings-group__card .settings-skeleton-toggle + .settings-group__status,
-.settings-group__card .settings-group__status + .settings-status-strip {
   border-top: 1px solid var(--border);
 }
 
@@ -426,7 +402,6 @@ button.settings-privacy-banner__link {
   border-top: 1px solid var(--border);
 }
 
-.settings-group__card .settings-command-list + .settings-action-row--embedded,
 .settings-group__card .settings-command-list + .settings-field-row {
   border-top: 1px solid var(--border);
 }
@@ -442,22 +417,7 @@ button.settings-privacy-banner__link {
   border-top: 1px solid var(--border);
 }
 
-.settings-group__card .settings-language-option {
-  border: none;
-  border-radius: 0;
-  background: transparent;
-}
-
-.settings-group__card .settings-language-option + .settings-language-option {
-  border-top: 1px solid var(--border);
-}
-
-.settings-group__card .settings-link-row + .settings-link-row {
-  border-top: 1px solid var(--border);
-}
-
 /** adaptation：删除块与清除行不是兄弟，补分隔线 */
-.settings-group__card .settings-dual-thread-block + .settings-action-row--embedded,
 .settings-group__card .settings-dual-thread-block + .settings-field-row {
   border-top: 1px solid var(--border);
 }
@@ -489,44 +449,7 @@ button.settings-privacy-banner__link {
   clip-path: inset(50%);
 }
 
-/** Capture / Shortcuts 加载骨架：贴合 toggle / command-row 真实几何 */
-.settings-skeleton-toggle,
-.settings-skeleton-command-row,
-.settings-skeleton-action-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-sm) var(--space-md);
-}
-
-.settings-group__card > .settings-skeleton-toggle + .settings-skeleton-toggle,
-.settings-command-list > .settings-skeleton-command-row + .settings-skeleton-command-row,
-.settings-group__card > .settings-command-list + .settings-skeleton-toggle,
-.settings-group__card > .settings-skeleton-toggle + .settings-skeleton-action-row {
-  border-top: 1px solid var(--border);
-}
-
-.settings-skeleton-toggle__copy {
-  display: grid;
-  flex: 1;
-  gap: var(--space-2xs);
-  min-width: 0;
-}
-
-.settings-quota-skeleton {
-  display: grid;
-  gap: var(--space-2xs);
-  padding-block: 2px;
-}
-
 /** 异步数值位同几何占位（无 shimmer；到达只填充；条几何对齐剩余量指示器 8px×5.5rem） */
-.settings-value-slot--quota {
-  display: grid;
-  gap: var(--space-2xs);
-  padding-block: 2px;
-}
-
 .settings-value-slot__bar {
   display: block;
   width: 5.5rem;
@@ -614,14 +537,6 @@ button.settings-privacy-banner__link {
   line-height: var(--leading-snug);
 }
 
-.settings-toggle-hint {
-  margin: 0;
-  font-size: var(--text-caption);
-  font-weight: var(--font-weight-regular);
-  line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
-}
-
 /**
  * 登录 CTA 槽：仅 signed_out 挂 DOM（本机快照定拓扑；signed_in 不渲染）。
  * 几何对齐「说明 caption×relaxed（与 .settings-section-copy 同行高）+ gap + AppButton 40px」。
@@ -642,7 +557,6 @@ button.settings-privacy-banner__link {
   border-top: 1px solid var(--border);
 }
 
-.settings-dual-thread-block > .settings-toggle-hint,
 .settings-dual-thread-block > .settings-field-row__hint {
   padding-inline: var(--space-md);
 }
@@ -689,17 +603,6 @@ button.settings-privacy-banner__link {
   font-weight: var(--font-weight-regular);
   line-height: var(--leading-snug);
   color: var(--on-surface-muted);
-}
-
-.settings-status {
-  margin: 0 0 var(--space-sm);
-  font-size: var(--text-meta);
-  font-weight: var(--font-weight-regular);
-  color: var(--on-surface-muted);
-}
-
-.settings-card-stack > .settings-status {
-  margin-bottom: 0;
 }
 
 /* DEF-02：分区顶错误槽——无错误零高度；有错误按内容占位顶开；aria-live 留在宿主 */
@@ -775,44 +678,6 @@ button.settings-privacy-banner__link {
   background: color-mix(in srgb, var(--accent) 18%, var(--surface));
 }
 
-.settings-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
-}
-
-/**
- * 高级小节：stack gap 16（--space-md）+ 自身 margin-top 12（--space-sm）= 28px 语义分隔。
- */
-.settings-subsection {
-  display: grid;
-  gap: var(--space-sm);
-  margin-top: var(--space-sm);
-}
-
-.settings-subsection-title {
-  margin: 0;
-  font-size: var(--text-caption);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--leading-snug);
-  letter-spacing: 0.02em;
-  color: var(--on-surface-muted);
-}
-
-.settings-status-strip {
-  padding: var(--space-sm) var(--space-md);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface-raised);
-}
-
-/** AI 分区配额状态条常驻槽：与两行 caption 骨架同高，避免出现/消失推挤下方 */
-.settings-status-strip--ai-quota {
-  box-sizing: border-box;
-  min-height: calc((var(--space-sm) * 2) + 12px + var(--space-2xs) + 12px + 4px);
-}
-
 .settings-status-strip__line {
   margin: 0;
   font-size: var(--text-caption);
@@ -861,8 +726,8 @@ button.settings-privacy-banner__link {
   width: 5.5rem;
 }
 
-/* 条高增加：改前 AppLinearProgress 默认 4px → 改后 8px（穿透 scoped） */
-.settings-quota-meter :deep(.settings-quota-meter__bar) {
+/* 条高增加：改前 AppLinearProgress 默认 4px → 改后 8px（纯 CSS 文件；勿 :deep） */
+.settings-quota-meter .settings-quota-meter__bar {
   height: 8px;
 }
 
@@ -908,57 +773,8 @@ button.settings-privacy-banner__link {
   color: var(--danger);
 }
 
-.settings-quota-meter + .settings-status-strip__line,
-.settings-quota-meter + .settings-account-slot--meta-line {
+.settings-quota-meter + .settings-status-strip__line {
   margin-top: var(--space-2xs);
-}
-
-/** 同步计数双格骨架（ready 内 syncStatus 未到时的中间态；整区 loading 不用此格） */
-.settings-sync-facts {
-  display: grid;
-  gap: var(--space-sm);
-  grid-template-columns: 1fr 1fr;
-  padding: var(--space-sm) var(--space-md);
-}
-
-.settings-status-strip .settings-sync-facts {
-  padding: 0;
-}
-
-.settings-sync-facts__stat {
-  display: flex;
-  align-items: center;
-  min-height: calc(var(--text-caption) * var(--leading-snug));
-}
-
-/**
- * 账号区状态条槽位：与 ready 的 status-strip__line（caption × snug）同行高，
- * 不用像素凑高。
- */
-.settings-account-slot--sync-counts,
-.settings-account-slot--account-line,
-.settings-account-slot--meta-line {
-  display: grid;
-  align-content: center;
-  min-height: calc(var(--text-caption) * var(--leading-snug));
-}
-
-.settings-account-slot--sync-counts + .settings-status-strip__line,
-.settings-account-slot--sync-counts + .settings-account-slot--account-line {
-  margin-top: var(--space-2xs);
-}
-
-/** Free Pro 提示行骨架：与 group__status 内 meta 行同槽（无假文案） */
-.settings-account-slot--pro-hint {
-  display: grid;
-  align-content: center;
-}
-
-/** 退出登录按钮同高槽（对齐 AppButton min-height: 40px） */
-.settings-account-slot--sign-out {
-  display: block;
-  flex-shrink: 0;
-  box-sizing: border-box;
 }
 
 .settings-details {
@@ -1070,99 +886,6 @@ button.settings-privacy-banner__link {
   border: none;
   border-radius: 0;
   background: transparent;
-}
-
-.settings-link-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-sm);
-  margin: 0;
-  padding: var(--space-sm) var(--space-md);
-  border: none;
-  border-radius: var(--radius-sm);
-  text-decoration: none;
-  color: var(--on-surface);
-  background: transparent;
-  cursor: pointer;
-  transition:
-    color var(--motion-duration-fast) var(--motion-easing-standard),
-    background-color var(--motion-duration-fast) var(--motion-easing-standard);
-}
-
-.settings-link-row__title {
-  font-size: var(--text-body);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--leading-snug);
-}
-
-.settings-link-row:hover {
-  color: var(--on-surface);
-  background: color-mix(
-    in srgb,
-    var(--on-surface) calc(var(--state-hover-opacity) * 100%),
-    transparent
-  );
-}
-
-.settings-link-row:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-.settings-language-option {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-sm);
-  margin: 0;
-  padding: var(--space-sm) var(--space-md);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface-raised);
-  cursor: pointer;
-}
-
-/** 语言单选：与字段行基座对齐（左文案、右控件） */
-.settings-language-option.settings-field-row {
-  align-items: center;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-}
-
-.settings-language-option input {
-  flex-shrink: 0;
-  margin-top: var(--space-2xs);
-  accent-color: var(--accent);
-}
-
-.settings-language-option input:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-.settings-language-option.settings-field-row input {
-  margin-top: 0;
-}
-
-.settings-language-option__copy {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2xs);
-}
-
-.settings-language-option__title {
-  font-size: var(--text-body);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--leading-snug);
-  color: var(--on-surface);
-}
-
-.settings-language-option__hint {
-  font-size: var(--text-caption);
-  font-weight: var(--font-weight-regular);
-  line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
 }
 
 /**
@@ -1320,11 +1043,6 @@ button.settings-privacy-banner__link {
   align-items: center;
 }
 
-.settings-preferred-name-row .settings-field-row__copy {
-  flex: 1;
-  min-width: 0;
-}
-
 .settings-preferred-name-value {
   display: flex;
   flex-wrap: wrap;
@@ -1407,8 +1125,7 @@ button.settings-privacy-banner__link {
 }
 
 /* 导航 / 外链行内 icon 吃 accent（批 V6） */
-.settings-field-row--nav-row .app-icon,
-.settings-link-row .app-icon {
+.settings-field-row--nav-row .app-icon {
   color: var(--accent);
 }
 
@@ -1709,10 +1426,6 @@ button.settings-privacy-banner__link {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .settings-link-row {
-    transition: none;
-  }
-
   .settings-color-mode-picker__indicator--ready {
     transition: none;
   }

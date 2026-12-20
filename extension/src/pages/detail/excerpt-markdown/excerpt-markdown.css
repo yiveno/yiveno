@@ -230,16 +230,6 @@
   line-clamp: 2;
 }
 
-.ex-md-remote-img__host {
-  max-width: 100%;
-  margin: 0;
-  font-size: var(--text-meta);
-  white-space: nowrap;
-  color: var(--on-surface-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .ex-md-remote-img__actions {
   display: flex;
   flex-wrap: wrap;

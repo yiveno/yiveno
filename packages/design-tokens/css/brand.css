@@ -63,21 +63,16 @@
    * Pro 身份装饰（修正十 · 炫彩定版）。
    * 仅 confirmed Pro；非 CTA、非营销角标；组件层只消费本 token，禁止硬编码渐变色值。
    * --pro-gradient：胶囊 / 独立签炫彩底（深青→鼠尾草→柔紫，低饱和虹彩）；
-   * --pro-gradient-soft：同值别名（存量引用）；
    * --pro-on-soft：渐变上白字；--pro-avatar-ring：头像白半透明环。
    */
   --pro-gradient: linear-gradient(120deg, #0f766e, #7fa88f, #8b7fb8);
-  --pro-gradient-soft: var(--pro-gradient);
   --pro-on-soft: #ffffff;
   --pro-avatar-ring: color-mix(in srgb, #ffffff 55%, transparent);
   /*
    * 禁用态蒙版滤镜（批 V5.1 · 取代「中性灰换色 / 裸 opacity」）。
-   * 校准：opacity 分量 = 旧 AppIconButton `opacity: var(--disabled-opacity)` 的 0.55；
-   * saturate(0.65) 降饱和、保留原色相线索。控件 disabled 须 `filter: var(--disabled-filter)`。
-   * `--disabled-opacity` 仅作校准常量，禁止控件 disabled 样式直接消费。
+   * opacity(0.55) = 旧 AppIconButton 裸 opacity 基准；saturate(0.65) 降饱和、保留色相线索。
+   * 控件 disabled 须 `filter: var(--disabled-filter)`；禁止写裸 opacity / 中性灰换色冒充。
    */
-  --disabled-opacity: 0.55;
-  --disabled-saturate: 0.65;
   --disabled-filter: opacity(0.55) saturate(0.65);
   --shadow-ink-sm:
     0 1px 2px color-mix(in srgb, var(--ink) 7%, transparent),
@@ -86,8 +81,6 @@
   --shadow-ink-md:
     0 2px 12px color-mix(in srgb, var(--ink) 8%, transparent),
     0 8px 32px color-mix(in srgb, var(--ink) 5%, transparent);
-  /* 组件层曾写死的遮罩阴影（值不变，收敛到 Roles） */
-  --shadow-lift-up: 0 -4px 16px rgb(0 0 0 / 6%);
   --shadow-popover-sm: 0 2px 10px rgb(0 0 0 / 10%);
   --shadow-card-xs: 0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent);
   --shadow-card-xs-soft: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent);
@@ -152,8 +145,6 @@
   --text-fluid-18: 18px;
   --text-fluid-21: 21px;
   --text-fluid-22: 22px;
-  --text-fluid-24: 24px;
-  --text-fluid-26: 26px;
   --text-fluid-30: 30px;
   --text-fluid-32: 32px;
   --text-fluid-36: 36px;

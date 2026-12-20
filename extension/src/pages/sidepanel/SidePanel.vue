@@ -3426,15 +3426,6 @@ onUnmounted(() => {
   max-width: 44ch;
 }
 
-.recall-empty-title {
-  margin: 0;
-  font-size: var(--text-title);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--leading-tight);
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-}
-
 .recall-empty-copy {
   max-width: 32ch;
   margin: 0;
@@ -3455,13 +3446,6 @@ onUnmounted(() => {
 
 .recall-empty-cloud-status--failed {
   color: var(--on-surface);
-}
-
-.recall-empty-cloud-status-error {
-  margin: 0;
-  font-size: var(--text-meta);
-  line-height: var(--leading-snug);
-  color: var(--danger);
 }
 
 .recall-empty-inline-link {
@@ -3488,14 +3472,6 @@ onUnmounted(() => {
   border-radius: 2px;
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
-}
-
-.recall-empty-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: var(--space-2xs) var(--space-xs);
-  margin-top: var(--space-2xs);
 }
 
 /*

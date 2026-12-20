@@ -26,11 +26,6 @@
   min-width: 0;
 }
 
-.lib-item-row__end {
-  flex-shrink: 0;
-  min-width: 0;
-}
-
 .lib-item-title,
 .lib-item-body {
   flex: 1 1 auto;
