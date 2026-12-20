@@ -2931,7 +2931,7 @@ onUnmounted(() => {
   right: 0;
   bottom: 0;
   left: 0;
-  z-index: 3;
+  z-index: calc(var(--z-base) + 3);
   display: flex;
   flex-direction: column;
   gap: var(--space-xs);
@@ -3168,7 +3168,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
-  gap: 2px;
+  gap: var(--space-3xs);
   min-width: 0;
 }
 
@@ -3230,7 +3230,7 @@ onUnmounted(() => {
 
 .recall-composer-dock {
   position: relative;
-  z-index: 2;
+  z-index: calc(var(--z-base) + 2);
   flex-shrink: 0;
 }
 
@@ -3267,8 +3267,8 @@ onUnmounted(() => {
 
 .recall-website-connect-close {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  top: var(--space-3xs);
+  right: var(--space-3xs);
   width: 28px;
   height: 28px;
 }

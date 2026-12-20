@@ -363,7 +363,7 @@ onUnmounted(() => {
 .page-context__mask {
   position: fixed;
   inset: 0;
-  z-index: 4;
+  z-index: calc(var(--z-base) + 4);
   margin: 0;
   padding: 0;
   border: 0;
@@ -373,7 +373,7 @@ onUnmounted(() => {
 
 .page-context__toggle {
   position: relative;
-  z-index: 5;
+  z-index: calc(var(--z-base) + 5);
   display: inline-flex;
   flex-shrink: 0;
   justify-content: center;
@@ -435,7 +435,7 @@ onUnmounted(() => {
   right: 0;
   bottom: calc(100% + var(--space-2xs));
   left: 0;
-  z-index: 5;
+  z-index: calc(var(--z-base) + 5);
   display: flex;
   flex-direction: column;
   gap: var(--space-xs);

@@ -24,7 +24,7 @@
   --nav-brand: var(--on-surface);
   --nav-muted: color-mix(in srgb, var(--on-surface) 68%, transparent);
   --nav-line: var(--border);
-  --z-nav: 60;
+  /* --z-nav 定义于 brand.css（= --z-sticky） */
 }
 
 *,
@@ -99,7 +99,7 @@ h3,
  */
 body[data-chrome='home'] {
   --nav-bg: transparent;
-  --nav-brand: color-mix(in srgb, var(--on-ink) 98%, white);
+  --nav-brand: color-mix(in srgb, var(--on-ink) 98%, var(--surface-white));
   --nav-fg: color-mix(in srgb, var(--on-ink) 96%, transparent);
   --nav-muted: color-mix(in srgb, var(--on-ink) 78%, transparent);
   --nav-line: transparent;

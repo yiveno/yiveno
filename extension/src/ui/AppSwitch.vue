@@ -105,7 +105,8 @@ function onToggle() {
 
 /* busy：thumb 呼吸，提示写设置进行中（不改布局） */
 .app-switch--busy .app-switch__thumb {
-  animation: app-switch-busy-pulse 1.1s var(--motion-easing-standard) infinite;
+  animation: app-switch-busy-pulse var(--motion-duration-pulse) var(--motion-easing-standard)
+    infinite;
 }
 
 @keyframes app-switch-busy-pulse {

@@ -47,8 +47,8 @@
    * Pro 装饰（修正十）：同色相提亮一档；禁止 var(--accent) 绑身份装饰。
    */
   --pro-gradient: linear-gradient(120deg, #14a39a, #9bc0ab, #a89acc);
-  --pro-on-soft: #ffffff;
-  --pro-avatar-ring: color-mix(in srgb, #ffffff 60%, transparent);
+  --pro-on-soft: #ffffff; /* Brand Core 字面；消费方走 token */
+  --pro-avatar-ring: color-mix(in srgb, var(--pro-on-soft) 60%, transparent);
 
   /* ── 阴影：暗底加重 + 细边框感 ── */
   --shadow-ink-sm:

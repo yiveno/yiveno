@@ -905,11 +905,11 @@ function scheduleClearLoadingIfStillHere(): void {
 }
 
 .login-form--ready .login-form__rise--2 {
-  animation-delay: 50ms;
+  animation-delay: calc(var(--motion-duration-fast) / 2);
 }
 
 .login-form--ready .login-form__rise--3 {
-  animation-delay: 100ms;
+  animation-delay: var(--motion-duration-fast);
 }
 
 .login-form--ready .login-form__rise--4 {
@@ -917,11 +917,11 @@ function scheduleClearLoadingIfStillHere(): void {
 }
 
 .login-form--ready .login-form__rise--5 {
-  animation-delay: 200ms;
+  animation-delay: calc(var(--motion-stagger-step) * 5);
 }
 
 .login-form--ready .login-form__rise--6 {
-  animation-delay: 250ms;
+  animation-delay: var(--motion-duration-medium);
 }
 
 @keyframes login-rise {
@@ -1037,7 +1037,7 @@ function scheduleClearLoadingIfStillHere(): void {
 .login-form__turnstile {
   /* interaction-only：静默过关时高度≈0；需交互时由部件自行撑开 */
   min-height: 0;
-  margin-top: 2px;
+  margin-top: var(--space-3xs);
 }
 
 .login-form__otp-block {
@@ -1046,7 +1046,7 @@ function scheduleClearLoadingIfStillHere(): void {
 
   /* label→输入 8px；输入→换邮箱 / 块内节奏对齐表单 gap */
   gap: var(--space-xs);
-  margin-top: 2px;
+  margin-top: var(--space-3xs);
 }
 
 /* 单框 OTP + 重发尾段拼接；焦点环落在整行 */

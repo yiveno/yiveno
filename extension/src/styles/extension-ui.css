@@ -115,11 +115,11 @@ select {
   }
 
   html.yiveno-theme-vt-active::view-transition-old(root) {
-    z-index: 1;
+    z-index: calc(var(--z-base) + 1);
   }
 
   html.yiveno-theme-vt-active::view-transition-new(root) {
-    z-index: 2;
+    z-index: calc(var(--z-base) + 2);
     animation: yiveno-theme-circle-reveal var(--motion-duration-medium)
       var(--motion-easing-standard) both;
   }

@@ -67,7 +67,7 @@
  */
 .list-selection-indicator {
   position: absolute;
-  z-index: 0;
+  z-index: var(--z-base);
   box-sizing: border-box;
   pointer-events: none;
   position-anchor: var(--list-selection-anchor-name);

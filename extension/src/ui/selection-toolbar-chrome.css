@@ -7,7 +7,7 @@
 .toolbar {
   display: inline-flex;
   align-items: center;
-  padding: 2px;
+  padding: var(--space-3xs);
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   background: var(--surface-accent-soft);

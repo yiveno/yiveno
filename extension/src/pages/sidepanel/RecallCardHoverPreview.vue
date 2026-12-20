@@ -282,7 +282,7 @@ onUnmounted(() => {
 <style scoped>
 .recall-card-hover-preview {
   position: fixed;
-  z-index: 40;
+  z-index: var(--z-modal);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-card);
@@ -336,8 +336,8 @@ onUnmounted(() => {
 
 .recall-card-hover-preview__favicon {
   flex: 0 0 auto;
-  margin-top: 2px;
-  border-radius: 2px;
+  margin-top: var(--space-3xs);
+  border-radius: var(--radius-2xs);
 }
 
 .recall-card-hover-preview__title {

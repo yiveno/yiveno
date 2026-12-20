@@ -124,7 +124,7 @@ function onChange(event: Event): void {
 .app-checkbox__label {
   flex: 1;
   min-width: 0;
-  padding-top: 2px;
+  padding-top: var(--space-3xs);
 }
 
 .app-checkbox__check {

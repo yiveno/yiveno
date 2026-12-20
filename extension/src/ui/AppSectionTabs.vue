@@ -393,7 +393,7 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 
 .app-section-tabs__tab {
   position: relative;
-  z-index: 1;
+  z-index: calc(var(--z-base) + 1);
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);

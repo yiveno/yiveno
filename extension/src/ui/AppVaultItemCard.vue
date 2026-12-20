@@ -241,7 +241,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
 
 .app-vault-item-card__content {
   position: relative;
-  z-index: 1;
+  z-index: calc(var(--z-base) + 1);
   display: flex;
   flex-direction: column;
   gap: var(--space-xs);
@@ -260,7 +260,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
 .app-vault-item-card__activate {
   position: absolute;
   inset: 0;
-  z-index: 0;
+  z-index: var(--z-base);
   margin: 0;
   padding: 0;
   border: none;
@@ -339,7 +339,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   position: absolute;
   bottom: var(--space-sm);
   left: var(--space-sm);
-  z-index: 1;
+  z-index: calc(var(--z-base) + 1);
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -389,7 +389,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   position: absolute;
   top: var(--space-sm);
   right: var(--space-sm);
-  z-index: 2;
+  z-index: calc(var(--z-base) + 2);
   display: flex;
   flex-shrink: 0;
   align-items: center;

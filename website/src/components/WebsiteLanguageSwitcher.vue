@@ -181,7 +181,7 @@ function pick(locale: WebsiteUiLocaleId): void {
 .site-lang__trigger:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 2px;
+  border-radius: var(--radius-2xs);
 }
 
 .site-lang__trigger:hover,
@@ -246,7 +246,7 @@ function pick(locale: WebsiteUiLocaleId): void {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-3xs);
 }
 
 .site-lang__option {

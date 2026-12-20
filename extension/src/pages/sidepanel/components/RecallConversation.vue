@@ -1555,7 +1555,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 .conversation-show-earlier {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: calc(var(--z-base) + 1);
   display: flex;
   justify-content: center;
   padding-bottom: var(--space-2xs);
@@ -1638,15 +1638,15 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   border-radius: var(--radius-full);
   background: var(--on-surface-muted);
   opacity: 0.35;
-  animation: pending-pulse 1.1s ease-in-out infinite;
+  animation: pending-pulse var(--motion-duration-pulse) ease-in-out infinite;
 }
 
 .pending-dot:nth-child(2) {
-  animation-delay: 0.15s;
+  animation-delay: var(--motion-duration-short);
 }
 
 .pending-dot:nth-child(3) {
-  animation-delay: 0.3s;
+  animation-delay: calc(var(--motion-duration-short) * 2);
 }
 
 .pending-label {
@@ -1657,7 +1657,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   color: var(--on-surface);
 
   /* 仅 opacity 呼吸；禁止几何变换（产品 §3） */
-  animation: pending-label-breathe 2.4s ease-in-out infinite;
+  animation: pending-label-breathe var(--motion-duration-breathe) ease-in-out infinite;
 }
 
 @keyframes pending-label-breathe {
@@ -1902,7 +1902,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
-  padding: 2px var(--space-2xs);
+  padding: var(--space-3xs) var(--space-2xs);
   border-radius: var(--radius-sm);
   text-decoration: underline;
   cursor: pointer;
@@ -1923,10 +1923,10 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   position: absolute;
   top: calc(100% + var(--space-2xs));
   left: 0;
-  z-index: 4;
+  z-index: calc(var(--z-base) + 4);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-3xs);
   min-width: 9rem;
   max-width: min(16rem, 70vw);
   max-height: 14rem;
@@ -1939,7 +1939,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 }
 
 .assistant-turn-echo-menu-title {
-  padding: 2px var(--space-2xs);
+  padding: var(--space-3xs) var(--space-2xs);
   font-size: var(--text-caption);
   font-weight: var(--font-weight-semibold);
   line-height: var(--leading-tight);
@@ -2071,7 +2071,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   display: grid;
   gap: var(--space-xs);
   min-width: 0;
-  padding-top: 2px;
+  padding-top: var(--space-3xs);
   animation: recall-result-card-enter var(--motion-duration-short) var(--motion-easing-standard)
     both;
 }
@@ -2088,7 +2088,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   display: grid;
   gap: var(--space-xs);
   min-width: 0;
-  padding-top: 2px;
+  padding-top: var(--space-3xs);
 }
 
 .assistant-turn-candidates-label {
@@ -2106,7 +2106,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 .assistant-turn-primary {
   display: grid;
   gap: var(--space-xs);
-  padding-top: 2px;
+  padding-top: var(--space-3xs);
   animation: recall-result-card-enter var(--motion-duration-short) var(--motion-easing-standard)
     both;
 }
@@ -2208,23 +2208,23 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 }
 
 .assistant-turn-candidates > li:nth-child(2) {
-  animation-delay: 40ms;
+  animation-delay: var(--motion-stagger-step);
 }
 
 .assistant-turn-candidates > li:nth-child(3) {
-  animation-delay: 80ms;
+  animation-delay: calc(var(--motion-stagger-step) * 2);
 }
 
 .assistant-turn-candidates > li:nth-child(4) {
-  animation-delay: 120ms;
+  animation-delay: calc(var(--motion-stagger-step) * 3);
 }
 
 .assistant-turn-candidates > li:nth-child(5) {
-  animation-delay: 160ms;
+  animation-delay: calc(var(--motion-stagger-step) * 4);
 }
 
 .assistant-turn-candidates > li:nth-child(n + 6) {
-  animation-delay: 200ms;
+  animation-delay: calc(var(--motion-stagger-step) * 5);
 }
 
 /*

@@ -312,7 +312,7 @@ onUnmounted(() => {
 .getting-started__footer {
   position: sticky;
   bottom: 0;
-  z-index: 1;
+  z-index: calc(var(--z-base) + 1);
   display: flex;
   flex: 0 0 auto;
   justify-content: center;

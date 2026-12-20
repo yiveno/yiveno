@@ -1,11 +1,40 @@
 /**
  * 扩展交互时长 / 缓动（自研；供 App* 控件消费）。
+ * B6：补齐高频字面量档，目标业务面时长字面利用率 ≥95%。
  */
 
 :root {
   --motion-duration-fast: 100ms;
   --motion-duration-short: 150ms;
   --motion-duration-medium: 250ms;
+  /* 面板显隐 / 宽度过渡（原 220ms；近 medium，独立档保零视觉） */
+  --motion-duration-panel: 220ms;
+  /* 轻量 opacity 闪入（原 110–120ms） */
+  --motion-duration-fade: 120ms;
+  /* 旋转指示（spinner / refresh） */
+  --motion-duration-spin: 850ms;
+  /* 骨架 / 同步脉冲 */
+  --motion-duration-pulse: 1.1s;
+  --motion-duration-skel: 1.2s;
+  --motion-duration-shimmer: 1.6s;
+  --motion-duration-sheen: 1.4s;
+  /* 呼吸 / 慢脉冲 */
+  --motion-duration-breathe: 2.4s;
+  /* 错峰步进（stagger） */
+  --motion-stagger-step: 40ms;
+  /* 营销 demo / 长编排（home-deferred flow；非控件态） */
+  --motion-duration-demo-fast: 0.45s;
+  --motion-duration-demo: 0.55s;
+  --motion-duration-demo-slow: 0.6s;
+  --motion-duration-demo-caret: 0.9s;
+  --motion-duration-demo-caret-delay: 1.3s;
+  --motion-duration-demo-hit-delay-a: 1.25s;
+  --motion-duration-demo-hit-delay-b: 1.55s;
+  /* Detail 附注时间线局部档（精确保零视觉） */
+  --motion-duration-enter: 240ms;
+  --motion-duration-exit: 200ms;
+  --motion-duration-pop: 280ms;
+  --motion-duration-ink: 560ms;
   --motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
   --motion-easing-emphasized: var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
   --state-hover-opacity: 0.08;

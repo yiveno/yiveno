@@ -617,7 +617,7 @@ onUnmounted(() => {
 .app-page-header__identity-capsule--pro:hover:not(:disabled) {
   /* 压过通用 hover 换底；炫彩保留 + 白半透明 inset（禁 filter / 几何变换） */
   background: var(--pro-gradient);
-  box-shadow: inset 0 0 0 999px color-mix(in srgb, #ffffff 10%, transparent);
+  box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--on-inverse) 10%, transparent);
 }
 
 /*
@@ -758,7 +758,7 @@ onUnmounted(() => {
 
 .app-page-header__avatar--brand {
   box-sizing: border-box;
-  padding: 2px;
+  padding: var(--space-3xs);
   object-fit: contain;
 
   /* 无头像品牌标：中性底，不跟 Accent */

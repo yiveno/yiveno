@@ -237,7 +237,7 @@ onBeforeUnmount(() => {
 
 .app-info-tip__bubble {
   position: fixed;
-  z-index: 10000;
+  z-index: var(--z-popover);
   box-sizing: border-box;
   width: max-content;
   max-width: min(18rem, calc(100vw - 16px));

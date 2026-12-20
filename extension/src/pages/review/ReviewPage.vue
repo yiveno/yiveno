@@ -562,7 +562,7 @@ onMounted(() => {
 
 .review-stale-badge {
   display: inline-block;
-  padding: 2px var(--space-xs);
+  padding: var(--space-3xs) var(--space-xs);
   border-radius: var(--radius-sm);
   font-weight: var(--font-weight-medium);
   color: var(--on-surface);
@@ -599,7 +599,7 @@ onMounted(() => {
   align-items: center;
   box-sizing: border-box;
   min-height: 24px;
-  padding: 2px 0;
+  padding: var(--space-3xs) 0;
   border-radius: var(--radius-sm);
   font-size: var(--text-meta);
   line-height: var(--leading-snug);

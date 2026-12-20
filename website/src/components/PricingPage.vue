@@ -691,7 +691,7 @@ onUnmounted(() => {
 }
 
 .plan--pro.plan--current {
-  box-shadow: inset 0 0 0 1px rgb(220 232 222 / 45%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hero-fg) 45%, transparent);
 }
 
 .plan__head {
@@ -713,7 +713,7 @@ onUnmounted(() => {
 }
 
 .plan--pro .plan__tier {
-  color: rgb(196 224 210 / 70%);
+  color: color-mix(in srgb, var(--on-sage-fg) 70%, transparent);
 }
 
 /* 标记槽固定高度：无标记时不塌陷 */
@@ -730,7 +730,7 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2xs);
-  padding: 2px var(--space-xs);
+  padding: var(--space-3xs) var(--space-xs);
   border-radius: var(--radius-full);
   font-size: var(--text-meta);
   font-weight: var(--font-weight-medium);
@@ -746,13 +746,13 @@ onUnmounted(() => {
 /* Free 卡：浅鼠尾草底 + 深绿字 */
 .plan__badge--free {
   background: color-mix(in srgb, var(--sage) 22%, var(--paper));
-  color: var(--sage-dark, #1f4d3a);
+  color: var(--sage-dark);
 }
 
 /* Pro 卡：米白底 + 深绿字 */
 .plan__badge--pro {
-  background: color-mix(in srgb, var(--paper) 92%, white);
-  color: var(--sage-dark, #1f4d3a);
+  background: color-mix(in srgb, var(--paper) 92%, var(--surface-white));
+  color: var(--sage-dark);
 }
 
 .plan__price {
@@ -777,7 +777,7 @@ onUnmounted(() => {
 }
 
 .plan--pro .plan__interval {
-  color: rgb(196 224 210 / 65%);
+  color: color-mix(in srgb, var(--on-sage-fg) 65%, transparent);
 }
 
 .plan__desc {
@@ -789,7 +789,7 @@ onUnmounted(() => {
 }
 
 .plan--pro .plan__desc {
-  color: rgb(196 224 210 / 75%);
+  color: color-mix(in srgb, var(--on-sage-fg) 75%, transparent);
 }
 
 .plan__features {
@@ -811,7 +811,7 @@ onUnmounted(() => {
 }
 
 .plan--pro .plan__features li {
-  color: rgb(196 224 210 / 85%);
+  color: color-mix(in srgb, var(--on-sage-fg) 85%, transparent);
 }
 
 .plan__until-free {
@@ -819,7 +819,7 @@ onUnmounted(() => {
   font-size: var(--text-meta);
   font-weight: 300;
   line-height: var(--leading-relaxed);
-  color: rgb(220 232 222 / 88%);
+  color: color-mix(in srgb, var(--hero-fg) 88%, transparent);
 }
 
 .plan__cta {
@@ -862,7 +862,7 @@ onUnmounted(() => {
 /* sage 底上的管理说明：提高对比，清晰可读 */
 .plan--pro .plan__manage-note,
 .plan--pro .plan__status-line {
-  color: rgb(232 242 234 / 92%);
+  color: color-mix(in srgb, var(--on-sage-bright) 92%, transparent);
 }
 
 .plan__cta-skel {
@@ -877,7 +877,7 @@ onUnmounted(() => {
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, currentcolor 28%, transparent);
   opacity: 0.75;
-  animation: plan-cta-skel 1.2s ease-in-out infinite;
+  animation: plan-cta-skel var(--motion-duration-skel) ease-in-out infinite;
 }
 
 @keyframes plan-cta-skel {
@@ -898,25 +898,25 @@ onUnmounted(() => {
 }
 
 .plan--pro :deep(.ui-btn:not(.ui-btn--primary)) {
-  border-color: rgb(220 232 222 / 25%);
-  background: rgb(220 232 222 / 9%);
-  color: rgb(220 232 222 / 90%);
+  border-color: color-mix(in srgb, var(--hero-fg) 25%, transparent);
+  background: color-mix(in srgb, var(--hero-fg) 9%, transparent);
+  color: color-mix(in srgb, var(--hero-fg) 90%, transparent);
 }
 
 .plan--pro :deep(.ui-btn:not(.ui-btn--primary):hover),
 .plan--pro :deep(.ui-btn:not(.ui-btn--primary):focus-visible) {
-  background: rgb(220 232 222 / 15%);
+  background: color-mix(in srgb, var(--hero-fg) 15%, transparent);
 }
 
 .plan--pro :deep(.ui-btn--primary) {
-  background: rgb(220 232 222 / 14%);
-  border-color: rgb(220 232 222 / 30%);
+  background: color-mix(in srgb, var(--hero-fg) 14%, transparent);
+  border-color: color-mix(in srgb, var(--hero-fg) 30%, transparent);
   color: var(--on-ink);
 }
 
 .plan--pro :deep(.ui-btn--primary):hover,
 .plan--pro :deep(.ui-btn--primary):focus-visible {
-  background: rgb(220 232 222 / 22%);
+  background: color-mix(in srgb, var(--hero-fg) 22%, transparent);
 }
 
 .pricing-page__fx-note {

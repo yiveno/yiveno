@@ -2000,10 +2000,10 @@ onUnmounted(() => {
   color: var(--accent);
   background: transparent;
   transition:
-    width 220ms var(--motion-easing-standard),
-    min-width 220ms var(--motion-easing-standard),
-    background-color 220ms var(--motion-easing-standard),
-    border-color 220ms var(--motion-easing-standard);
+    width var(--motion-duration-panel) var(--motion-easing-standard),
+    min-width var(--motion-duration-panel) var(--motion-easing-standard),
+    background-color var(--motion-duration-panel) var(--motion-easing-standard),
+    border-color var(--motion-duration-panel) var(--motion-easing-standard);
   overflow: hidden;
 }
 
@@ -2082,7 +2082,7 @@ onUnmounted(() => {
   background: transparent;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 220ms var(--motion-easing-standard);
+  transition: opacity var(--motion-duration-panel) var(--motion-easing-standard);
 }
 
 .vault-toolbar-search :deep(.app-input.vault-toolbar-search-input) {
@@ -2118,7 +2118,7 @@ onUnmounted(() => {
   height: 32px;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 220ms var(--motion-easing-standard);
+  transition: opacity var(--motion-duration-panel) var(--motion-easing-standard);
 }
 
 .vault-toolbar-search--expanded .vault-toolbar-search-clear {

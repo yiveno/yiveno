@@ -26,7 +26,7 @@
  * host 的 position/right/bottom 由组件 inline style 提供（默认 inset 各端不同）。
  */
 .scroll-jump {
-  z-index: 4;
+  z-index: calc(var(--z-base) + 4);
   display: flex;
   justify-content: flex-end;
   align-items: flex-end;
@@ -145,7 +145,7 @@
 }
 
 .scroll-jump__seg:focus-visible {
-  z-index: 1;
+  z-index: calc(var(--z-base) + 1);
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }

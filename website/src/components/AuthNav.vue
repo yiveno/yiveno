@@ -174,7 +174,7 @@ onUnmounted(() => {
   flex-shrink: 0;
   background: color-mix(in srgb, var(--border) 70%, transparent);
   opacity: 0.85;
-  animation: auth-nav-skel 1.2s ease-in-out infinite;
+  animation: auth-nav-skel var(--motion-duration-skel) ease-in-out infinite;
 }
 
 .auth-nav__skel-name {
@@ -184,7 +184,7 @@ onUnmounted(() => {
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--border) 70%, transparent);
   opacity: 0.85;
-  animation: auth-nav-skel 1.2s ease-in-out infinite;
+  animation: auth-nav-skel var(--motion-duration-skel) ease-in-out infinite;
 }
 
 .nav-link {

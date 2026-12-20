@@ -489,7 +489,7 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
 .vault-refresh-overlay {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: calc(var(--z-base) + 2);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -499,7 +499,7 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
   opacity: 0;
   pointer-events: none;
   backdrop-filter: blur(6px);
-  transition: opacity 120ms var(--motion-easing-standard, ease);
+  transition: opacity var(--motion-duration-fade) var(--motion-easing-standard, ease);
 }
 
 .vault-refresh-overlay--visible {
@@ -510,7 +510,7 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
 .vault-refresh-spinner {
   display: flex;
   color: var(--accent);
-  animation: vault-refresh-spin 0.85s linear infinite;
+  animation: vault-refresh-spin var(--motion-duration-spin) linear infinite;
 }
 
 @keyframes vault-refresh-spin {

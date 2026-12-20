@@ -52,7 +52,7 @@ const isSemantic = computed(() => Boolean(props.ariaLabel?.trim()))
   align-items: center;
   justify-content: center;
   color: currentColor;
-  animation: app-spinner-rotate 0.85s linear infinite;
+  animation: app-spinner-rotate var(--motion-duration-spin) linear infinite;
 }
 
 @keyframes app-spinner-rotate {

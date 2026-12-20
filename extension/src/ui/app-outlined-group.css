@@ -44,8 +44,8 @@
   position: absolute;
   top: 0;
   left: calc(var(--space-sm) - 2px);
-  /* 高于组内 tab（z-index:1）与贴边 hover/选中底，避免盖住标题字 */
-  z-index: 2;
+  /* 高于组内 tab（z-base+1）与贴边 hover/选中底，避免盖住标题字 */
+  z-index: calc(var(--z-base) + 2);
   margin: 0;
   padding: 0 2px;
   font-size: var(--text-body);
@@ -64,7 +64,7 @@
   position: absolute;
   inset-inline: 0;
   top: 50%;
-  z-index: -1;
+  z-index: calc(var(--z-base) - 1);
   height: 1px;
   pointer-events: none;
   background: var(--app-outlined-group-label-gap-fill);

@@ -49,7 +49,8 @@ withDefaults(
   );
   background-repeat: no-repeat;
   background-size: 200% 100%;
-  animation: app-skeleton-shimmer 1.6s var(--motion-easing-standard) infinite;
+  animation: app-skeleton-shimmer var(--motion-duration-shimmer) var(--motion-easing-standard)
+    infinite;
 }
 
 @keyframes app-skeleton-shimmer {

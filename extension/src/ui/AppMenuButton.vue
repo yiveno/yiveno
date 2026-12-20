@@ -409,7 +409,7 @@ onBeforeUnmount(() => {
 .app-menu-button__flyout {
   position: absolute;
   right: 0;
-  z-index: 20;
+  z-index: var(--z-dropdown);
   min-width: 100%;
 }
 

@@ -56,7 +56,7 @@ const markByTone: Record<SoftToastTone, string> = {
 <style scoped>
 .soft-toast-host {
   position: fixed;
-  z-index: 60;
+  z-index: var(--z-toast);
   top: max(var(--space-md), env(safe-area-inset-top));
   left: 50%;
   display: flex;
@@ -88,7 +88,7 @@ const markByTone: Record<SoftToastTone, string> = {
   flex-shrink: 0;
   width: 1.15rem;
   height: 1.15rem;
-  margin-top: 2px;
+  margin-top: var(--space-3xs);
   border-radius: var(--radius-full);
   font-size: var(--text-caption);
   font-weight: var(--font-weight-semibold);

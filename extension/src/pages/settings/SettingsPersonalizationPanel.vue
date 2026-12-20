@@ -1548,11 +1548,11 @@ function toggleExpiredUnderstanding(): void {
   position: absolute;
   right: var(--space-2xs);
   bottom: var(--space-2xs);
-  z-index: 1;
+  z-index: calc(var(--z-base) + 1);
 }
 
 .settings-personalization-ai-anchor--busy :deep(.app-icon) {
-  animation: settings-personalization-ai-spin 0.85s linear infinite;
+  animation: settings-personalization-ai-spin var(--motion-duration-spin) linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1634,7 +1634,7 @@ function toggleExpiredUnderstanding(): void {
   right: 0;
   bottom: 0;
   left: 0;
-  z-index: 1;
+  z-index: calc(var(--z-base) + 1);
   height: calc(var(--space-section) + var(--space-sm));
   background: linear-gradient(to top, var(--surface-2) 28%, transparent);
   pointer-events: none;
@@ -1645,7 +1645,7 @@ function toggleExpiredUnderstanding(): void {
   position: absolute;
   right: var(--space-sm);
   bottom: var(--space-sm);
-  z-index: 2;
+  z-index: calc(var(--z-base) + 2);
   color: var(--on-surface);
   background: var(--surface-raised);
   box-shadow: var(--shadow-ink-sm);

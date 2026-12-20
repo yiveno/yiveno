@@ -28,7 +28,7 @@
  * 焦点环两档（outline 2px + offset 2px）：
  * - 默认无圆角
  * - --radius-sm 档另加 border-radius: var(--radius-sm)
- * border-radius: 2px 字面量档与 radius-sm（8px）不一致 → 不在此合并
+ * - --radius-2xs（2px）档：类名历史为 --radius-2px，值走 token
  */
 .ui-focus-ring:focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -41,9 +41,9 @@
   outline-offset: 2px;
 }
 
-/* 字面 border-radius: 2px 档（与 --radius-sm=8px 不一致，禁止并入 radius-sm） */
+/* 发丝圆角焦点环（类名保留 --radius-2px；值 = --radius-2xs） */
 .ui-focus-ring--radius-2px:focus-visible {
-  border-radius: 2px;
+  border-radius: var(--radius-2xs);
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }

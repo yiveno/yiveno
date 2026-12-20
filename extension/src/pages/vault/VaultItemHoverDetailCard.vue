@@ -325,7 +325,7 @@ const resolvedHighlightTerms = computed(() => props.highlightTerms ?? null)
   --vault-hover-enter-shift: 4px;
 
   position: fixed;
-  z-index: 10000;
+  z-index: var(--z-popover);
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -336,8 +336,8 @@ const resolvedHighlightTerms = computed(() => props.highlightTerms ?? null)
   opacity: 0;
   pointer-events: none;
   transition:
-    opacity 140ms ease,
-    transform 140ms ease;
+    opacity var(--motion-duration-short) ease,
+    transform var(--motion-duration-short) ease;
 
   /* 外层 visible，避免箭头被 overflow 裁切；滚动交给 __body */
   overflow: visible;
@@ -371,8 +371,8 @@ const resolvedHighlightTerms = computed(() => props.highlightTerms ?? null)
 .vault-hover-detail--leaving {
   opacity: 0;
   transition:
-    opacity 110ms ease,
-    transform 110ms ease;
+    opacity var(--motion-duration-fade) ease,
+    transform var(--motion-duration-fade) ease;
 }
 
 .vault-hover-detail--leaving.vault-hover-detail--below {
@@ -410,7 +410,7 @@ const resolvedHighlightTerms = computed(() => props.highlightTerms ?? null)
   .vault-hover-detail,
   .vault-hover-detail--leaving {
     transform: none;
-    transition: opacity 110ms ease;
+    transition: opacity var(--motion-duration-fade) ease;
   }
 
   .vault-hover-detail--below,

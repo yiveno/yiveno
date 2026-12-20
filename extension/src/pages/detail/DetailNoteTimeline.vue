@@ -1226,7 +1226,7 @@ function foldAriaLabel(): string {
   --detail-note-dot-size: var(--space-sm);
 
   /* 线宽 = 圆点边框宽（共用，避免粗细不一致） */
-  --detail-note-line: 2px;
+  --detail-note-line: var(--space-3xs);
 
   /* 圆点相对时间行垂直居中偏移；竖线 top 与之共用，禁止两处各算 */
   --detail-note-dot-offset: calc(
@@ -1245,11 +1245,11 @@ function foldAriaLabel(): string {
   --detail-note-surface: var(--surface-raised);
 
   /* 动画局部时长（进场 240 / 离场 200 / 错峰 40 / 墨迹 ≤600；缓动用 motion token） */
-  --detail-note-enter-dur: 240ms;
-  --detail-note-dur: 200ms;
-  --detail-note-stagger: 40ms;
-  --detail-note-pop-dur: 280ms;
-  --detail-note-ink-dur: 560ms;
+  --detail-note-enter-dur: var(--motion-duration-enter);
+  --detail-note-dur: var(--motion-duration-exit);
+  --detail-note-stagger: var(--motion-stagger-step);
+  --detail-note-pop-dur: var(--motion-duration-pop);
+  --detail-note-ink-dur: var(--motion-duration-ink);
   --detail-note-ease: var(--motion-easing-emphasized);
 
   /* 与 AppIconButton 热区同宽（≥32）；供首行对齐与操作列预留算式 */
@@ -1463,7 +1463,7 @@ function foldAriaLabel(): string {
 
 .detail-note-dot {
   position: relative;
-  z-index: 1;
+  z-index: calc(var(--z-base) + 1);
   display: flex;
   flex-shrink: 0;
   justify-content: center;

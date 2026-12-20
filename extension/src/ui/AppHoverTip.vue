@@ -109,10 +109,10 @@ onUnmounted(() => {
   position: absolute;
   bottom: calc(100% + var(--space-2xs));
   left: 50%;
-  z-index: 1;
+  z-index: calc(var(--z-base) + 1);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-3xs);
   width: max-content;
   max-width: 14rem;
   padding: var(--space-2xs) var(--space-xs);

@@ -805,7 +805,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 
 .recall-card--bookmark .recall-card-subtitle {
   min-width: 0;
-  margin-top: 2px;
+  margin-top: var(--space-3xs);
   overflow: hidden;
 }
 
@@ -860,7 +860,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   position: absolute;
   top: var(--space-xs);
   left: var(--space-xs);
-  z-index: 1;
+  z-index: calc(var(--z-base) + 1);
   pointer-events: none;
 }
 
@@ -1074,7 +1074,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   position: absolute;
   right: var(--space-xs);
   bottom: var(--space-xs);
-  z-index: 1;
+  z-index: calc(var(--z-base) + 1);
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -1113,7 +1113,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   position: absolute;
   top: var(--space-xs);
   right: var(--space-xs);
-  z-index: 1;
+  z-index: calc(var(--z-base) + 1);
   display: inline-flex;
   flex-direction: column;
   justify-content: center;

@@ -30,7 +30,7 @@
   --surface: var(--paper);
   --surface-2: var(--paper-dim);
   --surface-ink: var(--ink);
-  --surface-raised: color-mix(in srgb, var(--paper) 72%, white);
+  --surface-raised: color-mix(in srgb, var(--paper) 72%, var(--surface-white));
   /* 浅底卡片 / 输入框（原 --surface-white 浅色用途） */
   --surface-card: #fff;
   /*
@@ -67,7 +67,7 @@
    */
   --pro-gradient: linear-gradient(120deg, #0f766e, #7fa88f, #8b7fb8);
   --pro-on-soft: #ffffff;
-  --pro-avatar-ring: color-mix(in srgb, #ffffff 55%, transparent);
+  --pro-avatar-ring: color-mix(in srgb, var(--pro-on-soft) 55%, transparent);
   /*
    * 禁用态蒙版滤镜（批 V5.1 · 取代「中性灰换色 / 裸 opacity」）。
    * opacity(0.55) = 旧 AppIconButton 裸 opacity 基准；saturate(0.65) 降饱和、保留色相线索。
@@ -93,8 +93,21 @@
   --surface-inverse: rgba(20, 24, 22, 0.88);
   --on-surface-inverse: #f4f7f5;
   --border-on-inverse: rgba(244, 247, 245, 0.85);
+  /*
+   * 实黑停色：仅供 color-mix / mask 基色（禁作 UI 填色）。
+   * mask 内仍须字面 #000（禁 mask 嵌套 var()）— 见豁免清单。
+   */
+  --ink-void: #000;
 
-  /* ── Spacing（自研；对齐 DESIGN.md，扩展密度保留 2xs） ── */
+  /*
+   * Pricing Pro 卡（sage 底）字色阶：收编原 rgb(196 224 210) / rgb(232 242 234)。
+   * --hero-fg（#dce8de）继续承担 chrome / 描边混色基。
+   */
+  --on-sage-fg: #c4e0d2;
+  --on-sage-bright: #e8f2ea;
+
+  /* ── Spacing（自研；对齐 DESIGN.md，扩展密度保留 3xs/2xs） ── */
+  --space-3xs: 2px; /* 发丝间距 / 微对齐（原字面 2px） */
   --space-2xs: 4px;
   --space-xs: 8px;
   --space-sm: 12px;
@@ -163,6 +176,7 @@
   --leading-relaxed: 1.5;
 
   /* ── Shape ── */
+  --radius-2xs: 2px; /* 发丝圆角（原字面 border-radius: 2px；--radius-xs 仍为 4px） */
   --radius-xs: 4px;
   --radius-sm: 8px;
   --radius: 10px;
@@ -170,6 +184,20 @@
   --radius-xl: 16px;
   --radius-full: 9999px;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /*
+   * 叠层六档（B6）：数值对齐既有字面量相对序，禁止改序。
+   * base 局部再叠用 calc(var(--z-base) + N)；content 注入面 2147483646/7 豁免。
+   * --z-sticky=60 对齐官网 nav（原 --z-nav）；扩展局部粘性 chrome 用 base+N，勿误用 sticky。
+   */
+  --z-base: 0;
+  --z-sticky: 60;
+  --z-dropdown: 20;
+  --z-modal: 40;
+  --z-popover: 10000;
+  --z-toast: 10000;
+  /* 官网 Nav 别名（site-critical / LanguageSwitcher） */
+  --z-nav: var(--z-sticky);
 
   /* ── Progress（AppLinearProgress 默认条高；额度条等可局部覆盖） ── */
   --progress-height: 6px;

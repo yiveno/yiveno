@@ -1027,7 +1027,7 @@ defineExpose({ focus, startVoiceDictation })
 .recall-composer-shell::before {
   position: absolute;
   inset: 0;
-  z-index: 0;
+  z-index: var(--z-base);
   border-radius: inherit;
   background: color-mix(in srgb, var(--surface-card) 62%, transparent);
   box-shadow: none;
@@ -1038,7 +1038,7 @@ defineExpose({ focus, startVoiceDictation })
 
 .recall-composer-shell > * {
   position: relative;
-  z-index: 1;
+  z-index: calc(var(--z-base) + 1);
 }
 
 .recall-composer-shell--listening {
@@ -1102,7 +1102,7 @@ defineExpose({ focus, startVoiceDictation })
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-3xs);
   margin-left: auto;
 }
 
@@ -1188,7 +1188,7 @@ defineExpose({ focus, startVoiceDictation })
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  padding: 2px 0;
+  padding: var(--space-3xs) 0;
   outline: none;
 }
 
@@ -1281,7 +1281,7 @@ defineExpose({ focus, startVoiceDictation })
   display: block;
   width: 10px;
   height: 10px;
-  border-radius: 2px;
+  border-radius: var(--radius-2xs);
   background: currentColor;
 }
 
