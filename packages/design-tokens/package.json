@@ -100,5 +100,11 @@
   },
   "engines": {
     "node": ">=18.0.0"
+  },
+  "scripts": {
+    "generate:accent": "bun ./scripts/generate-accent-tokens.mjs"
+  },
+  "devDependencies": {
+    "@material/material-color-utilities": "^0.3.0"
   }
 }

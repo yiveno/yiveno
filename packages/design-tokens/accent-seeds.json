@@ -1,0 +1,111 @@
+{
+  "$comment": "Accent HCT 种子（设计标准 §3.3.2）。改种子后跑 bun run tokens:generate-accent；禁运行时算色。",
+  "toneTargets": {
+    "lightAccent": 40,
+    "darkAccent": 80,
+    "lightHoverDelta": -6,
+    "darkHoverDelta": 8,
+    "lightOnStart": 95,
+    "darkOnStart": 10
+  },
+  "surfaceTint": {
+    "$comment": "同色相低 chroma 三档（背景/卡面/边框）+ raised；tone/chroma 锚定 sage 现观感。",
+    "light": {
+      "surface": { "tone": 95.5, "chroma": 4.64 },
+      "card": { "tone": 99.5, "chroma": 2.5 },
+      "border": { "tone": 85.27, "chroma": 9.6 },
+      "raised": { "tone": 96.66, "chroma": 3.83 },
+      "onSurface": "#222c24",
+      "onSurfaceMuted": "#586860"
+    },
+    "dark": {
+      "surface": { "tone": 13.31, "chroma": 7.53 },
+      "card": { "tone": 16.54, "chroma": 8.32 },
+      "border": { "tone": 30.12, "chroma": 10.85 },
+      "raised": { "tone": 18.5, "chroma": 7.5 },
+      "onSurface": "#d4ddd6",
+      "onSurfaceMuted": "#9aaba0"
+    },
+    "sageFrozen": {
+      "$comment": "sage 默认零变化锚点（与 dark.css 字面一致；禁止 HCT 重算改写）。",
+      "light": {
+        "surface": "#f0f3ee",
+        "card": "#ffffff",
+        "border": "#ced8cb",
+        "raised": "#f4f6f3"
+      },
+      "dark": {
+        "surface": "#1c2420",
+        "card": "#222b26",
+        "border": "#3d4a42",
+        "raised": "#252e29"
+      }
+    }
+  },
+  "presets": [
+    {
+      "id": "sage",
+      "label": "鼠尾草绿（默认）",
+      "seed": "#4b6054",
+      "writeAccentCss": false,
+      "writeDarkCss": true,
+      "freezeSurfaces": true
+    },
+    {
+      "id": "blue",
+      "label": "雾蓝",
+      "seed": "#2a5a8c",
+      "writeAccentCss": true,
+      "writeDarkCss": false,
+      "freezeSurfaces": false
+    },
+    {
+      "id": "amber",
+      "label": "琥珀棕",
+      "seed": "#7a4e14",
+      "writeAccentCss": true,
+      "writeDarkCss": false,
+      "freezeSurfaces": false
+    },
+    {
+      "id": "rose",
+      "label": "雾玫瑰",
+      "seed": "#8a3048",
+      "writeAccentCss": true,
+      "writeDarkCss": false,
+      "freezeSurfaces": false
+    },
+    {
+      "id": "violet",
+      "label": "雾紫",
+      "seed": "#5a3488",
+      "writeAccentCss": true,
+      "writeDarkCss": false,
+      "freezeSurfaces": false
+    },
+    {
+      "id": "graphite",
+      "label": "石墨灰",
+      "seed": "#3a4240",
+      "writeAccentCss": true,
+      "writeDarkCss": false,
+      "freezeSurfaces": false
+    },
+    {
+      "id": "teal",
+      "label": "青玉",
+      "seed": "#1a5f5b",
+      "writeAccentCss": true,
+      "writeDarkCss": false,
+      "freezeSurfaces": false
+    },
+    {
+      "id": "terracotta",
+      "label": "陶土",
+      "seed": "#8a3d28",
+      "writeAccentCss": true,
+      "writeDarkCss": false,
+      "freezeSurfaces": false
+    }
+  ]
+}

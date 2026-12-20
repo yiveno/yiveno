@@ -147,8 +147,13 @@ describe('SettingsAccentPicker', () => {
       /\.settings-accent-picker__swatch\[data-accent=['"]sage['"]\]\s*\{[\s\S]*?linear-gradient\(\s*to right/
     )
     expect(css).toMatch(/\.settings-accent-picker__menu:popover-open\s*\{/)
-    expect(css).toMatch(/position-try-fallbacks:\s*flip-block/)
-    expect(css).toMatch(/\.settings-group__card--appearance\s*\{[\s\S]*?overflow:\s*visible/)
+    expect(css).toMatch(/@position-try\s+--settings-accent-menu-flip-block/)
+    expect(css).toMatch(
+      /position-try-fallbacks:\s*[\s\S]*?--settings-accent-menu-flip-block[\s\S]*?flip-block/
+    )
+    expect(css).toMatch(
+      /\.settings-group__card\.settings-group__card--appearance\s*\{[\s\S]*?overflow:\s*visible/
+    )
     expect(css).toMatch(/\.settings-block--appearance\s*\{[\s\S]*?content-visibility:\s*visible/)
   })
 

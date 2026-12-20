@@ -308,61 +308,92 @@ function collectRows(scheme: string, vars: Map<string, string>, names: Set<strin
   return rows
 }
 
-/** 解析 accent.css 各预设块（含 dark 交叉选择器）。 */
+/**
+ * 解析 accent.css 各预设块。
+ * 块内为 light-dark(浅,深)；对 light/dark 两套表面各拆一枝断言（§3.3.2 双档）。
+ */
 function collectAccentRows(light: Map<string, string>, dark: Map<string, string>): ContrastRow[] {
   const accentCss = readFileSync(resolve(root, TOKEN_FILES.accent), 'utf8')
   const rows: ContrastRow[] = []
   for (const m of accentCss.matchAll(/:root((?:\[[^\]]+\])+)\s*\{([\s\S]*?)\}/g)) {
     const sel = m[1]!
     const decls = parseDecls(`:root{${m[2]}}`, /:root\s*\{([\s\S]*)\}/)
-    const base = sel.includes('dark') ? new Map(dark) : new Map(light)
-    for (const [k, v] of decls) base.set(k, v)
-    const label = `accent${sel}`
+    for (const scheme of ['light', 'dark'] as const) {
+      const base = new Map(scheme === 'light' ? light : dark)
+      for (const [k, v] of decls) {
+        base.set(k, pickLightDarkBranch(v, scheme))
+      }
+      // dark.css 表面亦可能是 light-dark；统一再拆枝，避免叠写歧义
+      for (const [k, v] of base) {
+        if (v.includes('light-dark(')) {
+          base.set(k, pickLightDarkBranch(v, scheme))
+        }
+      }
+      const label = `accent${sel}/${scheme}`
 
-    const accentHex = resolveSolid(base.get('--accent')!, base)
-    const onAccentHex = resolveSolid(base.get('--on-accent')!, base)
-    const hoverHex = resolveSolid(base.get('--accent-hover')!, base)
-    if (!accentHex || !onAccentHex || !hoverHex) {
-      throw new Error(`accent 块无法解析: ${sel}`)
-    }
-    rows.push({
-      scheme: label,
-      role: '--on-accent',
-      kind: 'text',
-      surface: '--accent',
-      ratio: contrast(onAccentHex, accentHex),
-      need: 4.5
-    })
-    for (const bgName of ['--surface', '--surface-card'] as const) {
-      const bgHex = resolveSolid(base.get(bgName)!, base)!
+      const accentHex = resolveSolid(base.get('--accent')!, base)
+      const onAccentHex = resolveSolid(base.get('--on-accent')!, base)
+      const hoverHex = resolveSolid(base.get('--accent-hover')!, base)
+      if (!accentHex || !onAccentHex || !hoverHex) {
+        throw new Error(`accent 块无法解析: ${sel}/${scheme}`)
+      }
       rows.push({
         scheme: label,
-        role: '--accent',
+        role: '--on-accent',
         kind: 'text',
-        surface: bgName,
-        ratio: contrast(accentHex, bgHex),
+        surface: '--accent',
+        ratio: contrast(onAccentHex, accentHex),
         need: 4.5
       })
-      rows.push({
-        scheme: label,
-        role: '--accent-hover',
-        kind: 'text',
-        surface: bgName,
-        ratio: contrast(hoverHex, bgHex),
-        need: 4.5
-      })
-    }
-    for (const bgName of ['--surface', '--surface-raised', '--surface-card'] as const) {
-      const bgHex = resolveSolid(base.get(bgName)!, base)!
-      const ringHex = resolveRoleOnBg(base.get('--focus-ring')!, base, bgHex)!
-      rows.push({
-        scheme: label,
-        role: '--focus-ring',
-        kind: 'non-text',
-        surface: bgName,
-        ratio: contrast(ringHex, bgHex),
-        need: 3.0
-      })
+      for (const bgName of ['--surface', '--surface-card'] as const) {
+        const bgHex = resolveSolid(pickLightDarkBranch(base.get(bgName)!, scheme), base)!
+        rows.push({
+          scheme: label,
+          role: '--accent',
+          kind: 'text',
+          surface: bgName,
+          ratio: contrast(accentHex, bgHex),
+          need: 4.5
+        })
+        rows.push({
+          scheme: label,
+          role: '--accent-hover',
+          kind: 'text',
+          surface: bgName,
+          ratio: contrast(hoverHex, bgHex),
+          need: 4.5
+        })
+      }
+      for (const bgName of ['--surface', '--surface-raised', '--surface-card'] as const) {
+        const bgRaw = base.get(bgName)
+        if (!bgRaw) continue
+        const bgHex = resolveSolid(pickLightDarkBranch(bgRaw, scheme), base)
+        if (!bgHex) continue
+        const ringHex = resolveRoleOnBg(base.get('--focus-ring')!, base, bgHex)!
+        rows.push({
+          scheme: label,
+          role: '--focus-ring',
+          kind: 'non-text',
+          surface: bgName,
+          ratio: contrast(ringHex, bgHex),
+          need: 3.0
+        })
+        // 染色底正文：全局 --on-surface 对预设 surface/card/raised ≥4.5
+        const onSurfaceHex = resolveSolid(
+          pickLightDarkBranch(base.get('--on-surface')!, scheme),
+          base
+        )
+        if (onSurfaceHex) {
+          rows.push({
+            scheme: label,
+            role: '--on-surface',
+            kind: 'text',
+            surface: bgName,
+            ratio: contrast(onSurfaceHex, bgHex),
+            need: 4.5
+          })
+        }
+      }
     }
   }
   return rows

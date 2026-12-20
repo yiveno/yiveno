@@ -1,61 +1,115 @@
 /**
- * 扩展专属 Accent 强调色预设覆盖（由 DOM `data-accent` 驱动）。
+ * 扩展专属 Accent 强调色 + surface 染色覆盖（由 DOM `data-accent` 驱动）。
  *
  * - 仅由 extension-ui.css / 划词·语音 Shadow 注入；官网不 import 本文件。
- * - Sage 为默认：不写选择器，吃 dark.css 的 light-dark 原值（零差异）。
- * - 只覆写强调色系三元：`--accent` / `--accent-hover` / `--on-accent`。
+ * - Sage 为默认：不写选择器，吃 dark.css 的 light-dark 原值（表面+强调零差异锚点）。
+ * - 覆写：`--accent` / `--accent-hover` / `--on-accent`；
+ *   以及同色相低 chroma 三档 `--surface` / `--surface-card` / `--border`
+ *   （+ `--surface-raised`；`--surface-white` / `--surface-2` / `--surface-chrome` 派生）。
  *   派生项（focus-ring / surface-accent-soft / voice-meter / primary-alpha）
- *   经 `var(--accent)` 自动跟随；`semantic-info` 已解耦为中性语义色、不随 Accent。
+ *   经 `var(--accent)` / `var(--surface)` 自动跟随；`semantic-info` 不随 Accent。
  *   Pro 渐变不在此文件、不随 Accent。
  * - 每预设浅/深一对同色相字面，经 `light-dark()` 随 `:root` color-scheme 切换
  *  （由 `data-color-scheme` 驱动）；禁再写 `data-color-scheme=dark` 分块。
+ * - 生成口径（设计标准 §3.3.2）：HCT；`bun run tokens:generate-accent` 构建期写入；
+ *   种子 `accent-seeds.json`。对比度 ≥4.5（含染色底正文）契约断言不变。
+ * - 请勿手改本文件色值；改种子后重跑生成脚本。
  */
 
-/* ── Blue ── */
+/* ── Blue · seed #2a5a8c · hue 255.193 ── */
 :root[data-accent='blue'] {
-  --accent: light-dark(#2a5a8c, #6eb0e8);
-  --accent-hover: light-dark(#224a73, #88beec);
-  --on-accent: light-dark(#d6e8f7, #0f1a24);
+  --surface: light-dark(#f2f2f6, #1f2328);
+  --surface-card: light-dark(#fffdff, #252930);
+  --surface-raised: light-dark(#f6f5f8, #292d34);
+  --surface-white: var(--surface-card);
+  --surface-2: color-mix(in srgb, var(--surface) 82%, var(--border));
+  --surface-chrome: color-mix(in srgb, var(--surface) 55%, var(--surface-2));
+  --border: light-dark(#d0d5e0, #414752);
+  --accent: light-dark(#326193, #a0c9ff);
+  --accent-hover: light-dark(#205284, #c8dfff);
+  --on-accent: light-dark(#eaf1ff, #001c37);
 }
 
-/* ── Amber ── */
+/* ── Amber · seed #7a4e14 · hue 67.972 ── */
 :root[data-accent='amber'] {
-  --accent: light-dark(#7a4e14, #e0b05a);
-  --accent-hover: light-dark(#644010, #e6be78);
-  --on-accent: light-dark(#f7ecd8, #1a1408);
+  --surface: light-dark(#fcf0e7, #292118);
+  --surface-card: light-dark(#fffdff, #31271d);
+  --surface-raised: light-dark(#fef4ec, #352b22);
+  --surface-white: var(--surface-card);
+  --surface-2: color-mix(in srgb, var(--surface) 82%, var(--border));
+  --surface-chrome: color-mix(in srgb, var(--surface) 55%, var(--surface-2));
+  --border: light-dark(#e6d2c0, #534435);
+  --accent: light-dark(#805319, #f7bb77);
+  --accent-hover: light-dark(#70450b, #ffd6ab);
+  --on-accent: light-dark(#ffeedf, #2b1700);
 }
 
-/* ── Rose ── */
+/* ── Rose · seed #8a3048 · hue 6.741 ── */
 :root[data-accent='rose'] {
-  --accent: light-dark(#8a3048, #e088a0);
-  --accent-hover: light-dark(#71273b, #e69db1);
-  --on-accent: light-dark(#f7dfe6, #1c1014);
+  --surface: light-dark(#fdeff0, #2b1f21);
+  --surface-card: light-dark(#fffdff, #332628);
+  --surface-raised: light-dark(#fff3f3, #362a2c);
+  --surface-white: var(--surface-card);
+  --surface-2: color-mix(in srgb, var(--surface) 82%, var(--border));
+  --surface-chrome: color-mix(in srgb, var(--surface) 55%, var(--surface-2));
+  --border: light-dark(#e8cfd2, #564245);
+  --accent: light-dark(#9c3e56, #ffb1c0);
+  --accent-hover: light-dark(#8a3048, #ffd1d8);
+  --on-accent: light-dark(#ffecee, #3f0016);
 }
 
-/* ── Violet ── */
+/* ── Violet · seed #5a3488 · hue 307.814 ── */
 :root[data-accent='violet'] {
-  --accent: light-dark(#5a3488, #b894e0);
-  --accent-hover: light-dark(#4a2b70, #c5a7e6);
-  --on-accent: light-dark(#ebe0f7, #140f1c);
+  --surface: light-dark(#f7f0f6, #252128);
+  --surface-card: light-dark(#fffdff, #2c2730);
+  --surface-raised: light-dark(#faf4f8, #302c33);
+  --surface-white: var(--surface-card);
+  --surface-2: color-mix(in srgb, var(--surface) 82%, var(--border));
+  --surface-chrome: color-mix(in srgb, var(--surface) 55%, var(--surface-2));
+  --border: light-dark(#dbd2e0, #4b4451);
+  --accent: light-dark(#724ca1, #d9b9ff);
+  --accent-hover: light-dark(#633d91, #ead5ff);
+  --on-accent: light-dark(#f9edff, #2a0054);
 }
 
-/* ── Graphite ── */
+/* ── Graphite · seed #3a4240 · hue 184.304 ── */
 :root[data-accent='graphite'] {
-  --accent: light-dark(#3a4240, #a8b2ae);
-  --accent-hover: light-dark(#303634, #b8c0bd);
-  --on-accent: light-dark(#e4e8e6, #121614);
+  --surface: light-dark(#eff3f1, #1b2422);
+  --surface-card: light-dark(#fefefc, #212b29);
+  --surface-raised: light-dark(#f4f6f4, #262f2d);
+  --surface-white: var(--surface-card);
+  --surface-2: color-mix(in srgb, var(--surface) 82%, var(--border));
+  --surface-chrome: color-mix(in srgb, var(--surface) 55%, var(--surface-2));
+  --border: light-dark(#cad8d4, #3b4a47);
+  --accent: light-dark(#545c5a, #c0c8c5);
+  --accent-hover: light-dark(#464e4c, #d6dfdc);
+  --on-accent: light-dark(#eaf3ef, #151d1b);
 }
 
-/* ── Teal ── */
+/* ── Teal · seed #1a5f5b · hue 191.309 ── */
 :root[data-accent='teal'] {
-  --accent: light-dark(#1a5f5b, #5ec4bc);
-  --accent-hover: light-dark(#154e4b, #7bcfc8);
-  --on-accent: light-dark(#d5f0ed, #0c1a18);
+  --surface: light-dark(#eff3f1, #1b2423);
+  --surface-card: light-dark(#fefefc, #212b2a);
+  --surface-raised: light-dark(#f4f6f5, #262f2e);
+  --surface-white: var(--surface-card);
+  --surface-2: color-mix(in srgb, var(--surface) 82%, var(--border));
+  --surface-chrome: color-mix(in srgb, var(--surface) 55%, var(--surface-2));
+  --border: light-dark(#cad8d6, #3b4a48);
+  --accent: light-dark(#266864, #92d2cd);
+  --accent-hover: light-dark(#125956, #a8e9e3);
+  --on-accent: light-dark(#bcfdf7, #00201e);
 }
 
-/* ── Terracotta ── */
+/* ── Terracotta · seed #8a3d28 · hue 33.397 ── */
 :root[data-accent='terracotta'] {
-  --accent: light-dark(#8a3d28, #e09270);
-  --accent-hover: light-dark(#713221, #e6a68a);
-  --on-accent: light-dark(#f6e4dc, #1a120e);
+  --surface: light-dark(#feefeb, #2b1f1c);
+  --surface-card: light-dark(#fffdff, #342622);
+  --surface-raised: light-dark(#fff3f0, #372a27);
+  --surface-white: var(--surface-card);
+  --surface-2: color-mix(in srgb, var(--surface) 82%, var(--border));
+  --surface-chrome: color-mix(in srgb, var(--surface) 55%, var(--surface-2));
+  --border: light-dark(#eacfc9, #57423d);
+  --accent: light-dark(#974731, #ffb5a1);
+  --accent-hover: light-dark(#853924, #ffd3c8);
+  --on-accent: light-dark(#ffede9, #3b0800);
 }

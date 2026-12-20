@@ -5,15 +5,12 @@
 
 /**
  * Appearance：关 content-visibility（避免 paint contain 干扰 popover 锚）。
- * 卡 overflow:visible：兜底祖先裁切（主路径仍靠 popover top layer）。
+ * 卡 overflow 见后文 `.settings-group__card.settings-group__card--appearance`
+ * （须压过基类 overflow:hidden；主路径仍靠 popover top layer）。
  */
 .settings-block--appearance {
   content-visibility: visible;
   contain-intrinsic-size: none;
-}
-
-.settings-group__card--appearance {
-  overflow: visible;
 }
 
 /**
@@ -222,6 +219,14 @@ button.settings-privacy-banner__link {
   border-radius: var(--radius-lg);
   background: var(--surface-raised);
   overflow: hidden;
+}
+
+/**
+ * Appearance 卡：双 class 压过基类 overflow:hidden（单 class 写在文件前部会被后置基类盖掉）。
+ * popover=auto 进 top layer 后本条为祖先裁切兜底。
+ */
+.settings-group__card.settings-group__card--appearance {
+  overflow: visible;
 }
 
 .settings-group__card--danger {
@@ -1352,35 +1357,35 @@ button.settings-privacy-banner__link {
  */
 /* stylelint-disable color-no-hex -- Accent 色点与 accent-preference 同源字面量 */
 .settings-accent-picker__swatch[data-accent='sage'] {
-  background: linear-gradient(to right, #4b6054 50%, #8fad9c 50%);
+  background: linear-gradient(to right, #4c6155 50%, #b5ccbd 50%);
 }
 
 .settings-accent-picker__swatch[data-accent='blue'] {
-  background: linear-gradient(to right, #2a5a8c 50%, #6eb0e8 50%);
+  background: linear-gradient(to right, #326193 50%, #a0c9ff 50%);
 }
 
 .settings-accent-picker__swatch[data-accent='amber'] {
-  background: linear-gradient(to right, #7a4e14 50%, #e0b05a 50%);
+  background: linear-gradient(to right, #805319 50%, #f7bb77 50%);
 }
 
 .settings-accent-picker__swatch[data-accent='rose'] {
-  background: linear-gradient(to right, #8a3048 50%, #e088a0 50%);
+  background: linear-gradient(to right, #9c3e56 50%, #ffb1c0 50%);
 }
 
 .settings-accent-picker__swatch[data-accent='violet'] {
-  background: linear-gradient(to right, #5a3488 50%, #b894e0 50%);
+  background: linear-gradient(to right, #724ca1 50%, #d9b9ff 50%);
 }
 
 .settings-accent-picker__swatch[data-accent='graphite'] {
-  background: linear-gradient(to right, #3a4240 50%, #a8b2ae 50%);
+  background: linear-gradient(to right, #545c5a 50%, #c0c8c5 50%);
 }
 
 .settings-accent-picker__swatch[data-accent='teal'] {
-  background: linear-gradient(to right, #1a5f5b 50%, #5ec4bc 50%);
+  background: linear-gradient(to right, #266864 50%, #92d2cd 50%);
 }
 
 .settings-accent-picker__swatch[data-accent='terracotta'] {
-  background: linear-gradient(to right, #8a3d28 50%, #e09270 50%);
+  background: linear-gradient(to right, #974731 50%, #ffb5a1 50%);
 }
 /* stylelint-enable color-no-hex */
 
@@ -1398,11 +1403,33 @@ button.settings-privacy-banner__link {
 
 /*
  * 菜单 popover=auto → top layer（不受祖先 overflow / paint contain 裁切）。
- * 显式锚：宽≥触发器、右缘对齐、下优先；position-try 翻块/翻行保视口内完整可见。
+ * 显式锚：宽≥触发器、右缘对齐、下优先；@position-try + flip 保视口内完整可见。
  * display 仅 :popover-open 设（避免压掉 UA 关闭态 display:none）。禁 JS 量测。
  */
+@position-try --settings-accent-menu-flip-block {
+  top: auto;
+  bottom: calc(anchor(top) + var(--space-2xs));
+  right: anchor(right);
+  left: auto;
+}
+
+@position-try --settings-accent-menu-flip-inline {
+  top: calc(anchor(bottom) + var(--space-2xs));
+  bottom: auto;
+  right: auto;
+  left: anchor(left);
+}
+
+@position-try --settings-accent-menu-flip-both {
+  top: auto;
+  bottom: calc(anchor(top) + var(--space-2xs));
+  right: auto;
+  left: anchor(left);
+}
+
 .settings-accent-picker__menu {
   box-sizing: border-box;
+  position: fixed;
   inset: auto;
   width: max(anchor-size(width), 140px);
   max-width: min(100vw - 16px, 20rem);
@@ -1422,6 +1449,9 @@ button.settings-privacy-banner__link {
   left: auto;
   bottom: auto;
   position-try-fallbacks:
+    --settings-accent-menu-flip-block,
+    --settings-accent-menu-flip-inline,
+    --settings-accent-menu-flip-both,
     flip-block,
     flip-inline,
     flip-block flip-inline;

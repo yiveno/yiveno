@@ -15,7 +15,14 @@ import {
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
-const REQUIRED_ACCENT_TOKENS = ['--accent', '--accent-hover', '--on-accent'] as const
+const REQUIRED_ACCENT_TOKENS = [
+  '--accent',
+  '--accent-hover',
+  '--on-accent',
+  '--surface',
+  '--surface-card',
+  '--border'
+] as const
 
 function parseBlockBody(css: string, selector: string): string | null {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -51,7 +58,7 @@ describe('accent.css 覆盖完整性', () => {
     expect(accentCss).not.toMatch(/data-accent\s*=\s*['"]sage['"]/)
   })
 
-  it('七个非默认预设各一块选择器；三元齐全且为 light-dark 双档', () => {
+  it('七个非默认预设各一块选择器；强调三元+表面三档齐全且为 light-dark 双档', () => {
     const nonDefault = ACCENT_PREFERENCES.filter(id => id !== 'sage')
     for (const id of nonDefault) {
       const sel = `:root[data-accent='${id}']`
@@ -65,29 +72,36 @@ describe('accent.css 覆盖完整性', () => {
         const pair = lightDarkPair(body!, token)
         expect(pair, `${id} ${token} 须 light-dark(浅, 深)`).not.toBeNull()
       }
+      expect(body!).toMatch(/--surface-white:\s*var\(--surface-card\)/)
     }
   })
 
-  it('accent.css light-dark 双档与 ACCENT_TOKEN_VALUES 对齐', () => {
+  it('accent.css light-dark 双档与 ACCENT_TOKEN_VALUES 对齐（强调+表面）', () => {
     const nonDefault = ACCENT_PREFERENCES.filter(id => id !== 'sage') as AccentPreference[]
     const tokenMap = {
       '--accent': 'accent',
       '--accent-hover': 'accentHover',
-      '--on-accent': 'onAccent'
+      '--on-accent': 'onAccent',
+      '--surface': 'surface',
+      '--surface-card': 'surfaceCard',
+      '--border': 'border'
     } as const
     for (const id of nonDefault) {
       const body = parseBlockBody(accentCss, `:root[data-accent='${id}']`)!
       for (const [cssToken, key] of Object.entries(tokenMap)) {
         const pair = lightDarkPair(body, cssToken)!
         const expected = ACCENT_TOKEN_VALUES[id]
-        expect(pair.light).toBe(
-          expected.light[key as 'accent' | 'accentHover' | 'onAccent'].toLowerCase()
-        )
-        expect(pair.dark).toBe(
-          expected.dark[key as 'accent' | 'accentHover' | 'onAccent'].toLowerCase()
-        )
+        expect(pair.light).toBe(expected.light[key].toLowerCase())
+        expect(pair.dark).toBe(expected.dark[key].toLowerCase())
       }
     }
+  })
+
+  it('dark.css 表面字面保持 sage 锚点（脚本不得改写表面段）', () => {
+    const darkCss = readFileSync(resolve(root, 'packages/design-tokens/css/dark.css'), 'utf8')
+    expect(darkCss).toMatch(/--surface:\s*light-dark\(\s*#f0f3ee\s*,\s*#1c2420\s*\)/)
+    expect(darkCss).toMatch(/--surface-card:\s*light-dark\(\s*#ffffff\s*,\s*#222b26\s*\)/)
+    expect(darkCss).toMatch(/--border:\s*light-dark\(\s*#ced8cb\s*,\s*#3d4a42\s*\)/)
   })
 
   it('accent.css 不出现在 website 源码引用中', () => {

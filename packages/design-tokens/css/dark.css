@@ -31,9 +31,9 @@
   /* ── 边框 / 强调 ── */
   --border: light-dark(#ced8cb, #3d4a42);
   --border-control: light-dark(#7d8c82, #6e7f74);
-  --accent: light-dark(#4b6054, #8fad9c);
-  --accent-hover: light-dark(#3a4e44, #a8c4b4);
-  --on-accent: light-dark(#d8ede2, #14201a);
+  --accent: light-dark(#4c6155, #b5ccbd);
+  --accent-hover: light-dark(#3e5247, #cbe2d3);
+  --on-accent: light-dark(#dff7e7, #0b1f16);
   --danger: light-dark(#9f593b, #d4896a);
   --on-danger: light-dark(#f0f3ee, #1c2420);
 
