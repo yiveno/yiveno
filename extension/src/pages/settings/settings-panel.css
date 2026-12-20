@@ -747,10 +747,39 @@ button.settings-privacy-banner__link {
 }
 
 .settings-details {
+  interpolate-size: allow-keywords;
   padding: var(--space-sm) var(--space-md);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface-raised);
+}
+
+/*
+ * 原生 details 平滑展开：::details-content 高度 0↔auto（下限 148）。
+ * open 起点靠 @starting-style；关合收至 0。
+ */
+.settings-details::details-content {
+  height: 0;
+  overflow: hidden;
+  transition:
+    height var(--motion-duration-enter) var(--motion-easing-emphasized),
+    content-visibility var(--motion-duration-enter) allow-discrete;
+}
+
+.settings-details[open]::details-content {
+  height: auto;
+}
+
+@starting-style {
+  .settings-details[open]::details-content {
+    height: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-details::details-content {
+    transition: none;
+  }
 }
 
 .settings-details__summary {

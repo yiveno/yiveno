@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * 带弹出菜单的按钮：点击 / 键盘展开；支持键盘导航、Esc 关闭与点击外部关闭。
- * 不悬停预展开（一律 click / ArrowDown|Up）。
+ * 带弹出菜单的按钮：点击 / 键盘展开；popover=auto + CSS anchor；
+ * 保留方向键 roving / Esc 回焦；光驱退与 Esc 关由浏览器承担。
  */
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import type { AppIconName } from '@/ui/icons/icon-paths'
@@ -47,15 +47,20 @@ export type AppMenuButtonItem = {
 }
 
 const open = ref(false)
-const rootRef = ref<HTMLElement | null>(null)
 const triggerRef = ref<HTMLButtonElement | null>(null)
+const panelRef = ref<HTMLElement | null>(null)
+/** 本实例锚名，避免同页多菜单抢锚 */
+const anchorName = `--app-menu-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+const rootStyle = computed(() => ({
+  '--app-menu-anchor': anchorName
+}))
 
 function getMenuItems(): HTMLButtonElement[] {
-  const root = rootRef.value
-  if (!root) {
+  const panel = panelRef.value
+  if (!panel) {
     return []
   }
-  return [...root.querySelectorAll<HTMLButtonElement>('.app-menu-button__item')]
+  return [...panel.querySelectorAll<HTMLButtonElement>('.app-menu-button__item')]
 }
 
 function focusMenuItem(index: number): void {
@@ -72,17 +77,38 @@ function focusTriggerIfPresent(): void {
   triggerRef.value?.focus()
 }
 
-function setOpen(next: boolean): void {
-  if (props.disabled) {
-    open.value = false
+function closeMenu(): void {
+  const panel = panelRef.value
+  if (panel && typeof panel.hidePopover === 'function' && open.value) {
+    panel.hidePopover()
     return
   }
-  open.value = next
+  open.value = false
+}
+
+function openMenu(): void {
+  if (props.disabled) {
+    return
+  }
+  const panel = panelRef.value
+  if (panel && typeof panel.showPopover === 'function') {
+    panel.showPopover()
+  }
+}
+
+function toggleMenu(): void {
+  if (props.disabled) {
+    return
+  }
+  const panel = panelRef.value
+  if (panel && typeof panel.togglePopover === 'function') {
+    panel.togglePopover()
+  }
 }
 
 /** 关闭菜单并把焦点还回触发器（触发器仍在 DOM 时）。 */
 function closeAndRestoreFocus(): void {
-  setOpen(false)
+  closeMenu()
   void nextTick(() => {
     focusTriggerIfPresent()
   })
@@ -92,7 +118,7 @@ function handleTriggerClick(): void {
   if (props.disabled) {
     return
   }
-  setOpen(!open.value)
+  toggleMenu()
 }
 
 function handleItemClick(id: string): void {
@@ -105,7 +131,7 @@ function openViaKeyboard(focusTarget: 'first' | 'last'): void {
   if (props.disabled) {
     return
   }
-  setOpen(true)
+  openMenu()
   void nextTick(() => {
     const items = getMenuItems()
     if (focusTarget === 'first') {
@@ -169,60 +195,34 @@ function handleItemKeyDown(event: KeyboardEvent, index: number): void {
   }
 }
 
-function onDocumentPointerDown(event: PointerEvent): void {
-  const root = rootRef.value
-  if (!root || !open.value) {
+function onPanelToggle(event: Event): void {
+  const next = (event as ToggleEvent).newState === 'open'
+  open.value = next
+  if (!next) {
     return
   }
-  if (!root.contains(event.target as Node)) {
-    closeAndRestoreFocus()
-  }
-}
-
-function onDocumentKeyDown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && open.value) {
-    event.preventDefault()
-    closeAndRestoreFocus()
-  }
-}
-
-function bindDocumentListeners(): void {
-  document.addEventListener('pointerdown', onDocumentPointerDown, true)
-  document.addEventListener('keydown', onDocumentKeyDown)
-}
-
-function unbindDocumentListeners(): void {
-  document.removeEventListener('pointerdown', onDocumentPointerDown, true)
-  document.removeEventListener('keydown', onDocumentKeyDown)
+  // 键盘路径已在 openViaKeyboard 移焦；点击打开不抢焦
 }
 
 watch(
   () => props.disabled,
   disabled => {
     if (disabled) {
-      setOpen(false)
+      closeMenu()
     }
   }
 )
 
-watch(open, isOpen => {
-  if (isOpen) {
-    bindDocumentListeners()
-    return
-  }
-  unbindDocumentListeners()
-})
-
 onBeforeUnmount(() => {
-  unbindDocumentListeners()
+  closeMenu()
 })
 </script>
 
 <template>
   <div
-    ref="rootRef"
     class="app-menu-button"
     :class="[`app-menu-button--${placement}`, { 'app-menu-button--open': open }]"
+    :style="rootStyle"
   >
     <button
       ref="triggerRef"
@@ -254,20 +254,25 @@ onBeforeUnmount(() => {
       />
     </button>
 
-    <div v-if="open" class="app-menu-button__flyout">
-      <div class="app-menu-button__panel" role="menu" :aria-label="label">
-        <button
-          v-for="(item, index) in items"
-          :key="item.id"
-          type="button"
-          class="app-menu-button__item list-selection-item list-selection-item--roving"
-          role="menuitem"
-          @click="handleItemClick(item.id)"
-          @keydown="handleItemKeyDown($event, index)"
-        >
-          {{ item.label }}
-        </button>
-      </div>
+    <div
+      ref="panelRef"
+      class="app-menu-button__panel"
+      popover="auto"
+      role="menu"
+      :aria-label="label"
+      @toggle="onPanelToggle"
+    >
+      <button
+        v-for="(item, index) in items"
+        :key="item.id"
+        type="button"
+        class="app-menu-button__item list-selection-item list-selection-item--roving"
+        role="menuitem"
+        @click="handleItemClick(item.id)"
+        @keydown="handleItemKeyDown($event, index)"
+      >
+        {{ item.label }}
+      </button>
     </div>
   </div>
 </template>
@@ -296,6 +301,7 @@ onBeforeUnmount(() => {
     background-color var(--motion-duration-fast) var(--motion-easing-standard),
     color var(--motion-duration-fast) var(--motion-easing-standard),
     border-color var(--motion-duration-fast) var(--motion-easing-standard);
+  anchor-name: var(--app-menu-anchor);
 }
 
 .app-menu-button__trigger--outlined {
@@ -396,6 +402,11 @@ onBeforeUnmount(() => {
   cursor: not-allowed;
 }
 
+.app-menu-button__label {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
 .app-menu-button__chevron {
   flex-shrink: 0;
   opacity: 0.72;
@@ -410,33 +421,37 @@ onBeforeUnmount(() => {
   transform: rotate(0deg);
 }
 
-.app-menu-button__flyout {
-  position: absolute;
-  right: 0;
-  z-index: var(--z-dropdown);
-  min-width: 100%;
-}
-
-.app-menu-button--top .app-menu-button__flyout {
-  bottom: 100%;
-  padding-bottom: var(--space-2xs);
-}
-
-.app-menu-button--bottom .app-menu-button__flyout {
-  top: 100%;
-  padding-top: var(--space-2xs);
-}
-
+/*
+ * 菜单 popover=auto：顶层；相对触发器锚定位；top=上方、bottom=下方。
+ * 光驱退 / Esc 关由 UA；禁 document 监听。
+ */
 .app-menu-button__panel {
+  z-index: var(--z-popover);
   display: flex;
   flex-direction: column;
-  min-width: 9.5rem;
+  box-sizing: border-box;
+  inset: auto;
+  min-width: max(anchor-size(width), 9.5rem);
   max-width: min(20rem, calc(100vw - 2 * var(--space-md)));
+  margin: 0;
   padding: var(--space-2xs);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-card);
   box-shadow: var(--shadow-ink-md);
+  position-anchor: var(--app-menu-anchor);
+  right: anchor(right);
+  left: auto;
+}
+
+.app-menu-button--top .app-menu-button__panel {
+  top: auto;
+  bottom: calc(anchor(top) + var(--space-2xs));
+}
+
+.app-menu-button--bottom .app-menu-button__panel {
+  top: calc(anchor(bottom) + var(--space-2xs));
+  bottom: auto;
 }
 
 .app-menu-button__item {

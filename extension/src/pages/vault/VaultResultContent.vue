@@ -5,7 +5,7 @@
  * 显式 listRefreshing：延迟防闪后叠模糊遮罩 + loading 图标（不用进度条）。
  * ready 切 tab / 默认同视图静默重拉不置本态（见 vault-excerpt-list-loading）。
  */
-import { computed, onBeforeUnmount, ref, watch, type ComponentPublicInstance } from 'vue'
+import { computed, ref, type ComponentPublicInstance } from 'vue'
 
 import type { BookmarkVaultIndex, BookmarkVaultIndexNode } from '@/core/memory/bookmark-vault-index'
 import {
@@ -105,9 +105,6 @@ defineExpose({
 /** 首屏加载骨架卡片条数（约一屏）。 */
 const VAULT_LOADING_SKELETON_COUNT = 6
 
-/** 刷新不足此时长不显现遮罩，避免快刷闪一下。 */
-const REFRESH_OVERLAY_SHOW_DELAY_MS = 150
-
 const keepTreeMounted = computed(() =>
   shouldKeepBookmarkTreeMounted(props.treeKeepaliveIndex, props.treeBrowseSessionEntered)
 )
@@ -120,39 +117,10 @@ const treeSyncReady = computed(() => {
   return props.bookmarkSyncReady
 })
 
+/** 显式刷新中：遮罩显现延迟由 CSS animation-delay 承担。 */
 const showListRefreshing = computed(() => {
   const result = props.result
   return (result.kind === 'flat' || result.kind === 'tree') && result.listRefreshing
-})
-
-/** 视觉遮罩是否显现（延迟后才 true；结束立即关）。 */
-const refreshOverlayVisible = ref(false)
-let refreshOverlayDelayTimer: ReturnType<typeof setTimeout> | null = null
-
-watch(
-  showListRefreshing,
-  refreshing => {
-    if (refreshOverlayDelayTimer !== null) {
-      clearTimeout(refreshOverlayDelayTimer)
-      refreshOverlayDelayTimer = null
-    }
-    if (refreshing) {
-      refreshOverlayDelayTimer = setTimeout(() => {
-        refreshOverlayDelayTimer = null
-        refreshOverlayVisible.value = true
-      }, REFRESH_OVERLAY_SHOW_DELAY_MS)
-      return
-    }
-    refreshOverlayVisible.value = false
-  },
-  { immediate: true }
-)
-
-onBeforeUnmount(() => {
-  if (refreshOverlayDelayTimer !== null) {
-    clearTimeout(refreshOverlayDelayTimer)
-    refreshOverlayDelayTimer = null
-  }
 })
 
 const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, (_, i) => i)
@@ -400,10 +368,10 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
       />
     </div>
 
-    <!-- 恒挂载：仅 opacity / pointer-events，零布局占位 -->
+    <!-- 恒挂载：仅 opacity / pointer-events，零布局占位；延迟期 pointer-events none -->
     <div
       class="vault-refresh-overlay"
-      :class="{ 'vault-refresh-overlay--visible': refreshOverlayVisible }"
+      :class="{ 'vault-refresh-overlay--active': showListRefreshing }"
       aria-hidden="true"
     >
       <div class="vault-refresh-spinner">
@@ -494,17 +462,32 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
   justify-content: center;
   align-items: center;
 
-  /* 半透明 surface + 模糊：内容仍可见轮廓，交互被拦截 */
+  /* 半透明 surface + 模糊：内容仍可见轮廓；默认不拦交互 */
   background: color-mix(in srgb, var(--surface) 62%, transparent);
   opacity: 0;
   pointer-events: none;
   backdrop-filter: blur(6px);
-  transition: opacity var(--motion-duration-fade) var(--motion-easing-standard, ease);
 }
 
-.vault-refresh-overlay--visible {
-  opacity: 1;
-  pointer-events: auto;
+/*
+ * 延迟 150ms 再淡入（防快刷闪）；animation-delay 期内 fill backwards = 起点态
+ * （opacity 0 + pointer-events none）；结束立即摘 class → 瞬时收起。
+ */
+.vault-refresh-overlay--active {
+  animation: vault-refresh-appear var(--motion-duration-fade) var(--motion-easing-standard, ease)
+    150ms both;
+}
+
+@keyframes vault-refresh-appear {
+  from {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  to {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .vault-refresh-spinner {
@@ -520,8 +503,10 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vault-refresh-overlay {
-    transition: none;
+  .vault-refresh-overlay--active {
+    animation: none;
+    opacity: 1;
+    pointer-events: auto;
   }
 
   .vault-refresh-spinner {

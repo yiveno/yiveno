@@ -195,10 +195,11 @@ describe('DetailNoteTimeline 行为', () => {
     expect(m.root.querySelector('.detail-note-list--collapsing')).toBeTruthy()
     expect(m.root.querySelector('.detail-note-item-leave-active')).toBeTruthy()
 
-    // 空白占位修法：量高钩子 + height/margin 进 transition；禁止 absolute
-    expect(SOURCE).toContain('空白占位根源')
+    // 进/离场高度：interpolate-size + Transition 类；禁 JS 量高；禁 absolute leave
+    expect(SOURCE).toContain('interpolate-size: allow-keywords')
     expect(SOURCE).toContain('onBeforeLeave')
-    expect(SOURCE).toContain('onBeforeEnter')
+    expect(SOURCE).not.toContain('onBeforeEnter')
+    expect(SOURCE).not.toContain('clearItemSizeInline')
     expect(SOURCE).toContain('height var(--detail-note-dur)')
     expect(SOURCE).toContain('margin-block-start var(--detail-note-dur)')
     expect(SOURCE).toContain('.detail-note-item + .detail-note-item')

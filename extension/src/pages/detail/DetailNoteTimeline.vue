@@ -589,62 +589,12 @@ function railDurVar(): string {
 }
 
 /**
- * 收起空白根源：leave 只淡出/位移，高度仍占文档流 → 节点「消失」后留白，
- * 等 Transition 卸 DOM 才塌高度；错峰时末条先淡出，空白段更明显。
- * 修法：leave/enter 与透明度同帧过渡 height + margin-block-start（列表用相邻 margin
- * 代替 gap，避免 height:0 仍吃 gap）；钩子量高，CSS 过渡时长与错峰一致。
+ * 进/离场高度：CSS `interpolate-size: allow-keywords` + Transition 类
+ * （height 0↔auto / margin）；离场前摘掉「最新」实心点，避免双实心。
  */
-function clearItemSizeInline(el: Element): void {
-  const node = el as HTMLElement
-  node.style.height = ''
-  node.style.overflow = ''
-  node.style.marginBlockStart = ''
-}
-
 function onBeforeLeave(el: Element): void {
-  // 离场节点不再参与「最新」实心点；立即让位给下一条（避免 leave 期间双实心）
   el.classList.remove('detail-note-item--latest')
   el.querySelector('.detail-note-dot--latest')?.classList.remove('detail-note-dot--latest')
-  if (!animationsEnabled.value) return
-  const node = el as HTMLElement
-  node.style.height = `${node.getBoundingClientRect().height}px`
-  node.style.overflow = 'hidden'
-}
-
-function onLeave(el: Element): void {
-  if (!animationsEnabled.value) return
-  const node = el as HTMLElement
-  void node.offsetHeight
-  node.style.height = '0px'
-  node.style.marginBlockStart = '0px'
-}
-
-function onAfterLeave(el: Element): void {
-  clearItemSizeInline(el)
-}
-
-function onBeforeEnter(el: Element): void {
-  if (!animationsEnabled.value) return
-  const node = el as HTMLElement
-  node.style.overflow = 'hidden'
-  node.style.height = '0px'
-  node.style.marginBlockStart = '0px'
-}
-
-function onEnter(el: Element): void {
-  if (!animationsEnabled.value) return
-  const node = el as HTMLElement
-  node.style.height = 'auto'
-  const targetH = node.getBoundingClientRect().height
-  node.style.height = '0px'
-  void node.offsetHeight
-  const needsGap = node.previousElementSibling != null
-  node.style.height = `${targetH}px`
-  node.style.marginBlockStart = needsGap ? 'var(--space-md)' : '0px'
-}
-
-function onAfterEnter(el: Element): void {
-  clearItemSizeInline(el)
 }
 
 function triggerPopDot(entryId: string): void {
@@ -827,62 +777,28 @@ async function commitDelete(entryId: string): Promise<void> {
   }
 }
 
-/** 正文展开/收起：量高后过渡，避免先撑空白或瞬间跳高 */
+/**
+ * 正文展开/收起：只改展开集合；高度由 clip 的 CSS
+ * interpolate-size（clamped 定长 ↔ auto）过渡；保留封顶时滚入修正。
+ */
 async function toggleBody(entryId: string): Promise<void> {
   const expanding = !expandedBodies.value.has(entryId)
-  const clip = document.querySelector(
-    `.detail-note-body-clip[data-note-id="${CSS.escape(entryId)}"]`
-  ) as HTMLElement | null
-
-  if (!clip || prefersReducedMotion()) {
-    const next = new Set(expandedBodies.value)
-    if (expanding) next.add(entryId)
-    else next.delete(entryId)
-    expandedBodies.value = next
-    await nextTick()
-    measureOverflows()
-    scheduleMeasureCap()
-    return
-  }
-
-  const fromH = clip.getBoundingClientRect().height
   const next = new Set(expandedBodies.value)
   if (expanding) next.add(entryId)
   else next.delete(entryId)
   expandedBodies.value = next
   await nextTick()
-
-  clip.style.height = 'auto'
-  const toH = clip.getBoundingClientRect().height
-  clip.style.overflow = 'hidden'
-  clip.style.height = `${fromH}px`
-  void clip.offsetHeight
-  clip.style.transition = `height var(--detail-note-enter-dur) var(--detail-note-ease)`
-  clip.style.height = `${toH}px`
-
-  let settled = false
-  const clear = (): void => {
-    if (settled) return
-    settled = true
-    clip.style.height = ''
-    clip.style.overflow = ''
-    clip.style.transition = ''
-    clip.removeEventListener('transitionend', onEnd)
-    measureOverflows()
-    scheduleMeasureCap()
-    if (expanding && isScrollCapped()) {
-      clip.scrollIntoView({
-        block: 'nearest',
-        behavior: prefersReducedMotion() ? 'auto' : 'smooth'
-      })
-    }
-  }
-  const onEnd = (event: TransitionEvent): void => {
-    if (event.target !== clip || event.propertyName !== 'height') return
-    clear()
-  }
-  clip.addEventListener('transitionend', onEnd)
-  window.setTimeout(clear, NOTE_ENTER_DUR_MS + 80)
+  measureOverflows()
+  scheduleMeasureCap()
+  if (!expanding || !isScrollCapped()) return
+  const clip = document.querySelector(
+    `.detail-note-body-clip[data-note-id="${CSS.escape(entryId)}"]`
+  )
+  if (!(clip instanceof HTMLElement)) return
+  clip.scrollIntoView({
+    block: 'nearest',
+    behavior: scrollBehavior()
+  })
 }
 
 watch(
@@ -1071,12 +987,7 @@ function foldAriaLabel(): string {
               'detail-note-list--expanding': listPhase === 'expanding',
               'detail-note-list--collapsing': listPhase === 'collapsing'
             }"
-            @before-enter="onBeforeEnter"
-            @enter="onEnter"
-            @after-enter="onAfterEnter"
             @before-leave="onBeforeLeave"
-            @leave="onLeave"
-            @after-leave="onAfterLeave"
           >
             <li
               v-for="(entry, index) in visibleEntries"
@@ -1131,7 +1042,15 @@ function foldAriaLabel(): string {
                 <div class="detail-note-body-wrap">
                   <div class="detail-note-body-row">
                     <div class="detail-note-body-stack">
-                      <div class="detail-note-body-clip" :data-note-id="entry.id">
+                      <div
+                        class="detail-note-body-clip"
+                        :class="{
+                          'detail-note-body-clip--expanded': expandedBodies.has(entry.id),
+                          'detail-note-body-clip--clamped':
+                            !expandedBodies.has(entry.id) && overflowIds.has(entry.id)
+                        }"
+                        :data-note-id="entry.id"
+                      >
                         <p
                           :id="`detail-note-body-${entry.id}`"
                           class="detail-note-body"
@@ -1220,6 +1139,9 @@ function foldAriaLabel(): string {
 <style scoped>
 /* 自包含：父页 scoped 盖不到子组件内部 */
 .detail-note {
+  /* 进/离场与正文展开：允许 height 定长 ↔ auto 插值（Chrome 129+；下限 148） */
+  interpolate-size: allow-keywords;
+
   /* 几何 */
   --detail-note-time-col: 12ch;
   --detail-note-rail-col: var(--space-md);
@@ -1515,8 +1437,23 @@ function foldAriaLabel(): string {
   min-width: 0;
 }
 
+/*
+ * 正文展开高度：溢出折叠态定长（4 行）↔ expanded 的 auto；
+ * 短文无 overflow 不挂 --clamped，避免空高。line-clamp 与高度同帧切换。
+ */
 .detail-note-body-clip {
   min-width: 0;
+  overflow: hidden;
+  transition: height var(--detail-note-enter-dur) var(--detail-note-ease);
+  height: auto;
+}
+
+.detail-note-body-clip--clamped {
+  height: calc(var(--text-body) * var(--leading-relaxed) * v-bind(BODY_CLAMP_LINES));
+}
+
+.detail-note-body-clip--expanded {
+  height: auto;
 }
 
 /*
@@ -1608,17 +1545,14 @@ function foldAriaLabel(): string {
 
 /*
  * TransitionGroup：展开/收起严格镜像。
- *
- * 空白占位根源（本批）：leave 保持文档流但只过渡 opacity/transform →
- * 节点先「看不见」仍占高，错峰卸 DOM 后高度才跳变塌下。
- * 旧 absolute leave 则高度瞬间塌、淡出不可见。
- * 修法：钩子量高后 height + margin-block-start 与淡出/线 scaleY 同帧同错峰；
- * enter 对称从 0 长到实测高，禁止先撑空白再浮现。
+ * height 0↔auto + margin：靠根上 interpolate-size；enter-from / @starting-style
+ * 定起点，禁 JS 量高钩子；行距用相邻 margin（gap:0）。
  */
 .detail-note-item-enter-active {
   /* overflow:hidden 裁 bottom 负伸出 → 半截线；扩底 padding 纳入 clip，负 margin 抵布局 */
   margin-bottom: calc(-1 * var(--detail-note-line-span-below));
   padding-bottom: var(--detail-note-line-span-below);
+  height: auto;
   transition:
     height var(--detail-note-enter-dur) var(--detail-note-ease),
     margin-block-start var(--detail-note-enter-dur) var(--detail-note-ease),
@@ -1629,6 +1563,7 @@ function foldAriaLabel(): string {
 }
 
 .detail-note-item-leave-active {
+  height: auto;
   transition:
     height var(--detail-note-dur) var(--detail-note-ease),
     margin-block-start var(--detail-note-dur) var(--detail-note-ease),
@@ -1643,6 +1578,22 @@ function foldAriaLabel(): string {
   margin-block-start: 0;
   opacity: 0;
   transform: translateY(var(--space-xs));
+}
+
+.detail-note-item-enter-to {
+  height: auto;
+}
+
+@starting-style {
+  .detail-note-item-enter-active {
+    height: 0;
+    margin-block-start: 0;
+    opacity: 0;
+  }
+}
+
+.detail-note-item-leave-from {
+  height: auto;
 }
 
 .detail-note-item-leave-to {
@@ -1716,6 +1667,7 @@ function foldAriaLabel(): string {
   .detail-note-rail::after,
   .detail-note-time,
   .detail-note-body,
+  .detail-note-body-clip,
   .detail-note-dot {
     transition: none !important;
   }

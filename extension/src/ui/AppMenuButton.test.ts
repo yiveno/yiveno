@@ -1,12 +1,13 @@
 /**
  * AppMenuButton 键盘：方向键打开/移动/循环、Esc/选中回焦。
  * 用 createApp 挂载（仓内尚无 @vue/test-utils）。
+ * happy-dom 无 Popover API：桩 show/hide/toggle + toggle 事件（同 AccentPicker）。
  */
 
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createApp, h, nextTick, type App } from 'vue'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import AppMenuButton from '@/ui/AppMenuButton.vue'
 
@@ -76,14 +77,57 @@ function menuItems(root: HTMLElement): HTMLButtonElement[] {
   return [...root.querySelectorAll<HTMLButtonElement>('.app-menu-button__item')]
 }
 
+function panel(root: HTMLElement): HTMLElement {
+  const el = root.querySelector<HTMLElement>('.app-menu-button__panel')
+  expect(el).toBeTruthy()
+  return el!
+}
+
+function expectMenuOpen(root: HTMLElement, isOpen: boolean): void {
+  const btn = trigger(root)
+  expect(btn.getAttribute('aria-expanded')).toBe(isOpen ? 'true' : 'false')
+  expect(panel(root).getAttribute('data-test-open')).toBe(isOpen ? '1' : null)
+}
+
 describe('AppMenuButton 键盘与回焦', () => {
   const mounts: MountResult[] = []
+
+  beforeEach(() => {
+    function dispatchToggle(el: HTMLElement, newState: 'open' | 'closed'): void {
+      const oldState = newState === 'open' ? 'closed' : 'open'
+      el.dispatchEvent(
+        Object.assign(new Event('toggle'), { newState, oldState }) as Event & {
+          newState: string
+          oldState: string
+        }
+      )
+    }
+    HTMLElement.prototype.showPopover = vi.fn(function (this: HTMLElement) {
+      this.setAttribute('data-test-open', '1')
+      dispatchToggle(this, 'open')
+    })
+    HTMLElement.prototype.hidePopover = vi.fn(function (this: HTMLElement) {
+      this.removeAttribute('data-test-open')
+      dispatchToggle(this, 'closed')
+    })
+    HTMLElement.prototype.togglePopover = vi.fn(function (this: HTMLElement) {
+      if (this.getAttribute('data-test-open') === '1') {
+        this.hidePopover()
+        return false
+      }
+      this.showPopover()
+      return true
+    })
+  })
 
   afterEach(() => {
     for (const m of mounts.splice(0)) {
       m.app.unmount()
       m.root.remove()
     }
+    Reflect.deleteProperty(HTMLElement.prototype, 'showPopover')
+    Reflect.deleteProperty(HTMLElement.prototype, 'hidePopover')
+    Reflect.deleteProperty(HTMLElement.prototype, 'togglePopover')
   })
 
   it('ArrowDown 打开并聚焦第一项；ArrowUp 打开并聚焦最后一项', async () => {
@@ -98,12 +142,12 @@ describe('AppMenuButton 键盘与回焦', () => {
 
     let items = menuItems(m.root)
     expect(items).toHaveLength(3)
-    expect(btn.getAttribute('aria-expanded')).toBe('true')
+    expectMenuOpen(m.root, true)
     expect(document.activeElement).toBe(items[0])
 
     items[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await nextTick()
-    expect(menuItems(m.root)).toHaveLength(0)
+    expectMenuOpen(m.root, false)
     expect(document.activeElement).toBe(btn)
 
     btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
@@ -152,10 +196,11 @@ describe('AppMenuButton 键盘与回焦', () => {
     btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
     await nextTick()
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    const items = menuItems(m.root)
+    items[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await nextTick()
 
-    expect(menuItems(m.root)).toHaveLength(0)
+    expectMenuOpen(m.root, false)
     expect(document.activeElement).toBe(btn)
   })
 
@@ -174,7 +219,7 @@ describe('AppMenuButton 键盘与回焦', () => {
     await nextTick()
 
     expect(m.onSelect).toHaveBeenCalledWith('json')
-    expect(menuItems(m.root)).toHaveLength(0)
+    expectMenuOpen(m.root, false)
     expect(document.activeElement).toBe(btn)
   })
 
@@ -188,7 +233,17 @@ describe('AppMenuButton 键盘与回焦', () => {
     btn.click()
     await nextTick()
 
+    expectMenuOpen(m.root, true)
     expect(menuItems(m.root)).toHaveLength(3)
     expect(document.activeElement).toBe(btn)
+  })
+
+  it('面板为 popover=auto + 触发器 anchor-name', () => {
+    const source = readFileSync(resolve(import.meta.dirname, 'AppMenuButton.vue'), 'utf8')
+    expect(source).toContain('popover="auto"')
+    expect(source).toContain('anchor-name: var(--app-menu-anchor)')
+    expect(source).toContain('position-anchor: var(--app-menu-anchor)')
+    expect(source).not.toContain('onDocumentPointerDown')
+    expect(source).not.toContain('bindDocumentListeners')
   })
 })

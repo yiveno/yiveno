@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppModal from '@/ui/AppModal.vue'
@@ -114,7 +114,7 @@ const emit = defineEmits<{
 
 /** 纠错菜单：`${turnId}::${chipId}`；null = 关闭。 */
 const openEchoMenuKey = ref<string | null>(null)
-/** 打开纠错菜单的芯片按钮；Escape 关闭后还原焦点（UIUX-26） */
+/** 打开纠错菜单的芯片；光驱退 / Esc 后回焦（UIUX-26） */
 const echoMenuTriggerEl = ref<HTMLElement | null>(null)
 
 /** 画像待确认簇弹窗：绑定到打开它的 turn id。 */
@@ -228,8 +228,7 @@ watch(
       nextLength
     )
     if (nextLength > previousLength) {
-      openEchoMenuKey.value = null
-      echoMenuTriggerEl.value = null
+      closeEchoMenu()
     }
   }
 )
@@ -392,55 +391,105 @@ function echoMenuKey(turnId: string, chipId: string): string {
   return `${turnId}::${chipId}`
 }
 
+/** 每芯片唯一 CSS anchor 名（dashed-ident）；多芯片不抢锚。 */
+function echoAnchorName(turnId: string, chipId: string): string {
+  return `--echo-menu-${turnId}-${chipId}`.replace(/[^a-zA-Z0-9_-]/g, '')
+}
+
+function echoMenuDomId(turnId: string, chipId: string): string {
+  return `echo-menu-${turnId}-${chipId}`.replace(/[^a-zA-Z0-9_-]/g, '-')
+}
+
 function isEchoMenuOpen(turnId: string, chipId: string): boolean {
   return openEchoMenuKey.value === echoMenuKey(turnId, chipId)
 }
 
+function openEchoMenuEl(): HTMLElement | null {
+  const key = openEchoMenuKey.value
+  if (!key) return null
+  const sep = key.indexOf('::')
+  if (sep < 0) return null
+  return document.getElementById(echoMenuDomId(key.slice(0, sep), key.slice(sep + 2)))
+}
+
 function getOpenEchoMenuItems(): HTMLButtonElement[] {
-  const menu = document.querySelector<HTMLElement>('.assistant-turn-echo-menu')
-  if (!menu) {
-    return []
-  }
+  const menu = openEchoMenuEl()
+  if (!menu) return []
   return [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
 }
 
 function focusEchoMenuItem(index: number): void {
   const items = getOpenEchoMenuItems()
-  if (items.length === 0) {
-    return
-  }
+  if (items.length === 0) return
   // 首尾停住不循环（菜单 roving 焦点=当前项视觉）
-  const clamped = Math.max(0, Math.min(index, items.length - 1))
-  items[clamped]?.focus()
+  items[Math.max(0, Math.min(index, items.length - 1))]?.focus()
 }
 
-function toggleEchoMenu(turnId: string, chip: RecallUnderstandingEchoChip, event?: Event): void {
-  if (!chip.correctable) {
-    return
-  }
-  const key = echoMenuKey(turnId, chip.id)
-  if (openEchoMenuKey.value === key) {
-    closeEchoMenu()
-    return
-  }
-  const trigger = event?.currentTarget
+/** 芯片点击：只记触发器；开合由 popovertarget / UA 承担。 */
+function onEchoChipClick(event: Event): void {
+  const trigger = event.currentTarget
   echoMenuTriggerEl.value = trigger instanceof HTMLElement ? trigger : null
-  openEchoMenuKey.value = key
-  void nextTick(() => {
-    focusEchoMenuItem(0)
-  })
 }
 
-/** 关闭纠错菜单；Escape 时还原焦点到芯片。 */
+/** 关闭纠错菜单；Esc 时回焦芯片。 */
 function closeEchoMenu(options?: { restoreFocus?: boolean }): void {
   const restore = options?.restoreFocus === true
   const trigger = echoMenuTriggerEl.value
+  const panel = openEchoMenuEl()
+  if (panel && typeof panel.hidePopover === 'function') {
+    panel.hidePopover()
+  }
   openEchoMenuKey.value = null
   echoMenuTriggerEl.value = null
   if (restore) {
-    void nextTick(() => {
-      trigger?.focus()
-    })
+    void nextTick(() => trigger?.focus())
+  }
+}
+
+function onEchoMenuToggle(event: Event, turnId: string, chipId: string): void {
+  const toggle = event as ToggleEvent
+  const key = echoMenuKey(turnId, chipId)
+  if (toggle.newState === 'open') {
+    openEchoMenuKey.value = key
+    void nextTick(() => focusEchoMenuItem(0))
+    return
+  }
+  if (openEchoMenuKey.value !== key) return
+  const trigger = echoMenuTriggerEl.value
+  openEchoMenuKey.value = null
+  echoMenuTriggerEl.value = null
+  void nextTick(() => trigger?.focus())
+}
+
+/** 菜单内方向键 / Home / End / Esc（光驱退交给 popover=auto）。 */
+function onEchoMenuKeyDown(event: KeyboardEvent): void {
+  if (!openEchoMenuKey.value) return
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    closeEchoMenu({ restoreFocus: true })
+    return
+  }
+  const items = getOpenEchoMenuItems()
+  if (items.length === 0) return
+  const currentIndex = items.findIndex(item => item === document.activeElement)
+  if (event.key === 'ArrowDown') {
+    event.preventDefault()
+    focusEchoMenuItem(currentIndex < 0 ? 0 : currentIndex + 1)
+    return
+  }
+  if (event.key === 'ArrowUp') {
+    event.preventDefault()
+    focusEchoMenuItem(currentIndex < 0 ? items.length - 1 : currentIndex - 1)
+    return
+  }
+  if (event.key === 'Home') {
+    event.preventDefault()
+    focusEchoMenuItem(0)
+    return
+  }
+  if (event.key === 'End') {
+    event.preventDefault()
+    focusEchoMenuItem(items.length - 1)
   }
 }
 
@@ -479,69 +528,6 @@ function commitEchoDropTerm(chip: RecallUnderstandingEchoChip): void {
   }
   commitEchoCorrection(synthesizeEchoContentTermExcludeClue(chip.contentTerm))
 }
-
-function onDocumentPointerDown(event: PointerEvent): void {
-  if (!openEchoMenuKey.value) {
-    return
-  }
-  const target = event.target
-  if (!(target instanceof Element)) {
-    closeEchoMenu()
-    return
-  }
-  if (target.closest('.assistant-turn-echo-item')) {
-    return
-  }
-  closeEchoMenu()
-}
-
-function onEchoMenuDocumentKeyDown(event: KeyboardEvent): void {
-  if (!openEchoMenuKey.value) {
-    return
-  }
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    closeEchoMenu({ restoreFocus: true })
-    return
-  }
-
-  const items = getOpenEchoMenuItems()
-  if (items.length === 0) {
-    return
-  }
-  const active = document.activeElement
-  const currentIndex = items.findIndex(item => item === active)
-
-  if (event.key === 'ArrowDown') {
-    event.preventDefault()
-    focusEchoMenuItem(currentIndex < 0 ? 0 : currentIndex + 1)
-    return
-  }
-  if (event.key === 'ArrowUp') {
-    event.preventDefault()
-    focusEchoMenuItem(currentIndex < 0 ? items.length - 1 : currentIndex - 1)
-    return
-  }
-  if (event.key === 'Home') {
-    event.preventDefault()
-    focusEchoMenuItem(0)
-    return
-  }
-  if (event.key === 'End') {
-    event.preventDefault()
-    focusEchoMenuItem(items.length - 1)
-  }
-}
-
-onMounted(() => {
-  document.addEventListener('pointerdown', onDocumentPointerDown, true)
-  document.addEventListener('keydown', onEchoMenuDocumentKeyDown)
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onDocumentPointerDown, true)
-  document.removeEventListener('keydown', onEchoMenuDocumentKeyDown)
-})
 
 /** 本轮是否有可点选结果卡（有卡时 Framing 说明书放到卡后，先扫邻域）。 */
 function hasAssistantResultCards(turn: AssistantTurn): boolean {
@@ -714,21 +700,29 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                   v-if="chip.correctable"
                   type="button"
                   class="assistant-turn-echo-chip assistant-turn-echo-chip--correctable"
+                  :style="{ 'anchor-name': echoAnchorName(turn.id, chip.id) }"
+                  :popovertarget="echoMenuDomId(turn.id, chip.id)"
                   :aria-expanded="isEchoMenuOpen(turn.id, chip.id)"
                   :aria-haspopup="chip.kind === 'content_term' ? 'true' : 'menu'"
+                  :aria-controls="echoMenuDomId(turn.id, chip.id)"
                   :title="echoCorrectAria(chip)"
                   :aria-label="echoCorrectAria(chip)"
-                  @click.stop="toggleEchoMenu(turn.id, chip, $event)"
+                  @click.stop="onEchoChipClick"
                 >
                   {{ chip.label }}
                 </button>
                 <span v-else class="assistant-turn-echo-chip">{{ chip.label }}</span>
-                <span
-                  v-if="isEchoMenuOpen(turn.id, chip.id)"
+                <div
+                  v-if="chip.correctable"
+                  :id="echoMenuDomId(turn.id, chip.id)"
                   class="assistant-turn-echo-menu"
+                  popover="auto"
                   role="menu"
+                  :style="{ 'position-anchor': echoAnchorName(turn.id, chip.id) }"
                   :aria-label="echoCorrectAria(chip)"
                   @click.stop
+                  @toggle="onEchoMenuToggle($event, turn.id, chip.id)"
+                  @keydown="onEchoMenuKeyDown"
                 >
                   <template v-if="chip.kind === 'time'">
                     <span class="assistant-turn-echo-menu-title" aria-hidden="true">{{
@@ -773,7 +767,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                       <span>{{ t('popup_recall_echo_drop_term') }}</span>
                     </button>
                   </template>
-                </span>
+                </div>
               </span>
             </span>
           </div>
@@ -928,21 +922,29 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                       v-if="chip.correctable"
                       type="button"
                       class="assistant-turn-echo-chip assistant-turn-echo-chip--correctable"
+                      :style="{ 'anchor-name': echoAnchorName(turn.id, chip.id) }"
+                      :popovertarget="echoMenuDomId(turn.id, chip.id)"
                       :aria-expanded="isEchoMenuOpen(turn.id, chip.id)"
                       :aria-haspopup="chip.kind === 'content_term' ? 'true' : 'menu'"
+                      :aria-controls="echoMenuDomId(turn.id, chip.id)"
                       :title="echoCorrectAria(chip)"
                       :aria-label="echoCorrectAria(chip)"
-                      @click.stop="toggleEchoMenu(turn.id, chip, $event)"
+                      @click.stop="onEchoChipClick"
                     >
                       {{ chip.label }}
                     </button>
                     <span v-else class="assistant-turn-echo-chip">{{ chip.label }}</span>
-                    <span
-                      v-if="isEchoMenuOpen(turn.id, chip.id)"
+                    <div
+                      v-if="chip.correctable"
+                      :id="echoMenuDomId(turn.id, chip.id)"
                       class="assistant-turn-echo-menu"
+                      popover="auto"
                       role="menu"
+                      :style="{ 'position-anchor': echoAnchorName(turn.id, chip.id) }"
                       :aria-label="echoCorrectAria(chip)"
                       @click.stop
+                      @toggle="onEchoMenuToggle($event, turn.id, chip.id)"
+                      @keydown="onEchoMenuKeyDown"
                     >
                       <template v-if="chip.kind === 'time'">
                         <span class="assistant-turn-echo-menu-title" aria-hidden="true">{{
@@ -987,7 +989,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                           <span>{{ t('popup_recall_echo_drop_term') }}</span>
                         </button>
                       </template>
-                    </span>
+                    </div>
                   </span>
                 </span>
               </div>
@@ -1919,17 +1921,25 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   outline-offset: 2px;
 }
 
+/*
+ * 纠错菜单：popover=auto + 每芯片唯一 anchor-name（inline）；
+ * 光驱退 / Esc 关由 UA；方向键 roving 仍 JS。
+ */
 .assistant-turn-echo-menu {
-  position: absolute;
-  top: calc(100% + var(--space-2xs));
-  left: 0;
-  z-index: calc(var(--z-base) + 4);
+  z-index: var(--z-popover);
   display: flex;
   flex-direction: column;
   gap: var(--space-3xs);
+  box-sizing: border-box;
+  inset: auto;
+  top: calc(anchor(bottom) + var(--space-2xs));
+  left: anchor(left);
+  right: auto;
+  bottom: auto;
   min-width: 9rem;
   max-width: min(16rem, 70vw);
   max-height: 14rem;
+  margin: 0;
   padding: var(--space-2xs);
   border: 1px solid var(--border);
   border-radius: var(--radius);
