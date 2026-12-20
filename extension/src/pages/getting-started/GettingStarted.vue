@@ -145,11 +145,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <AppScrollJump
-    target="document"
-    position="fixed"
-    :inset-bottom="GETTING_STARTED_SCROLL_JUMP_INSET_BOTTOM_CSS"
-  />
+  <AppScrollJump target="document" :inset-bottom="GETTING_STARTED_SCROLL_JUMP_INSET_BOTTOM_CSS" />
   <main class="getting-started">
     <header class="getting-started__header">
       <p class="getting-started__eyebrow">{{ t('getting_started_eyebrow') }}</p>

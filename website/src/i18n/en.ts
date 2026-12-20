@@ -153,6 +153,10 @@ export const en = {
   'footer.terms': 'Terms',
   'footer.tagline': '· Find what you saved.',
   'a11y.skip_to_content': 'Skip to content',
+  /** 长页滚动跳转胶囊（与扩展 ui_scroll_* 同义） */
+  ui_scroll_jump_group: 'Scroll jump',
+  ui_scroll_to_top: 'Jump to top',
+  ui_scroll_to_bottom: 'Jump to bottom',
 
   /** `.cn` 定价页：诚实说明换汇，非独立人民币套餐价 */
   'pricing.fx_note':

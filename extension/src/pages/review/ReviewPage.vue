@@ -21,6 +21,7 @@ import { fetchDailyReview } from '@/infrastructure/messaging/background-client'
 import AppButton from '@/ui/AppButton.vue'
 import AppEmptyState from '@/ui/AppEmptyState.vue'
 import AppPageHeader from '@/ui/AppPageHeader.vue'
+import AppScrollJump from '@/ui/AppScrollJump.vue'
 import AppToastHost from '@/ui/AppToastHost.vue'
 import { useAppToast } from '@/ui/use-app-toast'
 
@@ -194,6 +195,7 @@ onMounted(() => {
 
 <template>
   <AppToastHost />
+  <AppScrollJump target="document" />
   <main class="review-shell">
     <header class="review-header">
       <AppPageHeader current="none" class="review-header-top" @navigate-error="showToastError" />

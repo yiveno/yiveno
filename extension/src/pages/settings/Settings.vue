@@ -58,7 +58,7 @@ const settingsPanelRef = ref<HTMLElement | null>(null)
         >
           <SettingsSectionPanels />
         </section>
-        <AppScrollJump :target="settingsPanelRef" position="absolute" />
+        <AppScrollJump :target="settingsPanelRef" />
       </div>
     </div>
 

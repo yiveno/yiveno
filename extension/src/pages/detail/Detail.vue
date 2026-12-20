@@ -373,7 +373,7 @@ onMounted(() => {
 
 <template>
   <AppToastHost />
-  <AppScrollJump target="document" position="fixed" />
+  <AppScrollJump target="document" />
   <main class="detail-shell">
     <!-- 顶栏与金库/设置同宽外层；阅读栏另居中，切页 Logo/右上图标零横跳 -->
     <header class="detail-chrome-header">

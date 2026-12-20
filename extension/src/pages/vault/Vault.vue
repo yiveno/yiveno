@@ -73,6 +73,7 @@ import {
 import AppAnimatedNumber from '@/ui/AppAnimatedNumber.vue'
 import { splitI18nAroundSubstitution } from '@/ui/app-animated-number'
 import AppPageHeader from '@/ui/AppPageHeader.vue'
+import AppScrollJump from '@/ui/AppScrollJump.vue'
 import {
   shouldClearExcerptListLoading,
   shouldSetExcerptListLoadingOnFlatReload,
@@ -515,6 +516,8 @@ type VaultResultContentExposed = {
 }
 
 const vaultResultContentRef = ref<VaultResultContentExposed | null>(null)
+/** 非内滚态下 panel-body 自己滚；内滚态 overflow:hidden → 胶囊不挂，避免与列表双挂 */
+const vaultPanelBodyRef = ref<HTMLElement | null>(null)
 
 function handleTreeExpandToggleStateChange(state: VaultTreeExpandToggleState): void {
   treeExpandToggleState.value = state
@@ -1800,6 +1803,7 @@ onUnmounted(() => {
         </header>
 
         <div
+          ref="vaultPanelBodyRef"
           class="vault-panel-body"
           :class="{ 'vault-panel-body--inner-scroll': vaultPanelUsesInnerScroll }"
         >
@@ -1829,6 +1833,8 @@ onUnmounted(() => {
             @visible-row-count-change="handleBookmarkVisibleRowCountChange"
             @expand-toggle-state-change="handleTreeExpandToggleStateChange"
           />
+          <!-- 内滚态 panel 不可滚 → 组件不挂；列表/树自带胶囊 -->
+          <AppScrollJump :target="vaultPanelBodyRef" />
         </div>
       </section>
     </div>
@@ -2180,6 +2186,7 @@ onUnmounted(() => {
 .vault-panel-body {
   --vault-list-row-gap: var(--space-xs);
 
+  position: relative;
   display: flex;
   flex-direction: column;
   flex: 1;

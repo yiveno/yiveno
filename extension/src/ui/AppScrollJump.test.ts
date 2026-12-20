@@ -32,8 +32,7 @@ describe('AppScrollJump.vue', () => {
       setup() {
         return () =>
           h(AppScrollJump, {
-            target: targetRef.value,
-            position: 'absolute'
+            target: targetRef.value
           })
       }
     })
@@ -78,6 +77,17 @@ describe('AppScrollJump.vue', () => {
     const { root } = mountJump(el)
     await nextTick()
     expect(root.querySelector('[data-testid="app-scroll-jump"]')).toBeNull()
+  })
+
+  it('可滚时宿主 style 为 position:fixed 且默认 inset token', async () => {
+    const el = makeScrollEl({ scrollTop: 0, clientHeight: 200, scrollHeight: 1000 })
+    const { root } = mountJump(el)
+    await nextTick()
+    const host = root.querySelector<HTMLElement>('[data-testid="app-scroll-jump"]')
+    expect(host).toBeTruthy()
+    expect(host?.style.position).toBe('fixed')
+    expect(host?.style.right).toBe('var(--space-md)')
+    expect(host?.style.bottom).toBe('var(--space-lg)')
   })
 
   it('可滚且在顶部：挂载并 visible；顶部段 disabled', async () => {

@@ -2667,10 +2667,9 @@ onUnmounted(() => {
         />
       </div>
 
-      <!-- 右下角避让浮底 composer：insetBottom 吃 --recall-dock-clearance -->
+      <!-- fixed 贴视口右下；insetBottom 避让浮底 composer -->
       <AppScrollJump
         :target="recallBodyRef"
-        position="absolute"
         inset-bottom="calc(var(--recall-dock-clearance) - var(--space-2xs))"
         inset-right="var(--space-md)"
         @jump-top="markScrollJumpedToTop"

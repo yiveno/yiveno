@@ -492,7 +492,7 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
         :highlight-terms="highlightTerms"
       />
     </div>
-    <AppScrollJump :target="scrollContainerRef" position="absolute" />
+    <AppScrollJump :target="scrollContainerRef" />
   </div>
 </template>
 

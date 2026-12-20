@@ -142,6 +142,10 @@ export const zh = {
   'footer.terms': '条款',
   'footer.tagline': '· 找到你存过的。',
   'a11y.skip_to_content': '跳到正文',
+  /** 长页滚动跳转胶囊（与扩展 ui_scroll_* 同义） */
+  ui_scroll_jump_group: '滚动跳转',
+  ui_scroll_to_top: '到顶部',
+  ui_scroll_to_bottom: '到底部',
 
   'pricing.fx_note':
     '标价为美元（USD）。结账时总额可能按汇率显示为本地货币——不是单独的人民币套餐价。',

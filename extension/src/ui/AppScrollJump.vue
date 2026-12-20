@@ -24,18 +24,15 @@ const props = withDefaults(
   defineProps<{
     /**
      * 滚动目标：HTMLElement = 容器滚动；`'document'` = 页面视口滚动。
-     * 组件不猜容器。
+     * 组件不猜容器。视觉定位一律 fixed 贴视口右下空白，不压内容列。
      */
     target: AppScrollJumpTarget | null
-    /** fixed=贴视口；absolute=贴相对定位祖先（须父级 position:relative） */
-    position?: 'fixed' | 'absolute'
-    /** 距底边距（CSS 长度；token 表达式） */
+    /** 距底边距（CSS 长度；token 表达式）；避让底栏时由接入点覆盖 */
     insetBottom?: string
-    /** 距右边距（CSS 长度；token 表达式） */
+    /** 距右边距（CSS 长度；token 表达式）；贴视口右缘空白，勿推回内容列 */
     insetRight?: string
   }>(),
   {
-    position: 'fixed',
     insetBottom: 'var(--space-lg)',
     insetRight: 'var(--space-md)'
   }
@@ -65,7 +62,7 @@ const ringDashLength = computed(() =>
 const ringDasharray = computed(() => `${ringDashLength.value} ${APP_SCROLL_JUMP_RING_PATH_LENGTH}`)
 
 const hostStyle = computed((): CSSProperties => ({
-  position: props.position,
+  position: 'fixed',
   right: props.insetRight,
   bottom: props.insetBottom
 }))
@@ -290,9 +287,11 @@ function handleJumpBottom(): void {
 <style scoped>
 /*
  * 几何合同（token 化）：
+ * - 一律 position:fixed 贴视口右下空白（不 absolute 压内容）
  * - 胶囊高 = 40px（对齐 AppIconButton 热区）；段宽 36px；分隔 1px → 宽 73
  * - shell padding = --space-2xs（环与边框间隙）+ 半线宽；环线宽 2.5px
- * - 默认 inset：右 --space-md、底 --space-lg
+ * - 默认 inset：右 --space-md、底 --space-lg；z-index:4（内容之上、弹窗之下）
+ * - wrapper pointer-events:none，仅胶囊本体可点
  */
 .app-scroll-jump {
   z-index: 4;

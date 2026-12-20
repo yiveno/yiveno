@@ -596,7 +596,7 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
         :highlight-terms="highlightTerms"
       />
     </div>
-    <AppScrollJump :target="scrollContainerRef" position="absolute" />
+    <AppScrollJump :target="scrollContainerRef" />
   </div>
 </template>
 
