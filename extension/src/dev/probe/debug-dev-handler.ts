@@ -10,6 +10,7 @@ import {
   parseBackdateMemorySavedAtPayload,
   parseDiffProbeRunsPayload,
   parseGetProbeRunPayload,
+  parseInspectMemoryPayload,
   parseListProbeFixturesPayload,
   parseProbeCleanupPayload,
   parseProbeUsersimImportPayload,
@@ -27,6 +28,7 @@ import {
   type DevListProbeRunsResponse,
   type DevProbeCleanupResponse,
   type DevProbeVaultSnapshotResponse,
+  type DevProbeInspectMemoryResponse,
   type DevProbeSeedAssertResponse,
   type DevProbeUsersimImportResponse,
   type DevPurgeProbeNoiseResponse,
@@ -44,6 +46,7 @@ import {
   PROBE_COLD_MEMORY_CLUE,
   measureRecallFallbackLatency
 } from '@/dev/probe/probe-cold-memory-latency'
+import { inspectMemoryByUrlOrTitle } from '@/dev/probe/inspect-memory-debug'
 import { buildProbeVaultSnapshot } from '@/dev/probe/probe-vault-snapshot'
 import {
   getProbeRunRecord,
@@ -152,6 +155,26 @@ export async function handleDebugBackgroundMessage(
         const failed: DevProbeVaultSnapshotResponse = {
           ok: false,
           errorCode: 'DEV_SNAPSHOT_FAILED',
+          ...(error instanceof Error ? { error: error.message } : {})
+        }
+        return failed
+      }
+    }
+    case 'DEV_PROBE_INSPECT_MEMORY': {
+      try {
+        const payload = parseInspectMemoryPayload(message.payload)
+        const result = await inspectMemoryByUrlOrTitle(payload)
+        const ok: DevProbeInspectMemoryResponse = { ok: true, ...result }
+        return ok
+      } catch (error) {
+        const isZod =
+          error != null &&
+          typeof error === 'object' &&
+          'name' in error &&
+          (error as { name?: unknown }).name === 'ZodError'
+        const failed: DevProbeInspectMemoryResponse = {
+          ok: false,
+          errorCode: isZod ? 'INVALID_PAYLOAD' : 'DEV_INSPECT_FAILED',
           ...(error instanceof Error ? { error: error.message } : {})
         }
         return failed

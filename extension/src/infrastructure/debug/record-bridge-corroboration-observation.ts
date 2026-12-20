@@ -7,7 +7,9 @@ import type { MemoryItem } from '@/core/memory/memory-item'
 import {
   aggregateBridgeCorroborationCounts,
   buildBridgeCorroborationObsSnapshot,
-  type BridgeCorroborationPoolSourceCounts
+  type BridgeCorroborationItemsSource,
+  type BridgeCorroborationPoolSourceCounts,
+  type BridgeCorroborationSemanticCosTable
 } from '@/core/recall/bridge-corroboration-obs'
 import type { NoteMatchSet } from '@/core/recall/note-match'
 import type { RecallObjectType } from '@/core/recall/parse-recall-clue-types'
@@ -32,6 +34,15 @@ export function recordBridgeCorroborationObservation(input: {
   noteMatches?: NoteMatchSet
   /** DEV：入池来源聚合计数（keyword/semantic/other × bookmark/excerpt） */
   poolSourceCounts?: BridgeCorroborationPoolSourceCounts
+  /** DEV：listForKeywordRecall items 盘点 */
+  itemsSource?: BridgeCorroborationItemsSource
+  itemsTotal?: number
+  itemsBookmarkCount?: number
+  itemsExcerptCount?: number
+  itemsBookmarkTitles?: readonly string[]
+  itemsBookmarkTitlesTruncated?: number
+  /** DEV：语义 cos 全表（复用融合已算分数） */
+  semanticCosTable?: BridgeCorroborationSemanticCosTable
 }): void {
   if (!import.meta.env.DEV) {
     return

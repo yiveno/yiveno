@@ -5,7 +5,9 @@ import { describe, expect, it } from 'vitest'
 
 import {
   aggregateBridgeCorroborationCounts,
+  buildBridgeCorroborationItemsInventory,
   buildBridgeCorroborationObsSnapshot,
+  buildBridgeCorroborationSemanticCosTable,
   countBridgeCorroborationPoolSources,
   countSameLanguageBridgeTerms
 } from '@/core/recall/bridge-corroboration-obs'
@@ -181,5 +183,152 @@ describe('bridge-corroboration-obs', () => {
       otherBookmarkCount: 0,
       otherExcerptCount: 0
     })
+  })
+
+  it('items 盘点：书签标题上限 80，超出记截断数；无 embedding 不进 cos 全表', () => {
+    const bookmarks: MemoryItem[] = Array.from({ length: 82 }, (_, i) => ({
+      id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+      ownerId,
+      sourceLocalProfileId: profileId,
+      type: 'bookmark' as const,
+      payload: {
+        title: `书签标题 ${i}`,
+        url: `https://example.com/${i}`,
+        domain: 'example.com'
+      },
+      clues: {
+        title: `书签标题 ${i}`,
+        keywords: [],
+        entities: [],
+        tags: [],
+        openCount: 0,
+        settledCount: 0,
+        dismissCount: 0,
+        ...(i < 3 ? { embedding: [0.1, 0.2], embeddingDim: 2, embeddingModel: 'test-model' } : {})
+      },
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z'
+    }))
+    const excerpt = excerptItem({
+      id: '00000000-0000-4000-8000-000000000099',
+      pageTitle: '摘录页',
+      selectedText: '正文'
+    })
+    const inventory = buildBridgeCorroborationItemsInventory({
+      items: [...bookmarks, excerpt],
+      itemsSource: 'inverted'
+    })
+    expect(inventory.itemsSource).toBe('inverted')
+    expect(inventory.itemsTotal).toBe(83)
+    expect(inventory.itemsBookmarkCount).toBe(82)
+    expect(inventory.itemsExcerptCount).toBe(1)
+    expect(inventory.itemsBookmarkTitles).toHaveLength(80)
+    expect(inventory.itemsBookmarkTitlesTruncated).toBe(2)
+
+    const cosById = new Map<string, number>([
+      [bookmarks[0]!.id, 0.91],
+      [bookmarks[1]!.id, 0.12],
+      [bookmarks[2]!.id, 0.55]
+    ])
+    const poolIds = new Set([bookmarks[0]!.id])
+    const table = buildBridgeCorroborationSemanticCosTable({
+      items: [...bookmarks, excerpt],
+      cosineById: cosById,
+      semanticPoolIds: poolIds
+    })
+    // 无 embedding 的条目与无 cos 的条目均不出现；按 cos 降序
+    expect(table.rows).toHaveLength(3)
+    expect(table.rows[0]).toMatchObject({
+      title: '书签标题 0',
+      cosine: 0.91,
+      inSemanticPool: true
+    })
+    expect(table.rows[1]).toMatchObject({
+      title: '书签标题 2',
+      cosine: 0.55,
+      inSemanticPool: false
+    })
+    expect(table.rows[2]).toMatchObject({
+      title: '书签标题 1',
+      cosine: 0.12,
+      inSemanticPool: false
+    })
+    expect(table.truncated).toBe(0)
+  })
+
+  it('语义 cos 全表上限 100，超出明示截断', () => {
+    const items: MemoryItem[] = Array.from({ length: 105 }, (_, i) => ({
+      id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+      ownerId,
+      sourceLocalProfileId: profileId,
+      type: 'bookmark' as const,
+      payload: {
+        title: `T${i}`,
+        url: `https://example.com/${i}`,
+        domain: 'example.com'
+      },
+      clues: {
+        title: `T${i}`,
+        keywords: [],
+        entities: [],
+        tags: [],
+        openCount: 0,
+        settledCount: 0,
+        dismissCount: 0,
+        embedding: [1, 0],
+        embeddingDim: 2
+      },
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z'
+    }))
+    const cosineById = new Map(items.map((item, i) => [item.id, i / 200] as const))
+    const table = buildBridgeCorroborationSemanticCosTable({
+      items,
+      cosineById,
+      semanticPoolIds: new Set()
+    })
+    expect(table.rows).toHaveLength(100)
+    expect(table.truncated).toBe(5)
+    expect(table.rows[0]!.cosine).toBeGreaterThanOrEqual(table.rows[99]!.cosine)
+  })
+
+  it('快照可挂 items 盘点与语义 cos 全表（可选字段）', () => {
+    const item = excerptItem({
+      id: '00000000-0000-4000-8000-000000000031',
+      pageTitle: '带向量摘录',
+      selectedText: 'z'
+    })
+    item.clues.embedding = [0.3, 0.4]
+    item.clues.embeddingDim = 2
+    const candidates: RecallMatch[] = [{ item, score: 10, matchedFields: ['embedding'] }]
+    const result: RecallResult = {
+      outcome: 'no_match',
+      topPick: null,
+      alsoPossible: [],
+      totalRankedCount: 0,
+      clue: 'unused'
+    }
+    const inventory = buildBridgeCorroborationItemsInventory({
+      items: [item],
+      itemsSource: 'scan'
+    })
+    const semanticCosTable = buildBridgeCorroborationSemanticCosTable({
+      items: [item],
+      cosineById: new Map([[item.id, 0.3333]]),
+      semanticPoolIds: new Set([item.id])
+    })
+    const snapshot = buildBridgeCorroborationObsSnapshot({
+      contentTerms: [],
+      bridgeTerms: [],
+      candidates,
+      result,
+      ...inventory,
+      semanticCosTable
+    })
+    expect(snapshot.itemsSource).toBe('scan')
+    expect(snapshot.itemsTotal).toBe(1)
+    expect(snapshot.itemsExcerptCount).toBe(1)
+    expect(snapshot.semanticCosTable?.rows).toHaveLength(1)
+    expect(snapshot.semanticCosTable?.rows[0]?.inSemanticPool).toBe(true)
   })
 })

@@ -8,11 +8,21 @@
  *   await yiveno.recallProbe({ clue: 'unit', entry: 'omnibox' })
  *   await yiveno.inspectMemory({ needle: 'yivenoProbe' })
  *   await yiveno.listMemoryIndexStatus()
+ *
+ * 语义根因探针（只读；不触发 embed / posting rebuild / IDB 写）：
+ *   await yiveno.inspectMemory({ needle: '拍拍手' })
+ *   → matched[].hasEmbedding / embeddingDim / embeddingModel / indexDirty / tokenCount / tokenSample
  */
 
 import { memoryItemService } from '@/application/memory/memory-item-service'
 import { recallService } from '@/application/recall/recall-service'
 import type { MemoryItem } from '@/core/memory/memory-item'
+import { extractDocumentIndexTokens } from '@/core/recall/extract-document-index-tokens'
+import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
+import { keywordIndexRepository } from '@/infrastructure/indexeddb/keyword-index-repository'
+
+/** 语义根因：token 样例上限。 */
+export const SEMANTIC_ROOT_CAUSE_TOKEN_SAMPLE_LIMIT = 20
 
 /** 从条目取出可展示的 title / url（书签 vs 摘录 payload 字段不同）。 */
 function displayFields(item: MemoryItem): { title: string | null; url: string | null } {
@@ -56,10 +66,71 @@ export async function recallProbe(input: {
   }
 }
 
-/** 真机 Memory 探针：按 url 片段 / title 片段查可搜索字段全量。 */
-export async function inspectMemoryByUrlOrTitle(input: { needle: string }): Promise<unknown> {
+/**
+ * 纯函数：从 MemoryItem + owner 倒排 meta 拼语义根因行（无 I/O、无副作用）。
+ * token 来自 {@link extractDocumentIndexTokens}（文档侧只读推算，不扫 posting、不 rebuild）。
+ */
+export function buildSemanticRootCauseInspectFields(
+  item: MemoryItem,
+  indexMeta: { dirty: boolean } | null
+): {
+  hasEmbedding: boolean
+  embeddingDim: number | null
+  embeddingModel: string | null
+  indexDirty: boolean | null
+  tokenCount: number
+  tokenSample: string[]
+} {
+  const embedding = item.clues.embedding
+  const hasEmbedding = Array.isArray(embedding) && embedding.length > 0
+  const tokens = extractDocumentIndexTokens(item)
+  return {
+    hasEmbedding,
+    embeddingDim: hasEmbedding
+      ? typeof item.clues.embeddingDim === 'number' && Number.isFinite(item.clues.embeddingDim)
+        ? item.clues.embeddingDim
+        : embedding!.length
+      : null,
+    embeddingModel:
+      hasEmbedding &&
+      typeof item.clues.embeddingModel === 'string' &&
+      item.clues.embeddingModel.trim()
+        ? item.clues.embeddingModel
+        : null,
+    indexDirty: indexMeta == null ? null : Boolean(indexMeta.dirty),
+    tokenCount: tokens.length,
+    tokenSample: tokens.slice(0, SEMANTIC_ROOT_CAUSE_TOKEN_SAMPLE_LIMIT)
+  }
+}
+
+/** 真机 Memory 探针：按 url 片段 / title 片段查可搜索字段全量（只读）。 */
+export async function inspectMemoryByUrlOrTitle(input: { needle: string }): Promise<{
+  totalVault: number
+  needle: string
+  matched: Array<{
+    id: string
+    type: MemoryItem['type']
+    cluesTitle: string | null
+    payloadTitle: string | null
+    url: string | null
+    domain: string | null
+    note: string | null
+    summary: string | null
+    textExcerpt: string | null
+    keywords: string[]
+    tags: string[]
+    updatedAt: string
+    hasEmbedding: boolean
+    embeddingDim: number | null
+    embeddingModel: string | null
+    indexDirty: boolean | null
+    tokenCount: number
+    tokenSample: string[]
+  }>
+}> {
   const { needle } = input
   const needleLower = needle.toLowerCase()
+  // 只读 list；不调度 embed / enrichment / posting rebuild
   const all = await memoryItemService.list({ limit: 5000 })
   const matches = all.filter((m: MemoryItem) => {
     const { title, url } = displayFields(m)
@@ -69,11 +140,21 @@ export async function inspectMemoryByUrlOrTitle(input: { needle: string }): Prom
       (m.clues?.title?.toLowerCase().includes(needleLower) ?? false)
     )
   })
+  // owner meta 只读；getMeta 不触发 rebuild
+  let indexMeta: { dirty: boolean } | null = null
+  try {
+    const ownerId = await getCurrentOwnerId()
+    const meta = await keywordIndexRepository.getMeta(ownerId)
+    indexMeta = meta ? { dirty: meta.dirty } : null
+  } catch {
+    indexMeta = null
+  }
   return {
     totalVault: all.length,
     needle,
     matched: matches.map((m: MemoryItem) => {
       const { title, url } = displayFields(m)
+      const semantic = buildSemanticRootCauseInspectFields(m, indexMeta)
       return {
         id: m.id,
         type: m.type,
@@ -88,7 +169,8 @@ export async function inspectMemoryByUrlOrTitle(input: { needle: string }): Prom
           : null,
         keywords: m.clues?.keywords ?? [],
         tags: m.clues?.tags ?? [],
-        updatedAt: m.updatedAt
+        updatedAt: m.updatedAt,
+        ...semantic
       }
     })
   }

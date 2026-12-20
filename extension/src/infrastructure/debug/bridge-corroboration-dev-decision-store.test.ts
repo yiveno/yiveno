@@ -84,4 +84,47 @@ describe('bridge-corroboration-dev-decision-store', () => {
     expect(after?.contentTerms).toEqual(before?.contentTerms)
     expect(JSON.stringify(after)).not.toContain('MUST_NOT_STORE')
   })
+
+  it('记录 itemsSource / 书签标题清单 / 语义 cos 全表并可读回', async () => {
+    await recordBridgeCorroborationDevDecision({
+      contentTerms: [],
+      bridgeTerms: [],
+      candidates: [],
+      itemsSource: 'inverted',
+      itemsTotal: 3,
+      itemsBookmarkCount: 2,
+      itemsExcerptCount: 1,
+      itemsBookmarkTitles: ['A', 'B'],
+      itemsBookmarkTitlesTruncated: 0,
+      semanticCosTable: {
+        rows: [
+          { title: 'A', cosine: 0.8, inSemanticPool: true },
+          { title: 'B', cosine: 0.1, inSemanticPool: false }
+        ],
+        truncated: 0
+      }
+    })
+    const last = await getLastBridgeCorroborationDevDecision()
+    expect(last?.itemsSource).toBe('inverted')
+    expect(last?.itemsTotal).toBe(3)
+    expect(last?.itemsBookmarkCount).toBe(2)
+    expect(last?.itemsExcerptCount).toBe(1)
+    expect(last?.itemsBookmarkTitles).toEqual(['A', 'B'])
+    expect(last?.itemsBookmarkTitlesTruncated).toBe(0)
+    expect(last?.semanticCosTable?.rows).toHaveLength(2)
+    expect(last?.semanticCosTable?.rows[0]?.inSemanticPool).toBe(true)
+  })
+
+  it('旧记录无新字段时仍可读（不挂字段）', async () => {
+    await recordBridgeCorroborationDevDecision({
+      contentTerms: ['a'],
+      bridgeTerms: [],
+      candidates: []
+    })
+    const last = await getLastBridgeCorroborationDevDecision()
+    expect(last?.itemsSource).toBeUndefined()
+    expect(last?.itemsTotal).toBeUndefined()
+    expect(last?.semanticCosTable).toBeUndefined()
+    expect(last?.itemsBookmarkTitles).toBeUndefined()
+  })
 })

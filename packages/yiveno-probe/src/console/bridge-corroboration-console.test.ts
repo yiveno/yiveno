@@ -65,4 +65,41 @@ describe('readBridgeCorroborationConsoleState · poolSourceCounts', () => {
     const state = await readBridgeCorroborationConsoleState()
     expect(state.poolSourceCounts).toBeUndefined()
   })
+
+  it('有 itemsSource / 语义 cos 全表时写入 state', async () => {
+    installSessionGet({
+      at: '2026-12-20T00:00:00.000Z',
+      contentTerms: [],
+      bridgeTerms: [],
+      candidates: [],
+      itemsSource: 'scan',
+      itemsTotal: 2,
+      itemsBookmarkCount: 1,
+      itemsExcerptCount: 1,
+      itemsBookmarkTitles: ['目标书签'],
+      itemsBookmarkTitlesTruncated: 0,
+      semanticCosTable: {
+        rows: [{ title: '目标书签', cosine: 0.42, inSemanticPool: false }],
+        truncated: 0
+      }
+    })
+    const state = await readBridgeCorroborationConsoleState()
+    expect(state.itemsSource).toBe('scan')
+    expect(state.itemsTotal).toBe(2)
+    expect(state.itemsBookmarkTitles).toEqual(['目标书签'])
+    expect(state.semanticCosTable?.rows[0]?.cosine).toBe(0.42)
+  })
+
+  it('缺 items / cos 新字段时不挂该行（UI 不崩）', async () => {
+    installSessionGet({
+      at: '2026-12-20T00:00:00.000Z',
+      contentTerms: ['a'],
+      bridgeTerms: ['b'],
+      candidates: []
+    })
+    const state = await readBridgeCorroborationConsoleState()
+    expect(state.itemsSource).toBeUndefined()
+    expect(state.semanticCosTable).toBeUndefined()
+    expect('itemsBookmarkTitles' in state).toBe(false)
+  })
 })

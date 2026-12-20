@@ -44,6 +44,42 @@ export type BridgeCorroborationPoolSourceCounts = {
   otherExcerptCount: number
 }
 
+/** DEV：候选 items 来源（listForKeywordRecall；未知=旧记录/旁路未传）。 */
+export type BridgeCorroborationItemsSource = 'inverted' | 'scan' | 'unknown'
+
+/** DEV：语义 cos 全表单行（仅带 embedding 且已算出 cos 的条目）。 */
+export type BridgeCorroborationSemanticCosRow = {
+  title: string
+  cosine: number
+  /** 是否进入语义近邻池（semanticNeighbors / semanticScored） */
+  inSemanticPool: boolean
+}
+
+/** DEV：语义 cos 全表（按 cos 降序；上限截断）。 */
+export type BridgeCorroborationSemanticCosTable = {
+  rows: BridgeCorroborationSemanticCosRow[]
+  /** 超出上限未展示条数 */
+  truncated: number
+}
+
+/** DEV：listForKeywordRecall 返回的 items 盘点（含书签标题清单）。 */
+export type BridgeCorroborationItemsInventory = {
+  itemsSource: BridgeCorroborationItemsSource
+  itemsTotal: number
+  itemsBookmarkCount: number
+  itemsExcerptCount: number
+  /** 书签标题样例（上限见 {@link BRIDGE_CORROBORATION_BOOKMARK_TITLE_LIMIT}） */
+  itemsBookmarkTitles: string[]
+  /** 超出标题清单上限的书签数 */
+  itemsBookmarkTitlesTruncated: number
+}
+
+/** 书签标题清单上限（DEV Probe）。 */
+export const BRIDGE_CORROBORATION_BOOKMARK_TITLE_LIMIT = 80
+
+/** 语义 cos 全表上限（DEV Probe）。 */
+export const BRIDGE_CORROBORATION_SEMANTIC_COS_TABLE_LIMIT = 100
+
 /** 最近一次 Recall 佐证观测快照（禁止含 clue / URL / note / 账号）。 */
 export type BridgeCorroborationObsSnapshot = {
   contentTerms: string[]
@@ -51,6 +87,15 @@ export type BridgeCorroborationObsSnapshot = {
   candidates: BridgeCorroborationCandidateObs[]
   /** DEV：入池来源计数（可选；生产路径不写） */
   poolSourceCounts?: BridgeCorroborationPoolSourceCounts
+  /** DEV：候选 items 来源 */
+  itemsSource?: BridgeCorroborationItemsSource
+  itemsTotal?: number
+  itemsBookmarkCount?: number
+  itemsExcerptCount?: number
+  itemsBookmarkTitles?: string[]
+  itemsBookmarkTitlesTruncated?: number
+  /** DEV：带 embedding 条目的 cos 全表（无 embedding 不出现即证据） */
+  semanticCosTable?: BridgeCorroborationSemanticCosTable
 }
 
 /** telemetry 聚合计数（白名单字段；无词集原文）。 */
@@ -163,6 +208,72 @@ export function countBridgeCorroborationPoolSources(input: {
 }
 
 /**
+ * DEV：从 listForKeywordRecall 的 items 做盘点（只读；含书签标题上限截断）。
+ */
+export function buildBridgeCorroborationItemsInventory(input: {
+  items: readonly MemoryItem[]
+  itemsSource: BridgeCorroborationItemsSource
+  titleLimit?: number
+}): BridgeCorroborationItemsInventory {
+  const titleLimit = input.titleLimit ?? BRIDGE_CORROBORATION_BOOKMARK_TITLE_LIMIT
+  let itemsBookmarkCount = 0
+  let itemsExcerptCount = 0
+  const titles: string[] = []
+  for (const item of input.items) {
+    if (item.type === 'bookmark') {
+      itemsBookmarkCount += 1
+      if (titles.length < titleLimit) {
+        titles.push(resolveBridgeCorroborationDevTitle(item))
+      }
+    } else {
+      itemsExcerptCount += 1
+    }
+  }
+  return {
+    itemsSource: input.itemsSource,
+    itemsTotal: input.items.length,
+    itemsBookmarkCount,
+    itemsExcerptCount,
+    itemsBookmarkTitles: titles,
+    itemsBookmarkTitlesTruncated: Math.max(0, itemsBookmarkCount - titles.length)
+  }
+}
+
+/**
+ * DEV：语义 cos 全表。只收录 `cosineById` 已有分数的条目（无 embedding / 未算 cos 不出现）。
+ * 按 cos 降序；超出上限记 truncated。不发 embedding 请求。
+ */
+export function buildBridgeCorroborationSemanticCosTable(input: {
+  items: readonly MemoryItem[]
+  cosineById: ReadonlyMap<string, number>
+  semanticPoolIds: ReadonlySet<string>
+  limit?: number
+}): BridgeCorroborationSemanticCosTable {
+  const limit = input.limit ?? BRIDGE_CORROBORATION_SEMANTIC_COS_TABLE_LIMIT
+  const itemsById = new Map(input.items.map(item => [item.id, item] as const))
+  const scored: BridgeCorroborationSemanticCosRow[] = []
+  for (const [id, cosineRaw] of input.cosineById) {
+    if (!Number.isFinite(cosineRaw)) {
+      continue
+    }
+    const item = itemsById.get(id)
+    if (!item) {
+      continue
+    }
+    scored.push({
+      title: resolveBridgeCorroborationDevTitle(item),
+      cosine: Number(cosineRaw.toFixed(4)),
+      inSemanticPool: input.semanticPoolIds.has(id)
+    })
+  }
+  scored.sort((left, right) => right.cosine - left.cosine)
+  return {
+    rows: scored.slice(0, Math.max(0, limit)),
+    truncated: Math.max(0, scored.length - Math.max(0, limit))
+  }
+}
+
+/**
  * 从候选池 + 交付结果构建观测快照（只读；不改排序/过滤）。
  */
 export function buildBridgeCorroborationObsSnapshot(input: {
@@ -179,6 +290,15 @@ export function buildBridgeCorroborationObsSnapshot(input: {
   candidateLimit?: number
   /** DEV：入池来源聚合计数 */
   poolSourceCounts?: BridgeCorroborationPoolSourceCounts
+  /** DEV：候选 items 来源 */
+  itemsSource?: BridgeCorroborationItemsSource
+  itemsTotal?: number
+  itemsBookmarkCount?: number
+  itemsExcerptCount?: number
+  itemsBookmarkTitles?: readonly string[]
+  itemsBookmarkTitlesTruncated?: number
+  /** DEV：语义 cos 全表 */
+  semanticCosTable?: BridgeCorroborationSemanticCosTable
 }): BridgeCorroborationObsSnapshot {
   const contentTerms = [...input.contentTerms]
   const bridgeTerms = [...input.bridgeTerms]
@@ -237,7 +357,27 @@ export function buildBridgeCorroborationObsSnapshot(input: {
     contentTerms,
     bridgeTerms,
     candidates,
-    ...(input.poolSourceCounts ? { poolSourceCounts: { ...input.poolSourceCounts } } : {})
+    ...(input.poolSourceCounts ? { poolSourceCounts: { ...input.poolSourceCounts } } : {}),
+    ...(input.itemsSource ? { itemsSource: input.itemsSource } : {}),
+    ...(typeof input.itemsTotal === 'number' ? { itemsTotal: input.itemsTotal } : {}),
+    ...(typeof input.itemsBookmarkCount === 'number'
+      ? { itemsBookmarkCount: input.itemsBookmarkCount }
+      : {}),
+    ...(typeof input.itemsExcerptCount === 'number'
+      ? { itemsExcerptCount: input.itemsExcerptCount }
+      : {}),
+    ...(input.itemsBookmarkTitles ? { itemsBookmarkTitles: [...input.itemsBookmarkTitles] } : {}),
+    ...(typeof input.itemsBookmarkTitlesTruncated === 'number'
+      ? { itemsBookmarkTitlesTruncated: input.itemsBookmarkTitlesTruncated }
+      : {}),
+    ...(input.semanticCosTable
+      ? {
+          semanticCosTable: {
+            rows: input.semanticCosTable.rows.map(row => ({ ...row })),
+            truncated: input.semanticCosTable.truncated
+          }
+        }
+      : {})
   }
 }
 

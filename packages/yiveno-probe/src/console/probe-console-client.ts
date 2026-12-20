@@ -477,3 +477,46 @@ export async function probeResetBaseline(): Promise<ProbeResetBaselineResponse> 
     type: 'DEV_PROBE_RESET_BASELINE'
   })
 }
+
+/** 语义根因 Memory 探针行（只读）。 */
+export type ProbeInspectMemoryMatchedRow = {
+  id: string
+  type: string
+  cluesTitle: string | null
+  payloadTitle: string | null
+  url: string | null
+  domain: string | null
+  note: string | null
+  summary: string | null
+  textExcerpt: string | null
+  keywords: string[]
+  tags: string[]
+  updatedAt: string
+  hasEmbedding: boolean
+  embeddingDim: number | null
+  embeddingModel: string | null
+  indexDirty: boolean | null
+  tokenCount: number
+  tokenSample: string[]
+}
+
+export type ProbeInspectMemoryResponse =
+  | {
+      ok: true
+      totalVault: number
+      needle: string
+      matched: ProbeInspectMemoryMatchedRow[]
+    }
+  | FailResponse
+
+/**
+ * 语义根因探针：标题/URL 子串只读盘点（含 embedding / posting meta）。
+ * 不触发 embed / rebuild / IDB 写。
+ */
+export async function probeInspectMemory(needle: string): Promise<ProbeInspectMemoryResponse> {
+  return sendProbeMessage({
+    scope: 'background',
+    type: 'DEV_PROBE_INSPECT_MEMORY',
+    payload: { needle }
+  })
+}

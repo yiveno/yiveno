@@ -5,8 +5,10 @@
  */
 
 import type {
+  BridgeCorroborationItemsSource,
   BridgeCorroborationObsSnapshot,
-  BridgeCorroborationPoolSourceCounts
+  BridgeCorroborationPoolSourceCounts,
+  BridgeCorroborationSemanticCosTable
 } from '@/core/recall/bridge-corroboration-obs'
 import {
   readChromeStorageSession,
@@ -67,6 +69,59 @@ function parsePoolSourceCounts(raw: unknown): BridgeCorroborationPoolSourceCount
     otherBookmarkCount: bag.otherBookmarkCount as number,
     otherExcerptCount: bag.otherExcerptCount as number
   }
+}
+
+function parseItemsSource(raw: unknown): BridgeCorroborationItemsSource | undefined {
+  if (raw === 'inverted' || raw === 'scan' || raw === 'unknown') {
+    return raw
+  }
+  return undefined
+}
+
+function parseSemanticCosTable(raw: unknown): BridgeCorroborationSemanticCosTable | undefined {
+  if (!raw || typeof raw !== 'object') {
+    return undefined
+  }
+  const bag = raw as Record<string, unknown>
+  if (
+    !Array.isArray(bag.rows) ||
+    typeof bag.truncated !== 'number' ||
+    !Number.isFinite(bag.truncated)
+  ) {
+    return undefined
+  }
+  const rows: BridgeCorroborationSemanticCosTable['rows'] = []
+  for (const row of bag.rows) {
+    if (!row || typeof row !== 'object') {
+      continue
+    }
+    const cell = row as Record<string, unknown>
+    if (
+      typeof cell.title !== 'string' ||
+      typeof cell.cosine !== 'number' ||
+      !Number.isFinite(cell.cosine) ||
+      typeof cell.inSemanticPool !== 'boolean'
+    ) {
+      continue
+    }
+    rows.push({
+      title: cell.title,
+      cosine: cell.cosine,
+      inSemanticPool: cell.inSemanticPool
+    })
+  }
+  return { rows, truncated: bag.truncated }
+}
+
+function parseNonNegInt(raw: unknown): number | undefined {
+  return typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 ? raw : undefined
+}
+
+function parseStringArray(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) {
+    return undefined
+  }
+  return raw.filter((t): t is string => typeof t === 'string')
 }
 
 function parseCandidate(raw: unknown): BridgeCorroborationDevDecision['candidates'][number] | null {
@@ -143,6 +198,13 @@ const decisionSchema = {
       }
     }
     const poolSourceCounts = parsePoolSourceCounts(bag.poolSourceCounts)
+    const itemsSource = parseItemsSource(bag.itemsSource)
+    const itemsTotal = parseNonNegInt(bag.itemsTotal)
+    const itemsBookmarkCount = parseNonNegInt(bag.itemsBookmarkCount)
+    const itemsExcerptCount = parseNonNegInt(bag.itemsExcerptCount)
+    const itemsBookmarkTitles = parseStringArray(bag.itemsBookmarkTitles)
+    const itemsBookmarkTitlesTruncated = parseNonNegInt(bag.itemsBookmarkTitlesTruncated)
+    const semanticCosTable = parseSemanticCosTable(bag.semanticCosTable)
     return {
       success: true,
       data: {
@@ -150,7 +212,14 @@ const decisionSchema = {
         contentTerms,
         bridgeTerms,
         candidates,
-        ...(poolSourceCounts ? { poolSourceCounts } : {})
+        ...(poolSourceCounts ? { poolSourceCounts } : {}),
+        ...(itemsSource ? { itemsSource } : {}),
+        ...(itemsTotal !== undefined ? { itemsTotal } : {}),
+        ...(itemsBookmarkCount !== undefined ? { itemsBookmarkCount } : {}),
+        ...(itemsExcerptCount !== undefined ? { itemsExcerptCount } : {}),
+        ...(itemsBookmarkTitles ? { itemsBookmarkTitles } : {}),
+        ...(itemsBookmarkTitlesTruncated !== undefined ? { itemsBookmarkTitlesTruncated } : {}),
+        ...(semanticCosTable ? { semanticCosTable } : {})
       }
     }
   }
@@ -178,7 +247,27 @@ export async function recordBridgeCorroborationDevDecision(
     contentTerms: [...patch.contentTerms],
     bridgeTerms: [...patch.bridgeTerms],
     candidates: patch.candidates.map(row => ({ ...row })),
-    ...(patch.poolSourceCounts ? { poolSourceCounts: { ...patch.poolSourceCounts } } : {})
+    ...(patch.poolSourceCounts ? { poolSourceCounts: { ...patch.poolSourceCounts } } : {}),
+    ...(patch.itemsSource ? { itemsSource: patch.itemsSource } : {}),
+    ...(typeof patch.itemsTotal === 'number' ? { itemsTotal: patch.itemsTotal } : {}),
+    ...(typeof patch.itemsBookmarkCount === 'number'
+      ? { itemsBookmarkCount: patch.itemsBookmarkCount }
+      : {}),
+    ...(typeof patch.itemsExcerptCount === 'number'
+      ? { itemsExcerptCount: patch.itemsExcerptCount }
+      : {}),
+    ...(patch.itemsBookmarkTitles ? { itemsBookmarkTitles: [...patch.itemsBookmarkTitles] } : {}),
+    ...(typeof patch.itemsBookmarkTitlesTruncated === 'number'
+      ? { itemsBookmarkTitlesTruncated: patch.itemsBookmarkTitlesTruncated }
+      : {}),
+    ...(patch.semanticCosTable
+      ? {
+          semanticCosTable: {
+            rows: patch.semanticCosTable.rows.map(row => ({ ...row })),
+            truncated: patch.semanticCosTable.truncated
+          }
+        }
+      : {})
   }
   memoryDecision = next
   if (isChromeSessionAvailable()) {

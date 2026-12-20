@@ -63,10 +63,12 @@ import {
   probeTriggerSynthetic,
   probeGetFlushStatus,
   probeResetBaseline,
+  probeInspectMemory,
   type ProbeBatchProgressView,
   type ProbeBatchReportView,
   type ProbeCleanupPayload,
   type ProbeDiffRow,
+  type ProbeInspectMemoryMatchedRow,
   type ProbeRunHistorySummary,
   type ProbeSeedAssertItemView
 } from './probe-console-client'
@@ -1111,6 +1113,54 @@ function formatBridgeCosine(v: number | null): string {
   return v == null ? '—' : v.toFixed(4)
 }
 
+/** 语义根因探针（DEV，只读） */
+const semanticRootNeedle = ref('')
+const semanticRootBusy = ref(false)
+const semanticRootMatched = ref<ProbeInspectMemoryMatchedRow[]>([])
+const semanticRootTotalVault = ref<number | null>(null)
+const semanticRootQueriedNeedle = ref<string | null>(null)
+
+async function runSemanticRootCauseInspect(): Promise<void> {
+  const needle = semanticRootNeedle.value.trim()
+  if (!needle) {
+    setStatus('请输入标题子串')
+    return
+  }
+  semanticRootBusy.value = true
+  try {
+    const res = await probeInspectMemory(needle)
+    if (!res.ok) {
+      setStatus(
+        `语义根因探针失败：${res.errorCode ?? 'unknown'}${res.error ? ` · ${res.error}` : ''}`
+      )
+      return
+    }
+    semanticRootMatched.value = res.matched
+    semanticRootTotalVault.value = res.totalVault
+    semanticRootQueriedNeedle.value = res.needle
+    setStatus(`语义根因：命中 ${res.matched.length} / 库 ${res.totalVault}`)
+  } finally {
+    semanticRootBusy.value = false
+  }
+}
+
+function formatEmbeddingModel(row: ProbeInspectMemoryMatchedRow): string {
+  if (!row.hasEmbedding) {
+    return '无 embedding'
+  }
+  if (row.embeddingModel == null || row.embeddingModel.trim() === '') {
+    return '模型未存储'
+  }
+  return row.embeddingModel
+}
+
+function formatIndexDirty(v: boolean | null): string {
+  if (v == null) {
+    return '未知'
+  }
+  return v ? 'dirty' : 'clean'
+}
+
 /** DEV warn/error 环形缓冲（logger → chrome.storage.local） */
 const warnErrorLogEntries = ref<WarnErrorLogConsoleEntry[]>([])
 const warnErrorLogBusy = ref(false)
@@ -1741,6 +1791,46 @@ onUnmounted(() => {
           {{ bridgeCorrState.poolSourceCounts.otherBookmarkCount }} · 其他摘录
           {{ bridgeCorrState.poolSourceCounts.otherExcerptCount }}
         </p>
+        <p v-if="bridgeCorrState.itemsSource" class="pc-hint">
+          items 来源：{{ bridgeCorrState.itemsSource }}
+          <template v-if="bridgeCorrState.itemsTotal != null">
+            · 总数 {{ bridgeCorrState.itemsTotal }} · 书签
+            {{ bridgeCorrState.itemsBookmarkCount ?? '—' }} · 摘录
+            {{ bridgeCorrState.itemsExcerptCount ?? '—' }}
+          </template>
+        </p>
+        <p
+          v-if="
+            bridgeCorrState.itemsBookmarkTitles && bridgeCorrState.itemsBookmarkTitles.length > 0
+          "
+          class="pc-hint"
+        >
+          items 书签标题（{{ bridgeCorrState.itemsBookmarkTitles.length
+          }}<template v-if="(bridgeCorrState.itemsBookmarkTitlesTruncated ?? 0) > 0">
+            ，另截断 {{ bridgeCorrState.itemsBookmarkTitlesTruncated }}</template
+          >）：
+          <code>{{ bridgeCorrState.itemsBookmarkTitles.join(' · ') }}</code>
+        </p>
+        <template v-if="bridgeCorrState.semanticCosTable">
+          <p class="pc-hint">
+            语义 cos 全表（{{ bridgeCorrState.semanticCosTable.rows.length }} 条
+            <template v-if="bridgeCorrState.semanticCosTable.truncated > 0">
+              ，另截断 {{ bridgeCorrState.semanticCosTable.truncated }}</template
+            >；无 embedding 不出现即证据）：
+          </p>
+          <ul v-if="bridgeCorrState.semanticCosTable.rows.length > 0" class="pc-list">
+            <li
+              v-for="(row, idx) in bridgeCorrState.semanticCosTable.rows"
+              :key="`cos-${row.title}-${idx}`"
+            >
+              <strong>{{ row.title }}</strong>
+              · cos={{ formatBridgeCosine(row.cosine) }} · 入语义池={{
+                row.inSemanticPool ? 'yes' : 'no'
+              }}
+            </li>
+          </ul>
+          <p v-else class="pc-hint">本轮 items 中无带 embedding 且已算 cos 的条目。</p>
+        </template>
         <ul v-if="bridgeCorrState.candidates.length > 0" class="pc-list">
           <li v-for="(row, idx) in bridgeCorrState.candidates" :key="`${row.title}-${idx}`">
             <strong>{{ row.title }}</strong>
@@ -1757,6 +1847,55 @@ onUnmounted(() => {
       <p v-else class="pc-hint">
         尚无判定。在 Side Panel 跑一次 Recall 后点刷新（勿依赖 DevTools 控制台）。
       </p>
+    </section>
+
+    <section class="pc-card" aria-labelledby="pc-semantic-root">
+      <h2 id="pc-semantic-root">语义根因探针（DEV，只读）</h2>
+      <p class="pc-hint">
+        按标题/URL 子串只读盘点 Memory（书签+摘录）：embedding 有无 / 维度 / 模型、倒排 dirty、文档
+        token 样例。不触发 embedding 生成、回填、posting rebuild 或任何 IDB 写。生产包不含本面。
+      </p>
+      <div class="pc-actions">
+        <input
+          v-model="semanticRootNeedle"
+          type="text"
+          class="pc-input"
+          placeholder="标题子串，如：拍拍手 / thesis / Ant Design"
+          aria-label="语义根因标题子串"
+          :disabled="semanticRootBusy"
+          @keydown.enter.prevent="runSemanticRootCauseInspect"
+        />
+        <button
+          type="button"
+          class="pc-btn"
+          :disabled="semanticRootBusy || !semanticRootNeedle.trim()"
+          @click="runSemanticRootCauseInspect"
+        >
+          查询
+        </button>
+      </div>
+      <p v-if="semanticRootQueriedNeedle" class="pc-estimate">
+        needle「{{ semanticRootQueriedNeedle }}」· 命中 {{ semanticRootMatched.length }}
+        <template v-if="semanticRootTotalVault != null">
+          / 库 {{ semanticRootTotalVault }}</template
+        >
+      </p>
+      <ul v-if="semanticRootMatched.length > 0" class="pc-list">
+        <li v-for="row in semanticRootMatched" :key="row.id">
+          <strong>{{ row.payloadTitle || row.cluesTitle || row.id }}</strong>
+          · type={{ row.type }} · embedding={{ row.hasEmbedding ? '有' : '无' }}
+          <template v-if="row.hasEmbedding">
+            · dim={{ row.embeddingDim ?? '未存储' }} · model={{ formatEmbeddingModel(row) }}
+          </template>
+          <template v-else> · model=无 embedding</template>
+          · posting={{ formatIndexDirty(row.indexDirty) }} · tokens={{ row.tokenCount }}
+          <template v-if="row.tokenSample.length > 0">
+            · sample=<code>{{ row.tokenSample.join(', ') }}</code>
+          </template>
+        </li>
+      </ul>
+      <p v-else-if="semanticRootQueriedNeedle" class="pc-hint">无匹配条目。</p>
+      <p v-else class="pc-hint">输入目标书签标题子串后点查询。</p>
     </section>
 
     <section class="pc-card" aria-labelledby="pc-cls">

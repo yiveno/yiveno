@@ -252,6 +252,50 @@ export type DevProbeVaultSnapshotMessage = {
   type: 'DEV_PROBE_VAULT_SNAPSHOT'
 }
 
+/**
+ * DEV：语义根因 Memory 探针（标题/URL 子串；只读）。
+ * 不触发 embed / posting rebuild / IDB 写。
+ */
+export type DevProbeInspectMemoryMessage = {
+  scope: BackgroundMessageScope
+  type: 'DEV_PROBE_INSPECT_MEMORY'
+  payload: { needle: string }
+}
+
+export type DevProbeInspectMemoryMatchedRow = {
+  id: string
+  type: string
+  cluesTitle: string | null
+  payloadTitle: string | null
+  url: string | null
+  domain: string | null
+  note: string | null
+  summary: string | null
+  textExcerpt: string | null
+  keywords: string[]
+  tags: string[]
+  updatedAt: string
+  hasEmbedding: boolean
+  embeddingDim: number | null
+  embeddingModel: string | null
+  indexDirty: boolean | null
+  tokenCount: number
+  tokenSample: string[]
+}
+
+export type DevProbeInspectMemoryResponse =
+  | {
+      ok: true
+      totalVault: number
+      needle: string
+      matched: DevProbeInspectMemoryMatchedRow[]
+    }
+  | {
+      ok: false
+      errorCode: 'DEV_ONLY' | 'DEV_INSPECT_FAILED' | 'INVALID_PAYLOAD'
+      error?: string
+    }
+
 export type DevProbeVaultSnapshotResponse =
   | {
       ok: true
@@ -813,6 +857,7 @@ export type DebugBackgroundMessage =
   | DevProbeCleanupMessage
   | DevBackdateMemorySavedAtMessage
   | DevProbeVaultSnapshotMessage
+  | DevProbeInspectMemoryMessage
   | DevListProbeFixturesMessage
   | DevColdMemoryImpactMessage
   | DevColdMemoryLatencyMessage
@@ -837,6 +882,7 @@ export type DebugBackgroundResponse =
   | DevProbeCleanupResponse
   | DevBackdateMemorySavedAtResponse
   | DevProbeVaultSnapshotResponse
+  | DevProbeInspectMemoryResponse
   | DevListProbeFixturesResponse
   | DevColdMemoryImpactResponse
   | DevColdMemoryLatencyResponse
@@ -866,6 +912,14 @@ export function parseProbeCleanupPayload(value: unknown): ProbeCleanupPayload {
 
 export function parseBackdateMemorySavedAtPayload(value: unknown): BackdateMemorySavedAtPayload {
   return backdateMemorySavedAtPayloadSchema.parse(value)
+}
+
+const inspectMemoryPayloadSchema = z.object({
+  needle: z.string().min(1).max(200)
+})
+
+export function parseInspectMemoryPayload(value: unknown): { needle: string } {
+  return inspectMemoryPayloadSchema.parse(value)
 }
 
 export function parseListProbeFixturesPayload(value: unknown): ListProbeFixturesPayload {

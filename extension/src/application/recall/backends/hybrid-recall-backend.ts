@@ -64,6 +64,7 @@ import {
   type NarrowExampleSource
 } from '@/core/recall/extract-composer-narrow-examples'
 import {
+  cosineSimilarity,
   HYBRID_KEYWORD_POOL,
   HYBRID_MIN_COSINE_SIMILARITY,
   HYBRID_SEMANTIC_NEIGHBOR_LIMIT,
@@ -99,7 +100,12 @@ import {
   prepareSanePendingResult,
   runSaneFusionFill
 } from '@/core/recall/sane/complete-sane-fusion'
-import { countBridgeCorroborationPoolSources } from '@/core/recall/bridge-corroboration-obs'
+import {
+  buildBridgeCorroborationItemsInventory,
+  buildBridgeCorroborationSemanticCosTable,
+  countBridgeCorroborationPoolSources,
+  type BridgeCorroborationItemsSource
+} from '@/core/recall/bridge-corroboration-obs'
 import { recordBridgeCorroborationObservation } from '@/infrastructure/debug/record-bridge-corroboration-observation'
 import { recordSaneFusionDevDecision } from '@/infrastructure/debug/sane-fusion-dev-decision-store'
 import { detectSaneKeywordLeader } from '@/core/recall/sane/fuse-sane-ranking'
@@ -378,6 +384,8 @@ async function finalizeKeywordResult(
     conditions?: readonly ScoredCondition[]
     /** 当前轮次（相关度衰减）。 */
     conditionTurn?: number
+    /** DEV：listForKeywordRecall 来源（仅观测；不改交付） */
+    itemsSource?: BridgeCorroborationItemsSource
   }
 ): Promise<{
   result: RecallResult
@@ -469,6 +477,12 @@ async function finalizeKeywordResult(
       : {})
   })
   const keywordResult = injectTopic(keywordBuilt, effectiveParsed)
+  const keywordItemsInventory = import.meta.env.DEV
+    ? buildBridgeCorroborationItemsInventory({
+        items,
+        itemsSource: options?.itemsSource ?? 'unknown'
+      })
+    : null
   recordBridgeCorroborationObservation({
     contentTerms: deliveryCorroboration.contentTerms,
     bridgeTerms: deliveryCorroboration.bridgeTerms,
@@ -478,7 +492,8 @@ async function finalizeKeywordResult(
     ...(options?.noteMatches ? { noteMatches: options.noteMatches } : {}),
     poolSourceCounts: countBridgeCorroborationPoolSources({
       keywordMatches: withConditionBoosts
-    })
+    }),
+    ...(keywordItemsInventory ?? {})
   })
   return {
     result: keywordResult,
@@ -1012,6 +1027,8 @@ export async function fuseHybridMatches(input: {
     topPickMinScore?: number
     semanticNeighborLimit?: number
   }
+  /** DEV：listForKeywordRecall 来源（仅观测；不改交付） */
+  itemsSource?: BridgeCorroborationItemsSource
 }): Promise<{
   result: RecallResult
   effectiveParsed: ParsedRecallClue
@@ -1301,6 +1318,27 @@ export async function fuseHybridMatches(input: {
     typeHardGateApplied: applyHardGate,
     allowPureSemanticDelivery
   })
+  // DEV 旁路：复用本轮已持有的 queryVector × item.embedding 本地 cos（无新 embed 请求）
+  const hybridDevObs = import.meta.env.DEV
+    ? (() => {
+        const cosineById = new Map<string, number>()
+        for (const candidate of embeddedCandidates) {
+          cosineById.set(candidate.id, cosineSimilarity(queryVector, candidate.embedding))
+        }
+        const semanticPoolIds = new Set(semanticNeighbors.map(neighbor => neighbor.id))
+        return {
+          ...buildBridgeCorroborationItemsInventory({
+            items: input.items,
+            itemsSource: input.itemsSource ?? 'unknown'
+          }),
+          semanticCosTable: buildBridgeCorroborationSemanticCosTable({
+            items: input.items,
+            cosineById,
+            semanticPoolIds
+          })
+        }
+      })()
+    : null
   recordBridgeCorroborationObservation({
     contentTerms: deliveryCorroboration.contentTerms,
     bridgeTerms: deliveryCorroboration.bridgeTerms,
@@ -1313,7 +1351,8 @@ export async function fuseHybridMatches(input: {
     poolSourceCounts: countBridgeCorroborationPoolSources({
       keywordMatches: keywordScored,
       semanticMatches: semanticScored
-    })
+    }),
+    ...(hybridDevObs ?? {})
   })
   // 交付硬滤后空邻域 → 降级关键词（soft 回退后仍无词面佐证、或仅噪音 soft 池）
   if (result.outcome === 'no_match') {
@@ -2053,6 +2092,9 @@ export class HybridRecallBackend implements RecallBackend {
     /** SANE 是否将异步跑 A1（A0 先返回）。 */
     let saneShouldRunAsync = false
 
+    // DEV 观测：listForKeywordRecall 来源（旁路写入 bridge 判定；不改交付）
+    const candidateItemsSource: BridgeCorroborationItemsSource = listedResult.source
+
     // 零锚点助手发令 / 无内容且无约束：诚实空，禁止 raw 整句或类型邻域冒充推荐
     if (shouldSkipRecallAsZeroAnchor(normalizedClue, merged)) {
       result = {
@@ -2074,7 +2116,8 @@ export class HybridRecallBackend implements RecallBackend {
         pairClue,
         {
           ...(linkStatusByItemId.size > 0 ? { linkStatusByItemId } : {}),
-          ...(sessionConditions.length > 0 ? { conditions: sessionConditions, conditionTurn } : {})
+          ...(sessionConditions.length > 0 ? { conditions: sessionConditions, conditionTurn } : {}),
+          itemsSource: candidateItemsSource
         }
       )
       result = finalized.result
@@ -2092,7 +2135,8 @@ export class HybridRecallBackend implements RecallBackend {
         pairClue,
         {
           skipOutcomePairs: true,
-          behaviorProfile: 'omnibox'
+          behaviorProfile: 'omnibox',
+          itemsSource: candidateItemsSource
         }
       )
       result = finalized.result
@@ -2119,7 +2163,8 @@ export class HybridRecallBackend implements RecallBackend {
           trace,
           ...(noteMatches.size > 0 ? { noteMatches } : {}),
           ...(linkStatusByItemId.size > 0 ? { linkStatusByItemId } : {}),
-          ...(sessionConditions.length > 0 ? { conditions: sessionConditions, conditionTurn } : {})
+          ...(sessionConditions.length > 0 ? { conditions: sessionConditions, conditionTurn } : {}),
+          itemsSource: candidateItemsSource
         })) ?? null
 
       if (hybrid) {
@@ -2140,7 +2185,8 @@ export class HybridRecallBackend implements RecallBackend {
             ...(linkStatusByItemId.size > 0 ? { linkStatusByItemId } : {}),
             ...(sessionConditions.length > 0
               ? { conditions: sessionConditions, conditionTurn }
-              : {})
+              : {}),
+            itemsSource: candidateItemsSource
           }
         )
         result = finalized.result

@@ -397,6 +397,7 @@ async function dispatchBackgroundMessage(
     case 'DEV_PROBE_CLEANUP':
     case 'DEV_BACKDATE_MEMORY_SAVED_AT':
     case 'DEV_PROBE_VAULT_SNAPSHOT':
+    case 'DEV_PROBE_INSPECT_MEMORY':
     case 'DEV_LIST_PROBE_FIXTURES':
     case 'DEV_COLD_MEMORY_IMPACT':
     case 'DEV_COLD_MEMORY_LATENCY':
