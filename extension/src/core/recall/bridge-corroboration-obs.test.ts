@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import {
   aggregateBridgeCorroborationCounts,
   buildBridgeCorroborationObsSnapshot,
+  countBridgeCorroborationPoolSources,
   countSameLanguageBridgeTerms
 } from '@/core/recall/bridge-corroboration-obs'
 import type { MemoryItem } from '@/core/memory/memory-item'
@@ -95,5 +96,90 @@ describe('bridge-corroboration-obs', () => {
     expect(counts.strongCount).toBe(1)
     expect(JSON.stringify(counts)).not.toContain('找个讲数学')
     expect(JSON.stringify(counts)).not.toContain('线性代数导论')
+  })
+
+  it('池来源计数：keyword/semantic/other × bookmark/excerpt；无用户内容', () => {
+    const kwBm = excerptItem({
+      id: '00000000-0000-4000-8000-000000000021',
+      pageTitle: 'kw-bm',
+      selectedText: 'x'
+    })
+    // excerptItem 固定 text_excerpt；另造 bookmark
+    const kwBookmark: MemoryItem = {
+      ...kwBm,
+      id: '00000000-0000-4000-8000-000000000022',
+      type: 'bookmark',
+      payload: {
+        title: 'kw bookmark',
+        url: 'https://example.com/kw-bm',
+        domain: 'example.com'
+      }
+    }
+    const semExcerpt = excerptItem({
+      id: '00000000-0000-4000-8000-000000000023',
+      pageTitle: 'sem-ex',
+      selectedText: 'y'
+    })
+    const otherBm: MemoryItem = {
+      ...kwBookmark,
+      id: '00000000-0000-4000-8000-000000000024',
+      payload: {
+        title: 'other bookmark',
+        url: 'https://example.com/other',
+        domain: 'example.com'
+      }
+    }
+    const counts = countBridgeCorroborationPoolSources({
+      keywordMatches: [
+        { item: kwBookmark, score: 10, matchedFields: ['title'] },
+        { item: kwBm, score: 9, matchedFields: ['title'] }
+      ],
+      semanticMatches: [{ item: semExcerpt, score: 8, matchedFields: ['embedding'] }],
+      otherMatches: [{ item: otherBm, score: 7, matchedFields: ['note'] }]
+    })
+    expect(counts).toEqual({
+      keywordBookmarkCount: 1,
+      keywordExcerptCount: 1,
+      semanticBookmarkCount: 0,
+      semanticExcerptCount: 1,
+      otherBookmarkCount: 1,
+      otherExcerptCount: 0
+    })
+    expect(JSON.stringify(counts)).not.toContain('kw bookmark')
+    expect(JSON.stringify(counts)).not.toContain('example.com')
+  })
+
+  it('快照可挂 poolSourceCounts（聚合计数，无标题）', () => {
+    const item = excerptItem({
+      id: '00000000-0000-4000-8000-000000000030',
+      pageTitle: 'snap',
+      selectedText: 'z'
+    })
+    const candidates: RecallMatch[] = [{ item, score: 10, matchedFields: ['embedding'] }]
+    const result: RecallResult = {
+      outcome: 'no_match',
+      topPick: null,
+      alsoPossible: [],
+      totalRankedCount: 0,
+      clue: 'unused'
+    }
+    const poolSourceCounts = countBridgeCorroborationPoolSources({
+      semanticMatches: candidates
+    })
+    const snapshot = buildBridgeCorroborationObsSnapshot({
+      contentTerms: [],
+      bridgeTerms: [],
+      candidates,
+      result,
+      poolSourceCounts
+    })
+    expect(snapshot.poolSourceCounts).toEqual({
+      keywordBookmarkCount: 0,
+      keywordExcerptCount: 0,
+      semanticBookmarkCount: 0,
+      semanticExcerptCount: 1,
+      otherBookmarkCount: 0,
+      otherExcerptCount: 0
+    })
   })
 })

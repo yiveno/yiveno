@@ -99,6 +99,7 @@ import {
   prepareSanePendingResult,
   runSaneFusionFill
 } from '@/core/recall/sane/complete-sane-fusion'
+import { countBridgeCorroborationPoolSources } from '@/core/recall/bridge-corroboration-obs'
 import { recordBridgeCorroborationObservation } from '@/infrastructure/debug/record-bridge-corroboration-observation'
 import { recordSaneFusionDevDecision } from '@/infrastructure/debug/sane-fusion-dev-decision-store'
 import { detectSaneKeywordLeader } from '@/core/recall/sane/fuse-sane-ranking'
@@ -474,7 +475,10 @@ async function finalizeKeywordResult(
     candidates: withConditionBoosts,
     result: keywordResult,
     ...(objectTypeOpts ?? {}),
-    ...(options?.noteMatches ? { noteMatches: options.noteMatches } : {})
+    ...(options?.noteMatches ? { noteMatches: options.noteMatches } : {}),
+    poolSourceCounts: countBridgeCorroborationPoolSources({
+      keywordMatches: withConditionBoosts
+    })
   })
   return {
     result: keywordResult,
@@ -1305,7 +1309,11 @@ export async function fuseHybridMatches(input: {
     ...(strongSemanticItemIds.size > 0 ? { strongSemanticItemIds } : {}),
     ...(objectTypeOpts ?? {}),
     semanticSimilarityById,
-    ...(input.noteMatches ? { noteMatches: input.noteMatches } : {})
+    ...(input.noteMatches ? { noteMatches: input.noteMatches } : {}),
+    poolSourceCounts: countBridgeCorroborationPoolSources({
+      keywordMatches: keywordScored,
+      semanticMatches: semanticScored
+    })
   })
   // 交付硬滤后空邻域 → 降级关键词（soft 回退后仍无词面佐证、或仅噪音 soft 池）
   if (result.outcome === 'no_match') {

@@ -6,7 +6,8 @@
 import type { MemoryItem } from '@/core/memory/memory-item'
 import {
   aggregateBridgeCorroborationCounts,
-  buildBridgeCorroborationObsSnapshot
+  buildBridgeCorroborationObsSnapshot,
+  type BridgeCorroborationPoolSourceCounts
 } from '@/core/recall/bridge-corroboration-obs'
 import type { NoteMatchSet } from '@/core/recall/note-match'
 import type { RecallObjectType } from '@/core/recall/parse-recall-clue-types'
@@ -29,6 +30,8 @@ export function recordBridgeCorroborationObservation(input: {
   matchesObjectType?: (item: MemoryItem, objectType: RecallObjectType) => boolean
   semanticSimilarityById?: ReadonlyMap<string, number>
   noteMatches?: NoteMatchSet
+  /** DEV：入池来源聚合计数（keyword/semantic/other × bookmark/excerpt） */
+  poolSourceCounts?: BridgeCorroborationPoolSourceCounts
 }): void {
   if (!import.meta.env.DEV) {
     return

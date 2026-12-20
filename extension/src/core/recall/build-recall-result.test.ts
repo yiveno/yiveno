@@ -15,9 +15,14 @@ import {
   getRecallDuplicateKey,
   serializeRecallDuplicateKey
 } from '@/core/recall/collapse-recall-duplicates'
+import {
+  HYBRID_CORROBORATED_DELIVERY_MIN_COSINE,
+  HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
+} from '@/core/recall/hybrid-fusion'
 import { RECALL_TOP_PICK_MIN_SCORE } from '@/core/recall/keyword-filter'
-import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
+import type { ParsedRecallClue, RecallObjectType } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch } from '@/core/recall/recall-result'
+import type { MemoryItem } from '@/core/memory/memory-item'
 
 const baseContext = {
   ownerId: '11111111-1111-4111-8111-111111111111',
@@ -383,5 +388,166 @@ describe('buildRecallResult · bridgeTerms 跨语言交付佐证', () => {
     })
     expect(sameHit.outcome).toBe('top_pick')
     expect(sameHit.topPick?.item.id).toBe(enExcerpt.id)
+  })
+})
+
+describe('buildRecallResult · 纯语义交付阈值 0.60（扩样基线）', () => {
+  it('常量 = 0.60', () => {
+    expect(HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE).toBe(0.6)
+  })
+
+  it('cos 0.5824 无票：不交付（低于纯语义阈值）', () => {
+    const item = createBookmarkMemoryItem({
+      ...baseContext,
+      payload: {
+        title: 'Weekend cooking vlog',
+        url: 'https://www.youtube.com/watch?v=pure-sem-low'
+      }
+    })
+    const matches: RecallMatch[] = [{ item, score: 30, matchedFields: ['embedding'] }]
+    const result = buildRecallResult('找个讲深海热泉的视频看看', matches, {
+      contentTerms: ['深海', '热泉'],
+      typeHardGateApplied: true,
+      allowPureSemanticDelivery: true,
+      semanticSimilarityById: new Map([[item.id, 0.5824]]),
+      objectTypes: ['video'],
+      matchesObjectType: () => true
+    })
+    expect(result.outcome).toBe('no_match')
+    expect(result.alsoPossible).toHaveLength(0)
+  })
+
+  it('cos 0.6103 无票：纯语义弱候选交付', () => {
+    const item = createBookmarkMemoryItem({
+      ...baseContext,
+      payload: {
+        title: '帝国反击战',
+        url: 'https://www.iqiyi.com/v_empire_probe.html'
+      }
+    })
+    const matches: RecallMatch[] = [{ item, score: 30, matchedFields: ['embedding'] }]
+    const result = buildRecallResult('想看星战电影', matches, {
+      contentTerms: ['星战'],
+      typeHardGateApplied: true,
+      allowPureSemanticDelivery: true,
+      semanticSimilarityById: new Map([[item.id, 0.6103]]),
+      objectTypes: ['video'],
+      matchesObjectType: () => true
+    })
+    expect(result.outcome).toBe('need_a_clue')
+    expect(result.alsoPossible.map(m => m.item.id)).toContain(item.id)
+  })
+})
+
+describe('buildRecallResult · corroborated 交付 cosine 下限 0.45', () => {
+  it('常量 = 0.45', () => {
+    expect(HYBRID_CORROBORATED_DELIVERY_MIN_COSINE).toBe(0.45)
+  })
+
+  function matchByTag(item: MemoryItem, objectType: RecallObjectType): boolean {
+    return (item.clues.tags ?? []).includes(objectType)
+  }
+
+  it('content=1 cos 0.3342：票数仍可佐证，但不交付', () => {
+    const item = createBookmarkMemoryItem({
+      ...baseContext,
+      payload: {
+        title: 'retention policy handbook',
+        url: 'https://example.com/retention-low-cos'
+      }
+    })
+    const matches: RecallMatch[] = [
+      { item, score: RECALL_TOP_PICK_MIN_SCORE + 5, matchedFields: ['title'] }
+    ]
+    const result = buildRecallResult('retention article', matches, {
+      contentTerms: ['retention'],
+      semanticSimilarityById: new Map([[item.id, 0.3342]])
+    })
+    expect(result.outcome).toBe('no_match')
+  })
+
+  it('bridge=1 cos 0.4134（+类型命中）：不交付', () => {
+    const item = createBookmarkMemoryItem({
+      ...baseContext,
+      payload: {
+        title: 'alpha intro lecture',
+        url: 'https://www.youtube.com/watch?v=bridge-low-cos'
+      }
+    })
+    item.clues.tags = ['video']
+    const matches: RecallMatch[] = [
+      { item, score: RECALL_TOP_PICK_MIN_SCORE + 5, matchedFields: ['title'] }
+    ]
+    const result = buildRecallResult('找个讲主题词甲的视频看看', matches, {
+      contentTerms: ['主题词甲'],
+      bridgeTerms: ['alpha'],
+      objectTypes: ['video'],
+      matchesObjectType: matchByTag,
+      semanticSimilarityById: new Map([[item.id, 0.4134]])
+    })
+    expect(result.outcome).toBe('no_match')
+  })
+
+  it('bridge=1 cos 0.4801（+strong）：交付', () => {
+    const item = createBookmarkMemoryItem({
+      ...baseContext,
+      payload: {
+        title: 'alpha intro lecture',
+        url: 'https://www.youtube.com/watch?v=bridge-ok-cos'
+      }
+    })
+    const matches: RecallMatch[] = [
+      { item, score: RECALL_TOP_PICK_MIN_SCORE + 5, matchedFields: ['title'] }
+    ]
+    const result = buildRecallResult('找个讲主题词甲的视频看看', matches, {
+      contentTerms: ['主题词甲'],
+      bridgeTerms: ['alpha'],
+      strongSemanticItemIds: new Set([item.id]),
+      semanticSimilarityById: new Map([[item.id, 0.4801]])
+    })
+    expect(result.outcome).not.toBe('no_match')
+    expect(
+      [result.topPick?.item.id, ...result.alsoPossible.map(m => m.item.id)].filter(Boolean)
+    ).toContain(item.id)
+  })
+
+  it('cos 缺失 + bridge=2：不拦截，交付', () => {
+    const item = createBookmarkMemoryItem({
+      ...baseContext,
+      payload: {
+        title: '光合作用与叶绿体',
+        url: 'https://www.youtube.com/watch?v=bridge2-no-cos'
+      }
+    })
+    const matches: RecallMatch[] = [
+      { item, score: RECALL_TOP_PICK_MIN_SCORE + 5, matchedFields: ['title'] }
+    ]
+    const result = buildRecallResult('找个讲植物学的视频看看', matches, {
+      contentTerms: ['植物学'],
+      bridgeTerms: ['光合作用', '叶绿体']
+    })
+    expect(result.outcome).not.toBe('no_match')
+    expect(
+      [result.topPick?.item.id, ...result.alsoPossible.map(m => m.item.id)].filter(Boolean)
+    ).toContain(item.id)
+  })
+
+  it('精确标题强匹配 cos≥0.60：不受下限影响', () => {
+    const item = createBookmarkMemoryItem({
+      ...baseContext,
+      payload: {
+        title: 'Linear Algebra Crash Course',
+        url: 'https://www.youtube.com/watch?v=exact-title-high-cos'
+      }
+    })
+    const matches: RecallMatch[] = [
+      { item, score: RECALL_TOP_PICK_MIN_SCORE + 10, matchedFields: ['title'] }
+    ]
+    const result = buildRecallResult('linear algebra video', matches, {
+      contentTerms: ['linear', 'algebra'],
+      semanticSimilarityById: new Map([[item.id, 0.62]])
+    })
+    expect(result.outcome).toBe('top_pick')
+    expect(result.topPick?.item.id).toBe(item.id)
   })
 })

@@ -4,7 +4,10 @@
  * 仅 import.meta.env.DEV 写入；可含词集与标题，**禁止** clue / URL / note / 账号。
  */
 
-import type { BridgeCorroborationObsSnapshot } from '@/core/recall/bridge-corroboration-obs'
+import type {
+  BridgeCorroborationObsSnapshot,
+  BridgeCorroborationPoolSourceCounts
+} from '@/core/recall/bridge-corroboration-obs'
 import {
   readChromeStorageSession,
   writeChromeStorageSession
@@ -35,6 +38,34 @@ function isChromeSessionAvailable(): boolean {
     return typeof chrome !== 'undefined' && Boolean(chrome.storage?.session)
   } catch {
     return false
+  }
+}
+
+function parsePoolSourceCounts(raw: unknown): BridgeCorroborationPoolSourceCounts | undefined {
+  if (!raw || typeof raw !== 'object') {
+    return undefined
+  }
+  const bag = raw as Record<string, unknown>
+  const keys = [
+    'keywordBookmarkCount',
+    'keywordExcerptCount',
+    'semanticBookmarkCount',
+    'semanticExcerptCount',
+    'otherBookmarkCount',
+    'otherExcerptCount'
+  ] as const
+  for (const key of keys) {
+    if (typeof bag[key] !== 'number' || !Number.isFinite(bag[key])) {
+      return undefined
+    }
+  }
+  return {
+    keywordBookmarkCount: bag.keywordBookmarkCount as number,
+    keywordExcerptCount: bag.keywordExcerptCount as number,
+    semanticBookmarkCount: bag.semanticBookmarkCount as number,
+    semanticExcerptCount: bag.semanticExcerptCount as number,
+    otherBookmarkCount: bag.otherBookmarkCount as number,
+    otherExcerptCount: bag.otherExcerptCount as number
   }
 }
 
@@ -111,13 +142,15 @@ const decisionSchema = {
         candidates.push(parsed)
       }
     }
+    const poolSourceCounts = parsePoolSourceCounts(bag.poolSourceCounts)
     return {
       success: true,
       data: {
         at: bag.at,
         contentTerms,
         bridgeTerms,
-        candidates
+        candidates,
+        ...(poolSourceCounts ? { poolSourceCounts } : {})
       }
     }
   }
@@ -144,7 +177,8 @@ export async function recordBridgeCorroborationDevDecision(
     at: patch.at ?? new Date().toISOString(),
     contentTerms: [...patch.contentTerms],
     bridgeTerms: [...patch.bridgeTerms],
-    candidates: patch.candidates.map(row => ({ ...row }))
+    candidates: patch.candidates.map(row => ({ ...row })),
+    ...(patch.poolSourceCounts ? { poolSourceCounts: { ...patch.poolSourceCounts } } : {})
   }
   memoryDecision = next
   if (isChromeSessionAvailable()) {

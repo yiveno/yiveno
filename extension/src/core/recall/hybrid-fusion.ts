@@ -78,10 +78,18 @@ export const HYBRID_STRONG_SEMANTIC_MIN_COSINE = 0.48
 
 /**
  * 零字面纯语义交付（仅 `need_a_clue`）：须更高余弦。
- * 标定依据（2026-12-19 视频单主题泛找）：真机 NEG 最高约 0.5173；系列名→作品名正例约 0.57；
- * 取 0.55（相对 0.5173 余量约 0.033；近邻负例须靠测试守住）。强语义门槛 0.48 不变。
+ * 标定依据（2026-12-20 扩样基线 90 条）：正例 pure-semantic 最低约 0.6103；
+ * 错卡约 0.5592/0.5824。取 0.60（挡住错卡、保住正例）。强语义门槛 0.48 不变。
  */
-export const HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE = 0.55
+export const HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE = 0.6
+
+/**
+ * corroborated 交付余弦下限：候选 cos **已知**且低于本值时不经 corroborated 交付
+ *（content/bridge 票数不变；cos 缺失不拦截）。
+ * 标定依据（2026-12-20 扩样）：corroborated 假命中约 0.3342–0.4369；
+ * 已交付目标最低约 0.4801。取 0.45。XN-27 型 ≥0.54 语义近邻本批不治。
+ */
+export const HYBRID_CORROBORATED_DELIVERY_MIN_COSINE = 0.45
 
 /** 无词面命中时，用余弦映射到 RecallMatch.score 的系数（0.4 → 20，可过 Top Pick 下限）。 */
 export const HYBRID_SEMANTIC_SCORE_SCALE = 50

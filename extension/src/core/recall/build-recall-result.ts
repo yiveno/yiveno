@@ -9,7 +9,10 @@ import {
   recallMatchConflictsWithTopPick
 } from '@/core/recall/collapse-recall-duplicates'
 import { itemCorroboratesContentTerms } from '@/core/recall/content-term-corroboration'
-import { HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE } from '@/core/recall/hybrid-fusion'
+import {
+  HYBRID_CORROBORATED_DELIVERY_MIN_COSINE,
+  HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
+} from '@/core/recall/hybrid-fusion'
 import type { NoteMatchSet } from '@/core/recall/note-match'
 import type { RecallObjectType, TopicDescriptor } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
@@ -201,10 +204,21 @@ export function buildRecallResult(
           ...(objectTypeCorroboration ?? {})
         }
       : undefined
+  const similarityByIdForDelivery = options?.semanticSimilarityById
   const groups = hasCorroborationTerms
-    ? collapsedGroups.filter(match =>
-        itemCorroboratesContentTerms(match.item, contentTerms, noteMatches, corroborationOpts)
-      )
+    ? collapsedGroups.filter(match => {
+        if (
+          !itemCorroboratesContentTerms(match.item, contentTerms, noteMatches, corroborationOpts)
+        ) {
+          return false
+        }
+        // corroborated 交付余弦下限：cos 已知且过低 → 不交付（票数判定不变；缺失不拦）
+        const cos = similarityByIdForDelivery?.get(match.item.id)
+        if (cos != null && Number.isFinite(cos) && cos < HYBRID_CORROBORATED_DELIVERY_MIN_COSINE) {
+          return false
+        }
+        return true
+      })
     : collapsedGroups
 
   if (groups.length === 0) {

@@ -411,7 +411,7 @@ describe('fuseHybridMatches · 视频泛找佐证语义接线', () => {
   })
 })
 
-describe('视频单主题泛找 · 理解层 bridge 锚 + 纯语义 0.55', () => {
+describe('视频单主题泛找 · 理解层 bridge 锚 + 纯语义 0.60', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     getWorkerApiAccessTokenMock.mockResolvedValue('test-token-video-semantic')
@@ -419,8 +419,8 @@ describe('视频单主题泛找 · 理解层 bridge 锚 + 纯语义 0.55', () =>
     applyStoredOutcomePairsToMatchesMock.mockImplementation(async matches => matches)
   })
 
-  it('纯语义交付常量 = 0.55', () => {
-    expect(HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE).toBe(0.55)
+  it('纯语义交付常量 = 0.60', () => {
+    expect(HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE).toBe(0.6)
   })
 
   it('prompt 要求单主题泛找产出 ≥2 同文种标题向 bridge（非仅跨语言百科）', () => {
@@ -438,15 +438,16 @@ describe('视频单主题泛找 · 理解层 bridge 锚 + 纯语义 0.55', () =>
     expect(system).toMatch(/encyclopedia|encyclopedic|discipline/i)
   })
 
-  it('形态甲 · 上位主题→下位实例标题：≥2 关联 bridge 命中标题、余弦约 0.43（< strong）仍出卡', async () => {
+  it('形态甲 · 上位主题→下位实例标题：≥2 关联 bridge 命中标题、余弦约 0.48（≥ corroborated 下限、< strong 亦可）仍出卡', async () => {
     // 构造词：植物学 → 标题「光合作用与叶绿体」（禁止只靠真机「数学/线性代数」）
+    // cos 须 ≥ 0.45（corroborated 交付下限）；取 0.48 守住下限与 strong 之间
     const query = makeSeedUnitVector('clue-botany-theme', DIM)
     const hyponymVideo = bookmark({
       id: 'a1111111-bbbb-4ccc-8ddd-eeeeeeee0001',
       title: '光合作用与叶绿体',
       url: 'https://www.youtube.com/watch?v=photo-chloro',
       domain: 'www.youtube.com',
-      embedding: makeVectorAtCosine(query, 0.4289, 'photo-chloro')
+      embedding: makeVectorAtCosine(query, 0.48, 'photo-chloro')
     })
     const distractor = bookmark({
       id: 'a1111111-bbbb-4ccc-8ddd-eeeeeeee0002',
@@ -480,15 +481,16 @@ describe('视频单主题泛找 · 理解层 bridge 锚 + 纯语义 0.55', () =>
     expect(poolIds(fused!.result)).not.toContain(distractor.id)
   })
 
-  it('形态乙 · 系列名→作品名标题：零字面、余弦约 0.569 走纯语义弱候选出卡', async () => {
+  it('形态乙 · 系列名→作品名标题：零字面、余弦约 0.6103 走纯语义弱候选出卡', async () => {
     // 构造词：星战 → 标题「帝国反击战」（系列/品牌 vs 作品名）
+    // 纯语义门槛 0.60；正例取扩样基线 0.6103
     const query = makeSeedUnitVector('clue-starwars-theme', DIM)
     const episodeVideo = bookmark({
       id: 'b2222222-cccc-4ddd-8eee-ffffffff0001',
       title: '帝国反击战',
       url: 'https://www.iqiyi.com/v_empire_strikes.html',
       domain: 'www.iqiyi.com',
-      embedding: makeVectorAtCosine(query, 0.569, 'empire-strikes')
+      embedding: makeVectorAtCosine(query, 0.6103, 'empire-strikes')
     })
     const songBm = bookmark({
       id: 'b2222222-cccc-4ddd-8eee-ffffffff0002',
@@ -523,7 +525,7 @@ describe('视频单主题泛找 · 理解层 bridge 锚 + 纯语义 0.55', () =>
     expect(poolIds(fused!.result)).not.toContain(songBm.id)
   })
 
-  it('负例三形态 + 近邻 0.53：诚实空、假命中零（守 0.55 余量）', async () => {
+  it('负例三形态 + 近邻 0.5824：诚实空、假命中零（守 0.60 余量）', async () => {
     // 构造库与真机 NEG 同形态：库中无主题条目，仅弱近邻视频
     const cases = [
       {
@@ -545,11 +547,11 @@ describe('视频单主题泛找 · 理解层 bridge 锚 + 纯语义 0.55', () =>
         cosine: 0.5173
       },
       {
-        // 落在真机 NEG 最高 0.5173 与阈值 0.55 之间：证明降阈不吞近邻假命中
-        label: 'NEG-近邻0.53',
+        // 落在扩样错卡 0.5824 与阈值 0.60 之间：证明回退不吞近邻假命中
+        label: 'NEG-近邻0.5824',
         clue: '那个讲深海热泉微生物的视频',
         contentTerms: ['深海', '热泉', '微生物'] as string[],
-        cosine: 0.53
+        cosine: 0.5824
       }
     ] as const
 

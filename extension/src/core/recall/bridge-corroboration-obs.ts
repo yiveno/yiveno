@@ -31,11 +31,26 @@ export type BridgeCorroborationCandidateObs = {
   cosine: number | null
 }
 
+/**
+ * 候选池按来源 × 条目类型的聚合计数（DEV Probe；无用户内容）。
+ * keyword=倒排；semantic=语义扫描；other=其它现有来源。
+ */
+export type BridgeCorroborationPoolSourceCounts = {
+  keywordBookmarkCount: number
+  keywordExcerptCount: number
+  semanticBookmarkCount: number
+  semanticExcerptCount: number
+  otherBookmarkCount: number
+  otherExcerptCount: number
+}
+
 /** 最近一次 Recall 佐证观测快照（禁止含 clue / URL / note / 账号）。 */
 export type BridgeCorroborationObsSnapshot = {
   contentTerms: string[]
   bridgeTerms: string[]
   candidates: BridgeCorroborationCandidateObs[]
+  /** DEV：入池来源计数（可选；生产路径不写） */
+  poolSourceCounts?: BridgeCorroborationPoolSourceCounts
 }
 
 /** telemetry 聚合计数（白名单字段；无词集原文）。 */
@@ -106,6 +121,47 @@ function collectDeliveredIds(result: RecallResult): Set<string> {
   return ids
 }
 
+/** 按条目类型累加 bookmark / excerpt 计数。 */
+function tallyPoolByItemType(matches: readonly RecallMatch[] | undefined): {
+  bookmark: number
+  excerpt: number
+} {
+  let bookmark = 0
+  let excerpt = 0
+  if (!matches) {
+    return { bookmark, excerpt }
+  }
+  for (const match of matches) {
+    if (match.item.type === 'bookmark') {
+      bookmark += 1
+    } else {
+      excerpt += 1
+    }
+  }
+  return { bookmark, excerpt }
+}
+
+/**
+ * 候选池来源分项计数（只聚合；不含标题/URL/正文）。
+ */
+export function countBridgeCorroborationPoolSources(input: {
+  keywordMatches?: readonly RecallMatch[]
+  semanticMatches?: readonly RecallMatch[]
+  otherMatches?: readonly RecallMatch[]
+}): BridgeCorroborationPoolSourceCounts {
+  const keyword = tallyPoolByItemType(input.keywordMatches)
+  const semantic = tallyPoolByItemType(input.semanticMatches)
+  const other = tallyPoolByItemType(input.otherMatches)
+  return {
+    keywordBookmarkCount: keyword.bookmark,
+    keywordExcerptCount: keyword.excerpt,
+    semanticBookmarkCount: semantic.bookmark,
+    semanticExcerptCount: semantic.excerpt,
+    otherBookmarkCount: other.bookmark,
+    otherExcerptCount: other.excerpt
+  }
+}
+
 /**
  * 从候选池 + 交付结果构建观测快照（只读；不改排序/过滤）。
  */
@@ -121,6 +177,8 @@ export function buildBridgeCorroborationObsSnapshot(input: {
   noteMatches?: NoteMatchSet
   /** 候选上限（DEV 列表）；默认 24 */
   candidateLimit?: number
+  /** DEV：入池来源聚合计数 */
+  poolSourceCounts?: BridgeCorroborationPoolSourceCounts
 }): BridgeCorroborationObsSnapshot {
   const contentTerms = [...input.contentTerms]
   const bridgeTerms = [...input.bridgeTerms]
@@ -175,7 +233,12 @@ export function buildBridgeCorroborationObsSnapshot(input: {
     })
   }
 
-  return { contentTerms, bridgeTerms, candidates }
+  return {
+    contentTerms,
+    bridgeTerms,
+    candidates,
+    ...(input.poolSourceCounts ? { poolSourceCounts: { ...input.poolSourceCounts } } : {})
+  }
 }
 
 /** 从快照派生 telemetry 聚合计数（无词集原文）。 */

@@ -690,20 +690,22 @@ describe('佐证门 · bridge≥1 + 类型命中（第四条放行）', () => {
     ).toBe(true)
   })
 
-  it('阈值常量未变：strong 0.48 / 纯语义 0.55', () => {
+  it('阈值常量未变：strong 0.48 / 纯语义 0.60', () => {
     expect(HYBRID_STRONG_SEMANTIC_MIN_COSINE).toBe(0.48)
-    expect(HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE).toBe(0.55)
+    expect(HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE).toBe(0.6)
   })
 
   it('可观测：新增路径放行时记录显示佐证过（deliveryPath=corroborated）', () => {
     const candidates: RecallMatch[] = [
       { item: topicVideo, score: 40, matchedFields: ['embedding'] }
     ]
+    // cos ≥ 0.45 才经 corroborated 交付；票数仍按 bridge+类型计
     const result = buildRecallResult('找个讲主题词甲的视频看看', candidates, {
       contentTerms,
       bridgeTerms,
       objectTypes: ['video'],
-      matchesObjectType: matchByTag
+      matchesObjectType: matchByTag,
+      semanticSimilarityById: new Map([[topicVideo.id, 0.4801]])
     })
     expect(result.outcome).not.toBe('no_match')
     const snapshot = buildBridgeCorroborationObsSnapshot({
@@ -713,7 +715,7 @@ describe('佐证门 · bridge≥1 + 类型命中（第四条放行）', () => {
       result,
       objectTypes: ['video'],
       matchesObjectType: matchByTag,
-      semanticSimilarityById: new Map([[topicVideo.id, 0.4289]])
+      semanticSimilarityById: new Map([[topicVideo.id, 0.4801]])
     })
     expect(snapshot.candidates[0]?.corroborated).toBe(true)
     expect(snapshot.candidates[0]?.deliveryPath).toBe('corroborated')
