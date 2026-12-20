@@ -1,5 +1,5 @@
 /**
- * 听写态电平：AnalyserNode 跟麦克风能量；失败 / 降动态时回退氛围动画。
+ * 听写态电平：AnalyserNode 跟麦克风能量；失败 / 降动态时回退氛围（CSS keyframes 错峰）。
  * 仅驱动 UI 波形，不参与转写。
  */
 
@@ -8,13 +8,15 @@ import { onUnmounted, ref, watch, type Ref } from 'vue'
 import { logger } from '@/infrastructure/logging/logger'
 
 const BAR_COUNT = 9
+/** 氛围 / 停机柱高基线（真实电平未到时由 CSS 动画错峰） */
+const IDLE_BAR = 0.18
 
 export type UseVoiceInputMeterResult = {
   /** 0..1 综合电平 */
   level: Ref<number>
-  /** 各柱高度比例 0..1（已含相位，可直接绑 height） */
+  /** 各柱高度比例 0..1（真实麦电平时写入；氛围态保持基线） */
   barLevels: Ref<readonly number[]>
-  /** true = 无真实麦电平，用氛围假波形 */
+  /** true = 无真实麦电平，用 CSS 氛围假波形 */
   ambientOnly: Ref<boolean>
 }
 
@@ -23,15 +25,13 @@ export type UseVoiceInputMeterResult = {
  */
 export function useVoiceInputMeter(active: Ref<boolean>): UseVoiceInputMeterResult {
   const level = ref(0)
-  const barLevels = ref<readonly number[]>(Array.from({ length: BAR_COUNT }, () => 0.18))
+  const barLevels = ref<readonly number[]>(Array.from({ length: BAR_COUNT }, () => IDLE_BAR))
   const ambientOnly = ref(true)
 
   let stream: MediaStream | null = null
   let audioContext: AudioContext | null = null
   let analyser: AnalyserNode | null = null
   let rafId = 0
-  let ambientRafId = 0
-  let phase = 0
   let startGeneration = 0
 
   function setBarsFromLevel(nextLevel: number, timeSec: number): void {
@@ -50,24 +50,10 @@ export function useVoiceInputMeter(active: Ref<boolean>): UseVoiceInputMeterResu
     barLevels.value = next
   }
 
-  function stopAmbient(): void {
-    if (ambientRafId !== 0) {
-      cancelAnimationFrame(ambientRafId)
-      ambientRafId = 0
-    }
-  }
-
-  function runAmbient(): void {
-    stopAmbient()
+  function enterAmbient(): void {
     ambientOnly.value = true
-    const tick = (now: number) => {
-      phase = now / 1000
-      // 轻氛围：无麦时仍有起伏，避免「死线」
-      const breath = 0.22 + 0.14 * (0.5 + 0.5 * Math.sin(phase * 2.4))
-      setBarsFromLevel(breath, phase)
-      ambientRafId = requestAnimationFrame(tick)
-    }
-    ambientRafId = requestAnimationFrame(tick)
+    level.value = 0
+    barLevels.value = Array.from({ length: BAR_COUNT }, () => IDLE_BAR)
   }
 
   function stopMeterLoop(): void {
@@ -104,10 +90,7 @@ export function useVoiceInputMeter(active: Ref<boolean>): UseVoiceInputMeterResu
   function stopAll(): void {
     startGeneration += 1
     releaseHardware()
-    stopAmbient()
-    level.value = 0
-    barLevels.value = Array.from({ length: BAR_COUNT }, () => 0.18)
-    ambientOnly.value = true
+    enterAmbient()
   }
 
   function startMeterLoop(): void {
@@ -136,7 +119,7 @@ export function useVoiceInputMeter(active: Ref<boolean>): UseVoiceInputMeterResu
 
   async function startHardware(generation: number): Promise<void> {
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      runAmbient()
+      enterAmbient()
       return
     }
     try {
@@ -161,10 +144,9 @@ export function useVoiceInputMeter(active: Ref<boolean>): UseVoiceInputMeterResu
         for (const track of nextStream.getTracks()) {
           track.stop()
         }
-        runAmbient()
+        enterAmbient()
         return
       }
-      stopAmbient()
       stream = nextStream
       audioContext = new AudioContextCtor()
       if (audioContext.state === 'suspended') {
@@ -188,7 +170,7 @@ export function useVoiceInputMeter(active: Ref<boolean>): UseVoiceInputMeterResu
       })
       releaseHardware()
       if (generation === startGeneration) {
-        runAmbient()
+        enterAmbient()
       }
     }
   }
@@ -199,7 +181,7 @@ export function useVoiceInputMeter(active: Ref<boolean>): UseVoiceInputMeterResu
       if (isActive) {
         startGeneration += 1
         const generation = startGeneration
-        runAmbient()
+        enterAmbient()
         void startHardware(generation)
         return
       }

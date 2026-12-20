@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 
 describe('useVoiceInputMeter', () => {
-  it('听写中静音电平仍持续更新柱高（等待录入起伏）', async () => {
+  it('氛围态 ambientOnly；柱高保持基线（错峰交给 CSS）', async () => {
     vi.stubGlobal('navigator', {
       mediaDevices: undefined
     })
@@ -31,8 +31,7 @@ describe('useVoiceInputMeter', () => {
 
     expect(meter.ambientOnly.value).toBe(true)
     expect(first).toHaveLength(9)
-    expect(second).toHaveLength(9)
-    expect(second.some((v, i) => v !== first[i])).toBe(true)
+    expect(second).toEqual(first)
 
     active.value = false
   })

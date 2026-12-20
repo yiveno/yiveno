@@ -39,8 +39,10 @@ describe('CLS 槽 · 1 SidePanel 空槽清理（DEF-12/13/14）', () => {
     // 禁止空 p 定高槽（在线占高）
     expect(vue).not.toMatch(/<!-- 离线 composer 提示定高槽：无文案时空槽/)
     expect(vue).not.toMatch(/--recall-dock-clearance:\s*120px/)
-    // 在线常态理论总高：与 syncRecallFloatDockClearance 下限对齐
-    expect(vue).toMatch(/--recall-dock-clearance:\s*96px/)
+    // 在线常态理论总高下限 96px；高度改 CSS anchor-size，无 RO
+    expect(vue).toMatch(/--recall-dock-clearance:\s*max\(\s*96px/)
+    expect(vue).toMatch(/anchor-size\(--recall-float-dock height/)
+    expect(vue).toMatch(/anchor-name:\s*--recall-float-dock/)
   })
 
   it('Side Panel 无结果导出入口（只找不导出）', () => {

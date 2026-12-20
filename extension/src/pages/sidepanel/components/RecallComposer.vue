@@ -243,9 +243,14 @@ const voiceTitle = computed(() => {
   return voiceButtonLabel.value
 })
 
-/** 柱高：跟电平；定高 + scaleY，避免 height 过渡触发布局。 */
+/** 柱高：真实电平定高 + scaleY；氛围态交给 CSS keyframes 错峰。 */
 const METER_BAR_MAX_PX = 22
 const meterBarStyles = computed(() => {
+  if (voiceMeter.ambientOnly.value) {
+    return voiceMeter.barLevels.value.map((_, index) => ({
+      '--meter-bar-i': String(index)
+    }))
+  }
   const minPx = 4
   return voiceMeter.barLevels.value.map(ratio => {
     const h = minPx + ratio * (METER_BAR_MAX_PX - minPx)
@@ -864,6 +869,7 @@ defineExpose({ focus, startVoiceDictation })
         <div
           v-if="isListening"
           class="recall-voice-meter"
+          :class="{ 'recall-voice-meter--ambient': voiceMeter.ambientOnly.value }"
           role="status"
           :aria-label="t('sidepanel_voice_listening')"
           aria-live="polite"
@@ -1004,6 +1010,9 @@ defineExpose({ focus, startVoiceDictation })
 }
 
 .recall-composer-shell {
+  /* 页上下文 dialog 全宽贴壳顶缘 */
+  anchor-name: --recall-composer-shell;
+
   position: relative;
   display: flex;
   flex-direction: column;
@@ -1237,11 +1246,32 @@ defineExpose({ focus, startVoiceDictation })
   transition: transform var(--motion-duration-fast) linear;
 }
 
+/* 待机假波形：CSS 错峰；真实麦电平关掉 ambient 类后走 JS scaleY */
+@keyframes recall-voice-meter-ambient {
+  0%,
+  100% {
+    transform: scaleY(0.22);
+  }
+  50% {
+    transform: scaleY(0.62);
+  }
+}
+
+.recall-voice-meter--ambient .recall-voice-meter__bar {
+  transition: none;
+  animation: recall-voice-meter-ambient 1.15s ease-in-out infinite;
+  animation-delay: calc(var(--meter-bar-i, 0) * 0.09s);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .recall-voice-meter__bar {
     opacity: 0.7;
     transform: scaleY(0.36) !important;
     transition: none;
+  }
+
+  .recall-voice-meter--ambient .recall-voice-meter__bar {
+    animation: none;
   }
 }
 

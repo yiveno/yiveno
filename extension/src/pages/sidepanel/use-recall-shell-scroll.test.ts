@@ -82,14 +82,10 @@ function mountScroll(turns: ConversationTurn[]): Harness {
   const conversationTurns = ref<ConversationTurn[]>(turns)
   const isRecallRefreshing = ref(false)
   const recallBodyRef = ref<HTMLElement | null>(null)
-  const recallFloatDockRef = ref<HTMLElement | null>(null)
-  const recallScrollRegionRef = ref<HTMLElement | null>(null)
 
   const api = scope.run(() =>
     useRecallShellScroll({
       recallBodyRef,
-      recallFloatDockRef,
-      recallScrollRegionRef,
       conversationTurns,
       isRecallRefreshing
     })

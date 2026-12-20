@@ -549,9 +549,6 @@ function handleOutcomeExitPicksKeyDown(event: KeyboardEvent): void {
 let turnSeq = 0
 
 const recallBodyRef = ref<HTMLElement | null>(null)
-/** 浮底 composer 栈（含出口条）；量高给会话区底 padding，内容可滚到半透明壳下。 */
-const recallFloatDockRef = ref<HTMLElement | null>(null)
-const recallScrollRegionRef = ref<HTMLElement | null>(null)
 
 const {
   stickToBottom,
@@ -560,8 +557,6 @@ const {
   markScrollJumpedToBottom
 } = useRecallShellScroll({
   recallBodyRef,
-  recallFloatDockRef,
-  recallScrollRegionRef,
   conversationTurns,
   isRecallRefreshing
 })
@@ -2508,7 +2503,7 @@ onUnmounted(() => {
       </div>
     </header>
 
-    <div ref="recallScrollRegionRef" class="recall-scroll-region">
+    <div class="recall-scroll-region">
       <div
         ref="recallBodyRef"
         class="recall-body"
@@ -2707,7 +2702,7 @@ onUnmounted(() => {
       />
 
       <!-- ChatGPT 式浮底：叠在会话滚动之上；半透明壳下可隐约看见内容 -->
-      <div ref="recallFloatDockRef" class="recall-float-dock">
+      <div class="recall-float-dock">
         <div
           v-if="showOutcomeExitStrip"
           class="recall-outcome-exit"
@@ -2927,6 +2922,9 @@ onUnmounted(() => {
 
 /* 浮在会话滚动之上；四周留白。勿在壳外再铺实色/渐变遮罩——半透明只在 composer 壳上。 */
 .recall-float-dock {
+  /* 会话底垫 / AppScrollJump 避让吃 anchor-size(--recall-float-dock height) */
+  anchor-name: --recall-float-dock;
+
   position: absolute;
   right: 0;
   bottom: 0;
@@ -3310,10 +3308,9 @@ onUnmounted(() => {
 /* 会话滚动区铺满；左右负边距让滚动条贴面板右缘；浮底 composer 叠在上方。 */
 .recall-scroll-region {
   /*
-   * 由 syncRecallFloatDockClearance 写入；初值 = 在线常态理论总高
-   *（composer dock + 空隙，对齐 JS Math.max(96, …) 下限；不含离线 hint）。
+   * 浮底间隙：CSS anchor-size（无 RO）；fallback 96px = 在线常态理论总高下限。
    */
-  --recall-dock-clearance: 96px;
+  --recall-dock-clearance: max(96px, calc(anchor-size(--recall-float-dock height, 84px) + 12px));
 
   position: relative;
   flex: 1 1 auto;

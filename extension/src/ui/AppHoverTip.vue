@@ -2,13 +2,13 @@
 /**
  * 悬停 / 键盘焦点时在触发器上方弹出的说明。
  * 无 title 时不渲染气泡（例如控件禁用、不需要提示）。
- * Esc：单独收起气泡，不挪焦点、不向外冒泡（AUD-14）。
+ * 触发器直绑 `interestfor`；气泡 `popover=hint`（Esc / 失趣由浏览器收起）。
  */
-import { onUnmounted, ref } from 'vue'
+import { computed, useId } from 'vue'
 
 defineOptions({ name: 'AppHoverTip' })
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     /** 气泡标题；空字符串则不显示 */
     title?: string
@@ -32,59 +32,27 @@ withDefaults(
   }
 )
 
-/** Esc 强制隐藏；指针离开 / 失焦后复位，下次悬停可再出。 */
-const escDismissed = ref(false)
+const tipId = useId()
+const showBubble = computed(() => Boolean(props.title.trim()))
 
-function onTipKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || escDismissed.value) {
-    return
-  }
-  escDismissed.value = true
-  event.preventDefault()
-  event.stopPropagation()
-}
-
-function resetEscDismissed(): void {
-  escDismissed.value = false
-}
-
-/** 焦点仍在 tip 内时不复位（仅真正离开才允许再次悬停出泡）。 */
-function onTipFocusOut(event: FocusEvent): void {
-  const current = event.currentTarget
-  if (
-    current instanceof Node &&
-    event.relatedTarget instanceof Node &&
-    current.contains(event.relatedTarget)
-  ) {
-    return
-  }
-  resetEscDismissed()
-}
-
-onUnmounted(() => {
-  escDismissed.value = false
-})
+/** 作用域插槽：调用方把 interestfor 绑到真实 button / a 上。 */
+const slotProps = computed(() => ({
+  interestFor: showBubble.value ? tipId : undefined
+}))
 </script>
 
 <template>
-  <span
-    class="app-hover-tip"
-    :class="{
-      'app-hover-tip--fill': fill,
-      'app-hover-tip--esc-dismissed': escDismissed
-    }"
-    @keydown="onTipKeydown"
-    @pointerleave="resetEscDismissed"
-    @focusout="onTipFocusOut"
-  >
-    <slot />
+  <span class="app-hover-tip" :class="{ 'app-hover-tip--fill': fill }">
+    <slot v-bind="slotProps" />
     <span
-      v-if="title"
+      v-if="showBubble"
+      :id="tipId"
       class="app-hover-tip__bubble"
       :class="{
         'app-hover-tip__bubble--start': align === 'start',
         'app-hover-tip__bubble--end': align === 'end'
       }"
+      popover="hint"
       role="tooltip"
     >
       <span class="app-hover-tip__title">{{ title }}</span>
@@ -99,6 +67,12 @@ onUnmounted(() => {
   display: inline-flex;
 }
 
+/* 兴趣触发零延迟，对齐旧 :hover 即时出泡（绑在插槽内 button/a） */
+.app-hover-tip :slotted(button),
+.app-hover-tip :slotted(a) {
+  interest-delay: 0s;
+}
+
 .app-hover-tip--fill {
   display: flex;
   flex: 1 1 0;
@@ -106,9 +80,12 @@ onUnmounted(() => {
 }
 
 .app-hover-tip__bubble {
-  position: absolute;
-  bottom: calc(100% + var(--space-2xs));
-  left: 50%;
+  /* 重置 UA popover 居中；贴触发器（interestfor 隐式锚） */
+  margin: 0;
+  inset: auto;
+  position-anchor: auto;
+  bottom: calc(anchor(top) + var(--space-2xs));
+  justify-self: anchor-center;
   z-index: calc(var(--z-base) + 1);
   display: flex;
   flex-direction: column;
@@ -116,6 +93,7 @@ onUnmounted(() => {
   width: max-content;
   max-width: 14rem;
   padding: var(--space-2xs) var(--space-xs);
+  border: 0;
   border-radius: var(--radius-sm);
   font-size: var(--text-caption);
   font-weight: var(--font-weight-medium);
@@ -123,20 +101,14 @@ onUnmounted(() => {
   text-align: left;
   color: var(--on-inverse);
   background: var(--on-surface);
-  opacity: 0;
-  pointer-events: none;
-  transform: translateX(-50%);
 }
 
 .app-hover-tip__bubble--start {
-  left: 0;
-  transform: none;
+  justify-self: anchor-start;
 }
 
 .app-hover-tip__bubble--end {
-  right: 0;
-  left: auto;
-  transform: none;
+  justify-self: anchor-end;
 }
 
 .app-hover-tip__title {
@@ -146,16 +118,5 @@ onUnmounted(() => {
 .app-hover-tip__hint {
   font-weight: var(--font-weight-regular);
   color: color-mix(in srgb, var(--on-inverse) 78%, transparent);
-}
-
-.app-hover-tip:hover .app-hover-tip__bubble,
-.app-hover-tip:focus-within .app-hover-tip__bubble {
-  opacity: 1;
-}
-
-.app-hover-tip--esc-dismissed .app-hover-tip__bubble,
-.app-hover-tip--esc-dismissed:hover .app-hover-tip__bubble,
-.app-hover-tip--esc-dismissed:focus-within .app-hover-tip__bubble {
-  opacity: 0;
 }
 </style>

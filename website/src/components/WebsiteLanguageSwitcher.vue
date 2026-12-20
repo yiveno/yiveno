@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+/**
+ * 官网语言切换：popover=auto + popovertarget（Baseline 跨浏览器）。
+ * aria-expanded 跟 popover toggle 同步；光驱退 / Esc 由浏览器承担。
+ */
+import { computed, onMounted, ref } from 'vue'
 import { t } from '../i18n/t'
 import {
   getWebsiteEffectiveUiLocale,
@@ -25,47 +29,27 @@ const LOCALE_OPTIONS: ReadonlyArray<{ id: WebsiteUiLocaleId; label: string }> = 
   { id: 'zh_CN', label: '中文' }
 ]
 
+const MENU_ID = 'yiveno-site-lang-menu'
+
 const preference = ref<WebsiteUiLocalePreference>('system')
 const open = ref(false)
-const rootEl = ref<HTMLElement | null>(null)
+const menuEl = ref<HTMLElement | null>(null)
 const effective = computed(() => getWebsiteEffectiveUiLocale(preference.value))
 /** 触发器短码（B · globe + 语言短码）；菜单选项仍用全称（C） */
 const triggerLabel = computed(() => (effective.value === 'zh_CN' ? 'ZH' : 'EN'))
 
 onMounted(() => {
   preference.value = readWebsiteUiLocalePreference()
-  // 冒泡阶段：避免 capture + 同一次 pointer 与 trigger toggle 打架
-  document.addEventListener('pointerdown', onDocumentPointerDown)
-  document.addEventListener('keydown', onDocumentKeyDown)
 })
 
-onUnmounted(() => {
-  document.removeEventListener('pointerdown', onDocumentPointerDown)
-  document.removeEventListener('keydown', onDocumentKeyDown)
-})
-
-function onDocumentPointerDown(event: PointerEvent): void {
-  if (!open.value || !rootEl.value) return
-  const target = event.target
-  if (target instanceof Node && !rootEl.value.contains(target)) {
-    open.value = false
-  }
-}
-
-function onDocumentKeyDown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && open.value) {
-    open.value = false
-  }
-}
-
-function toggle(event: MouseEvent): void {
-  event.stopPropagation()
-  open.value = !open.value
+function onMenuToggle(event: Event): void {
+  const toggle = event as ToggleEvent
+  open.value = toggle.newState === 'open'
 }
 
 /** 显式选 en / zh_CN；首访默认仍是 system */
 function pick(locale: WebsiteUiLocaleId): void {
-  open.value = false
+  menuEl.value?.hidePopover()
   if (preference.value === locale) {
     return
   }
@@ -77,7 +61,6 @@ function pick(locale: WebsiteUiLocaleId): void {
 
 <template>
   <div
-    ref="rootEl"
     class="site-lang"
     :data-effective="effective"
     :data-open="open ? 'true' : 'false'"
@@ -86,11 +69,11 @@ function pick(locale: WebsiteUiLocaleId): void {
     <button
       type="button"
       class="site-lang__trigger"
+      :popovertarget="MENU_ID"
       :aria-expanded="open"
       aria-haspopup="listbox"
-      :aria-controls="open ? 'yiveno-site-lang-menu' : undefined"
+      :aria-controls="MENU_ID"
       :aria-label="`${t('nav.language')}: ${triggerLabel}`"
-      @click="toggle"
     >
       <span class="site-lang__icon" aria-hidden="true">
         <svg
@@ -129,11 +112,13 @@ function pick(locale: WebsiteUiLocaleId): void {
     </button>
 
     <div
-      v-show="open"
-      id="yiveno-site-lang-menu"
+      :id="MENU_ID"
+      ref="menuEl"
       class="site-lang__menu"
+      popover="auto"
       role="listbox"
       :aria-label="t('nav.language')"
+      @toggle="onMenuToggle"
     >
       <p class="site-lang__menu-heading" aria-hidden="true">{{ t('nav.language') }}</p>
       <ul class="site-lang__list">
@@ -210,11 +195,16 @@ function pick(locale: WebsiteUiLocaleId): void {
   transform: rotate(180deg);
 }
 
-/* 浮层始终纸面底：深/浅顶栏背后都可读（对齐参考站 LANGUAGE 卡片） */
+/* 浮层始终纸面底：深/浅顶栏背后都可读（对齐参考站 LANGUAGE 卡片）
+ * 开合：popover=auto + popovertarget（Baseline）；定位：隐式锚 + position-anchor:auto */
 .site-lang__menu {
-  position: absolute;
-  top: calc(100% + var(--space-xs));
-  right: 0;
+  margin: 0;
+  inset: auto;
+  position-anchor: auto;
+  top: calc(anchor(bottom) + var(--space-xs));
+  right: anchor(right);
+  left: auto;
+  bottom: auto;
   z-index: calc(var(--z-nav) + 5);
   min-width: 11.5rem;
   padding: var(--space-sm) var(--space-xs) var(--space-xs);
@@ -227,7 +217,7 @@ function pick(locale: WebsiteUiLocaleId): void {
 
 .site-lang[data-placement='above'] .site-lang__menu {
   top: auto;
-  bottom: calc(100% + var(--space-xs));
+  bottom: calc(anchor(top) + var(--space-xs));
 }
 
 .site-lang__menu-heading {

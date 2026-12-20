@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue'
+/**
+ * 页上下文 / 来源范围：展开为模态 dialog（showModal + closedby=any）。
+ * 判定：原 inert 外侧阻断 = 需模态；光驱退 / Esc 交给 closedby=any，不再手写 inert / mask。
+ */
+import { computed, nextTick, ref, watch } from 'vue'
 
 import type { PageContextMode } from '@/core/recall/page-context-mode'
 import type { UiLocaleId } from '@/core/i18n/ui-locale'
@@ -8,7 +12,6 @@ import { getEffectiveUiLocale } from '@/infrastructure/i18n/t'
 import AppHoverTip from '@/ui/AppHoverTip.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import { resolvePageContextHoverTip } from '@/pages/sidepanel/page-context-hover-tip'
-import { setPageContextOutsideInert } from '@/pages/sidepanel/page-context-outside-inert'
 
 defineOptions({ name: 'RecallPageContextControls' })
 
@@ -116,8 +119,7 @@ const sourceBookmarksHoverTip = computed(() =>
   resolvePageContextHoverTip(props.sourceBookmarksLabel, props.sourceBookmarksHint)
 )
 
-/** 悬浮面板根节点：点外部收起 */
-const rootRef = ref<HTMLElement | null>(null)
+const panelRef = ref<HTMLDialogElement | null>(null)
 
 function toggleExpanded(): void {
   if (props.disabled) {
@@ -143,57 +145,36 @@ function selectSource(scope: 'all' | 'text_excerpt' | 'bookmark'): void {
   emit('update:sourceScope', scope)
 }
 
-function onDocumentPointerDown(event: PointerEvent): void {
-  const target = event.target
-  if (!(target instanceof Node) || !rootRef.value) {
-    return
-  }
-  if (!rootRef.value.contains(target)) {
+/** 光驱退 / Esc / 编程 close → 回写 expanded。 */
+function onPanelClose(): void {
+  if (props.expanded) {
     emit('update:expanded', false)
   }
-}
-
-function onDocumentKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape') {
-    emit('update:expanded', false)
-  }
-}
-
-/** 面板外 inert：排除含 root 的 toolbar / float-dock，勿把 root 所在子树标 inert。 */
-function setOutsideInert(active: boolean): void {
-  setPageContextOutsideInert(rootRef.value, active)
 }
 
 watch(
   () => props.expanded,
-  expanded => {
-    setOutsideInert(expanded)
-    if (expanded) {
-      document.addEventListener('pointerdown', onDocumentPointerDown)
-      document.addEventListener('keydown', onDocumentKeydown)
+  async expanded => {
+    await nextTick()
+    const panel = panelRef.value
+    if (!panel) {
       return
     }
-    document.removeEventListener('pointerdown', onDocumentPointerDown)
-    document.removeEventListener('keydown', onDocumentKeydown)
+    if (expanded) {
+      if (!panel.open) {
+        panel.showModal()
+      }
+      return
+    }
+    if (panel.open) {
+      panel.close()
+    }
   }
 )
-
-onUnmounted(() => {
-  setOutsideInert(false)
-  document.removeEventListener('pointerdown', onDocumentPointerDown)
-  document.removeEventListener('keydown', onDocumentKeydown)
-})
 </script>
 
 <template>
-  <div ref="rootRef" class="page-context">
-    <button
-      v-if="props.expanded"
-      type="button"
-      class="page-context__mask"
-      :aria-label="props.dismissLabel"
-      @click="emit('update:expanded', false)"
-    />
+  <div class="page-context">
     <button
       type="button"
       class="page-context__toggle"
@@ -201,75 +182,90 @@ onUnmounted(() => {
       :title="props.toggleLabel"
       :aria-label="toggleAriaLabel"
       :aria-expanded="props.expanded"
+      :aria-haspopup="true"
       :disabled="props.disabled"
       @click="toggleExpanded"
     >
       <AppIcon name="sliders_horizontal" size="18px" />
     </button>
 
-    <div
-      v-if="props.expanded"
+    <dialog
+      ref="panelRef"
       class="page-context__panel"
-      role="group"
+      closedby="any"
       :aria-label="props.toggleLabel"
+      @close="onPanelClose"
     >
+      <!-- 显式关闭（closedby=any 已覆盖光驱退/Esc；保留 dismiss 文案给读屏） -->
+      <form method="dialog" class="page-context__dismiss">
+        <button type="submit">{{ props.dismissLabel }}</button>
+      </form>
       <div class="page-context__context" role="radiogroup" :aria-label="props.contextGroupLabel">
         <AppHoverTip fill align="start" :title="noneHoverTip.title" :hint="noneHoverTip.hint">
-          <button
-            type="button"
-            class="page-context__source"
-            :class="{ 'page-context__source--on': props.mode === 'none' }"
-            role="radio"
-            :aria-checked="props.mode === 'none'"
-            :aria-label="props.noneLabel"
-            :disabled="props.disabled"
-            @click="selectMode('none')"
-          >
-            <AppIcon name="radio_unchecked" size="18px" />
-            <span class="page-context__source-label">{{ props.noneLabel }}</span>
-          </button>
+          <template #default="{ interestFor }">
+            <button
+              type="button"
+              class="page-context__source"
+              :class="{ 'page-context__source--on': props.mode === 'none' }"
+              role="radio"
+              :interestfor="interestFor"
+              :aria-checked="props.mode === 'none'"
+              :aria-label="props.noneLabel"
+              :disabled="props.disabled"
+              @click="selectMode('none')"
+            >
+              <AppIcon name="radio_unchecked" size="18px" />
+              <span class="page-context__source-label">{{ props.noneLabel }}</span>
+            </button>
+          </template>
         </AppHoverTip>
         <AppHoverTip fill :title="combineHoverTip.title" :hint="combineHoverTip.hint">
-          <button
-            type="button"
-            class="page-context__source"
-            :class="{
-              'page-context__source--on': props.mode === 'boost' && Boolean(props.domain),
-              'page-context__source--unavailable': pageUnavailable
-            }"
-            role="radio"
-            :aria-checked="props.mode === 'boost'"
-            :aria-disabled="pageUnavailable || props.disabled"
-            :aria-label="
-              joinAriaLabelParts(props.combineLabel, combineHintLine, resolveAriaLocale())
-            "
-            :disabled="props.disabled || pageUnavailable"
-            @click="selectMode('boost')"
-          >
-            <AppIcon name="globe" size="18px" />
-            <span class="page-context__source-label">{{ props.combineLabel }}</span>
-          </button>
+          <template #default="{ interestFor }">
+            <button
+              type="button"
+              class="page-context__source"
+              :class="{
+                'page-context__source--on': props.mode === 'boost' && Boolean(props.domain),
+                'page-context__source--unavailable': pageUnavailable
+              }"
+              role="radio"
+              :interestfor="interestFor"
+              :aria-checked="props.mode === 'boost'"
+              :aria-disabled="pageUnavailable || props.disabled"
+              :aria-label="
+                joinAriaLabelParts(props.combineLabel, combineHintLine, resolveAriaLocale())
+              "
+              :disabled="props.disabled || pageUnavailable"
+              @click="selectMode('boost')"
+            >
+              <AppIcon name="globe" size="18px" />
+              <span class="page-context__source-label">{{ props.combineLabel }}</span>
+            </button>
+          </template>
         </AppHoverTip>
         <AppHoverTip fill align="end" :title="onlySiteHoverTip.title" :hint="onlySiteHoverTip.hint">
-          <button
-            type="button"
-            class="page-context__source"
-            :class="{
-              'page-context__source--on': props.mode === 'restrict' && Boolean(props.domain),
-              'page-context__source--unavailable': pageUnavailable
-            }"
-            role="radio"
-            :aria-checked="props.mode === 'restrict'"
-            :aria-disabled="pageUnavailable || props.disabled"
-            :aria-label="
-              joinAriaLabelParts(props.onlySiteLabel, onlySiteHintLine, resolveAriaLocale())
-            "
-            :disabled="props.disabled || pageUnavailable"
-            @click="selectMode('restrict')"
-          >
-            <AppIcon name="funnel" size="18px" />
-            <span class="page-context__source-label">{{ props.onlySiteLabel }}</span>
-          </button>
+          <template #default="{ interestFor }">
+            <button
+              type="button"
+              class="page-context__source"
+              :class="{
+                'page-context__source--on': props.mode === 'restrict' && Boolean(props.domain),
+                'page-context__source--unavailable': pageUnavailable
+              }"
+              role="radio"
+              :interestfor="interestFor"
+              :aria-checked="props.mode === 'restrict'"
+              :aria-disabled="pageUnavailable || props.disabled"
+              :aria-label="
+                joinAriaLabelParts(props.onlySiteLabel, onlySiteHintLine, resolveAriaLocale())
+              "
+              :disabled="props.disabled || pageUnavailable"
+              @click="selectMode('restrict')"
+            >
+              <AppIcon name="funnel" size="18px" />
+              <span class="page-context__source-label">{{ props.onlySiteLabel }}</span>
+            </button>
+          </template>
         </AppHoverTip>
       </div>
 
@@ -282,42 +278,48 @@ onUnmounted(() => {
           :title="sourceAllHoverTip.title"
           :hint="sourceAllHoverTip.hint"
         >
-          <button
-            type="button"
-            class="page-context__source"
-            :class="{ 'page-context__source--on': props.sourceScope === 'all' }"
-            role="radio"
-            :aria-checked="props.sourceScope === 'all'"
-            :aria-label="
-              joinAriaLabelParts(props.sourceAllLabel, props.sourceAllHint, resolveAriaLocale())
-            "
-            :disabled="props.disabled"
-            @click="selectSource('all')"
-          >
-            <AppIcon name="stacks" size="18px" />
-            <span class="page-context__source-label">{{ props.sourceAllLabel }}</span>
-          </button>
+          <template #default="{ interestFor }">
+            <button
+              type="button"
+              class="page-context__source"
+              :class="{ 'page-context__source--on': props.sourceScope === 'all' }"
+              role="radio"
+              :interestfor="interestFor"
+              :aria-checked="props.sourceScope === 'all'"
+              :aria-label="
+                joinAriaLabelParts(props.sourceAllLabel, props.sourceAllHint, resolveAriaLocale())
+              "
+              :disabled="props.disabled"
+              @click="selectSource('all')"
+            >
+              <AppIcon name="stacks" size="18px" />
+              <span class="page-context__source-label">{{ props.sourceAllLabel }}</span>
+            </button>
+          </template>
         </AppHoverTip>
         <AppHoverTip fill :title="sourceExcerptsHoverTip.title" :hint="sourceExcerptsHoverTip.hint">
-          <button
-            type="button"
-            class="page-context__source"
-            :class="{ 'page-context__source--on': props.sourceScope === 'text_excerpt' }"
-            role="radio"
-            :aria-checked="props.sourceScope === 'text_excerpt'"
-            :aria-label="
-              joinAriaLabelParts(
-                props.sourceExcerptsLabel,
-                props.sourceExcerptsHint,
-                resolveAriaLocale()
-              )
-            "
-            :disabled="props.disabled"
-            @click="selectSource('text_excerpt')"
-          >
-            <AppIcon name="format_quote" size="18px" />
-            <span class="page-context__source-label">{{ props.sourceExcerptsLabel }}</span>
-          </button>
+          <template #default="{ interestFor }">
+            <button
+              type="button"
+              class="page-context__source"
+              :class="{ 'page-context__source--on': props.sourceScope === 'text_excerpt' }"
+              role="radio"
+              :interestfor="interestFor"
+              :aria-checked="props.sourceScope === 'text_excerpt'"
+              :aria-label="
+                joinAriaLabelParts(
+                  props.sourceExcerptsLabel,
+                  props.sourceExcerptsHint,
+                  resolveAriaLocale()
+                )
+              "
+              :disabled="props.disabled"
+              @click="selectSource('text_excerpt')"
+            >
+              <AppIcon name="format_quote" size="18px" />
+              <span class="page-context__source-label">{{ props.sourceExcerptsLabel }}</span>
+            </button>
+          </template>
         </AppHoverTip>
         <AppHoverTip
           fill
@@ -325,50 +327,42 @@ onUnmounted(() => {
           :title="sourceBookmarksHoverTip.title"
           :hint="sourceBookmarksHoverTip.hint"
         >
-          <button
-            type="button"
-            class="page-context__source"
-            :class="{ 'page-context__source--on': props.sourceScope === 'bookmark' }"
-            role="radio"
-            :aria-checked="props.sourceScope === 'bookmark'"
-            :aria-label="
-              joinAriaLabelParts(
-                props.sourceBookmarksLabel,
-                props.sourceBookmarksHint,
-                resolveAriaLocale()
-              )
-            "
-            :disabled="props.disabled"
-            @click="selectSource('bookmark')"
-          >
-            <AppIcon name="bookmark" size="18px" />
-            <span class="page-context__source-label">{{ props.sourceBookmarksLabel }}</span>
-          </button>
+          <template #default="{ interestFor }">
+            <button
+              type="button"
+              class="page-context__source"
+              :class="{ 'page-context__source--on': props.sourceScope === 'bookmark' }"
+              role="radio"
+              :interestfor="interestFor"
+              :aria-checked="props.sourceScope === 'bookmark'"
+              :aria-label="
+                joinAriaLabelParts(
+                  props.sourceBookmarksLabel,
+                  props.sourceBookmarksHint,
+                  resolveAriaLocale()
+                )
+              "
+              :disabled="props.disabled"
+              @click="selectSource('bookmark')"
+            >
+              <AppIcon name="bookmark" size="18px" />
+              <span class="page-context__source-label">{{ props.sourceBookmarksLabel }}</span>
+            </button>
+          </template>
         </AppHoverTip>
       </div>
-    </div>
+    </dialog>
   </div>
 </template>
 
 <style scoped>
-/* 坐在 composer 工具条左侧；面板相对壳定位（父级 .recall-composer-shell position:relative） */
+/* 坐在 composer 工具条左侧；面板相对壳锚点定位（.recall-composer-shell anchor-name） */
 .page-context {
   position: static;
   flex-shrink: 0;
   width: auto;
   margin: 0;
   padding: 0;
-}
-
-.page-context__mask {
-  position: fixed;
-  inset: 0;
-  z-index: calc(var(--z-base) + 4);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: var(--overlay-scrim);
-  cursor: default;
 }
 
 .page-context__toggle {
@@ -431,11 +425,16 @@ onUnmounted(() => {
 }
 
 .page-context__panel {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + var(--space-2xs));
-  left: 0;
-  z-index: calc(var(--z-base) + 5);
+  /* 重置 UA dialog 居中；贴 composer 壳顶缘全宽 */
+  margin: 0;
+  inset: auto;
+  position-anchor: --recall-composer-shell;
+  left: anchor(left);
+  right: anchor(right);
+  bottom: calc(anchor(top) + var(--space-2xs));
+  top: auto;
+  width: auto;
+  max-width: none;
   display: flex;
   flex-direction: column;
   gap: var(--space-xs);
@@ -444,6 +443,27 @@ onUnmounted(() => {
   border-radius: var(--radius-xl);
   background: var(--surface-card);
   box-shadow: var(--shadow-menu);
+  color: inherit;
+}
+
+.page-context__panel::backdrop {
+  background: var(--overlay-scrim);
+}
+
+.page-context__panel:not([open]) {
+  display: none;
+}
+
+.page-context__dismiss {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .page-context__context {

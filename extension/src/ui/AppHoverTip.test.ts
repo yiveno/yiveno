@@ -1,5 +1,5 @@
 /**
- * AUD-14：Esc 单独收起气泡，不挪焦点。
+ * AppHoverTip：触发器 interestfor 直绑；气泡 popover=hint。
  * @vitest-environment happy-dom
  */
 import { createApp, h, nextTick, type App } from 'vue'
@@ -15,8 +15,20 @@ function mountTip(): MountResult {
   const app = createApp({
     setup() {
       return () =>
-        h(AppHoverTip, { title: 'Tip title', hint: 'More' }, () =>
-          h('button', { type: 'button' }, 'Trigger')
+        h(
+          AppHoverTip,
+          { title: 'Tip title', hint: 'More' },
+          {
+            default: (slotProps: { interestFor?: string }) =>
+              h(
+                'button',
+                {
+                  type: 'button',
+                  ...(slotProps.interestFor ? { interestfor: slotProps.interestFor } : {})
+                },
+                'Trigger'
+              )
+          }
         )
     }
   })
@@ -24,7 +36,7 @@ function mountTip(): MountResult {
   return { app, root }
 }
 
-describe('AppHoverTip Esc', () => {
+describe('AppHoverTip interestfor / popover=hint', () => {
   const mounts: MountResult[] = []
 
   afterEach(() => {
@@ -34,22 +46,16 @@ describe('AppHoverTip Esc', () => {
     }
   })
 
-  it('Esc 加上 esc-dismissed 类且焦点仍在触发钮', async () => {
+  it('触发器 interestfor 直绑气泡 id；气泡 popover=hint', async () => {
     const m = mountTip()
     mounts.push(m)
     await nextTick()
-    const tip = m.root.querySelector<HTMLElement>('.app-hover-tip')
     const trigger = m.root.querySelector<HTMLButtonElement>('button')
-    expect(tip).toBeTruthy()
+    const bubble = m.root.querySelector<HTMLElement>('.app-hover-tip__bubble')
     expect(trigger).toBeTruthy()
-    trigger!.focus()
-    expect(document.activeElement).toBe(trigger)
-
-    tip!.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
-    )
-    await nextTick()
-    expect(tip!.classList.contains('app-hover-tip--esc-dismissed')).toBe(true)
-    expect(document.activeElement).toBe(trigger)
+    expect(bubble).toBeTruthy()
+    expect(bubble!.getAttribute('popover')).toBe('hint')
+    expect(bubble!.id.length).toBeGreaterThan(0)
+    expect(trigger!.getAttribute('interestfor')).toBe(bubble!.id)
   })
 })

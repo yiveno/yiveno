@@ -1,6 +1,6 @@
 /**
- * Side Panel 滚动胶水：浮底间隙、黏底、邻域锚点、ResizeObserver。
- * 一键到顶/到底 UI 归共享 `AppScrollJump`；本文件只保留黏底与会话滚动策略。
+ * Side Panel 滚动胶水：黏底、邻域锚点、body ResizeObserver。
+ * 浮底间隙改 CSS anchor（`--recall-float-dock` + `anchor-size`）；本文件只保留黏底与会话滚动策略。
  */
 
 import { nextTick, ref, watch, type Ref } from 'vue'
@@ -16,8 +16,6 @@ import {
 
 export type UseRecallShellScrollOptions = {
   recallBodyRef: Ref<HTMLElement | null>
-  recallFloatDockRef: Ref<HTMLElement | null>
-  recallScrollRegionRef: Ref<HTMLElement | null>
   conversationTurns: Ref<ConversationTurn[]>
   isRecallRefreshing: Ref<boolean>
 }
@@ -31,7 +29,6 @@ export type UseRecallShellScrollResult = {
   markScrollJumpedToTop: () => void
   /** AppScrollJump 置底后：打开黏底 */
   markScrollJumpedToBottom: () => void
-  syncRecallFloatDockClearance: () => void
   syncRecallShellScrollState: () => void
 }
 
@@ -39,39 +36,13 @@ export type UseRecallShellScrollResult = {
 export function useRecallShellScroll(
   options: UseRecallShellScrollOptions
 ): UseRecallShellScrollResult {
-  const {
-    recallBodyRef,
-    recallFloatDockRef,
-    recallScrollRegionRef,
-    conversationTurns,
-    isRecallRefreshing
-  } = options
+  const { recallBodyRef, conversationTurns, isRecallRefreshing } = options
 
   /** 靠近底部时跟随新消息；用户上翻后暂停。 */
   const stickToBottom = ref(true)
   let recallBodyResizeObserver: ResizeObserver | null = null
-  let recallFloatDockResizeObserver: ResizeObserver | null = null
   /** 合并 ResizeObserver → 下一帧布局同步，避免 loop 警告。 */
   let recallBodyResizeRaf: number | null = null
-  let recallFloatDockResizeRaf: number | null = null
-
-  /** 浮底高度 → CSS 变量，供 body 底垫与 AppScrollJump inset 定位。 */
-  function syncRecallFloatDockClearance(): void {
-    const dock = recallFloatDockRef.value
-    const region = recallScrollRegionRef.value
-    if (!region) {
-      return
-    }
-    const height = dock ? Math.ceil(dock.getBoundingClientRect().height) : 0
-    // 跳转胶囊与浮底之间再留一小段空隙
-    const clearance = Math.max(96, height + 12)
-    const next = `${clearance}px`
-    // 同值守卫：未变则跳过 setProperty，减少 RO 反馈环
-    if (region.style.getPropertyValue('--recall-dock-clearance') === next) {
-      return
-    }
-    region.style.setProperty('--recall-dock-clearance', next)
-  }
 
   function applyRecallShellScrollState(state: RecallShellScrollState): void {
     stickToBottom.value = state.nearBottom
@@ -212,35 +183,6 @@ export function useRecallShellScroll(
     })
   })
 
-  watch(recallFloatDockRef, (element, _previous, onCleanup) => {
-    recallFloatDockResizeObserver?.disconnect()
-    recallFloatDockResizeObserver = null
-    syncRecallFloatDockClearance()
-    if (!element || typeof ResizeObserver === 'undefined') {
-      return
-    }
-    recallFloatDockResizeObserver = new ResizeObserver(() => {
-      // 同步写 CSS 变量 + 滚动状态会再触发 RO；合并到下一帧
-      if (recallFloatDockResizeRaf != null) {
-        return
-      }
-      recallFloatDockResizeRaf = requestAnimationFrame(() => {
-        recallFloatDockResizeRaf = null
-        syncRecallFloatDockClearance()
-        syncRecallShellScrollState()
-      })
-    })
-    recallFloatDockResizeObserver.observe(element)
-    onCleanup(() => {
-      if (recallFloatDockResizeRaf != null) {
-        cancelAnimationFrame(recallFloatDockResizeRaf)
-        recallFloatDockResizeRaf = null
-      }
-      recallFloatDockResizeObserver?.disconnect()
-      recallFloatDockResizeObserver = null
-    })
-  })
-
   return {
     stickToBottom,
     recallShellScrollListener,
@@ -248,7 +190,6 @@ export function useRecallShellScroll(
     scrollRecallAfterConversationUpdate,
     markScrollJumpedToTop,
     markScrollJumpedToBottom,
-    syncRecallFloatDockClearance,
     syncRecallShellScrollState
   }
 }

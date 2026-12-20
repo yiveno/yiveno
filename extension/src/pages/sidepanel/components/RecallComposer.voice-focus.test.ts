@@ -53,7 +53,9 @@ vi.mock('@/pages/sidepanel/use-voice-input-meter', async () => {
   const vue = await import('vue')
   return {
     useVoiceInputMeter: () => ({
-      barLevels: vue.ref([0.2, 0.4, 0.3])
+      level: vue.ref(0.3),
+      barLevels: vue.ref([0.2, 0.4, 0.3]),
+      ambientOnly: vue.ref(false)
     })
   }
 })
