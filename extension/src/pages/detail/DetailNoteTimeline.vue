@@ -1216,6 +1216,7 @@ function foldAriaLabel(): string {
   min-height: 0;
   max-height: var(--detail-note-scroll-cap, none);
   overflow: hidden auto;
+  overscroll-behavior: contain;
 }
 
 .detail-note-label {

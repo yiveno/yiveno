@@ -218,6 +218,7 @@ watch(
   color: var(--on-surface);
   background: var(--surface-card);
   overflow: auto;
+  overscroll-behavior: contain;
   box-shadow: var(--shadow-ink-md);
 }
 

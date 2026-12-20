@@ -1932,6 +1932,7 @@ onUnmounted(() => {
   border-radius: 0;
   background: var(--surface);
   overflow-y: auto;
+  overscroll-behavior: contain;
   /* both-edges：左右对称预留槽宽，避免仅右侧 gutter+padding 叠宽 */
   scrollbar-gutter: stable both-edges;
 }
@@ -2163,6 +2164,7 @@ onUnmounted(() => {
   min-height: 0;
   padding: var(--space-md);
   overflow-y: auto;
+  overscroll-behavior: contain;
   /* both-edges：内容盒左右视觉间距相等；条显隐/变宽不改内容位 */
   scrollbar-gutter: stable both-edges;
 }

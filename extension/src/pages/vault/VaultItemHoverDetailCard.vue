@@ -235,6 +235,7 @@ const hostStyle = computed(() => ({
   padding: var(--space-sm) var(--space-md);
   border-radius: inherit;
   overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .vault-hover-detail__arrow {

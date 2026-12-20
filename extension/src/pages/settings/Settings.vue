@@ -132,6 +132,7 @@ const settingsPanelRef = ref<HTMLElement | null>(null)
    * 首组嵌边 label 在 scrollTop=0 / sticky 钉住时不被裁。
    */
   overflow: hidden auto;
+  overscroll-behavior: contain;
 
   /* both-edges：左右对称预留；出条不横跳 */
   scrollbar-gutter: stable both-edges;
@@ -155,6 +156,7 @@ const settingsPanelRef = ref<HTMLElement | null>(null)
   min-height: 0;
   padding: var(--space-md);
   overflow: hidden auto;
+  overscroll-behavior: contain;
 
   /* both-edges：左右对称预留；异步出条不横跳 */
   scrollbar-gutter: stable both-edges;

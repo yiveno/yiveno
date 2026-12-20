@@ -185,6 +185,9 @@ defineExpose({
   color: inherit;
   background: transparent;
   overflow-y: var(--app-textarea-overflow-y, visible);
+  /* 随内容长高（148+）；宿主可用 --app-textarea-height 锁死几何 */
+  field-sizing: content;
+  overscroll-behavior: contain;
   resize: vertical;
 }
 

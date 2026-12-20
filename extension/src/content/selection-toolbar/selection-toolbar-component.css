@@ -357,13 +357,13 @@
   color: var(--yiveno-semantic-error);
 }
 
+/* 无 !important：空文本行用更高选择器覆盖（须写在通用规则之后） */
 .is-hidden {
-  display: none !important;
+  display: none;
 }
 
-/* 空文本行：覆盖通用 is-hidden，保持定高（须写在通用规则之后；用 opacity 勿 visibility，免误伤 saved-echo 契约扫描） */
 .region-confirm-empty.is-hidden {
-  display: block !important;
+  display: block;
   opacity: 0;
   pointer-events: none;
 }

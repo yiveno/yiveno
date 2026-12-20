@@ -2,145 +2,157 @@
  * 扩展 UI 样式入口：Brand Roles + motion + 语义色。
  * 业务样式与自研 App* 控件写 Roles / --space-* / --radius-* / --motion-*。
  * Work Sans：./fonts.css（woff2 源 public/fonts；clean-dist 另同步 dist/fonts）。
+ *
+ * @layer（148+）：tokens → base → components → utilities；后层可压前层，免 !important 抢权。
+ * @import 须用 `layer(name)` 挂层（不可放进 `@layer {}` 块内）。
  */
-@import url('./fonts.css');
-@import url('@yiveno/design-tokens/css/brand.css');
+@layer tokens, base, components, utilities;
+
+@import url('./fonts.css') layer(tokens);
+@import url('@yiveno/design-tokens/css/brand.css') layer(tokens);
 
 /* variables.css 已 @import motion.css；勿再直接引入 motion 以免重复 */
-@import url('@yiveno/design-tokens/css/variables.css');
-@import url('@yiveno/design-tokens/css/semantic-colors.css');
+@import url('@yiveno/design-tokens/css/variables.css') layer(tokens);
+@import url('@yiveno/design-tokens/css/semantic-colors.css') layer(tokens);
 
-/* 扩展专属深色覆盖：须在 brand/semantic 之后；官网不引入本文件 */
-@import url('@yiveno/design-tokens/css/dark.css');
+/* 扩展专属主题：light-dark 合并 + 非色 dark 覆盖；官网不引入 */
+@import url('@yiveno/design-tokens/css/dark.css') layer(tokens);
 
 /* Accent 预设：须在 dark 之后，才能覆写深色强调三元；官网不引入 */
-@import url('@yiveno/design-tokens/css/accent.css');
+@import url('@yiveno/design-tokens/css/accent.css') layer(tokens);
 
 /*
  * 列表选中标识（§6.2.2a）：Settings / Vault tab / 菜单等共享。
  * 经 bootstrap-extension-ui → 本入口全局挂载；禁止 Vue `\3c style src>` 引入纯 css
  *（plugin-vue transformStyle 对无 scoped 的 src css 会挂）。
- * 先例：本文件 @import tokens；组件侧另见 AppVaultItemCard 脚本 import css。
  */
-@import url('../ui/list-selection.css');
-@import url('../ui/dual-state-toggle.css');
+@import url('../ui/list-selection.css') layer(components);
+@import url('../ui/dual-state-toggle.css') layer(components);
 
 /* 细滚动条悬停/滚动显形（权威：design-tokens/css/scrollbar.css） */
-@import url('@yiveno/design-tokens/css/scrollbar.css');
+@import url('@yiveno/design-tokens/css/scrollbar.css') layer(components);
 
 /* 滚动跳转胶囊竖排几何 token + 共享胶囊样式 */
-@import url('@yiveno/design-tokens/css/scroll-jump.css');
+@import url('@yiveno/design-tokens/css/scroll-jump.css') layer(components);
 
 /* 跨面工具类：visually-hidden / ellipsis / focus-ring / toast 四态 */
-@import url('@yiveno/design-tokens/css/ui-utilities.css');
+@import url('@yiveno/design-tokens/css/ui-utilities.css') layer(utilities);
 
-* {
-  box-sizing: border-box;
-}
-
-:root {
-  /* 扩展页面壳 composite（由 spacing 阶梯 calc，避免魔法数散落） */
-  --page-shell-padding-top: calc(var(--space-lg) + var(--space-2xs));
-  --page-shell-padding-x: var(--space-lg);
-  --page-shell-padding-bottom: calc(var(--space-xl) + var(--space-xs));
-  --page-shell-padding-bottom-compact: var(--space-lg);
-
-  /* color-scheme 随 data-color-scheme 走（见下方）；禁写死 light dark 以免强制浅色时原生控件仍跟系统深 */
-  font-family: var(--font-sans);
-  color: var(--on-surface);
-  background: var(--surface);
-}
-
-/* 原生控件 / 滚动条跟单点判定，不跟系统媒体 */
-:root[data-color-scheme='light'] {
-  color-scheme: light;
-}
-
-:root[data-color-scheme='dark'] {
-  color-scheme: dark;
-}
-
-body {
-  min-width: 320px;
-  margin: 0;
-
-  /* 显式设字栈：中文 UA 会给 body 写 system-ui/PingFang，仅 :root 无法靠继承盖掉 */
-  font-family: var(--font-sans);
-  color: inherit;
-  background: inherit;
-}
-
-/* 表单控件默认不继承字体（UA 常落 Arial）；与官网/品牌 UI 对齐 */
-button,
-input,
-textarea,
-select {
-  font: inherit;
-}
-
-/** 白底内容面板（Vault / Settings 主区等） */
-.surface-panel-white {
-  padding: var(--space-md);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface-card);
-}
-
-/** 页面主标题（detail / review / settings / vault 同源） */
-.ui-page-title {
-  margin: 0 0 var(--space-xs);
-  font-size: var(--text-display);
-  font-weight: var(--font-weight-semibold, 600);
-  line-height: var(--leading-tight);
-}
-
-/** 次级文案 muted meta（text-meta + muted + relaxed） */
-.ui-muted-meta {
-  margin: 0;
-  font-size: var(--text-meta);
-  line-height: var(--leading-relaxed);
-  color: var(--on-surface-muted);
-}
-
-/*
- * 颜色模式圆形扩散（View Transitions API）。
- * 仅 html.yiveno-theme-vt-active 时生效；不支持 / 减动效走直切（theme-view-transition.ts）。
- * 扩展页 chrome-extension:// 同源 document 可用；失败则 JS catch 直切，不闪错色。
- */
-@supports (view-transition-name: none) {
-  html.yiveno-theme-vt-active::view-transition-old(root),
-  html.yiveno-theme-vt-active::view-transition-new(root) {
-    mix-blend-mode: normal;
-    animation: none;
+@layer base {
+  * {
+    box-sizing: border-box;
   }
 
-  html.yiveno-theme-vt-active::view-transition-old(root) {
-    z-index: calc(var(--z-base) + 1);
+  :root {
+    /* 扩展页面壳 composite（由 spacing 阶梯 calc，避免魔法数散落） */
+    --page-shell-padding-top: calc(var(--space-lg) + var(--space-2xs));
+    --page-shell-padding-x: var(--space-lg);
+    --page-shell-padding-bottom: calc(var(--space-xl) + var(--space-xs));
+    --page-shell-padding-bottom-compact: var(--space-lg);
+
+    /* color-scheme 随 data-color-scheme 走（见下方）；禁写死 light dark 以免强制浅色时原生控件仍跟系统深 */
+    font-family: var(--font-sans);
+    color: var(--on-surface);
+    background: var(--surface);
   }
 
-  html.yiveno-theme-vt-active::view-transition-new(root) {
-    z-index: calc(var(--z-base) + 2);
-    animation: yiveno-theme-circle-reveal var(--motion-duration-medium)
-      var(--motion-easing-standard) both;
+  /* 原生控件 / 滚动条跟单点判定，不跟系统媒体；驱动 light-dark() */
+  :root[data-color-scheme='light'] {
+    color-scheme: light;
+  }
+
+  :root[data-color-scheme='dark'] {
+    color-scheme: dark;
+  }
+
+  body {
+    min-width: 320px;
+    margin: 0;
+
+    /* 显式设字栈：中文 UA 会给 body 写 system-ui/PingFang，仅 :root 无法靠继承盖掉 */
+    font-family: var(--font-sans);
+    color: inherit;
+    background: inherit;
+  }
+
+  /* 表单控件默认不继承字体（UA 常落 Arial）；与官网/品牌 UI 对齐 */
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
   }
 }
 
-@keyframes yiveno-theme-circle-reveal {
-  from {
-    clip-path: circle(0 at var(--yiveno-theme-vt-x, 50%) var(--yiveno-theme-vt-y, 50%));
+@layer components {
+  /** 白底内容面板（Vault / Settings 主区等） */
+  .surface-panel-white {
+    padding: var(--space-md);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface-card);
   }
 
-  to {
-    clip-path: circle(
-      var(--yiveno-theme-vt-r, 100vmax) at var(--yiveno-theme-vt-x, 50%)
-        var(--yiveno-theme-vt-y, 50%)
-    );
+  /** 页面主标题（detail / review / settings / vault 同源） */
+  .ui-page-title {
+    margin: 0 0 var(--space-xs);
+    font-size: var(--text-display);
+    font-weight: var(--font-weight-semibold, 600);
+    line-height: var(--leading-tight);
+    /* 148+：裁掉字盒上下空白，标题与邻行更贴视觉基线 */
+    text-box-trim: trim-both;
+    text-box-edge: cap alphabetic;
   }
-}
 
-@media (prefers-reduced-motion: reduce) {
-  html.yiveno-theme-vt-active::view-transition-old(root),
-  html.yiveno-theme-vt-active::view-transition-new(root) {
-    animation: none !important;
+  /** 次级文案 muted meta（text-meta + muted + relaxed） */
+  .ui-muted-meta {
+    margin: 0;
+    font-size: var(--text-meta);
+    line-height: var(--leading-relaxed);
+    color: var(--on-surface-muted);
+  }
+
+  /*
+   * 颜色模式圆形扩散（View Transitions API）。
+   * 仅 html.yiveno-theme-vt-active 时生效；不支持 / 减动效走直切（theme-view-transition.ts）。
+   * 扩展页 chrome-extension:// 同源 document 可用；失败则 JS catch 直切，不闪错色。
+   */
+  @supports (view-transition-name: none) {
+    html.yiveno-theme-vt-active::view-transition-old(root),
+    html.yiveno-theme-vt-active::view-transition-new(root) {
+      mix-blend-mode: normal;
+      animation: none;
+    }
+
+    html.yiveno-theme-vt-active::view-transition-old(root) {
+      z-index: calc(var(--z-base) + 1);
+    }
+
+    html.yiveno-theme-vt-active::view-transition-new(root) {
+      z-index: calc(var(--z-base) + 2);
+      animation: yiveno-theme-circle-reveal var(--motion-duration-medium)
+        var(--motion-easing-standard) both;
+    }
+  }
+
+  @keyframes yiveno-theme-circle-reveal {
+    from {
+      clip-path: circle(0 at var(--yiveno-theme-vt-x, 50%) var(--yiveno-theme-vt-y, 50%));
+    }
+
+    to {
+      clip-path: circle(
+        var(--yiveno-theme-vt-r, 100vmax) at var(--yiveno-theme-vt-x, 50%)
+          var(--yiveno-theme-vt-y, 50%)
+      );
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html.yiveno-theme-vt-active::view-transition-old(root),
+    html.yiveno-theme-vt-active::view-transition-new(root) {
+      /* 减动效须压过上方 animation 简写；保留 !important */
+      animation: none !important;
+    }
   }
 }

@@ -354,6 +354,7 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   grid-auto-columns: max-content;
   grid-auto-flow: column;
   overflow-x: auto;
+  overscroll-behavior: contain;
 
   /* 末端内阴影：提示还可横滚（轻量，无硬编码色） */
   box-shadow: inset -18px 0 14px -14px color-mix(in srgb, var(--on-surface) 22%, transparent);
@@ -488,6 +489,7 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
     grid-auto-columns: max-content;
     grid-auto-flow: column;
     overflow-x: auto;
+    overscroll-behavior: contain;
 
     /* 末端内阴影：提示还可横滚（轻量，无硬编码色） */
     box-shadow: inset -18px 0 14px -14px color-mix(in srgb, var(--on-surface) 22%, transparent);

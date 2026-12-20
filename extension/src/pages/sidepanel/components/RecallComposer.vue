@@ -1137,6 +1137,7 @@ defineExpose({ focus, startVoiceDictation })
   color: inherit;
   background: transparent;
   overflow: hidden auto;
+  overscroll-behavior: contain;
   overflow-anchor: none;
   overflow-wrap: anywhere;
   caret-color: var(--on-surface);
@@ -1231,6 +1232,7 @@ defineExpose({ focus, startVoiceDictation })
   white-space: pre-wrap;
   color: var(--on-surface);
   overflow: auto;
+  overscroll-behavior: contain;
   overflow-wrap: anywhere;
 }
 

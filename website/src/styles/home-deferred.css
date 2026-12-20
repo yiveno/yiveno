@@ -117,14 +117,15 @@
   color: var(--muted);
 }
 
-.capture-copy__tag {
-  margin: 0 !important;
+/* 高于 .capture-copy p：禁 !important */
+.capture-copy p.capture-copy__tag {
+  margin: 0;
   font-family: var(--font-display);
   font-style: italic;
-  font-weight: var(--font-weight-regular) !important;
-  font-size: clamp(var(--text-fluid-17), 2vw, var(--text-fluid-21)) !important;
+  font-weight: var(--font-weight-regular);
+  font-size: clamp(var(--text-fluid-17), 2vw, var(--text-fluid-21));
   letter-spacing: -0.02em;
-  color: var(--accent) !important;
+  color: var(--accent);
 }
 
 .capture-visual {

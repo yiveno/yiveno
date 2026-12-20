@@ -1,56 +1,75 @@
 /**
- * 扩展专属深色覆盖层（由 DOM `data-color-scheme="dark"` 驱动）。
+ * 扩展专属主题 Roles：浅/深色值用 light-dark() 合并。
  *
  * - 仅由 extension-ui.css / 划词·语音 Shadow 注入；官网不 import 本文件。
- * - 禁止改 brand.css 浅色值；本文件只在 dark 生效态覆盖 Product Roles / 语义色。
- * - Brand Core 原始色板（--ink / --paper / --sage…）保持浅色声明，供官网与浅色派生；
- *   深色 UI 一律吃下方 Roles 覆盖值（含组件仍直用的 --border / --danger）。
- * - 深底避免纯黑、浅字避免纯白；对比度见本仓设计标准「扩展跟随系统深色」。
- * - 生效态由扩展单点判定写入：system → 跟媒体；light/dark → 强制。色值与历史
- *   `@media (prefers-color-scheme: dark)` 块逐像素一致；Shadow 注入时 `:root`→`:host`。
+ * - 禁止改 brand.css 浅色字面；本文件在 brand 之后覆写 Product Roles / 语义色。
+ * - 依赖 :root / :host 的 color-scheme（由 data-color-scheme 同步，见 extension-ui.css）。
+ * - 非 <color>（渐变 / 多段阴影）仍用 data-color-scheme=dark 覆盖。
+ * - Shadow 注入时 `:root`→`:host`、`:root[attr]`→`:host([attr])`。
  */
-:root[data-color-scheme='dark'] {
-  /* ── 表面（Ink 系抬升，非 #000） ── */
-  --surface: #1c2420;
-  --surface-2: #161c19;
-  --surface-ink: #141a17;
-  --surface-raised: #252e29;
-  --surface-card: #222b26;
-  /* 扩展遗留别名；官网不加载本文件，浅色 --surface-white 不变 */
-  --surface-white: #222b26;
-  --surface-chrome: #1a211d;
+:root {
+  /* ── 表面（浅=brand paper 系；深=Ink 抬升，非 #000） ── */
+  --surface: light-dark(#f0f3ee, #1c2420);
+  --surface-2: light-dark(#e8ece5, #161c19);
+  --surface-ink: light-dark(#192420, #141a17);
+  --surface-raised: light-dark(color-mix(in srgb, #f0f3ee 72%, #ffffff), #252e29);
+  --surface-card: light-dark(#ffffff, #222b26);
+  /* 扩展遗留别名；官网不加载本文件 */
+  --surface-white: light-dark(#ffffff, #222b26);
+  --surface-chrome: light-dark(color-mix(in srgb, #f0f3ee 45%, #e8ece5), #1a211d);
+
+  /* ── 字色 ── */
+  --on-surface: light-dark(#222c24, #d4ddd6);
+  --on-surface-muted: light-dark(#586860, #9aaba0);
+  --on-ink: light-dark(#dce8de, #d4ddd6);
+  --on-ink-muted: light-dark(
+    color-mix(in srgb, #d8ede2 55%, transparent),
+    color-mix(in srgb, var(--on-ink) 55%, transparent)
+  );
+  --on-inverse: light-dark(#ffffff, #e8efe9);
+
+  /* ── 边框 / 强调 ── */
+  --border: light-dark(#ced8cb, #3d4a42);
+  --border-control: light-dark(#7d8c82, #6e7f74);
+  --accent: light-dark(#4b6054, #8fad9c);
+  --accent-hover: light-dark(#3a4e44, #a8c4b4);
+  --on-accent: light-dark(#d8ede2, #14201a);
+  --danger: light-dark(#9f593b, #d4896a);
+  --on-danger: light-dark(#f0f3ee, #1c2420);
+
+  /* 派生：跟已 light-dark 的 Roles，双态同一公式 */
   --surface-accent-soft: color-mix(in srgb, var(--accent) 14%, var(--surface));
-
-  /* ── 字色（非 #fff） ── */
-  --on-surface: #d4ddd6;
-  --on-surface-muted: #9aaba0;
-  --on-ink: #d4ddd6;
-  --on-ink-muted: color-mix(in srgb, var(--on-ink) 55%, transparent);
-  --on-inverse: #e8efe9;
-
-  /* ── 边框 / 强调（提亮保暗底对比） ── */
-  --border: #3d4a42;
-  --border-strong: color-mix(in srgb, var(--border) 55%, var(--on-surface));
-  /* 控件空闲边框：相对 surface-card ≥3.0:1 */
-  --border-control: #6e7f74;
-  --accent: #8fad9c;
-  --accent-hover: #a8c4b4;
-  /* 亮 accent 底上的深字（浅色态为浅字压深 sage，此处对调） */
-  --on-accent: #14201a;
-  --danger: #d4896a;
-  --on-danger: #1c2420;
+  --border-strong: color-mix(in srgb, var(--border) 62%, var(--on-surface));
   --focus-ring: color-mix(in srgb, var(--accent) 68%, transparent);
   --danger-ring: color-mix(in srgb, var(--danger) 75%, transparent);
   --voice-meter-bar: color-mix(in srgb, var(--on-surface-muted) 72%, var(--accent) 28%);
+  --pro-on-soft: #ffffff;
+  --pro-avatar-ring: color-mix(in srgb, var(--pro-on-soft) 55%, transparent);
 
-  /*
-   * Pro 装饰（修正十）：同色相提亮一档；禁止 var(--accent) 绑身份装饰。
-   */
+  /* ── 框选 / 反相浮层 ── */
+  --overlay-scrim: light-dark(rgb(0 0 0 / 45%), rgb(0 0 0 / 55%));
+  --surface-inverse: light-dark(rgba(20, 24, 22, 0.88), rgba(28, 36, 32, 0.92));
+  --on-surface-inverse: light-dark(#f4f7f5, #e8efe9);
+  --border-on-inverse: light-dark(rgba(244, 247, 245, 0.85), rgba(232, 239, 233, 0.75));
+
+  /* ── 语义色 ── */
+  --yiveno-semantic-info: var(--on-surface-muted);
+  --yiveno-semantic-success: light-dark(#3d6b52, #8fad9c);
+  --yiveno-semantic-warning: light-dark(#3a4e44, #c4a574);
+  --yiveno-semantic-error: var(--danger);
+  --yiveno-primary-alpha-10: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+/*
+ * 非 <color>：渐变 / 阴影无法进 light-dark()，仍按 data-color-scheme 覆盖。
+ * 浅色阴影保持 brand.css；此处只写深色。
+ */
+:root[data-color-scheme='dark'] {
   --pro-gradient: linear-gradient(120deg, #14a39a, #9bc0ab, #a89acc);
-  --pro-on-soft: #ffffff; /* Brand Core 字面；消费方走 token */
   --pro-avatar-ring: color-mix(in srgb, var(--pro-on-soft) 60%, transparent);
+  --yiveno-primary-alpha-10: color-mix(in srgb, var(--accent) 14%, transparent);
+  --border-strong: color-mix(in srgb, var(--border) 55%, var(--on-surface));
 
-  /* ── 阴影：暗底加重 + 细边框感 ── */
   --shadow-ink-sm:
     0 1px 2px rgb(0 0 0 / 45%), 0 4px 16px rgb(0 0 0 / 35%), 0 16px 48px rgb(0 0 0 / 28%),
     0 0 0 1px color-mix(in srgb, var(--border) 55%, transparent);
@@ -68,18 +87,4 @@
   --shadow-menu:
     0 1px 2px rgb(0 0 0 / 45%), 0 12px 28px rgb(0 0 0 / 40%),
     0 0 0 1px color-mix(in srgb, var(--border) 50%, transparent);
-
-  /* ── 框选 / 反相浮层（深色态略抬亮，仍非纯白字） ── */
-  --overlay-scrim: rgb(0 0 0 / 55%);
-  --surface-inverse: rgba(28, 36, 32, 0.92);
-  --on-surface-inverse: #e8efe9;
-  --border-on-inverse: rgba(232, 239, 233, 0.75);
-
-  /* ── 语义色（跟 Roles） ── */
-  /* info：与浅色同口径，跟 on-surface-muted，不跟 Accent */
-  --yiveno-semantic-info: var(--on-surface-muted);
-  --yiveno-semantic-success: #8fad9c;
-  --yiveno-semantic-warning: #c4a574;
-  --yiveno-semantic-error: var(--danger);
-  --yiveno-primary-alpha-10: color-mix(in srgb, var(--accent) 14%, transparent);
 }

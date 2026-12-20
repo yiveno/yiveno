@@ -1032,8 +1032,8 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   padding: 0;
   animation: recall-siblings-enter var(--motion-duration-short) var(--motion-easing-standard) both;
   overflow: hidden auto;
-  list-style: none;
   overscroll-behavior: contain;
+  list-style: none;
 }
 
 @keyframes recall-siblings-enter {

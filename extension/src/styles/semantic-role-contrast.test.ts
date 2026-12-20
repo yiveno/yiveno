@@ -105,6 +105,7 @@ function classifyRole(name: string): RoleKind | null {
   // 品牌核原料：不直接作产品角色对浅/深表面扫（官网禁 color: sage-muted 另测）
   if (
     /^--(ink|ink-mid|paper|paper-dim|charcoal|muted|sage|sage-|hero-|overlay-scrim)/.test(name) ||
+    /^--on-sage/.test(name) || // Brand Core 字色，不对产品 surface 扫
     name === '--border' ||
     name === '--border-strong' ||
     name === '--border-on-inverse' ||
@@ -226,9 +227,39 @@ function loadLightVars(): Map<string, string> {
   return map
 }
 
+/**
+ * 从 light-dark(浅, 深) 抽出深色侧；非 light-dark 原样返回。
+ * 括号可嵌套（如 color-mix 出现在任一枝）。
+ */
+function pickLightDarkBranch(raw: string, branch: 'light' | 'dark'): string {
+  const trimmed = raw.trim()
+  if (!trimmed.startsWith('light-dark(')) return trimmed
+  const inner = trimmed.slice('light-dark('.length, -1)
+  let depth = 0
+  let split = -1
+  for (let i = 0; i < inner.length; i++) {
+    const ch = inner[i]!
+    if (ch === '(') depth++
+    else if (ch === ')') depth--
+    else if (ch === ',' && depth === 0) {
+      split = i
+      break
+    }
+  }
+  if (split < 0) return trimmed
+  const light = inner.slice(0, split).trim()
+  const dark = inner.slice(split + 1).trim()
+  return branch === 'light' ? light : dark
+}
+
 function loadDarkVars(light: Map<string, string>): Map<string, string> {
   const darkCss = readFileSync(resolve(root, TOKEN_FILES.dark), 'utf8')
   const map = new Map(light)
+  // ① :root 上 light-dark(浅,深) → 取深色枝（及同文件非 light-dark 派生）
+  for (const [k, v] of parseDecls(darkCss, /:root\s*\{([\s\S]*?)\}\s*(?=:root\[|$)/)) {
+    map.set(k, pickLightDarkBranch(v, 'dark'))
+  }
+  // ② 非 <color>（渐变/阴影）仍在 data-color-scheme=dark 覆盖
   for (const [k, v] of parseDecls(
     darkCss,
     /:root\[data-color-scheme=['"]dark['"]\]\s*\{([\s\S]*)\}\s*$/

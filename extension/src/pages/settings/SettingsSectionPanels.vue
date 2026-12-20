@@ -552,7 +552,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
 
 <template>
   <template v-if="activeSection === 'capture'">
-    <div class="settings-block" aria-labelledby="settings-capture-heading">
+    <section class="settings-block" aria-labelledby="settings-capture-heading">
       <div class="settings-section-head">
         <h2 id="settings-capture-heading" class="settings-section-title">
           {{ t('settings_tab_capture_import') }}
@@ -668,11 +668,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
       <p v-if="settingsState === 'ready' && settingsError" class="settings-error" role="alert">
         {{ settingsError }}
       </p>
-    </div>
+    </section>
   </template>
 
   <template v-else-if="activeSection === 'shortcuts'">
-    <div class="settings-block" aria-labelledby="settings-shortcuts-heading">
+    <section class="settings-block" aria-labelledby="settings-shortcuts-heading">
       <div class="settings-section-head">
         <h2 id="settings-shortcuts-heading" class="settings-section-title">
           {{ t('settings_tab_shortcuts') }}
@@ -756,11 +756,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
       <p v-if="openShortcutsError" class="settings-error" role="alert">
         {{ openShortcutsError }}
       </p>
-    </div>
+    </section>
   </template>
 
   <template v-else-if="activeSection === 'account'">
-    <div class="settings-block" aria-labelledby="settings-account-heading">
+    <section class="settings-block" aria-labelledby="settings-account-heading">
       <div class="settings-section-head">
         <h2 id="settings-account-heading" class="settings-section-title">
           {{ t('settings_tab_account') }}
@@ -1118,11 +1118,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           </div>
         </section>
       </div>
-    </div>
+    </section>
   </template>
 
   <template v-else-if="activeSection === 'plan_usage'">
-    <div class="settings-block" aria-labelledby="settings-plan-usage-heading">
+    <section class="settings-block" aria-labelledby="settings-plan-usage-heading">
       <div class="settings-section-head">
         <h2 id="settings-plan-usage-heading" class="settings-section-title">
           {{ t('settings_tab_plan_usage') }}
@@ -1516,11 +1516,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           </div>
         </section>
       </div>
-    </div>
+    </section>
   </template>
 
   <template v-else-if="activeSection === 'sync'">
-    <div class="settings-block" aria-labelledby="settings-sync-heading">
+    <section class="settings-block" aria-labelledby="settings-sync-heading">
       <div class="settings-section-head">
         <h2 id="settings-sync-heading" class="settings-section-title">
           {{ t('settings_tab_sync') }}
@@ -1616,11 +1616,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           </div>
         </section>
       </div>
-    </div>
+    </section>
   </template>
 
   <template v-else-if="activeSection === 'ai'">
-    <div class="settings-block" aria-labelledby="settings-ai-heading">
+    <section class="settings-block" aria-labelledby="settings-ai-heading">
       <div class="settings-section-head">
         <h2 id="settings-ai-heading" class="settings-section-title">
           {{ t('settings_tab_ai') }}
@@ -1743,7 +1743,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
 
         <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
       </div>
-    </div>
+    </section>
   </template>
 
   <template v-else-if="activeSection === 'personalization'">
@@ -1758,7 +1758,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
   </template>
 
   <template v-else-if="activeSection === 'privacy'">
-    <div class="settings-block" aria-labelledby="settings-privacy-heading">
+    <section class="settings-block" aria-labelledby="settings-privacy-heading">
       <div class="settings-section-head">
         <h2 id="settings-privacy-heading" class="settings-section-title">
           {{ t('settings_tab_privacy_learning') }}
@@ -2155,11 +2155,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           </div>
         </section>
       </div>
-    </div>
+    </section>
   </template>
 
   <template v-else-if="activeSection === 'data_management'">
-    <div class="settings-block" aria-labelledby="settings-data-management-heading">
+    <section class="settings-block" aria-labelledby="settings-data-management-heading">
       <div class="settings-section-head">
         <h2 id="settings-data-management-heading" class="settings-section-title">
           {{ t('settings_tab_data_management') }}
@@ -2398,11 +2398,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           </div>
         </section>
       </div>
-    </div>
+    </section>
   </template>
 
   <template v-else-if="activeSection === 'help_legal'">
-    <div class="settings-block" aria-labelledby="settings-help-legal-heading">
+    <section class="settings-block" aria-labelledby="settings-help-legal-heading">
       <div class="settings-section-head">
         <h2 id="settings-help-legal-heading" class="settings-section-title">
           {{ t('settings_tab_help_legal') }}
@@ -2488,11 +2488,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           </div>
         </section>
       </div>
-    </div>
+    </section>
   </template>
 
   <template v-else-if="activeSection === 'appearance'">
-    <div class="settings-block" aria-labelledby="settings-appearance-heading">
+    <section class="settings-block" aria-labelledby="settings-appearance-heading">
       <div class="settings-section-head">
         <h2 id="settings-appearance-heading" class="settings-section-title">
           {{ t('settings_tab_appearance') }}
@@ -2573,11 +2573,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
         </p>
         <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
       </div>
-    </div>
+    </section>
   </template>
 
   <template v-else-if="activeSection === 'reminders'">
-    <div class="settings-block" aria-labelledby="settings-reminders-heading">
+    <section class="settings-block" aria-labelledby="settings-reminders-heading">
       <div class="settings-section-head">
         <h2 id="settings-reminders-heading" class="settings-section-title">
           {{ t('settings_tab_reminders') }}
@@ -2676,11 +2676,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
 
         <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
       </div>
-    </div>
+    </section>
   </template>
 
   <template v-else-if="activeSection === 'language'">
-    <div class="settings-block" aria-labelledby="settings-language-heading">
+    <section class="settings-block" aria-labelledby="settings-language-heading">
       <div class="settings-section-head">
         <h2 id="settings-language-heading" class="settings-section-title">
           {{ t('settings_tab_language') }}
@@ -2745,6 +2745,6 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
         </p>
         <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
       </div>
-    </div>
+    </section>
   </template>
 </template>

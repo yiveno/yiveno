@@ -388,6 +388,8 @@ defineExpose({
   line-height: var(--leading-relaxed);
   color: var(--on-surface);
   background: var(--surface-card);
+  field-sizing: content;
+  overscroll-behavior: contain;
   resize: vertical;
 }
 

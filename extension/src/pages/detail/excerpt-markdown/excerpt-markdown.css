@@ -53,6 +53,7 @@
   color: var(--on-surface);
   background: var(--surface-2);
   overflow-x: auto;
+  overscroll-behavior: contain;
 }
 
 .ex-md-pre code {
@@ -97,6 +98,7 @@
 .ex-md-table-wrap {
   margin: 0 0 0.9em;
   overflow-x: auto;
+  overscroll-behavior: contain;
 }
 
 .ex-md-table {

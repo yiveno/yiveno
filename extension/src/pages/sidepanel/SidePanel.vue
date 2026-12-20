@@ -3040,6 +3040,7 @@ onUnmounted(() => {
   color: var(--on-surface-muted);
   background: color-mix(in srgb, var(--on-surface) 4%, transparent);
   overflow: auto;
+  overscroll-behavior: contain;
   overflow-wrap: anywhere;
 }
 

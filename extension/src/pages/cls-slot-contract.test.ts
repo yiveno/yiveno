@@ -482,9 +482,9 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
       /loadState === 'loading'[\s\S]*?review_section_today_title[\s\S]*?review_section_groups_title[\s\S]*?review_section_featured_title/
     )
     expect(css).toMatch(/\.region-confirm-empty\s*\{[\s\S]*?min-height:\s*calc\(/)
-    expect(css).toMatch(
-      /\.region-confirm-empty\.is-hidden\s*\{[\s\S]*?display:\s*block\s*!important/
-    )
+    // B8：更高选择器压过 .is-hidden，禁 !important
+    expect(css).toMatch(/\.region-confirm-empty\.is-hidden\s*\{[\s\S]*?display:\s*block\s*;/)
+    expect(css).not.toMatch(/\.region-confirm-empty\.is-hidden\s*\{[\s\S]*?!important/)
   })
 
   it('DEF-28 / H22：有卡或 SANE pending/占位即预留三槽；候选区定高+初筛限高；固定盒高', () => {

@@ -279,6 +279,7 @@ const interestDelayStyle = computed(() => ({
   border-radius: var(--radius);
   background: transparent;
   overflow: auto;
+  overscroll-behavior: contain;
   pointer-events: none;
   position-area: block-end;
   position-try-fallbacks: flip-block;

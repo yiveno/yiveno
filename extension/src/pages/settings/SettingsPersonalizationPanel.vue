@@ -932,7 +932,7 @@ function toggleExpiredUnderstanding(): void {
 </script>
 
 <template>
-  <div class="settings-block" aria-labelledby="settings-personalization-heading">
+  <section class="settings-block" aria-labelledby="settings-personalization-heading">
     <div class="settings-section-head">
       <h2 id="settings-personalization-heading" class="settings-section-title">
         {{ t('settings_tab_personalization') }}
@@ -1461,7 +1461,7 @@ function toggleExpiredUnderstanding(): void {
         </AppButton>
       </template>
     </AppModal>
-  </div>
+  </section>
 </template>
 
 <style scoped>
@@ -1621,6 +1621,7 @@ function toggleExpiredUnderstanding(): void {
   color: var(--on-surface);
   background: transparent;
   overflow: auto;
+  overscroll-behavior: contain;
 }
 
 /* 底部渐隐：色跟 surface-2，深浅模式自动正确 */
@@ -1667,5 +1668,6 @@ function toggleExpiredUnderstanding(): void {
   color: var(--on-surface);
   background: color-mix(in srgb, var(--on-surface) 4%, var(--surface-card));
   overflow: auto;
+  overscroll-behavior: contain;
 }
 </style>
