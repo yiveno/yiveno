@@ -116,21 +116,11 @@ function coerceProposalJson(raw: unknown): unknown {
   }
 }
 
-/** 供 Worker / 客户端拼 prompt：只描述可写字段（基线；wantTitle 时 Worker 另加 title）。 */
+/** 供 Worker / 客户端拼 prompt：只描述可写字段（wantTitle 时 Worker 侧另加 title shape）。 */
 export const MEMORY_ENRICHMENT_PROPOSAL_JSON_SHAPE = `{
   "objectType": "video|article|song|poem|code|command|page|password|quote",
   "tags": ["english-slug", "..."],
   "keywords": ["english recall keyword", "..."],
   "entities": ["English Canonical Name", "..."],
   "summary": "one short sentence for recall, not a review"
-}` as const
-
-/** wantTitle 时 JSON shape（含 title）。 */
-export const MEMORY_ENRICHMENT_PROPOSAL_JSON_SHAPE_WITH_TITLE = `{
-  "objectType": "video|article|song|poem|code|command|page|password|quote",
-  "tags": ["english-slug", "..."],
-  "keywords": ["english recall keyword", "..."],
-  "entities": ["English Canonical Name", "..."],
-  "summary": "one short sentence for recall, not a review",
-  "title": "one concrete proposition title, same language as body"
 }` as const

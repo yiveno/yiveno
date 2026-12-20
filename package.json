@@ -95,7 +95,6 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
-    "@material/material-color-utilities": "^0.3.0",
     "@types/node": "^24.19.4",
     "concurrently": "^10.1.0",
     "eslint": "^10.16.0",
