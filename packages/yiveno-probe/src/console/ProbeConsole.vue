@@ -1733,6 +1733,14 @@ onUnmounted(() => {
             bridgeCorrState.bridgeTerms.length ? bridgeCorrState.bridgeTerms.join(', ') : '（空）'
           }}</code>
         </p>
+        <p v-if="bridgeCorrState.poolSourceCounts" class="pc-hint">
+          池来源：关键词书签 {{ bridgeCorrState.poolSourceCounts.keywordBookmarkCount }} ·
+          关键词摘录 {{ bridgeCorrState.poolSourceCounts.keywordExcerptCount }} · 语义书签
+          {{ bridgeCorrState.poolSourceCounts.semanticBookmarkCount }} · 语义摘录
+          {{ bridgeCorrState.poolSourceCounts.semanticExcerptCount }} · 其他书签
+          {{ bridgeCorrState.poolSourceCounts.otherBookmarkCount }} · 其他摘录
+          {{ bridgeCorrState.poolSourceCounts.otherExcerptCount }}
+        </p>
         <ul v-if="bridgeCorrState.candidates.length > 0" class="pc-list">
           <li v-for="(row, idx) in bridgeCorrState.candidates" :key="`${row.title}-${idx}`">
             <strong>{{ row.title }}</strong>

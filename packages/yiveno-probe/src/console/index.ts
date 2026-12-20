@@ -10,7 +10,8 @@ export {
   readBridgeCorroborationConsoleState,
   type BridgeCorroborationCandidateView,
   type BridgeCorroborationConsoleState,
-  type BridgeCorroborationDeliveryPath
+  type BridgeCorroborationDeliveryPath,
+  type BridgeCorroborationPoolSourceCounts
 } from './bridge-corroboration-console'
 export {
   CLS_PROBE_STORAGE_KEY,
