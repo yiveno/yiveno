@@ -28,6 +28,8 @@ export const APP_ICON_NAMES = [
   'circle_alert',
   'clipboard_paste',
   'cloud',
+  'cloud_check',
+  'cloud_off',
   'content_copy',
   'contrast',
   'database',
@@ -112,6 +114,8 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   circle_alert: 'CircleAlert',
   clipboard_paste: 'ClipboardPaste',
   cloud: 'Cloud',
+  cloud_check: 'CloudCheck',
+  cloud_off: 'CloudOff',
   content_copy: 'Copy',
   contrast: 'Contrast',
   database: 'Database',
@@ -295,6 +299,17 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['rect', { x: '8', y: '2', width: '8', height: '4', rx: '1' }]
   ] as const,
   cloud: [['path', { d: 'M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9' }]] as const,
+  // Lucide CloudCheck：条目已同步
+  cloud_check: [
+    ['path', { d: 'm17 15-5.5 5.5L9 18' }],
+    ['path', { d: 'M5.516 16.07A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 3.501 7.327' }]
+  ] as const,
+  // Lucide CloudOff：条目未同步（云 + 斜杠）
+  cloud_off: [
+    ['path', { d: 'M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057' }],
+    ['path', { d: 'M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78' }],
+    ['path', { d: 'm2 2 20 20' }]
+  ] as const,
   content_copy: [
     ['rect', { width: '8', height: '4', x: '8', y: '2', rx: '1', ry: '1' }],
     ['path', { d: 'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2' }]

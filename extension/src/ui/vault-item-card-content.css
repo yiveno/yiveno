@@ -125,6 +125,14 @@ a.lib-item-title--link:focus-visible {
   color: var(--on-surface-muted);
 }
 
+/* 平铺列表页脚右侧：时间 + 云同步态（同尺并排，态切换不跳） */
+.lib-item-source-row__meta {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
 /* 平铺列表页脚右侧：创建/收藏时刻（取代原「备注」短标签位） */
 .lib-item-saved-at {
   flex-shrink: 0;
@@ -132,6 +140,10 @@ a.lib-item-title--link:focus-visible {
   line-height: var(--leading-snug);
   white-space: nowrap;
   color: var(--on-surface-muted);
+}
+
+.lib-item-cloud-sync {
+  flex-shrink: 0;
 }
 
 .lib-item-flag {

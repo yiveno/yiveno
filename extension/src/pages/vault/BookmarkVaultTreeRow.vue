@@ -5,7 +5,10 @@ import type { BookmarkVaultVisibleRow } from '@/core/memory/bookmark-vault-index
 import { getBookmarkVaultRowStride } from '@/core/memory/bookmark-vault-index'
 import { extractDomainFromUrl } from '@/core/memory/payload'
 import { formatSavedTitleForUserDisplay } from '@/core/recall/clue-plain-url'
-import { formatVaultSavedAt } from '@/infrastructure/i18n/format-vault-saved-at'
+import {
+  formatVaultSavedAt,
+  formatVaultSavedAtTitle
+} from '@/infrastructure/i18n/format-vault-saved-at'
 import { t } from '@/infrastructure/i18n/t'
 import AppVaultItemCard from '@/ui/AppVaultItemCard.vue'
 import AppVaultItemFavicon from '@/ui/AppVaultItemFavicon.vue'
@@ -114,6 +117,14 @@ const bookmarkSavedAtLabel = computed(() => {
     return ''
   }
   return formatVaultSavedAt(props.row.savedAt)
+})
+
+/** 绝对时间悬停（与相对主文案配套）。 */
+const bookmarkSavedAtTitle = computed(() => {
+  if (props.row.kind !== 'bookmark' || !props.row.savedAt) {
+    return ''
+  }
+  return formatVaultSavedAtTitle(props.row.savedAt)
 })
 
 /** 有域名或时刻即显页脚（与平铺书签同口径）。 */
@@ -366,6 +377,7 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
             v-if="bookmarkSavedAtLabel && row.savedAt"
             class="lib-item-saved-at"
             :datetime="row.savedAt"
+            :title="bookmarkSavedAtTitle || undefined"
             >{{ bookmarkSavedAtLabel }}</time
           >
         </div>

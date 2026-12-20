@@ -33,18 +33,19 @@ import {
 } from '@/infrastructure/messaging/background-client'
 import { isOpenableExternalSourceUrl } from '@/infrastructure/browser/active-tab-reader'
 import { openExtensionVaultPage } from '@/infrastructure/browser/extension-pages'
+import { formatRelativeTime } from '@/core/i18n/format-relative-time'
+import { resolveMemoryCloudSyncVisualState } from '@/core/memory/memory-cloud-sync-visual'
 import AppPageHeader from '@/ui/AppPageHeader.vue'
 import AppScrollJump from '@/ui/AppScrollJump.vue'
 import AppToastHost from '@/ui/AppToastHost.vue'
 import { useAppToast } from '@/ui/use-app-toast'
+import MemoryCloudSyncIcon from '@/ui/MemoryCloudSyncIcon.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import { detectMarkdown } from '@/core/excerpt-format/detect-markdown'
 import { buildDetailBookmarkOpenTraceLabel } from '@/pages/detail/detail-bookmark-open-trace'
+import { resolveDetailCaptureKindLabelKey } from '@/pages/detail/detail-excerpt-header-meta'
+import { useMemoryCloudSyncContext } from '@/pages/shared/use-memory-cloud-sync-context'
 import { readDetailSkeletonKindFromLocation } from '@/pages/detail/detail-skeleton-kind'
-import {
-  resolveDetailSubtitleKey,
-  shouldReserveExtractedBadgeSlot
-} from '@/pages/detail/detail-subtitle'
 import DetailNoteTimeline from '@/pages/detail/DetailNoteTimeline.vue'
 import ExcerptMarkdownView from '@/pages/detail/excerpt-markdown/ExcerptMarkdownView.vue'
 import ExcerptPlainView from '@/pages/detail/excerpt-markdown/ExcerptPlainView.vue'
@@ -70,6 +71,7 @@ const deleteConfirmError = ref('')
 const vaultOpenError = ref('')
 
 const { error: showToastError, success: showToastSuccess } = useAppToast()
+const { cloudSyncContext, refreshCloudSyncContext } = useMemoryCloudSyncContext()
 
 const excerpt = computed((): TextExcerptMemoryItem | null => {
   const current = item.value
@@ -95,18 +97,6 @@ const showExtractedBadge = computed(() => {
   }
   const entry = autoExtractEntry.value
   return Boolean(entry && entry.id !== current.id)
-})
-
-/** 异步徽章解析前预留槽位，避免插入时顶栏元信息位移 */
-const reserveExtractedBadgeSlot = computed(() => {
-  const current = excerpt.value
-  if (!current) {
-    return false
-  }
-  return shouldReserveExtractedBadgeSlot({
-    origin: current.payload.origin,
-    sourceUrl: current.payload.sourceUrl
-  })
 })
 
 /** 正文是否按 Markdown 排版（显示层；不改 selectedText）。 */
@@ -190,12 +180,13 @@ function formatDetailDateTime(raw: string): string {
   })
 }
 
-const createdAtLabel = computed(() => {
+/** 摘录页头创建时间：相对主文案 + 绝对悬停。 */
+const createdAtLabels = computed(() => {
   const raw = excerpt.value?.createdAt
   if (!raw) {
-    return ''
+    return null
   }
-  return formatDetailDateTime(raw)
+  return formatRelativeTime(raw, { t, locale: getUILanguage() })
 })
 
 /** 书签收藏时间：payload.chromeCreatedAt 优先，否则 createdAt。 */
@@ -221,6 +212,76 @@ const bookmarkOpenTraceLabel = computed(() => {
     t
   })
 })
+
+/** 录入方式文案 key；缺省不占位。 */
+const excerptCaptureKindLabelKey = computed(() =>
+  resolveDetailCaptureKindLabelKey(excerptSource.value?.kind ?? null)
+)
+
+/** 摘录页头云同步三态；不适用（未登录/未开同步/非摘录）→ null。 */
+const excerptCloudSyncState = computed(() => {
+  const current = excerpt.value
+  const ctx = cloudSyncContext.value
+  if (!current || !ctx) {
+    return null
+  }
+  return resolveMemoryCloudSyncVisualState({
+    itemType: current.type,
+    signedIn: ctx.signedIn,
+    syncEnabled: ctx.syncEnabled,
+    lastPushedAt: ctx.lastPushedAt,
+    updatedAt: current.updatedAt,
+    syncRuntime: ctx.syncRuntime
+  })
+})
+
+/** enrichment tags；空数组不渲染标签行。 */
+const excerptTags = computed(() => {
+  const tags = excerpt.value?.clues.tags ?? []
+  return tags.map(tag => tag.trim()).filter(tag => tag.length > 0)
+})
+
+/** 来源行：优先 sourceLabel，否则可开 URL 时用域名/页名。 */
+const excerptSourceDisplay = computed(() => {
+  const source = excerptSource.value
+  if (!source) {
+    return null
+  }
+  const label = source.sourceLabel?.trim() || source.provenanceLabel.trim()
+  if (!label) {
+    return null
+  }
+  const href =
+    source.sourceUrl && isOpenableExternalSourceUrl(source.sourceUrl) ? source.sourceUrl : undefined
+  return { label, href }
+})
+
+/**
+ * 页头是否走摘录改版壳：ready 摘录、或 loading 且非书签骨架。
+ * 书签 / 异常空态仍用固定「摘录详情」页头（布局不动）。
+ */
+const showExcerptPageHeader = computed(() => {
+  if (viewState.value === 'ready' && excerpt.value) {
+    return true
+  }
+  if (viewState.value === 'loading' && detailSkeletonKind.value !== 'bookmark') {
+    return true
+  }
+  return false
+})
+
+async function openTagInVault(tag: string): Promise<void> {
+  const query = tag.trim()
+  if (!query) {
+    return
+  }
+  vaultOpenError.value = ''
+  try {
+    await openExtensionVaultPage({ query })
+  } catch {
+    vaultOpenError.value = t('error_open_vault')
+  }
+}
 
 function readMemoryIdFromLocation(): string | null {
   const id = new URLSearchParams(window.location.search).get('id')?.trim()
@@ -269,6 +330,7 @@ async function loadDetail() {
     } else if (response.item.type === 'text_excerpt') {
       viewState.value = 'ready'
       void refreshDetailAutoExtractBadge(response.item)
+      void refreshCloudSyncContext()
       void recordMemoryOpen({ id: response.item.id }).catch(() => {
         // 忽略：打开记录失败不影响详情展示
       })
@@ -304,12 +366,6 @@ async function refreshDetailAutoExtractBadge(current: TextExcerptMemoryItem): Pr
 const excerptSource = computed(() => {
   const current = excerpt.value
   return current ? resolveTextExcerptSource(current) : null
-})
-
-/** 手动且无来源说明时，元信息显示「手动录入」。 */
-const showManualSourceMeta = computed(() => {
-  const source = excerptSource.value
-  return Boolean(source && source.kind === 'manual' && !source.sourceLabel)
 })
 
 /** 手动摘录：正式标题仅 llm/user；derived/缺省显示生成中占位。划词保持 pageTitle。 */
@@ -413,15 +469,6 @@ function onExcerptTitleKeydown(event: KeyboardEvent): void {
     cancelEditExcerptTitle()
   }
 }
-
-/** 页顶副标题：按来源诚实呈现；未就绪不展示固定原页暗示文案 */
-const detailSubtitleKey = computed(() =>
-  resolveDetailSubtitleKey({
-    ready: viewState.value === 'ready',
-    kind: excerptSource.value?.kind ?? null,
-    hasOpenableSource: showOpenSource.value
-  })
-)
 
 function openExtractDetail(): void {
   const href = autoExtractEntry.value?.href
@@ -531,14 +578,148 @@ onMounted(() => {
         >
           <AppIcon name="arrow_left" size="18px" />
         </AppIconButton>
-        <h1 class="detail-title ui-page-title">{{ t('detail_title') }}</h1>
-        <!-- D1：副标题定高槽，异步到达只填充、不增高推挤正文 -->
-        <p
-          class="detail-subtitle detail-subtitle--slot"
-          :data-ready="detailSubtitleKey ? 'true' : 'false'"
-        >
-          <span v-if="detailSubtitleKey">{{ t(detailSubtitleKey) }}</span>
-        </p>
+
+        <!-- 摘录改版页头：大标题=摘录标题；删除居右；二级信息单行缺项不占位 -->
+        <template v-if="showExcerptPageHeader">
+          <div class="detail-header-title-row">
+            <template v-if="viewState === 'ready' && titleEditing && isManualExcerpt">
+              <AppInput
+                :id="titleEditInputId"
+                v-model="titleDraft"
+                class="detail-title-edit-input"
+                type="text"
+                :maxlength="MANUAL_TEXT_EXCERPT_TITLE_MAX_LENGTH"
+                :disabled="titleSaving"
+                @keydown="onExcerptTitleKeydown"
+              />
+              <AppButtonGroup>
+                <AppIconButton
+                  type="button"
+                  class="detail-title-edit"
+                  :title="t('detail_save_excerpt_title')"
+                  :aria-label="t('detail_save_excerpt_title')"
+                  :disabled="titleSaving"
+                  @click="saveEditExcerptTitle"
+                >
+                  <AppIcon name="check" size="14px" />
+                </AppIconButton>
+                <AppIconButton
+                  type="button"
+                  class="detail-title-edit"
+                  :title="t('detail_cancel_excerpt_title_edit')"
+                  :aria-label="t('detail_cancel_excerpt_title_edit')"
+                  :disabled="titleSaving"
+                  @click="cancelEditExcerptTitle"
+                >
+                  <AppIcon name="close" size="14px" />
+                </AppIconButton>
+              </AppButtonGroup>
+            </template>
+            <template v-else>
+              <h1
+                class="detail-title ui-page-title"
+                :class="{ 'detail-title--pending': viewState === 'ready' && isManualTitlePending }"
+                :title="
+                  viewState === 'ready' && !isManualTitlePending && excerptHeaderTitle
+                    ? excerptHeaderTitle
+                    : undefined
+                "
+                :aria-busy="viewState === 'ready' && isManualTitlePending ? 'true' : undefined"
+              >
+                <template v-if="viewState === 'loading'">&nbsp;</template>
+                <template v-else-if="isManualTitlePending">{{
+                  t('detail_excerpt_title_generating')
+                }}</template>
+                <template v-else>{{ excerptHeaderTitle || '\u00a0' }}</template>
+              </h1>
+            </template>
+            <div class="detail-title-actions">
+              <AppIconButton
+                v-if="viewState === 'ready' && isManualExcerpt && !titleEditing"
+                type="button"
+                class="detail-title-edit"
+                :title="t('detail_edit_excerpt_title')"
+                :aria-label="t('detail_edit_excerpt_title')"
+                :disabled="titleSaving"
+                @click="beginEditExcerptTitle"
+              >
+                <AppIcon name="edit_note" size="18px" />
+              </AppIconButton>
+              <AppIconButton
+                type="button"
+                class="detail-delete"
+                tone="danger"
+                data-testid="detail-delete"
+                :title="deleting ? t('detail_deleting') : t('detail_delete')"
+                :aria-label="deleting ? t('detail_deleting') : t('detail_delete')"
+                :disabled="viewState !== 'ready' || deleting"
+                @click="handleDelete"
+              >
+                <AppIcon name="delete" size="18px" />
+              </AppIconButton>
+            </div>
+          </div>
+
+          <p
+            v-if="viewState === 'ready' && excerpt"
+            class="detail-header-meta"
+            :aria-label="t('detail_header_meta_aria')"
+          >
+            <span
+              v-if="createdAtLabels"
+              class="detail-header-meta__item"
+              :title="createdAtLabels.absolute"
+              >{{ createdAtLabels.relative }}</span
+            >
+            <span v-if="excerptCaptureKindLabelKey" class="detail-header-meta__item">{{
+              t(excerptCaptureKindLabelKey)
+            }}</span>
+            <a
+              v-if="excerptSourceDisplay?.href"
+              class="detail-header-meta__item detail-header-meta__link"
+              :href="excerptSourceDisplay.href"
+              target="_blank"
+              rel="noopener noreferrer"
+              :title="excerptSourceDisplay.label"
+              >{{ excerptSourceDisplay.label }}</a
+            >
+            <span
+              v-else-if="excerptSourceDisplay"
+              class="detail-header-meta__item"
+              :title="excerptSourceDisplay.label"
+              >{{ excerptSourceDisplay.label }}</span
+            >
+            <button
+              v-if="showExtractedBadge"
+              type="button"
+              class="detail-header-meta__item detail-extracted-badge"
+              :title="t('vault_extracted_badge')"
+              :aria-label="t('vault_extracted_badge')"
+              @click="openExtractDetail"
+            >
+              <AppIcon name="sparkles" size="12px" />
+              {{ t('vault_extracted_badge') }}
+            </button>
+            <MemoryCloudSyncIcon
+              v-if="excerptCloudSyncState"
+              class="detail-header-meta__sync"
+              :state="excerptCloudSyncState"
+            />
+          </p>
+          <p
+            v-else-if="viewState === 'loading'"
+            class="detail-header-meta detail-header-meta--slot"
+          >
+            <span class="detail-value-slot detail-value-slot--time" />
+            <span class="detail-value-slot detail-value-slot--domain" />
+          </p>
+        </template>
+
+        <!-- 书签 / 空态：固定页头标题；副标题旧槽已退役（摘录改版） -->
+        <template v-else>
+          <h1 class="detail-title ui-page-title">{{ t('detail_title') }}</h1>
+        </template>
+
         <!-- 仅 ready 态在页头报错；异常空态各自槽位已有 vaultOpenError -->
         <p v-if="vaultOpenError && viewState === 'ready'" class="detail-action-error" role="alert">
           {{ vaultOpenError }}
@@ -597,32 +778,7 @@ onMounted(() => {
           </div>
         </article>
         <article v-else class="detail-article detail-pending" aria-hidden="true">
-          <!-- DEF-23：loading 镜像 ready——pageTitle 单行 + 元信息第二行 -->
-          <div class="detail-meta-stack">
-            <div class="detail-page-row">
-              <span class="detail-value-slot detail-value-slot--page" />
-            </div>
-            <div class="detail-meta-bar">
-              <div class="detail-meta">
-                <span class="detail-type">{{ t('detail_type_excerpt') }}</span>
-                <span class="detail-value-slot detail-value-slot--extract" />
-                <span class="detail-value-slot detail-value-slot--domain" />
-                <span class="detail-value-slot detail-value-slot--time" />
-              </div>
-              <AppIconButton
-                type="button"
-                class="detail-delete"
-                tone="danger"
-                disabled
-                :title="t('detail_delete')"
-                :aria-label="t('detail_delete')"
-              >
-                <AppIcon name="delete" size="18px" />
-              </AppIconButton>
-            </div>
-          </div>
-
-          <!-- loading 壳镜像 ready：模式组（若有）与正文；复制在正文下居左 -->
+          <!-- 页头标题/删除已外移；loading 正文起 -->
           <div class="detail-excerpt-toolbar">
             <div
               class="detail-excerpt-mode"
@@ -659,7 +815,6 @@ onMounted(() => {
           <section class="detail-note" :aria-label="t('detail_note_label')">
             <div class="detail-note-head">
               <h2 class="detail-note-label">{{ t('detail_note_label') }}</h2>
-              <!-- DEF-21：与 ready AppIconButton 同几何，禁标题行跳 -->
               <AppIconButton
                 type="button"
                 disabled
@@ -671,15 +826,6 @@ onMounted(() => {
             </div>
             <div class="detail-value-slot detail-value-slot--note" />
           </section>
-
-          <div class="detail-actions">
-            <div class="detail-actions-primary">
-              <AppButton type="button" variant="filled" disabled>
-                <AppIcon name="open_in_new" size="18px" />
-                {{ t('detail_open_source') }}
-              </AppButton>
-            </div>
-          </div>
         </article>
       </template>
 
@@ -840,114 +986,7 @@ onMounted(() => {
       </article>
 
       <article v-else-if="viewState === 'ready' && excerpt" class="detail-article">
-        <!-- DEF-23：标题行恒在（手动=clues.title；划词=pageTitle）；空值占位禁跳位 -->
-        <div class="detail-meta-stack">
-          <div class="detail-page-row detail-page-row--with-edit">
-            <template v-if="titleEditing && isManualExcerpt">
-              <AppInput
-                :id="titleEditInputId"
-                v-model="titleDraft"
-                class="detail-title-edit-input"
-                type="text"
-                :maxlength="MANUAL_TEXT_EXCERPT_TITLE_MAX_LENGTH"
-                :disabled="titleSaving"
-                @keydown="onExcerptTitleKeydown"
-              />
-              <AppButtonGroup>
-                <AppIconButton
-                  type="button"
-                  :title="t('detail_save_excerpt_title')"
-                  :aria-label="t('detail_save_excerpt_title')"
-                  :disabled="titleSaving"
-                  @click="saveEditExcerptTitle"
-                >
-                  <AppIcon name="check" size="18px" />
-                </AppIconButton>
-                <AppIconButton
-                  type="button"
-                  :title="t('detail_cancel_excerpt_title_edit')"
-                  :aria-label="t('detail_cancel_excerpt_title_edit')"
-                  :disabled="titleSaving"
-                  @click="cancelEditExcerptTitle"
-                >
-                  <AppIcon name="close" size="18px" />
-                </AppIconButton>
-              </AppButtonGroup>
-            </template>
-            <template v-else>
-              <span
-                class="detail-page"
-                :class="{ 'detail-page--title-pending': isManualTitlePending }"
-                :title="isManualTitlePending ? undefined : excerptHeaderTitle || undefined"
-                :aria-busy="isManualTitlePending ? 'true' : undefined"
-              >
-                <template v-if="isManualTitlePending">{{
-                  t('detail_excerpt_title_generating')
-                }}</template>
-                <template v-else>{{ excerptHeaderTitle || '\u00a0' }}</template>
-              </span>
-              <AppIconButton
-                v-if="isManualExcerpt"
-                type="button"
-                class="detail-title-edit"
-                :title="t('detail_edit_excerpt_title')"
-                :aria-label="t('detail_edit_excerpt_title')"
-                :disabled="titleSaving"
-                @click="beginEditExcerptTitle"
-              >
-                <AppIcon name="edit_note" size="18px" />
-              </AppIconButton>
-            </template>
-          </div>
-          <div class="detail-meta-bar">
-            <div class="detail-meta">
-              <span class="detail-type">{{ t('detail_type_excerpt') }}</span>
-              <span
-                v-if="reserveExtractedBadgeSlot"
-                class="detail-extracted-badge-slot"
-                :data-badge-ready="showExtractedBadge ? 'true' : 'false'"
-              >
-                <button
-                  v-if="showExtractedBadge"
-                  type="button"
-                  class="detail-extracted-badge"
-                  :title="t('vault_extracted_badge')"
-                  :aria-label="t('vault_extracted_badge')"
-                  @click="openExtractDetail"
-                >
-                  <AppIcon name="sparkles" size="14px" />
-                  {{ t('vault_extracted_badge') }}
-                </button>
-              </span>
-              <span
-                v-if="excerptSource?.sourceLabel"
-                class="detail-source-label"
-                :title="excerptSource.sourceLabel"
-              >
-                {{ excerptSource.sourceLabel }}
-              </span>
-              <span v-else-if="showManualSourceMeta" class="detail-source-manual">
-                {{ t('manual_excerpt_source_manual') }}
-              </span>
-              <span v-if="excerpt.payload.domain" class="detail-domain">{{
-                excerpt.payload.domain
-              }}</span>
-              <span v-if="createdAtLabel" class="detail-time">{{ createdAtLabel }}</span>
-            </div>
-            <AppIconButton
-              type="button"
-              class="detail-delete"
-              tone="danger"
-              :title="deleting ? t('detail_deleting') : t('detail_delete')"
-              :aria-label="deleting ? t('detail_deleting') : t('detail_delete')"
-              :disabled="deleting"
-              @click="handleDelete"
-            >
-              <AppIcon name="delete" size="18px" />
-            </AppIconButton>
-          </div>
-        </div>
-
+        <!-- 标题/删除已外移页头；卡片内正文直接起 -->
         <p v-if="excerpt.payload.contextBefore" class="detail-context">
           …{{ excerpt.payload.contextBefore }}
         </p>
@@ -1019,13 +1058,28 @@ onMounted(() => {
         <DetailNoteTimeline
           :memory-item-id="excerpt.id"
           :client-max="noteClientCap"
-          :context-title="excerpt.payload.pageTitle"
+          :context-title="excerptHeaderTitle || excerpt.payload.pageTitle"
           @changed="onNoteTimelineChanged"
         />
 
+        <div v-if="excerptTags.length > 0" class="detail-tags" role="list">
+          <button
+            v-for="tag in excerptTags"
+            :key="tag"
+            type="button"
+            class="detail-tag-chip"
+            role="listitem"
+            :title="t('detail_tag_open_vault_aria', [tag])"
+            :aria-label="t('detail_tag_open_vault_aria', [tag])"
+            @click="openTagInVault(tag)"
+          >
+            {{ tag }}
+          </button>
+        </div>
+
         <p v-if="errorMessage" class="detail-inline-error" role="alert">{{ errorMessage }}</p>
 
-        <!-- 无原文链不占底栏：避免附注下大片空白；有 CTA 时仅靠 article gap，与卡片 padding 同档 -->
+        <!-- 无原文链不占底栏；来源亦在页头二级行链接呈现 -->
         <div v-if="showOpenSource" class="detail-actions">
           <div class="detail-actions-primary">
             <AppButton
@@ -1100,11 +1154,98 @@ onMounted(() => {
   margin: 0 0 var(--space-xs);
 }
 
-.detail-subtitle {
+/* 摘录页头：标题可换行；编辑/删除同尺并排居右 */
+.detail-header-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  min-width: 0;
+  min-height: 40px;
+}
+
+.detail-header-title-row .detail-title {
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
-  font-size: var(--text-body);
-  line-height: var(--leading-relaxed);
+  /* 与「标题生成中…」同行高零跳 */
+  min-height: calc(var(--text-title) * var(--leading-snug));
+  font-size: var(--text-title);
+  line-height: var(--leading-snug);
+  /* 自然换行；禁 overflow 裁首字（叠 ui-page-title text-box-trim 会吃左侧字形） */
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-box-trim: none;
+  text-box-edge: auto;
+}
+
+.detail-header-title-row .detail-title--pending {
+  color: color-mix(in srgb, var(--on-surface-muted) 72%, transparent);
+}
+
+.detail-header-title-row .detail-title-edit-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.detail-title-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.detail-header-title-row .detail-title-edit,
+.detail-header-title-row .detail-delete {
+  flex-shrink: 0;
+}
+
+/* 二级信息：单行次级色；缺项不占位；过长 ellipsis */
+.detail-header-meta {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+  min-height: calc(var(--text-meta) * var(--leading-snug));
+  margin: var(--space-2xs) 0 0;
+  font-size: var(--text-meta);
+  line-height: var(--leading-snug);
   color: var(--on-surface-muted);
+  overflow: hidden;
+}
+
+.detail-header-meta--slot {
+  gap: var(--space-sm);
+}
+
+.detail-header-meta__item {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.detail-header-meta__item + .detail-header-meta__item::before {
+  content: '·';
+  margin-right: var(--space-xs);
+  color: var(--on-surface-muted);
+}
+
+.detail-header-meta__link {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+/* 云同步态固定在行末；三态同几何，切换不跳 */
+.detail-header-meta__sync {
+  margin-left: auto;
+}
+
+.detail-header-meta__link:hover {
+  text-decoration: underline;
 }
 
 .detail-action-error {
@@ -1114,11 +1255,6 @@ onMounted(() => {
   line-height: var(--leading-snug);
   text-align: center;
   color: var(--danger);
-}
-
-/* 副标题定高槽：无文案时仍占一行，避免 ready 插入增高 */
-.detail-subtitle--slot {
-  min-height: calc(var(--text-body) * var(--leading-relaxed));
 }
 
 .detail-value-slot {
@@ -1228,40 +1364,6 @@ onMounted(() => {
 .detail-type {
   font-weight: var(--font-weight-semibold);
   color: var(--accent);
-}
-
-/* 预留提炼徽章槽：异步插入前占位，避免 meta 行位移 */
-.detail-extracted-badge-slot {
-  display: inline-flex;
-  align-items: center;
-  min-width: 4.5rem;
-  min-height: 1.25em;
-}
-
-.detail-extracted-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2xs);
-  margin: 0;
-  padding: 0;
-  border: none;
-  font-family: inherit;
-  font-size: inherit;
-  font-weight: var(--font-weight-semibold);
-  line-height: inherit;
-  color: var(--accent-hover);
-  background: transparent;
-  cursor: pointer;
-}
-
-.detail-extracted-badge:hover {
-  text-decoration: underline;
-}
-
-.detail-extracted-badge:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-  text-decoration: underline;
 }
 
 .detail-page,
@@ -1447,5 +1549,61 @@ onMounted(() => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+
+.detail-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  margin: 0;
+  padding: var(--space-2xs) var(--space-xs);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  font: inherit;
+  font-size: var(--text-meta);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+  background: var(--surface-raised);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.detail-tag-chip:hover {
+  color: var(--on-surface);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+}
+
+.detail-tag-chip:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.detail-header-meta .detail-extracted-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  margin: 0;
+  padding: 0;
+  border: none;
+  font: inherit;
+  font-size: inherit;
+  font-weight: var(--font-weight-semibold);
+  line-height: inherit;
+  color: var(--accent-hover);
+  background: transparent;
+  cursor: pointer;
+}
+
+.detail-header-meta .detail-extracted-badge:hover {
+  text-decoration: underline;
 }
 </style>

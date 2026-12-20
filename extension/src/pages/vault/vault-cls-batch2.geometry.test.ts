@@ -44,7 +44,9 @@ const SAMPLE_FIELDS: VaultHoverDetailFields = {
   folderPath: null,
   primaryTimeLabelKey: 'vault_hover_label_saved_at',
   primaryTimeValue: 'Jan 1',
+  primaryTimeTitle: 'Jan 1, 2026',
   updatedTimeValue: null,
+  updatedTimeTitle: null,
   regionPreviewMemoryItemId: '11111111-1111-4111-8111-111111111111'
 }
 
@@ -73,6 +75,7 @@ function excerptRow(overrides: Partial<ExcerptVaultListRow> = {}): ExcerptVaultL
     href: 'chrome-extension://test/detail.html?id=excerpt-1',
     savedAt: '2026-01-15T10:00:00.000Z',
     savedAtLabel: 'Jan 15',
+    savedAtTitle: 'Jan 15, 2026, 10:00 AM',
     updatedAt: '2026-01-15T10:00:00.000Z',
     ...overrides
   }

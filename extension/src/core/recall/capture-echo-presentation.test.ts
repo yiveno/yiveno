@@ -15,6 +15,19 @@ const OWNER = '11111111-1111-4111-8111-111111111111'
 const PROFILE = '22222222-2222-4222-8222-222222222222'
 const NOW_MS = Date.parse('2026-12-07T12:00:00.000Z')
 
+const t = (key: string, subs?: string | string[]): string => {
+  const s = Array.isArray(subs) ? subs : subs != null ? [subs] : []
+  if (key === 'relative_time_just_now') return '刚刚'
+  if (key === 'relative_time_minutes_ago') return `${s[0]} 分钟前`
+  if (key === 'relative_time_hours_ago') return `${s[0]} 小时前`
+  if (key === 'relative_time_days_ago') return `${s[0]} 天前`
+  if (key === 'relative_time_month_day') return `${s[0]}月${s[1]}日`
+  if (key === 'relative_time_year_month_day') return `${s[0]}年${s[1]}月${s[2]}日`
+  if (key === 'relative_time_yesterday') return `昨天 ${s[0]}`
+  if (key === 'relative_time_day_before_yesterday') return `前天 ${s[0]}`
+  return key
+}
+
 function hitWithNote(): CaptureEchoHit {
   const item = createTextExcerptMemoryItem({
     ownerId: OWNER,
@@ -39,6 +52,7 @@ function hitWithNote(): CaptureEchoHit {
 describe('capture-echo-presentation', () => {
   it('命中且存后窗口仍开 → show；窗口已过或无命中 → 丢弃', () => {
     const presentation = buildCaptureEchoPresentation(hitWithNote(), {
+      t,
       nowMs: NOW_MS,
       locale: 'zh-CN'
     })

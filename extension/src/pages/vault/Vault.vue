@@ -91,6 +91,7 @@ import AppIcon from '@/ui/icons/AppIcon.vue'
 import ManualExcerptCaptureModal from '@/pages/vault/ManualExcerptCaptureModal.vue'
 import { resolveVaultListAriaLabelKey } from '@/pages/vault/vault-list-aria-label'
 import { resolveVaultToolbarSearchA11y } from '@/pages/vault/vault-toolbar-search-a11y'
+import { useMemoryCloudSyncContext } from '@/pages/shared/use-memory-cloud-sync-context'
 import VaultResultContent from '@/pages/vault/VaultResultContent.vue'
 import {
   isVaultBookmarkImportFailed,
@@ -142,6 +143,8 @@ import {
 } from '@/pages/vault/vault-tree-expand-toggle'
 
 defineOptions({ name: 'VaultPage' })
+
+const { cloudSyncContext } = useMemoryCloudSyncContext()
 
 type LoadState = 'loading' | 'ready' | 'error'
 
@@ -1824,6 +1827,7 @@ onUnmounted(() => {
             :announce-item-type="activeFilter === 'all'"
             :list-aria-label="vaultListAriaLabel"
             :highlight-terms="vaultHighlightTerms"
+            :cloud-sync-context="cloudSyncContext"
             @retry="loadPanel"
             @retry-bookmark-import="retryBookmarkImport"
             @load-more="loadMoreExcerpts"

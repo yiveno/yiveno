@@ -22,9 +22,11 @@ export async function openExtensionOptionsPage(): Promise<void> {
 /**
  * 打开扩展金库页（轻浏览）。
  * 与快捷键同一路径：已有 vault 标签则聚焦，否则新建。
+ * @param options.query 预填查找词（写入 `?q=`；标签 chip 点跳等）
  */
-export async function openExtensionVaultPage(): Promise<void> {
-  const ok = await focusOrOpenVaultTab()
+export async function openExtensionVaultPage(options?: { query?: string }): Promise<void> {
+  const query = options?.query?.trim()
+  const ok = await focusOrOpenVaultTab(query ? { query } : undefined)
   if (!ok) {
     throw new Error('OPEN_VAULT_FAILED')
   }

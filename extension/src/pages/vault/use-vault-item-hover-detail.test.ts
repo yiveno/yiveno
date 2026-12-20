@@ -22,7 +22,9 @@ const SAMPLE_FIELDS: VaultHoverDetailFields = {
   folderPath: null,
   primaryTimeLabelKey: 'vault_hover_label_saved_at',
   primaryTimeValue: 'Jan 1',
+  primaryTimeTitle: 'Jan 1, 2026',
   updatedTimeValue: null,
+  updatedTimeTitle: null,
   regionPreviewMemoryItemId: null
 }
 

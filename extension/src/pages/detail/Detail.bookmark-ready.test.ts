@@ -39,7 +39,7 @@ describe('Detail 书签 ready 契约', () => {
     expect(vue).toMatch(/:memory-item-id="bookmark\.id"/)
     expect(vue).toMatch(/:memory-item-id="excerpt\.id"/)
     expect(vue).toMatch(/:context-title="bookmark\.payload\.title"/)
-    expect(vue).toMatch(/:context-title="excerpt\.payload\.pageTitle"/)
+    expect(vue).toMatch(/:context-title="excerptHeaderTitle \|\| excerpt\.payload\.pageTitle"/)
   })
 
   it('详情壳页面可滚；不锁死 overflow/height；禁 vh 减法', () => {

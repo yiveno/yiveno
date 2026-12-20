@@ -24,6 +24,7 @@ import BookmarkVaultTree from '@/pages/vault/BookmarkVaultTree.vue'
 import ExcerptVaultList from '@/pages/vault/ExcerptVaultList.vue'
 import VaultExcerptMediaRepairBar from '@/pages/vault/VaultExcerptMediaRepairBar.vue'
 import type { AutoExtractIndexEntry } from '@/pages/vault/vault-auto-extract-index'
+import type { MemoryCloudSyncContext } from '@/pages/shared/use-memory-cloud-sync-context'
 import type { ExcerptVaultListRow } from '@/pages/vault/vault-excerpt-list-rows'
 import {
   isBookmarkTreeHostVisible,
@@ -62,11 +63,14 @@ const props = withDefaults(
      * 空数组 / 未传 → 卡片与悬浮卡不高亮。
      */
     highlightTerms?: readonly string[]
+    /** 条目云同步水位 + runtime（摘录卡 footer）；null=未知不渲染。 */
+    cloudSyncContext?: MemoryCloudSyncContext | null
   }>(),
   {
     listAriaLabel: '',
     highlightTerms: () => [],
-    loadingMoreExcerptsError: ''
+    loadingMoreExcerptsError: '',
+    cloudSyncContext: null
   }
 )
 
@@ -287,6 +291,7 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
           :announce-item-type="announceItemType === true"
           :list-aria-label="listAriaLabel"
           :highlight-terms="highlightTerms"
+          :cloud-sync-context="cloudSyncContext"
           @activate="(event, row) => emit('activate', event, row)"
           @open-bookmark="payload => emit('openBookmark', payload)"
           @load-more="emit('loadMore')"

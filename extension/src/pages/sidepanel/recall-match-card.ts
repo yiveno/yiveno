@@ -68,7 +68,7 @@ export function toRecallMatchCard(
   const savedTimeIso = isBehaviorPreferenceCard ? behaviorLastVisitIso : match.item.createdAt
   const savedLabels = savedTimeIso
     ? formatRecallSavedTime(savedTimeIso, {
-        ...(isBehaviorPreferenceCard ? {} : { justSavedLabel: t('recall_card_saved_just_now') }),
+        t,
         locale: getUILanguage()
       })
     : null

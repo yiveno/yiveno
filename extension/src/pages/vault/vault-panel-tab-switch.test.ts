@@ -35,6 +35,7 @@ function stubRow(id: string): ExcerptVaultListRow {
     note: null,
     savedAt: '2026-01-01T00:00:00.000Z',
     savedAtLabel: 'Jan 1',
+    savedAtTitle: 'Jan 1, 2026',
     updatedAt: '2026-01-01T00:00:00.000Z',
     isAutoExtract: false,
     chromeOnly: false

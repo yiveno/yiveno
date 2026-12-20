@@ -1,19 +1,22 @@
-import { getUILanguage } from '@/infrastructure/i18n/t'
+import { formatAbsoluteDateTime, formatRelativeTime } from '@/core/i18n/format-relative-time'
+import { getUILanguage, t } from '@/infrastructure/i18n/t'
 
-/** Vault 摘录/书签列表：保存时间展示（locale 感知；非当年补年份）。 */
-export function formatVaultSavedAt(iso: string): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) {
-    return ''
-  }
-  const includeYear = date.getFullYear() !== new Date().getFullYear()
-  return date.toLocaleString(getUILanguage(), {
-    ...(includeYear ? { year: 'numeric' as const } : {}),
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
+/**
+ * Vault 摘录/书签列表：相对时间主展示（与 Detail / Recall 同口径）。
+ * 精确时间见 formatVaultSavedAtTitle（悬停 title）。
+ */
+export function formatVaultSavedAt(iso: string, now: Date = new Date()): string {
+  const labels = formatRelativeTime(iso, {
+    t,
+    locale: getUILanguage(),
+    now
   })
+  return labels?.relative ?? ''
+}
+
+/** Vault 卡悬停：绝对本地时间。 */
+export function formatVaultSavedAtTitle(iso: string): string {
+  return formatAbsoluteDateTime(iso, getUILanguage())
 }
 
 /**

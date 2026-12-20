@@ -47,6 +47,7 @@ function stubRow(id: string): ExcerptVaultListRow {
     href: 'https://example.com',
     savedAt: '2026-01-01T00:00:00.000Z',
     savedAtLabel: 'saved',
+    savedAtTitle: 'saved',
     updatedAt: '2026-01-01T00:00:00.000Z'
   }
 }

@@ -16,6 +16,9 @@ import AppVaultItemCard from '@/ui/AppVaultItemCard.vue'
 import AppVaultItemFavicon from '@/ui/AppVaultItemFavicon.vue'
 import VaultHighlightText from '@/ui/VaultHighlightText.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
+import MemoryCloudSyncIcon from '@/ui/MemoryCloudSyncIcon.vue'
+import { resolveMemoryCloudSyncVisualState } from '@/core/memory/memory-cloud-sync-visual'
+import type { MemoryCloudSyncContext } from '@/pages/shared/use-memory-cloud-sync-context'
 import {
   resolveAutoExtractEntryForUrl,
   type AutoExtractIndexEntry
@@ -69,6 +72,8 @@ const props = withDefaults(
     listAriaLabel?: string
     /** 搜索高亮词项；空则不高亮（与入选同一口径）。 */
     highlightTerms?: readonly string[]
+    /** 条目云同步水位 + runtime；null 不渲染云朵。 */
+    cloudSyncContext?: MemoryCloudSyncContext | null
   }>(),
   {
     hasMore: false,
@@ -77,7 +82,8 @@ const props = withDefaults(
     showEndNote: false,
     announceItemType: false,
     listAriaLabel: '',
-    highlightTerms: () => []
+    highlightTerms: () => [],
+    cloudSyncContext: null
   }
 )
 
@@ -408,6 +414,22 @@ function showSourceFooter(row: ExcerptVaultListRow): boolean {
   return Boolean(row.sourceUrl || row.domain || row.sourceLabel || row.savedAtLabel)
 }
 
+/** 摘录卡云同步三态；书签 / 未开同步 → null。 */
+function rowCloudSyncState(row: ExcerptVaultListRow) {
+  const ctx = props.cloudSyncContext
+  if (!ctx) {
+    return null
+  }
+  return resolveMemoryCloudSyncVisualState({
+    itemType: row.kind,
+    signedIn: ctx.signedIn,
+    syncEnabled: ctx.syncEnabled,
+    lastPushedAt: ctx.lastPushedAt,
+    updatedAt: row.updatedAt,
+    syncRuntime: ctx.syncRuntime
+  })
+}
+
 /** 页脚文案：域名优先，否则来源说明；摘录无来源时补手动占位。 */
 function sourceFooterLabel(row: ExcerptVaultListRow): string | null {
   if (row.domain || row.sourceLabel) {
@@ -525,9 +547,20 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
                       <VaultHighlightText :text="sourceFooterLabel(row)!" :terms="highlightTerms" />
                     </p>
                   </span>
-                  <time v-if="row.savedAtLabel" class="lib-item-saved-at" :datetime="row.savedAt">{{
-                    row.savedAtLabel
-                  }}</time>
+                  <span class="lib-item-source-row__meta">
+                    <time
+                      v-if="row.savedAtLabel"
+                      class="lib-item-saved-at"
+                      :datetime="row.savedAt"
+                      :title="row.savedAtTitle || undefined"
+                      >{{ row.savedAtLabel }}</time
+                    >
+                    <MemoryCloudSyncIcon
+                      v-if="rowCloudSyncState(row)"
+                      class="lib-item-cloud-sync"
+                      :state="rowCloudSyncState(row)!"
+                    />
+                  </span>
                 </div>
               </template>
             </AppVaultItemCard>

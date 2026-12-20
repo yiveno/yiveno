@@ -158,6 +158,7 @@ describe('VaultResultContent 树保活', () => {
           href: 'https://example.com',
           savedAt: '2026-01-01T00:00:00.000Z',
           savedAtLabel: 's',
+          savedAtTitle: 's',
           updatedAt: '2026-01-01T00:00:00.000Z'
         }
       ],

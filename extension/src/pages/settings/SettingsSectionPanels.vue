@@ -11,10 +11,7 @@ import AppIconButton from '@/ui/AppIconButton.vue'
 import AppAccountIdentityChip from '@/ui/AppAccountIdentityChip.vue'
 import { BILLING_PLAN_DISPLAY } from '@/core/identity/billing-plan-display'
 import { resolveUiLocale, type UiLocalePreference } from '@/core/i18n/ui-locale'
-import {
-  formatLocalizedDateTime,
-  formatVaultSavedAt
-} from '@/infrastructure/i18n/format-vault-saved-at'
+import { formatLocalizedDateTime } from '@/infrastructure/i18n/format-vault-saved-at'
 import { getUILanguage } from '@/infrastructure/i18n/t'
 import AppButton from '@/ui/AppButton.vue'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
@@ -371,7 +368,7 @@ const subscriptionPeriodEndLabel = computed(() => {
   if (!end) {
     return ''
   }
-  return formatVaultSavedAt(end)
+  return formatLocalizedDateTime(end)
 })
 
 /**

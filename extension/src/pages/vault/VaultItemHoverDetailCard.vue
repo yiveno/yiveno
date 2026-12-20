@@ -186,11 +186,19 @@ const hostStyle = computed(() => ({
         >
           <p v-if="renderFields.primaryTimeValue" class="vault-hover-detail__row">
             <span class="vault-hover-detail__label">{{ t(renderFields.primaryTimeLabelKey) }}</span>
-            <span class="vault-hover-detail__value">{{ renderFields.primaryTimeValue }}</span>
+            <span
+              class="vault-hover-detail__value"
+              :title="renderFields.primaryTimeTitle || undefined"
+              >{{ renderFields.primaryTimeValue }}</span
+            >
           </p>
           <p v-if="renderFields.updatedTimeValue" class="vault-hover-detail__row">
             <span class="vault-hover-detail__label">{{ t('vault_hover_label_updated_at') }}</span>
-            <span class="vault-hover-detail__value">{{ renderFields.updatedTimeValue }}</span>
+            <span
+              class="vault-hover-detail__value"
+              :title="renderFields.updatedTimeTitle || undefined"
+              >{{ renderFields.updatedTimeValue }}</span
+            >
           </p>
         </section>
       </div>

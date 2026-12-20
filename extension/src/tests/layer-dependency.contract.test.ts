@@ -412,6 +412,11 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     tier: '随改动收敛'
   },
   {
+    from: 'pages/shared/use-memory-cloud-sync-context.ts',
+    to: 'infrastructure/identity/sync-runtime-service',
+    tier: '随改动收敛'
+  },
+  {
     from: 'pages/sidepanel/RecallCardHoverPreview.vue',
     to: 'infrastructure/browser/active-tab-reader',
     tier: '随改动收敛'

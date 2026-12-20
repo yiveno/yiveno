@@ -4,7 +4,10 @@ import type { SupportedMemoryItemType } from '@/core/memory/memory-item-type'
 import { isVaultSyntheticBookmarkItem } from '@/core/memory/vault-asset-union'
 import { resolveTextExcerptSource } from '@/core/memory/text-excerpt-source'
 import { getMemoryItemDisplay } from '@/core/recall/recall-result'
-import { formatVaultSavedAt } from '@/infrastructure/i18n/format-vault-saved-at'
+import {
+  formatVaultSavedAt,
+  formatVaultSavedAtTitle
+} from '@/infrastructure/i18n/format-vault-saved-at'
 import { t } from '@/infrastructure/i18n/t'
 import { resolveVaultExcerptListRowHref } from '@/pages/vault/vault-bookmark-detail-href'
 
@@ -20,6 +23,8 @@ export interface ExcerptVaultListRow {
   href: string
   savedAt: string
   savedAtLabel: string
+  /** 绝对时间（悬停 title；与相对主文案配套）。 */
+  savedAtTitle: string
   /** 最近更新 ISO（悬浮详情「更新于」；与 savedAt 不同才展示）。 */
   updatedAt: string
   sourceUrl?: string
@@ -77,6 +82,7 @@ export function buildExcerptVaultListRows(items: readonly MemoryItem[]): Excerpt
       href: resolveVaultExcerptListRowHref(item, detailPageUrl),
       savedAt,
       savedAtLabel: formatVaultSavedAt(savedAt),
+      savedAtTitle: formatVaultSavedAtTitle(savedAt),
       updatedAt: item.updatedAt,
       ...(sourceUrl ? { sourceUrl } : {}),
       ...(domain ? { domain } : {}),

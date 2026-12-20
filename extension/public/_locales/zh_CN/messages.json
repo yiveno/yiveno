@@ -4493,6 +4493,120 @@
   "detail_excerpt_title_save_failed": {
     "message": "标题没存上，再试一次。"
   },
+  "detail_capture_kind_selection": {
+    "message": "划词录入"
+  },
+  "detail_capture_kind_manual": {
+    "message": "手动录入"
+  },
+  "detail_capture_kind_screenshot": {
+    "message": "框选录入"
+  },
+  "detail_capture_kind_auto_extract": {
+    "message": "打开页提炼"
+  },
+  "detail_tag_open_vault_aria": {
+    "message": "在金库按标签「$1」找东西",
+    "placeholders": {
+      "tag": {
+        "content": "$1",
+        "example": "video"
+      }
+    }
+  },
+  "detail_sync_pending": {
+    "message": "还没同步到云端。"
+  },
+  "detail_sync_failed": {
+    "message": "云端同步失败。"
+  },
+  "detail_sync_retry": {
+    "message": "重试同步"
+  },
+  "detail_sync_retrying": {
+    "message": "同步中…"
+  },
+  "detail_header_meta_aria": {
+    "message": "摘录信息"
+  },
+  "relative_time_just_now": {
+    "message": "刚刚"
+  },
+  "relative_time_minutes_ago": {
+    "message": "$1 分钟前",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "relative_time_hours_ago": {
+    "message": "$1 小时前",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "relative_time_yesterday": {
+    "message": "昨天 $1",
+    "placeholders": {
+      "time": {
+        "content": "$1",
+        "example": "14:30"
+      }
+    }
+  },
+  "relative_time_day_before_yesterday": {
+    "message": "前天 $1",
+    "placeholders": {
+      "time": {
+        "content": "$1",
+        "example": "14:30"
+      }
+    }
+  },
+  "relative_time_days_ago": {
+    "message": "$1 天前",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "4"
+      }
+    }
+  },
+  "relative_time_month_day": {
+    "message": "$1月$2日",
+    "placeholders": {
+      "month": {
+        "content": "$1",
+        "example": "11"
+      },
+      "day": {
+        "content": "$2",
+        "example": "1"
+      }
+    }
+  },
+  "relative_time_year_month_day": {
+    "message": "$1年$2月$3日",
+    "placeholders": {
+      "year": {
+        "content": "$1",
+        "example": "2025"
+      },
+      "month": {
+        "content": "$2",
+        "example": "6"
+      },
+      "day": {
+        "content": "$3",
+        "example": "3"
+      }
+    }
+  },
   "manual_excerpt_source_placeholder": {
     "message": "比如：会议记录、某本书，或粘贴链接"
   },
@@ -5164,5 +5278,14 @@
   },
   "ui_scroll_to_bottom": {
     "message": "到底部"
+  },
+  "memory_cloud_sync_synced": {
+    "message": "已同步"
+  },
+  "memory_cloud_sync_unsynced": {
+    "message": "未同步"
+  },
+  "memory_cloud_sync_syncing": {
+    "message": "同步中"
   }
 }

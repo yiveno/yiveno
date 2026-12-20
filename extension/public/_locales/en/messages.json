@@ -4493,6 +4493,120 @@
   "detail_excerpt_title_save_failed": {
     "message": "Could not save the title. Try again."
   },
+  "detail_capture_kind_selection": {
+    "message": "From selection"
+  },
+  "detail_capture_kind_manual": {
+    "message": "Entered by hand"
+  },
+  "detail_capture_kind_screenshot": {
+    "message": "From region capture"
+  },
+  "detail_capture_kind_auto_extract": {
+    "message": "Auto-extracted"
+  },
+  "detail_tag_open_vault_aria": {
+    "message": "Find items with tag $1 in Vault",
+    "placeholders": {
+      "tag": {
+        "content": "$1",
+        "example": "video"
+      }
+    }
+  },
+  "detail_sync_pending": {
+    "message": "Not synced to the cloud yet."
+  },
+  "detail_sync_failed": {
+    "message": "Cloud sync failed."
+  },
+  "detail_sync_retry": {
+    "message": "Retry sync"
+  },
+  "detail_sync_retrying": {
+    "message": "Syncing…"
+  },
+  "detail_header_meta_aria": {
+    "message": "Excerpt details"
+  },
+  "relative_time_just_now": {
+    "message": "just now"
+  },
+  "relative_time_minutes_ago": {
+    "message": "$1m ago",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "relative_time_hours_ago": {
+    "message": "$1h ago",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "relative_time_yesterday": {
+    "message": "Yesterday $1",
+    "placeholders": {
+      "time": {
+        "content": "$1",
+        "example": "14:30"
+      }
+    }
+  },
+  "relative_time_day_before_yesterday": {
+    "message": "Day before yesterday $1",
+    "placeholders": {
+      "time": {
+        "content": "$1",
+        "example": "14:30"
+      }
+    }
+  },
+  "relative_time_days_ago": {
+    "message": "$1 days ago",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "4"
+      }
+    }
+  },
+  "relative_time_month_day": {
+    "message": "$1/$2",
+    "placeholders": {
+      "month": {
+        "content": "$1",
+        "example": "11"
+      },
+      "day": {
+        "content": "$2",
+        "example": "1"
+      }
+    }
+  },
+  "relative_time_year_month_day": {
+    "message": "$1-$2-$3",
+    "placeholders": {
+      "year": {
+        "content": "$1",
+        "example": "2025"
+      },
+      "month": {
+        "content": "$2",
+        "example": "6"
+      },
+      "day": {
+        "content": "$3",
+        "example": "3"
+      }
+    }
+  },
   "manual_excerpt_source_placeholder": {
     "message": "For example: meeting notes, a book, or a link"
   },
@@ -5164,5 +5278,14 @@
   },
   "ui_scroll_to_bottom": {
     "message": "Jump to bottom"
+  },
+  "memory_cloud_sync_synced": {
+    "message": "Synced"
+  },
+  "memory_cloud_sync_unsynced": {
+    "message": "Not synced"
+  },
+  "memory_cloud_sync_syncing": {
+    "message": "Syncing…"
   }
 }

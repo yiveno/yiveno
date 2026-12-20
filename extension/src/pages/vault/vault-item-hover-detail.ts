@@ -5,7 +5,10 @@
 
 import type { BookmarkVaultIndexNode } from '@/core/memory/bookmark-vault-index'
 import { extractDomainFromUrl } from '@/core/memory/payload'
-import { formatVaultSavedAt } from '@/infrastructure/i18n/format-vault-saved-at'
+import {
+  formatVaultSavedAt,
+  formatVaultSavedAtTitle
+} from '@/infrastructure/i18n/format-vault-saved-at'
 
 /** 悬停多久后出详情卡（避免快速划过闪烁）。 */
 export const VAULT_HOVER_DETAIL_SHOW_DELAY_MS = 280
@@ -39,7 +42,10 @@ export type VaultHoverDetailFields = {
     'vault_hover_label_saved_at' | 'vault_hover_label_bookmarked_at'
   >
   primaryTimeValue: string | null
+  /** 绝对时间悬停（与相对主文案配套）。 */
+  primaryTimeTitle: string | null
   updatedTimeValue: string | null
+  updatedTimeTitle: string | null
 }
 
 export type VaultHoverDetailSourceInput = {
@@ -219,12 +225,14 @@ export function buildVaultHoverDetailFields(
 
   const savedAtIso = input.savedAtIso?.trim() || null
   const primaryTimeValue = savedAtIso ? formatVaultSavedAt(savedAtIso) || null : null
+  const primaryTimeTitle = savedAtIso ? formatVaultSavedAtTitle(savedAtIso) || null : null
   const primaryTimeLabelKey =
     kind === 'bookmark' ? 'vault_hover_label_bookmarked_at' : 'vault_hover_label_saved_at'
 
   const showUpdated = shouldShowVaultHoverUpdatedAt(savedAtIso, input.updatedAtIso)
-  const updatedTimeValue =
-    showUpdated && input.updatedAtIso ? formatVaultSavedAt(input.updatedAtIso.trim()) || null : null
+  const updatedIso = showUpdated ? input.updatedAtIso?.trim() || null : null
+  const updatedTimeValue = updatedIso ? formatVaultSavedAt(updatedIso) || null : null
+  const updatedTimeTitle = updatedIso ? formatVaultSavedAtTitle(updatedIso) || null : null
 
   const canPreviewRegion =
     kind === 'text_excerpt' &&
@@ -245,6 +253,8 @@ export function buildVaultHoverDetailFields(
     folderPath,
     primaryTimeLabelKey,
     primaryTimeValue,
-    updatedTimeValue
+    primaryTimeTitle,
+    updatedTimeValue,
+    updatedTimeTitle
   }
 }

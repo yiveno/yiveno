@@ -21,6 +21,7 @@ import {
   recordCaptureEchoOpenClicked,
   recordCaptureEchoShown
 } from '@/infrastructure/analytics/capture-echo-telemetry'
+import { t } from '@/infrastructure/i18n/t'
 import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
 import {
   isCaptureEchoOnCooldown,
@@ -80,6 +81,7 @@ export async function handleResolveCaptureEcho(
     }
 
     const presentation = buildCaptureEchoPresentation(hit, {
+      t,
       ...(input.locale ? { locale: input.locale } : {})
     })
     if (!presentation) {

@@ -1,0 +1,66 @@
+/**
+ * Detail 摘录页头改版契约：标题三态、编辑锁定入口、删除外移、三块显隐。
+ */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+import { describe, expect, it } from 'vitest'
+
+const vue = readFileSync(resolve(import.meta.dirname, 'Detail.vue'), 'utf8')
+
+describe('Detail 摘录页头改版契约', () => {
+  it('页头大标题走 excerptHeaderTitle / 生成中占位；手动才有编辑入口', () => {
+    expect(vue).toContain('showExcerptPageHeader')
+    expect(vue).toContain('excerptHeaderTitle')
+    expect(vue).toContain("t('detail_excerpt_title_generating')")
+    expect(vue).toMatch(/v-if="viewState === 'ready' && isManualExcerpt && !titleEditing"/)
+    expect(vue).toContain('beginEditExcerptTitle')
+    expect(vue).toContain('isFormalExcerptTitleSource')
+    expect(vue).toContain('isManualTitlePending')
+  })
+
+  it('删除在页头行居右；摘录卡片内无 detail-meta-stack 标题/删除', () => {
+    expect(vue).toContain('detail-header-title-row')
+    expect(vue).toContain('data-testid="detail-delete"')
+    const excerptReady = vue.match(
+      /v-else-if="viewState === 'ready' && excerpt"[\s\S]*?(?=<AppConfirmModal|<\/main>)/
+    )?.[0]
+    expect(excerptReady).toBeTruthy()
+    expect(excerptReady).not.toContain('detail-meta-stack')
+    expect(excerptReady).not.toMatch(/class="detail-delete"/)
+  })
+
+  it('正文后附注 / 标签：有数据才渲染；同步异常条已移除', () => {
+    expect(vue).toContain('DetailNoteTimeline')
+    expect(vue).toMatch(/v-if="excerptTags\.length > 0"/)
+    expect(vue).not.toMatch(/syncBannerKind|detail-sync-banner|retryExcerptSync/)
+    expect(vue).not.toMatch(/keywords|entities|summary|阅读时长|word count/i)
+  })
+
+  it('页头标题可换行；编辑/删除同尺并排；二级行无打开痕迹', () => {
+    expect(vue).toContain('detail-title-actions')
+    expect(vue).toContain('overflow-wrap: anywhere')
+    expect(vue).toContain('text-box-trim: none')
+    expect(vue).not.toContain('excerptOpenTraceLabel')
+    expect(vue).toContain('createdAtLabels')
+    expect(vue).toContain('AppIcon name="edit_note" size="18px"')
+    expect(vue).toContain('AppIcon name="delete" size="18px"')
+  })
+
+  it('二级行末尾挂条目云同步三态 icon；无浏览器 offline 监听', () => {
+    expect(vue).toContain('MemoryCloudSyncIcon')
+    expect(vue).toContain('excerptCloudSyncState')
+    expect(vue).toContain('useMemoryCloudSyncContext')
+    expect(vue).not.toMatch(/readBrowserOnline|subscribeBrowserOnline|header_offline/)
+  })
+
+  it('书签 ready 块仍自含标题元信息，不受摘录页头改版搬迁', () => {
+    const bookmarkBlock = vue.match(
+      /v-else-if="viewState === 'ready' && bookmark"[\s\S]*?(?=<article v-else-if="viewState === 'ready' && excerpt")/
+    )?.[0]
+    expect(bookmarkBlock).toBeTruthy()
+    expect(bookmarkBlock).toContain('detail-meta-stack')
+    expect(bookmarkBlock).toContain("t('type_label_bookmark')")
+    expect(bookmarkBlock).not.toMatch(/detail-delete|handleDelete/)
+  })
+})

@@ -241,7 +241,7 @@ export function recallMatchToOmniboxSuggest(
   const meta: string[] = [typePrefix]
 
   const savedLabels = formatRecallSavedTime(match.item.createdAt, {
-    justSavedLabel: translate('recall_card_saved_just_now'),
+    t: translate,
     ...(options.locale !== undefined ? { locale: options.locale } : {})
   })
   if (savedLabels) {

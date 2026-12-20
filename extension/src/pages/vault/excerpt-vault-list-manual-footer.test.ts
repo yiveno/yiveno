@@ -21,6 +21,7 @@ function excerptRow(overrides: Partial<ExcerptVaultListRow> = {}): ExcerptVaultL
     href: 'chrome-extension://test/detail.html?id=excerpt-1',
     savedAt: '2026-01-15T10:00:00.000Z',
     savedAtLabel: 'Jan 15',
+    savedAtTitle: 'Jan 15, 2026, 10:00 AM',
     updatedAt: '2026-01-15T10:00:00.000Z',
     ...overrides
   }

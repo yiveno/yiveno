@@ -4,6 +4,7 @@
  */
 
 import { previewExcerptText } from '@/core/excerpt-format/preview-excerpt-text'
+import type { TranslateFn } from '@/core/i18n/translate'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import {
   ECHO_AUTO_COLLAPSE_MS,
@@ -46,15 +47,16 @@ export function truncateCaptureEchoPreview(
  */
 export function buildCaptureEchoPresentation(
   hit: CaptureEchoHit,
-  options?: { nowMs?: number; locale?: string }
+  options: { t: TranslateFn; nowMs?: number; locale?: string }
 ): CaptureEchoPresentation | null {
   const savedAt =
     hit.item.type === 'bookmark'
       ? (hit.item.payload.chromeCreatedAt ?? hit.item.createdAt)
       : hit.item.createdAt
   const labels = formatRecallSavedTime(savedAt, {
-    ...(options?.nowMs !== undefined ? { nowMs: options.nowMs } : {}),
-    ...(options?.locale ? { locale: options.locale } : {})
+    t: options.t,
+    ...(options.nowMs !== undefined ? { nowMs: options.nowMs } : {}),
+    ...(options.locale ? { locale: options.locale } : {})
   })
   if (!labels) {
     return null

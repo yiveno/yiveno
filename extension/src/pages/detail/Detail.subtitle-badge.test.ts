@@ -1,5 +1,5 @@
 /**
- * Detail：副标题按来源分支 + 提炼徽章槽位预留（源码契约）。
+ * Detail：提炼徽章缺项不占位（页头二级信息）；旧副标题定高槽已退役。
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -8,20 +8,17 @@ import { describe, expect, it } from 'vitest'
 
 const source = readFileSync(resolve(import.meta.dirname, 'Detail.vue'), 'utf8')
 
-describe('Detail 副标题 / 徽章槽位契约', () => {
-  it('副标题走 resolveDetailSubtitleKey，定高槽常驻不 v-if 卸载整段', () => {
-    expect(source).toContain('resolveDetailSubtitleKey')
-    expect(source).toContain('detailSubtitleKey')
-    expect(source).toContain('detail-subtitle--slot')
-    // 禁止整段 <p v-if> 卸载；槽内 span v-if 填充允许
-    expect(source).not.toMatch(/<p[^>]*v-if="detailSubtitleKey"/)
-    expect(source).toContain('t(detailSubtitleKey)')
+describe('Detail 页头二级信息 / 徽章契约', () => {
+  it('不再挂固定副标题槽 detail-subtitle--slot / resolveDetailSubtitleKey', () => {
+    expect(source).not.toContain('resolveDetailSubtitleKey')
+    expect(source).not.toContain('detailSubtitleKey')
+    expect(source).not.toContain('detail-subtitle--slot')
   })
 
-  it('提炼徽章包在预留槽 detail-extracted-badge-slot 内', () => {
-    expect(source).toContain('reserveExtractedBadgeSlot')
-    expect(source).toContain('shouldReserveExtractedBadgeSlot')
-    expect(source).toContain('detail-extracted-badge-slot')
-    expect(source).toMatch(/\.detail-extracted-badge-slot\s*\{[^}]*min-width/s)
+  it('提炼徽章仅有数据时出现在二级信息行，不预留空槽', () => {
+    expect(source).toContain('showExtractedBadge')
+    expect(source).toContain('detail-header-meta')
+    expect(source).not.toContain('detail-extracted-badge-slot')
+    expect(source).not.toContain('reserveExtractedBadgeSlot')
   })
 })
