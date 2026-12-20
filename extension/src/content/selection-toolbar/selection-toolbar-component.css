@@ -108,6 +108,16 @@
   cursor: pointer;
 }
 
+/* 纯 icon：固定热区，态切换零位移 */
+.saved-undo-button--icon {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+
 .saved-undo-button:hover:not(:disabled) {
   background: var(--yiveno-primary-alpha-10);
 }
@@ -169,6 +179,16 @@
   color: var(--accent-hover);
   background: transparent;
   cursor: pointer;
+}
+
+.saved-echo-open--icon {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
 }
 
 .saved-echo-open:hover:not(:disabled) {
@@ -242,6 +262,15 @@
     BlinkMacSystemFont,
     'Segoe UI',
     sans-serif;
+}
+
+.note-action-button--icon {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
 }
 
 .note-action-button:hover:not(:disabled) {

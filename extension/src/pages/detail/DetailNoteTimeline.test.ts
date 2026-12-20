@@ -144,8 +144,9 @@ describe('DetailNoteTimeline 行为', () => {
     expect(fold.getAttribute('aria-expanded')).toBe('true')
     expect(fold.getAttribute('aria-label')).toContain('detail_note_fold_collapse')
     expect(fold.classList.contains('detail-note-fold--expanded')).toBe(true)
-    // 展开态换向上 chevron，收起态 more_horiz
-    expect(SOURCE).toContain("expandedList ? 'chevron_up' : 'more_horiz'")
+    // 双态单入口：同一 expand_more + 翻转 class
+    expect(SOURCE).toContain('name="expand_more"')
+    expect(SOURCE).toContain('ui-dual-toggle-chevron--expanded')
 
     fold.click()
     await nextTick()
@@ -352,7 +353,7 @@ describe('DetailNoteTimeline 行为', () => {
   it('折叠入口契约：标题行 / AppIconButton / ≤3 不渲染 / 不进时间轴', () => {
     expect(SOURCE).toContain('detail-note-head-actions')
     expect(SOURCE).toContain('detail-note-fold')
-    expect(SOURCE).toContain("expandedList ? 'chevron_up' : 'more_horiz'")
+    expect(SOURCE).toContain('ui-dual-toggle-chevron--expanded')
     expect(SOURCE).not.toContain('detail-note-expand-list')
     expect(SOURCE).not.toContain('detail-note-fold-hit')
     expect(SOURCE).not.toContain('detail-note-fold-label')
@@ -425,8 +426,8 @@ describe('DetailNoteTimeline 行为', () => {
 
   it('版式与 icon 优先不回归', () => {
     expect(SOURCE).toContain('grid-template-columns: var(--detail-note-time-col)')
-    expect(SOURCE).toContain('name="plus"')
-    expect(SOURCE).toContain("expandedList ? 'chevron_up' : 'more_horiz'")
+    expect(SOURCE).toContain('name="edit_note"')
+    expect(SOURCE).toContain('ui-dual-toggle-chevron--expanded')
     expect(SOURCE).toContain('detail-note-head-actions')
     expect(SOURCE).toMatch(/\.detail-note \{[\s\S]*?padding: var\(--space-md\);/)
     expect(SOURCE).toContain('gap: var(--space-md)')
@@ -478,9 +479,10 @@ describe('DetailNoteTimeline 行为', () => {
   it('正文操作：首行对齐 + 展开全文 icon + 预留操作宽', () => {
     expect(SOURCE).toContain('detail-note-body-clip')
     expect(SOURCE).toContain('detail-note-body-toggle')
-    expect(SOURCE).toContain("expandedBodies.has(entry.id) ? 'chevron_up' : 'more_horiz'")
+    expect(SOURCE).toContain('ui-dual-toggle-chevron--expanded')
     expect(SOURCE).toContain('detail_note_expand_body')
     expect(SOURCE).toContain('detail_note_collapse_body')
+    expect(SOURCE).toContain(':aria-expanded="expandedBodies.has(entry.id)"')
     expect(SOURCE).toContain('--detail-note-action-size')
     expect(SOURCE).toContain('var(--detail-note-action-size) * 2 + var(--space-xs)')
     expect(SOURCE).toContain(

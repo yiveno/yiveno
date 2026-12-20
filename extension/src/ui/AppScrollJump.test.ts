@@ -171,9 +171,25 @@ describe('AppScrollJump.vue', () => {
     expect(root.querySelector('[data-testid="app-scroll-jump"]')).toBeNull()
   })
 
-  it('环 dash：顶 0 / 中 0.5 / 底 1', async () => {
+  it('环 dash：顶 0 无弧 / 中 0.5 / 底 1 满环', async () => {
+    // progress=0：不挂载进度 path（避免 round linecap 端帽圆点）
+    {
+      for (const app of mounts.splice(0)) {
+        app.unmount()
+      }
+      document.body.replaceChildren()
+      const el = makeScrollEl({
+        scrollTop: 0,
+        clientHeight: 200,
+        scrollHeight: 1000
+      })
+      const { root } = mountJump(el)
+      await nextTick()
+      expect(root.querySelector('[data-testid="app-scroll-jump-ring-progress"]')).toBeNull()
+      expect(root.querySelector('[data-testid="app-scroll-jump-ring"]')).toBeTruthy()
+    }
+
     const cases = [
-      { scrollTop: 0, dash: '0 100' },
       { scrollTop: 400, dash: '50 100' },
       { scrollTop: 800, dash: '100 100' }
     ] as const
@@ -190,6 +206,7 @@ describe('AppScrollJump.vue', () => {
       const { root } = mountJump(el)
       await nextTick()
       const progress = root.querySelector('[data-testid="app-scroll-jump-ring-progress"]')
+      expect(progress).toBeTruthy()
       expect(progress?.getAttribute('stroke-dasharray')).toBe(row.dash)
     }
   })

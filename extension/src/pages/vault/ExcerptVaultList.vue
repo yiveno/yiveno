@@ -500,9 +500,11 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
                 <button
                   type="button"
                   class="lib-item-flag lib-item-flag--button"
+                  :title="t('vault_extracted_badge')"
                   :aria-label="t('vault_extracted_badge')"
                   @click="openExtractDetail($event, excerptExtractHref(row)!)"
                 >
+                  <AppIcon name="sparkles" size="14px" />
                   {{ t('vault_extracted_badge') }}
                 </button>
               </template>
@@ -616,6 +618,8 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  /* 内层真滚动：对称 gutter；外层 panel 在 --inner-scroll 时已取消 gutter */
+  scrollbar-gutter: stable both-edges;
 }
 
 /* 悬浮详情可见：其余卡降对比；换卡时父级类保持，不闪 */

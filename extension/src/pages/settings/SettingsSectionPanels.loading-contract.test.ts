@@ -633,8 +633,8 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     await nextTick()
 
     expect(root.textContent).toContain('settings_ai_quota_failed')
-    const retry = Array.from(root.querySelectorAll('button')).find(btn =>
-      (btn.textContent ?? '').includes('action_retry')
+    const retry = Array.from(root.querySelectorAll('button')).find(
+      btn => btn.getAttribute('aria-label') === 'action_retry'
     )
     expect(retry).toBeTruthy()
     expect(root.querySelector('.app-skeleton')).toBeNull()

@@ -5,26 +5,51 @@
   "type": "module",
   "exports": {
     "./css/brand.css": {
+      "style": "./css/brand.css",
       "import": "./css/brand.css",
       "require": "./css/brand.css",
       "default": "./css/brand.css"
     },
     "./css/motion.css": {
+      "style": "./css/motion.css",
       "import": "./css/motion.css",
       "require": "./css/motion.css",
       "default": "./css/motion.css"
     },
+    "./css/scrollbar.css": {
+      "style": "./css/scrollbar.css",
+      "import": "./css/scrollbar.css",
+      "require": "./css/scrollbar.css",
+      "default": "./css/scrollbar.css"
+    },
+    "./css/scroll-jump.css": {
+      "style": "./css/scroll-jump.css",
+      "import": "./css/scroll-jump.css",
+      "require": "./css/scroll-jump.css",
+      "default": "./css/scroll-jump.css"
+    },
+    "./scroll-jump-geometry": {
+      "import": "./js/scroll-jump-geometry.ts",
+      "default": "./js/scroll-jump-geometry.ts"
+    },
+    "./bind-scrolling-scrollbar": {
+      "import": "./js/bind-scrolling-scrollbar.ts",
+      "default": "./js/bind-scrolling-scrollbar.ts"
+    },
     "./css/variables.css": {
+      "style": "./css/variables.css",
       "import": "./css/variables.css",
       "require": "./css/variables.css",
       "default": "./css/variables.css"
     },
     "./css/semantic-colors.css": {
+      "style": "./css/semantic-colors.css",
       "import": "./css/semantic-colors.css",
       "require": "./css/semantic-colors.css",
       "default": "./css/semantic-colors.css"
     },
     "./css/dark.css": {
+      "style": "./css/dark.css",
       "import": "./css/dark.css",
       "require": "./css/dark.css",
       "default": "./css/dark.css"
@@ -38,6 +63,7 @@
   },
   "files": [
     "css",
+    "js",
     "README.md"
   ],
   "keywords": [

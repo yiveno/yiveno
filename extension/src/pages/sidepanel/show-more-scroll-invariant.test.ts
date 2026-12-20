@@ -129,6 +129,16 @@ describe('show-more 增量揭示 · 行为与几何合同', () => {
     expect(conv).toMatch(/\.assistant-turn-candidates\s*\{[\s\S]*?gap:\s*var\(--space-/)
   })
 
+  it('双态单入口：show-more / show-earlier 各一钮 + chevron 翻转；禁并排 AppButtonGroup', () => {
+    const conv = readSrc('sidepanel/components/RecallConversation.vue')
+    expect(conv).toContain('assistant-turn-show-more__toggle')
+    expect(conv).toContain('conversation-show-earlier__toggle')
+    expect(conv).toContain('ui-dual-toggle-chevron--expanded')
+    expect(conv).toContain('aria-expanded')
+    expect(conv).not.toContain('assistant-turn-show-more__actions')
+    expect(conv).not.toMatch(/conversation-show-earlier[\s\S]*?<AppButtonGroup[\s\S]*?showEarlier/)
+  })
+
   it('handleShowMoreMatches 只改 visibleCount，不换 turn.id（容器身份）', () => {
     const cards = readSrc('sidepanel/use-recall-result-cards.ts')
     const fnMatch = cards.match(/function handleShowMoreMatches\([\s\S]*?\n  function /)

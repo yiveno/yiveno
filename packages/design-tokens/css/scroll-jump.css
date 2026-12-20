@@ -1,0 +1,21 @@
+/**
+ * 滚动跳转胶囊竖排几何 token（与 js/scroll-jump-geometry.ts 数值对齐）。
+ * 扩展 / 官网组件 scoped 样式消费这些变量，禁止页面另写 40/81/50.5 魔法数。
+ */
+
+:root {
+  --scroll-jump-seg: 40px;
+  --scroll-jump-divider: 1px;
+  --scroll-jump-capsule-width: var(--scroll-jump-seg);
+  --scroll-jump-capsule-height: calc(2 * var(--scroll-jump-seg) + var(--scroll-jump-divider));
+  --scroll-jump-ring-half-stroke: 1.25px;
+  --scroll-jump-ring-gap: var(--space-2xs);
+  --scroll-jump-shell-pad: calc(var(--scroll-jump-ring-gap) + var(--scroll-jump-ring-half-stroke));
+  --scroll-jump-shell-width: calc(
+    var(--scroll-jump-capsule-width) + 2 * var(--scroll-jump-shell-pad)
+  );
+  --scroll-jump-shell-height: calc(
+    var(--scroll-jump-capsule-height) + 2 * var(--scroll-jump-shell-pad)
+  );
+  --scroll-jump-ring-stroke: 2.5px;
+}

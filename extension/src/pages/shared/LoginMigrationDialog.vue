@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 
 import AppButton from '@/ui/AppButton.vue'
 import AppConfirmModal from '@/ui/AppConfirmModal.vue'
+import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppModal from '@/ui/AppModal.vue'
 import { t } from '@/infrastructure/i18n/t'
 import type { LoginMigrationRecommendedAction } from '@/application/identity/login-migration'
@@ -115,8 +116,11 @@ function variantFor(action: LoginMigrationRecommendedAction | 'delete'): 'filled
         :busy-label="t('settings_privacy_working')"
         :disabled="loading"
         :variant="variantFor('export')"
+        :title="t('settings_login_migration_export')"
+        :aria-label="t('settings_login_migration_export')"
         @click="emit('export')"
       >
+        <AppIcon name="download" size="18px" />
         {{ actionLabel('export', 'settings_login_migration_export') }}
       </AppButton>
       <p class="settings-sign-out-option-hint">{{ t('settings_login_migration_export_hint') }}</p>

@@ -8,6 +8,7 @@ import {
   readAppScrollJumpGeometry,
   resolveAppScrollJumpMetrics,
   resolveScrollProgress,
+  resolveScrollProgressDashLength,
   scrollAppJumpTargetToBottom,
   scrollAppJumpTargetToTop
 } from '@/ui/app-scroll-jump'
@@ -161,6 +162,16 @@ describe('app-scroll-jump', () => {
     expect(scrollTo).toHaveBeenCalledWith(
       expect.objectContaining({ behavior: 'smooth', top: expect.any(Number) })
     )
+  })
+
+  describe('resolveScrollProgressDashLength', () => {
+    it('progress=0 → dash 0；>0 有弧长；1 → 满环', () => {
+      expect(resolveScrollProgressDashLength(0)).toBe(0)
+      expect(resolveScrollProgressDashLength(-0.1)).toBe(0)
+      expect(resolveScrollProgressDashLength(0.5)).toBe(50)
+      expect(resolveScrollProgressDashLength(1)).toBe(100)
+      expect(resolveScrollProgressDashLength(1.2)).toBe(100)
+    })
   })
 
   describe('resolveScrollProgress', () => {

@@ -81,6 +81,8 @@ alwaysApply: true
 | 5 | **共享组件复用** | 可复用表面挂共享实现；**删**各页冗余 CSS / 复制几何；新表面先复用再特化 |
 | 6 | **身份胶囊 Pro 炫彩材质** | confirmed Pro：`--pro-gradient` 炫彩底 + 白字大写 PRO + 白半透明头像环；禁云/星/皇冠功能装饰；详 §6.2.12 |
 | 7 | **只编码不回归（UI 批默认）** | Cursor **默认不**新建 fixture、**不**量测截图、**不**自行扩大 MCP 产品回归；产品 UI 回归 / 真机观感归**用户或阿黄**。门禁冒烟（typecheck / 本批定向测 / 提示词写明的 MCP）仍按「检验检查点模式」与「测试分工」执行——**冒烟 ≠ 产品回归验收** |
+| 8 | **删除/清除：颜色表风险，icon 表语义** | 删资产 → `delete`(trash)+`tone="danger"`；抹记录 → `eraser`+`tone="danger"`；可重建缓存 → `broom`+中性。danger 走 `--danger` token（深色同构，禁写死色）；disabled 走 `--disabled-filter`，不得红得像可点。详设计标准 §6.2.15 |
+| 9 | **双态切换单入口** | 互斥双态（展开/收起、显示/隐藏等）→ **一个入口**；icon 随态旋转/形变（`ui-dual-toggle-chevron`）；`aria-expanded`/`aria-label` 随态；`prefers-reduced-motion` 直接切。**禁止**并排两钮。滚动置顶/置底 = **双目的地**，保留 `AppScrollJump` 双段胶囊。详设计标准 §6.2.16 |
 
 ## UI 流水线（改 UI 的批次）
 

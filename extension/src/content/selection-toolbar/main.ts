@@ -570,18 +570,16 @@ function preserveSelectionOnMouseDown(event: MouseEvent): void {
   event.stopPropagation()
 }
 
-/** 划词浮层图标按钮：可见图标 + title/aria-label 完整文案；aria 随动作 id 不变。 */
-function createIconActionButton(
+/** 纯 icon 钮：可见 SVG + title/aria-label；几何靠 class，禁写可见文案。 */
+function createToolbarIconButton(
   icon: AppIconName,
   label: string,
-  actionId: 'save' | 'note' | 'find'
+  className: string
 ): HTMLButtonElement {
   const button = document.createElement('button')
   button.type = 'button'
-  button.className = 'action-button action-button--icon'
-  button.dataset.action = actionId
-  button.title = label
-  button.setAttribute('aria-label', label)
+  button.className = className
+  setToolbarIconButtonLabel(button, label)
 
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   svg.setAttribute('viewBox', getAppIconViewBox(icon))
@@ -603,6 +601,23 @@ function createIconActionButton(
     svg.appendChild(el)
   }
   button.appendChild(svg)
+  return button
+}
+
+/** 更新纯 icon 钮无障碍名；禁止 textContent 冲掉 SVG。 */
+function setToolbarIconButtonLabel(button: HTMLButtonElement, label: string): void {
+  button.title = label
+  button.setAttribute('aria-label', label)
+}
+
+/** 划词主条动作：可见图标 + title/aria-label；aria 随动作 id 不变。 */
+function createIconActionButton(
+  icon: AppIconName,
+  label: string,
+  actionId: 'save' | 'note' | 'find'
+): HTMLButtonElement {
+  const button = createToolbarIconButton(icon, label, 'action-button action-button--icon')
+  button.dataset.action = actionId
   return button
 }
 
@@ -725,10 +740,12 @@ function ensureToolbarHost(): void {
   const noteActions = document.createElement('div')
   noteActions.className = 'note-actions'
 
-  noteSaveButton = document.createElement('button')
-  noteSaveButton.type = 'button'
-  noteSaveButton.className = 'note-action-button note-action-button--primary'
-  noteSaveButton.textContent = safeT('selection_toolbar_note_save') ?? 'Save'
+  const noteSaveLabel = safeT('selection_toolbar_note_save') ?? 'Save'
+  noteSaveButton = createToolbarIconButton(
+    'check',
+    noteSaveLabel,
+    'note-action-button note-action-button--primary note-action-button--icon'
+  )
   noteSaveButton.addEventListener('mousedown', preserveSelectionOnMouseDown)
   noteSaveButton.addEventListener('click', event => {
     event.preventDefault()
@@ -736,10 +753,12 @@ function ensureToolbarHost(): void {
     void handleSaveClick({ withNote: true })
   })
 
-  noteCancelButton = document.createElement('button')
-  noteCancelButton.type = 'button'
-  noteCancelButton.className = 'note-action-button'
-  noteCancelButton.textContent = safeT('common_cancel') ?? 'Cancel'
+  const noteCancelLabel = safeT('common_cancel') ?? 'Cancel'
+  noteCancelButton = createToolbarIconButton(
+    'close',
+    noteCancelLabel,
+    'note-action-button note-action-button--icon'
+  )
   noteCancelButton.addEventListener('mousedown', preserveSelectionOnMouseDown)
   noteCancelButton.addEventListener('click', event => {
     event.preventDefault()
@@ -770,10 +789,12 @@ function ensureToolbarHost(): void {
   savedRegionThumbEl.className = 'saved-region-thumb is-hidden'
   savedRegionThumbEl.alt = ''
   savedRegionThumbSlot.append(savedRegionThumbEl)
-  savedUndoButton = document.createElement('button')
-  savedUndoButton.type = 'button'
-  savedUndoButton.className = 'saved-undo-button is-hidden'
-  savedUndoButton.textContent = safeT('region_capture_undo') ?? 'Undo'
+  const undoLabelInit = safeT('region_capture_undo') ?? 'Undo'
+  savedUndoButton = createToolbarIconButton(
+    'undo',
+    undoLabelInit,
+    'saved-undo-button saved-undo-button--icon is-hidden'
+  )
   savedUndoButton.addEventListener('mousedown', preserveSelectionOnMouseDown)
   savedUndoButton.addEventListener('click', event => {
     event.preventDefault()
@@ -785,13 +806,12 @@ function ensureToolbarHost(): void {
   savedEchoEl.className = 'saved-echo is-slot-empty'
   savedEchoTextEl = document.createElement('p')
   savedEchoTextEl.className = 'saved-echo-text'
-  savedEchoOpenButton = document.createElement('button')
-  savedEchoOpenButton.type = 'button'
-  savedEchoOpenButton.className = 'saved-echo-open'
-  savedEchoOpenButton.textContent = safeT('selection_toolbar_capture_echo_open') ?? 'Open reference'
-  savedEchoOpenButton.setAttribute(
-    'aria-label',
+  const echoOpenAria =
     safeT('selection_toolbar_capture_echo_open_aria') ?? 'Open the related saved item'
+  savedEchoOpenButton = createToolbarIconButton(
+    'open_in_new',
+    echoOpenAria,
+    'saved-echo-open saved-echo-open--icon'
   )
   savedEchoOpenButton.addEventListener('mousedown', preserveSelectionOnMouseDown)
   savedEchoOpenButton.addEventListener('click', event => {
@@ -857,10 +877,11 @@ function ensureToolbarHost(): void {
   regionConfirmEmptyEl.textContent = safeT('region_capture_confirm_empty') ?? 'No text to save'
   const regionConfirmActions = document.createElement('div')
   regionConfirmActions.className = 'region-confirm-actions'
-  regionConfirmCancelButton = document.createElement('button')
-  regionConfirmCancelButton.type = 'button'
-  regionConfirmCancelButton.className = 'note-action-button'
-  regionConfirmCancelButton.textContent = safeT('common_cancel') ?? 'Cancel'
+  regionConfirmCancelButton = createToolbarIconButton(
+    'close',
+    safeT('common_cancel') ?? 'Cancel',
+    'note-action-button note-action-button--icon'
+  )
   regionConfirmCancelButton.addEventListener('mousedown', preserveSelectionOnMouseDown)
   regionConfirmCancelButton.addEventListener('click', event => {
     event.preventDefault()
@@ -1023,7 +1044,7 @@ function openSavedCardPanel(input: {
     if (input.undoItemId) {
       savedUndoButton.classList.remove('is-hidden')
       savedUndoButton.disabled = false
-      savedUndoButton.textContent = safeT('region_capture_undo') ?? 'Undo'
+      setToolbarIconButtonLabel(savedUndoButton, safeT('region_capture_undo') ?? 'Undo')
     } else {
       savedUndoButton.classList.add('is-hidden')
     }
@@ -1144,9 +1165,8 @@ function showCaptureEcho(presentation: CaptureEchoUiPresentation): void {
   }
   savedEchoTextEl.textContent = line
   savedEchoTextEl.title = line
-  savedEchoOpenButton.textContent = safeT('selection_toolbar_capture_echo_open') ?? 'Open reference'
-  savedEchoOpenButton.setAttribute(
-    'aria-label',
+  setToolbarIconButtonLabel(
+    savedEchoOpenButton,
     safeT('selection_toolbar_capture_echo_open_aria') ?? 'Open the related saved item'
   )
   savedEchoOpenButton.disabled = false
@@ -1982,7 +2002,7 @@ async function handleRegionCaptureUndo(): Promise<void> {
   const undoingLabel = safeT('region_capture_undoing') ?? 'Undoing…'
   if (savedUndoButton) {
     savedUndoButton.disabled = true
-    savedUndoButton.textContent = undoingLabel
+    setToolbarIconButtonLabel(savedUndoButton, undoingLabel)
   }
   try {
     const response = await deleteMemoryItem({ id: itemId })
@@ -1992,7 +2012,7 @@ async function handleRegionCaptureUndo(): Promise<void> {
     if (!response?.ok) {
       if (savedUndoButton) {
         savedUndoButton.disabled = false
-        savedUndoButton.textContent = undoLabel
+        setToolbarIconButtonLabel(savedUndoButton, undoLabel)
       }
       let message = safeT('selection_toolbar_failed') ?? 'Failed'
       if (
@@ -2021,7 +2041,7 @@ async function handleRegionCaptureUndo(): Promise<void> {
     }
     if (savedUndoButton) {
       savedUndoButton.disabled = false
-      savedUndoButton.textContent = undoLabel
+      setToolbarIconButtonLabel(savedUndoButton, undoLabel)
     }
     showStatus('error', safeT('selection_toolbar_failed') ?? 'Failed')
     scheduleHideToolbar(1800)

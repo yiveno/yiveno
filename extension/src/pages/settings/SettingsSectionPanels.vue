@@ -571,9 +571,14 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           <p class="settings-error" role="alert">
             {{ settingsError }}
           </p>
-          <AppButton type="button" variant="outlined" @click="loadUserSettings">
-            {{ t('action_retry') }}
-          </AppButton>
+          <AppIconButton
+            type="button"
+            :title="t('action_retry')"
+            :aria-label="t('action_retry')"
+            @click="loadUserSettings"
+          >
+            <AppIcon name="refresh" size="18px" />
+          </AppIconButton>
         </div>
       </div>
 
@@ -679,9 +684,14 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           <p class="settings-error" role="alert">
             {{ commandsError }}
           </p>
-          <AppButton type="button" variant="outlined" @click="loadCommands">
-            {{ t('action_retry') }}
-          </AppButton>
+          <AppIconButton
+            type="button"
+            :title="t('action_retry')"
+            :aria-label="t('action_retry')"
+            @click="loadCommands"
+          >
+            <AppIcon name="refresh" size="18px" />
+          </AppIconButton>
         </div>
       </template>
 
@@ -721,16 +731,24 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
 
             <!-- 无左栏 label：与按钮文案重复；右对齐外跳钮，不留空槽 -->
             <div class="settings-shortcuts-open-row">
-              <AppButton
+              <AppIconButton
                 type="button"
-                :busy="openingShortcuts"
-                :busy-label="t('settings_opening_shortcuts')"
-                variant="outlined"
+                :disabled="openingShortcuts"
+                :aria-busy="openingShortcuts ? 'true' : undefined"
+                :title="
+                  openingShortcuts
+                    ? t('settings_opening_shortcuts')
+                    : t('settings_open_shortcuts_action')
+                "
+                :aria-label="
+                  openingShortcuts
+                    ? t('settings_opening_shortcuts')
+                    : t('settings_open_shortcuts_action')
+                "
                 @click="handleOpenShortcutsPage"
               >
-                {{ t('settings_open_shortcuts_action') }}
-                <AppIcon name="open_in_new" size="14px" aria-hidden="true" />
-              </AppButton>
+                <AppIcon name="open_in_new" size="18px" />
+              </AppIconButton>
             </div>
           </div>
         </section>
@@ -773,9 +791,14 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
       <template v-if="accountSectionState === 'error'">
         <div class="settings-card-stack">
           <p class="settings-error" role="alert">{{ t('settings_error_auth_state') }}</p>
-          <AppButton type="button" variant="outlined" @click="loadSyncContext">
-            {{ t('action_retry') }}
-          </AppButton>
+          <AppIconButton
+            type="button"
+            :title="t('action_retry')"
+            :aria-label="t('action_retry')"
+            @click="loadSyncContext"
+          >
+            <AppIcon name="refresh" size="18px" />
+          </AppIconButton>
         </div>
       </template>
 
@@ -799,7 +822,8 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
             :busy-label="t('settings_account_signing_in')"
             @click="handleSignIn"
           >
-            {{ t('nav_sign_in') }}
+            <AppIcon name="account_circle" size="18px" />
+            <span>{{ t('nav_sign_in') }}</span>
           </AppButton>
         </div>
 
@@ -935,9 +959,14 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   <p class="settings-error">
                     {{ accountDevicesError || t('settings_account_devices_load_failed') }}
                   </p>
-                  <AppButton type="button" variant="outlined" @click="loadAccountDevices">
-                    {{ t('action_retry') }}
-                  </AppButton>
+                  <AppIconButton
+                    type="button"
+                    :title="t('action_retry')"
+                    :aria-label="t('action_retry')"
+                    @click="loadAccountDevices"
+                  >
+                    <AppIcon name="refresh" size="18px" />
+                  </AppIconButton>
                 </div>
               </template>
               <template v-else-if="accountDevicesState === 'loading'">
@@ -993,23 +1022,25 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                       justify="end"
                       :wrap="false"
                     >
-                      <AppButton
+                      <AppIconButton
                         type="button"
-                        variant="filled"
-                        :busy="accountDevicesBusyId === device.deviceId"
-                        :busy-label="t('settings_account_devices_rename_save')"
+                        :disabled="accountDevicesBusyId === device.deviceId"
+                        :aria-busy="accountDevicesBusyId === device.deviceId ? 'true' : undefined"
+                        :title="t('settings_account_devices_rename_save')"
+                        :aria-label="t('settings_account_devices_rename_save')"
                         @click="saveRenameAccountDevice"
                       >
-                        {{ t('settings_account_devices_rename_save') }}
-                      </AppButton>
-                      <AppButton
+                        <AppIcon name="check" size="18px" />
+                      </AppIconButton>
+                      <AppIconButton
                         type="button"
-                        variant="text"
                         :disabled="accountDevicesBusyId === device.deviceId"
+                        :title="t('settings_account_devices_rename_cancel')"
+                        :aria-label="t('settings_account_devices_rename_cancel')"
                         @click="cancelRenameAccountDevice"
                       >
-                        {{ t('settings_account_devices_rename_cancel') }}
-                      </AppButton>
+                        <AppIcon name="close" size="18px" />
+                      </AppIconButton>
                     </AppButtonGroup>
                   </template>
                   <template v-else>
@@ -1099,9 +1130,14 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
       <template v-if="accountSectionState === 'error'">
         <div class="settings-card-stack">
           <p class="settings-error" role="alert">{{ t('settings_error_auth_state') }}</p>
-          <AppButton type="button" variant="outlined" @click="loadSyncContext">
-            {{ t('action_retry') }}
-          </AppButton>
+          <AppIconButton
+            type="button"
+            :title="t('action_retry')"
+            :aria-label="t('action_retry')"
+            @click="loadSyncContext"
+          >
+            <AppIcon name="refresh" size="18px" />
+          </AppIconButton>
         </div>
       </template>
 
@@ -1202,15 +1238,21 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :title="t('nav_sign_in')"
                   @click="handleSignIn"
                 >
-                  {{ t('nav_sign_in') }}
+                  <AppIcon name="account_circle" size="18px" />
+                  <span>{{ t('nav_sign_in') }}</span>
                 </AppButton>
               </div>
             </div>
             <div v-if="managePlanError" class="settings-field-retry" role="alert">
               <p class="settings-error">{{ managePlanError }}</p>
-              <AppButton type="button" variant="outlined" @click="openManagePlanPortal">
-                {{ t('action_retry') }}
-              </AppButton>
+              <AppIconButton
+                type="button"
+                :title="t('action_retry')"
+                :aria-label="t('action_retry')"
+                @click="openManagePlanPortal"
+              >
+                <AppIcon name="refresh" size="18px" />
+              </AppIconButton>
             </div>
           </div>
         </section>
@@ -1371,9 +1413,14 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
 
             <div v-if="hostedQuotaError" class="settings-field-retry" role="alert">
               <p class="settings-error">{{ hostedQuotaError }}</p>
-              <AppButton type="button" variant="outlined" @click="loadHostedQuota">
-                {{ t('action_retry') }}
-              </AppButton>
+              <AppIconButton
+                type="button"
+                :title="t('action_retry')"
+                :aria-label="t('action_retry')"
+                @click="loadHostedQuota"
+              >
+                <AppIcon name="refresh" size="18px" />
+              </AppIconButton>
             </div>
           </div>
         </section>
@@ -1450,9 +1497,10 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
               role="alert"
             >
               <p class="settings-error">{{ vaultInventoryError || syncStatusError }}</p>
-              <AppButton
+              <AppIconButton
                 type="button"
-                variant="outlined"
+                :title="t('action_retry')"
+                :aria-label="t('action_retry')"
                 @click="
                   () => {
                     if (vaultInventoryError) void loadVaultInventoryCounts()
@@ -1460,8 +1508,8 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   }
                 "
               >
-                {{ t('action_retry') }}
-              </AppButton>
+                <AppIcon name="refresh" size="18px" />
+              </AppIconButton>
             </div>
           </div>
         </section>
@@ -1480,9 +1528,14 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
       <template v-if="accountSectionState === 'error'">
         <div class="settings-card-stack">
           <p class="settings-error" role="alert">{{ t('settings_error_auth_state') }}</p>
-          <AppButton type="button" variant="outlined" @click="loadSyncContext">
-            {{ t('action_retry') }}
-          </AppButton>
+          <AppIconButton
+            type="button"
+            :title="t('action_retry')"
+            :aria-label="t('action_retry')"
+            @click="loadSyncContext"
+          >
+            <AppIcon name="refresh" size="18px" />
+          </AppIconButton>
         </div>
       </template>
 
@@ -1584,9 +1637,14 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           <p class="settings-error" role="alert">
             {{ settingsError }}
           </p>
-          <AppButton type="button" variant="outlined" @click="loadUserSettings">
-            {{ t('action_retry') }}
-          </AppButton>
+          <AppIconButton
+            type="button"
+            :title="t('action_retry')"
+            :aria-label="t('action_retry')"
+            @click="loadUserSettings"
+          >
+            <AppIcon name="refresh" size="18px" />
+          </AppIconButton>
         </div>
       </div>
       <div class="settings-card-stack">
@@ -1655,18 +1713,12 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 <span class="settings-details__summary-label">
                   {{ t('settings_ai_details_summary') }}
                 </span>
-                <span class="settings-details__chevrons" aria-hidden="true">
-                  <AppIcon
-                    class="settings-details__chevron settings-details__chevron--down"
-                    name="expand_more"
-                    size="18px"
-                  />
-                  <AppIcon
-                    class="settings-details__chevron settings-details__chevron--up"
-                    name="chevron_up"
-                    size="18px"
-                  />
-                </span>
+                <AppIcon
+                  class="settings-details__chevron ui-dual-toggle-chevron"
+                  name="expand_more"
+                  size="18px"
+                  aria-hidden="true"
+                />
               </summary>
               <p class="settings-details__lead">{{ t('settings_ai_model_note') }}</p>
               <ul class="settings-details__list">
@@ -1723,9 +1775,14 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           <p class="settings-error" role="alert">
             {{ settingsError }}
           </p>
-          <AppButton type="button" variant="outlined" @click="loadUserSettings">
-            {{ t('action_retry') }}
-          </AppButton>
+          <AppIconButton
+            type="button"
+            :title="t('action_retry')"
+            :aria-label="t('action_retry')"
+            @click="loadUserSettings"
+          >
+            <AppIcon name="refresh" size="18px" />
+          </AppIconButton>
         </div>
       </div>
       <div class="settings-card-stack">
@@ -1811,18 +1868,12 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   <span class="settings-details__summary-label">
                     {{ t('settings_dual_thread_learning_heading') }}
                   </span>
-                  <span class="settings-details__chevrons" aria-hidden="true">
-                    <AppIcon
-                      class="settings-details__chevron settings-details__chevron--down"
-                      name="expand_more"
-                      size="18px"
-                    />
-                    <AppIcon
-                      class="settings-details__chevron settings-details__chevron--up"
-                      name="chevron_up"
-                      size="18px"
-                    />
-                  </span>
+                  <AppIcon
+                    class="settings-details__chevron ui-dual-toggle-chevron"
+                    name="expand_more"
+                    size="18px"
+                    aria-hidden="true"
+                  />
                 </summary>
                 <div class="settings-dual-thread-learning" aria-live="polite">
                   <template v-if="dualThreadLearningLoading">
@@ -1839,13 +1890,14 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                     role="alert"
                   >
                     <p class="settings-error">{{ dualThreadLearningError }}</p>
-                    <AppButton
+                    <AppIconButton
                       type="button"
-                      variant="outlined"
+                      :title="t('action_retry')"
+                      :aria-label="t('action_retry')"
                       @click="loadDualThreadLearningStatus"
                     >
-                      {{ t('action_retry') }}
-                    </AppButton>
+                      <AppIcon name="refresh" size="18px" />
+                    </AppIconButton>
                   </div>
                   <template v-else-if="dualThreadLearningSketch">
                     <p class="settings-field-row__hint">
@@ -1966,17 +2018,27 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   </p>
                 </div>
                 <div class="settings-field-row__value">
-                  <AppButton
+                  <AppIconButton
                     type="button"
-                    :busy="dualThreadDeleteWorking"
-                    :busy-label="t('settings_privacy_working')"
-                    :disabled="!signedIn || dataWorking || signingOut || settingsState !== 'ready'"
-                    :title="t('settings_dual_thread_delete_contributed')"
-                    variant="outlined"
+                    tone="danger"
+                    :disabled="
+                      !signedIn ||
+                      dataWorking ||
+                      signingOut ||
+                      settingsState !== 'ready' ||
+                      dualThreadDeleteWorking
+                    "
+                    :aria-busy="dualThreadDeleteWorking ? 'true' : undefined"
+                    :title="
+                      dualThreadDeleteWorking
+                        ? t('settings_privacy_working')
+                        : t('settings_dual_thread_delete_contributed')
+                    "
+                    :aria-label="t('settings_dual_thread_delete_contributed')"
                     @click="handleDeleteDualThreadContributedSketches"
                   >
-                    {{ t('settings_dual_thread_delete_contributed_action') }}
-                  </AppButton>
+                    <AppIcon name="delete" size="18px" />
+                  </AppIconButton>
                 </div>
               </div>
               <p v-if="dualThreadDeleteError" class="settings-error" role="alert">
@@ -1995,11 +2057,10 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 </p>
               </div>
               <div class="settings-field-row__value">
-                <AppButton
+                <AppIconButton
                   type="button"
+                  tone="danger"
                   data-testid="settings-clear-recall-adaptation"
-                  :busy="dataWorking"
-                  :busy-label="t('settings_privacy_working')"
                   :disabled="
                     !syncStatusKnown ||
                     syncLocalCount === 0 ||
@@ -2008,16 +2069,19 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                     restoreWorking ||
                     signingOut
                   "
+                  :aria-busy="dataWorking ? 'true' : undefined"
                   :title="
-                    syncStatusKnown && syncLocalCount === 0
-                      ? t('settings_data_clear_disabled_vault_empty')
-                      : t('settings_data_clear_recall_adaptation')
+                    dataWorking
+                      ? t('settings_privacy_working')
+                      : syncStatusKnown && syncLocalCount === 0
+                        ? t('settings_data_clear_disabled_vault_empty')
+                        : t('settings_data_clear_recall_adaptation')
                   "
-                  variant="outlined"
+                  :aria-label="t('settings_data_clear_recall_adaptation')"
                   @click="handleClearLocalRecallAdaptation"
                 >
-                  {{ t('settings_data_clear_recall_adaptation_action') }}
-                </AppButton>
+                  <AppIcon name="eraser" size="18px" />
+                </AppIconButton>
               </div>
             </div>
           </div>
@@ -2069,15 +2133,21 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 </p>
               </template>
               <template #value>
-                <AppButton
+                <AppIconButton
                   type="button"
-                  variant="tonal"
-                  :busy="behaviorClearBusy"
-                  :busy-label="t('settings_privacy_working')"
+                  tone="danger"
+                  :disabled="behaviorClearBusy"
+                  :aria-busy="behaviorClearBusy ? 'true' : undefined"
+                  :title="
+                    behaviorClearBusy
+                      ? t('settings_privacy_working')
+                      : t('settings_behavior_clear_title')
+                  "
+                  :aria-label="t('settings_behavior_clear_title')"
                   @click="handleClearBehaviorHistory"
                 >
-                  {{ t('settings_behavior_clear_action') }}
-                </AppButton>
+                  <AppIcon name="eraser" size="18px" />
+                </AppIconButton>
               </template>
             </AppFieldRow>
           </div>
@@ -2106,9 +2176,14 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           <p class="settings-error" role="alert">
             {{ settingsError }}
           </p>
-          <AppButton type="button" variant="outlined" @click="loadUserSettings">
-            {{ t('action_retry') }}
-          </AppButton>
+          <AppIconButton
+            type="button"
+            :title="t('action_retry')"
+            :aria-label="t('action_retry')"
+            @click="loadUserSettings"
+          >
+            <AppIcon name="refresh" size="18px" />
+          </AppIconButton>
         </div>
       </div>
       <div class="settings-card-stack">
@@ -2172,20 +2247,23 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
               :hint="t('settings_media_clear_previews_hint')"
             >
               <template #value>
-                <AppButton
+                <AppIconButton
                   type="button"
                   data-testid="settings-clear-page-previews"
-                  :busy="mediaUsageClearWorking"
-                  :busy-label="t('settings_privacy_working')"
                   :disabled="
                     mediaUsageClearWorking || dataWorking || exportWorking || restoreWorking
                   "
-                  :title="t('settings_media_clear_previews')"
-                  variant="outlined"
+                  :aria-busy="mediaUsageClearWorking ? 'true' : undefined"
+                  :title="
+                    mediaUsageClearWorking
+                      ? t('settings_privacy_working')
+                      : t('settings_media_clear_previews')
+                  "
+                  :aria-label="t('settings_media_clear_previews')"
                   @click="handleClearPagePreviewCache"
                 >
-                  {{ t('settings_media_clear_previews_action') }}
-                </AppButton>
+                  <AppIcon name="broom" size="18px" />
+                </AppIconButton>
               </template>
             </AppFieldRow>
           </div>
@@ -2202,17 +2280,18 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
               :hint="t('settings_privacy_export_media_note')"
             >
               <template #value>
-                <AppButton
+                <AppIconButton
                   type="button"
-                  :busy="exportWorking"
-                  :busy-label="t('settings_privacy_working')"
-                  :disabled="restoreWorking || dataWorking || signingOut"
-                  :title="t('settings_privacy_export')"
-                  variant="outlined"
+                  :disabled="exportWorking || restoreWorking || dataWorking || signingOut"
+                  :aria-busy="exportWorking ? 'true' : undefined"
+                  :title="
+                    exportWorking ? t('settings_privacy_working') : t('settings_privacy_export')
+                  "
+                  :aria-label="t('settings_privacy_export')"
                   @click="handleExportLocalMemory"
                 >
-                  {{ t('settings_privacy_export_action') }}
-                </AppButton>
+                  <AppIcon name="download" size="18px" />
+                </AppIconButton>
               </template>
             </AppFieldRow>
             <div class="settings-field-row">
@@ -2230,17 +2309,18 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :aria-label="t('settings_privacy_restore')"
                   @change="handleRestoreBackupFileSelected"
                 />
-                <AppButton
+                <AppIconButton
                   type="button"
-                  :busy="restoreWorking"
-                  :busy-label="t('settings_privacy_working')"
-                  :disabled="exportWorking || dataWorking || signingOut"
-                  :title="t('settings_privacy_restore')"
-                  variant="outlined"
+                  :disabled="restoreWorking || exportWorking || dataWorking || signingOut"
+                  :aria-busy="restoreWorking ? 'true' : undefined"
+                  :title="
+                    restoreWorking ? t('settings_privacy_working') : t('settings_privacy_restore')
+                  "
+                  :aria-label="t('settings_privacy_restore')"
                   @click="handlePickRestoreBackupFile"
                 >
-                  {{ t('settings_privacy_restore_action') }}
-                </AppButton>
+                  <AppIcon name="upload" size="18px" />
+                </AppIconButton>
               </div>
             </div>
           </div>
@@ -2264,11 +2344,10 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 </p>
               </div>
               <div class="settings-field-row__value">
-                <AppButton
+                <AppIconButton
                   type="button"
                   data-testid="settings-clear-local-memory"
-                  :busy="dataWorking || signingOut"
-                  :busy-label="t('settings_privacy_working')"
+                  tone="danger"
                   :disabled="
                     !syncStatusKnown ||
                     (syncLocalCount === 0 && !hasClearableLocalResidue) ||
@@ -2277,17 +2356,19 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                     restoreWorking ||
                     signingOut
                   "
+                  :aria-busy="dataWorking || signingOut ? 'true' : undefined"
                   :title="
-                    syncStatusKnown && syncLocalCount === 0 && !hasClearableLocalResidue
-                      ? t('settings_data_clear_disabled_vault_empty')
-                      : t('settings_data_clear_device')
+                    dataWorking || signingOut
+                      ? t('settings_privacy_working')
+                      : syncStatusKnown && syncLocalCount === 0 && !hasClearableLocalResidue
+                        ? t('settings_data_clear_disabled_vault_empty')
+                        : t('settings_data_clear_device')
                   "
-                  variant="outlined"
-                  tone="danger"
+                  :aria-label="t('settings_data_clear_device')"
                   @click="handleClearLocalMemory"
                 >
-                  {{ t('settings_data_clear_device_action') }}
-                </AppButton>
+                  <AppIcon name="delete" size="18px" />
+                </AppIconButton>
               </div>
             </div>
             <div v-if="signedIn" class="settings-field-row settings-field-row--danger">
@@ -2297,18 +2378,19 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 </p>
               </div>
               <div class="settings-field-row__value">
-                <AppButton
+                <AppIconButton
                   type="button"
-                  :busy="dataWorking"
-                  :busy-label="t('settings_privacy_working')"
-                  :disabled="dataWorking || signingOut || savingSync"
-                  :title="t('settings_privacy_delete_cloud')"
-                  variant="outlined"
                   tone="danger"
+                  :disabled="dataWorking || signingOut || savingSync"
+                  :aria-busy="dataWorking ? 'true' : undefined"
+                  :title="
+                    dataWorking ? t('settings_privacy_working') : t('settings_privacy_delete_cloud')
+                  "
+                  :aria-label="t('settings_privacy_delete_cloud')"
                   @click="handleDeleteCloudMemory"
                 >
-                  {{ t('settings_privacy_delete_cloud_action') }}
-                </AppButton>
+                  <AppIcon name="delete" size="18px" />
+                </AppIconButton>
               </div>
             </div>
           </div>
@@ -2427,9 +2509,14 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           <p class="settings-error" role="alert">
             {{ settingsError }}
           </p>
-          <AppButton type="button" variant="outlined" @click="loadUserSettings">
-            {{ t('action_retry') }}
-          </AppButton>
+          <AppIconButton
+            type="button"
+            :title="t('action_retry')"
+            :aria-label="t('action_retry')"
+            @click="loadUserSettings"
+          >
+            <AppIcon name="refresh" size="18px" />
+          </AppIconButton>
         </div>
       </div>
       <div class="settings-card-stack">
@@ -2507,9 +2594,14 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           <p class="settings-error" role="alert">
             {{ settingsError }}
           </p>
-          <AppButton type="button" variant="outlined" @click="loadUserSettings">
-            {{ t('action_retry') }}
-          </AppButton>
+          <AppIconButton
+            type="button"
+            :title="t('action_retry')"
+            :aria-label="t('action_retry')"
+            @click="loadUserSettings"
+          >
+            <AppIcon name="refresh" size="18px" />
+          </AppIconButton>
         </div>
       </div>
       <div class="settings-card-stack">
@@ -2559,10 +2651,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   {{ t('settings_toggle_voice_result_notification_disabled_reason') }}
                   <button
                     type="button"
-                    class="settings-privacy-banner__link"
+                    class="settings-privacy-banner__link settings-goto-shortcuts-link"
                     @click="openSettingsSection('shortcuts')"
                   >
-                    {{ t('settings_toggle_voice_result_notification_goto_shortcuts') }}
+                    <AppIcon name="keyboard" size="14px" aria-hidden="true" />
+                    <span>{{ t('settings_toggle_voice_result_notification_goto_shortcuts') }}</span>
                   </button>
                 </p>
               </template>
@@ -2604,9 +2697,14 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           <p class="settings-error" role="alert">
             {{ settingsError }}
           </p>
-          <AppButton type="button" variant="outlined" @click="loadUserSettings">
-            {{ t('action_retry') }}
-          </AppButton>
+          <AppIconButton
+            type="button"
+            :title="t('action_retry')"
+            :aria-label="t('action_retry')"
+            @click="loadUserSettings"
+          >
+            <AppIcon name="refresh" size="18px" />
+          </AppIconButton>
         </div>
       </div>
       <div class="settings-card-stack">

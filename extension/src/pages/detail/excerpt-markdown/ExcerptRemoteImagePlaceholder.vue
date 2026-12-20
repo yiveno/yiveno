@@ -102,8 +102,11 @@ function onActionClick(): void {
       type="button"
       class="ex-md-img-ph__btn"
       :disabled="actionPending"
+      :title="manualSaveLabel"
+      :aria-label="manualSaveLabel"
       @click="onActionClick"
     >
+      <AppIcon name="download" size="14px" />
       {{ manualSaveLabel }}
     </button>
     <button
@@ -111,9 +114,11 @@ function onActionClick(): void {
       type="button"
       class="ex-md-img-ph__btn"
       :disabled="actionPending"
+      :title="retryLabel"
+      :aria-label="retryLabel"
       @click="onActionClick"
     >
-      {{ retryLabel }}
+      <AppIcon name="refresh" size="14px" />
     </button>
   </span>
 
@@ -138,8 +143,11 @@ function onActionClick(): void {
         type="button"
         class="ex-md-img-ph__btn"
         :disabled="actionPending"
+        :title="manualSaveLabel"
+        :aria-label="manualSaveLabel"
         @click="onActionClick"
       >
+        <AppIcon name="download" size="14px" />
         {{ manualSaveLabel }}
       </button>
       <button
@@ -147,9 +155,11 @@ function onActionClick(): void {
         type="button"
         class="ex-md-img-ph__btn"
         :disabled="actionPending"
+        :title="retryLabel"
+        :aria-label="retryLabel"
         @click="onActionClick"
       >
-        {{ retryLabel }}
+        <AppIcon name="refresh" size="14px" />
       </button>
       <a
         v-if="node.imageHref"

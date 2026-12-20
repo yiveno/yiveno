@@ -268,12 +268,42 @@ body[data-chrome='default'] #main {
 }
 
 .ui-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2xs);
   margin: 0 0 var(--space-md);
   font-size: var(--text-body);
   font-weight: 300;
   line-height: var(--leading-relaxed);
   color: var(--danger);
   text-align: center;
+}
+
+.ui-banner__dismiss {
+  display: inline-flex;
+  flex-shrink: 0;
+  justify-content: center;
+  align-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius);
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ui-banner__dismiss:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.ui-banner__dismiss:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .ui-status {

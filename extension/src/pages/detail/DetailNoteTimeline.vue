@@ -5,7 +5,6 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, TransitionGroup, watch } from 'vue'
 
-import AppButton from '@/ui/AppButton.vue'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
@@ -977,7 +976,12 @@ function foldAriaLabel(): string {
           :aria-expanded="expandedList"
           @click="toggleFold"
         >
-          <AppIcon :name="expandedList ? 'chevron_up' : 'more_horiz'" size="18px" />
+          <AppIcon
+            name="expand_more"
+            size="18px"
+            class="ui-dual-toggle-chevron"
+            :class="{ 'ui-dual-toggle-chevron--expanded': expandedList }"
+          />
         </AppIconButton>
         <AppIconButton
           type="button"
@@ -986,7 +990,7 @@ function foldAriaLabel(): string {
           :aria-label="t('detail_note_add_aria')"
           @click="openAddForm"
         >
-          <AppIcon name="plus" size="18px" />
+          <AppIcon name="edit_note" size="18px" />
         </AppIconButton>
       </div>
     </div>
@@ -1028,9 +1032,14 @@ function foldAriaLabel(): string {
 
       <div v-else-if="loadError" class="detail-note-error" role="alert">
         <p class="detail-inline-error">{{ loadError }}</p>
-        <AppButton type="button" variant="outlined" @click="loadEntries()">
-          {{ t('detail_retry') }}
-        </AppButton>
+        <AppIconButton
+          type="button"
+          :title="t('detail_retry')"
+          :aria-label="t('detail_retry')"
+          @click="loadEntries()"
+        >
+          <AppIcon name="refresh" size="18px" />
+        </AppIconButton>
       </div>
 
       <template v-else>
@@ -1129,8 +1138,7 @@ function foldAriaLabel(): string {
                         </p>
                       </div>
                       <!--
-                      展开全文：截断下方独立行放 icon，不挤进正文行尾 → 正文行高不跳。
-                      收起态 more_horiz；展开态 chevron_up。
+                      展开全文：截断下方独立行放 icon；双态单入口 chevron 翻转。
                     -->
                       <AppIconButton
                         v-if="overflowIds.has(entry.id) || expandedBodies.has(entry.id)"
@@ -1146,11 +1154,16 @@ function foldAriaLabel(): string {
                             ? t('detail_note_collapse_body')
                             : t('detail_note_expand_body')
                         "
+                        :aria-expanded="expandedBodies.has(entry.id)"
                         @click="toggleBody(entry.id)"
                       >
                         <AppIcon
-                          :name="expandedBodies.has(entry.id) ? 'chevron_up' : 'more_horiz'"
+                          name="expand_more"
                           size="18px"
+                          class="ui-dual-toggle-chevron"
+                          :class="{
+                            'ui-dual-toggle-chevron--expanded': expandedBodies.has(entry.id)
+                          }"
                         />
                       </AppIconButton>
                     </div>

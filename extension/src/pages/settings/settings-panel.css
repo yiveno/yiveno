@@ -141,6 +141,13 @@ button.settings-privacy-banner__link {
   border-top: 1px solid var(--border);
 }
 
+/* 去快捷键：keyboard icon + 短词，与链接同色同行 */
+.settings-goto-shortcuts-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
 .settings-privacy-banner__link:hover,
 .settings-privacy-banner__link:focus-visible {
   outline: none;
@@ -982,24 +989,20 @@ button.settings-privacy-banner__link {
   display: none;
 }
 
-.settings-details__chevrons {
-  display: inline-flex;
+.settings-details__chevron {
   flex-shrink: 0;
-  justify-content: center;
-  align-items: center;
   color: var(--accent);
 }
 
-.settings-details__chevron--up {
-  display: none;
+/* 原生 details：open 时等价 --expanded（复用 dual-state-toggle 时长） */
+.settings-details[open] .settings-details__chevron.ui-dual-toggle-chevron {
+  transform: rotate(180deg);
 }
 
-.settings-details[open] .settings-details__chevron--down {
-  display: none;
-}
-
-.settings-details[open] .settings-details__chevron--up {
-  display: inline-flex;
+@media (prefers-reduced-motion: reduce) {
+  .settings-details__chevron.ui-dual-toggle-chevron {
+    transition: none;
+  }
 }
 
 .settings-details__summary:focus-visible {

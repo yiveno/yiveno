@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   RECALL_CONVERSATION_MAX_DOM_TURNS,
   RECALL_CONVERSATION_TURN_PAGE_SIZE,
+  recallCanCollapseEarlierTurns,
   recallConversationVisibleStartIndex,
   recallHiddenEarlierTurnCount,
   resolveNextEarlierTurnReveal,
@@ -57,5 +58,12 @@ describe('recall-conversation-turn-window', () => {
 
   it('钉住起点：长度不变时保持原值', () => {
     expect(resolvePinnedEarlierTurnReveal(2, 16, 16)).toBe(2)
+  })
+
+  it('collapse 收回默认尾窗；可收起判定', () => {
+    expect(resolveNextEarlierTurnReveal(6, 20, 'collapse')).toBe(0)
+    expect(recallCanCollapseEarlierTurns(20, 6)).toBe(true)
+    expect(recallCanCollapseEarlierTurns(20, 0)).toBe(false)
+    expect(recallCanCollapseEarlierTurns(20, 3)).toBe(false)
   })
 })

@@ -1,0 +1,95 @@
+/**
+ * 细滚动条 · 三档形态（扩展 + 官网共用）。
+ * 与 AppScrollJump / WebsiteScrollJump 进度环分工：环 = 常驻位置感；条 = 拖拽与比例。
+ *
+ * 三档：
+ * 1. 静止 — 拇指透明
+ * 2. 滚动中 / 右缘邻近找回（.is-scrolling）— 视觉约 3–4px、低透明
+ * 3. 悬停/拖拽拇指（仅 .is-scrolling 且非淡出）— 约 8–10px、可抓
+ *
+ * 显隐时序（JS 状态机 `bind-scrolling-scrollbar`）：
+ * scrolling → dwelling(SCROLLING_SCROLLBAR_HIDE_MS=2200) → fading(分步 ~700ms) → idle。
+ * 淡出靠宿主 --yiveno-scrollbar-thumb-bg 分步降透明（时长与 JS 常量对齐）。
+ *
+ * WebKit：::-webkit-scrollbar；Firefox：@supports not selector(::-webkit-scrollbar) 内标准属性。
+ * Chrome 121+：禁止无条件写 scrollbar-*（会杀全部 webkit 规则）。
+ *
+ * 依赖：`--border` / `--radius-full`（brand）· `--motion-*`（motion.css）。
+ */
+
+:root {
+  --scrollbar-slot: 10px;
+  --scrollbar-thumb-inset-scroll: 3px;
+  --scrollbar-thumb-inset-hover: 0px;
+  --scrollbar-track: transparent;
+  --scrollbar-thumb-scroll: color-mix(in srgb, var(--border) 38%, transparent);
+  --scrollbar-thumb-hover: color-mix(in srgb, var(--border) 82%, transparent);
+  /* 与 bind SCROLLING_SCROLLBAR_FADE_MS 单源对齐；实际淡出由 JS 分步驱动 */
+  --scrollbar-fade-duration: 700ms;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: transparent var(--scrollbar-track);
+  }
+
+  *.is-scrolling {
+    scrollbar-color: var(--yiveno-scrollbar-thumb-bg, var(--scrollbar-thumb-scroll))
+      var(--scrollbar-track);
+  }
+
+  .yiveno-scrollbar-exempt,
+  .yiveno-scrollbar-exempt * {
+    scrollbar-width: none;
+  }
+}
+
+/* —— WebKit —— */
+*::-webkit-scrollbar {
+  width: var(--scrollbar-slot);
+  height: var(--scrollbar-slot);
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+/*
+ * 静止透明。不在伪元素上做 background transition——摘 .is-scrolling 时
+ * WebKit 常不插值，且未门控的 :hover 会闪可抓色（停滚闪烁根因）。
+ */
+*::-webkit-scrollbar-thumb {
+  border-radius: var(--radius-full);
+  border: var(--scrollbar-thumb-inset-scroll) solid transparent;
+  background-color: transparent;
+  background-clip: padding-box;
+}
+
+/* 细档：色来自宿主变量（bind 分步淡出时改此变量） */
+*.is-scrolling::-webkit-scrollbar-thumb {
+  border-width: var(--scrollbar-thumb-inset-scroll);
+  background-color: var(--yiveno-scrollbar-thumb-bg, var(--scrollbar-thumb-scroll));
+}
+
+/*
+ * 可抓：必须挂在 .is-scrolling 下，且排除淡出中——
+ * 否则摘 class 瞬间若指针在右缘，会跳到高亮再隐（闪烁）。
+ */
+*.is-scrolling:not(.is-scrollbar-fading)::-webkit-scrollbar-thumb:hover,
+*.is-scrolling:not(.is-scrollbar-fading)::-webkit-scrollbar-thumb:active {
+  border-width: var(--scrollbar-thumb-inset-hover);
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+/* 淡出中：锁细档几何，只跟宿主变量降透明，禁止 hover 抢色 */
+*.is-scrolling.is-scrollbar-fading::-webkit-scrollbar-thumb {
+  border-width: var(--scrollbar-thumb-inset-scroll);
+  background-color: var(--yiveno-scrollbar-thumb-bg, transparent);
+}
+
+.yiveno-scrollbar-exempt::-webkit-scrollbar,
+.yiveno-scrollbar-exempt *::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}

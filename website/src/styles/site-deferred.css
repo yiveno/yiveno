@@ -1,9 +1,11 @@
 /**
- * 官网壳 below-fold：Footer + 首页滚动条隐藏。
+ * 官网壳 below-fold：Footer + 首页滚动条豁免。
  * 由 MainLayout 异步加载（可长缓存）。
+ * 首页藏条（营销文档流）；内页走 design-tokens/scrollbar.css 瘦身悬停显形。
  */
 
 body[data-chrome='home'] {
+  /* 与 .yiveno-scrollbar-exempt 同口径；首页无该 class 时靠 data-chrome 覆盖 */
   scrollbar-width: none;
 }
 

@@ -34,6 +34,7 @@ import {
   portraitDeclineFact
 } from '@/infrastructure/messaging/background-client'
 import AppButton from '@/ui/AppButton.vue'
+import AppIcon from '@/ui/icons/AppIcon.vue'
 import {
   portraitActionFailureToastKey,
   selectIdlePortraitFactIds,
@@ -422,9 +423,12 @@ defineExpose({
       variant="text"
       :busy="portraitEntryBusy"
       :busy-label="t('portrait_entry_busy')"
+      :title="t('portrait_entry_open')"
+      :aria-label="t('portrait_entry_open')"
       @click="openPortraitSummary"
     >
-      {{ t('portrait_entry_open') }}
+      <AppIcon name="user" size="18px" />
+      <span>{{ t('portrait_entry_open') }}</span>
     </AppButton>
   </div>
 </template>

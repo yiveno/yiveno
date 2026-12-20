@@ -411,10 +411,9 @@ onMounted(() => {
 
     <div class="detail-reading">
       <header class="detail-header">
-        <!-- 轻量返回金库：常驻路径（异常态另有 Open vault CTA） -->
-        <AppButton
+        <!-- 轻量返回金库：纯 icon（label 在 title/aria） -->
+        <AppIconButton
           type="button"
-          variant="text"
           class="detail-back"
           data-testid="detail-back-to-vault"
           :title="t('detail_back_to_vault')"
@@ -422,8 +421,7 @@ onMounted(() => {
           @click="handleOpenVault"
         >
           <AppIcon name="arrow_left" size="18px" />
-          {{ t('detail_back_to_vault') }}
-        </AppButton>
+        </AppIconButton>
         <h1 class="detail-title">{{ t('detail_title') }}</h1>
         <!-- D1：副标题定高槽，异步到达只填充、不增高推挤正文 -->
         <p
@@ -463,17 +461,15 @@ onMounted(() => {
           <section class="detail-note" :aria-label="t('detail_note_label')">
             <div class="detail-note-head">
               <h2 class="detail-note-label">{{ t('detail_note_label') }}</h2>
-              <!-- DEF-21：与 ready 文字「添加附注」同几何，禁标题行跳 -->
-              <AppButton
+              <!-- DEF-21：与 ready AppIconButton 同几何，禁标题行跳 -->
+              <AppIconButton
                 type="button"
-                variant="outlined"
                 disabled
                 :title="t('detail_note_add_aria')"
                 :aria-label="t('detail_note_add_aria')"
               >
                 <AppIcon name="edit_note" size="18px" />
-                {{ t('detail_note_add_aria') }}
-              </AppButton>
+              </AppIconButton>
             </div>
             <div class="detail-value-slot detail-value-slot--note" />
           </section>
@@ -521,9 +517,11 @@ onMounted(() => {
               :aria-label="t('detail_excerpt_view_mode_aria')"
             >
               <button type="button" class="detail-excerpt-mode__btn" disabled aria-pressed="true">
+                <AppIcon name="stacks" size="16px" />
                 {{ t('detail_excerpt_view_formatted') }}
               </button>
               <button type="button" class="detail-excerpt-mode__btn" disabled>
+                <AppIcon name="format_quote" size="16px" />
                 {{ t('detail_excerpt_view_original') }}
               </button>
             </div>
@@ -548,17 +546,15 @@ onMounted(() => {
           <section class="detail-note" :aria-label="t('detail_note_label')">
             <div class="detail-note-head">
               <h2 class="detail-note-label">{{ t('detail_note_label') }}</h2>
-              <!-- DEF-21：与 ready 文字「添加附注」同几何，禁标题行跳 -->
-              <AppButton
+              <!-- DEF-21：与 ready AppIconButton 同几何，禁标题行跳 -->
+              <AppIconButton
                 type="button"
-                variant="outlined"
                 disabled
                 :title="t('detail_note_add_aria')"
                 :aria-label="t('detail_note_add_aria')"
               >
                 <AppIcon name="edit_note" size="18px" />
-                {{ t('detail_note_add_aria') }}
-              </AppButton>
+              </AppIconButton>
             </div>
             <div class="detail-value-slot detail-value-slot--note" />
           </section>
@@ -586,6 +582,7 @@ onMounted(() => {
             type="button"
             data-testid="detail-missing-id-open-vault"
             :title="t('detail_open_vault')"
+            :aria-label="t('detail_open_vault')"
             variant="outlined"
             @click="handleOpenVault"
           >
@@ -605,20 +602,20 @@ onMounted(() => {
       >
         <template #action>
           <AppButtonGroup>
-            <AppButton
+            <AppIconButton
               type="button"
               data-testid="detail-not-found-retry"
               :title="t('detail_retry')"
-              variant="outlined"
+              :aria-label="t('detail_retry')"
               @click="loadDetail"
             >
               <AppIcon name="refresh" size="18px" />
-              {{ t('detail_retry') }}
-            </AppButton>
+            </AppIconButton>
             <AppButton
               type="button"
               data-testid="detail-not-found-open-vault"
               :title="t('detail_open_vault')"
+              :aria-label="t('detail_open_vault')"
               variant="outlined"
               @click="handleOpenVault"
             >
@@ -640,6 +637,7 @@ onMounted(() => {
           <AppButton
             type="button"
             :title="t('detail_open_vault')"
+            :aria-label="t('detail_open_vault')"
             variant="outlined"
             @click="handleOpenVault"
           >
@@ -658,16 +656,15 @@ onMounted(() => {
         :description="errorMessage"
       >
         <template #action>
-          <AppButton
+          <AppIconButton
             type="button"
             data-testid="detail-error-retry"
             :title="t('detail_retry')"
-            variant="outlined"
+            :aria-label="t('detail_retry')"
             @click="loadDetail"
           >
             <AppIcon name="refresh" size="18px" />
-            {{ t('detail_retry') }}
-          </AppButton>
+          </AppIconButton>
         </template>
       </AppEmptyState>
 
@@ -716,6 +713,7 @@ onMounted(() => {
             <AppButton
               type="button"
               :title="t('detail_open_bookmark')"
+              :aria-label="t('detail_open_bookmark')"
               variant="filled"
               @click="openBookmarkOriginal"
             >
@@ -750,6 +748,7 @@ onMounted(() => {
                   :aria-label="t('vault_extracted_badge')"
                   @click="openExtractDetail"
                 >
+                  <AppIcon name="sparkles" size="14px" />
                   {{ t('vault_extracted_badge') }}
                 </button>
               </span>
@@ -801,6 +800,7 @@ onMounted(() => {
               @click="excerptViewMode = 'formatted'"
               @keydown="onExcerptModeKeydown($event, 'formatted')"
             >
+              <AppIcon name="stacks" size="16px" />
               {{ t('detail_excerpt_view_formatted') }}
             </button>
             <button
@@ -812,6 +812,7 @@ onMounted(() => {
               @click="excerptViewMode = 'original'"
               @keydown="onExcerptModeKeydown($event, 'original')"
             >
+              <AppIcon name="format_quote" size="16px" />
               {{ t('detail_excerpt_view_original') }}
             </button>
           </div>
@@ -865,6 +866,7 @@ onMounted(() => {
               target="_blank"
               rel="noopener noreferrer"
               :title="t('detail_open_source')"
+              :aria-label="t('detail_open_source')"
               variant="filled"
             >
               <AppIcon name="open_in_new" size="18px" />
@@ -929,7 +931,6 @@ onMounted(() => {
 
 .detail-back {
   margin: 0 0 var(--space-xs);
-  padding-inline: 0;
 }
 
 .detail-title {
@@ -1069,6 +1070,9 @@ onMounted(() => {
 }
 
 .detail-extracted-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
   margin: 0;
   padding: 0;
   border: none;
@@ -1153,6 +1157,7 @@ onMounted(() => {
 .detail-excerpt-mode__btn {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-2xs);
   margin: 0;
   padding: 0 var(--space-sm);
   border: 0;

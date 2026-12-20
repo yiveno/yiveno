@@ -310,7 +310,12 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
       <!-- 文件夹：treeitem 自身可聚焦；内层不再用 button，避免嵌套交互 -->
       <div class="tree-folder" @click.stop="handleToggleFolder">
         <span class="tree-chevron" aria-hidden="true">
-          <AppIcon :name="row.expanded ? 'expand_more' : 'chevron_right'" size="18px" />
+          <AppIcon
+            name="expand_more"
+            size="18px"
+            class="ui-dual-toggle-chevron tree-chevron"
+            :class="{ 'ui-dual-toggle-chevron--expanded': row.expanded }"
+          />
         </span>
         <span class="tree-icon tree-icon--folder" aria-hidden="true">
           <AppIcon :name="row.expanded ? 'folder_open' : 'folder'" size="20px" />
@@ -361,9 +366,11 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
         <button
           type="button"
           class="lib-item-flag lib-item-flag--button"
+          :title="t('vault_extracted_badge')"
           :aria-label="t('vault_extracted_badge')"
           @click="openExtractDetail"
         >
+          <AppIcon name="sparkles" size="14px" />
           {{ t('vault_extracted_badge') }}
         </button>
       </template>
@@ -452,6 +459,15 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
   width: 18px;
   height: 18px;
   color: var(--accent);
+}
+
+/* 仅 icon 本体：收起朝右 / 展开朝下（覆盖全局 0↔180 show-more 约定） */
+.tree-chevron.ui-dual-toggle-chevron {
+  transform: rotate(-90deg);
+}
+
+.tree-chevron.ui-dual-toggle-chevron--expanded {
+  transform: rotate(0deg);
 }
 
 .tree-icon {

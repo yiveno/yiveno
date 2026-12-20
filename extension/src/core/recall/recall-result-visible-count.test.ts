@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { RECALL_RESULT_PAGE_SIZE } from '@/core/recall/build-recall-result'
 import {
+  recallCanCollapseVisibleCount,
   recallRemainingVisibleCount,
   recallVisibleDomCap,
   resolveNextRecallVisibleCount
@@ -31,5 +32,16 @@ describe('recall-result-visible-count', () => {
 
   it('page 步长与 RECALL_RESULT_PAGE_SIZE 一致', () => {
     expect(resolveNextRecallVisibleCount(0, 50, 'page')).toBe(RECALL_RESULT_PAGE_SIZE)
+  })
+
+  it('collapse 收回到默认页；可收起判定', () => {
+    expect(resolveNextRecallVisibleCount(20, 50, 'collapse')).toBe(RECALL_RESULT_PAGE_SIZE)
+    expect(resolveNextRecallVisibleCount(12, 12, 'collapse')).toBe(RECALL_RESULT_PAGE_SIZE)
+    expect(recallCanCollapseVisibleCount(20, 50)).toBe(true)
+    expect(recallCanCollapseVisibleCount(5, 50)).toBe(false)
+    // 池 ≤ 默认页：无可收回，即使已全显
+    expect(recallCanCollapseVisibleCount(3, 3)).toBe(false)
+    // 池 > 默认页且已展完：可收起
+    expect(recallCanCollapseVisibleCount(8, 8)).toBe(true)
   })
 })

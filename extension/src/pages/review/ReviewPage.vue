@@ -20,6 +20,8 @@ import { getUILanguage, t } from '@/infrastructure/i18n/t'
 import { fetchDailyReview } from '@/infrastructure/messaging/background-client'
 import AppButton from '@/ui/AppButton.vue'
 import AppEmptyState from '@/ui/AppEmptyState.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
+import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppPageHeader from '@/ui/AppPageHeader.vue'
 import AppScrollJump from '@/ui/AppScrollJump.vue'
 import AppToastHost from '@/ui/AppToastHost.vue'
@@ -236,9 +238,14 @@ onMounted(() => {
       :description="errorMessage || t('review_load_failed')"
     >
       <template #action>
-        <AppButton type="button" variant="outlined" :title="t('review_retry')" @click="loadReview">
-          {{ t('review_retry') }}
-        </AppButton>
+        <AppIconButton
+          type="button"
+          :title="t('review_retry')"
+          :aria-label="t('review_retry')"
+          @click="loadReview"
+        >
+          <AppIcon name="refresh" size="18px" />
+        </AppIconButton>
       </template>
     </AppEmptyState>
 
@@ -255,8 +262,10 @@ onMounted(() => {
           variant="outlined"
           data-testid="review-dreaming-off-open-vault"
           :title="t('review_open_vault')"
+          :aria-label="t('review_open_vault')"
           @click="handleOpenVault"
         >
+          <AppIcon name="library_books" size="18px" />
           {{ t('review_open_vault') }}
         </AppButton>
         <p v-if="vaultOpenError" class="review-action-error" role="alert">{{ vaultOpenError }}</p>
@@ -280,8 +289,10 @@ onMounted(() => {
           variant="outlined"
           data-testid="review-no-notes-sign-in"
           :title="t('nav_sign_in')"
+          :aria-label="t('nav_sign_in')"
           @click="handleOpenSettings"
         >
+          <AppIcon name="account_circle" size="18px" />
           {{ t('nav_sign_in') }}
         </AppButton>
         <AppButton
@@ -290,8 +301,10 @@ onMounted(() => {
           variant="outlined"
           data-testid="review-no-notes-open-vault"
           :title="t('review_open_vault')"
+          :aria-label="t('review_open_vault')"
           @click="handleOpenVault"
         >
+          <AppIcon name="library_books" size="18px" />
           {{ t('review_open_vault') }}
         </AppButton>
         <p v-if="vaultOpenError" class="review-action-error" role="alert">{{ vaultOpenError }}</p>

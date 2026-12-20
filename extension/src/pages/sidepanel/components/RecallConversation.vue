@@ -3,6 +3,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppModal from '@/ui/AppModal.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
+import AppIcon from '@/ui/icons/AppIcon.vue'
 
 import {
   RECALL_RESULT_MAX_VISIBLE_DOM,
@@ -16,7 +18,11 @@ import {
 } from '@/core/recall/format-recall-understanding-echo'
 import { RECALL_OBJECT_TYPE_CANONICAL_SURFACES } from '@/core/recall/parse-recall-clue-lexicon'
 import type { RecallObjectType } from '@/core/recall/parse-recall-clue-types'
-import { recallRemainingVisibleCount } from '@/core/recall/recall-result-visible-count'
+import {
+  recallCanCollapseVisibleCount,
+  recallRemainingVisibleCount,
+  type RecallShowMoreMode
+} from '@/core/recall/recall-result-visible-count'
 import {
   ECHO_CORRECTION_TIME_OPTIONS,
   synthesizeEchoContentTermExcludeClue,
@@ -25,10 +31,12 @@ import {
 } from '@/core/recall/synthesize-echo-correction-clue'
 import {
   RECALL_CONVERSATION_TURN_PAGE_SIZE,
+  recallCanCollapseEarlierTurns,
   recallHiddenEarlierTurnCount,
   resolveNextEarlierTurnReveal,
   resolvePinnedEarlierTurnReveal,
-  sliceVisibleConversationTurns
+  sliceVisibleConversationTurns,
+  type RecallEarlierRevealMode
 } from '@/pages/sidepanel/recall-conversation-turn-window'
 import type { ConversationTurn, AssistantTurn } from '@/pages/sidepanel/recall-conversation-types'
 import {
@@ -70,7 +78,7 @@ const emit = defineEmits<{
   ]
   toggleExpand: [cardId: string]
   dismiss: []
-  showMore: [turnId: string, mode: ShowMoreMode]
+  showMore: [turnId: string, mode: RecallShowMoreMode]
   useSuggestion: [value: string]
   /** 理解回声纠错：合成英文 refine clue */
   correctUnderstanding: [value: string]
@@ -186,9 +194,6 @@ watch(
 
 const ALL_OBJECT_TYPES = Object.keys(RECALL_OBJECT_TYPE_CANONICAL_SURFACES) as RecallObjectType[]
 
-/** Show more 续展模式：再展一页 / 展开剩余全部。 */
-export type ShowMoreMode = 'page' | 'all'
-
 /** a11y：优先当前阶段 / 步骤，否则通用 pending。 */
 const pendingAriaLabel = computed(() => {
   if (pendingActiveLabel.value) {
@@ -250,10 +255,6 @@ const hiddenEarlierTurnCount = computed(() =>
   recallHiddenEarlierTurnCount(props.turns.length, earlierRevealedCount.value)
 )
 
-const canShowEarlierPage = computed(
-  () => hiddenEarlierTurnCount.value > RECALL_CONVERSATION_TURN_PAGE_SIZE
-)
-
 const latestDismissibleAssistantId = computed(() => {
   for (let i = props.turns.length - 1; i >= 0; i -= 1) {
     const turn = props.turns[i]
@@ -295,10 +296,6 @@ function handleToggleExpand(cardId: string): void {
   emit('toggleExpand', cardId)
 }
 
-function onShowMoreClick(turnId: string, mode: ShowMoreMode): void {
-  emit('showMore', turnId, mode)
-}
-
 function remainingCount(turn: AssistantTurn): number {
   const total = turn.candidateCards?.length ?? 0
   const visible = turn.visibleCount ?? total
@@ -309,32 +306,78 @@ function canShowMore(turn: AssistantTurn): boolean {
   return remainingCount(turn) > 0
 }
 
-/** 剩余多于一页时才出「再展 N 条」；否则只出「展开剩余全部」。 */
-function canShowMorePage(turn: AssistantTurn): boolean {
-  return remainingCount(turn) > RECALL_RESULT_PAGE_SIZE
+function canCollapseMore(turn: AssistantTurn): boolean {
+  const total = turn.candidateCards?.length ?? 0
+  const visible = turn.visibleCount ?? total
+  return recallCanCollapseVisibleCount(visible, total)
 }
 
-function showMoreCountLabel(count: number): string {
-  return t('popup_show_more_count', String(count))
+/** 单入口：有剩余则展；已展完可收起。 */
+function showMoreToggleVisible(turn: AssistantTurn): boolean {
+  return canShowMore(turn) || canCollapseMore(turn)
 }
 
-function showAllCountLabel(count: number): string {
-  return t('popup_show_all_count', String(count))
+function showMoreExpanded(turn: AssistantTurn): boolean {
+  return canCollapseMore(turn)
 }
 
-function showEarlierCountLabel(count: number): string {
-  return t('recall_show_earlier_turns_count', String(count))
+function showMoreToggleMode(turn: AssistantTurn): RecallShowMoreMode {
+  if (canCollapseMore(turn)) {
+    return 'collapse'
+  }
+  return remainingCount(turn) > RECALL_RESULT_PAGE_SIZE ? 'page' : 'all'
 }
 
-function showAllEarlierCountLabel(count: number): string {
-  return t('recall_show_all_earlier_turns_count', String(count))
+function showMoreToggleLabel(turn: AssistantTurn): string {
+  if (canCollapseMore(turn)) {
+    return t('popup_show_less')
+  }
+  const remaining = remainingCount(turn)
+  if (remaining > RECALL_RESULT_PAGE_SIZE) {
+    return t('popup_show_more_count', String(RECALL_RESULT_PAGE_SIZE))
+  }
+  return t('popup_show_all_count', String(remaining))
 }
 
-function onShowEarlierClick(mode: 'page' | 'all'): void {
+function onShowMoreToggle(turn: AssistantTurn): void {
+  emit('showMore', turn.id, showMoreToggleMode(turn))
+}
+
+function canCollapseEarlier(): boolean {
+  return recallCanCollapseEarlierTurns(props.turns.length, earlierRevealedCount.value)
+}
+
+function showEarlierToggleVisible(): boolean {
+  return hiddenEarlierTurnCount.value > 0 || canCollapseEarlier()
+}
+
+function showEarlierExpanded(): boolean {
+  return canCollapseEarlier()
+}
+
+function showEarlierToggleMode(): RecallEarlierRevealMode {
+  if (canCollapseEarlier()) {
+    return 'collapse'
+  }
+  return hiddenEarlierTurnCount.value > RECALL_CONVERSATION_TURN_PAGE_SIZE ? 'page' : 'all'
+}
+
+function showEarlierToggleLabel(): string {
+  if (canCollapseEarlier()) {
+    return t('recall_collapse_earlier_turns')
+  }
+  const hidden = hiddenEarlierTurnCount.value
+  if (hidden > RECALL_CONVERSATION_TURN_PAGE_SIZE) {
+    return t('recall_show_earlier_turns_count', String(RECALL_CONVERSATION_TURN_PAGE_SIZE))
+  }
+  return t('recall_show_all_earlier_turns_count', String(hidden))
+}
+
+function onShowEarlierToggle(): void {
   earlierRevealedCount.value = resolveNextEarlierTurnReveal(
     earlierRevealedCount.value,
     props.turns.length,
-    mode
+    showEarlierToggleMode()
   )
 }
 
@@ -605,23 +648,25 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 
 <template>
   <section class="conversation-list" aria-live="polite">
-    <AppButtonGroup
-      v-if="hiddenEarlierTurnCount > 0"
-      class="conversation-show-earlier"
-      justify="center"
-    >
+    <div v-if="showEarlierToggleVisible()" class="conversation-show-earlier">
       <AppButton
-        v-if="canShowEarlierPage"
         type="button"
         variant="text"
-        @click="onShowEarlierClick('page')"
+        class="conversation-show-earlier__toggle"
+        :title="showEarlierToggleLabel()"
+        :aria-label="showEarlierToggleLabel()"
+        :aria-expanded="showEarlierExpanded()"
+        @click="onShowEarlierToggle"
       >
-        {{ showEarlierCountLabel(RECALL_CONVERSATION_TURN_PAGE_SIZE) }}
+        <AppIcon
+          name="expand_more"
+          size="18px"
+          class="ui-dual-toggle-chevron"
+          :class="{ 'ui-dual-toggle-chevron--expanded': showEarlierExpanded() }"
+        />
+        <span>{{ showEarlierToggleLabel() }}</span>
       </AppButton>
-      <AppButton type="button" variant="text" @click="onShowEarlierClick('all')">
-        {{ showAllEarlierCountLabel(hiddenEarlierTurnCount) }}
-      </AppButton>
-    </AppButtonGroup>
+    </div>
 
     <div
       v-for="turn in visibleTurns"
@@ -720,9 +765,12 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                       type="button"
                       class="assistant-turn-echo-menu-item list-selection-item list-selection-item--roving"
                       role="menuitem"
+                      :title="t('popup_recall_echo_drop_term')"
+                      :aria-label="t('popup_recall_echo_drop_term')"
                       @click="commitEchoDropTerm(chip)"
                     >
-                      {{ t('popup_recall_echo_drop_term') }}
+                      <AppIcon name="list_x" size="16px" aria-hidden="true" />
+                      <span>{{ t('popup_recall_echo_drop_term') }}</span>
                     </button>
                   </template>
                 </span>
@@ -745,9 +793,11 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
               type="button"
               variant="filled"
               :title="t('nav_sign_in')"
+              :aria-label="t('nav_sign_in')"
               @click="emit('requestSignIn')"
             >
-              {{ t('nav_sign_in') }}
+              <AppIcon name="account_circle" size="18px" />
+              <span>{{ t('nav_sign_in') }}</span>
             </AppButton>
           </div>
           <p v-if="turn.clueTruncatedTip" class="assistant-turn-deeper-tip" role="status">
@@ -929,9 +979,12 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                           type="button"
                           class="assistant-turn-echo-menu-item list-selection-item list-selection-item--roving"
                           role="menuitem"
+                          :title="t('popup_recall_echo_drop_term')"
+                          :aria-label="t('popup_recall_echo_drop_term')"
                           @click="commitEchoDropTerm(chip)"
                         >
-                          {{ t('popup_recall_echo_drop_term') }}
+                          <AppIcon name="list_x" size="16px" aria-hidden="true" />
+                          <span>{{ t('popup_recall_echo_drop_term') }}</span>
                         </button>
                       </template>
                     </span>
@@ -1036,21 +1089,28 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                 v-if="shouldMountAfterCardsChrome(turn)"
                 class="assistant-turn-show-more"
                 data-testid="assistant-turn-show-more"
-                :aria-hidden="canShowMore(turn) || visibleCapNoteLabel(turn) ? undefined : 'true'"
+                :aria-hidden="
+                  showMoreToggleVisible(turn) || visibleCapNoteLabel(turn) ? undefined : 'true'
+                "
               >
-                <AppButtonGroup v-if="canShowMore(turn)" class="assistant-turn-show-more__actions">
-                  <AppButton
-                    v-if="canShowMorePage(turn)"
-                    type="button"
-                    variant="text"
-                    @click="onShowMoreClick(turn.id, 'page')"
-                  >
-                    {{ showMoreCountLabel(RECALL_RESULT_PAGE_SIZE) }}
-                  </AppButton>
-                  <AppButton type="button" variant="text" @click="onShowMoreClick(turn.id, 'all')">
-                    {{ showAllCountLabel(remainingCount(turn)) }}
-                  </AppButton>
-                </AppButtonGroup>
+                <AppButton
+                  v-if="showMoreToggleVisible(turn)"
+                  type="button"
+                  variant="text"
+                  class="assistant-turn-show-more__toggle"
+                  :title="showMoreToggleLabel(turn)"
+                  :aria-label="showMoreToggleLabel(turn)"
+                  :aria-expanded="showMoreExpanded(turn)"
+                  @click="onShowMoreToggle(turn)"
+                >
+                  <AppIcon
+                    name="expand_more"
+                    size="18px"
+                    class="ui-dual-toggle-chevron"
+                    :class="{ 'ui-dual-toggle-chevron--expanded': showMoreExpanded(turn) }"
+                  />
+                  <span>{{ showMoreToggleLabel(turn) }}</span>
+                </AppButton>
                 <p
                   v-if="visibleCapNoteLabel(turn)"
                   class="assistant-turn-neighborhood-count"
@@ -1197,23 +1257,23 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                 :aria-label="pendingEntryLabel(turn.portraitSummaryView)"
                 @click="openPendingClustersModal(turn.id)"
               >
-                {{ pendingEntryLabel(turn.portraitSummaryView) }}
+                <AppIcon name="list_checks" size="18px" />
+                <span>{{ pendingEntryLabel(turn.portraitSummaryView) }}</span>
               </AppButton>
             </div>
           </section>
 
-          <AppButton
+          <AppIconButton
             v-if="turn.tone === 'error' && turn.retryClue"
             type="button"
-            variant="text"
             class="assistant-turn-retry"
             :disabled="pending"
             :title="t('action_retry')"
             :aria-label="t('action_retry')"
             @click="emit('retryTurn', { clue: turn.retryClue })"
           >
-            {{ t('action_retry') }}
-          </AppButton>
+            <AppIcon name="refresh" size="18px" />
+          </AppIconButton>
 
           <!--
             快速反馈区：追问芯片（硬收窄）+「都不是」（否定本轮候选）同区异形。
@@ -1287,6 +1347,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
     :title="t('portrait_pending_inferences')"
     size="md"
     :loading="portraitPendingModalBusy"
+    show-close-button
     @close="closePendingClustersModal"
   >
     <div v-if="pendingClustersModalView" class="portrait-pending-modal">
@@ -1302,12 +1363,21 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
           </p>
         </header>
         <AppButtonGroup class="portrait-pending-cluster__actions">
-          <AppButton
+          <AppIconButton
             type="button"
-            variant="text"
-            :busy="cluster.items.some(item => (portraitBusyFactIds ?? []).includes(item.factId))"
-            :busy-label="t('settings_privacy_working')"
-            :title="t('portrait_approve')"
+            :disabled="
+              cluster.items.some(item => (portraitBusyFactIds ?? []).includes(item.factId))
+            "
+            :aria-busy="
+              cluster.items.some(item => (portraitBusyFactIds ?? []).includes(item.factId))
+                ? 'true'
+                : undefined
+            "
+            :title="
+              cluster.items.some(item => (portraitBusyFactIds ?? []).includes(item.factId))
+                ? t('settings_privacy_working')
+                : t('portrait_approve')
+            "
             :aria-label="t('portrait_approve')"
             @click="
               emit(
@@ -1316,14 +1386,23 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
               )
             "
           >
-            {{ t('portrait_approve') }}
-          </AppButton>
-          <AppButton
+            <AppIcon name="check" size="18px" />
+          </AppIconButton>
+          <AppIconButton
             type="button"
-            variant="text"
-            :busy="cluster.items.some(item => (portraitBusyFactIds ?? []).includes(item.factId))"
-            :busy-label="t('settings_privacy_working')"
-            :title="t('portrait_decline')"
+            :disabled="
+              cluster.items.some(item => (portraitBusyFactIds ?? []).includes(item.factId))
+            "
+            :aria-busy="
+              cluster.items.some(item => (portraitBusyFactIds ?? []).includes(item.factId))
+                ? 'true'
+                : undefined
+            "
+            :title="
+              cluster.items.some(item => (portraitBusyFactIds ?? []).includes(item.factId))
+                ? t('settings_privacy_working')
+                : t('portrait_decline')
+            "
             :aria-label="t('portrait_decline')"
             @click="
               emit(
@@ -1332,19 +1411,26 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
               )
             "
           >
-            {{ t('portrait_decline') }}
-          </AppButton>
-          <AppButton
+            <AppIcon name="ban" size="18px" />
+          </AppIconButton>
+          <AppIconButton
             type="button"
-            variant="text"
             :title="expandedPendingClusterIds.has(cluster.clusterId) ? collapseLabel : expandLabel"
             :aria-label="
               expandedPendingClusterIds.has(cluster.clusterId) ? collapseLabel : expandLabel
             "
+            :aria-expanded="expandedPendingClusterIds.has(cluster.clusterId)"
             @click="togglePendingClusterExpanded(cluster.clusterId)"
           >
-            {{ expandedPendingClusterIds.has(cluster.clusterId) ? collapseLabel : expandLabel }}
-          </AppButton>
+            <AppIcon
+              name="expand_more"
+              size="18px"
+              class="ui-dual-toggle-chevron"
+              :class="{
+                'ui-dual-toggle-chevron--expanded': expandedPendingClusterIds.has(cluster.clusterId)
+              }"
+            />
+          </AppIconButton>
         </AppButtonGroup>
         <ul
           v-if="expandedPendingClusterIds.has(cluster.clusterId)"
@@ -1357,28 +1443,34 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
           >
             <span>{{ item.value }}</span>
             <AppButtonGroup class="portrait-summary__actions">
-              <AppButton
+              <AppIconButton
                 type="button"
-                variant="text"
-                :busy="(portraitBusyFactIds ?? []).includes(item.factId)"
-                :busy-label="t('settings_privacy_working')"
-                :title="t('portrait_approve')"
+                :disabled="(portraitBusyFactIds ?? []).includes(item.factId)"
+                :aria-busy="(portraitBusyFactIds ?? []).includes(item.factId) ? 'true' : undefined"
+                :title="
+                  (portraitBusyFactIds ?? []).includes(item.factId)
+                    ? t('settings_privacy_working')
+                    : t('portrait_approve')
+                "
                 :aria-label="t('portrait_approve')"
                 @click="emit('portraitApprove', item.factId)"
               >
-                {{ t('portrait_approve') }}
-              </AppButton>
-              <AppButton
+                <AppIcon name="check" size="18px" />
+              </AppIconButton>
+              <AppIconButton
                 type="button"
-                variant="text"
-                :busy="(portraitBusyFactIds ?? []).includes(item.factId)"
-                :busy-label="t('settings_privacy_working')"
-                :title="t('portrait_decline')"
+                :disabled="(portraitBusyFactIds ?? []).includes(item.factId)"
+                :aria-busy="(portraitBusyFactIds ?? []).includes(item.factId) ? 'true' : undefined"
+                :title="
+                  (portraitBusyFactIds ?? []).includes(item.factId)
+                    ? t('settings_privacy_working')
+                    : t('portrait_decline')
+                "
                 :aria-label="t('portrait_decline')"
                 @click="emit('portraitDecline', item.factId)"
               >
-                {{ t('portrait_decline') }}
-              </AppButton>
+                <AppIcon name="ban" size="18px" />
+              </AppIconButton>
             </AppButtonGroup>
           </li>
         </ul>
@@ -1402,28 +1494,34 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
           >
             <span>{{ item.value }}</span>
             <AppButtonGroup class="portrait-summary__actions">
-              <AppButton
+              <AppIconButton
                 type="button"
-                variant="text"
-                :busy="(portraitBusyFactIds ?? []).includes(item.factId)"
-                :busy-label="t('settings_privacy_working')"
-                :title="t('portrait_approve')"
+                :disabled="(portraitBusyFactIds ?? []).includes(item.factId)"
+                :aria-busy="(portraitBusyFactIds ?? []).includes(item.factId) ? 'true' : undefined"
+                :title="
+                  (portraitBusyFactIds ?? []).includes(item.factId)
+                    ? t('settings_privacy_working')
+                    : t('portrait_approve')
+                "
                 :aria-label="t('portrait_approve')"
                 @click="emit('portraitApprove', item.factId)"
               >
-                {{ t('portrait_approve') }}
-              </AppButton>
-              <AppButton
+                <AppIcon name="check" size="18px" />
+              </AppIconButton>
+              <AppIconButton
                 type="button"
-                variant="text"
-                :busy="(portraitBusyFactIds ?? []).includes(item.factId)"
-                :busy-label="t('settings_privacy_working')"
-                :title="t('portrait_decline')"
+                :disabled="(portraitBusyFactIds ?? []).includes(item.factId)"
+                :aria-busy="(portraitBusyFactIds ?? []).includes(item.factId) ? 'true' : undefined"
+                :title="
+                  (portraitBusyFactIds ?? []).includes(item.factId)
+                    ? t('settings_privacy_working')
+                    : t('portrait_decline')
+                "
                 :aria-label="t('portrait_decline')"
                 @click="emit('portraitDecline', item.factId)"
               >
-                {{ t('portrait_decline') }}
-              </AppButton>
+                <AppIcon name="ban" size="18px" />
+              </AppIconButton>
             </AppButtonGroup>
           </li>
         </ul>
@@ -1450,27 +1548,23 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
         </AppButton>
       </section>
     </div>
-    <template #actions>
-      <AppButton
-        type="button"
-        variant="outlined"
-        :disabled="portraitPendingModalBusy"
-        @click="closePendingClustersModal"
-      >
-        {{ t('portrait_pending_close') }}
-      </AppButton>
-    </template>
   </AppModal>
 </template>
 
 <style scoped>
-/* 排布由 AppButtonGroup（justify=center · gap --space-xs） */
 .conversation-show-earlier {
   position: sticky;
   top: 0;
   z-index: 1;
+  display: flex;
+  justify-content: center;
   padding-bottom: var(--space-2xs);
   background: var(--surface);
+}
+
+.conversation-show-earlier__toggle {
+  flex: 0 0 auto;
+  min-width: 0;
 }
 
 .conversation-list {
@@ -1853,7 +1947,9 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 }
 
 .assistant-turn-echo-menu-item {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
   width: 100%;
   min-height: 28px;
   padding: var(--space-2xs) var(--space-2xs);
@@ -2151,7 +2247,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   overflow: hidden;
 }
 
-.assistant-turn-show-more__actions {
+.assistant-turn-show-more__toggle {
   flex: 0 0 auto;
   min-width: 0;
 }

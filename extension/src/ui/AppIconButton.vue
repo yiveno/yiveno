@@ -86,12 +86,6 @@ withDefaults(
   outline-offset: 2px;
 }
 
-.app-icon-button:disabled {
-  /* 保留原色相；蒙版滤镜（批 V5.1 · 取代裸 opacity） */
-  filter: var(--disabled-filter);
-  cursor: not-allowed;
-}
-
 .app-icon-button--danger {
   color: var(--danger);
 }
@@ -108,5 +102,12 @@ withDefaults(
 
 .app-icon-button--danger:focus-visible {
   outline-color: var(--danger-ring);
+}
+
+/* disabled 须在 danger 之后：蒙版压过可点红，勿像可点 */
+.app-icon-button:disabled {
+  /* 保留原色相；蒙版滤镜（批 V5.1 · 取代裸 opacity） */
+  filter: var(--disabled-filter);
+  cursor: not-allowed;
 }
 </style>

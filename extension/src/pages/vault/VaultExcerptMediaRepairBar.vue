@@ -14,6 +14,8 @@ import {
 } from '@/infrastructure/messaging/background-client'
 import { MEMORY_VAULT_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-vault-revision-key'
 import AppButton from '@/ui/AppButton.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
+import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppLinearProgress from '@/ui/AppLinearProgress.vue'
 import AppSpinner from '@/ui/AppSpinner.vue'
 import { logger } from '@/infrastructure/logging/logger'
@@ -276,8 +278,10 @@ watch(showContent, () => {
         data-testid="vault-excerpt-media-repair-start"
         :disabled="busy"
         :title="t('vault_excerpt_media_repair_action')"
+        :aria-label="t('vault_excerpt_media_repair_action')"
         @click="handleRepairClick"
       >
+        <AppIcon name="download" size="18px" />
         {{ t('vault_excerpt_media_repair_action') }}
       </AppButton>
     </div>
@@ -310,15 +314,15 @@ watch(showContent, () => {
         size="var(--text-body)"
         :aria-label="t('vault_excerpt_media_repair_progress_aria')"
       />
-      <AppButton
+      <AppIconButton
         type="button"
-        variant="outlined"
         data-testid="vault-excerpt-media-repair-cancel"
         :title="t('vault_excerpt_media_repair_cancel')"
+        :aria-label="t('vault_excerpt_media_repair_cancel')"
         @click="handleCancelClick"
       >
-        {{ t('vault_excerpt_media_repair_cancel') }}
-      </AppButton>
+        <AppIcon name="close" size="18px" />
+      </AppIconButton>
     </div>
 
     <div
@@ -328,15 +332,15 @@ watch(showContent, () => {
       data-testid="vault-excerpt-media-repair-summary"
     >
       <p class="vault-excerpt-media-repair__copy">{{ failureSummary }}</p>
-      <AppButton
+      <AppIconButton
         type="button"
-        variant="text"
         data-testid="vault-excerpt-media-repair-dismiss"
         :title="t('common_close')"
+        :aria-label="t('common_close')"
         @click="handleDismissSummary"
       >
-        {{ t('common_close') }}
-      </AppButton>
+        <AppIcon name="close" size="18px" />
+      </AppIconButton>
     </div>
   </div>
 </template>

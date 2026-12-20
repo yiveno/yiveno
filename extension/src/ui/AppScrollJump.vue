@@ -1,10 +1,14 @@
 <script setup lang="ts">
 /**
- * 长滚动面一键到顶/到底：右下角悬浮胶囊，两段 icon（chevrons-up / chevrons-down）。
- * 外围 stadium 环表示位置占比（填充=已滚过）；滚动容器由 prop 传入。
+ * 长滚动面一键到顶/到底：右下角竖排悬浮胶囊（上置顶 / 下置底）。
+ * 外围 stadium 环表示位置占比（填充=已滚过）；几何权威 design-tokens。
  */
 import { computed, onMounted, onUnmounted, ref, watch, type CSSProperties } from 'vue'
 
+import {
+  SCROLL_JUMP_RING_PATH_D,
+  SCROLL_JUMP_RING_VIEWBOX
+} from '@yiveno/design-tokens/scroll-jump-geometry'
 import { t } from '@/infrastructure/i18n/t'
 import {
   APP_SCROLL_JUMP_RING_PATH_LENGTH,
@@ -225,31 +229,24 @@ function handleJumpBottom(): void {
     data-testid="app-scroll-jump"
   >
     <!--
-      shell = 固定 footprint（胶囊 + 环间隙 + 线宽）；环绝对铺满，progress 不改尺寸。
-      SVG stadium：viewBox 对齐 shell；path 顶中起顺时针；pathLength=100。
+      竖排：上置顶 / 下置底；shell footprint 用 --scroll-jump-* token。
+      环 path 来自 design-tokens；progress=0 不挂载（round linecap 零弧端帽）。
     -->
     <div class="app-scroll-jump__shell" data-testid="app-scroll-jump-shell">
       <svg
         class="app-scroll-jump__ring"
-        viewBox="0 0 83.5 50.5"
+        :viewBox="SCROLL_JUMP_RING_VIEWBOX"
         fill="none"
         aria-hidden="true"
         focusable="false"
         data-testid="app-scroll-jump-ring"
       >
-        <!--
-          stadium：顶中起顺时针；中心线 inset 1.25；
-          外壳 83.5×50.5 = 胶囊 73×40 + 2×(4+1.25)
-        -->
+        <path class="app-scroll-jump__ring-track" pathLength="100" :d="SCROLL_JUMP_RING_PATH_D" />
         <path
-          class="app-scroll-jump__ring-track"
-          pathLength="100"
-          d="M 41.75 1.25 H 58.25 A 24 24 0 0 1 58.25 49.25 H 25.25 A 24 24 0 0 1 25.25 1.25 H 41.75"
-        />
-        <path
+          v-if="ringDashLength > 0"
           class="app-scroll-jump__ring-progress"
           pathLength="100"
-          d="M 41.75 1.25 H 58.25 A 24 24 0 0 1 58.25 49.25 H 25.25 A 24 24 0 0 1 25.25 1.25 H 41.75"
+          :d="SCROLL_JUMP_RING_PATH_D"
           :stroke-dasharray="ringDasharray"
           stroke-dashoffset="0"
           data-testid="app-scroll-jump-ring-progress"
@@ -286,12 +283,9 @@ function handleJumpBottom(): void {
 
 <style scoped>
 /*
- * 几何合同（token 化）：
- * - 一律 position:fixed 贴视口右下空白（不 absolute 压内容）
- * - 胶囊高 = 40px（对齐 AppIconButton 热区）；段宽 36px；分隔 1px → 宽 73
- * - shell padding = --space-2xs（环与边框间隙）+ 半线宽；环线宽 2.5px
- * - 默认 inset：右 --space-md、底 --space-lg；z-index:4（内容之上、弹窗之下）
- * - wrapper pointer-events:none，仅胶囊本体可点
+ * 竖排几何（token：--scroll-jump-* · design-tokens/css/scroll-jump.css）：
+ * - fixed 贴视口右下；宽收窄 = 单段 40；高 = 两段 + 分隔
+ * - 默认 inset：右 --space-md、底 --space-lg；z-index:4
  */
 .app-scroll-jump {
   z-index: 4;
@@ -322,10 +316,9 @@ function handleJumpBottom(): void {
   position: relative;
   display: inline-flex;
   box-sizing: border-box;
-  /* 固定 footprint：胶囊 73×40 + 环间隙与半线宽；progress 不改此尺寸 */
-  width: calc(73px + 2 * (var(--space-2xs) + 1.25px));
-  height: calc(40px + 2 * (var(--space-2xs) + 1.25px));
-  padding: calc(var(--space-2xs) + 1.25px);
+  width: var(--scroll-jump-shell-width);
+  height: var(--scroll-jump-shell-height);
+  padding: var(--scroll-jump-shell-pad);
   pointer-events: none;
 }
 
@@ -341,7 +334,7 @@ function handleJumpBottom(): void {
 .app-scroll-jump__ring-track,
 .app-scroll-jump__ring-progress {
   fill: none;
-  stroke-width: 2.5;
+  stroke-width: var(--scroll-jump-ring-stroke);
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -352,16 +345,16 @@ function handleJumpBottom(): void {
 
 .app-scroll-jump__ring-progress {
   stroke: var(--accent);
-  /* 禁止 dash 过渡：平滑滚动驱动弧；reduced-motion 直跳由 scroll behavior 保证 */
   transition: none;
 }
 
 .app-scroll-jump__capsule {
   display: inline-flex;
+  flex-direction: column;
   box-sizing: border-box;
   align-items: stretch;
-  width: 73px;
-  height: 40px;
+  width: var(--scroll-jump-capsule-width);
+  height: var(--scroll-jump-capsule-height);
   overflow: hidden;
   pointer-events: auto;
   border: 1px solid var(--border);
@@ -372,11 +365,12 @@ function handleJumpBottom(): void {
 
 .app-scroll-jump__seg {
   display: inline-flex;
+  flex: 0 0 auto;
   justify-content: center;
   align-items: center;
   box-sizing: border-box;
-  width: 36px;
-  height: 100%;
+  width: 100%;
+  height: var(--scroll-jump-seg);
   padding: 0;
   border: none;
   color: var(--accent);
@@ -425,8 +419,9 @@ function handleJumpBottom(): void {
 
 .app-scroll-jump__divider {
   flex: 0 0 auto;
-  width: 1px;
-  margin-block: var(--space-2xs);
+  width: auto;
+  height: var(--scroll-jump-divider);
+  margin-inline: var(--space-2xs);
   background: var(--border);
 }
 </style>

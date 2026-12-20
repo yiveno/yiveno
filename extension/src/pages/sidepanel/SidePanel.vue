@@ -2329,9 +2329,12 @@ onUnmounted(() => {
           variant="text"
           :busy="dailyReviewBusy"
           :busy-label="t('review_nav_busy')"
+          :title="t('review_nav_open')"
+          :aria-label="t('review_nav_open')"
           @click="openDailyReview"
         >
-          {{ t('review_nav_open') }}
+          <AppIcon name="note" size="18px" />
+          <span>{{ t('review_nav_open') }}</span>
         </AppButton>
         <PortraitPanel
           ref="portraitPanelRef"
@@ -2404,19 +2407,22 @@ onUnmounted(() => {
                   : t('sidepanel_sign_out_remap_flush_failed')
               }}
             </p>
-            <AppButton
+            <AppIconButton
               v-if="!signOutRemapNotice.flushOk"
               type="button"
-              variant="text"
               class="recall-website-connect-cta"
-              :busy="signOutRemapExportBusy"
-              :busy-label="t('settings_privacy_working')"
-              :title="t('sidepanel_sign_out_remap_export')"
+              :disabled="signOutRemapExportBusy"
+              :aria-busy="signOutRemapExportBusy ? 'true' : undefined"
+              :title="
+                signOutRemapExportBusy
+                  ? t('settings_privacy_working')
+                  : t('sidepanel_sign_out_remap_export')
+              "
               :aria-label="t('sidepanel_sign_out_remap_export')"
               @click="exportAfterSignOutRemap"
             >
-              {{ t('sidepanel_sign_out_remap_export') }}
-            </AppButton>
+              <AppIcon name="download" size="18px" />
+            </AppIconButton>
           </section>
 
           <!-- website_connect：探针 settle 后才填内容；槽本身始终在栈内 -->
@@ -2446,7 +2452,8 @@ onUnmounted(() => {
               :aria-label="t('sidepanel_website_connect_cta_aria')"
               @click="connectWebsiteSessionFromBanner"
             >
-              {{ t('sidepanel_website_connect_cta') }}
+              <AppIcon name="account_circle" size="18px" />
+              <span>{{ t('sidepanel_website_connect_cta') }}</span>
             </AppButton>
             <p v-if="websiteConnectError" class="recall-website-connect-error" role="alert">
               {{ websiteConnectError }}
@@ -2469,16 +2476,15 @@ onUnmounted(() => {
                 :aria-label="t('cold_start_post_release_progress_aria')"
               />
             </div>
-            <AppButton
+            <AppIconButton
               type="button"
-              variant="text"
               class="recall-post-release-dismiss"
-              :title="t('cold_start_post_release_dismiss')"
+              :title="t('cold_start_post_release_dismiss_aria')"
               :aria-label="t('cold_start_post_release_dismiss_aria')"
               @click="dismissColdStartPostReleaseBanner"
             >
-              {{ t('cold_start_post_release_dismiss') }}
-            </AppButton>
+              <AppIcon name="close" size="16px" />
+            </AppIconButton>
           </section>
         </div>
 
@@ -2495,7 +2501,8 @@ onUnmounted(() => {
             :aria-label="t('sidepanel_banner_more_hints', String(bannerOverflowCount))"
             @click="expandBannerStack"
           >
-            {{ t('sidepanel_banner_more_hints', String(bannerOverflowCount)) }}
+            <AppIcon name="chevrons_down" size="14px" aria-hidden="true" />
+            <span>{{ t('sidepanel_banner_more_hints', String(bannerOverflowCount)) }}</span>
           </button>
         </div>
       </div>
@@ -2527,9 +2534,14 @@ onUnmounted(() => {
               :description="t('popup_vault_probe_failed_body')"
             >
               <template #action>
-                <AppButton type="button" variant="outlined" @click="probeMemoryVault">
-                  {{ t('action_retry') }}
-                </AppButton>
+                <AppIconButton
+                  type="button"
+                  :title="t('action_retry')"
+                  :aria-label="t('action_retry')"
+                  @click="probeMemoryVault"
+                >
+                  <AppIcon name="refresh" size="18px" />
+                </AppIconButton>
               </template>
             </AppEmptyState>
             <!-- unknown：同几何占位，禁止猜欢迎语 / 提前挂 CTA -->
@@ -2618,6 +2630,8 @@ onUnmounted(() => {
                   v-if="showEmptyImportCta"
                   type="button"
                   variant="tonal"
+                  :title="t('popup_empty_import_bookmarks')"
+                  :aria-label="t('popup_empty_import_bookmarks')"
                   @click="handleOpenBookmarkIngestSettings"
                 >
                   {{ t('popup_empty_import_bookmarks') }}
@@ -2626,9 +2640,12 @@ onUnmounted(() => {
                   v-else
                   type="button"
                   variant="tonal"
+                  :title="t('popup_open_bookmark_settings')"
+                  :aria-label="t('popup_open_bookmark_settings')"
                   @click="handleOpenBookmarkIngestSettings"
                 >
-                  {{ t('popup_open_bookmark_settings') }}
+                  <AppIcon name="bookmark" size="18px" />
+                  <span>{{ t('popup_open_bookmark_settings') }}</span>
                 </AppButton>
               </template>
             </AppEmptyState>
@@ -3102,7 +3119,7 @@ onUnmounted(() => {
   min-height: 0;
   overflow: hidden auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
+  scrollbar-gutter: stable both-edges;
 }
 
 .recall-banner-more-slot {
@@ -3190,7 +3207,9 @@ onUnmounted(() => {
 
 /* 横幅折叠：更多提示（不计入同屏 2 条上限） */
 .recall-banner-more {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
   width: 100%;
   margin: 0;
   padding: var(--space-2xs) var(--space-sm);
@@ -3331,7 +3350,8 @@ onUnmounted(() => {
   overflow: hidden auto;
   overscroll-behavior: contain;
   scroll-behavior: smooth;
-  scrollbar-gutter: stable;
+  /* both-edges：与等宽 padding 叠加后左右视觉间距仍相等 */
+  scrollbar-gutter: stable both-edges;
 }
 
 @media (prefers-reduced-motion: reduce) {

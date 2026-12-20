@@ -139,8 +139,8 @@ const settingsPanelRef = ref<HTMLElement | null>(null)
    */
   overflow: hidden auto;
 
-  /* 内容变高出现滚动条时不挤内容横移 */
-  scrollbar-gutter: stable;
+  /* both-edges：左右对称预留；出条不横跳 */
+  scrollbar-gutter: stable both-edges;
 }
 
 .settings-panel-host {
@@ -162,8 +162,8 @@ const settingsPanelRef = ref<HTMLElement | null>(null)
   padding: var(--space-md);
   overflow: hidden auto;
 
-  /* 账户等区异步填充后出滚动条：预留 gutter，标题/栏位不横跳 */
-  scrollbar-gutter: stable;
+  /* both-edges：左右对称预留；异步出条不横跳 */
+  scrollbar-gutter: stable both-edges;
 }
 
 @media (width <= 640px) {

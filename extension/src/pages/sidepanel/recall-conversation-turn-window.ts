@@ -33,12 +33,18 @@ export function recallHiddenEarlierTurnCount(
   return recallConversationVisibleStartIndex(totalTurns, earlierRevealedCount)
 }
 
+/** Show earlier 单入口动作：再展一页 / 展完更早 / 收回默认尾窗。 */
+export type RecallEarlierRevealMode = 'page' | 'all' | 'collapse'
+
 /** 计算下一次 Show earlier 后应增加的 earlierRevealedCount。 */
 export function resolveNextEarlierTurnReveal(
   currentEarlierRevealed: number,
   totalTurns: number,
-  mode: 'page' | 'all'
+  mode: RecallEarlierRevealMode
 ): number {
+  if (mode === 'collapse') {
+    return 0
+  }
   const hidden = recallHiddenEarlierTurnCount(totalTurns, currentEarlierRevealed)
   if (hidden <= 0) {
     return currentEarlierRevealed
@@ -47,6 +53,16 @@ export function resolveNextEarlierTurnReveal(
     return currentEarlierRevealed + hidden
   }
   return currentEarlierRevealed + Math.min(RECALL_CONVERSATION_TURN_PAGE_SIZE, hidden)
+}
+
+/** 更早轮次已全部展开 → 单入口切到「收起」。 */
+export function recallCanCollapseEarlierTurns(
+  totalTurns: number,
+  earlierRevealedCount: number
+): boolean {
+  return (
+    earlierRevealedCount > 0 && recallHiddenEarlierTurnCount(totalTurns, earlierRevealedCount) === 0
+  )
 }
 
 /**

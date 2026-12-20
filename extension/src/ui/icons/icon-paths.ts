@@ -12,9 +12,11 @@ export const APP_ICON_NAMES = [
   'arrow_left',
   'arrow_up_right',
   'arrow_upward',
+  'ban',
   'bell',
   'bookmark',
   'bookmark_add',
+  'broom',
   'celebration',
   'check',
   'check_circle',
@@ -32,6 +34,7 @@ export const APP_ICON_NAMES = [
   'delete',
   'download',
   'edit_note',
+  'eraser',
   'expand_more',
   'flip_vertical',
   'fold_vertical',
@@ -74,7 +77,9 @@ export const APP_ICON_NAMES = [
   'square_pen',
   'stacks',
   'triangle_alert',
+  'undo',
   'unfold_vertical',
+  'upload',
   'user',
   'wifi_off'
 ] as const
@@ -91,9 +96,11 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   arrow_left: 'ArrowLeft',
   arrow_up_right: 'ArrowUpRight',
   arrow_upward: 'ArrowUp',
+  ban: 'Ban',
   bell: 'Bell',
   bookmark: 'Bookmark',
   bookmark_add: 'BookmarkPlus',
+  broom: 'Broom',
   celebration: 'PartyPopper',
   check: 'Check',
   check_circle: 'CircleCheck',
@@ -111,6 +118,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   delete: 'Trash2',
   download: 'Download',
   edit_note: 'Pen',
+  eraser: 'Eraser',
   expand_more: 'ChevronDown',
   flip_vertical: 'FlipVertical2',
   fold_vertical: 'FoldVertical',
@@ -153,7 +161,9 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   square_pen: 'SquarePen',
   stacks: 'Layers',
   triangle_alert: 'TriangleAlert',
+  undo: 'Undo2',
   unfold_vertical: 'UnfoldVertical',
+  upload: 'Upload',
   user: 'User',
   wifi_off: 'WifiOff'
 }
@@ -187,6 +197,11 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'M12 19V5' }]
   ] as const,
   /** Lucide Bell：设置「提醒」左栏 */
+  // Lucide Ban：忽略/拒绝（与关闭 close 语义隔离）
+  ban: [
+    ['circle', { cx: '12', cy: '12', r: '10' }],
+    ['path', { d: 'm4.9 4.9 14.2 14.2' }]
+  ] as const,
   bell: [
     ['path', { d: 'M10.268 21a2 2 0 0 0 3.464 0' }],
     [
@@ -213,6 +228,18 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
         d: 'M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z'
       }
     ]
+  ] as const,
+  // Lucide Broom：可重建缓存清理（中性，非永久删除）
+  broom: [
+    ['path', { d: 'M13.5 10.5 22 2' }],
+    [
+      'path',
+      {
+        d: 'M14.734 13.841a2 2 0 0 0-.314-2.42L12.58 9.58a2 2 0 0 0-2.421-.314l-7.657 4.461A1 1 0 0 0 2.3 15.3l6.403 6.403a1 1 0 0 0 1.571-.204z'
+      }
+    ],
+    ['path', { d: 'm5 18 2-2' }],
+    ['path', { d: 'm7.699 10.7 5.602 5.601' }]
   ] as const,
   celebration: [
     ['path', { d: 'M5.8 11.3 2 22l10.7-3.79' }],
@@ -289,6 +316,16 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6' }],
     ['path', { d: 'M3 6h18' }],
     ['path', { d: 'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2' }]
+  ] as const,
+  // Lucide Eraser：抹学习/信号/行为等记录（非删资产；配 danger tone）
+  eraser: [
+    [
+      'path',
+      {
+        d: 'M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21'
+      }
+    ],
+    ['path', { d: 'm5.082 11.09 8.828 8.828' }]
   ] as const,
   download: [
     ['path', { d: 'M12 15V3' }],
@@ -608,6 +645,11 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'M12 9v4' }],
     ['path', { d: 'M12 17h.01' }]
   ] as const,
+  // Lucide Undo2：撤销（如了解事实软删回退）
+  undo: [
+    ['path', { d: 'M9 14 4 9l5-5' }],
+    ['path', { d: 'M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11' }]
+  ] as const,
   // Lucide UnfoldVertical：书签树全部展开
   unfold_vertical: [
     ['path', { d: 'M12 22v-6' }],
@@ -618,6 +660,12 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'M22 12h-2' }],
     ['path', { d: 'm15 19-3 3-3-3' }],
     ['path', { d: 'm15 5-3-3-3 3' }]
+  ] as const,
+  // Lucide Upload：从备份恢复
+  upload: [
+    ['path', { d: 'M12 3v12' }],
+    ['path', { d: 'm17 8-5-5-5 5' }],
+    ['path', { d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' }]
   ] as const,
   user: [
     ['path', { d: 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2' }],

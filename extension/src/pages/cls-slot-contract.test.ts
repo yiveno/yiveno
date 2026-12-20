@@ -238,15 +238,15 @@ describe('CLS 槽 · Settings DEF-03~09', () => {
     expect(vue).not.toMatch(/settings_voice_recall_open_hint[\s\S]{0,200}#extra-hint/)
   })
 
-  it('快捷键外跳行：无重复 label 空槽；文案后 open_in_new；无重复 title', () => {
+  it('快捷键外跳行：无重复 label 空槽；纯 icon open_in_new + aria/title', () => {
     const vue = readSrc('settings/SettingsSectionPanels.vue')
     const css = readSrc('settings/settings-panel.css')
     expect(vue).not.toMatch(/AppFieldRow[^>]*settings_open_shortcuts/)
     expect(vue).toMatch(
-      /settings-shortcuts-open-row[\s\S]*?settings_open_shortcuts_action[\s\S]*?AppIcon name="open_in_new"/
+      /settings-shortcuts-open-row[\s\S]*?AppIconButton[\s\S]*?settings_open_shortcuts_action[\s\S]*?AppIcon name="open_in_new"/
     )
     expect(vue).not.toMatch(
-      /settings-shortcuts-open-row[\s\S]*?:title="t\('settings_open_shortcuts_action'\)"/
+      /settings-shortcuts-open-row[\s\S]*\{\{\s*t\('settings_open_shortcuts_action'\)\s*\}\}/
     )
     expect(css).toMatch(/\.settings-shortcuts-open-row\s*\{[\s\S]*?justify-content:\s*flex-end/)
   })
@@ -271,7 +271,7 @@ describe('CLS 槽 · Settings DEF-03~09', () => {
       /settings-personalization-footer-row[\s\S]*?settings-personalization-status-row[\s\S]*?settings-personalization-import-btn/
     )
     expect(vue).toMatch(
-      /class="settings-personalization-import-btn"[\s\S]*?variant="outlined"[\s\S]*?AppIcon name="clipboard_paste"[\s\S]*?settings_personalization_import_open/
+      /class="settings-personalization-import-btn"[\s\S]*?variant="outlined"[\s\S]*?AppIcon name="clipboard_paste"[\s\S]*?<span>\{\{\s*t\('settings_personalization_import_open'\)\s*\}\}<\/span>/
     )
     expect(vue).toMatch(/\.settings-personalization-status-row\s*\{[\s\S]*?flex:\s*1\s+1\s+0/)
     expect(vue).toMatch(/\.settings-personalization-import-btn\s*\{[\s\S]*?flex:\s*0\s+0\s+auto/)
@@ -374,7 +374,11 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
     const vue = readSrc('../ui/AppAccountIdentityChip.vue')
     expect(vue).toMatch(/app-account-identity-chip__icon-slot/)
     expect(vue).toMatch(/\.app-account-identity-chip__icon-slot\s*\{[^}]*width:\s*14px/)
-    expect(vue).toMatch(/\.app-account-identity-chip\s*\{[\s\S]*?min-width:\s*4\.25rem/)
+    // 定版 v1.87：胶囊缩短 = fit-content + min-width:0（禁 4.25rem 硬锁撑宽）
+    expect(vue).toMatch(
+      /\.app-account-identity-chip\s*\{[\s\S]*?width:\s*fit-content[\s\S]*?min-width:\s*0/
+    )
+    expect(vue).not.toMatch(/\.app-account-identity-chip\s*\{[^}]*min-width:\s*4\.25rem/)
   })
 
   it('DEF-02：分区顶错误槽无错误零高；保留 aria-live；无 template v-if=true', () => {

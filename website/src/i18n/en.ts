@@ -197,7 +197,7 @@ export const en = {
   'pricing.pro.confirming': 'Confirming your subscription…',
   'pricing.pro.until_free': 'Pro until {date}, then Free.',
   'pricing.plan.unknown': 'We could not confirm your plan yet',
-  'pricing.plan.retry': 'Check again',
+  'pricing.plan.retry': 'Retry',
   'pricing.checkout.pending':
     'Checking your checkout. If you paid, Pro usually shows within a few seconds — refresh if the plan below still says Free.',
   'pricing.checkout.failed': "Payment didn't go through. You can try Subscribe again.",

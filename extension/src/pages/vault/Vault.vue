@@ -1939,7 +1939,8 @@ onUnmounted(() => {
   border-radius: 0;
   background: var(--surface);
   overflow-y: auto;
-  scrollbar-gutter: stable;
+  /* both-edges：左右对称预留槽宽，避免仅右侧 gutter+padding 叠宽 */
+  scrollbar-gutter: stable both-edges;
 }
 
 .vault-panel {
@@ -2193,11 +2194,14 @@ onUnmounted(() => {
   min-height: 0;
   padding: var(--space-md);
   overflow-y: auto;
-  scrollbar-gutter: stable;
+  /* both-edges：内容盒左右视觉间距相等；条显隐/变宽不改内容位 */
+  scrollbar-gutter: stable both-edges;
 }
 
 .vault-panel-body--inner-scroll {
   overflow: hidden;
+  /* 真滚动在子列表：外层勿再占 gutter，避免右侧重叠预留 */
+  scrollbar-gutter: auto;
 }
 
 @media (width <= 640px) {

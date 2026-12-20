@@ -15,4 +15,19 @@ describe('WebsiteScrollJump fixed 定位契约', () => {
     expect(vue).not.toMatch(/position:\s*props\.position/)
     expect(vue).toMatch(/insetRight:\s*'var\(--space-md\)'/)
   })
+
+  it('progress=0 不挂载进度弧（防 round linecap 端帽圆点）', () => {
+    const vue = readFileSync(vuePath, 'utf8')
+    expect(vue).toMatch(/v-if="ringDashLength\s*>\s*0"/)
+    expect(vue).toMatch(/website-scroll-jump-ring-progress/)
+  })
+
+  it('竖排：column + 共享 geometry；禁横排旧 viewBox', () => {
+    const vue = readFileSync(vuePath, 'utf8')
+    expect(vue).toMatch(/flex-direction:\s*column/)
+    expect(vue).toMatch(/@yiveno\/design-tokens\/scroll-jump-geometry/)
+    expect(vue).toMatch(/SCROLL_JUMP_RING_PATH_D/)
+    expect(vue).not.toMatch(/viewBox="0 0 83\.5 50\.5"/)
+    expect(vue).not.toMatch(/width:\s*73px/)
+  })
 })

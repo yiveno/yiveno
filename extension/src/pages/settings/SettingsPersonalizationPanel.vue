@@ -689,6 +689,7 @@ async function handleDeleteFact(factId: string): Promise<void> {
       durationMs: UNDO_DELETE_MS,
       action: {
         label: props.t('settings_personalization_undo_delete'),
+        icon: 'undo',
         onClick: () => {
           void undoDeleteFact(factId, restoreFact)
         }
@@ -947,9 +948,14 @@ function toggleExpiredUnderstanding(): void {
 
     <div v-if="loadState === 'error'" class="settings-card-stack">
       <p class="settings-error" role="alert">{{ t('settings_personalization_load_error') }}</p>
-      <AppButton type="button" variant="outlined" @click="reload">{{
-        t('action_retry')
-      }}</AppButton>
+      <AppIconButton
+        type="button"
+        :title="t('action_retry')"
+        :aria-label="t('action_retry')"
+        @click="reload"
+      >
+        <AppIcon name="refresh" size="18px" />
+      </AppIconButton>
     </div>
 
     <div class="settings-card-stack" :aria-busy="loadState === 'loading'">
@@ -1026,9 +1032,14 @@ function toggleExpiredUnderstanding(): void {
                   }}</template>
                   <template v-else-if="saveStatus === 'error'">
                     {{ t('settings_personalization_save_status_error') }}
-                    <AppButton type="button" variant="text" @click="persistDraft">{{
-                      t('action_retry')
-                    }}</AppButton>
+                    <AppIconButton
+                      type="button"
+                      :title="t('action_retry')"
+                      :aria-label="t('action_retry')"
+                      @click="persistDraft"
+                    >
+                      <AppIcon name="refresh" size="18px" />
+                    </AppIconButton>
                   </template>
                   <template v-else-if="saveStatus === 'dirty'">{{
                     t('settings_personalization_save_status_dirty')
@@ -1292,14 +1303,16 @@ function toggleExpiredUnderstanding(): void {
                 :hint="t('settings_personalization_clear_all_hint')"
               >
                 <template #value>
-                  <AppButton
+                  <AppIconButton
                     v-if="!clearAllConfirm"
                     type="button"
-                    variant="outlined"
+                    tone="danger"
+                    :title="t('settings_personalization_clear_all_btn')"
+                    :aria-label="t('settings_personalization_clear_all_btn')"
                     @click="clearAllConfirm = true"
                   >
-                    {{ t('settings_personalization_clear_all_btn') }}
-                  </AppButton>
+                    <AppIcon name="delete" size="18px" />
+                  </AppIconButton>
                   <AppButtonGroup v-else justify="end">
                     <AppButton type="button" variant="text" @click="clearAllConfirm = false">
                       {{ t('common_cancel') }}
@@ -1350,17 +1363,21 @@ function toggleExpiredUnderstanding(): void {
                   type="button"
                   variant="outlined"
                   :busy="exportBusy"
+                  :title="t('settings_personalization_export_md')"
                   @click="handleExport('md')"
                 >
-                  {{ t('settings_personalization_export_md') }}
+                  <AppIcon name="download" size="18px" />
+                  <span>{{ t('settings_personalization_export_md') }}</span>
                 </AppButton>
                 <AppButton
                   type="button"
                   variant="outlined"
                   :busy="exportBusy"
+                  :title="t('settings_personalization_export_json')"
                   @click="handleExport('json')"
                 >
-                  {{ t('settings_personalization_export_json') }}
+                  <AppIcon name="download" size="18px" />
+                  <span>{{ t('settings_personalization_export_json') }}</span>
                 </AppButton>
               </AppButtonGroup>
             </div>
@@ -1391,9 +1408,8 @@ function toggleExpiredUnderstanding(): void {
       <div class="settings-personalization-instruction-box">
         <pre class="settings-personalization-instruction">{{ instructionText }}</pre>
         <div class="settings-personalization-instruction-fade" aria-hidden="true" />
-        <AppButton
+        <AppIconButton
           type="button"
-          variant="outlined"
           class="settings-personalization-copy-capsule"
           :disabled="copyInstructionBusy"
           :data-copy-state="copyInstructionDone ? 'done' : copyInstructionBusy ? 'busy' : 'idle'"
@@ -1409,13 +1425,8 @@ function toggleExpiredUnderstanding(): void {
           "
           @click="handleCopyInstruction"
         >
-          <AppIcon :name="copyInstructionDone ? 'check_circle' : 'content_copy'" />
-          <span>{{
-            copyInstructionDone
-              ? t('settings_personalization_instruction_copied_btn')
-              : t('settings_personalization_copy_instruction')
-          }}</span>
-        </AppButton>
+          <AppIcon :name="copyInstructionDone ? 'check' : 'content_copy'" size="18px" />
+        </AppIconButton>
       </div>
     </AppModal>
 
@@ -1629,17 +1640,12 @@ function toggleExpiredUnderstanding(): void {
   pointer-events: none;
 }
 
-/* E2：框内右下角复制胶囊；定高定最小宽，复制态不挤弹窗 */
+/* E2：框内右下角纯 icon 复制；40×40 热区与 AppIconButton 对齐，态切换零位移 */
 .settings-personalization-instruction-box :deep(.settings-personalization-copy-capsule) {
   position: absolute;
   right: var(--space-sm);
   bottom: var(--space-sm);
   z-index: 2;
-  min-width: 5.5rem;
-  min-height: 32px;
-  padding: 0 var(--space-sm);
-  border-radius: var(--radius-full);
-  font-size: var(--text-caption);
   color: var(--on-surface);
   background: var(--surface-raised);
   box-shadow: var(--shadow-ink-sm);
@@ -1648,12 +1654,6 @@ function toggleExpiredUnderstanding(): void {
 .settings-personalization-instruction-box
   :deep(.settings-personalization-copy-capsule:hover:not(:disabled)) {
   background: color-mix(in srgb, var(--on-surface) 6%, var(--surface-raised));
-}
-
-.settings-personalization-instruction-box
-  :deep(.settings-personalization-copy-capsule:focus-visible) {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 
 .settings-personalization-compare {

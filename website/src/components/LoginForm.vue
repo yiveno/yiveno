@@ -730,10 +730,28 @@ function scheduleClearLoadingIfStillHere(): void {
               <button
                 type="button"
                 class="login-form__otp-resend"
+                :title="t('login.resend.aria')"
                 :aria-label="t('login.resend.aria')"
                 :disabled="oauthOrConnectBusy || resendSecondsLeft > 0 || !captchaToken"
                 @click="resendEmailCode"
               >
+                <svg
+                  class="login-form__otp-resend-icon"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+                  <path d="M21 3v5h-5" />
+                  <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+                  <path d="M8 16H3v5" />
+                </svg>
                 <template v-if="resendSecondsLeft > 0">
                   {{ t('login.resend.beforeSeconds') }}
                   <span :key="resendSecondsLeft" class="login-form__resend-sec">{{
@@ -1101,7 +1119,10 @@ function scheduleClearLoadingIfStillHere(): void {
 }
 
 .login-form__otp-resend {
+  display: inline-flex;
   flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2xs);
   max-width: 46%;
   padding: 0 var(--space-sm);
   border: none;
@@ -1120,6 +1141,10 @@ function scheduleClearLoadingIfStillHere(): void {
     color var(--motion-duration-short) var(--motion-easing-standard),
     background-color var(--motion-duration-short) var(--motion-easing-standard),
     opacity var(--motion-duration-short) var(--motion-easing-standard);
+}
+
+.login-form__otp-resend-icon {
+  flex-shrink: 0;
 }
 
 /* ⑤ 倒计时秒数轻闪 */

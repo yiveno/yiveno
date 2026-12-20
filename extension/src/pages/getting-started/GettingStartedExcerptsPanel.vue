@@ -11,6 +11,7 @@ import {
 } from '@/infrastructure/storage/first-recall-onboarding-storage'
 import { markInstallOnboardingDone } from '@/infrastructure/storage/install-onboarding-storage'
 import AppButton from '@/ui/AppButton.vue'
+import AppIcon from '@/ui/icons/AppIcon.vue'
 import { openGettingStartedRecallShell } from '@/pages/getting-started/getting-started-actions'
 import {
   deriveGettingStartedExcerptPhase,
@@ -185,8 +186,15 @@ onUnmounted(() => {
       <p class="gs-excerpts__error">
         {{ inventoryLoadError || t('getting_started_excerpts_load_failed') }}
       </p>
-      <AppButton type="button" variant="tonal" @click="refreshExcerpts">
-        {{ t('getting_started_consent_retry') }}
+      <AppButton
+        type="button"
+        variant="tonal"
+        :title="t('getting_started_consent_retry')"
+        :aria-label="t('getting_started_consent_retry')"
+        @click="refreshExcerpts"
+      >
+        <AppIcon name="refresh" size="18px" />
+        {{ t('detail_retry') }}
       </AppButton>
     </div>
 

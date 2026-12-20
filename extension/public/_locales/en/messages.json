@@ -187,9 +187,6 @@
   "omnibox_lookup_failed": {
     "message": "Couldn't look that up just now — try again, or open Vault"
   },
-  "selection_toolbar_capture_echo_open": {
-    "message": "Open reference"
-  },
   "selection_toolbar_capture_echo_open_aria": {
     "message": "Open the related saved item"
   },
@@ -335,9 +332,6 @@
   "cold_start_post_release_progress_aria": {
     "message": "Vault organizing progress"
   },
-  "cold_start_post_release_dismiss": {
-    "message": "Dismiss"
-  },
   "cold_start_post_release_dismiss_aria": {
     "message": "Dismiss background setup notice"
   },
@@ -420,7 +414,7 @@
     "message": "Hang on—looking at what’s in your vault."
   },
   "sidepanel_banner_more_hints": {
-    "message": "More tips ($1)",
+    "message": "More ($1)",
     "placeholders": {
       "count": {
         "content": "$1",
@@ -613,16 +607,16 @@
     "message": "Opened recently"
   },
   "sidepanel_page_context_none": {
-    "message": "Don’t use this page"
+    "message": "Off"
   },
   "sidepanel_page_context_combine": {
-    "message": "Combine with this page"
+    "message": "Combine"
   },
   "sidepanel_page_context_combine_hint": {
     "message": "current page context"
   },
   "sidepanel_page_context_only_site": {
-    "message": "Only this site"
+    "message": "This site"
   },
   "sidepanel_page_context_only_site_hint": {
     "message": "Results stay on this site. Other sources stay out."
@@ -823,7 +817,7 @@
     "message": "Change type"
   },
   "popup_recall_echo_drop_term": {
-    "message": "Not this"
+    "message": "Drop"
   },
   "popup_dismiss_candidates": {
     "message": "None of these"
@@ -920,7 +914,7 @@
     }
   },
   "popup_show_more_count": {
-    "message": "Show $1 more",
+    "message": "+$1",
     "placeholders": {
       "count": {
         "content": "$1",
@@ -929,13 +923,16 @@
     }
   },
   "popup_show_all_count": {
-    "message": "Show all $1",
+    "message": "All $1",
     "placeholders": {
       "count": {
         "content": "$1",
         "example": "6"
       }
     }
+  },
+  "popup_show_less": {
+    "message": "Less"
   },
   "popup_recall_visible_cap_note": {
     "message": "Only the first $1 are shown.",
@@ -947,7 +944,7 @@
     }
   },
   "recall_show_earlier_turns_count": {
-    "message": "Show $1 earlier",
+    "message": "Earlier $1",
     "placeholders": {
       "count": {
         "content": "$1",
@@ -956,13 +953,16 @@
     }
   },
   "recall_show_all_earlier_turns_count": {
-    "message": "Show all $1 earlier",
+    "message": "All earlier $1",
     "placeholders": {
       "count": {
         "content": "$1",
         "example": "12"
       }
     }
+  },
+  "recall_collapse_earlier_turns": {
+    "message": "Less"
   },
   "popup_reply_miss": {
     "message": "Nothing close enough turned up. Try another detail that stuck with you."
@@ -1417,7 +1417,7 @@
     "message": "Unavailable while the voice shortcut is off."
   },
   "settings_toggle_voice_result_notification_goto_shortcuts": {
-    "message": "Open Shortcuts"
+    "message": "Shortcuts"
   },
   "settings_color_mode_legend": {
     "message": "Color mode"
@@ -1570,9 +1570,6 @@
   "settings_dual_thread_delete_contributed": {
     "message": "Delete contributed summaries"
   },
-  "settings_dual_thread_delete_contributed_action": {
-    "message": "Delete contributed summaries"
-  },
   "settings_dual_thread_delete_contributed_done": {
     "message": "Contributed summaries deleted"
   },
@@ -1633,9 +1630,6 @@
   "settings_data_clear_recall_adaptation": {
     "message": "Clear local finding adaptation records"
   },
-  "settings_data_clear_recall_adaptation_action": {
-    "message": "Clear signals"
-  },
   "settings_data_clear_recall_adaptation_confirm": {
     "message": "This clears finding ranking records and local run diagnostics only. Your vault, bookmarks, and sync settings stay. Continue?"
   },
@@ -1691,17 +1685,11 @@
   "settings_privacy_export": {
     "message": "Export full backup"
   },
-  "settings_privacy_export_action": {
-    "message": "Export"
-  },
   "settings_privacy_export_done": {
     "message": "Exported from this device"
   },
   "settings_privacy_restore": {
     "message": "Restore backup"
-  },
-  "settings_privacy_restore_action": {
-    "message": "Restore"
   },
   "settings_privacy_restore_done": {
     "message": "Restored $ITEMS$ saved items and $NOTES$ notes (skipped $SKIPPED$)",
@@ -1719,9 +1707,6 @@
   },
   "settings_privacy_delete_cloud": {
     "message": "Delete cloud memories"
-  },
-  "settings_privacy_delete_cloud_action": {
-    "message": "Delete"
   },
   "settings_privacy_delete_cloud_confirm": {
     "message": "This permanently deletes cloud memories and backups (not recoverable from backup). Local data stays by default. Continue?"
@@ -1975,7 +1960,7 @@
     "message": "Move these saves into the current account (they stay on this device). Bookmark records move too; cloud sync still needs Pro."
   },
   "settings_login_migration_export": {
-    "message": "Export backup"
+    "message": "Export"
   },
   "settings_login_migration_export_hint": {
     "message": "Download a JSON backup, then remove the copies on this device"
@@ -2557,7 +2542,7 @@
     "message": "$1 excerpts still have images that aren’t saved on this device ($2 images). Tap once to save them one by one."
   },
   "vault_excerpt_media_repair_action": {
-    "message": "Save images on this device"
+    "message": "Save local"
   },
   "vault_excerpt_media_repair_progress": {
     "message": "Saved $1 · failed $2 · left $3"
@@ -2602,9 +2587,6 @@
     "message": "Removes rebuildable page screenshots only. Excerpt images stay until you delete those excerpts.",
     "description": "UI string"
   },
-  "settings_media_clear_previews_action": {
-    "message": "Clear previews"
-  },
   "settings_media_clear_previews_done": {
     "message": "Cleared $1 page previews"
   },
@@ -2646,7 +2628,7 @@
     "message": "This excerpt was removed from your vault and will not appear in Find results."
   },
   "detail_open_vault": {
-    "message": "Open vault"
+    "message": "Vault"
   },
   "detail_back_to_vault": {
     "message": "Back to vault"
@@ -2664,7 +2646,7 @@
     "message": "This memory type isn’t supported on this page. Open it again from your vault."
   },
   "detail_open_bookmark": {
-    "message": "Open bookmark"
+    "message": "Bookmark"
   },
   "detail_bookmark_index_only": {
     "message": "Only index info is saved here—the original page content isn’t stored."
@@ -2691,7 +2673,7 @@
     "message": "Text excerpt"
   },
   "detail_open_source": {
-    "message": "Open original"
+    "message": "Original"
   },
   "detail_delete": {
     "message": "Delete excerpt"
@@ -2790,10 +2772,10 @@
     "message": "Saved first frame only"
   },
   "detail_excerpt_media_retry": {
-    "message": "Try again"
+    "message": "Retry"
   },
   "detail_excerpt_media_manual_save": {
-    "message": "Save local copy"
+    "message": "Save local"
   },
   "detail_excerpt_media_fail_auth": {
     "message": "Sign in on the original site first, then save this image"
@@ -2931,7 +2913,7 @@
     "message": "Your first memories are in. Ask me whenever you want to find something."
   },
   "popup_open_bookmark_settings": {
-    "message": "Open bookmark settings"
+    "message": "Bookmarks"
   },
   "getting_started_try_demo_line": {
     "message": "Save a demo line first"
@@ -3823,7 +3805,7 @@
     "message": "A one-screen look at new connections organized within the last half hour."
   },
   "review_nav_open": {
-    "message": "Daily review"
+    "message": "Review"
   },
   "review_nav_busy": {
     "message": "Opening…"
@@ -3959,7 +3941,7 @@
     "message": "Nothing newly organized yesterday"
   },
   "review_open_vault": {
-    "message": "Open vault"
+    "message": "Vault"
   },
   "review_open_source": {
     "message": "Open source"
@@ -4022,9 +4004,6 @@
   "settings_behavior_clear_hint": {
     "message": "Removes local visit stats for this account on this device. Doesn’t change Chrome history.",
     "description": "UI string"
-  },
-  "settings_behavior_clear_action": {
-    "message": "Clear activity data"
   },
   "settings_behavior_clear_done": {
     "message": "Browsing activity data cleared"
@@ -4207,7 +4186,7 @@
     "message": "Inferred — approve or ignore"
   },
   "portrait_pending_entry": {
-    "message": "Review pending preferences ($1 clusters)",
+    "message": "$1 pending",
     "placeholders": {
       "count": {
         "content": "$1",
@@ -4216,7 +4195,7 @@
     }
   },
   "portrait_pending_entry_hidden": {
-    "message": "Review low-evidence preferences ($1)",
+    "message": "$1 weak",
     "placeholders": {
       "count": {
         "content": "$1",
@@ -4412,7 +4391,7 @@
     }
   },
   "portrait_entry_open": {
-    "message": "What I know about you"
+    "message": "About you"
   },
   "portrait_entry_busy": {
     "message": "Loading…"
@@ -4456,9 +4435,6 @@
   },
   "settings_behavior_clear_confirm": {
     "message": "This clears browsing activity stats for this account on this device. Chrome history is not changed."
-  },
-  "portrait_pending_close": {
-    "message": "Close"
   },
   "settings_login_migration_recommended": {
     "message": " (Recommended)"
@@ -4692,10 +4668,10 @@
     "message": "Export anyway"
   },
   "settings_personalization_export_md": {
-    "message": "Export Markdown"
+    "message": "Markdown"
   },
   "settings_personalization_export_json": {
-    "message": "Export JSON"
+    "message": "JSON"
   },
   "settings_personalization_export_done": {
     "message": "Export ready."
@@ -4713,7 +4689,7 @@
     "message": "Something went wrong. Try again."
   },
   "settings_personalization_import_open": {
-    "message": "Import from AI"
+    "message": "Import"
   },
   "settings_personalization_import_modal_title": {
     "message": "Import from AI"
@@ -5026,9 +5002,6 @@
   },
   "settings_data_clear_device": {
     "message": "Clear data on this device"
-  },
-  "settings_data_clear_device_action": {
-    "message": "Clear"
   },
   "settings_data_clear_device_confirm": {
     "message": "This permanently deletes excerpts, images, bookmark index, preferences, and behavior data stored by Yiveno on this device. Cloud copies (if any) and Chrome bookmarks stay. Unsynced data cannot be restored. Continue?"

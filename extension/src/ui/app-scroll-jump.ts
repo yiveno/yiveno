@@ -107,7 +107,10 @@ export function resolveScrollProgress(geometry: AppScrollJumpGeometry): number {
 /** 环形进度 pathLength 归一化长度（与 SVG pathLength 一致）。 */
 export const APP_SCROLL_JUMP_RING_PATH_LENGTH = 100
 
-/** progress → stroke-dasharray 已填段长度（空白段恒为 pathLength）。 */
+/**
+ * progress → stroke-dasharray 已填段长度（空白段恒为 pathLength）。
+ * 返回 0 时组件**不得**挂载进度 path（round linecap 零弧长会残留端帽圆点）。
+ */
 export function resolveScrollProgressDashLength(
   progress: number,
   pathLength = APP_SCROLL_JUMP_RING_PATH_LENGTH

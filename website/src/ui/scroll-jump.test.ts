@@ -106,7 +106,7 @@ describe('website scroll-jump', () => {
     ).toBe(1)
   })
 
-  it('环 dash 长度 = progress × pathLength', () => {
+  it('环 dash 长度 = progress × pathLength；0 表示不挂载弧', () => {
     expect(resolveScrollProgressDashLength(0)).toBe(0)
     expect(resolveScrollProgressDashLength(0.5)).toBe(50)
     expect(resolveScrollProgressDashLength(1)).toBe(100)

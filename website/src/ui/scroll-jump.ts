@@ -105,7 +105,10 @@ export function resolveScrollProgress(geometry: ScrollJumpGeometry): number {
   return raw
 }
 
-/** progress → stroke-dasharray 已填段长度（空白段恒为 pathLength）。 */
+/**
+ * progress → stroke-dasharray 已填段长度（空白段恒为 pathLength）。
+ * 返回 0 时组件不得挂载进度 path（round linecap 零弧长会残留端帽圆点）。
+ */
 export function resolveScrollProgressDashLength(
   progress: number,
   pathLength = SCROLL_JUMP_RING_PATH_LENGTH

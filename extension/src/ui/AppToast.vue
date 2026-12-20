@@ -66,8 +66,17 @@ function handleFocusOut(event: FocusEvent): void {
   >
     <AppIcon class="app-toast__icon" :name="iconByTone[props.tone]" size="18px" />
     <p class="app-toast__message">{{ props.message }}</p>
-    <button v-if="props.action" type="button" class="app-toast__action" @click="handleAction">
-      {{ props.action.label }}
+    <button
+      v-if="props.action"
+      type="button"
+      class="app-toast__action"
+      :class="{ 'app-toast__action--icon': Boolean(props.action.icon) }"
+      :title="props.action.label"
+      :aria-label="props.action.label"
+      @click="handleAction"
+    >
+      <AppIcon v-if="props.action.icon" :name="props.action.icon" size="18px" />
+      <template v-else>{{ props.action.label }}</template>
     </button>
     <button
       type="button"
@@ -139,6 +148,16 @@ function handleFocusOut(event: FocusEvent): void {
   color: var(--accent);
   background: transparent;
   cursor: pointer;
+}
+
+/* 纯 icon 动作：与 dismiss 同热区 40×40，无可见文案 */
+.app-toast__action--icon {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
 }
 
 .app-toast__action:hover {

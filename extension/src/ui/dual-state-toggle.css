@@ -1,0 +1,21 @@
+/**
+ * 双态切换单入口：同一 chevron 随展开态旋转 180°。
+ * 时长/缓动用设计 token；prefers-reduced-motion 直接切态。
+ */
+
+.ui-dual-toggle-chevron {
+  display: inline-flex;
+  flex-shrink: 0;
+  transition: transform var(--motion-duration-fast) var(--motion-easing-standard);
+  transform: rotate(0deg);
+}
+
+.ui-dual-toggle-chevron--expanded {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-dual-toggle-chevron {
+    transition: none;
+  }
+}

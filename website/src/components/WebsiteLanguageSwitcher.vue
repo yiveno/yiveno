@@ -29,9 +29,8 @@ const preference = ref<WebsiteUiLocalePreference>('system')
 const open = ref(false)
 const rootEl = ref<HTMLElement | null>(null)
 const effective = computed(() => getWebsiteEffectiveUiLocale(preference.value))
-const triggerLabel = computed(
-  () => LOCALE_OPTIONS.find(o => o.id === effective.value)?.label ?? 'English'
-)
+/** 触发器短码（B · globe + 语言短码）；菜单选项仍用全称（C） */
+const triggerLabel = computed(() => (effective.value === 'zh_CN' ? 'ZH' : 'EN'))
 
 onMounted(() => {
   preference.value = readWebsiteUiLocalePreference()

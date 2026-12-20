@@ -14,7 +14,6 @@ import {
   BOOKMARK_VAULT_ROW_HEIGHT
 } from '@/core/memory/bookmark-vault-index'
 import { t } from '@/infrastructure/i18n/t'
-import AppButton from '@/ui/AppButton.vue'
 import AppEmptyState from '@/ui/AppEmptyState.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppLinearProgress from '@/ui/AppLinearProgress.vue'
@@ -268,18 +267,19 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
       >
         <p class="vault-empty-title">{{ t('vault_bookmark_import_failed_title') }}</p>
         <p class="vault-empty-copy">{{ result.importSurface.reason }}</p>
-        <AppButton
+        <AppIconButton
           type="button"
-          variant="tonal"
           :disabled="retryingBookmarkImport"
-          @click="emit('retryBookmarkImport')"
-        >
-          {{
+          :title="
             retryingBookmarkImport
               ? t('vault_bookmark_import_progress_indeterminate')
               : t('vault_bookmark_import_retry')
-          }}
-        </AppButton>
+          "
+          :aria-label="t('vault_bookmark_import_retry')"
+          @click="emit('retryBookmarkImport')"
+        >
+          <AppIcon name="refresh" size="18px" />
+        </AppIconButton>
       </div>
       <AppEmptyState
         v-else-if="result.importSurface.type === 'empty'"
@@ -365,18 +365,19 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
           role="alert"
         >
           <p class="vault-import-detail">{{ result.importSurface.banner.reason }}</p>
-          <AppButton
+          <AppIconButton
             type="button"
-            variant="tonal"
             :disabled="retryingBookmarkImport"
-            @click="emit('retryBookmarkImport')"
-          >
-            {{
+            :title="
               retryingBookmarkImport
                 ? t('vault_bookmark_import_progress_indeterminate')
                 : t('vault_bookmark_import_retry')
-            }}
-          </AppButton>
+            "
+            :aria-label="t('vault_bookmark_import_retry')"
+            @click="emit('retryBookmarkImport')"
+          >
+            <AppIcon name="refresh" size="18px" />
+          </AppIconButton>
         </div>
       </div>
       <!-- 书签树只读：永不进编辑勾选 -->

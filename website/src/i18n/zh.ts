@@ -183,7 +183,7 @@ export const zh = {
   'pricing.pro.confirming': '正在确认订阅…',
   'pricing.pro.until_free': 'Pro 将于 {date} 转为 Free。',
   'pricing.plan.unknown': '暂时无法确认套餐',
-  'pricing.plan.retry': '重新确认',
+  'pricing.plan.retry': '重试',
   'pricing.checkout.pending':
     '正在核对结账。若已付款，Pro 通常几秒内生效——若下方仍是 Free，可刷新。',
   'pricing.checkout.failed': '付款未成功。你可以再试一次订阅。',

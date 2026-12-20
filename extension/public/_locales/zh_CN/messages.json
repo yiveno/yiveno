@@ -187,9 +187,6 @@
   "omnibox_lookup_failed": {
     "message": "刚才没查成——再试一次，或打开金库"
   },
-  "selection_toolbar_capture_echo_open": {
-    "message": "展开参考"
-  },
   "selection_toolbar_capture_echo_open_aria": {
     "message": "打开相关的旧存条目"
   },
@@ -335,9 +332,6 @@
   "cold_start_post_release_progress_aria": {
     "message": "金库整理进度"
   },
-  "cold_start_post_release_dismiss": {
-    "message": "关闭"
-  },
   "cold_start_post_release_dismiss_aria": {
     "message": "关闭后台设置提示"
   },
@@ -420,7 +414,7 @@
     "message": "稍等一下，正在看看你的库里有什么。"
   },
   "sidepanel_banner_more_hints": {
-    "message": "更多提示（$1）",
+    "message": "更多（$1）",
     "placeholders": {
       "count": {
         "content": "$1",
@@ -613,16 +607,16 @@
     "message": "最近打开过"
   },
   "sidepanel_page_context_none": {
-    "message": "不结合当前页"
+    "message": "不结合"
   },
   "sidepanel_page_context_combine": {
-    "message": "结合当前页面"
+    "message": "结合"
   },
   "sidepanel_page_context_combine_hint": {
     "message": "当前页面上下文"
   },
   "sidepanel_page_context_only_site": {
-    "message": "仅此站点"
+    "message": "本站"
   },
   "sidepanel_page_context_only_site_hint": {
     "message": "结果只来自这个站点，其它来源不参与。"
@@ -823,7 +817,7 @@
     "message": "换类型"
   },
   "popup_recall_echo_drop_term": {
-    "message": "不要这个词"
+    "message": "不要"
   },
   "popup_dismiss_candidates": {
     "message": "都不是"
@@ -920,7 +914,7 @@
     }
   },
   "popup_show_more_count": {
-    "message": "再显示 $1 条",
+    "message": "+$1",
     "placeholders": {
       "count": {
         "content": "$1",
@@ -929,13 +923,16 @@
     }
   },
   "popup_show_all_count": {
-    "message": "显示全部 $1 条",
+    "message": "全部 $1",
     "placeholders": {
       "count": {
         "content": "$1",
         "example": "6"
       }
     }
+  },
+  "popup_show_less": {
+    "message": "收起"
   },
   "popup_recall_visible_cap_note": {
     "message": "仅显示前 $1 条。",
@@ -947,7 +944,7 @@
     }
   },
   "recall_show_earlier_turns_count": {
-    "message": "显示更早的 $1 条",
+    "message": "更早 $1",
     "placeholders": {
       "count": {
         "content": "$1",
@@ -956,13 +953,16 @@
     }
   },
   "recall_show_all_earlier_turns_count": {
-    "message": "显示全部更早的 $1 条",
+    "message": "全部更早 $1",
     "placeholders": {
       "count": {
         "content": "$1",
         "example": "12"
       }
     }
+  },
+  "recall_collapse_earlier_turns": {
+    "message": "收起"
   },
   "popup_reply_miss": {
     "message": "没有足够接近的结果。试试另一个你记得住的细节。"
@@ -1417,7 +1417,7 @@
     "message": "快捷键栏的语音总开关未开启时，本项不可用。"
   },
   "settings_toggle_voice_result_notification_goto_shortcuts": {
-    "message": "去快捷键"
+    "message": "快捷键"
   },
   "settings_color_mode_legend": {
     "message": "颜色模式"
@@ -1570,9 +1570,6 @@
   "settings_dual_thread_delete_contributed": {
     "message": "删除已贡献的汇总"
   },
-  "settings_dual_thread_delete_contributed_action": {
-    "message": "删除已贡献的汇总"
-  },
   "settings_dual_thread_delete_contributed_done": {
     "message": "已删除贡献的汇总"
   },
@@ -1633,9 +1630,6 @@
   "settings_data_clear_recall_adaptation": {
     "message": "清除本机找东西学习记录"
   },
-  "settings_data_clear_recall_adaptation_action": {
-    "message": "清除信号"
-  },
   "settings_data_clear_recall_adaptation_confirm": {
     "message": "仅清除找东西排序记录与本地运行记录。金库、书签与同步设置不变。继续？"
   },
@@ -1691,17 +1685,11 @@
   "settings_privacy_export": {
     "message": "导出完整备份"
   },
-  "settings_privacy_export_action": {
-    "message": "导出"
-  },
   "settings_privacy_export_done": {
     "message": "已从本机导出"
   },
   "settings_privacy_restore": {
     "message": "恢复备份"
-  },
-  "settings_privacy_restore_action": {
-    "message": "恢复"
   },
   "settings_privacy_restore_done": {
     "message": "已恢复 $ITEMS$ 条已存内容、$NOTES$ 条小结（跳过 $SKIPPED$ 条）",
@@ -1719,9 +1707,6 @@
   },
   "settings_privacy_delete_cloud": {
     "message": "删除云端记忆"
-  },
-  "settings_privacy_delete_cloud_action": {
-    "message": "删除"
   },
   "settings_privacy_delete_cloud_confirm": {
     "message": "这将永久删除云端记忆与备份（无法从备份恢复）。本机数据默认保留。继续？"
@@ -1975,7 +1960,7 @@
     "message": "把这些保存移入当前账号（仍在本机）。书签记录一并归属；云同步仍需 Pro。"
   },
   "settings_login_migration_export": {
-    "message": "导出备份"
+    "message": "导出"
   },
   "settings_login_migration_export_hint": {
     "message": "下载 JSON 备份，然后删除本机副本"
@@ -2557,7 +2542,7 @@
     "message": "有 $1 条摘录的图片还没存进本机（共 $2 张）。点一下逐张保存。"
   },
   "vault_excerpt_media_repair_action": {
-    "message": "存到本机"
+    "message": "存本机"
   },
   "vault_excerpt_media_repair_progress": {
     "message": "已完成 $1 · 失败 $2 · 剩余 $3"
@@ -2602,9 +2587,6 @@
     "message": "只清可重建的页面截图。摘录图片不会删；要清图请逐条删摘录。",
     "description": "UI string"
   },
-  "settings_media_clear_previews_action": {
-    "message": "清理预览"
-  },
   "settings_media_clear_previews_done": {
     "message": "已清理 $1 条页面预览"
   },
@@ -2646,7 +2628,7 @@
     "message": "此摘录已从金库移除，不会再出现在找东西的结果里。"
   },
   "detail_open_vault": {
-    "message": "打开金库"
+    "message": "金库"
   },
   "detail_back_to_vault": {
     "message": "返回金库"
@@ -2664,7 +2646,7 @@
     "message": "这个页面还不支持这类记忆。请从金库再打开一次。"
   },
   "detail_open_bookmark": {
-    "message": "打开书签"
+    "message": "书签"
   },
   "detail_bookmark_index_only": {
     "message": "这里只存了索引信息，原页内容没有存进来。"
@@ -2691,7 +2673,7 @@
     "message": "文本摘录"
   },
   "detail_open_source": {
-    "message": "打开原文"
+    "message": "原文"
   },
   "detail_delete": {
     "message": "删除摘录"
@@ -2790,10 +2772,10 @@
     "message": "已保存首帧"
   },
   "detail_excerpt_media_retry": {
-    "message": "再试一次"
+    "message": "重试"
   },
   "detail_excerpt_media_manual_save": {
-    "message": "手动保存本机副本"
+    "message": "存本机"
   },
   "detail_excerpt_media_fail_auth": {
     "message": "需要先在原站登录，才能保存这张图"
@@ -2931,7 +2913,7 @@
     "message": "第一批记忆已经在了。以后想找什么，尽管问我。"
   },
   "popup_open_bookmark_settings": {
-    "message": "打开书签设置"
+    "message": "书签设置"
   },
   "getting_started_try_demo_line": {
     "message": "先存一句演示"
@@ -3959,7 +3941,7 @@
     "message": "昨天没有新整理的小结"
   },
   "review_open_vault": {
-    "message": "打开金库"
+    "message": "金库"
   },
   "review_open_source": {
     "message": "看来源"
@@ -4022,9 +4004,6 @@
   "settings_behavior_clear_hint": {
     "message": "只删本机这个账号下的访问统计，不会改 Chrome 浏览记录。",
     "description": "UI string"
-  },
-  "settings_behavior_clear_action": {
-    "message": "清除行为数据"
   },
   "settings_behavior_clear_done": {
     "message": "行为数据已清除"
@@ -4207,7 +4186,7 @@
     "message": "推断项 — 可批准或忽略"
   },
   "portrait_pending_entry": {
-    "message": "查看待确认的偏好（$1 簇）",
+    "message": "待确认 $1",
     "placeholders": {
       "count": {
         "content": "$1",
@@ -4216,7 +4195,7 @@
     }
   },
   "portrait_pending_entry_hidden": {
-    "message": "查看证据不足的偏好（$1 项）",
+    "message": "弱证据 $1",
     "placeholders": {
       "count": {
         "content": "$1",
@@ -4412,7 +4391,7 @@
     }
   },
   "portrait_entry_open": {
-    "message": "我对你的了解"
+    "message": "了解"
   },
   "portrait_entry_busy": {
     "message": "读取中…"
@@ -4456,9 +4435,6 @@
   },
   "settings_behavior_clear_confirm": {
     "message": "这会清除本机这个账号下的访问统计，不会改 Chrome 浏览记录。"
-  },
-  "portrait_pending_close": {
-    "message": "关闭"
   },
   "settings_login_migration_recommended": {
     "message": "（推荐）"
@@ -4692,10 +4668,10 @@
     "message": "仍然导出"
   },
   "settings_personalization_export_md": {
-    "message": "导出 Markdown"
+    "message": "Markdown"
   },
   "settings_personalization_export_json": {
-    "message": "导出 JSON"
+    "message": "JSON"
   },
   "settings_personalization_export_done": {
     "message": "导出已就绪。"
@@ -5026,9 +5002,6 @@
   },
   "settings_data_clear_device": {
     "message": "清空这台设备上的资料"
-  },
-  "settings_data_clear_device_action": {
-    "message": "清空"
   },
   "settings_data_clear_device_confirm": {
     "message": "将永久删除本机由 Yiveno 保存的摘录、图片、书签索引、偏好与行为数据。云端副本（如有）与 Chrome 书签本体不动。未同步内容无法恢复。继续？"

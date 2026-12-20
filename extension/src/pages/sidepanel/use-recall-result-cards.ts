@@ -12,7 +12,10 @@ import {
   applyUserRefuteToConditions
 } from '@/core/recall/condition-credibility'
 import { extractMissNarrowExamples } from '@/core/recall/extract-composer-narrow-examples'
-import { resolveNextRecallVisibleCount } from '@/core/recall/recall-result-visible-count'
+import {
+  resolveNextRecallVisibleCount,
+  type RecallShowMoreMode
+} from '@/core/recall/recall-result-visible-count'
 import type { RecallDialogState } from '@/core/recall/merge-recall-dialog-turn'
 import type { RecallOutcomeSessionState } from '@/core/recall/recall-outcome-session'
 import {
@@ -50,7 +53,7 @@ export type UseRecallResultCardsOptions = {
 
 export type UseRecallResultCardsResult = {
   expandedDuplicateGroupId: Ref<string | null>
-  handleShowMoreMatches: (turnId: string, mode?: 'page' | 'all') => void
+  handleShowMoreMatches: (turnId: string, mode?: RecallShowMoreMode) => void
   toggleDuplicateGroup: (cardId: string) => void
   handleCardOpen: (payload: {
     id: string
@@ -94,8 +97,8 @@ export function useRecallResultCards(
   /** 当前展开的重复组代表 id；同时只展开一组。 */
   const expandedDuplicateGroupId = ref<string | null>(null)
 
-  /** Show more：再展一页或展开剩余全部，并刷新文案区间。 */
-  function handleShowMoreMatches(turnId: string, mode: 'page' | 'all' = 'page'): void {
+  /** Show more 单入口：再展一页 / 展完 / 收回到默认页，并刷新文案区间。 */
+  function handleShowMoreMatches(turnId: string, mode: RecallShowMoreMode = 'page'): void {
     conversationTurns.value = conversationTurns.value.map(turn => {
       if (turn.role !== 'assistant' || turn.id !== turnId) {
         return turn

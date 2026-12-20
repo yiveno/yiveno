@@ -1,11 +1,16 @@
 <script setup lang="ts">
 /**
- * 官网长页一键到顶/到底：右下角悬浮胶囊 + stadium 环占比。
- * 语义镜像 extension AppScrollJump（可滚即显、贴边禁用、reduced-motion 瞬时跳）。
+ * 官网长页一键到顶/到底：右下角竖排胶囊 + stadium 环占比。
+ * 几何与扩展共用 @yiveno/design-tokens/scroll-jump-geometry。
  */
 import { computed, onMounted, onUnmounted, ref, watch, type CSSProperties } from 'vue'
 
+import {
+  SCROLL_JUMP_RING_PATH_D,
+  SCROLL_JUMP_RING_VIEWBOX
+} from '@yiveno/design-tokens/scroll-jump-geometry'
 import { t } from '../i18n/t'
+import { bindScrollingScrollbarIndicator } from '../ui/bind-scrolling-scrollbar'
 import {
   SCROLL_JUMP_RING_PATH_LENGTH,
   readScrollJumpGeometry,
@@ -173,12 +178,18 @@ watch(
   }
 )
 
+let unbindScrollingScrollbar: (() => void) | null = null
+
 onMounted(() => {
   setupObservers(props.target ?? null)
+  // 与扩展同契约：document 捕获 scroll → .is-scrolling（瘦身条显形）
+  unbindScrollingScrollbar = bindScrollingScrollbarIndicator(document)
 })
 
 onUnmounted(() => {
   teardownObservers()
+  unbindScrollingScrollbar?.()
+  unbindScrollingScrollbar = null
 })
 
 function handleJumpTop(): void {
@@ -213,7 +224,7 @@ function handleJumpBottom(): void {
     <div class="website-scroll-jump__shell" data-testid="website-scroll-jump-shell">
       <svg
         class="website-scroll-jump__ring"
-        viewBox="0 0 83.5 50.5"
+        :viewBox="SCROLL_JUMP_RING_VIEWBOX"
         fill="none"
         aria-hidden="true"
         focusable="false"
@@ -222,12 +233,14 @@ function handleJumpBottom(): void {
         <path
           class="website-scroll-jump__ring-track"
           pathLength="100"
-          d="M 41.75 1.25 H 58.25 A 24 24 0 0 1 58.25 49.25 H 25.25 A 24 24 0 0 1 25.25 1.25 H 41.75"
+          :d="SCROLL_JUMP_RING_PATH_D"
         />
+        <!-- progress=0 不挂载：round linecap 零弧长仍画端帽圆点 -->
         <path
+          v-if="ringDashLength > 0"
           class="website-scroll-jump__ring-progress"
           pathLength="100"
-          d="M 41.75 1.25 H 58.25 A 24 24 0 0 1 58.25 49.25 H 25.25 A 24 24 0 0 1 25.25 1.25 H 41.75"
+          :d="SCROLL_JUMP_RING_PATH_D"
           :stroke-dasharray="ringDasharray"
           stroke-dashoffset="0"
           data-testid="website-scroll-jump-ring-progress"
@@ -340,9 +353,9 @@ function handleJumpBottom(): void {
   position: relative;
   display: inline-flex;
   box-sizing: border-box;
-  width: calc(73px + 2 * (var(--space-2xs) + 1.25px));
-  height: calc(40px + 2 * (var(--space-2xs) + 1.25px));
-  padding: calc(var(--space-2xs) + 1.25px);
+  width: var(--scroll-jump-shell-width);
+  height: var(--scroll-jump-shell-height);
+  padding: var(--scroll-jump-shell-pad);
   pointer-events: none;
 }
 
@@ -358,7 +371,7 @@ function handleJumpBottom(): void {
 .website-scroll-jump__ring-track,
 .website-scroll-jump__ring-progress {
   fill: none;
-  stroke-width: 2.5;
+  stroke-width: var(--scroll-jump-ring-stroke);
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -374,10 +387,11 @@ function handleJumpBottom(): void {
 
 .website-scroll-jump__capsule {
   display: inline-flex;
+  flex-direction: column;
   box-sizing: border-box;
   align-items: stretch;
-  width: 73px;
-  height: 40px;
+  width: var(--scroll-jump-capsule-width);
+  height: var(--scroll-jump-capsule-height);
   overflow: hidden;
   pointer-events: auto;
   border: 1px solid var(--border);
@@ -388,11 +402,12 @@ function handleJumpBottom(): void {
 
 .website-scroll-jump__seg {
   display: inline-flex;
+  flex: 0 0 auto;
   justify-content: center;
   align-items: center;
   box-sizing: border-box;
-  width: 36px;
-  height: 100%;
+  width: 100%;
+  height: var(--scroll-jump-seg);
   padding: 0;
   border: none;
   color: var(--accent);
@@ -441,8 +456,9 @@ function handleJumpBottom(): void {
 
 .website-scroll-jump__divider {
   flex: 0 0 auto;
-  width: 1px;
-  margin-block: var(--space-2xs);
+  width: auto;
+  height: var(--scroll-jump-divider);
+  margin-inline: var(--space-2xs);
   background: var(--border);
 }
 

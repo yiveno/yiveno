@@ -27,6 +27,8 @@ import {
 import { markInstallOnboardingDone } from '@/infrastructure/storage/install-onboarding-storage'
 import AppButton from '@/ui/AppButton.vue'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
+import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppLinearProgress from '@/ui/AppLinearProgress.vue'
 import AppSpinner from '@/ui/AppSpinner.vue'
 import {
@@ -496,16 +498,16 @@ onUnmounted(() => {
           <p class="gs-bookmarks__consent-body">
             {{ consentLoadError || t('getting_started_consent_load_failed') }}
           </p>
-          <AppButton
+          <AppIconButton
             type="button"
-            variant="tonal"
             class="gs-bookmarks__consent-cta"
-            :busy="consentBusy"
-            :busy-label="t('settings_privacy_working')"
+            :disabled="consentBusy"
+            :title="t('getting_started_consent_retry')"
+            :aria-label="t('getting_started_consent_retry')"
             @click="loadConsentFromSettings"
           >
-            {{ t('getting_started_consent_retry') }}
-          </AppButton>
+            <AppIcon name="refresh" size="18px" />
+          </AppIconButton>
         </div>
       </template>
 
@@ -587,16 +589,16 @@ onUnmounted(() => {
             {{ t('getting_started_consent_failed_title') }}
           </h2>
           <p class="gs-bookmarks__consent-body">{{ consentFailedBody }}</p>
-          <AppButton
+          <AppIconButton
             type="button"
-            variant="tonal"
             class="gs-bookmarks__consent-cta"
-            :busy="consentBusy"
-            :busy-label="t('settings_privacy_working')"
+            :disabled="consentBusy"
+            :title="t('getting_started_consent_retry')"
+            :aria-label="t('getting_started_consent_retry')"
             @click="handleAuthorize"
           >
-            {{ t('getting_started_consent_retry') }}
-          </AppButton>
+            <AppIcon name="refresh" size="18px" />
+          </AppIconButton>
         </div>
       </template>
 

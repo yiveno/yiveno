@@ -377,6 +377,9 @@
 }
 
 .ex-md-img-ph__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
   margin: 0;
   padding: 0;
   border: none;

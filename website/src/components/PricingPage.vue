@@ -424,8 +424,27 @@ onUnmounted(() => {
 
     <p v-if="checkoutReturnHintText" class="ui-banner" role="status">
       {{ checkoutReturnHintText }}
-      <button type="button" class="ui-banner__dismiss" @click="dismissCheckoutReturnHint">
-        {{ t('pricing.checkout.dismiss') }}
+      <button
+        type="button"
+        class="ui-banner__dismiss"
+        :title="t('pricing.checkout.dismiss')"
+        :aria-label="t('pricing.checkout.dismiss')"
+        @click="dismissCheckoutReturnHint"
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M18 6 6 18" />
+          <path d="m6 6 12 12" />
+        </svg>
       </button>
     </p>
     <p v-if="checkoutError" class="ui-banner" role="alert">
@@ -555,10 +574,29 @@ onUnmounted(() => {
           </button>
           <button
             v-else-if="planState.proCta.kind === 'retry'"
-            class="ui-btn ui-btn--primary ui-btn--block"
+            class="ui-btn ui-btn--primary ui-btn--block plan__cta-retry"
             type="button"
+            :title="t('pricing.plan.retry')"
+            :aria-label="t('pricing.plan.retry')"
             @click="retryLoadAccountPlan"
           >
+            <svg
+              class="plan__cta-retry-icon"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+              <path d="M21 3v5h-5" />
+              <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+              <path d="M8 16H3v5" />
+            </svg>
             {{ t('pricing.plan.retry') }}
           </button>
           <button
@@ -793,6 +831,17 @@ onUnmounted(() => {
 
 .plan__cta > * {
   width: 100%;
+}
+
+.plan__cta-retry {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.plan__cta-retry-icon {
+  flex-shrink: 0;
 }
 
 /* 状态行与按钮同高居中，避免两卡 CTA 基线漂移 */

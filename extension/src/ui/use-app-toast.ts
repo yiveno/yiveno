@@ -1,4 +1,5 @@
 import { ref, type Ref } from 'vue'
+import type { AppIconName } from '@/ui/icons/icon-paths'
 
 /**
  * 页内 toast 规则：
@@ -9,8 +10,10 @@ import { ref, type Ref } from 'vue'
 export type AppToastTone = 'info' | 'success' | 'warning' | 'error'
 
 export interface AppToastAction {
-  /** 按钮文案 */
+  /** 按钮文案；有 icon 时作 aria-label / title */
   label: string
+  /** 可选：纯 icon 动作（省略可见文案；label 仍作无障碍名） */
+  icon?: AppIconName
   /** 点击回调（先执行再关 toast） */
   onClick: () => void
 }

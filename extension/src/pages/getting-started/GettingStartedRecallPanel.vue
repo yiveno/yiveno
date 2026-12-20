@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { pickNextDistinctClueIndex } from '@/core/onboarding/gs-clue-samples'
 import AppButton from '@/ui/AppButton.vue'
 import AppEmptyState from '@/ui/AppEmptyState.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import { t } from '@/infrastructure/i18n/t'
 import { shouldSubmitGsComposerOnEnter } from '@/pages/getting-started/gs-composer-enter'
@@ -178,16 +179,16 @@ defineExpose({
         />
         <div class="gs-recall__composer-actions">
           <!-- G4：可见「正在找」清零 → 按钮 busy + busy-label（白名单豁免） -->
-          <AppButton
+          <AppIconButton
             type="button"
-            variant="filled"
-            :busy="busy"
-            :busy-label="t('getting_started_looking')"
-            :disabled="!canSubmit && !busy"
+            class="gs-recall__send"
+            :disabled="(!canSubmit && !busy) || busy"
+            :title="busy ? t('getting_started_looking') : t('getting_started_composer_submit')"
+            :aria-label="busy ? t('getting_started_looking') : t('getting_started_composer_submit')"
             @click="handleSubmit"
           >
-            {{ t('getting_started_composer_submit') }}
-          </AppButton>
+            <AppIcon name="arrow_upward" size="18px" />
+          </AppIconButton>
         </div>
       </div>
 
@@ -230,8 +231,11 @@ defineExpose({
             class="gs-recall__oral-try"
             :busy="trySidePanelBusy"
             :busy-label="t('getting_started_opening_side_panel')"
+            :title="t('getting_started_oral_sample_try')"
+            :aria-label="t('getting_started_oral_sample_try')"
             @click="handleTrySidePanel"
           >
+            <AppIcon name="celebration" size="18px" />
             {{ t('getting_started_oral_sample_try') }}
           </AppButton>
         </template>
@@ -416,6 +420,20 @@ defineExpose({
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-sm);
+}
+
+/* 提交钮与 Side Panel 发送同形：accent 底 + on-accent 箭 */
+.gs-recall__send {
+  width: 36px;
+  height: 36px;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+.gs-recall__send:hover:not(:disabled),
+.gs-recall__send:active:not(:disabled) {
+  color: var(--on-accent);
+  background: var(--accent-hover);
 }
 
 .gs-recall__oral,

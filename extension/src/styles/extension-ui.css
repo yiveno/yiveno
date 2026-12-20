@@ -23,17 +23,15 @@
  * 先例：本文件 @import tokens；组件侧另见 AppVaultItemCard 脚本 import css。
  */
 @import url('../ui/list-selection.css');
+@import url('../ui/dual-state-toggle.css');
 
-/*
- * 全局细滚动条：默认拇指透明；容器 :hover 或 .is-scrolling（滚动中 JS 类）时显示。
- * 停止滚动约 800ms 后由 bind-scrolling-scrollbar 移除 .is-scrolling。
- * 标准属性 + WebKit 伪元素；色值只用既有 token（--border）。
- * （:root / * 与上方壳变量、box-sizing 合并为单块，避免 duplicate-selectors）
- */
+/* 细滚动条悬停/滚动显形（权威：design-tokens/css/scrollbar.css） */
+@import url('@yiveno/design-tokens/css/scrollbar.css');
+/* 滚动跳转胶囊竖排几何 token */
+@import url('@yiveno/design-tokens/css/scroll-jump.css');
+
 * {
   box-sizing: border-box;
-  scrollbar-width: thin;
-  scrollbar-color: transparent var(--scrollbar-track);
 }
 
 :root {
@@ -42,11 +40,6 @@
   --page-shell-padding-x: var(--space-lg);
   --page-shell-padding-bottom: calc(var(--space-xl) + var(--space-xs));
   --page-shell-padding-bottom-compact: var(--space-lg);
-
-  /* 滚动条 token（原第二段 :root）；深色下 thumb 随 --border 覆盖，无需另写 */
-  --scrollbar-size: 6px;
-  --scrollbar-thumb: var(--border);
-  --scrollbar-track: transparent;
 
   /* color-scheme 随 data-color-scheme 走（见下方）；禁写死 light dark 以免强制浅色时原生控件仍跟系统深 */
   font-family: var(--font-sans);
@@ -87,32 +80,6 @@ select {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface-card);
-}
-
-*:hover,
-*.is-scrolling {
-  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
-}
-
-*::-webkit-scrollbar {
-  width: var(--scrollbar-size);
-  height: var(--scrollbar-size);
-}
-
-*::-webkit-scrollbar-track {
-  background: var(--scrollbar-track);
-}
-
-*::-webkit-scrollbar-thumb {
-  border-radius: var(--radius-full);
-  background-color: transparent;
-  transition: background-color 0.2s ease;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *::-webkit-scrollbar-thumb {
-    transition: none;
-  }
 }
 
 /*
@@ -156,9 +123,4 @@ select {
   html.yiveno-theme-vt-active::view-transition-new(root) {
     animation: none !important;
   }
-}
-
-*:hover::-webkit-scrollbar-thumb,
-*.is-scrolling::-webkit-scrollbar-thumb {
-  background-color: var(--scrollbar-thumb);
 }
