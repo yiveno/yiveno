@@ -2,6 +2,7 @@
 import YMark from '../components/home/YMark.astro'
 import MarketingNav from '../components/MarketingNav.astro'
 import WebsiteLanguageSwitcher from '../components/WebsiteLanguageSwitcher.vue'
+import WebsiteScrollJump from '../components/WebsiteScrollJump.vue'
 import fontsCriticalCssRaw from '../../public/fonts/fonts-critical.css?raw'
 /** Brand Core + Roles；?raw 不会解析 CSS @import，须与 site-critical 显式拼接 */
 import brandCssRaw from '@yiveno/design-tokens/css/brand.css?raw'
@@ -195,6 +196,8 @@ const homeJsonLd = jsonLd ? buildHomeJsonLdGraph() : null
         <WebsiteLanguageSwitcher client:load menu-placement="above" />
       </div>
     </footer>
+    {/* 全站 document 滚动跳转：fixed 右下；短页可滚即显自然不显 */}
+    <WebsiteScrollJump client:idle />
     <script
       is:inline
       set:html={`
