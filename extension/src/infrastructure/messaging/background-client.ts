@@ -71,6 +71,7 @@ import type {
   GetRegionPreviewMessage,
   DeleteMemoryItemMessage,
   UpdateMemoryTitleMessage,
+  CompleteManualExcerptTitleMessage,
   RecordMemoryOpenMessage,
   RecordRecallDismissMessage,
   RecordRecallSettleMessage,
@@ -443,6 +444,18 @@ export async function updateMemoryTitle(
   const message: UpdateMemoryTitleMessage = {
     scope: 'background',
     type: 'UPDATE_MEMORY_TITLE',
+    payload
+  }
+  return sendBackgroundMessage<MemoryBackgroundResponse>(message)
+}
+
+/** 手动摘录弹窗轻量命题标题（SW → Worker enrichment/title）。 */
+export async function completeManualExcerptTitle(
+  payload: CompleteManualExcerptTitleMessage['payload']
+): Promise<MemoryBackgroundResponse> {
+  const message: CompleteManualExcerptTitleMessage = {
+    scope: 'background',
+    type: 'COMPLETE_MANUAL_EXCERPT_TITLE',
     payload
   }
   return sendBackgroundMessage<MemoryBackgroundResponse>(message)

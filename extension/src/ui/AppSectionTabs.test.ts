@@ -200,7 +200,9 @@ describe('AppSectionTabs 样式契约（F3）', () => {
       /\.app-section-tabs__tab:first-of-type::after\s*\{[\s\S]*?top:\s*calc\(-1\s*\*\s*var\(--space-sm\)\)/
     )
     expect(source).not.toContain('resolveOutlinedIndicatorStyle')
-    expect(sharedCss).toMatch(/\.app-outlined-group__label\s*\{[\s\S]*?z-index:\s*2/)
+    expect(sharedCss).toMatch(
+      /\.app-outlined-group__label\s*\{[\s\S]*?z-index:\s*calc\(var\(--z-base\)\s*\+\s*2\)/
+    )
     expect(source).not.toMatch(/\.app-section-tabs__tab:first-of-type\s*\{[\s\S]*?padding-top:/)
     expect(source).not.toMatch(/\.app-section-tabs__tab:last-of-type\s*\{[\s\S]*?padding-bottom:/)
     expect(source).toMatch(

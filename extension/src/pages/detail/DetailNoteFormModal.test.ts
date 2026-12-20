@@ -75,8 +75,19 @@ function findBody(): HTMLTextAreaElement {
   return area as HTMLTextAreaElement
 }
 
+/** 确认层是否可见：AppModal 用 v-show，看抛弃确认钮所在 dialog 的 display。 */
 function discardConfirmVisible(): boolean {
-  return Boolean(modalRoot().textContent?.includes('detail_note_discard_title'))
+  const confirmBtn = [...modalRoot().querySelectorAll('button')].find(
+    button => button.textContent?.trim() === 'detail_note_discard_confirm'
+  )
+  if (!confirmBtn) {
+    return false
+  }
+  const dialog = confirmBtn.closest('dialog')
+  if (!(dialog instanceof HTMLElement)) {
+    return false
+  }
+  return dialog.style.display !== 'none' && getComputedStyle(dialog).display !== 'none'
 }
 
 async function setDraft(value: string): Promise<void> {
@@ -86,10 +97,16 @@ async function setDraft(value: string): Promise<void> {
   await nextTick()
 }
 
+/** 原生 dialog 走 cancel/closedby，不靠 document keydown。 */
 async function pressEscape(): Promise<void> {
-  document.dispatchEvent(
-    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
-  )
+  const dialog = modalRoot().querySelector('dialog.app-modal')
+  expect(dialog).toBeTruthy()
+  dialog?.dispatchEvent(new Event('cancel', { bubbles: true, cancelable: true }))
+  // AppModal cancel → 若未 preventDefault，UA 会 close；测试环境补发 close。
+  if (dialog instanceof HTMLDialogElement && dialog.open) {
+    dialog.close()
+  }
+  await nextTick()
   await nextTick()
 }
 
@@ -120,12 +137,14 @@ describe('DetailNoteFormModal', () => {
     const m = mountModal({ mode: 'add' })
     mounts.push(m)
     await nextTick()
-    findButtonByLabel('common_cancel').click()
+    await nextTick()
+    findButtonByLabel('common_cancel').dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
     expect(m.onClose).toHaveBeenCalledTimes(1)
     expect(discardConfirmVisible()).toBe(false)
 
     m.onClose.mockClear()
+    // 父仍传 open=true（单测不回写）；再 Esc 应再次走 handleClose → emit close
     await pressEscape()
     expect(m.onClose).toHaveBeenCalledTimes(1)
   })
@@ -134,19 +153,28 @@ describe('DetailNoteFormModal', () => {
     const m = mountModal({ mode: 'add' })
     mounts.push(m)
     await setDraft('draft text')
-    findButtonByLabel('common_cancel').click()
+    expect(findBody().value).toBe('draft text')
+    findButtonByLabel('common_cancel').dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
-    expect(discardConfirmVisible()).toBe(true)
+    await nextTick()
     expect(m.onClose).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(discardConfirmVisible()).toBe(true))
 
-    findButtonByLabel('detail_note_discard_keep').click()
+    findButtonByLabel('detail_note_discard_keep').dispatchEvent(
+      new MouseEvent('click', { bubbles: true })
+    )
+    await nextTick()
     await nextTick()
     expect(discardConfirmVisible()).toBe(false)
     expect(findBody().value).toBe('draft text')
 
-    findButtonByLabel('common_cancel').click()
+    findButtonByLabel('common_cancel').dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
-    findButtonByLabel('detail_note_discard_confirm').click()
+    await nextTick()
+    await vi.waitFor(() => expect(discardConfirmVisible()).toBe(true))
+    findButtonByLabel('detail_note_discard_confirm').dispatchEvent(
+      new MouseEvent('click', { bubbles: true })
+    )
     await nextTick()
     expect(m.onClose).toHaveBeenCalledTimes(1)
   })

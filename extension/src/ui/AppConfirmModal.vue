@@ -2,7 +2,7 @@
 /**
  * 确认类 Modal：薄封装 AppModal，固定 Cancel + Confirm 操作区。
  */
-import { computed, useId } from 'vue'
+import { computed, nextTick, useId, useTemplateRef, watch } from 'vue'
 
 import AppButton from '@/ui/AppButton.vue'
 import AppModal from '@/ui/AppModal.vue'
@@ -66,6 +66,29 @@ const resolvedConfirmVariant = computed<'filled' | 'outlined'>(() => {
   }
   return 'filled'
 })
+
+const cancelButtonRef = useTemplateRef<InstanceType<typeof AppButton>>('cancelButtonRef')
+
+/** 危险确认：打开后初焦落取消（DOM 序 + 显式 focus；jsdom/部分 UA 上 showModal 不挪焦）。 */
+watch(
+  () => [props.open, props.confirmTone] as const,
+  async ([open, tone]) => {
+    if (!open || tone !== 'danger') {
+      return
+    }
+    await nextTick()
+    await nextTick()
+    const root = cancelButtonRef.value?.$el
+    const button =
+      root instanceof HTMLButtonElement
+        ? root
+        : root instanceof HTMLElement
+          ? root.querySelector('button')
+          : null
+    button?.focus()
+  },
+  { immediate: true }
+)
 </script>
 
 <template>
@@ -85,6 +108,7 @@ const resolvedConfirmVariant = computed<'filled' | 'outlined'>(() => {
 
     <template #actions>
       <AppButton
+        ref="cancelButtonRef"
         type="button"
         :disabled="loading"
         :title="cancelLabel"

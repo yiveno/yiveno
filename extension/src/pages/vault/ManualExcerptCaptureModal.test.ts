@@ -6,18 +6,15 @@ import { createApp, h, nextTick, type App } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const captureManualTextExcerptMock = vi.fn()
-const requestMemoryTitleCompleteMock = vi.fn()
+const completeManualExcerptTitleMock = vi.fn()
 
 vi.mock('@/infrastructure/i18n/t', () => ({
   t: (key: string) => key
 }))
 
 vi.mock('@/infrastructure/messaging/background-client', () => ({
-  captureManualTextExcerpt: (...args: unknown[]) => captureManualTextExcerptMock(...args)
-}))
-
-vi.mock('@/infrastructure/ai/memory-title-api-client', () => ({
-  requestMemoryTitleComplete: (...args: unknown[]) => requestMemoryTitleCompleteMock(...args)
+  captureManualTextExcerpt: (...args: unknown[]) => captureManualTextExcerptMock(...args),
+  completeManualExcerptTitle: (...args: unknown[]) => completeManualExcerptTitleMock(...args)
 }))
 
 import { MANUAL_EXCERPT_TITLE_DEBOUNCE_MS } from '@/core/capture/manual-excerpt-auto-title'
@@ -132,8 +129,8 @@ describe('ManualExcerptCaptureModal', () => {
 
   beforeEach(() => {
     captureManualTextExcerptMock.mockReset()
-    requestMemoryTitleCompleteMock.mockReset()
-    requestMemoryTitleCompleteMock.mockResolvedValue({ title: 'Auto proposition' })
+    completeManualExcerptTitleMock.mockReset()
+    completeManualExcerptTitleMock.mockResolvedValue({ ok: true, title: 'Auto proposition' })
   })
 
   afterEach(() => {
@@ -427,7 +424,7 @@ describe('ManualExcerptCaptureModal', () => {
       await Promise.resolve()
       await nextTick()
 
-      expect(requestMemoryTitleCompleteMock).toHaveBeenCalled()
+      expect(completeManualExcerptTitleMock).toHaveBeenCalled()
       expect(findTitle().value).toBe('Auto proposition')
 
       findSaveButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
@@ -475,11 +472,11 @@ describe('ManualExcerptCaptureModal', () => {
       m.root.remove()
       mounts.pop()
 
-      let resolvePending!: (value: { title: string }) => void
-      const pendingPromise = new Promise<{ title: string }>(resolve => {
+      let resolvePending!: (value: { ok: true; title: string }) => void
+      const pendingPromise = new Promise<{ ok: true; title: string }>(resolve => {
         resolvePending = resolve
       })
-      requestMemoryTitleCompleteMock.mockImplementation(() => pendingPromise)
+      completeManualExcerptTitleMock.mockImplementation(() => pendingPromise)
       const m2 = mountModal()
       mounts.push(m2)
       await nextTick()
@@ -496,7 +493,7 @@ describe('ManualExcerptCaptureModal', () => {
       expect(captureManualTextExcerptMock).toHaveBeenCalledWith({
         text: 'enough body while generating'
       })
-      resolvePending({ title: 'Late title' })
+      resolvePending({ ok: true, title: 'Late title' })
       await Promise.resolve()
       expect(findTitle().value).toBe('')
     } finally {
@@ -520,7 +517,7 @@ describe('ManualExcerptCaptureModal', () => {
       await Promise.resolve()
       await Promise.resolve()
       await nextTick()
-      expect(requestMemoryTitleCompleteMock).toHaveBeenCalledTimes(1)
+      expect(completeManualExcerptTitleMock).toHaveBeenCalledTimes(1)
       expect(findTitle().value).toBe('Auto proposition')
       expect(findClearButton('manual_excerpt_clear_title')).toBeTruthy()
 
@@ -532,14 +529,14 @@ describe('ManualExcerptCaptureModal', () => {
       expect(findClearButton('manual_excerpt_clear_title')).toBeUndefined()
 
       await vi.advanceTimersByTimeAsync(MANUAL_EXCERPT_TITLE_DEBOUNCE_MS)
-      expect(requestMemoryTitleCompleteMock).toHaveBeenCalledTimes(1)
+      expect(completeManualExcerptTitleMock).toHaveBeenCalledTimes(1)
 
       await setFieldValue(findBody(), 'enough body for clear rearm changed')
       await nextTick()
       await vi.advanceTimersByTimeAsync(MANUAL_EXCERPT_TITLE_DEBOUNCE_MS)
       await Promise.resolve()
       await Promise.resolve()
-      expect(requestMemoryTitleCompleteMock).toHaveBeenCalledTimes(2)
+      expect(completeManualExcerptTitleMock).toHaveBeenCalledTimes(2)
     } finally {
       vi.useRealTimers()
     }

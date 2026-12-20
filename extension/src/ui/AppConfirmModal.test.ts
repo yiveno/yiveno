@@ -113,7 +113,8 @@ describe('AppConfirmModal confirmDisabled / slot', () => {
     mounts.push(m)
     await nextTick()
 
-    const dialog = modalRoot().querySelector('[role="dialog"]')
+    // 原生 <dialog> 无显式 role 属性；与 AppModal 单测同取 dialog.app-modal。
+    const dialog = modalRoot().querySelector('dialog.app-modal')
     const describedBy = dialog?.getAttribute('aria-describedby')
     expect(describedBy).toBeTruthy()
     const body = modalRoot().querySelector('.app-confirm-modal__body')
@@ -160,10 +161,10 @@ describe('AppConfirmModal confirmDisabled / slot', () => {
     await nextTick()
     await nextTick()
 
-    const cancel = [...modalRoot().querySelectorAll('button')].find(
-      button => button.textContent?.trim() === 'Cancel'
-    )
-    expect(cancel).toBeTruthy()
+    const actions = [...modalRoot().querySelectorAll('.app-modal__actions button')]
+    const cancel = actions[0]
+    expect(cancel?.textContent?.trim()).toBe('Cancel')
+    // 产品契约：危险确认 DOM 序取消在前；AppConfirmModal 显式 focus 兜底（jsdom showModal 不挪焦）。
     expect(document.activeElement).toBe(cancel)
   })
 })

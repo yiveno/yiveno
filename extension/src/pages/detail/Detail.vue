@@ -853,24 +853,26 @@ onMounted(() => {
                 :disabled="titleSaving"
                 @keydown="onExcerptTitleKeydown"
               />
-              <AppIconButton
-                type="button"
-                :title="t('detail_save_excerpt_title')"
-                :aria-label="t('detail_save_excerpt_title')"
-                :disabled="titleSaving"
-                @click="saveEditExcerptTitle"
-              >
-                <AppIcon name="check" size="18px" />
-              </AppIconButton>
-              <AppIconButton
-                type="button"
-                :title="t('detail_cancel_excerpt_title_edit')"
-                :aria-label="t('detail_cancel_excerpt_title_edit')"
-                :disabled="titleSaving"
-                @click="cancelEditExcerptTitle"
-              >
-                <AppIcon name="close" size="18px" />
-              </AppIconButton>
+              <AppButtonGroup>
+                <AppIconButton
+                  type="button"
+                  :title="t('detail_save_excerpt_title')"
+                  :aria-label="t('detail_save_excerpt_title')"
+                  :disabled="titleSaving"
+                  @click="saveEditExcerptTitle"
+                >
+                  <AppIcon name="check" size="18px" />
+                </AppIconButton>
+                <AppIconButton
+                  type="button"
+                  :title="t('detail_cancel_excerpt_title_edit')"
+                  :aria-label="t('detail_cancel_excerpt_title_edit')"
+                  :disabled="titleSaving"
+                  @click="cancelEditExcerptTitle"
+                >
+                  <AppIcon name="close" size="18px" />
+                </AppIconButton>
+              </AppButtonGroup>
             </template>
             <template v-else>
               <span

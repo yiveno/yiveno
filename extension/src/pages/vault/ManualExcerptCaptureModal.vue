@@ -15,9 +15,11 @@ import {
 import { TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH } from '@/core/capture/text-excerpt-selection'
 import { EXCERPT_NOTE_CLIENT_MAX } from '@/core/memory/bookmark-note-annotation'
 import { extractDomainFromUrl } from '@/core/memory/payload'
-import { requestMemoryTitleComplete } from '@/infrastructure/ai/memory-title-api-client'
 import { t } from '@/infrastructure/i18n/t'
-import { captureManualTextExcerpt } from '@/infrastructure/messaging/background-client'
+import {
+  captureManualTextExcerpt,
+  completeManualExcerptTitle
+} from '@/infrastructure/messaging/background-client'
 import AppButton from '@/ui/AppButton.vue'
 import AppConfirmModal from '@/ui/AppConfirmModal.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
@@ -116,14 +118,17 @@ function resolveTitleApiSourceFields(source: string): {
 
 function createSessionController(): ManualExcerptAutoTitleController {
   return new ManualExcerptAutoTitleController(
-    async ({ text, source, signal }) => {
+    async ({ text, source, signal: _signal }) => {
+      // AbortSignal 不经 messaging；过期响应由控制器序号丢弃
       const sourceFields = resolveTitleApiSourceFields(source ?? '')
-      const result = await requestMemoryTitleComplete({
+      const response = await completeManualExcerptTitle({
         text,
-        ...sourceFields,
-        signal
+        ...sourceFields
       })
-      return { title: result.title }
+      if (!response.ok || !('title' in response) || !response.title?.trim()) {
+        throw new Error('manual_excerpt_title_failed')
+      }
+      return { title: response.title.trim() }
     },
     {
       onGeneratingChange: generating => {

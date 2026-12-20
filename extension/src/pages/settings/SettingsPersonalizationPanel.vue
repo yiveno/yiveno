@@ -1035,32 +1035,34 @@ function toggleExpiredUnderstanding(): void {
               class="settings-personalization-ai-anchor"
               :class="{ 'settings-personalization-ai-anchor--busy': aiActionBusy }"
             >
-              <AppIconButton
-                v-if="optimizeRevertPending"
-                type="button"
-                :title="t('settings_personalization_optimize_revert')"
-                :aria-label="t('settings_personalization_optimize_revert')"
-                @click="handleOptimizeRevert"
-              >
-                <AppIcon name="undo" />
-              </AppIconButton>
-              <AppIconButton
-                type="button"
-                :disabled="!canTriggerOptimize"
-                :title="
-                  aiActionBusy
-                    ? t('settings_personalization_ai_busy')
-                    : t('settings_personalization_ai_optimize')
-                "
-                :aria-label="
-                  aiActionBusy
-                    ? t('settings_personalization_ai_busy')
-                    : t('settings_personalization_ai_optimize')
-                "
-                @click="handleOptimizeClick"
-              >
-                <AppIcon :name="aiActionIcon" />
-              </AppIconButton>
+              <AppButtonGroup>
+                <AppIconButton
+                  v-if="optimizeRevertPending"
+                  type="button"
+                  :title="t('settings_personalization_optimize_revert')"
+                  :aria-label="t('settings_personalization_optimize_revert')"
+                  @click="handleOptimizeRevert"
+                >
+                  <AppIcon name="undo" />
+                </AppIconButton>
+                <AppIconButton
+                  type="button"
+                  :disabled="!canTriggerOptimize"
+                  :title="
+                    aiActionBusy
+                      ? t('settings_personalization_ai_busy')
+                      : t('settings_personalization_ai_optimize')
+                  "
+                  :aria-label="
+                    aiActionBusy
+                      ? t('settings_personalization_ai_busy')
+                      : t('settings_personalization_ai_optimize')
+                  "
+                  @click="handleOptimizeClick"
+                >
+                  <AppIcon :name="aiActionIcon" />
+                </AppIconButton>
+              </AppButtonGroup>
             </div>
           </div>
           <p

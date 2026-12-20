@@ -62,12 +62,16 @@ function mountInput(options: {
 }
 
 describe('AppInput 样式契约', () => {
-  it('空闲边用 --border-control，圆角 --radius，高 36px', () => {
-    expect(inputSource).toMatch(/\.app-input\s*\{[\s\S]*?height:\s*36px/)
+  it('空闲边用 --border-control，圆角 --radius，高 36px（可经 CSS 变量覆写）', () => {
     expect(inputSource).toMatch(
-      /\.app-input\s*\{[\s\S]*?border:\s*1px solid var\(--border-control\)/
+      /\.app-input\s*\{[\s\S]*?height:\s*var\(--app-input-height,\s*36px\)/
     )
-    expect(inputSource).toMatch(/\.app-input\s*\{[\s\S]*?border-radius:\s*var\(--radius\)/)
+    expect(inputSource).toMatch(
+      /\.app-input\s*\{[\s\S]*?border:\s*var\(--app-input-border,\s*1px solid var\(--border-control\)\)/
+    )
+    expect(inputSource).toMatch(
+      /\.app-input\s*\{[\s\S]*?border-radius:\s*var\(--app-input-radius,\s*var\(--radius\)\)/
+    )
   })
 
   it('search 隐藏原生清除钮', () => {

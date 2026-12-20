@@ -359,7 +359,7 @@
 
 /* 无 !important：空文本行用更高选择器覆盖（须写在通用规则之后） */
 .is-hidden {
-  display: none;
+  display: none !important;
 }
 
 .region-confirm-empty.is-hidden {

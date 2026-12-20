@@ -882,32 +882,34 @@ function foldAriaLabel(): string {
       </h2>
       <!-- 右：展开收起（>3 才渲染，不占空槽）+ 新增；热区同 40×40，高度不跳 -->
       <div v-if="!loading && !loadError" class="detail-note-head-actions">
-        <AppIconButton
-          v-if="showFoldNode"
-          type="button"
-          class="detail-note-fold"
-          :class="{ 'detail-note-fold--expanded': expandedList }"
-          :title="foldAriaLabel()"
-          :aria-label="foldAriaLabel()"
-          :aria-expanded="expandedList"
-          @click="toggleFold"
-        >
-          <AppIcon
-            name="expand_more"
-            size="18px"
-            class="ui-dual-toggle-chevron"
-            :class="{ 'ui-dual-toggle-chevron--expanded': expandedList }"
-          />
-        </AppIconButton>
-        <AppIconButton
-          type="button"
-          class="detail-note-add"
-          :title="t('detail_note_add_aria')"
-          :aria-label="t('detail_note_add_aria')"
-          @click="openAddForm"
-        >
-          <AppIcon name="edit_note" size="18px" />
-        </AppIconButton>
+        <AppButtonGroup>
+          <AppIconButton
+            v-if="showFoldNode"
+            type="button"
+            class="detail-note-fold"
+            :class="{ 'detail-note-fold--expanded': expandedList }"
+            :title="foldAriaLabel()"
+            :aria-label="foldAriaLabel()"
+            :aria-expanded="expandedList"
+            @click="toggleFold"
+          >
+            <AppIcon
+              name="expand_more"
+              size="18px"
+              class="ui-dual-toggle-chevron"
+              :class="{ 'ui-dual-toggle-chevron--expanded': expandedList }"
+            />
+          </AppIconButton>
+          <AppIconButton
+            type="button"
+            class="detail-note-add"
+            :title="t('detail_note_add_aria')"
+            :aria-label="t('detail_note_add_aria')"
+            @click="openAddForm"
+          >
+            <AppIcon name="edit_note" size="18px" />
+          </AppIconButton>
+        </AppButtonGroup>
       </div>
     </div>
 

@@ -33,16 +33,16 @@ describe('accent-preference', () => {
     }
   })
 
-  it('Sage 浅/深与 brand / dark 历史强调色一致', () => {
-    expect(ACCENT_TOKEN_VALUES.sage.light).toEqual({
-      accent: '#4b6054',
-      accentHover: '#3a4e44',
-      onAccent: '#d8ede2'
+  it('Sage 浅/深与 HCT 构建期强调色一致', () => {
+    expect(ACCENT_TOKEN_VALUES.sage.light).toMatchObject({
+      accent: '#4c6155',
+      accentHover: '#3e5247',
+      onAccent: '#dff7e7'
     })
-    expect(ACCENT_TOKEN_VALUES.sage.dark).toEqual({
-      accent: '#8fad9c',
-      accentHover: '#a8c4b4',
-      onAccent: '#14201a'
+    expect(ACCENT_TOKEN_VALUES.sage.dark).toMatchObject({
+      accent: '#b5ccbd',
+      accentHover: '#cbe2d3',
+      onAccent: '#0b1f16'
     })
   })
 })

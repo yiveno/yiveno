@@ -125,6 +125,14 @@ const updateMemoryTitlePayloadSchema = z.object({
   title: z.string().trim().min(1).max(80)
 })
 
+/** 弹窗轻量命题标题：正文必填；可选来源字段（不用附注）。 */
+const completeManualExcerptTitlePayloadSchema = z.object({
+  text: z.string().trim().min(1).max(4000),
+  url: z.string().max(2000).optional(),
+  domain: z.string().max(253).optional(),
+  sourceLabel: z.string().max(200).optional()
+})
+
 /** 按 MemoryItem 列出附注时间轴存活节点。 */
 const listNoteEntriesPayloadSchema = z.object({
   memoryItemId: z.uuid()
@@ -325,6 +333,13 @@ export type UpdateMemoryTitleMessage = {
   payload: z.infer<typeof updateMemoryTitlePayloadSchema>
 }
 
+/** 手动摘录弹窗：请求轻量命题标题（Worker /api/ai/enrichment/title）。 */
+export type CompleteManualExcerptTitleMessage = {
+  scope: BackgroundMessageScope
+  type: 'COMPLETE_MANUAL_EXCERPT_TITLE'
+  payload: z.infer<typeof completeManualExcerptTitlePayloadSchema>
+}
+
 /** 列出条目附注时间轴存活节点。 */
 export type ListNoteEntriesMessage = {
   scope: BackgroundMessageScope
@@ -466,6 +481,7 @@ export type MemoryBackgroundMessage =
   | DeleteMemoryItemMessage
   | UpdateMemoryNoteMessage
   | UpdateMemoryTitleMessage
+  | CompleteManualExcerptTitleMessage
   | ListNoteEntriesMessage
   | AddNoteEntryMessage
   | UpdateNoteEntryMessage
@@ -663,6 +679,12 @@ export type ClearPagePreviewCacheSuccessResponse = {
   cleared: number
 }
 
+/** 手动摘录弹窗轻量命题标题成功。 */
+export type CompleteManualExcerptTitleSuccessResponse = {
+  ok: true
+  title: string
+}
+
 export type MemoryBackgroundResponse =
   | MemoryItemSuccessResponse
   | MemoryItemListSuccessResponse
@@ -683,6 +705,7 @@ export type MemoryBackgroundResponse =
   | CancelExcerptMediaRepairSuccessResponse
   | GetMemoryMediaUsageSuccessResponse
   | ClearPagePreviewCacheSuccessResponse
+  | CompleteManualExcerptTitleSuccessResponse
   | MemoryItemErrorResponse
 
 export function parseCaptureTextExcerptPayload(value: unknown) {
@@ -729,6 +752,10 @@ export function parseUpdateMemoryNotePayload(value: unknown) {
 
 export function parseUpdateMemoryTitlePayload(value: unknown) {
   return updateMemoryTitlePayloadSchema.parse(value)
+}
+
+export function parseCompleteManualExcerptTitlePayload(value: unknown) {
+  return completeManualExcerptTitlePayloadSchema.parse(value)
 }
 
 export function parseListNoteEntriesPayload(value: unknown) {

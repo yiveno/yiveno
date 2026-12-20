@@ -15,6 +15,13 @@ vi.mock('@/application/memory/schedule-async-memory-embedding', () => ({
   EMBEDDING_BACKFILL_BATCH_LIMIT: 40
 }))
 
+vi.mock('@/application/memory/schedule-async-memory-llm-enrichment', () => ({
+  enqueuePendingManualExcerptTitleEnrichments: vi.fn(async () => ({
+    enqueued: 0,
+    scanned: 0
+  }))
+}))
+
 vi.mock('@/infrastructure/data-service/hosted-quota-service', () => ({
   resolveHostedQuota: vi.fn(async () => ({
     data: {

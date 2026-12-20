@@ -12,7 +12,7 @@ describe('全站骨架 · 页头两行（§6.3.0）', () => {
     const source = readFileSync(resolve(pagesDir, 'vault/Vault.vue'), 'utf8')
     expect(source).not.toContain('vault-title-sep')
     expect(source).not.toMatch(/vault-title[\s\S]*?·[\s\S]*?vault-subtitle/)
-    expect(source).toMatch(/<h1 class="vault-title">/)
+    expect(source).toMatch(/<h1 class="vault-title ui-page-title">/)
     expect(source).toMatch(/<p class="vault-subtitle">/)
   })
 
@@ -22,7 +22,7 @@ describe('全站骨架 · 页头两行（§6.3.0）', () => {
     ['review/ReviewPage.vue', 'review-title', 'review-subtitle']
   ] as const)('%s 主副为独立块（非同行拼圆点）', (rel, titleClass, subtitleClass) => {
     const source = readFileSync(resolve(pagesDir, rel), 'utf8')
-    expect(source).toContain(`class="${titleClass}"`)
+    expect(source).toContain(`class="${titleClass} ui-page-title"`)
     expect(source).toContain(subtitleClass)
     expect(source).not.toMatch(
       new RegExp(`${titleClass}[\\s\\S]{0,120}·[\\s\\S]{0,80}${subtitleClass}`)

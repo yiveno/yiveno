@@ -38,6 +38,7 @@ import {
   parseRetryExcerptMediaRefPayload,
   parseUpdateMemoryNotePayload,
   parseUpdateMemoryTitlePayload,
+  parseCompleteManualExcerptTitlePayload,
   parseListNoteEntriesPayload,
   parseAddNoteEntryPayload,
   parseUpdateNoteEntryPayload,
@@ -53,6 +54,7 @@ import {
   getMemoryMediaUsage,
   startExcerptMediaRepair
 } from '@/application/memory/excerpt-media-repair-service'
+import { requestMemoryTitleComplete } from '@/infrastructure/ai/memory-title-api-client'
 import { flashActionBadge } from '@/infrastructure/browser/action-badge'
 import { normalizeManualTextExcerpt } from '@/core/capture/manual-text-excerpt'
 import { isSavablePageUrl } from '@/infrastructure/browser/active-tab-reader'
@@ -455,6 +457,34 @@ export async function handleDeleteMemoryItem(payload: unknown): Promise<MemoryBa
     return { ok: true, item }
   } catch (error) {
     flowFail('Memory', '删除条目', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
+/**
+ * 手动摘录弹窗轻量命题标题（经 Worker enrichment/title；失败回 MEMORY_OPERATION_FAILED）。
+ * UI 经 background-client，不直连 infrastructure/ai。
+ */
+export async function handleCompleteManualExcerptTitle(
+  payload: unknown
+): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('Memory', '轻量命题标题')
+  try {
+    const input = parseCompleteManualExcerptTitlePayload(payload)
+    // SW 禁止动态 import()；标题 client 须静态导入（见 sw-no-dynamic-import 契约）。
+    const result = await requestMemoryTitleComplete({
+      text: input.text,
+      ...optionalProp('url', input.url),
+      ...optionalProp('domain', input.domain),
+      ...optionalProp('sourceLabel', input.sourceLabel)
+    })
+    flowOk('Memory', '轻量命题标题', startedAt, {
+      titlePreview: result.title.slice(0, 48),
+      textLength: input.text.length
+    })
+    return { ok: true, title: result.title }
+  } catch (error) {
+    flowFail('Memory', '轻量命题标题', startedAt, error)
     return toErrorResponse('MEMORY_OPERATION_FAILED', error)
   }
 }
