@@ -202,6 +202,43 @@ export const ERROR_FINGERPRINT_TEMPLATES: readonly ErrorTemplateDefinition[] = [
     extractSlots: () => ({ errorCode: 'context_invalidated' })
   },
   {
+    id: 'content.global_error',
+    scope: 'Capture',
+    match: ctx => {
+      if (ctx.message !== 'content.global_error' && ctx.message !== 'global_error') {
+        return false
+      }
+      const kind =
+        ctx.reasonKind ??
+        (ctx.data &&
+        typeof ctx.data === 'object' &&
+        typeof (ctx.data as { reasonKind?: unknown }).reasonKind === 'string'
+          ? String((ctx.data as { reasonKind: string }).reasonKind)
+          : '')
+      return (
+        kind === 'error' ||
+        kind === 'dom_exception' ||
+        kind === 'string' ||
+        kind === 'object' ||
+        kind === 'other'
+      )
+    },
+    extractSlots: ctx => {
+      const kind =
+        ctx.reasonKind ??
+        (ctx.data &&
+        typeof ctx.data === 'object' &&
+        typeof (ctx.data as { reasonKind?: unknown }).reasonKind === 'string'
+          ? String((ctx.data as { reasonKind: string }).reasonKind)
+          : 'other')
+      const fromData = readErrorCode(ctx.data)
+      const errorCode =
+        fromData ??
+        (kind === 'error' || kind === 'dom_exception' ? 'ext_script_error' : 'non_error_throw')
+      return { reasonKind: kind, errorCode }
+    }
+  },
+  {
     id: 'global.unhandledrejection',
     scope: '*',
     match: ctx => {
@@ -231,7 +268,11 @@ export const ERROR_FINGERPRINT_TEMPLATES: readonly ErrorTemplateDefinition[] = [
         typeof (ctx.data as { reasonKind?: unknown }).reasonKind === 'string'
           ? String((ctx.data as { reasonKind: string }).reasonKind)
           : 'other')
-      return { reasonKind: kind }
+      const fromData = readErrorCode(ctx.data)
+      return {
+        reasonKind: kind,
+        ...(fromData ? { errorCode: fromData } : {})
+      }
     }
   }
 ]

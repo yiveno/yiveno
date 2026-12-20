@@ -221,7 +221,27 @@ describe('error-fingerprint · 全局捕获三宿主（源码契约）', () => {
     )
     // content：极薄内联 sendMessage，禁止 import error-fingerprint（包体积门）
     expect(content).not.toMatch(/error-fingerprint\/install/)
+    expect(content).not.toMatch(/from\s+['"]@\/dev\/error-fingerprint/)
+    expect(content).not.toMatch(/from\s+['"]@\/dev\/metric-probe/)
     expect(content).toContain("type: 'DEV_PROBE_SAMPLE'")
     expect(content).toContain("probeId: 'error-fingerprint'")
+    expect(content).toContain('shouldRegisterContentErrorListeners')
+    expect(content).toContain('shouldSkipHostWorldContentError')
+    expect(content).toContain('.catch(() => {})')
+  })
+
+  it('登记 content.global_error 模板（Capture 闭集 cause）', () => {
+    const hit = matchErrorTemplate({
+      level: 'error',
+      scope: 'Capture',
+      message: 'content.global_error',
+      host: '',
+      errorName: 'TypeError',
+      reasonKind: 'error',
+      data: { errorCode: 'ext_script_error' }
+    })
+    expect(hit?.templateId).toBe('content.global_error')
+    expect(hit?.slots.errorCode).toBe('ext_script_error')
+    expect(hit?.slots.reasonKind).toBe('error')
   })
 })
