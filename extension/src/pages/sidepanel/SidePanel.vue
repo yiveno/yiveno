@@ -3332,6 +3332,8 @@ onUnmounted(() => {
   padding-bottom: var(--recall-dock-clearance);
   padding-left: var(--space-md);
   overflow: hidden auto;
+  /* 五轮：滚动祖先禁锚点补偿（写在 html/shell 无效；位移记在三槽上） */
+  overflow-anchor: none;
   overscroll-behavior: contain;
   scroll-behavior: smooth;
   /* both-edges：与等宽 padding 叠加后左右视觉间距仍相等 */

@@ -559,12 +559,12 @@ function shouldMountAfterCardsChrome(turn: AssistantTurn): boolean {
 }
 
 /**
- * 方案一：候选区定高锁——pending 全程锁；retain 且可见 ≤1 卡锁（防 5→1 上移）。
- * 多条终态改走 `usesSaneCandidateGeometryFloor`（min-height 保底，禁骤坍推三槽）。
+ * 方案一残余：retain 且可见 ≤1 卡时仍挂 lock 类（与 floor 互斥标记）。
+ * 五轮：pending **不再**走 4.5rem×5 定高——改与 ready 共用 chrome-reserve height 基准。
  */
 function usesSaneCandidateGeometryLock(turn: AssistantTurn): boolean {
   if (turn.saneFusionPending) {
-    return true
+    return false
   }
   if (!turn.saneGeometryRetain || !hasAssistantResultCards(turn)) {
     return false
@@ -573,8 +573,8 @@ function usesSaneCandidateGeometryLock(turn: AssistantTurn): boolean {
 }
 
 /**
- * SANE retain 多卡终态：保留与 pending 同预算的 min-height 地板，
- * 允许真实卡高顶开，禁止 5 槽定高→N 卡自然高骤坍把卡后三槽整组顶移。
+ * SANE retain 多卡终态：min-height 地板标记（与 lock 互斥）。
+ * 真高度由 chrome-reserve（SANE 路径冻结 pageSize）承接，禁骤坍推三槽。
  */
 function usesSaneCandidateGeometryFloor(turn: AssistantTurn): boolean {
   if (turn.saneFusionPending) {
@@ -592,28 +592,35 @@ function usesSaneScreeningClamp(turn: AssistantTurn): boolean {
 }
 
 /**
+ * 候选区预留张数：实卡 + 占位；SANE pending/retain 冻结为 pageSize，
+ * 使 pending→ready 同帧 ol height 差为 0（禁 392→chrome-reserve 阶跃）。
+ */
+function candidatesReserveCount(turn: AssistantTurn): number {
+  const filled = visibleCandidateCards(turn).length + (turn.sanePlaceholderCount ?? 0)
+  if (turn.saneFusionPending || turn.saneGeometryRetain) {
+    return Math.max(filled, RECALL_RESULT_PAGE_SIZE)
+  }
+  return filled
+}
+
+/**
  * 时间线归因：candidates 长高推三槽。
- * 三槽已挂且非 SANE 定高锁时，按可见张数给 ol **固定 height**（同 SANE；禁仅 min-height 可顶开）。
+ * 五轮：pending/ready **共用** chrome-reserve height 基准（含 SANE lock/floor 路径）；
  * 附注 / 打开原文残差段纳入槽高 token；溢出裁切，不推 show-more / after-cards。
  */
 function usesCandidatesChromeReserve(turn: AssistantTurn): boolean {
   if (!shouldMountAfterCardsChrome(turn)) {
     return false
   }
-  if (usesSaneCandidateGeometryLock(turn)) {
-    return false
-  }
-  const n = Math.max(visibleCandidateCards(turn).length, turn.sanePlaceholderCount ?? 0)
-  return n > 0
+  return candidatesReserveCount(turn) > 0
 }
 
-/** 可见候选张数 → CSS 变量（供 --chrome-reserve 算式）；与三槽同帧写入。 */
+/** 预留张数 → CSS 变量（供 --chrome-reserve 算式）；与三槽同帧写入。 */
 function candidatesChromeReserveStyle(turn: AssistantTurn): Record<string, string> | undefined {
   if (!usesCandidatesChromeReserve(turn)) {
     return undefined
   }
-  const n = Math.max(visibleCandidateCards(turn).length, turn.sanePlaceholderCount ?? 0)
-  return { '--recall-candidates-n': String(n) }
+  return { '--recall-candidates-n': String(candidatesReserveCount(turn)) }
 }
 
 /** Framing/助手正文是否有可渲染内容（避免卡后空段落）。 */
@@ -717,7 +724,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
           -->
           <div
             v-if="
-              !hasAssistantResultCards(turn) &&
+              !shouldMountAfterCardsChrome(turn) &&
               turn.understandingEcho &&
               turn.understandingEcho.length > 0
             "
@@ -923,9 +930,13 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             <template v-else>{{ turn.text }}</template>
           </div>
 
-          <!-- 邻域锚点：有卡时滚到此处；前导 = 理解成 + 共几条 并成一层（四层→两层：气泡 + 本条） -->
+          <!--
+            邻域锚点：与三槽同门（shouldMountAfterCardsChrome）——含 0 卡 SANE pending，
+            禁 hasAssistantResultCards 晚挂把卡后槽整组顶移。
+            前导 = 理解成 + 共几条 并成一层（四层→两层：气泡 + 本条）。
+          -->
           <div
-            v-if="hasAssistantResultCards(turn)"
+            v-if="shouldMountAfterCardsChrome(turn)"
             class="assistant-turn-neighborhood"
             data-recall-neighborhood-anchor
           >
@@ -1103,9 +1114,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                 :data-cls-chrome-reserve="usesCandidatesChromeReserve(turn) ? '1' : undefined"
                 :data-cls-reserve-n="
                   usesCandidatesChromeReserve(turn)
-                    ? String(
-                        Math.max(visibleCandidateCards(turn).length, turn.sanePlaceholderCount ?? 0)
-                      )
+                    ? String(candidatesReserveCount(turn))
                     : undefined
                 "
               >
@@ -1632,17 +1641,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 .conversation-turn {
   display: flex;
   min-width: 0;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 120px;
-}
-
-/*
- * 有邻域的助手回合：禁 content-visibility 用 120px 低估首帧。
- * 低估后真实卡高展开会把卡后三槽整组顶移（探针记 show-more/after-cards/feedback）。
- */
-.conversation-turn--assistant:has([data-recall-neighborhood-anchor]) {
-  content-visibility: visible;
-  contain-intrinsic-size: none;
+  /* 五轮：禁 turn 级 content-visibility / intrinsic（120px 低估与 :has 特例均拆除） */
 }
 
 .conversation-turn--user {
@@ -2253,23 +2252,16 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 }
 
 /*
- * 方案一：SANE 候选区定高（5×4.5rem + 4×gap），贯穿 pending→初筛→单卡终态。
- * 用 height（非仅 min-height）封顶，禁初筛大卡撑破后再坍缩推三件套。
- * 定高 = 72px×5 + 8px×4 = 392px（--space-xs=8px 时）；单卡终态最大空白 ≈ 392−72 = 320px。
+ * SANE lock/floor 标记类（五轮）：真高度改由 --chrome-reserve 与 pending 共用；
+ * 此处仅保留 overflow / 弱地板，禁再单独 4.5rem×5=392 与 chrome-reserve 双基准阶跃。
  */
 .assistant-turn-candidates--sane-geometry {
   box-sizing: border-box;
-  height: calc(4.5rem * 5 + var(--space-xs) * 4);
   overflow: hidden;
 }
 
-/*
- * retain 多卡：同预算 min-height 地板（可顶开，不可低于 pending 定高）。
- * 禁卸 --sane-geometry 后骤坍，把 show-more/after-cards/feedback 整组上移。
- */
 .assistant-turn-candidates--sane-geometry-floor {
   box-sizing: border-box;
-  min-height: calc(4.5rem * 5 + var(--space-xs) * 4);
 }
 
 /*

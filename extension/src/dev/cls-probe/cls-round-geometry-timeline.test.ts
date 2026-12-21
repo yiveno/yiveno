@@ -42,6 +42,8 @@ function snap(
     chromeMounted: true,
     reserveMounted: true,
     orderOk: true,
+    scrollRegionTop: 0,
+    bodyScrollTop: 0,
     ...partial
   }
 }
@@ -318,6 +320,11 @@ describe('cls-round-geometry-timeline · 槽高 token 实测（对齐 chrome-res
     const { join, dirname } = await import('node:path')
     const { fileURLToPath } = await import('node:url')
     const here = dirname(fileURLToPath(import.meta.url))
+    const timeline = readFileSync(join(here, 'cls-round-geometry-timeline.ts'), 'utf8')
+    expect(timeline).toMatch(/schedulePaintAlignedSample/)
+    expect(timeline).toMatch(/scrollRegionTop/)
+    expect(timeline).toMatch(/bodyScrollTop/)
+    expect(timeline).toMatch(/requestAnimationFrame/)
     const conv = readFileSync(
       join(here, '../../pages/sidepanel/components/RecallConversation.vue'),
       'utf8'
@@ -354,7 +361,14 @@ describe('cls-round-geometry-timeline · 槽高 token 实测（对齐 chrome-res
     const line = formatRoundGeometrySnapshotLine(s)
     expect(line).toContain('reserveKind=height')
     expect(line).toContain('orderOk=1')
-    const prev = snap({ stage: 'cards_first_frame', t: 1 })
+    expect(line).toContain('scrollRegionTop=')
+    expect(line).toContain('bodyScrollTop=')
+    const prev = snap({
+      stage: 'cards_first_frame',
+      t: 1,
+      scrollRegionTop: 48,
+      bodyScrollTop: 10
+    })
     const next = snap({
       stage: 'shift_correlate',
       t: 2,
@@ -364,10 +378,15 @@ describe('cls-round-geometry-timeline · 槽高 token 实测（对齐 chrome-res
       quickFeedback: rect(500, 36),
       overrunPx: 0,
       contentOverrunPx: 40,
-      contentPx: 400
+      contentPx: 400,
+      scrollRegionTop: 48,
+      bodyScrollTop: 40
     })
     const diff = diffRoundGeometry(prev, next)
     expect(formatRoundGeometryDiffLine(diff)).toContain('reserveKind=height')
     expect(formatRoundGeometryDiffLine(diff)).toContain('contentOver=40.0')
+    expect(diff.bodyScrollTopDelta).toBe(30)
+    expect(diff.scrollRegionTopDelta).toBe(0)
+    expect(formatRoundGeometryDiffLine(diff)).toContain('bodyScrollTopΔ=30.0')
   })
 })

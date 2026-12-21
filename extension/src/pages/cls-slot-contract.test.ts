@@ -497,8 +497,9 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
     expect(css).not.toMatch(/\.region-confirm-empty\.is-hidden\s*\{[\s\S]*?!important/)
   })
 
-  it('DEF-28 / H22：有卡或 SANE pending/占位即预留三槽；候选区定高+多卡地板；固定盒高', () => {
+  it('DEF-28 / H22 / 五轮：三槽门+邻域同门；pending/ready 共用 chrome-reserve；禁 turn cv', () => {
     const conv = readSrc('sidepanel/components/RecallConversation.vue')
+    const sidePanel = readSrc('sidepanel/SidePanel.vue')
     // H22 残余：挂载门含 saneFusionPending / sanePlaceholderCount；禁仅 hasAssistantResultCards
     expect(conv).toMatch(
       /function shouldMountAfterCardsChrome\(turn: AssistantTurn\): boolean \{[\s\S]*?saneFusionPending/
@@ -510,11 +511,16 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
       /function shouldMountAfterCardsChrome\(turn: AssistantTurn\): boolean \{\s*return hasAssistantResultCards\(turn\)\s*\}/
     )
     expect(conv).not.toMatch(/shouldMountAfterCardsChrome[\s\S]{0,160}!turn\.saneFusionPending/)
-    // 方案一：候选区固定 height + 初筛 max-height 限高；retain 多卡 min-height 地板
+    // 五轮①：pending 不走 4.5rem×5；candidatesReserveCount 冻结 pageSize；chrome-reserve 共用
+    expect(conv).toMatch(/function candidatesReserveCount\(turn: AssistantTurn\): number/)
+    expect(conv).toMatch(/Math\.max\(filled,\s*RECALL_RESULT_PAGE_SIZE\)/)
     expect(conv).toMatch(
+      /function usesSaneCandidateGeometryLock\(turn: AssistantTurn\): boolean \{[\s\S]*?saneFusionPending[\s\S]*?return false/
+    )
+    expect(conv).not.toMatch(
       /\.assistant-turn-candidates--sane-geometry\s*\{[\s\S]*?height:\s*calc\(\s*4\.5rem\s*\*\s*5/
     )
-    expect(conv).toMatch(
+    expect(conv).not.toMatch(
       /\.assistant-turn-candidates--sane-geometry-floor\s*\{[\s\S]*?min-height:\s*calc\(\s*4\.5rem\s*\*\s*5/
     )
     expect(conv).toMatch(/usesSaneCandidateGeometryFloor/)
@@ -522,16 +528,27 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
     expect(conv).toMatch(
       /\.assistant-turn-candidates--sane-screening\s*>\s*li[\s\S]*?max-height:\s*4\.5rem/
     )
-    // 回合级：理解行定高同帧；有邻域助手 turn 禁 content-visibility 120px 低估
+    // 五轮②：邻域与三槽同门
+    expect(conv).toMatch(
+      /v-if="shouldMountAfterCardsChrome\(turn\)"[\s\S]*?data-recall-neighborhood-anchor/
+    )
+    expect(conv).not.toMatch(
+      /v-if="hasAssistantResultCards\(turn\)"[\s\S]*?data-recall-neighborhood-anchor/
+    )
+    // 回合级：理解行定高同帧；五轮③禁 turn 级 content-visibility / intrinsic
     expect(conv).toMatch(/data-testid="assistant-turn-leading"/)
     expect(conv).toMatch(
       /\.assistant-turn-leading\s*\{[\s\S]*?height:\s*calc\(\s*var\(--text-caption\)\s*\*\s*var\(--leading-snug\)\s*\)/
     )
     expect(conv).toMatch(/\.assistant-turn-leading\s*\{[\s\S]*?contain:\s*size\s+layout/)
-    expect(conv).toMatch(
-      /\.conversation-turn--assistant:has\(\[data-recall-neighborhood-anchor\]\)\s*\{[\s\S]*?content-visibility:\s*visible/
+    expect(conv).not.toMatch(/\.conversation-turn\s*\{[\s\S]*?content-visibility:\s*auto/)
+    expect(conv).not.toMatch(/contain-intrinsic-size:\s*auto\s+120px/)
+    expect(conv).not.toMatch(
+      /\.conversation-turn--assistant:has\(\[data-recall-neighborhood-anchor\]\)\s*\{[\s\S]*?content-visibility/
     )
-    // 四轮机制：chrome-reserve = height 定高 + 残差 token（禁仅 min-height / 禁 9rem 盲预算）
+    // 五轮③：滚动祖先 .recall-body overflow-anchor:none
+    expect(sidePanel).toMatch(/\.recall-body\s*\{[\s\S]*?overflow-anchor:\s*none/)
+    // 四轮/五轮：chrome-reserve = height 定高 + 残差 token（禁仅 min-height / 禁 9rem 盲预算）
     expect(conv).toMatch(/usesCandidatesChromeReserve/)
     expect(conv).toMatch(/assistant-turn-candidates--chrome-reserve/)
     expect(conv).toMatch(

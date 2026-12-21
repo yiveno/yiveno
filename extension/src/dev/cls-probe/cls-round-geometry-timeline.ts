@@ -62,6 +62,10 @@ export type RoundGeometrySnapshot = {
   reserveMounted: boolean
   /** 挂载顺序：有三槽则必须同时有预留（同帧） */
   orderOk: boolean
+  /** `.recall-body` 视口 top（滚动祖先；无则 null） */
+  scrollRegionTop: number | null
+  /** `.recall-body` scrollTop（无则 null） */
+  bodyScrollTop: number | null
 }
 
 export type RoundGeometryDiff = {
@@ -88,6 +92,12 @@ export type RoundGeometryDiff = {
   chromeMounted: boolean
   reserveMounted: boolean
   orderOk: boolean
+  scrollRegionTop: number | null
+  bodyScrollTop: number | null
+  /** 相邻帧：scrollRegionTop 差 */
+  scrollRegionTopDelta: number | null
+  /** 相邻帧：bodyScrollTop 差 */
+  bodyScrollTopDelta: number | null
 }
 
 const RING_MAX = 48
@@ -100,7 +110,18 @@ let ring: RoundGeometrySnapshot[] = []
 let lastFingerprint = ''
 let mo: MutationObserver | null = null
 let settleTimer: ReturnType<typeof setTimeout> | null = null
+/** 五轮：MO 微任务早于 paint → 双 rAF 排到相邻帧再采 */
+let paintSampleRaf1: number | null = null
+let paintSampleRaf2: number | null = null
 let installed = false
+
+function queryRecallScrollBody(root: ParentNode): HTMLElement | null {
+  const el =
+    root instanceof Element
+      ? root.querySelector('.recall-body')
+      : (root as Document).querySelector?.('.recall-body')
+  return el instanceof HTMLElement ? el : null
+}
 
 function readRect(el: Element | null): RegionRect {
   if (!el || !(el instanceof HTMLElement)) {
@@ -241,6 +262,9 @@ export function captureRoundGeometrySnapshot(
   const reserveMounted = chromeReserve || reserveRead.reserveKind !== 'none'
   // 有三槽必须同时有预留；无三槽则 order 不判负
   const orderOk = !chromeMounted || reserveMounted
+  const scrollBody = queryRecallScrollBody(root)
+  const scrollRegionTop = scrollBody ? scrollBody.getBoundingClientRect().top : null
+  const bodyScrollTop = scrollBody ? scrollBody.scrollTop : null
 
   return {
     t: nowMs,
@@ -267,7 +291,9 @@ export function captureRoundGeometrySnapshot(
     contentOverrunPx,
     chromeMounted,
     reserveMounted,
-    orderOk
+    orderOk,
+    scrollRegionTop,
+    bodyScrollTop
   }
 }
 
@@ -333,6 +359,15 @@ export function diffRoundGeometry(
     }
   }
 
+  const scrollRegionTopDelta =
+    prev.scrollRegionTop != null && next.scrollRegionTop != null
+      ? next.scrollRegionTop - prev.scrollRegionTop
+      : null
+  const bodyScrollTopDelta =
+    prev.bodyScrollTop != null && next.bodyScrollTop != null
+      ? next.bodyScrollTop - prev.bodyScrollTop
+      : null
+
   return {
     stageFrom: prev.stage,
     stageTo: next.stage,
@@ -349,7 +384,11 @@ export function diffRoundGeometry(
     contentPx: next.contentPx,
     chromeMounted: next.chromeMounted,
     reserveMounted: next.reserveMounted,
-    orderOk: next.orderOk
+    orderOk: next.orderOk,
+    scrollRegionTop: next.scrollRegionTop,
+    bodyScrollTop: next.bodyScrollTop,
+    scrollRegionTopDelta,
+    bodyScrollTopDelta
   }
 }
 
@@ -380,6 +419,8 @@ export function formatRoundGeometrySnapshotLine(snap: RoundGeometrySnapshot): st
     `chrome=${snap.chromeMounted ? 1 : 0}`,
     `orderOk=${snap.orderOk ? 1 : 0}`,
     `liH=${cards}`,
+    `scrollRegionTop=${snap.scrollRegionTop != null ? snap.scrollRegionTop.toFixed(1) : '—'}`,
+    `bodyScrollTop=${snap.bodyScrollTop != null ? snap.bodyScrollTop.toFixed(1) : '—'}`,
     `turn=${formatRect(snap.turn)}`,
     `pending=${formatRect(snap.pending)}`,
     `leading=${formatRect(snap.leading)}`,
@@ -409,7 +450,9 @@ export function formatRoundGeometryDiffLine(diff: RoundGeometryDiff): string {
     `overrun=${diff.overrunPx.toFixed(1)}`,
     `contentOver=${diff.contentOverrunPx.toFixed(1)}`,
     `orderOk=${diff.orderOk ? 1 : 0}`,
-    `liH=${li}`
+    `liH=${li}`,
+    `scrollRegionTopΔ=${diff.scrollRegionTopDelta != null ? diff.scrollRegionTopDelta.toFixed(1) : '—'}`,
+    `bodyScrollTopΔ=${diff.bodyScrollTopDelta != null ? diff.bodyScrollTopDelta.toFixed(1) : '—'}`
   ].join(' ')
 }
 
@@ -546,6 +589,29 @@ function onDomMutated(): void {
   }
 }
 
+/** 双 rAF：等布局/paint 后再采，与相邻帧差分对齐（禁 MO 微任务漏报）。 */
+function schedulePaintAlignedSample(): void {
+  if (typeof requestAnimationFrame !== 'function') {
+    onDomMutated()
+    return
+  }
+  if (paintSampleRaf1 != null) {
+    cancelAnimationFrame(paintSampleRaf1)
+    paintSampleRaf1 = null
+  }
+  if (paintSampleRaf2 != null) {
+    cancelAnimationFrame(paintSampleRaf2)
+    paintSampleRaf2 = null
+  }
+  paintSampleRaf1 = requestAnimationFrame(() => {
+    paintSampleRaf1 = null
+    paintSampleRaf2 = requestAnimationFrame(() => {
+      paintSampleRaf2 = null
+      onDomMutated()
+    })
+  })
+}
+
 /**
  * 挂载 DOM 观察；幂等。须在 `import.meta.env.DEV` 下由 installClsProbe 调用。
  */
@@ -561,7 +627,7 @@ export function installRoundGeometryTimeline(): void {
   }
   installed = true
   mo = new MutationObserver(() => {
-    onDomMutated()
+    schedulePaintAlignedSample()
   })
   mo.observe(document.documentElement, {
     subtree: true,
@@ -569,8 +635,8 @@ export function installRoundGeometryTimeline(): void {
     attributes: true,
     attributeFilter: ['class', 'data-testid']
   })
-  // 首帧
-  onDomMutated()
+  // 首帧（亦走 paint 对齐）
+  schedulePaintAlignedSample()
   logger.info('DevProbe', '回合几何时间线已挂载', { ringMax: RING_MAX })
 
   // DEV 控制台：__yivenoClsRoundTimeline.dump()
