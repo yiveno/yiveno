@@ -46,7 +46,7 @@ export async function buildContentScriptIifes(): Promise<void> {
         outDir,
         emptyOutDir: false,
         sourcemap: DEBUG_MODE,
-        target: ['chrome116', 'es2022'],
+        target: ['chrome148', 'es2025'],
         // watch 不 minify：与主包一致，加快迭代
         minify: isWatchBuild ? false : 'terser',
         lib: {

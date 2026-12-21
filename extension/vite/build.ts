@@ -24,8 +24,8 @@ export function createBuildConfig(mode: string): BuildOptions {
     modulePreload: false,
     // watch 不 minify：重建更快、扩展调试更易读；正式 build 仍走 terser
     minify: isWatchBuild ? false : 'terser',
-    target: ['chrome116', 'es2022'],
-    cssTarget: 'chrome116',
+    target: ['chrome148', 'es2025'],
+    cssTarget: 'chrome148',
     cssCodeSplit: true,
     cssMinify: isWatchBuild ? false : 'lightningcss',
     reportCompressedSize: false,

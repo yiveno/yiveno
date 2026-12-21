@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * Toast 宿主：popover=manual 进 Top Layer，避免祖先 stacking / 裁切压过浮层。
+ * 有队列时 showPopover；空队列 hidePopover；读屏由单条 Toast 承担（Host 不重复）。
+ */
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+
 import AppToast from '@/ui/AppToast.vue'
 import { useAppToast } from '@/ui/use-app-toast'
 
@@ -15,11 +21,48 @@ const props = withDefaults(
 )
 
 const { toasts } = useAppToast()
+const hostEl = ref<HTMLElement | null>(null)
+
+function syncPopoverOpen(open: boolean): void {
+  const el = hostEl.value
+  if (!el || typeof el.showPopover !== 'function' || typeof el.hidePopover !== 'function') {
+    return
+  }
+  const isOpen = el.matches(':popover-open')
+  if (open && !isOpen) {
+    try {
+      el.showPopover()
+    } catch {
+      // 同帧重复 show 等 UA 边界：忽略
+    }
+    return
+  }
+  if (!open && isOpen) {
+    try {
+      el.hidePopover()
+    } catch {
+      // 已关：忽略
+    }
+  }
+}
+
+watch(
+  () => toasts.value.length,
+  async length => {
+    await nextTick()
+    syncPopoverOpen(length > 0)
+  },
+  { flush: 'post' }
+)
+
+onBeforeUnmount(() => {
+  syncPopoverOpen(false)
+})
 </script>
 
 <template>
   <Teleport to="body">
-    <div class="app-toast-host" :style="{ top: props.topOffset }">
+    <div ref="hostEl" class="app-toast-host" popover="manual" :style="{ top: props.topOffset }">
       <AppToast
         v-for="item in toasts"
         :id="item.id"
@@ -33,8 +76,10 @@ const { toasts } = useAppToast()
 </template>
 
 <style scoped>
+/* UA popover 默认居中/边框：重置后仍用 fixed 贴顶；Top Layer 替代 z 拼杀 */
 .app-toast-host {
   position: fixed;
+  inset: unset;
   right: 0;
   left: 0;
   z-index: var(--z-toast);
@@ -44,6 +89,11 @@ const { toasts } = useAppToast()
   gap: var(--space-xs);
   width: 100%;
   max-width: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: visible;
   pointer-events: none;
 }
 </style>

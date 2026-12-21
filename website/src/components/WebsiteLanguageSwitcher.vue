@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
  * 官网语言切换：popover=auto + popovertarget（Baseline 跨浏览器）。
+ * 定位：优先 CSS anchor；不支持时用触发器 getBoundingClientRect 写入自定义属性降级。
  * aria-expanded 跟 popover toggle 同步；光驱退 / Esc 由浏览器承担。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { t } from '../i18n/t'
 import {
   getWebsiteEffectiveUiLocale,
@@ -34,17 +35,71 @@ const MENU_ID = 'yiveno-site-lang-menu'
 const preference = ref<WebsiteUiLocalePreference>('system')
 const open = ref(false)
 const menuEl = ref<HTMLElement | null>(null)
+const triggerEl = ref<HTMLElement | null>(null)
+const rootEl = ref<HTMLElement | null>(null)
 const effective = computed(() => getWebsiteEffectiveUiLocale(preference.value))
 /** 触发器短码（B · globe + 语言短码）；菜单选项仍用全称（C） */
 const triggerLabel = computed(() => (effective.value === 'zh_CN' ? 'ZH' : 'EN'))
+
+/** 是否可用 CSS anchor()（扩展面 148 必有；官网须降级）。 */
+function cssAnchorSupported(): boolean {
+  return typeof CSS !== 'undefined' && typeof CSS.supports === 'function'
+    ? CSS.supports('top', 'anchor(bottom)')
+    : false
+}
+
+function applyAnchorFallbackPosition(): void {
+  const root = rootEl.value
+  const trigger = triggerEl.value
+  const menu = menuEl.value
+  if (!root || !trigger || !menu || cssAnchorSupported()) {
+    return
+  }
+  const rect = trigger.getBoundingClientRect()
+  const gap = 4
+  const placement = root.dataset.placement === 'above' ? 'above' : 'below'
+  if (placement === 'above') {
+    root.style.setProperty('--site-lang-menu-top', 'auto')
+    root.style.setProperty(
+      '--site-lang-menu-bottom',
+      `${Math.max(0, window.innerHeight - rect.top + gap)}px`
+    )
+  } else {
+    root.style.setProperty('--site-lang-menu-top', `${rect.bottom + gap}px`)
+    root.style.setProperty('--site-lang-menu-bottom', 'auto')
+  }
+  root.style.setProperty(
+    '--site-lang-menu-right',
+    `${Math.max(0, window.innerWidth - rect.right)}px`
+  )
+}
+
+function clearAnchorFallbackPosition(): void {
+  const root = rootEl.value
+  if (!root) {
+    return
+  }
+  root.style.removeProperty('--site-lang-menu-top')
+  root.style.removeProperty('--site-lang-menu-bottom')
+  root.style.removeProperty('--site-lang-menu-right')
+}
 
 onMounted(() => {
   preference.value = readWebsiteUiLocalePreference()
 })
 
+onUnmounted(() => {
+  clearAnchorFallbackPosition()
+})
+
 function onMenuToggle(event: Event): void {
   const toggle = event as ToggleEvent
   open.value = toggle.newState === 'open'
+  if (open.value) {
+    applyAnchorFallbackPosition()
+  } else {
+    clearAnchorFallbackPosition()
+  }
 }
 
 /** 显式选 en / zh_CN；首访默认仍是 system */
@@ -61,12 +116,15 @@ function pick(locale: WebsiteUiLocaleId): void {
 
 <template>
   <div
+    ref="rootEl"
     class="site-lang"
     :data-effective="effective"
     :data-open="open ? 'true' : 'false'"
     :data-placement="menuPlacement"
+    :data-anchor="cssAnchorSupported() ? 'css' : 'fallback'"
   >
     <button
+      ref="triggerEl"
       type="button"
       class="site-lang__trigger"
       :popovertarget="MENU_ID"
@@ -196,15 +254,15 @@ function pick(locale: WebsiteUiLocaleId): void {
 }
 
 /* 浮层始终纸面底：深/浅顶栏背后都可读（对齐参考站 LANGUAGE 卡片）
- * 开合：popover=auto + popovertarget（Baseline）；定位：隐式锚 + position-anchor:auto */
+ * 开合：popover=auto + popovertarget（Baseline）
+ * 定位：优先 CSS anchor；无 anchor 时用 --site-lang-menu-*（JS 写入）fixed 降级 */
 .site-lang__menu {
   margin: 0;
   inset: auto;
-  position-anchor: auto;
-  top: calc(anchor(bottom) + var(--space-xs));
-  right: anchor(right);
+  top: var(--site-lang-menu-top, auto);
+  right: var(--site-lang-menu-right, auto);
+  bottom: var(--site-lang-menu-bottom, auto);
   left: auto;
-  bottom: auto;
   z-index: calc(var(--z-nav) + 5);
   min-width: 11.5rem;
   padding: var(--space-sm) var(--space-xs) var(--space-xs);
@@ -215,9 +273,18 @@ function pick(locale: WebsiteUiLocaleId): void {
   color: var(--on-surface);
 }
 
-.site-lang[data-placement='above'] .site-lang__menu {
-  top: auto;
-  bottom: calc(anchor(top) + var(--space-xs));
+@supports (top: anchor(bottom)) {
+  .site-lang__menu {
+    position-anchor: auto;
+    top: calc(anchor(bottom) + var(--space-xs));
+    right: anchor(right);
+    bottom: auto;
+  }
+
+  .site-lang[data-placement='above'] .site-lang__menu {
+    top: auto;
+    bottom: calc(anchor(top) + var(--space-xs));
+  }
 }
 
 .site-lang__menu-heading {

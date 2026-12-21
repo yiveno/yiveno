@@ -2974,6 +2974,9 @@ export function getSelectionToolbarAccentPreference(): AccentPreference {
  *
  * 扩展 Reload 时：SW 销毁 → 全页 port disconnect。若同步立刻 reconnect，
  * 会在旧脚本失效窗口内形成 connect 风暴，已知可触发 Chrome 主进程 SIGSEGV。
+ *
+ * 生产：disconnect 后**不**常驻延迟重连（避免 SW 休眠→唤醒循环）；仅 bfcache pageshow 与首挂载 connect。
+ * DEV：保留延迟重连，便于热重载 / SW 迭代调试。
  */
 const KEEPALIVE_RECONNECT_DELAY_MS = 750
 
@@ -2994,9 +2997,13 @@ function connectKeepalivePort(): void {
         teardown()
         return
       }
-      // bfcache 冻结中：等 pageshow 再连；SW 休眠 disconnect 则延迟重建
+      // bfcache 冻结中：等 pageshow 再连
       if (closedByBfCache) {
         pageFrozenInBfCache = true
+        return
+      }
+      // 生产：SW 休眠 disconnect 不重连；DEV 延迟重建
+      if (!import.meta.env.DEV) {
         return
       }
       window.setTimeout(() => {
@@ -3140,7 +3147,7 @@ function teardown(): void {
     document.removeEventListener('mousedown', handleDocumentMouseDown, true)
     document.removeEventListener('mousedown', handleMouseDownTracker, true)
     document.removeEventListener('keydown', handleKeyDown, true)
-    window.removeEventListener('scroll', handleScroll, true)
+    window.removeEventListener('scroll', handleScroll, { capture: true })
     document.removeEventListener('selectionchange', handleSelectionChange)
     window.removeEventListener('pagehide', handlePageHide)
     window.removeEventListener('pageshow', handlePageShow)
@@ -3214,7 +3221,7 @@ function registerListeners(): void {
   document.addEventListener('mousedown', handleDocumentMouseDown, true)
   document.addEventListener('mousedown', handleMouseDownTracker, true)
   document.addEventListener('keydown', handleKeyDown, true)
-  window.addEventListener('scroll', handleScroll, true)
+  window.addEventListener('scroll', handleScroll, { capture: true, passive: true })
   document.addEventListener('selectionchange', handleSelectionChange)
   window.addEventListener('pagehide', handlePageHide)
   window.addEventListener('pageshow', handlePageShow)

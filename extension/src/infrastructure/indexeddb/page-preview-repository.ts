@@ -214,14 +214,17 @@ export class PagePreviewRepository {
     }
   }
 
+  /** 按 owner 索引范围读；禁止 store.getAll 拉全库 ArrayBuffer（OOM）。 */
   async listByOwner(ownerId: string): Promise<PagePreviewRecord[]> {
     await this.ensureReady()
     return indexedDBManager.withTransaction(
       MEMORY_PAGE_PREVIEW_STORE,
       'readonly',
       async transaction => {
-        const store = transaction.objectStore(MEMORY_PAGE_PREVIEW_STORE)
-        const all = (await requestToPromise(store.getAll())) as unknown[]
+        const index = transaction
+          .objectStore(MEMORY_PAGE_PREVIEW_STORE)
+          .index(MEMORY_PAGE_PREVIEW_INDEX_BY_OWNER)
+        const all = (await requestToPromise(index.getAll(ownerId))) as unknown[]
         const out: PagePreviewRecord[] = []
         for (const raw of all) {
           const row = parseRecord(raw)

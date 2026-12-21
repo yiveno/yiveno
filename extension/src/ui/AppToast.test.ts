@@ -63,6 +63,8 @@ describe('AppToast 样式契约（F3）', () => {
     expect(source).toContain('@focusout="handleFocusOut"')
     const host = readFileSync(resolve(import.meta.dirname, 'AppToastHost.vue'), 'utf8')
     expect(host).not.toContain('aria-live')
+    expect(host).toContain('popover="manual"')
+    expect(host).toContain('showPopover')
   })
 })
 

@@ -45,6 +45,20 @@ function parsePosting(raw: unknown): KeywordPostingRecord | null {
   return parsed.success ? parsed.data : null
 }
 
+/** owner 倒排主键前缀范围（id = `${ownerId}\0${token}`）。 */
+function ownerPostingKeyRange(ownerId: string): IDBKeyRange {
+  const prefix = `${ownerId}\0`
+  return IDBKeyRange.bound(prefix, `${prefix}\uffff`, false, false)
+}
+
+/** 范围删该 owner 全部 posting（单次 IDB delete(range)，禁逐条游标删）。 */
+function deleteOwnerPostingsInRange(
+  postingStore: IDBObjectStore,
+  ownerId: string
+): Promise<unknown> {
+  return requestToPromise(postingStore.delete(ownerPostingKeyRange(ownerId)))
+}
+
 export class KeywordIndexRepository {
   async ensureReady(): Promise<void> {
     await initializeMemoryDatabase()
@@ -237,23 +251,7 @@ export class KeywordIndexRepository {
       'readwrite',
       async transaction => {
         const postingStore = transaction.objectStore(KEYWORD_POSTING_STORE)
-        const prefix = `${ownerId}\0`
-        await new Promise<void>((resolve, reject) => {
-          const request = postingStore.openCursor(
-            IDBKeyRange.bound(prefix, `${prefix}\uffff`, false, false)
-          )
-          request.onsuccess = () => {
-            const cursor = request.result
-            if (!cursor) {
-              resolve()
-              return
-            }
-            void requestToPromise(cursor.delete())
-              .then(() => cursor.continue())
-              .catch(reject)
-          }
-          request.onerror = () => reject(request.error ?? new Error('倒排清理游标失败'))
-        })
+        await deleteOwnerPostingsInRange(postingStore, ownerId)
         await requestToPromise(
           transaction
             .objectStore(KEYWORD_INDEX_META_STORE)
@@ -273,23 +271,7 @@ export class KeywordIndexRepository {
       'readwrite',
       async transaction => {
         const postingStore = transaction.objectStore(KEYWORD_POSTING_STORE)
-        const prefix = `${ownerId}\0`
-        await new Promise<void>((resolve, reject) => {
-          const request = postingStore.openCursor(
-            IDBKeyRange.bound(prefix, `${prefix}\uffff`, false, false)
-          )
-          request.onsuccess = () => {
-            const cursor = request.result
-            if (!cursor) {
-              resolve()
-              return
-            }
-            void requestToPromise(cursor.delete())
-              .then(() => cursor.continue())
-              .catch(reject)
-          }
-          request.onerror = () => reject(request.error ?? new Error('倒排硬删游标失败'))
-        })
+        await deleteOwnerPostingsInRange(postingStore, ownerId)
         await requestToPromise(transaction.objectStore(KEYWORD_INDEX_META_STORE).delete(ownerId))
       }
     )
@@ -388,23 +370,7 @@ export class KeywordIndexRepository {
       'readwrite',
       async transaction => {
         const postingStore = transaction.objectStore(KEYWORD_POSTING_STORE)
-        const prefix = `${ownerId}\0`
-        await new Promise<void>((resolve, reject) => {
-          const request = postingStore.openCursor(
-            IDBKeyRange.bound(prefix, `${prefix}\uffff`, false, false)
-          )
-          request.onsuccess = () => {
-            const cursor = request.result
-            if (!cursor) {
-              resolve()
-              return
-            }
-            void requestToPromise(cursor.delete())
-              .then(() => cursor.continue())
-              .catch(reject)
-          }
-          request.onerror = () => reject(request.error ?? new Error('重建前清理 posting 失败'))
-        })
+        await deleteOwnerPostingsInRange(postingStore, ownerId)
 
         for (const [token, itemIds] of tokenToIds) {
           const record: KeywordPostingRecord = {

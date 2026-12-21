@@ -117,16 +117,16 @@ export class BehaviorStatsRepository {
     return { written, skipped }
   }
 
-  /** 当前 owner 全表（无排序保证；调用方自行汇总）。 */
+  /** 当前 owner 全表（无排序保证；调用方自行汇总）。复合主键范围读，禁全表 getAll。 */
   async listByOwner(ownerId: string): Promise<BehaviorStatsRecord[]> {
     await this.ensureReady()
     return indexedDBManager.withTransaction(BEHAVIOR_STATS_STORE, 'readonly', async transaction => {
       const store = transaction.objectStore(BEHAVIOR_STATS_STORE)
-      const rawList = await requestToPromise(store.getAll())
-      const rows = (Array.isArray(rawList) ? rawList : [])
+      const range = IDBKeyRange.bound([ownerId, ''], [ownerId, '\uffff'])
+      const rawList = await requestToPromise(store.getAll(range))
+      return (Array.isArray(rawList) ? rawList : [])
         .map(parseRecord)
         .filter((row): row is BehaviorStatsRecord => row != null && row.ownerId === ownerId)
-      return rows
     })
   }
 
@@ -167,7 +167,7 @@ export class BehaviorStatsRepository {
     )
   }
 
-  /** 删当前 owner 全部行为行（清除行为数据入口）。 */
+  /** 删当前 owner 全部行为行（清除行为数据入口）。复合主键范围删，禁全表 getAll。 */
   async clearByOwner(ownerId: string): Promise<number> {
     await this.ensureReady()
     return indexedDBManager.withTransaction(
@@ -175,16 +175,10 @@ export class BehaviorStatsRepository {
       'readwrite',
       async transaction => {
         const store = transaction.objectStore(BEHAVIOR_STATS_STORE)
-        const rawList = await requestToPromise(store.getAll())
-        let deleted = 0
-        for (const raw of Array.isArray(rawList) ? rawList : []) {
-          const row = parseRecord(raw)
-          if (!row || row.ownerId !== ownerId) {
-            continue
-          }
-          await requestToPromise(store.delete([row.ownerId, row.url]))
-          deleted += 1
-        }
+        const range = IDBKeyRange.bound([ownerId, ''], [ownerId, '\uffff'])
+        const before = await requestToPromise(store.count(range))
+        await requestToPromise(store.delete(range))
+        const deleted = typeof before === 'number' ? before : 0
         logger.info('BehaviorStats', '已清除当前 owner 行为数据', { ownerId, deleted })
         return deleted
       }
@@ -205,7 +199,8 @@ export class BehaviorStatsRepository {
       'readwrite',
       async transaction => {
         const store = transaction.objectStore(BEHAVIOR_STATS_STORE)
-        const rawList = await requestToPromise(store.getAll())
+        const range = IDBKeyRange.bound([fromOwnerId, ''], [fromOwnerId, '\uffff'])
+        const rawList = await requestToPromise(store.getAll(range))
         const incoming = (Array.isArray(rawList) ? rawList : [])
           .map(parseRecord)
           .filter((row): row is BehaviorStatsRecord => row != null && row.ownerId === fromOwnerId)

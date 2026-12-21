@@ -21,6 +21,13 @@ describe('bindScrollingScrollbarIndicator', () => {
   let unbind: (() => void) | null = null
   let scroller: HTMLElement
 
+  /** scroll → rAF 合并 → scrollend（有监听则开停留；无则 rAF 已开）。 */
+  function emitScroll(): void {
+    scroller.dispatchEvent(new Event('scroll', { bubbles: true }))
+    vi.advanceTimersByTime(16)
+    scroller.dispatchEvent(new Event('scrollend', { bubbles: true }))
+  }
+
   beforeEach(() => {
     vi.useFakeTimers()
     scroller = document.createElement('div')
@@ -57,7 +64,7 @@ describe('bindScrollingScrollbarIndicator', () => {
   })
 
   it('scroll → 停留 → 淡出 class → 静止；淡出期仍有 is-scrolling', () => {
-    scroller.dispatchEvent(new Event('scroll', { bubbles: true }))
+    emitScroll()
     expect(getScrollbarPhaseForTest(scroller)).toBe('dwelling')
     expect(scroller.classList.contains(SCROLLING_SCROLLBAR_CLASS)).toBe(true)
 
@@ -86,9 +93,9 @@ describe('bindScrollingScrollbarIndicator', () => {
   })
 
   it('连续 scroll 重置停留计时', () => {
-    scroller.dispatchEvent(new Event('scroll', { bubbles: true }))
+    emitScroll()
     vi.advanceTimersByTime(SCROLLING_SCROLLBAR_HIDE_MS - 100)
-    scroller.dispatchEvent(new Event('scroll', { bubbles: true }))
+    emitScroll()
     vi.advanceTimersByTime(SCROLLING_SCROLLBAR_HIDE_MS - 100)
     expect(scroller.classList.contains(SCROLLING_SCROLLBAR_CLASS)).toBe(true)
     expect(scroller.classList.contains(SCROLLING_SCROLLBAR_FADING_CLASS)).toBe(false)
@@ -97,7 +104,7 @@ describe('bindScrollingScrollbarIndicator', () => {
   })
 
   it('淡出中邻近不唤醒、不重新加亮', () => {
-    scroller.dispatchEvent(new Event('scroll', { bubbles: true }))
+    emitScroll()
     vi.advanceTimersByTime(SCROLLING_SCROLLBAR_HIDE_MS)
     expect(getScrollbarPhaseForTest(scroller)).toBe('fading')
 
@@ -113,11 +120,11 @@ describe('bindScrollingScrollbarIndicator', () => {
   })
 
   it('淡出中新 scroll 回到 scrolling（持续显形，非闪一下）', () => {
-    scroller.dispatchEvent(new Event('scroll', { bubbles: true }))
+    emitScroll()
     vi.advanceTimersByTime(SCROLLING_SCROLLBAR_HIDE_MS)
     expect(getScrollbarPhaseForTest(scroller)).toBe('fading')
 
-    scroller.dispatchEvent(new Event('scroll', { bubbles: true }))
+    emitScroll()
     expect(getScrollbarPhaseForTest(scroller)).toBe('dwelling')
     expect(scroller.classList.contains(SCROLLING_SCROLLBAR_FADING_CLASS)).toBe(false)
     expect(scroller.classList.contains(SCROLLING_SCROLLBAR_CLASS)).toBe(true)

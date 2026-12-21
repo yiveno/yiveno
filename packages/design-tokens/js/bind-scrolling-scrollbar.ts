@@ -5,6 +5,7 @@
  * - 淡出中：忽略邻近；新 scroll 可回到 scrolling（持续显形，非「亮一下再隐」）
  * - 邻近区：仅 idle → scrolling 唤醒；dwelling/fading 不重复加类
  * - 淡出：宿主 CSS 变量分步降透明（webkit 伪元素 transition 不可靠）
+ * - scroll：rAF 合并；passive；有 scrollend 时停滚后再开停留计时
  */
 
 /** 细档显形 class（与 scrollbar.css 一致） */
@@ -40,6 +41,17 @@ function getPhase(el: Element): ScrollbarPhase {
 
 function prefersReducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/** 宿主是否支持 scrollend（Chrome 114+；无则 scroll rAF 后直接开停留）。 */
+export function supportsScrollEndEvent(
+  globalObj: Pick<typeof globalThis, 'window'> | typeof globalThis = globalThis
+): boolean {
+  const win = 'window' in globalObj ? globalObj.window : undefined
+  if (!win || typeof win !== 'object') {
+    return false
+  }
+  return 'onscrollend' in win
 }
 
 function clearDwellTimer(el: Element): void {
@@ -262,6 +274,10 @@ export function bindScrollingScrollbarIndicator(root: ParentNode = document): ()
   const held = new Set<Element>()
   let proximityEl: Element | null = null
   let draggingEl: Element | null = null
+  const pendingScrollTargets = new Set<Element>()
+  let scrollRaf = 0
+  const useScrollEnd = supportsScrollEndEvent()
+  const scrollListenerOpts: AddEventListenerOptions = { capture: true, passive: true }
 
   const syncHeld = (): void => {
     held.clear()
@@ -273,13 +289,41 @@ export function bindScrollingScrollbarIndicator(root: ParentNode = document): ()
     }
   }
 
+  const flushScrollBatch = (): void => {
+    scrollRaf = 0
+    const batch = [...pendingScrollTargets]
+    pendingScrollTargets.clear()
+    for (const target of batch) {
+      // 惯性续滚 / 新滚：进入 scrolling（可打断 fading）
+      enterScrolling(target)
+      // 无 scrollend：在合并后的帧开停留；有则等 scrollend
+      if (!useScrollEnd) {
+        scheduleDwell(target, held)
+      }
+    }
+  }
+
   const onScroll = (event: Event): void => {
     const target = resolveScrollTarget(event.target)
     if (!target) {
       return
     }
-    // 惯性续滚 / 新滚：进入 scrolling 并重置停留（可打断 fading）
-    enterScrolling(target)
+    pendingScrollTargets.add(target)
+    if (scrollRaf !== 0) {
+      return
+    }
+    scrollRaf = requestAnimationFrame(flushScrollBatch)
+  }
+
+  const onScrollEnd = (event: Event): void => {
+    const target = resolveScrollTarget(event.target)
+    if (!target) {
+      return
+    }
+    // 停滚：确保显形后开停留计时
+    if (getPhase(target) === 'idle' || getPhase(target) === 'fading') {
+      enterScrolling(target)
+    }
     scheduleDwell(target, held)
   }
 
@@ -351,7 +395,10 @@ export function bindScrollingScrollbarIndicator(root: ParentNode = document): ()
     }
   }
 
-  root.addEventListener('scroll', onScroll, true)
+  root.addEventListener('scroll', onScroll, scrollListenerOpts)
+  if (useScrollEnd) {
+    root.addEventListener('scrollend', onScrollEnd, scrollListenerOpts)
+  }
   root.addEventListener('pointermove', onPointerMove as EventListener, {
     capture: true,
     passive: true
@@ -361,7 +408,15 @@ export function bindScrollingScrollbarIndicator(root: ParentNode = document): ()
   root.addEventListener('pointercancel', endDrag, true)
 
   return () => {
-    root.removeEventListener('scroll', onScroll, true)
+    if (scrollRaf !== 0) {
+      cancelAnimationFrame(scrollRaf)
+      scrollRaf = 0
+    }
+    pendingScrollTargets.clear()
+    root.removeEventListener('scroll', onScroll, scrollListenerOpts)
+    if (useScrollEnd) {
+      root.removeEventListener('scrollend', onScrollEnd, scrollListenerOpts)
+    }
     root.removeEventListener('pointermove', onPointerMove as EventListener, true)
     root.removeEventListener('pointerdown', onPointerDown as EventListener, true)
     root.removeEventListener('pointerup', endDrag, true)
