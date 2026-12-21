@@ -1,6 +1,7 @@
 /**
  * 死链巡检周期闹钟（chrome.alarms）。
  * 独立闹钟；周期从创建时刻起计，无固定墙钟。
+ * 已存在且周期一致时不重建（避免 SW 启动无限推迟）。
  */
 
 import {
@@ -27,11 +28,21 @@ export async function ensureLinkStatusSweepAlarm(enabled: boolean): Promise<void
     return
   }
 
+  const existing = await chrome.alarms.get(LINK_STATUS_SWEEP_ALARM_NAME)
+  if (existing != null && existing.periodInMinutes === LINK_STATUS_SWEEP_ALARM_PERIOD_MINUTES) {
+    logger.info('Dreaming', '死链巡检闹钟已存在且周期一致，跳过重建', {
+      periodInMinutes: existing.periodInMinutes,
+      scheduledTime: existing.scheduledTime
+    })
+    return
+  }
+
   await chrome.alarms.create(LINK_STATUS_SWEEP_ALARM_NAME, {
     periodInMinutes: LINK_STATUS_SWEEP_ALARM_PERIOD_MINUTES
   })
   logger.info('Dreaming', '已挂载死链巡检闹钟', {
     periodInMinutes: LINK_STATUS_SWEEP_ALARM_PERIOD_MINUTES,
+    rebuilt: existing != null,
     wallClock: 'none（自创建起每 10080 分钟）'
   })
 }

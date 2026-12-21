@@ -1,6 +1,7 @@
 /**
  * 浏览习惯每日刷新闹钟（chrome.alarms）。
  * 独立闹钟；周期从创建时刻起计，无固定墙钟。
+ * 已存在且周期一致时不重建（避免 SW 启动无限推迟）。
  */
 
 import { logger } from '@/infrastructure/logging/logger'
@@ -27,11 +28,21 @@ export async function ensureBehaviorHistoryRefreshAlarm(enabled: boolean): Promi
     return
   }
 
+  const existing = await chrome.alarms.get(BEHAVIOR_HISTORY_REFRESH_ALARM_NAME)
+  if (existing != null && existing.periodInMinutes === BEHAVIOR_HISTORY_REFRESH_PERIOD_MINUTES) {
+    logger.info('BehaviorImport', '浏览习惯刷新闹钟已存在且周期一致，跳过重建', {
+      periodInMinutes: existing.periodInMinutes,
+      scheduledTime: existing.scheduledTime
+    })
+    return
+  }
+
   await chrome.alarms.create(BEHAVIOR_HISTORY_REFRESH_ALARM_NAME, {
     periodInMinutes: BEHAVIOR_HISTORY_REFRESH_PERIOD_MINUTES
   })
   logger.info('BehaviorImport', '已挂载浏览习惯刷新闹钟', {
     periodInMinutes: BEHAVIOR_HISTORY_REFRESH_PERIOD_MINUTES,
+    rebuilt: existing != null,
     wallClock: 'none（自创建起每 1440 分钟）'
   })
 }

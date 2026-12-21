@@ -78,8 +78,10 @@ import {
 } from '@/infrastructure/identity/sync-runtime-service'
 import {
   clearSubscriptionSnapshot,
+  enforceSyncRequiresPro,
   isProActiveFromSnapshot
 } from '@/infrastructure/identity/subscription-service'
+import { FetchFailureError } from '@/infrastructure/logging/fetch-failure'
 import {
   getPreferredNameSnapshot,
   setPreferredNameSnapshot
@@ -2486,6 +2488,18 @@ async function runIncrementalMemorySync(generation: {
     }
   } catch (error) {
     flowFail('MemorySync', 'INCREMENTAL_SYNC', startedAt, error)
+    // I2：确定性 401 → 与 GET_SYNC_STATUS 同口径 formal remap；403 pro_required → 关同步。
+    // remap 入 account-session 队列（非 memorySyncLifecycleTail），flush 直推云、无自死锁。
+    // 离线 / 5xx / 其它 403（如 owner_mismatch）不误清会话、不关同步。
+    if (error instanceof FetchFailureError && error.status === 401) {
+      await maybeEnqueueFormalSession401Remap(error)
+    } else if (
+      error instanceof FetchFailureError &&
+      error.status === 403 &&
+      error.message === 'pro_required'
+    ) {
+      await enforceSyncRequiresPro()
+    }
     return {
       ok: false,
       errorCode: resolveSyncPullFailureCode(error, 'SYNC_INCREMENTAL_FAILED'),

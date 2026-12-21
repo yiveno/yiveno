@@ -1,6 +1,7 @@
 /**
  * 云 Memory 定时同步闹钟（chrome.alarms）。
  * 仅在 syncPrefs.enabled 时挂周期任务；关闭同步则清掉。
+ * 已存在且周期一致时不重建（避免 SW 启动反复重置 15min 计时饿死定时同步）。
  */
 
 import { logger } from '@/infrastructure/logging/logger'
@@ -26,10 +27,20 @@ export async function ensureMemoryCloudSyncAlarm(enabled: boolean): Promise<void
     return
   }
 
+  const existing = await chrome.alarms.get(MEMORY_CLOUD_SYNC_ALARM_NAME)
+  if (existing != null && existing.periodInMinutes === MEMORY_CLOUD_SYNC_PERIOD_MINUTES) {
+    logger.info('MemorySync', '云同步闹钟已存在且周期一致，跳过重建', {
+      periodInMinutes: existing.periodInMinutes,
+      scheduledTime: existing.scheduledTime
+    })
+    return
+  }
+
   await chrome.alarms.create(MEMORY_CLOUD_SYNC_ALARM_NAME, {
     periodInMinutes: MEMORY_CLOUD_SYNC_PERIOD_MINUTES
   })
   logger.info('MemorySync', '已挂载云同步定时闹钟', {
-    periodInMinutes: MEMORY_CLOUD_SYNC_PERIOD_MINUTES
+    periodInMinutes: MEMORY_CLOUD_SYNC_PERIOD_MINUTES,
+    rebuilt: existing != null
   })
 }

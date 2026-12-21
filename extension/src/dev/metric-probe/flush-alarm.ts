@@ -63,13 +63,27 @@ export async function scheduleProbeFlushAlarm(mode: ProbeFlushSchedule): Promise
   })
 }
 
-/** 周期兜底（窗末汇总）：每分钟一次 */
+/** 探针周期 flush 闹钟名与周期（分钟）。 */
+const PROBE_PERIODIC_FLUSH_ALARM_NAME = `${PROBE_FLUSH_ALARM_NAME}.periodic` as const
+const PROBE_PERIODIC_FLUSH_PERIOD_MINUTES = 1 as const
+
+/**
+ * 周期兜底（窗末汇总）：每分钟一次。
+ * 已存在且周期一致时不重建（避免 SW 冷启动反复重置）。
+ * one-shot `scheduleProbeFlushAlarm(when)` 故意每次重排，不在此守卫范围。
+ */
 export async function ensureProbePeriodicFlushAlarm(): Promise<void> {
   if (typeof chrome === 'undefined' || !chrome.alarms?.create) {
     return
   }
-  await chrome.alarms.create(`${PROBE_FLUSH_ALARM_NAME}.periodic`, {
-    periodInMinutes: 1
+  if (chrome.alarms.get) {
+    const existing = await chrome.alarms.get(PROBE_PERIODIC_FLUSH_ALARM_NAME)
+    if (existing != null && existing.periodInMinutes === PROBE_PERIODIC_FLUSH_PERIOD_MINUTES) {
+      return
+    }
+  }
+  await chrome.alarms.create(PROBE_PERIODIC_FLUSH_ALARM_NAME, {
+    periodInMinutes: PROBE_PERIODIC_FLUSH_PERIOD_MINUTES
   })
 }
 
