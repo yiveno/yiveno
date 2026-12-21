@@ -216,25 +216,39 @@ export class MemoryItemService {
   }
 
   /**
-   * 倒排基项并入摘录：保留全部基项（含倒排命中的书签），再补摘录至 `limit`。
-   * **禁止**摘录前置后 slice——海量摘录会把倒排书签挤出候选（AG-OPT-03）。
+   * 倒排命中路径对称补扫（I1 / X-04）：保留全部倒排基项优先序，再补齐未覆盖类型
+   *（`bookmark` ↔ `text_excerpt` 双向），去重后裁到 `limit`。
    *
-   * 摘录拉取上限与全表 fallback 对齐（`RECALL_FALLBACK_SCAN_LIMIT`）：禁止按新近截到 500。
-   * 条件补池：仅 inverted 命中路径调用——堵住「无关书签过 limit:1 探针即锁死 inverted、漏摘录」空洞。
+   * **禁止**补齐类型前置后 slice——海量补扫会把倒排基项挤出候选（AG-OPT-03）。
+   * 各类型拉取上限与全表 fallback 对齐（`RECALL_FALLBACK_SCAN_LIMIT`）：禁止按新近截到 500
+   *（老书签/老摘录不得被小窗口挤出）。
+   * 仅 inverted 命中路径调用；不改 `source:'inverted'`（I2）。
+   * X-04 形态：倒排锁死摘录时书签仍须入候选；反向（仅书签）同样补齐摘录。
    */
-  private async mergeExcerptsIntoCandidates(
+  private async mergeSymmetricTypesIntoCandidates(
     baseItems: MemoryItem[],
     limit: number
   ): Promise<MemoryItem[]> {
-    const excerpts = await this.repository.listByOwner({
-      type: 'text_excerpt',
-      limit: RECALL_FALLBACK_SCAN_LIMIT
-    })
-    if (excerpts.length === 0) {
+    const [bookmarks, excerpts] = await Promise.all([
+      this.repository.listByOwner({
+        type: 'bookmark',
+        limit: RECALL_FALLBACK_SCAN_LIMIT
+      }),
+      this.repository.listByOwner({
+        type: 'text_excerpt',
+        limit: RECALL_FALLBACK_SCAN_LIMIT
+      })
+    ])
+    if (bookmarks.length === 0 && excerpts.length === 0) {
       return baseItems
     }
-    const truncated = excerpts.length >= RECALL_FALLBACK_SCAN_LIMIT
-    if (truncated) {
+    if (bookmarks.length >= RECALL_FALLBACK_SCAN_LIMIT) {
+      logger.info('Memory', 'Recall 候选：书签合并达安全上限，已截断', {
+        bookmarkCount: bookmarks.length,
+        limit: RECALL_FALLBACK_SCAN_LIMIT
+      })
+    }
+    if (excerpts.length >= RECALL_FALLBACK_SCAN_LIMIT) {
       logger.info('Memory', 'Recall 候选：摘录合并达安全上限，已截断', {
         excerptCount: excerpts.length,
         limit: RECALL_FALLBACK_SCAN_LIMIT
@@ -242,15 +256,16 @@ export class MemoryItemService {
     }
     const seen = new Set(baseItems.map(item => item.id))
     const merged = [...baseItems]
-    for (const excerpt of excerpts) {
+    // 补扫顺序：书签 → 摘录；基项已在前，截断不挤出（AG-OPT-03）
+    for (const item of [...bookmarks, ...excerpts]) {
       if (merged.length >= limit) {
         break
       }
-      if (seen.has(excerpt.id)) {
+      if (seen.has(item.id)) {
         continue
       }
-      merged.push(excerpt)
-      seen.add(excerpt.id)
+      merged.push(item)
+      seen.add(item.id)
     }
     return merged
   }
@@ -304,7 +319,7 @@ export class MemoryItemService {
    *
    * 同一次 Recall：相同 posting token 只查一次；content+类型并集后裁回
    * {@link KEYWORD_INDEX_CANDIDATE_ID_CAP}（content 优先）。
-   * inverted 命中后条件补扫摘录（mergeExcerpts），避免无关书签过探针锁死漏摘录。
+   * inverted 命中后对称补扫未覆盖类型（mergeSymmetricTypes），避免单类型锁死漏另一类型（I1 / X-04）。
    */
   async listForKeywordRecall(input: {
     rawClue: string
@@ -369,8 +384,8 @@ export class MemoryItemService {
       if (lookup != null && lookup.ids.length > 0) {
         const items = await this.repository.getManyByIds(lookup.ids)
         if (items.length > 0) {
-          // 先补摘录再探针：探针失败才降级全表扫（避免无关书签锁死漏摘录）
-          const merged = await this.mergeExcerptsIntoCandidates(items, limit)
+          // 先对称补齐类型再探针：探针失败才降级全表扫（避免单类型锁死漏另一类型）
+          const merged = await this.mergeSymmetricTypesIntoCandidates(items, limit)
           const keywordProbe = filterMemoryItemsByKeyword(merged, filterClue, { limit: 1 })
           const typeBridgeProbe =
             keywordProbe.length === 0 &&

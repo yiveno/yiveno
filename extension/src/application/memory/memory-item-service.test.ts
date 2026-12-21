@@ -473,6 +473,9 @@ describe('MemoryItemService listForKeywordRecall', () => {
       if (options?.type === 'text_excerpt') {
         return [excerpt]
       }
+      if (options?.type === 'bookmark') {
+        return [bookmark]
+      }
       return []
     })
     const service = new MemoryItemService(memoryItemRepository)
@@ -624,8 +627,12 @@ describe('MemoryItemService listForKeywordRecall', () => {
     })
     vi.mocked(memoryItemRepository.getManyByIds).mockResolvedValue([wrongBookmark])
     vi.mocked(memoryItemRepository.listByOwner).mockImplementation(async options => {
+      // 对称补扫不灌入目标摘录 → keywordProbe 失败 → 降级全表扫（I2 护栏）
       if (options?.type === 'text_excerpt') {
         return []
+      }
+      if (options?.type === 'bookmark') {
+        return [wrongBookmark]
       }
       return [excerpt, wrongBookmark]
     })
@@ -772,7 +779,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
   })
 
   /**
-   * 摘录覆盖回归：mergeExcerptsIntoCandidates 须以 RECALL_FALLBACK_SCAN_LIMIT 为上限，
+   * 摘录覆盖回归：对称补扫 text_excerpt 须以 RECALL_FALLBACK_SCAN_LIMIT 为上限，
    * 不得按新近顺序截到 500；倒排无关命中时旧摘录仍须进入候选。
    */
   it('摘录超过 500 条时，旧摘录仍可被召回', async () => {
@@ -818,6 +825,9 @@ describe('MemoryItemService listForKeywordRecall', () => {
         // 模拟仓库 newest-first + limit：旧摘录在第 501 位；limit≥501 时纳入
         return [...newerExcerpts, oldExcerpt].slice(0, limit)
       }
+      if (options?.type === 'bookmark') {
+        return [unrelatedBookmark]
+      }
       return [oldExcerpt, ...newerExcerpts, unrelatedBookmark]
     })
 
@@ -837,7 +847,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
   })
 
   /**
-   * 倒排存在无关命中时，目标摘录仍须进入候选（mergeExcerpts 护栏）。
+   * 倒排存在无关命中时，目标摘录仍须进入候选（对称补扫护栏；书签→摘录方向）。
    */
   it('倒排索引存在无关命中时，目标摘录仍可召回', async () => {
     const targetExcerpt = createTextExcerptMemoryItem({
@@ -867,6 +877,9 @@ describe('MemoryItemService listForKeywordRecall', () => {
     vi.mocked(memoryItemRepository.listByOwner).mockImplementation(async options => {
       if (options?.type === 'text_excerpt') {
         return [targetExcerpt]
+      }
+      if (options?.type === 'bookmark') {
+        return [noiseBookmark]
       }
       return [noiseBookmark, targetExcerpt]
     })
@@ -917,6 +930,9 @@ describe('MemoryItemService listForKeywordRecall', () => {
         const limit = options.limit ?? excerpts.length
         return excerpts.slice(0, limit)
       }
+      if (options?.type === 'bookmark') {
+        return [bookmark]
+      }
       return [bookmark, ...excerpts]
     })
     const service = new MemoryItemService(memoryItemRepository)
@@ -929,6 +945,176 @@ describe('MemoryItemService listForKeywordRecall', () => {
     expect(result.source).toBe('inverted')
     expect(result.items.map(item => item.id)).toContain(bookmark.id)
     expect(result.items.length).toBeLessThanOrEqual(RECALL_SCAN_LIMIT)
+  })
+
+  /**
+   * I1 / X-04：倒排仅命中摘录且过 keywordProbe 时，须对称补入无词面重合的书签，且 source 仍为 inverted。
+   * 既有护栏「倒排仅命中书签 → 补摘录」见上「摘录超过 500…」「倒排索引存在无关命中…」。
+   */
+  it('倒排仅命中摘录时仍补入无词面重合书签且保持 inverted', async () => {
+    const hitExcerpt = createTextExcerptMemoryItem({
+      ownerId: 'o',
+      sourceLocalProfileId: 'p',
+      payload: {
+        selectedText: 'Unique marker phrase about alpine lichen pigments under ultraviolet lamps.',
+        sourceUrl: 'https://example.com/lichen-pigments',
+        pageTitle: 'Lichen notes'
+      }
+    })
+    // 书签标题/URL 与线索无词面重合 → 倒排不会命中；对称补扫须仍纳入候选
+    const silentBookmark = createBookmarkMemoryItem({
+      ownerId: 'o',
+      sourceLocalProfileId: 'p',
+      payload: {
+        title: 'City transit timetable archive',
+        url: 'https://example.com/transit-timetable'
+      }
+    })
+
+    vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockResolvedValue({
+      ids: [hitExcerpt.id],
+      rebuilt: false
+    })
+    vi.mocked(memoryItemRepository.getManyByIds).mockResolvedValue([hitExcerpt])
+    vi.mocked(memoryItemRepository.listByOwner).mockImplementation(async options => {
+      if (options?.type === 'text_excerpt') {
+        return [hitExcerpt]
+      }
+      if (options?.type === 'bookmark') {
+        return [silentBookmark]
+      }
+      return [hitExcerpt, silentBookmark]
+    })
+
+    const service = new MemoryItemService(memoryItemRepository)
+    const clue = 'alpine lichen pigments ultraviolet'
+    const result = await service.listForKeywordRecall({
+      rawClue: clue,
+      parsed: parseRecallClue(clue)
+    })
+
+    expect(result.source).toBe('inverted')
+    const ids = result.items.map(item => item.id)
+    expect(ids).toContain(hitExcerpt.id)
+    expect(ids).toContain(silentBookmark.id)
+  })
+
+  /**
+   * I4：书签超 500 且倒排仅命中摘录时，老书签不得被新近小窗口挤出；拉取 limit 须为 FALLBACK 量级。
+   */
+  it('书签超过 500 条且倒排仅命中摘录时，旧书签仍入候选', async () => {
+    const hitExcerpt = createTextExcerptMemoryItem({
+      ownerId: 'o',
+      sourceLocalProfileId: 'p',
+      payload: {
+        selectedText:
+          'Rare cedar resin distillation notes from highland kilns — unique marker phrase.',
+        sourceUrl: 'https://example.com/cedar-resin',
+        pageTitle: 'Cedar resin'
+      }
+    })
+    const oldBookmark = createBookmarkMemoryItem({
+      ownerId: 'o',
+      sourceLocalProfileId: 'p',
+      payload: {
+        title: 'Ancient cedar kiln logbook',
+        url: 'https://example.com/ancient-cedar-kiln'
+      }
+    })
+    const newerBookmarks = Array.from({ length: 500 }, (_, index) =>
+      createBookmarkMemoryItem({
+        ownerId: 'o',
+        sourceLocalProfileId: 'p',
+        payload: {
+          title: `Newer filler bookmark ${index}`,
+          url: `https://example.com/filler-bookmark-${index}`
+        }
+      })
+    )
+
+    vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockResolvedValue({
+      ids: [hitExcerpt.id],
+      rebuilt: false
+    })
+    vi.mocked(memoryItemRepository.getManyByIds).mockResolvedValue([hitExcerpt])
+    vi.mocked(memoryItemRepository.listByOwner).mockImplementation(async options => {
+      if (options?.type === 'text_excerpt') {
+        return [hitExcerpt]
+      }
+      if (options?.type === 'bookmark') {
+        const limit = options.limit ?? 100
+        // newest-first：旧书签在第 501 位；limit≥501 时纳入
+        return [...newerBookmarks, oldBookmark].slice(0, limit)
+      }
+      return [hitExcerpt, ...newerBookmarks, oldBookmark]
+    })
+
+    const service = new MemoryItemService(memoryItemRepository)
+    const clue = 'cedar resin distillation highland kilns'
+    const result = await service.listForKeywordRecall({
+      rawClue: clue,
+      parsed: parseRecallClue(clue)
+    })
+
+    expect(result.source).toBe('inverted')
+    expect(result.items.map(item => item.id)).toContain(oldBookmark.id)
+    expect(memoryItemRepository.listByOwner).toHaveBeenCalledWith({
+      type: 'bookmark',
+      limit: RECALL_FALLBACK_SCAN_LIMIT
+    })
+  })
+
+  /**
+   * AG-OPT-03 / I1：对称补扫后倒排基项须在 items 前部；limit 截断时基项保留。
+   */
+  it('对称补扫：倒排基项优先且 limit 截断时基项保留', async () => {
+    const baseExcerpt = createTextExcerptMemoryItem({
+      ownerId: 'o',
+      sourceLocalProfileId: 'p',
+      payload: {
+        selectedText: 'Base inverted hit about quartz resonance chambers unique phrase.',
+        sourceUrl: 'https://example.com/quartz-resonance',
+        pageTitle: 'Quartz notes'
+      }
+    })
+    const fillerBookmarks = Array.from({ length: 30 }, (_, index) =>
+      createBookmarkMemoryItem({
+        ownerId: 'o',
+        sourceLocalProfileId: 'p',
+        payload: {
+          title: `Filler bookmark body ${index}`,
+          url: `https://example.com/filler-bm-${index}`
+        }
+      })
+    )
+
+    vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockResolvedValue({
+      ids: [baseExcerpt.id],
+      rebuilt: false
+    })
+    vi.mocked(memoryItemRepository.getManyByIds).mockResolvedValue([baseExcerpt])
+    vi.mocked(memoryItemRepository.listByOwner).mockImplementation(async options => {
+      if (options?.type === 'text_excerpt') {
+        return [baseExcerpt]
+      }
+      if (options?.type === 'bookmark') {
+        return fillerBookmarks
+      }
+      return [baseExcerpt, ...fillerBookmarks]
+    })
+
+    const service = new MemoryItemService(memoryItemRepository)
+    const clue = 'quartz resonance chambers'
+    const result = await service.listForKeywordRecall({
+      rawClue: clue,
+      parsed: parseRecallClue(clue),
+      limit: 10
+    })
+
+    expect(result.source).toBe('inverted')
+    expect(result.items[0]?.id).toBe(baseExcerpt.id)
+    expect(result.items.some(item => item.type === 'bookmark')).toBe(true)
+    expect(result.items.length).toBe(10)
   })
 
   it('token 扩池合并后 id 上限不超过 KEYWORD_INDEX_CANDIDATE_ID_CAP（content 优先）', async () => {
@@ -1001,7 +1187,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
     }
   })
 
-  it('倒排不锁死：主题词命中非视频、视频标题无主题词且类型命中数为 0 → 降级 scan', async () => {
+  it('倒排不锁死：主题词命中非视频时对称补扫纳入无主题视频书签且保持 inverted', async () => {
     const themeArticle = createBookmarkMemoryItem({
       ownerId: 'o',
       sourceLocalProfileId: 'p',
@@ -1020,16 +1206,18 @@ describe('MemoryItemService listForKeywordRecall', () => {
         domain: 'www.iqiyi.com'
       }
     })
-    // 倒排只回非视频主题命中；视频标题无「漫威」故不在 posting
+    // 倒排只回非视频主题命中；视频标题无「漫威」故不在 posting——对称补扫须仍纳入
     vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockResolvedValue({
       ids: [themeArticle.id],
       rebuilt: false
     })
     vi.mocked(memoryItemRepository.getManyByIds).mockResolvedValue([themeArticle])
     vi.mocked(memoryItemRepository.listByOwner).mockImplementation(async options => {
-      // 摘录合并不得误灌书签；全表扫才带回视频
       if (options?.type === 'text_excerpt') {
         return []
+      }
+      if (options?.type === 'bookmark') {
+        return [themeArticle, videoNoTheme]
       }
       return [themeArticle, videoNoTheme]
     })
@@ -1042,7 +1230,8 @@ describe('MemoryItemService listForKeywordRecall', () => {
       parsed
     })
 
-    expect(result.source).toBe('scan')
+    // 对称补扫后类型证据非空 → 不再降级 scan；视频书签已在 inverted 候选内
+    expect(result.source).toBe('inverted')
     expect(result.items.map(item => item.id)).toContain(videoNoTheme.id)
   })
 
