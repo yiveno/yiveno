@@ -8,6 +8,7 @@ import {
 } from '@/core/recall/clamp-recall-clue-text'
 import { t } from '@/infrastructure/i18n/t'
 import { navigateActiveTab } from '@/infrastructure/messaging/background-client'
+import AppIconButton from '@/ui/AppIconButton.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import { useAppToast } from '@/ui/use-app-toast'
 import {
@@ -222,10 +223,21 @@ const voiceButtonLabel = computed(() => {
   return isListening.value ? props.voiceStopLabel : props.voiceStartLabel
 })
 
-/** 听写中只读预览：仅展示已进 model 的转写；空则不占位（波形已表达「在听」）。 */
+/** 听写中只读预览：已进 model 的转写；空时 UI 一行占位「正在听…」。 */
 const dictationPreviewText = computed(() => {
   const live = model.value.trim()
   return live.length > 0 ? model.value : ''
+})
+
+/**
+ * 听写壳三态：empty / transcribing / complete 共用「转写行 + 底栏」两行几何（对齐输入态）。
+ * 盒内只换转写文案；多行才长高（上限 3）。完成 = 有文案且电平回氛围。
+ */
+const voicePhase = computed<'empty' | 'transcribing' | 'complete'>(() => {
+  if (!dictationPreviewText.value) {
+    return 'empty'
+  }
+  return voiceMeter.ambientOnly.value ? 'complete' : 'transcribing'
 })
 
 const showMicPermissionStrip = computed(
@@ -243,15 +255,15 @@ const voiceTitle = computed(() => {
   return voiceButtonLabel.value
 })
 
-/** 柱高：真实电平定高 + scaleY；氛围态交给 CSS keyframes 错峰。 */
-const METER_BAR_MAX_PX = 22
+/** 柱高：与底栏按钮同量级（28px）；氛围态交给 CSS keyframes。 */
+const METER_BAR_MAX_PX = 28
 const meterBarStyles = computed(() => {
   if (voiceMeter.ambientOnly.value) {
     return voiceMeter.barLevels.value.map((_, index) => ({
       '--meter-bar-i': String(index)
     }))
   }
-  const minPx = 4
+  const minPx = 5
   return voiceMeter.barLevels.value.map(ratio => {
     const h = minPx + ratio * (METER_BAR_MAX_PX - minPx)
     return {
@@ -812,10 +824,9 @@ defineExpose({ focus, startVoiceDictation })
       </div>
     </div>
     <div class="recall-composer-shell" :class="{ 'recall-composer-shell--listening': isListening }">
-      <!-- 上行：线索编辑 / 听写波形（与工具图标分行，ChatGPT 式） -->
-      <div class="recall-composer-main">
+      <!-- 编辑器 v-show 常驻：退听写不丢 DOM/caret；听写时改显听写壳 -->
+      <div v-show="!isListening" class="recall-composer-main">
         <div
-          v-show="!isListening"
           ref="editorRef"
           class="recall-input"
           role="textbox"
@@ -835,72 +846,91 @@ defineExpose({ focus, startVoiceDictation })
           @mousedown="handleEditorMouseDown"
           @click.stop="handleEditorClick"
         />
-        <div
-          v-if="isListening"
-          ref="listeningSurfaceRef"
-          class="recall-voice-listening"
-          role="status"
-          tabindex="-1"
-          :aria-label="t('sidepanel_voice_listening')"
-        >
-          <p v-if="dictationPreviewText" class="recall-voice-transcript">
-            {{ dictationPreviewText }}
-          </p>
-        </div>
       </div>
 
-      <!-- 下行：设置 / 取消图标 · 居中波形 · 语音 · 发送 -->
       <div
-        class="recall-composer-toolbar"
-        :class="{ 'recall-composer-toolbar--listening': isListening }"
+        v-if="isListening"
+        ref="listeningSurfaceRef"
+        class="recall-voice-listening"
+        role="status"
+        tabindex="-1"
+        :data-voice-phase="voicePhase"
+        :aria-label="t('sidepanel_voice_listening')"
       >
-        <button
-          v-if="isListening"
-          type="button"
-          class="recall-voice-cancel"
-          :aria-label="t('sidepanel_voice_cancel')"
-          :title="t('sidepanel_voice_cancel')"
-          :disabled="props.disabled"
-          @click="handleCancelVoice"
-        >
-          <AppIcon name="close" size="18px" />
-        </button>
-        <slot v-else name="leading" />
+        <p class="recall-voice-transcript" :data-empty="dictationPreviewText ? 'false' : 'true'">
+          <span v-if="!dictationPreviewText" class="recall-voice-transcript__placeholder">{{
+            t('sidepanel_voice_listening')
+          }}</span>
+          <template v-else>{{ dictationPreviewText }}</template>
+        </p>
+        <!-- 波形始终在底栏中列，与关闭/停止/发送同排；不独立占行 -->
         <div
-          v-if="isListening"
           class="recall-voice-meter"
           :class="{ 'recall-voice-meter--ambient': voiceMeter.ambientOnly.value }"
-          role="status"
-          :aria-label="t('sidepanel_voice_listening')"
-          aria-live="polite"
+          role="presentation"
+          aria-hidden="true"
         >
           <span
             v-for="(style, index) in meterBarStyles"
             :key="index"
             class="recall-voice-meter__bar"
             :style="style"
-            aria-hidden="true"
           />
         </div>
-        <div class="recall-composer-toolbar__end">
-          <button
-            type="button"
-            class="recall-voice-button"
-            :class="{ 'recall-voice-button--listening': isListening }"
+        <AppIconButton
+          class="recall-voice-action recall-voice-cancel"
+          :aria-label="t('sidepanel_voice_cancel')"
+          :title="t('sidepanel_voice_cancel')"
+          :disabled="props.disabled"
+          @click="handleCancelVoice"
+        >
+          <AppIcon name="close" size="18px" />
+        </AppIconButton>
+        <div class="recall-voice-actions__end">
+          <AppIconButton
+            class="recall-voice-action recall-voice-button"
             :aria-label="voiceButtonLabel"
             :title="voiceTitle"
-            :aria-pressed="speech.supported ? isListening : undefined"
+            :aria-pressed="true"
             :disabled="props.disabled || !speech.supported"
             @mousedown="handleVoiceMouseDown"
             @click="handleVoiceClick"
           >
-            <span v-if="isListening" class="recall-voice-stop-glyph" aria-hidden="true" />
-            <AppIcon v-else name="mic" size="18px" />
+            <span class="recall-voice-stop-glyph" aria-hidden="true" />
+          </AppIconButton>
+          <button
+            type="button"
+            class="recall-send-button recall-voice-action"
+            :aria-label="props.sendLabel"
+            :title="props.sendLabel"
+            :disabled="props.disabled || !model.trim()"
+            @click="handleSendClick"
+          >
+            <AppIcon name="arrow_upward" size="18px" />
+          </button>
+        </div>
+      </div>
+
+      <div v-show="!isListening" class="recall-composer-toolbar">
+        <slot name="leading" />
+        <div class="recall-composer-toolbar__end">
+          <button
+            type="button"
+            class="recall-voice-button"
+            :aria-label="voiceButtonLabel"
+            :title="voiceTitle"
+            :aria-pressed="speech.supported ? false : undefined"
+            :disabled="props.disabled || !speech.supported"
+            @mousedown="handleVoiceMouseDown"
+            @click="handleVoiceClick"
+          >
+            <AppIcon name="mic" size="18px" />
           </button>
           <button
             type="button"
             class="recall-send-button"
             :aria-label="props.sendLabel"
+            :title="props.sendLabel"
             :disabled="props.disabled || !model.trim()"
             @click="handleSendClick"
           >
@@ -1053,19 +1083,32 @@ defineExpose({ focus, startVoiceDictation })
   z-index: calc(var(--z-base) + 1);
 }
 
+/* 听写：单层描边 + token 柔阴影（禁 inset 双层） */
 .recall-composer-shell--listening {
   border-color: color-mix(in srgb, var(--accent) 36%, var(--border));
+  box-shadow: var(--shadow-card-sm);
+  max-height: none;
 }
 
 .recall-form--prominent .recall-composer-shell {
   box-shadow: none;
 }
 
+.recall-form--prominent .recall-composer-shell--listening {
+  box-shadow: var(--shadow-card-sm);
+}
+
+/* focus：只加浓边框一层，禁止 outline 环叠成双圈 */
 .recall-composer-shell:focus-within {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  outline: none;
   box-shadow: none;
+}
+
+.recall-composer-shell--listening:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--border));
+  outline: none;
+  box-shadow: var(--shadow-card-sm);
 }
 
 .recall-composer-main {
@@ -1084,30 +1127,6 @@ defineExpose({ focus, startVoiceDictation })
   gap: var(--space-2xs);
   min-width: 0;
   min-height: 36px;
-}
-
-/** 听写态：左取消 · 中波形 · 右停/发；波形相对整行居中 */
-.recall-composer-toolbar--listening {
-  display: grid;
-  justify-content: stretch;
-  align-items: center;
-  column-gap: var(--space-2xs);
-  grid-template-columns: 1fr auto 1fr;
-}
-
-.recall-composer-toolbar--listening .recall-voice-cancel {
-  justify-self: start;
-}
-
-.recall-composer-toolbar--listening .recall-voice-meter {
-  grid-column: 2;
-  justify-self: center;
-}
-
-.recall-composer-toolbar--listening .recall-composer-toolbar__end {
-  grid-column: 3;
-  justify-self: end;
-  margin-left: 0;
 }
 
 .recall-composer-toolbar__end {
@@ -1160,92 +1179,103 @@ defineExpose({ focus, startVoiceDictation })
   cursor: default;
 }
 
-.recall-voice-cancel {
-  display: inline-flex;
-  flex-shrink: 0;
-  justify-content: center;
-  align-items: center;
-  width: 36px;
-  height: 36px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius);
-  color: var(--on-surface-muted);
-  background: transparent;
-  cursor: pointer;
-  transition:
-    background-color var(--motion-duration-short) ease-out,
-    color var(--motion-duration-short) ease-out;
-}
-
-.recall-voice-cancel:hover:not(:disabled) {
-  color: var(--on-surface);
-  background: color-mix(in srgb, var(--on-surface) 6%, transparent);
-}
-
-.recall-voice-cancel:disabled {
-  filter: var(--disabled-filter);
-  cursor: default;
-}
-
-.recall-voice-cancel:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
+/*
+ * 听写壳几何（对齐输入态，三态同骨架）：
+ * 行1 转写：单行 22（= .recall-input）；多行才长高，上限 3×22；空态「正在听…」占同行
+ * 行2 底栏：关闭 | 波形居中 | 停/发；高 36；波形柱 28（按钮量级）；gap = shell --space-2xs
+ * 禁止波形独立占行（曾致空态 ~150 vs 输入 ~90 跳位）
+ */
 .recall-voice-listening {
-  display: flex;
-  flex-direction: column;
+  --voice-transcript-line: 22px;
+  --voice-transcript-max-h: calc(var(--voice-transcript-line) * 3);
+  --voice-action-h: 36px;
+  --voice-meter-bar-h: 28px;
+  --app-icon-button-size: 36px;
+
+  display: grid;
   flex: 1 1 auto;
+  grid-template-columns: auto 1fr auto;
+  grid-template-rows: auto var(--voice-action-h);
+  grid-template-areas:
+    'transcript transcript transcript'
+    'cancel meter end';
+  column-gap: var(--space-2xs);
+  row-gap: var(--space-2xs);
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  padding: var(--space-3xs) 0;
   outline: none;
 }
 
-.recall-voice-listening:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.recall-voice-transcript {
+  grid-area: transcript;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: var(--voice-transcript-line);
+  max-height: var(--voice-transcript-max-h);
+  margin: 0;
+  font-size: var(--text-body);
+  line-height: var(--voice-transcript-line);
+  white-space: pre-wrap;
+  color: var(--on-surface);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+
+.recall-voice-transcript__placeholder {
+  color: var(--on-surface-muted);
 }
 
 .recall-voice-meter {
   display: flex;
+  grid-area: meter;
   justify-content: center;
   align-items: center;
-
-  /* 3px = --space-2xs(4) - 1px 发丝；数值不变 */
-  gap: calc(var(--space-2xs) - 1px);
+  align-self: center;
+  justify-self: center;
+  gap: var(--space-2xs);
   box-sizing: border-box;
   width: auto;
-  min-width: 72px;
-  min-height: 28px;
+  min-width: 56px;
+  height: var(--voice-action-h);
   pointer-events: none;
-}
-
-.recall-voice-transcript {
-  max-height: 4.5em;
-  margin: 0;
-  font-size: var(--text-body);
-  line-height: var(--leading-snug);
-  white-space: pre-wrap;
-  color: var(--on-surface);
-  overflow: auto;
-  overscroll-behavior: contain;
-  overflow-wrap: anywhere;
 }
 
 .recall-voice-meter__bar {
   display: block;
   flex: 0 0 auto;
   width: 3px;
-  height: 22px;
-  min-height: 4px;
+  height: var(--voice-meter-bar-h);
+  min-height: 5px;
   border-radius: var(--radius-full);
   background: var(--voice-meter-bar);
   transform-origin: center bottom;
   transition: transform var(--motion-duration-fast) linear;
+}
+
+.recall-voice-cancel {
+  grid-area: cancel;
+  justify-self: start;
+  align-self: center;
+}
+
+.recall-voice-actions__end {
+  display: inline-flex;
+  grid-area: end;
+  flex-shrink: 0;
+  justify-self: end;
+  align-self: center;
+  align-items: center;
+  gap: var(--space-3xs);
+}
+
+.recall-voice-action {
+  flex-shrink: 0;
+  width: var(--voice-action-h);
+  height: var(--voice-action-h);
 }
 
 /* 待机假波形：CSS 错峰；真实麦电平关掉 ambient 类后走 JS scaleY */
@@ -1303,17 +1333,6 @@ defineExpose({ focus, startVoiceDictation })
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
-.recall-voice-button--listening {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, var(--border));
-}
-
-.recall-voice-button--listening:hover:not(:disabled) {
-  color: var(--accent-hover);
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-}
-
 .recall-voice-stop-glyph {
   display: block;
   width: 10px;
@@ -1324,7 +1343,6 @@ defineExpose({ focus, startVoiceDictation })
 
 /* disabled 置末：保留 accent 色相 + 蒙版滤镜（批 V5.1 · 取代中性灰） */
 .recall-voice-button:disabled {
-  box-shadow: none;
   filter: var(--disabled-filter);
   cursor: default;
 }
@@ -1369,7 +1387,6 @@ defineExpose({ focus, startVoiceDictation })
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .recall-voice-cancel,
   .recall-voice-button,
   .recall-send-button {
     transition: none;

@@ -95,6 +95,17 @@ describe('RecallComposer 语音焦点 · 源码契约', () => {
     expect(composerSource).toContain('tabindex="-1"')
     expect(composerSource).toContain('listeningSurfaceRef.value?.focus()')
     expect(composerSource).toContain('focusWithCaretAt')
+    expect(composerSource).toContain('data-voice-phase')
+    expect(composerSource).toContain('recall-voice-transcript__placeholder')
+  })
+
+  it('听写几何：两行骨架、禁英雄独立行、对齐输入单行 22', () => {
+    expect(composerSource).toContain("'cancel meter end'")
+    expect(composerSource).toContain('--voice-transcript-line: 22px')
+    expect(composerSource).toContain('--voice-meter-bar-h: 28px')
+    expect(composerSource).not.toContain('recall-voice-meter--hero')
+    expect(composerSource).not.toContain('--voice-meter-hero-h')
+    expect(composerSource).not.toContain('meter meter meter')
   })
 })
 
@@ -153,10 +164,15 @@ describe('RecallComposer 语音焦点 · 挂载', () => {
     const surface = root.querySelector('.recall-voice-listening') as HTMLElement | null
     expect(surface).toBeTruthy()
     expect(surface?.getAttribute('tabindex')).toBe('-1')
+    expect(surface?.getAttribute('data-voice-phase')).toBe('transcribing')
+    expect(surface?.querySelector('.recall-voice-transcript')).toBeTruthy()
     expect(document.activeElement).toBe(surface)
     expect(document.activeElement).not.toBe(document.body)
 
-    voiceButton!.click()
+    // 听写壳重建停止钮：须重新查询，勿持 idle 态节点引用
+    const stopButton = root.querySelector('.recall-voice-button') as HTMLButtonElement | null
+    expect(stopButton).toBeTruthy()
+    stopButton!.click()
     await nextTick()
     await nextTick()
     expect(speechHarness.status?.value).toBe('idle')
@@ -164,5 +180,88 @@ describe('RecallComposer 语音焦点 · 挂载', () => {
       expect(document.activeElement).toBe(root.querySelector('.recall-input'))
     })
     expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it('空转写态：一行占位「正在听…」且 data-voice-phase=empty', async () => {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const model = ref('')
+    const app = createApp({
+      setup() {
+        return () =>
+          h(RecallComposer, {
+            modelValue: model.value,
+            'onUpdate:modelValue': (value: string) => {
+              model.value = value
+            },
+            ariaLabel: 'Clue',
+            placeholder: 'Type a clue',
+            sendLabel: 'Send',
+            voiceStartLabel: 'Start voice',
+            voiceStopLabel: 'Stop voice',
+            voiceUnavailableLabel: 'Unavailable'
+          })
+      }
+    })
+    app.mount(root)
+    mounts.push({ app, root })
+    await nextTick()
+
+    const voiceButton = root.querySelector('.recall-voice-button') as HTMLButtonElement | null
+    voiceButton!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    voiceButton!.click()
+    await nextTick()
+    await nextTick()
+
+    const surface = root.querySelector('.recall-voice-listening') as HTMLElement | null
+    expect(surface?.getAttribute('data-voice-phase')).toBe('empty')
+    const placeholder = surface?.querySelector('.recall-voice-transcript__placeholder')
+    expect(placeholder?.textContent).toBe('sidepanel_voice_listening')
+    const meter = surface?.querySelector('.recall-voice-meter')
+    expect(meter).toBeTruthy()
+    expect(meter?.classList.contains('recall-voice-meter--hero')).toBe(false)
+    expect(surface?.querySelector('.recall-voice-cancel')).toBeTruthy()
+    expect(surface?.querySelector('.recall-voice-actions__end')).toBeTruthy()
+  })
+
+  it('有转写：波形仍在底栏中列，几何类与空态同骨架', async () => {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const model = ref('你在干什么')
+    const app = createApp({
+      setup() {
+        return () =>
+          h(RecallComposer, {
+            modelValue: model.value,
+            'onUpdate:modelValue': (value: string) => {
+              model.value = value
+            },
+            ariaLabel: 'Clue',
+            placeholder: 'Type a clue',
+            sendLabel: 'Send',
+            voiceStartLabel: 'Start voice',
+            voiceStopLabel: 'Stop voice',
+            voiceUnavailableLabel: 'Unavailable'
+          })
+      }
+    })
+    app.mount(root)
+    mounts.push({ app, root })
+    await nextTick()
+
+    const voiceButton = root.querySelector('.recall-voice-button') as HTMLButtonElement | null
+    voiceButton!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    voiceButton!.click()
+    await nextTick()
+    await nextTick()
+
+    const surface = root.querySelector('.recall-voice-listening') as HTMLElement | null
+    expect(surface?.getAttribute('data-voice-phase')).toBe('transcribing')
+    const meter = surface?.querySelector('.recall-voice-meter')
+    expect(meter?.classList.contains('recall-voice-meter--hero')).toBe(false)
+    expect(meter?.classList.contains('recall-voice-meter--inline')).toBe(false)
+    expect(composerSource).toContain('--voice-transcript-max-h')
+    expect(composerSource).not.toContain('voice-transcript-expanded-h')
+    expect(composerSource).toMatch(/\.recall-composer-shell:focus-within\s*\{[^}]*outline:\s*none/s)
   })
 })
