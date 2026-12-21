@@ -497,7 +497,7 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
     expect(css).not.toMatch(/\.region-confirm-empty\.is-hidden\s*\{[\s\S]*?!important/)
   })
 
-  it('DEF-28 / H22：有卡或 SANE pending/占位即预留三槽；候选区定高+初筛限高；固定盒高', () => {
+  it('DEF-28 / H22：有卡或 SANE pending/占位即预留三槽；候选区定高+多卡地板；固定盒高', () => {
     const conv = readSrc('sidepanel/components/RecallConversation.vue')
     // H22 残余：挂载门含 saneFusionPending / sanePlaceholderCount；禁仅 hasAssistantResultCards
     expect(conv).toMatch(
@@ -510,14 +510,51 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
       /function shouldMountAfterCardsChrome\(turn: AssistantTurn\): boolean \{\s*return hasAssistantResultCards\(turn\)\s*\}/
     )
     expect(conv).not.toMatch(/shouldMountAfterCardsChrome[\s\S]{0,160}!turn\.saneFusionPending/)
-    // 方案一：候选区固定 height + 初筛 max-height 限高
+    // 方案一：候选区固定 height + 初筛 max-height 限高；retain 多卡 min-height 地板
     expect(conv).toMatch(
       /\.assistant-turn-candidates--sane-geometry\s*\{[\s\S]*?height:\s*calc\(\s*4\.5rem\s*\*\s*5/
     )
+    expect(conv).toMatch(
+      /\.assistant-turn-candidates--sane-geometry-floor\s*\{[\s\S]*?min-height:\s*calc\(\s*4\.5rem\s*\*\s*5/
+    )
+    expect(conv).toMatch(/usesSaneCandidateGeometryFloor/)
     expect(conv).toMatch(/assistant-turn-candidates--sane-screening/)
     expect(conv).toMatch(
       /\.assistant-turn-candidates--sane-screening\s*>\s*li[\s\S]*?max-height:\s*4\.5rem/
     )
+    // 回合级：理解行定高同帧；有邻域助手 turn 禁 content-visibility 120px 低估
+    expect(conv).toMatch(/data-testid="assistant-turn-leading"/)
+    expect(conv).toMatch(
+      /\.assistant-turn-leading\s*\{[\s\S]*?height:\s*calc\(\s*var\(--text-caption\)\s*\*\s*var\(--leading-snug\)\s*\)/
+    )
+    expect(conv).toMatch(/\.assistant-turn-leading\s*\{[\s\S]*?contain:\s*size\s+layout/)
+    expect(conv).toMatch(
+      /\.conversation-turn--assistant:has\(\[data-recall-neighborhood-anchor\]\)\s*\{[\s\S]*?content-visibility:\s*visible/
+    )
+    // 四轮机制：chrome-reserve = height 定高 + 残差 token（禁仅 min-height / 禁 9rem 盲预算）
+    expect(conv).toMatch(/usesCandidatesChromeReserve/)
+    expect(conv).toMatch(/assistant-turn-candidates--chrome-reserve/)
+    expect(conv).toMatch(
+      /--recall-candidate-slot-top:\s*calc\([\s\S]*?var\(--text-body\)\s*\*\s*var\(--leading-relaxed\)\s*\*\s*4/
+    )
+    expect(conv).toMatch(
+      /--recall-candidate-slot-compact:\s*calc\([\s\S]*?var\(--text-meta\)\s*\*\s*var\(--leading-relaxed\)\s*\*\s*2/
+    )
+    expect(conv).toMatch(/--recall-candidate-residual-note-top/)
+    expect(conv).toMatch(/--recall-candidate-residual-open-source/)
+    expect(conv).toMatch(/data-cls-chrome-reserve/)
+    {
+      const reserveBlock = conv.match(
+        /\.assistant-turn-candidates--chrome-reserve\s*\{[\s\S]*?\n\}/
+      )?.[0]
+      expect(reserveBlock).toBeTruthy()
+      expect(reserveBlock).toMatch(/\bheight:\s*calc\(/)
+      expect(reserveBlock).toMatch(/overflow:\s*hidden/)
+      expect(reserveBlock).not.toMatch(/^\s*min-height:\s*calc\(/m)
+    }
+    expect(conv).not.toMatch(/--recall-candidate-slot-top,\s*9rem/)
+    expect(conv).not.toMatch(/--recall-candidate-slot-compact,\s*5\.25rem/)
+    expect(conv).toMatch(/--recall-candidates-n/)
     expect(conv).toMatch(
       /v-if="shouldMountAfterCardsChrome\(turn\)"[\s\S]*?data-testid="assistant-turn-after-cards"/
     )

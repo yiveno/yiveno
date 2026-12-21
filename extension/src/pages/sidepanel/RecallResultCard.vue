@@ -562,8 +562,12 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   gap: var(--space-xs);
   min-width: 0;
   max-width: 100%;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 5.25rem;
+
+  /*
+   * 邻域首屏卡少（≤页大小）；content-visibility + 低估 intrinsic
+   * 会在真实卡高展开时把卡后三槽整组顶移——禁 auto 跳位。
+   */
+  content-visibility: visible;
 }
 
 .recall-card-shell {

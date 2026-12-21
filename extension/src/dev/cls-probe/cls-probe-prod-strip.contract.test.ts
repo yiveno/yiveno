@@ -27,4 +27,20 @@ describe('CLS 探针 · 生产剔除契约', () => {
     const install = readFileSync(resolve(import.meta.dirname, 'install-cls-probe.ts'), 'utf8')
     expect(install).toMatch(/if\s*\(\s*!import\.meta\.env\.DEV\s*\)\s*\{[\s\S]*?return/)
   })
+
+  it('回合几何时间线：仅经 install-cls-probe 挂载；入口再守卫 DEV', () => {
+    const timeline = readFileSync(
+      resolve(import.meta.dirname, 'cls-round-geometry-timeline.ts'),
+      'utf8'
+    )
+    const install = readFileSync(resolve(import.meta.dirname, 'install-cls-probe.ts'), 'utf8')
+    expect(timeline).toMatch(/if\s*\(\s*!import\.meta\.env\.DEV\s*\)\s*\{[\s\S]*?return/)
+    expect(install).toMatch(/installRoundGeometryTimeline/)
+    // 禁止产品页静态 import 时间线（生产难 DCE）
+    const conv = readFileSync(
+      resolve(import.meta.dirname, '../../pages/sidepanel/components/RecallConversation.vue'),
+      'utf8'
+    )
+    expect(conv).not.toMatch(/cls-round-geometry-timeline/)
+  })
 })

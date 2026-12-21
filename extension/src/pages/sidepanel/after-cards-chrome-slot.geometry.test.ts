@@ -1,8 +1,9 @@
 /**
- * CLS 批1 残余：卡后三件套挂载门 + 候选区定高（方案一）几何契约。
+ * CLS 批1 残余：卡后三件套挂载门 + 候选区定高（方案一）+ 回合级几何契约。
  * - pending 无卡亦挂三槽；pending/ready 槽高恒等
  * - 初筛→融合（5→1）三件套 top 恒等（候选区定高 + 初筛限高）
- * - 无结果 / 1 条直达不留空槽；多条终态不截断
+ * - retain 多卡：min-height 地板，禁骤坍推三槽；理解行定高同帧
+ * - 无结果 / 1 条直达不留空槽；多条终态可顶开不截断
  */
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -73,6 +74,26 @@ function usesSaneCandidateGeometryLock(
   return n > 0 && n <= 1
 }
 
+/** retain 多卡：同预算 min-height 地板（可顶开、禁骤坍）。 */
+function usesSaneCandidateGeometryFloor(
+  turn: Pick<
+    AssistantTurn,
+    'saneFusionPending' | 'saneGeometryRetain' | 'candidateCards' | 'visibleCount'
+  >
+): boolean {
+  if (turn.saneFusionPending) {
+    return false
+  }
+  if (!turn.saneGeometryRetain) {
+    return false
+  }
+  const n = Math.min(
+    turn.visibleCount ?? turn.candidateCards?.length ?? 0,
+    turn.candidateCards?.length ?? 0
+  )
+  return n > 1
+}
+
 function makeCard(id: string): RecallCardModel {
   return {
     id,
@@ -101,6 +122,10 @@ const SLOT_CSS = `
     height: calc(4.5rem * 5 + 8px * 4);
     overflow: hidden;
   }
+  .assistant-turn-candidates--sane-geometry-floor {
+    box-sizing: border-box;
+    min-height: calc(4.5rem * 5 + 8px * 4);
+  }
   .assistant-turn-candidates--sane-screening > li {
     box-sizing: border-box;
     max-height: 4.5rem;
@@ -109,6 +134,14 @@ const SLOT_CSS = `
   .assistant-turn-candidates > li.tall {
     height: 160px;
     background: #ccc;
+  }
+  .assistant-turn-leading {
+    box-sizing: border-box;
+    height: calc(12px * 1.25);
+    min-height: calc(12px * 1.25);
+    max-height: calc(12px * 1.25);
+    overflow: hidden;
+    contain: size layout;
   }
   .assistant-turn-copy--after-cards {
     display: -webkit-box;
@@ -178,6 +211,7 @@ function mountNeighborhoodFixture(opts: {
   }
   const mountChrome = shouldMountAfterCardsChrome(turn)
   const lock = usesSaneCandidateGeometryLock(turn)
+  const floor = usesSaneCandidateGeometryFloor(turn)
   const screening = opts.pending
   const root = document.createElement('div')
   document.body.appendChild(root)
@@ -188,12 +222,17 @@ function mountNeighborhoodFixture(opts: {
     setup() {
       return () =>
         h('div', { class: 'fixture', 'data-testid': 'fixture' }, [
+          h('div', {
+            class: 'assistant-turn-leading',
+            'data-testid': 'assistant-turn-leading'
+          }),
           h(
             'ol',
             {
               class: [
                 'assistant-turn-candidates',
                 lock ? 'assistant-turn-candidates--sane-geometry' : '',
+                floor ? 'assistant-turn-candidates--sane-geometry-floor' : '',
                 screening ? 'assistant-turn-candidates--sane-screening' : ''
               ]
                 .filter(Boolean)
@@ -370,7 +409,7 @@ describe('H22 残余 · 候选区定高与三件套 top', () => {
     expect(empty.root.querySelector('[data-testid="assistant-turn-quick-feedback"]')).toBeNull()
   })
 
-  it('1 条直达（无 pending/retain）：候选区无 sane 定高锁', async () => {
+  it('1 条直达（无 pending/retain）：候选区无 sane 定高锁/地板', async () => {
     const direct = mountNeighborhoodFixture({
       pending: false,
       retain: false,
@@ -382,9 +421,10 @@ describe('H22 残余 · 候选区定高与三件套 top', () => {
     await nextTick()
     const ol = direct.root.querySelector('[data-testid="candidates"]')
     expect(ol?.classList.contains('assistant-turn-candidates--sane-geometry')).toBe(false)
+    expect(ol?.classList.contains('assistant-turn-candidates--sane-geometry-floor')).toBe(false)
   })
 
-  it('多条终态：不定高锁截断（无 sane-geometry 锁）', async () => {
+  it('多条终态 retain：不定高截断，但有 min-height 地板类', async () => {
     const multi = mountNeighborhoodFixture({
       pending: false,
       retain: true,
@@ -394,16 +434,76 @@ describe('H22 残余 · 候选区定高与三件套 top', () => {
     })
     mounts.push(multi)
     await nextTick()
-    const ol = multi.root.querySelector('[data-testid="candidates"]')
+    const ol = multi.root.querySelector('[data-testid="candidates"]') as HTMLElement
     expect(ol?.classList.contains('assistant-turn-candidates--sane-geometry')).toBe(false)
+    expect(ol?.classList.contains('assistant-turn-candidates--sane-geometry-floor')).toBe(true)
     expect(ol?.classList.contains('assistant-turn-candidates--sane-screening')).toBe(false)
+    // jsdom 不解析 calc min-height 为 px；地板语义由类名 + 源码契约钉死
+    expect(getComputedStyle(ol).minHeight).not.toBe('0px')
   })
 
-  it('源码：sane-geometry 用固定 height（非仅 min-height）+ 初筛限高类', () => {
+  it('pending→retain 多卡：pending 定高锁 → multi 地板类（禁卸锁骤坍）', async () => {
+    const pending = mountNeighborhoodFixture({
+      pending: true,
+      retain: false,
+      cardCount: 0,
+      placeholderCount: 5,
+      tallCards: false
+    })
+    mounts.push(pending)
+    await nextTick()
+    const multi = mountNeighborhoodFixture({
+      pending: false,
+      retain: true,
+      cardCount: 4,
+      placeholderCount: 0,
+      tallCards: false
+    })
+    mounts.push(multi)
+    await nextTick()
+
+    const pendingOl = pending.root.querySelector('[data-testid="candidates"]') as HTMLElement
+    const multiOl = multi.root.querySelector('[data-testid="candidates"]') as HTMLElement
+    expect(pendingOl.classList.contains('assistant-turn-candidates--sane-geometry')).toBe(true)
+    expect(multiOl.classList.contains('assistant-turn-candidates--sane-geometry')).toBe(false)
+    expect(multiOl.classList.contains('assistant-turn-candidates--sane-geometry-floor')).toBe(true)
+    // pending 定高与 floor 同预算表达式（源码）；此处钉 fixture CSS 同 calc
+    expect(getComputedStyle(pendingOl).height).not.toBe('0px')
+    expect(getComputedStyle(multiOl).minHeight).toBe(getComputedStyle(pendingOl).height)
+  })
+
+  it('理解行：有卡即挂；空/满盒高表达式恒等（源码 + fixture）', async () => {
+    const emptyLead = mountNeighborhoodFixture({
+      pending: false,
+      retain: false,
+      cardCount: 2,
+      placeholderCount: 0,
+      tallCards: false
+    })
+    mounts.push(emptyLead)
+    await nextTick()
+    const lead = emptyLead.root.querySelector(
+      '[data-testid="assistant-turn-leading"]'
+    ) as HTMLElement
+    expect(lead).toBeTruthy()
+    const emptyH = getComputedStyle(lead).height
+    expect(emptyH).not.toBe('0px')
+    expect(emptyH).not.toBe('auto')
+    lead.textContent = 'Heard as · long chip · another · wrap would grow without lock'
+    await nextTick()
+    expect(getComputedStyle(lead).height).toBe(emptyH)
+    expect(getComputedStyle(lead).maxHeight).toBe(emptyH)
+  })
+
+  it('源码：sane-geometry 固定 height；floor 同预算 min-height；理解行定高；邻域 turn 禁 cv 低估', () => {
     const conv = readConv()
     expect(conv).toMatch(
       /\.assistant-turn-candidates--sane-geometry\s*\{[\s\S]*?height:\s*calc\(\s*4\.5rem\s*\*\s*5/
     )
+    expect(conv).toMatch(
+      /\.assistant-turn-candidates--sane-geometry-floor\s*\{[\s\S]*?min-height:\s*calc\(\s*4\.5rem\s*\*\s*5/
+    )
+    expect(conv).toMatch(/usesSaneCandidateGeometryFloor/)
     expect(conv).toMatch(/assistant-turn-candidates--sane-screening/)
     expect(conv).toMatch(
       /\.assistant-turn-candidates--sane-screening\s*>\s*li[\s\S]*?max-height:\s*4\.5rem/
@@ -413,6 +513,38 @@ describe('H22 残余 · 候选区定高与三件套 top', () => {
     expect(geoBlock).toMatch(/\bheight:\s*calc/)
     // 禁只写 min-height 不定高（初筛大卡仍可撑破）
     expect(geoBlock).not.toMatch(/min-height:\s*calc\(\s*4\.5rem\s*\*\s*5/)
+    expect(conv).toMatch(
+      /\.assistant-turn-leading\s*\{[\s\S]*?height:\s*calc\(\s*var\(--text-caption\)\s*\*\s*var\(--leading-snug\)\s*\)/
+    )
+    expect(conv).toMatch(/\.assistant-turn-leading\s*\{[\s\S]*?contain:\s*size\s+layout/)
+    expect(conv).toMatch(/\.assistant-turn-leading\s*\{[\s\S]*?flex-wrap:\s*nowrap/)
+    expect(conv).toMatch(/data-testid="assistant-turn-leading"/)
+    expect(conv).toMatch(
+      /\.conversation-turn--assistant:has\(\[data-recall-neighborhood-anchor\]\)\s*\{[\s\S]*?content-visibility:\s*visible/
+    )
+    // 四轮机制：candidates 预留 = height 定高 + 残差 token（禁仅 min-height）
+    expect(conv).toMatch(/usesCandidatesChromeReserve/)
+    expect(conv).toMatch(/assistant-turn-candidates--chrome-reserve/)
+    expect(conv).toMatch(
+      /--recall-candidate-slot-top:\s*calc\([\s\S]*?var\(--leading-relaxed\)\s*\*\s*4/
+    )
+    expect(conv).toMatch(
+      /--recall-candidate-slot-compact:\s*calc\([\s\S]*?var\(--text-meta\)\s*\*\s*var\(--leading-relaxed\)\s*\*\s*2/
+    )
+    expect(conv).toMatch(/--recall-candidate-residual-note-top/)
+    expect(conv).toMatch(/--recall-candidate-residual-open-source/)
+    expect(conv).toMatch(/data-cls-chrome-reserve/)
+    {
+      const reserveBlock = conv.match(
+        /\.assistant-turn-candidates--chrome-reserve\s*\{[\s\S]*?\n\}/
+      )?.[0]
+      expect(reserveBlock).toBeTruthy()
+      expect(reserveBlock).toMatch(/\bheight:\s*calc\(/)
+      expect(reserveBlock).toMatch(/overflow:\s*hidden/)
+      expect(reserveBlock).not.toMatch(/^\s*min-height:\s*calc\(/m)
+    }
+    expect(conv).not.toMatch(/--recall-candidate-slot-top,\s*9rem/)
+    expect(conv).toMatch(/--recall-candidates-n/)
   })
 
   it('空槽→填充：三件套高度恒等（定高只填充，禁撑高）', async () => {

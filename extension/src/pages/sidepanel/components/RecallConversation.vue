@@ -559,8 +559,8 @@ function shouldMountAfterCardsChrome(turn: AssistantTurn): boolean {
 }
 
 /**
- * 方案一：候选区定高锁——pending 全程锁；retain 且可见 ≤1 卡锁（防 5→1 上移）；
- * 多条终态解锁，让位于真实卡高（不截断）。
+ * 方案一：候选区定高锁——pending 全程锁；retain 且可见 ≤1 卡锁（防 5→1 上移）。
+ * 多条终态改走 `usesSaneCandidateGeometryFloor`（min-height 保底，禁骤坍推三槽）。
  */
 function usesSaneCandidateGeometryLock(turn: AssistantTurn): boolean {
   if (turn.saneFusionPending) {
@@ -572,9 +572,48 @@ function usesSaneCandidateGeometryLock(turn: AssistantTurn): boolean {
   return visibleCandidateCards(turn).length <= 1
 }
 
+/**
+ * SANE retain 多卡终态：保留与 pending 同预算的 min-height 地板，
+ * 允许真实卡高顶开，禁止 5 槽定高→N 卡自然高骤坍把卡后三槽整组顶移。
+ */
+function usesSaneCandidateGeometryFloor(turn: AssistantTurn): boolean {
+  if (turn.saneFusionPending) {
+    return false
+  }
+  if (!turn.saneGeometryRetain || !hasAssistantResultCards(turn)) {
+    return false
+  }
+  return visibleCandidateCards(turn).length > 1
+}
+
 /** 初筛期：卡内容 clamp 到占位槽高，禁撑破定高容器。 */
 function usesSaneScreeningClamp(turn: AssistantTurn): boolean {
   return Boolean(turn.saneFusionPending)
+}
+
+/**
+ * 时间线归因：candidates 长高推三槽。
+ * 三槽已挂且非 SANE 定高锁时，按可见张数给 ol **固定 height**（同 SANE；禁仅 min-height 可顶开）。
+ * 附注 / 打开原文残差段纳入槽高 token；溢出裁切，不推 show-more / after-cards。
+ */
+function usesCandidatesChromeReserve(turn: AssistantTurn): boolean {
+  if (!shouldMountAfterCardsChrome(turn)) {
+    return false
+  }
+  if (usesSaneCandidateGeometryLock(turn)) {
+    return false
+  }
+  const n = Math.max(visibleCandidateCards(turn).length, turn.sanePlaceholderCount ?? 0)
+  return n > 0
+}
+
+/** 可见候选张数 → CSS 变量（供 --chrome-reserve 算式）；与三槽同帧写入。 */
+function candidatesChromeReserveStyle(turn: AssistantTurn): Record<string, string> | undefined {
+  if (!usesCandidatesChromeReserve(turn)) {
+    return undefined
+  }
+  const n = Math.max(visibleCandidateCards(turn).length, turn.sanePlaceholderCount ?? 0)
+  return { '--recall-candidates-n': String(n) }
 }
 
 /** Framing/助手正文是否有可渲染内容（避免卡后空段落）。 */
@@ -890,12 +929,19 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             class="assistant-turn-neighborhood"
             data-recall-neighborhood-anchor
           >
+            <!--
+              有卡即挂前导槽（可空）：与卡同帧，echo/计数只填充；
+              定高 + nowrap，禁 wrap/晚插把邻域与卡后三槽整组顶移。
+            -->
             <div
-              v-if="
+              class="assistant-turn-leading"
+              data-testid="assistant-turn-leading"
+              :aria-hidden="
                 (turn.understandingEcho && turn.understandingEcho.length > 0) ||
                 neighborhoodCountLabel(turn)
+                  ? undefined
+                  : 'true'
               "
-              class="assistant-turn-leading"
             >
               <div
                 v-if="turn.understandingEcho && turn.understandingEcho.length > 0"
@@ -1036,7 +1082,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
               class="assistant-turn-candidates-block"
               :class="{
                 'assistant-turn-candidates-block--sane-geometry':
-                  usesSaneCandidateGeometryLock(turn)
+                  usesSaneCandidateGeometryLock(turn) || usesSaneCandidateGeometryFloor(turn)
               }"
             >
               <p v-if="turn.candidateSectionLabel" class="assistant-turn-candidates-label">
@@ -1047,8 +1093,21 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                 class="assistant-turn-candidates"
                 :class="{
                   'assistant-turn-candidates--sane-geometry': usesSaneCandidateGeometryLock(turn),
+                  'assistant-turn-candidates--sane-geometry-floor':
+                    usesSaneCandidateGeometryFloor(turn),
+                  'assistant-turn-candidates--chrome-reserve': usesCandidatesChromeReserve(turn),
                   'assistant-turn-candidates--sane-screening': usesSaneScreeningClamp(turn)
                 }"
+                :style="candidatesChromeReserveStyle(turn)"
+                data-testid="assistant-turn-candidates"
+                :data-cls-chrome-reserve="usesCandidatesChromeReserve(turn) ? '1' : undefined"
+                :data-cls-reserve-n="
+                  usesCandidatesChromeReserve(turn)
+                    ? String(
+                        Math.max(visibleCandidateCards(turn).length, turn.sanePlaceholderCount ?? 0)
+                      )
+                    : undefined
+                "
               >
                 <li v-for="(item, index) in visibleCandidateCards(turn)" :key="item.id">
                   <RecallResultCard
@@ -1577,6 +1636,15 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   contain-intrinsic-size: auto 120px;
 }
 
+/*
+ * 有邻域的助手回合：禁 content-visibility 用 120px 低估首帧。
+ * 低估后真实卡高展开会把卡后三槽整组顶移（探针记 show-more/after-cards/feedback）。
+ */
+.conversation-turn--assistant:has([data-recall-neighborhood-anchor]) {
+  content-visibility: visible;
+  contain-intrinsic-size: none;
+}
+
 .conversation-turn--user {
   justify-content: flex-end;
 }
@@ -2037,21 +2105,29 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 }
 
 /*
- * 有卡前导：理解成 + 共几条 同一视觉层（flex wrap）；
- * min-height 锚定 caption 行高，避免 echo/count 先后到达时卡位跳。
+ * 有卡前导：理解成 + 共几条 同一视觉层；
+ * 单行定高 + nowrap：有卡即挂空槽，echo/count 只填充，禁 wrap/晚插顶移邻域。
  */
 .assistant-turn-leading {
   display: flex;
-  flex-wrap: wrap;
+  box-sizing: border-box;
+  flex-wrap: nowrap;
   align-items: baseline;
   gap: var(--space-2xs) var(--space-sm);
   min-width: 0;
+  height: calc(var(--text-caption) * var(--leading-snug));
   min-height: calc(var(--text-caption) * var(--leading-snug));
+  max-height: calc(var(--text-caption) * var(--leading-snug));
+  overflow: hidden;
+  contain: size layout;
 }
 
 .assistant-turn-echo--inline {
   flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .assistant-turn-neighborhood-count {
@@ -2185,6 +2261,58 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   box-sizing: border-box;
   height: calc(4.5rem * 5 + var(--space-xs) * 4);
   overflow: hidden;
+}
+
+/*
+ * retain 多卡：同预算 min-height 地板（可顶开，不可低于 pending 定高）。
+ * 禁卸 --sane-geometry 后骤坍，把 show-more/after-cards/feedback 整组上移。
+ */
+.assistant-turn-candidates--sane-geometry-floor {
+  box-sizing: border-box;
+  min-height: calc(4.5rem * 5 + var(--space-xs) * 4);
+}
+
+/*
+ * 四轮机制：candidates 长高推三槽。
+ * 作用元素 = ol；定高用 height（同 SANE；禁仅 min-height——内容可顶开推 show-more）。
+ * 槽高 = 卡结构 token + 残差段（附注 clamp + 打开原文底边抬高）；禁盲加 rem。
+ * 三槽同帧挂：data-cls-chrome-reserve + --recall-candidates-n 首帧即在。
+ */
+.assistant-turn-candidates--chrome-reserve {
+  /* 残差：附注行（顶卡 2 行 meta / 余卡 1 行 caption）+ 打开原文底边 space-xl */
+  --recall-candidate-residual-note-top: calc(
+    var(--text-meta) * var(--leading-snug) * 2 + var(--space-2xs)
+  );
+  --recall-candidate-residual-note-compact: calc(
+    var(--text-caption) * var(--leading-snug) + var(--space-2xs)
+  );
+  --recall-candidate-residual-open-source: var(--space-xl);
+
+  /* 首卡 top-pick：非 compact · body 4 行 · reason 2 行 + 残差 */
+  --recall-candidate-slot-top: calc(
+    2px + var(--space-xs) + var(--space-lg) + var(--space-2xs) + var(--space-sm) +
+      var(--text-body) * var(--leading-snug) + var(--space-xs) + var(--text-body) *
+      var(--leading-relaxed) * 4 + var(--space-xs) + var(--space-2xs) + var(--text-meta) *
+      var(--leading-relaxed) * 2 + var(--text-caption) * var(--leading-snug) + var(--space-2xs) +
+      var(--recall-candidate-residual-note-top) + var(--recall-candidate-residual-open-source)
+  );
+  /* 余卡 compact：body 2 行 meta · reason 1 行 + 残差 */
+  --recall-candidate-slot-compact: calc(
+    2px + var(--space-xs) + var(--space-lg) + var(--space-2xs) + var(--space-sm) +
+      var(--text-body) * var(--leading-snug) + var(--space-xs) + var(--text-meta) *
+      var(--leading-relaxed) * 2 + var(--space-xs) + var(--space-2xs) + var(--text-meta) *
+      var(--leading-relaxed) + var(--text-caption) * var(--leading-snug) + var(--space-2xs) +
+      var(--recall-candidate-residual-note-compact) + var(--recall-candidate-residual-open-source)
+  );
+
+  box-sizing: border-box;
+  /* 固定 height：落定只填充/裁切，禁顶开推三槽 */
+  height: calc(
+    var(--recall-candidate-slot-top) + (var(--recall-candidates-n, 1) - 1) *
+      var(--recall-candidate-slot-compact) + (var(--recall-candidates-n, 1) - 1) * var(--space-xs)
+  );
+  overflow: hidden;
+  contain: size layout;
 }
 
 /* 初筛：每卡 clamp 到占位槽高，内容溢出裁切，不撑高定高容器 */
