@@ -377,7 +377,7 @@ describe('CLS 槽 · Vault/Detail/GS DEF-19/21/22/24/25', () => {
 })
 
 describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
-  it('DEF-01：身份芯片图标槽恒在 + 三态同宽锁', () => {
+  it('DEF-01：身份芯片图标槽恒在 + sizer 锁宽；禁 :has 藏空槽', () => {
     const vue = readSrc('../ui/AppAccountIdentityChip.vue')
     expect(vue).toMatch(/app-account-identity-chip__icon-slot/)
     expect(vue).toMatch(/\.app-account-identity-chip__icon-slot\s*\{[^}]*width:\s*14px/)
@@ -386,6 +386,15 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
       /\.app-account-identity-chip\s*\{[\s\S]*?width:\s*fit-content[\s\S]*?min-width:\s*0/
     )
     expect(vue).not.toMatch(/\.app-account-identity-chip\s*\{[^}]*min-width:\s*4\.25rem/)
+    // CLS：独立签空 icon 槽仍占 14px；禁 :has(svg) 藏槽致 Free→PRO 横跳
+    expect(vue).not.toMatch(/icon-slot:not\(:has\(svg\)\)/)
+    // sizer 参与定宽（独立+embedded）；禁再对非 embedded 藏 sizer
+    expect(vue).toMatch(
+      /\.app-account-identity-chip__label-stack\s*\{[\s\S]*?min-width:\s*max-content/
+    )
+    expect(vue).not.toMatch(
+      /app-account-identity-chip:not\(\.app-account-identity-chip--embedded\)[\s\S]{0,80}sizer[\s\S]{0,40}display:\s*none/
+    )
   })
 
   it('DEF-02：分区顶错误槽无错误零高；保留 aria-live；无 template v-if=true', () => {

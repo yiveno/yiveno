@@ -824,7 +824,7 @@ defineExpose({ focus, startVoiceDictation })
       </div>
     </div>
     <div class="recall-composer-shell" :class="{ 'recall-composer-shell--listening': isListening }">
-      <!-- 编辑器 v-show 常驻：退听写不丢 DOM/caret；听写时改显听写壳 -->
+      <!-- 编辑器 / 听写面均 v-show 常驻：态切换同帧显隐，禁 v-if 卸挂致壳高坍缩 CLS -->
       <div v-show="!isListening" class="recall-composer-main">
         <div
           ref="editorRef"
@@ -849,13 +849,14 @@ defineExpose({ focus, startVoiceDictation })
       </div>
 
       <div
-        v-if="isListening"
+        v-show="isListening"
         ref="listeningSurfaceRef"
         class="recall-voice-listening"
         role="status"
         tabindex="-1"
         :data-voice-phase="voicePhase"
         :aria-label="t('sidepanel_voice_listening')"
+        :aria-hidden="isListening ? undefined : 'true'"
       >
         <p class="recall-voice-transcript" :data-empty="dictationPreviewText ? 'false' : 'true'">
           <span v-if="!dictationPreviewText" class="recall-voice-transcript__placeholder">{{
@@ -1043,6 +1044,14 @@ defineExpose({ focus, startVoiceDictation })
   /* 页上下文 dialog 全宽贴壳顶缘 */
   anchor-name: --recall-composer-shell;
 
+  /*
+   * 空态 / 单行输入 / 听写空态同骨架高（pad + 22 行 + gap + 36 底栏）。
+   * 禁 min-height:0：听写显隐或 resize 瞬时不得坍壳，避免 float-dock 顶缘跳。
+   */
+  --recall-composer-chrome-min: calc(
+    var(--space-sm) + var(--space-xs) + 22px + var(--space-2xs) + 36px
+  );
+
   position: relative;
   display: flex;
   flex-direction: column;
@@ -1051,8 +1060,7 @@ defineExpose({ focus, startVoiceDictation })
   width: 100%;
   min-width: 0;
 
-  /* 上行编辑 + 下行 36px 工具条 + 内边距 */
-  min-height: 0;
+  min-height: var(--recall-composer-chrome-min);
   max-height: calc(160px + 36px + var(--space-2xs) + 2 * var(--space-sm));
   padding: var(--space-sm) var(--space-sm) var(--space-xs);
   border: 1px solid color-mix(in srgb, var(--border) 85%, var(--surface-ink));

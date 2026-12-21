@@ -702,8 +702,8 @@ describe('AppPageHeader 窄栏（≤320px）样式契约', () => {
     )
   })
 
-  it('tools 行允许收缩换行；身份为合并胶囊，无贴边出血', () => {
-    expect(headerSource).toMatch(/\.app-page-header__tools\s*\{[^}]*flex-wrap:\s*wrap/s)
+  it('tools 行 nowrap（禁身份 settle 换行推高）；身份为合并胶囊，无贴边出血', () => {
+    expect(headerSource).toMatch(/\.app-page-header__tools\s*\{[^}]*flex-wrap:\s*nowrap/s)
     expect(headerSource).toMatch(/\.app-page-header__tools\s*\{[^}]*min-width:\s*0/s)
     expect(headerSource).toContain('app-page-header__identity-capsule')
     expect(headerSource).not.toContain('app-header-edge-bleed')

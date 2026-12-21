@@ -546,11 +546,12 @@ onUnmounted(() => {
 
 /*
  * 导航 + 身份胶囊：同一行；左右与壳 gutter 对称，禁止贴边出血裁切。
+ * nowrap：禁身份 settle / 档位撑宽后 tools 换行推高顶栏（连带 composer/dock 同移 CLS）。
  * 宿主可覆写 --app-page-header-tools-column-gap（Side Panel 顶栏收紧）。
  */
 .app-page-header__tools {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   flex: 0 1 auto;
   justify-content: flex-end;
   align-items: center;

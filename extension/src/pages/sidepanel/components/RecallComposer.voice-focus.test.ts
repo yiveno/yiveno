@@ -91,7 +91,9 @@ import RecallComposer from '@/pages/sidepanel/components/RecallComposer.vue'
 describe('RecallComposer 语音焦点 · 源码契约', () => {
   it('听写面常驻 listening 态且 tabindex=-1，进入时 focus 听写面', () => {
     expect(composerSource).toContain('listeningSurfaceRef')
-    expect(composerSource).toMatch(/v-if="isListening"/)
+    // CLS：听写面 v-show 常驻（禁 v-if 卸挂致壳高坍缩）
+    expect(composerSource).toMatch(/v-show="isListening"/)
+    expect(composerSource).not.toMatch(/v-if="isListening"/)
     expect(composerSource).toContain('tabindex="-1"')
     expect(composerSource).toContain('listeningSurfaceRef.value?.focus()')
     expect(composerSource).toContain('focusWithCaretAt')
@@ -99,10 +101,14 @@ describe('RecallComposer 语音焦点 · 源码契约', () => {
     expect(composerSource).toContain('recall-voice-transcript__placeholder')
   })
 
-  it('听写几何：两行骨架、禁英雄独立行、对齐输入单行 22', () => {
+  it('听写几何：两行骨架、禁英雄独立行、对齐输入单行 22；壳 chrome 定高', () => {
     expect(composerSource).toContain("'cancel meter end'")
     expect(composerSource).toContain('--voice-transcript-line: 22px')
     expect(composerSource).toContain('--voice-meter-bar-h: 28px')
+    expect(composerSource).toContain('--recall-composer-chrome-min')
+    expect(composerSource).toMatch(
+      /\.recall-composer-shell\s*\{[\s\S]*?min-height:\s*var\(--recall-composer-chrome-min\)/
+    )
     expect(composerSource).not.toContain('recall-voice-meter--hero')
     expect(composerSource).not.toContain('--voice-meter-hero-h')
     expect(composerSource).not.toContain('meter meter meter')

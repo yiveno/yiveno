@@ -179,7 +179,7 @@ describe('AppAccountIdentityChip 源码契约 · Pro 渐变只消费 token', () 
     expect(chipSource).not.toMatch(/background:\s*linear-gradient\([^v]*#[0-9a-fA-F]{3,8}/)
   })
 
-  it('CLS 批2：tabular + ::before sizer；pending 仍用 __slot', () => {
+  it('CLS 批2 / chrome：tabular + ::before sizer；pending 仍用 __slot；禁 :has 藏槽', () => {
     expect(chipSource).toContain('font-variant-numeric: tabular-nums')
     expect(chipSource).toContain("content: 'Trial'")
     expect(chipSource).toContain("content: 'PRO'")
@@ -188,6 +188,8 @@ describe('AppAccountIdentityChip 源码契约 · Pro 渐变只消费 token', () 
     expect(chipSource).toContain('app-account-identity-chip__sizer')
     expect(chipSource).toContain('showLoadingSlot')
     expect(chipSource).toContain('app-account-identity-chip__slot')
+    expect(chipSource).toMatch(/min-width:\s*max-content/)
+    expect(chipSource).not.toMatch(/icon-slot:not\(:has\(svg\)\)/)
   })
 
   it('修正十：Pro 大写 + 无云标；embedded 仍挂空 icon 槽', () => {

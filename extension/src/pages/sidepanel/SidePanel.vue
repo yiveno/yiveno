@@ -2943,12 +2943,17 @@ onUnmounted(() => {
   pointer-events: auto;
 }
 
+/*
+ * 底栏 chrome：composer 壳定高承接空/输入/听写；outcome/pivot/离线 hint 按需叠加以上，
+ * 不卸挂 composer。min-height = 壳 chrome（与 --recall-composer-chrome-min 同算式）。
+ */
 .recall-bottom-chrome {
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
   gap: var(--space-sm);
   min-width: 0;
+  min-height: calc(var(--space-sm) + var(--space-xs) + 22px + var(--space-2xs) + 36px);
 }
 
 .recall-outcome-exit {
@@ -3222,6 +3227,8 @@ onUnmounted(() => {
   position: relative;
   z-index: calc(var(--z-base) + 2);
   flex-shrink: 0;
+  /* 与 shell --recall-composer-chrome-min 同算式：态切换只填充，不把 dock 顶缘顶走 */
+  min-height: calc(var(--space-sm) + var(--space-xs) + 22px + var(--space-2xs) + 36px);
 }
 
 /*

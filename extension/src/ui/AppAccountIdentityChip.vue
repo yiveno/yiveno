@@ -180,10 +180,10 @@ const isPro = computed(() => props.state === 'pro' && !props.pending)
   height: 14px;
 }
 
-/* Pro / pending / unknown：无 icon 时不占 14px 空槽，避免 PRO 两侧虚空 */
-.app-account-identity-chip__icon-slot:not(:has(svg)) {
-  display: none;
-}
+/*
+ * 独立 pill：icon 槽恒占 14px（Pro/pending/unknown 空槽）→ 套餐切换零横跳。
+ * 禁 :has(svg) 藏空槽（曾致 Free→PRO 撑宽 CLS）。
+ */
 
 .app-account-identity-chip--tab {
   width: 3.5rem;
@@ -192,8 +192,8 @@ const isPro = computed(() => props.state === 'pro' && !props.pending)
 }
 
 /*
- * 嵌进身份胶囊：透明底；无强制 min-width；藏 icon 槽（头像已在胶囊内）→
- * trial/free/pro 同为「字槽」几何，套餐切换零位移且胶囊明显缩短。
+ * 嵌进身份胶囊：透明底；藏 icon 槽（头像已在胶囊内）；
+ * 字槽靠 sizer 网格锁 Trial/Free/PRO/试用 最大宽 → unknown/pending→档位只填充。
  */
 .app-account-identity-chip--embedded {
   width: fit-content;
@@ -235,6 +235,9 @@ const isPro = computed(() => props.state === 'pro' && !props.pending)
 .app-account-identity-chip__label-stack {
   display: grid;
   justify-items: center;
+  /* sizer 定宽：unknown/pending 空文案不得坍成 0 再 settle 撑开 */
+  width: max-content;
+  min-width: max-content;
   font-variant-numeric: tabular-nums;
 }
 
@@ -253,18 +256,15 @@ const isPro = computed(() => props.state === 'pro' && !props.pending)
 }
 
 .app-account-identity-chip__sizer {
+  display: block;
   visibility: hidden;
   pointer-events: none;
 }
 
 /*
- * 独立签：sizer 不参与定宽（否则锁成 Trial/试用宽，PRO 两侧大空）。
- * embedded 仍用 sizer 锁三态字宽 → 胶囊内套餐切换零位移。
+ * 独立签：sizer 仍参与定宽（与 icon 槽一起锁 Free/Trial/PRO）；
+ * 禁再 display:none（曾致 pending/unknown→档位或 Free→PRO 横跳）。
  */
-.app-account-identity-chip:not(.app-account-identity-chip--embedded)
-  .app-account-identity-chip__sizer {
-  display: none;
-}
 
 .app-account-identity-chip__sizer--trial::before {
   content: 'Trial';
