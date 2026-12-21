@@ -1,7 +1,7 @@
 /**
  * 登录残留一次决策（ADR-018）：禁止静默 absorb。
- * 源桶 = localProfile（active 摘录或偏好/画像）+ memory 孤儿桶
- * + 仅有 preferences/portraitFacts 的残留 owner；
+ * 弹窗触发与展示计数同口径：仅当源桶有未软删摘录或书签时 pending；
+ * 仅偏好/附注/画像或空孤儿壳不弹窗（盘点时清无数据依托的 provenance / 空壳）。
  * 弹窗三选一 Import / Export / Delete；同账号回迁可自动恢复。
  */
 
@@ -19,6 +19,7 @@ import {
   getOrCreateLocalProfile
 } from '@/infrastructure/identity/local-profile-service'
 import {
+  clearAllResidualProvenance,
   clearResidualProvenanceForOwners,
   clearSignOutRemapMarker,
   getResidualProvenanceMap,
@@ -75,7 +76,7 @@ function emptySummary(
   }
 }
 
-/** 桶内是否有偏好 / 附注 / 可导出画像（无 memory items 时仍须进残留决策）。 */
+/** 桶内是否有偏好 / 附注 / 可导出画像（空壳清扫时须保留，不得当无数据依托）。 */
 async function ownerHasPersonalizationAssets(ownerId: string): Promise<boolean> {
   const prefCount = await userPreferencesRepository.countByOwner(ownerId)
   if (prefCount > 0) {
@@ -95,9 +96,27 @@ async function ownerHasPersonalizationAssets(ownerId: string): Promise<boolean> 
   return facts.some(f => f.inPortrait || f.state !== 'invalid')
 }
 
+/** 未软删摘录 / 书签计数（与弹窗展示同口径）。 */
+function countGateItems(items: readonly MemoryItem[]): {
+  excerptCount: number
+  bookmarkCount: number
+} {
+  let excerptCount = 0
+  let bookmarkCount = 0
+  for (const item of items) {
+    if (item.type === 'text_excerpt') {
+      excerptCount += 1
+    } else if (item.type === 'bookmark') {
+      bookmarkCount += 1
+    }
+  }
+  return { excerptCount, bookmarkCount }
+}
+
 /**
- * 盘点源桶：localProfile（active 摘录>0 或有偏好/画像）+ 孤儿桶（memory totalCount>0）
- * + 仅有 preferences/portraitFacts、无条目的残留 owner。
+ * 盘点源桶：仅未软删摘录或书签可进门闸。
+ * localProfile 仅书签仍不 pending（既有口径）；孤儿桶有书签则计入。
+ * 仅偏好/附注/画像不进弹窗源（Settings 可清；盘点清无依托 provenance）。
  */
 async function collectResidualSources(accountId: string): Promise<{
   sourceOwnerIds: string[]
@@ -123,40 +142,27 @@ async function collectResidualSources(accountId: string): Promise<{
     const localItems = await memoryItemRepository.listAllByOwnerId(profile.localProfileId, {
       includeDeleted: false
     })
-    const excerpts = localItems.filter(item => item.type === 'text_excerpt')
-    const bookmarks = localItems.filter(item => item.type === 'bookmark')
-    const hasPersonalization = await ownerHasPersonalizationAssets(profile.localProfileId)
-    if (excerpts.length > 0 || hasPersonalization) {
+    const localCounts = countGateItems(localItems)
+    // 本机档：仅书签不弹窗（与「仅书签不 pending」回归同口径）；有摘录才进源
+    if (localCounts.excerptCount > 0) {
       pushSource(profile.localProfileId)
-      excerptCount += excerpts.length
-      bookmarkCount += bookmarks.length
+      excerptCount += localCounts.excerptCount
+      bookmarkCount += localCounts.bookmarkCount
     }
   }
 
   const orphans = await summarizeOrphanOwnerBuckets()
   for (const ownerId of orphans.orphanOwnerIds) {
-    pushSource(ownerId)
     const items = await memoryItemRepository.listAllByOwnerId(ownerId, {
       includeDeleted: false
     })
-    excerptCount += items.filter(item => item.type === 'text_excerpt').length
-    bookmarkCount += items.filter(item => item.type === 'bookmark').length
-  }
-
-  // 仅有偏好/附注/画像、不在 memory 桶摘要里的残留 owner
-  const [prefOwners, factOwners, noteOwners, noteEntryOwners] = await Promise.all([
-    userPreferencesRepository.listDistinctOwnerIds(),
-    portraitFactsRepository.listDistinctOwnerIds(),
-    bookmarkNoteAnnotationRepository.listDistinctOwnerIds(),
-    noteEntryRepository.listDistinctOwnerIds()
-  ])
-  for (const ownerId of [...prefOwners, ...factOwners, ...noteOwners, ...noteEntryOwners]) {
-    if (ownerId === accountId || seen.has(ownerId)) {
+    const orphanCounts = countGateItems(items)
+    if (orphanCounts.excerptCount === 0 && orphanCounts.bookmarkCount === 0) {
       continue
     }
-    if (await ownerHasPersonalizationAssets(ownerId)) {
-      pushSource(ownerId)
-    }
+    pushSource(ownerId)
+    excerptCount += orphanCounts.excerptCount
+    bookmarkCount += orphanCounts.bookmarkCount
   }
 
   return {
@@ -165,6 +171,57 @@ async function collectResidualSources(accountId: string): Promise<{
     bookmarkCount,
     localProfileId: profile.localProfileId
   }
+}
+
+/**
+ * 清无数据依托的触发态：空孤儿壳（可重建缓存/空 meta）硬清；
+ * provenance 中无未软删摘录/书签依托的条目删除。不删亲写偏好/附注/画像。
+ */
+async function sweepPhantomResidualTriggers(): Promise<{
+  purgedEmptyOrphanOwners: string[]
+  clearedProvenanceOwnerIds: string[]
+}> {
+  const orphans = await summarizeOrphanOwnerBuckets()
+  const purgedEmptyOrphanOwners: string[] = []
+  for (const ownerId of orphans.orphanOwnerIds) {
+    const items = await memoryItemRepository.listAllByOwnerId(ownerId, {
+      includeDeleted: false
+    })
+    const counts = countGateItems(items)
+    if (counts.excerptCount > 0 || counts.bookmarkCount > 0) {
+      continue
+    }
+    if (await ownerHasPersonalizationAssets(ownerId)) {
+      continue
+    }
+    await purgeOwnerLocalData(ownerId, { clearGlobalPrivacyCaches: false })
+    purgedEmptyOrphanOwners.push(ownerId)
+  }
+
+  const provenance = await getResidualProvenanceMap()
+  const clearedProvenanceOwnerIds: string[] = []
+  for (const ownerId of Object.keys(provenance)) {
+    const items = await memoryItemRepository.listAllByOwnerId(ownerId, {
+      includeDeleted: false
+    })
+    const counts = countGateItems(items)
+    if (counts.excerptCount > 0 || counts.bookmarkCount > 0) {
+      continue
+    }
+    clearedProvenanceOwnerIds.push(ownerId)
+  }
+  if (clearedProvenanceOwnerIds.length > 0) {
+    await clearResidualProvenanceForOwners(clearedProvenanceOwnerIds)
+  }
+
+  if (purgedEmptyOrphanOwners.length > 0 || clearedProvenanceOwnerIds.length > 0) {
+    logger.info('Identity', '盘点清扫无依托残留触发态', {
+      purgedEmptyOrphanCount: purgedEmptyOrphanOwners.length,
+      clearedProvenanceCount: clearedProvenanceOwnerIds.length
+    })
+  }
+
+  return { purgedEmptyOrphanOwners, clearedProvenanceOwnerIds }
 }
 
 /** 按 provenance 决定推荐：localProfile 恒 local；无记录 = unknown → export。 */
@@ -188,9 +245,9 @@ async function resolveRecommendedAction(
   return 'import'
 }
 
-/** 处置成功后清 provenance 与回迁标记。 */
-async function clearDispositionMeta(sourceOwnerIds: string[]): Promise<void> {
-  await clearResidualProvenanceForOwners(sourceOwnerIds)
+/** 处置终态：清全部 provenance 与回迁标记（禁止残留触发态）。 */
+async function clearDispositionMeta(): Promise<void> {
+  await clearAllResidualProvenance()
   await clearSignOutRemapMarker()
 }
 
@@ -200,12 +257,15 @@ export async function summarizeLoginMigration(accountId: string): Promise<LoginM
   try {
     const { sourceOwnerIds, excerptCount, bookmarkCount, localProfileId } =
       await collectResidualSources(accountId)
-    const recommendedAction = await resolveRecommendedAction(sourceOwnerIds, localProfileId)
+    // 触发与展示同口径：摘录与书签全零绝不 pending（即使曾有空壳/ provenance）
+    const pending = excerptCount > 0 || bookmarkCount > 0
+    const gatedSourceOwnerIds = pending ? sourceOwnerIds : []
+    const recommendedAction = await resolveRecommendedAction(gatedSourceOwnerIds, localProfileId)
     const result: LoginMigrationSummary = {
-      pending: sourceOwnerIds.length > 0,
+      pending,
       excerptCount,
       bookmarkCount,
-      sourceOwnerIds,
+      sourceOwnerIds: gatedSourceOwnerIds,
       recommendedAction
     }
     flowOk('Identity', '盘点登录残留决策', startedAt, {
@@ -245,7 +305,7 @@ export async function importLoginMigration(accountId: string): Promise<{
       await remapOwnerBucket(ownerId, accountId)
     }
 
-    await clearDispositionMeta(sourceOwnerIds)
+    await clearDispositionMeta()
     void bumpMemoryVaultRevision().catch(error => {
       logger.warn('Identity', '登录残留 Import 后库修订信号更新失败', error)
     })
@@ -467,7 +527,7 @@ export async function deleteLoginMigrationExcerpts(accountId: string): Promise<{
       await resetChromeBookmarkImportAfterLocalClear()
     }
 
-    await clearDispositionMeta(sourceOwnerIds)
+    await clearDispositionMeta()
     void bumpMemoryVaultRevision().catch(error => {
       logger.warn('Identity', '登录残留 Delete 后库修订信号更新失败', error)
     })
@@ -507,13 +567,17 @@ export async function remapLocalProfileToAccountIfNoPendingExcerpts(
 
 /**
  * 在已登录前提下盘点门闸（无 binding 则不 pending）。
- * 同账号回迁标记满足条件时自动 remap localProfile → account，pending=false。
+ * 先清空孤儿壳与无依托 provenance，再同账号回迁自动 remap；
+ * 摘录/书签全零不弹窗。
  */
 export async function summarizeLoginMigrationForCurrentBinding(): Promise<LoginMigrationSummary> {
   const binding = await getAccountBinding()
   if (!binding) {
     return emptySummary()
   }
+
+  // 空壳孤儿会挡回迁并冒充 0/0 弹窗；盘点前先清
+  await sweepPhantomResidualTriggers()
 
   const marker = await getSignOutRemapMarker()
   if (marker && marker.accountId === binding.accountId) {

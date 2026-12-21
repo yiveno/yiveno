@@ -11,6 +11,7 @@ const {
   bumpMemoryVaultRevisionMock,
   getResidualProvenanceMapMock,
   clearResidualProvenanceForOwnersMock,
+  clearAllResidualProvenanceMock,
   clearSignOutRemapMarkerMock,
   getSignOutRemapMarkerMock,
   resetChromeBookmarkImportAfterLocalClearMock,
@@ -38,6 +39,7 @@ const {
   bumpMemoryVaultRevisionMock: vi.fn(),
   getResidualProvenanceMapMock: vi.fn(),
   clearResidualProvenanceForOwnersMock: vi.fn(),
+  clearAllResidualProvenanceMock: vi.fn(),
   clearSignOutRemapMarkerMock: vi.fn(),
   getSignOutRemapMarkerMock: vi.fn(),
   resetChromeBookmarkImportAfterLocalClearMock: vi.fn(),
@@ -77,6 +79,7 @@ vi.mock('@/application/identity/owner-bucket-migration-service', () => ({
 vi.mock('@/infrastructure/identity/residual-provenance-service', () => ({
   getResidualProvenanceMap: getResidualProvenanceMapMock,
   clearResidualProvenanceForOwners: clearResidualProvenanceForOwnersMock,
+  clearAllResidualProvenance: clearAllResidualProvenanceMock,
   clearSignOutRemapMarker: clearSignOutRemapMarkerMock,
   getSignOutRemapMarker: getSignOutRemapMarkerMock
 }))
@@ -250,6 +253,7 @@ describe('login-migration', () => {
     getResidualProvenanceMapMock.mockResolvedValue({})
     getSignOutRemapMarkerMock.mockResolvedValue(null)
     clearResidualProvenanceForOwnersMock.mockResolvedValue(undefined)
+    clearAllResidualProvenanceMock.mockResolvedValue(undefined)
     clearSignOutRemapMarkerMock.mockResolvedValue(undefined)
     remapOwnerBucketMock.mockResolvedValue({
       remappedItems: 0,
@@ -288,7 +292,7 @@ describe('login-migration', () => {
     })
   })
 
-  it('仅有 preferences/portraitFacts、无 memory items 的桶也 pending 且可盘点', async () => {
+  it('仅有 preferences/portraitFacts、无摘录书签 → 不 pending（零计数同口径）', async () => {
     listAllByOwnerIdMock.mockResolvedValue([])
     listOwnerBucketSummariesMock.mockResolvedValue([])
     listPrefDistinctOwnerIdsMock.mockResolvedValue([orphanId])
@@ -323,7 +327,7 @@ describe('login-migration', () => {
                   type: 'manual',
                   ref: 'preference:pref-orphan',
                   score: 0.7,
-                  observedAt: '2026-01-01T00:00:00.000Z'
+                  observedAt: '2026-08-01T00:00:00.000Z'
                 }
               ],
               inPortrait: true,
@@ -337,17 +341,37 @@ describe('login-migration', () => {
       [orphanId]: { origin: 'anonymous', since: '2026-08-01T00:00:00.000Z' }
     })
     await expect(summarizeLoginMigration(accountId)).resolves.toMatchObject({
-      pending: true,
+      pending: false,
       excerptCount: 0,
       bookmarkCount: 0,
-      sourceOwnerIds: [orphanId],
-      recommendedAction: 'import'
+      sourceOwnerIds: []
     })
+    // 仅偏好桶不再进 Export 源（弹窗不触发）；亲写数据保留、不 purge
     const payload = await exportLoginMigrationBackup(accountId)
-    expect(ensureBookmarkNoteAnnotationBackfillMock).toHaveBeenCalledWith([orphanId])
-    expect(payload.sourceOwnerIds).toEqual([orphanId])
-    expect(payload.preferences).toHaveLength(1)
-    expect(payload.portraitFacts).toHaveLength(1)
+    expect(payload.sourceOwnerIds).toEqual([])
+    expect(purgeOwnerLocalDataMock).not.toHaveBeenCalled()
+  })
+
+  it('零计数 + 残留 provenance / 空孤儿壳：不弹窗且清无依托触发态', async () => {
+    listOwnerBucketSummariesMock.mockResolvedValue([
+      { ownerId: orphanId, activeCount: 0, totalCount: 0 }
+    ])
+    listAllByOwnerIdMock.mockResolvedValue([])
+    listMediaDistinctOwnerIdsMock.mockResolvedValue([orphanId])
+    getResidualProvenanceMapMock.mockResolvedValue({
+      [orphanId]: { origin: 'account', since: '2026-08-01T00:00:00.000Z' }
+    })
+
+    await expect(summarizeLoginMigrationForCurrentBinding()).resolves.toMatchObject({
+      pending: false,
+      excerptCount: 0,
+      bookmarkCount: 0,
+      sourceOwnerIds: []
+    })
+    expect(purgeOwnerLocalDataMock).toHaveBeenCalledWith(orphanId, {
+      clearGlobalPrivacyCaches: false
+    })
+    expect(clearResidualProvenanceForOwnersMock).toHaveBeenCalledWith([orphanId])
   })
 
   it('localProfile 摘录 pending', async () => {
@@ -438,7 +462,7 @@ describe('login-migration', () => {
     })
   })
 
-  it('P0-3：仅附注残留（无摘录/偏好）→ 残留盘点命中 localProfile', async () => {
+  it('P0-3：仅附注残留（无摘录/书签）→ 不 pending（零计数同口径）', async () => {
     listAllByOwnerIdMock.mockResolvedValue([])
     countByOwnerMock.mockResolvedValue(0)
     listPortraitFactsByOwnerMock.mockResolvedValue([])
@@ -453,8 +477,30 @@ describe('login-migration', () => {
     ])
     listBookmarkNoteDistinctOwnerIdsMock.mockResolvedValue([localProfileId])
     await expect(summarizeLoginMigration(accountId)).resolves.toMatchObject({
-      sourceOwnerIds: [localProfileId],
-      pending: true
+      sourceOwnerIds: [],
+      pending: false,
+      excerptCount: 0,
+      bookmarkCount: 0
+    })
+  })
+
+  it('孤儿仅书签 → pending 且 bookmarkCount 计入', async () => {
+    listOwnerBucketSummariesMock.mockResolvedValue([
+      { ownerId: orphanId, activeCount: 1, totalCount: 1 }
+    ])
+    listAllByOwnerIdMock.mockImplementation(async (ownerId: string) => {
+      if (ownerId === localProfileId) return []
+      return [{ id: 'b1', type: 'bookmark', ownerId }]
+    })
+    getResidualProvenanceMapMock.mockResolvedValue({
+      [orphanId]: { origin: 'anonymous', since: '2026-08-01T00:00:00.000Z' }
+    })
+    await expect(summarizeLoginMigration(accountId)).resolves.toMatchObject({
+      pending: true,
+      excerptCount: 0,
+      bookmarkCount: 1,
+      sourceOwnerIds: [orphanId],
+      recommendedAction: 'import'
     })
   })
 
@@ -496,7 +542,7 @@ describe('login-migration', () => {
     expect(remapOwnerBucketMock).toHaveBeenCalledWith(localProfileId, accountId)
     expect(remapOwnerBucketMock).toHaveBeenCalledWith(orphanId, accountId)
     expect(bumpMemoryVaultRevisionMock).toHaveBeenCalledOnce()
-    expect(clearResidualProvenanceForOwnersMock).toHaveBeenCalledWith([localProfileId, orphanId])
+    expect(clearAllResidualProvenanceMock).toHaveBeenCalledOnce()
     expect(clearSignOutRemapMarkerMock).toHaveBeenCalledOnce()
   })
 
@@ -630,6 +676,7 @@ describe('login-migration', () => {
     })
     // 导出非终态：不得提前清 provenance / remap marker
     expect(clearResidualProvenanceForOwnersMock).not.toHaveBeenCalled()
+    expect(clearAllResidualProvenanceMock).not.toHaveBeenCalled()
     expect(clearSignOutRemapMarkerMock).not.toHaveBeenCalled()
   })
 
@@ -735,6 +782,7 @@ describe('login-migration', () => {
 
     await exportLoginMigrationBackup(accountId)
     expect(clearResidualProvenanceForOwnersMock).not.toHaveBeenCalled()
+    expect(clearAllResidualProvenanceMock).not.toHaveBeenCalled()
     expect(clearSignOutRemapMarkerMock).not.toHaveBeenCalled()
 
     await expect(summarizeLoginMigration(accountId)).resolves.toMatchObject({
@@ -762,8 +810,41 @@ describe('login-migration', () => {
     expect(purgeOwnerLocalDataMock).toHaveBeenCalledWith(orphanId, {
       clearGlobalPrivacyCaches: false
     })
+    expect(clearAllResidualProvenanceMock).toHaveBeenCalledOnce()
+    expect(clearSignOutRemapMarkerMock).toHaveBeenCalledOnce()
     expect(invalidateBookmarkSyncAlignmentCacheMock).toHaveBeenCalledOnce()
     expect(resetChromeBookmarkImportAfterLocalClearMock).toHaveBeenCalledOnce()
+  })
+
+  it('Delete 后重新盘点不触发（处置终态清触发态）', async () => {
+    listOwnerBucketSummariesMock.mockResolvedValue([
+      { ownerId: orphanId, activeCount: 1, totalCount: 1 }
+    ])
+    listAllByOwnerIdMock.mockImplementation(async (ownerId: string) => {
+      if (ownerId === localProfileId) return []
+      return [{ id: 'e1', type: 'text_excerpt', ownerId }]
+    })
+    getResidualProvenanceMapMock.mockResolvedValue({
+      [orphanId]: { origin: 'account', since: '2026-08-01T00:00:00.000Z' }
+    })
+
+    await deleteLoginMigrationExcerpts(accountId)
+    expect(clearAllResidualProvenanceMock).toHaveBeenCalledOnce()
+    expect(clearSignOutRemapMarkerMock).toHaveBeenCalledOnce()
+
+    // 处置后库空 + 触发态已清
+    listOwnerBucketSummariesMock.mockResolvedValue([])
+    listAllByOwnerIdMock.mockResolvedValue([])
+    listMediaDistinctOwnerIdsMock.mockResolvedValue([])
+    getResidualProvenanceMapMock.mockResolvedValue({})
+    getSignOutRemapMarkerMock.mockResolvedValue(null)
+
+    await expect(summarizeLoginMigrationForCurrentBinding()).resolves.toMatchObject({
+      pending: false,
+      excerptCount: 0,
+      bookmarkCount: 0,
+      sourceOwnerIds: []
+    })
   })
 
   it('marker 同账号自动恢复', async () => {
