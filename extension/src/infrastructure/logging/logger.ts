@@ -11,7 +11,7 @@ import { invokeWarnErrorProbeHook } from '@/infrastructure/logging/warn-error-pr
 type LogData = unknown
 
 /**
- * 生产构建默认不打 info/debug（热路径会刷屏且动态 `console[level]` 躲过 terser drop）。
+ * 生产构建默认不打 info/debug（热路径会刷屏且动态 `console[level]` 躲过 minifier drop）。
  * warn/error 始终保留。开发构建（`import.meta.env.DEV`）全开。
  */
 const ENABLE_VERBOSE_LOG = import.meta.env.DEV

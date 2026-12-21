@@ -76,7 +76,7 @@ function getApiBaseUrl(): string {
 
 function isChromeSessionStorageAvailable(): boolean {
   try {
-    return typeof chrome !== 'undefined' && !!chrome.storage?.session
+    return Boolean(chrome.storage.session)
   } catch {
     return false
   }

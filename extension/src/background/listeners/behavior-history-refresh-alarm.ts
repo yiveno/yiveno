@@ -58,11 +58,6 @@ export function registerBehaviorHistoryRefreshAlarmListener(): void {
   if (registered) {
     return
   }
-  if (typeof chrome === 'undefined' || !chrome.alarms) {
-    logger.warn('BehaviorImport', '无法注册浏览习惯刷新闹钟：chrome.alarms 不可用')
-    return
-  }
-
   chrome.alarms.onAlarm.addListener(alarm => {
     if (alarm.name !== BEHAVIOR_HISTORY_REFRESH_ALARM_NAME) {
       return

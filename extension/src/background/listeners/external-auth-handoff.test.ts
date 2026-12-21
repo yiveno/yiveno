@@ -85,6 +85,12 @@ function createChromeStorageMock(initial: StorageMap = {}) {
   }
   return {
     storage: { local, session },
+    alarms: {
+      clear: vi.fn(async () => true),
+      create: vi.fn(async () => undefined),
+      get: vi.fn(async () => undefined),
+      onAlarm: { addListener: vi.fn() }
+    },
     runtime: {
       setUninstallURL: vi.fn((_url: string, cb?: () => void) => {
         cb?.()

@@ -62,11 +62,6 @@ export function registerDreamingAlarmListener(): void {
   if (registered) {
     return
   }
-  if (typeof chrome === 'undefined' || !chrome.alarms) {
-    logger.warn('Dreaming', '无法注册 dreaming 闹钟：chrome.alarms 不可用')
-    return
-  }
-
   chrome.alarms.onAlarm.addListener(alarm => {
     if (alarm.name !== DREAMING_ALARM_NAME) {
       return

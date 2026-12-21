@@ -4,8 +4,10 @@ import {
   CHROME_STORAGE_QUOTA_WARN_RATIO,
   computeChromeStorageUsageRatio,
   isChromeStorageQuotaHigh,
+  isOriginStorageQuotaHigh,
   logChromeStorageQuotaSample,
-  readChromeStorageAreaQuota
+  readChromeStorageAreaQuota,
+  readOriginStorageEstimate
 } from '@/infrastructure/storage/chrome-storage-quota'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -13,11 +15,13 @@ describe('chrome-storage-quota', () => {
   // Chrome  overload 会把 mockResolvedValue 收窄成 void；用显式 Promise<number> mock
   const localGetBytesInUse = vi.fn(async (): Promise<number> => 0)
   const sessionGetBytesInUse = vi.fn(async (): Promise<number> => 0)
+  const storageEstimate = vi.fn(async () => ({ usage: 0, quota: 100 }))
 
   beforeEach(() => {
     vi.clearAllMocks()
     localGetBytesInUse.mockResolvedValue(0)
     sessionGetBytesInUse.mockResolvedValue(0)
+    storageEstimate.mockResolvedValue({ usage: 0, quota: 100 })
     vi.stubGlobal('chrome', {
       storage: {
         local: {
@@ -28,6 +32,11 @@ describe('chrome-storage-quota', () => {
           getBytesInUse: sessionGetBytesInUse,
           QUOTA_BYTES: 10_485_760
         }
+      }
+    })
+    vi.stubGlobal('navigator', {
+      storage: {
+        estimate: storageEstimate
       }
     })
   })
@@ -86,6 +95,34 @@ describe('chrome-storage-quota', () => {
       expect.objectContaining({
         scope: 'bootstrap',
         highAreas: ['local']
+      })
+    )
+  })
+
+  it('readOriginStorageEstimate + 高占用 warn', async () => {
+    storageEstimate.mockResolvedValue({ usage: 90, quota: 100 })
+    await expect(readOriginStorageEstimate()).resolves.toEqual({
+      usageBytes: 90,
+      quotaBytes: 100,
+      usageRatio: 0.9
+    })
+    expect(
+      isOriginStorageQuotaHigh({
+        usageBytes: 90,
+        quotaBytes: 100,
+        usageRatio: 0.9
+      })
+    ).toBe(true)
+
+    const warnSpy = vi.spyOn(logger, 'warn')
+    await logChromeStorageQuotaSample('bootstrap')
+    expect(warnSpy).toHaveBeenCalledWith(
+      'ChromeStorageQuota',
+      'bootstrap：origin 存储用量偏高',
+      expect.objectContaining({
+        scope: 'bootstrap',
+        usageBytes: 90,
+        quotaBytes: 100
       })
     )
   })

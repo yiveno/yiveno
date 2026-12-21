@@ -22,8 +22,8 @@ export function createBuildConfig(mode: string): BuildOptions {
     emptyOutDir: !isWatchBuild,
     // SW 无 document：必须关 polyfill，否则动态 import 预加载会抛 window/document is not defined
     modulePreload: false,
-    // watch 不 minify：重建更快、扩展调试更易读；正式 build 仍走 terser
-    minify: isWatchBuild ? false : 'terser',
+    // watch 不 minify：重建更快、扩展调试更易读；正式 build 走 Vite 8 默认 oxc
+    minify: isWatchBuild ? false : 'oxc',
     target: ['chrome148', 'es2025'],
     cssTarget: 'chrome148',
     cssCodeSplit: true,

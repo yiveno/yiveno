@@ -68,9 +68,6 @@ export type ExcerptMediaRepairStartResult = {
 
 async function readVaultRevision(): Promise<number> {
   await migrateMemoryVaultRevisionKey()
-  if (typeof chrome === 'undefined' || !chrome.storage?.local) {
-    return 0
-  }
   const result = await chrome.storage.local.get(MEMORY_VAULT_REVISION_LOCAL_KEY)
   const value = result[MEMORY_VAULT_REVISION_LOCAL_KEY]
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0
@@ -185,10 +182,7 @@ export async function getExcerptMediaRepairInventory(options?: {
 }
 
 function newJobId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID()
-  }
-  return `repair-${Date.now()}`
+  return crypto.randomUUID()
 }
 
 /**

@@ -30,7 +30,7 @@ type SessionGetResult = Record<string, unknown>
 
 function getSessionStorage(): chrome.storage.StorageArea | null {
   try {
-    return chrome.storage?.session ?? null
+    return chrome.storage.session
   } catch {
     return null
   }

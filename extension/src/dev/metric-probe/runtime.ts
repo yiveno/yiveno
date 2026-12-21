@@ -32,10 +32,6 @@ export function registerMetricProbeRuntime(): void {
   // bridge 佐证：本机判定 + 聚合计数 → 同双 sink
   installBridgeCorroborationProbe()
 
-  if (typeof chrome === 'undefined' || !chrome.alarms) {
-    return
-  }
-
   chrome.alarms.onAlarm.addListener(alarm => {
     if (!isProbeFlushAlarmName(alarm.name)) {
       return

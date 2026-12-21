@@ -87,9 +87,6 @@ export function mediaMetaFingerprintsEqual(
 
 /** 读盘点缓存；损坏则当缺失。旧记录缺指纹仍可解析（命中侧另判）。 */
 export async function readExcerptMediaRepairInventoryCache(): Promise<ExcerptMediaRepairInventoryCacheRow | null> {
-  if (typeof chrome === 'undefined' || !chrome.storage?.session) {
-    return null
-  }
   const result = await chrome.storage.session.get(EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY)
   return parseCache(result[EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY])
 }
@@ -98,16 +95,10 @@ export async function readExcerptMediaRepairInventoryCache(): Promise<ExcerptMed
 export async function writeExcerptMediaRepairInventoryCache(
   row: ExcerptMediaRepairInventoryCacheRow
 ): Promise<void> {
-  if (typeof chrome === 'undefined' || !chrome.storage?.session) {
-    return
-  }
   await chrome.storage.session.set({ [EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY]: row })
 }
 
 /** 清盘点缓存（摘录增删后或修复完成后）。 */
 export async function clearExcerptMediaRepairInventoryCache(): Promise<void> {
-  if (typeof chrome === 'undefined' || !chrome.storage?.session) {
-    return
-  }
   await chrome.storage.session.remove(EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY)
 }

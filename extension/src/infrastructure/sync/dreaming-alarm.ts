@@ -13,11 +13,6 @@ export { DREAMING_ALARM_NAME, DREAMING_ALARM_PERIOD_MINUTES }
 
 /** 创建或清除 dreaming 周期闹钟；已存在且周期一致时不重建（避免 SW 启动无限推迟）。 */
 export async function ensureDreamingAlarm(enabled: boolean): Promise<void> {
-  if (typeof chrome === 'undefined' || !chrome.alarms) {
-    logger.warn('Dreaming', 'chrome.alarms 不可用，跳过 dreaming 闹钟挂载', { enabled })
-    return
-  }
-
   if (!enabled) {
     await chrome.alarms.clear(DREAMING_ALARM_NAME)
     logger.info('Dreaming', '已清除 dreaming 定时闹钟')

@@ -1,52 +1,85 @@
 /**
- * 从 navigator 推导设备名与平台。
+ * 从 navigator 推导设备名与平台（扩展侧 · Chrome/Edge ≥148）。
+ * 优先 `navigator.userAgentData`（platform + brands）；官网保留完整 UA 回退见 website。
  * 无法判断时返回空串（调用方不发该字段，由 Worker 兜底）。
  */
 
-export type DeviceLabelNav = Pick<Navigator, 'userAgent' | 'platform'> & {
-  userAgentData?: { platform?: string }
+/** Chromium UA-CH brand 条目。 */
+export type DeviceLabelBrand = { brand: string; version: string }
+
+/** 生产取自 navigator；测试可注入。 */
+export type DeviceLabelNav = {
+  userAgent?: string
+  userAgentData?: {
+    platform?: string
+    brands?: readonly DeviceLabelBrand[]
+  }
 }
 
-/** OS：userAgentData → platform → UA 关键词；Chrome OS → ChromeOS。 */
+/** OS：仅 userAgentData.platform（Chrome OS → ChromeOS）。 */
 function resolveOs(nav: DeviceLabelNav): string {
   const uaDataPlatform = nav.userAgentData?.platform?.trim()
-  if (uaDataPlatform) {
-    if (uaDataPlatform === 'Chrome OS') return 'ChromeOS'
-    if (
-      uaDataPlatform === 'macOS' ||
-      uaDataPlatform === 'Windows' ||
-      uaDataPlatform === 'Linux' ||
-      uaDataPlatform === 'ChromeOS'
-    ) {
-      return uaDataPlatform
-    }
+  if (!uaDataPlatform) {
+    return ''
   }
-
-  const plat = nav.platform?.trim() ?? ''
-  if (plat === 'MacIntel' || plat.startsWith('Mac')) return 'macOS'
-  if (plat === 'Win32' || plat.startsWith('Win')) return 'Windows'
-  if (plat === 'Linux' || plat.startsWith('Linux')) return 'Linux'
-
-  const ua = nav.userAgent ?? ''
-  if (ua.includes('Mac OS X') || ua.includes('Macintosh')) return 'macOS'
-  if (ua.includes('Windows')) return 'Windows'
-  if (ua.includes('CrOS')) return 'ChromeOS'
-  if (ua.includes('Linux')) return 'Linux'
+  if (uaDataPlatform === 'Chrome OS') return 'ChromeOS'
+  if (
+    uaDataPlatform === 'macOS' ||
+    uaDataPlatform === 'Windows' ||
+    uaDataPlatform === 'Linux' ||
+    uaDataPlatform === 'ChromeOS'
+  ) {
+    return uaDataPlatform
+  }
   return ''
 }
 
 /**
- * 浏览器：Edg → Brave → Firefox → OPR → Chrome → Safari（无 Chrome）。
- * Edge/Brave UA 含 Chrome，顺序不可乱。
+ * 浏览器：优先 brands（Edg → Brave → Opera → Chrome）；无 brands 时 UA 关键词兜底同序。
+ * 扩展下限 Chromium，不解析 Firefox/Safari。
  */
-function resolveBrowser(ua: string): string {
-  if (ua.includes('Edg/')) return 'Edge'
-  if (ua.includes('Brave')) return 'Brave'
-  if (ua.includes('Firefox/')) return 'Firefox'
-  if (ua.includes('OPR/')) return 'Opera'
-  if (ua.includes('Chrome/')) return 'Chrome'
-  if (ua.includes('Safari/') && !ua.includes('Chrome/')) return 'Safari'
-  return ''
+function resolveBrowserAndMajor(nav: DeviceLabelNav): { browser: string; major: string } {
+  const brands = nav.userAgentData?.brands
+  if (brands && brands.length > 0) {
+    const find = (predicate: (brand: string) => boolean): DeviceLabelBrand | undefined =>
+      brands.find(entry => predicate(entry.brand))
+
+    const edge = find(b => /edge/i.test(b))
+    if (edge) {
+      return { browser: 'Edge', major: edge.version.split('.')[0] ?? '' }
+    }
+    const brave = find(b => /brave/i.test(b))
+    if (brave) {
+      return { browser: 'Brave', major: brave.version.split('.')[0] ?? '' }
+    }
+    const opera = find(b => /opera|opr/i.test(b))
+    if (opera) {
+      return { browser: 'Opera', major: opera.version.split('.')[0] ?? '' }
+    }
+    const googleChrome = find(b => b === 'Google Chrome')
+    if (googleChrome) {
+      return { browser: 'Chrome', major: googleChrome.version.split('.')[0] ?? '' }
+    }
+    const chromium = find(b => b === 'Chromium' || /^chrome$/i.test(b))
+    if (chromium) {
+      return { browser: 'Chrome', major: chromium.version.split('.')[0] ?? '' }
+    }
+  }
+
+  const ua = nav.userAgent ?? ''
+  if (ua.includes('Edg/')) {
+    return { browser: 'Edge', major: extractMajorVersion(ua, 'Edg/') }
+  }
+  if (ua.includes('Brave')) {
+    return { browser: 'Brave', major: extractMajorVersion(ua, 'Chrome/') }
+  }
+  if (ua.includes('OPR/')) {
+    return { browser: 'Opera', major: extractMajorVersion(ua, 'OPR/') }
+  }
+  if (ua.includes('Chrome/')) {
+    return { browser: 'Chrome', major: extractMajorVersion(ua, 'Chrome/') }
+  }
+  return { browser: '', major: '' }
 }
 
 /** 取 token 后连续数字主版本（如 Chrome/131.0.0.0 → 131）。 */
@@ -56,25 +89,6 @@ function extractMajorVersion(ua: string, token: string): string {
   const rest = ua.slice(idx + token.length)
   const match = /^(\d+)/.exec(rest)
   return match?.[1] ?? ''
-}
-
-/**
- * 浏览器版本整串「{浏览器} {主版本}」（如 Chrome 131）。
- * 先 {@link resolveBrowser}，再按已判定浏览器取版本 token；判不出 → 空串。
- * Brave 取 Chrome/（Chromium 主版本，非 Brave/ 产品号）。
- */
-function resolveBrowserVersion(ua: string): string {
-  const browser = resolveBrowser(ua)
-  if (!browser) return ''
-  let major = ''
-  if (browser === 'Edge') major = extractMajorVersion(ua, 'Edg/')
-  else if (browser === 'Opera') major = extractMajorVersion(ua, 'OPR/')
-  else if (browser === 'Firefox') major = extractMajorVersion(ua, 'Firefox/')
-  else if (browser === 'Safari') major = extractMajorVersion(ua, 'Version/')
-  else if (browser === 'Chrome') major = extractMajorVersion(ua, 'Chrome/')
-  else if (browser === 'Brave') major = extractMajorVersion(ua, 'Chrome/')
-  if (!major) return ''
-  return `${browser} ${major}`
 }
 
 /**
@@ -93,9 +107,8 @@ export function getDeviceLabelAndPlatform(nav?: DeviceLabelNav): {
   }
 
   const os = resolveOs(resolved)
-  const ua = resolved.userAgent ?? ''
-  const browser = resolveBrowser(ua)
-  const browserVersion = resolveBrowserVersion(ua)
+  const { browser, major } = resolveBrowserAndMajor(resolved)
+  const browserVersion = browser && major ? `${browser} ${major}` : ''
 
   let deviceLabel = ''
   if (browser && os) {

@@ -52,7 +52,7 @@ function isDevBuild(): boolean {
 
 function isChromeSessionAvailable(): boolean {
   try {
-    return typeof chrome !== 'undefined' && Boolean(chrome.storage?.session)
+    return Boolean(chrome.storage.session)
   } catch {
     return false
   }

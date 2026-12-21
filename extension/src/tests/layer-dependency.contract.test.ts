@@ -740,7 +740,7 @@ const DEV_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
 const CROSS_CUTTING_OUTBOUND_ALLOWLIST: readonly PreciseEdgeAllow[] = [
   {
     from: 'infrastructure/i18n/t.ts',
-    to: 'infrastructure/settings/user-settings-service',
+    to: 'infrastructure/settings/read-ui-locale-preference',
     tier: '优先清理'
   }
 ]

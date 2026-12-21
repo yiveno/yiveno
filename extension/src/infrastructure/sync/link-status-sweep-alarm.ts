@@ -17,11 +17,6 @@ export { LINK_STATUS_SWEEP_ALARM_NAME, LINK_STATUS_SWEEP_ALARM_PERIOD_MINUTES }
  * 开关关：清闹钟（不挂空跑）。
  */
 export async function ensureLinkStatusSweepAlarm(enabled: boolean): Promise<void> {
-  if (typeof chrome === 'undefined' || !chrome.alarms) {
-    logger.warn('Dreaming', 'chrome.alarms 不可用，跳过死链巡检闹钟', { enabled })
-    return
-  }
-
   if (!enabled) {
     await chrome.alarms.clear(LINK_STATUS_SWEEP_ALARM_NAME)
     logger.info('Dreaming', '已清除死链巡检闹钟')

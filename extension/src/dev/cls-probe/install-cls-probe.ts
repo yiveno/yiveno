@@ -1,5 +1,5 @@
 /**
- * DEV-only：扩展页挂 PerformanceObserver(layout-shift)。
+ * DEV-only：扩展页挂 PerformanceObserver（CLS + LoAF + INP 事件）。
  * 原始样本 sendMessage → SW 共享聚合器（双 sink）；页侧不做第二层聚合。
  * 生产构建：`import.meta.env.DEV` 为 false → 引用方 DCE 剔除本模块。
  */
@@ -18,8 +18,23 @@ type LayoutShiftLike = PerformanceEntry & {
   sources?: ReadonlyArray<{ node?: Node | null }>
 }
 
+/** LoAF（long-animation-frame）最小 shape。 */
+type LongAnimationFrameLike = PerformanceEntry & {
+  duration: number
+  blockingDuration?: number
+  scripts?: ReadonlyArray<{ invoker?: string; sourceURL?: string; duration?: number }>
+}
+
+/** Event Timing（INP 归因）最小 shape。 */
+type PerformanceEventTimingLike = PerformanceEntry & {
+  duration: number
+  name: string
+  interactionId?: number
+  target?: Node | null
+}
+
 let installed = false
-let observer: PerformanceObserver | null = null
+const observers: PerformanceObserver[] = []
 /** 本页文档实例 id（累计按文档隔离） */
 let documentId = ''
 
@@ -28,8 +43,7 @@ function createDocumentId(): string {
     typeof performance !== 'undefined' && typeof performance.timeOrigin === 'number'
       ? performance.timeOrigin
       : Date.now()
-  const suffix = Math.random().toString(36).slice(2, 10)
-  return `doc:${origin}:${suffix}`
+  return `doc:${origin}:${crypto.randomUUID().slice(0, 8)}`
 }
 
 function resolvePageId(): string {
@@ -49,7 +63,24 @@ function sourcesLookLikeAfterCardsChrome(sources: readonly string[]): boolean {
   )
 }
 
-function sendSample(shift: LayoutShiftLike, page: string, docId: string): void {
+function sendProbeSample(payload: Record<string, unknown>): void {
+  try {
+    const sent = chrome.runtime.sendMessage({
+      scope: 'background',
+      type: 'DEV_PROBE_SAMPLE',
+      payload
+    }) as void | Promise<unknown>
+    if (sent && typeof (sent as Promise<unknown>).then === 'function') {
+      void (sent as Promise<unknown>).catch(() => {
+        logger.warn('DevProbe', '性能探针样本送 SW 失败', { reasonKind: 'promise' })
+      })
+    }
+  } catch {
+    logger.warn('DevProbe', '性能探针样本送 SW 同步失败', { reasonKind: 'sync' })
+  }
+}
+
+function sendClsSample(shift: LayoutShiftLike, page: string, docId: string): void {
   const sources: string[] = []
   for (const src of shift.sources ?? []) {
     const sel = describeClsSourceNode(src.node)
@@ -86,7 +117,7 @@ function sendSample(shift: LayoutShiftLike, page: string, docId: string): void {
       // 忽略：时间线失败不影响 CLS 上报
     }
   }
-  const payload: Record<string, unknown> = {
+  sendProbeSample({
     probeId: 'cls-probe',
     value: shift.value,
     startTime: shift.startTime,
@@ -95,25 +126,77 @@ function sendSample(shift: LayoutShiftLike, page: string, docId: string): void {
     sources,
     page,
     documentId: docId
-  }
+  })
+}
+
+function sendLoafSample(entry: LongAnimationFrameLike, page: string, docId: string): void {
+  const topScript = entry.scripts?.[0]
+  logger.info('DevProbe', '[yiveno][loaf] 长动画帧', {
+    duration: entry.duration,
+    blockingDuration: entry.blockingDuration,
+    invoker: topScript?.invoker,
+    sourceURL: topScript?.sourceURL,
+    scriptDuration: topScript?.duration,
+    page,
+    documentId: docId
+  })
+  sendProbeSample({
+    probeId: 'loaf-probe',
+    duration: entry.duration,
+    blockingDuration: entry.blockingDuration ?? 0,
+    startTime: entry.startTime,
+    recordedAt: Date.now(),
+    invoker: topScript?.invoker ?? '',
+    sourceURL: topScript?.sourceURL ?? '',
+    page,
+    documentId: docId
+  })
+}
+
+function sendInpSample(entry: PerformanceEventTimingLike, page: string, docId: string): void {
+  const targetSel = describeClsSourceNode(entry.target ?? null)
+  logger.info('DevProbe', '[yiveno][inp] 慢交互', {
+    name: entry.name,
+    duration: entry.duration,
+    interactionId: entry.interactionId,
+    target: targetSel,
+    page,
+    documentId: docId
+  })
+  sendProbeSample({
+    probeId: 'inp-probe',
+    name: entry.name,
+    duration: entry.duration,
+    startTime: entry.startTime,
+    recordedAt: Date.now(),
+    interactionId: entry.interactionId ?? 0,
+    target: targetSel ?? '',
+    page,
+    documentId: docId
+  })
+}
+
+function tryObserve(
+  type: string,
+  options: PerformanceObserverInit,
+  onEntry: (entry: PerformanceEntry) => void
+): void {
   try {
-    const sent = chrome.runtime.sendMessage({
-      scope: 'background',
-      type: 'DEV_PROBE_SAMPLE',
-      payload
-    }) as void | Promise<unknown>
-    if (sent && typeof (sent as Promise<unknown>).then === 'function') {
-      void (sent as Promise<unknown>).catch(() => {
-        logger.warn('DevProbe', 'CLS 样本送 SW 失败', { reasonKind: 'promise' })
-      })
-    }
-  } catch {
-    logger.warn('DevProbe', 'CLS 样本送 SW 同步失败', { reasonKind: 'sync' })
+    const observer = new PerformanceObserver(list => {
+      for (const entry of list.getEntries()) {
+        onEntry(entry)
+      }
+    })
+    observer.observe(options)
+    observers.push(observer)
+  } catch (error) {
+    logger.warn('DevProbe', `性能探针观察 ${type} 失败（环境可能不支持）`, { type, error })
   }
 }
 
 /**
- * 在扩展页入口挂载；幂等。非 DEV / 无 PerformanceObserver 时 no-op。
+ * 在扩展页入口挂载；幂等。非 DEV 时 no-op。
+ * 挂 layout-shift（CLS）+ long-animation-frame（LoAF）+ event（INP 归因）。
  */
 export function installClsProbe(): void {
   if (!import.meta.env.DEV) {
@@ -122,34 +205,50 @@ export function installClsProbe(): void {
   if (installed) {
     return
   }
-  if (typeof PerformanceObserver === 'undefined') {
-    return
-  }
 
   installed = true
   documentId = createDocumentId()
   const page = resolvePageId()
 
-  try {
-    observer = new PerformanceObserver(list => {
-      for (const raw of list.getEntries()) {
-        const shift = raw as LayoutShiftLike
-        if (typeof shift.value !== 'number' || typeof shift.hadRecentInput !== 'boolean') {
-          continue
-        }
-        sendSample(shift, page, documentId)
+  tryObserve('layout-shift', { type: 'layout-shift', buffered: true }, raw => {
+    const shift = raw as LayoutShiftLike
+    if (typeof shift.value !== 'number' || typeof shift.hadRecentInput !== 'boolean') {
+      return
+    }
+    sendClsSample(shift, page, documentId)
+  })
+
+  tryObserve('long-animation-frame', { type: 'long-animation-frame', buffered: true }, raw => {
+    const loaf = raw as LongAnimationFrameLike
+    if (typeof loaf.duration !== 'number' || loaf.duration < 50) {
+      return
+    }
+    sendLoafSample(loaf, page, documentId)
+  })
+
+  tryObserve(
+    'event',
+    { type: 'event', buffered: true, durationThreshold: 40 } as PerformanceObserverInit,
+    raw => {
+      const ev = raw as PerformanceEventTimingLike
+      if (typeof ev.duration !== 'number' || ev.duration < 40) {
+        return
       }
-    })
-    observer.observe({ type: 'layout-shift', buffered: true })
-    installRoundGeometryTimeline()
-    logger.info('DevProbe', 'CLS 探针已挂载（共享聚合 + 回合几何时间线）', {
-      page,
-      documentId
-    })
-  } catch (error) {
+      sendInpSample(ev, page, documentId)
+    }
+  )
+
+  if (observers.length === 0) {
     installed = false
-    observer = null
     documentId = ''
-    logger.warn('DevProbe', 'CLS 探针挂载失败', { error })
+    logger.warn('DevProbe', '性能探针未挂上任何观察者')
+    return
   }
+
+  installRoundGeometryTimeline()
+  logger.info('DevProbe', '性能探针已挂载（CLS + LoAF + INP）', {
+    page,
+    documentId,
+    observerCount: observers.length
+  })
 }

@@ -159,9 +159,6 @@ export function useRecallShellScroll(
       return
     }
     syncRecallShellScrollState()
-    if (typeof ResizeObserver === 'undefined') {
-      return
-    }
     recallBodyResizeObserver = new ResizeObserver(() => {
       // 同步写 Vue refs 会再触发布局；合并到下一帧，避免 RO loop 警告
       if (recallBodyResizeRaf != null) {

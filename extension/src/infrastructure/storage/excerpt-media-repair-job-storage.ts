@@ -61,25 +61,16 @@ function parseJob(raw: unknown): ExcerptMediaRepairJobRow | null {
 
 /** 读当前修复作业。 */
 export async function readExcerptMediaRepairJob(): Promise<ExcerptMediaRepairJobRow | null> {
-  if (typeof chrome === 'undefined' || !chrome.storage?.session) {
-    return null
-  }
   const result = await chrome.storage.session.get(EXCERPT_MEDIA_REPAIR_JOB_KEY)
   return parseJob(result[EXCERPT_MEDIA_REPAIR_JOB_KEY])
 }
 
 /** 写修复作业。 */
 export async function writeExcerptMediaRepairJob(row: ExcerptMediaRepairJobRow): Promise<void> {
-  if (typeof chrome === 'undefined' || !chrome.storage?.session) {
-    return
-  }
   await chrome.storage.session.set({ [EXCERPT_MEDIA_REPAIR_JOB_KEY]: row })
 }
 
 /** 清修复作业。 */
 export async function clearExcerptMediaRepairJob(): Promise<void> {
-  if (typeof chrome === 'undefined' || !chrome.storage?.session) {
-    return
-  }
   await chrome.storage.session.remove(EXCERPT_MEDIA_REPAIR_JOB_KEY)
 }

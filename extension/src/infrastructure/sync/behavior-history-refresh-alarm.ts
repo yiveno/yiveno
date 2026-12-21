@@ -17,11 +17,6 @@ export const BEHAVIOR_HISTORY_REFRESH_PERIOD_MINUTES = 1440 as const
  * 开关关：清闹钟（不挂空跑）。
  */
 export async function ensureBehaviorHistoryRefreshAlarm(enabled: boolean): Promise<void> {
-  if (typeof chrome === 'undefined' || !chrome.alarms) {
-    logger.warn('BehaviorImport', 'chrome.alarms 不可用，跳过浏览习惯刷新闹钟', { enabled })
-    return
-  }
-
   if (!enabled) {
     await chrome.alarms.clear(BEHAVIOR_HISTORY_REFRESH_ALARM_NAME)
     logger.info('BehaviorImport', '已清除浏览习惯刷新闹钟')

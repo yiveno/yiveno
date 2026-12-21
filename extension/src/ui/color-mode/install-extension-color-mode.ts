@@ -151,9 +151,7 @@ export function installExtensionColorMode(): void {
     mediaQuery.addEventListener('change', onMediaChange)
   }
 
-  if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
-    chrome.storage.onChanged.addListener(handleStorageChanged)
-  }
+  chrome.storage.onChanged.addListener(handleStorageChanged)
 
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('storage', handleMirrorStorageEvent)
@@ -173,9 +171,7 @@ export function installExtensionColorMode(): void {
 
 /** 测试专用：卸监听并复位模块态。 */
 export function resetExtensionColorModeForTests(): void {
-  if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
-    chrome.storage.onChanged.removeListener(handleStorageChanged)
-  }
+  chrome.storage.onChanged.removeListener(handleStorageChanged)
   if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
     window.removeEventListener('storage', handleMirrorStorageEvent)
     window.removeEventListener('pageshow', handleVisibilityRealign)

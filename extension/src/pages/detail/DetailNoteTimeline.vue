@@ -3,7 +3,7 @@
  * 摘录/书签共用附注时间轴（antd Timeline 形态）：左时间、中圆点竖线、右正文。
  * 展开收起为末端折叠节点；新增墨迹进场；删除点即离场动画后墓碑落定（无撤销窗）。
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, TransitionGroup, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
@@ -118,6 +118,21 @@ let capResizeObserver: ResizeObserver | null = null
 /** 上方内容区（阅读壳）：尺寸变 / 图片 load 时重测 */
 let capAboveEl: Element | null = null
 let lastCapLogAt = 0
+/** RO 最近 borderBox 块高（减 getBoundingClientRect 二次读） */
+const borderBoxBlockByEl = new WeakMap<Element, number>()
+
+function readBorderBoxBlockSize(el: Element): number | null {
+  return borderBoxBlockByEl.get(el) ?? null
+}
+
+function rememberBorderBoxSizes(roEntries: readonly ResizeObserverEntry[]): void {
+  for (const entry of roEntries) {
+    const box = entry.borderBoxSize?.[0]
+    if (box && Number.isFinite(box.blockSize)) {
+      borderBoxBlockByEl.set(entry.target, box.blockSize)
+    }
+  }
+}
 
 const rootCapStyle = computed(() => {
   if (capPx.value == null) return undefined
@@ -167,7 +182,10 @@ function measureMinCapHeight(el: HTMLElement): number {
   const padY = parseCssPx(style.paddingTop) + parseCssPx(style.paddingBottom)
   const gap = parseCssPx(style.rowGap || style.gap)
   const head = el.querySelector('.detail-note-head')
-  const headH = head instanceof HTMLElement ? head.getBoundingClientRect().height : 0
+  const headH =
+    head instanceof HTMLElement
+      ? (readBorderBoxBlockSize(head) ?? head.getBoundingClientRect().height)
+      : 0
 
   const scroll = scrollRef.value
   const items = scroll?.querySelectorAll(
@@ -179,7 +197,7 @@ function measureMinCapHeight(el: HTMLElement): number {
     for (let i = 0; i < n; i++) {
       const item = items[i]
       if (!(item instanceof HTMLElement)) continue
-      itemsH += item.getBoundingClientRect().height
+      itemsH += readBorderBoxBlockSize(item) ?? item.getBoundingClientRect().height
       if (i > 0) itemsH += parseCssPx(getComputedStyle(item).marginBlockStart)
     }
     return padY + headH + gap + itemsH
@@ -187,7 +205,9 @@ function measureMinCapHeight(el: HTMLElement): number {
 
   const empty = scroll?.querySelector('.detail-note-empty, .detail-note-loading')
   if (empty instanceof HTMLElement) {
-    return padY + headH + gap + empty.getBoundingClientRect().height
+    return (
+      padY + headH + gap + (readBorderBoxBlockSize(empty) ?? empty.getBoundingClientRect().height)
+    )
   }
 
   const rootStyle = getComputedStyle(document.documentElement)
@@ -266,7 +286,10 @@ function measureCap(): void {
 
   // 滚动层显式上限：避免仅靠父级 max-height 时内容被裁切却无滚动条
   const head = el.querySelector('.detail-note-head')
-  const headH = head instanceof HTMLElement ? head.getBoundingClientRect().height : 0
+  const headH =
+    head instanceof HTMLElement
+      ? (readBorderBoxBlockSize(head) ?? head.getBoundingClientRect().height)
+      : 0
   const rootStyle = getComputedStyle(el)
   const padY = parseCssPx(rootStyle.paddingTop) + parseCssPx(rootStyle.paddingBottom)
   const gap = parseCssPx(rootStyle.rowGap || rootStyle.gap)
@@ -302,20 +325,24 @@ function scheduleMeasureCap(): void {
 }
 
 function onAboveContentLoad(ev: Event): void {
-  const t = ev.target
-  if (t instanceof HTMLImageElement || t instanceof HTMLVideoElement) {
+  const target = ev.target
+  if (target instanceof HTMLImageElement || target instanceof HTMLVideoElement) {
     scheduleMeasureCap()
   }
 }
 
 function bindCapObservers(): void {
-  if (typeof ResizeObserver === 'undefined') return
   unbindCapObservers()
-  capResizeObserver = new ResizeObserver(() => scheduleMeasureCap())
+  capResizeObserver = new ResizeObserver(roEntries => {
+    rememberBorderBoxSizes(roEntries)
+    scheduleMeasureCap()
+  })
   const el = rootRef.value
   if (el) {
     capResizeObserver.observe(el)
     if (el.parentElement) capResizeObserver.observe(el.parentElement)
+    const head = el.querySelector('.detail-note-head')
+    if (head) capResizeObserver.observe(head)
   }
   // 上方正文变高 / 图片撑开 → reading 尺寸变
   const reading = el?.closest('.detail-reading') ?? null

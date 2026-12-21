@@ -47,8 +47,8 @@ export async function buildContentScriptIifes(): Promise<void> {
         emptyOutDir: false,
         sourcemap: DEBUG_MODE,
         target: ['chrome148', 'es2025'],
-        // watch 不 minify：与主包一致，加快迭代
-        minify: isWatchBuild ? false : 'terser',
+        // watch 不 minify：与主包一致，加快迭代；正式包走 Vite 8 默认 oxc
+        minify: isWatchBuild ? false : 'oxc',
         lib: {
           entry: script.entry,
           name: toIifeGlobalName(script.name),

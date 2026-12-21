@@ -17,11 +17,6 @@ export const CHROME_BOOKMARK_REPAIR_PERIOD_MINUTES = 24 * 60
 
 /** 按灌库开关创建或清除每日对账闹钟。 */
 export async function ensureChromeBookmarkRepairAlarm(enabled: boolean): Promise<void> {
-  if (typeof chrome === 'undefined' || !chrome.alarms) {
-    logger.warn('ChromeBookmarkSync', 'chrome.alarms 不可用，跳过书签对账闹钟挂载', { enabled })
-    return
-  }
-
   if (!enabled) {
     await chrome.alarms.clear(CHROME_BOOKMARK_REPAIR_ALARM_NAME)
     logger.info('ChromeBookmarkSync', '已清除书签每日对账闹钟')

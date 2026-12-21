@@ -13,18 +13,18 @@ import {
   startExcerptMediaRepair
 } from '@/infrastructure/messaging/background-client'
 import { MEMORY_VAULT_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-vault-revision-key'
-
-/** 与 infrastructure/storage 同字面；UI 只听 key，禁直连 storage 模块（层依赖）。 */
-const EXCERPT_MEDIA_REPAIR_JOB_KEY = 'yiveno.excerptMediaRepairJob'
-const EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY = 'yiveno.excerptMediaRepairInventoryCache'
+import { logger } from '@/infrastructure/logging/logger'
 import AppButton from '@/ui/AppButton.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppLinearProgress from '@/ui/AppLinearProgress.vue'
 import AppSpinner from '@/ui/AppSpinner.vue'
-import { logger } from '@/infrastructure/logging/logger'
 
 defineOptions({ name: 'VaultExcerptMediaRepairBar' })
+
+/** 与 infrastructure/storage 同字面；UI 只听 key，禁直连 storage 模块（层依赖）。 */
+const EXCERPT_MEDIA_REPAIR_JOB_KEY = 'yiveno.excerptMediaRepairJob'
+const EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY = 'yiveno.excerptMediaRepairInventoryCache'
 
 type Phase = 'idle' | 'running' | 'summary'
 
@@ -211,16 +211,20 @@ onMounted(() => {
       await refreshProgress()
     }
   })()
-  // 单测 / 无扩展宿主时可能无 chrome；勿抛错拖垮 Vault 保活测试
-  if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
+  // 生产必有 chrome；单测无全局时 fail-open，勿拖垮 Vault 保活用例
+  try {
     chrome.storage.onChanged.addListener(handleStorageChanged)
+  } catch {
+    // ignore
   }
 })
 
 onUnmounted(() => {
   stopProgressListening()
-  if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
+  try {
     chrome.storage.onChanged.removeListener(handleStorageChanged)
+  } catch {
+    // ignore
   }
 })
 

@@ -26,13 +26,10 @@ export function resetExcerptMediaQueueForTests(): void {
 const STALE_FETCHING_MS = 2 * 60 * 1000
 
 /**
- * 调度续跑闹钟（最短约 0.5 分钟；chrome.alarms 分钟粒度）。
+ * 调度续跑闹钟（最短 30s；chrome.alarms 自 Chrome 120 起 delay 粒度 30s）。
  * `delayMinutes` 可注入更长退避。
  */
 export async function scheduleExcerptMediaFetchAlarm(delayMinutes = 0.5): Promise<void> {
-  if (typeof chrome === 'undefined' || !chrome.alarms) {
-    return
-  }
   try {
     await chrome.alarms.create(EXCERPT_MEDIA_FETCH_ALARM_NAME, {
       delayInMinutes: Math.max(0.5, delayMinutes)

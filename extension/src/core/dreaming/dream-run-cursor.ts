@@ -12,12 +12,8 @@ export type DreamRunCursor = {
 }
 
 /** 生成一次 dreaming run 的幂等 id（`dream_` + uuid）。 */
-export function createDreamRunId(nowMs: number = Date.now()): string {
-  const uuid =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID()
-      : `fallback-${nowMs}-${Math.random().toString(36).slice(2, 10)}`
-  return `dream_${uuid}`
+export function createDreamRunId(_nowMs: number = Date.now()): string {
+  return `dream_${crypto.randomUUID()}`
 }
 
 /** 开新 run：新 id + 空游标。 */

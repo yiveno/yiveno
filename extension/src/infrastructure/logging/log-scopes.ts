@@ -18,7 +18,7 @@ export const LOG_SCOPES = [
   'ChromeBookmarkImport', // Chrome 书签 bulk 灌库导入
   'ChromeBookmarkSync', // Chrome 书签增量同步 / reconcile
   'ChromeStorageLocal', // chrome.storage.local 读写校验
-  'ChromeStorageQuota', // chrome.storage 用量采样 / 告警
+  'ChromeStorageQuota', // chrome.storage + origin estimate 用量采样 / 告警
   'ChromeStorageSession', // chrome.storage.session 读写校验
   'ClueLlm', // 线索理解 LLM（托管 / 代理 / 配额）
   'ColdStart', // 冷启动 pipeline / 存量迁移 / 门禁

@@ -9,6 +9,7 @@ import {
   diffRoundGeometry,
   formatRoundGeometryDiffLine,
   formatRoundGeometrySnapshotLine,
+  getRoundGeometryTimeline,
   type RoundGeometrySnapshot
 } from '@/dev/cls-probe/cls-round-geometry-timeline'
 
@@ -125,6 +126,7 @@ describe('cls-round-geometry-timeline · fixture 阶段（显式 px）', () => {
 
   afterEach(() => {
     clearRoundGeometryTimeline()
+    expect(getRoundGeometryTimeline()).toEqual([])
     for (const r of roots.splice(0)) {
       r.remove()
     }

@@ -23,11 +23,6 @@ export function registerMemoryCloudSyncAlarmListener(): void {
   if (registered) {
     return
   }
-  if (typeof chrome === 'undefined' || !chrome.alarms) {
-    logger.warn('MemorySync', '无法注册定时同步：chrome.alarms 不可用')
-    return
-  }
-
   chrome.alarms.onAlarm.addListener(alarm => {
     if (alarm.name !== MEMORY_CLOUD_SYNC_ALARM_NAME) {
       return

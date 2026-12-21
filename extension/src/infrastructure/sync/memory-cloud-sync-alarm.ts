@@ -16,11 +16,6 @@ export const MEMORY_CLOUD_SYNC_PERIOD_MINUTES = 15 as const
 
 /** 按开关创建或清除周期闹钟。 */
 export async function ensureMemoryCloudSyncAlarm(enabled: boolean): Promise<void> {
-  if (typeof chrome === 'undefined' || !chrome.alarms) {
-    logger.warn('MemorySync', 'chrome.alarms 不可用，跳过定时同步挂载', { enabled })
-    return
-  }
-
   if (!enabled) {
     await chrome.alarms.clear(MEMORY_CLOUD_SYNC_ALARM_NAME)
     logger.info('MemorySync', '已清除云同步定时闹钟')

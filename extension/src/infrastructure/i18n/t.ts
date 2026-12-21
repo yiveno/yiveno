@@ -14,6 +14,7 @@ import {
   invalidResponseFetchFailure
 } from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
+import { readUiLocalePreference } from '@/infrastructure/settings/read-ui-locale-preference'
 
 export type { TranslateFn } from '@/core/i18n/translate'
 
@@ -153,9 +154,8 @@ export async function initUiLocaleFromSettings(
       if (options.settings) {
         preference = options.settings.uiLocalePreference
       } else {
-        // 动态加载：避免 Side Panel 首帧经 t.ts 静态拖入 user-settings Zod
-        const { getUserSettings } = await import('@/infrastructure/settings/user-settings-service')
-        preference = (await getUserSettings()).uiLocalePreference
+        // 静态轻量读：无动态 import（SW 禁 preload-helper），亦不拖入 user-settings Zod
+        preference = await readUiLocalePreference()
       }
     } catch (error) {
       logger.warn('i18n', '读取语言偏好失败，回退 system', {

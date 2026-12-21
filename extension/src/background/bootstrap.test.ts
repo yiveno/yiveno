@@ -93,6 +93,18 @@ vi.mock('@/background/listeners/chrome-bookmark-repair-alarm', () => ({
   registerChromeBookmarkRepairAlarmListener: vi.fn()
 }))
 
+vi.mock('@/background/listeners/dreaming-alarm', () => ({
+  registerDreamingAlarmListener: vi.fn()
+}))
+
+vi.mock('@/background/listeners/link-status-sweep-alarm', () => ({
+  registerLinkStatusSweepAlarmListener: vi.fn()
+}))
+
+vi.mock('@/background/listeners/excerpt-media-fetch-alarm', () => ({
+  registerExcerptMediaFetchAlarmListener: vi.fn()
+}))
+
 vi.mock('@/application/recall/refresh-clue-llm-completer', () => ({
   refreshClueLlmCompleterFromDevConfig: refreshClueLlmCompleterFromDevConfigMock
 }))

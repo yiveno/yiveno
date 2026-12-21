@@ -49,15 +49,12 @@ export async function noteProbeFlushFailure(): Promise<number> {
 
 /** 调度下一次 flush（soon≈数秒；backoff 用失败退避） */
 export async function scheduleProbeFlushAlarm(mode: ProbeFlushSchedule): Promise<void> {
-  if (typeof chrome === 'undefined' || !chrome.alarms?.create) {
-    return
-  }
   let delayMs = SOON_DELAY_MINUTES * 60_000
   if (mode === 'backoff') {
     const b = await readBackoff()
     delayMs = b.nextDelaySec * 1000
   }
-  // 用 when 避开 periodInMinutes 最小 1 分钟限制
+  // 用 when：短延迟不走 periodInMinutes（周期闹钟最小 1 分钟）
   await chrome.alarms.create(PROBE_FLUSH_ALARM_NAME, {
     when: Date.now() + Math.max(1000, delayMs)
   })
@@ -73,9 +70,6 @@ const PROBE_PERIODIC_FLUSH_PERIOD_MINUTES = 1 as const
  * one-shot `scheduleProbeFlushAlarm(when)` 故意每次重排，不在此守卫范围。
  */
 export async function ensureProbePeriodicFlushAlarm(): Promise<void> {
-  if (typeof chrome === 'undefined' || !chrome.alarms?.create) {
-    return
-  }
   if (chrome.alarms.get) {
     const existing = await chrome.alarms.get(PROBE_PERIODIC_FLUSH_ALARM_NAME)
     if (existing != null && existing.periodInMinutes === PROBE_PERIODIC_FLUSH_PERIOD_MINUTES) {

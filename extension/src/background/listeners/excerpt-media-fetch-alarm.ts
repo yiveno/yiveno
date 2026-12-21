@@ -21,11 +21,6 @@ export function registerExcerptMediaFetchAlarmListener(): void {
   if (registered) {
     return
   }
-  if (typeof chrome === 'undefined' || !chrome.alarms) {
-    logger.warn('Memory', '无法注册媒体抓取闹钟：chrome.alarms 不可用')
-    return
-  }
-
   chrome.alarms.onAlarm.addListener(alarm => {
     if (alarm.name !== EXCERPT_MEDIA_FETCH_ALARM_NAME) {
       return
