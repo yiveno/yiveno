@@ -1573,19 +1573,22 @@ onUnmounted(() => {
 
       <details class="pc-details" open>
         <summary>历史与 diff</summary>
-        <ul v-if="runHistory.length" class="pc-list">
-          <li v-for="run in runHistory" :key="run.runId">
-            <button type="button" class="pc-link" @click="loadHistoryRun(run.runId)">
-              {{ run.runId }}
-            </button>
-            · 语料 {{ formatHistoryCorpusVersion(run.corpusVersion) }} · seed
-            {{ formatHistorySeed(run.fillerSeed) }} · top1 {{ formatRate(run.top1Rate) }} · in3
-            {{ formatRate(run.inTop3Rate) }} · miss {{ formatRate(run.missRate) }} · n={{
-              run.total
-            }}
-          </li>
-        </ul>
-        <p v-else class="pc-hint">尚无运行记录</p>
+        <!-- 异步槽定高：空 hint / 有 list 同几何，防挂载后 refreshRunHistory 顶移 -->
+        <div class="pc-async-slot pc-async-slot--history">
+          <ul v-if="runHistory.length" class="pc-list">
+            <li v-for="run in runHistory" :key="run.runId">
+              <button type="button" class="pc-link" @click="loadHistoryRun(run.runId)">
+                {{ run.runId }}
+              </button>
+              · 语料 {{ formatHistoryCorpusVersion(run.corpusVersion) }} · seed
+              {{ formatHistorySeed(run.fillerSeed) }} · top1 {{ formatRate(run.top1Rate) }} · in3
+              {{ formatRate(run.inTop3Rate) }} · miss {{ formatRate(run.missRate) }} · n={{
+                run.total
+              }}
+            </li>
+          </ul>
+          <p v-else class="pc-hint">尚无运行记录</p>
+        </div>
 
         <div class="pc-row">
           <label class="pc-inline">
@@ -1770,96 +1773,100 @@ onUnmounted(() => {
           清空
         </button>
       </div>
-      <template v-if="bridgeCorrState.at">
-        <p class="pc-hint">
-          contentTerms：
-          <code>{{
-            bridgeCorrState.contentTerms.length ? bridgeCorrState.contentTerms.join(', ') : '（空）'
-          }}</code>
-        </p>
-        <p class="pc-hint">
-          bridgeTerms：
-          <code>{{
-            bridgeCorrState.bridgeTerms.length ? bridgeCorrState.bridgeTerms.join(', ') : '（空）'
-          }}</code>
-        </p>
-        <p v-if="bridgeCorrState.poolSourceCounts" class="pc-hint">
-          池来源：关键词书签 {{ bridgeCorrState.poolSourceCounts.keywordBookmarkCount }} ·
-          关键词摘录 {{ bridgeCorrState.poolSourceCounts.keywordExcerptCount }} · 语义书签
-          {{ bridgeCorrState.poolSourceCounts.semanticBookmarkCount }} · 语义摘录
-          {{ bridgeCorrState.poolSourceCounts.semanticExcerptCount }} · 其他书签
-          {{ bridgeCorrState.poolSourceCounts.otherBookmarkCount }} · 其他摘录
-          {{ bridgeCorrState.poolSourceCounts.otherExcerptCount }}
-        </p>
-        <p v-if="bridgeCorrState.hybridAbortReason" class="pc-hint">
-          Hybrid 早退原因：<code>{{ bridgeCorrState.hybridAbortReason }}</code>
-          <template v-if="bridgeCorrState.queryEmbedDetail">
-            · embed 细分 <code>{{ bridgeCorrState.queryEmbedDetail }}</code>
-          </template>
-        </p>
-        <p v-if="bridgeCorrState.semanticCosSummary" class="pc-hint">
-          cos 分布：max={{ formatBridgeCosine(bridgeCorrState.semanticCosSummary.maxCosine) }} · ≥{{
-            bridgeCorrState.semanticCosSummary.minSimilarity
-          }}
-          条数 {{ bridgeCorrState.semanticCosSummary.aboveMinCount }} · 池大小
-          {{ bridgeCorrState.semanticCosSummary.embeddedPoolSize }}
-        </p>
-        <p v-if="bridgeCorrState.itemsSource" class="pc-hint">
-          items 来源：{{ bridgeCorrState.itemsSource }}
-          <template v-if="bridgeCorrState.itemsTotal != null">
-            · 总数 {{ bridgeCorrState.itemsTotal }} · 书签
-            {{ bridgeCorrState.itemsBookmarkCount ?? '—' }} · 摘录
-            {{ bridgeCorrState.itemsExcerptCount ?? '—' }}
-          </template>
-        </p>
-        <p
-          v-if="
-            bridgeCorrState.itemsBookmarkTitles && bridgeCorrState.itemsBookmarkTitles.length > 0
-          "
-          class="pc-hint"
-        >
-          items 书签标题（{{ bridgeCorrState.itemsBookmarkTitles.length
-          }}<template v-if="(bridgeCorrState.itemsBookmarkTitlesTruncated ?? 0) > 0">
-            ，另截断 {{ bridgeCorrState.itemsBookmarkTitlesTruncated }}</template
-          >）：
-          <code>{{ bridgeCorrState.itemsBookmarkTitles.join(' · ') }}</code>
-        </p>
-        <template v-if="bridgeCorrState.semanticCosTable">
+      <!-- 异步槽定高：空态 / 多 hint+list 落定同几何，防 refreshBridge 顶移 pc-card -->
+      <div class="pc-async-slot pc-async-slot--bridge">
+        <template v-if="bridgeCorrState.at">
           <p class="pc-hint">
-            语义 cos 全表（{{ bridgeCorrState.semanticCosTable.rows.length }} 条
-            <template v-if="bridgeCorrState.semanticCosTable.truncated > 0">
-              ，另截断 {{ bridgeCorrState.semanticCosTable.truncated }}</template
-            >；无 embedding 不出现即证据）：
+            contentTerms：
+            <code>{{
+              bridgeCorrState.contentTerms.length
+                ? bridgeCorrState.contentTerms.join(', ')
+                : '（空）'
+            }}</code>
           </p>
-          <ul v-if="bridgeCorrState.semanticCosTable.rows.length > 0" class="pc-list">
-            <li
-              v-for="(row, idx) in bridgeCorrState.semanticCosTable.rows"
-              :key="`cos-${row.title}-${idx}`"
-            >
+          <p class="pc-hint">
+            bridgeTerms：
+            <code>{{
+              bridgeCorrState.bridgeTerms.length ? bridgeCorrState.bridgeTerms.join(', ') : '（空）'
+            }}</code>
+          </p>
+          <p v-if="bridgeCorrState.poolSourceCounts" class="pc-hint">
+            池来源：关键词书签 {{ bridgeCorrState.poolSourceCounts.keywordBookmarkCount }} ·
+            关键词摘录 {{ bridgeCorrState.poolSourceCounts.keywordExcerptCount }} · 语义书签
+            {{ bridgeCorrState.poolSourceCounts.semanticBookmarkCount }} · 语义摘录
+            {{ bridgeCorrState.poolSourceCounts.semanticExcerptCount }} · 其他书签
+            {{ bridgeCorrState.poolSourceCounts.otherBookmarkCount }} · 其他摘录
+            {{ bridgeCorrState.poolSourceCounts.otherExcerptCount }}
+          </p>
+          <p v-if="bridgeCorrState.hybridAbortReason" class="pc-hint">
+            Hybrid 早退原因：<code>{{ bridgeCorrState.hybridAbortReason }}</code>
+            <template v-if="bridgeCorrState.queryEmbedDetail">
+              · embed 细分 <code>{{ bridgeCorrState.queryEmbedDetail }}</code>
+            </template>
+          </p>
+          <p v-if="bridgeCorrState.semanticCosSummary" class="pc-hint">
+            cos 分布：max={{ formatBridgeCosine(bridgeCorrState.semanticCosSummary.maxCosine) }} ·
+            ≥{{ bridgeCorrState.semanticCosSummary.minSimilarity }} 条数
+            {{ bridgeCorrState.semanticCosSummary.aboveMinCount }} · 池大小
+            {{ bridgeCorrState.semanticCosSummary.embeddedPoolSize }}
+          </p>
+          <p v-if="bridgeCorrState.itemsSource" class="pc-hint">
+            items 来源：{{ bridgeCorrState.itemsSource }}
+            <template v-if="bridgeCorrState.itemsTotal != null">
+              · 总数 {{ bridgeCorrState.itemsTotal }} · 书签
+              {{ bridgeCorrState.itemsBookmarkCount ?? '—' }} · 摘录
+              {{ bridgeCorrState.itemsExcerptCount ?? '—' }}
+            </template>
+          </p>
+          <p
+            v-if="
+              bridgeCorrState.itemsBookmarkTitles && bridgeCorrState.itemsBookmarkTitles.length > 0
+            "
+            class="pc-hint"
+          >
+            items 书签标题（{{ bridgeCorrState.itemsBookmarkTitles.length
+            }}<template v-if="(bridgeCorrState.itemsBookmarkTitlesTruncated ?? 0) > 0">
+              ，另截断 {{ bridgeCorrState.itemsBookmarkTitlesTruncated }}</template
+            >）：
+            <code>{{ bridgeCorrState.itemsBookmarkTitles.join(' · ') }}</code>
+          </p>
+          <template v-if="bridgeCorrState.semanticCosTable">
+            <p class="pc-hint">
+              语义 cos 全表（{{ bridgeCorrState.semanticCosTable.rows.length }} 条
+              <template v-if="bridgeCorrState.semanticCosTable.truncated > 0">
+                ，另截断 {{ bridgeCorrState.semanticCosTable.truncated }}</template
+              >；无 embedding 不出现即证据）：
+            </p>
+            <ul v-if="bridgeCorrState.semanticCosTable.rows.length > 0" class="pc-list">
+              <li
+                v-for="(row, idx) in bridgeCorrState.semanticCosTable.rows"
+                :key="`cos-${row.title}-${idx}`"
+              >
+                <strong>{{ row.title }}</strong>
+                · cos={{ formatBridgeCosine(row.cosine) }} · 入语义池={{
+                  row.inSemanticPool ? 'yes' : 'no'
+                }}
+              </li>
+            </ul>
+            <p v-else class="pc-hint">本轮 items 中无带 embedding 且已算 cos 的条目。</p>
+          </template>
+          <ul v-if="bridgeCorrState.candidates.length > 0" class="pc-list">
+            <li v-for="(row, idx) in bridgeCorrState.candidates" :key="`${row.title}-${idx}`">
               <strong>{{ row.title }}</strong>
-              · cos={{ formatBridgeCosine(row.cosine) }} · 入语义池={{
-                row.inSemanticPool ? 'yes' : 'no'
+              · content={{ row.contentHitCount }} · bridge={{ row.bridgeHitCount }} · strong={{
+                row.strongSemantic ? 'yes' : 'no'
+              }}
+              · 佐证={{ row.corroborated ? 'pass' : 'fail' }} · path={{ row.deliveryPath }} · cos={{
+                formatBridgeCosine(row.cosine)
               }}
             </li>
           </ul>
-          <p v-else class="pc-hint">本轮 items 中无带 embedding 且已算 cos 的条目。</p>
+          <p v-else class="pc-hint">无候选摘要。</p>
         </template>
-        <ul v-if="bridgeCorrState.candidates.length > 0" class="pc-list">
-          <li v-for="(row, idx) in bridgeCorrState.candidates" :key="`${row.title}-${idx}`">
-            <strong>{{ row.title }}</strong>
-            · content={{ row.contentHitCount }} · bridge={{ row.bridgeHitCount }} · strong={{
-              row.strongSemantic ? 'yes' : 'no'
-            }}
-            · 佐证={{ row.corroborated ? 'pass' : 'fail' }} · path={{ row.deliveryPath }} · cos={{
-              formatBridgeCosine(row.cosine)
-            }}
-          </li>
-        </ul>
-        <p v-else class="pc-hint">无候选摘要。</p>
-      </template>
-      <p v-else class="pc-hint">
-        尚无判定。在 Side Panel 跑一次 Recall 后点刷新（勿依赖 DevTools 控制台）。
-      </p>
+        <p v-else class="pc-hint">
+          尚无判定。在 Side Panel 跑一次 Recall 后点刷新（勿依赖 DevTools 控制台）。
+        </p>
+      </div>
     </section>
 
     <section class="pc-card" aria-labelledby="pc-semantic-root">
@@ -1940,14 +1947,17 @@ onUnmounted(() => {
           清零
         </button>
       </div>
-      <ul v-if="clsProbeRecent.length > 0" class="pc-list pc-cls-list">
-        <li v-for="(row, idx) in clsProbeRecent" :key="`${row.recordedAt}-${idx}`">
-          <code>{{ formatClsValue(row.value) }}</code>
-          · {{ row.page }} · input={{ row.hadRecentInput ? 'yes' : 'no' }}
-          <template v-if="row.sources.length"> · {{ row.sources.join(', ') }}</template>
-        </li>
-      </ul>
-      <p v-else class="pc-hint">尚无条目。打开任一扩展页操作后点刷新。</p>
+      <!-- 异步槽定高：空 hint / 有 list 同几何，防挂载后 refreshClsProbe 顶移 -->
+      <div class="pc-async-slot pc-async-slot--cls">
+        <ul v-if="clsProbeRecent.length > 0" class="pc-list pc-cls-list">
+          <li v-for="(row, idx) in clsProbeRecent" :key="`${row.recordedAt}-${idx}`">
+            <code>{{ formatClsValue(row.value) }}</code>
+            · {{ row.page }} · input={{ row.hadRecentInput ? 'yes' : 'no' }}
+            <template v-if="row.sources.length"> · {{ row.sources.join(', ') }}</template>
+          </li>
+        </ul>
+        <p v-else class="pc-hint">尚无条目。打开任一扩展页操作后点刷新。</p>
+      </div>
     </section>
 
     <section class="pc-card" aria-labelledby="pc-warn-error-log">
@@ -1994,17 +2004,20 @@ onUnmounted(() => {
           触发测试 error
         </button>
       </div>
-      <ul v-if="warnErrorLogNewestFirst.length > 0" class="pc-list pc-warn-error-log-list">
-        <li
-          v-for="(row, idx) in warnErrorLogNewestFirst"
-          :key="`${row.ts}-${row.level}-${row.scope}-${idx}`"
-        >
-          <code>{{ formatWarnErrorLogConsoleLine(row) }}</code>
-        </li>
-      </ul>
-      <p v-else class="pc-hint">
-        尚无 warn/error 日志。点「触发测试 warn/error」或等扩展打出告警后刷新。
-      </p>
+      <!-- 异步槽定高：空 hint / 有 list 同几何，防挂载后 refreshWarnErrorLog 顶移 -->
+      <div class="pc-async-slot pc-async-slot--warn-log">
+        <ul v-if="warnErrorLogNewestFirst.length > 0" class="pc-list pc-warn-error-log-list">
+          <li
+            v-for="(row, idx) in warnErrorLogNewestFirst"
+            :key="`${row.ts}-${row.level}-${row.scope}-${idx}`"
+          >
+            <code>{{ formatWarnErrorLogConsoleLine(row) }}</code>
+          </li>
+        </ul>
+        <p v-else class="pc-hint">
+          尚无 warn/error 日志。点「触发测试 warn/error」或等扩展打出告警后刷新。
+        </p>
+      </div>
     </section>
 
     <section class="pc-card" aria-labelledby="pc-clean">
@@ -2262,7 +2275,44 @@ onUnmounted(() => {
 .pc-hint {
   margin: 0 0 10px;
   font-size: 12px;
+  line-height: 1.4;
+  /* 单行底高恒定：异步空态文案与落定后短 hint 同高 */
+  min-height: calc(12px * 1.4);
   color: #6b7280;
+}
+
+/*
+ * 异步列表/提示槽：挂载后 storage 回填不改外盒几何。
+ * 定高 + 内滚；空 hint 与有 list 共用同一槽（防 pc-hint / pc-list / pc-card 顶移 CLS）。
+ */
+.pc-async-slot {
+  box-sizing: border-box;
+  margin: 6px 0 0;
+  overflow: auto;
+}
+
+.pc-async-slot > .pc-list {
+  margin-top: 0;
+}
+
+.pc-async-slot > .pc-hint {
+  margin-bottom: 0;
+}
+
+.pc-async-slot--history {
+  height: calc(12px * 1.4 * 4);
+}
+
+.pc-async-slot--cls {
+  height: calc(12px * 1.4 * 6 + 4px);
+}
+
+.pc-async-slot--warn-log {
+  height: 320px;
+}
+
+.pc-async-slot--bridge {
+  height: calc(12px * 1.4 * 10 + 10px * 4);
 }
 
 .pc-card + .pc-card {
@@ -2455,8 +2505,8 @@ onUnmounted(() => {
 }
 
 .pc-warn-error-log-list {
-  max-height: 320px;
-  overflow: auto;
+  /* 高度由 .pc-async-slot--warn-log 定；列表本身不另锁 max-height */
+  margin: 0;
 }
 
 .pc-warn-error-log-list li {

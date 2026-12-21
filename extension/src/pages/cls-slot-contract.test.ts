@@ -563,3 +563,22 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
     expect(header).not.toMatch(/\.app-page-header--with-session\s*\{[^}]*flex-wrap:\s*wrap/)
   })
 })
+
+describe('CLS 槽 · probe-console 异步 hint/list 定高（DEV）', () => {
+  it('pc-hint 单行底高 + 异步槽定高；CLS/历史/warn/bridge 同槽挂载', () => {
+    // 路径：pages → extension/src → repo → packages/yiveno-probe
+    const vue = readFileSync(
+      resolve(import.meta.dirname, '../../../packages/yiveno-probe/src/console/ProbeConsole.vue'),
+      'utf8'
+    )
+    // 红绿：拿掉 hint min-height / async-slot 定高 / CLS 槽包装 → 红
+    expect(vue).toMatch(/\.pc-hint\s*\{[^}]*min-height:\s*calc\(\s*12px\s*\*\s*1\.4\s*\)/)
+    expect(vue).toMatch(/\.pc-async-slot--cls\s*\{[^}]*height:\s*calc\(/)
+    expect(vue).toMatch(/\.pc-async-slot--history\s*\{[^}]*height:\s*calc\(/)
+    expect(vue).toMatch(/\.pc-async-slot--warn-log\s*\{[^}]*height:\s*320px/)
+    expect(vue).toMatch(/\.pc-async-slot--bridge\s*\{[^}]*height:\s*calc\(/)
+    expect(vue).toMatch(
+      /class="pc-async-slot pc-async-slot--cls"[\s\S]*?clsProbeRecent[\s\S]*?class="pc-hint"/
+    )
+  })
+})
