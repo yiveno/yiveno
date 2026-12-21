@@ -32,9 +32,9 @@ export type Env = Cloudflare.Env & {
   AI_GS_CLUE_SAMPLES_PROXY_ENABLED?: string
   /** GS 示意 clue 按 IP 日调用上限（默认 40） */
   AI_GS_CLUE_SAMPLES_DAILY_LIMIT?: string
-  /** embedding 按用户日调用上限（Pro，默认 500） */
+  /** embedding 按用户日调用上限（Pro；开发期临时默认 10000，上线前恢复 500） */
   AI_EMBED_DAILY_LIMIT?: string
-  /** embedding Free 日上限（默认 100） */
+  /** embedding Free 日上限（开发期临时默认 2000，上线前恢复 100） */
   AI_EMBED_FREE_DAILY_LIMIT?: string
   /** 托管 LLM Free 月配额覆盖 */
   AI_HOSTED_FREE_MONTHLY_QUOTA?: string

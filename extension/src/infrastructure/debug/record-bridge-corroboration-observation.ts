@@ -11,6 +11,7 @@ import {
   type BridgeCorroborationPoolSourceCounts,
   type BridgeCorroborationSemanticCosSummary,
   type BridgeCorroborationSemanticCosTable,
+  type HybridQueryEmbedErrorInfo,
   type HybridQueryEmbedNullDetail,
   type HybridRecallAbortReason
 } from '@/core/recall/bridge-corroboration-obs'
@@ -49,6 +50,7 @@ export function recordBridgeCorroborationObservation(input: {
   /** DEV：Hybrid 早退原因 */
   hybridAbortReason?: HybridRecallAbortReason
   queryEmbedDetail?: HybridQueryEmbedNullDetail
+  queryEmbedError?: HybridQueryEmbedErrorInfo
   semanticCosSummary?: BridgeCorroborationSemanticCosSummary
   /**
    * 关键词降级写入：合并保留同轮 hybrid 观测（cos/原因/摘要）。

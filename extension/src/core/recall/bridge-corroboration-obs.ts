@@ -27,13 +27,51 @@ export type HybridRecallAbortReason =
   | 'type_hard_gate_empty' // 类型硬门空集诚实弃答（枚举新增）
   | 'unknown' // 防御兜底；正常路径不得触发（须有测证明）
 
-/** query_embed_null 细分（熔断静默拒绝归此类并标注）。 */
+/**
+ * query_embed_null 细分（熔断静默拒绝归此类并标注）。
+ * I1：offline / no_token / circuit_open / empty_vector / embed_error 须互不掩盖；
+ * request_null 仅留给真正无法归因的未知形态。
+ */
 export type HybridQueryEmbedNullDetail =
   | 'offline' // 浏览器离线
+  | 'no_token' // embed 请求面无 Bearer
   | 'circuit_open' // embed 熔断 gate 静默拒绝
   | 'empty_vector' // Worker/缓存返回空向量
   | 'embed_error' // embed 抛错
-  | 'request_null' // requestQueryEmbedding 返回空
+  | 'request_null' // 无法归因的未知空（不得吞已知故障段）
+
+/** queryEmbedDetail 闭集（解析 / 校验用）。 */
+export const HYBRID_QUERY_EMBED_NULL_DETAILS: ReadonlySet<HybridQueryEmbedNullDetail> = new Set([
+  'offline',
+  'no_token',
+  'circuit_open',
+  'empty_vector',
+  'embed_error',
+  'request_null'
+])
+
+/**
+ * embed_error 可判别子信息（聚合枚举；禁止用户线索原文）。
+ * 至少填 failureKind / status / code / cause 之一。
+ */
+export type HybridQueryEmbedErrorInfo = {
+  failureKind?: string
+  status?: number
+  code?: string
+  cause?: string
+}
+
+/**
+ * 单轮 query embed 尝试结果（成功向量或带 detail 的失败）。
+ * 缓存须存本对象，不得把已知故障折叠成裸 null。
+ */
+export type QueryEmbeddingAttemptResult =
+  | { ok: true; vector: number[] }
+  | {
+      ok: false
+      detail: HybridQueryEmbedNullDetail
+      embedError?: HybridQueryEmbedErrorInfo
+    }
 
 /** 闭集校验用（含 unknown 防御项）。 */
 export const HYBRID_RECALL_ABORT_REASONS: ReadonlySet<HybridRecallAbortReason> = new Set([
@@ -145,6 +183,8 @@ export type BridgeCorroborationObsSnapshot = {
   hybridAbortReason?: HybridRecallAbortReason
   /** DEV：query_embed_null 细分 */
   queryEmbedDetail?: HybridQueryEmbedNullDetail
+  /** DEV：embed_error 子信息（status/code/cause/failureKind） */
+  queryEmbedError?: HybridQueryEmbedErrorInfo
   /** DEV：全池 cos 分布摘要 */
   semanticCosSummary?: BridgeCorroborationSemanticCosSummary
 }
@@ -384,6 +424,7 @@ export function buildBridgeCorroborationObsSnapshot(input: {
   semanticCosTable?: BridgeCorroborationSemanticCosTable
   hybridAbortReason?: HybridRecallAbortReason
   queryEmbedDetail?: HybridQueryEmbedNullDetail
+  queryEmbedError?: HybridQueryEmbedErrorInfo
   semanticCosSummary?: BridgeCorroborationSemanticCosSummary
 }): BridgeCorroborationObsSnapshot {
   const contentTerms = [...input.contentTerms]
@@ -466,6 +507,7 @@ export function buildBridgeCorroborationObsSnapshot(input: {
       : {}),
     ...(input.hybridAbortReason ? { hybridAbortReason: input.hybridAbortReason } : {}),
     ...(input.queryEmbedDetail ? { queryEmbedDetail: input.queryEmbedDetail } : {}),
+    ...(input.queryEmbedError ? { queryEmbedError: { ...input.queryEmbedError } } : {}),
     ...(input.semanticCosSummary ? { semanticCosSummary: { ...input.semanticCosSummary } } : {})
   }
 }

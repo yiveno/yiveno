@@ -106,8 +106,10 @@ import {
   buildBridgeCorroborationSemanticCosTable,
   countBridgeCorroborationPoolSources,
   type BridgeCorroborationItemsSource,
+  type HybridQueryEmbedErrorInfo,
   type HybridQueryEmbedNullDetail,
-  type HybridRecallAbortReason
+  type HybridRecallAbortReason,
+  type QueryEmbeddingAttemptResult
 } from '@/core/recall/bridge-corroboration-obs'
 import { recordBridgeCorroborationObservation } from '@/infrastructure/debug/record-bridge-corroboration-observation'
 import { recordSaneFusionDevDecision } from '@/infrastructure/debug/sane-fusion-dev-decision-store'
@@ -179,6 +181,8 @@ import {
   gateWorkerEmbedRequest,
   tripEmbedQuotaBreakerFromError
 } from '@/infrastructure/ai/embed-quota-circuit-breaker'
+import { WorkerApiError } from '@/infrastructure/ai/worker-api-error'
+import { FetchFailureError } from '@/infrastructure/logging/fetch-failure'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
@@ -524,6 +528,43 @@ function hybridAbortPlaceholderResult(displayClue: string, parsed: ParsedRecallC
 }
 
 /**
+ * 从 embed 抛错提取可判别子信息（聚合枚举；禁止线索原文）。
+ * I3：failureKind / status / code / cause 至少保留能拿到的字段。
+ */
+function extractQueryEmbedErrorInfo(error: unknown): HybridQueryEmbedErrorInfo | undefined {
+  const out: HybridQueryEmbedErrorInfo = {}
+  if (error instanceof WorkerApiError) {
+    if (error.failureKind) {
+      out.failureKind = error.failureKind
+    }
+    if (error.status !== undefined) {
+      out.status = error.status
+    }
+    out.code = error.code
+    if (typeof error.cause === 'string' && error.cause.trim()) {
+      out.cause = error.cause.trim()
+    }
+  } else if (error instanceof FetchFailureError) {
+    out.failureKind = error.failureKind
+    if (error.status !== undefined) {
+      out.status = error.status
+    }
+  } else if (error instanceof Error && error.message.trim()) {
+    // 兜底：裸 Error.message 作 code（如测试桩）；仍禁止任何线索原文
+    out.code = error.message.trim().slice(0, 64)
+  }
+  if (
+    out.failureKind === undefined &&
+    out.status === undefined &&
+    out.code === undefined &&
+    out.cause === undefined
+  ) {
+    return undefined
+  }
+  return out
+}
+
+/**
  * DEV：Hybrid 早退写判定记录（原因枚举 + 可选 cos 全表/分布）。
  * 生产 no-op；零召回行为变更。
  */
@@ -532,6 +573,7 @@ function recordHybridAbortObservation(input: {
   parsed: ParsedRecallClue
   reason: HybridRecallAbortReason
   queryEmbedDetail?: HybridQueryEmbedNullDetail
+  queryEmbedError?: HybridQueryEmbedErrorInfo
   items?: readonly MemoryItem[]
   itemsSource?: BridgeCorroborationItemsSource
   cosineById?: ReadonlyMap<string, number>
@@ -566,6 +608,7 @@ function recordHybridAbortObservation(input: {
     result: hybridAbortPlaceholderResult(input.displayClue, input.parsed),
     hybridAbortReason: input.reason,
     ...(input.queryEmbedDetail ? { queryEmbedDetail: input.queryEmbedDetail } : {}),
+    ...(input.queryEmbedError ? { queryEmbedError: input.queryEmbedError } : {}),
     ...(semanticCosTable ? { semanticCosTable } : {}),
     ...(semanticCosSummary ? { semanticCosSummary } : {}),
     ...(inventory ?? {}),
@@ -1074,9 +1117,10 @@ export async function fuseHybridMatches(input: {
    */
   queryVector?: number[] | null
   /**
-   * 单轮 Recall 内同文本 embed 只发一次（失败也缓存）；有则优先于内联 Worker 调用。
+   * 单轮 Recall 内同文本 embed 只发一次（失败也缓存结构化结果）；有则优先于内联 Worker 调用。
+   * I1：失败须带可判别 detail，不得把已知故障段折叠成裸 null。
    */
-  requestQueryEmbedding?: (text: string) => Promise<number[] | null>
+  requestQueryEmbedding?: (text: string) => Promise<QueryEmbeddingAttemptResult>
   /** §7.1 页上下文；缺省 none（不静默同域加成） */
   pageContextMode?: PageContextMode
   currentTabDomain?: string
@@ -1168,12 +1212,16 @@ export async function fuseHybridMatches(input: {
     return null
   }
 
-  const recordQueryEmbedNull = (detail: HybridQueryEmbedNullDetail): void => {
+  const recordQueryEmbedNull = (
+    detail: HybridQueryEmbedNullDetail,
+    embedError?: HybridQueryEmbedErrorInfo
+  ): void => {
     recordHybridAbortObservation({
       displayClue: input.displayClue,
       parsed: input.parsed,
       reason: 'query_embed_null',
       queryEmbedDetail: detail,
+      ...(embedError ? { queryEmbedError: embedError } : {}),
       items: input.items,
       ...(input.itemsSource ? { itemsSource: input.itemsSource } : {})
     })
@@ -1187,12 +1235,17 @@ export async function fuseHybridMatches(input: {
     }
     queryVector = input.queryVector
   } else if (input.requestQueryEmbedding) {
-    const vector = await input.requestQueryEmbedding(input.clueEmbeddingText)
-    if (!vector?.length) {
-      recordQueryEmbedNull('request_null')
+    // I1：注入路径透传结构化失败 detail，不得再整段折叠为 request_null
+    const attempt = await input.requestQueryEmbedding(input.clueEmbeddingText)
+    if (!attempt.ok) {
+      recordQueryEmbedNull(attempt.detail, attempt.embedError)
       return null
     }
-    queryVector = vector
+    if (!attempt.vector.length) {
+      recordQueryEmbedNull('empty_vector')
+      return null
+    }
+    queryVector = attempt.vector
   } else {
     if (!readBrowserOnline()) {
       input.trace('info', 'embed：浏览器离线，跳过 Worker 调用', { site: 'hybrid_clue' })
@@ -1225,7 +1278,7 @@ export async function fuseHybridMatches(input: {
       input.trace('info', 'Hybrid：clue embed 失败，降级关键词', {
         error: error instanceof Error ? error.message : String(error)
       })
-      recordQueryEmbedNull('embed_error')
+      recordQueryEmbedNull('embed_error', extractQueryEmbedErrorInfo(error))
       return null
     }
   }
@@ -2093,25 +2146,26 @@ export class HybridRecallBackend implements RecallBackend {
       rawClue: normalizedClue
     })
 
-    // 单轮同文本 embed 只发一次（失败也缓存）；三处入口共用
-    const embedAttemptByText = new Map<string, Promise<number[] | null>>()
+    // 单轮同文本 embed 只发一次（失败也缓存带 detail 的结果）；三处入口共用
+    // I1：已知故障段写结构化 detail；request_null 不得吞 offline/no_token/circuit_open/empty_vector/embed_error
+    const embedAttemptByText = new Map<string, Promise<QueryEmbeddingAttemptResult>>()
     const requestQueryEmbeddingOnce = async (
       text: string,
       site: 'hybrid_clue' | 'semantic_note'
-    ): Promise<number[] | null> => {
+    ): Promise<QueryEmbeddingAttemptResult> => {
       if (!readBrowserOnline()) {
         trace('info', 'embed：浏览器离线，跳过 Worker 调用', { site })
-        return null
+        return { ok: false, detail: 'offline' }
       }
       const cached = embedAttemptByText.get(text)
       if (cached) {
         return cached
       }
-      const attempt = (async (): Promise<number[] | null> => {
+      const attempt = (async (): Promise<QueryEmbeddingAttemptResult> => {
         const embedEpochAtStart = getSessionEpoch()
         const bearer = await getWorkerApiAccessToken()
         if (!bearer) {
-          return null
+          return { ok: false, detail: 'no_token' }
         }
         const gate = await gateWorkerEmbedRequest({
           accessToken: bearer,
@@ -2122,19 +2176,27 @@ export class HybridRecallBackend implements RecallBackend {
             reason: gate.reason,
             site
           })
-          return null
+          return { ok: false, detail: 'circuit_open' }
         }
         try {
           const embed = await requestWorkerEmbeddings(bearer, [text])
           const vector = embed.embeddings[0]
-          return vector?.length ? vector : null
+          if (!vector?.length) {
+            return { ok: false, detail: 'empty_vector' }
+          }
+          return { ok: true, vector }
         } catch (error) {
           tripEmbedQuotaBreakerFromError(bearer, error, embedEpochAtStart)
           trace('info', 'embed 失败（本轮同文本不再重试）', {
             site,
             error: error instanceof Error ? error.message : String(error)
           })
-          return null
+          const embedError = extractQueryEmbedErrorInfo(error)
+          return {
+            ok: false,
+            detail: 'embed_error',
+            ...(embedError ? { embedError } : {})
+          }
         }
       })()
       embedAttemptByText.set(text, attempt)
@@ -2155,8 +2217,9 @@ export class HybridRecallBackend implements RecallBackend {
     const embedStartedAt = Date.now()
     const queryVectorPromise: Promise<{ vector: number[] | null; ms: number }> =
       wantSemanticNoteMatch
-        ? requestQueryEmbeddingOnce(clueEmbeddingText, 'semantic_note').then(vector => ({
-            vector,
+        ? requestQueryEmbeddingOnce(clueEmbeddingText, 'semantic_note').then(result => ({
+            // 失败不丢归因：vector 置空后 hybrid 再走注入回调，命中同轮缓存读到同一 detail
+            vector: result.ok ? result.vector : null,
             ms: Date.now() - embedStartedAt
           }))
         : Promise.resolve({ vector: null, ms: 0 })

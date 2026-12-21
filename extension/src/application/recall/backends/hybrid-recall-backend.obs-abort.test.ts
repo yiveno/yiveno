@@ -156,13 +156,13 @@ describe('fuseHybridMatches · 早退判定记录', () => {
       parsed: parsedClue('manifest v3'),
       clueEmbeddingText: 'manifest v3',
       queryVector: [],
-      requestQueryEmbedding: async () => null,
+      requestQueryEmbedding: async () => ({ ok: false, detail: 'request_null' }),
       trace: createRecallFlowTrace('RecallFlow')
     })
     expect(fused).toBeNull()
     await waitForDecision(d => d.hybridAbortReason === 'query_embed_null')
     const last = await getLastBridgeCorroborationDevDecision()
-    expect(last?.queryEmbedDetail).toBeTruthy()
+    expect(last?.queryEmbedDetail).toBe('empty_vector')
   })
 
   it('pool_empty：整池 cos 低于门槛时写原因 + cos 全表 + 分布摘要', async () => {

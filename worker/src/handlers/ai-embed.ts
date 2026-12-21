@@ -29,10 +29,16 @@ export const EMBEDDING_MODEL = '@cf/baai/bge-m3'
 const MAX_BATCH = 8
 /** 约 512 token 量级的字符截断（粗估）。 */
 const MAX_CHARS_PER_TEXT = 2000
-/** 登录 Free 默认日调用上限 */
-const DEFAULT_FREE_DAILY_LIMIT = 100
-/** Pro 默认日调用上限 */
-const DEFAULT_PRO_DAILY_LIMIT = 500
+/**
+ * 登录 Free 默认日调用上限。
+ * 开发期临时放大（2026-12-22 · 与 2026-12-19 Hosted LLM ≈20× 同口径）；上线前恢复 100。
+ */
+const DEFAULT_FREE_DAILY_LIMIT = 2000
+/**
+ * Pro 默认日调用上限。
+ * 开发期临时放大（2026-12-22）；上线前恢复 500。
+ */
+const DEFAULT_PRO_DAILY_LIMIT = 10000
 
 /** 残留匿名 embed 用量 KV 键（anonymous-cleanup 删除用）。 */
 export function buildAnonymousEmbedUsageKey(userId: string): string {

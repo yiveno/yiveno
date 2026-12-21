@@ -10,10 +10,14 @@ import type {
   BridgeCorroborationPoolSourceCounts,
   BridgeCorroborationSemanticCosSummary,
   BridgeCorroborationSemanticCosTable,
+  HybridQueryEmbedErrorInfo,
   HybridQueryEmbedNullDetail,
   HybridRecallAbortReason
 } from '@/core/recall/bridge-corroboration-obs'
-import { HYBRID_RECALL_ABORT_REASONS } from '@/core/recall/bridge-corroboration-obs'
+import {
+  HYBRID_QUERY_EMBED_NULL_DETAILS,
+  HYBRID_RECALL_ABORT_REASONS
+} from '@/core/recall/bridge-corroboration-obs'
 import {
   readChromeStorageSession,
   writeChromeStorageSession
@@ -129,16 +133,40 @@ function parseHybridAbortReason(raw: unknown): HybridRecallAbortReason | undefin
 }
 
 function parseQueryEmbedDetail(raw: unknown): HybridQueryEmbedNullDetail | undefined {
-  if (
-    raw === 'offline' ||
-    raw === 'circuit_open' ||
-    raw === 'empty_vector' ||
-    raw === 'embed_error' ||
-    raw === 'request_null'
-  ) {
-    return raw
+  return typeof raw === 'string' &&
+    HYBRID_QUERY_EMBED_NULL_DETAILS.has(raw as HybridQueryEmbedNullDetail)
+    ? (raw as HybridQueryEmbedNullDetail)
+    : undefined
+}
+
+/** 解析 embed_error 子信息；至少一项可判别字段才保留。 */
+function parseQueryEmbedError(raw: unknown): HybridQueryEmbedErrorInfo | undefined {
+  if (!raw || typeof raw !== 'object') {
+    return undefined
   }
-  return undefined
+  const bag = raw as Record<string, unknown>
+  const out: HybridQueryEmbedErrorInfo = {}
+  if (typeof bag.failureKind === 'string' && bag.failureKind.trim()) {
+    out.failureKind = bag.failureKind.trim()
+  }
+  if (typeof bag.status === 'number' && Number.isFinite(bag.status)) {
+    out.status = bag.status
+  }
+  if (typeof bag.code === 'string' && bag.code.trim()) {
+    out.code = bag.code.trim()
+  }
+  if (typeof bag.cause === 'string' && bag.cause.trim()) {
+    out.cause = bag.cause.trim()
+  }
+  if (
+    out.failureKind === undefined &&
+    out.status === undefined &&
+    out.code === undefined &&
+    out.cause === undefined
+  ) {
+    return undefined
+  }
+  return out
 }
 
 function parseSemanticCosSummary(raw: unknown): BridgeCorroborationSemanticCosSummary | undefined {
@@ -260,6 +288,7 @@ const decisionSchema = {
     const semanticCosTable = parseSemanticCosTable(bag.semanticCosTable)
     const hybridAbortReason = parseHybridAbortReason(bag.hybridAbortReason)
     const queryEmbedDetail = parseQueryEmbedDetail(bag.queryEmbedDetail)
+    const queryEmbedError = parseQueryEmbedError(bag.queryEmbedError)
     const semanticCosSummary = parseSemanticCosSummary(bag.semanticCosSummary)
     return {
       success: true,
@@ -278,6 +307,7 @@ const decisionSchema = {
         ...(semanticCosTable ? { semanticCosTable } : {}),
         ...(hybridAbortReason ? { hybridAbortReason } : {}),
         ...(queryEmbedDetail ? { queryEmbedDetail } : {}),
+        ...(queryEmbedError ? { queryEmbedError } : {}),
         ...(semanticCosSummary ? { semanticCosSummary } : {})
       }
     }
@@ -309,6 +339,7 @@ export async function recordBridgeCorroborationDevDecision(
     patch.hybridAbortReason ?? (mergeHybrid ? prev?.hybridAbortReason : undefined)
   const queryEmbedDetail =
     patch.queryEmbedDetail ?? (mergeHybrid ? prev?.queryEmbedDetail : undefined)
+  const queryEmbedError = patch.queryEmbedError ?? (mergeHybrid ? prev?.queryEmbedError : undefined)
   const semanticCosSummary =
     patch.semanticCosSummary ?? (mergeHybrid ? prev?.semanticCosSummary : undefined)
   const next: BridgeCorroborationDevDecision = {
@@ -339,6 +370,7 @@ export async function recordBridgeCorroborationDevDecision(
       : {}),
     ...(hybridAbortReason ? { hybridAbortReason } : {}),
     ...(queryEmbedDetail ? { queryEmbedDetail } : {}),
+    ...(queryEmbedError ? { queryEmbedError: { ...queryEmbedError } } : {}),
     ...(semanticCosSummary ? { semanticCosSummary: { ...semanticCosSummary } } : {})
   }
   memoryDecision = next

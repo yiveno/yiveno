@@ -169,8 +169,9 @@ describe('handleEmbed', () => {
     expect(json.data.embeddings).toHaveLength(1)
     expect(json.data.quota.degraded).toBe(true)
     expect(json.data.quota.used).toBe(0)
-    expect(json.data.quota.limit).toBe(100)
-    expect(json.data.quota.remaining).toBe(100)
+    // 开发期临时默认 Free 2000；上线前恢复 100
+    expect(json.data.quota.limit).toBe(2000)
+    expect(json.data.quota.remaining).toBe(2000)
   })
 
   test('kv.put 抛错 → fail-open 200 + quota.degraded', async () => {
@@ -205,7 +206,8 @@ describe('handleEmbed', () => {
     expect(json.data.embeddings).toHaveLength(1)
     expect(json.data.quota.degraded).toBe(true)
     expect(json.data.quota.used).toBe(0)
-    expect(json.data.quota.limit).toBe(100)
+    // 开发期临时默认 Free 2000；上线前恢复 100
+    expect(json.data.quota.limit).toBe(2000)
   })
 
   test('AI.run 抛错 → 502 embed_failed + cause ai_run_failed', async () => {
@@ -327,7 +329,8 @@ describe('handleEmbed', () => {
     const { handleEmbed: handle } = await import('./ai-embed')
     const day = utcDay()
     const userId = 'normal-embed-user'
-    const kv = createKvMock({ [`embed_ai:${userId}:${day}`]: '100' })
+    // 开发期临时 Free 日限 2000；上线前恢复 100
+    const kv = createKvMock({ [`embed_ai:${userId}:${day}`]: '2000' })
     const response = await handle(
       new Request('http://localhost/api/ai/embed', {
         method: 'POST',
@@ -343,8 +346,57 @@ describe('handleEmbed', () => {
     expect(response.status).toBe(429)
     const json = (await response.json()) as { error: string; used: number; limit: number }
     expect(json.error).toBe('quota_exceeded')
-    expect(json.used).toBe(100)
-    expect(json.limit).toBe(100)
+    expect(json.used).toBe(2000)
+    expect(json.limit).toBe(2000)
+  })
+
+  test('env 覆盖 Free/Pro 日限解析为开发期 2000/10000', async () => {
+    mock.module('../services/ai/require-pro-user', () => ({
+      isActiveProUser: async () => false
+    }))
+    const { handleEmbed: handleFree } = await import('./ai-embed')
+    const freeRes = await handleFree(
+      new Request('http://localhost/api/ai/embed', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ texts: ['hello'] })
+      }),
+      createEnv({
+        AI_EMBED_FREE_DAILY_LIMIT: '2000',
+        AI_EMBED_DAILY_LIMIT: '10000'
+      }),
+      'user-free-limit'
+    )
+    expect(freeRes.status).toBe(200)
+    const freeJson = (await freeRes.json()) as {
+      data: { quota: { limit: number; remaining: number } }
+    }
+    expect(freeJson.data.quota.limit).toBe(2000)
+    // 成功路径 peek-then-commit 后 remaining = limit - 1
+    expect(freeJson.data.quota.remaining).toBe(1999)
+
+    mock.module('../services/ai/require-pro-user', () => ({
+      isActiveProUser: async () => true
+    }))
+    const { handleEmbed: handlePro } = await import('./ai-embed')
+    const proRes = await handlePro(
+      new Request('http://localhost/api/ai/embed', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ texts: ['hello'] })
+      }),
+      createEnv({
+        AI_EMBED_FREE_DAILY_LIMIT: '2000',
+        AI_EMBED_DAILY_LIMIT: '10000'
+      }),
+      'user-pro-limit'
+    )
+    expect(proRes.status).toBe(200)
+    const proJson = (await proRes.json()) as {
+      data: { quota: { limit: number; remaining: number } }
+    }
+    expect(proJson.data.quota.limit).toBe(10000)
+    expect(proJson.data.quota.remaining).toBe(9999)
   })
 })
 
@@ -484,7 +536,8 @@ describe('handleEmbed 成功计费', () => {
     const userId = 'embed-billing-deny'
     const day = utcDay()
     const key = `embed_ai:${userId}:${day}`
-    const kv = createKvMock({ [key]: '100' })
+    // 开发期临时 Free 日限 2000；上线前恢复 100
+    const kv = createKvMock({ [key]: '2000' })
     let aiCalls = 0
     const response = await handle(
       new Request('http://localhost/api/ai/embed', {
@@ -504,7 +557,7 @@ describe('handleEmbed 成功计费', () => {
       userId
     )
     expect(response.status).toBe(429)
-    expect(kv.store.get(key)).toBe('100')
+    expect(kv.store.get(key)).toBe('2000')
     expect(aiCalls).toBe(0)
   })
 })

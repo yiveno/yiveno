@@ -41,6 +41,9 @@ AI_HOSTED_MODEL = "deepseek-flash"
 AI_HOSTED_MODEL_DREAMING = "deepseek-flash"
 # 开发期临时放大（2026-12-19）；上线前恢复 1000（Pro 月配额）
 AI_HOSTED_MONTHLY_QUOTA = "20000"
+# 开发期临时放大（2026-12-22 · 正式账号 embed 日配额；与 Hosted LLM ≈20× 同口径）；上线前恢复 Free 100 / Pro 500
+AI_EMBED_FREE_DAILY_LIMIT = "2000"
+AI_EMBED_DAILY_LIMIT = "10000"
 # 聊天补全 Provider（默认 deepseek；换厂商时改此值并实现对应 adapter）
 AI_PROVIDER = "deepseek"
 # DeepSeek provider 根（原生 adapter 经 AI_GATEWAY_* BYOK；本值仅作 URL 解析回落）
@@ -118,6 +121,9 @@ AI_HOSTED_MODEL = "deepseek-flash"
 AI_HOSTED_MODEL_DREAMING = "deepseek-flash"
 # 开发期临时放大（2026-12-19）；上线前恢复 1000（Pro 月配额）
 AI_HOSTED_MONTHLY_QUOTA = "20000"
+# 开发期临时放大（2026-12-22 · 正式账号 embed 日配额；与 Hosted LLM ≈20× 同口径）；上线前恢复 Free 100 / Pro 500
+AI_EMBED_FREE_DAILY_LIMIT = "2000"
+AI_EMBED_DAILY_LIMIT = "10000"
 AI_PROVIDER = "deepseek"
 DEEPSEEK_API_BASE = "https://api.deepseek.com"
 AI_GATEWAY_ACCOUNT_ID = "231a6a08dec7fe0133fbaac8c5e55b2a"
