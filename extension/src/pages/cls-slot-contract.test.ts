@@ -531,10 +531,14 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
     expect(conv).not.toMatch(
       /v-if="canShowMore\(turn\)\s*\|\|\s*visibleCapNoteLabel\(turn\)"[\s\S]*?assistant-turn-show-more/
     )
-    // pending / ready 同表达式盒高（只填充不撑高）
+    // pending / ready 同表达式盒高（只填充不撑高）；min/max + contain 防 grid 内容撑行
     expect(conv).toMatch(
       /\.assistant-turn-show-more\s*\{[\s\S]*?height:\s*calc\(\s*var\(--space-2xs\)\s*\+\s*var\(--space-xl\)\s*\+\s*var\(--space-2xs\)\s*\)/
     )
+    expect(conv).toMatch(/\.assistant-turn-show-more\s*\{[\s\S]*?min-height:\s*calc/)
+    expect(conv).toMatch(/\.assistant-turn-show-more\s*\{[\s\S]*?max-height:\s*calc/)
+    expect(conv).toMatch(/\.assistant-turn-show-more\s*\{[\s\S]*?box-sizing:\s*border-box/)
+    expect(conv).toMatch(/\.assistant-turn-show-more\s*\{[\s\S]*?contain:\s*size\s+layout/)
     expect(conv).toMatch(/\.assistant-turn-show-more\s*\{[\s\S]*?flex-wrap:\s*nowrap/)
     expect(conv).not.toMatch(
       /\.assistant-turn-show-more\s*\{[^}]*36px|\.assistant-turn-show-more\s*\{[^}]*32px/
@@ -542,10 +546,18 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
     expect(conv).toMatch(
       /\.assistant-turn-copy--after-cards\s*\{[\s\S]*?height:\s*calc\(\s*var\(--text-meta\)\s*\*\s*var\(--leading-relaxed\)\s*\*\s*2\s*\)/
     )
+    expect(conv).toMatch(/\.assistant-turn-copy--after-cards\s*\{[\s\S]*?min-height:\s*calc/)
+    expect(conv).toMatch(/\.assistant-turn-copy--after-cards\s*\{[\s\S]*?max-height:\s*calc/)
+    expect(conv).toMatch(/\.assistant-turn-copy--after-cards\s*\{[\s\S]*?contain:\s*size\s+layout/)
+    expect(conv).toMatch(/\.assistant-turn-copy--after-cards\s*\{[\s\S]*?white-space:\s*normal/)
     expect(conv).toMatch(/\.assistant-turn-copy--after-cards\s*\{[\s\S]*?line-clamp:\s*2/)
     expect(conv).toMatch(
       /\.assistant-turn-quick-feedback\s*\{[\s\S]*?height:\s*calc\(\s*var\(--space-xl\)\s*\+\s*var\(--space-2xs\)\s*\)/
     )
+    expect(conv).toMatch(/\.assistant-turn-quick-feedback\s*\{[\s\S]*?min-height:\s*calc/)
+    expect(conv).toMatch(/\.assistant-turn-quick-feedback\s*\{[\s\S]*?max-height:\s*calc/)
+    expect(conv).toMatch(/\.assistant-turn-quick-feedback\s*\{[\s\S]*?box-sizing:\s*border-box/)
+    expect(conv).toMatch(/\.assistant-turn-quick-feedback\s*\{[\s\S]*?contain:\s*size\s+layout/)
     expect(conv).toMatch(/\.assistant-turn-quick-feedback\s*\{[\s\S]*?flex-wrap:\s*nowrap/)
     expect(conv).not.toMatch(/\.assistant-turn-quick-feedback\s*\{[^}]*32px/)
     expect(conv).not.toMatch(/\.assistant-turn-pill\s*\{[^}]*min-height:\s*32px/)

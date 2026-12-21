@@ -90,6 +90,10 @@ function makeCard(id: string): RecallCardModel {
 
 type MountResult = { app: App; root: HTMLElement }
 
+/**
+ * 与 RecallConversation 生产 token 对齐（--text-meta 13 / --leading-relaxed 1.5 /
+ * --space-xl 32 / --space-2xs 4）；含 min/max + contain，测空/满同高。
+ */
 const SLOT_CSS = `
   .fixture { position: relative; }
   .assistant-turn-candidates--sane-geometry {
@@ -107,24 +111,53 @@ const SLOT_CSS = `
     background: #ccc;
   }
   .assistant-turn-copy--after-cards {
+    display: -webkit-box;
     box-sizing: border-box;
-    height: calc(12px * 1.5 * 2);
+    height: calc(13px * 1.5 * 2);
+    min-height: calc(13px * 1.5 * 2);
+    max-height: calc(13px * 1.5 * 2);
     margin-top: 4px;
     overflow: hidden;
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    contain: size layout;
   }
   .assistant-turn-quick-feedback {
-    box-sizing: border-box;
     display: flex;
+    box-sizing: border-box;
+    flex-wrap: nowrap;
+    align-items: center;
     height: calc(32px + 4px);
+    min-height: calc(32px + 4px);
+    max-height: calc(32px + 4px);
     padding-top: 4px;
     overflow: hidden;
+    contain: size layout;
+  }
+  .assistant-turn-quick-feedback .pill {
+    height: 32px;
+    padding: 0 8px;
+    white-space: nowrap;
   }
   .assistant-turn-show-more {
-    box-sizing: border-box;
     display: flex;
+    box-sizing: border-box;
+    flex-wrap: nowrap;
+    align-items: center;
     height: calc(4px + 32px + 4px);
+    min-height: calc(4px + 32px + 4px);
+    max-height: calc(4px + 32px + 4px);
     padding-top: 4px;
     overflow: hidden;
+    contain: size layout;
+  }
+  .assistant-turn-show-more .toggle {
+    min-height: 36px;
+    padding: 0 8px;
   }
 `
 
@@ -380,5 +413,88 @@ describe('H22 残余 · 候选区定高与三件套 top', () => {
     expect(geoBlock).toMatch(/\bheight:\s*calc/)
     // 禁只写 min-height 不定高（初筛大卡仍可撑破）
     expect(geoBlock).not.toMatch(/min-height:\s*calc\(\s*4\.5rem\s*\*\s*5/)
+  })
+
+  it('空槽→填充：三件套高度恒等（定高只填充，禁撑高）', async () => {
+    const empty = mountNeighborhoodFixture({
+      pending: false,
+      retain: false,
+      cardCount: 2,
+      placeholderCount: 0,
+      tallCards: false
+    })
+    mounts.push(empty)
+    await nextTick()
+
+    const filledRoot = document.createElement('div')
+    document.body.appendChild(filledRoot)
+    const style = document.createElement('style')
+    style.textContent = SLOT_CSS
+    filledRoot.appendChild(style)
+    const filledApp = createApp({
+      setup() {
+        return () =>
+          h('div', { class: 'fixture' }, [
+            h(
+              'div',
+              {
+                class: 'assistant-turn-show-more',
+                'data-testid': 'assistant-turn-show-more'
+              },
+              [h('button', { class: 'toggle' }, 'Show more matches')]
+            ),
+            h(
+              'div',
+              {
+                class: 'assistant-turn-copy assistant-turn-copy--after-cards',
+                'data-testid': 'assistant-turn-after-cards'
+              },
+              'Line one of framing copy.\nLine two keeps going with extra words that must clamp and never raise the reserved box height.'
+            ),
+            h(
+              'div',
+              {
+                class: 'assistant-turn-quick-feedback',
+                'data-testid': 'assistant-turn-quick-feedback'
+              },
+              [
+                h('span', { class: 'pill' }, 'narrower topic'),
+                h('span', { class: 'pill' }, 'different host'),
+                h('span', { class: 'pill' }, 'try another')
+              ]
+            )
+          ])
+      }
+    })
+    filledApp.mount(filledRoot)
+    mounts.push({ app: filledApp, root: filledRoot })
+    await nextTick()
+
+    for (const id of [
+      'assistant-turn-show-more',
+      'assistant-turn-after-cards',
+      'assistant-turn-quick-feedback'
+    ] as const) {
+      const a = empty.root.querySelector(`[data-testid="${id}"]`) as HTMLElement
+      const b = filledRoot.querySelector(`[data-testid="${id}"]`) as HTMLElement
+      expect(a).toBeTruthy()
+      expect(b).toBeTruthy()
+      expect(b.getBoundingClientRect().height).toBe(a.getBoundingClientRect().height)
+    }
+  })
+
+  it('源码：三件套 box-sizing + min/max 同高 + contain:size；after-cards 覆盖 pre-wrap', () => {
+    const conv = readConv()
+    for (const sel of [
+      '\\.assistant-turn-copy--after-cards',
+      '\\.assistant-turn-quick-feedback',
+      '\\.assistant-turn-show-more'
+    ]) {
+      expect(conv).toMatch(new RegExp(`${sel}\\s*\\{[\\s\\S]*?box-sizing:\\s*border-box`))
+      expect(conv).toMatch(new RegExp(`${sel}\\s*\\{[\\s\\S]*?min-height:\\s*calc`))
+      expect(conv).toMatch(new RegExp(`${sel}\\s*\\{[\\s\\S]*?max-height:\\s*calc`))
+      expect(conv).toMatch(new RegExp(`${sel}\\s*\\{[\\s\\S]*?contain:\\s*size\\s+layout`))
+    }
+    expect(conv).toMatch(/\.assistant-turn-copy--after-cards\s*\{[\s\S]*?white-space:\s*normal/)
   })
 })

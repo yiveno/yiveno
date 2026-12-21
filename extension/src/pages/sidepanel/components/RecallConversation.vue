@@ -1988,18 +1988,25 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 /*
  * 有邻域卡时：说明书退居卡后，略降字号/对比，不抢扫读。
  * 固定两行盒高 + clamp：与卡同帧挂载后，文案到达只填充、不撑高（CLS 源：after-cards）。
+ * grid 子项须钉死 min/max + contain:size，禁内容最小贡献撑高行（残留跳位）。
  */
 .assistant-turn-copy--after-cards {
   display: -webkit-box;
+  box-sizing: border-box;
   height: calc(var(--text-meta) * var(--leading-relaxed) * 2);
+  min-height: calc(var(--text-meta) * var(--leading-relaxed) * 2);
+  max-height: calc(var(--text-meta) * var(--leading-relaxed) * 2);
   margin-top: var(--space-2xs);
   overflow: hidden;
   font-size: var(--text-meta);
   line-height: var(--leading-relaxed);
   color: var(--on-surface-muted);
+  /* 覆盖 .assistant-turn-copy 的 pre-wrap，否则 line-clamp / 定高失效 */
+  white-space: normal;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+  contain: size layout;
 }
 
 .assistant-turn-inline-link {
@@ -2102,16 +2109,20 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 
 /*
  * 与 pill 行齐的固定盒高（有卡同帧挂载；无芯片时空槽）。
- * --space-xl = 32px = pill 高；单行 nowrap 防 wrap 撑第二行（CLS 源：quick-feedback）。
+ * border-box：padding-top + pill(--space-xl) = 盒高；单行 nowrap 防 wrap 撑高（CLS 源：quick-feedback）。
  */
 .assistant-turn-quick-feedback {
   display: flex;
+  box-sizing: border-box;
   flex-wrap: nowrap;
   gap: var(--space-xs) var(--space-sm);
   align-items: center;
   height: calc(var(--space-xl) + var(--space-2xs));
+  min-height: calc(var(--space-xl) + var(--space-2xs));
+  max-height: calc(var(--space-xl) + var(--space-2xs));
   padding-top: var(--space-2xs);
   overflow: hidden;
+  contain: size layout;
 }
 
 .assistant-turn-pill {
@@ -2223,16 +2234,20 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 
 /*
  * 与 AppButton text（36px = --space-xl + --space-2xs）齐的固定行高。
- * 候选块内恒挂：无溢出空槽、有溢出只填充；禁晚挂推 after-cards / feedback（CLS 源：show-more）。
+ * border-box：padding-top + 钮高 = 盒高；无溢出空槽、有溢出只填充；禁晚挂 / 禁撑高（CLS 源：show-more）。
  */
 .assistant-turn-show-more {
   display: flex;
+  box-sizing: border-box;
   flex-wrap: nowrap;
   gap: var(--space-2xs) var(--space-sm);
   align-items: center;
   height: calc(var(--space-2xs) + var(--space-xl) + var(--space-2xs));
+  min-height: calc(var(--space-2xs) + var(--space-xl) + var(--space-2xs));
+  max-height: calc(var(--space-2xs) + var(--space-xl) + var(--space-2xs));
   padding-top: var(--space-2xs);
   overflow: hidden;
+  contain: size layout;
 }
 
 .assistant-turn-show-more__toggle {
