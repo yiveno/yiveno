@@ -228,6 +228,8 @@
   box-sizing: border-box;
   width: 100%;
   min-height: 56px;
+  max-height: 180px;
+  field-sizing: content;
   margin: 0;
   padding: var(--space-xs) calc(var(--space-xs) + 2px);
   border: 1px solid var(--border);
@@ -332,6 +334,8 @@
   box-sizing: border-box;
   width: 100%;
   min-height: 72px;
+  max-height: 180px;
+  field-sizing: content;
   margin: 0;
   padding: var(--space-xs) calc(var(--space-xs) + 2px);
   border: 1px solid var(--border);

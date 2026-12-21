@@ -21,25 +21,21 @@ export function sanitizeUrlForLog(url: string): string {
   if (!trimmed) {
     return trimmed
   }
-  try {
-    const parsed = new URL(trimmed)
+  const parsed = URL.parse(trimmed)
+  if (parsed) {
     return `${parsed.origin}${parsed.pathname}`
-  } catch {
-    const withoutHash = trimmed.split('#')[0] ?? trimmed
-    const q = withoutHash.indexOf('?')
-    return q >= 0 ? withoutHash.slice(0, q) : withoutHash
   }
+  const withoutHash = trimmed.split('#')[0] ?? trimmed
+  const q = withoutHash.indexOf('?')
+  return q >= 0 ? withoutHash.slice(0, q) : withoutHash
 }
 
 /**
  * 读 Error / DOMException 的 name（不做 message 嗅探）。
- * DOMException 在部分环境不 `instanceof Error`，故双路径。
+ * `Error.isError` 跨 realm 识别 Error 与 DOMException（Chrome 134+）。
  */
 function readFailureName(value: unknown): string | undefined {
-  if (value instanceof Error) {
-    return value.name
-  }
-  if (typeof DOMException !== 'undefined' && value instanceof DOMException) {
+  if (Error.isError(value)) {
     return value.name
   }
   return undefined

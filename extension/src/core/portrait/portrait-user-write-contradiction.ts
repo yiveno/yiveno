@@ -59,7 +59,7 @@ const EN_TRAILING_NOISE = /\b(anymore|any more|at all|either|please)\.?$/i
 const ZH_TRAILING_NOISE = /(了|啦|啊|吧|呢|呀)+$/u
 
 function escapeRegExp(raw: string): string {
-  return raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return RegExp.escape(raw)
 }
 
 function stripBullet(line: string): string {

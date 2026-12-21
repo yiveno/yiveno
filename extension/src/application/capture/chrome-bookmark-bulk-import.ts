@@ -85,9 +85,7 @@ async function sweepDuplicateLiveChromeBookmarkRows(): Promise<number> {
     if (!chromeId) {
       continue
     }
-    const group = groups.get(chromeId) ?? []
-    group.push(item)
-    groups.set(chromeId, group)
+    groups.getOrInsertComputed(chromeId, () => []).push(item)
   }
 
   const idsToDelete: string[] = []
@@ -95,7 +93,7 @@ async function sweepDuplicateLiveChromeBookmarkRows(): Promise<number> {
     if (group.length <= 1) {
       continue
     }
-    const sorted = [...group].sort(compareDuplicateBookmarkKeepOrder)
+    const sorted = group.toSorted(compareDuplicateBookmarkKeepOrder)
     for (const extra of sorted.slice(1)) {
       idsToDelete.push(extra.id)
     }

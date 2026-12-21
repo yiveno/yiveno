@@ -182,11 +182,8 @@ function displayHostForOmnibox(match: RecallMatch, fallbackSubtitle: string): st
   if (!rawUrl) {
     return fallbackSubtitle.trim()
   }
-  try {
-    return new URL(rawUrl).hostname.replace(/^www\./i, '')
-  } catch {
-    return fallbackSubtitle.trim()
-  }
+  const parsed = URL.parse(rawUrl)
+  return parsed ? parsed.hostname.replace(/^www\./i, '') : fallbackSubtitle.trim()
 }
 
 /**
@@ -335,13 +332,12 @@ function normalizeOmniboxCompare(text: string): string {
 
 /** 若文本为 http(s) URL 则返回规范化 href，否则 null。 */
 export function tryParseHttpUrl(text: string): string | null {
-  try {
-    const url = new URL(text.trim())
-    if (url.protocol === 'http:' || url.protocol === 'https:') {
-      return url.href
-    }
-  } catch {
+  const url = URL.parse(text.trim())
+  if (!url) {
     return null
+  }
+  if (url.protocol === 'http:' || url.protocol === 'https:') {
+    return url.href
   }
   return null
 }

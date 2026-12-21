@@ -24,15 +24,11 @@ export async function loadAliveNoteBodiesMaps(ownerId: string): Promise<AliveNot
     if (!body) continue
     const entry: AliveNoteBody = { body, createdAt: row.createdAt }
     if (row.anchorKind === 'memory_item' && row.memoryItemId) {
-      const list = byMemoryItemId.get(row.memoryItemId) ?? []
-      list.push(entry)
-      byMemoryItemId.set(row.memoryItemId, list)
+      byMemoryItemId.getOrInsertComputed(row.memoryItemId, () => []).push(entry)
       continue
     }
     if (row.anchorKind === 'bookmark_url' && row.urlKey) {
-      const list = byUrlKey.get(row.urlKey) ?? []
-      list.push(entry)
-      byUrlKey.set(row.urlKey, list)
+      byUrlKey.getOrInsertComputed(row.urlKey, () => []).push(entry)
     }
   }
   return { byMemoryItemId, byUrlKey }

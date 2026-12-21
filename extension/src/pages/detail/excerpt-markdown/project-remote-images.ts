@@ -27,24 +27,16 @@ type SoloImageHit = {
 }
 
 function hostnameOf(href: string): string | null {
-  try {
-    const host = new URL(href).hostname
-    return host || null
-  } catch {
-    return null
-  }
+  const parsed = URL.parse(href)
+  return parsed?.hostname || null
 }
 
 function isSafeHttpHref(href: string | null | undefined): href is string {
   if (!href) {
     return false
   }
-  try {
-    const protocol = new URL(href).protocol
-    return protocol === 'http:' || protocol === 'https:'
-  } catch {
-    return false
-  }
+  const parsed = URL.parse(href)
+  return parsed?.protocol === 'http:' || parsed?.protocol === 'https:'
 }
 
 function isIgnorableInline(node: MdInline): boolean {
@@ -89,12 +81,8 @@ function linkTextMatchesHost(text: string, host: string): boolean {
   if (t === h) {
     return true
   }
-  try {
-    const asUrl = new URL(t.startsWith('http') ? t : `https://${t}`)
-    return asUrl.hostname.toLowerCase() === h
-  } catch {
-    return false
-  }
+  const asUrl = URL.parse(t.startsWith('http') ? t : `https://${t}`)
+  return asUrl ? asUrl.hostname.toLowerCase() === h : false
 }
 
 /** 文案空 / 等于自身 host / 等于自身 URL → 来源归因链。 */

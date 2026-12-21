@@ -41,7 +41,7 @@ async function readBodyCapped(
     }
   }
 
-  if (!response.body || typeof response.body.getReader !== 'function') {
+  if (!response.body) {
     // 无流：整包读后校验
     try {
       const buf = await response.arrayBuffer()
@@ -54,34 +54,26 @@ async function readBodyCapped(
     }
   }
 
-  const reader = response.body.getReader()
   const chunks: Uint8Array[] = []
   let total = 0
   try {
-    for (;;) {
+    for await (const chunk of response.body) {
       if (signal.aborted) {
         return { ok: false, failureCode: 'network_retryable' }
       }
-      const { done, value } = await reader.read()
-      if (done) {
+      total += chunk.byteLength
+      if (total > maxBytes) {
+        // break 触发 ReadableStream 异步迭代器 cancel
         break
       }
-      if (!value) {
-        continue
-      }
-      total += value.byteLength
-      if (total > maxBytes) {
-        try {
-          await reader.cancel()
-        } catch {
-          // ignore
-        }
-        return { ok: false, failureCode: 'size_exceeded' }
-      }
-      chunks.push(value)
+      chunks.push(chunk)
     }
   } catch {
     return { ok: false, failureCode: 'network_retryable' }
+  }
+
+  if (total > maxBytes) {
+    return { ok: false, failureCode: 'size_exceeded' }
   }
 
   const out = new Uint8Array(total)
@@ -118,60 +110,55 @@ export async function safeFetchImageBytes(
     return { ok: false, failureCode: block }
   }
 
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  const signal = AbortSignal.timeout(timeoutMs)
 
-  try {
-    let url = startUrl
-    for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
-      const hopBlock = mediaFetchUrlBlockReason(url, blockOpts)
-      if (hopBlock) {
-        return { ok: false, failureCode: hopBlock }
-      }
-
-      let response: Response
-      try {
-        response = await fetchImpl(url, {
-          method: 'GET',
-          credentials: 'omit',
-          referrerPolicy: 'no-referrer',
-          cache: 'no-store',
-          redirect: 'manual',
-          signal: controller.signal
-        })
-      } catch {
-        return { ok: false, failureCode: 'network_retryable' }
-      }
-
-      // 3xx 手动跟随
-      if (response.status >= 300 && response.status < 400) {
-        const location = response.headers.get('location')
-        if (!location) {
-          return { ok: false, failureCode: 'redirect_limit' }
-        }
-        if (hop >= MAX_REDIRECTS) {
-          return { ok: false, failureCode: 'redirect_limit' }
-        }
-        try {
-          url = new URL(location, url).href
-        } catch {
-          return { ok: false, failureCode: 'redirect_limit' }
-        }
-        continue
-      }
-
-      if (!response.ok) {
-        return { ok: false, failureCode: classifyHttpStatus(response.status) }
-      }
-
-      const body = await readBodyCapped(response, maxBytes, controller.signal)
-      if (!body.ok) {
-        return body
-      }
-      return { ok: true, bytes: body.bytes, finalUrl: url }
+  let url = startUrl
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+    const hopBlock = mediaFetchUrlBlockReason(url, blockOpts)
+    if (hopBlock) {
+      return { ok: false, failureCode: hopBlock }
     }
-    return { ok: false, failureCode: 'redirect_limit' }
-  } finally {
-    clearTimeout(timer)
+
+    let response: Response
+    try {
+      response = await fetchImpl(url, {
+        method: 'GET',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        cache: 'no-store',
+        redirect: 'manual',
+        signal
+      })
+    } catch {
+      return { ok: false, failureCode: 'network_retryable' }
+    }
+
+    // 3xx 手动跟随
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get('location')
+      if (!location) {
+        return { ok: false, failureCode: 'redirect_limit' }
+      }
+      if (hop >= MAX_REDIRECTS) {
+        return { ok: false, failureCode: 'redirect_limit' }
+      }
+      const next = URL.parse(location, url)
+      if (!next) {
+        return { ok: false, failureCode: 'redirect_limit' }
+      }
+      url = next.href
+      continue
+    }
+
+    if (!response.ok) {
+      return { ok: false, failureCode: classifyHttpStatus(response.status) }
+    }
+
+    const body = await readBodyCapped(response, maxBytes, signal)
+    if (!body.ok) {
+      return body
+    }
+    return { ok: true, bytes: body.bytes, finalUrl: url }
   }
+  return { ok: false, failureCode: 'redirect_limit' }
 }

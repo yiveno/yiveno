@@ -1,6 +1,6 @@
 /**
  * 颜色模式切换：圆形扩散 View Transition（扩展页 document）。
- * 不支持 / 减动效 → 调用方直接改 DOM，无闪错色；不 await，不抢焦点。
+ * 减动效 / happy-dom 无 startViewTransition → 调用方直接改 DOM；不 await，不抢焦点。
  */
 
 import { prefersReducedMotion } from '@/ui/prefers-reduced-motion'
@@ -12,14 +12,6 @@ export const THEME_VT_RADIUS_VAR = '--yiveno-theme-vt-r' as const
 
 /** 过渡进行中标记类（CSS 仅在此类下改 ::view-transition-*）。 */
 export const THEME_VT_ACTIVE_CLASS = 'yiveno-theme-vt-active' as const
-
-type ViewTransitionLike = {
-  finished: Promise<unknown>
-}
-
-type DocumentWithViewTransition = Document & {
-  startViewTransition?: (update: () => void) => ViewTransitionLike
-}
 
 /** 按点击/焦点中心写扩散原点；半径盖住视口对角。 */
 export function setThemeTransitionOrigin(clientX: number, clientY: number): void {
@@ -44,16 +36,16 @@ export function setThemeTransitionOriginFromElement(element: Element): void {
 }
 
 /**
- * 在支持且未减动效时，用 View Transitions 包一层 DOM 更新；否则同步执行。
+ * 在未减动效时用 View Transitions 包一层 DOM 更新；否则同步执行。
  * **不**返回 Promise：动画不阻塞后续交互。
+ * happy-dom 等无 `startViewTransition` 时可选链直切。
  */
 export function runColorSchemeViewTransition(update: () => void): void {
   if (typeof document === 'undefined') {
     update()
     return
   }
-  const doc = document as DocumentWithViewTransition
-  if (prefersReducedMotion() || typeof doc.startViewTransition !== 'function') {
+  if (prefersReducedMotion() || typeof document.startViewTransition !== 'function') {
     update()
     return
   }
@@ -61,7 +53,7 @@ export function runColorSchemeViewTransition(update: () => void): void {
   const root = document.documentElement
   root.classList.add(THEME_VT_ACTIVE_CLASS)
   try {
-    const transition = doc.startViewTransition(() => {
+    const transition = document.startViewTransition(() => {
       update()
     })
     void transition.finished.finally(() => {

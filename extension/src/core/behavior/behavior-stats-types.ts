@@ -10,17 +10,16 @@ import { z } from 'zod'
  * 不可用 → null。
  */
 export function normalizeBehaviorUrl(url: string): string | null {
-  try {
-    const parsed = new URL(url.trim())
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return null
-    }
-    parsed.hash = ''
-    parsed.hostname = parsed.hostname.toLowerCase()
-    return parsed.toString()
-  } catch {
+  const parsed = URL.parse(url.trim())
+  if (!parsed) {
     return null
   }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return null
+  }
+  parsed.hash = ''
+  parsed.hostname = parsed.hostname.toLowerCase()
+  return parsed.toString()
 }
 
 /**
@@ -28,16 +27,15 @@ export function normalizeBehaviorUrl(url: string): string | null {
  * mail.google.com 与 drive.google.com 算两个站。
  */
 export function extractBehaviorDomain(url: string): string | null {
-  try {
-    const parsed = new URL(url.trim())
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return null
-    }
-    const host = parsed.hostname.toLowerCase()
-    return host.startsWith('www.') ? host.slice(4) : host
-  } catch {
+  const parsed = URL.parse(url.trim())
+  if (!parsed) {
     return null
   }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return null
+  }
+  const host = parsed.hostname.toLowerCase()
+  return host.startsWith('www.') ? host.slice(4) : host
 }
 
 /** 单条行为统计行。 */

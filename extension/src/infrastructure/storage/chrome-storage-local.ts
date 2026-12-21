@@ -3,6 +3,7 @@
  * 不用 `import type { z } from 'zod'`——Rolldown 仍会把 Zod 打进引用方首帧。
  */
 
+import { errorNameOf } from '@/core/common/error-name'
 import { logger } from '@/infrastructure/logging/logger'
 import { invokeStorageWriteFailureHook } from '@/infrastructure/storage/storage-write-failure-hook'
 
@@ -43,13 +44,7 @@ export async function readChromeStorageLocal<T>(
 }
 
 function reportStorageSetFailure(error: unknown): void {
-  const errorName =
-    error instanceof Error && error.name.trim()
-      ? error.name.trim()
-      : error && typeof error === 'object' && typeof (error as { name?: unknown }).name === 'string'
-        ? String((error as { name: string }).name)
-        : 'Error'
-  invokeStorageWriteFailureHook({ storageOp: 'storage_set', errorName })
+  invokeStorageWriteFailureHook({ storageOp: 'storage_set', errorName: errorNameOf(error) })
 }
 
 /** 写入 chrome.storage.local。 */

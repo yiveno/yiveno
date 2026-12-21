@@ -39,14 +39,6 @@ let deviceRevalidateInflight: {
   promise: Promise<DeviceRevalidateResult>
 } | null = null
 
-function isAbortError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') {
-    return false
-  }
-  const name = 'name' in error ? String((error as { name?: unknown }).name) : ''
-  return name === 'AbortError' || name === 'TimeoutError'
-}
-
 /** 轻量探测 device token 是否仍被当前 API 基址接受（401 → invalid）。 */
 export async function probeDeviceSessionAlive(deviceToken: string): Promise<{
   kind: 'alive' | 'invalid' | 'uncertain'
@@ -55,10 +47,6 @@ export async function probeDeviceSessionAlive(deviceToken: string): Promise<{
   url?: string
 }> {
   const url = sanitizeUrlForLog(`${getExtensionApiBaseUrl()}/api/account/subscription`)
-  const controller = new AbortController()
-  const timer = setTimeout(() => {
-    controller.abort()
-  }, DEVICE_SESSION_PROBE_TIMEOUT_MS)
   try {
     const response = await fetch(url, {
       method: 'GET',
@@ -66,7 +54,7 @@ export async function probeDeviceSessionAlive(deviceToken: string): Promise<{
         authorization: `Bearer ${deviceToken}`,
         'content-type': 'application/json'
       },
-      signal: controller.signal
+      signal: AbortSignal.timeout(DEVICE_SESSION_PROBE_TIMEOUT_MS)
     })
     if (response.status === 401) {
       return { kind: 'invalid', reason: 'device_token_unauthorized', failureKind: 'http', url }
@@ -99,7 +87,7 @@ export async function probeDeviceSessionAlive(deviceToken: string): Promise<{
     }
     return { kind: 'alive', reason: 'ok' }
   } catch (error) {
-    if (isAbortError(error) || controller.signal.aborted) {
+    if (Error.isError(error) && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
       return {
         kind: 'uncertain',
         reason: 'device_probe_timeout',
@@ -110,12 +98,10 @@ export async function probeDeviceSessionAlive(deviceToken: string): Promise<{
     const classified = classifyFetchFailure(error, url)
     return {
       kind: 'uncertain',
-      reason: error instanceof Error ? error.message : 'device_probe_threw',
+      reason: Error.isError(error) ? error.message : 'device_probe_threw',
       failureKind: classified.failureKind,
       url: classified.url
     }
-  } finally {
-    clearTimeout(timer)
   }
 }
 

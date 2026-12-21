@@ -74,12 +74,9 @@ function hostnameFromHref(href: string | null | undefined): string | null {
   if (!href) {
     return null
   }
-  try {
-    const host = new URL(href).hostname.trim()
-    return host || null
-  } catch {
-    return null
-  }
+  const parsed = URL.parse(href)
+  const host = parsed?.hostname.trim()
+  return host || null
 }
 
 function captionTokensEquivalent(a: string, b: string): boolean {

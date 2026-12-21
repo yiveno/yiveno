@@ -22,20 +22,19 @@ export function buildPagePreviewId(ownerId: string, urlKey: string): string {
  * 不可截 / 非 http(s) → null。
  */
 export function normalizePagePreviewUrlKey(url: string): string | null {
-  try {
-    const parsed = new URL(url.trim())
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return null
-    }
-    parsed.hash = ''
-    parsed.hostname = parsed.hostname.toLowerCase()
-    if (parsed.pathname.length > 1 && parsed.pathname.endsWith('/')) {
-      parsed.pathname = parsed.pathname.slice(0, -1)
-    }
-    return parsed.toString()
-  } catch {
+  const parsed = URL.parse(url.trim())
+  if (!parsed) {
     return null
   }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return null
+  }
+  parsed.hash = ''
+  parsed.hostname = parsed.hostname.toLowerCase()
+  if (parsed.pathname.length > 1 && parsed.pathname.endsWith('/')) {
+    parsed.pathname = parsed.pathname.slice(0, -1)
+  }
+  return parsed.toString()
 }
 
 /**
@@ -47,18 +46,17 @@ export function isCapturablePagePreviewUrl(url: string): boolean {
   if (!key) {
     return false
   }
-  try {
-    const parsed = new URL(key)
-    if (parsed.hostname === 'chromewebstore.google.com') {
-      return false
-    }
-    if (parsed.hostname === 'chrome.google.com' && parsed.pathname.startsWith('/webstore')) {
-      return false
-    }
-    return true
-  } catch {
+  const parsed = URL.parse(key)
+  if (!parsed) {
     return false
   }
+  if (parsed.hostname === 'chromewebstore.google.com') {
+    return false
+  }
+  if (parsed.hostname === 'chrome.google.com' && parsed.pathname.startsWith('/webstore')) {
+    return false
+  }
+  return true
 }
 
 /** 元数据 schema（Blob 单独校验，避免 Zod 在部分环境对 Blob 不稳）。 */
@@ -111,19 +109,10 @@ export const PAGE_PREVIEW_JPEG_QUALITY = 0.5
  * ArrayBuffer → data URL（base64）。
  * 扩展消息通道 JSON 序列化，Blob/ArrayBuffer 到不了面板；须编成字符串再回传。
  * 空 bytes（byteLength 0）返回空字符串。
- * 分块 String.fromCharCode：单次 apply 有参数上限（块大小 0x8000）。
  */
 export function bytesToDataUrl(bytes: ArrayBuffer, mimeType: string): string {
   if (bytes.byteLength === 0) {
     return ''
   }
-  const CHUNK = 0x8000
-  const view = new Uint8Array(bytes)
-  let binary = ''
-  for (let offset = 0; offset < view.length; offset += CHUNK) {
-    const end = Math.min(offset + CHUNK, view.length)
-    const chunk = view.subarray(offset, end)
-    binary += String.fromCharCode.apply(null, chunk as unknown as number[])
-  }
-  return `data:${mimeType};base64,${btoa(binary)}`
+  return `data:${mimeType};base64,${new Uint8Array(bytes).toBase64()}`
 }

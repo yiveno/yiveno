@@ -335,12 +335,7 @@ export const EXCLUSIVE_CONDITION_SLOTS: ReadonlySet<ConditionSlot> = new Set([
 export function resolveConditionConflicts(
   conditions: readonly ScoredCondition[]
 ): ScoredCondition[] {
-  const bySlot = new Map<ConditionSlot, ScoredCondition[]>()
-  for (const row of conditions) {
-    const list = bySlot.get(row.slot) ?? []
-    list.push(row)
-    bySlot.set(row.slot, list)
-  }
+  const bySlot = Map.groupBy(conditions, row => row.slot)
 
   const out: ScoredCondition[] = []
   for (const [slot, rows] of bySlot) {
@@ -348,7 +343,7 @@ export function resolveConditionConflicts(
       out.push(...rows.map(row => ({ ...row, active: row.active !== false })))
       continue
     }
-    const ranked = [...rows].sort((left, right) => {
+    const ranked = rows.toSorted((left, right) => {
       if (right.credibility !== left.credibility) {
         return right.credibility - left.credibility
       }

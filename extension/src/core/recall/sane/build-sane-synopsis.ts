@@ -164,11 +164,8 @@ function itemDomain(item: MemoryItem): string {
   if (item.payload.domain) return item.payload.domain
   const url = item.payload.sourceUrl
   if (!url) return ''
-  try {
-    return new URL(url).hostname
-  } catch {
-    return ''
-  }
+  const parsed = URL.parse(url)
+  return parsed ? parsed.hostname : ''
 }
 
 function itemExcerptText(item: MemoryItem): string {

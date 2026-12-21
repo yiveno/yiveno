@@ -97,15 +97,14 @@ export function toAbsoluteHttpUrl(raw: string, baseHref: string): string | null 
   if (!trimmed || trimmed.startsWith('data:') || trimmed.startsWith('blob:')) {
     return null
   }
-  try {
-    const parsed = new URL(trimmed, baseHref || undefined)
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return null
-    }
-    return parsed.href
-  } catch {
+  const parsed = URL.parse(trimmed, baseHref || undefined)
+  if (!parsed) {
     return null
   }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return null
+  }
+  return parsed.href
 }
 
 /**

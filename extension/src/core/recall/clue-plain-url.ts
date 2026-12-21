@@ -65,18 +65,17 @@ export function normalizeClueUrl(raw: string): string | null {
   if (/^www\./i.test(candidate)) {
     candidate = `https://${candidate}`
   }
-  try {
-    const url = new URL(candidate)
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-      return null
-    }
-    if (!url.hostname) {
-      return null
-    }
-    return url.href
-  } catch {
+  const url = URL.parse(candidate)
+  if (!url) {
     return null
   }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    return null
+  }
+  if (!url.hostname) {
+    return null
+  }
+  return url.href
 }
 
 export type ParseCluePlainSegmentsOptions = {

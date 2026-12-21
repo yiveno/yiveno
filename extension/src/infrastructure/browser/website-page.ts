@@ -106,11 +106,8 @@ export async function openWebsiteLoginPage(url?: string): Promise<void> {
   const target = url ?? `${getWebsiteBaseUrl()}/login`
   let wantConnect = false
   let wantExtensionId: string | null = null
-  try {
-    const parsed = new URL(target)
-    wantConnect = parsed.searchParams.get('connect_extension') === '1'
-    wantExtensionId = parsed.searchParams.get('extension_id')
-  } catch {
+  const parsed = URL.parse(target)
+  if (!parsed) {
     // 非法 URL：交给浏览器（仍走模块 forceNew，避免业务层裸 create）
     await focusOrOpenTab({
       targetUrl: target,
@@ -120,6 +117,8 @@ export async function openWebsiteLoginPage(url?: string): Promise<void> {
     })
     return
   }
+  wantConnect = parsed.searchParams.get('connect_extension') === '1'
+  wantExtensionId = parsed.searchParams.get('extension_id')
 
   const base = getWebsiteBaseUrl()
   await focusOrOpenTab({

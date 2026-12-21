@@ -105,12 +105,11 @@ function isTurnstilePageUrl(rawUrl: string | undefined): boolean {
   if (!rawUrl) {
     return false
   }
-  try {
-    const parsed = new URL(rawUrl)
-    return parsed.pathname === '/auth/turnstile' && TURNSTILE_HOSTNAMES.has(parsed.hostname)
-  } catch {
+  const parsed = URL.parse(rawUrl)
+  if (!parsed) {
     return false
   }
+  return parsed.pathname === '/auth/turnstile' && TURNSTILE_HOSTNAMES.has(parsed.hostname)
 }
 
 /**

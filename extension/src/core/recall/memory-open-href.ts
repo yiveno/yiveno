@@ -51,20 +51,19 @@ export function tryParseNavigableUrl(text: string): string | null {
     return null
   }
 
-  try {
-    const url = new URL(trimmed)
-    if (url.protocol === 'http:' || url.protocol === 'https:') {
-      return url.href
-    }
-    if (
-      url.protocol === 'chrome-extension:' &&
-      url.pathname.endsWith('/detail.html') &&
-      Boolean(url.searchParams.get('id'))
-    ) {
-      return url.href
-    }
-  } catch {
+  const url = URL.parse(trimmed)
+  if (!url) {
     return null
+  }
+  if (url.protocol === 'http:' || url.protocol === 'https:') {
+    return url.href
+  }
+  if (
+    url.protocol === 'chrome-extension:' &&
+    url.pathname.endsWith('/detail.html') &&
+    Boolean(url.searchParams.get('id'))
+  ) {
+    return url.href
   }
 
   return null
@@ -80,16 +79,15 @@ export function tryParseOmniboxOpenMemoryId(text: string): string | null {
     return null
   }
 
-  try {
-    const url = new URL(trimmed)
-    if (url.protocol !== 'chrome-extension:' || !url.pathname.endsWith(`/${OMNIBOX_OPEN_HTML}`)) {
-      return null
-    }
-    const id = url.searchParams.get('id')?.trim()
-    return id && id.length > 0 ? id : null
-  } catch {
+  const url = URL.parse(trimmed)
+  if (!url) {
     return null
   }
+  if (url.protocol !== 'chrome-extension:' || !url.pathname.endsWith(`/${OMNIBOX_OPEN_HTML}`)) {
+    return null
+  }
+  const id = url.searchParams.get('id')?.trim()
+  return id && id.length > 0 ? id : null
 }
 
 /**
@@ -107,14 +105,13 @@ export function tryParseMemoryItemIdFromOpenHref(text: string): string | null {
     return null
   }
 
-  try {
-    const url = new URL(navigable)
-    if (url.protocol === 'chrome-extension:' && url.pathname.endsWith('/detail.html')) {
-      const id = url.searchParams.get('id')?.trim()
-      return id && id.length > 0 ? id : null
-    }
-  } catch {
+  const url = URL.parse(navigable)
+  if (!url) {
     return null
+  }
+  if (url.protocol === 'chrome-extension:' && url.pathname.endsWith('/detail.html')) {
+    const id = url.searchParams.get('id')?.trim()
+    return id && id.length > 0 ? id : null
   }
 
   return null

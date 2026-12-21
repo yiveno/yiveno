@@ -299,5 +299,5 @@ export function validatePortraitNarrative(
 }
 
 function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return RegExp.escape(value)
 }

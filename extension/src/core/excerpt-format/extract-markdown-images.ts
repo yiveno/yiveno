@@ -45,14 +45,13 @@ export function normalizeMarkdownImageUrl(url: string): string {
   if (!trimmed) {
     return ''
   }
-  try {
-    const parsed = new URL(trimmed)
+  const parsed = URL.parse(trimmed)
+  if (parsed) {
     parsed.hash = ''
     return parsed.href
-  } catch {
-    const hash = trimmed.indexOf('#')
-    return hash >= 0 ? trimmed.slice(0, hash) : trimmed
   }
+  const hash = trimmed.indexOf('#')
+  return hash >= 0 ? trimmed.slice(0, hash) : trimmed
 }
 
 /**
@@ -259,12 +258,8 @@ function tryParseBareLinkAt(input: string, startBracket: number): BareLinkHit | 
 }
 
 function hostnameOf(href: string): string | null {
-  try {
-    const host = new URL(href).hostname
-    return host || null
-  } catch {
-    return null
-  }
+  const parsed = URL.parse(href)
+  return parsed?.hostname || null
 }
 
 /** 链接文案是否等于主机名 / 域名（含裸 host、带协议的 host）。 */
@@ -277,12 +272,8 @@ function linkTextMatchesHost(text: string, host: string): boolean {
   if (t === h) {
     return true
   }
-  try {
-    const asUrl = new URL(t.startsWith('http') ? t : `https://${t}`)
-    return asUrl.hostname.toLowerCase() === h
-  } catch {
-    return false
-  }
+  const asUrl = URL.parse(t.startsWith('http') ? t : `https://${t}`)
+  return asUrl ? asUrl.hostname.toLowerCase() === h : false
 }
 
 /**

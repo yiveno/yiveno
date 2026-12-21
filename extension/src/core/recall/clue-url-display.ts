@@ -13,45 +13,43 @@ export const CLUE_URL_DISPLAY_MAX_CHARS = 28
  * 粘贴 URL ↔ 书签/摘录/标签对齐键：小写 host、去 www、去 hash、非根 path 去尾 `/`。
  */
 export function clueUrlLookupKey(href: string): string {
-  try {
-    const url = new URL(href)
-    url.hash = ''
-    url.username = ''
-    url.password = ''
-    url.hostname = url.hostname.replace(/^www\./i, '').toLowerCase()
-    if (url.pathname.length > 1 && url.pathname.endsWith('/')) {
-      url.pathname = url.pathname.slice(0, -1)
-    }
-    return url.href
-  } catch {
+  const url = URL.parse(href)
+  if (!url) {
     return href.trim()
   }
+  url.hash = ''
+  url.username = ''
+  url.password = ''
+  url.hostname = url.hostname.replace(/^www\./i, '').toLowerCase()
+  if (url.pathname.length > 1 && url.pathname.endsWith('/')) {
+    url.pathname = url.pathname.slice(0, -1)
+  }
+  return url.href
 }
 
 /**
  * 芯片可见文案：去 www. 的 host + 截断 path/query。
  */
 export function formatClueUrlDisplayLabel(href: string): string {
-  try {
-    const url = new URL(href)
-    const host = url.hostname.replace(/^www\./i, '')
-    if (!host) {
-      return href.slice(0, CLUE_URL_DISPLAY_MAX_CHARS)
-    }
-    let rest = `${url.pathname || ''}${url.search || ''}${url.hash || ''}`
-    if (rest === '/') {
-      rest = ''
-    }
-    const full = `${host}${rest}`
-    if (full.length <= CLUE_URL_DISPLAY_MAX_CHARS) {
-      return full
-    }
-    return `${full.slice(0, CLUE_URL_DISPLAY_MAX_CHARS - 1)}…`
-  } catch {
+  const url = URL.parse(href)
+  if (!url) {
     return href.length <= CLUE_URL_DISPLAY_MAX_CHARS
       ? href
       : `${href.slice(0, CLUE_URL_DISPLAY_MAX_CHARS - 1)}…`
   }
+  const host = url.hostname.replace(/^www\./i, '')
+  if (!host) {
+    return href.slice(0, CLUE_URL_DISPLAY_MAX_CHARS)
+  }
+  let rest = `${url.pathname || ''}${url.search || ''}${url.hash || ''}`
+  if (rest === '/') {
+    rest = ''
+  }
+  const full = `${host}${rest}`
+  if (full.length <= CLUE_URL_DISPLAY_MAX_CHARS) {
+    return full
+  }
+  return `${full.slice(0, CLUE_URL_DISPLAY_MAX_CHARS - 1)}…`
 }
 
 /** 库内/标签标题：压空白后截断。 */

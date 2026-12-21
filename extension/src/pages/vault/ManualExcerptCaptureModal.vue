@@ -104,14 +104,10 @@ function resolveTitleApiSourceFields(source: string): {
   if (!trimmed) {
     return {}
   }
-  try {
-    const parsed = new URL(trimmed)
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      const href = parsed.href
-      return { url: href, domain: extractDomainFromUrl(href) }
-    }
-  } catch {
-    // 非 URL → sourceLabel
+  const parsed = URL.parse(trimmed)
+  if (parsed && (parsed.protocol === 'http:' || parsed.protocol === 'https:')) {
+    const href = parsed.href
+    return { url: href, domain: extractDomainFromUrl(href) }
   }
   return { sourceLabel: trimmed }
 }

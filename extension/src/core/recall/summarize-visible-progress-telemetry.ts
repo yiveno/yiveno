@@ -33,12 +33,7 @@ export type VisibleProgressTelemetrySummary = {
 export function summarizeVisibleProgressTelemetry(
   events: readonly RecallTelemetryEvent[]
 ): VisibleProgressTelemetrySummary {
-  const byTask = new Map<string, RecallTelemetryEvent[]>()
-  for (const event of events) {
-    const list = byTask.get(event.taskId) ?? []
-    list.push(event)
-    byTask.set(event.taskId, list)
-  }
+  const byTask = Map.groupBy(events, event => event.taskId)
 
   let submittedTasks = 0
   let completedWithResult = 0

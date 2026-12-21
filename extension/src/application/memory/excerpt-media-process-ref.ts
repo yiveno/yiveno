@@ -144,11 +144,8 @@ async function persistArtifact(
 }
 
 function sourceUrlIsHttp(url: string): boolean {
-  try {
-    return new URL(url).protocol === 'http:'
-  } catch {
-    return false
-  }
+  const parsed = URL.parse(url)
+  return parsed?.protocol === 'http:'
 }
 
 /** 处理已 claim 为 fetching 的单条 ref。 */

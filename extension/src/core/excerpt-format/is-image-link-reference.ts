@@ -54,10 +54,8 @@ export function isImageLinkUrl(url: string): boolean {
   if (!trimmed) {
     return false
   }
-  let parsed: URL
-  try {
-    parsed = new URL(trimmed)
-  } catch {
+  const parsed = URL.parse(trimmed)
+  if (!parsed) {
     return false
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {

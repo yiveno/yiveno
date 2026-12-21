@@ -31,25 +31,24 @@ export function normalizeBookmarkNoteUrlKey(raw: string): BookmarkNoteUrlKeyResu
     }
   }
 
-  try {
-    const parsed = new URL(trimmed)
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return {
-        urlKey: `${BOOKMARK_NOTE_INVALID_URL_KEY_PREFIX}${trimmed}`,
-        url: trimmed,
-        valid: false
-      }
-    }
-    parsed.hash = ''
-    parsed.hostname = parsed.hostname.toLowerCase()
-    // URL API 对默认端口（80/443）会省略；显式非默认端口保留
-    const url = parsed.toString()
-    return { urlKey: url, url, valid: true }
-  } catch {
+  const parsed = URL.parse(trimmed)
+  if (!parsed) {
     return {
       urlKey: `${BOOKMARK_NOTE_INVALID_URL_KEY_PREFIX}${trimmed}`,
       url: trimmed,
       valid: false
     }
   }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return {
+      urlKey: `${BOOKMARK_NOTE_INVALID_URL_KEY_PREFIX}${trimmed}`,
+      url: trimmed,
+      valid: false
+    }
+  }
+  parsed.hash = ''
+  parsed.hostname = parsed.hostname.toLowerCase()
+  // URL API 对默认端口（80/443）会省略；显式非默认端口保留
+  const url = parsed.toString()
+  return { urlKey: url, url, valid: true }
 }

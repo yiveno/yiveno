@@ -156,7 +156,7 @@ export function renderPortraitGroupNarrative(
   if (items.length === 0) {
     return ''
   }
-  const sorted = [...items].sort((a, b) => b.credibility - a.credibility)
+  const sorted = items.toSorted((a, b) => b.credibility - a.credibility)
   const top = sorted.slice(0, 3).map(i => i.value)
   const rest = sorted.length - top.length
   const joined = joinRepresentativeValues(top)
@@ -177,7 +177,7 @@ export function renderPortraitPendingNarrative(
   if (clusters.length === 0) {
     return ''
   }
-  const sorted = [...clusters].sort(
+  const sorted = clusters.toSorted(
     (a, b) => (b.credibility ?? 0) - (a.credibility ?? 0) || a.label.localeCompare(b.label)
   )
   const top = sorted.slice(0, 3).map(c => c.label)
@@ -206,7 +206,7 @@ export function buildPortraitSummaryText(input: {
   const parts: string[] = []
   const verified = input.groups.find(g => g.key === 'verified')
   if (verified && verified.items.length > 0) {
-    const sorted = [...verified.items].sort((a, b) => b.credibility - a.credibility)
+    const sorted = verified.items.toSorted((a, b) => b.credibility - a.credibility)
     const top = sorted.slice(0, 3).map(i => i.value)
     const rest = sorted.length - top.length
     const joined = joinRepresentativeValues(top)

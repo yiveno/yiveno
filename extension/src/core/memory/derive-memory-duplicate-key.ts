@@ -28,24 +28,23 @@ export function normalizeDuplicateHostname(hostname: string): string {
  * - 保留 protocol / query / hash
  */
 export function canonicalizeBookmarkDuplicateUrl(url: string): string {
-  try {
-    const parsed = new URL(url.trim())
-    parsed.username = ''
-    parsed.password = ''
-    parsed.hostname = normalizeDuplicateHostname(parsed.hostname)
-    if (
-      (parsed.protocol === 'http:' && parsed.port === '80') ||
-      (parsed.protocol === 'https:' && parsed.port === '443')
-    ) {
-      parsed.port = ''
-    }
-    if (parsed.pathname.length > 1 && parsed.pathname.endsWith('/')) {
-      parsed.pathname = parsed.pathname.replace(/\/+$/, '') || '/'
-    }
-    return parsed.href
-  } catch {
+  const parsed = URL.parse(url.trim())
+  if (!parsed) {
     return url.trim()
   }
+  parsed.username = ''
+  parsed.password = ''
+  parsed.hostname = normalizeDuplicateHostname(parsed.hostname)
+  if (
+    (parsed.protocol === 'http:' && parsed.port === '80') ||
+    (parsed.protocol === 'https:' && parsed.port === '443')
+  ) {
+    parsed.port = ''
+  }
+  if (parsed.pathname.length > 1 && parsed.pathname.endsWith('/')) {
+    parsed.pathname = parsed.pathname.replace(/\/+$/, '') || '/'
+  }
+  return parsed.href
 }
 
 /** Recall 折叠键（与产品 §3.1 对齐）。 */

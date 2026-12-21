@@ -123,17 +123,13 @@ function resolveManualSourceFields(source: string | undefined): {
     return {}
   }
 
-  try {
-    const url = new URL(trimmed)
-    if (url.protocol === 'http:' || url.protocol === 'https:') {
-      const href = url.href
-      return {
-        sourceUrl: href,
-        domain: extractDomainFromUrl(href)
-      }
+  const url = URL.parse(trimmed)
+  if (url && (url.protocol === 'http:' || url.protocol === 'https:')) {
+    const href = url.href
+    return {
+      sourceUrl: href,
+      domain: extractDomainFromUrl(href)
     }
-  } catch {
-    // 非 URL → sourceLabel
   }
 
   return { ...optionalProp('sourceLabel', trimmed) }

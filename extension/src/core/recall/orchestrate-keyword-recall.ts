@@ -627,7 +627,7 @@ export function recallMatchesByConstraintNeighborhood(
     return []
   }
 
-  const ranked = [...pool].sort((left, right) => {
+  const ranked = pool.toSorted((left, right) => {
     if (range && timeConfidence === 'low') {
       const leftIn = memoryItemInTimeRange(left, range) ? 1 : 0
       const rightIn = memoryItemInTimeRange(right, range) ? 1 : 0

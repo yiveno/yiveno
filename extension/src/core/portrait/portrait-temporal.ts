@@ -242,9 +242,7 @@ export function applyExclusiveSlotContradictionInvalidation(
     if (!isPortraitFactTemporallyActive(fact, nowMs)) {
       continue
     }
-    const list = bySlot.get(fact.slot) ?? []
-    list.push(fact)
-    bySlot.set(fact.slot, list)
+    bySlot.getOrInsertComputed(fact.slot, () => []).push(fact)
   }
 
   const updates = new Map<string, PortraitFactRecord>()
@@ -252,7 +250,7 @@ export function applyExclusiveSlotContradictionInvalidation(
     if (rows.length < 2) {
       continue
     }
-    const sorted = [...rows].sort((a, b) => b.credibility - a.credibility)
+    const sorted = rows.toSorted((a, b) => b.credibility - a.credibility)
     const winner = sorted[0]!
     for (let i = 1; i < sorted.length; i += 1) {
       const loser = sorted[i]!

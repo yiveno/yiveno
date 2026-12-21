@@ -25,31 +25,30 @@ export function urlLooksSigned(url: string): boolean {
   if (!trimmed) {
     return false
   }
-  try {
-    const parsed = new URL(trimmed)
+  const parsed = URL.parse(trimmed)
+  if (parsed) {
     for (const key of parsed.searchParams.keys()) {
       if (isSignedQueryParamName(key)) {
         return true
       }
     }
     return false
-  } catch {
-    const q = trimmed.indexOf('?')
-    if (q < 0) {
-      return false
-    }
-    const query = trimmed.slice(q + 1).split('#')[0] ?? ''
-    for (const part of query.split('&')) {
-      const name = (part.split('=')[0] ?? '').trim()
-      if (!name) {
-        continue
-      }
-      if (isSignedQueryParamName(name)) {
-        return true
-      }
-    }
+  }
+  const q = trimmed.indexOf('?')
+  if (q < 0) {
     return false
   }
+  const query = trimmed.slice(q + 1).split('#')[0] ?? ''
+  for (const part of query.split('&')) {
+    const name = (part.split('=')[0] ?? '').trim()
+    if (!name) {
+      continue
+    }
+    if (isSignedQueryParamName(name)) {
+      return true
+    }
+  }
+  return false
 }
 
 /**
@@ -61,8 +60,8 @@ export function stripSignedUrlQueryParams(url: string): string {
   if (!trimmed) {
     return trimmed
   }
-  try {
-    const parsed = new URL(trimmed)
+  const parsed = URL.parse(trimmed)
+  if (parsed) {
     const keys = [...parsed.searchParams.keys()]
     for (const key of keys) {
       if (isSignedQueryParamName(key)) {
@@ -70,29 +69,28 @@ export function stripSignedUrlQueryParams(url: string): string {
       }
     }
     return parsed.href
-  } catch {
-    const hashIndex = trimmed.indexOf('#')
-    const hash = hashIndex >= 0 ? trimmed.slice(hashIndex) : ''
-    const withoutHash = hashIndex >= 0 ? trimmed.slice(0, hashIndex) : trimmed
-    const q = withoutHash.indexOf('?')
-    if (q < 0) {
-      return trimmed
-    }
-    const base = withoutHash.slice(0, q)
-    const query = withoutHash.slice(q + 1)
-    const kept: string[] = []
-    for (const part of query.split('&')) {
-      if (!part) {
-        continue
-      }
-      const name = decodeURIComponent((part.split('=')[0] ?? '').trim())
-      if (!name || isSignedQueryParamName(name)) {
-        continue
-      }
-      kept.push(part)
-    }
-    return kept.length > 0 ? `${base}?${kept.join('&')}${hash}` : `${base}${hash}`
   }
+  const hashIndex = trimmed.indexOf('#')
+  const hash = hashIndex >= 0 ? trimmed.slice(hashIndex) : ''
+  const withoutHash = hashIndex >= 0 ? trimmed.slice(0, hashIndex) : trimmed
+  const q = withoutHash.indexOf('?')
+  if (q < 0) {
+    return trimmed
+  }
+  const base = withoutHash.slice(0, q)
+  const query = withoutHash.slice(q + 1)
+  const kept: string[] = []
+  for (const part of query.split('&')) {
+    if (!part) {
+      continue
+    }
+    const name = decodeURIComponent((part.split('=')[0] ?? '').trim())
+    if (!name || isSignedQueryParamName(name)) {
+      continue
+    }
+    kept.push(part)
+  }
+  return kept.length > 0 ? `${base}?${kept.join('&')}${hash}` : `${base}${hash}`
 }
 
 /** 入队协议分类。 */
@@ -102,19 +100,18 @@ export type ExcerptMediaUrlEnqueueClass =
 /** https → pending；http → blocked；其它 → blocked。 */
 export function classifyExcerptMediaUrlForEnqueue(rawUrl: string): ExcerptMediaUrlEnqueueClass {
   const trimmed = rawUrl.trim()
-  try {
-    const parsed = new URL(trimmed)
-    const href = parsed.href
-    if (parsed.protocol === 'https:') {
-      return { kind: 'https', href }
-    }
-    if (parsed.protocol === 'http:') {
-      return { kind: 'http', href }
-    }
-    return { kind: 'other', href: trimmed }
-  } catch {
+  const parsed = URL.parse(trimmed)
+  if (!parsed) {
     return { kind: 'other', href: trimmed }
   }
+  const href = parsed.href
+  if (parsed.protocol === 'https:') {
+    return { kind: 'https', href }
+  }
+  if (parsed.protocol === 'http:') {
+    return { kind: 'http', href }
+  }
+  return { kind: 'other', href: trimmed }
 }
 
 /** IPv4 点分是否落在私网 / loopback / link-local。 */
@@ -196,10 +193,8 @@ export function mediaFetchUrlBlockReason(
   url: string,
   options?: { allowHttp?: boolean }
 ): 'unsupported_protocol' | 'private_host' | null {
-  let parsed: URL
-  try {
-    parsed = new URL(url)
-  } catch {
+  const parsed = URL.parse(url)
+  if (!parsed) {
     return 'unsupported_protocol'
   }
   const allowHttp = options?.allowHttp === true

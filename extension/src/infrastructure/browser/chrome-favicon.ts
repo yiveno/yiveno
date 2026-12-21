@@ -9,11 +9,8 @@ const faviconUrlCache = new Map<string, string>()
 
 /** 同站点书签共用 favicon URL，减少重复字符串与 DOM 属性开销。 */
 function getFaviconCacheKey(pageUrl: string, size: number): string {
-  try {
-    return `${new URL(pageUrl).origin}@${size}`
-  } catch {
-    return `${pageUrl}@${size}`
-  }
+  const parsed = URL.parse(pageUrl)
+  return parsed ? `${parsed.origin}@${size}` : `${pageUrl}@${size}`
 }
 
 export function getChromeFaviconUrl(pageUrl: string, size = 32): string {

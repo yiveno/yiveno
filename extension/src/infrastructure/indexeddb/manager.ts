@@ -5,16 +5,11 @@
  * 禁止领域/UI 直接调用原生 IndexedDB API。
  */
 
+import { errorNameOf } from '@/core/common/error-name'
 import { invokeIdbWriteFailureHook } from '@/infrastructure/indexeddb/idb-write-failure-hook'
 
 function reportIdbFailure(storageOp: 'idb_tx' | 'idb_request' | 'idb_open', error: unknown): void {
-  const errorName =
-    error instanceof Error && error.name.trim()
-      ? error.name.trim()
-      : error && typeof error === 'object' && typeof (error as { name?: unknown }).name === 'string'
-        ? String((error as { name: string }).name)
-        : 'Error'
-  invokeIdbWriteFailureHook({ storageOp, errorName })
+  invokeIdbWriteFailureHook({ storageOp, errorName: errorNameOf(error) })
 }
 
 export interface IndexedDBDefinition {

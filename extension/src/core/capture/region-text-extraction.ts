@@ -160,7 +160,7 @@ export function joinSelectedTextUnits(units: readonly RegionSelectedTextUnit[]):
   if (units.length === 0) {
     return ''
   }
-  const sorted = units.slice().sort((a, b) => {
+  const sorted = units.toSorted((a, b) => {
     if (a.top !== b.top) {
       return a.top - b.top
     }

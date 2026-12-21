@@ -113,26 +113,23 @@
   }
 
   /*
-   * 颜色模式圆形扩散（View Transitions API）。
-   * 仅 html.yiveno-theme-vt-active 时生效；不支持 / 减动效走直切（theme-view-transition.ts）。
-   * 扩展页 chrome-extension:// 同源 document 可用；失败则 JS catch 直切，不闪错色。
+   * 颜色模式圆形扩散（View Transitions API · Chrome 111+；扩展下限 148 无 @supports 壳）。
+   * 仅 html.yiveno-theme-vt-active 时生效；减动效 / 无 API 走直切（theme-view-transition.ts）。
    */
-  @supports (view-transition-name: none) {
-    html.yiveno-theme-vt-active::view-transition-old(root),
-    html.yiveno-theme-vt-active::view-transition-new(root) {
-      mix-blend-mode: normal;
-      animation: none;
-    }
+  html.yiveno-theme-vt-active::view-transition-old(root),
+  html.yiveno-theme-vt-active::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation: none;
+  }
 
-    html.yiveno-theme-vt-active::view-transition-old(root) {
-      z-index: calc(var(--z-base) + 1);
-    }
+  html.yiveno-theme-vt-active::view-transition-old(root) {
+    z-index: calc(var(--z-base) + 1);
+  }
 
-    html.yiveno-theme-vt-active::view-transition-new(root) {
-      z-index: calc(var(--z-base) + 2);
-      animation: yiveno-theme-circle-reveal var(--motion-duration-medium)
-        var(--motion-easing-standard) both;
-    }
+  html.yiveno-theme-vt-active::view-transition-new(root) {
+    z-index: calc(var(--z-base) + 2);
+    animation: yiveno-theme-circle-reveal var(--motion-duration-medium)
+      var(--motion-easing-standard) both;
   }
 
   @keyframes yiveno-theme-circle-reveal {

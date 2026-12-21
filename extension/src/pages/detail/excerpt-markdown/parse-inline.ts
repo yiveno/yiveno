@@ -13,11 +13,8 @@ function isSafeHref(href: string): boolean {
 }
 
 function domainFromUrl(href: string): string {
-  try {
-    return new URL(href).hostname || href
-  } catch {
-    return href
-  }
+  const parsed = URL.parse(href)
+  return parsed ? parsed.hostname || href : href
 }
 
 function pushText(out: MdInline[], value: string): void {

@@ -33,12 +33,11 @@ export interface BookmarkVaultFolderNode {
 export type BookmarkVaultTreeNode = BookmarkVaultLeafNode | BookmarkVaultFolderNode
 
 function isHttpUrl(url: string): boolean {
-  try {
-    const parsed = new URL(url)
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
-  } catch {
+  const parsed = URL.parse(url)
+  if (!parsed) {
     return false
   }
+  return parsed.protocol === 'http:' || parsed.protocol === 'https:'
 }
 
 /**
@@ -46,13 +45,12 @@ function isHttpUrl(url: string): boolean {
  * 去掉 hash；语言无关。
  */
 export function normalizeBookmarkSyncUrl(url: string): string {
-  try {
-    const parsed = new URL(url)
-    parsed.hash = ''
-    return parsed.href
-  } catch {
+  const parsed = URL.parse(url)
+  if (!parsed) {
     return url.trim()
   }
+  parsed.hash = ''
+  return parsed.href
 }
 
 /**

@@ -15,12 +15,8 @@ export interface GettingStartedRecallCard {
 }
 
 function hostFromUrl(url: string): string {
-  try {
-    const parsed = new URL(url)
-    return parsed.hostname.replace(/^www\./, '')
-  } catch {
-    return ''
-  }
+  const parsed = URL.parse(url)
+  return parsed ? parsed.hostname.replace(/^www\./, '') : ''
 }
 
 /**

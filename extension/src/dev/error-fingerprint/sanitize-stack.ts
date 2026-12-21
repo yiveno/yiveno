@@ -50,13 +50,13 @@ export function extractHostFromUnknown(data: unknown): string {
   if (!urlRaw) {
     return ''
   }
-  try {
-    return new URL(urlRaw).hostname
-  } catch {
-    // 可能是已脱敏或不完整 URL
-    const m = urlRaw.match(/https?:\/\/([^/:]+)/i)
-    return m?.[1] ?? ''
+  const parsed = URL.parse(urlRaw)
+  if (parsed) {
+    return parsed.hostname
   }
+  // 可能是已脱敏或不完整 URL
+  const m = urlRaw.match(/https?:\/\/([^/:]+)/i)
+  return m?.[1] ?? ''
 }
 
 /** Error.name；非 Error 则 'Unknown'。 */

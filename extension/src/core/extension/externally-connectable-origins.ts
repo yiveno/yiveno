@@ -24,10 +24,6 @@ export function isExternallyConnectableOrigin(url: string | undefined): boolean 
   if (!url) {
     return false
   }
-  try {
-    const { origin } = new URL(url)
-    return ALLOWED_ORIGIN_SET.has(origin)
-  } catch {
-    return false
-  }
+  const parsed = URL.parse(url)
+  return parsed ? ALLOWED_ORIGIN_SET.has(parsed.origin) : false
 }

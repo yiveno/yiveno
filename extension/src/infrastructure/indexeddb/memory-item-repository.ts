@@ -525,7 +525,7 @@ export class MemoryItemRepository {
       if (!includeDeleted) {
         return null
       }
-      const deleted = [...list].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      const deleted = list.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       return deleted[0] ?? null
     })
   }
@@ -1675,7 +1675,7 @@ export class MemoryItemRepository {
       .map(item => normalizeMemoryItemForPersist(item))
     const previousIds = new Set(previous.map(item => item.id))
     const nextIds = new Set(nextItems.map(item => item.id))
-    const removedIds = [...previousIds].filter(id => !nextIds.has(id))
+    const removedIds = [...previousIds.difference(nextIds)]
 
     await indexedDBManager.withTransaction(MEMORY_ITEM_STORE, 'readwrite', async transaction => {
       const store = transaction.objectStore(MEMORY_ITEM_STORE)

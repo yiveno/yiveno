@@ -287,7 +287,7 @@ function buildGroupsForDay(
     cleanNotes.push(note)
   }
 
-  const ordered = [...cleanNotes].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  const ordered = cleanNotes.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt))
   const groupMembers: MemoryNoteRecord[][] = []
   for (const note of ordered) {
     let joined = false
@@ -463,7 +463,7 @@ function pickFeatured(
   }
 
   // 全 0 兜底：候选池 createdAt 最晚
-  const latest = [...poolClean].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]!
+  const latest = poolClean.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))[0]!
   return {
     note: toNoteView(latest, sourceTitles),
     reason: { kind: latestKind }
@@ -486,9 +486,7 @@ function pickStale(
     if (!staleSourceIds.has(note.sourceMemoryItemId)) {
       continue
     }
-    const list = notesBySource.get(note.sourceMemoryItemId) ?? []
-    list.push(note)
-    notesBySource.set(note.sourceMemoryItemId, list)
+    notesBySource.getOrInsertComputed(note.sourceMemoryItemId, () => []).push(note)
   }
   if (notesBySource.size === 0) {
     return null
@@ -501,7 +499,7 @@ function pickStale(
   }
   const candidates: Candidate[] = []
   for (const [sourceId, notes] of notesBySource) {
-    const sorted = [...notes].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    const sorted = notes.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
     const representative = sorted[0]!
     const firstStaleAt = staleFirstSeenAt.get(sourceId) ?? null
     candidates.push({ sourceId, firstStaleAt, representative })
