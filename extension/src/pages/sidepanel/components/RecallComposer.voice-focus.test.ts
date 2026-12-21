@@ -101,6 +101,14 @@ describe('RecallComposer 语音焦点 · 源码契约', () => {
     expect(composerSource).toContain('recall-voice-transcript__placeholder')
   })
 
+  it('听写中 window keydown：Enter 发送、Esc 取消并清语音自动标志', () => {
+    expect(composerSource).toContain('handleListeningKeydown')
+    expect(composerSource).toContain("event.key === 'Enter'")
+    expect(composerSource).toContain("event.key === 'Escape'")
+    expect(composerSource).toContain("emit('voice-auto-flags-clear')")
+    expect(composerSource).toContain('endSessionForSend')
+  })
+
   it('听写几何：两行骨架、禁英雄独立行、对齐输入单行 22；壳 chrome 定高', () => {
     expect(composerSource).toContain("'cancel meter end'")
     expect(composerSource).toContain('--voice-transcript-line: 22px')

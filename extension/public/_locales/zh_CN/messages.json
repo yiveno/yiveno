@@ -4421,7 +4421,7 @@
     "message": "语音快捷键"
   },
   "settings_voice_recall_open_hint": {
-    "message": "由浏览器转写成文字；够清楚时可以直接打开。音频只留在本机。",
+    "message": "由浏览器转写成文字（常经厂商语音服务）。够清楚时可以直接打开。Yiveno 不上传原始音频。",
     "description": "UI string"
   },
   "common_cancel": {

@@ -57,16 +57,16 @@
       "description": "__MSG_command_open_recall__"
     },
     "open_vault": {
-      "suggested_key": {
-        "default": "Alt+Shift+L",
-        "mac": "Alt+Shift+L"
-      },
       "description": "__MSG_command_open_vault__"
     },
     "open_settings": {
       "description": "__MSG_command_open_settings__"
     },
     "voice_recall_open": {
+      "suggested_key": {
+        "default": "Alt+Shift+V",
+        "mac": "Alt+Shift+V"
+      },
       "description": "__MSG_command_voice_recall_open__"
     },
     "save_selection": {

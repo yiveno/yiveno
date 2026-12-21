@@ -58,6 +58,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   send: []
+  /** 取消 / 拒权等：父级清零语音快捷键自动提交/自动打开标志 */
+  'voice-auto-flags-clear': []
 }>()
 const model = defineModel<string>({ required: true })
 const editorRef = ref<HTMLDivElement | null>(null)
@@ -613,13 +615,30 @@ function handleEditorClick(event: MouseEvent): void {
   })
 }
 
-/** 听写中编辑器隐藏，Esc 挂在 window。 */
-function handleListeningEscape(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || !isListening.value) {
+/**
+ * 听写中编辑器隐藏：Esc / Enter 挂在 window（焦点在听写面）。
+ * Enter 发送当前转写；IME 组字中不拦截。
+ */
+function handleListeningKeydown(event: KeyboardEvent): void {
+  if (!isListening.value || props.disabled) {
+    return
+  }
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    speech.cancelListening()
+    emit('voice-auto-flags-clear')
+    return
+  }
+  if (event.key !== 'Enter' || event.shiftKey) {
+    return
+  }
+  if (event.isComposing || isComposing) {
     return
   }
   event.preventDefault()
-  speech.cancelListening()
+  // 听写中 model 已是终稿；禁止 sync 回写清空
+  speech.endSessionForSend()
+  emit('send')
 }
 
 function focus(): void {
@@ -662,6 +681,7 @@ function handleCancelVoice(): void {
     return
   }
   speech.cancelListening()
+  emit('voice-auto-flags-clear')
 }
 
 function handleSendClick(): void {
@@ -714,6 +734,16 @@ watch(
   }
 )
 
+/** 拒权轻条：清零语音快捷键自动提交/打开标志，防污染后续手动听写。 */
+watch(
+  () => speech.status.value,
+  status => {
+    if (status === 'requesting_permission') {
+      emit('voice-auto-flags-clear')
+    }
+  }
+)
+
 watch(
   () => props.prominent,
   async () => {
@@ -735,13 +765,13 @@ watch(
 
 watch(isListening, async (listening, wasListening) => {
   if (listening) {
-    window.addEventListener('keydown', handleListeningEscape)
+    window.addEventListener('keydown', handleListeningKeydown)
     await nextTick()
     // 编辑器隐藏后把焦点移到听写面，禁止落 body
     listeningSurfaceRef.value?.focus()
     return
   }
-  window.removeEventListener('keydown', handleListeningEscape)
+  window.removeEventListener('keydown', handleListeningKeydown)
   // 静默超时停：轻提示一次（手动停 / 取消不提示）
   if (
     shouldToastSpeechSilenceStop(
@@ -781,7 +811,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  window.removeEventListener('keydown', handleListeningEscape)
+  window.removeEventListener('keydown', handleListeningKeydown)
 })
 
 /** 供语音快捷键面板 fallback：外部触发开始听写。 */

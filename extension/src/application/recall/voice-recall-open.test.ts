@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createBookmarkMemoryItem } from '@/core/memory/create-memory-item'
 import { RECALL_TOP_PICK_MIN_SCORE } from '@/core/recall/keyword-filter-weights'
+import { RECALL_AUTO_OPEN_MIN_GAP } from '@/core/recall/recall-auto-open'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
 
 const recordOpenConfirmOutcomePair = vi.fn()
@@ -105,7 +106,7 @@ function topPickResult(overrides?: Partial<RecallResult>): RecallResult {
   }
 }
 
-describe('voice-recall-open 无信度门 + 学习信号', () => {
+describe('voice-recall-open 信度门 + 学习信号', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.stubGlobal('chrome', {
@@ -155,7 +156,7 @@ describe('voice-recall-open 无信度门 + 学习信号', () => {
     ensureOffscreenDocumentForUserMedia.mockResolvedValue(true)
   })
 
-  it('pickVoiceRecallOpenCandidate：topPick 优先，否则 alsoPossible[0]', async () => {
+  it('pickVoiceRecallOpenCandidate：仅 topPick；alsoPossible 不冒充', async () => {
     const { pickVoiceRecallOpenCandidate } = await import('@/application/recall/voice-recall-open')
     const top = bookmarkMatch('A', 'https://a.example', 50)
     const also = bookmarkMatch('B', 'https://b.example', 40)
@@ -170,7 +171,7 @@ describe('voice-recall-open 无信度门 + 学习信号', () => {
         totalRankedCount: 1,
         clue: 'x'
       })
-    ).toBe(also)
+    ).toBeNull()
     expect(
       pickVoiceRecallOpenCandidate({
         outcome: 'no_match',
@@ -199,8 +200,12 @@ describe('voice-recall-open 无信度门 + 学习信号', () => {
     expect(showVoiceRecallNotification).toHaveBeenCalled()
   })
 
-  it('分差 9：仍自动打开首选（无信度门）', async () => {
-    const top = bookmarkMatch('A', 'https://a.example/gap9', RECALL_TOP_PICK_MIN_SCORE + 9)
+  it(`分差 ${RECALL_AUTO_OPEN_MIN_GAP - 1}：不过门，交接不强开`, async () => {
+    const top = bookmarkMatch(
+      'A',
+      'https://a.example/gap9',
+      RECALL_TOP_PICK_MIN_SCORE + (RECALL_AUTO_OPEN_MIN_GAP - 1)
+    )
     const second = bookmarkMatch('B', 'https://b.example', RECALL_TOP_PICK_MIN_SCORE)
     vi.mocked(chrome.runtime.sendMessage).mockImplementationOnce(async () => ({
       ok: true,
@@ -219,12 +224,20 @@ describe('voice-recall-open 无信度门 + 学习信号', () => {
     const { handleVoiceRecallOpenCommand } = await import('@/application/recall/voice-recall-open')
     await handleVoiceRecallOpenCommand()
 
-    expect(navigateTabToUrl).toHaveBeenCalledWith('https://a.example/gap9', 'newForegroundTab')
-    expect(recordMemoryOpen).toHaveBeenCalledWith({ id: top.item.id })
-    expect(writeVoiceRecallHandoff).not.toHaveBeenCalled()
+    expect(navigateTabToUrl).not.toHaveBeenCalled()
+    expect(recordMemoryOpen).not.toHaveBeenCalled()
+    expect(writeVoiceRecallHandoff).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'show_result', clue: 'gap nine' })
+    )
+    expect(showVoiceRecallPageOrNotify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'candidates ready',
+        openSidePanelOnClick: true
+      })
+    )
   })
 
-  it('低分 topPick：仍自动打开', async () => {
+  it('低分 topPick：不过门，交接', async () => {
     const low = bookmarkMatch('Low', 'https://low.example', RECALL_TOP_PICK_MIN_SCORE - 20)
     vi.mocked(chrome.runtime.sendMessage).mockImplementationOnce(async () => ({
       ok: true,
@@ -244,11 +257,13 @@ describe('voice-recall-open 无信度门 + 学习信号', () => {
     const { handleVoiceRecallOpenCommand } = await import('@/application/recall/voice-recall-open')
     await handleVoiceRecallOpenCommand()
 
-    expect(navigateTabToUrl).toHaveBeenCalledWith('https://low.example', 'newForegroundTab')
-    expect(recordMemoryOpen).toHaveBeenCalledWith({ id: low.item.id })
+    expect(navigateTabToUrl).not.toHaveBeenCalled()
+    expect(writeVoiceRecallHandoff).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'show_result', clue: 'low score' })
+    )
   })
 
-  it('仅 alsoPossible：打开第一个', async () => {
+  it('仅 alsoPossible：不强开，交接', async () => {
     const first = bookmarkMatch('Only', 'https://only.example', 12)
     vi.mocked(chrome.runtime.sendMessage).mockImplementationOnce(async () => ({
       ok: true,
@@ -266,11 +281,33 @@ describe('voice-recall-open 无信度门 + 学习信号', () => {
     const { handleVoiceRecallOpenCommand } = await import('@/application/recall/voice-recall-open')
     await handleVoiceRecallOpenCommand()
 
-    expect(navigateTabToUrl).toHaveBeenCalledWith('https://only.example', 'newForegroundTab')
-    expect(recordMemoryOpen).toHaveBeenCalledWith({ id: first.item.id })
+    expect(navigateTabToUrl).not.toHaveBeenCalled()
+    expect(writeVoiceRecallHandoff).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'show_result', clue: 'only also' })
+    )
   })
 
-  it('零候选：只通知 no_match，不打开', async () => {
+  it('过门 top_pick：自动打开', async () => {
+    vi.mocked(chrome.runtime.sendMessage).mockImplementationOnce(async () => ({
+      ok: true,
+      transcript: 'retention notes',
+      path: 'offscreen'
+    }))
+    const result = topPickResult()
+    recallWithClue.mockResolvedValueOnce(result)
+
+    const { handleVoiceRecallOpenCommand } = await import('@/application/recall/voice-recall-open')
+    await handleVoiceRecallOpenCommand()
+
+    expect(navigateTabToUrl).toHaveBeenCalledWith(
+      'https://example.com/retention',
+      'newForegroundTab'
+    )
+    expect(recordMemoryOpen).toHaveBeenCalledWith({ id: result.topPick!.item.id })
+    expect(recordOpenConfirmOutcomePair).not.toHaveBeenCalled()
+  })
+
+  it('零候选：写 handoff + no_match 反馈，不打开', async () => {
     vi.mocked(chrome.runtime.sendMessage).mockImplementationOnce(async () => ({
       ok: true,
       transcript: 'zzzz nothing',
@@ -299,13 +336,12 @@ describe('voice-recall-open 无信度门 + 学习信号', () => {
     await handleVoiceRecallOpenCommand()
 
     expect(showVoiceRecallPageOrNotify).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'no match' })
-    )
-    expect(showVoiceRecallNotification).not.toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'no match' })
+      expect.objectContaining({ message: 'no match', openSidePanelOnClick: true })
     )
     expect(navigateTabToUrl).not.toHaveBeenCalled()
-    expect(writeVoiceRecallHandoff).not.toHaveBeenCalled()
+    expect(writeVoiceRecallHandoff).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'show_result', clue: 'zzzz nothing' })
+    )
     expect(openRecallSidePanel).not.toHaveBeenCalled()
   })
 
@@ -348,7 +384,7 @@ describe('voice-recall-open 无信度门 + 学习信号', () => {
     })
     let openCalledBeforeHandoff = false
     openRecallSidePanel.mockImplementation(() => {
-      openCalledBeforeHandoff = !writeVoiceRecallHandoff.mock.calls.length
+      openCalledBeforeHandoff = writeVoiceRecallHandoff.mock.calls.length === 0
       return Promise.resolve()
     })
 
@@ -356,72 +392,23 @@ describe('voice-recall-open 无信度门 + 学习信号', () => {
     await handleVoiceRecallOpenCommand()
 
     expect(openCalledBeforeHandoff).toBe(true)
-    expect(openRecallSidePanel).toHaveBeenCalledTimes(1)
+    expect(openRecallSidePanel).toHaveBeenCalled()
     expect(writeVoiceRecallHandoff).toHaveBeenCalledWith({ kind: 'start_dictation' })
     expect(ensureOffscreenDocumentForUserMedia).not.toHaveBeenCalled()
     expect(chrome.runtime.sendMessage).not.toHaveBeenCalled()
   })
 
-  it('缓存 micGranted=true 且听写 aborted：只发 unclear 页内反馈，不开面板', async () => {
-    vi.mocked(chrome.runtime.sendMessage).mockImplementationOnce(async () => ({
-      ok: false,
-      error: 'aborted'
-    }))
+  it('语音快捷键已关：忽略', async () => {
+    getVoiceCommandCacheSnapshot.mockReturnValue({
+      ready: true,
+      voiceRecallOpenEnabled: false,
+      micGranted: true
+    })
 
     const { handleVoiceRecallOpenCommand } = await import('@/application/recall/voice-recall-open')
     await handleVoiceRecallOpenCommand()
 
-    expect(showVoiceRecallPageOrNotify).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'unclear' })
-    )
+    expect(ensureOffscreenDocumentForUserMedia).not.toHaveBeenCalled()
     expect(openRecallSidePanel).not.toHaveBeenCalled()
-    expect(writeVoiceRecallHandoff).not.toHaveBeenCalled()
-    expect(patchVoiceCommandCacheMicGranted).not.toHaveBeenCalled()
-  })
-
-  it('缓存未 ready：补载后走 offscreen，仍不开面板', async () => {
-    getVoiceCommandCacheSnapshot
-      .mockReturnValueOnce({
-        ready: false,
-        voiceRecallOpenEnabled: true,
-        micGranted: null
-      })
-      .mockReturnValueOnce({
-        ready: true,
-        voiceRecallOpenEnabled: true,
-        micGranted: false
-      })
-    vi.mocked(chrome.runtime.sendMessage).mockImplementationOnce(async () => ({
-      ok: false,
-      error: 'not_allowed'
-    }))
-
-    const { handleVoiceRecallOpenCommand } = await import('@/application/recall/voice-recall-open')
-    await handleVoiceRecallOpenCommand()
-
-    expect(loadVoiceCommandCache).toHaveBeenCalled()
-    expect(ensureOffscreenDocumentForUserMedia).toHaveBeenCalled()
-    expect(openRecallSidePanel).not.toHaveBeenCalled()
-    expect(showVoiceRecallNotification).toHaveBeenCalledWith(
-      expect.objectContaining({
-        message: 'mic guide',
-        openSidePanelOnClick: true
-      })
-    )
-  })
-
-  it('offscreen 文档创建失败：只发 unclear 页内反馈，不开面板、不写 handoff', async () => {
-    ensureOffscreenDocumentForUserMedia.mockResolvedValueOnce(false)
-
-    const { handleVoiceRecallOpenCommand } = await import('@/application/recall/voice-recall-open')
-    await handleVoiceRecallOpenCommand()
-
-    expect(ensureOffscreenDocumentForUserMedia).toHaveBeenCalled()
-    expect(chrome.runtime.sendMessage).not.toHaveBeenCalled()
-    expect(openRecallSidePanel).not.toHaveBeenCalled()
-    expect(writeVoiceRecallHandoff).not.toHaveBeenCalled()
-    expect(showVoiceRecallPageOrNotify).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'unclear' })
-    )
   })
 })

@@ -10,8 +10,8 @@ export const OPEN_RECALL_ACTION_COMMAND = '_execute_action' as const
  * `sidePanel.setPanelBehavior({ openPanelOnActionClick: true })` 开 Side Panel）。
  *
  * 书签 Capture 不走快捷键：用户用 Chrome 原生加书签，Yiveno 经 bookmarks.onCreated 等增量同步。
- * Chrome 最多 4 个带 `suggested_key` 的命令（含 `_execute_action`）；划词保存/附注占用建议键，
- * `open_settings` / `voice_recall_open` / `region_capture` 仅注册、不设默认（可在 chrome://extensions/shortcuts 自绑）。
+ * Chrome 最多 4 个带 `suggested_key` 的命令（含 `_execute_action`）；划词保存/附注 + 语音找并打开占用建议键，
+ * `open_vault` / `open_settings` / `region_capture` 仅注册、不设默认（可在 chrome://extensions/shortcuts 自绑）。
  * 新增自定义命令时：先追加本数组与 manifest，再 `registerExtensionCommandHandler`。
  */
 export const EXTENSION_COMMAND_IDS = [

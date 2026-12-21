@@ -4421,7 +4421,7 @@
     "message": "Voice shortcut"
   },
   "settings_voice_recall_open_hint": {
-    "message": "The browser turns speech into text; clear matches can open on their own. Audio stays on this device.",
+    "message": "The browser turns speech into text (often via the vendor speech service). Clear matches can open on their own. Yiveno does not upload the raw audio.",
     "description": "UI string"
   },
   "common_cancel": {

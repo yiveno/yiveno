@@ -14,6 +14,7 @@ import {
 import { registerExternalAuthHandoffListener } from '@/background/listeners/external-auth-handoff'
 import { registerUiBridgeListener } from '@/background/listeners/ui-bridge'
 import { registerCommandListeners } from '@/background/listeners/commands'
+import { registerVoiceRecallNotificationClickListener } from '@/infrastructure/browser/voice-recall-notification'
 import { registerChromeBookmarkRepairAlarmListener } from '@/background/listeners/chrome-bookmark-repair-alarm'
 import { registerDreamingAlarmListener } from '@/background/listeners/dreaming-alarm'
 import { registerBehaviorHistoryRefreshAlarmListener } from '@/background/listeners/behavior-history-refresh-alarm'
@@ -55,6 +56,8 @@ registerUiBridgeListener()
 // 下列监听器须在 bootstrap/IDB 前同步挂上，避免 SW 冷启动丢事件（与 A2/A3/A6 同模式）
 registerSelectionToolbarKeepaliveListener()
 registerCommandListeners()
+// 语音通知点击：SW 冷启动同步挂上，映射靠 notificationId 编码（保 sidePanel 手势）
+registerVoiceRecallNotificationClickListener()
 registerOmniboxListeners()
 registerContextMenuListeners()
 registerMemoryCloudSyncAlarmListener()

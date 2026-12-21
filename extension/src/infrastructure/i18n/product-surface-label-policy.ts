@@ -133,6 +133,7 @@ export const PRODUCT_SURFACE_EXEMPT_KEYS: Readonly<Record<string, string>> = {
   settings_behavior_toggle_hint: '隐私保证 never uploaded · 批 A 豁免',
   settings_dual_thread_local_learning_hint: '隐私保证 never uploaded · 批 A 豁免',
   settings_dual_thread_contribute_tip: '隐私保证 / 用户动作（uploads·sent）· 批 A 豁免',
+  settings_voice_recall_open_hint: '隐私保证 Yiveno does not upload raw audio · 语音快捷键批豁免',
 
   // —— 下载备份类 ——
   settings_login_migration_export_hint: '下载备份类（JSON backup 字面）· 批 A 豁免',

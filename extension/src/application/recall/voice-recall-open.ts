@@ -1,5 +1,5 @@
 /**
- * 语音快捷键主流程：听写 → Recall → 有候选则开列表第一个 / 零候选通知。
+ * 语音快捷键主流程：听写 → Recall → 高置信自动开新标签 / 低置信交接通知。
  * Recall 直接调 recallService.recallWithClue（不经 Side Panel activeRecall 命名空间）。
  *
  * 手势铁律：异步阶段永不调 sidePanel.open。开面板只允许：
@@ -7,20 +7,21 @@
  * - 通知点击
  * - 用户自己按 Alt+Shift+Y / 点工具栏
  *
- * 产品决策：语音快捷键**不设信度门**；首选 = topPick ?? alsoPossible[0]。
+ * 产品决策：须过信度/分差门才自动开前台；need_a_clue / 仅 alsoPossible / 分差不足 → 通知交接，不强开。
  */
 
 import { recordMemoryOpen } from '@/application/memory/record-memory-open'
 import { recallService } from '@/application/recall/recall-service'
 import { speechRecognitionLangForUiLocale } from '@/core/speech/speech-dictation'
 import { getMemoryItemOpenHref } from '@/core/recall/memory-open-href'
+import { shouldAutoOpenRecallResult } from '@/core/recall/recall-auto-open'
 import {
   isVoiceRecallEmptyNoMatch,
   pickVoiceRecallOpenCandidate
 } from '@/core/recall/pick-voice-recall-open-candidate'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
 
-export { isVoiceRecallEmptyNoMatch, pickVoiceRecallOpenCandidate }
+export { isVoiceRecallEmptyNoMatch, pickVoiceRecallOpenCandidate, shouldAutoOpenRecallResult }
 import { resolveUiLocale } from '@/core/i18n/ui-locale'
 import type { OffscreenSpeechDictationResponse } from '@/core/messaging/offscreen-speech'
 import {
@@ -120,7 +121,7 @@ export async function runVoiceDictationPreferOffscreen(): Promise<
 
 /**
  * 打开首选候选新标签。
- * 自动打开 ≠ 用户点击确认：不写 open_confirm 正例；仅导航成功后记 memory open。
+ * 自动打开 ≠ 用户点击确认：不写 open_confirm 正例、不晋升画像；仅导航成功后记 memory open。
  */
 export async function autoOpenRecallCandidate(
   candidate: RecallMatch,
@@ -158,8 +159,8 @@ export async function autoOpenRecallCandidate(
 }
 
 /**
- * 导航失败退路：写 show_result handoff +「候选已备好」通知。
- * 不调 sidePanel.open（异步阶段手势已过期）。
+ * 低置信 / 导航失败退路：写 show_result handoff +「候选已备好」通知。
+ * 不调 sidePanel.open（异步阶段手势已过期）；点击通知再开面板。
  */
 export async function handoffLowConfidenceAndNotify(
   clue: string,
@@ -171,10 +172,25 @@ export async function handoffLowConfidenceAndNotify(
     message: getMessage('voice_recall_notification_candidates_ready'),
     openSidePanelOnClick: true
   })
-  logger.info('VoiceRecall', '导航失败退路：已写交接并发页内反馈（不开面板）', {
+  logger.info('VoiceRecall', '低置信退路：已写交接并发页内反馈（不开面板）', {
     outcome: result.outcome,
     alsoPossibleCount: result.alsoPossible.length,
     topScore: result.topPick?.score ?? null
+  })
+}
+
+/**
+ * 零候选：写 handoff + 通知（点击可开面板看诚实空态）；文案不谎称「侧栏已开」。
+ */
+export async function handoffNoMatchAndNotify(clue: string, result: RecallResult): Promise<void> {
+  await writeVoiceRecallHandoff({ kind: 'show_result', clue, result })
+  void showVoiceRecallPageOrNotify({
+    title: getMessage('app_name'),
+    message: getMessage('voice_recall_notification_no_match'),
+    openSidePanelOnClick: true
+  })
+  logger.info('VoiceRecall', '零候选：已写交接并发反馈', {
+    outcome: result.outcome
   })
 }
 
@@ -204,7 +220,7 @@ async function openPanelForMicGrantOnGesture(): Promise<void> {
   }
 }
 
-/** offscreen 听写 → Recall → 有候选即开首选 / 零候选通知（永不 open 面板）。 */
+/** offscreen 听写 → Recall → 信度门 → 开标签或交接通知（永不 open 面板）。 */
 async function runOffscreenRecallFlow(): Promise<void> {
   const dictation = await runVoiceDictationPreferOffscreen()
   if (!dictation.ok) {
@@ -240,20 +256,22 @@ async function runOffscreenRecallFlow(): Promise<void> {
     return
   }
 
-  const candidate = pickVoiceRecallOpenCandidate(result)
-  if (!candidate) {
-    void showVoiceRecallPageOrNotify({
-      title: getMessage('app_name'),
-      message: getMessage('voice_recall_notification_no_match')
-    })
+  if (shouldAutoOpenRecallResult(result) && result.topPick) {
+    const open = await autoOpenRecallCandidate(result.topPick, dictation.transcript)
+    if (open.opened) {
+      return
+    }
+    // 导航失败：不写学习正例；交接完整结果
+    await handoffLowConfidenceAndNotify(dictation.transcript, result)
     return
   }
 
-  const open = await autoOpenRecallCandidate(candidate, dictation.transcript)
-  if (open.opened) {
+  if (isVoiceRecallEmptyNoMatch(result)) {
+    await handoffNoMatchAndNotify(dictation.transcript, result)
     return
   }
-  // 导航失败：不写学习信号；交接完整结果
+
+  // need_a_clue / 分差不足 / 仅 alsoPossible → 通知呈现，不强开
   await handoffLowConfidenceAndNotify(dictation.transcript, result)
 }
 

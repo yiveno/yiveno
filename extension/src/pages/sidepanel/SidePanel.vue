@@ -67,8 +67,10 @@ import {
   fetchPreferredName,
   getRecallPageContext,
   maybeUploadDualThreadSketch,
+  navigateActiveTab,
   probeWebsiteSignedIn,
   recallWithClue,
+  recordMemoryOpen,
   ensureTrialTokenBackground
 } from '@/infrastructure/messaging/background-client'
 import { DEVICE_SESSION_STORAGE_KEY } from '@/core/identity/device-session'
@@ -92,7 +94,7 @@ import {
   VOICE_RECALL_HANDOFF_SESSION_KEY,
   type VoiceRecallHandoffPayload
 } from '@/infrastructure/storage/voice-recall-handoff-storage'
-import { pickVoiceRecallOpenCandidate } from '@/core/recall/pick-voice-recall-open-candidate'
+import { shouldAutoOpenRecallResult } from '@/core/recall/recall-auto-open'
 import type { RecallResult } from '@/core/recall/recall-result'
 import {
   openExtensionReviewPage,
@@ -170,8 +172,14 @@ const clue = ref('')
 const clueInputRef = ref<InstanceType<typeof RecallComposer> | null>(null)
 /** 语音快捷键面板 fallback：静默停后自动提交 */
 const voiceDictationAutoSubmit = ref(false)
-/** 语音快捷键面板 fallback：结果过门则自动新开标签 */
+/** 语音快捷键面板 fallback：结果过信度门则自动新开标签 */
 const voiceOpenAutoOpenAfterResult = ref(false)
+
+/** 取消 / 超时 / 拒权 / 异常：清零语音快捷键标志，防污染后续手动听写。 */
+function clearVoiceRecallAutoFlags(): void {
+  voiceDictationAutoSubmit.value = false
+  voiceOpenAutoOpenAfterResult.value = false
+}
 /** 有旧结果时后台刷新，避免拆掉列表 DOM。 */
 const isRecallRefreshing = ref(false)
 const errorMessage = ref('')
@@ -665,8 +673,7 @@ const {
   toggleDuplicateGroup,
   handleCardOpen,
   handleEvidenceVisible,
-  handleDismissCandidates,
-  handleRecallResultOpen
+  handleDismissCandidates
 } = useRecallResultCards({
   conversationTurns,
   dialogState,
@@ -1295,6 +1302,7 @@ async function runRecall(
     }
     isRecallRefreshing.value = false
     if (!response.ok) {
+      clearVoiceRecallAutoFlags()
       // SW 返回 RECALL_FAILED：UI 侧能判离线则改用离线文案（handler 未必带 navigator）
       errorMessage.value = resolveRecallFailedResponseCopy({
         errorCode: response.errorCode,
@@ -1757,15 +1765,17 @@ async function runRecall(
       })
     })
 
-    // 语音快捷键面板 fallback：有候选即开首选（topPick ?? alsoPossible[0]；不设信度门）
+    // 语音快捷键面板 fallback：仅过信度/分差门才纯导航打开（禁 open_confirm / 画像晋升）
     if (voiceOpenAutoOpenAfterResult.value) {
-      voiceOpenAutoOpenAfterResult.value = false
-      voiceDictationAutoSubmit.value = false
-      const preferred = pickVoiceRecallOpenCandidate(response.result)
-      if (preferred) {
-        const topCard = toMatchCard(preferred, highlightClue, { rank: 0 })
+      clearVoiceRecallAutoFlags()
+      if (shouldAutoOpenRecallResult(response.result) && response.result.topPick) {
+        const topCard = toMatchCard(response.result.topPick, highlightClue, { rank: 0 })
         if (topCard.url) {
-          handleRecallResultOpen(topCard.id, topCard.url, true, 0)
+          void navigateActiveTab({
+            url: topCard.url,
+            disposition: 'newForegroundTab'
+          }).catch(() => {})
+          void recordMemoryOpen({ id: topCard.id }).catch(() => {})
         }
       }
     }
@@ -1778,6 +1788,7 @@ async function runRecall(
     if (requestId !== recallRequestId) {
       return
     }
+    clearVoiceRecallAutoFlags()
     finishRecallVisibleProgressUi()
     if (requestId !== recallRequestId) {
       return
@@ -2826,6 +2837,7 @@ onUnmounted(() => {
               :prominent="isComposerProminent"
               :autoSubmitOnSilence="voiceDictationAutoSubmit"
               @send="handleSendTurn"
+              @voice-auto-flags-clear="clearVoiceRecallAutoFlags"
             >
               <template #leading>
                 <RecallPageContextControls

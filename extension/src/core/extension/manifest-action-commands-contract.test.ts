@@ -63,10 +63,14 @@ describe('manifest Action / Commands 契约', () => {
     expect(withSuggestedKey.length).toBe(4)
   })
 
-  it('open_settings / voice_recall_open / region_capture 不设默认快捷键（用户自绑）', () => {
+  it('open_vault / open_settings / region_capture 不设默认快捷键；voice_recall_open 用 Alt+Shift+V', () => {
     const manifest = readManifest()
+    expect(manifest.commands?.open_vault?.suggested_key).toBeUndefined()
     expect(manifest.commands?.open_settings?.suggested_key).toBeUndefined()
-    expect(manifest.commands?.voice_recall_open?.suggested_key).toBeUndefined()
     expect(manifest.commands?.region_capture?.suggested_key).toBeUndefined()
+    expect(manifest.commands?.voice_recall_open?.suggested_key).toEqual({
+      default: 'Alt+Shift+V',
+      mac: 'Alt+Shift+V'
+    })
   })
 })
