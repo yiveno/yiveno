@@ -13,6 +13,10 @@ import {
   startExcerptMediaRepair
 } from '@/infrastructure/messaging/background-client'
 import { MEMORY_VAULT_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-vault-revision-key'
+
+/** 与 infrastructure/storage 同字面；UI 只听 key，禁直连 storage 模块（层依赖）。 */
+const EXCERPT_MEDIA_REPAIR_JOB_KEY = 'yiveno.excerptMediaRepairJob'
+const EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY = 'yiveno.excerptMediaRepairInventoryCache'
 import AppButton from '@/ui/AppButton.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
@@ -21,11 +25,6 @@ import AppSpinner from '@/ui/AppSpinner.vue'
 import { logger } from '@/infrastructure/logging/logger'
 
 defineOptions({ name: 'VaultExcerptMediaRepairBar' })
-
-/** 修复作业进度轮询间隔。 */
-const PROGRESS_POLL_MS = 2_000 as const
-/** idle 且仍有未入库图时，盘点轮询间隔（靠 meta 指纹失效拿新数）。 */
-const INVENTORY_POLL_MS = 3_000 as const
 
 type Phase = 'idle' | 'running' | 'summary'
 
@@ -41,8 +40,8 @@ const goneCount = ref(0)
 const authRequiredCount = ref(0)
 const failureSummary = ref('')
 
-let progressPollTimer: ReturnType<typeof setInterval> | null = null
-let inventoryPollTimer: ReturnType<typeof setInterval> | null = null
+/** 进度监听是否已挂上（running 期间听 session job）。 */
+let progressListening = false
 
 const showContent = computed(
   () => excerptCount.value > 0 || phase.value === 'running' || phase.value === 'summary'
@@ -57,28 +56,6 @@ const progressValue = computed((): number | null => {
   return Math.min(1, done / total.value)
 })
 
-function stopInventoryPoll(): void {
-  if (inventoryPollTimer != null) {
-    clearInterval(inventoryPollTimer)
-    inventoryPollTimer = null
-  }
-}
-
-/** 计数大于零且非修复运行中 → 轮询盘点；否则停。 */
-function syncInventoryPoll(): void {
-  const needsPoll = phase.value !== 'running' && (excerptCount.value > 0 || imageCount.value > 0)
-  if (!needsPoll) {
-    stopInventoryPoll()
-    return
-  }
-  if (inventoryPollTimer != null) {
-    return
-  }
-  inventoryPollTimer = setInterval(() => {
-    void refreshInventory(false)
-  }, INVENTORY_POLL_MS)
-}
-
 async function refreshInventory(forceRefresh = false): Promise<void> {
   try {
     const res = await getExcerptMediaRepairInventory(
@@ -90,7 +67,6 @@ async function refreshInventory(forceRefresh = false): Promise<void> {
     }
     excerptCount.value = res.excerptCount
     imageCount.value = res.imageCount
-    syncInventoryPoll()
   } catch (error) {
     logger.warn('Memory', 'Vault 存量媒体盘点失败', {
       error: error instanceof Error ? error.message : String(error)
@@ -113,11 +89,11 @@ async function refreshProgress(): Promise<void> {
 
     if (res.status === 'running') {
       phase.value = 'running'
-      stopInventoryPoll()
+      startProgressListening()
       return
     }
     if (res.status === 'completed' || res.status === 'cancelled') {
-      stopProgressPoll()
+      stopProgressListening()
       busy.value = false
       phase.value = 'summary'
       const parts: string[] = [
@@ -134,7 +110,7 @@ async function refreshProgress(): Promise<void> {
       return
     }
     if (res.status === 'idle' && phase.value === 'running') {
-      stopProgressPoll()
+      stopProgressListening()
       busy.value = false
       phase.value = 'idle'
       await refreshInventory(true)
@@ -146,19 +122,12 @@ async function refreshProgress(): Promise<void> {
   }
 }
 
-function startProgressPoll(): void {
-  stopProgressPoll()
-  stopInventoryPoll()
-  progressPollTimer = setInterval(() => {
-    void refreshProgress()
-  }, PROGRESS_POLL_MS)
+function startProgressListening(): void {
+  progressListening = true
 }
 
-function stopProgressPoll(): void {
-  if (progressPollTimer != null) {
-    clearInterval(progressPollTimer)
-    progressPollTimer = null
-  }
+function stopProgressListening(): void {
+  progressListening = false
 }
 
 async function handleRepairClick(): Promise<void> {
@@ -183,7 +152,7 @@ async function handleRepairClick(): Promise<void> {
     completed.value = 0
     failed.value = 0
     remaining.value = res.enqueuedCount
-    startProgressPoll()
+    startProgressListening()
     await refreshProgress()
   } catch (error) {
     busy.value = false
@@ -210,20 +179,25 @@ function handleDismissSummary(): void {
   failureSummary.value = ''
 }
 
-function handleVaultRevisionChanged(
+function handleStorageChanged(
   changes: { [key: string]: chrome.storage.StorageChange },
   areaName: string
 ): void {
-  if (areaName !== 'local') {
+  if (areaName === 'local' && MEMORY_VAULT_REVISION_LOCAL_KEY in changes) {
+    if (phase.value !== 'running') {
+      void refreshInventory(true)
+    }
     return
   }
-  if (!(MEMORY_VAULT_REVISION_LOCAL_KEY in changes)) {
+  if (areaName !== 'session') {
     return
   }
-  if (phase.value === 'running') {
-    return
+  if (EXCERPT_MEDIA_REPAIR_JOB_KEY in changes && progressListening) {
+    void refreshProgress()
   }
-  void refreshInventory(true)
+  if (EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY in changes && phase.value !== 'running') {
+    void refreshInventory(false)
+  }
 }
 
 onMounted(() => {
@@ -233,21 +207,20 @@ onMounted(() => {
     if (progress.ok && progress.status === 'running') {
       phase.value = 'running'
       busy.value = true
-      startProgressPoll()
+      startProgressListening()
       await refreshProgress()
     }
   })()
   // 单测 / 无扩展宿主时可能无 chrome；勿抛错拖垮 Vault 保活测试
   if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
-    chrome.storage.onChanged.addListener(handleVaultRevisionChanged)
+    chrome.storage.onChanged.addListener(handleStorageChanged)
   }
 })
 
 onUnmounted(() => {
-  stopProgressPoll()
-  stopInventoryPoll()
+  stopProgressListening()
   if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
-    chrome.storage.onChanged.removeListener(handleVaultRevisionChanged)
+    chrome.storage.onChanged.removeListener(handleStorageChanged)
   }
 })
 

@@ -93,7 +93,6 @@ const consentDetailKeys = [
   'getting_started_consent_detail_control'
 ] as const
 
-let inventoryPollTimer: ReturnType<typeof setInterval> | null = null
 let oralCluesRequestId = 0
 let lastOralCluesPhase: GettingStartedVaultPhase | null = null
 
@@ -410,25 +409,6 @@ function handleUiPushMessage(message: unknown): void {
   }
 }
 
-function startInventoryPolling(): void {
-  stopInventoryPolling()
-  inventoryPollTimer = setInterval(() => {
-    if (!bookmarkConsent.value) {
-      return
-    }
-    if (consentUiPhase.value === 'importing' || vaultPhase.value === 'importing') {
-      void refreshInventory()
-    }
-  }, 800)
-}
-
-function stopInventoryPolling(): void {
-  if (inventoryPollTimer !== null) {
-    clearInterval(inventoryPollTimer)
-    inventoryPollTimer = null
-  }
-}
-
 // 挂载前尽早读本机快照，缩短授权大卡 → 短卡空窗（DEF-24）
 void hydrateConsentTopologyFromLocalSnapshot()
 
@@ -442,14 +422,13 @@ onMounted(() => {
       clearResults()
     }
   })()
-  startInventoryPolling()
+  // 导入进度靠 CHROME_BOOKMARK_IMPORT_STORAGE_KEY / 树变更推送，不再 setInterval
   chrome.storage.onChanged.addListener(handleStorageChanged)
   chrome.runtime.onMessage.addListener(handleUiPushMessage)
   document.addEventListener('visibilitychange', handleDocumentVisibilityChange)
 })
 
 onUnmounted(() => {
-  stopInventoryPolling()
   chrome.storage.onChanged.removeListener(handleStorageChanged)
   chrome.runtime.onMessage.removeListener(handleUiPushMessage)
   document.removeEventListener('visibilitychange', handleDocumentVisibilityChange)

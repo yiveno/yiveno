@@ -52,6 +52,7 @@ import { keywordIndexRepository } from '@/infrastructure/indexeddb/keyword-index
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
+import { yieldMain } from '@/infrastructure/runtime/scheduler'
 
 /** 种库单条：稳定 probe key + MemoryItem id。 */
 export type ProbeSeededRef = {
@@ -98,13 +99,6 @@ function daysAgoIso(daysAgo: number): string {
   d.setUTCHours(12, 0, 0, 0)
   d.setUTCDate(d.getUTCDate() - daysAgo)
   return d.toISOString()
-}
-
-/** 让出事件循环，避免压力轮万级写入卡死 Service Worker。 */
-function yieldToEventLoop(): Promise<void> {
-  return new Promise(resolve => {
-    setTimeout(resolve, 0)
-  })
 }
 
 /** 清空书签栏与其它书签根下的全部子树（保留根节点本身）。 */
@@ -304,7 +298,7 @@ async function seedBookmarksBulkMemoryOnly(
       written: Math.min(offset + chunk.length, seeds.length),
       total: seeds.length
     })
-    await yieldToEventLoop()
+    await yieldMain()
   }
   return refs
 }
@@ -347,7 +341,7 @@ async function seedExcerptsBulkQuiet(seeds: RecallProbeExcerptSeed[]): Promise<P
       written: Math.min(offset + chunk.length, seeds.length),
       total: seeds.length
     })
-    await yieldToEventLoop()
+    await yieldMain()
   }
   return refs
 }

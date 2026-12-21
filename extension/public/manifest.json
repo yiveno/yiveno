@@ -24,7 +24,6 @@
     "default_path": "sidepanel.html"
   },
   "host_permissions": [
-    "https://*.supabase.co/*",
     "http://localhost:8787/*",
     "https://api.yiveno.com/*",
     "http://*/*",

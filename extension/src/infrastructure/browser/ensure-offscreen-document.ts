@@ -9,11 +9,8 @@ const OFFSCREEN_PATH = 'offscreen.html'
 
 let creating: Promise<void> | null = null
 
-/** 是否已有 offscreen 文档。 */
+/** 是否已有 offscreen 文档（Chrome 116+ `getContexts`；不再探测已移除的 `hasDocument`）。 */
 async function hasOffscreenDocument(): Promise<boolean> {
-  if (typeof chrome.offscreen?.hasDocument === 'function') {
-    return chrome.offscreen.hasDocument()
-  }
   const contexts = await chrome.runtime.getContexts({
     contextTypes: ['OFFSCREEN_DOCUMENT'],
     documentUrls: [chrome.runtime.getURL(OFFSCREEN_PATH)]

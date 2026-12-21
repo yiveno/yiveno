@@ -40,7 +40,6 @@ const DEVICE_SCOPED_KEYS: Readonly<Record<string, string>> = {
   'yiveno.firstDataEncouragementShown': '本机首次鼓励条',
   'yiveno.websiteConnectBannerDismissed': '本机横幅关闭记忆',
   'yiveno.coldStartPostReleaseBannerDismissedReadyAt': '本机冷启动条关闭',
-  'yiveno.uiLocaleCatalog.v2': '本机 locale catalog 缓存',
   'yiveno.dev.warnErrorLogRing.v1': '本机开发者 warn 环（非账号）',
   'yiveno.dev.lastSaneFusionDecision':
     '本机 DEV：最近一次 SANE 融合判定快照（session；非账号；不含 clue）',

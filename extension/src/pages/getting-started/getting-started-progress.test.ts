@@ -102,7 +102,7 @@ describe('getting-started-progress', () => {
     expect(deriveGettingStartedExcerptPhase(2)).toBe('ready')
   })
 
-  it('shouldRefreshGettingStartedProgress 关心 firstRecall、摘录次数与 settings', () => {
+  it('shouldRefreshGettingStartedProgress 关心 firstRecall、摘录次数、settings 与书签导入', () => {
     expect(
       shouldRefreshGettingStartedProgress(
         { [FIRST_RECALL_OPEN_DONE_LOCAL_KEY]: { newValue: true } },
@@ -117,6 +117,12 @@ describe('getting-started-progress', () => {
     ).toBe(true)
     expect(
       shouldRefreshGettingStartedProgress({ 'yiveno.userSettings': { newValue: {} } }, 'local')
+    ).toBe(true)
+    expect(
+      shouldRefreshGettingStartedProgress(
+        { 'yiveno:chrome_bookmark_import': { newValue: { status: 'running' } } },
+        'local'
+      )
     ).toBe(true)
     expect(shouldRefreshGettingStartedProgress({}, 'session')).toBe(false)
   })

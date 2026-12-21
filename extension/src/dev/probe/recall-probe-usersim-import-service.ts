@@ -22,6 +22,7 @@ import { keywordIndexRepository } from '@/infrastructure/indexeddb/keyword-index
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
+import { yieldMain } from '@/infrastructure/runtime/scheduler'
 import { readProbeKeyIdMap, writeProbeKeyIdMap } from '@/dev/probe/probe-key-id-map-storage'
 import { mergeProbeUsersimBehaviorUrls } from '@/dev/probe/probe-usersim-behavior-urls-storage'
 
@@ -41,12 +42,6 @@ export type UserSimImportResult = {
   mappedAdded: number
   behaviorStatsImported: number
   behaviorStatsSkipped: number
-}
-
-function yieldToEventLoop(): Promise<void> {
-  return new Promise(resolve => {
-    setTimeout(resolve, 0)
-  })
 }
 
 function usersimMapKey(originalId: string): string {
@@ -189,7 +184,7 @@ export async function importUserSimVisiblePackage(
         written: Math.min(offset + chunk.length, toWrite.length),
         total: toWrite.length
       })
-      await yieldToEventLoop()
+      await yieldMain()
     }
 
     let behaviorStatsImported = 0

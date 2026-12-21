@@ -104,6 +104,11 @@ import { SELECTION_TOOLBAR_CRITICAL_MESSAGE_KEYS } from '@/infrastructure/i18n/s
 import type { MessageKey } from '@/infrastructure/i18n/message-keys'
 import { writeRecallPrefill } from '@/infrastructure/storage/first-recall-onboarding-storage'
 import { getAppIconNodes, getAppIconViewBox, type AppIconName } from '@/ui/icons/icon-paths'
+import {
+  adoptShadowCss,
+  closeContentPopoverHost,
+  openContentPopoverHost
+} from '@/content/selection-toolbar/adopt-shadow-styles'
 import { getSelectionToolbarShadowStyles } from '@/content/selection-toolbar/selection-toolbar-shadow-styles'
 
 /*
@@ -805,7 +810,9 @@ function ensureToolbarHost(): void {
   }
 
   // 扩展热重载后旧 host 可能残留；先清再挂，避免只剩旧版单按钮
-  document.getElementById(TOOLBAR_HOST_ID)?.remove()
+  const staleHost = document.getElementById(TOOLBAR_HOST_ID)
+  closeContentPopoverHost(staleHost)
+  staleHost?.remove()
 
   const saveLabel = safeT('context_menu_save_selection')
   const findLabel = safeT('selection_toolbar_try_recall')
@@ -820,7 +827,6 @@ function ensureToolbarHost(): void {
   hostElement.style.position = 'fixed'
   hostElement.style.top = '0'
   hostElement.style.left = '0'
-  hostElement.style.zIndex = '2147483646'
   hostElement.style.pointerEvents = 'none'
   applyColorSchemeToElement(
     hostElement,
@@ -829,9 +835,7 @@ function ensureToolbarHost(): void {
   applyAccentPreferenceToElement(hostElement, accentPreference)
 
   shadowRoot = hostElement.attachShadow({ mode: 'closed' })
-
-  const style = document.createElement('style')
-  style.textContent = getSelectionToolbarShadowStyles()
+  adoptShadowCss(shadowRoot, getSelectionToolbarShadowStyles())
 
   actionsRow = document.createElement('div')
   actionsRow.className = 'toolbar'
@@ -1081,8 +1085,9 @@ function ensureToolbarHost(): void {
   shellElement = document.createElement('div')
   shellElement.className = 'shell'
   shellElement.append(actionsRow, notePanel, regionConfirmPanel, savedFeedbackPanel)
-  shadowRoot.append(style, shellElement)
+  shadowRoot.append(shellElement)
   document.documentElement.appendChild(hostElement)
+  openContentPopoverHost(hostElement)
   uiMode = 'actions'
   buttonState = 'idle'
 }
@@ -3266,7 +3271,9 @@ export function bootSelectionToolbar(options?: { translate?: TranslateFn }): boo
   }
 
   writeBootFlag(runtimeId)
-  document.getElementById(TOOLBAR_HOST_ID)?.remove()
+  const rebootHost = document.getElementById(TOOLBAR_HOST_ID)
+  closeContentPopoverHost(rebootHost)
+  rebootHost?.remove()
   installPageApi()
   registerListeners()
   warnIfSelectionToolbarMessagesMissing(SELECTION_TOOLBAR_CRITICAL_MESSAGE_KEYS)

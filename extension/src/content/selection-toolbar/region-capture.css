@@ -8,7 +8,6 @@
   all: initial;
   position: fixed;
   inset: 0;
-  z-index: 2147483647;
   display: block;
   font-family:
     ui-sans-serif,
@@ -20,6 +19,15 @@
   cursor: crosshair;
   user-select: none;
   pointer-events: auto;
+}
+
+:host(:popover-open) {
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: visible;
 }
 
 :host([data-color-scheme='light']) {

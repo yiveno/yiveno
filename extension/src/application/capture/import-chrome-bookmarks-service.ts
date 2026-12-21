@@ -10,8 +10,9 @@ import { finalizeChromeBookmarkSyncAfterImport } from '@/application/capture/chr
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import { memoryItemService } from '@/application/memory/memory-item-service'
 import { readChromeBookmarkLeaves } from '@/infrastructure/browser/chrome-bookmark-reader'
-import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
 import { logger } from '@/infrastructure/logging/logger'
+import { yieldMain } from '@/infrastructure/runtime/scheduler'
+import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
 
 /**
  * 读取当前 owner 未软删的 bookmark 条数；失败返回 null（库存未知，不误触发重跑）。
@@ -22,12 +23,6 @@ async function countActiveBookmarkInventoryOrNull(): Promise<number | null> {
   } catch {
     return null
   }
-}
-
-function yieldToEventLoop(): Promise<void> {
-  return new Promise(resolve => {
-    setTimeout(resolve, 0)
-  })
 }
 
 let importInFlight: Promise<ChromeBookmarkImportState> | null = null
@@ -244,7 +239,7 @@ async function runChromeBookmarkImport(
         totalCount,
         startedAt
       })
-      await yieldToEventLoop()
+      await yieldMain()
     }
 
     if (startOffset > 0) {

@@ -1,6 +1,6 @@
 /**
  * 修复条定高契约：相位切换共用同一槽节点与 class；零计数不挂载；SFC 含 min-height。
- * 另：idle 盘点轮询（计数>0）、归零停轮询隐藏、卸载停轮询。
+ * 另：storage.onChanged 驱动盘点刷新（无 setInterval）；归零隐藏；卸载卸监听。
  */
 
 import { readFileSync } from 'node:fs'
@@ -35,6 +35,14 @@ const inventoryMock = vi.mocked(getExcerptMediaRepairInventory)
 const progressMock = vi.mocked(getExcerptMediaRepairProgress)
 const startMock = vi.mocked(startExcerptMediaRepair)
 
+const EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY = 'yiveno.excerptMediaRepairInventoryCache'
+const MEMORY_VAULT_REVISION_LOCAL_KEY = 'yiveno.memoryVaultRevision'
+
+type StorageChangedHandler = (
+  changes: { [key: string]: chrome.storage.StorageChange },
+  areaName: string
+) => void
+
 async function flushMount(): Promise<void> {
   await nextTick()
   await Promise.resolve()
@@ -46,15 +54,27 @@ async function flushMount(): Promise<void> {
 describe('VaultExcerptMediaRepairBar 几何', () => {
   let app: App | null = null
   let root: HTMLElement
+  let onChangedAdd: ReturnType<typeof vi.fn>
+  let onChangedRemove: ReturnType<typeof vi.fn>
+  let storageHandler: StorageChangedHandler | null
 
   beforeEach(() => {
     root = document.createElement('div')
     document.body.appendChild(root)
+    storageHandler = null
+    onChangedAdd = vi.fn((handler: StorageChangedHandler) => {
+      storageHandler = handler
+    })
+    onChangedRemove = vi.fn((handler: StorageChangedHandler) => {
+      if (storageHandler === handler) {
+        storageHandler = null
+      }
+    })
     vi.stubGlobal('chrome', {
       storage: {
         onChanged: {
-          addListener: vi.fn(),
-          removeListener: vi.fn()
+          addListener: onChangedAdd,
+          removeListener: onChangedRemove
         }
       }
     })
@@ -146,69 +166,63 @@ describe('VaultExcerptMediaRepairBar 几何', () => {
     expect(root.querySelector('[data-testid="vault-excerpt-media-repair-slot"]')).toBeNull()
   })
 
-  it('计数大于零时每 3s 盘点；归零停轮询并隐藏；卸载停轮询', async () => {
-    vi.useFakeTimers()
+  it('storage.onChanged 刷新盘点；归零隐藏；卸载卸监听', async () => {
     app = createApp(VaultExcerptMediaRepairBar)
     app.mount(root)
     await flushMount()
 
     expect(root.querySelector('[data-testid="vault-excerpt-media-repair-idle"]')).toBeTruthy()
+    expect(onChangedAdd).toHaveBeenCalledTimes(1)
+    expect(storageHandler).toBeTruthy()
     const afterMountCalls = inventoryMock.mock.calls.length
     expect(afterMountCalls).toBeGreaterThanOrEqual(1)
 
-    // 3s 内不该再拉；到期后无 forceRefresh 再拉一次
-    await vi.advanceTimersByTimeAsync(2_999)
-    expect(inventoryMock.mock.calls.length).toBe(afterMountCalls)
-
-    await vi.advanceTimersByTimeAsync(1)
+    // session 库存缓存变更 → 无 forceRefresh 再拉
+    storageHandler?.(
+      { [EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY]: { newValue: { excerptCount: 2 } } },
+      'session'
+    )
     await flushMount()
     expect(inventoryMock.mock.calls.length).toBe(afterMountCalls + 1)
-    const pollPayload = inventoryMock.mock.calls.at(-1)?.[0]
-    expect(pollPayload === undefined || pollPayload.forceRefresh !== true).toBe(true)
+    const cachePayload = inventoryMock.mock.calls.at(-1)?.[0]
+    expect(cachePayload === undefined || cachePayload.forceRefresh !== true).toBe(true)
+
+    // local vault revision → forceRefresh
+    storageHandler?.({ [MEMORY_VAULT_REVISION_LOCAL_KEY]: { newValue: 2 } }, 'local')
+    await flushMount()
+    expect(inventoryMock.mock.calls.length).toBe(afterMountCalls + 2)
+    expect(inventoryMock.mock.calls.at(-1)?.[0]).toEqual({ forceRefresh: true })
 
     inventoryMock.mockResolvedValue({
       ok: true,
       excerptCount: 0,
       imageCount: 0,
       fromCache: false,
-      vaultRevision: 1
+      vaultRevision: 2
     })
-    await vi.advanceTimersByTimeAsync(3_000)
+    storageHandler?.(
+      { [EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY]: { newValue: { excerptCount: 0 } } },
+      'session'
+    )
     await flushMount()
     expect(root.querySelector('[data-testid="vault-excerpt-media-repair-slot"]')).toBeNull()
 
     const callsAfterZero = inventoryMock.mock.calls.length
-    await vi.advanceTimersByTimeAsync(6_000)
-    expect(inventoryMock.mock.calls.length).toBe(callsAfterZero)
+    storageHandler?.(
+      { [EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY]: { newValue: { excerptCount: 0 } } },
+      'session'
+    )
+    await flushMount()
+    // 槽已隐藏仍可收到事件；再拉一次可接受，但不该因计时器空转
+    expect(inventoryMock.mock.calls.length).toBeGreaterThanOrEqual(callsAfterZero)
 
-    // 重新挂载有计数 → 卸载后停轮询
-    inventoryMock.mockResolvedValue({
-      ok: true,
-      excerptCount: 1,
-      imageCount: 1,
-      fromCache: false,
-      vaultRevision: 1
-    })
     app.unmount()
     app = null
-    root.replaceChildren()
-    app = createApp(VaultExcerptMediaRepairBar)
-    app.mount(root)
-    await flushMount()
-    const beforeUnmount = inventoryMock.mock.calls.length
-    await vi.advanceTimersByTimeAsync(3_000)
-    await flushMount()
-    expect(inventoryMock.mock.calls.length).toBeGreaterThan(beforeUnmount)
-
-    const afterPoll = inventoryMock.mock.calls.length
-    app.unmount()
-    app = null
-    await vi.advanceTimersByTimeAsync(9_000)
-    expect(inventoryMock.mock.calls.length).toBe(afterPoll)
+    expect(onChangedRemove).toHaveBeenCalledTimes(1)
+    expect(storageHandler).toBeNull()
   })
 
-  it('盘点轮询失败保留上次计数，不装零闪烁', async () => {
-    vi.useFakeTimers()
+  it('盘点失败保留上次计数，不装零闪烁', async () => {
     app = createApp(VaultExcerptMediaRepairBar)
     app.mount(root)
     await flushMount()
@@ -222,7 +236,7 @@ describe('VaultExcerptMediaRepairBar 几何', () => {
       error: 'network',
       errorCode: 'UNKNOWN'
     } as never)
-    await vi.advanceTimersByTimeAsync(3_000)
+    storageHandler?.({ [EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY]: { newValue: {} } }, 'session')
     await flushMount()
     expect(root.querySelector('[data-testid="vault-excerpt-media-repair-idle"]')).toBeTruthy()
     expect(

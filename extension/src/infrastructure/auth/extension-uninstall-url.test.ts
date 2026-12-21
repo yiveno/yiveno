@@ -22,9 +22,8 @@ describe('extension-uninstall-url', () => {
         }
       },
       runtime: {
-        setUninstallURL: vi.fn((_url: string, cb?: () => void) => {
-          cb?.()
-        }),
+        // Chrome 99+：原生 Promise，无回调
+        setUninstallURL: vi.fn(async (_url: string) => undefined),
         lastError: undefined
       }
     })
@@ -50,8 +49,7 @@ describe('extension-uninstall-url', () => {
   it('ensure 无 storage token 时登记无 token 反馈 URL', async () => {
     await ensureExtensionUninstallFeedbackUrl()
     expect(chrome.runtime.setUninstallURL).toHaveBeenCalledWith(
-      'https://yiveno.com/auth/extension-uninstalled',
-      expect.any(Function)
+      'https://yiveno.com/auth/extension-uninstalled'
     )
   })
 
@@ -61,10 +59,7 @@ describe('extension-uninstall-url', () => {
       [UNINSTALL_REVOKE_TOKEN_STORAGE_KEY]: { token }
     }))
     await ensureExtensionUninstallFeedbackUrl()
-    expect(chrome.runtime.setUninstallURL).toHaveBeenCalledWith(
-      expect.stringContaining(token),
-      expect.any(Function)
-    )
+    expect(chrome.runtime.setUninstallURL).toHaveBeenCalledWith(expect.stringContaining(token))
   })
 
   it('register 写入 storage 并 setUninstallURL', async () => {
@@ -73,20 +68,16 @@ describe('extension-uninstall-url', () => {
     expect(chrome.storage.local.set).toHaveBeenCalledWith({
       [UNINSTALL_REVOKE_TOKEN_STORAGE_KEY]: { token }
     })
-    expect(chrome.runtime.setUninstallURL).toHaveBeenCalledWith(
-      expect.stringContaining(token),
-      expect.any(Function)
-    )
+    expect(chrome.runtime.setUninstallURL).toHaveBeenCalledWith(expect.stringContaining(token))
   })
 
   it('register 空 token 清 storage 仍保留反馈 URL', async () => {
     await registerExtensionUninstallRevoke(null)
     expect(chrome.storage.local.remove).toHaveBeenCalled()
     expect(chrome.runtime.setUninstallURL).toHaveBeenCalledWith(
-      'https://yiveno.com/auth/extension-uninstalled',
-      expect.any(Function)
+      'https://yiveno.com/auth/extension-uninstalled'
     )
-    expect(chrome.runtime.setUninstallURL).not.toHaveBeenCalledWith('', expect.any(Function))
+    expect(chrome.runtime.setUninstallURL).not.toHaveBeenCalledWith('')
   })
 
   it('clear 带 revokeRemote 会 POST 再保留无 token 反馈 URL', async () => {
@@ -100,10 +91,9 @@ describe('extension-uninstall-url', () => {
       expect.objectContaining({ method: 'POST' })
     )
     expect(chrome.runtime.setUninstallURL).toHaveBeenCalledWith(
-      'https://yiveno.com/auth/extension-uninstalled',
-      expect.any(Function)
+      'https://yiveno.com/auth/extension-uninstalled'
     )
-    expect(chrome.runtime.setUninstallURL).not.toHaveBeenCalledWith('', expect.any(Function))
+    expect(chrome.runtime.setUninstallURL).not.toHaveBeenCalledWith('')
   })
 
   it('clear 无 token 时用 deviceTokenFallback 走 device-revoke-self', async () => {
@@ -121,8 +111,7 @@ describe('extension-uninstall-url', () => {
       })
     )
     expect(chrome.runtime.setUninstallURL).toHaveBeenCalledWith(
-      'https://yiveno.com/auth/extension-uninstalled',
-      expect.any(Function)
+      'https://yiveno.com/auth/extension-uninstalled'
     )
   })
 })

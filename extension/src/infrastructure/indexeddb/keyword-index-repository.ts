@@ -34,6 +34,7 @@ import {
 } from '@/infrastructure/indexeddb/keyword-index-types'
 import { listDistinctOwnerIdsFromStore } from '@/infrastructure/indexeddb/list-distinct-owner-ids'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
+import { yieldMain } from '@/infrastructure/runtime/scheduler'
 
 function parseMeta(raw: unknown): KeywordIndexMeta | null {
   const parsed = KeywordIndexMetaSchema.safeParse(raw)
@@ -341,6 +342,9 @@ export class KeywordIndexRepository {
     }
 
     const tokenToIds = new Map<string, string[]>()
+    // 纯内存阶段每 250 条让出主线程（禁止在下方 IDB 事务内 await yield）
+    const YIELD_EVERY = 250
+    let processed = 0
     for (const item of items) {
       let indexed: MemoryItem = item
       if (item.type === 'text_excerpt') {
@@ -362,6 +366,10 @@ export class KeywordIndexRepository {
         } else {
           tokenToIds.set(token, [item.id])
         }
+      }
+      processed += 1
+      if (processed % YIELD_EVERY === 0) {
+        await yieldMain()
       }
     }
 

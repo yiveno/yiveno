@@ -53,6 +53,10 @@ import { normalizePagePreviewUrlKey } from '@/infrastructure/indexeddb/page-prev
 import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
 import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
+import {
+  idbIndexGetAllKeys,
+  idbIndexGetAllValues
+} from '@/infrastructure/indexeddb/idb-index-get-all'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { logger } from '@/infrastructure/logging/logger'
 import { readChromeBookmarkDeleteTombstoneIds } from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
@@ -737,42 +741,31 @@ export class MemoryItemRepository {
       const upper = options.type ? [ownerId, options.type, '\uffff'] : [ownerId, '\uffff']
       const range = IDBKeyRange.bound(lower, upper)
 
+      // Chrome 141+ 批读；有软删/query 过滤时在 JS 侧分页（条目无大二进制）
+      const raws = await idbIndexGetAllValues(index, {
+        query: range,
+        direction: cursorDirection
+      })
       const items: MemoryItem[] = []
       let skipped = 0
-      await new Promise<void>((resolve, reject) => {
-        const request = index.openCursor(range, cursorDirection)
-
-        request.onsuccess = () => {
-          const cursor = request.result
-          if (!cursor) {
-            resolve()
-            return
-          }
-
-          const item = safeParseMemoryItem(cursor.value)
-          if (
-            item &&
-            (includeDeleted || item.deletedAt == null) &&
-            memoryItemMatchesVaultQuery(item, normalizedQuery)
-          ) {
-            if (skipped < offset) {
-              skipped += 1
-            } else {
-              items.push(item)
-            }
-          }
-
-          if (items.length >= limit) {
-            resolve()
-            return
-          }
-
-          cursor.continue()
+      for (const raw of raws) {
+        const item = safeParseMemoryItem(raw)
+        if (
+          !item ||
+          !(includeDeleted || item.deletedAt == null) ||
+          !memoryItemMatchesVaultQuery(item, normalizedQuery)
+        ) {
+          continue
         }
-
-        request.onerror = () => reject(request.error ?? new Error('IndexedDB 游标读取失败'))
-      })
-
+        if (skipped < offset) {
+          skipped += 1
+          continue
+        }
+        items.push(item)
+        if (items.length >= limit) {
+          break
+        }
+      }
       return items
     })
   }
@@ -1250,27 +1243,17 @@ export class MemoryItemRepository {
       const upper = options.type ? [ownerId, options.type, '\uffff'] : [ownerId, '\uffff']
       const range = IDBKeyRange.bound(lower, upper)
 
-      const items: MemoryItem[] = []
-      await new Promise<void>((resolve, reject) => {
-        const request = index.openCursor(range, cursorDirection)
-        request.onsuccess = () => {
-          const cursor = request.result
-          if (!cursor) {
-            resolve()
-            return
-          }
-          const item = safeParseMemoryItem(cursor.value)
-          if (
-            item &&
-            item.deletedAt == null &&
-            memoryItemMatchesVaultQuery(item, normalizedQuery)
-          ) {
-            items.push(item)
-          }
-          cursor.continue()
-        }
-        request.onerror = () => reject(request.error ?? new Error('IndexedDB 游标读取失败'))
+      const raws = await idbIndexGetAllValues(index, {
+        query: range,
+        direction: cursorDirection
       })
+      const items: MemoryItem[] = []
+      for (const raw of raws) {
+        const item = safeParseMemoryItem(raw)
+        if (item && item.deletedAt == null && memoryItemMatchesVaultQuery(item, normalizedQuery)) {
+          items.push(item)
+        }
+      }
       return items
     })
   }
@@ -1293,23 +1276,34 @@ export class MemoryItemRepository {
       const upper = type ? [ownerId, type, '\uffff'] : [ownerId, '\uffff']
       const range = IDBKeyRange.bound(lower, upper)
 
-      return new Promise<boolean>((resolve, reject) => {
-        const request = index.openCursor(range, 'prev')
-        request.onsuccess = () => {
-          const cursor = request.result
-          if (!cursor) {
-            resolve(false)
-            return
-          }
-          const item = safeParseMemoryItem(cursor.value)
-          if (item && item.deletedAt == null) {
-            resolve(true)
-            return
-          }
-          cursor.continue()
-        }
-        request.onerror = () => reject(request.error ?? new Error('IndexedDB 游标读取失败'))
+      // 按批取 200，命中即停（避免软删行占满单次 count:1）
+      const BATCH = 200
+      let fetched = 0
+      // 无原生续读游标时：整段批读后扫描；大库仍优于逐行 IPC
+      const raws = await idbIndexGetAllValues(index, {
+        query: range,
+        direction: 'prev',
+        count: BATCH
       })
+      for (const raw of raws) {
+        fetched += 1
+        const item = safeParseMemoryItem(raw)
+        if (item && item.deletedAt == null) {
+          return true
+        }
+      }
+      if (fetched < BATCH) {
+        return false
+      }
+      // 首批全是软删：再拉全量扫（罕见）
+      const rest = await idbIndexGetAllValues(index, { query: range, direction: 'prev' })
+      for (const raw of rest) {
+        const item = safeParseMemoryItem(raw)
+        if (item && item.deletedAt == null) {
+          return true
+        }
+      }
+      return false
     })
   }
 
@@ -1439,25 +1433,14 @@ export class MemoryItemRepository {
       const store = transaction.objectStore(MEMORY_ITEM_STORE)
       const index = store.index(MEMORY_ITEM_INDEX_BY_OWNER_UPDATED)
       const range = IDBKeyRange.bound([ownerId, ''], [ownerId, '\uffff'])
+      const raws = await idbIndexGetAllValues(index, { query: range, direction: 'next' })
       const items: MemoryItem[] = []
-
-      await new Promise<void>((resolve, reject) => {
-        const request = index.openCursor(range)
-        request.onsuccess = () => {
-          const cursor = request.result
-          if (!cursor) {
-            resolve()
-            return
-          }
-          const item = safeParseMemoryItem(cursor.value)
-          if (item && (includeDeleted || item.deletedAt == null)) {
-            items.push(item)
-          }
-          cursor.continue()
+      for (const raw of raws) {
+        const item = safeParseMemoryItem(raw)
+        if (item && (includeDeleted || item.deletedAt == null)) {
+          items.push(item)
         }
-        request.onerror = () => reject(request.error ?? new Error('IndexedDB 游标读取失败'))
-      })
-
+      }
       return items
     })
   }
@@ -1483,29 +1466,18 @@ export class MemoryItemRepository {
         false,
         false
       )
+      const raws = await idbIndexGetAllValues(index, { query: range, direction: 'next' })
       const items: MemoryItem[] = []
-
-      await new Promise<void>((resolve, reject) => {
-        const request = index.openCursor(range)
-        request.onsuccess = () => {
-          const cursor = request.result
-          if (!cursor) {
-            resolve()
-            return
-          }
-          const item = safeParseMemoryItem(cursor.value)
-          if (
-            item &&
-            item.updatedAt >= updatedAfterInclusive &&
-            (includeDeleted || item.deletedAt == null)
-          ) {
-            items.push(item)
-          }
-          cursor.continue()
+      for (const raw of raws) {
+        const item = safeParseMemoryItem(raw)
+        if (
+          item &&
+          item.updatedAt >= updatedAfterInclusive &&
+          (includeDeleted || item.deletedAt == null)
+        ) {
+          items.push(item)
         }
-        request.onerror = () => reject(request.error ?? new Error('IndexedDB 游标读取失败'))
-      })
-
+      }
       return items
     })
   }
@@ -1710,20 +1682,11 @@ export class MemoryItemRepository {
       const index = store.index(MEMORY_ITEM_INDEX_BY_OWNER)
       const range = IDBKeyRange.only(ownerId)
 
-      await new Promise<void>((resolve, reject) => {
-        const request = index.openCursor(range)
-        request.onsuccess = () => {
-          const cursor = request.result
-          if (!cursor) {
-            resolve()
-            return
-          }
-          void requestToPromise(cursor.delete())
-            .then(() => cursor.continue())
-            .catch(reject)
-        }
-        request.onerror = () => reject(request.error ?? new Error('IndexedDB 删除游标失败'))
-      })
+      // getAllKeys + 批量 delete：删除前不反序列化整库 value
+      const keys = await idbIndexGetAllKeys(index, range)
+      for (const key of keys) {
+        await requestToPromise(store.delete(key))
+      }
 
       for (const item of nextItems) {
         await requestToPromise(store.put(item))

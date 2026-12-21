@@ -4,19 +4,11 @@
  * - **Service Worker**：`openRecallSidePanel`（划词等经 `OPEN_RECALL_SHELL`；须在手势链上尽快调用，禁止先 await bootstrap/storage）
  * - **扩展页**：`openRecallSidePanelFromExtensionPage`（Getting Started 等按钮须本页直调；经 SW 会丢用户手势）
  *
- * `@types/chrome` 未覆盖 sidePanel 时用最小本地类型。
+ * 直用 `@types/chrome` 原生 `chrome.sidePanel`（Chrome 114+）。
  */
 
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
-
-/** Side Panel API 最小面（开壳 / 行为）。 */
-interface SidePanelApi {
-  setPanelBehavior(behavior: { openPanelOnActionClick: boolean }): Promise<void>
-  open(options: { tabId?: number; windowId?: number }): Promise<void>
-}
-
-type ChromeWithSidePanel = typeof chrome & { sidePanel?: SidePanelApi }
 
 /** 打开 Side Panel 时可选的窗口/标签上下文（来自用户手势链）。 */
 export interface OpenRecallSidePanelOptions {
@@ -26,33 +18,14 @@ export interface OpenRecallSidePanelOptions {
   windowId?: number
 }
 
-/** 读取运行时 sidePanel API；不可用时返回 undefined。 */
-function getSidePanelApi(): SidePanelApi | undefined {
-  if (typeof chrome === 'undefined') {
-    return undefined
-  }
-  return (chrome as ChromeWithSidePanel).sidePanel
-}
-
 /**
  * 幂等：点工具栏图标打开 Side Panel（须无 action.default_popup）。
  * install / 每次 SW 启动均可调用。
  */
 export async function ensureSidePanelOpensOnActionClick(): Promise<void> {
   const startedAt = flowStart('SidePanel', '配置 openPanelOnActionClick')
-  const api = getSidePanelApi()
-  if (!api) {
-    flowFail(
-      'SidePanel',
-      '配置 openPanelOnActionClick',
-      startedAt,
-      new Error('sidePanel API 不可用')
-    )
-    return
-  }
-
   try {
-    await api.setPanelBehavior({ openPanelOnActionClick: true })
+    await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })
     flowOk('SidePanel', '配置 openPanelOnActionClick', startedAt, { openPanelOnActionClick: true })
   } catch (error) {
     flowFail('SidePanel', '配置 openPanelOnActionClick', startedAt, error)
@@ -70,16 +43,10 @@ export async function ensureSidePanelOpensOnActionClick(): Promise<void> {
  */
 export async function openRecallSidePanel(options: OpenRecallSidePanelOptions = {}): Promise<void> {
   const startedAt = flowStart('SidePanel', '打开 Recall 主壳')
-  const api = getSidePanelApi()
-  if (!api) {
-    const err = new Error('sidePanel API 不可用')
-    flowFail('SidePanel', '打开 Recall 主壳', startedAt, err)
-    throw err
-  }
 
   try {
     if (typeof options.tabId === 'number') {
-      await api.open({ tabId: options.tabId })
+      await chrome.sidePanel.open({ tabId: options.tabId })
       flowOk('SidePanel', '打开 Recall 主壳', startedAt, { via: 'tabId', tabId: options.tabId })
       return
     }
@@ -87,7 +54,7 @@ export async function openRecallSidePanel(options: OpenRecallSidePanelOptions = 
     const windowId =
       typeof options.windowId === 'number' ? options.windowId : chrome.windows.WINDOW_ID_CURRENT
 
-    await api.open({ windowId })
+    await chrome.sidePanel.open({ windowId })
     flowOk('SidePanel', '打开 Recall 主壳', startedAt, {
       via: typeof options.windowId === 'number' ? 'windowId' : 'WINDOW_ID_CURRENT',
       windowId

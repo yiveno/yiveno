@@ -10,6 +10,11 @@ import darkCss from '@yiveno/design-tokens/css/dark.css?raw'
 import semanticColorsCss from '@yiveno/design-tokens/css/semantic-colors.css?raw'
 
 import { remainingEchoCollapseMs } from '@/core/recall/capture-echo-ui'
+import {
+  adoptShadowCss,
+  closeContentPopoverHost,
+  openContentPopoverHost
+} from '@/content/selection-toolbar/adopt-shadow-styles'
 import voiceFeedbackBannerComponentCss from '@/content/selection-toolbar/voice-feedback-banner-component.css?raw'
 import { scopeDesignTokensToShadowHost } from '@/content/selection-toolbar/selection-toolbar-shadow-styles'
 import { applyAccentPreferenceToElement } from '@/ui/color-mode/apply-accent-preference'
@@ -108,6 +113,7 @@ export function dismissVoiceFeedbackBanner(): void {
   dismissDeadlineMs = null
   dismissRemainingMs = VOICE_FEEDBACK_AUTO_DISMISS_MS
   dismissPauseDepth = 0
+  closeContentPopoverHost(activeHost)
   activeHost?.remove()
   activeHost = null
 }
@@ -141,9 +147,7 @@ export function showVoiceFeedbackBanner(input: {
   )
   applyAccentPreferenceToElement(host, input.accentPreference ?? DEFAULT_ACCENT_PREFERENCE)
   const shadow = host.attachShadow({ mode: 'open' })
-
-  const style = doc.createElement('style')
-  style.textContent = getVoiceFeedbackBannerStyles()
+  adoptShadowCss(shadow, getVoiceFeedbackBannerStyles(), doc)
 
   const banner = doc.createElement('div')
   banner.className = 'banner'
@@ -186,8 +190,9 @@ export function showVoiceFeedbackBanner(input: {
   })
 
   banner.append(body, dismissBtn)
-  shadow.append(style, banner)
+  shadow.append(banner)
   doc.documentElement.appendChild(host)
+  openContentPopoverHost(host)
   activeHost = host
 
   const ms = input.autoDismissMs ?? VOICE_FEEDBACK_AUTO_DISMISS_MS

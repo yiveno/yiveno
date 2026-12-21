@@ -40,21 +40,15 @@ export function buildExtensionUninstallPageUrl(token?: string | null): string {
   return url.toString()
 }
 
-function setChromeUninstallUrl(url: string): Promise<void> {
-  return new Promise(resolve => {
-    try {
-      chrome.runtime.setUninstallURL(url, () => {
-        const err = chrome.runtime.lastError
-        if (err?.message) {
-          logger.warn('Auth', 'setUninstallURL 失败', { message: err.message })
-        }
-        resolve()
-      })
-    } catch (error) {
-      logger.warn('Auth', 'setUninstallURL 异常', error)
-      resolve()
-    }
-  })
+/** 登记卸载落地页（Chrome 99+ Promise；失败只 warn）。 */
+async function setChromeUninstallUrl(url: string): Promise<void> {
+  try {
+    await chrome.runtime.setUninstallURL(url)
+  } catch (error) {
+    logger.warn('Auth', 'setUninstallURL 失败', {
+      error: error instanceof Error ? error.message : String(error)
+    })
+  }
 }
 
 /**
@@ -102,7 +96,8 @@ export async function postExtensionUninstallRevoke(token: string): Promise<boole
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token: trimmed })
+      body: JSON.stringify({ token: trimmed }),
+      signal: AbortSignal.timeout(8_000)
     })
     if (!res.ok) {
       logger.warn('Auth', '卸载 revoke API 非成功', {
@@ -137,7 +132,8 @@ export async function postDeviceRevokeSelf(deviceToken: string): Promise<boolean
         authorization: `Bearer ${trimmed}`,
         'content-type': 'application/json'
       },
-      body: '{}'
+      body: '{}',
+      signal: AbortSignal.timeout(8_000)
     })
     if (!res.ok) {
       logger.warn('Auth', 'device-revoke-self 非成功', {

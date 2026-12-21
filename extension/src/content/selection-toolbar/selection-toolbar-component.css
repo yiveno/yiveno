@@ -8,6 +8,16 @@
   all: initial;
 }
 
+/* Top Layer popover：重置 UA 默认居中/边框，定位仍靠 JS fixed */
+:host(:popover-open) {
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: visible;
+}
+
 :host([data-color-scheme='light']) {
   color-scheme: light;
 }

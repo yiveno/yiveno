@@ -31,7 +31,7 @@ describe('website scrolling scrollbar 契约', () => {
     expect(shared).toMatch(/SCROLLING_SCROLLBAR_PROXIMITY_PX\s*=\s*24/)
     expect(shared).toMatch(/SCROLLING_SCROLLBAR_FADING_CLASS/)
     expect(shared).toMatch(/enterFading|fading/)
-    expect(shared).toMatch(/addEventListener\('scroll',\s*onScroll,\s*true\)/)
+    expect(shared).toMatch(/addEventListener\('scroll',\s*onScroll,\s*scrollListenerOpts\)/)
     expect(shared).toMatch(/pointermove/)
     expect(shared).toMatch(/findProximityScrollContainer/)
     expect(shared).toMatch(/resolveScrollTarget|scrollingElement/)

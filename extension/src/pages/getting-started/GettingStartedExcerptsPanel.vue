@@ -36,8 +36,6 @@ const trySidePanelBusy = ref(false)
 const oralClues = computed(() => [t('getting_started_sample_clue')])
 const sourceUnlocked = computed(() => true)
 
-let pollTimer: ReturnType<typeof setInterval> | null = null
-
 const {
   clueDraft,
   recallBusy,
@@ -136,22 +134,14 @@ function handleDocumentVisibilityChange(): void {
 
 onMounted(() => {
   void refreshExcerpts()
+  // 摘录次数 / settings 变更推送；可见回前台补快照——不再 setInterval
   chrome.storage.onChanged.addListener(handleStorageChanged)
   document.addEventListener('visibilitychange', handleDocumentVisibilityChange)
-  pollTimer = setInterval(() => {
-    if (inventoryLoadState.value === 'ready' && vaultPhase.value === 'empty') {
-      void refreshExcerpts()
-    }
-  }, 2000)
 })
 
 onUnmounted(() => {
   chrome.storage.onChanged.removeListener(handleStorageChanged)
   document.removeEventListener('visibilitychange', handleDocumentVisibilityChange)
-  if (pollTimer !== null) {
-    clearInterval(pollTimer)
-    pollTimer = null
-  }
 })
 </script>
 

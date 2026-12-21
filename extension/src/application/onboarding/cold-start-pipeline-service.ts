@@ -10,6 +10,7 @@ import {
   getChromeBookmarkImportStatus,
   scheduleEnsureChromeBookmarksImportedIfNeeded
 } from '@/application/capture/import-chrome-bookmarks-service'
+import { CHROME_BOOKMARK_IMPORT_STORAGE_KEY } from '@/core/memory/chrome-bookmark-import-state'
 import { ensureMemoryEnrichmentBackfilled } from '@/application/memory/ensure-memory-enrichment-backfill'
 import {
   runSilentMemoryEmbeddingMaintenance,
@@ -54,7 +55,8 @@ export const COLD_START_LLM_ENQUEUE_LIMIT = 40
 const COLD_START_LLM_SCAN_LIMIT = 10000
 
 let pipelineInFlight: Promise<ColdStartPipelineState> | null = null
-let importProgressTimer: ReturnType<typeof setInterval> | null = null
+let importProgressListener:
+  ((changes: Record<string, chrome.storage.StorageChange>, areaName: string) => void) | null = null
 
 function sleep(ms: number): Promise<void> {
   return new Promise(resolve => {
@@ -170,10 +172,41 @@ async function markReady(
   })
 }
 
-function stopImportProgressPolling(): void {
-  if (importProgressTimer !== null) {
-    clearInterval(importProgressTimer)
-    importProgressTimer = null
+function stopImportProgressListening(): void {
+  if (importProgressListener && typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
+    chrome.storage.onChanged.removeListener(importProgressListener)
+  }
+  importProgressListener = null
+}
+
+function startImportProgressListening(): void {
+  stopImportProgressListening()
+  const onChanged = (
+    changes: Record<string, chrome.storage.StorageChange>,
+    areaName: string
+  ): void => {
+    if (areaName !== 'local' || !(CHROME_BOOKMARK_IMPORT_STORAGE_KEY in changes)) {
+      return
+    }
+    void (async () => {
+      const importState = await getChromeBookmarkImportStatus()
+      if (!importState) {
+        return
+      }
+      await patchState({
+        status: 'running',
+        stage: 'import',
+        version: COLD_START_PIPELINE_VERSION,
+        importImportedCount: importState.importedCount,
+        ...(importState.totalCount !== undefined
+          ? { importTotalCount: importState.totalCount }
+          : {})
+      })
+    })()
+  }
+  importProgressListener = onChanged
+  if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
+    chrome.storage.onChanged.addListener(onChanged)
   }
 }
 
@@ -196,29 +229,12 @@ async function runImportStage(): Promise<{ failed: boolean; error?: string }> {
     startedAt: new Date().toISOString()
   })
 
-  stopImportProgressPolling()
-  importProgressTimer = setInterval(() => {
-    void (async () => {
-      const importState = await getChromeBookmarkImportStatus()
-      if (!importState) {
-        return
-      }
-      await patchState({
-        status: 'running',
-        stage: 'import',
-        version: COLD_START_PIPELINE_VERSION,
-        importImportedCount: importState.importedCount,
-        ...(importState.totalCount !== undefined
-          ? { importTotalCount: importState.totalCount }
-          : {})
-      })
-    })()
-  }, 300)
+  startImportProgressListening()
 
   try {
     // 幂等：Settings/GS 已启动的 bulk 会续跑；已完成则立刻返回
     const result = await ensureChromeBookmarksImported()
-    stopImportProgressPolling()
+    stopImportProgressListening()
     await patchState({
       status: 'running',
       stage: 'import',
@@ -234,7 +250,7 @@ async function runImportStage(): Promise<{ failed: boolean; error?: string }> {
     }
     return { failed: false }
   } catch (error) {
-    stopImportProgressPolling()
+    stopImportProgressListening()
     return {
       failed: true,
       error: error instanceof Error ? error.message : String(error)
@@ -471,12 +487,12 @@ export async function runColdStartPipeline(): Promise<ColdStartPipelineState> {
       return ready
     } catch (error) {
       flowFail('ColdStart', '冷启动 pipeline', startedAt, error)
-      stopImportProgressPolling()
+      stopImportProgressListening()
       return markReady('import_failed', {
         error: error instanceof Error ? error.message : String(error)
       })
     } finally {
-      stopImportProgressPolling()
+      stopImportProgressListening()
       pipelineInFlight = null
     }
   })()
@@ -496,6 +512,6 @@ export function scheduleColdStartPipeline(delayMs = COLD_START_PIPELINE_START_DE
 
 /** 测试用：重置单飞与进度轮询。 */
 export function resetColdStartPipelineForTests(): void {
-  stopImportProgressPolling()
+  stopImportProgressListening()
   pipelineInFlight = null
 }

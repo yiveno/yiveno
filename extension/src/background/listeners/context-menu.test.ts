@@ -65,13 +65,11 @@ function createChromeMock(initial: StorageMap = {}) {
       }
     },
     contextMenus: {
-      update: vi.fn((id: string, _props: unknown, done?: () => void) => {
+      // Chrome 123+：update 返回 Promise；不存在菜单项时 reject
+      update: vi.fn(async (id: string, _props: unknown) => {
         if (!existingMenuIds.has(id)) {
-          lastError = { message: 'No matching item' }
-        } else {
-          lastError = undefined
+          throw new Error('No matching item')
         }
-        done?.()
       }),
       create: vi.fn((props: { id?: string }, done?: () => void) => {
         if (typeof props.id === 'string') {

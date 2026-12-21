@@ -1,6 +1,6 @@
 # Microsoft Edge Add-ons Listing — Yiveno
 
-> Last Updated: 2026-12-08
+> Last Updated: 2026-12-22
 
 <!-- 开发者向：Edge 上架草稿本，与 extension/public/manifest.json + CHROMEWEBSTORE.md 同步维护。商店用户向文案仅美式英语。双店同包见 ADR-020。 -->
 <!-- 维护注记（非审核文案 · ADR-030）：页面注入脚本若从「仅划词 / 用户发起的 Capture 浮层」扩展为「旧痕迹轻提示胶囊 / 阅读时回响」在未保存浏览中主动浮现，必须同批修订本文件 Single Purpose 与 Content scripts 披露（并与 CHROMEWEBSTORE.md 对齐）；能力未上线前不得提前改披露叙事。 -->

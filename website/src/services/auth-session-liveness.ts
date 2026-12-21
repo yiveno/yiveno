@@ -53,6 +53,10 @@ export async function startWebsiteAuthLiveness(
   }
 
   const runProbe = (): void => {
+    // 后台标签不打 getUser，回前台由 visibilitychange 立刻探
+    if (document.visibilityState !== 'visible') {
+      return
+    }
     void probeWebsiteAuthStillValid().then(handleMaybeSignedOut)
   }
 

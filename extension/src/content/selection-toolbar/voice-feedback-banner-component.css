@@ -8,7 +8,6 @@
   position: fixed;
   top: var(--space-md);
   left: 50%;
-  z-index: 2147483647;
   font-family:
     ui-sans-serif,
     system-ui,
@@ -18,6 +17,18 @@
     sans-serif;
   pointer-events: none;
   transform: translateX(-50%);
+}
+
+:host(:popover-open) {
+  top: var(--space-md);
+  left: 50%;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  transform: translateX(-50%);
+  overflow: visible;
 }
 
 :host([data-color-scheme='light']) {

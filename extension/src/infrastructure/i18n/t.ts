@@ -14,10 +14,6 @@ import {
   invalidResponseFetchFailure
 } from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
-import {
-  readChromeStorageSession,
-  writeChromeStorageSession
-} from '@/infrastructure/storage/chrome-storage-session'
 
 export type { TranslateFn } from '@/core/i18n/translate'
 
@@ -30,46 +26,9 @@ interface LocaleMessageEntry {
 
 type LocaleCatalog = Record<string, LocaleMessageEntry>
 
-/**
- * session 缓存键：跨 SW 重启复用已 parse 的目录。
- * v2：带 keyCount 指纹；locale 更新后若仍命中无指纹旧缓存会露出 raw key（设备区真机 2026-12-12）。
- */
-const UI_LOCALE_CATALOG_SESSION_KEY = 'yiveno.uiLocaleCatalog.v2' as const
-
-type LocaleCatalogSessionCache = {
-  locale: UiLocaleId
-  catalog: LocaleCatalog
-  /** 键数量指纹；与包内 messages 不一致则丢弃缓存 */
-  keyCount: number
-}
-
-/** 目录键数量（指纹；避免 messages 增键后 session 旧目录长期挡住 chrome-extension fetch）。 */
+/** 目录键数量（日志用）。 */
 function catalogKeyCount(next: LocaleCatalog): number {
   return Object.keys(next).length
-}
-
-/** 手写校验（无 Zod）：避免 Side Panel 首帧经 t.ts 拖入 Zod 运行时。 */
-function parseLocaleCatalogSessionCache(value: unknown): LocaleCatalogSessionCache | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return null
-  }
-  const record = value as Record<string, unknown>
-  if (record.locale !== 'en' && record.locale !== 'zh_CN') {
-    return null
-  }
-  if (!record.catalog || typeof record.catalog !== 'object' || Array.isArray(record.catalog)) {
-    return null
-  }
-  const catalog = record.catalog as LocaleCatalog
-  const keyCount =
-    typeof record.keyCount === 'number' && Number.isFinite(record.keyCount)
-      ? record.keyCount
-      : catalogKeyCount(catalog)
-  return {
-    locale: record.locale,
-    catalog,
-    keyCount
-  }
 }
 
 /** 当前生效 UI locale（设置加载前按浏览器粗判）。 */
@@ -152,45 +111,6 @@ async function loadLocaleCatalog(locale: UiLocaleId): Promise<LocaleCatalog> {
   return json as LocaleCatalog
 }
 
-/** 尝试从 session 恢复已 parse 目录（同 locale 命中才用）。 */
-async function tryRestoreCatalogFromSession(
-  locale: UiLocaleId
-): Promise<LocaleCatalogSessionCache | null> {
-  try {
-    const cached = await readChromeStorageSession(UI_LOCALE_CATALOG_SESSION_KEY, {
-      safeParse: (value: unknown) => {
-        const data = parseLocaleCatalogSessionCache(value)
-        return data
-          ? { success: true as const, data }
-          : { success: false as const, error: { issues: [] } }
-      }
-    })
-    if (cached && cached.locale === locale) {
-      return cached
-    }
-  } catch (error) {
-    logger.warn('i18n', '读取 locale session 缓存失败，将重新加载', {
-      error: error instanceof Error ? error.message : String(error)
-    })
-  }
-  return null
-}
-
-/** 将目录写入 session，供后续 SW 冷启复用。 */
-async function persistCatalogToSession(locale: UiLocaleId, next: LocaleCatalog): Promise<void> {
-  try {
-    await writeChromeStorageSession(UI_LOCALE_CATALOG_SESSION_KEY, {
-      locale,
-      catalog: next,
-      keyCount: catalogKeyCount(next)
-    })
-  } catch (error) {
-    logger.warn('i18n', '写入 locale session 缓存失败（可忽略）', {
-      error: error instanceof Error ? error.message : String(error)
-    })
-  }
-}
-
 export type InitUiLocaleOptions = {
   /** 已读好的设置；传入则不再 getUserSettings */
   settings?: UserSettings
@@ -271,8 +191,8 @@ export async function initUiLocaleFromSettings(
 
 /**
  * 为指定 locale 装载目录。
- * 优先 fetch 包内 messages（与当前解压扩展一致）；session 仅当 keyCount 指纹一致时复用。
- * 写入前校验仍为当前 effectiveLocale。
+ * 包内 `chrome-extension://` fetch 即本地映射；模块变量 `catalog` 在单次 SW 生命周期常驻，
+ * 不再双写 `chrome.storage.session`（省配额、免先 parse 再丢弃）。
  */
 async function applyCatalogForLocale(locale: UiLocaleId): Promise<void> {
   try {
@@ -284,40 +204,12 @@ async function applyCatalogForLocale(locale: UiLocaleId): Promise<void> {
       })
       return
     }
-    const fetchedCount = catalogKeyCount(next)
-    const cached = await tryRestoreCatalogFromSession(locale)
-    if (cached && cached.keyCount === fetchedCount) {
-      catalog = cached.catalog
-      catalogLocale = locale
-      replyLocaleCatalogs[locale] = cached.catalog
-      logger.info('i18n', '文案目录命中 session 缓存', { locale, keyCount: fetchedCount })
-      return
-    }
-    if (cached && cached.keyCount !== fetchedCount) {
-      logger.info('i18n', '丢弃过期 session 目录（keyCount 不一致）', {
-        locale,
-        cachedKeyCount: cached.keyCount,
-        fetchedKeyCount: fetchedCount
-      })
-    }
     catalog = next
     catalogLocale = locale
     replyLocaleCatalogs[locale] = next
-    await persistCatalogToSession(locale, next)
+    logger.info('i18n', '文案目录已装载', { locale, keyCount: catalogKeyCount(next) })
   } catch (error) {
     if (effectiveLocale !== locale) {
-      return
-    }
-    // fetch 失败时才回落 session（旧包仍可能缺新 key，但优于完全无目录）
-    const cached = await tryRestoreCatalogFromSession(locale)
-    if (cached) {
-      catalog = cached.catalog
-      catalogLocale = locale
-      replyLocaleCatalogs[locale] = cached.catalog
-      logger.warn('i18n', 'fetch 失败，回落 session 目录', {
-        locale,
-        keyCount: cached.keyCount
-      })
       return
     }
     const classified =
@@ -337,7 +229,7 @@ async function applyCatalogForLocale(locale: UiLocaleId): Promise<void> {
 
 /**
  * 若内存尚无目录则加载（bootstrap 延后步 / 按需）。
- * 已有目录或网页 CS 上下文则 no-op；session 缓存命中快速返回。
+ * 已有目录或网页 CS 上下文则 no-op。
  */
 export async function loadUiLocaleCatalogIfNeeded(): Promise<void> {
   if (isWebPageContentScriptContext()) {
@@ -435,15 +327,6 @@ export async function ensureReplyLocaleCatalog(locale: UiLocaleId): Promise<void
         keyCount: catalogKeyCount(next)
       })
     } catch (error) {
-      const cached = await tryRestoreCatalogFromSession(locale)
-      if (cached) {
-        replyLocaleCatalogs[locale] = cached.catalog
-        logger.warn('i18n', '回复语言目录 fetch 失败，回落 session', {
-          locale,
-          keyCount: cached.keyCount
-        })
-        return
-      }
       logger.warn('i18n', '回复语言目录加载失败', {
         locale,
         error: error instanceof Error ? error.message : String(error)

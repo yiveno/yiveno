@@ -1,9 +1,10 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
-    // Astro / Vite 环境：覆盖 base 的 ES2022 目标
-    "lib": ["ESNext"],
-    "target": "ESNext",
+    // 官网跨浏览器：lib 锁 ES2023，防误用扩展 148 专用 ES2025 API（RegExp.escape / Uint8Array.fromBase64 等）
+    // Vite 8 默认 baseline-widely-available 保护语法转译，但不 polyfill 新库方法
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "target": "ES2023",
     "module": "Preserve",
     "jsx": "react-jsx",
 

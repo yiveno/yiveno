@@ -1,3 +1,4 @@
+import { CHROME_BOOKMARK_IMPORT_STORAGE_KEY } from '@/core/memory/chrome-bookmark-import-state'
 import { USER_SETTINGS_STORAGE_KEY } from '@/core/settings/user-settings'
 import {
   EXCERPT_CAPTURE_COUNT_LOCAL_KEY,
@@ -109,7 +110,7 @@ export function deriveGettingStartedExcerptPhase(excerptCount: number): GettingS
   return excerptCount > 0 ? 'ready' : 'empty'
 }
 
-/** local storage 变更是否应刷新引导进度（召回完成 / 摘录次数）。 */
+/** local storage 变更是否应刷新引导进度（召回完成 / 摘录次数 / 书签导入）。 */
 export function shouldRefreshGettingStartedProgress(
   changes: Record<string, unknown>,
   areaName: string
@@ -120,6 +121,7 @@ export function shouldRefreshGettingStartedProgress(
   return (
     FIRST_RECALL_OPEN_DONE_LOCAL_KEY in changes ||
     EXCERPT_CAPTURE_COUNT_LOCAL_KEY in changes ||
-    USER_SETTINGS_STORAGE_KEY in changes
+    USER_SETTINGS_STORAGE_KEY in changes ||
+    CHROME_BOOKMARK_IMPORT_STORAGE_KEY in changes
   )
 }

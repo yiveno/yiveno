@@ -17,6 +17,7 @@ import {
   writeChromeStorageLocal
 } from '@/infrastructure/storage/chrome-storage-local'
 import { logger } from '@/infrastructure/logging/logger'
+import { yieldMain } from '@/infrastructure/runtime/scheduler'
 
 const HISTORY_BATCH_SIZE = 1000
 const HISTORY_WINDOW_MS = 90 * 24 * 60 * 60 * 1000
@@ -25,12 +26,6 @@ const PROGRESS_WRITE_EVERY = 200
 let importInFlight: Promise<BehaviorHistoryImportState> | null = null
 /** 在途取消标记：下一轮 history.search 前检查。 */
 let importCancelRequested = false
-
-function yieldToEventLoop(): Promise<void> {
-  return new Promise(resolve => {
-    setTimeout(resolve, 0)
-  })
-}
 
 /** 读取导入状态（不触发导入）。 */
 export async function getBehaviorHistoryImportStatus(): Promise<BehaviorHistoryImportState | null> {
@@ -276,7 +271,7 @@ async function runBehaviorHistoryImport(): Promise<BehaviorHistoryImportState> {
           scannedCount,
           startedAt
         })
-        await yieldToEventLoop()
+        await yieldMain()
       }
 
       // 游标：下一批 endTime = 本批最老 lastVisitTime（严格更早，避免死循环）

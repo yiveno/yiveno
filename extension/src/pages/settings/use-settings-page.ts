@@ -91,8 +91,14 @@ import {
   type DualThreadContributeBlockReason,
   type DualThreadSketchUploadState
 } from '@/core/recall/dual-thread/dual-thread-consent'
-import type { BehaviorHistoryImportState } from '@/core/behavior/behavior-history-import-state'
-import type { ChromeBookmarkImportState } from '@/core/memory/chrome-bookmark-import-state'
+import {
+  BEHAVIOR_HISTORY_IMPORT_STORAGE_KEY,
+  type BehaviorHistoryImportState
+} from '@/core/behavior/behavior-history-import-state'
+import {
+  CHROME_BOOKMARK_IMPORT_STORAGE_KEY,
+  type ChromeBookmarkImportState
+} from '@/core/memory/chrome-bookmark-import-state'
 import type { ImportErrorCode } from '@/core/messaging/import-messages'
 import { watchAuthSessionStorage } from '@/infrastructure/auth/watch-auth-session-storage'
 import { watchPreferredNameStorage } from '@/infrastructure/data-service/watch-preferred-name-storage'
@@ -298,7 +304,7 @@ export function useSettingsPage() {
   const behaviorImportBusy = ref(false)
   const behaviorClearBusy = ref(false)
   const behaviorClearDone = ref(false)
-  let behaviorImportPollTimer: ReturnType<typeof setInterval> | null = null
+  let behaviorImportListening = false
   let behaviorClearDoneTimer: ReturnType<typeof setTimeout> | null = null
   const savingAiFeatures = ref(false)
   const savingContentExtract = ref(false)
@@ -472,7 +478,7 @@ export function useSettingsPage() {
   const chromeBookmarkImportQueryFailed = ref(false)
   const chromeBookmarkImportErrorCode = ref<ImportErrorCode | null>(null)
   /** 书签导入进度轮询定时器（仅 capture + running/pending）。 */
-  let bookmarkImportPollTimer: ReturnType<typeof setInterval> | null = null
+  let bookmarkImportListening = false
   /** 分区内登录进行中。 */
   const signingIn = ref(false)
   const restoreWorking = ref(false)
@@ -683,13 +689,13 @@ export function useSettingsPage() {
       if (plan.chromeBookmarkImport) {
         void loadChromeBookmarkImportStatus()
       } else {
-        stopBookmarkImportPolling()
+        stopBookmarkImportListening()
       }
       if (plan.privacyLearning) {
         void loadDualThreadLearningStatus()
         void refreshBehaviorImportStatus()
       } else {
-        stopBehaviorImportPolling()
+        stopBehaviorImportListening()
       }
       if (plan.memoryMediaUsage) {
         void loadMemoryMediaUsage()
@@ -758,15 +764,23 @@ export function useSettingsPage() {
         chromeBookmarkImportState.value = null
         chromeBookmarkImportQueryFailed.value = true
         chromeBookmarkImportErrorCode.value = response.errorCode
+        stopBookmarkImportListening()
       } else {
         chromeBookmarkImportState.value = response.state
         chromeBookmarkImportQueryFailed.value = false
         chromeBookmarkImportErrorCode.value = null
+        const status = response.state?.status
+        if (status === 'running' || status === 'pending') {
+          startBookmarkImportListening()
+        } else {
+          stopBookmarkImportListening()
+        }
       }
     } catch {
       chromeBookmarkImportState.value = null
       chromeBookmarkImportQueryFailed.value = true
       chromeBookmarkImportErrorCode.value = null
+      stopBookmarkImportListening()
     }
     await loadBookmarkInventoryCount()
   }
@@ -813,24 +827,13 @@ export function useSettingsPage() {
     resolveChromeBookmarkImportProgressValue(chromeBookmarkImportStatusView.value)
   )
 
-  /** 仅在 capture 且同步进行中时轮询（1500ms）。 */
-  function startBookmarkImportPolling(): void {
-    stopBookmarkImportPolling()
-    bookmarkImportPollTimer = setInterval(() => {
-      const status = chromeBookmarkImportState.value?.status
-      if (activeSection.value !== 'capture' || (status !== 'running' && status !== 'pending')) {
-        stopBookmarkImportPolling()
-        return
-      }
-      void loadChromeBookmarkImportStatus()
-    }, 1500)
+  /** 书签导入进行中：听 storage.onChanged，首屏已 get 快照。 */
+  function startBookmarkImportListening(): void {
+    bookmarkImportListening = true
   }
 
-  function stopBookmarkImportPolling(): void {
-    if (bookmarkImportPollTimer !== null) {
-      clearInterval(bookmarkImportPollTimer)
-      bookmarkImportPollTimer = null
-    }
+  function stopBookmarkImportListening(): void {
+    bookmarkImportListening = false
   }
 
   /** 账号分区内登录（官网 handoff；成功后由 watchAuthSessionStorage 刷新）。 */
@@ -1120,9 +1123,9 @@ export function useSettingsPage() {
       await loadChromeBookmarkImportStatus()
       const status = chromeBookmarkImportState.value?.status
       if (nextValue && (status === 'running' || status === 'pending')) {
-        startBookmarkImportPolling()
+        startBookmarkImportListening()
       } else if (!nextValue) {
-        stopBookmarkImportPolling()
+        stopBookmarkImportListening()
       }
     } catch {
       settingsError.value = t('settings_error_update')
@@ -1131,18 +1134,12 @@ export function useSettingsPage() {
     }
   }
 
-  function stopBehaviorImportPolling(): void {
-    if (behaviorImportPollTimer !== null) {
-      clearInterval(behaviorImportPollTimer)
-      behaviorImportPollTimer = null
-    }
+  function stopBehaviorImportListening(): void {
+    behaviorImportListening = false
   }
 
-  function startBehaviorImportPolling(): void {
-    stopBehaviorImportPolling()
-    behaviorImportPollTimer = setInterval(() => {
-      void refreshBehaviorImportStatus()
-    }, 800)
+  function startBehaviorImportListening(): void {
+    behaviorImportListening = true
   }
 
   async function refreshBehaviorImportStatus(): Promise<void> {
@@ -1157,15 +1154,13 @@ export function useSettingsPage() {
       behaviorHistoryPermissionGranted.value = response.permissionGranted
       behaviorHistoryStatsCount.value = response.statsCount
       if (response.state?.status === 'running') {
-        if (behaviorImportPollTimer === null) {
-          startBehaviorImportPolling()
-        }
+        startBehaviorImportListening()
       } else {
-        stopBehaviorImportPolling()
+        stopBehaviorImportListening()
         behaviorImportBusy.value = false
       }
     } catch {
-      // 轮询失败不打断 UI
+      // 推送刷新失败不打断 UI
     }
   }
 
@@ -1337,7 +1332,7 @@ export function useSettingsPage() {
         }
         behaviorImportState.value = response.state
         if (response.state.status === 'running') {
-          startBehaviorImportPolling()
+          startBehaviorImportListening()
         } else {
           behaviorImportBusy.value = false
         }
@@ -3505,22 +3500,36 @@ export function useSettingsPage() {
   void hydrateAuthTopologyFromLocalSnapshot()
   void hydrateSettingsTogglesFromLocalSnapshot()
 
-  /** vault revision 变更 → 本机 sync 计数本地失效重读（零网络）。 */
-  function onVaultRevisionStorageChanged(
+  /**
+   * local storage 变更：vault revision 重读 sync 计数；
+   * 书签/行为导入键推送进度（替代 setInterval 轮询）。
+   */
+  function onSettingsStorageChanged(
     changes: Record<string, chrome.storage.StorageChange>,
     areaName: string
   ): void {
-    if (areaName !== 'local' || !(MEMORY_VAULT_REVISION_LOCAL_KEY in changes)) {
+    if (areaName !== 'local') {
       return
     }
-    const plan = planSettingsSectionDataLoad({
-      section: activeSection.value,
-      remoteFetchedAtMs: lastRemoteSyncFetchedAtMs
-    })
-    if (!plan.syncLocalCounts) {
-      return
+    if (MEMORY_VAULT_REVISION_LOCAL_KEY in changes) {
+      const plan = planSettingsSectionDataLoad({
+        section: activeSection.value,
+        remoteFetchedAtMs: lastRemoteSyncFetchedAtMs
+      })
+      if (plan.syncLocalCounts) {
+        void refreshSyncStatus({ includeRemote: false })
+      }
     }
-    void refreshSyncStatus({ includeRemote: false })
+    if (bookmarkImportListening && CHROME_BOOKMARK_IMPORT_STORAGE_KEY in changes) {
+      const status = chromeBookmarkImportState.value?.status
+      if (activeSection.value !== 'capture' || (status !== 'running' && status !== 'pending')) {
+        stopBookmarkImportListening()
+      }
+      void loadChromeBookmarkImportStatus()
+    }
+    if (behaviorImportListening && BEHAVIOR_HISTORY_IMPORT_STORAGE_KEY in changes) {
+      void refreshBehaviorImportStatus()
+    }
   }
 
   onMounted(() => {
@@ -3559,7 +3568,7 @@ export function useSettingsPage() {
       })
     })
     void loadSyncRuntime()
-    chrome.storage.onChanged.addListener(onVaultRevisionStorageChanged)
+    chrome.storage.onChanged.addListener(onSettingsStorageChanged)
     window.addEventListener('popstate', handlePopState)
     window.addEventListener('hashchange', handleHashChange)
     document.addEventListener('visibilitychange', handleDocumentVisibilityChange)
@@ -3578,13 +3587,13 @@ export function useSettingsPage() {
     stopWatchWebsiteAuthUi = null
     stopWatchSyncRuntime?.()
     stopWatchSyncRuntime = null
-    chrome.storage.onChanged.removeListener(onVaultRevisionStorageChanged)
+    chrome.storage.onChanged.removeListener(onSettingsStorageChanged)
     if (syncRuntimeStaleTimer != null) {
       clearTimeout(syncRuntimeStaleTimer)
       syncRuntimeStaleTimer = null
     }
-    stopBookmarkImportPolling()
-    stopBehaviorImportPolling()
+    stopBookmarkImportListening()
+    stopBehaviorImportListening()
     if (behaviorClearDoneTimer !== null) {
       clearTimeout(behaviorClearDoneTimer)
       behaviorClearDoneTimer = null

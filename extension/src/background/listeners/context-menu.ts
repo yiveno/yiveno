@@ -29,32 +29,44 @@ function getRegionCaptureTitle(): string {
 let listenersRegistered = false
 let registerMenuInFlight: Promise<void> | null = null
 
-/** 将 chrome.contextMenus 回调转为 Promise，并消费 lastError。 */
-function promisifyContextMenuAction(action: (done: () => void) => void): Promise<void> {
+type ContextMenuContexts = NonNullable<chrome.contextMenus.CreateProperties['contexts']>
+
+/**
+ * `contextMenus.create` 同步返回菜单 ID，不返回 Promise；
+ * 仍须回调消费 `lastError`（切勿 `await create`）。
+ */
+function createContextMenuItem(input: {
+  id: string
+  title: string
+  contexts: ContextMenuContexts
+}): Promise<void> {
   return new Promise((resolve, reject) => {
-    action(() => {
-      const { lastError } = chrome.runtime
-      if (lastError) {
-        reject(new Error(lastError.message))
-        return
+    chrome.contextMenus.create(
+      {
+        id: input.id,
+        title: input.title,
+        contexts: input.contexts
+      },
+      () => {
+        const { lastError } = chrome.runtime
+        if (lastError) {
+          reject(new Error(lastError.message))
+          return
+        }
+        resolve()
       }
-      resolve()
-    })
+    )
   })
 }
 
-type ContextMenuContexts = NonNullable<chrome.contextMenus.CreateProperties['contexts']>
-
-/** 创建或更新单个菜单项（先 update，不存在再 create）。 */
+/** 创建或更新单个菜单项（先 update 原生 Promise，不存在再 create 回调）。 */
 async function upsertContextMenuItem(input: {
   id: string
   title: string
   contexts: ContextMenuContexts
 }): Promise<void> {
   try {
-    await promisifyContextMenuAction(done => {
-      chrome.contextMenus.update(input.id, { title: input.title, contexts: input.contexts }, done)
-    })
+    await chrome.contextMenus.update(input.id, { title: input.title, contexts: input.contexts })
     return
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
@@ -63,16 +75,7 @@ async function upsertContextMenuItem(input: {
     }
   }
 
-  await promisifyContextMenuAction(done => {
-    chrome.contextMenus.create(
-      {
-        id: input.id,
-        title: input.title,
-        contexts: input.contexts
-      },
-      done
-    )
-  })
+  await createContextMenuItem(input)
 }
 
 /** 创建或更新右键菜单项；并发调用会合并为一次。仅在 chrome.runtime.onInstalled 中调用。 */

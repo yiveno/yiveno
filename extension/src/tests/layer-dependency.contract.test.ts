@@ -742,11 +742,6 @@ const CROSS_CUTTING_OUTBOUND_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     from: 'infrastructure/i18n/t.ts',
     to: 'infrastructure/settings/user-settings-service',
     tier: '优先清理'
-  },
-  {
-    from: 'infrastructure/i18n/t.ts',
-    to: 'infrastructure/storage/chrome-storage-session',
-    tier: '优先清理'
   }
 ]
 

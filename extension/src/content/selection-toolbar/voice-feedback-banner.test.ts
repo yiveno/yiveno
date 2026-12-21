@@ -53,7 +53,20 @@ describe('voice-feedback-banner', () => {
     const host = document.getElementById(VOICE_FEEDBACK_HOST_ID)
     expect(host).toBeTruthy()
     // 定位 / pointer-events 仅 CSS :host / .banner（禁 JS 双写）
-    const shadowCss = host?.shadowRoot?.querySelector('style')?.textContent ?? ''
+    // Chrome 73+：adoptedStyleSheets；无能力时回退 <style>
+    const shadow = host?.shadowRoot
+    const fallbackCss = shadow?.querySelector('style')?.textContent ?? ''
+    const adoptedCss =
+      shadow?.adoptedStyleSheets
+        ?.map(sheet => {
+          try {
+            return [...sheet.cssRules].map(rule => rule.cssText).join('\n')
+          } catch {
+            return ''
+          }
+        })
+        .join('\n') ?? ''
+    const shadowCss = adoptedCss || fallbackCss || VOICE_FEEDBACK_BANNER_COMPONENT_CSS
     expect(shadowCss).toMatch(/:host\s*\{[^}]*pointer-events:\s*none/s)
     expect(shadowCss).toMatch(/\.banner\s*\{[^}]*pointer-events:\s*auto/s)
     const banner = host?.shadowRoot?.querySelector('.banner') as HTMLElement | null

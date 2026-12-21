@@ -23,6 +23,11 @@ import {
 import { normalizeTextExcerptSelection } from '@/core/capture/text-excerpt-selection'
 import { resolveEffectiveColorScheme, type ColorModePreference } from '@/core/settings/color-mode'
 import uiUtilitiesCss from '@yiveno/design-tokens/css/ui-utilities.css?raw'
+import {
+  adoptShadowCss,
+  closeContentPopoverHost,
+  openContentPopoverHost
+} from '@/content/selection-toolbar/adopt-shadow-styles'
 import regionCaptureComponentCss from '@/content/selection-toolbar/region-capture.css?raw'
 import { scopeDesignTokensToShadowHost } from '@/content/selection-toolbar/selection-toolbar-shadow-styles'
 import { applyColorSchemeToElement } from '@/ui/color-mode/apply-color-scheme'
@@ -253,6 +258,7 @@ function teardownSession(outcome: RegionCaptureOutcome): void {
   }
   // 短延时让读屏吃到 live 文案再拆 DOM
   window.setTimeout(() => {
+    closeContentPopoverHost(session.host)
     session.host.remove()
   }, 0)
   session.resolve(outcome)
@@ -298,8 +304,7 @@ export function startRegionCaptureOverlay(options?: {
     )
 
     const shadow = host.attachShadow({ mode: 'open' })
-    const style = document.createElement('style')
-    style.textContent = getRegionCaptureStyles()
+    adoptShadowCss(shadow, getRegionCaptureStyles())
 
     const live = document.createElement('div')
     live.className = 'region-capture__live ui-visually-hidden'
@@ -323,8 +328,9 @@ export function startRegionCaptureOverlay(options?: {
     frame.setAttribute('aria-hidden', 'true')
     frame.style.opacity = '0'
 
-    shadow.append(style, live, hint, mask, frame)
+    shadow.append(live, hint, mask, frame)
     document.documentElement.append(host)
+    openContentPopoverHost(host)
 
     try {
       announceLive(live, t('region_capture_status_started'))

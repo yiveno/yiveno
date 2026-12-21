@@ -18,7 +18,8 @@ export type { SelectionToolbarCommandType }
 /** 与 manifest `content_scripts` / 构建产物文件名一致。 */
 export const SELECTION_TOOLBAR_CONTENT_SCRIPT_FILE = 'content-selection-toolbar.js' as const
 
-const INJECT_RETRY_ATTEMPTS = 10
+/** executeScript resolve 后脚本已同步执行；至多再短回退 1 次。 */
+const INJECT_RETRY_ATTEMPTS = 1
 const INJECT_RETRY_DELAY_MS = 50
 
 export type DispatchSelectionToolbarIgnoredReason =
@@ -103,11 +104,15 @@ export async function dispatchSelectionToolbarCommand(
   if (response === null || response.missingApi) {
     const injected = await ensureSelectionToolbarContentScript(tabId)
     if (injected) {
-      for (let attempt = 0; attempt < INJECT_RETRY_ATTEMPTS; attempt += 1) {
-        await delay(INJECT_RETRY_DELAY_MS)
-        response = await runCommandViaPageApi(tabId, type)
-        if (response !== null && !response.missingApi) {
-          break
+      // 立即再调 1 次（IIFE 顶层已同步注册 API）
+      response = await runCommandViaPageApi(tabId, type)
+      if (response === null || response.missingApi) {
+        for (let attempt = 0; attempt < INJECT_RETRY_ATTEMPTS; attempt += 1) {
+          await delay(INJECT_RETRY_DELAY_MS)
+          response = await runCommandViaPageApi(tabId, type)
+          if (response !== null && !response.missingApi) {
+            break
+          }
         }
       }
     }

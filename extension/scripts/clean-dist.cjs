@@ -114,7 +114,6 @@ function syncExtensionPublicAssets() {
 
 /** production 输出目录：剔除 localhost Worker host（与 extension-manifest-profile.ts 同步）。 */
 const EXTENSION_CWS_HOST_PERMISSIONS_PRODUCTION = [
-  'https://*.supabase.co/*',
   'https://api.yiveno.com/*',
   'http://*/*',
   'https://*/*'

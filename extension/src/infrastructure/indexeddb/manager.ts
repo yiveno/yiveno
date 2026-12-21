@@ -115,17 +115,23 @@ export class IndexedDBManager {
     })
   }
 
-  /** 在指定表上执行事务。 */
+  /**
+   * 在指定表上执行事务。
+   * @param durability 可选：`relaxed` 高频缓存/倒排；`strict` 核心用户写入（Chrome 83+）。
+   */
   async withTransaction<T>(
     storeNames: string | string[],
     mode: IDBTransactionMode,
-    action: (transaction: IDBTransaction) => Promise<T>
+    action: (transaction: IDBTransaction) => Promise<T>,
+    options?: IDBTransactionOptions
   ): Promise<T> {
     if (!this.database) {
       throw new Error('IndexedDB 尚未初始化')
     }
 
-    const transaction = this.database.transaction(storeNames, mode)
+    const transaction = options
+      ? this.database.transaction(storeNames, mode, options)
+      : this.database.transaction(storeNames, mode)
     const completion = waitForTransaction(transaction)
     const result = await action(transaction)
     await completion

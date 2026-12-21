@@ -8,10 +8,40 @@ import { logger } from '@/infrastructure/logging/logger'
 import { writeVoiceMicGranted } from '@/infrastructure/storage/voice-mic-granted-storage'
 
 /**
- * 在当前扩展页请求麦克风（拿到即停轨，只为写入权限）。
+ * 查询麦克风权限态（避免每次语音快捷键都冷启 getUserMedia 闪橙点）。
+ * `prompt` 仅在扩展页再弹；offscreen 遇 prompt/denied 交面板 fallback。
+ */
+async function queryMicrophonePermissionState(): Promise<PermissionState | null> {
+  try {
+    if (!navigator.permissions?.query) {
+      return null
+    }
+    const status = await navigator.permissions.query({
+      name: 'microphone' as PermissionName
+    })
+    return status.state
+  } catch {
+    return null
+  }
+}
+
+/**
+ * 在当前扩展页请求麦克风（已 granted 直接放行；denied 短路；仅 prompt 才 getUserMedia）。
  * @returns granted | denied
  */
 export async function requestExtensionMicrophoneAccess(): Promise<'granted' | 'denied'> {
+  const queried = await queryMicrophonePermissionState()
+  if (queried === 'granted') {
+    logger.info('SidePanel', '麦克风授权：permissions.query 已 granted')
+    void writeVoiceMicGranted(true)
+    return 'granted'
+  }
+  if (queried === 'denied') {
+    logger.info('SidePanel', '麦克风授权：permissions.query 已 denied')
+    void writeVoiceMicGranted(false)
+    return 'denied'
+  }
+
   if (!navigator.mediaDevices?.getUserMedia) {
     logger.warn('SidePanel', '麦克风授权：无 mediaDevices.getUserMedia')
     void writeVoiceMicGranted(false)

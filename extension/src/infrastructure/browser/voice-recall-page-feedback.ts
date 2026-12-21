@@ -8,7 +8,8 @@ import { ensureSelectionToolbarContentScript } from '@/infrastructure/browser/se
 import { showVoiceRecallNotification } from '@/infrastructure/browser/voice-recall-notification'
 import { logger } from '@/infrastructure/logging/logger'
 
-const INJECT_RETRY_ATTEMPTS = 10
+/** 注入后立即 1 次 + 至多 1 次短回退（与 selection-toolbar-command 同口径）。 */
+const INJECT_RETRY_ATTEMPTS = 1
 const INJECT_RETRY_DELAY_MS = 50
 
 function delay(ms: number): Promise<void> {
@@ -79,6 +80,14 @@ export async function tryShowVoiceRecallPageBanner(input: {
 
   const injected = await ensureSelectionToolbarContentScript(tabId)
   if (injected) {
+    if (await sendVoiceFeedbackToTab(tabId, input)) {
+      logger.info('VoiceRecall', '页内横幅已展示（注入后立即）', {
+        path: 'banner',
+        tabId,
+        messagePreview: input.message.slice(0, 60)
+      })
+      return true
+    }
     for (let attempt = 0; attempt < INJECT_RETRY_ATTEMPTS; attempt += 1) {
       await delay(INJECT_RETRY_DELAY_MS)
       if (await sendVoiceFeedbackToTab(tabId, input)) {
