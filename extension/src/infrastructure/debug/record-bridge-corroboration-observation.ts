@@ -9,7 +9,10 @@ import {
   buildBridgeCorroborationObsSnapshot,
   type BridgeCorroborationItemsSource,
   type BridgeCorroborationPoolSourceCounts,
-  type BridgeCorroborationSemanticCosTable
+  type BridgeCorroborationSemanticCosSummary,
+  type BridgeCorroborationSemanticCosTable,
+  type HybridQueryEmbedNullDetail,
+  type HybridRecallAbortReason
 } from '@/core/recall/bridge-corroboration-obs'
 import type { NoteMatchSet } from '@/core/recall/note-match'
 import type { RecallObjectType } from '@/core/recall/parse-recall-clue-types'
@@ -43,6 +46,15 @@ export function recordBridgeCorroborationObservation(input: {
   itemsBookmarkTitlesTruncated?: number
   /** DEV：语义 cos 全表（复用融合已算分数） */
   semanticCosTable?: BridgeCorroborationSemanticCosTable
+  /** DEV：Hybrid 早退原因 */
+  hybridAbortReason?: HybridRecallAbortReason
+  queryEmbedDetail?: HybridQueryEmbedNullDetail
+  semanticCosSummary?: BridgeCorroborationSemanticCosSummary
+  /**
+   * 关键词降级写入：合并保留同轮 hybrid 观测（cos/原因/摘要）。
+   * hybrid 早退与成功路径勿开。
+   */
+  mergeHybridObservation?: boolean
 }): void {
   if (!import.meta.env.DEV) {
     return
@@ -50,7 +62,10 @@ export function recordBridgeCorroborationObservation(input: {
   void (async () => {
     try {
       const snapshot = buildBridgeCorroborationObsSnapshot(input)
-      await recordBridgeCorroborationDevDecision(snapshot)
+      await recordBridgeCorroborationDevDecision({
+        ...snapshot,
+        ...(input.mergeHybridObservation ? { mergeHybridObservation: true } : {})
+      })
       const counts = aggregateBridgeCorroborationCounts(snapshot)
       invokeBridgeCorroborationProbeHook(counts)
     } catch (error) {

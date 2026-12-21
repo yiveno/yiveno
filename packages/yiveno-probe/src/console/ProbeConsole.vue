@@ -1791,6 +1791,19 @@ onUnmounted(() => {
           {{ bridgeCorrState.poolSourceCounts.otherBookmarkCount }} · 其他摘录
           {{ bridgeCorrState.poolSourceCounts.otherExcerptCount }}
         </p>
+        <p v-if="bridgeCorrState.hybridAbortReason" class="pc-hint">
+          Hybrid 早退原因：<code>{{ bridgeCorrState.hybridAbortReason }}</code>
+          <template v-if="bridgeCorrState.queryEmbedDetail">
+            · embed 细分 <code>{{ bridgeCorrState.queryEmbedDetail }}</code>
+          </template>
+        </p>
+        <p v-if="bridgeCorrState.semanticCosSummary" class="pc-hint">
+          cos 分布：max={{ formatBridgeCosine(bridgeCorrState.semanticCosSummary.maxCosine) }} · ≥{{
+            bridgeCorrState.semanticCosSummary.minSimilarity
+          }}
+          条数 {{ bridgeCorrState.semanticCosSummary.aboveMinCount }} · 池大小
+          {{ bridgeCorrState.semanticCosSummary.embeddedPoolSize }}
+        </p>
         <p v-if="bridgeCorrState.itemsSource" class="pc-hint">
           items 来源：{{ bridgeCorrState.itemsSource }}
           <template v-if="bridgeCorrState.itemsTotal != null">

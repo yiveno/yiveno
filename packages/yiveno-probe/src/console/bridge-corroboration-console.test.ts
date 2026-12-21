@@ -102,4 +102,26 @@ describe('readBridgeCorroborationConsoleState · poolSourceCounts', () => {
     expect(state.semanticCosTable).toBeUndefined()
     expect('itemsBookmarkTitles' in state).toBe(false)
   })
+
+  it('有 hybridAbortReason / cos 分布时写入 state', async () => {
+    installSessionGet({
+      at: '2026-12-21T00:00:00.000Z',
+      contentTerms: [],
+      bridgeTerms: [],
+      candidates: [],
+      hybridAbortReason: 'pool_empty',
+      queryEmbedDetail: 'circuit_open',
+      semanticCosSummary: {
+        maxCosine: 0.21,
+        aboveMinCount: 0,
+        embeddedPoolSize: 4,
+        minSimilarity: 0.28
+      }
+    })
+    const state = await readBridgeCorroborationConsoleState()
+    expect(state.hybridAbortReason).toBe('pool_empty')
+    expect(state.queryEmbedDetail).toBe('circuit_open')
+    expect(state.semanticCosSummary?.maxCosine).toBe(0.21)
+    expect(state.semanticCosSummary?.aboveMinCount).toBe(0)
+  })
 })

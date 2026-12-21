@@ -8,8 +8,12 @@ import type {
   BridgeCorroborationItemsSource,
   BridgeCorroborationObsSnapshot,
   BridgeCorroborationPoolSourceCounts,
-  BridgeCorroborationSemanticCosTable
+  BridgeCorroborationSemanticCosSummary,
+  BridgeCorroborationSemanticCosTable,
+  HybridQueryEmbedNullDetail,
+  HybridRecallAbortReason
 } from '@/core/recall/bridge-corroboration-obs'
+import { HYBRID_RECALL_ABORT_REASONS } from '@/core/recall/bridge-corroboration-obs'
 import {
   readChromeStorageSession,
   writeChromeStorageSession
@@ -26,6 +30,11 @@ export type BridgeCorroborationDevDecision = BridgeCorroborationObsSnapshot & {
 export type BridgeCorroborationDevDecisionPatch = BridgeCorroborationObsSnapshot & {
   /** 缺省刷新为 now */
   at?: string
+  /**
+   * 关键词降级写入时为 true：保留同轮 hybrid 观测字段（cos 表/原因/摘要），
+   * 不整键抹掉；hybrid 早退/成功路径用默认 replace。
+   */
+  mergeHybridObservation?: boolean
 }
 
 /** 测试 / 无 chrome 时的内存回落。 */
@@ -111,6 +120,50 @@ function parseSemanticCosTable(raw: unknown): BridgeCorroborationSemanticCosTabl
     })
   }
   return { rows, truncated: bag.truncated }
+}
+
+function parseHybridAbortReason(raw: unknown): HybridRecallAbortReason | undefined {
+  return typeof raw === 'string' && HYBRID_RECALL_ABORT_REASONS.has(raw as HybridRecallAbortReason)
+    ? (raw as HybridRecallAbortReason)
+    : undefined
+}
+
+function parseQueryEmbedDetail(raw: unknown): HybridQueryEmbedNullDetail | undefined {
+  if (
+    raw === 'offline' ||
+    raw === 'circuit_open' ||
+    raw === 'empty_vector' ||
+    raw === 'embed_error' ||
+    raw === 'request_null'
+  ) {
+    return raw
+  }
+  return undefined
+}
+
+function parseSemanticCosSummary(raw: unknown): BridgeCorroborationSemanticCosSummary | undefined {
+  if (!raw || typeof raw !== 'object') {
+    return undefined
+  }
+  const bag = raw as Record<string, unknown>
+  if (
+    typeof bag.maxCosine !== 'number' ||
+    !Number.isFinite(bag.maxCosine) ||
+    typeof bag.aboveMinCount !== 'number' ||
+    !Number.isFinite(bag.aboveMinCount) ||
+    typeof bag.embeddedPoolSize !== 'number' ||
+    !Number.isFinite(bag.embeddedPoolSize) ||
+    typeof bag.minSimilarity !== 'number' ||
+    !Number.isFinite(bag.minSimilarity)
+  ) {
+    return undefined
+  }
+  return {
+    maxCosine: bag.maxCosine,
+    aboveMinCount: bag.aboveMinCount,
+    embeddedPoolSize: bag.embeddedPoolSize,
+    minSimilarity: bag.minSimilarity
+  }
 }
 
 function parseNonNegInt(raw: unknown): number | undefined {
@@ -205,6 +258,9 @@ const decisionSchema = {
     const itemsBookmarkTitles = parseStringArray(bag.itemsBookmarkTitles)
     const itemsBookmarkTitlesTruncated = parseNonNegInt(bag.itemsBookmarkTitlesTruncated)
     const semanticCosTable = parseSemanticCosTable(bag.semanticCosTable)
+    const hybridAbortReason = parseHybridAbortReason(bag.hybridAbortReason)
+    const queryEmbedDetail = parseQueryEmbedDetail(bag.queryEmbedDetail)
+    const semanticCosSummary = parseSemanticCosSummary(bag.semanticCosSummary)
     return {
       success: true,
       data: {
@@ -219,7 +275,10 @@ const decisionSchema = {
         ...(itemsExcerptCount !== undefined ? { itemsExcerptCount } : {}),
         ...(itemsBookmarkTitles ? { itemsBookmarkTitles } : {}),
         ...(itemsBookmarkTitlesTruncated !== undefined ? { itemsBookmarkTitlesTruncated } : {}),
-        ...(semanticCosTable ? { semanticCosTable } : {})
+        ...(semanticCosTable ? { semanticCosTable } : {}),
+        ...(hybridAbortReason ? { hybridAbortReason } : {}),
+        ...(queryEmbedDetail ? { queryEmbedDetail } : {}),
+        ...(semanticCosSummary ? { semanticCosSummary } : {})
       }
     }
   }
@@ -242,6 +301,16 @@ export async function recordBridgeCorroborationDevDecision(
   ) {
     return memoryDecision
   }
+  const prev = memoryDecision
+  const mergeHybrid = patch.mergeHybridObservation === true
+  const semanticCosTable =
+    patch.semanticCosTable ?? (mergeHybrid ? prev?.semanticCosTable : undefined)
+  const hybridAbortReason =
+    patch.hybridAbortReason ?? (mergeHybrid ? prev?.hybridAbortReason : undefined)
+  const queryEmbedDetail =
+    patch.queryEmbedDetail ?? (mergeHybrid ? prev?.queryEmbedDetail : undefined)
+  const semanticCosSummary =
+    patch.semanticCosSummary ?? (mergeHybrid ? prev?.semanticCosSummary : undefined)
   const next: BridgeCorroborationDevDecision = {
     at: patch.at ?? new Date().toISOString(),
     contentTerms: [...patch.contentTerms],
@@ -260,14 +329,17 @@ export async function recordBridgeCorroborationDevDecision(
     ...(typeof patch.itemsBookmarkTitlesTruncated === 'number'
       ? { itemsBookmarkTitlesTruncated: patch.itemsBookmarkTitlesTruncated }
       : {}),
-    ...(patch.semanticCosTable
+    ...(semanticCosTable
       ? {
           semanticCosTable: {
-            rows: patch.semanticCosTable.rows.map(row => ({ ...row })),
-            truncated: patch.semanticCosTable.truncated
+            rows: semanticCosTable.rows.map(row => ({ ...row })),
+            truncated: semanticCosTable.truncated
           }
         }
-      : {})
+      : {}),
+    ...(hybridAbortReason ? { hybridAbortReason } : {}),
+    ...(queryEmbedDetail ? { queryEmbedDetail } : {}),
+    ...(semanticCosSummary ? { semanticCosSummary: { ...semanticCosSummary } } : {})
   }
   memoryDecision = next
   if (isChromeSessionAvailable()) {

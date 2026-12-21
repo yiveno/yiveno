@@ -8,9 +8,54 @@ import {
   countItemContentTermCorroboration,
   type ContentTermCorroborationOptions
 } from '@/core/recall/content-term-corroboration'
+import { HYBRID_MIN_COSINE_SIMILARITY } from '@/core/recall/hybrid-fusion'
 import type { NoteMatchSet } from '@/core/recall/note-match'
 import type { RecallObjectType } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
+
+/**
+ * Hybrid 早退 / 降级原因（闭集 · DEV 判定面）。
+ * soft_pool_empty ≠ pool_empty：前者上游 keyword/semantic 池至少一侧非空，经 soft/排除后空。
+ */
+export type HybridRecallAbortReason =
+  | 'no_token' // 无登录态
+  | 'no_embedded' // 扫描集无 embedding
+  | 'query_embed_null' // query embed 为空（离线/熔断/失败/空向量）
+  | 'pool_empty' // 语义+关键词池双空（含整池 cos 低于门槛）
+  | 'soft_pool_empty' // soft 排序池空（上游池非空）
+  | 'delivery_hard_empty' // 交付硬滤后空邻域（枚举新增）
+  | 'type_hard_gate_empty' // 类型硬门空集诚实弃答（枚举新增）
+  | 'unknown' // 防御兜底；正常路径不得触发（须有测证明）
+
+/** query_embed_null 细分（熔断静默拒绝归此类并标注）。 */
+export type HybridQueryEmbedNullDetail =
+  | 'offline' // 浏览器离线
+  | 'circuit_open' // embed 熔断 gate 静默拒绝
+  | 'empty_vector' // Worker/缓存返回空向量
+  | 'embed_error' // embed 抛错
+  | 'request_null' // requestQueryEmbedding 返回空
+
+/** 闭集校验用（含 unknown 防御项）。 */
+export const HYBRID_RECALL_ABORT_REASONS: ReadonlySet<HybridRecallAbortReason> = new Set([
+  'no_token',
+  'no_embedded',
+  'query_embed_null',
+  'pool_empty',
+  'soft_pool_empty',
+  'delivery_hard_empty',
+  'type_hard_gate_empty',
+  'unknown'
+])
+
+/** DEV：全池 cos 分布摘要（pool_empty 必带）。 */
+export type BridgeCorroborationSemanticCosSummary = {
+  maxCosine: number
+  /** cos ≥ minSimilarity 的条数 */
+  aboveMinCount: number
+  /** 已算 cos 的 embedding 池大小 */
+  embeddedPoolSize: number
+  minSimilarity: number
+}
 
 /** 候选交付路径（DEV / 聚合枚举；禁止含 clue）。 */
 export type BridgeCorroborationDeliveryPath =
@@ -96,6 +141,12 @@ export type BridgeCorroborationObsSnapshot = {
   itemsBookmarkTitlesTruncated?: number
   /** DEV：带 embedding 条目的 cos 全表（无 embedding 不出现即证据） */
   semanticCosTable?: BridgeCorroborationSemanticCosTable
+  /** DEV：Hybrid 早退/降级原因；成功交付路径不写 */
+  hybridAbortReason?: HybridRecallAbortReason
+  /** DEV：query_embed_null 细分 */
+  queryEmbedDetail?: HybridQueryEmbedNullDetail
+  /** DEV：全池 cos 分布摘要 */
+  semanticCosSummary?: BridgeCorroborationSemanticCosSummary
 }
 
 /** telemetry 聚合计数（白名单字段；无词集原文）。 */
@@ -274,6 +325,38 @@ export function buildBridgeCorroborationSemanticCosTable(input: {
 }
 
 /**
+ * DEV：全池 cos 分布摘要（最大值 / 过门槛条数 / 池大小）。
+ * 不发 embedding；只读已算分数。
+ */
+export function buildBridgeCorroborationSemanticCosSummary(input: {
+  cosineById: ReadonlyMap<string, number>
+  minSimilarity?: number
+}): BridgeCorroborationSemanticCosSummary {
+  const minSimilarity = input.minSimilarity ?? HYBRID_MIN_COSINE_SIMILARITY
+  let maxCosine = Number.NEGATIVE_INFINITY
+  let aboveMinCount = 0
+  let embeddedPoolSize = 0
+  for (const cosineRaw of input.cosineById.values()) {
+    if (!Number.isFinite(cosineRaw)) {
+      continue
+    }
+    embeddedPoolSize += 1
+    if (cosineRaw > maxCosine) {
+      maxCosine = cosineRaw
+    }
+    if (cosineRaw >= minSimilarity) {
+      aboveMinCount += 1
+    }
+  }
+  return {
+    maxCosine: embeddedPoolSize === 0 ? 0 : Number(maxCosine.toFixed(4)),
+    aboveMinCount,
+    embeddedPoolSize,
+    minSimilarity
+  }
+}
+
+/**
  * 从候选池 + 交付结果构建观测快照（只读；不改排序/过滤）。
  */
 export function buildBridgeCorroborationObsSnapshot(input: {
@@ -299,6 +382,9 @@ export function buildBridgeCorroborationObsSnapshot(input: {
   itemsBookmarkTitlesTruncated?: number
   /** DEV：语义 cos 全表 */
   semanticCosTable?: BridgeCorroborationSemanticCosTable
+  hybridAbortReason?: HybridRecallAbortReason
+  queryEmbedDetail?: HybridQueryEmbedNullDetail
+  semanticCosSummary?: BridgeCorroborationSemanticCosSummary
 }): BridgeCorroborationObsSnapshot {
   const contentTerms = [...input.contentTerms]
   const bridgeTerms = [...input.bridgeTerms]
@@ -377,7 +463,10 @@ export function buildBridgeCorroborationObsSnapshot(input: {
             truncated: input.semanticCosTable.truncated
           }
         }
-      : {})
+      : {}),
+    ...(input.hybridAbortReason ? { hybridAbortReason: input.hybridAbortReason } : {}),
+    ...(input.queryEmbedDetail ? { queryEmbedDetail: input.queryEmbedDetail } : {}),
+    ...(input.semanticCosSummary ? { semanticCosSummary: { ...input.semanticCosSummary } } : {})
   }
 }
 

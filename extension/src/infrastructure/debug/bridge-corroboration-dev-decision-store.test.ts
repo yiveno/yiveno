@@ -127,4 +127,51 @@ describe('bridge-corroboration-dev-decision-store', () => {
     expect(last?.semanticCosTable).toBeUndefined()
     expect(last?.itemsBookmarkTitles).toBeUndefined()
   })
+
+  it('mergeHybridObservation：关键词写入保留同轮 hybrid 早退 cos/原因', async () => {
+    await recordBridgeCorroborationDevDecision({
+      contentTerms: ['hybrid'],
+      bridgeTerms: [],
+      candidates: [],
+      hybridAbortReason: 'pool_empty',
+      semanticCosSummary: {
+        maxCosine: 0.11,
+        aboveMinCount: 0,
+        embeddedPoolSize: 2,
+        minSimilarity: 0.28
+      },
+      semanticCosTable: {
+        rows: [{ title: '目标', cosine: 0.11, inSemanticPool: false }],
+        truncated: 0
+      }
+    })
+    await recordBridgeCorroborationDevDecision({
+      contentTerms: ['keyword'],
+      bridgeTerms: ['b'],
+      candidates: [],
+      mergeHybridObservation: true
+    })
+    const last = await getLastBridgeCorroborationDevDecision()
+    expect(last?.contentTerms).toEqual(['keyword'])
+    expect(last?.hybridAbortReason).toBe('pool_empty')
+    expect(last?.semanticCosTable?.rows[0]?.cosine).toBe(0.11)
+    expect(last?.semanticCosSummary?.maxCosine).toBe(0.11)
+  })
+
+  it('默认 replace：无 merge 时不保留上一轮 hybrid 早退字段', async () => {
+    await recordBridgeCorroborationDevDecision({
+      contentTerms: ['hybrid'],
+      bridgeTerms: [],
+      candidates: [],
+      hybridAbortReason: 'no_token'
+    })
+    await recordBridgeCorroborationDevDecision({
+      contentTerms: ['fresh'],
+      bridgeTerms: [],
+      candidates: []
+    })
+    const last = await getLastBridgeCorroborationDevDecision()
+    expect(last?.contentTerms).toEqual(['fresh'])
+    expect(last?.hybridAbortReason).toBeUndefined()
+  })
 })

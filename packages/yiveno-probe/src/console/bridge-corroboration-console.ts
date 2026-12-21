@@ -31,6 +31,38 @@ export type BridgeCorroborationSemanticCosTable = {
   truncated: number
 }
 
+/** Hybrid 早退原因（与 extension 闭集对齐） */
+export type HybridRecallAbortReason =
+  | 'no_token'
+  | 'no_embedded'
+  | 'query_embed_null'
+  | 'pool_empty'
+  | 'soft_pool_empty'
+  | 'delivery_hard_empty'
+  | 'type_hard_gate_empty'
+  | 'unknown'
+
+export type HybridQueryEmbedNullDetail =
+  'offline' | 'circuit_open' | 'empty_vector' | 'embed_error' | 'request_null'
+
+export type BridgeCorroborationSemanticCosSummary = {
+  maxCosine: number
+  aboveMinCount: number
+  embeddedPoolSize: number
+  minSimilarity: number
+}
+
+const HYBRID_ABORT_REASONS: ReadonlySet<string> = new Set([
+  'no_token',
+  'no_embedded',
+  'query_embed_null',
+  'pool_empty',
+  'soft_pool_empty',
+  'delivery_hard_empty',
+  'type_hard_gate_empty',
+  'unknown'
+])
+
 export type BridgeCorroborationCandidateView = {
   title: string
   contentHitCount: number
@@ -55,6 +87,9 @@ export type BridgeCorroborationConsoleState = {
   itemsBookmarkTitles?: string[]
   itemsBookmarkTitlesTruncated?: number
   semanticCosTable?: BridgeCorroborationSemanticCosTable
+  hybridAbortReason?: HybridRecallAbortReason
+  queryEmbedDetail?: HybridQueryEmbedNullDetail
+  semanticCosSummary?: BridgeCorroborationSemanticCosSummary
 }
 
 function emptyState(): BridgeCorroborationConsoleState {
@@ -131,6 +166,50 @@ function parseSemanticCosTable(raw: unknown): BridgeCorroborationSemanticCosTabl
   return { rows, truncated: bag.truncated }
 }
 
+function parseHybridAbortReason(raw: unknown): HybridRecallAbortReason | undefined {
+  return typeof raw === 'string' && HYBRID_ABORT_REASONS.has(raw)
+    ? (raw as HybridRecallAbortReason)
+    : undefined
+}
+
+function parseQueryEmbedDetail(raw: unknown): HybridQueryEmbedNullDetail | undefined {
+  if (
+    raw === 'offline' ||
+    raw === 'circuit_open' ||
+    raw === 'empty_vector' ||
+    raw === 'embed_error' ||
+    raw === 'request_null'
+  ) {
+    return raw
+  }
+  return undefined
+}
+
+function parseSemanticCosSummary(raw: unknown): BridgeCorroborationSemanticCosSummary | undefined {
+  if (!raw || typeof raw !== 'object') {
+    return undefined
+  }
+  const bag = raw as Record<string, unknown>
+  if (
+    typeof bag.maxCosine !== 'number' ||
+    !Number.isFinite(bag.maxCosine) ||
+    typeof bag.aboveMinCount !== 'number' ||
+    !Number.isFinite(bag.aboveMinCount) ||
+    typeof bag.embeddedPoolSize !== 'number' ||
+    !Number.isFinite(bag.embeddedPoolSize) ||
+    typeof bag.minSimilarity !== 'number' ||
+    !Number.isFinite(bag.minSimilarity)
+  ) {
+    return undefined
+  }
+  return {
+    maxCosine: bag.maxCosine,
+    aboveMinCount: bag.aboveMinCount,
+    embeddedPoolSize: bag.embeddedPoolSize,
+    minSimilarity: bag.minSimilarity
+  }
+}
+
 function parseNonNegInt(raw: unknown): number | undefined {
   return typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 ? raw : undefined
 }
@@ -205,6 +284,9 @@ function parseState(raw: unknown): BridgeCorroborationConsoleState {
   const itemsBookmarkTitles = parseStringArray(bag.itemsBookmarkTitles)
   const itemsBookmarkTitlesTruncated = parseNonNegInt(bag.itemsBookmarkTitlesTruncated)
   const semanticCosTable = parseSemanticCosTable(bag.semanticCosTable)
+  const hybridAbortReason = parseHybridAbortReason(bag.hybridAbortReason)
+  const queryEmbedDetail = parseQueryEmbedDetail(bag.queryEmbedDetail)
+  const semanticCosSummary = parseSemanticCosSummary(bag.semanticCosSummary)
   return {
     at: typeof bag.at === 'string' ? bag.at : null,
     contentTerms: bag.contentTerms.filter((t): t is string => typeof t === 'string'),
@@ -217,7 +299,10 @@ function parseState(raw: unknown): BridgeCorroborationConsoleState {
     ...(itemsExcerptCount !== undefined ? { itemsExcerptCount } : {}),
     ...(itemsBookmarkTitles ? { itemsBookmarkTitles } : {}),
     ...(itemsBookmarkTitlesTruncated !== undefined ? { itemsBookmarkTitlesTruncated } : {}),
-    ...(semanticCosTable ? { semanticCosTable } : {})
+    ...(semanticCosTable ? { semanticCosTable } : {}),
+    ...(hybridAbortReason ? { hybridAbortReason } : {}),
+    ...(queryEmbedDetail ? { queryEmbedDetail } : {}),
+    ...(semanticCosSummary ? { semanticCosSummary } : {})
   }
 }
 

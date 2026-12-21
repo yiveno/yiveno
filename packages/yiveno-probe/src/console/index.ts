@@ -11,7 +11,11 @@ export {
   type BridgeCorroborationCandidateView,
   type BridgeCorroborationConsoleState,
   type BridgeCorroborationDeliveryPath,
-  type BridgeCorroborationPoolSourceCounts
+  type BridgeCorroborationPoolSourceCounts,
+  type BridgeCorroborationSemanticCosSummary,
+  type BridgeCorroborationSemanticCosTable,
+  type HybridQueryEmbedNullDetail,
+  type HybridRecallAbortReason
 } from './bridge-corroboration-console'
 export {
   CLS_PROBE_STORAGE_KEY,

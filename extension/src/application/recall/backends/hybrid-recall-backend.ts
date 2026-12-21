@@ -102,9 +102,12 @@ import {
 } from '@/core/recall/sane/complete-sane-fusion'
 import {
   buildBridgeCorroborationItemsInventory,
+  buildBridgeCorroborationSemanticCosSummary,
   buildBridgeCorroborationSemanticCosTable,
   countBridgeCorroborationPoolSources,
-  type BridgeCorroborationItemsSource
+  type BridgeCorroborationItemsSource,
+  type HybridQueryEmbedNullDetail,
+  type HybridRecallAbortReason
 } from '@/core/recall/bridge-corroboration-obs'
 import { recordBridgeCorroborationObservation } from '@/infrastructure/debug/record-bridge-corroboration-observation'
 import { recordSaneFusionDevDecision } from '@/infrastructure/debug/sane-fusion-dev-decision-store'
@@ -154,6 +157,7 @@ import {
   withObjectTypeCorroborationOptions
 } from '@/core/recall/content-term-corroboration'
 import { filterMatchesByExcludeContentTerms } from '@/core/recall/exclude-content-terms'
+import type { MemoryItem } from '@/core/memory/memory-item'
 import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
 import { getMemoryItemDisplay } from '@/core/recall/recall-result'
@@ -493,7 +497,9 @@ async function finalizeKeywordResult(
     poolSourceCounts: countBridgeCorroborationPoolSources({
       keywordMatches: withConditionBoosts
     }),
-    ...(keywordItemsInventory ?? {})
+    ...(keywordItemsInventory ?? {}),
+    // 同轮关键词降级：合并保留 hybrid 早退 cos/原因，禁止整键抹掉
+    mergeHybridObservation: true
   })
   return {
     result: keywordResult,
@@ -501,6 +507,73 @@ async function finalizeKeywordResult(
     timeSoftReopen,
     keywordLeader
   }
+}
+
+/** DEV：Hybrid 早退占位结果（只喂观测快照；不改交付）。 */
+function hybridAbortPlaceholderResult(displayClue: string, parsed: ParsedRecallClue): RecallResult {
+  return {
+    outcome: 'no_match',
+    topPick: null,
+    alsoPossible: [],
+    totalRankedCount: 0,
+    clue: displayClue,
+    parsed,
+    emptyKind: 'unconstrained',
+    relatedGuess: null
+  }
+}
+
+/**
+ * DEV：Hybrid 早退写判定记录（原因枚举 + 可选 cos 全表/分布）。
+ * 生产 no-op；零召回行为变更。
+ */
+function recordHybridAbortObservation(input: {
+  displayClue: string
+  parsed: ParsedRecallClue
+  reason: HybridRecallAbortReason
+  queryEmbedDetail?: HybridQueryEmbedNullDetail
+  items?: readonly MemoryItem[]
+  itemsSource?: BridgeCorroborationItemsSource
+  cosineById?: ReadonlyMap<string, number>
+  semanticPoolIds?: ReadonlySet<string>
+  keywordMatches?: readonly RecallMatch[]
+  semanticMatches?: readonly RecallMatch[]
+}): void {
+  const deliveryCorroboration = corroborationTermsFromParsed(input.parsed)
+  const inventory =
+    input.items && import.meta.env.DEV
+      ? buildBridgeCorroborationItemsInventory({
+          items: input.items,
+          itemsSource: input.itemsSource ?? 'unknown'
+        })
+      : null
+  const semanticCosTable =
+    input.cosineById && input.items && import.meta.env.DEV
+      ? buildBridgeCorroborationSemanticCosTable({
+          items: input.items,
+          cosineById: input.cosineById,
+          semanticPoolIds: input.semanticPoolIds ?? new Set()
+        })
+      : undefined
+  const semanticCosSummary =
+    input.cosineById && import.meta.env.DEV
+      ? buildBridgeCorroborationSemanticCosSummary({ cosineById: input.cosineById })
+      : undefined
+  recordBridgeCorroborationObservation({
+    contentTerms: deliveryCorroboration.contentTerms,
+    bridgeTerms: deliveryCorroboration.bridgeTerms,
+    candidates: [],
+    result: hybridAbortPlaceholderResult(input.displayClue, input.parsed),
+    hybridAbortReason: input.reason,
+    ...(input.queryEmbedDetail ? { queryEmbedDetail: input.queryEmbedDetail } : {}),
+    ...(semanticCosTable ? { semanticCosTable } : {}),
+    ...(semanticCosSummary ? { semanticCosSummary } : {}),
+    ...(inventory ?? {}),
+    poolSourceCounts: countBridgeCorroborationPoolSources({
+      ...(input.keywordMatches ? { keywordMatches: input.keywordMatches } : {}),
+      ...(input.semanticMatches ? { semanticMatches: input.semanticMatches } : {})
+    })
+  })
 }
 
 // Omnibox 路径：无联网向量兜底（ADR-007 · 完全本地）
@@ -1040,6 +1113,13 @@ export async function fuseHybridMatches(input: {
   const accessToken = await getWorkerApiAccessToken()
   if (!accessToken) {
     input.trace('info', 'Hybrid：无登录态，跳过向量融合')
+    recordHybridAbortObservation({
+      displayClue: input.displayClue,
+      parsed: input.parsed,
+      reason: 'no_token',
+      items: input.items,
+      ...(input.itemsSource ? { itemsSource: input.itemsSource } : {})
+    })
     return null
   }
 
@@ -1078,21 +1158,45 @@ export async function fuseHybridMatches(input: {
   })
   if (embeddedCandidates.length === 0) {
     input.trace('info', 'Hybrid：扫描集无 embedding，跳过融合')
+    recordHybridAbortObservation({
+      displayClue: input.displayClue,
+      parsed: input.parsed,
+      reason: 'no_embedded',
+      items: input.items,
+      ...(input.itemsSource ? { itemsSource: input.itemsSource } : {})
+    })
     return null
   }
 
+  const recordQueryEmbedNull = (detail: HybridQueryEmbedNullDetail): void => {
+    recordHybridAbortObservation({
+      displayClue: input.displayClue,
+      parsed: input.parsed,
+      reason: 'query_embed_null',
+      queryEmbedDetail: detail,
+      items: input.items,
+      ...(input.itemsSource ? { itemsSource: input.itemsSource } : {})
+    })
+  }
+
   let queryVector: number[]
-  if (input.queryVector != null && input.queryVector.length > 0) {
+  if (input.queryVector != null) {
+    if (input.queryVector.length === 0) {
+      recordQueryEmbedNull('empty_vector')
+      return null
+    }
     queryVector = input.queryVector
   } else if (input.requestQueryEmbedding) {
     const vector = await input.requestQueryEmbedding(input.clueEmbeddingText)
     if (!vector?.length) {
+      recordQueryEmbedNull('request_null')
       return null
     }
     queryVector = vector
   } else {
     if (!readBrowserOnline()) {
       input.trace('info', 'embed：浏览器离线，跳过 Worker 调用', { site: 'hybrid_clue' })
+      recordQueryEmbedNull('offline')
       return null
     }
     // Recall 不预查 hosted quota：直接发 embed，靠响应错误 trip 熔断（省一轮往返）
@@ -1105,12 +1209,14 @@ export async function fuseHybridMatches(input: {
         reason: gate.reason,
         site: 'hybrid_clue'
       })
+      recordQueryEmbedNull('circuit_open')
       return null
     }
     try {
       const embed = await requestWorkerEmbeddings(accessToken, [input.clueEmbeddingText])
       const vector = embed.embeddings[0]
       if (!vector?.length) {
+        recordQueryEmbedNull('empty_vector')
         return null
       }
       queryVector = vector
@@ -1119,6 +1225,7 @@ export async function fuseHybridMatches(input: {
       input.trace('info', 'Hybrid：clue embed 失败，降级关键词', {
         error: error instanceof Error ? error.message : String(error)
       })
+      recordQueryEmbedNull('embed_error')
       return null
     }
   }
@@ -1181,8 +1288,26 @@ export async function fuseHybridMatches(input: {
     ]
   })
 
+  // 全池 cos（含低于门槛）；pool_empty / soft 早退可读目标真实 cos
+  const fullCosineById = new Map<string, number>()
+  for (const candidate of embeddedCandidates) {
+    fullCosineById.set(candidate.id, cosineSimilarity(queryVector, candidate.embedding))
+  }
+  const semanticPoolIdsForObs = new Set(semanticNeighbors.map(neighbor => neighbor.id))
+
   if (semanticScored.length === 0 && keywordScored.length === 0) {
     input.trace('info', 'Hybrid：无关键词与语义候选，降级关键词路径')
+    recordHybridAbortObservation({
+      displayClue: input.displayClue,
+      parsed: input.parsed,
+      reason: 'pool_empty',
+      items: input.items,
+      ...(input.itemsSource ? { itemsSource: input.itemsSource } : {}),
+      cosineById: fullCosineById,
+      semanticPoolIds: semanticPoolIdsForObs,
+      keywordMatches: keywordScored,
+      semanticMatches: semanticScored
+    })
     return null
   }
 
@@ -1255,6 +1380,17 @@ export async function fuseHybridMatches(input: {
       semanticCount: semanticScored.length,
       timeSoftReopen
     })
+    recordHybridAbortObservation({
+      displayClue: input.displayClue,
+      parsed: input.parsed,
+      reason: 'soft_pool_empty',
+      items: input.items,
+      ...(input.itemsSource ? { itemsSource: input.itemsSource } : {}),
+      cosineById: fullCosineById,
+      semanticPoolIds: semanticPoolIdsForObs,
+      keywordMatches: keywordScored,
+      semanticMatches: semanticScored
+    })
     return null
   }
 
@@ -1277,6 +1413,18 @@ export async function fuseHybridMatches(input: {
   afterPairs = filterMatchesByTypeAnchor(afterPairs, typeAnchor, { clue: hardGateClue })
   if (applyHardGate && afterPairs.length === 0) {
     input.trace('info', 'Hybrid：类型硬门空集，诚实弃答', { typeAnchor })
+    // 枚举新增：类型硬门空集仍须留可读 hybrid 观测
+    recordHybridAbortObservation({
+      displayClue: input.displayClue,
+      parsed: effectiveParsed,
+      reason: 'type_hard_gate_empty',
+      items: input.items,
+      ...(input.itemsSource ? { itemsSource: input.itemsSource } : {}),
+      cosineById: fullCosineById,
+      semanticPoolIds: semanticPoolIdsForObs,
+      keywordMatches: keywordScored,
+      semanticMatches: semanticScored
+    })
     return {
       result: injectTopic(
         {
@@ -1320,25 +1468,47 @@ export async function fuseHybridMatches(input: {
   })
   // DEV 旁路：复用本轮已持有的 queryVector × item.embedding 本地 cos（无新 embed 请求）
   const hybridDevObs = import.meta.env.DEV
-    ? (() => {
-        const cosineById = new Map<string, number>()
-        for (const candidate of embeddedCandidates) {
-          cosineById.set(candidate.id, cosineSimilarity(queryVector, candidate.embedding))
-        }
-        const semanticPoolIds = new Set(semanticNeighbors.map(neighbor => neighbor.id))
-        return {
-          ...buildBridgeCorroborationItemsInventory({
-            items: input.items,
-            itemsSource: input.itemsSource ?? 'unknown'
-          }),
-          semanticCosTable: buildBridgeCorroborationSemanticCosTable({
-            items: input.items,
-            cosineById,
-            semanticPoolIds
-          })
-        }
-      })()
+    ? {
+        ...buildBridgeCorroborationItemsInventory({
+          items: input.items,
+          itemsSource: input.itemsSource ?? 'unknown'
+        }),
+        semanticCosTable: buildBridgeCorroborationSemanticCosTable({
+          items: input.items,
+          cosineById: fullCosineById,
+          semanticPoolIds: semanticPoolIdsForObs
+        }),
+        semanticCosSummary: buildBridgeCorroborationSemanticCosSummary({
+          cosineById: fullCosineById
+        })
+      }
     : null
+  // 交付硬滤后空邻域 → 降级关键词（soft 回退后仍无词面佐证、或仅噪音 soft 池）
+  if (result.outcome === 'no_match') {
+    input.trace('info', 'Hybrid：交付硬滤后空邻域，降级关键词', {
+      keywordCount: keywordScored.length,
+      semanticCount: semanticScored.length,
+      timeSoftReopen
+    })
+    // 枚举新增：已算 cos 时须带全表；随后关键词降级 merge 保留
+    recordBridgeCorroborationObservation({
+      contentTerms: deliveryCorroboration.contentTerms,
+      bridgeTerms: deliveryCorroboration.bridgeTerms,
+      candidates: collapsed,
+      result,
+      ...(strongSemanticItemIds.size > 0 ? { strongSemanticItemIds } : {}),
+      ...(objectTypeOpts ?? {}),
+      semanticSimilarityById,
+      ...(input.noteMatches ? { noteMatches: input.noteMatches } : {}),
+      poolSourceCounts: countBridgeCorroborationPoolSources({
+        keywordMatches: keywordScored,
+        semanticMatches: semanticScored
+      }),
+      hybridAbortReason: 'delivery_hard_empty',
+      ...(hybridDevObs ?? {})
+    })
+    return null
+  }
   recordBridgeCorroborationObservation({
     contentTerms: deliveryCorroboration.contentTerms,
     bridgeTerms: deliveryCorroboration.bridgeTerms,
@@ -1354,15 +1524,6 @@ export async function fuseHybridMatches(input: {
     }),
     ...(hybridDevObs ?? {})
   })
-  // 交付硬滤后空邻域 → 降级关键词（soft 回退后仍无词面佐证、或仅噪音 soft 池）
-  if (result.outcome === 'no_match') {
-    input.trace('info', 'Hybrid：交付硬滤后空邻域，降级关键词', {
-      keywordCount: keywordScored.length,
-      semanticCount: semanticScored.length,
-      timeSoftReopen
-    })
-    return null
-  }
   input.trace('info', 'Hybrid：RRF 融合完成', {
     keywordCount: keywordScored.length,
     semanticCount: semanticScored.length,
