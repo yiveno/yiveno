@@ -13,7 +13,8 @@ vi.mock('@/infrastructure/i18n/t', () => ({
 }))
 
 vi.mock('@/infrastructure/i18n/format-vault-saved-at', () => ({
-  formatVaultSavedAt: () => 'Jun 1'
+  formatVaultSavedAt: () => 'Jun 1',
+  formatVaultSavedAtTitle: () => 'Jun 1, 2026, 12:00 AM'
 }))
 
 beforeAll(() => {

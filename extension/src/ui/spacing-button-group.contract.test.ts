@@ -86,6 +86,13 @@ export const SPACING_AB_ALLOWLIST: ReadonlyArray<{
     line: 969,
     reason:
       '附注区标题行图标簇刻意 gap:0（.detail-note-head-actions；展开/新增 40×40 热区邻接）；与 AppPageHeader 同属非文本按钮组标准间距场景，改 AppButtonGroup 会变成 --space-xs 视觉重设计'
+  },
+  {
+    file: 'extension/src/pages/detail/Detail.vue',
+    pattern: 'A',
+    line: 637,
+    reason:
+      '页头标题行 .detail-title-actions：编辑/删除两枚 AppIconButton；gap 已由该容器 --space-xs 承担，包 AppButtonGroup 无间距收益且会改页头 DOM 壳'
   }
 ]
 

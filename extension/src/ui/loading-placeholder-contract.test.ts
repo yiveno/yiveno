@@ -486,10 +486,12 @@ describe('G-4 异步字段三态', () => {
 describe('pending 静态文案抽样（Detail / Review / GS）', () => {
   it('Detail pending：类型标签 / 附注标题 / 复制钮定版；无 AppSkeleton', () => {
     const source = readFileSync(resolve(import.meta.dirname, '../pages/detail/Detail.vue'), 'utf8')
-    expect(source).toContain("t('detail_type_excerpt')")
+    // 类型标签走 excerptCaptureKindLabelKey → detail_capture_kind_*（旧 detail_type_excerpt 已退役）
+    expect(source).toContain('excerptCaptureKindLabelKey')
     expect(source).toContain("t('detail_note_label')")
     expect(source).toContain("t('detail_copy_original')")
-    expect(source).toContain('detail-subtitle--slot')
+    // 页头 meta 数值槽（旧 detail-subtitle--slot 已退役）
+    expect(source).toContain('detail-header-meta--slot')
     expect(source).not.toMatch(/AppSkeleton/)
     expect(source).toContain('detail-visually-hidden')
     expect(source).toContain("t('detail_loading')")

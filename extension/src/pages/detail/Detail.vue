@@ -1562,4 +1562,10 @@ onMounted(() => {
 .detail-header-meta .detail-extracted-badge:hover {
   text-decoration: underline;
 }
+
+/* 可点徽章无选中态 → 补系统焦点环（非「焦点即选中」豁免面） */
+.detail-header-meta .detail-extracted-badge:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
 </style>
