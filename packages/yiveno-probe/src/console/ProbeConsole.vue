@@ -1894,28 +1894,31 @@ onUnmounted(() => {
           查询
         </button>
       </div>
-      <p v-if="semanticRootQueriedNeedle" class="pc-estimate">
-        needle「{{ semanticRootQueriedNeedle }}」· 命中 {{ semanticRootMatched.length }}
-        <template v-if="semanticRootTotalVault != null">
-          / 库 {{ semanticRootTotalVault }}</template
-        >
-      </p>
-      <ul v-if="semanticRootMatched.length > 0" class="pc-list">
-        <li v-for="row in semanticRootMatched" :key="row.id">
-          <strong>{{ row.payloadTitle || row.cluesTitle || row.id }}</strong>
-          · type={{ row.type }} · embedding={{ row.hasEmbedding ? '有' : '无' }}
-          <template v-if="row.hasEmbedding">
-            · dim={{ row.embeddingDim ?? '未存储' }} · model={{ formatEmbeddingModel(row) }}
-          </template>
-          <template v-else> · model=无 embedding</template>
-          · posting={{ formatIndexDirty(row.indexDirty) }} · tokens={{ row.tokenCount }}
-          <template v-if="row.tokenSample.length > 0">
-            · sample=<code>{{ row.tokenSample.join(', ') }}</code>
-          </template>
-        </li>
-      </ul>
-      <p v-else-if="semanticRootQueriedNeedle" class="pc-hint">无匹配条目。</p>
-      <p v-else class="pc-hint">输入目标书签标题子串后点查询。</p>
+      <!-- 异步槽定高：查询结果 / 空 hint 同几何，防列表撑爆顶移 main.pc -->
+      <div class="pc-async-slot pc-async-slot--semantic-root">
+        <p v-if="semanticRootQueriedNeedle" class="pc-estimate pc-estimate--in-slot">
+          needle「{{ semanticRootQueriedNeedle }}」· 命中 {{ semanticRootMatched.length }}
+          <template v-if="semanticRootTotalVault != null">
+            / 库 {{ semanticRootTotalVault }}</template
+          >
+        </p>
+        <ul v-if="semanticRootMatched.length > 0" class="pc-list">
+          <li v-for="row in semanticRootMatched" :key="row.id">
+            <strong>{{ row.payloadTitle || row.cluesTitle || row.id }}</strong>
+            · type={{ row.type }} · embedding={{ row.hasEmbedding ? '有' : '无' }}
+            <template v-if="row.hasEmbedding">
+              · dim={{ row.embeddingDim ?? '未存储' }} · model={{ formatEmbeddingModel(row) }}
+            </template>
+            <template v-else> · model=无 embedding</template>
+            · posting={{ formatIndexDirty(row.indexDirty) }} · tokens={{ row.tokenCount }}
+            <template v-if="row.tokenSample.length > 0">
+              · sample=<code>{{ row.tokenSample.join(', ') }}</code>
+            </template>
+          </li>
+        </ul>
+        <p v-else-if="semanticRootQueriedNeedle" class="pc-hint">无匹配条目。</p>
+        <p v-else class="pc-hint">输入目标书签标题子串后点查询。</p>
+      </div>
     </section>
 
     <section class="pc-card" aria-labelledby="pc-cls">
@@ -1961,14 +1964,16 @@ onUnmounted(() => {
     </section>
 
     <section class="pc-card" aria-labelledby="pc-warn-error-log">
-      <h2 id="pc-warn-error-log">
-        扩展 warn/error 日志（{{ warnErrorLogEntries.length }} · warn {{ warnErrorLogWarnCount }} ·
-        error {{ warnErrorLogErrorCount }}）
-      </h2>
+      <!-- 标题定版：计数只进 estimate，禁 h2 随异步条数折行顶移 -->
+      <h2 id="pc-warn-error-log">扩展 warn/error 日志</h2>
       <p class="pc-hint">
         DEV-only 环形缓冲（上限 200）。logger 的 warn/error 落
         <code>chrome.storage.local</code>，供巡检读本面；生产构建不写。条目时间倒序；level
         写在文本里，不只靠颜色。
+      </p>
+      <p class="pc-estimate">
+        共 {{ warnErrorLogEntries.length }} · warn {{ warnErrorLogWarnCount }} · error
+        {{ warnErrorLogErrorCount }}
       </p>
       <div class="pc-actions">
         <button
@@ -2283,12 +2288,14 @@ onUnmounted(() => {
 
 /*
  * 异步列表/提示槽：挂载后 storage 回填不改外盒几何。
- * 定高 + 内滚；空 hint 与有 list 共用同一槽（防 pc-hint / pc-list / pc-card 顶移 CLS）。
+ * height+min/max 同值 + contain:size（禁内容最小贡献撑开）+ 内滚；
+ * 空 hint 与有 list 共用同一槽（防 main.pc / pc-card 顶移 CLS）。
  */
 .pc-async-slot {
   box-sizing: border-box;
   margin: 6px 0 0;
   overflow: auto;
+  contain: size layout;
 }
 
 .pc-async-slot > .pc-list {
@@ -2299,20 +2306,40 @@ onUnmounted(() => {
   margin-bottom: 0;
 }
 
+.pc-async-slot > .pc-estimate--in-slot {
+  margin-top: 0;
+  margin-bottom: 6px;
+}
+
 .pc-async-slot--history {
   height: calc(12px * 1.4 * 4);
+  min-height: calc(12px * 1.4 * 4);
+  max-height: calc(12px * 1.4 * 4);
 }
 
 .pc-async-slot--cls {
   height: calc(12px * 1.4 * 6 + 4px);
+  min-height: calc(12px * 1.4 * 6 + 4px);
+  max-height: calc(12px * 1.4 * 6 + 4px);
 }
 
 .pc-async-slot--warn-log {
   height: 320px;
+  min-height: 320px;
+  max-height: 320px;
 }
 
 .pc-async-slot--bridge {
   height: calc(12px * 1.4 * 10 + 10px * 4);
+  min-height: calc(12px * 1.4 * 10 + 10px * 4);
+  max-height: calc(12px * 1.4 * 10 + 10px * 4);
+}
+
+/* 语义根因：查询结果可多行；定高内滚，未入槽时会撑爆 main.pc */
+.pc-async-slot--semantic-root {
+  height: calc(12px * 1.4 * 10 + 10px * 2);
+  min-height: calc(12px * 1.4 * 10 + 10px * 2);
+  max-height: calc(12px * 1.4 * 10 + 10px * 2);
 }
 
 .pc-card + .pc-card {
@@ -2373,8 +2400,12 @@ onUnmounted(() => {
 }
 
 .pc-estimate {
+  box-sizing: border-box;
   margin: 0 0 10px;
+  /* 单行底高：异步计数/摘要只填充，禁折行顶移下节 */
+  min-height: calc(12px * 1.4);
   font-size: 12px;
+  line-height: 1.4;
   color: #6b7280;
 }
 

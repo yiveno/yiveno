@@ -640,20 +640,50 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
 })
 
 describe('CLS 槽 · probe-console 异步 hint/list 定高（DEV）', () => {
-  it('pc-hint 单行底高 + 异步槽定高；CLS/历史/warn/bridge 同槽挂载', () => {
+  it('pc-hint/estimate 单行底高 + 五槽 height/min/max + contain；各段同槽挂载', () => {
     // 路径：pages → extension/src → repo → packages/yiveno-probe
     const vue = readFileSync(
       resolve(import.meta.dirname, '../../../packages/yiveno-probe/src/console/ProbeConsole.vue'),
       'utf8'
     )
-    // 红绿：拿掉 hint min-height / async-slot 定高 / CLS 槽包装 → 红
+    // 红绿：拿掉 hint/estimate min-height、contain:size、任一段定高或槽包装 → 红
     expect(vue).toMatch(/\.pc-hint\s*\{[^}]*min-height:\s*calc\(\s*12px\s*\*\s*1\.4\s*\)/)
-    expect(vue).toMatch(/\.pc-async-slot--cls\s*\{[^}]*height:\s*calc\(/)
-    expect(vue).toMatch(/\.pc-async-slot--history\s*\{[^}]*height:\s*calc\(/)
-    expect(vue).toMatch(/\.pc-async-slot--warn-log\s*\{[^}]*height:\s*320px/)
-    expect(vue).toMatch(/\.pc-async-slot--bridge\s*\{[^}]*height:\s*calc\(/)
+    expect(vue).toMatch(/\.pc-estimate\s*\{[^}]*min-height:\s*calc\(\s*12px\s*\*\s*1\.4\s*\)/)
+    expect(vue).toMatch(/\.pc-async-slot\s*\{[^}]*contain:\s*size\s+layout/)
+    // 各段：height + min-height + max-height 同值（禁仅 height 被内容最小贡献撑开）
+    expect(vue).toMatch(
+      /\.pc-async-slot--history\s*\{[^}]*height:\s*calc\([^}]*min-height:\s*calc\([^}]*max-height:\s*calc\(/
+    )
+    expect(vue).toMatch(
+      /\.pc-async-slot--cls\s*\{[^}]*height:\s*calc\([^}]*min-height:\s*calc\([^}]*max-height:\s*calc\(/
+    )
+    expect(vue).toMatch(
+      /\.pc-async-slot--warn-log\s*\{[^}]*height:\s*320px[^}]*min-height:\s*320px[^}]*max-height:\s*320px/
+    )
+    expect(vue).toMatch(
+      /\.pc-async-slot--bridge\s*\{[^}]*height:\s*calc\([^}]*min-height:\s*calc\([^}]*max-height:\s*calc\(/
+    )
+    expect(vue).toMatch(
+      /\.pc-async-slot--semantic-root\s*\{[^}]*height:\s*calc\([^}]*min-height:\s*calc\([^}]*max-height:\s*calc\(/
+    )
+    // 同槽挂载：历史 / CLS / warn / bridge / 语义根因
+    expect(vue).toMatch(
+      /class="pc-async-slot pc-async-slot--history"[\s\S]*?runHistory[\s\S]*?class="pc-hint"/
+    )
     expect(vue).toMatch(
       /class="pc-async-slot pc-async-slot--cls"[\s\S]*?clsProbeRecent[\s\S]*?class="pc-hint"/
     )
+    expect(vue).toMatch(
+      /class="pc-async-slot pc-async-slot--warn-log"[\s\S]*?warnErrorLogNewestFirst[\s\S]*?class="pc-hint"/
+    )
+    expect(vue).toMatch(
+      /class="pc-async-slot pc-async-slot--bridge"[\s\S]*?bridgeCorrState[\s\S]*?class="pc-hint"/
+    )
+    expect(vue).toMatch(
+      /class="pc-async-slot pc-async-slot--semantic-root"[\s\S]*?semanticRootMatched[\s\S]*?class="pc-hint"/
+    )
+    // warn 标题定版：计数不进 h2（禁异步条数折行）
+    expect(vue).toMatch(/<h2 id="pc-warn-error-log">扩展 warn\/error 日志<\/h2>/)
+    expect(vue).not.toMatch(/<h2 id="pc-warn-error-log">[^<]*warnErrorLogEntries/)
   })
 })
