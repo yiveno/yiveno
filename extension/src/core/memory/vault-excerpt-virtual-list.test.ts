@@ -43,13 +43,14 @@ describe('vault-excerpt-virtual-list', () => {
     )
   })
 
-  it('仅 text_excerpt 且 title 非空走双行高', () => {
+  it('text_excerpt 一律双行高（有无 title）；书签单行', () => {
     expect(excerptVaultRowUsesTitledHeight({ kind: 'text_excerpt', title: 'Formal' })).toBe(true)
-    expect(excerptVaultRowUsesTitledHeight({ kind: 'text_excerpt', title: '  ' })).toBe(false)
+    expect(excerptVaultRowUsesTitledHeight({ kind: 'text_excerpt', title: '' })).toBe(true)
+    expect(excerptVaultRowUsesTitledHeight({ kind: 'text_excerpt', title: '  ' })).toBe(true)
     expect(excerptVaultRowUsesTitledHeight({ kind: 'bookmark', title: 'Bookmark' })).toBe(false)
   })
 
-  it('混合行：双行与单行 stride 分算，切片窗口稳定', () => {
+  it('混合行：摘录恒双行、书签单行；切片窗口稳定', () => {
     const rows = [
       { kind: 'text_excerpt', title: '' },
       { kind: 'text_excerpt', title: 'LLM title' },
@@ -57,12 +58,12 @@ describe('vault-excerpt-virtual-list', () => {
       { kind: 'text_excerpt', title: 'User title' }
     ]
     const metrics = buildExcerptVaultRowMetrics(rows)
-    expect(metrics.heights[0]).toBe(getExcerptVaultRowStride(false))
+    expect(metrics.heights[0]).toBe(getExcerptVaultRowStride(true))
     expect(metrics.heights[1]).toBe(getExcerptVaultRowStride(true))
     expect(metrics.heights[2]).toBe(getExcerptVaultRowStride(false))
     expect(metrics.heights[3]).toBe(getExcerptVaultRowStride(true))
     expect(metrics.totalHeight).toBe(
-      getExcerptVaultRowStride(false) * 2 + getExcerptVaultRowStride(true) * 2
+      getExcerptVaultRowStride(true) * 3 + getExcerptVaultRowStride(false)
     )
     const slice = resolveBookmarkVaultVisibleSlice(metrics, rows.length, 0, 200, 1)
     expect(slice.end - slice.start).toBeGreaterThan(0)

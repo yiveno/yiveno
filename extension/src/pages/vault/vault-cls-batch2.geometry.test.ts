@@ -96,9 +96,11 @@ describe('CLS 批2 · 源码契约', () => {
     expect(vue).toMatch(/<img[\s\S]*?v-if="showRegionShot"/)
   })
 
-  it('header：按钮区定高槽 40px（与 AppIconButton 热区同高）', () => {
+  it('header：按钮区钉死 40px 单行（与 AppIconButton 热区同高）', () => {
     const vue = readVault()
+    expect(vue).toMatch(/\.vault-panel-header-actions\s*\{[\s\S]*?height:\s*40px/)
     expect(vue).toMatch(/\.vault-panel-header-actions\s*\{[\s\S]*?min-height:\s*40px/)
+    expect(vue).toMatch(/\.vault-panel-header-actions\s*\{[\s\S]*?flex-wrap:\s*nowrap/)
   })
 
   it('loadingMore：尾槽定高；骨架/到底只填充不互推', () => {

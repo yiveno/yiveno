@@ -297,13 +297,15 @@ describe('CLS 槽 · Settings DEF-03~09', () => {
 })
 
 describe('CLS 槽 · Vault/Detail/GS DEF-19/21/22/24/25', () => {
-  it('DEF-19：骨架顶距与就绪态一致；树步长=行高+间距（含书签卡）', () => {
+  it('DEF-19：骨架顶距与就绪态一致；树步长=行高+间距；平铺对齐摘录双行 90', () => {
     const vue = readSrc('vault/VaultResultContent.vue')
-    // 红绿：骨架 margin-top space-sm / 树行只用 FOLDER 不加 GAP → 红
+    // 红绿：骨架 margin-top space-sm / 树行只用 FOLDER 不加 GAP / 平铺写回 71 → 红
     expect(vue).toMatch(/\.vault-skeleton-list\s*\{[^}]*margin:\s*0\b/)
     expect(vue).not.toMatch(/\.vault-skeleton-list\s*\{[^}]*margin:\s*var\(--space-sm\)/)
     expect(vue).toMatch(/BOOKMARK_VAULT_FOLDER_ROW_HEIGHT\s*\+\s*BOOKMARK_VAULT_ROW_GAP_PX/)
     expect(vue).toMatch(/BOOKMARK_VAULT_ROW_HEIGHT\s*\+\s*BOOKMARK_VAULT_ROW_GAP_PX/)
+    expect(vue).toMatch(/EXCERPT_VAULT_TITLED_ROW_HEIGHT/)
+    expect(vue).toMatch(/flatSkeletonCardHeightPx/)
     expect(vue).toMatch(/vault-skeleton-card|vault-skeleton-folder-row/)
   })
 
@@ -316,15 +318,18 @@ describe('CLS 槽 · Vault/Detail/GS DEF-19/21/22/24/25', () => {
     )
   })
 
-  it('DEF-22：URL type 分流书签/摘录骨架；附注槽对齐缺省态行高', () => {
+  it('DEF-22：URL type 分流；书签骨架镜像；摘录 loading 不挂短正文假壳', () => {
     const vue = readSrc('detail/Detail.vue')
     const href = readSrc('../core/recall/memory-open-href.ts')
-    // 红绿：拿掉 type 分流 / 写回 note 48px → 红
+    // 红绿：拿掉 type 分流 / 写回 note 48px / 写回摘录 88px 假体 → 红
     expect(vue).toMatch(/readDetailSkeletonKindFromLocation/)
     expect(vue).toMatch(/detailSkeletonKind === 'bookmark'/)
     expect(vue).toMatch(
-      /detailSkeletonKind === 'bookmark'[\s\S]*?detail-excerpt-toolbar|v-else[\s\S]*?detail-excerpt-toolbar/
+      /detailSkeletonKind === 'bookmark'[\s\S]*?detail_bookmark_index_only[\s\S]*?detail-note/
     )
+    // 摘录：页头占位即可；禁 loading 常驻 Markdown 双钮 + 猜高正文槽
+    expect(vue).not.toMatch(/detail-value-slot--body/)
+    expect(vue).not.toMatch(/height:\s*88px/)
     expect(vue).not.toMatch(/\.detail-value-slot--note\s*\{[^}]*height:\s*48px/)
     expect(vue).toMatch(
       /\.detail-value-slot--note\s*\{[^}]*min-height:\s*calc\(\s*var\(--text-meta\)\s*\*\s*var\(--leading-relaxed\)\)/
@@ -462,15 +467,20 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
     expect(list).not.toMatch(/\.excerpt-vault-load-more-skel\s*\{[^}]*margin:\s*var\(--space-sm\)/)
   })
 
-  it('DEF-23：Detail pageTitle 独立单行 + meta 第二行；loading 同结构', () => {
+  it('DEF-23：摘录页头二级行 loading/ready 同几何；书签仍 meta-stack', () => {
     const vue = readSrc('detail/Detail.vue')
-    expect(vue).toMatch(/detail-meta-stack/)
-    expect(vue).toMatch(/detail-page-row/)
+    // 摘录改版：大标题+二级行在页头；loading 用 detail-header-meta--slot
+    expect(vue).toMatch(/showExcerptPageHeader/)
+    expect(vue).toMatch(/detail-header-meta--slot/)
     expect(vue).toMatch(
-      /viewState === 'loading'[\s\S]*?detail-meta-stack[\s\S]*?detail-page-row[\s\S]*?detail-meta/
+      /\.detail-header-meta\s*\{[\s\S]*?min-height:\s*calc\(\s*var\(--text-meta\)/
+    )
+    // 书签：loading/ready 仍 detail-meta-stack（未迁页头）
+    expect(vue).toMatch(
+      /detailSkeletonKind === 'bookmark'[\s\S]*?detail-meta-stack[\s\S]*?detail-page-row[\s\S]*?detail-meta/
     )
     expect(vue).toMatch(
-      /viewState === 'ready' && excerpt[\s\S]*?detail-meta-stack[\s\S]*?detail-page-row/
+      /viewState === 'ready' && bookmark[\s\S]*?detail-meta-stack[\s\S]*?detail-page-row/
     )
     expect(vue).toMatch(/\.detail-page-row\s*\{[\s\S]*?min-height:\s*calc\(/)
   })

@@ -730,7 +730,12 @@ onMounted(() => {
         <p class="ui-visually-hidden detail-visually-hidden" role="status">
           {{ t('detail_loading') }}
         </p>
-        <!-- DEF-22：type=bookmark 不挂摘录工具栏/正文；骨架镜像书签 ready 几何 -->
+        <!--
+          DEF-22：type=bookmark 骨架镜像 ready。
+          摘录：页头标题/二级行已同几何占位；禁再挂短正文/工具栏假壳（88px 体 + 常驻
+          Markdown 双钮会在 ready 换真高 / 非 MD 卸钮时下推附注，且撑出文档滚动条
+          → 无 gutter 时整壳横移，cls-probe 归因 main.detail-shell）。
+        -->
         <article
           v-if="detailSkeletonKind === 'bookmark'"
           class="detail-article detail-pending detail-pending--bookmark"
@@ -776,56 +781,6 @@ onMounted(() => {
               </AppButton>
             </div>
           </div>
-        </article>
-        <article v-else class="detail-article detail-pending" aria-hidden="true">
-          <!-- 页头标题/删除已外移；loading 正文起 -->
-          <div class="detail-excerpt-toolbar">
-            <div
-              class="detail-excerpt-mode"
-              role="group"
-              :aria-label="t('detail_excerpt_view_mode_aria')"
-            >
-              <button type="button" class="detail-excerpt-mode__btn" disabled aria-pressed="true">
-                <AppIcon name="stacks" size="16px" />
-                {{ t('detail_excerpt_view_formatted') }}
-              </button>
-              <button type="button" class="detail-excerpt-mode__btn" disabled>
-                <AppIcon name="format_quote" size="16px" />
-                {{ t('detail_excerpt_view_original') }}
-              </button>
-            </div>
-          </div>
-
-          <div class="detail-excerpt-body">
-            <div class="detail-value-slot detail-value-slot--body" />
-          </div>
-
-          <div class="detail-excerpt-copy-row">
-            <AppIconButton
-              type="button"
-              class="detail-copy"
-              disabled
-              :title="t('detail_copy_original')"
-              :aria-label="t('detail_copy_original')"
-            >
-              <AppIcon name="content_copy" size="18px" />
-            </AppIconButton>
-          </div>
-
-          <section class="detail-note" :aria-label="t('detail_note_label')">
-            <div class="detail-note-head">
-              <h2 class="detail-note-label">{{ t('detail_note_label') }}</h2>
-              <AppIconButton
-                type="button"
-                disabled
-                :title="t('detail_note_add_aria')"
-                :aria-label="t('detail_note_add_aria')"
-              >
-                <AppIcon name="edit_note" size="18px" />
-              </AppIconButton>
-            </div>
-            <div class="detail-value-slot detail-value-slot--note" />
-          </section>
         </article>
       </template>
 
@@ -1115,6 +1070,14 @@ onMounted(() => {
 </template>
 
 <style scoped>
+/*
+ * 文档滚动页（detail.html）：首帧预留双侧 gutter。
+ * loading→ready 正文变高后出现视口滚动条时，禁挤窄居中壳导致 main.detail-shell 整壳横移（CLS）。
+ */
+:global(html) {
+  scrollbar-gutter: stable both-edges;
+}
+
 .detail-shell {
   box-sizing: border-box;
   width: 100%;
@@ -1278,13 +1241,6 @@ onMounted(() => {
 .detail-value-slot--time {
   width: 6rem;
   height: 12px;
-}
-
-.detail-value-slot--body {
-  display: block;
-  width: 100%;
-  height: 88px;
-  border-radius: var(--radius);
 }
 
 .detail-value-slot--note {

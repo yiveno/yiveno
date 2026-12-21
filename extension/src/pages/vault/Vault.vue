@@ -1892,16 +1892,21 @@ onUnmounted(() => {
 
 .vault-asset-total {
   /* 原未定义 --text-label；对齐次要元信息档 --text-meta（13px） */
+  box-sizing: border-box;
+  /* 与 --slot 同宽：loading→ready 填数不挤 header-actions（同帧横移源） */
+  min-width: 12ch;
   min-height: calc(var(--text-meta) * var(--leading-snug));
   margin: 0;
   margin-right: auto;
   font-size: var(--text-meta);
+  font-variant-numeric: tabular-nums;
   line-height: var(--leading-snug);
   color: var(--on-surface-muted);
 }
 
 .vault-asset-total--slot {
-  /* 定高占位：与真实总数行同高，无可见文案 */
+  /* 定高定宽占位：与真实总数行同几何，无可见文案 */
+  min-width: 12ch;
   visibility: hidden;
 }
 
@@ -1965,14 +1970,18 @@ onUnmounted(() => {
 
 .vault-panel-header-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   flex-shrink: 0;
   justify-content: flex-end;
   align-items: center;
   gap: var(--space-sm);
   margin-left: auto;
-  /* 与 AppIconButton 热区同高：browse 钮 v-if 增减不改 header 高（CLS 批2） */
+  /* 钉死单行 40：禁 wrap 第二行 / min-height 被撑高后下推列表（探针 seq558） */
+  box-sizing: border-box;
+  height: 40px;
   min-height: 40px;
+  max-height: 40px;
+  overflow: hidden;
 }
 
 /* 与其它工具栏 icon 同口径：常态无描边，仅 accent 色（批 V5.1） */

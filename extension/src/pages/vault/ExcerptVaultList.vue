@@ -2,9 +2,9 @@
 import { computed, nextTick, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 
 import type { BookmarkVaultIndexNode } from '@/core/memory/bookmark-vault-index'
-import { BOOKMARK_VAULT_ROW_HEIGHT } from '@/core/memory/bookmark-vault-index'
 import {
   buildExcerptVaultRowMetrics,
+  EXCERPT_VAULT_TITLED_ROW_HEIGHT,
   excerptVaultRowUsesTitledHeight,
   getExcerptVaultRowStrideForRow
 } from '@/core/memory/vault-excerpt-virtual-list'
@@ -512,17 +512,26 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
                   <p v-else-if="row.kind === 'bookmark' && row.title" class="lib-item-title">
                     <VaultHighlightText :text="row.title" :terms="highlightTerms" />
                   </p>
-                  <!-- 摘录正式标题（llm/user）：主行标题 + 次行正文；derived 空标题不占槽 -->
-                  <span
-                    v-else-if="row.kind === 'text_excerpt' && row.title"
-                    class="lib-item-excerpt-stack"
-                  >
-                    <p class="lib-item-title">
-                      <VaultHighlightText :text="row.title" :terms="highlightTerms" />
+                  <!--
+                    摘录：双行栈几何恒在（与 --titled stride 对齐）；正式标题有则填主行，
+                    无则主行空槽定高（可见文案仍不冒充 derived）；正文次行。
+                  -->
+                  <span v-else-if="row.kind === 'text_excerpt'" class="lib-item-excerpt-stack">
+                    <p
+                      class="lib-item-title"
+                      :class="{ 'lib-item-title--slot': !row.title }"
+                      :aria-hidden="row.title ? undefined : 'true'"
+                    >
+                      <VaultHighlightText
+                        v-if="row.title"
+                        :text="row.title"
+                        :terms="highlightTerms"
+                      />
                     </p>
                     <p v-if="row.excerpt" class="lib-item-body">
                       <VaultHighlightText :text="row.excerpt" :terms="highlightTerms" />
                     </p>
+                    <p v-else class="lib-item-body lib-item-body--slot" aria-hidden="true" />
                   </span>
                   <p v-else-if="row.excerpt" class="lib-item-body">
                     <VaultHighlightText :text="row.excerpt" :terms="highlightTerms" />
@@ -596,7 +605,7 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
         v-if="loadingMore || loadingMoreError || showEndNote"
         class="excerpt-vault-tail"
         data-testid="excerpt-vault-tail"
-        :style="{ minHeight: `${BOOKMARK_VAULT_ROW_HEIGHT}px` }"
+        :style="{ minHeight: `${EXCERPT_VAULT_TITLED_ROW_HEIGHT}px` }"
       >
         <template v-if="loadingMore">
           <p class="ui-visually-hidden excerpt-vault-visually-hidden" role="status">
@@ -605,10 +614,13 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
           <ul class="excerpt-vault-load-more-skel" aria-hidden="true">
             <li
               class="excerpt-vault-load-more-skel__card"
-              :style="{ height: `${BOOKMARK_VAULT_ROW_HEIGHT}px` }"
+              :style="{ height: `${EXCERPT_VAULT_TITLED_ROW_HEIGHT}px` }"
             >
-              <div class="excerpt-vault-load-more-skel__main">
+              <div
+                class="excerpt-vault-load-more-skel__main excerpt-vault-load-more-skel__main--titled"
+              >
                 <AppSkeleton width="62%" height="14px" />
+                <AppSkeleton width="78%" height="14px" />
               </div>
               <div class="excerpt-vault-load-more-skel__footer">
                 <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
@@ -708,12 +720,12 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
   padding-bottom: var(--vault-list-row-gap, var(--space-xs));
   content-visibility: auto;
 
-  /* 单行 stride = 71+8；双行见 --titled */
+  /* 书签等单行：stride = 71+8 */
   contain-intrinsic-size: auto 79px;
 }
 
 .excerpt-vault-item--titled {
-  /* 双行内容高 90 + gap 8 */
+  /* 摘录双行内容高 90 + gap 8；有无正式标题同几何 */
   contain-intrinsic-size: auto 98px;
 }
 
@@ -724,7 +736,7 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
   pointer-events: none;
 }
 
-/* 尾槽：骨架/失败/到底同盒；71=BOOKMARK_VAULT_ROW_HEIGHT，inline 同步钉死 */
+/* 尾槽：骨架/失败/到底同盒；90=EXCERPT_VAULT_TITLED_ROW_HEIGHT，inline 同步钉死 */
 .excerpt-vault-tail {
   display: flex;
   flex-shrink: 0;
@@ -732,7 +744,7 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
   justify-content: center;
   box-sizing: border-box;
   width: 100%;
-  min-height: 71px;
+  min-height: 90px;
 }
 
 /* DEF-20：加载更多骨架间距与真实列表一致（padding-bottom gap，禁额外 margin-top） */
@@ -765,6 +777,14 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
   display: flex;
   align-items: center;
   gap: var(--space-2xs);
+}
+
+.excerpt-vault-load-more-skel__main--titled {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0;
+  min-height: calc(var(--text-body) * var(--leading-snug) * 2);
 }
 
 .excerpt-vault-load-more-error {

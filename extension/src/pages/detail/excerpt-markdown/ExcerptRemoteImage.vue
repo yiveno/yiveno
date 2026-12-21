@@ -239,6 +239,16 @@ function lockAspect(width: number, height: number): void {
   }
 }
 
+/** 块图首帧即 16/9 预留（与 CSS 默认一致）；有自然尺寸后再 lockAspect 覆盖。 */
+function ensureBlockAspectReserve(): void {
+  if (props.layout !== 'block') {
+    return
+  }
+  if (!aspectRatio.value) {
+    aspectRatio.value = '16 / 9'
+  }
+}
+
 function cancelOffscreenDecode(): void {
   if (offscreenDecode.img) {
     offscreenDecode.img.onload = null
@@ -258,6 +268,8 @@ function applyLocalFirst(entry: ExcerptMediaDisplayEntry): void {
   remoteLoadState.value = 'idle'
   if (entry.width && entry.height) {
     lockAspect(entry.width, entry.height)
+  } else {
+    ensureBlockAspectReserve()
   }
 }
 
@@ -267,6 +279,7 @@ function applyRemote(): void {
     displaySrc.value = null
     return
   }
+  ensureBlockAspectReserve()
   displayMode.value = 'remote'
   displaySrc.value = props.node.imageHref
   remoteLoadState.value = 'loading'

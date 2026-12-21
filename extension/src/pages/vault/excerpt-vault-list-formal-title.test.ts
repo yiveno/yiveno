@@ -102,7 +102,7 @@ describe('ExcerptVaultList 正式标题双行', () => {
     expect(activate?.getAttribute('aria-label') ?? '').toContain('Imaging: from echo to maps')
   })
 
-  it('row.title 为空：仅正文单行；行高单行；不留空标题槽', async () => {
+  it('row.title 为空：双行几何仍在；标题空槽定高；正文填充；不露 derived', async () => {
     const { app, root } = mountList([
       excerptRow({ id: 'derived', title: '', excerpt: 'only body' })
     ])
@@ -110,12 +110,13 @@ describe('ExcerptVaultList 正式标题双行', () => {
     await nextTick()
 
     const item = root.querySelector('.excerpt-vault-item')
-    expect(item?.classList.contains('excerpt-vault-item--titled')).toBe(false)
-    expect((item as HTMLElement | null)?.style.height).toBe(`${getExcerptVaultRowStride(false)}px`)
-    expect(BOOKMARK_VAULT_ROW_HEIGHT).toBe(71)
+    expect(item?.classList.contains('excerpt-vault-item--titled')).toBe(true)
+    expect((item as HTMLElement | null)?.style.height).toBe(`${getExcerptVaultRowStride(true)}px`)
+    expect(EXCERPT_VAULT_TITLED_ROW_HEIGHT).toBe(90)
 
-    expect(root.querySelector('.lib-item-excerpt-stack')).toBeNull()
-    expect(root.querySelector('.lib-item-title')).toBeNull()
+    const stack = root.querySelector('.lib-item-excerpt-stack')
+    expect(stack).toBeTruthy()
+    expect(root.querySelector('.lib-item-title--slot')).toBeTruthy()
     expect(root.querySelector('.lib-item-body')?.textContent).toContain('only body')
 
     const activate = root.querySelector('.app-vault-item-card__activate')
@@ -139,5 +140,6 @@ describe('ExcerptVaultList 正式标题双行', () => {
     expect(root.querySelector('.excerpt-vault-item--titled')).toBeNull()
     expect(root.querySelector('.lib-item-excerpt-stack')).toBeNull()
     expect(root.querySelector('.lib-item-title')?.textContent).toContain('Bookmark title')
+    expect(BOOKMARK_VAULT_ROW_HEIGHT).toBe(71)
   })
 })

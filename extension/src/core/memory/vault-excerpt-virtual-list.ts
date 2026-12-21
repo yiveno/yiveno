@@ -23,9 +23,13 @@ export interface ExcerptVaultRowHeightInput {
   title: string
 }
 
-/** 摘录有正式标题（llm/user）→ 双行形态；书签与无标题摘录 → 单行。 */
+/**
+ * 摘录一律双行几何（正式标题有无只填充，不改 stride）。
+ * 禁：title 异步到达才加 --titled → 邻行下推 CLS（探针 seq565）。
+ * 书签仍单行。
+ */
 export function excerptVaultRowUsesTitledHeight(row: ExcerptVaultRowHeightInput): boolean {
-  return row.kind === 'text_excerpt' && row.title.trim().length > 0
+  return row.kind === 'text_excerpt'
 }
 
 /** 内容高（不含行间距）。 */

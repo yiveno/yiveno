@@ -880,11 +880,13 @@ function foldAriaLabel(): string {
           {{ alive.length }}
         </span>
       </h2>
-      <!-- 右：展开收起（>3 才渲染，不占空槽）+ 新增；热区同 40×40，高度不跳 -->
-      <div v-if="!loading && !loadError" class="detail-note-head-actions">
+      <!--
+        右：新增钮首帧恒在（loading/error 禁用同几何）；展开收起仅 >3 才挂（单态不空槽）。
+      -->
+      <div class="detail-note-head-actions">
         <AppButtonGroup>
           <AppIconButton
-            v-if="showFoldNode"
+            v-if="!loading && !loadError && showFoldNode"
             type="button"
             class="detail-note-fold"
             :class="{ 'detail-note-fold--expanded': expandedList }"
@@ -905,6 +907,7 @@ function foldAriaLabel(): string {
             class="detail-note-add"
             :title="t('detail_note_add_aria')"
             :aria-label="t('detail_note_add_aria')"
+            :disabled="loading || Boolean(loadError)"
             @click="openAddForm"
           >
             <AppIcon name="edit_note" size="18px" />
@@ -1180,6 +1183,19 @@ function foldAriaLabel(): string {
   --detail-note-action-size: 40px;
 
   /*
+   * loading 三条骨架 / 空附注同下限（时间行≈meta+caption + 正文槽 2×body + 两档 gap）。
+   * loading→empty 只填充，不塌列表区。
+   */
+  --detail-note-pending-list-min: calc(
+    3 *
+      (
+        var(--text-meta) * var(--leading-snug) + var(--text-caption) * var(--leading-snug) +
+          var(--text-body) * var(--leading-relaxed) * 2
+      ) +
+      2 * var(--space-md)
+  );
+
+  /*
    * 高度模型：高 = min(内容, --detail-note-cap)。
    * cap = vh − 顶边实测 − 页壳底边距 − 附注→卡片底净空；禁逐项手算间距。
    * 未封顶随内容贴合；封顶内滚。禁定高、禁 calc(100vh−…)。
@@ -1250,6 +1266,9 @@ function foldAriaLabel(): string {
 }
 
 .detail-note-empty {
+  /* 与三条骨架同下限：loading→空附注只填充，不塌列表区高度 */
+  box-sizing: border-box;
+  min-height: var(--detail-note-pending-list-min);
   margin: 0;
   padding: 0;
   border: 0;
@@ -1275,6 +1294,7 @@ function foldAriaLabel(): string {
 .detail-note-loading {
   display: grid;
   gap: var(--space-md);
+  min-height: var(--detail-note-pending-list-min);
 }
 
 .detail-note-list {

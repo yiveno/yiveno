@@ -18,7 +18,6 @@ describe('全站骨架 · 页头两行（§6.3.0）', () => {
 
   it.each([
     ['settings/Settings.vue', 'settings-title', 'settings-subtitle'],
-    ['detail/Detail.vue', 'detail-title', 'detail-subtitle'],
     ['review/ReviewPage.vue', 'review-title', 'review-subtitle']
   ] as const)('%s 主副为独立块（非同行拼圆点）', (rel, titleClass, subtitleClass) => {
     const source = readFileSync(resolve(pagesDir, rel), 'utf8')
@@ -27,6 +26,14 @@ describe('全站骨架 · 页头两行（§6.3.0）', () => {
     expect(source).not.toMatch(
       new RegExp(`${titleClass}[\\s\\S]{0,120}·[\\s\\S]{0,80}${subtitleClass}`)
     )
+  })
+
+  it('Detail：页头大标题 + 二级 meta 行（摘录改版；无 detail-subtitle）', () => {
+    const source = readFileSync(resolve(pagesDir, 'detail/Detail.vue'), 'utf8')
+    expect(source).toContain('class="detail-title ui-page-title"')
+    expect(source).toContain('detail-header-meta')
+    expect(source).not.toContain('detail-subtitle')
+    expect(source).not.toMatch(/detail-title[\s\S]{0,120}·[\s\S]{0,80}detail-header-meta/)
   })
 })
 

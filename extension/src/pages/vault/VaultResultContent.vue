@@ -13,6 +13,7 @@ import {
   BOOKMARK_VAULT_ROW_GAP_PX,
   BOOKMARK_VAULT_ROW_HEIGHT
 } from '@/core/memory/bookmark-vault-index'
+import { EXCERPT_VAULT_TITLED_ROW_HEIGHT } from '@/core/memory/vault-excerpt-virtual-list'
 import { t } from '@/infrastructure/i18n/t'
 import AppEmptyState from '@/ui/AppEmptyState.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
@@ -136,6 +137,8 @@ function treeSkeletonRowKind(index: number): 'folder' | 'bookmark' {
 
 const treeFolderSkeletonHeightPx = BOOKMARK_VAULT_FOLDER_ROW_HEIGHT + BOOKMARK_VAULT_ROW_GAP_PX
 const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_ROW_GAP_PX
+/** 平铺骨架：对齐摘录双行内容高，禁 loading→ready 因 --titled 撑高下推 */
+const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
 </script>
 
 <template>
@@ -146,7 +149,7 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
 
     <template v-if="result.kind === 'loading'">
       <p class="ui-visually-hidden vault-visually-hidden" role="status">{{ t('vault_loading') }}</p>
-      <!-- V2：树骨架 stride=真实行高+间距；平铺卡同 71+gap（白名单） -->
+      <!-- V2：树骨架 stride=真实行高+间距；平铺卡对齐摘录双行 90（禁 71→90 CLS） -->
       <ul
         v-if="result.listShape === 'tree'"
         class="vault-skeleton-list vault-skeleton-list--tree"
@@ -187,11 +190,12 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
         <li
           v-for="index in skeletonRowIndexes"
           :key="index"
-          class="vault-skeleton-card"
-          :style="{ height: `${BOOKMARK_VAULT_ROW_HEIGHT}px` }"
+          class="vault-skeleton-card vault-skeleton-card--flat-titled"
+          :style="{ height: `${flatSkeletonCardHeightPx}px` }"
         >
-          <div class="vault-skeleton-card__main">
+          <div class="vault-skeleton-card__main vault-skeleton-card__main--titled">
             <AppSkeleton width="62%" height="14px" />
+            <AppSkeleton width="78%" height="14px" />
           </div>
           <div class="vault-skeleton-card__footer">
             <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
@@ -431,6 +435,15 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
   align-items: center;
   gap: var(--space-2xs);
   min-height: calc(var(--text-body) * var(--leading-snug));
+}
+
+/* 平铺摘录双行主槽：与 .lib-item-excerpt-stack 两行同高 */
+.vault-skeleton-card__main--titled {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0;
+  min-height: calc(var(--text-body) * var(--leading-snug) * 2);
 }
 
 .vault-skeleton-card__footer {

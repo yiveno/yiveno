@@ -84,10 +84,8 @@ describe('Detail 书签 ready 契约', () => {
     expect(vue).toMatch(
       /viewState === 'ready' && bookmark[\s\S]*?class="detail-meta"[\s\S]*?v-if="bookmarkOpenTraceLabel"[\s\S]*?detail-bookmark-open-trace/
     )
-    // 骨架块（止于下一 article）：无痕迹槽；附注后直接 actions
-    const skeletonBlock = vue.match(
-      /detailSkeletonKind === 'bookmark'[\s\S]*?(?=<article v-else)/
-    )?.[0]
+    // 书签骨架块（摘录 loading 不再挂假 article）：无痕迹槽；附注后直接 actions
+    const skeletonBlock = vue.match(/detailSkeletonKind === 'bookmark'[\s\S]*?<\/article>/)?.[0]
     expect(skeletonBlock).toBeTruthy()
     expect(skeletonBlock).not.toContain('detail-bookmark-open-trace')
     expect(skeletonBlock).toMatch(/detail-note[\s\S]*?<\/section>\s*<div class="detail-actions"/)

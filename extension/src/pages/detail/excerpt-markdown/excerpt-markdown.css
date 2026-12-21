@@ -157,7 +157,8 @@
   box-sizing: border-box;
   width: 100%;
   max-width: 100%;
-  min-height: 120px;
+  /* 未知自然比前默认 16/9 预留；禁止靠 min-height 再在 loaded 塌缩（CLS） */
+  aspect-ratio: 16 / 9;
   max-height: 360px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
@@ -165,13 +166,11 @@
 }
 
 .ex-md-remote-img__frame--loaded {
-  min-height: 0;
   background: transparent;
 }
 
 .ex-md-remote-img__frame--locked {
-  height: auto;
-  min-height: 0;
+  /* 自然比由 inline aspect-ratio 覆盖默认 16/9；高度仍受 max-height 约束 */
   max-height: 360px;
 }
 

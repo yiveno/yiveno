@@ -184,19 +184,31 @@ a.lib-item-title--link:focus-visible {
 }
 
 /*
- * 摘录正式标题 + 正文：列栈塞进 #title 槽；各行仍单行截断。
- * 虚拟列表双行内容高 = EXCERPT_VAULT_TITLED_ROW_HEIGHT（90）。
+ * 摘录正式标题 + 正文：两行网格定高塞进 #title 槽；各行单行截断。
+ * 虚拟列表双行内容高 = EXCERPT_VAULT_TITLED_ROW_HEIGHT（90）；有无标题只填充。
  */
 .lib-item-excerpt-stack {
-  display: flex;
+  display: grid;
   flex: 1 1 auto;
-  flex-direction: column;
-  gap: 0;
+  grid-template-rows:
+    calc(var(--text-body) * var(--leading-snug))
+    calc(var(--text-body) * var(--leading-snug));
+  align-content: start;
   min-width: 0;
+  min-height: calc(var(--text-body) * var(--leading-snug) * 2);
 }
 
 .lib-item-excerpt-stack .lib-item-title,
 .lib-item-excerpt-stack .lib-item-body {
-  flex: 0 0 auto;
+  box-sizing: border-box;
   width: 100%;
+  min-height: calc(var(--text-body) * var(--leading-snug));
+  margin: 0;
+}
+
+/* 空标题/空正文：同高不可见槽，禁塌行改 stride */
+.lib-item-excerpt-stack .lib-item-title--slot,
+.lib-item-excerpt-stack .lib-item-body--slot {
+  visibility: hidden;
+  pointer-events: none;
 }
