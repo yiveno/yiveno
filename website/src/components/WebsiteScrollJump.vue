@@ -79,8 +79,17 @@ function syncMetrics(): void {
   scrollProgress.value = resolveScrollProgress(geometry)
 }
 
-function onScrollOrResize(): void {
-  syncMetrics()
+/** scroll / resize / RO 合并到单帧，避免同帧多次 syncMetrics。 */
+let metricsRafId = 0
+
+function scheduleSyncMetrics(): void {
+  if (metricsRafId !== 0) {
+    return
+  }
+  metricsRafId = requestAnimationFrame(() => {
+    metricsRafId = 0
+    syncMetrics()
+  })
 }
 
 function bindTargetListeners(target: ScrollJumpTarget | null): () => void {
@@ -88,78 +97,60 @@ function bindTargetListeners(target: ScrollJumpTarget | null): () => void {
     return () => undefined
   }
   if (target === 'document') {
-    window.addEventListener('scroll', onScrollOrResize, { passive: true })
-    window.addEventListener('resize', onScrollOrResize, { passive: true })
+    window.addEventListener('scroll', scheduleSyncMetrics, { passive: true })
+    window.addEventListener('resize', scheduleSyncMetrics, { passive: true })
     return () => {
-      window.removeEventListener('scroll', onScrollOrResize)
-      window.removeEventListener('resize', onScrollOrResize)
+      window.removeEventListener('scroll', scheduleSyncMetrics)
+      window.removeEventListener('resize', scheduleSyncMetrics)
     }
   }
-  target.addEventListener('scroll', onScrollOrResize, { passive: true })
+  target.addEventListener('scroll', scheduleSyncMetrics, { passive: true })
   return () => {
-    target.removeEventListener('scroll', onScrollOrResize)
+    target.removeEventListener('scroll', scheduleSyncMetrics)
   }
 }
 
 let unbindTarget: (() => void) | null = null
 let resizeObserver: ResizeObserver | null = null
-let mutationObserver: MutationObserver | null = null
 
 function teardownObservers(): void {
   unbindTarget?.()
   unbindTarget = null
   resizeObserver?.disconnect()
   resizeObserver = null
-  mutationObserver?.disconnect()
-  mutationObserver = null
+  if (metricsRafId !== 0) {
+    cancelAnimationFrame(metricsRafId)
+    metricsRafId = 0
+  }
 }
 
+/**
+ * 高度变化只靠 ResizeObserver（含 documentElement / body / 滚容器及其直接子）。
+ * 不挂 DOM 变更观察：属性变更易回环；子树增删相对 RO 无独立价值。
+ */
 function bindContentObservers(target: ScrollJumpTarget): void {
-  if (typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(() => {
-      syncMetrics()
-    })
+  if (typeof ResizeObserver === 'undefined') {
+    return
   }
-  if (typeof MutationObserver !== 'undefined') {
-    mutationObserver = new MutationObserver(records => {
-      if (resizeObserver && target !== 'document') {
-        for (const record of records) {
-          for (const node of record.addedNodes) {
-            if (node instanceof Element) {
-              resizeObserver.observe(node)
-            }
-          }
-        }
-      }
-      syncMetrics()
-    })
-  }
+  resizeObserver = new ResizeObserver(() => {
+    scheduleSyncMetrics()
+  })
 
   if (target === 'document') {
     const root = document.documentElement
-    resizeObserver?.observe(root)
+    resizeObserver.observe(root)
     if (document.body) {
-      resizeObserver?.observe(document.body)
+      resizeObserver.observe(document.body)
     }
-    mutationObserver?.observe(root, {
-      childList: true,
-      subtree: true,
-      attributes: true
-    })
     return
   }
 
-  resizeObserver?.observe(target)
+  resizeObserver.observe(target)
   for (const child of target.children) {
     if (child instanceof Element) {
-      resizeObserver?.observe(child)
+      resizeObserver.observe(child)
     }
   }
-  mutationObserver?.observe(target, {
-    childList: true,
-    subtree: true,
-    attributes: true
-  })
 }
 
 function setupObservers(target: ScrollJumpTarget | null): void {

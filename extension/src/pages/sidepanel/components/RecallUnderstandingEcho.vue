@@ -123,11 +123,10 @@ function onEchoMenuToggle(event: Event, turnId: string, chipId: string): void {
     void nextTick(() => focusEchoMenuItem(0))
     return
   }
+  // 关闭：对齐 AppMenuButton——光驱退不抢焦；Esc / 选中项走 closeEchoMenu({ restoreFocus: true })
   if (openEchoMenuKey.value !== key) return
-  const trigger = echoMenuTriggerEl.value
   openEchoMenuKey.value = null
   echoMenuTriggerEl.value = null
-  void nextTick(() => trigger?.focus())
 }
 
 function onEchoMenuKeyDown(event: KeyboardEvent): void {
@@ -184,7 +183,7 @@ function commitEchoCorrection(clue: string): void {
   if (!trimmed) {
     return
   }
-  closeEchoMenu()
+  closeEchoMenu({ restoreFocus: true })
   emit('correctUnderstanding', trimmed)
 }
 
@@ -566,6 +565,7 @@ function hasExcluded(): boolean {
   overflow: auto;
   overscroll-behavior: contain;
   box-shadow: var(--shadow-ink-sm);
+  position-try-fallbacks: flip-block, flip-inline;
 }
 
 .assistant-turn-echo-menu:popover-open {

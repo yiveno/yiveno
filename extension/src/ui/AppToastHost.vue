@@ -76,14 +76,16 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* UA popover 默认居中/边框：重置后仍用 fixed 贴顶；Top Layer 替代 z 拼杀 */
+/*
+ * popover=manual：未打开隐藏是 UA 语义——禁止基座写 display。
+ * 仅 :popover-open 设 flex；重置 UA 居中/边框后 fixed 贴顶；Top Layer 替代 z 拼杀。
+ */
 .app-toast-host {
   position: fixed;
   inset: unset;
   right: 0;
   left: 0;
   z-index: var(--z-toast);
-  display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-xs);
@@ -95,5 +97,9 @@ onBeforeUnmount(() => {
   background: transparent;
   overflow: visible;
   pointer-events: none;
+}
+
+.app-toast-host:popover-open {
+  display: flex;
 }
 </style>

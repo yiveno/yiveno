@@ -155,7 +155,6 @@ watch(
   -->
   <Teleport to="body">
     <dialog
-      v-show="open"
       ref="dialogRef"
       class="app-modal"
       :class="`app-modal--${size}`"
@@ -201,10 +200,10 @@ watch(
 <style scoped>
 /*
  * 原生 dialog：自身即面板；::backdrop 吃遮罩。
- * 竖向顶对齐：max(--space-xl, 12vh) 顶边距，禁 place-items:center 整页居中。
+ * 未打开隐藏是 UA/[open] 语义——禁止基座写 display（会盖掉关闭态）。
+ * 仅 [open] 设 grid；竖向顶对齐：max(--space-xl, 12vh)，禁 place-items:center。
  */
 .app-modal {
-  display: grid;
   gap: var(--space-sm);
   box-sizing: border-box;
   width: min(100%, 420px);
@@ -220,6 +219,10 @@ watch(
   overflow: auto;
   overscroll-behavior: contain;
   box-shadow: var(--shadow-ink-md);
+}
+
+.app-modal[open] {
+  display: grid;
 }
 
 .app-modal::backdrop {

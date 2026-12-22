@@ -238,11 +238,15 @@ describe('AppMenuButton 键盘与回焦', () => {
     expect(document.activeElement).toBe(btn)
   })
 
-  it('面板为 popover=auto + 触发器 anchor-name', () => {
+  it('面板为 popover=auto + 触发器 anchor-name；基座禁 display、仅 :popover-open 设 flex', () => {
     const source = readFileSync(resolve(import.meta.dirname, 'AppMenuButton.vue'), 'utf8')
     expect(source).toContain('popover="auto"')
     expect(source).toContain('anchor-name: var(--app-menu-anchor)')
     expect(source).toContain('position-anchor: var(--app-menu-anchor)')
+    const base = source.match(/\.app-menu-button__panel\s*\{[^}]*\}/)?.[0]
+    expect(base).toBeTruthy()
+    expect(base).not.toMatch(/\bdisplay\s*:/)
+    expect(source).toMatch(/\.app-menu-button__panel:popover-open\s*\{[\s\S]*?display:\s*flex/)
     expect(source).not.toContain('onDocumentPointerDown')
     expect(source).not.toContain('bindDocumentListeners')
   })

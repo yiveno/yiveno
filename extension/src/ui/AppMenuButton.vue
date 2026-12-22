@@ -423,11 +423,11 @@ onBeforeUnmount(() => {
 
 /*
  * 菜单 popover=auto：顶层；相对触发器锚定位；top=上方、bottom=下方。
- * 光驱退 / Esc 关由 UA；禁 document 监听。
+ * 未打开隐藏是 UA/popover 语义——禁止在基座写 display（会盖掉关闭态）。
+ * 仅 :popover-open 设 flex；光驱退 / Esc 关由 UA；禁 document 监听。
  */
 .app-menu-button__panel {
   z-index: var(--z-popover);
-  display: flex;
   flex-direction: column;
   box-sizing: border-box;
   inset: auto;
@@ -442,6 +442,10 @@ onBeforeUnmount(() => {
   position-anchor: var(--app-menu-anchor);
   right: anchor(right);
   left: auto;
+}
+
+.app-menu-button__panel:popover-open {
+  display: flex;
 }
 
 .app-menu-button--top .app-menu-button__panel {

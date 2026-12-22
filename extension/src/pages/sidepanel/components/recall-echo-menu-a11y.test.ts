@@ -18,7 +18,7 @@ describe('理解回声纠错菜单 a11y（UIUX-26）', () => {
     expect(echoSource).not.toContain('assistant-turn-echo-term-exclude')
   })
 
-  it('菜单 popover=auto + popovertarget + 唯一锚；Escape 回焦；方向键 roving', () => {
+  it('菜单 popover=auto + popovertarget + 唯一锚；Escape/选中回焦；光驱退不抢焦；方向键 roving', () => {
     expect(echoSource).toContain('popover="auto"')
     expect(echoSource).toContain('popovertarget')
     expect(echoSource).toContain('echoAnchorName')
@@ -29,6 +29,14 @@ describe('理解回声纠错菜单 a11y（UIUX-26）', () => {
     expect(echoSource).toContain("event.key === 'ArrowDown'")
     expect(echoSource).toContain("event.key === 'ArrowUp'")
     expect(echoSource).toContain('echoMenuTriggerEl')
+    expect(echoSource).toContain('position-try-fallbacks: flip-block, flip-inline')
+    // toggle 关闭分支只清状态，不无条件 trigger.focus（对齐 AppMenuButton）
+    expect(echoSource).toMatch(
+      /if \(openEchoMenuKey\.value !== key\) return\s+openEchoMenuKey\.value = null\s+echoMenuTriggerEl\.value = null/
+    )
+    expect(echoSource).not.toMatch(
+      /if \(openEchoMenuKey\.value !== key\) return[\s\S]{0,120}?trigger\?\.focus\(\)/
+    )
     expect(echoSource).not.toContain('onDocumentPointerDown')
     expect(echoSource).not.toContain('onEchoMenuDocumentKeyDown')
     expect(echoSource).not.toContain('toggleEchoMenu')

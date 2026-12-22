@@ -31,4 +31,15 @@ describe('WebsiteScrollJump fixed 定位契约', () => {
     expect(vue).not.toMatch(/viewBox="0 0 83\.5 50\.5"/)
     expect(vue).not.toMatch(/width:\s*73px/)
   })
+
+  it('观察面：无 MutationObserver；scroll/resize 经单帧 rAF 合并', () => {
+    const vue = readFileSync(vuePath, 'utf8')
+    expect(vue).not.toMatch(/\bMutationObserver\b/)
+    expect(vue).toMatch(/function scheduleSyncMetrics/)
+    expect(vue).toMatch(
+      /requestAnimationFrame\(\(\)\s*=>\s*\{\s*metricsRafId = 0\s*syncMetrics\(\)/
+    )
+    expect(vue).toMatch(/addEventListener\('scroll',\s*scheduleSyncMetrics/)
+    expect(vue).toMatch(/addEventListener\('resize',\s*scheduleSyncMetrics/)
+  })
 })
