@@ -585,8 +585,8 @@ describe('佐证门 · bridge≥1 + 类型命中（第四条放行）', () => {
     matchesObjectType: matchByTag
   }
 
-  it('A-02 形态：content 0、bridge 1、低于 strong、类型命中 → 入池可交付，但弱佐证不得 top_pick', () => {
-    // 不变量①：仅 bridge+类型 = 弱佐证 → need_a_clue（标注猜测），禁止确定卡
+  it('A-02 形态：content 0、bridge 1、低于 strong、类型命中 → 入池可过，但弱佐证零出卡', () => {
+    // 不变量①：仅 bridge+类型 = 弱佐证 → 可入池，出卡须强佐证（非 need_a_clue 弱卡档）
     expect(itemCorroboratesContentTerms(topicVideo, contentTerms, undefined, typeHitOpts)).toBe(
       true
     )
@@ -606,9 +606,9 @@ describe('佐证门 · bridge≥1 + 类型命中（第四条放行）', () => {
         matchesObjectType: matchByTag
       }
     )
-    expect(result.outcome).toBe('need_a_clue')
+    expect(result.outcome).toBe('no_match')
     expect(result.topPick).toBeNull()
-    expect(result.alsoPossible.map(m => m.item.id)).toContain(topicVideo.id)
+    expect(result.alsoPossible).toEqual([])
   })
 
   it('类型不命中 → 不放行', () => {
@@ -697,16 +697,18 @@ describe('佐证门 · bridge≥1 + 类型命中（第四条放行）', () => {
     expect(HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE).toBe(0.6)
   })
 
-  it('可观测：新增路径放行时记录显示佐证过（deliveryPath=corroborated）', () => {
+  it('可观测：桥接+强语义放行时记录显示佐证过（deliveryPath=corroborated）', () => {
     const candidates: RecallMatch[] = [
       { item: topicVideo, score: 40, matchedFields: ['embedding'] }
     ]
-    // cos ≥ 0.45 才经 corroborated 交付；票数仍按 bridge+类型计
+    // 弱佐证（仅 bridge+类型）零出卡；出卡须 bridge+强语义（或其它强路径）
+    const strongIds = new Set([topicVideo.id])
     const result = buildRecallResult('找个讲主题词甲的视频看看', candidates, {
       contentTerms,
       bridgeTerms,
       objectTypes: ['video'],
       matchesObjectType: matchByTag,
+      strongSemanticItemIds: strongIds,
       semanticSimilarityById: new Map([[topicVideo.id, 0.4801]])
     })
     expect(result.outcome).not.toBe('no_match')
@@ -717,12 +719,13 @@ describe('佐证门 · bridge≥1 + 类型命中（第四条放行）', () => {
       result,
       objectTypes: ['video'],
       matchesObjectType: matchByTag,
+      strongSemanticItemIds: strongIds,
       semanticSimilarityById: new Map([[topicVideo.id, 0.4801]])
     })
     expect(snapshot.candidates[0]?.corroborated).toBe(true)
     expect(snapshot.candidates[0]?.deliveryPath).toBe('corroborated')
     expect(snapshot.candidates[0]?.bridgeHitCount).toBe(1)
-    expect(snapshot.candidates[0]?.strongSemantic).toBe(false)
+    expect(snapshot.candidates[0]?.strongSemantic).toBe(true)
     const counts = aggregateBridgeCorroborationCounts(snapshot)
     expect(counts.corroboratedDeliveryCount).toBe(1)
     expect(counts.pureSemanticDeliveryCount).toBe(0)

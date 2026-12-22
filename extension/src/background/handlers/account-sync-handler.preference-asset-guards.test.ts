@@ -412,11 +412,11 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
     expect(syncPrefsState.enabled).toBe(true)
     // P1-4：双空无观测不墙钟快进 asset 水位
     expect(assetWatermarkPatchCalls()).toHaveLength(0)
-    // 摘录增量水位亦推进（证明未 sync_disabled 早退）
+    // 摘录增量已跑（未 sync_disabled 早退）；空库不墙钟发明 lastPulledAt/lastPushedAt
+    expect(pullRemoteMemoryItemsMock).toHaveBeenCalled()
     expect(setSyncPrefsMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        lastPulledAt: expect.any(String),
-        lastPushedAt: expect.any(String)
+        enabled: true
       })
     )
   })
@@ -504,12 +504,13 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
     expect(syncPrefsState.assetLastPulledAt).toBeUndefined()
     expect(syncPrefsState.assetLastPushedAt).toBeUndefined()
 
-    // 摘录增量成功：水位推进且不因 remap 抛错返回 SYNC_INCREMENTAL_FAILED
+    // 摘录增量成功（不因 remap 抛错返回 SYNC_INCREMENTAL_FAILED）；空库不墙钟发明水位
     expect(syncPrefsState.enabled).toBe(true)
+    expect(pullRemoteMemoryItemsMock).toHaveBeenCalled()
     expect(setSyncPrefsMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        lastPulledAt: expect.any(String),
-        lastPushedAt: expect.any(String)
+        enabled: true,
+        assetPreferenceMergeBlocked: true
       })
     )
 

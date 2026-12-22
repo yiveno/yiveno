@@ -477,11 +477,13 @@ describe('同步生命周期串行化与守卫', () => {
 
     const result = await handleIncrementalMemorySync()
     expect(result.ok).toBe(true)
+    // 空 pull 保留既有 lastPulledAt；空 push 且无旧 lastPushedAt → 不墙钟快进（连续前缀）
     expect(setSyncPrefsMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        lastPulledAt: expect.any(String),
-        lastPushedAt: expect.any(String)
+        enabled: true,
+        lastPulledAt: '2026-01-01T00:00:00.000Z'
       })
     )
+    expect(setSyncPrefsMock.mock.calls.some(call => 'lastPushedAt' in (call[0] ?? {}))).toBe(false)
   })
 })

@@ -524,7 +524,7 @@ function hasExcluded(): boolean {
 }
 
 .assistant-turn-echo-chip__chevron {
-  color: var(--on-surface-muted);
+  color: var(--accent);
 }
 
 /* 只读修饰：弱底静默 */
@@ -536,7 +536,7 @@ function hasExcluded(): boolean {
 }
 
 .assistant-turn-echo-chip--meta .assistant-turn-echo-chip__icon {
-  color: var(--on-surface-muted);
+  color: var(--accent);
 }
 
 /*

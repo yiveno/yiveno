@@ -31,7 +31,30 @@ export function createBuildOptions(options: { includeProbeConsole?: boolean } = 
     output: {
       entryFileNames: '[name].js',
       chunkFileNames: 'assets/[name]-[hash].js',
-      assetFileNames: 'assets/[name]-[hash][extname]'
+      assetFileNames: 'assets/[name]-[hash][extname]',
+      /**
+       * Side Panel 首帧 i18n 轻量图必须与 Zod 分 chunk（Batch E2）。
+       * 多入口共享时 Rolldown 会把 t/getEffectiveUiLocale 与 user-settings(Zod)
+       * 打进同一 schemas-*；强制拆开后首帧只拉 extension-i18n-lite。
+       */
+      manualChunks(id: string): string | undefined {
+        const norm = id.replaceAll('\\', '/')
+        if (norm.includes('node_modules/zod')) {
+          return 'zod'
+        }
+        const i18nLiteMarkers = [
+          '/infrastructure/i18n/t.ts',
+          '/infrastructure/i18n/format-chrome-i18n-message.ts',
+          '/core/i18n/ui-locale.ts',
+          '/infrastructure/settings/read-ui-locale-preference.ts',
+          '/core/settings/user-settings-model.ts',
+          '/core/settings/selection-toolbar-actions.ts'
+        ] as const
+        if (i18nLiteMarkers.some(marker => norm.includes(marker))) {
+          return 'extension-i18n-lite'
+        }
+        return undefined
+      }
     },
     treeshake: {
       propertyReadSideEffects: false as const

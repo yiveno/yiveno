@@ -544,12 +544,14 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
     expect(conv).not.toMatch(
       /v-if="hasAssistantResultCards\(turn\)"[\s\S]*?data-recall-neighborhood-anchor/
     )
-    // 回合级：理解行定高同帧；五轮③禁 turn 级 content-visibility / intrinsic
+    // 回合级：理解行（chip+计数）min-height 同帧；禁旧单行 caption 锁高 / contain:size 裁 chip
     expect(conv).toMatch(/data-testid="assistant-turn-leading"/)
-    expect(conv).toMatch(
-      /\.assistant-turn-leading\s*\{[\s\S]*?height:\s*calc\(\s*var\(--text-caption\)\s*\*\s*var\(--leading-snug\)\s*\)/
+    const leadingRule = conv.match(/\.assistant-turn-leading\s*\{[^}]*\}/)?.[0]
+    expect(leadingRule).toBeTruthy()
+    expect(leadingRule).toMatch(
+      /min-height:\s*calc\(\s*var\(--echo-chip-row\)\s*\+\s*var\(--space-2xs\)\s*\+\s*var\(--echo-count-row\)\s*\)/
     )
-    expect(conv).toMatch(/\.assistant-turn-leading\s*\{[\s\S]*?contain:\s*size\s+layout/)
+    expect(leadingRule).not.toMatch(/contain:\s*size/)
     expect(conv).not.toMatch(/\.conversation-turn\s*\{[\s\S]*?content-visibility:\s*auto/)
     expect(conv).not.toMatch(/contain-intrinsic-size:\s*auto\s+120px/)
     expect(conv).not.toMatch(

@@ -413,7 +413,9 @@ describe('MemoryItemService listForKeywordRecall', () => {
         title: 'Weekly digest',
         url: 'https://video.example/watch/abc',
         domain: 'video.example'
-      }
+      },
+      // 废 host→类型表后须显式类型证据，否则 typeHardGate 空集误降级 scan
+      clues: { tags: ['video'] }
     })
     const service = new MemoryItemService(memoryItemRepository)
 
@@ -1209,7 +1211,9 @@ describe('MemoryItemService listForKeywordRecall', () => {
         title: '复仇者联盟4',
         url: 'https://www.iqiyi.com/v_avengers4_lock.html',
         domain: 'www.iqiyi.com'
-      }
+      },
+      // 废 host→类型表后对称补扫仍须类型证据，否则硬门空集降级 scan
+      clues: { tags: ['video'] }
     })
     // 倒排只回非视频主题命中；视频标题无「漫威」故不在 posting——对称补扫须仍纳入
     vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockResolvedValue({

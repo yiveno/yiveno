@@ -21,10 +21,11 @@ const SCAN_ROOTS = [
  * 全文件豁免（逐项登记理由）：
  * - brand.css：定义 token 本身（校准注释含旧口径字面）
  * - packages/yiveno-probe/**：开发者探针控制台，未接 design-tokens，非产品面
+ * - extension/src/dev/probe-console/**：同属开发者探针页，非产品面
  */
 const EXEMPT_REL_PATHS = new Set(['packages/design-tokens/css/brand.css'])
 
-const EXEMPT_PATH_PREFIXES = ['packages/yiveno-probe/'] as const
+const EXEMPT_PATH_PREFIXES = ['packages/yiveno-probe/', 'extension/src/dev/probe-console/'] as const
 
 function walkFiles(dir: string, out: string[]): void {
   if (!existsSync(dir)) {

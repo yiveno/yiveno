@@ -95,7 +95,7 @@ function findClearButton(ariaKey: string): HTMLButtonElement | undefined {
   ) as HTMLButtonElement | undefined
 }
 
-/** 确认层是否可见：AppModal 用 v-show，看抛弃确认钮所在 dialog 的 display。 */
+/** 确认层是否可见：原生 dialog.open（基座禁 display；勿再用 style.display / v-show）。 */
 function discardConfirmVisible(): boolean {
   const confirmBtn = [...modalRoot().querySelectorAll('button')].find(
     button => button.textContent?.trim() === 'manual_excerpt_discard_confirm'
@@ -104,10 +104,10 @@ function discardConfirmVisible(): boolean {
     return false
   }
   const dialog = confirmBtn.closest('dialog')
-  if (!(dialog instanceof HTMLElement)) {
+  if (!(dialog instanceof HTMLDialogElement)) {
     return false
   }
-  return dialog.style.display !== 'none' && getComputedStyle(dialog).display !== 'none'
+  return dialog.open
 }
 
 async function setFieldValue(
@@ -226,6 +226,8 @@ describe('ManualExcerptCaptureModal', () => {
     findButtonByLabel('manual_excerpt_discard_keep').dispatchEvent(
       new MouseEvent('click', { bubbles: true })
     )
+    // AppModal.syncDialogOpen 先 await nextTick 再 dialog.close()
+    await nextTick()
     await nextTick()
 
     expect(m.onClose).not.toHaveBeenCalled()
@@ -248,6 +250,7 @@ describe('ManualExcerptCaptureModal', () => {
     findButtonByLabel('manual_excerpt_discard_keep').dispatchEvent(
       new MouseEvent('click', { bubbles: true })
     )
+    await nextTick()
     await nextTick()
 
     expect(m.onClose).not.toHaveBeenCalled()

@@ -78,6 +78,10 @@ function bookmark(input: {
   title: string
   url: string
   domain: string
+  /**
+   * 类型证据。废 host→类型表后视频 fixture 须显式 `['video']`；
+   * 非视频用 `[]` / 其它 tag，勿省略误吃默认。
+   */
   tags?: string[]
   embedding: number[]
 }): MemoryItem {
@@ -90,9 +94,16 @@ function bookmark(input: {
       url: input.url,
       domain: input.domain
     },
-    ...(input.tags ? { clues: { tags: input.tags } } : {})
+    ...(input.tags !== undefined ? { clues: { tags: input.tags } } : {})
   })
   return withEmbedding({ ...item, id: input.id }, input.embedding)
+}
+
+/** 视频书签：默认 tags=['video']（类型硬门证据）。 */
+function videoBookmark(
+  input: Omit<Parameters<typeof bookmark>[0], 'tags'> & { tags?: string[] }
+): MemoryItem {
+  return bookmark({ ...input, tags: input.tags ?? ['video'] })
 }
 
 function excerpt(input: {
@@ -156,14 +167,14 @@ describe('fuseHybridMatches · 视频泛找佐证语义接线', () => {
   it('单 bridge 强语义：Marvel/Math 英文标题余弦约 0.72 出卡；黑洞+blackout 类型不命中约 0.15 仍空', async () => {
     const marvelQuery = makeSeedUnitVector('clue-marvel-theme', DIM)
     const mathQuery = makeSeedUnitVector('clue-math-theme', DIM)
-    const marvelVideo = bookmark({
+    const marvelVideo = videoBookmark({
       id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeee0001',
       title: 'Marvel Studios Avengers Trailer',
       url: 'https://www.youtube.com/watch?v=marvel-trailer',
       domain: 'www.youtube.com',
       embedding: makeVectorAtCosine(marvelQuery, 0.72, 'marvel-video')
     })
-    const mathVideo = bookmark({
+    const mathVideo = videoBookmark({
       id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeee0002',
       title: 'The Map of Mathematics',
       url: 'https://www.youtube.com/watch?v=map-of-math',
@@ -256,7 +267,7 @@ describe('fuseHybridMatches · 视频泛找佐证语义接线', () => {
         embedding: makeVectorAtCosine(query, 0.71 - index * 0.001, `article-${index}`)
       })
     )
-    const iqiyiVideo = bookmark({
+    const iqiyiVideo = videoBookmark({
       id: 'cccccccc-dddd-4eee-8fff-aaaaaaaa0001',
       title: '复仇者联盟4',
       url: 'https://www.iqiyi.com/v_avengers4.html',
@@ -290,7 +301,7 @@ describe('fuseHybridMatches · 视频泛找佐证语义接线', () => {
     expect(poolIds(fused!.result)).toContain(iqiyiVideo.id)
 
     const negQuery = makeSeedUnitVector('clue-neg-weak', DIM)
-    const negVideo = bookmark({
+    const negVideo = videoBookmark({
       id: 'dddddddd-eeee-4fff-8aaa-bbbbbbbb0001',
       title: 'Random cooking vlog',
       url: 'https://www.youtube.com/watch?v=cooking-neg',
@@ -328,7 +339,7 @@ describe('fuseHybridMatches · 视频泛找佐证语义接线', () => {
   it('错位库：线性代数视频 / 复仇者联盟4 在 LLM A-02/A-03 形态下进邻域', async () => {
     const mathQuery = makeSeedUnitVector('clue-linear-algebra', DIM)
     const marvelQuery = makeSeedUnitVector('clue-marvel-misalign', DIM)
-    const linearVideo = bookmark({
+    const linearVideo = videoBookmark({
       id: 'eeeeeeee-ffff-4aaa-8bbb-cccccccc0001',
       title: 'Essence of linear algebra',
       url: 'https://www.youtube.com/watch?v=essence-la',
@@ -342,7 +353,7 @@ describe('fuseHybridMatches · 视频泛找佐证语义接线', () => {
       url: 'https://notes.example.com/induction',
       embedding: makeVectorAtCosine(mathQuery, 0.55, 'induction-note')
     })
-    const avengersVideo = bookmark({
+    const avengersVideo = videoBookmark({
       id: 'ffffffff-aaaa-4bbb-8ccc-dddddddd0001',
       title: '复仇者联盟4',
       url: 'https://www.iqiyi.com/v_avengers4_misalign.html',
@@ -442,14 +453,14 @@ describe('视频单主题泛找 · 理解层 bridge 锚 + 纯语义 0.60', () =>
     // 构造词：植物学 → 标题「光合作用与叶绿体」（禁止只靠真机「数学/线性代数」）
     // cos 须 ≥ 0.45（corroborated 交付下限）；取 0.48 守住下限与 strong 之间
     const query = makeSeedUnitVector('clue-botany-theme', DIM)
-    const hyponymVideo = bookmark({
+    const hyponymVideo = videoBookmark({
       id: 'a1111111-bbbb-4ccc-8ddd-eeeeeeee0001',
       title: '光合作用与叶绿体',
       url: 'https://www.youtube.com/watch?v=photo-chloro',
       domain: 'www.youtube.com',
       embedding: makeVectorAtCosine(query, 0.48, 'photo-chloro')
     })
-    const distractor = bookmark({
+    const distractor = videoBookmark({
       id: 'a1111111-bbbb-4ccc-8ddd-eeeeeeee0002',
       title: 'Weekend cooking vlog',
       url: 'https://www.youtube.com/watch?v=cook-botany-neg',
@@ -485,7 +496,7 @@ describe('视频单主题泛找 · 理解层 bridge 锚 + 纯语义 0.60', () =>
     // 构造词：星战 → 标题「帝国反击战」（系列/品牌 vs 作品名）
     // 纯语义门槛 0.60；正例取扩样基线 0.6103
     const query = makeSeedUnitVector('clue-starwars-theme', DIM)
-    const episodeVideo = bookmark({
+    const episodeVideo = videoBookmark({
       id: 'b2222222-cccc-4ddd-8eee-ffffffff0001',
       title: '帝国反击战',
       url: 'https://www.iqiyi.com/v_empire_strikes.html',
@@ -557,7 +568,7 @@ describe('视频单主题泛找 · 理解层 bridge 锚 + 纯语义 0.60', () =>
 
     for (const row of cases) {
       const query = makeSeedUnitVector(`clue-neg-${row.label}`, DIM)
-      const unrelated = bookmark({
+      const unrelated = videoBookmark({
         id: `c3333333-dddd-4eee-8fff-${row.label.padStart(12, '0').slice(-12)}`,
         title: 'Random cooking vlog',
         url: `https://www.youtube.com/watch?v=neg-${row.label}`,
@@ -589,7 +600,7 @@ describe('视频单主题泛找 · 理解层 bridge 锚 + 纯语义 0.60', () =>
 
   it('防回退：FZ-05 多词主题出卡；P-05 实体词 top；真 vague need_a_clue；歌曲不进视频', async () => {
     const philQuery = makeSeedUnitVector('clue-phil-fz05', DIM)
-    const philVideo = bookmark({
+    const philVideo = videoBookmark({
       id: 'd4444444-eeee-4fff-8aaa-111111111111',
       title: '哲学论证是不是抬杠',
       url: 'https://www.youtube.com/watch?v=phil-fz05',
@@ -617,7 +628,7 @@ describe('视频单主题泛找 · 理解层 bridge 锚 + 纯语义 0.60', () =>
     expect(poolIds(fzFused!.result)).toContain(philVideo.id)
 
     const p05Query = makeSeedUnitVector('clue-iqiyi-four', DIM)
-    const fourHeroes = bookmark({
+    const fourHeroes = videoBookmark({
       id: 'd4444444-eeee-4fff-8aaa-222222222222',
       title: '四大名捕',
       url: 'https://www.iqiyi.com/v_four_heroes.html',

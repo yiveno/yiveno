@@ -23,10 +23,14 @@ if (requireDist && !hasDist) {
 /**
  * 首帧 sidepanel.js gzip 预算：2026-12-10 实测 107651，+20% ≈ 130000。
  * 与 batch-e-dist-bundle 同口径，防首帧闭包膨胀。
+ *
+ * 仅 YIVENO_REQUIRE_DIST=1 时跑（CI 构建后显式步骤）：本地常驻 watch 的 development
+ * dist 在配置热更新前可能把 i18n 与 Zod 错打进同一 schemas-*，误红且 Agent 禁重启 watch。
+ * 分包见 extension/vite/build-options.ts manualChunks（extension-i18n-lite / zod）。
  */
 const SIDEPANEL_FIRST_FRAME_GZIP_BUDGET_BYTES = 130_000
 
-describe.skipIf(!hasDist)('Batch E2 sidepanel 首帧闭包契约', () => {
+describe.skipIf(!hasDist || !requireDist)('Batch E2 sidepanel 首帧闭包契约', () => {
   it('静态闭包无 application / IndexedDB open / Zod 运行时', () => {
     const report = collectSidepanelFirstFrameClosure(distRoot)
     expect(report).not.toBeNull()
