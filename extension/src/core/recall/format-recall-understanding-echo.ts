@@ -6,6 +6,10 @@
 
 import type { TranslateFn } from '@/core/i18n/translate'
 import { filterConceptGrainContentTerms } from '@/core/recall/content-term-concept-grain'
+import {
+  dropContentTermsNearDuplicateOfExcluded,
+  mergeNearDuplicateContentTerms
+} from '@/core/recall/content-term-near-duplicate'
 import type { RecallRelativeTimeLabel } from '@/core/recall/parse-recall-clue-lexicon'
 import type {
   ParsedRecallClue,
@@ -81,6 +85,8 @@ export type RecallUnderstandingEchoSource = Pick<
 > & {
   timeLabel?: string
   timeConfidence?: 'high' | 'low'
+  /** 已排除主题词：展示时吞掉其 CJK 近重复短词，防排除长词后短 chip 复活 */
+  excludeContentTerms?: readonly string[]
 }
 
 /** 对象类型 → i18n key（纠错菜单复用）。 */
@@ -114,7 +120,10 @@ export function recallUnderstandingEchoSourceFromParsed(
     noteHint: parsed.noteHint === true,
     ...(parsed.timeRange?.label ? { timeLabel: parsed.timeRange.label } : {}),
     ...(parsed.timeConfidence ? { timeConfidence: parsed.timeConfidence } : {}),
-    ...(parsed.fitContext && parsed.fitContext.length > 0 ? { fitContext: parsed.fitContext } : {})
+    ...(parsed.fitContext && parsed.fitContext.length > 0 ? { fitContext: parsed.fitContext } : {}),
+    ...(parsed.excludeContentTerms && parsed.excludeContentTerms.length > 0
+      ? { excludeContentTerms: parsed.excludeContentTerms }
+      : {})
   }
 }
 
@@ -193,11 +202,16 @@ export function formatRecallUnderstandingEchoChips(
     })
   }
 
-  // 概念粒度护栏：整句/句式骨架不进主题 chip；检索词集仍用原始 parsed（本函数只管展示）
+  // 概念粒度护栏 → 近重复合并（只留长者）→ 相对已排除近重复再剔短词；检索词集不动
   const { kept: grainTerms, dropped: grainDropped } = filterConceptGrainContentTerms(
     source.contentTerms
   )
-  for (const term of grainTerms.slice(0, MAX_CONTENT_TERM_CHIPS)) {
+  const withoutExcludedNearDup = dropContentTermsNearDuplicateOfExcluded(
+    grainTerms,
+    source.excludeContentTerms ?? []
+  )
+  const { merged: displayTerms } = mergeNearDuplicateContentTerms(withoutExcludedNearDup)
+  for (const term of displayTerms.slice(0, MAX_CONTENT_TERM_CHIPS)) {
     const trimmed = term.trim()
     if (!trimmed) {
       continue
@@ -219,7 +233,12 @@ export function formatRecallUnderstandingEchoChips(
     source.behaviorHints.length > 0 ||
     source.noteHint ||
     (source.fitContext?.length ?? 0) > 0
-  if (grainDropped.length > 0 && grainTerms.length === 0 && !hasOtherSlots && chips.length === 0) {
+  if (
+    grainDropped.length > 0 &&
+    displayTerms.length === 0 &&
+    !hasOtherSlots &&
+    chips.length === 0
+  ) {
     chips.push({
       id: 'undecomposed:content_terms',
       kind: 'undecomposed',
@@ -272,11 +291,12 @@ export function formatRecallExcludedEchoChips(
   if (!excludeContentTerms || excludeContentTerms.length === 0) {
     return []
   }
-  // 与理解行同护栏：句式骨架不得以「已排除主题词」身份展示
+  // 与理解行同护栏 + 近重复合并：排除行只留更完整形态
   const { kept: grainTerms } = filterConceptGrainContentTerms(excludeContentTerms)
+  const { merged: displayTerms } = mergeNearDuplicateContentTerms(grainTerms)
   const chips: RecallExcludedEchoChip[] = []
   const seen = new Set<string>()
-  for (const term of grainTerms) {
+  for (const term of displayTerms) {
     const trimmed = term.trim()
     if (!trimmed) {
       continue

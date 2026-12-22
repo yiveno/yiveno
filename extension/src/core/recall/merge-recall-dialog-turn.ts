@@ -8,6 +8,7 @@ import {
   relevanceForTurnsSinceMentioned,
   type ScoredCondition
 } from '@/core/recall/condition-credibility'
+import { dropContentTermsNearDuplicateOfExcluded } from '@/core/recall/content-term-near-duplicate'
 import {
   normalizeExcludeContentTerms,
   reconcilePositiveAndExcludeTerms
@@ -255,7 +256,11 @@ export function mergeParsedRecallClues(
     contentTerms: contentTermsMerged,
     excludeContentTerms: excludeMerged
   })
-  const contentTerms = reconciled.contentTerms
+  // 排除长词后吞掉 CJK 近重复短正词（展示与 accumulated 正词侧；检索少短弱锚）
+  const contentTerms = dropContentTermsNearDuplicateOfExcluded(
+    reconciled.contentTerms,
+    reconciled.excludeContentTerms
+  )
   const excludeContentTerms = reconciled.excludeContentTerms
   // bridgeTerms：多轮并集；剔除已并入 contentTerms / exclude 的词（exclude 优先）
   const contentNorm = new Set(contentTerms.map(term => normalizeRecallText(term)).filter(Boolean))

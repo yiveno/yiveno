@@ -114,6 +114,30 @@ describe('formatRecallUnderstandingEchoChips', () => {
     expect(chips.find(chip => chip.kind === 'content_term')?.contentTerm).toBe('逻辑学')
   })
 
+  it('近重复合并：逻辑+逻辑学 → 只出逻辑学；导论负例不吞', () => {
+    const merged = formatRecallUnderstandingEchoChips(
+      {
+        objectTypes: [],
+        contentTerms: ['逻辑', '逻辑学'],
+        behaviorHints: [],
+        noteHint: false
+      },
+      translate
+    )
+    expect(merged.map(chip => chip.contentTerm)).toEqual(['逻辑学'])
+
+    const distinct = formatRecallUnderstandingEchoChips(
+      {
+        objectTypes: [],
+        contentTerms: ['逻辑学', '逻辑学导论'],
+        behaviorHints: [],
+        noteHint: false
+      },
+      translate
+    )
+    expect(distinct.map(chip => chip.contentTerm)).toEqual(['逻辑学', '逻辑学导论'])
+  })
+
   it('仅整句骨架且无其它槽 → undecomposed 归因芯片', () => {
     const chips = formatRecallUnderstandingEchoChips(
       {

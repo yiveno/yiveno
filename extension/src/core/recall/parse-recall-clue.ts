@@ -312,6 +312,27 @@ const CHINESE_CONTENT_FRAMING_PREFIXES = [...RECALL_CHINESE_CONTENT_FRAMING_PREF
 )
 
 /**
+ * 剥中文「主题+会+谓词残块」粘合（晨昏线会移动 → 晨昏线）。
+ * 仅当右侧整段 ∈ 残噪声闭集时才剥，避免误伤「机会成本」等。
+ */
+export function peelChinesePredicateGlue(term: string): string {
+  const current = normalizeRecallText(term)
+  if (!current || !/[\u3400-\u9fff]/.test(current)) {
+    return current
+  }
+  const match = /^(.+)会(.+)$/u.exec(current)
+  if (!match) {
+    return current
+  }
+  const head = match[1] ?? ''
+  const tail = match[2] ?? ''
+  if (!head || !tail || !RULES_CONTENT_RESIDUAL_NOISE.has(normalizeRecallText(tail))) {
+    return current
+  }
+  return head
+}
+
+/**
  * 剥中文内容词上的观看/讲解框前缀与尾「的」。
  * 单字「讲」仅当剥后剩余 ≥2 字（防「讲座」→「座」）。
  */
@@ -328,7 +349,7 @@ export function peelChineseContentTermFraming(term: string): string {
         continue
       }
       const rest = current.slice(prefix.length)
-      // 单字「讲」：剩余须 ≥2，避免剖短实体（讲座）
+      // 单字「讲」/「找」：剩余须 ≥2，避免剖短实体（讲座）
       if (prefix.length === 1 && rest.length < 2) {
         continue
       }
@@ -340,7 +361,7 @@ export function peelChineseContentTermFraming(term: string): string {
   while (current.endsWith('的') && current.length > 1) {
     current = current.slice(0, -1)
   }
-  return current
+  return peelChinesePredicateGlue(current)
 }
 
 /** 框前缀剥离 + 整词剔残噪声；规则与 LLM peel 同口径。 */

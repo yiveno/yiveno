@@ -184,6 +184,53 @@ describe('parseRecallClue', () => {
     expect(parsed.contentTerms.join('')).not.toContain('附注')
   })
 
+  it('本机碎词治理：疑问/行为句只留概念，不进为什/会移动/我看过', () => {
+    const cases: Array<{ clue: string; expectTerms: string[]; forbid: string[] }> = [
+      {
+        clue: '晨昏线为什么会移动',
+        expectTerms: ['晨昏线'],
+        forbid: ['为什', '会移动', '移动', '为什么']
+      },
+      {
+        clue: '我存过晨昏线为什么会移动',
+        expectTerms: ['晨昏线'],
+        forbid: ['我存过', '为什', '会移动']
+      },
+      {
+        clue: '为什么晨昏线会移动',
+        expectTerms: ['晨昏线'],
+        forbid: ['为什', '会移动', '晨昏线会移动']
+      },
+      {
+        clue: '我看过的那篇逻辑学文章',
+        expectTerms: ['逻辑学'],
+        forbid: ['我看过']
+      },
+      {
+        clue: '怎么找晨昏线那篇文章',
+        expectTerms: ['晨昏线'],
+        forbid: ['找晨昏线', '怎么找']
+      }
+    ]
+    for (const row of cases) {
+      const parsed = parseRecallClue(row.clue, { nowMs: NOW_MS })
+      expect(parsed.contentTerms, row.clue).toEqual(row.expectTerms)
+      for (const bad of row.forbid) {
+        expect(parsed.contentTerms.join('|'), `${row.clue} 禁 ${bad}`).not.toContain(bad)
+      }
+    }
+  })
+
+  it('本机碎词治理负例：专名/英文短语完整保留', () => {
+    expect(parseRecallClue('晨昏线', { nowMs: NOW_MS }).contentTerms).toEqual(['晨昏线'])
+    expect(parseRecallClue('逻辑学', { nowMs: NOW_MS }).contentTerms).toEqual(['逻辑学'])
+    expect(parseRecallClue('Intersection Observer', { nowMs: NOW_MS }).contentTerms).toEqual([
+      'intersection',
+      'observer'
+    ])
+    expect(parseRecallClue('yellowstone', { nowMs: NOW_MS }).contentTerms).toEqual(['yellowstone'])
+  })
+
   it('website 强表面 → page 类型锚', () => {
     const parsed = parseRecallClue('the website about deployment I saved yesterday', {
       nowMs: NOW_MS
