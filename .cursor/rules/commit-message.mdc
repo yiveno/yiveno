@@ -10,7 +10,15 @@ alwaysApply: false
 
 ## 本仓强制执行
 
-本规范由 `scripts/check-commit-message.mjs` + `.husky/commit-msg` 强制执行。格式不合规会被 hook 拒绝。
+本规范由 `scripts/check-commit-message.mjs` + `.husky/commit-msg`（commitlint + 文件覆盖）强制执行。格式不合规会被 hook 拒绝。
+
+| 项 | 本仓硬校验 |
+| --- | --- |
+| subject（整行 header） | `commitlint.config.cjs` → `header-max-length` **100** |
+| body / footer 行长与行数 | **不限**（关闭 `body-max-line-length` / `footer-max-line-length`） |
+| 方括号文件索引 | `scripts/check-commit-message.mjs`（与长度无关） |
+
+多批合并、核心链路单提、UI 批手动确认：见 `commit-message-core.mdc`「多批合并提交」+ `collaboration.mdc`「版本库」。
 
 ## 本仓示例（真实改动风格）
 

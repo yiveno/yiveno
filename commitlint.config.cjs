@@ -25,9 +25,12 @@ module.exports = {
     'scope-empty': [0, 'never'], // scope 可选
     'subject-empty': [2, 'never'],
     'subject-full-stop': [2, 'never', '.'],
-    'header-max-length': [2, 'always', 72],
+    // subject（整行 header）上限 100；body / footer 不限行长、不限行数
+    'header-max-length': [2, 'always', 100],
+    'body-max-line-length': [0],
+    'footer-max-line-length': [0],
     'body-leading-blank': [2, 'always']
   },
   // 允许的「非提交」自动 message：merge / revert / initial —— 这些跳过整校验
-  ignores: [(message) => /^(Merge |Revert |Initial commit)/i.test(message)]
+  ignores: [message => /^(Merge |Revert |Initial commit)/i.test(message)]
 }

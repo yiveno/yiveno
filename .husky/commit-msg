@@ -15,7 +15,7 @@ echo "📐 commitlint..."
 if ! bunx commitlint --edit "$MSG_FILE"; then
   echo ""
   echo "💡 格式参考："
-  echo "   feat(<scope>): <中文一句话 ≤ 50 字>"
+  echo "   feat(<scope>): <中文一句话 ≤ 100 字符>"
   echo "   fix: <中文一句话>"
   echo "   📋 详见 .cursor/rules/commit-message.mdc"
   exit 1
