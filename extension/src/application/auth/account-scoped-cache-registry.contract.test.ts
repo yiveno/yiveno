@@ -76,6 +76,8 @@ const GLOBAL_OR_NON_ACCOUNT_KEYS: Readonly<Record<string, string>> = {
   'yiveno.popupRecallPrefill': '会话预填（session；关 Panel 丢）',
   'yiveno.recallPrefill': '会话预填',
   'yiveno.voiceRecallHandoff': '语音 handoff session',
+  'yiveno.voiceRecallNotificationClickMap':
+    '语音通知点击映射（chrome.storage.session；开面板不依赖 await 读此键）',
   'yiveno.captureEchoCooldown': '本机体验痕迹：在场回响冷却时间戳；换号保留（本批不改清理语义）',
   'yiveno.coldStartEnrichmentBatch': '冷启动 enrichment 批进度（本机）',
   'yiveno.coldStartPipeline': '冷启动管道态（本机）',
