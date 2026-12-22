@@ -1,14 +1,14 @@
 /**
  * DEV-only Probe Console 入口。生产构建不包含本页。
- * UI / 语料在 `@yiveno/probe`；本页仅挂载 + 扩展样式 + 测试日志注入 + embedding 快照导出接线。
+ * UI / 语料在 `@yiveno/probe`；本页挂载壳 + 扩展样式 + 测试日志注入 + embedding 快照导出接线。
  */
 
 import { createApp, type Component } from 'vue'
 import {
-  ProbeConsole,
   registerDevEmbeddingSnapshotExporter,
   registerProbeTestLogEmitter
 } from '@yiveno/probe/console'
+import ProbeConsoleShell from '@/dev/probe-console/ProbeConsoleShell.vue'
 import { exportDevEmbeddingSnapshot } from '@/dev/probe/export-dev-embedding-snapshot'
 import { logger } from '@/infrastructure/logging/logger'
 import { awaitWarnErrorLogRingIdle } from '@/infrastructure/logging/warn-error-log-ring'
@@ -37,4 +37,4 @@ registerDevEmbeddingSnapshotExporter({
   exportSnapshot: () => exportDevEmbeddingSnapshot()
 })
 
-createApp(ProbeConsole as Component).mount('#app')
+createApp(ProbeConsoleShell as Component).mount('#app')

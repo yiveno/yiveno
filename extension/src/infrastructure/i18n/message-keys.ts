@@ -516,6 +516,7 @@ export const MESSAGE_KEYS = [
   'popup_recall_echo_restore_term',
   'popup_recall_echo_term',
   'popup_recall_echo_time_soft',
+  'popup_recall_echo_undecomposed',
   'popup_recall_failed',
   'popup_recall_failed_offline',
   'popup_recall_heard_as',

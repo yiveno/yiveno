@@ -851,6 +851,47 @@ export type DevProbeResetBaselineMessage = {
 export type DevProbeResetBaselineResponse =
   { ok: true; buildId: string } | { ok: false; errorCode: 'DEV_ONLY'; error?: string }
 
+/** DEV：理解拆解探针（只理解不检索；对照 rules / llm） */
+export type DevProbeUnderstandDecomposeMessage = {
+  scope: BackgroundMessageScope
+  type: 'DEV_PROBE_UNDERSTAND_DECOMPOSE'
+  payload: {
+    clue: string
+    /** 缺省两条都跑 */
+    paths?: Array<'rules' | 'llm'>
+  }
+}
+
+export type DevProbeUnderstandDecomposePathDto = {
+  path: 'rules' | 'llm'
+  source: string
+  elapsedMs: number
+  degraded: boolean
+  understandErrorKind?: string
+  contentTerms: string[]
+  grainDroppedContentTerms: string[]
+  noteHint: boolean
+  objectTypes: string[]
+  behaviorHints: string[]
+  timeLabel: string | null
+  excludeContentTerms: string[]
+  bridgeTerms: string[]
+  confidence: string
+  intent: string | null
+}
+
+export type DevProbeUnderstandDecomposeResponse =
+  | {
+      ok: true
+      clue: string
+      paths: DevProbeUnderstandDecomposePathDto[]
+    }
+  | {
+      ok: false
+      errorCode: 'DEV_ONLY' | 'INVALID_PAYLOAD' | 'DEV_UNDERSTAND_DECOMPOSE_FAILED'
+      error?: string
+    }
+
 export type DebugBackgroundMessage =
   | DevSeedRecallProbeMessage
   | DevPurgeProbeNoiseMessage
@@ -876,6 +917,7 @@ export type DebugBackgroundMessage =
   | DevProbeTriggerSyntheticMessage
   | DevProbeGetFlushStatusMessage
   | DevProbeResetBaselineMessage
+  | DevProbeUnderstandDecomposeMessage
 export type DebugBackgroundResponse =
   | DevSeedRecallProbeResponse
   | DevPurgeProbeNoiseResponse
@@ -901,6 +943,7 @@ export type DebugBackgroundResponse =
   | DevProbeTriggerSyntheticResponse
   | DevProbeGetFlushStatusResponse
   | DevProbeResetBaselineResponse
+  | DevProbeUnderstandDecomposeResponse
 
 export function parseSeedRecallProbePayload(value: unknown): SeedRecallProbePayload {
   return seedRecallProbePayloadSchema.parse(value ?? {})
@@ -940,4 +983,23 @@ export function parseDiffProbeRunsPayload(value: unknown): DiffProbeRunsPayload 
 
 export function parseProbeUsersimImportPayload(value: unknown): ProbeUsersimImportPayload {
   return probeUsersimImportPayloadSchema.parse(value)
+}
+
+const understandDecomposePayloadSchema = z.object({
+  clue: z.string().min(1).max(2000),
+  paths: z
+    .array(z.enum(['rules', 'llm']))
+    .min(1)
+    .max(2)
+    .optional()
+})
+
+export function parseUnderstandDecomposePayload(value: unknown): {
+  clue: string
+  paths?: Array<'rules' | 'llm'>
+} {
+  const parsed = understandDecomposePayloadSchema.parse(value)
+  return parsed.paths === undefined
+    ? { clue: parsed.clue }
+    : { clue: parsed.clue, paths: parsed.paths }
 }

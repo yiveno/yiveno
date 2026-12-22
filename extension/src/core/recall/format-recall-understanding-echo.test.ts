@@ -18,7 +18,8 @@ const translate = (key: string, subs?: string | string[]) => {
     popup_recall_echo_behavior_recently_saved: 'just saved',
     popup_recall_echo_note: 'note',
     popup_recall_echo_fit_context: 'for $1',
-    popup_recall_echo_term: '$1'
+    popup_recall_echo_term: '$1',
+    popup_recall_echo_undecomposed: 'topic not split'
   }
   let text = table[key] ?? key
   const values = subs === undefined ? [] : Array.isArray(subs) ? subs : [subs]
@@ -96,6 +97,41 @@ describe('formatRecallUnderstandingEchoChips', () => {
       translate
     )
     expect(chips.map(chip => chip.label)).toEqual(['article', 'yesterday'])
+  })
+
+  it('概念粒度护栏：整句骨架不进主题 chip；保留已拆槽位', () => {
+    const chips = formatRecallUnderstandingEchoChips(
+      {
+        objectTypes: ['article'],
+        contentTerms: ['我加了附注的那篇逻辑学', '逻辑学'],
+        behaviorHints: [],
+        noteHint: true
+      },
+      translate
+    )
+    expect(chips.map(chip => chip.kind)).toEqual(['object_type', 'note', 'content_term'])
+    expect(chips.map(chip => chip.label)).toEqual(['article', 'note', '逻辑学'])
+    expect(chips.find(chip => chip.kind === 'content_term')?.contentTerm).toBe('逻辑学')
+  })
+
+  it('仅整句骨架且无其它槽 → undecomposed 归因芯片', () => {
+    const chips = formatRecallUnderstandingEchoChips(
+      {
+        objectTypes: [],
+        contentTerms: ['我加了附注的那篇逻辑学'],
+        behaviorHints: [],
+        noteHint: false
+      },
+      translate
+    )
+    expect(chips).toEqual([
+      {
+        id: 'undecomposed:content_terms',
+        kind: 'undecomposed',
+        label: 'topic not split',
+        correctable: false
+      }
+    ])
   })
 })
 

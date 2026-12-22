@@ -246,6 +246,8 @@ function echoLeadingIcon(chip: RecallUnderstandingEchoChip): AppIconName | null 
       return 'note'
     case 'fit_context':
       return 'sparkles'
+    case 'undecomposed':
+      return 'sparkles'
     case 'content_term':
       return null
   }

@@ -346,6 +346,11 @@ export const RECALL_NOTE_HINT_LEXICON: RecallLexiconEntry<'note'>[] = [
   { surface: 'note', value: 'note' },
 
   // 中文 surface（刻意不加裸「笔记」，避免误伤「笔记本」）
+  // 「附注」= 产品术语表正式叫法；须能点亮 noteHint（rules_fallback 实证缺口）
+  { surface: '加了附注', value: 'note' },
+  { surface: '写了附注', value: 'note' },
+  { surface: '我的附注', value: 'note' },
+  { surface: '附注', value: 'note' },
   { surface: '我的笔记', value: 'note' },
   { surface: '做的笔记', value: 'note' },
   { surface: '记笔记', value: 'note' },
@@ -440,9 +445,17 @@ export const RECALL_CLUE_FILLER_SURFACES: string[] = [
   '找个',
   '找篇',
   '一篇',
+  '那篇',
+  '这篇',
+  '那本',
+  '这本',
   '一个',
   '那个',
   '这个',
+  // 附注框残留动作（附注 surface 占位后常见；勿把「我加了…逻辑学」粘成整块）
+  '我加了',
+  '我写了',
+  '我记了',
   '找找',
   // 听/找 残留动作（类型词剥后常见；勿把整句 CJK 实体当内容词）
   '来听',
@@ -567,6 +580,7 @@ export const RECALL_STATUS_EMOTION_SURFACES: string[] = [
 export const RECALL_RULES_CONTENT_RESIDUAL_NOISE: string[] = [
   '找',
   '想',
+  '我', // 附注/人称框剥净后残留（「我加了附注…」→ 勿当主题）
   '现在',
   '有点',
   '真的',

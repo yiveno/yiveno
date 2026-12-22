@@ -421,7 +421,8 @@ async function dispatchBackgroundMessage(
     case 'DEV_PROBE_HAS_WRITE_TOKEN':
     case 'DEV_PROBE_TRIGGER_SYNTHETIC':
     case 'DEV_PROBE_GET_FLUSH_STATUS':
-    case 'DEV_PROBE_RESET_BASELINE': {
+    case 'DEV_PROBE_RESET_BASELINE':
+    case 'DEV_PROBE_UNDERSTAND_DECOMPOSE': {
       // 扩展 SW 禁止动态 import()（HTML 规范）；须静态 import + prod stub。
       if (!import.meta.env.DEV) {
         return {

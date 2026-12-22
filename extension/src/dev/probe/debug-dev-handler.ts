@@ -34,7 +34,9 @@ import {
   type DevPurgeProbeNoiseResponse,
   type DevProbeBatchReportDto,
   type DevRunProbeBatchResponse,
-  type DevSeedRecallProbeResponse
+  type DevSeedRecallProbeResponse,
+  type DevProbeUnderstandDecomposeResponse,
+  parseUnderstandDecomposePayload
 } from '@/core/messaging/debug-messages'
 import { backdateMemorySavedAt } from '@/infrastructure/debug/memory-dev-backdate-saved-at'
 import type { BackdateMemorySavedAtInput } from '@/infrastructure/debug/memory-dev-backdate-saved-at'
@@ -67,6 +69,7 @@ import {
   handleDevProbeSetWriteToken,
   handleDevProbeTriggerSynthetic
 } from '@/dev/metric-probe/handler'
+import { runUnderstandDecomposeProbe } from '@/dev/probe/understand-decompose-probe-service'
 
 /** 处理全部 DEV_* 消息。 */
 export async function handleDebugBackgroundMessage(
@@ -441,6 +444,24 @@ export async function handleDebugBackgroundMessage(
       return handleDevProbeGetFlushStatus()
     case 'DEV_PROBE_RESET_BASELINE':
       return handleDevProbeResetBaseline()
+    case 'DEV_PROBE_UNDERSTAND_DECOMPOSE': {
+      try {
+        const parsed = parseUnderstandDecomposePayload(message.payload)
+        const result = await runUnderstandDecomposeProbe(parsed)
+        const ok: DevProbeUnderstandDecomposeResponse = { ok: true, ...result }
+        return ok
+      } catch (error) {
+        const failed: DevProbeUnderstandDecomposeResponse = {
+          ok: false,
+          errorCode:
+            error instanceof Error && error.name === 'ZodError'
+              ? 'INVALID_PAYLOAD'
+              : 'DEV_UNDERSTAND_DECOMPOSE_FAILED',
+          ...(error instanceof Error ? { error: error.message } : {})
+        }
+        return failed
+      }
+    }
     default: {
       return {
         ok: false,

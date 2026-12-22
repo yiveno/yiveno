@@ -5,6 +5,7 @@
  */
 
 import type { TranslateFn } from '@/core/i18n/translate'
+import { filterConceptGrainContentTerms } from '@/core/recall/content-term-concept-grain'
 import type { RecallRelativeTimeLabel } from '@/core/recall/parse-recall-clue-lexicon'
 import type {
   ParsedRecallClue,
@@ -53,8 +54,9 @@ export type RecallUnderstandingEchoChipKind =
   | 'time' // 相对时间
   | 'behavior' // 行为提示（本切片只读）
   | 'note' // 附注指向（本切片只读）
-  | 'content_term' // 内容词
+  | 'content_term' // 内容词（须过概念粒度护栏）
   | 'fit_context' // 处境契合摘要（只读）
+  | 'undecomposed' // 主题未拆到概念粒度（只读归因；不静默吞）
 
 /** 处境摘要芯片最多展示短语数。 */
 const MAX_FIT_CONTEXT_PHRASES_IN_CHIP = 2
@@ -191,7 +193,11 @@ export function formatRecallUnderstandingEchoChips(
     })
   }
 
-  for (const term of source.contentTerms.slice(0, MAX_CONTENT_TERM_CHIPS)) {
+  // 概念粒度护栏：整句/句式骨架不进主题 chip；检索词集仍用原始 parsed（本函数只管展示）
+  const { kept: grainTerms, dropped: grainDropped } = filterConceptGrainContentTerms(
+    source.contentTerms
+  )
+  for (const term of grainTerms.slice(0, MAX_CONTENT_TERM_CHIPS)) {
     const trimmed = term.trim()
     if (!trimmed) {
       continue
@@ -203,6 +209,22 @@ export function formatRecallUnderstandingEchoChips(
       label: translate('popup_recall_echo_term', [trimmed]),
       correctable: true,
       contentTerm: trimmed
+    })
+  }
+
+  // 有内容词候选但全部未过护栏、且本行无其它槽 → 诚实归因「主题未拆解」，禁止静默空行
+  const hasOtherSlots =
+    source.objectTypes.length > 0 ||
+    Boolean(source.timeLabel) ||
+    source.behaviorHints.length > 0 ||
+    source.noteHint ||
+    (source.fitContext?.length ?? 0) > 0
+  if (grainDropped.length > 0 && grainTerms.length === 0 && !hasOtherSlots && chips.length === 0) {
+    chips.push({
+      id: 'undecomposed:content_terms',
+      kind: 'undecomposed',
+      label: translate('popup_recall_echo_undecomposed'),
+      correctable: false
     })
   }
 
@@ -250,9 +272,11 @@ export function formatRecallExcludedEchoChips(
   if (!excludeContentTerms || excludeContentTerms.length === 0) {
     return []
   }
+  // 与理解行同护栏：句式骨架不得以「已排除主题词」身份展示
+  const { kept: grainTerms } = filterConceptGrainContentTerms(excludeContentTerms)
   const chips: RecallExcludedEchoChip[] = []
   const seen = new Set<string>()
-  for (const term of excludeContentTerms) {
+  for (const term of grainTerms) {
     const trimmed = term.trim()
     if (!trimmed) {
       continue

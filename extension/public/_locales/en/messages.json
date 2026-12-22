@@ -783,6 +783,9 @@
   "popup_recall_echo_note": {
     "message": "note"
   },
+  "popup_recall_echo_undecomposed": {
+    "message": "topic not split"
+  },
   "popup_recall_echo_fit_context": {
     "message": "for $1",
     "placeholders": {

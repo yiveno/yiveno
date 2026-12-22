@@ -175,6 +175,15 @@ describe('parseRecallClue', () => {
     expect(parsed.confidence).toBe('high')
   })
 
+  it('中文附注+那篇+文章 → noteHint + 概念主题词（非整句残块）', () => {
+    const parsed = parseRecallClue('我加了附注的那篇逻辑学文章', { nowMs: NOW_MS })
+    expect(parsed.noteHint).toBe(true)
+    expect(parsed.objectTypes).toEqual(['article'])
+    expect(parsed.contentTerms).toEqual(['逻辑学'])
+    expect(parsed.contentTerms.join('')).not.toContain('那篇')
+    expect(parsed.contentTerms.join('')).not.toContain('附注')
+  })
+
   it('website 强表面 → page 类型锚', () => {
     const parsed = parseRecallClue('the website about deployment I saved yesterday', {
       nowMs: NOW_MS
