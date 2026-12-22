@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppModal from '@/ui/AppModal.vue'
@@ -11,25 +11,10 @@ import {
   RECALL_RESULT_PAGE_SIZE
 } from '@/core/recall/build-recall-result'
 import {
-  formatEchoCorrectAriaLabel,
-  recallObjectTypeLabelKey,
-  recallTimeLabelMessageKey,
-  stripEchoChipOuterQuotes,
-  type RecallExcludedEchoChip,
-  type RecallUnderstandingEchoChip
-} from '@/core/recall/format-recall-understanding-echo'
-import { RECALL_OBJECT_TYPE_CANONICAL_SURFACES } from '@/core/recall/parse-recall-clue-lexicon'
-import type { RecallObjectType } from '@/core/recall/parse-recall-clue-types'
-import {
   recallCanCollapseVisibleCount,
   recallRemainingVisibleCount,
   type RecallShowMoreMode
 } from '@/core/recall/recall-result-visible-count'
-import {
-  ECHO_CORRECTION_TIME_OPTIONS,
-  synthesizeEchoObjectTypeReplaceClue,
-  synthesizeEchoTimeReplaceClue
-} from '@/core/recall/synthesize-echo-correction-clue'
 import {
   RECALL_CONVERSATION_TURN_PAGE_SIZE,
   recallCanCollapseEarlierTurns,
@@ -46,6 +31,7 @@ import {
 } from '@/pages/sidepanel/recall-result-card-helpers'
 import ClueFormattedText from '@/pages/sidepanel/composer/ClueFormattedText.vue'
 import RecallResultCard from '@/pages/sidepanel/RecallResultCard.vue'
+import RecallUnderstandingEcho from '@/pages/sidepanel/components/RecallUnderstandingEcho.vue'
 import { formatPortraitClusterMemberLine } from '@/core/portrait/render-portrait-summary'
 import { t } from '@/infrastructure/i18n/t'
 
@@ -116,11 +102,6 @@ const emit = defineEmits<{
   /** 失败轮重试：用原线索再召回（不重复用户气泡） */
   retryTurn: [payload: { clue: string }]
 }>()
-
-/** 纠错菜单：`${turnId}::${chipId}`；null = 关闭。 */
-const openEchoMenuKey = ref<string | null>(null)
-/** 打开纠错菜单的芯片；光驱退 / Esc 后回焦（UIUX-26） */
-const echoMenuTriggerEl = ref<HTMLElement | null>(null)
 
 /** 画像待确认簇弹窗：绑定到打开它的 turn id。 */
 const pendingClustersModalTurnId = ref<string | null>(null)
@@ -197,8 +178,6 @@ watch(
   }
 )
 
-const ALL_OBJECT_TYPES = Object.keys(RECALL_OBJECT_TYPE_CANONICAL_SURFACES) as RecallObjectType[]
-
 /** a11y：优先当前阶段 / 步骤，否则通用 pending。 */
 const pendingAriaLabel = computed(() => {
   if (pendingActiveLabel.value) {
@@ -232,9 +211,6 @@ watch(
       previousLength,
       nextLength
     )
-    if (nextLength > previousLength) {
-      closeEchoMenu()
-    }
   }
 )
 
@@ -383,176 +359,6 @@ function onShowEarlierToggle(): void {
     props.turns.length,
     showEarlierToggleMode()
   )
-}
-
-/** 理解回声 a11y：前缀 + 芯片用逗号连接。 */
-function understandingEchoAriaLabel(chips: RecallUnderstandingEchoChip[]): string {
-  return `${t('popup_recall_heard_as')} ${chips
-    .map(chip => chip.label)
-    .join(t('popup_recall_echo_aria_sep'))}`
-}
-
-function echoMenuKey(turnId: string, chipId: string): string {
-  return `${turnId}::${chipId}`
-}
-
-/** 每芯片唯一 CSS anchor 名（dashed-ident）；多芯片不抢锚。 */
-function echoAnchorName(turnId: string, chipId: string): string {
-  return `--echo-menu-${turnId}-${chipId}`.replace(/[^a-zA-Z0-9_-]/g, '')
-}
-
-function echoMenuDomId(turnId: string, chipId: string): string {
-  return `echo-menu-${turnId}-${chipId}`.replace(/[^a-zA-Z0-9_-]/g, '-')
-}
-
-function isEchoMenuOpen(turnId: string, chipId: string): boolean {
-  return openEchoMenuKey.value === echoMenuKey(turnId, chipId)
-}
-
-function openEchoMenuEl(): HTMLElement | null {
-  const key = openEchoMenuKey.value
-  if (!key) return null
-  const sep = key.indexOf('::')
-  if (sep < 0) return null
-  return document.getElementById(echoMenuDomId(key.slice(0, sep), key.slice(sep + 2)))
-}
-
-function getOpenEchoMenuItems(): HTMLButtonElement[] {
-  const menu = openEchoMenuEl()
-  if (!menu) return []
-  return [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
-}
-
-function focusEchoMenuItem(index: number): void {
-  const items = getOpenEchoMenuItems()
-  if (items.length === 0) return
-  // 首尾停住不循环（菜单 roving 焦点=当前项视觉）
-  items[Math.max(0, Math.min(index, items.length - 1))]?.focus()
-}
-
-/** 芯片点击：只记触发器；开合由 popovertarget / UA 承担。 */
-function onEchoChipClick(event: Event): void {
-  const trigger = event.currentTarget
-  echoMenuTriggerEl.value = trigger instanceof HTMLElement ? trigger : null
-}
-
-/** 关闭纠错菜单；Esc 时回焦芯片。 */
-function closeEchoMenu(options?: { restoreFocus?: boolean }): void {
-  const restore = options?.restoreFocus === true
-  const trigger = echoMenuTriggerEl.value
-  const panel = openEchoMenuEl()
-  if (panel && typeof panel.hidePopover === 'function') {
-    panel.hidePopover()
-  }
-  openEchoMenuKey.value = null
-  echoMenuTriggerEl.value = null
-  if (restore) {
-    void nextTick(() => trigger?.focus())
-  }
-}
-
-function onEchoMenuToggle(event: Event, turnId: string, chipId: string): void {
-  const toggle = event as ToggleEvent
-  const key = echoMenuKey(turnId, chipId)
-  if (toggle.newState === 'open') {
-    openEchoMenuKey.value = key
-    void nextTick(() => focusEchoMenuItem(0))
-    return
-  }
-  if (openEchoMenuKey.value !== key) return
-  const trigger = echoMenuTriggerEl.value
-  openEchoMenuKey.value = null
-  echoMenuTriggerEl.value = null
-  void nextTick(() => trigger?.focus())
-}
-
-/** 菜单内方向键 / Home / End / Esc（光驱退交给 popover=auto）。 */
-function onEchoMenuKeyDown(event: KeyboardEvent): void {
-  if (!openEchoMenuKey.value) return
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    closeEchoMenu({ restoreFocus: true })
-    return
-  }
-  const items = getOpenEchoMenuItems()
-  if (items.length === 0) return
-  const currentIndex = items.findIndex(item => item === document.activeElement)
-  if (event.key === 'ArrowDown') {
-    event.preventDefault()
-    focusEchoMenuItem(currentIndex < 0 ? 0 : currentIndex + 1)
-    return
-  }
-  if (event.key === 'ArrowUp') {
-    event.preventDefault()
-    focusEchoMenuItem(currentIndex < 0 ? items.length - 1 : currentIndex - 1)
-    return
-  }
-  if (event.key === 'Home') {
-    event.preventDefault()
-    focusEchoMenuItem(0)
-    return
-  }
-  if (event.key === 'End') {
-    event.preventDefault()
-    focusEchoMenuItem(items.length - 1)
-  }
-}
-
-function echoCorrectAria(chip: RecallUnderstandingEchoChip): string {
-  return formatEchoCorrectAriaLabel(chip.label, t)
-}
-
-/** 时间纠错选项：排除当前 label。 */
-function echoTimeOptions(chip: RecallUnderstandingEchoChip) {
-  return ECHO_CORRECTION_TIME_OPTIONS.filter(label => label !== chip.timeLabel).map(label => ({
-    label: t(recallTimeLabelMessageKey(label)),
-    value: synthesizeEchoTimeReplaceClue(label)
-  }))
-}
-
-/** 类型纠错选项：排除当前类型。 */
-function echoObjectTypeOptions(chip: RecallUnderstandingEchoChip) {
-  return ALL_OBJECT_TYPES.filter(type => type !== chip.objectType).map(type => ({
-    label: t(recallObjectTypeLabelKey(type)),
-    value: synthesizeEchoObjectTypeReplaceClue(type)
-  }))
-}
-
-function commitEchoCorrection(clue: string): void {
-  const trimmed = clue.trim()
-  if (!trimmed) {
-    return
-  }
-  closeEchoMenu()
-  emit('correctUnderstanding', trimmed)
-}
-
-/** 内容词排除：立刻交给父级自动 refine，不经菜单填 composer。 */
-function commitEchoDropTerm(chip: RecallUnderstandingEchoChip): void {
-  if (!chip.contentTerm) {
-    return
-  }
-  closeEchoMenu()
-  emit('excludeUnderstandingTerm', chip.contentTerm)
-}
-
-function commitRestoreExcludedTerm(chip: RecallExcludedEchoChip): void {
-  const term = chip.contentTerm.trim()
-  if (!term) {
-    return
-  }
-  emit('restoreExcludedTerm', term)
-}
-
-/** 已排除芯片 aria：去掉 label 外层引号再包一层。 */
-function excludedChipRemoveAria(chip: RecallExcludedEchoChip): string {
-  return t('popup_recall_echo_restore_term', [stripEchoChipOuterQuotes(chip.label)])
-}
-
-function excludedEchoAriaLabel(chips: RecallExcludedEchoChip[]): string {
-  return `${t('popup_recall_echo_excluded_aria')} ${chips
-    .map(chip => chip.label)
-    .join(t('popup_recall_echo_aria_sep'))}`
 }
 
 function hasExcludedEcho(turn: AssistantTurn): boolean {
@@ -752,137 +558,20 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             无卡：理解回声单独一层（在 Framing 上）。
             有卡：理解回声并入邻域前导条（与「共几条」同层），见下方 assistant-turn-leading。
           -->
-          <div
+          <RecallUnderstandingEcho
             v-if="
               !shouldMountAfterCardsChrome(turn) &&
               ((turn.understandingEcho && turn.understandingEcho.length > 0) ||
                 hasExcludedEcho(turn))
             "
-            class="assistant-turn-echo-block"
-          >
-            <div
-              v-if="turn.understandingEcho && turn.understandingEcho.length > 0"
-              class="assistant-turn-echo"
-              role="group"
-              :aria-label="understandingEchoAriaLabel(turn.understandingEcho)"
-            >
-              <span class="assistant-turn-echo-prefix">{{ t('popup_recall_heard_as') }}</span>
-              <template
-                v-for="(chip, echoIndex) in turn.understandingEcho"
-                :key="`${turn.id}-echo-${chip.id}`"
-              >
-                <span v-if="echoIndex > 0" class="assistant-turn-echo-sep" aria-hidden="true"
-                  >·</span
-                >
-                <!-- 内容词：点词或悬停「排除」立刻排除，不经菜单填 composer -->
-                <span
-                  v-if="chip.correctable && chip.kind === 'content_term'"
-                  class="assistant-turn-echo-term"
-                >
-                  <button
-                    type="button"
-                    class="assistant-turn-echo-chip assistant-turn-echo-chip--correctable"
-                    :title="t('popup_recall_echo_drop_term')"
-                    :aria-label="t('popup_recall_echo_drop_term')"
-                    @click.stop="commitEchoDropTerm(chip)"
-                  >
-                    {{ chip.label }}
-                  </button>
-                  <button
-                    type="button"
-                    class="assistant-turn-echo-term-exclude"
-                    :title="t('popup_recall_echo_drop_term')"
-                    :aria-label="t('popup_recall_echo_drop_term')"
-                    @click.stop="commitEchoDropTerm(chip)"
-                  >
-                    {{ t('popup_recall_echo_drop_term') }}
-                  </button>
-                </span>
-                <template v-else-if="chip.correctable">
-                  <button
-                    type="button"
-                    class="assistant-turn-echo-chip assistant-turn-echo-chip--correctable"
-                    :style="{ 'anchor-name': echoAnchorName(turn.id, chip.id) }"
-                    :popovertarget="echoMenuDomId(turn.id, chip.id)"
-                    :aria-expanded="isEchoMenuOpen(turn.id, chip.id)"
-                    aria-haspopup="menu"
-                    :aria-controls="echoMenuDomId(turn.id, chip.id)"
-                    :title="echoCorrectAria(chip)"
-                    :aria-label="echoCorrectAria(chip)"
-                    @click.stop="onEchoChipClick"
-                  >
-                    {{ chip.label }}
-                  </button>
-                  <div
-                    :id="echoMenuDomId(turn.id, chip.id)"
-                    class="assistant-turn-echo-menu"
-                    popover="auto"
-                    role="menu"
-                    :style="{ 'position-anchor': echoAnchorName(turn.id, chip.id) }"
-                    :aria-label="echoCorrectAria(chip)"
-                    @click.stop
-                    @toggle="onEchoMenuToggle($event, turn.id, chip.id)"
-                    @keydown="onEchoMenuKeyDown"
-                  >
-                    <template v-if="chip.kind === 'time'">
-                      <span class="assistant-turn-echo-menu-title" aria-hidden="true">{{
-                        t('popup_recall_echo_change_time')
-                      }}</span>
-                      <button
-                        v-for="option in echoTimeOptions(chip)"
-                        :key="`${chip.id}-${option.value}`"
-                        type="button"
-                        class="assistant-turn-echo-menu-item list-selection-item list-selection-item--roving"
-                        role="menuitem"
-                        @click="commitEchoCorrection(option.value)"
-                      >
-                        {{ option.label }}
-                      </button>
-                    </template>
-                    <template v-else-if="chip.kind === 'object_type'">
-                      <span class="assistant-turn-echo-menu-title" aria-hidden="true">{{
-                        t('popup_recall_echo_change_type')
-                      }}</span>
-                      <button
-                        v-for="option in echoObjectTypeOptions(chip)"
-                        :key="`${chip.id}-${option.value}`"
-                        type="button"
-                        class="assistant-turn-echo-menu-item list-selection-item list-selection-item--roving"
-                        role="menuitem"
-                        @click="commitEchoCorrection(option.value)"
-                      >
-                        {{ option.label }}
-                      </button>
-                    </template>
-                  </div>
-                </template>
-                <span v-else class="assistant-turn-echo-chip">{{ chip.label }}</span>
-              </template>
-            </div>
-            <div
-              v-if="hasExcludedEcho(turn)"
-              class="assistant-turn-excluded"
-              role="group"
-              :aria-label="excludedEchoAriaLabel(turn.excludedEcho!)"
-            >
-              <span
-                v-for="chip in turn.excludedEcho"
-                :key="`${turn.id}-excl-${chip.id}`"
-                class="assistant-turn-excluded-chip"
-              >
-                <span class="assistant-turn-excluded-chip__label">{{ chip.label }}</span>
-                <AppIconButton
-                  type="button"
-                  class="assistant-turn-excluded-chip__remove"
-                  :title="excludedChipRemoveAria(chip)"
-                  :aria-label="excludedChipRemoveAria(chip)"
-                  @click.stop="commitRestoreExcludedTerm(chip)"
-                >
-                  <AppIcon name="close" size="14px" aria-hidden="true" />
-                </AppIconButton>
-              </span>
-            </div>
-          </div>
+            :turn-id="turn.id"
+            :chips="turn.understandingEcho ?? []"
+            :excluded-chips="turn.excludedEcho ?? []"
+            variant="block"
+            @correct-understanding="emit('correctUnderstanding', $event)"
+            @exclude-understanding-term="emit('excludeUnderstandingTerm', $event)"
+            @restore-excluded-term="emit('restoreExcludedTerm', $event)"
+          />
           <p v-if="turn.deeperReadingTip" class="assistant-turn-deeper-tip" role="status">
             {{ turn.deeperReadingTip }}
           </p>
@@ -1012,8 +701,8 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             data-recall-neighborhood-anchor
           >
             <!--
-              有卡即挂前导槽（可空）：与卡同帧，echo/计数只填充；
-              定高 + nowrap，禁 wrap/晚插把邻域与卡后三槽整组顶移。
+              有卡即挂前导槽（可空）：与卡同帧；
+              列布局预留 chip 行(24px)+计数行；echo/count 只填充；允许 chip 折行增高。
             -->
             <div
               class="assistant-turn-leading"
@@ -1025,104 +714,15 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                   : 'true'
               "
             >
-              <div
+              <RecallUnderstandingEcho
                 v-if="turn.understandingEcho && turn.understandingEcho.length > 0"
-                class="assistant-turn-echo assistant-turn-echo--inline"
-                role="group"
-                :aria-label="understandingEchoAriaLabel(turn.understandingEcho)"
-              >
-                <span class="assistant-turn-echo-prefix">{{ t('popup_recall_heard_as') }}</span>
-                <template
-                  v-for="(chip, echoIndex) in turn.understandingEcho"
-                  :key="`${turn.id}-lead-echo-${chip.id}`"
-                >
-                  <span v-if="echoIndex > 0" class="assistant-turn-echo-sep" aria-hidden="true"
-                    >·</span
-                  >
-                  <span
-                    v-if="chip.correctable && chip.kind === 'content_term'"
-                    class="assistant-turn-echo-term"
-                  >
-                    <button
-                      type="button"
-                      class="assistant-turn-echo-chip assistant-turn-echo-chip--correctable"
-                      :title="t('popup_recall_echo_drop_term')"
-                      :aria-label="t('popup_recall_echo_drop_term')"
-                      @click.stop="commitEchoDropTerm(chip)"
-                    >
-                      {{ chip.label }}
-                    </button>
-                    <button
-                      type="button"
-                      class="assistant-turn-echo-term-exclude"
-                      :title="t('popup_recall_echo_drop_term')"
-                      :aria-label="t('popup_recall_echo_drop_term')"
-                      @click.stop="commitEchoDropTerm(chip)"
-                    >
-                      {{ t('popup_recall_echo_drop_term') }}
-                    </button>
-                  </span>
-                  <template v-else-if="chip.correctable">
-                    <button
-                      type="button"
-                      class="assistant-turn-echo-chip assistant-turn-echo-chip--correctable"
-                      :style="{ 'anchor-name': echoAnchorName(turn.id, chip.id) }"
-                      :popovertarget="echoMenuDomId(turn.id, chip.id)"
-                      :aria-expanded="isEchoMenuOpen(turn.id, chip.id)"
-                      aria-haspopup="menu"
-                      :aria-controls="echoMenuDomId(turn.id, chip.id)"
-                      :title="echoCorrectAria(chip)"
-                      :aria-label="echoCorrectAria(chip)"
-                      @click.stop="onEchoChipClick"
-                    >
-                      {{ chip.label }}
-                    </button>
-                    <div
-                      :id="echoMenuDomId(turn.id, chip.id)"
-                      class="assistant-turn-echo-menu"
-                      popover="auto"
-                      role="menu"
-                      :style="{ 'position-anchor': echoAnchorName(turn.id, chip.id) }"
-                      :aria-label="echoCorrectAria(chip)"
-                      @click.stop
-                      @toggle="onEchoMenuToggle($event, turn.id, chip.id)"
-                      @keydown="onEchoMenuKeyDown"
-                    >
-                      <template v-if="chip.kind === 'time'">
-                        <span class="assistant-turn-echo-menu-title" aria-hidden="true">{{
-                          t('popup_recall_echo_change_time')
-                        }}</span>
-                        <button
-                          v-for="option in echoTimeOptions(chip)"
-                          :key="`${chip.id}-lead-${option.value}`"
-                          type="button"
-                          class="assistant-turn-echo-menu-item list-selection-item list-selection-item--roving"
-                          role="menuitem"
-                          @click="commitEchoCorrection(option.value)"
-                        >
-                          {{ option.label }}
-                        </button>
-                      </template>
-                      <template v-else-if="chip.kind === 'object_type'">
-                        <span class="assistant-turn-echo-menu-title" aria-hidden="true">{{
-                          t('popup_recall_echo_change_type')
-                        }}</span>
-                        <button
-                          v-for="option in echoObjectTypeOptions(chip)"
-                          :key="`${chip.id}-lead-${option.value}`"
-                          type="button"
-                          class="assistant-turn-echo-menu-item list-selection-item list-selection-item--roving"
-                          role="menuitem"
-                          @click="commitEchoCorrection(option.value)"
-                        >
-                          {{ option.label }}
-                        </button>
-                      </template>
-                    </div>
-                  </template>
-                  <span v-else class="assistant-turn-echo-chip">{{ chip.label }}</span>
-                </template>
-              </div>
+                :turn-id="turn.id"
+                :chips="turn.understandingEcho"
+                variant="inline"
+                @correct-understanding="emit('correctUnderstanding', $event)"
+                @exclude-understanding-term="emit('excludeUnderstandingTerm', $event)"
+                @restore-excluded-term="emit('restoreExcludedTerm', $event)"
+              />
               <p
                 v-if="neighborhoodCountLabel(turn)"
                 class="assistant-turn-neighborhood-count"
@@ -1131,30 +731,17 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                 {{ neighborhoodCountLabel(turn) }}
               </p>
             </div>
-            <!-- 已排除行在前导定高槽外：无项不挂载；有项只推邻域，不占空槽 -->
-            <div
+            <!-- 已排除行在前导预留槽外：无项不挂载；有项只推邻域，不占空槽 -->
+            <RecallUnderstandingEcho
               v-if="hasExcludedEcho(turn)"
-              class="assistant-turn-excluded"
-              role="group"
-              :aria-label="excludedEchoAriaLabel(turn.excludedEcho!)"
-            >
-              <span
-                v-for="chip in turn.excludedEcho"
-                :key="`${turn.id}-lead-excl-${chip.id}`"
-                class="assistant-turn-excluded-chip"
-              >
-                <span class="assistant-turn-excluded-chip__label">{{ chip.label }}</span>
-                <AppIconButton
-                  type="button"
-                  class="assistant-turn-excluded-chip__remove"
-                  :title="excludedChipRemoveAria(chip)"
-                  :aria-label="excludedChipRemoveAria(chip)"
-                  @click.stop="commitRestoreExcludedTerm(chip)"
-                >
-                  <AppIcon name="close" size="14px" aria-hidden="true" />
-                </AppIconButton>
-              </span>
-            </div>
+              :turn-id="`${turn.id}-excl`"
+              :chips="[]"
+              :excluded-chips="turn.excludedEcho ?? []"
+              variant="block"
+              @correct-understanding="emit('correctUnderstanding', $event)"
+              @exclude-understanding-term="emit('excludeUnderstandingTerm', $event)"
+              @restore-excluded-term="emit('restoreExcludedTerm', $event)"
+            />
 
             <div v-if="turn.primaryCard" class="assistant-turn-primary">
               <RecallResultCard
@@ -2011,228 +1598,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   color: var(--on-surface-muted);
 }
 
-/* 理解行 + 已排除行：无排除时不挂载排除行（零空槽） */
-.assistant-turn-echo-block {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2xs);
-  min-width: 0;
-  max-width: 100%;
-}
-
-.assistant-turn-echo {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2xs) var(--space-xs);
-  min-width: 0;
-  max-width: 100%;
-  margin: 0;
-  font-size: var(--text-caption);
-  line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
-}
-
-/*
- * 内容词：点词排除；悬停/焦点露出「排除」短文案（不经「不要」菜单）。
- * 排除钮绝对定位，避免撑开芯片行导致 CLS。
- */
-.assistant-turn-echo-term {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-}
-
-.assistant-turn-echo-term-exclude {
-  position: absolute;
-  top: 50%;
-  left: 100%;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  margin: 0;
-  padding: var(--space-3xs) var(--space-2xs);
-  border: none;
-  border-radius: var(--radius-sm);
-  font: inherit;
-  font-size: var(--text-caption);
-  line-height: var(--leading-tight);
-  color: var(--on-surface-muted);
-  background: var(--surface-card);
-  box-shadow: var(--shadow-ink-sm);
-  white-space: nowrap;
-  cursor: pointer;
-  opacity: 0;
-  pointer-events: none;
-  translate: var(--space-2xs) -50%;
-}
-
-.assistant-turn-echo-term:hover .assistant-turn-echo-term-exclude,
-.assistant-turn-echo-term:focus-within .assistant-turn-echo-term-exclude {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.assistant-turn-echo-term-exclude:hover,
-.assistant-turn-echo-term-exclude:focus-visible {
-  color: var(--on-surface);
-  background: var(--surface-chrome);
-}
-
-.assistant-turn-echo-term-exclude:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/*
- * 已排除芯片行：固定行高几何；无项不挂载。
- * 有项出现时只推下方内容（定高 chip），禁空槽占位。
- */
-.assistant-turn-excluded {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2xs);
-  min-width: 0;
-  max-width: 100%;
-  margin: 0;
-  font-size: var(--text-caption);
-  line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
-}
-
-.assistant-turn-excluded-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3xs);
-  box-sizing: border-box;
-  min-height: 24px;
-  max-width: 100%;
-  padding: var(--space-3xs) var(--space-3xs) var(--space-3xs) var(--space-2xs);
-  border-radius: var(--radius-sm);
-  background: var(--surface-chrome);
-  color: var(--on-surface);
-}
-
-.assistant-turn-excluded-chip__label {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.assistant-turn-excluded-chip__remove {
-  --app-icon-button-size: 24px;
-  flex: 0 0 auto;
-  color: var(--on-surface-muted);
-}
-
-.assistant-turn-echo-prefix {
-  flex: 0 0 auto;
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.01em;
-}
-.assistant-turn-echo-sep {
-  color: var(--on-surface-muted);
-  opacity: 0.55;
-}
-
-.assistant-turn-echo-chip {
-  position: relative;
-  display: inline-flex;
-  align-items: baseline;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: none;
-  font-family: inherit;
-  font-size: inherit;
-  line-height: inherit;
-  color: var(--on-surface);
-  background: transparent;
-  overflow-wrap: anywhere;
-}
-
-.assistant-turn-echo-chip--correctable {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  padding: var(--space-3xs) var(--space-2xs);
-  border-radius: var(--radius-sm);
-  text-decoration: underline;
-  cursor: pointer;
-  text-decoration-style: dotted;
-  text-underline-offset: 0.18em;
-}
-
-.assistant-turn-echo-chip--correctable:hover {
-  background: var(--surface-chrome);
-}
-
-.assistant-turn-echo-chip--correctable:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/*
- * 纠错菜单：popover=auto + 每芯片唯一 anchor-name（inline）；
- * 光驱退 / Esc 关由 UA；方向键 roving 仍 JS。
- */
-.assistant-turn-echo-menu {
-  z-index: var(--z-popover);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3xs);
-  box-sizing: border-box;
-  inset: auto;
-  top: calc(anchor(bottom) + var(--space-2xs));
-  left: anchor(left);
-  right: auto;
-  bottom: auto;
-  min-width: 9rem;
-  max-width: min(16rem, 70vw);
-  max-height: 14rem;
-  margin: 0;
-  padding: var(--space-2xs);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface-card);
-  overflow: auto;
-  overscroll-behavior: contain;
-  box-shadow: var(--shadow-ink-sm);
-}
-
-.assistant-turn-echo-menu-title {
-  padding: var(--space-3xs) var(--space-2xs);
-  font-size: var(--text-caption);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--leading-tight);
-  color: var(--on-surface-muted);
-}
-
-.assistant-turn-echo-menu-item {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2xs);
-  width: 100%;
-  min-height: 28px;
-  padding: var(--space-2xs) var(--space-2xs);
-  border: none;
-  border-radius: var(--radius-sm);
-  font: inherit;
-  font-size: var(--text-caption);
-  line-height: var(--leading-tight);
-  text-align: left;
-  color: var(--on-surface);
-  background: transparent;
-  cursor: pointer;
-}
-
-.assistant-turn-echo-menu-item:hover {
-  background: var(--list-selection-roving-fill);
-}
-
-/* 焦点：list-selection-item--roving */
+/* 理解回声 chip / 已排除行样式 → RecallUnderstandingEcho.vue（自包含） */
 
 .assistant-turn-deeper-tip {
   max-width: 42ch;
@@ -2312,36 +1678,33 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 }
 
 /*
- * 有卡前导：理解成 + 共几条 同一视觉层；
- * 单行定高 + nowrap：有卡即挂空槽，echo/count 只填充，禁 wrap/晚插顶移邻域。
+ * 有卡前导：理解成（chip 行）+ 共几条 列布局。
+ * 几何合同：
+ * - 空槽预留 min-height = chip 行 24px + gap + 计数行 caption；
+ * - echo/count 到达只填充，不另起空槽；
+ * - 允许多 chip 折行增高（禁 max-height / overflow:hidden 裁切 24px chip）；
+ * - 无 contain:size（旧单行 caption 锁高会裁 chip）。
  */
 .assistant-turn-leading {
+  --echo-chip-row: 24px;
+  --echo-count-row: calc(var(--text-caption) * var(--leading-snug));
   display: flex;
   box-sizing: border-box;
-  flex-wrap: nowrap;
-  align-items: baseline;
-  gap: var(--space-2xs) var(--space-sm);
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2xs);
   min-width: 0;
-  height: calc(var(--text-caption) * var(--leading-snug));
-  min-height: calc(var(--text-caption) * var(--leading-snug));
-  max-height: calc(var(--text-caption) * var(--leading-snug));
-  overflow: hidden;
-  contain: size layout;
-}
-
-.assistant-turn-echo--inline {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  min-height: calc(var(--echo-chip-row) + var(--space-2xs) + var(--echo-count-row));
 }
 
 .assistant-turn-neighborhood-count {
   flex: 0 0 auto;
+  box-sizing: border-box;
+  min-height: var(--echo-count-row);
   margin: 0;
   font-size: var(--text-caption);
   font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-snug);
   letter-spacing: 0.01em;
   color: var(--on-surface-muted);
 }

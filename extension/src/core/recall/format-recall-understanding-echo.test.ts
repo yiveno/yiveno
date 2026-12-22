@@ -18,7 +18,7 @@ const translate = (key: string, subs?: string | string[]) => {
     popup_recall_echo_behavior_recently_saved: 'just saved',
     popup_recall_echo_note: 'note',
     popup_recall_echo_fit_context: 'for $1',
-    popup_recall_echo_term: '“$1”'
+    popup_recall_echo_term: '$1'
   }
   let text = table[key] ?? key
   const values = subs === undefined ? [] : Array.isArray(subs) ? subs : [subs]
@@ -62,9 +62,9 @@ describe('formatRecallUnderstandingEchoChips', () => {
       'just saved',
       'note',
       'for bad mood · comforting',
-      '“retention”',
-      '“deploy”',
-      '“extra”'
+      'retention',
+      'deploy',
+      'extra'
     ])
     expect(chips.map(chip => chip.correctable)).toEqual([
       true,
@@ -125,7 +125,7 @@ describe('formatRecallExcludedEchoChips', () => {
   it('去重并生成可恢复芯片', () => {
     const chips = formatRecallExcludedEchoChips(['retention', ' Retention ', 'deploy'], translate)
     expect(chips.map(chip => chip.contentTerm)).toEqual(['retention', 'deploy'])
-    expect(chips.map(chip => chip.label)).toEqual(['“retention”', '“deploy”'])
+    expect(chips.map(chip => chip.label)).toEqual(['retention', 'deploy'])
     expect(chips[0]?.id).toBe('exclude_term:retention')
   })
 })

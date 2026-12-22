@@ -21,6 +21,7 @@ export const APP_ICON_NAMES = [
   'check',
   'check_circle',
   'close',
+  'clock',
   'chevron_right',
   'chevron_up',
   'chevrons_down',
@@ -107,6 +108,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   check: 'Check',
   check_circle: 'CircleCheck',
   close: 'X',
+  clock: 'Clock',
   chevron_right: 'ChevronRight',
   chevron_up: 'ChevronUp',
   chevrons_down: 'ChevronsDown',
@@ -274,6 +276,11 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
   close: [
     ['path', { d: 'M18 6 6 18' }],
     ['path', { d: 'm6 6 12 12' }]
+  ] as const,
+  // Lucide Clock：理解回声时间槽扫读锚点
+  clock: [
+    ['circle', { cx: '12', cy: '12', r: '10' }],
+    ['polyline', { points: '12 6 12 12 16 14' }]
   ] as const,
   chevron_right: [['path', { d: 'm9 18 6-6-6-6' }]] as const,
   chevron_up: [['path', { d: 'm18 15-6-6-6 6' }]] as const,

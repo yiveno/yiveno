@@ -793,7 +793,7 @@
     }
   },
   "popup_recall_echo_term": {
-    "message": "“$1”",
+    "message": "$1",
     "placeholders": {
       "term": {
         "content": "$1",

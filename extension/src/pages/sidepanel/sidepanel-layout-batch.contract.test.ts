@@ -76,7 +76,8 @@ describe('Side Panel 修正批契约（Gemini 看图校准）', () => {
 
   it('P5：有卡时理解成+共几条并入 assistant-turn-leading；有气泡时藏顶栏这次找', () => {
     expect(conversationSource).toContain('assistant-turn-leading')
-    expect(conversationSource).toContain('assistant-turn-echo--inline')
+    expect(conversationSource).toContain('RecallUnderstandingEcho')
+    expect(conversationSource).toContain('variant="inline"')
     expect(sidePanelSource).toContain('showHeaderFindTitle')
     expect(sidePanelSource).toMatch(/:session-title="showHeaderFindTitle \? threadFindTitleDisplay/)
     expect(sidePanelSource).toMatch(/:session-title-label="null"/)

@@ -196,6 +196,7 @@ export function formatRecallUnderstandingEchoChips(
     if (!trimmed) {
       continue
     }
+    // 内容词 label 裸词面（i18n `$1`）：chip 描边即边界，禁外层书名号/引号
     chips.push({
       id: `content_term:${trimmed.toLowerCase()}`,
       kind: 'content_term',
@@ -210,7 +211,7 @@ export function formatRecallUnderstandingEchoChips(
 
 /**
  * 去掉芯片 label 外层引号，避免 aria「改掉「…」」双重包裹。
- * 内容词芯片 label 已是 `popup_recall_echo_term`（「$1」/ “$1”）；纠错 aria 再包一层会成「「…」」。
+ * 内容词芯片已改裸词面；本函数仍兼容旧引号 label / 已排除行历史数据。
  */
 export function stripEchoChipOuterQuotes(label: string): string {
   const trimmed = label.trim()
@@ -233,7 +234,7 @@ export function formatEchoCorrectAriaLabel(label: string, translate: TranslateFn
 
 /**
  * 已排除芯片（理解行下方独立一排；无项则调用方不挂载）。
- * 词面来自 `excludeContentTerms`；× 恢复走 accumulated 突变，不新造过滤。
+ * 词面来自 `excludeContentTerms`；还原图标恢复走 accumulated 突变，不新造过滤。
  */
 export type RecallExcludedEchoChip = {
   id: string
@@ -241,7 +242,7 @@ export type RecallExcludedEchoChip = {
   contentTerm: string
 }
 
-/** 从排除槽生成已排除芯片；空则 []。 */
+/** 从排除槽生成已排除芯片；空则 []。label 裸词面（虚线框即边界）。 */
 export function formatRecallExcludedEchoChips(
   excludeContentTerms: readonly string[] | undefined,
   translate: TranslateFn

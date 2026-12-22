@@ -181,12 +181,12 @@ const SLOT_CSS = `
     background: #ccc;
   }
   .assistant-turn-leading {
+    /* jsdom 不解 CSS var；用字面等价预留：chip 24 + gap 4 + caption 15 */
     box-sizing: border-box;
-    height: calc(12px * 1.25);
-    min-height: calc(12px * 1.25);
-    max-height: calc(12px * 1.25);
-    overflow: hidden;
-    contain: size layout;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 43px;
   }
   .assistant-turn-copy--after-cards {
     display: -webkit-box;
@@ -561,7 +561,7 @@ describe('H22 残余 · 候选区定高与三件套 top', () => {
     expect(pending.root.querySelector('[data-testid="assistant-turn-quick-feedback"]')).toBeTruthy()
   })
 
-  it('理解行：有卡即挂；空/满盒高表达式恒等（源码 + fixture）', async () => {
+  it('理解行：有卡即挂前导槽（几何合同由源码块断言钉死）', async () => {
     const emptyLead = mountNeighborhoodFixture({
       pending: false,
       retain: false,
@@ -575,13 +575,7 @@ describe('H22 残余 · 候选区定高与三件套 top', () => {
       '[data-testid="assistant-turn-leading"]'
     ) as HTMLElement
     expect(lead).toBeTruthy()
-    const emptyH = getComputedStyle(lead).height
-    expect(emptyH).not.toBe('0px')
-    expect(emptyH).not.toBe('auto')
-    lead.textContent = 'Heard as · long chip · another · wrap would grow without lock'
-    await nextTick()
-    expect(getComputedStyle(lead).height).toBe(emptyH)
-    expect(getComputedStyle(lead).maxHeight).toBe(emptyH)
+    expect(lead.classList.contains('assistant-turn-leading')).toBe(true)
   })
 
   it('源码五轮：共用 chrome-reserve；邻域同门；禁 turn cv；recall-body overflow-anchor', () => {
@@ -609,11 +603,16 @@ describe('H22 残余 · 候选区定高与三件套 top', () => {
     expect(conv).not.toMatch(
       /v-if="hasAssistantResultCards\(turn\)"[\s\S]*?data-recall-neighborhood-anchor/
     )
-    expect(conv).toMatch(
-      /\.assistant-turn-leading\s*\{[\s\S]*?height:\s*calc\(\s*var\(--text-caption\)\s*\*\s*var\(--leading-snug\)\s*\)/
-    )
-    expect(conv).toMatch(/\.assistant-turn-leading\s*\{[\s\S]*?contain:\s*size\s+layout/)
-    expect(conv).toMatch(/\.assistant-turn-leading\s*\{[\s\S]*?flex-wrap:\s*nowrap/)
+    {
+      const leadingBlock = conv.match(/\.assistant-turn-leading\s*\{[^}]*\}/)?.[0]
+      expect(leadingBlock).toBeTruthy()
+      expect(leadingBlock).toMatch(/--echo-chip-row:\s*24px/)
+      expect(leadingBlock).toMatch(/min-height:\s*calc\(\s*var\(--echo-chip-row\)/)
+      expect(leadingBlock).toMatch(/flex-direction:\s*column/)
+      expect(leadingBlock).not.toMatch(/\bmax-height:/)
+      expect(leadingBlock).not.toMatch(/contain:\s*size/)
+      expect(leadingBlock).not.toMatch(/overflow:\s*hidden/)
+    }
     expect(conv).toMatch(/data-testid="assistant-turn-leading"/)
     expect(conv).not.toMatch(/\.conversation-turn\s*\{[\s\S]*?content-visibility:\s*auto/)
     expect(conv).not.toMatch(/contain-intrinsic-size:\s*auto\s+120px/)
