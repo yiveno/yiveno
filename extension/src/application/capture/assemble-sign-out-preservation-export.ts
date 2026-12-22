@@ -1,6 +1,8 @@
 /**
  * 退出登录保全导出：账号桶 + localProfile 桶 Backup + ready 图片 → 单 zip。
- * 孤儿桶不导出（仅随 purge 清除）。ready blob 读失败 → 整单失败。
+ * 孤儿桶不导出（仅随 purge 清除）。
+ * 媒体面（装载 / media-index / assetCount / missingImageRefs）只认存活条目（deletedAt == null）；
+ * backup.json 保留墓碑原样。存活条目的 ready blob 读失败 → 整单失败。
  */
 
 import { stripEmbeddingsFromBackupItems } from '@/application/capture/assemble-local-memory-export'
@@ -240,13 +242,15 @@ export async function assembleSignOutPreservationZip(): Promise<SignOutPreservat
   const startedAt = flowStart('Privacy', '退出保全 zip 组装')
   try {
     const backup = await assembleSignOutOwnerBucketsBackup()
+    // 媒体面只认存活条目；backup.json / itemCount 仍用全量（含墓碑）
+    const aliveItems = backup.items.filter(item => item.deletedAt == null)
     const assetLoad = await loadReadyMediaAssetsForZip(
-      backup.items.map(item => ({ id: item.id, type: item.type, ownerId: item.ownerId })),
+      aliveItems.map(item => ({ id: item.id, type: item.type, ownerId: item.ownerId })),
       { failOnReadyBlobMiss: true }
     )
 
     const zipAssetPaths = new Set(assetLoad.zipFiles.map(entry => entry.path))
-    const mediaIndex = await buildMediaIndexForZip(backup.items, zipAssetPaths)
+    const mediaIndex = await buildMediaIndexForZip(aliveItems, zipAssetPaths)
 
     const envelope = buildLocalMemoryBackupEnvelope({
       ownerId: backup.ownerId,

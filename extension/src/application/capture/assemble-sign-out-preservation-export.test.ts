@@ -522,4 +522,133 @@ describe('assembleSignOutPreservationZip', () => {
 
     await expect(assembleSignOutPreservationZip()).rejects.toBeInstanceOf(ReadyMediaBlobReadError)
   })
+
+  it('软删条目带 ready 图 → zip 成功且媒体面不含该图，backup 仍含墓碑', async () => {
+    const softDeleted = {
+      ...excerpt('dddddddd-dddd-4ddd-8ddd-dddddddddddd', accountId),
+      deletedAt: '2026-02-01T00:00:00.000Z'
+    }
+    listAllByOwnerIdMock.mockImplementation(async (ownerId: string) => {
+      if (ownerId === accountId) return [softDeleted]
+      return []
+    })
+    listRefsByItemMock.mockImplementation(async (ownerId: string, itemId: string) => {
+      if (itemId === softDeleted.id) {
+        return [
+          {
+            id: `${ownerId}\0${itemId}\0k1`,
+            ownerId,
+            memoryItemId: itemId,
+            refKey: 'k1',
+            sourceKind: 'markdown_image',
+            sourceUrl: 'https://cdn.example.com/tomb.png',
+            sourceUrlHash: 'h',
+            urlLooksSigned: false,
+            alt: '',
+            status: 'ready',
+            blobSha256: sha,
+            failureCode: null,
+            firstFrameOnly: false,
+            attemptCount: 1,
+            lastAttemptAt: '2026-01-01T00:00:00.000Z',
+            nextRetryAt: null,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z'
+          }
+        ]
+      }
+      return []
+    })
+    getBlobMock.mockResolvedValue({
+      id: `${accountId}\0${sha}`,
+      ownerId: accountId,
+      sha256: sha,
+      mimeType: 'image/png',
+      byteSize: 4,
+      width: 10,
+      height: 10,
+      originalByteSize: 4,
+      originalMimeType: 'image/png',
+      encodedKind: 'original',
+      isAnimated: false,
+      hasAlpha: false,
+      thumbByteSize: 0,
+      thumbWidth: 0,
+      thumbHeight: 0,
+      thumbMimeType: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      lastAccessedAt: '2026-01-01T00:00:00.000Z',
+      bytes: new Uint8Array([1, 2, 3, 4]).buffer,
+      thumbBytes: null
+    })
+
+    const result = await assembleSignOutPreservationZip()
+    expect(result.manifest.assetCount).toBe(0)
+    expect(result.manifest.itemCount).toBe(1)
+    expect(result.manifest.missingImageRefs).toEqual([])
+
+    const entries = readZipStore(result.zipBytes)
+    expect(entries.some(e => e.path.startsWith('assets/'))).toBe(false)
+
+    const mediaIndex = JSON.parse(
+      new TextDecoder().decode(entries.find(e => e.path === 'media-index.json')!.bytes)
+    ) as Array<{ refs: Array<{ memoryItemId: string }> }>
+    expect(mediaIndex).toHaveLength(0)
+
+    const backup = JSON.parse(
+      new TextDecoder().decode(entries.find(e => e.path === 'backup.json')!.bytes)
+    ) as { items: Array<{ id: string; deletedAt: string | null }> }
+    expect(backup.items).toHaveLength(1)
+    expect(backup.items[0]?.id).toBe(softDeleted.id)
+    expect(backup.items[0]?.deletedAt).toBe(softDeleted.deletedAt)
+
+    // 媒体面未遍历墓碑 → 不应向 media repo 查该条
+    expect(listRefsByItemMock).not.toHaveBeenCalled()
+    expect(getBlobMock).not.toHaveBeenCalled()
+  })
+
+  it('软删条目 ready blob 缺失 → 导出不硬失败，missingImageRefs 不含该条', async () => {
+    const softDeleted = {
+      ...excerpt('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', accountId),
+      deletedAt: '2026-02-02T00:00:00.000Z'
+    }
+    listAllByOwnerIdMock.mockImplementation(async (ownerId: string) => {
+      if (ownerId === accountId) return [softDeleted]
+      return []
+    })
+    listRefsByItemMock.mockResolvedValue([
+      {
+        id: `${accountId}\0${softDeleted.id}\0k1`,
+        ownerId: accountId,
+        memoryItemId: softDeleted.id,
+        refKey: 'k1',
+        sourceKind: 'markdown_image',
+        sourceUrl: 'https://cdn.example.com/gone.png',
+        sourceUrlHash: 'h',
+        urlLooksSigned: false,
+        alt: '',
+        status: 'ready',
+        blobSha256: sha,
+        failureCode: null,
+        firstFrameOnly: false,
+        attemptCount: 1,
+        lastAttemptAt: '2026-01-01T00:00:00.000Z',
+        nextRetryAt: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z'
+      }
+    ])
+    getBlobMock.mockResolvedValue(null)
+
+    const result = await assembleSignOutPreservationZip()
+    expect(result.manifest.assetCount).toBe(0)
+    expect(result.manifest.missingImageRefs).toEqual([])
+    expect(result.manifest.itemCount).toBe(1)
+
+    const entries = readZipStore(result.zipBytes)
+    const backup = JSON.parse(
+      new TextDecoder().decode(entries.find(e => e.path === 'backup.json')!.bytes)
+    ) as { items: Array<{ id: string; deletedAt: string | null }> }
+    expect(backup.items[0]?.deletedAt).toBe(softDeleted.deletedAt)
+  })
 })
