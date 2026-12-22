@@ -111,7 +111,11 @@ export async function finishSignOutSession(
   await clearLegacyAuthSessionIfNeeded()
   await clearAccountBinding()
   // 订阅快照 / syncPrefs 水位 / auth 校验戳 / embed·quota·llm 等统一走注册表
-  await clearAllAccountScopedCaches('sign_out')
+  const cacheClear = await clearAllAccountScopedCaches('sign_out')
+  // failed 非空必须上报失败态，禁止假报退出成功
+  if (cacheClear.failed.length > 0) {
+    throw new Error(`account_scoped_cache_clear_failed:${cacheClear.failed.join(',')}`)
+  }
   await ensureMemoryCloudSyncAlarm(false)
 }
 

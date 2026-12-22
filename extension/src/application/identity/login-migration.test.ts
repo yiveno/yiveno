@@ -177,7 +177,8 @@ vi.mock('@/infrastructure/indexeddb/portrait-tombstones-repository', () => ({
 
 vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
   memoryMediaRepository: {
-    listDistinctOwnerIds: listMediaDistinctOwnerIdsMock
+    listDistinctOwnerIds: listMediaDistinctOwnerIdsMock,
+    countByOwner: vi.fn(async () => ({ refs: 0, blobs: 0, meta: 0 }))
   }
 }))
 
@@ -206,7 +207,10 @@ vi.mock('@/infrastructure/indexeddb/dreaming-duplicate-group-repository', () => 
   dreamingDuplicateGroupRepository: { listDistinctOwnerIds: emptyDistinctOwnersMock }
 }))
 vi.mock('@/infrastructure/indexeddb/memory-note-embedding-repository', () => ({
-  memoryNoteEmbeddingRepository: { listDistinctOwnerIds: emptyDistinctOwnersMock }
+  memoryNoteEmbeddingRepository: {
+    listDistinctOwnerIds: emptyDistinctOwnersMock,
+    listByOwner: vi.fn(async () => [])
+  }
 }))
 
 vi.mock('@/infrastructure/logging/flow-log', () => ({
@@ -462,7 +466,7 @@ describe('login-migration', () => {
     })
   })
 
-  it('P0-3：仅附注残留（无摘录/书签）→ 不 pending（零计数同口径）', async () => {
+  it('P0-18：仅附注残留（无摘录/书签）→ pending 可重试', async () => {
     listAllByOwnerIdMock.mockResolvedValue([])
     countByOwnerMock.mockResolvedValue(0)
     listPortraitFactsByOwnerMock.mockResolvedValue([])
@@ -477,8 +481,8 @@ describe('login-migration', () => {
     ])
     listBookmarkNoteDistinctOwnerIdsMock.mockResolvedValue([localProfileId])
     await expect(summarizeLoginMigration(accountId)).resolves.toMatchObject({
-      sourceOwnerIds: [],
-      pending: false,
+      sourceOwnerIds: [localProfileId],
+      pending: true,
       excerptCount: 0,
       bookmarkCount: 0
     })

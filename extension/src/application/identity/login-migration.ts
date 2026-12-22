@@ -1,7 +1,7 @@
 /**
  * 登录残留一次决策（ADR-018）：禁止静默 absorb。
- * 弹窗触发与展示计数同口径：仅当源桶有未软删摘录或书签时 pending；
- * 仅偏好/附注/画像或空孤儿壳不弹窗（盘点时清无数据依托的 provenance / 空壳）。
+ * 弹窗触发：源桶有未软删摘录/书签，或媒体/附注/笔记/embeddings 残留时 pending；
+ * 仅亲写偏好/画像不进弹窗源（Settings 可清；盘点清无依托 provenance / 空壳）。
  * 弹窗三选一 Import / Export / Delete；同账号回迁可自动恢复。
  */
 
@@ -26,6 +26,8 @@ import {
   getSignOutRemapMarker
 } from '@/infrastructure/identity/residual-provenance-service'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
+import { memoryNoteEmbeddingRepository } from '@/infrastructure/indexeddb/memory-note-embedding-repository'
 import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
 import {
@@ -96,6 +98,33 @@ async function ownerHasPersonalizationAssets(ownerId: string): Promise<boolean> 
   return facts.some(f => f.inPortrait || f.state !== 'invalid')
 }
 
+/**
+ * 桶内是否有可迁资产残留（媒体 / 附注 / 笔记 / embeddings）。
+ * remap 半毁后 memory_items 可能已空，仍须保持门闸 pending 可重试。
+ */
+async function ownerHasMigratableResidualAssets(ownerId: string): Promise<boolean> {
+  const media = await memoryMediaRepository.countByOwner(ownerId)
+  if (media.refs > 0 || media.blobs > 0 || media.meta > 0) {
+    return true
+  }
+  const noteCount = await memoryNotesRepository.countByOwner(ownerId)
+  if (noteCount > 0) {
+    return true
+  }
+  const embeddings = await memoryNoteEmbeddingRepository.listByOwner(ownerId)
+  if (embeddings.length > 0) {
+    return true
+  }
+  const noteRows = await bookmarkNoteAnnotationRepository.listByOwner(ownerId, {
+    includeDeleted: true
+  })
+  if (noteRows.length > 0) {
+    return true
+  }
+  const timelineRows = await noteEntryRepository.listByOwner(ownerId, { includeDeleted: true })
+  return timelineRows.length > 0
+}
+
 /** 未软删摘录 / 书签计数（与弹窗展示同口径）。 */
 function countGateItems(items: readonly MemoryItem[]): {
   excerptCount: number
@@ -114,21 +143,23 @@ function countGateItems(items: readonly MemoryItem[]): {
 }
 
 /**
- * 盘点源桶：仅未软删摘录或书签可进门闸。
- * localProfile 仅书签仍不 pending（既有口径）；孤儿桶有书签则计入。
- * 仅偏好/附注/画像不进弹窗源（Settings 可清；盘点清无依托 provenance）。
+ * 盘点源桶：未软删摘录/书签，或媒体/附注/笔记/embeddings 残留 → 进门闸。
+ * localProfile 仅书签且无迁资产残留仍不 pending（既有口径）。
+ * 仅亲写偏好/画像不进弹窗源。
  */
 async function collectResidualSources(accountId: string): Promise<{
   sourceOwnerIds: string[]
   excerptCount: number
   bookmarkCount: number
   localProfileId: string
+  hasResidualAssets: boolean
 }> {
   const profile = await getOrCreateLocalProfile()
   const sourceOwnerIds: string[] = []
   const seen = new Set<string>()
   let excerptCount = 0
   let bookmarkCount = 0
+  let hasResidualAssets = false
 
   const pushSource = (ownerId: string): void => {
     if (seen.has(ownerId) || ownerId === accountId) {
@@ -143,11 +174,15 @@ async function collectResidualSources(accountId: string): Promise<{
       includeDeleted: false
     })
     const localCounts = countGateItems(localItems)
-    // 本机档：仅书签不弹窗（与「仅书签不 pending」回归同口径）；有摘录才进源
-    if (localCounts.excerptCount > 0) {
+    const localResidual = await ownerHasMigratableResidualAssets(profile.localProfileId)
+    // 本机档：仅书签不弹窗；有摘录或迁资产残留才进源
+    if (localCounts.excerptCount > 0 || localResidual) {
       pushSource(profile.localProfileId)
       excerptCount += localCounts.excerptCount
       bookmarkCount += localCounts.bookmarkCount
+      if (localResidual) {
+        hasResidualAssets = true
+      }
     }
   }
 
@@ -157,19 +192,24 @@ async function collectResidualSources(accountId: string): Promise<{
       includeDeleted: false
     })
     const orphanCounts = countGateItems(items)
-    if (orphanCounts.excerptCount === 0 && orphanCounts.bookmarkCount === 0) {
+    const orphanResidual = await ownerHasMigratableResidualAssets(ownerId)
+    if (orphanCounts.excerptCount === 0 && orphanCounts.bookmarkCount === 0 && !orphanResidual) {
       continue
     }
     pushSource(ownerId)
     excerptCount += orphanCounts.excerptCount
     bookmarkCount += orphanCounts.bookmarkCount
+    if (orphanResidual) {
+      hasResidualAssets = true
+    }
   }
 
   return {
     sourceOwnerIds,
     excerptCount,
     bookmarkCount,
-    localProfileId: profile.localProfileId
+    localProfileId: profile.localProfileId,
+    hasResidualAssets
   }
 }
 
@@ -255,10 +295,10 @@ async function clearDispositionMeta(): Promise<void> {
 export async function summarizeLoginMigration(accountId: string): Promise<LoginMigrationSummary> {
   const startedAt = flowStart('Identity', '盘点登录残留决策', { accountId })
   try {
-    const { sourceOwnerIds, excerptCount, bookmarkCount, localProfileId } =
+    const { sourceOwnerIds, excerptCount, bookmarkCount, localProfileId, hasResidualAssets } =
       await collectResidualSources(accountId)
-    // 触发与展示同口径：摘录与书签全零绝不 pending（即使曾有空壳/ provenance）
-    const pending = excerptCount > 0 || bookmarkCount > 0
+    // 摘录/书签或迁资产残留任一非空 → pending（半毁 remap 可重试）
+    const pending = excerptCount > 0 || bookmarkCount > 0 || hasResidualAssets
     const gatedSourceOwnerIds = pending ? sourceOwnerIds : []
     const recommendedAction = await resolveRecommendedAction(gatedSourceOwnerIds, localProfileId)
     const result: LoginMigrationSummary = {

@@ -17,6 +17,7 @@ import { registerMemoryCloudSyncAlarmListener } from '@/background/listeners/mem
 import { registerOmniboxListeners } from '@/background/listeners/omnibox'
 import { registerSelectionToolbarKeepaliveListener } from '@/background/listeners/selection-toolbar-keepalive'
 import { clearLegacyAnonymousDeviceSessionIfNeeded } from '@/application/auth/clear-legacy-anonymous-device-session'
+import { resumePendingVaultPurge } from '@/application/identity/resume-pending-vault-purge'
 import { clearLegacyAuthSessionIfNeeded } from '@/infrastructure/auth/clear-legacy-auth-session'
 import { ensureDeviceSessionReady } from '@/infrastructure/auth/ensure-device-session-ready'
 import { ensureExtensionUninstallFeedbackUrl } from '@/infrastructure/auth/extension-uninstall-url'
@@ -102,7 +103,12 @@ async function bootstrapDeferred(settings: UserSettings): Promise<void> {
     logger.warn('Background', '延后加载 UI 文案目录失败，继续用 chrome.i18n', error)
   })
 
-  // C2：清残留匿名 device；批 D：清 legacy auth_session；再 ensure device
+  // 退登半毁补清：先于身份清理，避免脏桶残留
+  await resumePendingVaultPurge().catch(error => {
+    logger.warn('Background', '启动补清 pending_vault_purge 失败（fail-open）', error)
+  })
+
+  // C2：清残留匿名 / 401 作废 device；批 D：清 legacy auth_session；再 ensure device
   await clearLegacyAnonymousDeviceSessionIfNeeded().catch(error => {
     logger.warn('Background', '清残留匿名会话失败（fail-open）', error)
   })

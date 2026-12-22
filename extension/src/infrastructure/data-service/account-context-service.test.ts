@@ -389,6 +389,36 @@ describe('account-context-service', () => {
     ).rejects.toMatchObject({ status: 403, code: 'anonymous_not_allowed' })
   })
 
+  it('P0-16：6 分钟 stale_ok 信封 + force 重校验遇 401 → 发网并 remap', async () => {
+    const { enqueueDeviceInvalidRemap } = await import('@/application/auth/device-invalid-remap')
+    fetchAccountContextMock.mockResolvedValue(okContext())
+    await resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
+    const envelope = storage.get('yiveno.data.account.context') as { fetchedAtMs: number }
+    // freshTtl=5min → 6min 为 stale_ok；无 force 会短路
+    envelope.fetchedAtMs = Date.now() - 6 * 60 * 1000
+    storage.set('yiveno.data.account.context', envelope)
+    resetAccountContextCoordinatorForTests()
+    fetchAccountContextMock.mockClear()
+    fetchAccountContextMock.mockRejectedValueOnce(
+      new AccountContextHttpError(401, 'device_token_unauthorized')
+    )
+
+    const soft = await resolveAccountContext({ hasVisibleSubscriber: false })
+    expect(soft.networked).toBe(false)
+    expect(fetchAccountContextMock).not.toHaveBeenCalled()
+
+    await expect(
+      resolveAccountContext({
+        force: true,
+        forceReason: 'sensitive_gate_check',
+        authRevalidate: true,
+        hasVisibleSubscriber: false
+      })
+    ).rejects.toMatchObject({ status: 401, code: 'device_token_unauthorized' })
+    expect(fetchAccountContextMock).toHaveBeenCalledTimes(1)
+    expect(enqueueDeviceInvalidRemap).toHaveBeenCalled()
+  })
+
   it('退避窗内普通路径沿用本地；authRevalidate 抛错', async () => {
     fetchAccountContextMock.mockResolvedValue(okContext())
     await resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })

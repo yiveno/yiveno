@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   probeExtensionAuthStatus,
-  registerAndHandoffDeviceToExtension
+  registerAndHandoffDeviceToExtension,
+  resetIssuedConnectTokensForTests
 } from './extension-auth-handoff'
 import * as registerDevice from './register-device-from-website'
 
@@ -260,6 +261,50 @@ describe('registerAndHandoffDeviceToExtension：按扩展基址注册 + token �
     const body = JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body))
     expect(body.installId).toBe('11111111-1111-4111-8111-111111111111')
     expect(rollbackSpy).toHaveBeenCalledWith('ydt_' + 'a'.repeat(64), 'http://127.0.0.1:8787')
+  })
+
+  it('P0-20：回滚只撤本次 connectNonce 签发的票', async () => {
+    resetIssuedConnectTokensForTests()
+    const probeResponse = {
+      ok: true,
+      signedIn: false,
+      apiBaseUrl: 'http://127.0.0.1:8787',
+      installId: '11111111-1111-4111-8111-111111111111'
+    }
+    stubChromeResponses([probeResponse, probeResponse, { ok: false, error: 'handoff_failed' }])
+    const token = 'ydt_' + 'c'.repeat(64)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              deviceToken: token,
+              deviceId: '33333333-3333-4333-8333-333333333333',
+              userId: '22222222-2222-4222-8222-222222222222',
+              email: null,
+              displayName: null,
+              avatarUrl: null,
+              uninstallRevokeToken: null
+            }
+          }),
+          { status: 200 }
+        )
+      )
+    )
+    const rollbackSpy = vi
+      .spyOn(registerDevice, 'rollbackIssuedDeviceToken')
+      .mockResolvedValue(true)
+
+    const result = await registerAndHandoffDeviceToExtension({
+      websiteAccessToken: 'website-at',
+      userId: '22222222-2222-4222-8222-222222222222',
+      connectNonce: 'nonce-p0-20'
+    })
+    expect(result).toEqual({ status: 'failed', error: 'handoff_failed' })
+    expect(rollbackSpy).toHaveBeenCalledWith(token, 'http://127.0.0.1:8787')
+    expect(rollbackSpy).toHaveBeenCalledTimes(1)
   })
 
   it('两次 unreachable → registerDeviceFromWebsite 零调用且返回 failed', async () => {

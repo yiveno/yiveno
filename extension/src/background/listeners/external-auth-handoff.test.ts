@@ -345,6 +345,35 @@ describe('external auth handoff（device）', () => {
     expect(result).not.toHaveProperty('isAnonymous')
   })
 
+  it('STATUS_PROBE：Worker 401 device_token_unauthorized → signedIn false', async () => {
+    vi.stubGlobal(
+      'chrome',
+      createChromeStorageMock({
+        [DEVICE_SESSION_STORAGE_KEY]: {
+          deviceToken: 'ydt_' + 'a'.repeat(64),
+          deviceId: DEVICE_A,
+          userId: USER_A,
+          createdAt: '2026-01-01T00:00:00.000Z'
+        }
+      })
+    )
+    probeDeviceSessionAliveMock.mockResolvedValueOnce({
+      kind: 'invalid',
+      reason: 'device_token_unauthorized'
+    })
+    const result = await applyExtensionAuthStatusProbe({
+      type: 'YIVENO_EXTENSION_AUTH_STATUS_PROBE'
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result).toMatchObject({
+      ok: true,
+      signedIn: false,
+      apiBaseUrl: 'http://localhost:8787'
+    })
+    expect(result).not.toHaveProperty('userId')
+  })
+
   it('STATUS_PROBE：Worker 403 anonymous_not_allowed → signedIn false；alive → true', async () => {
     vi.stubGlobal(
       'chrome',
@@ -424,6 +453,19 @@ describe('external auth handoff（device）', () => {
       userId: USER_A,
       createdAt: '2026-01-01T00:00:00.000Z'
     })
+    expect(chromeMock.store[ACCOUNT_BINDING_STORAGE_KEY]).toBeUndefined()
+  })
+
+  it('P0-20：落盘后二次 probe invalid（超时回滚竞态）→ 撤回会话', async () => {
+    const chromeMock = createChromeStorageMock()
+    vi.stubGlobal('chrome', chromeMock)
+    probeDeviceSessionAliveMock
+      .mockResolvedValueOnce({ kind: 'alive', reason: 'ok' })
+      .mockResolvedValueOnce({ kind: 'invalid', reason: 'device_token_unauthorized' })
+
+    const result = await applyExternalAuthDeviceHandoff(devicePayload())
+    expect(result).toEqual({ ok: false, error: 'device_token_rejected' })
+    expect(chromeMock.store[DEVICE_SESSION_STORAGE_KEY]).toBeUndefined()
     expect(chromeMock.store[ACCOUNT_BINDING_STORAGE_KEY]).toBeUndefined()
   })
 

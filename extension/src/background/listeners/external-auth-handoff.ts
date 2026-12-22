@@ -21,8 +21,14 @@ import {
   probeDeviceSessionAlive
 } from '@/infrastructure/auth/device-session-revalidate'
 import { resolveWebsiteAuthProbeFromExternal } from '@/infrastructure/auth/website-auth-probe'
-import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
-import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
+import {
+  clearDeviceSession,
+  getDeviceSession
+} from '@/infrastructure/identity/device-session-service'
+import {
+  clearAccountBinding,
+  getAccountBinding
+} from '@/infrastructure/identity/local-profile-service'
 import { maskDeviceTokenForLog } from '@/core/identity/device-session'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
@@ -112,7 +118,28 @@ async function applyExternalAuthDeviceHandoffUnlocked(
       deviceSession,
       ...(sameAccount ? {} : { bindAccountId: incomingUserId })
     })
-    // AN2.1：device 已建立则清匿名 401 熔断（best-effort；失败不得拖垮 handoff / 触发官网回滚）
+    // 官网 8s 超时回滚竞态：落盘后再验一次；已 revoke 则撤回刚写会话，拒收死票
+    const stillAlive = await probeDeviceSessionAlive(registerFields.deviceToken)
+    if (stillAlive.kind === 'invalid') {
+      logger.warn('Auth', 'device handoff 落盘后令牌已失效（疑官网超时回滚），撤回会话', {
+        reason: stillAlive.reason,
+        deviceId: registerFields.deviceId
+      })
+      try {
+        await clearDeviceSession()
+        if (!sameAccount) {
+          await clearAccountBinding()
+        }
+      } catch (rollbackError) {
+        logger.warn('Auth', '撤回已失效 handoff 会话失败', rollbackError)
+      }
+      flowFail('Auth', '官网 device handoff', startedAt, new Error('device_token_rejected'), {
+        reason: stillAlive.reason,
+        deviceId: registerFields.deviceId,
+        tokenProbe: 'post_write_invalid'
+      })
+      return { ok: false, error: 'device_token_rejected' }
+    }
 
     // 无条件登记：有票写票；null/空则清旧票并保留无 token 反馈 URL（Worker KV 失败时勿残留旧票）
     try {
@@ -172,9 +199,9 @@ export async function applyExtensionAuthStatusProbe(
     const installId = await getOrCreateExtensionInstallId()
     const device = await getDeviceSession()
     if (device?.userId?.trim()) {
-      // 残留匿名：Worker 403 → 对外未登录（启动 clearLegacy 亦会清）
+      // 401 device_token_unauthorized / 403 anonymous_not_allowed → 对外未登录（防官网假 same_account）
       const probe = await probeDeviceSessionAlive(device.deviceToken)
-      if (probe.kind === 'invalid' && probe.reason === 'anonymous_not_allowed') {
+      if (probe.kind === 'invalid') {
         return { ok: true, signedIn: false, apiBaseUrl, installId }
       }
       return {

@@ -462,4 +462,36 @@ describe('purgeOwnerLocalData / replaceOwnerItems 边界', () => {
       })
     ).toEqual([])
   })
+
+  it('P0-17：第 k 表抛错仍续清其余表并落盘 pending_vault_purge', async () => {
+    const drop = createBookmarkMemoryItem({
+      ownerId: accountId,
+      sourceLocalProfileId: localProfile.localProfileId,
+      payload: { title: 'Drop', url: `https://drop.example/${accountId}` },
+      captureEntry: 'popup',
+      now: () => nowIso
+    })
+    await memoryItemRepository.putMany([{ ...drop, id: DROP_ID }])
+    await seedOwnerDerived(accountId, KEEP_ID, DROP_ID)
+
+    const clearOwnerSpy = vi
+      .spyOn(pagePreviewRepository, 'clearOwner')
+      .mockRejectedValueOnce(new Error('inject_page_preview_boom'))
+
+    await expect(
+      purgeOwnerLocalData(accountId, { clearGlobalPrivacyCaches: false })
+    ).rejects.toThrow(/purge_owner_partial_failure/)
+
+    clearOwnerSpy.mockRestore()
+
+    const after = await countOwnerRows(accountId)
+    // 条目与其它表仍应被清；page_previews 因注入失败可能残留
+    expect(after.memory_items).toBe(0)
+    expect(after.portrait_facts).toBe(0)
+    expect(after.user_preferences).toBe(0)
+    expect(chromeMock._store['yiveno:pending_vault_purge']).toMatchObject({
+      ownerIds: [accountId],
+      clearGlobalPrivacyCaches: false
+    })
+  })
 })

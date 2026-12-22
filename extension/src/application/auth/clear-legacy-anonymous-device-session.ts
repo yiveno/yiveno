@@ -62,8 +62,12 @@ export async function clearLegacyAnonymousDeviceSessionIfNeeded(): Promise<Clear
   const anonUserId = device.userId
 
   // 网络 probe 在队列外：登录 handoff 不被阻塞
+  // 403 残留匿名与 401 作废令牌均须清会话（官网 Connect 不得假 same_account）
   const probe = await probeDeviceSessionAlive(anonToken)
-  if (probe.kind !== 'invalid' || probe.reason !== 'anonymous_not_allowed') {
+  if (
+    probe.kind !== 'invalid' ||
+    (probe.reason !== 'anonymous_not_allowed' && probe.reason !== 'device_token_unauthorized')
+  ) {
     return { cleared: false, remapped: false }
   }
 

@@ -320,6 +320,8 @@ describe('handleGetAuthState · refresh 作废', () => {
     expect(result.signedIn).toBe(false)
     expect(result.binding).toBeNull()
     expect(resolveAccountContextMock).toHaveBeenCalledWith({
+      force: true,
+      forceReason: 'sensitive_gate_check',
       authRevalidate: true,
       hasVisibleSubscriber: false
     })
@@ -518,6 +520,8 @@ describe('handleGetAuthState · refresh 作废', () => {
     if (!result.ok) return
     expect(result.signedIn).toBe(true)
     expect(resolveAccountContextMock).toHaveBeenCalledWith({
+      force: true,
+      forceReason: 'sensitive_gate_check',
       authRevalidate: true,
       hasVisibleSubscriber: false
     })

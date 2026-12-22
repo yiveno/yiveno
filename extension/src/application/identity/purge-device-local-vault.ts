@@ -2,6 +2,8 @@
  * 本机金库多桶清空（退出默认清库 / 数据管理共用的删除核）。
  * 清当前账号桶 + localProfile 桶 + 孤儿桶；不动云端删除、不动 Chrome 书签树。
  * 灌库开关 / 墓碑 / 同步闹钟等副作用由调用方（handler）在成功后补做。
+ *
+ * 不变量：先清 accountId 再清 localProfileId（禁止先摘身份键后半毁账号桶）。
  */
 
 import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-data'
@@ -10,7 +12,9 @@ import {
   getAccountBinding,
   getOrCreateLocalProfile
 } from '@/infrastructure/identity/local-profile-service'
+import { writePendingVaultPurge } from '@/infrastructure/identity/pending-vault-purge-storage'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
+import { logger } from '@/infrastructure/logging/logger'
 
 export type PurgeDeviceLocalVaultResult = {
   /** 各 owner 清前 memory_items 条数之和 */
@@ -32,26 +36,58 @@ export async function purgeDeviceLocalVault(): Promise<PurgeDeviceLocalVaultResu
       summarizeOrphanOwnerBuckets()
     ])
 
-    const ownerIds = new Set<string>()
-    ownerIds.add(profile.localProfileId)
-    if (binding?.accountId) {
-      ownerIds.add(binding.accountId)
+    // 顺序：accountId → localProfileId → 孤儿（禁止先清 local 后半毁账号桶）
+    const ownerIds: string[] = []
+    const seen = new Set<string>()
+    const pushOwner = (ownerId: string | undefined | null): void => {
+      const trimmed = typeof ownerId === 'string' ? ownerId.trim() : ''
+      if (!trimmed || seen.has(trimmed)) {
+        return
+      }
+      seen.add(trimmed)
+      ownerIds.push(trimmed)
     }
+    pushOwner(binding?.accountId)
+    pushOwner(profile.localProfileId)
     for (const orphanId of orphans.orphanOwnerIds) {
-      ownerIds.add(orphanId)
+      pushOwner(orphanId)
     }
 
     let clearedItemCount = 0
     const purgedOwnerIds: string[] = []
+    const failedOwnerIds: string[] = []
     // 全局隐私缓存只清一次（首个 owner）
     let clearedGlobalPrivacy = false
     for (const ownerId of ownerIds) {
-      const purged = await purgeOwnerLocalData(ownerId, {
-        clearGlobalPrivacyCaches: !clearedGlobalPrivacy
+      try {
+        const purged = await purgeOwnerLocalData(ownerId, {
+          clearGlobalPrivacyCaches: !clearedGlobalPrivacy
+        })
+        clearedGlobalPrivacy = true
+        clearedItemCount += purged.clearedItemCount
+        purgedOwnerIds.push(ownerId)
+      } catch (error) {
+        failedOwnerIds.push(ownerId)
+        clearedGlobalPrivacy = true
+        logger.warn('Identity', 'purgeDeviceLocalVault 单桶失败（继续其余桶）', {
+          ownerId,
+          error: error instanceof Error ? error.message : String(error)
+        })
+      }
+    }
+
+    if (failedOwnerIds.length > 0) {
+      await writePendingVaultPurge({
+        ownerIds: failedOwnerIds,
+        clearGlobalPrivacyCaches: true
       })
-      clearedGlobalPrivacy = true
-      clearedItemCount += purged.clearedItemCount
-      purgedOwnerIds.push(ownerId)
+      const error = new Error(`purge_device_partial_failure:${failedOwnerIds.join(',')}`)
+      flowFail('Identity', 'purgeDeviceLocalVault', startedAt, error, {
+        clearedItemCount,
+        purgedOwnerCount: purgedOwnerIds.length,
+        failedOwnerIds
+      })
+      throw error
     }
 
     flowOk('Identity', 'purgeDeviceLocalVault', startedAt, {

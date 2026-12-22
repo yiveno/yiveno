@@ -1,6 +1,9 @@
 /**
  * 官网已登录时：用本浏览器会话 mint+handoff 接到扩展。
  * 供 UI 桥零导航 Connect 与 `/login?connect_extension=1` 共用。
+ *
+ * 不变量：跨 Tab 互斥（navigator.locks）+ 请求 nonce，保证 device-register 只调一次；
+ * 回滚只撤本次 nonce 签发的票。
  */
 
 import { getSession } from './auth'
@@ -15,7 +18,44 @@ import { publishWebsiteConnectAck, publishWebsiteConnectResult } from './ui-brid
 export type ExtensionConnectStatus =
   'ok' | 'failed' | 'account_mismatch' | 'no_session' | 'busy' | 'device_token_rejected'
 
+/** 跨 Tab Connect 锁名（Web Locks；同源官网标签共享）。 */
+const EXTENSION_CONNECT_LOCK_NAME = 'yiveno-extension-connect'
+
+/** 单 Tab 回退锁（无 navigator.locks 时）。 */
 let connectInFlight = false
+
+/** 测试用：复位单 Tab 锁。 */
+export function resetExtensionConnectInFlightForTests(): void {
+  connectInFlight = false
+}
+
+async function runWithConnectMutex<T>(task: () => Promise<T>): Promise<T | 'busy'> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+  if (locks && typeof locks.request === 'function') {
+    // ifAvailable：其它 Tab 已持锁 → 立刻 busy，避免并发 device-register 互删票
+    const outcome = await locks.request(
+      EXTENSION_CONNECT_LOCK_NAME,
+      { mode: 'exclusive', ifAvailable: true },
+      async (lock): Promise<T | 'busy'> => {
+        if (lock === null) {
+          return 'busy'
+        }
+        return task()
+      }
+    )
+    return outcome
+  }
+
+  if (connectInFlight) {
+    return 'busy'
+  }
+  connectInFlight = true
+  try {
+    return await task()
+  } finally {
+    connectInFlight = false
+  }
+}
 
 /**
  * 执行一次 Connect（不踢官网会话；取消挤掉只清 pending）。
@@ -35,16 +75,12 @@ export async function runExtensionConnectFromWebsite(
     return 'failed'
   }
 
-  if (connectInFlight) {
-    if (announce) {
-      publishWebsiteConnectAck()
-      publishWebsiteConnectResult('busy')
-    }
-    return 'busy'
-  }
+  const connectNonce =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `connect-${Date.now()}-${Math.random().toString(36).slice(2)}`
 
-  connectInFlight = true
-  try {
+  const outcome = await runWithConnectMutex(async (): Promise<ExtensionConnectStatus> => {
     if (announce) {
       publishWebsiteConnectAck()
     }
@@ -65,6 +101,7 @@ export async function runExtensionConnectFromWebsite(
     const result = await registerAndHandoffDeviceToExtension({
       websiteAccessToken: session.access_token,
       userId: session.user.id,
+      connectNonce,
       ...(session.user.email ? { email: session.user.email } : {}),
       ...profile
     })
@@ -95,14 +132,14 @@ export async function runExtensionConnectFromWebsite(
       publishWebsiteConnectResult('ok')
     }
     return 'ok'
-  } catch (error) {
-    console.warn('[ExtensionConnect] 运行失败', error)
-    clearExtensionConnectParams()
+  })
+
+  if (outcome === 'busy') {
     if (announce) {
-      publishWebsiteConnectResult('failed')
+      publishWebsiteConnectAck()
+      publishWebsiteConnectResult('busy')
     }
-    return 'failed'
-  } finally {
-    connectInFlight = false
+    return 'busy'
   }
+  return outcome
 }

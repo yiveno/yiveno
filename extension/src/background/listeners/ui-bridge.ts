@@ -157,14 +157,29 @@ export function getUiBridgePortCount(): number {
   return ports.size
 }
 
-/** 向所有官网 Port 广播 request_extension_connect。 */
+/**
+ * 向官网 Port 请求 Connect。
+ * 多 Port 时只单播给最近接入的一个（去重），避免多 Tab 并发 device-register 互删票；
+ * 官网侧另有 navigator.locks 互斥兜底。
+ */
 export function broadcastRequestExtensionConnect(extensionId: string): number {
   const msg: UiBridgeInnerMessage = {
     type: 'request_extension_connect',
     payload: { extensionId }
   }
-  broadcast(msg)
-  return ports.size
+  if (ports.size === 0) {
+    return 0
+  }
+  // ports 为 Set：取迭代末项视为最近接入
+  let target: chrome.runtime.Port | null = null
+  for (const port of ports) {
+    target = port
+  }
+  if (!target) {
+    return 0
+  }
+  postEnvelope(target, msg)
+  return 1
 }
 
 async function handleInnerMessage(msg: UiBridgeInnerMessage): Promise<void> {

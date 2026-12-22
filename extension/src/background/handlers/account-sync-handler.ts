@@ -747,12 +747,51 @@ async function handleAuthSignOutUnlocked(
   const startedAt = flowStart('Auth', 'AUTH_SIGN_OUT', { mode, deleteLocalExcerpts })
   try {
     const binding = await getAccountBinding()
+    let clearedCount = 0
+    let syncedCount = 0
+    let releasedToLocalCount = 0
+    const remapOptions = { deleteLocalExcerpts }
+    /** 清库 / 缓存清理半毁：仍须走完 finish，再向上报失败 */
+    let vaultPurgeError: unknown = null
+
     if (!binding) {
-      // 无 binding：finish 内 bump（可能已无会话；仍清残留缓存）
-      await finishSignOutSession()
+      if (mode === 'clear_local') {
+        // 无 binding 仍须清本机桶（localProfile / 孤儿），禁止假报 ok 跳过清库
+        bumpSessionEpoch('sign_out')
+        try {
+          const purged = await purgeDeviceLocalVault()
+          clearedCount = purged.clearedItemCount
+          await finalizeDeviceLocalVaultPurge()
+        } catch (error) {
+          vaultPurgeError = error
+          logger.warn('Auth', 'AUTH_SIGN_OUT 无 binding clear_local 清库半毁（仍 finish）', error)
+        }
+        try {
+          await finishSignOutSession({ epochAlreadyBumped: true })
+        } catch (error) {
+          vaultPurgeError = vaultPurgeError ?? error
+          logger.warn('Auth', 'AUTH_SIGN_OUT finish 失败（无 binding）', error)
+        }
+      } else {
+        // keep / flush：无 binding 仅清残留会话缓存
+        try {
+          await finishSignOutSession()
+        } catch (error) {
+          vaultPurgeError = error
+          logger.warn('Auth', 'AUTH_SIGN_OUT finish 失败（无 binding）', error)
+        }
+      }
+      if (vaultPurgeError) {
+        flowFail('Auth', 'AUTH_SIGN_OUT', startedAt, vaultPurgeError)
+        return {
+          ok: false,
+          errorCode: 'AUTH_SIGN_OUT_FAILED',
+          ...(vaultPurgeError instanceof Error ? { error: vaultPurgeError.message } : {})
+        }
+      }
       flowOk('Auth', 'AUTH_SIGN_OUT', startedAt, {
         mode,
-        clearedCount: 0,
+        clearedCount,
         syncedCount: 0,
         releasedToLocalCount: 0,
         signedIn: false
@@ -760,16 +799,11 @@ async function handleAuthSignOutUnlocked(
       return {
         ok: true,
         mode,
-        clearedCount: 0,
+        clearedCount,
         syncedCount: 0,
         releasedToLocalCount: 0
       }
     }
-
-    let clearedCount = 0
-    let syncedCount = 0
-    let releasedToLocalCount = 0
-    const remapOptions = { deleteLocalExcerpts }
 
     if (mode === 'flush_then_keep') {
       try {
@@ -804,13 +838,30 @@ async function handleAuthSignOutUnlocked(
     } else if (mode === 'clear_local') {
       bumpSessionEpoch('sign_out')
       // 用户主动退出：整机清账号桶 + localProfile + 孤儿桶，再断 session
-      const purged = await purgeDeviceLocalVault()
-      const finalized = await finalizeDeviceLocalVaultPurge()
-      clearedCount = purged.clearedItemCount
-      void finalized
+      try {
+        const purged = await purgeDeviceLocalVault()
+        clearedCount = purged.clearedItemCount
+        await finalizeDeviceLocalVaultPurge()
+      } catch (error) {
+        vaultPurgeError = error
+        logger.warn('Auth', 'AUTH_SIGN_OUT clear_local 清库半毁（仍 finish）', error)
+      }
     }
 
-    await finishSignOutSession({ epochAlreadyBumped: true })
+    try {
+      await finishSignOutSession({ epochAlreadyBumped: true })
+    } catch (error) {
+      vaultPurgeError = vaultPurgeError ?? error
+      logger.warn('Auth', 'AUTH_SIGN_OUT finish 失败', error)
+    }
+    if (vaultPurgeError) {
+      flowFail('Auth', 'AUTH_SIGN_OUT', startedAt, vaultPurgeError)
+      return {
+        ok: false,
+        errorCode: 'AUTH_SIGN_OUT_FAILED',
+        ...(vaultPurgeError instanceof Error ? { error: vaultPurgeError.message } : {})
+      }
+    }
     flowOk('Auth', 'AUTH_SIGN_OUT', startedAt, {
       mode,
       clearedCount,
@@ -850,12 +901,14 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
         authRevalidateStatus = 'skipped'
       } else {
         try {
-          // 收编进 account.context：成功同步刷新 AUTH_LAST_VALIDATED_AT 与信封
-          await resolveAccountContext({
+          // 重校验必须 force 发网：禁止 ResourceCoordinator 在 stale_ok（5m~7d）软窗短路却标 valid
+          const resolved = await resolveAccountContext({
+            force: true,
+            forceReason: 'sensitive_gate_check',
             authRevalidate: true,
             hasVisibleSubscriber: false
           })
-          authRevalidateStatus = 'valid'
+          authRevalidateStatus = resolved.networked ? 'valid' : 'uncertain'
         } catch (error) {
           const isInvalid =
             error instanceof AccountContextHttpError &&

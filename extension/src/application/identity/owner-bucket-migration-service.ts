@@ -118,11 +118,12 @@ export async function remapOwnerBucket(
       )
     }
 
-    const remappedItems = memoryItemType
-      ? await memoryItemRepository.remapOwnerIdByType(fromOwnerId, toOwnerId, memoryItemType)
-      : await memoryItemRepository.remapOwnerId(fromOwnerId, toOwnerId)
-
-    if (!fullAssetRemap) {
+    if (!fullAssetRemap && memoryItemType != null) {
+      const remappedItems = await memoryItemRepository.remapOwnerIdByType(
+        fromOwnerId,
+        toOwnerId,
+        memoryItemType
+      )
       const noteRemapOptions = itemIdsFilter != null ? { itemIds: itemIdsFilter } : {}
       const remappedMemoryNotes = await memoryNotesRepository.remapOwnerId(
         fromOwnerId,
@@ -147,7 +148,12 @@ export async function remapOwnerBucket(
       return result
     }
 
-    // 与 Batch 3 四表同序，再接亲写偏好 + L3 / 可重建清扫
+    // 全量顺序：亲写偏好先迁（额度错 fail-fast 且零资产半迁）→ 旁路资产 → memory_items 最后
+    // 避免偏好超限后条目已迁、门闸 collectResidualSources 只看 items 误判 pending=false
+    const remappedUserPreferences = await userPreferencesRepository.remapOwnerId(
+      fromOwnerId,
+      toOwnerId
+    )
     const remappedRegionPreviews = await regionPreviewRepository.remapOwnerId(
       fromOwnerId,
       toOwnerId
@@ -156,21 +162,12 @@ export async function remapOwnerBucket(
     await portraitTombstonesRepository.remapOwnerId(fromOwnerId, toOwnerId)
     const remappedPagePreviews = await pagePreviewRepository.remapOwnerId(fromOwnerId, toOwnerId)
     const remappedBehaviorStats = await behaviorStatsRepository.remapOwnerId(fromOwnerId, toOwnerId)
-    // 亲写偏好：须在同步前迁桶，否则登录 remap 后偏好滞留 localProfile
-    const remappedUserPreferences = await userPreferencesRepository.remapOwnerId(
-      fromOwnerId,
-      toOwnerId
-    )
-    // 书签附注 annotation：逐 urlKey LWW；与偏好同属 asset，全量随迁
     const remappedBookmarkNoteAnnotations = await bookmarkNoteAnnotationRepository.remapOwnerId(
       fromOwnerId,
       toOwnerId
     )
-    // 附注时间轴：逐节点 id LWW；与 annotation 同属 asset，全量随迁
     const remappedNoteEntries = await noteEntryRepository.remapOwnerId(fromOwnerId, toOwnerId)
-    // 媒体旁路：全量迁 refs/blobs/meta；同 hash 合并去重。书签-only 不走此分支（媒体随摘录 purge）
     const remappedMedia = await memoryMediaRepository.remapOwnerId(fromOwnerId, toOwnerId)
-
     const remappedMemoryNotes = await memoryNotesRepository.remapOwnerId(fromOwnerId, toOwnerId)
     const remappedMemoryNotesMeta = await memoryNotesMetaRepository.remapOwnerId(
       fromOwnerId,
@@ -180,8 +177,9 @@ export async function remapOwnerBucket(
       fromOwnerId,
       toOwnerId
     )
+    // memory_items 最后：偏好/媒体失败时条目仍在旧桶，门闸可重试
+    const remappedItems = await memoryItemRepository.remapOwnerId(fromOwnerId, toOwnerId)
 
-    // 可重建表：全量结束后清旧桶防孤儿滞留
     const clearedDreamingDuplicateGroups =
       await dreamingDuplicateGroupRepository.clearOwnerGroups(fromOwnerId)
     const clearedMemoryLinkStatus = await memoryLinkStatusRepository.clearOwner(fromOwnerId)

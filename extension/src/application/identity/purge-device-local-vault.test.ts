@@ -28,10 +28,20 @@ vi.mock('@/application/identity/purge-owner-local-data', () => ({
   purgeOwnerLocalData: purgeOwnerLocalDataMock
 }))
 
+vi.mock('@/infrastructure/identity/pending-vault-purge-storage', () => ({
+  writePendingVaultPurge: vi.fn(async () => undefined),
+  clearPendingVaultPurge: vi.fn(async () => undefined),
+  readPendingVaultPurge: vi.fn(async () => null)
+}))
+
 vi.mock('@/infrastructure/logging/flow-log', () => ({
   flowStart: () => 0,
   flowOk: vi.fn(),
   flowFail: vi.fn()
+}))
+
+vi.mock('@/infrastructure/logging/logger', () => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }))
 
 import { purgeDeviceLocalVault } from '@/application/identity/purge-device-local-vault'
@@ -76,9 +86,13 @@ describe('purgeDeviceLocalVault', () => {
     purgeOwnerLocalDataMock.mockResolvedValue({ clearedItemCount: 3 })
 
     const result = await purgeDeviceLocalVault()
-    expect(new Set(result.purgedOwnerIds)).toEqual(new Set(['local-1', 'acc-1', 'orphan-1']))
+    // 顺序不变量：accountId → localProfileId → 孤儿
+    expect(result.purgedOwnerIds).toEqual(['acc-1', 'local-1', 'orphan-1'])
     expect(result.clearedItemCount).toBe(9)
     expect(purgeOwnerLocalDataMock).toHaveBeenCalledTimes(3)
+    expect(purgeOwnerLocalDataMock.mock.calls[0]?.[0]).toBe('acc-1')
+    expect(purgeOwnerLocalDataMock.mock.calls[1]?.[0]).toBe('local-1')
+    expect(purgeOwnerLocalDataMock.mock.calls[2]?.[0]).toBe('orphan-1')
     // 仅首个 owner 清全局隐私缓存
     expect(purgeOwnerLocalDataMock.mock.calls[0]?.[1]).toEqual({
       clearGlobalPrivacyCaches: true

@@ -197,6 +197,17 @@ vi.mock('@/infrastructure/logging/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }))
 
+const clearAllAccountScopedCachesMock = vi.hoisted(() =>
+  vi.fn(async (_reason: string) => ({
+    cleared: ['subscriptionSnapshot'],
+    failed: [] as string[]
+  }))
+)
+
+vi.mock('@/application/auth/account-scoped-cache-registry', () => ({
+  clearAllAccountScopedCaches: (reason: string) => clearAllAccountScopedCachesMock(reason)
+}))
+
 import { handleAuthSignOut } from '@/background/handlers/account-sync-handler'
 
 const accountId = '22222222-2222-4222-8222-222222222222'
@@ -205,6 +216,10 @@ const localProfileId = '11111111-1111-4111-8111-111111111111'
 describe('handleAuthSignOut', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    clearAllAccountScopedCachesMock.mockResolvedValue({
+      cleared: ['subscriptionSnapshot'],
+      failed: []
+    })
     getAccountBindingMock.mockResolvedValue({
       accountId,
       boundAt: '2026-08-01T00:00:00.000Z'
@@ -255,8 +270,8 @@ describe('handleAuthSignOut', () => {
     })
     expect(clearDeviceSessionMock).toHaveBeenCalled()
     expect(clearAccountBindingMock).toHaveBeenCalled()
-    // F-02：退出重置 syncPrefs（物理移除水位）
-    expect(resetSyncPrefsToDefaultMock).toHaveBeenCalledOnce()
+    // F-02：退出经账号级缓存注册表清 syncPrefs 等（物理移除水位）
+    expect(clearAllAccountScopedCachesMock).toHaveBeenCalledWith('sign_out')
     expect(patchSyncPrefsMock).not.toHaveBeenCalled()
   })
 
@@ -361,6 +376,44 @@ describe('handleAuthSignOut', () => {
 
     const result = await handleAuthSignOut('keep_local')
     expect(result.ok).toBe(true)
+    expect(clearDeviceSessionMock).toHaveBeenCalled()
+    expect(clearAccountBindingMock).toHaveBeenCalled()
+  })
+
+  it('P0-17：!binding + clear_local 仍清本机桶', async () => {
+    getAccountBindingMock.mockResolvedValue(null)
+    purgeDeviceLocalVaultMock.mockResolvedValue({
+      clearedItemCount: 4,
+      purgedOwnerIds: [localProfileId]
+    })
+    updateUserSettingsMock.mockResolvedValue({})
+    syncListenersMock.mockResolvedValue(undefined)
+    resetChromeBookmarkImportAfterLocalClearMock.mockResolvedValue(undefined)
+    clearChromeBookmarkDeleteTombstonesMock.mockResolvedValue(undefined)
+
+    const result = await handleAuthSignOut('clear_local')
+    expect(result).toMatchObject({
+      ok: true,
+      mode: 'clear_local',
+      clearedCount: 4
+    })
+    expect(purgeDeviceLocalVaultMock).toHaveBeenCalledOnce()
+    expect(clearDeviceSessionMock).toHaveBeenCalled()
+    expect(clearAllAccountScopedCachesMock).toHaveBeenCalledWith('sign_out')
+  })
+
+  it('P0-17：clearAllAccountScopedCaches failed 非空 → 退出报失败', async () => {
+    clearAllAccountScopedCachesMock.mockResolvedValue({
+      cleared: ['subscriptionSnapshot'],
+      failed: ['embedQuotaBreaker']
+    })
+    const result = await handleAuthSignOut('keep_local')
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.errorCode).toBe('AUTH_SIGN_OUT_FAILED')
+      expect(result.error).toContain('account_scoped_cache_clear_failed')
+    }
+    // 仍须清会话（finish 在抛错前已清 device/binding）
     expect(clearDeviceSessionMock).toHaveBeenCalled()
     expect(clearAccountBindingMock).toHaveBeenCalled()
   })

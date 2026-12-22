@@ -400,9 +400,19 @@ function deviceHandoffPayloadFromRegister(
  * 扩展已是**另一**账号 → 不静默覆盖（返回 account_mismatch）。
  * register/handoff 失败不共享官网 refresh；handoff 失败尽力 revoke 刚发的 device。
  */
+/** 本次 Connect nonce → 已签发 deviceToken（回滚只撤本 nonce 的票）。 */
+const issuedTokenByConnectNonce = new Map<string, string>()
+
+/** 测试用：清空 nonce→token 映射。 */
+export function resetIssuedConnectTokensForTests(): void {
+  issuedTokenByConnectNonce.clear()
+}
+
 export async function registerAndHandoffDeviceToExtension(input: {
   websiteAccessToken: string
   userId: string
+  /** 跨 Tab Connect 请求 nonce；回滚只撤本 nonce 签发的票 */
+  connectNonce?: string
   email?: string
   avatarUrl?: string
   displayName?: string
@@ -412,6 +422,7 @@ export async function registerAndHandoffDeviceToExtension(input: {
     console.warn('[ExtensionHandoff] 无本次 connect_extension，跳过 device-register')
     return { status: 'failed', error: 'missing_connect_pending' }
   }
+  const connectNonce = input.connectNonce?.trim() || undefined
 
   let probed = await probeExtensionAuthStatus(extensionId, input.userId)
   // unreachable：与 handoff 唤醒同节奏，400ms 后再探一次；仍不可达则禁止无 installId 注册
@@ -459,9 +470,28 @@ export async function registerAndHandoffDeviceToExtension(input: {
     return { status: 'failed', error: registered.error }
   }
 
+  if (connectNonce) {
+    issuedTokenByConnectNonce.set(connectNonce, registered.data.deviceToken)
+  }
+
+  /** 仅回滚本 nonce（或本次调用）签发的票；其它 Tab 的票不动。 */
+  const rollbackThisIssue = async (): Promise<void> => {
+    const tokenForNonce = connectNonce
+      ? issuedTokenByConnectNonce.get(connectNonce)
+      : registered.data.deviceToken
+    if (!tokenForNonce || tokenForNonce !== registered.data.deviceToken) {
+      console.warn('[ExtensionHandoff] 跳过回滚：票不属于本次 nonce 或已被替换')
+      return
+    }
+    await rollbackIssuedDeviceToken(tokenForNonce, registerApiBase)
+    if (connectNonce) {
+      issuedTokenByConnectNonce.delete(connectNonce)
+    }
+  }
+
   if (registered.data.userId !== input.userId) {
     console.warn('[ExtensionHandoff] register userId 与官网不一致，回滚')
-    await rollbackIssuedDeviceToken(registered.data.deviceToken, registerApiBase)
+    await rollbackThisIssue()
     return { status: 'failed', error: 'user_id_mismatch' }
   }
 
@@ -473,13 +503,17 @@ export async function registerAndHandoffDeviceToExtension(input: {
   const handed = await handoffDeviceToExtension(payload)
   if (!handed.ok) {
     console.warn('[ExtensionHandoff] device handoff 失败，回滚刚发的 device token', {
-      error: handed.error
+      error: handed.error,
+      connectNonce: connectNonce ?? null
     })
-    await rollbackIssuedDeviceToken(registered.data.deviceToken, registerApiBase)
+    await rollbackThisIssue()
     if (handed.error === 'device_token_rejected') {
       return { status: 'failed', error: 'device_token_rejected' }
     }
     return { status: 'failed', error: 'handoff_failed' }
+  }
+  if (connectNonce) {
+    issuedTokenByConnectNonce.delete(connectNonce)
   }
   return { status: 'ok' }
 }

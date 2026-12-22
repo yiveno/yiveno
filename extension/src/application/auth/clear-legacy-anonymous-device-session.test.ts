@@ -125,6 +125,27 @@ describe('clearLegacyAnonymousDeviceSessionIfNeeded', () => {
     expect(remapAccountVaultToLocalProfileMock).not.toHaveBeenCalled()
   })
 
+  it('P0-16：401 device_token_unauthorized → 清会话并 remap', async () => {
+    getDeviceSessionMock.mockResolvedValue({
+      deviceToken: 'ydt_dead',
+      deviceId: 'd-dead',
+      userId: 'u-dead',
+      createdAt: '2026-01-01T00:00:00.000Z'
+    })
+    probeDeviceSessionAliveMock.mockResolvedValue({
+      kind: 'invalid',
+      reason: 'device_token_unauthorized'
+    })
+    getAccountBindingMock.mockResolvedValue({
+      accountId: 'u-dead',
+      boundAt: '2026-01-01T00:00:00.000Z'
+    })
+    const result = await clearLegacyAnonymousDeviceSessionIfNeeded()
+    expect(result).toEqual({ cleared: true, remapped: true })
+    expect(remapAccountVaultToLocalProfileMock).toHaveBeenCalledWith('u-dead')
+    expect(clearDeviceSessionMock).toHaveBeenCalled()
+  })
+
   it('残留匿名（probe 403 anonymous_not_allowed）+ binding → bump + 注册表清 + remap', async () => {
     getDeviceSessionMock.mockResolvedValue({
       deviceToken: 'ydt_anon',
