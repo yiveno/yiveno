@@ -53,4 +53,15 @@ describe('理解回声纠错菜单 a11y（UIUX-26）', () => {
       /\.assistant-turn-echo-chip__exclude:hover[\s\S]*?\.assistant-turn-echo-chip__exclude:focus-visible[\s\S]*?outline:\s*none/
     )
   })
+
+  it('菜单未打开不可见：基座禁 display，仅 :popover-open 才 flex', () => {
+    const menuBlock = echoSource.match(/\.assistant-turn-echo-menu\s*\{[^}]*\}/)?.[0]
+    expect(menuBlock).toBeTruthy()
+    expect(menuBlock).not.toMatch(/\bdisplay\s*:/)
+    expect(echoSource).toMatch(
+      /\.assistant-turn-echo-menu:popover-open\s*\{[\s\S]*?display:\s*flex/
+    )
+    // 本组件唯一 popover 面 = 纠错菜单（无第二套浮层漏写 display）
+    expect(echoSource.match(/popover="/g)?.length).toBe(1)
+  })
 })

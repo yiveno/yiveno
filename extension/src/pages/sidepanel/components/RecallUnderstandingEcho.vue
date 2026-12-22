@@ -538,10 +538,13 @@ function hasExcluded(): boolean {
   color: var(--on-surface-muted);
 }
 
-/* 纠错菜单 */
+/*
+ * 纠错菜单 popover=auto：
+ * 未打开隐藏是 UA/popover 语义——禁止在基座选择器写 display（会盖掉关闭态）。
+ * 仅 :popover-open 设 flex；光驱退 / Esc / 互斥由 UA（popover=auto）。
+ */
 .assistant-turn-echo-menu {
   z-index: var(--z-popover);
-  display: flex;
   flex-direction: column;
   gap: var(--space-3xs);
   box-sizing: border-box;
@@ -561,6 +564,10 @@ function hasExcluded(): boolean {
   overflow: auto;
   overscroll-behavior: contain;
   box-shadow: var(--shadow-ink-sm);
+}
+
+.assistant-turn-echo-menu:popover-open {
+  display: flex;
 }
 
 .assistant-turn-echo-menu-title {
