@@ -9,6 +9,7 @@ import {
   recallMatchConflictsWithTopPick
 } from '@/core/recall/collapse-recall-duplicates'
 import {
+  filterMatchesByContentTermCorroboration,
   itemCorroboratesContentTerms,
   itemHasStrongDeliveryCorroboration
 } from '@/core/recall/content-term-corroboration'
@@ -225,13 +226,17 @@ export function buildRecallResult(
           objectTypes.some(type => matchesObjectTypeForHardGate(match.item, type))
         )
       : collapsedGroups
+  // 硬佐证走 filterMatches…（候选池 df → 区分性主题词；泛词 alone 不过）
+  const corroboratedGroups = hasCorroborationTerms
+    ? filterMatchesByContentTermCorroboration(
+        typeConstrainedGroups,
+        contentTerms,
+        noteMatches,
+        corroborationOpts
+      )
+    : typeConstrainedGroups
   const groups = hasCorroborationTerms
-    ? typeConstrainedGroups.filter(match => {
-        if (
-          !itemCorroboratesContentTerms(match.item, contentTerms, noteMatches, corroborationOpts)
-        ) {
-          return false
-        }
+    ? corroboratedGroups.filter(match => {
         // corroborated 交付余弦下限：cos 已知且过低 → 不交付（票数判定不变；缺失不拦）
         const cos = similarityByIdForDelivery?.get(match.item.id)
         if (cos != null && Number.isFinite(cos) && cos < HYBRID_CORROBORATED_DELIVERY_MIN_COSINE) {
@@ -239,7 +244,7 @@ export function buildRecallResult(
         }
         return true
       })
-    : typeConstrainedGroups
+    : corroboratedGroups
 
   if (groups.length === 0) {
     // 受控纯语义出口（四重锁）：过类型硬门 + 高余弦 + 在线裁决 completer + 仅 need_a_clue

@@ -54,6 +54,7 @@ import {
   RECALL_OBJECT_TYPE_CANONICAL_SURFACES,
   RECALL_OBJECT_TYPE_LEXICON
 } from '@/core/recall/parse-recall-clue-lexicon'
+import { itemHasSongPlatformOrUrlEvidence } from '@/core/recall/song-type-item-evidence'
 import { itemHasVideoPlatformOrUrlEvidence } from '@/core/recall/video-type-item-evidence'
 import type {
   ParsedRecallClue,
@@ -452,6 +453,8 @@ export function shouldApplyTypeHardGate(typeAnchor: RecallObjectType, clue: stri
  *   （跳过 clueOnly；ASCII 词边界）
  * - video 额外：闭集视频平台 host / URL 路径形态（内容类型证据；**不**按书签 vs 摘录整类排除；
  *   **禁止** enrichment 据此写 tag——见 `video-type-item-evidence.ts`）
+ * - song 额外：闭集音乐平台 host / 曲目路径形态（书签与 auto_extract 摘录同源看 URL；
+ *   **禁止** enrichment 据此写 tag——见 `song-type-item-evidence.ts`）
  *
  * 注意：article 软加分**不含**「凡摘录/书签皆文章」——否则全库齐加分压扁排序。
  * 硬门空集判定另见 {@link memoryItemMatchesObjectTypeForHardGate}。
@@ -479,6 +482,11 @@ export function memoryItemMatchesObjectType(
   // 视频：平台 host / 看片路径 = 内容类型证据（书签电影无「电影」词面时硬门不得整类清空）
   if (objectType === 'video') {
     return itemHasVideoPlatformOrUrlEvidence(item)
+  }
+
+  // 歌曲：平台 host / 曲目路径 = 内容类型证据（来源页类型；文本摘录不得仅凭正文占 song）
+  if (objectType === 'song') {
+    return itemHasSongPlatformOrUrlEvidence(item)
   }
 
   return false

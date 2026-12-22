@@ -9,7 +9,9 @@ import type { MemoryItem } from '@/core/memory/memory-item'
 import type { ParsedRecallClue, RecallObjectType } from '@/core/recall/parse-recall-clue-types'
 import type { NoteMatchSet } from '@/core/recall/note-match'
 import type { RecallMatch } from '@/core/recall/recall-result'
+import { scoreNarrowExampleDocFreq } from '@/core/recall/extract-composer-narrow-examples'
 import {
+  RECALL_GENERIC_CLUE_TERMS,
   collectFilterIndexFields,
   compactRecallText,
   expandRecallHostClueVariants,
@@ -21,6 +23,7 @@ import {
 } from '@/core/recall/keyword-filter'
 import { RECALL_ORTHOGRAPHIC_ACRONYM_MAX_LEN } from '@/core/recall/keyword-filter-weights'
 import { timeConfidenceForRelativeLabel } from '@/core/recall/parse-recall-clue'
+import { GENERIC_NON_TOPIC_TERMS } from '@/core/recall/recall-topic'
 import { promoteClueSurfaceBridgeTermsToContent } from '@/core/recall/understand/ground-llm-parse-slots'
 
 /**
@@ -132,6 +135,123 @@ export type ContentTermCorroborationOptions = {
    * 有 `objectTypes` 时须传；未传 → 类型命中为假。
    */
   matchesObjectType?: (item: MemoryItem, objectType: RecallObjectType) => boolean
+  /**
+   * 词面文档频（归一化 term → df）；与 {@link corpusDocumentCount} 一起走既有
+   * {@link scoreNarrowExampleDocFreq} 判区分性。未传则用集合内相对长度作退化。
+   */
+  termDocumentFrequency?: ReadonlyMap<string, number>
+  /** 语料文档数（倒排/邻域池规模）；与 termDocumentFrequency 成对。 */
+  corpusDocumentCount?: number
+}
+
+/**
+ * 既有闭集泛词（RECALL_GENERIC_CLUE_TERMS ∪ GENERIC_NON_TOPIC_TERMS ∪ 弱偏好残留）。
+ * **不**新增 clue 专名硬编码表。
+ */
+function isListedGenericContentTerm(normalized: string): boolean {
+  return (
+    RECALL_GENERIC_CLUE_TERMS.has(normalized) ||
+    GENERIC_NON_TOPIC_TERMS.has(normalized) ||
+    WEAK_PREFERENCE_RESIDUAL_TERMS.has(normalized)
+  )
+}
+
+/** 词面主脚本：相对长度只在同脚本内比较，避免英/中双语 content 互杀（漫威 vs marvel）。 */
+function contentTermPrimaryScript(term: string): 'latin' | 'cjk' | 'other' {
+  if (/[\u4e00-\u9fff]/.test(term)) {
+    return 'cjk'
+  }
+  if (/^[a-z0-9][a-z0-9_-]*$/i.test(term)) {
+    return 'latin'
+  }
+  return 'other'
+}
+
+/**
+ * 单词区分性分（越高越像主题核心词）。
+ * 优先既有 IDF 切割分 {@link scoreNarrowExampleDocFreq}；无 df 时用**同脚本**相对长度。
+ */
+export function scoreContentTermDistinctiveness(
+  term: string,
+  allTerms: readonly string[],
+  options?: {
+    termDocumentFrequency?: ReadonlyMap<string, number>
+    corpusDocumentCount?: number
+  }
+): number {
+  const normalized = normalizeRecallText(term)
+  if (!normalized || isListedGenericContentTerm(normalized)) {
+    return 0
+  }
+  const nDoc = options?.corpusDocumentCount
+  const dfMap = options?.termDocumentFrequency
+  if (nDoc != null && nDoc > 0 && dfMap) {
+    const df = dfMap.has(normalized) ? (dfMap.get(normalized) as number) : (dfMap.get(term) ?? 1)
+    const idfScore = scoreNarrowExampleDocFreq(df, nDoc)
+    if (idfScore > 0) {
+      return idfScore
+    }
+    // df<2 时 scoreNarrow 返回 -1：稀有词仍视为高区分（给长度加成）
+    if (df < 2) {
+      return 20 + normalized.length
+    }
+  }
+  const script = contentTermPrimaryScript(normalized)
+  // 拉丁无 df：非闭集泛词等权（避免 dpr 被 paper/arxiv 相对长度误杀）
+  if (script === 'latin') {
+    return 1
+  }
+  // CJK / other：同脚本相对长度（量子计算 vs 课程）
+  const sameScript = allTerms
+    .map(t => normalizeRecallText(t))
+    .filter(t => t && contentTermPrimaryScript(t) === script)
+  const maxLen = Math.max(1, ...sameScript.map(t => t.length || 0))
+  return normalized.length / maxLen
+}
+
+/**
+ * 从 contentTerms 选出区分性主题词（核心词）。
+ * 同脚本内：低于该脚本 max×0.75 的短/泛词不进核心集；跨脚本互不降权。
+ * 全员 0 分则退回全集（避免空核误杀）。
+ */
+export function selectDistinctiveContentTerms(
+  contentTerms: readonly string[],
+  options?: {
+    termDocumentFrequency?: ReadonlyMap<string, number>
+    corpusDocumentCount?: number
+  }
+): string[] {
+  const normalized = normalizeContentTermsForCorroboration(contentTerms)
+  if (normalized.length === 0) {
+    return []
+  }
+  const scored = normalized.map(term => ({
+    term,
+    script: contentTermPrimaryScript(term),
+    score: scoreContentTermDistinctiveness(term, normalized, options)
+  }))
+  const maxScore = Math.max(...scored.map(row => row.score))
+  if (maxScore <= 0) {
+    return normalized
+  }
+  const distinctive: string[] = []
+  for (const script of ['latin', 'cjk', 'other'] as const) {
+    const bucket = scored.filter(row => row.script === script)
+    if (bucket.length === 0) {
+      continue
+    }
+    const bucketMax = Math.max(...bucket.map(row => row.score))
+    if (bucketMax <= 0) {
+      continue
+    }
+    const threshold = bucketMax * 0.75
+    for (const row of bucket) {
+      if (row.score >= threshold) {
+        distinctive.push(row.term)
+      }
+    }
+  }
+  return distinctive.length > 0 ? distinctive : normalized
 }
 
 /** 该条目是否具备强语义第二证据声明。 */
@@ -377,6 +497,41 @@ function itemFieldsHitTerm(
 }
 
 /**
+ * 内容路径是否具备「区分性主题词」票：
+ * - 选出的核心词集非空且条目命中其中至少一个 → 过
+ * - 核心词集退化为全集（无更高分词 / 全员 0 分）→ 任一 content 命中即可（避免空核误杀）
+ * - 核心词全部缺席、仅泛词词面命中 → **不过**（交由 bridge / 纯语义 0.60 出口）
+ */
+function contentPathHasDistinctiveHit(
+  item: MemoryItem,
+  content: readonly string[],
+  options?: ContentTermCorroborationOptions
+): { contentHitCount: number; compactContentHitCount: number; distinctiveHit: boolean } {
+  const contentHitCount = content.filter(term => itemFieldsHitTerm(item, term)).length
+  const compactContentHitCount = content.filter(term =>
+    itemFieldsHitTerm(item, term, { compactOnly: true })
+  ).length
+  if (contentHitCount === 0) {
+    return { contentHitCount, compactContentHitCount, distinctiveHit: false }
+  }
+  const distinctive = selectDistinctiveContentTerms(
+    content,
+    options?.termDocumentFrequency && options.corpusDocumentCount != null
+      ? {
+          termDocumentFrequency: options.termDocumentFrequency,
+          corpusDocumentCount: options.corpusDocumentCount
+        }
+      : undefined
+  )
+  // 退化全集：无更高区分词可切 → 保持「任一 content 命中即过」旧口径
+  if (distinctive.length === 0 || distinctive.length === content.length) {
+    return { contentHitCount, compactContentHitCount, distinctiveHit: true }
+  }
+  const distinctiveHit = distinctive.some(term => itemFieldsHitTerm(item, term))
+  return { contentHitCount, compactContentHitCount, distinctiveHit }
+}
+
+/**
  * 分计 content / bridge 票数并判定是否过佐证门。
  * 规则与 {@link itemCorroboratesContentTerms} 同一实现；本函数仅多返回票数供 DEV 观测。
  */
@@ -407,11 +562,13 @@ export function countItemContentTermCorroboration(
       corroborated: true
     }
   }
-  const contentHitCount = content.filter(term => itemFieldsHitTerm(item, term)).length
-  const compactContentHitCount = content.filter(term =>
-    itemFieldsHitTerm(item, term, { compactOnly: true })
-  ).length
-  if (contentHitCount >= 1) {
+  const { contentHitCount, compactContentHitCount, distinctiveHit } = contentPathHasDistinctiveHit(
+    item,
+    content,
+    options
+  )
+  // 内容路径：须含至少一个区分性主题词命中（泛词 alone 不构成佐证票）
+  if (contentHitCount >= 1 && distinctiveHit) {
     return {
       contentHitCount,
       compactContentHitCount,
@@ -501,8 +658,8 @@ export function itemHasStrongDeliveryCorroboration(
  * noteMatches 有该源 id 即通过（第 0 条 + 七条件已在构建集时验过，此处只查集）。
  * **url/domain 不吃 path 子串**（NEG-05：bridge「research」撞 owl.purdue path）。
  *
- * 桥接分计（Normative · 2026-12-18；类型命中路径 2026-12-19）：
- * - 任一 **content** 词命中字段 → 通过（同语言词面）
+ * 桥接分计（Normative · 2026-12-18；类型命中路径 2026-12-19；区分性主题词 2026-12-23）：
+ * - **content** 路径：须命中至少一个区分性主题词（泛词 alone 不过）
  * - 仅 **bridge** 命中：须 ≥2 个独立桥接词命中，或 1 个桥接 + `strongSemantic`，
  *   或 1 个桥接 + 类型命中（线索有明确 `objectTypes` 且条目匹配）
  * - 单桥接撞标题子串且无第二证据（如黑洞→blackout）→ **不**通过
@@ -561,9 +718,18 @@ export function filterMatchesByContentTermCorroboration(
   if (content.length === 0 && bridge.length === 0) {
     return matches
   }
+  // 区分性：仅透传调用方显式 df；默认走同脚本相对长度（不拿小候选池 df 误伤拉丁探针）
+  const distinctivenessOpts =
+    options?.termDocumentFrequency && options.corpusDocumentCount != null
+      ? {
+          termDocumentFrequency: options.termDocumentFrequency,
+          corpusDocumentCount: options.corpusDocumentCount
+        }
+      : {}
   return matches.filter(match =>
     itemCorroboratesContentTerms(match.item, content, noteMatches, {
       ...(bridge.length > 0 ? { bridgeTerms: bridge } : {}),
+      ...distinctivenessOpts,
       ...(options?.strongSemantic === true ? { strongSemantic: true } : {}),
       ...(options?.strongSemanticItemIds && options.strongSemanticItemIds.size > 0
         ? { strongSemanticItemIds: options.strongSemanticItemIds }
@@ -600,8 +766,16 @@ export function softPenalizeMatchesByContentTermCorroboration(
   if ((content.length === 0 && bridge.length === 0) || matches.length === 0) {
     return matches
   }
+  const distinctivenessOpts =
+    options?.termDocumentFrequency && options.corpusDocumentCount != null
+      ? {
+          termDocumentFrequency: options.termDocumentFrequency,
+          corpusDocumentCount: options.corpusDocumentCount
+        }
+      : {}
   const corroborationOpts: ContentTermCorroborationOptions = {
     ...(bridge.length > 0 ? { bridgeTerms: bridge } : {}),
+    ...distinctivenessOpts,
     ...(options?.strongSemantic === true ? { strongSemantic: true } : {}),
     ...(options?.strongSemanticItemIds && options.strongSemanticItemIds.size > 0
       ? { strongSemanticItemIds: options.strongSemanticItemIds }
