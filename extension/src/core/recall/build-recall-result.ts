@@ -10,6 +10,7 @@ import {
   recallMatchConflictsWithTopPick
 } from '@/core/recall/collapse-recall-duplicates'
 import {
+  countItemContentTermCorroboration,
   filterMatchesByContentTermCorroboration,
   itemCorroboratesContentTerms,
   itemHasStrongDeliveryCorroboration
@@ -128,6 +129,11 @@ function itemQualifiesTypeSelectionDelivery(
 /** 类型代选场景下的「摘录」：含用户 text_excerpt 与 auto_extract。 */
 function isTypeSelectionExcerpt(item: MemoryItem): boolean {
   return item.type === 'text_excerpt'
+}
+
+/** 媒体类型锚：video/song 摘录零 content 仅靠 bridge 不得占首/抬确定卡。 */
+function isMediaTypeAnchor(typeAnchor: RecallObjectType | undefined): boolean {
+  return typeAnchor === 'video' || typeAnchor === 'song'
 }
 
 /**
@@ -335,12 +341,36 @@ export function buildRecallResult(
       )
     : corroboratedForDelivery
 
-  /** ② 类型代选：仅书签或显式 type-tag 摘录可出卡；摘录不得占首。 */
+  /**
+   * ② 媒体锚摘录：typeAnchor=video/song 且零 content 命中、仅 bridge 强出口 →
+   * 剔除（禁占首；无合格书签时不抬摘录为确定卡）。带原词命中的显式 tag 摘录保留。
+   */
+  const mediaSafeStrongGroups =
+    isMediaTypeAnchor(typeAnchor) && hasCorroborationTerms
+      ? strongGroups.filter(match => {
+          if (!isTypeSelectionExcerpt(match.item)) {
+            return true
+          }
+          const counts = countItemContentTermCorroboration(
+            match.item,
+            contentTerms,
+            noteMatches,
+            corroborationOpts
+          )
+          if (counts.contentHitCount >= 1 || counts.distinctiveCompactHitCount >= 1) {
+            return true
+          }
+          // 零 content、仅 bridge 路径抬起 → 媒体锚摘录不得出卡
+          return false
+        })
+      : strongGroups
+
+  /** ③ 类型代选：仅书签或显式 type-tag 摘录可出卡；摘录不得占首。 */
   const applyTypeSelection =
     options?.typeHardGateApplied === true && Boolean(typeAnchor) && matchesObjectTypeForHardGate
-  let groups = strongGroups
+  let groups = mediaSafeStrongGroups
   if (applyTypeSelection && typeAnchor && matchesObjectTypeForHardGate) {
-    const qualified = strongGroups.filter(match =>
+    const qualified = mediaSafeStrongGroups.filter(match =>
       itemQualifiesTypeSelectionDelivery(match.item, typeAnchor, matchesObjectTypeForHardGate)
     )
     groups = preferNonExcerptTypeSelectionHead(qualified)

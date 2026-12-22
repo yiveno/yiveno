@@ -514,7 +514,14 @@ export function parseRecallClue(
     rawContentTerms
   )
   // 排除侧也可能沾状态词残片；正词再走框前缀 + 残噪声
-  const contentTerms = normalizeRulesContentTerms(excludedTerms)
+  let contentTerms = normalizeRulesContentTerms(excludedTerms)
+  // 曲目复合表面已消费为 song：从规则 contentTerms 剥离（与 ground strip 同口径）
+  if (clueImpliesSongObjectType(normalized)) {
+    const compounds = new Set(songObjectTypeCompoundSurfacesInClue(normalized))
+    if (compounds.size > 0) {
+      contentTerms = contentTerms.filter(term => !compounds.has(normalizeRecallText(term)))
+    }
+  }
 
   const hasTime = Boolean(timeRange)
   const hasObject = objectTypes.length > 0
@@ -560,6 +567,32 @@ export function reinforceBookmarkObjectType(
 }
 
 /**
+ * 曲目复合表面（已消费为 song typeAnchor，不得残留 contentTerms）。
+ * 与 {@link clueImpliesSongObjectType} 同口径；非开放同义词典。
+ */
+export const SONG_OBJECT_TYPE_COMPOUND_SURFACES = [
+  '情歌',
+  '老歌',
+  '新歌',
+  '民歌',
+  '儿歌',
+  '金曲',
+  '单曲'
+] as const
+
+/** 线索中已出现的曲目复合表面（归一化后子串命中）。 */
+export function songObjectTypeCompoundSurfacesInClue(normalizedClue: string): string[] {
+  const out: string[] = []
+  for (const surface of SONG_OBJECT_TYPE_COMPOUND_SURFACES) {
+    const needle = normalizeRecallText(surface)
+    if (needle && normalizedClue.includes(needle)) {
+      out.push(needle)
+    }
+  }
+  return out
+}
+
+/**
  * 线索是否隐含 song 类型（量词跨修饰 / 曲目复合词）。
  * 排除诗歌/歌手/歌剧/歌颂，以及显式载体词文章/笔记/摘录。
  */
@@ -571,7 +604,7 @@ export function clueImpliesSongObjectType(normalizedClue: string): boolean {
     return false
   }
   // 曲目复合：情歌/老歌/新歌/民歌/儿歌/金曲/单曲
-  if (/(?:情|老|新|民|儿)歌|(?:金|单)曲/.test(normalizedClue)) {
+  if (songObjectTypeCompoundSurfacesInClue(normalizedClue).length > 0) {
     return true
   }
   // 量词或「找首」跨修饰语到「歌」；后接颂/剧/手/功/咏 不是歌曲

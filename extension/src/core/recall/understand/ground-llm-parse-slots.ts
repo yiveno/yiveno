@@ -1,5 +1,8 @@
 import { normalizeRecallText } from '@/core/recall/keyword-filter'
-import { clueImpliesSongObjectType } from '@/core/recall/parse-recall-clue'
+import {
+  clueImpliesSongObjectType,
+  songObjectTypeCompoundSurfacesInClue
+} from '@/core/recall/parse-recall-clue'
 import {
   isChineseYearSeasonCompound,
   isYearScaleTimeSurfaceBlockedBySeason,
@@ -431,7 +434,15 @@ export function stripGroundedSurfacesFromTerms(
     }
   }
 
+  // 曲目复合表面已消费为 song 锚：从 contentTerms 剥离（情歌/老歌…）
+  if (clueImpliesSongObjectType(normalizedClue)) {
+    for (const surface of songObjectTypeCompoundSurfacesInClue(normalizedClue)) {
+      addSurfaceTokens(surface)
+    }
+  }
+
   // 常见虚词（与规则 filler 对齐的一小撮），防 from/at/the / 中文指示词残留
+  // 含个人金库意图动词（看/收藏/存/读）：不进硬佐证
   for (const filler of [
     'from',
     'at',
@@ -446,7 +457,24 @@ export function stripGroundedSurfacesFromTerms(
     'watching',
     'watch',
     'viewed',
+    'view',
+    'saw',
+    'read',
     'saved',
+    'save',
+    'collected',
+    'collect',
+    'stored',
+    'store',
+    '看',
+    '看过',
+    '看看',
+    '收藏',
+    '收藏过',
+    '存',
+    '存过',
+    '读',
+    '读过',
     '那个',
     '这个',
     '帮我找',

@@ -53,7 +53,28 @@ const WEAK_PREFERENCE_RESIDUAL_TERMS = new Set([
   'should',
   'tonight',
   'watch',
-  'watching'
+  'watching',
+  'watched',
+  'view',
+  'viewed',
+  'saw',
+  'read',
+  'saved',
+  'save',
+  'collected',
+  'collect',
+  'stored',
+  'store',
+  // 个人金库意图动词：不进硬过滤 / 佐证门（类型·时间·作者仍硬约束）
+  '看',
+  '看过',
+  '看看',
+  '收藏',
+  '收藏过',
+  '存',
+  '存过',
+  '读',
+  '读过'
 ])
 
 /**
@@ -533,6 +554,13 @@ export type ContentTermCorroborationCounts = {
   compactContentHitCount: number
   /** 命中紧凑字段的区分性主题词数（交付强佐证主路径） */
   distinctiveCompactHitCount: number
+  /** 区分性主题词集大小 |D|（透传覆盖率门） */
+  distinctiveTotalCount: number
+  /**
+   * useDf 下 D 中 df=0 的缺席核心词数。
+   * absent≥1 且 |D|≥3 时 content 强出口须命中 ceil(|D|/2)。
+   */
+  absentDistinctiveCount: number
   /** 命中索引字段的有效 bridge 词数（入池口径） */
   bridgeHitCount: number
   /** 命中紧凑字段的区分性 bridge 词数（交付强出口） */
@@ -541,6 +569,63 @@ export type ContentTermCorroborationCounts = {
   strongSemantic: boolean
   /** 是否过佐证门（与 {@link itemCorroboratesContentTerms} 同口径） */
   corroborated: boolean
+}
+
+/**
+ * 区分性主题词集元数据（|D| + 缺席核数）。
+ * useDf 时 absent = D 中 df=0 词数；非 df 路径 absent=0（覆盖率门不触发）。
+ */
+export function computeDistinctiveContentMeta(
+  contentTerms: readonly string[],
+  options?: {
+    termDocumentFrequency?: ReadonlyMap<string, number>
+    corpusDocumentCount?: number
+  }
+): {
+  distinctive: string[]
+  distinctiveTotalCount: number
+  absentDistinctiveCount: number
+} {
+  const distinctive = selectDistinctiveContentTerms(contentTerms, options)
+  const nDoc = options?.corpusDocumentCount
+  const dfMap = options?.termDocumentFrequency
+  const useDf = nDoc != null && nDoc >= CONTENT_TERM_HIGH_DF_MIN_CORPUS && dfMap != null
+  let absentDistinctiveCount = 0
+  if (useDf) {
+    for (const term of distinctive) {
+      if (dfOfTerm(term, dfMap) <= 0) {
+        absentDistinctiveCount += 1
+      }
+    }
+  }
+  return {
+    distinctive,
+    distinctiveTotalCount: distinctive.length,
+    absentDistinctiveCount
+  }
+}
+
+/**
+ * 覆盖率门最小语料规模（真机 nDoc≈100 量级）。
+ * 过小语料（eval 金库数十条）易被 old/on/what 等噪声抬高 |D| 与 absent，误伤单核主题命中。
+ */
+export const CONTENT_TERM_COVERAGE_MIN_CORPUS = 50
+
+/** content 强出口所需的区分性紧凑命中下限（覆盖率门）。 */
+export function minDistinctiveCompactHitsForStrongDelivery(
+  distinctiveTotalCount: number,
+  absentDistinctiveCount: number,
+  corpusDocumentCount?: number
+): number {
+  const nDoc = corpusDocumentCount ?? 0
+  if (
+    nDoc >= CONTENT_TERM_COVERAGE_MIN_CORPUS &&
+    absentDistinctiveCount >= 1 &&
+    distinctiveTotalCount >= 3
+  ) {
+    return Math.ceil(distinctiveTotalCount / 2)
+  }
+  return 1
 }
 
 /** 条目字段是否命中某一佐证词（url/domain 受限）；可选仅计强佐证紧凑字段。 */
@@ -573,52 +658,66 @@ function contentPathHasDistinctiveHit(
   contentHitCount: number
   compactContentHitCount: number
   distinctiveCompactHitCount: number
+  distinctiveTotalCount: number
+  absentDistinctiveCount: number
   distinctiveHit: boolean
 } {
   const contentHitCount = content.filter(term => itemFieldsHitTerm(item, term)).length
   const compactContentHitCount = content.filter(term =>
     itemFieldsHitTerm(item, term, { compactOnly: true })
   ).length
-  if (contentHitCount === 0) {
-    return {
-      contentHitCount,
-      compactContentHitCount,
-      distinctiveCompactHitCount: 0,
-      distinctiveHit: false
-    }
-  }
-  const distinctive = selectDistinctiveContentTerms(
-    content,
+  const distinctivenessOpts =
     options?.termDocumentFrequency && options.corpusDocumentCount != null
       ? {
           termDocumentFrequency: options.termDocumentFrequency,
           corpusDocumentCount: options.corpusDocumentCount
         }
       : undefined
-  )
-  // 空核：全泛词 / 无切割力 → 内容路径不过
-  if (distinctive.length === 0) {
+  const meta = computeDistinctiveContentMeta(content, distinctivenessOpts)
+  if (contentHitCount === 0) {
     return {
       contentHitCount,
       compactContentHitCount,
       distinctiveCompactHitCount: 0,
+      distinctiveTotalCount: meta.distinctiveTotalCount,
+      absentDistinctiveCount: meta.absentDistinctiveCount,
       distinctiveHit: false
     }
   }
-  const distinctiveCompactHitCount = distinctive.filter(term =>
+  // 空核：全泛词 / 无切割力 → 内容路径不过
+  if (meta.distinctive.length === 0) {
+    return {
+      contentHitCount,
+      compactContentHitCount,
+      distinctiveCompactHitCount: 0,
+      distinctiveTotalCount: 0,
+      absentDistinctiveCount: meta.absentDistinctiveCount,
+      distinctiveHit: false
+    }
+  }
+  const distinctiveCompactHitCount = meta.distinctive.filter(term =>
     itemFieldsHitTerm(item, term, { compactOnly: true })
   ).length
   // 退化全集：无更高区分词可切（无 df 等权）→ 任一 content 命中即过
-  if (distinctive.length === content.length) {
+  if (meta.distinctive.length === content.length) {
     return {
       contentHitCount,
       compactContentHitCount,
       distinctiveCompactHitCount,
+      distinctiveTotalCount: meta.distinctiveTotalCount,
+      absentDistinctiveCount: meta.absentDistinctiveCount,
       distinctiveHit: true
     }
   }
-  const distinctiveHit = distinctive.some(term => itemFieldsHitTerm(item, term))
-  return { contentHitCount, compactContentHitCount, distinctiveCompactHitCount, distinctiveHit }
+  const distinctiveHit = meta.distinctive.some(term => itemFieldsHitTerm(item, term))
+  return {
+    contentHitCount,
+    compactContentHitCount,
+    distinctiveCompactHitCount,
+    distinctiveTotalCount: meta.distinctiveTotalCount,
+    absentDistinctiveCount: meta.absentDistinctiveCount,
+    distinctiveHit
+  }
 }
 
 /**
@@ -650,6 +749,8 @@ export function countItemContentTermCorroboration(
       contentHitCount: 0,
       compactContentHitCount: 0,
       distinctiveCompactHitCount: 0,
+      distinctiveTotalCount: 0,
+      absentDistinctiveCount: 0,
       bridgeHitCount: 0,
       distinctiveBridgeCompactHitCount: 0,
       strongSemantic,
@@ -661,20 +762,30 @@ export function countItemContentTermCorroboration(
       contentHitCount: 0,
       compactContentHitCount: 0,
       distinctiveCompactHitCount: 0,
+      distinctiveTotalCount: 0,
+      absentDistinctiveCount: 0,
       bridgeHitCount: 0,
       distinctiveBridgeCompactHitCount: 0,
       strongSemantic,
       corroborated: true
     }
   }
-  const { contentHitCount, compactContentHitCount, distinctiveCompactHitCount, distinctiveHit } =
-    contentPathHasDistinctiveHit(item, content, options)
+  const {
+    contentHitCount,
+    compactContentHitCount,
+    distinctiveCompactHitCount,
+    distinctiveTotalCount,
+    absentDistinctiveCount,
+    distinctiveHit
+  } = contentPathHasDistinctiveHit(item, content, options)
   // 内容路径：须含至少一个区分性主题词命中（泛词 alone 不构成佐证票）
   if (contentHitCount >= 1 && distinctiveHit) {
     return {
       contentHitCount,
       compactContentHitCount,
       distinctiveCompactHitCount,
+      distinctiveTotalCount,
+      absentDistinctiveCount,
       bridgeHitCount: bridge.filter(term => itemFieldsHitTerm(item, term)).length,
       distinctiveBridgeCompactHitCount,
       strongSemantic,
@@ -687,6 +798,8 @@ export function countItemContentTermCorroboration(
       contentHitCount,
       compactContentHitCount,
       distinctiveCompactHitCount,
+      distinctiveTotalCount,
+      absentDistinctiveCount,
       bridgeHitCount,
       distinctiveBridgeCompactHitCount,
       strongSemantic,
@@ -698,6 +811,8 @@ export function countItemContentTermCorroboration(
       contentHitCount,
       compactContentHitCount,
       distinctiveCompactHitCount,
+      distinctiveTotalCount,
+      absentDistinctiveCount,
       bridgeHitCount,
       distinctiveBridgeCompactHitCount,
       strongSemantic,
@@ -710,6 +825,8 @@ export function countItemContentTermCorroboration(
       contentHitCount,
       compactContentHitCount,
       distinctiveCompactHitCount,
+      distinctiveTotalCount,
+      absentDistinctiveCount,
       bridgeHitCount,
       distinctiveBridgeCompactHitCount,
       strongSemantic,
@@ -720,6 +837,8 @@ export function countItemContentTermCorroboration(
     contentHitCount,
     compactContentHitCount,
     distinctiveCompactHitCount,
+    distinctiveTotalCount,
+    absentDistinctiveCount,
     bridgeHitCount,
     distinctiveBridgeCompactHitCount,
     strongSemantic,
@@ -730,8 +849,9 @@ export function countItemContentTermCorroboration(
 /**
  * 是否具备**交付出卡**的强佐证（摘录/书签同标准）。
  * 弱佐证（仅长正文单撞、仅 bridge+类型、核心词缺席的标题/附注泛词撞、泛词 alone、
- * 非区分性 bridge 紧凑撞）可入检索池，**不得以任何档位出卡**。
- * 交付：区分性 content 紧凑命中；或区分性 bridge 紧凑 ≥2 / ≥1+强语义；其余交纯语义 ≥0.60。
+ * 非区分性 bridge 紧凑撞、覆盖率不足的单核命中）可入检索池，**不得以任何档位出卡**。
+ * 交付：区分性 content 紧凑覆盖率门；或区分性 bridge 紧凑 ≥2 /
+ * （缺席核 &lt;2 时）≥1+强语义；其余交纯语义 ≥0.60。
  */
 export function itemHasStrongDeliveryCorroboration(
   item: MemoryItem,
@@ -752,18 +872,27 @@ export function itemHasStrongDeliveryCorroboration(
   if (!counts.corroborated) {
     return false
   }
-  // 区分性主题词紧凑命中 → 强
-  if (counts.distinctiveCompactHitCount >= 1) {
+  // content 覆盖率门：nDoc 够大且缺席核≥1 且 |D|≥3 → 须 ceil(|D|/2)；否则 ≥1
+  const minContentHits = minDistinctiveCompactHitsForStrongDelivery(
+    counts.distinctiveTotalCount,
+    counts.absentDistinctiveCount,
+    options?.corpusDocumentCount
+  )
+  if (counts.distinctiveCompactHitCount >= minContentHits) {
     return true
   }
-  // 区分性 bridge 紧凑：≥2，或 ≥1 + 强语义（禁止泛词 bridge + cos 后门）
+  // 区分性 bridge 紧凑：≥2 恒强；缺席核&lt;2 时才允许 ≥1+强语义（多核侧门关单桥后门）
   if (counts.distinctiveBridgeCompactHitCount >= 2) {
     return true
   }
-  if (counts.distinctiveBridgeCompactHitCount >= 1 && counts.strongSemantic) {
+  if (
+    counts.absentDistinctiveCount < 2 &&
+    counts.distinctiveBridgeCompactHitCount >= 1 &&
+    counts.strongSemantic
+  ) {
     return true
   }
-  // 仅长正文 / 非区分性紧凑 / 原始 bridge 票 / 仅 bridge+类型 → 弱佐证
+  // 仅长正文 / 非区分性紧凑 / 原始 bridge 票 / 仅 bridge+类型 / 覆盖率不足 → 弱佐证
   return false
 }
 

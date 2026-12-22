@@ -713,39 +713,26 @@ describe('纠错四 · 真实 IDF + bridge df 强出口', () => {
     expect(a).toBe(Math.log((nDoc + 1) / 6))
   })
 
-  it('NEG-07：核心 content 全缺席 + 仅高 df bridge 标题撞 → 零卡', () => {
+  it('NEG-07（真机量级）：五核 content 仅中伴随词 → 覆盖率门零卡', () => {
     const weak = excerpt({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0050',
       title: '记忆模型文本报道摘要',
       text: '通用架构笔记，与地质灾害无关。'
     })
-    const contentTerms = ['冰岛', '火山', '喷发']
-    const bridgeTerms = ['iceland', 'volcano', 'eruption', 'model', 'report']
+    // 真机形态：核心词 df=0；伴随词模型/预测 df=1–2（禁造 25%+）
+    const contentTerms = ['冰岛', '火山', '喷发', '预测', '模型']
+    const nDoc = 100
     const termDocumentFrequency = new Map([
       ['冰岛', 0],
       ['火山', 0],
       ['喷发', 0],
-      ['iceland', 0],
-      ['volcano', 0],
-      ['eruption', 0],
-      ['model', 28],
-      ['report', 22]
+      ['预测', 2],
+      ['模型', 2]
     ])
-    const corpusDocumentCount = 80
-    // 缺席 bridge 可进区分性集；高 df model/report 不得进；弱标题只撞泛词 → 仍零强出口
-    const distinctiveBridge = selectDistinctiveContentTerms(bridgeTerms, {
-      termDocumentFrequency,
-      corpusDocumentCount
-    })
-    expect(distinctiveBridge).toEqual(expect.arrayContaining(['iceland', 'volcano', 'eruption']))
-    expect(distinctiveBridge).not.toContain('model')
-    expect(distinctiveBridge).not.toContain('report')
     expect(
       itemHasStrongDeliveryCorroboration(weak, contentTerms, undefined, {
-        bridgeTerms,
         termDocumentFrequency,
-        corpusDocumentCount,
-        strongSemanticItemIds: new Set([weak.id])
+        corpusDocumentCount: nDoc
       })
     ).toBe(false)
     const result = buildRecallResult(
@@ -759,37 +746,67 @@ describe('纠错四 · 真实 IDF + bridge df 强出口', () => {
       ],
       {
         contentTerms,
-        bridgeTerms,
         termDocumentFrequency,
-        corpusDocumentCount,
-        strongSemanticItemIds: new Set([weak.id])
+        corpusDocumentCount: nDoc
       }
     )
     expect(result.outcome).toBe('no_match')
     expect(rankedIds(result)).toEqual([])
   })
 
-  it('XN-27：稀缺 content 缺席 + 仅泛词 bridge 紧凑撞 → 不得靠强语义后门出卡', () => {
-    const noise = bookmark({
+  it('XN-27 content 路径：健身房/力量训练缺席 + 仅中计划 → 零卡', () => {
+    const noise = excerpt({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0051',
-      title: 'Daily model report digest',
-      url: 'https://example.com/model-report'
+      title: '周末随笔',
+      text: '无关正文。',
+      tags: []
     })
-    const contentTerms = ['冰岛', '火山']
-    const bridgeTerms = ['model', 'report']
+    const withNote = {
+      ...noise,
+      clues: { ...noise.clues, note: '下周训练计划草稿' }
+    }
+    const contentTerms = ['健身房', '力量训练', '计划']
+    const nDoc = 100
     const termDocumentFrequency = new Map([
-      ['冰岛', 0],
-      ['火山', 0],
-      ['model', 40],
-      ['report', 35]
+      ['健身房', 0],
+      ['力量训练', 0],
+      ['计划', 2]
     ])
-    const corpusDocumentCount = 50
     expect(
-      itemHasStrongDeliveryCorroboration(noise, contentTerms, undefined, {
+      itemHasStrongDeliveryCorroboration(withNote, contentTerms, undefined, {
+        termDocumentFrequency,
+        corpusDocumentCount: nDoc
+      })
+    ).toBe(false)
+  })
+
+  it('XN-27 bridge 侧门：content 双缺席 + 单 bridge plan + strongSemantic → 零卡', () => {
+    const noise = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0054',
+      title: 'Weekend notes',
+      text: 'Unrelated body.'
+    })
+    const withNote = {
+      ...noise,
+      clues: { ...noise.clues, note: 'draft training plan for next week' }
+    }
+    const contentTerms = ['健身房', '力量训练', '计划']
+    const bridgeTerms = ['gym', 'strength', 'plan']
+    const nDoc = 100
+    const termDocumentFrequency = new Map([
+      ['健身房', 0],
+      ['力量训练', 0],
+      ['计划', 2],
+      ['gym', 0],
+      ['strength', 0],
+      ['plan', 2]
+    ])
+    expect(
+      itemHasStrongDeliveryCorroboration(withNote, contentTerms, undefined, {
         bridgeTerms,
         termDocumentFrequency,
-        corpusDocumentCount,
-        strongSemanticItemIds: new Set([noise.id])
+        corpusDocumentCount: nDoc,
+        strongSemanticItemIds: new Set([withNote.id])
       })
     ).toBe(false)
   })
@@ -905,7 +922,7 @@ describe('纠错四 · 情歌隐式 song 锚', () => {
     expect(groundObjectTypes('找首失恋的情歌', undefined)).toEqual(expect.arrayContaining(['song']))
   })
 
-  it('X-04：map 全链「找首失恋的情歌」→ typeAnchor=song', () => {
+  it('X-04：map 全链「找首失恋的情歌」→ typeAnchor=song 且 content/bridge 空', () => {
     const parsed = mapLlmProposalToParsedClue(
       '找首失恋的情歌',
       {
@@ -918,5 +935,225 @@ describe('纠错四 · 情歌隐式 song 锚', () => {
     )
     expect(parsed.objectTypes).toContain('song')
     expect(parsed.typeAnchor).toBe('song')
+    expect(parsed.contentTerms).toEqual([])
+    expect(parsed.bridgeTerms ?? []).toEqual([])
+    expect(parsed.fitContext?.some(p => p.includes('失恋'))).toBe(true)
+  })
+})
+
+describe('纠错五 · 覆盖率门 / 媒体锚 / 动词归一', () => {
+  it('对偶正例：量子缺席 + 矩阵命中 → top_pick（|D|≤2 保 ≥1）', () => {
+    const hit = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0070',
+      title: '线性代数矩阵笔记',
+      text: '课堂摘录。'
+    })
+    const contentTerms = ['量子', '矩阵']
+    const nDoc = 100
+    const termDocumentFrequency = new Map([
+      ['量子', 0],
+      ['矩阵', 2]
+    ])
+    const result = buildRecallResult(
+      '量子矩阵那篇',
+      [{ item: hit, score: RECALL_TOP_PICK_MIN_SCORE + 10, matchedFields: ['title'] }],
+      { contentTerms, termDocumentFrequency, corpusDocumentCount: nDoc }
+    )
+    expect(result.outcome).toBe('top_pick')
+    expect(result.topPick?.item.id).toBe(hit.id)
+  })
+
+  it('对偶正例：量子/矩阵/分解 覆盖率够 → top_pick', () => {
+    const hit = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0071',
+      title: '矩阵分解导读',
+      text: '课堂摘录。'
+    })
+    const contentTerms = ['量子', '矩阵', '分解']
+    const nDoc = 100
+    const termDocumentFrequency = new Map([
+      ['量子', 0],
+      ['矩阵', 2],
+      ['分解', 3]
+    ])
+    const result = buildRecallResult(
+      '量子矩阵分解',
+      [{ item: hit, score: RECALL_TOP_PICK_MIN_SCORE + 10, matchedFields: ['title'] }],
+      { contentTerms, termDocumentFrequency, corpusDocumentCount: nDoc }
+    )
+    expect(result.outcome).toBe('top_pick')
+    expect(result.topPick?.item.id).toBe(hit.id)
+  })
+
+  it('X-07：单主题超级英雄缺席 + bridge 复仇者 + strongSemantic → top_pick', () => {
+    const hit = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0072',
+      title: '复仇者联盟4',
+      url: 'https://example.com/avengers-4',
+      tags: ['video']
+    })
+    const contentTerms = ['超级英雄']
+    const bridgeTerms = ['复仇者']
+    const nDoc = 100
+    const termDocumentFrequency = new Map([
+      ['超级英雄', 0],
+      ['复仇者', 1]
+    ])
+    expect(
+      itemHasStrongDeliveryCorroboration(hit, contentTerms, undefined, {
+        bridgeTerms,
+        termDocumentFrequency,
+        corpusDocumentCount: nDoc,
+        strongSemanticItemIds: new Set([hit.id])
+      })
+    ).toBe(true)
+    const result = buildRecallResult(
+      '超级英雄那部电影',
+      [{ item: hit, score: RECALL_TOP_PICK_MIN_SCORE + 12, matchedFields: ['title'] }],
+      {
+        contentTerms,
+        bridgeTerms,
+        termDocumentFrequency,
+        corpusDocumentCount: nDoc,
+        strongSemanticItemIds: new Set([hit.id])
+      }
+    )
+    expect(result.outcome).toBe('top_pick')
+    expect(result.topPick?.item.id).toBe(hit.id)
+  })
+
+  it('X-10：video 锚零 content + 仅 bridge 抬异主题摘录 → 不占首诚实空', () => {
+    const offTopic = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0073',
+      // 标题撞 bridge「记忆」；正文故意不含 content 核心词「学习方法」
+      title: '记忆宫殿入门笔记',
+      text: '一段异主题随记，与目标线索核心词无关。',
+      tags: ['video']
+    })
+    const contentTerms = ['学习方法']
+    const bridgeTerms = ['记忆', '笔记']
+    const nDoc = 100
+    const termDocumentFrequency = new Map([
+      ['学习方法', 0],
+      ['记忆', 2],
+      ['笔记', 2]
+    ])
+    const result = buildRecallResult(
+      '学习方法那个视频',
+      [
+        {
+          item: offTopic,
+          score: RECALL_TOP_PICK_MIN_SCORE + 16,
+          matchedFields: ['title']
+        }
+      ],
+      {
+        contentTerms,
+        bridgeTerms,
+        termDocumentFrequency,
+        corpusDocumentCount: nDoc,
+        strongSemanticItemIds: new Set([offTopic.id]),
+        typeAnchor: 'video',
+        objectTypes: ['video'],
+        matchesObjectType: memoryItemMatchesObjectType,
+        matchesObjectTypeForHardGate: memoryItemMatchesObjectType,
+        typeHardGateApplied: true
+      }
+    )
+    expect(result.outcome).toBe('no_match')
+    expect(result.topPick).toBeNull()
+    expect(rankedIds(result)).toEqual([])
+  })
+
+  it('X-04 端到端：情歌约束邻域 song 书签占首；无 tag 失恋摘录不出卡', () => {
+    const songBm = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0074',
+      title: '晴天 - 周杰伦',
+      url: 'https://music.example.com/qingtian',
+      tags: ['song']
+    })
+    const heartbreakExcerpt = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0075',
+      title: '失恋日记',
+      text: '一段关于分手的心情摘录，不是歌。'
+    })
+    const parsed = mapLlmProposalToParsedClue(
+      '找首失恋的情歌',
+      {
+        intent: 'recall',
+        objectTypes: ['song'],
+        contentTerms: ['失恋', '情歌'],
+        bridgeTerms: ['heartbreak', 'love song']
+      },
+      NOW_MS
+    )
+    expect(parsed.typeAnchor).toBe('song')
+    expect(parsed.contentTerms).toEqual([])
+    expect(parsed.bridgeTerms ?? []).toEqual([])
+    const result = recallByKeywordWithParsedClue([songBm, heartbreakExcerpt], '找首失恋的情歌', {
+      nowMs: NOW_MS,
+      parsed
+    })
+    expect(result.outcome).toBe('top_pick')
+    expect(result.topPick?.item.id).toBe(songBm.id)
+    expect(rankedIds(result)).not.toContain(heartbreakExcerpt.id)
+  })
+
+  it('动词归一：前几天看过的电影 ≈ 收藏过的电影（同库同交付集合）', () => {
+    const movies = [
+      bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0080',
+        title: '星际穿越',
+        url: 'https://example.com/interstellar',
+        tags: ['video']
+      }),
+      bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0081',
+        title: '盗梦空间',
+        url: 'https://example.com/inception',
+        tags: ['video']
+      }),
+      bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0082',
+        title: '无关食谱',
+        url: 'https://example.com/recipe',
+        tags: []
+      })
+    ]
+    const watched = mapLlmProposalToParsedClue(
+      '前几天看过的电影',
+      {
+        intent: 'recall',
+        objectTypes: ['video'],
+        timeLabel: 'recent',
+        contentTerms: ['看过', '电影'],
+        bridgeTerms: ['watched', 'movie']
+      },
+      NOW_MS
+    )
+    const collected = mapLlmProposalToParsedClue(
+      '收藏过的电影',
+      {
+        intent: 'recall',
+        objectTypes: ['video'],
+        contentTerms: ['收藏', '电影'],
+        bridgeTerms: ['collected', 'movie']
+      },
+      NOW_MS
+    )
+    // 动词不进硬 content / bridge
+    expect(watched.contentTerms).toEqual([])
+    expect(collected.contentTerms).toEqual([])
+    const a = recallByKeywordWithParsedClue(movies, '前几天看过的电影', {
+      nowMs: NOW_MS,
+      parsed: watched
+    })
+    const b = recallByKeywordWithParsedClue(movies, '收藏过的电影', {
+      nowMs: NOW_MS,
+      parsed: collected
+    })
+    expect(new Set(rankedIds(a))).toEqual(new Set(rankedIds(b)))
+    expect(rankedIds(a).length).toBeGreaterThan(0)
+    expect(rankedIds(a)).not.toContain(movies[2]!.id)
   })
 })

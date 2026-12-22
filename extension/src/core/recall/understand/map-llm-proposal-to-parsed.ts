@@ -12,6 +12,7 @@ import { shouldReclassifyQuestionAsRecall } from '@/core/recall/understand/recla
 import { normalizeRecallText } from '@/core/recall/keyword-filter'
 import { reconcilePositiveAndExcludeTerms } from '@/core/recall/exclude-content-terms'
 import {
+  clueImpliesSongObjectType,
   dropWeakPageObjectType,
   extractContentTerms,
   extractContentTermsAfterCluePeel,
@@ -21,6 +22,7 @@ import {
   reinforceSongObjectType,
   resolveRecallClueConfidence,
   resolveRelativeTimeRange,
+  songObjectTypeCompoundSurfacesInClue,
   timeConfidenceForRelativeLabel
 } from '@/core/recall/parse-recall-clue'
 import {
@@ -107,7 +109,23 @@ const CONSTRAINT_SLOT_NOISE_TERMS = new Set([
   'recently',
   'newly',
   'ago',
-  'now'
+  'now',
+  'watched',
+  'watching',
+  'watch',
+  'viewed',
+  'view',
+  'saw',
+  'read',
+  '看',
+  '看过',
+  '看看',
+  '收藏',
+  '收藏过',
+  '存',
+  '存过',
+  '读',
+  '读过'
 ])
 
 /** bridgeTerms 写入 Parsed 的上限（与检索侧去重后截断一致）。 */
@@ -193,7 +211,7 @@ export function mapLlmProposalToParsedClue(
   const raw = clue.trim()
   const normalized = normalizeRecallText(raw)
 
-  const fitContext = normalizeFitContextPhrases(proposal.fitContext ?? undefined)
+  let fitContext = normalizeFitContextPhrases(proposal.fitContext ?? undefined)
   const softAvoidContext = normalizeFitContextPhrases(proposal.softAvoidContext ?? undefined)
   const fitPhrasePool = [...fitContext, ...softAvoidContext]
 
@@ -297,6 +315,18 @@ export function mapLlmProposalToParsedClue(
     fitPhrasePool
   )
 
+  // 曲目复合已消费为 song： enrichment 后残留风格词（如失恋）入 fitContext
+  let emptiedContentForSongCompound = false
+  if (
+    clueImpliesSongObjectType(normalized) &&
+    songObjectTypeCompoundSurfacesInClue(normalized).length > 0 &&
+    contentTerms.length > 0
+  ) {
+    fitContext = normalizeFitContextPhrases([...fitContext, ...contentTerms])
+    contentTerms = []
+    emptiedContentForSongCompound = true
+  }
+
   // bridgeTerms：仅检索用；与 contentTerms 去重；与 exclude 冲突时 exclude 优先；上限 12
   const contentTermNorm = new Set(
     contentTerms.map(term => normalizeRecallText(term)).filter(Boolean)
@@ -327,7 +357,12 @@ export function mapLlmProposalToParsedClue(
   // 线索原文已出现的 bridge → content（防英文 content + 单中文 bridge 整类空）
   const promotedSlots = promoteClueSurfaceBridgeTermsToContent(clue, contentTerms, bridgeRaw)
   contentTerms = promotedSlots.contentTerms
-  const bridgeTerms = promotedSlots.bridgeTerms
+  // 有类型约束且 content 已空（情歌剥空 / 动词+类型只剩锚）→ 清 bridge 打通约束邻域
+  // 无类型时保留纯 bridge（retrieval-only；hasContent 不因 bridge 抬高）
+  const bridgeTerms =
+    contentTerms.length === 0 && (objectTypes.length > 0 || emptiedContentForSongCompound)
+      ? []
+      : promotedSlots.bridgeTerms
 
   const hasTime = Boolean(timeRange)
   const hasObject = objectTypes.length > 0
