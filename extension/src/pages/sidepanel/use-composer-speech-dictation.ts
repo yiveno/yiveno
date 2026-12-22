@@ -53,8 +53,8 @@ export type UseComposerSpeechDictationOptions = {
   silenceStartsAfterSpeech?: MaybeRefOrGetter<boolean>
 }
 
-/** 听写停止原因：静默超时 / 手动停 / 取消（还原）。 */
-export type SpeechDictationStopReason = 'silence' | 'manual' | 'cancel'
+/** 听写停止原因：静默超时 / 手动停 / 取消（还原） / 发送前关会话。 */
+export type SpeechDictationStopReason = 'silence' | 'manual' | 'cancel' | 'submit'
 
 /**
  * 听写中→静默停时是否弹「已停止，文案留着」轻提示。
@@ -267,6 +267,7 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
     clearLeadingWatch()
     sessionAcceptsResults = false
     intentionalStop = true
+    lastStopReason.value = 'submit'
     releaseMicStream()
     if (recognition) {
       clearRecognitionHandlers(recognition)
@@ -450,10 +451,17 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
         lastErrorKey.value = 'sidepanel_voice_error_no_speech'
         // 浏览器判定无声：收口听写壳（保留已有转写），不依赖仅改 title
         if (status.value === 'listening') {
-          stopListening()
+          stopListening('manual')
         }
-      } else if (code !== 'aborted') {
-        lastErrorKey.value = 'sidepanel_voice_error_generic'
+        return
+      }
+      if (code === 'aborted') {
+        return
+      }
+      // network / audio-capture / 其它：收口并标错，供 UI 清语音自动标志
+      lastErrorKey.value = 'sidepanel_voice_error_generic'
+      if (status.value === 'listening') {
+        stopListening('manual')
       }
     }
 
@@ -501,6 +509,7 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
         logger.warn('SidePanel', '语音转写 start 失败', {
           error: error instanceof Error ? error.message : String(error)
         })
+        lastStopReason.value = 'manual'
         teardownRecognition()
         lastErrorKey.value = 'sidepanel_voice_error_generic'
         status.value = 'idle'

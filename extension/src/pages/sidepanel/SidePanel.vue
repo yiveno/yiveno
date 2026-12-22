@@ -96,6 +96,7 @@ import {
 } from '@/infrastructure/storage/voice-recall-handoff-storage'
 import { shouldAutoOpenRecallResult } from '@/core/recall/recall-auto-open'
 import type { RecallResult } from '@/core/recall/recall-result'
+import { useVoiceRecallPanelAutoFlags } from '@/pages/sidepanel/voice-recall-panel-auto-flags'
 import {
   openExtensionReviewPage,
   openExtensionVaultPage
@@ -173,16 +174,13 @@ const {
 
 const clue = ref('')
 const clueInputRef = ref<InstanceType<typeof RecallComposer> | null>(null)
-/** 语音快捷键面板 fallback：静默停后自动提交 */
-const voiceDictationAutoSubmit = ref(false)
-/** 语音快捷键面板 fallback：结果过信度门则自动新开标签 */
-const voiceOpenAutoOpenAfterResult = ref(false)
-
-/** 取消 / 超时 / 拒权 / 异常：清零语音快捷键标志，防污染后续手动听写。 */
-function clearVoiceRecallAutoFlags(): void {
-  voiceDictationAutoSubmit.value = false
-  voiceOpenAutoOpenAfterResult.value = false
-}
+const {
+  voiceDictationAutoSubmit,
+  voiceOpenAutoOpenAfterResult,
+  clearVoiceRecallAutoFlags,
+  armVoiceRecallAutoFlags,
+  settleStartDictationAttempt
+} = useVoiceRecallPanelAutoFlags()
 /** 有旧结果时后台刷新，避免拆掉列表 DOM。 */
 const isRecallRefreshing = ref(false)
 const errorMessage = ref('')
@@ -741,6 +739,8 @@ async function completeNewFindSession(reason: string): Promise<void> {
   showOutcomeExitStrip.value = false
   selectedExitFoundId.value = null
   clearThreadPivotStrip()
+  // New find：清零语音一次性自动标志，防劫持后续手动输入
+  clearVoiceRecallAutoFlags()
   recordVisibleProgressWaitAbandoned('new_find')
   await flushOutcomeSession(reason, true)
   recallRequestId += 1
@@ -856,10 +856,11 @@ let recallRequestId = 0
 /** 消费语音快捷键交接（start_dictation / show_result / restore_clue）；一次性，防重复。 */
 async function applyVoiceRecallHandoff(payload: VoiceRecallHandoffPayload): Promise<void> {
   if (payload.kind === 'start_dictation') {
-    voiceDictationAutoSubmit.value = true
-    voiceOpenAutoOpenAfterResult.value = true
+    armVoiceRecallAutoFlags()
     await nextTick()
-    clueInputRef.value?.startVoiceDictation?.()
+    const started = clueInputRef.value?.startVoiceDictation?.() === true
+    // 不支持 / 面板忙：立即清零，绝不留下自动提交/开页标志
+    settleStartDictationAttempt(started)
     return
   }
   if (payload.kind === 'restore_clue') {
@@ -1318,8 +1319,8 @@ async function runRecall(
     }
     isRecallRefreshing.value = false
     if (!response.ok) {
-      clearVoiceRecallAutoFlags()
       // SW 返回 RECALL_FAILED：UI 侧能判离线则改用离线文案（handler 未必带 navigator）
+      // 语音自动标志由 finally 清零
       errorMessage.value = resolveRecallFailedResponseCopy({
         errorCode: response.errorCode,
         browserOnline: readBrowserOnline(),
@@ -1789,8 +1790,8 @@ async function runRecall(
     })
 
     // 语音快捷键面板 fallback：仅过信度/分差门才纯导航打开（禁 open_confirm / 画像晋升）
+    // 标志在 finally 清零；此处先读快照再开页
     if (voiceOpenAutoOpenAfterResult.value) {
-      clearVoiceRecallAutoFlags()
       if (shouldAutoOpenRecallResult(response.result) && response.result.topPick) {
         const topCard = toMatchCard(response.result.topPick, highlightClue, { rank: 0 })
         if (topCard.url) {
@@ -1811,13 +1812,13 @@ async function runRecall(
     if (requestId !== recallRequestId) {
       return
     }
-    clearVoiceRecallAutoFlags()
     finishRecallVisibleProgressUi()
     if (requestId !== recallRequestId) {
       return
     }
     isRecallRefreshing.value = false
     // catch 路径：sendMessage 抛错；能判离线则说离线，否则收紧后的通用服务失败
+    // 语音自动标志由 finally 清零（含 requestId 过期早退）
     errorMessage.value = resolveRecallThrownCopy({
       browserOnline: readBrowserOnline(),
       offlineMessage: t('popup_recall_failed_offline'),
@@ -1835,6 +1836,9 @@ async function runRecall(
     void nextTick(() => {
       clueInputRef.value?.focus()
     })
+  } finally {
+    // 单一清零入口（finally）：成功开页 / 失败 / 过期早退均清，防污染后续手动输入
+    clearVoiceRecallAutoFlags()
   }
 }
 
@@ -1928,10 +1932,11 @@ async function handleSendTurn(
     return
   }
 
-  // 确认条已开：再发送只更新暂存线索，仍等用户点选
+  // 确认条已开：再发送只更新暂存线索，仍等用户点选（语音自动提交被截断 → 清标志）
   if (showThreadPivotStrip.value && !options?.skipPivotCheck) {
     pendingPivotClue.value = trimmed
     clue.value = ''
+    clearVoiceRecallAutoFlags()
     return
   }
 
@@ -1951,6 +1956,7 @@ async function handleSendTurn(
       pendingPivotClue.value = trimmed
       showThreadPivotStrip.value = true
       clue.value = ''
+      clearVoiceRecallAutoFlags()
       return
     }
   }

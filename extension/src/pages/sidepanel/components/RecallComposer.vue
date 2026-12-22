@@ -741,13 +741,29 @@ watch(
   }
 )
 
-/** 拒权轻条：清零语音快捷键自动提交/打开标志，防污染后续手动听写。 */
+/**
+ * 语音快捷键一次性标志：听写退出 finally 清零（单一入口 emit）。
+ * 保留标志仅当：自动提交路径（静默/发送关会话）且仍有文案 → 交 SidePanel Recall finally / 开页消费。
+ */
 watch(
   () => speech.status.value,
-  status => {
+  (status, prev) => {
     if (status === 'requesting_permission') {
       emit('voice-auto-flags-clear')
+      return
     }
+    if (prev !== 'listening' || status !== 'idle') {
+      return
+    }
+    const reason = speech.lastStopReason.value
+    const keepForAutoSubmit =
+      Boolean(props.autoSubmitOnSilence) &&
+      Boolean(model.value.trim()) &&
+      (reason === 'silence' || reason === 'submit')
+    if (keepForAutoSubmit) {
+      return
+    }
+    emit('voice-auto-flags-clear')
   }
 )
 
@@ -821,12 +837,18 @@ onUnmounted(() => {
   window.removeEventListener('keydown', handleListeningKeydown)
 })
 
-/** 供语音快捷键面板 fallback：外部触发开始听写。 */
-function startVoiceDictation(): void {
-  if (!speech.supported || speech.status.value === 'listening') {
-    return
+/**
+ * 供语音快捷键面板 fallback：外部触发开始听写。
+ * @returns true = 已进入 listening；false = 不支持 / 忙 / disabled（调用方须清自动标志）
+ */
+function startVoiceDictation(): boolean {
+  if (!speech.supported || props.disabled || speech.status.value === 'listening') {
+    return false
   }
   speech.toggleListening()
+  // toggle 后读当前态（勿依赖 listening 窄化：守卫已排除 listening）
+  const status = speech.status.value
+  return status !== 'idle'
 }
 
 defineExpose({ focus, startVoiceDictation })

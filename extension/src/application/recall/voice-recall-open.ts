@@ -57,14 +57,43 @@ export type VoiceDictationPath = 'offscreen'
 /** SW 侧重入锁：听写进行中再按快捷键 → 取消。 */
 let voiceShortcutSessionPhase: VoiceShortcutSessionPhase = 'idle'
 
+/**
+ * 语音快捷键会话世代号：取消 / 新开均递增。
+ * 启动 / Recall 返回 / 开页 / 写 handoff 前校验；失效即中止且不写副作用。
+ */
+let voiceShortcutSessionGeneration = 0
+
 /** 测试用：读会话相位。 */
 export function getVoiceShortcutSessionPhaseForTests(): VoiceShortcutSessionPhase {
   return voiceShortcutSessionPhase
 }
 
-/** 测试用：复位会话相位。 */
+/** 测试用：读会话世代。 */
+export function getVoiceShortcutSessionGenerationForTests(): number {
+  return voiceShortcutSessionGeneration
+}
+
+/** 测试用：复位会话相位与世代。 */
 export function resetVoiceShortcutSessionPhaseForTests(): void {
   voiceShortcutSessionPhase = 'idle'
+  voiceShortcutSessionGeneration = 0
+}
+
+/** 开新会话：抬世代 + 占 listening。 */
+function beginVoiceShortcutSession(): number {
+  voiceShortcutSessionGeneration += 1
+  voiceShortcutSessionPhase = 'listening'
+  return voiceShortcutSessionGeneration
+}
+
+/** 取消：抬世代使在途会话失效，相位回 idle。 */
+function invalidateVoiceShortcutSession(): void {
+  voiceShortcutSessionGeneration += 1
+  voiceShortcutSessionPhase = 'idle'
+}
+
+function isVoiceShortcutSessionCurrent(sessionId: number): boolean {
+  return sessionId === voiceShortcutSessionGeneration
 }
 
 function getMessage(key: string, substitutions?: string | string[]): string {
@@ -126,25 +155,51 @@ async function requestCancelOffscreenDictation(): Promise<void> {
 
 /**
  * 仅 offscreen 听写；失败一律通知，绝不调 sidePanel.open。
+ * @param sessionId 调用方世代；await 前后校验，失效则 cancelled 且不开麦消息。
  */
-export async function runVoiceDictationPreferOffscreen(): Promise<
+export async function runVoiceDictationPreferOffscreen(
+  sessionId?: number
+): Promise<
   | { ok: true; transcript: string; dictationPath: VoiceDictationPath }
   | { ok: false; reason: 'unclear' | 'not_allowed' | 'disabled' | 'cancelled' }
 > {
+  const guardSession = typeof sessionId === 'number'
+  if (guardSession && !isVoiceShortcutSessionCurrent(sessionId)) {
+    return { ok: false, reason: 'cancelled' }
+  }
+
   const lang = await resolveSpeechLang()
+  if (guardSession && !isVoiceShortcutSessionCurrent(sessionId)) {
+    return { ok: false, reason: 'cancelled' }
+  }
 
   const offscreenReady = await ensureOffscreenDocumentForUserMedia()
+  if (guardSession && !isVoiceShortcutSessionCurrent(sessionId)) {
+    if (offscreenReady) {
+      await closeOffscreenDocumentIfPresent()
+    }
+    logger.info('VoiceRecall', '听写启动窗口世代已失效，中止')
+    return { ok: false, reason: 'cancelled' }
+  }
   if (!offscreenReady) {
     logger.info('VoiceRecall', 'offscreen 不可用，只通知')
     return { ok: false, reason: 'unclear' }
   }
 
   try {
+    if (guardSession && !isVoiceShortcutSessionCurrent(sessionId)) {
+      return { ok: false, reason: 'cancelled' }
+    }
+
     const response = (await chrome.runtime.sendMessage({
       scope: 'offscreen',
       type: 'RUN_SPEECH_DICTATION',
       payload: { lang }
     })) as OffscreenSpeechDictationResponse
+
+    if (guardSession && !isVoiceShortcutSessionCurrent(sessionId)) {
+      return { ok: false, reason: 'cancelled' }
+    }
 
     if (response?.ok === true && response.transcript.trim()) {
       logger.info('VoiceRecall', '听写完成', {
@@ -316,14 +371,21 @@ async function openPanelForMicGrantOnGesture(): Promise<void> {
   }
 }
 
-/** offscreen 听写 → Recall → 信度门 → 开标签或交接通知（永不 open 面板）。 */
-async function runOffscreenRecallFlow(): Promise<void> {
-  // 启动即时反馈：按键当下就知道在听（不 await，避免拖住听写）
-  emitVoiceShortcutStartupListeningFeedback()
-
-  voiceShortcutSessionPhase = 'listening'
+/**
+ * offscreen 听写 → Recall → 信度门 → 开标签或交接通知（永不 open 面板）。
+ * 调用前须已 beginVoiceShortcutSession；世代失效则零开页 / 零 handoff / 零 memoryOpen。
+ */
+async function runOffscreenRecallFlow(sessionId: number): Promise<void> {
   try {
-    const dictation = await runVoiceDictationPreferOffscreen()
+    if (!isVoiceShortcutSessionCurrent(sessionId)) {
+      return
+    }
+
+    const dictation = await runVoiceDictationPreferOffscreen(sessionId)
+    if (!isVoiceShortcutSessionCurrent(sessionId)) {
+      logger.info('VoiceRecall', '听写返回后世代已失效，丢弃')
+      return
+    }
     if (!dictation.ok) {
       if (dictation.reason === 'cancelled') {
         // 重入路径已发取消反馈
@@ -346,21 +408,39 @@ async function runOffscreenRecallFlow(): Promise<void> {
 
     logger.info('VoiceRecall', '开始 Recall（语音快捷键）', {
       dictationPath: dictation.dictationPath,
-      cluePreview: dictation.transcript.slice(0, 80)
+      cluePreview: dictation.transcript.slice(0, 80),
+      sessionId
     })
 
     let result: RecallResult
     try {
       result = await recallService.recallWithClue(dictation.transcript, { entry: 'sidepanel' })
     } catch (error) {
+      if (!isVoiceShortcutSessionCurrent(sessionId)) {
+        logger.info('VoiceRecall', 'Recall 抛错后世代已失效，不写 handoff')
+        return
+      }
       logger.error('VoiceRecall', 'Recall 失败', error)
       await handoffRecallFailedAndNotify(dictation.transcript)
       return
     }
 
+    if (!isVoiceShortcutSessionCurrent(sessionId)) {
+      logger.info('VoiceRecall', 'Recall 返回后世代已失效，不开页不写 handoff', {
+        sessionId
+      })
+      return
+    }
+
     if (shouldAutoOpenRecallResult(result) && result.topPick) {
+      if (!isVoiceShortcutSessionCurrent(sessionId)) {
+        return
+      }
       const open = await autoOpenRecallCandidate(result.topPick, dictation.transcript)
       if (open.opened) {
+        return
+      }
+      if (!isVoiceShortcutSessionCurrent(sessionId)) {
         return
       }
       // 导航失败：不写学习正例；交接完整结果
@@ -376,7 +456,9 @@ async function runOffscreenRecallFlow(): Promise<void> {
     // need_a_clue / 分差不足 / 仅 alsoPossible → 通知呈现，不强开
     await handoffLowConfidenceAndNotify(dictation.transcript, result)
   } finally {
-    voiceShortcutSessionPhase = 'idle'
+    if (isVoiceShortcutSessionCurrent(sessionId)) {
+      voiceShortcutSessionPhase = 'idle'
+    }
   }
 }
 
@@ -386,6 +468,7 @@ async function runOffscreenRecallFlow(): Promise<void> {
  * 顶层捕获意外异常，命令分发不得再报失败。
  */
 export async function handleVoiceRecallOpenCommand(): Promise<void> {
+  let sessionId: number | null = null
   try {
     const cache = getVoiceCommandCacheSnapshot()
 
@@ -395,11 +478,15 @@ export async function handleVoiceRecallOpenCommand(): Promise<void> {
       return
     }
 
-    // 重入：听写中再按 = 取消，不叠开
+    // 重入：听写中再按 = 取消，抬世代使在途失效，不叠开
     const reentry = resolveVoiceShortcutReentryAction(voiceShortcutSessionPhase)
     if (reentry === 'cancel') {
       const feedback = resolveVoiceShortcutStartupFeedbackPhase('cancel')
-      logger.info('VoiceRecall', '语音快捷键重入取消', { feedback })
+      logger.info('VoiceRecall', '语音快捷键重入取消', {
+        feedback,
+        invalidatedGeneration: voiceShortcutSessionGeneration
+      })
+      invalidateVoiceShortcutSession()
       emitVoiceShortcutCancelledFeedback()
       await requestCancelOffscreenDictation()
       return
@@ -411,21 +498,37 @@ export async function handleVoiceRecallOpenCommand(): Promise<void> {
     }
 
     if (cache.ready && cache.voiceRecallOpenEnabled && cache.micGranted === true) {
-      await runOffscreenRecallFlow()
+      sessionId = beginVoiceShortcutSession()
+      // 启动即时反馈：按键当下就知道在听（不 await）
+      emitVoiceShortcutStartupListeningFeedback()
+      await runOffscreenRecallFlow(sessionId)
       return
     }
 
-    // 缓存未 ready：异步补载后只走 offscreen / 通知，禁止开面板
+    // 缓存未 ready：先占会话世代（防双击并发），异步补载后只走 offscreen / 通知，禁止开面板
     logger.info('VoiceRecall', '语音命令缓存未 ready，异步补载后仅 offscreen')
+    sessionId = beginVoiceShortcutSession()
+    emitVoiceShortcutStartupListeningFeedback()
     await loadVoiceCommandCache()
+    if (!isVoiceShortcutSessionCurrent(sessionId)) {
+      logger.info('VoiceRecall', '冷启动补载后世代已失效，中止')
+      return
+    }
     const after = getVoiceCommandCacheSnapshot()
     if (!after.voiceRecallOpenEnabled) {
       logger.info('VoiceRecall', '语音快捷键已关（补载后），忽略')
+      if (isVoiceShortcutSessionCurrent(sessionId)) {
+        voiceShortcutSessionPhase = 'idle'
+      }
       return
     }
-    await runOffscreenRecallFlow()
+    await runOffscreenRecallFlow(sessionId)
   } catch (error) {
-    voiceShortcutSessionPhase = 'idle'
+    if (sessionId !== null && isVoiceShortcutSessionCurrent(sessionId)) {
+      voiceShortcutSessionPhase = 'idle'
+    } else if (sessionId === null) {
+      voiceShortcutSessionPhase = 'idle'
+    }
     logger.warn('VoiceRecall', '语音快捷键命令意外失败（已吞，不抛命令分发）', {
       error: error instanceof Error ? error.message : String(error)
     })

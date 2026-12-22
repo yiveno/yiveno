@@ -564,4 +564,152 @@ describe('voice-recall-open 信度门 + 学习信号', () => {
     expect(getVoiceShortcutSessionPhaseForTests()).toBe('idle')
     expect(recallWithClue).not.toHaveBeenCalled()
   })
+
+  describe('P0-22 取消竞态 · session 世代', () => {
+    it('启动窗口取消：ensureOffscreen 未建 activeAbort 时再按 → 零 Recall / 零开页 / 零 handoff', async () => {
+      let resolveOffscreen: ((value: boolean) => void) | undefined
+      ensureOffscreenDocumentForUserMedia.mockImplementation(
+        () =>
+          new Promise<boolean>(resolve => {
+            resolveOffscreen = resolve
+          })
+      )
+      // 若世代未失效，放行后会听写成功并进入 Recall——用于证明取消必须拦住
+      vi.mocked(chrome.runtime.sendMessage).mockImplementation((message: unknown) => {
+        const record = message as { type?: string }
+        if (record.type === 'RUN_SPEECH_DICTATION') {
+          return Promise.resolve({ ok: true, transcript: 'should not recall', path: 'offscreen' })
+        }
+        if (record.type === 'CANCEL_SPEECH_DICTATION') {
+          return Promise.resolve({ ok: true, cancelled: true })
+        }
+        return Promise.resolve({ ok: true })
+      })
+      recallWithClue.mockResolvedValue(topPickResult())
+
+      const { handleVoiceRecallOpenCommand, getVoiceShortcutSessionPhaseForTests } =
+        await import('@/application/recall/voice-recall-open')
+
+      const first = handleVoiceRecallOpenCommand()
+      expect(getVoiceShortcutSessionPhaseForTests()).toBe('listening')
+
+      await vi.waitFor(() => {
+        expect(resolveOffscreen).toBeTypeOf('function')
+      })
+
+      // 启动窗口：尚无 RUN_SPEECH_DICTATION / activeAbort
+      await handleVoiceRecallOpenCommand()
+      expect(showVoiceRecallPageOrNotify).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'cancelled' })
+      )
+
+      resolveOffscreen!(true)
+      await first
+
+      expect(chrome.runtime.sendMessage).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'RUN_SPEECH_DICTATION' })
+      )
+      expect(recallWithClue).not.toHaveBeenCalled()
+      expect(navigateTabToUrl).not.toHaveBeenCalled()
+      expect(writeVoiceRecallHandoff).not.toHaveBeenCalled()
+      expect(recordMemoryOpen).not.toHaveBeenCalled()
+      expect(getVoiceShortcutSessionPhaseForTests()).toBe('idle')
+    })
+
+    it('Recall 阶段取消：慢 recallWithClue 期间再按 → 零开页 / 零 handoff / 零 memoryOpen', async () => {
+      let resolveDictation: ((value: unknown) => void) | undefined
+      let resolveRecall: ((value: RecallResult) => void) | undefined
+      vi.mocked(chrome.runtime.sendMessage).mockImplementation((message: unknown) => {
+        const record = message as { type?: string }
+        if (record.type === 'RUN_SPEECH_DICTATION') {
+          return new Promise(resolve => {
+            resolveDictation = resolve
+          })
+        }
+        if (record.type === 'CANCEL_SPEECH_DICTATION') {
+          return Promise.resolve({ ok: true, cancelled: true })
+        }
+        return Promise.resolve({ ok: true })
+      })
+      recallWithClue.mockImplementation(
+        () =>
+          new Promise<RecallResult>(resolve => {
+            resolveRecall = resolve
+          })
+      )
+
+      const { handleVoiceRecallOpenCommand, getVoiceShortcutSessionPhaseForTests } =
+        await import('@/application/recall/voice-recall-open')
+
+      const first = handleVoiceRecallOpenCommand()
+      await vi.waitFor(() => {
+        expect(resolveDictation).toBeTypeOf('function')
+      })
+      resolveDictation!({ ok: true, transcript: 'retention notes', path: 'offscreen' })
+
+      await vi.waitFor(() => {
+        expect(resolveRecall).toBeTypeOf('function')
+      })
+      expect(getVoiceShortcutSessionPhaseForTests()).toBe('listening')
+
+      await handleVoiceRecallOpenCommand()
+      expect(showVoiceRecallPageOrNotify).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'cancelled' })
+      )
+
+      resolveRecall!(topPickResult())
+      await first
+
+      expect(navigateTabToUrl).not.toHaveBeenCalled()
+      expect(writeVoiceRecallHandoff).not.toHaveBeenCalled()
+      expect(recordMemoryOpen).not.toHaveBeenCalled()
+      expect(getVoiceShortcutSessionPhaseForTests()).toBe('idle')
+    })
+
+    it('冷启动 cache 未就绪双击：只保留一会话；取消后零 Recall / 零开页 / 零 handoff', async () => {
+      let resolveLoad: (() => void) | undefined
+      getVoiceCommandCacheSnapshot.mockReturnValue({
+        ready: false,
+        voiceRecallOpenEnabled: true,
+        micGranted: true
+      })
+      loadVoiceCommandCache.mockImplementation(
+        () =>
+          new Promise<void>(resolve => {
+            resolveLoad = resolve
+          })
+      )
+
+      const { handleVoiceRecallOpenCommand, getVoiceShortcutSessionPhaseForTests } =
+        await import('@/application/recall/voice-recall-open')
+
+      const first = handleVoiceRecallOpenCommand()
+      expect(getVoiceShortcutSessionPhaseForTests()).toBe('listening')
+
+      await vi.waitFor(() => {
+        expect(resolveLoad).toBeTypeOf('function')
+      })
+
+      // 并发第二击：取消第一会话（单槽世代）
+      await handleVoiceRecallOpenCommand()
+      expect(showVoiceRecallPageOrNotify).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'cancelled' })
+      )
+
+      getVoiceCommandCacheSnapshot.mockReturnValue({
+        ready: true,
+        voiceRecallOpenEnabled: true,
+        micGranted: true
+      })
+      resolveLoad!()
+      await first
+
+      expect(recallWithClue).not.toHaveBeenCalled()
+      expect(ensureOffscreenDocumentForUserMedia).not.toHaveBeenCalled()
+      expect(navigateTabToUrl).not.toHaveBeenCalled()
+      expect(writeVoiceRecallHandoff).not.toHaveBeenCalled()
+      expect(recordMemoryOpen).not.toHaveBeenCalled()
+      expect(getVoiceShortcutSessionPhaseForTests()).toBe('idle')
+    })
+  })
 })
