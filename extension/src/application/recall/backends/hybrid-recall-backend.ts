@@ -482,7 +482,8 @@ async function finalizeKeywordResult(
   const applyHardGate = Boolean(typeAnchor && shouldApplyTypeHardGate(typeAnchor, hardGateClue))
   const keywordDeliveryDf = buildContentTermDocumentFrequency(
     items,
-    deliveryCorroboration.contentTerms
+    deliveryCorroboration.contentTerms,
+    deliveryCorroboration.bridgeTerms
   )
   const keywordBuilt = buildRecallResult(displayClue, withConditionBoosts, {
     contentTerms: deliveryCorroboration.contentTerms,
@@ -525,6 +526,8 @@ async function finalizeKeywordResult(
       keywordMatches: withConditionBoosts
     }),
     ...(keywordItemsInventory ?? {}),
+    termDocumentFrequency: keywordDeliveryDf.termDocumentFrequency,
+    corpusDocumentCount: keywordDeliveryDf.corpusDocumentCount,
     // 同轮关键词降级：合并保留 hybrid 早退 cos/原因，禁止整键抹掉
     mergeHybridObservation: true
   })
@@ -1533,7 +1536,8 @@ export async function fuseHybridMatches(input: {
   })
   const hybridDeliveryDf = buildContentTermDocumentFrequency(
     input.items,
-    deliveryCorroboration.contentTerms
+    deliveryCorroboration.contentTerms,
+    deliveryCorroboration.bridgeTerms
   )
   const result = buildRecallResult(input.displayClue, collapsed, {
     contentTerms: deliveryCorroboration.contentTerms,
@@ -1595,6 +1599,8 @@ export async function fuseHybridMatches(input: {
         semanticMatches: semanticScored
       }),
       hybridAbortReason: 'delivery_hard_empty',
+      termDocumentFrequency: hybridDeliveryDf.termDocumentFrequency,
+      corpusDocumentCount: hybridDeliveryDf.corpusDocumentCount,
       ...(hybridDevObs ?? {})
     })
     return null
@@ -1612,6 +1618,8 @@ export async function fuseHybridMatches(input: {
       keywordMatches: keywordScored,
       semanticMatches: semanticScored
     }),
+    termDocumentFrequency: hybridDeliveryDf.termDocumentFrequency,
+    corpusDocumentCount: hybridDeliveryDf.corpusDocumentCount,
     ...(hybridDevObs ?? {})
   })
   input.trace('info', 'Hybrid：RRF 融合完成', {

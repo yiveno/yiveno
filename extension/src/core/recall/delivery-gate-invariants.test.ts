@@ -17,7 +17,12 @@ import {
   buildRecallResult
 } from '@/core/recall/build-recall-result'
 import {
+  buildContentTermDocumentFrequency,
+  contentTermIdf,
+  CONTENT_TERM_HIGH_DF_COVERAGE_MAX,
+  CONTENT_TERM_HIGH_DF_MIN_CORPUS,
   itemCorroboratesContentTerms,
+  itemHasStrongDeliveryCorroboration,
   selectDistinctiveContentTerms
 } from '@/core/recall/content-term-corroboration'
 import { RECALL_TOP_PICK_MIN_SCORE } from '@/core/recall/keyword-filter'
@@ -25,10 +30,16 @@ import {
   memoryItemMatchesObjectType,
   recallByKeywordWithParsedClue
 } from '@/core/recall/orchestrate-keyword-recall'
-import { parseRecallClue } from '@/core/recall/parse-recall-clue'
+import {
+  clueImpliesSongObjectType,
+  parseRecallClue,
+  reinforceSongObjectType
+} from '@/core/recall/parse-recall-clue'
 import type { RecallMatch } from '@/core/recall/recall-result'
 import { applySaneFusionToResult } from '@/core/recall/sane/apply-sane-fusion-to-result'
 import { SANE_FUSION_TOP_K } from '@/core/recall/sane/fuse-sane-ranking'
+import { groundObjectTypes } from '@/core/recall/understand/ground-llm-parse-slots'
+import { mapLlmProposalToParsedClue } from '@/core/recall/understand/map-llm-proposal-to-parsed'
 
 const OWNER = '11111111-1111-4111-8111-111111111111'
 const PROFILE = '22222222-2222-4222-8222-222222222222'
@@ -674,5 +685,238 @@ describe('交付门不变量③ · 交付总数硬上限', () => {
     const delivered = rankedIds(fused).length
     expect(delivered).toBeLessThanOrEqual(RECALL_RESULT_MAX_VISIBLE_DOM)
     expect(fused.totalRankedCount).toBeLessThanOrEqual(RECALL_RESULT_MAX_VISIBLE_DOM)
+  })
+})
+
+describe('纠错四 · 真实 IDF + bridge df 强出口', () => {
+  it('IDF：高 df 泛词硬置 0；稀缺词保留单调 log 分', () => {
+    const nDoc = 40
+    expect(nDoc).toBeGreaterThanOrEqual(CONTENT_TERM_HIGH_DF_MIN_CORPUS)
+    const highDf = Math.ceil(nDoc * CONTENT_TERM_HIGH_DF_COVERAGE_MAX)
+    expect(contentTermIdf(1, nDoc)).toBeGreaterThan(contentTermIdf(highDf - 1, nDoc))
+    expect(
+      selectDistinctiveContentTerms(['冰岛', '模型'], {
+        termDocumentFrequency: new Map([
+          ['冰岛', 1],
+          ['模型', highDf]
+        ]),
+        corpusDocumentCount: nDoc
+      })
+    ).toEqual(['冰岛'])
+  })
+
+  it('IDF：半池均分不得再当区分性（同 df 同 idf）', () => {
+    const nDoc = 20
+    const a = contentTermIdf(5, nDoc)
+    const b = contentTermIdf(5, nDoc)
+    expect(a).toBe(b)
+    expect(a).toBe(Math.log((nDoc + 1) / 6))
+  })
+
+  it('NEG-07：核心 content 全缺席 + 仅高 df bridge 标题撞 → 零卡', () => {
+    const weak = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0050',
+      title: '记忆模型文本报道摘要',
+      text: '通用架构笔记，与地质灾害无关。'
+    })
+    const contentTerms = ['冰岛', '火山', '喷发']
+    const bridgeTerms = ['iceland', 'volcano', 'eruption', 'model', 'report']
+    const termDocumentFrequency = new Map([
+      ['冰岛', 0],
+      ['火山', 0],
+      ['喷发', 0],
+      ['iceland', 0],
+      ['volcano', 0],
+      ['eruption', 0],
+      ['model', 28],
+      ['report', 22]
+    ])
+    const corpusDocumentCount = 80
+    // 缺席 bridge 可进区分性集；高 df model/report 不得进；弱标题只撞泛词 → 仍零强出口
+    const distinctiveBridge = selectDistinctiveContentTerms(bridgeTerms, {
+      termDocumentFrequency,
+      corpusDocumentCount
+    })
+    expect(distinctiveBridge).toEqual(expect.arrayContaining(['iceland', 'volcano', 'eruption']))
+    expect(distinctiveBridge).not.toContain('model')
+    expect(distinctiveBridge).not.toContain('report')
+    expect(
+      itemHasStrongDeliveryCorroboration(weak, contentTerms, undefined, {
+        bridgeTerms,
+        termDocumentFrequency,
+        corpusDocumentCount,
+        strongSemanticItemIds: new Set([weak.id])
+      })
+    ).toBe(false)
+    const result = buildRecallResult(
+      '讲冰岛火山喷发预测模型的那篇报道',
+      [
+        {
+          item: weak,
+          score: RECALL_TOP_PICK_MIN_SCORE + 14,
+          matchedFields: ['title']
+        }
+      ],
+      {
+        contentTerms,
+        bridgeTerms,
+        termDocumentFrequency,
+        corpusDocumentCount,
+        strongSemanticItemIds: new Set([weak.id])
+      }
+    )
+    expect(result.outcome).toBe('no_match')
+    expect(rankedIds(result)).toEqual([])
+  })
+
+  it('XN-27：稀缺 content 缺席 + 仅泛词 bridge 紧凑撞 → 不得靠强语义后门出卡', () => {
+    const noise = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0051',
+      title: 'Daily model report digest',
+      url: 'https://example.com/model-report'
+    })
+    const contentTerms = ['冰岛', '火山']
+    const bridgeTerms = ['model', 'report']
+    const termDocumentFrequency = new Map([
+      ['冰岛', 0],
+      ['火山', 0],
+      ['model', 40],
+      ['report', 35]
+    ])
+    const corpusDocumentCount = 50
+    expect(
+      itemHasStrongDeliveryCorroboration(noise, contentTerms, undefined, {
+        bridgeTerms,
+        termDocumentFrequency,
+        corpusDocumentCount,
+        strongSemanticItemIds: new Set([noise.id])
+      })
+    ).toBe(false)
+  })
+
+  it('正例：区分性 bridge 紧凑 ≥2 → 强出口', () => {
+    const hit = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0052',
+      title: 'Iceland volcano eruption timeline',
+      text: 'Field notes on the Reykjavik plume.'
+    })
+    const contentTerms = ['冰岛', '火山', '喷发']
+    const bridgeTerms = ['iceland', 'volcano', 'eruption', 'model']
+    const termDocumentFrequency = new Map([
+      ['冰岛', 0],
+      ['火山', 0],
+      ['喷发', 0],
+      ['iceland', 2],
+      ['volcano', 2],
+      ['eruption', 1],
+      ['model', 30]
+    ])
+    const corpusDocumentCount = 60
+    expect(
+      itemHasStrongDeliveryCorroboration(hit, contentTerms, undefined, {
+        bridgeTerms,
+        termDocumentFrequency,
+        corpusDocumentCount
+      })
+    ).toBe(true)
+    const result = buildRecallResult(
+      '冰岛火山喷发那篇',
+      [
+        {
+          item: hit,
+          score: RECALL_TOP_PICK_MIN_SCORE + 11,
+          matchedFields: ['title']
+        }
+      ],
+      {
+        contentTerms,
+        bridgeTerms,
+        termDocumentFrequency,
+        corpusDocumentCount
+      }
+    )
+    expect(result.outcome).toBe('top_pick')
+    expect(result.topPick?.item.id).toBe(hit.id)
+  })
+
+  it('正例：区分性 bridge 紧凑 ≥1 + 强语义 → 强出口', () => {
+    const hit = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0053',
+      title: 'Iceland field diary',
+      text: 'Notes from the ridge.'
+    })
+    const contentTerms = ['火山', '喷发']
+    const bridgeTerms = ['iceland', 'model', 'report']
+    const termDocumentFrequency = new Map([
+      ['火山', 0],
+      ['喷发', 0],
+      ['iceland', 1],
+      ['model', 28],
+      ['report', 24]
+    ])
+    const corpusDocumentCount = 55
+    expect(
+      itemHasStrongDeliveryCorroboration(hit, contentTerms, undefined, {
+        bridgeTerms,
+        termDocumentFrequency,
+        corpusDocumentCount,
+        strongSemanticItemIds: new Set([hit.id])
+      })
+    ).toBe(true)
+  })
+
+  it('buildContentTermDocumentFrequency：bridge 进表；全缺席 content 不得抬核', () => {
+    const fillers = Array.from({ length: 12 }, (_, i) =>
+      bookmark({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa06${i.toString(16).padStart(2, '0')}`,
+        title: i < 4 ? `model digest ${i}` : `unrelated vault note ${i}`,
+        url: `https://example.com/f-${i}`
+      })
+    )
+    const { termDocumentFrequency, corpusDocumentCount } = buildContentTermDocumentFrequency(
+      fillers,
+      ['冰岛', '火山'],
+      ['model', 'iceland']
+    )
+    expect(corpusDocumentCount).toBe(12)
+    expect(termDocumentFrequency.get('model')).toBe(4)
+    expect(termDocumentFrequency.get('冰岛')).toBe(0)
+    expect(termDocumentFrequency.get('iceland')).toBe(0)
+    expect(
+      selectDistinctiveContentTerms(['冰岛', '火山'], {
+        termDocumentFrequency,
+        corpusDocumentCount
+      })
+    ).toEqual([])
+  })
+})
+
+describe('纠错四 · 情歌隐式 song 锚', () => {
+  it('clueImplies / reinforce：情歌、找首…歌补 song；诗歌/歌手不补', () => {
+    expect(clueImpliesSongObjectType('找首失恋的情歌')).toBe(true)
+    expect(reinforceSongObjectType('找首失恋的情歌', [])).toEqual(['song'])
+    expect(clueImpliesSongObjectType('读一首诗歌')).toBe(false)
+    expect(reinforceSongObjectType('读一首诗歌', [])).toEqual([])
+    expect(clueImpliesSongObjectType('那个歌手的访谈')).toBe(false)
+  })
+
+  it('groundObjectTypes：隐式情歌表面保留/补全 song', () => {
+    expect(groundObjectTypes('找首失恋的情歌', ['song'])).toEqual(expect.arrayContaining(['song']))
+    expect(groundObjectTypes('找首失恋的情歌', undefined)).toEqual(expect.arrayContaining(['song']))
+  })
+
+  it('X-04：map 全链「找首失恋的情歌」→ typeAnchor=song', () => {
+    const parsed = mapLlmProposalToParsedClue(
+      '找首失恋的情歌',
+      {
+        intent: 'recall',
+        objectTypes: ['song'],
+        contentTerms: ['失恋', '情歌'],
+        bridgeTerms: ['heartbreak', 'love song']
+      },
+      NOW_MS
+    )
+    expect(parsed.objectTypes).toContain('song')
+    expect(parsed.typeAnchor).toBe('song')
   })
 })

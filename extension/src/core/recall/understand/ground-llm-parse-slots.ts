@@ -1,4 +1,5 @@
 import { normalizeRecallText } from '@/core/recall/keyword-filter'
+import { clueImpliesSongObjectType } from '@/core/recall/parse-recall-clue'
 import {
   isChineseYearSeasonCompound,
   isYearScaleTimeSurfaceBlockedBySeason,
@@ -244,6 +245,7 @@ function hasObjectTypeSurfaceEvidence(normalizedClue: string, type: RecallObject
  * 只保留线索中确有词典词面支撑的对象类型；词面命中时可补全模型漏提的类型。
  * - 形式不确定套话 → 整槽留空（不猜、不堆叠）
  * - page 仅认强表面（网站/website/webpage）；弱「页面/网页/page」不撑类型、不自动补
+ * - song：LLM 提议时，隐式曲目表面（情歌/找首…歌）与 prompt 契约对齐，不抹掉
  */
 export function groundObjectTypes(
   clue: string,
@@ -258,6 +260,11 @@ export function groundObjectTypes(
 
   for (const type of types ?? []) {
     if (hasObjectTypeSurfaceEvidence(normalized, type)) {
+      kept.add(type)
+      continue
+    }
+    // 隐式 song：与 reinforceSongObjectType / prompt 契约对齐，放行 LLM 提议
+    if (type === 'song' && clueImpliesSongObjectType(normalized)) {
       kept.add(type)
     }
   }
@@ -275,6 +282,11 @@ export function groundObjectTypes(
   // page：仅强表面（网站/website/webpage）可自动补；弱「页面/网页/page」不够
   if (hasStrongPageEvidence(normalized)) {
     kept.add('page')
+  }
+
+  // 隐式 song 表面：词典未列「情歌」等时仍补全（与 reinforce 同口径）
+  if (clueImpliesSongObjectType(normalized)) {
+    kept.add('song')
   }
 
   return kept.size > 0 ? [...kept] : undefined

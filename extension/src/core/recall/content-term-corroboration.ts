@@ -9,7 +9,6 @@ import type { MemoryItem } from '@/core/memory/memory-item'
 import type { ParsedRecallClue, RecallObjectType } from '@/core/recall/parse-recall-clue-types'
 import type { NoteMatchSet } from '@/core/recall/note-match'
 import type { RecallMatch } from '@/core/recall/recall-result'
-import { scoreNarrowExampleDocFreq } from '@/core/recall/extract-composer-narrow-examples'
 import {
   collectFilterIndexFields,
   compactRecallText,
@@ -134,12 +133,42 @@ export type ContentTermCorroborationOptions = {
    */
   matchesObjectType?: (item: MemoryItem, objectType: RecallObjectType) => boolean
   /**
-   * 词面文档频（归一化 term → df）；与 {@link corpusDocumentCount} 一起走既有
-   * {@link scoreNarrowExampleDocFreq} 判区分性。未传则用集合内相对长度作退化。
+   * 词面文档频（归一化 term → df）；与 {@link corpusDocumentCount} 一起走单调 IDF。
+   * 须含 content + bridge（见 {@link buildContentTermDocumentFrequency}）。未传则相对长度退化。
    */
   termDocumentFrequency?: ReadonlyMap<string, number>
   /** 语料文档数（倒排/邻域池规模）；与 termDocumentFrequency 成对。 */
   corpusDocumentCount?: number
+}
+
+/**
+ * 单调递减 IDF：`log((nDoc+1)/(df+1))`。
+ * 高 df → 低分；**禁止**再复用半池切割公式 `scoreNarrowExampleDocFreq`。
+ */
+export function contentTermIdf(df: number, nDoc: number): number {
+  if (nDoc <= 0) {
+    return 0
+  }
+  const safeDf = Math.max(0, df)
+  return Math.log((nDoc + 1) / (safeDf + 1))
+}
+
+/** 高 df 泛词硬阈值：语料够大且覆盖率 ≥ 此值 → 区分性分为 0。 */
+export const CONTENT_TERM_HIGH_DF_COVERAGE_MAX = 0.25
+
+/** 启用高 df 硬阈值的最小语料规模。 */
+export const CONTENT_TERM_HIGH_DF_MIN_CORPUS = 8
+
+/** 从 df 表取词面文档频（缺键视为 0）。 */
+function dfOfTerm(term: string, dfMap: ReadonlyMap<string, number> | undefined): number {
+  if (!dfMap) {
+    return 0
+  }
+  const normalized = normalizeRecallText(term)
+  if (dfMap.has(normalized)) {
+    return dfMap.get(normalized) as number
+  }
+  return dfMap.get(term) ?? 0
 }
 
 /** 词面主脚本：相对长度只在同脚本内比较，避免英/中双语 content 互杀（漫威 vs marvel）。 */
@@ -155,9 +184,10 @@ function contentTermPrimaryScript(term: string): 'latin' | 'cjk' | 'other' {
 
 /**
  * 单词区分性分（越高越像主题核心词）。
- * **泛词判定：** 只用语料 df / {@link scoreNarrowExampleDocFreq}（禁止闭集词表兜底）。
- * **无 df：** 全员等权 1（换库/换语言成立；短核如 dpr 不被 paper 长度误杀；
- * CJK 多词时另用同脚本相对长度作机制切分——仍非词表）。
+ * **有 df 且 nDoc ≥ {@link CONTENT_TERM_HIGH_DF_MIN_CORPUS}：** 单调 IDF {@link contentTermIdf}；
+ * 覆盖率 ≥ {@link CONTENT_TERM_HIGH_DF_COVERAGE_MAX} 硬置 0。df=0 本函数返回 0，
+ * 由 {@link selectDistinctiveContentTerms} 抬到 idf(1) 作缺席核心基线。
+ * **语料过小 / 无 df：** 拉丁等权 1；CJK 同脚本相对长度（非闭集词表）。
  */
 export function scoreContentTermDistinctiveness(
   term: string,
@@ -171,36 +201,23 @@ export function scoreContentTermDistinctiveness(
   if (!normalized) {
     return 0
   }
-  // 弱偏好残留已在 normalizeContentTerms 剥掉；此处不再用泛词闭集打 0 分
   const nDoc = options?.corpusDocumentCount
   const dfMap = options?.termDocumentFrequency
-  if (nDoc != null && nDoc > 0 && dfMap) {
-    const df = dfMap.has(normalized) ? (dfMap.get(normalized) as number) : (dfMap.get(term) ?? 0)
-    // 库内零命中：只在线索里出现 → 不进核心集（禁止 ghost 词清空军正命中）
+  // 与 selectDistinctiveContentTerms 同口径：语料够大才走 IDF
+  if (nDoc != null && nDoc >= CONTENT_TERM_HIGH_DF_MIN_CORPUS && dfMap) {
+    const df = dfOfTerm(normalized, dfMap)
     if (df <= 0) {
       return 0
     }
-    // 够大规模语料时：半池及以上共现 → 泛词（禁止 alone 出卡；小 fixture 不误伤）
-    if (nDoc >= 8 && df >= 3 && df / nDoc >= 0.5) {
+    if (df / nDoc >= CONTENT_TERM_HIGH_DF_COVERAGE_MAX) {
       return 0
     }
-    const idfScore = scoreNarrowExampleDocFreq(df, nDoc)
-    if (idfScore > 0) {
-      return idfScore
-    }
-    // df<2 且库内有命中：与 scoreNarrow 同量级（约 10–13），禁止长度加成碾压其它核
-    if (df < 2) {
-      return 12
-    }
-    // 其余切割力 ≤0 → 泛词（禁止再退回相对长度冒充核心词）
-    return 0
+    return contentTermIdf(df, nDoc)
   }
   const script = contentTermPrimaryScript(normalized)
-  // 拉丁无 df：等权（跨库/跨语言：不依赖词表，也不用相对长度误杀缩写核）
   if (script === 'latin') {
     return 1
   }
-  // CJK / other 无 df：同脚本相对长度（机制切分短框词 vs 长主题复合，非闭集词表）
   const sameScript = allTerms
     .map(t => normalizeRecallText(t))
     .filter(t => t && contentTermPrimaryScript(t) === script)
@@ -209,10 +226,11 @@ export function scoreContentTermDistinctiveness(
 }
 
 /**
- * 从 contentTerms 选出区分性主题词（核心词）。
+ * 从 content/bridge 词集选出区分性主题词（核心词）。
  * 同脚本内：低于该脚本 max×0.75 的短/泛词不进核心集；跨脚本互不降权。
- * 全员 0 分（高 df 泛词 / 无切割力）→ **空核**（不得退回全集让泛词 alone 过门）。
- * 无 df 时拉丁等权 / CJK 相对长度仍可切出核心；切不出才空核。
+ * **df 路径**仅当 nDoc ≥ {@link CONTENT_TERM_HIGH_DF_MIN_CORPUS}；过小退回相对长度。
+ * **df=0 语义：** 全员缺席 → 空核；存在缺席词时以 idf(1) 为 bucketMax 基线，
+ * 缺席核与真稀缺（低 df）过门，中高 df 泛词被切。
  */
 export function selectDistinctiveContentTerms(
   contentTerms: readonly string[],
@@ -225,6 +243,46 @@ export function selectDistinctiveContentTerms(
   if (normalized.length === 0) {
     return []
   }
+  const nDoc = options?.corpusDocumentCount
+  const dfMap = options?.termDocumentFrequency
+  // 语料过小：IDF 无统计意义（全覆盖词 idf→0 会误杀真核）→ 退回相对长度
+  const useDf = nDoc != null && nDoc >= CONTENT_TERM_HIGH_DF_MIN_CORPUS && dfMap != null
+
+  if (useDf) {
+    const dfs = normalized.map(term => dfOfTerm(term, dfMap))
+    if (dfs.every(df => df <= 0)) {
+      return []
+    }
+    const hasAbsent = dfs.some(df => df <= 0)
+    const idfAtOne = contentTermIdf(1, nDoc)
+    const scored = normalized.map((term, index) => {
+      const df = dfs[index]!
+      const score = df <= 0 ? idfAtOne : scoreContentTermDistinctiveness(term, normalized, options)
+      return { term, script: contentTermPrimaryScript(term), score, df }
+    })
+    const distinctive: string[] = []
+    for (const script of ['latin', 'cjk', 'other'] as const) {
+      const bucket = scored.filter(row => row.script === script)
+      if (bucket.length === 0) {
+        continue
+      }
+      let bucketMax = Math.max(...bucket.map(row => row.score))
+      if (hasAbsent && bucket.some(row => row.df <= 0)) {
+        bucketMax = Math.max(bucketMax, idfAtOne)
+      }
+      if (bucketMax <= 0) {
+        continue
+      }
+      const threshold = bucketMax * 0.75
+      for (const row of bucket) {
+        if (row.score >= threshold) {
+          distinctive.push(row.term)
+        }
+      }
+    }
+    return distinctive
+  }
+
   const scored = normalized.map(term => ({
     term,
     script: contentTermPrimaryScript(term),
@@ -251,7 +309,7 @@ export function selectDistinctiveContentTerms(
       }
     }
   }
-  return distinctive.length > 0 ? distinctive : normalized
+  return distinctive
 }
 
 /** 该条目是否具备强语义第二证据声明。 */
@@ -475,8 +533,10 @@ export type ContentTermCorroborationCounts = {
   compactContentHitCount: number
   /** 命中紧凑字段的区分性主题词数（交付强佐证主路径） */
   distinctiveCompactHitCount: number
-  /** 命中索引字段的有效 bridge 词数 */
+  /** 命中索引字段的有效 bridge 词数（入池口径） */
   bridgeHitCount: number
+  /** 命中紧凑字段的区分性 bridge 词数（交付强出口） */
+  distinctiveBridgeCompactHitCount: number
   /** 是否具备强语义第二证据声明 */
   strongSemantic: boolean
   /** 是否过佐证门（与 {@link itemCorroboratesContentTerms} 同口径） */
@@ -574,12 +634,24 @@ export function countItemContentTermCorroboration(
   const content = normalizeContentTermsForCorroboration(contentTerms)
   const bridge = normalizeContentTermsForCorroboration(options?.bridgeTerms)
   const strongSemantic = itemHasStrongSemanticDeclaration(item.id, options)
+  const distinctivenessOpts =
+    options?.termDocumentFrequency && options.corpusDocumentCount != null
+      ? {
+          termDocumentFrequency: options.termDocumentFrequency,
+          corpusDocumentCount: options.corpusDocumentCount
+        }
+      : undefined
+  const distinctiveBridge = selectDistinctiveContentTerms(bridge, distinctivenessOpts)
+  const distinctiveBridgeCompactHitCount = distinctiveBridge.filter(term =>
+    itemFieldsHitTerm(item, term, { compactOnly: true })
+  ).length
   if (content.length === 0 && bridge.length === 0) {
     return {
       contentHitCount: 0,
       compactContentHitCount: 0,
       distinctiveCompactHitCount: 0,
       bridgeHitCount: 0,
+      distinctiveBridgeCompactHitCount: 0,
       strongSemantic,
       corroborated: true
     }
@@ -590,6 +662,7 @@ export function countItemContentTermCorroboration(
       compactContentHitCount: 0,
       distinctiveCompactHitCount: 0,
       bridgeHitCount: 0,
+      distinctiveBridgeCompactHitCount: 0,
       strongSemantic,
       corroborated: true
     }
@@ -603,6 +676,7 @@ export function countItemContentTermCorroboration(
       compactContentHitCount,
       distinctiveCompactHitCount,
       bridgeHitCount: bridge.filter(term => itemFieldsHitTerm(item, term)).length,
+      distinctiveBridgeCompactHitCount,
       strongSemantic,
       corroborated: true
     }
@@ -614,6 +688,7 @@ export function countItemContentTermCorroboration(
       compactContentHitCount,
       distinctiveCompactHitCount,
       bridgeHitCount,
+      distinctiveBridgeCompactHitCount,
       strongSemantic,
       corroborated: true
     }
@@ -624,6 +699,7 @@ export function countItemContentTermCorroboration(
       compactContentHitCount,
       distinctiveCompactHitCount,
       bridgeHitCount,
+      distinctiveBridgeCompactHitCount,
       strongSemantic,
       corroborated: true
     }
@@ -635,6 +711,7 @@ export function countItemContentTermCorroboration(
       compactContentHitCount,
       distinctiveCompactHitCount,
       bridgeHitCount,
+      distinctiveBridgeCompactHitCount,
       strongSemantic,
       corroborated: true
     }
@@ -644,6 +721,7 @@ export function countItemContentTermCorroboration(
     compactContentHitCount,
     distinctiveCompactHitCount,
     bridgeHitCount,
+    distinctiveBridgeCompactHitCount,
     strongSemantic,
     corroborated: false
   }
@@ -651,9 +729,9 @@ export function countItemContentTermCorroboration(
 
 /**
  * 是否具备**交付出卡**的强佐证（摘录/书签同标准）。
- * 弱佐证（仅长正文单撞、仅 bridge+类型、核心词缺席的标题/附注泛词撞、泛词 alone）
- * 可入检索池，**不得以任何档位出卡**（含原 need_a_clue 弱卡池；见 buildRecallResult）。
- * 交付主路径：区分性主题词在**紧凑字段**命中；或双桥接 / 桥接+强语义；其余交纯语义 ≥0.60。
+ * 弱佐证（仅长正文单撞、仅 bridge+类型、核心词缺席的标题/附注泛词撞、泛词 alone、
+ * 非区分性 bridge 紧凑撞）可入检索池，**不得以任何档位出卡**。
+ * 交付：区分性 content 紧凑命中；或区分性 bridge 紧凑 ≥2 / ≥1+强语义；其余交纯语义 ≥0.60。
  */
 export function itemHasStrongDeliveryCorroboration(
   item: MemoryItem,
@@ -674,33 +752,37 @@ export function itemHasStrongDeliveryCorroboration(
   if (!counts.corroborated) {
     return false
   }
-  // 区分性主题词紧凑命中 → 强（禁止「泛词标题/附注 + 核心词仅长正文」冒充）
+  // 区分性主题词紧凑命中 → 强
   if (counts.distinctiveCompactHitCount >= 1) {
     return true
   }
-  // 双桥接 / 桥接+强语义：独立第二证据，可确定
-  if (counts.bridgeHitCount >= 2) {
+  // 区分性 bridge 紧凑：≥2，或 ≥1 + 强语义（禁止泛词 bridge + cos 后门）
+  if (counts.distinctiveBridgeCompactHitCount >= 2) {
     return true
   }
-  if (counts.bridgeHitCount >= 1 && counts.strongSemantic) {
+  if (counts.distinctiveBridgeCompactHitCount >= 1 && counts.strongSemantic) {
     return true
   }
-  // 仅长正文 / 仅非区分性紧凑撞 / 仅 bridge+类型 → 弱佐证
+  // 仅长正文 / 非区分性紧凑 / 原始 bridge 票 / 仅 bridge+类型 → 弱佐证
   return false
 }
 
 /**
- * 按全库条目统计 content 词面文档频（归一化 term → 命中条目数）。
- * 供交付/佐证区分性（IDF）；**禁止**用闭集泛词表代替。
+ * 按全库条目统计 content∪bridge 词面文档频（归一化 term → 命中条目数）。
+ * 供交付/佐证区分性（IDF）；bridge 必须进表，否则强出口旁路 df。
  */
 export function buildContentTermDocumentFrequency(
   items: readonly MemoryItem[],
-  contentTerms: readonly string[] | undefined
+  contentTerms: readonly string[] | undefined,
+  bridgeTerms?: readonly string[] | undefined
 ): {
   termDocumentFrequency: ReadonlyMap<string, number>
   corpusDocumentCount: number
 } {
-  const terms = normalizeContentTermsForCorroboration(contentTerms)
+  const terms = normalizeContentTermsForCorroboration([
+    ...(contentTerms ?? []),
+    ...(bridgeTerms ?? [])
+  ])
   const termDocumentFrequency = new Map<string, number>()
   for (const term of terms) {
     let df = 0

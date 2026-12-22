@@ -57,6 +57,9 @@ export function recordBridgeCorroborationObservation(input: {
    * hybrid 早退与成功路径勿开。
    */
   mergeHybridObservation?: boolean
+  /** 与交付同口径 df（content∪bridge） */
+  termDocumentFrequency?: ReadonlyMap<string, number>
+  corpusDocumentCount?: number
 }): void {
   if (!import.meta.env.DEV) {
     return

@@ -560,7 +560,32 @@ export function reinforceBookmarkObjectType(
 }
 
 /**
- * 中文「…的歌 / 一首歌 / 首歌」等作 song 类型锚。
+ * 线索是否隐含 song 类型（量词跨修饰 / 曲目复合词）。
+ * 排除诗歌/歌手/歌剧/歌颂，以及显式载体词文章/笔记/摘录。
+ */
+export function clueImpliesSongObjectType(normalizedClue: string): boolean {
+  if (/(?:文章|笔记|摘录)/.test(normalizedClue)) {
+    return false
+  }
+  if (/(?:诗歌|歌手|歌剧|歌颂)/.test(normalizedClue)) {
+    return false
+  }
+  // 曲目复合：情歌/老歌/新歌/民歌/儿歌/金曲/单曲
+  if (/(?:情|老|新|民|儿)歌|(?:金|单)曲/.test(normalizedClue)) {
+    return true
+  }
+  // 量词或「找首」跨修饰语到「歌」；后接颂/剧/手/功/咏 不是歌曲
+  if (/(?:找)?一?[首个].{0,16}歌(?![颂剧手功咏])/.test(normalizedClue)) {
+    return true
+  }
+  if (/的歌(?![颂剧手功咏])/.test(normalizedClue)) {
+    return true
+  }
+  return false
+}
+
+/**
+ * 中文「…的歌 / 一首歌 / 情歌」等作 song 类型锚。
  * 禁止裸「歌」：避免歌颂/歌剧/歌手误钉。
  */
 export function reinforceSongObjectType(
@@ -570,8 +595,7 @@ export function reinforceSongObjectType(
   if (objectTypes.includes('song')) {
     return objectTypes
   }
-  // 量词或「的」+歌；后接颂/剧/手/功/咏 则不是歌曲类型
-  if (/(?:一?[首个]|的)歌(?![颂剧手功咏])/.test(normalizedClue)) {
+  if (clueImpliesSongObjectType(normalizedClue)) {
     return [...objectTypes, 'song']
   }
   return objectTypes

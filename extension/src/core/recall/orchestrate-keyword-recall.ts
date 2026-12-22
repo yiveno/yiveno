@@ -1007,7 +1007,11 @@ export function recallByKeywordWithParsedClue(
     parsed.objectTypes,
     memoryItemMatchesObjectType
   )
-  const deliveryDf = buildContentTermDocumentFrequency(items, deliveryCorroboration.contentTerms)
+  const deliveryDf = buildContentTermDocumentFrequency(
+    items,
+    deliveryCorroboration.contentTerms,
+    deliveryCorroboration.bridgeTerms
+  )
   const collapsed = collapseRecallMatches(rescored, {
     limit: poolLimit + RECALL_COLLAPSE_BACKFILL_EXTRA,
     ...(effectiveNoteMatches ? { noteMatchTerms: retrievalContentTerms(parsed) } : {})

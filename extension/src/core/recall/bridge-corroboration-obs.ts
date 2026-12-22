@@ -426,6 +426,9 @@ export function buildBridgeCorroborationObsSnapshot(input: {
   queryEmbedDetail?: HybridQueryEmbedNullDetail
   queryEmbedError?: HybridQueryEmbedErrorInfo
   semanticCosSummary?: BridgeCorroborationSemanticCosSummary
+  /** DEV：与交付同口径 df（content∪bridge），防观测失真 */
+  termDocumentFrequency?: ReadonlyMap<string, number>
+  corpusDocumentCount?: number
 }): BridgeCorroborationObsSnapshot {
   const contentTerms = [...input.contentTerms]
   const bridgeTerms = [...input.bridgeTerms]
@@ -433,10 +436,12 @@ export function buildBridgeCorroborationObsSnapshot(input: {
   const limit = input.candidateLimit ?? 24
   const hasObjectTypeOpts =
     Boolean(input.objectTypes && input.objectTypes.length > 0) && input.matchesObjectType != null
+  const hasDf = input.termDocumentFrequency != null && input.corpusDocumentCount != null
   const opts: ContentTermCorroborationOptions | undefined =
     bridgeTerms.length > 0 ||
     (input.strongSemanticItemIds != null && input.strongSemanticItemIds.size > 0) ||
-    hasObjectTypeOpts
+    hasObjectTypeOpts ||
+    hasDf
       ? {
           ...(bridgeTerms.length > 0 ? { bridgeTerms } : {}),
           ...(input.strongSemanticItemIds && input.strongSemanticItemIds.size > 0
@@ -446,6 +451,12 @@ export function buildBridgeCorroborationObsSnapshot(input: {
             ? {
                 objectTypes: input.objectTypes,
                 matchesObjectType: input.matchesObjectType
+              }
+            : {}),
+          ...(hasDf
+            ? {
+                termDocumentFrequency: input.termDocumentFrequency,
+                corpusDocumentCount: input.corpusDocumentCount
               }
             : {})
         }
