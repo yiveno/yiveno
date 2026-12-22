@@ -32,10 +32,13 @@ function bookmark(input: {
       title: input.title,
       url: input.url,
       domain: input.domain
-    },
-    ...(input.tags ? { clues: { tags: input.tags } } : {})
+    }
   })
-  return { ...item, id: input.id }
+  return {
+    ...item,
+    id: input.id,
+    clues: { ...item.clues, title: input.title, tags: input.tags ?? [] }
+  }
 }
 
 function bookmarkTitle(item: MemoryItem): string {
@@ -50,21 +53,24 @@ function poolTitles(result: ReturnType<typeof recallByKeywordWithParsedClue>): s
 }
 
 describe('视频泛找 · 标题含主题词须进池（三形态）', () => {
+  // 类型证据走内容（tag / 标题词面）；host 不作硬门
   const zhPhilosophy = bookmark({
     id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeffff',
     title: '哲学论证是不是抬杠',
     url: 'https://www.youtube.com/watch?v=phil-zh',
-    domain: 'www.youtube.com'
+    domain: 'www.youtube.com',
+    tags: ['video']
   })
   const enMathWithZh = bookmark({
     id: 'bbbbbbbb-cccc-4ddd-8eee-ffffaaaaaaaa',
     title: 'Linear Algebra 数学 Visualization',
     url: 'https://www.youtube.com/watch?v=math-en',
-    domain: 'www.youtube.com'
+    domain: 'www.youtube.com',
+    tags: ['video']
   })
   const iqiyiMarvel = bookmark({
     id: 'cccccccc-dddd-4eee-8fff-aaaabbbbcccc',
-    title: '漫威 复仇者联盟',
+    title: '漫威 复仇者联盟 电影',
     url: 'https://www.iqiyi.com/v_marvel.html',
     domain: 'www.iqiyi.com'
   })
@@ -171,17 +177,19 @@ describe('视频泛找 · LLM 整句/粘类型后缀须剥净后进池', () => {
     id: 'aaaaaaaa-bbbb-4ccc-8ddd-111111111111',
     title: '哲学论证是不是抬杠',
     url: 'https://www.youtube.com/watch?v=phil-llm',
-    domain: 'www.youtube.com'
+    domain: 'www.youtube.com',
+    tags: ['video']
   })
   const zhMath = bookmark({
     id: 'bbbbbbbb-cccc-4ddd-8eee-222222222222',
     title: '线性代数本质 · 数学可视化',
     url: 'https://www.youtube.com/watch?v=math-llm',
-    domain: 'www.youtube.com'
+    domain: 'www.youtube.com',
+    tags: ['video']
   })
   const iqiyiMarvel = bookmark({
     id: 'cccccccc-dddd-4eee-8fff-333333333333',
-    title: '漫威 复仇者联盟',
+    title: '漫威 复仇者联盟 电影',
     url: 'https://www.iqiyi.com/v_marvel_llm.html',
     domain: 'www.iqiyi.com'
   })

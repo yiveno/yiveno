@@ -2,7 +2,7 @@
  * 交付门三不变量（recall-delivery-gate-excerpt-type）：
  * ① 摘录/书签同标准；弱佐证不得 top_pick
  * ② 明确类型线索 → 交付卡全为目标类型或诚实空
- * ③ 补位后交付总数 ≤ RECALL_RESULT_PAGE_SIZE
+ * ③ 补位后交付总数：首屏 PAGE_SIZE · 展开 ≤ MAX_VISIBLE
  */
 import { describe, expect, it } from 'vitest'
 
@@ -11,7 +11,11 @@ import {
   createTextExcerptMemoryItem
 } from '@/core/memory/create-memory-item'
 import type { MemoryItem } from '@/core/memory/memory-item'
-import { RECALL_RESULT_PAGE_SIZE, buildRecallResult } from '@/core/recall/build-recall-result'
+import {
+  RECALL_RESULT_MAX_VISIBLE_DOM,
+  RECALL_RESULT_PAGE_SIZE,
+  buildRecallResult
+} from '@/core/recall/build-recall-result'
 import {
   itemCorroboratesContentTerms,
   selectDistinctiveContentTerms
@@ -25,7 +29,6 @@ import { parseRecallClue } from '@/core/recall/parse-recall-clue'
 import type { RecallMatch } from '@/core/recall/recall-result'
 import { applySaneFusionToResult } from '@/core/recall/sane/apply-sane-fusion-to-result'
 import { SANE_FUSION_TOP_K } from '@/core/recall/sane/fuse-sane-ranking'
-import { itemHasSongPlatformOrUrlEvidence } from '@/core/recall/song-type-item-evidence'
 
 const OWNER = '11111111-1111-4111-8111-111111111111'
 const PROFILE = '22222222-2222-4222-8222-222222222222'
@@ -259,73 +262,70 @@ describe('纠错 · 核心词缺席 + 泛词 alone 不交付', () => {
   })
 })
 
-describe('纠错 · 歌曲来源摘录按 URL 归类', () => {
-  it('auto_extract 来自音乐平台页 → song 类型证据成立；纯文本摘录仍否', () => {
-    const fromMusic = createTextExcerptMemoryItem({
+describe('纠错 · 类型证据走内容理解（无 host 表）', () => {
+  it('非名单来源：内容证据（tag/标题词面）仍归 song', () => {
+    // 库外构造：自建站 URL 不在任何平台名单；靠 enrichment tag + 标题词面
+    const indie = createTextExcerptMemoryItem({
       ownerId: OWNER,
       sourceLocalProfileId: PROFILE,
       now: () => NOW,
       payload: {
-        selectedText: '温柔的歌词摘录片段',
-        sourceUrl: 'https://music.163.com/song?id=186016',
-        pageTitle: '温柔 - 五月天',
-        domain: 'music.163.com'
+        selectedText: '某一段温柔的旋律备注',
+        sourceUrl: 'https://indie-label.example.org/releases/wenrou',
+        pageTitle: '温柔 - 五月天（歌曲页摘录）',
+        domain: 'indie-label.example.org'
       },
       captureEntry: 'context_menu'
     })
-    const plain = excerpt({
-      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0022',
-      title: '周末随笔',
-      // 避免类型词面（歌/曲/song）撞 OBJECT_TYPE_SURFACES
-      text: '听了五月天的温柔，写点心情随笔，不是平台页条目。'
-    })
-    expect(itemHasSongPlatformOrUrlEvidence(fromMusic)).toBe(true)
-    expect(memoryItemMatchesObjectType(fromMusic, 'song')).toBe(true)
-    expect(memoryItemMatchesObjectType(plain, 'song')).toBe(false)
+    const withSongTag = {
+      ...indie,
+      clues: { ...indie.clues, tags: ['song'], title: indie.clues.title ?? indie.payload.pageTitle }
+    }
+    expect(memoryItemMatchesObjectType(withSongTag, 'song')).toBe(true)
   })
 
-  it('歌曲 clue 类型代选：音乐页摘录可进、文本摘录不得占首', () => {
-    const fromMusic = createTextExcerptMemoryItem({
-      ownerId: OWNER,
-      sourceLocalProfileId: PROFILE,
-      now: () => NOW,
-      payload: {
-        selectedText: '某一段温柔歌词',
-        sourceUrl: 'https://music.163.com/song?id=186016',
-        pageTitle: '温柔 - 五月天',
-        domain: 'music.163.com'
-      },
-      captureEntry: 'context_menu'
+  it('名单内 host 但内容非歌曲 → 不得误归 song', () => {
+    // 故意用旧「音乐站」host；标题无歌曲词面、无 song tag → 硬门不得认 song
+    const essayOnMusicSite = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0022',
+      title: '平台年度用户增长报告',
+      url: 'https://music.163.com/news/industry-2026',
+      tags: []
+    })
+    expect(memoryItemMatchesObjectType(essayOnMusicSite, 'song')).toBe(false)
+  })
+
+  it('歌曲 clue 类型代选：有内容证据的摘录可进；无证据文本摘录不得占首', () => {
+    const withEvidence = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0023',
+      title: '温柔 - 五月天',
+      text: '某一段歌词摘录，来自非名单站。',
+      tags: ['song']
     })
     const lyricNote = excerpt({
-      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0023',
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0024',
       title: '心情随笔',
       text: '听着五月天想起往事，其实这篇只是心情摘录。'
     })
     const clue = '五月天的歌'
     const parsed = parseRecallClue(clue, { nowMs: NOW_MS })
-    const result = recallByKeywordWithParsedClue([fromMusic, lyricNote], clue, {
+    const result = recallByKeywordWithParsedClue([withEvidence, lyricNote], clue, {
       nowMs: NOW_MS,
       parsed
     })
     const ids = rankedIds(result)
     expect(ids).not.toContain(lyricNote.id)
-    if (ids.length > 0) {
-      expect(
-        ids.every(id => memoryItemMatchesObjectType(fromMusic, 'song') || id === fromMusic.id)
-      ).toBe(true)
-      for (const id of ids) {
-        const item = id === fromMusic.id ? fromMusic : lyricNote
-        expect(memoryItemMatchesObjectType(item, 'song')).toBe(true)
-      }
+    for (const id of ids) {
+      const item = id === withEvidence.id ? withEvidence : lyricNote
+      expect(memoryItemMatchesObjectType(item, 'song')).toBe(true)
     }
   })
 })
 
 describe('交付门不变量③ · 交付总数硬上限', () => {
-  it('强命中 + SANE 补位全开时交付 ≤ PAGE_SIZE（= SANE topK）', () => {
+  it('强命中 + SANE 补位：展开 ≤ MAX_VISIBLE；首屏常量 = SANE topK', () => {
     expect(SANE_FUSION_TOP_K).toBe(RECALL_RESULT_PAGE_SIZE)
-    const matches: RecallMatch[] = Array.from({ length: 12 }, (_, i) => {
+    const matches: RecallMatch[] = Array.from({ length: 24 }, (_, i) => {
       const item = bookmark({
         id: `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa01${i.toString(16).padStart(2, '0')}`,
         title: `主题命中 ${i}`,
@@ -338,8 +338,8 @@ describe('交付门不变量③ · 交付总数硬上限', () => {
       }
     })
     const a0 = buildRecallResult('主题命中', matches, { contentTerms: ['主题', '命中'] })
-    // A0 池可大于首屏；补位写回必须钉死 ≤5
-    const a1Ids = matches.slice(0, 12).map(m => m.item.id)
+    expect(rankedIds(a0).length).toBeLessThanOrEqual(RECALL_RESULT_MAX_VISIBLE_DOM)
+    const a1Ids = matches.slice(0, 24).map(m => m.item.id)
     const fused = applySaneFusionToResult({
       a0Result: a0,
       a1SelectedIds: a1Ids,
@@ -349,7 +349,7 @@ describe('交付门不变量③ · 交付总数硬上限', () => {
       meta: { status: 'applied' }
     })
     const delivered = rankedIds(fused).length
-    expect(delivered).toBeLessThanOrEqual(RECALL_RESULT_PAGE_SIZE)
-    expect(fused.totalRankedCount).toBeLessThanOrEqual(RECALL_RESULT_PAGE_SIZE)
+    expect(delivered).toBeLessThanOrEqual(RECALL_RESULT_MAX_VISIBLE_DOM)
+    expect(fused.totalRankedCount).toBeLessThanOrEqual(RECALL_RESULT_MAX_VISIBLE_DOM)
   })
 })

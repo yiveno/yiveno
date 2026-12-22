@@ -471,6 +471,10 @@ async function finalizeKeywordResult(
   const keywordLeader = detectSaneKeywordLeader(
     withConditionBoosts.map(m => ({ id: m.item.id, score: m.score }))
   )
+  // 降级交付门与 Hybrid 主路径同参：typeAnchor 硬门 + 硬门口径类型判定（禁止漏参复活异类）
+  const hardGateClue = effectiveParsed.raw || displayClue
+  const typeAnchor = effectiveParsed.typeAnchor
+  const applyHardGate = Boolean(typeAnchor && shouldApplyTypeHardGate(typeAnchor, hardGateClue))
   const keywordBuilt = buildRecallResult(displayClue, withConditionBoosts, {
     contentTerms: deliveryCorroboration.contentTerms,
     ...(deliveryCorroboration.bridgeTerms.length > 0
@@ -478,9 +482,11 @@ async function finalizeKeywordResult(
       : {}),
     ...(options?.noteMatches ? { noteMatches: options.noteMatches } : {}),
     ...(objectTypeOpts ?? {}),
+    ...(typeAnchor ? { typeAnchor } : {}),
     ...(effectiveParsed.objectTypes && effectiveParsed.objectTypes.length > 0
       ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
       : {}),
+    typeHardGateApplied: applyHardGate,
     ...(base.topic
       ? {
           topic: {
@@ -1525,6 +1531,7 @@ export async function fuseHybridMatches(input: {
       : { topPickMinScore: evalOverrides.topPickMinScore }),
     ...(strongSemanticItemIds.size > 0 ? { strongSemanticItemIds } : {}),
     ...(objectTypeOpts ?? {}),
+    ...(typeAnchor ? { typeAnchor } : {}),
     ...(effectiveParsed.objectTypes && effectiveParsed.objectTypes.length > 0
       ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
       : {}),

@@ -5,6 +5,7 @@ import {
   createTextExcerptMemoryItem
 } from '@/core/memory/create-memory-item'
 import {
+  RECALL_RESULT_MAX_VISIBLE_DOM,
   RECALL_RESULT_POOL_LIMIT,
   buildRankedRecallPool,
   buildRecallResult,
@@ -237,20 +238,25 @@ describe('build-recall-result Top/Also 互斥', () => {
     expect(poolNoFilter.map(m => m.item.id)).toEqual([a.id, b.id])
   })
 
-  it(`池上限仍为 RECALL_RESULT_POOL_LIMIT=${RECALL_RESULT_POOL_LIMIT}，超限截断`, () => {
-    const matches: RecallMatch[] = Array.from({ length: RECALL_RESULT_POOL_LIMIT + 10 }, (_, i) => {
-      const item = createBookmarkMemoryItem({
-        ...baseContext,
-        payload: { title: `截断${i}`, url: `https://cap-${i}.example/${i}` }
-      })
-      return { item, score: 40, matchedFields: ['title'] }
-    })
+  it(`交付展开上限 RECALL_RESULT_MAX_VISIBLE_DOM=${RECALL_RESULT_MAX_VISIBLE_DOM}，超限截断`, () => {
+    const matches: RecallMatch[] = Array.from(
+      { length: RECALL_RESULT_MAX_VISIBLE_DOM + 10 },
+      (_, i) => {
+        const item = createBookmarkMemoryItem({
+          ...baseContext,
+          payload: { title: `截断${i}`, url: `https://cap-${i}.example/${i}` }
+        })
+        return { item, score: 40, matchedFields: ['title'] }
+      }
+    )
     const withFilter = buildRankedRecallPool(matches, { withTopConflictFilter: true })
     const withoutFilter = buildRankedRecallPool(matches, { withTopConflictFilter: false })
-    expect(withFilter).toHaveLength(RECALL_RESULT_POOL_LIMIT)
-    expect(withoutFilter).toHaveLength(RECALL_RESULT_POOL_LIMIT)
+    expect(withFilter).toHaveLength(RECALL_RESULT_MAX_VISIBLE_DOM)
+    expect(withoutFilter).toHaveLength(RECALL_RESULT_MAX_VISIBLE_DOM)
     const result = buildRecallResult('截断', matches)
-    expect(result.totalRankedCount).toBe(RECALL_RESULT_POOL_LIMIT)
+    expect(result.totalRankedCount).toBe(RECALL_RESULT_MAX_VISIBLE_DOM)
+    // 折叠余量软顶仍保留 POOL_LIMIT 常量（交付截断与之解耦）
+    expect(RECALL_RESULT_POOL_LIMIT).toBeGreaterThan(RECALL_RESULT_MAX_VISIBLE_DOM)
   })
 
   it('大量同 URL 重复书签不得在折叠前挤掉其它互异组（js→JavaScript）', () => {

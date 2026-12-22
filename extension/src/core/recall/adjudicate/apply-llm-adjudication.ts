@@ -94,9 +94,21 @@ export function applyLlmAdjudicationToResult(
     }
   }
 
-  // found：正常 top_pick；邻域仅 strong+weak
+  // found：邻域仅 strong+weak。
+  // 弱佐证入池（prior=need_a_clue）不得被 LLM 抬回 top_pick——只改序，保持猜测档。
   const head = kept[0] ?? null
   const rest = kept.slice(1)
+  if (prior.outcome === 'need_a_clue') {
+    return {
+      ...base,
+      outcome: 'need_a_clue',
+      topPick: null,
+      alsoPossible: kept,
+      totalRankedCount: kept.length,
+      rerankStatus: 'llm_adjudicate_ok',
+      ...(topReason ? { adjudicationEvidenceReason: topReason } : {})
+    }
+  }
   return {
     ...base,
     outcome: 'top_pick',

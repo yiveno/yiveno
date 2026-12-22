@@ -11,7 +11,6 @@ import type { NoteMatchSet } from '@/core/recall/note-match'
 import type { RecallMatch } from '@/core/recall/recall-result'
 import { scoreNarrowExampleDocFreq } from '@/core/recall/extract-composer-narrow-examples'
 import {
-  RECALL_GENERIC_CLUE_TERMS,
   collectFilterIndexFields,
   compactRecallText,
   expandRecallHostClueVariants,
@@ -23,7 +22,6 @@ import {
 } from '@/core/recall/keyword-filter'
 import { RECALL_ORTHOGRAPHIC_ACRONYM_MAX_LEN } from '@/core/recall/keyword-filter-weights'
 import { timeConfidenceForRelativeLabel } from '@/core/recall/parse-recall-clue'
-import { GENERIC_NON_TOPIC_TERMS } from '@/core/recall/recall-topic'
 import { promoteClueSurfaceBridgeTermsToContent } from '@/core/recall/understand/ground-llm-parse-slots'
 
 /**
@@ -144,18 +142,6 @@ export type ContentTermCorroborationOptions = {
   corpusDocumentCount?: number
 }
 
-/**
- * 既有闭集泛词（RECALL_GENERIC_CLUE_TERMS ∪ GENERIC_NON_TOPIC_TERMS ∪ 弱偏好残留）。
- * **不**新增 clue 专名硬编码表。
- */
-function isListedGenericContentTerm(normalized: string): boolean {
-  return (
-    RECALL_GENERIC_CLUE_TERMS.has(normalized) ||
-    GENERIC_NON_TOPIC_TERMS.has(normalized) ||
-    WEAK_PREFERENCE_RESIDUAL_TERMS.has(normalized)
-  )
-}
-
 /** 词面主脚本：相对长度只在同脚本内比较，避免英/中双语 content 互杀（漫威 vs marvel）。 */
 function contentTermPrimaryScript(term: string): 'latin' | 'cjk' | 'other' {
   if (/[\u4e00-\u9fff]/.test(term)) {
@@ -169,7 +155,9 @@ function contentTermPrimaryScript(term: string): 'latin' | 'cjk' | 'other' {
 
 /**
  * 单词区分性分（越高越像主题核心词）。
- * 优先既有 IDF 切割分 {@link scoreNarrowExampleDocFreq}；无 df 时用**同脚本**相对长度。
+ * **泛词判定：** 只用语料 df / {@link scoreNarrowExampleDocFreq}（禁止闭集词表兜底）。
+ * **无 df：** 全员等权 1（换库/换语言成立；短核如 dpr 不被 paper 长度误杀；
+ * CJK 多词时另用同脚本相对长度作机制切分——仍非词表）。
  */
 export function scoreContentTermDistinctiveness(
   term: string,
@@ -180,9 +168,10 @@ export function scoreContentTermDistinctiveness(
   }
 ): number {
   const normalized = normalizeRecallText(term)
-  if (!normalized || isListedGenericContentTerm(normalized)) {
+  if (!normalized) {
     return 0
   }
+  // 弱偏好残留已在 normalizeContentTerms 剥掉；此处不再用泛词闭集打 0 分
   const nDoc = options?.corpusDocumentCount
   const dfMap = options?.termDocumentFrequency
   if (nDoc != null && nDoc > 0 && dfMap) {
@@ -197,11 +186,11 @@ export function scoreContentTermDistinctiveness(
     }
   }
   const script = contentTermPrimaryScript(normalized)
-  // 拉丁无 df：非闭集泛词等权（避免 dpr 被 paper/arxiv 相对长度误杀）
+  // 拉丁无 df：等权（跨库/跨语言：不依赖词表，也不用相对长度误杀缩写核）
   if (script === 'latin') {
     return 1
   }
-  // CJK / other：同脚本相对长度（量子计算 vs 课程）
+  // CJK / other 无 df：同脚本相对长度（机制切分短框词 vs 长主题复合，非闭集词表）
   const sameScript = allTerms
     .map(t => normalizeRecallText(t))
     .filter(t => t && contentTermPrimaryScript(t) === script)

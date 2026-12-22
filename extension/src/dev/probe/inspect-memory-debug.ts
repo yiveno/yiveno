@@ -57,7 +57,7 @@ export async function recallProbe(input: {
           matchedFields: result.topPick.matchedFields
         }
       : null,
-    alsoPossible: result.alsoPossible.slice(0, 10).map(m => ({
+    alsoPossible: result.alsoPossible.slice(0, 5).map(m => ({
       ...displayFields(m.item),
       score: m.score,
       matchedFields: m.matchedFields

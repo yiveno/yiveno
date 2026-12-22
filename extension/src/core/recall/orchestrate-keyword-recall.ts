@@ -54,8 +54,6 @@ import {
   RECALL_OBJECT_TYPE_CANONICAL_SURFACES,
   RECALL_OBJECT_TYPE_LEXICON
 } from '@/core/recall/parse-recall-clue-lexicon'
-import { itemHasSongPlatformOrUrlEvidence } from '@/core/recall/song-type-item-evidence'
-import { itemHasVideoPlatformOrUrlEvidence } from '@/core/recall/video-type-item-evidence'
 import type {
   ParsedRecallClue,
   RecallObjectType,
@@ -350,10 +348,10 @@ export function filterMatchesByParsedTimeRange(
 }
 
 /**
- * 类型证据用紧凑字段 blob（与书签同权）。
- * **不含** selectedText / textExcerpt——摘录不得因正文偶发「歌曲/视频」冒充类型。
- * **keywords：** 仅书签计入（标题/URL enrichment）；摘录 keywords 常从正文抽出，计入会放宽类型门。
- * 视频平台 host / URL 形态另见 {@link itemHasVideoPlatformOrUrlEvidence}。
+ * 类型硬门用内容证据 blob（书签/摘录同权）。
+ * **认：** tags（enrichment objectType）/ title / summary(synopsis) / note / pageTitle / sourceLabel
+ * **不认：** selectedText / textExcerpt（正文污染）；url / domain / host（仅软排，不作硬门）
+ * **keywords：** 仅书签计入（标题侧 enrichment）；摘录 keywords 常从正文抽出，不计。
  */
 function collectItemMatchBlob(item: MemoryItem): string {
   const { clues } = item
@@ -369,11 +367,10 @@ function collectItemMatchBlob(item: MemoryItem): string {
     clues.title,
     clues.summary,
     ...noteParts,
-    clues.domain,
     ...clues.tags,
     ...(item.type === 'bookmark'
-      ? [...clues.keywords, item.payload.title, item.payload.url, item.payload.domain]
-      : [item.payload.pageTitle, item.payload.sourceUrl ?? '', item.payload.sourceLabel ?? ''])
+      ? [...clues.keywords, item.payload.title]
+      : [item.payload.pageTitle, item.payload.sourceLabel ?? ''])
   ].filter((value): value is string => Boolean(value))
 
   // 保留空格：compact 会把 notes+on+g 粘成 notesong，伪命中 song
@@ -447,14 +444,11 @@ export function shouldApplyTypeHardGate(typeAnchor: RecallObjectType, clue: stri
 /**
  * 条目是否像指定对象类型（软加分 / 约束邻域主证据）。
  *
- * 证据规则：
+ * 证据规则（内容理解 · 无 host 表）：
  * - bookmark（objectType）：资产 kind → MemoryItem.type === 'bookmark'
- * - 其余：tags 含 slug，或标题/域名/正文/附注/URL/keywords 含词典词面
- *   （跳过 clueOnly；ASCII 词边界）
- * - video 额外：闭集视频平台 host / URL 路径形态（内容类型证据；**不**按书签 vs 摘录整类排除；
- *   **禁止** enrichment 据此写 tag——见 `video-type-item-evidence.ts`）
- * - song 额外：闭集音乐平台 host / 曲目路径形态（书签与 auto_extract 摘录同源看 URL；
- *   **禁止** enrichment 据此写 tag——见 `song-type-item-evidence.ts`）
+ * - 其余：tags 含 slug（enrichment objectType），或紧凑字段词典词面
+ *   （title / summary / note / pageTitle；跳过 clueOnly；ASCII 词边界）
+ * - **禁止** host/domain/URL 路径作硬门放行或拦截（域名仅软排）
  *
  * 注意：article 软加分**不含**「凡摘录/书签皆文章」——否则全库齐加分压扁排序。
  * 硬门空集判定另见 {@link memoryItemMatchesObjectTypeForHardGate}。
@@ -475,21 +469,7 @@ export function memoryItemMatchesObjectType(
 
   const blob = collectItemMatchBlob(item)
   const surfaces = OBJECT_TYPE_SURFACES.get(objectType) ?? []
-  if (surfaces.some(surface => surface.length > 0 && itemBlobHasSurface(blob, surface))) {
-    return true
-  }
-
-  // 视频：平台 host / 看片路径 = 内容类型证据（书签电影无「电影」词面时硬门不得整类清空）
-  if (objectType === 'video') {
-    return itemHasVideoPlatformOrUrlEvidence(item)
-  }
-
-  // 歌曲：平台 host / 曲目路径 = 内容类型证据（来源页类型；文本摘录不得仅凭正文占 song）
-  if (objectType === 'song') {
-    return itemHasSongPlatformOrUrlEvidence(item)
-  }
-
-  return false
+  return surfaces.some(surface => surface.length > 0 && itemBlobHasSurface(blob, surface))
 }
 
 /**
@@ -600,7 +580,10 @@ function getConstraintFilteredPool(
 
   let pool = items
   if (types && types.length > 0) {
-    pool = pool.filter(item => types.some(type => memoryItemMatchesObjectType(item, type)))
+    // 与交付类型硬门同口径（article 认载体；不依赖摘录正文 enrichment 打标）
+    pool = pool.filter(item =>
+      types.some(type => memoryItemMatchesObjectTypeForHardGate(item, type))
+    )
   }
   if (range && timeConfidence === 'high') {
     pool = pool.filter(item => memoryItemInTimeRange(item, range))
@@ -623,7 +606,10 @@ export function recallMatchesByConstraintNeighborhood(
 
   let pool = items
   if (types && types.length > 0) {
-    pool = pool.filter(item => types.some(type => memoryItemMatchesObjectType(item, type)))
+    // 与交付类型硬门同口径（article 认载体；不依赖摘录正文 enrichment 打标）
+    pool = pool.filter(item =>
+      types.some(type => memoryItemMatchesObjectTypeForHardGate(item, type))
+    )
   }
   if (range && timeConfidence === 'high') {
     pool = pool.filter(item => memoryItemInTimeRange(item, range))
@@ -991,6 +977,7 @@ export function recallByKeywordWithParsedClue(
       : {}),
     ...(effectiveNoteMatches ? { noteMatches: effectiveNoteMatches } : {}),
     ...(deliveryObjectTypeOpts ?? {}),
+    ...(typeAnchor ? { typeAnchor } : {}),
     ...(parsed.objectTypes && parsed.objectTypes.length > 0
       ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
       : {}),

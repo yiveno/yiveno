@@ -530,16 +530,21 @@ describe('recallByKeywordWithParsedClue', () => {
   })
 
   it('literal WWII in title is recallable without topic seed', () => {
-    const item = createBookmarkMemoryItem({
+    const raw = createBookmarkMemoryItem({
       ownerId: OWNER,
       sourceLocalProfileId: PROFILE,
       payload: {
-        title: 'WWII documentary — BBC News',
+        title: 'WWII documentary video — BBC News',
         url: 'https://www.youtube.com/watch?v=wwii-doc'
       }
     })
-    // 无 host→类型表时不自动钉 video；召回靠标题字面 WWII
+    // 类型硬门靠标题词面 video；禁止 host 表；主题仍靠标题字面 WWII（无 topic seed）
+    const item = {
+      ...raw,
+      clues: { ...raw.clues, title: 'WWII documentary video — BBC News', tags: [] }
+    }
     expect(item.clues.tags).not.toContain('video')
+    expect(memoryItemMatchesObjectType(item, 'video')).toBe(true)
     expect(item.clues.keywords).not.toEqual(expect.arrayContaining(['wwii']))
 
     const english = recallByKeywordWithParsedClue([item], 'wwii related video', {
@@ -550,14 +555,23 @@ describe('recallByKeywordWithParsedClue', () => {
   })
 
   it('literal Changchun in title is recallable without economy topic seed', () => {
-    const item = createBookmarkMemoryItem({
+    const raw = createBookmarkMemoryItem({
       ownerId: OWNER,
       sourceLocalProfileId: PROFILE,
       payload: {
-        title: 'Will Changchun become a bankrupt capital city as growth slows?',
+        title: 'Will Changchun become a bankrupt capital city as growth slows? video report',
         url: 'https://www.youtube.com/watch?v=_weXNUQ5NS4'
       }
     })
+    const item = {
+      ...raw,
+      clues: {
+        ...raw.clues,
+        title: 'Will Changchun become a bankrupt capital city as growth slows? video report',
+        tags: []
+      }
+    }
+    expect(memoryItemMatchesObjectType(item, 'video')).toBe(true)
     const result = recallByKeywordWithParsedClue([item], 'changchun city video', {
       nowMs: NOW_MS
     })

@@ -106,12 +106,14 @@ export function buildRankedRecallPool(
   collapsedGroups: RecallMatch[],
   options: { withTopConflictFilter: boolean }
 ): RecallMatch[] {
+  // 交付展开上限：≤ MAX_VISIBLE（首屏 PAGE_SIZE 由 UI 切；池软顶 POOL_LIMIT 仅折叠余量）
+  const deliveryCap = RECALL_RESULT_MAX_VISIBLE_DOM
   if (collapsedGroups.length === 0) {
     return []
   }
 
   if (!options.withTopConflictFilter) {
-    return collapsedGroups.slice(0, RECALL_RESULT_POOL_LIMIT)
+    return collapsedGroups.slice(0, deliveryCap)
   }
 
   const best = collapsedGroups[0]
@@ -125,7 +127,7 @@ export function buildRankedRecallPool(
       continue
     }
     pool.push(candidate)
-    if (pool.length >= RECALL_RESULT_POOL_LIMIT) {
+    if (pool.length >= deliveryCap) {
       break
     }
   }
@@ -159,6 +161,11 @@ export function buildRecallResult(
      * 线索明确类型约束；与 {@link matchesObjectType} 一起作单桥接第二证据。
      */
     objectTypes?: readonly RecallObjectType[]
+    /**
+     * 类型硬门锚（优先于 objectTypes 做交付代选滤）。
+     * 有 typeAnchor 时交付只认该锚；无锚才回退 objectTypes 列表。
+     */
+    typeAnchor?: RecallObjectType
     /**
      * 软类型判定（通常 `memoryItemMatchesObjectType`）——佐证第四条 bridge+类型。
      */
@@ -215,16 +222,18 @@ export function buildRecallResult(
         }
       : undefined
   const similarityByIdForDelivery = options?.semanticSimilarityById
-  // 类型代选硬约束：仅当上游已启用类型硬门时再滤一道（硬门口径；与预筛同集合，防漏网）
-  // 未硬切（如裸 clip）不在此用 objectTypes 二次硬空——否则误杀宽类型软排金标。
+  // 类型代选硬约束：以 typeAnchor 为准（有锚只认锚）；无锚才回退 objectTypes
+  // 仅当上游 typeHardGateApplied；未硬切不二次硬空。
+  const typeAnchor = options?.typeAnchor
   const typeConstrainedGroups =
-    options?.typeHardGateApplied === true &&
-    objectTypes &&
-    objectTypes.length > 0 &&
-    matchesObjectTypeForHardGate
-      ? collapsedGroups.filter(match =>
-          objectTypes.some(type => matchesObjectTypeForHardGate(match.item, type))
-        )
+    options?.typeHardGateApplied === true && matchesObjectTypeForHardGate
+      ? typeAnchor
+        ? collapsedGroups.filter(match => matchesObjectTypeForHardGate(match.item, typeAnchor))
+        : objectTypes && objectTypes.length > 0
+          ? collapsedGroups.filter(match =>
+              objectTypes.some(type => matchesObjectTypeForHardGate(match.item, type))
+            )
+          : collapsedGroups
       : collapsedGroups
   // 硬佐证走 filterMatches…（候选池 df → 区分性主题词；泛词 alone 不过）
   const corroboratedGroups = hasCorroborationTerms

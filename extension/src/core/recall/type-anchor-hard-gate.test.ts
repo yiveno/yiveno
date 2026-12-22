@@ -222,12 +222,13 @@ describe('typeAnchor · video 硬门不挡书签形态视频内容', () => {
     }
   }
 
-  it('爱奇艺电影书签（标题无 video 词面）过 video 硬门；歌曲书签不污染', () => {
+  it('电影内容证据（标题词面/tag）过 video 硬门；歌曲书签不污染；host 不作硬门', () => {
+    // 内容理解：标题含「电影」；故意用非名单 host，证明不靠平台表
     const movie = bookmark({
       id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
-      title: '漫威 复仇者联盟',
-      url: 'https://www.iqiyi.com/v_19rr7p0g.html',
-      domain: 'www.iqiyi.com'
+      title: '漫威 复仇者联盟 电影',
+      url: 'https://stream.example.org/v_19rr7p0g.html',
+      domain: 'stream.example.org'
     })
     const songBm = bookmark({
       id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
@@ -236,12 +237,19 @@ describe('typeAnchor · video 硬门不挡书签形态视频内容', () => {
       domain: 'music.163.com',
       tags: ['song']
     })
-    expect(movie.clues.tags).not.toContain('video')
+    // host 在「旧名单」但无 video 内容证据 → 不得硬门认 video
+    const musicHostEssay = bookmark({
+      id: 'abababab-abab-4aba-8aba-abababababab',
+      title: '音乐产业报告',
+      url: 'https://www.youtube.com/watch?v=report',
+      domain: 'www.youtube.com'
+    })
     expect(memoryItemMatchesObjectType(movie, 'video')).toBe(true)
     expect(memoryItemMatchesObjectType(songBm, 'video')).toBe(false)
+    expect(memoryItemMatchesObjectType(musicHostEssay, 'video')).toBe(false)
 
     const clue = '想看漫威电影'
-    const result = recallByKeywordWithParsedClue([movie, songBm], clue, {
+    const result = recallByKeywordWithParsedClue([movie, songBm, musicHostEssay], clue, {
       nowMs: NOW_MS,
       parsed: withVideoContent(clue, ['漫威'])
     })
@@ -252,18 +260,20 @@ describe('typeAnchor · video 硬门不挡书签形态视频内容', () => {
     expect(pool.some(match => match.item.id === songBm.id)).toBe(false)
   })
 
-  it('youtu.be / youtube.com 书签均认 video；标题对齐时可召回', () => {
+  it('内容证据 tag 认 video；标题对齐时可召回（不靠 host）', () => {
     const ytCom = bookmark({
       id: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
       title: '哲学论证是不是抬杠',
       url: 'https://www.youtube.com/watch?v=phil01',
-      domain: 'www.youtube.com'
+      domain: 'www.youtube.com',
+      tags: ['video']
     })
     const ytBe = bookmark({
       id: '99999999-9999-4999-8999-999999999999',
       title: '哲学论证是不是抬杠',
-      url: 'https://youtu.be/phil01',
-      domain: 'youtu.be'
+      url: 'https://cdn.example.org/phil01',
+      domain: 'cdn.example.org',
+      tags: ['video']
     })
     expect(memoryItemMatchesObjectType(ytCom, 'video')).toBe(true)
     expect(memoryItemMatchesObjectType(ytBe, 'video')).toBe(true)
@@ -305,12 +315,13 @@ describe('typeAnchor · video 硬门不挡书签形态视频内容', () => {
     expect(result.parsed?.typeAnchor).toBe('video')
   })
 
-  it('歌曲型线索不被视频平台书签污染', () => {
+  it('歌曲型线索不被视频内容书签污染', () => {
     const movie = bookmark({
       id: 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff',
-      title: '漫威 配乐欣赏',
-      url: 'https://www.iqiyi.com/v_score.html',
-      domain: 'iqiyi.com'
+      title: '漫威 配乐欣赏 电影',
+      url: 'https://stream.example.org/v_score.html',
+      domain: 'stream.example.org',
+      tags: ['video']
     })
     const songBm = bookmark({
       id: 'cccccccc-dddd-4eee-8fff-aaaaaaaaaaaa',
@@ -337,18 +348,19 @@ describe('typeAnchor · video 硬门不挡书签形态视频内容', () => {
    * 类型证据根本没机会判 → 整类 0 卡「没有相关的视频」。
    * 线索原文已出现的桥接词须当 content 佐证（非灰名单同义）。
    */
-  it('无实体词视频泛找：英文 content + 线索表面中文 bridge → 平台书签进邻域', () => {
+  it('无实体词视频泛找：英文 content + 线索表面中文 bridge → 内容证据书签进邻域', () => {
     const movie = bookmark({
       id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeffff',
-      title: '漫威 复仇者联盟',
-      url: 'https://www.iqiyi.com/v_marvel.html',
-      domain: 'www.iqiyi.com'
+      title: '漫威 复仇者联盟 电影',
+      url: 'https://stream.example.org/v_marvel.html',
+      domain: 'stream.example.org'
     })
     const mathYt = bookmark({
       id: 'bbbbbbbb-cccc-4ddd-8eee-ffffaaaaaaaa',
       title: '线性代数本质 · 数学可视化',
       url: 'https://www.youtube.com/watch?v=math01',
-      domain: 'www.youtube.com'
+      domain: 'www.youtube.com',
+      tags: ['video']
     })
     const songBm = bookmark({
       id: 'cccccccc-dddd-4eee-8fff-aaaabbbbcccc',

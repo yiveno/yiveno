@@ -6,10 +6,10 @@
  */
 
 import {
-  RECALL_RESULT_PAGE_SIZE,
+  RECALL_RESULT_MAX_VISIBLE_DOM,
   RECALL_RESULT_POOL_LIMIT
 } from '@/core/recall/build-recall-result'
-import { applySaneAbstainGate, SANE_FUSION_TOP_K } from '@/core/recall/sane/fuse-sane-ranking'
+import { applySaneAbstainGate } from '@/core/recall/sane/fuse-sane-ranking'
 import type { SaneFusionMeta } from '@/core/recall/sane/sane-types'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
 
@@ -103,8 +103,8 @@ export function applySaneFusionToResult(input: {
     }
   }
 
-  // 交付硬上限：补位写回不得超过首屏条数（与 SANE_FUSION_TOP_K 对齐）
-  const deliveryCap = Math.min(SANE_FUSION_TOP_K, RECALL_RESULT_PAGE_SIZE)
+  // 交付展开上限 ≤ MAX_VISIBLE；首屏 PAGE_SIZE 由 UI 切（SANE_FUSION_TOP_K 对齐首屏）
+  const deliveryCap = RECALL_RESULT_MAX_VISIBLE_DOM
   const orderedMatches: RecallMatch[] = []
   for (const id of fused.rankedIds) {
     const match = byId.get(id)
@@ -124,17 +124,24 @@ export function applySaneFusionToResult(input: {
     }
   }
 
-  // 保留 A0 的 outcome 门（top_pick vs need_a_clue），除非只剩空
+  // no_match 不复活：A0 诚实空则保持空，禁止融合补位抬成 need_a_clue/top_pick
+  if (input.a0Result.outcome === 'no_match') {
+    return {
+      ...input.a0Result,
+      outcome: 'no_match',
+      topPick: null,
+      alsoPossible: [],
+      totalRankedCount: 0,
+      emptyKind: input.a0Result.emptyKind ?? 'unconstrained',
+      relatedGuess: null,
+      saneFusion
+    }
+  }
+
+  // 保留 A0 的 outcome 门（top_pick vs need_a_clue）
   let outcome = input.a0Result.outcome
   if (fused.mode === 'abstain_keep_top1') {
-    outcome =
-      input.a0Result.outcome === 'need_a_clue'
-        ? 'need_a_clue'
-        : input.a0Result.outcome === 'no_match'
-          ? 'need_a_clue'
-          : 'top_pick'
-  } else if (input.a0Result.outcome === 'no_match') {
-    outcome = 'need_a_clue'
+    outcome = input.a0Result.outcome === 'need_a_clue' ? 'need_a_clue' : 'top_pick'
   }
 
   /**
@@ -152,13 +159,13 @@ export function applySaneFusionToResult(input: {
   }
 
   const { emptyKind: _a0EmptyKind, ...a0Rest } = input.a0Result
+  // no_match 已在上方早退；此处 outcome 仅 top_pick / need_a_clue
   return {
     ...a0Rest,
     outcome,
     topPick,
     alsoPossible,
     totalRankedCount: (topPick ? 1 : 0) + alsoPossible.length,
-    ...(outcome === 'no_match' ? { emptyKind: input.a0Result.emptyKind ?? 'unconstrained' } : {}),
     saneFusion
   }
 }

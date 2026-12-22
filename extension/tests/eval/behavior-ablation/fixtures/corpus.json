@@ -988,9 +988,9 @@
       "dedupeSourceKey": "https://gear.example.com/ablation/hiking/vibram-0"
     },
     "clues": {
-      "keywords": ["hiking", "trail", "boots", "pack", "vibram", "sole", "code"],
+      "keywords": ["hiking", "trail", "boots", "pack", "vibram", "sole"],
       "entities": [],
-      "tags": ["hiking", "vibram", "code"],
+      "tags": ["hiking", "vibram"],
       "openCount": 33,
       "title": "Field notes on vibram sole for hiking trail boots",
       "textExcerpt": "Weekend hiking trail boots report focused on vibram sole after twenty miles.",
@@ -2487,9 +2487,9 @@
       "dedupeSourceKey": "https://lensrentals.example.com/ablation/photography/macro-1"
     },
     "clues": {
-      "keywords": ["lens", "camera", "aperture", "focus", "macro", "rail", "quote"],
+      "keywords": ["lens", "camera", "aperture", "focus", "macro", "rail"],
       "entities": [],
-      "tags": ["photography", "macro", "quote"],
+      "tags": ["photography", "macro"],
       "openCount": 23,
       "title": "lens camera aperture review: macro rail",
       "textExcerpt": "Buying guide excerpt focused on macro rail tradeoffs.",
@@ -2537,9 +2537,9 @@
       "dedupeSourceKey": "https://lensrentals.example.com/ablation/photography/anamorphic-2"
     },
     "clues": {
-      "keywords": ["lens", "camera", "aperture", "focus", "anamorphic", "flare", "quote"],
+      "keywords": ["lens", "camera", "aperture", "focus", "anamorphic", "flare"],
       "entities": [],
-      "tags": ["photography", "anamorphic", "quote"],
+      "tags": ["photography", "anamorphic"],
       "openCount": 24,
       "title": "Why anamorphic flare for street lens camera aperture",
       "textExcerpt": "Buying guide excerpt focused on anamorphic flare tradeoffs.",

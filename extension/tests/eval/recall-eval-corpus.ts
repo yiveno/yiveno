@@ -384,6 +384,8 @@ export function buildRecallEvalCorpus(): MemoryItem[] {
           sourceUrl: 'https://essays.example.com/remote-work-habits-half',
           pageTitle: 'Remote work habits (draft)'
         },
+        // 类型证据显式 tags：禁止依赖摘录正文 enrichment 打 article（正文污染已拆）
+        clues: { tags: ['article'] },
         now: () => '2026-07-20T09:00:00.000Z'
       }),
       RECALL_EVAL_IDS.halfReadArticleExcerpt,

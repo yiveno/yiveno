@@ -121,10 +121,12 @@ function appendCanonicalKeywordsForTypes(
 /**
  * 根据原始字段推断 enrichment。
  * 调用方负责与已有 clues 合并。
+ * **objectType 打标：** 仅 title + note（+ 书签无长正文）；**不含** `text`（摘录 selectedText）——
+ * 防正文偶发「歌曲/视频」污染 tags，冒充实 capture 类型证据。
  */
 export function enrichMemoryClues(input: EnrichMemoryCluesInput): MemoryClueEnrichment {
-  const textBlob = [input.title, input.text, input.note].filter(Boolean).join('\n')
-  const objectTypes = detectObjectTypesFromText(textBlob)
+  const typeBlob = [input.title, input.note].filter(Boolean).join('\n')
+  const objectTypes = detectObjectTypesFromText(typeBlob)
   const keywords: string[] = []
   appendCanonicalKeywordsForTypes(keywords, objectTypes)
 
