@@ -1,5 +1,6 @@
 /**
- * hosted 上游自动重试：条件 / 退避 / Retry-After / 非 retryable 零重试。
+ * hosted 上游自动重试（deadline 制）：慢成功 / 时间门 / 不睡穿。
+ * 时钟全部注入，不真等。
  */
 import { describe, expect, test } from 'bun:test'
 import { AiProviderError } from './ai-provider-error'
@@ -9,7 +10,12 @@ import {
   resolveHostedRetryDelayMs,
   toHostedCompleteFailureFields
 } from './hosted-provider-retry'
-import { HOSTED_RETRY_AFTER_CAP_MS } from './hosted-provider-budget'
+import {
+  HOSTED_RETRY_AFTER_CAP_MS,
+  HOSTED_RETRY_MIN_REMAINING_MS,
+  HOSTED_WORKER_DEADLINE_MS,
+  clampHostedRetryDelayMs
+} from './hosted-provider-budget'
 
 const meta = { taskKind: 'nlu', model: 'deepseek-flash', subjectId: 'user-1' }
 
@@ -23,6 +29,20 @@ function providerErr(
     causeMessage: `test_${kind}`,
     ...extras
   })
+}
+
+/** 可变时钟：advance 推进「现在」。 */
+function createClock(startMs = 0) {
+  let now = startMs
+  return {
+    nowMs: () => now,
+    advance: (ms: number) => {
+      now += ms
+    },
+    set: (ms: number) => {
+      now = ms
+    }
+  }
 }
 
 describe('isRetryableAiProviderKind', () => {
@@ -45,7 +65,7 @@ describe('isRetryableAiProviderKind', () => {
   })
 })
 
-describe('resolveHostedRetryDelayMs', () => {
+describe('resolveHostedRetryDelayMs / clampHostedRetryDelayMs', () => {
   test('有 Retry-After 时封顶', () => {
     expect(
       resolveHostedRetryDelayMs(providerErr('rate_limit_minute', { retryAfterMs: 21_000 }))
@@ -60,28 +80,55 @@ describe('resolveHostedRetryDelayMs', () => {
     expect(delay).toBeGreaterThanOrEqual(200)
     expect(delay).toBeLessThanOrEqual(400)
   })
+
+  test('退避大于/等于剩余 → null（不睡穿）；小于则原样', () => {
+    expect(clampHostedRetryDelayMs(10_000, 4_000)).toBeNull()
+    expect(clampHostedRetryDelayMs(4_000, 4_000)).toBeNull()
+    expect(clampHostedRetryDelayMs(1_500, 4_000)).toBe(1_500)
+    expect(clampHostedRetryDelayMs(5_000, 3_500)).toBeNull()
+  })
 })
 
-describe('completeWithHostedRetry', () => {
-  test('429 + Retry-After → 重试后成功；只再调 1 次', async () => {
+describe('completeWithHostedRetry · deadline', () => {
+  test('慢成功：上游 8s 返回成功，零重试；首次 attempt 超时≈deadline', async () => {
+    const clock = createClock(0)
+    let calls = 0
+    const timeouts: number[] = []
+    const result = await completeWithHostedRetry(
+      async attemptTimeoutMs => {
+        calls += 1
+        timeouts.push(attemptTimeoutMs)
+        clock.advance(8_000)
+        return { text: 'ok', model: 'deepseek-flash', providerId: 'deepseek' }
+      },
+      meta,
+      { nowMs: clock.nowMs, sleep: async () => undefined }
+    )
+    expect(result.text).toBe('ok')
+    expect(calls).toBe(1)
+    expect(timeouts[0]).toBe(HOSTED_WORKER_DEADLINE_MS)
+    expect(timeouts[0]!).toBeGreaterThanOrEqual(10_000)
+  })
+
+  test('快 429 + Retry-After → 重试后成功；只再调 1 次', async () => {
+    const clock = createClock(0)
     let calls = 0
     const sleeps: number[] = []
     const result = await completeWithHostedRetry(
       async () => {
         calls += 1
         if (calls === 1) {
+          clock.advance(50)
           throw providerErr('rate_limit_minute', { status: 429, retryAfterMs: 800 })
         }
-        return {
-          text: 'ok',
-          model: 'deepseek-flash',
-          providerId: 'deepseek'
-        }
+        return { text: 'ok', model: 'deepseek-flash', providerId: 'deepseek' }
       },
       meta,
       {
+        nowMs: clock.nowMs,
         sleep: async ms => {
           sleeps.push(ms)
+          clock.advance(ms)
         },
         random: () => 0
       }
@@ -91,16 +138,24 @@ describe('completeWithHostedRetry', () => {
     expect(sleeps).toEqual([800])
   })
 
-  test('5xx 重试后仍失败 → 抛最后一次错误；共 2 次调用', async () => {
+  test('快 5xx 重试后仍失败 → 抛最后一次；共 2 次调用', async () => {
+    const clock = createClock(0)
     let calls = 0
     await expect(
       completeWithHostedRetry(
         async () => {
           calls += 1
+          clock.advance(20)
           throw providerErr('upstream_5xx', { status: 503 })
         },
         meta,
-        { sleep: async () => undefined, random: () => 0 }
+        {
+          nowMs: clock.nowMs,
+          sleep: async ms => {
+            clock.advance(ms)
+          },
+          random: () => 0
+        }
       )
     ).rejects.toMatchObject({ kind: 'upstream_5xx', status: 503 })
     expect(calls).toBe(2)
@@ -146,7 +201,88 @@ describe('completeWithHostedRetry', () => {
     expect(calls).toBe(1)
   })
 
-  test('上游超时分类字段透传；retryable=true', () => {
+  test('上游挂满 deadline → timeout、零重试、总耗时≤deadline+容差', async () => {
+    const clock = createClock(0)
+    let calls = 0
+    const t0 = clock.nowMs()
+    await expect(
+      completeWithHostedRetry(
+        async attemptTimeoutMs => {
+          calls += 1
+          clock.advance(attemptTimeoutMs)
+          throw providerErr('timeout', { status: 408 })
+        },
+        meta,
+        {
+          nowMs: clock.nowMs,
+          sleep: async () => {
+            throw new Error('不应进入 sleep/重试')
+          }
+        }
+      )
+    ).rejects.toMatchObject({ kind: 'timeout' })
+    expect(calls).toBe(1)
+    expect(clock.nowMs() - t0).toBeLessThanOrEqual(HOSTED_WORKER_DEADLINE_MS + 50)
+  })
+
+  test('失败时剩余不足 3s → 不重试直接抛', async () => {
+    const clock = createClock(0)
+    let calls = 0
+    await expect(
+      completeWithHostedRetry(
+        async () => {
+          calls += 1
+          // 失败后剩余 = 11000 - 8500 = 2500 ≤ 3000
+          clock.set(HOSTED_WORKER_DEADLINE_MS - HOSTED_RETRY_MIN_REMAINING_MS + 500)
+          throw providerErr('network')
+        },
+        meta,
+        {
+          nowMs: clock.nowMs,
+          sleep: async () => {
+            throw new Error('不应重试')
+          }
+        }
+      )
+    ).rejects.toMatchObject({ kind: 'network' })
+    expect(calls).toBe(1)
+  })
+
+  test('Retry-After 大于剩余预算 → 不睡穿 deadline', async () => {
+    const clock = createClock(0)
+    let calls = 0
+    const sleeps: number[] = []
+    // 失败后剩余 3500 > 3000；Retry-After 60s → resolve 封顶 1500 → 短睡且不越过 deadline
+    await expect(
+      completeWithHostedRetry(
+        async () => {
+          calls += 1
+          if (calls === 1) {
+            clock.set(HOSTED_WORKER_DEADLINE_MS - 3_500)
+            throw providerErr('rate_limit_minute', { status: 429, retryAfterMs: 60_000 })
+          }
+          throw providerErr('rate_limit_minute', { status: 429 })
+        },
+        meta,
+        {
+          nowMs: clock.nowMs,
+          sleep: async ms => {
+            sleeps.push(ms)
+            const before = clock.nowMs()
+            clock.advance(ms)
+            expect(clock.nowMs()).toBeLessThanOrEqual(before + 3_500)
+            expect(clock.nowMs()).toBeLessThanOrEqual(HOSTED_WORKER_DEADLINE_MS)
+          },
+          random: () => 0
+        }
+      )
+    ).rejects.toMatchObject({ kind: 'rate_limit_minute' })
+    expect(calls).toBe(2)
+    expect(sleeps[0]).toBe(HOSTED_RETRY_AFTER_CAP_MS)
+    expect(sleeps[0]!).toBeLessThanOrEqual(3_500)
+  })
+
+  test('上游超时分类字段透传；kind 仍标 retryable（时间门另拦）', () => {
     const fields = toHostedCompleteFailureFields(
       providerErr('timeout', { status: 408, vendorCode: 'deadline' })
     )

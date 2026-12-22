@@ -43,6 +43,11 @@ export type AiChatCompleteRequest = {
   priority?: AiChatRequestPriority
   /** 可选关联 id（决策日志） */
   requestId?: string
+  /**
+   * 本次上游 fetch Abort 超时（毫秒）。
+   * hosted/complete 由 retry 层按 deadline 剩余注入；缺省则不设 Abort（专用端点自管预算）。
+   */
+  upstreamTimeoutMs?: number
 }
 
 /** 统一补全结果。 */

@@ -1,5 +1,5 @@
 /**
- * hosted/complete 对可重试上游错误自动重试至多 1 次。
+ * hosted/complete 对可重试上游错误自动重试至多 1 次（deadline 制）。
  * 放在 Worker 层：扩展 client 不感知；配额仍 peek-then-commit（成功才扣）。
  */
 
@@ -9,7 +9,11 @@ import {
   HOSTED_PROVIDER_MAX_ATTEMPTS,
   HOSTED_RETRY_AFTER_CAP_MS,
   HOSTED_RETRY_BACKOFF_BASE_MS,
-  HOSTED_RETRY_BACKOFF_JITTER_MS
+  HOSTED_RETRY_BACKOFF_JITTER_MS,
+  HOSTED_RETRY_MIN_REMAINING_MS,
+  HOSTED_WORKER_DEADLINE_MS,
+  clampHostedRetryDelayMs,
+  resolveHostedRemainingMs
 } from './hosted-provider-budget'
 import { info as logInfo } from '../../utils/logger'
 
@@ -22,8 +26,9 @@ const RETRYABLE_KINDS = new Set<AiProviderErrorKind>([
 ])
 
 /**
- * 是否允许对本 kind 再打一次上游。
+ * 是否允许对本 kind 再打一次上游（仍须过剩余预算时间门）。
  * 401/403/400/厂商日配额耗尽/校验类绝不重试。
+ * timeout 仍属可重试 kind，但挂满 deadline 后剩余通常 ≤ 时间门 → 自然不重试。
  */
 export function isRetryableAiProviderKind(kind: AiProviderErrorKind): boolean {
   return RETRYABLE_KINDS.has(kind)
@@ -31,6 +36,7 @@ export function isRetryableAiProviderKind(kind: AiProviderErrorKind): boolean {
 
 /**
  * 计算重试前等待：优先 Retry-After（有上限），否则 base+抖动。
+ * 调用方须再用 clampHostedRetryDelayMs 钳到剩余预算。
  */
 export function resolveHostedRetryDelayMs(
   err: AiProviderError,
@@ -43,11 +49,18 @@ export function resolveHostedRetryDelayMs(
   return HOSTED_RETRY_BACKOFF_BASE_MS + jitter
 }
 
+/** 单次上游调用：入参为本次 attempt 的 Abort 超时（= deadline 剩余）。 */
+export type HostedCompleteOnce = (attemptTimeoutMs: number) => Promise<AiChatCompleteResult>
+
 export type HostedProviderRetryDeps = {
   sleep?: (ms: number) => Promise<void>
   random?: () => number
-  /** 观测：第几次 attempt（1-based）开始 */
-  onAttempt?: (attempt: number) => void
+  /** 可注入时钟（单测用；默认 Date.now） */
+  nowMs?: () => number
+  /** 覆盖总 deadline（默认 HOSTED_WORKER_DEADLINE_MS） */
+  deadlineMs?: number
+  /** 观测：第几次 attempt（1-based）与本次超时 */
+  onAttempt?: (attempt: number, attemptTimeoutMs: number) => void
 }
 
 async function defaultSleep(ms: number): Promise<void> {
@@ -58,32 +71,57 @@ async function defaultSleep(ms: number): Promise<void> {
 }
 
 /**
- * 执行 complete；retryable 失败则退避后至多再试 1 次。
- * 非 AiProviderError 或不可重试 → 原样抛出。
+ * 执行 complete；retryable 且剩余预算充足则退避后至多再试 1 次。
+ * 每次 attempt 超时 = 当时 deadline 剩余。
  */
 export async function completeWithHostedRetry(
-  completeOnce: () => Promise<AiChatCompleteResult>,
+  completeOnce: HostedCompleteOnce,
   meta: { taskKind: string; model: string; subjectId: string; isTrial?: boolean },
   deps: HostedProviderRetryDeps = {}
 ): Promise<AiChatCompleteResult> {
   const sleep = deps.sleep ?? defaultSleep
   const random = deps.random ?? Math.random
+  const nowMs = deps.nowMs ?? Date.now
+  const deadlineMs = deps.deadlineMs ?? HOSTED_WORKER_DEADLINE_MS
+  const deadlineAt = nowMs() + deadlineMs
   let lastError: AiProviderError | undefined
 
   for (let attempt = 1; attempt <= HOSTED_PROVIDER_MAX_ATTEMPTS; attempt += 1) {
-    deps.onAttempt?.(attempt)
+    const attemptTimeoutMs = resolveHostedRemainingMs(deadlineAt, nowMs())
+    if (attemptTimeoutMs <= 0) {
+      throw (
+        lastError ??
+        new AiProviderError({
+          kind: 'timeout',
+          providerId: 'hosted-retry',
+          causeMessage: 'hosted_complete_deadline_exhausted'
+        })
+      )
+    }
+    deps.onAttempt?.(attempt, attemptTimeoutMs)
     try {
-      return await completeOnce()
+      return await completeOnce(attemptTimeoutMs)
     } catch (err) {
       if (!(err instanceof AiProviderError)) {
         throw err
       }
       lastError = err
-      const canRetry = attempt < HOSTED_PROVIDER_MAX_ATTEMPTS && isRetryableAiProviderKind(err.kind)
-      if (!canRetry) {
+      if (attempt >= HOSTED_PROVIDER_MAX_ATTEMPTS || !isRetryableAiProviderKind(err.kind)) {
         throw err
       }
-      const delayMs = resolveHostedRetryDelayMs(err, random)
+
+      const remainingMs = resolveHostedRemainingMs(deadlineAt, nowMs())
+      // 时间门：剩余不足则不重试（timeout 挂满后通常走此分支）
+      if (remainingMs <= HOSTED_RETRY_MIN_REMAINING_MS) {
+        throw err
+      }
+
+      const rawDelay = resolveHostedRetryDelayMs(err, random)
+      const delayMs = clampHostedRetryDelayMs(rawDelay, remainingMs)
+      if (delayMs === null) {
+        throw err
+      }
+
       logInfo('hosted_complete_retry', {
         taskKind: meta.taskKind,
         model: meta.model,
@@ -96,14 +134,15 @@ export async function completeWithHostedRetry(
         status: err.status ?? null,
         vendorCode: err.vendorCode ?? null,
         retryable: true,
-        delayMs
+        delayMs,
+        remainingMs,
+        attemptTimeoutMs
         // 不含 prompt / key / 用户正文
       })
       await sleep(delayMs)
     }
   }
 
-  // 理论不可达：循环内必 return 或 throw
   throw (
     lastError ??
     new AiProviderError({

@@ -284,7 +284,7 @@ export async function handleHostedComplete(
     try {
       const completer = resolveAiChatCompleter(env)
       const result = await completeWithHostedRetry(
-        () =>
+        attemptTimeoutMs =>
           completer.complete(env, {
             messages,
             maxTokens,
@@ -292,7 +292,8 @@ export async function handleHostedComplete(
             model,
             disableThinking: true,
             taskKind,
-            priority: 'interactive'
+            priority: 'interactive',
+            upstreamTimeoutMs: attemptTimeoutMs
           }),
         {
           taskKind,
@@ -426,7 +427,7 @@ export async function handleHostedComplete(
   try {
     const completer = resolveAiChatCompleter(env)
     const result = await completeWithHostedRetry(
-      () =>
+      attemptTimeoutMs =>
         completer.complete(env, {
           messages,
           maxTokens,
@@ -434,7 +435,8 @@ export async function handleHostedComplete(
           model,
           disableThinking: true,
           taskKind,
-          priority: 'interactive'
+          priority: 'interactive',
+          upstreamTimeoutMs: attemptTimeoutMs
         }),
       { taskKind, model, subjectId: userId }
     )
