@@ -37,6 +37,13 @@ export {
   type WarnErrorLogConsoleLevel
 } from './warn-error-log-console'
 export {
+  registerDevEmbeddingSnapshotExporter,
+  runDevEmbeddingSnapshotExport,
+  type DevEmbeddingSnapshotExportCounts,
+  type DevEmbeddingSnapshotExportResult,
+  type DevEmbeddingSnapshotExporter
+} from './dev-embedding-snapshot-console'
+export {
   BUILTIN_PROBE_DATA_RECIPES,
   compareSeedResultToRecipe,
   createCustomRecipeDraft,

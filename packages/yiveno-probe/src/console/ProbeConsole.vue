@@ -72,6 +72,7 @@ import {
   type ProbeRunHistorySummary,
   type ProbeSeedAssertItemView
 } from './probe-console-client'
+import { runDevEmbeddingSnapshotExport } from './dev-embedding-snapshot-console'
 
 defineOptions({ name: 'ProbeConsole' })
 
@@ -1154,6 +1155,38 @@ function formatEmbeddingModel(row: ProbeInspectMemoryMatchedRow): string {
   return row.embeddingModel
 }
 
+/** 真库 embedding 快照导出（DEV，只读；宿主注入，不经探针中继） */
+const embeddingSnapshotBusy = ref(false)
+const embeddingSnapshotLine = ref('')
+const embeddingSnapshotError = ref('')
+
+async function exportEmbeddingSnapshot(): Promise<void> {
+  if (embeddingSnapshotBusy.value) {
+    return
+  }
+  embeddingSnapshotBusy.value = true
+  embeddingSnapshotError.value = ''
+  embeddingSnapshotLine.value = '导出中…'
+  try {
+    const res = await runDevEmbeddingSnapshotExport()
+    if (!res.ok) {
+      embeddingSnapshotError.value = res.error
+      embeddingSnapshotLine.value = ''
+      setStatus(`embedding 快照导出失败：${res.error}`)
+      return
+    }
+    embeddingSnapshotLine.value = `已下载 ${res.filename} · live ${res.counts.total}（书签 ${res.counts.bookmarks} · 摘录 ${res.counts.excerpts} · 缺向量 ${res.counts.missingEmbedding}）`
+    setStatus(embeddingSnapshotLine.value)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    embeddingSnapshotError.value = message || '导出失败'
+    embeddingSnapshotLine.value = ''
+    setStatus(`embedding 快照导出失败：${embeddingSnapshotError.value}`)
+  } finally {
+    embeddingSnapshotBusy.value = false
+  }
+}
+
 function formatIndexDirty(v: boolean | null): string {
   if (v == null) {
     return '未知'
@@ -1869,6 +1902,32 @@ onUnmounted(() => {
       </div>
     </section>
 
+    <section class="pc-card" aria-labelledby="pc-embedding-snapshot">
+      <h2 id="pc-embedding-snapshot">真库 embedding 快照（DEV，只读）</h2>
+      <p class="pc-hint">
+        一键下载当前 live 库 JSON（含 clues.embedding 原样），供 Recall 消融离线使用。不写库、不触
+        发 embed / enrichment / 同步；缺向量条目原样保留。生产包不含本面；不经探针中继。
+      </p>
+      <div class="pc-actions">
+        <button
+          type="button"
+          class="pc-btn"
+          :disabled="embeddingSnapshotBusy"
+          title="下载含 embedding 的真库快照 JSON"
+          aria-label="下载含 embedding 的真库快照 JSON"
+          @click="exportEmbeddingSnapshot"
+        >
+          <span class="pc-btn-icon" aria-hidden="true">⬇</span>
+          下载含 embedding 的真库快照
+        </button>
+      </div>
+      <p v-if="embeddingSnapshotError" class="pc-hint pc-hint--error" role="alert">
+        {{ embeddingSnapshotError }}
+      </p>
+      <p v-else-if="embeddingSnapshotLine" class="pc-estimate">{{ embeddingSnapshotLine }}</p>
+      <p v-else class="pc-hint">点按钮下载；文件名带本地日期时间。</p>
+    </section>
+
     <section class="pc-card" aria-labelledby="pc-semantic-root">
       <h2 id="pc-semantic-root">语义根因探针（DEV，只读）</h2>
       <p class="pc-hint">
@@ -2284,6 +2343,14 @@ onUnmounted(() => {
   /* 单行底高恒定：异步空态文案与落定后短 hint 同高 */
   min-height: calc(12px * 1.4);
   color: #6b7280;
+}
+
+.pc-hint--error {
+  color: #b91c1c;
+}
+
+.pc-btn-icon {
+  margin-right: 4px;
 }
 
 /*
