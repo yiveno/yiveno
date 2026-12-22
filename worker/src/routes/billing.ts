@@ -63,7 +63,15 @@ billingRouter.post('/checkout-session', async c => {
   }
 
   // 有效 Pro（含周期结束取消仍在期内）不得再开新单，改走 Customer Portal。
-  const entitlement = await getSubscriptionStatusOrThrow(c.env, userId, { reconcile: true })
+  // 订阅查询基础设施失败 → 503（禁止折成 Free 后继续开单）
+  let entitlement: Awaited<ReturnType<typeof getSubscriptionStatusOrThrow>>
+  try {
+    entitlement = await getSubscriptionStatusOrThrow(c.env, userId, { reconcile: true })
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err)
+    logErrorMessage('[Billing] checkout-session 订阅查询失败', { userId, detail })
+    return c.json({ error: 'subscription_status_failed' }, 503)
+  }
   if (entitlement.isPro) {
     info('[Billing] 已是有效 Pro，拒绝新 checkout', {
       userId,
@@ -137,13 +145,27 @@ billingRouter.post('/portal-session', deviceAuth(), async c => {
   if (anon) return anon
   const userId = c.get('supabaseUserId')
 
-  const entitlement = await getSubscriptionStatusOrThrow(c.env, userId, { reconcile: false })
+  let entitlement: Awaited<ReturnType<typeof getSubscriptionStatusOrThrow>>
+  try {
+    entitlement = await getSubscriptionStatusOrThrow(c.env, userId, { reconcile: false })
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err)
+    logErrorMessage('[Billing] portal-session 订阅查询失败', { userId, detail })
+    return c.json({ error: 'subscription_status_failed' }, 503)
+  }
   if (!entitlement.isPro) {
     info('[Billing] portal-session 拒绝：非 Pro', { userId, status: entitlement.status })
     return c.json({ error: 'not_pro' }, 403)
   }
 
-  const row = await getLatestUserSubscriptionRow(c.env, userId)
+  let row: Awaited<ReturnType<typeof getLatestUserSubscriptionRow>>
+  try {
+    row = await getLatestUserSubscriptionRow(c.env, userId)
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err)
+    logErrorMessage('[Billing] portal-session 订阅行查询失败', { userId, detail })
+    return c.json({ error: 'subscription_status_failed' }, 503)
+  }
   const customerId = row?.provider_customer_id?.trim()
   if (!customerId) {
     return c.json({ error: 'no_customer' }, 404)

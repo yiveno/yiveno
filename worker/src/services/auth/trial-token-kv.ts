@@ -68,6 +68,21 @@ export function resolveTrialEmbedLimit(env: Env): number {
   return resolveEmbedLifetimeLimit(env)
 }
 
+/** KV 读失败（与「无此 token」区分；勿再折成 null → 401）。 */
+export class TrialTokenKvUnavailableError extends Error {
+  readonly code = 'auth_unavailable' as const
+  constructor() {
+    super('auth_unavailable')
+    this.name = 'TrialTokenKvUnavailableError'
+  }
+}
+
+export function isTrialTokenKvUnavailableError(
+  error: unknown
+): error is TrialTokenKvUnavailableError {
+  return error instanceof TrialTokenKvUnavailableError
+}
+
 function parseTrialRecord(raw: string): TrialTokenRecord | null {
   try {
     const parsed = JSON.parse(raw) as unknown
@@ -104,9 +119,14 @@ export async function getTrialTokenRecord(
     const raw = await kv.get(trialTokenKvKey(token))
     if (!raw) return null
     return parseTrialRecord(raw)
-  } catch {
-    warn('[TrialAuth] 读取 trialtok 失败')
-    return null
+  } catch (err) {
+    // JSON 损坏由 parseTrialRecord 返 null；此处仅 KV 传输/绑定故障
+    if (err instanceof SyntaxError) {
+      warn('[TrialAuth] 读取 trialtok 解析失败')
+      return null
+    }
+    warn('[TrialAuth] 读取 trialtok 失败（KV 不可用）')
+    throw new TrialTokenKvUnavailableError()
   }
 }
 
@@ -148,9 +168,13 @@ export async function getInstallTrialIndex(
       return null
     }
     return parsed as InstallTrialIndex
-  } catch {
-    warn('[TrialAuth] 读取 install_trial 失败', { installId })
-    return null
+  } catch (err) {
+    if (err instanceof SyntaxError) {
+      warn('[TrialAuth] 读取 install_trial 解析失败', { installId })
+      return null
+    }
+    warn('[TrialAuth] 读取 install_trial 失败（KV 不可用）', { installId })
+    throw new TrialTokenKvUnavailableError()
   }
 }
 

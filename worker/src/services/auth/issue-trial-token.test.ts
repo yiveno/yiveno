@@ -151,6 +151,55 @@ describe('issueTrialToken', () => {
     expect(result).toEqual({ ok: false, status: 503, error: 'kv_unavailable' })
   })
 
+  test('读 install_trial KV 抛错 → auth_unavailable，不覆盖重签归零', async () => {
+    const failingKv = {
+      get: async () => {
+        throw new Error('kv_transient')
+      },
+      put: async () => {
+        throw new Error('should_not_put')
+      },
+      delete: async () => undefined
+    }
+    const failingEnv = {
+      AI_USAGE_KV: failingKv,
+      TURNSTILE_SECRET_KEY: 'secret'
+    } as unknown as Env
+
+    const result = await issueTrialToken(
+      failingEnv,
+      { installId: INSTALL_A, turnstileToken: 't', ip: null },
+      { verifyTurnstile: async () => ({ ok: true }) }
+    )
+    expect(result).toEqual({ ok: false, status: 503, error: 'auth_unavailable' })
+  })
+
+  test('索引可读但 trialtok KV 抛错 → auth_unavailable，不重签归零', async () => {
+    const existingToken = `${TRIAL_TOKEN_PREFIX}${'c'.repeat(64)}`
+    await putInstallTrialIndex(env, INSTALL_A, {
+      trialToken: existingToken,
+      createdAt: new Date().toISOString()
+    })
+    const originalGet = kv.get.bind(kv)
+    kv.get = async (key: string) => {
+      if (key.startsWith('trialtok:')) {
+        throw new Error('kv_transient')
+      }
+      return originalGet(key)
+    }
+
+    const result = await issueTrialToken(
+      env,
+      { installId: INSTALL_A, turnstileToken: 't', ip: null },
+      { verifyTurnstile: async () => ({ ok: true }) }
+    )
+    expect(result).toEqual({ ok: false, status: 503, error: 'auth_unavailable' })
+    // install_trial 索引未被覆盖
+    const idx = await originalGet(`install_trial:${INSTALL_A}`)
+    expect(idx).toBeTruthy()
+    expect(JSON.parse(idx!).trialToken).toBe(existingToken)
+  })
+
   test('不同 installId 各自独立额度', async () => {
     const a = await issueTrialToken(
       env,

@@ -8,6 +8,7 @@ import type { Env } from '../types/env'
 import {
   getTrialTokenRecord,
   isTrialTokenFormat,
+  isTrialTokenKvUnavailableError,
   trialTokenLogSuffix,
   type TrialTokenRecord
 } from '../services/auth/trial-token-kv'
@@ -47,7 +48,18 @@ export function trialAuth(): MiddlewareHandler<TrialAuthEnv> {
       return c.json({ error: 'kv_not_configured' }, 503)
     }
 
-    const record = await getTrialTokenRecord(c.env, token)
+    let record: TrialTokenRecord | null
+    try {
+      record = await getTrialTokenRecord(c.env, token)
+    } catch (err) {
+      if (isTrialTokenKvUnavailableError(err)) {
+        warn('[TrialAuth] KV 读失败，鉴权暂不可用', {
+          tokenSuffix: trialTokenLogSuffix(token)
+        })
+        return c.json({ error: 'auth_unavailable' }, 503)
+      }
+      throw err
+    }
     if (!record) {
       warn('[TrialAuth] token 不存在', { tokenSuffix: trialTokenLogSuffix(token) })
       return c.json({ error: 'invalid_token', reason: 'unknown' }, 401)

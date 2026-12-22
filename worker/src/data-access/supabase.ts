@@ -17,6 +17,36 @@ import { warn, error as logErrorMessage, toLogError } from '../utils/logger'
 export type { Subscription, PaymentRecord }
 
 /**
+ * Supabase 查询/写入基础设施失败（与「业务无行」区分）。
+ * 上层须上抛为可重试失败，禁止折成 null/false/unknown_user/duplicate。
+ */
+export class SupabaseDataAccessError extends Error {
+  readonly code = 'supabase_unavailable' as const
+  constructor(detail?: string) {
+    super(detail ? `supabase_unavailable:${detail}` : 'supabase_unavailable')
+    this.name = 'SupabaseDataAccessError'
+  }
+}
+
+export function isSupabaseDataAccessError(error: unknown): error is SupabaseDataAccessError {
+  return error instanceof SupabaseDataAccessError
+}
+
+/** Postgrest 错误是否为唯一约束冲突（幂等重复）。 */
+function isUniqueViolation(error: { code?: string } | null | undefined): boolean {
+  return error?.code === '23505'
+}
+
+function throwQueryError(context: string, error: unknown): never {
+  logErrorMessage(`[Supabase] ${context}`, { detail: toLogError(error) })
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code ?? '')
+      : ''
+  throw new SupabaseDataAccessError(code || context)
+}
+
+/**
  * 创建 Supabase 管理客户端
  *
  * @param {Env} env - Cloudflare Worker 环境对象
@@ -73,16 +103,12 @@ export async function userExistsInProject(env: Env, userId: string): Promise<boo
   try {
     const { data, error } = await supabase.from('profiles').select('id').eq('id', id).maybeSingle()
     if (error) {
-      logErrorMessage('[Supabase] 查 profiles 存在性失败', {
-        detail: toLogError(error),
-        userId: id
-      })
-      return false
+      throwQueryError('查 profiles 存在性失败', error)
     }
     return Boolean(data?.id)
   } catch (err) {
-    logErrorMessage('[Supabase] 查 profiles 存在性异常', { detail: toLogError(err), userId: id })
-    return false
+    if (isSupabaseDataAccessError(err)) throw err
+    throwQueryError('查 profiles 存在性异常', err)
   }
 }
 
@@ -114,14 +140,13 @@ export async function getUserSubscription(env: Env, userId: string): Promise<Sub
       .maybeSingle<Subscription>()
 
     if (error) {
-      logErrorMessage('[Supabase] 查询订阅失败', { detail: toLogError(error) })
-      return null
+      throwQueryError('查询订阅失败', error)
     }
 
     return data
   } catch (err) {
-    logErrorMessage('[Supabase] 查询订阅异常', { detail: toLogError(err) })
-    return null
+    if (isSupabaseDataAccessError(err)) throw err
+    throwQueryError('查询订阅异常', err)
   }
 }
 
@@ -252,7 +277,7 @@ export async function insertPaymentRecord(
       .single<PaymentRecord>()
 
     if (error) {
-      if ((error as { code?: string }).code === '23505') {
+      if (isUniqueViolation(error as { code?: string })) {
         return payment
       }
       logErrorMessage('[Supabase] 插入支付记录失败', { detail: toLogError(error) })
@@ -281,7 +306,8 @@ export type BillingEventInsert = {
 }
 
 /**
- * 写入计费入站事件账。true=首次写入；false=重复或失败。
+ * 写入计费入站事件账。true=首次写入；false=唯一约束重复（23505）。
+ * 其它 DB 错误抛 SupabaseDataAccessError（禁止折成 duplicate）。
  */
 export async function insertBillingEvent(env: Env, event: BillingEventInsert): Promise<boolean> {
   if (!hasSupabase(env)) return false
@@ -301,16 +327,15 @@ export async function insertBillingEvent(env: Env, event: BillingEventInsert): P
     })
 
     if (error) {
-      if ((error as { code?: string }).code === '23505') {
+      if (isUniqueViolation(error as { code?: string })) {
         return false
       }
-      logErrorMessage('[Supabase] 写入 billing_events 失败', { detail: toLogError(error) })
-      return false
+      throwQueryError('写入 billing_events 失败', error)
     }
     return true
   } catch (err) {
-    logErrorMessage('[Supabase] 写入 billing_events 异常', { detail: toLogError(err) })
-    return false
+    if (isSupabaseDataAccessError(err)) throw err
+    throwQueryError('写入 billing_events 异常', err)
   }
 }
 
@@ -370,13 +395,12 @@ export async function getSubscriptionByProviderId(
       .eq('provider_subscription_id', providerSubscriptionId)
       .maybeSingle<Subscription>()
     if (error) {
-      logErrorMessage('[Supabase] 按 provider id 查订阅失败', { detail: toLogError(error) })
-      return null
+      throwQueryError('按 provider id 查订阅失败', error)
     }
     return data
   } catch (err) {
-    logErrorMessage('[Supabase] 按 provider id 查订阅异常', { detail: toLogError(err) })
-    return null
+    if (isSupabaseDataAccessError(err)) throw err
+    throwQueryError('按 provider id 查订阅异常', err)
   }
 }
 
@@ -405,13 +429,12 @@ export async function getPaymentRecordByProviderTransactionId(
       .maybeSingle<PaymentRecord>()
 
     if (error) {
-      logErrorMessage('[Supabase] 按 payment_id 查支付记录失败', { detail: toLogError(error) })
-      return null
+      throwQueryError('按 payment_id 查支付记录失败', error)
     }
     return data
   } catch (err) {
-    logErrorMessage('[Supabase] 按 payment_id 查支付记录异常', { detail: toLogError(err) })
-    return null
+    if (isSupabaseDataAccessError(err)) throw err
+    throwQueryError('按 payment_id 查支付记录异常', err)
   }
 }
 
@@ -436,13 +459,12 @@ export async function getLatestUserSubscriptionRow(
       .maybeSingle<Subscription>()
 
     if (error) {
-      logErrorMessage('[Supabase] 查询最新订阅行失败', { detail: toLogError(error) })
-      return null
+      throwQueryError('查询最新订阅行失败', error)
     }
     return data
   } catch (err) {
-    logErrorMessage('[Supabase] 查询最新订阅行异常', { detail: toLogError(err) })
-    return null
+    if (isSupabaseDataAccessError(err)) throw err
+    throwQueryError('查询最新订阅行异常', err)
   }
 }
 

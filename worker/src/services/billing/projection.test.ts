@@ -340,4 +340,76 @@ describe('projectDodoWebhook', () => {
     await expect(projectDodoWebhook(env, subscriptionEvent(), '{}')).rejects.toThrow('db down')
     expect(del).toHaveBeenCalledWith(env, 'evt_01proj00000000000000000001')
   })
+
+  test('insertBillingEvent 非 23505 抛错 → 删占位并上抛（webhook 可 500）', async () => {
+    const supabase = await import('../../data-access/supabase')
+    const { SupabaseDataAccessError } = supabase
+    jest
+      .spyOn(supabase, 'insertBillingEvent')
+      .mockRejectedValue(new SupabaseDataAccessError('57014'))
+    const del = jest.spyOn(supabase, 'deleteBillingEvent').mockResolvedValue()
+    const upsert = jest.spyOn(supabase, 'upsertSubscription')
+
+    await expect(projectDodoWebhook(env, subscriptionEvent(), '{}')).rejects.toBeInstanceOf(
+      SupabaseDataAccessError
+    )
+    // claim 尚未写入成功 → 无需删；若已进 try 则另测；此处 claim 抛在 try 外
+    expect(upsert).not.toHaveBeenCalled()
+    expect(del).not.toHaveBeenCalled()
+  })
+
+  test('userExistsInProject 抛错 → 删占位上抛，不落 unknown_user', async () => {
+    const supabase = await import('../../data-access/supabase')
+    const { SupabaseDataAccessError } = supabase
+    jest.spyOn(supabase, 'insertBillingEvent').mockResolvedValue(true)
+    jest
+      .spyOn(supabase, 'userExistsInProject')
+      .mockRejectedValue(new SupabaseDataAccessError('08006'))
+    const update = jest.spyOn(supabase, 'updateBillingEventResult').mockResolvedValue(undefined)
+    const del = jest.spyOn(supabase, 'deleteBillingEvent').mockResolvedValue()
+    const upsert = jest.spyOn(supabase, 'upsertSubscription')
+
+    await expect(projectDodoWebhook(env, subscriptionEvent(), '{}')).rejects.toBeInstanceOf(
+      SupabaseDataAccessError
+    )
+    expect(del).toHaveBeenCalledWith(env, 'evt_01proj00000000000000000001')
+    expect(update).not.toHaveBeenCalled()
+    expect(upsert).not.toHaveBeenCalled()
+  })
+
+  test('fetchDodoPayment api_error → 删占位上抛，不落 rejected、不 200', async () => {
+    const supabase = await import('../../data-access/supabase')
+    jest.spyOn(supabase, 'insertBillingEvent').mockResolvedValue(true)
+    await mockKnownUser(true)
+    jest.spyOn(supabase, 'getPaymentRecordByProviderTransactionId').mockResolvedValue(null)
+    jest.spyOn(supabase, 'getSubscriptionByProviderId').mockResolvedValue(null)
+    const dodo = await import('./dodo-client')
+    jest.spyOn(dodo, 'fetchDodoPayment').mockResolvedValue({
+      ok: false,
+      reason: 'api_error',
+      detail: 'http_503'
+    })
+    const update = jest.spyOn(supabase, 'updateBillingEventResult').mockResolvedValue(undefined)
+    const del = jest.spyOn(supabase, 'deleteBillingEvent').mockResolvedValue()
+    const { DodoPaymentLookupUnavailableError } = await import('./projection')
+
+    await expect(
+      projectDodoWebhook(
+        env,
+        {
+          eventId: 'evt_refund_api_err',
+          eventType: 'refund.succeeded',
+          occurredAt: '2026-08-14T01:00:00.000Z',
+          data: {
+            refund_id: 'ref_api',
+            payment_id: 'pay_transient',
+            is_partial: false
+          }
+        },
+        '{}'
+      )
+    ).rejects.toBeInstanceOf(DodoPaymentLookupUnavailableError)
+    expect(del).toHaveBeenCalledWith(env, 'evt_refund_api_err')
+    expect(update).not.toHaveBeenCalled()
+  })
 })

@@ -341,3 +341,27 @@ describe('deviceAuthOrTrialAuth', () => {
     expect(bad.status).toBe(401)
   })
 })
+
+describe('trialAuth', () => {
+  test('KV 读失败 → 503 auth_unavailable（不折 401）', async () => {
+    const { trialAuth } = await import('./trial-auth')
+    const { createTrialToken } = await import('../services/auth/trial-token-kv')
+    const kv = {
+      get: async () => {
+        throw new Error('kv_transient')
+      },
+      put: async () => undefined,
+      delete: async () => undefined
+    }
+    const env = {
+      AI_USAGE_KV: kv as unknown as Env['AI_USAGE_KV']
+    } as unknown as Env
+    const app = new Hono<{ Bindings: Env }>()
+    app.get('/t', trialAuth(), c => c.json({ ok: true }))
+    const token = createTrialToken()
+    const res = await app.request('/t', { headers: { authorization: `Bearer ${token}` } }, env)
+    expect(res.status).toBe(503)
+    const body = (await res.json()) as { error: string }
+    expect(body.error).toBe('auth_unavailable')
+  })
+})

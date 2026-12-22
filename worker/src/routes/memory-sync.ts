@@ -57,8 +57,8 @@ async function requireProForSync(c: {
   const userId = c.get('supabaseUserId')
   const denied = await denyUnlessActivePro(c.env, userId)
   if (denied) {
-    info('[MemorySync] 拒绝非 Pro', { userId })
-    return c.json(denied, 403)
+    info('[MemorySync] Pro 门禁拒绝', { userId, error: denied.error, status: denied.status })
+    return c.json({ error: denied.error }, denied.status)
   }
   return null
 }
@@ -164,16 +164,20 @@ memorySyncRouter.post('/pull', async c => {
   }
 
   try {
-    const items = await pullMemoryItems(c.env, userId, MEMORY_SYNC_PULL_MAX, {
+    const pulled = await pullMemoryItems(c.env, userId, MEMORY_SYNC_PULL_MAX, {
       onOverflow: 'error',
       ...(parsed.data.since ? { since: parsed.data.since } : {})
     })
     info('[MemorySync] pull', {
       userId,
-      count: items.length,
+      count: pulled.items.length,
+      droppedCount: pulled.droppedCount,
       since: parsed.data.since ?? null
     })
-    return c.json({ success: true, data: { items } })
+    return c.json({
+      success: true,
+      data: { items: pulled.items, droppedCount: pulled.droppedCount }
+    })
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
     logErrorMessage('[MemorySync] pull 异常', { detail: msg, userId })

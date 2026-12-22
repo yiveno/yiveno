@@ -45,6 +45,18 @@ const SUBSCRIPTION_EVENTS = new Set([
 /** 争议失败：资金退回顾客，须收回 Pro（与全额退款同级） */
 const DISPUTE_REVOKE_EVENTS = new Set(['dispute.lost', 'dispute.accepted'])
 
+/**
+ * Dodo payment 反查基础设施失败（5xx/超时/未配置）。
+ * 须删 billing_events 占位并回 500 触发重试；禁止折成 rejected 后 200。
+ */
+export class DodoPaymentLookupUnavailableError extends Error {
+  readonly code = 'dodo_payment_lookup_unavailable' as const
+  constructor(detail?: string) {
+    super(detail ? `dodo_payment_lookup_unavailable:${detail}` : 'dodo_payment_lookup_unavailable')
+    this.name = 'DodoPaymentLookupUnavailableError'
+  }
+}
+
 function readString(record: Record<string, unknown> | null, key: string): string | null {
   const value = record?.[key]
   return typeof value === 'string' && value.trim() ? value.trim() : null
@@ -269,12 +281,20 @@ async function resolveRefundSubscriptionContext(
         row = await getSubscriptionByProviderId(env, subscriptionId)
         userId = row?.user_id ?? userId
       }
+    } else if (fetched.reason === 'not_found') {
+      // 确定性业务不存在：继续走 missing_user_id / 无订阅行路径
+      warn('[Billing] 退款反查 Dodo payment 不存在', {
+        paymentId,
+        detail: fetched.detail
+      })
     } else {
-      warn('[Billing] 退款反查 Dodo payment 失败', {
+      // api_error / not_configured：基础设施失败 → 上抛可重试，勿落 rejected
+      logErrorMessage('[Billing] 退款反查 Dodo payment 基础设施失败', {
         paymentId,
         reason: fetched.reason,
         detail: fetched.detail
       })
+      throw new DodoPaymentLookupUnavailableError(fetched.reason)
     }
   }
 

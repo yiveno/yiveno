@@ -139,4 +139,34 @@ describe('POST /api/webhooks/dodo', () => {
     expect(response.status).toBe(200)
     expect(send).not.toHaveBeenCalled()
   })
+
+  test('投影抛基础设施错误 → 500（触发 Dodo 重试），不 200', async () => {
+    const projection = await import('../services/billing/projection')
+    const { DodoPaymentLookupUnavailableError } = projection
+    jest
+      .spyOn(projection, 'projectDodoWebhook')
+      .mockRejectedValue(new DodoPaymentLookupUnavailableError('api_error'))
+    const body = JSON.stringify({
+      type: 'refund.succeeded',
+      data: { payment_id: 'pay_x', refund_id: 'ref_x' }
+    })
+    const ts = Math.floor(Date.now() / 1000)
+    const signature = await signDodoWebhookForTest(SECRET, EVENT_ID, ts, body)
+    const app = createApp()
+    const response = await app.request(
+      '/api/webhooks/dodo',
+      {
+        method: 'POST',
+        headers: {
+          'webhook-id': EVENT_ID,
+          'webhook-timestamp': String(ts),
+          'webhook-signature': signature,
+          'content-type': 'application/json'
+        },
+        body
+      },
+      env()
+    )
+    expect(response.status).toBe(500)
+  })
 })

@@ -9,6 +9,7 @@ import {
   createTrialToken,
   getInstallTrialIndex,
   getTrialTokenRecord,
+  isTrialTokenKvUnavailableError,
   putInstallTrialIndex,
   putTrialTokenRecord,
   resolveTrialEmbedLimit,
@@ -59,6 +60,7 @@ export type IssueTrialTokenErr = {
     | 'rate_limited' // 签发限频
     | 'kv_unavailable' // 无 AI_USAGE_KV
     | 'kv_put_failed' // 写 KV 失败
+    | 'auth_unavailable' // KV 读瞬断；禁止覆盖 install_trial 归零重签
 }
 
 export type IssueTrialTokenResult = IssueTrialTokenOk | IssueTrialTokenErr
@@ -141,9 +143,30 @@ export async function issueTrialToken(
     return { ok: false, status: 503, error: 'kv_unavailable' }
   }
 
-  const existingIndex = await getInstallTrialIndex(env, installId)
+  let existingIndex: Awaited<ReturnType<typeof getInstallTrialIndex>>
+  try {
+    existingIndex = await getInstallTrialIndex(env, installId)
+  } catch (err) {
+    if (isTrialTokenKvUnavailableError(err)) {
+      warn('[TrialAuth] 读 install_trial 失败，拒绝重签归零', { installId })
+      return { ok: false, status: 503, error: 'auth_unavailable' }
+    }
+    throw err
+  }
   if (existingIndex?.trialToken) {
-    const existing = await getTrialTokenRecord(env, existingIndex.trialToken)
+    let existing: TrialTokenRecord | null
+    try {
+      existing = await getTrialTokenRecord(env, existingIndex.trialToken)
+    } catch (err) {
+      if (isTrialTokenKvUnavailableError(err)) {
+        warn('[TrialAuth] 读 trialtok 失败，拒绝重签归零', {
+          installId,
+          tokenSuffix: trialTokenLogSuffix(existingIndex.trialToken)
+        })
+        return { ok: false, status: 503, error: 'auth_unavailable' }
+      }
+      throw err
+    }
     if (existing && !existing.revokedAt) {
       info('[TrialAuth] 幂等重取试用令牌', {
         installId,

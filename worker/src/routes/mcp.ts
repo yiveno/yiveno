@@ -6,6 +6,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 
+import { isSupabaseDataAccessError } from '../data-access/supabase'
 import { deviceAuth } from '../middleware/device-auth'
 import { isActiveProUser } from '../services/ai/require-pro-user'
 import {
@@ -59,11 +60,18 @@ async function requireMcpGate(
   if (!enabled) {
     return { ok: false, status: 403, error: 'mcp_disabled' }
   }
-  const isPro = await isActiveProUser(env, userId)
-  if (!isPro) {
-    return { ok: false, status: 403, error: 'mcp_pro_required' }
+  try {
+    const isPro = await isActiveProUser(env, userId)
+    if (!isPro) {
+      return { ok: false, status: 403, error: 'mcp_pro_required' }
+    }
+    return { ok: true }
+  } catch (err) {
+    if (isSupabaseDataAccessError(err)) {
+      return { ok: false, status: 503, error: 'subscription_status_failed' }
+    }
+    throw err
   }
-  return { ok: true }
 }
 
 /**
