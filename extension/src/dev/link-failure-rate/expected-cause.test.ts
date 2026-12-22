@@ -6,8 +6,9 @@ import { describe, expect, it } from 'vitest'
 import { classifyExpectedFailureFamily } from '@/dev/link-failure-rate/expected-cause'
 
 describe('classifyExpectedFailureFamily', () => {
-  it('aborted', () => {
+  it('aborted（SANE/adjudicate 主动截断剔除；真 timeout 计入）', () => {
     expect(classifyExpectedFailureFamily({ cause: 'aborted' })).toBe('aborted')
+    expect(classifyExpectedFailureFamily({ cause: 'timeout' })).toBeNull()
   })
 
   it('quota：kind 与 429', () => {

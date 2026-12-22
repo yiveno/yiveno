@@ -1,6 +1,10 @@
 /**
  * 画像摘要 LLM 自然语言组装：生成 → 校验 →（失败则纠正重试一次）→ 缓存。
  * 失败 / 超时 / 配额 / 空 / 超长 2× / 两次校验不过 → 回退确定性 summaryText，不报错。
+ *
+ * 探针豁免（明示）：本路径在扩展页调用 `createHostedClueUnderstandApiCompleter`，
+ * link-failure-rate hook 仅 SW 安装 → 页内 hook=null 静默丢弃属预期。
+ * 成败观测走 `nlg-gate-metrics`（非 link-failure-rate），不另建 SW 上报通道。
  */
 
 import {

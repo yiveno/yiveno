@@ -144,6 +144,7 @@ export const PROBE_REGISTRY: Readonly<Record<string, ProbeRegistryEntry>> = {
       'failureCount',
       'consecutiveFailures',
       'httpStatus',
+      'upstreamStatus',
       'errorCode'
     ],
     // value=失败比率 >0 即首报

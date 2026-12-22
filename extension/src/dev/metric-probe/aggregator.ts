@@ -95,6 +95,7 @@ function baseEventFields(
     ...(sample.errorName ? { errorName: sample.errorName } : {}),
     ...(sample.stackTopFrame ? { stackTopFrame: sample.stackTopFrame } : {}),
     ...(sample.httpStatus != null ? { httpStatus: sample.httpStatus } : {}),
+    ...(sample.upstreamStatus != null ? { upstreamStatus: sample.upstreamStatus } : {}),
     ...(sample.errorCode ? { errorCode: sample.errorCode } : {}),
     ...(sample.storageOp ? { storageOp: sample.storageOp } : {}),
     ...(sample.host ? { host: sample.host } : {}),

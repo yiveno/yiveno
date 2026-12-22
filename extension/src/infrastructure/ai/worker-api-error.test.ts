@@ -43,6 +43,23 @@ describe('buildWorkerApiErrorDetail', () => {
     expect(buildWorkerApiErrorDetail({ code: 'invalid_token' })).toBeUndefined()
   })
 
+  it('invalid_token + tokenKind=trial → 禁重新登录', () => {
+    expect(
+      buildWorkerApiErrorDetail({
+        code: 'invalid_token',
+        reason: 'revoked',
+        tokenKind: 'trial'
+      })
+    ).toBe('服务端鉴权暂不可用，请稍后重试')
+    expect(
+      buildWorkerApiErrorDetail({
+        code: 'invalid_token',
+        reason: 'malformed',
+        tokenKind: 'trial'
+      })
+    ).toBe('token 格式异常')
+  })
+
   it('auth_unavailable 提示稍后重试', () => {
     expect(buildWorkerApiErrorDetail({ code: 'auth_unavailable' })).toBe(
       '服务端鉴权暂不可用，请稍后重试'

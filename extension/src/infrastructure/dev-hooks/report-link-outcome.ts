@@ -40,8 +40,9 @@ function classifyCause(error: unknown): {
 } {
   if (error instanceof HostedCompleteError) {
     // httpStatus = Worker/客户端面；upstreamStatus = 上游 provider（分槽，避免 429 误剔）
+    // probeCause=aborted：主动截断走预期族，不把业务 kind=timeout 记进失败率
     return {
-      cause: error.kind,
+      cause: error.probeCause === 'aborted' ? 'aborted' : error.kind,
       ...(error.status != null ? { httpStatus: error.status } : {}),
       ...(error.providerStatus != null ? { upstreamStatus: error.providerStatus } : {}),
       ...(error.vendorCode != null ? { errorCode: error.vendorCode } : {})

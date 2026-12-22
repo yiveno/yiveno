@@ -30,15 +30,26 @@ const QUOTA_TIP_KEYS_WITHOUT_NUMBERS = {
   quota_daily: 'sidepanel_recall_deeper_reading_quota_daily_no_numbers'
 } as const
 
+/** tip 分流可选项（不改 kind 闭集）。 */
+export type ResolveDeeperReadingTipOptions = {
+  /**
+   * 试用令牌鉴权失败：复用 provider_error 文案（「稍后再试」），禁止「重新登录」。
+   * 探针仍按 kind=auth 剔除。
+   */
+  authSurface?: 'trial'
+}
+
 /**
  * 生成 deeper-reading tip 文案。
  * - 无 kind（或非 fallback 调用方）→ null（不显示）
  * - 配额类有完整快照 → 带数字插值；缺快照 → 无数字同义文案（不露出 $USED$ 原字面）
+ * - 试用态 auth → provider_error 既有文案（不新写 i18n）
  */
 export function resolveDeeperReadingTip(
   kind: ClueLlmFailureKind | undefined,
   translate: TranslateFn,
-  quota?: ClueLlmFailureQuotaSnapshot
+  quota?: ClueLlmFailureQuotaSnapshot,
+  options?: ResolveDeeperReadingTipOptions
 ): string | null {
   if (!kind) {
     return null
@@ -60,6 +71,9 @@ export function resolveDeeperReadingTip(
       ])
     }
     return translate(QUOTA_TIP_KEYS_WITHOUT_NUMBERS.quota_daily)
+  }
+  if (kind === 'auth' && options?.authSurface === 'trial') {
+    return translate(DEEPER_READING_TIP_KEYS.provider_error)
   }
   return translate(DEEPER_READING_TIP_KEYS[kind])
 }

@@ -1,6 +1,7 @@
 /**
  * SW 摄入：写滚动窗 → 触发则经白名单双 sink（首报立即 flush）。
  * 注意：本函数外层不得持有 metric-probe scope，否则 handleProbeSampleIngest 会自抑。
+ * 并发：串行锁，避免读-改-写丢样本。
  */
 
 import { classifyExpectedFailureFamily } from '@/dev/link-failure-rate/expected-cause'
@@ -16,10 +17,25 @@ import { isMetricProbeInternalScope } from '@/dev/metric-probe/reentrancy'
 import type { ProbeRawSample } from '@/dev/metric-probe/types'
 import type { LinkFailureRateHookInput } from '@/infrastructure/dev-hooks/link-failure-rate-hook'
 
+/** 串行链：并发 outcome 排队，禁止 RMW 丢样本 */
+let outcomeChain: Promise<void> = Promise.resolve()
+
 /**
  * 记录一次链路结果；触发失败率阈值时发 P1 样本（立即 flush）。
  */
 export async function handleLinkFailureRateOutcome(input: LinkFailureRateHookInput): Promise<void> {
+  const run = (): Promise<void> => handleLinkFailureRateOutcomeUnlocked(input)
+  const next = outcomeChain.then(run, run)
+  outcomeChain = next.then(
+    () => undefined,
+    () => undefined
+  )
+  return next
+}
+
+async function handleLinkFailureRateOutcomeUnlocked(
+  input: LinkFailureRateHookInput
+): Promise<void> {
   if (!import.meta.env.DEV) {
     return
   }
@@ -81,6 +97,7 @@ export async function handleLinkFailureRateOutcome(input: LinkFailureRateHookInp
     consecutiveFailures: t.consecutiveFailures,
     recordedAt: Date.now(),
     ...(input.httpStatus != null ? { httpStatus: input.httpStatus } : {}),
+    ...(input.upstreamStatus != null ? { upstreamStatus: input.upstreamStatus } : {}),
     ...(input.errorCode != null ? { errorCode: input.errorCode } : {})
   }
 

@@ -1,6 +1,9 @@
 /**
  * 画像待确认项语义聚类：生成 → 校验 →（失败纠正重试一次）→ 缓存。
  * 两次校验不过 / 无 completer / 调用失败 → 回退共现聚类。
+ *
+ * 探针豁免（明示）：扩展页 hosted completer → link-failure-rate hook=null 静默丢弃属预期；
+ * 成败走 `nlg-gate-metrics`，不另建 SW 上报通道（与 portrait narrative 同口径）。
  */
 
 import { clusterPendingInferences } from '@/core/portrait/cluster-pending-inferences'

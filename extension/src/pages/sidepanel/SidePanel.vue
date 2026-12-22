@@ -1395,7 +1395,8 @@ async function runRecall(
         ? resolveDeeperReadingTip(
             response.result.understandErrorKind ?? 'unknown',
             t,
-            response.result.understandQuota
+            response.result.understandQuota,
+            response.result.understandAuthSurface === 'trial' ? { authSurface: 'trial' } : undefined
           )
         : null
     const deeperReadingTipFields = deeperReadingTip !== null ? { deeperReadingTip } : {}

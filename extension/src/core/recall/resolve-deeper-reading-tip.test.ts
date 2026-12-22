@@ -49,6 +49,13 @@ describe('resolveDeeperReadingTip', () => {
     }
   })
 
+  it('试用态 auth → provider_error 既有文案（禁重新登录）', () => {
+    expect(resolveDeeperReadingTip('auth', translate, undefined, { authSurface: 'trial' })).toBe(
+      'provider tip'
+    )
+    expect(resolveDeeperReadingTip('auth', translate)).toBe('auth tip')
+  })
+
   it('配额月/日有快照 → 带数字；无快照 → 无占位符原字面', () => {
     expect(
       resolveDeeperReadingTip('quota_monthly', translate, {

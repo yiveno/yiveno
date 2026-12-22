@@ -3,6 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
+import { classifyExpectedFailureFamily } from '@/dev/link-failure-rate/expected-cause'
 import { whitelistProbeSample } from '@/dev/metric-probe/whitelist'
 
 describe('link-failure-rate 白名单', () => {
@@ -36,6 +37,29 @@ describe('link-failure-rate 白名单', () => {
     expect(json).not.toContain('example.com')
     expect(json).not.toContain('user-note')
     expect(json).not.toContain('acc_xxx')
+  })
+
+  it('provider_error + upstreamStatus=429 放行入库', () => {
+    const r = whitelistProbeSample({
+      probeId: 'link-failure-rate',
+      value: 0.4,
+      linkName: 'hosted-understand',
+      cause: 'provider_error',
+      sampleCount: 10,
+      failureCount: 4,
+      consecutiveFailures: 2,
+      httpStatus: 500,
+      upstreamStatus: 429,
+      errorCode: 'rate_limited'
+    })
+    expect(r.ok).toBe(true)
+    if (!r.ok) {
+      return
+    }
+    expect(r.sample.upstreamStatus).toBe(429)
+    expect(r.sample.httpStatus).toBe(500)
+    expect(r.sample.cause).toBe('provider_error')
+    expect(classifyExpectedFailureFamily({ cause: 'provider_error', httpStatus: 500 })).toBeNull()
   })
 
   it('sync-backlog 只保留年龄与条数', () => {

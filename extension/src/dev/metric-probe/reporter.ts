@@ -60,9 +60,17 @@ function toRelayPayload(event: ProbeAggregateEvent): Record<string, unknown> {
     ...(event.errorName ? { errorName: event.errorName } : {}),
     ...(event.stackTopFrame ? { stackTopFrame: event.stackTopFrame } : {}),
     ...(event.httpStatus != null ? { httpStatus: event.httpStatus } : {}),
+    ...(event.upstreamStatus != null ? { upstreamStatus: event.upstreamStatus } : {}),
     ...(event.errorCode ? { errorCode: event.errorCode } : {}),
     ...(event.storageOp ? { storageOp: event.storageOp } : {}),
     ...(event.host ? { host: event.host } : {}),
+    ...(event.linkName ? { linkName: event.linkName } : {}),
+    ...(event.cause ? { cause: event.cause } : {}),
+    ...(event.sampleCount != null ? { sampleCount: event.sampleCount } : {}),
+    ...(event.failureCount != null ? { failureCount: event.failureCount } : {}),
+    ...(event.consecutiveFailures != null
+      ? { consecutiveFailures: event.consecutiveFailures }
+      : {}),
     // bridge-corroboration：仅聚合计数
     ...(event.bridgeTermCount != null ? { bridgeTermCount: event.bridgeTermCount } : {}),
     ...(event.sameLanguageBridgeCount != null

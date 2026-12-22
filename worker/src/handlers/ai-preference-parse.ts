@@ -1,13 +1,19 @@
 /**
  * POST /api/ai/preference/parse — 偏好自由文本轻量解析（计 1 次 hosted 配额）。
+ * 与 hosted/complete 同桶：deadline + request.signal；abort 后不 commit。
  */
 
 import { z } from 'zod'
 
 import type { Env } from '../types/env'
-import { resolveHostedModel } from '../config/ai-hosted'
+import { AI_MAX_COMPLETION_TOKENS, resolveHostedModel } from '../config/ai-hosted'
 import { isAiChatProviderConfigured } from '../services/ai/ai-chat-provider'
 import { resolveAiChatCompleter } from '../services/ai/ai-chat-router'
+import { AiProviderError } from '../services/ai/ai-provider-error'
+import {
+  HOSTED_WORKER_DEADLINE_MS,
+  resolveHostedRemainingMs
+} from '../services/ai/hosted-provider-budget'
 import { commitHostedQuota, peekHostedQuota } from '../services/ai/usage-quota'
 import {
   resolveHostedQuotaModelName,
@@ -16,6 +22,7 @@ import {
 import { isActiveProUser } from '../services/ai/require-pro-user'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
+import { isTimeoutAbortError, raceWithTimeout } from '../utils/race-with-timeout'
 
 const RequestSchema = z.object({
   text: z.string().min(1).max(12_000),
@@ -61,6 +68,17 @@ function extractJsonObject(text: string): unknown {
   return JSON.parse(candidate.slice(start, end + 1)) as unknown
 }
 
+/** client 已 Abort：禁止 commit 配额。 */
+function throwIfRequestAborted(signal: AbortSignal): void {
+  if (signal.aborted) {
+    throw new AiProviderError({
+      kind: 'timeout',
+      providerId: 'preference-parse',
+      causeMessage: 'preference_parse_client_aborted_before_commit'
+    })
+  }
+}
+
 export async function handlePreferenceParse(
   request: Request,
   env: Env,
@@ -68,6 +86,7 @@ export async function handlePreferenceParse(
 ): Promise<Response> {
   const origin = request.headers.get('origin')
   const startedAt = Date.now()
+  const deadlineAt = startedAt + HOSTED_WORKER_DEADLINE_MS
 
   if (!isAiChatProviderConfigured(env)) {
     return errorJson({ error: 'ai_provider_not_configured' }, 503, origin)
@@ -84,9 +103,29 @@ export async function handlePreferenceParse(
     return errorJson({ error: 'invalid_body' }, 400, origin)
   }
 
-  const isPro = await isActiveProUser(env, userId)
+  let isPro: boolean
+  try {
+    const remainingForPro = resolveHostedRemainingMs(deadlineAt, Date.now())
+    isPro = await raceWithTimeout(isActiveProUser(env, userId), remainingForPro)
+  } catch (err) {
+    if (isTimeoutAbortError(err)) {
+      return errorJson({ error: 'subscription_status_failed' }, 503, origin)
+    }
+    throw err
+  }
   const quotaOpts = { isPro }
-  const quotaPeek = await peekHostedQuota(env, userId, quotaOpts)
+  let quotaPeek: Awaited<ReturnType<typeof peekHostedQuota>>
+  try {
+    const remainingForPeek = resolveHostedRemainingMs(deadlineAt, Date.now())
+    quotaPeek = await raceWithTimeout(peekHostedQuota(env, userId, quotaOpts), remainingForPeek)
+  } catch (err) {
+    logInfo('preference_parse_deferred', {
+      userId,
+      reason: 'kv_unavailable',
+      ...(isTimeoutAbortError(err) ? { timedOut: true } : {})
+    })
+    return errorJson({ error: 'kv_unavailable' }, 503, origin)
+  }
   if (!quotaPeek.allowed) {
     logInfo('preference_parse_deferred', {
       userId,
@@ -108,13 +147,16 @@ export async function handlePreferenceParse(
 
   const model = resolveHostedModel(env)
   const completer = resolveAiChatCompleter(env)
-  let completionText = ''
+  // 有意上限：全局 AI_MAX_COMPLETION_TOKENS=1024；旧 1200 会被钳死，显式对齐硬顶
+  const maxTokens = AI_MAX_COMPLETION_TOKENS
   try {
+    throwIfRequestAborted(request.signal)
+    const remainingForProvider = resolveHostedRemainingMs(deadlineAt, Date.now())
     // 专用端点；模型分档暂复用 nlu（不走 hosted/complete 指纹路由）
     const completion = await completer.complete(env, {
       model,
       temperature: 0,
-      maxTokens: 1200,
+      maxTokens,
       disableThinking: true,
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
@@ -131,13 +173,14 @@ export async function handlePreferenceParse(
         }
       ],
       taskKind: 'nlu',
-      priority: 'interactive'
+      priority: 'interactive',
+      upstreamTimeoutMs: remainingForProvider,
+      signal: request.signal
     })
-    completionText = completion.text
 
     let proposalRaw: unknown
     try {
-      proposalRaw = extractJsonObject(completionText)
+      proposalRaw = extractJsonObject(completion.text)
     } catch (error) {
       logInfo('preference_parse_json_failed', {
         userId,
@@ -151,13 +194,9 @@ export async function handlePreferenceParse(
       return errorJson({ error: 'schema_failed' }, 502, origin)
     }
 
-    let committed = quotaPeek.snapshot
-    try {
-      committed = await commitHostedQuota(env, userId, quotaPeek.snapshot, quotaOpts)
-    } catch (error) {
-      logError(error, { path: '/api/ai/preference/parse', userId, stage: 'quota_commit' })
-      return errorJson({ error: 'quota_commit_failed' }, 502, origin)
-    }
+    // abort 后不 commit（commitHostedQuota fail-open 永不抛；删死分支 quota_commit_failed）
+    throwIfRequestAborted(request.signal)
+    const committed = await commitHostedQuota(env, userId, quotaPeek.snapshot, quotaOpts)
 
     logInfo('preference_parse_ok', {
       userId,

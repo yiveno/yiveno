@@ -38,7 +38,6 @@ export type PreferenceOptimizeErrorCode =
   | 'provider_failed'
   | 'schema_failed'
   | 'quota_exceeded'
-  | 'quota_commit_failed'
   | 'invalid_body'
   | 'input_too_long'
   | 'ai_provider_not_configured'

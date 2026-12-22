@@ -117,6 +117,15 @@ export type HostedCompleteErrorAttribution = {
   workerFailureKind?: string
   /** Worker 报告的逻辑请求耗时。 */
   latencyMs?: number
+  /**
+   * 探针 cause 覆盖：调用方主动截断（SANE / adjudicate）记 `aborted` 预期族，不进失败率。
+   * 业务 kind 仍可为 timeout（UI 降级口径）；探针只读本字段。
+   */
+  probeCause?: 'aborted'
+  /**
+   * 鉴权面：试用令牌 401 时 UI 勿提示「重新登录」（仍 kind=auth，探针仍剔 auth）。
+   */
+  authSurface?: 'trial'
 }
 
 export class HostedCompleteError extends Error {
@@ -128,6 +137,8 @@ export class HostedCompleteError extends Error {
   readonly retryable?: boolean
   readonly workerFailureKind?: string
   readonly latencyMs?: number
+  readonly probeCause?: 'aborted'
+  readonly authSurface?: 'trial'
 
   constructor(
     kind: ClueLlmFailureKind,
@@ -160,6 +171,12 @@ export class HostedCompleteError extends Error {
     }
     if (options?.latencyMs !== undefined) {
       this.latencyMs = options.latencyMs
+    }
+    if (options?.probeCause !== undefined) {
+      this.probeCause = options.probeCause
+    }
+    if (options?.authSurface !== undefined) {
+      this.authSurface = options.authSurface
     }
   }
 }

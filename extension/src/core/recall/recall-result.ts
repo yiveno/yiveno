@@ -219,6 +219,11 @@ export interface RecallResult {
   /** 配额类失败快照（仅 quota_* kind）。 */
   understandQuota?: ClueLlmFailureQuotaSnapshot
   /**
+   * 试用令牌鉴权失败面（仅 auth + ytt_）。
+   * deeper-reading tip 禁「重新登录」；探针仍按 auth 剔除。
+   */
+  understandAuthSurface?: 'trial'
+  /**
    * 本轮线索是否因超长被截断（R9）。
    * true 时理解层只用了原文前 `MAX_RECALL_CLUE_LENGTH` 字符；
    * Side Panel 据此挂轻提示。缺省 = 未截断。

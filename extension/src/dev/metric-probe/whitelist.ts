@@ -105,6 +105,14 @@ export function whitelistProbeSample(raw: unknown): WhitelistResult {
   ) {
     sample.httpStatus = bag.httpStatus
   }
+  if (
+    allowed.has('upstreamStatus') &&
+    typeof bag.upstreamStatus === 'number' &&
+    Number.isFinite(bag.upstreamStatus)
+  ) {
+    // 仅状态码整数；无内容字段
+    sample.upstreamStatus = bag.upstreamStatus
+  }
   if (allowed.has('errorCode') && typeof bag.errorCode === 'string' && bag.errorCode.trim()) {
     sample.errorCode = bag.errorCode.trim().slice(0, 64)
   }

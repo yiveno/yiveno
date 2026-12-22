@@ -26,6 +26,7 @@ import {
   reportLinkFailure,
   reportLinkSuccess
 } from '@/infrastructure/dev-hooks/report-link-outcome'
+import { classifyFetchFailureKind } from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
 
 export interface HostedCompleteApiResponse {
@@ -113,12 +114,13 @@ async function requestHostedCompleteDetailed(
     maxTokens
   })
   const startedAt = Date.now()
+  const signal =
+    combineAbortSignals([AbortSignal.timeout(CLUE_LLM_COMPLETE_TIMEOUT_MS), options.signal]) ??
+    AbortSignal.timeout(CLUE_LLM_COMPLETE_TIMEOUT_MS)
 
   let response: Response
+  let payload: HostedCompleteApiResponse
   try {
-    const signal =
-      combineAbortSignals([AbortSignal.timeout(CLUE_LLM_COMPLETE_TIMEOUT_MS), options.signal]) ??
-      AbortSignal.timeout(CLUE_LLM_COMPLETE_TIMEOUT_MS)
     response = await fetch(url, {
       method: 'POST',
       headers: {
@@ -133,12 +135,42 @@ async function requestHostedCompleteDetailed(
       }),
       signal
     })
+    // fetch 已回但 signal 已 abort：禁止继续读 body（否则挂起会被吞）
+    if (signal.aborted) {
+      throw signal.reason instanceof Error
+        ? signal.reason
+        : new DOMException('The operation was aborted', 'AbortError')
+    }
+    // response.json 纳入同一 Abort 覆盖：body 挂起时超时/主动截断须分类，禁止 .catch 吞掉
+    try {
+      payload = (await Promise.race([
+        response.json() as Promise<HostedCompleteApiResponse>,
+        new Promise<never>((_resolve, reject) => {
+          const onAbort = (): void => {
+            reject(
+              signal.reason instanceof Error
+                ? signal.reason
+                : new DOMException('The operation was aborted', 'AbortError')
+            )
+          }
+          if (signal.aborted) {
+            onAbort()
+            return
+          }
+          signal.addEventListener('abort', onAbort, { once: true })
+        })
+      ])) as HostedCompleteApiResponse
+    } catch (jsonError) {
+      const jsonKind = classifyFetchFailureKind(jsonError)
+      if (jsonKind === 'timeout' || jsonKind === 'aborted') {
+        throw jsonError
+      }
+      payload = {}
+    }
   } catch (error) {
     const durationMs = Date.now() - startedAt
-    const aborted =
-      (error instanceof DOMException && error.name === 'TimeoutError') ||
-      (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError'))
-    if (aborted) {
+    const failureKind = classifyFetchFailureKind(error)
+    if (failureKind === 'timeout') {
       logger.warn('ClueLlm', '托管请求超时，将降级规则理解', {
         url,
         taskKind,
@@ -150,6 +182,21 @@ async function requestHostedCompleteDetailed(
       const timeoutErr = new HostedCompleteError('timeout', 'hosted_complete_timeout')
       reportLinkFailure('hosted-understand', timeoutErr)
       throw timeoutErr
+    }
+    if (failureKind === 'aborted') {
+      // 调用方主动 abort（SANE / adjudicate）：探针 aborted 预期族；业务仍 timeout 降级
+      logger.warn('ClueLlm', '托管请求被主动中止，将降级规则理解', {
+        url,
+        taskKind,
+        durationMs,
+        outcome: 'aborted',
+        failureKind: 'aborted'
+      })
+      const abortedErr = new HostedCompleteError('timeout', 'hosted_complete_aborted', {
+        probeCause: 'aborted'
+      })
+      reportLinkFailure('hosted-understand', abortedErr)
+      throw abortedErr
     }
     logger.error('ClueLlm', '托管请求网络失败', {
       url,
@@ -168,7 +215,6 @@ async function requestHostedCompleteDetailed(
     throw networkErr
   }
 
-  const payload = (await response.json().catch(() => ({}))) as HostedCompleteApiResponse
   if (!response.ok) {
     const workerError = typeof payload.error === 'string' ? payload.error : undefined
     const tier = typeof payload.tier === 'string' ? payload.tier : undefined
@@ -185,6 +231,9 @@ async function requestHostedCompleteDetailed(
     const vendorCode = typeof payload.vendorCode === 'string' ? payload.vendorCode : undefined
     const retryable = typeof payload.retryable === 'boolean' ? payload.retryable : undefined
     const workerLatencyMs = typeof payload.latencyMs === 'number' ? payload.latencyMs : undefined
+    // 试用令牌 401：探针仍 auth；UI tip 走 authSurface=trial（禁「重新登录」）
+    const authSurface =
+      kind === 'auth' && accessToken.startsWith('ytt_') ? ('trial' as const) : undefined
     logger.warn('ClueLlm', '托管请求非 2xx', {
       url,
       taskKind,
@@ -197,6 +246,7 @@ async function requestHostedCompleteDetailed(
       ...(vendorCode !== undefined ? { vendorCode } : {}),
       ...(retryable !== undefined ? { retryable } : {}),
       ...(workerLatencyMs !== undefined ? { workerLatencyMs } : {}),
+      ...(authSurface !== undefined ? { authSurface } : {}),
       outcome:
         response.status === 429
           ? 'quota'
@@ -227,7 +277,8 @@ async function requestHostedCompleteDetailed(
         ...(vendorCode !== undefined ? { vendorCode } : {}),
         ...(retryable !== undefined ? { retryable } : {}),
         ...(workerFailureKind !== undefined ? { workerFailureKind } : {}),
-        ...(workerLatencyMs !== undefined ? { latencyMs: workerLatencyMs } : {})
+        ...(workerLatencyMs !== undefined ? { latencyMs: workerLatencyMs } : {}),
+        ...(authSurface !== undefined ? { authSurface } : {})
       }
     )
     reportLinkFailure('hosted-understand', httpErr)

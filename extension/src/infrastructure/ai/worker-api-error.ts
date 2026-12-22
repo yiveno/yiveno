@@ -109,8 +109,10 @@ export function buildWorkerApiErrorDetail(input: {
   tier?: string
   used?: number
   limit?: number
+  /** Worker 试用鉴权面：禁「重新登录」（复用 auth_unavailable 既有句） */
+  tokenKind?: string
 }): string | undefined {
-  const { code, cause, reason, requestId, tier, used, limit } = input
+  const { code, cause, reason, requestId, tier, used, limit, tokenKind } = input
 
   if (code === 'quota_exceeded') {
     const usedText = used !== undefined && limit !== undefined ? `${used}/${limit}` : undefined
@@ -137,6 +139,11 @@ export function buildWorkerApiErrorDetail(input: {
   }
 
   if (code === 'invalid_token') {
+    // 试用令牌：不写「重新登录」（用户本就未登录）；复用 auth_unavailable 既有句
+    if (tokenKind === 'trial') {
+      if (reason === 'malformed') return 'token 格式异常'
+      return '服务端鉴权暂不可用，请稍后重试'
+    }
     if (reason === 'revoked') return '设备会话已撤销，请重新登录'
     if (reason === 'unknown') return '设备会话不存在，请重新登录'
     if (reason === 'malformed') return 'token 格式异常'
@@ -183,6 +190,7 @@ export function parseWorkerErrorResponse(
   const quota =
     code === 'quota_exceeded' || code === 'kv_not_configured' ? readQuotaFields(record ?? {}) : {}
 
+  const tokenKind = record ? readOptionalString(record, 'tokenKind') : undefined
   const detailInput: Parameters<typeof buildWorkerApiErrorDetail>[0] = { code }
   if (cause !== undefined) detailInput.cause = cause
   if (reason !== undefined) detailInput.reason = reason
@@ -190,6 +198,7 @@ export function parseWorkerErrorResponse(
   if (quota.tier !== undefined) detailInput.tier = quota.tier
   if (quota.used !== undefined) detailInput.used = quota.used
   if (quota.limit !== undefined) detailInput.limit = quota.limit
+  if (tokenKind !== undefined) detailInput.tokenKind = tokenKind
 
   let detail = buildWorkerApiErrorDetail(detailInput)
   const sanitizedUrl = url !== undefined ? sanitizeUrlForLog(url) : undefined

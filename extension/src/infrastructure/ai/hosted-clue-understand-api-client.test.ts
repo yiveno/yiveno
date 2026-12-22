@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { HostedCompleteError } from '@/core/recall/understand/clue-llm-failure-kind'
+import { classifyExpectedFailureFamily } from '@/dev/link-failure-rate/expected-cause'
+import { setLinkFailureRateHook } from '@/infrastructure/dev-hooks/link-failure-rate-hook'
 import {
   createHostedClueUnderstandApiCompleter,
   createHostedClueUnderstandApiCompleterDetailed
@@ -10,6 +13,7 @@ const originalFetch = globalThis.fetch
 
 afterEach(() => {
   globalThis.fetch = originalFetch
+  setLinkFailureRateHook(null)
   vi.restoreAllMocks()
 })
 
@@ -140,6 +144,92 @@ describe('createHostedClueUnderstandApiCompleter 500 failureKind', () => {
       providerStatus: 503,
       retryable: true,
       workerFailureKind: 'upstream_5xx'
+    })
+  })
+})
+
+describe('createHostedClueUnderstandApiCompleter abort / timeout / json', () => {
+  it('AbortError → probeCause=aborted，探针剔除；真 TimeoutError → timeout 计入', async () => {
+    const causes: string[] = []
+    setLinkFailureRateHook(input => {
+      if (!input.ok && input.cause) {
+        causes.push(input.cause)
+      }
+    })
+
+    globalThis.fetch = vi
+      .fn()
+      .mockRejectedValueOnce(new DOMException('Aborted', 'AbortError'))
+      .mockRejectedValueOnce(
+        new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+      ) as typeof fetch
+
+    const complete = createHostedClueUnderstandApiCompleter(
+      async () => 'token',
+      'http://localhost:8787'
+    )
+
+    await expect(complete(messages, { taskKind: 'nlu' })).rejects.toMatchObject({
+      kind: 'timeout',
+      probeCause: 'aborted'
+    })
+    await expect(complete(messages, { taskKind: 'nlu' })).rejects.toMatchObject({
+      kind: 'timeout'
+    })
+
+    expect(causes).toEqual(['aborted', 'timeout'])
+    expect(classifyExpectedFailureFamily({ cause: 'aborted' })).toBe('aborted')
+    expect(classifyExpectedFailureFamily({ cause: 'timeout' })).toBeNull()
+  })
+
+  it('response.json 挂起 + AbortSignal → aborted 分类', async () => {
+    const abortController = new AbortController()
+    let jsonStarted = false
+    globalThis.fetch = vi.fn().mockImplementation(async () => {
+      return {
+        ok: true,
+        status: 200,
+        json: () => {
+          jsonStarted = true
+          return new Promise(() => {
+            // 永不 resolve；靠外层 signal race 拒约
+          })
+        }
+      } as Response
+    }) as typeof fetch
+
+    const complete = createHostedClueUnderstandApiCompleter(
+      async () => 'token',
+      'http://localhost:8787'
+    )
+    const pending = complete(messages, {
+      taskKind: 'nlu',
+      signal: abortController.signal
+    })
+    // 等 json 挂起后再 abort（避免 abort 抢在 fetch 返回前）
+    await vi.waitFor(() => {
+      expect(jsonStarted).toBe(true)
+    })
+    abortController.abort()
+    await expect(pending).rejects.toBeInstanceOf(HostedCompleteError)
+    await expect(pending).rejects.toMatchObject({ probeCause: 'aborted' })
+  })
+
+  it('试用 ytt_ 401 → auth + authSurface=trial', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: 'invalid_token', reason: 'unknown' }), {
+        status: 401,
+        headers: { 'content-type': 'application/json' }
+      })
+    ) as typeof fetch
+
+    const complete = createHostedClueUnderstandApiCompleter(
+      async () => 'ytt_' + 'a'.repeat(64),
+      'http://localhost:8787'
+    )
+    await expect(complete(messages, { taskKind: 'nlu' })).rejects.toMatchObject({
+      kind: 'auth',
+      authSurface: 'trial'
     })
   })
 })

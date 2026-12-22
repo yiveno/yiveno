@@ -294,7 +294,7 @@ describe('SANE 失败熔断', () => {
 })
 
 describe('SANE 超时回落 + fallbackReason 稳定码', () => {
-  it('超时 → status=fallback，邻域保持 A0；reason=timeout', async () => {
+  it('主动截断 → status=fallback，邻域保持 A0；reason=aborted（非 timeout 失败率）', async () => {
     const a0 = a0Result(['a0', 'b', 'c'], 'need_a_clue')
     const complete = vi.fn(
       () =>
@@ -317,7 +317,7 @@ describe('SANE 超时回落 + fallbackReason 稳定码', () => {
       timeoutMs: 5
     })
     expect(meta.status).toBe('fallback')
-    expect(meta.fallbackReason).toBe('timeout')
+    expect(meta.fallbackReason).toBe('aborted')
     expect(rankedIdsFromRecallResult(result)).toEqual(['a0', 'b', 'c'])
     expect(result.saneFusion?.status).toBe('fallback')
     expect(complete).toHaveBeenCalledWith(
@@ -357,6 +357,15 @@ describe('SANE 超时回落 + fallbackReason 稳定码', () => {
   it('resolveSaneFallbackReason：普通 Error → error 码而非 message', () => {
     expect(resolveSaneFallbackReason(new Error('ECONNRESET weird'))).toBe('error')
     expect(resolveSaneFallbackReason(new HostedCompleteError('network', 'x'))).toBe('network')
+  })
+
+  it('resolveSaneFallbackReason：主动截断 probeCause=aborted → aborted', () => {
+    expect(
+      resolveSaneFallbackReason(
+        new HostedCompleteError('timeout', 'sane_fusion_aborted', { probeCause: 'aborted' })
+      )
+    ).toBe('aborted')
+    expect(resolveSaneFallbackReason(new HostedCompleteError('timeout', 'real'))).toBe('timeout')
   })
 })
 

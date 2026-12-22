@@ -260,6 +260,7 @@ function pickUnderstandAttributionFields(
   | 'understandMode'
   | 'understandErrorKind'
   | 'understandQuota'
+  | 'understandAuthSurface'
   | 'clueTruncated'
 > {
   return {
@@ -269,7 +270,10 @@ function pickUnderstandAttributionFields(
     ...(understood.understandErrorKind
       ? { understandErrorKind: understood.understandErrorKind }
       : {}),
-    ...(understood.understandQuota ? { understandQuota: understood.understandQuota } : {})
+    ...(understood.understandQuota ? { understandQuota: understood.understandQuota } : {}),
+    ...(understood.understandAuthSurface
+      ? { understandAuthSurface: understood.understandAuthSurface }
+      : {})
   }
 }
 

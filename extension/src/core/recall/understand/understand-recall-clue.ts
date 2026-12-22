@@ -10,6 +10,7 @@ import { parseRecallClue } from '@/core/recall/parse-recall-clue'
 import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
 import { classifyRulesClueIntent } from '@/core/recall/understand/classify-rules-clue-intent'
 import {
+  HostedCompleteError,
   resolveClueLlmFailureKindFromError,
   resolveClueLlmFailureQuotaFromError,
   type ClueLlmFailureKind,
@@ -93,6 +94,11 @@ export interface UnderstandRecallClueResult {
   understandErrorKind?: ClueLlmFailureKind
   /** 配额类失败时的快照（仅 quota_* kind）。 */
   understandQuota?: ClueLlmFailureQuotaSnapshot
+  /**
+   * 试用令牌鉴权失败面（仅 auth + ytt_）。
+   * Side Panel tip 禁「重新登录」；探针仍按 auth 剔除。
+   */
+  understandAuthSurface?: 'trial'
 }
 
 export interface UnderstandRecallClueOptions {
@@ -282,12 +288,15 @@ export async function understandRecallClue(
     const filterClue = buildFilterClueFromParsed(parsed)
     const understandErrorKind = resolveClueLlmFailureKindFromError(error)
     const understandQuota = resolveClueLlmFailureQuotaFromError(error)
+    const understandAuthSurface =
+      error instanceof HostedCompleteError && error.authSurface === 'trial' ? 'trial' : undefined
     trace('warn', '理解层：LLM 失败，降级规则', {
       source: 'rules_fallback',
       error: error instanceof Error ? error.message : String(error),
       errorName: error instanceof Error ? error.name : typeof error,
       understandErrorKind,
       ...(understandQuota ? { understandQuota } : {}),
+      ...(understandAuthSurface ? { understandAuthSurface } : {}),
       filterClue,
       rulesIntent,
       rulesIntentSignal,
@@ -302,7 +311,8 @@ export async function understandRecallClue(
       parsed,
       filterClue,
       understandErrorKind,
-      ...(understandQuota ? { understandQuota } : {})
+      ...(understandQuota ? { understandQuota } : {}),
+      ...(understandAuthSurface ? { understandAuthSurface } : {})
     }
   }
 }

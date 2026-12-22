@@ -42,11 +42,12 @@ export function trialAuth(): MiddlewareHandler<TrialAuthEnv> {
   return async (c, next) => {
     const authHeader = c.req.header('authorization')
     if (!authHeader?.startsWith('Bearer ')) {
-      return c.json({ error: 'missing_authorization' }, 401)
+      // tokenKind 标明试用面：客户端禁「重新登录」文案
+      return c.json({ error: 'missing_authorization', tokenKind: 'trial' }, 401)
     }
     const token = authHeader.slice('Bearer '.length).trim()
     if (!token || !isTrialTokenFormat(token)) {
-      return c.json({ error: 'invalid_token', reason: 'malformed' }, 401)
+      return c.json({ error: 'invalid_token', reason: 'malformed', tokenKind: 'trial' }, 401)
     }
 
     if (!c.env.AI_USAGE_KV) {
@@ -68,11 +69,11 @@ export function trialAuth(): MiddlewareHandler<TrialAuthEnv> {
     }
     if (!record) {
       warn('[TrialAuth] token 不存在', { tokenSuffix: trialTokenLogSuffix(token) })
-      return c.json({ error: 'invalid_token', reason: 'unknown' }, 401)
+      return c.json({ error: 'invalid_token', reason: 'unknown', tokenKind: 'trial' }, 401)
     }
     if (record.revokedAt) {
       warn('[TrialAuth] token 已撤销', { tokenSuffix: trialTokenLogSuffix(token) })
-      return c.json({ error: 'invalid_token', reason: 'revoked' }, 401)
+      return c.json({ error: 'invalid_token', reason: 'revoked', tokenKind: 'trial' }, 401)
     }
 
     info('[TrialAuth] 鉴权通过', {

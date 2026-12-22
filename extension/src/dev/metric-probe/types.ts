@@ -36,6 +36,11 @@ export type ProbeRawSample = {
   stackTopFrame?: string
   /** HTTP 状态码（不剥） */
   httpStatus?: number
+  /**
+   * 上游 provider HTTP 状态（仅状态码整数；无内容字段）。
+   * 与 httpStatus（Worker/客户端面）分槽，避免上游 429 误剔成用户配额。
+   */
+  upstreamStatus?: number
   /** 闭集错误码 / 存储错误名槽 */
   errorCode?: string
   storageOp?: 'storage_set' | 'idb_tx' | 'idb_request' | 'idb_open'
@@ -105,6 +110,7 @@ export type ProbeAggregateEvent = {
   errorName?: string
   stackTopFrame?: string
   httpStatus?: number
+  upstreamStatus?: number
   errorCode?: string
   storageOp?: string
   host?: string

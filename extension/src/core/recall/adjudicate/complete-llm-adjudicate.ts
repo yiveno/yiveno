@@ -69,22 +69,47 @@ export type CompleteConditionalLlmAdjudicateMeta = {
   degradeError: string | null
 }
 
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new HostedCompleteError('timeout', 'llm_adjudicate_timeout'))
-    }, timeoutMs)
-    promise.then(
-      value => {
-        clearTimeout(timer)
-        resolve(value)
-      },
-      error => {
-        clearTimeout(timer)
-        reject(error)
-      }
-    )
+/**
+ * 带 AbortSignal 的超时：到期 abort signal（真中止上游 fetch，Worker 不 commit），
+ * 同时 race 拒约——避免 mock/慢完成忽略 signal 后仍写成成功。
+ */
+async function completeWithAbortTimeout(
+  run: (signal: AbortSignal) => Promise<string>,
+  timeoutMs: number
+): Promise<string> {
+  const abortController = new AbortController()
+  const timer = setTimeout(() => {
+    abortController.abort()
+  }, timeoutMs)
+  const abortRejected = new Promise<never>((_resolve, reject) => {
+    const onAbort = (): void => {
+      reject(
+        new HostedCompleteError('timeout', 'llm_adjudicate_timeout', {
+          probeCause: 'aborted'
+        })
+      )
+    }
+    if (abortController.signal.aborted) {
+      onAbort()
+      return
+    }
+    abortController.signal.addEventListener('abort', onAbort, { once: true })
   })
+  try {
+    return await Promise.race([run(abortController.signal), abortRejected])
+  } catch (error) {
+    if (abortController.signal.aborted) {
+      if (error instanceof HostedCompleteError && error.probeCause === 'aborted') {
+        throw error
+      }
+      throw new HostedCompleteError('timeout', 'llm_adjudicate_timeout', {
+        probeCause: 'aborted'
+      })
+    }
+    throw error
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 /**
@@ -179,9 +204,11 @@ export async function completeConditionalLlmAdjudicate(
     queryPreview: input.query.slice(0, 80)
   })
 
+  // 上方已守卫 !input.complete；闭包内再收窄供 TS
+  const complete = input.complete
   try {
-    const text = await withTimeout(
-      input.complete(built.messages, { taskKind: 'llm_adjudicate' }),
+    const text = await completeWithAbortTimeout(
+      signal => complete(built.messages, { taskKind: 'llm_adjudicate', signal }),
       timeoutMs
     )
     const latencyMs = Date.now() - startedAt

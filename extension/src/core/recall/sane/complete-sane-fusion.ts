@@ -63,19 +63,23 @@ export type CompleteSaneFusionMeta = {
 /** 稳定 fallbackReason；禁止把 error.message 原文写入埋点。 */
 export function resolveSaneFallbackReason(error: unknown): string {
   if (error instanceof HostedCompleteError) {
+    // 主动截断：探针/埋点走 aborted，与真 timeout 分计
+    if (error.probeCause === 'aborted') {
+      return 'aborted'
+    }
     return error.kind
   }
-  if (
-    error instanceof DOMException &&
-    (error.name === 'AbortError' || error.name === 'TimeoutError')
-  ) {
+  if (error instanceof DOMException && error.name === 'AbortError') {
+    return 'aborted'
+  }
+  if (error instanceof DOMException && error.name === 'TimeoutError') {
     return 'timeout'
   }
   if (error instanceof Error) {
-    if (
-      /timeout|AbortError|aborted/i.test(error.name) ||
-      /timeout|AbortError|aborted/i.test(error.message)
-    ) {
+    if (error.name === 'AbortError' || /aborted/i.test(error.message)) {
+      return 'aborted'
+    }
+    if (/timeout|TimeoutError/i.test(error.name) || /timeout/i.test(error.message)) {
       return 'timeout'
     }
     return 'error'
@@ -243,7 +247,8 @@ export async function runSaneFusionFill(
     // abort 中止底层 fetch；同时 race 拒绝，避免 mock/慢完成在超时后仍写成 applied
     const text = await new Promise<string>((resolve, reject) => {
       const onAbort = (): void => {
-        reject(new HostedCompleteError('timeout', 'sane_fusion_timeout'))
+        // 主动截断：探针 aborted 预期族（非 timeout 失败率）
+        reject(new HostedCompleteError('timeout', 'sane_fusion_aborted', { probeCause: 'aborted' }))
       }
       if (abortController.signal.aborted) {
         onAbort()

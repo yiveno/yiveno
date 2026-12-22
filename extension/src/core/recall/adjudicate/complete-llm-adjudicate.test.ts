@@ -231,6 +231,46 @@ describe('completeConditionalLlmAdjudicate', () => {
     expect(result.alsoPossible[0]?.item.id).toBe(weak.item.id)
   })
 
+  it('超时传 AbortSignal：到期真 abort，complete 收到 aborted', async () => {
+    const weak = bookmark('Anxiety mood playlist songs', 'https://example.com/playlist')
+    let seenSignal: AbortSignal | undefined
+    const complete = vi.fn<LlmChatCompleter>(async (_messages, options) => {
+      seenSignal = options.signal
+      await new Promise<never>((_resolve, reject) => {
+        const timer = setTimeout(() => {
+          reject(new Error('should have been aborted'))
+        }, 5_000)
+        options.signal?.addEventListener(
+          'abort',
+          () => {
+            clearTimeout(timer)
+            reject(new DOMException('Aborted', 'AbortError'))
+          },
+          { once: true }
+        )
+      })
+      return '{}'
+    })
+
+    const { result, meta } = await completeConditionalLlmAdjudicate({
+      result: baseResult({
+        outcome: 'need_a_clue',
+        alsoPossible: [weak],
+        clue: 'calming songs'
+      }),
+      query: 'calming songs',
+      complete,
+      online: true,
+      skip: false,
+      timeoutMs: 25
+    })
+
+    expect(complete).toHaveBeenCalledTimes(1)
+    expect(seenSignal?.aborted).toBe(true)
+    expect(meta.called).toBe(true)
+    expect(result.rerankStatus).toBe('llm_adjudicate_timeout')
+  })
+
   it('都不是细化轮：裁决 query 吃合并线索而非裸句', async () => {
     const hardNeg = bookmark(
       'Neural pressure clinical review',
@@ -238,7 +278,8 @@ describe('completeConditionalLlmAdjudicate', () => {
       'anxiety mood'
     )
     const complete = vi.fn<LlmChatCompleter>(async (messages, options) => {
-      expect(options).toEqual({ taskKind: 'llm_adjudicate' })
+      expect(options).toMatchObject({ taskKind: 'llm_adjudicate' })
+      expect(options.signal).toBeInstanceOf(AbortSignal)
       const user = messages.find(m => m.role === 'user')?.content ?? ''
       expect(user).toContain('calming playlist songs for anxiety')
       expect(user).not.toContain('"clue":"none of these"')
