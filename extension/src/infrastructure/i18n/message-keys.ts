@@ -1037,6 +1037,7 @@ export const MESSAGE_KEYS = [
   'settings_privacy_sync_consent_link',
   'settings_privacy_working',
   'settings_sync_asset_preference_merge_blocked',
+  'settings_sync_push_dead_letter',
   'settings_quota_exhausted_month',
   'settings_quota_exhausted_today',
   'settings_quota_exhausted_trial',
@@ -1327,6 +1328,7 @@ export const MESSAGE_KEYS = [
   'voice_recall_notification_mic_grant_guide',
   'voice_recall_notification_no_match',
   'voice_recall_notification_opened_body',
+  'voice_recall_notification_recall_failed',
   'voice_recall_notification_unclear'
 ] as const
 

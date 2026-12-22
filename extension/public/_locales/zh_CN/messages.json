@@ -4415,13 +4415,16 @@
     "message": "没听清，请再说一次"
   },
   "voice_recall_notification_no_match": {
-    "message": "没有足够有把握的结果 — 请看侧栏"
+    "message": "没有足够接近的结果。打开侧栏改线索再试。"
+  },
+  "voice_recall_notification_recall_failed": {
+    "message": "这次没找成。打开侧栏——线索已填好，可改再试。"
   },
   "voice_recall_notification_mic_grant_guide": {
     "message": "请先在侧栏允许麦克风（Alt+Shift+Y 或点工具栏图标），再试一次"
   },
   "voice_recall_notification_candidates_ready": {
-    "message": "候选已备好 — 点开侧栏查看"
+    "message": "有候选可看 — 打开侧栏查看"
   },
   "settings_voice_recall_open_title": {
     "message": "语音快捷键"
@@ -5293,5 +5296,8 @@
   },
   "memory_cloud_sync_syncing": {
     "message": "同步中"
+  },
+  "settings_sync_push_dead_letter": {
+    "message": "有 $1 条摘录未能上传（服务端拒绝）。它们仍留在本机，不会卡住其它同步。改一下受影响的摘录可再试那一条。"
   }
 }

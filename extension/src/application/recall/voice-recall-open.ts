@@ -9,6 +9,8 @@
  *
  * 产品决策：须过信度/分差门才自动开前台；need_a_clue / 仅 alsoPossible / 分差不足 → 通知交接，不强开。
  * P1：启动即时反馈、听写重入=取消、offscreen 生命周期收口、说完静默可靠化。
+ * P1 批二「结果瞥一眼」：不过门通知标题含头名候选截断；点击=开面板消费 handoff（定位邻域），非开原页；
+ *   失败/零候选保留转写进 composer；零候选文案与可点行为诚实一致。
  */
 
 import { recordMemoryOpen } from '@/application/memory/record-memory-open'
@@ -25,6 +27,7 @@ import {
   isVoiceRecallEmptyNoMatch,
   pickVoiceRecallOpenCandidate
 } from '@/core/recall/pick-voice-recall-open-candidate'
+import { buildVoiceRecallHandoffNotificationTitle } from '@/core/recall/voice-recall-glance'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
 
 export { isVoiceRecallEmptyNoMatch, pickVoiceRecallOpenCandidate, shouldAutoOpenRecallResult }
@@ -219,38 +222,71 @@ export async function autoOpenRecallCandidate(
 }
 
 /**
- * 低置信 / 导航失败退路：写 show_result handoff +「候选已备好」通知。
- * 不调 sidePanel.open（异步阶段手势已过期）；点击通知再开面板。
+ * 低置信 / 导航失败退路：写 show_result handoff +「瞥一眼」通知（标题=头名候选截断）。
+ * 不调 sidePanel.open（异步阶段手势已过期）。
+ * 点击通知语义：开 Side Panel 消费 handoff → 定位邻域（含头名）；**不是**开原页、不写 open_confirm。
+ * （开原页仅过门自动打开成功路径；该路径通知带 tabId 聚焦。）
+ * 文案不写「点此打开」——页内横幅不可开面板；通知虽可点开，共用句只说「打开侧栏」。
  */
 export async function handoffLowConfidenceAndNotify(
   clue: string,
   result: RecallResult
 ): Promise<void> {
   await writeVoiceRecallHandoff({ kind: 'show_result', clue, result })
+  const appName = getMessage('app_name')
+  const title = buildVoiceRecallHandoffNotificationTitle(result, appName)
   void showVoiceRecallPageOrNotify({
-    title: getMessage('app_name'),
+    title,
     message: getMessage('voice_recall_notification_candidates_ready'),
     openSidePanelOnClick: true
   })
   logger.info('VoiceRecall', '低置信退路：已写交接并发页内反馈（不开面板）', {
     outcome: result.outcome,
     alsoPossibleCount: result.alsoPossible.length,
-    topScore: result.topPick?.score ?? null
+    topScore: result.topPick?.score ?? null,
+    glanceTitlePreview: title.slice(0, 40)
   })
 }
 
 /**
- * 零候选：写 handoff + 通知（点击可开面板看诚实空态）；文案不谎称「侧栏已开」。
+ * 零候选：写 handoff（restoreComposerClue）+ 通知；点击开面板看空态并把原文填回 composer。
+ * 文案与面板 miss 同义，且只说「打开侧栏」——不谎称横幅可点、不谎称侧栏已开。
  */
 export async function handoffNoMatchAndNotify(clue: string, result: RecallResult): Promise<void> {
-  await writeVoiceRecallHandoff({ kind: 'show_result', clue, result })
+  await writeVoiceRecallHandoff({
+    kind: 'show_result',
+    clue,
+    result,
+    restoreComposerClue: true
+  })
   void showVoiceRecallPageOrNotify({
     title: getMessage('app_name'),
     message: getMessage('voice_recall_notification_no_match'),
     openSidePanelOnClick: true
   })
-  logger.info('VoiceRecall', '零候选：已写交接并发反馈', {
-    outcome: result.outcome
+  logger.info('VoiceRecall', '零候选：已写交接并发反馈（保留转写）', {
+    outcome: result.outcome,
+    cluePreview: clue.slice(0, 80)
+  })
+}
+
+/**
+ * Recall 抛错：保留转写进 restore_clue handoff；通知诚实说找失败（不用「没听清」）。
+ * 点击开面板 → composer 可编辑重试。
+ */
+export async function handoffRecallFailedAndNotify(clue: string): Promise<void> {
+  const trimmed = clue.trim()
+  if (trimmed) {
+    await writeVoiceRecallHandoff({ kind: 'restore_clue', clue: trimmed })
+  }
+  void showVoiceRecallPageOrNotify({
+    title: getMessage('app_name'),
+    message: getMessage('voice_recall_notification_recall_failed'),
+    openSidePanelOnClick: Boolean(trimmed)
+  })
+  logger.info('VoiceRecall', 'Recall 失败：已写 restore_clue 交接', {
+    cluePreview: trimmed.slice(0, 80),
+    hasClue: Boolean(trimmed)
   })
 }
 
@@ -318,10 +354,7 @@ async function runOffscreenRecallFlow(): Promise<void> {
       result = await recallService.recallWithClue(dictation.transcript, { entry: 'sidepanel' })
     } catch (error) {
       logger.error('VoiceRecall', 'Recall 失败', error)
-      void showVoiceRecallPageOrNotify({
-        title: getMessage('app_name'),
-        message: getMessage('voice_recall_notification_unclear')
-      })
+      await handoffRecallFailedAndNotify(dictation.transcript)
       return
     }
 

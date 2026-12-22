@@ -133,11 +133,17 @@ describe('voice-recall-open 信度门 + 学习信号', () => {
           if (key === 'voice_recall_notification_candidates_ready') {
             return 'candidates ready'
           }
+          if (key === 'voice_recall_notification_recall_failed') {
+            return 'recall failed'
+          }
           if (key === 'voice_recall_notification_listening') {
             return 'listening'
           }
           if (key === 'voice_recall_notification_cancelled') {
             return 'cancelled'
+          }
+          if (key === 'app_name') {
+            return 'Yiveno'
           }
           return key
         },
@@ -243,10 +249,46 @@ describe('voice-recall-open 信度门 + 学习信号', () => {
     )
     expect(showVoiceRecallPageOrNotify).toHaveBeenCalledWith(
       expect.objectContaining({
+        title: 'A',
         message: 'candidates ready',
         openSidePanelOnClick: true
       })
     )
+  })
+
+  it('不过门通知标题含 top1 截断；点击映射为开面板（非开原页）', async () => {
+    const longTitle = `LongTitle${'x'.repeat(120)}`
+    const top = bookmarkMatch(
+      longTitle,
+      'https://a.example/long',
+      RECALL_TOP_PICK_MIN_SCORE + (RECALL_AUTO_OPEN_MIN_GAP - 1)
+    )
+    const second = bookmarkMatch('B', 'https://b.example', RECALL_TOP_PICK_MIN_SCORE)
+    vi.mocked(chrome.runtime.sendMessage).mockImplementationOnce(async () => ({
+      ok: true,
+      transcript: 'long title glance',
+      path: 'offscreen'
+    }))
+    recallWithClue.mockResolvedValueOnce(
+      topPickResult({
+        topPick: top,
+        alsoPossible: [second],
+        totalRankedCount: 2,
+        clue: 'long title glance'
+      })
+    )
+
+    const { handleVoiceRecallOpenCommand } = await import('@/application/recall/voice-recall-open')
+    await handleVoiceRecallOpenCommand()
+
+    expect(navigateTabToUrl).not.toHaveBeenCalled()
+    const feedback = showVoiceRecallPageOrNotify.mock.calls.find(
+      call => (call[0] as { message?: string }).message === 'candidates ready'
+    )?.[0] as { title: string; openSidePanelOnClick?: boolean }
+    expect(feedback.openSidePanelOnClick).toBe(true)
+    expect(feedback.title.length).toBeLessThanOrEqual(80)
+    expect(feedback.title.endsWith('…')).toBe(true)
+    expect(feedback.title.startsWith('LongTitle')).toBe(true)
   })
 
   it('低分 topPick：不过门，交接', async () => {
@@ -319,7 +361,7 @@ describe('voice-recall-open 信度门 + 学习信号', () => {
     expect(recordOpenConfirmOutcomePair).not.toHaveBeenCalled()
   })
 
-  it('零候选：写 handoff + no_match 反馈，不打开', async () => {
+  it('零候选：写 handoff（restoreComposerClue）+ no_match 反馈，不打开', async () => {
     vi.mocked(chrome.runtime.sendMessage).mockImplementationOnce(async () => ({
       ok: true,
       transcript: 'zzzz nothing',
@@ -352,9 +394,37 @@ describe('voice-recall-open 信度门 + 学习信号', () => {
     )
     expect(navigateTabToUrl).not.toHaveBeenCalled()
     expect(writeVoiceRecallHandoff).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'show_result', clue: 'zzzz nothing' })
+      expect.objectContaining({
+        kind: 'show_result',
+        clue: 'zzzz nothing',
+        restoreComposerClue: true
+      })
     )
     expect(openRecallSidePanel).not.toHaveBeenCalled()
+  })
+
+  it('Recall 失败：写 restore_clue 保留转写；文案用 recall_failed 非 unclear', async () => {
+    vi.mocked(chrome.runtime.sendMessage).mockImplementationOnce(async () => ({
+      ok: true,
+      transcript: 'keep this clue',
+      path: 'offscreen'
+    }))
+    recallWithClue.mockRejectedValueOnce(new Error('boom'))
+
+    const { handleVoiceRecallOpenCommand } = await import('@/application/recall/voice-recall-open')
+    await handleVoiceRecallOpenCommand()
+
+    expect(writeVoiceRecallHandoff).toHaveBeenCalledWith({
+      kind: 'restore_clue',
+      clue: 'keep this clue'
+    })
+    expect(showVoiceRecallPageOrNotify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'recall failed',
+        openSidePanelOnClick: true
+      })
+    )
+    expect(navigateTabToUrl).not.toHaveBeenCalled()
   })
 
   it('自动打开导航失败：不写 open_confirm / memory open；交接反馈不开面板', async () => {
@@ -381,6 +451,7 @@ describe('voice-recall-open 信度门 + 学习信号', () => {
     )
     expect(showVoiceRecallPageOrNotify).toHaveBeenCalledWith(
       expect.objectContaining({
+        title: 'Retention',
         message: 'candidates ready',
         openSidePanelOnClick: true
       })

@@ -850,7 +850,7 @@ watch(
 /** 递增以丢弃过期找回响应，避免慢请求覆盖新线索结果。 */
 let recallRequestId = 0
 
-/** 消费语音快捷键交接（start_dictation / show_result）；一次性，防重复。 */
+/** 消费语音快捷键交接（start_dictation / show_result / restore_clue）；一次性，防重复。 */
 async function applyVoiceRecallHandoff(payload: VoiceRecallHandoffPayload): Promise<void> {
   if (payload.kind === 'start_dictation') {
     voiceDictationAutoSubmit.value = true
@@ -859,8 +859,21 @@ async function applyVoiceRecallHandoff(payload: VoiceRecallHandoffPayload): Prom
     clueInputRef.value?.startVoiceDictation?.()
     return
   }
+  if (payload.kind === 'restore_clue') {
+    // Recall 失败退路：原文进 composer，可改再发；不 seed 空结果
+    clue.value = payload.clue
+    await nextTick()
+    clueInputRef.value?.focus()
+    return
+  }
   if (payload.kind === 'show_result') {
     await commitSendTurn(payload.clue, { seedResult: payload.result })
+    if (payload.restoreComposerClue) {
+      // 零候选：结果区已诚实空态；线索填回 composer 供改写重试（commitSendTurn 会清空）
+      clue.value = payload.clue
+      await nextTick()
+      clueInputRef.value?.focus()
+    }
   }
 }
 

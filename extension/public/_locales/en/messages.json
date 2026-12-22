@@ -4415,13 +4415,16 @@
     "message": "Didn't catch that — try saying it again"
   },
   "voice_recall_notification_no_match": {
-    "message": "No strong match — check the side panel"
+    "message": "Nothing close enough turned up. Open the side panel to edit your clue and try again."
+  },
+  "voice_recall_notification_recall_failed": {
+    "message": "Couldn't finish that find. Open the side panel — your clue is ready to edit."
   },
   "voice_recall_notification_mic_grant_guide": {
     "message": "Allow the mic in the side panel (Alt+Shift+Y or the toolbar icon), then try again"
   },
   "voice_recall_notification_candidates_ready": {
-    "message": "Candidates ready — click to open the side panel"
+    "message": "Possible match ready — open the side panel to review"
   },
   "settings_voice_recall_open_title": {
     "message": "Voice shortcut"
@@ -5293,5 +5296,8 @@
   },
   "memory_cloud_sync_syncing": {
     "message": "Syncing…"
+  },
+  "settings_sync_push_dead_letter": {
+    "message": "Some excerpts could not be uploaded (rejected by the server). They stay on this device and will not block other sync. Edit an affected excerpt to try that one again. Count: $1"
   }
 }
