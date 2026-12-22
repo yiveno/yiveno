@@ -98,11 +98,6 @@ function emptyRecallResult(clue: string, topic?: TopicDescriptor): RecallResult 
   }
 }
 
-/** 打开页自动提炼摘录（类型代选不得占首）。 */
-function isAutoExtractExcerpt(item: MemoryItem): boolean {
-  return item.type === 'text_excerpt' && item.payload.origin === 'auto_extract'
-}
-
 /** 条目 clues.tags 是否显式含类型锚（摘录合格交付须此；禁止仅靠页名表面）。 */
 function itemHasExplicitObjectTypeTag(item: MemoryItem, typeAnchor: RecallObjectType): boolean {
   const needle = normalizeRecallText(typeAnchor)
@@ -130,19 +125,24 @@ function itemQualifiesTypeSelectionDelivery(
   return true
 }
 
+/** 类型代选场景下的「摘录」：含用户 text_excerpt 与 auto_extract。 */
+function isTypeSelectionExcerpt(item: MemoryItem): boolean {
+  return item.type === 'text_excerpt'
+}
+
 /**
- * 类型代选占首：若头名是 auto_extract 且池内有非 auto 合格项 → 把头名换为后者最优。
- * **不**整池书签压过摘录（避免半读/主题摘录金标被无关文章书签挤出首屏）。
+ * 类型代选占首：头名若是摘录（含 auto_extract）且池内有合格非摘录 → 换非摘录最优为头。
+ * 摘录仅可补位；**不**整池重排（半读主题摘录金标不被无关书签整池压掉，只守占首）。
  */
-function ensureNonAutoExtractTypeSelectionHead(matches: readonly RecallMatch[]): RecallMatch[] {
+export function preferNonExcerptTypeSelectionHead(matches: readonly RecallMatch[]): RecallMatch[] {
   if (matches.length === 0) {
     return []
   }
   const head = matches[0]!
-  if (!isAutoExtractExcerpt(head.item)) {
+  if (!isTypeSelectionExcerpt(head.item)) {
     return [...matches]
   }
-  const altIndex = matches.findIndex(match => !isAutoExtractExcerpt(match.item))
+  const altIndex = matches.findIndex(match => !isTypeSelectionExcerpt(match.item))
   if (altIndex <= 0) {
     return [...matches]
   }
@@ -246,6 +246,12 @@ export function buildRecallResult(
      * 零字面纯语义交付余弦门槛（默认 {@link HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE}）。
      */
     pureSemanticMinCosine?: number
+    /**
+     * 词面文档频（全库/语料）；与 corpusDocumentCount 成对，供区分性主题词（IDF）。
+     */
+    termDocumentFrequency?: ReadonlyMap<string, number>
+    /** 语料文档数；与 termDocumentFrequency 成对。 */
+    corpusDocumentCount?: number
   }
 ): RecallResult {
   const contentTerms = options?.contentTerms
@@ -264,16 +270,25 @@ export function buildRecallResult(
     objectTypes && objectTypes.length > 0 && matchesObjectType
       ? { objectTypes, matchesObjectType }
       : undefined
+  const distinctivenessOpts =
+    options?.termDocumentFrequency && options.corpusDocumentCount != null
+      ? {
+          termDocumentFrequency: options.termDocumentFrequency,
+          corpusDocumentCount: options.corpusDocumentCount
+        }
+      : undefined
   const corroborationOpts =
     (bridgeTerms && bridgeTerms.length > 0) ||
     (strongSemanticItemIds && strongSemanticItemIds.size > 0) ||
-    objectTypeCorroboration
+    objectTypeCorroboration ||
+    distinctivenessOpts
       ? {
           ...(bridgeTerms && bridgeTerms.length > 0 ? { bridgeTerms } : {}),
           ...(strongSemanticItemIds && strongSemanticItemIds.size > 0
             ? { strongSemanticItemIds }
             : {}),
-          ...(objectTypeCorroboration ?? {})
+          ...(objectTypeCorroboration ?? {}),
+          ...(distinctivenessOpts ?? {})
         }
       : undefined
   const similarityByIdForDelivery = options?.semanticSimilarityById
@@ -311,8 +326,8 @@ export function buildRecallResult(
     : corroboratedGroups
 
   /**
-   * ① 弱佐证不交付：入池可有弱票，出卡须强佐证（区分性主题词紧凑命中 / 多 content /
-   * 双桥接 / 桥接+强语义）。仅长正文单撞、仅 bridge+类型 → 零出卡（不是 need_a_clue 弱卡档）。
+   * ① 弱佐证不交付：入池可有弱票，出卡须强佐证（区分性主题词紧凑命中 /
+   * 双桥接 / 桥接+强语义）。弱标题/附注/泛词 alone、长正文单撞、仅 bridge+类型 → 零出卡。
    */
   const strongGroups = hasCorroborationTerms
     ? corroboratedForDelivery.filter(match =>
@@ -320,7 +335,7 @@ export function buildRecallResult(
       )
     : corroboratedForDelivery
 
-  /** ② 类型代选：仅书签或显式 type-tag 摘录可出卡；再按书签优先序排。 */
+  /** ② 类型代选：仅书签或显式 type-tag 摘录可出卡；摘录不得占首。 */
   const applyTypeSelection =
     options?.typeHardGateApplied === true && Boolean(typeAnchor) && matchesObjectTypeForHardGate
   let groups = strongGroups
@@ -328,7 +343,7 @@ export function buildRecallResult(
     const qualified = strongGroups.filter(match =>
       itemQualifiesTypeSelectionDelivery(match.item, typeAnchor, matchesObjectTypeForHardGate)
     )
-    groups = ensureNonAutoExtractTypeSelectionHead(qualified)
+    groups = preferNonExcerptTypeSelectionHead(qualified)
   }
 
   if (groups.length === 0) {
@@ -342,13 +357,13 @@ export function buildRecallResult(
       similarityById &&
       similarityById.size > 0
     ) {
-      // 纯语义出口也过类型约束；类型代选时同样过合格门 + 排序
+      // 纯语义出口也过类型约束；类型代选时同样过合格门 + 占首
       let pureSemanticGroups = typeConstrainedGroups.filter(match => {
         const similarity = similarityById.get(match.item.id) ?? 0
         return similarity >= pureMin
       })
       if (applyTypeSelection && typeAnchor && matchesObjectTypeForHardGate) {
-        pureSemanticGroups = ensureNonAutoExtractTypeSelectionHead(
+        pureSemanticGroups = preferNonExcerptTypeSelectionHead(
           pureSemanticGroups.filter(match =>
             itemQualifiesTypeSelectionDelivery(match.item, typeAnchor, matchesObjectTypeForHardGate)
           )

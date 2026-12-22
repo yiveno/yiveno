@@ -6,9 +6,11 @@
  */
 
 import {
+  preferNonExcerptTypeSelectionHead,
   RECALL_RESULT_MAX_VISIBLE_DOM,
   RECALL_RESULT_POOL_LIMIT
 } from '@/core/recall/build-recall-result'
+import { shouldApplyTypeHardGate } from '@/core/recall/orchestrate-keyword-recall'
 import { applySaneAbstainGate } from '@/core/recall/sane/fuse-sane-ranking'
 import type { SaneFusionMeta } from '@/core/recall/sane/sane-types'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
@@ -105,12 +107,18 @@ export function applySaneFusionToResult(input: {
 
   // 交付展开上限 ≤ MAX_VISIBLE；首屏 PAGE_SIZE 由 UI 切（SANE_FUSION_TOP_K 对齐首屏）
   const deliveryCap = RECALL_RESULT_MAX_VISIBLE_DOM
-  const orderedMatches: RecallMatch[] = []
+  const orderedRaw: RecallMatch[] = []
   for (const id of fused.rankedIds) {
     const match = byId.get(id)
-    if (match) orderedMatches.push(match)
-    if (orderedMatches.length >= deliveryCap) break
+    if (match) orderedRaw.push(match)
+    if (orderedRaw.length >= deliveryCap) break
   }
+  // 类型代选：融合重排后仍挡摘录占首（与 A0 交付门同口径）
+  const typeAnchor = input.a0Result.parsed?.typeAnchor
+  const orderedMatches =
+    typeAnchor && shouldApplyTypeHardGate(typeAnchor, input.a0Result.clue)
+      ? preferNonExcerptTypeSelectionHead(orderedRaw)
+      : orderedRaw
 
   if (orderedMatches.length === 0) {
     return {

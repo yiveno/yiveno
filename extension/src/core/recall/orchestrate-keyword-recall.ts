@@ -31,6 +31,7 @@ import {
   looksLikeNonRecallLifeRequest
 } from '@/core/recall/non-recall-clue-surfaces'
 import {
+  buildContentTermDocumentFrequency,
   corroborationTermsFromParsed,
   retrievalContentTerms,
   filterMatchesByContentTermCorroboration,
@@ -1006,6 +1007,7 @@ export function recallByKeywordWithParsedClue(
     parsed.objectTypes,
     memoryItemMatchesObjectType
   )
+  const deliveryDf = buildContentTermDocumentFrequency(items, deliveryCorroboration.contentTerms)
   const collapsed = collapseRecallMatches(rescored, {
     limit: poolLimit + RECALL_COLLAPSE_BACKFILL_EXTRA,
     ...(effectiveNoteMatches ? { noteMatchTerms: retrievalContentTerms(parsed) } : {})
@@ -1021,7 +1023,9 @@ export function recallByKeywordWithParsedClue(
     ...(applyHardGate
       ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
       : {}),
-    typeHardGateApplied: applyHardGate
+    typeHardGateApplied: applyHardGate,
+    termDocumentFrequency: deliveryDf.termDocumentFrequency,
+    corpusDocumentCount: deliveryDf.corpusDocumentCount
   })
   const withTopic = injectTopic(result, parsed)
   if (!timeSoftReopen) {

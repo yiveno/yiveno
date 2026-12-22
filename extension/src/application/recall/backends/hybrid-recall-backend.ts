@@ -150,6 +150,7 @@ import {
   shouldBypassNonRecallGateForVaultHit
 } from '@/core/recall/understand/should-bypass-non-recall-for-vault-hit'
 import {
+  buildContentTermDocumentFrequency,
   corroborationTermsFromParsed,
   retrievalContentTerms,
   filterMatchesByContentTermCorroboration,
@@ -479,6 +480,10 @@ async function finalizeKeywordResult(
   const hardGateClue = effectiveParsed.raw || displayClue
   const typeAnchor = effectiveParsed.typeAnchor
   const applyHardGate = Boolean(typeAnchor && shouldApplyTypeHardGate(typeAnchor, hardGateClue))
+  const keywordDeliveryDf = buildContentTermDocumentFrequency(
+    items,
+    deliveryCorroboration.contentTerms
+  )
   const keywordBuilt = buildRecallResult(displayClue, withConditionBoosts, {
     contentTerms: deliveryCorroboration.contentTerms,
     ...(deliveryCorroboration.bridgeTerms.length > 0
@@ -491,6 +496,8 @@ async function finalizeKeywordResult(
       ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
       : {}),
     typeHardGateApplied: applyHardGate,
+    termDocumentFrequency: keywordDeliveryDf.termDocumentFrequency,
+    corpusDocumentCount: keywordDeliveryDf.corpusDocumentCount,
     ...(base.topic
       ? {
           topic: {
@@ -1524,6 +1531,10 @@ export async function fuseHybridMatches(input: {
     limit: RECALL_RESULT_POOL_LIMIT + RECALL_COLLAPSE_BACKFILL_EXTRA,
     noteMatchTerms: retrievalTerms
   })
+  const hybridDeliveryDf = buildContentTermDocumentFrequency(
+    input.items,
+    deliveryCorroboration.contentTerms
+  )
   const result = buildRecallResult(input.displayClue, collapsed, {
     contentTerms: deliveryCorroboration.contentTerms,
     ...(deliveryCorroboration.bridgeTerms.length > 0
@@ -1541,7 +1552,9 @@ export async function fuseHybridMatches(input: {
       : {}),
     semanticSimilarityById,
     typeHardGateApplied: applyHardGate,
-    allowPureSemanticDelivery
+    allowPureSemanticDelivery,
+    termDocumentFrequency: hybridDeliveryDf.termDocumentFrequency,
+    corpusDocumentCount: hybridDeliveryDf.corpusDocumentCount
   })
   // DEV 旁路：复用本轮已持有的 queryVector × item.embedding 本地 cos（无新 embed 请求）
   const hybridDevObs = import.meta.env.DEV

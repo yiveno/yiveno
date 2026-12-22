@@ -7,7 +7,18 @@ import type {
   LlmAdjudicateValidated,
   LlmFitRerankValidated
 } from '@/core/recall/adjudicate/llm-adjudicate-types'
+import { preferNonExcerptTypeSelectionHead } from '@/core/recall/build-recall-result'
+import { shouldApplyTypeHardGate } from '@/core/recall/orchestrate-keyword-recall'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
+
+/** 类型代选打开时，裁决/契合重排后仍须挡摘录占首。 */
+function withTypeSelectionHeadGuard(prior: RecallResult, ordered: RecallMatch[]): RecallMatch[] {
+  const typeAnchor = prior.parsed?.typeAnchor
+  if (!typeAnchor || !shouldApplyTypeHardGate(typeAnchor, prior.clue)) {
+    return ordered
+  }
+  return preferNonExcerptTypeSelectionHead(ordered)
+}
 
 const JUDGMENT_RANK: Record<'strong' | 'weak' | 'unrelated', number> = {
   strong: 0,
@@ -82,13 +93,15 @@ export function applyLlmAdjudicationToResult(
     }
   }
 
+  const orderedKept = withTypeSelectionHeadGuard(prior, kept)
+
   if (validated.verdict === 'weak_only') {
     return {
       ...base,
       outcome: 'need_a_clue',
       topPick: null,
-      alsoPossible: kept,
-      totalRankedCount: kept.length,
+      alsoPossible: orderedKept,
+      totalRankedCount: orderedKept.length,
       rerankStatus: 'llm_adjudicate_ok',
       ...(topReason ? { adjudicationEvidenceReason: topReason } : {})
     }
@@ -96,15 +109,15 @@ export function applyLlmAdjudicationToResult(
 
   // found：邻域仅 strong+weak。
   // 弱佐证入池（prior=need_a_clue）不得被 LLM 抬回 top_pick——只改序，保持猜测档。
-  const head = kept[0] ?? null
-  const rest = kept.slice(1)
+  const head = orderedKept[0] ?? null
+  const rest = orderedKept.slice(1)
   if (prior.outcome === 'need_a_clue') {
     return {
       ...base,
       outcome: 'need_a_clue',
       topPick: null,
-      alsoPossible: kept,
-      totalRankedCount: kept.length,
+      alsoPossible: orderedKept,
+      totalRankedCount: orderedKept.length,
       rerankStatus: 'llm_adjudicate_ok',
       ...(topReason ? { adjudicationEvidenceReason: topReason } : {})
     }
@@ -114,7 +127,7 @@ export function applyLlmAdjudicationToResult(
     outcome: 'top_pick',
     topPick: head,
     alsoPossible: rest,
-    totalRankedCount: kept.length,
+    totalRankedCount: orderedKept.length,
     rerankStatus: 'llm_adjudicate_ok',
     ...(topReason ? { adjudicationEvidenceReason: topReason } : {})
   }
@@ -163,9 +176,10 @@ export function applyLlmFitRerankToResult(
     validated.evidence[0]?.reason ??
     null
 
-  // 契合只改序：保留原 outcome 档；全冲突也不谎报没找到
-  const head = ordered[0] ?? null
-  const rest = ordered.slice(1)
+  // 契合只改序：保留原 outcome 档；全冲突也不谎报没找到；类型代选仍挡摘录占首
+  const orderedGuarded = withTypeSelectionHeadGuard(prior, ordered)
+  const head = orderedGuarded[0] ?? null
+  const rest = orderedGuarded.slice(1)
   const keepTopPick = prior.outcome === 'top_pick' && head !== null
 
   return {
@@ -176,8 +190,8 @@ export function applyLlmFitRerankToResult(
         ? 'need_a_clue'
         : 'top_pick',
     topPick: keepTopPick ? head : prior.outcome === 'need_a_clue' ? null : head,
-    alsoPossible: keepTopPick ? rest : prior.outcome === 'need_a_clue' ? ordered : rest,
-    totalRankedCount: ordered.length,
+    alsoPossible: keepTopPick ? rest : prior.outcome === 'need_a_clue' ? orderedGuarded : rest,
+    totalRankedCount: orderedGuarded.length,
     rerankStatus: 'llm_adjudicate_ok',
     fitRerankVerdict: validated.fitVerdict,
     ...(topReason ? { adjudicationEvidenceReason: topReason } : {})

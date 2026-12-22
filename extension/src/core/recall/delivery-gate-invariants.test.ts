@@ -332,6 +332,256 @@ describe('纠错 · 核心词缺席 + 泛词 alone 不交付', () => {
     expect(result.outcome).toBe('top_pick')
     expect(result.topPick?.item.id).toBe(hit.id)
   })
+
+  it('负例纠错三：冰岛火山同形态——核心词缺席、仅弱标题泛词 → 零卡', () => {
+    // 库外构造：标题只撞高频「模型/报道」，核心「冰岛/火山/喷发」缺席
+    const weakTitle = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0030',
+      title: '记忆模型文本报道摘要',
+      text: '一篇关于通用记忆架构的笔记，与地质灾害无关。'
+    })
+    const contentTerms = ['冰岛', '火山', '喷发', '预测', '模型', '报道']
+    const termDocumentFrequency = new Map([
+      ['冰岛', 1],
+      ['火山', 1],
+      ['喷发', 1],
+      ['预测', 12],
+      ['模型', 40],
+      ['报道', 35]
+    ])
+    const corpusDocumentCount = 50
+    expect(
+      selectDistinctiveContentTerms(contentTerms, { termDocumentFrequency, corpusDocumentCount })
+    ).toEqual(expect.arrayContaining(['冰岛', '火山', '喷发']))
+    const result = buildRecallResult(
+      '讲冰岛火山喷发预测模型的那篇报道',
+      [
+        {
+          item: weakTitle,
+          score: RECALL_TOP_PICK_MIN_SCORE + 12,
+          matchedFields: ['title']
+        }
+      ],
+      { contentTerms, termDocumentFrequency, corpusDocumentCount }
+    )
+    expect(result.outcome).toBe('no_match')
+    expect(rankedIds(result)).toEqual([])
+  })
+
+  it('负例纠错三：健身房同形态——核心词缺席、仅弱附注 → 零卡', () => {
+    const wallSit = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0031',
+      title: 'Wall sits',
+      text: '靠墙静蹲动作说明。'
+    })
+    wallSit.clues = { ...wallSit.clues, note: '训练日打卡，计划里随便记一笔' }
+    const contentTerms = ['健身房', '力量', '训练', '计划']
+    const termDocumentFrequency = new Map([
+      ['健身房', 1],
+      ['力量', 2],
+      ['训练', 30],
+      ['计划', 28]
+    ])
+    const corpusDocumentCount = 40
+    const result = buildRecallResult(
+      '健身房力量训练计划',
+      [
+        {
+          item: wallSit,
+          score: RECALL_TOP_PICK_MIN_SCORE + 10,
+          matchedFields: ['note']
+        }
+      ],
+      { contentTerms, termDocumentFrequency, corpusDocumentCount }
+    )
+    expect(result.outcome).toBe('no_match')
+    expect(rankedIds(result)).toEqual([])
+  })
+
+  it('负例纠错三：泛词单独撞中（高 df）→ 零卡', () => {
+    const noise = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0032',
+      title: '今日推荐与分析合集',
+      url: 'https://example.com/recommend-analysis'
+    })
+    const contentTerms = ['推荐']
+    const termDocumentFrequency = new Map([['推荐', 45]])
+    const corpusDocumentCount = 50
+    expect(
+      selectDistinctiveContentTerms(contentTerms, { termDocumentFrequency, corpusDocumentCount })
+    ).toEqual([])
+    const result = buildRecallResult(
+      '推荐',
+      [
+        {
+          item: noise,
+          score: RECALL_TOP_PICK_MIN_SCORE + 8,
+          matchedFields: ['title']
+        }
+      ],
+      { contentTerms, termDocumentFrequency, corpusDocumentCount }
+    )
+    expect(result.outcome).toBe('no_match')
+    expect(rankedIds(result)).toEqual([])
+  })
+
+  it('库外构造：非当前库来源弱标题票仍零卡（换库成立）', () => {
+    const alien = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0033',
+      title: 'Research model overview report',
+      text: 'Generic lab notes from another vault shape.'
+    })
+    const contentTerms = ['iceland', 'volcano', 'eruption', 'model', 'report']
+    const termDocumentFrequency = new Map([
+      ['iceland', 1],
+      ['volcano', 1],
+      ['eruption', 1],
+      ['model', 80],
+      ['report', 70]
+    ])
+    const corpusDocumentCount = 100
+    const result = buildRecallResult(
+      'iceland volcano eruption model report',
+      [
+        {
+          item: alien,
+          score: RECALL_TOP_PICK_MIN_SCORE + 9,
+          matchedFields: ['title']
+        }
+      ],
+      { contentTerms, termDocumentFrequency, corpusDocumentCount }
+    )
+    expect(result.outcome).toBe('no_match')
+    expect(rankedIds(result)).toEqual([])
+  })
+})
+
+describe('纠错三 · 纯类型+情绪代选占首', () => {
+  it('纯类型+情绪：书签占首；用户摘录不得占首', () => {
+    // 规则解析：悲伤的歌曲 → contentTerms=[]（情绪/状态剥离），走类型代选
+    const songBm = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0040',
+      title: '知足 - 五月天',
+      url: 'https://music.example.org/song/zhizu',
+      tags: ['song']
+    })
+    // 用户划词摘录（非 auto_extract）；有 song tag 可补位但不得占首
+    const moodExcerpt = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0041',
+      title: '一条关于悲伤的歌的讨论帖',
+      text: '今晚好悲伤，转了一首旧歌的评论。',
+      tags: ['song']
+    })
+    const matches: RecallMatch[] = [
+      {
+        item: moodExcerpt,
+        score: RECALL_TOP_PICK_MIN_SCORE + 20,
+        matchedFields: ['title', 'textExcerpt']
+      },
+      {
+        item: songBm,
+        score: RECALL_TOP_PICK_MIN_SCORE + 8,
+        matchedFields: ['title']
+      }
+    ]
+    const result = buildRecallResult('悲伤的歌曲', matches, {
+      typeAnchor: 'song',
+      objectTypes: ['song'],
+      matchesObjectType: memoryItemMatchesObjectType,
+      matchesObjectTypeForHardGate: memoryItemMatchesObjectType,
+      typeHardGateApplied: true
+    })
+    expect(rankedIds(result)[0]).toBe(songBm.id)
+    expect(rankedIds(result)).toContain(moodExcerpt.id)
+  })
+
+  it('纯类型+情绪：仅摘录无合格书签 → 诚实空（摘录不得冒充）', () => {
+    const onlyExcerpt = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0042',
+      title: '心情随笔',
+      text: '很悲伤，想起一首歌，但本条不是曲目。'
+    })
+    const result = buildRecallResult(
+      '悲伤的歌曲',
+      [
+        {
+          item: onlyExcerpt,
+          score: RECALL_TOP_PICK_MIN_SCORE + 10,
+          matchedFields: ['textExcerpt']
+        }
+      ],
+      {
+        typeAnchor: 'song',
+        objectTypes: ['song'],
+        matchesObjectType: memoryItemMatchesObjectType,
+        matchesObjectTypeForHardGate: memoryItemMatchesObjectType,
+        typeHardGateApplied: true
+      }
+    )
+    expect(result.outcome).toBe('no_match')
+    expect(rankedIds(result)).toEqual([])
+  })
+
+  it('五月天形态回归：书签占首、无 tag 摘录不出卡', () => {
+    const song = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0043',
+      title: '温柔 - 五月天',
+      url: 'https://music.example.org/song/wenrou',
+      tags: ['song']
+    })
+    const noise = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0044',
+      title: '演唱会见闻',
+      text: '昨晚听了五月天的歌，写点观后感。'
+    })
+    const clue = '五月天的歌'
+    const parsed = parseRecallClue(clue, { nowMs: NOW_MS })
+    const result = recallByKeywordWithParsedClue([noise, song], clue, {
+      nowMs: NOW_MS,
+      parsed
+    })
+    expect(rankedIds(result)[0]).toBe(song.id)
+    expect(rankedIds(result)).not.toContain(noise.id)
+  })
+
+  it('库外构造：纯类型代选换库形态仍书签占首', () => {
+    const indieSong = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0045',
+      title: 'Indie ballad — rainy night',
+      url: 'https://indie-label.example.org/tracks/rain',
+      tags: ['song']
+    })
+    const tweetLike = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0046',
+      title: 'sad songs thread',
+      text: 'feeling melancholic tonight',
+      tags: ['song']
+    })
+    // 无 contentTerms：纯类型代选形态（换库仍成立）
+    const result = buildRecallResult(
+      'sad songs',
+      [
+        {
+          item: tweetLike,
+          score: RECALL_TOP_PICK_MIN_SCORE + 15,
+          matchedFields: ['title']
+        },
+        {
+          item: indieSong,
+          score: RECALL_TOP_PICK_MIN_SCORE + 6,
+          matchedFields: ['title']
+        }
+      ],
+      {
+        typeAnchor: 'song',
+        objectTypes: ['song'],
+        matchesObjectType: memoryItemMatchesObjectType,
+        matchesObjectTypeForHardGate: memoryItemMatchesObjectType,
+        typeHardGateApplied: true
+      }
+    )
+    expect(rankedIds(result)[0]).toBe(indieSong.id)
+  })
 })
 
 describe('纠错 · 类型证据走内容理解（无 host 表）', () => {
