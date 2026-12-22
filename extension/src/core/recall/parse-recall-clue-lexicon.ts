@@ -168,10 +168,12 @@ export const RECALL_OBJECT_TYPE_LEXICON: RecallLexiconEntry<RecallObjectType>[] 
   { surface: 'essay', value: 'article' },
 
   // song
-  { surface: 'tracks', value: 'song' },
-  { surface: 'track', value: 'song' },
+  // track/tracks：线索侧可指曲目；条目 enrichment 勿用（Order tracking / music track generator 假阳性）
+  { surface: 'tracks', value: 'song', clueOnly: true },
+  { surface: 'track', value: 'song', clueOnly: true },
   { surface: 'songs', value: 'song' },
   { surface: 'song', value: 'song' },
+  // music/音乐：暂不 clueOnly——QQ音乐等站名后缀真歌曲须靠词面过硬门；生成器误标靠 enrichment prompt + 词边界收
   { surface: 'music', value: 'song' },
 
   // video（与 song 分立：movie/film 口语归 video）

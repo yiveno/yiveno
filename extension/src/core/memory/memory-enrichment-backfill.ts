@@ -12,8 +12,9 @@ export const MEMORY_ENRICHMENT_BACKFILL_STORAGE_KEY = 'yiveno.memoryEnrichmentBa
  * v5：clip 仅线索侧；正文/enrichment 不再因「clip」打 video；scrub 存量误标。
  * v6：停灌同义 keywords；scrub 旧 music/listen/youtube/… 等（仅留 canonical 类型词）。
  * v7：拆除高频站 host→类型表；scrub 仅靠 host 钉上的 objectType tag。
+ * v8：track/tracks 仅 clueOnly；ASCII 词边界；scrub tracking⊂track 等误钉 song。
  */
-export const MEMORY_ENRICHMENT_BACKFILL_VERSION = 7
+export const MEMORY_ENRICHMENT_BACKFILL_VERSION = 8
 
 export const MemoryEnrichmentBackfillStateSchema = z.object({
   version: z.number().int().nonnegative()

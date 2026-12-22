@@ -151,6 +151,7 @@ export function buildEnrichmentSystemPrompt(options?: { wantTitle?: boolean }): 
     'Use English canonical tokens for tags, keywords, entities, objectType.',
     'Do NOT invent URLs, ids, or write commands. Do NOT include note or embedding.',
     'Prefer recall hooks (topic, entity, type) over long reviews.',
+    'objectType=song ONLY for a concrete track / single / MV / lyrics page of a specific song. Do NOT label song for generative music tools, track generators, discussion posts, or order-tracking / shipping emails that merely contain the substring track or the word music.',
     `JSON shape: ${wantTitle ? JSON_SHAPE_WITH_TITLE : JSON_SHAPE}`
   ]
   if (wantTitle) {

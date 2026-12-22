@@ -344,11 +344,103 @@ export function preservePlatformChannelTerms(clue: string, terms: string[]): str
 }
 
 /**
+ * 已消费槽位词 / 意图动词 filler：禁止从 bridge 升回 content。
+ * 子体裁词（电影/movie/film/影片）由 {@link preserveVideoGenreContentTerms} 单独保留，不在此表。
+ */
+const BRIDGE_PROMOTE_BLOCKLIST = new Set([
+  // 泛类型槽（非子体裁）
+  'video',
+  'videos',
+  'youtube',
+  'song',
+  'songs',
+  'music',
+  'article',
+  'articles',
+  'poem',
+  'page',
+  'bookmark',
+  'quote',
+  'code',
+  'command',
+  'password',
+  '视频',
+  '歌曲',
+  '音乐',
+  '文章',
+  '诗歌',
+  // 意图动词 filler（与 strip 对齐）
+  'watched',
+  'watching',
+  'watch',
+  'viewed',
+  'view',
+  'saw',
+  'read',
+  'saved',
+  'save',
+  'collected',
+  'collect',
+  'stored',
+  'store',
+  '看',
+  '看过',
+  '看看',
+  '收藏',
+  '收藏过',
+  '存',
+  '存过',
+  '读',
+  '读过'
+])
+
+/** video 子体裁表面：线索点名电影/movie/film/影片时保留进 content（不进 strip 黑名单终点）。 */
+export const VIDEO_GENRE_CONTENT_SURFACES = [
+  '电影',
+  '影片',
+  'movie',
+  'movies',
+  'film',
+  'films'
+] as const
+
+/**
+ * objectTypes 含 video 且线索含电影类子体裁词 → 确定性保留体裁词进 contentTerms。
+ * 防止 stripGroundedSurfacesFromTerms 剥光后落入脏约束邻域；跨语 bridge（movie↔电影）得以保留。
+ */
+export function preserveVideoGenreContentTerms(
+  clue: string,
+  objectTypes: readonly RecallObjectType[] | undefined,
+  terms: readonly string[]
+): string[] {
+  if (!objectTypes?.includes('video')) {
+    return [...terms]
+  }
+  const normalizedClue = normalizeRecallText(clue)
+  const out = [...terms]
+  const seen = new Set(out.map(t => normalizeRecallText(t)).filter(Boolean))
+  for (const surface of VIDEO_GENRE_CONTENT_SURFACES) {
+    if (!clueHasSurface(normalizedClue, surface)) {
+      continue
+    }
+    const token = normalizeRecallText(surface)
+    if (!token || seen.has(token)) {
+      continue
+    }
+    seen.add(token)
+    out.push(token)
+  }
+  return out
+}
+
+/**
  * 线索原文已出现的桥接词 → 升为 contentTerms（离开 bridge）。
  *
  * 动机：LLM 常把英文放 content、把用户写过的中文主题放 bridge；
  * 单桥接过不了佐证门 → 中文库标题对得上却整类空。用户字面是主题佐证，不是跨语言猜词。
  * **不**升线索里没有的 bridge（假 cognate / NEG-05 仍挡）。
+ * **不**升已消费泛类型槽词与意图动词 filler（防 VERB 偷渡复活 Hybrid）。
+ * 子体裁词（电影/movie…）允许升/留——与 {@link preserveVideoGenreContentTerms} 对齐。
  */
 export function promoteClueSurfaceBridgeTermsToContent(
   clue: string,
@@ -368,9 +460,17 @@ export function promoteClueSurfaceBridgeTermsToContent(
   }
   const bridgeOut: string[] = []
   const bridgeSeen = new Set<string>()
+  const genreAllow = new Set(
+    VIDEO_GENRE_CONTENT_SURFACES.map(s => normalizeRecallText(s)).filter(Boolean)
+  )
   for (const term of bridgeTerms) {
     const normalized = normalizeRecallText(term)
     if (!normalized || bridgeSeen.has(normalized) || contentSeen.has(normalized)) {
+      continue
+    }
+    const blocked = BRIDGE_PROMOTE_BLOCKLIST.has(normalized) && !genreAllow.has(normalized)
+    if (blocked) {
+      // 泛类型 / 动词 filler：丢弃，不升 content、不留 bridge
       continue
     }
     if (normalizedClue && clueHasSurface(normalizedClue, normalized)) {
@@ -438,6 +538,21 @@ export function stripGroundedSurfacesFromTerms(
   if (clueImpliesSongObjectType(normalizedClue)) {
     for (const surface of songObjectTypeCompoundSurfacesInClue(normalizedClue)) {
       addSurfaceTokens(surface)
+    }
+  }
+
+  // video 子体裁（电影/movie/film/影片）：已点名时不进 strip 黑名单——
+  // 由 preserveVideoGenreContentTerms 保留；此处从 blocklist 去掉以免误杀
+  if (input.objectTypes?.includes('video')) {
+    for (const surface of VIDEO_GENRE_CONTENT_SURFACES) {
+      if (clueHasSurface(normalizedClue, surface)) {
+        const tokens = normalizeRecallText(surface)
+          .split(/[^\p{L}\p{N}]+/u)
+          .filter(Boolean)
+        for (const token of tokens) {
+          blocklist.delete(token)
+        }
+      }
     }
   }
 

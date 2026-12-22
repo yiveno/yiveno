@@ -18,6 +18,7 @@ import {
 } from '@/core/recall/build-recall-result'
 import {
   buildContentTermDocumentFrequency,
+  computeDistinctiveContentMeta,
   contentTermIdf,
   CONTENT_TERM_HIGH_DF_COVERAGE_MAX,
   CONTENT_TERM_HIGH_DF_MIN_CORPUS,
@@ -25,6 +26,9 @@ import {
   itemHasStrongDeliveryCorroboration,
   selectDistinctiveContentTerms
 } from '@/core/recall/content-term-corroboration'
+import { detectObjectTypesFromText } from '@/core/memory/enrich-memory-clues'
+import { shouldTriggerSane } from '@/core/recall/sane/should-trigger-sane'
+import { HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE } from '@/core/recall/hybrid-fusion'
 import { RECALL_TOP_PICK_MIN_SCORE } from '@/core/recall/keyword-filter'
 import {
   memoryItemMatchesObjectType,
@@ -862,11 +866,11 @@ describe('纠错四 · 真实 IDF + bridge df 强出口', () => {
       title: 'Iceland field diary',
       text: 'Notes from the ridge.'
     })
-    const contentTerms = ['火山', '喷发']
+    // 单核缺席（absent=1）才开 ≥1+强语义侧门；双核全缺席走 XN-27 多核门
+    const contentTerms = ['火山']
     const bridgeTerms = ['iceland', 'model', 'report']
     const termDocumentFrequency = new Map([
       ['火山', 0],
-      ['喷发', 0],
       ['iceland', 1],
       ['model', 28],
       ['report', 24]
@@ -1103,13 +1107,13 @@ describe('纠错五 · 覆盖率门 / 媒体锚 / 动词归一', () => {
     const movies = [
       bookmark({
         id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0080',
-        title: '星际穿越',
+        title: '星际穿越 电影',
         url: 'https://example.com/interstellar',
         tags: ['video']
       }),
       bookmark({
         id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0081',
-        title: '盗梦空间',
+        title: '盗梦空间 电影',
         url: 'https://example.com/inception',
         tags: ['video']
       }),
@@ -1141,9 +1145,11 @@ describe('纠错五 · 覆盖率门 / 媒体锚 / 动词归一', () => {
       },
       NOW_MS
     )
-    // 动词不进硬 content / bridge
-    expect(watched.contentTerms).toEqual([])
-    expect(collected.contentTerms).toEqual([])
+    // 动词不进硬 content；子体裁「电影」保留；跨语 movie 可留 bridge
+    expect(watched.contentTerms).toEqual(['电影'])
+    expect(collected.contentTerms).toEqual(['电影'])
+    expect(watched.bridgeTerms ?? []).not.toContain('watched')
+    expect(collected.bridgeTerms ?? []).not.toContain('collected')
     const a = recallByKeywordWithParsedClue(movies, '前几天看过的电影', {
       nowMs: NOW_MS,
       parsed: watched
@@ -1155,5 +1161,315 @@ describe('纠错五 · 覆盖率门 / 媒体锚 / 动词归一', () => {
     expect(new Set(rankedIds(a))).toEqual(new Set(rankedIds(b)))
     expect(rankedIds(a).length).toBeGreaterThan(0)
     expect(rankedIds(a)).not.toContain(movies[2]!.id)
+  })
+})
+
+describe('纠错六 · XN-27 / X-10 / A-01 / 动词对偶 / SANE', () => {
+  it('A-01：detectObjectTypesFromText 不因 tracking/track 误钉 song', () => {
+    expect(detectObjectTypesFromText('Order tracking email')).not.toContain('song')
+    // track clueOnly：无 music 时不钉；Lyria 标题含 music 仍可能钉（music 暂不 clueOnly，见汇报）
+    expect(detectObjectTypesFromText('shipping track status update')).not.toContain('song')
+    expect(detectObjectTypesFromText('NetEase Cloud Music')).toContain('song')
+  })
+
+  it('A-01/X-04 端到端：五月天占首；Lyria/Gmail 无 song tag 不出卡', () => {
+    const mayday = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0090',
+      title: '五月天 - 温柔',
+      url: 'https://music.example.com/mayday-wenrou',
+      tags: ['song']
+    })
+    // 无 music/song 词面：避免硬门表面误放行；真机 Lyria 靠 enrichment 不钉 song
+    const lyria = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0091',
+      title: 'Lyria generative audio studio',
+      url: 'https://lyria.example.com/generator',
+      tags: []
+    })
+    const gmail = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0092',
+      title: 'Order tracking email',
+      text: 'Your package tracking number is 1Z999.',
+      tags: []
+    })
+    expect(detectObjectTypesFromText(gmail.clues.title ?? '')).not.toContain('song')
+
+    for (const clue of ['悲伤的歌曲', '找首失恋的情歌'] as const) {
+      const parsed = mapLlmProposalToParsedClue(
+        clue,
+        {
+          intent: 'recall',
+          objectTypes: ['song'],
+          contentTerms: clue === '找首失恋的情歌' ? ['失恋', '情歌'] : ['悲伤', '歌曲'],
+          bridgeTerms: ['sad', 'song']
+        },
+        NOW_MS
+      )
+      expect(parsed.typeAnchor).toBe('song')
+      const result = recallByKeywordWithParsedClue([mayday, lyria, gmail], clue, {
+        nowMs: NOW_MS,
+        parsed
+      })
+      expect(result.outcome).toBe('top_pick')
+      expect(result.topPick?.item.id).toBe(mayday.id)
+      expect(rankedIds(result)).not.toContain(lyria.id)
+      expect(rankedIds(result)).not.toContain(gmail.id)
+    }
+  })
+
+  it('XN-27：content 全员 df=0 → absent=3；Wall sits 单/双伴随 bridge 零卡', () => {
+    const wall = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0093',
+      title: 'Wall sits',
+      text: 'Unrelated body text about office chairs.'
+    })
+    const withStrength = {
+      ...wall,
+      clues: { ...wall.clues, note: 'practice strength tomorrow' }
+    }
+    const withStrengthPlan = {
+      ...wall,
+      clues: { ...wall.clues, note: 'strength and plan for next week' }
+    }
+    const contentTerms = ['健身房', '力量训练', '计划']
+    const bridgeTerms = ['gym', 'strength', 'training', 'plan']
+    const nDoc = 100
+    const termDocumentFrequency = new Map([
+      ['健身房', 0],
+      ['力量训练', 0],
+      ['计划', 0],
+      ['gym', 0],
+      ['strength', 0],
+      ['training', 0],
+      ['plan', 2]
+    ])
+    const meta = computeDistinctiveContentMeta(contentTerms, {
+      termDocumentFrequency,
+      corpusDocumentCount: nDoc
+    })
+    expect(meta.distinctive).toEqual([])
+    expect(meta.absentDistinctiveCount).toBe(3)
+
+    expect(
+      itemHasStrongDeliveryCorroboration(withStrength, contentTerms, undefined, {
+        bridgeTerms,
+        termDocumentFrequency,
+        corpusDocumentCount: nDoc,
+        strongSemanticItemIds: new Set([withStrength.id])
+      })
+    ).toBe(false)
+    expect(
+      itemHasStrongDeliveryCorroboration(withStrengthPlan, contentTerms, undefined, {
+        bridgeTerms,
+        termDocumentFrequency,
+        corpusDocumentCount: nDoc
+      })
+    ).toBe(false)
+  })
+
+  it('XN-27 对偶正例：冰岛/火山/喷发全 df=0 + 英文三核高覆盖 → top_pick', () => {
+    const hit = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0094',
+      title: 'Iceland volcano eruption field notes',
+      text: 'Ridge diary.'
+    })
+    const contentTerms = ['冰岛', '火山', '喷发']
+    const bridgeTerms = ['iceland', 'volcano', 'eruption']
+    const nDoc = 100
+    const termDocumentFrequency = new Map([
+      ['冰岛', 0],
+      ['火山', 0],
+      ['喷发', 0],
+      ['iceland', 2],
+      ['volcano', 2],
+      ['eruption', 1]
+    ])
+    expect(
+      itemHasStrongDeliveryCorroboration(hit, contentTerms, undefined, {
+        bridgeTerms,
+        termDocumentFrequency,
+        corpusDocumentCount: nDoc
+      })
+    ).toBe(true)
+    const result = buildRecallResult(
+      '冰岛火山喷发那篇',
+      [{ item: hit, score: RECALL_TOP_PICK_MIN_SCORE + 12, matchedFields: ['title'] }],
+      { contentTerms, bridgeTerms, termDocumentFrequency, corpusDocumentCount: nDoc }
+    )
+    expect(result.outcome).toBe('top_pick')
+    expect(result.topPick?.item.id).toBe(hit.id)
+  })
+
+  it('XN-27 noteMatches：不因入池短路抬强出口（未来开启前门锁）', () => {
+    const hit = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0095',
+      title: 'Weekend notes',
+      text: 'No topical anchors here.'
+    })
+    const contentTerms = ['健身房', '力量训练', '计划']
+    const nDoc = 100
+    const termDocumentFrequency = new Map([
+      ['健身房', 0],
+      ['力量训练', 0],
+      ['计划', 0]
+    ])
+    const noteMatches = new Map([
+      [
+        hit.id,
+        {
+          noteId: 'note-xn27-lock',
+          sourceMemoryItemId: hit.id,
+          matchedTerms: [],
+          soleCorroboration: true,
+          propositionText: 'gym strength plan paraphrase',
+          topicAnchor: ['fitness'],
+          propositionIndex: 0,
+          matchKind: 'semantic' as const,
+          semanticScore: 0.7
+        }
+      ]
+    ])
+    expect(itemCorroboratesContentTerms(hit, contentTerms, noteMatches)).toBe(true)
+    expect(
+      itemHasStrongDeliveryCorroboration(hit, contentTerms, noteMatches, {
+        termDocumentFrequency,
+        corpusDocumentCount: nDoc
+      })
+    ).toBe(false)
+  })
+
+  it('X-10：长正文偶含学习使 contentHit=1 但区分性紧凑=0 → no_match；纯语义不复活摘录', () => {
+    const offTopic = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0096',
+      title: '记忆宫殿随记',
+      text: '很长的正文里偶然写到学习两个字，其余与方法无关。'.repeat(3),
+      tags: ['video']
+    })
+    const contentTerms = ['学习', '方法']
+    const bridgeTerms = ['记忆']
+    const nDoc = 100
+    const termDocumentFrequency = new Map([
+      ['学习', 0],
+      ['方法', 0],
+      ['记忆', 2]
+    ])
+    const result = buildRecallResult(
+      '学习方法那个视频',
+      [
+        {
+          item: offTopic,
+          score: RECALL_TOP_PICK_MIN_SCORE + 16,
+          matchedFields: ['title']
+        }
+      ],
+      {
+        contentTerms,
+        bridgeTerms,
+        termDocumentFrequency,
+        corpusDocumentCount: nDoc,
+        strongSemanticItemIds: new Set([offTopic.id]),
+        typeAnchor: 'video',
+        objectTypes: ['video'],
+        matchesObjectType: memoryItemMatchesObjectType,
+        matchesObjectTypeForHardGate: memoryItemMatchesObjectType,
+        typeHardGateApplied: true,
+        allowPureSemanticDelivery: true,
+        semanticSimilarityById: new Map([
+          [offTopic.id, Math.max(0.65, HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE)]
+        ]),
+        pureSemanticMinCosine: HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
+      }
+    )
+    expect(result.outcome).toBe('no_match')
+    expect(result.topPick).toBeNull()
+    expect(rankedIds(result)).toEqual([])
+  })
+
+  it('动词对偶：VERB-01 脏提案与 VERB-02 偷渡提案 contentTerms 一致且同库交付', () => {
+    const movies = [
+      bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0097',
+        title: '星际穿越 电影',
+        url: 'https://example.com/interstellar',
+        tags: ['video']
+      }),
+      bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0098',
+        title: '盗梦空间 电影',
+        url: 'https://example.com/inception',
+        tags: ['video']
+      }),
+      bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0099',
+        title: 'Netflix help center',
+        url: 'https://help.netflix.com/',
+        tags: []
+      }),
+      excerpt({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa009a',
+        title: '观影随记',
+        text: '昨晚随便写的，不是片库条目。',
+        tags: []
+      })
+    ]
+    // VERB-01 脏：动词+体裁挤在 content
+    const verb01 = mapLlmProposalToParsedClue(
+      '前几天看过的电影',
+      {
+        intent: 'recall',
+        objectTypes: ['video'],
+        timeLabel: 'recent',
+        contentTerms: ['看过', '电影'],
+        bridgeTerms: ['watched', 'movie']
+      },
+      NOW_MS
+    )
+    // VERB-02 偷渡：objectTypeOther / bridge 试图升回
+    const verb02 = mapLlmProposalToParsedClue(
+      '收藏过的电影',
+      {
+        intent: 'recall',
+        objectTypes: ['video'],
+        objectTypeOther: '电影',
+        contentTerms: ['收藏'],
+        bridgeTerms: ['collected', 'movie', 'video']
+      },
+      NOW_MS
+    )
+    expect(verb01.contentTerms).toEqual(['电影'])
+    expect(verb02.contentTerms).toEqual(['电影'])
+    expect(verb01.bridgeTerms ?? []).not.toEqual(expect.arrayContaining(['watched', 'video']))
+    expect(verb02.bridgeTerms ?? []).not.toEqual(expect.arrayContaining(['collected', 'video']))
+
+    const a = recallByKeywordWithParsedClue(movies, '前几天看过的电影', {
+      nowMs: NOW_MS,
+      parsed: verb01
+    })
+    const b = recallByKeywordWithParsedClue(movies, '收藏过的电影', {
+      nowMs: NOW_MS,
+      parsed: verb02
+    })
+    expect(new Set(rankedIds(a))).toEqual(new Set(rankedIds(b)))
+    expect(rankedIds(a).length).toBeGreaterThan(0)
+    expect(rankedIds(a)).not.toContain(movies[2]!.id)
+    expect(rankedIds(a)).not.toContain(movies[3]!.id)
+  })
+
+  it('SANE：约束邻域且 fitContext 空 → skip（与 adjudicate 对齐）', () => {
+    const decision = shouldTriggerSane({
+      result: {
+        outcome: 'top_pick',
+        topPick: null,
+        alsoPossible: [],
+        totalRankedCount: 0,
+        clue: '刚存的书签'
+      },
+      online: true,
+      skip: true,
+      hasCompleter: true,
+      keywordLeaderProtected: false
+    })
+    expect(decision.trigger).toBe(false)
+    expect(decision.reason).toBe('caller_skip')
   })
 })

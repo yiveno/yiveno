@@ -5,6 +5,7 @@ import {
   groundObjectTypes,
   groundTimeLabel,
   preservePlatformChannelTerms,
+  preserveVideoGenreContentTerms,
   promoteClueSurfaceBridgeTermsToContent,
   stripGroundedSurfacesFromTerms
 } from '@/core/recall/understand/ground-llm-parse-slots'
@@ -265,6 +266,8 @@ export function mapLlmProposalToParsedClue(
     }
   )
   contentTerms = dropMisleadingNoteContentTerm(normalized, contentTerms)
+  // video+电影/movie/film/影片：确定性保留子体裁词（防剥光落入脏约束邻域）
+  contentTerms = preserveVideoGenreContentTerms(clue, objectTypes, contentTerms)
   // 平台/渠道表面：clue 中出现则确定性补回，避免模型只留主题词挤掉来源实体
   contentTerms = preservePlatformChannelTerms(clue, contentTerms)
   // 线索表面中文主题：仅当已有非空 content 且尚无 CJK 时并入（防英文-only 丢掉用户字面；

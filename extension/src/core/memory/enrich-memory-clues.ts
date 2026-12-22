@@ -55,8 +55,14 @@ export function mergeUniqueStrings(...lists: Array<string[] | undefined>): strin
   return out
 }
 
+/** ASCII 词字符（与线索/条目类型词面边界同口径）。 */
+function isAsciiWordChar(char: string | undefined): boolean {
+  return Boolean(char && /[a-z0-9]/.test(char))
+}
+
 /**
  * 从正文词面推断对象类型（复用线索词典 surface；无 host 表）。
+ * ASCII surface 须词边界（防 tracking⊂track→song）；CJK 仍子串。
  * 导出供 Narrow 举例等同源使用。
  */
 export function detectObjectTypesFromText(blob: string): RecallObjectType[] {
@@ -74,7 +80,7 @@ export function detectObjectTypesFromText(blob: string): RecallObjectType[] {
   for (const entry of ordered) {
     // 过泛的「页面/网页」不从正文自动打标，避免几乎全库都是 page
     // bookmark 由 MemoryItem.type 在召回侧对齐，勿因标题含 bookmark 误打
-    // clueOnly（如 clip→video）仅线索解析，正文打标会假阳性（diversity「clip 1201」）
+    // clueOnly（如 clip→video、track→song）仅线索解析，正文打标会假阳性
     if (entry.value === 'page' || entry.value === 'bookmark' || entry.clueOnly) {
       continue
     }
@@ -82,6 +88,7 @@ export function detectObjectTypesFromText(blob: string): RecallObjectType[] {
     if (needle.length < 1) {
       continue
     }
+    const isAsciiNeedle = /^[a-z0-9 ]+$/.test(needle)
     let from = 0
     while (from < normalized.length) {
       const index = normalized.indexOf(needle, from)
@@ -89,7 +96,10 @@ export function detectObjectTypesFromText(blob: string): RecallObjectType[] {
         break
       }
       const end = index + needle.length
-      if (!occupied.slice(index, end).some(Boolean)) {
+      const before = index > 0 ? normalized[index - 1] : undefined
+      const after = end < normalized.length ? normalized[end] : undefined
+      const boundaryOk = !isAsciiNeedle || (!isAsciiWordChar(before) && !isAsciiWordChar(after))
+      if (boundaryOk && !occupied.slice(index, end).some(Boolean)) {
         for (let i = index; i < end; i += 1) {
           occupied[i] = true
         }

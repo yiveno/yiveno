@@ -150,6 +150,7 @@ describe('memory-enrichment-proposal', () => {
     const without = buildEnrichmentSystemPrompt()
     expect(without).not.toContain('TITLE RULES')
     expect(without).toContain('"summary"')
+    expect(without).toContain('objectType=song ONLY for a concrete track')
   })
 
   test('wantTitle 时 user prompt 要求产出 title', () => {

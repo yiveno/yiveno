@@ -557,7 +557,7 @@ export type ContentTermCorroborationCounts = {
   /** 区分性主题词集大小 |D|（透传覆盖率门） */
   distinctiveTotalCount: number
   /**
-   * useDf 下 D 中 df=0 的缺席核心词数。
+   * useDf 下缺席核心词数（D 中 df=0；全员 df=0 时空核仍计归一化词数）。
    * absent≥1 且 |D|≥3 时 content 强出口须命中 ceil(|D|/2)。
    */
   absentDistinctiveCount: number
@@ -574,6 +574,8 @@ export type ContentTermCorroborationCounts = {
 /**
  * 区分性主题词集元数据（|D| + 缺席核数）。
  * useDf 时 absent = D 中 df=0 词数；非 df 路径 absent=0（覆盖率门不触发）。
+ * **全员 df=0：** `selectDistinctiveContentTerms` 返回空核时，absent 计为归一化词数
+ * （禁止把「空核」误当成 absent=0 而废掉多核侧门 / 覆盖率门）。
  */
 export function computeDistinctiveContentMeta(
   contentTerms: readonly string[],
@@ -586,15 +588,25 @@ export function computeDistinctiveContentMeta(
   distinctiveTotalCount: number
   absentDistinctiveCount: number
 } {
-  const distinctive = selectDistinctiveContentTerms(contentTerms, options)
+  const normalized = normalizeContentTermsForCorroboration(contentTerms)
+  const distinctive = selectDistinctiveContentTerms(normalized, options)
   const nDoc = options?.corpusDocumentCount
   const dfMap = options?.termDocumentFrequency
   const useDf = nDoc != null && nDoc >= CONTENT_TERM_HIGH_DF_MIN_CORPUS && dfMap != null
   let absentDistinctiveCount = 0
   if (useDf) {
-    for (const term of distinctive) {
-      if (dfOfTerm(term, dfMap) <= 0) {
-        absentDistinctiveCount += 1
+    if (
+      distinctive.length === 0 &&
+      normalized.length > 0 &&
+      normalized.every(t => dfOfTerm(t, dfMap) <= 0)
+    ) {
+      // 全员缺席：空核，但缺席核数 = 全员（供 bridge 侧门 / 覆盖率门）
+      absentDistinctiveCount = normalized.length
+    } else {
+      for (const term of distinctive) {
+        if (dfOfTerm(term, dfMap) <= 0) {
+          absentDistinctiveCount += 1
+        }
       }
     }
   }
@@ -850,8 +862,11 @@ export function countItemContentTermCorroboration(
  * 是否具备**交付出卡**的强佐证（摘录/书签同标准）。
  * 弱佐证（仅长正文单撞、仅 bridge+类型、核心词缺席的标题/附注泛词撞、泛词 alone、
  * 非区分性 bridge 紧凑撞、覆盖率不足的单核命中）可入检索池，**不得以任何档位出卡**。
- * 交付：区分性 content 紧凑覆盖率门；或区分性 bridge 紧凑 ≥2 /
+ * 交付：区分性 content 紧凑覆盖率门；或区分性 bridge 紧凑 ≥2（含缺席核覆盖率门）/
  * （缺席核 &lt;2 时）≥1+强语义；其余交纯语义 ≥0.60。
+ *
+ * **noteMatches：** 生产开关关。入池仍可由 {@link countItemContentTermCorroboration}
+ * 短路放行；**本函数不**因 noteMatches 无条件抬强出口——避免未来开启时缺席核/伴随词绕门。
  */
 export function itemHasStrongDeliveryCorroboration(
   item: MemoryItem,
@@ -865,10 +880,9 @@ export function itemHasStrongDeliveryCorroboration(
     // 无词面约束时不靠本函数挡 top_pick（由分数门等负责）
     return true
   }
-  if (noteMatches?.has(item.id)) {
-    return true
-  }
-  const counts = countItemContentTermCorroboration(item, content, noteMatches, options)
+  // noteMatches 生产关；交付不计其入池短路（传 undefined），须过区分性/覆盖率门
+  void noteMatches
+  const counts = countItemContentTermCorroboration(item, content, undefined, options)
   if (!counts.corroborated) {
     return false
   }
@@ -881,10 +895,35 @@ export function itemHasStrongDeliveryCorroboration(
   if (counts.distinctiveCompactHitCount >= minContentHits) {
     return true
   }
-  // 区分性 bridge 紧凑：≥2 恒强；缺席核&lt;2 时才允许 ≥1+强语义（多核侧门关单桥后门）
-  if (counts.distinctiveBridgeCompactHitCount >= 2) {
+  const distinctivenessOpts =
+    options?.termDocumentFrequency && options.corpusDocumentCount != null
+      ? {
+          termDocumentFrequency: options.termDocumentFrequency,
+          corpusDocumentCount: options.corpusDocumentCount
+        }
+      : undefined
+  const bridgeMeta = computeDistinctiveContentMeta(bridge, distinctivenessOpts)
+  // bridge ≥2 强出口 + 缺席核覆盖率：须 max(2, ceil(|D_b|/2))；absent≥2 时只计缺席核命中（禁伴随词凑门）
+  const minBridgeHits = Math.max(
+    2,
+    minDistinctiveCompactHitsForStrongDelivery(
+      bridgeMeta.distinctiveTotalCount,
+      bridgeMeta.absentDistinctiveCount,
+      options?.corpusDocumentCount
+    )
+  )
+  const bridgeStrongHitCount =
+    bridgeMeta.absentDistinctiveCount >= 2
+      ? bridgeMeta.distinctive.filter(
+          term =>
+            dfOfTerm(term, options?.termDocumentFrequency) <= 0 &&
+            itemFieldsHitTerm(item, term, { compactOnly: true })
+        ).length
+      : counts.distinctiveBridgeCompactHitCount
+  if (bridgeStrongHitCount >= minBridgeHits) {
     return true
   }
+  // 缺席核&lt;2 时才允许 ≥1+强语义（多核侧门关单桥后门）
   if (
     counts.absentDistinctiveCount < 2 &&
     counts.distinctiveBridgeCompactHitCount >= 1 &&

@@ -2478,12 +2478,15 @@ export class HybridRecallBackend implements RecallBackend {
         ? null
         : getClueLlmCompleter()
       // SANE：弱/空/protected 触发；强 top_pick 且 !protected 不抢 fitContext 裁决席位
+      // 纯约束邻域且 fitContext 空 → skip（与条件裁决豁免同口径）
+      const fitContext = effectiveParsedForFraming.fitContext ?? []
+      const skipConstraintNeighborhood = usedConstraintNeighborhood && fitContext.length === 0
       const sanePrepared = prepareSanePendingResult({
         a0Result: result,
         query: merge.effectiveRaw,
         complete: saneComplete,
         online: readBrowserOnline(),
-        skip: false,
+        skip: skipConstraintNeighborhood,
         keywordLeader,
         trace
       })
@@ -2512,13 +2515,12 @@ export class HybridRecallBackend implements RecallBackend {
       } else {
         // 未触发 SANE → 保留既有条件裁决（fitContext 非空或弱档；原 skip 条件）
         const adjudicateComplete = saneComplete
-        const fitContext = effectiveParsedForFraming.fitContext ?? []
         const adjudicated = await completeConditionalLlmAdjudicate({
           result,
           query: merge.effectiveRaw,
           complete: adjudicateComplete,
           online: readBrowserOnline(),
-          skip: usedConstraintNeighborhood && fitContext.length === 0,
+          skip: skipConstraintNeighborhood,
           fitContext,
           softAvoidContext: effectiveParsedForFraming.softAvoidContext ?? [],
           objectTypes: effectiveParsedForFraming.objectTypes ?? [],

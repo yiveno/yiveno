@@ -82,6 +82,7 @@ export function buildLlmParseClueMessages(
         '- half_read covers unfinished reading even without the word \"reading\". \"did not finish\" / \"not finished\" → behaviorHints half_read only; do NOT put finish/finished into excludeContentTerms.',
         '- recently_saved covers just saved/stored/bookmarked/collected.',
         '- often_opened covers kept opening / on repeat / listened a lot.',
+        '- Verb equivalence (watch/collect/save/read and 看/收藏/存/读): these are soft vault-intent signals only — put them in behaviorHints when they map (e.g. recently_saved), NEVER leave them in contentTerms or bridgeTerms. For video finds that name a genre subtype (电影/movie/film/影片), keep that subtype word in contentTerms (and its cross-language equivalent in bridgeTerms); do NOT drop the subtype into objectTypeOther or invent unrelated content to revive Hybrid.',
         '- Keep residual content words like \"like\" when present in the clue and not a type/time word.',
         '- Zero-anchor assistant requests (e.g. "suggest something fun") → intent chitchat; leave all recall slots empty and fill reply_if_non_recall.',
         '- Explicit exclusion vs uncertainty vs ordinary negation:',

@@ -13,7 +13,8 @@ import {
   countItemContentTermCorroboration,
   filterMatchesByContentTermCorroboration,
   itemCorroboratesContentTerms,
-  itemHasStrongDeliveryCorroboration
+  itemHasStrongDeliveryCorroboration,
+  minDistinctiveCompactHitsForStrongDelivery
 } from '@/core/recall/content-term-corroboration'
 import {
   HYBRID_CORROBORATED_DELIVERY_MIN_COSINE,
@@ -342,8 +343,8 @@ export function buildRecallResult(
     : corroboratedForDelivery
 
   /**
-   * ② 媒体锚摘录：typeAnchor=video/song 且零 content 命中、仅 bridge 强出口 →
-   * 剔除（禁占首；无合格书签时不抬摘录为确定卡）。带原词命中的显式 tag 摘录保留。
+   * ② 媒体锚摘录：typeAnchor=video/song 时须区分性紧凑命中 ≥ 覆盖率下限；
+   * 禁止 contentHitCount（长正文偶含词）借壳；零区分性紧凑、仅 bridge → 剔除。
    */
   const mediaSafeStrongGroups =
     isMediaTypeAnchor(typeAnchor) && hasCorroborationTerms
@@ -357,11 +358,13 @@ export function buildRecallResult(
             noteMatches,
             corroborationOpts
           )
-          if (counts.contentHitCount >= 1 || counts.distinctiveCompactHitCount >= 1) {
-            return true
-          }
-          // 零 content、仅 bridge 路径抬起 → 媒体锚摘录不得出卡
-          return false
+          const minContentHits = minDistinctiveCompactHitsForStrongDelivery(
+            counts.distinctiveTotalCount,
+            counts.absentDistinctiveCount,
+            corroborationOpts?.corpusDocumentCount
+          )
+          // 仅认区分性紧凑命中；contentHitCount 不得放行（长正文偶含学习等）
+          return counts.distinctiveCompactHitCount >= minContentHits
         })
       : strongGroups
 
@@ -387,10 +390,16 @@ export function buildRecallResult(
       similarityById &&
       similarityById.size > 0
     ) {
-      // 纯语义出口也过类型约束；类型代选时同样过合格门 + 占首
+      // 纯语义出口也过类型约束；媒体锚时过滤摘录（禁复活占首）；类型代选时合格门 + 占首
       let pureSemanticGroups = typeConstrainedGroups.filter(match => {
         const similarity = similarityById.get(match.item.id) ?? 0
-        return similarity >= pureMin
+        if (similarity < pureMin) {
+          return false
+        }
+        if (isMediaTypeAnchor(typeAnchor) && isTypeSelectionExcerpt(match.item)) {
+          return false
+        }
+        return true
       })
       if (applyTypeSelection && typeAnchor && matchesObjectTypeForHardGate) {
         pureSemanticGroups = preferNonExcerptTypeSelectionHead(

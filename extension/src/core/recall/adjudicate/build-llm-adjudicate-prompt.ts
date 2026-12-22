@@ -90,6 +90,7 @@ export function buildLlmFitRerankSystemPrompt(): string {
     '- Put best situational fit first; demote tone/situation conflicts toward the end.',
     '- Newest-saved alone is NOT a reason to rank first when it conflicts with fitContext.',
     '- If objectTypes in the data match a candidate type/domain, prefer judgment floor weak for topical type match: do NOT mark it unrelated solely for imperfect tone; still rank conflicts after fits.',
+    '- Media entity works first: when the clue seeks a song/video/film, prefer candidates that are the concrete work (track, MV, lyrics page, named movie) over tool/generator discussions, order-tracking emails, or meta posts that only mention music/video words.',
     '- fitVerdict=has_fit if at least one candidate reasonably fits; all_conflict if every candidate clashes with fitContext/softAvoid; uncertain_only if none clearly fit nor clearly clash.',
     '- evidence: one short reason per candidate, citing ONLY title / note / snippet visible in the data. No confidence percentages. No chitchat.',
     '- Do not invent ids. Do not abstain with an empty orderedIds.',
