@@ -250,6 +250,54 @@ describe('quota 模式 · 真实切换 / failover / 退化', () => {
     expect(ledger.reconciles).toHaveLength(1)
   })
 
+  test('双候选按剩余预算重算 upstreamTimeoutMs，总耗时不超预算', async () => {
+    let now = 0
+    const timeouts: number[] = []
+    const ledger = trackingLedger()
+    const budgetMs = 1_000
+    await expect(
+      routedComplete(
+        env({ AI_ROUTING_MODE: 'quota' }),
+        {
+          prompt: 'hi',
+          maxTokens: 10,
+          taskKind: 'nlu',
+          priority: 'interactive',
+          upstreamTimeoutMs: budgetMs
+        },
+        {
+          nowMs: () => now,
+          resolveLedger: () => ledger.port,
+          listCandidates: () => [
+            paidCandidate('a', { model: 'a-model' }),
+            paidCandidate('b', { model: 'b-model' })
+          ],
+          resolveProviderForCandidate: () =>
+            fakeProvider(async (_e, req) => {
+              timeouts.push(req.upstreamTimeoutMs ?? -1)
+              // 每候选吃掉 600ms；第二候选剩余应 ≤400，不可再给满 1000
+              now += 600
+              throw new AiProviderError({
+                kind: 'upstream_5xx',
+                providerId: 'deepseek',
+                causeMessage: '5xx'
+              })
+            })
+        }
+      )
+    ).rejects.toMatchObject({ kind: 'upstream_5xx' })
+
+    expect(timeouts.length).toBeGreaterThanOrEqual(1)
+    expect(timeouts[0]).toBe(budgetMs)
+    if (timeouts.length >= 2) {
+      expect(timeouts[1]!).toBeLessThanOrEqual(budgetMs - 600)
+      expect(timeouts[0]! + (budgetMs - (timeouts[1] ?? 0))).toBeLessThanOrEqual(budgetMs + 600)
+    }
+    // 两跳合计「墙上」耗时
+    expect(now).toBeLessThanOrEqual(budgetMs + 600)
+    expect(timeouts.every(t => t <= budgetMs)).toBe(true)
+  })
+
   test('首选 429 rate_limit_minute 切第二候选成功；attempts=2、fallbackReason 正确', async () => {
     const calls: string[] = []
     const ledger = trackingLedger()

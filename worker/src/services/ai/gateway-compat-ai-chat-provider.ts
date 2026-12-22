@@ -34,6 +34,7 @@ import {
   pickRateLimitHeaders,
   sanitizeAiProviderDetails
 } from './ai-provider-error'
+import { resolveUpstreamFetchSignal } from './upstream-fetch-signal'
 
 const PROVIDER_ID = 'gateway-compat'
 
@@ -336,20 +337,91 @@ export const gatewayCompatAiChatProvider: AiChatProvider = {
     const messages = resolveMessages(request)
     const body = buildChatBody(vendor, model, messages, maxTokens, temperature, disableThinking)
 
-    const timeoutMs = request.upstreamTimeoutMs
+    const signal = resolveUpstreamFetchSignal(request.upstreamTimeoutMs, request.signal)
     const fetchInit: RequestInit = {
       method: 'POST',
       headers: buildAuthHeaders(env, apiKey),
       body,
-      ...(timeoutMs !== undefined && timeoutMs > 0
-        ? { signal: AbortSignal.timeout(timeoutMs) }
-        : {})
+      ...(signal ? { signal } : {})
     }
 
-    let response: Response
     try {
-      response = await fetch(completionsUrl, fetchInit)
+      const response = await fetch(completionsUrl, fetchInit)
+
+      if (!response.ok) {
+        const parsed = await readJsonPayload(response)
+        if (parsed.ok) {
+          throwUpstreamFailure({
+            vendor,
+            model,
+            status: response.status,
+            statusText: response.statusText,
+            headers: response.headers,
+            payload: parsed.payload
+          })
+        }
+        throwUpstreamFailure({
+          vendor,
+          model,
+          status: response.status,
+          statusText: response.statusText,
+          headers: response.headers,
+          payload: null,
+          rawPreview: parsed.rawPreview
+        })
+      }
+
+      const parsed = await readJsonPayload(response)
+      if (!parsed.ok) {
+        throw new AiProviderError({
+          kind: 'invalid_response',
+          providerId: PROVIDER_ID,
+          vendor,
+          model,
+          status: response.status,
+          causeMessage: `gateway_compat_invalid_response:${vendor}:json_parse_failed`,
+          details: sanitizeAiProviderDetails({ rawPreview: parsed.rawPreview })
+        })
+      }
+
+      const payload = parsed.payload
+      const choice = payload.choices?.[0]
+      const message = choice?.message
+      const text = message?.content?.trim() || message?.reasoning_content?.trim()
+      if (!text) {
+        const finishReason = choice?.finish_reason ?? 'unknown'
+        throw new AiProviderError({
+          kind: 'empty_response',
+          providerId: PROVIDER_ID,
+          vendor,
+          model,
+          status: response.status,
+          causeMessage: `gateway_compat_empty_response:${vendor}:${finishReason}`,
+          details: sanitizeAiProviderDetails({ finishReason })
+        })
+      }
+
+      const usage = payload.usage
+      return {
+        text,
+        model,
+        providerId: PROVIDER_ID,
+        ...(usage?.total_tokens !== undefined ? { tokensUsed: usage.total_tokens } : {}),
+        ...(usage?.prompt_tokens !== undefined ? { promptTokens: usage.prompt_tokens } : {}),
+        ...(usage?.completion_tokens !== undefined
+          ? { completionTokens: usage.completion_tokens }
+          : {}),
+        ...(typeof usage?.prompt_cache_hit_tokens === 'number' &&
+        Number.isFinite(usage.prompt_cache_hit_tokens)
+          ? { promptCacheHitTokens: usage.prompt_cache_hit_tokens }
+          : {}),
+        ...(typeof usage?.prompt_cache_miss_tokens === 'number' &&
+        Number.isFinite(usage.prompt_cache_miss_tokens)
+          ? { promptCacheMissTokens: usage.prompt_cache_miss_tokens }
+          : {})
+      }
     } catch (err) {
+      if (err instanceof AiProviderError) throw err
       const kind = classifyFetchFailure(err)
       const causeMessage =
         err instanceof Error ? err.message : `gateway_compat_fetch_failed:${String(err)}`
@@ -360,79 +432,6 @@ export const gatewayCompatAiChatProvider: AiChatProvider = {
         model,
         causeMessage: `gateway_compat_upstream_${vendor}:${causeMessage}`
       })
-    }
-
-    if (!response.ok) {
-      const parsed = await readJsonPayload(response)
-      if (parsed.ok) {
-        throwUpstreamFailure({
-          vendor,
-          model,
-          status: response.status,
-          statusText: response.statusText,
-          headers: response.headers,
-          payload: parsed.payload
-        })
-      }
-      throwUpstreamFailure({
-        vendor,
-        model,
-        status: response.status,
-        statusText: response.statusText,
-        headers: response.headers,
-        payload: null,
-        rawPreview: parsed.rawPreview
-      })
-    }
-
-    const parsed = await readJsonPayload(response)
-    if (!parsed.ok) {
-      throw new AiProviderError({
-        kind: 'invalid_response',
-        providerId: PROVIDER_ID,
-        vendor,
-        model,
-        status: response.status,
-        causeMessage: `gateway_compat_invalid_response:${vendor}:json_parse_failed`,
-        details: sanitizeAiProviderDetails({ rawPreview: parsed.rawPreview })
-      })
-    }
-
-    const payload = parsed.payload
-    const choice = payload.choices?.[0]
-    const message = choice?.message
-    const text = message?.content?.trim() || message?.reasoning_content?.trim()
-    if (!text) {
-      const finishReason = choice?.finish_reason ?? 'unknown'
-      throw new AiProviderError({
-        kind: 'empty_response',
-        providerId: PROVIDER_ID,
-        vendor,
-        model,
-        status: response.status,
-        causeMessage: `gateway_compat_empty_response:${vendor}:${finishReason}`,
-        details: sanitizeAiProviderDetails({ finishReason })
-      })
-    }
-
-    const usage = payload.usage
-    return {
-      text,
-      model,
-      providerId: PROVIDER_ID,
-      ...(usage?.total_tokens !== undefined ? { tokensUsed: usage.total_tokens } : {}),
-      ...(usage?.prompt_tokens !== undefined ? { promptTokens: usage.prompt_tokens } : {}),
-      ...(usage?.completion_tokens !== undefined
-        ? { completionTokens: usage.completion_tokens }
-        : {}),
-      ...(typeof usage?.prompt_cache_hit_tokens === 'number' &&
-      Number.isFinite(usage.prompt_cache_hit_tokens)
-        ? { promptCacheHitTokens: usage.prompt_cache_hit_tokens }
-        : {}),
-      ...(typeof usage?.prompt_cache_miss_tokens === 'number' &&
-      Number.isFinite(usage.prompt_cache_miss_tokens)
-        ? { promptCacheMissTokens: usage.prompt_cache_miss_tokens }
-        : {})
     }
   }
 }

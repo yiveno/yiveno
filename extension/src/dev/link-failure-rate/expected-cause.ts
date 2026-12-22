@@ -27,6 +27,7 @@ const AUTH_CAUSES = new Set([
 
 export type ClassifyExpectedInput = {
   cause: string
+  /** 仅 Worker/客户端 HTTP 状态；上游 provider 状态不得传入本字段 */
   httpStatus?: number
   /** navigator.onLine；缺省当在线 */
   online?: boolean
@@ -36,7 +37,7 @@ export type ClassifyExpectedInput = {
 
 /**
  * 若属预期族返回族名，否则 null（计入失败率）。
- * HTTP 状态码保留在 cause 槽由调用方上报，本函数不剥状态。
+ * 状态码剔除只认 Worker 自身 429/401/403；cause=provider_error 永不因状态剔除。
  */
 export function classifyExpectedFailureFamily(
   input: ClassifyExpectedInput
@@ -48,6 +49,11 @@ export function classifyExpectedFailureFamily(
 
   if (cause === 'aborted') {
     return 'aborted'
+  }
+
+  // 上游 provider 错（含上游 429/401）必须计入失败率，不得误剔成用户配额/鉴权
+  if (cause === 'provider_error') {
+    return null
   }
 
   if (QUOTA_CAUSES.has(cause) || status === 429) {

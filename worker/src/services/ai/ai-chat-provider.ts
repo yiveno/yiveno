@@ -48,6 +48,10 @@ export type AiChatCompleteRequest = {
    * hosted/complete 由 retry 层按 deadline 剩余注入；缺省则不设 Abort（专用端点自管预算）。
    */
   upstreamTimeoutMs?: number
+  /**
+   * 外层 Abort（如 Worker IncomingRequest.signal）；与超时组合 AbortSignal.any。
+   */
+  signal?: AbortSignal
 }
 
 /** 统一补全结果。 */

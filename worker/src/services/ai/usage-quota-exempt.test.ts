@@ -92,6 +92,34 @@ describe('配额豁免白名单', () => {
     expect(kv.store.get(dayKey)).toBe('11')
   })
 
+  test('commitHostedQuota kv.put 失败 fail-open：仍返回递增快照', async () => {
+    const userId = 'failopen-user'
+    const monthKey = buildMonthlyUsageKey(userId)
+    const dayKey = buildDailyUsageKey(userId)
+    const store = new Map([
+      [monthKey, '3'],
+      [dayKey, '1']
+    ])
+    const kv = {
+      store,
+      get: async (key: string) => store.get(key) ?? null,
+      put: async () => {
+        throw new Error('kv_put_boom')
+      }
+    }
+    const env = createEnv(kv as unknown as ReturnType<typeof createKvMock>, {
+      AI_HOSTED_FREE_MONTHLY_QUOTA: '60',
+      AI_HOSTED_FREE_DAILY_CAP: '10'
+    })
+    const peek = await peekHostedQuota(env, userId, false)
+    expect(peek.allowed).toBe(true)
+    if (!peek.allowed) return
+    const next = await commitHostedQuota(env, userId, peek.snapshot, false)
+    expect(next.used).toBe(4)
+    expect(next.dailyUsed).toBe(2)
+    expect(store.get(monthKey)).toBe('3')
+  })
+
   test('非豁免账号月配额已满 → quota_exceeded', async () => {
     const userId = 'normal-user'
     const monthKey = buildMonthlyUsageKey(userId)

@@ -302,4 +302,58 @@ describe('completeWithHostedRetry · deadline', () => {
     expect(fields.failureKind).toBe('quota_exhausted_daily')
     expect(fields.retryable).toBe(false)
   })
+
+  test('传入 deadlineAt：首次 attempt 超时=deadlineAt-now（含前置耗时）', async () => {
+    const clock = createClock(2_000)
+    const timeouts: number[] = []
+    await completeWithHostedRetry(
+      async attemptTimeoutMs => {
+        timeouts.push(attemptTimeoutMs)
+        return {
+          text: 'ok',
+          model: 'm',
+          providerId: 'deepseek'
+        }
+      },
+      meta,
+      {
+        nowMs: clock.nowMs,
+        deadlineAt: 0 + HOSTED_WORKER_DEADLINE_MS
+      }
+    )
+    expect(timeouts[0]).toBe(HOSTED_WORKER_DEADLINE_MS - 2_000)
+  })
+
+  test('退避 sleep 中 abort → 不发第二跳上游', async () => {
+    const clock = createClock(0)
+    const ac = new AbortController()
+    let calls = 0
+    await expect(
+      completeWithHostedRetry(
+        async () => {
+          calls += 1
+          clock.set(1_000)
+          throw providerErr('rate_limit_minute', { status: 429, retryAfterMs: 200 })
+        },
+        meta,
+        {
+          nowMs: clock.nowMs,
+          deadlineAt: HOSTED_WORKER_DEADLINE_MS,
+          signal: ac.signal,
+          sleep: async (_ms, signal) => {
+            ac.abort()
+            if (signal?.aborted) {
+              throw new AiProviderError({
+                kind: 'timeout',
+                providerId: 'hosted-retry',
+                causeMessage: 'hosted_complete_client_aborted'
+              })
+            }
+          },
+          random: () => 0
+        }
+      )
+    ).rejects.toMatchObject({ causeMessage: 'hosted_complete_client_aborted' })
+    expect(calls).toBe(1)
+  })
 })

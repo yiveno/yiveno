@@ -35,6 +35,8 @@ import {
   validateHostedSystemPrompt,
   type HostedCompleteTaskKind
 } from '../services/ai/hosted-system-prompts'
+import { AiProviderError } from '../services/ai/ai-provider-error'
+import { HOSTED_WORKER_DEADLINE_MS } from '../services/ai/hosted-provider-budget'
 import {
   completeWithHostedRetry,
   toHostedCompleteFailureFields
@@ -42,6 +44,17 @@ import {
 import { error as logErrorLevel, info as logInfo } from '../utils/logger'
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string }
+
+/** client 已 Abort：禁止 commit 配额（上游若已成功亦不记账）。 */
+function throwIfRequestAborted(signal: AbortSignal): void {
+  if (signal.aborted) {
+    throw new AiProviderError({
+      kind: 'timeout',
+      providerId: 'hosted-complete',
+      causeMessage: 'hosted_complete_client_aborted_before_commit'
+    })
+  }
+}
 
 /** 试用令牌路径：配额读令牌记录（无 userId） */
 export type HostedTrialAuthContext = {
@@ -283,6 +296,8 @@ export async function handleHostedComplete(
 
     try {
       const completer = resolveAiChatCompleter(env)
+      // deadline 从 handler startedAt 起算（含鉴权/校验/peek 前置）
+      const deadlineAt = startedAt + HOSTED_WORKER_DEADLINE_MS
       const result = await completeWithHostedRetry(
         attemptTimeoutMs =>
           completer.complete(env, {
@@ -293,16 +308,19 @@ export async function handleHostedComplete(
             disableThinking: true,
             taskKind,
             priority: 'interactive',
-            upstreamTimeoutMs: attemptTimeoutMs
+            upstreamTimeoutMs: attemptTimeoutMs,
+            signal: request.signal
           }),
         {
           taskKind,
           model,
           subjectId: trial.trialRecord.installId,
           isTrial: true
-        }
+        },
+        { deadlineAt, signal: request.signal }
       )
 
+      throwIfRequestAborted(request.signal)
       const snapshot = await commitTrialHostedQuota(env, trial.trialToken, trial.trialRecord)
       const embed = trialEmbedSnapshotFromRecord(env, trial.trialRecord)
 
@@ -426,6 +444,7 @@ export async function handleHostedComplete(
 
   try {
     const completer = resolveAiChatCompleter(env)
+    const deadlineAt = startedAt + HOSTED_WORKER_DEADLINE_MS
     const result = await completeWithHostedRetry(
       attemptTimeoutMs =>
         completer.complete(env, {
@@ -436,11 +455,14 @@ export async function handleHostedComplete(
           disableThinking: true,
           taskKind,
           priority: 'interactive',
-          upstreamTimeoutMs: attemptTimeoutMs
+          upstreamTimeoutMs: attemptTimeoutMs,
+          signal: request.signal
         }),
-      { taskKind, model, subjectId: userId }
+      { taskKind, model, subjectId: userId },
+      { deadlineAt, signal: request.signal }
     )
 
+    throwIfRequestAborted(request.signal)
     const snapshot = await commitHostedQuota(env, userId, quotaPeek.snapshot, quotaOpts)
 
     logInfo('hosted_complete_ok', {

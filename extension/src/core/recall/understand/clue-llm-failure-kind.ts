@@ -3,6 +3,8 @@
  * 分类只看结构化信息（HTTP 状态、Worker `error` 字段、异常 `name`），禁止字符串嗅探。
  */
 
+import { mapHostedWorkerFailureKind } from '@/core/recall/understand/map-hosted-worker-failure-kind'
+
 /** 线索 LLM 理解失败原因闭集。 */
 export type ClueLlmFailureKind =
   | 'quota_monthly' // 本月配额用完（429 + quota_exceeded；非匿名）
@@ -92,15 +94,9 @@ export function classifyClueLlmFailure(input: ClassifyClueLlmFailureInput): Clue
     return 'not_configured'
   }
   if (status === 500) {
-    // 按 Worker 透传的 failureKind 拆类；缺字段时退回 provider_error（旧 Worker）
-    const fk = input.workerFailureKind
-    if (fk === 'timeout') return 'timeout'
-    if (fk === 'network') return 'network'
-    if (fk === 'auth_failed') return 'auth'
-    if (fk === 'misconfigured') return 'not_configured'
-    if (fk === 'empty_response') return 'empty_response'
-    // 其余上游 provider 错误（含 upstream_5xx / 限流 / 4xx）→ provider_error
-    return 'provider_error'
+    // 按 Worker failureKind 映射；缺字段 → provider_error（旧 Worker）
+    const mapped = mapHostedWorkerFailureKind(input.workerFailureKind)
+    return mapped ?? 'provider_error'
   }
   return 'unknown'
 }

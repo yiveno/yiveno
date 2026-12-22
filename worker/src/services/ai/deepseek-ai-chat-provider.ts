@@ -31,6 +31,7 @@ import {
   pickRateLimitHeaders,
   sanitizeAiProviderDetails
 } from './ai-provider-error'
+import { resolveUpstreamFetchSignal } from './upstream-fetch-signal'
 
 const PROVIDER_ID = 'deepseek'
 
@@ -210,21 +211,90 @@ export const deepseekAiChatProvider: AiChatProvider = {
     const messages = resolveMessages(request)
     const body = buildChatBody(model, messages, maxTokens, temperature, disableThinking)
 
-    const timeoutMs = request.upstreamTimeoutMs
+    const signal = resolveUpstreamFetchSignal(request.upstreamTimeoutMs, request.signal)
     const fetchInit: RequestInit = {
       method: 'POST',
       headers: buildGatewayByokHeaders(runToken),
       body,
-      // hosted 由 retry 层注入剩余 deadline；缺省不 Abort（专用端点自管）
-      ...(timeoutMs !== undefined && timeoutMs > 0
-        ? { signal: AbortSignal.timeout(timeoutMs) }
-        : {})
+      ...(signal ? { signal } : {})
     }
 
-    let response: Response
+    // fetch + 读 body 同一 try：超时可在响应头后触发，须经 classifyFetchFailure
     try {
-      response = await fetch(completionsUrl, fetchInit)
+      const response = await fetch(completionsUrl, fetchInit)
+
+      if (!response.ok) {
+        const parsed = await readJsonPayload(response)
+        if (parsed.ok) {
+          throwDeepSeekUpstreamFailure({
+            model,
+            status: response.status,
+            statusText: response.statusText,
+            headers: response.headers,
+            payload: parsed.payload
+          })
+        }
+        throwDeepSeekUpstreamFailure({
+          model,
+          status: response.status,
+          statusText: response.statusText,
+          headers: response.headers,
+          payload: null,
+          rawPreview: parsed.rawPreview
+        })
+      }
+
+      const parsed = await readJsonPayload(response)
+      if (!parsed.ok) {
+        throw new AiProviderError({
+          kind: 'invalid_response',
+          providerId: PROVIDER_ID,
+          vendor: 'deepseek',
+          model,
+          status: response.status,
+          causeMessage: 'deepseek_invalid_response:json_parse_failed',
+          details: sanitizeAiProviderDetails({ rawPreview: parsed.rawPreview })
+        })
+      }
+
+      const payload = parsed.payload
+      const choice = payload.choices?.[0]
+      const message = choice?.message
+      const text = message?.content?.trim() || message?.reasoning_content?.trim()
+      if (!text) {
+        const finishReason = choice?.finish_reason ?? 'unknown'
+        throw new AiProviderError({
+          kind: 'empty_response',
+          providerId: PROVIDER_ID,
+          vendor: 'deepseek',
+          model,
+          status: response.status,
+          causeMessage: `deepseek_empty_response:${finishReason}`,
+          details: sanitizeAiProviderDetails({ finishReason })
+        })
+      }
+
+      const usage = payload.usage
+      return {
+        text,
+        model,
+        providerId: PROVIDER_ID,
+        ...(usage?.total_tokens !== undefined ? { tokensUsed: usage.total_tokens } : {}),
+        ...(usage?.prompt_tokens !== undefined ? { promptTokens: usage.prompt_tokens } : {}),
+        ...(usage?.completion_tokens !== undefined
+          ? { completionTokens: usage.completion_tokens }
+          : {}),
+        ...(typeof usage?.prompt_cache_hit_tokens === 'number' &&
+        Number.isFinite(usage.prompt_cache_hit_tokens)
+          ? { promptCacheHitTokens: usage.prompt_cache_hit_tokens }
+          : {}),
+        ...(typeof usage?.prompt_cache_miss_tokens === 'number' &&
+        Number.isFinite(usage.prompt_cache_miss_tokens)
+          ? { promptCacheMissTokens: usage.prompt_cache_miss_tokens }
+          : {})
+      }
     } catch (err) {
+      if (err instanceof AiProviderError) throw err
       const kind = classifyFetchFailure(err)
       const causeMessage =
         err instanceof Error ? err.message : `deepseek_fetch_failed:${String(err)}`
@@ -235,77 +305,6 @@ export const deepseekAiChatProvider: AiChatProvider = {
         model,
         causeMessage
       })
-    }
-
-    if (!response.ok) {
-      const parsed = await readJsonPayload(response)
-      if (parsed.ok) {
-        throwDeepSeekUpstreamFailure({
-          model,
-          status: response.status,
-          statusText: response.statusText,
-          headers: response.headers,
-          payload: parsed.payload
-        })
-      }
-      throwDeepSeekUpstreamFailure({
-        model,
-        status: response.status,
-        statusText: response.statusText,
-        headers: response.headers,
-        payload: null,
-        rawPreview: parsed.rawPreview
-      })
-    }
-
-    const parsed = await readJsonPayload(response)
-    if (!parsed.ok) {
-      throw new AiProviderError({
-        kind: 'invalid_response',
-        providerId: PROVIDER_ID,
-        vendor: 'deepseek',
-        model,
-        status: response.status,
-        causeMessage: 'deepseek_invalid_response:json_parse_failed',
-        details: sanitizeAiProviderDetails({ rawPreview: parsed.rawPreview })
-      })
-    }
-
-    const payload = parsed.payload
-    const choice = payload.choices?.[0]
-    const message = choice?.message
-    const text = message?.content?.trim() || message?.reasoning_content?.trim()
-    if (!text) {
-      const finishReason = choice?.finish_reason ?? 'unknown'
-      throw new AiProviderError({
-        kind: 'empty_response',
-        providerId: PROVIDER_ID,
-        vendor: 'deepseek',
-        model,
-        status: response.status,
-        causeMessage: `deepseek_empty_response:${finishReason}`,
-        details: sanitizeAiProviderDetails({ finishReason })
-      })
-    }
-
-    const usage = payload.usage
-    return {
-      text,
-      model,
-      providerId: PROVIDER_ID,
-      ...(usage?.total_tokens !== undefined ? { tokensUsed: usage.total_tokens } : {}),
-      ...(usage?.prompt_tokens !== undefined ? { promptTokens: usage.prompt_tokens } : {}),
-      ...(usage?.completion_tokens !== undefined
-        ? { completionTokens: usage.completion_tokens }
-        : {}),
-      ...(typeof usage?.prompt_cache_hit_tokens === 'number' &&
-      Number.isFinite(usage.prompt_cache_hit_tokens)
-        ? { promptCacheHitTokens: usage.prompt_cache_hit_tokens }
-        : {}),
-      ...(typeof usage?.prompt_cache_miss_tokens === 'number' &&
-      Number.isFinite(usage.prompt_cache_miss_tokens)
-        ? { promptCacheMissTokens: usage.prompt_cache_miss_tokens }
-        : {})
     }
   }
 }

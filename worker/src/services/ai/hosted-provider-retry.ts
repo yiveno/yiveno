@@ -53,26 +53,57 @@ export function resolveHostedRetryDelayMs(
 export type HostedCompleteOnce = (attemptTimeoutMs: number) => Promise<AiChatCompleteResult>
 
 export type HostedProviderRetryDeps = {
-  sleep?: (ms: number) => Promise<void>
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>
   random?: () => number
   /** 可注入时钟（单测用；默认 Date.now） */
   nowMs?: () => number
-  /** 覆盖总 deadline（默认 HOSTED_WORKER_DEADLINE_MS） */
+  /**
+   * 绝对截止时刻（ms，与 nowMs 同轴）。
+   * 由 handler 传入 startedAt+HOSTED_WORKER_DEADLINE_MS，含鉴权/校验/Pro/peek 前置。
+   * 缺省则 nowMs()+deadlineMs（兼容旧测）。
+   */
+  deadlineAt?: number
+  /** 覆盖总时长（仅当未传 deadlineAt；默认 HOSTED_WORKER_DEADLINE_MS） */
   deadlineMs?: number
+  /** IncomingRequest.signal：abort 后不再二次上游 */
+  signal?: AbortSignal
   /** 观测：第几次 attempt（1-based）与本次超时 */
   onAttempt?: (attempt: number, attemptTimeoutMs: number) => void
 }
 
-async function defaultSleep(ms: number): Promise<void> {
+function clientAbortedError(): AiProviderError {
+  return new AiProviderError({
+    kind: 'timeout',
+    providerId: 'hosted-retry',
+    causeMessage: 'hosted_complete_client_aborted'
+  })
+}
+
+function throwIfAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) {
+    throw clientAbortedError()
+  }
+}
+
+async function defaultSleep(ms: number, signal?: AbortSignal): Promise<void> {
   if (ms <= 0) return
-  await new Promise<void>(resolve => {
-    setTimeout(resolve, ms)
+  throwIfAborted(signal)
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(clientAbortedError())
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
   })
 }
 
 /**
  * 执行 complete；retryable 且剩余预算充足则退避后至多再试 1 次。
- * 每次 attempt 超时 = 当时 deadline 剩余。
+ * 每次 attempt 超时 = 当时 deadline 剩余；client abort 立即退出且不扣配额（调用方未 commit）。
  */
 export async function completeWithHostedRetry(
   completeOnce: HostedCompleteOnce,
@@ -82,11 +113,12 @@ export async function completeWithHostedRetry(
   const sleep = deps.sleep ?? defaultSleep
   const random = deps.random ?? Math.random
   const nowMs = deps.nowMs ?? Date.now
-  const deadlineMs = deps.deadlineMs ?? HOSTED_WORKER_DEADLINE_MS
-  const deadlineAt = nowMs() + deadlineMs
+  const deadlineAt = deps.deadlineAt ?? nowMs() + (deps.deadlineMs ?? HOSTED_WORKER_DEADLINE_MS)
+  const signal = deps.signal
   let lastError: AiProviderError | undefined
 
   for (let attempt = 1; attempt <= HOSTED_PROVIDER_MAX_ATTEMPTS; attempt += 1) {
+    throwIfAborted(signal)
     const attemptTimeoutMs = resolveHostedRemainingMs(deadlineAt, nowMs())
     if (attemptTimeoutMs <= 0) {
       throw (
@@ -109,6 +141,8 @@ export async function completeWithHostedRetry(
       if (attempt >= HOSTED_PROVIDER_MAX_ATTEMPTS || !isRetryableAiProviderKind(err.kind)) {
         throw err
       }
+
+      throwIfAborted(signal)
 
       const remainingMs = resolveHostedRemainingMs(deadlineAt, nowMs())
       // 时间门：剩余不足则不重试（timeout 挂满后通常走此分支）
@@ -139,7 +173,7 @@ export async function completeWithHostedRetry(
         attemptTimeoutMs
         // 不含 prompt / key / 用户正文
       })
-      await sleep(delayMs)
+      await sleep(delayMs, signal)
     }
   }
 

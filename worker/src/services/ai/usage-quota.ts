@@ -12,6 +12,7 @@ import {
   resolveHostedMonthlyQuota
 } from '../../config/ai-hosted'
 import type { Env } from '../../types/env'
+import { error as logError } from '../../utils/logger'
 
 export interface HostedQuotaSnapshot {
   used: number
@@ -66,8 +67,9 @@ export async function getHostedQuotaSnapshot(
   const monthKey = buildMonthlyUsageKey(userId)
   const dayKey = buildDailyUsageKey(userId)
   const kv = env.AI_USAGE_KV
-  const monthRaw = kv ? await kv.get(monthKey) : null
-  const dayRaw = kv ? await kv.get(dayKey) : null
+  const [monthRaw, dayRaw] = kv
+    ? await Promise.all([kv.get(monthKey), kv.get(dayKey)])
+    : [null, null]
   const used = Number.parseInt(monthRaw ?? '0', 10) || 0
   const dailyUsed = Number.parseInt(dayRaw ?? '0', 10) || 0
 
@@ -147,6 +149,7 @@ export async function peekHostedQuota(
 /**
  * 成功后扣 1 次（按 peek 时的 used 递增）。
  * 豁免账号照常计数，永不因配额拒绝（拒绝只发生在 peek）。
+ * 双 kv.put 并行；put 失败 fail-open（记 error，仍返回递增快照，不推翻上游成功响应）。
  */
 export async function commitHostedQuota(
   env: Env,
@@ -163,19 +166,36 @@ export async function commitHostedQuota(
   const nextUsed = peeked.used + 1
   const nextDailyUsed = peeked.dailyUsed + 1
   const dayKey = buildDailyUsageKey(userId)
-  // 月键 40 天 TTL：覆盖月末边界滞留；日键 / 匿名终身键另计
-  await kv.put(peeked.monthKey, String(nextUsed), {
-    expirationTtl: 40 * 24 * 3600
-  })
-  await kv.put(dayKey, String(nextDailyUsed), {
-    expirationTtl: 60 * 60 * 48
-  })
-
-  return {
+  const next: HostedQuotaSnapshot = {
     ...peeked,
     used: nextUsed,
     remaining: Math.max(0, peeked.limit - nextUsed),
     dailyUsed: nextDailyUsed,
     dailyRemaining: Math.max(0, peeked.dailyLimit - nextDailyUsed)
   }
+
+  // 月键 40 天 TTL：覆盖月末边界滞留；日键 / 匿名终身键另计
+  try {
+    await Promise.all([
+      kv.put(peeked.monthKey, String(nextUsed), {
+        expirationTtl: 40 * 24 * 3600
+      }),
+      kv.put(dayKey, String(nextDailyUsed), {
+        expirationTtl: 60 * 60 * 48
+      })
+    ])
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err)
+    logError('hosted_quota_commit_kv_failed', {
+      userId,
+      monthKey: peeked.monthKey,
+      dayKey,
+      nextUsed,
+      nextDailyUsed,
+      detail
+    })
+    // fail-open：上游已成功；响应仍带递增快照口径，KV 可能落后
+  }
+
+  return next
 }

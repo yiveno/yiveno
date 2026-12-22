@@ -634,4 +634,47 @@ describe('gatewayCompatAiChatProvider · 结构化上游错误', () => {
       globalThis.fetch = originalFetch
     }
   })
+
+  test('响应头后 body 挂起被 Abort → failureKind=timeout', async () => {
+    const fetchMock = mock(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const signal = init?.signal
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          const onAbort = () => {
+            controller.error(
+              Object.assign(new Error('The operation was aborted due to timeout'), {
+                name: 'TimeoutError'
+              })
+            )
+          }
+          if (signal?.aborted) {
+            onAbort()
+            return
+          }
+          signal?.addEventListener('abort', onAbort, { once: true })
+        }
+      })
+      return new Response(stream, {
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      })
+    })
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = fetchMock as unknown as typeof fetch
+    try {
+      try {
+        await gatewayCompatAiChatProvider.complete(createEnv(), {
+          prompt: 'hello',
+          model: 'deepseek/deepseek-flash',
+          upstreamTimeoutMs: 30
+        })
+        expect.unreachable('应抛错')
+      } catch (err) {
+        const e = err as AiProviderError
+        expect(e.kind).toBe('timeout')
+      }
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
 })

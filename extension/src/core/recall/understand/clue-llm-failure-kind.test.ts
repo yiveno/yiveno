@@ -101,8 +101,14 @@ describe('classifyClueLlmFailure', () => {
     )
   })
 
-  it('500 + failureKind=auth_failed → auth', () => {
-    expect(classifyClueLlmFailure({ status: 500, workerFailureKind: 'auth_failed' })).toBe('auth')
+  it('500 + failureKind=auth_failed → provider_error（非 auth）', () => {
+    expect(classifyClueLlmFailure({ status: 500, workerFailureKind: 'auth_failed' })).toBe(
+      'provider_error'
+    )
+  })
+
+  it('500 + failureKind=unknown → unknown（不吞并为 provider_error）', () => {
+    expect(classifyClueLlmFailure({ status: 500, workerFailureKind: 'unknown' })).toBe('unknown')
   })
 
   it('其它 status → unknown', () => {

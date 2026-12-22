@@ -366,7 +366,39 @@ async function quotaComplete(
   let lastError: AiProviderError | undefined
   let anyProviderCalled = false
 
+  // 外层 upstreamTimeoutMs = 整次路由预算；按剩余重算每候选，禁止 N 倍叠乘
+  const budgetMs = request.upstreamTimeoutMs
+  const budgetStartedAt = deps.nowMs()
+  const outerSignal = request.signal
+
   for (const candidate of ranked) {
+    if (outerSignal?.aborted) {
+      throw (
+        lastError ??
+        new AiProviderError({
+          kind: 'timeout',
+          providerId: 'ai-chat-router',
+          causeMessage: 'ai_routing_client_aborted'
+        })
+      )
+    }
+
+    let candidateTimeoutMs: number | undefined
+    if (budgetMs !== undefined) {
+      const remaining = Math.max(0, budgetMs - (deps.nowMs() - budgetStartedAt))
+      if (remaining <= 0) {
+        throw (
+          lastError ??
+          new AiProviderError({
+            kind: 'timeout',
+            providerId: 'ai-chat-router',
+            causeMessage: 'ai_routing_budget_exhausted'
+          })
+        )
+      }
+      candidateTimeoutMs = remaining
+    }
+
     let reservationId: string | undefined
 
     if (ledgerAvailable) {
@@ -422,7 +454,8 @@ async function quotaComplete(
     const provider = deps.resolveProviderForCandidate(candidate.providerId)
     const candidateRequest: AiChatCompleteRequest = {
       ...request,
-      model: candidate.model
+      model: candidate.model,
+      ...(candidateTimeoutMs !== undefined ? { upstreamTimeoutMs: candidateTimeoutMs } : {})
     }
     anyProviderCalled = true
     providerAttempts += 1

@@ -57,4 +57,8 @@ describe('classifyExpectedFailureFamily', () => {
       classifyExpectedFailureFamily({ cause: 'network', online: true, host: 'yiveno.com' })
     ).toBeNull()
   })
+
+  it('provider_error + Worker 500：即使语义上像上游 429 也不剔配额', () => {
+    expect(classifyExpectedFailureFamily({ cause: 'provider_error', httpStatus: 500 })).toBeNull()
+  })
 })

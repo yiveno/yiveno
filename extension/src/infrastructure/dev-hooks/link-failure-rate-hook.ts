@@ -18,8 +18,13 @@ export type LinkFailureRateHookInput = {
   ok: boolean
   /** 现有 cause 枚举字面（闭集映射用）；成功时可省略 */
   cause?: string
-  /** HTTP 状态码（优先上游 providerStatus；否则 Worker/客户端 status） */
+  /**
+   * Worker / 客户端 HTTP 状态（扩展↔Worker 面）。
+   * 预期族剔除只认此字段的 429/401/403；勿塞上游 provider 状态。
+   */
   httpStatus?: number
+  /** 上游 provider HTTP 状态（仅观测；不参与预期族剔除） */
+  upstreamStatus?: number
   /** 厂商 / Worker 稳定错误码（无用户正文） */
   errorCode?: string
   /** 环境前置：hostname（localhost_down） */

@@ -94,6 +94,9 @@ export function mapDodoSubscriptionEntity(raw: unknown): DodoSubscriptionSnapsho
   }
 }
 
+/** Pro 核验外呼上限：避免拖穿 hosted client 14s 预算 */
+const DODO_FETCH_TIMEOUT_MS = 2_500
+
 async function dodoFetch(
   env: Env,
   path: string,
@@ -102,6 +105,7 @@ async function dodoFetch(
   const key = apiKey(env)
   const res = await fetch(`${dodoApiBase(env)}${path}`, {
     ...init,
+    signal: init.signal ?? AbortSignal.timeout(DODO_FETCH_TIMEOUT_MS),
     headers: {
       Authorization: `Bearer ${key}`,
       'Content-Type': 'application/json',

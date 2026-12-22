@@ -5,7 +5,7 @@
 
 import type { Env } from '../../types/env'
 import { resolveHostedAnonymousLifetimeQuota } from '../../config/ai-hosted'
-import { warn } from '../../utils/logger'
+import { error as logError, warn } from '../../utils/logger'
 
 /** Bearer / 存储前缀（与 ydt_ device / JWT 区分） */
 export const TRIAL_TOKEN_PREFIX = 'ytt_' as const
@@ -236,17 +236,29 @@ export function peekTrialHostedQuota(
 
 /**
  * 试用 hosted 成功后 +1。
+ * commit 前重新 get 合并：避免鉴权时陈旧 record 整包覆盖抹掉 embed 并发增量。
+ * kv.put 失败 fail-open（记 error，仍返回合并后快照，不推翻上游成功）。
  */
 export async function commitTrialHostedQuota(
   env: Env,
   token: string,
   record: TrialTokenRecord
 ): Promise<TrialHostedQuotaSnapshot> {
+  const fresh = (await getTrialTokenRecord(env, token)) ?? record
   const next: TrialTokenRecord = {
-    ...record,
-    hostedUsed: record.hostedUsed + 1
+    ...fresh,
+    hostedUsed: fresh.hostedUsed + 1
   }
-  await putTrialTokenRecord(env, token, next)
+  const put = await putTrialTokenRecord(env, token, next)
+  if (put.ok === false) {
+    logError('trial_hosted_quota_commit_kv_failed', {
+      installId: next.installId,
+      tokenSuffix: trialTokenLogSuffix(token),
+      error: put.error,
+      hostedUsed: next.hostedUsed,
+      embedUsed: next.embedUsed
+    })
+  }
   return trialHostedSnapshotFromRecord(env, next)
 }
 
@@ -268,16 +280,27 @@ export function peekTrialEmbedQuota(
 
 /**
  * 试用 embed 成功后 +1。
+ * 同 hosted：commit 前 re-get 合并；kv.put 失败 fail-open。
  */
 export async function commitTrialEmbedQuota(
   env: Env,
   token: string,
   record: TrialTokenRecord
 ): Promise<TrialEmbedQuotaSnapshot> {
+  const fresh = (await getTrialTokenRecord(env, token)) ?? record
   const next: TrialTokenRecord = {
-    ...record,
-    embedUsed: record.embedUsed + 1
+    ...fresh,
+    embedUsed: fresh.embedUsed + 1
   }
-  await putTrialTokenRecord(env, token, next)
+  const put = await putTrialTokenRecord(env, token, next)
+  if (put.ok === false) {
+    logError('trial_embed_quota_commit_kv_failed', {
+      installId: next.installId,
+      tokenSuffix: trialTokenLogSuffix(token),
+      error: put.error,
+      hostedUsed: next.hostedUsed,
+      embedUsed: next.embedUsed
+    })
+  }
   return trialEmbedSnapshotFromRecord(env, next)
 }
