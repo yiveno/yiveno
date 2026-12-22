@@ -12,7 +12,7 @@ const {
   replaceOwnerItemsMock,
   purgeOwnerLocalDataMock,
   purgeDeviceLocalVaultMock,
-  replaceRemoteWithLocalItemsMock,
+  flushAccountExcerptsToCloudMock,
   getAuthSessionMock,
   getDeviceSessionMock,
   clearDeviceSessionMock,
@@ -40,7 +40,7 @@ const {
   replaceOwnerItemsMock: vi.fn(),
   purgeOwnerLocalDataMock: vi.fn(),
   purgeDeviceLocalVaultMock: vi.fn(),
-  replaceRemoteWithLocalItemsMock: vi.fn(),
+  flushAccountExcerptsToCloudMock: vi.fn(),
   getAuthSessionMock: vi.fn(),
   getDeviceSessionMock: vi.fn(),
   clearDeviceSessionMock: vi.fn(),
@@ -149,10 +149,15 @@ vi.mock('@/infrastructure/sync/memory-cloud-sync-alarm', () => ({
   ensureMemoryCloudSyncAlarm: ensureMemoryCloudSyncAlarmMock
 }))
 
+vi.mock('@/application/auth/flush-account-excerpts-to-cloud', () => ({
+  flushAccountExcerptsToCloud: flushAccountExcerptsToCloudMock
+}))
+
 vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   fetchRemoteSyncStatus: vi.fn(),
   pullRemoteMemoryItems: vi.fn(),
-  replaceRemoteWithLocalItems: replaceRemoteWithLocalItemsMock
+  pushRemoteMemoryItems: vi.fn(),
+  replaceRemoteWithLocalItems: vi.fn()
 }))
 
 vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
@@ -275,11 +280,7 @@ describe('handleAuthSignOut', () => {
   })
 
   it('flush_then_keep 先上云再全量回迁', async () => {
-    listAllByOwnerIdMock.mockResolvedValue([
-      { id: 'a', ownerId: accountId, type: 'text_excerpt' },
-      { id: 'b', ownerId: accountId, type: 'bookmark' }
-    ])
-    replaceRemoteWithLocalItemsMock.mockResolvedValue({ written: 1, backupId: 'bak' })
+    flushAccountExcerptsToCloudMock.mockResolvedValue(1)
     const result = await handleAuthSignOut('flush_then_keep')
     expect(result).toMatchObject({
       ok: true,
@@ -288,15 +289,14 @@ describe('handleAuthSignOut', () => {
       releasedToLocalCount: 5,
       clearedCount: 0
     })
-    expect(replaceRemoteWithLocalItemsMock).toHaveBeenCalled()
+    expect(flushAccountExcerptsToCloudMock).toHaveBeenCalledWith(accountId)
     expect(clearAccountVaultOnSignOutMock).toHaveBeenCalledWith(accountId, {
       deleteLocalExcerpts: false
     })
   })
 
   it('flush_then_keep 云端失败时不退出并标记 flushFailed', async () => {
-    listAllByOwnerIdMock.mockResolvedValue([{ id: 'a', type: 'text_excerpt' }])
-    replaceRemoteWithLocalItemsMock.mockRejectedValue(new Error('network'))
+    flushAccountExcerptsToCloudMock.mockRejectedValue(new Error('network'))
     const result = await handleAuthSignOut('flush_then_keep')
     expect(result.ok).toBe(false)
     if (!result.ok) {

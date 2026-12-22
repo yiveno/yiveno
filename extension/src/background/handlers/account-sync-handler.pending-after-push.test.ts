@@ -333,35 +333,61 @@ describe('增量同步后 pendingPush 归零（F-01）', () => {
     }
   })
 
-  it('toPush 为空且无旧水位：nextPushedAt 取 load 前快照而非 push 后墙钟', async () => {
+  it('toPush 为空且无旧水位：lastPushedAt 保持 undefined（不落墙钟）', async () => {
     syncPrefsState.current = { enabled: true }
     listAllByOwnerIdMock.mockResolvedValue([])
     listByOwnerUpdatedAfterMock.mockResolvedValue([])
     pushRemoteMemoryItemsMock.mockResolvedValue({ written: 0 })
 
-    // 包装层写 running 会先耗一次 toISOString；load 前快照须仍是「第二拍」墙钟
-    const isoCalls: string[] = []
-    const spy = vi.spyOn(Date.prototype, 'toISOString').mockImplementation(function () {
-      const next =
-        isoCalls.length === 0
-          ? '2026-06-01T09:59:59.000Z'
-          : isoCalls.length === 1
-            ? '2026-06-01T10:00:00.000Z'
-            : '2026-06-01T10:00:05.000Z'
-      isoCalls.push(next)
-      return next
-    })
-
-    try {
-      const sync = await handleIncrementalMemorySync()
-      expect(sync.ok).toBe(true)
-      if (sync.ok) {
-        expect(sync.lastPushedAt).toBe('2026-06-01T10:00:00.000Z')
-      }
-      expect(syncPrefsState.current.lastPushedAt).toBe('2026-06-01T10:00:00.000Z')
-      expect(isoCalls.length).toBeGreaterThanOrEqual(2)
-    } finally {
-      spy.mockRestore()
+    const sync = await handleIncrementalMemorySync()
+    expect(sync.ok).toBe(true)
+    if (sync.ok) {
+      expect(sync.lastPushedAt).toBeUndefined()
     }
+    expect(syncPrefsState.current.lastPushedAt).toBeUndefined()
+  })
+
+  it('P0-11：无水位 + push 500 → 水位仍缺失；pending 非 0', async () => {
+    syncPrefsState.current = { enabled: true }
+    const item = excerpt('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '2026-03-01T00:00:00.000Z')
+    listAllByOwnerIdMock.mockImplementation(async (ownerId: string) =>
+      ownerId === accountId ? [item] : []
+    )
+    listByOwnerUpdatedAfterMock.mockResolvedValue([item])
+    const { httpFetchFailure } = await import('@/infrastructure/logging/fetch-failure')
+    pushRemoteMemoryItemsMock.mockRejectedValue(
+      httpFetchFailure('http://localhost/api/memory/sync/push', 500, 'http_500')
+    )
+
+    const before = await handleGetSyncStatus()
+    expect(before.ok).toBe(true)
+    if (before.ok) {
+      expect(before.pendingPushCount).toBe(1)
+    }
+
+    const sync = await handleIncrementalMemorySync()
+    expect(sync.ok).toBe(false)
+    expect(syncPrefsState.current.lastPushedAt).toBeUndefined()
+
+    const after = await handleGetSyncStatus()
+    expect(after.ok).toBe(true)
+    if (after.ok) {
+      expect(after.pendingPushCount).toBe(1)
+    }
+  })
+
+  it('P0-11：无 lastPulledAt + pull 500 → lastPulledAt 仍缺失', async () => {
+    syncPrefsState.current = { enabled: true }
+    listAllByOwnerIdMock.mockResolvedValue([])
+    listByOwnerUpdatedAfterMock.mockResolvedValue([])
+    const { httpFetchFailure } = await import('@/infrastructure/logging/fetch-failure')
+    pullRemoteMemoryItemsMock.mockRejectedValue(
+      httpFetchFailure('http://localhost/api/memory/sync/pull', 500, 'http_500')
+    )
+    pushRemoteMemoryItemsMock.mockResolvedValue({ written: 0 })
+
+    const sync = await handleIncrementalMemorySync()
+    expect(sync.ok).toBe(false)
+    expect(syncPrefsState.current.lastPulledAt).toBeUndefined()
   })
 })

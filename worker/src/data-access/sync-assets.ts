@@ -1,7 +1,7 @@
 /**
  * 云同步 asset 通道仓储（ADR-033）。
- * 服务端盲 upsert（与 upsertMemoryItems 对齐）；LWW 由扩展客户端 pull 后合并再 push。
- * 已知风险：旧设备未 pull 直接 push 可盖新值——靠客户端纪律防，本模块不做 updated_at 条件更新。
+ * 服务端 upsert 带 updated_at 条件守卫（与 upsertMemoryItems 对齐）；旧值不覆新值。
+ * 客户端仍须 pull 合并后再 push；守卫是防反盖的最后一道。
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -331,7 +331,8 @@ async function pullNoteEntriesPage(
 }
 
 /**
- * 盲 upsert asset（不做 updated_at 比较；与 upsertMemoryItems 对齐）。
+ * Upsert asset（与 upsertMemoryItems 同纪律）。
+ * 条件守卫：云端已有且 existing.updated_at > incoming.updated_at → 跳过（旧编辑不覆新值）。
  * 偏好 onConflict owner_id；书签附注 onConflict owner_id,url_key；时间轴 onConflict id。
  */
 export async function upsertSyncAssets(
@@ -348,7 +349,6 @@ export async function upsertSyncAssets(
   writtenNoteEntries: number
 }> {
   const supabase = requireClient(env)
-  // 批大小与 MEMORY_UPSERT_BATCH_SIZE（memory-items）同值；不直 import 以免循环依赖
   const batchSize =
     typeof options.batchSize === 'number' && options.batchSize > 0
       ? options.batchSize
@@ -356,49 +356,133 @@ export async function upsertSyncAssets(
 
   let writtenPreferences = 0
   if (input.preference) {
-    const row = preferenceToRow(input.preference)
-    const { error } = await supabase
+    const incoming = input.preference
+    const { data: existingPref, error: prefReadError } = await supabase
       .from('user_preferences')
-      .upsert(row, { onConflict: 'owner_id' })
-    if (error) {
-      logErrorMessage('[SyncAsset] upsert 偏好失败', { detail: error.message })
+      .select('owner_id, updated_at')
+      .eq('owner_id', incoming.ownerId)
+      .maybeSingle()
+    if (prefReadError) {
+      logErrorMessage('[SyncAsset] upsert 读偏好失败', { detail: prefReadError.message })
       throw new Error('asset_upsert_failed')
     }
-    writtenPreferences = 1
+    let acceptPref = true
+    if (existingPref && typeof (existingPref as { updated_at?: unknown }).updated_at === 'string') {
+      try {
+        const cloudUpdated = toIsoDateTime((existingPref as { updated_at: string }).updated_at)
+        acceptPref = incoming.updatedAt >= cloudUpdated
+      } catch {
+        acceptPref = incoming.updatedAt >= (existingPref as { updated_at: string }).updated_at
+      }
+    }
+    if (acceptPref) {
+      const row = preferenceToRow(incoming)
+      const { error } = await supabase
+        .from('user_preferences')
+        .upsert(row, { onConflict: 'owner_id' })
+      if (error) {
+        logErrorMessage('[SyncAsset] upsert 偏好失败', { detail: error.message })
+        throw new Error('asset_upsert_failed')
+      }
+      writtenPreferences = 1
+    }
   }
 
   const notes = input.bookmarkNotes ?? []
   let writtenBookmarkNotes = 0
   for (let i = 0; i < notes.length; i += batchSize) {
-    const slice = notes.slice(i, i + batchSize).map(noteToRow)
+    const slice = notes.slice(i, i + batchSize)
+    const urlKeys = slice.map(n => n.urlKey)
+    const ownerId = slice[0]!.ownerId
+    const { data: existingNotes, error: noteReadError } = await supabase
+      .from('bookmark_notes')
+      .select('owner_id, url_key, updated_at')
+      .eq('owner_id', ownerId)
+      .in('url_key', urlKeys)
+    if (noteReadError) {
+      logErrorMessage('[SyncAsset] upsert 读附注失败', {
+        detail: noteReadError.message,
+        count: slice.length
+      })
+      throw new Error('asset_upsert_failed')
+    }
+    const existingNoteUpdated = new Map<string, string>()
+    for (const row of (existingNotes as Array<{
+      url_key: string
+      updated_at: string
+    }> | null) ?? []) {
+      try {
+        existingNoteUpdated.set(row.url_key, toIsoDateTime(row.updated_at))
+      } catch {
+        existingNoteUpdated.set(row.url_key, row.updated_at)
+      }
+    }
+    const accepted = slice.filter(note => {
+      const cloudUpdated = existingNoteUpdated.get(note.urlKey)
+      if (cloudUpdated == null) return true
+      return note.updatedAt >= cloudUpdated
+    })
+    if (accepted.length === 0) {
+      continue
+    }
+    const rows = accepted.map(noteToRow)
     const { error } = await supabase
       .from('bookmark_notes')
-      .upsert(slice, { onConflict: 'owner_id,url_key' })
+      .upsert(rows, { onConflict: 'owner_id,url_key' })
     if (error) {
       logErrorMessage('[SyncAsset] upsert 附注失败', {
         detail: error.message,
-        count: slice.length,
+        count: rows.length,
         offset: i
       })
       throw new Error('asset_upsert_failed')
     }
-    writtenBookmarkNotes += slice.length
+    writtenBookmarkNotes += accepted.length
   }
 
   const entries = input.noteEntries ?? []
   let writtenNoteEntries = 0
   for (let i = 0; i < entries.length; i += batchSize) {
-    const slice = entries.slice(i, i + batchSize).map(noteEntryToRow)
-    const { error } = await supabase.from('user_note_entries').upsert(slice, { onConflict: 'id' })
+    const slice = entries.slice(i, i + batchSize)
+    const ids = slice.map(e => e.id)
+    const { data: existingEntries, error: entryReadError } = await supabase
+      .from('user_note_entries')
+      .select('id, updated_at')
+      .in('id', ids)
+    if (entryReadError) {
+      logErrorMessage('[SyncAsset] upsert 读时间轴失败', {
+        detail: entryReadError.message,
+        count: slice.length
+      })
+      throw new Error('asset_upsert_failed')
+    }
+    const existingEntryUpdated = new Map<string, string>()
+    for (const row of (existingEntries as Array<{ id: string; updated_at: string }> | null) ?? []) {
+      try {
+        existingEntryUpdated.set(row.id, toIsoDateTime(row.updated_at))
+      } catch {
+        existingEntryUpdated.set(row.id, row.updated_at)
+      }
+    }
+    const accepted = slice.filter(entry => {
+      const cloudUpdated = existingEntryUpdated.get(entry.id)
+      if (cloudUpdated == null) return true
+      return entry.updatedAt >= cloudUpdated
+    })
+    if (accepted.length === 0) {
+      continue
+    }
+    const rows = accepted.map(noteEntryToRow)
+    const { error } = await supabase.from('user_note_entries').upsert(rows, { onConflict: 'id' })
     if (error) {
       logErrorMessage('[SyncAsset] upsert 时间轴失败', {
         detail: error.message,
-        count: slice.length,
+        count: rows.length,
         offset: i
       })
       throw new Error('asset_upsert_failed')
     }
-    writtenNoteEntries += slice.length
+    writtenNoteEntries += accepted.length
   }
 
   info('[SyncAsset] upsert 成功', {

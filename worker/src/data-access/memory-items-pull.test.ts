@@ -1,5 +1,5 @@
 /**
- * pullMemoryItems 分页完整性与超限 / 条数校验。
+ * pullMemoryItems 分页完整性与超限 / 条数校验 / droppedCount。
  */
 
 import { beforeEach, describe, expect, spyOn, test } from 'bun:test'
@@ -128,15 +128,16 @@ describe('pullMemoryItems 分页', () => {
     }
     spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(createMockClient(state) as never)
 
-    const items = await pullMemoryItems(env, OWNER, 20000, { onOverflow: 'error' })
-    expect(items).toHaveLength(total)
+    const pulled = await pullMemoryItems(env, OWNER, 20000, { onOverflow: 'error' })
+    expect(pulled.items).toHaveLength(total)
+    expect(pulled.droppedCount).toBe(0)
     expect(state.rangeCalls.length).toBeGreaterThanOrEqual(2)
     expect(state.rangeCalls[0]).toEqual({ from: 0, to: MEMORY_SYNC_PAGE_SIZE - 1 })
     expect(state.rangeCalls[1]).toEqual({
       from: MEMORY_SYNC_PAGE_SIZE,
       to: total - 1
     })
-    const ids = new Set(items.map(item => item.id))
+    const ids = new Set(pulled.items.map(item => item.id))
     expect(ids.size).toBe(total)
   })
 
@@ -160,8 +161,9 @@ describe('pullMemoryItems 分页', () => {
     }
     spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(createMockClient(state) as never)
 
-    const items = await pullMemoryItems(env, OWNER, 3, { onOverflow: 'truncate' })
-    expect(items).toHaveLength(3)
+    const pulled = await pullMemoryItems(env, OWNER, 3, { onOverflow: 'truncate' })
+    expect(pulled.items).toHaveLength(3)
+    expect(pulled.droppedCount).toBe(0)
   })
 
   test('条数与 count 不一致 → memory_pull_count_mismatch', async () => {
@@ -179,17 +181,30 @@ describe('pullMemoryItems 分页', () => {
 
   test('since 增量过滤参与 count 与分页', async () => {
     const rows = [makeRow(1), makeRow(2), makeRow(3)]
-    // 抬高后两条的 updated_at
     rows[1]!.updated_at = '2026-06-01T00:00:00.000Z'
     rows[2]!.updated_at = '2026-06-02T00:00:00.000Z'
     const state: MockState = { rows, rangeCalls: [] }
     spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(createMockClient(state) as never)
 
-    const items = await pullMemoryItems(env, OWNER, 20000, {
+    const pulled = await pullMemoryItems(env, OWNER, 20000, {
       since: '2026-06-01T00:00:00.000Z',
       onOverflow: 'error'
     })
-    expect(items).toHaveLength(1)
-    expect(items[0]?.updatedAt).toBe('2026-06-02T00:00:00.000Z')
+    expect(pulled.items).toHaveLength(1)
+    expect(pulled.droppedCount).toBe(0)
+    expect(pulled.items[0]?.updatedAt).toBe('2026-06-02T00:00:00.000Z')
+  })
+
+  test('非法行 → droppedCount 透传且合法行仍返回', async () => {
+    const bad = makeRow(0)
+    bad.payload = null as unknown as MemoryItemRow['payload']
+    const good = makeRow(1)
+    const state: MockState = { rows: [bad, good], rangeCalls: [] }
+    spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(createMockClient(state) as never)
+
+    const pulled = await pullMemoryItems(env, OWNER, 20000, { onOverflow: 'error' })
+    expect(pulled.droppedCount).toBe(1)
+    expect(pulled.items).toHaveLength(1)
+    expect(pulled.items[0]?.id).toBe(good.id)
   })
 })

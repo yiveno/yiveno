@@ -459,8 +459,9 @@ export type RunIncrementalMemorySyncResponse =
       pulled: number
       pushed: number
       mergedLocal: number
-      lastPulledAt: string
-      lastPushedAt: string
+      /** 缺失 = 水位未建立（零成功不得墙钟兜底） */
+      lastPulledAt?: string
+      lastPushedAt?: string
     }
   | {
       ok: false

@@ -10,7 +10,17 @@ import { isPushDeadLetterBlocking } from '@/core/identity/sync-push-dead-letter'
 import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
 import type { MemoryItem } from '@/core/memory/memory-item'
 
-/** 过滤出相对上次成功 push 水位有变更的云同步面条目。 */
+/** updatedAt 升序，同毫秒按 id，保证多片/二分连续前缀水位可判定。 */
+function sortByUpdatedAtAsc(items: readonly MemoryItem[]): MemoryItem[] {
+  return [...items].sort((a, b) => {
+    if (a.updatedAt !== b.updatedAt) {
+      return a.updatedAt < b.updatedAt ? -1 : 1
+    }
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+  })
+}
+
+/** 过滤出相对上次成功 push 水位有变更的云同步面条目（升序）。 */
 export function selectMemoryItemsToPush(
   items: readonly MemoryItem[],
   lastPushedAt: string | undefined,
@@ -25,12 +35,12 @@ export function selectMemoryItemsToPush(
     : syncable.filter(item => item.updatedAt >= lastPushedAt)
 
   const deadLetters = options?.pushDeadLetters
-  if (!deadLetters) {
-    return afterWatermark
-  }
+  const filtered = !deadLetters
+    ? afterWatermark
+    : afterWatermark.filter(item => {
+        const entry = deadLetters[item.id]
+        return !isPushDeadLetterBlocking(entry, item.updatedAt)
+      })
 
-  return afterWatermark.filter(item => {
-    const entry = deadLetters[item.id]
-    return !isPushDeadLetterBlocking(entry, item.updatedAt)
-  })
+  return sortByUpdatedAtAsc(filtered)
 }

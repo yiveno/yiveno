@@ -24,6 +24,7 @@ import { isBookmarkNoteTombstone } from '@/core/memory/bookmark-note-annotation'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
 import { mergeMemoryItemsByUpdatedAt } from '@/core/memory/merge-memory-items-by-updated-at'
+import { computeNextPushedAtFromContinuousPrefix } from '@/core/memory/compute-next-pushed-at'
 import { selectMemoryItemsToPush } from '@/core/memory/select-memory-items-to-push'
 import { requestTrialTokenForCloudNeed } from '@/application/auth/request-trial-token-for-cloud'
 import { scheduleEmbeddingMaintenanceAfterCloudPull } from '@/application/memory/ensure-memory-embedding-maintenance'
@@ -320,34 +321,24 @@ function isPullTransientFailure(error: unknown): boolean {
   return false
 }
 
-/** 由成功 push 条目计算下一 lastPushedAt（不高于墙钟）。 */
-function computeNextPushedAtFromItems(
-  pushedItems: readonly MemoryItem[],
-  fallback: string | undefined,
-  nowIso: string
-): string {
-  if (pushedItems.length === 0) {
-    return fallback ?? nowIso
-  }
-  const maxPushed = pushedItems.reduce(
-    (max, item) => (item.updatedAt > max ? item.updatedAt : max),
-    pushedItems[0]!.updatedAt
-  )
-  return maxPushed > nowIso ? nowIso : maxPushed
-}
-
-/** 合并死信并可选清退避后写回 syncPrefs（物理移除 backoff 键）。 */
+/** 合并死信并可选清退避后写回 syncPrefs（物理移除 backoff / 缺失水位键）。 */
 async function persistSyncPrefsAfterPush(input: {
   base: SyncPrefs
-  lastPulledAt: string
-  lastPushedAt: string
+  lastPulledAt: string | undefined
+  lastPushedAt: string | undefined
   pushDeadLetters: PushDeadLetters | undefined
   clearBackoff: boolean
 }): Promise<SyncPrefs> {
-  const next: SyncPrefs = {
-    ...input.base,
-    lastPulledAt: input.lastPulledAt,
-    lastPushedAt: input.lastPushedAt
+  const next: SyncPrefs = { ...input.base }
+  if (input.lastPulledAt) {
+    next.lastPulledAt = input.lastPulledAt
+  } else {
+    delete next.lastPulledAt
+  }
+  if (input.lastPushedAt) {
+    next.lastPushedAt = input.lastPushedAt
+  } else {
+    delete next.lastPushedAt
   }
   if (input.pushDeadLetters && Object.keys(input.pushDeadLetters).length > 0) {
     next.pushDeadLetters = input.pushDeadLetters
@@ -2476,9 +2467,6 @@ async function runIncrementalMemorySync(generation: {
 
     const remoteItems = filterCloudSyncableMemoryItems(remoteParsed)
 
-    // toPush 为空且无旧水位时，水位取本快照（load 前），不取 push 后墙钟
-    const localLoadStartedAt = new Date().toISOString()
-
     // 本机：有 push 水位则 by_owner_updated 增量；无水位全量。再补齐远程命中但未入增量窗的本机行。
     const localBefore = await loadLocalItemsForIncrementalSync({
       accountId: binding.accountId,
@@ -2577,21 +2565,23 @@ async function runIncrementalMemorySync(generation: {
     }
 
     const now = new Date().toISOString()
+    // pull 失败：水位保持原样（缺失则仍缺失，禁止墙钟兜底）
     const nextPulledAt = pullTransientError
-      ? (since ?? syncPrefs.lastPulledAt ?? now)
+      ? syncPrefs.lastPulledAt
       : remoteItems.length > 0
         ? remoteItems.reduce(
             (max, item) => (item.updatedAt > max ? item.updatedAt : max),
             remoteItems[0]!.updatedAt
           )
-        : (since ?? now)
-    // 水位只取本机实际成功 push 项最大 updatedAt（不含死信），且不高于墙钟
-    const nextPushedAt =
-      pushResult.pushedItems.length > 0
-        ? computeNextPushedAtFromItems(pushResult.pushedItems, syncPrefs.lastPushedAt, now)
-        : pushResult.isolated.length > 0
-          ? (syncPrefs.lastPushedAt ?? localLoadStartedAt)
-          : (syncPrefs.lastPushedAt ?? localLoadStartedAt)
+        : (since ?? syncPrefs.lastPulledAt)
+    // 只按 toPush 升序连续成功前缀推进；零成功且无旧水位 → undefined
+    const nextPushedAt = computeNextPushedAtFromContinuousPrefix({
+      toPushOrdered: toPush,
+      pushedItems: pushResult.pushedItems,
+      isolatedIds: new Set(pushResult.isolated.map(item => item.id)),
+      previous: syncPrefs.lastPushedAt,
+      nowIso: now
+    })
 
     // push 网络后再检一次，避免 await 间隙换号仍推进水位
     if (
@@ -2625,9 +2615,17 @@ async function runIncrementalMemorySync(generation: {
       })
       const afterPartial: SyncPrefs = {
         ...syncPrefs,
-        lastPulledAt: nextPulledAt,
-        lastPushedAt: nextPushedAt,
         pushBackoff: backoff
+      }
+      if (nextPulledAt) {
+        afterPartial.lastPulledAt = nextPulledAt
+      } else {
+        delete afterPartial.lastPulledAt
+      }
+      if (nextPushedAt) {
+        afterPartial.lastPushedAt = nextPushedAt
+      } else {
+        delete afterPartial.lastPushedAt
       }
       if (nextDeadLetters && Object.keys(nextDeadLetters).length > 0) {
         afterPartial.pushDeadLetters = nextDeadLetters
@@ -2741,8 +2739,8 @@ async function runIncrementalMemorySync(generation: {
       pulled: remoteItems.length,
       pushed: pushResult.written,
       mergedLocal: merged.length,
-      lastPulledAt: nextPulledAt,
-      lastPushedAt: nextPushedAt
+      ...(nextPulledAt ? { lastPulledAt: nextPulledAt } : {}),
+      ...(nextPushedAt ? { lastPushedAt: nextPushedAt } : {})
     }
   } catch (error) {
     flowFail('MemorySync', 'INCREMENTAL_SYNC', startedAt, error)

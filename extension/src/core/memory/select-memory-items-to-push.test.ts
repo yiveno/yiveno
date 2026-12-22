@@ -57,11 +57,11 @@ function bookmark(id: string, updatedAt: string): MemoryItem {
 }
 
 describe('selectMemoryItemsToPush', () => {
-  it('无水位时只推送摘录（ADR-017）', () => {
+  it('无水位时只推送摘录（ADR-017）且按 updatedAt 升序', () => {
     const items = [
-      excerpt('11111111-1111-4111-8111-111111111111', '2026-02-01T00:00:00.000Z'),
+      excerpt('33333333-3333-4333-8333-333333333333', '2026-02-02T00:00:00.000Z'),
       bookmark('22222222-2222-4222-8222-222222222222', '2026-02-03T00:00:00.000Z'),
-      excerpt('33333333-3333-4333-8333-333333333333', '2026-02-02T00:00:00.000Z')
+      excerpt('11111111-1111-4111-8111-111111111111', '2026-02-01T00:00:00.000Z')
     ]
     expect(selectMemoryItemsToPush(items, undefined).map(i => i.id)).toEqual([
       '11111111-1111-4111-8111-111111111111',
@@ -110,8 +110,8 @@ describe('selectMemoryItemsToPush', () => {
       selectMemoryItemsToPush(edited, watermark, { pushDeadLetters: deadLetters }).map(i => i.id)
     ).toEqual([
       '11111111-1111-4111-8111-111111111111',
-      poisonId,
-      '33333333-3333-4333-8333-333333333333'
+      '33333333-3333-4333-8333-333333333333',
+      poisonId
     ])
   })
 })

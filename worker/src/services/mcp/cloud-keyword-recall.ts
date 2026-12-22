@@ -391,10 +391,11 @@ export async function recallCloudKeywordEvidence(
 ): Promise<McpCloudDetailExport | null> {
   const tokens = tokenizeMcpClue(clue)
   // MCP 扫描软顶：显式 truncate，不假装已拉全库（与同步 pull 的 fail-closed 分途）
-  const items = await pullMemoryItems(env, ownerId, MCP_CLOUD_SCAN_LIMIT, {
+  const pulled = await pullMemoryItems(env, ownerId, MCP_CLOUD_SCAN_LIMIT, {
     onOverflow: 'truncate'
   })
-  const active = items.filter(item => !item.deletedAt)
+  // MCP 扫描：非法行跳过继续（与同步 pull 的 fail-closed 分途）
+  const active = pulled.items.filter(item => !item.deletedAt)
 
   if (tokens.length === 0) {
     info('[Mcp] 云端关键词召回：分词为空', {

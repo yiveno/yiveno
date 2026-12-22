@@ -197,7 +197,7 @@ export async function fetchRemoteSyncStatus(accessToken: string): Promise<SyncSt
   }
 }
 
-/** 拉取云端（可带 since 做增量）。 */
+/** 拉取云端（可带 since 做增量）。服务端 droppedCount>0 → 抛错 fail-closed，禁止后续 replace/push。 */
 export async function pullRemoteMemoryItems(
   accessToken: string,
   options: { since?: string } = {}
@@ -206,13 +206,27 @@ export async function pullRemoteMemoryItems(
     since: options.since ?? null
   })
   try {
-    const data = await memorySyncFetch<{ items: MemoryItem[] }>('/pull', accessToken, {
-      method: 'POST',
-      body: JSON.stringify({
-        ...(options.since ? { since: options.since } : {})
-      })
+    const data = await memorySyncFetch<{ items: MemoryItem[]; droppedCount?: number }>(
+      '/pull',
+      accessToken,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          ...(options.since ? { since: options.since } : {})
+        })
+      }
+    )
+    const droppedCount =
+      typeof data.droppedCount === 'number' && Number.isFinite(data.droppedCount)
+        ? Math.max(0, Math.floor(data.droppedCount))
+        : 0
+    if (droppedCount > 0) {
+      throw new Error(`pull_row_dropped:${droppedCount}`)
+    }
+    flowOk('MemorySync', 'pull 云端', startedAt, {
+      count: data.items.length,
+      droppedCount: 0
     })
-    flowOk('MemorySync', 'pull 云端', startedAt, { count: data.items.length })
     reportLinkSuccess('sync-pull')
     return data.items
   } catch (error) {

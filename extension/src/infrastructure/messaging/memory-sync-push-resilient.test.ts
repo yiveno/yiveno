@@ -144,4 +144,78 @@ describe('pushRemoteMemoryItemsResilient', () => {
       pushRemoteMemoryItemsResilient('token', [makeItem(1), makeItem(2)])
     ).rejects.toMatchObject({ status: 403, message: 'pro_required' })
   })
+
+  it('P0-12：乱序入队时右半 500 → partial 仅含已成功左半（旧项不得越级当成功）', async () => {
+    const newer = makeItem(1, '2026-01-01T02:00:00.000Z')
+    const older = makeItem(2, '2026-01-01T01:00:00.000Z')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as { items: Array<{ id: string }> }
+        if (body.items.length === 2) {
+          return new Response(JSON.stringify({ error: 'invalid_payload' }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json' }
+          })
+        }
+        if (body.items[0]?.id === newer.id) {
+          return new Response(JSON.stringify({ success: true, data: { written: 1 } }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          })
+        }
+        return new Response(JSON.stringify({ error: 'http_500' }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      })
+    )
+
+    try {
+      // 故意乱序：新在前、旧在后；二分后右半失败
+      await pushRemoteMemoryItemsResilient('token', [newer, older])
+      expect.unreachable('should throw')
+    } catch (error) {
+      expect(error).toBeInstanceOf(MemorySyncPushPartialTransientError)
+      const partial = (error as MemorySyncPushPartialTransientError).partial
+      expect(partial.pushedItems.map(item => item.id)).toEqual([newer.id])
+      expect(partial.pushedItems.map(item => item.id)).not.toContain(older.id)
+    }
+  })
+
+  it('P0-12：2001 条第 2 片 500 → partial 仅前 2000', async () => {
+    const items = Array.from({ length: 2001 }, (_, i) =>
+      makeItem(
+        i + 1,
+        `2026-01-01T00:${String(Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}.000Z`
+      )
+    )
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as { items: Array<{ id: string }> }
+        if (body.items.length === 2000) {
+          return new Response(JSON.stringify({ success: true, data: { written: 2000 } }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          })
+        }
+        return new Response(JSON.stringify({ error: 'http_500' }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      })
+    )
+
+    try {
+      await pushRemoteMemoryItemsResilient('token', items)
+      expect.unreachable('should throw')
+    } catch (error) {
+      expect(error).toBeInstanceOf(MemorySyncPushPartialTransientError)
+      const partial = (error as MemorySyncPushPartialTransientError).partial
+      expect(partial.written).toBe(2000)
+      expect(partial.pushedItems).toHaveLength(2000)
+      expect(partial.pushedItems.map(item => item.id)).not.toContain(items[2000]!.id)
+    }
+  })
 })

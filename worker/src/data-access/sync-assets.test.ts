@@ -77,6 +77,8 @@ function createAssetMockClient(state: MockState) {
       let ranged = false
       let isNullDeleted = false
       let orderAscUpdated = false
+      let inUrlKeys: string[] | null = null
+      let inIds: string[] | null = null
 
       const builder = {
         select(_cols: string, opts?: { count?: string; head?: boolean }) {
@@ -86,6 +88,11 @@ function createAssetMockClient(state: MockState) {
         },
         eq(col: string, val: string) {
           if (col === 'owner_id') eqOwner = val
+          return builder
+        },
+        in(col: string, vals: string[]) {
+          if (col === 'url_key') inUrlKeys = vals
+          if (col === 'id') inIds = vals
           return builder
         },
         gt(col: string, val: string) {
@@ -197,6 +204,7 @@ function createAssetMockClient(state: MockState) {
               return
             }
             let rows = state.notes.filter(r => !eqOwner || r.owner_id === eqOwner)
+            if (inUrlKeys) rows = rows.filter(r => inUrlKeys!.includes(r.url_key))
             if (since) rows = rows.filter(r => r.updated_at > since!)
             if (isNullDeleted) rows = rows.filter(r => r.deleted_at == null)
             if (deleting) {
@@ -214,9 +222,10 @@ function createAssetMockClient(state: MockState) {
               }
               return a.url_key < b.url_key ? 1 : -1
             })
-            // maybeSingle（无 range）→ 单行；pull 分页（有 range）→ 数组
+            // in 查询 / pull 分页 → 数组；maybeSingle（无 range、无 in）→ 单行
+            const asList = ranged || inUrlKeys != null
             resolve({
-              data: ranged ? sorted.slice(from, to + 1) : (sorted[0] ?? null),
+              data: asList ? (ranged ? sorted.slice(from, to + 1) : sorted) : (sorted[0] ?? null),
               count: null,
               error: null
             })
@@ -229,6 +238,7 @@ function createAssetMockClient(state: MockState) {
               return
             }
             let rows = state.entries.filter(r => !eqOwner || r.owner_id === eqOwner)
+            if (inIds) rows = rows.filter(r => inIds!.includes(r.id))
             if (since) rows = rows.filter(r => r.updated_at > since!)
             if (isNullDeleted) rows = rows.filter(r => r.deleted_at == null)
             if (deleting) {
@@ -246,8 +256,9 @@ function createAssetMockClient(state: MockState) {
               }
               return a.id < b.id ? 1 : -1
             })
+            const asList = ranged || inIds != null
             resolve({
-              data: ranged ? sorted.slice(from, to + 1) : (sorted[0] ?? null),
+              data: asList ? (ranged ? sorted.slice(from, to + 1) : sorted) : (sorted[0] ?? null),
               count: null,
               error: null
             })
@@ -327,6 +338,35 @@ describe('pullSyncAssets', () => {
 })
 
 describe('upsertSyncAssets', () => {
+  test('旧 updatedAt 偏好不覆云端新值', async () => {
+    const state: MockState = {
+      preferences: [makePref({ text: 'cloud-new', updated_at: NOW })],
+      notes: [],
+      entries: [],
+      upsertPrefCalls: 0,
+      upsertNoteCalls: 0,
+      upsertEntryCalls: 0,
+      tableCalls: []
+    }
+    spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(
+      createAssetMockClient(state) as never
+    )
+
+    const written = await upsertSyncAssets(env, {
+      preference: {
+        id: PREF_ID,
+        ownerId: OWNER,
+        text: 'local-old',
+        source: 'manual',
+        createdAt: OLDER,
+        updatedAt: OLDER
+      }
+    })
+    expect(written.writtenPreferences).toBe(0)
+    expect(state.upsertPrefCalls).toBe(0)
+    expect(state.preferences[0]?.text).toBe('cloud-new')
+  })
+
   test('盲 upsert 偏好与附注', async () => {
     const state: MockState = {
       preferences: [],

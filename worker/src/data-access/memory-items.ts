@@ -195,29 +195,37 @@ async function fetchMemoryItemRowsPage(
   return (data as MemoryItemRow[] | null) ?? []
 }
 
-function mapRowsToMemoryItems(rows: MemoryItemRow[], ownerId: string): MemoryItem[] {
-  return rows
-    .map(row => {
-      try {
-        return rowToMemoryItem(row)
-      } catch {
-        logErrorMessage('[MemorySync] pull 跳过非法行', { id: row.id, ownerId })
-        return null
-      }
-    })
-    .filter((item): item is MemoryItem => item != null)
+/** pull 映射结果：合法条目 + 单行校验失败数（客户端须 fail-closed）。 */
+export type PullMemoryItemsMapped = {
+  items: MemoryItem[]
+  droppedCount: number
+}
+
+function mapRowsToMemoryItems(rows: MemoryItemRow[], ownerId: string): PullMemoryItemsMapped {
+  const items: MemoryItem[] = []
+  let droppedCount = 0
+  for (const row of rows) {
+    try {
+      items.push(rowToMemoryItem(row))
+    } catch {
+      droppedCount += 1
+      logErrorMessage('[MemorySync] pull 非法行', { id: row.id, ownerId })
+    }
+  }
+  return { items, droppedCount }
 }
 
 /**
  * 拉取某账号 Memory（含软删，便于本机对齐）。可按 updated_at 增量。
  * 超过 PostgREST 单页上限时分页拉全；条数与 count 不一致 → 显式报错。
+ * 单行 schema 失败计入 droppedCount，不静默当成功全集。
  */
 export async function pullMemoryItems(
   env: Env,
   ownerId: string,
   limit: number,
   options: PullMemoryItemsOptions = {}
-): Promise<MemoryItem[]> {
+): Promise<PullMemoryItemsMapped> {
   const supabase = requireClient(env)
   const onOverflow = options.onOverflow ?? 'error'
   const since = options.since
@@ -235,7 +243,7 @@ export async function pullMemoryItems(
 
   const targetCount = Math.min(matchedCount, limit)
   if (targetCount === 0) {
-    return []
+    return { items: [], droppedCount: 0 }
   }
 
   const rows: MemoryItemRow[] = []
@@ -318,7 +326,10 @@ async function listAllMemoryItemRowsForOwner(
 /** 默认 upsert 批大小；单测可经 options.batchSize 缩小以注入「第二批失败」。 */
 export const MEMORY_UPSERT_BATCH_SIZE = 2000
 
-/** Upsert 批量 MemoryItem（调用方已校验 owner）；自动按批切开。 */
+/**
+ * Upsert 批量 MemoryItem（调用方已校验 owner）；自动按批切开。
+ * 条件守卫：云端已有行且 existing.updated_at > incoming.updated_at → 跳过（旧编辑不覆新值）。
+ */
 export async function upsertMemoryItems(
   env: Env,
   items: MemoryItem[],
@@ -336,22 +347,59 @@ export async function upsertMemoryItems(
     typeof options.batchSize === 'number' && options.batchSize > 0
       ? options.batchSize
       : MEMORY_UPSERT_BATCH_SIZE
+  let written = 0
   for (let i = 0; i < items.length; i += batchSize) {
     const slice = items.slice(i, i + batchSize)
-    const rows = slice.map(item => memoryItemToRow(item))
-    const { error } = await supabase.from('memory_items').upsert(rows, { onConflict: 'id' })
-    if (error) {
-      logErrorMessage('[MemorySync] upsert 失败', {
-        detail: error.message,
-        count: slice.length,
+    const ids = slice.map(item => item.id)
+    const { data: existingRows, error: existingError } = await supabase
+      .from('memory_items')
+      .select('id, updated_at')
+      .in('id', ids)
+    if (existingError) {
+      logErrorMessage('[MemorySync] upsert 读现有 updated_at 失败', {
+        detail: existingError.message,
+        count: ids.length,
         offset: i
       })
       throw new Error('memory_upsert_failed')
     }
+    const existingUpdated = new Map<string, string>()
+    for (const row of (existingRows as Array<{ id: string; updated_at: string }> | null) ?? []) {
+      try {
+        existingUpdated.set(row.id, toIsoDateTime(row.updated_at))
+      } catch {
+        existingUpdated.set(row.id, row.updated_at)
+      }
+    }
+    const accepted = slice.filter(item => {
+      const cloudUpdated = existingUpdated.get(item.id)
+      if (cloudUpdated == null) {
+        return true
+      }
+      return item.updatedAt >= cloudUpdated
+    })
+    if (accepted.length === 0) {
+      continue
+    }
+    const rows = accepted.map(item => memoryItemToRow(item))
+    const { error } = await supabase.from('memory_items').upsert(rows, { onConflict: 'id' })
+    if (error) {
+      logErrorMessage('[MemorySync] upsert 失败', {
+        detail: error.message,
+        count: rows.length,
+        offset: i
+      })
+      throw new Error('memory_upsert_failed')
+    }
+    written += accepted.length
   }
 
-  info('[MemorySync] upsert 成功', { count: items.length })
-  return items.length
+  info('[MemorySync] upsert 成功', {
+    requested: items.length,
+    written,
+    skippedStale: items.length - written
+  })
+  return written
 }
 
 /** 备份当前 owner 全集后硬删并写入新集合（整侧替换）。 */
