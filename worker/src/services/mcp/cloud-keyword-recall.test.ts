@@ -181,7 +181,10 @@ describe('recallCloudKeywordEvidence', () => {
       }
     }
 
-    const spy = spyOn(memoryItems, 'pullMemoryItems').mockResolvedValue([sourceless])
+    const spy = spyOn(memoryItems, 'pullMemoryItems').mockResolvedValue({
+      items: [sourceless],
+      droppedCount: 0
+    })
     try {
       const pack = await recallCloudKeywordEvidence({} as Env, OWNER_ID, 'manual excerpt', 3)
       expect(pack).not.toBeNull()
@@ -222,7 +225,10 @@ describe('recallCloudKeywordEvidence', () => {
         pageTitle: '部署清单'
       }
     }
-    const spy = spyOn(memoryItems, 'pullMemoryItems').mockResolvedValue([zhRow])
+    const spy = spyOn(memoryItems, 'pullMemoryItems').mockResolvedValue({
+      items: [zhRow],
+      droppedCount: 0
+    })
     try {
       const pack = await recallCloudKeywordEvidence({} as Env, OWNER_ID, '部署清单', 3)
       expect(pack).not.toBeNull()
