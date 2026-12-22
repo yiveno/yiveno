@@ -585,7 +585,8 @@ describe('佐证门 · bridge≥1 + 类型命中（第四条放行）', () => {
     matchesObjectType: matchByTag
   }
 
-  it('A-02 形态：content 0、bridge 1、低于 strong、类型命中 → 佐证过且可交付', () => {
+  it('A-02 形态：content 0、bridge 1、低于 strong、类型命中 → 入池可交付，但弱佐证不得 top_pick', () => {
+    // 不变量①：仅 bridge+类型 = 弱佐证 → need_a_clue（标注猜测），禁止确定卡
     expect(itemCorroboratesContentTerms(topicVideo, contentTerms, undefined, typeHitOpts)).toBe(
       true
     )
@@ -605,8 +606,9 @@ describe('佐证门 · bridge≥1 + 类型命中（第四条放行）', () => {
         matchesObjectType: matchByTag
       }
     )
-    expect(result.outcome).toBe('top_pick')
-    expect(result.topPick?.item.id).toBe(topicVideo.id)
+    expect(result.outcome).toBe('need_a_clue')
+    expect(result.topPick).toBeNull()
+    expect(result.alsoPossible.map(m => m.item.id)).toContain(topicVideo.id)
   })
 
   it('类型不命中 → 不放行', () => {

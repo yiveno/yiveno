@@ -8,7 +8,10 @@ import {
   collapseRecallMatches,
   recallMatchConflictsWithTopPick
 } from '@/core/recall/collapse-recall-duplicates'
-import { itemCorroboratesContentTerms } from '@/core/recall/content-term-corroboration'
+import {
+  itemCorroboratesContentTerms,
+  itemHasStrongDeliveryCorroboration
+} from '@/core/recall/content-term-corroboration'
 import {
   HYBRID_CORROBORATED_DELIVERY_MIN_COSINE,
   HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
@@ -156,9 +159,14 @@ export function buildRecallResult(
      */
     objectTypes?: readonly RecallObjectType[]
     /**
-     * 既有类型判定（通常 `memoryItemMatchesObjectType`）。
+     * 软类型判定（通常 `memoryItemMatchesObjectType`）——佐证第四条 bridge+类型。
      */
     matchesObjectType?: (item: MemoryItem, objectType: RecallObjectType) => boolean
+    /**
+     * 硬门口径类型判定（通常 `memoryItemMatchesObjectTypeForHardGate`）——交付类型代选滤。
+     * 未传时回退 {@link matchesObjectType}；须与硬门预筛同口径，避免 article 载体被软证据误杀。
+     */
+    matchesObjectTypeForHardGate?: (item: MemoryItem, objectType: RecallObjectType) => boolean
     /**
      * 零字面纯语义出口四重锁之一：条目余弦表（交付用更高门槛）。
      */
@@ -185,6 +193,7 @@ export function buildRecallResult(
   const strongSemanticItemIds = options?.strongSemanticItemIds
   const objectTypes = options?.objectTypes
   const matchesObjectType = options?.matchesObjectType
+  const matchesObjectTypeForHardGate = options?.matchesObjectTypeForHardGate ?? matchesObjectType
   const hasCorroborationTerms =
     (contentTerms !== undefined && contentTerms.length > 0) ||
     (bridgeTerms !== undefined && bridgeTerms.length > 0)
@@ -205,8 +214,19 @@ export function buildRecallResult(
         }
       : undefined
   const similarityByIdForDelivery = options?.semanticSimilarityById
+  // 类型代选硬约束：仅当上游已启用类型硬门时再滤一道（硬门口径；与预筛同集合，防漏网）
+  // 未硬切（如裸 clip）不在此用 objectTypes 二次硬空——否则误杀宽类型软排金标。
+  const typeConstrainedGroups =
+    options?.typeHardGateApplied === true &&
+    objectTypes &&
+    objectTypes.length > 0 &&
+    matchesObjectTypeForHardGate
+      ? collapsedGroups.filter(match =>
+          objectTypes.some(type => matchesObjectTypeForHardGate(match.item, type))
+        )
+      : collapsedGroups
   const groups = hasCorroborationTerms
-    ? collapsedGroups.filter(match => {
+    ? typeConstrainedGroups.filter(match => {
         if (
           !itemCorroboratesContentTerms(match.item, contentTerms, noteMatches, corroborationOpts)
         ) {
@@ -219,7 +239,7 @@ export function buildRecallResult(
         }
         return true
       })
-    : collapsedGroups
+    : typeConstrainedGroups
 
   if (groups.length === 0) {
     // 受控纯语义出口（四重锁）：过类型硬门 + 高余弦 + 在线裁决 completer + 仅 need_a_clue
@@ -232,7 +252,8 @@ export function buildRecallResult(
       similarityById &&
       similarityById.size > 0
     ) {
-      const pureSemanticGroups = collapsedGroups.filter(match => {
+      // 纯语义出口也过类型约束（typeConstrainedGroups 已空时不要回灌异类）
+      const pureSemanticGroups = typeConstrainedGroups.filter(match => {
         const similarity = similarityById.get(match.item.id) ?? 0
         return similarity >= pureMin
       })
@@ -265,8 +286,7 @@ export function buildRecallResult(
     return emptyRecallResult(clue, topic)
   }
 
-  // 有词面命中但未达 Top Pick：Need A Clue（弱候选池，请用户再补线索）
-  if (best.score < topPickMinScore) {
+  const demoteToNeedAClue = (): RecallResult => {
     const pool = buildRankedRecallPool(groups, { withTopConflictFilter: false })
     return {
       outcome: 'need_a_clue',
@@ -278,17 +298,22 @@ export function buildRecallResult(
     }
   }
 
+  // 有词面命中但未达 Top Pick：Need A Clue（弱候选池，请用户再补线索）
+  if (best.score < topPickMinScore) {
+    return demoteToNeedAClue()
+  }
+
   // 泛词 clue 不得仅凭出处页名（pageTitle）当 Top1，降级为弱候选追问
   if (recallTopPickBlockedByGenericPageTitleGate(clue, best.matchedFields)) {
-    const pool = buildRankedRecallPool(groups, { withTopConflictFilter: false })
-    return {
-      outcome: 'need_a_clue',
-      topPick: null,
-      alsoPossible: pool,
-      totalRankedCount: pool.length,
-      clue,
-      ...(topic ? { topic } : {})
-    }
+    return demoteToNeedAClue()
+  }
+
+  // 弱佐证（仅正文撞词 / 仅 bridge+类型）不得确定卡；诚实标猜测
+  if (
+    hasCorroborationTerms &&
+    !itemHasStrongDeliveryCorroboration(best.item, contentTerms, noteMatches, corroborationOpts)
+  ) {
+    return demoteToNeedAClue()
   }
 
   const pool = buildRankedRecallPool(groups, { withTopConflictFilter: true })

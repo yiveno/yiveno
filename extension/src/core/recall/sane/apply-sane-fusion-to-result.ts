@@ -5,8 +5,11 @@
  * 避免 UI 只读 alsoPossible 时吞掉 top1。
  */
 
-import { RECALL_RESULT_POOL_LIMIT } from '@/core/recall/build-recall-result'
-import { applySaneAbstainGate } from '@/core/recall/sane/fuse-sane-ranking'
+import {
+  RECALL_RESULT_PAGE_SIZE,
+  RECALL_RESULT_POOL_LIMIT
+} from '@/core/recall/build-recall-result'
+import { applySaneAbstainGate, SANE_FUSION_TOP_K } from '@/core/recall/sane/fuse-sane-ranking'
 import type { SaneFusionMeta } from '@/core/recall/sane/sane-types'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
 
@@ -100,10 +103,13 @@ export function applySaneFusionToResult(input: {
     }
   }
 
+  // 交付硬上限：补位写回不得超过首屏条数（与 SANE_FUSION_TOP_K 对齐）
+  const deliveryCap = Math.min(SANE_FUSION_TOP_K, RECALL_RESULT_PAGE_SIZE)
   const orderedMatches: RecallMatch[] = []
   for (const id of fused.rankedIds) {
     const match = byId.get(id)
     if (match) orderedMatches.push(match)
+    if (orderedMatches.length >= deliveryCap) break
   }
 
   if (orderedMatches.length === 0) {

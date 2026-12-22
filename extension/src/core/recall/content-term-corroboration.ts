@@ -330,23 +330,50 @@ export function indexFieldCorroboratesTerm(
 }
 
 /**
- * 条目字段是否命中某一佐证词（url/domain 受限）。
+ * 摘录正文类字段：书签无对等长正文，**长**正文单独命中不得抬成确定卡（交付同标准）。
+ * 短正文（≤ {@link STRONG_CORROBORATION_BODY_MAX_CHARS}）与书签标题同权，可撑 `top_pick`。
+ * 检索/入池佐证仍认全部正文字段；`top_pick` 须看 {@link itemHasStrongDeliveryCorroboration}。
  */
-function itemFieldsHitTerm(item: MemoryItem, term: string): boolean {
-  const fields = collectFilterIndexFields(item)
-  return fields.some(field => indexFieldCorroboratesTerm(field.field, field.text, term))
+export const BODY_CORROBORATION_FIELDS = new Set(['textExcerpt', 'excerptContext'])
+
+/** 正文按「标题尺度」计强佐证的长度上限（字符；超出则仅弱佐证）。 */
+export const STRONG_CORROBORATION_BODY_MAX_CHARS = 160
+
+/** 该索引字段是否可计为强佐证紧凑字段（长正文排除）。 */
+function isStrongCorroborationField(fieldName: string, fieldText: string): boolean {
+  if (!BODY_CORROBORATION_FIELDS.has(fieldName)) {
+    return true
+  }
+  return fieldText.trim().length <= STRONG_CORROBORATION_BODY_MAX_CHARS
 }
 
 /** 单条候选的 content / bridge 票数与是否过佐证门（只读；不改门规则）。 */
 export type ContentTermCorroborationCounts = {
   /** 命中索引字段的有效 content 词数 */
   contentHitCount: number
+  /** 命中非正文紧凑字段的有效 content 词数（title/note/url…） */
+  compactContentHitCount: number
   /** 命中索引字段的有效 bridge 词数 */
   bridgeHitCount: number
   /** 是否具备强语义第二证据声明 */
   strongSemantic: boolean
   /** 是否过佐证门（与 {@link itemCorroboratesContentTerms} 同口径） */
   corroborated: boolean
+}
+
+/** 条目字段是否命中某一佐证词（url/domain 受限）；可选仅计强佐证紧凑字段。 */
+function itemFieldsHitTerm(
+  item: MemoryItem,
+  term: string,
+  options?: { compactOnly?: boolean }
+): boolean {
+  const fields = collectFilterIndexFields(item)
+  return fields.some(field => {
+    if (options?.compactOnly && !isStrongCorroborationField(field.field, field.text)) {
+      return false
+    }
+    return indexFieldCorroboratesTerm(field.field, field.text, term)
+  })
 }
 
 /**
@@ -365,6 +392,7 @@ export function countItemContentTermCorroboration(
   if (content.length === 0 && bridge.length === 0) {
     return {
       contentHitCount: 0,
+      compactContentHitCount: 0,
       bridgeHitCount: 0,
       strongSemantic,
       corroborated: true
@@ -373,15 +401,20 @@ export function countItemContentTermCorroboration(
   if (noteMatches?.has(item.id)) {
     return {
       contentHitCount: 0,
+      compactContentHitCount: 0,
       bridgeHitCount: 0,
       strongSemantic,
       corroborated: true
     }
   }
   const contentHitCount = content.filter(term => itemFieldsHitTerm(item, term)).length
+  const compactContentHitCount = content.filter(term =>
+    itemFieldsHitTerm(item, term, { compactOnly: true })
+  ).length
   if (contentHitCount >= 1) {
     return {
       contentHitCount,
+      compactContentHitCount,
       bridgeHitCount: bridge.filter(term => itemFieldsHitTerm(item, term)).length,
       strongSemantic,
       corroborated: true
@@ -389,16 +422,78 @@ export function countItemContentTermCorroboration(
   }
   const bridgeHitCount = bridge.filter(term => itemFieldsHitTerm(item, term)).length
   if (bridgeHitCount >= 2) {
-    return { contentHitCount, bridgeHitCount, strongSemantic, corroborated: true }
+    return {
+      contentHitCount,
+      compactContentHitCount,
+      bridgeHitCount,
+      strongSemantic,
+      corroborated: true
+    }
   }
   if (bridgeHitCount >= 1 && strongSemantic) {
-    return { contentHitCount, bridgeHitCount, strongSemantic, corroborated: true }
+    return {
+      contentHitCount,
+      compactContentHitCount,
+      bridgeHitCount,
+      strongSemantic,
+      corroborated: true
+    }
   }
   // 第四条：单桥接 + 类型命中（线索有明确类型约束且条目一致）
   if (bridgeHitCount >= 1 && itemHasObjectTypeMatch(item, options)) {
-    return { contentHitCount, bridgeHitCount, strongSemantic, corroborated: true }
+    return {
+      contentHitCount,
+      compactContentHitCount,
+      bridgeHitCount,
+      strongSemantic,
+      corroborated: true
+    }
   }
-  return { contentHitCount, bridgeHitCount, strongSemantic, corroborated: false }
+  return {
+    contentHitCount,
+    compactContentHitCount,
+    bridgeHitCount,
+    strongSemantic,
+    corroborated: false
+  }
+}
+
+/**
+ * 是否具备抬 `top_pick` 的强佐证（摘录/书签同标准）。
+ * 弱佐证（仅正文撞词、或仅 bridge+类型）可入池标猜测，不得确定卡。
+ */
+export function itemHasStrongDeliveryCorroboration(
+  item: MemoryItem,
+  contentTerms: readonly string[] | undefined,
+  noteMatches?: NoteMatchSet,
+  options?: ContentTermCorroborationOptions
+): boolean {
+  const content = normalizeContentTermsForCorroboration(contentTerms)
+  const bridge = normalizeContentTermsForCorroboration(options?.bridgeTerms)
+  if (content.length === 0 && bridge.length === 0) {
+    // 无词面约束时不靠本函数挡 top_pick（由分数门等负责）
+    return true
+  }
+  if (noteMatches?.has(item.id)) {
+    return true
+  }
+  const counts = countItemContentTermCorroboration(item, content, noteMatches, options)
+  if (!counts.corroborated) {
+    return false
+  }
+  // 紧凑字段 content，或 ≥2 个 content（多词共现，含长正文）→ 强
+  if (counts.compactContentHitCount >= 1 || counts.contentHitCount >= 2) {
+    return true
+  }
+  // 双桥接 / 桥接+强语义：独立第二证据，可确定
+  if (counts.bridgeHitCount >= 2) {
+    return true
+  }
+  if (counts.bridgeHitCount >= 1 && counts.strongSemantic) {
+    return true
+  }
+  // 仅长正文单 content、或仅 bridge+类型 → 弱佐证
+  return false
 }
 
 /**

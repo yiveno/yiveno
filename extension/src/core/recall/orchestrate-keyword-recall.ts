@@ -348,6 +348,12 @@ export function filterMatchesByParsedTimeRange(
   return matches.filter(match => memoryItemInTimeRange(match.item, range))
 }
 
+/**
+ * 类型证据用紧凑字段 blob（与书签同权）。
+ * **不含** selectedText / textExcerpt——摘录不得因正文偶发「歌曲/视频」冒充类型。
+ * **keywords：** 仅书签计入（标题/URL enrichment）；摘录 keywords 常从正文抽出，计入会放宽类型门。
+ * 视频平台 host / URL 形态另见 {@link itemHasVideoPlatformOrUrlEvidence}。
+ */
 function collectItemMatchBlob(item: MemoryItem): string {
   const { clues } = item
   // 时间轴覆盖优先；无覆盖才用 clues.note 投影（禁止双计）
@@ -360,21 +366,13 @@ function collectItemMatchBlob(item: MemoryItem): string {
         : []
   const parts = [
     clues.title,
-    clues.textExcerpt,
     clues.summary,
     ...noteParts,
     clues.domain,
-    ...clues.keywords,
     ...clues.tags,
-    ...clues.entities,
     ...(item.type === 'bookmark'
-      ? [item.payload.title, item.payload.url, item.payload.domain]
-      : [
-          item.payload.selectedText,
-          item.payload.pageTitle,
-          item.payload.sourceUrl ?? '',
-          item.payload.sourceLabel ?? ''
-        ])
+      ? [...clues.keywords, item.payload.title, item.payload.url, item.payload.domain]
+      : [item.payload.pageTitle, item.payload.sourceUrl ?? '', item.payload.sourceLabel ?? ''])
   ].filter((value): value is string => Boolean(value))
 
   // 保留空格：compact 会把 notes+on+g 粘成 notesong，伪命中 song
@@ -984,7 +982,11 @@ export function recallByKeywordWithParsedClue(
       ? { bridgeTerms: deliveryCorroboration.bridgeTerms }
       : {}),
     ...(effectiveNoteMatches ? { noteMatches: effectiveNoteMatches } : {}),
-    ...(deliveryObjectTypeOpts ?? {})
+    ...(deliveryObjectTypeOpts ?? {}),
+    ...(parsed.objectTypes && parsed.objectTypes.length > 0
+      ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
+      : {}),
+    typeHardGateApplied: applyHardGate
   })
   const withTopic = injectTopic(result, parsed)
   if (!timeSoftReopen) {

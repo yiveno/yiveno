@@ -478,6 +478,9 @@ async function finalizeKeywordResult(
       : {}),
     ...(options?.noteMatches ? { noteMatches: options.noteMatches } : {}),
     ...(objectTypeOpts ?? {}),
+    ...(effectiveParsed.objectTypes && effectiveParsed.objectTypes.length > 0
+      ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
+      : {}),
     ...(base.topic
       ? {
           topic: {
@@ -1522,6 +1525,9 @@ export async function fuseHybridMatches(input: {
       : { topPickMinScore: evalOverrides.topPickMinScore }),
     ...(strongSemanticItemIds.size > 0 ? { strongSemanticItemIds } : {}),
     ...(objectTypeOpts ?? {}),
+    ...(effectiveParsed.objectTypes && effectiveParsed.objectTypes.length > 0
+      ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
+      : {}),
     semanticSimilarityById,
     typeHardGateApplied: applyHardGate,
     allowPureSemanticDelivery
