@@ -19,6 +19,8 @@ export interface HostedQuotaSnapshot {
   limit: number
   remaining: number
   monthKey: string
+  /** peek 时的 UTC 日键；commit 必须写回此键，禁止按 commit 墙钟重算（跨午夜锁死）。 */
+  dayKey: string
   dailyUsed: number
   dailyLimit: number
   dailyRemaining: number
@@ -56,7 +58,9 @@ function resolveOpts(isProOrOptions: boolean | HostedQuotaOptions): HostedQuotaO
 export async function getHostedQuotaSnapshot(
   env: Env,
   userId: string,
-  isProOrOptions: boolean | HostedQuotaOptions
+  isProOrOptions: boolean | HostedQuotaOptions,
+  /** 墙钟（单测注入跨日；默认 now） */
+  now: Date = new Date()
 ): Promise<HostedQuotaSnapshot> {
   const opts = resolveOpts(isProOrOptions)
 
@@ -64,8 +68,8 @@ export async function getHostedQuotaSnapshot(
   const exempt = isQuotaExemptUser(env, userId)
   const limit = exempt ? Number.MAX_SAFE_INTEGER : resolveHostedMonthlyQuota(env, isPro)
   const dailyLimit = exempt ? Number.MAX_SAFE_INTEGER : resolveHostedDailyCap(env, isPro)
-  const monthKey = buildMonthlyUsageKey(userId)
-  const dayKey = buildDailyUsageKey(userId)
+  const monthKey = buildMonthlyUsageKey(userId, now)
+  const dayKey = buildDailyUsageKey(userId, now)
   const kv = env.AI_USAGE_KV
   const [monthRaw, dayRaw] = kv
     ? await Promise.all([kv.get(monthKey), kv.get(dayKey)])
@@ -78,11 +82,12 @@ export async function getHostedQuotaSnapshot(
     limit,
     remaining: Math.max(0, limit - used),
     monthKey,
+    dayKey,
     dailyUsed,
     dailyLimit,
     dailyRemaining: Math.max(0, dailyLimit - dailyUsed),
     tier: isPro ? 'pro' : 'free',
-    resetsAt: nextUtcMonthBoundaryIso()
+    resetsAt: nextUtcMonthBoundaryIso(now)
   }
 }
 
@@ -93,16 +98,18 @@ function kvMissingSnapshot(
 ): HostedQuotaSnapshot {
   const limit = resolveHostedMonthlyQuota(env, opts.isPro)
   const dailyLimit = resolveHostedDailyCap(env, opts.isPro)
+  const now = new Date()
   return {
     used: 0,
     limit,
     remaining: 0,
-    monthKey: buildMonthlyUsageKey(userId),
+    monthKey: buildMonthlyUsageKey(userId, now),
+    dayKey: buildDailyUsageKey(userId, now),
     dailyUsed: 0,
     dailyLimit,
     dailyRemaining: 0,
     tier: opts.isPro ? 'pro' : 'free',
-    resetsAt: nextUtcMonthBoundaryIso()
+    resetsAt: nextUtcMonthBoundaryIso(now)
   }
 }
 
@@ -147,7 +154,9 @@ export async function peekHostedQuota(
 }
 
 /**
- * 成功后扣 1 次（按 peek 时的 used 递增）。
+ * 成功后扣 1 次。
+ * commit 前 re-get 合并（与试用同口径）：避免 peek→commit 窗口并发丢账。
+ * 写回 **peek 快照上的 monthKey/dayKey**（禁止按 commit 墙钟重算日键，跨 UTC 午夜会锁死次日）。
  * 豁免账号照常计数，永不因配额拒绝（拒绝只发生在 peek）。
  * 双 kv.put 并行；put 失败 fail-open（记 error，仍返回递增快照，不推翻上游成功响应）。
  */
@@ -163,9 +172,26 @@ export async function commitHostedQuota(
     return peeked
   }
 
-  const nextUsed = peeked.used + 1
-  const nextDailyUsed = peeked.dailyUsed + 1
-  const dayKey = buildDailyUsageKey(userId)
+  // re-get：以落盘当下计数 +1，避免陈旧 peeked.used 覆盖并发增量
+  let baseUsed = peeked.used
+  let baseDailyUsed = peeked.dailyUsed
+  try {
+    const [monthRaw, dayRaw] = await Promise.all([kv.get(peeked.monthKey), kv.get(peeked.dayKey)])
+    baseUsed = Number.parseInt(monthRaw ?? '0', 10) || 0
+    baseDailyUsed = Number.parseInt(dayRaw ?? '0', 10) || 0
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err)
+    logError('hosted_quota_commit_reget_failed', {
+      userId,
+      monthKey: peeked.monthKey,
+      dayKey: peeked.dayKey,
+      detail
+    })
+    // re-get 失败：回落 peeked（仍可能丢并发账，但优于阻断上游成功响应）
+  }
+
+  const nextUsed = baseUsed + 1
+  const nextDailyUsed = baseDailyUsed + 1
   const next: HostedQuotaSnapshot = {
     ...peeked,
     used: nextUsed,
@@ -174,13 +200,13 @@ export async function commitHostedQuota(
     dailyRemaining: Math.max(0, peeked.dailyLimit - nextDailyUsed)
   }
 
-  // 月键 40 天 TTL：覆盖月末边界滞留；日键 / 匿名终身键另计
+  // 月键 40 天 TTL：覆盖月末边界滞留；日键写 peek 日键（非 commit 墙钟）
   try {
     await Promise.all([
       kv.put(peeked.monthKey, String(nextUsed), {
         expirationTtl: 40 * 24 * 3600
       }),
-      kv.put(dayKey, String(nextDailyUsed), {
+      kv.put(peeked.dayKey, String(nextDailyUsed), {
         expirationTtl: 60 * 60 * 48
       })
     ])
@@ -189,7 +215,7 @@ export async function commitHostedQuota(
     logError('hosted_quota_commit_kv_failed', {
       userId,
       monthKey: peeked.monthKey,
-      dayKey,
+      dayKey: peeked.dayKey,
       nextUsed,
       nextDailyUsed,
       detail

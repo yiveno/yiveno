@@ -111,10 +111,34 @@ describe('commitTrial*Quota · re-get 合并', () => {
     }
     const env = { AI_USAGE_KV: kv as unknown as Env['AI_USAGE_KV'] } as unknown as Env
 
-    const snap = await commitTrialHostedQuota(env, token, record)
-    expect(snap.used).toBe(2)
+    const committed = await commitTrialHostedQuota(env, token, record)
+    expect(committed.snapshot.used).toBe(2)
+    expect(committed.record.hostedUsed).toBe(2)
+    expect(committed.record.embedUsed).toBe(2)
     // 底层 put 失败，store 未变
     expect(JSON.parse(store.get(trialTokenKvKey(token))!).hostedUsed).toBe(1)
+  })
+
+  test('commit 回包 record 两侧均为 re-get 合并后最新', async () => {
+    const token = `ytt_${'e'.repeat(64)}`
+    const record: TrialTokenRecord = {
+      installId: 'install-response',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      hostedUsed: 1,
+      embedUsed: 4
+    }
+    const kv = createKvMock({
+      [trialTokenKvKey(token)]: JSON.stringify(record)
+    })
+    const env = createEnv(kv)
+
+    // 并发侧先把 embed +1
+    await commitTrialEmbedQuota(env, token, { ...record })
+    // hosted 用鉴权陈旧 record；回包 record.embedUsed 须为 5 而非 4
+    const hosted = await commitTrialHostedQuota(env, token, { ...record })
+    expect(hosted.snapshot.used).toBe(2)
+    expect(hosted.record.hostedUsed).toBe(2)
+    expect(hosted.record.embedUsed).toBe(5)
   })
 
   test('putTrialTokenRecord 成功路径仍可写', async () => {

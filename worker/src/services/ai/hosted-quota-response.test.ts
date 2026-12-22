@@ -16,6 +16,7 @@ describe('hosted-quota-response', () => {
         limit: 30,
         remaining: 27,
         monthKey: '2026-12',
+        dayKey: 'ai_usage_day:u:2026-12-15',
         dailyUsed: 1,
         dailyLimit: 20,
         dailyRemaining: 19,

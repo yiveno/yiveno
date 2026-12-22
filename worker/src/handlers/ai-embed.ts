@@ -386,8 +386,10 @@ export async function handleEmbed(
         throw new EmbedFailMarkedError('empty_embedding')
       }
 
-      const quota = await commitTrialEmbedQuota(env, trial.trialToken, trial.trialRecord)
-      const llm = trialHostedSnapshotFromRecord(env, trial.trialRecord)
+      // 回包两侧均用 commit 合并后最新 record（禁鉴权陈旧 trialRecord 倒回 hosted）
+      const committed = await commitTrialEmbedQuota(env, trial.trialToken, trial.trialRecord)
+      const quota = committed.snapshot
+      const llm = trialHostedSnapshotFromRecord(env, committed.record)
       const hostedQuota = toTrialHostedQuotaPublicSummary({
         model: resolveHostedModel(env),
         llm: {

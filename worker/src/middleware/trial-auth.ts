@@ -13,6 +13,11 @@ import {
   type TrialTokenRecord
 } from '../services/auth/trial-token-kv'
 import { info, warn } from '../utils/logger'
+import {
+  AUTH_KV_TIMEOUT_MS,
+  isTimeoutAbortError,
+  raceWithTimeout
+} from '../utils/race-with-timeout'
 
 interface TrialAuthEnv {
   Bindings: Env
@@ -50,11 +55,12 @@ export function trialAuth(): MiddlewareHandler<TrialAuthEnv> {
 
     let record: TrialTokenRecord | null
     try {
-      record = await getTrialTokenRecord(c.env, token)
+      record = await raceWithTimeout(getTrialTokenRecord(c.env, token), AUTH_KV_TIMEOUT_MS)
     } catch (err) {
-      if (isTrialTokenKvUnavailableError(err)) {
-        warn('[TrialAuth] KV 读失败，鉴权暂不可用', {
-          tokenSuffix: trialTokenLogSuffix(token)
+      if (isTrialTokenKvUnavailableError(err) || isTimeoutAbortError(err)) {
+        warn('[TrialAuth] KV 读失败/超时，鉴权暂不可用', {
+          tokenSuffix: trialTokenLogSuffix(token),
+          ...(isTimeoutAbortError(err) ? { timedOut: true } : {})
         })
         return c.json({ error: 'auth_unavailable' }, 503)
       }

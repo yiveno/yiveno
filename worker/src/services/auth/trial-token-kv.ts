@@ -258,6 +258,12 @@ export function peekTrialHostedQuota(
   return { allowed: true, snapshot }
 }
 
+/** 试用 commit 结果：快照 + 合并后最新 record（回包对侧配额须用此 record，禁鉴权陈旧 trialRecord）。 */
+export type TrialQuotaCommitResult<TSnapshot> = {
+  snapshot: TSnapshot
+  record: TrialTokenRecord
+}
+
 /**
  * 试用 hosted 成功后 +1。
  * commit 前重新 get 合并：避免鉴权时陈旧 record 整包覆盖抹掉 embed 并发增量。
@@ -267,7 +273,7 @@ export async function commitTrialHostedQuota(
   env: Env,
   token: string,
   record: TrialTokenRecord
-): Promise<TrialHostedQuotaSnapshot> {
+): Promise<TrialQuotaCommitResult<TrialHostedQuotaSnapshot>> {
   const fresh = (await getTrialTokenRecord(env, token)) ?? record
   const next: TrialTokenRecord = {
     ...fresh,
@@ -283,7 +289,10 @@ export async function commitTrialHostedQuota(
       embedUsed: next.embedUsed
     })
   }
-  return trialHostedSnapshotFromRecord(env, next)
+  return {
+    snapshot: trialHostedSnapshotFromRecord(env, next),
+    record: next
+  }
 }
 
 /**
@@ -310,7 +319,7 @@ export async function commitTrialEmbedQuota(
   env: Env,
   token: string,
   record: TrialTokenRecord
-): Promise<TrialEmbedQuotaSnapshot> {
+): Promise<TrialQuotaCommitResult<TrialEmbedQuotaSnapshot>> {
   const fresh = (await getTrialTokenRecord(env, token)) ?? record
   const next: TrialTokenRecord = {
     ...fresh,
@@ -326,5 +335,8 @@ export async function commitTrialEmbedQuota(
       embedUsed: next.embedUsed
     })
   }
-  return trialEmbedSnapshotFromRecord(env, next)
+  return {
+    snapshot: trialEmbedSnapshotFromRecord(env, next),
+    record: next
+  }
 }

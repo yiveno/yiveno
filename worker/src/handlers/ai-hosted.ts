@@ -37,12 +37,16 @@ import {
   type HostedCompleteTaskKind
 } from '../services/ai/hosted-system-prompts'
 import { AiProviderError } from '../services/ai/ai-provider-error'
-import { HOSTED_WORKER_DEADLINE_MS } from '../services/ai/hosted-provider-budget'
+import {
+  HOSTED_WORKER_DEADLINE_MS,
+  resolveHostedRemainingMs
+} from '../services/ai/hosted-provider-budget'
 import {
   completeWithHostedRetry,
   toHostedCompleteFailureFields
 } from '../services/ai/hosted-provider-retry'
 import { error as logErrorLevel, info as logInfo } from '../utils/logger'
+import { isTimeoutAbortError, raceWithTimeout } from '../utils/race-with-timeout'
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string }
 
@@ -331,8 +335,10 @@ export async function handleHostedComplete(
       )
 
       throwIfRequestAborted(request.signal)
-      const snapshot = await commitTrialHostedQuota(env, trial.trialToken, trial.trialRecord)
-      const embed = trialEmbedSnapshotFromRecord(env, trial.trialRecord)
+      // 回包两侧均用 commit 合并后的最新 record（禁鉴权陈旧 trialRecord 倒回 embed）
+      const committed = await commitTrialHostedQuota(env, trial.trialToken, trial.trialRecord)
+      const snapshot = committed.snapshot
+      const embed = trialEmbedSnapshotFromRecord(env, committed.record)
 
       logInfo('hosted_complete_ok', {
         installId: trial.trialRecord.installId,
@@ -415,25 +421,43 @@ export async function handleHostedComplete(
     }
   }
 
-  // 订阅查询基础设施失败 → 503；禁止折 Free 限额并 peek/扣配额
+  // 总 deadline 从 startedAt 起算；订阅 / peek 前置 IO 计入预算并各自带超时
+  const deadlineAt = startedAt + HOSTED_WORKER_DEADLINE_MS
+
+  // 订阅查询基础设施失败 / 超时 → 503；禁止折 Free 限额并 peek/扣配额；不进 provider_error
   let isPro: boolean
   try {
-    isPro = await isActiveProUser(env, userId)
+    const remainingForPro = resolveHostedRemainingMs(deadlineAt, Date.now())
+    isPro = await raceWithTimeout(isActiveProUser(env, userId), remainingForPro)
   } catch (err) {
-    if (isSupabaseDataAccessError(err)) {
+    if (isSupabaseDataAccessError(err) || isTimeoutAbortError(err)) {
       logInfo('hosted_complete_rejected', {
         reason: 'subscription_status_failed',
         userId,
         taskKind,
-        model
+        model,
+        ...(isTimeoutAbortError(err) ? { timedOut: true } : {})
       })
       return errorJson({ error: 'subscription_status_failed' }, 503, origin)
     }
     throw err
   }
   const quotaOpts = { isPro }
-  // peek-then-commit：不足仍 429/503；provider 失败不扣
-  const quotaPeek = await peekHostedQuota(env, userId, quotaOpts)
+  // peek-then-commit：不足仍 429/503；KV/超时 → 503 基础设施类（不进 hosted_complete_failed / provider_error）
+  let quotaPeek: Awaited<ReturnType<typeof peekHostedQuota>>
+  try {
+    const remainingForPeek = resolveHostedRemainingMs(deadlineAt, Date.now())
+    quotaPeek = await raceWithTimeout(peekHostedQuota(env, userId, quotaOpts), remainingForPeek)
+  } catch (err) {
+    logInfo('hosted_complete_rejected', {
+      reason: 'kv_unavailable',
+      userId,
+      taskKind,
+      model,
+      ...(isTimeoutAbortError(err) ? { timedOut: true } : {})
+    })
+    return errorJson({ error: 'kv_unavailable' }, 503, origin)
+  }
   if (!quotaPeek.allowed) {
     logInfo('hosted_complete_quota_exceeded', {
       userId,
@@ -469,7 +493,6 @@ export async function handleHostedComplete(
 
   try {
     const completer = resolveAiChatCompleter(env)
-    const deadlineAt = startedAt + HOSTED_WORKER_DEADLINE_MS
     const result = await completeWithHostedRetry(
       attemptTimeoutMs =>
         completer.complete(env, {

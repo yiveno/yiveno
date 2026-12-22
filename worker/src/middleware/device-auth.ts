@@ -19,6 +19,11 @@ import {
 } from '../services/auth/device-token-kv'
 import { TRIAL_TOKEN_PREFIX } from '../services/auth/trial-token-kv'
 import { info, warn } from '../utils/logger'
+import {
+  AUTH_KV_TIMEOUT_MS,
+  isTimeoutAbortError,
+  raceWithTimeout
+} from '../utils/race-with-timeout'
 
 /** 实例内缓存 TTL（毫秒）；跨 isolate 撤销最多延迟至此窗口 */
 export const DEVICE_AUTH_CACHE_TTL_MS = 45_000
@@ -160,11 +165,12 @@ export function deviceAuth(): MiddlewareHandler<DeviceAuthEnv> {
 
     let record: DeviceTokenRecord | null
     try {
-      record = await getDeviceTokenRecord(c.env, token)
+      record = await raceWithTimeout(getDeviceTokenRecord(c.env, token), AUTH_KV_TIMEOUT_MS)
     } catch (err) {
-      if (isDeviceTokenKvUnavailableError(err)) {
-        warn('[DeviceAuth] KV 读失败，鉴权暂不可用', {
-          tokenSuffix: deviceTokenLogSuffix(token)
+      if (isDeviceTokenKvUnavailableError(err) || isTimeoutAbortError(err)) {
+        warn('[DeviceAuth] KV 读失败/超时，鉴权暂不可用', {
+          tokenSuffix: deviceTokenLogSuffix(token),
+          ...(isTimeoutAbortError(err) ? { timedOut: true } : {})
         })
         return c.json({ error: 'auth_unavailable' }, 503)
       }
@@ -195,7 +201,19 @@ export function deviceAuth(): MiddlewareHandler<DeviceAuthEnv> {
       return c.json({ error: 'anonymous_not_allowed' }, 403)
     }
 
-    const meta = await getUserMeta(c.env, record.userId)
+    let meta: Awaited<ReturnType<typeof getUserMeta>>
+    try {
+      meta = await raceWithTimeout(getUserMeta(c.env, record.userId), AUTH_KV_TIMEOUT_MS)
+    } catch (err) {
+      if (isTimeoutAbortError(err)) {
+        warn('[DeviceAuth] 读 user_meta 超时，鉴权暂不可用', {
+          userId: record.userId,
+          tokenSuffix: deviceTokenLogSuffix(token)
+        })
+        return c.json({ error: 'auth_unavailable' }, 503)
+      }
+      throw err
+    }
     const email = meta?.email ?? null
 
     const entry: DeviceAuthCacheEntry = {

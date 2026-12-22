@@ -655,6 +655,39 @@ describe('hosted ai routes', () => {
     expect(kv.store.size).toBe(putsBefore)
   })
 
+  test('handleHostedComplete：peek KV 抛错 → 503 kv_unavailable（非 provider_error）', async () => {
+    mock.module('../services/ai/require-pro-user', () => ({
+      isActiveProUser: async () => true
+    }))
+    const { handleHostedComplete } = await import('../handlers/ai-hosted')
+    const kv = {
+      get: async () => {
+        throw new Error('kv_peek_boom')
+      },
+      put: async () => undefined,
+      delete: async () => undefined
+    }
+    const response = await handleHostedComplete(
+      new Request('http://localhost/api/ai/hosted/complete', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          taskKind: 'nlu',
+          messages: validMessages('nlu')
+        })
+      }),
+      createBaseEnv({ AI_USAGE_KV: kv as unknown as Env['AI_USAGE_KV'] }),
+      TEST_USER_ID
+    )
+    expect(response.status).toBe(503)
+    const body = (await response.json()) as {
+      error: string
+      failureKind?: string
+    }
+    expect(body.error).toBe('kv_unavailable')
+    expect(body.failureKind).toBeUndefined()
+  })
+
   test('handleHostedComplete accepts valid parse messages（缺省 taskKind=nlu）', async () => {
     const { handleHostedComplete } = await importHostedHandlersAsPro()
     const originalFetch = globalThis.fetch

@@ -61,4 +61,10 @@ describe('classifyExpectedFailureFamily', () => {
   it('provider_error + Worker 500：即使语义上像上游 429 也不剔配额', () => {
     expect(classifyExpectedFailureFamily({ cause: 'provider_error', httpStatus: 500 })).toBeNull()
   })
+
+  it('auth_unavailable / Worker 503：不按 auth 剔除，计入失败率分母', () => {
+    expect(classifyExpectedFailureFamily({ cause: 'auth_unavailable', httpStatus: 503 })).toBeNull()
+    expect(classifyExpectedFailureFamily({ cause: 'network', httpStatus: 503 })).toBeNull()
+    expect(classifyExpectedFailureFamily({ cause: 'kv_unavailable', httpStatus: 503 })).toBeNull()
+  })
 })
