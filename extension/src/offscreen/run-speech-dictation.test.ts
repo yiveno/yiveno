@@ -33,6 +33,7 @@ vi.mock('@/infrastructure/logging/logger', () => ({
 function makeRecognition(): BrowserSpeechRecognition & {
   triggerError: (error: string) => void
   triggerResultFinal: (text: string) => void
+  triggerResultInterim: (text: string) => void
 } {
   const recognition = {
     continuous: true,
@@ -59,6 +60,19 @@ function makeRecognition(): BrowserSpeechRecognition & {
           }
         }
       })
+    },
+    triggerResultInterim(text: string) {
+      recognition.onresult?.({
+        resultIndex: 0,
+        results: {
+          length: 1,
+          0: {
+            isFinal: false,
+            length: 1,
+            0: { transcript: text }
+          }
+        }
+      })
     }
   }
   return recognition
@@ -70,6 +84,7 @@ describe('runOffscreenSpeechDictation', () => {
     vi.useRealTimers()
     requestExtensionMicrophoneAccess.mockResolvedValue('granted')
     isBrowserSpeechRecognitionAvailable.mockReturnValue(true)
+    vi.resetModules()
   })
 
   it('aborted 且有终稿 → ok', async () => {
@@ -102,7 +117,7 @@ describe('runOffscreenSpeechDictation', () => {
     })
   })
 
-  it('快捷键路径 2s 静默停并返回终稿', async () => {
+  it('说完静默：首句后短窗收口并返回终稿；开麦短窗内不截', async () => {
     vi.useFakeTimers()
     const recognition = makeRecognition()
     createBrowserSpeechRecognition.mockReturnValue(recognition)
@@ -111,14 +126,19 @@ describe('runOffscreenSpeechDictation', () => {
     const { VOICE_SHORTCUT_SILENCE_STOP_MS } = await import('@/core/speech/speech-dictation')
     const promise = runOffscreenSpeechDictation('en-US')
     await Promise.resolve()
-    recognition.triggerResultFinal('shortcut clue')
 
-    await vi.advanceTimersByTimeAsync(VOICE_SHORTCUT_SILENCE_STOP_MS - 1)
-    // 尚未超时
+    // 开麦后短静默窗内：尚未开口，不收口
+    await vi.advanceTimersByTimeAsync(VOICE_SHORTCUT_SILENCE_STOP_MS)
     let settled = false
     void promise.then(() => {
       settled = true
     })
+    await Promise.resolve()
+    expect(settled).toBe(false)
+
+    recognition.triggerResultFinal('shortcut clue')
+
+    await vi.advanceTimersByTimeAsync(VOICE_SHORTCUT_SILENCE_STOP_MS - 1)
     await Promise.resolve()
     expect(settled).toBe(false)
 
@@ -128,5 +148,36 @@ describe('runOffscreenSpeechDictation', () => {
       transcript: 'shortcut clue',
       path: 'offscreen'
     })
+  })
+
+  it('仅 interim 静默停：晋升 interim，短句不丢', async () => {
+    vi.useFakeTimers()
+    const recognition = makeRecognition()
+    createBrowserSpeechRecognition.mockReturnValue(recognition)
+
+    const { runOffscreenSpeechDictation } = await import('@/offscreen/run-speech-dictation')
+    const { VOICE_SHORTCUT_SILENCE_STOP_MS } = await import('@/core/speech/speech-dictation')
+    const promise = runOffscreenSpeechDictation('en-US')
+    await Promise.resolve()
+    recognition.triggerResultInterim('short phrase')
+    await vi.advanceTimersByTimeAsync(VOICE_SHORTCUT_SILENCE_STOP_MS)
+    await expect(promise).resolves.toEqual({
+      ok: true,
+      transcript: 'short phrase',
+      path: 'offscreen'
+    })
+  })
+
+  it('重入 cancelOffscreenSpeechDictation → cancelled', async () => {
+    const recognition = makeRecognition()
+    createBrowserSpeechRecognition.mockReturnValue(recognition)
+
+    const { runOffscreenSpeechDictation, cancelOffscreenSpeechDictation } =
+      await import('@/offscreen/run-speech-dictation')
+    const promise = runOffscreenSpeechDictation('en-US')
+    await Promise.resolve()
+    expect(cancelOffscreenSpeechDictation()).toBe(true)
+    await expect(promise).resolves.toEqual({ ok: false, error: 'cancelled' })
+    expect(recognition.abort).toHaveBeenCalled()
   })
 })

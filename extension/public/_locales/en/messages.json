@@ -4405,6 +4405,12 @@
   "voice_recall_notification_opened_body": {
     "message": "Heard: $1 — opened in a new tab"
   },
+  "voice_recall_notification_listening": {
+    "message": "Listening…"
+  },
+  "voice_recall_notification_cancelled": {
+    "message": "Voice find cancelled"
+  },
   "voice_recall_notification_unclear": {
     "message": "Didn't catch that — try saying it again"
   },

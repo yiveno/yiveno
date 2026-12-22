@@ -4405,6 +4405,12 @@
   "voice_recall_notification_opened_body": {
     "message": "听到：$1 — 已在新标签页打开"
   },
+  "voice_recall_notification_listening": {
+    "message": "正在听…"
+  },
+  "voice_recall_notification_cancelled": {
+    "message": "已取消语音找"
+  },
   "voice_recall_notification_unclear": {
     "message": "没听清，请再说一次"
   },

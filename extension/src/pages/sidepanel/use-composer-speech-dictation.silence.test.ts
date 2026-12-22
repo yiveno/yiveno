@@ -80,7 +80,13 @@ describe('useComposerSpeechDictation 静默窗口', () => {
     requestExtensionMicrophoneAccess.mockResolvedValue('granted')
   })
 
-  it('快捷键路径 silenceStopMs=2s：静默后 stop reason=silence', async () => {
+  async function flushSpeechStart(): Promise<void> {
+    await nextTick()
+    await Promise.resolve()
+    await Promise.resolve()
+  }
+
+  it('快捷键路径：等首句后再静默提交', async () => {
     const recognition = makeRecognition()
     createBrowserSpeechRecognition.mockReturnValue(recognition)
     const model = ref('')
@@ -89,12 +95,19 @@ describe('useComposerSpeechDictation 静默窗口', () => {
     const speech = useComposerSpeechDictation({
       model,
       disabled: ref(false),
-      silenceStopMs: VOICE_SHORTCUT_SILENCE_STOP_MS
+      silenceStopMs: VOICE_SHORTCUT_SILENCE_STOP_MS,
+      silenceStartsAfterSpeech: true
     })
 
     speech.toggleListening()
-    await nextTick()
+    await flushSpeechStart()
     expect(speech.status.value).toBe('listening')
+    expect(recognition.start).toHaveBeenCalled()
+
+    // 开麦短窗内未开口：不收口
+    await vi.advanceTimersByTimeAsync(VOICE_SHORTCUT_SILENCE_STOP_MS)
+    expect(speech.lastStopReason.value).not.toBe('silence')
+
     recognition.triggerResultFinal('hello')
 
     await vi.advanceTimersByTimeAsync(VOICE_SHORTCUT_SILENCE_STOP_MS - 1)
@@ -118,7 +131,7 @@ describe('useComposerSpeechDictation 静默窗口', () => {
     })
 
     speech.toggleListening()
-    await nextTick()
+    await flushSpeechStart()
     recognition.triggerResultFinal('manual')
 
     await vi.advanceTimersByTimeAsync(VOICE_SHORTCUT_SILENCE_STOP_MS)
@@ -154,6 +167,8 @@ describe('useComposerSpeechDictation endSessionForSend 防回填', () => {
 
     speech.toggleListening()
     await nextTick()
+    await Promise.resolve()
+    await Promise.resolve()
     recognition.triggerResultFinal('send me')
     // 模拟静默停（stop 仍可能补送 onresult）
     speech.stopListening('silence')
@@ -182,6 +197,8 @@ describe('useComposerSpeechDictation endSessionForSend 防回填', () => {
 
     speech.toggleListening()
     await nextTick()
+    await Promise.resolve()
+    await Promise.resolve()
     recognition.triggerResultFinal('keep for send')
     expect(speech.status.value).toBe('listening')
 
@@ -207,6 +224,8 @@ describe('useComposerSpeechDictation endSessionForSend 防回填', () => {
 
     speech.toggleListening()
     await nextTick()
+    await Promise.resolve()
+    await Promise.resolve()
     recognition.triggerResultFinal('manual then send')
     speech.stopListening('manual')
     expect(speech.lastStopReason.value).toBe('manual')

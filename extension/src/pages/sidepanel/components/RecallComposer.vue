@@ -25,7 +25,10 @@ import {
 } from '@/pages/sidepanel/composer/clue-editor-dom'
 import { enrichClueUrlChipsInEditor } from '@/pages/sidepanel/composer/enrich-clue-url-chips'
 import { normalizeClueUrl } from '@/pages/sidepanel/composer/clue-url'
-import { resolveComposerSpeechSilenceStopMs } from '@/core/speech/speech-dictation'
+import {
+  resolveComposerSpeechSilenceStopMs,
+  voiceShortcutSilenceStartsAfterFirstResult
+} from '@/core/speech/speech-dictation'
 import {
   shouldToastSpeechSilenceStop,
   useComposerSpeechDictation
@@ -181,9 +184,12 @@ function captureSpeechInsertOffsetFromEditor(): void {
 const speech = useComposerSpeechDictation({
   model,
   disabled: computed(() => Boolean(disabledRef.value)),
-  // 快捷键自动提交路径 2s；手动点麦 12s
+  // 快捷键自动提交：短静默 + 等首句；手动点麦：12s 开麦即计
   silenceStopMs: computed(() =>
     resolveComposerSpeechSilenceStopMs(Boolean(props.autoSubmitOnSilence))
+  ),
+  silenceStartsAfterSpeech: computed(() =>
+    voiceShortcutSilenceStartsAfterFirstResult(Boolean(props.autoSubmitOnSilence))
   ),
   getInsertOffset: () => {
     if (pendingSpeechInsertOffset !== null) {
@@ -216,7 +222,8 @@ watch(
 )
 
 const isListening = computed(() => speech.status.value === 'listening')
-const voiceMeter = useVoiceInputMeter(isListening)
+/** 波形复用听写会话麦流，禁止二次占麦 */
+const voiceMeter = useVoiceInputMeter(isListening, speech.micStream)
 
 const voiceButtonLabel = computed(() => {
   if (!speech.supported) {

@@ -1,6 +1,6 @@
 /**
  * 确保扩展有一个带 USER_MEDIA 的 offscreen document（语音听写）。
- * 仓库内此前无 createDocument 调用；本文件为 Stage 2 首接线。
+ * 听写结束后应 `closeOffscreenDocumentIfPresent` 收口生命周期，避免叠会话。
  */
 
 import { logger } from '@/infrastructure/logging/logger'
@@ -55,5 +55,23 @@ export async function ensureOffscreenDocumentForUserMedia(): Promise<boolean> {
       error: error instanceof Error ? error.message : String(error)
     })
     return false
+  }
+}
+
+/**
+ * 听写会话结束后关闭 offscreen 文档（生命周期收口）。
+ * 无文档 / 关闭失败仅打日志，不抛。
+ */
+export async function closeOffscreenDocumentIfPresent(): Promise<void> {
+  try {
+    if (!(await hasOffscreenDocument())) {
+      return
+    }
+    await chrome.offscreen.closeDocument()
+    logger.info('VoiceRecall', 'offscreen document 已关闭', { path: OFFSCREEN_PATH })
+  } catch (error) {
+    logger.warn('VoiceRecall', '关闭 offscreen document 失败', {
+      error: error instanceof Error ? error.message : String(error)
+    })
   }
 }

@@ -5,20 +5,51 @@ import {
   composeSpeechDictationWithCaretSuffix,
   mergeSpeechTranscriptIntoClue,
   resolveComposerSpeechSilenceStopMs,
+  resolveSilenceStopTranscript,
+  resolveVoiceShortcutReentryAction,
+  resolveVoiceShortcutStartupFeedbackPhase,
   SPEECH_DICTATION_SILENCE_STOP_MS,
   speechRecognitionLangForUiLocale,
+  voiceShortcutSilenceStartsAfterFirstResult,
+  VOICE_SHORTCUT_LEADING_TIMEOUT_MS,
   VOICE_SHORTCUT_SILENCE_STOP_MS
 } from '@/core/speech/speech-dictation'
 
 describe('听写静默窗口常量', () => {
-  it('手动点麦 12s；语音快捷键 2s', () => {
+  it('手动点麦 12s；快捷键说完静默 2.5s；等首句 8s', () => {
     expect(SPEECH_DICTATION_SILENCE_STOP_MS).toBe(12_000)
-    expect(VOICE_SHORTCUT_SILENCE_STOP_MS).toBe(2_000)
+    expect(VOICE_SHORTCUT_SILENCE_STOP_MS).toBe(2_500)
+    expect(VOICE_SHORTCUT_LEADING_TIMEOUT_MS).toBe(8_000)
   })
 
   it('resolveComposerSpeechSilenceStopMs：自动提交用短窗，手动用长窗', () => {
     expect(resolveComposerSpeechSilenceStopMs(true)).toBe(VOICE_SHORTCUT_SILENCE_STOP_MS)
     expect(resolveComposerSpeechSilenceStopMs(false)).toBe(SPEECH_DICTATION_SILENCE_STOP_MS)
+  })
+
+  it('快捷键等首句后再开说完静默', () => {
+    expect(voiceShortcutSilenceStartsAfterFirstResult(true)).toBe(true)
+    expect(voiceShortcutSilenceStartsAfterFirstResult(false)).toBe(false)
+  })
+})
+
+describe('静默提交终稿晋升', () => {
+  it('定稿优先；仅 interim 时晋升，避免短句 no_speech', () => {
+    expect(resolveSilenceStopTranscript('hello world', 'ignored')).toBe('hello world')
+    expect(resolveSilenceStopTranscript('', 'short clue')).toBe('short clue')
+    expect(resolveSilenceStopTranscript('  ', '  ')).toBe('')
+  })
+})
+
+describe('语音快捷键重入与启动反馈态', () => {
+  it('听写中再按 → cancel；空闲 → start', () => {
+    expect(resolveVoiceShortcutReentryAction('idle')).toBe('start')
+    expect(resolveVoiceShortcutReentryAction('listening')).toBe('cancel')
+  })
+
+  it('启动反馈：start→listening；cancel→cancelled', () => {
+    expect(resolveVoiceShortcutStartupFeedbackPhase('start')).toBe('listening')
+    expect(resolveVoiceShortcutStartupFeedbackPhase('cancel')).toBe('cancelled')
   })
 })
 
@@ -46,6 +77,7 @@ describe('composeSpeechDictationPreview', () => {
     ])
     expect(first.nextCommittedPrefix).toBe('that article')
     expect(first.displayText).toBe('that article about')
+    expect(first.interimText).toBe('about')
     expect(first.hasFinal).toBe(true)
 
     const second = composeSpeechDictationPreview(first.nextCommittedPrefix, [

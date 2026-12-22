@@ -12,6 +12,7 @@ import { clampRecallClueText } from '@/core/recall/clamp-recall-clue-text'
 import {
   composeSpeechDictationWithCaretSuffix,
   SPEECH_DICTATION_SILENCE_STOP_MS,
+  VOICE_SHORTCUT_LEADING_TIMEOUT_MS,
   speechRecognitionLangForUiLocale,
   type SpeechDictationStatus
 } from '@/core/speech/speech-dictation'
@@ -42,9 +43,14 @@ export type UseComposerSpeechDictationOptions = {
   getInsertOffset?: () => number
   /**
    * 无新转写自动停的静默窗口（ms）。
-   * 缺省 = 手动点麦 12s；语音快捷键自动提交路径传 2s。
+   * 缺省 = 手动点麦 12s；语音快捷键自动提交路径传短窗常量。
    */
   silenceStopMs?: MaybeRefOrGetter<number>
+  /**
+   * true = 等首句后再开说完静默（快捷键说完不管）；开麦用 leading 超时。
+   * false / 缺省 = 开麦即开静默计时（手动点麦）。
+   */
+  silenceStartsAfterSpeech?: MaybeRefOrGetter<boolean>
 }
 
 /** 听写停止原因：静默超时 / 手动停 / 取消（还原）。 */
@@ -101,11 +107,38 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
   let silenceTimer: ReturnType<typeof setTimeout> | null = null
   /** 听写超长 tip 节流 */
   let lastClueTooLongTipAt = 0
+  /** 等首句计时（仅 silenceStartsAfterSpeech） */
+  let leadingTimer: ReturnType<typeof setTimeout> | null = null
+  /** 本轮是否已见转写（决定是否从 leading 切到说完静默） */
+  let sawSpeechResult = false
+  /**
+   * 听写会话持有的麦流：供波形 meter 复用，禁止 meter 二次 getUserMedia。
+   * SpeechRecognition 仍走浏览器自有通道；本流只服务电平。
+   */
+  const micStream = ref<MediaStream | null>(null)
 
   function clearSilenceWatch(): void {
     if (silenceTimer !== null) {
       clearTimeout(silenceTimer)
       silenceTimer = null
+    }
+  }
+
+  function clearLeadingWatch(): void {
+    if (leadingTimer !== null) {
+      clearTimeout(leadingTimer)
+      leadingTimer = null
+    }
+  }
+
+  function releaseMicStream(): void {
+    const stream = micStream.value
+    micStream.value = null
+    if (!stream) {
+      return
+    }
+    for (const track of stream.getTracks()) {
+      track.stop()
     }
   }
 
@@ -120,7 +153,14 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
       : SPEECH_DICTATION_SILENCE_STOP_MS
   }
 
-  /** 有转写活动或刚开麦时重置；超时 → stop（保留文案）。 */
+  function resolveSilenceStartsAfterSpeech(): boolean {
+    if (options.silenceStartsAfterSpeech === undefined) {
+      return false
+    }
+    return Boolean(toValue(options.silenceStartsAfterSpeech))
+  }
+
+  /** 有转写活动时重置说完静默；超时 → stop（保留文案）。 */
   function bumpSilenceWatch(): void {
     clearSilenceWatch()
     if (status.value !== 'listening') {
@@ -139,6 +179,62 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
     }, silenceMs)
   }
 
+  /** 开麦等首句；超时且无转写 → 静默停（空文案）。 */
+  function bumpLeadingWatch(): void {
+    clearLeadingWatch()
+    if (status.value !== 'listening' || !resolveSilenceStartsAfterSpeech()) {
+      return
+    }
+    leadingTimer = setTimeout(() => {
+      leadingTimer = null
+      if (status.value !== 'listening' || sawSpeechResult) {
+        return
+      }
+      logger.info('SidePanel', '语音转写等首句超时，自动停止', {
+        leadingMs: VOICE_SHORTCUT_LEADING_TIMEOUT_MS
+      })
+      stopListening('silence')
+    }, VOICE_SHORTCUT_LEADING_TIMEOUT_MS)
+  }
+
+  /** 开麦：手动路径立刻开静默；快捷键路径等首句。 */
+  function armInitialSilenceWatch(): void {
+    if (resolveSilenceStartsAfterSpeech()) {
+      bumpLeadingWatch()
+      return
+    }
+    bumpSilenceWatch()
+  }
+
+  /**
+   * 开共享麦流供波形复用（在 SpeechRecognition.start 之前调用，避免二次占麦竞态）。
+   * 失败则 meter 走氛围，不挡听写。
+   */
+  async function acquireMicStreamForMeter(): Promise<boolean> {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      return false
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        },
+        video: false
+      })
+      releaseMicStream()
+      micStream.value = stream
+      logger.info('SidePanel', '听写共享麦流已就绪（供波形）')
+      return true
+    } catch (error) {
+      logger.info('SidePanel', '听写共享麦流未开，波形用氛围', {
+        error: error instanceof Error ? error.message : String(error)
+      })
+      return false
+    }
+  }
+
   function clearRecognitionHandlers(instance: BrowserSpeechRecognition): void {
     instance.onresult = null
     instance.onerror = null
@@ -147,7 +243,9 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
 
   function teardownRecognition(): void {
     clearSilenceWatch()
+    clearLeadingWatch()
     sessionAcceptsResults = false
+    releaseMicStream()
     if (!recognition) {
       return
     }
@@ -166,8 +264,10 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
    */
   function endSessionForSend(): void {
     clearSilenceWatch()
+    clearLeadingWatch()
     sessionAcceptsResults = false
     intentionalStop = true
+    releaseMicStream()
     if (recognition) {
       clearRecognitionHandlers(recognition)
       try {
@@ -193,7 +293,9 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
 
   function stopListening(reason: Exclude<SpeechDictationStopReason, 'cancel'> = 'manual'): void {
     clearSilenceWatch()
+    clearLeadingWatch()
     if (!recognition || status.value !== 'listening') {
+      releaseMicStream()
       if (status.value !== 'requesting_permission') {
         status.value = 'idle'
       }
@@ -287,6 +389,7 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
     lastErrorKey.value = null
     lastStopReason.value = null
     intentionalStop = false
+    sawSpeechResult = false
     sessionStartText = options.model.value
     const insertAt = resolveInsertOffset(sessionStartText)
     committedPrefix = sessionStartText.slice(0, insertAt)
@@ -309,6 +412,8 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
       const pieces = extractSpeechRecognitionPieces(event)
       const hasText = pieces.some(piece => piece.transcript.trim().length > 0)
       if (hasText) {
+        sawSpeechResult = true
+        clearLeadingWatch()
         bumpSilenceWatch()
       }
       const merged = composeSpeechDictationWithCaretSuffix(committedPrefix, pieces, caretSuffix)
@@ -354,6 +459,8 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
 
     instance.onend = () => {
       clearSilenceWatch()
+      clearLeadingWatch()
+      releaseMicStream()
       clearRecognitionHandlers(instance)
       if (recognition === instance) {
         recognition = null
@@ -371,25 +478,35 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
       intentionalStop = false
     }
 
-    try {
-      instance.start()
-      status.value = 'listening'
-      bumpSilenceWatch()
-      logger.info('SidePanel', '语音转写开始', {
-        lang,
-        insertAt,
-        suffixLen: caretSuffix.length,
-        silenceStopMs: resolveSilenceStopMs()
-      })
-    } catch (error) {
-      logger.warn('SidePanel', '语音转写 start 失败', {
-        error: error instanceof Error ? error.message : String(error)
-      })
-      teardownRecognition()
-      lastErrorKey.value = 'sidepanel_voice_error_generic'
-      status.value = 'idle'
-      caretAfterInsert.value = null
-    }
+    // 先进入 listening（即时反馈）→ 开共享麦流 → 再 start 识别，避免 meter 后置二次占麦
+    status.value = 'listening'
+    void (async () => {
+      await acquireMicStreamForMeter()
+      if (recognition !== instance || status.value !== 'listening') {
+        releaseMicStream()
+        return
+      }
+      try {
+        instance.start()
+        armInitialSilenceWatch()
+        logger.info('SidePanel', '语音转写开始', {
+          lang,
+          insertAt,
+          suffixLen: caretSuffix.length,
+          silenceStopMs: resolveSilenceStopMs(),
+          silenceStartsAfterSpeech: resolveSilenceStartsAfterSpeech(),
+          hasSharedMicStream: micStream.value !== null
+        })
+      } catch (error) {
+        logger.warn('SidePanel', '语音转写 start 失败', {
+          error: error instanceof Error ? error.message : String(error)
+        })
+        teardownRecognition()
+        lastErrorKey.value = 'sidepanel_voice_error_generic'
+        status.value = 'idle'
+        caretAfterInsert.value = null
+      }
+    })()
   }
 
   function toggleListening(): void {
@@ -414,6 +531,8 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
     lastStopReason,
     permissionBusy,
     caretAfterInsert,
+    /** 听写会话麦流（波形复用；勿二次 getUserMedia） */
+    micStream,
     toggleListening,
     stopListening,
     cancelListening,

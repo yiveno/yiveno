@@ -1,6 +1,7 @@
 /**
- * 听写态电平：AnalyserNode 跟麦克风能量；失败 / 降动态时回退氛围（CSS keyframes 错峰）。
+ * 听写态电平：AnalyserNode 跟麦克风能量；失败 / 无共享流时回退氛围（CSS keyframes 错峰）。
  * 仅驱动 UI 波形，不参与转写。
+ * P1：复用听写会话已开的 MediaStream，禁止二次 getUserMedia 占麦。
  */
 
 import { onUnmounted, ref, watch, type Ref } from 'vue'
@@ -21,14 +22,17 @@ export type UseVoiceInputMeterResult = {
 }
 
 /**
- * @param active 为 true 时开麦取样；false 时释放
+ * @param active 为 true 时取样；false 时释放分析器（不 stop 共享流轨道——由听写会话持有）
+ * @param sharedStream 听写会话已开的麦流；缺省 / null → 只氛围，绝不二次 getUserMedia
  */
-export function useVoiceInputMeter(active: Ref<boolean>): UseVoiceInputMeterResult {
+export function useVoiceInputMeter(
+  active: Ref<boolean>,
+  sharedStream?: Ref<MediaStream | null>
+): UseVoiceInputMeterResult {
   const level = ref(0)
   const barLevels = ref<readonly number[]>(Array.from({ length: BAR_COUNT }, () => IDLE_BAR))
   const ambientOnly = ref(true)
 
-  let stream: MediaStream | null = null
   let audioContext: AudioContext | null = null
   let analyser: AnalyserNode | null = null
   let rafId = 0
@@ -63,7 +67,8 @@ export function useVoiceInputMeter(active: Ref<boolean>): UseVoiceInputMeterResu
     }
   }
 
-  function releaseHardware(): void {
+  /** 只卸分析器 / AudioContext；不 stop 共享流轨道。 */
+  function releaseAnalyser(): void {
     stopMeterLoop()
     if (analyser) {
       try {
@@ -79,17 +84,11 @@ export function useVoiceInputMeter(active: Ref<boolean>): UseVoiceInputMeterResu
       })
       audioContext = null
     }
-    if (stream) {
-      for (const track of stream.getTracks()) {
-        track.stop()
-      }
-      stream = null
-    }
   }
 
   function stopAll(): void {
     startGeneration += 1
-    releaseHardware()
+    releaseAnalyser()
     enterAmbient()
   }
 
@@ -117,43 +116,21 @@ export function useVoiceInputMeter(active: Ref<boolean>): UseVoiceInputMeterResu
     rafId = requestAnimationFrame(tick)
   }
 
-  async function startHardware(generation: number): Promise<void> {
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+  async function attachSharedStream(stream: MediaStream, generation: number): Promise<void> {
+    const AudioContextCtor =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!AudioContextCtor) {
       enterAmbient()
       return
     }
     try {
-      const nextStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true
-        },
-        video: false
-      })
-      if (generation !== startGeneration) {
-        for (const track of nextStream.getTracks()) {
-          track.stop()
-        }
-        return
-      }
-      const AudioContextCtor =
-        window.AudioContext ??
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-      if (!AudioContextCtor) {
-        for (const track of nextStream.getTracks()) {
-          track.stop()
-        }
-        enterAmbient()
-        return
-      }
-      stream = nextStream
       audioContext = new AudioContextCtor()
       if (audioContext.state === 'suspended') {
         await audioContext.resume()
       }
       if (generation !== startGeneration) {
-        releaseHardware()
+        releaseAnalyser()
         return
       }
       const source = audioContext.createMediaStreamSource(stream)
@@ -163,32 +140,50 @@ export function useVoiceInputMeter(active: Ref<boolean>): UseVoiceInputMeterResu
       source.connect(analyser)
       ambientOnly.value = false
       startMeterLoop()
-      logger.info('SidePanel', '听写电平取样已启动')
+      logger.info('SidePanel', '听写电平取样已启动（共享麦流）')
     } catch (error) {
       logger.warn('SidePanel', '听写电平取样失败，改用氛围波形', {
         error: error instanceof Error ? error.message : String(error)
       })
-      releaseHardware()
+      releaseAnalyser()
       if (generation === startGeneration) {
         enterAmbient()
       }
     }
   }
 
+  function syncActive(): void {
+    if (!active.value) {
+      stopAll()
+      return
+    }
+    startGeneration += 1
+    const generation = startGeneration
+    enterAmbient()
+    const stream = sharedStream?.value ?? null
+    if (!stream || stream.getAudioTracks().length === 0) {
+      // 无共享流：只氛围，禁止二次 getUserMedia 抢麦
+      return
+    }
+    void attachSharedStream(stream, generation)
+  }
+
   watch(
     active,
-    isActive => {
-      if (isActive) {
-        startGeneration += 1
-        const generation = startGeneration
-        enterAmbient()
-        void startHardware(generation)
-        return
-      }
-      stopAll()
+    () => {
+      syncActive()
     },
     { immediate: true }
   )
+
+  if (sharedStream) {
+    watch(sharedStream, () => {
+      if (!active.value) {
+        return
+      }
+      syncActive()
+    })
+  }
 
   onUnmounted(() => {
     stopAll()

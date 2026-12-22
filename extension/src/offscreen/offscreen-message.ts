@@ -1,12 +1,16 @@
 /**
- * Offscreen Document 消息分发：PING 探活 + 语音听写。
+ * Offscreen Document 消息分发：PING 探活 + 语音听写 + 取消听写。
  */
 
 import {
+  isOffscreenCancelSpeechDictationMessage,
   isOffscreenRunSpeechDictationMessage,
   type OffscreenSpeechDictationResponse
 } from '@/core/messaging/offscreen-speech'
-import { runOffscreenSpeechDictation } from '@/offscreen/run-speech-dictation'
+import {
+  cancelOffscreenSpeechDictation,
+  runOffscreenSpeechDictation
+} from '@/offscreen/run-speech-dictation'
 
 /** Offscreen Document 探活消息。 */
 export interface OffscreenPingMessage {
@@ -31,10 +35,18 @@ export function isOffscreenPingMessage(message: unknown): message is OffscreenPi
  */
 export function handleOffscreenRuntimeMessage(
   message: unknown,
-  sendResponse: (response: { ok: true } | OffscreenSpeechDictationResponse) => void
+  sendResponse: (
+    response: { ok: true; cancelled?: boolean } | OffscreenSpeechDictationResponse
+  ) => void
 ): boolean {
   if (isOffscreenPingMessage(message)) {
     sendResponse({ ok: true })
+    return true
+  }
+
+  if (isOffscreenCancelSpeechDictationMessage(message)) {
+    const cancelled = cancelOffscreenSpeechDictation()
+    sendResponse({ ok: true, cancelled })
     return true
   }
 

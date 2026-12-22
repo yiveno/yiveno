@@ -8,11 +8,17 @@
  * - 用户自己按 Alt+Shift+Y / 点工具栏
  *
  * 产品决策：须过信度/分差门才自动开前台；need_a_clue / 仅 alsoPossible / 分差不足 → 通知交接，不强开。
+ * P1：启动即时反馈、听写重入=取消、offscreen 生命周期收口、说完静默可靠化。
  */
 
 import { recordMemoryOpen } from '@/application/memory/record-memory-open'
 import { recallService } from '@/application/recall/recall-service'
-import { speechRecognitionLangForUiLocale } from '@/core/speech/speech-dictation'
+import {
+  resolveVoiceShortcutReentryAction,
+  resolveVoiceShortcutStartupFeedbackPhase,
+  speechRecognitionLangForUiLocale,
+  type VoiceShortcutSessionPhase
+} from '@/core/speech/speech-dictation'
 import { getMemoryItemOpenHref } from '@/core/recall/memory-open-href'
 import { shouldAutoOpenRecallResult } from '@/core/recall/recall-auto-open'
 import {
@@ -29,7 +35,10 @@ import {
   loadVoiceCommandCache,
   patchVoiceCommandCacheMicGranted
 } from '@/infrastructure/browser/voice-command-cache'
-import { ensureOffscreenDocumentForUserMedia } from '@/infrastructure/browser/ensure-offscreen-document'
+import {
+  closeOffscreenDocumentIfPresent,
+  ensureOffscreenDocumentForUserMedia
+} from '@/infrastructure/browser/ensure-offscreen-document'
 import { navigateTabToUrl } from '@/infrastructure/browser/navigate-tab'
 import { openRecallSidePanel } from '@/infrastructure/browser/side-panel'
 import { showVoiceRecallNotification } from '@/infrastructure/browser/voice-recall-notification'
@@ -41,6 +50,19 @@ import { writeVoiceRecallHandoff } from '@/infrastructure/storage/voice-recall-h
 
 /** 听写路径观测（日志 / 真机确认用）。 */
 export type VoiceDictationPath = 'offscreen'
+
+/** SW 侧重入锁：听写进行中再按快捷键 → 取消。 */
+let voiceShortcutSessionPhase: VoiceShortcutSessionPhase = 'idle'
+
+/** 测试用：读会话相位。 */
+export function getVoiceShortcutSessionPhaseForTests(): VoiceShortcutSessionPhase {
+  return voiceShortcutSessionPhase
+}
+
+/** 测试用：复位会话相位。 */
+export function resetVoiceShortcutSessionPhaseForTests(): void {
+  voiceShortcutSessionPhase = 'idle'
+}
 
 function getMessage(key: string, substitutions?: string | string[]): string {
   try {
@@ -67,12 +89,44 @@ async function markMicNotGrantedFromOffscreen(): Promise<void> {
   await writeVoiceMicGranted(false)
 }
 
+/** 启动即时反馈：页内横幅优先，回落通知。 */
+function emitVoiceShortcutStartupListeningFeedback(): void {
+  void showVoiceRecallPageOrNotify({
+    title: getMessage('app_name'),
+    message: getMessage('voice_recall_notification_listening')
+  })
+}
+
+/** 重入取消反馈。 */
+function emitVoiceShortcutCancelledFeedback(): void {
+  void showVoiceRecallPageOrNotify({
+    title: getMessage('app_name'),
+    message: getMessage('voice_recall_notification_cancelled')
+  })
+}
+
+/**
+ * 向 offscreen 发取消；无文档 / 失败仅日志。
+ */
+async function requestCancelOffscreenDictation(): Promise<void> {
+  try {
+    await chrome.runtime.sendMessage({
+      scope: 'offscreen',
+      type: 'CANCEL_SPEECH_DICTATION'
+    })
+  } catch (error) {
+    logger.info('VoiceRecall', '取消 offscreen 听写消息未送达（可忽略）', {
+      error: error instanceof Error ? error.message : String(error)
+    })
+  }
+}
+
 /**
  * 仅 offscreen 听写；失败一律通知，绝不调 sidePanel.open。
  */
 export async function runVoiceDictationPreferOffscreen(): Promise<
   | { ok: true; transcript: string; dictationPath: VoiceDictationPath }
-  | { ok: false; reason: 'unclear' | 'not_allowed' | 'disabled' }
+  | { ok: false; reason: 'unclear' | 'not_allowed' | 'disabled' | 'cancelled' }
 > {
   const lang = await resolveSpeechLang()
 
@@ -104,6 +158,10 @@ export async function runVoiceDictationPreferOffscreen(): Promise<
     const errorCode = response && 'error' in response ? response.error : 'empty'
     logger.info('VoiceRecall', 'offscreen 听写未成功', { error: errorCode })
 
+    if (errorCode === 'cancelled') {
+      return { ok: false, reason: 'cancelled' }
+    }
+
     if (errorCode === 'not_allowed') {
       await markMicNotGrantedFromOffscreen()
       return { ok: false, reason: 'not_allowed' }
@@ -116,6 +174,8 @@ export async function runVoiceDictationPreferOffscreen(): Promise<
       error: error instanceof Error ? error.message : String(error)
     })
     return { ok: false, reason: 'unclear' }
+  } finally {
+    await closeOffscreenDocumentIfPresent()
   }
 }
 
@@ -222,57 +282,69 @@ async function openPanelForMicGrantOnGesture(): Promise<void> {
 
 /** offscreen 听写 → Recall → 信度门 → 开标签或交接通知（永不 open 面板）。 */
 async function runOffscreenRecallFlow(): Promise<void> {
-  const dictation = await runVoiceDictationPreferOffscreen()
-  if (!dictation.ok) {
-    if (dictation.reason === 'not_allowed') {
-      void showVoiceRecallNotification({
-        title: getMessage('app_name'),
-        message: getMessage('voice_recall_notification_mic_grant_guide'),
-        openSidePanelOnClick: true
-      })
-    } else if (dictation.reason === 'unclear') {
+  // 启动即时反馈：按键当下就知道在听（不 await，避免拖住听写）
+  emitVoiceShortcutStartupListeningFeedback()
+
+  voiceShortcutSessionPhase = 'listening'
+  try {
+    const dictation = await runVoiceDictationPreferOffscreen()
+    if (!dictation.ok) {
+      if (dictation.reason === 'cancelled') {
+        // 重入路径已发取消反馈
+        return
+      }
+      if (dictation.reason === 'not_allowed') {
+        void showVoiceRecallNotification({
+          title: getMessage('app_name'),
+          message: getMessage('voice_recall_notification_mic_grant_guide'),
+          openSidePanelOnClick: true
+        })
+      } else if (dictation.reason === 'unclear') {
+        void showVoiceRecallPageOrNotify({
+          title: getMessage('app_name'),
+          message: getMessage('voice_recall_notification_unclear')
+        })
+      }
+      return
+    }
+
+    logger.info('VoiceRecall', '开始 Recall（语音快捷键）', {
+      dictationPath: dictation.dictationPath,
+      cluePreview: dictation.transcript.slice(0, 80)
+    })
+
+    let result: RecallResult
+    try {
+      result = await recallService.recallWithClue(dictation.transcript, { entry: 'sidepanel' })
+    } catch (error) {
+      logger.error('VoiceRecall', 'Recall 失败', error)
       void showVoiceRecallPageOrNotify({
         title: getMessage('app_name'),
         message: getMessage('voice_recall_notification_unclear')
       })
-    }
-    return
-  }
-
-  logger.info('VoiceRecall', '开始 Recall（语音快捷键）', {
-    dictationPath: dictation.dictationPath,
-    cluePreview: dictation.transcript.slice(0, 80)
-  })
-
-  let result: RecallResult
-  try {
-    result = await recallService.recallWithClue(dictation.transcript, { entry: 'sidepanel' })
-  } catch (error) {
-    logger.error('VoiceRecall', 'Recall 失败', error)
-    void showVoiceRecallPageOrNotify({
-      title: getMessage('app_name'),
-      message: getMessage('voice_recall_notification_unclear')
-    })
-    return
-  }
-
-  if (shouldAutoOpenRecallResult(result) && result.topPick) {
-    const open = await autoOpenRecallCandidate(result.topPick, dictation.transcript)
-    if (open.opened) {
       return
     }
-    // 导航失败：不写学习正例；交接完整结果
+
+    if (shouldAutoOpenRecallResult(result) && result.topPick) {
+      const open = await autoOpenRecallCandidate(result.topPick, dictation.transcript)
+      if (open.opened) {
+        return
+      }
+      // 导航失败：不写学习正例；交接完整结果
+      await handoffLowConfidenceAndNotify(dictation.transcript, result)
+      return
+    }
+
+    if (isVoiceRecallEmptyNoMatch(result)) {
+      await handoffNoMatchAndNotify(dictation.transcript, result)
+      return
+    }
+
+    // need_a_clue / 分差不足 / 仅 alsoPossible → 通知呈现，不强开
     await handoffLowConfidenceAndNotify(dictation.transcript, result)
-    return
+  } finally {
+    voiceShortcutSessionPhase = 'idle'
   }
-
-  if (isVoiceRecallEmptyNoMatch(result)) {
-    await handoffNoMatchAndNotify(dictation.transcript, result)
-    return
-  }
-
-  // need_a_clue / 分差不足 / 仅 alsoPossible → 通知呈现，不强开
-  await handoffLowConfidenceAndNotify(dictation.transcript, result)
 }
 
 /**
@@ -287,6 +359,16 @@ export async function handleVoiceRecallOpenCommand(): Promise<void> {
     // —— 同步分流（此块在第一个 await 之前）——
     if (cache.ready && cache.voiceRecallOpenEnabled === false) {
       logger.info('VoiceRecall', '语音快捷键已关（缓存），忽略')
+      return
+    }
+
+    // 重入：听写中再按 = 取消，不叠开
+    const reentry = resolveVoiceShortcutReentryAction(voiceShortcutSessionPhase)
+    if (reentry === 'cancel') {
+      const feedback = resolveVoiceShortcutStartupFeedbackPhase('cancel')
+      logger.info('VoiceRecall', '语音快捷键重入取消', { feedback })
+      emitVoiceShortcutCancelledFeedback()
+      await requestCancelOffscreenDictation()
       return
     }
 
@@ -310,6 +392,7 @@ export async function handleVoiceRecallOpenCommand(): Promise<void> {
     }
     await runOffscreenRecallFlow()
   } catch (error) {
+    voiceShortcutSessionPhase = 'idle'
     logger.warn('VoiceRecall', '语音快捷键命令意外失败（已吞，不抛命令分发）', {
       error: error instanceof Error ? error.message : String(error)
     })
