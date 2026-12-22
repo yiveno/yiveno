@@ -48,28 +48,6 @@ export function isPushDeadLetterBlocking(
   return entry.updatedAtAtFailure === itemUpdatedAt
 }
 
-/** 统计仍有效（未因编辑失效）的死信条数；itemsById 缺省时按表长度计。 */
-export function countActivePushDeadLetters(
-  deadLetters: PushDeadLetters | undefined,
-  itemsById?: ReadonlyMap<string, { updatedAt: string }>
-): number {
-  if (!deadLetters) {
-    return 0
-  }
-  const entries = Object.entries(deadLetters)
-  if (!itemsById) {
-    return entries.length
-  }
-  let count = 0
-  for (const [id, entry] of entries) {
-    const item = itemsById.get(id)
-    if (!item || isPushDeadLetterBlocking(entry, item.updatedAt)) {
-      count += 1
-    }
-  }
-  return count
-}
-
 /**
  * 合并新隔离：已有则累加计数并刷新 lastFailedAt / updatedAtAtFailure。
  */
