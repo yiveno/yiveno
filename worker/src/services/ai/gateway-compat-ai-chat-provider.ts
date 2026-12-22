@@ -34,6 +34,7 @@ import {
   pickRateLimitHeaders,
   sanitizeAiProviderDetails
 } from './ai-provider-error'
+import { HOSTED_UPSTREAM_ATTEMPT_TIMEOUT_MS } from './hosted-provider-budget'
 
 const PROVIDER_ID = 'gateway-compat'
 
@@ -341,7 +342,8 @@ export const gatewayCompatAiChatProvider: AiChatProvider = {
       response = await fetch(completionsUrl, {
         method: 'POST',
         headers: buildAuthHeaders(env, apiKey),
-        body
+        body,
+        signal: AbortSignal.timeout(HOSTED_UPSTREAM_ATTEMPT_TIMEOUT_MS)
       })
     } catch (err) {
       const kind = classifyFetchFailure(err)

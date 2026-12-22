@@ -80,7 +80,8 @@ export async function handleLinkFailureRateOutcome(input: LinkFailureRateHookInp
     failureCount: t.failureCount,
     consecutiveFailures: t.consecutiveFailures,
     recordedAt: Date.now(),
-    ...(input.httpStatus != null ? { httpStatus: input.httpStatus } : {})
+    ...(input.httpStatus != null ? { httpStatus: input.httpStatus } : {}),
+    ...(input.errorCode != null ? { errorCode: input.errorCode } : {})
   }
 
   await handleProbeSampleIngest(sample, { forceImmediateFlush: true })

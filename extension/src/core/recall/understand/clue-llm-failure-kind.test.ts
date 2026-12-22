@@ -83,8 +83,26 @@ describe('classifyClueLlmFailure', () => {
     )
   })
 
-  it('500 → provider_error', () => {
+  it('500 无 failureKind → provider_error（旧 Worker）', () => {
     expect(classifyClueLlmFailure({ status: 500 })).toBe('provider_error')
+  })
+
+  it('500 + failureKind=timeout → timeout（非 provider_error）', () => {
+    expect(classifyClueLlmFailure({ status: 500, workerFailureKind: 'timeout' })).toBe('timeout')
+  })
+
+  it('500 + failureKind=network → network', () => {
+    expect(classifyClueLlmFailure({ status: 500, workerFailureKind: 'network' })).toBe('network')
+  })
+
+  it('500 + failureKind=upstream_5xx → provider_error', () => {
+    expect(classifyClueLlmFailure({ status: 500, workerFailureKind: 'upstream_5xx' })).toBe(
+      'provider_error'
+    )
+  })
+
+  it('500 + failureKind=auth_failed → auth', () => {
+    expect(classifyClueLlmFailure({ status: 500, workerFailureKind: 'auth_failed' })).toBe('auth')
   })
 
   it('其它 status → unknown', () => {

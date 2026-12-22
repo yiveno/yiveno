@@ -89,6 +89,61 @@ describe('createHostedClueUnderstandApiCompleter 429 tier', () => {
   })
 })
 
+describe('createHostedClueUnderstandApiCompleter 500 failureKind', () => {
+  it('failureKind=timeout → HostedCompleteError.kind=timeout（非 provider_error）', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: 'hosted_complete_failed',
+          failureKind: 'timeout',
+          retryable: true,
+          providerStatus: 408,
+          vendorCode: 'deadline',
+          latencyMs: 4501
+        }),
+        { status: 500, headers: { 'content-type': 'application/json' } }
+      )
+    ) as typeof fetch
+
+    const complete = createHostedClueUnderstandApiCompleter(
+      async () => 'token',
+      'http://localhost:8787'
+    )
+    await expect(complete(messages, { taskKind: 'nlu' })).rejects.toMatchObject({
+      name: 'HostedCompleteError',
+      kind: 'timeout',
+      providerStatus: 408,
+      vendorCode: 'deadline',
+      retryable: true
+    })
+  })
+
+  it('failureKind=upstream_5xx → provider_error + 归因字段', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: 'hosted_complete_failed',
+          failureKind: 'upstream_5xx',
+          retryable: true,
+          providerStatus: 503
+        }),
+        { status: 500, headers: { 'content-type': 'application/json' } }
+      )
+    ) as typeof fetch
+
+    const complete = createHostedClueUnderstandApiCompleter(
+      async () => 'token',
+      'http://localhost:8787'
+    )
+    await expect(complete(messages, { taskKind: 'nlu' })).rejects.toMatchObject({
+      kind: 'provider_error',
+      providerStatus: 503,
+      retryable: true,
+      workerFailureKind: 'upstream_5xx'
+    })
+  })
+})
+
 describe('createHostedClueUnderstandApiCompleterDetailed', () => {
   it('透传 Worker 拆分 prompt/completion token', async () => {
     const fetchMock = vi.fn().mockImplementation(

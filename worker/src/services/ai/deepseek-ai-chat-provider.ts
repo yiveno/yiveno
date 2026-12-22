@@ -31,6 +31,7 @@ import {
   pickRateLimitHeaders,
   sanitizeAiProviderDetails
 } from './ai-provider-error'
+import { HOSTED_UPSTREAM_ATTEMPT_TIMEOUT_MS } from './hosted-provider-budget'
 
 const PROVIDER_ID = 'deepseek'
 
@@ -215,7 +216,9 @@ export const deepseekAiChatProvider: AiChatProvider = {
       response = await fetch(completionsUrl, {
         method: 'POST',
         headers: buildGatewayByokHeaders(runToken),
-        body
+        body,
+        // 单次上游 Abort；Worker 总预算含至多 1 次重试，须小于扩展 client 超时
+        signal: AbortSignal.timeout(HOSTED_UPSTREAM_ATTEMPT_TIMEOUT_MS)
       })
     } catch (err) {
       const kind = classifyFetchFailure(err)

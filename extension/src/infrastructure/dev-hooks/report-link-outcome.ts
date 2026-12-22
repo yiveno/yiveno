@@ -32,11 +32,18 @@ function readOnline(): boolean {
   return true
 }
 
-function classifyCause(error: unknown): { cause: string; httpStatus?: number } {
+function classifyCause(error: unknown): {
+  cause: string
+  httpStatus?: number
+  errorCode?: string
+} {
   if (error instanceof HostedCompleteError) {
+    // httpStatus 优先上游 providerStatus，便于探针区分「Worker 500」与「上游 503」
+    const httpStatus = error.providerStatus ?? error.status
     return {
       cause: error.kind,
-      ...(error.status != null ? { httpStatus: error.status } : {})
+      ...(httpStatus != null ? { httpStatus } : {}),
+      ...(error.vendorCode != null ? { errorCode: error.vendorCode } : {})
     }
   }
   if (error instanceof WorkerApiError) {
@@ -95,6 +102,7 @@ export function reportLinkFailure(link: LinkFailureRateLinkName, error: unknown)
     ok: false,
     cause: classified.cause,
     ...(classified.httpStatus != null ? { httpStatus: classified.httpStatus } : {}),
+    ...(classified.errorCode != null ? { errorCode: classified.errorCode } : {}),
     online: readOnline(),
     host: readApiHost()
   })

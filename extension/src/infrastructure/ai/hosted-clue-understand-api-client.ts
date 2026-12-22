@@ -39,6 +39,16 @@ export interface HostedCompleteApiResponse {
   completionTokens?: number
   /** 429 路径：free | pro | anonymous（匿名试用终身档分流）。 */
   tier?: string
+  /** 500 hosted_complete_failed：Worker 真实失败类（timeout / upstream_5xx…）。 */
+  failureKind?: string
+  /** 500：Worker 是否判定可重试（观测；扩展不自行重试）。 */
+  retryable?: boolean
+  /** 500：上游 HTTP status。 */
+  providerStatus?: number
+  /** 500：厂商错误码。 */
+  vendorCode?: string
+  /** 500：Worker 侧逻辑请求耗时。 */
+  latencyMs?: number
   /** 成功路径偶发嵌套配额；429 失败路径 Worker 用顶层 used/limit/daily*。 */
   quota?: {
     used?: number
@@ -162,11 +172,19 @@ async function requestHostedCompleteDetailed(
   if (!response.ok) {
     const workerError = typeof payload.error === 'string' ? payload.error : undefined
     const tier = typeof payload.tier === 'string' ? payload.tier : undefined
+    const workerFailureKind =
+      typeof payload.failureKind === 'string' ? payload.failureKind : undefined
     const kind = classifyClueLlmFailure({
       status: response.status,
       ...(workerError !== undefined ? { workerError } : {}),
-      ...(tier !== undefined ? { tier } : {})
+      ...(tier !== undefined ? { tier } : {}),
+      ...(workerFailureKind !== undefined ? { workerFailureKind } : {})
     })
+    const providerStatus =
+      typeof payload.providerStatus === 'number' ? payload.providerStatus : undefined
+    const vendorCode = typeof payload.vendorCode === 'string' ? payload.vendorCode : undefined
+    const retryable = typeof payload.retryable === 'boolean' ? payload.retryable : undefined
+    const workerLatencyMs = typeof payload.latencyMs === 'number' ? payload.latencyMs : undefined
     logger.warn('ClueLlm', '托管请求非 2xx', {
       url,
       taskKind,
@@ -174,7 +192,21 @@ async function requestHostedCompleteDetailed(
       durationMs: Date.now() - startedAt,
       error: payload.error ?? response.statusText,
       ...(tier !== undefined ? { tier } : {}),
-      outcome: response.status === 429 ? 'quota' : 'http_error',
+      ...(workerFailureKind !== undefined ? { workerFailureKind } : {}),
+      ...(providerStatus !== undefined ? { providerStatus } : {}),
+      ...(vendorCode !== undefined ? { vendorCode } : {}),
+      ...(retryable !== undefined ? { retryable } : {}),
+      ...(workerLatencyMs !== undefined ? { workerLatencyMs } : {}),
+      outcome:
+        response.status === 429
+          ? 'quota'
+          : kind === 'timeout'
+            ? 'timeout'
+            : kind === 'network'
+              ? 'network_error'
+              : kind === 'provider_error'
+                ? 'provider_error'
+                : 'http_error',
       failureKind: kind
     })
     // 配额耗尽：信封立即校准；未扣配额的其它失败不回填假值
@@ -190,7 +222,12 @@ async function requestHostedCompleteDetailed(
       workerError || response.statusText || 'hosted_complete_failed',
       {
         status: response.status,
-        ...(quota ? { quota } : {})
+        ...(quota ? { quota } : {}),
+        ...(providerStatus !== undefined ? { providerStatus } : {}),
+        ...(vendorCode !== undefined ? { vendorCode } : {}),
+        ...(retryable !== undefined ? { retryable } : {}),
+        ...(workerFailureKind !== undefined ? { workerFailureKind } : {}),
+        ...(workerLatencyMs !== undefined ? { latencyMs: workerLatencyMs } : {})
       }
     )
     reportLinkFailure('hosted-understand', httpErr)

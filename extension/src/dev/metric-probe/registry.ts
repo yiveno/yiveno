@@ -143,7 +143,8 @@ export const PROBE_REGISTRY: Readonly<Record<string, ProbeRegistryEntry>> = {
       'sampleCount',
       'failureCount',
       'consecutiveFailures',
-      'httpStatus'
+      'httpStatus',
+      'errorCode'
     ],
     // value=失败比率 >0 即首报
     frequencyLadder: [0],

@@ -18,8 +18,10 @@ export type LinkFailureRateHookInput = {
   ok: boolean
   /** 现有 cause 枚举字面（闭集映射用）；成功时可省略 */
   cause?: string
-  /** HTTP 状态码（保留在 cause 槽，不剥） */
+  /** HTTP 状态码（优先上游 providerStatus；否则 Worker/客户端 status） */
   httpStatus?: number
+  /** 厂商 / Worker 稳定错误码（无用户正文） */
+  errorCode?: string
   /** 环境前置：hostname（localhost_down） */
   host?: string
   /** 浏览器在线态（offline 族） */

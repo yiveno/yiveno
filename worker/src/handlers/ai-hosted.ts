@@ -35,13 +35,11 @@ import {
   validateHostedSystemPrompt,
   type HostedCompleteTaskKind
 } from '../services/ai/hosted-system-prompts'
-import { AiProviderError, type AiProviderErrorKind } from '../services/ai/ai-provider-error'
+import {
+  completeWithHostedRetry,
+  toHostedCompleteFailureFields
+} from '../services/ai/hosted-provider-retry'
 import { error as logErrorLevel, info as logInfo } from '../utils/logger'
-
-/** hosted/complete catch：结构化失败 kind；非 AiProviderError → unknown。 */
-function resolveHostedCompleteFailureKind(err: unknown): AiProviderErrorKind {
-  return err instanceof AiProviderError ? err.kind : 'unknown'
-}
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string }
 
@@ -285,15 +283,24 @@ export async function handleHostedComplete(
 
     try {
       const completer = resolveAiChatCompleter(env)
-      const result = await completer.complete(env, {
-        messages,
-        maxTokens,
-        ...(body.temperature !== undefined ? { temperature: body.temperature } : {}),
-        model,
-        disableThinking: true,
-        taskKind,
-        priority: 'interactive'
-      })
+      const result = await completeWithHostedRetry(
+        () =>
+          completer.complete(env, {
+            messages,
+            maxTokens,
+            ...(body.temperature !== undefined ? { temperature: body.temperature } : {}),
+            model,
+            disableThinking: true,
+            taskKind,
+            priority: 'interactive'
+          }),
+        {
+          taskKind,
+          model,
+          subjectId: trial.trialRecord.installId,
+          isTrial: true
+        }
+      )
 
       const snapshot = await commitTrialHostedQuota(env, trial.trialToken, trial.trialRecord)
       const embed = trialEmbedSnapshotFromRecord(env, trial.trialRecord)
@@ -344,20 +351,38 @@ export async function handleHostedComplete(
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       const stack = err instanceof Error ? err.stack : undefined
-      // 与 hosted_complete_ok 对称：message=hosted_complete_failed，带 AiProviderError.kind；不记 clue/用户正文
+      const failure = toHostedCompleteFailureFields(err)
+      const latencyMs = Date.now() - startedAt
+      // outcome = 真实失败类（timeout/network/upstream_5xx…）；不再一律 provider_error
       logErrorLevel('hosted_complete_failed', {
         path: '/api/ai/hosted/complete',
         installId: trial.trialRecord.installId,
         isTrial: true,
         taskKind,
         model,
-        kind: resolveHostedCompleteFailureKind(err),
-        latencyMs: Date.now() - startedAt,
-        outcome: 'provider_error',
+        kind: failure.failureKind,
+        latencyMs,
+        outcome: failure.failureKind,
+        retryable: failure.retryable,
+        ...(failure.providerStatus !== undefined ? { providerStatus: failure.providerStatus } : {}),
+        ...(failure.vendorCode !== undefined ? { vendorCode: failure.vendorCode } : {}),
         detail: message,
         ...(stack ? { stack } : {})
       })
-      return errorJson({ error: 'hosted_complete_failed' }, 500, origin)
+      return errorJson(
+        {
+          error: 'hosted_complete_failed',
+          failureKind: failure.failureKind,
+          retryable: failure.retryable,
+          latencyMs,
+          ...(failure.providerStatus !== undefined
+            ? { providerStatus: failure.providerStatus }
+            : {}),
+          ...(failure.vendorCode !== undefined ? { vendorCode: failure.vendorCode } : {})
+        },
+        500,
+        origin
+      )
     }
   }
 
@@ -400,15 +425,19 @@ export async function handleHostedComplete(
 
   try {
     const completer = resolveAiChatCompleter(env)
-    const result = await completer.complete(env, {
-      messages,
-      maxTokens,
-      ...(body.temperature !== undefined ? { temperature: body.temperature } : {}),
-      model,
-      disableThinking: true,
-      taskKind,
-      priority: 'interactive'
-    })
+    const result = await completeWithHostedRetry(
+      () =>
+        completer.complete(env, {
+          messages,
+          maxTokens,
+          ...(body.temperature !== undefined ? { temperature: body.temperature } : {}),
+          model,
+          disableThinking: true,
+          taskKind,
+          priority: 'interactive'
+        }),
+      { taskKind, model, subjectId: userId }
+    )
 
     const snapshot = await commitHostedQuota(env, userId, quotaPeek.snapshot, quotaOpts)
 
@@ -442,21 +471,36 @@ export async function handleHostedComplete(
       origin
     )
   } catch (err) {
-    // provider 失败不扣（peek-then-commit）
+    // provider 失败不扣（peek-then-commit）；重试亦在 commit 前，配额至多扣一次
     const message = err instanceof Error ? err.message : String(err)
     const stack = err instanceof Error ? err.stack : undefined
-    // 与 hosted_complete_ok 对称：message=hosted_complete_failed，带 AiProviderError.kind；不记 clue/用户正文
+    const failure = toHostedCompleteFailureFields(err)
+    const latencyMs = Date.now() - startedAt
     logErrorLevel('hosted_complete_failed', {
       path: '/api/ai/hosted/complete',
       userId,
       taskKind,
       model,
-      kind: resolveHostedCompleteFailureKind(err),
-      latencyMs: Date.now() - startedAt,
-      outcome: 'provider_error',
+      kind: failure.failureKind,
+      latencyMs,
+      outcome: failure.failureKind,
+      retryable: failure.retryable,
+      ...(failure.providerStatus !== undefined ? { providerStatus: failure.providerStatus } : {}),
+      ...(failure.vendorCode !== undefined ? { vendorCode: failure.vendorCode } : {}),
       detail: message,
       ...(stack ? { stack } : {})
     })
-    return errorJson({ error: 'hosted_complete_failed' }, 500, origin)
+    return errorJson(
+      {
+        error: 'hosted_complete_failed',
+        failureKind: failure.failureKind,
+        retryable: failure.retryable,
+        latencyMs,
+        ...(failure.providerStatus !== undefined ? { providerStatus: failure.providerStatus } : {}),
+        ...(failure.vendorCode !== undefined ? { vendorCode: failure.vendorCode } : {})
+      },
+      500,
+      origin
+    )
   }
 }

@@ -1,7 +1,7 @@
 /**
  * Eval 专用：OpenAI 兼容 Chat Completions（DeepSeek / OpenAI / DashScope / Perplexity Orchestrator 等）。
  * 禁止接入产品主路径或数据平面。
- * 开发直连线索理解亦复用本函数，须与 hosted/clue 同 12s 预算。
+ * 开发直连线索理解亦复用本函数，须与 hosted/clue 同 CLUE_LLM_COMPLETE_TIMEOUT_MS 预算。
  */
 
 import { CLUE_LLM_COMPLETE_TIMEOUT_MS } from '@/core/recall/understand/clue-llm-timeout'

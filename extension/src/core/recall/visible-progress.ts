@@ -40,7 +40,7 @@ export const UNDERSTANDING_WAIT_TIER3_MS = 8_000
 
 /**
  * understanding 同阶段等待梯级 4（近线索 LLM 硬超时 · 毫秒）。
- * 对齐 `CLUE_LLM_COMPLETE_TIMEOUT_MS=12s`：提前软预期 rules_fallback，禁止网络归因。
+ * 对齐 `CLUE_LLM_COMPLETE_TIMEOUT_MS=14s`：提前软预期 rules_fallback，禁止网络归因。
  */
 export const UNDERSTANDING_WAIT_TIER4_MS = 10_000
 

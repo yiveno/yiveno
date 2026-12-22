@@ -9,10 +9,10 @@ export type ClueLlmFailureKind =
   | 'quota_daily' // 当日软盖用完（429 + daily_cap_exceeded）
   | 'trial_quota_exhausted' // 安装级试用 LLM 终身用尽（429 + quota_exceeded + tier=trial）
   | 'anonymous_quota_exhausted' // 存量兼容：旧 tier=anonymous（C2 后不应再签发）
-  | 'timeout' // 12 秒超时（AbortSignal TimeoutError / AbortError）
-  | 'network' // fetch 抛错（连不上 Worker / 断网）
+  | 'timeout' // 客户端 Abort 或 Worker failureKind=timeout（上游超时）
+  | 'network' // fetch 抛错或 Worker failureKind=network
   | 'auth' // 无 token 或 401（登录过期/缺失）
-  | 'provider_error' // Worker 500 hosted_complete_failed
+  | 'provider_error' // 上游 provider 返回的错误（5xx/限流/校验等；不含超时/网络/配额）
   | 'not_configured' // Worker 503 ai_provider_not_configured / kv_not_configured
   | 'empty_response' // 200 但无 text
   | 'unknown' // 以上都不是（最后手段；必须记日志）
@@ -33,6 +33,8 @@ export type ClassifyClueLlmFailureInput = {
   workerError?: string
   /** Worker 429 JSON 的 `tier`（精确相等；匿名试用分流）。 */
   tier?: string
+  /** Worker 500 JSON 的 `failureKind`（精确相等）。 */
+  workerFailureKind?: string
   /** 异常 `name`（TimeoutError / AbortError 等）。 */
   errorName?: string
   /** 已知语义捷径：无 token / 空 text。 */
@@ -90,6 +92,14 @@ export function classifyClueLlmFailure(input: ClassifyClueLlmFailureInput): Clue
     return 'not_configured'
   }
   if (status === 500) {
+    // 按 Worker 透传的 failureKind 拆类；缺字段时退回 provider_error（旧 Worker）
+    const fk = input.workerFailureKind
+    if (fk === 'timeout') return 'timeout'
+    if (fk === 'network') return 'network'
+    if (fk === 'auth_failed') return 'auth'
+    if (fk === 'misconfigured') return 'not_configured'
+    if (fk === 'empty_response') return 'empty_response'
+    // 其余上游 provider 错误（含 upstream_5xx / 限流 / 4xx）→ provider_error
     return 'provider_error'
   }
   return 'unknown'
@@ -99,15 +109,37 @@ export function classifyClueLlmFailure(input: ClassifyClueLlmFailureInput): Clue
  * 托管补全失败（带 kind；供 understand 层透传到 UI）。
  * message 仅供日志；UI 只读 kind / quota。
  */
+/** 上游归因字段（无用户内容；供日志 / 探针聚合）。 */
+export type HostedCompleteErrorAttribution = {
+  /** 上游 HTTP status（Worker providerStatus）。 */
+  providerStatus?: number
+  /** 厂商错误码。 */
+  vendorCode?: string
+  /** Worker 判定是否可重试（扩展侧不感知重试，仅观测）。 */
+  retryable?: boolean
+  /** Worker 原始 failureKind。 */
+  workerFailureKind?: string
+  /** Worker 报告的逻辑请求耗时。 */
+  latencyMs?: number
+}
+
 export class HostedCompleteError extends Error {
   readonly kind: ClueLlmFailureKind
   readonly status?: number
   readonly quota?: ClueLlmFailureQuotaSnapshot
+  readonly providerStatus?: number
+  readonly vendorCode?: string
+  readonly retryable?: boolean
+  readonly workerFailureKind?: string
+  readonly latencyMs?: number
 
   constructor(
     kind: ClueLlmFailureKind,
     message: string,
-    options?: { status?: number; quota?: ClueLlmFailureQuotaSnapshot }
+    options?: {
+      status?: number
+      quota?: ClueLlmFailureQuotaSnapshot
+    } & HostedCompleteErrorAttribution
   ) {
     super(message)
     this.name = 'HostedCompleteError'
@@ -117,6 +149,21 @@ export class HostedCompleteError extends Error {
     }
     if (options?.quota !== undefined) {
       this.quota = options.quota
+    }
+    if (options?.providerStatus !== undefined) {
+      this.providerStatus = options.providerStatus
+    }
+    if (options?.vendorCode !== undefined) {
+      this.vendorCode = options.vendorCode
+    }
+    if (options?.retryable !== undefined) {
+      this.retryable = options.retryable
+    }
+    if (options?.workerFailureKind !== undefined) {
+      this.workerFailureKind = options.workerFailureKind
+    }
+    if (options?.latencyMs !== undefined) {
+      this.latencyMs = options.latencyMs
     }
   }
 }
