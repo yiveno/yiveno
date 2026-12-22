@@ -14,6 +14,7 @@ import {
   getUserSubscription,
   insertBillingEvent,
   isSupabaseDataAccessError,
+  listSubscriptionsNeedingVerify,
   SupabaseDataAccessError,
   userExistsInProject
 } from './supabase'
@@ -28,11 +29,14 @@ type QueryResult = { data: unknown; error: { code?: string; message?: string } |
 function chainFor(result: QueryResult): Record<string, unknown> {
   const chain: Record<string, unknown> = {}
   const passthrough = () => chain
-  for (const key of ['select', 'eq', 'gt', 'is', 'order', 'limit', 'update', 'delete']) {
+  for (const key of ['select', 'eq', 'gt', 'is', 'order', 'limit', 'update', 'delete', 'or']) {
     chain[key] = passthrough
   }
   chain.maybeSingle = async () => result
   chain.single = async () => result
+  // list 类查询：await 整条链（无 maybeSingle）
+  chain.then = (resolve: (v: QueryResult) => unknown, reject?: (e: unknown) => unknown) =>
+    Promise.resolve(result).then(resolve, reject)
   // insert：可 await，也可继续 .select()
   chain.insert = () => {
     const insertChain = {
@@ -111,5 +115,12 @@ describe('supabase 错误折叠门禁', () => {
   test('getUserSubscription：无行（error=null, data=null）→ null', async () => {
     mockCreateClient({ data: null, error: null })
     expect(await getUserSubscription(env, 'u1')).toBeNull()
+  })
+
+  test('listSubscriptionsNeedingVerify：查询 error → 抛错不返空数组', async () => {
+    mockCreateClient({ data: null, error: { code: '08006', message: 'conn' } })
+    await expect(
+      listSubscriptionsNeedingVerify(env, new Date().toISOString(), 10)
+    ).rejects.toBeInstanceOf(SupabaseDataAccessError)
   })
 })

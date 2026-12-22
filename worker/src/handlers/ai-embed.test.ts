@@ -560,4 +560,42 @@ describe('handleEmbed 成功计费', () => {
     expect(kv.store.get(key)).toBe('2000')
     expect(aiCalls).toBe(0)
   })
+
+  test('订阅查询抛错 → 503，不折 Free、不调 AI、不扣配额', async () => {
+    const { SupabaseDataAccessError } = await import('../data-access/supabase')
+    mock.module('../services/ai/require-pro-user', () => ({
+      isActiveProUser: async () => {
+        throw new SupabaseDataAccessError('PGRST301')
+      }
+    }))
+    const { handleEmbed: handle } = await import('./ai-embed')
+    const userId = 'embed-sub-unavailable'
+    const day = utcDay()
+    const key = `embed_ai:${userId}:${day}`
+    const kv = createKvMock()
+    let aiCalls = 0
+    const response = await handle(
+      new Request('http://localhost/api/ai/embed', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ texts: ['hello'] })
+      }),
+      createEnv({
+        AI_USAGE_KV: kv as unknown as Env['AI_USAGE_KV'],
+        AI: {
+          run: async () => {
+            aiCalls += 1
+            return { data: [[0.1, 0.2]] }
+          }
+        }
+      }),
+      userId
+    )
+    expect(response.status).toBe(503)
+    const body = (await response.json()) as { error: string; tier?: string }
+    expect(body.error).toBe('subscription_status_failed')
+    expect(body.tier).toBeUndefined()
+    expect(aiCalls).toBe(0)
+    expect(kv.store.get(key)).toBeUndefined()
+  })
 })

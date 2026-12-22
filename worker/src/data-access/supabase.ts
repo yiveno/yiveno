@@ -491,12 +491,11 @@ export async function listSubscriptionsNeedingVerify(
       .limit(limit)
 
     if (error) {
-      logErrorMessage('[Supabase] 列出待对账订阅失败', { detail: toLogError(error) })
-      return []
+      throwQueryError('列出待对账订阅失败', error)
     }
     return (data || []) as Subscription[]
   } catch (err) {
-    logErrorMessage('[Supabase] 列出待对账订阅异常', { detail: toLogError(err) })
-    return []
+    if (isSupabaseDataAccessError(err)) throw err
+    throwQueryError('列出待对账订阅异常', err)
   }
 }

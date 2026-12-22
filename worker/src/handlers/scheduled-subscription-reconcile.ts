@@ -20,6 +20,14 @@ export async function handleScheduledSubscriptionReconcile(
 
   try {
     const result = await reconcileStaleActiveSubscriptions(env)
+    if (result.skipped) {
+      // 列表基础设施失败已在 reconcile 内记探针；本轮跳过、不重抛打挂 cron
+      info('[BillingReconcile] 定时对账本轮跳过', {
+        cron: controller.cron,
+        ...result
+      })
+      return
+    }
     info('[BillingReconcile] 定时对账完成', {
       cron: controller.cron,
       ...result

@@ -605,6 +605,56 @@ describe('hosted ai routes', () => {
     expect(data.dailyLimit).toBe(200)
   })
 
+  test('handleHostedQuota：订阅查询抛错 → 503，不折 Free', async () => {
+    const { SupabaseDataAccessError } = await import('../data-access/supabase')
+    mock.module('../services/ai/require-pro-user', () => ({
+      isActiveProUser: async () => {
+        throw new SupabaseDataAccessError('PGRST301')
+      }
+    }))
+    const { handleHostedQuota } = await import('../handlers/ai-hosted')
+    const response = await handleHostedQuota(
+      new Request('http://localhost/api/ai/hosted/quota'),
+      createBaseEnv(),
+      TEST_USER_ID
+    )
+    expect(response.status).toBe(503)
+    const body = (await response.json()) as { error: string; tier?: string }
+    expect(body.error).toBe('subscription_status_failed')
+    expect(body.tier).toBeUndefined()
+  })
+
+  test('handleHostedComplete：订阅查询抛错 → 503，不扣配额', async () => {
+    const { SupabaseDataAccessError } = await import('../data-access/supabase')
+    mock.module('../services/ai/require-pro-user', () => ({
+      isActiveProUser: async () => {
+        throw new SupabaseDataAccessError('PGRST301')
+      }
+    }))
+    const { handleHostedComplete } = await import('../handlers/ai-hosted')
+    const env = createBaseEnv()
+    const kv = env.AI_USAGE_KV as unknown as { store: Map<string, string> }
+    const putsBefore = kv.store.size
+
+    const response = await handleHostedComplete(
+      new Request('http://localhost/api/ai/hosted/complete', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          taskKind: 'nlu',
+          messages: validMessages('nlu')
+        })
+      }),
+      env,
+      TEST_USER_ID
+    )
+    expect(response.status).toBe(503)
+    const body = (await response.json()) as { error: string; tier?: string }
+    expect(body.error).toBe('subscription_status_failed')
+    expect(body.tier).toBeUndefined()
+    expect(kv.store.size).toBe(putsBefore)
+  })
+
   test('handleHostedComplete accepts valid parse messages（缺省 taskKind=nlu）', async () => {
     const { handleHostedComplete } = await importHostedHandlersAsPro()
     const originalFetch = globalThis.fetch

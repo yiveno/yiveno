@@ -6,6 +6,7 @@
 
 import type { Env } from '../types/env'
 import { isQuotaExemptUser } from '../config/ai-hosted'
+import { isSupabaseDataAccessError } from '../data-access/supabase'
 import { isActiveProUser } from '../services/ai/require-pro-user'
 import {
   commitTrialEmbedQuota,
@@ -448,7 +449,18 @@ export async function handleEmbed(
   }
 
   // C2：匿名终身 embed 已拆除；正式账号走日/月配额
-  const peek = await peekEmbedDailyQuota(env, userId, await isActiveProUser(env, userId))
+  // 订阅查询基础设施失败 → 503；禁止折 Free 限额并扣配额
+  let isPro: boolean
+  try {
+    isPro = await isActiveProUser(env, userId)
+  } catch (err) {
+    if (isSupabaseDataAccessError(err)) {
+      logInfo('embed_rejected', { reason: 'subscription_status_failed', userId })
+      return errorJson({ error: 'subscription_status_failed' }, 503, origin)
+    }
+    throw err
+  }
+  const peek = await peekEmbedDailyQuota(env, userId, isPro)
   if (!peek.allowed) {
     logInfo('embed_rejected', {
       reason: peek.reason,

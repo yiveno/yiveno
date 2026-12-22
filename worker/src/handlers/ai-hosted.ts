@@ -22,6 +22,7 @@ import {
   toHostedQuotaPublicSummary,
   toTrialHostedQuotaPublicSummary
 } from '../services/ai/hosted-quota-response'
+import { isSupabaseDataAccessError } from '../data-access/supabase'
 import { isActiveProUser } from '../services/ai/require-pro-user'
 import {
   commitTrialHostedQuota,
@@ -105,7 +106,16 @@ export async function handleHostedQuota(
     )
   }
 
-  const isPro = await isActiveProUser(env, userId)
+  // 订阅查询基础设施失败 → 503；禁止折成 Free 限额展示
+  let isPro: boolean
+  try {
+    isPro = await isActiveProUser(env, userId)
+  } catch (err) {
+    if (isSupabaseDataAccessError(err)) {
+      return errorJson({ error: 'subscription_status_failed' }, 503, origin)
+    }
+    throw err
+  }
   const snapshot = await getHostedQuotaSnapshot(env, userId, { isPro })
 
   return okJson(toHostedQuotaPublicSummary(snapshot, resolveHostedQuotaModelName(env)), origin)
@@ -405,7 +415,22 @@ export async function handleHostedComplete(
     }
   }
 
-  const isPro = await isActiveProUser(env, userId)
+  // 订阅查询基础设施失败 → 503；禁止折 Free 限额并 peek/扣配额
+  let isPro: boolean
+  try {
+    isPro = await isActiveProUser(env, userId)
+  } catch (err) {
+    if (isSupabaseDataAccessError(err)) {
+      logInfo('hosted_complete_rejected', {
+        reason: 'subscription_status_failed',
+        userId,
+        taskKind,
+        model
+      })
+      return errorJson({ error: 'subscription_status_failed' }, 503, origin)
+    }
+    throw err
+  }
   const quotaOpts = { isPro }
   // peek-then-commit：不足仍 429/503；provider 失败不扣
   const quotaPeek = await peekHostedQuota(env, userId, quotaOpts)

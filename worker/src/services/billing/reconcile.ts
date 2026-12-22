@@ -5,6 +5,7 @@
 import type { Subscription } from '@yiveno/types'
 import {
   getLatestUserSubscriptionRow,
+  isSupabaseDataAccessError,
   listSubscriptionsNeedingVerify,
   upsertSubscription
 } from '../../data-access/supabase'
@@ -129,9 +130,24 @@ export async function reconcileStaleActiveSubscriptions(env: Env): Promise<{
   scanned: number
   degraded: number
   errors: number
+  /** 列表查询基础设施失败时为 true：本轮跳过，不假装 scanned=0 业务空 */
+  skipped?: boolean
 }> {
   const olderThanIso = new Date(Date.now() - ENTITLEMENT_VERIFY_TTL_MS).toISOString()
-  const rows = await listSubscriptionsNeedingVerify(env, olderThanIso, 50)
+  let rows: Awaited<ReturnType<typeof listSubscriptionsNeedingVerify>>
+  try {
+    rows = await listSubscriptionsNeedingVerify(env, olderThanIso, 50)
+  } catch (err) {
+    if (isSupabaseDataAccessError(err)) {
+      // 探针：记错误后跳过本轮；禁止折成空列表当「无需对账」
+      logErrorMessage('[BillingReconcile] 列出待对账失败，跳过本轮', {
+        olderThanIso,
+        detail: err instanceof Error ? err.message : String(err)
+      })
+      return { scanned: 0, degraded: 0, errors: 1, skipped: true }
+    }
+    throw err
+  }
   let degraded = 0
   let errors = 0
 
