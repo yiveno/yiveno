@@ -73,6 +73,7 @@ const {
   runSignOutSyncThenClear,
   signOutDialogBranch,
   signOutDialogBusy,
+  signOutBusyAction,
   signOutDialogOpen,
   signOutError,
   signOutExportAwaitingSaveConfirm,
@@ -230,9 +231,7 @@ const signOutButtonsDisabled = computed(
       >
         {{ signOutExportCompositionCopy }}
       </p>
-      <p v-if="signOutProgressLabel" class="settings-section-copy settings-sign-out-progress">
-        {{ signOutProgressLabel }}
-      </p>
+      <!-- busy 文案只落在触发钮 busyLabel；无独立进度信息 → 不渲染进度行（禁与按钮重复） -->
     </div>
 
     <template v-if="signOutError" #error>{{ signOutError }}</template>
@@ -251,9 +250,9 @@ const signOutButtonsDisabled = computed(
       <AppButton
         v-if="signOutExportAwaitingSaveConfirm"
         type="button"
-        :busy="signingOut"
-        :busy-label="t('settings_account_signing_out')"
-        :disabled="signingOut"
+        :busy="signOutBusyAction === 'clear'"
+        :busy-label="signOutProgressLabel || t('settings_account_signing_out')"
+        :disabled="signingOut && signOutBusyAction !== 'clear'"
         variant="filled"
         @click="confirmSignOutExportSaved"
       >
@@ -274,9 +273,9 @@ const signOutButtonsDisabled = computed(
       <AppButton
         v-if="!signOutExportAwaitingSaveConfirm && signOutDialogBranch.kind === 'status_unknown'"
         type="button"
-        :busy="signingOut"
-        :busy-label="t('settings_account_signing_out')"
-        :disabled="signOutButtonsDisabled && !signingOut"
+        :busy="signOutBusyAction === 'anyway'"
+        :busy-label="signOutProgressLabel || t('settings_account_signing_out')"
+        :disabled="signOutButtonsDisabled && signOutBusyAction !== 'anyway'"
         variant="filled"
         tone="danger"
         @click="confirmSignOutAnyway"
@@ -288,9 +287,9 @@ const signOutButtonsDisabled = computed(
       <AppButton
         v-else-if="!signOutExportAwaitingSaveConfirm && signOutDialogBranch.kind === 'all_synced'"
         type="button"
-        :busy="signingOut"
-        :busy-label="t('settings_account_signing_out')"
-        :disabled="signOutButtonsDisabled && !signingOut"
+        :busy="signOutBusyAction === 'clear'"
+        :busy-label="signOutProgressLabel || t('settings_account_signing_out')"
+        :disabled="signOutButtonsDisabled && signOutBusyAction !== 'clear'"
         variant="filled"
         @click="confirmSignOutClear"
       >
@@ -305,9 +304,9 @@ const signOutButtonsDisabled = computed(
       >
         <AppButton
           type="button"
-          :busy="signingOut"
-          :busy-label="t('settings_account_signing_out')"
-          :disabled="signOutButtonsDisabled && !signingOut"
+          :busy="signOutBusyAction === 'anyway'"
+          :busy-label="signOutProgressLabel || t('settings_account_signing_out')"
+          :disabled="signOutButtonsDisabled && signOutBusyAction !== 'anyway'"
           variant="outlined"
           tone="danger"
           @click="confirmSignOutAnyway"
@@ -316,9 +315,9 @@ const signOutButtonsDisabled = computed(
         </AppButton>
         <AppButton
           type="button"
-          :busy="signOutDialogBusy || signingOut"
-          :busy-label="signOutProgressLabel || t('settings_account_signing_out')"
-          :disabled="signOutButtonsDisabled && !signingOut && !signOutDialogBusy"
+          :busy="signOutBusyAction === 'sync'"
+          :busy-label="signOutProgressLabel || t('settings_sign_out_syncing')"
+          :disabled="signOutButtonsDisabled && signOutBusyAction !== 'sync'"
           variant="filled"
           @click="runSignOutSyncThenClear"
         >
@@ -334,9 +333,9 @@ const signOutButtonsDisabled = computed(
       >
         <AppButton
           type="button"
-          :busy="signingOut"
-          :busy-label="t('settings_account_signing_out')"
-          :disabled="signOutButtonsDisabled && !signingOut"
+          :busy="signOutBusyAction === 'anyway'"
+          :busy-label="signOutProgressLabel || t('settings_account_signing_out')"
+          :disabled="signOutButtonsDisabled && signOutBusyAction !== 'anyway'"
           variant="outlined"
           tone="danger"
           @click="confirmSignOutAnyway"
@@ -345,9 +344,9 @@ const signOutButtonsDisabled = computed(
         </AppButton>
         <AppButton
           type="button"
-          :busy="exportWorking || signingOut"
-          :busy-label="signOutProgressLabel || t('settings_account_signing_out')"
-          :disabled="signOutButtonsDisabled && !signingOut && !exportWorking"
+          :busy="signOutBusyAction === 'export'"
+          :busy-label="signOutProgressLabel || t('settings_sign_out_exporting')"
+          :disabled="signOutButtonsDisabled && signOutBusyAction !== 'export'"
           variant="filled"
           @click="runSignOutExportThenClear"
         >
@@ -442,10 +441,6 @@ const signOutButtonsDisabled = computed(
 
 .settings-privacy-sync-consent__link:hover {
   color: var(--accent-hover);
-}
-
-.settings-sign-out-progress {
-  opacity: 0.85;
 }
 
 /* 导出分支构成明细：略弱于主警告，无明细时整段不渲染（零高度） */

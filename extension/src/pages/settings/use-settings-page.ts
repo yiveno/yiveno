@@ -496,8 +496,17 @@ export function useSettingsPage() {
   const signOutDialogOpen = ref(false)
   /** 退出弹窗内同步/导出进行中（与 signingOut 并列禁用按钮） */
   const signOutDialogBusy = ref(false)
-  /** 退出弹窗进度文案（同步中… / 退出中…） */
+  /**
+   * 退出弹窗 busy 文案（同步中… / 导出中… / 退出中…）。
+   * 仅给「触发当前操作」的那颗按钮作 busyLabel；禁止另挂进度行重复同一文案。
+   */
   const signOutProgressLabel = ref('')
+  /**
+   * 哪颗按钮触发了当前 busy（单点）：仅该钮换进行中文案，其余 disabled 且保留原文案。
+   * clear=退出登录/确认已保存；anyway=仍然退出；sync=同步后退出；export=导出后退出。
+   */
+  type SignOutBusyAction = 'clear' | 'anyway' | 'sync' | 'export'
+  const signOutBusyAction = ref<SignOutBusyAction | null>(null)
   /**
    * 开启同步同意后继续「同步后退出」。
    * privacy_sync 确认成功后若此标志为 true → 继续 flush + clear。
@@ -3085,6 +3094,7 @@ export function useSettingsPage() {
     openingSignOut.value = false
     signOutError.value = ''
     signOutProgressLabel.value = ''
+    signOutBusyAction.value = null
     signOutExportAwaitingSaveConfirm.value = false
     pendingSignOutAfterSyncEnable.value = false
   }
@@ -3092,6 +3102,7 @@ export function useSettingsPage() {
   async function openSignOutDialog() {
     signOutError.value = ''
     signOutProgressLabel.value = ''
+    signOutBusyAction.value = null
     pendingSignOutAfterSyncEnable.value = false
     if (!signedIn.value) {
       return
@@ -3146,10 +3157,16 @@ export function useSettingsPage() {
     resetSignOutEntryIdle()
   }
 
-  /** 清空本机后断开 session（用户主动退出唯一路径；失败可重试、幂等）。 */
-  async function confirmSignOutClear(): Promise<void> {
+  /**
+   * 清空本机后断开 session（用户主动退出唯一路径；失败可重试、幂等）。
+   * @param retainBusyAction 同步/导出/仍然退出链路续清时保留触发钮单点，不改成 clear。
+   */
+  async function confirmSignOutClear(options?: { retainBusyAction?: boolean }): Promise<void> {
     if (signingOut.value || signOutDialogBusy.value) {
       return
+    }
+    if (!options?.retainBusyAction || !signOutBusyAction.value) {
+      signOutBusyAction.value = 'clear'
     }
     signingOut.value = true
     signOutError.value = ''
@@ -3170,12 +3187,17 @@ export function useSettingsPage() {
     } finally {
       signingOut.value = false
       signOutProgressLabel.value = ''
+      signOutBusyAction.value = null
     }
   }
 
-  /** 仍然退出：跳过同步/导出，直接清空。 */
+  /** 仍然退出：跳过同步/导出，直接清空；busy 落在「仍然退出」钮。 */
   async function confirmSignOutAnyway(): Promise<void> {
-    await confirmSignOutClear()
+    if (signingOut.value || signOutDialogBusy.value) {
+      return
+    }
+    signOutBusyAction.value = 'anyway'
+    await confirmSignOutClear({ retainBusyAction: true })
   }
 
   /**
@@ -3202,9 +3224,11 @@ export function useSettingsPage() {
         confirmDialogAction.value = 'privacy_sync'
         return
       }
+      signOutBusyAction.value = 'sync'
       signOutDialogBusy.value = true
       signOutProgressLabel.value = t('settings_sign_out_syncing')
       signOutError.value = ''
+      let enableOk = false
       try {
         const enabled = await setSyncEnabled(true)
         if (!enabled.ok) {
@@ -3217,12 +3241,19 @@ export function useSettingsPage() {
           return
         }
         syncEnabled.value = enabled.syncPrefs.enabled
+        enableOk = true
       } catch {
         signOutError.value = t('settings_error_sync_prefs')
         return
       } finally {
         signOutDialogBusy.value = false
-        signOutProgressLabel.value = ''
+        if (!enableOk) {
+          signOutProgressLabel.value = ''
+          signOutBusyAction.value = null
+        }
+      }
+      if (!enableOk) {
+        return
       }
     }
 
@@ -3234,9 +3265,11 @@ export function useSettingsPage() {
     if (signingOut.value || signOutDialogBusy.value) {
       return
     }
+    signOutBusyAction.value = 'sync'
     signOutDialogBusy.value = true
     signOutProgressLabel.value = t('settings_sign_out_syncing')
     signOutError.value = ''
+    let okToClear = false
     try {
       const response = await runIncrementalMemorySync()
       if (!response.ok) {
@@ -3268,14 +3301,20 @@ export function useSettingsPage() {
         signOutError.value = t('settings_sign_out_sync_failed')
         return
       }
+      okToClear = true
     } catch {
       signOutError.value = t('settings_sign_out_sync_failed')
       return
     } finally {
       signOutDialogBusy.value = false
-      signOutProgressLabel.value = ''
+      if (!okToClear) {
+        signOutProgressLabel.value = ''
+        signOutBusyAction.value = null
+      }
     }
-    await confirmSignOutClear()
+    if (okToClear) {
+      await confirmSignOutClear({ retainBusyAction: true })
+    }
   }
 
   /** 导出后退出：先取保存 handle（保 user activation），再组装 zip 写入；取消/失败不清空。 */
@@ -3288,9 +3327,12 @@ export function useSettingsPage() {
     ) {
       return
     }
+    signOutBusyAction.value = 'export'
     exportWorking.value = true
     signOutProgressLabel.value = t('settings_sign_out_exporting')
     signOutError.value = ''
+    let okToClear = false
+    let awaitingSaveConfirm = false
     try {
       // 须在点击手势内先取 handle；大库组装不得抢在 picker 之前
       const filename = signOutPreservationZipFilename()
@@ -3321,6 +3363,7 @@ export function useSettingsPage() {
         }
         // 触发下载 ≠ 导出成功；等用户确认已保存
         signOutExportAwaitingSaveConfirm.value = true
+        awaitingSaveConfirm = true
         signOutProgressLabel.value = ''
         return
       }
@@ -3335,16 +3378,25 @@ export function useSettingsPage() {
         return
       }
       // saved_via_picker：写完才继续清空
+      okToClear = true
     } catch {
       signOutError.value = t('settings_sign_out_export_failed')
       return
     } finally {
       exportWorking.value = false
-      if (!signOutExportAwaitingSaveConfirm.value) {
-        signOutProgressLabel.value = ''
+      if (!okToClear) {
+        if (!awaitingSaveConfirm) {
+          signOutProgressLabel.value = ''
+          signOutBusyAction.value = null
+        } else {
+          // 等待「确认已保存」：释放 export busy，交由 clear 钮单点
+          signOutBusyAction.value = null
+        }
       }
     }
-    await confirmSignOutClear()
+    if (okToClear) {
+      await confirmSignOutClear({ retainBusyAction: true })
+    }
   }
 
   /** 下载回退：用户确认已保存后继续清空。 */
@@ -3353,7 +3405,8 @@ export function useSettingsPage() {
       return
     }
     signOutExportAwaitingSaveConfirm.value = false
-    await confirmSignOutClear()
+    signOutBusyAction.value = 'clear'
+    await confirmSignOutClear({ retainBusyAction: true })
   }
 
   /** 下载回退：用户表示未保存 / 取消确认 → 停留弹窗、不清空。 */
@@ -3887,6 +3940,7 @@ export function useSettingsPage() {
     runLoginMigrationImport,
     signOutDialogBranch,
     signOutDialogBusy,
+    signOutBusyAction,
     signOutDialogOpen,
     signOutError,
     signOutExportAwaitingSaveConfirm,

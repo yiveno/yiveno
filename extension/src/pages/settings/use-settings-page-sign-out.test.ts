@@ -737,4 +737,132 @@ describe('退出弹窗三分支', () => {
 
     expect(authSignOutMock).toHaveBeenCalledWith('clear_local')
   })
+
+  it('busy 单点：仍然退出仅 anyway 动作换文案；失败回 idle 复位', async () => {
+    fetchSyncStatusMock.mockResolvedValue(
+      okSyncStatus({ pendingPushCount: 2, localProfileSyncableCount: 0 })
+    )
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: false } })
+    let resolveSignOut!: (value: unknown) => void
+    authSignOutMock.mockReturnValue(
+      new Promise(resolve => {
+        resolveSignOut = resolve
+      })
+    )
+
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    await harness.api.openSignOutDialog()
+    expect(harness.api.signOutDialogBranch.value.kind).toBe('unsynced_cannot_sync')
+
+    const pending = harness.api.confirmSignOutAnyway()
+    expect(harness.api.signOutBusyAction.value).toBe('anyway')
+    expect(harness.api.signingOut.value).toBe(true)
+    expect(harness.api.signOutProgressLabel.value).toBe('settings_account_signing_out')
+    // 进度文案只服务触发钮；导出/同步旗标不得并行冒充 busy 源
+    expect(harness.api.exportWorking.value).toBe(false)
+    expect(harness.api.signOutDialogBusy.value).toBe(false)
+
+    resolveSignOut({
+      ok: false,
+      errorCode: 'AUTH_SIGN_OUT_FAILED'
+    })
+    await pending
+
+    expect(harness.api.signOutBusyAction.value).toBe(null)
+    expect(harness.api.signingOut.value).toBe(false)
+    expect(harness.api.signOutProgressLabel.value).toBe('')
+    expect(harness.api.signedIn.value).toBe(true)
+  })
+
+  it('busy 单点：同步后退出仅 sync 动作；同步阶段文案为同步中', async () => {
+    fetchSyncStatusMock.mockResolvedValue(okSyncStatus({ pendingPushCount: 2 }))
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: true } })
+    let resolveSync!: (value: unknown) => void
+    runIncrementalMemorySyncMock.mockReturnValue(
+      new Promise(resolve => {
+        resolveSync = resolve
+      })
+    )
+
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    harness.api.syncEnabled.value = true
+    await harness.api.openSignOutDialog()
+
+    const pending = harness.api.runSignOutSyncThenClear()
+    expect(harness.api.signOutBusyAction.value).toBe('sync')
+    expect(harness.api.signOutDialogBusy.value).toBe(true)
+    expect(harness.api.signingOut.value).toBe(false)
+    expect(harness.api.signOutProgressLabel.value).toBe('settings_sign_out_syncing')
+
+    resolveSync({ ok: false, errorCode: 'SYNC_INCREMENTAL_FAILED' })
+    await pending
+
+    expect(harness.api.signOutBusyAction.value).toBe(null)
+    expect(harness.api.signOutDialogBusy.value).toBe(false)
+    expect(harness.api.signOutProgressLabel.value).toBe('')
+  })
+
+  it('busy 单点：导出后退出仅 export 动作；导出阶段文案为导出中', async () => {
+    fetchSyncStatusMock.mockResolvedValue(
+      okSyncStatus({ pendingPushCount: 1, localProfileSyncableCount: 0 })
+    )
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: false } })
+    let resolveAcquire!: (value: unknown) => void
+    acquireSaveFilePickerHandleMock.mockReturnValue(
+      new Promise(resolve => {
+        resolveAcquire = resolve
+      })
+    )
+
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    await harness.api.openSignOutDialog()
+
+    const pending = harness.api.runSignOutExportThenClear()
+    expect(harness.api.signOutBusyAction.value).toBe('export')
+    expect(harness.api.exportWorking.value).toBe(true)
+    expect(harness.api.signingOut.value).toBe(false)
+    expect(harness.api.signOutProgressLabel.value).toBe('settings_sign_out_exporting')
+
+    resolveAcquire({ kind: 'cancelled' })
+    await pending
+
+    expect(harness.api.signOutBusyAction.value).toBe(null)
+    expect(harness.api.exportWorking.value).toBe(false)
+    expect(harness.api.signOutProgressLabel.value).toBe('')
+  })
+
+  it('busy 单点：全同步退出仅 clear 动作', async () => {
+    fetchSyncStatusMock.mockResolvedValue(okSyncStatus({ pendingPushCount: 0 }))
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: true } })
+    let resolveSignOut!: (value: unknown) => void
+    authSignOutMock.mockReturnValue(
+      new Promise(resolve => {
+        resolveSignOut = resolve
+      })
+    )
+
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    await harness.api.openSignOutDialog()
+    expect(harness.api.signOutDialogBranch.value.kind).toBe('all_synced')
+
+    const pending = harness.api.confirmSignOutClear()
+    expect(harness.api.signOutBusyAction.value).toBe('clear')
+    expect(harness.api.signOutProgressLabel.value).toBe('settings_account_signing_out')
+
+    resolveSignOut({
+      ok: true,
+      mode: 'clear_local',
+      clearedCount: 1,
+      syncedCount: 0,
+      releasedToLocalCount: 0
+    })
+    await pending
+
+    expect(harness.api.signOutBusyAction.value).toBe(null)
+    expect(harness.api.signOutProgressLabel.value).toBe('')
+  })
 })

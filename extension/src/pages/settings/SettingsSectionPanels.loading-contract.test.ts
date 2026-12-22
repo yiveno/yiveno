@@ -492,8 +492,36 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     expect(signInSlotAfter?.getAttribute('data-account-auth')).toBe('signed_out')
     expect(root.textContent).toContain('settings_account_sign_in_hint')
     expect(root.textContent).toContain('nav_sign_in')
-    expect(root.textContent).toContain('settings_account_details_heading')
-    expect(root.textContent).toContain('settings_account_plan')
+    // 未登录确认后：详细信息整块不渲染（无空壳）
+    expect(root.querySelector('[data-testid="settings-account-details"]')).toBeNull()
+    expect(root.textContent).not.toContain('settings_account_details_heading')
+    expect(root.textContent).not.toContain('settings_account_plan')
+  })
+
+  it('未登录不渲染详细信息块（称呼/名/邮箱/套餐）', async () => {
+    const page = basePage({
+      activeSection: refOf('account'),
+      signedIn: refOf(false),
+      authStateKnown: refOf(true),
+      accountSectionState: refOf<LoadState>('ready'),
+      identityState: refOf('unknown'),
+      preferredNameEditable: refOf(false),
+      subscriptionKnown: refOf(false),
+      subscriptionState: refOf<LoadState>('ready')
+    })
+    const root = mountWithPage(page)
+    await nextTick()
+
+    expect(root.querySelector('[data-testid="settings-sign-in-slot"]')).toBeTruthy()
+    expect(root.querySelector('[data-testid="settings-account-details"]')).toBeNull()
+    expect(root.textContent).not.toContain('settings_account_details_heading')
+    expect(root.textContent).not.toContain('settings_account_preferred_name')
+    expect(root.textContent).not.toContain('settings_account_name')
+    expect(root.textContent).not.toContain('settings_account_email')
+    expect(root.textContent).not.toContain('settings_account_plan')
+    // 设备区 / 删号区亦仅 signedIn
+    expect(root.textContent).not.toContain('settings_account_devices_heading')
+    expect(root.textContent).not.toContain('settings_privacy_delete_account')
   })
 
   it('CLS·2 账户主卡：pending/signed_in 均无登录槽；名/邮箱行只填充不增删', async () => {

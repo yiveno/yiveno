@@ -809,7 +809,8 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
         <!--
             登录 CTA 槽（仅 signed_out 挂 DOM；拓扑由本机快照首帧定）：
             · signed_in：不渲染
-            · signed_out：登录提示 + 登录按钮；名/邮箱/套餐仍在下方详细信息区
+            · signed_out：登录提示 + 登录按钮；详细信息整块不渲染（无空壳）
+            · pending（!authStateKnown）：不挂槽；详细信息仍挂骨架槽，signed_in 只填充
           -->
         <div
           v-if="authStateKnown && !signedIn"
@@ -830,8 +831,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           </AppButton>
         </div>
 
+        <!-- 详细信息：pending 或已登录才挂；未登录确认后整块不渲染（称呼/名/邮箱/套餐） -->
         <section
+          v-if="signedIn || !authStateKnown"
           class="settings-group app-outlined-group"
+          data-testid="settings-account-details"
           :aria-label="t('settings_account_details_heading')"
         >
           <AppOutlinedGroupLabel>{{ t('settings_account_details_heading') }}</AppOutlinedGroupLabel>
