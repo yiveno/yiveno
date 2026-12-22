@@ -286,12 +286,12 @@ bun run env:check:prod
 > **本机 NLU 试跑（Recall 理解阶段）：** `cd extension && bun run nlu:try -- "<clue>"` → 产品同款 `understandRecallClue`；可选 `DEEPSEEK_API_KEY` / `PARSE_GOLD_LLM_API_KEY` 等注入与 `yiveno.dev.clueLlm` 同源 completer（CLI 不走 Chrome 托管登录态）。规则强制：`bun run nlu:try:rules -- "<clue>"`（`NLU_TRY_FORCE_MODE=lexical`）。  
 > **配置位置：** 仓库 Settings → Secrets and variables → Actions。
 
-| Secret                                                             | 用途                                                                            | 必填                 |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------- | -------------------- |
-| `SUPABASE_URL` + `SUPABASE_ANON_KEY` + `SUPABASE_SERVICE_ROLE_KEY` | 消融 job 内 **mint** 短期会话（与本机脚本同源；**推荐**，不过期）               | 跑消融时与下行二选一 |
-| `RETRIEVAL_ABLATION_ACCESS_TOKEN`                                  | 消融用短期 **登录 Bearer**（会过期；仅当不想把 service role 放进 Actions 时用） | 跑消融时与上行二选一 |
-| `RETRIEVAL_ABLATION_API_BASE`                                      | embed API 基址；未设默认 `https://api.yiveno.com`                               | 可选                 |
-| `RETRIEVAL_ABLATION_USER_EMAIL`                                    | mint 目标邮箱；默认 `retrieval-ablation-local@yiveno.dev`                       | 可选                 |
+| Secret                                                             | 用途                                                                                                                                                                                                                                               | 必填                 |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `SUPABASE_URL` + `SUPABASE_ANON_KEY` + `SUPABASE_SERVICE_ROLE_KEY` | 消融本机：**admin mint JWT** → Worker `POST /api/auth/device-register`（`website_connect`）兑 **ydt_**（embed 仅认 ydt_/ytt_；裸 JWT → `unsupported_bearer`）。Actions 优先 `RETRIEVAL_ABLATION_MINT_TOKEN` → `/api/eval/mint-session` 直出 ydt_。 | 跑消融时与下行二选一 |
+| `RETRIEVAL_ABLATION_ACCESS_TOKEN`                                  | 消融用短期 **ydt\_ Bearer**（会过期；仅当不想把 service role 放进 Actions 时用）                                                                                                                                                                   | 跑消融时与上行二选一 |
+| `RETRIEVAL_ABLATION_API_BASE`                                      | embed API 基址；未设默认 `https://api.yiveno.com`                                                                                                                                                                                                  | 可选                 |
+| `RETRIEVAL_ABLATION_USER_EMAIL`                                    | mint 目标邮箱；默认 `retrieval-ablation-local@yiveno.dev`                                                                                                                                                                                          | 可选                 |
 
 ### 消融鉴权是什么
 

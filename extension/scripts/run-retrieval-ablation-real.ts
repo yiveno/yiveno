@@ -7,7 +7,9 @@
  * Token 解析顺序（均须经 Worker Bearer 鉴权；禁止绕过 / 硬编码入库）：
  *   1. RETRIEVAL_ABLATION_ACCESS_TOKEN
  *   2. worker_mint：RETRIEVAL_ABLATION_MINT_TOKEN → POST /api/eval/mint-session
- *   3. 本机 `.env*.local` 的 SUPABASE_* + service role：本地 admin mint
+ *   3. 本机 `.env*.local` 的 SUPABASE_* + service role：本地 admin mint **JWT**
+ *      → POST /api/auth/device-register（mode=website_connect）兑换 **ydt_**
+ *      （Worker embed 仅认 ydt_/ytt_；裸 JWT → 401 unsupported_bearer）
  *      （可选 RETRIEVAL_ABLATION_USER_EMAIL；默认 retrieval-ablation-local@yiveno.dev）
  *   4. localhost bridge：等待已登录扩展经 getWorkerApiAccessToken 推送
  *      （RETRIEVAL_ABLATION_TOKEN_BRIDGE=1 或缺 mint 凭据时启用）
@@ -47,6 +49,7 @@ import {
   type RetrievalAblationEmbedClient
 } from '../tests/eval/run-retrieval-ablation'
 import { WORKER_EMBEDDING_MODEL_HINT } from '../tests/eval/retrieval-ablation-fusion-constants'
+import { exchangeSupabaseJwtForDeviceToken } from '../tests/eval/retrieval-ablation-device-exchange'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(scriptDir, '../..')
@@ -518,15 +521,24 @@ async function resolveAccessToken(
     const minted = await mintAccessTokenViaSupabaseAdmin()
     tried.push(
       minted.ok
-        ? `supabase_admin_mint:${minted.email}`
+        ? `supabase_admin_mint_jwt:${minted.email}`
         : `supabase_admin_mint:fail:${minted.detail}`
     )
     if (minted.ok) {
-      return {
-        ok: true,
-        token: minted.token,
-        source: 'supabase_admin_mint',
-        detail: `email=${minted.email} userId=${minted.userId}（本机 generateLink+verifyOtp）`
+      // Worker embed 仅认 ydt_/ytt_：JWT 经 device-register（website_connect）兑换
+      const exchanged = await exchangeSupabaseJwtForDeviceToken(apiBase, minted.token)
+      tried.push(
+        exchanged.ok
+          ? `device_register_exchange:ok userId=${exchanged.userId}`
+          : `device_register_exchange:fail:${exchanged.detail}`
+      )
+      if (exchanged.ok) {
+        return {
+          ok: true,
+          token: exchanged.deviceToken,
+          source: 'supabase_admin_mint',
+          detail: `email=${minted.email} userId=${exchanged.userId}（admin JWT→device-register→ydt_）`
+        }
       }
     }
     // Actions 无本机扩展 bridge：mint 失败应立刻停，勿空等 90s
@@ -570,6 +582,132 @@ async function resolveAccessToken(
   }
 }
 
+/**
+ * 最小鉴权探活（v6 解阻）：resolve token（含 admin JWT→ydt_）+ 单条 embed。
+ * 不打印 / 不落盘 token；仅返回状态码与向量维度。
+ */
+export async function probeRetrievalAblationEmbedAuth(): Promise<{
+  ok: boolean
+  apiBase: string
+  tokenSource: string | null
+  tokenSourceDetail: string | null
+  tried: string[]
+  embedHttpStatus: number | null
+  embedError: string | null
+  embedReason: string | null
+  vectorDim: number | null
+  /** 向量元素是否全部有限（不回传向量本身） */
+  allFinite: boolean | null
+  /** L2 范数是否为正的有限数（不回传范数原值以外的向量） */
+  l2NormPositiveFinite: boolean | null
+  model: string | null
+}> {
+  loadLocalEnvFiles()
+  const apiBase = resolveApiBase()
+  const routeProbe = await probeApi(apiBase)
+  if (!routeProbe.ok) {
+    return {
+      ok: false,
+      apiBase,
+      tokenSource: null,
+      tokenSourceDetail: null,
+      tried: [`route_probe:fail:${routeProbe.detail}`],
+      embedHttpStatus: null,
+      embedError: 'route_unreachable',
+      embedReason: routeProbe.detail,
+      vectorDim: null,
+      allFinite: null,
+      l2NormPositiveFinite: null,
+      model: null
+    }
+  }
+
+  const tokenResolved = await resolveAccessToken(apiBase)
+  if (!tokenResolved.ok) {
+    return {
+      ok: false,
+      apiBase,
+      tokenSource: null,
+      tokenSourceDetail: null,
+      tried: tokenResolved.tried,
+      embedHttpStatus: null,
+      embedError: 'token_resolve_failed',
+      embedReason: tokenResolved.detail,
+      vectorDim: null,
+      allFinite: null,
+      l2NormPositiveFinite: null,
+      model: null
+    }
+  }
+
+  const response = await fetch(`${apiBase}/api/ai/embed`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${tokenResolved.token}`,
+      'content-type': 'application/json'
+    },
+    body: JSON.stringify({ texts: ['v6-unblock-ping'] })
+  })
+  const body: unknown = await response.json().catch(() => null)
+  const errObj =
+    typeof body === 'object' && body !== null
+      ? (body as { error?: unknown; reason?: unknown; success?: unknown; data?: unknown })
+      : null
+  const embedError =
+    errObj && typeof errObj.error === 'string' ? errObj.error : `http_${response.status}`
+  const embedReason = errObj && typeof errObj.reason === 'string' ? errObj.reason : null
+
+  if (!response.ok || !errObj || errObj.success !== true) {
+    return {
+      ok: false,
+      apiBase,
+      tokenSource: tokenResolved.source,
+      tokenSourceDetail: tokenResolved.detail,
+      tried: [`token:${tokenResolved.source}`],
+      embedHttpStatus: response.status,
+      embedError,
+      embedReason,
+      vectorDim: null,
+      allFinite: null,
+      l2NormPositiveFinite: null,
+      model: null
+    }
+  }
+
+  const data = errObj.data as { model?: unknown; dim?: unknown; embeddings?: unknown } | undefined
+  const embeddings = data && Array.isArray(data.embeddings) ? data.embeddings : null
+  const first = embeddings && Array.isArray(embeddings[0]) ? (embeddings[0] as number[]) : null
+  const dim =
+    typeof data?.dim === 'number' ? data.dim : first && first.length > 0 ? first.length : null
+  const model = typeof data?.model === 'string' ? data.model : null
+  let allFinite: boolean | null = null
+  let l2NormPositiveFinite: boolean | null = null
+  if (first && first.length > 0) {
+    allFinite = first.every(x => typeof x === 'number' && Number.isFinite(x))
+    let sumSq = 0
+    for (const x of first) {
+      sumSq += x * x
+    }
+    const norm = Math.sqrt(sumSq)
+    l2NormPositiveFinite = Number.isFinite(norm) && norm > 0
+  }
+
+  return {
+    ok: Boolean(dim && dim > 0 && allFinite && l2NormPositiveFinite),
+    apiBase,
+    tokenSource: tokenResolved.source,
+    tokenSourceDetail: tokenResolved.detail,
+    tried: [`token:${tokenResolved.source}`],
+    embedHttpStatus: response.status,
+    embedError: null,
+    embedReason: null,
+    vectorDim: dim,
+    allFinite,
+    l2NormPositiveFinite,
+    model
+  }
+}
+
 export async function runRetrievalAblationRealCli(): Promise<void> {
   loadLocalEnvFiles()
   const apiBase = resolveApiBase()
@@ -601,7 +739,7 @@ export async function runRetrievalAblationRealCli(): Promise<void> {
         '合法路径：',
         '  1) export RETRIEVAL_ABLATION_ACCESS_TOKEN=<扩展 getWorkerApiAccessToken>',
         '  2) RETRIEVAL_ABLATION_MINT_TOKEN → Worker /api/eval/mint-session（Actions 推荐）',
-        '  3) 本机 .env.shared.local 含 SUPABASE_* 时自动 admin mint',
+        '  3) 本机 .env.shared.local 含 SUPABASE_* 时 admin mint JWT → device-register 兑 ydt_',
         '  4) RETRIEVAL_ABLATION_TOKEN_BRIDGE=1 经 localhost 接收扩展推送',
         '不得用 fake embedding 代替本实验结论。'
       ].join('\n')
