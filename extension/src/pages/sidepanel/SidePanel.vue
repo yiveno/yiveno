@@ -3426,8 +3426,11 @@ onUnmounted(() => {
   padding-bottom: var(--recall-dock-clearance);
   padding-left: var(--space-md);
   overflow: hidden auto;
-  /* 五轮：滚动祖先禁锚点补偿（写在 html/shell 无效；位移记在三槽上） */
-  overflow-anchor: none;
+  /*
+   * 六轮：允许子树锚定（默认 auto）。
+   * 定高 ol 自带 overflow-anchor:none；三槽 data-cls-chrome-anchor + auto 承接释放收敛，
+   * 禁再整树 none（否则子锚失效，释放时三槽 CLS 回退）。
+   */
   overscroll-behavior: contain;
   scroll-behavior: smooth;
   /* both-edges：与等宽 padding 叠加后左右视觉间距仍相等 */

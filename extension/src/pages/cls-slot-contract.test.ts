@@ -506,7 +506,7 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
     expect(css).not.toMatch(/\.region-confirm-empty\.is-hidden\s*\{[\s\S]*?!important/)
   })
 
-  it('DEF-28 / H22 / 五轮：三槽门+邻域同门；pending/ready 共用 chrome-reserve；禁 turn cv', () => {
+  it('DEF-28 / H22 / 五轮+六轮：三槽门+邻域同门；chrome-reserve 共用后释放；禁 turn cv', () => {
     const conv = readSrc('sidepanel/components/RecallConversation.vue')
     const sidePanel = readSrc('sidepanel/SidePanel.vue')
     // H22 残余：挂载门含 saneFusionPending / sanePlaceholderCount；禁仅 hasAssistantResultCards
@@ -557,8 +557,12 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
     expect(conv).not.toMatch(
       /\.conversation-turn--assistant:has\(\[data-recall-neighborhood-anchor\]\)\s*\{[\s\S]*?content-visibility/
     )
-    // 五轮③：滚动祖先 .recall-body overflow-anchor:none
-    expect(sidePanel).toMatch(/\.recall-body\s*\{[\s\S]*?overflow-anchor:\s*none/)
+    // 六轮③：.recall-body 规则体禁属性行 overflow-anchor:none（注释可提，禁整树 none）
+    {
+      const bodyBlock = sidePanel.match(/\.recall-body\s*\{[\s\S]*?\n\}/)?.[0]
+      expect(bodyBlock).toBeTruthy()
+      expect(bodyBlock).not.toMatch(/^\s*overflow-anchor:\s*none\s*;/m)
+    }
     // 四轮/五轮：chrome-reserve = height 定高 + 残差 token（禁仅 min-height / 禁 9rem 盲预算）
     expect(conv).toMatch(/usesCandidatesChromeReserve/)
     expect(conv).toMatch(/assistant-turn-candidates--chrome-reserve/)
@@ -571,6 +575,12 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
     expect(conv).toMatch(/--recall-candidate-residual-note-top/)
     expect(conv).toMatch(/--recall-candidate-residual-open-source/)
     expect(conv).toMatch(/data-cls-chrome-reserve/)
+    // 六轮：ready 落定释放 + align-content:start 禁摊档 + 三槽锚定自证
+    expect(conv).toMatch(/CHROME_RESERVE_RELEASE_MS\s*=\s*64/)
+    expect(conv).toMatch(/function scheduleChromeReserveRelease\(turn: AssistantTurn\)/)
+    expect(conv).toMatch(/chromeReserveReleasedIds/)
+    expect(conv).toMatch(/data-cls-chrome-anchor/)
+    expect(conv).toMatch(/\.assistant-turn-candidates\s*\{[\s\S]*?align-content:\s*start/)
     {
       const reserveBlock = conv.match(
         /\.assistant-turn-candidates--chrome-reserve\s*\{[\s\S]*?\n\}/
@@ -578,8 +588,13 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
       expect(reserveBlock).toBeTruthy()
       expect(reserveBlock).toMatch(/\bheight:\s*calc\(/)
       expect(reserveBlock).toMatch(/overflow:\s*hidden/)
+      expect(reserveBlock).toMatch(/align-content:\s*start/)
+      expect(reserveBlock).toMatch(/overflow-anchor:\s*none/)
       expect(reserveBlock).not.toMatch(/^\s*min-height:\s*calc\(/m)
     }
+    expect(conv).toMatch(/\.assistant-turn-show-more\s*\{[\s\S]*?overflow-anchor:\s*auto/)
+    expect(conv).toMatch(/\.assistant-turn-copy--after-cards\s*\{[\s\S]*?overflow-anchor:\s*auto/)
+    expect(conv).toMatch(/\.assistant-turn-quick-feedback\s*\{[\s\S]*?overflow-anchor:\s*auto/)
     expect(conv).not.toMatch(/--recall-candidate-slot-top,\s*9rem/)
     expect(conv).not.toMatch(/--recall-candidate-slot-compact,\s*5\.25rem/)
     expect(conv).toMatch(/--recall-candidates-n/)

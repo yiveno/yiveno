@@ -1,8 +1,9 @@
 /**
- * CLS 批1 残余 + 五轮：卡后三件套挂载门 + pending/ready 共用 chrome-reserve + 邻域同门。
+ * CLS 批1 残余 + 五轮/六轮：卡后三件套挂载门 + chrome-reserve 共用后释放 + 邻域同门。
  * - pending 无卡亦挂三槽+邻域；pending/ready 槽高恒等、三槽 top 差 0
  * - 初筛→融合（5→1）三件套 top 恒等（chrome-reserve 冻结 pageSize）
- * - 理解行定高同帧；禁 turn 级 content-visibility；.recall-body overflow-anchor
+ * - 六轮：ready 落定释放定高；ol 高≈内容+gap；align-content:start；三槽 overflow-anchor
+ * - 理解行定高同帧；禁 turn 级 content-visibility
  * - 无结果 / 1 条直达不留空槽
  */
 import { readFileSync } from 'node:fs'
@@ -165,11 +166,21 @@ const SLOT_CSS = `
   .assistant-turn-candidates--sane-geometry-floor {
     box-sizing: border-box;
   }
+  .assistant-turn-candidates {
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
   .assistant-turn-candidates--chrome-reserve {
     box-sizing: border-box;
+    align-content: start;
     /* fixture：每槽 80px + gap 8；n 由 --recall-candidates-n */
     height: calc(80px * var(--recall-candidates-n, 1) + 8px * (var(--recall-candidates-n, 1) - 1));
     overflow: hidden;
+    overflow-anchor: none;
   }
   .assistant-turn-candidates--sane-screening > li {
     box-sizing: border-box;
@@ -578,7 +589,7 @@ describe('H22 残余 · 候选区定高与三件套 top', () => {
     expect(lead.classList.contains('assistant-turn-leading')).toBe(true)
   })
 
-  it('源码五轮：共用 chrome-reserve；邻域同门；禁 turn cv；recall-body overflow-anchor', () => {
+  it('源码五轮+六轮：共用后释放 chrome-reserve；邻域同门；三槽锚定；禁 turn cv', () => {
     const conv = readConv()
     const sidePanel = readFileSync(join(here, 'SidePanel.vue'), 'utf8')
     expect(conv).toMatch(/function candidatesReserveCount\(turn: AssistantTurn\): number/)
@@ -616,7 +627,17 @@ describe('H22 残余 · 候选区定高与三件套 top', () => {
     expect(conv).toMatch(/data-testid="assistant-turn-leading"/)
     expect(conv).not.toMatch(/\.conversation-turn\s*\{[\s\S]*?content-visibility:\s*auto/)
     expect(conv).not.toMatch(/contain-intrinsic-size:\s*auto\s+120px/)
-    expect(sidePanel).toMatch(/\.recall-body\s*\{[\s\S]*?overflow-anchor:\s*none/)
+    // 六轮：recall-body 规则体禁属性行 none；三槽 auto + 定高 ol none
+    {
+      const bodyBlock = sidePanel.match(/\.recall-body\s*\{[\s\S]*?\n\}/)?.[0]
+      expect(bodyBlock).toBeTruthy()
+      expect(bodyBlock).not.toMatch(/^\s*overflow-anchor:\s*none\s*;/m)
+    }
+    expect(conv).toMatch(/CHROME_RESERVE_RELEASE_MS\s*=\s*64/)
+    expect(conv).toMatch(/scheduleChromeReserveRelease/)
+    expect(conv).toMatch(/chromeReserveReleasedIds/)
+    expect(conv).toMatch(/data-cls-chrome-anchor/)
+    expect(conv).toMatch(/\.assistant-turn-candidates\s*\{[\s\S]*?align-content:\s*start/)
     expect(conv).toMatch(/usesCandidatesChromeReserve/)
     expect(conv).toMatch(/assistant-turn-candidates--chrome-reserve/)
     expect(conv).toMatch(
@@ -635,10 +656,55 @@ describe('H22 残余 · 候选区定高与三件套 top', () => {
       expect(reserveBlock).toBeTruthy()
       expect(reserveBlock).toMatch(/\bheight:\s*calc\(/)
       expect(reserveBlock).toMatch(/overflow:\s*hidden/)
+      expect(reserveBlock).toMatch(/align-content:\s*start/)
+      expect(reserveBlock).toMatch(/overflow-anchor:\s*none/)
       expect(reserveBlock).not.toMatch(/^\s*min-height:\s*calc\(/m)
     }
+    expect(conv).toMatch(/\.assistant-turn-show-more\s*\{[\s\S]*?overflow-anchor:\s*auto/)
+    expect(conv).toMatch(/\.assistant-turn-copy--after-cards\s*\{[\s\S]*?overflow-anchor:\s*auto/)
+    expect(conv).toMatch(/\.assistant-turn-quick-feedback\s*\{[\s\S]*?overflow-anchor:\s*auto/)
     expect(conv).not.toMatch(/--recall-candidate-slot-top,\s*9rem/)
     expect(conv).toMatch(/--recall-candidates-n/)
+  })
+
+  it('六轮 ready：释放后无定高；ol 高口径=内容高+gap（对拍 token 定高超额）', () => {
+    const conv = readConv()
+    // 释放门：released 集合短路 usesCandidatesChromeReserve
+    expect(conv).toMatch(
+      /function usesCandidatesChromeReserve\(turn: AssistantTurn\): boolean \{[\s\S]*?chromeReserveReleasedIds\.value\.has\(turn\.id\)/
+    )
+    expect(conv).toMatch(/markChromeReserveReleased/)
+    expect(conv).toMatch(/CHROME_RESERVE_RELEASE_MS\s*=\s*64/)
+    // 定高 5 卡 token（与 timeline structuralSlotPx 同构）> 短内容 → 须释放才收敛
+    const space = { '2xs': 4, xs: 8, sm: 12, lg: 24, xl: 32 }
+    const text = { body: 14, meta: 13, caption: 12 }
+    const lead = { snug: 1.4, relaxed: 1.5 }
+    const slot = (kind: 'top' | 'compact'): number => {
+      const padTop = space.xs + space.lg + space['2xs']
+      const title = text.body * lead.snug + space.xs
+      const body =
+        kind === 'top'
+          ? text.body * lead.relaxed * 4 + space.xs
+          : text.meta * lead.relaxed * 2 + space.xs
+      const reason =
+        kind === 'top'
+          ? space['2xs'] + text.meta * lead.relaxed * 2
+          : space['2xs'] + text.meta * lead.relaxed
+      const provenance = text.caption * lead.snug + space['2xs']
+      const note =
+        kind === 'top'
+          ? text.meta * lead.snug * 2 + space['2xs']
+          : text.caption * lead.snug + space['2xs']
+      return 2 + padTop + space.sm + title + body + reason + provenance + note + space.xl
+    }
+    const reserve5 = slot('top') + 4 * slot('compact') + 4 * space.xs
+    // 用户截图量级：定高 ≈1212–1225；短内容远小于定高 → 余量曾摊成卡间空档
+    expect(reserve5).toBeGreaterThan(1200)
+    expect(reserve5).toBeLessThan(1250)
+    // ready 收敛口径：内容高 + (n-1)*gap；释放后无 height 定高类承接
+    const contentShort5 = 180 + 4 * 160 + 4 * space.xs
+    expect(contentShort5).toBeLessThan(reserve5)
+    expect(conv).toMatch(/align-content:\s*start/)
   })
 
   it('空槽→填充：三件套高度恒等（定高只填充，禁撑高）', async () => {

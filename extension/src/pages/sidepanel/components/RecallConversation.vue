@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppModal from '@/ui/AppModal.vue'
@@ -440,11 +440,149 @@ function candidatesReserveCount(turn: AssistantTurn): number {
 }
 
 /**
+ * 六轮：ready 落定后释放 chrome-reserve（与 DEV cards_settled 同口径：双 rAF + 64ms）。
+ * pending 中取消排程并撤回已释放标记，避免融合期骤坍推三槽。
+ */
+const CHROME_RESERVE_RELEASE_MS = 64
+
+/** 已释放定高的助手 turn id（新 turn 不在集合内仍走 reserve）。 */
+const chromeReserveReleasedIds = ref<ReadonlySet<string>>(new Set())
+
+const chromeReserveReleaseTimers = new Map<string, ReturnType<typeof setTimeout>>()
+const chromeReserveReleaseRaf1 = new Map<string, number>()
+const chromeReserveReleaseRaf2 = new Map<string, number>()
+
+function clearChromeReserveReleaseSchedule(turnId: string): void {
+  const t = chromeReserveReleaseTimers.get(turnId)
+  if (t != null) {
+    clearTimeout(t)
+    chromeReserveReleaseTimers.delete(turnId)
+  }
+  const r1 = chromeReserveReleaseRaf1.get(turnId)
+  if (r1 != null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(r1)
+    chromeReserveReleaseRaf1.delete(turnId)
+  }
+  const r2 = chromeReserveReleaseRaf2.get(turnId)
+  if (r2 != null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(r2)
+    chromeReserveReleaseRaf2.delete(turnId)
+  }
+}
+
+function markChromeReserveReleased(turnId: string): void {
+  if (chromeReserveReleasedIds.value.has(turnId)) {
+    return
+  }
+  const next = new Set(chromeReserveReleasedIds.value)
+  next.add(turnId)
+  chromeReserveReleasedIds.value = next
+}
+
+function unmarkChromeReserveReleased(turnId: string): void {
+  if (!chromeReserveReleasedIds.value.has(turnId)) {
+    return
+  }
+  const next = new Set(chromeReserveReleasedIds.value)
+  next.delete(turnId)
+  chromeReserveReleasedIds.value = next
+}
+
+function scheduleChromeReserveRelease(turn: AssistantTurn): void {
+  if (turn.saneFusionPending) {
+    clearChromeReserveReleaseSchedule(turn.id)
+    unmarkChromeReserveReleased(turn.id)
+    return
+  }
+  if (!shouldMountAfterCardsChrome(turn)) {
+    clearChromeReserveReleaseSchedule(turn.id)
+    return
+  }
+  if (chromeReserveReleasedIds.value.has(turn.id)) {
+    return
+  }
+  if (
+    chromeReserveReleaseTimers.has(turn.id) ||
+    chromeReserveReleaseRaf1.has(turn.id) ||
+    chromeReserveReleaseRaf2.has(turn.id)
+  ) {
+    return
+  }
+
+  const turnId = turn.id
+  const armTimeout = (): void => {
+    const timer = setTimeout(() => {
+      chromeReserveReleaseTimers.delete(turnId)
+      const current = props.turns.find(row => row.id === turnId)
+      if (
+        current &&
+        current.role === 'assistant' &&
+        (current.saneFusionPending || !shouldMountAfterCardsChrome(current))
+      ) {
+        return
+      }
+      markChromeReserveReleased(turnId)
+    }, CHROME_RESERVE_RELEASE_MS)
+    chromeReserveReleaseTimers.set(turnId, timer)
+  }
+
+  if (typeof requestAnimationFrame !== 'function') {
+    armTimeout()
+    return
+  }
+  const raf1 = requestAnimationFrame(() => {
+    chromeReserveReleaseRaf1.delete(turnId)
+    const raf2 = requestAnimationFrame(() => {
+      chromeReserveReleaseRaf2.delete(turnId)
+      armTimeout()
+    })
+    chromeReserveReleaseRaf2.set(turnId, raf2)
+  })
+  chromeReserveReleaseRaf1.set(turnId, raf1)
+}
+
+watch(
+  () =>
+    props.turns
+      .filter((row): row is AssistantTurn => row.role === 'assistant')
+      .map(row => {
+        const pending = row.saneFusionPending ? 1 : 0
+        const mount = shouldMountAfterCardsChrome(row) ? 1 : 0
+        return `${row.id}:${pending}:${mount}`
+      })
+      .join('|'),
+  () => {
+    for (const row of props.turns) {
+      if (row.role === 'assistant') {
+        scheduleChromeReserveRelease(row)
+      }
+    }
+  },
+  { immediate: true }
+)
+
+onBeforeUnmount(() => {
+  for (const turnId of [...chromeReserveReleaseTimers.keys()]) {
+    clearChromeReserveReleaseSchedule(turnId)
+  }
+  for (const turnId of [...chromeReserveReleaseRaf1.keys()]) {
+    clearChromeReserveReleaseSchedule(turnId)
+  }
+  for (const turnId of [...chromeReserveReleaseRaf2.keys()]) {
+    clearChromeReserveReleaseSchedule(turnId)
+  }
+})
+
+/**
  * 时间线归因：candidates 长高推三槽。
- * 五轮：pending/ready **共用** chrome-reserve height 基准（含 SANE lock/floor 路径）；
+ * 五轮：pending / 未落定 ready **共用** chrome-reserve height 基准（含 SANE lock/floor）；
+ * 六轮：ready 落定后释放定高 → ol 收敛真实内容高，卡间恢复 token gap（禁定高余量摊档）。
  * 附注 / 打开原文残差段纳入槽高 token；溢出裁切，不推 show-more / after-cards。
  */
 function usesCandidatesChromeReserve(turn: AssistantTurn): boolean {
+  if (chromeReserveReleasedIds.value.has(turn.id)) {
+    return false
+  }
   if (!shouldMountAfterCardsChrome(turn)) {
     return false
   }
@@ -843,6 +981,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                 v-if="shouldMountAfterCardsChrome(turn)"
                 class="assistant-turn-show-more"
                 data-testid="assistant-turn-show-more"
+                data-cls-chrome-anchor="1"
                 :aria-hidden="
                   showMoreToggleVisible(turn) || visibleCapNoteLabel(turn) ? undefined : 'true'
                 "
@@ -885,6 +1024,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             class="assistant-turn-copy assistant-turn-copy--after-cards"
             :class="{ 'assistant-turn-copy--error': turn.tone === 'error' }"
             data-testid="assistant-turn-after-cards"
+            data-cls-chrome-anchor="1"
           >
             <template v-if="hasAssistantCopy(turn)">
               <template v-if="turn.textSegments && turn.textSegments.length > 0">
@@ -1038,6 +1178,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             v-if="shouldMountAfterCardsChrome(turn)"
             class="assistant-turn-quick-feedback"
             data-testid="assistant-turn-quick-feedback"
+            data-cls-chrome-anchor="1"
           >
             <button
               v-for="suggestion in turn.suggestions ?? []"
@@ -1639,6 +1780,8 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   max-height: calc(var(--text-meta) * var(--leading-relaxed) * 2);
   margin-top: var(--space-2xs);
   overflow: hidden;
+  /* 六轮：释放 chrome-reserve 收敛时优先锚定三槽（自证 data-cls-chrome-anchor） */
+  overflow-anchor: auto;
   font-size: var(--text-meta);
   line-height: var(--leading-relaxed);
   color: var(--on-surface-muted);
@@ -1768,6 +1911,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   max-height: calc(var(--space-xl) + var(--space-2xs));
   padding-top: var(--space-2xs);
   overflow: hidden;
+  overflow-anchor: auto;
   contain: size layout;
 }
 
@@ -1817,6 +1961,8 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 .assistant-turn-candidates {
   display: grid;
   gap: var(--space-xs);
+  /* 六轮：定高余量禁摊进卡间（行轨贴顶；与 Settings 侧栏同口径） */
+  align-content: start;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1836,10 +1982,12 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 }
 
 /*
- * 四轮机制：candidates 长高推三槽。
+ * 四轮/五轮机制：candidates 长高推三槽。
  * 作用元素 = ol；定高用 height（同 SANE；禁仅 min-height——内容可顶开推 show-more）。
  * 槽高 = 卡结构 token + 残差段（附注 clamp + 打开原文底边抬高）；禁盲加 rem。
  * 三槽同帧挂：data-cls-chrome-reserve + --recall-candidates-n 首帧即在。
+ * 六轮：align-content:start 禁余量摊档；overflow-anchor:none 定高期不做滚动锚；
+ * ready 落定后卸本类 → ol 高收敛内容；三槽 data-cls-chrome-anchor 承接释放锚定。
  */
 .assistant-turn-candidates--chrome-reserve {
   /* 残差：附注行（顶卡 2 行 meta / 余卡 1 行 caption）+ 打开原文底边 space-xl */
@@ -1869,12 +2017,15 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   );
 
   box-sizing: border-box;
-  /* 固定 height：落定只填充/裁切，禁顶开推三槽 */
+  align-content: start;
+  /* 固定 height：落定只填充/裁切，禁顶开推三槽；ready 落定后卸类收敛 */
   height: calc(
     var(--recall-candidate-slot-top) + (var(--recall-candidates-n, 1) - 1) *
       var(--recall-candidate-slot-compact) + (var(--recall-candidates-n, 1) - 1) * var(--space-xs)
   );
   overflow: hidden;
+  /* 定高/裁切期禁被选为滚动锚（释放收敛由三槽 auto 承接） */
+  overflow-anchor: none;
   contain: size layout;
 }
 
@@ -1938,6 +2089,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   max-height: calc(var(--space-2xs) + var(--space-xl) + var(--space-2xs));
   padding-top: var(--space-2xs);
   overflow: hidden;
+  overflow-anchor: auto;
   contain: size layout;
 }
 
