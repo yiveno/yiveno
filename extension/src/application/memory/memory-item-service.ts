@@ -536,6 +536,10 @@ export class MemoryItemService {
     }
 
     const updated = await this.repository.getById(id)
+    if (updated) {
+      // note 参与 embedding 文本 → force 重算
+      scheduleAsyncMemoryEmbedding(updated.id, { force: true })
+    }
     if (updated?.type === 'text_excerpt') {
       scheduleDebouncedExcerptCloudSync()
     }
@@ -559,6 +563,9 @@ export class MemoryItemService {
       body: input.body
     })
     const updated = await this.repository.getById(input.memoryItemId)
+    if (updated) {
+      scheduleAsyncMemoryEmbedding(updated.id, { force: true })
+    }
     if (updated?.type === 'text_excerpt') {
       scheduleDebouncedExcerptCloudSync()
     }
@@ -574,6 +581,9 @@ export class MemoryItemService {
       id: input.noteEntryId
     })
     const updated = await this.repository.getById(input.memoryItemId)
+    if (updated) {
+      scheduleAsyncMemoryEmbedding(updated.id, { force: true })
+    }
     if (updated?.type === 'text_excerpt') {
       scheduleDebouncedExcerptCloudSync()
     }

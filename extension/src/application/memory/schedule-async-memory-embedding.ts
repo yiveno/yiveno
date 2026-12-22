@@ -15,7 +15,10 @@ import {
   getCachedEmbeddingReuse,
   setCachedEmbeddingReuse
 } from '@/application/memory/memory-duplicate-reuse-cache'
-import { buildEmbeddingTextFromMemoryItem } from '@/core/memory/build-embedding-text'
+import {
+  buildEmbeddingTextFromMemoryItem,
+  CURRENT_EMBEDDING_TEXT_VERSION
+} from '@/core/memory/build-embedding-text'
 import { getEmbedReuseKey } from '@/core/memory/derive-memory-duplicate-key'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { getSessionEpoch } from '@/core/identity/session-epoch'
@@ -79,12 +82,17 @@ function sleep(ms: number): Promise<void> {
   })
 }
 
-function hasCurrentModelEmbedding(item: MemoryItem): boolean {
+/**
+ * 当前模型 + 当前文本版本的向量才算「已就绪」。
+ * 缺 embeddingTextVersion / 旧版 / 异模型 → 须回填。
+ */
+export function hasCurrentModelEmbedding(item: MemoryItem): boolean {
   const embedding = item.clues.embedding
   return (
     Array.isArray(embedding) &&
     embedding.length > 0 &&
-    item.clues.embeddingModel === WORKER_EMBEDDING_MODEL
+    item.clues.embeddingModel === WORKER_EMBEDDING_MODEL &&
+    item.clues.embeddingTextVersion === CURRENT_EMBEDDING_TEXT_VERSION
   )
 }
 
@@ -335,7 +343,8 @@ export async function runAsyncMemoryEmbedding(
           ...item.clues,
           embedding: [...vectorSource.embedding],
           embeddingModel: vectorSource.embeddingModel,
-          embeddingDim: vectorSource.embeddingDim || vectorSource.embedding.length
+          embeddingDim: vectorSource.embeddingDim || vectorSource.embedding.length,
+          embeddingTextVersion: CURRENT_EMBEDDING_TEXT_VERSION
         }
       }
       const putResult = await putEmbeddingWithQuotaRetry(repository, nextItem, embedEpochAtStart)
@@ -382,7 +391,8 @@ export async function runAsyncMemoryEmbedding(
         ...item.clues,
         embedding: vector,
         embeddingModel: result.model || WORKER_EMBEDDING_MODEL,
-        embeddingDim: result.dim || vector.length
+        embeddingDim: result.dim || vector.length,
+        embeddingTextVersion: CURRENT_EMBEDDING_TEXT_VERSION
       }
       // 不改 updatedAt：embedding ≠ 用户内容变更
     }

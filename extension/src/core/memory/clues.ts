@@ -38,6 +38,11 @@ export const MemoryCluesSchema = z.object({
   embeddingModel: z.string().optional(),
   /** embedding 维度 */
   embeddingDim: z.number().int().positive().optional(),
+  /**
+   * 生成该向量时的 embedding 文本拼接契约版本（见 CURRENT_EMBEDDING_TEXT_VERSION）。
+   * 缺省或旧版 → 须回填；与 embedding 同为仅本机字段。
+   */
+  embeddingTextVersion: z.number().int().positive().optional(),
   /** 来源 URL */
   sourceUrl: z.url().optional(),
   /** 来源域名（无路径） */

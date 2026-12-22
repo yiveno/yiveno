@@ -393,7 +393,8 @@ describe('手动摘录命题标题写回', () => {
     expect(written?.clues.titleSource).toBe('user')
     expect(written?.clues.summary).toBe('s')
     expect(written?.clues.keywords).toEqual(['keep'])
-    expect(scheduleAsyncMemoryEmbedding).not.toHaveBeenCalled()
+    // summary/keywords 写回亦须 force（titleWritten=false）
+    expect(scheduleAsyncMemoryEmbedding).toHaveBeenCalledWith(item.id, { force: true })
   })
 
   it('提议等于派生原文 → 保持 derived 不写 llm', async () => {
@@ -417,7 +418,33 @@ describe('手动摘录命题标题写回', () => {
     expect(written?.clues.title).toBe(derived)
     expect(written?.clues.titleSource).toBe('derived')
     expect(written?.clues.keywords).toEqual(['kw'])
-    expect(scheduleAsyncMemoryEmbedding).not.toHaveBeenCalled()
+    // keywords 参与 embedding 文本 → 须 force 重算（titleWritten=false）
+    expect(scheduleAsyncMemoryEmbedding).toHaveBeenCalledWith(item.id, { force: true })
+  })
+
+  it('forces embedding recompute when enrichment writes summary/keywords/tags/entities without title change', async () => {
+    const item = createTextExcerptMemoryItem({
+      ...owner,
+      payload: { selectedText: 'Body long enough for enrichment non-title write', pageTitle: 'P' },
+      clues: { title: 'Locked user title', titleSource: 'user' },
+      captureEntry: 'manual'
+    })
+    const { repo } = createRepoMock(item)
+    vi.mocked(buildMergedMemoryEnrichment).mockResolvedValue({
+      rule: { tags: ['t1'], keywords: ['k1'], entities: ['e1'] },
+      proposal: { summary: 'new summary', keywords: ['k1'], tags: ['t1'], entities: ['e1'] },
+      merged: {
+        tags: ['t1'],
+        keywords: ['k1'],
+        entities: ['e1'],
+        summary: 'new summary'
+      },
+      path: 'rule_plus_llm'
+    })
+
+    await expect(runAsyncMemoryLlmEnrichment(item.id, repo)).resolves.toBe('written')
+    expect(scheduleAsyncMemoryEmbedding).toHaveBeenCalledTimes(1)
+    expect(scheduleAsyncMemoryEmbedding).toHaveBeenCalledWith(item.id, { force: true })
   })
 
   it('enrichment 期间 embedding 写入后 re-get 不丢向量', async () => {

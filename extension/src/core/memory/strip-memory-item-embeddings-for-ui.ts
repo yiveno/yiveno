@@ -5,12 +5,13 @@
 
 import type { MemoryItem } from '@/core/memory/memory-item'
 
-/** 剥 clues.embedding / embeddingModel / embeddingDim；其余原样。 */
+/** 剥 clues.embedding / embeddingModel / embeddingDim / embeddingTextVersion；其余原样。 */
 export function stripMemoryItemEmbeddingsForUi(item: MemoryItem): MemoryItem {
   const clues = { ...item.clues }
   delete clues.embedding
   delete clues.embeddingModel
   delete clues.embeddingDim
+  delete clues.embeddingTextVersion
   return { ...item, clues }
 }
 

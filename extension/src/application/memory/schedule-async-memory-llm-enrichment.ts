@@ -430,7 +430,8 @@ export async function runAsyncMemoryLlmEnrichment(
     }
     rememberDomainProfileFromItem(nextItem, domainKey, epochAtStart)
 
-    if (titleWritten) {
+    // enrichment 任一字段写回均 force（summary/keywords 进拼接；tags/entities 同批失效口径）
+    if (changed) {
       scheduleAsyncMemoryEmbedding(itemId, { force: true })
     }
 

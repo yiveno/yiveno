@@ -121,8 +121,21 @@ export function getEnrichmentReuseKey(item: MemoryItem): string | null {
   }
 }
 
+/** 书签 embed 文本指纹：title/tags/summary/note（决定向量的字段；同 URL 文本不同不复用）。 */
+function bookmarkEmbedTextFingerprint(item: Extract<MemoryItem, { type: 'bookmark' }>): string {
+  const title = normalizeEmbedPart(item.clues.title ?? item.payload.title)
+  const tags = [...(item.clues.tags ?? [])]
+    .map(tag => tag.trim())
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b))
+    .join('\u001f')
+  const summary = normalizeEmbedPart(item.clues.summary)
+  const note = normalizeEmbedPart(item.clues.note)
+  return `${title}\n${tags}\n${summary}\n${note}`
+}
+
 /**
- * embedding 复用键：书签 = 规范化 URL；摘录 = pageTitle + 正文 + note。
+ * embedding 复用键：书签 = 规范化 URL + 文本指纹；摘录 = pageTitle + 正文 + note。
  */
 export function getEmbedReuseKey(item: MemoryItem): string | null {
   switch (item.type) {
@@ -131,7 +144,7 @@ export function getEmbedReuseKey(item: MemoryItem): string | null {
       if (!url) {
         return null
       }
-      return `embed:b:${canonicalizeBookmarkDuplicateUrl(url)}`
+      return `embed:b:${canonicalizeBookmarkDuplicateUrl(url)}\n${bookmarkEmbedTextFingerprint(item)}`
     }
     case 'text_excerpt': {
       const title = normalizeEmbedPart(item.payload.pageTitle)

@@ -26,6 +26,7 @@ import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
 import { mergeMemoryItemsByUpdatedAt } from '@/core/memory/merge-memory-items-by-updated-at'
 import { selectMemoryItemsToPush } from '@/core/memory/select-memory-items-to-push'
 import { requestTrialTokenForCloudNeed } from '@/application/auth/request-trial-token-for-cloud'
+import { scheduleEmbeddingMaintenanceAfterCloudPull } from '@/application/memory/ensure-memory-embedding-maintenance'
 import type {
   AccountSyncErrorCode,
   AuthConnectWebsiteResponse,
@@ -2514,6 +2515,8 @@ async function runIncrementalMemorySync(generation: {
 
     if (changedLocally.length > 0) {
       await memoryItemRepository.putMany(changedLocally)
+      // 云端条目无向量；写回后无感维护补缺（异模型/缺版本亦纳入扫描）
+      scheduleEmbeddingMaintenanceAfterCloudPull(changedLocally.length)
     }
 
     // pull 写回检查点：本阶段原始计数（禁止合成 1/1）

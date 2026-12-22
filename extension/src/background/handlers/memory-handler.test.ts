@@ -646,7 +646,8 @@ describe('memory-handler', () => {
         ...withEmbedding.clues,
         embedding: new Array(8).fill(0.1),
         embeddingModel: '@cf/baai/bge-m3',
-        embeddingDim: 8
+        embeddingDim: 8,
+        embeddingTextVersion: 1
       }
     }
 

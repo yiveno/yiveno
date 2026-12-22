@@ -28,7 +28,8 @@ describe('derive-memory-duplicate-key', () => {
     const key = serializeMemoryFoldKey(getMemoryFoldKey(item))
     expect(key).toBe('b:https://ai-bot.cn/')
     expect(getEnrichmentReuseKey(item)).toBe('enrich:b:https://ai-bot.cn/')
-    expect(getEmbedReuseKey(item)).toBe('embed:b:https://ai-bot.cn/')
+    // embed 键含 URL + 文本指纹；同 URL 无 title/tags/summary/note 时指纹为空
+    expect(getEmbedReuseKey(item)).toMatch(/^embed:b:https:\/\/ai-bot\.cn\//)
   })
 
   it('摘录：折叠与 enrichment 仅正文；embed 含 pageTitle + note', () => {
@@ -59,6 +60,45 @@ describe('derive-memory-duplicate-key', () => {
     )
     expect(getEnrichmentReuseKey(a)).toBe(getEnrichmentReuseKey(b))
     expect(getEmbedReuseKey(a)).not.toBe(getEmbedReuseKey(b))
+  })
+
+  it('does not reuse bookmark donor embedding when title, tags, summary, or note differ for same URL', () => {
+    const base = {
+      ownerId: 'o',
+      sourceLocalProfileId: 'p',
+      payload: { title: 'Same Title', url: 'https://www.Example.com/path/' }
+    } as const
+    const a = createBookmarkMemoryItem({
+      ...base,
+      clues: { title: 'Same Title', tags: ['a'], summary: 's1', note: 'n1' }
+    })
+    const bTitle = createBookmarkMemoryItem({
+      ...base,
+      payload: { ...base.payload, title: 'Other Title' },
+      clues: { title: 'Other Title', tags: ['a'], summary: 's1', note: 'n1' }
+    })
+    const bTags = createBookmarkMemoryItem({
+      ...base,
+      clues: { title: 'Same Title', tags: ['b'], summary: 's1', note: 'n1' }
+    })
+    const bSummary = createBookmarkMemoryItem({
+      ...base,
+      clues: { title: 'Same Title', tags: ['a'], summary: 's2', note: 'n1' }
+    })
+    const bNote = createBookmarkMemoryItem({
+      ...base,
+      clues: { title: 'Same Title', tags: ['a'], summary: 's1', note: 'n2' }
+    })
+    const sameText = createBookmarkMemoryItem({
+      ...base,
+      clues: { title: 'Same Title', tags: ['a'], summary: 's1', note: 'n1' }
+    })
+
+    expect(getEmbedReuseKey(a)).not.toBe(getEmbedReuseKey(bTitle))
+    expect(getEmbedReuseKey(a)).not.toBe(getEmbedReuseKey(bTags))
+    expect(getEmbedReuseKey(a)).not.toBe(getEmbedReuseKey(bSummary))
+    expect(getEmbedReuseKey(a)).not.toBe(getEmbedReuseKey(bNote))
+    expect(getEmbedReuseKey(a)).toBe(getEmbedReuseKey(sameText))
   })
 
   it('摘录 enrichment：过短或有 note 时不复用', () => {

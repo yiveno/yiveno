@@ -13,6 +13,12 @@ const MAX_NOTE = 400
 const MAX_KEYWORDS = 200
 const MAX_TOTAL = 2000
 
+/**
+ * 现行 embedding 文本拼接契约版本（title/excerpt|summary/note/keywords）。
+ * 改拼接字段集时递增；写向量时同写，缺/旧版视为须回填。
+ */
+export const CURRENT_EMBEDDING_TEXT_VERSION = 1
+
 function clip(value: string | undefined, max: number): string {
   const trimmed = value?.trim() ?? ''
   if (!trimmed) {

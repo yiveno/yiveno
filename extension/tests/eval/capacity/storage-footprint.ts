@@ -30,6 +30,7 @@ function stripEmbedding(item: MemoryItem): MemoryItem {
   delete clues.embedding
   delete clues.embeddingModel
   delete clues.embeddingDim
+  delete clues.embeddingTextVersion
   return { ...item, clues }
 }
 

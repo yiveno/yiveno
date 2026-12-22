@@ -1243,6 +1243,38 @@ describe('MemoryItemService listForKeywordRecall', () => {
   /**
    * AG-OPT-03：约束邻域按 type 保底配额；老摘录不得清空当日新书签。
    */
+  it('forces embedding recompute after updateNote, updateNoteEntry, and deleteNoteEntryForItem', async () => {
+    const item = createTextExcerptMemoryItem({
+      ownerId: 'o',
+      sourceLocalProfileId: 'p',
+      payload: {
+        selectedText: 'Note force recompute body for embedding text',
+        pageTitle: 'Note page'
+      },
+      clues: { note: 'old note' }
+    })
+    vi.mocked(memoryItemRepository.getById).mockResolvedValue(item)
+    const service = new MemoryItemService(memoryItemRepository)
+
+    await service.updateNote(item.id, 'appended note body for timeline')
+    expect(scheduleAsyncMemoryEmbedding).toHaveBeenCalledWith(item.id, { force: true })
+
+    vi.mocked(scheduleAsyncMemoryEmbedding).mockClear()
+    await service.updateNoteEntry({
+      memoryItemId: item.id,
+      noteEntryId: 'ne-1',
+      body: 'edited note entry body'
+    })
+    expect(scheduleAsyncMemoryEmbedding).toHaveBeenCalledWith(item.id, { force: true })
+
+    vi.mocked(scheduleAsyncMemoryEmbedding).mockClear()
+    await service.deleteNoteEntryForItem({
+      memoryItemId: item.id,
+      noteEntryId: 'ne-1'
+    })
+    expect(scheduleAsyncMemoryEmbedding).toHaveBeenCalledWith(item.id, { force: true })
+  })
+
   it('约束邻域：20000 摘录不得清空当日新书签', async () => {
     const todayBookmark = createBookmarkMemoryItem({
       ownerId: 'o',

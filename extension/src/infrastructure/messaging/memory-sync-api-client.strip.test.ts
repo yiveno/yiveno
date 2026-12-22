@@ -20,7 +20,8 @@ describe('stripLocalOnlyClueFieldsForCloud', () => {
       clues: {
         embedding: [0.1, 0.2],
         embeddingModel: 'test',
-        embeddingDim: 2
+        embeddingDim: 2,
+        embeddingTextVersion: 1
       }
     })
     expect(item.type).toBe('text_excerpt')
@@ -39,6 +40,7 @@ describe('stripLocalOnlyClueFieldsForCloud', () => {
     expect(stripped.clues.embedding).toBeUndefined()
     expect(stripped.clues.embeddingModel).toBeUndefined()
     expect(stripped.clues.embeddingDim).toBeUndefined()
+    expect(stripped.clues.embeddingTextVersion).toBeUndefined()
     // 本机原件不变
     expect(item.payload.dedupeSourceKey).toBe('https://example.com/strip')
   })

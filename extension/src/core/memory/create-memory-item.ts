@@ -55,6 +55,7 @@ function buildClues(
     embedding: base?.embedding ?? defaults.embedding,
     embeddingModel: base?.embeddingModel ?? defaults.embeddingModel,
     embeddingDim: base?.embeddingDim ?? defaults.embeddingDim,
+    embeddingTextVersion: base?.embeddingTextVersion ?? defaults.embeddingTextVersion,
     sourceUrl: base?.sourceUrl ?? defaults.sourceUrl,
     domain: base?.domain ?? defaults.domain,
     captureEntry: base?.captureEntry ?? captureEntry ?? defaults.captureEntry,

@@ -143,7 +143,8 @@ function excerptWithEmbedding(id: string): MemoryItem {
       dismissCount: 0,
       embedding: Array.from({ length: 8 }, (_, i) => i * 0.1),
       embeddingModel: '@cf/baai/bge-m3',
-      embeddingDim: 8
+      embeddingDim: 8,
+      embeddingTextVersion: 1
     }
   }
 }
@@ -166,6 +167,7 @@ describe('assemble-local-memory-export', () => {
     expect(stripped?.clues.embedding).toBeUndefined()
     expect(stripped?.clues.embeddingModel).toBeUndefined()
     expect(stripped?.clues.embeddingDim).toBeUndefined()
+    expect(stripped?.clues.embeddingTextVersion).toBeUndefined()
   })
 
   it('assembleCurrentOwnerLocalMemoryBackup 载荷不含 embedding', async () => {

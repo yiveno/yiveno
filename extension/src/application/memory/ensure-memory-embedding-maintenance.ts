@@ -27,6 +27,16 @@ let scheduleGeneration = 0
 let inFlight: Promise<MemoryEmbedBackfillResult | null> | null = null
 
 /**
+ * 云增量 pull 写回本机变化条目后：调度无感维护补缺向量。
+ */
+export function scheduleEmbeddingMaintenanceAfterCloudPull(changedLocallyCount: number): void {
+  if (changedLocallyCount <= 0) {
+    return
+  }
+  scheduleSilentMemoryEmbeddingMaintenance('cloud_sync_pull')
+}
+
+/**
  * 防抖调度无感维护（多次触发合并为最后一次）。
  */
 export function scheduleSilentMemoryEmbeddingMaintenance(

@@ -5,6 +5,17 @@
 
 import { requestPageExtractSummary } from '@/application/memory/extract-llm-client'
 import { scheduleAsyncMemoryEmbedding } from '@/application/memory/schedule-async-memory-embedding'
+
+/**
+ * auto_extract upsert 后调度 embed：更新分支 force 重算（摘要进拼接）。
+ */
+export function scheduleEmbeddingAfterAutoExtractUpsert(itemId: string, created: boolean): void {
+  if (created) {
+    scheduleAsyncMemoryEmbedding(itemId)
+    return
+  }
+  scheduleAsyncMemoryEmbedding(itemId, { force: true })
+}
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { urlsMatchForPreview } from '@/infrastructure/browser/capture-visible-tab-jpeg'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
@@ -173,7 +184,7 @@ async function runContentExtract(input: {
       pageTitle: page.title || existingTitle(existing) || input.urlKey,
       summary: llm.summary
     })
-    scheduleAsyncMemoryEmbedding(upserted.item.id)
+    scheduleEmbeddingAfterAutoExtractUpsert(upserted.item.id, upserted.created)
     void bumpMemoryVaultRevision().catch(error => {
       logger.warn('ContentExtract', '提炼后 bump vault revision 失败', error)
     })

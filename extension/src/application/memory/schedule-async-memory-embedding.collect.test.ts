@@ -22,7 +22,8 @@ function bookmark(id: string, createdAt: string, withEmbed: boolean): MemoryItem
       ? {
           embedding: [0.1, 0.2],
           embeddingModel: WORKER_EMBEDDING_MODEL,
-          embeddingDim: 2
+          embeddingDim: 2,
+          embeddingTextVersion: 1
         }
       : {}
   } as MemoryItem
@@ -45,7 +46,8 @@ function excerpt(id: string, withEmbed: boolean): MemoryItem {
       ? {
           embedding: [0.3],
           embeddingModel: WORKER_EMBEDDING_MODEL,
-          embeddingDim: 1
+          embeddingDim: 1,
+          embeddingTextVersion: 1
         }
       : {}
   } as MemoryItem

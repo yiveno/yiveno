@@ -99,7 +99,8 @@ describe('runAsyncMemoryEmbedding · force', () => {
         titleSource: 'llm',
         embedding: [0.1, 0.2, 0.3],
         embeddingModel: '@cf/baai/bge-m3',
-        embeddingDim: 3
+        embeddingDim: 3,
+        embeddingTextVersion: 1
       },
       captureEntry: 'manual'
     })

@@ -176,7 +176,10 @@ import {
   understandRecallClue,
   type UnderstandRecallClueResult
 } from '@/core/recall/understand/understand-recall-clue'
-import { requestWorkerEmbeddings } from '@/infrastructure/ai/embed-api-client'
+import {
+  requestWorkerEmbeddings,
+  WORKER_EMBEDDING_MODEL
+} from '@/infrastructure/ai/embed-api-client'
 import {
   gateWorkerEmbedRequest,
   tripEmbedQuotaBreakerFromError
@@ -1193,9 +1196,13 @@ export async function fuseHybridMatches(input: {
     { limit: HYBRID_KEYWORD_POOL, noteMatchTerms: retrievalTerms }
   )
 
+  // 异模型/缺模型不入语义池（同维亦禁 cos）；关键词路不受影响
   const embeddedCandidates = input.items.flatMap(item => {
     const embedding = item.clues.embedding
     if (!Array.isArray(embedding) || embedding.length === 0) {
+      return []
+    }
+    if (item.clues.embeddingModel !== WORKER_EMBEDDING_MODEL) {
       return []
     }
     return [{ id: item.id, embedding }]
