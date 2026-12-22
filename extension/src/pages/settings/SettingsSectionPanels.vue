@@ -233,6 +233,7 @@ const {
   refreshSyncStatus,
   hasClearableLocalResidue,
   assetPreferenceMergeBlocked,
+  pushDeadLetterCount,
   t,
   termsOfServiceUrl
 } = page
@@ -1609,6 +1610,14 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
               data-testid="settings-sync-asset-preference-merge-blocked"
             >
               {{ t('settings_sync_asset_preference_merge_blocked') }}
+            </p>
+            <p
+              v-if="signedIn && syncEnabled && pushDeadLetterCount > 0"
+              class="settings-error"
+              role="status"
+              data-testid="settings-sync-push-dead-letter"
+            >
+              {{ t('settings_sync_push_dead_letter', [String(pushDeadLetterCount)]) }}
             </p>
           </div>
         </section>

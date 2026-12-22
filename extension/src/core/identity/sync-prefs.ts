@@ -1,5 +1,8 @@
 import { z } from 'zod'
 
+import { PushBackoffStateSchema } from '@/core/identity/sync-push-backoff'
+import { PushDeadLettersSchema } from '@/core/identity/sync-push-dead-letter'
+
 /**
  * 云同步偏好。
  * 默认 enabled=false：登录 ≠ 自动上传。
@@ -19,7 +22,17 @@ export const SyncPrefsSchema = z.object({
    * 亲写偏好首次对齐并集超 20000：阻断 asset 水位推进（I1）。
    * 摘录同步照跑；用户改短后下一轮自动重试并清除本标志。
    */
-  assetPreferenceMergeBlocked: z.boolean().optional()
+  assetPreferenceMergeBlocked: z.boolean().optional(),
+  /**
+   * 增量 push 死信表（条目 id → 隔离标记）。
+   * 缺省 / 空 = 无死信；旧数据无此字段兼容。reset 时物理移除。
+   */
+  pushDeadLetters: PushDeadLettersSchema.optional(),
+  /**
+   * 增量 push 瞬时失败退避。
+   * 缺省 = 无退避；成功清零。reset 时物理移除。
+   */
+  pushBackoff: PushBackoffStateSchema.optional()
 })
 
 export type SyncPrefs = z.infer<typeof SyncPrefsSchema>

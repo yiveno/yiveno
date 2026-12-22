@@ -50,6 +50,7 @@ import {
   type ListMemoryItemsOptions,
   type MemoryItemRepository
 } from '@/infrastructure/indexeddb/memory-item-repository'
+import { scheduleDebouncedExcerptCloudSync } from '@/infrastructure/sync/memory-cloud-sync-trigger'
 
 export class MemoryItemService {
   constructor(private readonly repository: MemoryItemRepository = memoryItemRepository) {}
@@ -137,6 +138,8 @@ export class MemoryItemService {
       if (isManualExcerptTitlePending(item) && shouldRequestLlmMemoryEnrichment(item)) {
         scheduleAsyncMemoryLlmEnrichment(item.id)
       }
+      // duplicate 也可能追加附注节点 → updatedAt 可能变；防抖合并触发
+      scheduleDebouncedExcerptCloudSync()
       return { item, duplicate: true, mediaRefCount: 0 }
     }
     scheduleAsyncMemoryLlmEnrichment(item.id)
@@ -153,6 +156,7 @@ export class MemoryItemService {
         })
       }
     }
+    scheduleDebouncedExcerptCloudSync()
     return { item, duplicate: false, mediaRefCount: created.mediaRefCount }
   }
 
@@ -456,7 +460,12 @@ export class MemoryItemService {
 
   /** 软删除 MemoryItem。 */
   async softDelete(id: string): Promise<MemoryItem | null> {
-    return this.repository.softDelete(id)
+    const item = await this.repository.softDelete(id)
+    // 仅摘录上云；书签软删不触发云增量
+    if (item?.type === 'text_excerpt') {
+      scheduleDebouncedExcerptCloudSync()
+    }
+    return item
   }
 
   /**
@@ -472,6 +481,9 @@ export class MemoryItemService {
       itemId: updated.id,
       titlePreview: updated.clues.title?.slice(0, 48)
     })
+    if (updated.type === 'text_excerpt') {
+      scheduleDebouncedExcerptCloudSync()
+    }
     return updated
   }
 
@@ -523,7 +535,11 @@ export class MemoryItemService {
       throw error
     }
 
-    return this.repository.getById(id)
+    const updated = await this.repository.getById(id)
+    if (updated?.type === 'text_excerpt') {
+      scheduleDebouncedExcerptCloudSync()
+    }
+    return updated
   }
 
   /** 详情时间轴：列出条目存活附注节点。 */
@@ -542,7 +558,11 @@ export class MemoryItemService {
       id: input.noteEntryId,
       body: input.body
     })
-    return this.repository.getById(input.memoryItemId)
+    const updated = await this.repository.getById(input.memoryItemId)
+    if (updated?.type === 'text_excerpt') {
+      scheduleDebouncedExcerptCloudSync()
+    }
+    return updated
   }
 
   /** 详情时间轴：删除单节点（墓碑）。 */
@@ -553,7 +573,11 @@ export class MemoryItemService {
       ownerId: existing.ownerId,
       id: input.noteEntryId
     })
-    return this.repository.getById(input.memoryItemId)
+    const updated = await this.repository.getById(input.memoryItemId)
+    if (updated?.type === 'text_excerpt') {
+      scheduleDebouncedExcerptCloudSync()
+    }
+    return updated
   }
 
   /** 书签树对齐表（chromeId / URL → Memory id；含附注）。 */

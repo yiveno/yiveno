@@ -397,6 +397,11 @@ export type GetSyncStatusResponse =
        * 非计数口径；批 B 明示面用。
        */
       assetPreferenceMergeBlocked?: boolean
+      /**
+       * 增量 push 死信条数（确定性拒绝隔离；条目仍在本机）。
+       * 复用 Settings 同步状态面明示；0 / 缺省 = 无死信。
+       */
+      pushDeadLetterCount?: number
     }
   | {
       ok: false

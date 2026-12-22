@@ -26,6 +26,12 @@ vi.mock('@/infrastructure/sync/memory-cloud-sync-alarm', async importOriginal =>
   }
 })
 
+vi.mock('@/infrastructure/sync/memory-cloud-sync-trigger', () => ({
+  setMemoryCloudSyncIncrementalRunner: vi.fn(),
+  registerMemoryCloudSyncOnlineListener: vi.fn(),
+  maybeCatchUpIncrementalOnStartup: vi.fn(async () => false)
+}))
+
 vi.mock('@/infrastructure/logging/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }))
@@ -71,6 +77,9 @@ describe('memory-cloud-sync-alarm listener', () => {
 
   it('onAlarm 匹配名前先 await bootstrap 再增量同步', async () => {
     registerMemoryCloudSyncAlarmListener()
+    // 注册时 catch-up 也会 ensureBootstrap；清零后再测 onAlarm
+    ensureBackgroundBootstrappedMock.mockClear()
+    handleIncrementalMemorySyncMock.mockClear()
 
     const onAlarm = (chrome.alarms.onAlarm.addListener as ReturnType<typeof vi.fn>).mock
       .calls[0]?.[0] as (alarm: chrome.alarms.Alarm) => void
@@ -90,6 +99,8 @@ describe('memory-cloud-sync-alarm listener', () => {
 
   it('忽略非云同步闹钟名', async () => {
     registerMemoryCloudSyncAlarmListener()
+    ensureBackgroundBootstrappedMock.mockClear()
+    handleIncrementalMemorySyncMock.mockClear()
 
     const onAlarm = (chrome.alarms.onAlarm.addListener as ReturnType<typeof vi.fn>).mock
       .calls[0]?.[0] as (alarm: chrome.alarms.Alarm) => void

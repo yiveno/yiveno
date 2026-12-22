@@ -9,6 +9,7 @@ const {
   getOrCreateLocalProfileMock,
   getSyncPrefsMock,
   patchSyncPrefsMock,
+  setSyncPrefsMock,
   getPrivacyPrefsMock,
   isProActiveFromSnapshotMock,
   listAllByOwnerIdMock,
@@ -44,6 +45,7 @@ const {
     getOrCreateLocalProfileMock: vi.fn(),
     getSyncPrefsMock: vi.fn(),
     patchSyncPrefsMock: vi.fn(),
+    setSyncPrefsMock: vi.fn(),
     getPrivacyPrefsMock: vi.fn(),
     isProActiveFromSnapshotMock: vi.fn(),
     listAllByOwnerIdMock: vi.fn(),
@@ -79,6 +81,7 @@ vi.mock('@/infrastructure/identity/local-profile-service', () => ({
 vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
   getSyncPrefs: getSyncPrefsMock,
   patchSyncPrefs: patchSyncPrefsMock,
+  setSyncPrefs: setSyncPrefsMock,
   resetSyncPrefsToDefault: vi.fn(async () => ({ enabled: false }))
 }))
 
@@ -241,6 +244,29 @@ vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   pushRemoteSyncAssets: (...args: unknown[]) => pushRemoteSyncAssetsMock(...args)
 }))
 
+vi.mock('@/infrastructure/messaging/memory-sync-push-resilient', async () => {
+  const actual = await vi.importActual<
+    typeof import('@/infrastructure/messaging/memory-sync-push-resilient')
+  >('@/infrastructure/messaging/memory-sync-push-resilient')
+  return {
+    ...actual,
+    pushRemoteMemoryItemsResilient: async (
+      accessToken: string,
+      items: unknown[],
+      options?: unknown
+    ) => {
+      const result = (await pushRemoteMemoryItemsMock(accessToken, items, options)) as {
+        written: number
+      }
+      return {
+        written: result.written,
+        pushedItems: [...(items as object[])],
+        isolated: []
+      }
+    }
+  }
+})
+
 vi.mock('@/infrastructure/sync/memory-cloud-sync-alarm', () => ({
   ensureMemoryCloudSyncAlarm: ensureMemoryCloudSyncAlarmMock
 }))
@@ -326,6 +352,10 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
       syncPrefsState = { ...syncPrefsState, ...p }
       return { ...syncPrefsState }
     })
+    setSyncPrefsMock.mockImplementation(async (prefs: object) => {
+      syncPrefsState = { ...prefs }
+      return { ...syncPrefsState }
+    })
     patchSyncRuntimeMock.mockResolvedValue({ state: 'running' })
     ensureMemoryCloudSyncAlarmMock.mockResolvedValue(undefined)
     // 与生产 aggregateOwnerSyncCounts shape 一致
@@ -383,7 +413,7 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
     // P1-4：双空无观测不墙钟快进 asset 水位
     expect(assetWatermarkPatchCalls()).toHaveLength(0)
     // 摘录增量水位亦推进（证明未 sync_disabled 早退）
-    expect(patchSyncPrefsMock).toHaveBeenCalledWith(
+    expect(setSyncPrefsMock).toHaveBeenCalledWith(
       expect.objectContaining({
         lastPulledAt: expect.any(String),
         lastPushedAt: expect.any(String)
@@ -476,7 +506,7 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
 
     // 摘录增量成功：水位推进且不因 remap 抛错返回 SYNC_INCREMENTAL_FAILED
     expect(syncPrefsState.enabled).toBe(true)
-    expect(patchSyncPrefsMock).toHaveBeenCalledWith(
+    expect(setSyncPrefsMock).toHaveBeenCalledWith(
       expect.objectContaining({
         lastPulledAt: expect.any(String),
         lastPushedAt: expect.any(String)
@@ -659,12 +689,13 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
     expect(pullRemoteMemoryItemsMock).toHaveBeenCalled()
     expect(pullRemoteSyncAssetsMock).toHaveBeenCalled()
     expect(putManyMock).toHaveBeenCalled()
-    const excerptPatches = patchSyncPrefsMock.mock.calls
+    // 摘录水位经 setSyncPrefs 整写（清退避/死信键），不再走 patchSyncPrefs
+    const excerptWrites = setSyncPrefsMock.mock.calls
       .map(c => c[0] as Record<string, unknown>)
       .filter(p => 'lastPulledAt' in p || 'lastPushedAt' in p)
-    expect(excerptPatches.length).toBeGreaterThan(0)
+    expect(excerptWrites.length).toBeGreaterThan(0)
     expect(
-      excerptPatches.some(
+      excerptWrites.some(
         p => typeof p.lastPulledAt === 'string' && (p.lastPulledAt as string) >= remoteUpdatedAt
       )
     ).toBe(true)
@@ -706,9 +737,9 @@ describe('account-sync-handler preference asset guards（真实 asset 函数）'
     expect(result.ok).toBe(true)
     expect(putPrefMock).toHaveBeenCalledWith(expect.objectContaining({ text: 'remote newer' }))
     expect(pullRemoteMemoryItemsMock).toHaveBeenCalled()
-    const excerptPatches = patchSyncPrefsMock.mock.calls
+    const excerptWrites = setSyncPrefsMock.mock.calls
       .map(c => c[0] as Record<string, unknown>)
       .filter(p => 'lastPulledAt' in p || 'lastPushedAt' in p)
-    expect(excerptPatches.length).toBeGreaterThan(0)
+    expect(excerptWrites.length).toBeGreaterThan(0)
   })
 })

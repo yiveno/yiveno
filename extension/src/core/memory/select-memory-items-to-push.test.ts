@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { mergePushDeadLetterEntry } from '@/core/identity/sync-push-dead-letter'
 import { selectMemoryItemsToPush } from '@/core/memory/select-memory-items-to-push'
 import type { MemoryItem } from '@/core/memory/memory-item'
 
@@ -79,6 +80,37 @@ describe('selectMemoryItemsToPush', () => {
     const selected = selectMemoryItemsToPush(items, watermark)
     expect(selected.map(i => i.id)).toEqual([
       '22222222-2222-4222-8222-222222222222',
+      '33333333-3333-4333-8333-333333333333'
+    ])
+  })
+
+  it('跳过仍有效死信；编辑后（updatedAt 变）重新入选', () => {
+    const watermark = '2026-02-01T00:00:00.000Z'
+    const poisonId = '22222222-2222-4222-8222-222222222222'
+    const items = [
+      excerpt('11111111-1111-4111-8111-111111111111', '2026-02-01T01:00:00.000Z'),
+      excerpt(poisonId, '2026-02-01T02:00:00.000Z'),
+      excerpt('33333333-3333-4333-8333-333333333333', '2026-02-01T03:00:00.000Z')
+    ]
+    const deadLetters = {
+      [poisonId]: mergePushDeadLetterEntry(undefined, {
+        reason: 'invalid_payload',
+        updatedAtAtFailure: '2026-02-01T02:00:00.000Z',
+        nowIso: '2026-02-01T04:00:00.000Z'
+      })
+    }
+    expect(
+      selectMemoryItemsToPush(items, watermark, { pushDeadLetters: deadLetters }).map(i => i.id)
+    ).toEqual(['11111111-1111-4111-8111-111111111111', '33333333-3333-4333-8333-333333333333'])
+
+    const edited = items.map(item =>
+      item.id === poisonId ? excerpt(poisonId, '2026-02-01T05:00:00.000Z') : item
+    )
+    expect(
+      selectMemoryItemsToPush(edited, watermark, { pushDeadLetters: deadLetters }).map(i => i.id)
+    ).toEqual([
+      '11111111-1111-4111-8111-111111111111',
+      poisonId,
       '33333333-3333-4333-8333-333333333333'
     ])
   })

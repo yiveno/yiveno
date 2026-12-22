@@ -1,20 +1,36 @@
 /**
  * 增量上云：选出需要 push 的条目。
  * 规则：先限云同步面（ADR-017 · 仅摘录）；无 lastPushedAt → 该面全量；
- * 否则 `updatedAt >= 水位`（含等号：幂等 upsert 换不漏同毫秒；含软删翻新）。
+ * 否则 `updatedAt >= 水位`（含等号：幂等 upsert 换不漏同毫秒；含软删翻新）；
+ * 再排除仍有效的死信（同 updatedAt；编辑后自动放行）。
  */
 
+import type { PushDeadLetters } from '@/core/identity/sync-push-dead-letter'
+import { isPushDeadLetterBlocking } from '@/core/identity/sync-push-dead-letter'
 import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
 import type { MemoryItem } from '@/core/memory/memory-item'
 
 /** 过滤出相对上次成功 push 水位有变更的云同步面条目。 */
 export function selectMemoryItemsToPush(
   items: readonly MemoryItem[],
-  lastPushedAt: string | undefined
+  lastPushedAt: string | undefined,
+  options?: {
+    /** 死信表；同 updatedAt 的条目跳过，避免毒条目堵队 */
+    pushDeadLetters?: PushDeadLetters
+  }
 ): MemoryItem[] {
   const syncable = filterCloudSyncableMemoryItems(items)
-  if (!lastPushedAt) {
-    return syncable
+  const afterWatermark = !lastPushedAt
+    ? syncable
+    : syncable.filter(item => item.updatedAt >= lastPushedAt)
+
+  const deadLetters = options?.pushDeadLetters
+  if (!deadLetters) {
+    return afterWatermark
   }
-  return syncable.filter(item => item.updatedAt >= lastPushedAt)
+
+  return afterWatermark.filter(item => {
+    const entry = deadLetters[item.id]
+    return !isPushDeadLetterBlocking(entry, item.updatedAt)
+  })
 }

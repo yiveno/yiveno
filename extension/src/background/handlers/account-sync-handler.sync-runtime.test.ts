@@ -9,6 +9,7 @@ const {
   getOrCreateLocalProfileMock,
   getSyncPrefsMock,
   patchSyncPrefsMock,
+  setSyncPrefsMock,
   getPrivacyPrefsMock,
   isProActiveFromSnapshotMock,
   listAllByOwnerIdMock,
@@ -31,6 +32,7 @@ const {
   getOrCreateLocalProfileMock: vi.fn(),
   getSyncPrefsMock: vi.fn(),
   patchSyncPrefsMock: vi.fn(),
+  setSyncPrefsMock: vi.fn(),
   getPrivacyPrefsMock: vi.fn(),
   isProActiveFromSnapshotMock: vi.fn(),
   listAllByOwnerIdMock: vi.fn(),
@@ -80,6 +82,7 @@ vi.mock('@/infrastructure/identity/local-profile-service', () => ({
 vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
   getSyncPrefs: getSyncPrefsMock,
   patchSyncPrefs: patchSyncPrefsMock,
+  setSyncPrefs: setSyncPrefsMock,
   resetSyncPrefsToDefault: vi.fn(async () => ({ enabled: false }))
 }))
 
@@ -198,6 +201,29 @@ vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   }))
 }))
 
+vi.mock('@/infrastructure/messaging/memory-sync-push-resilient', async () => {
+  const actual = await vi.importActual<
+    typeof import('@/infrastructure/messaging/memory-sync-push-resilient')
+  >('@/infrastructure/messaging/memory-sync-push-resilient')
+  return {
+    ...actual,
+    pushRemoteMemoryItemsResilient: async (
+      accessToken: string,
+      items: unknown[],
+      options?: unknown
+    ) => {
+      const result = (await pushRemoteMemoryItemsMock(accessToken, items, options)) as {
+        written: number
+      }
+      return {
+        written: result.written,
+        pushedItems: [...(items as object[])],
+        isolated: []
+      }
+    }
+  }
+})
+
 vi.mock('@/infrastructure/sync/memory-cloud-sync-alarm', () => ({
   ensureMemoryCloudSyncAlarm: ensureMemoryCloudSyncAlarmMock
 }))
@@ -265,6 +291,10 @@ describe('SET_SYNC_ENABLED / 增量 sync_runtime 写入', () => {
     getSyncPrefsMock.mockImplementation(async () => ({ ...syncPrefsState }))
     patchSyncPrefsMock.mockImplementation(async patch => {
       syncPrefsState = { ...syncPrefsState, ...patch }
+      return { ...syncPrefsState }
+    })
+    setSyncPrefsMock.mockImplementation(async prefs => {
+      syncPrefsState = { ...prefs }
       return { ...syncPrefsState }
     })
     patchSyncRuntimeMock.mockImplementation(async (patch: Record<string, unknown>) => {

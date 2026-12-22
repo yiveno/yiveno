@@ -71,7 +71,19 @@ import {
   getAccountBinding,
   getOrCreateLocalProfile
 } from '@/infrastructure/identity/local-profile-service'
-import { getSyncPrefs, patchSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
+import { buildNextPushBackoff, isPushBackoffActive } from '@/core/identity/sync-push-backoff'
+import {
+  countPendingBlockedByDeadLetters,
+  mergePushDeadLetterEntry,
+  reconcilePushDeadLetters,
+  type PushDeadLetters
+} from '@/core/identity/sync-push-dead-letter'
+import {
+  getSyncPrefs,
+  patchSyncPrefs,
+  setSyncPrefs
+} from '@/infrastructure/identity/sync-prefs-service'
+import { SyncPrefsSchema, type SyncPrefs } from '@/core/identity/sync-prefs'
 import {
   patchSyncRuntime,
   settleSyncRuntimeSuccess
@@ -119,9 +131,15 @@ import {
 import {
   fetchRemoteSyncStatus,
   pullRemoteMemoryItems,
-  pushRemoteMemoryItems,
   replaceRemoteWithLocalItems
 } from '@/infrastructure/messaging/memory-sync-api-client'
+import {
+  isPushAuthLinkageFailure,
+  isTransientPushFailure,
+  MemorySyncPushPartialTransientError,
+  pushRemoteMemoryItemsResilient,
+  type ResilientPushResult
+} from '@/infrastructure/messaging/memory-sync-push-resilient'
 import { ensureMemoryCloudSyncAlarm } from '@/infrastructure/sync/memory-cloud-sync-alarm'
 import {
   finalizeDeviceLocalVaultPurge,
@@ -264,6 +282,103 @@ function resolveSyncPullFailureCode(
     return 'SYNC_PULL_COUNT_MISMATCH'
   }
   return fallback
+}
+
+/**
+ * pull 确定性失败：整轮停、不放行 push（I3）。
+ * 含 401 / 403 pro_required / 403 owner_mismatch；其它 403 同样整轮停（拿不准不放行）。
+ */
+function isPullDeterministicStopFailure(error: unknown): boolean {
+  if (!(error instanceof FetchFailureError) || error.failureKind !== 'http') {
+    return false
+  }
+  if (error.status === 401) {
+    return true
+  }
+  if (error.status === 403) {
+    return true
+  }
+  return false
+}
+
+/** pull 瞬时失败：5xx / 网络 / 超时 / 中止 → 可放行独立 push（I3）。 */
+function isPullTransientFailure(error: unknown): boolean {
+  if (!(error instanceof FetchFailureError)) {
+    return false
+  }
+  if (
+    error.failureKind === 'network' ||
+    error.failureKind === 'timeout' ||
+    error.failureKind === 'aborted'
+  ) {
+    return true
+  }
+  if (error.failureKind === 'http' && error.status != null && error.status >= 500) {
+    return true
+  }
+  return false
+}
+
+/** 由成功 push 条目计算下一 lastPushedAt（不高于墙钟）。 */
+function computeNextPushedAtFromItems(
+  pushedItems: readonly MemoryItem[],
+  fallback: string | undefined,
+  nowIso: string
+): string {
+  if (pushedItems.length === 0) {
+    return fallback ?? nowIso
+  }
+  const maxPushed = pushedItems.reduce(
+    (max, item) => (item.updatedAt > max ? item.updatedAt : max),
+    pushedItems[0]!.updatedAt
+  )
+  return maxPushed > nowIso ? nowIso : maxPushed
+}
+
+/** 合并死信并可选清退避后写回 syncPrefs（物理移除 backoff 键）。 */
+async function persistSyncPrefsAfterPush(input: {
+  base: SyncPrefs
+  lastPulledAt: string
+  lastPushedAt: string
+  pushDeadLetters: PushDeadLetters | undefined
+  clearBackoff: boolean
+}): Promise<SyncPrefs> {
+  const next: SyncPrefs = {
+    ...input.base,
+    lastPulledAt: input.lastPulledAt,
+    lastPushedAt: input.lastPushedAt
+  }
+  if (input.pushDeadLetters && Object.keys(input.pushDeadLetters).length > 0) {
+    next.pushDeadLetters = input.pushDeadLetters
+  } else {
+    delete next.pushDeadLetters
+  }
+  if (input.clearBackoff) {
+    delete next.pushBackoff
+  }
+  const parsed = SyncPrefsSchema.parse(next)
+  await setSyncPrefs(parsed)
+  return parsed
+}
+
+/** 将弹性 push 隔离结果并入死信表。 */
+function applyIsolatedToDeadLetters(
+  existing: PushDeadLetters | undefined,
+  isolated: ResilientPushResult['isolated'],
+  nowIso: string
+): PushDeadLetters | undefined {
+  if (isolated.length === 0) {
+    return existing
+  }
+  const next: PushDeadLetters = { ...(existing ?? {}) }
+  for (const item of isolated) {
+    next[item.id] = mergePushDeadLetterEntry(next[item.id], {
+      reason: item.reason,
+      updatedAtAtFailure: item.updatedAt,
+      nowIso
+    })
+  }
+  return next
 }
 
 /** 确保有可用 access token（未过期则复用；过期才 refresh，并保留头像等展示字段）。 */
@@ -1006,8 +1121,15 @@ export async function handleGetSyncStatus(options?: {
           ? accountOwnerCount
           : localProfileOwnerCount
 
-    // 待上云：仅账号 owner 桶
-    const pendingPushCount = binding ? accountAgg.pendingPush : 0
+    // 待上云：仅账号 owner 桶；扣减仍挡住的死信（诚实：下一轮不会推）
+    const deadLetterBlocked = countPendingBlockedByDeadLetters(
+      syncPrefs.pushDeadLetters,
+      syncPrefs.lastPushedAt
+    )
+    const pendingPushCount = binding ? Math.max(0, accountAgg.pendingPush - deadLetterBlocked) : 0
+    const pushDeadLetterCount = syncPrefs.pushDeadLetters
+      ? Object.keys(syncPrefs.pushDeadLetters).length
+      : 0
 
     // localProfile 可云同步摘录（与账号同 owner 时不计第二份）
     const localProfileSyncableCount = sameOwnerAsLocal ? 0 : localProfileAgg.syncable
@@ -1187,7 +1309,8 @@ export async function handleGetSyncStatus(options?: {
       hasClearableLocalResidue,
       ...(syncPrefs.lastPulledAt ? { lastPulledAt: syncPrefs.lastPulledAt } : {}),
       ...(syncPrefs.lastPushedAt ? { lastPushedAt: syncPrefs.lastPushedAt } : {}),
-      ...(assetBlocked ? { assetPreferenceMergeBlocked: true as const } : {})
+      ...(assetBlocked ? { assetPreferenceMergeBlocked: true as const } : {}),
+      ...(pushDeadLetterCount > 0 ? { pushDeadLetterCount } : {})
     } as const
 
     if (!binding) {
@@ -2221,6 +2344,19 @@ async function runIncrementalMemorySync(generation: {
         error: 'sync_disabled'
       }
     }
+    // I2：退避未到期 → 零网络（闹钟 / 兜底 / 手动均尊重）
+    if (isPushBackoffActive(syncPrefs.pushBackoff, Date.now())) {
+      flowOk('MemorySync', 'INCREMENTAL_SYNC', startedAt, {
+        skipped: true,
+        reason: 'push_backoff',
+        nextRetryAt: syncPrefs.pushBackoff?.nextRetryAt ?? null
+      })
+      return {
+        ok: false,
+        errorCode: 'SYNC_INCREMENTAL_FAILED',
+        error: 'push_backoff'
+      }
+    }
     if (binding.accountId !== generation.accountIdAtStart) {
       flowOk('MemorySync', 'INCREMENTAL_SYNC', startedAt, {
         skipped: true,
@@ -2278,13 +2414,38 @@ async function runIncrementalMemorySync(generation: {
     } else if (generation.carryProgress !== true) {
       await reportCountedSegmentOpen('pull', null)
     }
-    const remoteRaw = await pullRemoteMemoryItems(token.accessToken, {
-      ...(since ? { since } : {})
-    })
-    const remoteParsed = parseCloudItems(remoteRaw)
+
+    // I3：pull 瞬时失败可放行 push；确定性 401/403 整轮停
+    let remoteRaw: MemoryItem[] = []
+    let pullTransientError: unknown = null
+    try {
+      remoteRaw = await pullRemoteMemoryItems(token.accessToken, {
+        ...(since ? { since } : {})
+      })
+    } catch (pullError) {
+      if (isPullDeterministicStopFailure(pullError)) {
+        throw pullError
+      }
+      if (isPullTransientFailure(pullError)) {
+        pullTransientError = pullError
+        logger.warn('MemorySync', '增量 pull 瞬时失败，继续独立 push', pullError)
+        remoteRaw = []
+      } else {
+        // 拿不准的类：整轮停，不自行放行 push
+        throw pullError
+      }
+    }
+
+    const remoteParsed = pullTransientError ? [] : parseCloudItems(remoteRaw)
 
     // 全量 pull：status 有数但 Zod 解析为空 → 中止（防再演 454→5）；类型策略过滤不算解析失败
-    if (!since && pullKnownTotal != null && pullKnownTotal > 0 && remoteParsed.length === 0) {
+    if (
+      !pullTransientError &&
+      !since &&
+      pullKnownTotal != null &&
+      pullKnownTotal > 0 &&
+      remoteParsed.length === 0
+    ) {
       flowFail('MemorySync', 'INCREMENTAL_SYNC', startedAt, new Error('pull_empty_mismatch'))
       return {
         ok: false,
@@ -2292,7 +2453,7 @@ async function runIncrementalMemorySync(generation: {
         error: 'pull_empty_mismatch'
       }
     }
-    if (!since && pullKnownTotal == null) {
+    if (!pullTransientError && !since && pullKnownTotal == null) {
       const remoteStatus = await fetchRemoteSyncStatus(token.accessToken)
       if (remoteStatus.remoteCount > 0 && remoteParsed.length === 0) {
         flowFail('MemorySync', 'INCREMENTAL_SYNC', startedAt, new Error('pull_empty_mismatch'))
@@ -2303,7 +2464,7 @@ async function runIncrementalMemorySync(generation: {
         }
       }
     }
-    if (remoteRaw.length > 0 && remoteParsed.length < remoteRaw.length) {
+    if (!pullTransientError && remoteRaw.length > 0 && remoteParsed.length < remoteRaw.length) {
       flowFail('MemorySync', 'INCREMENTAL_SYNC', startedAt, new Error('pull_parse_dropped'))
       return {
         ok: false,
@@ -2324,13 +2485,17 @@ async function runIncrementalMemorySync(generation: {
       remoteItems
     })
 
-    const merged = mergeMemoryItemsByUpdatedAt(localBefore, remoteItems, binding.accountId)
+    const merged = pullTransientError
+      ? localBefore
+      : mergeMemoryItemsByUpdatedAt(localBefore, remoteItems, binding.accountId)
     // 增量：只写回相对本机有变化的条目（含软删）
     const localById = new Map(localBefore.map(item => [item.id, item]))
-    const changedLocally = merged.filter(item => {
-      const prev = localById.get(item.id)
-      return !prev || prev.updatedAt !== item.updatedAt || prev.deletedAt !== item.deletedAt
-    })
+    const changedLocally = pullTransientError
+      ? []
+      : merged.filter(item => {
+          const prev = localById.get(item.id)
+          return !prev || prev.updatedAt !== item.updatedAt || prev.deletedAt !== item.deletedAt
+        })
     // IDB / 水位写回前复查代际/绑定：换号或退出后旧结果不得落盘
     if (
       !(await isMemorySyncGenerationValid(generation.accountIdAtStart, generation.epochAtStart))
@@ -2352,48 +2517,78 @@ async function runIncrementalMemorySync(generation: {
     }
 
     // pull 写回检查点：本阶段原始计数（禁止合成 1/1）
-    if (pullKnownTotal != null && pullKnownTotal > 0) {
-      await reportCountedSegmentCheckpoint('pull', remoteItems.length, pullKnownTotal)
-    } else if (remoteItems.length > 0) {
-      // 事先未知：完成后用真实条数记满本段
-      await reportCountedSegmentCheckpoint('pull', remoteItems.length, remoteItems.length)
+    if (!pullTransientError) {
+      if (pullKnownTotal != null && pullKnownTotal > 0) {
+        await reportCountedSegmentCheckpoint('pull', remoteItems.length, pullKnownTotal)
+      } else if (remoteItems.length > 0) {
+        // 事先未知：完成后用真实条数记满本段
+        await reportCountedSegmentCheckpoint('pull', remoteItems.length, remoteItems.length)
+      }
     }
 
-    const toPush = selectMemoryItemsToPush(merged, syncPrefs.lastPushedAt)
+    // 编辑后自动解除死信；选批排除仍挡住的死信（水位可推进且不堵队）
+    const reconciledDeadLetters = reconcilePushDeadLetters(
+      syncPrefs.pushDeadLetters,
+      merged.map(item => ({ id: item.id, updatedAt: item.updatedAt }))
+    )
+    const toPush = selectMemoryItemsToPush(merged, syncPrefs.lastPushedAt, {
+      ...(reconciledDeadLetters ? { pushDeadLetters: reconciledDeadLetters } : {})
+    })
     // push：有工作开段 0/total；空段在 carry 时保留上段 counted，禁止 clear 抹条
     if (toPush.length > 0) {
       await reportCountedSegmentOpen('push', toPush.length)
     } else if (generation.carryProgress !== true) {
       await reportCountedSegmentOpen('push', 0)
     }
-    const pushResult = await pushRemoteMemoryItems(token.accessToken, toPush, {
-      onBatchProgress: async progress => {
-        await reportCountedSegmentCheckpoint('push', progress.processed, progress.total)
+
+    let pushResult: ResilientPushResult = {
+      written: 0,
+      pushedItems: [],
+      isolated: []
+    }
+    let pushTransientCause: unknown = null
+    try {
+      pushResult = await pushRemoteMemoryItemsResilient(token.accessToken, toPush, {
+        onBatchProgress: async progress => {
+          await reportCountedSegmentCheckpoint('push', progress.processed, progress.total)
+        }
+      })
+    } catch (pushError) {
+      if (pushError instanceof MemorySyncPushPartialTransientError) {
+        pushResult = pushError.partial
+        pushTransientCause = pushError.causeError
+      } else if (isPushAuthLinkageFailure(pushError)) {
+        throw pushError
+      } else if (isTransientPushFailure(pushError)) {
+        pushTransientCause = pushError
+      } else {
+        throw pushError
       }
-    })
+    }
     if (toPush.length > 0) {
-      await reportCountedSegmentCheckpoint('push', toPush.length, toPush.length)
+      await reportCountedSegmentCheckpoint(
+        'push',
+        pushResult.written,
+        Math.max(toPush.length, pushResult.written)
+      )
     }
 
     const now = new Date().toISOString()
-    const nextPulledAt =
-      remoteItems.length > 0
+    const nextPulledAt = pullTransientError
+      ? (since ?? syncPrefs.lastPulledAt ?? now)
+      : remoteItems.length > 0
         ? remoteItems.reduce(
             (max, item) => (item.updatedAt > max ? item.updatedAt : max),
             remoteItems[0]!.updatedAt
           )
         : (since ?? now)
-    // 水位只取本机实际 push 项最大 updatedAt，且不高于本机墙钟（防远端超前时钟饿死本机新写）
+    // 水位只取本机实际成功 push 项最大 updatedAt（不含死信），且不高于墙钟
     const nextPushedAt =
-      toPush.length > 0
-        ? (() => {
-            const maxPushed = toPush.reduce(
-              (max, item) => (item.updatedAt > max ? item.updatedAt : max),
-              toPush[0]!.updatedAt
-            )
-            return maxPushed > now ? now : maxPushed
-          })()
-        : (syncPrefs.lastPushedAt ?? localLoadStartedAt)
+      pushResult.pushedItems.length > 0
+        ? computeNextPushedAtFromItems(pushResult.pushedItems, syncPrefs.lastPushedAt, now)
+        : pushResult.isolated.length > 0
+          ? (syncPrefs.lastPushedAt ?? localLoadStartedAt)
+          : (syncPrefs.lastPushedAt ?? localLoadStartedAt)
 
     // push 网络后再检一次，避免 await 间隙换号仍推进水位
     if (
@@ -2411,9 +2606,56 @@ async function runIncrementalMemorySync(generation: {
       }
     }
 
-    await patchSyncPrefs({
+    const nextDeadLetters = applyIsolatedToDeadLetters(
+      reconciledDeadLetters,
+      pushResult.isolated,
+      now
+    )
+
+    if (pushTransientCause) {
+      // 先落已成功水位 + 死信，再持久化退避（SW 重启仍尊重）
+      const backoff = buildNextPushBackoff({
+        previous: syncPrefs.pushBackoff,
+        nowMs: Date.now(),
+        lastErrorCode:
+          pushTransientCause instanceof Error ? pushTransientCause.message : 'push_transient'
+      })
+      const afterPartial: SyncPrefs = {
+        ...syncPrefs,
+        lastPulledAt: nextPulledAt,
+        lastPushedAt: nextPushedAt,
+        pushBackoff: backoff
+      }
+      if (nextDeadLetters && Object.keys(nextDeadLetters).length > 0) {
+        afterPartial.pushDeadLetters = nextDeadLetters
+      } else {
+        delete afterPartial.pushDeadLetters
+      }
+      await setSyncPrefs(SyncPrefsSchema.parse(afterPartial))
+      flowFail('MemorySync', 'INCREMENTAL_SYNC', startedAt, pushTransientCause)
+      if (pushTransientCause instanceof FetchFailureError && pushTransientCause.status === 401) {
+        await maybeEnqueueFormalSession401Remap(pushTransientCause)
+      } else if (
+        pushTransientCause instanceof FetchFailureError &&
+        pushTransientCause.status === 403 &&
+        pushTransientCause.message === 'pro_required'
+      ) {
+        await enforceSyncRequiresPro()
+      }
+      return {
+        ok: false,
+        errorCode: 'SYNC_INCREMENTAL_FAILED',
+        error:
+          pushTransientCause instanceof Error ? pushTransientCause.message : 'push_transient_failed'
+      }
+    }
+
+    await persistSyncPrefsAfterPush({
+      base: syncPrefs,
       lastPulledAt: nextPulledAt,
-      lastPushedAt: nextPushedAt
+      lastPushedAt: nextPushedAt,
+      pushDeadLetters: nextDeadLetters,
+      clearBackoff: true
     })
 
     // 摘录增量成功后串行跑偏好 asset；本轮单次、失败不回滚摘录水位，但须以部分失败落定（禁止冒充全成功）
@@ -2459,15 +2701,28 @@ async function runIncrementalMemorySync(generation: {
       pulled: remoteItems.length,
       changedLocally: changedLocally.length,
       pushed: pushResult.written,
+      isolated: pushResult.isolated.length,
       // 增量工作集（水位邻域 + 远程点查补齐后的 LWW 并集），非全库
       incrementalWorkingSetSize: merged.length,
       since: since ?? null,
       lastPulledAt: nextPulledAt,
       lastPushedAt: nextPushedAt,
+      pullTransient: Boolean(pullTransientError),
       assetOk,
       assetSkipped,
       assetErrorCode
     })
+
+    if (pullTransientError) {
+      return {
+        ok: false,
+        errorCode: resolveSyncPullFailureCode(pullTransientError, 'SYNC_INCREMENTAL_FAILED'),
+        error:
+          pullTransientError instanceof Error
+            ? `pull_transient:${pullTransientError.message}`
+            : 'pull_transient'
+      }
+    }
 
     // 摘录水位已推进；asset 失败 → 整轮标失败供 UI 显示「同步失败，点击图标重试」
     if (!assetOk) {
@@ -2491,19 +2746,40 @@ async function runIncrementalMemorySync(generation: {
     // I2：确定性 401 → 与 GET_SYNC_STATUS 同口径 formal remap；403 pro_required → 关同步。
     // remap 入 account-session 队列（非 memorySyncLifecycleTail），flush 直推云、无自死锁。
     // 离线 / 5xx / 其它 403（如 owner_mismatch）不误清会话、不关同步。
-    if (error instanceof FetchFailureError && error.status === 401) {
-      await maybeEnqueueFormalSession401Remap(error)
+    const linkageError =
+      error instanceof MemorySyncPushPartialTransientError ? error.causeError : error
+    if (linkageError instanceof FetchFailureError && linkageError.status === 401) {
+      await maybeEnqueueFormalSession401Remap(linkageError)
     } else if (
-      error instanceof FetchFailureError &&
-      error.status === 403 &&
-      error.message === 'pro_required'
+      linkageError instanceof FetchFailureError &&
+      linkageError.status === 403 &&
+      linkageError.message === 'pro_required'
     ) {
       await enforceSyncRequiresPro()
+    } else if (isTransientPushFailure(error) || isTransientPushFailure(linkageError)) {
+      // 整批瞬时失败（无 partial）：持久化退避
+      try {
+        const prefs = await getSyncPrefs()
+        const backoff = buildNextPushBackoff({
+          previous: prefs.pushBackoff,
+          nowMs: Date.now(),
+          lastErrorCode: linkageError instanceof Error ? linkageError.message : 'push_transient'
+        })
+        await patchSyncPrefs({ pushBackoff: backoff })
+      } catch (backoffError) {
+        logger.warn('MemorySync', '写 push 退避失败', backoffError)
+      }
     }
+    const catchErrorMessage =
+      (linkageError instanceof Error ? linkageError.message : null) ??
+      (error instanceof Error ? error.message : null)
     return {
       ok: false,
-      errorCode: resolveSyncPullFailureCode(error, 'SYNC_INCREMENTAL_FAILED'),
-      ...(error instanceof Error ? { error: error.message } : {})
+      errorCode: resolveSyncPullFailureCode(
+        linkageError instanceof Error ? linkageError : error,
+        'SYNC_INCREMENTAL_FAILED'
+      ),
+      ...(catchErrorMessage ? { error: catchErrorMessage } : {})
     }
   }
 }

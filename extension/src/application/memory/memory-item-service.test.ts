@@ -16,6 +16,10 @@ vi.mock('@/application/memory/excerpt-media-queue', () => ({
   kickExcerptMediaQueue: vi.fn()
 }))
 
+vi.mock('@/infrastructure/sync/memory-cloud-sync-trigger', () => ({
+  scheduleDebouncedExcerptCloudSync: vi.fn()
+}))
+
 vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
   memoryItemRepository: {
     createBookmark: vi.fn(),
@@ -30,7 +34,8 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
     countActiveByOwner: vi.fn(),
     getManyByIds: vi.fn(),
     updateNote: vi.fn(),
-    updateTitle: vi.fn()
+    updateTitle: vi.fn(),
+    softDelete: vi.fn()
   }
 }))
 

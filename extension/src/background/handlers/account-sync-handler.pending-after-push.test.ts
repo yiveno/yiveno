@@ -134,6 +134,29 @@ vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   }))
 }))
 
+vi.mock('@/infrastructure/messaging/memory-sync-push-resilient', async () => {
+  const actual = await vi.importActual<
+    typeof import('@/infrastructure/messaging/memory-sync-push-resilient')
+  >('@/infrastructure/messaging/memory-sync-push-resilient')
+  return {
+    ...actual,
+    pushRemoteMemoryItemsResilient: async (
+      accessToken: string,
+      items: unknown[],
+      options?: unknown
+    ) => {
+      const result = (await pushRemoteMemoryItemsMock(accessToken, items, options)) as {
+        written: number
+      }
+      return {
+        written: result.written,
+        pushedItems: [...(items as object[])],
+        isolated: []
+      }
+    }
+  }
+})
+
 vi.mock('@/application/sync/preference-asset-sync', () => ({
   alignPreferenceAssets: vi.fn(async () => ({ ok: true })),
   runIncrementalPreferenceAssetSync: vi.fn(async () => ({ ok: true })),

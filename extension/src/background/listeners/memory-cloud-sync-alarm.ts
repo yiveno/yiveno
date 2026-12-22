@@ -1,5 +1,6 @@
 /**
  * 注册云 Memory 定时同步监听：闹钟触发 → 增量 sync。
+ * 顺带接线 B1：runner / online / SW 启动 catch-up。
  */
 
 import { ensureBackgroundBootstrapped } from '@/background/bootstrap-ready'
@@ -8,6 +9,11 @@ import {
   MEMORY_CLOUD_SYNC_ALARM_NAME,
   ensureMemoryCloudSyncAlarm
 } from '@/infrastructure/sync/memory-cloud-sync-alarm'
+import {
+  maybeCatchUpIncrementalOnStartup,
+  registerMemoryCloudSyncOnlineListener,
+  setMemoryCloudSyncIncrementalRunner
+} from '@/infrastructure/sync/memory-cloud-sync-trigger'
 import { getSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -23,6 +29,10 @@ export function registerMemoryCloudSyncAlarmListener(): void {
   if (registered) {
     return
   }
+  // 兜底触发共用增量入口（串行队列在 handler 内）
+  setMemoryCloudSyncIncrementalRunner(() => handleIncrementalMemorySync())
+  registerMemoryCloudSyncOnlineListener()
+
   chrome.alarms.onAlarm.addListener(alarm => {
     if (alarm.name !== MEMORY_CLOUD_SYNC_ALARM_NAME) {
       return
@@ -34,6 +44,13 @@ export function registerMemoryCloudSyncAlarmListener(): void {
           // 代际失效属预期竞态（换号/退登），对用户静默；降级 info 避免误报错误页
           if (result.error === 'generation_invalidated') {
             logger.info('MemorySync', '定时增量同步代际已失效，静默中止', {
+              errorCode: result.errorCode
+            })
+            return
+          }
+          // 退避未到期：闹钟尊重门禁，降为 info 避免刷 warn
+          if (result.error === 'push_backoff') {
+            logger.info('MemorySync', '定时增量同步仍在退避窗，跳过', {
               errorCode: result.errorCode
             })
             return
@@ -56,6 +73,13 @@ export function registerMemoryCloudSyncAlarmListener(): void {
     .then(prefs => ensureMemoryCloudSyncAlarm(prefs.enabled))
     .catch(error => {
       logger.warn('MemorySync', '启动时对齐定时闹钟失败', error)
+    })
+
+  // SW 冷启动 catch-up：超一个闹钟周期才补跑
+  void ensureBootstrapReady()
+    .then(() => maybeCatchUpIncrementalOnStartup())
+    .catch(error => {
+      logger.warn('MemorySync', '启动 catch-up 失败', error)
     })
 }
 

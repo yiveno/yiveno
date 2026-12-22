@@ -226,6 +226,27 @@ export type MemorySyncPushBatchProgress = {
   total: number
 }
 
+/** Worker 单次 /push 上限；与服务端切片一致。 */
+export const MEMORY_SYNC_PUSH_BATCH_SIZE = 2000 as const
+
+/**
+ * 单次 HTTP /push（调用方负责切片与隔离策略）。
+ * 成功返回 written；失败抛 FetchFailureError。
+ */
+export async function pushRemoteMemoryItemsHttpBatch(
+  accessToken: string,
+  items: readonly MemoryItem[]
+): Promise<{ written: number }> {
+  if (items.length === 0) {
+    return { written: 0 }
+  }
+  const slice = items.map(stripLocalOnlyClueFieldsForCloud)
+  return memorySyncFetch<{ written: number }>('/push', accessToken, {
+    method: 'POST',
+    body: JSON.stringify({ items: slice })
+  })
+}
+
 /** 批量 upsert 到云端（增量上云，非整侧 replace）；自动按 2000 批切开。 */
 export async function pushRemoteMemoryItems(
   accessToken: string,
@@ -242,15 +263,11 @@ export async function pushRemoteMemoryItems(
       return { written: 0 }
     }
 
-    const batchSize = 2000
     const total = items.length
     let written = 0
-    for (let i = 0; i < items.length; i += batchSize) {
-      const slice = items.slice(i, i + batchSize).map(stripLocalOnlyClueFieldsForCloud)
-      const data = await memorySyncFetch<{ written: number }>('/push', accessToken, {
-        method: 'POST',
-        body: JSON.stringify({ items: slice })
-      })
+    for (let i = 0; i < items.length; i += MEMORY_SYNC_PUSH_BATCH_SIZE) {
+      const slice = items.slice(i, i + MEMORY_SYNC_PUSH_BATCH_SIZE)
+      const data = await pushRemoteMemoryItemsHttpBatch(accessToken, slice)
       written += data.written
       if (options?.onBatchProgress) {
         await options.onBatchProgress({ processed: written, total })

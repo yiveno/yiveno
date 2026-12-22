@@ -560,6 +560,8 @@ export function useSettingsPage() {
   const readyImageCount = ref(0)
   /** 亲写偏好并对齐超限阻断（GET_SYNC_STATUS.assetPreferenceMergeBlocked） */
   const assetPreferenceMergeBlocked = ref(false)
+  /** 增量 push 死信条数（GET_SYNC_STATUS.pushDeadLetterCount） */
+  const pushDeadLetterCount = ref(0)
 
   /** 退出弹窗当前分支（pending 口径；未知态不按已同步） */
   const signOutDialogBranch = computed<SignOutDialogBranch>(() =>
@@ -1921,6 +1923,10 @@ export function useSettingsPage() {
         localOnlyPreferenceCount.value = nextPreferenceExistence
       }
       assetPreferenceMergeBlocked.value = response.assetPreferenceMergeBlocked === true
+      pushDeadLetterCount.value =
+        typeof response.pushDeadLetterCount === 'number' && response.pushDeadLetterCount > 0
+          ? Math.floor(response.pushDeadLetterCount)
+          : 0
       hasClearableLocalResidue.value = response.hasClearableLocalResidue === true
       privacyNoticeAcked.value = response.privacyNoticeAcked
       // 远端：跳过本轮则保留旧值；超 maxStale 则未知不猜；网络不确定不清登录
@@ -3058,6 +3064,7 @@ export function useSettingsPage() {
     localProfileBookmarkNoteCount.value = 0
     readyImageCount.value = 0
     assetPreferenceMergeBlocked.value = false
+    pushDeadLetterCount.value = 0
     hasClearableLocalResidue.value = false
     syncRuntime.value = { state: 'idle' }
     syncRuntimeKnown.value = true
@@ -3881,6 +3888,7 @@ export function useSettingsPage() {
     localProfileBookmarkNoteCount,
     readyImageCount,
     assetPreferenceMergeBlocked,
+    pushDeadLetterCount,
     termsOfServiceUrl,
     t
   }
