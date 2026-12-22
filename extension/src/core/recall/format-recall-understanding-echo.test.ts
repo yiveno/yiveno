@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   formatEchoCorrectAriaLabel,
+  formatRecallExcludedEchoChips,
   formatRecallUnderstandingEchoChips,
   recallUnderstandingEchoSourceFromParsed
 } from '@/core/recall/format-recall-understanding-echo'
@@ -112,6 +113,20 @@ describe('formatEchoCorrectAriaLabel', () => {
     expect(formatEchoCorrectAriaLabel('「ai」', translateZh)).toBe('改掉「ai」')
     // 无外层引号（类型芯片）仍包一层
     expect(formatEchoCorrectAriaLabel('页面', translateZh)).toBe('改掉「页面」')
+  })
+})
+
+describe('formatRecallExcludedEchoChips', () => {
+  it('空排除 → 空数组（调用方不挂载行）', () => {
+    expect(formatRecallExcludedEchoChips(undefined, translate)).toEqual([])
+    expect(formatRecallExcludedEchoChips([], translate)).toEqual([])
+  })
+
+  it('去重并生成可恢复芯片', () => {
+    const chips = formatRecallExcludedEchoChips(['retention', ' Retention ', 'deploy'], translate)
+    expect(chips.map(chip => chip.contentTerm)).toEqual(['retention', 'deploy'])
+    expect(chips.map(chip => chip.label)).toEqual(['“retention”', '“deploy”'])
+    expect(chips[0]?.id).toBe('exclude_term:retention')
   })
 })
 

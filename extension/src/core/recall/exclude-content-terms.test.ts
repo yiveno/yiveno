@@ -7,7 +7,8 @@ import {
   itemHitsExcludeContentTerms,
   listExcludeTermsHittingItem,
   normalizeExcludeContentTerms,
-  reconcilePositiveAndExcludeTerms
+  reconcilePositiveAndExcludeTerms,
+  restoreExcludedContentTermInParsed
 } from '@/core/recall/exclude-content-terms'
 import { createTextExcerptMemoryItem } from '@/core/memory/create-memory-item'
 import type { MemoryItem } from '@/core/memory/memory-item'
@@ -275,5 +276,35 @@ describe('excludeContentTerms · 硬过滤执行', () => {
     expect(ranked).toContain(lodging.id)
     expect(ranked).not.toContain(hiking.id)
     expect(llmLike.excludeContentTerms).toEqual(['hike', 'packing', 'checklist'])
+  })
+})
+
+describe('excludeContentTerms · 理解回声 × 恢复', () => {
+  it('去掉排除词并恢复为正词；空排除省略字段', () => {
+    const restored = restoreExcludedContentTermInParsed(
+      ParsedRecallClueSchema.parse({
+        raw: 'retention not the packing',
+        contentTerms: ['retention'],
+        excludeContentTerms: ['packing'],
+        confidence: 'medium'
+      }),
+      'packing'
+    )
+    expect(restored.contentTerms).toEqual(expect.arrayContaining(['retention', 'packing']))
+    expect(restored.excludeContentTerms).toBeUndefined()
+  })
+
+  it('多排除时只恢复目标词，其余保留', () => {
+    const restored = restoreExcludedContentTermInParsed(
+      ParsedRecallClueSchema.parse({
+        raw: 'x',
+        contentTerms: ['topic'],
+        excludeContentTerms: ['packing', 'checklist'],
+        confidence: 'medium'
+      }),
+      'packing'
+    )
+    expect(restored.contentTerms).toEqual(expect.arrayContaining(['topic', 'packing']))
+    expect(restored.excludeContentTerms).toEqual(['checklist'])
   })
 })

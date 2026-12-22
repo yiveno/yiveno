@@ -7,8 +7,10 @@ import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
 import { renderRecallFraming, renderRecallFramingCounts } from '@/core/recall/render-recall-framing'
 import type { RecallFramingFacts } from '@/core/recall/recall-framing-facts'
 import {
+  formatRecallExcludedEchoChips,
   formatRecallUnderstandingEchoChips,
   recallUnderstandingEchoSourceFromParsed,
+  type RecallExcludedEchoChip,
   type RecallUnderstandingEchoChip
 } from '@/core/recall/format-recall-understanding-echo'
 import { formatRecallVisibleProgressBasis } from '@/core/recall/format-recall-visible-progress-basis'
@@ -59,6 +61,17 @@ export function resolveUnderstandingEchoChips(
     return undefined
   }
   const chips = formatRecallUnderstandingEchoChips(source, t)
+  return chips.length > 0 ? chips : undefined
+}
+
+/** 有排除槽时生成已排除芯片；无则 undefined（调用方不挂载空行）。 */
+export function resolveExcludedEchoChips(
+  parsed: ParsedRecallClue | undefined
+): RecallExcludedEchoChip[] | undefined {
+  if (!parsed) {
+    return undefined
+  }
+  const chips = formatRecallExcludedEchoChips(parsed.excludeContentTerms, t)
   return chips.length > 0 ? chips : undefined
 }
 

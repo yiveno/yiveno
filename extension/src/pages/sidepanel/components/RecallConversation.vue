@@ -14,6 +14,8 @@ import {
   formatEchoCorrectAriaLabel,
   recallObjectTypeLabelKey,
   recallTimeLabelMessageKey,
+  stripEchoChipOuterQuotes,
+  type RecallExcludedEchoChip,
   type RecallUnderstandingEchoChip
 } from '@/core/recall/format-recall-understanding-echo'
 import { RECALL_OBJECT_TYPE_CANONICAL_SURFACES } from '@/core/recall/parse-recall-clue-lexicon'
@@ -25,7 +27,6 @@ import {
 } from '@/core/recall/recall-result-visible-count'
 import {
   ECHO_CORRECTION_TIME_OPTIONS,
-  synthesizeEchoContentTermExcludeClue,
   synthesizeEchoObjectTypeReplaceClue,
   synthesizeEchoTimeReplaceClue
 } from '@/core/recall/synthesize-echo-correction-clue'
@@ -80,8 +81,12 @@ const emit = defineEmits<{
   dismiss: []
   showMore: [turnId: string, mode: RecallShowMoreMode]
   useSuggestion: [value: string]
-  /** 理解回声纠错：合成英文 refine clue */
+  /** 理解回声纠错（时间/类型）：合成英文 refine clue → 填 composer */
   correctUnderstanding: [value: string]
+  /** 理解回声内容词排除：立刻 refine 重跑（不填 composer） */
+  excludeUnderstandingTerm: [term: string]
+  /** 已排除 chip ×：恢复正词并立刻重跑 */
+  restoreExcludedTerm: [term: string]
   /** 空库「同步书签」→ Settings 书签同步开关 */
   openBookmarkIngestSettings: []
   /** 偏好空态「开启浏览习惯」→ Settings 行为分区 */
@@ -522,11 +527,36 @@ function commitEchoCorrection(clue: string): void {
   emit('correctUnderstanding', trimmed)
 }
 
+/** 内容词排除：立刻交给父级自动 refine，不经菜单填 composer。 */
 function commitEchoDropTerm(chip: RecallUnderstandingEchoChip): void {
   if (!chip.contentTerm) {
     return
   }
-  commitEchoCorrection(synthesizeEchoContentTermExcludeClue(chip.contentTerm))
+  closeEchoMenu()
+  emit('excludeUnderstandingTerm', chip.contentTerm)
+}
+
+function commitRestoreExcludedTerm(chip: RecallExcludedEchoChip): void {
+  const term = chip.contentTerm.trim()
+  if (!term) {
+    return
+  }
+  emit('restoreExcludedTerm', term)
+}
+
+/** 已排除芯片 aria：去掉 label 外层引号再包一层。 */
+function excludedChipRemoveAria(chip: RecallExcludedEchoChip): string {
+  return t('popup_recall_echo_restore_term', [stripEchoChipOuterQuotes(chip.label)])
+}
+
+function excludedEchoAriaLabel(chips: RecallExcludedEchoChip[]): string {
+  return `${t('popup_recall_echo_excluded_aria')} ${chips
+    .map(chip => chip.label)
+    .join(t('popup_recall_echo_aria_sep'))}`
+}
+
+function hasExcludedEcho(turn: AssistantTurn): boolean {
+  return (turn.excludedEcho?.length ?? 0) > 0
 }
 
 /** 本轮是否有可点选结果卡（有卡时 Framing 说明书放到卡后，先扫邻域）。 */
@@ -725,92 +755,133 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
           <div
             v-if="
               !shouldMountAfterCardsChrome(turn) &&
-              turn.understandingEcho &&
-              turn.understandingEcho.length > 0
+              ((turn.understandingEcho && turn.understandingEcho.length > 0) ||
+                hasExcludedEcho(turn))
             "
-            class="assistant-turn-echo"
-            role="group"
-            :aria-label="understandingEchoAriaLabel(turn.understandingEcho)"
+            class="assistant-turn-echo-block"
           >
-            <span class="assistant-turn-echo-prefix">{{ t('popup_recall_heard_as') }}</span>
-            <template
-              v-for="(chip, echoIndex) in turn.understandingEcho"
-              :key="`${turn.id}-echo-${chip.id}`"
+            <div
+              v-if="turn.understandingEcho && turn.understandingEcho.length > 0"
+              class="assistant-turn-echo"
+              role="group"
+              :aria-label="understandingEchoAriaLabel(turn.understandingEcho)"
             >
-              <span v-if="echoIndex > 0" class="assistant-turn-echo-sep" aria-hidden="true">·</span>
-              <button
-                v-if="chip.correctable"
-                type="button"
-                class="assistant-turn-echo-chip assistant-turn-echo-chip--correctable"
-                :style="{ 'anchor-name': echoAnchorName(turn.id, chip.id) }"
-                :popovertarget="echoMenuDomId(turn.id, chip.id)"
-                :aria-expanded="isEchoMenuOpen(turn.id, chip.id)"
-                :aria-haspopup="chip.kind === 'content_term' ? 'true' : 'menu'"
-                :aria-controls="echoMenuDomId(turn.id, chip.id)"
-                :title="echoCorrectAria(chip)"
-                :aria-label="echoCorrectAria(chip)"
-                @click.stop="onEchoChipClick"
+              <span class="assistant-turn-echo-prefix">{{ t('popup_recall_heard_as') }}</span>
+              <template
+                v-for="(chip, echoIndex) in turn.understandingEcho"
+                :key="`${turn.id}-echo-${chip.id}`"
               >
-                {{ chip.label }}
-              </button>
-              <span v-else class="assistant-turn-echo-chip">{{ chip.label }}</span>
-              <div
-                v-if="chip.correctable"
-                :id="echoMenuDomId(turn.id, chip.id)"
-                class="assistant-turn-echo-menu"
-                popover="auto"
-                role="menu"
-                :style="{ 'position-anchor': echoAnchorName(turn.id, chip.id) }"
-                :aria-label="echoCorrectAria(chip)"
-                @click.stop
-                @toggle="onEchoMenuToggle($event, turn.id, chip.id)"
-                @keydown="onEchoMenuKeyDown"
-              >
-                <template v-if="chip.kind === 'time'">
-                  <span class="assistant-turn-echo-menu-title" aria-hidden="true">{{
-                    t('popup_recall_echo_change_time')
-                  }}</span>
-                  <button
-                    v-for="option in echoTimeOptions(chip)"
-                    :key="`${chip.id}-${option.value}`"
-                    type="button"
-                    class="assistant-turn-echo-menu-item list-selection-item list-selection-item--roving"
-                    role="menuitem"
-                    @click="commitEchoCorrection(option.value)"
-                  >
-                    {{ option.label }}
-                  </button>
-                </template>
-                <template v-else-if="chip.kind === 'object_type'">
-                  <span class="assistant-turn-echo-menu-title" aria-hidden="true">{{
-                    t('popup_recall_echo_change_type')
-                  }}</span>
-                  <button
-                    v-for="option in echoObjectTypeOptions(chip)"
-                    :key="`${chip.id}-${option.value}`"
-                    type="button"
-                    class="assistant-turn-echo-menu-item list-selection-item list-selection-item--roving"
-                    role="menuitem"
-                    @click="commitEchoCorrection(option.value)"
-                  >
-                    {{ option.label }}
-                  </button>
-                </template>
-                <template v-else-if="chip.kind === 'content_term'">
+                <span v-if="echoIndex > 0" class="assistant-turn-echo-sep" aria-hidden="true"
+                  >·</span
+                >
+                <!-- 内容词：点词或悬停「排除」立刻排除，不经菜单填 composer -->
+                <span
+                  v-if="chip.correctable && chip.kind === 'content_term'"
+                  class="assistant-turn-echo-term"
+                >
                   <button
                     type="button"
-                    class="assistant-turn-echo-menu-item list-selection-item list-selection-item--roving"
-                    role="menuitem"
+                    class="assistant-turn-echo-chip assistant-turn-echo-chip--correctable"
                     :title="t('popup_recall_echo_drop_term')"
                     :aria-label="t('popup_recall_echo_drop_term')"
-                    @click="commitEchoDropTerm(chip)"
+                    @click.stop="commitEchoDropTerm(chip)"
                   >
-                    <AppIcon name="list_x" size="16px" aria-hidden="true" />
-                    <span>{{ t('popup_recall_echo_drop_term') }}</span>
+                    {{ chip.label }}
                   </button>
+                  <button
+                    type="button"
+                    class="assistant-turn-echo-term-exclude"
+                    :title="t('popup_recall_echo_drop_term')"
+                    :aria-label="t('popup_recall_echo_drop_term')"
+                    @click.stop="commitEchoDropTerm(chip)"
+                  >
+                    {{ t('popup_recall_echo_drop_term') }}
+                  </button>
+                </span>
+                <template v-else-if="chip.correctable">
+                  <button
+                    type="button"
+                    class="assistant-turn-echo-chip assistant-turn-echo-chip--correctable"
+                    :style="{ 'anchor-name': echoAnchorName(turn.id, chip.id) }"
+                    :popovertarget="echoMenuDomId(turn.id, chip.id)"
+                    :aria-expanded="isEchoMenuOpen(turn.id, chip.id)"
+                    aria-haspopup="menu"
+                    :aria-controls="echoMenuDomId(turn.id, chip.id)"
+                    :title="echoCorrectAria(chip)"
+                    :aria-label="echoCorrectAria(chip)"
+                    @click.stop="onEchoChipClick"
+                  >
+                    {{ chip.label }}
+                  </button>
+                  <div
+                    :id="echoMenuDomId(turn.id, chip.id)"
+                    class="assistant-turn-echo-menu"
+                    popover="auto"
+                    role="menu"
+                    :style="{ 'position-anchor': echoAnchorName(turn.id, chip.id) }"
+                    :aria-label="echoCorrectAria(chip)"
+                    @click.stop
+                    @toggle="onEchoMenuToggle($event, turn.id, chip.id)"
+                    @keydown="onEchoMenuKeyDown"
+                  >
+                    <template v-if="chip.kind === 'time'">
+                      <span class="assistant-turn-echo-menu-title" aria-hidden="true">{{
+                        t('popup_recall_echo_change_time')
+                      }}</span>
+                      <button
+                        v-for="option in echoTimeOptions(chip)"
+                        :key="`${chip.id}-${option.value}`"
+                        type="button"
+                        class="assistant-turn-echo-menu-item list-selection-item list-selection-item--roving"
+                        role="menuitem"
+                        @click="commitEchoCorrection(option.value)"
+                      >
+                        {{ option.label }}
+                      </button>
+                    </template>
+                    <template v-else-if="chip.kind === 'object_type'">
+                      <span class="assistant-turn-echo-menu-title" aria-hidden="true">{{
+                        t('popup_recall_echo_change_type')
+                      }}</span>
+                      <button
+                        v-for="option in echoObjectTypeOptions(chip)"
+                        :key="`${chip.id}-${option.value}`"
+                        type="button"
+                        class="assistant-turn-echo-menu-item list-selection-item list-selection-item--roving"
+                        role="menuitem"
+                        @click="commitEchoCorrection(option.value)"
+                      >
+                        {{ option.label }}
+                      </button>
+                    </template>
+                  </div>
                 </template>
-              </div>
-            </template>
+                <span v-else class="assistant-turn-echo-chip">{{ chip.label }}</span>
+              </template>
+            </div>
+            <div
+              v-if="hasExcludedEcho(turn)"
+              class="assistant-turn-excluded"
+              role="group"
+              :aria-label="excludedEchoAriaLabel(turn.excludedEcho!)"
+            >
+              <span
+                v-for="chip in turn.excludedEcho"
+                :key="`${turn.id}-excl-${chip.id}`"
+                class="assistant-turn-excluded-chip"
+              >
+                <span class="assistant-turn-excluded-chip__label">{{ chip.label }}</span>
+                <AppIconButton
+                  type="button"
+                  class="assistant-turn-excluded-chip__remove"
+                  :title="excludedChipRemoveAria(chip)"
+                  :aria-label="excludedChipRemoveAria(chip)"
+                  @click.stop="commitRestoreExcludedTerm(chip)"
+                >
+                  <AppIcon name="close" size="14px" aria-hidden="true" />
+                </AppIconButton>
+              </span>
+            </div>
           </div>
           <p v-if="turn.deeperReadingTip" class="assistant-turn-deeper-tip" role="status">
             {{ turn.deeperReadingTip }}
@@ -968,78 +1039,88 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                   <span v-if="echoIndex > 0" class="assistant-turn-echo-sep" aria-hidden="true"
                     >·</span
                   >
-                  <button
-                    v-if="chip.correctable"
-                    type="button"
-                    class="assistant-turn-echo-chip assistant-turn-echo-chip--correctable"
-                    :style="{ 'anchor-name': echoAnchorName(turn.id, chip.id) }"
-                    :popovertarget="echoMenuDomId(turn.id, chip.id)"
-                    :aria-expanded="isEchoMenuOpen(turn.id, chip.id)"
-                    :aria-haspopup="chip.kind === 'content_term' ? 'true' : 'menu'"
-                    :aria-controls="echoMenuDomId(turn.id, chip.id)"
-                    :title="echoCorrectAria(chip)"
-                    :aria-label="echoCorrectAria(chip)"
-                    @click.stop="onEchoChipClick"
+                  <span
+                    v-if="chip.correctable && chip.kind === 'content_term'"
+                    class="assistant-turn-echo-term"
                   >
-                    {{ chip.label }}
-                  </button>
+                    <button
+                      type="button"
+                      class="assistant-turn-echo-chip assistant-turn-echo-chip--correctable"
+                      :title="t('popup_recall_echo_drop_term')"
+                      :aria-label="t('popup_recall_echo_drop_term')"
+                      @click.stop="commitEchoDropTerm(chip)"
+                    >
+                      {{ chip.label }}
+                    </button>
+                    <button
+                      type="button"
+                      class="assistant-turn-echo-term-exclude"
+                      :title="t('popup_recall_echo_drop_term')"
+                      :aria-label="t('popup_recall_echo_drop_term')"
+                      @click.stop="commitEchoDropTerm(chip)"
+                    >
+                      {{ t('popup_recall_echo_drop_term') }}
+                    </button>
+                  </span>
+                  <template v-else-if="chip.correctable">
+                    <button
+                      type="button"
+                      class="assistant-turn-echo-chip assistant-turn-echo-chip--correctable"
+                      :style="{ 'anchor-name': echoAnchorName(turn.id, chip.id) }"
+                      :popovertarget="echoMenuDomId(turn.id, chip.id)"
+                      :aria-expanded="isEchoMenuOpen(turn.id, chip.id)"
+                      aria-haspopup="menu"
+                      :aria-controls="echoMenuDomId(turn.id, chip.id)"
+                      :title="echoCorrectAria(chip)"
+                      :aria-label="echoCorrectAria(chip)"
+                      @click.stop="onEchoChipClick"
+                    >
+                      {{ chip.label }}
+                    </button>
+                    <div
+                      :id="echoMenuDomId(turn.id, chip.id)"
+                      class="assistant-turn-echo-menu"
+                      popover="auto"
+                      role="menu"
+                      :style="{ 'position-anchor': echoAnchorName(turn.id, chip.id) }"
+                      :aria-label="echoCorrectAria(chip)"
+                      @click.stop
+                      @toggle="onEchoMenuToggle($event, turn.id, chip.id)"
+                      @keydown="onEchoMenuKeyDown"
+                    >
+                      <template v-if="chip.kind === 'time'">
+                        <span class="assistant-turn-echo-menu-title" aria-hidden="true">{{
+                          t('popup_recall_echo_change_time')
+                        }}</span>
+                        <button
+                          v-for="option in echoTimeOptions(chip)"
+                          :key="`${chip.id}-lead-${option.value}`"
+                          type="button"
+                          class="assistant-turn-echo-menu-item list-selection-item list-selection-item--roving"
+                          role="menuitem"
+                          @click="commitEchoCorrection(option.value)"
+                        >
+                          {{ option.label }}
+                        </button>
+                      </template>
+                      <template v-else-if="chip.kind === 'object_type'">
+                        <span class="assistant-turn-echo-menu-title" aria-hidden="true">{{
+                          t('popup_recall_echo_change_type')
+                        }}</span>
+                        <button
+                          v-for="option in echoObjectTypeOptions(chip)"
+                          :key="`${chip.id}-lead-${option.value}`"
+                          type="button"
+                          class="assistant-turn-echo-menu-item list-selection-item list-selection-item--roving"
+                          role="menuitem"
+                          @click="commitEchoCorrection(option.value)"
+                        >
+                          {{ option.label }}
+                        </button>
+                      </template>
+                    </div>
+                  </template>
                   <span v-else class="assistant-turn-echo-chip">{{ chip.label }}</span>
-                  <div
-                    v-if="chip.correctable"
-                    :id="echoMenuDomId(turn.id, chip.id)"
-                    class="assistant-turn-echo-menu"
-                    popover="auto"
-                    role="menu"
-                    :style="{ 'position-anchor': echoAnchorName(turn.id, chip.id) }"
-                    :aria-label="echoCorrectAria(chip)"
-                    @click.stop
-                    @toggle="onEchoMenuToggle($event, turn.id, chip.id)"
-                    @keydown="onEchoMenuKeyDown"
-                  >
-                    <template v-if="chip.kind === 'time'">
-                      <span class="assistant-turn-echo-menu-title" aria-hidden="true">{{
-                        t('popup_recall_echo_change_time')
-                      }}</span>
-                      <button
-                        v-for="option in echoTimeOptions(chip)"
-                        :key="`${chip.id}-lead-${option.value}`"
-                        type="button"
-                        class="assistant-turn-echo-menu-item list-selection-item list-selection-item--roving"
-                        role="menuitem"
-                        @click="commitEchoCorrection(option.value)"
-                      >
-                        {{ option.label }}
-                      </button>
-                    </template>
-                    <template v-else-if="chip.kind === 'object_type'">
-                      <span class="assistant-turn-echo-menu-title" aria-hidden="true">{{
-                        t('popup_recall_echo_change_type')
-                      }}</span>
-                      <button
-                        v-for="option in echoObjectTypeOptions(chip)"
-                        :key="`${chip.id}-lead-${option.value}`"
-                        type="button"
-                        class="assistant-turn-echo-menu-item list-selection-item list-selection-item--roving"
-                        role="menuitem"
-                        @click="commitEchoCorrection(option.value)"
-                      >
-                        {{ option.label }}
-                      </button>
-                    </template>
-                    <template v-else-if="chip.kind === 'content_term'">
-                      <button
-                        type="button"
-                        class="assistant-turn-echo-menu-item list-selection-item list-selection-item--roving"
-                        role="menuitem"
-                        :title="t('popup_recall_echo_drop_term')"
-                        :aria-label="t('popup_recall_echo_drop_term')"
-                        @click="commitEchoDropTerm(chip)"
-                      >
-                        <AppIcon name="list_x" size="16px" aria-hidden="true" />
-                        <span>{{ t('popup_recall_echo_drop_term') }}</span>
-                      </button>
-                    </template>
-                  </div>
                 </template>
               </div>
               <p
@@ -1049,6 +1130,30 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
               >
                 {{ neighborhoodCountLabel(turn) }}
               </p>
+            </div>
+            <!-- 已排除行在前导定高槽外：无项不挂载；有项只推邻域，不占空槽 -->
+            <div
+              v-if="hasExcludedEcho(turn)"
+              class="assistant-turn-excluded"
+              role="group"
+              :aria-label="excludedEchoAriaLabel(turn.excludedEcho!)"
+            >
+              <span
+                v-for="chip in turn.excludedEcho"
+                :key="`${turn.id}-lead-excl-${chip.id}`"
+                class="assistant-turn-excluded-chip"
+              >
+                <span class="assistant-turn-excluded-chip__label">{{ chip.label }}</span>
+                <AppIconButton
+                  type="button"
+                  class="assistant-turn-excluded-chip__remove"
+                  :title="excludedChipRemoveAria(chip)"
+                  :aria-label="excludedChipRemoveAria(chip)"
+                  @click.stop="commitRestoreExcludedTerm(chip)"
+                >
+                  <AppIcon name="close" size="14px" aria-hidden="true" />
+                </AppIconButton>
+              </span>
             </div>
 
             <div v-if="turn.primaryCard" class="assistant-turn-primary">
@@ -1906,6 +2011,15 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   color: var(--on-surface-muted);
 }
 
+/* 理解行 + 已排除行：无排除时不挂载排除行（零空槽） */
+.assistant-turn-echo-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  min-width: 0;
+  max-width: 100%;
+}
+
 .assistant-turn-echo {
   display: flex;
   flex-wrap: wrap;
@@ -1916,6 +2030,100 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   margin: 0;
   font-size: var(--text-caption);
   line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+}
+
+/*
+ * 内容词：点词排除；悬停/焦点露出「排除」短文案（不经「不要」菜单）。
+ * 排除钮绝对定位，避免撑开芯片行导致 CLS。
+ */
+.assistant-turn-echo-term {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.assistant-turn-echo-term-exclude {
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  margin: 0;
+  padding: var(--space-3xs) var(--space-2xs);
+  border: none;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: var(--text-caption);
+  line-height: var(--leading-tight);
+  color: var(--on-surface-muted);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-ink-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  translate: var(--space-2xs) -50%;
+}
+
+.assistant-turn-echo-term:hover .assistant-turn-echo-term-exclude,
+.assistant-turn-echo-term:focus-within .assistant-turn-echo-term-exclude {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.assistant-turn-echo-term-exclude:hover,
+.assistant-turn-echo-term-exclude:focus-visible {
+  color: var(--on-surface);
+  background: var(--surface-chrome);
+}
+
+.assistant-turn-echo-term-exclude:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/*
+ * 已排除芯片行：固定行高几何；无项不挂载。
+ * 有项出现时只推下方内容（定高 chip），禁空槽占位。
+ */
+.assistant-turn-excluded {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  font-size: var(--text-caption);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+}
+
+.assistant-turn-excluded-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  box-sizing: border-box;
+  min-height: 24px;
+  max-width: 100%;
+  padding: var(--space-3xs) var(--space-3xs) var(--space-3xs) var(--space-2xs);
+  border-radius: var(--radius-sm);
+  background: var(--surface-chrome);
+  color: var(--on-surface);
+}
+
+.assistant-turn-excluded-chip__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.assistant-turn-excluded-chip__remove {
+  --app-icon-button-size: 24px;
+  flex: 0 0 auto;
   color: var(--on-surface-muted);
 }
 

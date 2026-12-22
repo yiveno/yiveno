@@ -1,5 +1,8 @@
 import type { PortraitSummaryViewModel } from '@/core/portrait/render-portrait-summary'
-import type { RecallUnderstandingEchoChip } from '@/core/recall/format-recall-understanding-echo'
+import type {
+  RecallExcludedEchoChip,
+  RecallUnderstandingEchoChip
+} from '@/core/recall/format-recall-understanding-echo'
 import type { RecallFramingFacts } from '@/core/recall/recall-framing-facts'
 import type { RecallShellTextSegment } from '@/core/recall/recall-shell-empty-copy'
 import type {
@@ -26,6 +29,7 @@ export function createAssistantTurn(input: {
   composerNarrowExamples?: string[]
   recallFramingFacts?: RecallFramingFacts
   understandingEcho?: RecallUnderstandingEchoChip[]
+  excludedEcho?: RecallExcludedEchoChip[]
   deeperReadingTip?: string
   showTrialSignInPrompt?: boolean
   clueTruncatedTip?: string
@@ -71,6 +75,7 @@ export function createAssistantTurn(input: {
     ...(input.understandingEcho === undefined
       ? {}
       : { understandingEcho: input.understandingEcho }),
+    ...(input.excludedEcho === undefined ? {} : { excludedEcho: input.excludedEcho }),
     ...(input.deeperReadingTip === undefined ? {} : { deeperReadingTip: input.deeperReadingTip }),
     ...(input.showTrialSignInPrompt === undefined
       ? {}

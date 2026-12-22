@@ -1,5 +1,8 @@
 import type { PortraitSummaryViewModel } from '@/core/portrait/render-portrait-summary'
-import type { RecallUnderstandingEchoChip } from '@/core/recall/format-recall-understanding-echo'
+import type {
+  RecallExcludedEchoChip,
+  RecallUnderstandingEchoChip
+} from '@/core/recall/format-recall-understanding-echo'
 import type { RecallFramingFacts } from '@/core/recall/recall-framing-facts'
 import type { RecallShellTextSegment } from '@/core/recall/recall-shell-empty-copy'
 import type { RecallCardModel } from '@/pages/sidepanel/RecallResultCard.vue'
@@ -56,6 +59,11 @@ export type AssistantTurn = {
    * 可纠芯片点开菜单 → 合成英文 refine；与 Framing P1 互斥展示。
    */
   understandingEcho?: RecallUnderstandingEchoChip[]
+  /**
+   * 已排除内容词芯片（理解行下方独立一排；来自 excludeContentTerms）。
+   * 无项不挂载；× 恢复正词并立刻重跑。
+   */
+  excludedEcho?: RecallExcludedEchoChip[]
   /**
    * LLM 失败/超时降级后的结果轻提示（已翻译）。
    * 仅 `rules_fallback`；断网 omit LLM（source=`rules`）不叠。

@@ -11,6 +11,7 @@
  */
 
 import type { MemoryItem } from '@/core/memory/memory-item'
+import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch } from '@/core/recall/recall-result'
 import {
   collectFilterIndexFields,
@@ -406,4 +407,35 @@ export function filterMatchesByExcludeContentTerms(
     return matches
   }
   return matches.filter(match => !itemHitsExcludeContentTerms(match.item, terms))
+}
+
+/**
+ * 理解回声 × 恢复：从 accumulated 去掉某排除词并恢复为正词。
+ * merge 对 exclude 只并集，无法靠再发 clue 清掉 → 须本机突变后再重跑。
+ */
+export function restoreExcludedContentTermInParsed(
+  accumulated: ParsedRecallClue,
+  term: string
+): ParsedRecallClue {
+  const normalized = normalizeRecallText(term.trim())
+  if (!normalized) {
+    return accumulated
+  }
+  const remainingExclude = normalizeExcludeContentTerms(
+    (accumulated.excludeContentTerms ?? []).filter(
+      candidate => normalizeRecallText(candidate) !== normalized
+    )
+  )
+  const reconciled = reconcilePositiveAndExcludeTerms({
+    contentTerms: [...accumulated.contentTerms, normalized],
+    excludeContentTerms: remainingExclude
+  })
+  const { excludeContentTerms: _drop, ...rest } = accumulated
+  return {
+    ...rest,
+    contentTerms: reconciled.contentTerms,
+    ...(reconciled.excludeContentTerms.length > 0
+      ? { excludeContentTerms: reconciled.excludeContentTerms }
+      : {})
+  }
 }

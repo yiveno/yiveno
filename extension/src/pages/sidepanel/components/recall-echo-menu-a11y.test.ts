@@ -29,4 +29,13 @@ describe('理解回声纠错菜单 a11y（UIUX-26）', () => {
     expect(source).not.toContain('onEchoMenuDocumentKeyDown')
     expect(source).not.toContain('toggleEchoMenu')
   })
+
+  it('内容词排除立刻 emit；已排除 chip 行无空挂载 + × 恢复', () => {
+    expect(source).toContain("emit('excludeUnderstandingTerm'")
+    expect(source).toContain("emit('restoreExcludedTerm'")
+    expect(source).toContain('hasExcludedEcho(turn)')
+    expect(source).toContain('assistant-turn-excluded')
+    expect(source).toContain('popup_recall_echo_drop_term')
+    expect(source).not.toContain('synthesizeEchoContentTermExcludeClue')
+  })
 })

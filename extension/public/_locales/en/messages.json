@@ -817,7 +817,19 @@
     "message": "Change type"
   },
   "popup_recall_echo_drop_term": {
-    "message": "Drop"
+    "message": "Exclude"
+  },
+  "popup_recall_echo_restore_term": {
+    "message": "Restore $1",
+    "placeholders": {
+      "term": {
+        "content": "$1",
+        "example": "retention"
+      }
+    }
+  },
+  "popup_recall_echo_excluded_aria": {
+    "message": "Excluded"
   },
   "popup_dismiss_candidates": {
     "message": "None of these"

@@ -140,10 +140,13 @@ import { useRecallResultCards } from '@/pages/sidepanel/use-recall-result-cards'
 import { resolveWebsiteConnectFailedMessageKey } from '@/pages/sidepanel/resolve-website-connect-failed-copy'
 import {
   formatRankedReplyText,
+  resolveExcludedEchoChips,
   resolveUnderstandingEchoChips,
   resolveListReplyText,
   toMatchCard
 } from '@/pages/sidepanel/recall-result-card-helpers'
+import { restoreExcludedContentTermInParsed } from '@/core/recall/exclude-content-terms'
+import { synthesizeEchoContentTermExcludeClue } from '@/core/recall/synthesize-echo-correction-clue'
 import {
   resolveOutcomeExitCurrentIndex,
   resolveOutcomeExitPickIndex,
@@ -1474,6 +1477,7 @@ async function runRecall(
       const visibleCount = Math.min(RECALL_RESULT_PAGE_SIZE, rankedCards.length)
       const envOrLlmFollowUp = response.result.assistantFollowUp
       const understandingEcho = resolveUnderstandingEchoChips(response.result.parsed)
+      const excludedEcho = resolveExcludedEchoChips(response.result.parsed)
       const listReply = resolveListReplyText(
         response.result,
         total,
@@ -1491,6 +1495,7 @@ async function runRecall(
           ...trialSignInFields,
           ...clueTruncatedTipFields,
           ...(understandingEcho ? { understandingEcho } : {}),
+          ...(excludedEcho ? { excludedEcho } : {}),
           candidateCards: rankedCards,
           visibleCount,
           rankedTotalCount: total,
@@ -1530,6 +1535,7 @@ async function runRecall(
       const total = response.result.totalRankedCount || candidateCards.length
       const visibleCount = Math.min(RECALL_RESULT_PAGE_SIZE, candidateCards.length)
       const understandingEcho = resolveUnderstandingEchoChips(response.result.parsed)
+      const excludedEcho = resolveExcludedEchoChips(response.result.parsed)
       const listReply = resolveListReplyText(
         response.result,
         total,
@@ -1547,6 +1553,7 @@ async function runRecall(
           ...trialSignInFields,
           ...clueTruncatedTipFields,
           ...(understandingEcho ? { understandingEcho } : {}),
+          ...(excludedEcho ? { excludedEcho } : {}),
           candidateCards,
           visibleCount,
           rankedTotalCount: total,
@@ -1628,6 +1635,7 @@ async function runRecall(
         hasTimeConstraint: Boolean(response.result.parsed?.timeRange)
       })
       const understandingEcho = resolveUnderstandingEchoChips(response.result.parsed)
+      const excludedEcho = resolveExcludedEchoChips(response.result.parsed)
       const omitUnderstood = Boolean(understandingEcho)
       const missFacts = response.result.recallFraming?.facts
       // 可点深链（空库燃料 / 类型空出口等）优先，避免 Framing 盖掉
@@ -1709,6 +1717,7 @@ async function runRecall(
           ...trialSignInFields,
           ...clueTruncatedTipFields,
           ...(understandingEcho ? { understandingEcho } : {}),
+          ...(excludedEcho ? { excludedEcho } : {}),
           ...('recallFramingFacts' in missReply && missReply.recallFramingFacts !== undefined
             ? { recallFramingFacts: missReply.recallFramingFacts }
             : {}),
@@ -2038,9 +2047,53 @@ function handleUseSuggestion(value: string): void {
   })
 }
 
-/** 理解回声纠错：合成英文 refine → 同追问路径（merge 覆盖/排除）。 */
+/**
+ * 理解回声纠错（时间/类型 Replace）：合成英文 refine → 填回 composer，不自动发送。
+ * 内容词排除走 handleExcludeUnderstandingTerm（立刻重跑）。
+ */
 function handleCorrectUnderstanding(value: string): void {
   handleUseSuggestion(value)
+}
+
+/**
+ * 理解回声内容词排除：合成 `not the …` 立刻 refine 发送（跳过软岔路口），不填 composer。
+ * 检索侧仍走 excludeContentTerms 硬过滤既有链。
+ */
+function handleExcludeUnderstandingTerm(term: string): void {
+  const clueText = synthesizeEchoContentTermExcludeClue(term)
+  if (!clueText) {
+    return
+  }
+  void handleSendTurn(clueText, { skipPivotCheck: true })
+}
+
+/**
+ * 已排除 chip ×：从 accumulated 去掉该排除词并恢复正词，立刻静默重跑（不填 composer、不伪造用户气泡）。
+ */
+function handleRestoreExcludedTerm(term: string): void {
+  const trimmed = term.trim()
+  if (!trimmed) {
+    return
+  }
+  const acc = dialogState.value.accumulated
+  if (!acc) {
+    return
+  }
+  const nextAccumulated = restoreExcludedContentTermInParsed(acc, trimmed)
+  dialogState.value = {
+    ...dialogState.value,
+    accumulated: markAccumulatedForDialogState(nextAccumulated)
+  }
+  const nextClue =
+    nextAccumulated.contentTerms.filter(Boolean).join(' ').trim() ||
+    (outcomeSession.value.effectiveClue || lastSentClue.value || '').trim()
+  if (!nextClue) {
+    return
+  }
+  stickToBottom.value = true
+  lastSentClue.value = nextClue
+  lastSubmitAtMs.value = Date.now()
+  void runRecall(nextClue)
 }
 
 /**
@@ -2693,6 +2746,8 @@ onUnmounted(() => {
           @show-more="handleShowMoreMatches"
           @use-suggestion="handleUseSuggestion"
           @correct-understanding="handleCorrectUnderstanding"
+          @exclude-understanding-term="handleExcludeUnderstandingTerm"
+          @restore-excluded-term="handleRestoreExcludedTerm"
           @portrait-approve="id => void portraitPanelRef?.handlePortraitApprove(id)"
           @portrait-decline="id => void portraitPanelRef?.handlePortraitDecline(id)"
           @portrait-approve-cluster="

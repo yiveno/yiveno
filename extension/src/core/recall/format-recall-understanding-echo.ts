@@ -230,3 +230,42 @@ export function stripEchoChipOuterQuotes(label: string): string {
 export function formatEchoCorrectAriaLabel(label: string, translate: TranslateFn): string {
   return translate('popup_recall_echo_correct_aria', [stripEchoChipOuterQuotes(label)])
 }
+
+/**
+ * 已排除芯片（理解行下方独立一排；无项则调用方不挂载）。
+ * 词面来自 `excludeContentTerms`；× 恢复走 accumulated 突变，不新造过滤。
+ */
+export type RecallExcludedEchoChip = {
+  id: string
+  label: string
+  contentTerm: string
+}
+
+/** 从排除槽生成已排除芯片；空则 []。 */
+export function formatRecallExcludedEchoChips(
+  excludeContentTerms: readonly string[] | undefined,
+  translate: TranslateFn
+): RecallExcludedEchoChip[] {
+  if (!excludeContentTerms || excludeContentTerms.length === 0) {
+    return []
+  }
+  const chips: RecallExcludedEchoChip[] = []
+  const seen = new Set<string>()
+  for (const term of excludeContentTerms) {
+    const trimmed = term.trim()
+    if (!trimmed) {
+      continue
+    }
+    const key = trimmed.toLowerCase()
+    if (seen.has(key)) {
+      continue
+    }
+    seen.add(key)
+    chips.push({
+      id: `exclude_term:${key}`,
+      label: translate('popup_recall_echo_term', [trimmed]),
+      contentTerm: trimmed
+    })
+  }
+  return chips
+}
