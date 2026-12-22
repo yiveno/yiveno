@@ -1,6 +1,6 @@
 /**
- * 同步状态行几何契约：左 flex:1 文案 | 中定宽 meter | 右 flex:1 按钮；定高无 CLS。
- * 三态：空闲 / 未知段（无 spinner 无条）/ counted 有条——行高与中间槽位一致。
+ * 同步状态行几何契约：左完整时间文案 | 中可压缩 meter | 右刷新钉右；定高无 CLS。
+ * 四态同高；禁止 ellipsis 吃掉分钟。
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
@@ -55,16 +55,6 @@ function cssBlock(selector: string): string {
   return css.match(new RegExp(`${selector.replace(/\./g, '\\.')}\\s*\\{[^}]*\\}`))?.[0] ?? ''
 }
 
-/**
- * 对称三段布局下中间槽中心（相对行左缘）。
- * 两侧等 flex 均分余宽 → 文案长度不进入公式。
- */
-function syncMeterCenterX(input: { rowWidth: number; gap: number; meterWidth: number }): number {
-  const { rowWidth, gap, meterWidth } = input
-  const side = (rowWidth - meterWidth - 2 * gap) / 2
-  return side + gap + meterWidth / 2
-}
-
 describe('settings-sync-status-row 几何契约', () => {
   it('单行 flex + align-items center + gap --space-md', () => {
     expect(css).toMatch(
@@ -78,47 +68,37 @@ describe('settings-sync-status-row 几何契约', () => {
     )
   })
 
-  it('三段：左/右 flex:1；中 meter 定宽 --progress-inline-max-width', () => {
+  it('三段：左 flex 吃余宽；中 meter 可压缩；右 end 定宽钉刷新', () => {
     const start = cssBlock('.settings-sync-status-row__start')
     const end = cssBlock('.settings-sync-status-row__end')
     const meter = cssBlock('.settings-sync-status-row__meter')
-    expect(start).toMatch(/flex:\s*1\s+1\s+0/)
-    expect(end).toMatch(/flex:\s*1\s+1\s+0/)
-    expect(start).toContain('min-width: 0')
-    expect(end).toContain('min-width: 0')
+    expect(start).toMatch(/flex:\s*1\s+1\s+auto/)
+    expect(start).toContain('min-width: min-content')
+    expect(end).toMatch(/flex:\s*0\s+0\s+auto/)
     expect(end).toContain('justify-content: flex-end')
-    expect(meter).toMatch(/flex:\s*0\s+0\s+var\(--progress-inline-max-width\)/)
+    expect(meter).toMatch(/flex:\s*0\s+1\s+var\(--progress-inline-max-width\)/)
     expect(meter).toContain('width: var(--progress-inline-max-width)')
+    expect(meter).toContain('min-width: 0')
+    expect(meter).toContain('max-width: var(--progress-inline-max-width)')
     expect(meter).toContain('justify-content: center')
     // 空槽定高不塌
     expect(meter).toContain('min-height: var(--text-body)')
     expect(meter).toContain('height: var(--text-body)')
   })
 
-  it('左文案 ellipsis：不换行、不撑行、超出截断', () => {
+  it('左文案完整时间：nowrap + 无 ellipsis；窄宽靠压缩 meter', () => {
     const textBlock = cssBlock('.settings-sync-status-row__text')
-    expect(textBlock).toContain('overflow: hidden')
-    expect(textBlock).toContain('text-overflow: ellipsis')
     expect(textBlock).toContain('white-space: nowrap')
-    expect(textBlock).toContain('min-width: 0')
+    expect(textBlock).toContain('overflow: visible')
+    expect(textBlock).toContain('min-width: min-content')
+    expect(textBlock).not.toContain('text-overflow: ellipsis')
+    expect(textBlock).not.toContain('overflow: hidden')
   })
 
-  it('不同文案长度下条的中心位置一致（两侧等 flex 保证）', () => {
-    // 文案长短只影响左段内部 ellipsis，不进入中间槽几何
-    const shortCenter = syncMeterCenterX({ rowWidth: 360, gap: 16, meterWidth: 200 })
-    const longCenter = syncMeterCenterX({ rowWidth: 360, gap: 16, meterWidth: 200 })
-    expect(shortCenter).toBe(longCenter)
-    expect(shortCenter).toBe(180)
-
-    const wide = syncMeterCenterX({ rowWidth: 480, gap: 16, meterWidth: 200 })
-    const wideAgain = syncMeterCenterX({ rowWidth: 480, gap: 16, meterWidth: 200 })
-    expect(wide).toBe(wideAgain)
-    expect(wide).toBe(240)
-
-    // CSS 契约：两侧 flex 相同且 meter 定宽 → 上式成立
-    const start = cssBlock('.settings-sync-status-row__start')
-    const end = cssBlock('.settings-sync-status-row__end')
-    expect(start.match(/flex:\s*1\s+1\s+0/)?.[0]).toBe(end.match(/flex:\s*1\s+1\s+0/)?.[0])
+  it('模板 last 态用 formatLocalizedDateTime 渲染完整日期+时分', () => {
+    // 契约：上次同步走本地化日期时间，禁止只渲染日期或靠 CSS ellipsis 吃分钟
+    expect(vue).toMatch(/case 'last':[\s\S]*formatLocalizedDateTime\(view\.lastCompletedAt\)/)
+    expect(vue).toContain("t('settings_sync_last_pulled', [time])")
   })
 
   it('立即同步按钮盒 32×32；靠右由 __end justify；focus inset', () => {

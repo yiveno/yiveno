@@ -11,7 +11,8 @@ vi.mock('@/infrastructure/i18n/t', () => ({
 }))
 
 vi.mock('@/infrastructure/i18n/format-vault-saved-at', () => ({
-  formatLocalizedDateTime: () => '',
+  /** 含时:分，供状态行完整时间契约断言（禁止 ellipsis 吃分钟） */
+  formatLocalizedDateTime: () => 'Dec 23, 2026, 6:45 AM',
   formatVaultSavedAt: () => ''
 }))
 
@@ -825,6 +826,11 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     expect(row).toBeTruthy()
     expect(root.querySelector('[data-testid="settings-sync-progress"]')).toBeNull()
     expect(root.querySelector('[data-testid="settings-sync-spinner"]')).toBeNull()
+    const textIdle = root.querySelector('.settings-sync-status-row__text')?.textContent ?? ''
+    // 完整日期+时:分进 DOM；CSS 禁 ellipsis（见 geometry 契约）
+    expect(textIdle).toContain('settings_sync_last_pulled')
+    expect(textIdle).toContain('Dec 23, 2026, 6:45 AM')
+    expect(textIdle).toMatch(/6:45/)
     const heightIdle = row!.getBoundingClientRect().height
     const meterIdle = root.querySelector('[data-testid="settings-sync-meter"]')
 

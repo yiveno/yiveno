@@ -235,6 +235,86 @@ describe('openSignOutDialog 重入守卫', () => {
   })
 })
 
+describe('关闭路径复位入口态', () => {
+  let harness: Harness | null = null
+
+  beforeEach(() => {
+    fetchAuthStateMock.mockReset()
+    fetchSyncStatusMock.mockReset()
+    fetchSubscriptionStatusMock.mockReset()
+    fetchLoginMigrationStatusMock.mockReset()
+    fetchAiHostedQuotaMock.mockReset()
+    authSignOutMock.mockReset()
+
+    fetchSyncStatusMock.mockResolvedValue(okSyncStatus())
+    fetchSubscriptionStatusMock.mockResolvedValue({
+      ok: true,
+      snapshot: { isPro: true }
+    })
+    fetchLoginMigrationStatusMock.mockResolvedValue({
+      ok: true,
+      pending: false,
+      excerptCount: 0,
+      bookmarkCount: 0,
+      recommendedAction: 'import'
+    })
+    fetchAiHostedQuotaMock.mockResolvedValue({ ok: false })
+  })
+
+  afterEach(() => {
+    harness?.scope.stop()
+    harness = null
+  })
+
+  it('取数中取消（Esc/backdrop 等价 closeSignOutDialog）→ 入口 label/disabled 回初始', async () => {
+    let resolveAuth!: (value: unknown) => void
+    fetchAuthStateMock.mockReturnValue(
+      new Promise(resolve => {
+        resolveAuth = resolve
+      })
+    )
+
+    harness = mountPage()
+    harness.api.signedIn.value = true
+
+    const opening = harness.api.openSignOutDialog()
+    expect(harness.api.openingSignOut.value).toBe(true)
+    expect(harness.api.signOutDialogOpen.value).toBe(true)
+
+    harness.api.closeSignOutDialog()
+    expect(harness.api.signOutDialogOpen.value).toBe(false)
+    expect(harness.api.openingSignOut.value).toBe(false)
+    expect(harness.api.signOutProgressLabel.value).toBe('')
+    expect(harness.api.signingOut.value).toBe(false)
+
+    resolveAuth(okAuthState())
+    await opening
+
+    // 关后取数完成不得复活 busy / 重开弹窗
+    expect(harness.api.openingSignOut.value).toBe(false)
+    expect(harness.api.signOutDialogOpen.value).toBe(false)
+    expect(harness.api.signingOut.value).toBe(false)
+    expect(harness.api.signOutDialogBusy.value).toBe(false)
+  })
+
+  it('取数已 settle 后取消 → 入口仍为初始态', async () => {
+    fetchAuthStateMock.mockResolvedValue(okAuthState())
+
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    await harness.api.openSignOutDialog()
+
+    expect(harness.api.openingSignOut.value).toBe(false)
+    expect(harness.api.signOutDialogOpen.value).toBe(true)
+
+    harness.api.closeSignOutDialog()
+    expect(harness.api.signOutDialogOpen.value).toBe(false)
+    expect(harness.api.openingSignOut.value).toBe(false)
+    expect(harness.api.signOutProgressLabel.value).toBe('')
+    expect(harness.api.signingOut.value).toBe(false)
+  })
+})
+
 describe('退出弹窗三分支', () => {
   let harness: Harness | null = null
 

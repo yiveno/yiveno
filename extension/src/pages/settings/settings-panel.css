@@ -241,9 +241,10 @@ button.settings-privacy-banner__link {
 }
 
 /**
- * 同步状态行三段 flex：左文案 flex:1（靠左）| 中定宽 meter（条/spinner 同槽）| 右按钮 flex:1（靠右）。
- * 两侧等 flex → 中间槽中心恒为行中心；文案变长只在左段内 ellipsis，不推中间条。
- * 右内边距与上方 .settings-toggle 同为 --space-md；gap = --space-md；行高钉 40px。
+ * 同步状态行三段 flex：左文案（完整时间优先）| 中 meter（窄宽可压缩）| 右刷新按钮定宽钉右。
+ * 时间（日期+时:分）禁止 ellipsis；窄宽先压缩 meter，不吃分钟。
+ * 四态（同步中/已同步/失败/从未同步）行高钉 40px 不跳位；刷新按钮右缘位置不动。
+ * 右内边距与上方 .settings-toggle 同为 --space-md；gap = --space-md。
  * 覆盖 .settings-group__status 上下 padding，避免 border-box 挤扁按钮。
  */
 .settings-group__card .settings-group__status.settings-sync-status-row {
@@ -258,44 +259,42 @@ button.settings-privacy-banner__link {
   box-sizing: border-box;
   min-height: 40px;
   height: 40px;
-  /* 焦点环用 inset，禁止溢出分隔线；勿 hidden 裁切 */
+  /* 焦点环用 inset，禁止溢出分隔线；勿 hidden 裁切时间 */
   overflow: visible;
 }
 
-/** 左段：与右段等分余宽；文案靠左，超出省略 */
+/** 左段：吃余宽；min-content 保护完整时间，不被 flex 挤成省略 */
 .settings-sync-status-row__start {
   display: flex;
-  flex: 1 1 0;
+  flex: 1 1 auto;
   align-items: center;
   justify-content: flex-start;
-  min-width: 0;
+  min-width: min-content;
 }
 
 .settings-sync-status-row__text {
   margin: 0;
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
+  min-width: min-content;
   font-size: var(--text-meta);
   line-height: var(--leading-snug);
   color: var(--on-surface-muted);
   white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow: visible;
 }
 
 /**
- * 中间定宽定高槽：counted 出条；未知段空置（不塌陷、不移位）。
+ * 中间槽：counted 出条；未知段空置（不塌陷）。
  * 加载中由右侧立即同步按钮旋转表达；行内禁 AppSpinner。
- * flex: 0 0 定宽，不受左右文案/按钮内容影响。
+ * 窄宽可 flex-shrink 压缩（优先于文案截断）；空闲仍占槽以免四态跳位。
  */
 .settings-sync-status-row__meter {
   display: flex;
-  flex: 0 0 var(--progress-inline-max-width);
+  flex: 0 1 var(--progress-inline-max-width);
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
   width: var(--progress-inline-max-width);
-  min-width: var(--progress-inline-max-width);
+  min-width: 0;
   max-width: var(--progress-inline-max-width);
   /* 与行高对齐，空槽亦不塌 */
   min-height: var(--text-body);
@@ -308,13 +307,12 @@ button.settings-privacy-banner__link {
   margin: 0;
 }
 
-/** 右段：与左段等分余宽；按钮靠右钉（与开关同竖线） */
+/** 右段：仅容纳刷新按钮；钉右缘，四态位置不动 */
 .settings-sync-status-row__end {
   display: flex;
-  flex: 1 1 0;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: flex-end;
-  min-width: 0;
 }
 
 /**

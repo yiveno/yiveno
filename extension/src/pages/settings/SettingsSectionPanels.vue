@@ -777,6 +777,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 ? t('settings_account_signing_out')
                 : t('settings_account_sign_out')
             "
+            :aria-label="
+              openingSignOut || signingOut
+                ? t('settings_account_signing_out')
+                : t('settings_account_sign_out')
+            "
             :disabled="savingSync || openingSignOut || signingOut"
             :aria-busy="openingSignOut || signingOut ? 'true' : undefined"
             @click="openSignOutDialog"

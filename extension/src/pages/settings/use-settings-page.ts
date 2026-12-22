@@ -522,6 +522,10 @@ export function useSettingsPage() {
   const signingOut = ref(false)
   /** 打开退出弹窗前（含 loadSyncContext）防重复点击 */
   const openingSignOut = ref(false)
+  /**
+   * 打开退出弹窗的世代号：关闭时递增，作废进行中的取数，避免关后 settle 又改 busy 态。
+   */
+  let signOutOpenGeneration = 0
   const signOutError = ref('')
 
   const {
@@ -3073,6 +3077,18 @@ export function useSettingsPage() {
     subscriptionKnown.value = true
   }
 
+  /**
+   * 弹窗已关且无进行中操作时：账号区退出按钮 label / disabled 回到初始态。
+   * 取消 / Esc / backdrop / 会话失效关窗等关闭路径统一收敛于此（不逐路径打补丁）。
+   */
+  function resetSignOutEntryIdle(): void {
+    openingSignOut.value = false
+    signOutError.value = ''
+    signOutProgressLabel.value = ''
+    signOutExportAwaitingSaveConfirm.value = false
+    pendingSignOutAfterSyncEnable.value = false
+  }
+
   async function openSignOutDialog() {
     signOutError.value = ''
     signOutProgressLabel.value = ''
@@ -3084,6 +3100,7 @@ export function useSettingsPage() {
     if (openingSignOut.value || signingOut.value || signOutDialogBusy.value) {
       return
     }
+    const generation = ++signOutOpenGeneration
     openingSignOut.value = true
     // 先开弹窗（loading 分支），取数期间禁用主操作；绝不猜测已同步
     signOutDialogOpen.value = true
@@ -3091,20 +3108,31 @@ export function useSettingsPage() {
     syncStatusState.value = 'loading'
     try {
       await loadSyncContext()
-      // loadSyncContext 后若已未登录（会话失效）→ 关弹窗
+      // 关弹窗后取数完成：不得再改弹窗/ busy 态
+      if (generation !== signOutOpenGeneration) {
+        return
+      }
+      // loadSyncContext 后若已未登录（会话失效）→ 关弹窗并复位入口
       if (!signedIn.value) {
         signOutDialogOpen.value = false
+        resetSignOutEntryIdle()
         return
       }
       // 等同步状态 settle（loadSyncContext 并行拉 sync；再强制 refresh 一次）
       if (!syncStatusKnown.value) {
         await refreshSyncStatus()
       }
+      if (generation !== signOutOpenGeneration) {
+        return
+      }
       if (!subscriptionKnown.value) {
         await loadSubscriptionStatus()
       }
     } finally {
-      openingSignOut.value = false
+      // 仅本代仍有效时清 opening；若已 close 递增世代，入口已在复位点清过
+      if (generation === signOutOpenGeneration) {
+        openingSignOut.value = false
+      }
     }
   }
 
@@ -3112,11 +3140,10 @@ export function useSettingsPage() {
     if (signingOut.value || signOutDialogBusy.value || exportWorking.value) {
       return
     }
+    // 作废进行中的 openSignOutDialog 取数，再关窗并复位入口态
+    signOutOpenGeneration += 1
     signOutDialogOpen.value = false
-    signOutError.value = ''
-    signOutProgressLabel.value = ''
-    signOutExportAwaitingSaveConfirm.value = false
-    pendingSignOutAfterSyncEnable.value = false
+    resetSignOutEntryIdle()
   }
 
   /** 清空本机后断开 session（用户主动退出唯一路径；失败可重试、幂等）。 */

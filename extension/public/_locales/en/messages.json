@@ -5037,13 +5037,13 @@
     }
   },
   "settings_sign_out_export_composition_footer_non_excerpt": {
-    "message": "These live on this device alone and won't be kept by sync when you sign out."
+    "message": "Cloud sync currently covers excerpts only; images and similar stay on this device alone."
   },
   "settings_sign_out_export_composition_footer_excerpts_only": {
     "message": "These excerpts have no cloud copy yet and live on this device alone."
   },
   "settings_sign_out_export_composition_footer_mixed": {
-    "message": "Some items have no cloud copy yet; the rest lives on this device alone and won't be kept by sync when you sign out."
+    "message": "Cloud sync currently covers excerpts only; some excerpts have no cloud copy yet, and the rest stays on this device alone."
   },
   "settings_sign_out_export_composition_unsynced_excerpts_one": {
     "message": "$COUNT$ unsynced excerpt",
