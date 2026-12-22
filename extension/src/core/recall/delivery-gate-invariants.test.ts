@@ -1,7 +1,7 @@
 /**
- * 交付门三不变量（recall-delivery-gate-excerpt-type）：
- * ① 摘录/书签同标准；弱佐证不得 top_pick
- * ② 明确类型线索 → 交付卡全为目标类型或诚实空
+ * 交付门三不变量（recall-delivery-gate-excerpt-type 二）：
+ * ① 弱佐证零出卡（need_a_clue ≠ 弱卡档；须强佐证或纯语义 ≥0.60）
+ * ② 类型代选：书签优先；auto_extract 不占首；摘录须显式 type tag；无合格 → 诚实空
  * ③ 补位后交付总数：首屏 PAGE_SIZE · 展开 ≤ MAX_VISIBLE
  */
 import { describe, expect, it } from 'vitest'
@@ -81,13 +81,13 @@ function rankedIds(result: { topPick: RecallMatch | null; alsoPossible: RecallMa
   ]
 }
 
-describe('交付门不变量① · 假命中同形态不得确定卡', () => {
-  it('不存在主题 + 库内近邻长摘录仅正文单词撞中：不交付 top_pick', () => {
-    // 主题「南极科考」库内无专条；长摘录偶然单点撞词，不得因正文长获确定卡
+describe('交付门不变量① · 弱佐证零出卡', () => {
+  it('负例：长摘录仅正文单词撞中 → 零出卡（非 need_a_clue 弱卡）', () => {
+    // 主题「南极科考」库内无专条；长摘录偶然单点撞词，不得以任何档位出卡
     const near = excerpt({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0001',
       title: 'Weekend travel notes',
-      // 故意 >160 字：长正文单 content 撞中不得抬确定卡
+      // 故意 >160 字：长正文单 content 撞中 = 弱佐证
       text: [
         'A long diary about packing lists, weather apps, museum tickets, and weekend plans. ',
         'Someone mentioned 南极 in a footnote while describing a documentary on nature channels. ',
@@ -100,8 +100,36 @@ describe('交付门不变量① · 假命中同形态不得确定卡', () => {
     const result = buildRecallResult('南极科考站长文', matches, {
       contentTerms: ['南极']
     })
-    expect(result.outcome).not.toBe('top_pick')
-    expect(result.topPick).toBeNull()
+    expect(result.outcome).toBe('no_match')
+    expect(rankedIds(result)).toEqual([])
+  })
+
+  it('负例 NEG-13 同形态：单 bridge + 类型弱票 → 零出卡（纪录片桥接不得抬异主题）', () => {
+    // 线索主题「梯田」缺席；仅 bridge「documentary」+ video 类型命中 SpaceX 片 → 弱佐证
+    const spacexDoc = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0003',
+      title: 'SpaceX documentary',
+      url: 'https://www.youtube.com/watch?v=spacex-doc',
+      tags: ['video']
+    })
+    const matches: RecallMatch[] = [
+      {
+        item: spacexDoc,
+        score: RECALL_TOP_PICK_MIN_SCORE + 10,
+        matchedFields: ['title']
+      }
+    ]
+    const result = buildRecallResult('梯田纪录片', matches, {
+      contentTerms: ['梯田'],
+      bridgeTerms: ['documentary'],
+      objectTypes: ['video'],
+      matchesObjectType: memoryItemMatchesObjectType,
+      matchesObjectTypeForHardGate: memoryItemMatchesObjectType,
+      typeAnchor: 'video',
+      typeHardGateApplied: true
+    })
+    expect(result.outcome).toBe('no_match')
+    expect(rankedIds(result)).toEqual([])
   })
 
   it('正例不误伤：精确标题命中仍 top_pick', () => {
@@ -121,7 +149,7 @@ describe('交付门不变量① · 假命中同形态不得确定卡', () => {
   })
 })
 
-describe('交付门不变量② · 类型代选不得用摘录顶替', () => {
+describe('交付门不变量② · 类型代选占首与合格门', () => {
   it('歌曲 clue + 库内词面相关摘录（无歌曲证据）：诚实空，摘录不得占位', () => {
     // 正文故意不含 歌曲/音乐/song 等类型词面；仅主题词相关 → 不得靠长正文冒充 song
     const lyricNote = excerpt({
@@ -173,6 +201,50 @@ describe('交付门不变量② · 类型代选不得用摘录顶替', () => {
       const item = id === song.id ? song : noise
       expect(memoryItemMatchesObjectType(item, 'song')).toBe(true)
     }
+  })
+
+  it('类型代选：书签优先于 auto_extract；无 tag 歌曲页摘录不得占首/单独出卡', () => {
+    const songBm = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0016',
+      title: '温柔 - 五月天',
+      url: 'https://music.example.org/song/wenrou',
+      tags: ['song']
+    })
+    // 页名含「歌曲」表面可过硬门，但 tags 无 song（enrichment 事实）→ 不合格交付
+    const pageExcerpt = createTextExcerptMemoryItem({
+      ownerId: OWNER,
+      sourceLocalProfileId: PROFILE,
+      now: () => NOW,
+      payload: {
+        selectedText: '歌词片段一二三四',
+        sourceUrl: 'https://music.example.org/song/wenrou',
+        pageTitle: '温柔 - 五月天（歌曲页）',
+        domain: 'music.example.org',
+        origin: 'auto_extract'
+      },
+      captureEntry: 'context_menu'
+    })
+    const autoExtract = {
+      ...pageExcerpt,
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0017',
+      clues: { ...pageExcerpt.clues, tags: [], title: pageExcerpt.payload.pageTitle }
+    }
+    const clue = '五月天的歌'
+    const parsed = parseRecallClue(clue, { nowMs: NOW_MS })
+    const both = recallByKeywordWithParsedClue([autoExtract, songBm], clue, {
+      nowMs: NOW_MS,
+      parsed
+    })
+    const bothIds = rankedIds(both)
+    expect(bothIds[0]).toBe(songBm.id)
+    expect(bothIds).not.toContain(autoExtract.id)
+
+    const onlyAuto = recallByKeywordWithParsedClue([autoExtract], clue, {
+      nowMs: NOW_MS,
+      parsed
+    })
+    expect(rankedIds(onlyAuto)).toEqual([])
+    expect(onlyAuto.outcome).toBe('no_match')
   })
 
   it('视频 clue：类型不符摘录不得占位', () => {
@@ -295,7 +367,7 @@ describe('纠错 · 类型证据走内容理解（无 host 表）', () => {
     expect(memoryItemMatchesObjectType(essayOnMusicSite, 'song')).toBe(false)
   })
 
-  it('歌曲 clue 类型代选：有内容证据的摘录可进；无证据文本摘录不得占首', () => {
+  it('歌曲 clue 类型代选：显式 song tag 摘录可补位；无 tag 不得出卡', () => {
     const withEvidence = excerpt({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0023',
       title: '温柔 - 五月天',
@@ -314,6 +386,7 @@ describe('纠错 · 类型证据走内容理解（无 host 表）', () => {
       parsed
     })
     const ids = rankedIds(result)
+    expect(ids).toContain(withEvidence.id)
     expect(ids).not.toContain(lyricNote.id)
     for (const id of ids) {
       const item = id === withEvidence.id ? withEvidence : lyricNote

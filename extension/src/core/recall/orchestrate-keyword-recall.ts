@@ -766,6 +766,39 @@ export function applyTimeFilterThenContentCorroborationWithSoftReopen(
 }
 
 /**
+ * 约束邻域 → buildRecallResult 的类型代选参（与主路径硬门口径对齐）。
+ * 无 contentTerms 时仍须挡「仅页名表面」摘录占位。
+ */
+function buildConstraintDeliveryOptions(
+  parsed: ParsedRecallClue,
+  rawClue: string
+): {
+  typeAnchor?: RecallObjectType
+  objectTypes?: readonly RecallObjectType[]
+  matchesObjectType?: typeof memoryItemMatchesObjectType
+  matchesObjectTypeForHardGate?: typeof memoryItemMatchesObjectTypeForHardGate
+  typeHardGateApplied: boolean
+} {
+  const typeAnchor = parsed.typeAnchor
+  const applyHardGate = Boolean(
+    typeAnchor && shouldApplyTypeHardGate(typeAnchor, parsed.raw || rawClue)
+  )
+  return {
+    ...(typeAnchor ? { typeAnchor } : {}),
+    ...(parsed.objectTypes && parsed.objectTypes.length > 0
+      ? {
+          objectTypes: parsed.objectTypes,
+          matchesObjectType: memoryItemMatchesObjectType
+        }
+      : {}),
+    ...(applyHardGate
+      ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
+      : {}),
+    typeHardGateApplied: applyHardGate
+  }
+}
+
+/**
  * 带口语解析的关键词 Recall。
  * RecallResult.clue 仍为用户原始 clue（UI 展示）；内部 Filter 可用剥离槽位后的 `filterClue`。
  * 无内容词且具备时间+类型（或刚存）时走约束邻域，不把虚词当检索词。
@@ -886,7 +919,11 @@ export function recallByKeywordWithParsedClue(
         const collapsed = collapseRecallMatches(sorted, {
           limit: poolLimit + RECALL_COLLAPSE_BACKFILL_EXTRA
         })
-        return injectTopic(buildRecallResult(raw, collapsed), parsed)
+        // 约束邻域交付仍过类型代选合格门（书签优先；无合格 → 诚实空）
+        return injectTopic(
+          buildRecallResult(raw, collapsed, buildConstraintDeliveryOptions(parsed, raw)),
+          parsed
+        )
       }
     }
     constraintMatches.sort((left, right) => {
@@ -898,7 +935,10 @@ export function recallByKeywordWithParsedClue(
     const collapsed = collapseRecallMatches(constraintMatches, {
       limit: poolLimit + RECALL_COLLAPSE_BACKFILL_EXTRA
     })
-    return injectTopic(buildRecallResult(raw, collapsed), parsed)
+    return injectTopic(
+      buildRecallResult(raw, collapsed, buildConstraintDeliveryOptions(parsed, raw)),
+      parsed
+    )
   }
 
   const filterClue = buildFilterClueFromParsed(parsed)
@@ -978,7 +1018,7 @@ export function recallByKeywordWithParsedClue(
     ...(effectiveNoteMatches ? { noteMatches: effectiveNoteMatches } : {}),
     ...(deliveryObjectTypeOpts ?? {}),
     ...(typeAnchor ? { typeAnchor } : {}),
-    ...(parsed.objectTypes && parsed.objectTypes.length > 0
+    ...(applyHardGate
       ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
       : {}),
     typeHardGateApplied: applyHardGate

@@ -446,6 +446,8 @@ export function buildRecallEvalCorpus(): MemoryItem[] {
           sourceUrl: 'https://docs.example.com/xenonretentionprotocol',
           pageTitle: 'Vendor audit handbook'
         },
+        // 类型代选合格：显式 article tag（不靠正文 enrichment / 载体特例冒充）
+        clues: { tags: ['article'] },
         now: () => '2026-07-10T12:00:00.000Z'
       }),
       RECALL_EVAL_IDS.softReopenXenonRetention,

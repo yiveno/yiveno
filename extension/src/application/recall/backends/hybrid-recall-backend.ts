@@ -483,7 +483,7 @@ async function finalizeKeywordResult(
     ...(options?.noteMatches ? { noteMatches: options.noteMatches } : {}),
     ...(objectTypeOpts ?? {}),
     ...(typeAnchor ? { typeAnchor } : {}),
-    ...(effectiveParsed.objectTypes && effectiveParsed.objectTypes.length > 0
+    ...(applyHardGate
       ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
       : {}),
     typeHardGateApplied: applyHardGate,
@@ -1532,7 +1532,7 @@ export async function fuseHybridMatches(input: {
     ...(strongSemanticItemIds.size > 0 ? { strongSemanticItemIds } : {}),
     ...(objectTypeOpts ?? {}),
     ...(typeAnchor ? { typeAnchor } : {}),
-    ...(effectiveParsed.objectTypes && effectiveParsed.objectTypes.length > 0
+    ...(applyHardGate
       ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
       : {}),
     semanticSimilarityById,

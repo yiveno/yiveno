@@ -605,8 +605,9 @@ export function countItemContentTermCorroboration(
 }
 
 /**
- * 是否具备抬 `top_pick` 的强佐证（摘录/书签同标准）。
- * 弱佐证（仅正文撞词、或仅 bridge+类型）可入池标猜测，不得确定卡。
+ * 是否具备**交付出卡**的强佐证（摘录/书签同标准）。
+ * 弱佐证（仅长正文单撞、或仅 bridge+类型）可入检索池，**不得以任何档位出卡**
+ * （含原 need_a_clue 弱卡池；见 buildRecallResult）。
  */
 export function itemHasStrongDeliveryCorroboration(
   item: MemoryItem,
