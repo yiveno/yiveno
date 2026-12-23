@@ -52,7 +52,7 @@ bun install
 
 ```bash
 # 启动所有服务 (扩展构建 + Worker + 官网)
-bun run watch                 # mprocs TUI：上下键切换 extension/worker/web（需本机安装 mprocs）
+bun run watch                 # mprocs TUI：上下键切换 ext/worker/web（需本机安装 mprocs）
 bun run dev                   # 同 watch
 bun run watch:stream          # concurrently 混流日志（无 TUI 时用）
 

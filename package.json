@@ -48,7 +48,7 @@
     "build:worker": "bun run --cwd worker build",
     "build:prod": "bun run env:sync:prod && bun run env:check:prod && bunx concurrently --kill-others-on-fail -n extension,worker,web -c cyan,green,yellow \"bun run --cwd extension build:prod:compile\" \"bun run build:worker\" \"bun run --cwd website build:prod:compile\"",
     "watch": "bun run env:sync:dev && mprocs",
-    "watch:stream": "bun run env:sync:dev && bunx concurrently --names extension,worker,web --prefix-colors cyan,green,yellow \"bun run --cwd extension build:watch\" \"bun run dev:worker\" \"bun run dev:web\"",
+    "watch:stream": "bun run env:sync:dev && bunx concurrently --names ext,worker,web --prefix-colors cyan,green,yellow \"bun run --cwd extension build:watch\" \"bun run dev:worker\" \"bun run dev:web\"",
     "typecheck": "bun run --workspaces --if-present typecheck",
     "typecheck:extension": "bun run --cwd extension typecheck",
     "typecheck:worker": "bun run --cwd worker typecheck",
