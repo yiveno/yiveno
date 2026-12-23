@@ -130,6 +130,7 @@ import {
   removeChromeStorageSession,
   writeChromeStorageSession
 } from '@/infrastructure/storage/chrome-storage-session'
+import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
 import {
   fetchRemoteSyncStatus,
   pullRemoteMemoryItems,
@@ -2154,6 +2155,10 @@ export async function handleSyncMergeLocalAndRemote(
       return { ok: false, errorCode: 'SYNC_MERGE_FAILED', error: 'generation_invalidated' }
     }
     await memoryItemRepository.replaceOwnerItems(binding.accountId, merged)
+    // 云端并集写回本机后 bump，可见壳（Side Panel / Vault）重探，避免卡空态
+    void bumpMemoryVaultRevision().catch(error => {
+      logger.warn('MemorySync', '库修订信号更新失败', error)
+    })
     if (await shouldDiscardStaleMemorySyncWrite('sync_merge_prefs', gen)) {
       return { ok: false, errorCode: 'SYNC_MERGE_FAILED', error: 'generation_invalidated' }
     }
@@ -2556,6 +2561,10 @@ async function runIncrementalMemorySync(generation: {
 
     if (changedLocally.length > 0) {
       await memoryItemRepository.putMany(changedLocally)
+      // 增量 pull 写回本机后 bump，可见壳重探
+      void bumpMemoryVaultRevision().catch(error => {
+        logger.warn('MemorySync', '库修订信号更新失败', error)
+      })
       // 云端条目无向量；写回后无感维护补缺（异模型/缺版本亦纳入扫描）
       scheduleEmbeddingMaintenanceAfterCloudPull(changedLocally.length)
     }
@@ -3038,6 +3047,10 @@ export async function handleSyncReplaceWithRemote(
     }
     // 条目替换；裁剪图 / 页预览 / 画像事实保留，仅联动清被移除条目派生
     const written = await memoryItemRepository.replaceOwnerItems(binding.accountId, merged)
+    // 云盖本机写回后 bump（含云端真 0 条），可见壳重探并收起同步中空态
+    void bumpMemoryVaultRevision().catch(error => {
+      logger.warn('MemorySync', '库修订信号更新失败', error)
+    })
     const now = new Date().toISOString()
     // 水位取云端同步面最大 updatedAt；无同步面条目时写墙钟
     const lastPulledAt =

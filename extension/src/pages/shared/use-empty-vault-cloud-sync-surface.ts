@@ -18,6 +18,11 @@ import { fetchSyncStatus, setSyncEnabled } from '@/infrastructure/messaging/back
 
 export function useEmptyVaultCloudSyncSurface(input: {
   vaultEmpty: Ref<boolean> | ComputedRef<boolean>
+  /**
+   * syncRuntime 从 running 离开且当时 vaultEmpty 时回调（调用方重探本机库）。
+   * 云端真 0 条亦收起「同步中」空态；有条目则配合 vault revision bump 刷新。
+   */
+  onSyncSettledWhileVaultEmpty?: () => void
 }): {
   emptyVaultSyncSurface: ComputedRef<EmptyVaultSyncSurface>
   refreshEmptyVaultCloudSync: () => Promise<void>
@@ -32,6 +37,16 @@ export function useEmptyVaultCloudSyncSurface(input: {
   const cloudPullRetryBusy = ref(false)
   let stopWatchRuntime: (() => void) | null = null
   let staleTickTimer: ReturnType<typeof setInterval> | null = null
+  /** 上一拍是否 running；用于检测「离开 running」。 */
+  let wasSyncRunning = false
+
+  function noteSyncRuntimeTransition(runtime: SyncRuntime | null): void {
+    const nowRunning = runtime?.state === 'running'
+    if (wasSyncRunning && !nowRunning && input.vaultEmpty.value) {
+      input.onSyncSettledWhileVaultEmpty?.()
+    }
+    wasSyncRunning = nowRunning
+  }
 
   async function refreshEmptyVaultCloudSync(): Promise<void> {
     try {
@@ -41,6 +56,7 @@ export function useEmptyVaultCloudSyncSurface(input: {
       ])
       syncRuntime.value = runtime
       syncRuntimeKnown.value = true
+      noteSyncRuntimeTransition(runtime)
       if (status.ok) {
         signedIn.value = status.signedIn
         syncEnabled.value = status.syncEnabled

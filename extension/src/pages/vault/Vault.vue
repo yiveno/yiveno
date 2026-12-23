@@ -92,6 +92,7 @@ import AppIcon from '@/ui/icons/AppIcon.vue'
 import ManualExcerptCaptureModal from '@/pages/vault/ManualExcerptCaptureModal.vue'
 import { resolveVaultListAriaLabelKey } from '@/pages/vault/vault-list-aria-label'
 import { resolveVaultToolbarSearchA11y } from '@/pages/vault/vault-toolbar-search-a11y'
+import { useEmptyVaultCloudSyncSurface } from '@/pages/shared/use-empty-vault-cloud-sync-surface'
 import { useMemoryCloudSyncContext } from '@/pages/shared/use-memory-cloud-sync-context'
 import VaultResultContent from '@/pages/vault/VaultResultContent.vue'
 import {
@@ -1392,6 +1393,15 @@ async function loadPanel() {
     }
   }
 }
+
+/** 空库云同步：runtime 离开 running 时重探，收起同步中空态（云端真 0 条亦同）。 */
+const vaultEmptyForCloudSync = computed(() => listTotal.value === 0 && items.value.length === 0)
+useEmptyVaultCloudSyncSurface({
+  vaultEmpty: vaultEmptyForCloudSync,
+  onSyncSettledWhileVaultEmpty: () => {
+    void loadPanel()
+  }
+})
 
 function syncActiveFilterToUrl(filter: VaultTypeFilter) {
   const nextSearch = buildVaultTypeLocationSearch(filter, window.location.search)

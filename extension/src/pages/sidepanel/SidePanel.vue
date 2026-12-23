@@ -355,7 +355,12 @@ const {
 /** 空库时云同步分流优先于书签空库文案 */
 const vaultEmptyForCloudSync = computed(() => vaultState.value === 'empty')
 const { emptyVaultSyncSurface, retryCloudPull, cloudPullRetryBusy } = useEmptyVaultCloudSyncSurface(
-  { vaultEmpty: vaultEmptyForCloudSync }
+  {
+    vaultEmpty: vaultEmptyForCloudSync,
+    onSyncSettledWhileVaultEmpty: () => {
+      void probeMemoryVault()
+    }
+  }
 )
 
 /** Idle 空态：拉取中 / 失败 / 已登录未开同步优先 */
@@ -2372,6 +2377,8 @@ onMounted(() => {
       await loadGreetingIdentity()
       void loadPreferredName()
     })()
+    // 登录 / 退登后重探本机库，避免持续打开的 Panel 卡在旧空态
+    void probeMemoryVault()
   })
   // 称呼信封 = 单一数据源；Settings 保存成功后问候/空态文案即时跟
   stopWatchPreferredName = watchPreferredNameStorage(name => {

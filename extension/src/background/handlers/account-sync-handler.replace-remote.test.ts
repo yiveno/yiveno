@@ -12,7 +12,8 @@ const {
   replaceOwnerItemsMock,
   purgeOwnerLocalDataMock,
   pullRemoteMemoryItemsMock,
-  fetchRemoteSyncStatusMock
+  fetchRemoteSyncStatusMock,
+  bumpMemoryVaultRevisionMock
 } = vi.hoisted(() => ({
   getAccountBindingMock: vi.fn(),
   getOrCreateLocalProfileMock: vi.fn(),
@@ -23,7 +24,12 @@ const {
   replaceOwnerItemsMock: vi.fn(),
   purgeOwnerLocalDataMock: vi.fn(),
   pullRemoteMemoryItemsMock: vi.fn(),
-  fetchRemoteSyncStatusMock: vi.fn()
+  fetchRemoteSyncStatusMock: vi.fn(),
+  bumpMemoryVaultRevisionMock: vi.fn()
+}))
+
+vi.mock('@/infrastructure/storage/memory-vault-revision-storage', () => ({
+  bumpMemoryVaultRevision: bumpMemoryVaultRevisionMock
 }))
 
 vi.mock('@/infrastructure/identity/device-session-service', () => ({
@@ -153,6 +159,7 @@ describe('handleSyncReplaceWithRemote', () => {
       async (_ownerId: string, items: MemoryItem[]) => items.length
     )
     purgeOwnerLocalDataMock.mockResolvedValue({ clearedItemCount: 0 })
+    bumpMemoryVaultRevisionMock.mockResolvedValue(1)
   })
 
   it('云端有数但解析为空 → pull_empty_mismatch，不写本机', async () => {
@@ -167,6 +174,7 @@ describe('handleSyncReplaceWithRemote', () => {
     })
     expect(replaceOwnerItemsMock).not.toHaveBeenCalled()
     expect(patchSyncPrefsMock).not.toHaveBeenCalled()
+    expect(bumpMemoryVaultRevisionMock).not.toHaveBeenCalled()
   })
 
   it('原始条数多于解析条数 → pull_parse_dropped，不写本机', async () => {
@@ -186,6 +194,7 @@ describe('handleSyncReplaceWithRemote', () => {
     })
     expect(replaceOwnerItemsMock).not.toHaveBeenCalled()
     expect(patchSyncPrefsMock).not.toHaveBeenCalled()
+    expect(bumpMemoryVaultRevisionMock).not.toHaveBeenCalled()
   })
 
   it('正常并集拉回且 lastPulledAt 等于云端同步面最大 updatedAt', async () => {
@@ -225,6 +234,7 @@ describe('handleSyncReplaceWithRemote', () => {
       enabled: true,
       lastPulledAt: newerAt
     })
+    expect(bumpMemoryVaultRevisionMock).toHaveBeenCalledOnce()
   })
 
   it('云端空 → 成功，启用同步且推进 lastPulledAt / lastPushedAt', async () => {
@@ -252,6 +262,7 @@ describe('handleSyncReplaceWithRemote', () => {
     expect(pulledMs).toBeLessThanOrEqual(after)
     expect(pushedMs).toBeGreaterThanOrEqual(before)
     expect(pushedMs).toBeLessThanOrEqual(after)
+    expect(bumpMemoryVaultRevisionMock).toHaveBeenCalledOnce()
   })
 
   it('本机空云端有数 → 拉回后推进 lastPushedAt（出站为空）', async () => {
@@ -276,6 +287,7 @@ describe('handleSyncReplaceWithRemote', () => {
     const pushedMs = Date.parse(prefsArg.lastPushedAt)
     expect(pushedMs).toBeGreaterThanOrEqual(before)
     expect(pushedMs).toBeLessThanOrEqual(after)
+    expect(bumpMemoryVaultRevisionMock).toHaveBeenCalledOnce()
   })
 
   it('localProfile 有 pending 摘录时不 remap、不清空桶', async () => {
