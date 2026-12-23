@@ -266,12 +266,11 @@ export function mapLlmProposalToParsedClue(
     }
   )
   contentTerms = dropMisleadingNoteContentTerm(normalized, contentTerms)
-  // video+电影/movie/film/影片：确定性保留子体裁词（防剥光落入脏约束邻域）
-  contentTerms = preserveVideoGenreContentTerms(clue, objectTypes, contentTerms)
   // 平台/渠道表面：clue 中出现则确定性补回，避免模型只留主题词挤掉来源实体
   contentTerms = preservePlatformChannelTerms(clue, contentTerms)
   // 线索表面中文主题：仅当已有非空 content 且尚无 CJK 时并入（防英文-only 丢掉用户字面；
-  // 空 content 不发明主题，避免「你好」+ 仅 bridge 被抬成 hasContent）
+  // 空 content 不发明主题，避免「你好」+ 仅 bridge 被抬成 hasContent）。
+  // 须在 preserveVideoGenre 之前：否则「电影」等子体裁会把 hasCjkContent 判真，挡住「漫威」等主题。
   {
     const hasCjkContent = contentTerms.some(term => /[\u3400-\u9fff]/.test(term))
     if (contentTerms.length > 0 && !hasCjkContent) {
@@ -287,6 +286,8 @@ export function mapLlmProposalToParsedClue(
       }
     }
   }
+  // video+电影/movie/film/影片：确定性保留子体裁词（防剥光落入脏约束邻域）
+  contentTerms = preserveVideoGenreContentTerms(clue, objectTypes, contentTerms)
 
   // 刚存/类型约束线索：剥掉模型常残留的虚词，避免挡约束邻域；保留真实内容词
   const hasConstraintSlots =

@@ -182,7 +182,8 @@ describe('HybridRecallBackend · polish 并行', () => {
     vi.stubGlobal('chrome', createChromeStorageMock())
     vi.clearAllMocks()
     getWorkerApiAccessTokenMock.mockResolvedValue(null)
-    const items = makeWideNeighborhoodItems(COMPOSER_PLACEHOLDER_NARROW_MIN_RANKED + 2)
+    // 语料 < CONTENT_TERM_HIGH_DF_MIN_CORPUS(8)：避免全员共现 manifest… 被高 df 切成空核 → 邻域被硬佐证清空
+    const items = makeWideNeighborhoodItems(COMPOSER_PLACEHOLDER_NARROW_MIN_RANKED)
     listForKeywordRecallMock.mockResolvedValue({ items, source: 'scan' })
     understandRecallClueMock.mockResolvedValue({
       disposition: 'proceed',

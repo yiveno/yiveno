@@ -96,6 +96,8 @@ const GLOBAL_OR_NON_ACCOUNT_KEYS: Readonly<Record<string, string>> = {
   'yiveno:chrome_bookmark_import': '书签导入进度（本机）',
   'yiveno:chrome_bookmark_repair_state': '书签修复态（本机）',
   'yiveno:chrome_bookmark_sync_pending': '书签同步 pending（本机）',
+  'yiveno:chrome_bookmark_sync_activity':
+    '书签增量同步活动态（session；金库胶囊同步中/上次同步；本机 UI，非账号桶）',
   'yiveno:chrome_bookmark_tombstones': '书签 tombstone（本机；ADR-023）'
 }
 

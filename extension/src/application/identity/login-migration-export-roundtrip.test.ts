@@ -173,6 +173,8 @@ vi.mock('@/infrastructure/indexeddb/portrait-tombstones-repository', () => ({
 vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
   memoryMediaRepository: {
     listDistinctOwnerIds: listMediaDistinctOwnerIdsMock,
+    // 残留探测：ownerHasMigratableResidualAssets → countByOwner（与 login-migration.test 对齐）
+    countByOwner: vi.fn(async () => ({ refs: 0, blobs: 0, meta: 0 })),
     releaseMediaForMemoryItems: vi.fn(async () => undefined)
   }
 }))

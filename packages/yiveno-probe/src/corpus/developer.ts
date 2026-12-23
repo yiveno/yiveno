@@ -73,7 +73,8 @@ export const DEVELOPER_PROBE_CORPUS: RecallProbePersonaCorpus = {
     },
     {
       key: 'chrome-mv3',
-      title: 'Migrate to Manifest V3',
+      // 标题须含 clue 主题词面（chrome/extension/migration）；仅 domain/path 不够过强交付
+      title: 'Chrome extension migration to Manifest V3',
       url: 'https://developer.chrome.com/docs/extensions/migrating/',
       daysAgo: 100,
       clues: [

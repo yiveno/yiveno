@@ -250,8 +250,11 @@ export function scoreContentTermDistinctiveness(
  * 从 content/bridge 词集选出区分性主题词（核心词）。
  * 同脚本内：低于该脚本 max×0.75 的短/泛词不进核心集；跨脚本互不降权。
  * **df 路径**仅当 nDoc ≥ {@link CONTENT_TERM_HIGH_DF_MIN_CORPUS}；过小退回相对长度。
- * **df=0 语义：** 全员缺席 → 空核；存在缺席词时以 idf(1) 为 bucketMax 基线，
- * 缺席核与真稀缺（低 df）过门，中高 df 泛词被切。
+ * **df=0 语义：** 全员缺席 → 空核；存在缺席词时：
+ * - 缺席核仍进核（idf(1) 基线），供覆盖率 / 缺席侧门；
+ * - **在库词**按「在库 max×0.75」过门，不得被缺席 idf(1) 抬门误杀真稀缺命中
+ *   （例：clue 含 extension 但 path 不吃词面 → df=0，不得切掉 chrome/migration）。
+ * 高覆盖率泛词仍由 {@link scoreContentTermDistinctiveness} 硬置 0。
  */
 export function selectDistinctiveContentTerms(
   contentTerms: readonly string[],
@@ -287,10 +290,27 @@ export function selectDistinctiveContentTerms(
       if (bucket.length === 0) {
         continue
       }
-      let bucketMax = Math.max(...bucket.map(row => row.score))
       if (hasAbsent && bucket.some(row => row.df <= 0)) {
-        bucketMax = Math.max(bucketMax, idfAtOne)
+        // 缺席核：一律进核（score=idf(1)）
+        for (const row of bucket) {
+          if (row.df <= 0 && row.score > 0) {
+            distinctive.push(row.term)
+          }
+        }
+        // 在库词：相对在库 max，不被缺席 idf(1) 抬门
+        const present = bucket.filter(row => row.df > 0 && row.score > 0)
+        if (present.length > 0) {
+          const presentMax = Math.max(...present.map(row => row.score))
+          const presentThreshold = presentMax * 0.75
+          for (const row of present) {
+            if (row.score >= presentThreshold) {
+              distinctive.push(row.term)
+            }
+          }
+        }
+        continue
       }
+      const bucketMax = Math.max(...bucket.map(row => row.score))
       if (bucketMax <= 0) {
         continue
       }

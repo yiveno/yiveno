@@ -1,11 +1,16 @@
 import { scheduleColdStartPipeline } from '@/application/onboarding/cold-start-pipeline-service'
 import { maybeUploadDualThreadSketch } from '@/application/recall/dual-thread-learning-service'
 import { refreshClueLlmCompleterFromDevConfig } from '@/application/recall/refresh-clue-llm-completer'
+import { maybeAutoEnableSyncAfterRelogin } from '@/application/sync/maybe-auto-enable-sync-after-relogin'
 import {
   bindBackgroundBootstrapRunner,
   ensureBackgroundBootstrapped,
   resetBackgroundBootstrapForTests
 } from '@/background/bootstrap-ready'
+import {
+  handleGetSyncStatus,
+  handleSetSyncEnabled
+} from '@/background/handlers/account-sync-handler'
 import { syncChromeBookmarkSyncListenersWithSyncSetting } from '@/background/listeners/chrome-bookmark-sync'
 import { registerCommandListeners } from '@/background/listeners/commands'
 import { registerContextMenuListeners } from '@/background/listeners/context-menu'
@@ -56,10 +61,7 @@ function handleSubscriptionChanged(event: SubscriptionChangedEvent): void {
   ) {
     void (async () => {
       try {
-        const { maybeAutoEnableSyncAfterRelogin } =
-          await import('@/application/sync/maybe-auto-enable-sync-after-relogin')
-        const { handleGetSyncStatus, handleSetSyncEnabled } =
-          await import('@/background/handlers/account-sync-handler')
+        // SW 禁止动态 import()：同步 handler 与评估函数均静态引入（契约测扫 bootstrap）
         await maybeAutoEnableSyncAfterRelogin({
           getLocalSyncableCount: async () => {
             const status = await handleGetSyncStatus({ includeRemote: false })

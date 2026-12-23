@@ -404,7 +404,11 @@ describe('fuseHybridMatches · 视频泛找佐证语义接线', () => {
       bridgeTerms: []
     })
     expect(a03Parsed.contentTerms).toContain('漫威')
-    expect(a03Parsed.contentTerms.some(term => /电影|视频/.test(term))).toBe(false)
+    // 类型词「视频」须剥净；独立子体裁「电影」可保留，禁止粘在主题块上
+    expect(a03Parsed.contentTerms.some(term => term.includes('视频'))).toBe(false)
+    expect(a03Parsed.contentTerms.some(term => term.includes('电影') && term !== '电影')).toBe(
+      false
+    )
 
     const a03Fused = await fuseHybridMatches({
       displayClue: a03Clue,

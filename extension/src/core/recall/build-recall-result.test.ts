@@ -329,9 +329,10 @@ describe('buildRecallResult · bridgeTerms 跨语言交付佐证', () => {
   const zhExcerpt = createTextExcerptMemoryItem({
     ...baseContext,
     payload: {
-      selectedText: '元素可见性异步观察接口用于监听目标与祖先的交叉变化。',
+      // 标题须含 ≥2 个等长区分性 CJK bridge（相对长度核）；单核「可见性」不够撑强交付
+      selectedText: '元素可见性观察器异步接口用于监听目标与祖先的交叉变化。',
       sourceUrl: 'https://example.com/zh/visibility-observer',
-      pageTitle: '可见性观察接口文档'
+      pageTitle: '可见性观察器接口文档'
     }
   })
 
@@ -366,7 +367,8 @@ describe('buildRecallResult · bridgeTerms 跨语言交付佐证', () => {
     const zhMatches: RecallMatch[] = [
       { item: zhExcerpt, score: RECALL_TOP_PICK_MIN_SCORE + 10, matchedFields: ['embedding'] }
     ]
-    const enBridgeTerms = ['异步', '可见性', '观察', '接口']
+    // 两枚等长 CJK 核均落在标题紧凑字段 → 区分性 bridge 紧凑 ≥2 过强交付
+    const enBridgeTerms = ['可见性', '观察器']
     const enClue: ParsedRecallClue = {
       raw: 'async visibility observer interface docs',
       contentTerms: ['async', 'visibility', 'observer', 'interface'],

@@ -10,6 +10,7 @@ import {
   memoryItemMatchesObjectType,
   recallByKeywordWithParsedClue
 } from '@/core/recall/orchestrate-keyword-recall'
+import { normalizeRecallText } from '@/core/recall/keyword-filter'
 import { parseRecallClue } from '@/core/recall/parse-recall-clue'
 import { mapLlmProposalToParsedClue } from '@/core/recall/understand/map-llm-proposal-to-parsed'
 
@@ -227,8 +228,13 @@ describe('视频泛找 · LLM 整句/粘类型后缀须剥净后进池', () => {
     for (const term of expectedTerms) {
       expect(parsed.contentTerms).toContain(term)
     }
-    // 禁止类型词粘在主题块上（否则佐证要求整块 ⊆ 标题 → 空池）
-    expect(parsed.contentTerms.some(term => /视频|电影/.test(term))).toBe(false)
+    // 禁止类型/体裁词粘在主题块上（「漫威电影」「数学的视频」）；独立子体裁「电影」可保留
+    expect(parsed.contentTerms.some(term => term.includes('视频'))).toBe(false)
+    expect(
+      parsed.contentTerms.some(
+        term => term.includes('电影') && normalizeRecallText(term) !== '电影'
+      )
+    ).toBe(false)
 
     const result = recallByKeywordWithParsedClue(vault, clue, { nowMs: NOW_MS, parsed })
     const pool = [...(result.topPick ? [result.topPick] : []), ...result.alsoPossible]

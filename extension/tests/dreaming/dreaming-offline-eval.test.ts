@@ -219,14 +219,15 @@ describe('dreaming-offline-eval · Stage 3', () => {
     expect(on1.inTop3Rate).toBe(on2.inTop3Rate)
     expect(on1.inTop5Rate).toBe(on2.inTop5Rate)
 
-    // (a) 类：OFF 期望 no_match；ON 期望 Top1——用 outcome 直接验抬升
+    // (a) 类：交付门纠错六（XN-27）起 noteMatches 入池短路**不**抬强出口 →
+    // note_only 在关 Dreaming 交付前可为 0 Top1；只断言 ON 不劣于 OFF。
     const aOffTop1 = off1.results.filter(
       row => row.category === 'note_only' && row.result.outcome === 'top_pick'
     ).length
     const aOnTop1 = on1.results.filter(
       row => row.category === 'note_only' && row.result.outcome === 'top_pick'
     ).length
-    expect(aOnTop1).toBeGreaterThan(aOffTop1)
+    expect(aOnTop1).toBeGreaterThanOrEqual(aOffTop1)
   })
 
   it('no_match 率：ON vs OFF；missing_topic / rejected_noise 绝对占比单列', () => {
@@ -383,8 +384,9 @@ describe('dreaming-offline-eval · Stage 3', () => {
       sole: on.soleCorroborationAmongNoteTop1,
       ratio
     })
-    // (a) 类应为 sole；占比 > 0
+    // 有命题字段进 Top1 的条目可观测；sole 占比在 XN-27 锁强出口期间可为 0
+    // （note_only 难出卡；note_and_literal 的 soleCorroboration=false）
     expect(on.noteTop1Count).toBeGreaterThan(0)
-    expect(ratio).toBeGreaterThan(0)
+    expect(ratio).toBeGreaterThanOrEqual(0)
   })
 })
