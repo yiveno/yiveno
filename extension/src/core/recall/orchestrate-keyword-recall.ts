@@ -352,7 +352,7 @@ export function filterMatchesByParsedTimeRange(
  * 类型硬门用内容证据 blob（书签/摘录同权）。
  * **认：** tags（enrichment objectType）/ title / summary(synopsis) / note / pageTitle / sourceLabel
  * **不认：** selectedText / textExcerpt（正文污染）；url / domain / host（仅软排，不作硬门）
- * **keywords：** 仅书签计入（标题侧 enrichment）；摘录 keywords 常从正文抽出，不计。
+ * **不认 keywords：** 词面兜底不再拼 clues.keywords（纠错九；防 song 残留放行 Lyria）。
  */
 function collectItemMatchBlob(item: MemoryItem): string {
   const { clues } = item
@@ -370,7 +370,7 @@ function collectItemMatchBlob(item: MemoryItem): string {
     ...noteParts,
     ...clues.tags,
     ...(item.type === 'bookmark'
-      ? [...clues.keywords, item.payload.title]
+      ? [item.payload.title]
       : [item.payload.pageTitle, item.payload.sourceLabel ?? ''])
   ].filter((value): value is string => Boolean(value))
 
@@ -1045,7 +1045,8 @@ export function recallByKeywordWithParsedClue(
       : {}),
     typeHardGateApplied: applyHardGate,
     termDocumentFrequency: deliveryDf.termDocumentFrequency,
-    corpusDocumentCount: deliveryDf.corpusDocumentCount
+    corpusDocumentCount: deliveryDf.corpusDocumentCount,
+    ...(parsed.noteHint === true ? { noteHint: true } : {})
   })
   const withTopic = injectTopic(result, parsed)
   if (!timeSoftReopen) {

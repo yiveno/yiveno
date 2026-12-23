@@ -62,7 +62,11 @@ export async function recallProbe(input: {
       score: m.score,
       matchedFields: m.matchedFields
     })),
-    totalRankedCount: result.totalRankedCount
+    totalRankedCount: result.totalRankedCount,
+    understandSource: result.understandSource ?? null,
+    rerankStatus: result.rerankStatus ?? null,
+    fitRerankVerdict: result.fitRerankVerdict ?? null,
+    fitContext: result.parsed?.fitContext ?? null
   }
 }
 

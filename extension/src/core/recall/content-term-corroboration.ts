@@ -160,6 +160,10 @@ export type ContentTermCorroborationOptions = {
   termDocumentFrequency?: ReadonlyMap<string, number>
   /** 语料文档数（倒排/邻域池规模）；与 termDocumentFrequency 成对。 */
   corpusDocumentCount?: number
+  /**
+   * 用户显式指向附注（noteHint）；absent=0 时允许 content 强出口仅靠 note 类字段（附注找回）。
+   */
+  noteHint?: boolean
 }
 
 /**
@@ -593,6 +597,29 @@ function distinctiveBridgeHasTitleClassHit(
   })
 }
 
+/** 区分性 content 紧凑命中是否至少落在一个标题类字段（纠错九 · 禁纯 note 撑强出口）。 */
+function distinctiveContentCompactHasTitleClassHit(
+  item: MemoryItem,
+  contentTerms: readonly string[],
+  options?: {
+    termDocumentFrequency?: ReadonlyMap<string, number>
+    corpusDocumentCount?: number
+  }
+): boolean {
+  const normalized = normalizeContentTermsForCorroboration(contentTerms)
+  const distinctive = selectDistinctiveContentTerms(normalized, options)
+  const terms = distinctive.length > 0 ? distinctive : normalized
+  return terms.some(term => {
+    const fields = collectFilterIndexFields(item)
+    return fields.some(field => {
+      if (!TITLE_CLASS_CORROBORATION_FIELDS.has(field.field)) {
+        return false
+      }
+      return indexFieldCorroboratesTerm(field.field, field.text, term)
+    })
+  })
+}
+
 /** 单条候选的 content / bridge 票数与是否过佐证门（只读；不改门规则）。 */
 export type ContentTermCorroborationCounts = {
   /** 命中索引字段的有效 content 词数 */
@@ -935,8 +962,8 @@ export function countItemContentTermCorroboration(
  * 弱佐证（仅长正文单撞、仅 bridge+类型、核心词缺席的标题/附注泛词撞、泛词 alone、
  * 非区分性 bridge 紧凑撞、覆盖率不足的单核命中）可入检索池，**不得以任何档位出卡**。
  * 交付：区分性 content 紧凑覆盖率门；或 bridge 按 content absent 分档强出口
- * （absent&lt;2：紧凑≥2，或≥1+强语义；absent≥2：紧凑≥3，或≥2且标题类命中——禁纯 note 伴随凑票）；
- * 其余交纯语义 ≥0.60。
+ * （absent≥1：bridge 强出口一律须标题类命中；absent&lt;2：紧凑≥2 或≥1+强语义；absent≥2：紧凑≥3 或≥2+标题类）；
+ * nDoc≥覆盖率且 absent≥1 时 content 强出口禁纯 note；absent=0+noteHint 附注找回不变；其余交纯语义 ≥0.60。
  *
  * **noteMatches：** 生产开关关。入池仍可由 {@link countItemContentTermCorroboration}
  * 短路放行；**本函数不**因 noteMatches 无条件抬强出口——避免未来开启时缺席核/伴随词绕门。
@@ -965,9 +992,6 @@ export function itemHasStrongDeliveryCorroboration(
     counts.absentDistinctiveCount,
     options?.corpusDocumentCount
   )
-  if (counts.distinctiveCompactHitCount >= minContentHits) {
-    return true
-  }
   const distinctivenessOpts =
     options?.termDocumentFrequency && options.corpusDocumentCount != null
       ? {
@@ -975,9 +999,25 @@ export function itemHasStrongDeliveryCorroboration(
           corpusDocumentCount: options.corpusDocumentCount
         }
       : undefined
-  // bridge 强出口（纠错七）：按 content absent 分档；删「df≤0 且命中」恒假互斥
   const contentAbsent = counts.absentDistinctiveCount
+  const nDoc = options?.corpusDocumentCount ?? 0
+  if (counts.distinctiveCompactHitCount >= minContentHits) {
+    const needsTitleOnContent = nDoc >= CONTENT_TERM_COVERAGE_MIN_CORPUS && contentAbsent >= 1
+    if (!needsTitleOnContent) {
+      return true
+    }
+    if (distinctiveContentCompactHasTitleClassHit(item, content, distinctivenessOpts)) {
+      return true
+    }
+    // absent=0 附注找回不变；覆盖率+缺席≥1 时纯 note 不抬 content 强出口
+  }
+  // bridge 强出口（纠错九）：contentAbsent≥1 时全部 bridge 强出口须标题类命中
   const bridgeCompact = counts.distinctiveBridgeCompactHitCount
+  const bridgeTitleOk =
+    contentAbsent < 1 || distinctiveBridgeHasTitleClassHit(item, bridge, distinctivenessOpts)
+  if (!bridgeTitleOk) {
+    return false
+  }
   if (contentAbsent < 2) {
     if (bridgeCompact >= 2) {
       return true
@@ -988,10 +1028,7 @@ export function itemHasStrongDeliveryCorroboration(
     }
   } else if (bridgeCompact >= 3) {
     return true
-  } else if (
-    bridgeCompact >= 2 &&
-    distinctiveBridgeHasTitleClassHit(item, bridge, distinctivenessOpts)
-  ) {
+  } else if (bridgeCompact >= 2) {
     return true
   }
   // 仅长正文 / 非区分性紧凑 / 原始 bridge 票 / 仅 bridge+类型 / 覆盖率不足 / 纯 note 伴随 → 弱佐证

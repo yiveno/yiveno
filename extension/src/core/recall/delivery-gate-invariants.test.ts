@@ -38,6 +38,7 @@ import { HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE } from '@/core/recall/hybrid-f
 import { RECALL_TOP_PICK_MIN_SCORE } from '@/core/recall/keyword-filter'
 import {
   memoryItemMatchesObjectType,
+  memoryItemMatchesObjectTypeForHardGate,
   recallByKeywordWithParsedClue
 } from '@/core/recall/orchestrate-keyword-recall'
 import {
@@ -1801,6 +1802,243 @@ describe('纠错七 · bridge 出口 / 子体裁空保留 / Lyria / fit / 覆盖
     expect(new Set(rankedIds(a))).toEqual(new Set(rankedIds(b)))
     expect(rankedIds(a).length).toBeGreaterThan(0)
     expect(rankedIds(a)).not.toContain(movies[2]!.id)
+  })
+})
+
+describe('纠错九 · video 保护 / blob 去 keywords / 标题类强出口', () => {
+  function noiseCorpus(count: number, idBase: number): MemoryItem[] {
+    return Array.from({ length: count }, (_, i) =>
+      bookmark({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-${(0xcccc0000 + idBase + i).toString(16).padStart(12, '0')}`,
+        title: `noise filler digest ${idBase}-${i}`,
+        url: `https://example.com/noise-${idBase}-${i}`
+      })
+    )
+  }
+
+  it('X-07：复仇者联盟4 无视频字面有 summary；merge 后仍 video 且 type 硬门 + top_pick', () => {
+    const raw = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00d1',
+      title: '复仇者联盟4',
+      url: 'https://example.com/avengers-endgame',
+      tags: ['video', 'bookmark']
+    })
+    const withSummary = {
+      ...raw,
+      clues: {
+        ...raw.clues,
+        summary: '终局之战剧情梗概，片名不含电影字样',
+        tags: ['video', 'bookmark']
+      }
+    }
+    const merged = mergeEnrichmentIntoMemoryItem(withSummary)
+    expect(merged.item.clues.tags).toContain('video')
+    expect(memoryItemMatchesObjectTypeForHardGate(merged.item, 'video')).toBe(true)
+
+    const items = [...noiseCorpus(99, 0xd100), merged.item]
+    const parsed = mapLlmProposalToParsedClue(
+      '超级英雄那部电影',
+      {
+        intent: 'recall',
+        objectTypes: ['video'],
+        contentTerms: ['超级英雄', '电影'],
+        bridgeTerms: ['复仇者', 'avengers', 'marvel']
+      },
+      NOW_MS
+    )
+    const bridgeTerms = parsed.bridgeTerms ?? []
+    const { termDocumentFrequency, corpusDocumentCount } = buildContentTermDocumentFrequency(
+      items,
+      parsed.contentTerms,
+      bridgeTerms
+    )
+    const result = buildRecallResult(
+      '超级英雄那部电影',
+      [
+        {
+          item: merged.item,
+          score: RECALL_TOP_PICK_MIN_SCORE + 12,
+          matchedFields: ['title']
+        }
+      ],
+      {
+        contentTerms: parsed.contentTerms,
+        bridgeTerms,
+        termDocumentFrequency,
+        corpusDocumentCount,
+        strongSemanticItemIds: new Set([merged.item.id]),
+        typeAnchor: 'video',
+        objectTypes: ['video'],
+        matchesObjectType: memoryItemMatchesObjectType,
+        matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate,
+        typeHardGateApplied: true
+      }
+    )
+    expect(result.outcome).toBe('top_pick')
+    expect(result.topPick?.item.id).toBe(merged.item.id)
+  })
+
+  it('Lyria：存量 keywords song 残留 merge 清；QQ音乐 song 硬门仍为 true', () => {
+    const lyriaBase = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00d2',
+      title: 'Lyria generative music studio',
+      url: 'https://lyria.example.com/studio',
+      tags: ['page', 'bookmark']
+    })
+    const lyriaDirty = {
+      ...lyriaBase,
+      clues: {
+        ...lyriaBase.clues,
+        keywords: ['song', 'music', 'studio'],
+        summary: 'Generative audio tool, not a track'
+      }
+    }
+    const scrubbed = mergeEnrichmentIntoMemoryItem(lyriaDirty)
+    expect(scrubbed.item.clues.tags).not.toContain('song')
+    expect(scrubbed.item.clues.keywords).not.toContain('song')
+    expect(memoryItemMatchesObjectType(scrubbed.item, 'song')).toBe(false)
+
+    const qq = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00d8',
+      title: 'QQ音乐 - 温柔',
+      url: 'https://y.qq.com/n/song/001'
+    })
+    expect(memoryItemMatchesObjectType(qq, 'song')).toBe(true)
+  })
+
+  it('XN-27 absent=1 混脚本：健身房 df=0 计划 df=3 → strongSemantic 仍零卡；冰岛/FZ-04/附注找回对偶', () => {
+    const wall = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00d3',
+      title: 'Wall sits',
+      text: 'Office chair ergonomics.'
+    })
+    const withNote = {
+      ...wall,
+      clues: { ...wall.clues, note: 'draft training plan for next week' }
+    }
+    const iceland = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00d4',
+      title: 'Iceland volcano eruption field notes',
+      text: 'Ridge diary.'
+    })
+    const contentTerms = ['健身房', '力量训练', '计划']
+    const bridgeTerms = ['gym', 'strength', 'training', 'plan']
+    const planNoise = [
+      bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00d5',
+        title: '下周训练计划模板',
+        url: 'https://example.com/plan-a'
+      }),
+      bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00db',
+        title: '季度计划草案',
+        url: 'https://example.com/plan-b'
+      }),
+      bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00dc',
+        title: '阅读计划清单',
+        url: 'https://example.com/plan-c'
+      })
+    ]
+    const items = [...noiseCorpus(94, 0xd300), withNote, iceland, ...planNoise]
+    const { termDocumentFrequency, corpusDocumentCount } = buildContentTermDocumentFrequency(
+      items,
+      contentTerms,
+      bridgeTerms
+    )
+    expect(termDocumentFrequency.get('健身房') ?? 0).toBe(0)
+    expect(termDocumentFrequency.get('力量训练') ?? 0).toBe(0)
+    expect(termDocumentFrequency.get('计划') ?? 0).toBeGreaterThanOrEqual(1)
+    expect(
+      itemHasStrongDeliveryCorroboration(withNote, contentTerms, undefined, {
+        bridgeTerms,
+        termDocumentFrequency,
+        corpusDocumentCount,
+        strongSemanticItemIds: new Set([withNote.id])
+      })
+    ).toBe(false)
+
+    const riemann = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00d6',
+      title: 'Riemann hypothesis primer',
+      url: 'https://example.com/riemann'
+    })
+    const riemannItems = [...noiseCorpus(99, 0xd400), riemann]
+    const rhContent = ['黎曼', '猜想', '数论']
+    const rhBridge = ['riemann', 'hypothesis', 'manifold', 'topology']
+    const rhDf = buildContentTermDocumentFrequency(riemannItems, rhContent, rhBridge)
+    expect(
+      itemHasStrongDeliveryCorroboration(riemann, rhContent, undefined, {
+        bridgeTerms: rhBridge,
+        termDocumentFrequency: rhDf.termDocumentFrequency,
+        corpusDocumentCount: rhDf.corpusDocumentCount
+      })
+    ).toBe(true)
+
+    const iceContent = ['冰岛', '火山', '喷发']
+    const iceBridge = ['iceland', 'volcano', 'eruption']
+    const iceDf = buildContentTermDocumentFrequency(
+      [...noiseCorpus(99, 0xd500), iceland],
+      iceContent,
+      iceBridge
+    )
+    expect(
+      itemHasStrongDeliveryCorroboration(iceland, iceContent, undefined, {
+        bridgeTerms: iceBridge,
+        termDocumentFrequency: iceDf.termDocumentFrequency,
+        corpusDocumentCount: iceDf.corpusDocumentCount
+      })
+    ).toBe(true)
+
+    const noteOnly = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00d7',
+      title: '随笔',
+      text: '无关正文。'
+    })
+    const annotated = {
+      ...noteOnly,
+      clues: { ...noteOnly.clues, note: '北极熊科考站补给清单' }
+    }
+    const polarTerms = ['北极熊', '科考站']
+    const polarNoise = [
+      bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00d9',
+        title: '北极熊迁徙纪录片摘要',
+        url: 'https://example.com/polar-bear'
+      }),
+      bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00da',
+        title: '南极科考站后勤',
+        url: 'https://example.com/station'
+      }),
+      ...noiseCorpus(97, 0xd600)
+    ]
+    const polarDf = buildContentTermDocumentFrequency([...polarNoise, annotated], polarTerms, [])
+    expect(computeDistinctiveContentMeta(polarTerms, polarDf).absentDistinctiveCount).toBe(0)
+    expect(
+      itemHasStrongDeliveryCorroboration(annotated, polarTerms, undefined, {
+        termDocumentFrequency: polarDf.termDocumentFrequency,
+        corpusDocumentCount: polarDf.corpusDocumentCount,
+        noteHint: true
+      })
+    ).toBe(true)
+    const polarResult = buildRecallResult(
+      '附注里写的北极熊科考站',
+      [
+        {
+          item: annotated,
+          score: RECALL_TOP_PICK_MIN_SCORE + 8,
+          matchedFields: ['note']
+        }
+      ],
+      {
+        contentTerms: polarTerms,
+        termDocumentFrequency: polarDf.termDocumentFrequency,
+        corpusDocumentCount: polarDf.corpusDocumentCount,
+        noteHint: true
+      }
+    )
+    expect(polarResult.outcome).toBe('top_pick')
   })
 })
 

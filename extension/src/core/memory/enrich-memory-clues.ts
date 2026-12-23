@@ -191,24 +191,40 @@ const VIDEO_RECALL_KEYWORD_SET = new Set(
 )
 
 /**
+ * 去掉 keywords 中已不在最终 tags 的闭集 objectType slug（存量脏 keywords 同步清）。
+ */
+function scrubStaleObjectTypeKeywords(tags: readonly string[], keywords: string[]): string[] {
+  const tagSet = new Set(tags.map(tag => tag.trim().toLowerCase()).filter(Boolean))
+  return keywords.filter(token => {
+    const key = token.trim().toLowerCase()
+    if (!key || !OBJECT_TYPE_TAG_SET.has(key)) {
+      return true
+    }
+    return tagSet.has(key)
+  })
+}
+
+/**
  * 去掉「仅因旧版 clip 正文打标 / 旧 host 表」留下的 video tag/keywords。
- * 当前 enrichment（正文词面）未主张 video 时 scrub。
+ * 合并后 tags 已含 video（含 LLM/summary 主张）时不再二次扒；规则 enrichment 未主张时才 scrub。
  */
 function scrubStaleVideoEnrichment(input: {
   tags: string[]
   keywords: string[]
   enrichmentTags: string[]
 }): { tags: string[]; keywords: string[] } {
+  const mergedHasVideo = input.tags.some(tag => tag.trim().toLowerCase() === 'video')
   const enrichmentHasVideo = input.enrichmentTags.some(tag => tag.trim().toLowerCase() === 'video')
-  if (enrichmentHasVideo) {
-    return { tags: input.tags, keywords: input.keywords }
+  const keywordsAfterSlugScrub = scrubStaleObjectTypeKeywords(input.tags, input.keywords)
+  if (mergedHasVideo || enrichmentHasVideo) {
+    return { tags: input.tags, keywords: keywordsAfterSlugScrub }
   }
 
   const tags = input.tags.filter(tag => tag.trim().toLowerCase() !== 'video')
-  const keywords = input.keywords.filter(
+  const keywords = keywordsAfterSlugScrub.filter(
     token => !VIDEO_RECALL_KEYWORD_SET.has(token.trim().toLowerCase())
   )
-  return { tags, keywords }
+  return { tags, keywords: scrubStaleObjectTypeKeywords(tags, keywords) }
 }
 
 /**

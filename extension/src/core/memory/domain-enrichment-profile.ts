@@ -10,8 +10,13 @@ import type { ExistingMemoryClueFields } from '@/core/memory/merge-memory-clue-e
 import { mergeUniqueStrings } from '@/core/memory/enrich-memory-clues'
 import { RecallObjectTypeSchema } from '@/core/recall/parse-recall-clue-types'
 
-/** 可进入域名基座的 tags（对象类型 slug；页面特有词不进）。 */
-const DOMAIN_PROFILE_TAG_SET = new Set<string>(RecallObjectTypeSchema.options)
+/** 跨 path 共享会误钉媒体类型的 slug，禁止进域名基座（纠错九）。 */
+const DOMAIN_PROFILE_MEDIA_TYPE_TAGS = new Set(['song', 'video', 'poem'])
+
+/** 可进入域名基座的 tags（对象类型 slug；页面特有词 / 媒体类型不进）。 */
+const DOMAIN_PROFILE_TAG_SET = new Set<string>(
+  RecallObjectTypeSchema.options.filter(slug => !DOMAIN_PROFILE_MEDIA_TYPE_TAGS.has(slug))
+)
 
 /** 域名基座：只含站级 tags + 品牌向 entities。 */
 export type DomainEnrichmentProfile = {

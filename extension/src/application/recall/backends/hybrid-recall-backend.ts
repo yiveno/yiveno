@@ -1558,7 +1558,8 @@ export async function fuseHybridMatches(input: {
     typeHardGateApplied: applyHardGate,
     allowPureSemanticDelivery,
     termDocumentFrequency: hybridDeliveryDf.termDocumentFrequency,
-    corpusDocumentCount: hybridDeliveryDf.corpusDocumentCount
+    corpusDocumentCount: hybridDeliveryDf.corpusDocumentCount,
+    ...(effectiveParsed.noteHint === true ? { noteHint: true } : {})
   })
   // DEV 旁路：复用本轮已持有的 queryVector × item.embedding 本地 cos（无新 embed 请求）
   const hybridDevObs = import.meta.env.DEV

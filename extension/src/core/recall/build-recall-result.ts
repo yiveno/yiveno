@@ -259,6 +259,8 @@ export function buildRecallResult(
     termDocumentFrequency?: ReadonlyMap<string, number>
     /** 语料文档数；与 termDocumentFrequency 成对。 */
     corpusDocumentCount?: number
+    /** 用户显式指向附注；交付强出口 note-only 例外（absent=0 路径）。 */
+    noteHint?: boolean
   }
 ): RecallResult {
   const contentTerms = options?.contentTerms
@@ -295,7 +297,8 @@ export function buildRecallResult(
             ? { strongSemanticItemIds }
             : {}),
           ...(objectTypeCorroboration ?? {}),
-          ...(distinctivenessOpts ?? {})
+          ...(distinctivenessOpts ?? {}),
+          ...(options?.noteHint === true ? { noteHint: true } : {})
         }
       : undefined
   const similarityByIdForDelivery = options?.semanticSimilarityById
