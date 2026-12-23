@@ -1861,6 +1861,7 @@ onUnmounted(() => {
         :aria-labelledby="vaultActiveTabId"
         :aria-label="activeTab.label"
       >
+        <!-- 三段 grid：左计数 | 中胶囊（整行几何中心）| 右搜索+操作；1fr/auto/1fr 使左右等宽 → 胶囊不随左右内容宽偏移 -->
         <header class="vault-panel-header">
           <div class="vault-panel-header-lead">
             <p
@@ -1890,7 +1891,9 @@ onUnmounted(() => {
               data-testid="vault-asset-total-slot"
               aria-hidden="true"
             />
-            <!-- 仅书签 tab：计数后同步胶囊（结果区不占行） -->
+          </div>
+          <!-- 中列恒在；非书签 tab 空置不占宽（auto→0），左右 1fr 仍等宽 → 零跳位 -->
+          <div class="vault-panel-header-center">
             <VaultBookmarkSyncCapsule
               v-if="activeFilter === 'bookmark'"
               :chrome-bookmark-sync-enabled="chromeBookmarkSyncEnabled"
@@ -2148,17 +2151,26 @@ onUnmounted(() => {
 
 .vault-panel-header-lead {
   display: flex;
-  flex: 1 1 auto;
-  gap: var(--space-sm);
+  justify-self: stretch;
   align-items: center;
+  justify-content: flex-start;
   min-width: 0;
-  margin-right: auto;
+  /* 窄宽裁切本列，不盖中列胶囊 */
+  overflow: hidden;
+}
+
+.vault-panel-header-center {
+  display: flex;
+  justify-self: center;
+  align-items: center;
+  /* auto 列：有胶囊随内容；无胶囊宽 0，不占位跳位 */
+  min-width: 0;
 }
 
 .vault-asset-total {
   /* 原未定义 --text-label；对齐次要元信息档 --text-meta（13px） */
   box-sizing: border-box;
-  /* 与 --slot 同宽：loading→ready 填数不挤 header-actions（同帧横移源） */
+  /* 计数不随窄宽被挤扁；空间不足由右列搜索收缩让路 */
   flex-shrink: 0;
   min-width: 12ch;
   min-height: calc(var(--text-meta) * var(--leading-snug));
@@ -2224,11 +2236,12 @@ onUnmounted(() => {
 }
 
 .vault-panel-header {
-  display: flex;
+  /* 三列：左右等宽 1fr → 中列 auto 落在整行几何中心；搜索加宽只吃右 1fr */
+  display: grid;
   flex-shrink: 0;
-  justify-content: flex-end;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-sm);
+  column-gap: var(--space-sm);
   padding: var(--space-sm) var(--space-md);
   border-bottom: 1px solid var(--border);
   /* 展开查找焦点加深边框时不被 panel overflow 裁切 */
@@ -2238,12 +2251,13 @@ onUnmounted(() => {
 .vault-panel-header-actions {
   display: flex;
   flex-wrap: nowrap;
-  flex: 1 1 auto;
+  /* 填满右 1fr，内容靠右；搜索展开向左吃本列空档，不推中列 */
+  justify-self: stretch;
   justify-content: flex-end;
   align-items: center;
   gap: var(--space-sm);
-  /* 钉死单行 40：禁 wrap 第二行 / min-height 被撑高后下推列表（探针 seq558） */
   box-sizing: border-box;
+  width: 100%;
   min-width: 0;
   height: 40px;
   min-height: 40px;

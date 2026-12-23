@@ -109,17 +109,26 @@ describe('vault bookmark sync capsule · 四态', () => {
 })
 
 describe('vault bookmark sync capsule · 接线契约', () => {
-  it('胶囊在顶栏计数之后；结果区不挂；仅书签 tab', () => {
+  it('胶囊在顶栏中列；结果区不挂；仅书签 tab', () => {
     const resultVue = readFileSync(VAULT_RESULT, 'utf8')
     const vaultVue = readFileSync(VAULT_PAGE, 'utf8')
     const capsuleVue = readFileSync(CAPSULE, 'utf8')
 
     expect(vaultVue).toContain('vault-panel-header-lead')
+    expect(vaultVue).toContain('vault-panel-header-center')
     expect(vaultVue).toContain('VaultBookmarkSyncCapsule')
     expect(vaultVue).toContain("activeFilter === 'bookmark'")
     expect(vaultVue).toContain('bookmarkCapsuleSyncing')
     expect(vaultVue).toContain('bookmarkCapsuleLastSyncedAt')
     expect(vaultVue).toContain('handleBookmarkSyncActivityStorageChanged')
+
+    // 胶囊挂在中列，不在左计数列
+    const centerBlock = vaultVue.match(
+      /vault-panel-header-center[\s\S]*?vault-panel-header-actions/
+    )
+    expect(centerBlock?.[0] ?? '').toContain('VaultBookmarkSyncCapsule')
+    const leadBlock = vaultVue.match(/vault-panel-header-lead[\s\S]*?vault-panel-header-center/)
+    expect(leadBlock?.[0] ?? '').not.toContain('VaultBookmarkSyncCapsule')
 
     // 结果区不再挂胶囊
     expect(resultVue).not.toContain('VaultBookmarkSyncCapsule')
@@ -129,6 +138,20 @@ describe('vault bookmark sync capsule · 接线契约', () => {
     expect(capsuleVue).toContain('role="switch"')
     expect(capsuleVue).toContain('vault_bookmark_sync_capsule_last_synced')
     expect(capsuleVue).not.toContain('AppSwitch')
+  })
+
+  it('顶栏三列 1fr/auto/1fr：胶囊几何居中，左右等宽不随内容偏移', () => {
+    const vaultVue = readFileSync(VAULT_PAGE, 'utf8')
+    expect(vaultVue).toMatch(
+      /\.vault-panel-header\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\)\s+auto\s+minmax\(0,\s*1fr\)/
+    )
+    expect(vaultVue).toContain('vault-panel-header-center')
+    expect(vaultVue).toMatch(/\.vault-panel-header-center\s*\{[\s\S]*?justify-self:\s*center/)
+    expect(vaultVue).toMatch(/\.vault-panel-header-lead\s*\{[\s\S]*?justify-content:\s*flex-start/)
+    expect(vaultVue).toMatch(/\.vault-panel-header-actions\s*\{[\s\S]*?justify-content:\s*flex-end/)
+    // 右列 stretch 填满 1fr：搜索加宽只吃右列，中心不动
+    expect(vaultVue).toMatch(/\.vault-panel-header-actions\s*\{[\s\S]*?justify-self:\s*stretch/)
+    expect(vaultVue).toMatch(/\.vault-panel-header-actions\s*\{[\s\S]*?width:\s*100%/)
   })
 
   it('增量路径包裹 withChromeBookmarkSyncActivity（同步中接线）', () => {
