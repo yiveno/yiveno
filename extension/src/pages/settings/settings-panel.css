@@ -252,6 +252,19 @@ button.settings-privacy-banner__link {
   padding-inline: var(--space-md);
 }
 
+.settings-sync-image-privacy-ack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-md);
+  padding: var(--space-md);
+  border-top: 1px solid var(--outline-variant);
+}
+
+.settings-sync-image-privacy-ack__copy {
+  margin: 0;
+}
+
 .settings-sync-status-row {
   display: flex;
   align-items: center;

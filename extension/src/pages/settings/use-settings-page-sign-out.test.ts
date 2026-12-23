@@ -160,6 +160,7 @@ function okSyncStatus(overrides?: Record<string, unknown>) {
     pendingImageCount: 0,
     localProfileImageCount: 0,
     unpreservableImageCount: 0,
+    imagePrivacyBlockedImageCount: 0,
     readyImageCount: 0,
     hasClearableLocalResidue: false,
     lastPulledAt: null,

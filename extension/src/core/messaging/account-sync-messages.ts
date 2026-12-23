@@ -341,10 +341,14 @@ export type GetSyncStatusResponse =
        * 退出 pending 口径；与 pendingPushCount 同类。
        */
       pendingImageCount: number
+      /**
+       * 账号桶 ready 图仅缺图片隐私 ack v7；退出分支与 pending 同类（可同步保全）。
+       */
+      imagePrivacyBlockedImageCount: number
       /** localProfile 桶 ready 图 distinct；恒 localOnly。 */
       localProfileImageCount: number
       /**
-       * 账号桶 ready 图因未 ack v7 / 配额 / 未开同步 / 非 Pro / 死信等无法云保全（localOnly）。
+       * 账号桶 ready 图因未开同步 / 配额 / 非 Pro / 死信等无法云保全（不含仅缺图片 ack）。
        */
       unpreservableImageCount: number
       /**
@@ -486,6 +490,7 @@ export type AckPrivacyNoticeResponse =
   | {
       ok: true
       privacyNoticeAcked: true
+      imagePrivacyNoticeAcked: true
       noticeAckedAt: string
     }
   | {

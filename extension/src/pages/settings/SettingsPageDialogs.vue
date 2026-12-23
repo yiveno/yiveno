@@ -65,6 +65,7 @@ const {
   pendingPreferenceCount,
   pendingPushCount,
   pendingImageCount,
+  imagePrivacyBlockedImageCount,
   localProfileImageCount,
   unpreservableImageCount,
   runConfirmDialog,
@@ -106,12 +107,16 @@ const COMPOSITION_CATEGORY_KEY: Record<SignOutExportCompositionCategory, string>
 const COMPOSITION_FOOTER_KEY: Record<
   SignOutExportCompositionFooterKind,
   | 'settings_sign_out_export_composition_footer_non_excerpt'
+  | 'settings_sign_out_export_composition_footer_image_privacy_only'
   | 'settings_sign_out_export_composition_footer_excerpts_only'
   | 'settings_sign_out_export_composition_footer_mixed'
+  | 'settings_sign_out_export_composition_footer_mixed_image_privacy'
 > = {
   non_excerpt_only: 'settings_sign_out_export_composition_footer_non_excerpt',
+  image_privacy_only: 'settings_sign_out_export_composition_footer_image_privacy_only',
   excerpts_only: 'settings_sign_out_export_composition_footer_excerpts_only',
-  mixed: 'settings_sign_out_export_composition_footer_mixed'
+  mixed: 'settings_sign_out_export_composition_footer_mixed',
+  mixed_image_privacy: 'settings_sign_out_export_composition_footer_mixed_image_privacy'
 }
 
 /** 按当前文档语言拼明细片段连接符（中文顿号 / 英文逗号） */
@@ -175,13 +180,20 @@ const signOutExportCompositionCopy = computed(() => {
     localProfilePreferenceCount: localProfilePreferenceCount.value,
     localProfileBookmarkNoteCount: localProfileBookmarkNoteCount.value,
     pendingImageCount: pendingImageCount.value,
+    imagePrivacyBlockedImageCount: imagePrivacyBlockedImageCount.value,
     localProfileImageCount: localProfileImageCount.value,
     unpreservableImageCount: unpreservableImageCount.value
   })
   if (parts.length === 0) {
     return ''
   }
-  const footerKind = resolveSignOutExportCompositionFooterKind(parts)
+  const footerKind = resolveSignOutExportCompositionFooterKind({
+    parts,
+    imagePrivacyBlockedImageCount: imagePrivacyBlockedImageCount.value,
+    unpreservableImageCount: unpreservableImageCount.value,
+    localProfileImageCount: localProfileImageCount.value,
+    pendingImageCount: pendingImageCount.value
+  })
   if (!footerKind) {
     return ''
   }

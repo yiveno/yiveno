@@ -5051,13 +5051,28 @@
     }
   },
   "settings_sign_out_export_composition_footer_non_excerpt": {
-    "message": "云同步目前只同步摘录；图片等内容只在这台设备上。"
+    "message": "这些内容尚无法通过云同步保全，或还需要其它步骤才能同步。"
+  },
+  "settings_sign_out_export_composition_footer_image_privacy_only": {
+    "message": "请到「设置 → 同步」确认图片同步后，这些已保存的图片才能上传到云端重点本。"
+  },
+  "settings_sign_out_export_composition_footer_mixed_image_privacy": {
+    "message": "部分已保存的图片仍需在「设置 → 同步」确认图片同步；其余项可能仅在本机或尚无云端副本。"
   },
   "settings_sign_out_export_composition_footer_excerpts_only": {
     "message": "这些摘录还没有云端副本，只存在这台设备上。"
   },
   "settings_sign_out_export_composition_footer_mixed": {
-    "message": "云同步目前只同步摘录；部分摘录还没有云端副本，其余内容只在这台设备上。"
+    "message": "部分摘录还没有云端副本；上面列出的其它内容也尚未在云端重点本中。"
+  },
+  "settings_sync_image_privacy_region": {
+    "message": "确认摘录图片同步"
+  },
+  "settings_sync_image_privacy_body": {
+    "message": "划重点保存的图片尚未上传。确认后，它们会作为单独文件（预签名 URL）存入你的云端重点本。"
+  },
+  "settings_sync_image_privacy_confirm": {
+    "message": "确认图片同步"
   },
   "settings_sign_out_export_composition_unsynced_excerpts_one": {
     "message": "未同步的摘录 $COUNT$",

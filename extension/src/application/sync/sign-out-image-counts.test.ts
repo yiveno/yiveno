@@ -95,6 +95,7 @@ describe('countSignOutImageBuckets', () => {
     })
     expect(out).toEqual({
       pendingImageCount: 0,
+      imagePrivacyBlockedImageCount: 0,
       localProfileImageCount: 0,
       unpreservableImageCount: 0
     })
@@ -144,7 +145,8 @@ describe('countSignOutImageBuckets', () => {
       deadLetterKeys: new Set()
     })
     expect(blocked.pendingImageCount).toBe(0)
-    expect(blocked.unpreservableImageCount).toBe(2)
+    expect(blocked.imagePrivacyBlockedImageCount).toBe(2)
+    expect(blocked.unpreservableImageCount).toBe(0)
     expect(blocked.localProfileImageCount).toBe(1)
   })
 

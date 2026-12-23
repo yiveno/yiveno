@@ -954,6 +954,7 @@ export async function handleGetSyncStatus(options?: {
     })
     const readyImageCount =
       imageBuckets.pendingImageCount +
+      imageBuckets.imagePrivacyBlockedImageCount +
       imageBuckets.localProfileImageCount +
       imageBuckets.unpreservableImageCount
 
@@ -1076,6 +1077,7 @@ export async function handleGetSyncStatus(options?: {
       localProfilePreferenceCount,
       localProfileBookmarkNoteCount,
       pendingImageCount: imageBuckets.pendingImageCount,
+      imagePrivacyBlockedImageCount: imageBuckets.imagePrivacyBlockedImageCount,
       localProfileImageCount: imageBuckets.localProfileImageCount,
       unpreservableImageCount: imageBuckets.unpreservableImageCount,
       readyImageCount,

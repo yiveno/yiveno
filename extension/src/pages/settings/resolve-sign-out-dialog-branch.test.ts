@@ -17,6 +17,7 @@ import {
 
 const zeroImages = {
   pendingImageCount: 0,
+  imagePrivacyBlockedImageCount: 0,
   localProfileImageCount: 0,
   unpreservableImageCount: 0,
   readyImageCount: 0
@@ -170,50 +171,97 @@ describe('resolveSignOutExportComposition', () => {
   })
 })
 
+function footerKindFromComposition(
+  input: Parameters<typeof resolveSignOutExportComposition>[0]
+): ReturnType<typeof resolveSignOutExportCompositionFooterKind> {
+  const parts = resolveSignOutExportComposition(input)
+  return resolveSignOutExportCompositionFooterKind({
+    parts,
+    imagePrivacyBlockedImageCount: input.imagePrivacyBlockedImageCount ?? 0,
+    unpreservableImageCount: input.unpreservableImageCount,
+    localProfileImageCount: input.localProfileImageCount,
+    pendingImageCount: input.pendingImageCount
+  })
+}
+
 describe('resolveSignOutExportCompositionFooterKind', () => {
   it('无未同步摘录 → non_excerpt_only', () => {
-    const parts = resolveSignOutExportComposition({
-      pendingPushCount: 0,
-      pendingPreferenceCount: 0,
-      pendingBookmarkNoteCount: 2,
-      pendingImageCount: 0,
-      localProfileSyncableCount: 0,
-      localProfileBookmarkNoteCount: 0,
-      localProfilePreferenceCount: 0,
-      localProfileImageCount: 0,
-      unpreservableImageCount: 0
-    })
-    expect(resolveSignOutExportCompositionFooterKind(parts)).toBe('non_excerpt_only')
+    expect(
+      footerKindFromComposition({
+        pendingPushCount: 0,
+        pendingPreferenceCount: 0,
+        pendingBookmarkNoteCount: 2,
+        pendingImageCount: 0,
+        localProfileSyncableCount: 0,
+        localProfileBookmarkNoteCount: 0,
+        localProfilePreferenceCount: 0,
+        localProfileImageCount: 0,
+        unpreservableImageCount: 0
+      })
+    ).toBe('non_excerpt_only')
+  })
+
+  it('仅缺图片隐私 ack 的图 → image_privacy_only', () => {
+    expect(
+      footerKindFromComposition({
+        pendingPushCount: 0,
+        pendingPreferenceCount: 0,
+        pendingBookmarkNoteCount: 0,
+        pendingImageCount: 0,
+        imagePrivacyBlockedImageCount: 3,
+        localProfileSyncableCount: 0,
+        localProfileBookmarkNoteCount: 0,
+        localProfilePreferenceCount: 0,
+        localProfileImageCount: 0,
+        unpreservableImageCount: 0
+      })
+    ).toBe('image_privacy_only')
   })
 
   it('只有未同步摘录 → excerpts_only', () => {
-    const parts = resolveSignOutExportComposition({
-      pendingPushCount: 3,
-      pendingPreferenceCount: 0,
-      pendingBookmarkNoteCount: 0,
-      pendingImageCount: 0,
-      localProfileSyncableCount: 0,
-      localProfileBookmarkNoteCount: 0,
-      localProfilePreferenceCount: 0,
-      localProfileImageCount: 0,
-      unpreservableImageCount: 0
-    })
-    expect(resolveSignOutExportCompositionFooterKind(parts)).toBe('excerpts_only')
+    expect(
+      footerKindFromComposition({
+        pendingPushCount: 3,
+        pendingPreferenceCount: 0,
+        pendingBookmarkNoteCount: 0,
+        pendingImageCount: 0,
+        localProfileSyncableCount: 0,
+        localProfileBookmarkNoteCount: 0,
+        localProfilePreferenceCount: 0,
+        localProfileImageCount: 0,
+        unpreservableImageCount: 0
+      })
+    ).toBe('excerpts_only')
   })
 
-  it('摘录 + 非摘录 → mixed', () => {
-    const parts = resolveSignOutExportComposition({
-      pendingPushCount: 2,
-      pendingPreferenceCount: 0,
-      pendingBookmarkNoteCount: 1,
-      pendingImageCount: 0,
-      localProfileSyncableCount: 0,
-      localProfileBookmarkNoteCount: 0,
-      localProfilePreferenceCount: 0,
-      localProfileImageCount: 1,
-      unpreservableImageCount: 2
-    })
-    expect(resolveSignOutExportCompositionFooterKind(parts)).toBe('mixed')
+  it('摘录 + 非摘录 → mixed；含隐私挡图 → mixed_image_privacy', () => {
+    expect(
+      footerKindFromComposition({
+        pendingPushCount: 2,
+        pendingPreferenceCount: 0,
+        pendingBookmarkNoteCount: 1,
+        pendingImageCount: 0,
+        localProfileSyncableCount: 0,
+        localProfileBookmarkNoteCount: 0,
+        localProfilePreferenceCount: 0,
+        localProfileImageCount: 1,
+        unpreservableImageCount: 2
+      })
+    ).toBe('mixed')
+    expect(
+      footerKindFromComposition({
+        pendingPushCount: 2,
+        pendingPreferenceCount: 0,
+        pendingBookmarkNoteCount: 0,
+        pendingImageCount: 0,
+        imagePrivacyBlockedImageCount: 1,
+        localProfileSyncableCount: 0,
+        localProfileBookmarkNoteCount: 0,
+        localProfilePreferenceCount: 0,
+        localProfileImageCount: 0,
+        unpreservableImageCount: 0
+      })
+    ).toBe('mixed_image_privacy')
   })
 })
 
@@ -307,6 +355,15 @@ describe('resolveSignOutDialogBranch', () => {
         unpreservableImageCount: 3
       })
     ).toEqual({ kind: 'unsynced_cannot_sync', unsyncedCount: 3 })
+  })
+
+  it('仅缺图片隐私 ack 的账号图 → 同步后退出（不归导出 localOnly）', () => {
+    expect(
+      resolveSignOutDialogBranch({
+        ...base,
+        imagePrivacyBlockedImageCount: 16
+      })
+    ).toEqual({ kind: 'unsynced_can_sync', unsyncedCount: 16 })
   })
 
   it('摘录 pending + 能同步 → unsynced_can_sync', () => {

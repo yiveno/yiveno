@@ -50,6 +50,8 @@ export type ResolveSignOutDialogBranchInput = {
   localProfileBookmarkNoteCount: number
   /** 账号桶可云同步、未传完图片 distinct（GET_SYNC_STATUS.pendingImageCount） */
   pendingImageCount: number
+  /** 账号桶 ready 图仅缺图片隐私 ack v7（GET_SYNC_STATUS.imagePrivacyBlockedImageCount） */
+  imagePrivacyBlockedImageCount: number
   /** localProfile 桶 ready 图 distinct（GET_SYNC_STATUS.localProfileImageCount） */
   localProfileImageCount: number
   /** 账号桶无法云保全的 ready 图（GET_SYNC_STATUS.unpreservableImageCount） */
@@ -66,12 +68,14 @@ export function resolveSignOutAccountPendingCount(input: {
   pendingPreferenceCount: number
   pendingBookmarkNoteCount: number
   pendingImageCount: number
+  imagePrivacyBlockedImageCount?: number
 }): number {
   return (
     Math.max(0, input.pendingPushCount) +
     Math.max(0, input.pendingPreferenceCount) +
     Math.max(0, input.pendingBookmarkNoteCount) +
-    Math.max(0, input.pendingImageCount)
+    Math.max(0, input.pendingImageCount) +
+    Math.max(0, input.imagePrivacyBlockedImageCount ?? 0)
   )
 }
 
@@ -98,11 +102,13 @@ export function resolveSignOutLocalOnlyCount(input: {
 /** 退出相关图片三计数之和（与 deprecated readyImageCount 对账）。 */
 export function sumSignOutImageCounts(input: {
   pendingImageCount: number
+  imagePrivacyBlockedImageCount?: number
   localProfileImageCount: number
   unpreservableImageCount: number
 }): number {
   return (
     Math.max(0, input.pendingImageCount) +
+    Math.max(0, input.imagePrivacyBlockedImageCount ?? 0) +
     Math.max(0, input.localProfileImageCount) +
     Math.max(0, input.unpreservableImageCount)
   )
@@ -155,6 +161,7 @@ export function resolveSignOutExportComposition(input: {
   pendingPreferenceCount: number
   pendingBookmarkNoteCount: number
   pendingImageCount: number
+  imagePrivacyBlockedImageCount?: number
   localProfileSyncableCount: number
   localProfilePreferenceCount: number
   localProfileBookmarkNoteCount: number
@@ -203,22 +210,49 @@ export function shouldShowSignOutExportComposition(branch: SignOutDialogBranch):
  */
 export type SignOutExportCompositionFooterKind =
   | 'non_excerpt_only' // 无未同步摘录：本机独有 / 未同步偏好附注等
+  | 'image_privacy_only' // 无摘录；图片仅缺 v7 ack（可去同步区确认）
   | 'excerpts_only' // 只有未同步摘录：还没有云端副本
   | 'mixed' // 摘录 + 附注/偏好/图片
+  | 'mixed_image_privacy' // 摘录/其它 + 含须确认图片隐私的图
+
+export type ResolveSignOutExportCompositionFooterInput = {
+  parts: SignOutExportCompositionPart[]
+  imagePrivacyBlockedImageCount: number
+  unpreservableImageCount: number
+  localProfileImageCount: number
+  pendingImageCount: number
+}
 
 export function resolveSignOutExportCompositionFooterKind(
-  parts: SignOutExportCompositionPart[]
+  input: ResolveSignOutExportCompositionFooterInput
 ): SignOutExportCompositionFooterKind | null {
+  const parts = input.parts
   if (parts.length === 0) {
     return null
   }
   const hasUnsyncedExcerpts = parts.some(part => part.category === 'unsynced_excerpts')
   const hasNonExcerpt = parts.some(part => part.category !== 'unsynced_excerpts')
+  const privacyBlockedImages = Math.max(0, input.imagePrivacyBlockedImageCount)
+  const savedImageParts = parts.filter(part => part.category === 'saved_images')
+  const savedImageTotal = savedImageParts.reduce((sum, part) => sum + part.count, 0)
+  const onlyPrivacyBlockedAccountImages =
+    privacyBlockedImages > 0 &&
+    input.pendingImageCount === 0 &&
+    input.localProfileImageCount === 0 &&
+    input.unpreservableImageCount === 0 &&
+    savedImageTotal === privacyBlockedImages
+
   if (!hasUnsyncedExcerpts) {
+    if (onlyPrivacyBlockedAccountImages && savedImageTotal > 0) {
+      return 'image_privacy_only'
+    }
     return 'non_excerpt_only'
   }
   if (!hasNonExcerpt) {
     return 'excerpts_only'
+  }
+  if (privacyBlockedImages > 0) {
+    return 'mixed_image_privacy'
   }
   return 'mixed'
 }

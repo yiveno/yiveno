@@ -233,6 +233,9 @@ const {
   hasClearableLocalResidue,
   assetPreferenceMergeBlocked,
   pushDeadLetterCount,
+  showImagePrivacyReconfirm,
+  confirmImagePrivacySync,
+  savingImagePrivacyAck,
   t,
   termsOfServiceUrl
 } = page
@@ -1619,6 +1622,37 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
             >
               {{ t('settings_sync_push_dead_letter', [String(pushDeadLetterCount)]) }}
             </p>
+            <span
+              v-if="showImagePrivacyReconfirm"
+              class="settings-sync-image-privacy-ack"
+              data-testid="settings-sync-image-privacy-ack"
+              role="region"
+              :aria-label="t('settings_sync_image_privacy_region')"
+            >
+              <p class="settings-section-copy settings-sync-image-privacy-ack__copy">
+                {{ t('settings_sync_image_privacy_body') }}
+                <a
+                  class="settings-link"
+                  :href="privacyPolicyUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  :title="t('settings_privacy_open_policy')"
+                >
+                  {{ t('settings_privacy_open_policy') }}
+                </a>
+              </p>
+              <AppButton
+                type="button"
+                variant="filled"
+                :busy="savingImagePrivacyAck"
+                :busy-label="t('settings_privacy_working')"
+                :disabled="savingImagePrivacyAck"
+                data-testid="settings-sync-image-privacy-confirm"
+                @click="confirmImagePrivacySync"
+              >
+                {{ t('settings_sync_image_privacy_confirm') }}
+              </AppButton>
+            </span>
           </div>
         </section>
       </div>

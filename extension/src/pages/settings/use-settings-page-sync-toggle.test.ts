@@ -200,6 +200,7 @@ describe('handleSyncToggle 乐观翻转', () => {
       pendingImageCount: 0,
       localProfileImageCount: 0,
       unpreservableImageCount: 0,
+      imagePrivacyBlockedImageCount: 0,
       readyImageCount: 0,
       hasClearableLocalResidue: false,
       privacyNoticeAcked: true
@@ -273,6 +274,7 @@ describe('handleSyncToggle 乐观翻转', () => {
       pendingImageCount: 0,
       localProfileImageCount: 0,
       unpreservableImageCount: 0,
+      imagePrivacyBlockedImageCount: 0,
       readyImageCount: 0,
       hasClearableLocalResidue: false,
       privacyNoticeAcked: true
@@ -341,6 +343,7 @@ describe('handleSyncToggle 乐观翻转', () => {
       pendingImageCount: 0,
       localProfileImageCount: 0,
       unpreservableImageCount: 0,
+      imagePrivacyBlockedImageCount: 0,
       readyImageCount: 0,
       hasClearableLocalResidue: false,
       privacyNoticeAcked: true
@@ -373,6 +376,7 @@ describe('handleSyncToggle 乐观翻转', () => {
       pendingImageCount: 0,
       localProfileImageCount: 0,
       unpreservableImageCount: 0,
+      imagePrivacyBlockedImageCount: 0,
       readyImageCount: 0,
       hasClearableLocalResidue: false,
       privacyNoticeAcked: true
@@ -490,6 +494,7 @@ describe('handleSyncToggle 乐观翻转', () => {
       pendingImageCount: 0,
       localProfileImageCount: 0,
       unpreservableImageCount: 0,
+      imagePrivacyBlockedImageCount: 0,
       readyImageCount: 0,
       hasClearableLocalResidue: false,
       privacyNoticeAcked: true
@@ -628,6 +633,7 @@ describe('handleSyncToggle 乐观翻转', () => {
       pendingImageCount: 0,
       localProfileImageCount: 0,
       unpreservableImageCount: 0,
+      imagePrivacyBlockedImageCount: 0,
       readyImageCount: 0,
       hasClearableLocalResidue: false,
       privacyNoticeAcked: true

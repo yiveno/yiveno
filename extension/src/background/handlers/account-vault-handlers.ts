@@ -138,6 +138,10 @@ export async function handleAckPrivacyNotice(): Promise<AckPrivacyNoticeResponse
   const startedAt = flowStart('Privacy', 'ACK_PRIVACY_NOTICE')
   try {
     const prefs = await ackCurrentPrivacyNotice()
+    const { kickMediaDownloadQueue } = await import('@/application/sync/media-download-queue')
+    const { kickMediaUploadQueue } = await import('@/application/sync/media-upload-queue')
+    kickMediaUploadQueue()
+    kickMediaDownloadQueue()
     flowOk('Privacy', 'ACK_PRIVACY_NOTICE', startedAt, {
       noticeAckedAt: prefs.noticeAckedAt,
       noticeAckedVersion: prefs.noticeAckedVersion
@@ -145,6 +149,7 @@ export async function handleAckPrivacyNotice(): Promise<AckPrivacyNoticeResponse
     return {
       ok: true,
       privacyNoticeAcked: true,
+      imagePrivacyNoticeAcked: true,
       noticeAckedAt: prefs.noticeAckedAt!
     }
   } catch (error) {

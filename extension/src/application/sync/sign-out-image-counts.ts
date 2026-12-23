@@ -12,9 +12,14 @@ import { isCloudMediaPullRefStatus } from '@/infrastructure/indexeddb/memory-med
 export type SignOutImageBucketCounts = {
   /** 账号桶活摘录 ready、可上云、未传完（distinct sha256） */
   pendingImageCount: number
+  /**
+   * 账号桶 ready、路径已开同步且 Pro/配额/死信允许，仅缺图片隐私 ack v7。
+   * 退出分支归入账号 pending（可同步后退出）；不计入 localOnly 的 unpreservable。
+   */
+  imagePrivacyBlockedImageCount: number
   /** localProfile 桶 ready distinct；恒 localOnly */
   localProfileImageCount: number
-  /** 账号桶 ready 但因隐私未 ack / 未开同步 / 配额 / 非 Pro / 死信等无法云保全 */
+  /** 账号桶 ready 但因未开同步 / 配额 / 非 Pro / 死信等无法云保全（不含仅缺图片 ack） */
   unpreservableImageCount: number
 }
 
@@ -90,6 +95,7 @@ export function countSignOutImageBuckets(
   }
 
   let pendingImageCount = 0
+  let imagePrivacyBlockedImageCount = 0
   let unpreservableImageCount = 0
 
   if (input.accountOwnerId && input.accountLiveExcerptItems.length > 0) {
@@ -99,8 +105,6 @@ export function countSignOutImageBuckets(
       input.accountLiveExcerptItems,
       input.refsByOwnerId
     )
-    const preservable = accountImagePreservableByCloud(input)
-
     for (const sha of accountShas) {
       const blob = blobsBySha.get(sha)
       if (!blob || blob.bytesLocalPending) {
@@ -109,16 +113,31 @@ export function countSignOutImageBuckets(
       if (blobFullySynced(blob)) {
         continue
       }
-      if (!preservable || shaBlockedByDeadLetter(sha, input.deadLetterKeys)) {
+      if (shaBlockedByDeadLetter(sha, input.deadLetterKeys)) {
         unpreservableImageCount += 1
         continue
       }
-      pendingImageCount += 1
+      if (accountImagePreservableByCloud(input)) {
+        pendingImageCount += 1
+        continue
+      }
+      const blockedOnlyByImagePrivacy =
+        input.signedIn &&
+        input.syncEnabled &&
+        input.proActive &&
+        !input.quotaBlocked &&
+        !input.imagePrivacyAcked
+      if (blockedOnlyByImagePrivacy) {
+        imagePrivacyBlockedImageCount += 1
+        continue
+      }
+      unpreservableImageCount += 1
     }
   }
 
   return {
     pendingImageCount,
+    imagePrivacyBlockedImageCount,
     localProfileImageCount,
     unpreservableImageCount
   }

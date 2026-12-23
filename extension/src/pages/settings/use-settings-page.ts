@@ -118,7 +118,7 @@ import {
   getSyncRuntime,
   watchSyncRuntimeStorage
 } from '@/infrastructure/identity/sync-runtime-service'
-import { hasAckedBaseSyncPrivacy } from '@/core/identity/privacy-prefs'
+import { hasAckedBaseSyncPrivacy, hasAckedImageSyncPrivacy } from '@/core/identity/privacy-prefs'
 import { SYNC_RUNTIME_STALE_RUNNING_MS, type SyncRuntime } from '@/core/identity/sync-runtime'
 import {
   advanceSyncProgressCountedLatch,
@@ -428,6 +428,9 @@ export function useSettingsPage() {
   const syncRuntimeStaleTick = ref(0)
   let syncRuntimeStaleTimer: ReturnType<typeof setTimeout> | null = null
   const privacyNoticeAcked = ref(false)
+  /** 图片字节隐私 ack ≥ v7（GET_SYNC_STATUS.imagePrivacyNoticeAcked） */
+  const imagePrivacyNoticeAcked = ref(false)
+  const savingImagePrivacyAck = ref(false)
   /** privacy_sync 弹窗打开时捕获的开关值，作确认失败回滚基准（不以确认瞬间为准）。 */
   const privacySyncEnablePrevious = ref(false)
   /**
@@ -562,6 +565,8 @@ export function useSettingsPage() {
   const localProfileBookmarkNoteCount = ref(0)
   /** 账号桶可同步 pending 图（GET_SYNC_STATUS.pendingImageCount） */
   const pendingImageCount = ref(0)
+  /** 账号桶 ready 图仅缺图片隐私 ack（GET_SYNC_STATUS.imagePrivacyBlockedImageCount） */
+  const imagePrivacyBlockedImageCount = ref(0)
   /** localProfile 桶 ready 图（GET_SYNC_STATUS.localProfileImageCount） */
   const localProfileImageCount = ref(0)
   /** 账号桶无法云保全的图（GET_SYNC_STATUS.unpreservableImageCount） */
@@ -590,10 +595,20 @@ export function useSettingsPage() {
       localProfilePreferenceCount: localProfilePreferenceCount.value,
       localProfileBookmarkNoteCount: localProfileBookmarkNoteCount.value,
       pendingImageCount: pendingImageCount.value,
+      imagePrivacyBlockedImageCount: imagePrivacyBlockedImageCount.value,
       localProfileImageCount: localProfileImageCount.value,
       unpreservableImageCount: unpreservableImageCount.value,
       readyImageCount: readyImageCount.value
     })
+  )
+
+  /** 同步已开、基础隐私已确认但图片 v7 未确认 → 同步区展示重确认面 */
+  const showImagePrivacyReconfirm = computed(
+    () =>
+      signedIn.value &&
+      syncEnabled.value &&
+      privacyNoticeAcked.value &&
+      !imagePrivacyNoticeAcked.value
   )
 
   /**
@@ -1902,6 +1917,7 @@ export function useSettingsPage() {
         response.localProfileBookmarkNoteCount
       )
       const nextPendingImage = readSyncStatusCount(response.pendingImageCount)
+      const nextImagePrivacyBlocked = readSyncStatusCount(response.imagePrivacyBlockedImageCount)
       const nextLocalProfileImage = readSyncStatusCount(response.localProfileImageCount)
       const nextUnpreservableImage = readSyncStatusCount(response.unpreservableImageCount)
       const nextReadyImage = readSyncStatusCount(response.readyImageCount)
@@ -1914,6 +1930,7 @@ export function useSettingsPage() {
         nextLocalProfilePreference == null ||
         nextLocalProfileBookmarkNote == null ||
         nextPendingImage == null ||
+        nextImagePrivacyBlocked == null ||
         nextLocalProfileImage == null ||
         nextUnpreservableImage == null ||
         nextReadyImage == null
@@ -1932,6 +1949,7 @@ export function useSettingsPage() {
       localProfilePreferenceCount.value = nextLocalProfilePreference
       localProfileBookmarkNoteCount.value = nextLocalProfileBookmarkNote
       pendingImageCount.value = nextPendingImage
+      imagePrivacyBlockedImageCount.value = nextImagePrivacyBlocked
       localProfileImageCount.value = nextLocalProfileImage
       unpreservableImageCount.value = nextUnpreservableImage
       readyImageCount.value = nextReadyImage
@@ -1951,6 +1969,7 @@ export function useSettingsPage() {
           : 0
       hasClearableLocalResidue.value = response.hasClearableLocalResidue === true
       privacyNoticeAcked.value = response.privacyNoticeAcked
+      imagePrivacyNoticeAcked.value = response.imagePrivacyNoticeAcked === true
       // 远端：跳过本轮则保留旧值；超 maxStale 则未知不猜；网络不确定不清登录
       const remoteApply = resolveSyncRemoteApply({
         remoteCount: response.remoteCount,
@@ -2703,6 +2722,7 @@ export function useSettingsPage() {
         return false
       }
       privacyNoticeAcked.value = true
+      imagePrivacyNoticeAcked.value = true
 
       // 确认后才乐观翻转并执行开启
       bumpSyncEnabledWriteEpoch()
@@ -2741,6 +2761,28 @@ export function useSettingsPage() {
       // 弹窗已先关：此处清 pending，避免失败后残留可误续跑
       pendingSyncEnable.value = null
       pendingSignOutAfterSyncEnable.value = false
+    }
+  }
+
+  /** 同步区：仅补图片隐私 v7 确认（基础 v6 已有）；确认后立即踢图片上下行队列。 */
+  async function confirmImagePrivacySync(): Promise<void> {
+    if (!signedIn.value || !syncEnabled.value || savingImagePrivacyAck.value) {
+      return
+    }
+    savingImagePrivacyAck.value = true
+    try {
+      const ack = await ackPrivacyNotice()
+      if (!ack.ok) {
+        showToastError(tAccountSyncError(ack.errorCode))
+        return
+      }
+      privacyNoticeAcked.value = true
+      imagePrivacyNoticeAcked.value = true
+      await refreshSyncStatus()
+    } catch {
+      showToastError(t('settings_error_privacy_ack'))
+    } finally {
+      savingImagePrivacyAck.value = false
     }
   }
 
@@ -3117,8 +3159,10 @@ export function useSettingsPage() {
     localProfilePreferenceCount.value = 0
     localProfileBookmarkNoteCount.value = 0
     pendingImageCount.value = 0
+    imagePrivacyBlockedImageCount.value = 0
     localProfileImageCount.value = 0
     unpreservableImageCount.value = 0
+    imagePrivacyNoticeAcked.value = false
     readyImageCount.value = 0
     assetPreferenceMergeBlocked.value = false
     pushDeadLetterCount.value = 0
@@ -3341,6 +3385,7 @@ export function useSettingsPage() {
         localProfilePreferenceCount.value > 0 ||
         localProfileBookmarkNoteCount.value > 0 ||
         pendingImageCount.value > 0 ||
+        imagePrivacyBlockedImageCount.value > 0 ||
         localProfileImageCount.value > 0 ||
         unpreservableImageCount.value > 0
       if (stillUnpreserved) {
@@ -3563,6 +3608,7 @@ export function useSettingsPage() {
       syncEnabled.value = syncPrefs.enabled
       // 隐私确认从本机快照水合，首读返回前不误弹隐私窗
       privacyNoticeAcked.value = hasAckedBaseSyncPrivacy(privacyPrefs)
+      imagePrivacyNoticeAcked.value = hasAckedImageSyncPrivacy(privacyPrefs)
       // 订阅首帧：scoped 信封；不再直读无 scope 校验的兼容键
       const subscriptionRead = await readPageSnapshotEnvelope<AccountContextSubscription>({
         resourceKey: 'account.subscription',
@@ -3972,6 +4018,10 @@ export function useSettingsPage() {
     runSignOutExportThenClear,
     pendingSyncEnable,
     privacyNoticeAcked,
+    imagePrivacyNoticeAcked,
+    showImagePrivacyReconfirm,
+    confirmImagePrivacySync,
+    savingImagePrivacyAck,
     faqUrl,
     pricingUrl,
     privacyPolicyUrl,
@@ -4082,6 +4132,7 @@ export function useSettingsPage() {
     localProfilePreferenceCount,
     localProfileBookmarkNoteCount,
     pendingImageCount,
+    imagePrivacyBlockedImageCount,
     localProfileImageCount,
     unpreservableImageCount,
     readyImageCount,
