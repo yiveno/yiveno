@@ -638,6 +638,52 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     expect(root.querySelector('[aria-label="settings_account_preferred_name_edit"]')).toBeTruthy()
   })
 
+  it('设备行本设备徽章：仅 isCurrent 渲染，非本设备无空槽', async () => {
+    const page = basePage({
+      activeSection: refOf('account'),
+      signedIn: refOf(true),
+      authStateKnown: refOf(true),
+      accountSectionState: refOf<LoadState>('ready'),
+      accountDevicesState: refOf<LoadState>('ready'),
+      accountDevices: refOf([
+        {
+          deviceId: 'dev-current',
+          name: 'This Mac',
+          platform: 'macOS',
+          lastSeenAt: '2026-12-23T00:00:00.000Z',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          extensionId: null,
+          browserVersion: 'Chrome 131',
+          isCurrent: true
+        },
+        {
+          deviceId: 'dev-other',
+          name: 'Other PC',
+          platform: 'Windows',
+          lastSeenAt: '2026-12-22T00:00:00.000Z',
+          createdAt: '2026-02-01T00:00:00.000Z',
+          extensionId: null,
+          browserVersion: 'Edge 131',
+          isCurrent: false
+        }
+      ])
+    })
+    const root = mountWithPage(page)
+    await nextTick()
+
+    const rows = root.querySelectorAll('.settings-device-row')
+    expect(rows.length).toBe(2)
+
+    const badges = root.querySelectorAll('.settings-device-row__badge')
+    expect(badges.length).toBe(1)
+    expect(badges[0]?.textContent?.trim()).toBe('settings_account_devices_current')
+
+    const currentRow = [...rows].find(row => row.textContent?.includes('This Mac'))
+    const otherRow = [...rows].find(row => row.textContent?.includes('Other PC'))
+    expect(currentRow?.querySelector('.settings-device-row__badge')).toBeTruthy()
+    expect(otherRow?.querySelector('.settings-device-row__badge')).toBeNull()
+  })
+
   it('plan_usage pending：分组标题静态文案在 DOM，无 AppSkeleton', async () => {
     const page = basePage()
     const root = mountWithPage(page)

@@ -4745,9 +4745,6 @@
   "settings_personalization_err_optimize_input_too_long": {
     "message": "Too long to polish in one go (max $1 characters). Shorten the note first."
   },
-  "settings_personalization_understanding_empty": {
-    "message": "Nothing confirmed on this device yet."
-  },
   "settings_personalization_state_unconfirmed": {
     "message": "Unconfirmed"
   },

@@ -163,7 +163,8 @@ defineExpose({
 
 /*
  * 几何可由宿主经 CSS 变量覆写（挂在 field 根即可继承，无需 :deep）：
- * --app-textarea-height / min-height / max-height / padding-right / padding-bottom / overflow-y
+ * --app-textarea-height / min-height / max-height / padding-right / padding-bottom /
+ * overflow-y / field-sizing（默认 content；锁高宿主可设 fixed）
  */
 .app-textarea {
   display: block;
@@ -185,8 +186,8 @@ defineExpose({
   color: inherit;
   background: transparent;
   overflow-y: var(--app-textarea-overflow-y, visible);
-  /* 随内容长高（148+）；宿主可用 --app-textarea-height 锁死几何 */
-  field-sizing: content;
+  /* 默认随内容长高；锁高场景设 --app-textarea-field-sizing: fixed，否则空态压成一行 */
+  field-sizing: var(--app-textarea-field-sizing, content);
   overscroll-behavior: contain;
   resize: vertical;
 }

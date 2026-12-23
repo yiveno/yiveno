@@ -1020,7 +1020,6 @@ export const MESSAGE_KEYS = [
   'settings_personalization_unconfirmed_inferred_collapse',
   'settings_personalization_unconfirmed_inferred_count',
   'settings_personalization_unconfirmed_inferred_expand',
-  'settings_personalization_understanding_empty',
   'settings_personalization_undo_delete',
   'settings_personalization_undo_done',
   'settings_personalization_write_placeholder',

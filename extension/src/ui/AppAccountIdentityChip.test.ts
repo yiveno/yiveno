@@ -104,7 +104,7 @@ describe('AppAccountIdentityChip 身份签图标与读屏', () => {
     )
   })
 
-  it('pro：无功能图标 + account_identity_aria_pro + 炫彩签类（icon 槽仍占位）', async () => {
+  it('pro：无功能图标 + account_identity_aria_pro + 炫彩签类；独立 pill 藏空槽左右等距', async () => {
     const m = mountChip({ state: 'pro' })
     mounts.push(m)
     await nextTick()
@@ -114,6 +114,7 @@ describe('AppAccountIdentityChip 身份签图标与读屏', () => {
     expect(chip!.getAttribute('role')).toBe('status')
     expect(chip!.getAttribute('aria-label')).toBe('account_identity_aria_pro')
     expect(chip!.querySelector('svg.app-icon')).toBeNull()
+    // DOM 槽仍在（禁 :has 藏槽）；独立 pill 由 --pro CSS 藏空槽
     expect(chip!.querySelector('.app-account-identity-chip__icon-slot')).toBeTruthy()
     expect(chip!.textContent?.replace(/\s+/g, ' ').trim()).toContain(
       'settings_subscription_tier_pro'
@@ -199,6 +200,18 @@ describe('AppAccountIdentityChip 源码契约 · Pro 渐变只消费 token', () 
     )
     expect(chipSource).toContain("props.state === 'pro'")
     expect(chipSource).not.toMatch(/case 'pro':\s*return 'cloud'/)
+  })
+
+  it('独立 Pro pill：藏空 icon 槽 + 抵消 letter-spacing，左右视觉等距', () => {
+    expect(chipSource).toMatch(
+      /\.app-account-identity-chip--pro:not\(\.app-account-identity-chip--embedded\)\s*\{[\s\S]*?gap:\s*0/
+    )
+    expect(chipSource).toMatch(
+      /\.app-account-identity-chip--pro:not\(\.app-account-identity-chip--embedded\)\s+\.app-account-identity-chip__icon-slot\s*\{[\s\S]*?display:\s*none/
+    )
+    expect(chipSource).toMatch(
+      /\.app-account-identity-chip--pro:not\(\.app-account-identity-chip--embedded\)\s+\.app-account-identity-chip__label\s*\{[\s\S]*?margin-inline-end:\s*-0\.08em/
+    )
   })
 })
 

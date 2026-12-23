@@ -1021,10 +1021,22 @@ button.settings-privacy-banner__link {
   align-items: center;
 }
 
+/**
+ * 设备名行：名可截断、本设备徽章不截且不换行；
+ * 覆盖 label 的 flex-wrap，避免徽章掉行撑高。
+ */
 .settings-device-row__name {
   display: flex;
+  flex-wrap: nowrap;
   align-items: baseline;
   gap: var(--space-2xs);
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* 名随内容宽、可缩截；勿 flex-grow，否则徽章被顶到行尾 */
+.settings-device-row__name-text {
+  flex: 0 1 auto;
   min-width: 0;
 }
 
@@ -1082,11 +1094,25 @@ button.settings-privacy-banner__link {
   pointer-events: none;
 }
 
+/**
+ * 本设备徽章：与身份胶囊同 token 语言（caption + radius-full + 浅底）。
+ * 高锁在 body×snug 内，出现不改行高 / 设备名基线 / 右侧编辑 icon 位。
+ * 非本设备不渲染（无空槽）。
+ */
 .settings-device-row__badge {
+  display: inline-flex;
   flex-shrink: 0;
+  align-items: center;
+  box-sizing: border-box;
+  /* 上下 2xs、左右 xs：与设置页其它软胶囊同档；总高仍落在 body×snug 邻域 */
+  padding: var(--space-2xs) var(--space-xs);
+  border-radius: var(--radius-full);
   font-size: var(--text-caption);
-  font-weight: var(--font-weight-regular);
-  color: var(--on-surface-muted);
+  font-weight: var(--font-weight-medium);
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--accent);
+  background: var(--surface-accent-soft);
 }
 
 .settings-field-row__hint--block {

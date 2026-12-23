@@ -931,13 +931,6 @@ const expiredUnderstandingFacts = computed(() => understandingPartition.value.ex
 
 const expiredUnderstandingCount = computed(() => expiredUnderstandingFacts.value.length)
 
-const showUnderstandingEmpty = computed(
-  () =>
-    loadState.value === 'ready' &&
-    confirmedFacts.value.length === 0 &&
-    unconfirmedInferredCount.value === 0
-)
-
 /**
  * 了解 + 导出壳：ready / 有同步布局提示 / 本轮仍持有 facts（reload 中）才挂。
  * 无提示的首帧不挂固定行，避免 facts 到达后无预留插入顶移。
@@ -956,10 +949,6 @@ const showUnderstandingSkeleton = computed(
 
 const understandingSkeletonConfirmedCount = computed(() =>
   showUnderstandingSkeleton.value ? (layoutHint.value?.confirmedCount ?? 0) : 0
-)
-
-const understandingSkeletonShowEmpty = computed(
-  () => showUnderstandingSkeleton.value && Boolean(layoutHint.value?.showEmptyHint)
 )
 
 const understandingSkeletonShowUnconfirmed = computed(
@@ -1023,7 +1012,7 @@ function toggleExpiredUnderstanding(): void {
               id="personalization-canonical"
               v-model="draftText"
               class="settings-personalization-textarea"
-              :rows="5"
+              :rows="3"
               resize="vertical"
               :invalid="overLimit"
               :placeholder="t('settings_personalization_write_placeholder')"
@@ -1151,13 +1140,6 @@ function toggleExpiredUnderstanding(): void {
               data-testid="personalization-understanding-async"
             >
               <template v-if="showUnderstandingSkeleton">
-                <p
-                  v-if="understandingSkeletonShowEmpty"
-                  class="settings-field-row__hint settings-field-row__hint--block settings-personalization-understanding-skeleton-empty"
-                  aria-hidden="true"
-                >
-                  <span class="settings-value-slot__line settings-value-slot__line--wide" />
-                </p>
                 <div
                   v-for="idx in understandingSkeletonConfirmedCount"
                   :key="`understanding-skel-confirmed-${idx}`"
@@ -1212,11 +1194,6 @@ function toggleExpiredUnderstanding(): void {
                 </div>
               </template>
               <template v-else>
-                <template v-if="showUnderstandingEmpty">
-                  <p class="settings-field-row__hint settings-field-row__hint--block">
-                    {{ t('settings_personalization_understanding_empty') }}
-                  </p>
-                </template>
                 <AppFieldRow
                   v-for="fact in confirmedFacts"
                   :key="fact.id"
@@ -1541,10 +1518,6 @@ function toggleExpiredUnderstanding(): void {
   pointer-events: none;
 }
 
-.settings-personalization-understanding-skeleton-empty {
-  min-height: calc((var(--space-sm) * 2) + (var(--text-caption) * var(--leading-snug)));
-}
-
 /**
  * 仅相对定位 + overflow visible；无卡片边框/背景。
  * 内边距 ≥ outline(2)+offset(2)：祖先 .settings-block 的
@@ -1556,21 +1529,33 @@ function toggleExpiredUnderstanding(): void {
   overflow: visible;
 }
 
+/**
+ * 变量挂在本页真实 DOM 包裹层（非 AppTextarea 根）：
+ * AppTextarea inheritAttrs:false 时，父 scoped 选子组件 class 常挂不上 → 空态无变化。
+ * 自定义属性向下继承进 .app-textarea。
+ */
 .settings-personalization-editor {
   position: relative;
-}
-
-.settings-personalization-textarea {
-  /* 固定默认高度；溢出内部滚动；sparkles+回退双图标右留位（禁 :deep） */
-  --app-textarea-height: 120px;
-  --app-textarea-min-height: 120px;
+  /*
+   * 默认三行高（pad 上 sm + 下 section/2xs + body×relaxed×3）；
+   * field-sizing:fixed 防止空态/placeholder 被 content 压成一行。
+   * 溢出内部滚动；sparkles+回退双图标右留位。
+   */
+  --app-textarea-field-sizing: fixed;
+  --app-textarea-height: calc(
+    var(--space-sm) + (var(--space-section) + var(--space-2xs)) +
+      (var(--text-body) * var(--leading-relaxed) * 3)
+  );
+  --app-textarea-min-height: var(--app-textarea-height);
   --app-textarea-max-height: 280px;
   --app-textarea-padding-right: calc(
     (var(--app-icon-button-size, 40px) * 2) + var(--space-2xs) + var(--space-sm)
   );
   --app-textarea-padding-bottom: calc(var(--space-section) + var(--space-2xs));
   --app-textarea-overflow-y: auto;
+}
 
+.settings-personalization-textarea {
   width: 100%;
 }
 

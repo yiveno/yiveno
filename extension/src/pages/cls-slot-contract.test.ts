@@ -262,7 +262,14 @@ describe('CLS 槽 · Settings DEF-03~09', () => {
     // ② 禁异步自动撑高
     expect(vue).not.toMatch(/function resizeTextarea/)
     expect(vue).toMatch(/resize="vertical"/)
-    expect(vue).toMatch(/\.settings-personalization-textarea[^{]*\{[\s\S]*?height:\s*120px/)
+    // 变量挂 editor 包裹层（避开 AppTextarea inheritAttrs:false + scoped 挂不上）
+    expect(vue).toMatch(
+      /\.settings-personalization-editor\s*\{[\s\S]*?--app-textarea-field-sizing:\s*fixed/
+    )
+    expect(vue).toMatch(
+      /\.settings-personalization-editor\s*\{[\s\S]*?var\(--text-body\)\s*\*\s*var\(--leading-relaxed\)\s*\*\s*3/
+    )
+    expect(vue).toMatch(/:rows="3"/)
     // ③ 笔记数 null 槽，禁 loading 猜 0
     expect(vue).toMatch(/noteCount\s*=\s*ref<\s*number\s*\|\s*null\s*>\(\s*null\s*\)/)
     // ④ 状态行流内定高，非 absolute 溢出

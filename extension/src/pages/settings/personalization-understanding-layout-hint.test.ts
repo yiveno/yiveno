@@ -64,8 +64,7 @@ describe('personalization understanding layout hint', () => {
     expect(buildUnderstandingLayoutHint([], NOW_MS)).toEqual({
       confirmedCount: 0,
       hasUnconfirmedRow: false,
-      hasExpiredRow: false,
-      showEmptyHint: true
+      hasExpiredRow: false
     })
 
     const onlyConfirmed = buildUnderstandingLayoutHint(
@@ -90,8 +89,7 @@ describe('personalization understanding layout hint', () => {
     expect(onlyConfirmed).toEqual({
       confirmedCount: 2,
       hasUnconfirmedRow: false,
-      hasExpiredRow: false,
-      showEmptyHint: false
+      hasExpiredRow: false
     })
 
     const onlyCounts = buildUnderstandingLayoutHint(
@@ -113,12 +111,10 @@ describe('personalization understanding layout hint', () => {
       ],
       NOW_MS
     )
-    // 有未确认行时不展示 empty hint（与 showUnderstandingEmpty 一致）
     expect(onlyCounts).toEqual({
       confirmedCount: 0,
       hasUnconfirmedRow: true,
-      hasExpiredRow: true,
-      showEmptyHint: false
+      hasExpiredRow: true
     })
 
     const mixed = buildUnderstandingLayoutHint(
@@ -151,8 +147,7 @@ describe('personalization understanding layout hint', () => {
     expect(mixed).toEqual({
       confirmedCount: 1,
       hasUnconfirmedRow: true,
-      hasExpiredRow: true,
-      showEmptyHint: false
+      hasExpiredRow: true
     })
   })
 
@@ -161,8 +156,7 @@ describe('personalization understanding layout hint', () => {
     const hint: UnderstandingLayoutHint = {
       confirmedCount: 3,
       hasUnconfirmedRow: true,
-      hasExpiredRow: false,
-      showEmptyHint: false
+      hasExpiredRow: false
     }
     writeUnderstandingLayoutHint(hint, storage)
     expect(readUnderstandingLayoutHint(storage)).toEqual(hint)

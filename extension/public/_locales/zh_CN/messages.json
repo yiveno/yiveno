@@ -4745,9 +4745,6 @@
   "settings_personalization_err_optimize_input_too_long": {
     "message": "太长了，一次优化不了（最多 $1 字）。先缩短再试。"
   },
-  "settings_personalization_understanding_empty": {
-    "message": "本机还没有已确认的了解。"
-  },
   "settings_personalization_state_unconfirmed": {
     "message": "未确认"
   },

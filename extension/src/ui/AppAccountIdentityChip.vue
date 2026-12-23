@@ -296,6 +296,25 @@ const isPro = computed(() => props.state === 'pro' && !props.pending)
   background: var(--pro-gradient);
 }
 
+/*
+ * 独立 Pro pill：无功能图标 → 藏空 icon 槽，左右 --space-xs 视觉等距。
+ * 不用 :has(svg)（DEF-01）；Free/trial 仍留槽；字槽 sizer 锁文案宽。
+ */
+.app-account-identity-chip--pro:not(.app-account-identity-chip--embedded) {
+  gap: 0;
+}
+
+.app-account-identity-chip--pro:not(.app-account-identity-chip--embedded)
+  .app-account-identity-chip__icon-slot {
+  display: none;
+}
+
+/* letter-spacing 尾随空白拉偏右缘：抵消后与左侧 padding 视觉对称 */
+.app-account-identity-chip--pro:not(.app-account-identity-chip--embedded)
+  .app-account-identity-chip__label {
+  margin-inline-end: -0.08em;
+}
+
 .app-account-identity-chip--pro.app-account-identity-chip--embedded {
   color: inherit;
   background: transparent;

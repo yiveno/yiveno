@@ -21,8 +21,6 @@ export type UnderstandingLayoutHint = {
   hasUnconfirmedRow: boolean
   /** 是否有「已失效」折叠计数行 */
   hasExpiredRow: boolean
-  /** 是否展示 empty hint（无 confirmed、无未确认） */
-  showEmptyHint: boolean
 }
 
 /** 由当前 facts 派生布局提示（与面板分区口径一致） */
@@ -37,12 +35,10 @@ export function buildUnderstandingLayoutHint(
   )
   const hasUnconfirmedRow = part.unconfirmedInferred.length > 0
   const hasExpiredRow = part.expired.length > 0
-  const showEmptyHint = part.confirmed.length === 0 && part.unconfirmedInferred.length === 0
   return {
     confirmedCount,
     hasUnconfirmedRow,
-    hasExpiredRow,
-    showEmptyHint
+    hasExpiredRow
   }
 }
 
@@ -56,8 +52,7 @@ function isHintShape(raw: unknown): raw is UnderstandingLayoutHint {
     Number.isFinite(bag.confirmedCount) &&
     bag.confirmedCount >= 0 &&
     typeof bag.hasUnconfirmedRow === 'boolean' &&
-    typeof bag.hasExpiredRow === 'boolean' &&
-    typeof bag.showEmptyHint === 'boolean'
+    typeof bag.hasExpiredRow === 'boolean'
   )
 }
 
@@ -85,8 +80,7 @@ export function readUnderstandingLayoutHint(
         UNDERSTANDING_LAYOUT_SKELETON_CONFIRMED_CAP
       ),
       hasUnconfirmedRow: parsed.hasUnconfirmedRow,
-      hasExpiredRow: parsed.hasExpiredRow,
-      showEmptyHint: parsed.showEmptyHint
+      hasExpiredRow: parsed.hasExpiredRow
     }
   } catch {
     return null
@@ -110,8 +104,7 @@ export function writeUnderstandingLayoutHint(
         UNDERSTANDING_LAYOUT_SKELETON_CONFIRMED_CAP
       ),
       hasUnconfirmedRow: hint.hasUnconfirmedRow,
-      hasExpiredRow: hint.hasExpiredRow,
-      showEmptyHint: hint.showEmptyHint
+      hasExpiredRow: hint.hasExpiredRow
     }
     storage.setItem(UNDERSTANDING_LAYOUT_HINT_KEY, JSON.stringify(normalized))
   } catch {
