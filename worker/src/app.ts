@@ -18,6 +18,7 @@ import { aiRouter } from './routes/ai'
 import { billingRouter } from './routes/billing'
 import { dodoWebhookRouter } from './routes/webhooks-dodo'
 import { accountRouter } from './routes/account'
+import { mediaSyncRouter } from './routes/media-sync'
 import { memorySyncRouter } from './routes/memory-sync'
 import { mcpRouter } from './routes/mcp'
 import { researchRouter } from './routes/research'
@@ -84,6 +85,7 @@ export function createApp() {
 
   // Phase C：Cloud Memory 同步（Supabase Auth Bearer）
   app.route('/api/memory/sync', memorySyncRouter)
+  app.route('/api/media', mediaSyncRouter)
 
   // 暗线研究：匿名汇总草图接收端（Supabase Auth Bearer · 无 Pro 门禁）
   app.route('/api/research', researchRouter)

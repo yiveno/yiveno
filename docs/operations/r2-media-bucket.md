@@ -15,7 +15,7 @@ bunx wrangler r2 bucket create yiveno-media-prod
 
 ## 2. 应用 CORS
 
-权威 JSON：`worker/media/r2-bucket-cors.json`（允许 `GET`/`PUT`/`HEAD` 与 `x-amz-checksum-sha256`；来源限官网域与 `chrome-extension://*`）。
+权威 JSON：`worker/media/r2-bucket-cors.json`（wrangler 要求顶层 `rules` 数组；每项用 `allowed.origins|methods|headers`、`exposeHeaders`、`maxAgeSeconds`；允许 `GET`/`PUT`/`HEAD` 与 `x-amz-checksum-sha256`；来源限官网域与 `chrome-extension://*`）。
 
 ```bash
 cd worker

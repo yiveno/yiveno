@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test'
 
 import * as supabaseMod from './supabase'
+import * as syncMediaMod from './sync-media'
 import {
   deleteAllSyncAssetsForOwner,
   getSyncAssetStatus,
@@ -411,6 +412,12 @@ describe('upsertSyncAssets', () => {
   })
 })
 
+const DEFAULT_MEDIA_STATUS = {
+  mediaUsedBytes: 0,
+  mediaQuotaBytes: 2 * 1024 * 1024 * 1024,
+  mediaBlobCount: 0
+} as const
+
 describe('getSyncAssetStatus', () => {
   test('空表返回真实 0', async () => {
     const state: MockState = {
@@ -425,12 +432,14 @@ describe('getSyncAssetStatus', () => {
     spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(
       createAssetMockClient(state) as never
     )
+    spyOn(syncMediaMod, 'getMediaAssetStatusFields').mockResolvedValue({ ...DEFAULT_MEDIA_STATUS })
     const status = await getSyncAssetStatus(env, OWNER)
     expect(status).toEqual({
       preferenceCount: 0,
       bookmarkNoteCount: 0,
       noteEntryCount: 0,
-      latestAssetUpdatedAt: null
+      latestAssetUpdatedAt: null,
+      ...DEFAULT_MEDIA_STATUS
     })
   })
 
@@ -448,6 +457,7 @@ describe('getSyncAssetStatus', () => {
     spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(
       createAssetMockClient(state) as never
     )
+    spyOn(syncMediaMod, 'getMediaAssetStatusFields').mockResolvedValue({ ...DEFAULT_MEDIA_STATUS })
     await expect(getSyncAssetStatus(env, OWNER)).rejects.toThrow('asset_status_failed')
   })
 
@@ -467,6 +477,7 @@ describe('getSyncAssetStatus', () => {
     spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(
       createAssetMockClient(state) as never
     )
+    spyOn(syncMediaMod, 'getMediaAssetStatusFields').mockResolvedValue({ ...DEFAULT_MEDIA_STATUS })
     const status = await getSyncAssetStatus(env, OWNER)
     expect(status.latestAssetUpdatedAt).toBe(new Date(noteAtRaw).toISOString())
     expect(Date.parse(status.latestAssetUpdatedAt!)).toBeGreaterThan(Date.parse(prefAt))

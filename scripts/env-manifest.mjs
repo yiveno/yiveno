@@ -73,7 +73,8 @@ export const WORKER_KEYS = Object.freeze([
   'ALIYUN_DM_ENDPOINT',
   'EVAL_MINT_TOKEN',
   'MEDIA_R2_ACCESS_KEY_ID',
-  'MEDIA_R2_SECRET_ACCESS_KEY'
+  'MEDIA_R2_SECRET_ACCESS_KEY',
+  'MEDIA_R2_BUCKET_NAME'
 ])
 
 /** @type {readonly [string, string][]} */
@@ -228,7 +229,12 @@ export const PRODUCTION_SECRET_NAME_SET = Object.freeze(
 export const WRANGLER_VAR_DIFF_ALLOWLIST = Object.freeze({
   productionOnly: Object.freeze(['AI_CLUE_PROXY_ENABLED']),
   // DODO：生产可 live_mode、开发可 test_mode 并存；本批只解除自锁，不切换生产值
-  valueDiffs: Object.freeze(['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'DODO_PAYMENTS_ENVIRONMENT'])
+  valueDiffs: Object.freeze([
+    'SUPABASE_URL',
+    'SUPABASE_ANON_KEY',
+    'DODO_PAYMENTS_ENVIRONMENT',
+    'MEDIA_R2_BUCKET_NAME'
+  ])
 })
 
 /** @type {readonly string[]} */
@@ -317,6 +323,12 @@ const KEY_META_OVERRIDES = Object.freeze({
     category: 'secret',
     targets: 'profile → worker production secret',
     authority: 'R2 S3 兼容 Secret Access Key；与 MEDIA_R2_ACCESS_KEY_ID 成组；永不进扩展与官网'
+  },
+  MEDIA_R2_BUCKET_NAME: {
+    category: 'config',
+    targets: 'wrangler [vars] / [env.production.vars]',
+    authority:
+      'R2 桶名；与 [[r2_buckets]] bucket_name 一致；dev=yiveno-media-dev / prod=yiveno-media-prod'
   }
 })
 

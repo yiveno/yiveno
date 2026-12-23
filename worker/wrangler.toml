@@ -62,6 +62,8 @@ BILLING_FOUNDING_ENABLED = "false"
 # 结构化反馈收件：须为 Email Routing 已验证 destination（非 feedback@ 别名）
 FEEDBACK_TO_EMAIL = "hi.yiveno@gmail.com"
 EVAL_MINT_USER_EMAIL = "retrieval-ablation-local@yiveno.dev"
+# R2 预签名 URL 路径（与 [[r2_buckets]] bucket_name 一致）
+MEDIA_R2_BUCKET_NAME = "yiveno-media-dev"
 
 [[kv_namespaces]]
 binding = "AI_USAGE_KV"
@@ -143,6 +145,7 @@ DODO_PAYMENTS_ENVIRONMENT = "test_mode"
 BILLING_FOUNDING_ENABLED = "false"
 FEEDBACK_TO_EMAIL = "hi.yiveno@gmail.com"
 EVAL_MINT_USER_EMAIL = "retrieval-ablation-local@yiveno.dev"
+MEDIA_R2_BUCKET_NAME = "yiveno-media-prod"
 
 [[env.production.kv_namespaces]]
 binding = "AI_USAGE_KV"

@@ -3,9 +3,11 @@
  * replace / restore 不碰 asset 表（I3）。
  */
 
-import { afterEach, describe, expect, mock, spyOn, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test'
 
 import * as supabaseMod from './supabase'
+import * as r2Presign from '../services/media/r2-presign'
+import * as syncMediaMod from './sync-media'
 import {
   deleteAllCloudMemoryForOwner,
   replaceMemoryItems,
@@ -77,14 +79,21 @@ type DeleteState = {
   noteCount: number
   /** note entry 表计数（ADR-034） */
   entryCount: number
+  mediaRefCount: number
+  mediaBlobCount: number
   deleted: {
     memory: boolean
     backup: boolean
     pref: boolean
     note: boolean
     entry: boolean
+    mediaRefs: boolean
+    mediaBlobs: boolean
+    mediaMeta: boolean
   }
   tableCalls: string[]
+  r2DeleteCallOrder: number
+  supabaseDeleteCallOrder: number
 }
 
 function createDeleteMock(state: DeleteState) {
@@ -114,6 +123,10 @@ function createDeleteMock(state: DeleteState) {
             if (table === 'user_preferences') state.deleted.pref = true
             if (table === 'bookmark_notes') state.deleted.note = true
             if (table === 'user_note_entries') state.deleted.entry = true
+            if (table === 'user_media_refs') state.deleted.mediaRefs = true
+            if (table === 'user_media_blobs') state.deleted.mediaBlobs = true
+            if (table === 'user_media_storage_meta') state.deleted.mediaMeta = true
+            state.supabaseDeleteCallOrder += 1
             resolve({ data: null, count: null, error: null })
             return
           }
@@ -129,7 +142,11 @@ function createDeleteMock(state: DeleteState) {
                       ? state.noteCount
                       : table === 'user_note_entries'
                         ? (state.entryCount ?? 0)
-                        : 0
+                        : table === 'user_media_refs'
+                          ? state.mediaRefCount
+                          : table === 'user_media_blobs'
+                            ? state.mediaBlobCount
+                            : 0
             resolve({ data: null, count, error: null })
             return
           }
@@ -277,33 +294,68 @@ describe('deleteAllCloudMemoryForOwner asset 扩面', () => {
       prefCount: 1,
       noteCount: 4,
       entryCount: 0,
-      deleted: { memory: false, backup: false, pref: false, note: false, entry: false },
-      tableCalls: []
+      mediaRefCount: 2,
+      mediaBlobCount: 4,
+      deleted: {
+        memory: false,
+        backup: false,
+        pref: false,
+        note: false,
+        entry: false,
+        mediaRefs: false,
+        mediaBlobs: false,
+        mediaMeta: false
+      },
+      tableCalls: [],
+      r2DeleteCallOrder: 0,
+      supabaseDeleteCallOrder: 0
     }
+    spyOn(r2Presign, 'deleteAllMediaObjectsForOwner').mockImplementation(async () => {
+      state.r2DeleteCallOrder = 1
+      return 6
+    })
     spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(createDeleteMock(state) as never)
 
-    const result = await deleteAllCloudMemoryForOwner(env, OWNER)
+    const envWithR2 = {
+      MEDIA_BUCKET: { list: async () => ({ objects: [], truncated: false }) }
+    } as unknown as Env
+
+    const result = await deleteAllCloudMemoryForOwner(envWithR2, OWNER)
     expect(result).toEqual({
       deletedItems: 3,
       deletedBackups: 1,
       deletedPreferences: 1,
       deletedBookmarkNotes: 4,
-      deletedNoteEntries: 0
+      deletedNoteEntries: 0,
+      deletedMediaRefs: 2,
+      deletedMediaBlobs: 4,
+      deletedMediaR2Objects: 6
     })
     expect(state.deleted).toEqual({
       memory: true,
       backup: true,
       pref: true,
       note: true,
-      entry: true
+      entry: true,
+      mediaRefs: true,
+      mediaBlobs: true,
+      mediaMeta: true
     })
+    expect(state.r2DeleteCallOrder).toBe(1)
+    expect(state.supabaseDeleteCallOrder).toBeGreaterThan(0)
     expect(state.tableCalls).toContain('user_preferences')
     expect(state.tableCalls).toContain('bookmark_notes')
     expect(state.tableCalls).toContain('user_note_entries')
+    expect(state.tableCalls).toContain('user_media_refs')
+    expect(state.tableCalls).toContain('user_media_blobs')
   })
 })
 
 describe('replace / restore 不碰 asset（I3）', () => {
+  beforeEach(() => {
+    spyOn(syncMediaMod, 'tombstoneMediaRefsForMemoryItems').mockResolvedValue(0)
+  })
+
   test('replaceMemoryItems 零 asset 表调用', async () => {
     const state: ReplaceState = {
       rows: [makeRow(1)],

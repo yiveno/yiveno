@@ -5,7 +5,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { createSupabaseClient } from '../data-access/supabase'
+import { deleteAllMediaDataForOwner, tombstoneMediaRefsForMemoryItems } from './sync-media'
 import { deleteAllSyncAssetsForOwner } from './sync-assets'
+import { deleteAllMediaObjectsForOwner } from '../services/media/r2-presign'
 import { MEMORY_SYNC_PAGE_SIZE, MemoryItemSchema, type MemoryItem } from '../schemas/memory-item'
 import type { Env } from '../types/env'
 import { error as logErrorMessage, info } from '../utils/logger'
@@ -507,6 +509,10 @@ export async function replaceMemoryItems(
     }
   }
 
+  if (staleIds.length > 0) {
+    await tombstoneMediaRefsForMemoryItems(env, ownerId, staleIds)
+  }
+
   info('[MemorySync] replace 完成', {
     ownerId,
     backupId: backup.id,
@@ -650,8 +656,20 @@ export async function deleteAllCloudMemoryForOwner(
   deletedPreferences: number
   deletedBookmarkNotes: number
   deletedNoteEntries: number
+  deletedMediaRefs: number
+  deletedMediaBlobs: number
+  deletedMediaR2Objects: number
 }> {
   const supabase = requireClient(env)
+
+  let deletedMediaR2Objects = 0
+  try {
+    deletedMediaR2Objects = await deleteAllMediaObjectsForOwner(env, ownerId)
+  } catch (r2Err) {
+    const r2Msg = r2Err instanceof Error ? r2Err.message : String(r2Err)
+    logErrorMessage('[MemorySync] 删 R2 媒体前缀失败', { detail: r2Msg, ownerId })
+    throw new Error('memory_delete_failed')
+  }
 
   const { count: itemCount, error: countError } = await supabase
     .from('memory_items')
@@ -703,6 +721,8 @@ export async function deleteAllCloudMemoryForOwner(
     throw new Error('memory_delete_failed')
   }
 
+  const media = await deleteAllMediaDataForOwner(env, ownerId)
+
   // asset 两表（偏好 + 书签附注）；与 memory 同函数保证 delete-all / delete-account 不漏
   const assets = await deleteAllSyncAssetsForOwner(env, ownerId)
 
@@ -714,13 +734,19 @@ export async function deleteAllCloudMemoryForOwner(
     deletedBackups,
     deletedPreferences: assets.deletedPreferences,
     deletedBookmarkNotes: assets.deletedBookmarkNotes,
-    deletedNoteEntries: assets.deletedNoteEntries
+    deletedNoteEntries: assets.deletedNoteEntries,
+    deletedMediaRefs: media.deletedRefs,
+    deletedMediaBlobs: media.deletedBlobs,
+    deletedMediaR2Objects
   })
   return {
     deletedItems,
     deletedBackups,
     deletedPreferences: assets.deletedPreferences,
     deletedBookmarkNotes: assets.deletedBookmarkNotes,
-    deletedNoteEntries: assets.deletedNoteEntries
+    deletedNoteEntries: assets.deletedNoteEntries,
+    deletedMediaRefs: media.deletedRefs,
+    deletedMediaBlobs: media.deletedBlobs,
+    deletedMediaR2Objects
   }
 }

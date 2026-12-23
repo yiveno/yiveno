@@ -436,7 +436,10 @@ describe('GET /api/memory/sync/status assets', () => {
       preferenceCount: 0,
       bookmarkNoteCount: 0,
       noteEntryCount: 0,
-      latestAssetUpdatedAt: null
+      latestAssetUpdatedAt: null,
+      mediaUsedBytes: 0,
+      mediaQuotaBytes: 2 * 1024 * 1024 * 1024,
+      mediaBlobCount: 0
     })
     const app = createApp()
     const res = await app.request(
@@ -459,7 +462,10 @@ describe('GET /api/memory/sync/status assets', () => {
       preferenceCount: 0,
       bookmarkNoteCount: 0,
       noteEntryCount: 0,
-      latestAssetUpdatedAt: null
+      latestAssetUpdatedAt: null,
+      mediaUsedBytes: 0,
+      mediaQuotaBytes: 2 * 1024 * 1024 * 1024,
+      mediaBlobCount: 0
     })
   })
 })
@@ -472,7 +478,10 @@ describe('delete-all / delete-account 覆盖 asset', () => {
       deletedBackups: 1,
       deletedPreferences: 1,
       deletedBookmarkNotes: 3,
-      deletedNoteEntries: 0
+      deletedNoteEntries: 0,
+      deletedMediaRefs: 0,
+      deletedMediaBlobs: 0,
+      deletedMediaR2Objects: 0
     })
     const app = createApp()
     const res = await app.request(

@@ -190,4 +190,8 @@ export type Env = Cloudflare.Env & {
    * R2 S3 兼容 Secret Key；与 `MEDIA_R2_ACCESS_KEY_ID` 成组。
    */
   MEDIA_R2_SECRET_ACCESS_KEY?: string
+  /**
+   * R2 桶名（与 wrangler `bucket_name` 一致；预签名 URL 路径用）。
+   */
+  MEDIA_R2_BUCKET_NAME?: string
 }

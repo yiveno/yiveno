@@ -20,6 +20,9 @@ describe('deleteAccountForOwner asset 覆盖', () => {
   test('结果含 deletedPreferences / deletedBookmarkNotes 并注销 Auth', async () => {
     spyOn(supabaseMod, 'hasSupabase').mockReturnValue(true)
     spyOn(memoryItems, 'deleteAllCloudMemoryForOwner').mockResolvedValue({
+      deletedMediaRefs: 0,
+      deletedMediaBlobs: 0,
+      deletedMediaR2Objects: 0,
       deletedItems: 2,
       deletedBackups: 1,
       deletedPreferences: 1,
@@ -41,6 +44,9 @@ describe('deleteAccountForOwner asset 覆盖', () => {
       deletedPreferences: 1,
       deletedBookmarkNotes: 5,
       deletedNoteEntries: 0,
+      deletedMediaRefs: 0,
+      deletedMediaBlobs: 0,
+      deletedMediaR2Objects: 0,
       deletedDualThreadSketches: 0
     })
   })

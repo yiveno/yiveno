@@ -5,11 +5,16 @@
 import { beforeEach, describe, expect, spyOn, test } from 'bun:test'
 
 import * as supabaseMod from './supabase'
+import * as syncMediaMod from './sync-media'
 import { replaceMemoryItems, type MemoryItemRow } from './memory-items'
 import type { MemoryItem } from '../schemas/memory-item'
 import type { Env } from '../types/env'
 
 const OWNER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+
+beforeEach(() => {
+  spyOn(syncMediaMod, 'tombstoneMediaRefsForMemoryItems').mockResolvedValue(0)
+})
 const SOURCE = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 
 function makeRow(index: number): MemoryItemRow {

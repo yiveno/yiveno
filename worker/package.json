@@ -27,8 +27,9 @@
     "clean": "rm -rf .wrangler node_modules/.cache"
   },
   "dependencies": {
-    "@yiveno/types": "workspace:*",
     "@supabase/supabase-js": "^2.120.0",
+    "@yiveno/types": "workspace:*",
+    "aws4fetch": "1.0.20",
     "hono": "^4.13.23",
     "zod": "^4.6.7"
   },

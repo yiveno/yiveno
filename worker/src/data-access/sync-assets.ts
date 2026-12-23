@@ -9,6 +9,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { createSupabaseClient } from '../data-access/supabase'
 import { MEMORY_SYNC_BATCH_MAX, MEMORY_SYNC_PAGE_SIZE } from '../schemas/memory-item'
 import type { BookmarkNoteAsset, NoteEntryAsset, UserPreferenceAsset } from '../schemas/sync-asset'
+import { getMediaAssetStatusFields } from './sync-media'
 import type { Env } from '../types/env'
 import { error as logErrorMessage, info } from '../utils/logger'
 
@@ -59,6 +60,9 @@ export type SyncAssetStatus = {
   bookmarkNoteCount: number
   noteEntryCount: number
   latestAssetUpdatedAt: string | null
+  mediaUsedBytes: number
+  mediaQuotaBytes: number
+  mediaBlobCount: number
 }
 
 function requireClient(env: Env): SupabaseClient {
@@ -608,11 +612,16 @@ export async function getSyncAssetStatus(env: Env, ownerId: string): Promise<Syn
     }
   }
 
+  const media = await getMediaAssetStatusFields(env, ownerId)
+
   return {
     preferenceCount: preferenceCount ?? 0,
     bookmarkNoteCount: bookmarkNoteCount ?? 0,
     noteEntryCount: noteEntryCount ?? 0,
-    latestAssetUpdatedAt
+    latestAssetUpdatedAt,
+    mediaUsedBytes: media.mediaUsedBytes,
+    mediaQuotaBytes: media.mediaQuotaBytes,
+    mediaBlobCount: media.mediaBlobCount
   }
 }
 
