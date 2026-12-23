@@ -26,6 +26,7 @@ import {
   songObjectTypeCompoundSurfacesInClue,
   timeConfidenceForRelativeLabel
 } from '@/core/recall/parse-recall-clue'
+import { RECALL_STATUS_EMOTION_SURFACES } from '@/core/recall/parse-recall-clue-lexicon'
 import {
   ConditionCertaintySchema,
   ParsedRecallClueSchema,
@@ -329,6 +330,23 @@ export function mapLlmProposalToParsedClue(
     fitContext = normalizeFitContextPhrases([...fitContext, ...contentTerms])
     contentTerms = []
     emptiedContentForSongCompound = true
+  }
+
+  // 情绪/状态词剥空 content 且 fitContext 空 → 保留被剥状态词进 fitContext（纠错七 · 悲伤的歌曲）
+  if (contentTerms.length === 0 && fitContext.length === 0) {
+    const emotionSurfaces = new Set(
+      RECALL_STATUS_EMOTION_SURFACES.map(surface => normalizeRecallText(surface)).filter(Boolean)
+    )
+    const salvaged: string[] = []
+    for (const rawTerm of proposal.contentTerms) {
+      const folded = normalizeRecallText(rawTerm)
+      if (folded && emotionSurfaces.has(folded)) {
+        salvaged.push(folded)
+      }
+    }
+    if (salvaged.length > 0) {
+      fitContext = normalizeFitContextPhrases(salvaged)
+    }
   }
 
   // bridgeTerms：仅检索用；与 contentTerms 去重；与 exclude 冲突时 exclude 优先；上限 12

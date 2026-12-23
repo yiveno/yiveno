@@ -566,6 +566,33 @@ function isStrongCorroborationField(fieldName: string, fieldText: string): boole
   return fieldText.trim().length <= STRONG_CORROBORATION_BODY_MAX_CHARS
 }
 
+/**
+ * 标题类字段（bridge 多核缺席时 ≥2 票须至少一票落此，禁纯 note 伴随凑门）。
+ * 与 {@link collectFilterIndexFields} 字段名对齐。
+ */
+const TITLE_CLASS_CORROBORATION_FIELDS = new Set(['title', 'pageTitle', 'excerptTitle', 'summary'])
+
+/** 区分性 bridge 词是否至少命中一个标题类紧凑字段。 */
+function distinctiveBridgeHasTitleClassHit(
+  item: MemoryItem,
+  bridgeTerms: readonly string[],
+  options?: {
+    termDocumentFrequency?: ReadonlyMap<string, number>
+    corpusDocumentCount?: number
+  }
+): boolean {
+  const distinctiveBridge = selectDistinctiveContentTerms(bridgeTerms, options)
+  return distinctiveBridge.some(term => {
+    const fields = collectFilterIndexFields(item)
+    return fields.some(field => {
+      if (!TITLE_CLASS_CORROBORATION_FIELDS.has(field.field)) {
+        return false
+      }
+      return indexFieldCorroboratesTerm(field.field, field.text, term)
+    })
+  })
+}
+
 /** 单条候选的 content / bridge 票数与是否过佐证门（只读；不改门规则）。 */
 export type ContentTermCorroborationCounts = {
   /** 命中索引字段的有效 content 词数 */
@@ -641,7 +668,7 @@ export function computeDistinctiveContentMeta(
  * 覆盖率门最小语料规模（真机 nDoc≈100 量级）。
  * 过小语料（eval 金库数十条）易被 old/on/what 等噪声抬高 |D| 与 absent，误伤单核主题命中。
  */
-export const CONTENT_TERM_COVERAGE_MIN_CORPUS = 50
+export const CONTENT_TERM_COVERAGE_MIN_CORPUS = 30
 
 /** content 强出口所需的区分性紧凑命中下限（覆盖率门）。 */
 export function minDistinctiveCompactHitsForStrongDelivery(
@@ -882,8 +909,9 @@ export function countItemContentTermCorroboration(
  * 是否具备**交付出卡**的强佐证（摘录/书签同标准）。
  * 弱佐证（仅长正文单撞、仅 bridge+类型、核心词缺席的标题/附注泛词撞、泛词 alone、
  * 非区分性 bridge 紧凑撞、覆盖率不足的单核命中）可入检索池，**不得以任何档位出卡**。
- * 交付：区分性 content 紧凑覆盖率门；或区分性 bridge 紧凑 ≥2（含缺席核覆盖率门）/
- * （缺席核 &lt;2 时）≥1+强语义；其余交纯语义 ≥0.60。
+ * 交付：区分性 content 紧凑覆盖率门；或 bridge 按 content absent 分档强出口
+ * （absent&lt;2：紧凑≥2，或≥1+强语义；absent≥2：紧凑≥3，或≥2且标题类命中——禁纯 note 伴随凑票）；
+ * 其余交纯语义 ≥0.60。
  *
  * **noteMatches：** 生产开关关。入池仍可由 {@link countItemContentTermCorroboration}
  * 短路放行；**本函数不**因 noteMatches 无条件抬强出口——避免未来开启时缺席核/伴随词绕门。
@@ -922,36 +950,26 @@ export function itemHasStrongDeliveryCorroboration(
           corpusDocumentCount: options.corpusDocumentCount
         }
       : undefined
-  const bridgeMeta = computeDistinctiveContentMeta(bridge, distinctivenessOpts)
-  // bridge ≥2 强出口 + 缺席核覆盖率：须 max(2, ceil(|D_b|/2))；absent≥2 时只计缺席核命中（禁伴随词凑门）
-  const minBridgeHits = Math.max(
-    2,
-    minDistinctiveCompactHitsForStrongDelivery(
-      bridgeMeta.distinctiveTotalCount,
-      bridgeMeta.absentDistinctiveCount,
-      options?.corpusDocumentCount
-    )
-  )
-  const bridgeStrongHitCount =
-    bridgeMeta.absentDistinctiveCount >= 2
-      ? bridgeMeta.distinctive.filter(
-          term =>
-            dfOfTerm(term, options?.termDocumentFrequency) <= 0 &&
-            itemFieldsHitTerm(item, term, { compactOnly: true })
-        ).length
-      : counts.distinctiveBridgeCompactHitCount
-  if (bridgeStrongHitCount >= minBridgeHits) {
+  // bridge 强出口（纠错七）：按 content absent 分档；删「df≤0 且命中」恒假互斥
+  const contentAbsent = counts.absentDistinctiveCount
+  const bridgeCompact = counts.distinctiveBridgeCompactHitCount
+  if (contentAbsent < 2) {
+    if (bridgeCompact >= 2) {
+      return true
+    }
+    // 缺席核&lt;2 时才允许 ≥1+强语义（多核缺席关单桥后门）
+    if (bridgeCompact >= 1 && counts.strongSemantic) {
+      return true
+    }
+  } else if (bridgeCompact >= 3) {
     return true
-  }
-  // 缺席核&lt;2 时才允许 ≥1+强语义（多核侧门关单桥后门）
-  if (
-    counts.absentDistinctiveCount < 2 &&
-    counts.distinctiveBridgeCompactHitCount >= 1 &&
-    counts.strongSemantic
+  } else if (
+    bridgeCompact >= 2 &&
+    distinctiveBridgeHasTitleClassHit(item, bridge, distinctivenessOpts)
   ) {
     return true
   }
-  // 仅长正文 / 非区分性紧凑 / 原始 bridge 票 / 仅 bridge+类型 / 覆盖率不足 → 弱佐证
+  // 仅长正文 / 非区分性紧凑 / 原始 bridge 票 / 仅 bridge+类型 / 覆盖率不足 / 纯 note 伴随 → 弱佐证
   return false
 }
 

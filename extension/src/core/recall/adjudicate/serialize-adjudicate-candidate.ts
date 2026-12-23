@@ -87,7 +87,10 @@ const FIT_SNIPPET_LEN = 160
 
 export function serializeFitCandidateText(item: MemoryItem): string {
   const fields = extractAdjudicateDocFields(item)
-  const snippet = fields.body.slice(0, FIT_SNIPPET_LEN)
+  // 书签拼 summary（纠错七）：fit 重排须看见 LLM synopsis，不能只剩 title/url
+  const summary = item.type === 'bookmark' ? (item.clues.summary?.trim() ?? '') : ''
+  const snippetSource = summary ? [fields.body, summary].filter(Boolean).join(' ') : fields.body
+  const snippet = snippetSource.slice(0, FIT_SNIPPET_LEN)
   const parts: string[] = []
   if (fields.title) {
     parts.push(`Title: ${fields.title}`)

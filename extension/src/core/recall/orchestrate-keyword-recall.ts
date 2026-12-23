@@ -468,6 +468,11 @@ export function memoryItemMatchesObjectType(
     return true
   }
 
+  // 已 enrich（有 summary）且无 song tag → 不走词面兜底过 song 硬门（纠错七 · Lyria）
+  if (objectType === 'song' && Boolean(item.clues.summary?.trim()) && !tags.includes('song')) {
+    return false
+  }
+
   const blob = collectItemMatchBlob(item)
   const surfaces = OBJECT_TYPE_SURFACES.get(objectType) ?? []
   return surfaces.some(surface => surface.length > 0 && itemBlobHasSurface(blob, surface))

@@ -173,8 +173,9 @@ export const RECALL_OBJECT_TYPE_LEXICON: RecallLexiconEntry<RecallObjectType>[] 
   { surface: 'track', value: 'song', clueOnly: true },
   { surface: 'songs', value: 'song' },
   { surface: 'song', value: 'song' },
-  // music/音乐：暂不 clueOnly——QQ音乐等站名后缀真歌曲须靠词面过硬门；生成器误标靠 enrichment prompt + 词边界收
-  { surface: 'music', value: 'song' },
+  // music：clueOnly（纠错七）——条目 enrichment / 硬门表面不用，防 Lyria generative audio 等误钉
+  // 中文「音乐」仍非 clueOnly，护 QQ音乐 等站名后缀未 enrich 词面过硬门
+  { surface: 'music', value: 'song', clueOnly: true },
 
   // video（与 song 分立：movie/film 口语归 video）
   { surface: 'youtube video', value: 'video' },

@@ -214,11 +214,14 @@ function scrubStaleVideoEnrichment(input: {
 /**
  * 闭集 objectType tag：仅保留当前 enrichment 仍主张的（+ 书签 bookmark）。
  * 清掉旧高频站 host→类型残留。
+ * 已有 summary（LLM enrich）→ 保护条目上既有闭集类型 tag，不被规则 scrub 清掉（纠错七 · v9）。
  */
 function scrubStaleObjectTypeTags(input: {
   tags: string[]
   enrichmentTags: string[]
   isBookmark: boolean
+  /** 已有 LLM summary → 保留既有闭集 objectType tag */
+  hasSummary?: boolean
 }): string[] {
   const keep = new Set(input.enrichmentTags.map(tag => tag.trim().toLowerCase()).filter(Boolean))
   if (input.isBookmark) {
@@ -229,7 +232,11 @@ function scrubStaleObjectTypeTags(input: {
     if (!OBJECT_TYPE_TAG_SET.has(key)) {
       return true
     }
-    return keep.has(key)
+    if (keep.has(key)) {
+      return true
+    }
+    // 已 LLM enrich：Apple Music 等 song tag 不被 music clueOnly 后的规则 scrub 抹掉
+    return Boolean(input.hasSummary)
   })
 }
 
@@ -252,7 +259,8 @@ export function mergeEnrichmentIntoMemoryItem(item: MemoryItem): {
       item.type === 'bookmark' ? ['bookmark'] : []
     ),
     enrichmentTags: enrichment.tags,
-    isBookmark: item.type === 'bookmark'
+    isBookmark: item.type === 'bookmark',
+    hasSummary: Boolean(item.clues.summary?.trim())
   })
   const mergedKeywords = scrubRetiredEnrichmentSeedTokens(
     mergeUniqueStrings(item.clues.keywords, enrichment.keywords)

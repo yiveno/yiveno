@@ -21,18 +21,25 @@ describe('mergeUniqueStrings', () => {
 })
 
 describe('enrichMemoryClues', () => {
-  it('标题含 music → song tag（不靠 host 表）', () => {
+  it('标题含中文音乐 → song tag；英文 music clueOnly 不钉（纠错七）', () => {
     expect(
       enrichMemoryClues({
-        title: 'NetEase Cloud Music',
-        url: 'https://music.163.com/#/song?id=1',
-        domain: 'music.163.com'
+        title: 'QQ音乐 - 温柔',
+        url: 'https://y.qq.com/n/ryqq/songDetail/1',
+        domain: 'y.qq.com'
       })
     ).toEqual({
       tags: ['song'],
       keywords: ['song'],
       entities: []
     })
+    expect(
+      enrichMemoryClues({
+        title: 'NetEase Cloud Music',
+        url: 'https://music.163.com/#/song?id=1',
+        domain: 'music.163.com'
+      }).tags
+    ).not.toContain('song')
   })
 
   it('仅 YouTube host、标题无类型词 → 不钉 video', () => {
@@ -207,8 +214,8 @@ describe('create-memory-item enrichment', () => {
     const item = createBookmarkMemoryItem({
       ...baseContext,
       payload: {
-        title: 'NetEase Cloud Music',
-        url: 'https://music.163.com/'
+        title: 'QQ音乐 - 温柔',
+        url: 'https://y.qq.com/'
       }
     })
     expect(item.clues.tags).toContain('song')
@@ -254,8 +261,8 @@ describe('mergeEnrichmentIntoMemoryItem', () => {
     const item = createBookmarkMemoryItem({
       ...baseContext,
       payload: {
-        title: 'NetEase Cloud Music',
-        url: 'https://music.163.com/'
+        title: 'QQ音乐 - 温柔',
+        url: 'https://y.qq.com/'
       }
     })
     // 模拟 enrichment 上线前写入的旧数据
@@ -278,12 +285,32 @@ describe('mergeEnrichmentIntoMemoryItem', () => {
     const item = createBookmarkMemoryItem({
       ...baseContext,
       payload: {
-        title: 'NetEase Cloud Music',
-        url: 'https://music.163.com/'
+        title: 'QQ音乐 - 温柔',
+        url: 'https://y.qq.com/'
       }
     })
     const merged = mergeEnrichmentIntoMemoryItem(item)
     expect(merged.changed).toBe(false)
+  })
+
+  it('v9：有 summary 的 song tag 不被规则 scrub 清掉（Apple Music）', () => {
+    const item = createBookmarkMemoryItem({
+      ...baseContext,
+      payload: {
+        title: 'Apple Music - 晴天',
+        url: 'https://music.apple.com/song/qingtian'
+      }
+    })
+    const withSummary = {
+      ...item,
+      clues: {
+        ...item.clues,
+        tags: ['song', 'bookmark'],
+        summary: 'Jay Chou track on Apple Music'
+      }
+    }
+    const merged = mergeEnrichmentIntoMemoryItem(withSummary)
+    expect(merged.item.clues.tags).toContain('song')
   })
 
   it('scrubs retired topic/entity seeds from legacy clues', () => {

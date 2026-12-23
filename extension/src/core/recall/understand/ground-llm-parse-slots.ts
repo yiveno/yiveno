@@ -405,8 +405,9 @@ export const VIDEO_GENRE_CONTENT_SURFACES = [
 ] as const
 
 /**
- * objectTypes 含 video 且线索含电影类子体裁词 → 确定性保留体裁词进 contentTerms。
- * 防止 stripGroundedSurfacesFromTerms 剥光后落入脏约束邻域；跨语 bridge（movie↔电影）得以保留。
+ * objectTypes 含 video 且线索含电影类子体裁词时：
+ * - 已有非子体裁主题词 → 剥除体裁词（不补回；「超级英雄那部电影」只留超级英雄）
+ * - 非子体裁为空（动词对偶 / 纯体裁）→ 从线索补回体裁词，防剥光落入脏约束邻域
  */
 export function preserveVideoGenreContentTerms(
   clue: string,
@@ -416,9 +417,20 @@ export function preserveVideoGenreContentTerms(
   if (!objectTypes?.includes('video')) {
     return [...terms]
   }
+  const genreSet = new Set(
+    VIDEO_GENRE_CONTENT_SURFACES.map(surface => normalizeRecallText(surface)).filter(Boolean)
+  )
+  const nonGenre = terms
+    .map(term => normalizeRecallText(term))
+    .filter((token): token is string => Boolean(token) && !genreSet.has(token))
+  // 有主题词：正常剥除电影类词
+  if (nonGenre.length > 0) {
+    return nonGenre
+  }
+  // 空：从线索补回体裁（动词对偶无内容词仍保留电影）
   const normalizedClue = normalizeRecallText(clue)
-  const out = [...terms]
-  const seen = new Set(out.map(t => normalizeRecallText(t)).filter(Boolean))
+  const out: string[] = []
+  const seen = new Set<string>()
   for (const surface of VIDEO_GENRE_CONTENT_SURFACES) {
     if (!clueHasSurface(normalizedClue, surface)) {
       continue

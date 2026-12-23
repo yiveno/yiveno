@@ -99,6 +99,21 @@ describe('mergeMemoryClueEnrichment', () => {
     expect(merged.summary).toBeUndefined()
   })
 
+  it('LLM 互斥 objectType 覆盖规则 song tag（纠错七 · Lyria）', () => {
+    const merged = mergeMemoryClueEnrichment({
+      existing: { tags: ['song', 'bookmark'] },
+      rule: { tags: ['song'], keywords: ['song'], entities: [] },
+      proposal: {
+        objectType: 'page',
+        summary: 'Generative audio tool, not a track'
+      }
+    })
+    expect(merged.tags).toContain('page')
+    expect(merged.tags).toContain('bookmark')
+    expect(merged.tags).not.toContain('song')
+    expect(merged.summary).toBe('Generative audio tool, not a track')
+  })
+
   it('空 summary 槽可写入 proposal.summary', () => {
     const merged = mergeMemoryClueEnrichment({
       rule,

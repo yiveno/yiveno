@@ -26,7 +26,13 @@ import {
   itemHasStrongDeliveryCorroboration,
   selectDistinctiveContentTerms
 } from '@/core/recall/content-term-corroboration'
-import { detectObjectTypesFromText } from '@/core/memory/enrich-memory-clues'
+import {
+  detectObjectTypesFromText,
+  enrichMemoryClues,
+  mergeEnrichmentIntoMemoryItem
+} from '@/core/memory/enrich-memory-clues'
+import { mergeMemoryClueEnrichment } from '@/core/memory/merge-memory-clue-enrichment'
+import { serializeFitCandidateText } from '@/core/recall/adjudicate/serialize-adjudicate-candidate'
 import { shouldTriggerSane } from '@/core/recall/sane/should-trigger-sane'
 import { HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE } from '@/core/recall/hybrid-fusion'
 import { RECALL_TOP_PICK_MIN_SCORE } from '@/core/recall/keyword-filter'
@@ -1167,9 +1173,10 @@ describe('纠错五 · 覆盖率门 / 媒体锚 / 动词归一', () => {
 describe('纠错六 · XN-27 / X-10 / A-01 / 动词对偶 / SANE', () => {
   it('A-01：detectObjectTypesFromText 不因 tracking/track 误钉 song', () => {
     expect(detectObjectTypesFromText('Order tracking email')).not.toContain('song')
-    // track clueOnly：无 music 时不钉；Lyria 标题含 music 仍可能钉（music 暂不 clueOnly，见汇报）
+    // track / 英文 music 均 clueOnly；中文「音乐」仍可钉（护 QQ音乐）
     expect(detectObjectTypesFromText('shipping track status update')).not.toContain('song')
-    expect(detectObjectTypesFromText('NetEase Cloud Music')).toContain('song')
+    expect(detectObjectTypesFromText('NetEase Cloud Music')).not.toContain('song')
+    expect(detectObjectTypesFromText('QQ音乐 - 温柔')).toContain('song')
   })
 
   it('A-01/X-04 端到端：五月天占首；Lyria/Gmail 无 song tag 不出卡', () => {
@@ -1471,5 +1478,328 @@ describe('纠错六 · XN-27 / X-10 / A-01 / 动词对偶 / SANE', () => {
     })
     expect(decision.trigger).toBe(false)
     expect(decision.reason).toBe('caller_skip')
+  })
+})
+
+describe('纠错七 · bridge 出口 / 子体裁空保留 / Lyria / fit / 覆盖率 30', () => {
+  /** nDoc=100 噪声书签（标题不含本批主题词）；与目标条目一并现算 df。 */
+  function noiseCorpus(count: number, idBase: number): MemoryItem[] {
+    return Array.from({ length: count }, (_, i) =>
+      bookmark({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-${(0xbbbb0000 + idBase + i).toString(16).padStart(12, '0')}`,
+        title: `noise vault filler digest ${idBase}-${i}`,
+        url: `https://example.com/noise-${idBase}-${i}`
+      })
+    )
+  }
+
+  it('X-07：复仇者联盟4 无电影字样；contentTerms 只剩超级英雄；top_pick', () => {
+    const hit = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a1',
+      title: '复仇者联盟4',
+      url: 'https://example.com/avengers-4',
+      tags: ['video']
+    })
+    const items = [...noiseCorpus(99, 0xa100), hit]
+    const parsed = mapLlmProposalToParsedClue(
+      '超级英雄那部电影',
+      {
+        intent: 'recall',
+        objectTypes: ['video'],
+        contentTerms: ['超级英雄', '电影'],
+        bridgeTerms: ['复仇者', 'avengers', 'marvel']
+      },
+      NOW_MS
+    )
+    expect(parsed.contentTerms).toEqual(['超级英雄'])
+    expect(parsed.contentTerms).not.toContain('电影')
+    const bridgeTerms = parsed.bridgeTerms ?? []
+    const { termDocumentFrequency, corpusDocumentCount } = buildContentTermDocumentFrequency(
+      items,
+      parsed.contentTerms,
+      bridgeTerms
+    )
+    expect(corpusDocumentCount).toBe(100)
+    expect(termDocumentFrequency.get('超级英雄') ?? 0).toBe(0)
+    expect(termDocumentFrequency.get('电影') ?? 0).toBe(0)
+    expect(
+      itemHasStrongDeliveryCorroboration(hit, parsed.contentTerms, undefined, {
+        bridgeTerms,
+        termDocumentFrequency,
+        corpusDocumentCount,
+        strongSemanticItemIds: new Set([hit.id])
+      })
+    ).toBe(true)
+    const result = buildRecallResult(
+      '超级英雄那部电影',
+      [{ item: hit, score: RECALL_TOP_PICK_MIN_SCORE + 12, matchedFields: ['title'] }],
+      {
+        contentTerms: parsed.contentTerms,
+        bridgeTerms,
+        termDocumentFrequency,
+        corpusDocumentCount,
+        strongSemanticItemIds: new Set([hit.id])
+      }
+    )
+    expect(result.outcome).toBe('top_pick')
+    expect(result.topPick?.item.id).toBe(hit.id)
+  })
+
+  it('FZ-04：英文黎曼书签；发散 bridge 含 ≥2 个 df=0 词；标题命中 riemann+hypothesis 交付', () => {
+    const hit = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a2',
+      title: 'Riemann hypothesis primer',
+      url: 'https://example.com/riemann-hypothesis'
+    })
+    const items = [...noiseCorpus(99, 0xa200), hit]
+    const contentTerms = ['黎曼', '猜想', '数论']
+    const bridgeTerms = ['riemann', 'hypothesis', 'manifold', 'topology']
+    const { termDocumentFrequency, corpusDocumentCount } = buildContentTermDocumentFrequency(
+      items,
+      contentTerms,
+      bridgeTerms
+    )
+    expect(corpusDocumentCount).toBe(100)
+    expect(termDocumentFrequency.get('黎曼') ?? 0).toBe(0)
+    expect(termDocumentFrequency.get('manifold') ?? 0).toBe(0)
+    expect(termDocumentFrequency.get('topology') ?? 0).toBe(0)
+    expect(termDocumentFrequency.get('riemann') ?? 0).toBeGreaterThan(0)
+    expect(termDocumentFrequency.get('hypothesis') ?? 0).toBeGreaterThan(0)
+    expect(
+      itemHasStrongDeliveryCorroboration(hit, contentTerms, undefined, {
+        bridgeTerms,
+        termDocumentFrequency,
+        corpusDocumentCount
+      })
+    ).toBe(true)
+    const result = buildRecallResult(
+      '黎曼猜想那篇',
+      [{ item: hit, score: RECALL_TOP_PICK_MIN_SCORE + 12, matchedFields: ['title'] }],
+      { contentTerms, bridgeTerms, termDocumentFrequency, corpusDocumentCount }
+    )
+    expect(result.outcome).toBe('top_pick')
+    expect(result.topPick?.item.id).toBe(hit.id)
+  })
+
+  it('XN-27：Wall sits note training+plan；两种 absent 形态均 no_match；冰岛对偶 top_pick', () => {
+    const wall = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a3',
+      title: 'Wall sits',
+      text: 'Unrelated body text about office chairs.'
+    })
+    const withNote = {
+      ...wall,
+      clues: { ...wall.clues, note: 'draft training plan for next week' }
+    }
+    const iceland = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a4',
+      title: 'Iceland volcano eruption field notes',
+      text: 'Ridge diary.'
+    })
+    const contentTerms = ['健身房', '力量训练', '计划']
+    const bridgeTerms = ['gym', 'strength', 'training', 'plan']
+    const itemsA = [...noiseCorpus(98, 0xa300), withNote, iceland]
+    const dfA = buildContentTermDocumentFrequency(itemsA, contentTerms, bridgeTerms)
+    expect(dfA.termDocumentFrequency.get('健身房') ?? 0).toBe(0)
+    expect(dfA.termDocumentFrequency.get('力量训练') ?? 0).toBe(0)
+    expect(
+      itemHasStrongDeliveryCorroboration(withNote, contentTerms, undefined, {
+        bridgeTerms,
+        termDocumentFrequency: dfA.termDocumentFrequency,
+        corpusDocumentCount: dfA.corpusDocumentCount,
+        strongSemanticItemIds: new Set([withNote.id])
+      })
+    ).toBe(false)
+
+    const planNoise = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a5',
+      title: 'Weekly plan template',
+      url: 'https://example.com/weekly-plan'
+    })
+    const itemsB = [...noiseCorpus(97, 0xa400), withNote, iceland, planNoise]
+    const dfB = buildContentTermDocumentFrequency(itemsB, contentTerms, bridgeTerms)
+    expect(dfB.termDocumentFrequency.get('plan') ?? 0).toBeGreaterThan(0)
+    expect(
+      itemHasStrongDeliveryCorroboration(withNote, contentTerms, undefined, {
+        bridgeTerms,
+        termDocumentFrequency: dfB.termDocumentFrequency,
+        corpusDocumentCount: dfB.corpusDocumentCount
+      })
+    ).toBe(false)
+
+    const iceContent = ['冰岛', '火山', '喷发']
+    const iceBridge = ['iceland', 'volcano', 'eruption']
+    const iceItems = [...noiseCorpus(99, 0xa500), iceland]
+    const dfIce = buildContentTermDocumentFrequency(iceItems, iceContent, iceBridge)
+    expect(
+      itemHasStrongDeliveryCorroboration(iceland, iceContent, undefined, {
+        bridgeTerms: iceBridge,
+        termDocumentFrequency: dfIce.termDocumentFrequency,
+        corpusDocumentCount: dfIce.corpusDocumentCount
+      })
+    ).toBe(true)
+    const iceResult = buildRecallResult(
+      '冰岛火山喷发那篇',
+      [{ item: iceland, score: RECALL_TOP_PICK_MIN_SCORE + 12, matchedFields: ['title'] }],
+      {
+        contentTerms: iceContent,
+        bridgeTerms: iceBridge,
+        termDocumentFrequency: dfIce.termDocumentFrequency,
+        corpusDocumentCount: dfIce.corpusDocumentCount
+      }
+    )
+    expect(iceResult.outcome).toBe('top_pick')
+    expect(iceResult.topPick?.item.id).toBe(iceland.id)
+  })
+
+  it('Lyria：标题含 music + LLM page/summary 无 song；QQ音乐 / Apple Music 保留 song；fit 含 summary', () => {
+    const ruleSong = enrichMemoryClues({
+      title: 'Lyria generative music studio',
+      url: 'https://lyria.example.com/generator'
+    })
+    expect(ruleSong.tags).not.toContain('song')
+
+    const lyriaMerged = mergeMemoryClueEnrichment({
+      existing: { tags: ['song', 'bookmark'] },
+      rule: { tags: ['song'], keywords: ['song'], entities: [] },
+      proposal: {
+        objectType: 'page',
+        summary: 'Generative audio tool discussion, not a track page'
+      }
+    })
+    expect(lyriaMerged.tags).toContain('page')
+    expect(lyriaMerged.tags).not.toContain('song')
+
+    const lyriaBase = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a6',
+      title: 'Lyria generative music studio',
+      url: 'https://lyria.example.com/generator',
+      tags: lyriaMerged.tags
+    })
+    const lyria = {
+      ...lyriaBase,
+      clues: {
+        ...lyriaBase.clues,
+        summary: 'Generative audio tool discussion, not a track page',
+        tags: lyriaMerged.tags
+      }
+    }
+    expect(memoryItemMatchesObjectType(lyria, 'song')).toBe(false)
+    expect(detectObjectTypesFromText(lyria.clues.title ?? '')).not.toContain('song')
+
+    const qq = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a7',
+      title: 'QQ音乐 - 温柔',
+      url: 'https://y.qq.com/n/ryqq/songDetail/001',
+      tags: []
+    })
+    expect(memoryItemMatchesObjectType(qq, 'song')).toBe(true)
+
+    const appleBase = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a8',
+      title: 'Apple Music - 晴天',
+      url: 'https://music.apple.com/song/qingtian',
+      tags: ['song', 'bookmark']
+    })
+    const apple = {
+      ...appleBase,
+      clues: {
+        ...appleBase.clues,
+        summary: 'Jay Chou track on Apple Music',
+        tags: ['song', 'bookmark']
+      }
+    }
+    const scrubbed = mergeEnrichmentIntoMemoryItem(apple)
+    expect(scrubbed.item.clues.tags).toContain('song')
+    expect(memoryItemMatchesObjectType(scrubbed.item, 'song')).toBe(true)
+
+    const saneSkip = shouldTriggerSane({
+      result: {
+        outcome: 'need_a_clue',
+        topPick: null,
+        alsoPossible: [],
+        totalRankedCount: 0,
+        clue: '悲伤的歌曲'
+      },
+      online: true,
+      hasCompleter: true,
+      skip: true,
+      keywordLeaderProtected: false
+    })
+    expect(saneSkip.trigger).toBe(false)
+    expect(saneSkip.reason).toBe('caller_skip')
+
+    const sadParsed = mapLlmProposalToParsedClue(
+      '悲伤的歌曲',
+      {
+        intent: 'recall',
+        objectTypes: ['song'],
+        contentTerms: ['悲伤', '歌曲'],
+        bridgeTerms: ['sad', 'song'],
+        fitContext: []
+      },
+      NOW_MS
+    )
+    expect(sadParsed.fitContext?.some(p => p.includes('悲伤'))).toBe(true)
+
+    const fitText = serializeFitCandidateText(apple)
+    expect(fitText).toContain('Jay Chou track on Apple Music')
+  })
+
+  it('动词对偶集合一致回归锁', () => {
+    const movies = [
+      bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00b0',
+        title: '星际穿越 电影',
+        url: 'https://example.com/interstellar',
+        tags: ['video']
+      }),
+      bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00b1',
+        title: '盗梦空间 电影',
+        url: 'https://example.com/inception',
+        tags: ['video']
+      }),
+      bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00b2',
+        title: '无关食谱',
+        url: 'https://example.com/recipe',
+        tags: []
+      })
+    ]
+    const watched = mapLlmProposalToParsedClue(
+      '前几天看过的电影',
+      {
+        intent: 'recall',
+        objectTypes: ['video'],
+        timeLabel: 'recent',
+        contentTerms: ['看过', '电影'],
+        bridgeTerms: ['watched', 'movie']
+      },
+      NOW_MS
+    )
+    const collected = mapLlmProposalToParsedClue(
+      '收藏过的电影',
+      {
+        intent: 'recall',
+        objectTypes: ['video'],
+        contentTerms: ['收藏', '电影'],
+        bridgeTerms: ['collected', 'movie']
+      },
+      NOW_MS
+    )
+    expect(watched.contentTerms).toEqual(['电影'])
+    expect(collected.contentTerms).toEqual(['电影'])
+    const a = recallByKeywordWithParsedClue(movies, '前几天看过的电影', {
+      nowMs: NOW_MS,
+      parsed: watched
+    })
+    const b = recallByKeywordWithParsedClue(movies, '收藏过的电影', {
+      nowMs: NOW_MS,
+      parsed: collected
+    })
+    expect(new Set(rankedIds(a))).toEqual(new Set(rankedIds(b)))
+    expect(rankedIds(a).length).toBeGreaterThan(0)
+    expect(rankedIds(a)).not.toContain(movies[2]!.id)
   })
 })

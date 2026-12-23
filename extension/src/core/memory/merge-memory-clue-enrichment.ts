@@ -6,6 +6,12 @@
 import type { MemoryClueEnrichment } from '@/core/memory/enrich-memory-clues'
 import { mergeUniqueStrings } from '@/core/memory/enrich-memory-clues'
 import type { MemoryEnrichmentProposal } from '@/core/memory/memory-enrichment-proposal'
+import { RECALL_OBJECT_TYPE_CANONICAL_SURFACES } from '@/core/recall/parse-recall-clue-lexicon'
+
+/** 闭集 objectType slug（LLM 互斥覆盖规则钉类型时用）。 */
+const OBJECT_TYPE_TAG_SET = new Set(
+  Object.keys(RECALL_OBJECT_TYPE_CANONICAL_SURFACES).map(key => key.toLowerCase())
+)
 
 /** 合并时可读的已有线索（不含 note；note 永不由 enrichment 改写）。 */
 export type ExistingMemoryClueFields = {
@@ -44,7 +50,7 @@ export type MergedMemoryClueEnrichment = {
 /**
  * Merge 策略（Normative）：
  * 1. tags / keywords / entities：existing → rule → proposal 保序并集（大小写不敏感去重）
- * 2. proposal.objectType 追加进 tags（与规则类型 slug 对齐）
+ * 2. proposal.objectType 追加进 tags；若 LLM 给出互斥 objectType → **覆盖**规则钉的其它闭集类型 tag（保留 bookmark）
  * 3. summary：existing 非空则保留；否则采用 proposal.summary
  * 4. 永不产出 note / embedding（调用方勿把本结果写进这两项）
  */
@@ -57,7 +63,24 @@ export function mergeMemoryClueEnrichment(
     ...(proposal?.tags ?? [])
   ]
 
-  const tags = mergeUniqueStrings(input.existing?.tags, input.rule.tags, proposalTags)
+  let tags = mergeUniqueStrings(input.existing?.tags, input.rule.tags, proposalTags)
+  const llmObjectType = proposal?.objectType?.trim().toLowerCase()
+  if (llmObjectType && OBJECT_TYPE_TAG_SET.has(llmObjectType)) {
+    // LLM 互斥 objectType 覆盖规则 song 等误钉（纠错七 · Lyria）
+    tags = tags.filter(tag => {
+      const key = tag.trim().toLowerCase()
+      if (!OBJECT_TYPE_TAG_SET.has(key)) {
+        return true
+      }
+      if (key === 'bookmark') {
+        return true
+      }
+      return key === llmObjectType
+    })
+    if (!tags.some(tag => tag.trim().toLowerCase() === llmObjectType)) {
+      tags = [...tags, proposal!.objectType!]
+    }
+  }
   const keywords = mergeUniqueStrings(
     input.existing?.keywords,
     input.rule.keywords,
