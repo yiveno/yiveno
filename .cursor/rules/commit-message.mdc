@@ -65,7 +65,7 @@ fix(recall): 时间置信度回归（ADR-011） + omnibox 入口漏 tag
 
 ## 本仓自检加项
 
-- [ ] 产品面用语经 `terminology.mdc`（clue / Recall / 附注；禁止 Search）
+- [ ] 产品面用语经 `terminology.mdc`（clue / Recall / 批注（用户面）；禁止 Search）
 - [ ] 常见 sentence-case 触发词改为小写或中文：`Getting Started` / `Side Panel` / `Omnibox` / `Bookmarks` / `Excerpts` / `Continue` / `Try it` / `Heard as` / `Framing Around`
 
 ## hook 拒绝时
