@@ -310,6 +310,26 @@ describe('mergeEnrichmentIntoMemoryItem', () => {
     expect(merged.changed).toBe(false)
   })
 
+  it('v12：无 summary 的 page+song 互斥仍留 page（规则未主张 song）', () => {
+    const item = createBookmarkMemoryItem({
+      ...baseContext,
+      payload: {
+        title: 'Lyria generative music studio',
+        url: 'https://lyria.example.com/studio'
+      }
+    })
+    const dirty = {
+      ...item,
+      clues: {
+        ...item.clues,
+        tags: ['song', 'page', 'bookmark']
+      }
+    }
+    const merged = mergeEnrichmentIntoMemoryItem(dirty)
+    expect(merged.item.clues.tags).not.toContain('song')
+    expect(merged.item.clues.tags).toContain('page')
+  })
+
   it('v9：有 summary 的 song tag 不被规则 scrub 清掉（Apple Music）', () => {
     const item = createBookmarkMemoryItem({
       ...baseContext,

@@ -131,6 +131,7 @@ describe('runColdStartPipeline', () => {
       'cold_start_migrated_or_ready'
     )
     expect(scheduleSilentMemoryEmbeddingMaintenanceMock).toHaveBeenCalled()
+    expect(ensureMemoryEnrichmentBackfilledMock).toHaveBeenCalled()
     expect(requestTrialTokenForCloudNeedMock).not.toHaveBeenCalled()
     expect(writeChromeStorageLocalMock).toHaveBeenCalledWith(
       COLD_START_PIPELINE_STORAGE_KEY,
@@ -164,6 +165,7 @@ describe('runColdStartPipeline', () => {
     expect(scheduleEnsureChromeBookmarksImportedIfNeededMock).toHaveBeenCalledWith(
       'cold_start_migrated_or_ready'
     )
+    expect(ensureMemoryEnrichmentBackfilledMock).toHaveBeenCalled()
     expect(requestTrialTokenForCloudNeedMock).not.toHaveBeenCalled()
   })
 

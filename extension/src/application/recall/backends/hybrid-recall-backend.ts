@@ -499,6 +499,7 @@ async function finalizeKeywordResult(
     typeHardGateApplied: applyHardGate,
     termDocumentFrequency: keywordDeliveryDf.termDocumentFrequency,
     corpusDocumentCount: keywordDeliveryDf.corpusDocumentCount,
+    ...(effectiveParsed.noteHint === true ? { noteHint: true } : {}),
     ...(base.topic
       ? {
           topic: {

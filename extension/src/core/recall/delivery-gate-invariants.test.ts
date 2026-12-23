@@ -20,6 +20,8 @@ import {
   buildContentTermDocumentFrequency,
   computeDistinctiveContentMeta,
   contentTermIdf,
+  minDistinctiveCompactHitsForStrongDelivery,
+  shouldApplyContentCoverageStrongGate,
   CONTENT_TERM_HIGH_DF_COVERAGE_MAX,
   CONTENT_TERM_HIGH_DF_MIN_CORPUS,
   itemCorroboratesContentTerms,
@@ -2104,5 +2106,160 @@ describe('纠错八 · Lyria 三穿透 / absent 分桶 / fit 序列化', () => {
     const fitText = serializeFitCandidateText(withSummary)
     expect(fitText).toContain('Jay Chou rainy-day track synopsis for fit rerank.')
     expect(fitText.length).toBeGreaterThan(20)
+  })
+})
+
+describe('纠错十 · 小库 CJK 开门 / content 严格过半 / bridge 对称 / 英文小库护栏', () => {
+  function neg07WeakTitle() {
+    return excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00e0',
+      title: '记忆模型文本报道摘要',
+      text: '通用架构笔记，与地质灾害无关。'
+    })
+  }
+
+  function neg07Df(nDoc: number) {
+    return {
+      nDoc,
+      termDocumentFrequency: new Map([
+        ['冰岛', 0],
+        ['火山', 0],
+        ['喷发', 0],
+        ['预测', Math.min(2, nDoc - 1)],
+        ['模型', Math.min(2, nDoc - 1)]
+      ])
+    }
+  }
+
+  function expectNeg07NoMatch(
+    weak: ReturnType<typeof neg07WeakTitle>,
+    contentTerms: string[],
+    df: ReturnType<typeof neg07Df>,
+    extra?: { bridgeTerms?: string[] }
+  ) {
+    expect(
+      itemHasStrongDeliveryCorroboration(weak, contentTerms, undefined, {
+        termDocumentFrequency: df.termDocumentFrequency,
+        corpusDocumentCount: df.nDoc,
+        ...(extra?.bridgeTerms ? { bridgeTerms: extra.bridgeTerms } : {})
+      })
+    ).toBe(false)
+    const result = buildRecallResult(
+      '讲冰岛火山喷发预测模型的那篇报道',
+      [
+        {
+          item: weak,
+          score: RECALL_TOP_PICK_MIN_SCORE + 14,
+          matchedFields: ['title']
+        }
+      ],
+      {
+        contentTerms,
+        termDocumentFrequency: df.termDocumentFrequency,
+        corpusDocumentCount: df.nDoc,
+        ...(extra?.bridgeTerms ? { bridgeTerms: extra.bridgeTerms } : {})
+      }
+    )
+    expect(result.outcome).toBe('no_match')
+    expect(rankedIds(result)).toEqual([])
+  }
+
+  it('NEG-07 nDoc=100：五核仅中伴随词 → no_match', () => {
+    const contentTerms = ['冰岛', '火山', '喷发', '预测', '模型']
+    expectNeg07NoMatch(neg07WeakTitle(), contentTerms, neg07Df(100))
+  })
+
+  it('NEG-07 nDoc=100：四核平票仅中伴随词 → no_match', () => {
+    const contentTerms = ['冰岛', '火山', '喷发', '模型']
+    const df = {
+      nDoc: 100,
+      termDocumentFrequency: new Map([
+        ['冰岛', 0],
+        ['火山', 0],
+        ['喷发', 0],
+        ['模型', 2]
+      ])
+    }
+    expectNeg07NoMatch(neg07WeakTitle(), contentTerms, df)
+  })
+
+  it('NEG-07 bridge：content 双缺席 + bridge 仅单命中 → no_match', () => {
+    const weak = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00e1',
+      title: '记忆模型综述',
+      text: '无关。'
+    })
+    const contentTerms = ['冰岛', '火山', '喷发']
+    const bridgeTerms = ['iceland', 'volcano', 'eruption', 'model', 'forecast']
+    const nDoc = 100
+    const termDocumentFrequency = new Map([
+      ['冰岛', 0],
+      ['火山', 0],
+      ['喷发', 0],
+      ['iceland', 0],
+      ['volcano', 0],
+      ['eruption', 0],
+      ['model', 2],
+      ['forecast', 2]
+    ])
+    expect(
+      itemHasStrongDeliveryCorroboration(weak, contentTerms, undefined, {
+        bridgeTerms,
+        termDocumentFrequency,
+        corpusDocumentCount: nDoc,
+        strongSemanticItemIds: new Set([weak.id])
+      })
+    ).toBe(false)
+  })
+
+  it('NEG-07 nDoc=24 小库：CJK 多核开门 + 严格过半 → no_match', () => {
+    const contentTerms = ['冰岛', '火山', '喷发', '预测', '模型']
+    expectNeg07NoMatch(neg07WeakTitle(), contentTerms, neg07Df(24))
+  })
+
+  it('XN-21 对照：nDoc=24 英文三核不开 CJK coverage 门（护栏仅计数）', () => {
+    const contentTerms = ['gym', 'strength', 'plan']
+    const nDoc = 24
+    const cjkAbsent = 0
+    expect(shouldApplyContentCoverageStrongGate(nDoc, contentTerms.length, cjkAbsent)).toBe(false)
+    expect(
+      minDistinctiveCompactHitsForStrongDelivery(contentTerms.length, 2, nDoc, cjkAbsent)
+    ).toBe(1)
+  })
+
+  it('nDoc=29 英文 dpr 单核 1 票 → top_pick（小库不开 coverage 门）', () => {
+    const hit = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00e3',
+      title: 'Dense Passage Retrieval for Open-Domain QA',
+      url: 'https://papers.example.com/abs/2004.04906-dpr'
+    })
+    const fillers = Array.from({ length: 28 }, (_, i) =>
+      bookmark({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-${(0xe300 + i).toString(16).padStart(12, '0')}`,
+        title: `filler digest ${i}`,
+        url: `https://example.com/fill-${i}`
+      })
+    )
+    const items = [...fillers, hit]
+    const contentTerms = ['dpr', 'dense', 'passage', 'retrieval']
+    const { termDocumentFrequency, corpusDocumentCount } = buildContentTermDocumentFrequency(
+      items,
+      contentTerms,
+      []
+    )
+    expect(corpusDocumentCount).toBe(29)
+    expect(
+      itemHasStrongDeliveryCorroboration(hit, contentTerms, undefined, {
+        termDocumentFrequency,
+        corpusDocumentCount
+      })
+    ).toBe(true)
+    const result = buildRecallResult(
+      'that old DPR paper',
+      [{ item: hit, score: RECALL_TOP_PICK_MIN_SCORE + 10, matchedFields: ['title'] }],
+      { contentTerms, termDocumentFrequency, corpusDocumentCount }
+    )
+    expect(result.outcome).toBe('top_pick')
+    expect(result.topPick?.item.id).toBe(hit.id)
   })
 })

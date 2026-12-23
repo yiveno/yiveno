@@ -408,6 +408,9 @@ export async function runColdStartPipeline(): Promise<ColdStartPipelineState> {
 
       const current = await readColdStartPipelineState()
       if (current?.status === 'ready' && current.version >= COLD_START_PIPELINE_VERSION) {
+        void ensureMemoryEnrichmentBackfilled().catch(error => {
+          logger.error('ColdStart', 'already_ready 规则回填失败', error)
+        })
         scheduleEnsureChromeBookmarksImportedIfNeeded('cold_start_already_ready')
         scheduleSilentMemoryEmbeddingMaintenance('cold_start_already_ready', 2800)
         flowOk('ColdStart', '冷启动 pipeline', startedAt, { releaseReason: current.releaseReason })

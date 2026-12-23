@@ -14,6 +14,7 @@ import {
   filterMatchesByContentTermCorroboration,
   itemCorroboratesContentTerms,
   itemHasStrongDeliveryCorroboration,
+  countCjkAbsentDistinctiveCoreTerms,
   minDistinctiveCompactHitsForStrongDelivery
 } from '@/core/recall/content-term-corroboration'
 import {
@@ -364,7 +365,8 @@ export function buildRecallResult(
           const minContentHits = minDistinctiveCompactHitsForStrongDelivery(
             counts.distinctiveTotalCount,
             counts.absentDistinctiveCount,
-            corroborationOpts?.corpusDocumentCount
+            corroborationOpts?.corpusDocumentCount,
+            countCjkAbsentDistinctiveCoreTerms(contentTerms ?? [], corroborationOpts)
           )
           // 仅认区分性紧凑命中；contentHitCount 不得放行（长正文偶含学习等）
           return counts.distinctiveCompactHitCount >= minContentHits

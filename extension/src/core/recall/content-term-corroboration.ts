@@ -722,21 +722,89 @@ export function computeDistinctiveContentMeta(
  */
 export const CONTENT_TERM_COVERAGE_MIN_CORPUS = 30
 
+/** CJK 缺席核心词数（|D| 内 df=0 且主脚本为 cjk；供小库 CJK 多核开门）。 */
+export function countCjkAbsentDistinctiveCoreTerms(
+  contentTerms: readonly string[],
+  options?: {
+    termDocumentFrequency?: ReadonlyMap<string, number>
+    corpusDocumentCount?: number
+  }
+): number {
+  const normalized = normalizeContentTermsForCorroboration(contentTerms)
+  const distinctive = selectDistinctiveContentTerms(normalized, options)
+  const nDoc = options?.corpusDocumentCount
+  const dfMap = options?.termDocumentFrequency
+  const useDf = nDoc != null && nDoc >= CONTENT_TERM_HIGH_DF_MIN_CORPUS && dfMap != null
+  if (!useDf || normalized.length === 0) {
+    return 0
+  }
+  const termsToScore =
+    distinctive.length > 0
+      ? distinctive
+      : normalized.every(t => dfOfTerm(t, dfMap) <= 0)
+        ? normalized
+        : []
+  let count = 0
+  for (const term of termsToScore) {
+    if (contentTermPrimaryScript(term) === 'cjk' && dfOfTerm(term, dfMap) <= 0) {
+      count += 1
+    }
+  }
+  return count
+}
+
+/**
+ * 是否启用 content 覆盖率门 + needsTitleOnContent：
+ * nDoc≥30，或 nDoc≥8 且 CJK 缺席核≥2 且 |D|≥3（纠错十 · 小库英文不抬高门槛）。
+ */
+export function shouldApplyContentCoverageStrongGate(
+  corpusDocumentCount: number,
+  distinctiveTotalCount: number,
+  cjkAbsentDistinctiveCount: number
+): boolean {
+  if (distinctiveTotalCount < 3) {
+    return false
+  }
+  if (corpusDocumentCount >= CONTENT_TERM_COVERAGE_MIN_CORPUS) {
+    return true
+  }
+  return corpusDocumentCount >= CONTENT_TERM_HIGH_DF_MIN_CORPUS && cjkAbsentDistinctiveCount >= 2
+}
+
 /** content 强出口所需的区分性紧凑命中下限（覆盖率门）。 */
 export function minDistinctiveCompactHitsForStrongDelivery(
   distinctiveTotalCount: number,
   absentDistinctiveCount: number,
-  corpusDocumentCount?: number
+  corpusDocumentCount?: number,
+  cjkAbsentDistinctiveCount?: number
 ): number {
   const nDoc = corpusDocumentCount ?? 0
+  const cjkAbsent = cjkAbsentDistinctiveCount ?? 0
   if (
-    nDoc >= CONTENT_TERM_COVERAGE_MIN_CORPUS &&
-    absentDistinctiveCount >= 1 &&
-    distinctiveTotalCount >= 3
+    !shouldApplyContentCoverageStrongGate(nDoc, distinctiveTotalCount, cjkAbsent) ||
+    absentDistinctiveCount === 0
   ) {
+    return 1
+  }
+  if (absentDistinctiveCount === 1) {
     return Math.ceil(distinctiveTotalCount / 2)
   }
-  return 1
+  return Math.max(Math.ceil(distinctiveTotalCount / 2), absentDistinctiveCount + 1)
+}
+
+/** contentAbsent≥2 时 bridge 强出口紧凑命中下限（与 content 对称现算 bridge 核）。 */
+export function minDistinctiveBridgeCompactHitsForStrongDelivery(
+  bridgeTerms: readonly string[],
+  options?: {
+    termDocumentFrequency?: ReadonlyMap<string, number>
+    corpusDocumentCount?: number
+  }
+): number {
+  const meta = computeDistinctiveContentMeta(bridgeTerms, options)
+  if (meta.absentDistinctiveCount >= 2 && meta.distinctiveTotalCount >= 3) {
+    return Math.max(2, Math.ceil(meta.distinctiveTotalCount / 2))
+  }
+  return 2
 }
 
 /** 条目字段是否命中某一佐证词（url/domain 受限）；可选仅计强佐证紧凑字段。 */
@@ -961,9 +1029,9 @@ export function countItemContentTermCorroboration(
  * 是否具备**交付出卡**的强佐证（摘录/书签同标准）。
  * 弱佐证（仅长正文单撞、仅 bridge+类型、核心词缺席的标题/附注泛词撞、泛词 alone、
  * 非区分性 bridge 紧凑撞、覆盖率不足的单核命中）可入检索池，**不得以任何档位出卡**。
- * 交付：区分性 content 紧凑覆盖率门；或 bridge 按 content absent 分档强出口
- * （absent≥1：bridge 强出口一律须标题类命中；absent&lt;2：紧凑≥2 或≥1+强语义；absent≥2：紧凑≥3 或≥2+标题类）；
- * nDoc≥覆盖率且 absent≥1 时 content 强出口禁纯 note；absent=0+noteHint 附注找回不变；其余交纯语义 ≥0.60。
+ * 交付：区分性 content 紧凑覆盖率门（纠错十：nDoc≥30 或 小库 CJK 多核缺席）；或 bridge 按 content absent 分档强出口
+ * （absent≥1：bridge 强出口须标题类命中；absent&lt;2：紧凑≥2 或≥1+强语义；absent≥2：bridge 现算核对称覆盖率 max(2,ceil)）；
+ * 覆盖率门开且 absent≥1 时 content 强出口禁纯 note；absent=0+noteHint 附注找回不变；其余交纯语义 ≥0.60。
  *
  * **noteMatches：** 生产开关关。入池仍可由 {@link countItemContentTermCorroboration}
  * 短路放行；**本函数不**因 noteMatches 无条件抬强出口——避免未来开启时缺席核/伴随词绕门。
@@ -986,12 +1054,6 @@ export function itemHasStrongDeliveryCorroboration(
   if (!counts.corroborated) {
     return false
   }
-  // content 覆盖率门：nDoc 够大且缺席核≥1 且 |D|≥3 → 须 ceil(|D|/2)；否则 ≥1
-  const minContentHits = minDistinctiveCompactHitsForStrongDelivery(
-    counts.distinctiveTotalCount,
-    counts.absentDistinctiveCount,
-    options?.corpusDocumentCount
-  )
   const distinctivenessOpts =
     options?.termDocumentFrequency && options.corpusDocumentCount != null
       ? {
@@ -999,10 +1061,19 @@ export function itemHasStrongDeliveryCorroboration(
           corpusDocumentCount: options.corpusDocumentCount
         }
       : undefined
+  const cjkAbsent = countCjkAbsentDistinctiveCoreTerms(content, distinctivenessOpts)
+  const minContentHits = minDistinctiveCompactHitsForStrongDelivery(
+    counts.distinctiveTotalCount,
+    counts.absentDistinctiveCount,
+    options?.corpusDocumentCount,
+    cjkAbsent
+  )
   const contentAbsent = counts.absentDistinctiveCount
   const nDoc = options?.corpusDocumentCount ?? 0
   if (counts.distinctiveCompactHitCount >= minContentHits) {
-    const needsTitleOnContent = nDoc >= CONTENT_TERM_COVERAGE_MIN_CORPUS && contentAbsent >= 1
+    const needsTitleOnContent =
+      shouldApplyContentCoverageStrongGate(nDoc, counts.distinctiveTotalCount, cjkAbsent) &&
+      contentAbsent >= 1
     if (!needsTitleOnContent) {
       return true
     }
@@ -1026,10 +1097,14 @@ export function itemHasStrongDeliveryCorroboration(
     if (bridgeCompact >= 1 && counts.strongSemantic) {
       return true
     }
-  } else if (bridgeCompact >= 3) {
-    return true
-  } else if (bridgeCompact >= 2) {
-    return true
+  } else {
+    const minBridgeHits = minDistinctiveBridgeCompactHitsForStrongDelivery(
+      bridge,
+      distinctivenessOpts
+    )
+    if (bridgeCompact >= minBridgeHits) {
+      return true
+    }
   }
   // 仅长正文 / 非区分性紧凑 / 原始 bridge 票 / 仅 bridge+类型 / 覆盖率不足 / 纯 note 伴随 → 弱佐证
   return false

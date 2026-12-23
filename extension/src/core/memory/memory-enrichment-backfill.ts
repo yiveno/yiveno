@@ -16,8 +16,9 @@ export const MEMORY_ENRICHMENT_BACKFILL_STORAGE_KEY = 'yiveno.memoryEnrichmentBa
  * v9：英文 music clueOnly；有 summary 的 LLM 类型 tag 不被规则 scrub 清掉。
  * v10：中文歌曲 clueOnly；hasSummary 互斥闭集 tag 冲突消解（保留最后写入）。
  * v11：video 以合并后 tags 为准保护 LLM video；闭集 slug keywords 与 tags 同步 scrub。
+ * v12：互斥 objectType tag 无需 summary、enrichment 未主张媒体时保非媒体（纠错十）。
  */
-export const MEMORY_ENRICHMENT_BACKFILL_VERSION = 11
+export const MEMORY_ENRICHMENT_BACKFILL_VERSION = 12
 
 export const MemoryEnrichmentBackfillStateSchema = z.object({
   version: z.number().int().nonnegative()

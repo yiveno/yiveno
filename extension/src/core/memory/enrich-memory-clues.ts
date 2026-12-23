@@ -34,6 +34,34 @@ const OBJECT_TYPE_TAG_SET = new Set<string>(
   Object.keys(RECALL_OBJECT_TYPE_CANONICAL_SURFACES).map(key => key.toLowerCase())
 )
 
+/** 互斥消解时媒体 slug；enrichment 未主张时不盲取末位媒体 tag（纠错十 · v12）。 */
+const MUTEX_MEDIA_OBJECT_TYPE_TAGS = new Set(['song', 'video', 'poem'])
+
+function resolveObjectTypeMutexWinner(
+  mutexInOrder: string[],
+  enrichmentTags: string[]
+): string | null {
+  if (mutexInOrder.length === 0) {
+    return null
+  }
+  if (mutexInOrder.length === 1) {
+    return mutexInOrder[0]!
+  }
+  const enrichmentClaims = new Set(
+    enrichmentTags.map(tag => tag.trim().toLowerCase()).filter(Boolean)
+  )
+  const enrichmentClaimsMedia = [...MUTEX_MEDIA_OBJECT_TYPE_TAGS].some(tag =>
+    enrichmentClaims.has(tag)
+  )
+  if (!enrichmentClaimsMedia) {
+    const nonMedia = mutexInOrder.filter(key => !MUTEX_MEDIA_OBJECT_TYPE_TAGS.has(key))
+    if (nonMedia.length > 0) {
+      return nonMedia[nonMedia.length - 1]!
+    }
+  }
+  return mutexInOrder[mutexInOrder.length - 1]!
+}
+
 /** 合并去重（保序）。 */
 export function mergeUniqueStrings(...lists: Array<string[] | undefined>): string[] {
   const seen = new Set<string>()
@@ -230,15 +258,16 @@ function scrubStaleVideoEnrichment(input: {
 /**
  * 闭集 objectType tag：仅保留当前 enrichment 仍主张的（+ 书签 bookmark）。
  * 清掉旧高频站 host→类型残留。
- * 已有 summary：互斥闭集 objectType 冲突时只保留最后写入（纠错八 · v10）。
+ * 互斥闭集 objectType 冲突消解（纠错十 · v12：无需 hasSummary；非媒体优先）。
  */
 function scrubStaleObjectTypeTags(input: {
   tags: string[]
   enrichmentTags: string[]
   isBookmark: boolean
-  /** 已有 LLM summary → 互斥闭集 tag 冲突消解（纠错八 · v10） */
+  /** 兼容旧调用；v12 互斥不再依赖 summary */
   hasSummary?: boolean
 }): string[] {
+  void input.hasSummary
   const keep = new Set(input.enrichmentTags.map(tag => tag.trim().toLowerCase()).filter(Boolean))
   if (input.isBookmark) {
     keep.add('bookmark')
@@ -247,9 +276,11 @@ function scrubStaleObjectTypeTags(input: {
     .map(tag => tag.trim().toLowerCase())
     .filter(key => OBJECT_TYPE_TAG_SET.has(key) && key !== 'bookmark')
   const summaryMutexWinner =
-    input.hasSummary && mutexInOrder.length >= 2
-      ? (mutexInOrder[mutexInOrder.length - 1] ?? null)
-      : input.hasSummary && mutexInOrder.length === 1
+    mutexInOrder.length >= 2
+      ? resolveObjectTypeMutexWinner(mutexInOrder, input.enrichmentTags)
+      : mutexInOrder.length === 1 &&
+          input.hasSummary &&
+          MUTEX_MEDIA_OBJECT_TYPE_TAGS.has(mutexInOrder[0]!)
         ? mutexInOrder[0]!
         : null
 
