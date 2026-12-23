@@ -52,6 +52,7 @@ import {
   deleteRemoteCloudMemory
 } from '@/infrastructure/messaging/memory-sync-api-client'
 import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
+import { kickMediaByteQueuesAfterImagePrivacyAck } from '@/application/sync/privacy-ack-media-kick'
 import { ensureMemoryCloudSyncAlarm } from '@/infrastructure/sync/memory-cloud-sync-alarm'
 import {
   clearLocalRecallAdaptationBuffers,
@@ -136,29 +137,29 @@ export async function handleResolveLoginMigration(
 /** ACK_PRIVACY_NOTICE — 确认当前版本隐私说明 */
 export async function handleAckPrivacyNotice(): Promise<AckPrivacyNoticeResponse> {
   const startedAt = flowStart('Privacy', 'ACK_PRIVACY_NOTICE')
+  let prefs: Awaited<ReturnType<typeof ackCurrentPrivacyNotice>>
   try {
-    const prefs = await ackCurrentPrivacyNotice()
-    const { kickMediaDownloadQueue } = await import('@/application/sync/media-download-queue')
-    const { kickMediaUploadQueue } = await import('@/application/sync/media-upload-queue')
-    kickMediaUploadQueue()
-    kickMediaDownloadQueue()
-    flowOk('Privacy', 'ACK_PRIVACY_NOTICE', startedAt, {
-      noticeAckedAt: prefs.noticeAckedAt,
-      noticeAckedVersion: prefs.noticeAckedVersion
-    })
-    return {
-      ok: true,
-      privacyNoticeAcked: true,
-      imagePrivacyNoticeAcked: true,
-      noticeAckedAt: prefs.noticeAckedAt!
-    }
+    prefs = await ackCurrentPrivacyNotice()
   } catch (error) {
-    flowFail('Privacy', 'ACK_PRIVACY_NOTICE', startedAt, error)
+    flowFail('Privacy', 'ACK_PRIVACY_NOTICE', startedAt, error, { failurePhase: 'persist' })
     return {
       ok: false,
       errorCode: 'PRIVACY_ACK_FAILED',
       ...(error instanceof Error ? { error: error.message } : {})
     }
+  }
+
+  kickMediaByteQueuesAfterImagePrivacyAck()
+
+  flowOk('Privacy', 'ACK_PRIVACY_NOTICE', startedAt, {
+    noticeAckedAt: prefs.noticeAckedAt,
+    noticeAckedVersion: prefs.noticeAckedVersion
+  })
+  return {
+    ok: true,
+    privacyNoticeAcked: true,
+    imagePrivacyNoticeAcked: true,
+    noticeAckedAt: prefs.noticeAckedAt!
   }
 }
 

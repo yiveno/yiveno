@@ -14,20 +14,22 @@ import { sumSignOutImageCounts } from '@/pages/settings/resolve-sign-out-dialog-
 
 const kickUploadMock = vi.hoisted(() => vi.fn())
 const kickDownloadMock = vi.hoisted(() => vi.fn())
-
-vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
-  ackCurrentPrivacyNotice: vi.fn(async () => ({
+const ackPersistMock = vi.hoisted(() =>
+  vi.fn(async () => ({
     noticeAckedVersion: 7,
     noticeAckedAt: '2026-12-24T00:00:00.000Z'
   }))
+)
+
+vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
+  ackCurrentPrivacyNotice: ackPersistMock
 }))
 
-vi.mock('@/application/sync/media-upload-queue', () => ({
-  kickMediaUploadQueue: kickUploadMock
-}))
-
-vi.mock('@/application/sync/media-download-queue', () => ({
-  kickMediaDownloadQueue: kickDownloadMock
+vi.mock('@/application/sync/privacy-ack-media-kick', () => ({
+  kickMediaByteQueuesAfterImagePrivacyAck: () => {
+    kickUploadMock()
+    kickDownloadMock()
+  }
 }))
 
 vi.mock('@/infrastructure/logging/flow-log', () => ({
@@ -92,16 +94,29 @@ function blob(ownerId: string, sha: string): MemoryMediaBlobRecord {
 }
 
 describe('image-sync-privacy-ack', () => {
-  it('ACK_PRIVACY_NOTICE 成功后立即踢上下行队列', async () => {
+  it('ACK_PRIVACY_NOTICE：先持久化 ack，再踢队列', async () => {
     kickUploadMock.mockClear()
     kickDownloadMock.mockClear()
+    ackPersistMock.mockClear()
     const response = await handleAckPrivacyNotice()
+    expect(ackPersistMock).toHaveBeenCalledOnce()
     expect(response.ok).toBe(true)
     if (response.ok) {
       expect(response.imagePrivacyNoticeAcked).toBe(true)
     }
     expect(kickUploadMock).toHaveBeenCalledOnce()
     expect(kickDownloadMock).toHaveBeenCalledOnce()
+  })
+
+  it('持久化失败时不踢队列', async () => {
+    kickUploadMock.mockClear()
+    ackPersistMock.mockRejectedValueOnce(new Error('storage-set-fail'))
+    const response = await handleAckPrivacyNotice()
+    expect(response.ok).toBe(false)
+    if (!response.ok) {
+      expect(response.errorCode).toBe('PRIVACY_ACK_FAILED')
+    }
+    expect(kickUploadMock).not.toHaveBeenCalled()
   })
 
   it('缺 ack 时 ready 图计入 privacyBlocked；三计数守恒', () => {

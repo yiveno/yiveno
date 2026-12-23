@@ -2778,7 +2778,12 @@ export function useSettingsPage() {
       }
       privacyNoticeAcked.value = true
       imagePrivacyNoticeAcked.value = true
-      await refreshSyncStatus()
+      try {
+        await refreshSyncStatus()
+      } catch {
+        // ack 已落盘：重确认面应收起；计数晚到 refresh 补救
+        void refreshSyncStatus()
+      }
     } catch {
       showToastError(t('settings_error_privacy_ack'))
     } finally {
