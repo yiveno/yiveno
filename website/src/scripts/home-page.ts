@@ -1,6 +1,8 @@
-/** 首页客户端交互：Nav 深底态、scroll reveal */
+/** 首页客户端交互：Nav 深底态、scroll reveal、Hero 安装 CTA 与 hostname 对齐 */
 
 import { t } from '../i18n/t'
+import { resolveInstallPrimaryI18nKey } from '../install/install-cta-i18n'
+import { resolvePrimaryInstallCta } from '../install/store-links'
 
 /** 顶栏高度（与 site-critical Nav padding / rootMargin 约定一致） */
 const NAV_BAND_PX = 68
@@ -60,6 +62,57 @@ export function initHomePage(): void {
   }
 
   initHomeFlowDemo()
+  initHeroInstallCta()
+}
+
+/** Hero 主安装钮：客户端按 hostname 对齐深链与 Edge/Chrome 文案键（与 InstallCta 同源） */
+function initHeroInstallCta(): void {
+  const root = document.querySelector<HTMLElement>('[data-hero-install]')
+  if (!root) return
+
+  const cta = resolvePrimaryInstallCta(window.location.hostname)
+  const primaryKey = resolveInstallPrimaryI18nKey(cta, 'hero')
+  const ariaKey = cta.store === 'edge' ? 'home.hero.cta.aria_edge' : 'home.hero.cta.aria_chrome'
+
+  root.dataset.store = cta.store
+
+  const btn = root.querySelector<HTMLElement>('[data-hero-install-btn]')
+  if (!btn) return
+
+  btn.dataset.yivenoI18n = primaryKey
+  btn.setAttribute('aria-label', t(ariaKey))
+
+  const label = t(primaryKey)
+  if (cta.href) {
+    if (btn instanceof HTMLAnchorElement) {
+      btn.href = cta.href
+    } else {
+      const link = document.createElement('a')
+      link.className = btn.className.replace(/\bhero__cta-btn--soon\b/g, '').trim()
+      link.classList.add('hero__cta-btn')
+      link.href = cta.href
+      link.dataset.heroInstallBtn = ''
+      link.dataset.yivenoI18n = primaryKey
+      link.dataset.yivenoI18nAria = ariaKey
+      link.setAttribute('aria-label', t(ariaKey))
+      link.textContent = label
+      btn.replaceWith(link)
+    }
+  } else {
+    btn.textContent = label
+    if (btn instanceof HTMLAnchorElement) {
+      const span = document.createElement('span')
+      span.className = 'hero__cta-btn hero__cta-btn--soon'
+      span.dataset.heroInstallBtn = ''
+      span.dataset.yivenoI18n = primaryKey
+      span.setAttribute('role', 'status')
+      span.setAttribute('aria-label', t(ariaKey))
+      span.textContent = label
+      btn.replaceWith(span)
+    }
+  }
+
+  root.dataset.heroInstallReady = 'true'
 }
 
 const FLOW_PHASES = ['save', 'forget', 'recall'] as const

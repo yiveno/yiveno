@@ -1,8 +1,9 @@
 ---
 import MainLayout from '../layouts/MainLayout.astro'
-import YMark from '../components/home/YMark.astro'
 import HomeFlowDemo from '../components/home/HomeFlowDemo.astro'
+import NotebookMock from '../components/home/NotebookMock.astro'
 import RecallPanelMock from '../components/home/RecallPanelMock.astro'
+import HeroInstallCta from '../components/HeroInstallCta.astro'
 import InstallCta from '../components/InstallCta.astro'
 import { en } from '../i18n/en'
 import homeDeferredHref from '../styles/home-deferred.css?url'
@@ -43,6 +44,7 @@ const trustPointKeys = ['home.trust.1', 'home.trust.2', 'home.trust.3', 'home.tr
         <p class="hero__sub" data-yiveno-i18n="home.hero.sub">
           {en['home.hero.sub']}
         </p>
+        <HeroInstallCta />
       </div>
     </div>
   </section>
@@ -111,60 +113,7 @@ const trustPointKeys = ['home.trust.1', 'home.trust.2', 'home.trust.3', 'home.tr
         </p>
       </div>
       <div class="capture-visual reveal d1">
-        <div class="capture-mock" aria-hidden="true">
-          <div class="capture-mock__bar">
-            <div class="capture-mock__dots">
-              <span></span>
-              <span></span>
-              <span></span>
-            </div>
-            <div class="capture-mock__url"></div>
-            <div class="capture-mock__ext">
-              <YMark size={12} />
-            </div>
-          </div>
-          <div class="capture-mock__page">
-            <div class="capture-mock__line"></div>
-            <div class="capture-mock__highlight">
-              <span></span>
-              <span></span>
-              <span></span>
-            </div>
-            <div class="capture-mock__line capture-mock__line--dim"></div>
-            <div class="capture-toast">
-              <div class="capture-toast__head">
-                <div class="capture-toast__icon">
-                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                    <path
-                      d="M2 6L4.5 8.5L10 3"
-                      stroke="currentColor"
-                      stroke-width="1.5"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    ></path>
-                  </svg>
-                </div>
-                <span data-yiveno-i18n="home.capture.toast_kicker">
-                  {en['home.capture.toast_kicker']}
-                </span>
-              </div>
-              <p class="capture-toast__quote" data-yiveno-i18n="home.capture.toast_quote">
-                {en['home.capture.toast_quote']}
-              </p>
-              <p class="capture-toast__note">
-                <span
-                  class="capture-toast__note-label"
-                  data-yiveno-i18n="home.capture.toast_note_label"
-                >
-                  {en['home.capture.toast_note_label']}
-                </span>
-                <span data-yiveno-i18n="home.capture.toast_note_body">
-                  {en['home.capture.toast_note_body']}
-                </span>
-              </p>
-            </div>
-          </div>
-        </div>
+        <NotebookMock />
       </div>
     </div>
   </section>

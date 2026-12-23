@@ -253,6 +253,13 @@ export const en = {
   'home.hero.title': 'Highlight what matters. Bring it back when you need it.',
   'home.hero.sub':
     'Highlight passages, add why they mattered, and revisit your notebook anytime. Later, describe what you remember—Yiveno helps surface the closest highlights. For Edge and Chrome.',
+  'home.hero.cta.chrome': 'Add to Chrome — free',
+  'home.hero.cta.chrome_soon': 'Add to Chrome — coming soon',
+  'home.hero.cta.edge': 'Add to Microsoft Edge — free',
+  'home.hero.cta.edge_soon': 'Add to Microsoft Edge — coming soon',
+  'home.hero.cta.note': 'Free to start. No account needed to try.',
+  'home.hero.cta.aria_chrome': 'Add Yiveno to Chrome — free',
+  'home.hero.cta.aria_edge': 'Add Yiveno to Microsoft Edge — free',
 
   'home.geo.title_html':
     'A bookmark saves the whole page. <em class="home-kicker-em">Yiveno keeps the line—and why it mattered.</em>',
@@ -301,10 +308,21 @@ export const en = {
   'home.capture.body':
     'Select the passage worth keeping and add a quick note on why it mattered. We save only what you highlight—not the whole page behind your back—straight into your notebook to revisit anytime.',
   'home.capture.tag': 'No folders required. Straight to your notebook.',
-  'home.capture.toast_kicker': 'Saved to your notebook',
-  'home.capture.toast_quote': '"The sea doesn\'t keep track of the things it\'s swallowed."',
-  'home.capture.toast_note_label': 'Note:',
-  'home.capture.toast_note_body': 'remind me of this for the intro',
+
+  'home.notebook.title': 'Your highlight notebook',
+  'home.notebook.lede': 'Highlights and notes you chose—ready to revisit.',
+  'home.notebook.note_label': 'Note',
+  'home.notebook.sr_summary':
+    'Example highlight notebook with three saved passages: two include a personal note, one is highlight-only.',
+  'home.notebook.card_1_quote': '"The sea doesn\'t keep track of the things it\'s swallowed."',
+  'home.notebook.card_1_note': 'remind me for the intro',
+  'home.notebook.card_1_meta': 'example.com · highlighted last week',
+  'home.notebook.card_2_quote':
+    '"Cold weather quietly drains lithium-ion cells before the gauge looks empty."',
+  'home.notebook.card_2_meta': 'guide.example · highlighted in winter',
+  'home.notebook.card_3_quote': 'Keep overnight charge above 20% in freezing weather.',
+  'home.notebook.card_3_note': 'parking lot tip',
+  'home.notebook.card_3_meta': 'motors.example · highlighted last month',
 
   'home.examples.title_html':
     'Need a highlight back? <em class="home-kicker-em">Start with what you remember.</em>',

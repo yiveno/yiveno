@@ -1,0 +1,41 @@
+---
+/**
+ * 首页 Hero 主安装钮：商店深链 + geo 主路径与页底 InstallCta 同源（hostname）。
+ */
+import { en } from '../i18n/en'
+import { resolveInstallPrimaryI18nKey } from '../install/install-cta-i18n'
+import { resolvePrimaryInstallCta } from '../install/store-links'
+
+const cta = resolvePrimaryInstallCta(Astro.url.hostname)
+const primaryKey = resolveInstallPrimaryI18nKey(cta, 'hero')
+const primaryAvailable = Boolean(cta.href)
+const ariaKey = cta.store === 'edge' ? 'home.hero.cta.aria_edge' : 'home.hero.cta.aria_chrome'
+---
+
+<div class="hero__cta" data-hero-install data-store={cta.store} data-hero-install-ready="true">
+  {primaryAvailable && cta.href ? (
+    <a
+      class="hero__cta-btn"
+      href={cta.href}
+      data-hero-install-btn
+      data-yiveno-i18n={primaryKey}
+      data-yiveno-i18n-aria={ariaKey}
+      aria-label={en[ariaKey]}
+    >
+      {en[primaryKey]}
+    </a>
+  ) : (
+    <span
+      class="hero__cta-btn hero__cta-btn--soon"
+      data-hero-install-btn
+      data-yiveno-i18n={primaryKey}
+      role="status"
+      aria-label={en[ariaKey]}
+    >
+      {en[primaryKey]}
+    </span>
+  )}
+  <p class="hero__cta-note" data-yiveno-i18n="home.hero.cta.note">
+    {en['home.hero.cta.note']}
+  </p>
+</div>

@@ -5,29 +5,18 @@
  * 文案走官网 i18n（SSR 默认 en；客户端按 locale 换）。
  */
 import { en } from '../i18n/en'
+import {
+  resolveInstallPrimaryI18nKey,
+  resolveInstallSecondaryI18nKey
+} from '../install/install-cta-i18n'
 import { resolvePrimaryInstallCta } from '../install/store-links'
 
 const cta = resolvePrimaryInstallCta(Astro.url.hostname)
 const primaryAvailable = Boolean(cta.href)
 const secondaryAvailable = Boolean(cta.secondary.href)
 
-const primaryKey =
-  cta.store === 'edge'
-    ? primaryAvailable
-      ? 'home.install.edge'
-      : 'home.install.edge_soon'
-    : primaryAvailable
-      ? 'home.install.chrome'
-      : 'home.install.chrome_soon'
-
-const secondaryKey =
-  cta.secondary.store === 'edge'
-    ? secondaryAvailable
-      ? 'home.install.edge_secondary'
-      : 'home.install.edge_secondary_soon'
-    : secondaryAvailable
-      ? 'home.install.cws_secondary'
-      : 'home.install.cws_secondary_soon'
+const primaryKey = resolveInstallPrimaryI18nKey(cta, 'section')
+const secondaryKey = resolveInstallSecondaryI18nKey(cta)
 ---
 
 <section class="home-sec home-sec--paper install-cta" aria-labelledby="install-heading">

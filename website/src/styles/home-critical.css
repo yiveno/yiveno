@@ -57,6 +57,63 @@
   margin-bottom: 0;
 }
 
+/* Hero 安装 CTA：固定槽高，geo / 文案切换不跳位 */
+.hero__cta {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: min(22rem, 100%);
+  margin-top: clamp(var(--space-lg), 3vh, var(--space-xl));
+  min-height: calc(44px + var(--space-sm) + 2.75rem);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-sm);
+}
+
+.hero__cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.6rem 1.15rem;
+  border-radius: var(--radius);
+  font-size: var(--text-body);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-tight);
+  text-decoration: none;
+  text-align: center;
+  color: var(--on-ink);
+  background: color-mix(in srgb, var(--on-ink) 96%, transparent);
+  border: 1px solid color-mix(in srgb, var(--on-ink) 18%, transparent);
+}
+
+.hero__cta-btn:hover {
+  background: color-mix(in srgb, var(--on-ink) 88%, var(--surface-ink));
+}
+
+.hero__cta-btn:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--sage-faint) 85%, var(--on-ink));
+  outline-offset: 3px;
+}
+
+.hero__cta-btn--soon {
+  opacity: 0.78;
+  cursor: default;
+}
+
+.hero__cta-note {
+  margin: 0;
+  min-height: 2.75rem;
+  font-size: var(--text-meta);
+  font-weight: 300;
+  line-height: var(--leading-relaxed);
+  color: color-mix(in srgb, var(--on-ink-muted) 92%, transparent);
+  text-align: center;
+  text-wrap: balance;
+}
+
 /* 心智标签：find things；履约承诺仍在下方 H1（ADR-012） */
 .hero__epithet {
   margin: 0 0 clamp(var(--space-sm), 1.8vh, var(--space-md));

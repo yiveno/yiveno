@@ -225,6 +225,13 @@ export const zh = {
   'home.hero.title': '划下重点。需要时带回来。',
   'home.hero.sub':
     '划下网页重点、记一句你的判断，随时在重点本里回看。日后需要时，描述你记得的大意，Yiveno 会帮你把最相近的重点带回眼前。面向 Edge 与 Chrome 的浏览器扩展。',
+  'home.hero.cta.chrome': '免费添加到 Chrome',
+  'home.hero.cta.chrome_soon': '添加到 Chrome — 即将推出',
+  'home.hero.cta.edge': '免费添加到 Microsoft Edge',
+  'home.hero.cta.edge_soon': '添加到 Microsoft Edge — 即将推出',
+  'home.hero.cta.note': '免费开始，无需账号即可试用。',
+  'home.hero.cta.aria_chrome': '免费将 Yiveno 添加到 Chrome',
+  'home.hero.cta.aria_edge': '免费将 Yiveno 添加到 Microsoft Edge',
 
   'home.geo.title_html':
     '书签存下整页。<em class="home-kicker-em">Yiveno 留下那一句，和你的判断。</em>',
@@ -268,10 +275,19 @@ export const zh = {
   'home.capture.body':
     '选中值得留下的那一段，顺手记一句你当时的判断。我们只存你划下的内容——绝不静默抓取整页——直接收进重点本，随时回看。',
   'home.capture.tag': '不用先建文件夹。直接收进重点本。',
-  'home.capture.toast_kicker': '已收进重点本',
-  'home.capture.toast_quote': '「海不会记账，它吞下的那些。」',
-  'home.capture.toast_note_label': '批注：',
-  'home.capture.toast_note_body': '开场白用得上，提醒我',
+
+  'home.notebook.title': '个人重点本',
+  'home.notebook.lede': '你亲手划下的重点与批注，随时可翻。',
+  'home.notebook.note_label': '批注',
+  'home.notebook.sr_summary': '个人重点本示例：三条已存重点，两条含批注，一条仅划重点无批注。',
+  'home.notebook.card_1_quote': '「海不会记账，它吞下的那些。」',
+  'home.notebook.card_1_note': '开场白用得上',
+  'home.notebook.card_1_meta': 'example.com · 上周划的重点',
+  'home.notebook.card_2_quote': '「天冷会悄悄抽走锂离子电池的电，表显电量却还很多。」',
+  'home.notebook.card_2_meta': 'guide.example · 冬天划的重点',
+  'home.notebook.card_3_quote': '零下天气过夜，电量尽量留在 20% 以上。',
+  'home.notebook.card_3_note': '停车场贴士',
+  'home.notebook.card_3_meta': 'motors.example · 上个月划的重点',
 
   'home.examples.title_html':
     '要用时想找那段重点？<em class="home-kicker-em">从记得的大意开始。</em>',

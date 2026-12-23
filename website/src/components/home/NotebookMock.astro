@@ -1,0 +1,62 @@
+---
+/**
+ * 首页个人重点本静帧：三条 Highlight 卡片（批注可选）。
+ * 装饰用 mock；读屏用等价文案 `home.notebook.sr_summary`。
+ */
+import { en } from '../../i18n/en'
+
+const cards = [
+  {
+    quoteKey: 'home.notebook.card_1_quote',
+    noteKey: 'home.notebook.card_1_note' as const,
+    metaKey: 'home.notebook.card_1_meta',
+    featured: true
+  },
+  {
+    quoteKey: 'home.notebook.card_2_quote',
+    noteKey: null,
+    metaKey: 'home.notebook.card_2_meta',
+    featured: false
+  },
+  {
+    quoteKey: 'home.notebook.card_3_quote',
+    noteKey: 'home.notebook.card_3_note' as const,
+    metaKey: 'home.notebook.card_3_meta',
+    featured: false
+  }
+] as const
+---
+
+<figure class="notebook-mock">
+  <p class="visually-hidden" data-yiveno-i18n="home.notebook.sr_summary">
+    {en['home.notebook.sr_summary']}
+  </p>
+  <div class="notebook-mock__chrome" aria-hidden="true">
+    <p class="notebook-mock__title" data-yiveno-i18n="home.notebook.title">
+      {en['home.notebook.title']}
+    </p>
+    <p class="notebook-mock__lede" data-yiveno-i18n="home.notebook.lede">
+      {en['home.notebook.lede']}
+    </p>
+  </div>
+  <ul class="notebook-mock__list" aria-hidden="true">
+    {cards.map(card => (
+      <li class:list={['notebook-mock__card', card.featured && 'notebook-mock__card--featured']}>
+        <p class="notebook-mock__quote" data-yiveno-i18n={card.quoteKey}>
+          {en[card.quoteKey]}
+        </p>
+        {card.noteKey ? (
+          <p class="notebook-mock__note">
+            <span class="notebook-mock__note-label" data-yiveno-i18n="home.notebook.note_label">
+              {en['home.notebook.note_label']}
+            </span>
+            <span data-yiveno-i18n={card.noteKey}>{en[card.noteKey]}</span>
+          </p>
+        ) : null}
+        <p class="notebook-mock__meta" data-yiveno-i18n={card.metaKey}>
+          {en[card.metaKey]}
+        </p>
+      </li>
+    ))}
+  </ul>
+</figure>

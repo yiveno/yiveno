@@ -21,6 +21,12 @@ describe('website i18n', () => {
     expect(t('footer.faq', 'zh_CN')).toBe('常见问题')
     expect(t('faq.what_is.q', 'zh_CN')).toContain('Yiveno')
     expect(t('home.geo.title_html', 'zh_CN')).toContain('home-kicker-em')
+    expect(t('home.hero.cta.chrome', 'en')).toBe('Add to Chrome — free')
+    expect(t('home.hero.cta.chrome', 'zh_CN')).toBe('免费添加到 Chrome')
+    expect(t('home.hero.cta.edge', 'en')).toBe('Add to Microsoft Edge — free')
+    expect(t('home.hero.cta.note', 'en')).toBe('Free to start. No account needed to try.')
+    expect(t('home.notebook.title', 'zh_CN')).toBe('个人重点本')
+    expect(t('home.notebook.card_2_quote', 'en')).toContain('lithium-ion')
   })
 
   test('pricing / login tool_guide / legal 壳键中英齐全', () => {
