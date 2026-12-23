@@ -78,6 +78,54 @@ describe('AppInput 样式契约', () => {
     expect(inputSource).toContain('::-webkit-search-cancel-button')
     expect(inputSource).toContain('appearance: none')
   })
+
+  it('chrome=borderless 变体钉死 border/outline/box-shadow；padding 走 --app-input-padding', () => {
+    expect(inputSource).toMatch(/chrome\?:\s*'default'\s*\|\s*'borderless'/)
+    expect(inputSource).toContain("'app-input--borderless': chrome === 'borderless'")
+    expect(inputSource).toMatch(
+      /\.app-input--borderless[\s\S]*?\.app-input--borderless:focus-within:not\(\.app-input--invalid\)[\s\S]*?border:\s*none/
+    )
+    expect(inputSource).toMatch(/\.app-input--borderless[\s\S]*?outline:\s*none/)
+    expect(inputSource).toMatch(/\.app-input--borderless[\s\S]*?box-shadow:\s*none/)
+    expect(inputSource).toMatch(
+      /\.app-input--borderless[\s\S]*?padding:\s*var\(--app-input-padding,\s*0\)/
+    )
+  })
+})
+
+describe('AppInput borderless 行为', () => {
+  const mounts: MountResult[] = []
+
+  afterEach(() => {
+    for (const m of mounts.splice(0)) {
+      m.app.unmount()
+      m.root.remove()
+    }
+  })
+
+  it('挂载 chrome=borderless 时外壳带 app-input--borderless', async () => {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const model = ref('')
+    const app = createApp({
+      setup() {
+        return () =>
+          h(AppInput, {
+            modelValue: model.value,
+            chrome: 'borderless',
+            'onUpdate:modelValue': (value: string) => {
+              model.value = value
+            }
+          })
+      }
+    })
+    app.mount(root)
+    mounts.push({ app, root, model, onUpdate: vi.fn() })
+    await nextTick()
+
+    const shell = root.querySelector('.app-input')
+    expect(shell?.classList.contains('app-input--borderless')).toBe(true)
+  })
 })
 
 describe('AppInput 行为', () => {

@@ -1,4 +1,5 @@
 import { readChromeBookmarkImportState } from '@/application/capture/chrome-bookmark-bulk-import'
+import { withChromeBookmarkSyncActivity } from '@/application/capture/chrome-bookmark-sync-activity'
 import {
   invalidateChromeBookmarkRepairCompletion,
   isChromeBookmarkFullRepairDoneThisSwSession,
@@ -203,16 +204,18 @@ export async function handleChromeBookmarkCreated(
     return { captured: false }
   }
 
-  const result = await syncChromeBookmarkNode(node)
-  if (result.captured && result.itemId) {
-    scheduleEmbeddingAfterIncrementalBookmarkSync(result.itemId, 'chrome_bookmark_created')
-  }
-  logger.info('ChromeBookmarkSync', 'created 已处理', {
-    chromeBookmarkId: node.id,
-    captured: result.captured,
-    itemId: result.itemId ?? null
+  return withChromeBookmarkSyncActivity(async () => {
+    const result = await syncChromeBookmarkNode(node)
+    if (result.captured && result.itemId) {
+      scheduleEmbeddingAfterIncrementalBookmarkSync(result.itemId, 'chrome_bookmark_created')
+    }
+    logger.info('ChromeBookmarkSync', 'created 已处理', {
+      chromeBookmarkId: node.id,
+      captured: result.captured,
+      itemId: result.itemId ?? null
+    })
+    return result
   })
-  return result
 }
 
 /** 处理 Chrome bookmarks.onChanged。 */
@@ -228,22 +231,24 @@ export async function handleChromeBookmarkChanged(chromeBookmarkId: string): Pro
     return
   }
 
-  const node = await readChromeBookmarkById(chromeBookmarkId)
-  if (!node) {
-    await syncChromeBookmarkRemoved(chromeBookmarkId)
-    logger.info('ChromeBookmarkSync', 'changed → 节点消失，已软删', { chromeBookmarkId })
-    return
-  }
+  await withChromeBookmarkSyncActivity(async () => {
+    const node = await readChromeBookmarkById(chromeBookmarkId)
+    if (!node) {
+      await syncChromeBookmarkRemoved(chromeBookmarkId)
+      logger.info('ChromeBookmarkSync', 'changed → 节点消失，已软删', { chromeBookmarkId })
+      return
+    }
 
-  const result = await syncChromeBookmarkNode(node)
-  if (result.captured && result.itemId) {
-    // 标题/URL 变更后语义也可能变；已有同模型向量时 runAsync 会 skip（残差：不强制重算）
-    scheduleEmbeddingAfterIncrementalBookmarkSync(result.itemId, 'chrome_bookmark_changed')
-  }
-  logger.info('ChromeBookmarkSync', 'changed 已处理', {
-    chromeBookmarkId,
-    captured: result.captured,
-    itemId: result.itemId ?? null
+    const result = await syncChromeBookmarkNode(node)
+    if (result.captured && result.itemId) {
+      // 标题/URL 变更后语义也可能变；已有同模型向量时 runAsync 会 skip（残差：不强制重算）
+      scheduleEmbeddingAfterIncrementalBookmarkSync(result.itemId, 'chrome_bookmark_changed')
+    }
+    logger.info('ChromeBookmarkSync', 'changed 已处理', {
+      chromeBookmarkId,
+      captured: result.captured,
+      itemId: result.itemId ?? null
+    })
   })
 }
 
@@ -260,8 +265,10 @@ export async function handleChromeBookmarkRemoved(chromeBookmarkId: string): Pro
     return
   }
 
-  await syncChromeBookmarkRemoved(chromeBookmarkId)
-  logger.info('ChromeBookmarkSync', 'removed 已软删', { chromeBookmarkId })
+  await withChromeBookmarkSyncActivity(async () => {
+    await syncChromeBookmarkRemoved(chromeBookmarkId)
+    logger.info('ChromeBookmarkSync', 'removed 已软删', { chromeBookmarkId })
+  })
 }
 
 /**
@@ -278,57 +285,63 @@ export async function flushPendingChromeBookmarkSync(): Promise<void> {
 
   const removeIds = [...pendingRemoveIds]
   const upsertIds = [...pendingUpsertIds]
-  logger.info('ChromeBookmarkSync', '冲刷 pending 开始', {
-    removeCount: removeIds.length,
-    upsertCount: upsertIds.length
-  })
-
-  pendingRemoveIds.clear()
-  pendingUpsertIds.clear()
-  await persistPendingQueue()
-
-  for (const chromeBookmarkId of removeIds) {
-    try {
-      await syncChromeBookmarkRemoved(chromeBookmarkId)
-    } catch (error) {
-      logger.error('ChromeBookmarkSync', '冲刷删除事件失败', { chromeBookmarkId, error })
-    }
+  if (removeIds.length === 0 && upsertIds.length === 0) {
+    return
   }
 
-  for (let index = 0; index < upsertIds.length; index += 1) {
-    const chromeBookmarkId = upsertIds[index]
-    if (!chromeBookmarkId || removeIds.includes(chromeBookmarkId)) {
-      continue
+  await withChromeBookmarkSyncActivity(async () => {
+    logger.info('ChromeBookmarkSync', '冲刷 pending 开始', {
+      removeCount: removeIds.length,
+      upsertCount: upsertIds.length
+    })
+
+    pendingRemoveIds.clear()
+    pendingUpsertIds.clear()
+    await persistPendingQueue()
+
+    for (const chromeBookmarkId of removeIds) {
+      try {
+        await syncChromeBookmarkRemoved(chromeBookmarkId)
+      } catch (error) {
+        logger.error('ChromeBookmarkSync', '冲刷删除事件失败', { chromeBookmarkId, error })
+      }
     }
 
-    try {
-      const node = await readChromeBookmarkById(chromeBookmarkId)
-      if (!node) {
-        await syncChromeBookmarkRemoved(chromeBookmarkId)
+    for (let index = 0; index < upsertIds.length; index += 1) {
+      const chromeBookmarkId = upsertIds[index]
+      if (!chromeBookmarkId || removeIds.includes(chromeBookmarkId)) {
         continue
       }
-      await syncChromeBookmarkNode(node)
-    } catch (error) {
-      if (isIndexedDbQuotaExceededError(error)) {
-        for (let rest = index; rest < upsertIds.length; rest += 1) {
-          const remainingId = upsertIds[rest]
-          if (remainingId && !removeIds.includes(remainingId)) {
-            pendingUpsertIds.add(remainingId)
-          }
-        }
-        await persistPendingQueue()
-        markIndexedDbWriteQuotaExhausted('chrome_bookmark_flush')
-        logger.error('ChromeBookmarkSync', '冲刷因 IndexedDB 配额耗尽中止，后续本会话不再灌库', {
-          chromeBookmarkId,
-          remainingUpserts: upsertIds.length - index
-        })
-        break
-      }
-      logger.error('ChromeBookmarkSync', '冲刷 upsert 事件失败', { chromeBookmarkId, error })
-    }
-  }
 
-  logger.info('ChromeBookmarkSync', '冲刷 pending 完成')
+      try {
+        const node = await readChromeBookmarkById(chromeBookmarkId)
+        if (!node) {
+          await syncChromeBookmarkRemoved(chromeBookmarkId)
+          continue
+        }
+        await syncChromeBookmarkNode(node)
+      } catch (error) {
+        if (isIndexedDbQuotaExceededError(error)) {
+          for (let rest = index; rest < upsertIds.length; rest += 1) {
+            const remainingId = upsertIds[rest]
+            if (remainingId && !removeIds.includes(remainingId)) {
+              pendingUpsertIds.add(remainingId)
+            }
+          }
+          await persistPendingQueue()
+          markIndexedDbWriteQuotaExhausted('chrome_bookmark_flush')
+          logger.error('ChromeBookmarkSync', '冲刷因 IndexedDB 配额耗尽中止，后续本会话不再灌库', {
+            chromeBookmarkId,
+            remainingUpserts: upsertIds.length - index
+          })
+          break
+        }
+        logger.error('ChromeBookmarkSync', '冲刷 upsert 事件失败', { chromeBookmarkId, error })
+      }
+    }
+
+    logger.info('ChromeBookmarkSync', '冲刷 pending 完成')
+  })
 }
 
 /**

@@ -2414,6 +2414,24 @@
   "vault_bookmark_sync_off": {
     "message": "自动收录 Chrome 书签未开启。请在设置 → 保存中开启，然后再试。"
   },
+  "vault_bookmark_sync_capsule_last_synced": {
+    "message": "最后同步 $TIME$",
+    "placeholders": {
+      "time": {
+        "content": "$1",
+        "example": "2026年12月24日 01:00"
+      }
+    }
+  },
+  "vault_bookmark_sync_capsule_off": {
+    "message": "书签同步已关闭"
+  },
+  "vault_bookmark_sync_capsule_on": {
+    "message": "书签同步已开启"
+  },
+  "vault_bookmark_sync_capsule_syncing": {
+    "message": "同步中"
+  },
   "vault_bookmark_unsynced": {
     "message": "未进入记忆"
   },

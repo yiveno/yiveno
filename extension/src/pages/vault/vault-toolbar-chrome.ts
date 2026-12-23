@@ -31,7 +31,7 @@ export function resolveVaultHeaderCountMode(detailExportMode: boolean): VaultHea
  * 显示组按 tab 的操作 icon（不含搜索 / 树展开）。
  * - 全部：编辑（仅摘录可批量；书签卡不可选）
  * - 摘录：新增 + 编辑
- * - 书签：无（只读索引；树展开由 shouldShowVaultTreeExpandToggle 另控，紧挨搜索右侧）
+ * - 书签：无（只读索引；树展开钮书签 tab 恒挂，有查询时 disabled 不卸 DOM）
  */
 export function resolveVaultToolbarBrowseActions(
   filter: VaultTypeFilter

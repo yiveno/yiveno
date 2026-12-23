@@ -25,6 +25,11 @@ import {
   getChromeBookmarkImportPercent,
   type ChromeBookmarkImportState
 } from '@/core/memory/chrome-bookmark-import-state'
+import {
+  CHROME_BOOKMARK_SYNC_ACTIVITY_STORAGE_KEY,
+  ChromeBookmarkSyncActivitySchema,
+  type ChromeBookmarkSyncActivity
+} from '@/core/memory/chrome-bookmark-sync-activity'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import {
   collectChromeBookmarkLeavesFromIndex,
@@ -101,6 +106,7 @@ import { resolveVaultListAriaLabelKey } from '@/pages/vault/vault-list-aria-labe
 import { resolveVaultToolbarSearchA11y } from '@/pages/vault/vault-toolbar-search-a11y'
 import { useEmptyVaultCloudSyncSurface } from '@/pages/shared/use-empty-vault-cloud-sync-surface'
 import { useMemoryCloudSyncContext } from '@/pages/shared/use-memory-cloud-sync-context'
+import VaultBookmarkSyncCapsule from '@/pages/vault/VaultBookmarkSyncCapsule.vue'
 import VaultResultContent from '@/pages/vault/VaultResultContent.vue'
 import {
   isVaultBookmarkImportFailed,
@@ -147,6 +153,9 @@ import {
   resolveVaultToolbarChromeGroup
 } from '@/pages/vault/vault-toolbar-chrome'
 import {
+  isVaultToolbarBrowseActionDisabled,
+  isVaultTreeExpandToggleDisabled,
+  shouldClearQueryBeforeTreeExpandToggle,
   shouldShowVaultTreeExpandToggle,
   type VaultTreeExpandToggleState
 } from '@/pages/vault/vault-tree-expand-toggle'
@@ -208,8 +217,10 @@ const vaultSearchInputRef = ref<{
 const isSearchUiExpanded = computed(() =>
   isVaultToolbarSearchExpanded(searchText.value, searchManuallyExpanded.value)
 )
+/** 查找框即时有字（非 debounce）→ 清除钮可点；空字禁用但仍占位 */
+const vaultSearchHasQuery = computed(() => searchText.value.trim().length > 0)
 const vaultToolbarSearchA11y = computed(() =>
-  resolveVaultToolbarSearchA11y(isSearchUiExpanded.value)
+  resolveVaultToolbarSearchA11y(isSearchUiExpanded.value, vaultSearchHasQuery.value)
 )
 const vaultListAriaLabel = computed(() => t(resolveVaultListAriaLabelKey(activeFilter.value)))
 const bookmarkIndex = shallowRef<BookmarkVaultIndex | null>(null)
@@ -220,16 +231,18 @@ const bookmarkNodeById = computed(() =>
 const bookmarkStructureHash = ref('')
 const bookmarkSyncReady = ref(false)
 /**
- * Chrome 书签同步开关；`null`=尚未读到（空态走事实面，不预设关）。
- * 落定后书签 tab 空态可切到「开启自动收录」提示。
+ * Chrome 书签同步开关；`null`=尚未读到（胶囊定高不预设；空态走事实面）。
+ * 与 Settings / storage 订阅同一状态源。
  */
 const chromeBookmarkSyncEnabled = ref<boolean | null>(null)
-/** 空态开关写入中（与 Settings savingChromeBookmarkSync 同语义）。 */
+/** 同步开关写入中（与 Settings savingChromeBookmarkSync 同语义）。 */
 const bookmarkSyncToggleBusy = ref(false)
 /** Chrome 书签导入状态（与树并行拉取；storage 事件驱动刷新）。 */
 const bookmarkImportState = ref<ChromeBookmarkImportState | null>(null)
 /** 导入状态至少探测过一次（失败亦落定；未落定 → 横幅 unknown）。 */
 const bookmarkImportStatusSettled = ref(false)
+/** 增量同步活动态（session）；胶囊「同步中」+ 最后同步时间。 */
+const bookmarkSyncActivity = ref<ChromeBookmarkSyncActivity | null>(null)
 /** 书签导入失败后点「重试同步」busy。 */
 const retryingBookmarkImport = ref(false)
 let bookmarkTreeRefreshTimer: ReturnType<typeof setTimeout> | null = null
@@ -426,6 +439,16 @@ const bookmarkImporting = computed(() =>
   isVaultBookmarkImporting(bookmarkImportState.value?.status)
 )
 
+/** 胶囊同步中：全量导入中 或 增量活动 syncing。 */
+const bookmarkCapsuleSyncing = computed(
+  () => bookmarkImporting.value || bookmarkSyncActivity.value?.syncing === true
+)
+
+/** tooltip 最后同步：优先增量 lastSyncedAt，否则全量 completedAt；皆无则不编造。 */
+const bookmarkCapsuleLastSyncedAt = computed(
+  () => bookmarkSyncActivity.value?.lastSyncedAt ?? bookmarkImportState.value?.completedAt ?? null
+)
+
 const isBookmarkImportFailed = computed(() =>
   isVaultBookmarkImportFailed(bookmarkImportState.value?.status)
 )
@@ -529,10 +552,33 @@ const treeExpandToggleState = shallowRef<VaultTreeExpandToggleState>({
   disabled: true
 })
 
+/** 书签 tab 恒挂树展开钮（有查询也不卸）；禁用看当前展示条数 */
 const showTreeExpandToggle = computed(() =>
-  shouldShowVaultTreeExpandToggle({
-    activeFilter: activeFilter.value,
-    showingBookmarkTreeBrowse: showingBookmarkTreeBrowse.value
+  shouldShowVaultTreeExpandToggle({ activeFilter: activeFilter.value })
+)
+
+/** 当前书签列表展示条数（树浏览=库总量；搜索=命中数；无匹配/未就绪=0） */
+const bookmarkDisplayedItemCount = computed(() => listTotal.value)
+
+const treeExpandToggleDisabled = computed(() =>
+  isVaultTreeExpandToggleDisabled({ displayedItemCount: bookmarkDisplayedItemCount.value })
+)
+
+/** 新增：仅加载中禁用（空库仍可新增） */
+const toolbarBrowseActionDisabled = computed(() =>
+  isVaultToolbarBrowseActionDisabled({
+    loadStateReady: loadState.value === 'ready',
+    itemCount: listTotal.value,
+    requireItems: false
+  })
+)
+
+/** 编辑：加载中或当前列表 0 项禁用；搜索态本身不禁用 */
+const toolbarBrowseEditDisabled = computed(() =>
+  isVaultToolbarBrowseActionDisabled({
+    loadStateReady: loadState.value === 'ready',
+    itemCount: listTotal.value,
+    requireItems: true
   })
 )
 
@@ -554,7 +600,26 @@ function handleTreeExpandToggleStateChange(state: VaultTreeExpandToggleState): v
   treeExpandToggleState.value = state
 }
 
+/**
+ * 树展开点击：当前展示 >0 即可点。
+ * 有查询且有匹配 → 先清查询回树浏览再展开/收起；禁止静默无响应。
+ */
 function handleTreeExpandToggleClick(): void {
+  if (treeExpandToggleDisabled.value) {
+    return
+  }
+  const clearFirst = shouldClearQueryBeforeTreeExpandToggle({
+    hasQuery: vaultSearchHasQuery.value,
+    debouncedQueryActive: debouncedQuery.value.trim().length > 0,
+    displayedItemCount: bookmarkDisplayedItemCount.value
+  })
+  if (clearFirst) {
+    clearVaultQuery()
+    void nextTick(() => {
+      vaultResultContentRef.value?.applyTreeExpandToggle()
+    })
+    return
+  }
   vaultResultContentRef.value?.applyTreeExpandToggle()
 }
 
@@ -670,13 +735,14 @@ const activeTab = computed(() => {
   const def = activeFilterDef.value
   if (def.filter === 'bookmark') {
     const kind = resolveVaultBookmarkEmptyCopyKind(chromeBookmarkSyncEnabled.value)
+    // 开关已并入顶栏同步胶囊；空态不再挂第二处 CTA（emptyShowBookmarkSyncCta 恒 false）。
     if (kind === 'sync_off') {
       return {
         filter: def.filter,
         label: t(def.labelKey),
         emptyTitle: t('vault_empty_bookmarks_title'),
         emptyBody: t('vault_empty_bookmarks_sync_off_body'),
-        emptyShowBookmarkSyncCta: true,
+        emptyShowBookmarkSyncCta: false,
         emptyReserveBookmarkActionSlot: true
       }
     }
@@ -711,8 +777,24 @@ async function refreshChromeBookmarkSyncEnabled(): Promise<void> {
   }
 }
 
+/** 读取增量同步活动态；失败保留现值。 */
+async function refreshChromeBookmarkSyncActivity(): Promise<void> {
+  try {
+    const result = await chrome.storage.session.get(CHROME_BOOKMARK_SYNC_ACTIVITY_STORAGE_KEY)
+    const raw = result[CHROME_BOOKMARK_SYNC_ACTIVITY_STORAGE_KEY]
+    if (raw === undefined) {
+      bookmarkSyncActivity.value = null
+      return
+    }
+    const parsed = ChromeBookmarkSyncActivitySchema.safeParse(raw)
+    bookmarkSyncActivity.value = parsed.success ? parsed.data : null
+  } catch {
+    // 读失败不猜
+  }
+}
+
 /**
- * 空态自动收录开关：与 Settings `handleChromeBookmarkSyncToggle` 同写入路径
+ * 书签同步开关：与 Settings `handleChromeBookmarkSyncToggle` 同写入路径
  *（`updateUserSettings` → SW ensure）；成功才改本地开关，失败不假开。
  */
 async function handleChromeBookmarkSyncToggle(nextValue: boolean): Promise<void> {
@@ -738,7 +820,7 @@ async function handleChromeBookmarkSyncToggle(nextValue: boolean): Promise<void>
   }
 }
 
-/** 设置变更时同步书签开关（他页改开关后金库空态可切换）。 */
+/** 设置变更时同步书签开关（他页改开关后金库胶囊实时随变）。 */
 function handleUserSettingsStorageChanged(
   changes: Record<string, chrome.storage.StorageChange>,
   areaName: string
@@ -754,6 +836,28 @@ function handleUserSettingsStorageChanged(
     chromeBookmarkSyncEnabled.value = parseUserSettings(next).chromeBookmarkSyncEnabled
   } catch {
     // 解析失败不改现值
+  }
+}
+
+/** session：增量活动态变更 → 胶囊同步中 / 最后同步时间。 */
+function handleBookmarkSyncActivityStorageChanged(
+  changes: Record<string, chrome.storage.StorageChange>,
+  areaName: string
+): void {
+  if (
+    areaName !== 'session' ||
+    !Object.prototype.hasOwnProperty.call(changes, CHROME_BOOKMARK_SYNC_ACTIVITY_STORAGE_KEY)
+  ) {
+    return
+  }
+  const next = changes[CHROME_BOOKMARK_SYNC_ACTIVITY_STORAGE_KEY]?.newValue
+  if (next === undefined) {
+    bookmarkSyncActivity.value = null
+    return
+  }
+  const parsed = ChromeBookmarkSyncActivitySchema.safeParse(next)
+  if (parsed.success) {
+    bookmarkSyncActivity.value = parsed.data
   }
 }
 
@@ -1692,9 +1796,11 @@ onMounted(() => {
   chrome.runtime.onMessage.addListener(handleUiPushMessage)
   chrome.storage.onChanged.addListener(handleVaultRevisionStorageChanged)
   chrome.storage.onChanged.addListener(handleUserSettingsStorageChanged)
+  chrome.storage.onChanged.addListener(handleBookmarkSyncActivityStorageChanged)
   document.addEventListener('visibilitychange', handleDocumentVisibilityChange)
   document.addEventListener('keydown', handleVaultDocumentKeydown)
   void refreshChromeBookmarkSyncEnabled()
+  void refreshChromeBookmarkSyncActivity()
   stopWatchAuthSession = watchAuthSessionStorage(() => {
     // 失效旧账号内存视图后重拉；视觉与文案不变
     items.value = []
@@ -1704,6 +1810,7 @@ onMounted(() => {
     bookmarkIndex.value = null
     void loadPanel()
     void refreshChromeBookmarkSyncEnabled()
+    void refreshChromeBookmarkSyncActivity()
   })
 })
 
@@ -1713,6 +1820,7 @@ onUnmounted(() => {
   chrome.runtime.onMessage.removeListener(handleUiPushMessage)
   chrome.storage.onChanged.removeListener(handleVaultRevisionStorageChanged)
   chrome.storage.onChanged.removeListener(handleUserSettingsStorageChanged)
+  chrome.storage.onChanged.removeListener(handleBookmarkSyncActivityStorageChanged)
   document.removeEventListener('visibilitychange', handleDocumentVisibilityChange)
   document.removeEventListener('keydown', handleVaultDocumentKeydown)
   if (bookmarkTreeRefreshTimer !== null) {
@@ -1754,118 +1862,135 @@ onUnmounted(() => {
         :aria-label="activeTab.label"
       >
         <header class="vault-panel-header">
-          <p
-            v-if="showAssetTotal"
-            class="vault-asset-total"
-            role="status"
-            aria-live="polite"
-            :aria-label="assetTotalAriaLabel"
-            :data-testid="
-              headerCountMode === 'selected_count' ? 'vault-batch-count-badge' : undefined
-            "
-          >
-            <!-- 编辑态：已选纯数字；浏览态：共 N 项。同槽同高 → 模式切换零跳位 -->
-            <span v-if="headerCountMode === 'selected_count'" aria-hidden="true">{{
-              batchCountBadgeText
-            }}</span>
-            <span v-else aria-hidden="true"
-              >{{ assetTotalParts.prefix }}<AppAnimatedNumber :value="listTotal" />{{
-                assetTotalParts.suffix
-              }}</span
+          <div class="vault-panel-header-lead">
+            <p
+              v-if="showAssetTotal"
+              class="vault-asset-total"
+              role="status"
+              aria-live="polite"
+              :aria-label="assetTotalAriaLabel"
+              :data-testid="
+                headerCountMode === 'selected_count' ? 'vault-batch-count-badge' : undefined
+              "
             >
-          </p>
-          <!-- loading / error：同高空槽，禁 error 塌缩推挤工具栏（§5.6 规则 9） -->
-          <p
-            v-else
-            class="vault-asset-total vault-asset-total--slot"
-            data-testid="vault-asset-total-slot"
-            aria-hidden="true"
-          />
-          <div class="vault-panel-header-actions">
-            <!-- 显示组：按 tab 露出搜索 / 新增 / 编辑；书签 tab 无编辑，树展开紧挨搜索右侧 -->
-            <template v-if="toolbarChromeGroup === 'browse'">
-              <div
-                class="vault-toolbar-search"
-                :class="{ 'vault-toolbar-search--expanded': isSearchUiExpanded }"
+              <!-- 编辑态：已选纯数字；浏览态：共 N 项。同槽同高 → 模式切换零跳位 -->
+              <span v-if="headerCountMode === 'selected_count'" aria-hidden="true">{{
+                batchCountBadgeText
+              }}</span>
+              <span v-else aria-hidden="true"
+                >{{ assetTotalParts.prefix }}<AppAnimatedNumber :value="listTotal" />{{
+                  assetTotalParts.suffix
+                }}</span
               >
-                <button
-                  type="button"
-                  class="vault-toolbar-search-icon-btn"
-                  :title="t('vault_search_placeholder')"
-                  :aria-label="t('vault_search_placeholder')"
-                  :aria-expanded="isSearchUiExpanded ? 'true' : 'false'"
-                  :tabindex="isSearchUiExpanded ? -1 : 0"
-                  @click="expandVaultToolbarSearch"
+            </p>
+            <!-- loading / error：同高空槽，禁 error 塌缩推挤工具栏（§5.6 规则 9） -->
+            <p
+              v-else
+              class="vault-asset-total vault-asset-total--slot"
+              data-testid="vault-asset-total-slot"
+              aria-hidden="true"
+            />
+            <!-- 仅书签 tab：计数后同步胶囊（结果区不占行） -->
+            <VaultBookmarkSyncCapsule
+              v-if="activeFilter === 'bookmark'"
+              :chrome-bookmark-sync-enabled="chromeBookmarkSyncEnabled"
+              :syncing="bookmarkCapsuleSyncing"
+              :toggle-busy="bookmarkSyncToggleBusy"
+              :last-completed-at="bookmarkCapsuleLastSyncedAt"
+              @toggle="handleChromeBookmarkSyncToggle"
+            />
+          </div>
+          <div class="vault-panel-header-actions">
+            <!-- 显示组：搜索可收缩；右侧操作组 flex-shrink:0 恒显（展开搜索挤压时搜框让宽，不裁切 icon） -->
+            <template v-if="toolbarChromeGroup === 'browse'">
+              <div class="vault-toolbar-browse">
+                <div
+                  class="vault-toolbar-search"
+                  :class="{ 'vault-toolbar-search--expanded': isSearchUiExpanded }"
                 >
-                  <AppIcon name="search" size="22px" />
-                </button>
-                <AppInput
-                  ref="vaultSearchInputRef"
-                  class="vault-toolbar-search-input"
-                  type="search"
-                  :model-value="searchText"
-                  :placeholder="t('vault_search_placeholder')"
-                  :aria-label="t('vault_search_placeholder')"
-                  :tabindex="vaultToolbarSearchA11y.inputTabIndex"
-                  :aria-hidden="vaultToolbarSearchA11y.inputAriaHidden ? 'true' : undefined"
-                  :inert="vaultToolbarSearchA11y.inputInert"
-                  maxlength="200"
-                  @update:model-value="onVaultSearchInput"
-                  @blur="onVaultSearchInputBlur"
-                  @keydown="onVaultSearchEscapeKeydown"
-                />
-                <AppIconButton
-                  type="button"
-                  class="vault-toolbar-search-clear"
-                  :title="t('vault_clear_query')"
-                  :aria-label="t('vault_clear_query')"
-                  :tabindex="vaultToolbarSearchA11y.clearTabIndex"
-                  :aria-hidden="vaultToolbarSearchA11y.clearAriaHidden ? 'true' : undefined"
-                  :inert="vaultToolbarSearchA11y.clearInert"
-                  @mousedown.prevent
-                  @click="clearVaultQueryKeepFocus"
-                >
-                  <AppIcon name="close" size="16px" />
-                </AppIconButton>
+                  <button
+                    type="button"
+                    class="vault-toolbar-search-icon-btn"
+                    :title="t('vault_search_placeholder')"
+                    :aria-label="t('vault_search_placeholder')"
+                    :aria-expanded="isSearchUiExpanded ? 'true' : 'false'"
+                    :tabindex="isSearchUiExpanded ? -1 : 0"
+                    @click="expandVaultToolbarSearch"
+                  >
+                    <AppIcon name="search" size="22px" />
+                  </button>
+                  <AppInput
+                    ref="vaultSearchInputRef"
+                    class="vault-toolbar-search-input"
+                    chrome="borderless"
+                    type="search"
+                    :model-value="searchText"
+                    :placeholder="t('vault_search_placeholder')"
+                    :aria-label="t('vault_search_placeholder')"
+                    :tabindex="vaultToolbarSearchA11y.inputTabIndex"
+                    :aria-hidden="vaultToolbarSearchA11y.inputAriaHidden ? 'true' : undefined"
+                    :inert="vaultToolbarSearchA11y.inputInert"
+                    maxlength="200"
+                    @update:model-value="onVaultSearchInput"
+                    @blur="onVaultSearchInputBlur"
+                    @keydown="onVaultSearchEscapeKeydown"
+                  />
+                  <!-- 清除：展开态恒挂载；空查询 disabled（--disabled-filter），禁止 v-if 卸掉 -->
+                  <AppIconButton
+                    type="button"
+                    class="vault-toolbar-search-clear"
+                    :title="t('vault_clear_query')"
+                    :aria-label="t('vault_clear_query')"
+                    :disabled="vaultToolbarSearchA11y.clearDisabled"
+                    :tabindex="vaultToolbarSearchA11y.clearTabIndex"
+                    :aria-hidden="vaultToolbarSearchA11y.clearAriaHidden ? 'true' : undefined"
+                    :inert="vaultToolbarSearchA11y.clearInert"
+                    @mousedown.prevent
+                    @click="clearVaultQueryKeepFocus"
+                  >
+                    <AppIcon name="close" size="16px" />
+                  </AppIconButton>
+                </div>
+                <!-- 操作组：shrink 0 恒在；有查询/搜壳展开 → disabled 降透明，禁止 v-if 跟查询卸 DOM -->
+                <AppButtonGroup class="vault-toolbar-browse-actions" :wrap="false">
+                  <AppIconButton
+                    v-if="showTreeExpandToggle"
+                    type="button"
+                    class="vault-tree-expand-toggle"
+                    data-testid="vault-tree-expand-toggle"
+                    :title="treeExpandToggleAria"
+                    :aria-label="treeExpandToggleAria"
+                    :disabled="treeExpandToggleDisabled"
+                    @mousedown.prevent
+                    @click="handleTreeExpandToggleClick"
+                  >
+                    <AppIcon :name="treeExpandToggleState.icon" size="22px" />
+                  </AppIconButton>
+                  <AppIconButton
+                    v-if="showToolbarAdd"
+                    type="button"
+                    class="vault-manual-excerpt-btn"
+                    :title="t('manual_excerpt_open_aria')"
+                    :aria-label="t('manual_excerpt_open_aria')"
+                    :disabled="toolbarBrowseActionDisabled"
+                    @click="openManualExcerptModal"
+                  >
+                    <AppIcon name="plus" size="22px" />
+                  </AppIconButton>
+                  <AppIconButton
+                    v-if="showToolbarEdit"
+                    type="button"
+                    class="vault-batch-enter-btn"
+                    data-testid="vault-batch-enter"
+                    :disabled="toolbarBrowseEditDisabled"
+                    :title="t('vault_batch_enter_hint')"
+                    :aria-label="t('vault_batch_enter_aria')"
+                    @click="enterBatchMode"
+                  >
+                    <AppIcon name="square_pen" size="22px" />
+                  </AppIconButton>
+                </AppButtonGroup>
               </div>
-              <!-- 书签树展开/收起：搜索右侧；仅书签 tab；与摘录/全部的新增或编辑同组 -->
-              <AppButtonGroup>
-                <AppIconButton
-                  v-if="showTreeExpandToggle"
-                  type="button"
-                  class="vault-tree-expand-toggle"
-                  data-testid="vault-tree-expand-toggle"
-                  :title="treeExpandToggleAria"
-                  :aria-label="treeExpandToggleAria"
-                  :disabled="treeExpandToggleState.disabled"
-                  @mousedown.prevent
-                  @click="handleTreeExpandToggleClick"
-                >
-                  <AppIcon :name="treeExpandToggleState.icon" size="22px" />
-                </AppIconButton>
-                <AppIconButton
-                  v-if="showToolbarAdd"
-                  type="button"
-                  class="vault-manual-excerpt-btn"
-                  :title="t('manual_excerpt_open_aria')"
-                  :aria-label="t('manual_excerpt_open_aria')"
-                  @click="openManualExcerptModal"
-                >
-                  <AppIcon name="plus" size="22px" />
-                </AppIconButton>
-                <AppIconButton
-                  v-if="showToolbarEdit"
-                  type="button"
-                  class="vault-batch-enter-btn"
-                  data-testid="vault-batch-enter"
-                  :disabled="loadState !== 'ready'"
-                  :title="t('vault_batch_enter_hint')"
-                  :aria-label="t('vault_batch_enter_aria')"
-                  @click="enterBatchMode"
-                >
-                  <AppIcon name="square_pen" size="22px" />
-                </AppIconButton>
-              </AppButtonGroup>
             </template>
 
             <!-- 编辑组：退出 → 删除 → 导出 → 复制 → 全选；隐藏搜索与显示组 -->
@@ -1951,7 +2076,6 @@ onUnmounted(() => {
             :auto-extract-index="autoExtractIndex"
             :bookmark-node-by-id="bookmarkNodeById"
             :bookmark-sync-ready="bookmarkSyncReady"
-            :bookmark-sync-toggle-busy="bookmarkSyncToggleBusy"
             :retrying-bookmark-import="retryingBookmarkImport"
             :loading-more-excerpts="loadingMoreExcerpts"
             :loading-more-excerpts-error="loadingMoreExcerptsError"
@@ -1962,7 +2086,6 @@ onUnmounted(() => {
             @retry="loadPanel"
             @retry-bookmark-import="retryBookmarkImport"
             @retry-cloud-pull="handleRetryCloudPull"
-            @toggle-bookmark-sync="handleChromeBookmarkSyncToggle"
             @load-more="loadMoreExcerpts"
             @activate="handleVaultRowActivate"
             @open-bookmark="handleOpenBookmark"
@@ -2023,14 +2146,23 @@ onUnmounted(() => {
   margin-bottom: var(--space-2xs);
 }
 
+.vault-panel-header-lead {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--space-sm);
+  align-items: center;
+  min-width: 0;
+  margin-right: auto;
+}
+
 .vault-asset-total {
   /* 原未定义 --text-label；对齐次要元信息档 --text-meta（13px） */
   box-sizing: border-box;
   /* 与 --slot 同宽：loading→ready 填数不挤 header-actions（同帧横移源） */
+  flex-shrink: 0;
   min-width: 12ch;
   min-height: calc(var(--text-meta) * var(--leading-snug));
   margin: 0;
-  margin-right: auto;
   font-size: var(--text-meta);
   font-variant-numeric: tabular-nums;
   line-height: var(--leading-snug);
@@ -2099,22 +2231,48 @@ onUnmounted(() => {
   gap: var(--space-sm);
   padding: var(--space-sm) var(--space-md);
   border-bottom: 1px solid var(--border);
+  /* 展开查找焦点加深边框时不被 panel overflow 裁切 */
+  overflow: visible;
 }
 
 .vault-panel-header-actions {
   display: flex;
   flex-wrap: nowrap;
-  flex-shrink: 0;
+  flex: 1 1 auto;
   justify-content: flex-end;
   align-items: center;
   gap: var(--space-sm);
-  margin-left: auto;
   /* 钉死单行 40：禁 wrap 第二行 / min-height 被撑高后下推列表（探针 seq558） */
   box-sizing: border-box;
+  min-width: 0;
   height: 40px;
   min-height: 40px;
   max-height: 40px;
-  overflow: hidden;
+  /* 禁 hidden：搜索展开不得把右侧操作组挤出裁切（纠错轮四） */
+  overflow: visible;
+}
+
+/*
+ * 浏览工具行：搜索可收缩；操作组 shrink:0 占位恒定（展开/收起/有值零偏移）。
+ */
+.vault-toolbar-browse {
+  /* 预留最多两枚 40 操作 icon + 组内 gap，搜框 max-width 不吃掉操作组 */
+  --vault-toolbar-browse-actions-reserve: calc(80px + var(--space-xs));
+
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.vault-toolbar-browse-actions {
+  flex-shrink: 0;
+  /* 盖过 AppButtonGroup 默认 min-width:0，避免被搜框挤扁 */
+  min-width: max-content;
 }
 
 /* 与其它工具栏 icon 同口径：常态无描边，仅 accent 色（批 V5.1） */
@@ -2133,24 +2291,31 @@ onUnmounted(() => {
 }
 
 /*
- * 查找入口单容器形变：收起=纯 icon（无可见描边；透明边占位防跳位）；展开=加宽 + 描边作输入壳。
+ * 查找入口单容器形变：收起=纯 icon（透明边占位防跳位）；展开=加宽 + **外围单层**描边。
+ * 双线根因（纠错轮三）：展开瞬间 lead icon 仍带 :focus-visible outline 2px/offset 1px，
+ * 叠在容器 border 上 → 展开态一律灭子孙 outline，焦点只加深容器 border-color。
  */
 .vault-toolbar-search {
   display: flex;
+  flex: 0 0 40px;
   align-items: center;
   box-sizing: border-box;
   width: 40px;
   min-width: 40px;
+  max-width: 40px;
   height: 40px;
+  /* 单层边框槽：收起透明占位，展开只改 color → 几何零跳 */
   border: 1px solid transparent;
   border-radius: var(--radius);
   color: var(--accent);
   background: transparent;
+  box-shadow: none;
+  outline: none;
   transition:
-    width var(--motion-duration-panel) var(--motion-easing-standard),
-    min-width var(--motion-duration-panel) var(--motion-easing-standard),
+    max-width var(--motion-duration-panel) var(--motion-easing-standard),
     background-color var(--motion-duration-panel) var(--motion-easing-standard),
     border-color var(--motion-duration-panel) var(--motion-easing-standard);
+  /* 收起裁切未显输入；展开无 outline 外溢 */
   overflow: hidden;
 }
 
@@ -2163,20 +2328,39 @@ onUnmounted(() => {
 }
 
 .vault-toolbar-search--expanded {
-  width: min(16rem, 42vw);
-  min-width: min(16rem, 42vw);
+  /*
+   * 可收缩：空间不足时搜框让宽，不挤掉右侧操作组。
+   * 上限显式预留操作组宽（纠错轮五）。
+   */
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: min(16rem, calc(100% - var(--space-sm) - var(--vault-toolbar-browse-actions-reserve)));
+  column-gap: 0;
   border-color: var(--border-strong);
   color: var(--on-surface-muted);
   background: var(--surface-card);
+  box-shadow: none;
+  outline: none;
 }
 
 .vault-toolbar-search--expanded:hover {
   background: var(--surface-card);
 }
 
+/* 焦点：只加深外围同一层 border-color；禁止任何 outline / box-shadow 第二圈 */
 .vault-toolbar-search--expanded:focus-within {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
+  border-color: var(--focus-ring);
+  box-shadow: none;
+  outline: none;
+  outline-offset: 0;
+}
+
+/* 展开态灭尽子孙 outline（含 lead icon 残留 :focus-visible 2px/offset 1px） */
+.vault-toolbar-search--expanded :is(:focus, :focus-visible, :focus-within) {
+  outline: none;
+  outline-offset: 0;
+  box-shadow: none;
 }
 
 .vault-toolbar-search-icon-btn {
@@ -2184,6 +2368,7 @@ onUnmounted(() => {
   flex-shrink: 0;
   justify-content: center;
   align-items: center;
+  /* 左槽 40：与右清除槽对称 */
   width: 40px;
   height: 40px;
   margin: 0;
@@ -2197,39 +2382,32 @@ onUnmounted(() => {
   cursor: pointer;
 }
 
+/* 仅收起可点时画 focus ring；展开态由上方规则灭尽 */
 .vault-toolbar-search-icon-btn:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
 
 .vault-toolbar-search--expanded .vault-toolbar-search-icon-btn {
+  width: 40px;
+  height: 40px;
+  margin: 0;
   cursor: default;
-}
-
-.vault-toolbar-search--expanded .vault-toolbar-search-icon-btn:focus-visible {
   outline: none;
+  outline-offset: 0;
 }
 
 /*
- * 嵌入工具栏查找：只保留外层 `.vault-toolbar-search` 一层描边；
- * AppInput 外壳边框 / 焦点环经 --app-input-* 抹掉（禁 :deep）。
- * 外层 `--expanded:focus-within` 已保留焦点态。
+ * 内层：chrome=borderless 钉死无边框；展开态 padding-inline 两侧同 --space-xs，
+ * 文本距左右 40 槽等距，长文本不贴清除 icon。
  */
 .vault-toolbar-search-input {
   --app-input-height: 100%;
   --app-input-padding: 0;
-  --app-input-border: none;
   --app-input-radius: 0;
   --app-input-bg: transparent;
-  --app-input-shadow: none;
-  --app-input-border-hover: transparent;
   --app-input-bg-hover: transparent;
-  --app-input-shadow-hover: none;
-  --app-input-outline-hover: none;
-  --app-input-focus-outline: none;
-  --app-input-focus-outline-offset: 0;
   --app-input-focus-bg: transparent;
-  --app-input-focus-shadow: none;
 
   flex: 1 1 auto;
   box-sizing: border-box;
@@ -2237,28 +2415,54 @@ onUnmounted(() => {
   min-width: 0;
   height: 100%;
   margin: 0;
+  background: transparent;
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--motion-duration-panel) var(--motion-easing-standard);
 }
 
 .vault-toolbar-search--expanded .vault-toolbar-search-input {
+  --app-input-padding: 0 var(--space-xs);
+
   opacity: 1;
   pointer-events: auto;
 }
 
+/*
+ * 清除钮：右槽 40 与左 search 槽同宽；展开态恒显占位（空→disabled+--disabled-filter）。
+ * 折叠态 opacity:0 藏进 40 壳，DOM 不卸；禁止展开态用 opacity 0 / v-if。
+ */
 .vault-toolbar-search-clear {
+  --app-icon-button-size: 40px;
+
   flex-shrink: 0;
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--motion-duration-panel) var(--motion-easing-standard);
 }
 
 .vault-toolbar-search--expanded .vault-toolbar-search-clear {
+  width: 40px;
+  height: 40px;
   opacity: 1;
   pointer-events: auto;
+}
+
+.vault-toolbar-search-clear:hover,
+.vault-toolbar-search-clear:focus-visible,
+.vault-toolbar-search--expanded .vault-toolbar-search-clear:hover,
+.vault-toolbar-search--expanded .vault-toolbar-search-clear:focus-visible {
+  border: none;
+  outline: none;
+  outline-offset: 0;
+  box-shadow: none;
 }
 
 /* 浏览组操作 icon：常态无描边，仅 accent 色（批 V5.1） */
@@ -2323,8 +2527,10 @@ onUnmounted(() => {
 
 @media (width <= 640px) {
   .vault-toolbar-search--expanded {
-    width: min(14rem, 55vw);
-    min-width: min(14rem, 55vw);
+    max-width: min(
+      14rem,
+      calc(100% - var(--space-sm) - var(--vault-toolbar-browse-actions-reserve))
+    );
   }
 
   .vault-layout {

@@ -21,7 +21,6 @@ import AppIconButton from '@/ui/AppIconButton.vue'
 import AppLinearProgress from '@/ui/AppLinearProgress.vue'
 import AppSpinner from '@/ui/AppSpinner.vue'
 import AppSkeleton from '@/ui/AppSkeleton.vue'
-import AppSwitch from '@/ui/AppSwitch.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import BookmarkVaultTree from '@/pages/vault/BookmarkVaultTree.vue'
 import ExcerptVaultList from '@/pages/vault/ExcerptVaultList.vue'
@@ -52,8 +51,6 @@ const props = withDefaults(
     autoExtractIndex: ReadonlyMap<string, AutoExtractIndexEntry>
     bookmarkNodeById: ReadonlyMap<string, BookmarkVaultIndexNode> | null
     bookmarkSyncReady: boolean
-    /** 空态自动收录开关写入中。 */
-    bookmarkSyncToggleBusy?: boolean
     retryingBookmarkImport: boolean
     loadingMoreExcerpts: boolean
     /** 加载更多失败文案；非空时列表尾部行内重试。 */
@@ -76,8 +73,7 @@ const props = withDefaults(
     listAriaLabel: '',
     highlightTerms: () => [],
     loadingMoreExcerptsError: '',
-    cloudSyncContext: null,
-    bookmarkSyncToggleBusy: false
+    cloudSyncContext: null
   }
 )
 
@@ -86,8 +82,6 @@ const emit = defineEmits<{
   retryBookmarkImport: []
   /** 空库云拉回失败：重试 SET_SYNC_ENABLED(true) */
   retryCloudPull: []
-  /** 书签空态：自动收录开关（与 Settings 同写入路径） */
-  toggleBookmarkSync: [enabled: boolean]
   loadMore: []
   activate: [event: MouseEvent | KeyboardEvent, row: ExcerptVaultListRow]
   openBookmark: [
@@ -108,28 +102,21 @@ type BookmarkVaultTreeExposed = {
 
 const bookmarkTreeRef = ref<(ComponentPublicInstance & BookmarkVaultTreeExposed) | null>(null)
 
-const emptyShowBookmarkSyncCta = computed(() => {
-  const result = props.result
-  if (result.kind === 'tree' || result.kind === 'flat') {
-    return result.emptyShowBookmarkSyncCta
-  }
-  return false
-})
-
-const emptyReserveBookmarkActionSlot = computed(() => {
-  const result = props.result
-  if (result.kind === 'tree' || result.kind === 'flat') {
-    return result.emptyReserveBookmarkActionSlot
-  }
-  return false
-})
-
 const emptyDescriptionText = computed(() => {
   const result = props.result
   if (result.kind === 'tree' || result.kind === 'flat') {
     return result.emptyBody.trim()
   }
   return ''
+})
+
+/** 书签 tab 空态标记（平铺 data-testid；开关已迁顶栏胶囊）。 */
+const emptyReserveBookmarkActionSlot = computed(() => {
+  const result = props.result
+  if (result.kind === 'tree' || result.kind === 'flat') {
+    return result.emptyReserveBookmarkActionSlot
+  }
+  return false
 })
 
 /** 平铺 / 树空库是否处于「无条目」面（搜索无结果不算）。 */
@@ -414,34 +401,8 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
         icon="inbox"
         :title="result.emptyTitle"
         data-testid="vault-bookmark-empty"
-      >
-        <template #description>
-          <div class="vault-empty-bookmark-desc">
-            <p v-if="emptyDescriptionText" class="vault-empty-copy ui-muted-meta">
-              {{ emptyDescriptionText }}
-            </p>
-          </div>
-        </template>
-        <template #action>
-          <div class="vault-empty-bookmark-action">
-            <div
-              v-if="emptyShowBookmarkSyncCta"
-              class="vault-empty-bookmark-switch-row"
-              data-testid="vault-bookmark-sync-switch-row"
-            >
-              <span class="vault-empty-bookmark-switch-label">{{
-                t('settings_toggle_chrome_bookmark_sync')
-              }}</span>
-              <AppSwitch
-                :aria-label="t('settings_toggle_chrome_bookmark_sync')"
-                :model-value="false"
-                :busy="bookmarkSyncToggleBusy"
-                @update:model-value="emit('toggleBookmarkSync', $event)"
-              />
-            </div>
-          </div>
-        </template>
-      </AppEmptyState>
+        v-bind="emptyDescriptionText ? { description: emptyDescriptionText } : {}"
+      />
     </template>
 
     <template v-else-if="result.kind === 'flat'">
@@ -490,42 +451,10 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
         </template>
       </AppEmptyState>
       <AppEmptyState
-        v-else-if="result.rows.length === 0 && emptyReserveBookmarkActionSlot"
-        icon="inbox"
-        :title="result.emptyTitle"
-        data-testid="vault-bookmark-empty"
-      >
-        <template #description>
-          <div class="vault-empty-bookmark-desc">
-            <p v-if="emptyDescriptionText" class="vault-empty-copy ui-muted-meta">
-              {{ emptyDescriptionText }}
-            </p>
-          </div>
-        </template>
-        <template #action>
-          <div class="vault-empty-bookmark-action">
-            <div
-              v-if="emptyShowBookmarkSyncCta"
-              class="vault-empty-bookmark-switch-row"
-              data-testid="vault-bookmark-sync-switch-row"
-            >
-              <span class="vault-empty-bookmark-switch-label">{{
-                t('settings_toggle_chrome_bookmark_sync')
-              }}</span>
-              <AppSwitch
-                :aria-label="t('settings_toggle_chrome_bookmark_sync')"
-                :model-value="false"
-                :busy="bookmarkSyncToggleBusy"
-                @update:model-value="emit('toggleBookmarkSync', $event)"
-              />
-            </div>
-          </div>
-        </template>
-      </AppEmptyState>
-      <AppEmptyState
         v-else-if="result.rows.length === 0"
         icon="inbox"
         :title="result.emptyTitle"
+        :data-testid="emptyReserveBookmarkActionSlot ? 'vault-bookmark-empty' : undefined"
         v-bind="emptyDescriptionText ? { description: emptyDescriptionText } : {}"
       />
       <div v-else class="vault-list-scroll-host">
@@ -792,46 +721,6 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
   display: grid;
   gap: var(--space-xs);
   justify-items: start;
-}
-
-/* 书签空态：描述 + 开关行槽定高，未知→关落定不跳位 */
-.vault-empty-bookmark-desc {
-  display: grid;
-  align-content: start;
-  justify-items: center;
-  min-height: calc(var(--text-meta) * var(--leading-relaxed) * 2);
-}
-
-.vault-empty-bookmark-action {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  width: min(100%, 22rem);
-  min-height: 52px;
-}
-
-/* 与 Settings 开关行同构：左 label + 右 AppSwitch（样式自包含，不依赖 settings-panel.css） */
-.vault-empty-bookmark-switch-row {
-  display: flex;
-  gap: var(--space-md);
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 52px;
-  padding: var(--space-sm) var(--space-md);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  text-align: start;
-  background: var(--surface);
-}
-
-.vault-empty-bookmark-switch-label {
-  flex: 1 1 auto;
-  margin: 0;
-  font-size: var(--text-body);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--leading-snug);
-  color: var(--on-surface);
 }
 
 /* 仅导入等待 / 导入失败专用面（空库与搜索无结果已迁 AppEmptyState） */

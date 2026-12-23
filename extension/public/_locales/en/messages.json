@@ -2414,6 +2414,24 @@
   "vault_bookmark_sync_off": {
     "message": "Auto-add Chrome bookmarks is off. Turn it on in Settings → Capture, then try again."
   },
+  "vault_bookmark_sync_capsule_last_synced": {
+    "message": "Last synced $TIME$",
+    "placeholders": {
+      "time": {
+        "content": "$1",
+        "example": "Dec 24, 2026, 1:00 AM"
+      }
+    }
+  },
+  "vault_bookmark_sync_capsule_off": {
+    "message": "Bookmark sync is off"
+  },
+  "vault_bookmark_sync_capsule_on": {
+    "message": "Bookmark sync is on"
+  },
+  "vault_bookmark_sync_capsule_syncing": {
+    "message": "Syncing"
+  },
   "vault_bookmark_unsynced": {
     "message": "Not in memory"
   },

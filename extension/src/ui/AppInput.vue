@@ -12,6 +12,11 @@ const props = withDefaults(
     modelValue: string
     /** text=普通；email=邮箱；password=密码；search=查找（无原生清除钮） */
     type?: 'text' | 'email' | 'password' | 'search'
+    /**
+     * default=自带控制边框+焦点 outline；
+     * borderless=零边框/零 outline/零 shadow（宿主自绘外围单边框，如 Vault 顶栏查找）
+     */
+    chrome?: 'default' | 'borderless'
     placeholder?: string
     disabled?: boolean
     readonly?: boolean
@@ -29,6 +34,7 @@ const props = withDefaults(
   }>(),
   {
     type: 'text',
+    chrome: 'default',
     disabled: false,
     readonly: false,
     invalid: false
@@ -102,6 +108,7 @@ defineExpose({
     :class="[
       rootClass,
       {
+        'app-input--borderless': chrome === 'borderless',
         'app-input--invalid': invalid,
         'app-input--disabled': disabled,
         'app-input--has-prefix': hasPrefix,
@@ -185,6 +192,23 @@ defineExpose({
 .app-input--invalid:focus-within {
   outline: 2px solid var(--danger-ring);
   outline-offset: 2px;
+}
+
+/*
+ * borderless：边框/outline/shadow 本组件钉死；padding 仍走 --app-input-padding（宿主可对称内边距）。
+ * 特异性高于默认 .app-input / :hover / :focus-within，避免与宿主平局后双线。
+ */
+.app-input--borderless,
+.app-input--borderless:hover:not(.app-input--disabled),
+.app-input--borderless:focus-within:not(.app-input--invalid),
+.app-input--borderless.app-input--invalid,
+.app-input--borderless.app-input--invalid:focus-within {
+  gap: 0;
+  padding: var(--app-input-padding, 0);
+  border: none;
+  outline: none;
+  outline-offset: 0;
+  box-shadow: none;
 }
 
 .app-input--disabled {

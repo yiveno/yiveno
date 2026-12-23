@@ -114,17 +114,25 @@ describe('vault empty copy · 诚实分态', () => {
       expect(bag.settings_toggle_chrome_bookmark_sync?.message ?? '').toMatch(
         locale === 'zh_CN' ? /自动收录/ : /Auto-add/i
       )
+      expect(bag.vault_bookmark_sync_capsule_on?.message ?? '').toMatch(
+        locale === 'zh_CN' ? /书签同步已开启/ : /Bookmark sync is on/i
+      )
+      expect(bag.vault_bookmark_sync_capsule_off?.message ?? '').toMatch(
+        locale === 'zh_CN' ? /书签同步已关闭/ : /Bookmark sync is off/i
+      )
     }
   })
 
-  it('关态接线：空态挂 AppSwitch + updateUserSettings；导入中挂树骨架；失败挂 retry', () => {
+  it('关态接线：顶栏同步胶囊 + updateUserSettings；导入中挂树骨架；失败挂 retry', () => {
     const resultVue = readFileSync(VAULT_RESULT, 'utf8')
     const vaultVue = readFileSync(VAULT_PAGE, 'utf8')
 
-    expect(resultVue).toContain('AppSwitch')
-    expect(resultVue).toContain('settings_toggle_chrome_bookmark_sync')
-    expect(resultVue).toContain('toggleBookmarkSync')
-    expect(resultVue).toContain('vault-bookmark-sync-switch-row')
+    // 开关并入顶栏 VaultBookmarkSyncCapsule；结果区 / 空态不再挂第二处
+    expect(vaultVue).toContain('VaultBookmarkSyncCapsule')
+    expect(vaultVue).toContain('vault-panel-header-lead')
+    expect(resultVue).not.toContain('VaultBookmarkSyncCapsule')
+    expect(resultVue).not.toContain('vault-bookmark-sync-switch-row')
+    expect(resultVue).not.toContain('VaultBookmarkSyncStatusRow')
     expect(resultVue).not.toContain('openBookmarkSyncSettings')
     expect(resultVue).not.toContain('popup_empty_import_bookmarks')
 
