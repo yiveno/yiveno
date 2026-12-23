@@ -63,8 +63,3 @@ export async function withChromeBookmarkSyncActivity<T>(fn: () => Promise<T>): P
     await endChromeBookmarkSyncActivity()
   }
 }
-
-/** 测试用：重置深度。 */
-export function resetChromeBookmarkSyncActivityDepthForTests(): void {
-  activityDepth = 0
-}

@@ -68,11 +68,6 @@ export function getVoiceShortcutSessionPhaseForTests(): VoiceShortcutSessionPhas
   return voiceShortcutSessionPhase
 }
 
-/** 测试用：读会话世代。 */
-export function getVoiceShortcutSessionGenerationForTests(): number {
-  return voiceShortcutSessionGeneration
-}
-
 /** 测试用：复位会话相位与世代。 */
 export function resetVoiceShortcutSessionPhaseForTests(): void {
   voiceShortcutSessionPhase = 'idle'
