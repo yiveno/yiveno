@@ -212,7 +212,8 @@ describe('ready 切 tab 视图保持列表态', () => {
       bookmarkImportDetailLine: '',
       bookmarkImportPercent: undefined,
       bookmarkImportFailedReason: '',
-      bookmarkSyncReady: true
+      bookmarkSyncReady: true,
+      bookmarkImportStatusSettled: true
     })
     expect(readyFlat.kind).toBe('flat')
     expect(shouldSetLoadStateLoadingOnPanelLoad('ready')).toBe(false)
@@ -236,7 +237,8 @@ describe('ready 切 tab 视图保持列表态', () => {
       bookmarkImportDetailLine: '',
       bookmarkImportPercent: undefined,
       bookmarkImportFailedReason: '',
-      bookmarkSyncReady: true
+      bookmarkSyncReady: true,
+      bookmarkImportStatusSettled: true
     })
     expect(readyTree.kind).toBe('tree')
     expect(readyTree.kind === 'loading').toBe(false)
@@ -267,7 +269,8 @@ describe('ready 切 tab 视图保持列表态', () => {
       bookmarkImportDetailLine: '',
       bookmarkImportPercent: undefined,
       bookmarkImportFailedReason: '',
-      bookmarkSyncReady: true
+      bookmarkSyncReady: true,
+      bookmarkImportStatusSettled: true
     })
     expect(view.kind).toBe('flat')
     if (view.kind === 'flat') {

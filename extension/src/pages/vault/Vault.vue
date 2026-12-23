@@ -214,6 +214,8 @@ const bookmarkStructureHash = ref('')
 const bookmarkSyncReady = ref(false)
 /** Chrome 书签导入状态（与树并行拉取；storage 事件驱动刷新）。 */
 const bookmarkImportState = ref<ChromeBookmarkImportState | null>(null)
+/** 导入状态至少探测过一次（失败亦落定；未落定 → 横幅 unknown）。 */
+const bookmarkImportStatusSettled = ref(false)
 /** 书签导入失败后点「重试同步」busy。 */
 const retryingBookmarkImport = ref(false)
 let bookmarkTreeRefreshTimer: ReturnType<typeof setTimeout> | null = null
@@ -693,7 +695,8 @@ const vaultResultView = computed((): VaultResultView =>
     bookmarkImportDetailLine: bookmarkImportDetailLine.value,
     bookmarkImportPercent: bookmarkImportPercent.value,
     bookmarkImportFailedReason: bookmarkImportFailedReason.value,
-    bookmarkSyncReady: bookmarkSyncReady.value
+    bookmarkSyncReady: bookmarkSyncReady.value,
+    bookmarkImportStatusSettled: bookmarkImportStatusSettled.value
   })
 )
 
@@ -824,6 +827,9 @@ async function refreshBookmarkImportState(): Promise<void> {
     }
   } catch {
     // 忽略：导入状态探测失败不打断树浏览
+  } finally {
+    // 成功或失败均落定，避免永久 unknown 卡住树揭示
+    bookmarkImportStatusSettled.value = true
   }
 }
 
@@ -1185,6 +1191,7 @@ async function retryBookmarkImport(): Promise<void> {
       return
     }
     bookmarkImportState.value = response.state
+    bookmarkImportStatusSettled.value = true
   } catch {
     showToastError(tImportError('IMPORT_STATUS_READ_FAILED'))
   } finally {
@@ -1210,6 +1217,7 @@ function handleVaultRevisionStorageChanged(
     )
     if (parsed.success) {
       bookmarkImportState.value = parsed.data
+      bookmarkImportStatusSettled.value = true
     } else {
       void refreshBookmarkImportState()
     }

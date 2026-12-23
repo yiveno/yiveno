@@ -30,6 +30,7 @@ import type { MemoryCloudSyncContext } from '@/pages/shared/use-memory-cloud-syn
 import type { ExcerptVaultListRow } from '@/pages/vault/vault-excerpt-list-rows'
 import {
   isBookmarkTreeHostVisible,
+  isBookmarkTreeRowsRevealable,
   shouldKeepBookmarkTreeMounted,
   type VaultResultView
 } from '@/pages/vault/vault-result-view'
@@ -184,6 +185,8 @@ const keepTreeMounted = computed(() =>
   shouldKeepBookmarkTreeMounted(props.treeKeepaliveIndex, props.treeBrowseSessionEntered)
 )
 const treeHostVisible = computed(() => isBookmarkTreeHostVisible(props.result))
+/** 横幅已落定才揭示树行（unknown→none 同帧收敛，避免树上跳）。 */
+const treeRowsRevealable = computed(() => isBookmarkTreeRowsRevealable(props.result))
 
 const treeSyncReady = computed(() => {
   if (props.result.kind === 'tree') {
@@ -451,7 +454,7 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
       class="vault-bookmark-tree-host"
       data-testid="vault-bookmark-tree-host"
     >
-      <!-- DEF-20：导入横幅位定高——有/无横幅同槽，禁异步插入下推整树 -->
+      <!-- DEF-20：unknown/有横幅预留定高；none 收敛 0；树在落定前不揭示 -->
       <div
         v-if="result.kind === 'tree' && result.importSurface.type === 'content'"
         class="vault-import-banner-slot"
@@ -499,13 +502,14 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
           </AppIconButton>
         </div>
       </div>
-      <!-- 书签树只读：永不进编辑勾选 -->
+      <!-- 书签树只读：永不进编辑勾选；unknown 时 v-show 隐藏保活节点 -->
       <BookmarkVaultTree
         v-if="keepTreeMounted && treeKeepaliveIndex"
+        v-show="treeRowsRevealable"
         ref="bookmarkTreeRef"
         :index="treeKeepaliveIndex"
         query=""
-        :surface-active="treeHostVisible"
+        :surface-active="treeHostVisible && treeRowsRevealable"
         :show-unsynced-flags="treeSyncReady"
         :show-detail-export-selection="false"
         :selected-detail-export-ids="selectedDetailExportIds"
@@ -700,11 +704,23 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
   font-weight: var(--font-weight-semibold);
 }
 
-/* DEF-20：树内容态横幅槽恒定高（detail+bar+底距），禁 none→progress 异步插入下推 */
+/* DEF-20：none 零高零底距；unknown / progress / failed 预留 detail+bar+底距 */
 .vault-import-banner-slot {
   display: grid;
   flex-shrink: 0;
   align-content: start;
+  min-height: 0;
+  margin-bottom: 0;
+}
+
+.vault-import-banner-slot[data-banner-kind='none'] {
+  min-height: 0;
+  margin-bottom: 0;
+}
+
+.vault-import-banner-slot[data-banner-kind='unknown'],
+.vault-import-banner-slot[data-banner-kind='progress'],
+.vault-import-banner-slot[data-banner-kind='failed'] {
   min-height: calc((var(--text-meta) * var(--leading-snug)) + var(--space-xs) + 8px);
   margin-bottom: var(--space-sm);
 }

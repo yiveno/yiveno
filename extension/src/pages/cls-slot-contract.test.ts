@@ -474,11 +474,34 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
     expect(vue).not.toMatch(/v-if="detailLine"/)
   })
 
-  it('DEF-20：导入横幅槽定高；加载更多骨架间距无额外 margin-top', () => {
+  it('DEF-20：导入横幅槽三态——none 零高、unknown 预留、有横幅定高；树落定前不揭示', () => {
     const vault = readSrc('vault/VaultResultContent.vue')
     const list = readSrc('vault/ExcerptVaultList.vue')
+    const view = readSrc('vault/vault-result-view.ts')
     expect(vault).toContain('data-testid="vault-import-banner-slot"')
-    expect(vault).toMatch(/\.vault-import-banner-slot\s*\{[\s\S]*?min-height:\s*calc\(/)
+    expect(vault).toMatch(/:data-banner-kind="result\.importSurface\.banner\.kind"/)
+    // none：槽高与 margin-bottom 收敛 0（禁恒占 calc）
+    expect(vault).toMatch(
+      /\.vault-import-banner-slot\[data-banner-kind=['"]none['"]\]\s*\{[\s\S]*?min-height:\s*0/
+    )
+    expect(vault).toMatch(
+      /\.vault-import-banner-slot\[data-banner-kind=['"]none['"]\]\s*\{[\s\S]*?margin-bottom:\s*0/
+    )
+    // unknown / progress / failed：预留定高
+    expect(vault).toMatch(
+      /\.vault-import-banner-slot\[data-banner-kind=['"]unknown['"]\][\s\S]*?min-height:\s*calc\(/
+    )
+    expect(vault).toMatch(
+      /\.vault-import-banner-slot\[data-banner-kind=['"]progress['"]\][\s\S]*?min-height:\s*calc\(/
+    )
+    expect(vault).toMatch(
+      /\.vault-import-banner-slot\[data-banner-kind=['"]failed['"]\][\s\S]*?min-height:\s*calc\(/
+    )
+    // 零跳位：unknown 不揭示树行
+    expect(vault).toMatch(/v-show="treeRowsRevealable"/)
+    expect(vault).toMatch(/isBookmarkTreeRowsRevealable/)
+    expect(view).toMatch(/kind: 'unknown'/)
+    expect(view).toMatch(/isBookmarkTreeRowsRevealable/)
     expect(list).toMatch(/\.excerpt-vault-load-more-skel\s*\{[^}]*margin:\s*0/)
     expect(list).not.toMatch(/\.excerpt-vault-load-more-skel\s*\{[^}]*margin:\s*var\(--space-sm\)/)
   })

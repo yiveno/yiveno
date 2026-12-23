@@ -33,7 +33,8 @@ export type VaultTreeImportSurface =
   | {
       type: 'content' // 树内容 + 可选横幅
       banner:
-        | { kind: 'none' } // 无横幅
+        | { kind: 'unknown' } // 导入态未落定：槽预留定高，树暂不揭示
+        | { kind: 'none' } // 无横幅：槽高与底距收敛 0
         | {
             kind: 'progress' // 导入进度横幅
             detailLine: string
@@ -103,6 +104,11 @@ export interface DeriveVaultResultViewInput {
   bookmarkImportPercent: number | undefined
   bookmarkImportFailedReason: string
   bookmarkSyncReady: boolean
+  /**
+   * 导入状态是否已完成至少一次探测（成功或失败均算落定）。
+   * 未落定 → content 横幅为 unknown（预留槽、不揭示树）。
+   */
+  bookmarkImportStatusSettled: boolean
 }
 
 /** 由容器输入派生统一结果状态（纯函数，无副作用）。 */
@@ -161,6 +167,10 @@ function deriveTreeImportSurface(input: DeriveVaultResultViewInput): VaultTreeIm
   if (!input.bookmarkIndex || input.bookmarkIndex.bookmarkCount === 0) {
     return { type: 'empty' }
   }
+  // 未落定：预留横幅槽；禁止先按 none 画树再收敛导致上跳
+  if (!input.bookmarkImportStatusSettled) {
+    return { type: 'content', banner: { kind: 'unknown' } }
+  }
   if (input.showBookmarkImportProgress) {
     return {
       type: 'content',
@@ -199,6 +209,17 @@ export function shouldKeepBookmarkTreeMounted(
 /** 书签树宿主是否可见（仅树 content 表面）。 */
 export function isBookmarkTreeHostVisible(result: VaultResultView): boolean {
   return result.kind === 'tree' && result.importSurface.type === 'content'
+}
+
+/**
+ * 树行是否可揭示：横幅已落定（非 unknown）。
+ * 零跳位：unknown 预留槽期间不画树；落定 none 时槽收敛与树同帧出现在终位。
+ */
+export function isBookmarkTreeRowsRevealable(result: VaultResultView): boolean {
+  if (result.kind !== 'tree' || result.importSurface.type !== 'content') {
+    return true
+  }
+  return result.importSurface.banner.kind !== 'unknown'
 }
 
 /** 进入书签树浏览后置位会话保活标志（只升不降，直到页卸载）。 */

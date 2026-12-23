@@ -5,6 +5,7 @@ import type { ExcerptVaultListRow } from '@/pages/vault/vault-excerpt-list-rows'
 import {
   deriveVaultResultView,
   isBookmarkTreeHostVisible,
+  isBookmarkTreeRowsRevealable,
   resolveTreeBrowseSessionEntered,
   shouldKeepBookmarkTreeMounted,
   type DeriveVaultResultViewInput
@@ -32,6 +33,7 @@ function baseInput(
     bookmarkImportPercent: undefined,
     bookmarkImportFailedReason: 'failed',
     bookmarkSyncReady: false,
+    bookmarkImportStatusSettled: true,
     ...overrides
   }
 }
@@ -181,6 +183,22 @@ describe('deriveVaultResultView', () => {
     expect(content.total).toBe(3)
     expect(content.syncReady).toBe(true)
     expect(content.importSurface).toEqual({ type: 'content', banner: { kind: 'none' } })
+    expect(isBookmarkTreeRowsRevealable(content)).toBe(true)
+
+    const unknown = deriveVaultResultView(
+      baseInput({
+        showingBookmarkTreeBrowse: true,
+        bookmarkIndex: index,
+        listTotal: 3,
+        bookmarkImportStatusSettled: false
+      })
+    )
+    expect(unknown.kind).toBe('tree')
+    if (unknown.kind !== 'tree') {
+      return
+    }
+    expect(unknown.importSurface).toEqual({ type: 'content', banner: { kind: 'unknown' } })
+    expect(isBookmarkTreeRowsRevealable(unknown)).toBe(false)
   })
 })
 

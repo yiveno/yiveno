@@ -109,7 +109,8 @@ describe('VaultResultContent 树保活', () => {
         bookmarkImportDetailLine: '',
         bookmarkImportPercent: undefined,
         bookmarkImportFailedReason: '',
-        bookmarkSyncReady: true
+        bookmarkSyncReady: true,
+        bookmarkImportStatusSettled: true
       })
     )
 
@@ -175,7 +176,8 @@ describe('VaultResultContent 树保活', () => {
       bookmarkImportDetailLine: '',
       bookmarkImportPercent: undefined,
       bookmarkImportFailedReason: '',
-      bookmarkSyncReady: true
+      bookmarkSyncReady: true,
+      bookmarkImportStatusSettled: true
     })
     await nextTick()
 
