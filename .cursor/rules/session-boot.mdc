@@ -29,14 +29,15 @@ alwaysApply: true
 
 - **GitHub Org `yiveno`** · 主仓 `yiveno/yiveno`（品牌产品交付仓，非个人实验项目）；对外站点 `yiveno.com`
 - Recall **主壳 = Side Panel**；`pages/popup` 已退役；关 Panel 丢会话；**New find** 清线程
-- 用户 Recall 输入 = **clue**（线索）；`MemoryItem.clues.note` = **附注**；产品面 **禁止 Search**
+- 用户 Recall 输入 = **clue**（线索）；用户面私人提示 = **批注**（内部字段 `clues.note` = **附注**）；产品面 **禁止 Search**
+- **对外定位（Highlight 定版 · 2026-12）：** _Highlight what matters. Bring it back when you need it._ / **划下重点。需要时带回来。**；用户面 Highlight/划重点 · 批注 · 个人重点本；Recall/回响 **helps/surfaces** 软承诺；禁 always/never/guarantee；**不**对外宣传存整页、原页高亮常驻、每日回顾、Dreaming 主路径
 - 交付 **邻域集合**；`top_pick` = 建议，**非**神谕唯一答案；`no_match` 诚实终局
 - **LLM** 只做理解/NLG；数据平面仅「提议 → Zod/门禁 → 确定性执行」；理解层**默认单次** LLM（ADR-010；条件 Stage 2）
 - **相对时间** high 硬筛 / low 软排（ADR-011）；禁止糊时间单独硬空
 - **禁止**内容别名灰名单冒充全用户通解；残差留给字面/Hybrid
-- **find things（ADR-012）：** 定位句不变；双关/翻牌为**后手（视发展再定，可以≠必须）**；终局壁垒=私有增量+习惯+信任；翻牌句**未启用**；禁止用终局叙事放松召回验收
-- **产品哲学（§0.1）：** 人机认知协同 · 机记人想（对内句 _Let humans think. Let computers remember._）；愿景可大；**当前履约面**=已存痕迹高置信邻域；哲学句**不得**替代对外主 slogan，**不得**暗示「想起来就一定找得到」
-- **双线程（ADR-016）：** 明线=找东西体验；暗线=记忆探索；方案五问必过、回归可 N/A；行为≠脑规律；研究笔记在 `dual-thread-notes/`；**禁止**为研究损体验或放松 §5.9；不得把未实现能力写成已上线
+- **find things / ADR-012（仅对内）：** _Find what you saved._ / find things / **那个找东西的** = 历史或战略后手，**不得**作当前对外定位；双关/翻牌**视发展再定（可以≠必须）**；终局壁垒=私有增量+习惯+信任；翻牌句**未启用**；禁止用终局叙事放松召回验收
+- **产品哲学（§0.1）：** 人机认知协同 · 机记人想（对内句 _Let humans think. Let computers remember._）；愿景可大；**当前履约面**=已存痕迹高置信邻域；哲学句**不得**替代 **Highlight 定版句**，**不得**暗示「想起来就一定找得到」
+- **双线程（ADR-016）：** 明线=划重点·重点本·按大意带回体验；暗线=记忆探索；方案五问必过、回归可 N/A；行为≠脑规律；研究笔记在 `dual-thread-notes/`；**禁止**为研究损体验或放松 §5.9；不得把未实现能力写成已上线
 - **云同步面（ADR-017）：** 上云/拉回仅 `text_excerpt`；书签 Memory 本机灌库、不上云、不经云并书签林；Backup 仍含全书签
 - **身份隔离（ADR-018）：** 未登录≟Free 本机能力（书签+摘录）；Pro=摘录换机同步；登录迁移门闸仅未登录无主摘录，禁止静默 absorb；用户主动退出默认清空本机账号资料（`clear_local`；设备撤销仍可回迁）；**官网/扩展退出解耦**（各退各的）
 - **同浏览器 UI 桥（ADR-019）：** Port 同步登录 UI / 资料展示；禁止 Port 传 token；可见才刷 DOM；接通只剩官网→扩展 mint+handoff（批 B：反向 `/auth/from-extension` + `website-session` 已下线）
@@ -51,7 +52,7 @@ alwaysApply: true
 - **匿名认证（ADR-028 · 部分取代）：** device token + 存量 `is_anonymous` 90 天清理仍有效；GoTrue 匿名试用已退役；未登录云 AI = 安装级试用令牌（`ytt_`；LLM 15 / embed 30 lifetime）
 - **统一绑定 OTP（ADR-029 · 已取代）：** 扩展内 bind/promote/claim 已删；登录走官网 `/login` Connect → `ydt_`
 - **在场回响（ADR-030）：** Contextual Echo 纯本机匹配；阅读时回响两层分发；搜索时回响用户面叫法暂缓；主动递送仅库内真实 MemoryItem
-- **方向定稿指标（2026-12）：** 产品北极星 = **库复用率（30 天）**（§0.1 / §7.00）；邻域/Verified/TTE = 守侧共尺（§5.9）；付费锚 **Stock > Flow**（§5.1 / A.3）；D-01 入库 Capture 为根
+- **方向定稿指标（2026-12）：** 产品北极星 = **库复用率（30 天）**（§0.1 / §7.00）；邻域/Verified/TTE = 守侧共尺（§5.9）；付费锚 **Stock > Flow** = 云托管/同步/备份（§5.1 / A.3），**不卖**「找得更准」；D-01 入库 Capture 为根；**对外** = Highlight 定版（见上）
 
 ## 架构铁律（开机必记）
 
