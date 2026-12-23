@@ -23,6 +23,7 @@ import {
   buildMemoryMediaRefId
 } from '@/infrastructure/indexeddb/memory-media-types'
 import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
+import { kickMediaUploadQueue } from '@/application/sync/media-upload-queue'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -242,7 +243,11 @@ export async function importSignOutPreservationZip(
               thumbWidth: 0,
               thumbHeight: 0,
               thumbMimeType: null,
-              lastAccessedAt: new Date().toISOString()
+              lastAccessedAt: new Date().toISOString(),
+              // 账号桶恢复：清除已传标记，计入 pending 并交由上传队列补传
+              cloudUploadedWebAt: null,
+              cloudUploadedOrigAt: null,
+              bytesLocalPending: false
             }
 
             const refs = liveRefs.map(ref => ({
@@ -277,6 +282,10 @@ export async function importSignOutPreservationZip(
           }
         }
       }
+    }
+
+    if (restoredAssets > 0) {
+      kickMediaUploadQueue()
     }
 
     flowOk('Import', '恢复退出保全 zip', startedAt, {

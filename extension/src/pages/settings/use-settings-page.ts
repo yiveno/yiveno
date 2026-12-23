@@ -560,7 +560,13 @@ export function useSettingsPage() {
   const localProfilePreferenceCount = ref(0)
   /** localProfile 存活附注（GET_SYNC_STATUS.localProfileBookmarkNoteCount） */
   const localProfileBookmarkNoteCount = ref(0)
-  /** ready 图片 distinct blob 数（GET_SYNC_STATUS.readyImageCount） */
+  /** 账号桶可同步 pending 图（GET_SYNC_STATUS.pendingImageCount） */
+  const pendingImageCount = ref(0)
+  /** localProfile 桶 ready 图（GET_SYNC_STATUS.localProfileImageCount） */
+  const localProfileImageCount = ref(0)
+  /** 账号桶无法云保全的图（GET_SYNC_STATUS.unpreservableImageCount） */
+  const unpreservableImageCount = ref(0)
+  /** @deprecated 三计数之和（GET_SYNC_STATUS.readyImageCount） */
   const readyImageCount = ref(0)
   /** 亲写偏好并对齐超限阻断（GET_SYNC_STATUS.assetPreferenceMergeBlocked） */
   const assetPreferenceMergeBlocked = ref(false)
@@ -583,6 +589,9 @@ export function useSettingsPage() {
       pendingBookmarkNoteCount: pendingBookmarkNoteCount.value,
       localProfilePreferenceCount: localProfilePreferenceCount.value,
       localProfileBookmarkNoteCount: localProfileBookmarkNoteCount.value,
+      pendingImageCount: pendingImageCount.value,
+      localProfileImageCount: localProfileImageCount.value,
+      unpreservableImageCount: unpreservableImageCount.value,
       readyImageCount: readyImageCount.value
     })
   )
@@ -1892,6 +1901,9 @@ export function useSettingsPage() {
       const nextLocalProfileBookmarkNote = readSyncStatusCount(
         response.localProfileBookmarkNoteCount
       )
+      const nextPendingImage = readSyncStatusCount(response.pendingImageCount)
+      const nextLocalProfileImage = readSyncStatusCount(response.localProfileImageCount)
+      const nextUnpreservableImage = readSyncStatusCount(response.unpreservableImageCount)
       const nextReadyImage = readSyncStatusCount(response.readyImageCount)
       if (
         nextPendingPush == null ||
@@ -1901,6 +1913,9 @@ export function useSettingsPage() {
         nextPendingBookmarkNote == null ||
         nextLocalProfilePreference == null ||
         nextLocalProfileBookmarkNote == null ||
+        nextPendingImage == null ||
+        nextLocalProfileImage == null ||
+        nextUnpreservableImage == null ||
         nextReadyImage == null
       ) {
         syncStatusError.value = t('settings_error_sync_status')
@@ -1916,6 +1931,9 @@ export function useSettingsPage() {
       pendingBookmarkNoteCount.value = nextPendingBookmarkNote
       localProfilePreferenceCount.value = nextLocalProfilePreference
       localProfileBookmarkNoteCount.value = nextLocalProfileBookmarkNote
+      pendingImageCount.value = nextPendingImage
+      localProfileImageCount.value = nextLocalProfileImage
+      unpreservableImageCount.value = nextUnpreservableImage
       readyImageCount.value = nextReadyImage
       // deprecated 存在计数：仅展示；缺字段保持旧值不填 0
       const nextBookmarkNoteExistence = readSyncStatusCount(response.bookmarkNoteCount)
@@ -3098,6 +3116,9 @@ export function useSettingsPage() {
     pendingBookmarkNoteCount.value = 0
     localProfilePreferenceCount.value = 0
     localProfileBookmarkNoteCount.value = 0
+    pendingImageCount.value = 0
+    localProfileImageCount.value = 0
+    unpreservableImageCount.value = 0
     readyImageCount.value = 0
     assetPreferenceMergeBlocked.value = false
     pushDeadLetterCount.value = 0
@@ -3294,7 +3315,7 @@ export function useSettingsPage() {
     signOutError.value = ''
     let okToClear = false
     try {
-      const response = await runIncrementalMemorySync()
+      const response = await runIncrementalMemorySync({ flushMediaUploadForSignOut: true })
       if (!response.ok) {
         if (response.error === 'generation_invalidated') {
           void loadSyncContext()
@@ -3319,7 +3340,9 @@ export function useSettingsPage() {
         localProfileSyncableCount.value > 0 ||
         localProfilePreferenceCount.value > 0 ||
         localProfileBookmarkNoteCount.value > 0 ||
-        readyImageCount.value > 0
+        pendingImageCount.value > 0 ||
+        localProfileImageCount.value > 0 ||
+        unpreservableImageCount.value > 0
       if (stillUnpreserved) {
         signOutError.value = t('settings_sign_out_sync_failed')
         return
@@ -4058,6 +4081,9 @@ export function useSettingsPage() {
     pendingBookmarkNoteCount,
     localProfilePreferenceCount,
     localProfileBookmarkNoteCount,
+    pendingImageCount,
+    localProfileImageCount,
+    unpreservableImageCount,
     readyImageCount,
     assetPreferenceMergeBlocked,
     pushDeadLetterCount,

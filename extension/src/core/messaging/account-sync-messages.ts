@@ -337,8 +337,19 @@ export type GetSyncStatusResponse =
        */
       localProfileBookmarkNoteCount: number
       /**
-       * 账号桶 + localProfile 桶 ready 图片 distinct blob 数（不上云；恒 localOnly）。
-       * 同 owner 不重复；孤儿桶不计。
+       * 账号桶可云同步、未传完 ready 图 distinct sha256（cloud_pending 不计）。
+       * 退出 pending 口径；与 pendingPushCount 同类。
+       */
+      pendingImageCount: number
+      /** localProfile 桶 ready 图 distinct；恒 localOnly。 */
+      localProfileImageCount: number
+      /**
+       * 账号桶 ready 图因未 ack v7 / 配额 / 未开同步 / 非 Pro / 死信等无法云保全（localOnly）。
+       */
+      unpreservableImageCount: number
+      /**
+       * @deprecated H 批改用三计数；值 = pending + localProfile + unpreservable 之和。
+       * 缺字段禁止 UI 填 0 当已同步。
        */
       readyImageCount: number
       /** 图片字节隐私 ack ≥ v7（文本 / asset 仍用 privacyNoticeAcked ≥ v6）。 */
@@ -418,6 +429,10 @@ export type SetMcpReadOnlyResponse =
 export type RunIncrementalMemorySyncMessage = {
   scope: BackgroundMessageScope
   type: 'RUN_INCREMENTAL_MEMORY_SYNC'
+  /** 退出同步后清空：增量成功后阻塞冲刷媒体上传队列。 */
+  payload?: {
+    flushMediaUploadForSignOut?: boolean
+  }
 }
 
 export type RunIncrementalMemorySyncResponse =

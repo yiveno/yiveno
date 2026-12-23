@@ -1,5 +1,5 @@
 /**
- * 退出弹窗分支：pending 口径；删分支行必红。
+ * 退出弹窗分支：pending 口径 + 图片三计数；删分支行必红。
  */
 
 import { describe, expect, it } from 'vitest'
@@ -15,14 +15,22 @@ import {
   type ResolveSignOutDialogBranchInput
 } from '@/pages/settings/resolve-sign-out-dialog-branch'
 
+const zeroImages = {
+  pendingImageCount: 0,
+  localProfileImageCount: 0,
+  unpreservableImageCount: 0,
+  readyImageCount: 0
+}
+
 describe('resolveSignOutLocalOnlyCount / export warn', () => {
-  it('localOnly = localProfile 摘录 + localProfile 偏好/附注 + ready 图', () => {
+  it('localOnly = localProfile 摘录 + 偏好/附注 + 图三计数 local 部分', () => {
     expect(
       resolveSignOutLocalOnlyCount({
         localProfileSyncableCount: 2,
         localProfileBookmarkNoteCount: 2,
         localProfilePreferenceCount: 1,
-        readyImageCount: 4
+        localProfileImageCount: 2,
+        unpreservableImageCount: 2
       })
     ).toBe(9)
   })
@@ -33,40 +41,67 @@ describe('resolveSignOutLocalOnlyCount / export warn', () => {
         pendingPushCount: 4,
         pendingPreferenceCount: 1,
         pendingBookmarkNoteCount: 2,
+        pendingImageCount: 0,
         localProfileSyncableCount: 0,
         localProfileBookmarkNoteCount: 2,
         localProfilePreferenceCount: 0,
-        readyImageCount: 0,
+        localProfileImageCount: 0,
+        unpreservableImageCount: 0,
         accountPendingPreservableBySync: false
       })
     ).toBe(9)
-    // accountPendingPreservableBySync:true → 只计 localOnly（删 L103-105 必红）
     expect(
       resolveSignOutExportWarnCount({
         pendingPushCount: 4,
         pendingPreferenceCount: 1,
         pendingBookmarkNoteCount: 2,
+        pendingImageCount: 0,
         localProfileSyncableCount: 1,
         localProfileBookmarkNoteCount: 2,
         localProfilePreferenceCount: 0,
-        readyImageCount: 0,
+        localProfileImageCount: 0,
+        unpreservableImageCount: 0,
         accountPendingPreservableBySync: true
       })
     ).toBe(3)
   })
+
+  it('pending 图计入账号 pending；同步后退出可清空', () => {
+    expect(
+      resolveSignOutDialogBranch({
+        ...zeroImages,
+        syncStatusKnown: true,
+        syncStatusLoading: false,
+        subscriptionKnown: true,
+        subscriptionLoading: false,
+        canSync: true,
+        syncEnabled: true,
+        pendingPushCount: 0,
+        localProfileSyncableCount: 0,
+        localSyncableCount: 0,
+        pendingPreferenceCount: 0,
+        pendingBookmarkNoteCount: 0,
+        localProfilePreferenceCount: 0,
+        localProfileBookmarkNoteCount: 0,
+        pendingImageCount: 2
+      })
+    ).toEqual({ kind: 'unsynced_can_sync', unsyncedCount: 2 })
+  })
 })
 
 describe('resolveSignOutExportComposition', () => {
-  it('按固定顺序只列非零；账号 pending 偏好/附注入构成', () => {
+  it('按固定顺序只列非零；saved_images = 三计数之和', () => {
     expect(
       resolveSignOutExportComposition({
         pendingPushCount: 0,
         pendingPreferenceCount: 0,
         pendingBookmarkNoteCount: 0,
+        pendingImageCount: 0,
         localProfileSyncableCount: 0,
         localProfileBookmarkNoteCount: 2,
         localProfilePreferenceCount: 0,
-        readyImageCount: 0
+        localProfileImageCount: 0,
+        unpreservableImageCount: 0
       })
     ).toEqual([{ category: 'bookmark_notes', count: 2 }])
 
@@ -75,10 +110,12 @@ describe('resolveSignOutExportComposition', () => {
         pendingPushCount: 0,
         pendingPreferenceCount: 3,
         pendingBookmarkNoteCount: 0,
+        pendingImageCount: 1,
         localProfileSyncableCount: 0,
         localProfileBookmarkNoteCount: 0,
         localProfilePreferenceCount: 0,
-        readyImageCount: 2
+        localProfileImageCount: 1,
+        unpreservableImageCount: 0
       })
     ).toEqual([
       { category: 'written_preferences', count: 3 },
@@ -89,10 +126,12 @@ describe('resolveSignOutExportComposition', () => {
       pendingPushCount: 5,
       pendingPreferenceCount: 0,
       pendingBookmarkNoteCount: 1,
+      pendingImageCount: 0,
       localProfileSyncableCount: 0,
       localProfileBookmarkNoteCount: 0,
       localProfilePreferenceCount: 0,
-      readyImageCount: 0
+      localProfileImageCount: 0,
+      unpreservableImageCount: 0
     })
     expect(parts).toEqual([
       { category: 'unsynced_excerpts', count: 5 },
@@ -103,10 +142,12 @@ describe('resolveSignOutExportComposition', () => {
         pendingPushCount: 5,
         pendingPreferenceCount: 0,
         pendingBookmarkNoteCount: 1,
+        pendingImageCount: 0,
         localProfileSyncableCount: 0,
         localProfileBookmarkNoteCount: 0,
         localProfilePreferenceCount: 0,
-        readyImageCount: 0,
+        localProfileImageCount: 0,
+        unpreservableImageCount: 0,
         accountPendingPreservableBySync: false
       })
     )
@@ -118,10 +159,12 @@ describe('resolveSignOutExportComposition', () => {
         pendingPushCount: 0,
         pendingPreferenceCount: 0,
         pendingBookmarkNoteCount: 0,
+        pendingImageCount: 0,
         localProfileSyncableCount: 0,
         localProfileBookmarkNoteCount: 0,
         localProfilePreferenceCount: 0,
-        readyImageCount: 0
+        localProfileImageCount: 0,
+        unpreservableImageCount: 0
       })
     ).toEqual([])
   })
@@ -133,10 +176,12 @@ describe('resolveSignOutExportCompositionFooterKind', () => {
       pendingPushCount: 0,
       pendingPreferenceCount: 0,
       pendingBookmarkNoteCount: 2,
+      pendingImageCount: 0,
       localProfileSyncableCount: 0,
       localProfileBookmarkNoteCount: 0,
       localProfilePreferenceCount: 0,
-      readyImageCount: 0
+      localProfileImageCount: 0,
+      unpreservableImageCount: 0
     })
     expect(resolveSignOutExportCompositionFooterKind(parts)).toBe('non_excerpt_only')
   })
@@ -146,10 +191,12 @@ describe('resolveSignOutExportCompositionFooterKind', () => {
       pendingPushCount: 3,
       pendingPreferenceCount: 0,
       pendingBookmarkNoteCount: 0,
+      pendingImageCount: 0,
       localProfileSyncableCount: 0,
       localProfileBookmarkNoteCount: 0,
       localProfilePreferenceCount: 0,
-      readyImageCount: 0
+      localProfileImageCount: 0,
+      unpreservableImageCount: 0
     })
     expect(resolveSignOutExportCompositionFooterKind(parts)).toBe('excerpts_only')
   })
@@ -159,10 +206,12 @@ describe('resolveSignOutExportCompositionFooterKind', () => {
       pendingPushCount: 2,
       pendingPreferenceCount: 0,
       pendingBookmarkNoteCount: 1,
+      pendingImageCount: 0,
       localProfileSyncableCount: 0,
       localProfileBookmarkNoteCount: 0,
       localProfilePreferenceCount: 0,
-      readyImageCount: 3
+      localProfileImageCount: 1,
+      unpreservableImageCount: 2
     })
     expect(resolveSignOutExportCompositionFooterKind(parts)).toBe('mixed')
   })
@@ -183,7 +232,7 @@ describe('resolveSignOutDialogBranch', () => {
     pendingBookmarkNoteCount: 0,
     localProfilePreferenceCount: 0,
     localProfileBookmarkNoteCount: 0,
-    readyImageCount: 0
+    ...zeroImages
   }
 
   it('加载中 → loading', () => {
@@ -251,11 +300,11 @@ describe('resolveSignOutDialogBranch', () => {
     ).toEqual({ kind: 'unsynced_cannot_sync', unsyncedCount: 2 })
   })
 
-  it('ready 图仍 localOnly', () => {
+  it('无法云保全的账号图 → 导出分支', () => {
     expect(
       resolveSignOutDialogBranch({
         ...base,
-        readyImageCount: 3
+        unpreservableImageCount: 3
       })
     ).toEqual({ kind: 'unsynced_cannot_sync', unsyncedCount: 3 })
   })

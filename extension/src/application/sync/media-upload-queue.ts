@@ -5,10 +5,16 @@
 import { MEMORY_MEDIA_UPLOAD_CONCURRENCY } from '@/infrastructure/indexeddb/memory-media-types'
 import {
   collectMediaUploadWork,
+  isMediaQuotaBlocked,
   pushPendingMediaRefs,
   uploadMediaVariant
 } from '@/application/sync/media-byte-sync'
+import { hasAckedImageSyncPrivacy } from '@/core/identity/privacy-prefs'
 import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
+import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service'
+import { getSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
+import { isProActiveFromSnapshot } from '@/infrastructure/identity/subscription-service'
+import { recordExtensionMediaSyncProbe } from '@/infrastructure/sync/media-sync-probe'
 import { logger } from '@/infrastructure/logging/logger'
 
 export const MEDIA_UPLOAD_ALARM_NAME = 'yiveno.media-byte-upload' as const
@@ -66,6 +72,106 @@ export function kickMediaUploadQueue(): void {
       }
     }
   })()
+}
+
+export type FlushMediaUploadForSignOutResult = {
+  syncDisabled: boolean
+  privacyBlocked: boolean
+  notPro: boolean
+  quotaBlocked: boolean
+}
+
+/**
+ * 退出「同步后清空」专用：阻塞直至当前可传队列排空（不因闹钟续跑）。
+ * flush_then_keep / device_invalid **不**调用本函数（只 flush 摘录+asset，不冲刷图字节）。
+ */
+export async function flushMediaUploadQueueForSignOut(): Promise<FlushMediaUploadForSignOutResult> {
+  const binding = await getAccountBinding()
+  if (!binding) {
+    return {
+      syncDisabled: true,
+      privacyBlocked: false,
+      notPro: false,
+      quotaBlocked: false
+    }
+  }
+  const prefs = await getSyncPrefs()
+  if (!prefs.enabled) {
+    recordExtensionMediaSyncProbe('sign_out_flush_skipped', { reason: 'sync_disabled' })
+    return {
+      syncDisabled: true,
+      privacyBlocked: false,
+      notPro: false,
+      quotaBlocked: false
+    }
+  }
+  const privacy = await getPrivacyPrefs()
+  if (!hasAckedImageSyncPrivacy(privacy)) {
+    recordExtensionMediaSyncProbe('sign_out_flush_skipped', { reason: 'privacy_blocked' })
+    return {
+      syncDisabled: false,
+      privacyBlocked: true,
+      notPro: false,
+      quotaBlocked: false
+    }
+  }
+  if (!(await isProActiveFromSnapshot())) {
+    recordExtensionMediaSyncProbe('sign_out_flush_skipped', { reason: 'not_pro' })
+    return {
+      syncDisabled: false,
+      privacyBlocked: false,
+      notPro: true,
+      quotaBlocked: false
+    }
+  }
+  if (isMediaQuotaBlocked()) {
+    recordExtensionMediaSyncProbe('sign_out_flush_skipped', { reason: 'quota_blocked' })
+    return {
+      syncDisabled: false,
+      privacyBlocked: false,
+      notPro: false,
+      quotaBlocked: true
+    }
+  }
+
+  recordExtensionMediaSyncProbe('sign_out_flush_started')
+  const ownerId = binding.accountId
+  let rounds = 0
+  for (;;) {
+    const batch = await collectMediaUploadWork(ownerId, MEMORY_MEDIA_UPLOAD_CONCURRENCY)
+    if (batch.length === 0) {
+      break
+    }
+    rounds += 1
+    await Promise.all(
+      batch.map(async item => {
+        uploadingSha256.add(item.sha256)
+        try {
+          await uploadMediaVariant(item)
+        } finally {
+          uploadingSha256.delete(item.sha256)
+        }
+      })
+    )
+    if (isMediaQuotaBlocked()) {
+      await pushPendingMediaRefs(ownerId)
+      recordExtensionMediaSyncProbe('sign_out_flush_done', { rounds, quotaBlocked: true })
+      return {
+        syncDisabled: false,
+        privacyBlocked: false,
+        notPro: false,
+        quotaBlocked: true
+      }
+    }
+  }
+  await pushPendingMediaRefs(ownerId)
+  recordExtensionMediaSyncProbe('sign_out_flush_done', { rounds, quotaBlocked: false })
+  return {
+    syncDisabled: false,
+    privacyBlocked: false,
+    notPro: false,
+    quotaBlocked: false
+  }
 }
 
 async function drainMediaUploadQueue(): Promise<void> {

@@ -944,10 +944,15 @@ export async function setMcpReadOnly(enabled: boolean): Promise<SetMcpReadOnlyRe
 }
 
 /** 立即跑一轮增量云同步（与定时闹钟同路径）。 */
-export async function runIncrementalMemorySync(): Promise<RunIncrementalMemorySyncResponse> {
+export async function runIncrementalMemorySync(options?: {
+  flushMediaUploadForSignOut?: boolean
+}): Promise<RunIncrementalMemorySyncResponse> {
   return sendBackgroundMessage<RunIncrementalMemorySyncResponse>({
     scope: 'background',
-    type: 'RUN_INCREMENTAL_MEMORY_SYNC'
+    type: 'RUN_INCREMENTAL_MEMORY_SYNC',
+    ...(options?.flushMediaUploadForSignOut === true
+      ? { payload: { flushMediaUploadForSignOut: true } }
+      : {})
   })
 }
 

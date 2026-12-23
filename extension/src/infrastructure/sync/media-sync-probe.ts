@@ -16,6 +16,9 @@ export type ExtensionMediaSyncProbeEvent =
   | 'download_failed'
   | 'download_verify_failed'
   | 'download_quota_fused'
+  | 'sign_out_flush_started'
+  | 'sign_out_flush_done'
+  | 'sign_out_flush_skipped'
 
 const counts: Record<ExtensionMediaSyncProbeEvent, number> = {
   upload_success: 0,
@@ -28,7 +31,10 @@ const counts: Record<ExtensionMediaSyncProbeEvent, number> = {
   download_success: 0,
   download_failed: 0,
   download_verify_failed: 0,
-  download_quota_fused: 0
+  download_quota_fused: 0,
+  sign_out_flush_started: 0,
+  sign_out_flush_done: 0,
+  sign_out_flush_skipped: 0
 }
 
 /** 单次事件 +1（仅内存聚合；日志不含 sha / URL）。 */

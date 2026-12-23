@@ -1,7 +1,7 @@
 /**
- * 退出登录弹窗分支：pending 口径五类计数。
- * localOnly = localProfile 摘录 + localProfile 偏好/附注 + ready 图片；
- * 账号 asset pending（偏好/附注）与摘录 pending 同类。
+ * 退出登录弹窗分支：pending 口径五类计数 + 图片三计数（H 批）。
+ * localOnly = localProfile 摘录 + localProfile 偏好/附注 + localProfile 图 + 无法云保全的账号图；
+ * 账号 pending（摘录 / 偏好 / 附注 / 可同步图）同类。
  */
 
 export type SignOutDialogBranch =
@@ -48,38 +48,63 @@ export type ResolveSignOutDialogBranchInput = {
   localProfilePreferenceCount: number
   /** localProfile 桶存活附注（恒 localOnly） */
   localProfileBookmarkNoteCount: number
-  /** ready 图片 distinct blob 数（不上云；恒 localOnly） */
+  /** 账号桶可云同步、未传完图片 distinct（GET_SYNC_STATUS.pendingImageCount） */
+  pendingImageCount: number
+  /** localProfile 桶 ready 图 distinct（GET_SYNC_STATUS.localProfileImageCount） */
+  localProfileImageCount: number
+  /** 账号桶无法云保全的 ready 图（GET_SYNC_STATUS.unpreservableImageCount） */
+  unpreservableImageCount: number
+  /**
+   * @deprecated 三计数之和；缺字段时禁止当作 0（调用方须 syncStatusKnown）
+   */
   readyImageCount: number
 }
 
-/** 账号侧可走同步保全的 pending 合计（摘录 + 偏好 + 附注）。 */
+/** 账号侧可走同步保全的 pending 合计（摘录 + 偏好 + 附注 + 可同步图）。 */
 export function resolveSignOutAccountPendingCount(input: {
   pendingPushCount: number
   pendingPreferenceCount: number
   pendingBookmarkNoteCount: number
+  pendingImageCount: number
 }): number {
   return (
     Math.max(0, input.pendingPushCount) +
     Math.max(0, input.pendingPreferenceCount) +
-    Math.max(0, input.pendingBookmarkNoteCount)
+    Math.max(0, input.pendingBookmarkNoteCount) +
+    Math.max(0, input.pendingImageCount)
   )
 }
 
 /**
  * 本机独有、同步保全不了的资产数：
- * localProfile 摘录 + localProfile 偏好/附注 + ready 图片。
+ * localProfile 摘录 + localProfile 偏好/附注 + localProfile 图 + 无法云保全的账号图。
  */
 export function resolveSignOutLocalOnlyCount(input: {
   localProfileSyncableCount: number
   localProfilePreferenceCount: number
   localProfileBookmarkNoteCount: number
-  readyImageCount: number
+  localProfileImageCount: number
+  unpreservableImageCount: number
 }): number {
   return (
     Math.max(0, input.localProfileSyncableCount) +
     Math.max(0, input.localProfilePreferenceCount) +
     Math.max(0, input.localProfileBookmarkNoteCount) +
-    Math.max(0, input.readyImageCount)
+    Math.max(0, input.localProfileImageCount) +
+    Math.max(0, input.unpreservableImageCount)
+  )
+}
+
+/** 退出相关图片三计数之和（与 deprecated readyImageCount 对账）。 */
+export function sumSignOutImageCounts(input: {
+  pendingImageCount: number
+  localProfileImageCount: number
+  unpreservableImageCount: number
+}): number {
+  return (
+    Math.max(0, input.pendingImageCount) +
+    Math.max(0, input.localProfileImageCount) +
+    Math.max(0, input.unpreservableImageCount)
   )
 }
 
@@ -91,10 +116,12 @@ export function resolveSignOutExportWarnCount(input: {
   pendingPushCount: number
   pendingPreferenceCount: number
   pendingBookmarkNoteCount: number
+  pendingImageCount: number
   localProfileSyncableCount: number
   localProfilePreferenceCount: number
   localProfileBookmarkNoteCount: number
-  readyImageCount: number
+  localProfileImageCount: number
+  unpreservableImageCount: number
   /** 账号 pending 是否也能靠同步保全（仅 Pro 且无本机独有时为 true） */
   accountPendingPreservableBySync: boolean
 }): number {
@@ -120,18 +147,19 @@ export type SignOutExportCompositionPart = {
 
 /**
  * 导出分支警告下的构成明细：只列非零类别，顺序固定。
- * 未同步的摘录 = pendingPushCount + localProfileSyncableCount。
- * 附注/偏好 = 账号 pending + localProfile 残留（导出分支才展示；已同步账号侧为 0）。
+ * 已保存的图片 = pendingImageCount + localProfileImageCount + unpreservableImageCount。
  * 明细之和须等于 `resolveSignOutExportWarnCount(..., accountPendingPreservableBySync: false)`。
  */
 export function resolveSignOutExportComposition(input: {
   pendingPushCount: number
   pendingPreferenceCount: number
   pendingBookmarkNoteCount: number
+  pendingImageCount: number
   localProfileSyncableCount: number
   localProfilePreferenceCount: number
   localProfileBookmarkNoteCount: number
-  readyImageCount: number
+  localProfileImageCount: number
+  unpreservableImageCount: number
 }): SignOutExportCompositionPart[] {
   const parts: SignOutExportCompositionPart[] = []
   const unsyncedExcerpts =
@@ -149,7 +177,7 @@ export function resolveSignOutExportComposition(input: {
   if (writtenPreferences > 0) {
     parts.push({ category: 'written_preferences', count: writtenPreferences })
   }
-  const savedImages = Math.max(0, input.readyImageCount)
+  const savedImages = sumSignOutImageCounts(input)
   if (savedImages > 0) {
     parts.push({ category: 'saved_images', count: savedImages })
   }
@@ -220,7 +248,7 @@ export function resolveSignOutDialogBranch(
     }
   }
 
-  // 仅账号待同步（摘录 / 偏好 / 附注）：分支依赖订阅
+  // 仅账号待同步（摘录 / 偏好 / 附注 / 可同步图）：分支依赖订阅
   if (accountPending > 0) {
     if (input.subscriptionLoading && !input.subscriptionKnown) {
       return { kind: 'loading' }

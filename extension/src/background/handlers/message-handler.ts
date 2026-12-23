@@ -224,7 +224,7 @@ async function dispatchBackgroundMessage(
     case 'SET_MCP_READ_ONLY':
       return handleSetMcpReadOnly(message.payload.enabled)
     case 'RUN_INCREMENTAL_MEMORY_SYNC':
-      return handleIncrementalMemorySync()
+      return handleIncrementalMemorySync(message.payload)
     case 'ACK_PRIVACY_NOTICE':
       return handleAckPrivacyNotice()
     case 'DELETE_CLOUD_MEMORY':

@@ -157,6 +157,9 @@ function okSyncStatus(overrides?: Record<string, unknown>) {
     pendingBookmarkNoteCount: 0,
     localProfilePreferenceCount: 0,
     localProfileBookmarkNoteCount: 0,
+    pendingImageCount: 0,
+    localProfileImageCount: 0,
+    unpreservableImageCount: 0,
     readyImageCount: 0,
     hasClearableLocalResidue: false,
     lastPulledAt: null,
@@ -646,11 +649,12 @@ describe('退出弹窗三分支', () => {
     })
   })
 
-  it('仅 ready 图片非零 → 导出分支', async () => {
+  it('无法云保全的账号图非零 → 导出分支', async () => {
     fetchSyncStatusMock.mockResolvedValue(
       okSyncStatus({
         pendingPushCount: 0,
         localSyncableCount: 0,
+        unpreservableImageCount: 2,
         readyImageCount: 2
       })
     )
@@ -684,6 +688,7 @@ describe('退出弹窗三分支', () => {
     await harness.api.openSignOutDialog()
     await harness.api.runSignOutSyncThenClear()
 
+    expect(runIncrementalMemorySyncMock).toHaveBeenCalledWith({ flushMediaUploadForSignOut: true })
     expect(authSignOutMock).not.toHaveBeenCalled()
     expect(harness.api.signOutError.value).toBe('settings_sign_out_sync_failed')
   })

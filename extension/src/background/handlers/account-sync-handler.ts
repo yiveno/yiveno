@@ -98,11 +98,13 @@ import {
 import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service'
 import { hasAckedBaseSyncPrivacy, hasAckedImageSyncPrivacy } from '@/core/identity/privacy-prefs'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+import { countSignOutImageBuckets } from '@/application/sync/sign-out-image-counts'
 import { summarizeMediaByteSyncSurface } from '@/application/sync/media-byte-sync-surface'
 import { isMediaQuotaBlocked } from '@/application/sync/media-byte-sync'
 import { runMediaRefPullRound } from '@/application/sync/media-byte-sync-pull'
 import { kickMediaDownloadQueue } from '@/application/sync/media-download-queue'
 import {
+  flushMediaUploadQueueForSignOut,
   kickMediaUploadQueue,
   snapshotMediaUploadingSha256
 } from '@/application/sync/media-upload-queue'
@@ -906,18 +908,58 @@ export async function handleGetSyncStatus(options?: {
       )
     ])
 
-    const liveExcerpts = ownerItemsForMediaAndNotes.flatMap(({ items }) =>
-      items.filter(item => item.type === 'text_excerpt')
+    const mediaStoresByOwner = await Promise.all(
+      mediaOwnerIdsForCount.map(async ownerId => {
+        const [refs, blobs] = await Promise.all([
+          memoryMediaRepository.listRefsByOwner(ownerId),
+          memoryMediaRepository.listBlobsByOwner(ownerId)
+        ])
+        return { ownerId, refs, blobs }
+      })
     )
-    const readyImageCount = await memoryMediaRepository.countDistinctReadySha256ForItems(
-      liveExcerpts.map(item => ({ ownerId: item.ownerId, id: item.id }))
+    const refsByOwnerId = new Map(mediaStoresByOwner.map(row => [row.ownerId, row.refs] as const))
+    const blobsByOwnerId = new Map(mediaStoresByOwner.map(row => [row.ownerId, row.blobs] as const))
+
+    const liveExcerptItemRefs = (
+      rows: { ownerId: string; items: MemoryItem[] }[],
+      ownerId: string
+    ) =>
+      (rows.find(pair => pair.ownerId === ownerId)?.items ?? [])
+        .filter(item => item.type === 'text_excerpt' && item.deletedAt == null)
+        .map(item => ({ ownerId: item.ownerId, id: item.id }))
+
+    const accountLiveExcerptItems = binding
+      ? liveExcerptItemRefs(ownerItemsForMediaAndNotes, binding.accountId)
+      : []
+    const localProfileLiveExcerptItems = liveExcerptItemRefs(
+      ownerItemsForMediaAndNotes,
+      profile.localProfileId
     )
 
+    const proActive = binding ? await isProActiveFromSnapshot() : false
+    const imageBuckets = countSignOutImageBuckets({
+      accountOwnerId: binding?.accountId ?? null,
+      localProfileOwnerId: profile.localProfileId,
+      sameOwnerAsLocal,
+      accountLiveExcerptItems,
+      localProfileLiveExcerptItems,
+      refsByOwnerId,
+      blobsByOwnerId,
+      signedIn: Boolean(binding),
+      syncEnabled: syncPrefs.enabled,
+      imagePrivacyAcked: imagePrivacyNoticeAcked,
+      proActive,
+      quotaBlocked: isMediaQuotaBlocked(),
+      deadLetterKeys: new Set(Object.keys(syncPrefs.mediaPushDeadLetters ?? {}))
+    })
+    const readyImageCount =
+      imageBuckets.pendingImageCount +
+      imageBuckets.localProfileImageCount +
+      imageBuckets.unpreservableImageCount
+
     const mediaOwnerId = binding?.accountId ?? profile.localProfileId
-    const [mediaRefsForStatus, mediaBlobsForStatus] = await Promise.all([
-      memoryMediaRepository.listRefsByOwner(mediaOwnerId),
-      memoryMediaRepository.listBlobsByOwner(mediaOwnerId)
-    ])
+    const mediaRefsForStatus = refsByOwnerId.get(mediaOwnerId) ?? []
+    const mediaBlobsForStatus = blobsByOwnerId.get(mediaOwnerId) ?? []
     const syncPrefsForMedia = syncPrefs
     const deadLetterKeys = new Set(Object.keys(syncPrefsForMedia.mediaPushDeadLetters ?? {}))
     const mediaSurface = summarizeMediaByteSyncSurface({
@@ -1006,13 +1048,17 @@ export async function handleGetSyncStatus(options?: {
     }
     const hasKeptOwnerPreferences = preferenceOwnerIds.some(id => keptOwnerIds.has(id))
     // 两桶含墓碑（与 purgeOwnerLocalData / 偏好孤儿桶一致）；needLocal=false 时 rows=[]
+    const hasMediaRefTombstoneResidue = mediaStoresByOwner.some(({ refs }) =>
+      refs.some(ref => ref.deletedAt != null)
+    )
     const hasClearableLocalResidue =
       orphanSummary.orphanBucketCount > 0 ||
       hasKeptOwnerPreferences ||
       accountNotesAll.length > 0 ||
       localProfileNotesRows.length > 0 ||
       accountNoteEntriesAll.length > 0 ||
-      localProfileNoteEntriesRows.length > 0
+      localProfileNoteEntriesRows.length > 0 ||
+      hasMediaRefTombstoneResidue
 
     const localFields = {
       syncEnabled: syncPrefs.enabled,
@@ -1029,6 +1075,9 @@ export async function handleGetSyncStatus(options?: {
       pendingBookmarkNoteCount,
       localProfilePreferenceCount,
       localProfileBookmarkNoteCount,
+      pendingImageCount: imageBuckets.pendingImageCount,
+      localProfileImageCount: imageBuckets.localProfileImageCount,
+      unpreservableImageCount: imageBuckets.unpreservableImageCount,
       readyImageCount,
       imagePrivacyNoticeAcked,
       mediaUploadPendingCount: mediaSurface.pendingUploadCount,
@@ -1923,8 +1972,14 @@ async function loadLocalItemsForIncrementalSync(input: {
  * 增量云同步入口：入队串行（与 setEnabled 共用队列）。
  * 定时闹钟 / 手动「立即同步」/ 开启对齐后首轮均经此入口。
  */
-export function handleIncrementalMemorySync(): Promise<RunIncrementalMemorySyncResponse> {
-  return enqueueMemorySyncLifecycle(() => handleIncrementalMemorySyncUnlocked())
+export function handleIncrementalMemorySync(options?: {
+  flushMediaUploadForSignOut?: boolean
+}): Promise<RunIncrementalMemorySyncResponse> {
+  return enqueueMemorySyncLifecycle(() =>
+    handleIncrementalMemorySyncUnlocked({
+      flushMediaUploadForSignOut: options?.flushMediaUploadForSignOut === true
+    })
+  )
 }
 
 /**
@@ -1944,6 +1999,8 @@ async function handleIncrementalMemorySyncUnlocked(options?: {
    * 由调用方落定 error（避免完成时间覆盖失败态）。
    */
   skipSettleOnSuccess?: boolean
+  /** 退出同步后清空：摘录增量成功后阻塞冲刷媒体字节队列。 */
+  flushMediaUploadForSignOut?: boolean
 }): Promise<RunIncrementalMemorySyncResponse> {
   const epochAtStart = memorySyncEnableEpoch
   const bindingAtStart = await getAccountBinding()
@@ -2016,6 +2073,9 @@ async function handleIncrementalMemorySyncUnlocked(options?: {
       }
     }
     if (result.ok) {
+      if (options?.flushMediaUploadForSignOut === true) {
+        await flushMediaUploadQueueForSignOut()
+      }
       if (options?.skipSettleOnSuccess === true) {
         // 调用方将落定 error：不写 lastCompletedAt
         return result

@@ -167,6 +167,9 @@ function okSyncStatus(overrides?: Record<string, unknown>) {
     pendingBookmarkNoteCount: 0,
     localProfilePreferenceCount: 0,
     localProfileBookmarkNoteCount: 0,
+    pendingImageCount: 0,
+    localProfileImageCount: 0,
+    unpreservableImageCount: 0,
     readyImageCount: 0,
     hasClearableLocalResidue: false,
     ...overrides

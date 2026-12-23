@@ -86,8 +86,31 @@ vi.mock('@/infrastructure/indexeddb/note-entry-repository', () => ({
 
 vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
   memoryMediaRepository: {
-    countDistinctReadySha256ForItems: countDistinctReadySha256Mock
+    countDistinctReadySha256ForItems: countDistinctReadySha256Mock,
+    listRefsByOwner: vi.fn(async () => []),
+    listBlobsByOwner: vi.fn(async () => [])
   }
+}))
+
+vi.mock('@/application/sync/media-byte-sync', () => ({
+  isMediaQuotaBlocked: vi.fn(() => false)
+}))
+
+vi.mock('@/application/sync/media-upload-queue', () => ({
+  snapshotMediaUploadingSha256: vi.fn(() => new Set()),
+  kickMediaUploadQueue: vi.fn(),
+  flushMediaUploadQueueForSignOut: vi.fn(async () => ({
+    syncDisabled: false,
+    privacyBlocked: false,
+    notPro: false,
+    quotaBlocked: false
+  }))
+}))
+
+vi.mock('@/infrastructure/identity/subscription-service', () => ({
+  enforceSyncRequiresPro: vi.fn(),
+  isProActiveFromSnapshot: vi.fn(async () => true),
+  clearSubscriptionSnapshot: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
@@ -465,7 +488,6 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     countByOwnerMock.mockImplementation(async (ownerId: string) =>
       ownerId === accountId ? 1 : ownerId === localProfileId ? 1 : 0
     )
-    countDistinctReadySha256Mock.mockResolvedValue(3)
     fetchRemoteSyncStatusMock.mockRejectedValue(new Error('remote down'))
 
     const result = await handleGetSyncStatus()
@@ -479,7 +501,10 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     expect(result.pendingPreferenceCount).toBe(0)
     expect(result.pendingBookmarkNoteCount).toBe(0)
     expect(result.localProfilePreferenceCount).toBe(1)
-    expect(result.readyImageCount).toBe(3)
+    expect(result.pendingImageCount).toBe(0)
+    expect(result.localProfileImageCount).toBe(0)
+    expect(result.unpreservableImageCount).toBe(0)
+    expect(result.readyImageCount).toBe(0)
   })
 
   it('includeRemote:false → 零网络远端；remoteSkipped；不调 fetchRemoteSyncStatus', async () => {
@@ -497,21 +522,22 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     expect(fetchRemoteSyncStatusMock).not.toHaveBeenCalled()
   })
 
-  it('亲写偏好两桶合计；ready 图走只读 distinct 计数', async () => {
+  it('亲写偏好两桶合计；无 ready 图时三计数为 0', async () => {
     getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
     wireOwnerListMocks(() => [])
     countByOwnerMock.mockResolvedValue(1)
-    countDistinctReadySha256Mock.mockResolvedValue(4)
 
     const result = await handleGetSyncStatus()
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.localOnlyPreferenceCount).toBe(2)
     expect(result.localProfilePreferenceCount).toBe(1)
-    expect(result.readyImageCount).toBe(4)
+    expect(result.pendingImageCount).toBe(0)
+    expect(result.localProfileImageCount).toBe(0)
+    expect(result.unpreservableImageCount).toBe(0)
+    expect(result.readyImageCount).toBe(0)
     // 两桶存在计数复用 preferenceCounts，不再对 localProfile 重读
     expect(countByOwnerMock).toHaveBeenCalledTimes(2)
-    expect(countDistinctReadySha256Mock).toHaveBeenCalledOnce()
     expect(listAllByOwnerIdMock).toHaveBeenCalled()
   })
 

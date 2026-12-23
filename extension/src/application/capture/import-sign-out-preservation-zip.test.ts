@@ -53,6 +53,11 @@ vi.mock('@/infrastructure/logging/logger', () => ({
   logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() }
 }))
 
+const kickMediaUploadQueueMock = vi.hoisted(() => vi.fn())
+vi.mock('@/application/sync/media-upload-queue', () => ({
+  kickMediaUploadQueue: kickMediaUploadQueueMock
+}))
+
 import { buildZipStore } from '@/core/common/zip-store'
 import { sha256HexOfBytes } from '@/core/excerpt-format/sha256-hex'
 import { importSignOutPreservationZip } from '@/application/capture/import-sign-out-preservation-zip'
@@ -83,6 +88,76 @@ describe('importSignOutPreservationZip', () => {
       type: 'text_excerpt',
       deletedAt: null
     })
+  })
+
+  it('成功恢复媒体时清除已传标记并 kick 上传队列', async () => {
+    const assetBytes = new Uint8Array([9, 8, 7, 6])
+    const sha = await sha256HexOfBytes(assetBytes)
+    const relativePath = `assets/${sha.slice(0, 16)}.webp`
+    const mediaIndex = [
+      {
+        relativePath,
+        blob: {
+          id: `${ownerId}\0${sha}`,
+          ownerId,
+          sha256: sha,
+          mimeType: 'image/webp',
+          byteSize: assetBytes.byteLength,
+          width: 10,
+          height: 10,
+          originalByteSize: assetBytes.byteLength,
+          originalMimeType: 'image/webp',
+          encodedKind: 'webp',
+          isAnimated: false,
+          hasAlpha: false,
+          thumbByteSize: 0,
+          thumbWidth: 0,
+          thumbHeight: 0,
+          thumbMimeType: null,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          lastAccessedAt: '2026-01-01T00:00:00.000Z',
+          cloudUploadedWebAt: '2026-06-01T00:00:00.000Z',
+          cloudUploadedOrigAt: '2026-06-01T00:00:00.000Z'
+        },
+        refs: [
+          {
+            id: `${ownerId}\0${itemId}\0k1`,
+            ownerId,
+            memoryItemId: itemId,
+            refKey: 'k1',
+            sourceKind: 'markdown_image',
+            sourceUrl: 'https://cdn.example.com/a.png',
+            sourceUrlHash: 'h',
+            urlLooksSigned: false,
+            alt: '',
+            status: 'ready',
+            blobSha256: sha,
+            failureCode: null,
+            firstFrameOnly: false,
+            attemptCount: 1,
+            lastAttemptAt: '2026-01-01T00:00:00.000Z',
+            nextRetryAt: null,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z'
+          }
+        ]
+      }
+    ]
+
+    const zipBytes = buildZipStore([
+      { path: 'backup.json', bytes: utf8('{"placeholder":true}') },
+      { path: 'media-index.json', bytes: utf8(JSON.stringify(mediaIndex)) },
+      { path: relativePath, bytes: assetBytes }
+    ])
+
+    const result = await importSignOutPreservationZip(zipBytes)
+    expect(result.restoredAssets).toBe(1)
+    const call = putBlobWithRefsAtomicMock.mock.calls[0]?.[0] as {
+      blob: { cloudUploadedWebAt: unknown; cloudUploadedOrigAt: unknown }
+    }
+    expect(call.blob.cloudUploadedWebAt).toBeNull()
+    expect(call.blob.cloudUploadedOrigAt).toBeNull()
+    expect(kickMediaUploadQueueMock).toHaveBeenCalledOnce()
   })
 
   it('manifest / media-index 非法 JSON 记 unresolved 并继续（Backup 已落）', async () => {

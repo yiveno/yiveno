@@ -64,7 +64,9 @@ const {
   pendingBookmarkNoteCount,
   pendingPreferenceCount,
   pendingPushCount,
-  readyImageCount,
+  pendingImageCount,
+  localProfileImageCount,
+  unpreservableImageCount,
   runConfirmDialog,
   runLoginMigrationDelete,
   runLoginMigrationExport,
@@ -172,7 +174,9 @@ const signOutExportCompositionCopy = computed(() => {
     localProfileSyncableCount: localProfileSyncableCount.value,
     localProfilePreferenceCount: localProfilePreferenceCount.value,
     localProfileBookmarkNoteCount: localProfileBookmarkNoteCount.value,
-    readyImageCount: readyImageCount.value
+    pendingImageCount: pendingImageCount.value,
+    localProfileImageCount: localProfileImageCount.value,
+    unpreservableImageCount: unpreservableImageCount.value
   })
   if (parts.length === 0) {
     return ''
