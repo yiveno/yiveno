@@ -132,6 +132,10 @@ function mapChromeNodeToIndex(
       ctx.memoryIdByChromeBookmarkId,
       ctx.options.memoryIdByUrl
     )
+    // 同步关 · 只保留已入库：未对齐叶子不入索引（不合成进总数）
+    if (ctx.options.onlyAligned && !memoryItemId) {
+      return null
+    }
     const note = memoryItemId ? ctx.options.noteByMemoryId?.get(memoryItemId)?.trim() : undefined
     const savedAt = resolveBookmarkSavedAt(
       memoryItemId,
@@ -163,6 +167,11 @@ function mapChromeNodeToIndex(
     }
   }
 
+  // onlyAligned：裁掉已无存活叶子的空目录（含嵌套空夹）
+  if (ctx.options.onlyAligned && childIds.length === 0) {
+    return null
+  }
+
   const folder: BookmarkVaultIndexNode = {
     chromeId: node.id,
     parentId,
@@ -175,9 +184,20 @@ function mapChromeNodeToIndex(
   return folder
 }
 
+/** 空书签扁平索引（同步关且无已入库：跳过 getTree 的返回值）。 */
+export function createEmptyBookmarkVaultIndex(): BookmarkVaultIndex {
+  return {
+    version: BOOKMARK_VAULT_INDEX_VERSION,
+    nodes: [],
+    rootIds: [],
+    bookmarkCount: 0
+  }
+}
+
 /**
  * 将 Chrome 书签树映射为扁平索引。
  * 根节点无标题且有子级时，与嵌套 forest 一致：上提子级为 rootIds。
+ * `options.onlyAligned`：仅已对齐叶子 + 裁空目录（同步关保留已入库）。
  */
 export function mapChromeBookmarkTreeToVaultIndex(
   roots: ChromeBookmarkTreeInput[],

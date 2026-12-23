@@ -1,5 +1,31 @@
 import {
+  clearBehaviorHistoryData,
+  getBehaviorHistorySwitchStatus,
+  importBehaviorHistory
+} from '@/application/behavior/import-behavior-history-service'
+import { countUnsyncedChromeBookmarkLeaves } from '@/application/capture/chrome-bookmark-sync-staleness'
+import {
+  ensureChromeBookmarksImported,
+  getChromeBookmarkImportStatus,
+  scheduleEnsureChromeBookmarksImportedIfNeeded
+} from '@/application/capture/import-chrome-bookmarks-service'
+import {
+  LocalMemoryImportError,
+  importLocalMemoryBackup
+} from '@/application/capture/import-local-memory-service'
+import { getBookmarkSyncAlignmentCached } from '@/application/memory/bookmark-sync-alignment-cache'
+import {
+  getLastBuiltBookmarkVaultTree,
+  invalidateBookmarkVaultTreeCache,
+  rememberBookmarkVaultTreeBuild
+} from '@/application/memory/bookmark-vault-tree-cache'
+import { generateGettingStartedClueSamples } from '@/application/onboarding/generate-getting-started-clue-samples'
+import { readColdStartEnrichmentBatch } from '@/application/onboarding/cold-start-enrichment-batch-store'
+import { readColdStartPipelineState } from '@/application/onboarding/cold-start-pipeline-service'
+import { resolveVaultChromeBookmarkReadMode } from '@/application/vault/vault-chrome-bookmark-read-gate'
+import {
   computeBookmarkVaultStructureHash,
+  createEmptyBookmarkVaultIndex,
   mapChromeBookmarkTreeToVaultIndex
 } from '@/core/memory/bookmark-vault-index'
 import type {
@@ -18,30 +44,6 @@ import {
   parseGenerateGettingStartedClueSamplesPayload,
   parseImportLocalMemoryPayload
 } from '@/core/messaging/import-messages'
-import { countUnsyncedChromeBookmarkLeaves } from '@/application/capture/chrome-bookmark-sync-staleness'
-import {
-  clearBehaviorHistoryData,
-  getBehaviorHistorySwitchStatus,
-  importBehaviorHistory
-} from '@/application/behavior/import-behavior-history-service'
-import {
-  ensureChromeBookmarksImported,
-  getChromeBookmarkImportStatus,
-  scheduleEnsureChromeBookmarksImportedIfNeeded
-} from '@/application/capture/import-chrome-bookmarks-service'
-import {
-  LocalMemoryImportError,
-  importLocalMemoryBackup
-} from '@/application/capture/import-local-memory-service'
-import { generateGettingStartedClueSamples } from '@/application/onboarding/generate-getting-started-clue-samples'
-import { readColdStartEnrichmentBatch } from '@/application/onboarding/cold-start-enrichment-batch-store'
-import { readColdStartPipelineState } from '@/application/onboarding/cold-start-pipeline-service'
-import {
-  getLastBuiltBookmarkVaultTree,
-  invalidateBookmarkVaultTreeCache,
-  rememberBookmarkVaultTreeBuild
-} from '@/application/memory/bookmark-vault-tree-cache'
-import { getBookmarkSyncAlignmentCached } from '@/application/memory/bookmark-sync-alignment-cache'
 import { t } from '@/infrastructure/i18n/t'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { readChromeBookmarkDeleteTombstoneIds } from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
@@ -241,15 +243,57 @@ export interface GetBookmarkVaultTreeOptions {
   clientHash?: string | undefined
 }
 
-/** 读取 Chrome 书签扁平索引并与 Memory 对齐（只读）。 */
+/** 读取 Chrome 书签扁平索引并与 Memory 对齐（只读 · ADR-031 同步门控）。 */
 export async function handleGetBookmarkVaultTree(
   options: GetBookmarkVaultTreeOptions = {}
 ): Promise<GetBookmarkVaultTreeResponse> {
   const startedAt = flowStart('Import', '读取书签目录树')
   try {
-    const [chromeTree, alignment, importState, tombstonedChromeBookmarkIds] = await Promise.all([
+    // 先对齐表 + 读模式：同步关且无已入库可跳过 getTree（与 Side Panel IDB 口径一致）
+    const alignment = await getBookmarkSyncAlignmentCached()
+    const readMode = await resolveVaultChromeBookmarkReadMode(alignment)
+
+    if (readMode === 'empty') {
+      const importState = await getChromeBookmarkImportStatus()
+      const index = createEmptyBookmarkVaultIndex()
+      const structureHash = computeBookmarkVaultStructureHash(index)
+      const syncReady = importState?.status === 'completed'
+      if (options.clientHash && options.clientHash === structureHash) {
+        const last = getLastBuiltBookmarkVaultTree()
+        if (last && last.structureHash === structureHash) {
+          flowOk('Import', '读取书签目录树', startedAt, {
+            bookmarkCount: 0,
+            syncReady,
+            unchanged: true,
+            readMode
+          })
+          return {
+            ok: true,
+            unchanged: true,
+            structureHash,
+            bookmarkCount: 0,
+            syncReady
+          }
+        }
+      }
+      rememberBookmarkVaultTreeBuild(index, structureHash)
+      flowOk('Import', '读取书签目录树', startedAt, {
+        bookmarkCount: 0,
+        syncReady,
+        unchanged: false,
+        readMode
+      })
+      return {
+        ok: true,
+        index,
+        structureHash,
+        bookmarkCount: 0,
+        syncReady
+      }
+    }
+
+    const [chromeTree, importState, tombstonedChromeBookmarkIds] = await Promise.all([
       chrome.bookmarks.getTree(),
-      getBookmarkSyncAlignmentCached(),
       getChromeBookmarkImportStatus(),
       readChromeBookmarkDeleteTombstoneIds()
     ])
@@ -262,7 +306,8 @@ export async function handleGetBookmarkVaultTree(
         memoryIdByUrl: alignment.byUrl,
         noteByMemoryId: alignment.noteByMemoryId,
         savedAtByMemoryId: alignment.savedAtByMemoryId,
-        tombstonedChromeBookmarkIds
+        tombstonedChromeBookmarkIds,
+        ...(readMode === 'aligned_only' ? { onlyAligned: true } : {})
       }
     )
 
@@ -275,7 +320,8 @@ export async function handleGetBookmarkVaultTree(
         flowOk('Import', '读取书签目录树', startedAt, {
           bookmarkCount: index.bookmarkCount,
           syncReady,
-          unchanged: true
+          unchanged: true,
+          readMode
         })
         return {
           ok: true,
@@ -292,7 +338,8 @@ export async function handleGetBookmarkVaultTree(
     flowOk('Import', '读取书签目录树', startedAt, {
       bookmarkCount: index.bookmarkCount,
       syncReady,
-      unchanged: false
+      unchanged: false,
+      readMode
     })
     return {
       ok: true,

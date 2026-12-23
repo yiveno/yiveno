@@ -1,4 +1,5 @@
 import { getBookmarkSyncAlignmentCached } from '@/application/memory/bookmark-sync-alignment-cache'
+import { resolveVaultChromeBookmarkReadMode } from '@/application/vault/vault-chrome-bookmark-read-gate'
 import {
   collectChromeBookmarkLeavesFromIndex,
   type VaultChromeBookmarkLeaf
@@ -20,15 +21,21 @@ function toChromeTreeInput(node: chrome.bookmarks.BookmarkTreeNode): ChromeBookm
 }
 
 /**
- * Vault 读路径：拉 Chrome 书签树叶子（只读；不触发入库 / 不改 ADR-024）。
+ * Vault 读路径：拉 Chrome 书签树叶子（只读；不触发入库 · ADR-031）。
+ * 同步关且无已入库 → 空数组且不调 getTree；关且有已入库 → onlyAligned；开 → 全树（可含未入库合成）。
  */
 export async function loadChromeBookmarkLeavesForVault(): Promise<VaultChromeBookmarkLeaf[]> {
   if (typeof chrome === 'undefined' || !chrome.bookmarks?.getTree) {
     return []
   }
-  const [chromeTree, alignment, tombstonedChromeBookmarkIds] = await Promise.all([
+  const alignment = await getBookmarkSyncAlignmentCached()
+  const readMode = await resolveVaultChromeBookmarkReadMode(alignment)
+  if (readMode === 'empty') {
+    return []
+  }
+
+  const [chromeTree, tombstonedChromeBookmarkIds] = await Promise.all([
     readChromeBookmarkTree(),
-    getBookmarkSyncAlignmentCached(),
     readChromeBookmarkDeleteTombstoneIds()
   ])
   const index = mapChromeBookmarkTreeToVaultIndex(
@@ -39,7 +46,8 @@ export async function loadChromeBookmarkLeavesForVault(): Promise<VaultChromeBoo
       memoryIdByUrl: alignment.byUrl,
       noteByMemoryId: alignment.noteByMemoryId,
       savedAtByMemoryId: alignment.savedAtByMemoryId,
-      tombstonedChromeBookmarkIds
+      tombstonedChromeBookmarkIds,
+      ...(readMode === 'aligned_only' ? { onlyAligned: true } : {})
     }
   )
   return collectChromeBookmarkLeavesFromIndex(index)

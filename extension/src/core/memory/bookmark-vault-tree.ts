@@ -71,6 +71,11 @@ export interface MapChromeBookmarkTreeOptions {
   savedAtByMemoryId?: ReadonlyMap<string, string>
   /** Yiveno 侧已删书签的 chromeBookmarkId；映射时跳过这些叶子（隐藏行） */
   tombstonedChromeBookmarkIds?: ReadonlySet<string>
+  /**
+   * 仅保留已与 Memory 对齐的叶子（同步关 · 保留已入库）。
+   * true 时：无 memoryItemId 的叶子丢弃；映射后无存活子节点的空目录一并裁掉。
+   */
+  onlyAligned?: boolean
 }
 
 export function mapChromeBookmarkTreeToVaultForest(
@@ -127,6 +132,9 @@ function mapChromeNode(
       memoryIdByChromeBookmarkId,
       options.memoryIdByUrl
     )
+    if (options.onlyAligned && !memoryItemId) {
+      return null
+    }
     const note = memoryItemId ? options.noteByMemoryId?.get(memoryItemId)?.trim() : undefined
     return {
       kind: 'bookmark',
@@ -144,6 +152,10 @@ function mapChromeNode(
     if (mapped) {
       children.push(mapped)
     }
+  }
+
+  if (options.onlyAligned && children.length === 0) {
+    return null
   }
 
   return {

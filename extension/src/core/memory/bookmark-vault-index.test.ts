@@ -96,6 +96,44 @@ describe('bookmark-vault-index', () => {
     )
   })
 
+  it('onlyAligned：只保留已对齐叶子并裁空目录', () => {
+    const alignedId = '11111111-1111-4111-8111-111111111111'
+    const index = mapChromeBookmarkTreeToVaultIndex(
+      [
+        {
+          id: '0',
+          title: '',
+          children: [
+            {
+              id: '1',
+              title: 'Bar',
+              children: [
+                { id: '10', title: 'Aligned', url: 'https://aligned.example' },
+                { id: '11', title: 'Orphan', url: 'https://orphan.example' },
+                {
+                  id: '2',
+                  title: 'Empty after filter',
+                  children: [{ id: '12', title: 'Also orphan', url: 'https://orphan2.example' }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      new Map([['10', alignedId]]),
+      {
+        unnamedFolderTitle: 'Unnamed',
+        onlyAligned: true
+      }
+    )
+    expect(index.bookmarkCount).toBe(1)
+    expect(index.nodes.filter(node => node.kind === 'bookmark').map(node => node.chromeId)).toEqual(
+      ['10']
+    )
+    expect(index.nodes.some(node => node.chromeId === '2')).toBe(false)
+    expect(index.nodes.some(node => node.chromeId === '11')).toBe(false)
+  })
+
   it('未同步 Memory 时回退 Chrome dateAdded 作为 savedAt', () => {
     const index = mapChromeBookmarkTreeToVaultIndex(
       [
