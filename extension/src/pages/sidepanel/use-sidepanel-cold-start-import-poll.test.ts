@@ -186,6 +186,41 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
     vi.useRealTimers()
   })
 
+  it('probe 进行中再请求：结束后补跑一轮（session handoff 不得丢探）', async () => {
+    const firstAll = deferred<{ ok: true; items: []; total: number }>()
+    listMemoryItemsMock.mockImplementation((input?: { type?: string }) => {
+      if (input?.type === 'bookmark') {
+        return Promise.resolve({ ok: true, items: [], total: 0 })
+      }
+      // 第一次 all 挂起；补跑时再 resolve 非空
+      if (listMemoryItemsMock.mock.calls.filter(c => c[0]?.type !== 'bookmark').length <= 1) {
+        return firstAll.promise
+      }
+      return Promise.resolve({ ok: true, items: [{ id: '1' }], total: 1 })
+    })
+    fetchUserSettingsMock.mockResolvedValue({
+      ok: true,
+      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkSyncEnabled: false }
+    })
+    fetchBookmarkSyncStalenessMock.mockResolvedValue({ ok: true, unsyncedCount: 0 })
+
+    harness = mountColdStart()
+    const first = harness.api.probeMemoryVault()
+    await flushMicrotasks()
+    expect(harness.api.vaultState.value).toBe('unknown')
+
+    // 进行中再请求 → 排队，不得直接丢弃
+    void harness.api.probeMemoryVault()
+    firstAll.resolve({ ok: true, items: [], total: 0 })
+    await first
+    await flushMicrotasks(12)
+
+    expect(harness.api.vaultState.value).toBe('ready')
+    // all 列表至少两轮（首探 empty + 排队补探 ready）
+    const allCalls = listMemoryItemsMock.mock.calls.filter(c => c[0]?.type !== 'bookmark')
+    expect(allCalls.length).toBeGreaterThanOrEqual(2)
+  })
+
   it('ingest 开 + import completed：probe 不启轮询，且不产生循环', async () => {
     fetchUserSettingsMock.mockResolvedValue({
       ok: true,

@@ -295,8 +295,9 @@ export function useSidepanelColdStart(
   let lastColdStartProbeSig: string | null = null
   /** 上次已因 import completed 触发的 probe 签名；相同则跳过。 */
   let lastImportCompletedProbeSig: string | null = null
-  /** probe 进行中则后续调用直接返回（不排队）。 */
+  /** probe 进行中；期间再请求则置位，结束后补跑一轮（handoff 与退登清库竞态不得丢探）。 */
   let probeInFlight = false
+  let probeQueued = false
 
   /** 本 Panel 会话跳过门禁（不写持久化）。 */
   const coldStartGateSessionSkipped = ref(false)
@@ -782,8 +783,9 @@ export function useSidepanelColdStart(
   }
 
   async function probeMemoryVault() {
-    // 并发合并：已有一次未完成则直接返回，不排队
+    // 进行中合并为「结束后再探一次」，禁止直接丢弃（退登清库未完成时 login handoff 会踩空）
     if (probeInFlight) {
+      probeQueued = true
       return
     }
     probeInFlight = true
@@ -832,6 +834,10 @@ export function useSidepanelColdStart(
       unsyncedBookmarkCount.value = null
     } finally {
       probeInFlight = false
+      if (probeQueued) {
+        probeQueued = false
+        void probeMemoryVault()
+      }
     }
   }
 

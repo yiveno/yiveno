@@ -22,7 +22,10 @@ import { TURNSTILE_CAPTCHA_STATE_STORAGE_KEY } from '@/core/identity/turnstile-c
 import { isWebsiteAccountMismatch } from '@/core/identity/website-account-mismatch'
 import { watchAuthSessionStorage } from '@/infrastructure/auth/watch-auth-session-storage'
 import { watchPreferredNameStorage } from '@/infrastructure/data-service/watch-preferred-name-storage'
+import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
+import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
 import { clearClueUrlChipTitleCache } from '@/pages/sidepanel/composer/enrich-clue-url-chips'
+import { scheduleSidePanelAuthSessionReprobe } from '@/pages/sidepanel/sidepanel-auth-session-reprobe'
 import { watchWebsiteAuthUiStorage } from '@/infrastructure/auth/watch-website-auth-ui-storage'
 import { readWebsiteAuthUiState } from '@/infrastructure/auth/website-auth-ui-storage'
 import { RECALL_RESULT_PAGE_SIZE } from '@/core/recall/build-recall-result'
@@ -354,14 +357,13 @@ const {
 
 /** 空库时云同步分流优先于书签空库文案 */
 const vaultEmptyForCloudSync = computed(() => vaultState.value === 'empty')
-const { emptyVaultSyncSurface, retryCloudPull, cloudPullRetryBusy } = useEmptyVaultCloudSyncSurface(
-  {
+const { emptyVaultSyncSurface, retryCloudPull, cloudPullRetryBusy, refreshEmptyVaultCloudSync } =
+  useEmptyVaultCloudSyncSurface({
     vaultEmpty: vaultEmptyForCloudSync,
     onSyncSettledWhileVaultEmpty: () => {
       void probeMemoryVault()
     }
-  }
-)
+  })
 
 /** Idle 空态：拉取中 / 失败 / 已登录未开同步优先 */
 const idleEmptyDisplay = computed(() => {
@@ -1062,21 +1064,40 @@ async function loadPreferredName(): Promise<void> {
   }
 }
 
+/**
+ * 本机 device + binding 先定登录拓扑（与 GET_AUTH_STATE 同口径：两者皆有才算已登录）。
+ * handoff 后 epoch bump 窗口内 GET 可能瞬时失败；不得把已落盘会话抹成未登录。
+ */
+async function hydrateGreetingIdentityFromLocal(): Promise<void> {
+  try {
+    const [device, binding] = await Promise.all([getDeviceSession(), getAccountBinding()])
+    if (device && binding) {
+      signedIn.value = true
+      extensionAccountId.value = binding.accountId.trim() || null
+      extensionSignedInFormal.value = true
+      return
+    }
+    signedIn.value = false
+    extensionAccountId.value = null
+    extensionSignedInFormal.value = false
+  } catch {
+    // 读失败不猜；留给 GET_AUTH_STATE 或保留现值
+  }
+}
+
 /** 读取鉴权态（登录 / 匿名 / captcha）；与称呼解耦。失败不阻塞主路径。 */
 async function loadGreetingIdentity(): Promise<void> {
+  await hydrateGreetingIdentityFromLocal()
   try {
     const response = await fetchAuthState()
     if (!response.ok) {
-      signedIn.value = null
-      extensionAccountId.value = null
-      extensionSignedInFormal.value = false
+      // 保留本机快照定态；代际/瞬时读失败不得抹成未登录
       turnstileCaptchaRetryNeeded.value = false
       turnstileCaptchaFailureReason.value = null
       turnstileCaptchaRetryAt.value = null
       trialTokenPending.value = false
-      showWebsiteAccountMismatch.value = false
       clearCaptchaRetryTimer()
-      void refreshWebsiteConnectBanner(false)
+      void refreshWebsiteConnectBanner(signedIn.value === true)
       void refreshSignOutRemapNotice()
       return
     }
@@ -1105,9 +1126,7 @@ async function loadGreetingIdentity(): Promise<void> {
       }
     }
   } catch {
-    signedIn.value = null
-    extensionAccountId.value = null
-    extensionSignedInFormal.value = false
+    // 保留本机快照；不因抛错把已登录抹 null
     turnstileCaptchaRetryNeeded.value = false
     turnstileCaptchaFailureReason.value = null
     turnstileCaptchaRetryAt.value = null
@@ -2371,14 +2390,15 @@ onMounted(() => {
     }
   })()
   stopWatchAuthSession = watchAuthSessionStorage(() => {
-    // 换号 / 退登：清 URL 芯片会话标题缓存，避免旧账号标题串到新会话
-    clearClueUrlChipTitleCache()
-    void (async () => {
-      await loadGreetingIdentity()
-      void loadPreferredName()
-    })()
-    // 登录 / 退登后重探本机库，避免持续打开的 Panel 卡在旧空态
-    void probeMemoryVault()
+    scheduleSidePanelAuthSessionReprobe({
+      clearClueUrlChipTitleCache,
+      loadGreetingIdentity,
+      loadPreferredName: () => {
+        void loadPreferredName()
+      },
+      probeMemoryVault,
+      refreshEmptyVaultCloudSync
+    })
   })
   // 称呼信封 = 单一数据源；Settings 保存成功后问候/空态文案即时跟
   stopWatchPreferredName = watchPreferredNameStorage(name => {

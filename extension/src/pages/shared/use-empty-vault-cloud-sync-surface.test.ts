@@ -67,7 +67,9 @@ describe('useEmptyVaultCloudSyncSurface · sync 收起重探', () => {
         setup() {
           useEmptyVaultCloudSyncSurface({
             vaultEmpty,
-            onSyncSettledWhileVaultEmpty: input.onSyncSettledWhileVaultEmpty
+            ...(input.onSyncSettledWhileVaultEmpty
+              ? { onSyncSettledWhileVaultEmpty: input.onSyncSettledWhileVaultEmpty }
+              : {})
           })
           return () => null
         }

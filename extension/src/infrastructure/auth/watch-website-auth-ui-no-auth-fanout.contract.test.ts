@@ -44,5 +44,7 @@ describe('watchWebsiteAuthUiStorage · 无 GET_AUTH_STATE 扇出', () => {
     )
     expect(settings).toContain('watchAuthSessionStorage(')
     expect(sidepanel).toContain('watchAuthSessionStorage(')
+    // Side Panel：session 变更须走统一重探（身份 + 金库 + 空库分流）
+    expect(sidepanel).toContain('scheduleSidePanelAuthSessionReprobe(')
   })
 })
