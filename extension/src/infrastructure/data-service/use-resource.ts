@@ -260,18 +260,49 @@ export function useResource<T = unknown>(
       return
     }
     refreshing.value = true
+    /** 本轮刷新内代际失效有界重试计数（至多 1；防连跳风暴） */
+    let generationInvalidatedRetries = 0
     try {
-      await refreshViaCoordinator(resourceKey, input ?? {})
-      if (unmounted) {
-        return
+      // 代际失效：仍登录且未卸载时有界重试 1 次；signed_out 不盲发
+      // eslint-disable-next-line no-constant-condition -- 有界重试循环（至多 2 次尝试）
+      while (true) {
+        try {
+          await refreshViaCoordinator(resourceKey, input ?? {})
+          if (unmounted) {
+            return
+          }
+          // SW 写信封后 storage.onChanged 会再 hydrate；此处再读一次保证同帧
+          await hydrateFromLocal(false)
+          return
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          const isInvalidated = message === 'session_generation_invalidated'
+          if (!isInvalidated || unmounted || generationInvalidatedRetries >= 1) {
+            logger.warn('DataService', 'useResource 刷新失败（保留旧快照）', {
+              resourceKey,
+              error: message
+            })
+            return
+          }
+          const scopeKey = await resolvePageScopeKeyFromLocal()
+          if (unmounted || scopeKey === 'signed_out') {
+            logger.warn('DataService', 'useResource 代际失效后已退登，跳过重试', {
+              resourceKey,
+              scopeKey
+            })
+            return
+          }
+          if (!entry || !(await mayBackgroundRefresh(resourceKey, scopeKey, entry.scope))) {
+            return
+          }
+          generationInvalidatedRetries += 1
+          knownScopeKey = scopeKey
+          logger.info('DataService', 'useResource 代际失效有界重试', {
+            resourceKey,
+            attempt: generationInvalidatedRetries
+          })
+        }
       }
-      // SW 写信封后 storage.onChanged 会再 hydrate；此处再读一次保证同帧
-      await hydrateFromLocal(false)
-    } catch (error) {
-      logger.warn('DataService', 'useResource 刷新失败（保留旧快照）', {
-        resourceKey,
-        error: error instanceof Error ? error.message : String(error)
-      })
     } finally {
       if (!unmounted) {
         refreshing.value = false

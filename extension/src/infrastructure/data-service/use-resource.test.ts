@@ -398,4 +398,37 @@ describe('useResource', () => {
       forceReason: 'user_explicit_retry'
     })
   })
+
+  it('权益刷新遇 session_generation_invalidated：仍登录有界重试 1 次', async () => {
+    setSignedIn()
+    localStorageBag.set(CONTEXT_KEY, contextEnvelope(Date.now()))
+    const m = mountResource('account.context', { active: true })
+    mounts.push(m)
+    await flush()
+    fetchSubscriptionStatusMock.mockClear()
+    fetchSubscriptionStatusMock
+      .mockRejectedValueOnce(new Error('session_generation_invalidated'))
+      .mockResolvedValueOnce({ ok: true, snapshot: {} })
+
+    await m.api.refresh({ force: false })
+    await flush()
+    expect(fetchSubscriptionStatusMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('代际失效后已退登：不重试（不突破预算）', async () => {
+    setSignedIn()
+    localStorageBag.set(CONTEXT_KEY, contextEnvelope(Date.now()))
+    const m = mountResource('account.context', { active: true })
+    mounts.push(m)
+    await flush()
+    fetchSubscriptionStatusMock.mockClear()
+    fetchSubscriptionStatusMock.mockImplementation(async () => {
+      setSignedOut()
+      throw new Error('session_generation_invalidated')
+    })
+
+    await m.api.refresh({ force: false })
+    await flush()
+    expect(fetchSubscriptionStatusMock).toHaveBeenCalledTimes(1)
+  })
 })

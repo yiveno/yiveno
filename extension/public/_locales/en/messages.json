@@ -2879,6 +2879,35 @@
   "popup_empty_no_memory_body_ingest_on_empty": {
     "message": "Save a highlight, or check Auto-add Chrome bookmarks in Settings."
   },
+  "empty_vault_cloud_pulling_title": {
+    "message": "Pulling your cloud library…"
+  },
+  "empty_vault_cloud_pulling_body": {
+    "message": "We’re bringing back what you synced. This can take a moment."
+  },
+  "empty_vault_cloud_pulling_counts": {
+    "message": "Pulled $PROCESSED$ of $TOTAL$",
+    "placeholders": {
+      "PROCESSED": {
+        "content": "$1"
+      },
+      "TOTAL": {
+        "content": "$2"
+      }
+    }
+  },
+  "empty_vault_cloud_failed_title": {
+    "message": "Couldn’t pull from the cloud"
+  },
+  "empty_vault_cloud_failed_body": {
+    "message": "Something went wrong while restoring your library. Retry when you’re ready."
+  },
+  "empty_vault_signed_in_sync_off_title": {
+    "message": "Cloud sync is off"
+  },
+  "empty_vault_signed_in_sync_off_body": {
+    "message": "You’re signed in. Turn on cloud sync in Settings to pull your library back to this device."
+  },
   "popup_empty_vault_empty_title": {
     "message": "Nothing saved yet"
   },

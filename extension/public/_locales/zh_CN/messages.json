@@ -2879,6 +2879,35 @@
   "popup_empty_no_memory_body_ingest_on_empty": {
     "message": "保存一条摘录，或到设置里检查自动收录 Chrome 书签。"
   },
+  "empty_vault_cloud_pulling_title": {
+    "message": "正在从云端拉回…"
+  },
+  "empty_vault_cloud_pulling_body": {
+    "message": "正在把你同步过的内容拉回本机，稍等一下。"
+  },
+  "empty_vault_cloud_pulling_counts": {
+    "message": "已拉回 $PROCESSED$ / $TOTAL$",
+    "placeholders": {
+      "PROCESSED": {
+        "content": "$1"
+      },
+      "TOTAL": {
+        "content": "$2"
+      }
+    }
+  },
+  "empty_vault_cloud_failed_title": {
+    "message": "云端拉回失败"
+  },
+  "empty_vault_cloud_failed_body": {
+    "message": "拉回资料库时出错了。准备好后可以重试。"
+  },
+  "empty_vault_signed_in_sync_off_title": {
+    "message": "还没开云同步"
+  },
+  "empty_vault_signed_in_sync_off_body": {
+    "message": "你已登录。到设置里打开云同步，就能把库拉回这台设备。"
+  },
   "popup_empty_vault_empty_title": {
     "message": "还没有任何保存"
   },

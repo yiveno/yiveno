@@ -64,7 +64,6 @@ import {
   authSignIn,
   cancelRecall,
   fetchAuthState,
-  fetchPreferredName,
   getRecallPageContext,
   maybeUploadDualThreadSketch,
   navigateActiveTab,
@@ -73,8 +72,12 @@ import {
   recordMemoryOpen,
   ensureTrialTokenBackground
 } from '@/infrastructure/messaging/background-client'
+import { fetchPreferredNameWithGenerationRetry } from '@/infrastructure/messaging/preferred-name-generation-retry'
 import { DEVICE_SESSION_STORAGE_KEY } from '@/core/identity/device-session'
+import { isDeviceSessionNewValuePresent } from '@/core/identity/device-session-presence'
 import { normalizePreferredName } from '@/core/identity/preferred-name'
+import { useEmptyVaultCloudSyncSurface } from '@/pages/shared/use-empty-vault-cloud-sync-surface'
+import AppSpinner from '@/ui/AppSpinner.vue'
 import {
   clearSignOutRemapNotice,
   readSignOutRemapNotice,
@@ -346,6 +349,68 @@ const {
   preferredName,
   onAutoSubmitPrefill: clueText => {
     autoSubmitPrefillClue(clueText)
+  }
+})
+
+/** 空库时云同步分流优先于书签空库文案 */
+const vaultEmptyForCloudSync = computed(() => vaultState.value === 'empty')
+const { emptyVaultSyncSurface, retryCloudPull, cloudPullRetryBusy } = useEmptyVaultCloudSyncSurface(
+  { vaultEmpty: vaultEmptyForCloudSync }
+)
+
+/** Idle 空态：拉取中 / 失败 / 已登录未开同步优先 */
+const idleEmptyDisplay = computed(() => {
+  const surface = emptyVaultSyncSurface.value
+  if (surface.kind === 'pulling') {
+    const progress = surface.progress
+    const body =
+      progress.mode === 'counted'
+        ? t('empty_vault_cloud_pulling_counts', [
+            String(progress.processed),
+            String(progress.total)
+          ])
+        : t('empty_vault_cloud_pulling_body')
+    return {
+      title: t('empty_vault_cloud_pulling_title'),
+      body,
+      showProgressBar: progress.mode === 'counted',
+      progressRatio: progress.mode === 'counted' ? progress.ratio : null,
+      showSpinner: progress.mode !== 'counted',
+      showRetry: false,
+      suppressBookmarkCta: true
+    }
+  }
+  if (surface.kind === 'failed') {
+    return {
+      title: t('empty_vault_cloud_failed_title'),
+      body: t('empty_vault_cloud_failed_body'),
+      showProgressBar: false,
+      progressRatio: null,
+      showSpinner: false,
+      showRetry: true,
+      suppressBookmarkCta: true
+    }
+  }
+  if (surface.kind === 'signed_in_sync_off') {
+    return {
+      title: t('empty_vault_signed_in_sync_off_title'),
+      body: t('empty_vault_signed_in_sync_off_body'),
+      showProgressBar: false,
+      progressRatio: null,
+      showSpinner: false,
+      showRetry: false,
+      suppressBookmarkCta: true
+    }
+  }
+  return {
+    title: idleEmptyCopy.value?.title ?? t('popup_welcome_title'),
+    body: idleEmptyCopy.value?.body ?? t('popup_welcome_body'),
+    bodySegments: idleEmptyCopy.value?.bodySegments,
+    showProgressBar: false,
+    progressRatio: null,
+    showSpinner: false,
+    showRetry: false,
+    suppressBookmarkCta: false
   }
 })
 
@@ -918,6 +983,12 @@ function handleSidePanelStorageChanged(
     void loadGreetingIdentity()
   }
   if (areaName === 'local' && DEVICE_SESSION_STORAGE_KEY in changes) {
+    const nextSession = changes[DEVICE_SESSION_STORAGE_KEY]?.newValue
+    // 退登：仅 newValue 非空才拉称呼；清空路径同步抹 preferredName，禁止盲发 GET
+    if (!isDeviceSessionNewValuePresent(nextSession)) {
+      preferredName.value = ''
+      return
+    }
     // 先本机快照定态，再拉远端更正（不一致时覆盖）
     void hydratePreferredNameFromLocalSnapshot().then(() => {
       void loadPreferredName()
@@ -958,17 +1029,31 @@ function scheduleCaptchaRetryIfNeeded(): void {
   }, ms)
 }
 
-/** 读取账号称呼供空态问候；未登录为空；失败不阻塞主路径。 */
+/** Panel 已卸载：代际重试 / 迟到响应不得写 ref。 */
+let sidePanelUnmounted = false
+
+/** 读取账号称呼供空态问候；未登录不盲发；代际失效有界重试 1 次。 */
 async function loadPreferredName(): Promise<void> {
+  // 已确认退登：清空且不盲发
+  if (signedIn.value === false) {
+    preferredName.value = ''
+    return
+  }
+  // 鉴权未 settle：保留本机快照，不盲发 GET_PREFERRED_NAME
+  if (signedIn.value !== true || sidePanelUnmounted) {
+    return
+  }
   try {
-    const response = await fetchPreferredName()
+    const response = await fetchPreferredNameWithGenerationRetry({
+      isStillEligible: () => signedIn.value === true && !sidePanelUnmounted
+    })
     if (!response.ok) {
-      preferredName.value = ''
+      // invalidated 耗尽或其它失败：保留本机快照，不装空成功
       return
     }
     preferredName.value = response.preferredName?.trim() ?? ''
   } catch {
-    preferredName.value = ''
+    // 失败不覆盖已有展示
   }
 }
 
@@ -2133,10 +2218,12 @@ function handleSidePanelVisibilityChange(): void {
   // 回前台补读首存库存 + GS 同屏避让（P1-17）
   void loadFirstSaveState()
   void refreshGettingStartedTabOpen()
-  void loadGreetingIdentity()
-  void hydratePreferredNameFromLocalSnapshot().then(() => {
+  void (async () => {
+    await loadGreetingIdentity()
+    await hydratePreferredNameFromLocalSnapshot()
+    // 与 mount 同口径：先鉴权再决定是否拉称呼
     void loadPreferredName()
-  })
+  })()
   void refreshPageContextDomain()
   void refreshBookmarkSyncSetting()
   void refreshBookmarkImportSkipped()
@@ -2238,6 +2325,7 @@ watch(showColdStartGate, (blocked, wasBlocked) => {
 })
 
 onMounted(() => {
+  sidePanelUnmounted = false
   chrome.runtime.onMessage.addListener(handleRecallVisibleProgressPush)
   chrome.runtime.onMessage.addListener(handleRecallSaneFusionUpdatePush)
   chrome.storage.onChanged.addListener(handleSidePanelStorageChanged)
@@ -2261,11 +2349,11 @@ onMounted(() => {
   void maybeUploadDualThreadSketch().catch(() => {
     // 忽略：上传失败不挡找东西
   })
-  void hydratePreferredNameFromLocalSnapshot().then(() => {
-    void loadPreferredName()
-  })
   void (async () => {
+    await hydratePreferredNameFromLocalSnapshot()
     await loadGreetingIdentity()
+    // 鉴权 settle 后再决定是否远端拉称呼（未登录不盲发）
+    void loadPreferredName()
     // pending 或失败态：挂载补触发后台匿名会话（每挂载至多一次；冷却由 provider 把关）
     if (
       (trialTokenPending.value || turnstileCaptchaRetryNeeded.value) &&
@@ -2280,7 +2368,10 @@ onMounted(() => {
   stopWatchAuthSession = watchAuthSessionStorage(() => {
     // 换号 / 退登：清 URL 芯片会话标题缓存，避免旧账号标题串到新会话
     clearClueUrlChipTitleCache()
-    void loadGreetingIdentity()
+    void (async () => {
+      await loadGreetingIdentity()
+      void loadPreferredName()
+    })()
   })
   // 称呼信封 = 单一数据源；Settings 保存成功后问候/空态文案即时跟
   stopWatchPreferredName = watchPreferredNameStorage(name => {
@@ -2327,6 +2418,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  sidePanelUnmounted = true
   chrome.runtime.onMessage.removeListener(handleRecallVisibleProgressPush)
   chrome.runtime.onMessage.removeListener(handleRecallSaneFusionUpdatePush)
   chrome.storage.onChanged.removeListener(handleSidePanelStorageChanged)
@@ -2639,18 +2731,18 @@ onUnmounted(() => {
                 <div class="recall-empty-copy recall-empty-copy--pending" aria-hidden="true" />
               </template>
             </AppEmptyState>
-            <AppEmptyState
-              v-else
-              icon="inbox"
-              :title="idleEmptyCopy?.title ?? t('popup_welcome_title')"
-            >
+            <AppEmptyState v-else icon="inbox" :title="idleEmptyDisplay.title">
               <template #description>
                 <!-- AUD-15：内联链不得嵌在 p 内 → div -->
                 <div class="recall-empty-copy">
                   <template
-                    v-if="idleEmptyCopy?.bodySegments && idleEmptyCopy.bodySegments.length > 0"
+                    v-if="
+                      !idleEmptyDisplay.suppressBookmarkCta &&
+                      idleEmptyDisplay.bodySegments &&
+                      idleEmptyDisplay.bodySegments.length > 0
+                    "
                   >
-                    <template v-for="(segment, segmentIndex) in idleEmptyCopy.bodySegments">
+                    <template v-for="(segment, segmentIndex) in idleEmptyDisplay.bodySegments">
                       <button
                         v-if="segment.kind === 'open_bookmark_sync_settings'"
                         :key="`bookmark-${segmentIndex}`"
@@ -2698,8 +2790,21 @@ onUnmounted(() => {
                       <span v-else :key="`text-${segmentIndex}`">{{ segment.text }}</span>
                     </template>
                   </template>
-                  <template v-else>{{ idleEmptyCopy?.body ?? t('popup_welcome_body') }}</template>
+                  <template v-else>{{ idleEmptyDisplay.body }}</template>
                 </div>
+                <AppLinearProgress
+                  v-if="idleEmptyDisplay.showProgressBar && idleEmptyDisplay.progressRatio !== null"
+                  class="recall-empty-cloud-pull-bar"
+                  :value="idleEmptyDisplay.progressRatio"
+                  :sheen="true"
+                  :aria-label="idleEmptyDisplay.title"
+                />
+                <AppSpinner
+                  v-else-if="idleEmptyDisplay.showSpinner"
+                  class="recall-empty-cloud-pull-spinner"
+                  size="var(--text-title)"
+                  :aria-label="idleEmptyDisplay.title"
+                />
                 <p
                   v-if="showCloudFailureInEmpty"
                   class="recall-empty-cloud-status recall-empty-cloud-status--failed"
@@ -2708,9 +2813,26 @@ onUnmounted(() => {
                   {{ t(cloudPrepFailedCopyKey) }}
                 </p>
               </template>
-              <template v-if="showEmptyImportCta || showEmptyBookmarkSettingsCta" #action>
+              <template
+                v-if="
+                  idleEmptyDisplay.showRetry ||
+                  (!idleEmptyDisplay.suppressBookmarkCta && showEmptyImportCta) ||
+                  (!idleEmptyDisplay.suppressBookmarkCta && showEmptyBookmarkSettingsCta)
+                "
+                #action
+              >
+                <AppIconButton
+                  v-if="idleEmptyDisplay.showRetry"
+                  type="button"
+                  :disabled="cloudPullRetryBusy"
+                  :title="t('action_retry')"
+                  :aria-label="t('action_retry')"
+                  @click="retryCloudPull"
+                >
+                  <AppIcon name="refresh" size="18px" />
+                </AppIconButton>
                 <AppButton
-                  v-if="showEmptyImportCta"
+                  v-else-if="showEmptyImportCta"
                   type="button"
                   variant="tonal"
                   :title="t('popup_empty_import_bookmarks')"

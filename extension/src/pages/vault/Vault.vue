@@ -68,7 +68,8 @@ import {
   listAutoExtractIndex,
   listMemoryItems,
   recordMemoryOpen,
-  searchVaultItems
+  searchVaultItems,
+  setSyncEnabled
 } from '@/infrastructure/messaging/background-client'
 import AppAnimatedNumber from '@/ui/AppAnimatedNumber.vue'
 import { splitI18nAroundSubstitution } from '@/ui/app-animated-number'
@@ -144,7 +145,7 @@ import {
 
 defineOptions({ name: 'VaultPage' })
 
-const { cloudSyncContext } = useMemoryCloudSyncContext()
+const { cloudSyncContext, refreshCloudSyncContext } = useMemoryCloudSyncContext()
 
 type LoadState = 'loading' | 'ready' | 'error'
 
@@ -236,6 +237,16 @@ const detailExportExporting = ref(false)
 const batchDeleting = ref(false)
 
 const { success: showToastSuccess, error: showToastError, info: showToastInfo } = useAppToast()
+
+/** 空库云拉回失败：入队开同步重试。 */
+async function handleRetryCloudPull(): Promise<void> {
+  try {
+    await setSyncEnabled(true)
+    await refreshCloudSyncContext()
+  } catch {
+    showToastError(t('empty_vault_cloud_failed_body'))
+  }
+}
 
 const detailExportSelectedCount = computed(() => selectedDetailExportIds.value.size)
 
@@ -1830,6 +1841,7 @@ onUnmounted(() => {
             :cloud-sync-context="cloudSyncContext"
             @retry="loadPanel"
             @retry-bookmark-import="retryBookmarkImport"
+            @retry-cloud-pull="handleRetryCloudPull"
             @load-more="loadMoreExcerpts"
             @activate="handleVaultRowActivate"
             @open-bookmark="handleOpenBookmark"

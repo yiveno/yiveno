@@ -56,7 +56,6 @@ import {
   fetchSubscriptionStatus,
   fetchSyncStatus,
   fetchUserSettings,
-  fetchPreferredName,
   updatePreferredName,
   listMemoryItems,
   listAccountDevices,
@@ -76,6 +75,7 @@ import {
   clearPagePreviewCache
 } from '@/infrastructure/messaging/background-client'
 import { normalizePreferredName, PREFERRED_NAME_MAX_LENGTH } from '@/core/identity/preferred-name'
+import { fetchPreferredNameWithGenerationRetry } from '@/infrastructure/messaging/preferred-name-generation-retry'
 import { assembleCurrentOwnerLocalMemoryBackup } from '@/application/capture/assemble-local-memory-export'
 import {
   assembleSignOutPreservationZip,
@@ -2130,14 +2130,16 @@ export function useSettingsPage() {
   /** 有登录会话（含匿名试用）才可编辑称呼；未登录不假装已同步。 */
   const preferredNameEditable = computed(() => signedIn.value)
 
-  /** 拉取账号称呼；未登录清空。本机旧值不覆盖账号。 */
+  /** 拉取账号称呼；未登录清空。代际失效有界重试 1 次；本机旧值不覆盖账号。 */
   async function loadPreferredName(): Promise<void> {
     if (!signedIn.value) {
       preferredName.value = ''
       return
     }
     try {
-      const response = await fetchPreferredName()
+      const response = await fetchPreferredNameWithGenerationRetry({
+        isStillEligible: () => signedIn.value === true
+      })
       if (!response.ok) {
         // 保持现有缓存值；不装空成功
         return
@@ -2329,10 +2331,21 @@ export function useSettingsPage() {
       subscriptionState.value = 'loading'
     }
     try {
-      const response = await fetchSubscriptionStatus(forceRefresh ? { refresh: true } : undefined)
+      let response = await fetchSubscriptionStatus(forceRefresh ? { refresh: true } : undefined)
+      // 代际失效：仍登录时有界重试 1 次，防身份胶囊永久卡死
+      if (
+        !response.ok &&
+        response.error === 'session_generation_invalidated' &&
+        signedIn.value === true
+      ) {
+        response = await fetchSubscriptionStatus({
+          refresh: true,
+          forceReason: 'auth_401_recovery'
+        })
+      }
       if (!response.ok) {
-        // 代际失效：静默对齐最新快照，不弹错、不猜 Free
         if (response.error === 'session_generation_invalidated') {
+          // 重试仍失效：静默对齐最新快照，不弹错、不猜 Free
           void loadSyncContext()
           return
         }

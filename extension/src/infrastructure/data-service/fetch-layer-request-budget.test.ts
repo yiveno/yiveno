@@ -317,4 +317,42 @@ describe('fetch 层请求预算 · context + quota', () => {
     await resolveAccountContext({ hasVisibleSubscriber: true })
     await vi.waitFor(() => expect(countFetch('/api/account/context')).toBe(1))
   })
+
+  it('代际失效连跳：页面侧至多 1 次有界重试，不拆成 N 次 fetch', async () => {
+    // 协调核侧：同代际 force 合并；本断言锁定「失败后重试」不得无界放大预算
+    await resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
+    expect(countFetch('/api/account/context')).toBe(1)
+
+    const { bumpSessionEpoch } = await import('@/core/identity/session-epoch')
+    // 模拟换号代际：进行中请求会 invalidated；随后新代际至多再拉 1
+    let calls = 0
+    const fetchMock = globalThis.fetch as ReturnType<typeof vi.fn>
+    const originalImpl = fetchMock.getMockImplementation() as
+      ((input: RequestInfo | URL, init?: RequestInit) => Promise<Response>) | undefined
+    if (!originalImpl) {
+      throw new Error('fetch mock implementation missing')
+    }
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url =
+        typeof input === 'string' ? input : input instanceof Request ? input.url : String(input)
+      if (url.includes('/api/account/context')) {
+        calls += 1
+        if (calls === 1) {
+          bumpSessionEpoch('test_generation_jump')
+        }
+      }
+      return originalImpl(input, init)
+    })
+
+    resetAccountContextCoordinatorForTests()
+    await expect(
+      resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
+    ).rejects.toThrow(/session_generation_invalidated/)
+
+    // 页面侧有界重试 1 次（对齐 useResource）；此处再 resolve 一次 = 新代际至多 +1
+    resetAccountContextCoordinatorForTests()
+    await resolveAccountContext({ force: true, forceReason: 'auth_401_recovery' })
+    // 初始热写 1 + 失效尝试 1 + 有界重试 1 = 3；禁止再放大
+    expect(countFetch('/api/account/context')).toBe(3)
+  })
 })

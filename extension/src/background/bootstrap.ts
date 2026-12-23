@@ -41,6 +41,7 @@ import type { UserSettings } from '@/core/settings/user-settings'
 
 /**
  * 订阅变更时刷新线索 LLM completer（Background 层处理事件，符合分层架构）。
+ * Pro 真实态落盘后：评估重登录自动开同步（空库 align_remote）。
  */
 function handleSubscriptionChanged(event: SubscriptionChangedEvent): void {
   void refreshClueLlmCompleterFromDevConfig().catch(error => {
@@ -49,6 +50,40 @@ function handleSubscriptionChanged(event: SubscriptionChangedEvent): void {
       error: error instanceof Error ? error.message : String(error)
     })
   })
+  if (
+    event.snapshot.isPro === true &&
+    (event.reason === 'refreshed' || event.reason === 'forced')
+  ) {
+    void (async () => {
+      try {
+        const { maybeAutoEnableSyncAfterRelogin } =
+          await import('@/application/sync/maybe-auto-enable-sync-after-relogin')
+        const { handleGetSyncStatus, handleSetSyncEnabled } =
+          await import('@/background/handlers/account-sync-handler')
+        await maybeAutoEnableSyncAfterRelogin({
+          getLocalSyncableCount: async () => {
+            const status = await handleGetSyncStatus({ includeRemote: false })
+            if (!status.ok) {
+              throw new Error(status.errorCode ?? 'SYNC_STATUS_FAILED')
+            }
+            return status.localCount
+          },
+          enqueueSetSyncEnabled: async enabled => {
+            const response = await handleSetSyncEnabled(enabled)
+            return {
+              ok: response.ok,
+              ...(response.ok ? {} : { errorCode: response.errorCode })
+            }
+          }
+        })
+      } catch (error) {
+        logger.warn('Background', '重登录自动开同步评估失败', {
+          reason: event.reason,
+          error: error instanceof Error ? error.message : String(error)
+        })
+      }
+    })()
+  }
 }
 
 /**

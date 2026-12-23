@@ -7,6 +7,7 @@
  */
 import { computed, ref, type ComponentPublicInstance } from 'vue'
 
+import { resolveEmptyVaultSyncSurface } from '@/core/identity/empty-vault-sync-surface'
 import type { BookmarkVaultIndex, BookmarkVaultIndexNode } from '@/core/memory/bookmark-vault-index'
 import {
   BOOKMARK_VAULT_FOLDER_ROW_HEIGHT,
@@ -78,6 +79,8 @@ const props = withDefaults(
 const emit = defineEmits<{
   retry: []
   retryBookmarkImport: []
+  /** 空库云拉回失败：重试 SET_SYNC_ENABLED(true) */
+  retryCloudPull: []
   loadMore: []
   activate: [event: MouseEvent | KeyboardEvent, row: ExcerptVaultListRow]
   openBookmark: [
@@ -97,6 +100,73 @@ type BookmarkVaultTreeExposed = {
 }
 
 const bookmarkTreeRef = ref<(ComponentPublicInstance & BookmarkVaultTreeExposed) | null>(null)
+
+/** 平铺 / 树空库是否处于「无条目」面（搜索无结果不算）。 */
+const vaultSurfaceEmpty = computed(() => {
+  const result = props.result
+  if (result.kind === 'flat') {
+    return !result.showSearchNoResults && result.rows.length === 0
+  }
+  if (result.kind === 'tree') {
+    return result.importSurface.type === 'empty'
+  }
+  return false
+})
+
+/** 空库云同步分流：拉取中 / 失败 / 已登录未开同步优先于默认空库文案。 */
+const emptyVaultCloudSurface = computed(() => {
+  const ctx = props.cloudSyncContext
+  return resolveEmptyVaultSyncSurface({
+    vaultEmpty: vaultSurfaceEmpty.value,
+    signedIn: ctx?.signedIn === true,
+    syncEnabled: ctx?.syncEnabled === true,
+    runtimeKnown: ctx != null,
+    runtime: ctx?.syncRuntime ?? null,
+    nowMs: Date.now()
+  })
+})
+
+const emptyVaultCloudCopy = computed(() => {
+  const surface = emptyVaultCloudSurface.value
+  if (surface.kind === 'pulling') {
+    const progress = surface.progress
+    return {
+      title: t('empty_vault_cloud_pulling_title'),
+      body:
+        progress.mode === 'counted'
+          ? t('empty_vault_cloud_pulling_counts', [
+              String(progress.processed),
+              String(progress.total)
+            ])
+          : t('empty_vault_cloud_pulling_body'),
+      showProgressBar: progress.mode === 'counted',
+      progressRatio: progress.mode === 'counted' ? progress.ratio : null,
+      showSpinner: progress.mode !== 'counted',
+      showRetry: false
+    }
+  }
+  if (surface.kind === 'failed') {
+    return {
+      title: t('empty_vault_cloud_failed_title'),
+      body: t('empty_vault_cloud_failed_body'),
+      showProgressBar: false,
+      progressRatio: null as number | null,
+      showSpinner: false,
+      showRetry: true
+    }
+  }
+  if (surface.kind === 'signed_in_sync_off') {
+    return {
+      title: t('empty_vault_signed_in_sync_off_title'),
+      body: t('empty_vault_signed_in_sync_off_body'),
+      showProgressBar: false,
+      progressRatio: null as number | null,
+      showSpinner: false,
+      showRetry: false
+    }
+  }
+  return null
+})
 
 /** 顶栏展开/收起单 icon：转发给保活树（不改选中与焦点）。 */
 function applyTreeExpandToggle(): void {
@@ -258,6 +328,42 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
         </AppIconButton>
       </div>
       <AppEmptyState
+        v-else-if="result.importSurface.type === 'empty' && emptyVaultCloudCopy"
+        icon="inbox"
+        :title="emptyVaultCloudCopy.title"
+      >
+        <template #description>
+          <div class="vault-empty-cloud-sync">
+            <p class="vault-empty-copy ui-muted-meta">{{ emptyVaultCloudCopy.body }}</p>
+            <AppLinearProgress
+              v-if="
+                emptyVaultCloudCopy.showProgressBar && emptyVaultCloudCopy.progressRatio !== null
+              "
+              class="vault-import-bar"
+              :value="emptyVaultCloudCopy.progressRatio"
+              :sheen="true"
+              :aria-label="emptyVaultCloudCopy.title"
+            />
+            <AppSpinner
+              v-else-if="emptyVaultCloudCopy.showSpinner"
+              class="vault-import-spinner"
+              size="var(--text-title)"
+              :aria-label="emptyVaultCloudCopy.title"
+            />
+          </div>
+        </template>
+        <template v-if="emptyVaultCloudCopy.showRetry" #action>
+          <AppIconButton
+            type="button"
+            :title="t('action_retry')"
+            :aria-label="t('action_retry')"
+            @click="emit('retryCloudPull')"
+          >
+            <AppIcon name="refresh" size="18px" />
+          </AppIconButton>
+        </template>
+      </AppEmptyState>
+      <AppEmptyState
         v-else-if="result.importSurface.type === 'empty'"
         icon="inbox"
         :title="result.emptyTitle"
@@ -274,6 +380,42 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
         :title="t('vault_search_no_results_title')"
         :description="t('vault_search_no_results_body')"
       />
+      <AppEmptyState
+        v-else-if="result.rows.length === 0 && emptyVaultCloudCopy"
+        icon="inbox"
+        :title="emptyVaultCloudCopy.title"
+      >
+        <template #description>
+          <div class="vault-empty-cloud-sync">
+            <p class="vault-empty-copy ui-muted-meta">{{ emptyVaultCloudCopy.body }}</p>
+            <AppLinearProgress
+              v-if="
+                emptyVaultCloudCopy.showProgressBar && emptyVaultCloudCopy.progressRatio !== null
+              "
+              class="vault-import-bar"
+              :value="emptyVaultCloudCopy.progressRatio"
+              :sheen="true"
+              :aria-label="emptyVaultCloudCopy.title"
+            />
+            <AppSpinner
+              v-else-if="emptyVaultCloudCopy.showSpinner"
+              class="vault-import-spinner"
+              size="var(--text-title)"
+              :aria-label="emptyVaultCloudCopy.title"
+            />
+          </div>
+        </template>
+        <template v-if="emptyVaultCloudCopy.showRetry" #action>
+          <AppIconButton
+            type="button"
+            :title="t('action_retry')"
+            :aria-label="t('action_retry')"
+            @click="emit('retryCloudPull')"
+          >
+            <AppIcon name="refresh" size="18px" />
+          </AppIconButton>
+        </template>
+      </AppEmptyState>
       <AppEmptyState
         v-else-if="result.rows.length === 0"
         icon="inbox"
