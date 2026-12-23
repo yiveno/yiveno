@@ -90,11 +90,12 @@ const EMAIL_LOGO_URL = `${EMAIL_ASSET_ORIGIN}/apple-touch-icon.png`
 
 /**
  * Pro 欢迎信定稿文案（美式英语 · 轻品牌单栏）。
- * 产品致谢归本信；支付确认归 Dodo；主 CTA → /pricing（账户页已下线）。
+ * 产品致谢归本信；支付确认归 Dodo；
+ * 主 CTA = 扩展 Settings 管套餐；备选 = `/login?intent=portal` 一次性官网登录兑门户。
  */
 export function welcomeCopy(origin: string): { subject: string; text: string; html: string } {
   const siteOrigin = (origin || EMAIL_ASSET_ORIGIN).replace(/\/$/, '') || EMAIL_ASSET_ORIGIN
-  const accountUrl = `${siteOrigin}/pricing`
+  const portalLoginUrl = `${siteOrigin}/login?intent=portal`
   const logoUrl = EMAIL_LOGO_URL
   const subject = "You're on Yiveno Pro"
   const preview = 'Cloud sync and more room for clue understanding are ready.'
@@ -103,10 +104,10 @@ export function welcomeCopy(origin: string): { subject: string; text: string; ht
     '',
     "You're all set. Cloud sync is available, and you have more room for hosted clue understanding when you need it.",
     '',
-    "Next: open the Yiveno Chrome extension → Settings → turn on sync when you're ready.",
+    "Next: open the Yiveno Chrome extension → Settings → Account → Manage subscription (and turn on sync when you're ready).",
     '',
-    'Manage your subscription anytime:',
-    accountUrl,
+    "Don't have the extension nearby? Manage billing with a one-time sign-in:",
+    portalLoginUrl,
     '',
     'Payment receipts come from Dodo Payments — this note is just from us.'
   ].join('\n')
@@ -150,7 +151,7 @@ export function welcomeCopy(origin: string): { subject: string; text: string; ht
         </tr>
         <tr>
           <td style="padding:14px 28px 0;font-family:${EMAIL_FONT};font-size:15px;line-height:1.6;color:${EMAIL_CHARCOAL};">
-            <strong style="font-weight:600;">Next step:</strong> open the Yiveno Chrome extension &rarr; Settings &rarr; turn on sync when you&rsquo;re ready.
+            <strong style="font-weight:600;">Next step:</strong> open the Yiveno Chrome extension &rarr; Settings &rarr; Account &rarr; Manage subscription (and turn on sync when you&rsquo;re ready).
           </td>
         </tr>
         <tr>
@@ -158,7 +159,7 @@ export function welcomeCopy(origin: string): { subject: string; text: string; ht
             <table role="presentation" cellpadding="0" cellspacing="0">
               <tr>
                 <td align="center" bgcolor="${EMAIL_SAGE}" style="border-radius:10px;background:${EMAIL_SAGE};">
-                  <a href="${accountUrl}" style="display:inline-block;padding:14px 22px;font-family:${EMAIL_FONT};font-size:14px;font-weight:600;line-height:1.2;color:${EMAIL_SAGE_ON};text-decoration:none;border-radius:10px;">Manage subscription</a>
+                  <a href="${portalLoginUrl}" style="display:inline-block;padding:14px 22px;font-family:${EMAIL_FONT};font-size:14px;font-weight:600;line-height:1.2;color:${EMAIL_SAGE_ON};text-decoration:none;border-radius:10px;">Manage billing</a>
                 </td>
               </tr>
             </table>
@@ -166,7 +167,7 @@ export function welcomeCopy(origin: string): { subject: string; text: string; ht
         </tr>
         <tr>
           <td style="padding:4px 28px 28px;font-family:${EMAIL_FONT};font-size:13px;line-height:1.5;color:${EMAIL_MUTED};">
-            Or open <a href="${accountUrl}" style="color:${EMAIL_SAGE};text-decoration:underline;">${accountUrl}</a>
+            Don&rsquo;t have the extension nearby? One-time sign-in: <a href="${portalLoginUrl}" style="color:${EMAIL_SAGE};text-decoration:underline;">${portalLoginUrl}</a>
           </td>
         </tr>
         <tr>

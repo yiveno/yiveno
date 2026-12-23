@@ -15,12 +15,8 @@ export const zh = {
   'turnstile.meta.description': '完成一次快速人机验证，以便 Yiveno 扩展继续。',
   'checkout.meta.title': '结账 · Yiveno',
   'checkout.meta.description': '从 Yiveno 定价页开始结账。',
-  'logout.meta.title': '退出 · Yiveno',
-  'logout.meta.description': '退出 Yiveno 官网登录。',
   'auth.callback.meta.title': '正在登录 · Yiveno',
   'auth.callback.meta.description': '正在完成 Yiveno 登录。',
-  'auth.probe.meta.title': '正在连接 · Yiveno',
-  'auth.probe.meta.description': '正在确认你是否已在 Yiveno 官网登录。',
   'turnstile.status.loading': '正在准备快速验证…',
   'turnstile.status.ready':
     'Yiveno 正在做一次快速验证，验证通过后云端功能就能用了。这个标签页会在验证完成后自动关闭。',
@@ -33,6 +29,7 @@ export const zh = {
   'login.title': '登录 Yiveno',
   'login.hint.redirecting': '正在继续…',
   'login.hint.subscribe': '登录后继续结账。完成后我们会把你带回定价页。',
+  'login.hint.portal': '登录一次即可打开账单门户。我们不会在官网一直保持登录。',
   'login.hint.extension': '把本机扩展接到你的账户。你存过的东西仍在本机——同步是可选的。',
   'login.connect_done.title': '扩展已接通',
   'login.connect_done.lede':
@@ -41,8 +38,9 @@ export const zh = {
   'login.connect_done.pricing': '查看定价',
   'login.hint.default': '用于账户与账单。你存过的东西仍在本机——同步是可选的。',
   /** 无 Connect / Subscribe 意图直访 /login：只出引导，不出表单 */
-  'login.tool_guide.title': '登录只用于接通扩展或结账',
-  'login.tool_guide.lede': '官网不会一直保持登录。请从扩展里点接通，或从定价页开始结账。',
+  'login.tool_guide.title': '登录只用于接通、结账或管账单',
+  'login.tool_guide.lede':
+    '官网不会一直保持登录。请从扩展里点接通，从定价页开始结账；若还没装扩展，也可从定价页底部的账单入口登录一次。',
   'login.tool_guide.connect': '在扩展：设置 → 账户 → 接通（或登录）。那会打开带正确参数的本页。',
   'login.tool_guide.pricing': '查看定价',
   'login.tool_guide.home': '回首页',
@@ -80,6 +78,7 @@ export const zh = {
     '这个浏览器里的扩展已经用另一个账号登录了。请先在扩展里退出，再点连接。',
   'login.status.signingIn': '正在登录…',
   'login.status.connectingExtension': '正在连接扩展…',
+  'login.status.openingPortal': '正在打开账单…',
   'login.status.connectFailed': '官网已登录，但扩展没接上。请在侧栏点连接，或到设置里登录。',
   'login.status.connectAccountMismatch':
     '官网已登录，但这个浏览器里的扩展已经用另一个账号登录了。请先在扩展里退出，再点连接。',
@@ -141,8 +140,6 @@ export const zh = {
 
   'nav.language': '语言',
   'nav.aria_primary': '主导航',
-  'logout.status.signingOut': '正在退出…',
-  'logout.status.signedOut': '已退出',
   'footer.pricing': '定价',
   'footer.faq': '常见问题',
   'footer.privacy': '隐私',
@@ -191,6 +188,13 @@ export const zh = {
   'pricing.checkout.dismiss': '关闭',
   'pricing.error.already_pro': '此账号已是 Pro。请从订阅管理处处理。',
   'pricing.error.checkout_failed': '无法开始结账，请再试一次。',
+  'pricing.error.portal_failed':
+    '没法打开账单。若你已是 Pro，请再试一次——或到扩展设置 → 账户里管理套餐。',
+  'pricing.error.portal_not_pro': '此账号还不是 Pro。请先上方升级；成为 Pro 后再管账单。',
+  'pricing.error.portal_no_customer':
+    '找不到此账号的账单客户。若你已付款，请写信 support@yiveno.com。',
+  'pricing.portal_return': '账单门户已关闭。有扩展时更方便：设置 → 账户 → 管理套餐。',
+  'pricing.portal_entry': '已订阅但未装扩展？管理账单',
 
   'pricing.footnote':
     '路线图（暂不售卖）：Power User、Team。展示总额为税前标价。结账在登录后于我们的安全结账页完成。',

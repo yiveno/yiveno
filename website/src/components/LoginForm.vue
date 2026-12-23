@@ -27,6 +27,7 @@ import {
   captureAuthReturnFromUrl,
   peekAuthReturn
 } from '../services/auth-return'
+import { buildPortalFailedHref, runPortalIntentAfterSignIn } from '../services/run-portal-intent'
 import {
   captureExtensionConnectParamsFromUrl,
   extractProfileFromUserMetadata,
@@ -73,8 +74,10 @@ const fromExtension = ref(false)
 const connectComplete = ref(false)
 /** 来自定价页 Subscribe：登录后回跳续付 */
 const fromSubscribe = ref(false)
+/** 来自定价页账单门户兜底：登录后兑 portal 再清会话 */
+const fromPortal = ref(false)
 /**
- * 有工具意图才出表单：扩展 Connect 或定价 Subscribe。
+ * 有工具意图才出表单：扩展 Connect / 定价 Subscribe / portal 兜底。
  * 无意图直访 → 仅引导说明（官网已去常驻登录态）。
  */
 const hasLoginIntent = ref(false)
@@ -350,6 +353,19 @@ async function finishSignedInOnLoginPage(): Promise<void> {
     return
   }
   const pending = peekAuthReturn()
+  if (pending.intent === 'portal') {
+    const session = await getSession()
+    const token = session?.access_token
+    if (!token) {
+      flashError(t('login.error.generic'))
+      return
+    }
+    console.warn('[LoginForm] intent=portal，兑 portalUrl 后清会话')
+    const portal = await runPortalIntentAfterSignIn(token)
+    if (portal.status === 'redirected') return
+    await goAfterSignIn(buildPortalFailedHref(portal.reason))
+    return
+  }
   if (pending.next || pending.intent === 'subscribe') {
     console.warn('[LoginForm] 已登录，回跳续意图（不 mint 扩展）', pending)
     await goAfterSignIn(buildPostAuthHref('/pricing'))
@@ -426,6 +442,7 @@ onMounted(async () => {
   captureAuthReturnFromUrl()
   fromExtension.value = Boolean(getPendingExtensionId())
   fromSubscribe.value = peekAuthReturn().intent === 'subscribe'
+  fromPortal.value = peekAuthReturn().intent === 'portal'
   applyLoginErrorFromUrl()
 
   const arrivalParams = new URLSearchParams(window.location.search)
@@ -447,6 +464,7 @@ onMounted(async () => {
     connectComplete.value ||
     fromExtension.value ||
     fromSubscribe.value ||
+    fromPortal.value ||
     Boolean(peekAuthReturn().next)
 
   if (!hasLoginIntent.value) {
@@ -495,8 +513,9 @@ function captureIntentFlags(): void {
   captureAuthReturnFromUrl()
   fromExtension.value = Boolean(getPendingExtensionId())
   fromSubscribe.value = peekAuthReturn().intent === 'subscribe'
+  fromPortal.value = peekAuthReturn().intent === 'portal'
   hasLoginIntent.value =
-    fromExtension.value || fromSubscribe.value || Boolean(peekAuthReturn().next)
+    fromExtension.value || fromSubscribe.value || fromPortal.value || Boolean(peekAuthReturn().next)
 }
 
 /**
@@ -720,6 +739,9 @@ function scheduleClearLoadingIfStillHere(): void {
       <!-- 入口取向说明（非操作反馈）仍可留在标题下；成功/失败一律 Toast -->
       <p v-if="fromSubscribe" class="hint login-form__rise login-form__rise--3">
         {{ t('login.hint.subscribe') }}
+      </p>
+      <p v-else-if="fromPortal" class="hint login-form__rise login-form__rise--3">
+        {{ t('login.hint.portal') }}
       </p>
       <p v-else-if="fromExtension" class="hint login-form__rise login-form__rise--3">
         {{ t('login.hint.extension') }}

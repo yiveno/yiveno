@@ -191,8 +191,7 @@ vi.mock('@/infrastructure/auth/extension-oauth', () => ({
 
 vi.mock('@/infrastructure/browser/website-page', () => ({
   getWebsiteBaseUrl: () => 'https://yiveno.com',
-  openWebsiteLoginPage: openWebsiteLoginPageMock,
-  openWebsiteLogoutFromExtension: vi.fn(async () => undefined)
+  openWebsiteLoginPage: openWebsiteLoginPageMock
 }))
 
 vi.mock('@/infrastructure/auth/extension-uninstall-url', () => ({

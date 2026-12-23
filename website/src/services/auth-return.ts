@@ -20,8 +20,8 @@ export function sanitizeAuthNext(raw: string | null | undefined): string | null 
 export function sanitizeAuthIntent(raw: string | null | undefined): string | null {
   if (!raw) return null
   const trimmed = raw.trim()
-  // 目前仅 subscribe；白名单扩展时改这里
-  if (trimmed === 'subscribe') return trimmed
+  // 闭合产品意图：subscribe（结账）/ portal（账单门户兜底）
+  if (trimmed === 'subscribe' || trimmed === 'portal') return trimmed
   return null
 }
 

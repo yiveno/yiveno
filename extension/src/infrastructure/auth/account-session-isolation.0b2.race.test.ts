@@ -128,8 +128,8 @@ vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
 }))
 
 vi.mock('@/infrastructure/browser/website-page', () => ({
-  openWebsiteLogoutFromExtension: vi.fn(async () => undefined),
-  getWebsiteBaseUrl: () => 'https://yiveno.com'
+  getWebsiteBaseUrl: () => 'https://yiveno.com',
+  openWebsiteLoginPage: vi.fn()
 }))
 
 vi.mock('@/infrastructure/storage/memory-vault-revision-storage', () => ({

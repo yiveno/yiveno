@@ -72,8 +72,7 @@ vi.mock('@/application/identity/orphan-owner-buckets', () => ({
 
 vi.mock('@/infrastructure/browser/website-page', () => ({
   getWebsiteBaseUrl: () => 'https://yiveno.com',
-  openWebsiteLoginPage: vi.fn(),
-  openWebsiteLogoutFromExtension: vi.fn()
+  openWebsiteLoginPage: vi.fn()
 }))
 
 vi.mock('@/infrastructure/logging/flow-log', () => ({

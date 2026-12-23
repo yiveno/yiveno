@@ -1,8 +1,8 @@
 /**
  * 官网产品页打开：login 走 {@link focusOrOpenTab}（有则聚焦并强制改址，无则新建）。
- * logout：例外——不抢焦点，优先改址任一官网页。
  *
  * 账户管理已迁入扩展 Settings；头像入口不再开官网账户页。
+ * 官网已去常驻登录态：不再打开 `/logout`（页面已删）。
  */
 
 import { focusOrOpenTab, isSameOriginPathTabUrl } from '@/infrastructure/browser/focus-or-open-tab'
@@ -65,30 +65,6 @@ export async function openWebsiteLoginPage(url?: string): Promise<void> {
     // 复用旧 /login 标签时强制改址，避免 SPA 不刷新导致 Connect 意图丢失
     canKeepExistingUrl: () => false,
     sessionKey: WEBSITE_ACCOUNT_AUTH_TAB_SESSION_KEY,
-    logScope: 'Auth'
-  })
-}
-
-/**
- * 打开官网 `/logout` 清本浏览器官网 session。
- * **仅**删除账号等须连带清官网的路径使用；普通扩展 Sign out **不**调用（退出解耦）。
- */
-export async function openWebsiteLogoutFromExtension(): Promise<void> {
-  const logoutUrl = new URL('/logout', `${getWebsiteBaseUrl()}/`)
-  logoutUrl.searchParams.set('from_extension', '1')
-  const target = logoutUrl.toString()
-  const base = getWebsiteBaseUrl()
-
-  await focusOrOpenTab({
-    targetUrl: target,
-    match: {
-      kind: 'predicate',
-      match: tabUrl => tabUrl === base || tabUrl.startsWith(`${base}/`)
-    },
-    canKeepExistingUrl: () => false,
-    activateOnReuse: false,
-    activeOnCreate: false,
-    focusWindow: false,
     logScope: 'Auth'
   })
 }

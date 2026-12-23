@@ -14,12 +14,8 @@ export const en = {
   'turnstile.meta.description': 'Complete a quick bot check so the Yiveno extension can continue.',
   'checkout.meta.title': 'Checkout · Yiveno',
   'checkout.meta.description': 'Start checkout from Yiveno pricing.',
-  'logout.meta.title': 'Sign out · Yiveno',
-  'logout.meta.description': 'Sign out of Yiveno.',
   'auth.callback.meta.title': 'Signing in · Yiveno',
   'auth.callback.meta.description': 'Completing Yiveno sign-in.',
-  'auth.probe.meta.title': 'Connecting · Yiveno',
-  'auth.probe.meta.description': 'Checking whether you are signed in on the Yiveno website.',
   'turnstile.status.loading': 'Preparing a quick check…',
   'turnstile.status.ready':
     'Yiveno is running a quick check so its cloud features can work. This tab closes on its own when the check finishes.',
@@ -33,6 +29,8 @@ export const en = {
   'login.hint.redirecting': 'Continuing…',
   'login.hint.subscribe':
     "Sign in to continue checkout. We'll bring you back to pricing to finish.",
+  'login.hint.portal':
+    "Sign in once to open the billing portal. We won't keep you signed in on this site.",
   'login.hint.extension':
     "Connect this extension to your account. What you've saved stays on this device — sync is optional.",
   'login.connect_done.title': 'Extension connected',
@@ -44,9 +42,9 @@ export const en = {
   'login.hint.default':
     "For account and billing. What you've saved stays on this device — sync is optional.",
   /** 无 Connect / Subscribe 意图直访 /login：只出引导，不出表单 */
-  'login.tool_guide.title': 'Sign-in is for Connect or checkout',
+  'login.tool_guide.title': 'Sign-in is for Connect, checkout, or billing',
   'login.tool_guide.lede':
-    'This site doesn’t keep you signed in. Open Connect from the extension, or start checkout from Pricing.',
+    'This site doesn’t keep you signed in. Open Connect from the extension, start checkout from Pricing, or manage billing from the Pricing link if you don’t have the extension yet.',
   'login.tool_guide.connect':
     'In Yiveno: Settings → Account → Connect (or Sign in). That opens this page with the right link.',
   'login.tool_guide.pricing': 'View pricing',
@@ -87,6 +85,7 @@ export const en = {
     'This browser’s extension is already signed in with a different account. Sign out of the extension first, then Connect again.',
   'login.status.signingIn': 'Signing in…',
   'login.status.connectingExtension': 'Connecting to the extension…',
+  'login.status.openingPortal': 'Opening billing…',
   'login.status.connectFailed':
     'Signed in on the website, but the extension did not connect. Use Connect in the side panel, or Settings → Sign in.',
   'login.status.connectAccountMismatch':
@@ -154,8 +153,6 @@ export const en = {
 
   'nav.language': 'Language',
   'nav.aria_primary': 'Primary',
-  'logout.status.signingOut': 'Signing out…',
-  'logout.status.signedOut': 'Signed out',
   'footer.pricing': 'Pricing',
   'footer.faq': 'FAQ',
   'footer.privacy': 'Privacy',
@@ -207,6 +204,15 @@ export const en = {
   'pricing.checkout.dismiss': 'Dismiss',
   'pricing.error.already_pro': 'This account already has Pro. Manage it from your subscription.',
   'pricing.error.checkout_failed': 'Could not start checkout. Try again.',
+  'pricing.error.portal_failed':
+    "We couldn't open billing. If you have Pro, try again — or manage it from the extension Settings → Account.",
+  'pricing.error.portal_not_pro':
+    "This account isn't on Pro yet. Subscribe above, or manage billing after you're on Pro.",
+  'pricing.error.portal_no_customer':
+    "We couldn't find a billing customer for this account. Write support@yiveno.com if you already paid.",
+  'pricing.portal_return':
+    'Billing portal closed. Prefer the extension when you can: Settings → Account → Manage subscription.',
+  'pricing.portal_entry': 'Already subscribed but haven’t installed the extension? Manage billing',
 
   'pricing.footnote':
     'Roadmap only (not for sale): Power User, Team. Displayed totals are list prices before tax. Checkout happens on our secure checkout page after you sign in.',

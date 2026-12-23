@@ -9,7 +9,7 @@ import { verifyCheckoutSubscription } from '../services/billing/checkout-verify'
 import { parseBillingPlanId, resolveDodoProductId } from '../services/billing/plans'
 import { getLatestUserSubscriptionRow } from '../data-access/supabase'
 import { getSubscriptionStatusOrThrow } from '../handlers/subscription'
-import { deviceAuth } from '../middleware/device-auth'
+import { deviceOrSupabaseAuth } from '../middleware/device-or-supabase-auth'
 import { rejectIfAnonymous } from '../middleware/reject-if-anonymous'
 import { supabaseAuth } from '../middleware/supabase-auth'
 import type { Env } from '../types/env'
@@ -137,10 +137,11 @@ billingRouter.post('/checkout/verify', async c => {
 
 /**
  * POST /api/billing/portal-session
- * 仅 device Bearer；匿名拒绝；须有效 Pro + Dodo customer，否则诚实归因。
- * 官网账户页已下线；管套餐走扩展 Settings → Dodo portal。
+ * 双栈：扩展 device Bearer / 官网 supabase JWT；试用令牌拒绝；须有效 Pro + Dodo customer。
+ * 主路径：扩展 Settings → Dodo portal；兜底：官网一次性 `/login?intent=portal`。
+ * return_url 带回定价页轻提示（`billing=portal_return`）。
  */
-billingRouter.post('/portal-session', deviceAuth(), async c => {
+billingRouter.post('/portal-session', deviceOrSupabaseAuth(), async c => {
   const anon = rejectIfAnonymous(c)
   if (anon) return anon
   const userId = c.get('supabaseUserId')
@@ -172,7 +173,11 @@ billingRouter.post('/portal-session', deviceAuth(), async c => {
   }
 
   info('[Billing] 创建 portal-session', { userId })
-  const result = await createDodoPortalSession(c.env, customerId, `${websiteBase(c.env)}/pricing`)
+  const result = await createDodoPortalSession(
+    c.env,
+    customerId,
+    `${websiteBase(c.env)}/pricing?billing=portal_return`
+  )
   if (!result.ok) {
     return c.json(
       { error: result.reason === 'not_configured' ? 'dodo_not_configured' : 'portal_failed' },

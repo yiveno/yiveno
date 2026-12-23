@@ -129,11 +129,11 @@ describe('focusOrOpenTab', () => {
 
   it('activateOnReuse false：改址不抢焦点', async () => {
     tabsQuery.mockResolvedValue([
-      { id: 5, windowId: 1, url: 'http://localhost:3001/account' }
+      { id: 5, windowId: 1, url: 'http://localhost:3001/pricing' }
     ] as chrome.tabs.Tab[])
 
     const result = await focusOrOpenTab({
-      targetUrl: 'http://localhost:3001/logout?from_extension=1',
+      targetUrl: 'http://localhost:3001/login?intent=portal',
       match: {
         kind: 'predicate',
         match: url => url.startsWith('http://localhost:3001')
@@ -147,7 +147,7 @@ describe('focusOrOpenTab', () => {
 
     expect(result).toEqual({ status: 'focused', tabId: 5, navigated: true })
     expect(tabsUpdate).toHaveBeenCalledWith(5, {
-      url: 'http://localhost:3001/logout?from_extension=1'
+      url: 'http://localhost:3001/login?intent=portal'
     })
     expect(windowsUpdate).not.toHaveBeenCalled()
   })

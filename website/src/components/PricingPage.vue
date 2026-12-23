@@ -32,6 +32,8 @@ const cycle = ref<PricingBillingCycle>('month')
 const checkoutBusy = ref(false)
 const checkoutError = ref('')
 const checkoutReturnHint = ref<PricingCheckoutHint>(null)
+/** 账单门户回跳 / 失败轻提示（与结账 hint 互不抢） */
+const portalHint = ref<string>('')
 const customerUserId = ref<string | null>(null)
 const accessToken = ref<string | null>(null)
 /** session settle 前未知；Pro CTA 用同尺寸禁用占位。 */
@@ -223,6 +225,42 @@ function dismissCheckoutReturnHint(): void {
   checkoutReturnHint.value = null
 }
 
+function dismissPortalHint(): void {
+  portalHint.value = ''
+}
+
+/** 定价页底部：未装扩展时的账单门户一次性登录入口 */
+function openPortalLogin(): void {
+  window.location.assign(buildLoginHref('/pricing', 'portal'))
+}
+
+/**
+ * 消费 portal 回跳 / 失败 query，避免刷新重复提示。
+ */
+function consumePortalBillingParams(): void {
+  const params = new URLSearchParams(window.location.search)
+  const billing = params.get('billing')
+  if (billing !== 'portal_return' && billing !== 'portal_failed') return
+
+  if (billing === 'portal_return') {
+    portalHint.value = t('pricing.portal_return')
+  } else {
+    const reason = params.get('reason')
+    if (reason === 'not_pro') {
+      portalHint.value = t('pricing.error.portal_not_pro')
+    } else if (reason === 'no_customer') {
+      portalHint.value = t('pricing.error.portal_no_customer')
+    } else {
+      portalHint.value = t('pricing.error.portal_failed')
+    }
+  }
+
+  const clean = new URL(window.location.href)
+  clean.searchParams.delete('billing')
+  clean.searchParams.delete('reason')
+  window.history.replaceState({}, '', clean.pathname + clean.search + clean.hash)
+}
+
 /** 从 URL 恢复月/年展示选择（非法回落 month）。 */
 function restoreCycleFromUrl(): void {
   const params = new URLSearchParams(window.location.search)
@@ -322,6 +360,7 @@ onMounted(async () => {
   resolveInstallCta()
   restoreCycleFromUrl()
   captureExtensionConnectParamsFromUrl()
+  consumePortalBillingParams()
   const { fromCheckout, dodoStatus, subscriptionId } = consumeCheckoutReturnParams()
   if (fromCheckout && !isFailedCheckoutStatus(dodoStatus)) {
     checkoutReturnHint.value = 'pending'
@@ -405,6 +444,31 @@ onUnmounted(() => {
     </p>
     <p v-if="checkoutError" class="ui-banner" role="alert">
       {{ checkoutError }}
+    </p>
+    <p v-if="portalHint" class="ui-banner" role="status">
+      {{ portalHint }}
+      <button
+        type="button"
+        class="ui-banner__dismiss"
+        :title="t('pricing.checkout.dismiss')"
+        :aria-label="t('pricing.checkout.dismiss')"
+        @click="dismissPortalHint"
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M18 6 6 18" />
+          <path d="m6 6 12 12" />
+        </svg>
+      </button>
     </p>
 
     <div class="plans">
@@ -510,6 +574,11 @@ onUnmounted(() => {
     </div>
 
     <p class="pricing-page__footnote">{{ t('pricing.footnote') }}</p>
+    <p class="pricing-page__portal-entry">
+      <button type="button" class="pricing-page__portal-link" @click="openPortalLogin">
+        {{ t('pricing.portal_entry') }}
+      </button>
+    </p>
   </div>
 </template>
 
@@ -748,5 +817,29 @@ onUnmounted(() => {
   font-size: var(--text-meta);
   font-weight: 300;
   line-height: var(--leading-relaxed);
+}
+
+.pricing-page__portal-entry {
+  margin-top: var(--space-md);
+  text-align: center;
+}
+
+.pricing-page__portal-link {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-size: var(--text-meta);
+  font-weight: 300;
+  line-height: var(--leading-relaxed);
+  color: var(--on-surface-muted);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+.pricing-page__portal-link:hover {
+  color: var(--sage);
 }
 </style>

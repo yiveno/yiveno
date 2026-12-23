@@ -71,3 +71,41 @@ export async function verifyCheckoutSubscription(
   const body = (await res.json().catch(() => null)) as { success?: boolean } | null
   return body?.success ? { status: 'ok' } : { status: 'failed' }
 }
+
+/**
+ * 创建 Dodo Customer Portal 短时链接（supabase JWT）。
+ * - ok：已拿到 portalUrl
+ * - not_pro / no_customer：诚实归因
+ * - failed：其它失败
+ */
+export type CreatePortalSessionResult =
+  | { status: 'ok'; portalUrl: string } // 已拿到短时 portal URL
+  | { status: 'not_pro' } // 非有效 Pro
+  | { status: 'no_customer' } // 无 Dodo customer
+  | { status: 'failed' } // 其它失败
+
+export async function createPortalSession(accessToken: string): Promise<CreatePortalSessionResult> {
+  const res = await fetch(`${API_BASE}/api/billing/portal-session`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${accessToken}`,
+      'content-type': 'application/json'
+    },
+    body: '{}'
+  })
+  if (res.status === 403) {
+    const body = (await res.json().catch(() => null)) as { error?: string } | null
+    if (body?.error === 'not_pro') return { status: 'not_pro' }
+    return { status: 'failed' }
+  }
+  if (res.status === 404) {
+    const body = (await res.json().catch(() => null)) as { error?: string } | null
+    if (body?.error === 'no_customer') return { status: 'no_customer' }
+    return { status: 'failed' }
+  }
+  if (!res.ok) return { status: 'failed' }
+  const body = (await res.json()) as { success?: boolean; data?: { portalUrl?: string } }
+  const portalUrl = body.data?.portalUrl
+  if (!portalUrl?.trim()) return { status: 'failed' }
+  return { status: 'ok', portalUrl: portalUrl.trim() }
+}

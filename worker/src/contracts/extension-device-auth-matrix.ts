@@ -41,7 +41,7 @@ export interface ExtensionDeviceAuthEndpoint {
   routeFile: string
   /** 匿名拒绝实现文件；缺省 = routeFile */
   anonymousRejectFile?: string
-  middlewareLiteral: 'deviceAuthOrTrialAuth' | 'deviceAuth' | 'none'
+  middlewareLiteral: 'deviceAuthOrTrialAuth' | 'deviceOrSupabaseAuth' | 'deviceAuth' | 'none'
   middlewareMount: MiddlewareMount
   /** router 变量名（源码绑定；router_use_all / per_route 用） */
   routerVar: string
@@ -467,13 +467,13 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     path: '/api/billing/portal-session',
     routePathLiteral: '/portal-session',
     routeFile: 'routes/billing.ts',
-    middlewareLiteral: 'deviceAuth',
+    middlewareLiteral: 'deviceOrSupabaseAuth',
     middlewareMount: 'per_route',
     routerVar: 'billingRouter',
-    allowedTokens: ['device'],
+    allowedTokens: ['device', 'supabase'],
     anonymous: 'forbid_403',
     extensionPathLiterals: ['/api/billing/portal-session'],
-    note: 'Dodo Customer Portal；正式 Pro；仅扩展 deviceAuth'
+    note: 'Dodo Customer Portal；正式 Pro；扩展 device + 官网 supabase 双栈'
   },
   {
     method: 'POST',

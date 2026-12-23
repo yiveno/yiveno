@@ -12,7 +12,6 @@ const {
   clearPrivacyPrefsMock,
   ensureMemoryCloudSyncAlarmMock,
   clearSubscriptionSnapshotMock,
-  openWebsiteLogoutFromExtensionMock,
   invalidateBookmarkSyncAlignmentCacheMock
 } = vi.hoisted(() => ({
   getAccountBindingMock: vi.fn(),
@@ -26,7 +25,6 @@ const {
   clearPrivacyPrefsMock: vi.fn(),
   ensureMemoryCloudSyncAlarmMock: vi.fn(),
   clearSubscriptionSnapshotMock: vi.fn(),
-  openWebsiteLogoutFromExtensionMock: vi.fn(),
   invalidateBookmarkSyncAlignmentCacheMock: vi.fn()
 }))
 
@@ -114,8 +112,7 @@ vi.mock('@/infrastructure/auth/clear-legacy-auth-session', () => ({
 
 vi.mock('@/infrastructure/browser/website-page', () => ({
   getWebsiteBaseUrl: () => 'https://yiveno.com',
-  openWebsiteLoginPage: vi.fn(),
-  openWebsiteLogoutFromExtension: openWebsiteLogoutFromExtensionMock
+  openWebsiteLoginPage: vi.fn()
 }))
 
 vi.mock('@/infrastructure/auth/extension-uninstall-url', () => ({
@@ -207,7 +204,6 @@ describe('handleDeleteAccount', () => {
     patchSyncPrefsMock.mockResolvedValue({ enabled: false })
     ensureMemoryCloudSyncAlarmMock.mockResolvedValue(undefined)
     clearSubscriptionSnapshotMock.mockResolvedValue(undefined)
-    openWebsiteLogoutFromExtensionMock.mockResolvedValue(undefined)
   })
 
   it('未登录 → SYNC_NOT_AUTHENTICATED', async () => {
@@ -235,7 +231,6 @@ describe('handleDeleteAccount', () => {
     expect(clearAccountBindingMock).toHaveBeenCalled()
     expect(clearAllAccountScopedCachesMock).toHaveBeenCalledWith('sign_out')
     expect(patchSyncPrefsMock).not.toHaveBeenCalled()
-    expect(openWebsiteLogoutFromExtensionMock).toHaveBeenCalled()
   })
 
   it('远端失败 → ACCOUNT_DELETE_FAILED，不清本机', async () => {

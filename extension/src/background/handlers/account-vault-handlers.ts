@@ -45,10 +45,7 @@ import {
 } from '@/infrastructure/identity/privacy-prefs-service'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
-import {
-  getWebsiteBaseUrl,
-  openWebsiteLogoutFromExtension
-} from '@/infrastructure/browser/website-page'
+import { getWebsiteBaseUrl } from '@/infrastructure/browser/website-page'
 
 import {
   deleteRemoteAccount,
@@ -278,12 +275,7 @@ async function handleDeleteAccountUnlocked(captured: {
 
     await clearPrivacyPrefs()
     await finishSignOutSession({ epochAlreadyBumped: true })
-    // 注销账号：本浏览器官网会话也应清掉（与普通「只退扩展」解耦不同）
-    try {
-      await openWebsiteLogoutFromExtension()
-    } catch (error) {
-      logger.warn('Privacy', '删除账号后打开官网 /logout 失败', error)
-    }
+    // 官网已去常驻登录态且已删 /logout：删号不再开官网退登页
 
     flowOk('Privacy', 'DELETE_ACCOUNT', startedAt, {
       ...remote,

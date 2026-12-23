@@ -7,6 +7,7 @@ import {
   peekAuthReturn
 } from '../services/auth-return'
 import { signOut } from '../services/auth'
+import { buildPortalFailedHref, runPortalIntentAfterSignIn } from '../services/run-portal-intent'
 import { getSupabase } from '../services/supabase'
 import {
   captureExtensionConnectParamsFromUrl,
@@ -49,8 +50,9 @@ async function tryRegisterHandoff(session: Session): Promise<RegisterAndHandoffR
 /**
  * 登录成功收尾优先级（工具页）：
  * 1) 本次 connect_extension → device-register + handoff → 立刻 local signOut → 登录页接通完成态
- * 2) 有 next / subscribe → 回跳官网意图（会话留给结账；结账终态再 signOut）
- * 3) 无意图 → signOut + 回登录引导（禁止常驻会话落定价页）
+ * 2) intent=portal → 兑 portalUrl → local signOut → 跳 Dodo Portal
+ * 3) 有 next / subscribe → 回跳官网意图（会话留给结账；结账终态再 signOut）
+ * 4) 无意图 → signOut + 回登录引导（禁止常驻会话落定价页）
  */
 async function finishWithSession(session: Session): Promise<void> {
   const pendingConnect = getPendingExtensionId()
@@ -80,6 +82,14 @@ async function finishWithSession(session: Session): Promise<void> {
     window.setTimeout(() => {
       window.location.href = '/login?extension_connected=0'
     }, 2800)
+    return
+  }
+
+  if (authReturn.intent === 'portal') {
+    status.value = t('login.status.openingPortal')
+    const portal = await runPortalIntentAfterSignIn(session.access_token)
+    if (portal.status === 'redirected') return
+    window.location.href = buildPortalFailedHref(portal.reason)
     return
   }
 
