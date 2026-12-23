@@ -130,6 +130,7 @@ import {
 } from '@/core/identity/sync-status-view'
 import { formatLocalizedDateTime } from '@/infrastructure/i18n/format-vault-saved-at'
 import { getTrialTokenSession } from '@/infrastructure/identity/trial-token-session-service'
+import { parseUserSettings, USER_SETTINGS_STORAGE_KEY } from '@/core/settings/user-settings'
 import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
 import { useLoginMigrationDialog } from '@/pages/shared/use-login-migration-dialog'
 import {
@@ -3609,8 +3610,79 @@ export function useSettingsPage() {
   void hydrateSettingsTogglesFromLocalSnapshot()
 
   /**
+   * 他页 / SW 写入 `USER_SETTINGS_STORAGE_KEY` 时同步设置页开关与枚举。
+   * 本页 saving 中不覆盖，避免与 in-flight 写盘竞态（与称呼草稿守卫同口径）。
+   * 跨页可写入口：金库 / 新手书签 / clear_local 关同步等 — 见批次处置表。
+   */
+  function applyUserSettingsFromStorage(raw: unknown): void {
+    let settings
+    try {
+      settings = parseUserSettings(raw)
+    } catch {
+      // 解析失败不改现值（与 Vault.handleUserSettingsStorageChanged 对齐）
+      return
+    }
+
+    if (!savingSelectionToolbar.value && !savingSelectionToolbarActions.value) {
+      selectionToolbarActions.value = sanitizeSelectionToolbarActions(
+        settings.selectionToolbarActions
+      ).actions
+      selectionToolbarEnabled.value = deriveSelectionToolbarEnabled(selectionToolbarActions.value)
+    }
+    if (!savingVoiceRecallOpen.value) {
+      voiceRecallOpenEnabled.value = settings.voiceRecallOpenEnabled
+    }
+    if (!savingCaptureEcho.value) {
+      captureEchoEnabled.value = settings.captureEchoEnabled
+    }
+    if (!savingVoiceResultNotification.value) {
+      voiceResultNotificationEnabled.value = settings.voiceResultNotificationEnabled
+    }
+    if (!savingChromeBookmarkSync.value) {
+      const prevSync = chromeBookmarkSyncEnabled.value
+      chromeBookmarkSyncEnabled.value = settings.chromeBookmarkSyncEnabled
+      if (prevSync !== settings.chromeBookmarkSyncEnabled) {
+        void loadChromeBookmarkImportStatus()
+      }
+    }
+    if (!savingAiFeatures.value) {
+      aiFeaturesEnabled.value = settings.aiFeaturesEnabled
+    }
+    if (!savingContentExtract.value) {
+      contentExtractEnabled.value = settings.contentExtractEnabled
+    }
+    if (!savingLinkStatusSweep.value) {
+      linkStatusSweepEnabled.value = settings.linkStatusSweepEnabled
+    }
+    if (!savingMcpReadOnly.value) {
+      mcpReadOnlyEnabled.value = settings.mcpReadOnlyEnabled
+    }
+    if (!savingRecallOutcomeSoftAdjust.value) {
+      recallOutcomePairSoftAdjustEnabled.value = settings.recallOutcomePairSoftAdjustEnabled
+    }
+    if (!savingDualThreadLocalLearning.value) {
+      dualThreadLocalLearningEnabled.value = settings.dualThreadLocalLearningEnabled
+    }
+    if (!savingDualThreadContribute.value) {
+      dualThreadContributeAggregatesEnabled.value = settings.dualThreadContributeAggregatesEnabled
+    }
+    if (!savingBehaviorHistory.value) {
+      behaviorHistoryEnabled.value = settings.behaviorHistoryEnabled
+    }
+    if (!savingUiLocale.value) {
+      uiLocalePreference.value = settings.uiLocalePreference
+    }
+    if (!savingColorMode.value) {
+      colorModePreference.value = settings.colorModePreference
+    }
+    if (!savingAccent.value) {
+      accentPreference.value = settings.accentPreference
+    }
+  }
+
+  /**
    * local storage 变更：vault revision 重读 sync 计数；
-   * 书签/行为导入键推送进度（替代 setInterval 轮询）。
+   * USER_SETTINGS 同步开关/枚举；书签/行为导入键推送进度（替代 setInterval 轮询）。
    */
   function onSettingsStorageChanged(
     changes: Record<string, chrome.storage.StorageChange>,
@@ -3618,6 +3690,9 @@ export function useSettingsPage() {
   ): void {
     if (areaName !== 'local') {
       return
+    }
+    if (Object.prototype.hasOwnProperty.call(changes, USER_SETTINGS_STORAGE_KEY)) {
+      applyUserSettingsFromStorage(changes[USER_SETTINGS_STORAGE_KEY]?.newValue)
     }
     if (MEMORY_VAULT_REVISION_LOCAL_KEY in changes) {
       const plan = planSettingsSectionDataLoad({
@@ -3931,6 +4006,8 @@ export function useSettingsPage() {
     voiceResultNotificationEnabled,
     savingVoiceResultNotification,
     handleVoiceResultNotificationToggle,
+    /** 测试 / 对齐 Vault：USER_SETTINGS 外部写入时同步本页开关。 */
+    onSettingsStorageChanged,
     uiLocalePreference,
     colorModePreference,
     accentPreference,
