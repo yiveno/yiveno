@@ -1,6 +1,7 @@
 /**
- * 空库时云同步状态优先于「空库欢迎」文案（Side Panel / Vault 同口径）。
+ * 空库时仅透出已实证的云同步运行面（Side Panel / Vault 同口径）。
  * 拉取中有可信 raw 计数 → counted；无计数 → unknown（spinner + 文案，禁止百分比折算）。
+ * 无数据本身不预设「未开云同步」等成因——回落默认空库文案。
  */
 
 import {
@@ -12,9 +13,8 @@ import {
 import type { SyncRuntime } from '@/core/identity/sync-runtime'
 
 export type EmptyVaultSyncSurfaceKind =
-  | 'pulling' // 拉取 / 对齐进行中
-  | 'failed' // 同步失败
-  | 'signed_in_sync_off' // 已登录未开同步
+  | 'pulling' // 拉取 / 对齐进行中（runtime 实证）
+  | 'failed' // 同步失败（runtime 实证）
   | 'none' // 不覆盖空库默认文案
 
 export type EmptyVaultSyncSurface = {
@@ -24,12 +24,10 @@ export type EmptyVaultSyncSurface = {
 }
 
 /**
- * 空库云同步分流：拉取中 > 失败 > 已登录未开同步 > 无覆盖。
+ * 空库云同步分流：拉取中 > 失败 > 无覆盖（不猜「未开同步」）。
  */
 export function resolveEmptyVaultSyncSurface(input: {
   vaultEmpty: boolean
-  signedIn: boolean
-  syncEnabled: boolean
   runtimeKnown: boolean
   runtime: SyncRuntime | null
   nowMs: number
@@ -53,9 +51,6 @@ export function resolveEmptyVaultSyncSurface(input: {
   }
   if (statusView.kind === 'error') {
     return { kind: 'failed', statusView, progress }
-  }
-  if (input.signedIn && !input.syncEnabled) {
-    return { kind: 'signed_in_sync_off', statusView, progress }
   }
   return { kind: 'none', statusView, progress }
 }

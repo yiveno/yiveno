@@ -345,7 +345,7 @@ const { emptyVaultSyncSurface, retryCloudPull, cloudPullRetryBusy, refreshEmptyV
     }
   })
 
-/** Idle 空态：拉取中 / 失败 / 已登录未开同步优先 */
+/** Idle 空态：仅拉取中 / 失败（runtime 实证）优先；不预设未开云同步 */
 const idleEmptyDisplay = computed(() => {
   const surface = emptyVaultSyncSurface.value
   if (surface.kind === 'pulling') {
@@ -375,17 +375,6 @@ const idleEmptyDisplay = computed(() => {
       progressRatio: null,
       showSpinner: false,
       showRetry: true,
-      suppressBookmarkCta: true
-    }
-  }
-  if (surface.kind === 'signed_in_sync_off') {
-    return {
-      title: t('empty_vault_signed_in_sync_off_title'),
-      body: t('empty_vault_signed_in_sync_off_body'),
-      showProgressBar: false,
-      progressRatio: null,
-      showSpinner: false,
-      showRetry: false,
       suppressBookmarkCta: true
     }
   }

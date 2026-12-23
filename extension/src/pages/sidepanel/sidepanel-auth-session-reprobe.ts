@@ -25,6 +25,6 @@ export function scheduleSidePanelAuthSessionReprobe(deps: SidePanelAuthSessionRe
   })()
   // 登录 / 退登后重探本机库，避免持续打开的 Panel 卡在旧空态
   void deps.probeMemoryVault()
-  // 空库云同步分流依赖 GET_SYNC_STATUS.signedIn；须随会话重刷
+  // 空库云同步分流依赖 syncRuntime（拉取中 / 失败）；会话变更后重刷
   void deps.refreshEmptyVaultCloudSync()
 }

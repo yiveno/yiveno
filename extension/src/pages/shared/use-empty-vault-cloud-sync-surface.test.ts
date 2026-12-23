@@ -4,16 +4,13 @@
 import { createApp, defineComponent, nextTick, ref, type App } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { fetchSyncStatusMock, getSyncRuntimeMock, setSyncEnabledMock, watchSyncRuntimeStorageMock } =
-  vi.hoisted(() => ({
-    fetchSyncStatusMock: vi.fn(),
-    getSyncRuntimeMock: vi.fn(),
-    setSyncEnabledMock: vi.fn(),
-    watchSyncRuntimeStorageMock: vi.fn()
-  }))
+const { getSyncRuntimeMock, setSyncEnabledMock, watchSyncRuntimeStorageMock } = vi.hoisted(() => ({
+  getSyncRuntimeMock: vi.fn(),
+  setSyncEnabledMock: vi.fn(),
+  watchSyncRuntimeStorageMock: vi.fn()
+}))
 
 vi.mock('@/infrastructure/messaging/background-client', () => ({
-  fetchSyncStatus: (...args: unknown[]) => fetchSyncStatusMock(...args),
   setSyncEnabled: (...args: unknown[]) => setSyncEnabledMock(...args)
 }))
 
@@ -37,11 +34,6 @@ describe('useEmptyVaultCloudSyncSurface · sync 收起重探', () => {
       return () => {
         runtimeWatchCb = null
       }
-    })
-    fetchSyncStatusMock.mockResolvedValue({
-      ok: true,
-      signedIn: true,
-      syncEnabled: true
     })
     getSyncRuntimeMock.mockResolvedValue({ state: 'idle' as const })
   })

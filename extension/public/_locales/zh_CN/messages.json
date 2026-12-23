@@ -2220,22 +2220,22 @@
     }
   },
   "vault_empty_all_title": {
-    "message": "还没有内容"
+    "message": "这里还没有内容"
   },
   "vault_empty_all_body": {
-    "message": "存一条摘录，或开启自动收录 Chrome 书签，内容会出现在这里。"
+    "message": "去保存一条，它会出现在这里。"
   },
   "vault_empty_bookmarks_title": {
-    "message": "还没有书签"
+    "message": "这里还没有书签"
   },
   "vault_empty_bookmarks_body": {
-    "message": "你在本浏览器添加的书签会出现在这里；自动收录进 Yiveno 后即可找到。"
+    "message": "这里还没有内容。"
   },
   "vault_empty_excerpts_title": {
-    "message": "还没有文本摘录"
+    "message": "这里还没有文本摘录"
   },
   "vault_empty_excerpts_body": {
-    "message": "在页面上选中文字保存，或用「保存到 Yiveno」。这些个人保存是找东西效果最好的材料。"
+    "message": "去保存一条，它会出现在这里。"
   },
   "vault_search_placeholder": {
     "message": "在金库里找…"
@@ -2871,12 +2871,6 @@
   },
   "empty_vault_cloud_failed_body": {
     "message": "拉回资料库时出错了。准备好后可以重试。"
-  },
-  "empty_vault_signed_in_sync_off_title": {
-    "message": "还没开云同步"
-  },
-  "empty_vault_signed_in_sync_off_body": {
-    "message": "你已登录。到设置里打开云同步，就能把库拉回这台设备。"
   },
   "popup_empty_vault_empty_title": {
     "message": "还没有任何保存"

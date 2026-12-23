@@ -1,6 +1,6 @@
 /**
- * 空库云同步分流：watch SyncRuntime + GET_SYNC_STATUS 本机态。
- * Side Panel / Vault 复用 resolveEmptyVaultSyncSurface。
+ * 空库云同步分流：watch SyncRuntime。
+ * Side Panel / Vault 复用 resolveEmptyVaultSyncSurface（仅拉取中 / 失败实证面）。
  */
 
 import { computed, onMounted, onUnmounted, ref, type ComputedRef, type Ref } from 'vue'
@@ -14,7 +14,7 @@ import {
   getSyncRuntime,
   watchSyncRuntimeStorage
 } from '@/infrastructure/identity/sync-runtime-service'
-import { fetchSyncStatus, setSyncEnabled } from '@/infrastructure/messaging/background-client'
+import { setSyncEnabled } from '@/infrastructure/messaging/background-client'
 
 export function useEmptyVaultCloudSyncSurface(input: {
   vaultEmpty: Ref<boolean> | ComputedRef<boolean>
@@ -31,8 +31,6 @@ export function useEmptyVaultCloudSyncSurface(input: {
 } {
   const syncRuntime = ref<SyncRuntime | null>(null)
   const syncRuntimeKnown = ref(false)
-  const signedIn = ref(false)
-  const syncEnabled = ref(false)
   const syncRuntimeStaleTick = ref(0)
   const cloudPullRetryBusy = ref(false)
   let stopWatchRuntime: (() => void) | null = null
@@ -50,17 +48,10 @@ export function useEmptyVaultCloudSyncSurface(input: {
 
   async function refreshEmptyVaultCloudSync(): Promise<void> {
     try {
-      const [status, runtime] = await Promise.all([
-        fetchSyncStatus({ includeRemote: false }),
-        getSyncRuntime()
-      ])
+      const runtime = await getSyncRuntime()
       syncRuntime.value = runtime
       syncRuntimeKnown.value = true
       noteSyncRuntimeTransition(runtime)
-      if (status.ok) {
-        signedIn.value = status.signedIn
-        syncEnabled.value = status.syncEnabled
-      }
     } catch {
       // 读失败保留上次；不猜
     }
@@ -84,8 +75,6 @@ export function useEmptyVaultCloudSyncSurface(input: {
     void syncRuntimeStaleTick.value
     return resolveEmptyVaultSyncSurface({
       vaultEmpty: input.vaultEmpty.value,
-      signedIn: signedIn.value,
-      syncEnabled: syncEnabled.value,
       runtimeKnown: syncRuntimeKnown.value,
       runtime: syncRuntime.value,
       nowMs: Date.now()

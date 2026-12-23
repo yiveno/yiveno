@@ -1,5 +1,5 @@
 /**
- * 空库云同步分流优先级。
+ * 空库云同步分流优先级（仅 runtime 实证面；不预设未开同步）。
  */
 import { describe, expect, it } from 'vitest'
 
@@ -22,8 +22,6 @@ describe('resolveEmptyVaultSyncSurface', () => {
   it('非空库 → none', () => {
     const surface = resolveEmptyVaultSyncSurface({
       vaultEmpty: false,
-      signedIn: true,
-      syncEnabled: false,
       runtimeKnown: true,
       runtime: runningRuntime(),
       nowMs: Date.now()
@@ -34,8 +32,6 @@ describe('resolveEmptyVaultSyncSurface', () => {
   it('空库 + running → pulling（有计数）', () => {
     const surface = resolveEmptyVaultSyncSurface({
       vaultEmpty: true,
-      signedIn: true,
-      syncEnabled: true,
       runtimeKnown: true,
       runtime: runningRuntime(),
       nowMs: Date.now()
@@ -47,8 +43,6 @@ describe('resolveEmptyVaultSyncSurface', () => {
   it('空库 + running 无计数 → pulling unknown（不折算百分比）', () => {
     const surface = resolveEmptyVaultSyncSurface({
       vaultEmpty: true,
-      signedIn: true,
-      syncEnabled: true,
       runtimeKnown: true,
       runtime: {
         state: 'running',
@@ -64,8 +58,6 @@ describe('resolveEmptyVaultSyncSurface', () => {
   it('空库 + error → failed', () => {
     const surface = resolveEmptyVaultSyncSurface({
       vaultEmpty: true,
-      signedIn: true,
-      syncEnabled: true,
       runtimeKnown: true,
       runtime: { state: 'error', lastErrorCode: 'SYNC_PULL_FAILED' },
       nowMs: Date.now()
@@ -73,15 +65,13 @@ describe('resolveEmptyVaultSyncSurface', () => {
     expect(surface.kind).toBe('failed')
   })
 
-  it('空库 + 已登录未开同步 → signed_in_sync_off', () => {
+  it('空库 + idle → none（不预设未开云同步）', () => {
     const surface = resolveEmptyVaultSyncSurface({
       vaultEmpty: true,
-      signedIn: true,
-      syncEnabled: false,
       runtimeKnown: true,
       runtime: { state: 'idle' },
       nowMs: Date.now()
     })
-    expect(surface.kind).toBe('signed_in_sync_off')
+    expect(surface.kind).toBe('none')
   })
 })

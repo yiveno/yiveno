@@ -2220,22 +2220,22 @@
     }
   },
   "vault_empty_all_title": {
-    "message": "Nothing saved yet"
+    "message": "Nothing here yet"
   },
   "vault_empty_all_body": {
-    "message": "Save an excerpt or turn on Auto-add Chrome bookmarks—they'll show up here."
+    "message": "Save something—it'll show up here."
   },
   "vault_empty_bookmarks_title": {
-    "message": "No bookmarks yet"
+    "message": "No bookmarks here yet"
   },
   "vault_empty_bookmarks_body": {
-    "message": "Bookmarks you add in this browser show up here; once Auto-add brings them into Yiveno, you can find them."
+    "message": "Nothing here yet."
   },
   "vault_empty_excerpts_title": {
-    "message": "No text excerpts yet"
+    "message": "No text excerpts here yet"
   },
   "vault_empty_excerpts_body": {
-    "message": "Select text on a page to save, or use “Save to Yiveno”. Those personal saves are what Find works best on."
+    "message": "Save something—it'll show up here."
   },
   "vault_search_placeholder": {
     "message": "Find in your vault…"
@@ -2871,12 +2871,6 @@
   },
   "empty_vault_cloud_failed_body": {
     "message": "Something went wrong while restoring your library. Retry when you’re ready."
-  },
-  "empty_vault_signed_in_sync_off_title": {
-    "message": "Cloud sync is off"
-  },
-  "empty_vault_signed_in_sync_off_body": {
-    "message": "You’re signed in. Turn on cloud sync in Settings to pull your library back to this device."
   },
   "popup_empty_vault_empty_title": {
     "message": "Nothing saved yet"

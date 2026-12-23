@@ -455,8 +455,6 @@ export const MESSAGE_KEYS = [
   'empty_vault_cloud_pulling_counts',
   'empty_vault_cloud_failed_title',
   'empty_vault_cloud_failed_body',
-  'empty_vault_signed_in_sync_off_title',
-  'empty_vault_signed_in_sync_off_body',
   'popup_empty_vault_empty_body_importing',
   'popup_empty_vault_empty_body_ingest_on_empty',
   'popup_empty_vault_empty_body_prefix',

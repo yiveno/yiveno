@@ -114,13 +114,11 @@ const vaultSurfaceEmpty = computed(() => {
   return false
 })
 
-/** 空库云同步分流：拉取中 / 失败 / 已登录未开同步优先于默认空库文案。 */
+/** 空库云同步分流：仅拉取中 / 失败（runtime 实证）优先于默认空库文案。 */
 const emptyVaultCloudSurface = computed(() => {
   const ctx = props.cloudSyncContext
   return resolveEmptyVaultSyncSurface({
     vaultEmpty: vaultSurfaceEmpty.value,
-    signedIn: ctx?.signedIn === true,
-    syncEnabled: ctx?.syncEnabled === true,
     runtimeKnown: ctx != null,
     runtime: ctx?.syncRuntime ?? null,
     nowMs: Date.now()
@@ -154,16 +152,6 @@ const emptyVaultCloudCopy = computed(() => {
       progressRatio: null as number | null,
       showSpinner: false,
       showRetry: true
-    }
-  }
-  if (surface.kind === 'signed_in_sync_off') {
-    return {
-      title: t('empty_vault_signed_in_sync_off_title'),
-      body: t('empty_vault_signed_in_sync_off_body'),
-      showProgressBar: false,
-      progressRatio: null as number | null,
-      showSpinner: false,
-      showRetry: false
     }
   }
   return null
