@@ -2229,7 +2229,10 @@
     "message": "No bookmarks here yet"
   },
   "vault_empty_bookmarks_body": {
-    "message": "Nothing here yet."
+    "message": ""
+  },
+  "vault_empty_bookmarks_sync_off_body": {
+    "message": "Turn on Auto-add Chrome bookmarks to see them here."
   },
   "vault_empty_excerpts_title": {
     "message": "No text excerpts here yet"
@@ -2850,7 +2853,7 @@
     "message": "Save a highlight, or check Auto-add Chrome bookmarks in Settings."
   },
   "empty_vault_cloud_pulling_title": {
-    "message": "Pulling your cloud library…"
+    "message": "Pulling from the cloud…"
   },
   "empty_vault_cloud_pulling_body": {
     "message": "We’re bringing back what you synced. This can take a moment."
@@ -2870,7 +2873,7 @@
     "message": "Couldn’t pull from the cloud"
   },
   "empty_vault_cloud_failed_body": {
-    "message": "Something went wrong while restoring your library. Retry when you’re ready."
+    "message": "Something went wrong while pulling from the cloud. Retry when you’re ready."
   },
   "popup_empty_vault_empty_title": {
     "message": "Nothing saved yet"

@@ -56,7 +56,11 @@ import {
 } from '@/pages/vault/vault-result-view'
 import { parseChromeBookmarkTreeChangedMessage } from '@/core/messaging/ui-messages'
 import { watchAuthSessionStorage } from '@/infrastructure/auth/watch-auth-session-storage'
-import { tChromeBookmarkImportError, tImportError } from '@/infrastructure/i18n/background-error'
+import {
+  tChromeBookmarkImportError,
+  tImportError,
+  tSettingsError
+} from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
 import { tMemoryError } from '@/infrastructure/i18n/memory-error'
 import {
@@ -69,8 +73,11 @@ import {
   listMemoryItems,
   recordMemoryOpen,
   searchVaultItems,
-  setSyncEnabled
+  setSyncEnabled,
+  updateUserSettings
 } from '@/infrastructure/messaging/background-client'
+import { parseUserSettings, USER_SETTINGS_STORAGE_KEY } from '@/core/settings/user-settings'
+import { resolveVaultBookmarkEmptyCopyKind } from '@/pages/vault/vault-bookmark-empty-copy'
 import AppAnimatedNumber from '@/ui/AppAnimatedNumber.vue'
 import { splitI18nAroundSubstitution } from '@/ui/app-animated-number'
 import AppPageHeader from '@/ui/AppPageHeader.vue'
@@ -212,6 +219,13 @@ const bookmarkNodeById = computed(() =>
 )
 const bookmarkStructureHash = ref('')
 const bookmarkSyncReady = ref(false)
+/**
+ * Chrome 书签同步开关；`null`=尚未读到（空态走事实面，不预设关）。
+ * 落定后书签 tab 空态可切到「开启自动收录」提示。
+ */
+const chromeBookmarkSyncEnabled = ref<boolean | null>(null)
+/** 空态开关写入中（与 Settings savingChromeBookmarkSync 同语义）。 */
+const bookmarkSyncToggleBusy = ref(false)
 /** Chrome 书签导入状态（与树并行拉取；storage 事件驱动刷新）。 */
 const bookmarkImportState = ref<ChromeBookmarkImportState | null>(null)
 /** 导入状态至少探测过一次（失败亦落定；未落定 → 横幅 unknown）。 */
@@ -654,13 +668,94 @@ function handleVaultBatchCopy(): void {
 const activeFilterDef = computed(() => resolveVaultTypeFilter(activeFilter.value))
 const activeTab = computed(() => {
   const def = activeFilterDef.value
+  if (def.filter === 'bookmark') {
+    const kind = resolveVaultBookmarkEmptyCopyKind(chromeBookmarkSyncEnabled.value)
+    if (kind === 'sync_off') {
+      return {
+        filter: def.filter,
+        label: t(def.labelKey),
+        emptyTitle: t('vault_empty_bookmarks_title'),
+        emptyBody: t('vault_empty_bookmarks_sync_off_body'),
+        emptyShowBookmarkSyncCta: true,
+        emptyReserveBookmarkActionSlot: true
+      }
+    }
+    return {
+      filter: def.filter,
+      label: t(def.labelKey),
+      emptyTitle: t('vault_empty_bookmarks_title'),
+      emptyBody: t('vault_empty_bookmarks_body'),
+      emptyShowBookmarkSyncCta: false,
+      emptyReserveBookmarkActionSlot: true
+    }
+  }
   return {
     filter: def.filter,
     label: t(def.labelKey),
     emptyTitle: t(def.emptyTitleKey),
-    emptyBody: t(def.emptyBodyKey)
+    emptyBody: t(def.emptyBodyKey),
+    emptyShowBookmarkSyncCta: false,
+    emptyReserveBookmarkActionSlot: false
   }
 })
+
+/** 读取书签同步开关；失败保留现值（未知则继续 null）。 */
+async function refreshChromeBookmarkSyncEnabled(): Promise<void> {
+  try {
+    const response = await fetchUserSettings()
+    if (response.ok) {
+      chromeBookmarkSyncEnabled.value = response.settings.chromeBookmarkSyncEnabled
+    }
+  } catch {
+    // 读失败不猜关/开
+  }
+}
+
+/**
+ * 空态自动收录开关：与 Settings `handleChromeBookmarkSyncToggle` 同写入路径
+ *（`updateUserSettings` → SW ensure）；成功才改本地开关，失败不假开。
+ */
+async function handleChromeBookmarkSyncToggle(nextValue: boolean): Promise<void> {
+  if (bookmarkSyncToggleBusy.value) {
+    return
+  }
+  bookmarkSyncToggleBusy.value = true
+  try {
+    const response = await updateUserSettings({ chromeBookmarkSyncEnabled: nextValue })
+    if (!response.ok) {
+      showToastError(tSettingsError(response.errorCode))
+      return
+    }
+    chromeBookmarkSyncEnabled.value = response.settings.chromeBookmarkSyncEnabled
+    await refreshBookmarkImportState()
+    if (nextValue && activeFilter.value === 'bookmark') {
+      void loadBookmarkTree({ silent: true })
+    }
+  } catch {
+    showToastError(t('settings_error_update'))
+  } finally {
+    bookmarkSyncToggleBusy.value = false
+  }
+}
+
+/** 设置变更时同步书签开关（他页改开关后金库空态可切换）。 */
+function handleUserSettingsStorageChanged(
+  changes: Record<string, chrome.storage.StorageChange>,
+  areaName: string
+): void {
+  if (
+    areaName !== 'local' ||
+    !Object.prototype.hasOwnProperty.call(changes, USER_SETTINGS_STORAGE_KEY)
+  ) {
+    return
+  }
+  const next = changes[USER_SETTINGS_STORAGE_KEY]?.newValue
+  try {
+    chromeBookmarkSyncEnabled.value = parseUserSettings(next).chromeBookmarkSyncEnabled
+  } catch {
+    // 解析失败不改现值
+  }
+}
 
 const vaultSectionTabsId = useId()
 const vaultPanelId = `${vaultSectionTabsId}-panel`
@@ -682,6 +777,8 @@ const vaultResultView = computed((): VaultResultView =>
     hasActiveVaultQuery: hasActiveVaultQuery.value,
     emptyTitle: activeTab.value.emptyTitle,
     emptyBody: activeTab.value.emptyBody,
+    emptyShowBookmarkSyncCta: activeTab.value.emptyShowBookmarkSyncCta,
+    emptyReserveBookmarkActionSlot: activeTab.value.emptyReserveBookmarkActionSlot,
     listRefreshing: shouldShowVaultListRefreshing({
       excerptListLoading: excerptListLoading.value,
       loadState: loadState.value,
@@ -1594,8 +1691,10 @@ let stopWatchAuthSession: (() => void) | null = null
 onMounted(() => {
   chrome.runtime.onMessage.addListener(handleUiPushMessage)
   chrome.storage.onChanged.addListener(handleVaultRevisionStorageChanged)
+  chrome.storage.onChanged.addListener(handleUserSettingsStorageChanged)
   document.addEventListener('visibilitychange', handleDocumentVisibilityChange)
   document.addEventListener('keydown', handleVaultDocumentKeydown)
+  void refreshChromeBookmarkSyncEnabled()
   stopWatchAuthSession = watchAuthSessionStorage(() => {
     // 失效旧账号内存视图后重拉；视觉与文案不变
     items.value = []
@@ -1604,6 +1703,7 @@ onMounted(() => {
     autoExtractIndex.value = new Map()
     bookmarkIndex.value = null
     void loadPanel()
+    void refreshChromeBookmarkSyncEnabled()
   })
 })
 
@@ -1612,6 +1712,7 @@ onUnmounted(() => {
   stopWatchAuthSession = null
   chrome.runtime.onMessage.removeListener(handleUiPushMessage)
   chrome.storage.onChanged.removeListener(handleVaultRevisionStorageChanged)
+  chrome.storage.onChanged.removeListener(handleUserSettingsStorageChanged)
   document.removeEventListener('visibilitychange', handleDocumentVisibilityChange)
   document.removeEventListener('keydown', handleVaultDocumentKeydown)
   if (bookmarkTreeRefreshTimer !== null) {
@@ -1850,6 +1951,7 @@ onUnmounted(() => {
             :auto-extract-index="autoExtractIndex"
             :bookmark-node-by-id="bookmarkNodeById"
             :bookmark-sync-ready="bookmarkSyncReady"
+            :bookmark-sync-toggle-busy="bookmarkSyncToggleBusy"
             :retrying-bookmark-import="retryingBookmarkImport"
             :loading-more-excerpts="loadingMoreExcerpts"
             :loading-more-excerpts-error="loadingMoreExcerptsError"
@@ -1860,6 +1962,7 @@ onUnmounted(() => {
             @retry="loadPanel"
             @retry-bookmark-import="retryBookmarkImport"
             @retry-cloud-pull="handleRetryCloudPull"
+            @toggle-bookmark-sync="handleChromeBookmarkSyncToggle"
             @load-more="loadMoreExcerpts"
             @activate="handleVaultRowActivate"
             @open-bookmark="handleOpenBookmark"

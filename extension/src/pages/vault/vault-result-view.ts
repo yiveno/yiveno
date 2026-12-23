@@ -70,6 +70,10 @@ export type VaultResultView =
       showSearchNoResults: boolean
       emptyTitle: string
       emptyBody: string
+      /** 书签 tab：空态展示「开启自动收录」CTA（开关实证为关）。 */
+      emptyShowBookmarkSyncCta: boolean
+      /** 书签 tab 空态预留 CTA 槽（事实/关同高，落定不跳）。 */
+      emptyReserveBookmarkActionSlot: boolean
       /** ready 态下列表静默重拉时的状态行。 */
       listRefreshing: boolean
     }
@@ -79,6 +83,10 @@ export type VaultResultView =
       total: number
       emptyTitle: string
       emptyBody: string
+      /** 书签 tab：空态展示「开启自动收录」CTA（开关实证为关）。 */
+      emptyShowBookmarkSyncCta: boolean
+      /** 书签 tab 空态预留 CTA 槽（事实/关同高，落定不跳）。 */
+      emptyReserveBookmarkActionSlot: boolean
       syncReady: boolean
       importSurface: VaultTreeImportSurface
       listRefreshing: boolean
@@ -94,6 +102,10 @@ export interface DeriveVaultResultViewInput {
   hasActiveVaultQuery: boolean
   emptyTitle: string
   emptyBody: string
+  /** 书签 tab 空态 CTA；非书签面传 false。 */
+  emptyShowBookmarkSyncCta: boolean
+  /** 书签 tab 空态预留 CTA 槽；非书签面传 false。 */
+  emptyReserveBookmarkActionSlot: boolean
   listRefreshing: boolean
   bookmarkIndex: BookmarkVaultIndex | null
   showBookmarkImportWaiting: boolean
@@ -130,6 +142,8 @@ export function deriveVaultResultView(input: DeriveVaultResultViewInput): VaultR
       total: input.listTotal,
       emptyTitle: input.emptyTitle,
       emptyBody: input.emptyBody,
+      emptyShowBookmarkSyncCta: input.emptyShowBookmarkSyncCta,
+      emptyReserveBookmarkActionSlot: input.emptyReserveBookmarkActionSlot,
       syncReady: input.bookmarkSyncReady,
       importSurface: deriveTreeImportSurface(input),
       listRefreshing: input.listRefreshing
@@ -146,6 +160,8 @@ export function deriveVaultResultView(input: DeriveVaultResultViewInput): VaultR
     showSearchNoResults: input.hasActiveVaultQuery && input.listRows.length === 0,
     emptyTitle: input.emptyTitle,
     emptyBody: input.emptyBody,
+    emptyShowBookmarkSyncCta: input.emptyShowBookmarkSyncCta,
+    emptyReserveBookmarkActionSlot: input.emptyReserveBookmarkActionSlot,
     listRefreshing: input.listRefreshing
   }
 }

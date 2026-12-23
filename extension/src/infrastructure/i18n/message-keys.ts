@@ -1275,6 +1275,7 @@ export const MESSAGE_KEYS = [
   'vault_empty_all_body',
   'vault_empty_all_title',
   'vault_empty_bookmarks_body',
+  'vault_empty_bookmarks_sync_off_body',
   'vault_empty_bookmarks_title',
   'vault_empty_excerpts_body',
   'vault_empty_excerpts_title',

@@ -23,6 +23,8 @@ function baseInput(
     hasActiveVaultQuery: false,
     emptyTitle: 'Empty title',
     emptyBody: 'Empty body',
+    emptyShowBookmarkSyncCta: false,
+    emptyReserveBookmarkActionSlot: false,
     listRefreshing: false,
     bookmarkIndex: null,
     showBookmarkImportWaiting: false,

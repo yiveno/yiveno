@@ -2229,7 +2229,10 @@
     "message": "这里还没有书签"
   },
   "vault_empty_bookmarks_body": {
-    "message": "这里还没有内容。"
+    "message": ""
+  },
+  "vault_empty_bookmarks_sync_off_body": {
+    "message": "开启自动收录 Chrome 书签后，这里会出现书签。"
   },
   "vault_empty_excerpts_title": {
     "message": "这里还没有文本摘录"
@@ -2870,7 +2873,7 @@
     "message": "云端拉回失败"
   },
   "empty_vault_cloud_failed_body": {
-    "message": "拉回资料库时出错了。准备好后可以重试。"
+    "message": "从云端拉回时出错了。准备好后可以重试。"
   },
   "popup_empty_vault_empty_title": {
     "message": "还没有任何保存"
