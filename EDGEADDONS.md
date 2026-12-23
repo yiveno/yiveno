@@ -1,6 +1,6 @@
 # Microsoft Edge Add-ons Listing — Yiveno
 
-> Last Updated: 2026-12-22
+> Last Updated: 2026-12-24
 
 <!-- 开发者向：Edge 上架草稿本，与 extension/public/manifest.json + CHROMEWEBSTORE.md 同步维护。商店用户向文案仅美式英语。双店同包见 ADR-020。 -->
 <!-- 维护注记（非审核文案 · ADR-030）：页面注入脚本若从「仅划词 / 用户发起的 Capture 浮层」扩展为「旧痕迹轻提示胶囊 / 阅读时回响」在未保存浏览中主动浮现，必须同批修订本文件 Single Purpose 与 Content scripts 披露（并与 CHROMEWEBSTORE.md 对齐）；能力未上线前不得提前改披露叙事。 -->
@@ -64,6 +64,8 @@ Edge Add-ons requires at least a **logo** and **small promotional tile**. Reuse 
 ## Permissions Justification
 
 与 [`CHROMEWEBSTORE.md`](./CHROMEWEBSTORE.md) **同一表**（同包；含 `scripting` / `host_permissions` / Privacy Website content 等现行措辞）。书签权限文案对审核说明：optional follow of the user’s **browser bookmarks** when they explicitly turn on following Chrome bookmarks — not silent scanning.
+
+**Pro 图片云同步（R2）：** 与 CWS 表并列披露 `https://*.r2.cloudflarestorage.com/*` — 预签名直传/直下摘录图片字节（Worker 只签发，不代理体）；详见 `CHROMEWEBSTORE.md` host_permissions 该行。能力未上线前 manifest 尚未声明该 host；与 E1/F 批同版加入。
 
 `externally_connectable` 生产域：`yiveno.com`、`www.yiveno.com`、`yiveno.cn`、`www.yiveno.cn`（大陆官网登录 handoff）。
 

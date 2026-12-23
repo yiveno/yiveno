@@ -80,6 +80,12 @@ remote = true
 name = "EMAIL"
 remote = true
 
+# Pro 摘录图片字节云同步（image-sync E0）：Worker 侧 R2 绑定；预签名直传/直下不经 Worker 代理体。
+# 桶须先在账号创建（yiveno-media-dev / yiveno-media-prod）；CORS 见 worker/media/r2-bucket-cors.json + docs/operations/r2-media-bucket.md
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "yiveno-media-dev"
+
 # AI 上游额度账本（Batch 2）：按 candidateId 分桶；single 模式不调用。
 # 迁移随下次 deploy 生效；本地无绑定或 stub 失败时客户端降级 no-op。
 [[durable_objects.bindings]]
@@ -148,6 +154,10 @@ binding = "AI"
 
 [[env.production.send_email]]
 name = "EMAIL"
+
+[[env.production.r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "yiveno-media-prod"
 
 [[env.production.durable_objects.bindings]]
 name = "AI_QUOTA_LEDGER"

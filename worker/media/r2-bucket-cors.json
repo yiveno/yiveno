@@ -1,0 +1,22 @@
+[
+  {
+    "AllowedOrigins": [
+      "https://yiveno.com",
+      "https://www.yiveno.com",
+      "https://yiveno.cn",
+      "https://www.yiveno.cn",
+      "chrome-extension://*"
+    ],
+    "AllowedMethods": ["GET", "PUT", "HEAD"],
+    "AllowedHeaders": [
+      "content-type",
+      "content-length",
+      "x-amz-checksum-sha256",
+      "x-amz-content-sha256",
+      "x-amz-date",
+      "x-amz-security-token"
+    ],
+    "ExposeHeaders": ["ETag", "Content-Length"],
+    "MaxAgeSeconds": 3600
+  }
+]

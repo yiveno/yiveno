@@ -15,6 +15,7 @@ const CORE_REQUIRED = PRODUCTION_SECRET_GROUPS.core
 const DODO_GROUP = PRODUCTION_SECRET_GROUPS.dodo
 const DODO_FOUNDING = PRODUCTION_SECRET_GROUPS.dodoFounding
 const OPTIONAL = PRODUCTION_SECRET_GROUPS.optional
+const MEDIA_R2_GROUP = PRODUCTION_SECRET_GROUPS.mediaR2
 
 const workerRoot = path.resolve(import.meta.dirname, '..')
 const wranglerTomlPath = path.join(workerRoot, 'wrangler.toml')
@@ -59,7 +60,10 @@ function parseSecretNames(stdout) {
       continue
     if (/^name\b/iu.test(trimmed) || /^Secret Name/iu.test(trimmed)) continue
     // 表格行：│ NAME │ 或纯名称
-    const cell = trimmed.replace(/^│\s*/u, '').replace(/\s*│.*$/u, '').trim()
+    const cell = trimmed
+      .replace(/^│\s*/u, '')
+      .replace(/\s*│.*$/u, '')
+      .trim()
     if (!cell || cell === 'Type' || cell === 'digest') continue
     // 跳过明显非 secret 名的装饰
     if (/^[-=+|]+$/u.test(cell)) continue
@@ -71,15 +75,11 @@ function parseSecretNames(stdout) {
 function main() {
   console.log('Worker prod secrets check (names only)')
 
-  const result = spawnSync(
-    'bunx',
-    ['wrangler', 'secret', 'list', '--env', 'production'],
-    {
-      cwd: workerRoot,
-      encoding: 'utf8',
-      env: process.env
-    }
-  )
+  const result = spawnSync('bunx', ['wrangler', 'secret', 'list', '--env', 'production'], {
+    cwd: workerRoot,
+    encoding: 'utf8',
+    env: process.env
+  })
 
   if (result.error) {
     console.log(`ERR secret list failed: ${result.error.message}`)
@@ -141,6 +141,21 @@ function main() {
     console.log('WARN EVAL_MINT_TOKEN missing (recall-real-eval schedule needs it)')
   } else {
     console.log('OK EVAL_MINT_TOKEN present')
+  }
+
+  const mediaR2Present = MEDIA_R2_GROUP.filter(name => present.has(name))
+  const mediaR2Missing = MEDIA_R2_GROUP.filter(name => !present.has(name))
+  if (mediaR2Present.length > 0 && mediaR2Missing.length > 0) {
+    console.log(
+      `ERR mediaR2 group partial: present=${mediaR2Present.join(', ')}; missing=${mediaR2Missing.join(', ')}`
+    )
+    failed = true
+  } else if (mediaR2Present.length === MEDIA_R2_GROUP.length) {
+    console.log(`OK mediaR2 group: ${MEDIA_R2_GROUP.join(', ')}`)
+  } else {
+    console.log(
+      `WARN mediaR2 group all missing: ${MEDIA_R2_GROUP.join(', ')} (E1 presign needs both)`
+    )
   }
 
   for (const name of OPTIONAL) {

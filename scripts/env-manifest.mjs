@@ -29,7 +29,9 @@ export const SHARED_OPTIONAL_KEYS = Object.freeze([
   'ALIYUN_DM_REPLY_ADDRESS',
   'ALIYUN_DM_REGION_ID',
   'ALIYUN_DM_ENDPOINT',
-  'EVAL_MINT_TOKEN'
+  'EVAL_MINT_TOKEN',
+  'MEDIA_R2_ACCESS_KEY_ID',
+  'MEDIA_R2_SECRET_ACCESS_KEY'
 ])
 
 /** @type {readonly string[]} */
@@ -69,7 +71,9 @@ export const WORKER_KEYS = Object.freeze([
   'ALIYUN_DM_REPLY_ADDRESS',
   'ALIYUN_DM_REGION_ID',
   'ALIYUN_DM_ENDPOINT',
-  'EVAL_MINT_TOKEN'
+  'EVAL_MINT_TOKEN',
+  'MEDIA_R2_ACCESS_KEY_ID',
+  'MEDIA_R2_SECRET_ACCESS_KEY'
 ])
 
 /** @type {readonly [string, string][]} */
@@ -173,7 +177,13 @@ export const WORKER_OPTIONAL_KEYS = Object.freeze([
 ])
 
 /** @type {readonly string[]} */
-export const WORKER_BINDINGS = Object.freeze(['AI', 'EMAIL', 'AI_USAGE_KV', 'AI_QUOTA_LEDGER'])
+export const WORKER_BINDINGS = Object.freeze([
+  'AI',
+  'EMAIL',
+  'AI_USAGE_KV',
+  'AI_QUOTA_LEDGER',
+  'MEDIA_BUCKET'
+])
 
 /** @type {readonly string[]} */
 export const LEGACY_ENV_KEYS = Object.freeze([])
@@ -199,7 +209,9 @@ export const PRODUCTION_SECRET_GROUPS = Object.freeze({
     'GOOGLE_AI_API_KEY',
     'GROQ_API_KEY',
     'EVAL_MINT_TOKEN'
-  ])
+  ]),
+  /** R2 S3 兼容 API 令牌（预签名 PUT/GET；E1 端点上线前可缺，成组配置） */
+  mediaR2: Object.freeze(['MEDIA_R2_ACCESS_KEY_ID', 'MEDIA_R2_SECRET_ACCESS_KEY'])
 })
 
 /** 生产 secret 全集（名称对账 / 未知 WARN）。 */
@@ -208,7 +220,8 @@ export const PRODUCTION_SECRET_NAME_SET = Object.freeze(
     ...PRODUCTION_SECRET_GROUPS.core,
     ...PRODUCTION_SECRET_GROUPS.dodo,
     ...PRODUCTION_SECRET_GROUPS.dodoFounding,
-    ...PRODUCTION_SECRET_GROUPS.optional
+    ...PRODUCTION_SECRET_GROUPS.optional,
+    ...PRODUCTION_SECRET_GROUPS.mediaR2
   ])
 )
 
@@ -293,6 +306,17 @@ const KEY_META_OVERRIDES = Object.freeze({
     category: 'secret',
     targets: 'shared optional（eval / Workers AI 本地调用；不进 WORKER_KEYS）',
     authority: '本地源文件；Workers AI Read；eval harness 用，不进生产 Worker secrets'
+  },
+  MEDIA_R2_ACCESS_KEY_ID: {
+    category: 'secret',
+    targets: 'profile → worker production secret',
+    authority:
+      'R2 S3 兼容 Access Key ID；仅 Worker 签发媒体预签名 URL；本地 profile / wrangler secret；E1 前可缺'
+  },
+  MEDIA_R2_SECRET_ACCESS_KEY: {
+    category: 'secret',
+    targets: 'profile → worker production secret',
+    authority: 'R2 S3 兼容 Secret Access Key；与 MEDIA_R2_ACCESS_KEY_ID 成组；永不进扩展与官网'
   }
 })
 
@@ -301,7 +325,8 @@ const SECRET_KEYS = new Set([
   ...PRODUCTION_SECRET_GROUPS.core,
   ...PRODUCTION_SECRET_GROUPS.dodo,
   ...PRODUCTION_SECRET_GROUPS.dodoFounding,
-  ...PRODUCTION_SECRET_GROUPS.optional
+  ...PRODUCTION_SECRET_GROUPS.optional,
+  ...PRODUCTION_SECRET_GROUPS.mediaR2
 ])
 
 /** @type {ReadonlySet<string>} */

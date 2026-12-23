@@ -176,4 +176,18 @@ export type Env = Cloudflare.Env & {
    * 卸载/结构化反馈邮件仍用此绑定；欢迎信已改 DirectMail。
    */
   EMAIL?: SendEmail
+  /**
+   * R2 媒体桶（wrangler `[[r2_buckets]]` · binding `MEDIA_BUCKET`）。
+   * image-sync E0 绑定；E1 起用于对象校验与生命周期。
+   */
+  MEDIA_BUCKET?: R2Bucket
+  /**
+   * R2 S3 兼容 Access Key（预签名 PUT/GET）。
+   * 生产 Worker secret；本地经 env sync → `.dev.vars`。
+   */
+  MEDIA_R2_ACCESS_KEY_ID?: string
+  /**
+   * R2 S3 兼容 Secret Key；与 `MEDIA_R2_ACCESS_KEY_ID` 成组。
+   */
+  MEDIA_R2_SECRET_ACCESS_KEY?: string
 }
