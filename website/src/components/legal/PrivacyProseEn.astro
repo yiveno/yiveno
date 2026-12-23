@@ -10,9 +10,11 @@ const contactEmail = 'privacy@yiveno.com'
   <p>
     This Privacy Policy describes how <strong>Yiveno</strong> (“we”, “us”) handles information when
     you use the Yiveno browser extension, the website at yiveno.com, and related backend services
-    (Cloudflare Workers). Yiveno helps you <strong>find what you saved</strong>: Capture with low
-    friction, then Recall into a short list of closest fits — you choose. It is not a bookmark
-    manager, note-taking app, chat bot, or “AI organizer” as a primary promise.
+    (Cloudflare Workers). Yiveno helps you <strong>highlight web passages</strong>, add your own
+    notes, and keep them in a personal highlight notebook. When you need something later, describe
+    what you remember and Yiveno <strong>helps surface</strong> the closest highlights — you choose.
+    It is not a full-page bookmark manager, full-featured notes app, chat bot, or “AI organizer” as
+    a primary promise.
   </p>
   <p>
     Today Yiveno is operated by an <strong>individual</strong> based in{' '}
@@ -32,9 +34,9 @@ const contactEmail = 'privacy@yiveno.com'
   <h2>2. What we collect</h2>
   <h3>2.1 On your device (default)</h3>
   <p>
-    By default, memories you Capture (for example text excerpts, related page metadata you choose to
-    save, and your notes) are stored in the extension’s local IndexedDB on your browser profile.
-    Uninstalling the extension typically removes this local store.
+    By default, highlights you keep (for example highlighted passages, related page metadata you
+    choose to save, and your notes) are stored in the extension’s local IndexedDB on your browser
+    profile. Uninstalling the extension typically removes this local store.
   </p>
   <h3>2.2 Account (optional sign-in)</h3>
   <p>
@@ -46,8 +48,8 @@ const contactEmail = 'privacy@yiveno.com'
   <h3>2.3 Cloud memory (opt-in sync)</h3>
   <p>
     Only after you explicitly enable cloud sync in the extension do we store{' '}
-    <strong>text excerpts</strong>, your <strong>written preferences</strong> (the text you type
-    under Preferences), and sync backups in our cloud database (currently Supabase), scoped to your
+    <strong>highlights</strong>, your <strong>written preferences</strong> (the text you type under
+    Preferences), and sync backups in our cloud database (currently Supabase), scoped to your
     account. The Supabase primary database for production is in <strong>East US (Ohio)</strong>, AWS
     region <strong>us-east-2</strong>.{' '}
     <strong>Bookmark entries imported from the browser stay on this device</strong>
@@ -61,20 +63,20 @@ const contactEmail = 'privacy@yiveno.com'
   <p>
     Some features use AI language models. When you use them, related content is sent through our
     Worker and Cloudflare AI Gateway to <strong>DeepSeek</strong> for processing. That includes
-    understanding clues, proposing tags / keywords / summaries (enrichment), Getting Started sample
-    clues, and nighttime proposition compilation (Dreaming). What we send depends on the feature:
-    clue text for understanding; title, excerpt, and note for enrichment; bookmark titles and URLs
-    for Getting Started samples (no page body); and excerpt text for Dreaming compilation. DeepSeek
-    processes and stores this data in the <strong>People’s Republic of China</strong>. Under
-    DeepSeek’s privacy policy (dated 2026-02-10), inputs may by default be used to train and improve
-    their technology. Yiveno asked DeepSeek to exclude API traffic from this account from training;
-    DeepSeek replied that it does not currently offer a training opt-out mechanism for API use, and
-    says it anonymizes or de-identifies all user data. DeepSeek has not confirmed that this
-    account’s API traffic is excluded from training, and has not stated whether anonymized data is
-    used for training. Yiveno is the data <strong>controller</strong> for end-user data on this
-    path; DeepSeek’s privacy policy does not cover end users of downstream applications built on
-    their platform. The model does not directly create, change, or delete what you saved. We do not
-    default to sending your entire vault to a model.
+    understanding clues, proposing tags / keywords / summaries (enrichment), and Getting Started
+    sample clues. What we send depends on the feature: clue text for understanding; title, highlight
+    text, and note for enrichment; and bookmark titles and URLs for Getting Started samples (no page
+    body). DeepSeek processes and stores this data in the{' '}
+    <strong>People’s Republic of China</strong>. Under DeepSeek’s privacy policy (dated 2026-02-10),
+    inputs may by default be used to train and improve their technology. Yiveno asked DeepSeek to
+    exclude API traffic from this account from training; DeepSeek replied that it does not currently
+    offer a training opt-out mechanism for API use, and says it anonymizes or de-identifies all user
+    data. DeepSeek has not confirmed that this account’s API traffic is excluded from training, and
+    has not stated whether anonymized data is used for training. Yiveno is the data{' '}
+    <strong>controller</strong> for end-user data on this path; DeepSeek’s privacy policy does not
+    cover end users of downstream applications built on their platform. The model does not directly
+    create, change, or delete what you saved. We do not default to sending your entire notebook to a
+    model.
   </p>
   <h3>2.4a Voice dictation (optional)</h3>
   <p>
@@ -101,12 +103,12 @@ const contactEmail = 'privacy@yiveno.com'
     effort; not gated on website or extension sign-in). You may optionally pick closed-set reasons
     and leave a short note. If a one-time uninstall token is present (you were signed in to the
     extension), the page also clears the <strong>extension</strong> remote session — not your
-    website login, and not your local or cloud Memory. Feedback is optional and not tied to
-    reinstalling. We store the reasons, note, and technical context needed to improve the product
-    and reproduce issues (for example approximate IP, browser user-agent, language, timezone, screen
-    size, and — if you are signed in on the website — display name and account email). Retention is
-    short; we may email a copy to our internal feedback inbox. We do not use this form to delete
-    your vault or sign you out of the website. Bugs or account issues that need a reply should go to
+    account, and not your local or cloud Memory. Feedback is optional and not tied to reinstalling.
+    We store the reasons, note, and technical context needed to improve the product and reproduce
+    issues (for example approximate IP, browser user-agent, language, timezone, screen size, and —
+    if you are signed in to your account — display name and account email). Retention is short; we
+    may email a copy to our internal feedback inbox. We do not use this form to delete your notebook
+    or sign you out of your account. Bugs or account issues that need a reply should go to
     <a href="mailto:support@yiveno.com">support@yiveno.com</a>, not the optional uninstall form.
   </p>
   <h3>2.7 What we do not collect by default</h3>
@@ -136,15 +138,15 @@ const contactEmail = 'privacy@yiveno.com'
   <h3>2.9 Per-item derived recall helpers</h3>
   <p>
     Yiveno may compute recall helpers bound to a specific saved item — for example tags or keywords
-    inferred from its title or excerpt, or math helpers stored with the item so fuzzy finding works
-    better. These stay with the item in your local vault (and in your cloud copy if sync is on).
-    They help retrieve <strong>your</strong> content; we do not treat them as Yiveno-owned secrets
-    you cannot export.
+    inferred from its title or highlight text, or math helpers stored with the item so fuzzy
+    matching works better. These stay with the item in your local notebook (and in your cloud copy
+    if sync is on). They help retrieve <strong>your</strong> content; we do not treat them as
+    Yiveno-owned secrets you cannot export.
   </p>
 
   <h2>3. How we use information</h2>
   <ul>
-    <li>Provide Capture and Recall on your device</li>
+    <li>Provide highlighting, notebook revisit, and bring-back on your device</li>
     <li>Authenticate you and optional cloud sync when you enable it</li>
     <li>
       Operate, secure, and debug the service (including Worker logs with limited previews where
@@ -228,8 +230,8 @@ const contactEmail = 'privacy@yiveno.com'
   </p>
   <ul>
     <li>
-      <strong>Your content</strong> — excerpts, notes, URLs, and bookmark traces you chose to save —
-      belongs to you.
+      <strong>Your content</strong> — highlights, notes, URLs, and bookmark traces you chose to save
+      — belongs to you.
     </li>
     <li>
       <strong>Your in-vault usage</strong> — open/dismiss signals and timestamps on your items —

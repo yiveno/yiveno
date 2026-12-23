@@ -11,10 +11,13 @@ describe('website i18n', () => {
     expect(zhKeys).toEqual(enKeys)
   })
 
-  test('首页 / FAQ / 页脚键中英齐全且不用「找回」默认译', () => {
-    expect(t('home.hero.title', 'zh_CN')).toBe('找到你存过的。')
-    expect(t('home.hero.title', 'zh_CN')).not.toMatch(/找回/)
-    expect(t('footer.tagline', 'zh_CN')).toBe('· 找到你存过的。')
+  test('首页 / FAQ / 页脚键中英齐全（Highlight 定版）', () => {
+    expect(t('home.hero.title', 'zh_CN')).toBe('划下重点。需要时带回来。')
+    expect(t('home.hero.title', 'en')).toBe(
+      'Highlight what matters. Bring it back when you need it.'
+    )
+    expect(t('footer.tagline', 'zh_CN')).toBe('· 划下重点，用时带回。')
+    expect(t('footer.tagline', 'en')).toBe('· Highlight what matters.')
     expect(t('footer.faq', 'zh_CN')).toBe('常见问题')
     expect(t('faq.what_is.q', 'zh_CN')).toContain('Yiveno')
     expect(t('home.geo.title_html', 'zh_CN')).toContain('home-kicker-em')

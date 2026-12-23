@@ -12,9 +12,9 @@ export const ORG_ID = `${CANONICAL_ORIGIN}/#organization`
 export const WEBSITE_ID = `${CANONICAL_ORIGIN}/#website`
 export const SOFTWARE_ID = `${CANONICAL_ORIGIN}/#software`
 
-/** 产品一句话（与首页 / 产品文档 §0.1 对外心智对齐） */
+/** 产品一句话（与首页 Highlight 定版 / GEO 事实面对齐） */
 export const PRODUCT_DESCRIPTION =
-  'Find what you saved from what you remember. Closest fits — you pick. Chromium extension for Microsoft Edge and Google Chrome. Not yet listed on public stores.'
+  'Highlight web passages, add your own notes, and keep them in a private notebook. Yiveno helps bring your closest highlights back when you need them. Browser extension for Microsoft Edge and Google Chrome. Not yet listed on public stores.'
 
 export type FaqEntry = {
   question: string
@@ -61,7 +61,7 @@ export function buildHomeJsonLdGraph(): Record<string, unknown> {
             priceCurrency: 'USD',
             availability: 'https://schema.org/PreOrder',
             description:
-              'Same on-device find quality as Pro. Store listing not public yet; Free is $0 when available to install.'
+              'Full highlight, note, notebook, export, and bring-back loop on your device. Same matching capability as Pro. Store listing not public yet; Free is $0 when available.'
           },
           {
             '@type': 'Offer',
@@ -70,7 +70,7 @@ export function buildHomeJsonLdGraph(): Record<string, unknown> {
             priceCurrency: 'USD',
             availability: 'https://schema.org/PreOrder',
             description:
-              '$7.99/month or $59.99/year (USD). Adds excerpt cloud sync across devices and higher cloud clue help.'
+              '$7.99/month or $59.99/year (USD). Adds cloud hosting, sync across devices, and cloud backup. Same matching capability as Free.'
           }
         ]
       }

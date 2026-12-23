@@ -126,11 +126,11 @@ export const en = {
 
   'uninstall.meta.title': 'Quick note · Yiveno',
   'uninstall.meta.description':
-    'Optional note after removing the Yiveno extension. Website login and your vault stay put.',
+    'Optional note after removing the Yiveno extension. Your account and any synced highlights stay put.',
 
   'uninstall.feedback.title': 'What made you leave?',
   'uninstall.feedback.lede':
-    'Totally optional. A quick note helps us get better at finding what you saved — your website login and vault stay put.',
+    'Totally optional. A quick note helps us make highlighting and bringing notes back better — your account and any synced highlights stay put.',
   'uninstall.feedback.supportHintBefore': 'Bug or account snag?',
   'uninstall.feedback.supportHintLink': 'Email support@yiveno.com',
   'uninstall.feedback.supportHintAfter': '— we write back there.',
@@ -143,7 +143,7 @@ export const en = {
   'uninstall.feedback.submitting': 'Sending…',
   'uninstall.feedback.honeypotLabel': 'Website',
 
-  'uninstall.feedback.reason.didnt_find': "Couldn't find what I'd saved",
+  'uninstall.feedback.reason.didnt_find': "Couldn't find my highlights when I needed them",
   'uninstall.feedback.reason.too_hard': 'Felt confusing or hard to use',
   'uninstall.feedback.reason.missing_feature': 'Missing something I needed',
   'uninstall.feedback.reason.privacy': 'Privacy or permissions felt off',
@@ -158,10 +158,10 @@ export const en = {
   'uninstall.feedback.error.sendFailed': "Couldn't send that — try once more?",
 
   'uninstall.feedback.revokeFailed':
-    "Couldn't finish a quiet sign-out in the background. Your website login and vault are unchanged.",
+    "Couldn't finish a quiet sign-out in the background. Your account and any synced highlights are unchanged.",
 
   'uninstall.done.title': 'Thanks — that helps',
-  'uninstall.done.lede': "We'll use it to make finding things better.",
+  'uninstall.done.lede': "We'll use it to make Yiveno better.",
   'uninstall.done.closeHint': 'You can close this tab now.',
 
   'nav.language': 'Language',
@@ -170,7 +170,7 @@ export const en = {
   'footer.faq': 'FAQ',
   'footer.privacy': 'Privacy',
   'footer.terms': 'Terms',
-  'footer.tagline': '· Find what you saved.',
+  'footer.tagline': '· Highlight what matters.',
   'a11y.skip_to_content': 'Skip to content',
   /** 长页滚动跳转胶囊（与扩展 ui_scroll_* 同义） */
   ui_scroll_jump_group: 'Scroll jump',
@@ -182,28 +182,28 @@ export const en = {
     'Listed prices are in USD. At checkout, your total may show in a local currency converted from this price.',
   'pricing.meta.title': 'Pricing · Yiveno',
   'pricing.meta.description':
-    'Yiveno Free and Pro: same find quality on your device. Pro adds vault sync and more room for cloud help with your clues. Prices in USD.',
+    'Yiveno Free includes the full highlight-and-note loop on your device. Pro adds cloud hosting, sync across devices, and backup. Prices in USD.',
   'pricing.title': 'Pricing',
   'pricing.lede':
-    'Find what you saved: capture lightly, get a short list of closest fits — you pick. Free and Pro find just as well on your device; Pro syncs your vault and gives you more room for cloud help with your clues.',
+    "Free gives you the full loop on your device—highlight, add notes, revisit your notebook, and bring related highlights back. Pro isn't smarter at finding; it covers cloud hosting, multi-device sync, and long-term safekeeping.",
   'pricing.cycle.aria': 'Pro billing period',
   'pricing.cycle.month': 'Monthly',
   'pricing.cycle.year': 'Yearly',
   'pricing.interval.month': '/mo',
   'pricing.interval.year': '/yr',
   'pricing.free.tier': 'Free',
-  'pricing.free.desc': 'Find from what you saved — on your device. No cloud sync.',
-  'pricing.free.f1': 'Capture excerpts & bookmarks',
-  'pricing.free.f2': 'Find closest fits on your device',
-  'pricing.free.f3': 'Local vault, notes, export',
-  'pricing.free.f4': 'Sign in: a little cloud clue help each month',
+  'pricing.free.desc': 'The complete highlight loop on your device. Private, local, no cloud sync.',
+  'pricing.free.f1': 'Highlight passages & add your notes',
+  'pricing.free.f2': 'Revisit your notebook & surface related highlights',
+  'pricing.free.f3': 'Local notebook & full export anytime',
+  'pricing.free.f4': 'Same matching capability as Pro',
   'pricing.pro.tier': 'Pro',
   'pricing.pro.desc':
-    'Same find quality as Free, plus sync across devices and a higher limit for cloud help with your clues.',
-  'pricing.pro.f1': 'Same find quality as Free',
-  'pricing.pro.f2': 'Cloud sync across devices',
-  'pricing.pro.f3': 'Higher limit for cloud clue help',
-  'pricing.pro.f4': 'Higher daily limit for smarter matching in the cloud',
+    'Same highlight and bring-back loop as Free—plus cloud hosting, sync across devices, and long-term safekeeping.',
+  'pricing.pro.f1': 'Same matching capability as Free',
+  'pricing.pro.f2': 'Cloud hosting & sync across devices',
+  'pricing.pro.f3': 'Cloud backup snapshots for safekeeping',
+  'pricing.pro.f4': 'Downgrade anytime—your notebook stays yours, no lock-in',
   'pricing.pro.subscribe': 'Upgrade to Pro',
   'pricing.pro.sign_in_subscribe': 'Sign in to upgrade to Pro',
   'pricing.pro.opening': 'Opening…',
@@ -246,81 +246,88 @@ export const en = {
   'terms.translation_note':
     'Convenience translation. If anything conflicts with the English text, the English version controls.',
 
-  'home.meta.title': 'Yiveno — Find what you saved',
+  'home.meta.title': 'Yiveno — Highlight what matters. Bring it back when you need it.',
   'home.meta.description':
-    'Yiveno finds what you saved from what you remember. Closest fits — you pick. Chromium extension for Edge and Chrome.',
-  'home.hero.epithet': 'The one that finds things',
-  'home.hero.title': 'Find what you saved.',
+    'Highlight web passages, add your notes, and keep them in a private notebook. Yiveno helps bring your closest highlights back when you need them. Edge & Chrome.',
+  'home.hero.epithet': 'Your highlight notebook',
+  'home.hero.title': 'Highlight what matters. Bring it back when you need it.',
   'home.hero.sub':
-    "You don't need the title. Say what you remember — closest fits, you pick. We're building the browser extension for Edge and Chrome.",
+    'Highlight passages, add why they mattered, and revisit your notebook anytime. Later, describe what you remember—Yiveno helps surface the closest highlights. For Edge and Chrome.',
 
   'home.geo.title_html':
-    'Yiveno is the thing <em class="home-kicker-em">that finds what you saved.</em>',
-  'home.geo.lede': 'Closest fits on top — not one guaranteed answer. You decide.',
+    'A bookmark saves the whole page. <em class="home-kicker-em">Yiveno keeps the line—and why it mattered.</em>',
+  'home.geo.lede':
+    "Keep only what caught your eye, build a notebook you'll actually revisit, and let Yiveno help surface closest matches when you need them.",
   'home.geo.is_label': 'What it is',
-  'home.geo.is_1': 'The finder for your own saved things',
-  'home.geo.is_2': 'Find by saying what you remember',
+  'home.geo.is_1': 'A private notebook for your web highlights and notes',
+  'home.geo.is_2': 'Helps bring back related highlights from what you remember',
   'home.geo.not_label': "What it isn't",
-  'home.geo.not_1': 'Not a bookmark manager or notes app',
-  'home.geo.not_2': 'Not a chatbot that always picks one link',
+  'home.geo.not_1': 'Not a full-page bookmark pile or heavy notes app',
+  'home.geo.not_2': 'Not a chatbot that invents one answer when nothing fits',
 
-  'home.org.title': "You don't have to organize everything.",
-  'home.org.lede': 'Watch the loop: capture lightly, let time pass, find in your own words.',
+  'home.org.title': 'Highlight as you read. Skip the filing.',
+  'home.org.lede':
+    'The loop: highlight with your note, grow your notebook, and bring related lines back later.',
 
-  'home.flow.aria': 'How Yiveno feels: save, forget, then find',
+  'home.flow.aria': 'How Yiveno works: highlight, build your notebook, then bring it back',
   'home.flow.steps_aria': 'Flow steps',
-  'home.flow.tab_save': 'Save',
-  'home.flow.tab_save_hint': 'Capture lightly',
-  'home.flow.tab_forget': 'Forget',
-  'home.flow.tab_forget_hint': 'Life moves on',
-  'home.flow.tab_recall': 'Find',
-  'home.flow.tab_recall_hint': 'Say what you remember',
-  'home.flow.live_save': 'Save — capture lightly, optional note.',
-  'home.flow.live_forget': 'Forget — months can pass; it stays yours.',
-  'home.flow.live_recall': 'Find — say a clue; closest fits rise.',
-  'home.flow.toast_kicker': 'Saved to Yiveno',
+  'home.flow.tab_save': 'Highlight',
+  'home.flow.tab_save_hint': 'Keep the line & your note',
+  'home.flow.tab_forget': 'Build',
+  'home.flow.tab_forget_hint': 'Your notebook over time',
+  'home.flow.tab_recall': 'Bring back',
+  'home.flow.tab_recall_hint': 'Describe what you remember',
+  'home.flow.live_save': 'Highlight — keep the passage and add your own note.',
+  'home.flow.live_forget':
+    'Build — your notebook grows over time, and new highlights can surface older related ones.',
+  'home.flow.live_recall':
+    'Bring back — describe a clue; Yiveno helps surface your closest highlights.',
+  'home.flow.toast_kicker': 'Saved to your notebook',
   'home.flow.toast_quote':
     '"Cold weather quietly drains lithium-ion cells — range drops before the pack looks empty."',
-  'home.flow.toast_note_html': '<em>Note</em> · winter range, for later',
-  'home.flow.time_later': '8 months later',
-  'home.flow.time_caption': 'No folders. No perfect title. Still yours.',
+  'home.flow.toast_note_html': '<em>Your note</em> · check before winter trip',
+  'home.flow.time_later': 'Months later',
+  'home.flow.time_caption':
+    'As your notebook grows, new highlights can surface related older ones.',
   'home.flow.panel_chip': 'Side Panel',
   'home.flow.clue_label': 'Clue',
-  'home.flow.clue_text': 'that article about batteries in winter',
+  'home.flow.clue_text': 'that line about batteries in winter',
   'home.flow.hit_closest': 'Closest',
   'home.flow.hit_nearby': 'Nearby',
-  'home.flow.hit_title_1': 'Why lithium-ion batteries lose capacity in the cold',
-  'home.flow.hit_title_2': 'Winter range tips for EVs — notes I kept',
+  'home.flow.hit_title_1': 'Cold weather drains lithium-ion cells… · Your note',
+  'home.flow.hit_title_2': 'Winter EV range highlight · Your note',
 
-  'home.capture.title': 'Save anything worth remembering.',
+  'home.capture.title': 'Highlight the line. Add your take.',
   'home.capture.body':
-    'A page. A passage. A thread. Add a personal note if you want — the kind of context only you would write. No folders. No tags. No titles required.',
-  'home.capture.tag': 'Save first. Organize later — or never.',
-  'home.capture.toast_kicker': 'Saved to Yiveno',
+    'Select the passage worth keeping and add a quick note on why it mattered. We save only what you highlight—not the whole page behind your back—straight into your notebook to revisit anytime.',
+  'home.capture.tag': 'No folders required. Straight to your notebook.',
+  'home.capture.toast_kicker': 'Saved to your notebook',
   'home.capture.toast_quote': '"The sea doesn\'t keep track of the things it\'s swallowed."',
   'home.capture.toast_note_label': 'Note:',
   'home.capture.toast_note_body': 'remind me of this for the intro',
 
-  'home.examples.title_html': 'Remember the idea. <em class="home-kicker-em">That\'s enough.</em>',
+  'home.examples.title_html':
+    'Need a highlight back? <em class="home-kicker-em">Start with what you remember.</em>',
   'home.examples.body':
-    'You find the way you remember — in plain, imprecise, everyday language. Closest fits show up in the Side Panel.',
-  'home.examples.panel_aria': 'Example of finding a saved article with a spoken clue',
+    'Describe what you remember in plain words. As your notebook grows, Yiveno helps surface your closest highlights—marks nearby topics clearly, and says so honestly when nothing fits.',
+  'home.examples.panel_aria': 'Example of surfacing saved highlights with an everyday clue',
   'home.examples.panel_chip': 'Side Panel',
   'home.examples.clue_label': 'Clue',
-  'home.examples.clue_text': 'that article about why batteries degrade faster in winter',
+  'home.examples.clue_text': 'that highlight about why batteries lose range in winter',
   'home.examples.rank_closest': 'Closest',
   'home.examples.rank_nearby': 'Nearby',
-  'home.examples.card_1_title': 'Why lithium-ion batteries lose capacity in the cold',
-  'home.examples.card_1_meta': 'Saved 8 months ago · excerpt',
-  'home.examples.card_2_title': 'Winter range tips for EVs — notes I kept',
-  'home.examples.card_2_meta': 'Saved last winter · note',
-  'home.examples.card_3_title': 'Battery chemistry explainer (bookmarked)',
-  'home.examples.card_3_meta': 'Saved a year ago · bookmark',
-  'home.examples.caption': "You don't need the exact title — closest fits on top, you decide.",
+  'home.examples.card_1_title': '“Cold weather quietly drains lithium-ion cells…”',
+  'home.examples.card_1_meta': 'Highlighted months ago · with your note',
+  'home.examples.card_2_title': 'Keep battery above 20% overnight in freezing weather',
+  'home.examples.card_2_meta': 'Highlighted last winter · your note',
+  'home.examples.card_3_title': 'Cold-soak test findings on LFP vs. NMC cells',
+  'home.examples.card_3_meta': 'Highlighted last year · nearby topic',
+  'home.examples.caption':
+    'Example from a growing notebook. Closest fits rise first—you pick, and we say so if nothing matches.',
 
   'home.install.title': 'Get Yiveno for your browser',
   'home.install.lede':
-    'Chromium extension for Microsoft Edge and Chrome — same find-what-you-saved experience. Mainland desktop: Edge Add-ons is the primary path when listed.',
+    'Browser extension for Microsoft Edge and Google Chrome. Highlight, add your notes, and revisit your notebook free—same core loop on both. Mainland desktop: Edge Add-ons is the primary path when listed.',
   'home.install.chrome': 'Get for Chrome',
   'home.install.chrome_soon': 'Get for Chrome — coming soon',
   'home.install.edge': 'Get for Microsoft Edge',
@@ -332,17 +339,21 @@ export const en = {
   'home.install.note':
     'Not listed on the public stores yet. We will not ask you to sideload a ZIP as the main install path.',
 
-  'home.trust.title': 'Your memories are yours.',
-  'home.trust.1': 'Your saved things stay yours — private by default, visible to no one else.',
-  'home.trust.2': 'You can delete what you saved, completely and at any time.',
-  'home.trust.3': "We don't sell your collection or share it with third parties.",
-  'home.trust.4': "We don't use your saved content to train public models.",
+  'home.trust.title': 'Your highlights stay yours.',
+  'home.trust.1':
+    'Private on your device by default—we save only what you highlight and note, not whole pages behind your back.',
+  'home.trust.2':
+    'Export or delete your full notebook anytime—downgrading keeps everything yours, with no lock-in.',
+  'home.trust.3': "We don't sell your highlights or notes, or share them with third parties.",
+  'home.trust.4':
+    'Cloud features are optional, and every processor is named in our Privacy Policy.',
 
   'faq.meta.title': 'FAQ · Yiveno',
   'faq.meta.description':
-    "What Yiveno is and isn't, how Find works, privacy defaults, Free vs Pro, store listing status, and how to contact us.",
+    "What Yiveno is and isn't, how highlighting and bringing notes back work, privacy defaults, Free vs Pro, and store status.",
   'faq.title': 'FAQ',
-  'faq.lede_before': 'Short answers about finding what you saved. For bugs or account help, see',
+  'faq.lede_before':
+    'Short answers about highlighting, your notebook, and bringing notes back. For bugs or account help, see',
   'faq.lede_contact': 'Contact',
   'faq.lede_after': '.',
   'faq.contact.title': 'Contact',
@@ -365,19 +376,19 @@ export const en = {
   'faq.contact.privacy.policy': 'Privacy Policy',
   'faq.what_is.q': 'What is Yiveno?',
   'faq.what_is.a':
-    'Yiveno is the thing that finds what you saved. Capture pages or passages with low friction, then Find by saying what you remember. It returns a short list of closest fits — you pick. It is a Chromium browser extension for Microsoft Edge and Google Chrome.',
+    'Yiveno is a browser extension for Microsoft Edge and Google Chrome that lets you highlight web passages, add your own notes, and keep them in a personal highlight notebook. When you need something later, describe what you remember and Yiveno helps surface the closest highlights—you decide what fits.',
   'faq.what_isnt.q': "What isn't Yiveno?",
   'faq.what_isnt.a':
-    'Yiveno is not a bookmark manager, notes app, chatbot, or AI organizer as its primary promise. It does not claim one guaranteed correct link; closest fits are suggestions, not an oracle.',
-  'faq.recall.q': 'How does Find work?',
+    'Yiveno is not a full-page bookmark manager, a full-featured notes app, or a chatbot that pretends to know one right answer. Your highlight notebook is the reliable place to revisit what you kept; Yiveno does not silently grab whole webpages, and it does not promise highlights stay painted on every page after you refresh.',
+  'faq.recall.q': 'How does bringing highlights back work?',
   'faq.recall.a':
-    'You type a clue in everyday language — you do not need the exact title. Yiveno shows closely related saved things that best match what you remember. Top pick is a suggestion; you decide which item is right.',
+    "Describe what you remember in plain words—you don't need an exact title. Because results depend on what you have collected over time, matches are helpful suggestions rather than a guarantee. Closest highlights appear first, nearby topics are clearly marked, and when nothing fits, Yiveno tells you honestly instead of making something up. Your own notes remain yours; any system-suggested links are only helpers.",
   'faq.data.q': 'Where is my data stored?',
   'faq.data.a':
-    'By default, what you Capture stays on your device (stored locally in your browser). Signing in does not by itself upload your vault. Cloud sync of text excerpts is optional and account-scoped. We do not sell your collection or use your saved content to train public models.',
+    'By default, your highlights and notes stay on your device in your browser—we do not silently grab full webpages. Signing in does not upload your notebook by itself; cloud sync is optional and tied to your account. You can export your full notebook anytime, and downgrading does not lock your data. We do not sell your highlights, and every processor is named in our Privacy Policy.',
   'faq.pricing.q': 'What is Free vs Pro?',
   'faq.pricing.a':
-    'Find quality on your device is the same on Free and Pro. Free is $0. Pro is $7.99/month or $59.99/year (USD) and adds excerpt sync across devices plus higher limits for cloud help with your clues. Checkout prices are in USD; local currency on your receipt may differ.',
+    'Free ($0) gives you the full highlight, note, notebook, export, and bring-back loop on your device—with the same matching capability as Pro. Pro ($7.99/month or $59.99/year USD) is for cloud hosting, sync across devices, and cloud backup—not smarter matching. If you cancel, your highlights and notes remain yours to view and export. Prices are listed in USD; local currency on your receipt may differ.',
   'faq.install.q': 'Can I install Yiveno today?',
   'faq.install.a':
     'Not from the public Chrome Web Store or Microsoft Edge Add-ons yet. When listed, mainland desktop prefers Edge Add-ons. We will not ask you to sideload a ZIP as the main install path.'

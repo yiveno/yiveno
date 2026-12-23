@@ -17,8 +17,12 @@ describe('buildHomeJsonLdGraph', () => {
     const offers = soft.offers as Record<string, unknown>[]
     expect(offers).toHaveLength(2)
     expect(offers.every(o => o.priceCurrency === 'USD')).toBe(true)
+    expect(offers[0]?.description).toContain('Same matching capability as Pro')
+    expect(offers[1]?.description).toContain('cloud hosting')
+    expect(offers[1]?.description).toContain('cloud backup')
     expect(JSON.stringify(graph)).not.toContain('EUR')
     expect(JSON.stringify(graph)).not.toContain('InStock')
+    expect(JSON.stringify(graph)).not.toContain('clue help')
   })
 
   test('Organization sameAs 仅真实 GitHub org', () => {
