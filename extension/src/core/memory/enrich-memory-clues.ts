@@ -214,29 +214,44 @@ function scrubStaleVideoEnrichment(input: {
 /**
  * 闭集 objectType tag：仅保留当前 enrichment 仍主张的（+ 书签 bookmark）。
  * 清掉旧高频站 host→类型残留。
- * 已有 summary（LLM enrich）→ 保护条目上既有闭集类型 tag，不被规则 scrub 清掉（纠错七 · v9）。
+ * 已有 summary：互斥闭集 objectType 冲突时只保留最后写入（纠错八 · v10）。
  */
 function scrubStaleObjectTypeTags(input: {
   tags: string[]
   enrichmentTags: string[]
   isBookmark: boolean
-  /** 已有 LLM summary → 保留既有闭集 objectType tag */
+  /** 已有 LLM summary → 互斥闭集 tag 冲突消解（纠错八 · v10） */
   hasSummary?: boolean
 }): string[] {
   const keep = new Set(input.enrichmentTags.map(tag => tag.trim().toLowerCase()).filter(Boolean))
   if (input.isBookmark) {
     keep.add('bookmark')
   }
+  const mutexInOrder = input.tags
+    .map(tag => tag.trim().toLowerCase())
+    .filter(key => OBJECT_TYPE_TAG_SET.has(key) && key !== 'bookmark')
+  const summaryMutexWinner =
+    input.hasSummary && mutexInOrder.length >= 2
+      ? (mutexInOrder[mutexInOrder.length - 1] ?? null)
+      : input.hasSummary && mutexInOrder.length === 1
+        ? mutexInOrder[0]!
+        : null
+
   return input.tags.filter(tag => {
     const key = tag.trim().toLowerCase()
     if (!OBJECT_TYPE_TAG_SET.has(key)) {
       return true
     }
+    if (key === 'bookmark' && input.isBookmark) {
+      return true
+    }
     if (keep.has(key)) {
       return true
     }
-    // 已 LLM enrich：Apple Music 等 song tag 不被 music clueOnly 后的规则 scrub 抹掉
-    return Boolean(input.hasSummary)
+    if (summaryMutexWinner && key === summaryMutexWinner) {
+      return true
+    }
+    return false
   })
 }
 

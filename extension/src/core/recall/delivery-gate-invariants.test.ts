@@ -1803,3 +1803,68 @@ describe('纠错七 · bridge 出口 / 子体裁空保留 / Lyria / fit / 覆盖
     expect(rankedIds(a)).not.toContain(movies[2]!.id)
   })
 })
+
+describe('纠错八 · Lyria 三穿透 / absent 分桶 / fit 序列化', () => {
+  it('规则路径「悲伤的歌曲」→ fitContext 含悲伤', () => {
+    const parsed = parseRecallClue('悲伤的歌曲', { nowMs: NOW_MS })
+    expect(parsed.typeAnchor).toBe('song')
+    expect(parsed.contentTerms).toEqual([])
+    expect(parsed.fitContext?.some(p => p.includes('悲伤'))).toBe(true)
+  })
+
+  it('存量 song+page+summary scrub 后仅留 page；读 song 为 false', () => {
+    const dirty = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00c0',
+      title: 'Lyria generative music studio',
+      url: 'https://lyria.example.com/studio',
+      tags: ['song', 'page', 'bookmark']
+    })
+    dirty.clues.summary = 'Generative audio tool, not a track'
+    const scrubbed = mergeEnrichmentIntoMemoryItem(dirty)
+    expect(scrubbed.changed).toBe(true)
+    expect(scrubbed.item.clues.tags).not.toContain('song')
+    expect(scrubbed.item.clues.tags).toContain('page')
+    expect(memoryItemMatchesObjectType(scrubbed.item, 'song')).toBe(false)
+  })
+
+  it('双语单概念缺席计 1：superhero+超级英雄；XN-27 纯中文三核仍 absent=3', () => {
+    const bilingual = computeDistinctiveContentMeta(['superhero', '超级英雄'], {
+      termDocumentFrequency: new Map([
+        ['superhero', 0],
+        ['超级英雄', 0]
+      ]),
+      corpusDocumentCount: 100
+    })
+    expect(bilingual.absentDistinctiveCount).toBe(1)
+
+    const mono = computeDistinctiveContentMeta(['健身房', '力量训练', '计划'], {
+      termDocumentFrequency: new Map([
+        ['健身房', 0],
+        ['力量训练', 0],
+        ['计划', 0]
+      ]),
+      corpusDocumentCount: 100
+    })
+    expect(mono.absentDistinctiveCount).toBe(3)
+  })
+
+  it('长 URL 书签 fit 序列化：summary 置顶可见', () => {
+    const longUrl = `https://example.com/${'segment/'.repeat(40)}track`
+    const item = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00c1',
+      title: '晴天',
+      url: longUrl,
+      tags: ['song', 'bookmark']
+    })
+    const withSummary = {
+      ...item,
+      clues: {
+        ...item.clues,
+        summary: 'Jay Chou rainy-day track synopsis for fit rerank.'
+      }
+    }
+    const fitText = serializeFitCandidateText(withSummary)
+    expect(fitText).toContain('Jay Chou rainy-day track synopsis for fit rerank.')
+    expect(fitText.length).toBeGreaterThan(20)
+  })
+})

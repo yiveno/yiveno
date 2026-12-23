@@ -21,6 +21,23 @@ describe('mergeUniqueStrings', () => {
 })
 
 describe('enrichMemoryClues', () => {
+  it('标题含中文歌曲 → clueOnly 不钉 song；中文音乐仍护 QQ音乐（纠错八）', () => {
+    expect(
+      enrichMemoryClues({
+        title: '听着悲伤的歌曲写随笔',
+        text: '摘录正文不提曲目。',
+        domain: 'example.com'
+      }).tags
+    ).not.toContain('song')
+    expect(
+      enrichMemoryClues({
+        title: 'QQ音乐 - 温柔',
+        url: 'https://y.qq.com/n/ryqq/songDetail/1',
+        domain: 'y.qq.com'
+      }).tags
+    ).toContain('song')
+  })
+
   it('标题含中文音乐 → song tag；英文 music clueOnly 不钉（纠错七）', () => {
     expect(
       enrichMemoryClues({

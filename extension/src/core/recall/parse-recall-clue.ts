@@ -17,6 +17,7 @@ import {
   RECALL_RULES_CONTENT_RESIDUAL_NOISE,
   RECALL_STATUS_EMOTION_SURFACES,
   RECALL_TIME_LEXICON,
+  salvageEmotionFitPhrasesFromClue,
   type RecallLexiconEntry,
   type RecallRelativeTimeLabel
 } from '@/core/recall/parse-recall-clue-lexicon'
@@ -529,6 +530,7 @@ export function parseRecallClue(
   const hasNote = noteHint === true
   const hasContent = contentTerms.length > 0
   const typeAnchor = hasObject ? objectTypes[0] : undefined
+  const fitContext = contentTerms.length === 0 ? salvageEmotionFitPhrasesFromClue(raw) : []
 
   const parsed: ParsedRecallClue = {
     raw,
@@ -546,7 +548,8 @@ export function parseRecallClue(
     ...(typeAnchor ? { typeAnchor } : {}),
     ...(hasBehavior ? { behaviorHints } : {}),
     ...(noteHint ? { noteHint } : {}),
-    ...(excludeContentTerms.length > 0 ? { excludeContentTerms } : {})
+    ...(excludeContentTerms.length > 0 ? { excludeContentTerms } : {}),
+    ...(fitContext.length > 0 ? { fitContext } : {})
   }
 
   return ParsedRecallClueSchema.parse(parsed)

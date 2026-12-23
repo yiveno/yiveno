@@ -647,13 +647,38 @@ export function computeDistinctiveContentMeta(
       normalized.length > 0 &&
       normalized.every(t => dfOfTerm(t, dfMap) <= 0)
     ) {
-      // 全员缺席：空核，但缺席核数 = 全员（供 bridge 侧门 / 覆盖率门）
-      absentDistinctiveCount = normalized.length
+      // 全员缺席：空核；双语单脚本池仍按词数，混脚本取分桶 max（纠错八）
+      const scriptsInPool = new Set(normalized.map(term => contentTermPrimaryScript(term)))
+      if (scriptsInPool.size <= 1) {
+        absentDistinctiveCount = normalized.length
+      } else {
+        const bucketTotals: Record<'latin' | 'cjk' | 'other', number> = {
+          latin: 0,
+          cjk: 0,
+          other: 0
+        }
+        for (const term of normalized) {
+          bucketTotals[contentTermPrimaryScript(term)] += 1
+        }
+        absentDistinctiveCount = Math.max(bucketTotals.latin, bucketTotals.cjk, bucketTotals.other)
+      }
     } else {
+      const scriptsInPool = new Set(normalized.map(term => contentTermPrimaryScript(term)))
+      const bucketAbsent: Record<'latin' | 'cjk' | 'other', number> = {
+        latin: 0,
+        cjk: 0,
+        other: 0
+      }
       for (const term of distinctive) {
         if (dfOfTerm(term, dfMap) <= 0) {
-          absentDistinctiveCount += 1
+          bucketAbsent[contentTermPrimaryScript(term)] += 1
         }
+      }
+      // 双语单概念不再叠双缺席；纯单脚本多核仍按词计数（纠错八 · X-07 / XN-27）
+      if (scriptsInPool.size <= 1) {
+        absentDistinctiveCount = bucketAbsent.latin + bucketAbsent.cjk + bucketAbsent.other
+      } else {
+        absentDistinctiveCount = Math.max(bucketAbsent.latin, bucketAbsent.cjk, bucketAbsent.other)
       }
     }
   }

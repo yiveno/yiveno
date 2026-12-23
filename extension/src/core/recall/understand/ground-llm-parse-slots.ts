@@ -475,6 +475,7 @@ export function promoteClueSurfaceBridgeTermsToContent(
   const genreAllow = new Set(
     VIDEO_GENRE_CONTENT_SURFACES.map(s => normalizeRecallText(s)).filter(Boolean)
   )
+  const hasNonGenreContent = contentOut.some(term => !genreAllow.has(term))
   for (const term of bridgeTerms) {
     const normalized = normalizeRecallText(term)
     if (!normalized || bridgeSeen.has(normalized) || contentSeen.has(normalized)) {
@@ -486,6 +487,12 @@ export function promoteClueSurfaceBridgeTermsToContent(
       continue
     }
     if (normalizedClue && clueHasSurface(normalizedClue, normalized)) {
+      // 已有主题词 → 子体裁（电影）禁止从 bridge 升回 content（纠错八 · X-07）
+      if (genreAllow.has(normalized) && hasNonGenreContent) {
+        bridgeSeen.add(normalized)
+        bridgeOut.push(normalized)
+        continue
+      }
       contentSeen.add(normalized)
       contentOut.push(normalized)
       continue

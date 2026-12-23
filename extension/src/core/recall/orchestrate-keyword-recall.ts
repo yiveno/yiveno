@@ -464,12 +464,23 @@ export function memoryItemMatchesObjectType(
   }
 
   const tags = item.clues.tags.map(tag => normalizeRecallText(tag))
+  const hasSummary = Boolean(item.clues.summary?.trim())
+  const closedObjectSlugs = new Set<RecallObjectType>(OBJECT_TYPE_SURFACES.keys())
+  const hasOtherMutexTypeTag = tags.some(
+    tag =>
+      tag !== 'bookmark' && tag !== objectType && closedObjectSlugs.has(tag as RecallObjectType)
+  )
+
   if (tags.includes(objectType)) {
+    // enrich 后存量 song+page 脏 tag：读时不得再认 song（纠错八）
+    if (objectType === 'song' && hasSummary && hasOtherMutexTypeTag) {
+      return false
+    }
     return true
   }
 
-  // 已 enrich（有 summary）且无 song tag → 不走词面兜底过 song 硬门（纠错七 · Lyria）
-  if (objectType === 'song' && Boolean(item.clues.summary?.trim()) && !tags.includes('song')) {
+  // 已 enrich 无 song tag → 不走词面兜底过 song 硬门（纠错七 · Lyria）
+  if (objectType === 'song' && hasSummary) {
     return false
   }
 

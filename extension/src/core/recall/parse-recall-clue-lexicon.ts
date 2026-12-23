@@ -9,6 +9,7 @@
  * T1 英语为一级语料；surface 优先真实用户口语；canonical 一律英文 slug。
  */
 
+import { normalizeRecallText } from '@/core/recall/keyword-filter'
 import type { RecallBehaviorHint, RecallObjectType } from '@/core/recall/parse-recall-clue-types'
 
 /** 词典条目：surface 为用户口语中的词面。 */
@@ -238,7 +239,8 @@ export const RECALL_OBJECT_TYPE_LEXICON: RecallLexiconEntry<RecallObjectType>[] 
   { surface: '博客', value: 'article' },
   { surface: '帖子', value: 'article' },
   { surface: '散文', value: 'article' },
-  { surface: '歌曲', value: 'song' },
+  // 歌曲：clueOnly（纠错八）——线索解析仍认类型；条目 enrichment / 硬门词面不用（防心情摘录误钉）
+  { surface: '歌曲', value: 'song', clueOnly: true },
   { surface: '歌词', value: 'song' },
   { surface: '唱歌', value: 'song' },
   { surface: '听歌', value: 'song' },
@@ -597,6 +599,56 @@ export const RECALL_STATUS_EMOTION_SURFACES: string[] = [
   'frustrated',
   'overwhelmed'
 ]
+
+function emotionSurfaceAsciiWordChar(char: string | undefined): boolean {
+  return Boolean(char && /[a-z0-9]/.test(char))
+}
+
+/**
+ * 线索原文按情绪/状态闭集子串扫描 → fitContext 短语（LLM 与规则路径同口径）。
+ */
+export function salvageEmotionFitPhrasesFromClue(clue: string): string[] {
+  const normalized = normalizeRecallText(clue)
+  if (!normalized) {
+    return []
+  }
+  const ordered = [...RECALL_STATUS_EMOTION_SURFACES].sort((a, b) => b.length - a.length)
+  const occupied = new Array<boolean>(normalized.length).fill(false)
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const surface of ordered) {
+    const needle = normalizeRecallText(surface)
+    if (!needle) {
+      continue
+    }
+    const isAsciiNeedle = /^[a-z0-9 ]+$/.test(needle)
+    let from = 0
+    while (from < normalized.length) {
+      const index = normalized.indexOf(needle, from)
+      if (index < 0) {
+        break
+      }
+      const end = index + needle.length
+      const before = index > 0 ? normalized[index - 1] : undefined
+      const after = end < normalized.length ? normalized[end] : undefined
+      const boundaryOk =
+        !isAsciiNeedle ||
+        (!emotionSurfaceAsciiWordChar(before) && !emotionSurfaceAsciiWordChar(after))
+      if (boundaryOk && !occupied.slice(index, end).some(Boolean)) {
+        for (let i = index; i < end; i += 1) {
+          occupied[i] = true
+        }
+        if (!seen.has(needle)) {
+          seen.add(needle)
+          out.push(needle)
+        }
+        break
+      }
+      from = index + 1
+    }
+  }
+  return out
+}
 
 /**
  * 规则路径 contentTerms 整词噪声：状态剥净后仍可能留下的起手/发令残片。
