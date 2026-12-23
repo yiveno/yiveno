@@ -5,14 +5,30 @@
 import { logger } from '@/infrastructure/logging/logger'
 
 export type ExtensionMediaSyncProbeEvent =
-  'upload_success' | 'upload_failed' | 'upload_dead_letter' | 'quota_blocked' | 'privacy_blocked'
+  | 'upload_success'
+  | 'upload_failed'
+  | 'upload_dead_letter'
+  | 'quota_blocked'
+  | 'privacy_blocked'
+  | 'pull_success'
+  | 'pull_failed'
+  | 'download_success'
+  | 'download_failed'
+  | 'download_verify_failed'
+  | 'download_quota_fused'
 
 const counts: Record<ExtensionMediaSyncProbeEvent, number> = {
   upload_success: 0,
   upload_failed: 0,
   upload_dead_letter: 0,
   quota_blocked: 0,
-  privacy_blocked: 0
+  privacy_blocked: 0,
+  pull_success: 0,
+  pull_failed: 0,
+  download_success: 0,
+  download_failed: 0,
+  download_verify_failed: 0,
+  download_quota_fused: 0
 }
 
 /** 单次事件 +1（仅内存聚合；日志不含 sha / URL）。 */

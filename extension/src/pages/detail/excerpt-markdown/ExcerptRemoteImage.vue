@@ -46,6 +46,7 @@ const rawAlt = computed(() => props.node.alt.trim())
 const untitledLabel = computed(() => t('detail_excerpt_untitled_image'))
 const openSourceLabel = computed(() => t('detail_excerpt_open_image_source'))
 const savingLabel = computed(() => t('detail_excerpt_media_saving'))
+const cloudPendingLabel = computed(() => t('detail_excerpt_media_cloud_pending'))
 const firstFrameLabel = computed(() => t('detail_excerpt_media_first_frame_only'))
 
 const accessibleAlt = computed(() => rawAlt.value || untitledLabel.value)
@@ -144,15 +145,36 @@ const showLocalReadyFrame = computed(() => {
   )
 })
 
+const showCloudPendingSurface = computed(() => {
+  const entry = mediaEntry.value
+  return (
+    entry != null &&
+    (entry.status === 'cloud_pending' ||
+      entry.status === 'cloud_fetching' ||
+      entry.status === 'cloud_failed')
+  )
+})
+
 const showSavingBadge = computed(() => {
   const entry = mediaEntry.value
   if (!entry) {
     return false
   }
+  if (showCloudPendingSurface.value && entry.status !== 'cloud_failed') {
+    return true
+  }
   return (
     (entry.status === 'pending' || entry.status === 'fetching') &&
     (displayMode.value === 'remote' || displayMode.value === 'remote_kept')
   )
+})
+
+const statusBadgeLabel = computed(() => {
+  const entry = mediaEntry.value
+  if (showCloudPendingSurface.value && entry?.status !== 'cloud_failed') {
+    return cloudPendingLabel.value
+  }
+  return savingLabel.value
 })
 
 /** 首帧-only 是实质信息损失，保留提示；普通 ready 沉默 */
@@ -170,7 +192,14 @@ const hasCaptionContent = computed(
 
 const showPlaceholder = computed(() => {
   const entry = mediaEntry.value
-  if (entry?.status === 'failed' || entry?.status === 'blocked_unsafe') {
+  if (entry != null && (entry.status === 'cloud_pending' || entry.status === 'cloud_fetching')) {
+    return true
+  }
+  if (
+    entry?.status === 'failed' ||
+    entry?.status === 'blocked_unsafe' ||
+    entry?.status === 'cloud_failed'
+  ) {
     return true
   }
   if (displayMode.value === 'none' && !props.node.imageHref) {
@@ -185,16 +214,26 @@ const showPlaceholder = computed(() => {
   return displayMode.value === 'none' && !props.node.imageHref && !entry
 })
 
-const placeholderReason = computed<'not_saved' | 'load_failed' | 'media_failure'>(() => {
-  const entry = mediaEntry.value
-  if (entry && (entry.status === 'failed' || entry.status === 'blocked_unsafe')) {
-    return 'media_failure'
+const placeholderReason = computed<'not_saved' | 'load_failed' | 'media_failure' | 'cloud_pending'>(
+  () => {
+    const entry = mediaEntry.value
+    if (entry && (entry.status === 'cloud_pending' || entry.status === 'cloud_fetching')) {
+      return 'cloud_pending'
+    }
+    if (
+      entry &&
+      (entry.status === 'failed' ||
+        entry.status === 'blocked_unsafe' ||
+        entry.status === 'cloud_failed')
+    ) {
+      return 'media_failure'
+    }
+    if (props.node.imageHref && remoteLoadState.value === 'error') {
+      return 'load_failed'
+    }
+    return 'not_saved'
   }
-  if (props.node.imageHref && remoteLoadState.value === 'error') {
-    return 'load_failed'
-  }
-  return 'not_saved'
-})
+)
 
 const frameStyle = computed((): Record<string, string> | undefined => {
   if (!aspectRatio.value) {
@@ -361,6 +400,21 @@ function syncFromMediaEntry(entry: ExcerptMediaDisplayEntry | null): void {
     return
   }
 
+  if (
+    entry?.status === 'cloud_pending' ||
+    entry?.status === 'cloud_fetching' ||
+    entry?.status === 'cloud_failed'
+  ) {
+    if (entry.width && entry.height) {
+      lockAspect(entry.width, entry.height)
+    } else {
+      ensureBlockAspectReserve()
+    }
+    displayMode.value = 'none'
+    displaySrc.value = null
+    return
+  }
+
   // pending / fetching / 无 entry：可远程显示
   if (props.node.imageHref) {
     if (displayMode.value !== 'remote') {
@@ -510,7 +564,7 @@ defineExpose({
       @error="onImgError"
     />
     <span v-if="showSavingBadge" class="ex-md-remote-img__badge ex-md-remote-img__badge--inline">{{
-      savingLabel
+      statusBadgeLabel
     }}</span>
     <span
       v-else-if="showFirstFrameBadge"
@@ -554,7 +608,7 @@ defineExpose({
     </a>
     <figcaption v-if="hasCaptionContent" class="ex-md-remote-img__caption">
       <p v-if="visibleAlt" class="ex-md-remote-img__alt" :title="visibleAlt">{{ visibleAlt }}</p>
-      <p v-if="showSavingBadge" class="ex-md-remote-img__status">{{ savingLabel }}</p>
+      <p v-if="showSavingBadge" class="ex-md-remote-img__status">{{ statusBadgeLabel }}</p>
       <p v-else-if="showFirstFrameBadge" class="ex-md-remote-img__status">
         {{ firstFrameLabel }}
       </p>

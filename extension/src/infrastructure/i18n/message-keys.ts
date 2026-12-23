@@ -114,6 +114,7 @@ export const MESSAGE_KEYS = [
   'detail_excerpt_media_manual_save',
   'detail_excerpt_media_retry',
   'detail_excerpt_media_saving',
+  'detail_excerpt_media_cloud_pending',
   'detail_excerpt_open_image_source',
   'detail_excerpt_title_generating',
   'detail_excerpt_title_save_failed',

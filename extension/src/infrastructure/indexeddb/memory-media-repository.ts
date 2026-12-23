@@ -44,7 +44,11 @@ function parseBlobRecord(raw: unknown): MemoryMediaBlobRecord | null {
     return null
   }
   const row = raw as Record<string, unknown>
+  const bytesLocalPending = row.bytesLocalPending === true
   if (!isArrayBuffer(row.bytes)) {
+    return null
+  }
+  if (!bytesLocalPending && (row.bytes as ArrayBuffer).byteLength === 0 && row.byteSize !== 0) {
     return null
   }
   const meta = MemoryMediaBlobMetaSchema.safeParse({
@@ -67,7 +71,8 @@ function parseBlobRecord(raw: unknown): MemoryMediaBlobRecord | null {
     createdAt: row.createdAt,
     lastAccessedAt: row.lastAccessedAt,
     cloudUploadedWebAt: row.cloudUploadedWebAt === undefined ? null : row.cloudUploadedWebAt,
-    cloudUploadedOrigAt: row.cloudUploadedOrigAt === undefined ? null : row.cloudUploadedOrigAt
+    cloudUploadedOrigAt: row.cloudUploadedOrigAt === undefined ? null : row.cloudUploadedOrigAt,
+    bytesLocalPending: bytesLocalPending ? true : undefined
   })
   if (!meta.success) {
     return null
@@ -81,8 +86,9 @@ function parseBlobRecord(raw: unknown): MemoryMediaBlobRecord | null {
     row.originalBytes == null ? null : isArrayBuffer(row.originalBytes) ? row.originalBytes : null
   return {
     ...meta.data,
-    bytes: row.bytes,
+    bytes: row.bytes as ArrayBuffer,
     thumbBytes,
+    ...(bytesLocalPending ? { bytesLocalPending: true as const } : {}),
     ...(originalBytes != null ? { originalBytes } : {})
   }
 }
@@ -140,8 +146,10 @@ async function recountMediaMetaInTx(
       }
       const blob = parseBlobRecord(cursor.value)
       if (blob != null && blob.ownerId === ownerId) {
-        totalBytes += blob.byteSize
         blobCount += 1
+        if (!blob.bytesLocalPending) {
+          totalBytes += blob.byteSize
+        }
       }
       cursor.continue()
     }
@@ -689,6 +697,8 @@ export class MemoryMediaRepository {
     ownerId: string
     /** 仍存活（未软删）的 memoryItemId */
     liveItemIds: ReadonlySet<string>
+    /** 库内已知条目 id（含软删）；缺条目不扫 refs，防 refs 早于 memory_items */
+    existingItemIds?: ReadonlySet<string>
     limit?: number
   }): Promise<SweepOrphanMediaResult> {
     await this.ensureReady()
@@ -717,6 +727,9 @@ export class MemoryMediaRepository {
 
         for (const ref of refs) {
           if (input.liveItemIds.has(ref.memoryItemId)) {
+            continue
+          }
+          if (input.existingItemIds != null && !input.existingItemIds.has(ref.memoryItemId)) {
             continue
           }
           // 未推墓碑：留给媒体 refs push / 收割，硬删会漏云侧删除
@@ -934,14 +947,18 @@ export class MemoryMediaRepository {
               return
             }
             const ref = parseRefRecord(cursor.value)
-            if (
+            const staleFetching =
               ref &&
               ref.status === 'fetching' &&
               (ref.lastAttemptAt == null || ref.lastAttemptAt <= staleBeforeIso)
-            ) {
+            const staleCloudFetching =
+              ref &&
+              ref.status === 'cloud_fetching' &&
+              (ref.lastAttemptAt == null || ref.lastAttemptAt <= staleBeforeIso)
+            if (staleFetching || staleCloudFetching) {
               const next: MemoryMediaRefRecord = {
-                ...ref,
-                status: 'pending',
+                ...ref!,
+                status: staleCloudFetching ? 'cloud_pending' : 'pending',
                 updatedAt: nowIso
               }
               cursor.update(next)
@@ -1389,6 +1406,297 @@ export class MemoryMediaRepository {
         return true
       }
     )
+  }
+
+  /** 云拉失败 → cloud_pending，清 nextRetryAt。 */
+  async requeueCloudFailedRef(refId: string): Promise<boolean> {
+    await this.ensureReady()
+    const nowIso = new Date().toISOString()
+    return indexedDBManager.withTransaction(
+      MEMORY_MEDIA_REF_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_MEDIA_REF_STORE)
+        const existing = parseRefRecord(await requestToPromise(store.get(refId)))
+        if (!existing || existing.status !== 'cloud_failed') {
+          return false
+        }
+        const next: MemoryMediaRefRecord = {
+          ...existing,
+          status: 'cloud_pending',
+          failureCode: null,
+          nextRetryAt: null,
+          updatedAt: nowIso
+        }
+        await requestToPromise(store.put(next))
+        return true
+      }
+    )
+  }
+
+  /**
+   * 认领 cloud_pending（源站 pending 队列不认领此态）。
+   * 优先 `priorityMemoryItemIds` 中的条目。
+   */
+  async claimCloudPendingRefs(
+    limit: number,
+    options?: { priorityMemoryItemIds?: ReadonlySet<string> }
+  ): Promise<MemoryMediaRefRecord[]> {
+    if (limit <= 0) {
+      return []
+    }
+    await this.ensureReady()
+    const nowIso = new Date().toISOString()
+    const priority = options?.priorityMemoryItemIds
+    return indexedDBManager.withTransaction(
+      MEMORY_MEDIA_REF_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_MEDIA_REF_STORE)
+        const candidates: MemoryMediaRefRecord[] = []
+        await new Promise<void>((resolve, reject) => {
+          const request = store.openCursor()
+          request.onsuccess = () => {
+            const cursor = request.result
+            if (!cursor) {
+              resolve()
+              return
+            }
+            const ref = parseRefRecord(cursor.value)
+            const due =
+              ref != null &&
+              ref.status === 'cloud_pending' &&
+              ref.deletedAt == null &&
+              ref.blobSha256 != null &&
+              (ref.nextRetryAt == null || ref.nextRetryAt <= nowIso)
+            if (due && ref) {
+              candidates.push(ref)
+            }
+            cursor.continue()
+          }
+          request.onerror = () => reject(request.error ?? new Error('认领 cloud_pending 失败'))
+        })
+        const pick = (pool: MemoryMediaRefRecord[], max: number): MemoryMediaRefRecord[] => {
+          const claimed: MemoryMediaRefRecord[] = []
+          for (const ref of pool) {
+            if (claimed.length >= max) {
+              break
+            }
+            const next: MemoryMediaRefRecord = {
+              ...ref,
+              status: 'cloud_fetching',
+              attemptCount: ref.attemptCount + 1,
+              lastAttemptAt: nowIso,
+              updatedAt: nowIso
+            }
+            claimed.push(next)
+          }
+          return claimed
+        }
+        let selected: MemoryMediaRefRecord[] = []
+        if (priority && priority.size > 0) {
+          const prioritized = candidates.filter(r => priority.has(r.memoryItemId))
+          const rest = candidates.filter(r => !priority.has(r.memoryItemId))
+          const first = pick(prioritized, limit)
+          selected = [...first, ...pick(rest, limit - first.length)]
+        } else {
+          selected = pick(candidates, limit)
+        }
+        const storeWrite = transaction.objectStore(MEMORY_MEDIA_REF_STORE)
+        for (const ref of selected) {
+          await requestToPromise(storeWrite.put(ref))
+        }
+        return selected
+      }
+    )
+  }
+
+  async markCloudRefFailed(input: {
+    refId: string
+    failureCode: MemoryMediaFailureCode
+    nextRetryAt: string | null
+  }): Promise<void> {
+    await this.ensureReady()
+    const nowIso = new Date().toISOString()
+    await indexedDBManager.withTransaction(
+      MEMORY_MEDIA_REF_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_MEDIA_REF_STORE)
+        const existing = parseRefRecord(await requestToPromise(store.get(input.refId)))
+        if (!existing) {
+          return
+        }
+        const next: MemoryMediaRefRecord = {
+          ...existing,
+          status: 'cloud_failed',
+          failureCode: input.failureCode,
+          nextRetryAt: input.nextRetryAt,
+          updatedAt: nowIso
+        }
+        await requestToPromise(store.put(next))
+      }
+    )
+  }
+
+  /**
+   * 远端墓碑：对齐本机 deletedAt；无本机 ref 则忽略。
+   */
+  async applyRemoteMediaRefTombstone(input: {
+    ownerId: string
+    memoryItemId: string
+    sha256: string
+    deletedAt: string
+    updatedAt: string
+  }): Promise<boolean> {
+    await this.ensureReady()
+    const refs = await this.listRefsByItem(input.ownerId, input.memoryItemId)
+    const match = refs.find(r => r.blobSha256 === input.sha256)
+    if (!match) {
+      return false
+    }
+    if (match.deletedAt != null && match.deletedAt >= input.deletedAt) {
+      return true
+    }
+    const nowIso = new Date().toISOString()
+    await this.putRef({
+      ...match,
+      deletedAt: input.deletedAt,
+      updatedAt: input.updatedAt > match.updatedAt ? input.updatedAt : nowIso
+    })
+    return true
+  }
+
+  /**
+   * 写入云端 refs + 元数据占位 blob（字节待拉）；LWW 按 updatedAt。
+   */
+  async upsertCloudPendingRefWithStub(input: {
+    ref: MemoryMediaRefRecord
+    blobMeta: Omit<MemoryMediaBlobRecord, 'bytes' | 'thumbBytes'>
+    memoryItemStoreName: string
+  }): Promise<'written' | 'skipped_lww' | 'item_deleted'> {
+    await this.ensureReady()
+    const blobId = buildMemoryMediaBlobId(input.ref.ownerId, input.blobMeta.sha256)
+    const stubBlob: MemoryMediaBlobRecord = {
+      ...input.blobMeta,
+      id: blobId,
+      bytes: new ArrayBuffer(0),
+      thumbBytes: null,
+      bytesLocalPending: true
+    }
+    return indexedDBManager.withTransaction(
+      [...MEDIA_TX_STORES, input.memoryItemStoreName],
+      'readwrite',
+      async transaction => {
+        const itemStore = transaction.objectStore(input.memoryItemStoreName)
+        const rawItem = await requestToPromise(itemStore.get(input.ref.memoryItemId))
+        const deletedAt =
+          rawItem && typeof rawItem === 'object' && 'deletedAt' in rawItem
+            ? (rawItem as { deletedAt: unknown }).deletedAt
+            : undefined
+        if (rawItem != null && deletedAt != null) {
+          return 'item_deleted' as const
+        }
+
+        const refStore = transaction.objectStore(MEMORY_MEDIA_REF_STORE)
+        const blobStore = transaction.objectStore(MEMORY_MEDIA_BLOB_STORE)
+        const metaStore = transaction.objectStore(MEMORY_MEDIA_META_STORE)
+
+        const existingRef = parseRefRecord(
+          await requestToPromise(
+            refStore.get(
+              buildMemoryMediaRefId(input.ref.ownerId, input.ref.memoryItemId, input.ref.refKey)
+            )
+          )
+        )
+        if (existingRef && existingRef.updatedAt > input.ref.updatedAt) {
+          return 'skipped_lww' as const
+        }
+        if (existingRef?.status === 'ready' && existingRef.blobSha256 === input.ref.blobSha256) {
+          const existingBlob = parseBlobRecord(await requestToPromise(blobStore.get(blobId)))
+          if (existingBlob && !existingBlob.bytesLocalPending) {
+            return 'skipped_lww' as const
+          }
+        }
+
+        const existingBlob = parseBlobRecord(await requestToPromise(blobStore.get(blobId)))
+        if (!existingBlob || existingBlob.bytesLocalPending) {
+          await requestToPromise(blobStore.put(stubBlob))
+          await recountMediaMetaInTx(
+            blobStore,
+            metaStore,
+            input.ref.ownerId,
+            stubBlob.lastAccessedAt
+          )
+        }
+
+        const parsedRef = MemoryMediaRefRecordSchema.parse({
+          ...input.ref,
+          id: buildMemoryMediaRefId(input.ref.ownerId, input.ref.memoryItemId, input.ref.refKey),
+          status: 'cloud_pending',
+          blobSha256: input.ref.blobSha256,
+          failureCode: null
+        })
+        await requestToPromise(refStore.put(parsedRef))
+        return 'written' as const
+      }
+    )
+  }
+
+  /** 云字节验盘后落库：ref→ready，清 bytesLocalPending，再生缩略图计入 meta。 */
+  async commitCloudDownloadedBlob(input: {
+    ref: MemoryMediaRefRecord
+    blob: MemoryMediaBlobRecord
+  }): Promise<void> {
+    await this.ensureReady()
+    if (input.blob.bytesLocalPending) {
+      throw new Error('commitCloudDownloadedBlob 禁止仍带 bytesLocalPending')
+    }
+    const blobId = buildMemoryMediaBlobId(input.blob.ownerId, input.blob.sha256)
+    const meta = MemoryMediaBlobMetaSchema.parse({ ...input.blob, id: blobId })
+    const toStore: MemoryMediaBlobRecord = {
+      ...meta,
+      bytes: input.blob.bytes,
+      thumbBytes: input.blob.thumbBytes
+    }
+    const readyRef = MemoryMediaRefRecordSchema.parse({
+      ...input.ref,
+      status: 'ready',
+      blobSha256: input.blob.sha256,
+      failureCode: null,
+      nextRetryAt: null
+    })
+    await indexedDBManager.withTransaction([...MEDIA_TX_STORES], 'readwrite', async transaction => {
+      const blobStore = transaction.objectStore(MEMORY_MEDIA_BLOB_STORE)
+      const refStore = transaction.objectStore(MEMORY_MEDIA_REF_STORE)
+      const metaStore = transaction.objectStore(MEMORY_MEDIA_META_STORE)
+      const previous = parseBlobRecord(await requestToPromise(blobStore.get(blobId)))
+      const previousBytes = previous != null && !previous.bytesLocalPending ? previous.byteSize : 0
+      await requestToPromise(blobStore.put(toStore))
+      await requestToPromise(refStore.put(readyRef))
+      const ownerId = input.blob.ownerId
+      const nowIso = toStore.lastAccessedAt
+      const metaRow = parseMetaRow(await requestToPromise(metaStore.get(ownerId)))
+      if (!metaRow) {
+        await recountMediaMetaInTx(blobStore, metaStore, ownerId, nowIso)
+        return
+      }
+      const nextBytes = metaRow.totalBytes - previousBytes + toStore.byteSize
+      const nextCount =
+        previous != null && !previous.bytesLocalPending ? metaRow.blobCount : metaRow.blobCount
+      await requestToPromise(
+        metaStore.put({
+          ...metaRow,
+          totalBytes: Math.max(0, nextBytes),
+          blobCount: Math.max(metaRow.blobCount, nextCount),
+          updatedAt: nowIso,
+          softQuotaWarnedAt:
+            nextBytes > MEMORY_MEDIA_SOFT_QUOTA_BYTES && metaRow.softQuotaWarnedAt == null
+              ? nowIso
+              : metaRow.softQuotaWarnedAt
+        } satisfies MemoryMediaMetaRow)
+      )
+    })
   }
 }
 

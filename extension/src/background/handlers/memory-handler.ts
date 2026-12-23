@@ -886,6 +886,7 @@ export async function handleRetryExcerptMediaRef(
     }
     const canRetry =
       existing.status === 'failed' ||
+      existing.status === 'cloud_failed' ||
       (existing.status === 'blocked_unsafe' && existing.failureCode === 'http_not_auto_fetched')
     if (!canRetry) {
       flowOk('Memory', '重试摘录媒体', startedAt, {
@@ -896,7 +897,10 @@ export async function handleRetryExcerptMediaRef(
       })
       return toErrorResponse('EXCERPT_MEDIA_REF_NOT_RETRYABLE')
     }
-    const requeued = await memoryMediaRepository.requeueFailedRef(input.refId)
+    const requeued =
+      existing.status === 'cloud_failed'
+        ? await memoryMediaRepository.requeueCloudFailedRef(input.refId)
+        : await memoryMediaRepository.requeueFailedRef(input.refId)
     if (!requeued) {
       flowOk('Memory', '重试摘录媒体', startedAt, {
         ok: false,
@@ -904,7 +908,12 @@ export async function handleRetryExcerptMediaRef(
       })
       return toErrorResponse('EXCERPT_MEDIA_REF_NOT_RETRYABLE')
     }
-    kickExcerptMediaQueue()
+    if (existing.status === 'cloud_failed') {
+      const { kickMediaDownloadQueue } = await import('@/application/sync/media-download-queue')
+      kickMediaDownloadQueue({ memoryItemId: existing.memoryItemId })
+    } else {
+      kickExcerptMediaQueue()
+    }
     flowOk('Memory', '重试摘录媒体', startedAt, { refId: input.refId, requeued: true })
     return { ok: true, requeued: true }
   } catch (error) {
@@ -997,6 +1006,22 @@ export async function handleGetMemoryMediaUsage(): Promise<MemoryBackgroundRespo
     flowFail('Memory', '读媒体用量', startedAt, error)
     return toErrorResponse('MEMORY_OPERATION_FAILED', error)
   }
+}
+
+/** 踢云字节下拉队列（详情优先）。 */
+export async function handleKickMediaByteDownload(
+  payload: unknown
+): Promise<MemoryBackgroundResponse> {
+  const memoryItemId =
+    payload &&
+    typeof payload === 'object' &&
+    'memoryItemId' in payload &&
+    typeof (payload as { memoryItemId: unknown }).memoryItemId === 'string'
+      ? (payload as { memoryItemId: string }).memoryItemId.trim()
+      : undefined
+  const { kickMediaDownloadQueue } = await import('@/application/sync/media-download-queue')
+  kickMediaDownloadQueue(memoryItemId ? { memoryItemId } : undefined)
+  return { ok: true }
 }
 
 /** 清理 page preview 可重建缓存。 */

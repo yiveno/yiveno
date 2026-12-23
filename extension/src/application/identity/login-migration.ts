@@ -49,6 +49,7 @@ import { noteEntryRepository } from '@/infrastructure/indexeddb/note-entry-repos
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
+import { patchSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
 
 /** 残留决策推荐动作。 */
 export type LoginMigrationRecommendedAction = 'import' | 'export'
@@ -346,6 +347,13 @@ export async function importLoginMigration(accountId: string): Promise<{
     }
 
     await clearDispositionMeta()
+    await patchSyncPrefs({
+      mediaRefLastPulledAt: undefined,
+      mediaRefLastPushedAt: undefined,
+      mediaPushBackoff: undefined,
+      mediaPullBackoff: undefined,
+      mediaPushDeadLetters: undefined
+    })
     void bumpMemoryVaultRevision().catch(error => {
       logger.warn('Identity', '登录残留 Import 后库修订信号更新失败', error)
     })

@@ -48,7 +48,7 @@ export function excerptMediaCanRetry(
   status: string,
   _failureCode?: MemoryMediaFailureCode | null
 ): boolean {
-  return status === 'failed'
+  return status === 'failed' || status === 'cloud_failed'
 }
 
 /** blocked_unsafe + http → 手动保存。 */

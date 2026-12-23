@@ -16,6 +16,9 @@ export type DeleteAccountResult = {
   deletedBookmarkNotes: number
   /** ADR-034：云端 note entry 删除计数（随 memory 一并清） */
   deletedNoteEntries: number
+  deletedMediaRefs: number
+  deletedMediaBlobs: number
+  deletedMediaR2Objects: number
   deletedDualThreadSketches: number
 }
 

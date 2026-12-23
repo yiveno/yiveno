@@ -63,18 +63,18 @@ export async function signMediaPutUrl(
 ): Promise<{ url: string; expiresInSec: number }> {
   const { client, accountId, bucket } = buildAwsClient(env)
   const key = mediaObjectKey(input.ownerId, input.sha256, input.variant)
-  const objectUrl = `https://${accountId}.r2.cloudflarestorage.com/${bucket}/${key}`
-  const request = new Request(objectUrl, {
+  const putUrl = new URL(`https://${accountId}.r2.cloudflarestorage.com/${bucket}/${key}`)
+  const expiresInSec = MEDIA_PRESIGN_PUT_EXPIRES_SEC
+  putUrl.searchParams.set('X-Amz-Expires', String(expiresInSec))
+  const request = new Request(putUrl.toString(), {
     method: 'PUT',
     headers: {
       'Content-Length': String(input.byteSize),
       'x-amz-checksum-sha256': input.checksumSha256Base64
     }
   })
-  const expiresInSec = MEDIA_PRESIGN_PUT_EXPIRES_SEC
   const signed = await client.sign(request, {
-    aws: { signQuery: true, allHeaders: true },
-    expires: expiresInSec
+    aws: { signQuery: true, allHeaders: true }
   })
   return { url: signed.url, expiresInSec }
 }
@@ -90,13 +90,11 @@ export async function signMediaGetUrl(
 ): Promise<{ url: string; expiresInSec: number }> {
   const { client, accountId, bucket } = buildAwsClient(env)
   const key = mediaObjectKey(input.ownerId, input.sha256, input.variant)
-  const objectUrl = `https://${accountId}.r2.cloudflarestorage.com/${bucket}/${key}`
-  const request = new Request(objectUrl, { method: 'GET' })
+  const getUrl = new URL(`https://${accountId}.r2.cloudflarestorage.com/${bucket}/${key}`)
   const expiresInSec = MEDIA_PRESIGN_GET_EXPIRES_SEC
-  const signed = await client.sign(request, {
-    aws: { signQuery: true },
-    expires: expiresInSec
-  })
+  getUrl.searchParams.set('X-Amz-Expires', String(expiresInSec))
+  const request = new Request(getUrl.toString(), { method: 'GET' })
+  const signed = await client.sign(request, { aws: { signQuery: true } })
   return { url: signed.url, expiresInSec }
 }
 
@@ -135,7 +133,11 @@ export async function deleteAllMediaObjectsForOwner(env: Env, ownerId: string): 
   let deleted = 0
   let cursor: string | undefined
   do {
-    const listed = await env.MEDIA_BUCKET.list({ prefix, cursor, limit: 1000 })
+    const listed = await env.MEDIA_BUCKET.list({
+      prefix,
+      ...(cursor ? { cursor } : {}),
+      limit: 1000
+    })
     for (const obj of listed.objects) {
       await env.MEDIA_BUCKET.delete(obj.key)
       deleted += 1

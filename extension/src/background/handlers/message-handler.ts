@@ -85,6 +85,7 @@ import {
   handleGetExcerptMediaRepairProgress,
   handleCancelExcerptMediaRepair,
   handleGetMemoryMediaUsage,
+  handleKickMediaByteDownload,
   handleClearPagePreviewCache,
   handleCaptureRegionPreview,
   handleCaptureTextExcerpt,
@@ -272,6 +273,8 @@ async function dispatchBackgroundMessage(
       return handleCancelExcerptMediaRepair()
     case 'GET_MEMORY_MEDIA_USAGE':
       return handleGetMemoryMediaUsage()
+    case 'KICK_MEDIA_BYTE_DOWNLOAD':
+      return handleKickMediaByteDownload(message.payload)
     case 'CLEAR_PAGE_PREVIEW_CACHE':
       return handleClearPagePreviewCache()
     case 'LIST_MEMORY_ITEMS':

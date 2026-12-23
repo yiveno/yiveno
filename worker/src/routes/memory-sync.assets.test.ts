@@ -455,6 +455,9 @@ describe('GET /api/memory/sync/status assets', () => {
           bookmarkNoteCount: number
           noteEntryCount: number
           latestAssetUpdatedAt: null
+          mediaUsedBytes: number
+          mediaQuotaBytes: number
+          mediaBlobCount: number
         }
       }
     }

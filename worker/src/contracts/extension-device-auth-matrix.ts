@@ -574,6 +574,19 @@ export const EXTENSION_WORKER_API_DYNAMIC_TEMPLATES: readonly ExtensionWorkerApi
       note: 'URL=`${base}/api/memory/sync${path}`；契约测解析 memorySyncFetch 第一实参'
     },
     {
+      pathPrefix: '/api/media',
+      clientFile: 'extension/src/infrastructure/messaging/media-sync-api-client.ts',
+      helperName: 'mediaSyncFetch',
+      resolvedPaths: Object.freeze([
+        '/api/media/refs/pull',
+        '/api/media/refs/push',
+        '/api/media/presign/put',
+        '/api/media/presign/confirm',
+        '/api/media/presign/get'
+      ]),
+      note: 'URL=`${base}/api/media${path}`；契约测解析 mediaSyncFetch 第一实参'
+    },
+    {
       pathPrefix: '/api/research',
       clientFile: 'extension/src/infrastructure/messaging/dual-thread-research-api-client.ts',
       helperName: 'researchFetch',

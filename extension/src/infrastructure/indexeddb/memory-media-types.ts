@@ -18,7 +18,10 @@ export const MemoryMediaRefStatusSchema = z.enum([
   'fetching', // 抓取中
   'ready', // 已落 blob
   'failed', // 抓取失败（可重试）
-  'blocked_unsafe' // 协议/安全拦截，不重试
+  'blocked_unsafe', // 协议/安全拦截，不重试
+  'cloud_pending', // 云端 refs 已到、本机字节待拉
+  'cloud_fetching', // R2 下拉中
+  'cloud_failed' // 云字节拉取失败（可重试）
 ])
 
 export type MemoryMediaRefStatus = z.infer<typeof MemoryMediaRefStatusSchema>
@@ -101,7 +104,11 @@ export const MemoryMediaBlobMetaSchema = z.object({
   /** R2 web 变体已 confirm 的时刻；换号 / 删云须清。 */
   cloudUploadedWebAt: z.string().datetime().nullable().optional(),
   /** R2 orig 变体已 confirm 的时刻。 */
-  cloudUploadedOrigAt: z.string().datetime().nullable().optional()
+  cloudUploadedOrigAt: z.string().datetime().nullable().optional(),
+  /**
+   * 仅元数据占位：bytes 为空缓冲，不计入 memory_media_meta.totalBytes（G 批云拉）。
+   */
+  bytesLocalPending: z.boolean().optional()
 })
 
 export type MemoryMediaBlobMeta = z.infer<typeof MemoryMediaBlobMetaSchema>
@@ -191,6 +198,14 @@ export const MEMORY_MEDIA_THUMB_MAX_EDGE = 320 as const
 
 /** 抓取并发。 */
 export const MEMORY_MEDIA_FETCH_CONCURRENCY = 2 as const
+
+/** 云字节下拉并发（独立于源站抓取队列）。 */
+export const MEMORY_MEDIA_CLOUD_DOWNLOAD_CONCURRENCY = 2 as const
+
+/** 是否云拉取态（与源站 pending/fetching 隔离）。 */
+export function isCloudMediaPullRefStatus(status: MemoryMediaRefStatus): boolean {
+  return status === 'cloud_pending' || status === 'cloud_fetching' || status === 'cloud_failed'
+}
 
 /** 单请求超时（毫秒）。 */
 export const MEMORY_MEDIA_FETCH_TIMEOUT_MS = 15_000 as const

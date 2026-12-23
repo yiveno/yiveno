@@ -10,7 +10,10 @@ import {
   loadExcerptMediaDisplaySnapshot,
   type ExcerptMediaDisplayEntry
 } from '@/application/memory/load-excerpt-media-display'
-import { retryExcerptMediaRef } from '@/infrastructure/messaging/background-client'
+import {
+  kickMediaByteDownload,
+  retryExcerptMediaRef
+} from '@/infrastructure/messaging/background-client'
 import { logger } from '@/infrastructure/logging/logger'
 
 /** 轮询最小间隔（毫秒）。 */
@@ -100,6 +103,11 @@ export function useExcerptMediaSession(options: {
       revokeAll()
       revokeCurrent = snapshot.revokeAll
       entries.value = snapshot.entries
+      if (
+        snapshot.entries.some(e => e.status === 'cloud_pending' || e.status === 'cloud_fetching')
+      ) {
+        void kickMediaByteDownload({ memoryItemId })
+      }
       schedulePollIfNeeded()
     } catch (error) {
       if (gen !== loadGeneration) {

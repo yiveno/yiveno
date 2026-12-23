@@ -29,6 +29,8 @@ export const SyncPrefsSchema = z.object({
   mediaRefLastPushedAt: z.string().datetime().optional(),
   /** 媒体字节上传瞬时失败退避（与摘录 pushBackoff 解耦）。 */
   mediaPushBackoff: PushBackoffStateSchema.optional(),
+  /** 媒体 refs/字节下拉瞬时失败退避。 */
+  mediaPullBackoff: PushBackoffStateSchema.optional(),
   /** 媒体上传死信（键 = ``${sha256}:${variant}` ``）。 */
   mediaPushDeadLetters: z.record(z.string().min(1), PushDeadLetterEntrySchema).optional(),
   /**

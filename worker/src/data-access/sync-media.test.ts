@@ -163,7 +163,7 @@ function createMediaMock(state: MediaState) {
             resolve({ data: null, count, error: null })
             return
           }
-          if (table === 'user_media_blobs' && eqOwner && inStates) {
+          if (table === 'user_media_blobs' && eqOwner && inStates != null) {
             let sum = 0
             const now = Date.now()
             for (const b of state.blobs) {
@@ -175,7 +175,9 @@ function createMediaMock(state: MediaState) {
               sum += b.byte_size
             }
             resolve({
-              data: state.blobs.filter(b => b.owner_id === eqOwner && inStates.includes(b.state)),
+              data: state.blobs.filter(
+                b => b.owner_id === eqOwner && inStates != null && inStates.includes(b.state)
+              ),
               count: null,
               error: null
             })

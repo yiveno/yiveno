@@ -15,7 +15,7 @@ const props = withDefaults(
     /** block=独立占位；inline=与正文同段的紧凑占位 */
     layout: 'block' | 'inline'
     /** not_saved=不安全协议等未渲染；load_failed=img 加载失败；media_failure=本机 ref 失败分类 */
-    reason?: 'not_saved' | 'load_failed' | 'media_failure'
+    reason?: 'not_saved' | 'load_failed' | 'media_failure' | 'cloud_pending'
     failureCode?: MemoryMediaFailureCode | null
     refId?: string | null
     canRetry?: boolean
@@ -37,6 +37,9 @@ const emit = defineEmits<{
 }>()
 
 const statusLabel = computed(() => {
+  if (props.reason === 'cloud_pending') {
+    return t('detail_excerpt_media_cloud_pending')
+  }
   if (props.reason === 'media_failure') {
     return t(excerptMediaFailureMessageKey(props.failureCode))
   }

@@ -2774,6 +2774,9 @@
   "detail_excerpt_media_saving": {
     "message": "Saving a local copy…"
   },
+  "detail_excerpt_media_cloud_pending": {
+    "message": "Image sync pending"
+  },
   "detail_excerpt_media_first_frame_only": {
     "message": "Saved first frame only"
   },

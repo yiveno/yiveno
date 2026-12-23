@@ -276,6 +276,13 @@ export type GetMemoryMediaUsageMessage = {
   type: 'GET_MEMORY_MEDIA_USAGE'
 }
 
+/** 踢云字节下拉队列（详情打开摘录优先）。 */
+export type KickMediaByteDownloadMessage = {
+  scope: BackgroundMessageScope
+  type: 'KICK_MEDIA_BYTE_DOWNLOAD'
+  payload?: { memoryItemId?: string }
+}
+
 /** 清理可重建 page preview 缓存。 */
 export type ClearPagePreviewCacheMessage = {
   scope: BackgroundMessageScope
@@ -468,6 +475,7 @@ export type MemoryBackgroundMessage =
   | GetExcerptMediaRepairProgressMessage
   | CancelExcerptMediaRepairMessage
   | GetMemoryMediaUsageMessage
+  | KickMediaByteDownloadMessage
   | ClearPagePreviewCacheMessage
   | CaptureRegionPreviewMessage
   | ResolveCaptureEchoMessage

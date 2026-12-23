@@ -100,7 +100,12 @@ import { hasAckedBaseSyncPrivacy, hasAckedImageSyncPrivacy } from '@/core/identi
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { summarizeMediaByteSyncSurface } from '@/application/sync/media-byte-sync-surface'
 import { isMediaQuotaBlocked } from '@/application/sync/media-byte-sync'
-import { snapshotMediaUploadingSha256 } from '@/application/sync/media-upload-queue'
+import { runMediaRefPullRound } from '@/application/sync/media-byte-sync-pull'
+import { kickMediaDownloadQueue } from '@/application/sync/media-download-queue'
+import {
+  kickMediaUploadQueue,
+  snapshotMediaUploadingSha256
+} from '@/application/sync/media-upload-queue'
 import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
 import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
 import { noteEntryRepository } from '@/infrastructure/indexeddb/note-entry-repository'
@@ -1595,6 +1600,8 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
     }
     await ensureMemoryCloudSyncAlarm(true)
     alignmentCommitted = true
+    kickMediaUploadQueue()
+    kickMediaDownloadQueue()
 
     // 紧跟增量（无锁）；本轮已跑过 asset 对齐则跳过同秒重复拉推。
     // carryProgress：对齐段 counted 延续到增量 pull，避免中途条消失。
@@ -2248,6 +2255,10 @@ async function runIncrementalMemorySync(generation: {
       scheduleEmbeddingMaintenanceAfterCloudPull(changedLocally.length)
     }
 
+    if (!pullTransientError) {
+      await runMediaRefPullRound(binding.accountId)
+    }
+
     // pull 写回检查点：本阶段原始计数（禁止合成 1/1）
     if (!pullTransientError) {
       if (pullKnownTotal != null && pullKnownTotal > 0) {
@@ -2474,6 +2485,9 @@ async function runIncrementalMemorySync(generation: {
         error: assetErrorCode ?? 'asset_sync_failed'
       }
     }
+
+    kickMediaUploadQueue()
+    kickMediaDownloadQueue()
 
     return {
       ok: true,

@@ -383,3 +383,13 @@ export async function processFetchedImageBytes(
     return { ok: false, failureCode: 'decode_failed' }
   }
 }
+
+/** 云下拉已编码 web 变体后本地再生缩略图（不复编码主图）。 */
+export async function regenerateThumbFromEncodedBytes(bytes: ArrayBuffer): Promise<{
+  buffer: ArrayBuffer
+  width: number
+  height: number
+  mimeType: string
+}> {
+  return makeThumb(bytes)
+}

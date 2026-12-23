@@ -358,6 +358,7 @@ export async function resetLocalMediaSyncState(ownerId: string): Promise<void> {
     mediaRefLastPulledAt: undefined,
     mediaRefLastPushedAt: undefined,
     mediaPushBackoff: undefined,
+    mediaPullBackoff: undefined,
     mediaPushDeadLetters: undefined
   })
 }

@@ -10,7 +10,10 @@ import {
 } from '@/core/excerpt-format/extract-markdown-images'
 import { classifyExcerptMediaUrlForEnqueue } from '@/core/excerpt-format/excerpt-media-url'
 import { sha256HexOfString } from '@/core/excerpt-format/sha256-hex'
-import type { MemoryMediaRefRecord } from '@/infrastructure/indexeddb/memory-media-types'
+import {
+  isCloudMediaPullRefStatus,
+  type MemoryMediaRefRecord
+} from '@/infrastructure/indexeddb/memory-media-types'
 
 /** 单条摘录上待修复的 https 图。 */
 export type ExcerptMediaRepairImageNeed = {
@@ -43,6 +46,9 @@ export function isExcerptMediaRefRepairableGap(
     return true
   }
   if (status === 'ready' || status === 'blocked_unsafe') {
+    return false
+  }
+  if (status != null && isCloudMediaPullRefStatus(status)) {
     return false
   }
   return status === 'pending' || status === 'fetching' || status === 'failed'

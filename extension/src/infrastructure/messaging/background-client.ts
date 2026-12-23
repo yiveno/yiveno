@@ -84,6 +84,7 @@ import type {
   GetExcerptMediaRepairProgressMessage,
   CancelExcerptMediaRepairMessage,
   GetMemoryMediaUsageMessage,
+  KickMediaByteDownloadMessage,
   ClearPagePreviewCacheMessage,
   GetExcerptMediaRepairInventorySuccessResponse,
   StartExcerptMediaRepairSuccessResponse,
@@ -345,6 +346,17 @@ export async function getMemoryItem(
 }
 
 /** 手动重试摘录媒体 / 点按保存 http 图（不等待抓取）。 */
+export async function kickMediaByteDownload(payload?: {
+  memoryItemId?: string
+}): Promise<MemoryBackgroundResponse> {
+  const message: KickMediaByteDownloadMessage = {
+    scope: 'background',
+    type: 'KICK_MEDIA_BYTE_DOWNLOAD',
+    ...(payload ? { payload } : {})
+  }
+  return sendBackgroundMessage<MemoryBackgroundResponse>(message)
+}
+
 export async function retryExcerptMediaRef(
   payload: RetryExcerptMediaRefMessage['payload']
 ): Promise<MemoryBackgroundResponse> {

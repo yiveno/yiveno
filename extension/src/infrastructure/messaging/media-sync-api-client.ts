@@ -133,6 +133,50 @@ export async function confirmMediaUpload(
   }
 }
 
+export async function pullMediaRefs(
+  accessToken: string,
+  body?: { since?: string }
+): Promise<{ refs: UserMediaRefAssetPayload[] }> {
+  const startedAt = flowStart('MemorySync', 'media_refs_pull')
+  try {
+    const data = await mediaSyncFetch<{ refs: UserMediaRefAssetPayload[] }>(
+      '/refs/pull',
+      accessToken,
+      {
+        method: 'POST',
+        body: JSON.stringify(body ?? {})
+      }
+    )
+    flowOk('MemorySync', 'media_refs_pull', startedAt, { count: data.refs.length })
+    return data
+  } catch (error) {
+    flowFail('MemorySync', 'media_refs_pull', startedAt, error)
+    throw error
+  }
+}
+
+export async function presignMediaGet(
+  accessToken: string,
+  body: { sha256: string; variant: 'web' | 'orig' }
+): Promise<{ url: string }> {
+  const startedAt = flowStart('MemorySync', 'media_presign_get')
+  try {
+    const data = await mediaSyncFetch<{ url: string; expiresInSec?: number }>(
+      '/presign/get',
+      accessToken,
+      {
+        method: 'POST',
+        body: JSON.stringify(body)
+      }
+    )
+    flowOk('MemorySync', 'media_presign_get', startedAt, { variant: body.variant })
+    return { url: data.url }
+  } catch (error) {
+    flowFail('MemorySync', 'media_presign_get', startedAt, error)
+    throw error
+  }
+}
+
 export async function pushMediaRefs(
   accessToken: string,
   refs: UserMediaRefAssetPayload[]

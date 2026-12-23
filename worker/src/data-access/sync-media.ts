@@ -206,8 +206,7 @@ export async function reserveMediaUploadSlot(
   }
 
   const usedBefore = await sumMediaQuotaBytes(supabase, ownerId)
-  const priorSize =
-    row && (row.state === 'pending_upload' || row.state === 'committed') ? row.byte_size : 0
+  const priorSize = row?.state === 'pending_upload' ? row.byte_size : 0
   const nextUsed = usedBefore - priorSize + byteSize
   if (nextUsed > MEDIA_CLOUD_QUOTA_BYTES) {
     throw new Error('media_quota_exceeded')

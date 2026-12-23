@@ -28,10 +28,12 @@ export async function sweepOrphanMemoryMedia(
   })
   // 软删即释放：活条目才保留 refs
   const liveItemIds = new Set(items.filter(item => item.deletedAt == null).map(item => item.id))
+  const existingItemIds = new Set(items.map(item => item.id))
 
   const primary = await memoryMediaRepository.sweepOrphans({
     ownerId: primaryOwnerId,
     liveItemIds,
+    existingItemIds,
     limit: MEMORY_MEDIA_ORPHAN_SWEEP_LIMIT
   })
 
@@ -60,6 +62,7 @@ export async function sweepOrphanMemoryMedia(
         const swept = await memoryMediaRepository.sweepOrphans({
           ownerId: mediaOwnerId,
           liveItemIds: live,
+          existingItemIds: new Set(ownerItems.map(item => item.id)),
           limit: budget
         })
         deletedRefs += swept.deletedRefs

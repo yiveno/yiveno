@@ -37,7 +37,8 @@ export type ExcerptMediaDisplaySnapshot = {
 const TERMINAL_STATUSES: ReadonlySet<MemoryMediaRefStatus> = new Set([
   'ready',
   'failed',
-  'blocked_unsafe'
+  'blocked_unsafe',
+  'cloud_failed'
 ])
 
 /** 是否仍有未终态 ref（用于轮询门控）。 */
@@ -90,16 +91,25 @@ export async function loadExcerptMediaDisplaySnapshot(
     let width: number | null = null
     let height: number | null = null
 
-    if (ref.status === 'ready' && ref.blobSha256) {
+    if (ref.blobSha256) {
       try {
         const blob = await memoryMediaRepository.getBlob(ownerId, ref.blobSha256)
         if (blob) {
           width = blob.width
           height = blob.height
-          const file = new Blob([blob.bytes], { type: blob.mimeType || 'application/octet-stream' })
-          objectUrl = URL.createObjectURL(file)
-          objectUrls.push(objectUrl)
-        } else {
+          if (ref.status === 'ready' && !blob.bytesLocalPending) {
+            const file = new Blob([blob.bytes], {
+              type: blob.mimeType || 'application/octet-stream'
+            })
+            objectUrl = URL.createObjectURL(file)
+            objectUrls.push(objectUrl)
+          } else if (ref.status === 'ready' && blob.bytesLocalPending) {
+            logger.warn('Memory', '详情读图：ready ref 字节仍待拉', {
+              refId: ref.id,
+              sha256: ref.blobSha256
+            })
+          }
+        } else if (ref.status === 'ready') {
           logger.warn('Memory', '详情读图：ready ref 缺 blob', {
             refId: ref.id,
             sha256: ref.blobSha256

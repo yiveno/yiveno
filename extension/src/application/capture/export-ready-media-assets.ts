@@ -9,6 +9,7 @@ import {
   mediaUrlMatchKey,
   type DetailExportLocalImageAsset
 } from '@/core/recall/detail-export-media'
+import { isCloudMediaPullRefStatus } from '@/infrastructure/indexeddb/memory-media-types'
 import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -61,6 +62,15 @@ export async function loadReadyMediaAssetsForZip(
     const perItem = new Map<string, DetailExportLocalImageAsset>()
 
     for (const ref of refs) {
+      if (isCloudMediaPullRefStatus(ref.status)) {
+        missingRefs.push({
+          ownerId: item.ownerId,
+          memoryItemId: item.id,
+          refId: ref.id,
+          reason: 'not_ready'
+        })
+        continue
+      }
       if (ref.status !== 'ready' || !ref.blobSha256) {
         // 未就绪：记入 manifest；不计 detail-export 的 missingImageCount（与旧口径一致）
         missingRefs.push({
@@ -80,6 +90,15 @@ export async function loadReadyMediaAssetsForZip(
 
       try {
         const blob = await memoryMediaRepository.getBlob(item.ownerId, ref.blobSha256)
+        if (blob?.bytesLocalPending) {
+          missingRefs.push({
+            ownerId: item.ownerId,
+            memoryItemId: item.id,
+            refId: ref.id,
+            reason: 'not_ready'
+          })
+          continue
+        }
         if (!blob) {
           logger.warn('DetailExport', '导出读图：ready ref 缺 blob', {
             itemId: item.id,
