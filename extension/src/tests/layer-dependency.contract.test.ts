@@ -311,16 +311,6 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
   },
   {
     from: 'pages/settings/use-settings-page.ts',
-    to: 'infrastructure/auth/watch-website-auth-ui-storage',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/settings/use-settings-page.ts',
-    to: 'infrastructure/auth/website-auth-ui-storage',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/settings/use-settings-page.ts',
     to: 'infrastructure/browser/browser-online',
     tier: '随改动收敛'
   },
@@ -417,6 +407,11 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     tier: '随改动收敛'
   },
   {
+    from: 'pages/shared/use-empty-vault-cloud-sync-surface.ts',
+    to: 'infrastructure/identity/sync-runtime-service',
+    tier: '随改动收敛'
+  },
+  {
     from: 'pages/sidepanel/RecallCardHoverPreview.vue',
     to: 'infrastructure/browser/active-tab-reader',
     tier: '随改动收敛'
@@ -453,12 +448,12 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
   },
   {
     from: 'pages/sidepanel/SidePanel.vue',
-    to: 'infrastructure/auth/watch-website-auth-ui-storage',
+    to: 'infrastructure/identity/device-session-service',
     tier: '随改动收敛'
   },
   {
     from: 'pages/sidepanel/SidePanel.vue',
-    to: 'infrastructure/auth/website-auth-ui-storage',
+    to: 'infrastructure/identity/local-profile-service',
     tier: '随改动收敛'
   },
   {
@@ -509,11 +504,6 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
   {
     from: 'pages/sidepanel/SidePanel.vue',
     to: 'infrastructure/storage/voice-recall-handoff-storage',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/SidePanel.vue',
-    to: 'infrastructure/storage/website-connect-banner-dismiss-storage',
     tier: '随改动收敛'
   },
   {
@@ -1328,7 +1318,7 @@ function diffPreciseAllow(
 describe('extension 层依赖宪法契约', () => {
   const scanned = scanAll()
 
-  it('矩阵违规与精确 allowlist 逐边相等（120；只许减少）', () => {
+  it('矩阵违规与精确 allowlist 逐边相等（只许减少）', () => {
     const problems = diffPreciseAllow(scanned.matrix, MATRIX_EDGE_ALLOWLIST, '矩阵')
     expect(
       problems,

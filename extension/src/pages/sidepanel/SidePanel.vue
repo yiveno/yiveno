@@ -19,15 +19,12 @@ import {
 } from '@/core/identity/turnstile-cloud-prep'
 import type { TurnstileCaptchaFailureReason } from '@/core/identity/turnstile-captcha-state'
 import { TURNSTILE_CAPTCHA_STATE_STORAGE_KEY } from '@/core/identity/turnstile-captcha-state'
-import { isWebsiteAccountMismatch } from '@/core/identity/website-account-mismatch'
 import { watchAuthSessionStorage } from '@/infrastructure/auth/watch-auth-session-storage'
 import { watchPreferredNameStorage } from '@/infrastructure/data-service/watch-preferred-name-storage'
 import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
 import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
 import { clearClueUrlChipTitleCache } from '@/pages/sidepanel/composer/enrich-clue-url-chips'
 import { scheduleSidePanelAuthSessionReprobe } from '@/pages/sidepanel/sidepanel-auth-session-reprobe'
-import { watchWebsiteAuthUiStorage } from '@/infrastructure/auth/watch-website-auth-ui-storage'
-import { readWebsiteAuthUiState } from '@/infrastructure/auth/website-auth-ui-storage'
 import { RECALL_RESULT_PAGE_SIZE } from '@/core/recall/build-recall-result'
 import { computeComposerPlaceholder } from '@/core/recall/compute-composer-placeholder'
 import {
@@ -63,14 +60,12 @@ import { t } from '@/infrastructure/i18n/t'
 import { buildPortraitSummaryViewModel } from '@/core/portrait/render-portrait-summary'
 import { getEffectiveUiLocale } from '@/infrastructure/i18n/t'
 import {
-  authConnectWebsite,
   authSignIn,
   cancelRecall,
   fetchAuthState,
   getRecallPageContext,
   maybeUploadDualThreadSketch,
   navigateActiveTab,
-  probeWebsiteSignedIn,
   recallWithClue,
   recordMemoryOpen,
   ensureTrialTokenBackground
@@ -86,11 +81,6 @@ import {
   readSignOutRemapNotice,
   type SignOutRemapNotice
 } from '@/infrastructure/storage/sign-out-remap-notice-storage'
-import {
-  isWebsiteConnectBannerDismissedFor,
-  resolveWebsiteConnectDismissUserKey,
-  writeWebsiteConnectBannerDismiss
-} from '@/infrastructure/storage/website-connect-banner-dismiss-storage'
 import {
   consumeRecallPrefillWithRetry,
   markFirstRecallOpenDone
@@ -144,7 +134,6 @@ import { useRecallVisibleProgress } from '@/pages/sidepanel/use-recall-visible-p
 import { useSidepanelColdStart } from '@/pages/sidepanel/use-sidepanel-cold-start'
 import { useRecallOutcomeSession } from '@/pages/sidepanel/use-recall-outcome-session'
 import { useRecallResultCards } from '@/pages/sidepanel/use-recall-result-cards'
-import { resolveWebsiteConnectFailedMessageKey } from '@/pages/sidepanel/resolve-website-connect-failed-copy'
 import {
   formatRankedReplyText,
   resolveExcludedEchoChips,
@@ -220,13 +209,6 @@ const saneFusionGuardId = ref<string | null>(null)
 /** 本轮已记过的终端 SANE 埋点状态，防 A0/A1 重复记同一终态。 */
 let lastSaneTelemetryKey: string | null = null
 
-/** 官网已登录 → 是否同步连到本扩展 */
-const showWebsiteConnectBanner = ref(false)
-/** website_connect 探针是否已 settle；未完成前横幅区保留单槽骨架，避免召回区被推挤 */
-const websiteConnectProbeSettled = ref(false)
-const websiteConnectBusy = ref(false)
-/** Connect 失败/超时短提示（成功则条消失）。 */
-const websiteConnectError = ref('')
 /** Turnstile 失败 → 次级状态行（仅 failed，不含 pending） */
 const turnstileCaptchaRetryNeeded = ref(false)
 /** 最近一次失败原因；旧状态无 reason 按 unreachable 呈现 */
@@ -248,8 +230,6 @@ const portraitPanelRef = ref<PortraitPanelExposed | null>(null)
 const portraitBusyFactIds = ref<string[]>([])
 /** 每日回顾入口 pending（busy 唯一真相）。 */
 const dailyReviewBusy = ref(false)
-/** 扩展已登录且官网 UI 桥为另一账号 */
-const showWebsiteAccountMismatch = ref(false)
 /** 壳级断网薄适配（ADR-021）：本机库可读、云端理解不可用（不可 dismiss；恢复在线自动隐） */
 const isBrowserOnline = ref(readBrowserOnline())
 const showOfflineBanner = computed(() => !isBrowserOnline.value)
@@ -445,9 +425,7 @@ const showCloudFailureInEmpty = computed(() => {
 const activeBannerStack = computed(() =>
   resolveSidepanelBannerStack({
     offline: showOfflineBanner.value,
-    website_mismatch: showWebsiteAccountMismatch.value,
     sign_out_remap: Boolean(signOutRemapNotice.value),
-    website_connect: showWebsiteConnectBanner.value,
     post_release: showColdStartPostReleaseBanner.value
   })
 )
@@ -1097,7 +1075,6 @@ async function loadGreetingIdentity(): Promise<void> {
       turnstileCaptchaRetryAt.value = null
       trialTokenPending.value = false
       clearCaptchaRetryTimer()
-      void refreshWebsiteConnectBanner(signedIn.value === true)
       void refreshSignOutRemapNotice()
       return
     }
@@ -1113,8 +1090,6 @@ async function loadGreetingIdentity(): Promise<void> {
     turnstileCaptchaRetryAt.value = response.turnstileCaptchaRetryAt?.trim() || null
     trialTokenPending.value = response.trialTokenPending === true
     scheduleCaptchaRetryIfNeeded()
-    void refreshWebsiteConnectBanner(response.signedIn)
-    void refreshWebsiteAccountMismatch(response.signedIn)
     void refreshSignOutRemapNotice()
     if (response.signedIn) {
       void refreshLoginMigrationGate()
@@ -1131,7 +1106,6 @@ async function loadGreetingIdentity(): Promise<void> {
     turnstileCaptchaFailureReason.value = null
     turnstileCaptchaRetryAt.value = null
     trialTokenPending.value = false
-    showWebsiteAccountMismatch.value = false
     clearCaptchaRetryTimer()
   }
 }
@@ -1158,20 +1132,6 @@ async function refreshSignOutRemapNotice(): Promise<void> {
     signOutRemapNotice.value = await readSignOutRemapNotice()
   } catch {
     signOutRemapNotice.value = null
-  }
-}
-
-async function refreshWebsiteAccountMismatch(extensionSignedIn: boolean): Promise<void> {
-  try {
-    const ui = await readWebsiteAuthUiState()
-    const websiteId = ui?.signedIn ? ui.userId?.trim() : ''
-    showWebsiteAccountMismatch.value = isWebsiteAccountMismatch({
-      extensionSignedIn,
-      extensionAccountId: extensionAccountId.value,
-      websiteUserId: websiteId || null
-    })
-  } catch {
-    showWebsiteAccountMismatch.value = false
   }
 }
 
@@ -1216,107 +1176,6 @@ async function exportAfterSignOutRemap(): Promise<void> {
  * settle 后有横幅才挂区；探针期不插骨架槽（零跳动）。
  * dismiss 持久绑定官网账号键；同账号忽略后不再重现，换账号再提示。
  */
-async function refreshWebsiteConnectBanner(extensionSignedIn: boolean): Promise<void> {
-  try {
-    if (extensionSignedIn) {
-      showWebsiteConnectBanner.value = false
-      return
-    }
-    // 优先 UI 桥 session 态；无桥行再 probe（打开 Panel 兜底）
-    const ui = await readWebsiteAuthUiState()
-    if (ui) {
-      if (!ui.signedIn) {
-        showWebsiteConnectBanner.value = false
-        return
-      }
-      const userKey = resolveWebsiteConnectDismissUserKey({
-        signedIn: true,
-        userId: ui.userId ?? null
-      })
-      if (await isWebsiteConnectBannerDismissedFor(userKey)) {
-        showWebsiteConnectBanner.value = false
-        return
-      }
-      showWebsiteConnectBanner.value = true
-      return
-    }
-    const probe = await probeWebsiteSignedIn()
-    const probeSignedIn = probe.ok && probe.websiteSignedIn
-    if (!probeSignedIn) {
-      showWebsiteConnectBanner.value = false
-      return
-    }
-    const probeKey = resolveWebsiteConnectDismissUserKey({ signedIn: true, userId: null })
-    if (await isWebsiteConnectBannerDismissedFor(probeKey)) {
-      showWebsiteConnectBanner.value = false
-      return
-    }
-    showWebsiteConnectBanner.value = true
-  } catch {
-    showWebsiteConnectBanner.value = false
-  } finally {
-    websiteConnectProbeSettled.value = true
-  }
-}
-
-async function connectWebsiteSessionFromBanner(): Promise<void> {
-  if (websiteConnectBusy.value) {
-    return
-  }
-  websiteConnectBusy.value = true
-  websiteConnectError.value = ''
-  try {
-    // 软条出现 = 官网已登录 → Connect 专用路径（桥零导航 / 账户页），禁止砸 /login
-    const response = await authConnectWebsite()
-    if (response.ok) {
-      showWebsiteConnectBanner.value = false
-      await loadGreetingIdentity()
-      return
-    }
-    const failedKey = resolveWebsiteConnectFailedMessageKey(response)
-    if (!failedKey) {
-      // cancelled：恢复条，不报错
-      return
-    }
-    websiteConnectError.value = t(failedKey)
-  } catch {
-    websiteConnectError.value = t('sidepanel_website_connect_failed')
-  } finally {
-    websiteConnectBusy.value = false
-  }
-}
-
-/**
- * 持久忽略 website_connect：写 local 并绑定当前官网账号键。
- * 换账号（userKey 变）后 refresh 会再提示。
- */
-async function closeWebsiteConnectBanner(): Promise<void> {
-  showWebsiteConnectBanner.value = false
-  websiteConnectError.value = ''
-  try {
-    const ui = await readWebsiteAuthUiState()
-    const userKey =
-      ui != null
-        ? resolveWebsiteConnectDismissUserKey({
-            signedIn: ui.signedIn,
-            userId: ui.userId ?? null
-          })
-        : resolveWebsiteConnectDismissUserKey({ signedIn: true, userId: null })
-    if (userKey) {
-      await writeWebsiteConnectBannerDismiss(userKey)
-    }
-  } catch {
-    // 持久化失败不挡关闭；下次仍可能再出现
-  }
-}
-
-/** 官网 UI 桥变化时：Connect 条 + 账号不一致提示 */
-async function refreshWebsiteUiDerivedBanners(): Promise<void> {
-  const extensionSignedIn = signedIn.value === true
-  await refreshWebsiteConnectBanner(extensionSignedIn)
-  await refreshWebsiteAccountMismatch(extensionSignedIn)
-}
-
 async function runRecall(
   trimmedClue: string,
   options?: { seedResult?: RecallResult }
@@ -2230,7 +2089,6 @@ let stopWatchAuthSession: (() => void) | null = null
 /** 取消称呼信封订阅（Settings 保存 → 问候即时更新）。 */
 let stopWatchPreferredName: (() => void) | null = null
 /** 取消官网登录 UI 态（Connect）订阅。 */
-let stopWatchWebsiteAuthUi: (() => void) | null = null
 /** 取消浏览器 online/offline 订阅。 */
 let stopBrowserOnline: (() => void) | null = null
 
@@ -2404,13 +2262,6 @@ onMounted(() => {
   stopWatchPreferredName = watchPreferredNameStorage(name => {
     preferredName.value = name
   })
-  stopWatchWebsiteAuthUi = watchWebsiteAuthUiStorage(() => {
-    if (document.visibilityState !== 'visible') {
-      return
-    }
-    // 仅刷新官网 UI 派生横幅；被动接通已退役，不再扇出 GET_AUTH_STATE
-    void refreshWebsiteUiDerivedBanners()
-  })
   document.addEventListener('visibilitychange', handleSidePanelVisibilityChange)
   stopGettingStartedTabOpen = subscribeGettingStartedTabOpen(() => {
     void refreshGettingStartedTabOpen()
@@ -2461,8 +2312,6 @@ onUnmounted(() => {
   stopWatchAuthSession = null
   stopWatchPreferredName?.()
   stopWatchPreferredName = null
-  stopWatchWebsiteAuthUi?.()
-  stopWatchWebsiteAuthUi = null
   document.removeEventListener('visibilitychange', handleSidePanelVisibilityChange)
   stopGettingStartedTabOpen?.()
   stopGettingStartedTabOpen = null
@@ -2573,17 +2422,6 @@ onUnmounted(() => {
           </section>
 
           <section
-            v-if="isBannerRendered('website_mismatch')"
-            class="recall-website-connect recall-website-connect--mismatch"
-            role="status"
-            aria-live="polite"
-          >
-            <p class="recall-website-connect-label">
-              {{ t('sidepanel_account_website_mismatch') }}
-            </p>
-          </section>
-
-          <section
             v-if="isBannerRendered('sign_out_remap') && signOutRemapNotice"
             class="recall-website-connect recall-website-connect--remap"
             role="status"
@@ -2621,41 +2459,6 @@ onUnmounted(() => {
             >
               <AppIcon name="download" size="18px" />
             </AppIconButton>
-          </section>
-
-          <!-- website_connect：探针 settle 后才填内容；槽本身始终在栈内 -->
-          <section
-            v-if="websiteConnectProbeSettled && isBannerRendered('website_connect')"
-            class="recall-website-connect"
-            role="status"
-            aria-live="polite"
-          >
-            <AppIconButton
-              class="recall-website-connect-close"
-              type="button"
-              :title="t('sidepanel_website_connect_dismiss_aria')"
-              :aria-label="t('sidepanel_website_connect_dismiss_aria')"
-              @click="closeWebsiteConnectBanner"
-            >
-              <AppIcon name="close" size="16px" />
-            </AppIconButton>
-            <p class="recall-website-connect-label">{{ t('sidepanel_website_connect_banner') }}</p>
-            <AppButton
-              type="button"
-              variant="text"
-              class="recall-website-connect-cta"
-              :busy="websiteConnectBusy"
-              :busy-label="t('sidepanel_website_connect_cta_busy')"
-              :title="t('sidepanel_website_connect_cta')"
-              :aria-label="t('sidepanel_website_connect_cta_aria')"
-              @click="connectWebsiteSessionFromBanner"
-            >
-              <AppIcon name="account_circle" size="18px" />
-              <span>{{ t('sidepanel_website_connect_cta') }}</span>
-            </AppButton>
-            <p v-if="websiteConnectError" class="recall-website-connect-error" role="alert">
-              {{ websiteConnectError }}
-            </p>
           </section>
 
           <section

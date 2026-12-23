@@ -91,7 +91,6 @@ function basePage(overrides: Record<string, unknown> = {}) {
     exportWorking: refOf(false),
     restoreWorking: refOf(false),
     dataWorking: refOf(false),
-    websiteAccountMismatch: refOf(false),
     accountDisplayName: refOf(''),
     preferredName: refOf(''),
     preferredNameEditable: refOf(true),

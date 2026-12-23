@@ -335,38 +335,11 @@
   "cold_start_post_release_dismiss_aria": {
     "message": "关闭后台设置提示"
   },
-  "sidepanel_website_connect_banner": {
-    "message": "已在网站登录。连接后将此设备关联到你的账号。"
-  },
-  "sidepanel_website_connect_cta": {
-    "message": "连接"
-  },
-  "sidepanel_website_connect_cta_busy": {
-    "message": "正在连接…"
-  },
-  "sidepanel_website_connect_cta_aria": {
-    "message": "将此扩展连接到你的网站账号"
-  },
-  "sidepanel_website_connect_failed": {
-    "message": "连接失败。请再试一次。"
-  },
-  "sidepanel_website_connect_failed_timeout": {
-    "message": "连接失败——网站没有及时响应。请再试一次。"
-  },
-  "sidepanel_website_connect_failed_token_rejected": {
-    "message": "连接失败。先确认扩展和本站登录的是同一账号，再试一次。"
-  },
-  "sidepanel_website_connect_dismiss_aria": {
-    "message": "关闭网站连接提示"
-  },
   "sidepanel_cloud_prep_failed_timeout": {
     "message": "刚才连接云端超时了，模糊找东西和云同步暂时用不了；本机找东西照常。稍后会自动重试。"
   },
   "sidepanel_cloud_prep_failed_unreachable": {
     "message": "刚才没连上云端，模糊找东西和云同步暂时用不了；本机找东西照常。稍后会自动重试。"
-  },
-  "sidepanel_account_website_mismatch": {
-    "message": "官网当前登录的是另一个账号"
   },
   "sidepanel_sign_out_remap_flush_ok": {
     "message": "本机扩展已退出。摘录已同步到云端，资料仍保留在本机。"
@@ -1939,9 +1912,6 @@
   },
   "settings_account_signing_in": {
     "message": "登录中…"
-  },
-  "settings_account_website_mismatch": {
-    "message": "官网当前登录的是另一个账号"
   },
   "settings_sign_out_dialog_title": {
     "message": "退出登录"

@@ -6,17 +6,13 @@
 /** 横幅身份（按优先级高→低顺序枚举成员即默认序）。 */
 export type SidepanelBannerId =
   | 'offline' // 离线状态条
-  | 'website_mismatch' // 官网账号与扩展不一致
   | 'sign_out_remap' // 退登回迁提示
-  | 'website_connect' // 官网已登录 → Connect 扩展
   | 'post_release' // 冷启动放行后轻条
 
 /** 高→低；全量活跃时按此序取前 cap 条。 */
 export const SIDEPANEL_BANNER_PRIORITY: readonly SidepanelBannerId[] = [
   'offline',
-  'website_mismatch',
   'sign_out_remap',
-  'website_connect',
   'post_release'
 ] as const
 

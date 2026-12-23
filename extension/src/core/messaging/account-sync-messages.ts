@@ -11,11 +11,9 @@ import type { MemoryNoteRecord, MemoryNotesMeta } from '@/core/dreaming/memory-n
 export const AccountSyncErrorCodeSchema = z.enum([
   'AUTH_NOT_CONFIGURED', // 未配置 Supabase
   'AUTH_SIGN_IN_FAILED', // 登录失败
-  'AUTH_CONNECT_WEBSITE_FAILED', // Connect 官网会话到扩展失败
   'AUTH_SIGN_OUT_FAILED', // 登出失败
   'AUTH_STATE_READ_FAILED', // 读取登录态失败
   'AUTH_PROFILE_REFRESH_FAILED', // 刷新头像/资料失败
-  'WEBSITE_AUTH_PROBE_FAILED', // 探测官网登录态失败
   'SYNC_NOT_AUTHENTICATED', // 未登录无法同步
   'SYNC_PRO_REQUIRED', // 云同步需有效 Pro
   'SYNC_STATUS_FAILED', // 同步状态失败
@@ -76,29 +74,6 @@ export type AuthSignInResponse =
   | {
       ok: false
       errorCode: AccountSyncErrorCode
-      error?: string
-    }
-
-/**
- * 将本浏览器官网已登录会话接到扩展（Connect 软条）。
- * 优先 UI 桥零导航；无 ack 则打开 `/login?connect_extension=1`。
- */
-export type AuthConnectWebsiteMessage = {
-  scope: BackgroundMessageScope
-  type: 'AUTH_CONNECT_WEBSITE'
-}
-
-export type AuthConnectWebsiteResponse =
-  | {
-      ok: true
-      /** bridge=Port 零导航；account_tab=打开/聚焦账户页 */
-      path: 'bridge' | 'account_tab'
-    }
-  | {
-      ok: false
-      errorCode: AccountSyncErrorCode
-      /** 用户取消挤掉（非硬失败） */
-      cancelled?: boolean
       error?: string
     }
 
@@ -216,23 +191,6 @@ export type GetAuthStateMessage = {
   scope: BackgroundMessageScope
   type: 'GET_AUTH_STATE'
 }
-
-/** 探测官网是否已登录（开后台 probe 页；不写入扩展 session）。 */
-export type ProbeWebsiteSignedInMessage = {
-  scope: BackgroundMessageScope
-  type: 'PROBE_WEBSITE_SIGNED_IN'
-}
-
-export type ProbeWebsiteSignedInResponse =
-  | {
-      ok: true
-      websiteSignedIn: boolean
-    }
-  | {
-      ok: false
-      errorCode: AccountSyncErrorCode
-      error?: string
-    }
 
 export type GetAuthStateResponse =
   | {
@@ -647,6 +605,8 @@ export type GetSubscriptionStatusMessage = {
       | 'sensitive_gate_check'
       | 'auth_401_recovery'
       | 'mutation_reconcile'
+    /** true → Worker `?reconcile=1`（结账 / portal 返回） */
+    reconcile?: boolean
   }
 }
 
@@ -803,10 +763,8 @@ export type CreateBillingPortalSessionResponse =
 
 export type AccountSyncBackgroundMessage =
   | AuthSignInMessage
-  | AuthConnectWebsiteMessage
   | AuthSignOutMessage
   | GetAuthStateMessage
-  | ProbeWebsiteSignedInMessage
   | EnsureTrialTokenBackgroundMessage
   | RefreshAuthProfileMessage
   | GetSyncStatusMessage
@@ -831,10 +789,8 @@ export type AccountSyncBackgroundMessage =
 
 export type AccountSyncBackgroundResponse =
   | AuthSignInResponse
-  | AuthConnectWebsiteResponse
   | AuthSignOutResponse
   | GetAuthStateResponse
-  | ProbeWebsiteSignedInResponse
   | EnsureTrialTokenBackgroundResponse
   | RefreshAuthProfileResponse
   | GetSyncStatusResponse

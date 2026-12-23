@@ -20,16 +20,6 @@ export const ExternalAuthDeviceHandoffSchema = z.object({
 })
 
 /**
- * 官网 → 扩展：仅探测官网是否已登录（Side Panel Connect 软条用；不带 token）。
- */
-export const WebsiteAuthProbeHandoffSchema = z.object({
-  type: z.literal('YIVENO_WEBSITE_AUTH_PROBE'), // 官网 session 探测回传
-  payload: z.object({
-    signedIn: z.boolean() // 官网当前是否有 Supabase session
-  })
-})
-
-/**
  * 官网 → 扩展：询问本机扩展是否已登录（Connect 前短路；同账号则跳过 device-register）。
  * 不带 token；扩展只回本地 binding / device session 的 userId。
  */
@@ -44,7 +34,6 @@ export const ExtensionAuthStatusProbeSchema = z.object({
 
 export const ExternalAuthHandoffMessageSchema = z.union([
   ExternalAuthDeviceHandoffSchema,
-  WebsiteAuthProbeHandoffSchema,
   ExtensionAuthStatusProbeSchema
 ])
 

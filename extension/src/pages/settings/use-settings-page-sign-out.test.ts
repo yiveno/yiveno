@@ -107,14 +107,6 @@ vi.mock('@/infrastructure/auth/watch-auth-session-storage', () => ({
   watchAuthSessionStorage: () => () => {}
 }))
 
-vi.mock('@/infrastructure/auth/watch-website-auth-ui-storage', () => ({
-  watchWebsiteAuthUiStorage: () => () => {}
-}))
-
-vi.mock('@/infrastructure/auth/website-auth-ui-storage', () => ({
-  readWebsiteAuthUiState: vi.fn(async () => null)
-}))
-
 vi.mock('@/infrastructure/browser/browser-online', () => ({
   readBrowserOnline: () => true
 }))

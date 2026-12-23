@@ -18,7 +18,6 @@ import {
   isSubscriptionSnapshotFresh,
   type SubscriptionSnapshot
 } from '@/core/identity/subscription-snapshot'
-import { isWebsiteAccountMismatch } from '@/core/identity/website-account-mismatch'
 import {
   DEFAULT_SETTINGS_SECTION,
   parseSettingsSectionFromLocationSearch,
@@ -103,8 +102,6 @@ import type { ImportErrorCode } from '@/core/messaging/import-messages'
 import { watchAuthSessionStorage } from '@/infrastructure/auth/watch-auth-session-storage'
 import { watchPreferredNameStorage } from '@/infrastructure/data-service/watch-preferred-name-storage'
 import { clearUnderstandingLayoutHint } from '@/pages/settings/personalization-understanding-layout-hint'
-import { watchWebsiteAuthUiStorage } from '@/infrastructure/auth/watch-website-auth-ui-storage'
-import { readWebsiteAuthUiState } from '@/infrastructure/auth/website-auth-ui-storage'
 import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
 import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service'
 import type {
@@ -177,10 +174,13 @@ import { AUTH_REVALIDATE_MIN_INTERVAL_MS } from '@/infrastructure/auth/auth-vali
 import { isSubscriptionSnapshotSoftFresh } from '@/core/identity/subscription-snapshot'
 import {
   isSoftFreshWindowExpired,
+  resolveWebsiteReturnSubscriptionRefresh,
   shouldRefreshExtensionCommandsOnVisibility,
   shouldRefreshSyncContextOnVisibility,
-  shouldSkipVisibilitySyncRetry
+  shouldSkipVisibilitySyncRetry,
+  type AwaitingWebsiteReturnKind
 } from '@/pages/settings/settings-visibility-refresh'
+
 import {
   sectionNeedsAccountDevices,
   sectionNeedsAuthContext,
@@ -232,8 +232,8 @@ export function useSettingsPage() {
   const openShortcutsError = ref('')
   /** 已打开原生快捷键页，待用户返回后静默刷新绑定。 */
   const awaitingShortcutsReturn = ref(false)
-  /** 已外跳官网（登录 / 定价 / portal），待回焦刷新鉴权与订阅。 */
-  const awaitingWebsiteReturn = ref(false)
+  /** 已外跳官网（登录 / 升级 / portal），待回焦刷新鉴权与订阅。 */
+  const awaitingWebsiteReturn = ref<AwaitingWebsiteReturnKind | null>(null)
   /** 最近一次 sync.remote_status 成功拉取的墙钟；缺省视为过期。 */
   let lastRemoteSyncFetchedAtMs: number | null = null
 
@@ -242,9 +242,9 @@ export function useSettingsPage() {
   /** 最近一次可见性触发全量刷新尝试的墙钟（冷却用）。 */
   let lastVisibilitySyncAttemptAtMs: number | null = null
 
-  /** 标记外跳官网意图（定价链 / 登录 / portal）。 */
-  function markAwaitingWebsiteReturn(): void {
-    awaitingWebsiteReturn.value = true
+  /** 标记外跳官网意图（登录 / 升级结账 / 账单门户）。 */
+  function markAwaitingWebsiteReturn(kind: AwaitingWebsiteReturnKind = 'login'): void {
+    awaitingWebsiteReturn.value = kind
   }
 
   /** 划选浮层是否出现（派生自动作表；UI 只读展示用）。 */
@@ -375,7 +375,6 @@ export function useSettingsPage() {
   /** 扩展当前绑定账号 id（与官网 UI 桥 userId 对照） */
   const accountId = ref<string | null>(null)
   /** 官网 UI 桥登录态 userId（无桥行则为 null） */
-  const websiteAuthUserId = ref<string | null>(null)
   const subscriptionIsPro = ref(false)
   /** 本机订阅快照（账号身份签；不新鲜时最多强制再拉一次） */
   const subscriptionSnapshot = ref<SubscriptionSnapshot | null>(null)
@@ -399,15 +398,6 @@ export function useSettingsPage() {
       hasInstallTrialToken: authStateKnown.value ? hasInstallTrialToken.value : null
     })
   )
-  /** 扩展与官网登录账号不一致 */
-  const websiteAccountMismatch = computed(() =>
-    isWebsiteAccountMismatch({
-      extensionSignedIn: signedIn.value,
-      extensionAccountId: accountId.value,
-      websiteUserId: websiteAuthUserId.value
-    })
-  )
-
   const syncEnabled = ref(false)
   const syncLocalCount = ref(0)
   const syncAccountOwnerCount = ref(0)
@@ -863,7 +853,7 @@ export function useSettingsPage() {
         showToastError(t('settings_error_auth_sign_in'))
         return
       }
-      markAwaitingWebsiteReturn()
+      markAwaitingWebsiteReturn('login')
     } catch {
       showToastError(t('settings_error_auth_sign_in'))
     } finally {
@@ -1979,6 +1969,9 @@ export function useSettingsPage() {
   async function loadSyncContext(options?: {
     forceSubscription?: boolean
     forceAuthContext?: boolean
+    subscriptionForceReason?:
+      'user_explicit_retry' | 'post_checkout_return' | 'billing_portal_return'
+    subscriptionReconcile?: boolean
   }) {
     const seq = ++authContextReadSeq
     const syncEpochAtStart = syncEnabledWriteEpoch
@@ -2030,8 +2023,6 @@ export function useSettingsPage() {
       } else {
         preferredName.value = ''
       }
-      await refreshWebsiteAuthMismatch()
-
       // auth 已 settle → 账号/使用情况/同步壳可独立填充，不再等远端瀑布
       if (isFirstRound) {
         accountSectionState.value = 'ready'
@@ -2048,7 +2039,15 @@ export function useSettingsPage() {
         )
       }
       if (plan.subscription) {
-        parallelTasks.push(loadSubscriptionStatus(forceSubscription))
+        parallelTasks.push(
+          loadSubscriptionStatus({
+            forceRefresh: forceSubscription,
+            ...(options?.subscriptionForceReason
+              ? { forceReason: options.subscriptionForceReason }
+              : {}),
+            ...(options?.subscriptionReconcile ? { reconcile: true } : {})
+          })
+        )
       }
       if (plan.vaultInventory) {
         parallelTasks.push(loadVaultInventoryCounts())
@@ -2317,7 +2316,7 @@ export function useSettingsPage() {
         managePlanError.value = tAccountSyncError(response.errorCode)
         return
       }
-      markAwaitingWebsiteReturn()
+      markAwaitingWebsiteReturn('portal')
     } catch {
       managePlanError.value = t('settings_usage_manage_plan_failed')
     } finally {
@@ -2326,12 +2325,33 @@ export function useSettingsPage() {
   }
 
   /** 加载订阅快照（仅门禁用 isPro；升级走定价页，管理走 portal）。 */
-  async function loadSubscriptionStatus(forceRefresh = false): Promise<void> {
+  async function loadSubscriptionStatus(
+    options: {
+      forceRefresh?: boolean
+      forceReason?:
+        | 'user_explicit_retry'
+        | 'post_checkout_return'
+        | 'billing_portal_return'
+        | 'sensitive_gate_check'
+        | 'auth_401_recovery'
+        | 'mutation_reconcile'
+      reconcile?: boolean
+    } = {}
+  ): Promise<void> {
+    const forceRefresh = options.forceRefresh === true
     if (subscriptionState.value !== 'ready') {
       subscriptionState.value = 'loading'
     }
     try {
-      let response = await fetchSubscriptionStatus(forceRefresh ? { refresh: true } : undefined)
+      let response = await fetchSubscriptionStatus(
+        forceRefresh || options.forceReason || options.reconcile
+          ? {
+              ...(forceRefresh || options.reconcile ? { refresh: true } : {}),
+              ...(options.forceReason ? { forceReason: options.forceReason } : {}),
+              ...(options.reconcile ? { reconcile: true } : {})
+            }
+          : undefined
+      )
       // 代际失效：仍登录时有界重试 1 次，防身份胶囊永久卡死
       if (
         !response.ok &&
@@ -2374,7 +2394,7 @@ export function useSettingsPage() {
     }
   }
 
-  /** 从其它标签（如官网登录）返回时刷新同步相关登录态。 */
+  /** 从其它标签（如官网登录 / 结账 / portal）返回时刷新同步相关登录态。 */
   function refreshSyncContextOnVisible() {
     const snapshot = subscriptionSnapshot.value
     const subscriptionStale = !snapshot || !isSubscriptionSnapshotSoftFresh(snapshot)
@@ -2384,7 +2404,7 @@ export function useSettingsPage() {
     )
     const awaitingReturn = awaitingWebsiteReturn.value
     // 普通切标签：仅当前账户相关分区且过期才刷；外跳返回强制
-    const sectionAllows = awaitingReturn || sectionNeedsAuthContext(activeSection.value)
+    const sectionAllows = Boolean(awaitingReturn) || sectionNeedsAuthContext(activeSection.value)
     const shouldRefresh =
       sectionAllows &&
       shouldRefreshSyncContextOnVisibility({
@@ -2403,13 +2423,15 @@ export function useSettingsPage() {
     ) {
       return
     }
-    const forceSubscription = awaitingReturn
-    awaitingWebsiteReturn.value = false
+    const returnRefresh = resolveWebsiteReturnSubscriptionRefresh(awaitingReturn)
+    awaitingWebsiteReturn.value = null
     lastVisibilitySyncAttemptAtMs = Date.now()
-    // 外跳返回：forceSubscription 透传；不再外加 then 二次 loadSubscriptionStatus
+    // 外跳返回：透传 forceReason / reconcile；不再外加 then 二次 loadSubscriptionStatus
     void loadSyncContext({
-      forceSubscription,
-      forceAuthContext: forceSubscription || sectionNeedsAuthContext(activeSection.value)
+      forceSubscription: returnRefresh.force,
+      forceAuthContext: returnRefresh.force || sectionNeedsAuthContext(activeSection.value),
+      ...(returnRefresh.forceReason ? { subscriptionForceReason: returnRefresh.forceReason } : {}),
+      ...(returnRefresh.reconcile ? { subscriptionReconcile: true } : {})
     })
   }
 
@@ -3053,19 +3075,6 @@ export function useSettingsPage() {
     }
   }
 
-  async function refreshWebsiteAuthMismatch(): Promise<void> {
-    try {
-      const ui = await readWebsiteAuthUiState()
-      if (ui?.signedIn && ui.userId?.trim()) {
-        websiteAuthUserId.value = ui.userId.trim()
-      } else {
-        websiteAuthUserId.value = null
-      }
-    } catch {
-      websiteAuthUserId.value = null
-    }
-  }
-
   /** 退出成功后清 UI 身份残留（头像/邮箱等）。 */
   function applySignedOutUiState(): void {
     signedIn.value = false
@@ -3434,7 +3443,6 @@ export function useSettingsPage() {
   /** 取消登录态 / 官网 UI 桥 / 称呼信封 storage 订阅。 */
   let stopWatchAuthSession: (() => void) | null = null
   let stopWatchPreferredName: (() => void) | null = null
-  let stopWatchWebsiteAuthUi: (() => void) | null = null
   let stopWatchSyncRuntime: (() => void) | null = null
 
   /**
@@ -3651,10 +3659,6 @@ export function useSettingsPage() {
       }
       preferredName.value = name
     })
-    stopWatchWebsiteAuthUi = watchWebsiteAuthUiStorage(() => {
-      // 仅刷新官网/扩展登录态不一致横幅；被动接通已退役，不再扇出 GET_AUTH_STATE
-      void refreshWebsiteAuthMismatch()
-    })
     stopWatchSyncRuntime = watchSyncRuntimeStorage(() => {
       void loadSyncRuntime().catch(error => {
         logger.warn('Settings', 'watchSyncRuntime → loadSyncRuntime 未处理失败', {
@@ -3683,8 +3687,6 @@ export function useSettingsPage() {
     stopWatchAuthSession = null
     stopWatchPreferredName?.()
     stopWatchPreferredName = null
-    stopWatchWebsiteAuthUi?.()
-    stopWatchWebsiteAuthUi = null
     stopWatchSyncRuntime?.()
     stopWatchSyncRuntime = null
     chrome.storage.onChanged.removeListener(onSettingsStorageChanged)
@@ -3719,7 +3721,6 @@ export function useSettingsPage() {
     onPreferredNameKeydown,
     onPreferredNameDraftInput,
     accountEmail,
-    websiteAccountMismatch,
     accountDevices,
     accountDevicesState,
     accountDevicesError,

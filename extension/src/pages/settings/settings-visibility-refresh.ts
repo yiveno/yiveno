@@ -1,3 +1,6 @@
+/** 外跳官网返回意图：登录 / 升级结账 / 账单门户。 */
+export type AwaitingWebsiteReturnKind = 'login' | 'upgrade' | 'portal'
+
 /** 从 Chrome 快捷键页返回后是否应静默刷新命令绑定。 */
 export function shouldRefreshExtensionCommandsOnVisibility(input: {
   documentVisible: boolean
@@ -12,13 +15,13 @@ export function shouldRefreshExtensionCommandsOnVisibility(input: {
  */
 export function shouldRefreshSyncContextOnVisibility(input: {
   documentVisible: boolean
-  awaitingWebsiteReturn: boolean
+  awaitingWebsiteReturn: AwaitingWebsiteReturnKind | null | false
   authOrSubscriptionStale: boolean
 }): boolean {
   if (!input.documentVisible) {
     return false
   }
-  return input.awaitingWebsiteReturn || input.authOrSubscriptionStale
+  return Boolean(input.awaitingWebsiteReturn) || input.authOrSubscriptionStale
 }
 
 /** 可见性触发全量刷新失败/尝试后的冷却（普通切标签）。 */
@@ -32,7 +35,7 @@ export const VISIBILITY_CLOCK_SKEW_TOLERANCE_MS = 60_000
  * 外跳官网返回意图不受冷却限制。
  */
 export function shouldSkipVisibilitySyncRetry(input: {
-  awaitingWebsiteReturn: boolean
+  awaitingWebsiteReturn: AwaitingWebsiteReturnKind | null | false
   lastAttemptAtMs: number | null | undefined
   nowMs?: number
   cooldownMs?: number
@@ -65,4 +68,28 @@ export function isSoftFreshWindowExpired(
     return true
   }
   return nowMs - fetchedAtMs >= softFreshMs
+}
+
+/**
+ * 外跳返回 → 订阅 forceReason / reconcile。
+ * upgrade → post_checkout_return + reconcile；portal → billing_portal_return + reconcile；
+ * login → 仅 force 刷新（无 reconcile）。
+ */
+export function resolveWebsiteReturnSubscriptionRefresh(
+  kind: AwaitingWebsiteReturnKind | null | false
+): {
+  force: boolean
+  forceReason?: 'post_checkout_return' | 'billing_portal_return' | 'user_explicit_retry'
+  reconcile: boolean
+} {
+  if (kind === 'upgrade') {
+    return { force: true, forceReason: 'post_checkout_return', reconcile: true }
+  }
+  if (kind === 'portal') {
+    return { force: true, forceReason: 'billing_portal_return', reconcile: true }
+  }
+  if (kind === 'login') {
+    return { force: true, forceReason: 'user_explicit_retry', reconcile: false }
+  }
+  return { force: false, reconcile: false }
 }

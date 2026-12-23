@@ -158,7 +158,7 @@
         "website/src/services/register-device-from-website.ts",
         "website/src/services/run-extension-connect.ts",
         "website/src/services/ui-bridge.ts",
-        "website/src/components/UiBridgeHost.vue",
+        "website/src/components/AuthTurnstileBridge.vue",
         "website/src/components/LoginForm.vue",
         "website/src/components/AuthCallback.vue",
         "worker/src/services/auth/device-register.ts",

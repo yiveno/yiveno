@@ -68,7 +68,6 @@ const {
   onPreferredNameDraftInput,
   accountEmail,
   accountSectionState,
-  websiteAccountMismatch,
   accountDevices,
   accountDevicesState,
   accountDevicesError,
@@ -1086,14 +1085,6 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           </div>
         </section>
 
-        <p
-          v-if="websiteAccountMismatch"
-          class="settings-status-strip__line settings-status-strip__line--mismatch"
-          role="status"
-        >
-          {{ t('settings_account_website_mismatch') }}
-        </p>
-
         <section
           v-if="signedIn"
           class="settings-group"
@@ -1235,7 +1226,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :href="pricingUrl"
                   target="_blank"
                   rel="noopener noreferrer"
-                  @click="markAwaitingWebsiteReturn"
+                  @click="markAwaitingWebsiteReturn('upgrade')"
                 >
                   {{ t('settings_usage_view_plans') }}
                   <AppIcon name="open_in_new" size="14px" aria-hidden="true" />
@@ -2467,7 +2458,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
               :aria-label="t('settings_legal_link_pricing')"
               target="_blank"
               rel="noopener noreferrer"
-              @click="markAwaitingWebsiteReturn"
+              @click="markAwaitingWebsiteReturn('upgrade')"
             >
               <div class="settings-field-row__copy">
                 <p class="settings-field-row__label">{{ t('settings_legal_link_pricing') }}</p>

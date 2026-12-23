@@ -133,6 +133,17 @@ vi.mock('@/application/memory/bookmark-sync-alignment-cache', () => ({
   invalidateBookmarkSyncAlignmentCache: invalidateBookmarkSyncAlignmentCacheMock
 }))
 
+const clearAllAccountScopedCachesMock = vi.hoisted(() =>
+  vi.fn(async (_reason: string) => ({
+    cleared: ['subscriptionSnapshot'],
+    failed: [] as string[]
+  }))
+)
+
+vi.mock('@/application/auth/account-scoped-cache-registry', () => ({
+  clearAllAccountScopedCaches: (reason: string) => clearAllAccountScopedCachesMock(reason)
+}))
+
 import {
   handleDeleteAccount,
   handleDeleteCloudMemory
@@ -175,6 +186,10 @@ describe('handleDeleteCloudMemory', () => {
 describe('handleDeleteAccount', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    clearAllAccountScopedCachesMock.mockResolvedValue({
+      cleared: ['subscriptionSnapshot'],
+      failed: []
+    })
     getAccountBindingMock.mockResolvedValue({
       accountId,
       boundAt: '2026-08-01T00:00:00.000Z'
@@ -218,7 +233,7 @@ describe('handleDeleteAccount', () => {
     expect(clearPrivacyPrefsMock).toHaveBeenCalled()
     expect(clearDeviceSessionMock).toHaveBeenCalled()
     expect(clearAccountBindingMock).toHaveBeenCalled()
-    expect(resetSyncPrefsToDefaultMock).toHaveBeenCalledOnce()
+    expect(clearAllAccountScopedCachesMock).toHaveBeenCalledWith('sign_out')
     expect(patchSyncPrefsMock).not.toHaveBeenCalled()
     expect(openWebsiteLogoutFromExtensionMock).toHaveBeenCalled()
   })

@@ -3,8 +3,6 @@
  * 登录主路径：打开官网 → external handoff 写入 session（扩展不做 OAuth）。
  */
 
-import { z } from 'zod'
-
 import { clearAccountVaultOnSignOut } from '@/application/identity/clear-account-vault-on-sign-out'
 import { remapLocalProfileToAccountIfNoPendingExcerpts } from '@/application/identity/login-migration'
 import { summarizeOrphanOwnerBuckets } from '@/application/identity/orphan-owner-buckets'
@@ -30,13 +28,11 @@ import { requestTrialTokenForCloudNeed } from '@/application/auth/request-trial-
 import { scheduleEmbeddingMaintenanceAfterCloudPull } from '@/application/memory/ensure-memory-embedding-maintenance'
 import type {
   AccountSyncErrorCode,
-  AuthConnectWebsiteResponse,
   AuthSignInResponse,
   AuthSignOutMode,
   AuthSignOutResponse,
   EnsureTrialTokenBackgroundResponse,
   GetAuthStateResponse,
-  ProbeWebsiteSignedInResponse,
   GetSyncStatusResponse,
   RefreshAuthProfileResponse,
   RunIncrementalMemorySyncResponse,
@@ -65,7 +61,6 @@ import {
 } from '@/infrastructure/auth/turnstile-token-provider'
 import { getTurnstileCaptchaState } from '@/infrastructure/identity/turnstile-captcha-state-service'
 import { TURNSTILE_CAPTCHA_BACKGROUND_COOLDOWN_MS } from '@/core/identity/turnstile-captcha-state'
-import { probeWebsiteSignedIn } from '@/infrastructure/auth/website-auth-probe'
 import { fetchAccountPreferredName } from '@/infrastructure/identity/account-profile-api-client'
 import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
 import { getTrialTokenSession } from '@/infrastructure/identity/trial-token-session-service'
@@ -112,24 +107,7 @@ import {
 } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
-import {
-  getWebsiteBaseUrl,
-  openWebsiteAccountConnectPage,
-  openWebsiteAccountConnectPagePassive,
-  openWebsiteLoginPage
-} from '@/infrastructure/browser/website-page'
-import {
-  beginUiBridgeConnectWait,
-  broadcastRequestExtensionConnect,
-  clearUiBridgeConnectWait,
-  getUiBridgePortCount
-} from '@/background/listeners/ui-bridge'
-import { DEVICE_SESSION_STORAGE_KEY } from '@/core/identity/device-session'
-import {
-  readChromeStorageSession,
-  removeChromeStorageSession,
-  writeChromeStorageSession
-} from '@/infrastructure/storage/chrome-storage-session'
+import { getWebsiteBaseUrl, openWebsiteLoginPage } from '@/infrastructure/browser/website-page'
 import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
 import {
   fetchRemoteSyncStatus,
@@ -392,333 +370,6 @@ export async function handleAuthSignIn(): Promise<AuthSignInResponse> {
     return {
       ok: false,
       errorCode: 'AUTH_SIGN_IN_FAILED',
-      ...(error instanceof Error ? { error: error.message } : {})
-    }
-  }
-}
-
-/** 等官网 ack 的最长时间；超时则打开账户页回退。 */
-const CONNECT_ACK_TIMEOUT_MS = 2000
-/** 手动 Connect：等 device-register / handoff 的最长时间。 */
-const CONNECT_DONE_TIMEOUT_MS = 60_000
-/** 被动接通：完成超时更短，避免后台标签长时间悬挂。 */
-const PASSIVE_CONNECT_DONE_TIMEOUT_MS = 30_000
-
-/** 被动接通后台标签 session 键（SW 重启后清扫残留）。 */
-const PASSIVE_CONNECT_TAB_SESSION_KEY = 'yiveno:passive_connect_tab'
-const PassiveConnectTabIdSchema = z.number().int()
-
-/** AUTH_CONNECT_WEBSITE / 被动接通 单飞：带 passive 标记，手动 join 被动失败后可降级前台。 */
-let connectWebsiteInFlight: {
-  promise: Promise<AuthConnectWebsiteResponse>
-  passive: boolean
-} | null = null
-
-/** 持久化被动接通后台 tabId（失败忽略）。 */
-async function persistPassiveConnectTabId(tabId: number): Promise<void> {
-  try {
-    await writeChromeStorageSession(PASSIVE_CONNECT_TAB_SESSION_KEY, tabId)
-  } catch {
-    // session 写入失败忽略
-  }
-}
-
-/** 清除被动接通后台 tabId 记录（失败忽略）。 */
-async function clearPersistedPassiveConnectTabId(): Promise<void> {
-  try {
-    await removeChromeStorageSession(PASSIVE_CONNECT_TAB_SESSION_KEY)
-  } catch {
-    // session 清除失败忽略
-  }
-}
-
-/**
- * 模块首次加载：清扫 SW 重启前残留的被动接通后台标签。
- * 仅此生命周期开头执行一次；此时不可能有本 SW 内进行中的被动接通。
- */
-async function sweepResidualPassiveConnectTab(): Promise<void> {
-  try {
-    const tabId = await readChromeStorageSession(
-      PASSIVE_CONNECT_TAB_SESSION_KEY,
-      PassiveConnectTabIdSchema
-    )
-    if (tabId === null) {
-      return
-    }
-    try {
-      await chrome.tabs.remove(tabId)
-    } catch {
-      // 标签已不存在等：忽略
-    }
-    await clearPersistedPassiveConnectTabId()
-  } catch {
-    // chrome / storage 不可用：忽略
-  }
-}
-
-void sweepResidualPassiveConnectTab()
-
-/** 启动一次手动接通并登记单飞。 */
-function startManualConnectWebsite(): Promise<AuthConnectWebsiteResponse> {
-  const promise = runAuthConnectWebsite({ passive: false }).finally(() => {
-    if (connectWebsiteInFlight?.promise === promise) {
-      connectWebsiteInFlight = null
-    }
-  })
-  connectWebsiteInFlight = { promise, passive: false }
-  return promise
-}
-
-/**
- * 官网已登录时把设备接到扩展（手动 / 被动共用）。
- * 1) UI 桥 `request_extension_connect`（零导航）
- * 2) 无 ack → 打开 `/login?connect_extension=1`（被动走后台标签）
- * 等到 website_connect_result / handoff 写 device session / 超时。
- */
-async function runAuthConnectWebsite(options: {
-  passive: boolean
-}): Promise<AuthConnectWebsiteResponse> {
-  const startedAt = flowStart('Auth', 'AUTH_CONNECT_WEBSITE')
-  const extensionId = chrome.runtime.id
-  const doneTimeoutMs = options.passive ? PASSIVE_CONNECT_DONE_TIMEOUT_MS : CONNECT_DONE_TIMEOUT_MS
-
-  // 已有 device 会话：幂等成功（残留匿名由启动 clearLegacy / probe 清掉）
-  const existingDevice = await getDeviceSession()
-  if (existingDevice?.userId) {
-    flowOk('Auth', 'AUTH_CONNECT_WEBSITE', startedAt, { alreadySignedIn: true })
-    return { ok: true, path: 'bridge' }
-  }
-  let path: 'bridge' | 'account_tab' = 'bridge'
-  let settled = false
-  let ackTimer: ReturnType<typeof setTimeout> | undefined
-  let doneTimer: ReturnType<typeof setTimeout> | undefined
-  /** 被动路径后台标签；手动恒为 null */
-  let passiveTabId: number | null = null
-
-  const outcome = await new Promise<AuthConnectWebsiteResponse>(resolve => {
-    const finish = (response: AuthConnectWebsiteResponse): void => {
-      if (settled) {
-        return
-      }
-      settled = true
-      clearUiBridgeConnectWait()
-      chrome.storage.onChanged.removeListener(onStorageChanged)
-      if (ackTimer !== undefined) {
-        clearTimeout(ackTimer)
-      }
-      if (doneTimer !== undefined) {
-        clearTimeout(doneTimer)
-      }
-      if (options.passive) {
-        // 被动路径：无论是否已赋值 tabId，finish 都清 session，避免 persist 竞态残留
-        void clearPersistedPassiveConnectTabId()
-      }
-      if (passiveTabId !== null) {
-        const tabIdToClose = passiveTabId
-        passiveTabId = null
-        try {
-          void chrome.tabs.remove(tabIdToClose).catch(() => undefined)
-        } catch {
-          // 关闭失败忽略
-        }
-      }
-      resolve(response)
-    }
-
-    const openConnectFallback = (): void => {
-      if (options.passive) {
-        void openWebsiteAccountConnectPagePassive()
-          .then(tabId => {
-            if (tabId === null) {
-              finish({
-                ok: false,
-                errorCode: 'AUTH_CONNECT_WEBSITE_FAILED',
-                error: 'open_tab_failed'
-              })
-              return
-            }
-            // finish 已抢先结束：立刻关泄漏标签，不赋值
-            if (settled) {
-              try {
-                void chrome.tabs.remove(tabId).catch(() => undefined)
-              } catch {
-                // 关闭失败忽略
-              }
-              void clearPersistedPassiveConnectTabId()
-              return
-            }
-            passiveTabId = tabId
-            void persistPassiveConnectTabId(tabId).then(() => {
-              // finish 可能在 persist 完成前已清 key；完成后若已 settled 再清一次
-              if (settled) {
-                void clearPersistedPassiveConnectTabId()
-              }
-            })
-            logger.info('Auth', 'Connect：被动路径已打开后台账户页', { tabId })
-          })
-          .catch(error => {
-            logger.warn('Auth', 'Connect：被动打开账户页失败', error)
-            finish({
-              ok: false,
-              errorCode: 'AUTH_CONNECT_WEBSITE_FAILED',
-              ...(error instanceof Error ? { error: error.message } : {})
-            })
-          })
-        return
-      }
-      void openWebsiteAccountConnectPage()
-        .then(() => {
-          logger.info('Auth', 'Connect：无 ack，已打开账户页回退')
-        })
-        .catch(error => {
-          logger.warn('Auth', 'Connect：打开账户页失败', error)
-          finish({
-            ok: false,
-            errorCode: 'AUTH_CONNECT_WEBSITE_FAILED',
-            ...(error instanceof Error ? { error: error.message } : {})
-          })
-        })
-    }
-
-    const onStorageChanged = (
-      changes: Record<string, chrome.storage.StorageChange>,
-      area: string
-    ): void => {
-      if (area !== 'local') {
-        return
-      }
-      // handoff 写 device session；有 userId 即接通成功
-      if (DEVICE_SESSION_STORAGE_KEY in changes) {
-        const nextDevice = changes[DEVICE_SESSION_STORAGE_KEY]?.newValue
-        if (
-          nextDevice &&
-          typeof nextDevice === 'object' &&
-          nextDevice !== null &&
-          'userId' in nextDevice
-        ) {
-          finish({ ok: true, path })
-          return
-        }
-      }
-      // 迁移窗：旧 auth_session 仍可能被写入
-    }
-    chrome.storage.onChanged.addListener(onStorageChanged)
-
-    beginUiBridgeConnectWait({
-      onAck: () => {
-        path = 'bridge'
-        if (ackTimer !== undefined) {
-          clearTimeout(ackTimer)
-        }
-        logger.info('Auth', 'Connect：官网已 ack（零导航）')
-      },
-      onResult: status => {
-        if (status === 'ok') {
-          finish({ ok: true, path })
-          return
-        }
-        if (status === 'account_mismatch') {
-          finish({
-            ok: false,
-            errorCode: 'AUTH_CONNECT_WEBSITE_FAILED',
-            cancelled: true
-          })
-          return
-        }
-        if (status === 'device_token_rejected') {
-          finish({
-            ok: false,
-            errorCode: 'AUTH_CONNECT_WEBSITE_FAILED',
-            error: 'device_token_rejected'
-          })
-          return
-        }
-        finish({
-          ok: false,
-          errorCode: 'AUTH_CONNECT_WEBSITE_FAILED',
-          error: status
-        })
-      }
-    })
-
-    const portCount = broadcastRequestExtensionConnect(extensionId)
-    logger.info('Auth', 'Connect：已广播 request_extension_connect', { portCount })
-
-    ackTimer = setTimeout(() => {
-      if (settled) {
-        return
-      }
-      // 无 Port 或官网未 ack → 账户页原地 device-register
-      path = 'account_tab'
-      openConnectFallback()
-    }, CONNECT_ACK_TIMEOUT_MS)
-
-    doneTimer = setTimeout(() => {
-      finish({
-        ok: false,
-        errorCode: 'AUTH_CONNECT_WEBSITE_FAILED',
-        error: 'timeout'
-      })
-    }, doneTimeoutMs)
-
-    // 无任何 Port：立刻走账户页（不必干等 ack）
-    if (getUiBridgePortCount() === 0) {
-      if (ackTimer !== undefined) {
-        clearTimeout(ackTimer)
-      }
-      path = 'account_tab'
-      openConnectFallback()
-    }
-  })
-
-  if (outcome.ok) {
-    flowOk('Auth', 'AUTH_CONNECT_WEBSITE', startedAt, { path: outcome.path })
-  } else {
-    flowFail('Auth', 'AUTH_CONNECT_WEBSITE', startedAt, outcome.error ?? outcome.errorCode)
-  }
-  return outcome
-}
-
-/**
- * AUTH_CONNECT_WEBSITE — 手动接通入口（软条 / 账号入口）。
- * 单飞：并发调用 join 进行中的 Promise；join 被动失败后降级跑前台手动路径。
- */
-export async function handleAuthConnectWebsite(): Promise<AuthConnectWebsiteResponse> {
-  if (connectWebsiteInFlight) {
-    if (connectWebsiteInFlight.passive) {
-      const joined = await connectWebsiteInFlight.promise
-      if (joined.ok) {
-        return joined
-      }
-      // 被动失败：用户点击需要前台反馈 → 新跑手动路径
-      return startManualConnectWebsite()
-    }
-    return connectWebsiteInFlight.promise
-  }
-  return startManualConnectWebsite()
-}
-
-/**
- * 批 D：GoTrue 匿名试用已退役；被动接通入口保留为 no-op（调用方仍可 await）。
- */
-export async function maybePassiveConnectWebsiteAccount(): Promise<void> {
-  return
-}
-
-/**
- * PROBE_WEBSITE_SIGNED_IN — 后台打开官网 probe 页，探测是否已有网站会话。
- */
-export async function handleProbeWebsiteSignedIn(): Promise<ProbeWebsiteSignedInResponse> {
-  const startedAt = flowStart('Auth', 'PROBE_WEBSITE_SIGNED_IN')
-  try {
-    const websiteSignedIn = await probeWebsiteSignedIn()
-    flowOk('Auth', 'PROBE_WEBSITE_SIGNED_IN', startedAt, { websiteSignedIn })
-    return { ok: true, websiteSignedIn }
-  } catch (error) {
-    flowFail('Auth', 'PROBE_WEBSITE_SIGNED_IN', startedAt, error)
-    return {
-      ok: false,
-      errorCode: 'WEBSITE_AUTH_PROBE_FAILED',
       ...(error instanceof Error ? { error: error.message } : {})
     }
   }

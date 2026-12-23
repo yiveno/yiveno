@@ -20,7 +20,6 @@ import {
   getExtensionApiBaseUrl,
   probeDeviceSessionAlive
 } from '@/infrastructure/auth/device-session-revalidate'
-import { resolveWebsiteAuthProbeFromExternal } from '@/infrastructure/auth/website-auth-probe'
 import {
   clearDeviceSession,
   getDeviceSession
@@ -229,10 +228,6 @@ export async function applyExternalAuthHandoff(
   const parsed = ExternalAuthHandoffMessageSchema.safeParse(message)
   if (!parsed.success) {
     return { ok: false, error: 'invalid_handoff_payload' }
-  }
-  if (parsed.data.type === 'YIVENO_WEBSITE_AUTH_PROBE') {
-    const handled = resolveWebsiteAuthProbeFromExternal(message)
-    return handled ? { ok: true } : { ok: false, error: 'probe_not_waiting' }
   }
   if (parsed.data.type === 'YIVENO_EXTENSION_AUTH_STATUS_PROBE') {
     return applyExtensionAuthStatusProbe(message)

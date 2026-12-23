@@ -335,38 +335,11 @@
   "cold_start_post_release_dismiss_aria": {
     "message": "Dismiss background setup notice"
   },
-  "sidepanel_website_connect_banner": {
-    "message": "Signed in on the website. Connect to link this device to your account."
-  },
-  "sidepanel_website_connect_cta": {
-    "message": "Connect"
-  },
-  "sidepanel_website_connect_cta_busy": {
-    "message": "Connecting…"
-  },
-  "sidepanel_website_connect_cta_aria": {
-    "message": "Connect this extension to your website account"
-  },
-  "sidepanel_website_connect_failed": {
-    "message": "Couldn't connect. Try again."
-  },
-  "sidepanel_website_connect_failed_timeout": {
-    "message": "Couldn't connect — the website didn't respond in time. Try again."
-  },
-  "sidepanel_website_connect_failed_token_rejected": {
-    "message": "Couldn't connect. Make sure the extension and this site are signed in to the same account, then try again."
-  },
-  "sidepanel_website_connect_dismiss_aria": {
-    "message": "Close website connect notice"
-  },
   "sidepanel_cloud_prep_failed_timeout": {
     "message": "Connecting to the cloud timed out. Fuzzy finding and cloud sync are unavailable for now; finding on this device works as usual. We'll retry automatically."
   },
   "sidepanel_cloud_prep_failed_unreachable": {
     "message": "We couldn't reach the cloud just now. Fuzzy finding and cloud sync are unavailable for now; finding on this device works as usual. We'll retry automatically."
-  },
-  "sidepanel_account_website_mismatch": {
-    "message": "The website is signed in with a different account"
   },
   "sidepanel_sign_out_remap_flush_ok": {
     "message": "You were signed out here. Excerpts were synced to the cloud, and your vault stayed on this device."
@@ -1939,9 +1912,6 @@
   },
   "settings_account_signing_in": {
     "message": "Signing in…"
-  },
-  "settings_account_website_mismatch": {
-    "message": "The website is signed in with a different account"
   },
   "settings_sign_out_dialog_title": {
     "message": "Sign out"

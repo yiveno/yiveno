@@ -3,7 +3,6 @@ import type {
   BackgroundMessageResponse
 } from '@/core/messaging/background-messages'
 import type {
-  AuthConnectWebsiteResponse,
   AuthSignInResponse,
   AuthSignOutMode,
   AuthSignOutResponse,
@@ -14,7 +13,6 @@ import type {
   GetAuthStateResponse,
   GetLoginMigrationStatusResponse,
   LoginMigrationAction,
-  ProbeWebsiteSignedInResponse,
   ResolveLoginMigrationResponse,
   GetSubscriptionStatusResponse,
   GetSyncStatusResponse,
@@ -852,14 +850,6 @@ export async function fetchAuthState(): Promise<GetAuthStateResponse> {
   })
 }
 
-/** 探测官网是否已登录（不写入扩展 session）。 */
-export async function probeWebsiteSignedIn(): Promise<ProbeWebsiteSignedInResponse> {
-  return sendBackgroundMessage<ProbeWebsiteSignedInResponse>({
-    scope: 'background',
-    type: 'PROBE_WEBSITE_SIGNED_IN'
-  })
-}
-
 /** Side Panel：准备阶段补触发试用令牌（fire-and-forget）。 */
 export async function ensureTrialTokenBackground(): Promise<
   { ok: true } | { ok: false; errorCode?: string; error?: string }
@@ -875,14 +865,6 @@ export async function authSignIn(): Promise<AuthSignInResponse> {
   return sendBackgroundMessage<AuthSignInResponse>({
     scope: 'background',
     type: 'AUTH_SIGN_IN'
-  })
-}
-
-/** 官网已登录：Connect 到本扩展（桥零导航或账户页原地 mint）。 */
-export async function authConnectWebsite(): Promise<AuthConnectWebsiteResponse> {
-  return sendBackgroundMessage<AuthConnectWebsiteResponse>({
-    scope: 'background',
-    type: 'AUTH_CONNECT_WEBSITE'
   })
 }
 
@@ -1029,7 +1011,7 @@ export async function fetchDailyReview(): Promise<GetDailyReviewResponse> {
   })
 }
 
-/** 读取本机订阅快照（可选强制刷新）。 */
+/** 读取本机订阅快照（可选强制刷新 / 对账）。 */
 export async function fetchSubscriptionStatus(options?: {
   refresh?: boolean
   forceReason?:
@@ -1039,15 +1021,17 @@ export async function fetchSubscriptionStatus(options?: {
     | 'sensitive_gate_check'
     | 'auth_401_recovery'
     | 'mutation_reconcile'
+  reconcile?: boolean
 }): Promise<GetSubscriptionStatusResponse> {
   return sendBackgroundMessage<GetSubscriptionStatusResponse>({
     scope: 'background',
     type: 'GET_SUBSCRIPTION_STATUS',
-    ...(options?.refresh || options?.forceReason
+    ...(options?.refresh || options?.forceReason || options?.reconcile
       ? {
           payload: {
             ...(options.refresh ? { refresh: true } : {}),
-            ...(options.forceReason ? { forceReason: options.forceReason } : {})
+            ...(options.forceReason ? { forceReason: options.forceReason } : {}),
+            ...(options.reconcile ? { reconcile: true } : {})
           }
         }
       : {})

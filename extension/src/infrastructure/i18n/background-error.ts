@@ -20,12 +20,10 @@ const SETTINGS_ERROR_MESSAGE_KEYS: Record<SettingsErrorCode, MessageKey> = {
 const ACCOUNT_SYNC_ERROR_MESSAGE_KEYS: Record<AccountSyncErrorCode, MessageKey> = {
   AUTH_NOT_CONFIGURED: 'settings_error_auth_not_configured',
   AUTH_SIGN_IN_FAILED: 'settings_error_auth_sign_in',
-  AUTH_CONNECT_WEBSITE_FAILED: 'sidepanel_website_connect_failed',
   AUTH_SIGN_OUT_FAILED: 'settings_error_auth_sign_out',
   AUTH_STATE_READ_FAILED: 'settings_error_auth_state',
   AUTH_PROFILE_REFRESH_FAILED: 'settings_error_auth_profile_refresh',
   /** 探测失败对用户静默；映射仅满足 Record 完备 */
-  WEBSITE_AUTH_PROBE_FAILED: 'settings_error_auth_state',
   SYNC_NOT_AUTHENTICATED: 'settings_error_sync_not_authenticated',
   SYNC_PRO_REQUIRED: 'settings_error_sync_pro_required',
   SYNC_STATUS_FAILED: 'settings_error_sync_status',

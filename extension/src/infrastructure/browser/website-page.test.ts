@@ -13,6 +13,7 @@ function stubChromeTabs(partial: {
   create?: ReturnType<typeof vi.fn>
   update?: ReturnType<typeof vi.fn>
   windowsUpdate?: ReturnType<typeof vi.fn>
+  get?: ReturnType<typeof vi.fn>
 }) {
   vi.stubGlobal('chrome', {
     runtime: {
@@ -24,7 +25,7 @@ function stubChromeTabs(partial: {
       query: partial.query ?? vi.fn().mockResolvedValue([]),
       create: partial.create ?? vi.fn().mockResolvedValue({ id: 1 }),
       update: partial.update ?? vi.fn().mockResolvedValue({}),
-      get: vi.fn()
+      get: partial.get ?? vi.fn()
     },
     windows: { update: partial.windowsUpdate ?? vi.fn().mockResolvedValue({}) },
     storage: {
@@ -62,7 +63,7 @@ describe('openExtensionAccountSettings', () => {
   })
 })
 
-describe('openWebsiteAccountConnectPage', () => {
+describe('openWebsiteLoginPage', () => {
   beforeEach(() => {
     vi.resetModules()
     vi.stubEnv('VITE_WEBSITE_URL', 'http://localhost:3001')
@@ -73,63 +74,47 @@ describe('openWebsiteAccountConnectPage', () => {
     vi.unstubAllGlobals()
   })
 
-  it('打开 /login?connect_extension=1', async () => {
-    const tabsCreate = vi.fn().mockResolvedValue({ id: 1 })
-    stubChromeTabs({ create: tabsCreate })
-
-    const { openWebsiteAccountConnectPage } = await import('@/infrastructure/browser/website-page')
-    await openWebsiteAccountConnectPage()
-
-    expect(tabsCreate).toHaveBeenCalledWith({
-      url: 'http://localhost:3001/login?connect_extension=1&extension_id=ext-id-1',
-      active: true
-    })
-  })
-
-  it('已有同参 login 标签 → 只激活', async () => {
+  it('已有 /login 标签时强制改址（不保留旧 SPA 态）', async () => {
     const tabsUpdate = vi.fn().mockResolvedValue({})
+    const tabsQuery = vi.fn().mockResolvedValue([
+      {
+        id: 42,
+        windowId: 1,
+        url: 'http://localhost:3001/login'
+      }
+    ])
     stubChromeTabs({
-      query: vi.fn().mockResolvedValue([
-        {
-          id: 9,
-          windowId: 2,
-          url: 'http://localhost:3001/login?connect_extension=1&extension_id=ext-id-1'
-        }
-      ]),
+      query: tabsQuery,
       update: tabsUpdate,
-      create: vi.fn()
+      windowsUpdate: vi.fn().mockResolvedValue({})
     })
 
-    const { openWebsiteAccountConnectPage } = await import('@/infrastructure/browser/website-page')
-    await openWebsiteAccountConnectPage()
+    const { openWebsiteLoginPage } = await import('@/infrastructure/browser/website-page')
+    await openWebsiteLoginPage(
+      'http://localhost:3001/login?connect_extension=1&extension_id=ext-id-1'
+    )
 
-    expect(tabsUpdate).toHaveBeenCalledWith(9, { active: true })
-  })
-})
-
-describe('openWebsiteAccountConnectPagePassive', () => {
-  beforeEach(() => {
-    vi.resetModules()
-    vi.stubEnv('VITE_WEBSITE_URL', 'http://localhost:3001')
-  })
-
-  afterEach(() => {
-    vi.unstubAllEnvs()
-    vi.unstubAllGlobals()
+    expect(tabsUpdate).toHaveBeenCalledWith(
+      42,
+      expect.objectContaining({
+        url: 'http://localhost:3001/login?connect_extension=1&extension_id=ext-id-1',
+        active: true
+      })
+    )
   })
 
-  it('后台新建 login connect 页且不聚焦', async () => {
-    const tabsCreate = vi.fn().mockResolvedValue({ id: 42 })
-    stubChromeTabs({ create: tabsCreate })
+  it('无匹配标签时新建', async () => {
+    const tabsCreate = vi.fn().mockResolvedValue({ id: 7, windowId: 1 })
+    stubChromeTabs({ create: tabsCreate, query: vi.fn().mockResolvedValue([]) })
 
-    const { openWebsiteAccountConnectPagePassive } =
-      await import('@/infrastructure/browser/website-page')
-    const tabId = await openWebsiteAccountConnectPagePassive()
+    const { openWebsiteLoginPage } = await import('@/infrastructure/browser/website-page')
+    await openWebsiteLoginPage('http://localhost:3001/login')
 
-    expect(tabId).toBe(42)
-    expect(tabsCreate).toHaveBeenCalledWith({
-      url: 'http://localhost:3001/login?connect_extension=1&extension_id=ext-id-1',
-      active: false
-    })
+    expect(tabsCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: 'http://localhost:3001/login',
+        active: true
+      })
+    )
   })
 })

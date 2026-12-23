@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   VISIBILITY_SYNC_RETRY_COOLDOWN_MS,
   isSoftFreshWindowExpired,
+  resolveWebsiteReturnSubscriptionRefresh,
   shouldRefreshExtensionCommandsOnVisibility,
   shouldRefreshSyncContextOnVisibility,
   shouldSkipVisibilitySyncRetry
@@ -34,7 +35,7 @@ describe('settings-visibility-refresh', () => {
     expect(
       shouldRefreshSyncContextOnVisibility({
         documentVisible: true,
-        awaitingWebsiteReturn: false,
+        awaitingWebsiteReturn: null,
         authOrSubscriptionStale: false
       })
     ).toBe(false)
@@ -44,7 +45,7 @@ describe('settings-visibility-refresh', () => {
     expect(
       shouldRefreshSyncContextOnVisibility({
         documentVisible: false,
-        awaitingWebsiteReturn: true,
+        awaitingWebsiteReturn: 'upgrade',
         authOrSubscriptionStale: true
       })
     ).toBe(false)
@@ -54,14 +55,14 @@ describe('settings-visibility-refresh', () => {
     expect(
       shouldRefreshSyncContextOnVisibility({
         documentVisible: true,
-        awaitingWebsiteReturn: false,
+        awaitingWebsiteReturn: null,
         authOrSubscriptionStale: true
       })
     ).toBe(true)
     expect(
       shouldRefreshSyncContextOnVisibility({
         documentVisible: true,
-        awaitingWebsiteReturn: true,
+        awaitingWebsiteReturn: 'portal',
         authOrSubscriptionStale: false
       })
     ).toBe(true)
@@ -85,31 +86,53 @@ describe('settings-visibility-refresh', () => {
     const now = Date.parse('2026-12-15T12:00:00.000Z')
     expect(
       shouldSkipVisibilitySyncRetry({
-        awaitingWebsiteReturn: false,
+        awaitingWebsiteReturn: null,
         lastAttemptAtMs: now - 1_000,
         nowMs: now
       })
     ).toBe(true)
     expect(
       shouldSkipVisibilitySyncRetry({
-        awaitingWebsiteReturn: true,
+        awaitingWebsiteReturn: 'login',
         lastAttemptAtMs: now - 1_000,
         nowMs: now
       })
     ).toBe(false)
     expect(
       shouldSkipVisibilitySyncRetry({
-        awaitingWebsiteReturn: false,
+        awaitingWebsiteReturn: null,
         lastAttemptAtMs: now - VISIBILITY_SYNC_RETRY_COOLDOWN_MS,
         nowMs: now
       })
     ).toBe(false)
     expect(
       shouldSkipVisibilitySyncRetry({
-        awaitingWebsiteReturn: false,
+        awaitingWebsiteReturn: null,
         lastAttemptAtMs: null,
         nowMs: now
       })
     ).toBe(false)
+  })
+
+  it('resolveWebsiteReturnSubscriptionRefresh：upgrade/portal 对账；login 仅 force', () => {
+    expect(resolveWebsiteReturnSubscriptionRefresh('upgrade')).toEqual({
+      force: true,
+      forceReason: 'post_checkout_return',
+      reconcile: true
+    })
+    expect(resolveWebsiteReturnSubscriptionRefresh('portal')).toEqual({
+      force: true,
+      forceReason: 'billing_portal_return',
+      reconcile: true
+    })
+    expect(resolveWebsiteReturnSubscriptionRefresh('login')).toEqual({
+      force: true,
+      forceReason: 'user_explicit_retry',
+      reconcile: false
+    })
+    expect(resolveWebsiteReturnSubscriptionRefresh(null)).toEqual({
+      force: false,
+      reconcile: false
+    })
   })
 })

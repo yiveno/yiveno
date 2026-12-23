@@ -9,38 +9,23 @@ import {
 function flags(partial: Partial<SidepanelBannerFlags>): SidepanelBannerFlags {
   return {
     offline: false,
-    website_mismatch: false,
     sign_out_remap: false,
-    website_connect: false,
     post_release: false,
     ...partial
   }
 }
 
 describe('resolveSidepanelBannerStack', () => {
-  it('全量活跃：offline > mismatch > remap > connect > post_release', () => {
+  it('全量活跃：offline > remap > post_release', () => {
     expect(
       resolveSidepanelBannerStack(
         flags({
           offline: true,
-          website_mismatch: true,
           sign_out_remap: true,
-          website_connect: true,
           post_release: true
         })
       )
-    ).toEqual(['offline', 'website_mismatch', 'sign_out_remap', 'website_connect', 'post_release'])
-  })
-
-  it('website_connect 在 post_release 之前', () => {
-    expect(
-      resolveSidepanelBannerStack(
-        flags({
-          website_connect: true,
-          post_release: true
-        })
-      )
-    ).toEqual(['website_connect', 'post_release'])
+    ).toEqual(['offline', 'sign_out_remap', 'post_release'])
   })
 
   it('只出低优先级：保持相对序，不含未活跃条', () => {
@@ -57,15 +42,13 @@ describe('splitSidepanelBannerStack', () => {
     const active = resolveSidepanelBannerStack(
       flags({
         offline: true,
-        website_mismatch: true,
         sign_out_remap: true,
-        website_connect: true,
         post_release: true
       })
     )
     expect(splitSidepanelBannerStack(active)).toEqual({
-      visible: ['offline', 'website_mismatch'],
-      overflow: ['sign_out_remap', 'website_connect', 'post_release']
+      visible: ['offline', 'sign_out_remap'],
+      overflow: ['post_release']
     })
   })
 

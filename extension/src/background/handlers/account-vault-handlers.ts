@@ -433,19 +433,22 @@ function buildSubscriptionUrls(accountId: string | null): {
 export async function handleGetSubscriptionStatus(payload?: {
   refresh?: boolean
   forceReason?: string
+  reconcile?: boolean
 }): Promise<GetSubscriptionStatusResponse> {
   const startedAt = flowStart('Subscription', 'GET_SUBSCRIPTION_STATUS', {
-    refresh: Boolean(payload?.refresh)
+    refresh: Boolean(payload?.refresh),
+    reconcile: payload?.reconcile === true
   })
   try {
     const binding = await getAccountBinding()
-    const force = Boolean(payload?.refresh)
+    const force = Boolean(payload?.refresh) || payload?.reconcile === true
     const forceReason = force
       ? (parseForceFreshReason(payload?.forceReason) ?? 'user_explicit_retry')
       : undefined
     const resolved = await resolveAccountContext({
       force,
       ...(forceReason ? { forceReason } : {}),
+      ...(payload?.reconcile === true ? { reconcile: true } : {}),
       hasVisibleSubscriber: true
     })
     // 订阅字段失败：禁止用 context 信封时间 / Date.now() 冒充新鲜；只认持久化订阅 fetchedAt

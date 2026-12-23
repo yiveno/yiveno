@@ -1,57 +1,50 @@
 import { describe, expect, it } from 'vitest'
+
 import { UiBridgeEnvelopeSchema, wrapUiBridgeMessage } from '@/core/identity/ui-bridge-messages'
 
 describe('ui-bridge-messages', () => {
-  it('wrap + parse website_auth_changed', () => {
+  it('wrap + parse bridge_hello', () => {
     const envelope = wrapUiBridgeMessage({
-      type: 'website_auth_changed',
-      payload: { signedIn: true, userId: '11111111-1111-4111-8111-111111111111' }
+      type: 'bridge_hello',
+      payload: { role: 'website' }
     })
-    expect(UiBridgeEnvelopeSchema.parse(envelope).msg.type).toBe('website_auth_changed')
-  })
-
-  it('wrap + parse request_extension_connect / ack / result', () => {
-    expect(
-      UiBridgeEnvelopeSchema.parse(
-        wrapUiBridgeMessage({
-          type: 'request_extension_connect',
-          payload: { extensionId: 'abcdefghijklmnopqrstuvwxyz' }
-        })
-      ).msg.type
-    ).toBe('request_extension_connect')
-    expect(
-      UiBridgeEnvelopeSchema.parse(
-        wrapUiBridgeMessage({ type: 'website_connect_ack', payload: {} })
-      ).msg.type
-    ).toBe('website_connect_ack')
-    expect(
-      UiBridgeEnvelopeSchema.parse(
-        wrapUiBridgeMessage({
-          type: 'website_connect_result',
-          payload: { status: 'account_mismatch' }
-        })
-      ).msg
-    ).toMatchObject({ type: 'website_connect_result', payload: { status: 'account_mismatch' } })
+    expect(UiBridgeEnvelopeSchema.parse(envelope)).toMatchObject({
+      msg: { type: 'bridge_hello', payload: { role: 'website' } }
+    })
   })
 
   it('wrap + parse website_turnstile_token', () => {
     const envelope = wrapUiBridgeMessage({
       type: 'website_turnstile_token',
-      payload: { token: 'cf-turnstile-response-token' }
+      payload: { token: 'tok-abc' }
     })
-    expect(UiBridgeEnvelopeSchema.parse(envelope).msg).toMatchObject({
+    expect(UiBridgeEnvelopeSchema.parse(envelope).msg).toEqual({
       type: 'website_turnstile_token',
-      payload: { token: 'cf-turnstile-response-token' }
+      payload: { token: 'tok-abc' }
     })
   })
 
-  it('拒绝非法 channel', () => {
-    expect(() =>
-      UiBridgeEnvelopeSchema.parse({
-        channel: 'other',
+  it('拒绝已拆除的 Connect / 登录态消息', () => {
+    expect(
+      UiBridgeEnvelopeSchema.safeParse({
+        channel: 'yiveno_ui_bridge',
         v: 1,
-        msg: { type: 'bridge_hello', payload: { role: 'website' } }
-      })
-    ).toThrow()
+        msg: { type: 'website_auth_changed', payload: { signedIn: true } }
+      }).success
+    ).toBe(false)
+    expect(
+      UiBridgeEnvelopeSchema.safeParse({
+        channel: 'yiveno_ui_bridge',
+        v: 1,
+        msg: { type: 'request_extension_connect', payload: { extensionId: 'x' } }
+      }).success
+    ).toBe(false)
+    expect(
+      UiBridgeEnvelopeSchema.safeParse({
+        channel: 'yiveno_ui_bridge',
+        v: 1,
+        msg: { type: 'website_connect_ack', payload: {} }
+      }).success
+    ).toBe(false)
   })
 })

@@ -11,7 +11,6 @@ import {
 } from '@/core/messaging/commands-messages'
 import {
   handleAuthSignIn,
-  handleAuthConnectWebsite,
   handleAuthSignOut,
   handleAckPrivacyNotice,
   handleClearLocalMemory,
@@ -22,7 +21,6 @@ import {
   handleEnsureTrialTokenBackground,
   handleGetAuthState,
   handleGetLoginMigrationStatus,
-  handleProbeWebsiteSignedIn,
   handleGetSubscriptionStatus,
   handleGetSyncStatus,
   handleRefreshAuthProfile,
@@ -186,8 +184,6 @@ async function dispatchBackgroundMessage(
       return { ok: true }
     case 'AUTH_SIGN_IN':
       return handleAuthSignIn()
-    case 'AUTH_CONNECT_WEBSITE':
-      return handleAuthConnectWebsite()
     case 'AUTH_SIGN_OUT':
       return handleAuthSignOut(message.payload.mode, {
         deleteLocalExcerpts: message.payload.deleteLocalExcerpts === true
@@ -196,8 +192,6 @@ async function dispatchBackgroundMessage(
       return handleGetAuthState()
     case 'ENSURE_TRIAL_TOKEN_BACKGROUND':
       return handleEnsureTrialTokenBackground()
-    case 'PROBE_WEBSITE_SIGNED_IN':
-      return handleProbeWebsiteSignedIn()
     case 'GET_SUBSCRIPTION_STATUS':
       return handleGetSubscriptionStatus(message.payload)
     case 'LIST_ACCOUNT_DEVICES':
