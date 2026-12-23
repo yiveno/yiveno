@@ -73,7 +73,12 @@ export const zh = {
   'login.toast.newCodeSent': '新验证码已发到 {email}',
   'login.toast.resendWait': '请再等 {seconds} 秒再重新获取验证码。',
 
-  'login.error.connectExtension': '没能连上扩展。请先装好 Yiveno，再点连接重试。',
+  'login.error.connectFailed': '没能完成接通。请到扩展：设置 → 账户 → 登录，再试一次。',
+  'login.error.connectUnreachable': '这个浏览器里好像还没装 Yiveno。请先安装，再从扩展里点登录。',
+  'login.error.connectApiUnreachable':
+    '连不上 Yiveno 服务。请检查网络，确认本机 API 已启动，再试一次。',
+  'login.error.connectExpired': '这次接通已失效。请从扩展里再点一次登录。',
+  'login.error.connectExtension': '没能完成接通。请到扩展：设置 → 账户 → 登录，再试一次。',
   'login.error.connectAccountMismatch':
     '这个浏览器里的扩展已经用另一个账号登录了。请先在扩展里退出，再点连接。',
   'login.status.signingIn': '正在登录…',

@@ -131,11 +131,9 @@ export async function registerDeviceFromWebsite(
       }
     }
   } catch (error) {
+    // 网络层失败（本机 Worker 未就绪 / 断网）≠ 扩展未装；统一 api_unreachable
     console.warn('[RegisterDevice] fetch failed', error)
-    return {
-      status: 'failed',
-      error: error instanceof Error ? error.message : 'device_register_threw'
-    }
+    return { status: 'failed', error: 'api_unreachable' }
   }
 }
 

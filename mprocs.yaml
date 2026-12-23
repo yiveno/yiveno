@@ -10,7 +10,8 @@ procs:
     shell: bun run --cwd extension build:watch
     stop: SIGTERM
   worker:
-    shell: bun run dev:worker
+    # --local：不连 api.cloudflare.com；remote 模式启动期超时会导致本机 Worker 从未就绪（Connect device-register 失败）
+    shell: bun run --cwd worker dev:local
     stop: SIGTERM
   web:
     shell: bun run dev:web

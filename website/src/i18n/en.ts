@@ -79,8 +79,21 @@ export const en = {
   'login.toast.newCodeSent': 'New code sent to {email}',
   'login.toast.resendWait': 'Please wait {seconds}s before requesting another code.',
 
+  /** 笼统交接失败（非「未安装」） */
+  'login.error.connectFailed':
+    'Could not finish connecting. Try again from the extension: Settings → Account → Sign in.',
+  /** 探测不可达：多半未装扩展或 extension_id 不对 */
+  'login.error.connectUnreachable':
+    "Yiveno doesn't seem installed in this browser. Install it, then open Sign in from the extension.",
+  /** device-register 等网络失败（本机 Worker 未就绪 / 断网）；≠ 未装扩展 */
+  'login.error.connectApiUnreachable':
+    "Couldn't reach Yiveno's servers. Check your connection, make sure the local API is running, then try again.",
+  /** OAuth 回跳丢了 connect pending */
+  'login.error.connectExpired':
+    'This Connect session expired. Open Sign in from the extension and try again.',
+  /** 兼容旧键：与 connectFailed 同文案 */
   'login.error.connectExtension':
-    'Could not connect the extension. Install Yiveno and try Connect again.',
+    'Could not finish connecting. Try again from the extension: Settings → Account → Sign in.',
   'login.error.connectAccountMismatch':
     'This browser’s extension is already signed in with a different account. Sign out of the extension first, then Connect again.',
   'login.status.signingIn': 'Signing in…',

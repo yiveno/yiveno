@@ -34,6 +34,7 @@ import {
   getPendingExtensionId,
   registerAndHandoffDeviceToExtension
 } from '../services/extension-auth-handoff'
+import { connectFailureMessageKey } from '../services/login-connect-error'
 import {
   isTurnstileConfigured,
   renderTurnstile,
@@ -278,14 +279,14 @@ function onPageShow(): void {
   }
 }
 
-async function tryHandoffCurrentSession(): Promise<'ok' | 'account_mismatch' | 'failed'> {
+async function tryHandoffCurrentSession(): Promise<'ok' | 'account_mismatch' | { failed: string }> {
   // 仅本次 connect_extension；禁止 last_extension_id 顺带 remint
   if (!getPendingExtensionId()) {
-    return 'failed'
+    return { failed: 'missing_connect_pending' }
   }
   const session = await getSession()
   if (!session?.access_token || !session.user?.id) {
-    return 'failed'
+    return { failed: 'failed' }
   }
   connectingExtension.value = true
   toast.info(t('login.toast.connectingExtension'), 8000)
@@ -306,7 +307,7 @@ async function tryHandoffCurrentSession(): Promise<'ok' | 'account_mismatch' | '
     if (result.status === 'account_mismatch') {
       return 'account_mismatch'
     }
-    return 'failed'
+    return { failed: result.error?.trim() || 'failed' }
   } finally {
     connectingExtension.value = false
   }
@@ -349,7 +350,7 @@ async function finishSignedInOnLoginPage(): Promise<void> {
       flashError(t('login.error.connectAccountMismatch'))
       return
     }
-    flashError(t('login.error.connectExtension'))
+    flashError(t(connectFailureMessageKey(handoff.failed)))
     return
   }
   const pending = peekAuthReturn()
@@ -447,14 +448,12 @@ onMounted(async () => {
 
   const arrivalParams = new URLSearchParams(window.location.search)
   const connectedFlag = arrivalParams.get('extension_connected')
-  if (connectedFlag === '0') {
+  /** Connect 失败回跳：已展示错误；禁止自动 finish 再兑 handoff */
+  const connectFailedArrival = connectedFlag === '0'
+  if (connectFailedArrival) {
     hasLoginIntent.value = true
     const err = arrivalParams.get('connect_error')
-    flashError(
-      err === 'account_mismatch'
-        ? t('login.error.connectAccountMismatch')
-        : t('login.error.connectExtension')
-    )
+    flashError(t(connectFailureMessageKey(err)))
     clearExtensionConnectedQuery()
   } else if (connectedFlag === '1') {
     await showConnectComplete()
@@ -483,6 +482,10 @@ onMounted(async () => {
   }
 
   void mountTurnstile()
+  if (connectFailedArrival) {
+    restoreOtpResendFromStorage()
+    return
+  }
   try {
     const session = await getSession()
     if (!session) {

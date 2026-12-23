@@ -18,6 +18,31 @@ import {
 } from '../services/extension-auth-handoff'
 import { t } from '../i18n/t'
 
+/**
+ * 失败回登录页：先 local signOut，再带可分流的 connect_error。
+ * 避免登录页残留官网 session 触发自动 finish 再兑 handoff。
+ */
+async function redirectConnectFailed(error?: string): Promise<void> {
+  try {
+    await signOut()
+    console.warn('[AuthCallback] Connect 失败已 local signOut')
+  } catch (err) {
+    console.warn('[AuthCallback] Connect 失败 signOut', err)
+  }
+  const params = new URLSearchParams()
+  params.set('extension_connected', '0')
+  if (error?.trim()) {
+    params.set('connect_error', error.trim().slice(0, 64))
+  }
+  // 保留 pending：用户可在登录页重试（sessionStorage）；URL 再写一份防丢
+  const extensionId = getPendingExtensionId()?.trim()
+  if (extensionId) {
+    params.set('connect_extension', '1')
+    params.set('extension_id', extensionId)
+  }
+  window.location.href = `/login?${params.toString()}`
+}
+
 const status = ref(t('login.status.signingIn'))
 
 /** 跳回登录页，并带上可诊断的短错误码（避免超长 URL） */
@@ -31,6 +56,12 @@ function redirectLoginError(code: string, detail?: string | null): void {
   }
   if (pending.next) params.set('next', pending.next)
   if (pending.intent) params.set('intent', pending.intent)
+  // OAuth 上游失败也要保住 Connect 意图，便于用户换方式重试
+  const extensionId = getPendingExtensionId()?.trim()
+  if (extensionId) {
+    params.set('connect_extension', '1')
+    params.set('extension_id', extensionId)
+  }
   window.location.href = `/login?${params.toString()}`
 }
 
@@ -74,14 +105,24 @@ async function finishWithSession(session: Session): Promise<void> {
     if (handoff.status === 'account_mismatch') {
       status.value = t('login.status.connectAccountMismatch')
       window.setTimeout(() => {
-        window.location.href = '/login?extension_connected=0&connect_error=account_mismatch'
+        void redirectConnectFailed('account_mismatch')
       }, 3200)
       return
     }
     status.value = t('login.status.connectFailed')
+    const failCode =
+      handoff.status === 'failed' && handoff.error?.trim() ? handoff.error.trim() : 'failed'
+    console.warn('[AuthCallback] Connect 失败', { failCode })
     window.setTimeout(() => {
-      window.location.href = '/login?extension_connected=0'
+      void redirectConnectFailed(failCode)
     }, 2800)
+    return
+  }
+
+  // 失败回跳 URL 再写了 connect_extension，但 pending 已空 → 意图过期
+  if (new URLSearchParams(window.location.search).get('connect_extension') === '1') {
+    console.warn('[AuthCallback] URL 有 connect_extension 但 pending 为空，按过期处理')
+    await redirectConnectFailed('missing_connect_pending')
     return
   }
 

@@ -125,6 +125,12 @@ describe('registerDeviceFromWebsite', () => {
     const result = await registerDeviceFromWebsite('  ')
     expect(result).toEqual({ status: 'failed', error: 'missing_website_access_token' })
   })
+
+  it('fetch 抛错 → api_unreachable（≠扩展未装）', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    const result = await registerDeviceFromWebsite('tok', { extensionId: 'ext-a' })
+    expect(result).toEqual({ status: 'failed', error: 'api_unreachable' })
+  })
 })
 
 describe('rollbackIssuedDeviceToken', () => {

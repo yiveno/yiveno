@@ -14,7 +14,7 @@ const providerMap: Record<'google' | 'microsoft', Provider> = {
   microsoft: 'azure'
 }
 
-/** 官网登录回调（OAuth / 邮件 magic link 共用）。 */
+/** 官网登录回调（OAuth / 邮件 magic link 共用）。Connect pending 靠 sessionStorage 扛过离页。 */
 function authCallbackUrl(): string {
   return `${window.location.origin}/auth/callback`
 }
