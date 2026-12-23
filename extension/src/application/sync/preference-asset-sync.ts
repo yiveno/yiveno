@@ -26,7 +26,7 @@ import {
   isUserPreferenceTombstone,
   type UserPreferenceRecord
 } from '@/core/preferences/user-preference'
-import { hasAckedCurrentPrivacyNotice } from '@/core/identity/privacy-prefs'
+import { hasAckedBaseSyncPrivacy } from '@/core/identity/privacy-prefs'
 import { getOrCreateLocalProfile } from '@/infrastructure/identity/local-profile-service'
 import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service'
 import { getSyncPrefs, patchSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
@@ -286,7 +286,7 @@ function fromAssetPayload(remote: UserPreferenceAssetPayload): UserPreferenceRec
 /** asset 入口共用 gate：未 ack → 零 pull 零 push。 */
 export async function hasAssetPrivacyAck(): Promise<boolean> {
   const prefs = await getPrivacyPrefs()
-  return hasAckedCurrentPrivacyNotice(prefs)
+  return hasAckedBaseSyncPrivacy(prefs)
 }
 
 function generationDiscarded(): PreferenceAssetSyncResult {

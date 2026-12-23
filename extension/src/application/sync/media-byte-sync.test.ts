@@ -1,0 +1,128 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const getSyncPrefsMock = vi.hoisted(() => vi.fn())
+const patchSyncPrefsMock = vi.hoisted(() => vi.fn())
+const getPrivacyPrefsMock = vi.hoisted(() => vi.fn())
+const getDeviceSessionMock = vi.hoisted(() => vi.fn())
+const isProMock = vi.hoisted(() => vi.fn())
+const presignMock = vi.hoisted(() => vi.fn())
+const confirmMock = vi.hoisted(() => vi.fn())
+const pushRefsMock = vi.hoisted(() => vi.fn())
+const getBlobMock = vi.hoisted(() => vi.fn())
+const listBlobsMock = vi.hoisted(() => vi.fn())
+const listRefsMock = vi.hoisted(() => vi.fn())
+const markUploadedMock = vi.hoisted(() => vi.fn())
+
+vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
+  getSyncPrefs: (...args: unknown[]) => getSyncPrefsMock(...args),
+  patchSyncPrefs: (...args: unknown[]) => patchSyncPrefsMock(...args)
+}))
+vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
+  getPrivacyPrefs: (...args: unknown[]) => getPrivacyPrefsMock(...args)
+}))
+vi.mock('@/infrastructure/identity/device-session-service', () => ({
+  getDeviceSession: (...args: unknown[]) => getDeviceSessionMock(...args)
+}))
+vi.mock('@/infrastructure/identity/subscription-service', () => ({
+  isProActiveFromSnapshot: (...args: unknown[]) => isProMock(...args)
+}))
+vi.mock('@/infrastructure/messaging/media-sync-api-client', () => ({
+  presignMediaPut: (...args: unknown[]) => presignMock(...args),
+  confirmMediaUpload: (...args: unknown[]) => confirmMock(...args),
+  pushMediaRefs: (...args: unknown[]) => pushRefsMock(...args)
+}))
+vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
+  memoryMediaRepository: {
+    getBlob: (...args: unknown[]) => getBlobMock(...args),
+    listBlobsByOwner: (...args: unknown[]) => listBlobsMock(...args),
+    listRefsByOwner: (...args: unknown[]) => listRefsMock(...args),
+    markCloudVariantUploaded: (...args: unknown[]) => markUploadedMock(...args),
+    clearCloudUploadMarkersForOwner: vi.fn(),
+    harvestTombstonedRefs: vi.fn()
+  }
+}))
+
+import {
+  collectMediaUploadWork,
+  resetLocalMediaSyncState,
+  resetMediaQuotaBlockedForTests,
+  uploadMediaVariant
+} from '@/application/sync/media-byte-sync'
+
+const OWNER = '00000000-0000-4000-8000-000000000101'
+const SHA = 'a'.repeat(64)
+
+describe('media-byte-sync', () => {
+  beforeEach(() => {
+    resetMediaQuotaBlockedForTests()
+    getSyncPrefsMock.mockResolvedValue({ enabled: true })
+    getPrivacyPrefsMock.mockResolvedValue({ noticeAckedVersion: 7 })
+    isProMock.mockResolvedValue(true)
+    getDeviceSessionMock.mockResolvedValue({ deviceToken: 'ydt_' + 'b'.repeat(64) })
+    listRefsMock.mockResolvedValue([
+      {
+        id: 'r1',
+        ownerId: OWNER,
+        memoryItemId: '00000000-0000-4000-8000-000000000201',
+        refKey: 'k',
+        status: 'ready',
+        blobSha256: SHA,
+        deletedAt: null,
+        updatedAt: '2026-12-24T02:00:00.000Z'
+      }
+    ])
+    listBlobsMock.mockResolvedValue([
+      {
+        ownerId: OWNER,
+        sha256: SHA,
+        bytes: new ArrayBuffer(8),
+        encodedKind: 'webp',
+        mimeType: 'image/webp',
+        originalMimeType: 'image/png',
+        cloudUploadedWebAt: null,
+        cloudUploadedOrigAt: null
+      }
+    ])
+    getBlobMock.mockResolvedValue({
+      ownerId: OWNER,
+      sha256: SHA,
+      bytes: new ArrayBuffer(8),
+      encodedKind: 'webp',
+      mimeType: 'image/webp',
+      originalMimeType: 'image/png'
+    })
+    presignMock.mockResolvedValue({ url: 'https://x.r2.cloudflarestorage.com/o', headers: {} })
+    confirmMock.mockResolvedValue({ byteSize: 8 })
+    global.fetch = vi.fn(async () => new Response(null, { status: 200 })) as typeof fetch
+  })
+
+  afterEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('未 ack v7 → 零上传工作项', async () => {
+    getPrivacyPrefsMock.mockResolvedValue({ noticeAckedVersion: 6 })
+    const work = await collectMediaUploadWork(OWNER, 2)
+    expect(work).toEqual([])
+  })
+
+  it('上传顺序：先 web，confirm 后写标记', async () => {
+    const outcome = await uploadMediaVariant({ ownerId: OWNER, sha256: SHA, variant: 'web' })
+    expect(outcome).toBe('ok')
+    expect(presignMock).toHaveBeenCalled()
+    expect(confirmMock).toHaveBeenCalled()
+    expect(markUploadedMock).toHaveBeenCalledWith(
+      expect.objectContaining({ variant: 'web', sha256: SHA })
+    )
+  })
+
+  it('resetLocalMediaSyncState 清水位与标记', async () => {
+    await resetLocalMediaSyncState(OWNER)
+    expect(patchSyncPrefsMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mediaRefLastPushedAt: undefined,
+        mediaPushBackoff: undefined
+      })
+    )
+  })
+})

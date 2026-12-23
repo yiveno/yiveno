@@ -264,7 +264,19 @@ describe('preference-asset-sync', () => {
     expect(pushMock).not.toHaveBeenCalled()
   })
 
-  it('旧 ack 版本不算已确认（真实 hasAckedCurrentPrivacyNotice）', async () => {
+  it('v6 ack 可跑 asset；v4 不行', async () => {
+    getPrivacyPrefsMock.mockResolvedValue({ noticeAckedVersion: 6 })
+    pullMock.mockResolvedValue({ preference: null, bookmarkNotes: [], noteEntries: [] })
+    const okV6 = await runIncrementalPreferenceAssetSync({
+      accessToken: TOKEN,
+      ownerId: OWNER,
+      isGenerationValid: alwaysValid
+    })
+    expect(okV6.ok).toBe(true)
+    expect(okV6).not.toEqual(expect.objectContaining({ reason: 'privacy_not_acked' }))
+  })
+
+  it('旧 ack 版本不算已确认（hasAckedBaseSyncPrivacy）', async () => {
     getPrivacyPrefsMock.mockResolvedValue({ noticeAckedVersion: 4 })
     const r = await runIncrementalPreferenceAssetSync({
       accessToken: TOKEN,

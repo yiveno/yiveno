@@ -1,7 +1,10 @@
 import { z } from 'zod'
 
 import { PushBackoffStateSchema } from '@/core/identity/sync-push-backoff'
-import { PushDeadLettersSchema } from '@/core/identity/sync-push-dead-letter'
+import {
+  PushDeadLetterEntrySchema,
+  PushDeadLettersSchema
+} from '@/core/identity/sync-push-dead-letter'
 
 /**
  * 云同步偏好。
@@ -18,6 +21,16 @@ export const SyncPrefsSchema = z.object({
    */
   assetLastPulledAt: z.string().datetime().optional(),
   assetLastPushedAt: z.string().datetime().optional(),
+  /**
+   * 媒体 refs 独立水位（ADR-035）；F 批仅 push；pull 由 G 批接线。
+   * reset 时物理移除。
+   */
+  mediaRefLastPulledAt: z.string().datetime().optional(),
+  mediaRefLastPushedAt: z.string().datetime().optional(),
+  /** 媒体字节上传瞬时失败退避（与摘录 pushBackoff 解耦）。 */
+  mediaPushBackoff: PushBackoffStateSchema.optional(),
+  /** 媒体上传死信（键 = ``${sha256}:${variant}` ``）。 */
+  mediaPushDeadLetters: z.record(z.string().min(1), PushDeadLetterEntrySchema).optional(),
   /**
    * 亲写偏好首次对齐并集超 20000：阻断 asset 水位推进（I1）。
    * 摘录同步照跑；用户改短后下一轮自动重试并清除本标志。

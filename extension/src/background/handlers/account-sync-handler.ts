@@ -96,8 +96,11 @@ import {
   setPreferredNameSnapshot
 } from '@/infrastructure/data-service/account-context-service'
 import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service'
-import { hasAckedCurrentPrivacyNotice } from '@/core/identity/privacy-prefs'
+import { hasAckedBaseSyncPrivacy, hasAckedImageSyncPrivacy } from '@/core/identity/privacy-prefs'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+import { summarizeMediaByteSyncSurface } from '@/application/sync/media-byte-sync-surface'
+import { isMediaQuotaBlocked } from '@/application/sync/media-byte-sync'
+import { snapshotMediaUploadingSha256 } from '@/application/sync/media-upload-queue'
 import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
 import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
 import { noteEntryRepository } from '@/infrastructure/indexeddb/note-entry-repository'
@@ -796,7 +799,8 @@ export async function handleGetSyncStatus(options?: {
       getOrCreateLocalProfile(),
       getPrivacyPrefs()
     ])
-    const privacyNoticeAcked = hasAckedCurrentPrivacyNotice(privacyPrefs)
+    const privacyNoticeAcked = hasAckedBaseSyncPrivacy(privacyPrefs)
+    const imagePrivacyNoticeAcked = hasAckedImageSyncPrivacy(privacyPrefs)
 
     // 单事务单游标聚合；syncable/bookmarkNote 不含软删；pending 含待推软删且 > 水位
     const sameOwnerAsLocal = Boolean(binding) && binding!.accountId === profile.localProfileId
@@ -904,6 +908,24 @@ export async function handleGetSyncStatus(options?: {
       liveExcerpts.map(item => ({ ownerId: item.ownerId, id: item.id }))
     )
 
+    const mediaOwnerId = binding?.accountId ?? profile.localProfileId
+    const [mediaRefsForStatus, mediaBlobsForStatus] = await Promise.all([
+      memoryMediaRepository.listRefsByOwner(mediaOwnerId),
+      memoryMediaRepository.listBlobsByOwner(mediaOwnerId)
+    ])
+    const syncPrefsForMedia = syncPrefs
+    const deadLetterKeys = new Set(Object.keys(syncPrefsForMedia.mediaPushDeadLetters ?? {}))
+    const mediaSurface = summarizeMediaByteSyncSurface({
+      refs: mediaRefsForStatus,
+      blobs: mediaBlobsForStatus,
+      imagePrivacyAcked: imagePrivacyNoticeAcked,
+      syncEnabled: syncPrefs.enabled,
+      signedIn: Boolean(binding),
+      quotaBlocked: isMediaQuotaBlocked(),
+      uploadingSha256: snapshotMediaUploadingSha256(),
+      deadLetterKeys
+    })
+
     // deprecated 存在计数（两桶亲写偏好）
     const localOnlyPreferenceCount = preferenceCounts.reduce((sum, n) => sum + n, 0)
 
@@ -1003,6 +1025,12 @@ export async function handleGetSyncStatus(options?: {
       localProfilePreferenceCount,
       localProfileBookmarkNoteCount,
       readyImageCount,
+      imagePrivacyNoticeAcked,
+      mediaUploadPendingCount: mediaSurface.pendingUploadCount,
+      mediaUploadFailedCount: mediaSurface.failedCount,
+      mediaUploadLocalOnlyCount: mediaSurface.localOnlyCount,
+      mediaUploadSyncedCount: mediaSurface.syncedCount,
+      ...(mediaSurface.blockCode ? { mediaUploadBlockCode: mediaSurface.blockCode } : {}),
       hasClearableLocalResidue,
       ...(syncPrefs.lastPulledAt ? { lastPulledAt: syncPrefs.lastPulledAt } : {}),
       ...(syncPrefs.lastPushedAt ? { lastPushedAt: syncPrefs.lastPushedAt } : {}),
@@ -1322,7 +1350,7 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
         return { ok: false, errorCode: 'SYNC_PRO_REQUIRED' }
       }
       const privacyPrefs = await getPrivacyPrefs()
-      if (!hasAckedCurrentPrivacyNotice(privacyPrefs)) {
+      if (!hasAckedBaseSyncPrivacy(privacyPrefs)) {
         flowFail('MemorySync', 'SET_SYNC_ENABLED', startedAt, new Error('PRIVACY_NOTICE_REQUIRED'))
         return { ok: false, errorCode: 'PRIVACY_NOTICE_REQUIRED' }
       }

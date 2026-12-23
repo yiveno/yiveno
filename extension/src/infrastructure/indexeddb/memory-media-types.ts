@@ -97,7 +97,11 @@ export const MemoryMediaBlobMetaSchema = z.object({
   thumbHeight: z.number().int().nonnegative(),
   thumbMimeType: z.string().nullable(),
   createdAt: z.string().datetime(),
-  lastAccessedAt: z.string().datetime()
+  lastAccessedAt: z.string().datetime(),
+  /** R2 web 变体已 confirm 的时刻；换号 / 删云须清。 */
+  cloudUploadedWebAt: z.string().datetime().nullable().optional(),
+  /** R2 orig 变体已 confirm 的时刻。 */
+  cloudUploadedOrigAt: z.string().datetime().nullable().optional()
 })
 
 export type MemoryMediaBlobMeta = z.infer<typeof MemoryMediaBlobMetaSchema>
@@ -106,7 +110,17 @@ export type MemoryMediaBlobRecord = MemoryMediaBlobMeta & {
   bytes: ArrayBuffer
   /** 无缩略图时为 null */
   thumbBytes: ArrayBuffer | null
+  /**
+   * 剥容器后的原图字节（上传 orig 变体用）；缺省时与 `bytes` 同内容（encodedKind=original）。
+   */
+  originalBytes?: ArrayBuffer | null
 }
+
+/** 媒体字节云上传并发（独立队列；不进 memorySyncLifecycleTail）。 */
+export const MEMORY_MEDIA_UPLOAD_CONCURRENCY = 2 as const
+
+/** 上传瞬时失败短重试（额外次数）。 */
+export const MEMORY_MEDIA_UPLOAD_RETRY_MAX_EXTRA = 2 as const
 
 /** `memory_item_media_refs` 行。 */
 export const MemoryMediaRefRecordSchema = z.object({
@@ -129,7 +143,9 @@ export const MemoryMediaRefRecordSchema = z.object({
   lastAttemptAt: z.string().datetime().nullable(),
   nextRetryAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime()
+  updatedAt: z.string().datetime(),
+  /** 墓碑：待 refs push 上行；确认后本机收割。 */
+  deletedAt: z.string().datetime().nullable().optional()
 })
 
 export type MemoryMediaRefRecord = z.infer<typeof MemoryMediaRefRecordSchema>

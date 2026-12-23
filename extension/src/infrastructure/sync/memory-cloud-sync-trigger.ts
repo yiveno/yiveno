@@ -3,7 +3,7 @@
  * 全部入既有 memorySyncLifecycle 串行队列；过开关 / Pro / 隐私 ack / 退避门。
  */
 
-import { hasAckedCurrentPrivacyNotice } from '@/core/identity/privacy-prefs'
+import { hasAckedBaseSyncPrivacy } from '@/core/identity/privacy-prefs'
 import { isPushBackoffActive } from '@/core/identity/sync-push-backoff'
 import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
 import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service'
@@ -68,7 +68,7 @@ export async function canTriggerIncrementalMemorySync(nowMs: number = Date.now()
     return { ok: false, reason: 'pro_required' }
   }
   const privacy = await getPrivacyPrefs()
-  if (!hasAckedCurrentPrivacyNotice(privacy)) {
+  if (!hasAckedBaseSyncPrivacy(privacy)) {
     return { ok: false, reason: 'privacy_not_acked' }
   }
   return { ok: true }

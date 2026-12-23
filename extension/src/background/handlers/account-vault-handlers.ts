@@ -169,6 +169,11 @@ export async function handleDeleteCloudMemory(): Promise<DeleteCloudMemoryRespon
     }
 
     const result = await deleteRemoteCloudMemory(token.accessToken)
+    const binding = await getAccountBinding()
+    if (binding) {
+      const { resetLocalMediaSyncState } = await import('@/application/sync/media-byte-sync')
+      await resetLocalMediaSyncState(binding.accountId)
+    }
     // 物理清水位：本机存量摘录相对「从未推过」全计 pending，避免假 all_synced
     await resetSyncPrefsToDefault()
     await ensureMemoryCloudSyncAlarm(false)

@@ -239,11 +239,14 @@ describe('memory media · v15', () => {
 
     await memoryMediaRepository.releaseMediaForMemoryItems(ownerId, [ITEM_A])
     expect(await memoryMediaRepository.getBlob(ownerId, SHA_SHARED)).not.toBeNull()
-    expect(await memoryMediaRepository.listRefsByItem(ownerId, ITEM_A)).toHaveLength(0)
+    const aRefs = await memoryMediaRepository.listRefsByItem(ownerId, ITEM_A)
+    expect(aRefs).toHaveLength(1)
+    expect(aRefs[0]?.deletedAt).toBeTruthy()
     expect(await memoryMediaRepository.listRefsByItem(ownerId, ITEM_B)).toHaveLength(1)
     expect((await memoryMediaRepository.getMeta(ownerId))?.blobCount).toBe(1)
 
     await memoryMediaRepository.releaseMediaForMemoryItems(ownerId, [ITEM_B])
+    await memoryMediaRepository.harvestTombstonedRefs(ownerId, '2099-01-01T00:00:00.000Z')
     expect(await memoryMediaRepository.getBlob(ownerId, SHA_SHARED)).toBeNull()
     expect(await memoryMediaRepository.getMeta(ownerId)).toBeNull()
     expect(await memoryMediaRepository.countByOwner(ownerId)).toEqual({
@@ -273,12 +276,12 @@ describe('memory media · v15', () => {
     })
 
     await memoryItemRepository.softDelete(ITEM_A)
+    const tombstoned = await memoryMediaRepository.listRefsByItem(ownerId, ITEM_A)
+    expect(tombstoned).toHaveLength(1)
+    expect(tombstoned[0]?.deletedAt).toBeTruthy()
+    expect(await memoryMediaRepository.getBlob(ownerId, SHA_SHARED)).not.toBeNull()
+    await memoryMediaRepository.harvestTombstonedRefs(ownerId, '2099-01-01T00:00:00.000Z')
     expect(await memoryMediaRepository.getBlob(ownerId, SHA_SHARED)).toBeNull()
-    expect(await memoryMediaRepository.countByOwner(ownerId)).toEqual({
-      refs: 0,
-      blobs: 0,
-      meta: 0
-    })
 
     // 重建后 hardDelete
     await memoryItemRepository.putMany([{ ...excerpt, id: ITEM_A, deletedAt: null }])
@@ -287,15 +290,17 @@ describe('memory media · v15', () => {
       refs: [makeRef({ owner: ownerId, itemId: ITEM_A, refKey: 'hd', sha256: SHA_OTHER })]
     })
     await memoryItemRepository.hardDeleteMany([ITEM_A])
+    await memoryMediaRepository.harvestTombstonedRefs(ownerId, '2099-01-01T00:00:00.000Z')
     expect(await memoryMediaRepository.getBlob(ownerId, SHA_OTHER)).toBeNull()
 
-    // replaceOwnerItems 清空联动
+    // replaceOwnerItems 清空联动（墓碑 → 收割）
     await memoryItemRepository.putMany([{ ...excerpt, id: ITEM_B }])
     await memoryMediaRepository.putBlobWithRefsAtomic({
       blob: makeBlob(ownerId, SHA_SHARED, 12),
       refs: [makeRef({ owner: ownerId, itemId: ITEM_B, refKey: 'rp', sha256: SHA_SHARED })]
     })
     await memoryItemRepository.replaceOwnerItems(ownerId, [])
+    await memoryMediaRepository.harvestTombstonedRefs(ownerId, '2099-01-01T00:00:00.000Z')
     expect(await memoryMediaRepository.countByOwner(ownerId)).toEqual({
       refs: 0,
       blobs: 0,
@@ -402,7 +407,8 @@ describe('memory media · v15', () => {
     }
     await memoryItemRepository.putMany([soft])
     await memoryMediaRepository.releaseMediaForMemoryItems(ownerId, [ITEM_A])
-    expect(await memoryMediaRepository.getBlob(ownerId, SHA_SHARED)).toBeNull()
+    const afterRelease = await memoryMediaRepository.listRefsByItem(ownerId, ITEM_A)
+    expect(afterRelease.some(r => r.deletedAt != null)).toBe(true)
 
     // 孤儿清扫：软删条目残留 ref + 在用图并存
     const liveExcerpt = createTextExcerptMemoryItem({
@@ -443,11 +449,14 @@ describe('memory media · v15', () => {
       }
     )
 
-    const swept = await sweepOrphanMemoryMedia(ownerId)
-    expect(swept.deletedRefs).toBeGreaterThanOrEqual(1)
-    expect(swept.deletedBlobs).toBeGreaterThanOrEqual(1)
+    await sweepOrphanMemoryMedia(ownerId)
+    const orphanAfterSweep = await memoryMediaRepository.listRefsByItem(ownerId, ITEM_A)
+    expect(orphanAfterSweep.some(r => r.refKey === 'orphan' && r.deletedAt != null)).toBe(true)
     expect(await memoryMediaRepository.getBlob(ownerId, SHA_OTHER)).not.toBeNull()
     expect(await memoryMediaRepository.listRefsByItem(ownerId, ITEM_B)).toHaveLength(1)
+    const itemARefs = await memoryMediaRepository.listRefsByItem(ownerId, ITEM_A)
+    expect(itemARefs.every(r => r.deletedAt != null)).toBe(true)
+    await memoryMediaRepository.harvestTombstonedRefs(ownerId, '2099-01-01T00:00:00.000Z')
     expect(await memoryMediaRepository.getBlob(ownerId, SHA_SHARED)).toBeNull()
     expect(await memoryMediaRepository.listRefsByItem(ownerId, ITEM_A)).toHaveLength(0)
   })

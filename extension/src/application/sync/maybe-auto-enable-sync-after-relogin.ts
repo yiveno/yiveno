@@ -6,7 +6,7 @@
  */
 
 import { summarizeLoginMigration } from '@/application/identity/login-migration'
-import { hasAckedCurrentPrivacyNotice } from '@/core/identity/privacy-prefs'
+import { hasAckedBaseSyncPrivacy } from '@/core/identity/privacy-prefs'
 import { onSessionEpochBump } from '@/core/identity/session-epoch'
 import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
 import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service'
@@ -103,7 +103,7 @@ export async function maybeAutoEnableSyncAfterRelogin(
     }
 
     const privacyPrefs = await getPrivacyPrefs()
-    if (!hasAckedCurrentPrivacyNotice(privacyPrefs)) {
+    if (!hasAckedBaseSyncPrivacy(privacyPrefs)) {
       flowOk('MemorySync', '重登录自动开同步评估', startedAt, {
         outcome: 'skipped',
         reason: 'privacy_not_acked'

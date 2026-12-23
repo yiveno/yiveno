@@ -118,7 +118,7 @@ import {
   getSyncRuntime,
   watchSyncRuntimeStorage
 } from '@/infrastructure/identity/sync-runtime-service'
-import { hasAckedCurrentPrivacyNotice } from '@/core/identity/privacy-prefs'
+import { hasAckedBaseSyncPrivacy } from '@/core/identity/privacy-prefs'
 import { SYNC_RUNTIME_STALE_RUNNING_MS, type SyncRuntime } from '@/core/identity/sync-runtime'
 import {
   advanceSyncProgressCountedLatch,
@@ -3539,7 +3539,7 @@ export function useSettingsPage() {
 
       syncEnabled.value = syncPrefs.enabled
       // 隐私确认从本机快照水合，首读返回前不误弹隐私窗
-      privacyNoticeAcked.value = hasAckedCurrentPrivacyNotice(privacyPrefs)
+      privacyNoticeAcked.value = hasAckedBaseSyncPrivacy(privacyPrefs)
       // 订阅首帧：scoped 信封；不再直读无 scope 校验的兼容键
       const subscriptionRead = await readPageSnapshotEnvelope<AccountContextSubscription>({
         resourceKey: 'account.subscription',

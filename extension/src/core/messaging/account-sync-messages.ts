@@ -341,6 +341,15 @@ export type GetSyncStatusResponse =
        * 同 owner 不重复；孤儿桶不计。
        */
       readyImageCount: number
+      /** 图片字节隐私 ack ≥ v7（文本 / asset 仍用 privacyNoticeAcked ≥ v6）。 */
+      imagePrivacyNoticeAcked?: boolean
+      /** 媒体字节待上传 distinct sha 数（F 批上传面）。 */
+      mediaUploadPendingCount?: number
+      mediaUploadFailedCount?: number
+      mediaUploadLocalOnlyCount?: number
+      mediaUploadSyncedCount?: number
+      /** IMAGE_PRIVACY_NOT_ACKED | MEDIA_QUOTA_EXCEEDED — 配额 / 未 ack 时状态面明示 */
+      mediaUploadBlockCode?: string | null
       /**
        * 远端同步状态未知（token / 远端探测失败）；本机计数仍有效。
        * 缺省 / false = 远端已取到或未登录无需远端。

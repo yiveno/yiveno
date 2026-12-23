@@ -8,7 +8,7 @@ const getSyncPrefsMock = vi.hoisted(() => vi.fn())
 const isProActiveFromSnapshotMock = vi.hoisted(() => vi.fn())
 const getPrivacyPrefsMock = vi.hoisted(() => vi.fn())
 const summarizeLoginMigrationMock = vi.hoisted(() => vi.fn())
-const hasAckedCurrentPrivacyNoticeMock = vi.hoisted(() => vi.fn())
+const hasAckedBaseSyncPrivacyMock = vi.hoisted(() => vi.fn())
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
   getAccountBinding: () => getAccountBindingMock()
@@ -23,7 +23,7 @@ vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
   getPrivacyPrefs: () => getPrivacyPrefsMock()
 }))
 vi.mock('@/core/identity/privacy-prefs', () => ({
-  hasAckedCurrentPrivacyNotice: (...args: unknown[]) => hasAckedCurrentPrivacyNoticeMock(...args)
+  hasAckedBaseSyncPrivacy: (...args: unknown[]) => hasAckedBaseSyncPrivacyMock(...args)
 }))
 vi.mock('@/application/identity/login-migration', () => ({
   summarizeLoginMigration: (...args: unknown[]) => summarizeLoginMigrationMock(...args)
@@ -46,7 +46,7 @@ describe('maybeAutoEnableSyncAfterRelogin', () => {
     getSyncPrefsMock.mockResolvedValue({ enabled: false })
     isProActiveFromSnapshotMock.mockResolvedValue(true)
     getPrivacyPrefsMock.mockResolvedValue({ noticeAckedVersion: 6 })
-    hasAckedCurrentPrivacyNoticeMock.mockReturnValue(true)
+    hasAckedBaseSyncPrivacyMock.mockReturnValue(true)
     summarizeLoginMigrationMock.mockResolvedValue({
       pending: false,
       excerptCount: 0,
@@ -72,7 +72,7 @@ describe('maybeAutoEnableSyncAfterRelogin', () => {
   })
 
   it('隐私未 ack → 跳过（不绕门禁）', async () => {
-    hasAckedCurrentPrivacyNoticeMock.mockReturnValue(false)
+    hasAckedBaseSyncPrivacyMock.mockReturnValue(false)
     const enqueue = vi.fn(async () => ({ ok: true as const }))
     const result = await maybeAutoEnableSyncAfterRelogin({
       getLocalSyncableCount: async () => 0,

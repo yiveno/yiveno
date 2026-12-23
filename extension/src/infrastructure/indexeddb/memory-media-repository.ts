@@ -65,7 +65,9 @@ function parseBlobRecord(raw: unknown): MemoryMediaBlobRecord | null {
     thumbHeight: row.thumbHeight,
     thumbMimeType: row.thumbMimeType,
     createdAt: row.createdAt,
-    lastAccessedAt: row.lastAccessedAt
+    lastAccessedAt: row.lastAccessedAt,
+    cloudUploadedWebAt: row.cloudUploadedWebAt === undefined ? null : row.cloudUploadedWebAt,
+    cloudUploadedOrigAt: row.cloudUploadedOrigAt === undefined ? null : row.cloudUploadedOrigAt
   })
   if (!meta.success) {
     return null
@@ -75,7 +77,14 @@ function parseBlobRecord(raw: unknown): MemoryMediaBlobRecord | null {
   if (row.thumbBytes != null && thumbBytes == null) {
     return null
   }
-  return { ...meta.data, bytes: row.bytes, thumbBytes }
+  const originalBytes =
+    row.originalBytes == null ? null : isArrayBuffer(row.originalBytes) ? row.originalBytes : null
+  return {
+    ...meta.data,
+    bytes: row.bytes,
+    thumbBytes,
+    ...(originalBytes != null ? { originalBytes } : {})
+  }
 }
 
 function parseRefRecord(raw: unknown): MemoryMediaRefRecord | null {
@@ -104,7 +113,8 @@ function parseRefRecordLenient(raw: unknown): MemoryMediaRefRecord | null {
   const parsed = MemoryMediaRefRecordSchema.safeParse({
     ...row,
     firstFrameOnly: row.firstFrameOnly === undefined ? false : row.firstFrameOnly,
-    failureCode: row.failureCode === undefined || row.failureCode === null ? null : row.failureCode
+    failureCode: row.failureCode === undefined || row.failureCode === null ? null : row.failureCode,
+    deletedAt: row.deletedAt === undefined ? null : row.deletedAt
   })
   return parsed.success ? parsed.data : null
 }
@@ -486,10 +496,18 @@ export class MemoryMediaRepository {
         for (const itemId of uniqueIds) {
           const refs = await listRefsByItemInTx(refStore, ownerId, itemId)
           for (const ref of refs) {
+            if (ref.deletedAt != null) {
+              continue
+            }
             if (ref.blobSha256) {
               affectedSha.add(ref.blobSha256)
             }
-            await requestToPromise(refStore.delete(ref.id))
+            const next: MemoryMediaRefRecord = {
+              ...ref,
+              deletedAt: nowIso,
+              updatedAt: nowIso
+            }
+            await requestToPromise(refStore.put(next))
             releasedRefs += 1
           }
         }
@@ -611,7 +629,9 @@ export class MemoryMediaRepository {
               blobStore.put({
                 ...row,
                 id: newId,
-                ownerId: toOwnerId
+                ownerId: toOwnerId,
+                cloudUploadedWebAt: null,
+                cloudUploadedOrigAt: null
               } satisfies MemoryMediaBlobRecord)
             )
           }
@@ -636,7 +656,8 @@ export class MemoryMediaRepository {
               refStore.put({
                 ...row,
                 id: newId,
-                ownerId: toOwnerId
+                ownerId: toOwnerId,
+                deletedAt: null
               } satisfies MemoryMediaRefRecord)
             )
           }
@@ -698,6 +719,10 @@ export class MemoryMediaRepository {
           if (input.liveItemIds.has(ref.memoryItemId)) {
             continue
           }
+          // 未推墓碑：留给媒体 refs push / 收割，硬删会漏云侧删除
+          if (ref.deletedAt != null) {
+            continue
+          }
           if (deletedRefs >= limit) {
             hitLimit = true
             break
@@ -705,7 +730,12 @@ export class MemoryMediaRepository {
           if (ref.blobSha256) {
             affectedSha.add(ref.blobSha256)
           }
-          await requestToPromise(refStore.delete(ref.id))
+          const next: MemoryMediaRefRecord = {
+            ...ref,
+            deletedAt: nowIso,
+            updatedAt: nowIso
+          }
+          await requestToPromise(refStore.put(next))
           deletedRefs += 1
         }
 
@@ -1138,6 +1168,156 @@ export class MemoryMediaRepository {
           updatedAt: nowIso
         }
         await requestToPromise(store.put(next))
+      }
+    )
+  }
+
+  /** 换号 / 迁桶 / 删云：清该 owner 全部 blob 云端已传标记。 */
+  async clearCloudUploadMarkersForOwner(ownerId: string): Promise<number> {
+    await this.ensureReady()
+    return indexedDBManager.withTransaction(
+      MEMORY_MEDIA_BLOB_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_MEDIA_BLOB_STORE)
+        const index = store.index(MEMORY_MEDIA_BLOB_INDEX_BY_OWNER)
+        const raws = await requestToPromise(index.getAll(ownerId))
+        let cleared = 0
+        for (const raw of Array.isArray(raws) ? raws : []) {
+          const blob = parseBlobRecord(raw)
+          if (!blob || blob.ownerId !== ownerId) {
+            continue
+          }
+          if (blob.cloudUploadedWebAt == null && blob.cloudUploadedOrigAt == null) {
+            continue
+          }
+          await requestToPromise(
+            store.put({
+              ...blob,
+              cloudUploadedWebAt: null,
+              cloudUploadedOrigAt: null
+            } satisfies MemoryMediaBlobRecord)
+          )
+          cleared += 1
+        }
+        return cleared
+      }
+    )
+  }
+
+  /** confirm 后写变体已传时刻。 */
+  async markCloudVariantUploaded(input: {
+    ownerId: string
+    sha256: string
+    variant: 'web' | 'orig'
+    confirmedAt: string
+  }): Promise<void> {
+    await this.ensureReady()
+    const blobId = buildMemoryMediaBlobId(input.ownerId, input.sha256)
+    await indexedDBManager.withTransaction(
+      MEMORY_MEDIA_BLOB_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_MEDIA_BLOB_STORE)
+        const blob = parseBlobRecord(await requestToPromise(store.get(blobId)))
+        if (!blob) {
+          return
+        }
+        const patch =
+          input.variant === 'web'
+            ? { cloudUploadedWebAt: input.confirmedAt }
+            : { cloudUploadedOrigAt: input.confirmedAt }
+        await requestToPromise(store.put({ ...blob, ...patch } satisfies MemoryMediaBlobRecord))
+      }
+    )
+  }
+
+  /** refs push 成功后收割已墓碑行。 */
+  async harvestTombstonedRefs(ownerId: string, pushedBeforeIso: string): Promise<number> {
+    await this.ensureReady()
+    return indexedDBManager.withTransaction(
+      [...MEDIA_TX_STORES],
+      'readwrite',
+      async transaction => {
+        const refStore = transaction.objectStore(MEMORY_MEDIA_REF_STORE)
+        const blobStore = transaction.objectStore(MEMORY_MEDIA_BLOB_STORE)
+        const metaStore = transaction.objectStore(MEMORY_MEDIA_META_STORE)
+        const nowIso = new Date().toISOString()
+        const index = refStore.index(MEMORY_MEDIA_REF_INDEX_BY_OWNER)
+        const raws = await requestToPromise(index.getAll(ownerId))
+        let harvested = 0
+        const affectedSha = new Set<string>()
+        for (const raw of Array.isArray(raws) ? raws : []) {
+          const ref = parseRefRecord(raw)
+          if (!ref || ref.ownerId !== ownerId || ref.deletedAt == null) {
+            continue
+          }
+          if (ref.updatedAt > pushedBeforeIso) {
+            continue
+          }
+          if (ref.blobSha256) {
+            affectedSha.add(ref.blobSha256)
+          }
+          await requestToPromise(refStore.delete(ref.id))
+          harvested += 1
+        }
+        let deletedBlobs = 0
+        for (const sha256 of affectedSha) {
+          const remaining = await countBlobRefsInTx(refStore, ownerId, sha256)
+          if (remaining > 0) {
+            continue
+          }
+          const blobId = buildMemoryMediaBlobId(ownerId, sha256)
+          const blob = parseBlobRecord(await requestToPromise(blobStore.get(blobId)))
+          if (!blob) {
+            continue
+          }
+          await requestToPromise(blobStore.delete(blobId))
+          deletedBlobs += 1
+          await adjustMetaAfterBlobDelete(blobStore, metaStore, ownerId, blob.byteSize, nowIso)
+        }
+        if (harvested > 0) {
+          logger.info('Memory', '已收割推送后媒体 refs 墓碑', {
+            ownerId,
+            harvested,
+            deletedBlobs
+          })
+        }
+        return harvested
+      }
+    )
+  }
+
+  /** 列出 owner 全部 refs（含墓碑）。 */
+  async listRefsByOwner(ownerId: string): Promise<MemoryMediaRefRecord[]> {
+    await this.ensureReady()
+    return indexedDBManager.withTransaction(
+      MEMORY_MEDIA_REF_STORE,
+      'readonly',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_MEDIA_REF_STORE)
+        const index = store.index(MEMORY_MEDIA_REF_INDEX_BY_OWNER)
+        const raws = await requestToPromise(index.getAll(ownerId))
+        return (Array.isArray(raws) ? raws : [])
+          .map(parseRefRecord)
+          .filter((row): row is MemoryMediaRefRecord => row != null && row.ownerId === ownerId)
+      }
+    )
+  }
+
+  /** 列出 owner 全部 blob 元数据（含字节）。 */
+  async listBlobsByOwner(ownerId: string): Promise<MemoryMediaBlobRecord[]> {
+    await this.ensureReady()
+    return indexedDBManager.withTransaction(
+      MEMORY_MEDIA_BLOB_STORE,
+      'readonly',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_MEDIA_BLOB_STORE)
+        const index = store.index(MEMORY_MEDIA_BLOB_INDEX_BY_OWNER)
+        const raws = await requestToPromise(index.getAll(ownerId))
+        return (Array.isArray(raws) ? raws : [])
+          .map(parseBlobRecord)
+          .filter((row): row is MemoryMediaBlobRecord => row != null && row.ownerId === ownerId)
       }
     )
   }

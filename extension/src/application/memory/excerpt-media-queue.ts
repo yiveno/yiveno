@@ -8,6 +8,7 @@ import {
 } from '@/infrastructure/indexeddb/memory-media-types'
 import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
 import { processExcerptMediaRef } from '@/application/memory/excerpt-media-process-ref'
+import { kickMediaUploadQueue } from '@/application/sync/media-upload-queue'
 import { logger } from '@/infrastructure/logging/logger'
 
 /** chrome.alarms 名：短延迟续跑媒体队列。 */
@@ -115,6 +116,9 @@ async function drainExcerptMediaQueue(options?: { fetchImpl?: typeof fetch }): P
             }
           }
           logger.info('Memory', '媒体 ref 处理完成', result)
+          if (result.outcome === 'ready') {
+            kickMediaUploadQueue()
+          }
         } catch (error) {
           logger.error('Memory', '媒体 ref 处理抛错', {
             refId: ref.id,
