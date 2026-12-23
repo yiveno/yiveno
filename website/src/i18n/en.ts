@@ -145,6 +145,8 @@ export const en = {
   'uninstall.done.closeHint': 'You can close this tab now.',
 
   'nav.sign_in': 'Sign in',
+  'nav.sign_out': 'Sign out',
+  'nav.account': 'Account',
   'nav.language': 'Language',
   'nav.aria_primary': 'Primary',
   'footer.pricing': 'Pricing',

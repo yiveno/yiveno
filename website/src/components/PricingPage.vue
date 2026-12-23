@@ -123,7 +123,7 @@ function applySubscriptionOk(result: {
     typeof result.subscription.currentPeriodEnd === 'string'
       ? result.subscription.currentPeriodEnd
       : null
-  writeNavIsProCacheOnVerified(result.isPro)
+  writeNavIsProCacheOnVerified(result.isPro, customerUserId.value)
 }
 
 /** 对账后刷新 isPro；失败时保持原值且不写 nav 假 Free。 */

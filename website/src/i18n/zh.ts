@@ -134,6 +134,8 @@ export const zh = {
   'uninstall.done.closeHint': '可以关掉这个标签页了。',
 
   'nav.sign_in': '登录',
+  'nav.sign_out': '退出',
+  'nav.account': '账号',
   'nav.language': '语言',
   'nav.aria_primary': '主导航',
   'footer.pricing': '定价',

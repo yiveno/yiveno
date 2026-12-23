@@ -43,6 +43,8 @@ describe('website i18n', () => {
       'login.connect_done.guide',
       'login.connect_done.pricing',
       'account.loading',
+      'nav.account',
+      'nav.sign_out',
       'faq.contact.title',
       'faq.contact.bugs.title',
       'privacy.title',
