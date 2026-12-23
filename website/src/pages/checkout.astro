@@ -3,7 +3,6 @@
  * Checkout 入口已迁到 /pricing（Worker 创建 Dodo hosted session）。
  */
 import MainLayout from '../layouts/MainLayout.astro'
-import AppNav from '../components/AppNav.astro'
 import { en } from '../i18n/en'
 import '../styles/pages.css'
 ---
@@ -14,7 +13,6 @@ import '../styles/pages.css'
   description={en['checkout.meta.description']}
   i18nTitleKey="checkout.meta.title"
 >
-  <AppNav slot="nav" />
   <article class="page page--narrow">
     <h1 class="page__title">Checkout</h1>
     <p class="page__lede">

@@ -1,10 +1,8 @@
 ---
 /**
- * 营销页 Nav：与账号域同样挂 AuthNav（已登录身份胶囊 + 下拉；未登录 Sign in）。
+ * 全站统一顶栏：品牌 + 占位；无身份胶囊、无 Sign in（登录仅工具页意图入口）。
  * 语言切换在页脚；YMark 可随 waitlist Hero 适配。
  */
-import AuthNav from './AuthNav.vue'
-import UiBridgeHost from './UiBridgeHost.vue'
 import YMark from './home/YMark.astro'
 import { en } from '../i18n/en'
 
@@ -26,7 +24,5 @@ const { waitlist = false } = Astro.props
     <span class="site-nav__name">Yiveno</span>
   </a>
   <div class="site-nav__spacer"></div>
-  {/* Pricing：顶栏仍隐藏；页脚已链 /pricing 供爬虫与用户发现。Support / 语言在页脚。 */}
-  <AuthNav client:idle pathname={Astro.url.pathname} />
-  <UiBridgeHost client:idle />
+  {/* Pricing：顶栏仍隐藏；页脚已链 /pricing。Support / 语言在页脚。 */}
 </nav>

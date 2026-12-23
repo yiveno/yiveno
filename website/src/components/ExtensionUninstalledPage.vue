@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { t, type WebsiteMessageKey } from '../i18n/t'
-import { getSession } from '../services/auth'
-import { extractProfileFromUserMetadata } from '../services/extension-auth-handoff'
 
 defineOptions({ name: 'ExtensionUninstalledPage' })
 
@@ -10,7 +8,7 @@ defineOptions({ name: 'ExtensionUninstalledPage' })
  * 卸载落地页定位：与扩展卸载强绑定（Chrome setUninstallURL 必开本页）。
  * - 反馈：始终可选；不强制登录；水合后立刻出表单（不挡在 revoke 上）
  * - 远程清理：有 token 时后台 POST revoke；失败只轻提示；无 token 跳过
- * - 官网 session 经 getSession 仅作反馈 context
+ * - 不读官网 session（官网已去常驻登录态）
  */
 
 const API_BASE = (import.meta.env.PUBLIC_API_BASE_URL || 'https://api.yiveno.com').replace(
@@ -80,20 +78,6 @@ function buildNotePayload(): string | undefined {
 /** 运营统计 / 复现用；ip 与 UA 由 Worker 从请求头取，不信任客户端伪造 */
 async function collectClientContext(): Promise<Record<string, string>> {
   const ctx: Record<string, string> = {}
-  try {
-    const session = await getSession()
-    if (session?.user) {
-      const profile = extractProfileFromUserMetadata(
-        session.user.user_metadata as Record<string, unknown> | undefined
-      )
-      const displayName = profile.displayName?.trim()
-      if (displayName) ctx.displayName = displayName.slice(0, 120)
-      const email = session.user.email?.trim()
-      if (email) ctx.email = email.slice(0, 254)
-    }
-  } catch {
-    /* 未登录 / Supabase 不可用：跳过账号字段 */
-  }
   try {
     const language = navigator.language?.trim()
     if (language) ctx.language = language.slice(0, 32)

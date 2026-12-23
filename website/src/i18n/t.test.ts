@@ -20,31 +20,30 @@ describe('website i18n', () => {
     expect(t('home.geo.title_html', 'zh_CN')).toContain('home-kicker-em')
   })
 
-  test('pricing / login connect_done / legal 壳键中英齐全', () => {
+  test('pricing / login tool_guide / legal 壳键中英齐全', () => {
     const keys = [
       'pricing.title',
-      'pricing.current_plan',
-      'pricing.free.cta',
-      'pricing.free.current_status',
-      'pricing.free.included_in_pro',
       'pricing.pro.subscribe',
       'pricing.pro.sign_in_subscribe',
       'pricing.pro.confirming',
-      'pricing.pro.until_free',
-      'pricing.pro.manage_in_extension',
-      'pricing.plan.unknown',
       'pricing.plan.retry',
       'pricing.checkout.pending',
       'pricing.checkout.failed',
+      'pricing.checkout.need_session',
       'pricing.checkout.dismiss',
       'pricing.fx_note',
       'login.connect_done.title',
       'login.connect_done.lede',
       'login.connect_done.guide',
       'login.connect_done.pricing',
+      'login.tool_guide.title',
+      'login.tool_guide.lede',
+      'login.tool_guide.connect',
+      'login.tool_guide.pricing',
+      'login.tool_guide.home',
+      'logout.status.signingOut',
+      'logout.status.signedOut',
       'account.loading',
-      'nav.account',
-      'nav.sign_out',
       'faq.contact.title',
       'faq.contact.bugs.title',
       'privacy.title',
@@ -58,8 +57,13 @@ describe('website i18n', () => {
     }
     expect(t('pricing.title', 'zh_CN')).toBe('定价')
     expect(t('login.connect_done.title', 'zh_CN')).toBe('扩展已接通')
+    expect(t('login.tool_guide.title', 'zh_CN')).toContain('接通')
     expect(t('faq.contact.title', 'zh_CN')).toBe('联系')
     expect(t('privacy.translation_note', 'zh_CN')).toMatch(/英文/)
+    // 已去常驻登录顶栏：这些键不得残留
+    expect(Object.keys(en)).not.toContain('nav.sign_in')
+    expect(Object.keys(en)).not.toContain('nav.account')
+    expect(Object.keys(en)).not.toContain('pricing.current_plan')
   })
 
   test('login.toast.codeSent 占位替换', () => {

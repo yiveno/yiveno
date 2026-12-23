@@ -6,6 +6,7 @@ import {
   captureAuthReturnFromUrl,
   peekAuthReturn
 } from '../services/auth-return'
+import { signOut } from '../services/auth'
 import { getSupabase } from '../services/supabase'
 import {
   captureExtensionConnectParamsFromUrl,
@@ -46,10 +47,10 @@ async function tryRegisterHandoff(session: Session): Promise<RegisterAndHandoffR
 }
 
 /**
- * 登录成功收尾优先级：
- * 1) 本次从扩展打开（sessionStorage `connect_extension`）→ device-register + handoff → 登录页接通完成态
- * 2) 有 next（如续付）→ 只回跳官网意图；**不**因 last_extension_id 静默 register
- * 3) 默认 /pricing；纯官网登录**不**动扩展设备（须显式 Connect / connect_extension）
+ * 登录成功收尾优先级（工具页）：
+ * 1) 本次 connect_extension → device-register + handoff → 立刻 local signOut → 登录页接通完成态
+ * 2) 有 next / subscribe → 回跳官网意图（会话留给结账；结账终态再 signOut）
+ * 3) 无意图 → signOut + 回登录引导（禁止常驻会话落定价页）
  */
 async function finishWithSession(session: Session): Promise<void> {
   const pendingConnect = getPendingExtensionId()
@@ -59,6 +60,12 @@ async function finishWithSession(session: Session): Promise<void> {
     status.value = t('login.status.connectingExtension')
     const handoff = await tryRegisterHandoff(session)
     if (handoff.status === 'ok') {
+      try {
+        await signOut()
+        console.warn('[AuthCallback] Connect 终态已 local signOut')
+      } catch (err) {
+        console.warn('[AuthCallback] Connect 终态 signOut 失败', err)
+      }
       window.location.href = '/login?extension_connected=1'
       return
     }
@@ -76,15 +83,19 @@ async function finishWithSession(session: Session): Promise<void> {
     return
   }
 
-  // 无本次 connect：只完成官网会话。禁止用 last_extension_id 顺带 register
-  if (authReturn.next) {
+  if (authReturn.next || authReturn.intent === 'subscribe') {
     const href = buildPostAuthHref('/pricing')
     console.warn('[AuthCallback] 登录成功，回跳续意图（不 mint 扩展）', { href })
     window.location.href = href
     return
   }
 
-  window.location.href = '/pricing'
+  try {
+    await signOut()
+  } catch (err) {
+    console.warn('[AuthCallback] 无意图 signOut 失败', err)
+  }
+  window.location.href = '/login'
 }
 
 onMounted(async () => {

@@ -20,9 +20,6 @@ export type RegisterAndHandoffResult =
 const STORAGE_EXTENSION_ID = 'yiveno_connect_extension_id'
 const STORAGE_CONNECT_FLAG = 'yiveno_connect_extension'
 
-/** 上次成功连接的扩展 id（localStorage，供 Connect / 退出目标）。 */
-const STORAGE_LAST_EXTENSION_ID = 'yiveno_last_extension_id'
-
 /** 官网 → 扩展 device handoff 载荷（与扩展 ExternalAuthDeviceHandoffSchema 对齐）。 */
 export type ExtensionDeviceHandoffPayload = {
   deviceToken: string
@@ -82,7 +79,8 @@ export function clearExtensionConnectParams(): void {
 }
 
 /**
- * UI 桥 / 账户页 Connect：无 URL 时写入本次 pending（供 registerAndHandoff 读取）。
+ * 结账回跳等路径：无 URL 时写入本次 pending（供 registerAndHandoff 读取）。
+ * 仅 sessionStorage；关标签即丢，禁止写 localStorage 常驻扩展 id。
  */
 export function primeExtensionConnectPending(extensionId: string): void {
   const trimmed = extensionId.trim()
@@ -91,7 +89,6 @@ export function primeExtensionConnectPending(extensionId: string): void {
   }
   sessionStorage.setItem(STORAGE_CONNECT_FLAG, '1')
   sessionStorage.setItem(STORAGE_EXTENSION_ID, trimmed)
-  rememberConnectedExtensionId(trimmed)
 }
 
 export function getPendingExtensionId(): string | null {
@@ -99,29 +96,6 @@ export function getPendingExtensionId(): string | null {
     return null
   }
   return sessionStorage.getItem(STORAGE_EXTENSION_ID)
-}
-
-/**
- * 解析 handoff 目标：优先本次 connect，其次上次成功连接。
- * 用于已注册 device 后的 sendMessage 目标；
- * **新 device-register**须走 `getPendingExtensionId()`（禁止仅凭 last id 静默重注册）。
- */
-export function resolveExtensionHandoffTargetId(): string | null {
-  return getPendingExtensionId() ?? getLastConnectedExtensionId()
-}
-
-/** 记住成功 handoff 的扩展 id，供日后官网退出回传。 */
-export function rememberConnectedExtensionId(extensionId: string): void {
-  const trimmed = extensionId.trim()
-  if (!trimmed) {
-    return
-  }
-  localStorage.setItem(STORAGE_LAST_EXTENSION_ID, trimmed)
-}
-
-/** 读取上次连接的扩展 id（退出 handoff 用）。 */
-export function getLastConnectedExtensionId(): string | null {
-  return localStorage.getItem(STORAGE_LAST_EXTENSION_ID)
 }
 
 type ChromeRuntimeMessenger = {
@@ -333,7 +307,7 @@ export type HandoffDeviceToExtensionResult = { ok: true } | { ok: false; error?:
 export async function handoffDeviceToExtension(
   payload: ExtensionDeviceHandoffPayload
 ): Promise<HandoffDeviceToExtensionResult> {
-  const extensionId = resolveExtensionHandoffTargetId()
+  const extensionId = getPendingExtensionId()
   if (!extensionId) {
     return { ok: false, error: 'missing_extension_id' }
   }
@@ -355,7 +329,6 @@ export async function handoffDeviceToExtension(
 
   const response = await sendToExtensionWakingRaw(extensionId, message)
   if (isExtensionOkResponse(response)) {
-    rememberConnectedExtensionId(extensionId)
     clearExtensionConnectParams()
     return { ok: true }
   }
@@ -395,7 +368,7 @@ function deviceHandoffPayloadFromRegister(
 
 /**
  * 用官网 access 注册 device token 并 handoff 到扩展。
- * **仅**本次 `connect_extension` pending 可 register；`last_extension_id` 不够格。
+ * **仅**本次 `connect_extension` pending 可 register（禁止常驻 last id 静默重注册）。
  * 扩展已是同一 userId → 跳过 register。
  * 扩展已是**另一**账号 → 不静默覆盖（返回 account_mismatch）。
  * register/handoff 失败不共享官网 refresh；handoff 失败尽力 revoke 刚发的 device。
@@ -439,7 +412,6 @@ export async function registerAndHandoffDeviceToExtension(input: {
   }
   if (probed.kind === 'same_account') {
     console.warn('[ExtensionHandoff] 扩展已是同一账号，跳过 device-register')
-    rememberConnectedExtensionId(extensionId)
     clearExtensionConnectParams()
     return { status: 'ok' }
   }

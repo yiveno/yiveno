@@ -29,13 +29,15 @@ export async function getSupabase(): Promise<SupabaseClient> {
       /**
        * 官网是纯客户端 OAuth：沿用 JS 默认 implicit（回调 #access_token=）。
        * detectSessionInUrl 关闭，由 AuthCallback 显式处理，避免与手动解析竞态/误抛。
+       * 会话存 sessionStorage（关标签即丢）；不自动 refresh——工具页短暂会话，终态即 local signOut。
        */
       const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
         auth: {
           flowType: 'implicit',
           detectSessionInUrl: false,
           persistSession: true,
-          autoRefreshToken: true
+          autoRefreshToken: false,
+          ...(typeof window !== 'undefined' ? { storage: window.sessionStorage } : {})
         }
       })
 

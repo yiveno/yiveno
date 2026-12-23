@@ -1,6 +1,5 @@
 ---
 import MainLayout from '../layouts/MainLayout.astro'
-import AppNav from '../components/AppNav.astro'
 import PricingPage from '../components/PricingPage.vue'
 import { en } from '../i18n/en'
 import '../styles/pages.css'
@@ -11,6 +10,5 @@ import '../styles/pages.css'
   description={en['pricing.meta.description']}
   i18nTitleKey="pricing.meta.title"
 >
-  <AppNav slot="nav" />
   <PricingPage client:visible />
 </MainLayout>

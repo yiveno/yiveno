@@ -43,6 +43,14 @@ export const en = {
   'login.connect_done.pricing': 'View pricing',
   'login.hint.default':
     "For account and billing. What you've saved stays on this device — sync is optional.",
+  /** 无 Connect / Subscribe 意图直访 /login：只出引导，不出表单 */
+  'login.tool_guide.title': 'Sign-in is for Connect or checkout',
+  'login.tool_guide.lede':
+    'This site doesn’t keep you signed in. Open Connect from the extension, or start checkout from Pricing.',
+  'login.tool_guide.connect':
+    'In Yiveno: Settings → Account → Connect (or Sign in). That opens this page with the right link.',
+  'login.tool_guide.pricing': 'View pricing',
+  'login.tool_guide.home': 'Back to home',
 
   'login.email.label': 'Email',
   'login.email.placeholder': 'you@example.com',
@@ -144,11 +152,10 @@ export const en = {
   'uninstall.done.lede': "We'll use it to make finding things better.",
   'uninstall.done.closeHint': 'You can close this tab now.',
 
-  'nav.sign_in': 'Sign in',
-  'nav.sign_out': 'Sign out',
-  'nav.account': 'Account',
   'nav.language': 'Language',
   'nav.aria_primary': 'Primary',
+  'logout.status.signingOut': 'Signing out…',
+  'logout.status.signedOut': 'Signed out',
   'footer.pricing': 'Pricing',
   'footer.faq': 'FAQ',
   'footer.privacy': 'Privacy',
@@ -180,10 +187,6 @@ export const en = {
   'pricing.free.f2': 'Find closest fits on your device',
   'pricing.free.f3': 'Local vault, notes, export',
   'pricing.free.f4': 'Sign in: a little cloud clue help each month',
-  'pricing.current_plan': 'Current plan',
-  'pricing.free.cta': 'Sign in to use Free',
-  'pricing.free.current_status': 'You are on Free',
-  'pricing.free.included_in_pro': 'Included with Pro',
   'pricing.pro.tier': 'Pro',
   'pricing.pro.desc':
     'Same find quality as Free, plus sync across devices and a higher limit for cloud help with your clues.',
@@ -191,18 +194,16 @@ export const en = {
   'pricing.pro.f2': 'Cloud sync across devices',
   'pricing.pro.f3': 'Higher limit for cloud clue help',
   'pricing.pro.f4': 'Higher daily limit for smarter matching in the cloud',
-  'pricing.pro.manage_in_extension':
-    'Manage your subscription in the extension: Settings → Account.',
   'pricing.pro.subscribe': 'Upgrade to Pro',
   'pricing.pro.sign_in_subscribe': 'Sign in to upgrade to Pro',
   'pricing.pro.opening': 'Opening…',
   'pricing.pro.confirming': 'Confirming your subscription…',
-  'pricing.pro.until_free': 'Pro until {date}, then Free.',
-  'pricing.plan.unknown': 'We could not confirm your plan yet',
   'pricing.plan.retry': 'Retry',
   'pricing.checkout.pending':
-    'Checking your checkout. If you paid, Pro usually shows within a few seconds — refresh if the plan below still says Free.',
+    'Checking your checkout. If you paid, Pro usually shows in the extension within a few seconds.',
   'pricing.checkout.failed': "Payment didn't go through. You can try Subscribe again.",
+  'pricing.checkout.need_session':
+    'Checkout returned without a website session. Sign in briefly from Pricing if you need to confirm Pro — we won’t keep you signed in.',
   'pricing.checkout.dismiss': 'Dismiss',
   'pricing.error.already_pro': 'This account already has Pro. Manage it from your subscription.',
   'pricing.error.checkout_failed': 'Could not start checkout. Try again.',

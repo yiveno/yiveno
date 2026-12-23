@@ -28,7 +28,7 @@ export async function getSession(): Promise<Session | null> {
 /**
  * 清除**本浏览器**官网 Supabase 会话。
  * 使用 `local`：不撤销其它设备 / 扩展已铸造的独立 refresh。
- * **不**通知扩展退登（官网退出 ≠ 扩展退出；UI 桥只推 `website_auth_changed`）。
+ * **不**通知扩展退登（官网退出 ≠ 扩展退出；官网已无常驻登录态桥）。
  */
 export async function signOut(): Promise<void> {
   const supabase = await getSupabase()

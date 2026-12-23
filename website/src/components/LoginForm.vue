@@ -73,6 +73,11 @@ const fromExtension = ref(false)
 const connectComplete = ref(false)
 /** 来自定价页 Subscribe：登录后回跳续付 */
 const fromSubscribe = ref(false)
+/**
+ * 有工具意图才出表单：扩展 Connect 或定价 Subscribe。
+ * 无意图直访 → 仅引导说明（官网已去常驻登录态）。
+ */
+const hasLoginIntent = ref(false)
 /** 已登录且正在跳转时，避免闪一下登录按钮 */
 const redirecting = ref(false)
 /** 首屏入场就绪（阶梯 rise） */
@@ -315,11 +320,18 @@ function clearExtensionConnectedQuery(): void {
   window.history.replaceState({}, '', clean.pathname + clean.search + clean.hash)
 }
 
-/** 接通成功：本页完成态（不进已下线的 /account）。 */
-function showConnectComplete(): void {
+/** 接通成功：本页完成态；立刻 local signOut（工具页终态，不留常驻会话）。 */
+async function showConnectComplete(): Promise<void> {
   connectComplete.value = true
   fromExtension.value = false
+  hasLoginIntent.value = true
   clearExtensionConnectedQuery()
+  try {
+    await signOut()
+    console.warn('[LoginForm] Connect 终态已 local signOut')
+  } catch (err) {
+    console.warn('[LoginForm] Connect 终态 signOut 失败', err)
+  }
 }
 
 /** 官网 session 已就绪后的收尾（Email OTP 本页校验 / 已登录直连共用）。 */
@@ -327,7 +339,7 @@ async function finishSignedInOnLoginPage(): Promise<void> {
   if (getPendingExtensionId()) {
     const handoff = await tryHandoffCurrentSession()
     if (handoff === 'ok') {
-      showConnectComplete()
+      await showConnectComplete()
       return
     }
     if (handoff === 'account_mismatch') {
@@ -338,10 +350,19 @@ async function finishSignedInOnLoginPage(): Promise<void> {
     return
   }
   const pending = peekAuthReturn()
-  if (pending.next) {
+  if (pending.next || pending.intent === 'subscribe') {
     console.warn('[LoginForm] 已登录，回跳续意图（不 mint 扩展）', pending)
+    await goAfterSignIn(buildPostAuthHref('/pricing'))
+    return
   }
-  await goAfterSignIn(buildPostAuthHref('/pricing'))
+  // 无意图却带着残余 session：清掉并停在引导
+  console.warn('[LoginForm] 无工具意图，清残余 session')
+  try {
+    await signOut()
+  } catch (err) {
+    console.warn('[LoginForm] 清残余 session 失败', err)
+  }
+  hasLoginIntent.value = false
 }
 
 /** 将回调失败映射为用户可读错误（细节仅打 console，避免暴露 OAuth 栈） */
@@ -391,8 +412,8 @@ function resetTurnstile(): void {
 }
 
 /**
- * 已登录：扩展 handoff / 续付 next 优先；否则进定价页。
- * `?extension_connected=1`：OAuth 回调带回的接通完成态。
+ * 工具页：有 Connect / Subscribe 意图才出表单；无意图仅引导。
+ * `?extension_connected=1`：OAuth 回调带回的接通完成态（并 signOut）。
  */
 onMounted(async () => {
   window.addEventListener('pageshow', onPageShow)
@@ -410,6 +431,7 @@ onMounted(async () => {
   const arrivalParams = new URLSearchParams(window.location.search)
   const connectedFlag = arrivalParams.get('extension_connected')
   if (connectedFlag === '0') {
+    hasLoginIntent.value = true
     const err = arrivalParams.get('connect_error')
     flashError(
       err === 'account_mismatch'
@@ -418,7 +440,28 @@ onMounted(async () => {
     )
     clearExtensionConnectedQuery()
   } else if (connectedFlag === '1') {
-    showConnectComplete()
+    await showConnectComplete()
+  }
+
+  hasLoginIntent.value =
+    connectComplete.value ||
+    fromExtension.value ||
+    fromSubscribe.value ||
+    Boolean(peekAuthReturn().next)
+
+  if (!hasLoginIntent.value) {
+    // 无意图：清残余 session，不出表单
+    try {
+      if (await getSession()) {
+        await signOut()
+        console.warn('[LoginForm] 无意图直访，已清残余 session')
+      }
+    } catch (e: unknown) {
+      if (e instanceof Error) {
+        console.warn('[LoginForm] 清残余 session', e.message)
+      }
+    }
+    return
   }
 
   void mountTurnstile()
@@ -431,18 +474,7 @@ onMounted(async () => {
     if (connectComplete.value) {
       return
     }
-    // 仅 sessionStorage 的 connect_extension，不用 lastConnected（否则会抢走续付回跳）
-    if (getPendingExtensionId()) {
-      await finishSignedInOnLoginPage()
-      return
-    }
-    const pending = peekAuthReturn()
-    if (pending.next) {
-      console.warn('[LoginForm] 已登录，回跳续意图（不 mint 扩展）', pending)
-      await goAfterSignIn(buildPostAuthHref('/pricing'))
-      return
-    }
-    await goAfterSignIn(buildPostAuthHref('/pricing'))
+    await finishSignedInOnLoginPage()
   } catch (e: unknown) {
     if (e instanceof Error) {
       console.warn('[LoginForm] check session', e.message)
@@ -463,6 +495,8 @@ function captureIntentFlags(): void {
   captureAuthReturnFromUrl()
   fromExtension.value = Boolean(getPendingExtensionId())
   fromSubscribe.value = peekAuthReturn().intent === 'subscribe'
+  hasLoginIntent.value =
+    fromExtension.value || fromSubscribe.value || Boolean(peekAuthReturn().next)
 }
 
 /**
@@ -648,7 +682,13 @@ function scheduleClearLoadingIfStillHere(): void {
       decoding="async"
     />
     <h1 class="page__title login-form__rise login-form__rise--2">
-      {{ connectComplete ? t('login.connect_done.title') : t('login.title') }}
+      {{
+        connectComplete
+          ? t('login.connect_done.title')
+          : hasLoginIntent
+            ? t('login.title')
+            : t('login.tool_guide.title')
+      }}
     </h1>
     <p v-if="redirecting" class="hint login-form__rise login-form__rise--3">
       {{ t('login.hint.redirecting') }}
@@ -662,6 +702,18 @@ function scheduleClearLoadingIfStillHere(): void {
       </p>
       <p class="login-form__rise login-form__rise--5">
         <a class="ui-btn ui-btn--primary" href="/pricing">{{ t('login.connect_done.pricing') }}</a>
+      </p>
+    </template>
+    <template v-else-if="!hasLoginIntent">
+      <p class="hint login-form__rise login-form__rise--3">
+        {{ t('login.tool_guide.lede') }}
+      </p>
+      <p class="hint login-form__rise login-form__rise--4">
+        {{ t('login.tool_guide.connect') }}
+      </p>
+      <p class="login-form__rise login-form__rise--5">
+        <a class="ui-btn ui-btn--primary" href="/pricing">{{ t('login.tool_guide.pricing') }}</a>
+        <a class="ui-btn" href="/">{{ t('login.tool_guide.home') }}</a>
       </p>
     </template>
     <template v-else>

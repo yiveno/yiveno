@@ -10,11 +10,6 @@ const { connectMock, postMessageMock } = vi.hoisted(() => ({
   postMessageMock: vi.fn()
 }))
 
-vi.mock('./extension-auth-handoff', () => ({
-  getPendingExtensionId: () => null,
-  getLastConnectedExtensionId: () => null
-}))
-
 import { publishWebsiteTurnstileToken } from './ui-bridge'
 
 describe('publishWebsiteTurnstileToken', () => {
@@ -52,5 +47,13 @@ describe('publishWebsiteTurnstileToken', () => {
     publishWebsiteTurnstileToken('   ', { extensionId: 'ext-abc' })
     expect(connectMock).not.toHaveBeenCalled()
     expect(postMessageMock).not.toHaveBeenCalled()
+  })
+
+  it('缺 extensionId 不发送', () => {
+    vi.stubGlobal('chrome', {
+      runtime: { connect: connectMock }
+    })
+    publishWebsiteTurnstileToken('tok-1')
+    expect(connectMock).not.toHaveBeenCalled()
   })
 })

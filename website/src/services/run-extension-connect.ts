@@ -1,6 +1,7 @@
 /**
  * 官网已登录时：用本浏览器会话 mint+handoff 接到扩展。
- * 供 UI 桥零导航 Connect 与 `/login?connect_extension=1` 共用。
+ * 供 `/login?connect_extension=1` 与结账回跳 pending 共用。
+ * 本批已拆常驻 UI 桥：不再发 Port ack/result（扩展靠 handoff / STATUS_PROBE）。
  *
  * 不变量：跨 Tab 互斥（navigator.locks）+ 请求 nonce，保证 device-register 只调一次；
  * 回滚只撤本次 nonce 签发的票。
@@ -13,7 +14,6 @@ import {
   registerAndHandoffDeviceToExtension,
   primeExtensionConnectPending
 } from './extension-auth-handoff'
-import { publishWebsiteConnectAck, publishWebsiteConnectResult } from './ui-bridge'
 
 export type ExtensionConnectStatus =
   'ok' | 'failed' | 'account_mismatch' | 'no_session' | 'busy' | 'device_token_rejected'
@@ -60,18 +60,12 @@ async function runWithConnectMutex<T>(task: () => Promise<T>): Promise<T | 'busy
 /**
  * 执行一次 Connect（不踢官网会话；取消挤掉只清 pending）。
  * @param extensionId chrome.runtime.id
- * @param options.announceViaBridge 是否经 Port 发 ack/result（URL 回退路径可 false，扩展靠 handoff）
  */
 export async function runExtensionConnectFromWebsite(
-  extensionId: string,
-  options: { announceViaBridge?: boolean } = {}
+  extensionId: string
 ): Promise<ExtensionConnectStatus> {
-  const announce = options.announceViaBridge !== false
   const trimmed = extensionId.trim()
   if (!trimmed) {
-    if (announce) {
-      publishWebsiteConnectResult('failed')
-    }
     return 'failed'
   }
 
@@ -81,17 +75,11 @@ export async function runExtensionConnectFromWebsite(
       : `connect-${Date.now()}-${Math.random().toString(36).slice(2)}`
 
   const outcome = await runWithConnectMutex(async (): Promise<ExtensionConnectStatus> => {
-    if (announce) {
-      publishWebsiteConnectAck()
-    }
     primeExtensionConnectPending(trimmed)
 
     const session = await getSession()
     if (!session?.access_token || !session.user?.id) {
       clearExtensionConnectParams()
-      if (announce) {
-        publishWebsiteConnectResult('no_session')
-      }
       return 'no_session'
     }
 
@@ -108,37 +96,21 @@ export async function runExtensionConnectFromWebsite(
 
     if (result.status === 'account_mismatch') {
       clearExtensionConnectParams()
-      if (announce) {
-        publishWebsiteConnectResult('account_mismatch')
-      }
       return 'account_mismatch'
     }
 
     if (result.status !== 'ok') {
       clearExtensionConnectParams()
       if (result.status === 'failed' && result.error === 'device_token_rejected') {
-        if (announce) {
-          publishWebsiteConnectResult('device_token_rejected')
-        }
         return 'device_token_rejected'
-      }
-      if (announce) {
-        publishWebsiteConnectResult('failed')
       }
       return 'failed'
     }
 
-    if (announce) {
-      publishWebsiteConnectResult('ok')
-    }
     return 'ok'
   })
 
   if (outcome === 'busy') {
-    if (announce) {
-      publishWebsiteConnectAck()
-      publishWebsiteConnectResult('busy')
-    }
     return 'busy'
   }
   return outcome

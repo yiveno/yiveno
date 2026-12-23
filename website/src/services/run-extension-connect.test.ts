@@ -1,19 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const {
-  getSessionMock,
-  mintAndHandoffMock,
-  primeMock,
-  clearPendingMock,
-  publishAckMock,
-  publishResultMock
-} = vi.hoisted(() => ({
+const { getSessionMock, mintAndHandoffMock, primeMock, clearPendingMock } = vi.hoisted(() => ({
   getSessionMock: vi.fn(),
   mintAndHandoffMock: vi.fn(),
   primeMock: vi.fn(),
-  clearPendingMock: vi.fn(),
-  publishAckMock: vi.fn(),
-  publishResultMock: vi.fn()
+  clearPendingMock: vi.fn()
 }))
 
 vi.mock('./auth', () => ({
@@ -25,11 +16,6 @@ vi.mock('./extension-auth-handoff', () => ({
   extractProfileFromUserMetadata: () => ({}),
   registerAndHandoffDeviceToExtension: mintAndHandoffMock,
   primeExtensionConnectPending: primeMock
-}))
-
-vi.mock('./ui-bridge', () => ({
-  publishWebsiteConnectAck: publishAckMock,
-  publishWebsiteConnectResult: publishResultMock
 }))
 
 import {
@@ -54,8 +40,6 @@ describe('runExtensionConnectFromWebsite', () => {
     getSessionMock.mockResolvedValue(null)
     const status = await runExtensionConnectFromWebsite('ext-id-1')
     expect(status).toBe('no_session')
-    expect(publishAckMock).toHaveBeenCalled()
-    expect(publishResultMock).toHaveBeenCalledWith('no_session')
     expect(clearPendingMock).toHaveBeenCalled()
     expect(mintAndHandoffMock).not.toHaveBeenCalled()
   })
@@ -69,7 +53,6 @@ describe('runExtensionConnectFromWebsite', () => {
     const status = await runExtensionConnectFromWebsite('ext-id-1')
     expect(status).toBe('ok')
     expect(primeMock).toHaveBeenCalledWith('ext-id-1')
-    expect(publishResultMock).toHaveBeenCalledWith('ok')
     expect(mintAndHandoffMock).toHaveBeenCalledWith(
       expect.objectContaining({
         websiteAccessToken: 'at',
@@ -88,7 +71,6 @@ describe('runExtensionConnectFromWebsite', () => {
     const status = await runExtensionConnectFromWebsite('ext-id-1')
     expect(status).toBe('account_mismatch')
     expect(clearPendingMock).toHaveBeenCalled()
-    expect(publishResultMock).toHaveBeenCalledWith('account_mismatch')
   })
 
   it('device_token_rejected → 透传专属状态', async () => {
@@ -103,7 +85,6 @@ describe('runExtensionConnectFromWebsite', () => {
     const status = await runExtensionConnectFromWebsite('ext-id-1')
     expect(status).toBe('device_token_rejected')
     expect(clearPendingMock).toHaveBeenCalled()
-    expect(publishResultMock).toHaveBeenCalledWith('device_token_rejected')
   })
 
   it('P0-20：无 locks 时并发第二路 busy，device-register 只调一次', async () => {
@@ -124,7 +105,6 @@ describe('runExtensionConnectFromWebsite', () => {
     await vi.waitFor(() => expect(mintAndHandoffMock).toHaveBeenCalledTimes(1))
     const second = await runExtensionConnectFromWebsite('ext-id-2')
     expect(second).toBe('busy')
-    expect(publishResultMock).toHaveBeenCalledWith('busy')
     expect(mintAndHandoffMock).toHaveBeenCalledTimes(1)
 
     releaseFirst()
