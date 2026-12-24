@@ -45,7 +45,7 @@ const repoRoot = resolve(scriptDir, '../..')
 /** 从仓库根 / extension 本地 env 注入缺失变量（不覆盖已有）。 */
 function loadLocalEnvFiles(): void {
   const roots = [repoRoot, resolve(scriptDir, '..')]
-  const names = ['.env.shared.local', '.env.development.local', '.env.local']
+  const names = ['.env.development.local', '.env.local']
   for (const root of roots) {
     for (const name of names) {
       const path = resolve(root, name)

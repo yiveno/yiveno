@@ -269,22 +269,22 @@ const KEY_META_OVERRIDES = Object.freeze({
   },
   TURNSTILE_SECRET_KEY: {
     category: 'secret',
-    targets: 'shared → worker',
+    targets: 'profile → worker',
     authority: 'Worker 必需 secret；与 Supabase Attack Protection 使用同一 secret'
   },
   PUBLIC_TURNSTILE_SITE_KEY: {
     category: 'public',
-    targets: 'shared → website',
+    targets: 'profile → website',
     authority: '公开 sitekey；同步 website/.env.development / .env.production / Pages'
   },
   DODO_PAYMENTS_ENVIRONMENT: {
     category: 'config',
-    targets: 'shared → worker；wrangler production.vars',
+    targets: 'profile → worker；wrangler production.vars',
     authority: '生产以 wrangler [env.production.vars] 为权威；dev-env 校验 API key 前缀'
   },
   EVAL_MINT_TOKEN: {
     category: 'secret',
-    targets: 'shared optional → worker production secret',
+    targets: 'profile optional → worker',
     authority: '可选；Actions 评测 mint；缺失时 mint 端点 503'
   },
   AI_ROUTING_MODE: {
@@ -294,7 +294,7 @@ const KEY_META_OVERRIDES = Object.freeze({
   },
   CF_AIG_RUN_TOKEN: {
     category: 'secret',
-    targets: 'shared/profile → worker',
+    targets: 'profile → worker',
     authority: 'Worker 必需；AI Gateway Run token（cf-aig-authorization）；deepseek 原生 BYOK 路径'
   },
   AI_GATEWAY_TOKEN: {
@@ -304,13 +304,13 @@ const KEY_META_OVERRIDES = Object.freeze({
   },
   DEEPSEEK_API_KEY: {
     category: 'secret',
-    targets: 'shared optional（eval / gateway-compat；不进 WORKER_KEYS 主路径）',
+    targets: 'profile optional（eval / gateway-compat）',
     authority:
       '原生 deepseek 已改 Gateway BYOK，Worker 主路径不读；留作 extension eval / gateway-compat；生产存量待验收后删'
   },
   CLOUDFLARE_API_TOKEN: {
     category: 'secret',
-    targets: 'shared optional（eval / Workers AI 本地调用；不进 WORKER_KEYS）',
+    targets: 'profile optional（eval / Workers AI）',
     authority: '本地源文件；Workers AI Read；eval harness 用，不进生产 Worker secrets'
   },
   MEDIA_R2_ACCESS_KEY_ID: {
@@ -378,7 +378,7 @@ function defaultTargets(key) {
   if (WEBSITE_KEYS.some(([t]) => t === key)) return 'website'
   if (WORKER_OPTIONAL_KEYS.includes(key)) return 'worker/.dev.vars.local → worker/.dev.vars'
   if (WORKER_KEYS.includes(key) || SHARED_OPTIONAL_KEYS.includes(key)) {
-    return 'shared/profile → worker'
+    return 'profile → worker'
   }
   if (LEGACY_PROFILE_KEYS.development.includes(key)) return 'profile'
   return 'source'
@@ -433,7 +433,7 @@ export const KEY_META = Object.freeze(
     })
 )
 
-/** .env.example 须覆盖的源键（shared + profile + website 源键）。 */
+/** .env.example 须覆盖的源键（profile + website 源键）。 */
 export const EXAMPLE_SOURCE_KEYS = Object.freeze([
   ...new Set([
     'SUPABASE_URL',

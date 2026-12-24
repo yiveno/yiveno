@@ -117,7 +117,7 @@ interface TopicProbeRow {
 /** 从仓库根 / extension 本地 env 注入缺失变量（不覆盖已有）。 */
 function loadLocalEnvFiles(): void {
   const roots = [repoRoot, resolve(scriptDir, '..')]
-  const names = ['.env.shared.local', '.env.development.local', '.env.local']
+  const names = ['.env.development.local', '.env.local']
   for (const root of roots) {
     for (const name of names) {
       const path = resolve(root, name)
@@ -517,7 +517,7 @@ ${input.verdictReason}
 | --- | --- |
 | HEAD | \`${input.head}\` |
 | 工作区 | 干净（评测开始时） |
-| \`OPENROUTER_API_KEY\` | 已从 \`.env.shared.local\` 加载（值不写入本报告） |
+| \`OPENROUTER_API_KEY\` | 已从 \`.env.development.local\` 加载（值不写入本报告） |
 | 分类主集 | \`INTENT_EVAL_MUST\` **38**（chitchat 18 / recall 12 / question 4 / instruction 4） |
 | 弱点附录 | pressure **p21–p24**（期望均为 recall；对照假设，非断言） |
 | 原 \`PARSE_GOLD_CASES\` / 11-05 快照 | **不作基线**（槽位集，非意图四类） |
@@ -589,7 +589,7 @@ export async function runDeciderFlashGateAEval(): Promise<void> {
 
   const openRouterKey = process.env.OPENROUTER_API_KEY?.trim()
   if (!openRouterKey) {
-    console.error('[decider-eval] 缺少 OPENROUTER_API_KEY（检查 .env.shared.local）')
+    console.error('[decider-eval] 缺少 OPENROUTER_API_KEY（检查 .env.development.local）')
     process.exitCode = 1
     return
   }

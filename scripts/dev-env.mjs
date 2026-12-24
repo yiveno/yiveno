@@ -6,8 +6,9 @@
  * 否则 Bun 会自动灌入 `.env.development.local` 等，经 process.env 合并后污染 production profile。
  * Pages 后台机密仍在 process.env，不受 --no-env-file 影响。
  *
- * 生成文件为纯输出：不从 worker/.dev.vars 回填源 env。
- * 本地调参写 worker/.dev.vars.local（仅 WORKER_OPTIONAL_KEYS）。
+ * 生成文件为纯输出：不从 worker/.dev.vars 回填源 env；手改生成产物会在下次 sync 被覆盖。
+ * 机密与三方键只写 profile 源：`.env.development.local` / `.env.production.local`（已退役 `.env.shared.local`）。
+ * 本地 Worker 调参写 worker/.dev.vars.local（仅 WORKER_OPTIONAL_KEYS）。
  */
 
 import fs from 'node:fs/promises'
@@ -26,6 +27,7 @@ import {
 } from './env-manifest.mjs'
 
 const repoRoot = path.resolve(import.meta.dirname, '..')
+/** @deprecated 单层迁移后不得再存在；存在则 env:check 失败 */
 const envSharedPath = path.join(repoRoot, '.env.shared.local')
 const envLegacyDevPath = path.join(repoRoot, '.env.local')
 const envDevelopmentPath = path.join(repoRoot, '.env.development.local')
@@ -275,21 +277,16 @@ function omitSupabaseProfileKeys(env) {
 async function loadSourceEnv(profile, options = {}) {
   const applyProcessEnv = options.applyProcessEnv !== false
   const legacyEnv = await readEnvFile(envLegacyDevPath)
-  const sharedFileEnv = omitSupabaseProfileKeys(await readEnvFile(envSharedPath))
-  const sharedEnv = {
-    ...pickEnv(legacyEnv, LEGACY_SHARED_FALLBACK_KEYS),
-    ...sharedFileEnv
-  }
   const profilePath = getProfileSourcePath(profile)
   const profileFileEnv = await readEnvFile(profilePath)
   const profileEnv = {
+    ...pickEnv(legacyEnv, LEGACY_SHARED_FALLBACK_KEYS),
     ...pickEnv(legacyEnv, LEGACY_PROFILE_KEYS[profile]),
     ...profileFileEnv
   }
 
-  // Supabase 三键只认本 profile 源文件；shared / legacy 一律忽略
+  // Supabase 三键只认本 profile 源文件；legacy 回落不得覆盖 profile 文件
   for (const key of SUPABASE_PROFILE_KEYS) {
-    delete sharedEnv[key]
     if (profileFileEnv[key]) profileEnv[key] = profileFileEnv[key]
     else delete profileEnv[key]
   }
@@ -309,9 +306,8 @@ async function loadSourceEnv(profile, options = {}) {
     }
   }
 
-  // 文件在前，process.env 非空覆盖——供 Pages Git 构建无本地 env 文件时注入
+  // profile 源在前，process.env 非空覆盖——供 Pages Git 构建无本地 env 文件时注入
   return {
-    ...sharedEnv,
     ...profileEnv,
     ...processOverrides
   }
@@ -776,7 +772,6 @@ function printCheck(profile, env, options = {}) {
  */
 async function verifyGeneratedFiles(options, fileOnlyNormalized, optionalOverlay) {
   const hasLocalSources =
-    (await pathExists(envSharedPath)) ||
     (await pathExists(getProfileSourcePath(options.profile))) ||
     (await pathExists(envLegacyDevPath))
 
@@ -965,17 +960,13 @@ async function runCheck(options) {
     }
   }
 
-  // shared 残留 Supabase 三键 → 报错提示迁移（值已忽略，但仍须清源文件）
-  let sharedLeakOk = true
+  // 退役 shared 层：文件存在即失败（防 env:sync 与「写哪一层」再漂移）
+  let sharedLayerOk = true
   if (await pathExists(envSharedPath)) {
-    const sharedRaw = await readEnvFile(envSharedPath)
-    const leaked = SUPABASE_PROFILE_KEYS.filter(key => Boolean(sharedRaw[key]))
-    if (leaked.length) {
-      console.log(
-        `ERR ${leaked.join(', ')} must not remain in .env.shared.local; move to .env.development.local / .env.production.local`
-      )
-      sharedLeakOk = false
-    }
+    console.log(
+      'ERR .env.shared.local is retired; run bun run env:migrate:single-layer then bun run env:sync:dev'
+    )
+    sharedLayerOk = false
   }
 
   const staleOk = await verifyGeneratedFiles(options, fileOnlyNormalized, optionalOverlay)
@@ -984,7 +975,7 @@ async function runCheck(options) {
     wranglerAuthorityVars,
     wranglerError
   })
-  return overlayOk && sharedLeakOk && staleOk && checkOk
+  return overlayOk && sharedLayerOk && staleOk && checkOk
 }
 
 async function main() {

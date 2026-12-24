@@ -344,4 +344,4 @@ Background **无** `window` / `document` / `localStorage`。用全局 `setTimeou
 
 ## 环境变量
 
-只改 `.env.shared.local` / `.env.development.local` / `.env.production.local` 后跑 `env:sync:*`；**禁止**手改 `.env.runtime/*`、`worker/.dev.vars`、`website/.env.*`。细则见 `docs/ENVIRONMENT.md`。
+机密与三方键只改 `.env.development.local` / `.env.production.local`（已退役 `.env.shared.local`）；改后跑 `env:sync:*`。**禁止**手改 `.env.runtime/*`、`worker/.dev.vars`、`website/.env.*`（生成物会被 sync 覆盖）。细则见 `docs/ENVIRONMENT.md`。

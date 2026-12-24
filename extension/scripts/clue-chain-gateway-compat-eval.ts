@@ -8,7 +8,7 @@
  *   cd extension && bun scripts/clue-chain-gateway-compat-eval.mjs --arm=glm
  *
  * 环境：
- * - groq：`.env.shared.local` 的 `GROQ_API_KEY`
+ * - groq：`.env.development.local` 的 `GROQ_API_KEY`
  * - glm（Workers AI）：须 `CLOUDFLARE_API_TOKEN`（Account → Workers AI → Read）；
  *   官方 Gateway Unified API 模型串 `workers-ai/@cf/zai-org/glm-4.7-flash`
  * - Gateway 账号/id 从 worker/wrangler.toml `[vars]` 读（非凭据，不打印）
@@ -144,7 +144,7 @@ const ARM_CONFIGS: Record<EvalArm, ArmConfig> = {
 
 function loadLocalEnvFiles(): void {
   const roots = [repoRoot, extensionRoot]
-  const names = ['.env.shared.local', '.env.development.local', '.env.local', 'worker/.dev.vars']
+  const names = ['.env.development.local', '.env.local', 'worker/.dev.vars']
   for (const root of roots) {
     for (const name of names) {
       // worker/.dev.vars 相对 repoRoot

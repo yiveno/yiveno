@@ -76,7 +76,7 @@ brew install mprocs
 
 只维护 3 个源文件：
 
-- `.env.shared.local`
+- `.env.development.local` / `.env.production.local`（profile 单层源；已退役 `.env.shared.local`）
 - `.env.development.local`
 - `.env.production.local`
 
@@ -98,7 +98,7 @@ bun run env:check:prod
 
 规则：
 
-- 第三方共享值放 `.env.shared.local`
+- 第三方机密与 Worker secret 放对应 profile 源（本地开发 → `.env.development.local`）
 - `localhost` 只允许出现在 development
 - 正式域名只允许出现在 production
 

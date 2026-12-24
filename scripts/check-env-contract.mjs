@@ -225,13 +225,9 @@ function checkSupabaseProfileSplit() {
   }
 
   if (fs.existsSync(envSharedPath)) {
-    const shared = readLocalEnvFile(envSharedPath)
-    const leaked = SUPABASE_PROFILE_KEYS.filter(key => Boolean(shared[key]))
-    if (leaked.length) {
-      fail(
-        `${leaked.join(', ')} must not remain in .env.shared.local; move to .env.development.local / .env.production.local`
-      )
-    }
+    fail(
+      '.env.shared.local is retired (env-single-layer); run bun run env:migrate:single-layer or remove the file'
+    )
   }
 
   /** @type {Record<string, string> | undefined} */

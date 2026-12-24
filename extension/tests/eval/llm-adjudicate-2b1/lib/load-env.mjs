@@ -34,7 +34,7 @@ function loadEnvFile(path) {
 
 export function loadProbeEnv() {
   loadEnvFile(resolve(repoRoot, 'worker/.dev.vars'))
-  for (const name of ['.env.shared.local', '.env.development.local', '.env.local']) {
+  for (const name of ['.env.development.local', '.env.local']) {
     loadEnvFile(resolve(repoRoot, name))
   }
 }

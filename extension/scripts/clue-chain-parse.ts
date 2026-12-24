@@ -68,7 +68,7 @@ const runsDir = resolve(extensionRoot, 'tests/eval/clue-chain/runs')
 
 function loadLocalEnvFiles(): void {
   const roots = [repoRoot, extensionRoot]
-  const names = ['.env.shared.local', '.env.development.local', '.env.local']
+  const names = ['.env.development.local', '.env.local']
   for (const root of roots) {
     for (const name of names) {
       const path = resolve(root, name)

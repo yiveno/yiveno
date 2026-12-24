@@ -83,7 +83,7 @@ type TokenSource = 'env' | 'worker_mint' | 'supabase_admin_mint' | 'extension_br
 
 function loadLocalEnvFiles(): void {
   const roots = [repoRoot, resolve(scriptDir, '..')]
-  const names = ['.env.shared.local', '.env.development.local', '.env.local']
+  const names = ['.env.development.local', '.env.local']
   for (const root of roots) {
     for (const name of names) {
       const path = resolve(root, name)
@@ -739,7 +739,7 @@ export async function runRetrievalAblationRealCli(): Promise<void> {
         '合法路径：',
         '  1) export RETRIEVAL_ABLATION_ACCESS_TOKEN=<扩展 getWorkerApiAccessToken>',
         '  2) RETRIEVAL_ABLATION_MINT_TOKEN → Worker /api/eval/mint-session（Actions 推荐）',
-        '  3) 本机 .env.shared.local 含 SUPABASE_* 时 admin mint JWT → device-register 兑 ydt_',
+        '  3) 本机 .env.development.local 含 SUPABASE_* 时 admin mint JWT → device-register 兑 ydt_',
         '  4) RETRIEVAL_ABLATION_TOKEN_BRIDGE=1 经 localhost 接收扩展推送',
         '不得用 fake embedding 代替本实验结论。'
       ].join('\n')

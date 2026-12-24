@@ -42,7 +42,7 @@ bunx wrangler secret put MEDIA_R2_ACCESS_KEY_ID --env production
 bunx wrangler secret put MEDIA_R2_SECRET_ACCESS_KEY --env production
 ```
 
-本地 `wrangler dev`：同名键写入 `.env.production.local` / profile，经 `env:sync` 进 `worker/.dev.vars`（见 `docs/ENVIRONMENT.md` · `MEDIA_R2_*`）。
+本地 `wrangler dev`：`MEDIA_R2_ACCESS_KEY_ID` / `MEDIA_R2_SECRET_ACCESS_KEY` 写入 **`.env.development.local`**（勿手改 `worker/.dev.vars`），`bun run env:sync:dev` 生成 `worker/.dev.vars`（见 `docs/ENVIRONMENT.md`）。
 
 门禁：`bun run --cwd worker check:prod-secrets`（成组缺失 WARN；只配一半 ERR）。
 
