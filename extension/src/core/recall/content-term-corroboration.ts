@@ -792,18 +792,15 @@ export function minDistinctiveCompactHitsForStrongDelivery(
   return Math.max(Math.ceil(distinctiveTotalCount / 2), absentDistinctiveCount + 1)
 }
 
-/** contentAbsent≥2 时 bridge 强出口紧凑命中下限（与 content 对称现算 bridge 核）。 */
+/** contentAbsent≥2 时 bridge 强出口紧凑命中下限：固定 2（不按 bridge 核总数 ceil(|D|/2) 抬高 · 纠错十二）。 */
 export function minDistinctiveBridgeCompactHitsForStrongDelivery(
-  bridgeTerms: readonly string[],
-  options?: {
+  _bridgeTerms: readonly string[],
+  _options?: {
     termDocumentFrequency?: ReadonlyMap<string, number>
     corpusDocumentCount?: number
+    contentAbsentDistinctiveCount?: number
   }
 ): number {
-  const meta = computeDistinctiveContentMeta(bridgeTerms, options)
-  if (meta.absentDistinctiveCount >= 2 && meta.distinctiveTotalCount >= 3) {
-    return Math.max(2, Math.ceil(meta.distinctiveTotalCount / 2))
-  }
   return 2
 }
 
@@ -1030,7 +1027,7 @@ export function countItemContentTermCorroboration(
  * 弱佐证（仅长正文单撞、仅 bridge+类型、核心词缺席的标题/附注泛词撞、泛词 alone、
  * 非区分性 bridge 紧凑撞、覆盖率不足的单核命中）可入检索池，**不得以任何档位出卡**。
  * 交付：区分性 content 紧凑覆盖率门（纠错十：nDoc≥30 或 小库 CJK 多核缺席）；或 bridge 按 content absent 分档强出口
- * （absent≥1：bridge 强出口须标题类命中；absent&lt;2：紧凑≥2 或≥1+强语义；absent≥2：bridge 现算核对称覆盖率 max(2,ceil)）；
+ * （absent≥1：bridge 强出口须标题类命中；absent&lt;2：紧凑≥2 或≥1+强语义；absent≥2：bridge 固定紧凑≥2）；
  * 覆盖率门开且 absent≥1 时 content 强出口禁纯 note；absent=0+noteHint 附注找回不变；其余交纯语义 ≥0.60。
  *
  * **noteMatches：** 生产开关关。入池仍可由 {@link countItemContentTermCorroboration}
@@ -1098,10 +1095,10 @@ export function itemHasStrongDeliveryCorroboration(
       return true
     }
   } else {
-    const minBridgeHits = minDistinctiveBridgeCompactHitsForStrongDelivery(
-      bridge,
-      distinctivenessOpts
-    )
+    const minBridgeHits = minDistinctiveBridgeCompactHitsForStrongDelivery(bridge, {
+      ...distinctivenessOpts,
+      contentAbsentDistinctiveCount: contentAbsent
+    })
     if (bridgeCompact >= minBridgeHits) {
       return true
     }

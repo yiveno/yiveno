@@ -18,8 +18,9 @@ export const MEMORY_ENRICHMENT_BACKFILL_STORAGE_KEY = 'yiveno.memoryEnrichmentBa
  * v11：video 以合并后 tags 为准保护 LLM video；闭集 slug keywords 与 tags 同步 scrub。
  * v12：互斥 objectType tag 无需 summary、enrichment 未主张媒体时保非媒体（纠错十）。
  * v13：双媒体按 title/summary/note 实证消解；主题 tag+末尾 song 无实证 scrub；单闭集+summary 全保护（纠错十一）。
+ * v14：单闭集媒体 tag+summary 须媒体实证才保；云 pull 写回前 merge scrub（纠错十二）。
  */
-export const MEMORY_ENRICHMENT_BACKFILL_VERSION = 13
+export const MEMORY_ENRICHMENT_BACKFILL_VERSION = 14
 
 export const MemoryEnrichmentBackfillStateSchema = z.object({
   version: z.number().int().nonnegative(),

@@ -367,8 +367,28 @@ export function mapLlmProposalToParsedClue(
       break
     }
   }
+  const promoteBlocklist = new Set<string>()
+  for (const phrase of [...fitContext, ...softAvoidContext]) {
+    for (const token of normalizeRecallText(phrase).split(/[^\p{L}\p{N}]+/u)) {
+      if (token) {
+        promoteBlocklist.add(token)
+      }
+    }
+  }
+  if (clueImpliesSongObjectType(normalized)) {
+    for (const surface of songObjectTypeCompoundSurfacesInClue(normalized)) {
+      for (const token of normalizeRecallText(surface).split(/[^\p{L}\p{N}]+/u)) {
+        if (token) {
+          promoteBlocklist.add(token)
+        }
+      }
+      promoteBlocklist.add(normalizeRecallText(surface))
+    }
+  }
   // 线索原文已出现的 bridge → content（防英文 content + 单中文 bridge 整类空）
-  const promotedSlots = promoteClueSurfaceBridgeTermsToContent(clue, contentTerms, bridgeRaw)
+  const promotedSlots = promoteClueSurfaceBridgeTermsToContent(clue, contentTerms, bridgeRaw, {
+    additionalPromoteBlocklist: promoteBlocklist
+  })
   contentTerms = promotedSlots.contentTerms
   // 有类型约束且 content 已空（情歌剥空 / 动词+类型只剩锚）→ 清 bridge 打通约束邻域
   // 无类型时保留纯 bridge（retrieval-only；hasContent 不因 bridge 抬高）

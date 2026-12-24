@@ -20,6 +20,7 @@ import {
 import { synthesizeUnbackfilledBookmarkNotes } from '@/application/sync/synthesize-unbackfilled-bookmark-notes'
 import { isBookmarkNoteTombstone } from '@/core/memory/bookmark-note-annotation'
 import type { MemoryItem } from '@/core/memory/memory-item'
+import { scrubMemoryItemsForPersist } from '@/core/memory/enrich-memory-clues'
 import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
 import { mergeMemoryItemsByUpdatedAt } from '@/core/memory/merge-memory-items-by-updated-at'
 import { computeNextPushedAtFromContinuousPrefix } from '@/core/memory/compute-next-pushed-at'
@@ -1894,7 +1895,8 @@ export async function handleSyncMergeLocalAndRemote(
     if (await shouldDiscardStaleMemorySyncWrite('sync_merge_idb', gen)) {
       return { ok: false, errorCode: 'SYNC_MERGE_FAILED', error: 'generation_invalidated' }
     }
-    await memoryItemRepository.replaceOwnerItems(binding.accountId, merged)
+    const mergedForPersist = scrubMemoryItemsForPersist(merged)
+    await memoryItemRepository.replaceOwnerItems(binding.accountId, mergedForPersist)
     // 云端并集写回本机后 bump，可见壳（Side Panel / Vault）重探，避免卡空态
     void bumpMemoryVaultRevision().catch(error => {
       logger.warn('MemorySync', '库修订信号更新失败', error)
@@ -2376,7 +2378,7 @@ async function runIncrementalMemorySync(generation: {
     }
 
     if (changedLocally.length > 0) {
-      await memoryItemRepository.putMany(changedLocally)
+      await memoryItemRepository.putMany(scrubMemoryItemsForPersist(changedLocally))
       // 增量 pull 写回本机后 bump，可见壳重探
       void bumpMemoryVaultRevision().catch(error => {
         logger.warn('MemorySync', '库修订信号更新失败', error)
@@ -2871,7 +2873,10 @@ export async function handleSyncReplaceWithRemote(
       return { ok: false, errorCode: 'SYNC_REPLACE_REMOTE_FAILED', error: 'generation_invalidated' }
     }
     // 条目替换；裁剪图 / 页预览 / 画像事实保留，仅联动清被移除条目派生
-    const written = await memoryItemRepository.replaceOwnerItems(binding.accountId, merged)
+    const written = await memoryItemRepository.replaceOwnerItems(
+      binding.accountId,
+      scrubMemoryItemsForPersist(merged)
+    )
     // 云盖本机写回后 bump（含云端真 0 条），可见壳重探并收起同步中空态
     void bumpMemoryVaultRevision().catch(error => {
       logger.warn('MemorySync', '库修订信号更新失败', error)

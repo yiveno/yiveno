@@ -343,6 +343,7 @@ function scrubStaleObjectTypeTags(input: {
   const singleClosedWithSummary =
     input.hasSummary &&
     loneClosed &&
+    (!MUTEX_MEDIA_OBJECT_TYPE_TAGS.has(loneClosed) || empiricalMedia.has(loneClosed)) &&
     !(hasThemeTags && loneClosed === 'song' && !empiricalMedia.has('song'))
       ? loneClosed
       : null
@@ -449,4 +450,27 @@ export function mergeEnrichmentIntoMemoryItem(item: MemoryItem): {
       }
     }
   }
+}
+
+/** 标题 / summary / 附注拼出的类型实证 blob（与 scrub 同源）。 */
+export function buildMemoryItemEnrichmentScrubBlob(item: MemoryItem): string {
+  const titleForScrub =
+    item.type === 'bookmark'
+      ? item.payload.title
+      : item.payload.pageTitle.trim() || item.clues.title?.trim() || undefined
+  return buildEnrichmentScrubEvidenceBlob({
+    title: titleForScrub,
+    summary: item.clues.summary,
+    note: item.clues.note
+  })
+}
+
+/** 条目在 scrub blob 上经规则仍成立的互斥媒体类型（song/video）。 */
+export function memoryItemEmpiricalMediaObjectTypes(item: MemoryItem): Set<string> {
+  return empiricalMediaObjectTypes(buildMemoryItemEnrichmentScrubBlob(item))
+}
+
+/** 云 pull / 本机写 IDB 前统一规则 merge+scrub，避免陈旧 clues.tags 绕过回填复活。 */
+export function scrubMemoryItemsForPersist(items: readonly MemoryItem[]): MemoryItem[] {
+  return items.map(item => mergeEnrichmentIntoMemoryItem(item).item)
 }

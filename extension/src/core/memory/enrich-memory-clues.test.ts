@@ -330,7 +330,7 @@ describe('mergeEnrichmentIntoMemoryItem', () => {
     expect(merged.item.clues.tags).toContain('page')
   })
 
-  it('v9：有 summary 的 song tag 不被规则 scrub 清掉（Apple Music）', () => {
+  it('v14：单 song+summary 须有媒体实证才保留（QQ音乐 summary）', () => {
     const item = createBookmarkMemoryItem({
       ...baseContext,
       payload: {
@@ -343,7 +343,7 @@ describe('mergeEnrichmentIntoMemoryItem', () => {
       clues: {
         ...item.clues,
         tags: ['song', 'bookmark'],
-        summary: 'Jay Chou track on Apple Music'
+        summary: 'QQ音乐曲目页：晴天，周杰伦'
       }
     }
     const merged = mergeEnrichmentIntoMemoryItem(withSummary)

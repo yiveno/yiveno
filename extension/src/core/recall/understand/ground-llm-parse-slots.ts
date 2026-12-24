@@ -457,9 +457,14 @@ export function preserveVideoGenreContentTerms(
 export function promoteClueSurfaceBridgeTermsToContent(
   clue: string,
   contentTerms: readonly string[],
-  bridgeTerms: readonly string[]
+  bridgeTerms: readonly string[],
+  options?: {
+    /** 已消费曲目复合 / fitContext 等：禁止升 content、不留 bridge（防理解层回灌）。 */
+    additionalPromoteBlocklist?: ReadonlySet<string>
+  }
 ): { contentTerms: string[]; bridgeTerms: string[] } {
   const normalizedClue = normalizeRecallText(clue)
+  const extraBlock = options?.additionalPromoteBlocklist ?? new Set<string>()
   const contentOut: string[] = []
   const contentSeen = new Set<string>()
   for (const term of contentTerms) {
@@ -481,9 +486,11 @@ export function promoteClueSurfaceBridgeTermsToContent(
     if (!normalized || bridgeSeen.has(normalized) || contentSeen.has(normalized)) {
       continue
     }
-    const blocked = BRIDGE_PROMOTE_BLOCKLIST.has(normalized) && !genreAllow.has(normalized)
+    const blocked =
+      (BRIDGE_PROMOTE_BLOCKLIST.has(normalized) && !genreAllow.has(normalized)) ||
+      extraBlock.has(normalized)
     if (blocked) {
-      // 泛类型 / 动词 filler：丢弃，不升 content、不留 bridge
+      // 泛类型 / 动词 filler / 已消费槽：丢弃，不升 content、不留 bridge
       continue
     }
     if (normalizedClue && clueHasSurface(normalizedClue, normalized)) {

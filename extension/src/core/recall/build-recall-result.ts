@@ -24,6 +24,7 @@ import {
 import type { NoteMatchSet } from '@/core/recall/note-match'
 import type { RecallObjectType, TopicDescriptor } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
+import { memoryItemEmpiricalMediaObjectTypes } from '@/core/memory/enrich-memory-clues'
 import type { MemoryItem } from '@/core/memory/memory-item'
 
 /**
@@ -158,6 +159,49 @@ export function preferNonExcerptTypeSelectionHead(matches: readonly RecallMatch[
   const [alt] = next.splice(altIndex, 1)
   next.unshift(alt!)
   return next
+}
+
+/**
+ * 纯约束邻域（无 content/bridge）：池内已有合格媒体书签时，
+ * 仅靠存量 tag 的摘录须让位（无媒体实证则整段降序至书签之后）。
+ */
+function orderPureConstraintMediaTypeSelection(
+  matches: readonly RecallMatch[],
+  typeAnchor: RecallObjectType,
+  matchesObjectTypeForHardGate: (item: MemoryItem, objectType: RecallObjectType) => boolean
+): RecallMatch[] {
+  if (matches.length === 0 || !isMediaTypeAnchor(typeAnchor)) {
+    return preferNonExcerptTypeSelectionHead(matches)
+  }
+  const hasQualifiedBookmark = matches.some(
+    match => match.item.type === 'bookmark' && matchesObjectTypeForHardGate(match.item, typeAnchor)
+  )
+  if (!hasQualifiedBookmark) {
+    return preferNonExcerptTypeSelectionHead(matches)
+  }
+  const leading: RecallMatch[] = []
+  const empiricalExcerpts: RecallMatch[] = []
+  const staleTagExcerpts: RecallMatch[] = []
+  const trailing: RecallMatch[] = []
+  for (const match of matches) {
+    if (match.item.type === 'bookmark') {
+      leading.push(match)
+      continue
+    }
+    if (
+      match.item.type === 'text_excerpt' &&
+      itemHasExplicitObjectTypeTag(match.item, typeAnchor)
+    ) {
+      if (memoryItemEmpiricalMediaObjectTypes(match.item).has(typeAnchor)) {
+        empiricalExcerpts.push(match)
+      } else {
+        staleTagExcerpts.push(match)
+      }
+      continue
+    }
+    trailing.push(match)
+  }
+  return [...leading, ...empiricalExcerpts, ...trailing, ...staleTagExcerpts]
 }
 
 /**
@@ -381,7 +425,10 @@ export function buildRecallResult(
     const qualified = mediaSafeStrongGroups.filter(match =>
       itemQualifiesTypeSelectionDelivery(match.item, typeAnchor, matchesObjectTypeForHardGate)
     )
-    groups = preferNonExcerptTypeSelectionHead(qualified)
+    groups =
+      !hasCorroborationTerms && isMediaTypeAnchor(typeAnchor)
+        ? orderPureConstraintMediaTypeSelection(qualified, typeAnchor, matchesObjectTypeForHardGate)
+        : preferNonExcerptTypeSelectionHead(qualified)
   }
 
   if (groups.length === 0) {

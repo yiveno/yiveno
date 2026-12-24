@@ -20,6 +20,7 @@ import {
   buildContentTermDocumentFrequency,
   computeDistinctiveContentMeta,
   contentTermIdf,
+  minDistinctiveBridgeCompactHitsForStrongDelivery,
   minDistinctiveCompactHitsForStrongDelivery,
   shouldApplyContentCoverageStrongGate,
   CONTENT_TERM_HIGH_DF_COVERAGE_MAX,
@@ -31,8 +32,10 @@ import {
 import {
   detectObjectTypesFromText,
   enrichMemoryClues,
-  mergeEnrichmentIntoMemoryItem
+  mergeEnrichmentIntoMemoryItem,
+  scrubMemoryItemsForPersist
 } from '@/core/memory/enrich-memory-clues'
+import { MEMORY_ENRICHMENT_BACKFILL_VERSION } from '@/core/memory/memory-enrichment-backfill'
 import { mergeMemoryClueEnrichment } from '@/core/memory/merge-memory-clue-enrichment'
 import { serializeFitCandidateText } from '@/core/recall/adjudicate/serialize-adjudicate-candidate'
 import { shouldTriggerSane } from '@/core/recall/sane/should-trigger-sane'
@@ -1708,7 +1711,7 @@ describe('纠错七 · bridge 出口 / 子体裁空保留 / Lyria / fit / 覆盖
       ...appleBase,
       clues: {
         ...appleBase.clues,
-        summary: 'Jay Chou track on Apple Music',
+        summary: 'QQ音乐同步：晴天，周杰伦曲目',
         tags: ['song', 'bookmark']
       }
     }
@@ -1746,7 +1749,7 @@ describe('纠错七 · bridge 出口 / 子体裁空保留 / Lyria / fit / 覆盖
     expect(sadParsed.fitContext?.some(p => p.includes('悲伤'))).toBe(true)
 
     const fitText = serializeFitCandidateText(apple)
-    expect(fitText).toContain('Jay Chou track on Apple Music')
+    expect(fitText).toContain('QQ音乐同步')
   })
 
   it('动词对偶集合一致回归锁', () => {
@@ -2366,7 +2369,7 @@ describe('纠错十一 · enrichment 类型证据 / 回填 v13', () => {
       url: 'https://music.apple.com/song/qingtian',
       tags: ['song', 'bookmark']
     })
-    item.clues.summary = 'Jay Chou track listing on Apple Music'
+    item.clues.summary = 'QQ音乐曲目页：晴天，周杰伦'
     const scrubbed = mergeEnrichmentIntoMemoryItem(item)
     expect(scrubbed.item.clues.tags).toContain('song')
     expect(memoryItemMatchesObjectType(scrubbed.item, 'song')).toBe(true)
@@ -2388,5 +2391,156 @@ describe('纠错十一 · enrichment 类型证据 / 回填 v13', () => {
 
   it('歌词 surface 仅 clueOnly，正文 enrichment 不因「歌词」误钉 song', () => {
     expect(detectObjectTypesFromText('歌词创作的第一原则')).not.toContain('song')
+  })
+})
+
+describe('纠错十二 · 交付门 / 回填 v14 / 云 pull scrub', () => {
+  it('Gmail 型单 song + summary 无主题无实证 → scrub', () => {
+    const gmailSongOnly = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0100',
+      title: 'FedEx delivery update',
+      text: 'Package status changed; no media.',
+      tags: ['song', 'shipping']
+    })
+    gmailSongOnly.clues.summary = 'Shipping notification thread, not audio.'
+    const scrubbed = mergeEnrichmentIntoMemoryItem(gmailSongOnly)
+    expect(scrubbed.item.clues.tags).not.toContain('song')
+    expect(scrubbed.item.clues.tags).toContain('shipping')
+  })
+
+  it('云 pull 仿真：scrubMemoryItemsForPersist 清旧 song tag，不复活', () => {
+    const remote = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0101',
+      title: 'Invoice #4412',
+      text: 'Payment due next week.',
+      tags: ['song', 'billing']
+    })
+    remote.clues.summary = 'Billing email snippet without music cues.'
+    const [persisted] = scrubMemoryItemsForPersist([remote])
+    expect(persisted!.clues.tags).not.toContain('song')
+    expect(persisted!.clues.tags).toContain('billing')
+  })
+
+  it('回填版本 v14', () => {
+    expect(MEMORY_ENRICHMENT_BACKFILL_VERSION).toBe(14)
+  })
+
+  it('情歌剥空：失恋 bridge 不回灌 content/bridge（与 X-04 同通道）', () => {
+    const parsed = mapLlmProposalToParsedClue(
+      '找首失恋的情歌',
+      {
+        intent: 'recall',
+        objectTypes: ['song'],
+        contentTerms: ['失恋', '情歌'],
+        bridgeTerms: ['heartbreak', 'love song', '失恋']
+      },
+      NOW_MS
+    )
+    expect(parsed.contentTerms).toEqual([])
+    expect(parsed.bridgeTerms ?? []).toEqual([])
+    expect(parsed.fitContext?.some(p => p.includes('失恋'))).toBe(true)
+  })
+
+  it('纯约束邻域：无实证 song 摘录降序；五月天型实证摘录可居书签前', () => {
+    const songBm = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0102',
+      title: '温柔 · 五月天',
+      url: 'https://music.example.com/wenrou',
+      tags: ['song']
+    })
+    const staleTag = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0103',
+      title: '失恋碎碎念',
+      text: '分手心情随笔',
+      tags: ['song', 'diary']
+    })
+    staleTag.clues.summary = 'Personal diary about breakup, not a track page.'
+    const maydayGood = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0104',
+      title: '温柔 - 五月天',
+      text: '摘录正文无关音乐字样',
+      tags: ['song', 'mandopop']
+    })
+    maydayGood.clues.summary = 'QQ音乐歌曲页：温柔，五月天。'
+    const staleScrub = mergeEnrichmentIntoMemoryItem(staleTag).item
+    const maydayScrub = mergeEnrichmentIntoMemoryItem(maydayGood).item
+    expect(staleScrub.clues.tags).not.toContain('song')
+
+    const parsed = parseRecallClue('悲伤的歌曲', { nowMs: NOW_MS })
+    const demote = recallByKeywordWithParsedClue([staleScrub, songBm], '悲伤的歌曲', {
+      nowMs: NOW_MS,
+      parsed
+    })
+    expect(demote.topPick?.item.id).toBe(songBm.id)
+
+    const nonSongBm = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0107',
+      title: '午后随笔',
+      url: 'https://example.com/essay',
+      tags: ['article']
+    })
+    const keep = recallByKeywordWithParsedClue([maydayScrub, nonSongBm], '悲伤的歌曲', {
+      nowMs: NOW_MS,
+      parsed
+    })
+    expect(keep.topPick?.item.id).toBe(maydayScrub.id)
+    expect(rankedIds(keep)).toContain(maydayScrub.id)
+  })
+
+  it('bridge 扩词 nDoc=100：2 区分性紧凑放行；1 仍拦；多核缺席不单桥+语义', () => {
+    const fillers = Array.from({ length: 99 }, (_, i) =>
+      bookmark({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-${(0xf000 + i).toString(16).padStart(12, '0')}`,
+        title: `noise digest ${i}`,
+        url: `https://example.com/n-${i}`
+      })
+    )
+    const target = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0105',
+      title: 'Polar aurora expedition log',
+      url: 'https://example.com/aurora-log'
+    })
+    const corpus = [...fillers, target]
+    const contentTerms = ['冰岛', '火山', '喷发']
+    const bridgeMany = [
+      'iceland',
+      'volcano',
+      'eruption',
+      'aurora',
+      'expedition',
+      'polar',
+      'arctic',
+      'glacier'
+    ]
+    const dfPack = buildContentTermDocumentFrequency(corpus, contentTerms, bridgeMany)
+    expect(dfPack.corpusDocumentCount).toBe(100)
+    expect(
+      minDistinctiveBridgeCompactHitsForStrongDelivery(bridgeMany, {
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount,
+        contentAbsentDistinctiveCount: 3
+      })
+    ).toBe(2)
+    expect(
+      itemHasStrongDeliveryCorroboration(target, contentTerms, undefined, {
+        bridgeTerms: bridgeMany,
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount,
+        strongSemanticItemIds: new Set([target.id])
+      })
+    ).toBe(true)
+    const weakBridgeHit = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0106',
+      title: 'Iceland tourism brochure',
+      url: 'https://example.com/iceland-brochure'
+    })
+    expect(
+      itemHasStrongDeliveryCorroboration(weakBridgeHit, contentTerms, undefined, {
+        bridgeTerms: bridgeMany,
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount,
+        strongSemanticItemIds: new Set([weakBridgeHit.id])
+      })
+    ).toBe(false)
   })
 })
