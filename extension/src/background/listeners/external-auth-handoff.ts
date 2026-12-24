@@ -70,14 +70,19 @@ async function applyExternalAuthDeviceHandoffUnlocked(
 
     const existingDevice = await getDeviceSession()
     const existingBinding = await getAccountBinding()
-    // 残留匿名 device（Worker 403 anonymous_not_allowed）：占位非真实账号，允许真实账号覆盖
+    // 残留死票：403 anonymous_not_allowed / 401 device_token_unauthorized 同等 invalid，允许换号覆盖
     let existingUserId = existingDevice?.userId?.trim() || existingBinding?.accountId?.trim() || ''
     if (existingDevice?.deviceToken && existingUserId) {
       const existingProbe = await probeDeviceSessionAlive(existingDevice.deviceToken)
-      if (existingProbe.kind === 'invalid' && existingProbe.reason === 'anonymous_not_allowed') {
-        logger.info('Auth', 'device handoff 覆盖残留匿名会话', {
+      if (
+        existingProbe.kind === 'invalid' &&
+        (existingProbe.reason === 'anonymous_not_allowed' ||
+          existingProbe.reason === 'device_token_unauthorized')
+      ) {
+        logger.info('Auth', 'device handoff 覆盖残留死票会话', {
           existingUserId,
-          incomingUserId
+          incomingUserId,
+          reason: existingProbe.reason
         })
         existingUserId = ''
       }
@@ -104,9 +109,9 @@ async function applyExternalAuthDeviceHandoffUnlocked(
       displayName: registerFields.displayName ?? null,
       avatarUrl: registerFields.avatarUrl ?? null
     })
-    // 落盘前用扩展当前 API 基址验令牌；拒绝则不写 session、不清旧会话（防跨环境死令牌）
+    // 落盘前用扩展当前 API 基址验令牌；仅 alive 放行；invalid/uncertain 均拒（不写半残）
     const alive = await probeDeviceSessionAlive(registerFields.deviceToken)
-    if (alive.kind === 'invalid') {
+    if (alive.kind !== 'alive') {
       flowFail('Auth', '官网 device handoff', startedAt, new Error('device_token_rejected'), {
         reason: alive.reason,
         deviceId: registerFields.deviceId,
@@ -125,13 +130,13 @@ async function applyExternalAuthDeviceHandoffUnlocked(
     if (stillAlive.kind === 'invalid') {
       logger.warn('Auth', 'device handoff 落盘后令牌已失效（疑官网超时回滚），撤回会话', {
         reason: stillAlive.reason,
-        deviceId: registerFields.deviceId
+        deviceId: registerFields.deviceId,
+        sameAccount
       })
       try {
         await clearDeviceSession()
-        if (!sameAccount) {
-          await clearAccountBinding()
-        }
+        // sameAccount 亦清 binding，避免 device 空 + binding 残留半残
+        await clearAccountBinding()
       } catch (rollbackError) {
         logger.warn('Auth', '撤回已失效 handoff 会话失败', rollbackError)
       }
@@ -139,6 +144,24 @@ async function applyExternalAuthDeviceHandoffUnlocked(
         reason: stillAlive.reason,
         deviceId: registerFields.deviceId,
         tokenProbe: 'post_write_invalid'
+      })
+      return { ok: false, error: 'device_token_rejected' }
+    }
+    if (stillAlive.kind === 'uncertain') {
+      logger.warn('Auth', 'device handoff 落盘后验票 uncertain，撤回会话不放行', {
+        reason: stillAlive.reason,
+        deviceId: registerFields.deviceId
+      })
+      try {
+        await clearDeviceSession()
+        await clearAccountBinding()
+      } catch (rollbackError) {
+        logger.warn('Auth', '撤回 uncertain handoff 会话失败', rollbackError)
+      }
+      flowFail('Auth', '官网 device handoff', startedAt, new Error('device_token_rejected'), {
+        reason: stillAlive.reason,
+        deviceId: registerFields.deviceId,
+        tokenProbe: 'post_write_uncertain'
       })
       return { ok: false, error: 'device_token_rejected' }
     }

@@ -221,6 +221,40 @@ describe('external auth handoff（device）', () => {
     probeDeviceSessionAliveMock
       .mockResolvedValueOnce({ kind: 'invalid', reason: 'anonymous_not_allowed' })
       .mockResolvedValueOnce({ kind: 'alive', reason: 'ok' })
+      .mockResolvedValueOnce({ kind: 'alive', reason: 'ok' })
+    const result = await applyExternalAuthDeviceHandoff(devicePayload({ userId: USER_B }))
+    expect(result).toEqual({ ok: true })
+    const setCalls = vi.mocked(chrome.storage.local.set).mock.calls
+    const flattened = Object.assign({}, ...setCalls.map(call => call[0] as StorageMap))
+    expect(flattened[DEVICE_SESSION_STORAGE_KEY]).toMatchObject({
+      userId: USER_B
+    })
+    expect(flattened[ACCOUNT_BINDING_STORAGE_KEY]).toMatchObject({
+      accountId: USER_B
+    })
+  })
+
+  it('P0：残留 401 死票 + 换号 handoff → 覆盖成功闭环', async () => {
+    vi.stubGlobal(
+      'chrome',
+      createChromeStorageMock({
+        [DEVICE_SESSION_STORAGE_KEY]: {
+          deviceToken: 'ydt_' + 'b'.repeat(64),
+          deviceId: DEVICE_B,
+          userId: USER_A,
+          createdAt: '2026-01-01T00:00:00.000Z'
+        },
+        [ACCOUNT_BINDING_STORAGE_KEY]: {
+          accountId: USER_A,
+          boundAt: '2026-01-01T00:00:00.000Z'
+        }
+      })
+    )
+    // 本机死票 401 → 视同可覆盖；入站 token 落盘前+后均 alive
+    probeDeviceSessionAliveMock
+      .mockResolvedValueOnce({ kind: 'invalid', reason: 'device_token_unauthorized' })
+      .mockResolvedValueOnce({ kind: 'alive', reason: 'ok' })
+      .mockResolvedValueOnce({ kind: 'alive', reason: 'ok' })
     const result = await applyExternalAuthDeviceHandoff(devicePayload({ userId: USER_B }))
     expect(result).toEqual({ ok: true })
     const setCalls = vi.mocked(chrome.storage.local.set).mock.calls
@@ -469,20 +503,43 @@ describe('external auth handoff（device）', () => {
     expect(chromeMock.store[ACCOUNT_BINDING_STORAGE_KEY]).toBeUndefined()
   })
 
-  it('probeDeviceSessionAlive uncertain → 仍落盘 ok', async () => {
+  it('P0：sameAccount 落盘后 invalid → 清 binding 不留半残', async () => {
+    const chromeMock = createChromeStorageMock({
+      [DEVICE_SESSION_STORAGE_KEY]: {
+        deviceToken: 'ydt_' + 'b'.repeat(64),
+        deviceId: DEVICE_B,
+        userId: USER_A,
+        createdAt: '2026-01-01T00:00:00.000Z'
+      },
+      [ACCOUNT_BINDING_STORAGE_KEY]: {
+        accountId: USER_A,
+        boundAt: '2026-01-01T00:00:00.000Z'
+      }
+    })
+    vi.stubGlobal('chrome', chromeMock)
+    // 本机票 alive（同账号）→ 入站落盘前 alive → 落盘后 invalid
+    probeDeviceSessionAliveMock
+      .mockResolvedValueOnce({ kind: 'alive', reason: 'ok' })
+      .mockResolvedValueOnce({ kind: 'alive', reason: 'ok' })
+      .mockResolvedValueOnce({ kind: 'invalid', reason: 'device_token_unauthorized' })
+
+    const result = await applyExternalAuthDeviceHandoff(devicePayload({ userId: USER_A }))
+    expect(result).toEqual({ ok: false, error: 'device_token_rejected' })
+    expect(chromeMock.store[DEVICE_SESSION_STORAGE_KEY]).toBeUndefined()
+    expect(chromeMock.store[ACCOUNT_BINDING_STORAGE_KEY]).toBeUndefined()
+  })
+
+  it('P0：probeDeviceSessionAlive uncertain → 拒收不落盘', async () => {
+    const chromeMock = createChromeStorageMock()
+    vi.stubGlobal('chrome', chromeMock)
     probeDeviceSessionAliveMock.mockResolvedValue({
       kind: 'uncertain',
       reason: 'http_503'
     })
     const result = await applyExternalAuthDeviceHandoff(devicePayload())
-    expect(result).toEqual({ ok: true })
-    const setCalls = vi.mocked(chrome.storage.local.set).mock.calls
-    expect(
-      setCalls.some(call => {
-        const items = call[0] as StorageMap
-        return DEVICE_SESSION_STORAGE_KEY in items
-      })
-    ).toBe(true)
+    expect(result).toEqual({ ok: false, error: 'device_token_rejected' })
+    expect(chromeMock.store[DEVICE_SESSION_STORAGE_KEY]).toBeUndefined()
+    expect(chromeMock.store[ACCOUNT_BINDING_STORAGE_KEY]).toBeUndefined()
   })
 
   it('已删除的反向接通消息 → invalid_handoff_payload', async () => {

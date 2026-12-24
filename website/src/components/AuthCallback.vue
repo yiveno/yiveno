@@ -11,11 +11,9 @@ import { buildPortalFailedHref, runPortalIntentAfterSignIn } from '../services/r
 import { getSupabase } from '../services/supabase'
 import {
   captureExtensionConnectParamsFromUrl,
-  extractProfileFromUserMetadata,
-  getPendingExtensionId,
-  registerAndHandoffDeviceToExtension,
-  type RegisterAndHandoffResult
+  getPendingExtensionId
 } from '../services/extension-auth-handoff'
+import { runExtensionConnectFromWebsite } from '../services/run-extension-connect'
 import { t } from '../i18n/t'
 
 /**
@@ -65,22 +63,9 @@ function redirectLoginError(code: string, detail?: string | null): void {
   window.location.href = `/login?${params.toString()}`
 }
 
-/** 用官网 session 注册 device token 并 handoff（失败不共享官网 refresh） */
-async function tryRegisterHandoff(session: Session): Promise<RegisterAndHandoffResult> {
-  const profile = extractProfileFromUserMetadata(
-    session.user.user_metadata as Record<string, unknown> | undefined
-  )
-  return registerAndHandoffDeviceToExtension({
-    websiteAccessToken: session.access_token,
-    userId: session.user.id,
-    ...(session.user.email ? { email: session.user.email } : {}),
-    ...profile
-  })
-}
-
 /**
  * 登录成功收尾优先级（工具页）：
- * 1) 本次 connect_extension → device-register + handoff → 立刻 local signOut → 登录页接通完成态
+ * 1) 本次 connect_extension → 经锁 device-register + handoff → 立刻 local signOut → 登录页接通完成态
  * 2) intent=portal → 兑 portalUrl → local signOut → 跳 Dodo Portal
  * 3) 有 next / subscribe → 回跳官网意图（会话留给结账；结账终态再 signOut）
  * 4) 无意图 → signOut + 回登录引导（禁止常驻会话落定价页）
@@ -91,8 +76,9 @@ async function finishWithSession(session: Session): Promise<void> {
 
   if (pendingConnect) {
     status.value = t('login.status.connectingExtension')
-    const handoff = await tryRegisterHandoff(session)
-    if (handoff.status === 'ok') {
+    // 全站唯一 device-register 入口：经 navigator.locks 互斥层
+    const connectStatus = await runExtensionConnectFromWebsite(pendingConnect)
+    if (connectStatus === 'ok') {
       try {
         await signOut()
         console.warn('[AuthCallback] Connect 终态已 local signOut')
@@ -102,7 +88,7 @@ async function finishWithSession(session: Session): Promise<void> {
       window.location.href = '/login?extension_connected=1'
       return
     }
-    if (handoff.status === 'account_mismatch') {
+    if (connectStatus === 'account_mismatch') {
       status.value = t('login.status.connectAccountMismatch')
       window.setTimeout(() => {
         void redirectConnectFailed('account_mismatch')
@@ -110,8 +96,7 @@ async function finishWithSession(session: Session): Promise<void> {
       return
     }
     status.value = t('login.status.connectFailed')
-    const failCode =
-      handoff.status === 'failed' && handoff.error?.trim() ? handoff.error.trim() : 'failed'
+    const failCode = connectStatus === 'failed' ? 'failed' : connectStatus
     console.warn('[AuthCallback] Connect 失败', { failCode })
     window.setTimeout(() => {
       void redirectConnectFailed(failCode)

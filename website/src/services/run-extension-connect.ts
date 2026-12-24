@@ -74,44 +74,50 @@ export async function runExtensionConnectFromWebsite(
       ? crypto.randomUUID()
       : `connect-${Date.now()}-${Math.random().toString(36).slice(2)}`
 
-  const outcome = await runWithConnectMutex(async (): Promise<ExtensionConnectStatus> => {
-    primeExtensionConnectPending(trimmed)
+  try {
+    const outcome = await runWithConnectMutex(async (): Promise<ExtensionConnectStatus> => {
+      primeExtensionConnectPending(trimmed)
 
-    const session = await getSession()
-    if (!session?.access_token || !session.user?.id) {
-      clearExtensionConnectParams()
-      return 'no_session'
-    }
+      const session = await getSession()
+      if (!session?.access_token || !session.user?.id) {
+        clearExtensionConnectParams()
+        return 'no_session'
+      }
 
-    const profile = extractProfileFromUserMetadata(
-      session.user.user_metadata as Record<string, unknown> | undefined
-    )
-    const result = await registerAndHandoffDeviceToExtension({
-      websiteAccessToken: session.access_token,
-      userId: session.user.id,
-      connectNonce,
-      ...(session.user.email ? { email: session.user.email } : {}),
-      ...profile
+      const profile = extractProfileFromUserMetadata(
+        session.user.user_metadata as Record<string, unknown> | undefined
+      )
+      const result = await registerAndHandoffDeviceToExtension({
+        websiteAccessToken: session.access_token,
+        userId: session.user.id,
+        connectNonce,
+        ...(session.user.email ? { email: session.user.email } : {}),
+        ...profile
+      })
+
+      if (result.status === 'account_mismatch') {
+        clearExtensionConnectParams()
+        return 'account_mismatch'
+      }
+
+      if (result.status !== 'ok') {
+        clearExtensionConnectParams()
+        if (result.status === 'failed' && result.error === 'device_token_rejected') {
+          return 'device_token_rejected'
+        }
+        return 'failed'
+      }
+
+      return 'ok'
     })
 
-    if (result.status === 'account_mismatch') {
-      clearExtensionConnectParams()
-      return 'account_mismatch'
+    if (outcome === 'busy') {
+      return 'busy'
     }
-
-    if (result.status !== 'ok') {
-      clearExtensionConnectParams()
-      if (result.status === 'failed' && result.error === 'device_token_rejected') {
-        return 'device_token_rejected'
-      }
-      return 'failed'
-    }
-
-    return 'ok'
-  })
-
-  if (outcome === 'busy') {
-    return 'busy'
+    return outcome
+  } catch (error) {
+    console.warn('[ExtensionConnect] 接通异常，清 pending', error)
+    clearExtensionConnectParams()
+    return 'failed'
   }
-  return outcome
 }

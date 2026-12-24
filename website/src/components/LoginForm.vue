@@ -30,10 +30,9 @@ import {
 import { buildPortalFailedHref, runPortalIntentAfterSignIn } from '../services/run-portal-intent'
 import {
   captureExtensionConnectParamsFromUrl,
-  extractProfileFromUserMetadata,
-  getPendingExtensionId,
-  registerAndHandoffDeviceToExtension
+  getPendingExtensionId
 } from '../services/extension-auth-handoff'
+import { runExtensionConnectFromWebsite } from '../services/run-extension-connect'
 import { connectFailureMessageKey } from '../services/login-connect-error'
 import { shouldShowEmailInvalidHint } from '../services/login-email-hint'
 import {
@@ -318,33 +317,23 @@ function onPageShow(): void {
 
 async function tryHandoffCurrentSession(): Promise<'ok' | 'account_mismatch' | { failed: string }> {
   // 仅本次 connect_extension；禁止 last_extension_id 顺带 remint
-  if (!getPendingExtensionId()) {
+  const extensionId = getPendingExtensionId()
+  if (!extensionId) {
     return { failed: 'missing_connect_pending' }
-  }
-  const session = await getSession()
-  if (!session?.access_token || !session.user?.id) {
-    return { failed: 'failed' }
   }
   connectingExtension.value = true
   toast.info(t('login.toast.connectingExtension'), 8000)
   try {
-    const profile = extractProfileFromUserMetadata(
-      session.user.user_metadata as Record<string, unknown> | undefined
-    )
-    const result = await registerAndHandoffDeviceToExtension({
-      websiteAccessToken: session.access_token,
-      userId: session.user.id,
-      ...(session.user.email ? { email: session.user.email } : {}),
-      ...profile
-    })
-    if (result.status === 'ok') {
+    // 全站唯一 device-register 入口：经 navigator.locks 互斥层
+    const status = await runExtensionConnectFromWebsite(extensionId)
+    if (status === 'ok') {
       toast.success(t('login.toast.extensionConnected'))
       return 'ok'
     }
-    if (result.status === 'account_mismatch') {
+    if (status === 'account_mismatch') {
       return 'account_mismatch'
     }
-    return { failed: result.error?.trim() || 'failed' }
+    return { failed: status === 'failed' ? 'failed' : status }
   } finally {
     connectingExtension.value = false
   }

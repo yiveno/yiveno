@@ -217,9 +217,14 @@ async function collectResidualSources(accountId: string): Promise<{
 
 /**
  * 清无数据依托的触发态：空孤儿壳（可重建缓存/空 meta）硬清；
- * provenance 中无未软删摘录/书签依托的条目删除。不删亲写偏好/附注/画像。
+ * provenance 中无未软删摘录/书签/迁资产残留依托的条目删除。不删亲写偏好/附注/画像。
  */
 let phantomResidualSweepDoneThisSw = false
+
+/** 测试用：复位本 SW 盘点清扫一次性门闩。 */
+export function resetPhantomResidualSweepForTests(): void {
+  phantomResidualSweepDoneThisSw = false
+}
 
 async function sweepPhantomResidualTriggers(): Promise<{
   purgedEmptyOrphanOwners: string[]
@@ -247,6 +252,10 @@ async function sweepPhantomResidualTriggers(): Promise<{
     if (await ownerHasPersonalizationAssets(ownerId)) {
       continue
     }
+    // 媒体/笔记/embeddings/附注任一残留 → 不得当空壳硬清
+    if (await ownerHasMigratableResidualAssets(ownerId)) {
+      continue
+    }
     await purgeOwnerLocalData(ownerId, { clearGlobalPrivacyCaches: false })
     purgedEmptyOrphanOwners.push(ownerId)
   }
@@ -259,6 +268,9 @@ async function sweepPhantomResidualTriggers(): Promise<{
     })
     const counts = countGateItems(items)
     if (counts.excerptCount > 0 || counts.bookmarkCount > 0) {
+      continue
+    }
+    if (await ownerHasMigratableResidualAssets(ownerId)) {
       continue
     }
     clearedProvenanceOwnerIds.push(ownerId)
