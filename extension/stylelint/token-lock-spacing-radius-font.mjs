@@ -99,7 +99,18 @@ function isAllowedFontSizeVarName(name, { allowReadingTypography }) {
 }
 
 /**
- * font-size 值树：禁裸 px/rem/em；var 仅 --text-*（阅读区可 --text-reading-*）或 --space-*。
+ * 取 var() 节点的 fallback 源码（逗号后）；无 fallback 则 null。
+ * @param {{ nodes?: unknown[] }} varNode
+ */
+function varFallbackSource(varNode) {
+  const nodes = varNode.nodes || []
+  const commaIdx = nodes.findIndex(n => n && n.type === 'div' && n.value === ',')
+  if (commaIdx < 0) return null
+  return valueParser.stringify(nodes.slice(commaIdx + 1)).trim() || null
+}
+
+/**
+ * font-size 值树：禁裸 px/rem/em；var 名须 --text-* / --space-*，或二层 fallback 合规。
  * 允许 clamp/min/max/calc + 流体单位（vw/vh/%…）。
  */
 function fontSizeValueTreeOk(nodes, opts) {
@@ -109,8 +120,11 @@ function fontSizeValueTreeOk(nodes, opts) {
       const fn = String(node.value || '').toLowerCase()
       if (fn === 'var') {
         const word = (node.nodes || []).find(n => n.type === 'word')
-        if (!word || !isAllowedFontSizeVarName(word.value, opts)) return false
-        continue
+        if (word && isAllowedFontSizeVarName(word.value, opts)) continue
+        // 二层：组件 token + 合规 fallback，如 var(--app-*-font-size, var(--text-body))
+        const fallback = varFallbackSource(node)
+        if (fallback && isAllowedFontSize(fallback, opts)) continue
+        return false
       }
       if (fn === 'clamp' || fn === 'min' || fn === 'max' || fn === 'calc') {
         if (!fontSizeValueTreeOk(node.nodes, opts)) return false
@@ -133,25 +147,28 @@ function isAllowedFontSize(value, { allowReadingTypography }) {
   if (!trimmed) return false
   if (trimmed === 'inherit' || trimmed === '100%') return true
 
-  // var(--text-…) 或 var(--text-…, fallback)
-  const varRe = /^var\(\s*(--[a-z0-9-]+)\s*(?:,[^)]*)?\)$/i
-  const m = varRe.exec(trimmed)
-  if (m) {
-    return isAllowedFontSizeVarName(m[1], { allowReadingTypography })
-  }
-
   // 阅读区允许相对 em 字号（如 0.92em）
   if (allowReadingTypography && /^-?(?:\d*\.\d+|\d+)em$/i.test(trimmed)) {
     return true
   }
 
-  // clamp/min/max/calc：边界须 token 化（Queue 2B-1b）
   const parsed = valueParser(trimmed)
   const significant = parsed.nodes.filter(n => n.type !== 'space' && n.type !== 'comment')
   if (significant.length !== 1 || significant[0].type !== 'function') return false
-  const fn = String(significant[0].value || '').toLowerCase()
+  const top = significant[0]
+  const fn = String(top.value || '').toLowerCase()
+
+  // var(--text-…) 或 var(--component, var(--text-…)) 二层回退
+  if (fn === 'var') {
+    const word = (top.nodes || []).find(n => n.type === 'word')
+    if (word && isAllowedFontSizeVarName(word.value, { allowReadingTypography })) return true
+    const fallback = varFallbackSource(top)
+    return Boolean(fallback && isAllowedFontSize(fallback, { allowReadingTypography }))
+  }
+
+  // clamp/min/max/calc：边界须 token 化（Queue 2B-1b）
   if (!['clamp', 'min', 'max', 'calc'].includes(fn)) return false
-  return fontSizeValueTreeOk(significant[0].nodes, { allowReadingTypography })
+  return fontSizeValueTreeOk(top.nodes, { allowReadingTypography })
 }
 
 const plugin = stylelint.createPlugin(ruleName, (primary, secondaryOptions) => {

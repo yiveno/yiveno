@@ -780,6 +780,28 @@ export default [
     }
   },
 
+  // Service Worker：无 window / document / localStorage（用 chrome.storage.*）
+  {
+    files: ['extension/src/background/**/*.{ts,tsx,js}'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        {
+          name: 'window',
+          message: 'Service Worker 无 window；用 self / chrome.*'
+        },
+        {
+          name: 'document',
+          message: 'Service Worker 无 document；DOM 属 pages / content'
+        },
+        {
+          name: 'localStorage',
+          message: 'Service Worker 禁止 localStorage；用 chrome.storage.local'
+        }
+      ]
+    }
+  },
+
   {
     files: ['worker/**/*.js'],
     languageOptions: {
@@ -805,7 +827,7 @@ export default [
   {
     files: ['worker/**/*.ts'],
     rules: {
-      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-unsafe-member-access': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off'

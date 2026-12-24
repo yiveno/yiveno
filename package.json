@@ -122,7 +122,6 @@
     "stylelint-config-html": "^2.0.0",
     "stylelint-config-recommended-vue": "^2.0.0",
     "stylelint-config-standard": "^41.1.0",
-    "stylelint-order": "^9.0.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.74.0",
     "wrangler": "^4.170.0"

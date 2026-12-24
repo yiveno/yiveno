@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-24T19:05:45.929Z",
-  "head": "464241b7",
+  "generatedAt": "2026-12-24T19:54:50.842Z",
+  "head": "4169155a",
   "schema": "file-rule-quota-v1",
-  "count": 32,
-  "hitCount": 78,
-  "errorCount": 24,
-  "warningCount": 8,
+  "count": 19,
+  "hitCount": 64,
+  "errorCount": 19,
+  "warningCount": 0,
   "entries": [
     {
       "file": "extension/src/application/sync/media-download-queue.ts",
@@ -14,14 +14,6 @@
       "severity": "error",
       "tool": "eslint",
       "message": "'priorityMemoryItemId' is already declared in the upper scope on line 14 column 5."
-    },
-    {
-      "file": "extension/src/content/selection-toolbar/voice-feedback-banner-component.css",
-      "rule": "declaration-block-no-shorthand-property-overrides",
-      "count": 1,
-      "severity": "warning",
-      "tool": "stylelint",
-      "message": "Overridden property \"top\" by shorthand \"inset\" (declaration-block-no-shorthand-property-overrides)"
     },
     {
       "file": "extension/src/dev/probe-console/ProbeConsoleShell.vue",
@@ -56,12 +48,12 @@
       "message": "padding 禁止大于 2px 的字面量 16px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
     },
     {
-      "file": "extension/src/pages/detail/Detail.vue",
-      "rule": "declaration-block-no-shorthand-property-overrides",
+      "file": "extension/src/pages/detail/DetailNoteTimeline.vue",
+      "rule": "declaration-property-value-no-unknown",
       "count": 1,
-      "severity": "warning",
+      "severity": "error",
       "tool": "stylelint",
-      "message": "Overridden property \"font-size\" by shorthand \"font\" (declaration-block-no-shorthand-property-overrides)"
+      "message": "Unknown value \"v-bind(BODY_CLAMP_LINES)\" for property \"-webkit-line-clamp\" (declaration-property-value-no-unknown)"
     },
     {
       "file": "extension/src/pages/sidepanel/after-cards-chrome-slot.geometry.test.ts",
@@ -70,14 +62,6 @@
       "severity": "error",
       "tool": "eslint",
       "message": "'h' is already declared in the upper scope on line 15 column 21."
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallComposer.vue",
-      "rule": "declaration-block-no-redundant-longhand-properties",
-      "count": 1,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected shorthand property \"grid-template\" (declaration-block-no-redundant-longhand-properties)"
     },
     {
       "file": "extension/src/pages/sidepanel/components/RecallComposer.vue",
@@ -97,14 +81,6 @@
     },
     {
       "file": "extension/src/pages/sidepanel/components/RecallUnderstandingEcho.vue",
-      "rule": "declaration-block-no-shorthand-property-overrides",
-      "count": 1,
-      "severity": "warning",
-      "tool": "stylelint",
-      "message": "Overridden property \"font-size\" by shorthand \"font\" (declaration-block-no-shorthand-property-overrides)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallUnderstandingEcho.vue",
       "rule": "vue/no-v-for-template-key",
       "count": 1,
       "severity": "error",
@@ -120,44 +96,12 @@
       "message": "Disallowed property \"border\" in interaction selector \".vault-toolbar-search-clear:hover,\n.vault-toolbar-search-clear:focus-visible,\n.vault-toolbar-search--expanded .vault-toolbar-search-clear:hover,\n.vault-toolbar-search--expanded .vault-toolbar-search-clear:focus-visible\". Avoid geometric changes on :hover/:focus/:active. Prefer color/opacity/shadow/outline. (yiveno/no-motion-on-interaction)"
     },
     {
-      "file": "extension/src/pages/vault/VaultBookmarkSyncCapsule.vue",
-      "rule": "declaration-block-no-shorthand-property-overrides",
-      "count": 1,
-      "severity": "warning",
-      "tool": "stylelint",
-      "message": "Overridden property \"font-weight\" by shorthand \"font\" (declaration-block-no-shorthand-property-overrides)"
-    },
-    {
       "file": "extension/src/ui/AppAccountIdentityChip.vue",
       "rule": "yiveno/token-lock-spacing-radius-font",
       "count": 1,
       "severity": "error",
       "tool": "stylelint",
       "message": "margin-inline-end 禁止 -0.08em；请用 var(--space-*) / var(--radius-*)（阅读区 overrides 可放行 em） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/ui/AppButton.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "count": 1,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "font-size 仅允许 var(--text-*) / inherit / 100%；当前为「var(--app-button-text-font-size, var(--text-body))」（阅读区 overrides 可放行 --text-reading-* 与 em） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/ui/AppHoverTip.vue",
-      "rule": "declaration-block-no-shorthand-property-overrides",
-      "count": 1,
-      "severity": "warning",
-      "tool": "stylelint",
-      "message": "Overridden property \"bottom\" by shorthand \"inset\" (declaration-block-no-shorthand-property-overrides)"
-    },
-    {
-      "file": "extension/src/ui/AppHoverTip.vue",
-      "rule": "declaration-property-value-no-unknown",
-      "count": 2,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Unknown value \"anchor-start\" for property \"justify-self\" (declaration-property-value-no-unknown)"
     },
     {
       "file": "extension/src/ui/AppInfoTip.vue",
@@ -176,14 +120,6 @@
       "message": "Disallowed property \"padding\" in interaction selector \".app-input--borderless,\n.app-input--borderless:hover:not(.app-input--disabled),\n.app-input--borderless:focus-within:not(.app-input--invalid),\n.app-input--borderless.app-input--invalid,\n.app-input--borderless.app-input--invalid:focus-within\". Avoid geometric changes on :hover/:focus/:active. Prefer color/opacity/shadow/outline. (yiveno/no-motion-on-interaction)"
     },
     {
-      "file": "extension/src/ui/AppMenuButton.vue",
-      "rule": "declaration-block-no-shorthand-property-overrides",
-      "count": 1,
-      "severity": "warning",
-      "tool": "stylelint",
-      "message": "Overridden property \"right\" by shorthand \"inset\" (declaration-block-no-shorthand-property-overrides)"
-    },
-    {
       "file": "extension/src/ui/AppPageHeader.vue",
       "rule": "color-no-hex",
       "count": 1,
@@ -200,44 +136,12 @@
       "message": "Duplicate selector \".app-section-tabs--plain\", first used at line 322 (no-duplicate-selectors)"
     },
     {
-      "file": "extension/src/ui/AppSectionTabs.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "count": 1,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "font-size 仅允许 var(--text-*) / inherit / 100%；当前为「var(--app-section-tabs-font-size, var(--text-body))」（阅读区 overrides 可放行 --text-reading-* 与 em） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/ui/AppToastHost.vue",
-      "rule": "declaration-block-no-shorthand-property-overrides",
-      "count": 1,
-      "severity": "warning",
-      "tool": "stylelint",
-      "message": "Overridden property \"right\" by shorthand \"inset\" (declaration-block-no-shorthand-property-overrides)"
-    },
-    {
       "file": "packages/yiveno-probe/src/console/ProbeConsole.vue",
       "rule": "declaration-property-value-keyword-no-deprecated",
       "count": 2,
       "severity": "error",
       "tool": "stylelint",
       "message": "Deprecated keyword \"break-word\" for property \"word-break\" (declaration-property-value-keyword-no-deprecated)"
-    },
-    {
-      "file": "packages/yiveno-probe/src/console/ProbeConsole.vue",
-      "rule": "order/order",
-      "count": 1,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Unknown rule order/order."
-    },
-    {
-      "file": "packages/yiveno-probe/src/console/ProbeConsole.vue",
-      "rule": "order/properties-order",
-      "count": 1,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Unknown rule order/properties-order."
     },
     {
       "file": "website/src/components/PricingPage.vue",
@@ -254,14 +158,6 @@
       "severity": "error",
       "tool": "stylelint",
       "message": "padding 禁止 0.6rem；请用 var(--space-*) / var(--radius-*)（阅读区 overrides 可放行 em） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "worker/src/data-access/sync-media.ts",
-      "rule": "@typescript-eslint/consistent-type-imports",
-      "count": 1,
-      "severity": "warning",
-      "tool": "eslint",
-      "message": "Imports \"MediaBlobStateSchema\" are only used as type."
     }
   ]
 }

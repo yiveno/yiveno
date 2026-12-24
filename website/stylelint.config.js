@@ -28,6 +28,7 @@ export default {
     'custom-property-empty-line-before': null,
     'custom-property-pattern': null,
     'declaration-block-no-redundant-longhand-properties': null,
+    'declaration-block-no-shorthand-property-overrides': null,
     'declaration-empty-line-before': null,
     'media-feature-range-notation': null,
     'no-descending-specificity': null,

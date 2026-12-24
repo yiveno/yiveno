@@ -1,5 +1,5 @@
 ---
-description: 在生成或修改 git commit message、执行 git commit / git push、或修复 commitlint / check-commit-message hook 报错时加载。提供 Yiveno 本仓 commit-msg 校验路径、方括号文件索引示例与英文 subject-case 小写黑名单。
+description: 在生成或修改 git commit message、执行 git commit / git push、或修复 commitlint / check-commit-message hook 报错时加载。提供 Yiveno 本仓 commit-msg 校验路径与方括号文件索引示例。
 alwaysApply: false
 ---
 
@@ -16,14 +16,14 @@ alwaysApply: false
 | --- | --- |
 | subject（整行 header） | `commitlint.config.cjs` → `header-max-length` **100** |
 | body / footer 行长与行数 | **不限**（关闭 `body-max-line-length` / `footer-max-line-length`） |
+| subject-case | **关闭**（`commitlint.config.cjs` → `subject-case: [0]`；中英混排不拦） |
 | 方括号文件索引 | `scripts/check-commit-message.mjs`（与长度无关） |
 
 多批合并、核心链路单提、UI 批手动确认：见 `commit-message-core.mdc`「多批合并提交」+ `collaboration.mdc`「版本库」。
 
 ## 本仓示例（真实改动风格）
 
-> **`subject-case`：** 主题英文词全小写（`getting started` / `try it`）；`ADR-011` 形式允许。  
-> 反例：`Getting Started 书签首召` / `Omnibox 入口`。
+> **偏好：** 主题英文词仍宜小写或中文（`getting started` / `try it`）；**commitlint 不再强制** subject-case。
 
 #### feat
 
@@ -66,7 +66,6 @@ fix(recall): 时间置信度回归（ADR-011） + omnibox 入口漏 tag
 ## 本仓自检加项
 
 - [ ] 产品面用语经 `terminology.mdc`（clue / Recall / 批注（用户面）；禁止 Search）
-- [ ] 常见 sentence-case 触发词改为小写或中文：`Getting Started` / `Side Panel` / `Omnibox` / `Bookmarks` / `Excerpts` / `Continue` / `Try it` / `Heard as` / `Framing Around`
 
 ## hook 拒绝时
 

@@ -3,10 +3,11 @@
 > **配置：** [`.cursor/hooks.json`](../hooks.json)  
 > **Agent 开机上下文：** 以 [`.cursor/rules/session-boot.mdc`](../rules/session-boot.mdc)（`alwaysApply`）为准，**不依赖** hook 注入。
 
-| Hook                   | 脚本                       | 作用                                                          |
-| ---------------------- | -------------------------- | ------------------------------------------------------------- |
-| `beforeShellExecution` | `block_destructive_git.py` | 拦截 `checkout --` / `restore` / `reset --hard` / `clean -fd` |
-| `beforeMCPExecution`   | `guard_mcp_writes.py`      | 拦截远端/生产写 MCP 与高危本地脚本（`failClosed: true`）      |
+| Hook                   | 脚本                       | 作用                                                                     |
+| ---------------------- | -------------------------- | ------------------------------------------------------------------------ |
+| `beforeShellExecution` | `block_destructive_git.py` | 拦截 `checkout --` / `restore` / `reset --hard` / `clean -fd`            |
+| `beforeShellExecution` | `block_agent_build.py`     | 拦截 `bun run build*` / `build:watch` / `vite build` / `wrangler deploy` |
+| `beforeMCPExecution`   | `guard_mcp_writes.py`      | 拦截远端/生产写 MCP 与高危本地脚本（`failClosed: true`）                 |
 
 ### MCP 写门禁（`beforeMCPExecution`）
 

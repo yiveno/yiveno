@@ -5,6 +5,10 @@
       {
         "command": "python3 .cursor/hooks/block_destructive_git.py",
         "timeout": 5
+      },
+      {
+        "command": "python3 .cursor/hooks/block_agent_build.py",
+        "timeout": 5
       }
     ],
     "beforeMCPExecution": [

@@ -25,6 +25,8 @@ module.exports = {
     'scope-empty': [0, 'never'], // scope 可选
     'subject-empty': [2, 'never'],
     'subject-full-stop': [2, 'never', '.'],
+    // 中文 subject + 产品专名混排；关 conventional subject-case（sentence/start/pascal/upper）
+    'subject-case': [0],
     // subject（整行 header）上限 100；body / footer 不限行长、不限行数
     'header-max-length': [2, 'always', 100],
     'body-max-line-length': [0],

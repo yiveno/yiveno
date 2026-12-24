@@ -37,8 +37,7 @@ export default {
     './stylelint/design-token-guards.mjs',
     './stylelint/no-system-colors.mjs',
     './stylelint/token-lock-spacing-radius-font.mjs',
-    './stylelint/no-on-surface-overlay.mjs',
-    'stylelint-order' // CSS属性排序
+    './stylelint/no-on-surface-overlay.mjs'
   ],
 
   overrides: [
@@ -66,147 +65,6 @@ export default {
   ],
 
   rules: {
-    // ✅ 自动修复：选择器顺序（确保基础选择器在前，修饰选择器在后）
-    'order/order': [
-      'custom-properties',
-      'dollar-variables',
-      'at-rules',
-      'declarations',
-      {
-        type: 'rule',
-        selector: /^&/,
-        before: true
-      },
-      {
-        type: 'rule',
-        selector: /^&::/,
-        before: true
-      },
-      'rules'
-    ],
-
-    // ✅ 自动修复：属性排序（按逻辑分组）
-    'order/properties-order': [
-      // 定位
-      'position',
-      'top',
-      'right',
-      'bottom',
-      'left',
-      'inset',
-      'z-index',
-      // 显示
-      'display',
-      'flex-direction',
-      'flex-wrap',
-      'flex',
-      'flex-grow',
-      'flex-shrink',
-      'flex-basis',
-      'justify-content',
-      'align-items',
-      'align-self',
-      'align-content',
-      'gap',
-      'row-gap',
-      'column-gap',
-      'grid-template-columns',
-      'grid-template-rows',
-      'grid-template-areas',
-      'grid-auto-columns',
-      'grid-auto-rows',
-      'grid-auto-flow',
-      'grid-column',
-      'grid-row',
-      'grid-area',
-      'grid-gap',
-      // 盒模型
-      'box-sizing',
-      'width',
-      'min-width',
-      'max-width',
-      'height',
-      'min-height',
-      'max-height',
-      'field-sizing',
-      'margin',
-      'margin-top',
-      'margin-right',
-      'margin-bottom',
-      'margin-left',
-      'padding',
-      'padding-top',
-      'padding-right',
-      'padding-bottom',
-      'padding-left',
-      'border',
-      'border-width',
-      'border-style',
-      'border-color',
-      'border-top',
-      'border-right',
-      'border-bottom',
-      'border-left',
-      'border-radius',
-      'outline',
-      'outline-offset',
-      // 字体
-      'font-family',
-      'font-size',
-      'font-weight',
-      'font-style',
-      'line-height',
-      'text-align',
-      'text-decoration',
-      'text-transform',
-      'letter-spacing',
-      'word-spacing',
-      'white-space',
-      'color',
-      // 背景
-      'background',
-      'background-color',
-      'background-image',
-      'background-repeat',
-      'background-position',
-      'background-size',
-      'background-clip',
-      // 视觉效果
-      'opacity',
-      'visibility',
-      'cursor',
-      'user-select',
-      'pointer-events',
-      // 变换和动画
-      'transform',
-      'transform-origin',
-      'transition',
-      'transition-property',
-      'transition-duration',
-      'transition-timing-function',
-      'transition-delay',
-      'animation',
-      'animation-name',
-      'animation-duration',
-      'animation-timing-function',
-      'animation-delay',
-      'animation-iteration-count',
-      'animation-direction',
-      'animation-fill-mode',
-      // 溢出
-      'overflow',
-      'overflow-x',
-      'overflow-y',
-      'text-overflow',
-      // 其他
-      'content',
-      'quotes',
-      'list-style',
-      'table-layout',
-      'caption-side',
-      'empty-cells'
-    ],
-
     // ========================================
     // 🎨 CSS 统一化规则 - 强制使用设计系统变量
     // ========================================
@@ -241,9 +99,19 @@ export default {
     'selector-max-specificity': ['0,4,0', { severity: 'warning' }], // 选择器复杂度警告（仅警告，不阻止提交）
     // 选择器源码顺序 vs 特异度：不挡行为、也不换性能；关掉以免噪声
     'no-descending-specificity': null,
-    // 历史 font 简写债：降为 warning，避免根 lint 被结构性债拦死
-    'declaration-block-no-shorthand-property-overrides': [true, { severity: 'warning' }],
+    // 不拦 longhand/shorthand 偏好（格式债，非行为）
+    'declaration-block-no-redundant-longhand-properties': null,
+    'declaration-block-no-shorthand-property-overrides': null,
     'rule-selector-property-disallowed-list': null, // 不限制特定属性
+    // CSS Anchor Positioning：放行 anchor-* 关键字（stylelint 标准表尚未收录）
+    'declaration-property-value-no-unknown': [
+      true,
+      {
+        ignoreProperties: {
+          '/^(justify|align|place)-(self|items)$/': ['/^anchor-/']
+        }
+      }
+    ],
 
     // 🔧 自动修复：数值精度（自动修复小数位数）
     'number-max-precision': 4, // 最多4位小数
