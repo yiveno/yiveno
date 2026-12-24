@@ -4,6 +4,7 @@
     "lib": ["ES2022"],
     "declaration": true,
     "declarationMap": true,
+    "rootDir": "./src",
     "outDir": "./dist"
   },
   "include": ["src/**/*"],

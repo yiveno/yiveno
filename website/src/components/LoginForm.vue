@@ -805,10 +805,10 @@ function scheduleClearLoadingIfStillHere(): void {
       <p class="hint login-form__rise login-form__rise--4">
         {{ t('login.tool_guide.connect') }}
       </p>
-      <p class="login-form__rise login-form__rise--5">
+      <div class="login-form__actions login-form__rise login-form__rise--5">
         <a class="ui-btn ui-btn--primary" href="/pricing">{{ t('login.tool_guide.pricing') }}</a>
         <a class="ui-btn" href="/">{{ t('login.tool_guide.home') }}</a>
-      </p>
+      </div>
     </template>
     <template v-else>
       <!-- 入口取向说明（非操作反馈）仍可留在标题下；成功/失败一律 Toast -->
@@ -1382,6 +1382,14 @@ function scheduleClearLoadingIfStillHere(): void {
     border-color var(--motion-duration-short) var(--motion-easing-standard),
     color var(--motion-duration-short) var(--motion-easing-standard),
     opacity var(--motion-duration-short) var(--motion-easing-standard);
+}
+
+.login-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  justify-content: center;
+  margin: 0;
 }
 
 .login-form__cta-hint {
