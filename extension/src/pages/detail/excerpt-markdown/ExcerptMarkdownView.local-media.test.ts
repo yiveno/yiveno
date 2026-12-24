@@ -1,7 +1,7 @@
 /**
  * 详情本机优先读图：blob 首帧、pending 保存中、失败重试、http 手动保存、锁帧、revoke。
  */
-/* eslint-disable vue/one-component-per-file -- 单测分别挂载 ExcerptRemoteImage / ExcerptMarkdownView */
+
 import { createApp, nextTick, ref, type App } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 

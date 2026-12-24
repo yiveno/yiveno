@@ -2,7 +2,7 @@
  * Worker 媒体字节同步 HTTP 客户端（仅 Background）。
  */
 
-import type { MediaBlobVariant } from '@/core/sync/media-blob-variant'
+import { isMediaBlobVariant, type MediaBlobVariant } from '@/core/sync/media-blob-variant'
 import {
   classifyFetchFailure,
   httpFetchFailure,
@@ -166,8 +166,11 @@ export async function pullMediaRefs(
 
 export async function presignMediaGet(
   accessToken: string,
-  body: { sha256: string; variant: 'web' | 'orig' }
+  body: { sha256: string; variant: MediaBlobVariant }
 ): Promise<{ url: string }> {
+  if (!isMediaBlobVariant(body.variant)) {
+    throw new Error(`media_presign_get_invalid_variant:${body.variant}`)
+  }
   const startedAt = flowStart('MemorySync', 'media_presign_get')
   try {
     const data = await mediaSyncFetch<{ url: string; expiresInSec?: number }>(

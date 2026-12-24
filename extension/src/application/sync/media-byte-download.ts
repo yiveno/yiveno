@@ -19,15 +19,6 @@ import { logger } from '@/infrastructure/logging/logger'
 
 let pullQuotaFused = false
 
-/** 测试：重置下拉配额熔断。 */
-export function resetMediaPullQuotaFusedForTests(): void {
-  pullQuotaFused = false
-}
-
-export function isMediaPullQuotaFused(): boolean {
-  return pullQuotaFused
-}
-
 function isQuotaError(error: unknown): boolean {
   if (!error || typeof error !== 'object') {
     return false

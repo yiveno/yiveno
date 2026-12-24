@@ -705,8 +705,8 @@ onUnmounted(() => {
 
 .gs-bookmarks__consent-spinner {
   display: inline-flex;
-  margin-top: var(--space-2xs);
   min-height: calc(var(--text-body) * var(--leading-snug));
+  margin-top: var(--space-2xs);
   color: var(--accent);
 }
 

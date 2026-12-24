@@ -173,6 +173,9 @@ defineExpose({
   height: var(--app-textarea-height, auto);
   min-height: var(--app-textarea-min-height, unset);
   max-height: var(--app-textarea-max-height, none);
+
+  /* 默认随内容长高；锁高场景设 --app-textarea-field-sizing: fixed，否则空态压成一行 */
+  field-sizing: var(--app-textarea-field-sizing, content);
   margin: 0;
   padding: var(--space-sm);
   padding-right: var(--app-textarea-padding-right, var(--space-sm));
@@ -186,8 +189,6 @@ defineExpose({
   color: inherit;
   background: transparent;
   overflow-y: var(--app-textarea-overflow-y, visible);
-  /* 默认随内容长高；锁高场景设 --app-textarea-field-sizing: fixed，否则空态压成一行 */
-  field-sizing: var(--app-textarea-field-sizing, content);
   overscroll-behavior: contain;
   resize: vertical;
 }

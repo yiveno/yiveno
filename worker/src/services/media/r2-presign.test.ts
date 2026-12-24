@@ -70,6 +70,7 @@ describe('deleteAllMediaObjectsForOwner', () => {
 <Contents><Key>${OWNER}/def/web</Key></Contents>
 <IsTruncated>false</IsTruncated>
 </ListBucketResult>`
+    // bun:test Mock 与 DOM lib `typeof fetch`（含 preconnect）不重叠，经 unknown 收窄
     globalThis.fetch = vi.fn(async (input: RequestInfo, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input.url
       const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
@@ -80,7 +81,7 @@ describe('deleteAllMediaObjectsForOwner', () => {
         return new Response('', { status: 200 })
       }
       return new Response('not found', { status: 404 })
-    }) as typeof fetch
+    }) as unknown as typeof fetch
 
     const count = await deleteAllMediaObjectsForOwner(createEnv(), OWNER)
     expect(count).toBe(2)

@@ -270,8 +270,9 @@ button.settings-privacy-banner__link {
   align-items: center;
   gap: var(--space-md);
   box-sizing: border-box;
-  min-height: 40px;
   height: 40px;
+  min-height: 40px;
+
   /* 焦点环用 inset，禁止溢出分隔线；勿 hidden 裁切时间 */
   overflow: visible;
 }
@@ -280,18 +281,18 @@ button.settings-privacy-banner__link {
 .settings-sync-status-row__start {
   display: flex;
   flex: 1 1 auto;
-  align-items: center;
   justify-content: flex-start;
+  align-items: center;
   min-width: min-content;
 }
 
 .settings-sync-status-row__text {
-  margin: 0;
   min-width: min-content;
+  margin: 0;
   font-size: var(--text-meta);
   line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
   white-space: nowrap;
+  color: var(--on-surface-muted);
   overflow: visible;
 }
 
@@ -303,15 +304,16 @@ button.settings-privacy-banner__link {
 .settings-sync-status-row__meter {
   display: flex;
   flex: 0 1 var(--progress-inline-max-width);
-  align-items: center;
   justify-content: center;
+  align-items: center;
   box-sizing: border-box;
   width: var(--progress-inline-max-width);
   min-width: 0;
   max-width: var(--progress-inline-max-width);
+  height: var(--text-body);
+
   /* 与行高对齐，空槽亦不塌 */
   min-height: var(--text-body);
-  height: var(--text-body);
 }
 
 .settings-sync-status-row__progress {
@@ -324,8 +326,8 @@ button.settings-privacy-banner__link {
 .settings-sync-status-row__end {
   display: flex;
   flex: 0 0 auto;
-  align-items: center;
   justify-content: flex-end;
+  align-items: center;
 }
 
 /**
@@ -347,9 +349,10 @@ button.settings-privacy-banner__link {
  * 会被 .app-icon 的 scoped 规则盖掉（正在取回时 icon 静止根因）。
  */
 .settings-sync-status-row__refresh--spinning {
+  --app-icon-animation: settings-sync-refresh-spin var(--motion-duration-skel) linear infinite;
+
   cursor: default;
   pointer-events: none;
-  --app-icon-animation: settings-sync-refresh-spin var(--motion-duration-skel) linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -398,8 +401,8 @@ button.settings-privacy-banner__link {
 .settings-long-running-spinner {
   display: inline-flex;
   box-sizing: border-box;
-  min-height: calc(var(--text-body) * var(--leading-snug));
   width: auto;
+  min-height: calc(var(--text-body) * var(--leading-snug));
   color: var(--accent);
 }
 
@@ -790,10 +793,10 @@ button.settings-privacy-banner__link {
  */
 .settings-details::details-content {
   height: 0;
-  overflow: hidden;
   transition:
     height var(--motion-duration-enter) var(--motion-easing-emphasized),
     content-visibility var(--motion-duration-enter) allow-discrete;
+  overflow: hidden;
 }
 
 .settings-details[open]::details-content {
@@ -1118,6 +1121,7 @@ button.settings-privacy-banner__link {
   flex-shrink: 0;
   align-items: center;
   box-sizing: border-box;
+
   /* 上下 2xs、左右 xs：与设置页其它软胶囊同档；总高仍落在 body×snug 邻域 */
   padding: var(--space-2xs) var(--space-xs);
   border-radius: var(--radius-full);
@@ -1212,15 +1216,15 @@ button.settings-privacy-banner__link {
  */
 .settings-color-mode-picker__indicator {
   position: absolute;
+  inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
   z-index: calc(var(--z-base) + 1);
   box-sizing: border-box;
-  pointer-events: none;
-  position-anchor: var(--list-selection-anchor-name);
-  inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
   border: 2px solid var(--accent);
   border-radius: var(--radius);
   background: transparent;
+  pointer-events: none;
   transition: inset var(--motion-duration-medium) var(--motion-easing-standard);
+  position-anchor: var(--list-selection-anchor-name);
 }
 
 .settings-color-mode-card {
@@ -1445,30 +1449,22 @@ button.settings-privacy-banner__link {
  * display 仅 :popover-open 设（避免压掉 UA 关闭态 display:none）。禁 JS 量测。
  */
 @position-try --settings-accent-menu-flip-block {
-  top: auto;
-  bottom: calc(anchor(top) + var(--space-2xs));
-  right: anchor(right);
-  left: auto;
+  inset: auto anchor(right) calc(anchor(top) + var(--space-2xs)) auto;
 }
 
 @position-try --settings-accent-menu-flip-inline {
-  top: calc(anchor(bottom) + var(--space-2xs));
-  bottom: auto;
-  right: auto;
-  left: anchor(left);
+  inset: calc(anchor(bottom) + var(--space-2xs)) auto auto anchor(left);
 }
 
 @position-try --settings-accent-menu-flip-both {
-  top: auto;
-  bottom: calc(anchor(top) + var(--space-2xs));
-  right: auto;
-  left: anchor(left);
+  inset: auto auto calc(anchor(top) + var(--space-2xs)) anchor(left);
 }
 
 .settings-accent-picker__menu {
-  box-sizing: border-box;
   position: fixed;
+  inset: calc(anchor(bottom) + var(--space-2xs)) anchor(right) auto auto;
   inset: auto;
+  box-sizing: border-box;
   width: max(anchor-size(width), 140px);
   max-width: min(100vw - 16px, 20rem);
   max-height: min(70vh, 20rem);
@@ -1477,15 +1473,11 @@ button.settings-privacy-banner__link {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-raised);
-  box-shadow: var(--shadow-menu);
-  list-style: none;
   overflow: auto;
+  list-style: none;
+  box-shadow: var(--shadow-menu);
   overscroll-behavior: contain;
   position-anchor: var(--settings-accent-anchor);
-  top: calc(anchor(bottom) + var(--space-2xs));
-  right: anchor(right);
-  left: auto;
-  bottom: auto;
   position-try-fallbacks:
     --settings-accent-menu-flip-block,
     --settings-accent-menu-flip-inline,
@@ -1496,9 +1488,9 @@ button.settings-privacy-banner__link {
 }
 
 .settings-accent-picker__menu:popover-open {
+  z-index: var(--z-popover);
   display: grid;
   gap: var(--space-3xs);
-  z-index: var(--z-popover);
 }
 
 .settings-accent-picker__option {

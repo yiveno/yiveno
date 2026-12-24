@@ -15,8 +15,6 @@ export const MediaEncodedKindSchema = z.enum([
   'avif'
 ])
 
-export type MediaEncodedKind = z.infer<typeof MediaEncodedKindSchema>
-
 /** R2 对象变体。 */
 export const MediaBlobVariantSchema = z.enum([
   'orig', // 原图
@@ -25,7 +23,7 @@ export const MediaBlobVariantSchema = z.enum([
 
 export type MediaBlobVariant = z.infer<typeof MediaBlobVariantSchema>
 
-/** blob 账本状态。 */
+/** blob 账本状态（data-access 行态；契约校验用）。 */
 export const MediaBlobStateSchema = z.enum([
   'pending_upload', // 预签名预占
   'committed', // head 验盘完成

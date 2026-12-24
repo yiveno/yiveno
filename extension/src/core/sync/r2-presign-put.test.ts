@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import type { R2PresignPutFailure } from './r2-presign-put'
 import {
   buildR2PresignPutFetchInit,
   buildR2PutReasonCode,
   parseS3XmlErrorCode,
-  putMediaBytesToR2PresignedUrl,
-  R2PresignPutFailure
+  putMediaBytesToR2PresignedUrl
 } from './r2-presign-put'
 
 describe('parseS3XmlErrorCode', () => {

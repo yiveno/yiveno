@@ -324,8 +324,8 @@ const progressValue = computed((): number | null => {
 .cold-start-gate__progress {
   display: flex;
   align-items: center;
-  margin-top: var(--space-2xs);
   min-height: calc(var(--text-body) * var(--leading-snug));
+  margin-top: var(--space-2xs);
 }
 
 .cold-start-gate__bar {

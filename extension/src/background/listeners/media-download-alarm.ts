@@ -30,7 +30,3 @@ export function registerMediaDownloadAlarmListener(): void {
   registered = true
   logger.info('MemorySync', '媒体下拉闹钟监听已注册')
 }
-
-export function resetMediaDownloadAlarmListenerForTests(): void {
-  registered = false
-}

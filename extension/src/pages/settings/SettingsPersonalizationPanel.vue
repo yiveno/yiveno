@@ -1535,7 +1535,6 @@ function toggleExpiredUnderstanding(): void {
  * 自定义属性向下继承进 .app-textarea。
  */
 .settings-personalization-editor {
-  position: relative;
   /*
    * 默认三行高（pad 上 sm + 下 section/2xs + body×relaxed×3）；
    * field-sizing:fixed 防止空态/placeholder 被 content 压成一行。
@@ -1553,6 +1552,8 @@ function toggleExpiredUnderstanding(): void {
   );
   --app-textarea-padding-bottom: calc(var(--space-section) + var(--space-2xs));
   --app-textarea-overflow-y: auto;
+
+  position: relative;
 }
 
 .settings-personalization-textarea {

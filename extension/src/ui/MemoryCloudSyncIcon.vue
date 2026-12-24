@@ -46,8 +46,8 @@ const label = computed(() => t(labelKey[props.state]))
   position: relative;
   display: inline-flex;
   flex-shrink: 0;
-  align-items: center;
   justify-content: center;
+  align-items: center;
   box-sizing: border-box;
   width: 16px;
   height: 16px;

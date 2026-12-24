@@ -67,17 +67,17 @@
  */
 .list-selection-indicator {
   position: absolute;
+  inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
   z-index: var(--z-base);
   box-sizing: border-box;
-  pointer-events: none;
-  position-anchor: var(--list-selection-anchor-name);
-  inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
-  overflow: hidden;
   border-radius: var(--list-selection-indicator-radius);
   background: var(--list-selection-fill);
+  pointer-events: none;
   transition:
     inset var(--motion-duration-medium) var(--motion-easing-standard),
     border-radius var(--motion-duration-medium) var(--motion-easing-standard);
+  overflow: hidden;
+  position-anchor: var(--list-selection-anchor-name);
 }
 
 .list-selection-indicator::before {

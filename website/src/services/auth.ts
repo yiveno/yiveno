@@ -8,8 +8,7 @@ import {
 } from './auth-email'
 import { getSupabase } from './supabase'
 
-export type { LoginAuthReasonCode, ClassifiedLoginAuthError } from './login-auth-error'
-export { classifyLoginAuthError, mapAuthUserError } from './login-auth-error'
+export { classifyLoginAuthError } from './login-auth-error'
 
 const providerMap: Record<'google' | 'microsoft', Provider> = {
   google: 'google',

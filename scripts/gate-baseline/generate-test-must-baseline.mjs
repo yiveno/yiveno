@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   ROOT,
+  TEST_MUST_BASELINE_FLOOR,
   TEST_MUST_BASELINE_PATH,
   collectTestMustFailuresFromVitestJson,
   gitHeadShort,
@@ -41,15 +42,23 @@ try {
     entries.push(f)
   }
 
+  if (entries.length < TEST_MUST_BASELINE_FLOOR) {
+    console.error(
+      `[test:must:baseline:generate] 失败数 ${entries.length} < 地板 ${TEST_MUST_BASELINE_FLOOR}；拒绝写入（须 caseId 级拆分后再生成）`
+    )
+    process.exit(1)
+  }
+
   const payload = {
     generatedAt: new Date().toISOString(),
     head: gitHeadShort(),
+    floor: TEST_MUST_BASELINE_FLOOR,
     count: entries.length,
     entries
   }
   writeJson(TEST_MUST_BASELINE_PATH, payload)
   console.log(
-    `[test:must:baseline:generate] 写入 ${TEST_MUST_BASELINE_PATH} · HEAD=${payload.head} · 失败 ${payload.count}`
+    `[test:must:baseline:generate] 写入 ${TEST_MUST_BASELINE_PATH} · HEAD=${payload.head} · 失败 ${payload.count}（地板 ${TEST_MUST_BASELINE_FLOOR}）`
   )
   for (const e of entries) {
     console.log(`  - ${e.file} · ${e.fullName}`)

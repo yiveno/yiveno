@@ -13,12 +13,6 @@ let running = false
 let kickRequested = false
 let priorityMemoryItemId: string | null = null
 
-export function resetMediaDownloadQueueForTests(): void {
-  running = false
-  kickRequested = false
-  priorityMemoryItemId = null
-}
-
 export async function scheduleMediaDownloadAlarm(delayMinutes = 0.5): Promise<void> {
   try {
     await chrome.alarms.create(MEDIA_DOWNLOAD_ALARM_NAME, {

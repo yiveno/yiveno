@@ -2951,7 +2951,6 @@ onUnmounted(() => {
 .recall-float-dock {
   /* 会话底垫 / AppScrollJump 避让吃 anchor-size(--recall-float-dock height) */
   anchor-name: --recall-float-dock;
-
   position: absolute;
   right: 0;
   bottom: 0;
@@ -3255,6 +3254,7 @@ onUnmounted(() => {
   position: relative;
   z-index: calc(var(--z-base) + 2);
   flex-shrink: 0;
+
   /* 与 shell --recall-composer-chrome-min 同算式：态切换只填充，不把 dock 顶缘顶走 */
   min-height: calc(var(--space-sm) + var(--space-xs) + 22px + var(--space-2xs) + 36px);
 }
@@ -3367,6 +3367,7 @@ onUnmounted(() => {
   padding-bottom: var(--recall-dock-clearance);
   padding-left: var(--space-md);
   overflow: hidden auto;
+
   /*
    * 六轮：允许子树锚定（默认 auto）。
    * 定高 ol 自带 overflow-anchor:none；三槽 data-cls-chrome-anchor + auto 承接释放收敛，
@@ -3374,6 +3375,7 @@ onUnmounted(() => {
    */
   overscroll-behavior: contain;
   scroll-behavior: smooth;
+
   /* both-edges：与等宽 padding 叠加后左右视觉间距仍相等 */
   scrollbar-gutter: stable both-edges;
 }

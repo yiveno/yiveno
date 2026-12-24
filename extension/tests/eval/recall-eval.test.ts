@@ -14,22 +14,17 @@ describe('recall-eval', () => {
     expect(ids).toEqual(expect.arrayContaining(Object.values(RECALL_EVAL_IDS)))
   })
 
-  it('must 门禁用例全部通过（口语解析 + 关键词 Filter 主路径）', () => {
-    const report = runRecallEval(RECALL_EVAL_CASES)
-
-    if (report.must.failed.length > 0) {
-      const summary = report.must.failed
-        .map(
-          item =>
-            `- ${item.caseId} clue="${item.clue}": ${item.detail}\n  ${formatEvalFailureObservationLine(item.caseId, item.failureObservation)}`
-        )
-        .join('\n')
+  // 按 caseId 独立用例：禁止整套件一条失败指纹（增量假绿）
+  const recallMustCases = RECALL_EVAL_CASES.filter(c => c.gate === 'must')
+  it.each(recallMustCases)('must $id', evalCase => {
+    const report = runRecallEval([evalCase])
+    const row = report.cases[0]
+    if (!row?.passed) {
       throw new Error(
-        `must 用例失败 ${report.must.failed.length}/${report.must.total}:\n${summary}`
+        `must ${evalCase.id} clue="${evalCase.clue}": ${row?.detail ?? 'no result'}\n  ${formatEvalFailureObservationLine(evalCase.id, row?.failureObservation)}`
       )
     }
-
-    expect(report.must.passed).toBe(report.must.total)
+    expect(row.passed).toBe(true)
   })
 
   it('R0：空库任意口语须诚实 no_match 且无 topPick', () => {

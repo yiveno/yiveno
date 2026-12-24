@@ -1,16 +1,15 @@
 #!/usr/bin/env bun
 /**
- * lint-staged 用：先 eslint --fix，再对残留 finding 做增量判定（存量红放行）。
+ * lint-staged 用：单趟 eslint --fix -f json，再对残留做增量判定（存量红放行）。
  * 参数：--cwd <workspaceAbsOrRel> -- <files relative to cwd…>
  */
-import { join, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import {
   ROOT,
-  collectEslintFindings,
   diffLintFindings,
+  eslintFixAndCollect,
   formatLintDiffReport,
   loadLintBaseline,
-  runCapture,
   toRepoRelative
 } from './lib.mjs'
 
@@ -25,18 +24,11 @@ const dash = argv.indexOf('--')
 const files = dash >= 0 ? argv.slice(dash + 1) : argv.slice(cwdIdx + 2).filter(a => a !== '--')
 if (files.length === 0) process.exit(0)
 
-const fix = runCapture(workspaceDir, [
-  'bunx',
-  'eslint',
-  ...files,
-  '--no-cache',
-  '--fix',
-  '--no-warn-ignored'
-])
-if (fix.stdout) process.stdout.write(fix.stdout)
-if (fix.stderr) process.stderr.write(fix.stderr)
+const { findings, fixStderr, status } = eslintFixAndCollect(workspaceDir, files)
+if (fixStderr) process.stderr.write(fixStderr)
+// eslint --fix 常因残留 error 非 0；增量判定才是挡门依据
+void status
 
-const findings = collectEslintFindings(workspaceDir, files)
 const baseline = loadLintBaseline()
 const diff = diffLintFindings(findings, baseline.entries)
 console.log(

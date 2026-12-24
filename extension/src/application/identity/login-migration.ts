@@ -221,11 +221,6 @@ async function collectResidualSources(accountId: string): Promise<{
  */
 let phantomResidualSweepDoneThisSw = false
 
-/** 单测：重置 SW 内 phantom 清扫门闸。 */
-export function resetPhantomResidualSweepForTests(): void {
-  phantomResidualSweepDoneThisSw = false
-}
-
 async function sweepPhantomResidualTriggers(): Promise<{
   purgedEmptyOrphanOwners: string[]
   clearedProvenanceOwnerIds: string[]

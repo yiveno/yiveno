@@ -5077,7 +5077,7 @@
     "message": "These items are not covered by cloud sync on this device, or still need another step before they can sync."
   },
   "settings_sign_out_export_composition_footer_image_privacy_only": {
-    "message": "Confirm image sync in Settings → Sync so these saved images can upload to your cloud library."
+    "message": "Confirm image sync in Settings → Sync so these saved images can upload to your cloud vault."
   },
   "settings_sign_out_export_composition_footer_mixed_image_privacy": {
     "message": "Some saved images still need you to confirm image sync under Settings → Sync; other items may stay on this device alone or lack a cloud copy yet."
@@ -5086,13 +5086,13 @@
     "message": "These excerpts have no cloud copy yet and live on this device alone."
   },
   "settings_sign_out_export_composition_footer_mixed": {
-    "message": "Some excerpts have no cloud copy yet; other items listed above are not on your cloud library yet."
+    "message": "Some excerpts have no cloud copy yet; other items listed above are not on your cloud vault yet."
   },
   "settings_sync_image_privacy_region": {
     "message": "Confirm excerpt image sync"
   },
   "settings_sync_image_privacy_body": {
-    "message": "Saved excerpt images are not uploading yet. Confirm below to store them in your cloud library as separate files (presigned URLs). "
+    "message": "Saved excerpt images are not uploading yet. Confirm below to store them in your cloud vault as separate files (presigned URLs). "
   },
   "settings_sync_image_privacy_confirm": {
     "message": "Confirm image sync"

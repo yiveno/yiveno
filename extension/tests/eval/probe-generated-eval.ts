@@ -162,22 +162,24 @@ function round4(n: number): number {
   return Math.round(n * 10000) / 10000
 }
 
-/** 对照夹具基线：不得回退（率按四位小数对齐，避免浮点抖动）。 */
+/** 对照夹具指标下限：不得跌破（率按四位小数对齐，避免浮点抖动）。 */
 export function assertProbeGeneratedBaseline(
   report: ProbeGeneratedEvalReport,
   baseline: ProbeGeneratedFixtureBaseline
 ): void {
   if (report.judged < baseline.judged) {
-    throw new Error(`probe-generated judged 回退：${report.judged} < baseline ${baseline.judged}`)
+    throw new Error(
+      `probe-generated judged 低于下限：${report.judged} < baseline ${baseline.judged}`
+    )
   }
   if (round4(report.top1Rate) < baseline.top1Rate) {
     throw new Error(
-      `probe-generated top1Rate 回退：${round4(report.top1Rate)} < ${baseline.top1Rate}`
+      `probe-generated top1Rate 低于下限：${round4(report.top1Rate)} < ${baseline.top1Rate}`
     )
   }
   if (round4(report.inTop3Rate) < baseline.inTop3Rate) {
     throw new Error(
-      `probe-generated inTop3Rate 回退：${round4(report.inTop3Rate)} < ${baseline.inTop3Rate}`
+      `probe-generated inTop3Rate 低于下限：${round4(report.inTop3Rate)} < ${baseline.inTop3Rate}`
     )
   }
 }

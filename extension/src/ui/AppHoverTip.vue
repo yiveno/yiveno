@@ -84,16 +84,14 @@ const slotProps = computed(() => ({
  * 仅 :popover-open 设 flex；重置 UA 居中；贴触发器（interestfor 隐式锚）。
  */
 .app-hover-tip__bubble {
-  margin: 0;
-  inset: auto;
-  position-anchor: auto;
   bottom: calc(anchor(top) + var(--space-2xs));
-  justify-self: anchor-center;
+  inset: auto;
   z-index: calc(var(--z-base) + 1);
   flex-direction: column;
   gap: var(--space-3xs);
   width: max-content;
   max-width: 14rem;
+  margin: 0;
   padding: var(--space-2xs) var(--space-xs);
   border: 0;
   border-radius: var(--radius-sm);
@@ -103,6 +101,8 @@ const slotProps = computed(() => ({
   text-align: left;
   color: var(--on-inverse);
   background: var(--on-surface);
+  position-anchor: auto;
+  justify-self: anchor-center;
 }
 
 .app-hover-tip__bubble:popover-open {

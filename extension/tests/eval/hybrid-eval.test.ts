@@ -83,22 +83,17 @@ describe('hybrid-eval', () => {
     expect(missing).toEqual([])
   })
 
-  it('must 门禁用例全部通过（语义层召回 + R0 + 词面保护 + 佐证门）', async () => {
-    const report = await runHybridEval(HYBRID_EVAL_CASES)
-
-    if (report.must.failed.length > 0) {
-      const summary = report.must.failed
-        .map(
-          item =>
-            `- ${item.caseId} clue="${item.clue}": ${item.detail}\n  ${formatEvalFailureObservationLine(item.caseId, item.failureObservation)}`
-        )
-        .join('\n')
+  // 按 caseId 独立用例：禁止整套件一条失败指纹（增量假绿）
+  const hybridMustCases = HYBRID_EVAL_CASES.filter(c => c.gate === 'must')
+  it.each(hybridMustCases)('must $id', async evalCase => {
+    const report = await runHybridEval([evalCase])
+    const row = report.cases[0]
+    if (!row?.passed) {
       throw new Error(
-        `Hybrid must 用例失败 ${report.must.failed.length}/${report.must.total}:\n${summary}`
+        `Hybrid must ${evalCase.id} clue="${evalCase.clue}": ${row?.detail ?? 'no result'}\n  ${formatEvalFailureObservationLine(evalCase.id, row?.failureObservation)}`
       )
     }
-
-    expect(report.must.passed).toBe(report.must.total)
+    expect(row.passed).toBe(true)
   })
 
   it('R0 严格保真：Hybrid 不得用语义近邻填空（no_match 必须保持）', async () => {

@@ -2168,34 +2168,37 @@ onUnmounted(() => {
 
 .vault-panel-header-lead {
   display: flex;
-  justify-self: stretch;
-  align-items: center;
   justify-content: flex-start;
+  align-items: center;
   min-width: 0;
+
   /* 窄宽裁切本列，不盖中列胶囊 */
   overflow: hidden;
+  justify-self: stretch;
 }
 
 .vault-panel-header-center {
   display: flex;
   justify-self: center;
   align-items: center;
+
   /* auto 列：有胶囊随内容；无胶囊宽 0，不占位跳位 */
   min-width: 0;
 }
 
 .vault-asset-total {
-  /* 原未定义 --text-label；对齐次要元信息档 --text-meta（13px） */
-  box-sizing: border-box;
   /* 计数不随窄宽被挤扁；空间不足由右列搜索收缩让路 */
   flex-shrink: 0;
+
+  /* 原未定义 --text-label；对齐次要元信息档 --text-meta（13px） */
+  box-sizing: border-box;
   min-width: 12ch;
   min-height: calc(var(--text-meta) * var(--leading-snug));
   margin: 0;
   font-size: var(--text-meta);
-  font-variant-numeric: tabular-nums;
   line-height: var(--leading-snug);
   color: var(--on-surface-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .vault-asset-total--slot {
@@ -2236,6 +2239,7 @@ onUnmounted(() => {
   background: var(--surface);
   overflow-y: auto;
   overscroll-behavior: contain;
+
   /* both-edges：左右对称预留槽宽，避免仅右侧 gutter+padding 叠宽 */
   scrollbar-gutter: stable both-edges;
 }
@@ -2256,11 +2260,12 @@ onUnmounted(() => {
   /* 三列：左右等宽 1fr → 中列 auto 落在整行几何中心；搜索加宽只吃右 1fr */
   display: grid;
   flex-shrink: 0;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   column-gap: var(--space-sm);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   padding: var(--space-sm) var(--space-md);
   border-bottom: 1px solid var(--border);
+
   /* 展开查找焦点加深边框时不被 panel overflow 裁切 */
   overflow: visible;
 }
@@ -2268,6 +2273,7 @@ onUnmounted(() => {
 .vault-panel-header-actions {
   display: flex;
   flex-wrap: nowrap;
+
   /* 填满右 1fr，内容靠右；搜索展开向左吃本列空档，不推中列 */
   justify-self: stretch;
   justify-content: flex-end;
@@ -2279,6 +2285,7 @@ onUnmounted(() => {
   height: 40px;
   min-height: 40px;
   max-height: 40px;
+
   /* 禁 hidden：搜索展开不得把右侧操作组挤出裁切（纠错轮四） */
   overflow: visible;
 }
@@ -2291,8 +2298,8 @@ onUnmounted(() => {
   --vault-toolbar-browse-actions-reserve: calc(80px + var(--space-xs));
 
   display: flex;
-  flex: 1 1 auto;
   flex-wrap: nowrap;
+  flex: 1 1 auto;
   justify-content: flex-end;
   align-items: center;
   gap: var(--space-sm);
@@ -2302,6 +2309,7 @@ onUnmounted(() => {
 
 .vault-toolbar-browse-actions {
   flex-shrink: 0;
+
   /* 盖过 AppButtonGroup 默认 min-width:0，避免被搜框挤扁 */
   min-width: max-content;
 }
@@ -2335,19 +2343,21 @@ onUnmounted(() => {
   min-width: 40px;
   max-width: 40px;
   height: 40px;
+
   /* 单层边框槽：收起透明占位，展开只改 color → 几何零跳 */
   border: 1px solid transparent;
   border-radius: var(--radius);
+  outline: none;
   color: var(--accent);
   background: transparent;
-  box-shadow: none;
-  outline: none;
   transition:
     max-width var(--motion-duration-panel) var(--motion-easing-standard),
     background-color var(--motion-duration-panel) var(--motion-easing-standard),
     border-color var(--motion-duration-panel) var(--motion-easing-standard);
+
   /* 收起裁切未显输入；展开无 outline 外溢 */
   overflow: hidden;
+  box-shadow: none;
 }
 
 .vault-toolbar-search:hover {
@@ -2364,15 +2374,15 @@ onUnmounted(() => {
    * 上限显式预留操作组宽（纠错轮五）。
    */
   flex: 1 1 auto;
+  column-gap: 0;
   width: auto;
   min-width: 0;
   max-width: min(16rem, calc(100% - var(--space-sm) - var(--vault-toolbar-browse-actions-reserve)));
-  column-gap: 0;
   border-color: var(--border-strong);
+  outline: none;
   color: var(--on-surface-muted);
   background: var(--surface-card);
   box-shadow: none;
-  outline: none;
 }
 
 .vault-toolbar-search--expanded:hover {
@@ -2399,6 +2409,7 @@ onUnmounted(() => {
   flex-shrink: 0;
   justify-content: center;
   align-items: center;
+
   /* 左槽 40：与右清除槽对称 */
   width: 40px;
   height: 40px;
@@ -2423,9 +2434,9 @@ onUnmounted(() => {
   width: 40px;
   height: 40px;
   margin: 0;
-  cursor: default;
   outline: none;
   outline-offset: 0;
+  cursor: default;
 }
 
 /*
@@ -2546,12 +2557,14 @@ onUnmounted(() => {
   padding: var(--space-md);
   overflow-y: auto;
   overscroll-behavior: contain;
+
   /* both-edges：内容盒左右视觉间距相等；条显隐/变宽不改内容位 */
   scrollbar-gutter: stable both-edges;
 }
 
 .vault-panel-body--inner-scroll {
   overflow: hidden;
+
   /* 真滚动在子列表：外层勿再占 gutter，避免右侧重叠预留 */
   scrollbar-gutter: auto;
 }

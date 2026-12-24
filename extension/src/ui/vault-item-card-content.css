@@ -190,10 +190,10 @@ a.lib-item-title--link:focus-visible {
 .lib-item-excerpt-stack {
   display: grid;
   flex: 1 1 auto;
+  align-content: start;
   grid-template-rows:
     calc(var(--text-body) * var(--leading-snug))
     calc(var(--text-body) * var(--leading-snug));
-  align-content: start;
   min-width: 0;
   min-height: calc(var(--text-body) * var(--leading-snug) * 2);
 }

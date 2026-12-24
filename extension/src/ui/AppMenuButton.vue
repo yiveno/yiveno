@@ -427,10 +427,12 @@ onBeforeUnmount(() => {
  * 仅 :popover-open 设 flex；光驱退 / Esc 关由 UA；禁 document 监听。
  */
 .app-menu-button__panel {
+  right: anchor(right);
+  left: auto;
+  inset: auto;
   z-index: var(--z-popover);
   flex-direction: column;
   box-sizing: border-box;
-  inset: auto;
   min-width: max(anchor-size(width), 9.5rem);
   max-width: min(20rem, calc(100vw - 2 * var(--space-md)));
   margin: 0;
@@ -440,8 +442,6 @@ onBeforeUnmount(() => {
   background: var(--surface-card);
   box-shadow: var(--shadow-ink-md);
   position-anchor: var(--app-menu-anchor);
-  right: anchor(right);
-  left: auto;
 }
 
 .app-menu-button__panel:popover-open {

@@ -381,6 +381,7 @@ defineExpose({
 .gs-recall__input {
   width: 100%;
   min-height: 4.5rem;
+  field-sizing: content;
   padding: var(--space-sm);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -388,7 +389,6 @@ defineExpose({
   line-height: var(--leading-relaxed);
   color: var(--on-surface);
   background: var(--surface-card);
-  field-sizing: content;
   overscroll-behavior: contain;
   resize: vertical;
 }

@@ -9,7 +9,7 @@ import {
   readPendingVaultPurge,
   writePendingVaultPurge
 } from '@/infrastructure/identity/pending-vault-purge-storage'
-import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
+import { flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 
 export type ResumePendingVaultPurgeResult = {

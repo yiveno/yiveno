@@ -116,8 +116,10 @@ export interface ProductSurfaceLabelViolation {
 export interface ProductSurfaceWebsiteExemption {
   /** 相对仓根路径 */
   file: string
-  /** 1-based 行号 */
-  line: number
+  /**
+   * 内容锚点：该文件中须含此子串的行才豁免（替代绝对行号；行漂移不腐烂）。
+   */
+  contains: string
   /** 理由与批次 */
   reason: string
 }
@@ -152,16 +154,16 @@ export const PRODUCT_SURFACE_EXEMPT_KEYS: Readonly<Record<string, string>> = {
   explain_reason_dated_note_contains: '占位符名 $token$ · 批 D 收口'
 }
 
-/** 官网字面量豁免（file:line）；仅 legal 隐私正文 IndexedDB（En/Zh 各 1；仓库仅此 2 处）。 */
+/** 官网字面量豁免（file + 内容锚点）；仅 legal 隐私正文 IndexedDB（En/Zh 各 1；仓库仅此 2 处）。 */
 export const PRODUCT_SURFACE_WEBSITE_EXEMPTIONS: readonly ProductSurfaceWebsiteExemption[] = [
   {
     file: 'website/src/components/legal/PrivacyProseEn.astro',
-    line: 36,
+    contains: 'IndexedDB',
     reason: 'legal 隐私正文 IndexedDB · 永久豁免'
   },
   {
     file: 'website/src/components/legal/PrivacyProseZh.astro',
-    line: 34,
+    contains: 'IndexedDB',
     reason: 'legal 隐私正文 IndexedDB · 永久豁免'
   }
 ]

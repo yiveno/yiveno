@@ -12,7 +12,6 @@ import {
   mergePushDeadLetterEntry,
   type PushDeadLetterEntry
 } from '@/core/identity/sync-push-dead-letter'
-import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
 import { isProActiveFromSnapshot } from '@/infrastructure/identity/subscription-service'
 import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service'
 import {
@@ -371,21 +370,4 @@ export async function resetLocalMediaSyncState(ownerId: string): Promise<void> {
     mediaRefLastPushedAt: undefined,
     mediaPushDeadLetters: undefined
   })
-}
-
-/** 账号桶上传一轮：先字节后 refs。 */
-export async function runMediaByteUploadRound(): Promise<void> {
-  const binding = await getAccountBinding()
-  if (!binding) {
-    return
-  }
-  const ownerId = binding.accountId
-  const work = await collectMediaUploadWork(ownerId, 4)
-  for (const item of work) {
-    const outcome = await uploadMediaVariant(item)
-    if (outcome === 'retry') {
-      break
-    }
-  }
-  await pushPendingMediaRefs(ownerId)
 }

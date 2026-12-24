@@ -1129,11 +1129,13 @@ onMounted(() => {
 .detail-header-title-row .detail-title {
   flex: 1 1 auto;
   min-width: 0;
-  margin: 0;
+
   /* 与「标题生成中…」同行高零跳 */
   min-height: calc(var(--text-title) * var(--leading-snug));
+  margin: 0;
   font-size: var(--text-title);
   line-height: var(--leading-snug);
+
   /* 自然换行；禁 overflow 裁首字（叠 ui-page-title text-box-trim 会吃左侧字形） */
   white-space: normal;
   overflow: visible;
@@ -1192,14 +1194,14 @@ onMounted(() => {
 }
 
 .detail-header-meta__item + .detail-header-meta__item::before {
-  content: '·';
   margin-right: var(--space-xs);
   color: var(--on-surface-muted);
+  content: '·';
 }
 
 .detail-header-meta__link {
-  color: var(--accent);
   text-decoration: none;
+  color: var(--accent);
 }
 
 /* 云同步态固定在行末；三态同几何，切换不跳 */
@@ -1327,6 +1329,7 @@ onMounted(() => {
 .detail-source-manual {
   display: block;
   max-width: 100%;
+
   /* 与占位「标题生成中…」同行高：字号/行高恒定，态切换零跳位 */
   min-height: calc(var(--text-caption) * var(--leading-snug));
   font-size: var(--text-caption);
@@ -1522,20 +1525,20 @@ onMounted(() => {
   padding: var(--space-2xs) var(--space-xs);
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
-  font: inherit;
   font-size: var(--text-meta);
   line-height: var(--leading-snug);
+  white-space: nowrap;
   color: var(--on-surface-muted);
   background: var(--surface-raised);
   cursor: pointer;
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  font: inherit;
 }
 
 .detail-tag-chip:hover {
-  color: var(--on-surface);
   border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+  color: var(--on-surface);
 }
 
 .detail-tag-chip:focus-visible {

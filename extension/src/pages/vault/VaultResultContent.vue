@@ -618,8 +618,8 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
 /* 平铺摘录双行主槽：与 .lib-item-excerpt-stack 两行同高 */
 .vault-skeleton-card__main--titled {
   flex-direction: column;
-  align-items: stretch;
   justify-content: center;
+  align-items: stretch;
   gap: 0;
   min-height: calc(var(--text-body) * var(--leading-snug) * 2);
 }
@@ -700,9 +700,9 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
 
 @media (prefers-reduced-motion: reduce) {
   .vault-refresh-overlay--active {
-    animation: none;
     opacity: 1;
     pointer-events: auto;
+    animation: none;
   }
 
   .vault-refresh-spinner {
@@ -777,7 +777,7 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
 }
 
 .vault-import-spinner {
-  color: var(--accent);
   min-height: calc(var(--text-title) * var(--leading-snug));
+  color: var(--accent);
 }
 </style>

@@ -208,9 +208,10 @@ const hostStyle = computed(() => ({
 
 <style scoped>
 .vault-hover-detail {
+  inset: auto;
+
   /* 重置 UA popover 居中；贴实例锚；下方优先翻上 */
   box-sizing: border-box;
-  inset: auto;
   max-height: min(70vh, 420px);
   margin: 0;
   padding: 0;
@@ -218,20 +219,20 @@ const hostStyle = computed(() => ({
   border-radius: var(--radius-lg);
   color: var(--on-surface);
   background: transparent;
-  overflow: visible;
-  pointer-events: none;
   opacity: 0;
+  pointer-events: none;
+  overflow: visible;
   position-area: block-end;
   position-try-fallbacks: flip-block;
   margin-block-start: var(--space-xs);
 }
 
 .vault-hover-detail--open {
+  z-index: var(--z-popover);
   border: 1px solid var(--border-strong);
   background: var(--surface);
   opacity: 1;
   box-shadow: var(--shadow-ink-md);
-  z-index: var(--z-popover);
 }
 
 .vault-hover-detail__body {
@@ -248,8 +249,8 @@ const hostStyle = computed(() => ({
 
 .vault-hover-detail__arrow {
   position: absolute;
-  left: 24px;
   top: -6px;
+  left: 24px;
   box-sizing: border-box;
   width: 10px;
   height: 10px;

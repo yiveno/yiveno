@@ -1171,9 +1171,6 @@ function foldAriaLabel(): string {
 <style scoped>
 /* 自包含：父页 scoped 盖不到子组件内部 */
 .detail-note {
-  /* 进/离场与正文展开：允许 height 定长 ↔ auto 插值（Chrome 129+；下限 148） */
-  interpolate-size: allow-keywords;
-
   /* 几何 */
   --detail-note-time-col: 12ch;
   --detail-note-rail-col: var(--space-md);
@@ -1221,6 +1218,9 @@ function foldAriaLabel(): string {
       ) +
       2 * var(--space-md)
   );
+
+  /* 进/离场与正文展开：允许 height 定长 ↔ auto 插值（Chrome 129+；下限 148） */
+  interpolate-size: allow-keywords;
 
   /*
    * 高度模型：高 = min(内容, --detail-note-cap)。
@@ -1493,9 +1493,9 @@ function foldAriaLabel(): string {
  */
 .detail-note-body-clip {
   min-width: 0;
-  overflow: hidden;
-  transition: height var(--detail-note-enter-dur) var(--detail-note-ease);
   height: auto;
+  transition: height var(--detail-note-enter-dur) var(--detail-note-ease);
+  overflow: hidden;
 }
 
 .detail-note-body-clip--clamped {
@@ -1599,10 +1599,11 @@ function foldAriaLabel(): string {
  * 定起点，禁 JS 量高钩子；行距用相邻 margin（gap:0）。
  */
 .detail-note-item-enter-active {
+  height: auto;
+
   /* overflow:hidden 裁 bottom 负伸出 → 半截线；扩底 padding 纳入 clip，负 margin 抵布局 */
   margin-bottom: calc(-1 * var(--detail-note-line-span-below));
   padding-bottom: var(--detail-note-line-span-below);
-  height: auto;
   transition:
     height var(--detail-note-enter-dur) var(--detail-note-ease),
     margin-block-start var(--detail-note-enter-dur) var(--detail-note-ease),

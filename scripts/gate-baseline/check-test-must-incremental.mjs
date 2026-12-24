@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   ROOT,
+  TEST_MUST_BASELINE_FLOOR,
   collectTestMustFailuresFromVitestJson,
   diffTestMustFindings,
   formatTestMustDiffReport,
@@ -16,6 +17,13 @@ import {
 } from './lib.mjs'
 
 const baseline = loadTestMustBaseline()
+if (baseline.entries.length < TEST_MUST_BASELINE_FLOOR) {
+  console.error(
+    `[test:must:incremental] 基线条数 ${baseline.entries.length} < 地板 ${TEST_MUST_BASELINE_FLOOR}（疑手删装绿；先 regenerate）`
+  )
+  process.exit(1)
+}
+
 const tmp = mkdtempSync(join(tmpdir(), 'yiveno-must-incr-'))
 const jsonPath = join(tmp, 'vitest-must.json')
 
@@ -34,7 +42,7 @@ try {
   const diff = diffTestMustFindings(current, baseline.entries)
   console.log(formatTestMustDiffReport(diff))
   console.log(
-    `[test:must:incremental] 基线 HEAD=${baseline.head} · 基线条数=${baseline.entries.length} · 当前失败=${current.length}`
+    `[test:must:incremental] 基线 HEAD=${baseline.head} · 基线条数=${baseline.entries.length}（地板 ${TEST_MUST_BASELINE_FLOOR}）· 当前失败=${current.length}`
   )
 
   if (diff.added.length > 0) {

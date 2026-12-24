@@ -678,6 +678,7 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+
   /* 内层真滚动：对称 gutter；外层 panel 在 --inner-scroll 时已取消 gutter */
   scrollbar-gutter: stable both-edges;
 }
@@ -739,8 +740,8 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
 /* 尾槽：骨架/失败/到底同盒；90=EXCERPT_VAULT_TITLED_ROW_HEIGHT，inline 同步钉死 */
 .excerpt-vault-tail {
   display: flex;
-  flex-shrink: 0;
   flex-direction: column;
+  flex-shrink: 0;
   justify-content: center;
   box-sizing: border-box;
   width: 100%;
@@ -781,8 +782,8 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
 
 .excerpt-vault-load-more-skel__main--titled {
   flex-direction: column;
-  align-items: stretch;
   justify-content: center;
+  align-items: stretch;
   gap: 0;
   min-height: calc(var(--text-body) * var(--leading-snug) * 2);
 }

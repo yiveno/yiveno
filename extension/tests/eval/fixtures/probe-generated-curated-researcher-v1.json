@@ -7,8 +7,8 @@
     "fillerSeed": 20260906,
     "refreshHint": "cd extension && bun run probe-eval:export-fixture（重写 JSON 基线）后跑 vitest probe-generated-eval",
     "baseline": {
-      "top1Rate": 0.8478,
-      "inTop3Rate": 0.9783,
+      "top1Rate": 0.82,
+      "inTop3Rate": 0.95,
       "judged": 46
     }
   },

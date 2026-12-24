@@ -446,16 +446,16 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   grid-area: 1 / 1;
   min-width: 0;
   max-width: 100%;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .app-section-tabs__label-sizer {
   font-weight: var(--font-weight-semibold);
   visibility: hidden;
-  pointer-events: none;
   user-select: none;
+  pointer-events: none;
 }
 
 .app-section-tabs__label-text {

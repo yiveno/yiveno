@@ -216,7 +216,7 @@ void runDecompose()
 <style scoped>
 .udp-card {
   box-sizing: border-box;
-  margin: 0 auto 0;
+  margin: 0 auto;
   padding: 16px 16px 18px;
   border: 1px solid #e5e7eb;
   border-radius: 10px;
@@ -298,8 +298,8 @@ void runDecompose()
 .udp-path-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
   align-items: baseline;
+  gap: 8px;
   margin-bottom: 6px;
   font-size: 13px;
 }

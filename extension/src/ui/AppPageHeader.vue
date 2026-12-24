@@ -327,8 +327,8 @@ onUnmounted(() => {
       :data-empty="showSessionTitle ? 'false' : 'true'"
     >
       <component
-        v-if="showSessionTitle"
         :is="titleHeading ? 'h1' : 'p'"
+        v-if="showSessionTitle"
         class="app-page-header__session-heading"
         :role="titleHeading ? undefined : 'status'"
         :aria-label="sessionTitleAria || undefined"
@@ -595,9 +595,10 @@ onUnmounted(() => {
   border-radius: var(--radius-full);
   color: var(--on-surface-muted);
   background: color-mix(in srgb, var(--on-surface-muted) 12%, transparent);
+  cursor: pointer;
+
   /* Pro 头像环 ::after 外扩 2px；禁止 hidden 裁环 */
   overflow: visible;
-  cursor: pointer;
 }
 
 .app-page-header__identity-capsule:hover:not(:disabled) {
@@ -749,8 +750,6 @@ onUnmounted(() => {
   background: var(--pro-avatar-ring);
   pointer-events: none;
   content: '';
-
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
   mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
 }
 

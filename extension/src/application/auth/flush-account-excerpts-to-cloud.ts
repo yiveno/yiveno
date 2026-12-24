@@ -3,7 +3,7 @@
  * 退登 flush_then_keep / device_invalid：增量 pull 合并后再 push（含 asset），
  * 禁止 replace + allowDestructiveShrink 缩容盖云（保留他端云端条目）。
  * 图片字节：**不**经本函数上云；flush_then_keep 不冲刷媒体上传队列。
- * 用户主动退出「同步后清空」走 Settings → 增量同步 + `flushMediaUploadQueueForSignOut`。
+ * 用户主动退出「同步后清空」走 Settings → 增量同步（`flushMediaUploadForSignOut` → `waitMediaQueuesForUserSync`）。
  */
 
 import { runIncrementalPreferenceAssetSync } from '@/application/sync/preference-asset-sync'

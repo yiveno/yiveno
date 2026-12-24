@@ -8,10 +8,6 @@ import {
   pushPendingMediaRefs,
   uploadMediaVariant
 } from '@/application/sync/media-byte-sync'
-import {
-  mapWaitResultToSignOutFlush,
-  waitMediaQueuesForUserSync
-} from '@/application/sync/wait-media-queues-for-sync'
 import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -22,19 +18,9 @@ let kickRequested = false
 const uploadingSha256 = new Set<string>()
 
 /** 测试：读当前上传中 sha 集。 */
-export function getMediaUploadingSha256ForTests(): ReadonlySet<string> {
-  return uploadingSha256
-}
-
 /** 同步状态面：当前上传中的 distinct sha。 */
 export function snapshotMediaUploadingSha256(): ReadonlySet<string> {
   return uploadingSha256
-}
-
-export function resetMediaUploadQueueForTests(): void {
-  running = false
-  kickRequested = false
-  uploadingSha256.clear()
 }
 
 export async function scheduleMediaUploadAlarm(delayMinutes = 0.5): Promise<void> {
@@ -70,34 +56,6 @@ export function kickMediaUploadQueue(): void {
       }
     }
   })()
-}
-
-export type FlushMediaUploadForSignOutResult = {
-  syncDisabled: boolean
-  privacyBlocked: boolean
-  notPro: boolean
-  quotaBlocked: boolean
-}
-
-/**
- * 退出「同步后清空」专用：阻塞直至当前可传队列排空（不因闹钟续跑）。
- * flush_then_keep / device_invalid **不**调用本函数（只 flush 摘录+asset，不冲刷图字节）。
- */
-export async function flushMediaUploadQueueForSignOut(): Promise<FlushMediaUploadForSignOutResult> {
-  const binding = await getAccountBinding()
-  if (!binding) {
-    return {
-      syncDisabled: true,
-      privacyBlocked: false,
-      notPro: false,
-      quotaBlocked: false
-    }
-  }
-  const result = await waitMediaQueuesForUserSync({
-    ownerId: binding.accountId,
-    probeTag: 'sign_out'
-  })
-  return mapWaitResultToSignOutFlush(result)
 }
 
 async function drainMediaUploadQueue(): Promise<void> {

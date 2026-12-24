@@ -12,6 +12,7 @@ import {
   formatLintDiffReport,
   loadLintBaseline,
   runCapture,
+  sortLintFindings,
   toRepoRelative
 } from './lib.mjs'
 
@@ -34,7 +35,8 @@ const fix = runCapture(workspaceDir, fixArgs)
 if (fix.stdout) process.stdout.write(fix.stdout)
 if (fix.stderr) process.stderr.write(fix.stderr)
 
-const findings = collectStylelintFindings(workspaceDir, files)
+// 与全量 collectAllLintFindings 一致：先按 file|rule|line|column 去重，再聚配额
+const findings = sortLintFindings(collectStylelintFindings(workspaceDir, files))
 const baseline = loadLintBaseline()
 const diff = diffLintFindings(findings, baseline.entries)
 console.log(

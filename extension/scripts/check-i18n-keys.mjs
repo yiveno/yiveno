@@ -173,8 +173,15 @@ function extractStringLiterals(source) {
   return out
 }
 
-function isWebsiteLineExempt(relFile, line) {
-  return PRODUCT_SURFACE_WEBSITE_EXEMPTIONS.some(e => e.file === relFile && e.line === line)
+/**
+ * 官网豁免：file 匹配且行文本含内容锚点 contains（零绝对行号）。
+ * @param {string} relFile
+ * @param {string} lineText
+ */
+function isWebsiteLineExempt(relFile, lineText) {
+  return PRODUCT_SURFACE_WEBSITE_EXEMPTIONS.some(
+    e => e.file === relFile && typeof e.contains === 'string' && lineText.includes(e.contains)
+  )
 }
 
 /** 官网字面量同时扫 en + zh L1/L3（中英混排 FAQ / legal）。 */
@@ -216,7 +223,7 @@ for (const absPath of websiteScanTargets) {
   }
 
   for (const lit of literals) {
-    const exempt = isWebsiteLineExempt(relFile, lit.line)
+    const exempt = isWebsiteLineExempt(relFile, lit.text)
     const hit = classifyWebsiteLiteralHit(lit.text, exempt)
     if (!hit) continue
     const preview = lit.text.replace(/\s+/g, ' ').slice(0, 80)
@@ -227,15 +234,24 @@ for (const absPath of websiteScanTargets) {
     }
   }
 
-  // 官网豁免行必须仍含 L1 命中，否则清单腐烂
+  // 官网豁免：文件内须仍存在含锚点且 L1 命中的行，否则清单腐烂
   for (const exemption of PRODUCT_SURFACE_WEBSITE_EXEMPTIONS) {
     if (exemption.file !== relFile) continue
-    const lineText = lines[exemption.line - 1] ?? ''
-    const stillHits =
-      findProductSurfaceL1Hit(lineText, 'en') || findProductSurfaceL1Hit(lineText, 'zh_CN')
+    const anchor = String(exemption.contains ?? '')
+    const matchingLines = lines.filter(l => anchor && l.includes(anchor))
+    if (matchingLines.length === 0) {
+      errors.push(
+        `产品面官网豁免腐烂 ${exemption.file}（锚点「${anchor}」已不存在；${exemption.reason}）`
+      )
+      continue
+    }
+    const stillHits = matchingLines.some(
+      lineText =>
+        findProductSurfaceL1Hit(lineText, 'en') || findProductSurfaceL1Hit(lineText, 'zh_CN')
+    )
     if (!stillHits) {
       errors.push(
-        `产品面官网豁免腐烂 ${exemption.file}:${exemption.line}（行内已无 L1 命中；${exemption.reason}）`
+        `产品面官网豁免腐烂 ${exemption.file}（锚点「${anchor}」行内已无 L1 命中；${exemption.reason}）`
       )
     }
   }

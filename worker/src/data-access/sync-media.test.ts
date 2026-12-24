@@ -8,6 +8,7 @@ import * as supabaseMod from './supabase'
 import { MEDIA_CLOUD_QUOTA_BYTES } from '../schemas/sync-media'
 import {
   reserveMediaUploadSlot,
+  tombstoneMediaRefsForMemoryItems,
   upsertMediaRefs,
   type UserMediaBlobRow,
   type UserMediaRefRow
@@ -34,20 +35,25 @@ function createMediaMock(state: MediaState) {
       let eqSha: string | null = null
       let eqVariant: string | null = null
       let eqItem: string | null = null
+      let eqState: string | null = null
       let isDeletedNull = false
       let deleting = false
       let upserting = false
       let updating = false
       let ltPending = false
       let inStates: string[] | null = null
-      let rowUpdate: Partial<UserMediaBlobRow> | null = null
+      let inMemoryItemIds: string[] | null = null
+      let neqState: string | null = null
+      let rowUpdate: Partial<UserMediaBlobRow & UserMediaRefRow> | null = null
       let headSelect = false
       let countSelect = false
+      let selectSha256Only = false
 
       const builder = {
-        select(_cols: string, opts?: { count?: string; head?: boolean }) {
+        select(cols: string, opts?: { count?: string; head?: boolean }) {
           if (opts?.count === 'exact') countSelect = true
           if (opts?.head === true) headSelect = true
+          if (cols === 'sha256') selectSha256Only = true
           return builder
         },
         eq(col: string, val: string) {
@@ -55,6 +61,7 @@ function createMediaMock(state: MediaState) {
           if (col === 'sha256') eqSha = val
           if (col === 'variant') eqVariant = val
           if (col === 'memory_item_id') eqItem = val
+          if (col === 'state') eqState = val
           return builder
         },
         is(col: string, val: null) {
@@ -63,13 +70,15 @@ function createMediaMock(state: MediaState) {
         },
         in(col: string, vals: string[]) {
           if (col === 'state') inStates = vals
+          if (col === 'memory_item_id') inMemoryItemIds = vals
           return builder
         },
         lt(col: string) {
           if (col === 'pending_expires_at') ltPending = true
           return builder
         },
-        neq() {
+        neq(col: string, val: string) {
+          if (col === 'state') neqState = val
           return builder
         },
         delete() {
@@ -99,7 +108,7 @@ function createMediaMock(state: MediaState) {
           }
           return Promise.resolve({ error: null })
         },
-        update(patch: Partial<UserMediaBlobRow>) {
+        update(patch: Partial<UserMediaBlobRow & UserMediaRefRow>) {
           updating = true
           rowUpdate = patch
           return builder
@@ -140,11 +149,32 @@ function createMediaMock(state: MediaState) {
             resolve({ data: null, count: null, error: null })
             return
           }
+          // replace：墓碑指定 memory_item 下 live refs，返回受影响 sha256
+          if (
+            updating &&
+            table === 'user_media_refs' &&
+            eqOwner &&
+            inMemoryItemIds != null &&
+            isDeletedNull &&
+            selectSha256Only
+          ) {
+            const touched: { sha256: string }[] = []
+            for (const ref of state.refs) {
+              if (ref.owner_id !== eqOwner) continue
+              if (!inMemoryItemIds.includes(ref.memory_item_id)) continue
+              if (ref.deleted_at != null) continue
+              Object.assign(ref, rowUpdate)
+              touched.push({ sha256: ref.sha256 })
+            }
+            resolve({ data: touched, count: null, error: null })
+            return
+          }
           if (updating && table === 'user_media_blobs' && eqOwner && eqSha) {
             for (const blob of state.blobs) {
-              if (blob.owner_id === eqOwner && blob.sha256 === eqSha) {
-                Object.assign(blob, rowUpdate)
-              }
+              if (blob.owner_id !== eqOwner || blob.sha256 !== eqSha) continue
+              if (neqState != null && blob.state === neqState) continue
+              if (eqState != null && blob.state !== eqState) continue
+              Object.assign(blob, rowUpdate)
             }
             resolve({ data: null, count: null, error: null })
             return
@@ -164,16 +194,6 @@ function createMediaMock(state: MediaState) {
             return
           }
           if (table === 'user_media_blobs' && eqOwner && inStates != null) {
-            let sum = 0
-            const now = Date.now()
-            for (const b of state.blobs) {
-              if (b.owner_id !== eqOwner) continue
-              if (!inStates.includes(b.state)) continue
-              if (b.state === 'pending_upload' && b.pending_expires_at) {
-                if (Date.parse(b.pending_expires_at) < now) continue
-              }
-              sum += b.byte_size
-            }
             resolve({
               data: state.blobs.filter(
                 b => b.owner_id === eqOwner && inStates != null && inStates.includes(b.state)
@@ -262,5 +282,112 @@ describe('upsertMediaRefs', () => {
     expect(state.blobs[0]?.state).toBe('committed')
     expect(state.blobs[0]?.tombstoned_at).toBeNull()
     expect(state.refs[0]?.deleted_at).toBe(NOW)
+  })
+})
+
+describe('tombstoneMediaRefsForMemoryItems', () => {
+  test('末条 live ref 墓碑后 blob 转 tombstoned', async () => {
+    const state: MediaState = {
+      refs: [
+        {
+          owner_id: OWNER,
+          memory_item_id: ITEM,
+          sha256: SHA,
+          source_url: null,
+          alt: '',
+          width: 100,
+          height: 80,
+          mime_type: 'image/webp',
+          byte_size: 1000,
+          encoded_kind: 'webp',
+          is_animated: false,
+          has_alpha: false,
+          original_byte_size: 2000,
+          original_mime_type: 'image/png',
+          deleted_at: null,
+          updated_at: NOW
+        }
+      ],
+      blobs: [
+        {
+          owner_id: OWNER,
+          sha256: SHA,
+          variant: 'web',
+          state: 'committed',
+          byte_size: 1000,
+          tombstoned_at: null,
+          pending_expires_at: null,
+          updated_at: NOW
+        }
+      ]
+    }
+    spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(createMediaMock(state) as never)
+    const n = await tombstoneMediaRefsForMemoryItems(env, OWNER, [ITEM])
+    expect(n).toBe(1)
+    expect(state.refs[0]?.deleted_at).toBeTruthy()
+    expect(state.blobs[0]?.state).toBe('tombstoned')
+    expect(state.blobs[0]?.tombstoned_at).toBeTruthy()
+  })
+
+  test('同 sha 仍有其它 live ref 时不墓碑 blob', async () => {
+    const otherItem = '22222222-2222-4222-8222-222222222222'
+    const state: MediaState = {
+      refs: [
+        {
+          owner_id: OWNER,
+          memory_item_id: ITEM,
+          sha256: SHA,
+          source_url: null,
+          alt: '',
+          width: 100,
+          height: 80,
+          mime_type: 'image/webp',
+          byte_size: 1000,
+          encoded_kind: 'webp',
+          is_animated: false,
+          has_alpha: false,
+          original_byte_size: 2000,
+          original_mime_type: 'image/png',
+          deleted_at: null,
+          updated_at: NOW
+        },
+        {
+          owner_id: OWNER,
+          memory_item_id: otherItem,
+          sha256: SHA,
+          source_url: null,
+          alt: '',
+          width: 100,
+          height: 80,
+          mime_type: 'image/webp',
+          byte_size: 1000,
+          encoded_kind: 'webp',
+          is_animated: false,
+          has_alpha: false,
+          original_byte_size: 2000,
+          original_mime_type: 'image/png',
+          deleted_at: null,
+          updated_at: NOW
+        }
+      ],
+      blobs: [
+        {
+          owner_id: OWNER,
+          sha256: SHA,
+          variant: 'web',
+          state: 'committed',
+          byte_size: 1000,
+          tombstoned_at: null,
+          pending_expires_at: null,
+          updated_at: NOW
+        }
+      ]
+    }
+    spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(createMediaMock(state) as never)
+    await tombstoneMediaRefsForMemoryItems(env, OWNER, [ITEM])
+    expect(state.refs[0]?.deleted_at).toBeTruthy()
+    expect(state.refs[1]?.deleted_at).toBeNull()
+    expect(state.blobs[0]?.state).toBe('committed')
+    expect(state.blobs[0]?.tombstoned_at).toBeNull()
   })
 })

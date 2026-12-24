@@ -1,24 +1,16 @@
 {
-  "generatedAt": "2026-12-24T18:17:38.977Z",
-  "head": "03564323",
-  "count": 275,
-  "errorCount": 256,
-  "warningCount": 19,
+  "generatedAt": "2026-12-24T19:05:45.929Z",
+  "head": "464241b7",
+  "schema": "file-rule-quota-v1",
+  "count": 32,
+  "hitCount": 78,
+  "errorCount": 24,
+  "warningCount": 8,
   "entries": [
-    {
-      "file": "extension/src/application/identity/resume-pending-vault-purge.ts",
-      "rule": "unused-imports/no-unused-imports",
-      "line": 12,
-      "column": 10,
-      "severity": "error",
-      "tool": "eslint",
-      "message": "'flowFail' is defined but never used."
-    },
     {
       "file": "extension/src/application/sync/media-download-queue.ts",
       "rule": "@typescript-eslint/no-shadow",
-      "line": 62,
-      "column": 40,
+      "count": 1,
       "severity": "error",
       "tool": "eslint",
       "message": "'priorityMemoryItemId' is already declared in the upper scope on line 14 column 5."
@@ -26,170 +18,23 @@
     {
       "file": "extension/src/content/selection-toolbar/voice-feedback-banner-component.css",
       "rule": "declaration-block-no-shorthand-property-overrides",
-      "line": 25,
-      "column": 3,
+      "count": 1,
       "severity": "warning",
       "tool": "stylelint",
       "message": "Overridden property \"top\" by shorthand \"inset\" (declaration-block-no-shorthand-property-overrides)"
     },
     {
-      "file": "extension/src/core/sync/r2-presign-put.test.ts",
-      "rule": "@typescript-eslint/consistent-type-imports",
-      "line": 8,
-      "column": 3,
-      "severity": "warning",
-      "tool": "eslint",
-      "message": "Imports \"R2PresignPutFailure\" are only used as type."
-    },
-    {
-      "file": "extension/src/dev/probe-console/ProbeConsoleShell.vue",
-      "rule": "order/properties-order",
-      "line": 30,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"padding-right\" to come before \"padding-left\" (order/properties-order)"
-    },
-    {
       "file": "extension/src/dev/probe-console/ProbeConsoleShell.vue",
       "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 28,
-      "column": 3,
+      "count": 3,
       "severity": "error",
       "tool": "stylelint",
       "message": "margin 禁止大于 2px 的字面量 16px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
     },
     {
-      "file": "extension/src/dev/probe-console/ProbeConsoleShell.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 29,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "padding-left 禁止大于 2px 的字面量 16px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/ProbeConsoleShell.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 30,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "padding-right 禁止大于 2px 的字面量 16px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
       "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
       "rule": "color-no-hex",
-      "line": 221,
-      "column": 21,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "请使用 CSS 变量（语义 token），禁止硬编码 hex (color-no-hex)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "color-no-hex",
-      "line": 223,
-      "column": 15,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "请使用 CSS 变量（语义 token），禁止硬编码 hex (color-no-hex)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "color-no-hex",
-      "line": 235,
-      "column": 10,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "请使用 CSS 变量（语义 token），禁止硬编码 hex (color-no-hex)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "color-no-hex",
-      "line": 242,
-      "column": 10,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "请使用 CSS 变量（语义 token），禁止硬编码 hex (color-no-hex)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "color-no-hex",
-      "line": 251,
-      "column": 21,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "请使用 CSS 变量（语义 token），禁止硬编码 hex (color-no-hex)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "color-no-hex",
-      "line": 268,
-      "column": 21,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "请使用 CSS 变量（语义 token），禁止硬编码 hex (color-no-hex)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "color-no-hex",
-      "line": 272,
-      "column": 15,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "请使用 CSS 变量（语义 token），禁止硬编码 hex (color-no-hex)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "color-no-hex",
-      "line": 277,
-      "column": 17,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "请使用 CSS 变量（语义 token），禁止硬编码 hex (color-no-hex)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "color-no-hex",
-      "line": 278,
-      "column": 15,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "请使用 CSS 变量（语义 token），禁止硬编码 hex (color-no-hex)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "color-no-hex",
-      "line": 289,
-      "column": 10,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "请使用 CSS 变量（语义 token），禁止硬编码 hex (color-no-hex)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "color-no-hex",
-      "line": 295,
-      "column": 25,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "请使用 CSS 变量（语义 token），禁止硬编码 hex (color-no-hex)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "color-no-hex",
-      "line": 310,
-      "column": 10,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "请使用 CSS 变量（语义 token），禁止硬编码 hex (color-no-hex)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "color-no-hex",
-      "line": 318,
-      "column": 10,
+      "count": 13,
       "severity": "error",
       "tool": "stylelint",
       "message": "请使用 CSS 变量（语义 token），禁止硬编码 hex (color-no-hex)"
@@ -197,953 +42,47 @@
     {
       "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
       "rule": "declaration-property-value-keyword-no-deprecated",
-      "line": 319,
-      "column": 15,
+      "count": 1,
       "severity": "error",
       "tool": "stylelint",
       "message": "Deprecated keyword \"break-word\" for property \"word-break\" (declaration-property-value-keyword-no-deprecated)"
     },
     {
       "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "order/properties-order",
-      "line": 302,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"align-items\" to come before \"gap\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "shorthand-property-no-redundant-values",
-      "line": 219,
-      "column": 11,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"0 auto 0\" to be \"0 auto\" (shorthand-property-no-redundant-values)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
       "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 220,
-      "column": 3,
+      "count": 27,
       "severity": "error",
       "tool": "stylelint",
       "message": "padding 禁止大于 2px 的字面量 16px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
     },
     {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 222,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "border-radius 禁止大于 2px 的字面量 10px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 227,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "margin 禁止大于 2px 的字面量 8px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 228,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "font-size 仅允许 var(--text-*) / inherit / 100%；当前为「15px」（阅读区 overrides 可放行 --text-reading-* 与 em） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 232,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "margin 禁止大于 2px 的字面量 10px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 233,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "font-size 仅允许 var(--text-*) / inherit / 100%；当前为「12px」（阅读区 overrides 可放行 --text-reading-* 与 em） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 240,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "margin-bottom 禁止大于 2px 的字面量 4px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 241,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "font-size 仅允许 var(--text-*) / inherit / 100%；当前为「12px」（阅读区 overrides 可放行 --text-reading-* 与 em） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 249,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "margin-bottom 禁止大于 2px 的字面量 10px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 250,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "padding 禁止大于 2px 的字面量 8px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 252,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "border-radius 禁止大于 2px 的字面量 8px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 254,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "font-size 仅允许 var(--text-*) / inherit / 100%；当前为「13px」（阅读区 overrides 可放行 --text-reading-* 与 em） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 261,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "gap 禁止大于 2px 的字面量 6px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 262,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "margin-bottom 禁止大于 2px 的字面量 12px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 267,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "padding 禁止大于 2px 的字面量 6px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 269,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "border-radius 禁止大于 2px 的字面量 8px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 271,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "font-size 仅允许 var(--text-*) / inherit / 100%；当前为「12px」（阅读区 overrides 可放行 --text-reading-* 与 em） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 287,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "margin 禁止大于 2px 的字面量 10px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 288,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "font-size 仅允许 var(--text-*) / inherit / 100%；当前为「12px」（阅读区 overrides 可放行 --text-reading-* 与 em） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 293,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "margin-top 禁止大于 2px 的字面量 12px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 294,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "padding-top 禁止大于 2px 的字面量 12px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 301,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "gap 禁止大于 2px 的字面量 8px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 303,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "margin-bottom 禁止大于 2px 的字面量 6px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 304,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "font-size 仅允许 var(--text-*) / inherit / 100%；当前为「13px」（阅读区 overrides 可放行 --text-reading-* 与 em） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 309,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "font-size 仅允许 var(--text-*) / inherit / 100%；当前为「11px」（阅读区 overrides 可放行 --text-reading-* 与 em） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 314,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "margin 禁止大于 2px 的字面量 8px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe-console/UnderstandDecomposeProbe.vue",
-      "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 316,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "font-size 仅允许 var(--text-*) / inherit / 100%；当前为「11px」（阅读区 overrides 可放行 --text-reading-* 与 em） (yiveno/token-lock-spacing-radius-font)"
-    },
-    {
-      "file": "extension/src/dev/probe/export-dev-embedding-snapshot.ts",
-      "rule": "@typescript-eslint/consistent-type-imports",
-      "line": 9,
-      "column": 3,
+      "file": "extension/src/pages/detail/Detail.vue",
+      "rule": "declaration-block-no-shorthand-property-overrides",
+      "count": 1,
       "severity": "warning",
-      "tool": "eslint",
-      "message": "Imports \"DEV_EMBEDDING_SNAPSHOT_SCHEMA\" are only used as type."
-    },
-    {
-      "file": "extension/src/infrastructure/data-service/use-resource.ts",
-      "rule": "(no-rule)",
-      "line": 267,
-      "column": 7,
-      "severity": "warning",
-      "tool": "eslint",
-      "message": "Unused eslint-disable directive (no problems were reported from 'no-constant-condition')."
-    },
-    {
-      "file": "extension/src/pages/detail/Detail.vue",
-      "rule": "comment-empty-line-before",
-      "line": 1133,
-      "column": 3,
-      "severity": "error",
       "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/detail/Detail.vue",
-      "rule": "comment-empty-line-before",
-      "line": 1137,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/detail/Detail.vue",
-      "rule": "comment-empty-line-before",
-      "line": 1330,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/detail/Detail.vue",
-      "rule": "order/properties-order",
-      "line": 1134,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"min-height\" to come before \"margin\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/detail/Detail.vue",
-      "rule": "order/properties-order",
-      "line": 1196,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"margin-right\" to come before \"content\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/detail/Detail.vue",
-      "rule": "order/properties-order",
-      "line": 1202,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"text-decoration\" to come before \"color\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/detail/Detail.vue",
-      "rule": "order/properties-order",
-      "line": 1531,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"white-space\" to come before \"cursor\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/detail/Detail.vue",
-      "rule": "order/properties-order",
-      "line": 1538,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"border-color\" to come before \"color\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/detail/DetailNoteTimeline.vue",
-      "rule": "order/order",
-      "line": 1178,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected custom property to come before declaration (order/order)"
-    },
-    {
-      "file": "extension/src/pages/detail/DetailNoteTimeline.vue",
-      "rule": "order/properties-order",
-      "line": 1497,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"transition\" to come before \"overflow\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/detail/DetailNoteTimeline.vue",
-      "rule": "order/properties-order",
-      "line": 1498,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"height\" to come before \"transition\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/detail/DetailNoteTimeline.vue",
-      "rule": "order/properties-order",
-      "line": 1605,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"height\" to come before \"padding-bottom\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/detail/excerpt-markdown/excerpt-markdown.css",
-      "rule": "comment-empty-line-before",
-      "line": 160,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/getting-started/GettingStarted.vue",
-      "rule": "order/properties-order",
-      "line": 220,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"display\" to come before \"box-sizing\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/getting-started/GettingStarted.vue",
-      "rule": "order/properties-order",
-      "line": 270,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"min-width\" to come before \"padding-bottom\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/getting-started/GettingStartedBookmarksPanel.vue",
-      "rule": "order/properties-order",
-      "line": 709,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"min-height\" to come before \"margin-top\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/getting-started/GettingStartedRecallPanel.vue",
-      "rule": "order/properties-order",
-      "line": 391,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"field-sizing\" to come before \"background\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "comment-empty-line-before",
-      "line": 1121,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "comment-empty-line-before",
-      "line": 275,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "comment-empty-line-before",
-      "line": 312,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "custom-property-empty-line-before",
-      "line": 352,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before custom property (custom-property-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "declaration-block-no-redundant-longhand-properties",
-      "line": 1448,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected shorthand property \"inset\" (declaration-block-no-redundant-longhand-properties)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "declaration-block-no-redundant-longhand-properties",
-      "line": 1455,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected shorthand property \"inset\" (declaration-block-no-redundant-longhand-properties)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "declaration-block-no-redundant-longhand-properties",
-      "line": 1462,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected shorthand property \"inset\" (declaration-block-no-redundant-longhand-properties)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "declaration-block-no-redundant-longhand-properties",
-      "line": 1487,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Redundant longhand property \"left\" after shorthand property \"inset\" (declaration-block-no-redundant-longhand-properties)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "declaration-block-no-redundant-longhand-properties",
-      "line": 1488,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Redundant longhand property \"bottom\" after shorthand property \"inset\" (declaration-block-no-redundant-longhand-properties)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "order/order",
-      "line": 352,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected custom property to come before declaration (order/order)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "order/properties-order",
-      "line": 1219,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"inset\" to come before \"pointer-events\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "order/properties-order",
-      "line": 1450,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"right\" to come before \"bottom\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "order/properties-order",
-      "line": 1457,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"right\" to come before \"bottom\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "order/properties-order",
-      "line": 1464,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"right\" to come before \"bottom\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "order/properties-order",
-      "line": 1470,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"position\" to come before \"box-sizing\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "order/properties-order",
-      "line": 1482,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"overflow\" to come before \"list-style\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "order/properties-order",
-      "line": 1485,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"top\" to come before \"overflow\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "order/properties-order",
-      "line": 1488,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"bottom\" to come before \"left\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "order/properties-order",
-      "line": 1501,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"z-index\" to come before \"gap\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "order/properties-order",
-      "line": 274,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"height\" to come before \"min-height\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "order/properties-order",
-      "line": 284,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"justify-content\" to come before \"align-items\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "order/properties-order",
-      "line": 290,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"min-width\" to come before \"margin\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "order/properties-order",
-      "line": 294,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"white-space\" to come before \"color\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "order/properties-order",
-      "line": 307,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"justify-content\" to come before \"align-items\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "order/properties-order",
-      "line": 314,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"height\" to come before \"min-height\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "order/properties-order",
-      "line": 328,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"justify-content\" to come before \"align-items\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "order/properties-order",
-      "line": 402,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"width\" to come before \"min-height\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/settings/settings-panel.css",
-      "rule": "order/properties-order",
-      "line": 794,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"transition\" to come before \"overflow\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/settings/Settings.vue",
-      "rule": "order/properties-order",
-      "line": 145,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"flex-direction\" to come before \"flex\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/settings/SettingsPersonalizationPanel.vue",
-      "rule": "comment-empty-line-before",
-      "line": 1539,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/settings/SettingsPersonalizationPanel.vue",
-      "rule": "order/order",
-      "line": 1544,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected custom property to come before declaration (order/order)"
+      "message": "Overridden property \"font-size\" by shorthand \"font\" (declaration-block-no-shorthand-property-overrides)"
     },
     {
       "file": "extension/src/pages/sidepanel/after-cards-chrome-slot.geometry.test.ts",
       "rule": "@typescript-eslint/no-shadow",
-      "line": 771,
-      "column": 11,
+      "count": 1,
       "severity": "error",
       "tool": "eslint",
       "message": "'h' is already declared in the upper scope on line 15 column 21."
     },
     {
-      "file": "extension/src/pages/sidepanel/after-cards-chrome-slot.geometry.test.ts",
-      "rule": "vue/one-component-per-file",
-      "line": 297,
-      "column": 25,
-      "severity": "warning",
-      "tool": "eslint",
-      "message": "There is more than one component in this file."
-    },
-    {
-      "file": "extension/src/pages/sidepanel/after-cards-chrome-slot.geometry.test.ts",
-      "rule": "vue/one-component-per-file",
-      "line": 846,
-      "column": 33,
-      "severity": "warning",
-      "tool": "eslint",
-      "message": "There is more than one component in this file."
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/ColdStartGate.vue",
-      "rule": "order/properties-order",
-      "line": 328,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"min-height\" to come before \"margin-top\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallComposer.voice-focus.test.ts",
-      "rule": "vue/one-component-per-file",
-      "line": 151,
-      "column": 27,
-      "severity": "warning",
-      "tool": "eslint",
-      "message": "There is more than one component in this file."
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallComposer.voice-focus.test.ts",
-      "rule": "vue/one-component-per-file",
-      "line": 210,
-      "column": 27,
-      "severity": "warning",
-      "tool": "eslint",
-      "message": "There is more than one component in this file."
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallComposer.voice-focus.test.ts",
-      "rule": "vue/one-component-per-file",
-      "line": 252,
-      "column": 27,
-      "severity": "warning",
-      "tool": "eslint",
-      "message": "There is more than one component in this file."
-    },
-    {
       "file": "extension/src/pages/sidepanel/components/RecallComposer.vue",
       "rule": "declaration-block-no-redundant-longhand-properties",
-      "line": 1267,
-      "column": 3,
+      "count": 1,
       "severity": "error",
       "tool": "stylelint",
       "message": "Expected shorthand property \"grid-template\" (declaration-block-no-redundant-longhand-properties)"
     },
     {
       "file": "extension/src/pages/sidepanel/components/RecallComposer.vue",
-      "rule": "declaration-block-no-redundant-longhand-properties",
-      "line": 1272,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected shorthand property \"gap\" (declaration-block-no-redundant-longhand-properties)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallComposer.vue",
-      "rule": "declaration-block-no-redundant-longhand-properties",
-      "line": 1307,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected shorthand property \"place-self\" (declaration-block-no-redundant-longhand-properties)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallComposer.vue",
-      "rule": "declaration-block-no-redundant-longhand-properties",
-      "line": 1331,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected shorthand property \"place-self\" (declaration-block-no-redundant-longhand-properties)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallComposer.vue",
-      "rule": "declaration-block-no-redundant-longhand-properties",
-      "line": 1339,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected shorthand property \"place-self\" (declaration-block-no-redundant-longhand-properties)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallComposer.vue",
-      "rule": "declaration-empty-line-before",
-      "line": 1125,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected no empty line before declaration (declaration-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallComposer.vue",
-      "rule": "order/order",
-      "line": 1113,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected custom property to come before declaration (order/order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallComposer.vue",
-      "rule": "order/properties-order",
-      "line": 1160,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"max-height\" to come before \"border-color\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallComposer.vue",
-      "rule": "order/properties-order",
-      "line": 1272,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"column-gap\" to come before \"grid-template-areas\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallComposer.vue",
-      "rule": "order/properties-order",
-      "line": 1273,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"row-gap\" to come before \"column-gap\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallComposer.vue",
-      "rule": "order/properties-order",
-      "line": 1305,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"justify-content\" to come before \"grid-area\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallComposer.vue",
-      "rule": "order/properties-order",
-      "line": 1332,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"align-self\" to come before \"grid-area\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallComposer.vue",
-      "rule": "order/properties-order",
-      "line": 1338,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"flex-shrink\" to come before \"grid-area\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallComposer.vue",
-      "rule": "order/properties-order",
-      "line": 1341,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"align-items\" to come before \"align-self\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallComposer.vue",
-      "rule": "rule-empty-line-before",
-      "line": 1357,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before rule (rule-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallComposer.vue",
       "rule": "vue/custom-event-name-casing",
-      "line": 637,
-      "column": 10,
-      "severity": "error",
-      "tool": "eslint",
-      "message": "Custom event name 'voice-auto-flags-clear' must be camelCase."
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallComposer.vue",
-      "rule": "vue/custom-event-name-casing",
-      "line": 692,
-      "column": 8,
-      "severity": "error",
-      "tool": "eslint",
-      "message": "Custom event name 'voice-auto-flags-clear' must be camelCase."
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallComposer.vue",
-      "rule": "vue/custom-event-name-casing",
-      "line": 753,
-      "column": 12,
-      "severity": "error",
-      "tool": "eslint",
-      "message": "Custom event name 'voice-auto-flags-clear' must be camelCase."
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallComposer.vue",
-      "rule": "vue/custom-event-name-casing",
-      "line": 767,
-      "column": 10,
+      "count": 4,
       "severity": "error",
       "tool": "eslint",
       "message": "Custom event name 'voice-auto-flags-clear' must be camelCase."
@@ -1151,926 +90,47 @@
     {
       "file": "extension/src/pages/sidepanel/components/RecallConversation.vue",
       "rule": "@typescript-eslint/no-shadow",
-      "line": 456,
-      "column": 9,
+      "count": 1,
       "severity": "error",
       "tool": "eslint",
       "message": "'t' is already declared in the upper scope on line 36 column 10."
     },
     {
-      "file": "extension/src/pages/sidepanel/components/RecallConversation.vue",
-      "rule": "comment-empty-line-before",
-      "line": 1495,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallConversation.vue",
-      "rule": "comment-empty-line-before",
-      "line": 1801,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallConversation.vue",
-      "rule": "comment-empty-line-before",
-      "line": 1806,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallConversation.vue",
-      "rule": "comment-empty-line-before",
-      "line": 1965,
-      "column": 1,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallConversation.vue",
-      "rule": "comment-empty-line-before",
-      "line": 1982,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallConversation.vue",
-      "rule": "comment-empty-line-before",
-      "line": 2028,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallConversation.vue",
-      "rule": "comment-empty-line-before",
-      "line": 2039,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallConversation.vue",
-      "rule": "comment-empty-line-before",
-      "line": 2045,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallConversation.vue",
-      "rule": "declaration-empty-line-before",
-      "line": 1852,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before declaration (declaration-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallConversation.vue",
-      "rule": "order/properties-order",
-      "line": 1803,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"font-size\" to come before \"overflow\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallConversation.vue",
-      "rule": "order/properties-order",
-      "line": 1807,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"white-space\" to come before \"color\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallConversation.vue",
-      "rule": "order/properties-order",
-      "line": 1854,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"flex-direction\" to come before \"box-sizing\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallConversation.vue",
-      "rule": "order/properties-order",
-      "line": 1924,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"flex-wrap\" to come before \"box-sizing\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallConversation.vue",
-      "rule": "order/properties-order",
-      "line": 1926,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"align-items\" to come before \"gap\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallConversation.vue",
-      "rule": "order/properties-order",
-      "line": 1983,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"align-content\" to come before \"gap\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallConversation.vue",
-      "rule": "order/properties-order",
-      "line": 2038,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"align-content\" to come before \"box-sizing\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallConversation.vue",
-      "rule": "order/properties-order",
-      "line": 2059,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"height\" to come before \"min-height\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallConversation.vue",
-      "rule": "order/properties-order",
-      "line": 2102,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"flex-wrap\" to come before \"box-sizing\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallConversation.vue",
-      "rule": "order/properties-order",
-      "line": 2104,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"align-items\" to come before \"gap\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallPageContextControls.vue",
-      "rule": "declaration-block-no-redundant-longhand-properties",
-      "line": 435,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Redundant longhand property \"top\" after shorthand property \"inset\" (declaration-block-no-redundant-longhand-properties)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallPageContextControls.vue",
-      "rule": "order/properties-order",
-      "line": 430,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"inset\" to come before \"margin\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallPageContextControls.vue",
-      "rule": "order/properties-order",
-      "line": 432,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"left\" to come before \"inset\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallPageContextControls.vue",
-      "rule": "order/properties-order",
-      "line": 433,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"right\" to come before \"left\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallPageContextControls.vue",
-      "rule": "order/properties-order",
-      "line": 435,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"top\" to come before \"bottom\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallPageContextControls.vue",
-      "rule": "order/properties-order",
-      "line": 438,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"display\" to come before \"max-width\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallPageContextControls.vue",
-      "rule": "order/properties-order",
-      "line": 446,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"color\" to come before \"background\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallPageContextControls.vue",
-      "rule": "order/properties-order",
-      "line": 466,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"white-space\" to come before \"overflow\" (order/properties-order)"
-    },
-    {
       "file": "extension/src/pages/sidepanel/components/RecallUnderstandingEcho.vue",
-      "rule": "declaration-block-no-redundant-longhand-properties",
-      "line": 555,
-      "column": 3,
-      "severity": "error",
+      "rule": "declaration-block-no-shorthand-property-overrides",
+      "count": 1,
+      "severity": "warning",
       "tool": "stylelint",
-      "message": "Redundant longhand property \"right\" after shorthand property \"inset\" (declaration-block-no-redundant-longhand-properties)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallUnderstandingEcho.vue",
-      "rule": "declaration-block-no-redundant-longhand-properties",
-      "line": 556,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Redundant longhand property \"bottom\" after shorthand property \"inset\" (declaration-block-no-redundant-longhand-properties)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallUnderstandingEcho.vue",
-      "rule": "order/properties-order",
-      "line": 448,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"display\" to come before \"box-sizing\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallUnderstandingEcho.vue",
-      "rule": "order/properties-order",
-      "line": 453,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"max-width\" to come before \"min-height\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallUnderstandingEcho.vue",
-      "rule": "order/properties-order",
-      "line": 486,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"justify-content\" to come before \"align-items\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallUnderstandingEcho.vue",
-      "rule": "order/properties-order",
-      "line": 503,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"outline\" to come before \"background\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallUnderstandingEcho.vue",
-      "rule": "order/properties-order",
-      "line": 519,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"outline\" to come before \"background\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallUnderstandingEcho.vue",
-      "rule": "order/properties-order",
-      "line": 552,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"inset\" to come before \"box-sizing\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallUnderstandingEcho.vue",
-      "rule": "order/properties-order",
-      "line": 553,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"top\" to come before \"inset\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallUnderstandingEcho.vue",
-      "rule": "order/properties-order",
-      "line": 555,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"right\" to come before \"left\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallUnderstandingEcho.vue",
-      "rule": "order/properties-order",
-      "line": 631,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"max-width\" to come before \"min-height\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/components/RecallUnderstandingEcho.vue",
-      "rule": "order/properties-order",
-      "line": 648,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"outline\" to come before \"background\" (order/properties-order)"
+      "message": "Overridden property \"font-size\" by shorthand \"font\" (declaration-block-no-shorthand-property-overrides)"
     },
     {
       "file": "extension/src/pages/sidepanel/components/RecallUnderstandingEcho.vue",
       "rule": "vue/no-v-for-template-key",
-      "line": 276,
-      "column": 39,
+      "count": 1,
       "severity": "error",
       "tool": "eslint",
       "message": "'<template v-for>' cannot be keyed. Place the key on real elements instead."
     },
     {
-      "file": "extension/src/pages/sidepanel/RecallCardHoverPreview.vue",
-      "rule": "order/properties-order",
-      "line": 270,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"inset\" to come before \"box-sizing\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/RecallCardHoverPreview.vue",
-      "rule": "order/properties-order",
-      "line": 281,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"pointer-events\" to come before \"overflow\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/RecallCardHoverPreview.vue",
-      "rule": "order/properties-order",
-      "line": 291,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"z-index\" to come before \"background\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/sidepanel-chrome-cls.geometry.test.ts",
-      "rule": "vue/one-component-per-file",
-      "line": 122,
-      "column": 25,
-      "severity": "warning",
-      "tool": "eslint",
-      "message": "There is more than one component in this file."
-    },
-    {
-      "file": "extension/src/pages/sidepanel/sidepanel-chrome-cls.geometry.test.ts",
-      "rule": "vue/one-component-per-file",
-      "line": 135,
-      "column": 25,
-      "severity": "warning",
-      "tool": "eslint",
-      "message": "There is more than one component in this file."
-    },
-    {
-      "file": "extension/src/pages/sidepanel/SidePanel.vue",
-      "rule": "comment-empty-line-before",
-      "line": 3258,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/SidePanel.vue",
-      "rule": "comment-empty-line-before",
-      "line": 3370,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/SidePanel.vue",
-      "rule": "comment-empty-line-before",
-      "line": 3377,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/sidepanel/SidePanel.vue",
-      "rule": "declaration-empty-line-before",
-      "line": 2955,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected no empty line before declaration (declaration-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/vault/BookmarkVaultTree.vue",
-      "rule": "comment-empty-line-before",
-      "line": 520,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/vault/ExcerptVaultList.vue",
-      "rule": "comment-empty-line-before",
-      "line": 681,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/vault/ExcerptVaultList.vue",
-      "rule": "order/properties-order",
-      "line": 743,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"flex-direction\" to come before \"flex-shrink\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/vault/ExcerptVaultList.vue",
-      "rule": "order/properties-order",
-      "line": 785,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"justify-content\" to come before \"align-items\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/vault/ManualExcerptCaptureModal.vue",
-      "rule": "order/properties-order",
-      "line": 565,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"justify-content\" to come before \"height\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/vault/vault-cls-batch2.geometry.test.ts",
-      "rule": "vue/one-component-per-file",
-      "line": 144,
-      "column": 27,
-      "severity": "warning",
-      "tool": "eslint",
-      "message": "There is more than one component in this file."
-    },
-    {
-      "file": "extension/src/pages/vault/vault-cls-batch2.geometry.test.ts",
-      "rule": "vue/one-component-per-file",
-      "line": 222,
-      "column": 27,
-      "severity": "warning",
-      "tool": "eslint",
-      "message": "There is more than one component in this file."
-    },
-    {
-      "file": "extension/src/pages/vault/vault-cls-batch2.geometry.test.ts",
-      "rule": "vue/one-component-per-file",
-      "line": 311,
-      "column": 27,
-      "severity": "warning",
-      "tool": "eslint",
-      "message": "There is more than one component in this file."
-    },
-    {
-      "file": "extension/src/pages/vault/Vault.vue",
-      "rule": "comment-empty-line-before",
-      "line": 2175,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/vault/Vault.vue",
-      "rule": "comment-empty-line-before",
-      "line": 2183,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/vault/Vault.vue",
-      "rule": "comment-empty-line-before",
-      "line": 2190,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/vault/Vault.vue",
-      "rule": "comment-empty-line-before",
-      "line": 2239,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/vault/Vault.vue",
-      "rule": "comment-empty-line-before",
-      "line": 2264,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/vault/Vault.vue",
-      "rule": "comment-empty-line-before",
-      "line": 2271,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/vault/Vault.vue",
-      "rule": "comment-empty-line-before",
-      "line": 2282,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/vault/Vault.vue",
-      "rule": "comment-empty-line-before",
-      "line": 2305,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/vault/Vault.vue",
-      "rule": "comment-empty-line-before",
-      "line": 2338,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/vault/Vault.vue",
-      "rule": "comment-empty-line-before",
-      "line": 2349,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/vault/Vault.vue",
-      "rule": "comment-empty-line-before",
-      "line": 2402,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/vault/Vault.vue",
-      "rule": "comment-empty-line-before",
-      "line": 2549,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/vault/Vault.vue",
-      "rule": "comment-empty-line-before",
-      "line": 2555,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/pages/vault/Vault.vue",
-      "rule": "order/properties-order",
-      "line": 2173,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"justify-content\" to come before \"align-items\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/vault/Vault.vue",
-      "rule": "order/properties-order",
-      "line": 2191,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"flex-shrink\" to come before \"box-sizing\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/vault/Vault.vue",
-      "rule": "order/properties-order",
-      "line": 2260,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"align-items\" to come before \"grid-template-columns\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/vault/Vault.vue",
-      "rule": "order/properties-order",
-      "line": 2295,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"flex-wrap\" to come before \"flex\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/vault/Vault.vue",
-      "rule": "order/properties-order",
-      "line": 2344,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"outline\" to come before \"background\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/vault/Vault.vue",
-      "rule": "order/properties-order",
-      "line": 2370,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"column-gap\" to come before \"max-width\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/vault/Vault.vue",
-      "rule": "order/properties-order",
-      "line": 2375,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"outline\" to come before \"background\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/vault/Vault.vue",
-      "rule": "order/properties-order",
-      "line": 2427,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"outline\" to come before \"cursor\" (order/properties-order)"
-    },
-    {
       "file": "extension/src/pages/vault/Vault.vue",
       "rule": "yiveno/no-motion-on-interaction",
-      "line": 2493,
-      "column": 3,
+      "count": 1,
       "severity": "error",
       "tool": "stylelint",
       "message": "Disallowed property \"border\" in interaction selector \".vault-toolbar-search-clear:hover,\n.vault-toolbar-search-clear:focus-visible,\n.vault-toolbar-search--expanded .vault-toolbar-search-clear:hover,\n.vault-toolbar-search--expanded .vault-toolbar-search-clear:focus-visible\". Avoid geometric changes on :hover/:focus/:active. Prefer color/opacity/shadow/outline. (yiveno/no-motion-on-interaction)"
     },
     {
       "file": "extension/src/pages/vault/VaultBookmarkSyncCapsule.vue",
-      "rule": "order/properties-order",
-      "line": 151,
-      "column": 3,
-      "severity": "error",
+      "rule": "declaration-block-no-shorthand-property-overrides",
+      "count": 1,
+      "severity": "warning",
       "tool": "stylelint",
-      "message": "Expected \"align-items\" to come before \"gap\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/vault/VaultBookmarkSyncCapsule.vue",
-      "rule": "order/properties-order",
-      "line": 216,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"white-space\" to come before \"text-overflow\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/vault/VaultExcerptMediaRepairBar.vue",
-      "rule": "order/properties-order",
-      "line": 357,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"min-height\" to come before \"color\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/vault/VaultItemHoverDetailCard.vue",
-      "rule": "order/properties-order",
-      "line": 213,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"inset\" to come before \"box-sizing\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/vault/VaultItemHoverDetailCard.vue",
-      "rule": "order/properties-order",
-      "line": 222,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"pointer-events\" to come before \"overflow\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/vault/VaultItemHoverDetailCard.vue",
-      "rule": "order/properties-order",
-      "line": 223,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"opacity\" to come before \"pointer-events\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/vault/VaultItemHoverDetailCard.vue",
-      "rule": "order/properties-order",
-      "line": 234,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"z-index\" to come before \"opacity\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/vault/VaultItemHoverDetailCard.vue",
-      "rule": "order/properties-order",
-      "line": 252,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"top\" to come before \"left\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/vault/VaultResultContent.vue",
-      "rule": "order/properties-order",
-      "line": 622,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"justify-content\" to come before \"align-items\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/vault/VaultResultContent.vue",
-      "rule": "order/properties-order",
-      "line": 704,
-      "column": 5,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"opacity\" to come before \"animation\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/pages/vault/VaultResultContent.vue",
-      "rule": "order/properties-order",
-      "line": 781,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"min-height\" to come before \"color\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/styles/extension-ui.css",
-      "rule": "comment-empty-line-before",
-      "line": 102,
-      "column": 5,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/styles/extension-ui.css",
-      "rule": "order/order",
-      "line": 135,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected at-rule to come before rule (order/order)"
-    },
-    {
-      "file": "extension/src/ui/app-outlined-group.css",
-      "rule": "comment-empty-line-before",
-      "line": 47,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/ui/app-outlined-group.css",
-      "rule": "comment-empty-line-before",
-      "line": 54,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/ui/app-outlined-group.css",
-      "rule": "order/properties-order",
-      "line": 56,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"text-transform\" to come before \"letter-spacing\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/ui/app-outlined-group.css",
-      "rule": "order/properties-order",
-      "line": 72,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"background\" to come before \"pointer-events\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/ui/AppAccountIdentityChip.vue",
-      "rule": "comment-empty-line-before",
-      "line": 170,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/ui/AppAccountIdentityChip.vue",
-      "rule": "comment-empty-line-before",
-      "line": 238,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/ui/AppAccountIdentityChip.vue",
-      "rule": "order/properties-order",
-      "line": 204,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"gap\" to come before \"border-radius\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/ui/AppAccountIdentityChip.vue",
-      "rule": "order/properties-order",
-      "line": 280,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"letter-spacing\" to come before \"content\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/ui/AppAccountIdentityChip.vue",
-      "rule": "order/properties-order",
-      "line": 294,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"text-transform\" to come before \"letter-spacing\" (order/properties-order)"
+      "message": "Overridden property \"font-weight\" by shorthand \"font\" (declaration-block-no-shorthand-property-overrides)"
     },
     {
       "file": "extension/src/ui/AppAccountIdentityChip.vue",
       "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 315,
-      "column": 3,
+      "count": 1,
       "severity": "error",
       "tool": "stylelint",
       "message": "margin-inline-end 禁止 -0.08em；请用 var(--space-*) / var(--radius-*)（阅读区 overrides 可放行 em） (yiveno/token-lock-spacing-radius-font)"
@@ -2078,395 +138,111 @@
     {
       "file": "extension/src/ui/AppButton.vue",
       "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 182,
-      "column": 3,
+      "count": 1,
       "severity": "error",
       "tool": "stylelint",
       "message": "font-size 仅允许 var(--text-*) / inherit / 100%；当前为「var(--app-button-text-font-size, var(--text-body))」（阅读区 overrides 可放行 --text-reading-* 与 em） (yiveno/token-lock-spacing-radius-font)"
     },
     {
       "file": "extension/src/ui/AppHoverTip.vue",
+      "rule": "declaration-block-no-shorthand-property-overrides",
+      "count": 1,
+      "severity": "warning",
+      "tool": "stylelint",
+      "message": "Overridden property \"bottom\" by shorthand \"inset\" (declaration-block-no-shorthand-property-overrides)"
+    },
+    {
+      "file": "extension/src/ui/AppHoverTip.vue",
       "rule": "declaration-property-value-no-unknown",
-      "line": 113,
-      "column": 17,
+      "count": 2,
       "severity": "error",
       "tool": "stylelint",
       "message": "Unknown value \"anchor-start\" for property \"justify-self\" (declaration-property-value-no-unknown)"
     },
     {
-      "file": "extension/src/ui/AppHoverTip.vue",
-      "rule": "declaration-property-value-no-unknown",
-      "line": 117,
-      "column": 17,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Unknown value \"anchor-end\" for property \"justify-self\" (declaration-property-value-no-unknown)"
-    },
-    {
-      "file": "extension/src/ui/AppHoverTip.vue",
-      "rule": "order/properties-order",
-      "line": 88,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"inset\" to come before \"margin\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/ui/AppHoverTip.vue",
-      "rule": "order/properties-order",
-      "line": 90,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"bottom\" to come before \"inset\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/ui/AppInfoTip.vue",
-      "rule": "order/properties-order",
-      "line": 125,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"inset\" to come before \"box-sizing\" (order/properties-order)"
-    },
-    {
       "file": "extension/src/ui/AppInfoTip.vue",
       "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 142,
-      "column": 3,
+      "count": 1,
       "severity": "error",
       "tool": "stylelint",
       "message": "margin-block-end 禁止大于 2px 的字面量 6px；请用 var(--space-*) / var(--radius-*)（1–2px 发丝除外） (yiveno/token-lock-spacing-radius-font)"
     },
     {
-      "file": "extension/src/ui/AppInput.test.ts",
-      "rule": "vue/one-component-per-file",
-      "line": 110,
-      "column": 27,
-      "severity": "warning",
-      "tool": "eslint",
-      "message": "There is more than one component in this file."
-    },
-    {
-      "file": "extension/src/ui/AppInput.test.ts",
-      "rule": "vue/one-component-per-file",
-      "line": 43,
-      "column": 25,
-      "severity": "warning",
-      "tool": "eslint",
-      "message": "There is more than one component in this file."
-    },
-    {
-      "file": "extension/src/ui/AppInput.vue",
-      "rule": "order/properties-order",
-      "line": 178,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"outline\" to come before \"background\" (order/properties-order)"
-    },
-    {
       "file": "extension/src/ui/AppInput.vue",
       "rule": "yiveno/no-motion-on-interaction",
-      "line": 207,
-      "column": 3,
+      "count": 2,
       "severity": "error",
       "tool": "stylelint",
       "message": "Disallowed property \"padding\" in interaction selector \".app-input--borderless,\n.app-input--borderless:hover:not(.app-input--disabled),\n.app-input--borderless:focus-within:not(.app-input--invalid),\n.app-input--borderless.app-input--invalid,\n.app-input--borderless.app-input--invalid:focus-within\". Avoid geometric changes on :hover/:focus/:active. Prefer color/opacity/shadow/outline. (yiveno/no-motion-on-interaction)"
     },
     {
-      "file": "extension/src/ui/AppInput.vue",
-      "rule": "yiveno/no-motion-on-interaction",
-      "line": 208,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Disallowed property \"border\" in interaction selector \".app-input--borderless,\n.app-input--borderless:hover:not(.app-input--disabled),\n.app-input--borderless:focus-within:not(.app-input--invalid),\n.app-input--borderless.app-input--invalid,\n.app-input--borderless.app-input--invalid:focus-within\". Avoid geometric changes on :hover/:focus/:active. Prefer color/opacity/shadow/outline. (yiveno/no-motion-on-interaction)"
-    },
-    {
-      "file": "extension/src/ui/AppLinearProgress.vue",
-      "rule": "comment-empty-line-before",
-      "line": 119,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/ui/AppLinearProgress.vue",
-      "rule": "comment-empty-line-before",
-      "line": 98,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/ui/AppLinearProgress.vue",
-      "rule": "order/properties-order",
-      "line": 127,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"position\" to come before \"content\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/ui/AppLinearProgress.vue",
-      "rule": "order/properties-order",
-      "line": 138,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"pointer-events\" to come before \"animation\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/ui/AppLinearProgress.vue",
-      "rule": "order/properties-order",
-      "line": 155,
-      "column": 5,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"animation\" to come before \"content\" (order/properties-order)"
-    },
-    {
       "file": "extension/src/ui/AppMenuButton.vue",
-      "rule": "declaration-block-no-redundant-longhand-properties",
-      "line": 444,
-      "column": 3,
-      "severity": "error",
+      "rule": "declaration-block-no-shorthand-property-overrides",
+      "count": 1,
+      "severity": "warning",
       "tool": "stylelint",
-      "message": "Redundant longhand property \"left\" after shorthand property \"inset\" (declaration-block-no-redundant-longhand-properties)"
-    },
-    {
-      "file": "extension/src/ui/AppMenuButton.vue",
-      "rule": "order/properties-order",
-      "line": 433,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"inset\" to come before \"box-sizing\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/ui/AppMenuButton.vue",
-      "rule": "order/properties-order",
-      "line": 443,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"right\" to come before \"background\" (order/properties-order)"
+      "message": "Overridden property \"right\" by shorthand \"inset\" (declaration-block-no-shorthand-property-overrides)"
     },
     {
       "file": "extension/src/ui/AppPageHeader.vue",
       "rule": "color-no-hex",
-      "line": 753,
-      "column": 78,
+      "count": 1,
       "severity": "error",
       "tool": "stylelint",
       "message": "请使用 CSS 变量（语义 token），禁止硬编码 hex (color-no-hex)"
-    },
-    {
-      "file": "extension/src/ui/AppPageHeader.vue",
-      "rule": "color-no-hex",
-      "line": 754,
-      "column": 70,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "请使用 CSS 变量（语义 token），禁止硬编码 hex (color-no-hex)"
-    },
-    {
-      "file": "extension/src/ui/AppPageHeader.vue",
-      "rule": "comment-empty-line-before",
-      "line": 598,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/ui/AppPageHeader.vue",
-      "rule": "declaration-empty-line-before",
-      "line": 753,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected no empty line before declaration (declaration-empty-line-before)"
-    },
-    {
-      "file": "extension/src/ui/AppPageHeader.vue",
-      "rule": "order/properties-order",
-      "line": 600,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"cursor\" to come before \"overflow\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/ui/AppPageHeader.vue",
-      "rule": "property-no-vendor-prefix",
-      "line": 753,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Vendor-prefixed property \"-webkit-mask\" (property-no-vendor-prefix)"
-    },
-    {
-      "file": "extension/src/ui/AppPageHeader.vue",
-      "rule": "vue/attributes-order",
-      "line": 331,
-      "column": 9,
-      "severity": "warning",
-      "tool": "eslint",
-      "message": "Attribute \":is\" should go before \"v-if\"."
-    },
-    {
-      "file": "extension/src/ui/AppSectionTabs.test.ts",
-      "rule": "vue/one-component-per-file",
-      "line": 268,
-      "column": 41,
-      "severity": "warning",
-      "tool": "eslint",
-      "message": "There is more than one component in this file."
-    },
-    {
-      "file": "extension/src/ui/AppSectionTabs.test.ts",
-      "rule": "vue/one-component-per-file",
-      "line": 363,
-      "column": 25,
-      "severity": "warning",
-      "tool": "eslint",
-      "message": "There is more than one component in this file."
     },
     {
       "file": "extension/src/ui/AppSectionTabs.vue",
       "rule": "no-duplicate-selectors",
-      "line": 391,
-      "column": 1,
+      "count": 1,
       "severity": "error",
       "tool": "stylelint",
       "message": "Duplicate selector \".app-section-tabs--plain\", first used at line 322 (no-duplicate-selectors)"
     },
     {
       "file": "extension/src/ui/AppSectionTabs.vue",
-      "rule": "order/properties-order",
-      "line": 451,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"white-space\" to come before \"text-overflow\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/ui/AppSectionTabs.vue",
-      "rule": "order/properties-order",
-      "line": 458,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"user-select\" to come before \"pointer-events\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/ui/AppSectionTabs.vue",
       "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 417,
-      "column": 3,
+      "count": 1,
       "severity": "error",
       "tool": "stylelint",
       "message": "font-size 仅允许 var(--text-*) / inherit / 100%；当前为「var(--app-section-tabs-font-size, var(--text-body))」（阅读区 overrides 可放行 --text-reading-* 与 em） (yiveno/token-lock-spacing-radius-font)"
     },
     {
-      "file": "extension/src/ui/AppSpinner.vue",
-      "rule": "order/properties-order",
-      "line": 53,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"justify-content\" to come before \"align-items\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/ui/AppTextarea.vue",
-      "rule": "comment-empty-line-before",
-      "line": 189,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected empty line before comment (comment-empty-line-before)"
-    },
-    {
-      "file": "extension/src/ui/AppTextarea.vue",
-      "rule": "order/properties-order",
-      "line": 190,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"field-sizing\" to come before \"overflow-y\" (order/properties-order)"
-    },
-    {
       "file": "extension/src/ui/AppToastHost.vue",
-      "rule": "order/properties-order",
-      "line": 86,
-      "column": 3,
-      "severity": "error",
+      "rule": "declaration-block-no-shorthand-property-overrides",
+      "count": 1,
+      "severity": "warning",
       "tool": "stylelint",
-      "message": "Expected \"right\" to come before \"inset\" (order/properties-order)"
+      "message": "Overridden property \"right\" by shorthand \"inset\" (declaration-block-no-shorthand-property-overrides)"
     },
     {
-      "file": "extension/src/ui/AppToastHost.vue",
-      "rule": "order/properties-order",
-      "line": 99,
-      "column": 3,
+      "file": "packages/yiveno-probe/src/console/ProbeConsole.vue",
+      "rule": "declaration-property-value-keyword-no-deprecated",
+      "count": 2,
       "severity": "error",
       "tool": "stylelint",
-      "message": "Expected \"pointer-events\" to come before \"overflow\" (order/properties-order)"
+      "message": "Deprecated keyword \"break-word\" for property \"word-break\" (declaration-property-value-keyword-no-deprecated)"
     },
     {
-      "file": "extension/src/ui/dual-state-toggle.css",
-      "rule": "order/properties-order",
-      "line": 10,
-      "column": 3,
+      "file": "packages/yiveno-probe/src/console/ProbeConsole.vue",
+      "rule": "order/order",
+      "count": 1,
       "severity": "error",
       "tool": "stylelint",
-      "message": "Expected \"transform\" to come before \"transition\" (order/properties-order)"
+      "message": "Unknown rule order/order."
     },
     {
-      "file": "extension/src/ui/list-selection.css",
+      "file": "packages/yiveno-probe/src/console/ProbeConsole.vue",
       "rule": "order/properties-order",
-      "line": 74,
-      "column": 3,
+      "count": 1,
       "severity": "error",
       "tool": "stylelint",
-      "message": "Expected \"inset\" to come before \"pointer-events\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/ui/list-selection.css",
-      "rule": "order/properties-order",
-      "line": 76,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"border-radius\" to come before \"overflow\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/ui/MemoryCloudSyncIcon.vue",
-      "rule": "order/properties-order",
-      "line": 50,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"justify-content\" to come before \"align-items\" (order/properties-order)"
-    },
-    {
-      "file": "extension/src/ui/vault-item-card-content.css",
-      "rule": "order/properties-order",
-      "line": 196,
-      "column": 3,
-      "severity": "error",
-      "tool": "stylelint",
-      "message": "Expected \"align-content\" to come before \"grid-template-rows\" (order/properties-order)"
+      "message": "Unknown rule order/properties-order."
     },
     {
       "file": "website/src/components/PricingPage.vue",
       "rule": "no-duplicate-selectors",
-      "line": 792,
-      "column": 1,
+      "count": 1,
       "severity": "error",
       "tool": "stylelint",
       "message": "Duplicate selector \".plan--pro\", first used at line 642 (no-duplicate-selectors)"
@@ -2474,11 +250,18 @@
     {
       "file": "website/src/styles/home-critical.css",
       "rule": "yiveno/token-lock-spacing-radius-font",
-      "line": 80,
-      "column": 3,
+      "count": 1,
       "severity": "error",
       "tool": "stylelint",
       "message": "padding 禁止 0.6rem；请用 var(--space-*) / var(--radius-*)（阅读区 overrides 可放行 em） (yiveno/token-lock-spacing-radius-font)"
+    },
+    {
+      "file": "worker/src/data-access/sync-media.ts",
+      "rule": "@typescript-eslint/consistent-type-imports",
+      "count": 1,
+      "severity": "warning",
+      "tool": "eslint",
+      "message": "Imports \"MediaBlobStateSchema\" are only used as type."
     }
   ]
 }

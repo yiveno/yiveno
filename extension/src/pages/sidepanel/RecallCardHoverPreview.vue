@@ -265,9 +265,10 @@ const interestDelayStyle = computed(() => ({
 
 <style scoped>
 .recall-card-hover-preview {
+  inset: auto;
+
   /* 重置 UA popover 居中；贴实例锚；等宽盖邻项 */
   box-sizing: border-box;
-  inset: auto;
   width: anchor-size(width);
   max-width: min(100vw - 16px, anchor-size(width));
   max-height: min(70vh, 420px);
@@ -276,19 +277,19 @@ const interestDelayStyle = computed(() => ({
   border: none;
   border-radius: var(--radius);
   background: transparent;
+  pointer-events: none;
   overflow: auto;
   overscroll-behavior: contain;
-  pointer-events: none;
   position-area: block-end;
   position-try-fallbacks: flip-block;
   margin-block-start: var(--space-xs);
 }
 
 .recall-card-hover-preview--ready {
+  z-index: var(--z-modal);
   border: 1px solid var(--border);
   background: var(--surface-card);
   box-shadow: var(--shadow-ink-sm);
-  z-index: var(--z-modal);
 }
 
 .recall-card-hover-preview__body {

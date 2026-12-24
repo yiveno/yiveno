@@ -1492,6 +1492,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 .conversation-turn {
   display: flex;
   min-width: 0;
+
   /* 五轮：禁 turn 级 content-visibility / intrinsic（120px 低估与 :has 特例均拆除） */
 }
 
@@ -1797,14 +1798,16 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   min-height: calc(var(--text-meta) * var(--leading-relaxed) * 2);
   max-height: calc(var(--text-meta) * var(--leading-relaxed) * 2);
   margin-top: var(--space-2xs);
-  overflow: hidden;
-  /* 六轮：释放 chrome-reserve 收敛时优先锚定三槽（自证 data-cls-chrome-anchor） */
-  overflow-anchor: auto;
   font-size: var(--text-meta);
   line-height: var(--leading-relaxed);
-  color: var(--on-surface-muted);
+
   /* 覆盖 .assistant-turn-copy 的 pre-wrap，否则 line-clamp / 定高失效 */
   white-space: normal;
+  color: var(--on-surface-muted);
+  overflow: hidden;
+
+  /* 六轮：释放 chrome-reserve 收敛时优先锚定三槽（自证 data-cls-chrome-anchor） */
+  overflow-anchor: auto;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
@@ -1849,11 +1852,12 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 .assistant-turn-leading {
   --echo-chip-row: 24px;
   --echo-count-row: calc(var(--text-caption) * var(--leading-snug));
+
   display: flex;
-  box-sizing: border-box;
   flex-direction: column;
   align-items: stretch;
   gap: var(--space-2xs);
+  box-sizing: border-box;
   min-width: 0;
   min-height: calc(var(--echo-chip-row) + var(--space-2xs) + var(--echo-count-row));
 }
@@ -1920,10 +1924,10 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
  */
 .assistant-turn-quick-feedback {
   display: flex;
-  box-sizing: border-box;
   flex-wrap: nowrap;
-  gap: var(--space-xs) var(--space-sm);
   align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  box-sizing: border-box;
   height: calc(var(--space-xl) + var(--space-2xs));
   min-height: calc(var(--space-xl) + var(--space-2xs));
   max-height: calc(var(--space-xl) + var(--space-2xs));
@@ -1962,6 +1966,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 /*
  * 否定反馈：无边框幽灵 text 钮；密度低于追问芯片与卡内「打开原文」（后者有 border + chrome 底）。
  */
+
 /*
  * 「都不是」挂 AppButton 根 class → 子根可无 :deep；
  * 密度走 --app-button-text-*（与组件 text 变体接口对齐）。
@@ -1978,9 +1983,10 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 
 .assistant-turn-candidates {
   display: grid;
-  gap: var(--space-xs);
+
   /* 六轮：定高余量禁摊进卡间（行轨贴顶；与 Settings 侧栏同口径） */
   align-content: start;
+  gap: var(--space-xs);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2025,6 +2031,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
       var(--leading-relaxed) * 2 + var(--text-caption) * var(--leading-snug) + var(--space-2xs) +
       var(--recall-candidate-residual-note-top) + var(--recall-candidate-residual-open-source)
   );
+
   /* 余卡 compact：body 2 行 meta · reason 1 行 + 残差 */
   --recall-candidate-slot-compact: calc(
     2px + var(--space-xs) + var(--space-lg) + var(--space-2xs) + var(--space-sm) +
@@ -2034,14 +2041,16 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
       var(--recall-candidate-residual-note-compact) + var(--recall-candidate-residual-open-source)
   );
 
-  box-sizing: border-box;
   align-content: start;
+  box-sizing: border-box;
+
   /* 固定 height：落定只填充/裁切，禁顶开推三槽；ready 落定后卸类收敛 */
   height: calc(
     var(--recall-candidate-slot-top) + (var(--recall-candidates-n, 1) - 1) *
       var(--recall-candidate-slot-compact) + (var(--recall-candidates-n, 1) - 1) * var(--space-xs)
   );
   overflow: hidden;
+
   /* 定高/裁切期禁被选为滚动锚（释放收敛由三槽 auto 承接） */
   overflow-anchor: none;
   contain: size layout;
@@ -2055,8 +2064,8 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 
 /* SANE 缺省占位：仅 pending；与紧凑结果卡同槽高 */
 .assistant-turn-candidate-slot--placeholder {
-  min-height: 4.5rem;
   height: 4.5rem;
+  min-height: 4.5rem;
   border-radius: var(--radius-md, 8px);
   background: color-mix(in srgb, var(--on-surface-muted) 18%, transparent);
   opacity: 0.45;
@@ -2098,10 +2107,10 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
  */
 .assistant-turn-show-more {
   display: flex;
-  box-sizing: border-box;
   flex-wrap: nowrap;
-  gap: var(--space-2xs) var(--space-sm);
   align-items: center;
+  gap: var(--space-2xs) var(--space-sm);
+  box-sizing: border-box;
   height: calc(var(--space-2xs) + var(--space-xl) + var(--space-2xs));
   min-height: calc(var(--space-2xs) + var(--space-xl) + var(--space-2xs));
   max-height: calc(var(--space-2xs) + var(--space-xl) + var(--space-2xs));

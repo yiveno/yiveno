@@ -126,9 +126,6 @@ export type MemoryMediaBlobRecord = MemoryMediaBlobMeta & {
 /** 媒体字节云上传并发（独立队列；不进 memorySyncLifecycleTail）。 */
 export const MEMORY_MEDIA_UPLOAD_CONCURRENCY = 2 as const
 
-/** 上传瞬时失败短重试（额外次数）。 */
-export const MEMORY_MEDIA_UPLOAD_RETRY_MAX_EXTRA = 2 as const
-
 /** `memory_item_media_refs` 行。 */
 export const MemoryMediaRefRecordSchema = z.object({
   id: z.string().min(1),

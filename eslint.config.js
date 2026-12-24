@@ -882,7 +882,9 @@ export default [
       '@typescript-eslint/no-unused-vars': 'off',
       'unused-imports/no-unused-vars': 'off',
       '@typescript-eslint/no-floating-promises': 'off',
-      'require-atomic-updates': 'off'
+      'require-atomic-updates': 'off',
+      // 单测常同文件挂多个 stub 组件；不计入增量基线
+      'vue/one-component-per-file': 'off'
     }
   },
 

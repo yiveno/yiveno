@@ -1103,9 +1103,6 @@ defineExpose({ focus, startVoiceDictation })
 }
 
 .recall-composer-shell {
-  /* 页上下文 dialog 全宽贴壳顶缘 */
-  anchor-name: --recall-composer-shell;
-
   /*
    * 空态 / 单行输入 / 听写空态同骨架高（pad + 22 行 + gap + 36 底栏）。
    * 禁 min-height:0：听写显隐或 resize 瞬时不得坍壳，避免 float-dock 顶缘跳。
@@ -1114,6 +1111,8 @@ defineExpose({ focus, startVoiceDictation })
     var(--space-sm) + var(--space-xs) + 22px + var(--space-2xs) + 36px
   );
 
+  /* 页上下文 dialog 全宽贴壳顶缘 */
+  anchor-name: --recall-composer-shell;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -1121,7 +1120,6 @@ defineExpose({ focus, startVoiceDictation })
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-
   min-height: var(--recall-composer-chrome-min);
   max-height: calc(160px + 36px + var(--space-2xs) + 2 * var(--space-sm));
   padding: var(--space-sm) var(--space-sm) var(--space-xs);
@@ -1155,9 +1153,9 @@ defineExpose({ focus, startVoiceDictation })
 
 /* 听写：单层描边 + token 柔阴影（禁 inset 双层） */
 .recall-composer-shell--listening {
+  max-height: none;
   border-color: color-mix(in srgb, var(--accent) 36%, var(--border));
   box-shadow: var(--shadow-card-sm);
-  max-height: none;
 }
 
 .recall-form--prominent .recall-composer-shell {
@@ -1264,13 +1262,12 @@ defineExpose({ focus, startVoiceDictation })
 
   display: grid;
   flex: 1 1 auto;
+  gap: var(--space-2xs) var(--space-2xs);
   grid-template-columns: auto 1fr auto;
   grid-template-rows: auto var(--voice-action-h);
   grid-template-areas:
     'transcript transcript transcript'
     'cancel meter end';
-  column-gap: var(--space-2xs);
-  row-gap: var(--space-2xs);
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -1301,12 +1298,11 @@ defineExpose({ focus, startVoiceDictation })
 
 .recall-voice-meter {
   display: flex;
-  grid-area: meter;
   justify-content: center;
   align-items: center;
-  align-self: center;
-  justify-self: center;
+  place-self: center center;
   gap: var(--space-2xs);
+  grid-area: meter;
   box-sizing: border-box;
   width: auto;
   min-width: 56px;
@@ -1327,19 +1323,17 @@ defineExpose({ focus, startVoiceDictation })
 }
 
 .recall-voice-cancel {
+  place-self: center start;
   grid-area: cancel;
-  justify-self: start;
-  align-self: center;
 }
 
 .recall-voice-actions__end {
   display: inline-flex;
-  grid-area: end;
   flex-shrink: 0;
-  justify-self: end;
-  align-self: center;
   align-items: center;
+  place-self: center end;
   gap: var(--space-3xs);
+  grid-area: end;
 }
 
 .recall-voice-action {
@@ -1354,6 +1348,7 @@ defineExpose({ focus, startVoiceDictation })
   100% {
     transform: scaleY(0.22);
   }
+
   50% {
     transform: scaleY(0.62);
   }

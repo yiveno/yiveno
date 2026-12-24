@@ -44,6 +44,7 @@
   position: absolute;
   top: 0;
   left: calc(var(--space-sm) - 2px);
+
   /* 高于组内 tab（z-base+1）与贴边 hover/选中底，避免盖住标题字 */
   z-index: calc(var(--z-base) + 2);
   margin: 0;
@@ -51,9 +52,10 @@
   font-size: var(--text-body);
   font-weight: var(--font-weight-semibold);
   line-height: var(--leading-snug);
+  text-transform: var(--app-outlined-group-label-text-transform, none);
+
   /* Settings plain 导航组可覆写 transform / letter-spacing（见 AppSectionTabs） */
   letter-spacing: var(--app-outlined-group-label-letter-spacing, 0.04em);
-  text-transform: var(--app-outlined-group-label-text-transform, none);
   color: var(--on-surface-muted);
   background: transparent;
   user-select: none;
@@ -64,12 +66,12 @@
 /* 边框线缺口：与页面底同色 token，高度严格 1px，不盖组内底色 */
 .app-outlined-group__label::before {
   position: absolute;
-  inset-inline: 0;
   top: 50%;
   z-index: calc(var(--z-base) - 1);
   height: 1px;
-  pointer-events: none;
   background: var(--app-outlined-group-label-gap-fill);
+  pointer-events: none;
   transform: translateY(-50%);
   content: '';
+  inset-inline: 0;
 }

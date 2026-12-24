@@ -167,6 +167,7 @@ const isPro = computed(() => props.state === 'pro' && !props.pending)
   text-align: center;
   white-space: nowrap;
   color: var(--on-surface-muted);
+
   /* Free / trial：克制中性灰洗 */
   background: color-mix(in srgb, var(--on-surface-muted) 12%, transparent);
 }
@@ -196,12 +197,12 @@ const isPro = computed(() => props.state === 'pro' && !props.pending)
  * 字槽靠 sizer 网格锁 Trial/Free/PRO/试用 最大宽 → unknown/pending→档位只填充。
  */
 .app-account-identity-chip--embedded {
+  gap: 0;
   width: fit-content;
   min-width: 0;
   height: auto;
   padding: 0;
   border-radius: 0;
-  gap: 0;
   color: inherit;
   background: transparent;
 }
@@ -235,6 +236,7 @@ const isPro = computed(() => props.state === 'pro' && !props.pending)
 .app-account-identity-chip__label-stack {
   display: grid;
   justify-items: center;
+
   /* sizer 定宽：unknown/pending 空文案不得坍成 0 再 settle 撑开 */
   width: max-content;
   min-width: max-content;
@@ -276,8 +278,8 @@ const isPro = computed(() => props.state === 'pro' && !props.pending)
 
 /* 与可见大写 PRO + 0.08em 字距同宽 */
 .app-account-identity-chip__sizer--pro::before {
-  content: 'PRO';
   letter-spacing: 0.08em;
+  content: 'PRO';
 }
 
 .app-account-identity-chip__sizer--trial-zh::before {
@@ -290,8 +292,8 @@ const isPro = computed(() => props.state === 'pro' && !props.pending)
  */
 .app-account-identity-chip--pro {
   font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.08em;
   text-transform: uppercase;
+  letter-spacing: 0.08em;
   color: var(--pro-on-soft);
   background: var(--pro-gradient);
 }

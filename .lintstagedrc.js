@@ -109,7 +109,7 @@ function stylelintByWorkspace(filenames) {
   const otherRoot = groups.root.filter(file => !isProbePackage(file))
   if (probeFromRoot.length > 0) {
     commands.push(
-      `${STYLELINT_STAGED} --cwd website --config ./stylelint.config.js -- ${probeFromRoot
+      `${STYLELINT_STAGED} --cwd website --config ../packages/yiveno-probe/stylelint.config.js -- ${probeFromRoot
         .map(file => quotePath(`../${file}`))
         .join(' ')}`
     )

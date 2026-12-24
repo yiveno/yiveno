@@ -98,13 +98,7 @@ vi.mock('@/application/sync/media-byte-sync', () => ({
 
 vi.mock('@/application/sync/media-upload-queue', () => ({
   snapshotMediaUploadingSha256: vi.fn(() => new Set()),
-  kickMediaUploadQueue: vi.fn(),
-  flushMediaUploadQueueForSignOut: vi.fn(async () => ({
-    syncDisabled: false,
-    privacyBlocked: false,
-    notPro: false,
-    quotaBlocked: false
-  }))
+  kickMediaUploadQueue: vi.fn()
 }))
 
 vi.mock('@/application/sync/wait-media-queues-for-sync', () => ({

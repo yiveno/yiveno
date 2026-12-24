@@ -118,11 +118,3 @@ export function classifyLoginAuthError(
   console.warn('[auth] unclassified provider error', { reasonCode: 'unknown', detail: message })
   return { reasonCode: 'unknown', message: fallbackMessage }
 }
-
-/** @deprecated 兼容旧调用；新路径用 classifyLoginAuthError */
-export function mapAuthUserError(
-  err: unknown,
-  fallback: string = t('login.error.generic')
-): string {
-  return classifyLoginAuthError(err, fallback).message
-}

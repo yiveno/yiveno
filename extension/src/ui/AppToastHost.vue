@@ -82,9 +82,9 @@ onBeforeUnmount(() => {
  */
 .app-toast-host {
   position: fixed;
-  inset: unset;
   right: 0;
   left: 0;
+  inset: unset;
   z-index: var(--z-toast);
   flex-direction: column;
   align-items: center;
@@ -95,8 +95,8 @@ onBeforeUnmount(() => {
   padding: 0;
   border: none;
   background: transparent;
-  overflow: visible;
   pointer-events: none;
+  overflow: visible;
 }
 
 .app-toast-host:popover-open {

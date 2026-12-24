@@ -5,6 +5,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { createSupabaseClient } from './supabase'
+import type {
+  MediaBlobStateSchema} from '../schemas/sync-media';
 import {
   MEDIA_CLOUD_QUOTA_BYTES,
   MEDIA_ORIG_MAX_BYTES,
@@ -41,7 +43,7 @@ export interface UserMediaBlobRow {
   owner_id: string
   sha256: string
   variant: MediaBlobVariant
-  state: 'pending_upload' | 'committed' | 'tombstoned'
+  state: (typeof MediaBlobStateSchema)['_output']
   byte_size: number
   tombstoned_at: string | null
   pending_expires_at: string | null
@@ -298,6 +300,75 @@ export async function assertMediaBlobCommitted(
   }
   if ((data as { state: string }).state !== 'committed') {
     throw new Error('media_object_not_ready')
+  }
+}
+
+/**
+ * 按 sha256 重算 blob 墓碑：无 live ref → tombstoned；有 live ref 且已墓碑 → 复活 committed。
+ * upsertMediaRefs 不调（push 不做无 GC 空转）；replace 墓碑 refs 后调用。
+ */
+async function recomputeBlobTombstonesForSha256(
+  supabase: SupabaseClient,
+  ownerId: string,
+  sha256: string
+): Promise<void> {
+  const { count, error: countError } = await supabase
+    .from('user_media_refs')
+    .select('sha256', { count: 'exact', head: true })
+    .eq('owner_id', ownerId)
+    .eq('sha256', sha256)
+    .is('deleted_at', null)
+
+  if (countError) {
+    logErrorMessage('[SyncMedia] 重算 blob 墓碑计 live ref 失败', {
+      detail: countError.message,
+      ownerId,
+      sha256
+    })
+    throw new Error('media_ref_tombstone_failed')
+  }
+
+  const nowIso = new Date().toISOString()
+  if ((count ?? 0) === 0) {
+    const { error } = await supabase
+      .from('user_media_blobs')
+      .update({
+        state: 'tombstoned',
+        tombstoned_at: nowIso,
+        pending_expires_at: null,
+        updated_at: nowIso
+      })
+      .eq('owner_id', ownerId)
+      .eq('sha256', sha256)
+      .neq('state', 'tombstoned')
+    if (error) {
+      logErrorMessage('[SyncMedia] blob 转 tombstoned 失败', {
+        detail: error.message,
+        ownerId,
+        sha256
+      })
+      throw new Error('media_ref_tombstone_failed')
+    }
+  } else {
+    const { error } = await supabase
+      .from('user_media_blobs')
+      .update({
+        state: 'committed',
+        tombstoned_at: null,
+        pending_expires_at: null,
+        updated_at: nowIso
+      })
+      .eq('owner_id', ownerId)
+      .eq('sha256', sha256)
+      .eq('state', 'tombstoned')
+    if (error) {
+      logErrorMessage('[SyncMedia] blob 复活 committed 失败', {
+        detail: error.message,
+        ownerId,
+        sha256
+      })
+      throw new Error('media_ref_revive_failed')
+    }
   }
 }
 

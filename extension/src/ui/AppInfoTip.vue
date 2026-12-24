@@ -121,8 +121,8 @@ function onKeydown(event: KeyboardEvent): void {
  * position-area + try：上优先，溢出翻下。
  */
 .app-info-tip__bubble {
-  box-sizing: border-box;
   inset: auto;
+  box-sizing: border-box;
   width: max-content;
   max-width: min(18rem, calc(100vw - 16px));
   margin: 0;
@@ -134,9 +134,9 @@ function onKeydown(event: KeyboardEvent): void {
   line-height: var(--leading-snug);
   text-align: left;
   white-space: normal;
-  overflow-wrap: anywhere;
   color: var(--on-inverse);
   background: var(--on-surface);
+  overflow-wrap: anywhere;
   position-area: block-start;
   position-try-fallbacks: flip-block;
   margin-block-end: 6px;

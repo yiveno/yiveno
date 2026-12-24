@@ -173,9 +173,9 @@ defineExpose({
 
 .app-input:hover:not(.app-input--disabled) {
   border-color: var(--app-input-border-hover, var(--border-strong));
+  outline: var(--app-input-outline-hover, none);
   background: var(--app-input-bg-hover, var(--app-input-bg, var(--surface-card)));
   box-shadow: var(--app-input-shadow-hover, var(--app-input-shadow, none));
-  outline: var(--app-input-outline-hover, none);
 }
 
 .app-input:focus-within:not(.app-input--invalid) {

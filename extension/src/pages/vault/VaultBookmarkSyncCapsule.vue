@@ -147,8 +147,8 @@ function handleActivate(): void {
 
 .vault-bookmark-sync-capsule {
   display: inline-flex;
-  gap: var(--space-2xs);
   align-items: center;
+  gap: var(--space-2xs);
   box-sizing: border-box;
   max-width: 100%;
   min-height: calc(var(--text-meta) * var(--leading-snug) + var(--space-xs) * 2);
@@ -156,12 +156,12 @@ function handleActivate(): void {
   padding: var(--space-xs) var(--space-sm);
   border: none;
   border-radius: var(--radius-full);
-  font: inherit;
   font-size: var(--text-meta);
   font-weight: var(--font-weight-medium);
   line-height: var(--leading-snug);
   color: var(--on-surface);
   cursor: pointer;
+  font: inherit;
 }
 
 .vault-bookmark-sync-capsule--unknown {
@@ -211,9 +211,9 @@ function handleActivate(): void {
 }
 
 .vault-bookmark-sync-capsule__label {
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 @keyframes vault-bookmark-sync-capsule-spin {

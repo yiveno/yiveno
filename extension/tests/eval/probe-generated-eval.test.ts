@@ -34,7 +34,7 @@ describe('probe-generated-eval', () => {
     expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i)
   })
 
-  it('夹具基线：关键词路径 top1 / inTop3 不得回退', () => {
+  it('夹具基线：关键词路径 top1 / inTop3 不低于指标下限', () => {
     const fixture = loadFixture()
     expect(fixture.meta.id).toBe('probe-generated-curated-researcher-v1')
     expect(fixture.items.length).toBeGreaterThan(0)
@@ -42,6 +42,7 @@ describe('probe-generated-eval', () => {
 
     const report = runProbeGeneratedEval(fixture)
     expect(report.unmapped).toBe(0)
+    // meta.baseline = 守侧指标下限（非瞬时峰值）；回归不得跌破
     assertProbeGeneratedBaseline(report, fixture.meta.baseline)
   })
 })

@@ -85,6 +85,27 @@
 }
 
 @layer components {
+  @keyframes yiveno-theme-circle-reveal {
+    from {
+      clip-path: circle(0 at var(--yiveno-theme-vt-x, 50%) var(--yiveno-theme-vt-y, 50%));
+    }
+
+    to {
+      clip-path: circle(
+        var(--yiveno-theme-vt-r, 100vmax) at var(--yiveno-theme-vt-x, 50%)
+          var(--yiveno-theme-vt-y, 50%)
+      );
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html.yiveno-theme-vt-active::view-transition-old(root),
+    html.yiveno-theme-vt-active::view-transition-new(root) {
+      /* 减动效须压过上方 animation 简写；保留 !important */
+      animation: none !important;
+    }
+  }
+
   /** 白底内容面板（Vault / Settings 主区等） */
   .surface-panel-white {
     padding: var(--space-md);
@@ -99,6 +120,7 @@
     font-size: var(--text-display);
     font-weight: var(--font-weight-semibold, 600);
     line-height: var(--leading-tight);
+
     /* 148+：裁掉字盒上下空白，标题与邻行更贴视觉基线 */
     text-box-trim: trim-both;
     text-box-edge: cap alphabetic;
@@ -130,26 +152,5 @@
     z-index: calc(var(--z-base) + 2);
     animation: yiveno-theme-circle-reveal var(--motion-duration-medium)
       var(--motion-easing-standard) both;
-  }
-
-  @keyframes yiveno-theme-circle-reveal {
-    from {
-      clip-path: circle(0 at var(--yiveno-theme-vt-x, 50%) var(--yiveno-theme-vt-y, 50%));
-    }
-
-    to {
-      clip-path: circle(
-        var(--yiveno-theme-vt-r, 100vmax) at var(--yiveno-theme-vt-x, 50%)
-          var(--yiveno-theme-vt-y, 50%)
-      );
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    html.yiveno-theme-vt-active::view-transition-old(root),
-    html.yiveno-theme-vt-active::view-transition-new(root) {
-      /* 减动效须压过上方 animation 简写；保留 !important */
-      animation: none !important;
-    }
   }
 }

@@ -4,9 +4,9 @@
  * 禁止 sendMessage 回传全库；禁止剥向量 / 回填 / enrichment。
  */
 
+import type { DEV_EMBEDDING_SNAPSHOT_SCHEMA } from '@/dev/probe/assemble-dev-embedding-snapshot'
 import {
   assembleDevEmbeddingSnapshot,
-  DEV_EMBEDDING_SNAPSHOT_SCHEMA,
   devEmbeddingSnapshotFilename,
   type DevEmbeddingSnapshotCounts
 } from '@/dev/probe/assemble-dev-embedding-snapshot'

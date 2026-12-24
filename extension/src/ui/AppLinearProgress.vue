@@ -95,6 +95,7 @@ const showSheen = computed(() => {
   width: 100%;
   height: var(--progress-height);
   border-radius: var(--radius-full);
+
   /* 轨道对比略加强：18% → 28% */
   background: color-mix(in srgb, var(--app-linear-progress-tone) 28%, var(--surface));
   overflow: hidden;
@@ -116,6 +117,7 @@ const showSheen = computed(() => {
   background: var(--app-linear-progress-tone);
   transform: scaleX(0);
   transform-origin: left center;
+
   /* 检查点跳变：scaleX 合成层过渡，避免 width 触发布局 */
   transition: transform var(--motion-duration-medium) var(--motion-easing-standard);
   overflow: hidden;
@@ -123,7 +125,6 @@ const showSheen = computed(() => {
 
 /* 进行中斜纹流光：伪元素 translateX，不改 width/触发布局 */
 .app-linear-progress--sheen .app-linear-progress__bar::after {
-  content: '';
   position: absolute;
   inset: 0;
   background: linear-gradient(
@@ -133,9 +134,10 @@ const showSheen = computed(() => {
     transparent 75%
   );
   background-size: 200% 100%;
+  pointer-events: none;
   transform: translateX(-100%);
   animation: app-linear-sheen var(--motion-duration-sheen) var(--motion-easing-standard) infinite;
-  pointer-events: none;
+  content: '';
 }
 
 @keyframes app-linear-sheen {
@@ -151,8 +153,8 @@ const showSheen = computed(() => {
   }
 
   .app-linear-progress--sheen .app-linear-progress__bar::after {
-    content: none;
     animation: none;
+    content: none;
   }
 }
 </style>

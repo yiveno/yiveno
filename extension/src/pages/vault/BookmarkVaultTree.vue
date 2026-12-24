@@ -517,6 +517,7 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
   user-select: none;
   overflow: auto;
   overscroll-behavior: contain;
+
   /* 内层真滚动：对称 gutter（与摘录列表同口径） */
   scrollbar-gutter: stable both-edges;
 }

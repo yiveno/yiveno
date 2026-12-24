@@ -1,7 +1,8 @@
 {
-  "generatedAt": "2026-12-24T18:15:46.897Z",
-  "head": "03564323",
-  "count": 6,
+  "generatedAt": "2026-12-24T18:40:59.001Z",
+  "head": "464241b7",
+  "floor": 11,
+  "count": 11,
   "entries": [
     {
       "file": "extension/tests/eval/behavior-ablation/behavior-ablation.test.ts",
@@ -20,18 +21,43 @@
     },
     {
       "file": "extension/tests/eval/hybrid-eval.test.ts",
-      "test": "must 门禁用例全部通过（语义层召回 + R0 + 词面保护 + 佐证门）",
-      "fullName": "hybrid-eval > must 门禁用例全部通过（语义层召回 + R0 + 词面保护 + 佐证门）"
+      "test": "must adr011-high-time-hard-window",
+      "fullName": "hybrid-eval > must adr011-high-time-hard-window"
     },
     {
-      "file": "extension/tests/eval/probe-generated-eval.test.ts",
-      "test": "夹具基线：关键词路径 top1 / inTop3 不得回退",
-      "fullName": "probe-generated-eval > 夹具基线：关键词路径 top1 / inTop3 不得回退"
+      "file": "extension/tests/eval/hybrid-eval.test.ts",
+      "test": "must corroboration-suppress-window-only-unre…",
+      "fullName": "hybrid-eval > must corroboration-suppress-window-only-unre…"
+    },
+    {
+      "file": "extension/tests/eval/hybrid-eval.test.ts",
+      "test": "must hybrid-content-corroboration-time-soft-…",
+      "fullName": "hybrid-eval > must hybrid-content-corroboration-time-soft-…"
+    },
+    {
+      "file": "extension/tests/eval/hybrid-eval.test.ts",
+      "test": "must keyword-leader-protection-against-seman…",
+      "fullName": "hybrid-eval > must keyword-leader-protection-against-seman…"
+    },
+    {
+      "file": "extension/tests/eval/hybrid-eval.test.ts",
+      "test": "must pure-semantic-movie-near-neighbor",
+      "fullName": "hybrid-eval > must pure-semantic-movie-near-neighbor"
+    },
+    {
+      "file": "extension/tests/eval/hybrid-eval.test.ts",
+      "test": "must pure-semantic-physicists-only",
+      "fullName": "hybrid-eval > must pure-semantic-physicists-only"
+    },
+    {
+      "file": "extension/tests/eval/hybrid-eval.test.ts",
+      "test": "must same-domain-beats-semantic-tie",
+      "fullName": "hybrid-eval > must same-domain-beats-semantic-tie"
     },
     {
       "file": "extension/tests/eval/recall-eval.test.ts",
-      "test": "must 门禁用例全部通过（口语解析 + 关键词 Filter 主路径）",
-      "fullName": "recall-eval > must 门禁用例全部通过（口语解析 + 关键词 Filter 主路径）"
+      "test": "must semi-fuzzy-few-days-ago-privacy",
+      "fullName": "recall-eval > must semi-fuzzy-few-days-ago-privacy"
     }
   ]
 }

@@ -264,7 +264,7 @@ export function useResource<T = unknown>(
     let generationInvalidatedRetries = 0
     try {
       // 代际失效：仍登录且未卸载时有界重试 1 次；signed_out 不盲发
-      // eslint-disable-next-line no-constant-condition -- 有界重试循环（至多 2 次尝试）
+
       while (true) {
         try {
           await refreshViaCoordinator(resourceKey, input ?? {})

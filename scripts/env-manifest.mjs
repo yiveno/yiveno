@@ -460,9 +460,6 @@ export const DEV_KEYCHAIN_KEYS = Object.freeze(
   ].sort()
 )
 
-/** @deprecated 与 DEV_KEYCHAIN_KEYS 同集；保留旧导出名供少量对照 */
-export const DEV_KEYCHAIN_SECRET_KEYS = DEV_KEYCHAIN_KEYS
-
 /** .env.example 须覆盖的源键（profile + website 源键）。 */
 export const EXAMPLE_SOURCE_KEYS = Object.freeze([
   ...new Set([

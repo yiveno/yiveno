@@ -6,8 +6,8 @@
 .ui-dual-toggle-chevron {
   display: inline-flex;
   flex-shrink: 0;
-  transition: transform var(--motion-duration-fast) var(--motion-easing-standard);
   transform: rotate(0deg);
+  transition: transform var(--motion-duration-fast) var(--motion-easing-standard);
 }
 
 .ui-dual-toggle-chevron--expanded {

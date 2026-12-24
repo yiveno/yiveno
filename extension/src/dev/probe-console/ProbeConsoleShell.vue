@@ -26,7 +26,7 @@ const ProbeConsoleComp = ProbeConsole as Component
   box-sizing: border-box;
   max-width: 920px;
   margin: 16px auto 0;
-  padding-left: 16px;
   padding-right: 16px;
+  padding-left: 16px;
 }
 </style>

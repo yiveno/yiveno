@@ -215,10 +215,11 @@ onUnmounted(() => {
 
 <style scoped>
 .getting-started {
-  /* H18：一屏 flex 列；panel 异步增高由 footer margin-top:auto 吸收，顶距恒等 */
-  box-sizing: border-box;
   display: flex;
   flex-direction: column;
+
+  /* H18：一屏 flex 列；panel 异步增高由 footer margin-top:auto 吸收，顶距恒等 */
+  box-sizing: border-box;
   max-width: 640px;
   min-height: 100dvh;
   margin: 0 auto;
@@ -264,10 +265,10 @@ onUnmounted(() => {
   display: grid;
   flex: 1 1 auto;
   gap: var(--space-md);
+  min-width: 0;
 
   /* 内容预留底距：承接原 footer margin-top 视觉缝，长内容不贴 sticky 条 */
   padding-bottom: var(--space-xl);
-  min-width: 0;
 }
 
 /*

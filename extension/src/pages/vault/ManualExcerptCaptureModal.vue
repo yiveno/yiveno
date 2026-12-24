@@ -560,10 +560,10 @@ function onComposerKeydown(event: KeyboardEvent): void {
   top: var(--space-2xs);
   right: var(--space-2xs);
   display: inline-flex;
-  width: var(--space-lg);
-  height: var(--space-lg);
   justify-content: center;
   align-items: center;
+  width: var(--space-lg);
+  height: var(--space-lg);
 }
 
 .manual-excerpt-status {

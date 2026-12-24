@@ -444,13 +444,13 @@ function hasExcluded(): boolean {
 
 /* —— 共用 chip 壳 —— */
 .assistant-turn-echo-chip {
-  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   gap: var(--space-3xs);
+  box-sizing: border-box;
   min-width: 0;
-  min-height: 24px;
   max-width: 100%;
+  min-height: 24px;
   margin: 0;
   padding: var(--space-3xs) var(--space-2xs);
   border-radius: var(--radius-sm);
@@ -482,8 +482,8 @@ function hasExcluded(): boolean {
 .assistant-turn-echo-chip__exclude {
   display: inline-flex;
   flex: 0 0 auto;
-  align-items: center;
   justify-content: center;
+  align-items: center;
   box-sizing: border-box;
   width: 20px;
   height: 20px;
@@ -498,9 +498,9 @@ function hasExcluded(): boolean {
 
 .assistant-turn-echo-chip__exclude:hover,
 .assistant-turn-echo-chip__exclude:focus-visible {
+  outline: none;
   color: var(--on-surface);
   background: color-mix(in srgb, var(--on-surface) 8%, transparent);
-  outline: none;
 }
 
 /* 可换槽：中性 outlined；焦点=悬停，不另画焦点框 */
@@ -515,8 +515,8 @@ function hasExcluded(): boolean {
 .assistant-turn-echo-chip--slot:focus-visible,
 .assistant-turn-echo-chip--slot[aria-expanded='true'] {
   border-color: var(--border-strong);
-  background: var(--surface-card);
   outline: none;
+  background: var(--surface-card);
 }
 
 .assistant-turn-echo-chip__icon--tint {
@@ -545,15 +545,12 @@ function hasExcluded(): boolean {
  * 仅 :popover-open 设 flex；光驱退 / Esc / 互斥由 UA（popover=auto）。
  */
 .assistant-turn-echo-menu {
+  inset: calc(anchor(bottom) + var(--space-2xs)) auto auto anchor(left);
+  inset: auto;
   z-index: var(--z-popover);
   flex-direction: column;
   gap: var(--space-3xs);
   box-sizing: border-box;
-  inset: auto;
-  top: calc(anchor(bottom) + var(--space-2xs));
-  left: anchor(left);
-  right: auto;
-  bottom: auto;
   min-width: 9rem;
   max-width: min(16rem, 70vw);
   max-height: 14rem;
@@ -627,25 +624,25 @@ function hasExcluded(): boolean {
   align-items: center;
   gap: var(--space-3xs);
   box-sizing: border-box;
-  min-height: 24px;
   max-width: 100%;
+  min-height: 24px;
   margin: 0;
   padding: var(--space-3xs) var(--space-2xs);
   border: 1px dashed var(--border);
   border-radius: var(--radius-sm);
-  font: inherit;
   font-size: inherit;
   line-height: var(--leading-tight);
   color: var(--on-surface);
   background: color-mix(in srgb, var(--surface-chrome) 60%, transparent);
   cursor: pointer;
+  font: inherit;
 }
 
 .assistant-turn-excluded-chip:hover,
 .assistant-turn-excluded-chip:focus-visible {
   border-color: var(--border-strong);
-  background: var(--surface-chrome);
   outline: none;
+  background: var(--surface-chrome);
 }
 
 .assistant-turn-excluded-chip__label {

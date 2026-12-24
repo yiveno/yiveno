@@ -425,25 +425,23 @@ watch(
 }
 
 .page-context__panel {
-  /* 重置 UA dialog 居中；贴 composer 壳顶缘全宽 */
-  margin: 0;
+  inset: auto anchor(right) calc(anchor(top) + var(--space-2xs)) anchor(left);
   inset: auto;
-  position-anchor: --recall-composer-shell;
-  left: anchor(left);
-  right: anchor(right);
-  bottom: calc(anchor(top) + var(--space-2xs));
-  top: auto;
-  width: auto;
-  max-width: none;
   display: flex;
   flex-direction: column;
   gap: var(--space-xs);
+  width: auto;
+  max-width: none;
+
+  /* 重置 UA dialog 居中；贴 composer 壳顶缘全宽 */
+  margin: 0;
   padding: var(--space-sm);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
-  background: var(--surface-card);
-  box-shadow: var(--shadow-menu);
   color: inherit;
+  background: var(--surface-card);
+  position-anchor: --recall-composer-shell;
+  box-shadow: var(--shadow-menu);
 }
 
 .page-context__panel::backdrop {
@@ -461,9 +459,9 @@ watch(
   margin: -1px;
   padding: 0;
   border: 0;
+  white-space: nowrap;
   overflow: hidden;
   clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 .page-context__context {

@@ -353,7 +353,7 @@ watch(showContent, () => {
 }
 
 .vault-excerpt-media-repair__spinner {
-  color: var(--accent);
   min-height: calc(var(--text-body) * var(--leading-snug));
+  color: var(--accent);
 }
 </style>
