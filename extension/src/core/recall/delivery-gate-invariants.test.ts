@@ -2544,3 +2544,131 @@ describe('纠错十二 · 交付门 / 回填 v14 / 云 pull scrub', () => {
     ).toBe(false)
   })
 })
+
+describe('纠错十三 · bridge 缺席核标题类计票（XN-27 附注凑票 / 泄漏对偶）', () => {
+  it('缺席核下 bridge 强出口：标题类计票、禁 note 凑满门槛', () => {
+    const fillers = Array.from({ length: 99 }, (_, i) =>
+      bookmark({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-${(0x1300 + i).toString(16).padStart(12, '0')}`,
+        title: `corpus filler ${i}`,
+        url: `https://example.com/fill-${i}`
+      })
+    )
+    const contentTerms = ['冰岛', '火山', '喷发']
+    const bridgeTerms = ['iceland', 'volcano', 'eruption', 'strength', 'training', 'plan']
+
+    // ① XN-27：title=Wall sits，note 含 training+plan，summary 空 → 强出口 false
+    const wall = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1300',
+      title: 'Wall sits',
+      text: 'Office chair ergonomics.'
+    })
+    const xn27 = { ...wall, clues: { ...wall.clues, note: 'draft training plan for next week' } }
+    const xn27Corpus = [...fillers, xn27]
+    const xn27Df = buildContentTermDocumentFrequency(xn27Corpus, contentTerms, bridgeTerms)
+    expect(xn27Df.corpusDocumentCount).toBe(100)
+    expect(
+      computeDistinctiveContentMeta(contentTerms, xn27Df).absentDistinctiveCount
+    ).toBeGreaterThanOrEqual(1)
+    expect(
+      itemHasStrongDeliveryCorroboration(xn27, contentTerms, undefined, {
+        bridgeTerms,
+        termDocumentFrequency: xn27Df.termDocumentFrequency,
+        corpusDocumentCount: xn27Df.corpusDocumentCount,
+        strongSemanticItemIds: new Set([xn27.id])
+      })
+    ).toBe(false)
+
+    // ② 泄漏：summary 仅 1 个 bridge，note 再撞 1 个 → 全字段 2 票仍 false
+    const leakBase = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1301',
+      title: 'Weekly status',
+      text: 'Unrelated body.'
+    })
+    leakBase.clues.summary = 'strength recap only'
+    const leak = { ...leakBase, clues: { ...leakBase.clues, note: 'archive plan draft' } }
+    const leakDf = buildContentTermDocumentFrequency([...fillers, leak], contentTerms, bridgeTerms)
+    expect(
+      itemHasStrongDeliveryCorroboration(leak, contentTerms, undefined, {
+        bridgeTerms,
+        termDocumentFrequency: leakDf.termDocumentFrequency,
+        corpusDocumentCount: leakDf.corpusDocumentCount,
+        strongSemanticItemIds: new Set([leak.id])
+      })
+    ).toBe(false)
+
+    // ③ FZ-04：标题 riemann+hypothesis 双撞 → true
+    const riemann = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1302',
+      title: 'Riemann hypothesis primer',
+      url: 'https://example.com/riemann-hypothesis'
+    })
+    const rhContent = ['黎曼', '猜想', '数论']
+    const rhBridge = ['riemann', 'hypothesis', 'manifold', 'topology']
+    const rhDf = buildContentTermDocumentFrequency([...fillers, riemann], rhContent, rhBridge)
+    expect(
+      itemHasStrongDeliveryCorroboration(riemann, rhContent, undefined, {
+        bridgeTerms: rhBridge,
+        termDocumentFrequency: rhDf.termDocumentFrequency,
+        corpusDocumentCount: rhDf.corpusDocumentCount
+      })
+    ).toBe(true)
+
+    // ④ 冰岛型：标题高覆盖三核 → true
+    const iceland = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1303',
+      title: 'Iceland volcano eruption field notes',
+      text: 'Ridge diary.'
+    })
+    const iceBridge = ['iceland', 'volcano', 'eruption']
+    const iceDf = buildContentTermDocumentFrequency([...fillers, iceland], contentTerms, iceBridge)
+    expect(
+      itemHasStrongDeliveryCorroboration(iceland, contentTerms, undefined, {
+        bridgeTerms: iceBridge,
+        termDocumentFrequency: iceDf.termDocumentFrequency,
+        corpusDocumentCount: iceDf.corpusDocumentCount
+      })
+    ).toBe(true)
+
+    // ⑤ absent=0 附注找回 → true（计票仍含 note）
+    const noteOnly = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1304',
+      title: '随笔',
+      text: '无关正文。'
+    })
+    const annotated = {
+      ...noteOnly,
+      clues: { ...noteOnly.clues, note: '北极熊科考站补给清单' }
+    }
+    const polarTerms = ['北极熊', '科考站']
+    const polarFillers = Array.from({ length: 97 }, (_, i) =>
+      bookmark({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-${(0x1310 + i).toString(16).padStart(12, '0')}`,
+        title: `polar filler ${i}`,
+        url: `https://example.com/polar-fill-${i}`
+      })
+    )
+    const polarNoise = [
+      bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1305',
+        title: '北极熊迁徙纪录片摘要',
+        url: 'https://example.com/polar-bear'
+      }),
+      bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1306',
+        title: '南极科考站后勤',
+        url: 'https://example.com/station'
+      }),
+      ...polarFillers
+    ]
+    const polarDf = buildContentTermDocumentFrequency([...polarNoise, annotated], polarTerms, [])
+    expect(computeDistinctiveContentMeta(polarTerms, polarDf).absentDistinctiveCount).toBe(0)
+    expect(
+      itemHasStrongDeliveryCorroboration(annotated, polarTerms, undefined, {
+        termDocumentFrequency: polarDf.termDocumentFrequency,
+        corpusDocumentCount: polarDf.corpusDocumentCount,
+        noteHint: true
+      })
+    ).toBe(true)
+  })
+})

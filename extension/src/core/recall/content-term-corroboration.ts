@@ -576,17 +576,17 @@ function isStrongCorroborationField(fieldName: string, fieldText: string): boole
  */
 const TITLE_CLASS_CORROBORATION_FIELDS = new Set(['title', 'pageTitle', 'excerptTitle', 'summary'])
 
-/** 区分性 bridge 词是否至少命中一个标题类紧凑字段。 */
-function distinctiveBridgeHasTitleClassHit(
+/** 区分性 bridge 在标题类紧凑字段上的命中词数（纠错十三 · 缺席核强出口计票）。 */
+function countDistinctiveBridgeTitleClassCompactHits(
   item: MemoryItem,
   bridgeTerms: readonly string[],
   options?: {
     termDocumentFrequency?: ReadonlyMap<string, number>
     corpusDocumentCount?: number
   }
-): boolean {
+): number {
   const distinctiveBridge = selectDistinctiveContentTerms(bridgeTerms, options)
-  return distinctiveBridge.some(term => {
+  return distinctiveBridge.filter(term => {
     const fields = collectFilterIndexFields(item)
     return fields.some(field => {
       if (!TITLE_CLASS_CORROBORATION_FIELDS.has(field.field)) {
@@ -594,7 +594,7 @@ function distinctiveBridgeHasTitleClassHit(
       }
       return indexFieldCorroboratesTerm(field.field, field.text, term)
     })
-  })
+  }).length
 }
 
 /** 区分性 content 紧凑命中是否至少落在一个标题类字段（纠错九 · 禁纯 note 撑强出口）。 */
@@ -1027,7 +1027,7 @@ export function countItemContentTermCorroboration(
  * 弱佐证（仅长正文单撞、仅 bridge+类型、核心词缺席的标题/附注泛词撞、泛词 alone、
  * 非区分性 bridge 紧凑撞、覆盖率不足的单核命中）可入检索池，**不得以任何档位出卡**。
  * 交付：区分性 content 紧凑覆盖率门（纠错十：nDoc≥30 或 小库 CJK 多核缺席）；或 bridge 按 content absent 分档强出口
- * （absent≥1：bridge 强出口须标题类命中；absent&lt;2：紧凑≥2 或≥1+强语义；absent≥2：bridge 固定紧凑≥2）；
+ * （absent≥1：bridge 强出口紧凑计票仅标题类（禁 note 凑票）；absent&lt;2：紧凑≥2 或≥1+强语义；absent≥2：bridge 固定紧凑≥2）；
  * 覆盖率门开且 absent≥1 时 content 强出口禁纯 note；absent=0+noteHint 附注找回不变；其余交纯语义 ≥0.60。
  *
  * **noteMatches：** 生产开关关。入池仍可由 {@link countItemContentTermCorroboration}
@@ -1079,13 +1079,12 @@ export function itemHasStrongDeliveryCorroboration(
     }
     // absent=0 附注找回不变；覆盖率+缺席≥1 时纯 note 不抬 content 强出口
   }
-  // bridge 强出口（纠错九）：contentAbsent≥1 时全部 bridge 强出口须标题类命中
-  const bridgeCompact = counts.distinctiveBridgeCompactHitCount
-  const bridgeTitleOk =
-    contentAbsent < 1 || distinctiveBridgeHasTitleClassHit(item, bridge, distinctivenessOpts)
-  if (!bridgeTitleOk) {
-    return false
-  }
+  // bridge 强出口：缺席核≥1 时紧凑计票仅标题类（纠错十三 · 禁 summary+note 拼满 2 票）
+  const bridgeCompactAllFields = counts.distinctiveBridgeCompactHitCount
+  const bridgeCompact =
+    contentAbsent >= 1
+      ? countDistinctiveBridgeTitleClassCompactHits(item, bridge, distinctivenessOpts)
+      : bridgeCompactAllFields
   if (contentAbsent < 2) {
     if (bridgeCompact >= 2) {
       return true
