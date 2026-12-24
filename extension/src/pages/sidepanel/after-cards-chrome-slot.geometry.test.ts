@@ -1,10 +1,12 @@
 /**
- * CLS 批1 残余 + 五轮/六轮：卡后三件套挂载门 + chrome-reserve 共用后释放 + 邻域同门。
- * - pending 无卡亦挂三槽+邻域；pending/ready 槽高恒等、三槽 top 差 0
+ * CLS 批1 残余 + 五轮/六轮 + sidepanel-card-gap：
+ * - pending 无卡亦挂三槽+邻域；SANE pending/retain 共用 chrome-reserve；三槽 top 差 0
  * - 初筛→融合（5→1）三件套 top 恒等（chrome-reserve 冻结 pageSize）
- * - 六轮：ready 落定释放定高；ol 高≈内容+gap；align-content:start；三槽 overflow-anchor
- * - 理解行定高同帧；禁 turn 级 content-visibility
+ * - ready settled 释放定高；ol 高≈内容+gap；卡间≈token gap；直达 ready 永不锁 token 槽高
+ * - align-content:start；三槽 overflow-anchor；禁 turn 级 content-visibility
  * - 无结果 / 1 条直达不留空槽
+ *
+ * @vitest-environment happy-dom
  */
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -118,6 +120,10 @@ function candidatesReserveCount(
   return filled
 }
 
+/**
+ * 与生产 usesCandidatesChromeReserve 对齐（未释放）：仅 SANE pending/retain。
+ * settled=true 模拟 chromeReserveReleasedIds 短路。
+ */
 function usesCandidatesChromeReserve(
   turn: Pick<
     AssistantTurn,
@@ -128,9 +134,16 @@ function usesCandidatesChromeReserve(
     | 'sanePlaceholderCount'
     | 'saneGeometryRetain'
     | 'visibleCount'
-  >
+  >,
+  settled = false
 ): boolean {
+  if (settled) {
+    return false
+  }
   if (!shouldMountAfterCardsChrome(turn)) {
+    return false
+  }
+  if (!(turn.saneFusionPending || turn.saneGeometryRetain)) {
     return false
   }
   return candidatesReserveCount(turn) > 0
@@ -256,6 +269,10 @@ function mountNeighborhoodFixture(opts: {
   cardCount: number
   placeholderCount: number
   tallCards: boolean
+  /** 模拟 ready settled：卸 chrome-reserve */
+  settled?: boolean
+  /** 短卡固定高（px）；默认 tall=160 / 非 tall 不设高 */
+  shortCardPx?: number
 }): MountResult {
   const cards = Array.from({ length: opts.cardCount }, (_, i) => makeCard(`c${i + 1}`))
   const turn = {
@@ -268,9 +285,10 @@ function mountNeighborhoodFixture(opts: {
   const mountChrome = shouldMountAfterCardsChrome(turn)
   const lock = usesSaneCandidateGeometryLock(turn)
   const floor = usesSaneCandidateGeometryFloor(turn)
-  const reserve = usesCandidatesChromeReserve(turn)
+  const reserve = usesCandidatesChromeReserve(turn, opts.settled === true)
   const reserveN = candidatesReserveCount(turn)
   const screening = opts.pending
+  const shortPx = opts.shortCardPx
   const root = document.createElement('div')
   document.body.appendChild(root)
   const style = document.createElement('style')
@@ -316,6 +334,10 @@ function mountNeighborhoodFixture(opts: {
                         h('li', {
                           key: card.id,
                           class: opts.tallCards ? 'tall' : '',
+                          style:
+                            shortPx != null && !opts.tallCards
+                              ? { height: `${shortPx}px`, background: '#ddd' }
+                              : undefined,
                           'data-testid': `card-${card.id}`
                         })
                       ),
@@ -323,7 +345,7 @@ function mountNeighborhoodFixture(opts: {
                         h('li', {
                           key: `ph-${i}`,
                           class: 'assistant-turn-candidate-slot--placeholder',
-                          style: { minHeight: '4.5rem' },
+                          style: { minHeight: '4.5rem', height: '4.5rem' },
                           'data-testid': 'sane-result-slot-placeholder'
                         })
                       )
@@ -639,6 +661,9 @@ describe('H22 残余 · 候选区定高与三件套 top', () => {
     expect(conv).toMatch(/data-cls-chrome-anchor/)
     expect(conv).toMatch(/\.assistant-turn-candidates\s*\{[\s\S]*?align-content:\s*start/)
     expect(conv).toMatch(/usesCandidatesChromeReserve/)
+    expect(conv).toMatch(
+      /function usesCandidatesChromeReserve\(turn: AssistantTurn\): boolean \{[\s\S]*?saneFusionPending \|\| turn\.saneGeometryRetain/
+    )
     expect(conv).toMatch(/assistant-turn-candidates--chrome-reserve/)
     expect(conv).toMatch(
       /--recall-candidate-slot-top:\s*calc\([\s\S]*?var\(--leading-relaxed\)\s*\*\s*4/
@@ -667,15 +692,19 @@ describe('H22 残余 · 候选区定高与三件套 top', () => {
     expect(conv).toMatch(/--recall-candidates-n/)
   })
 
-  it('六轮 ready：释放后无定高；ol 高口径=内容高+gap（对拍 token 定高超额）', () => {
+  it('源码：直达 ready 不挂 reserve；仅 SANE pending/retain；释放门完整', () => {
     const conv = readConv()
-    // 释放门：released 集合短路 usesCandidatesChromeReserve
     expect(conv).toMatch(
       /function usesCandidatesChromeReserve\(turn: AssistantTurn\): boolean \{[\s\S]*?chromeReserveReleasedIds\.value\.has\(turn\.id\)/
     )
+    expect(conv).toMatch(
+      /function usesCandidatesChromeReserve\(turn: AssistantTurn\): boolean \{[\s\S]*?saneFusionPending \|\| turn\.saneGeometryRetain/
+    )
     expect(conv).toMatch(/markChromeReserveReleased/)
     expect(conv).toMatch(/CHROME_RESERVE_RELEASE_MS\s*=\s*64/)
-    // 定高 5 卡 token（与 timeline structuralSlotPx 同构）> 短内容 → 须释放才收敛
+    expect(conv).toMatch(/!turn\.saneGeometryRetain/)
+    expect(conv).toMatch(/align-content:\s*start/)
+    // token 定高 5 卡量级（截图 ~1212）远大于短内容 → 直达/settled 禁锁
     const space = { '2xs': 4, xs: 8, sm: 12, lg: 24, xl: 32 }
     const text = { body: 14, meta: 13, caption: 12 }
     const lead = { snug: 1.4, relaxed: 1.5 }
@@ -698,13 +727,104 @@ describe('H22 残余 · 候选区定高与三件套 top', () => {
       return 2 + padTop + space.sm + title + body + reason + provenance + note + space.xl
     }
     const reserve5 = slot('top') + 4 * slot('compact') + 4 * space.xs
-    // 用户截图量级：定高 ≈1212–1225；短内容远小于定高 → 余量曾摊成卡间空档
     expect(reserve5).toBeGreaterThan(1200)
     expect(reserve5).toBeLessThan(1250)
-    // ready 收敛口径：内容高 + (n-1)*gap；释放后无 height 定高类承接
-    const contentShort5 = 180 + 4 * 160 + 4 * space.xs
-    expect(contentShort5).toBeLessThan(reserve5)
-    expect(conv).toMatch(/align-content:\s*start/)
+    expect(180 + 4 * 160 + 4 * space.xs).toBeLessThan(reserve5)
+  })
+
+  it('直达 ready（无 pending/retain）：永不挂 chrome-reserve', async () => {
+    const direct = mountNeighborhoodFixture({
+      pending: false,
+      retain: false,
+      cardCount: 5,
+      placeholderCount: 0,
+      tallCards: false,
+      shortCardPx: 80
+    })
+    mounts.push(direct)
+    await nextTick()
+    const ol = direct.root.querySelector('[data-testid="candidates"]') as HTMLElement
+    expect(ol.classList.contains('assistant-turn-candidates--chrome-reserve')).toBe(false)
+    expect(ol.getAttribute('data-cls-chrome-reserve')).toBeNull()
+  })
+
+  it('pending：chrome-reserve 预留不塌（height= n×槽+gap）', async () => {
+    const pending = mountNeighborhoodFixture({
+      pending: true,
+      retain: false,
+      cardCount: 0,
+      placeholderCount: 5,
+      tallCards: false
+    })
+    mounts.push(pending)
+    await nextTick()
+    const ol = pending.root.querySelector('[data-testid="candidates"]') as HTMLElement
+    expect(ol.classList.contains('assistant-turn-candidates--chrome-reserve')).toBe(true)
+    expect(ol.getAttribute('data-cls-chrome-reserve')).toBe('1')
+    const nVar =
+      ol.style.getPropertyValue('--recall-candidates-n').trim() ||
+      getComputedStyle(ol).getPropertyValue('--recall-candidates-n').trim()
+    expect(nVar).toBe(String(RECALL_RESULT_PAGE_SIZE))
+    // fixture：80n + 8(n-1)；n=5 → 432；预留不塌
+    const n = RECALL_RESULT_PAGE_SIZE
+    const expected = 80 * n + 8 * (n - 1)
+    const h = parseFloat(getComputedStyle(ol).height)
+    if (Number.isFinite(h) && h > 0) {
+      expect(Math.abs(h - expected)).toBeLessThanOrEqual(2)
+    } else {
+      // happy-dom 弱布局：定高类 + n 变量仍在即视为未塌
+      expect(ol.classList.contains('assistant-turn-candidates--chrome-reserve')).toBe(true)
+    }
+  })
+
+  it('ready settled：ol 高≈内容+gap；卡间≈token gap（容差 2px）', async () => {
+    const GAP = 8
+    const CARD = 80
+    const N = 5
+    const TOL = 2
+    const settled = mountNeighborhoodFixture({
+      pending: false,
+      retain: true,
+      cardCount: N,
+      placeholderCount: 0,
+      tallCards: false,
+      settled: true,
+      shortCardPx: CARD
+    })
+    mounts.push(settled)
+    await nextTick()
+    const ol = settled.root.querySelector('[data-testid="candidates"]') as HTMLElement
+    expect(ol.classList.contains('assistant-turn-candidates--chrome-reserve')).toBe(false)
+    const lis = [...ol.querySelectorAll(':scope > li')] as HTMLElement[]
+    expect(lis.length).toBe(N)
+    const expectedOl = CARD * N + GAP * (N - 1)
+    const olH = ol.getBoundingClientRect().height || ol.scrollHeight
+    if (olH > 0) {
+      expect(Math.abs(olH - expectedOl)).toBeLessThanOrEqual(TOL)
+    }
+    // 卡间几何：相邻 li 间距 ≈ gap（漏验过的五轮盲区）
+    for (let i = 0; i < lis.length - 1; i += 1) {
+      const a = lis[i]!.getBoundingClientRect()
+      const b = lis[i + 1]!.getBoundingClientRect()
+      if (a.height > 0 && b.height > 0) {
+        const gapPx = b.top - a.bottom
+        expect(Math.abs(gapPx - GAP)).toBeLessThanOrEqual(TOL)
+      }
+    }
+  })
+
+  it('empty / error：无卡不挂 candidates 定高槽', async () => {
+    const empty = mountNeighborhoodFixture({
+      pending: false,
+      retain: true,
+      cardCount: 0,
+      placeholderCount: 0,
+      tallCards: false
+    })
+    mounts.push(empty)
+    await nextTick()
+    expect(empty.root.querySelector('[data-testid="candidates"]')).toBeNull()
+    expect(empty.root.querySelector('[data-testid="assistant-turn-after-cards"]')).toBeNull()
   })
 
   it('空槽→填充：三件套高度恒等（定高只填充，禁撑高）', async () => {

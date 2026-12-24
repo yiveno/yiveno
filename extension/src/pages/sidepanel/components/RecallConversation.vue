@@ -494,6 +494,11 @@ function scheduleChromeReserveRelease(turn: AssistantTurn): void {
     unmarkChromeReserveReleased(turn.id)
     return
   }
+  // 直达 ready（无 SANE retain）：从不挂 chrome-reserve，无需排程释放
+  if (!turn.saneGeometryRetain) {
+    clearChromeReserveReleaseSchedule(turn.id)
+    return
+  }
   if (!shouldMountAfterCardsChrome(turn)) {
     clearChromeReserveReleaseSchedule(turn.id)
     return
@@ -517,7 +522,9 @@ function scheduleChromeReserveRelease(turn: AssistantTurn): void {
       if (
         current &&
         current.role === 'assistant' &&
-        (current.saneFusionPending || !shouldMountAfterCardsChrome(current))
+        (current.saneFusionPending ||
+          !current.saneGeometryRetain ||
+          !shouldMountAfterCardsChrome(current))
       ) {
         return
       }
@@ -547,8 +554,9 @@ watch(
       .filter((row): row is AssistantTurn => row.role === 'assistant')
       .map(row => {
         const pending = row.saneFusionPending ? 1 : 0
+        const retain = row.saneGeometryRetain ? 1 : 0
         const mount = shouldMountAfterCardsChrome(row) ? 1 : 0
-        return `${row.id}:${pending}:${mount}`
+        return `${row.id}:${pending}:${retain}:${mount}`
       })
       .join('|'),
   () => {
@@ -574,16 +582,26 @@ onBeforeUnmount(() => {
 })
 
 /**
- * 时间线归因：candidates 长高推三槽。
- * 五轮：pending / 未落定 ready **共用** chrome-reserve height 基准（含 SANE lock/floor）；
- * 六轮：ready 落定后释放定高 → ol 收敛真实内容高，卡间恢复 token gap（禁定高余量摊档）。
- * 附注 / 打开原文残差段纳入槽高 token；溢出裁切，不推 show-more / after-cards。
+ * 候选区高度来源（状态矩阵 · 禁恒空槽 / 禁猜值）：
+ * | 态 | ol 高度来源 |
+ * | pending（SANE） | chrome-reserve：slot-top+(n-1)×compact+(n-1)×gap；n=pageSize 冻结 |
+ * | ready 未落定（retain） | 同上 chrome-reserve（与 pending 同高，保三槽 CLS） |
+ * | ready settled | 卸定高 → Σ(卡高)+(n-1)×token gap；卡间 = --space-xs |
+ * | empty（无卡/无 pending） | 不挂 ol / 不挂三槽（shouldMount=false） |
+ * | error | 仅 copy--error；无 candidates 定高 |
+ *
+ * 直达 ready（无 SANE pending/retain 史）**永不**挂 chrome-reserve——token 槽高≈1212
+ * 远大于真实短卡，会摊成卡间大空档；三槽与卡同帧出现即自然高，无阶跃可防。
  */
 function usesCandidatesChromeReserve(turn: AssistantTurn): boolean {
   if (chromeReserveReleasedIds.value.has(turn.id)) {
     return false
   }
   if (!shouldMountAfterCardsChrome(turn)) {
+    return false
+  }
+  // 仅 SANE pending / retain 未释放窗口定高
+  if (!(turn.saneFusionPending || turn.saneGeometryRetain)) {
     return false
   }
   return candidatesReserveCount(turn) > 0
@@ -1982,12 +2000,12 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 }
 
 /*
- * 四轮/五轮机制：candidates 长高推三槽。
- * 作用元素 = ol；定高用 height（同 SANE；禁仅 min-height——内容可顶开推 show-more）。
+ * SANE pending/retain 未释放：candidates 定高防三槽 CLS（直达 ready 不挂本类）。
+ * 作用元素 = ol；定高用 height（禁仅 min-height——内容可顶开推 show-more）。
  * 槽高 = 卡结构 token + 残差段（附注 clamp + 打开原文底边抬高）；禁盲加 rem。
  * 三槽同帧挂：data-cls-chrome-reserve + --recall-candidates-n 首帧即在。
- * 六轮：align-content:start 禁余量摊档；overflow-anchor:none 定高期不做滚动锚；
- * ready 落定后卸本类 → ol 高收敛内容；三槽 data-cls-chrome-anchor 承接释放锚定。
+ * align-content:start 禁余量摊档；overflow-anchor:none 定高期不做滚动锚；
+ * ready settled 卸本类 → ol 高收敛内容+gap；三槽 data-cls-chrome-anchor 承接释放锚定。
  */
 .assistant-turn-candidates--chrome-reserve {
   /* 残差：附注行（顶卡 2 行 meta / 余卡 1 行 caption）+ 打开原文底边 space-xl */

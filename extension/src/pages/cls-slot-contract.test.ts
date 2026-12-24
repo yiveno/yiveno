@@ -605,10 +605,13 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
     expect(conv).toMatch(/--recall-candidate-residual-note-top/)
     expect(conv).toMatch(/--recall-candidate-residual-open-source/)
     expect(conv).toMatch(/data-cls-chrome-reserve/)
-    // 六轮：ready 落定释放 + align-content:start 禁摊档 + 三槽锚定自证
+    // 六轮 / card-gap：仅 SANE pending/retain 定高；直达 ready 不挂；settled 释放
     expect(conv).toMatch(/CHROME_RESERVE_RELEASE_MS\s*=\s*64/)
     expect(conv).toMatch(/function scheduleChromeReserveRelease\(turn: AssistantTurn\)/)
     expect(conv).toMatch(/chromeReserveReleasedIds/)
+    expect(conv).toMatch(
+      /function usesCandidatesChromeReserve\(turn: AssistantTurn\): boolean \{[\s\S]*?saneFusionPending \|\| turn\.saneGeometryRetain/
+    )
     expect(conv).toMatch(/data-cls-chrome-anchor/)
     expect(conv).toMatch(/\.assistant-turn-candidates\s*\{[\s\S]*?align-content:\s*start/)
     {

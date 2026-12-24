@@ -351,9 +351,12 @@ describe('cls-round-geometry-timeline · 槽高 token 实测（对齐 chrome-res
     // 禁仅 min-height 作预留（可顶开）
     expect(block).not.toMatch(/^\s*min-height:\s*calc\(/m)
     expect(conv).toMatch(/data-cls-chrome-reserve/)
-    // 六轮：ready 落定释放 + 三槽锚定
+    // 六轮 / card-gap：SANE 窗口定高 + settled 释放 + 三槽锚定；直达 ready 不挂
     expect(conv).toMatch(/CHROME_RESERVE_RELEASE_MS\s*=\s*64/)
     expect(conv).toMatch(/scheduleChromeReserveRelease/)
+    expect(conv).toMatch(
+      /function usesCandidatesChromeReserve\(turn: AssistantTurn\): boolean \{[\s\S]*?saneFusionPending \|\| turn\.saneGeometryRetain/
+    )
     expect(conv).toMatch(/data-cls-chrome-anchor/)
     // 旧盲预算
     expect(conv).not.toMatch(/--recall-candidate-slot-top,\s*9rem/)
