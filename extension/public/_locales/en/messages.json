@@ -2031,6 +2031,20 @@
   "settings_sync_media_incomplete": {
     "message": "Sync didn’t finish — some images couldn’t be uploaded or downloaded."
   },
+  "settings_sync_media_progress_counts": {
+    "message": "$PHASE$ · $REMAINING$ of $TOTAL$ left",
+    "placeholders": {
+      "PHASE": {
+        "content": "$1"
+      },
+      "REMAINING": {
+        "content": "$2"
+      },
+      "TOTAL": {
+        "content": "$3"
+      }
+    }
+  },
   "settings_sync_progress_phase_counts": {
     "message": "$PHASE$ · $PROCESSED$/$TOTAL$",
     "placeholders": {

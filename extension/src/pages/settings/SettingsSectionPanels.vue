@@ -502,6 +502,14 @@ const syncStatusText = computed(() => {
   switch (view.kind) {
     case 'running': {
       if (progress.mode === 'counted') {
+        if (progress.phaseGroup === 'media') {
+          const remaining = Math.max(0, progress.total - progress.processed)
+          return t('settings_sync_media_progress_counts', [
+            syncPhaseGroupLabel('media'),
+            String(remaining),
+            String(progress.total)
+          ])
+        }
         return t('settings_sync_progress_phase_counts', [
           syncPhaseGroupLabel(progress.phaseGroup),
           String(progress.processed),

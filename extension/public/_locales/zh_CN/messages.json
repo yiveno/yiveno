@@ -2031,6 +2031,20 @@
   "settings_sync_media_incomplete": {
     "message": "同步未完成，部分图片未能上传或下载。"
   },
+  "settings_sync_media_progress_counts": {
+    "message": "$PHASE$ · 剩余 $REMAINING$/$TOTAL$",
+    "placeholders": {
+      "PHASE": {
+        "content": "$1"
+      },
+      "REMAINING": {
+        "content": "$2"
+      },
+      "TOTAL": {
+        "content": "$3"
+      }
+    }
+  },
   "settings_sync_progress_phase_counts": {
     "message": "$PHASE$ · $PROCESSED$/$TOTAL$",
     "placeholders": {

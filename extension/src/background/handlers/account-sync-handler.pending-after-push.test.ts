@@ -84,6 +84,12 @@ vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
   getPrivacyPrefs: getPrivacyPrefsMock
 }))
 
+vi.mock('@/infrastructure/identity/subscription-service', () => ({
+  enforceSyncRequiresPro: vi.fn(),
+  isProActiveFromSnapshot: vi.fn(async () => true),
+  clearSubscriptionSnapshot: vi.fn()
+}))
+
 vi.mock('@/infrastructure/identity/device-session-service', () => ({
   getDeviceSession: getDeviceSessionMock,
   clearDeviceSession: vi.fn(),
@@ -190,8 +196,32 @@ vi.mock('@/infrastructure/indexeddb/note-entry-repository', () => ({
 
 vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
   memoryMediaRepository: {
-    countDistinctReadySha256ForItems: vi.fn(async () => 0)
+    countDistinctReadySha256ForItems: vi.fn(async () => 0),
+    listRefsByOwner: vi.fn(async () => []),
+    listBlobsByOwner: vi.fn(async () => [])
   }
+}))
+
+vi.mock('@/application/sync/media-byte-sync', () => ({
+  clearMediaUploadRetryGate: vi.fn(),
+  isMediaQuotaBlocked: vi.fn(() => false)
+}))
+
+vi.mock('@/application/sync/media-byte-sync-pull', () => ({
+  runMediaRefPullRound: vi.fn()
+}))
+
+vi.mock('@/application/sync/media-upload-queue', () => ({
+  kickMediaUploadQueue: vi.fn(),
+  snapshotMediaUploadingSha256: vi.fn(() => new Set())
+}))
+
+vi.mock('@/application/sync/media-download-queue', () => ({
+  kickMediaDownloadQueue: vi.fn()
+}))
+
+vi.mock('@/application/sync/wait-media-queues-for-sync', () => ({
+  waitMediaQueuesForUserSync: vi.fn(async () => ({ ok: true, initialTotal: 0 }))
 }))
 
 vi.mock('@/application/identity/login-migration', () => ({

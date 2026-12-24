@@ -1111,6 +1111,7 @@ export const MESSAGE_KEYS = [
   'settings_sync_phase_media',
   'settings_sync_media_timeout_background',
   'settings_sync_media_incomplete',
+  'settings_sync_media_progress_counts',
   'settings_sync_phase_pull',
   'settings_sync_phase_push',
   'settings_sync_pro_required_hint',

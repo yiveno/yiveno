@@ -151,8 +151,32 @@ vi.mock('@/infrastructure/indexeddb/note-entry-repository', () => ({
 
 vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
   memoryMediaRepository: {
-    countDistinctReadySha256ForItems: vi.fn(async () => 0)
+    countDistinctReadySha256ForItems: vi.fn(async () => 0),
+    listRefsByOwner: vi.fn(async () => []),
+    listBlobsByOwner: vi.fn(async () => [])
   }
+}))
+
+vi.mock('@/application/sync/media-byte-sync', () => ({
+  clearMediaUploadRetryGate: vi.fn(),
+  isMediaQuotaBlocked: vi.fn(() => false)
+}))
+
+vi.mock('@/application/sync/media-byte-sync-pull', () => ({
+  runMediaRefPullRound: vi.fn()
+}))
+
+vi.mock('@/application/sync/media-upload-queue', () => ({
+  kickMediaUploadQueue: vi.fn(),
+  snapshotMediaUploadingSha256: vi.fn(() => new Set())
+}))
+
+vi.mock('@/application/sync/media-download-queue', () => ({
+  kickMediaDownloadQueue: vi.fn()
+}))
+
+vi.mock('@/application/sync/wait-media-queues-for-sync', () => ({
+  waitMediaQueuesForUserSync: vi.fn(async () => ({ ok: true, initialTotal: 0 }))
 }))
 
 vi.mock('@/application/identity/orphan-owner-buckets', () => ({
@@ -250,6 +274,7 @@ vi.mock('@/background/handlers/account-sync-shared', async () => {
 })
 
 import { PRIVACY_NOTICE_VERSION } from '@/core/identity/privacy-prefs'
+import { waitMediaQueuesForUserSync } from '@/application/sync/wait-media-queues-for-sync'
 import {
   handleIncrementalMemorySync,
   handleSetSyncEnabled,
@@ -318,6 +343,32 @@ describe('SET_SYNC_ENABLED / 增量 sync_runtime 写入', () => {
     ensureMemoryCloudSyncAlarmMock.mockResolvedValue(undefined)
     alignPreferenceAssetsMock.mockResolvedValue({ ok: true })
     runIncrementalPreferenceAssetSyncMock.mockResolvedValue({ ok: true })
+  })
+
+  it('用户主动增量：媒体未排空 → 失败且 error=media_timeout', async () => {
+    vi.mocked(waitMediaQueuesForUserSync).mockResolvedValueOnce({
+      ok: false,
+      reason: 'timeout',
+      remaining: 2,
+      initialTotal: 5
+    })
+    syncPrefsState = { enabled: true }
+    const result = await handleIncrementalMemorySync({ userInitiated: true })
+    expect(result.ok).toBe(false)
+    expect(result.error).toBe('media_timeout')
+    expect(waitMediaQueuesForUserSync).toHaveBeenCalled()
+    expect(runtimeWrites.at(-1)).toMatchObject({
+      state: 'error',
+      progressPhase: 'media'
+    })
+  })
+
+  it('非用户路径增量：不等待媒体队列', async () => {
+    vi.mocked(waitMediaQueuesForUserSync).mockClear()
+    syncPrefsState = { enabled: true }
+    const result = await handleIncrementalMemorySync()
+    expect(result.ok).toBe(true)
+    expect(waitMediaQueuesForUserSync).not.toHaveBeenCalled()
   })
 
   it('增量成功（空工作）：running 首帧无阶段专名 → settle → idle+lastCompletedAt', async () => {
