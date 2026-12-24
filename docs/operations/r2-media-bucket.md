@@ -51,6 +51,11 @@ bunx wrangler secret put MEDIA_R2_SECRET_ACCESS_KEY --env production
 - Worker 代码引用 `MEDIA_BUCKET` 绑定前，**必须先存在对应桶**，否则 deploy 可能失败。
 - E0 未含 `/media/refs/*` 端点；E1 起再部署依赖预签名的路由。
 
-## 5. 流量披露
+## 5. 本地 dev 与 confirm
+
+- 扩展 PUT 使用 `POST /api/media/presign/put` 返回的 **`url` + `headers`**（含 `Content-Length`、`x-amz-checksum-sha256`）；缺 header 会导致 SigV4 与 R2 拒收。
+- `wrangler dev --local` 时 `MEDIA_BUCKET` 为本地模拟；confirm 的 head 走与预签名相同的 **S3/R2 API**（`MEDIA_R2_*`），与直传真桶一致。
+
+## 6. 流量披露
 
 扩展上架披露见根目录 `CHROMEWEBSTORE.md` / `EDGEADDONS.md`（`*.r2.cloudflarestorage.com` Pro 图片直传直下）。

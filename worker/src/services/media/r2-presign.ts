@@ -50,6 +50,29 @@ function buildAwsClient(env: Env): { client: AwsClient; accountId: string; bucke
   return { client, accountId, bucket }
 }
 
+/** 扩展 PUT 必须回传与 SigV4 一致的 header（allHeaders 签名）。 */
+function collectPresignedPutHeaders(
+  signed: Request,
+  byteSize: number,
+  checksumSha256Base64: string
+): Record<string, string> {
+  let contentLength = String(byteSize)
+  let checksum = checksumSha256Base64
+  signed.headers.forEach((value, key) => {
+    const lower = key.toLowerCase()
+    if (lower === 'content-length') {
+      contentLength = value
+    }
+    if (lower === 'x-amz-checksum-sha256') {
+      checksum = value
+    }
+  })
+  return {
+    'Content-Length': contentLength,
+    'x-amz-checksum-sha256': checksum
+  }
+}
+
 /** SigV4 预签名 PUT：锁定 Content-Length 与 x-amz-checksum-sha256。 */
 export async function signMediaPutUrl(
   env: Env,
@@ -60,7 +83,7 @@ export async function signMediaPutUrl(
     byteSize: number
     checksumSha256Base64: string
   }
-): Promise<{ url: string; expiresInSec: number }> {
+): Promise<{ url: string; expiresInSec: number; headers: Record<string, string> }> {
   const { client, accountId, bucket } = buildAwsClient(env)
   const key = mediaObjectKey(input.ownerId, input.sha256, input.variant)
   const putUrl = new URL(`https://${accountId}.r2.cloudflarestorage.com/${bucket}/${key}`)
@@ -76,7 +99,11 @@ export async function signMediaPutUrl(
   const signed = await client.sign(request, {
     aws: { signQuery: true, allHeaders: true }
   })
-  return { url: signed.url, expiresInSec }
+  return {
+    url: signed.url,
+    expiresInSec,
+    headers: collectPresignedPutHeaders(signed, input.byteSize, input.checksumSha256Base64)
+  }
 }
 
 /** 短时 GET 预签名（单对象绑定）。 */
@@ -98,7 +125,43 @@ export async function signMediaGetUrl(
   return { url: signed.url, expiresInSec }
 }
 
-/** Worker 绑定 head 验盘（confirm 路径）。 */
+async function headMediaObjectViaS3(
+  env: Env,
+  input: {
+    ownerId: string
+    sha256: string
+    variant: MediaBlobVariant
+  }
+): Promise<{ size: number | null; exists: boolean }> {
+  const { client, accountId, bucket } = buildAwsClient(env)
+  const key = mediaObjectKey(input.ownerId, input.sha256, input.variant)
+  const headUrl = new URL(`https://${accountId}.r2.cloudflarestorage.com/${bucket}/${key}`)
+  const request = new Request(headUrl.toString(), { method: 'HEAD' })
+  const signed = await client.sign(request, { aws: { signQuery: true } })
+  const response = await fetch(signed)
+  if (response.status === 404) {
+    return { exists: false, size: null }
+  }
+  if (!response.ok) {
+    logErrorMessage('[MediaR2] S3 head 失败', {
+      key,
+      status: response.status
+    })
+    throw new Error('media_r2_head_failed')
+  }
+  const lenHeader = response.headers.get('content-length')
+  const size = lenHeader != null && lenHeader !== '' ? Number(lenHeader) : null
+  return { exists: true, size: Number.isFinite(size) ? size : null }
+}
+
+function hasR2S3Credentials(env: Env): boolean {
+  return Boolean(env.MEDIA_R2_ACCESS_KEY_ID?.trim() && env.MEDIA_R2_SECRET_ACCESS_KEY?.trim())
+}
+
+/**
+ * confirm 验盘：与预签名 PUT 同桶（S3 API）。
+ * `wrangler dev --local` 下 MEDIA_BUCKET 为本地模拟，须走 S3 head，否则 PUT 已进真桶仍 404。
+ */
 export async function headMediaObject(
   env: Env,
   input: {
@@ -107,16 +170,29 @@ export async function headMediaObject(
     variant: MediaBlobVariant
   }
 ): Promise<{ size: number | null; exists: boolean }> {
+  const key = mediaObjectKey(input.ownerId, input.sha256, input.variant)
+  if (hasR2S3Credentials(env)) {
+    try {
+      return await headMediaObjectViaS3(env, input)
+    } catch (err) {
+      logErrorMessage('[MediaR2] S3 head 异常', {
+        key,
+        detail: err instanceof Error ? err.message : String(err)
+      })
+      throw err instanceof Error && err.message === 'media_r2_head_failed'
+        ? err
+        : new Error('media_r2_head_failed')
+    }
+  }
   if (!env.MEDIA_BUCKET) {
     throw new MediaR2ConfigError('media_bucket_binding_missing')
   }
-  const key = mediaObjectKey(input.ownerId, input.sha256, input.variant)
   try {
     const head = await env.MEDIA_BUCKET.head(key)
     if (head == null) return { exists: false, size: null }
     return { exists: true, size: head.size }
   } catch (err) {
-    logErrorMessage('[MediaR2] head 失败', {
+    logErrorMessage('[MediaR2] binding head 失败', {
       key,
       detail: err instanceof Error ? err.message : String(err)
     })
