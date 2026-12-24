@@ -117,6 +117,13 @@ describe('supabase 错误折叠门禁', () => {
     expect(await getUserSubscription(env, 'u1')).toBeNull()
   })
 
+  test('getUserSubscription：Supabase 未配置 → 抛错不返 null', async () => {
+    const emptyEnv = { SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '' } as Env
+    await expect(getUserSubscription(emptyEnv, 'u1')).rejects.toBeInstanceOf(
+      SupabaseDataAccessError
+    )
+  })
+
   test('listSubscriptionsNeedingVerify：查询 error → 抛错不返空数组', async () => {
     mockCreateClient({ data: null, error: { code: '08006', message: 'conn' } })
     await expect(

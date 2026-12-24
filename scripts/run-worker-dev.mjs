@@ -1,13 +1,14 @@
 #!/usr/bin/env bun
 /**
- * Worker 本地开发：Keychain → process.env 全闭集注入 → env sync（.dev.vars 不含闭集）→ wrangler dev。
+ * Worker 本地开发：Keychain → process.env → env sync（可选键）→ 合并闭集进 .dev.vars → wrangler dev。
  */
 
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { DEV_KEYCHAIN_KEYS } from './env-manifest.mjs'
+import { DEV_KEYCHAIN_KEYS, WORKER_KEYS } from './env-manifest.mjs'
+import { materializeWorkerWranglerDevVars } from './materialize-worker-wrangler-dev-vars.mjs'
 import {
   formatDevKeychainMissingMessage,
   isDevKeychainEnabled,
@@ -39,7 +40,12 @@ if (isDevKeychainEnabled()) {
   }
 }
 
-const merged = { ...keychainEnv, ...pickProcessEnvForRequired() }
+/** wrangler 绑定用：WORKER_KEYS 闭集（含 Keychain 机密）。 */
+const merged = { ...pickProcessEnvForRequired(), ...keychainEnv }
+for (const key of WORKER_KEYS) {
+  const value = merged[key]?.trim() || process.env[key]?.trim()
+  if (value) merged[key] = value
+}
 
 function pickProcessEnvForRequired() {
   /** @type {Record<string, string>} */
@@ -66,14 +72,33 @@ if (sync.status !== 0) {
   process.exit(sync.status ?? 1)
 }
 
+const materialized = materializeWorkerWranglerDevVars(merged)
+if (materialized.wrote) {
+  console.log(`OK worker/.dev.vars 已合并 wrangler 闭集键：${materialized.addedKeys.join(', ')}`)
+}
+
+function restoreWorkerDevVarsAfterDev() {
+  spawnSync(
+    'bun',
+    ['--no-env-file', devEnvPath, 'sync', '--profile=development', '--target=worker', '--quiet'],
+    { cwd: repoRoot, env: process.env, stdio: 'inherit' }
+  )
+}
+
 const wranglerBin = path.join(repoRoot, 'node_modules', '.bin', 'wrangler')
 const wranglerArgs = ['dev', '--port', '8787', ...(useLocal ? ['--local'] : [])]
-const wrangler = spawnSync(wranglerBin, wranglerArgs, {
-  cwd: workerDir,
-  env: {
-    ...process.env,
-    NODE_EXTRA_CA_CERTS: process.env.NODE_EXTRA_CA_CERTS || '/etc/ssl/cert.pem'
-  },
-  stdio: 'inherit'
-})
-process.exit(wrangler.status ?? 1)
+let wranglerExit = 1
+try {
+  const wrangler = spawnSync(wranglerBin, wranglerArgs, {
+    cwd: workerDir,
+    env: {
+      ...process.env,
+      NODE_EXTRA_CA_CERTS: process.env.NODE_EXTRA_CA_CERTS || '/etc/ssl/cert.pem'
+    },
+    stdio: 'inherit'
+  })
+  wranglerExit = wrangler.status ?? 1
+} finally {
+  restoreWorkerDevVarsAfterDev()
+}
+process.exit(wranglerExit)

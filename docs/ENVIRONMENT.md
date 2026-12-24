@@ -61,7 +61,7 @@ bun run env:keychain:collect-migrate              # 登录钥匙串副本 → �
 
 - `.env.runtime/.env.development`
 - `.env.runtime/.env.production`
-- `worker/.dev.vars`（生成后权限 **0600**；**macOS dev**：闭集在 Keychain，此文件仅 wrangler 非闭集 + 可选 overlay）
+- `worker/.dev.vars`（生成后权限 **0600**；**macOS dev**：`env sync` 仅写可选调参，Keychain 闭集由 `scripts/run-worker-dev.mjs` 在启动 wrangler 前临时合并、退出后 sync 还原）
 - `website/.env.development` / `website/.env.production`（按 profile 拆分；勿再用遗留 `website/.env`）
 
 本地 Worker 调参（配额 / `AI_ROUTING_MODE` 等）写 **`worker/.dev.vars.local`**（仅 `WORKER_OPTIONAL_KEYS`；`sync` **永不**写入该文件）。覆盖层出现 `WORKER_KEYS` 或未知键 → `env:check` 失败。

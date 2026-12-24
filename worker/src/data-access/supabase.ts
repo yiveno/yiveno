@@ -121,12 +121,17 @@ export async function userExistsInProject(env: Env, userId: string): Promise<boo
  */
 export async function getUserSubscription(env: Env, userId: string): Promise<Subscription | null> {
   if (!hasSupabase(env)) {
-    warn('[Supabase] 未配置，跳过查询')
-    return null
+    warn('[Supabase] 未配置，订阅查询失败（禁止折 Free）', {
+      hasUrl: Boolean(env.SUPABASE_URL),
+      hasServiceKey: Boolean(env.SUPABASE_SERVICE_ROLE_KEY)
+    })
+    throw new SupabaseDataAccessError('not_configured')
   }
 
   const supabase = createSupabaseClient(env)
-  if (!supabase) return null
+  if (!supabase) {
+    throw new SupabaseDataAccessError('client_unavailable')
+  }
 
   try {
     const { data, error } = await supabase
