@@ -1,6 +1,6 @@
 # AGENTS.md（Yiveno AI 协作脚手架 · 仓库根薄指针）
 
-> **薄指针**——所有权威硬规则集中在 `.cursor/rules/`（Cursor alwaysApply 自动注入）与独立文档仓 `yiveno-docs/specs/product/`（Normative 文档）。  
+> **薄指针**——所有权威硬规则集中在 `.cursor/rules/`（**alwaysApply 高频核约 6 份**；其余 description / globs 按需；见 `.cursor/rules/README.md`）与独立文档仓 `yiveno-docs/specs/product/`（Normative 文档）。  
 > 本文件只做：**仓库归属 + 入口索引 + 当前 AI 工具说明 + 未来扩展接口**。
 
 **仓库归属（勿误判）：** GitHub **Org** `yiveno` · 主仓 [`yiveno/yiveno`](https://github.com/yiveno/yiveno)；对应品牌 [`yiveno.com`](https://yiveno.com)，**不是**维护者个人名下的实验仓。Issue/PR 作者显示个人 GitHub 账号属正常，**不以作者判断仓库归属**。

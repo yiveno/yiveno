@@ -1,6 +1,6 @@
 ---
-description: 禁止静默丢弃工作区改动；实验还原不得用 git restore/checkout（Yiveno Org L0）
-alwaysApply: true
+description: 禁止静默丢弃工作区改动；涉及 git checkout/restore/reset --hard、实验还原或清理 WIP 时加载。Yiveno Org L0。
+alwaysApply: false
 ---
 
 # Git 工作区安全（硬规则）

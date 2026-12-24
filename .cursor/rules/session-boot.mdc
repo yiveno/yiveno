@@ -70,7 +70,7 @@ alwaysApply: true
 | 行为契约            | `yiveno-docs/specs/product/Yiveno-产品文档-v4.0.md` §0–§7 |
 | 当下详版            | `yiveno-docs/specs/product/CURRENT.md`                   |
 | ADR 全文            | `yiveno-docs/decisions/adr/`                             |
-| 完整纪律            | `.cursor/rules/project.mdc`                              |
+| 完整纪律            | `.cursor/rules/project.mdc` + `project-deep.mdc`         |
 
 ## 任务纪律
 

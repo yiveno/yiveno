@@ -4,37 +4,51 @@
 > **仓库：** GitHub Org [`yiveno/yiveno`](https://github.com/yiveno/yiveno) · 品牌 [`yiveno.com`](https://yiveno.com)。  
 > **Org L0 权威：** [`yiveno/agent-rules`](https://github.com/yiveno/agent-rules) → `./scripts/sync-to-repo.sh <本仓>` 平铺回灌。分层说明：`yiveno-docs/specs/engineering/org-agent-rules/README.md`。
 
-## Org L0（sync 生成 · 约定只读）
+## alwaysApply 常驻（6 · 高频核）
 
-| 文件                                                                  | 角色                      |
-| --------------------------------------------------------------------- | ------------------------- |
-| `agent-core.mdc`                                                      | 行为元规则                |
-| `git-workdir-safety.mdc`                                              | 禁静默丢 WIP              |
-| `commit-message-core.mdc`                                             | commit 格式核             |
-| `dev-chinese-plain-core.mdc`                                          | 开发者沟通原则核          |
-| `session-discipline.mdc`                                              | Brief / 必选可选 / 优先级 |
-| `docs-sync-iron.mdc`                                                  | 文档↔代码同步原则         |
-| `.cursor/rules/ORG_L0_SYNC.md` / `.cursor/rules/ORG_L0_SYNC_META.txt` | sync 标记（非规则正文）   |
+| 文件                 | 角色                                                                            |
+| -------------------- | ------------------------------------------------------------------------------- |
+| `session-boot.mdc`   | 开机层（CURRENT 同步 · 当下+冻结）                                              |
+| `agent-core.mdc`     | 行为元规则·高频核；详规 → `agent-core-deep.mdc`                                 |
+| `project.mdc`        | 本仓硬规则·高频核（语言/灰名单/打包/架构/批执行核）；详规 → `project-deep.mdc`  |
+| `terminology.mdc`    | 产品术语锚点 / 禁用词                                                           |
+| `collaboration.mdc`  | 三方协作·高频核（分工/UI 定版：icon·焦点·几何）；详规 → `collaboration-ops.mdc` |
+| `docs-sync-iron.mdc` | 文档↔代码同步铁律（Org L0）                                                     |
 
-改 L0 → 改 `agent-rules` → 再 sync；**禁止**在本仓改这些文件当权威。
+## Org L0（sync 生成 · 正文约定只读；加载策略见上）
+
+| 文件                                                    | 加载        | 角色                                 |
+| ------------------------------------------------------- | ----------- | ------------------------------------ |
+| `agent-core.mdc`                                        | alwaysApply | 行为元规则·高频核                    |
+| `agent-core-deep.mdc`                                   | description | 行为元规则·详规（§1–2 / §6–9 / §11） |
+| `docs-sync-iron.mdc`                                    | alwaysApply | 文档↔代码同步原则                    |
+| `git-workdir-safety.mdc`                                | description | 禁静默丢 WIP                         |
+| `commit-message-core.mdc`                               | description | commit 格式核                        |
+| `dev-chinese-plain-core.mdc`                            | description | 开发者沟通原则核                     |
+| `session-discipline.mdc`                                | description | Brief / 必选可选 / 优先级            |
+| `.cursor/rules/ORG_L0_SYNC.md` / `ORG_L0_SYNC_META.txt` | —           | sync 标记（非规则正文）              |
+
+改 L0 正文 → 改 `agent-rules` → 再 sync；**禁止**在本仓改 L0 正文当权威。加载策略（`alwaysApply`）与 sync 源对齐，避免回灌冲掉。
 
 ## 本仓 L2（手写）
 
-| 文件                         | 角色                                                                                      | 何时改                                    |
-| ---------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------- |
-| **`session-boot.mdc`**       | 开机层（CURRENT 同步）                                                                    | 改 `CURRENT.md` → `bun run sync:ide-boot` |
-| `terminology.mdc`            | 产品术语锚点                                                                              | 改术语表后同步                            |
-| `project.mdc`                | **本仓硬规则权威**（产品/架构/MCP/栈；参考段已外移）                                      | 架构/验证策略变更                         |
-| `commit-message.mdc`         | commit **附录**（hook/示例/术语）                                                         | 本仓示例或 hook 变更                      |
-| `dev-chinese-plain.mdc`      | 沟通 **附录**（鉴权词表等）                                                               | 本仓对照表变更                            |
-| `testing-real-vault.mdc`     | 维护者真库测试偏好                                                                        | 维护者偏好变更                            |
-| `mcp-chrome-tab-reuse.mdc`   | Chrome DevTools MCP **开页先复用标签**                                                    | MCP 开页堆重复标签 / 真机流程变更         |
-| `collaboration.mdc`          | 三方协作契约（用户 / Muse / Cursor；含 UI 流水线 / 在线·接管验证模式）                    | 分工、UI 批规格/证据、验证模式变更        |
-| `doc-report-meta.mdc`        | 长篇报告命名 + frontmatter 时间戳（长篇落 `yiveno-docs` `reports/`；按 description 触发） | 写审计/工程长文时                         |
-| `extension-gesture-gate.mdc` | 手势门详表与检查法（globs：`extension/**`）                                               | 改扩展权限 / Side Panel 开壳路径          |
-| `store-disclosure.mdc`       | CWS/Edge 商店披露与 `CHROMEWEBSTORE.md` 模板说明                                          | 改 manifest 权限或商店披露                |
-| `ci-and-tooling.mdc`         | 质量门禁三层 / TS 工程图 / CI 矩阵 / 本地命令（description）                              | 改 CI、husky、tsconfig、knip、scripts     |
-| `invariant-enumeration.mdc`  | 集合不变量：改码前枚举全部入口 + 数据流十项 + 每入口测试 + 对抗自审                       | 集合型「所有 X 须 Y」或持久化/同步/迁移面 |
+| 文件                         | 加载                      | 角色                                                             |
+| ---------------------------- | ------------------------- | ---------------------------------------------------------------- |
+| **`session-boot.mdc`**       | alwaysApply               | 开机层（CURRENT 同步）                                           |
+| `terminology.mdc`            | alwaysApply               | 产品术语锚点                                                     |
+| `project.mdc`                | alwaysApply               | **本仓硬规则·高频核**                                            |
+| `project-deep.mdc`           | description               | project 详规（产品定位 / MCP·验证 / 组件查表 / 环境变量）        |
+| `collaboration.mdc`          | alwaysApply               | 三方协作·高频核                                                  |
+| `collaboration-ops.mdc`      | description               | collaboration 操作详规（测试分工 / UI 流水线 / 检查点 / 版本库） |
+| `commit-message.mdc`         | description               | commit **附录**（hook/示例/术语）                                |
+| `dev-chinese-plain.mdc`      | description               | 沟通 **附录**（鉴权词表等）                                      |
+| `testing-real-vault.mdc`     | description               | 维护者真库测试偏好                                               |
+| `mcp-chrome-tab-reuse.mdc`   | description               | Chrome DevTools MCP **开页先复用标签**                           |
+| `invariant-enumeration.mdc`  | description               | 集合不变量：枚举入口 + 数据流十项                                |
+| `doc-report-meta.mdc`        | description               | 长篇报告命名 + frontmatter                                       |
+| `extension-gesture-gate.mdc` | globs `extension/**`      | 手势门详表与检查法                                               |
+| `store-disclosure.mdc`       | globs manifest / 商店披露 | CWS/Edge 商店披露                                                |
+| `ci-and-tooling.mdc`         | description               | 质量门禁三层 / CI 矩阵                                           |
 
 > **当前 AI 工具 = Cursor**。其它 IDE 薄指针按 ADR-013 §7。
 

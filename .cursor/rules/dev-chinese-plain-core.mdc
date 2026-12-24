@@ -1,6 +1,6 @@
 ---
-description: 开发者面沟通与工程文档用词核原则（专业准确、低歧义、仓专有词须释义）；Yiveno Org L0；产品词表与域对照由各仓 L2 附录
-alwaysApply: true
+description: 开发者面沟通与工程文档用词核原则；撰写/修改注释、工程文档、ADR、图表宿主散文时加载。Yiveno Org L0。
+alwaysApply: false
 ---
 
 # 开发者面沟通与文档用词（Org L0 · 核）

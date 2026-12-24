@@ -1,6 +1,6 @@
 ---
-description: 多会话纪律、Task Brief/Handoff、必选 vs 可选与按优先级执行；Yiveno Org L0；产品扩展位由各仓 L2 填写
-alwaysApply: true
+description: 多会话纪律、Task Brief/Handoff、必选 vs 可选与按优先级执行；写 Brief / 排优先级 / 会话交接时加载。Yiveno Org L0。
+alwaysApply: false
 ---
 
 # 会话与任务纪律（Org L0）

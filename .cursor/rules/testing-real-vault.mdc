@@ -1,6 +1,6 @@
 ---
-description: 测试默认使用维护者个人真实库；数据操作无需逐次询问
-alwaysApply: true
+description: 测试默认使用维护者个人真实库；跑 Recall/Capture/TTE/真机测或种库/清库相关操作时加载。
+alwaysApply: false
 ---
 
 # 测试 · 个人真实库（硬偏好）

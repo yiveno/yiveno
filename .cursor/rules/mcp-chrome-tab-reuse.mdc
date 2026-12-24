@@ -1,6 +1,6 @@
 ---
-description: Chrome DevTools MCP 开页前先复用已有标签，禁止同 URL 堆重复页
-alwaysApply: true
+description: Chrome DevTools MCP 开页前先复用已有标签；使用 chrome-devtools / 开页导航 / list_pages 前加载。
+alwaysApply: false
 ---
 
 # MCP · 标签页复用（硬规则）

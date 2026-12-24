@@ -1,6 +1,6 @@
 ---
-description: 集合不变量改动前须枚举全部入口；数据流十项表态；每入口测试先红后绿；收尾对抗自审
-alwaysApply: true
+description: 集合不变量：改码前枚举全部入口；触及持久化/同步/迁移/导入导出或「所有 X 须 Y」时加载。
+alwaysApply: false
 ---
 
 # 不变量枚举（硬规则）
