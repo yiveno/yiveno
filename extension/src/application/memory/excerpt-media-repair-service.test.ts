@@ -33,10 +33,16 @@ import { pagePreviewRepository } from '@/infrastructure/indexeddb/page-preview-r
 import { buildPagePreviewId } from '@/infrastructure/indexeddb/page-preview-types'
 import {
   clearExcerptMediaRepairInventoryCache,
+  readExcerptMediaRepairInventoryCache,
   writeExcerptMediaRepairInventoryCache
 } from '@/infrastructure/storage/excerpt-media-repair-inventory-cache'
-import { clearExcerptMediaRepairJob } from '@/infrastructure/storage/excerpt-media-repair-job-storage'
+import {
+  clearExcerptMediaRepairJob,
+  readExcerptMediaRepairJob,
+  writeExcerptMediaRepairJob
+} from '@/infrastructure/storage/excerpt-media-repair-job-storage'
 import { MEMORY_VAULT_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-vault-revision-key'
+import { makeTinyPngBytes } from '@/infrastructure/media/image-fixtures'
 
 const OWNER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const ITEM = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
@@ -108,6 +114,33 @@ async function putExcerpt(selectedText: string, id = ITEM): Promise<void> {
   await indexedDBManager.withTransaction(MEMORY_ITEM_STORE, 'readwrite', async tx => {
     await requestToPromise(tx.objectStore(MEMORY_ITEM_STORE).put(toPut))
   })
+}
+
+function stubImageDecodeApis(): void {
+  const fakeBitmap = {
+    width: 16,
+    height: 16,
+    close: vi.fn()
+  } as unknown as ImageBitmap
+  vi.stubGlobal(
+    'createImageBitmap',
+    vi.fn(async () => fakeBitmap)
+  )
+  class FakeCanvas {
+    width: number
+    height: number
+    constructor(w: number, h: number) {
+      this.width = w
+      this.height = h
+    }
+    getContext() {
+      return { drawImage: vi.fn() }
+    }
+    async convertToBlob(opts: { type: string }) {
+      return new Blob([Uint8Array.from([1, 2, 3, 4])], { type: opts.type })
+    }
+  }
+  vi.stubGlobal('OffscreenCanvas', FakeCanvas as unknown as typeof OffscreenCanvas)
 }
 
 describe('excerpt-media-repair-service', () => {
@@ -288,6 +321,91 @@ describe('excerpt-media-repair-service', () => {
 
     const progress = await getExcerptMediaRepairProgress()
     expect(progress.status).toBe('cancelled')
+  })
+
+  it('真实队列推进 job key 进度', async () => {
+    stubImageDecodeApis()
+    await putExcerpt('![a](https://cdn.example.com/a.png)')
+    const pngCopy = Uint8Array.from(makeTinyPngBytes())
+    // start 会立刻踢队列；须先 stub 成功 fetch，否则首败进退避、本测看不到终态
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(new Blob([pngCopy]), { status: 200 }))
+    )
+
+    const started = await startExcerptMediaRepair()
+    expect(started.started).toBe(true)
+    const jobBefore = await readExcerptMediaRepairJob()
+    expect(jobBefore?.status).toBe('running')
+    const updatedAtBefore = jobBefore!.updatedAt
+
+    await vi.waitFor(
+      async () => {
+        const job = await readExcerptMediaRepairJob()
+        expect(job?.updatedAt).not.toBe(updatedAtBefore)
+      },
+      { timeout: 5000 }
+    )
+
+    await vi.waitFor(
+      async () => {
+        const progress = await getExcerptMediaRepairProgress()
+        expect(progress.status).toBe('completed')
+        expect(progress.completed).toBe(1)
+        expect(progress.remaining).toBe(0)
+      },
+      { timeout: 5000 }
+    )
+    const jobAfter = await readExcerptMediaRepairJob()
+    expect(jobAfter?.status).toBe('completed')
+  })
+
+  it('failed 大于 0 时盘点缓存不归零', async () => {
+    await putExcerpt('![a](https://cdn.example.com/gone.png)')
+    const built = await (
+      await import('@/application/memory/build-excerpt-media-pending-refs')
+    ).buildExcerptMediaPendingRefs({
+      ownerId: OWNER,
+      memoryItemId: ITEM,
+      selectedText: '![a](https://cdn.example.com/gone.png)',
+      nowIso: NOW
+    })
+    const ref = {
+      ...built[0]!,
+      status: 'failed' as const,
+      failureCode: 'gone' as const,
+      attemptCount: 3,
+      nextRetryAt: null
+    }
+    await memoryMediaRepository.putRefsMany([ref])
+    await writeExcerptMediaRepairInventoryCache({
+      ownerId: OWNER,
+      vaultRevision: 1,
+      excerptCount: 3,
+      imageCount: 5,
+      scannedAt: NOW,
+      mediaMetaFingerprint: { blobCount: 0, totalBytes: 0, updatedAt: '' }
+    })
+    await writeExcerptMediaRepairJob({
+      jobId: 'job-fail-nonzero',
+      ownerId: OWNER,
+      status: 'running',
+      trackedRefIds: [ref.id],
+      startedAt: NOW,
+      updatedAt: NOW
+    })
+
+    const progress = await getExcerptMediaRepairProgress()
+    expect(progress.status).toBe('completed')
+    expect(progress.failed).toBe(1)
+    expect(progress.remaining).toBe(0)
+
+    const cache = await readExcerptMediaRepairInventoryCache()
+    // 有失败缺口：不得硬写 excerptCount/imageCount 为 0
+    if (cache) {
+      expect(cache.excerptCount).not.toBe(0)
+      expect(cache.imageCount).not.toBe(0)
+    }
   })
 
   it('用量与 meta 一致；超 500MB 显示 soft warn', async () => {

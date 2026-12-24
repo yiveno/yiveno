@@ -17,16 +17,15 @@ import { logger } from '@/infrastructure/logging/logger'
 
 const RETRYABLE = new Set<MemoryMediaFailureCode>(['network_retryable', 'auth_required'])
 
+/**
+ * 可重试失败的下次认领时刻。
+ * `attemptCount` 为认领后已含本次的次数：1→5s、2→20s；超过 {@link MEMORY_MEDIA_RETRY_MAX_EXTRA} 则耗尽。
+ */
 function nextRetryIso(attemptCount: number): string | null {
-  // 两次短重试：约 5s、20s；之后停等手动
-  const extra = Math.max(0, attemptCount - 1)
-  if (extra > MEMORY_MEDIA_RETRY_MAX_EXTRA) {
+  if (attemptCount > MEMORY_MEDIA_RETRY_MAX_EXTRA) {
     return null
   }
-  if (extra === 0) {
-    return null
-  }
-  const delayMs = extra === 1 ? 5_000 : 20_000
+  const delayMs = attemptCount <= 1 ? 5_000 : 20_000
   return new Date(Date.now() + delayMs).toISOString()
 }
 
@@ -243,17 +242,11 @@ async function settleFailure(
     }
   }
 
-  const retryAt =
-    RETRYABLE.has(failureCode) || failureCode === 'network_retryable'
-      ? nextRetryIso(ref.attemptCount)
-      : null
-  // 超过短重试次数 → nextRetryAt null，停等手动
-  const extraAttempts = Math.max(0, ref.attemptCount - 1)
-  const stopAuto = extraAttempts >= MEMORY_MEDIA_RETRY_MAX_EXTRA
+  const retryAt = RETRYABLE.has(failureCode) ? nextRetryIso(ref.attemptCount) : null
   await memoryMediaRepository.markRefFailed({
     refId: ref.id,
     failureCode,
-    nextRetryAt: stopAuto ? null : retryAt
+    nextRetryAt: retryAt
   })
   return { outcome: 'failed', refId: ref.id, failureCode }
 }

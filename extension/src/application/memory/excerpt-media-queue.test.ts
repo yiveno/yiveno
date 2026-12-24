@@ -228,6 +228,62 @@ describe('excerpt media queue', () => {
     expect(fetchImpl).toHaveBeenCalled()
   })
 
+  it('首抓网错后闹钟重领第 2 次成功', async () => {
+    stubImageDecodeApis()
+    await putActiveExcerpt()
+    const refs = await buildExcerptMediaPendingRefs({
+      ownerId: OWNER,
+      memoryItemId: ITEM,
+      selectedText: '![x](https://cdn.example.com/a.png)',
+      nowIso: NOW
+    })
+    await memoryMediaRepository.putRefsMany(refs)
+    const refId = buildMemoryMediaRefId(OWNER, ITEM, refs[0]!.refKey)
+
+    let calls = 0
+    const pngCopy = Uint8Array.from(makeTinyPngBytes())
+    const fetchImpl = vi.fn(async () => {
+      calls += 1
+      if (calls === 1) {
+        throw new TypeError('Failed to fetch')
+      }
+      return new Response(new Blob([pngCopy]), { status: 200 })
+    })
+
+    kickExcerptMediaQueue({ fetchImpl: fetchImpl as unknown as typeof fetch })
+    await vi.waitFor(
+      async () => {
+        const afterFail = await memoryMediaRepository.getRef(refId)
+        expect(afterFail?.status).toBe('pending')
+        expect(afterFail?.failureCode).toBe('network_retryable')
+        expect(afterFail?.attemptCount).toBe(1)
+        expect(afterFail?.nextRetryAt).toBeTruthy()
+      },
+      { timeout: 5000 }
+    )
+
+    const failed = await memoryMediaRepository.getRef(refId)
+    expect(failed).not.toBeNull()
+    // 模拟退避到期：把 nextRetryAt 拨到过去，再踢队列（闹钟路径）
+    await memoryMediaRepository.putRefsMany([
+      {
+        ...failed!,
+        nextRetryAt: '2000-01-01T00:00:00.000Z'
+      }
+    ])
+
+    kickExcerptMediaQueue({ fetchImpl: fetchImpl as unknown as typeof fetch })
+    await vi.waitFor(
+      async () => {
+        const ready = await memoryMediaRepository.getRef(refId)
+        expect(ready?.status).toBe('ready')
+        expect(ready?.attemptCount).toBe(2)
+      },
+      { timeout: 5000 }
+    )
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+  })
+
   it('删除竞态：软删后不写 blob', async () => {
     await putActiveExcerpt()
     const refs = await buildExcerptMediaPendingRefs({

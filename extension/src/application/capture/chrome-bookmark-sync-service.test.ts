@@ -263,6 +263,81 @@ describe('chrome-bookmark-sync-service', () => {
     expect(deleted[0]?.deletedAt).toBeTruthy()
   })
 
+  it('嵌套文件夹 onRemoved 全部叶子软删', async () => {
+    await handleChromeBookmarkCreated({
+      id: 'leaf-a',
+      syncing: false,
+      title: 'Leaf A',
+      url: 'https://example.com/a',
+      parentId: 'folder-inner'
+    })
+    await handleChromeBookmarkCreated({
+      id: 'leaf-b',
+      syncing: false,
+      title: 'Leaf B',
+      url: 'https://example.com/b',
+      parentId: 'folder-inner'
+    })
+    await handleChromeBookmarkCreated({
+      id: 'leaf-c',
+      syncing: false,
+      title: 'Leaf C',
+      url: 'https://example.com/c',
+      parentId: 'folder-outer'
+    })
+
+    const before = await memoryItemRepository.listByOwner({ type: 'bookmark' })
+    expect(before).toHaveLength(3)
+
+    await handleChromeBookmarkRemoved('folder-outer', {
+      id: 'folder-outer',
+      syncing: false,
+      title: 'Outer',
+      parentId: '1',
+      children: [
+        {
+          id: 'folder-inner',
+          syncing: false,
+          title: 'Inner',
+          parentId: 'folder-outer',
+          children: [
+            {
+              id: 'leaf-a',
+              syncing: false,
+              title: 'Leaf A',
+              url: 'https://example.com/a',
+              parentId: 'folder-inner'
+            },
+            {
+              id: 'leaf-b',
+              syncing: false,
+              title: 'Leaf B',
+              url: 'https://example.com/b',
+              parentId: 'folder-inner'
+            }
+          ]
+        },
+        {
+          id: 'leaf-c',
+          syncing: false,
+          title: 'Leaf C',
+          url: 'https://example.com/c',
+          parentId: 'folder-outer'
+        }
+      ]
+    })
+
+    const active = await memoryItemRepository.listByOwner({ type: 'bookmark' })
+    expect(active).toHaveLength(0)
+
+    const deleted = await memoryItemRepository.listByOwner({
+      type: 'bookmark',
+      includeDeleted: true
+    })
+    expect(deleted).toHaveLength(3)
+    expect(deleted.every(item => item.deletedAt != null)).toBe(true)
+  })
+
   it('墓碑命中已软删行时 syncChromeBookmarkNode 返回 captured:false', async () => {
     const { addChromeBookmarkDeleteTombstone } =
       await import('@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage')

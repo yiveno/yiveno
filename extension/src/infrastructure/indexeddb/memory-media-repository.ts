@@ -1137,7 +1137,11 @@ export class MemoryMediaRepository {
     )
   }
 
-  /** 标记失败（含 nextRetryAt / failureCode）。 */
+  /**
+   * 标记抓取失败：
+   * - `nextRetryAt` 非空 → 回 `pending`，闹钟到期后可再认领
+   * - `nextRetryAt` 空 → 终态 `failed`（耗尽或不可自动重试）
+   */
   async markRefFailed(input: {
     refId: string
     failureCode: MemoryMediaFailureCode
@@ -1157,7 +1161,7 @@ export class MemoryMediaRepository {
         }
         const next: MemoryMediaRefRecord = {
           ...existing,
-          status: 'failed',
+          status: input.nextRetryAt != null ? 'pending' : 'failed',
           failureCode: input.failureCode,
           nextRetryAt: input.nextRetryAt,
           firstFrameOnly: input.firstFrameOnly ?? existing.firstFrameOnly,

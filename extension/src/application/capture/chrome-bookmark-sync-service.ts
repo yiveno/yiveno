@@ -183,6 +183,31 @@ export async function syncChromeBookmarkRemoved(chromeBookmarkId: string): Promi
 }
 
 /**
+ * 从 onRemoved 的 node 递归收集须软删的 Chrome 书签 id。
+ * 文件夹删除只触发一次 onRemoved(folderId)，子叶在 node.children；叶子则仅自身。
+ */
+export function collectChromeBookmarkIdsToSoftDelete(
+  removedNode: chrome.bookmarks.BookmarkTreeNode
+): string[] {
+  const ids: string[] = []
+  const walk = (node: chrome.bookmarks.BookmarkTreeNode): void => {
+    if (typeof node.url === 'string') {
+      ids.push(node.id)
+      return
+    }
+    for (const child of node.children ?? []) {
+      walk(child)
+    }
+  }
+  walk(removedNode)
+  // 文件夹本身若曾误入库也软删；叶子已在 walk 中
+  if (typeof removedNode.url !== 'string') {
+    ids.push(removedNode.id)
+  }
+  return ids
+}
+
+/**
  * 处理 Chrome bookmarks.onCreated。
  * @returns captured 为 true 时表示已写入 http(s) 书签记忆（可闪 +1 角标）。
  */
@@ -253,21 +278,38 @@ export async function handleChromeBookmarkChanged(chromeBookmarkId: string): Pro
 }
 
 /** 处理 Chrome bookmarks.onRemoved。 */
-export async function handleChromeBookmarkRemoved(chromeBookmarkId: string): Promise<void> {
+export async function handleChromeBookmarkRemoved(
+  chromeBookmarkId: string,
+  removedNode?: chrome.bookmarks.BookmarkTreeNode
+): Promise<void> {
   if (!(await isChromeBookmarkSyncEnabled())) {
     logger.info('ChromeBookmarkSync', 'removed 已跳过（用户关闭书签同步）', { chromeBookmarkId })
     return
   }
 
+  const idsToRemove = removedNode
+    ? collectChromeBookmarkIdsToSoftDelete(removedNode)
+    : [chromeBookmarkId]
+
   if (!(await isChromeBookmarkIncrementalSyncEnabled())) {
-    await enqueueRemove(chromeBookmarkId)
-    logger.info('ChromeBookmarkSync', 'removed 已入队（导入未完成）', { chromeBookmarkId })
+    for (const id of idsToRemove) {
+      await enqueueRemove(id)
+    }
+    logger.info('ChromeBookmarkSync', 'removed 已入队（导入未完成）', {
+      chromeBookmarkId,
+      removeCount: idsToRemove.length
+    })
     return
   }
 
   await withChromeBookmarkSyncActivity(async () => {
-    await syncChromeBookmarkRemoved(chromeBookmarkId)
-    logger.info('ChromeBookmarkSync', 'removed 已软删', { chromeBookmarkId })
+    for (const id of idsToRemove) {
+      await syncChromeBookmarkRemoved(id)
+    }
+    logger.info('ChromeBookmarkSync', 'removed 已软删', {
+      chromeBookmarkId,
+      softDeletedCount: idsToRemove.length
+    })
   })
 }
 

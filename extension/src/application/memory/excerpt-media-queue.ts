@@ -8,6 +8,7 @@ import {
 } from '@/infrastructure/indexeddb/memory-media-types'
 import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
 import { processExcerptMediaRef } from '@/application/memory/excerpt-media-process-ref'
+import { notifyExcerptMediaRepairJobAfterRefProcessed } from '@/application/memory/excerpt-media-repair-job-progress'
 import { kickMediaUploadQueue } from '@/application/sync/media-upload-queue'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -130,6 +131,15 @@ async function drainExcerptMediaQueue(options?: { fetchImpl?: typeof fetch }): P
             nextRetryAt: new Date(Date.now() + 5_000).toISOString()
           })
           scheduledRetry = true
+        } finally {
+          try {
+            await notifyExcerptMediaRepairJobAfterRefProcessed()
+          } catch (notifyError) {
+            logger.warn('Memory', '一键修复 job 进度推进失败', {
+              refId: ref.id,
+              error: notifyError instanceof Error ? notifyError.message : String(notifyError)
+            })
+          }
         }
       })
     )

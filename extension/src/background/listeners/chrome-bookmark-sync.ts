@@ -68,7 +68,7 @@ function onBookmarkRemoved(
   removeInfo: { parentId: string; index: number; node: chrome.bookmarks.BookmarkTreeNode }
 ): void {
   void ensureBootstrapReady()
-    .then(() => handleChromeBookmarkRemoved(id))
+    .then(() => handleChromeBookmarkRemoved(id, removeInfo.node))
     .catch(error => {
       logger.error('ChromeBookmarkSync', 'onRemoved 同步失败', { id, removeInfo, error })
     })

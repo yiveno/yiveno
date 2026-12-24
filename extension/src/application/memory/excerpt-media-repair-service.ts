@@ -14,7 +14,6 @@ import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-servi
 import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
 import {
   MEMORY_MEDIA_SOFT_QUOTA_BYTES,
-  type MemoryMediaFailureCode,
   type MemoryMediaRefRecord
 } from '@/infrastructure/indexeddb/memory-media-types'
 import { pagePreviewRepository } from '@/infrastructure/indexeddb/page-preview-repository'
@@ -26,6 +25,11 @@ import {
   writeExcerptMediaRepairInventoryCache,
   type ExcerptMediaRepairMediaMetaFingerprint
 } from '@/infrastructure/storage/excerpt-media-repair-inventory-cache'
+import {
+  finalizeRepairJobIfDrained,
+  loadTrackedRepairRefs,
+  summarizeRepairTrackedRefs
+} from '@/application/memory/excerpt-media-repair-job-progress'
 import {
   clearExcerptMediaRepairJob,
   readExcerptMediaRepairJob,
@@ -303,52 +307,7 @@ export async function startExcerptMediaRepair(): Promise<ExcerptMediaRepairStart
   }
 }
 
-function summarizeRefs(
-  refs: readonly MemoryMediaRefRecord[]
-): Omit<ExcerptMediaRepairProgress, 'jobId' | 'status'> {
-  let completed = 0
-  let failed = 0
-  let remaining = 0
-  let goneCount = 0
-  let authRequiredCount = 0
-  const bucketMap = new Map<MemoryMediaFailureCode | 'unknown', number>()
-
-  for (const ref of refs) {
-    if (ref.status === 'ready') {
-      completed += 1
-      continue
-    }
-    if (ref.status === 'pending' || ref.status === 'fetching') {
-      remaining += 1
-      continue
-    }
-    failed += 1
-    const code = ref.failureCode ?? 'unknown'
-    bucketMap.set(code, (bucketMap.get(code) ?? 0) + 1)
-    if (code === 'gone') {
-      goneCount += 1
-    }
-    if (code === 'auth_required') {
-      authRequiredCount += 1
-    }
-  }
-
-  const failureBuckets: ExcerptMediaRepairFailureBucket[] = [...bucketMap.entries()]
-    .map(([failureCode, count]) => ({ failureCode, count }))
-    .sort((a, b) => b.count - a.count || String(a.failureCode).localeCompare(String(b.failureCode)))
-
-  return {
-    total: refs.length,
-    completed,
-    failed,
-    remaining,
-    failureBuckets,
-    goneCount,
-    authRequiredCount
-  }
-}
-
-/** 读进度；running 且剩余为 0 时落 completed 并刷新盘点缓存为 0 缺口。 */
+/** 读进度；running 且剩余为 0 时落 completed（失败>0 不归零盘点缓存）。 */
 export async function getExcerptMediaRepairProgress(): Promise<ExcerptMediaRepairProgress> {
   const job = await readExcerptMediaRepairJob()
   if (!job) {
@@ -365,40 +324,12 @@ export async function getExcerptMediaRepairProgress(): Promise<ExcerptMediaRepai
     }
   }
 
-  const refs: MemoryMediaRefRecord[] = []
-  for (const refId of job.trackedRefIds) {
-    const ref = await memoryMediaRepository.getRef(refId)
-    if (ref) {
-      refs.push(ref)
-    }
-  }
-  const summary = summarizeRefs(refs)
-
-  if (job.status === 'running' && summary.remaining === 0) {
-    const nowIso = new Date().toISOString()
-    await writeExcerptMediaRepairJob({
-      ...job,
-      status: 'completed',
-      updatedAt: nowIso
-    })
-    const ownerId = await getCurrentOwnerId()
-    await writeInventoryCacheWithFingerprint({
-      ownerId,
-      vaultRevision: await readVaultRevision(),
-      excerptCount: 0,
-      imageCount: 0,
-      scannedAt: nowIso
-    })
-    return {
-      jobId: job.jobId,
-      status: 'completed',
-      ...summary
-    }
-  }
+  const summary = summarizeRepairTrackedRefs(await loadTrackedRepairRefs(job.trackedRefIds))
+  const status = await finalizeRepairJobIfDrained(job, summary)
 
   return {
     jobId: job.jobId,
-    status: job.status,
+    status,
     ...summary
   }
 }
