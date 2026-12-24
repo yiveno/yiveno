@@ -17,6 +17,7 @@ import { isActiveProUser } from '../services/ai/require-pro-user'
 import { buildAiGateRejectedLogFields } from '../services/ai/ai-gate-log'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 export async function handleExtractComplete(
   request: Request,
@@ -124,7 +125,7 @@ export async function handleExtractComplete(
         : {})
     }
   } catch (error) {
-    logError(error, { path: '/api/ai/extract/complete', userId, model })
+    logError(error, { path: WORKER_ROUTES.AI_EXTRACT_COMPLETE, userId, model })
     return errorJson({ error: 'provider_failed' }, 502, origin)
   }
 

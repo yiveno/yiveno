@@ -1,3 +1,4 @@
+import { WORKER_ROUTE_PREFIX, WORKER_ROUTES } from '@yiveno/types'
 /**
  * 扩展 ↔ Worker 鉴权声明表 + 豁免清单（契约权威）。
  *
@@ -94,7 +95,7 @@ export interface ExtensionWorkerApiDynamicTemplate {
 export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[] = Object.freeze([
   {
     method: 'GET',
-    path: '/api/account/context',
+    path: WORKER_ROUTES.ACCOUNT_CONTEXT,
     routePathLiteral: '/context',
     routeFile: 'routes/account.ts',
     middlewareLiteral: 'deviceAuth',
@@ -102,12 +103,12 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routerVar: 'accountRouter',
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
-    extensionPathLiterals: ['/api/account/context'],
+    extensionPathLiterals: [WORKER_ROUTES.ACCOUNT_CONTEXT],
     note: '账号上下文合并读；被动零 Dodo；C2 拒匿名 device'
   },
   {
     method: 'GET',
-    path: '/api/account/subscription',
+    path: WORKER_ROUTES.ACCOUNT_SUBSCRIPTION,
     routePathLiteral: '/subscription',
     routeFile: 'routes/account.ts',
     middlewareLiteral: 'deviceAuth',
@@ -115,12 +116,12 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routerVar: 'accountRouter',
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
-    extensionPathLiterals: ['/api/account/subscription'],
+    extensionPathLiterals: [WORKER_ROUTES.ACCOUNT_SUBSCRIPTION],
     note: '订阅探测；C2 拒匿名 device'
   },
   {
     method: 'PUT',
-    path: '/api/account/mcp',
+    path: WORKER_ROUTES.ACCOUNT_MCP,
     routePathLiteral: '/mcp',
     routeFile: 'routes/account.ts',
     middlewareLiteral: 'deviceAuth',
@@ -128,12 +129,12 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routerVar: 'accountRouter',
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
-    extensionPathLiterals: ['/api/account/mcp'],
+    extensionPathLiterals: [WORKER_ROUTES.ACCOUNT_MCP],
     note: '只读 MCP 云端开关；须正式账号'
   },
   {
     method: 'POST',
-    path: '/api/account/delete',
+    path: WORKER_ROUTES.ACCOUNT_DELETE,
     routePathLiteral: '/delete',
     routeFile: 'routes/account.ts',
     middlewareLiteral: 'deviceAuth',
@@ -141,12 +142,12 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routerVar: 'accountRouter',
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
-    extensionPathLiterals: ['/api/account/delete'],
+    extensionPathLiterals: [WORKER_ROUTES.ACCOUNT_DELETE],
     note: '删除账号；须正式账号'
   },
   {
     method: 'POST',
-    path: '/api/research/sketch',
+    path: WORKER_ROUTES.RESEARCH_SKETCH,
     routePathLiteral: '/sketch',
     routeFile: 'routes/research.ts',
     middlewareLiteral: 'deviceAuth',
@@ -154,12 +155,12 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routerVar: 'researchRouter',
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
-    extensionPathLiterals: ['/api/research'],
+    extensionPathLiterals: [WORKER_ROUTES.RESEARCH],
     note: '暗线草图上传；须正式账号；researchFetch 实参 /sketch'
   },
   {
     method: 'DELETE',
-    path: '/api/research/sketch',
+    path: WORKER_ROUTES.RESEARCH_SKETCH,
     routePathLiteral: '/sketch',
     routeFile: 'routes/research.ts',
     middlewareLiteral: 'deviceAuth',
@@ -167,12 +168,12 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routerVar: 'researchRouter',
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
-    extensionPathLiterals: ['/api/research'],
+    extensionPathLiterals: [WORKER_ROUTES.RESEARCH],
     note: '暗线草图清空；须正式账号'
   },
   {
     method: 'GET',
-    path: '/api/memory/sync/status',
+    path: WORKER_ROUTES.MEMORY_SYNC_STATUS,
     routePathLiteral: '/status',
     routeFile: 'routes/memory-sync.ts',
     middlewareLiteral: 'deviceAuth',
@@ -184,7 +185,7 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
   },
   {
     method: 'POST',
-    path: '/api/memory/sync/pull',
+    path: WORKER_ROUTES.MEMORY_SYNC_PULL,
     routePathLiteral: '/pull',
     routeFile: 'routes/memory-sync.ts',
     middlewareLiteral: 'deviceAuth',
@@ -196,7 +197,7 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
   },
   {
     method: 'POST',
-    path: '/api/memory/sync/push',
+    path: WORKER_ROUTES.MEMORY_SYNC_PUSH,
     routePathLiteral: '/push',
     routeFile: 'routes/memory-sync.ts',
     middlewareLiteral: 'deviceAuth',
@@ -208,7 +209,7 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
   },
   {
     method: 'POST',
-    path: '/api/memory/sync/replace',
+    path: WORKER_ROUTES.MEMORY_SYNC_REPLACE,
     routePathLiteral: '/replace',
     routeFile: 'routes/memory-sync.ts',
     middlewareLiteral: 'deviceAuth',
@@ -220,7 +221,7 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
   },
   {
     method: 'POST',
-    path: '/api/memory/sync/delete-all',
+    path: WORKER_ROUTES.MEMORY_SYNC_DELETE_ALL,
     routePathLiteral: '/delete-all',
     routeFile: 'routes/memory-sync.ts',
     middlewareLiteral: 'deviceAuth',
@@ -232,7 +233,7 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
   },
   {
     method: 'POST',
-    path: '/api/memory/sync/assets/pull',
+    path: WORKER_ROUTES.MEMORY_SYNC_ASSETS_PULL,
     routePathLiteral: '/assets/pull',
     routeFile: 'routes/memory-sync.ts',
     middlewareLiteral: 'deviceAuth',
@@ -244,7 +245,7 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
   },
   {
     method: 'POST',
-    path: '/api/memory/sync/assets/push',
+    path: WORKER_ROUTES.MEMORY_SYNC_ASSETS_PUSH,
     routePathLiteral: '/assets/push',
     routeFile: 'routes/memory-sync.ts',
     middlewareLiteral: 'deviceAuth',
@@ -256,7 +257,7 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
   },
   {
     method: 'POST',
-    path: '/api/media/refs/pull',
+    path: WORKER_ROUTES.MEDIA_REFS_PULL,
     routePathLiteral: '/refs/pull',
     routeFile: 'routes/media-sync.ts',
     middlewareLiteral: 'deviceAuth',
@@ -265,11 +266,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
     note: '媒体 refs pull；Pro 另层门禁 · ADR-035 · F 批接线',
-    extensionPathLiterals: ['/api/media/refs/pull']
+    extensionPathLiterals: [WORKER_ROUTES.MEDIA_REFS_PULL]
   },
   {
     method: 'POST',
-    path: '/api/media/refs/push',
+    path: WORKER_ROUTES.MEDIA_REFS_PUSH,
     routePathLiteral: '/refs/push',
     routeFile: 'routes/media-sync.ts',
     middlewareLiteral: 'deviceAuth',
@@ -278,11 +279,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
     note: '媒体 refs push；Pro 另层门禁 · ADR-035 · F 批接线',
-    extensionPathLiterals: ['/api/media/refs/push']
+    extensionPathLiterals: [WORKER_ROUTES.MEDIA_REFS_PUSH]
   },
   {
     method: 'POST',
-    path: '/api/media/presign/put',
+    path: WORKER_ROUTES.MEDIA_PRESIGN_PUT,
     routePathLiteral: '/presign/put',
     routeFile: 'routes/media-sync.ts',
     middlewareLiteral: 'deviceAuth',
@@ -291,11 +292,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
     note: 'R2 PUT 预签名；Pro 门禁 · ADR-035 · F 批接线',
-    extensionPathLiterals: ['/api/media/presign/put']
+    extensionPathLiterals: [WORKER_ROUTES.MEDIA_PRESIGN_PUT]
   },
   {
     method: 'POST',
-    path: '/api/media/presign/confirm',
+    path: WORKER_ROUTES.MEDIA_PRESIGN_CONFIRM,
     routePathLiteral: '/presign/confirm',
     routeFile: 'routes/media-sync.ts',
     middlewareLiteral: 'deviceAuth',
@@ -304,11 +305,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
     note: '上传 confirm（R2 head）；Pro 门禁 · F 批接线',
-    extensionPathLiterals: ['/api/media/presign/confirm']
+    extensionPathLiterals: [WORKER_ROUTES.MEDIA_PRESIGN_CONFIRM]
   },
   {
     method: 'POST',
-    path: '/api/media/presign/get',
+    path: WORKER_ROUTES.MEDIA_PRESIGN_GET,
     routePathLiteral: '/presign/get',
     routeFile: 'routes/media-sync.ts',
     middlewareLiteral: 'deviceAuth',
@@ -317,11 +318,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
     note: 'R2 GET 预签名；Pro 门禁 · F 批接线',
-    extensionPathLiterals: ['/api/media/presign/get']
+    extensionPathLiterals: [WORKER_ROUTES.MEDIA_PRESIGN_GET]
   },
   {
     method: 'POST',
-    path: '/api/ai/hosted/complete',
+    path: WORKER_ROUTES.AI_HOSTED_COMPLETE,
     routePathLiteral: '/hosted/complete',
     routeFile: 'routes/ai.ts',
     middlewareLiteral: 'deviceAuthOrTrialAuth',
@@ -330,12 +331,12 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     allowedTokens: ['device', 'trial'],
     anonymous: 'forbid_403',
     trialToken: 'allow',
-    extensionPathLiterals: ['/api/ai/hosted/complete'],
+    extensionPathLiterals: [WORKER_ROUTES.AI_HOSTED_COMPLETE],
     note: '托管 LLM；匿名/试用终身配额'
   },
   {
     method: 'GET',
-    path: '/api/ai/hosted/quota',
+    path: WORKER_ROUTES.AI_HOSTED_QUOTA,
     routePathLiteral: '/hosted/quota',
     routeFile: 'routes/ai.ts',
     middlewareLiteral: 'deviceAuthOrTrialAuth',
@@ -344,12 +345,12 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     allowedTokens: ['device', 'trial'],
     anonymous: 'forbid_403',
     trialToken: 'allow',
-    extensionPathLiterals: ['/api/ai/hosted/quota'],
+    extensionPathLiterals: [WORKER_ROUTES.AI_HOSTED_QUOTA],
     note: '配额只读；含试用令牌'
   },
   {
     method: 'POST',
-    path: '/api/ai/embed',
+    path: WORKER_ROUTES.AI_EMBED,
     routePathLiteral: '/embed',
     routeFile: 'routes/ai.ts',
     middlewareLiteral: 'deviceAuthOrTrialAuth',
@@ -358,12 +359,12 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     allowedTokens: ['device', 'trial'],
     anonymous: 'forbid_403',
     trialToken: 'allow',
-    extensionPathLiterals: ['/api/ai/embed'],
+    extensionPathLiterals: [WORKER_ROUTES.AI_EMBED],
     note: 'embeddings；匿名/试用终身 1000（开发期临时；上线前恢复 30）'
   },
   {
     method: 'POST',
-    path: '/api/ai/enrichment/complete',
+    path: WORKER_ROUTES.AI_ENRICHMENT_COMPLETE,
     routePathLiteral: '/enrichment/complete',
     routeFile: 'routes/ai.ts',
     middlewareLiteral: 'deviceAuth',
@@ -371,11 +372,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routerVar: 'aiRouter',
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
-    extensionPathLiterals: ['/api/ai/enrichment/complete']
+    extensionPathLiterals: [WORKER_ROUTES.AI_ENRICHMENT_COMPLETE]
   },
   {
     method: 'POST',
-    path: '/api/ai/enrichment/title',
+    path: WORKER_ROUTES.AI_ENRICHMENT_TITLE,
     routePathLiteral: '/enrichment/title',
     routeFile: 'routes/ai.ts',
     middlewareLiteral: 'deviceAuth',
@@ -383,11 +384,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routerVar: 'aiRouter',
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
-    extensionPathLiterals: ['/api/ai/enrichment/title']
+    extensionPathLiterals: [WORKER_ROUTES.AI_ENRICHMENT_TITLE]
   },
   {
     method: 'POST',
-    path: '/api/ai/gs-clue-samples/complete',
+    path: WORKER_ROUTES.AI_GS_CLUE_SAMPLES_COMPLETE,
     routePathLiteral: '/gs-clue-samples/complete',
     routeFile: 'routes/ai.ts',
     middlewareLiteral: 'deviceAuth',
@@ -395,11 +396,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routerVar: 'aiRouter',
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
-    extensionPathLiterals: ['/api/ai/gs-clue-samples/complete']
+    extensionPathLiterals: [WORKER_ROUTES.AI_GS_CLUE_SAMPLES_COMPLETE]
   },
   {
     method: 'POST',
-    path: '/api/ai/preference/parse',
+    path: WORKER_ROUTES.AI_PREFERENCE_PARSE,
     routePathLiteral: '/preference/parse',
     routeFile: 'routes/ai.ts',
     middlewareLiteral: 'deviceAuth',
@@ -407,11 +408,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routerVar: 'aiRouter',
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
-    extensionPathLiterals: ['/api/ai/preference/parse']
+    extensionPathLiterals: [WORKER_ROUTES.AI_PREFERENCE_PARSE]
   },
   {
     method: 'POST',
-    path: '/api/ai/preference/optimize',
+    path: WORKER_ROUTES.AI_PREFERENCE_OPTIMIZE,
     routePathLiteral: '/preference/optimize',
     routeFile: 'routes/ai.ts',
     middlewareLiteral: 'deviceAuth',
@@ -419,11 +420,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routerVar: 'aiRouter',
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
-    extensionPathLiterals: ['/api/ai/preference/optimize']
+    extensionPathLiterals: [WORKER_ROUTES.AI_PREFERENCE_OPTIMIZE]
   },
   {
     method: 'POST',
-    path: '/api/ai/dreaming/complete',
+    path: WORKER_ROUTES.AI_DREAMING_COMPLETE,
     routePathLiteral: '/dreaming/complete',
     routeFile: 'routes/ai.ts',
     anonymousRejectFile: 'handlers/ai-dreaming.ts',
@@ -432,12 +433,12 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routerVar: 'aiRouter',
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
-    extensionPathLiterals: ['/api/ai/dreaming/complete'],
+    extensionPathLiterals: [WORKER_ROUTES.AI_DREAMING_COMPLETE],
     note: 'handler 内 reject anonymous'
   },
   {
     method: 'POST',
-    path: '/api/ai/extract/complete',
+    path: WORKER_ROUTES.AI_EXTRACT_COMPLETE,
     routePathLiteral: '/extract/complete',
     routeFile: 'routes/ai.ts',
     anonymousRejectFile: 'handlers/ai-extract.ts',
@@ -446,12 +447,12 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routerVar: 'aiRouter',
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
-    extensionPathLiterals: ['/api/ai/extract/complete'],
+    extensionPathLiterals: [WORKER_ROUTES.AI_EXTRACT_COMPLETE],
     note: 'handler 内 reject anonymous'
   },
   {
     method: 'POST',
-    path: '/api/auth/device-revoke-self',
+    path: WORKER_ROUTES.AUTH_DEVICE_REVOKE_SELF,
     routePathLiteral: '/device-revoke-self',
     routeFile: 'routes/auth.ts',
     middlewareLiteral: 'deviceAuth',
@@ -459,12 +460,12 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routerVar: 'authRouter',
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
-    extensionPathLiterals: ['/api/auth/device-revoke-self'],
+    extensionPathLiterals: [WORKER_ROUTES.AUTH_DEVICE_REVOKE_SELF],
     note: 'C2：deviceAuth 拒匿名'
   },
   {
     method: 'GET',
-    path: '/api/auth/devices',
+    path: WORKER_ROUTES.AUTH_DEVICES,
     routePathLiteral: '/devices',
     routeFile: 'routes/auth.ts',
     middlewareLiteral: 'deviceAuth',
@@ -472,12 +473,12 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routerVar: 'authRouter',
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
-    extensionPathLiterals: ['/api/auth/devices'],
+    extensionPathLiterals: [WORKER_ROUTES.AUTH_DEVICES],
     note: '扩展 Settings；正式账号；官网 supabase 旧路已删'
   },
   {
     method: 'POST',
-    path: '/api/auth/device-revoke',
+    path: WORKER_ROUTES.AUTH_DEVICE_REVOKE,
     routePathLiteral: '/device-revoke',
     routeFile: 'routes/auth.ts',
     middlewareLiteral: 'deviceAuth',
@@ -485,12 +486,12 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routerVar: 'authRouter',
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
-    extensionPathLiterals: ['/api/auth/device-revoke'],
+    extensionPathLiterals: [WORKER_ROUTES.AUTH_DEVICE_REVOKE],
     note: '撤销指定设备；正式账号；仅 deviceAuth'
   },
   {
     method: 'POST',
-    path: '/api/auth/device-rename',
+    path: WORKER_ROUTES.AUTH_DEVICE_RENAME,
     routePathLiteral: '/device-rename',
     routeFile: 'routes/auth.ts',
     middlewareLiteral: 'deviceAuth',
@@ -498,12 +499,12 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routerVar: 'authRouter',
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
-    extensionPathLiterals: ['/api/auth/device-rename'],
+    extensionPathLiterals: [WORKER_ROUTES.AUTH_DEVICE_RENAME],
     note: '改设备名；正式账号；仅 deviceAuth'
   },
   {
     method: 'GET',
-    path: '/api/auth/profile',
+    path: WORKER_ROUTES.AUTH_PROFILE,
     routePathLiteral: '/profile',
     routeFile: 'routes/auth.ts',
     middlewareLiteral: 'deviceAuth',
@@ -511,12 +512,12 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routerVar: 'authRouter',
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
-    extensionPathLiterals: ['/api/auth/profile'],
+    extensionPathLiterals: [WORKER_ROUTES.AUTH_PROFILE],
     note: '读账号称呼 preferredName；匿名可用（转正同 userId 保留）'
   },
   {
     method: 'PATCH',
-    path: '/api/auth/profile',
+    path: WORKER_ROUTES.AUTH_PROFILE,
     routePathLiteral: '/profile',
     routeFile: 'routes/auth.ts',
     middlewareLiteral: 'deviceAuth',
@@ -524,12 +525,12 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routerVar: 'authRouter',
     allowedTokens: ['device'],
     anonymous: 'forbid_403',
-    extensionPathLiterals: ['/api/auth/profile'],
+    extensionPathLiterals: [WORKER_ROUTES.AUTH_PROFILE],
     note: '写账号称呼 preferredName；匿名可用；空白清空'
   },
   {
     method: 'POST',
-    path: '/api/billing/portal-session',
+    path: WORKER_ROUTES.BILLING_PORTAL_SESSION,
     routePathLiteral: '/portal-session',
     routeFile: 'routes/billing.ts',
     middlewareLiteral: 'deviceOrSupabaseAuth',
@@ -537,12 +538,12 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routerVar: 'billingRouter',
     allowedTokens: ['device', 'supabase'],
     anonymous: 'forbid_403',
-    extensionPathLiterals: ['/api/billing/portal-session'],
+    extensionPathLiterals: [WORKER_ROUTES.BILLING_PORTAL_SESSION],
     note: 'Dodo Customer Portal；正式 Pro；扩展 device + 官网 supabase 双栈'
   },
   {
     method: 'POST',
-    path: '/api/ai/clue/complete',
+    path: WORKER_ROUTES.AI_CLUE_COMPLETE,
     routePathLiteral: '/clue/complete',
     routeFile: 'routes/ai.ts',
     middlewareLiteral: 'none',
@@ -550,7 +551,7 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routerVar: 'aiRouter',
     allowedTokens: ['none'],
     anonymous: 'n/a',
-    extensionPathLiterals: ['/api/ai/clue/complete'],
+    extensionPathLiterals: [WORKER_ROUTES.AI_CLUE_COMPLETE],
     note: '开发/未登录降级；IP 配额；无 device Bearer'
   }
 ])
@@ -559,38 +560,38 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
 export const EXTENSION_WORKER_API_DYNAMIC_TEMPLATES: readonly ExtensionWorkerApiDynamicTemplate[] =
   Object.freeze([
     {
-      pathPrefix: '/api/memory/sync',
+      pathPrefix: WORKER_ROUTE_PREFIX.MEMORY_SYNC,
       clientFile: 'extension/src/infrastructure/messaging/memory-sync-api-client.ts',
       helperName: 'memorySyncFetch',
       resolvedPaths: Object.freeze([
-        '/api/memory/sync/status',
-        '/api/memory/sync/pull',
-        '/api/memory/sync/push',
-        '/api/memory/sync/replace',
-        '/api/memory/sync/delete-all',
-        '/api/memory/sync/assets/pull',
-        '/api/memory/sync/assets/push'
+        WORKER_ROUTES.MEMORY_SYNC_STATUS,
+        WORKER_ROUTES.MEMORY_SYNC_PULL,
+        WORKER_ROUTES.MEMORY_SYNC_PUSH,
+        WORKER_ROUTES.MEMORY_SYNC_REPLACE,
+        WORKER_ROUTES.MEMORY_SYNC_DELETE_ALL,
+        WORKER_ROUTES.MEMORY_SYNC_ASSETS_PULL,
+        WORKER_ROUTES.MEMORY_SYNC_ASSETS_PUSH
       ]),
       note: 'URL=`${base}/api/memory/sync${path}`；契约测解析 memorySyncFetch 第一实参'
     },
     {
-      pathPrefix: '/api/media',
+      pathPrefix: WORKER_ROUTE_PREFIX.MEDIA,
       clientFile: 'extension/src/infrastructure/messaging/media-sync-api-client.ts',
       helperName: 'mediaSyncFetch',
       resolvedPaths: Object.freeze([
-        '/api/media/refs/pull',
-        '/api/media/refs/push',
-        '/api/media/presign/put',
-        '/api/media/presign/confirm',
-        '/api/media/presign/get'
+        WORKER_ROUTES.MEDIA_REFS_PULL,
+        WORKER_ROUTES.MEDIA_REFS_PUSH,
+        WORKER_ROUTES.MEDIA_PRESIGN_PUT,
+        WORKER_ROUTES.MEDIA_PRESIGN_CONFIRM,
+        WORKER_ROUTES.MEDIA_PRESIGN_GET
       ]),
       note: 'URL=`${base}/api/media${path}`；契约测解析 mediaSyncFetch 第一实参'
     },
     {
-      pathPrefix: '/api/research',
+      pathPrefix: WORKER_ROUTE_PREFIX.RESEARCH,
       clientFile: 'extension/src/infrastructure/messaging/dual-thread-research-api-client.ts',
       helperName: 'researchFetch',
-      resolvedPaths: Object.freeze(['/api/research/sketch']),
+      resolvedPaths: Object.freeze([WORKER_ROUTES.RESEARCH_SKETCH]),
       note: 'URL=`${base}/api/research${path}`；契约测解析 researchFetch 第一实参；POST/DELETE 共用 /sketch'
     }
   ])
@@ -602,60 +603,60 @@ export const EXTENSION_WORKER_API_DYNAMIC_TEMPLATES: readonly ExtensionWorkerApi
 export const EXTENSION_WORKER_API_EXEMPTIONS: readonly ExtensionWorkerApiExemption[] =
   Object.freeze([
     {
-      path: '/api/auth/device-register',
+      path: WORKER_ROUTES.AUTH_DEVICE_REGISTER,
       method: 'POST',
       reason: '扩展调用，但无 ydt_ Bearer；mode 内联鉴权（Turnstile / website_connect）',
-      extensionPathLiterals: ['/api/auth/device-register']
+      extensionPathLiterals: [WORKER_ROUTES.AUTH_DEVICE_REGISTER]
     },
     {
-      path: '/api/auth/trial-token',
+      path: WORKER_ROUTES.AUTH_TRIAL_TOKEN,
       method: 'POST',
       reason: '安装级试用令牌签发；无 Bearer；body=installId+Turnstile；幂等按 installId',
-      extensionPathLiterals: ['/api/auth/trial-token']
+      extensionPathLiterals: [WORKER_ROUTES.AUTH_TRIAL_TOKEN]
     },
     {
-      path: '/api/auth/extension-uninstall-revoke',
+      path: WORKER_ROUTES.AUTH_EXTENSION_UNINSTALL_REVOKE,
       method: 'POST',
       reason: '公开卸载票 body.token；非 device Bearer；扩展写 uninstall URL 时拼此路径',
-      extensionPathLiterals: ['/api/auth/extension-uninstall-revoke']
+      extensionPathLiterals: [WORKER_ROUTES.AUTH_EXTENSION_UNINSTALL_REVOKE]
     },
     {
-      path: '/api/auth/extension-session',
+      path: WORKER_ROUTES.AUTH_EXTENSION_SESSION,
       method: 'POST',
       reason: '已弃用 410 Gone；扩展生产源码不再调用（改 device-register）'
     },
     {
-      path: '/api/memory/sync/restore-latest-backup',
+      path: WORKER_ROUTES.MEMORY_SYNC_RESTORE_LATEST_BACKUP,
       method: 'POST',
       reason: 'Worker 存在；扩展源码无调用点（grep 无命中）'
     },
     {
-      path: '/api/mcp/tools',
+      path: WORKER_ROUTES.MCP_TOOLS,
       method: 'GET',
       reason: '外部 MCP 客户端 packages/yiveno-mcp；扩展 UI/SW 不直调'
     },
     {
-      path: '/api/mcp/tools/call',
+      path: WORKER_ROUTES.MCP_TOOLS_CALL,
       method: 'POST',
       reason: '外部 MCP 客户端 packages/yiveno-mcp；扩展 UI/SW 不直调'
     },
     {
-      path: '/api/billing/checkout-session',
+      path: WORKER_ROUTES.BILLING_CHECKOUT_SESSION,
       method: 'POST',
       reason: '官网-only（website/src/services/billing.ts）；supabaseAuth'
     },
     {
-      path: '/api/billing/checkout/verify',
+      path: WORKER_ROUTES.BILLING_CHECKOUT_VERIFY,
       method: 'POST',
       reason: '官网-only；双栈但扩展无调用'
     },
     {
-      path: '/api/website/subscription',
+      path: WORKER_ROUTES.WEBSITE_SUBSCRIPTION,
       method: 'GET',
       reason: '官网-only；supabaseAuth'
     },
     {
-      path: '/api/website/uninstall-feedback',
+      path: WORKER_ROUTES.WEBSITE_UNINSTALL_FEEDBACK,
       method: 'POST',
       reason: '官网卸载反馈页；非扩展 Background'
     }

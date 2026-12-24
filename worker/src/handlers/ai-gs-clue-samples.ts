@@ -18,6 +18,7 @@ import {
 import { buildAiGateRejectedLogFields } from '../services/ai/ai-gate-log'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 const DEFAULT_DAILY_LIMIT = 40
 
@@ -264,7 +265,7 @@ export async function handleGsClueSamplesComplete(
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     logError(err, {
-      path: '/api/ai/gs-clue-samples/complete',
+      path: WORKER_ROUTES.AI_GS_CLUE_SAMPLES_COMPLETE,
       userId,
       ip,
       durationMs: Date.now() - startedAt,

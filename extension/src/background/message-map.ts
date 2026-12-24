@@ -99,25 +99,27 @@ import {
 } from '@/core/messaging/settings-messages'
 import { handleDebugBackgroundMessage } from '@/dev/probe/debug-dev-handler'
 import {
-  handleAckPrivacyNotice,
   handleAuthSignIn,
   handleAuthSignOut,
+  handleEnsureTrialTokenBackground,
+  handleGetAuthState,
+  handleRefreshAuthProfile
+} from '@/background/handlers/account-auth-handlers'
+import { handleSetMcpReadOnly } from '@/background/handlers/account-mcp-handlers'
+import { handleSetSyncEnabled } from '@/background/handlers/account-sync-enable-handlers'
+import { handleIncrementalMemorySync } from '@/background/handlers/account-sync-incremental-wrap-handlers'
+import { handleGetSyncStatus } from '@/background/handlers/account-sync-status-handlers'
+import {
+  handleAckPrivacyNotice,
   handleClearLocalMemory,
   handleClearLocalRecallAdaptation,
   handleDeleteAccount,
   handleDeleteCloudMemory,
-  handleEnsureTrialTokenBackground,
   handleExportLocalMemory,
-  handleGetAuthState,
   handleGetLoginMigrationStatus,
   handleGetSubscriptionStatus,
-  handleGetSyncStatus,
-  handleIncrementalMemorySync,
-  handleRefreshAuthProfile,
-  handleResolveLoginMigration,
-  handleSetMcpReadOnly,
-  handleSetSyncEnabled
-} from '@/background/handlers/account-sync-handler'
+  handleResolveLoginMigration
+} from '@/background/handlers/account-vault-handlers'
 import {
   handleCreateBillingPortalSession,
   handleListAccountDevices,

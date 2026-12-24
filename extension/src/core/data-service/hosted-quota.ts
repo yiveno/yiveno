@@ -4,6 +4,7 @@
  */
 
 import { z } from 'zod'
+import { HOSTED_QUOTA_TIERS } from '@yiveno/types'
 
 /** 下个 UTC 月界；匿名/试用终身为 null；旧 Worker 可缺。可解析 ISO 即可。 */
 const ResetsAtSchema = z
@@ -18,7 +19,7 @@ export const HostedQuotaSnapshotSchema = z
   .object({
     model: z.string().min(1),
     /** free/pro=正式账号；anonymous=匿名账号试用；trial=安装级试用令牌 */
-    tier: z.enum(['free', 'pro', 'anonymous', 'trial']),
+    tier: z.enum(HOSTED_QUOTA_TIERS),
     used: z.number().finite().nonnegative(),
     limit: z.number().finite().nonnegative(),
     remaining: z.number().finite().nonnegative(),

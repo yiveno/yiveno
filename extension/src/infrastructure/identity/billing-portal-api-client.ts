@@ -9,6 +9,7 @@ import {
   invalidResponseFetchFailure
 } from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 function getApiBaseUrl(): string {
   const fromEnv = import.meta.env.VITE_API_BASE_URL?.trim()
@@ -18,7 +19,7 @@ function getApiBaseUrl(): string {
 /** POST /api/billing/portal-session → 短时 portalUrl */
 export async function createBillingPortalSession(accessToken: string): Promise<string> {
   const startedAt = flowStart('Subscription', '创建 portal-session')
-  const url = `${getApiBaseUrl()}/api/billing/portal-session`
+  const url = `${getApiBaseUrl()}${WORKER_ROUTES.BILLING_PORTAL_SESSION}`
   try {
     const response = await fetch(url, {
       method: 'POST',

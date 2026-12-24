@@ -4,6 +4,7 @@
  */
 
 import { getDeviceLabelAndPlatform } from './device-label'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 const API_BASE = (import.meta.env.PUBLIC_API_BASE_URL || 'https://api.yiveno.com').replace(
   /\/$/,
@@ -67,7 +68,7 @@ export async function registerDeviceFromWebsite(
     const { deviceLabel, platform, browserVersion } = getDeviceLabelAndPlatform()
     const apiBase = resolveRegisterApiBase(options.apiBaseUrl)
     const installId = options.installId?.trim()
-    const res = await fetch(`${apiBase}/api/auth/device-register`, {
+    const res = await fetch(`${apiBase}${WORKER_ROUTES.AUTH_DEVICE_REGISTER}`, {
       method: 'POST',
       headers: {
         authorization: `Bearer ${token}`,
@@ -151,7 +152,7 @@ export async function rollbackIssuedDeviceToken(
   }
   try {
     const apiBase = resolveRegisterApiBase(apiBaseUrl)
-    const res = await fetch(`${apiBase}/api/auth/device-revoke-self`, {
+    const res = await fetch(`${apiBase}${WORKER_ROUTES.AUTH_DEVICE_REVOKE_SELF}`, {
       method: 'POST',
       headers: {
         authorization: `Bearer ${trimmed}`,

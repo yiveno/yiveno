@@ -4,6 +4,7 @@
  */
 
 import { FORCE_FRESH_REASONS, type ForceFreshReason } from './force-fresh-reason'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 /** 资源作用域。 */
 export type ResourceScope =
@@ -136,7 +137,7 @@ export const DATA_RESOURCE_CATALOG: readonly DataResourceCatalogEntry[] = [
       'network_uncertain_keep_session'
     ],
     requestBudget: DEFAULT_ACCOUNT_BUDGET,
-    workerPath: '/api/account/context',
+    workerPath: WORKER_ROUTES.ACCOUNT_CONTEXT,
     allowedForceReasons: ACCOUNT_FORCE_REASONS
   },
   {
@@ -200,7 +201,7 @@ export const DATA_RESOURCE_CATALOG: readonly DataResourceCatalogEntry[] = [
       'network_uncertain_keep_session'
     ],
     requestBudget: DEFAULT_ACCOUNT_BUDGET,
-    workerPath: '/api/ai/hosted/quota',
+    workerPath: WORKER_ROUTES.AI_HOSTED_QUOTA,
     allowedForceReasons: ACCOUNT_FORCE_REASONS
   }
 ] as const

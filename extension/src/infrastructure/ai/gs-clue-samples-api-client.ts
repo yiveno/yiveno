@@ -7,6 +7,7 @@ import { resolveApiBaseUrl } from '@/infrastructure/ai/clue-understand-api-clien
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { logger } from '@/infrastructure/logging/logger'
 import type { GsClueSampleSource } from '@/core/onboarding/gs-clue-samples'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 export type OnboardingCompleteResult = {
   clues: string[]
@@ -39,7 +40,7 @@ function normalizeClues(raw: ApiResponse['clues']): string[] | null {
 }
 
 /**
- * 请求 `/api/ai/gs-clue-samples/complete`；失败抛错，由调用方回退模板。
+ * 请求 WORKER_ROUTES.AI_GS_CLUE_SAMPLES_COMPLETE；失败抛错，由调用方回退模板。
  */
 export async function requestGettingStartedClueSamples(
   bookmark: Pick<GsClueSampleSource, 'title' | 'url' | 'description'>,
@@ -51,7 +52,7 @@ export async function requestGettingStartedClueSamples(
   }
 
   const base = apiBaseUrl.replace(/\/$/, '')
-  const url = `${base}/api/ai/gs-clue-samples/complete`
+  const url = `${base}${WORKER_ROUTES.AI_GS_CLUE_SAMPLES_COMPLETE}`
 
   logger.info('Onboarding', '示意 clue 请求开始', {
     url,

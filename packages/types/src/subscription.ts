@@ -1,3 +1,7 @@
+import type { SubscriptionTier } from './tier'
+
+export type { SubscriptionTier }
+
 /**
  * 订阅状态。
  * - active：有效
@@ -12,17 +16,6 @@ export type SubscriptionStatus =
   | 'cancelled' // 已取消
   | 'expired' // 已过期
   | 'paused' // 已暂停
-
-/**
- * 订阅层级。
- * - free：免费
- * - pro：Pro
- * - premium：Premium（**预留不售**；对外不展示）
- */
-export type SubscriptionTier =
-  | 'free' // 免费
-  | 'pro' // Pro
-  | 'premium' // Premium（预留不售）
 
 /**
  * 投影写入来源（产品文档 §A.3.2）。

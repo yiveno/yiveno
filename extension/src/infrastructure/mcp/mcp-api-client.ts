@@ -3,6 +3,7 @@
  */
 
 import { classifyFetchFailure, type FetchFailureKind } from '@/infrastructure/logging/fetch-failure'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 function getApiBaseUrl(): string {
   const fromEnv = import.meta.env.VITE_API_BASE_URL?.trim()
@@ -15,7 +16,7 @@ export async function putMcpReadOnlyRemote(input: {
 }): Promise<
   { ok: true } | { ok: false; error: string; failureKind?: FetchFailureKind; url?: string }
 > {
-  const url = `${getApiBaseUrl()}/api/account/mcp`
+  const url = `${getApiBaseUrl()}${WORKER_ROUTES.ACCOUNT_MCP}`
   try {
     const response = await fetch(url, {
       method: 'PUT',

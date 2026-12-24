@@ -13,6 +13,7 @@ import {
   invalidResponseFetchFailure
 } from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 function getApiBaseUrl(): string {
   const fromEnv = import.meta.env.VITE_API_BASE_URL?.trim()
@@ -356,7 +357,7 @@ export async function deleteRemoteCloudMemory(accessToken: string): Promise<Clou
  */
 export async function deleteRemoteAccount(accessToken: string): Promise<CloudDeleteCounts> {
   const startedAt = flowStart('Account', 'delete 账号')
-  const url = `${getApiBaseUrl()}/api/account/delete`
+  const url = `${getApiBaseUrl()}${WORKER_ROUTES.ACCOUNT_DELETE}`
   try {
     let response: Response
     try {

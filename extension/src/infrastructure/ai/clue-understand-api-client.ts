@@ -20,6 +20,7 @@ import type {
   LlmChatCompleterDetailed
 } from '@/core/recall/understand/parse-recall-clue-with-llm'
 import { logger } from '@/infrastructure/logging/logger'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 export interface ClueCompleteApiResponse {
   text?: string
@@ -173,7 +174,7 @@ async function requestClueCompleteDetailed(
 }
 
 /**
- * 创建打 `/api/ai/clue/complete` 的 completer。
+ * 创建打 WORKER_ROUTES.AI_CLUE_COMPLETE 的 completer。
  * Background SW 不受 CORS 限制；失败由调用方降级规则。
  * 请求体带 taskKind，供服务端观测与模型路由。
  */
@@ -181,7 +182,7 @@ export function createClueUnderstandApiCompleter(
   apiBaseUrl: string = resolveApiBaseUrl()
 ): LlmChatCompleter {
   const base = apiBaseUrl.replace(/\/$/, '')
-  const url = `${base}/api/ai/clue/complete`
+  const url = `${base}${WORKER_ROUTES.AI_CLUE_COMPLETE}`
   return async (messages, options) => {
     const detailed = await requestClueCompleteDetailed(url, messages, options)
     return detailed.text
@@ -193,7 +194,7 @@ export function createClueUnderstandApiCompleterDetailed(
   apiBaseUrl: string = resolveApiBaseUrl()
 ): LlmChatCompleterDetailed {
   const base = apiBaseUrl.replace(/\/$/, '')
-  const url = `${base}/api/ai/clue/complete`
+  const url = `${base}${WORKER_ROUTES.AI_CLUE_COMPLETE}`
   return (messages, options) => requestClueCompleteDetailed(url, messages, options)
 }
 

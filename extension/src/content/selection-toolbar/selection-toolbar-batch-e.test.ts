@@ -1,11 +1,15 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
 
 const dir = dirname(fileURLToPath(import.meta.url))
-const mainSource = readFileSync(join(dir, 'main.ts'), 'utf8')
+/** 垂直切片后实现散落各域文件；契约扫整目录实现源（不含 *.test.ts） */
+const mainSource = readdirSync(dir)
+  .filter(f => f.endsWith('.ts') && !f.endsWith('.test.ts'))
+  .map(f => readFileSync(join(dir, f), 'utf8'))
+  .join('\n')
 /** 组件 CSS 已迁出 .css；契约断言读组件文件 + TS 装配文件 */
 const stylesSource = [
   readFileSync(join(dir, 'selection-toolbar-component.css'), 'utf8'),
@@ -16,9 +20,11 @@ describe('selection-toolbar Batch E 契约', () => {
   it('框选确认有 aria-label、可见取消，打开时选区停在开头不滚到底', () => {
     expect(mainSource).toContain("safeT('region_capture_confirm_aria')")
     expect(mainSource).toContain('regionConfirmCancelButton')
-    expect(mainSource).toContain('regionConfirmInput.setSelectionRange(0, 0)')
-    expect(mainSource).toContain('regionConfirmInput.scrollTop = 0')
-    expect(mainSource).not.toMatch(/regionConfirmInput\.setSelectionRange\(\s*len\s*,\s*len\s*\)/)
+    expect(mainSource).toContain('regionConfirmInput!.setSelectionRange(0, 0)')
+    expect(mainSource).toContain('regionConfirmInput!.scrollTop = 0')
+    expect(mainSource).not.toMatch(
+      /regionConfirmInput(?:!)?\.setSelectionRange\(\s*len\s*,\s*len\s*\)/
+    )
   })
 
   it('回响计时支持暂停续跑；附注 Escape 完整收起并还原选区', () => {
@@ -70,14 +76,16 @@ describe('selection-toolbar Batch E 契约', () => {
     expect(mainSource).toContain('pauseHideTimer')
     expect(mainSource).toContain('resumeHideTimer')
     expect(mainSource).toContain(
-      "savedFeedbackPanel.addEventListener('pointerenter', pauseHideTimer)"
+      "savedFeedbackPanel.addEventListener('pointerenter', fns.pauseHideTimer as EventListener)"
     )
-    expect(mainSource).toContain("savedFeedbackPanel.addEventListener('focusin', pauseHideTimer)")
+    expect(mainSource).toContain(
+      "savedFeedbackPanel.addEventListener('focusin', fns.pauseHideTimer as EventListener)"
+    )
 
     // 回响命中：开卡 + 顺延工具条；暂停清 hideTimer
     expect(mainSource).toContain("savedFeedbackPanel.classList.add('is-open')")
     expect(mainSource).toContain('toolbarHideDelayAfterEchoMs')
-    expect(mainSource).toContain('savedWindowOpen: savedFeedbackWindowOpen')
+    expect(mainSource).toContain('savedWindowOpen: toolbarState.savedFeedbackWindowOpen')
     expect(mainSource).toMatch(/armEchoCollapseTimer[\s\S]*?hideToolbar\(\)/)
     expect(mainSource).toMatch(/function pauseEchoCollapseTimer[\s\S]*?clearHideTimer\(\)/)
 
@@ -95,6 +103,6 @@ describe('selection-toolbar Batch E 契约', () => {
       /\.saved-echo\.is-hidden\s*\{[\s\S]*?display:\s*grid\s*!important/s
     )
     expect(mainSource).toContain('is-slot-empty')
-    expect(mainSource).toContain("savedEchoEl.className = 'saved-echo is-slot-empty'")
+    expect(mainSource).toContain("className = 'saved-echo is-slot-empty'")
   })
 })

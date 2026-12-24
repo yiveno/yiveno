@@ -7,6 +7,7 @@ import { z } from 'zod'
 
 import { classifyFetchFailureKind } from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 const ExtractCompleteResponseSchema = z.object({
   summary: z.string().min(1),
@@ -37,7 +38,7 @@ export async function requestPageExtractSummary(input: {
   title?: string
   text: string
 }): Promise<ExtractClientResult> {
-  const url = `${resolveApiBaseUrl()}/api/ai/extract/complete`
+  const url = `${resolveApiBaseUrl()}${WORKER_ROUTES.AI_EXTRACT_COMPLETE}`
   logger.info('ContentExtract', '提炼请求开始', {
     urlHost: (() => {
       try {

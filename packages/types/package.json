@@ -9,7 +9,12 @@
     ".": "./src/index.ts",
     "./subscription": "./src/subscription.ts",
     "./payment": "./src/payment.ts",
-    "./billing-plan": "./src/billing-plan.ts"
+    "./billing-plan": "./src/billing-plan.ts",
+    "./worker-routes": "./src/worker-routes.ts",
+    "./worker-error-codes": "./src/worker-error-codes.ts",
+    "./bridge-messages": "./src/bridge-messages.ts",
+    "./tier": "./src/tier.ts",
+    "./storage-key-inventory": "./src/storage-key-inventory.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

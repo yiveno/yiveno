@@ -22,6 +22,7 @@ import {
 import { buildAiGateRejectedLogFields } from '../services/ai/ai-gate-log'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 const DEFAULT_DAILY_LIMIT = 80
 
@@ -294,7 +295,7 @@ export async function handleEnrichmentComplete(
     // provider 失败不扣（peek-then-commit）
     const message = err instanceof Error ? err.message : String(err)
     logError(err, {
-      path: '/api/ai/enrichment/complete',
+      path: WORKER_ROUTES.AI_ENRICHMENT_COMPLETE,
       userId,
       ip,
       durationMs: Date.now() - startedAt,
@@ -481,7 +482,7 @@ export async function handleTitleComplete(
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     logError(err, {
-      path: '/api/ai/enrichment/title',
+      path: WORKER_ROUTES.AI_ENRICHMENT_TITLE,
       userId,
       ip,
       durationMs: Date.now() - startedAt,

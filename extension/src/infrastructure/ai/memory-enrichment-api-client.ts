@@ -12,6 +12,7 @@ import type { MemoryClueEnrichment } from '@/core/memory/enrich-memory-clues'
 import { resolveApiBaseUrl } from '@/infrastructure/ai/clue-understand-api-client'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { logger } from '@/infrastructure/logging/logger'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 export type MemoryEnrichmentCompleteInput = {
   title?: string
@@ -40,7 +41,7 @@ type EnrichmentApiResponse = {
 }
 
 /**
- * 请求 `/api/ai/enrichment/complete`；失败抛错，由调用方降级规则-only。
+ * 请求 WORKER_ROUTES.AI_ENRICHMENT_COMPLETE；失败抛错，由调用方降级规则-only。
  */
 export async function requestMemoryEnrichmentProposal(
   input: MemoryEnrichmentCompleteInput,
@@ -52,7 +53,7 @@ export async function requestMemoryEnrichmentProposal(
   }
 
   const base = apiBaseUrl.replace(/\/$/, '')
-  const url = `${base}/api/ai/enrichment/complete`
+  const url = `${base}${WORKER_ROUTES.AI_ENRICHMENT_COMPLETE}`
 
   logger.info('MemoryEnrichment', '提议请求开始', {
     url,

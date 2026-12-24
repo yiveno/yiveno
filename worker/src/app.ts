@@ -12,6 +12,8 @@ import { ALLOWED_ORIGINS } from './middleware/cors'
 import { logRequest, logResponse, logError } from './utils/logger'
 import { secureHeadersMiddleware } from './middleware/secure-headers'
 
+import { WORKER_ROUTE_PREFIX } from '@yiveno/types'
+
 import { healthRouter } from './routes/health'
 import { authRouter } from './routes/auth'
 import { aiRouter } from './routes/ai'
@@ -79,27 +81,27 @@ export function createApp() {
   // ===== 路由注册 =====
   app.route('/', healthRouter)
 
-  app.route('/api/auth', authRouter)
-  app.route('/api/eval', evalRouter)
-  app.route('/api/ai', aiRouter)
+  app.route(WORKER_ROUTE_PREFIX.AUTH, authRouter)
+  app.route(WORKER_ROUTE_PREFIX.EVAL, evalRouter)
+  app.route(WORKER_ROUTE_PREFIX.AI, aiRouter)
 
   // Phase C：Cloud Memory 同步（Supabase Auth Bearer）
-  app.route('/api/memory/sync', memorySyncRouter)
-  app.route('/api/media', mediaSyncRouter)
+  app.route(WORKER_ROUTE_PREFIX.MEMORY_SYNC, memorySyncRouter)
+  app.route(WORKER_ROUTE_PREFIX.MEDIA, mediaSyncRouter)
 
   // 暗线研究：匿名汇总草图接收端（Supabase Auth Bearer · 无 Pro 门禁）
-  app.route('/api/research', researchRouter)
+  app.route(WORKER_ROUTE_PREFIX.RESEARCH, researchRouter)
 
   // 账户：删除账号等（Supabase Auth Bearer）
-  app.route('/api/account', accountRouter)
+  app.route(WORKER_ROUTE_PREFIX.ACCOUNT, accountRouter)
 
   // 只读 MCP beta（Supabase Auth Bearer + KV 门禁）
-  app.route('/api/mcp', mcpRouter)
+  app.route(WORKER_ROUTE_PREFIX.MCP, mcpRouter)
 
-  app.route('/api/billing', billingRouter)
-  app.route('/api/webhooks/dodo', dodoWebhookRouter)
+  app.route(WORKER_ROUTE_PREFIX.BILLING, billingRouter)
+  app.route(WORKER_ROUTE_PREFIX.WEBHOOKS_DODO, dodoWebhookRouter)
 
-  app.route('/api/website', websiteRouter)
+  app.route(WORKER_ROUTE_PREFIX.WEBSITE, websiteRouter)
 
   // ===== 错误处理 =====
   app.notFound(c => c.json({ error: 'Not Found' }, 404))

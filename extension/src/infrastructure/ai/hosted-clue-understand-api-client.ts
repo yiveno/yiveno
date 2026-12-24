@@ -1,5 +1,5 @@
 /**
- * 托管线索理解：经 `/api/ai/hosted/complete`（Bearer；Free/Pro 月+日配额）。
+ * 托管线索理解：经 WORKER_ROUTES.AI_HOSTED_COMPLETE（Bearer；Free/Pro 月+日配额）。
  * 失败抛 `HostedCompleteError`（带 kind），供 UI 诚实归因；日志文案保持原口径。
  */
 
@@ -28,6 +28,7 @@ import {
 } from '@/infrastructure/dev-hooks/report-link-outcome'
 import { classifyFetchFailureKind } from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 export interface HostedCompleteApiResponse {
   text?: string
@@ -336,7 +337,7 @@ export function createHostedClueUnderstandApiCompleter(
   apiBaseUrl: string = resolveApiBaseUrl()
 ): LlmChatCompleter {
   const base = apiBaseUrl.replace(/\/$/, '')
-  const url = `${base}/api/ai/hosted/complete`
+  const url = `${base}${WORKER_ROUTES.AI_HOSTED_COMPLETE}`
   return async (messages, options) => {
     const detailed = await requestHostedCompleteDetailed(
       url,
@@ -354,7 +355,7 @@ export function createHostedClueUnderstandApiCompleterDetailed(
   apiBaseUrl: string = resolveApiBaseUrl()
 ): LlmChatCompleterDetailed {
   const base = apiBaseUrl.replace(/\/$/, '')
-  const url = `${base}/api/ai/hosted/complete`
+  const url = `${base}${WORKER_ROUTES.AI_HOSTED_COMPLETE}`
   return (messages, options) =>
     requestHostedCompleteDetailed(url, accessTokenProvider, messages, options)
 }

@@ -11,6 +11,7 @@ import {
 } from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { normalizePreferredName } from '@/core/identity/preferred-name'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 function getApiBaseUrl(): string {
   const fromEnv = import.meta.env.VITE_API_BASE_URL?.trim()
@@ -54,7 +55,7 @@ function parsePreferredNamePayload(body: unknown, url: string, status: number): 
 /** GET /api/auth/profile */
 export async function fetchAccountPreferredName(accessToken: string): Promise<string> {
   const startedAt = flowStart('Account', '拉取账号称呼')
-  const url = `${getApiBaseUrl()}/api/auth/profile`
+  const url = `${getApiBaseUrl()}${WORKER_ROUTES.AUTH_PROFILE}`
   try {
     const response = await fetch(url, {
       method: 'GET',
@@ -83,7 +84,7 @@ export async function updateAccountPreferredName(
   preferredName: string
 ): Promise<string> {
   const startedAt = flowStart('Account', '更新账号称呼')
-  const url = `${getApiBaseUrl()}/api/auth/profile`
+  const url = `${getApiBaseUrl()}${WORKER_ROUTES.AUTH_PROFILE}`
   const normalized = normalizePreferredName(preferredName)
   try {
     const response = await fetch(url, {

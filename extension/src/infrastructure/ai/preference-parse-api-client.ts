@@ -10,6 +10,7 @@ import { scheduleHostedQuotaActionBackfill } from '@/infrastructure/data-service
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { classifyFetchFailureKind } from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 function resolveApiBaseUrl(): string {
   const fromEnv = import.meta.env.VITE_API_BASE_URL?.trim()
@@ -41,7 +42,7 @@ export async function requestPreferenceAiParse(input: {
     return { ok: false, errorCode: 'no_token' }
   }
 
-  const url = `${resolveApiBaseUrl()}/api/ai/preference/parse`
+  const url = `${resolveApiBaseUrl()}${WORKER_ROUTES.AI_PREFERENCE_PARSE}`
   const epochAtStart = getSessionEpoch()
   logger.info('Preferences', '偏好 AI 解析开始', {
     textLength: input.text.length,

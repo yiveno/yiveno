@@ -1,3 +1,4 @@
+import { YIVENO_AUTH_DEVICE_HANDOFF, YIVENO_EXTENSION_AUTH_STATUS_PROBE } from '@yiveno/types'
 import { z } from 'zod'
 
 /**
@@ -6,7 +7,7 @@ import { z } from 'zod'
  * `createdAt` 由扩展本机生成，不在载荷内。
  */
 export const ExternalAuthDeviceHandoffSchema = z.object({
-  type: z.literal('YIVENO_AUTH_DEVICE_HANDOFF'), // 官网 Connect 回传 device
+  type: z.literal(YIVENO_AUTH_DEVICE_HANDOFF), // 官网 Connect 回传 device
   payload: z.object({
     deviceToken: z.string().min(32),
     deviceId: z.uuid(),
@@ -24,7 +25,7 @@ export const ExternalAuthDeviceHandoffSchema = z.object({
  * 不带 token；扩展只回本地 binding / device session 的 userId。
  */
 export const ExtensionAuthStatusProbeSchema = z.object({
-  type: z.literal('YIVENO_EXTENSION_AUTH_STATUS_PROBE'), // 官网问扩展登录态
+  type: z.literal(YIVENO_EXTENSION_AUTH_STATUS_PROBE), // 官网问扩展登录态
   payload: z
     .object({
       expectedUserId: z.string().min(1).optional() // 官网当前 userId（可选，便于对照）

@@ -1,3 +1,4 @@
+import { WORKER_ERROR_CODES } from '@yiveno/types'
 /**
  * 正式账号门禁（C2）：
  * - 试用令牌越权（trialAuth 误挂到本中间件链）→ 403 trial_token_not_allowed
@@ -11,7 +12,7 @@ export function rejectIfAnonymous(c: {
 }): Response | null {
   const authKind = c.get('authKind')
   if (authKind === 'trial') {
-    return c.json({ error: 'trial_token_not_allowed' }, 403)
+    return c.json({ error: WORKER_ERROR_CODES.TRIAL_TOKEN_NOT_ALLOWED }, 403)
   }
   return null
 }

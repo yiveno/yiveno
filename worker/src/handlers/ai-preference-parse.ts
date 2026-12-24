@@ -23,6 +23,7 @@ import { isActiveProUser } from '../services/ai/require-pro-user'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
 import { isTimeoutAbortError, raceWithTimeout } from '../utils/race-with-timeout'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 const RequestSchema = z.object({
   text: z.string().min(1).max(12_000),
@@ -213,7 +214,7 @@ export async function handlePreferenceParse(
       origin
     )
   } catch (error) {
-    logError(error, { path: '/api/ai/preference/parse', userId, model, stage: 'provider' })
+    logError(error, { path: WORKER_ROUTES.AI_PREFERENCE_PARSE, userId, model, stage: 'provider' })
     return errorJson({ error: 'provider_failed' }, 502, origin)
   }
 }

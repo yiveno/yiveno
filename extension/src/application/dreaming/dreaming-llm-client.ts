@@ -10,6 +10,7 @@ import { parseLlmChatUsage, type LlmChatUsage } from '@/core/recall/understand/l
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { classifyFetchFailureKind } from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 /** Worker 过滤后的 source 行状态（与 dreaming-compile-proposal 对齐）。 */
 export type DreamingCompileSourceStatus = 'ok' | 'empty' | 'dropped' | 'omitted'
@@ -101,7 +102,7 @@ export async function requestDreamingCompileBatch(
     return { ok: false, deferred: true, errorCode: 'not_signed_in' }
   }
 
-  const url = `${resolveApiBaseUrl()}/api/ai/dreaming/complete`
+  const url = `${resolveApiBaseUrl()}${WORKER_ROUTES.AI_DREAMING_COMPLETE}`
   logger.info('Dreaming', '编译请求开始', {
     url,
     sourceCount: sources.length

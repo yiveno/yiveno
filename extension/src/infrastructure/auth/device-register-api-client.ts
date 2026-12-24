@@ -7,6 +7,7 @@ import { maskDeviceTokenForLog, type DeviceSession } from '@/core/identity/devic
 import { classifyFetchFailure } from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 function getApiBaseUrl(): string {
   const fromEnv = import.meta.env.VITE_API_BASE_URL?.trim()
@@ -59,7 +60,7 @@ export function deviceSessionFromRegisterData(
  */
 export async function revokeOwnDeviceToken(deviceToken: string): Promise<boolean> {
   const startedAt = flowStart('Auth', 'device-revoke-self')
-  const url = `${getApiBaseUrl()}/api/auth/device-revoke-self`
+  const url = `${getApiBaseUrl()}${WORKER_ROUTES.AUTH_DEVICE_REVOKE_SELF}`
   try {
     const response = await fetch(url, {
       method: 'POST',

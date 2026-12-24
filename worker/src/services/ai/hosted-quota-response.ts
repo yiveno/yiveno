@@ -6,10 +6,11 @@
 import { resolveHostedModel } from '../../config/ai-hosted'
 import type { Env } from '../../types/env'
 import type { HostedQuotaSnapshot } from './usage-quota'
+import type { HostedQuotaTier } from '@yiveno/types'
 
 export type HostedQuotaPublicSummary = {
   model: string
-  tier: 'free' | 'pro' | 'anonymous' | 'trial'
+  tier: HostedQuotaTier
   used: number
   limit: number
   remaining: number

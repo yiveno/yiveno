@@ -10,6 +10,7 @@ import {
   invalidResponseFetchFailure
 } from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 function getApiBaseUrl(): string {
   const fromEnv = import.meta.env.VITE_API_BASE_URL?.trim()
@@ -84,7 +85,7 @@ function readErrorCode(body: unknown, status: number): string {
 /** GET /api/auth/devices */
 export async function fetchAccountDevices(accessToken: string): Promise<AccountDeviceRow[]> {
   const startedAt = flowStart('Account', '拉取设备列表')
-  const url = `${getApiBaseUrl()}/api/auth/devices`
+  const url = `${getApiBaseUrl()}${WORKER_ROUTES.AUTH_DEVICES}`
   try {
     const response = await fetch(url, {
       method: 'GET',
@@ -128,7 +129,7 @@ export async function renameAccountDeviceRemote(
   name: string
 ): Promise<AccountDeviceRow | null> {
   const startedAt = flowStart('Account', '改设备名')
-  const url = `${getApiBaseUrl()}/api/auth/device-rename`
+  const url = `${getApiBaseUrl()}${WORKER_ROUTES.AUTH_DEVICE_RENAME}`
   try {
     const response = await fetch(url, {
       method: 'POST',
@@ -161,7 +162,7 @@ export async function revokeAccountDeviceRemote(
   deviceId: string
 ): Promise<void> {
   const startedAt = flowStart('Account', '撤销设备')
-  const url = `${getApiBaseUrl()}/api/auth/device-revoke`
+  const url = `${getApiBaseUrl()}${WORKER_ROUTES.AUTH_DEVICE_REVOKE}`
   try {
     const response = await fetch(url, {
       method: 'POST',

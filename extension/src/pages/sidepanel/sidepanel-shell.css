@@ -1,0 +1,323 @@
+:global(html),
+:global(body) {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+
+  /* Edge Side Panel：禁止文档被 focus/textarea 长高滚出视口（整页下移） */
+  overflow: hidden;
+  overflow-anchor: none;
+  overscroll-behavior: none;
+}
+
+:global(:where(#app)) {
+  height: 100%;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.recall-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: 100%;
+
+  /* 底边距交给浮底 dock；左右 gutter 对称（身份胶囊不再贴边出血） */
+  padding: var(--space-sm) var(--space-md) 0;
+  color: var(--on-surface);
+  background: var(--surface);
+  overflow: hidden;
+  overflow-anchor: none;
+}
+
+.recall-header {
+  flex-shrink: 0;
+  min-width: 0;
+  margin-bottom: var(--space-xs);
+}
+
+.recall-review-entry {
+  /* 次行 text 钮 meta 密度（--app-button-text-*，禁 :deep） */
+  --app-button-text-min-height: 32px;
+  --app-button-text-padding: 0 var(--space-2xs);
+  --app-button-text-font-size: var(--text-meta);
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2xs);
+
+  /* DEF-16：入口行定高（对齐 text 钮 32px），Portrait 异步挂载不推标题下内容 */
+  min-height: 32px;
+  margin: 0;
+}
+
+/*
+ * 顶栏工具行收紧：图标间距压到 0（热区仍 40×40 叠边）；
+ * 经 --app-page-header-nav-gap（tools column-gap 与组件默认同值，旧 :deep 已删）。
+ */
+.recall-header-top {
+  --app-page-header-nav-gap: 0;
+
+  margin-bottom: 0;
+}
+
+/* 页头 icon 跟 AppIconButton 默认 accent（批 V6；勿再盖中性色） */
+
+/**
+ * 横幅栈（容器原则）：0 横幅不挂载；有横幅按实高，同屏 cap 2。
+ * 行高按含 CTA 按钮的实高 62px（禁止 caption 单行 42.8 级错误预算）。
+ */
+.recall-banner-stack {
+  --recall-banner-row-height: 62px;
+  --recall-banner-more-height: calc(
+    (var(--space-2xs) * 2) + (var(--text-caption) * var(--leading-snug))
+  );
+
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: calc(
+    (var(--recall-banner-row-height) * 2) + var(--space-xs) + var(--recall-banner-more-height)
+  );
+  margin-top: var(--space-xs);
+  overflow: hidden;
+}
+
+.recall-banner-stack__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: var(--space-xs);
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable both-edges;
+}
+
+.recall-banner-more-slot {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--recall-banner-more-height);
+}
+
+.recall-website-connect {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: 0;
+  margin-bottom: 0;
+  padding: var(--space-sm) var(--space-xl) var(--space-sm) var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-card);
+}
+
+/* 断网薄适配条（ADR-021）：本机提示加强；非故障红、非整壳换肤、非离线产品；中性底不跟 Accent */
+.recall-website-connect--offline {
+  align-items: flex-start;
+  padding-right: var(--space-sm);
+  border-color: var(--border-strong);
+  background: var(--surface-raised);
+}
+
+.recall-offline-icon {
+  flex: 0 0 auto;
+  margin-top: 1px;
+
+  /* 状态提示 icon 仍走 accent（非 danger/warning 语义色；批 V6） */
+  color: var(--accent);
+}
+
+.recall-offline-copy {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: var(--space-3xs);
+  min-width: 0;
+}
+
+.recall-website-connect--offline .recall-website-connect-label {
+  white-space: normal;
+  color: var(--on-surface);
+  overflow: visible;
+  text-overflow: unset;
+}
+
+.recall-offline-mode-chip {
+  margin: 0;
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-tight);
+  letter-spacing: 0.01em;
+  color: var(--on-surface-muted);
+}
+
+.recall-banner-more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  width: 100%;
+  margin: 0;
+  padding: var(--space-2xs) var(--space-sm);
+  border: none;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: var(--text-caption);
+  line-height: var(--leading-snug);
+  text-align: left;
+  color: var(--on-surface-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.recall-banner-more:hover {
+  color: var(--on-surface);
+  background: color-mix(in srgb, var(--on-surface) 6%, transparent);
+}
+
+.recall-banner-more:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  color: var(--on-surface);
+  background: color-mix(in srgb, var(--on-surface) 6%, transparent);
+}
+
+.recall-website-connect-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-caption);
+  line-height: var(--leading-snug);
+  white-space: nowrap;
+  color: var(--on-surface-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recall-website-connect-cta {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.recall-website-connect-error {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: var(--text-caption);
+  line-height: var(--leading-snug);
+  color: var(--danger);
+}
+
+.recall-website-connect-close {
+  position: absolute;
+  top: var(--space-3xs);
+  right: var(--space-3xs);
+  width: 28px;
+  height: 28px;
+}
+
+.recall-post-release {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  margin-top: 0;
+  margin-bottom: 0;
+  padding: var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-card);
+}
+
+.recall-post-release-main {
+  display: grid;
+  flex: 1 1 auto;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+
+.recall-post-release-label {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-caption);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.recall-post-release-bar {
+  max-width: 100%;
+}
+
+.recall-post-release-dismiss {
+  flex: 0 0 auto;
+  margin: -2px 0 0;
+}
+
+/* 会话滚动区铺满；左右负边距让滚动条贴面板右缘；浮底 composer 叠在上方。 */
+.recall-scroll-region {
+  /*
+   * 浮底间隙：CSS anchor-size（无 RO）；fallback 96px = 在线常态理论总高下限。
+   */
+  --recall-dock-clearance: max(96px, calc(anchor-size(--recall-float-dock height, 84px) + 12px));
+
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  margin-right: calc(-1 * var(--space-md));
+  margin-left: calc(-1 * var(--space-md));
+}
+
+.recall-body {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding-right: var(--space-md);
+  padding-bottom: var(--recall-dock-clearance);
+  padding-left: var(--space-md);
+  overflow: hidden auto;
+
+  /*
+   * 六轮：允许子树锚定（默认 auto）。
+   * 定高 ol 自带 overflow-anchor:none；三槽 data-cls-chrome-anchor + auto 承接释放收敛，
+   * 禁再整树 none（否则子锚失效，释放时三槽 CLS 回退）。
+   */
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+
+  /* both-edges：与等宽 padding 叠加后左右视觉间距仍相等 */
+  scrollbar-gutter: stable both-edges;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recall-body {
+    scroll-behavior: auto;
+  }
+}
+
+.recall-body--empty {
+  padding-bottom: max(var(--recall-dock-clearance), var(--space-md));
+}
+
+/*
+ * Side Panel：随侧栏宽度伸缩；竖向占满可视高度以承载持续对话。
+ * 勿再锁 360px（那是旧 Action Popup 约束）。
+ */

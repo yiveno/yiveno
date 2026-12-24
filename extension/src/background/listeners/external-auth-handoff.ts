@@ -31,6 +31,7 @@ import {
 import { maskDeviceTokenForLog } from '@/core/identity/device-session'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
+import { YIVENO_AUTH_DEVICE_HANDOFF, YIVENO_EXTENSION_AUTH_STATUS_PROBE } from '@yiveno/types'
 
 let listenerRegistered = false
 
@@ -57,7 +58,7 @@ async function applyExternalAuthDeviceHandoffUnlocked(
 ): Promise<ExternalAuthHandoffResponse> {
   const startedAt = flowStart('Auth', '官网 device handoff')
   const parsed = ExternalAuthHandoffMessageSchema.safeParse(message)
-  if (!parsed.success || parsed.data.type !== 'YIVENO_AUTH_DEVICE_HANDOFF') {
+  if (!parsed.success || parsed.data.type !== YIVENO_AUTH_DEVICE_HANDOFF) {
     flowFail('Auth', '官网 device handoff', startedAt, new Error('invalid_handoff_payload'))
     return { ok: false, error: 'invalid_handoff_payload' }
   }
@@ -190,7 +191,7 @@ export async function applyExtensionAuthStatusProbe(
   message: unknown
 ): Promise<ExternalAuthHandoffResponse> {
   const parsed = ExternalAuthHandoffMessageSchema.safeParse(message)
-  if (!parsed.success || parsed.data.type !== 'YIVENO_EXTENSION_AUTH_STATUS_PROBE') {
+  if (!parsed.success || parsed.data.type !== YIVENO_EXTENSION_AUTH_STATUS_PROBE) {
     return { ok: false, error: 'invalid_status_probe' }
   }
   try {
@@ -229,7 +230,7 @@ export async function applyExternalAuthHandoff(
   if (!parsed.success) {
     return { ok: false, error: 'invalid_handoff_payload' }
   }
-  if (parsed.data.type === 'YIVENO_EXTENSION_AUTH_STATUS_PROBE') {
+  if (parsed.data.type === YIVENO_EXTENSION_AUTH_STATUS_PROBE) {
     return applyExtensionAuthStatusProbe(message)
   }
   return applyExternalAuthDeviceHandoff(message)

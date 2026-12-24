@@ -14,6 +14,7 @@ import { scheduleHostedQuotaActionBackfill } from '@/infrastructure/data-service
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { classifyFetchFailureKind } from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 function resolveApiBaseUrl(): string {
   const fromEnv = import.meta.env.VITE_API_BASE_URL?.trim()
@@ -71,7 +72,7 @@ export async function requestPreferenceOptimize(input: {
     return { ok: false, errorCode: 'no_token' }
   }
 
-  const url = `${resolveApiBaseUrl()}/api/ai/preference/optimize`
+  const url = `${resolveApiBaseUrl()}${WORKER_ROUTES.AI_PREFERENCE_OPTIMIZE}`
   const maxTokens = input.maxTokens ?? resolvePreferenceOptimizeMaxTokens(input.text.length)
   const epochAtStart = getSessionEpoch()
   logger.info('Preferences', '偏好改写开始', {

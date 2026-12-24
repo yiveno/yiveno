@@ -18,6 +18,7 @@ import {
   isTimeoutAbortError,
   raceWithTimeout
 } from '../utils/race-with-timeout'
+import { WORKER_ERROR_CODES } from '@yiveno/types'
 
 interface TrialAuthEnv {
   Bindings: Env
@@ -47,7 +48,10 @@ export function trialAuth(): MiddlewareHandler<TrialAuthEnv> {
     }
     const token = authHeader.slice('Bearer '.length).trim()
     if (!token || !isTrialTokenFormat(token)) {
-      return c.json({ error: 'invalid_token', reason: 'malformed', tokenKind: 'trial' }, 401)
+      return c.json(
+        { error: WORKER_ERROR_CODES.INVALID_TOKEN, reason: 'malformed', tokenKind: 'trial' },
+        401
+      )
     }
 
     if (!c.env.AI_USAGE_KV) {
@@ -63,17 +67,23 @@ export function trialAuth(): MiddlewareHandler<TrialAuthEnv> {
           tokenSuffix: trialTokenLogSuffix(token),
           ...(isTimeoutAbortError(err) ? { timedOut: true } : {})
         })
-        return c.json({ error: 'auth_unavailable' }, 503)
+        return c.json({ error: WORKER_ERROR_CODES.AUTH_UNAVAILABLE }, 503)
       }
       throw err
     }
     if (!record) {
       warn('[TrialAuth] token 不存在', { tokenSuffix: trialTokenLogSuffix(token) })
-      return c.json({ error: 'invalid_token', reason: 'unknown', tokenKind: 'trial' }, 401)
+      return c.json(
+        { error: WORKER_ERROR_CODES.INVALID_TOKEN, reason: 'unknown', tokenKind: 'trial' },
+        401
+      )
     }
     if (record.revokedAt) {
       warn('[TrialAuth] token 已撤销', { tokenSuffix: trialTokenLogSuffix(token) })
-      return c.json({ error: 'invalid_token', reason: 'revoked', tokenKind: 'trial' }, 401)
+      return c.json(
+        { error: WORKER_ERROR_CODES.INVALID_TOKEN, reason: 'revoked', tokenKind: 'trial' },
+        401
+      )
     }
 
     info('[TrialAuth] 鉴权通过', {

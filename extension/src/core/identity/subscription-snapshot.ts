@@ -1,4 +1,4 @@
-import type { BillingPlanId } from '@yiveno/types'
+import { SUBSCRIPTION_TIERS, type BillingPlanId } from '@yiveno/types'
 import { z } from 'zod'
 
 export type { BillingPlanId }
@@ -9,11 +9,7 @@ export type { BillingPlanId }
  * - pro：Pro
  * - premium：Premium（预留不售；对外不展示）
  */
-export const SubscriptionTierSchema = z.enum([
-  'free', // 免费
-  'pro', // Pro
-  'premium' // Premium（预留不售）
-])
+export const SubscriptionTierSchema = z.enum(SUBSCRIPTION_TIERS)
 
 /**
  * 订阅状态。

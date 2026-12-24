@@ -1,8 +1,8 @@
 /**
  * 划选菜单 chrome 同源契约：注入浮层与 Settings 配置标签必须引用同一 CSS / token / 图标。
  */
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -65,13 +65,16 @@ describe('selection-toolbar-chrome 同源契约', () => {
     expect(editorSrc).not.toMatch(/<style scoped>[\s\S]*--radius-full[\s\S]*<\/style>/)
   })
 
-  it('注入 main 使用同源图标映射', () => {
-    const mainPath = resolve(REPO_ROOT, 'extension/src/content/selection-toolbar/main.ts')
-    const mainSrc = readFileSync(mainPath, 'utf8')
-    expect(mainSrc).toContain('SELECTION_TOOLBAR_ACTION_ICONS')
-    expect(mainSrc).toContain('SELECTION_TOOLBAR_ACTION_ICONS.save')
-    expect(mainSrc).toContain('SELECTION_TOOLBAR_ACTION_ICONS.find')
-    expect(mainSrc).toContain('SELECTION_TOOLBAR_ACTION_ICONS.note')
+  it('注入实现源使用同源图标映射（目录扫描；main 已薄壳）', () => {
+    const dir = resolve(REPO_ROOT, 'extension/src/content/selection-toolbar')
+    const implSrc = readdirSync(dir)
+      .filter(f => f.endsWith('.ts') && !f.endsWith('.test.ts'))
+      .map(f => readFileSync(join(dir, f), 'utf8'))
+      .join('\n')
+    expect(implSrc).toContain('SELECTION_TOOLBAR_ACTION_ICONS')
+    expect(implSrc).toContain('SELECTION_TOOLBAR_ACTION_ICONS.save')
+    expect(implSrc).toContain('SELECTION_TOOLBAR_ACTION_ICONS.find')
+    expect(implSrc).toContain('SELECTION_TOOLBAR_ACTION_ICONS.note')
     expect(SELECTION_TOOLBAR_ACTION_ICONS).toEqual({
       save: 'bookmark_add',
       find: 'format_quote',

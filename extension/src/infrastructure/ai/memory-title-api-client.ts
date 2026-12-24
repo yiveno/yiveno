@@ -6,6 +6,7 @@
 import { resolveApiBaseUrl } from '@/infrastructure/ai/clue-understand-api-client'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { logger } from '@/infrastructure/logging/logger'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 export type MemoryTitleCompleteInput = {
   text: string
@@ -43,7 +44,7 @@ export async function requestMemoryTitleComplete(
   }
 
   const base = apiBaseUrl.replace(/\/$/, '')
-  const url = `${base}/api/ai/enrichment/title`
+  const url = `${base}${WORKER_ROUTES.AI_ENRICHMENT_TITLE}`
   const text = input.text.trim()
   if (!text) {
     throw new Error('enrichment_title_missing_text')

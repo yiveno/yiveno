@@ -3,6 +3,7 @@ import type { UserSettings } from '@/core/settings/user-settings'
 import { UserSettingsPatchSchema } from '@/core/settings/user-settings'
 import type { BackgroundMessageScope } from '@/core/messaging/constants'
 import { z } from 'zod'
+import type { HostedQuotaTier } from '@yiveno/types'
 
 /** UPDATE_USER_SETTINGS payload（局部 patch） */
 export const UpdateUserSettingsPayloadSchema = UserSettingsPatchSchema
@@ -43,7 +44,7 @@ export type AiHostedQuotaSnapshot = {
   model: string
   /** free=登录免费档；pro=有效 Pro；anonymous=试用终身档 */
   /** free/pro=正式；anonymous=匿名账号试用；trial=安装级试用令牌 */
-  tier: 'free' | 'pro' | 'anonymous' | 'trial'
+  tier: HostedQuotaTier
   used: number
   limit: number
   remaining: number

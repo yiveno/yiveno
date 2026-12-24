@@ -11,6 +11,7 @@ import {
   rollbackIssuedDeviceToken,
   type RegisteredDeviceFromWebsite
 } from './register-device-from-website'
+import { YIVENO_AUTH_DEVICE_HANDOFF, YIVENO_EXTENSION_AUTH_STATUS_PROBE } from '@yiveno/types'
 
 /** device-register + handoff 结果 */
 export type RegisterAndHandoffResult =
@@ -227,7 +228,7 @@ async function sendToExtensionWakingRaw(
   message: unknown
 ): Promise<unknown | null> {
   await sendToExtensionRaw(extensionId, {
-    type: 'YIVENO_EXTENSION_AUTH_STATUS_PROBE',
+    type: YIVENO_EXTENSION_AUTH_STATUS_PROBE,
     payload: {}
   })
   const first = await sendToExtensionRaw(extensionId, message)
@@ -266,7 +267,7 @@ export async function probeExtensionAuthStatus(
     return { kind: 'unreachable' }
   }
   const response = await sendToExtensionRaw(extensionId, {
-    type: 'YIVENO_EXTENSION_AUTH_STATUS_PROBE',
+    type: YIVENO_EXTENSION_AUTH_STATUS_PROBE,
     payload: { expectedUserId: expected }
   })
   if (
@@ -313,7 +314,7 @@ export async function handoffDeviceToExtension(
   }
 
   const message = {
-    type: 'YIVENO_AUTH_DEVICE_HANDOFF',
+    type: YIVENO_AUTH_DEVICE_HANDOFF,
     payload: {
       deviceToken: payload.deviceToken,
       deviceId: payload.deviceId,

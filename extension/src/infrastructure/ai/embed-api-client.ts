@@ -24,6 +24,7 @@ import {
 } from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart, formatFlowError } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 /** 与 Worker `EMBEDDING_MODEL` 对齐。 */
 export const WORKER_EMBEDDING_MODEL = '@cf/baai/bge-m3'
@@ -236,7 +237,7 @@ export async function requestWorkerEmbeddings(
     fetchCount: missTexts.length
   })
   const epochAtStart = getSessionEpoch()
-  const url = `${getApiBaseUrl()}/api/ai/embed`
+  const url = `${getApiBaseUrl()}${WORKER_ROUTES.AI_EMBED}`
   try {
     const response = await fetch(url, {
       method: 'POST',

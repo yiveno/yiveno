@@ -5,7 +5,7 @@
  * - 无回响：`.is-slot-empty` → `display: none`（零占高）；禁止恒在 min-height / visibility 空行盒
  * 红绿探针：违规 CSS 片段判红；合规片段判绿。
  */
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -14,7 +14,10 @@ import { describe, expect, it } from 'vitest'
 import { SELECTION_TOOLBAR_COMPONENT_CSS } from '@/content/selection-toolbar/selection-toolbar-shadow-styles'
 
 const dir = dirname(fileURLToPath(import.meta.url))
-const mainSource = readFileSync(join(dir, 'main.ts'), 'utf8')
+const mainSource = readdirSync(dir)
+  .filter(f => f.endsWith('.ts') && !f.endsWith('.test.ts'))
+  .map(f => readFileSync(join(dir, f), 'utf8'))
+  .join('\n')
 
 /** 是否用定高样式打穿 .is-hidden 的 display:none 语义（违规）。 */
 export function punchesHiddenVisibilitySemantics(css: string): boolean {
@@ -39,9 +42,9 @@ export function hasEchoEmptyZeroLayout(css: string): boolean {
 /** 主路径是否用 is-slot-empty 做无回响条件态（挂载后零布局）。 */
 export function hasEchoConditionalEmptyClass(source: string): boolean {
   return (
-    source.includes("savedEchoEl.className = 'saved-echo is-slot-empty'") &&
-    source.includes("savedEchoEl.classList.add('is-slot-empty')") &&
-    source.includes("savedEchoEl.classList.remove('is-slot-empty')")
+    source.includes("className = 'saved-echo is-slot-empty'") &&
+    source.includes("classList.add('is-slot-empty')") &&
+    source.includes("classList.remove('is-slot-empty')")
   )
 }
 

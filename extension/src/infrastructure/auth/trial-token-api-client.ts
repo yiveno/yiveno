@@ -6,6 +6,7 @@ import { z } from 'zod'
 
 import { parseWorkerErrorResponse, WorkerApiError } from '@/infrastructure/ai/worker-api-error'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 function getApiBaseUrl(): string {
   const fromEnv = import.meta.env.VITE_API_BASE_URL?.trim()
@@ -32,7 +33,7 @@ export async function issueTrialTokenFromWorker(input: {
   installId: string
   turnstileToken: string
 }): Promise<TrialTokenIssueData> {
-  const url = `${getApiBaseUrl()}/api/auth/trial-token`
+  const url = `${getApiBaseUrl()}${WORKER_ROUTES.AUTH_TRIAL_TOKEN}`
   const startedAt = flowStart('Auth', '签发试用令牌')
   try {
     const response = await fetch(url, {

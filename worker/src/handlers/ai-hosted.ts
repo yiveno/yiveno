@@ -47,6 +47,7 @@ import {
 } from '../services/ai/hosted-provider-retry'
 import { error as logErrorLevel, info as logInfo } from '../utils/logger'
 import { isTimeoutAbortError, raceWithTimeout } from '../utils/race-with-timeout'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string }
 
@@ -390,7 +391,7 @@ export async function handleHostedComplete(
       const latencyMs = Date.now() - startedAt
       // outcome = 真实失败类（timeout/network/upstream_5xx…）；不再一律 provider_error
       logErrorLevel('hosted_complete_failed', {
-        path: '/api/ai/hosted/complete',
+        path: WORKER_ROUTES.AI_HOSTED_COMPLETE,
         installId: trial.trialRecord.installId,
         isTrial: true,
         taskKind,
@@ -549,7 +550,7 @@ export async function handleHostedComplete(
     const failure = toHostedCompleteFailureFields(err)
     const latencyMs = Date.now() - startedAt
     logErrorLevel('hosted_complete_failed', {
-      path: '/api/ai/hosted/complete',
+      path: WORKER_ROUTES.AI_HOSTED_COMPLETE,
       userId,
       taskKind,
       model,

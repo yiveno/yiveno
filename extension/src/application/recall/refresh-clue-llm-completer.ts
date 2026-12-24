@@ -21,6 +21,7 @@ import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-ac
 import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
 import type { UserSettings } from '@/core/settings/user-settings'
 import { logger } from '@/infrastructure/logging/logger'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 /** 按需懒初始化 single-flight（冷启动首条 Recall 不等 bootstrap 延后步）。 */
 let ensureInFlight: Promise<void> | null = null
@@ -56,7 +57,7 @@ export async function refreshClueLlmCompleterFromDevConfig(
     const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8787'
     logger.info('ClueLlm', '已启用托管线索理解（/api/ai/hosted/complete，登录 Free/Pro 配额）', {
       apiBase,
-      endpoint: `${String(apiBase).replace(/\/$/, '')}/api/ai/hosted/complete`
+      endpoint: `${String(apiBase).replace(/\/$/, '')}${WORKER_ROUTES.AI_HOSTED_COMPLETE}`
     })
     return
   }

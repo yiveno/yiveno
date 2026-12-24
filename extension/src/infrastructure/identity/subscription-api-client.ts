@@ -10,6 +10,7 @@ import {
   invalidResponseFetchFailure
 } from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 function getApiBaseUrl(): string {
   const fromEnv = import.meta.env.VITE_API_BASE_URL?.trim()
@@ -33,7 +34,7 @@ export async function fetchRemoteSubscriptionStatus(
   accessToken: string
 ): Promise<Omit<SubscriptionSnapshot, 'fetchedAt'>> {
   const startedAt = flowStart('Subscription', '拉取云端订阅')
-  const url = `${getApiBaseUrl()}/api/account/subscription`
+  const url = `${getApiBaseUrl()}${WORKER_ROUTES.ACCOUNT_SUBSCRIPTION}`
   try {
     const response = await fetch(url, {
       method: 'GET',

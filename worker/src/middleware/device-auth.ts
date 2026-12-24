@@ -24,6 +24,7 @@ import {
   isTimeoutAbortError,
   raceWithTimeout
 } from '../utils/race-with-timeout'
+import { WORKER_ERROR_CODES } from '@yiveno/types'
 
 /** 实例内缓存 TTL（毫秒）；跨 isolate 撤销最多延迟至此窗口 */
 export const DEVICE_AUTH_CACHE_TTL_MS = 45_000
@@ -115,10 +116,10 @@ export function deviceAuth(): MiddlewareHandler<DeviceAuthEnv> {
     const token = authHeader.slice('Bearer '.length).trim()
     // 试用令牌不得走 device 门；诚实 403（非 401 malformed）
     if (token.startsWith(TRIAL_TOKEN_PREFIX)) {
-      return c.json({ error: 'trial_token_not_allowed' }, 403)
+      return c.json({ error: WORKER_ERROR_CODES.TRIAL_TOKEN_NOT_ALLOWED }, 403)
     }
     if (!token || !isDeviceTokenFormat(token)) {
-      return c.json({ error: 'invalid_token', reason: 'malformed' }, 401)
+      return c.json({ error: WORKER_ERROR_CODES.INVALID_TOKEN, reason: 'malformed' }, 401)
     }
 
     if (!c.env.AI_USAGE_KV) {
@@ -172,7 +173,7 @@ export function deviceAuth(): MiddlewareHandler<DeviceAuthEnv> {
           tokenSuffix: deviceTokenLogSuffix(token),
           ...(isTimeoutAbortError(err) ? { timedOut: true } : {})
         })
-        return c.json({ error: 'auth_unavailable' }, 503)
+        return c.json({ error: WORKER_ERROR_CODES.AUTH_UNAVAILABLE }, 503)
       }
       throw err
     }
@@ -181,14 +182,14 @@ export function deviceAuth(): MiddlewareHandler<DeviceAuthEnv> {
       warn('[DeviceAuth] token 不存在', {
         tokenSuffix: deviceTokenLogSuffix(token)
       })
-      return c.json({ error: 'invalid_token', reason: 'unknown' }, 401)
+      return c.json({ error: WORKER_ERROR_CODES.INVALID_TOKEN, reason: 'unknown' }, 401)
     }
     if (record.revokedAt) {
       activeCache.delete(token)
       warn('[DeviceAuth] token 已撤销', {
         tokenSuffix: deviceTokenLogSuffix(token)
       })
-      return c.json({ error: 'invalid_token', reason: 'revoked' }, 401)
+      return c.json({ error: WORKER_ERROR_CODES.INVALID_TOKEN, reason: 'revoked' }, 401)
     }
 
     // 残留匿名 device（遗留 isAnonymousAtIssue）一律 403；扩展启动 probe 会清本机会话
@@ -198,7 +199,7 @@ export function deviceAuth(): MiddlewareHandler<DeviceAuthEnv> {
         userId: record.userId,
         tokenSuffix: deviceTokenLogSuffix(token)
       })
-      return c.json({ error: 'anonymous_not_allowed' }, 403)
+      return c.json({ error: WORKER_ERROR_CODES.ANONYMOUS_NOT_ALLOWED }, 403)
     }
 
     let meta: Awaited<ReturnType<typeof getUserMeta>>
@@ -210,7 +211,7 @@ export function deviceAuth(): MiddlewareHandler<DeviceAuthEnv> {
           userId: record.userId,
           tokenSuffix: deviceTokenLogSuffix(token)
         })
-        return c.json({ error: 'auth_unavailable' }, 503)
+        return c.json({ error: WORKER_ERROR_CODES.AUTH_UNAVAILABLE }, 503)
       }
       throw err
     }

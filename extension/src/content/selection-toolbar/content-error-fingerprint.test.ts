@@ -28,7 +28,8 @@ describe('content error-fingerprint · 纯判定', () => {
   })
 
   it('宿主主世界错误（error=null + https/空 filename）跳过', async () => {
-    const { shouldSkipHostWorldContentError } = await import('@/content/selection-toolbar/main')
+    const { shouldSkipHostWorldContentError } =
+      await import('@/content/selection-toolbar/content-error-probe')
     expect(
       shouldSkipHostWorldContentError({ error: null, filename: 'https://evil.example/app.js' })
     ).toBe(true)
@@ -37,7 +38,8 @@ describe('content error-fingerprint · 纯判定', () => {
   })
 
   it('真实 Error 的 error 事件 → payload 带 templateId/reasonKind/errorCode，errorName 为真实名', async () => {
-    const { buildContentErrorProbePayload } = await import('@/content/selection-toolbar/main')
+    const { buildContentErrorProbePayload } =
+      await import('@/content/selection-toolbar/content-error-probe')
     const err = new TypeError('host should never see this clue')
     err.stack = `TypeError: host should never see this clue\n    at run (chrome-extension://${'b'.repeat(32)}/content-selection-toolbar.js:12:3)\n    at https://evil.example/x.js:1:1`
     const payload = buildContentErrorProbePayload({ source: 'error', value: err })
@@ -52,7 +54,8 @@ describe('content error-fingerprint · 纯判定', () => {
   })
 
   it('非 Error rejection → errorName=NonError、errorCode=non_error_throw', async () => {
-    const { buildContentErrorProbePayload } = await import('@/content/selection-toolbar/main')
+    const { buildContentErrorProbePayload } =
+      await import('@/content/selection-toolbar/content-error-probe')
     const payload = buildContentErrorProbePayload({
       source: 'unhandledrejection',
       value: 'Receiving end does not exist'
@@ -65,7 +68,8 @@ describe('content error-fingerprint · 纯判定', () => {
   })
 
   it('message 闭集映射三例，payload 不含 message 原文', async () => {
-    const { buildContentErrorProbePayload } = await import('@/content/selection-toolbar/main')
+    const { buildContentErrorProbePayload } =
+      await import('@/content/selection-toolbar/content-error-probe')
     const cases = [
       {
         message: 'Could not establish connection. Receiving end does not exist.',
@@ -90,7 +94,8 @@ describe('content error-fingerprint · 纯判定', () => {
   })
 
   it('chrome-extension: 协议下不注册监听（纯判定）', async () => {
-    const { shouldRegisterContentErrorListeners } = await import('@/content/selection-toolbar/main')
+    const { shouldRegisterContentErrorListeners } =
+      await import('@/content/selection-toolbar/content-error-probe')
     expect(shouldRegisterContentErrorListeners('https:')).toBe(true)
     expect(shouldRegisterContentErrorListeners('http:')).toBe(true)
     expect(shouldRegisterContentErrorListeners('chrome-extension:')).toBe(false)
@@ -130,7 +135,8 @@ describe('content error-fingerprint · sendMessage rejection', () => {
       }
     })
 
-    const { sendContentErrorProbeSample } = await import('@/content/selection-toolbar/main')
+    const { sendContentErrorProbeSample } =
+      await import('@/content/selection-toolbar/content-error-probe')
     sendContentErrorProbeSample({
       errorName: 'TypeError',
       templateId: 'content.global_error',
@@ -165,7 +171,8 @@ describe('content error-fingerprint · sendMessage rejection', () => {
       }
     })
 
-    const { sendSelectionGestureProbeSample } = await import('@/content/selection-toolbar/main')
+    const { sendSelectionGestureProbeSample } =
+      await import('@/content/selection-toolbar/content-error-probe')
     sendSelectionGestureProbeSample({
       selectionSource: 'drag',
       selectionLengthBucket: '5-12',

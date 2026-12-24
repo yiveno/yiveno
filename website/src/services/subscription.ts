@@ -1,8 +1,9 @@
+import { WORKER_ROUTES } from '@yiveno/types'
 const API_BASE = (import.meta.env.PUBLIC_API_BASE_URL || 'https://api.yiveno.com')
   .trim()
   .replace(/\/$/, '')
 
-/** 与 Worker `/api/website/subscription` 响应对齐。 */
+/** 与 Worker WORKER_ROUTES.WEBSITE_SUBSCRIPTION 响应对齐。 */
 export interface UserSubscription {
   tier: string
   status: string
@@ -39,7 +40,7 @@ function parseErrorCode(body: unknown, httpStatus: number): string {
  */
 export async function loadUserSubscription(accessToken: string): Promise<SubscriptionLoadResult> {
   try {
-    const res = await fetch(`${API_BASE}/api/website/subscription`, {
+    const res = await fetch(`${API_BASE}${WORKER_ROUTES.WEBSITE_SUBSCRIPTION}`, {
       headers: {
         authorization: `Bearer ${accessToken}`
       }

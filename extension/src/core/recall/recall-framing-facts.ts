@@ -28,8 +28,6 @@ export const RecallFramingBucketLabelKeySchema = z.enum([
   'framing_bucket_domain'
 ])
 
-export type RecallFramingBucketLabelKey = z.infer<typeof RecallFramingBucketLabelKeySchema>
-
 export const RecallFramingBucketSchema = z.object({
   /** 闭集桶 id 或 `domain:example.com`。 */
   id: z.string().min(1),
@@ -49,8 +47,6 @@ export const RecallFramingAmbiguityPromptKeySchema = z.enum([
   'framing_ambiguity_type_mix',
   'framing_ambiguity_token'
 ])
-
-export type RecallFramingAmbiguityPromptKey = z.infer<typeof RecallFramingAmbiguityPromptKeySchema>
 
 export const RecallFramingAmbiguitySchema = z.object({
   kind: z.enum([

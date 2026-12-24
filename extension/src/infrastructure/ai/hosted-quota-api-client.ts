@@ -17,6 +17,7 @@ import {
   removeChromeStorageSession,
   writeChromeStorageSession
 } from '@/infrastructure/storage/chrome-storage-session'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 /** 托管配额 GET 超时（毫秒）。 */
 export const HOSTED_QUOTA_FETCH_TIMEOUT_MS = 10_000
@@ -259,7 +260,7 @@ export function isHostedQuotaSnapshot(body: unknown): body is HostedQuotaSnapsho
  * network/timeout 失败写退避；退避窗口内同 url 直接抛错不发请求。
  */
 export async function fetchHostedQuota(accessToken: string): Promise<HostedQuotaSnapshot> {
-  const url = `${getApiBaseUrl()}/api/ai/hosted/quota`
+  const url = `${getApiBaseUrl()}${WORKER_ROUTES.AI_HOSTED_QUOTA}`
   const sessionCtx = await captureAccountSessionContext()
 
   const existingBackoff = await readBackoffState()

@@ -3,6 +3,7 @@
  */
 
 import type { BillingPlanId } from '@yiveno/types'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 const API_BASE = (import.meta.env.PUBLIC_API_BASE_URL || 'https://api.yiveno.com')
   .trim()
@@ -25,7 +26,7 @@ export async function createCheckoutSession(
   accessToken: string,
   plan: BillingPlanId
 ): Promise<StartCheckoutResult> {
-  const res = await fetch(`${API_BASE}/api/billing/checkout-session`, {
+  const res = await fetch(`${API_BASE}${WORKER_ROUTES.BILLING_CHECKOUT_SESSION}`, {
     method: 'POST',
     headers: {
       authorization: `Bearer ${accessToken}`,
@@ -59,7 +60,7 @@ export async function verifyCheckoutSubscription(
   accessToken: string,
   subscriptionId: string
 ): Promise<VerifyCheckoutResult> {
-  const res = await fetch(`${API_BASE}/api/billing/checkout/verify`, {
+  const res = await fetch(`${API_BASE}${WORKER_ROUTES.BILLING_CHECKOUT_VERIFY}`, {
     method: 'POST',
     headers: {
       authorization: `Bearer ${accessToken}`,
@@ -85,7 +86,7 @@ export type CreatePortalSessionResult =
   | { status: 'failed' } // 其它失败
 
 export async function createPortalSession(accessToken: string): Promise<CreatePortalSessionResult> {
-  const res = await fetch(`${API_BASE}/api/billing/portal-session`, {
+  const res = await fetch(`${API_BASE}${WORKER_ROUTES.BILLING_PORTAL_SESSION}`, {
     method: 'POST',
     headers: {
       authorization: `Bearer ${accessToken}`,

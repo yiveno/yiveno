@@ -18,6 +18,7 @@ import {
 } from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 export type DeviceRevalidateResult =
   | { status: 'skipped' }
@@ -46,7 +47,7 @@ export async function probeDeviceSessionAlive(deviceToken: string): Promise<{
   failureKind?: FetchFailureKind
   url?: string
 }> {
-  const url = sanitizeUrlForLog(`${getExtensionApiBaseUrl()}/api/account/subscription`)
+  const url = sanitizeUrlForLog(`${getExtensionApiBaseUrl()}${WORKER_ROUTES.ACCOUNT_SUBSCRIPTION}`)
   try {
     const response = await fetch(url, {
       method: 'GET',

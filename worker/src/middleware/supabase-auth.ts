@@ -8,6 +8,7 @@ import type { MiddlewareHandler } from 'hono'
 import type { Env } from '../types/env'
 import { verifySupabaseAccessToken } from '../services/auth/verify-supabase-access-token'
 import { warn } from '../utils/logger'
+import { WORKER_ERROR_CODES } from '@yiveno/types'
 
 interface SupabaseAuthEnv {
   Bindings: Env
@@ -23,18 +24,25 @@ interface SupabaseAuthEnv {
  * 抽成纯函数便于单测，避免 mock.module 污染其它套件。
  */
 export function bodyForSupabaseAuthFailure(
-  reason: 'expired' | 'invalid_token' | 'malformed_response' | 'auth_unreachable'
+  reason:
+    | 'expired'
+    | typeof WORKER_ERROR_CODES.INVALID_TOKEN
+    | 'malformed_response'
+    | typeof WORKER_ERROR_CODES.AUTH_UNREACHABLE
 ): { status: 401 | 503; body: { error: string; reason?: string } } {
-  if (reason === 'auth_unreachable') {
-    return { status: 503, body: { error: 'auth_unreachable' } }
+  if (reason === WORKER_ERROR_CODES.AUTH_UNREACHABLE) {
+    return { status: 503, body: { error: WORKER_ERROR_CODES.AUTH_UNREACHABLE } }
   }
   if (reason === 'malformed_response') {
-    return { status: 401, body: { error: 'invalid_token', reason: 'malformed_response' } }
+    return {
+      status: 401,
+      body: { error: WORKER_ERROR_CODES.INVALID_TOKEN, reason: 'malformed_response' }
+    }
   }
   if (reason === 'expired') {
-    return { status: 401, body: { error: 'invalid_token', reason: 'expired' } }
+    return { status: 401, body: { error: WORKER_ERROR_CODES.INVALID_TOKEN, reason: 'expired' } }
   }
-  return { status: 401, body: { error: 'invalid_token', reason: 'invalid' } }
+  return { status: 401, body: { error: WORKER_ERROR_CODES.INVALID_TOKEN, reason: 'invalid' } }
 }
 
 /**
@@ -63,7 +71,7 @@ export function supabaseAuth(): MiddlewareHandler<SupabaseAuthEnv> {
     })
 
     if (!verified.ok) {
-      if (verified.reason === 'auth_unreachable') {
+      if (verified.reason === WORKER_ERROR_CODES.AUTH_UNREACHABLE) {
         warn('[SupabaseAuth] Auth/JWKS 不可达，优先检查本地 Node TLS 信任链')
       } else if (verified.reason === 'malformed_response') {
         warn('[SupabaseAuth] Auth 响应格式异常')

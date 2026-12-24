@@ -14,6 +14,7 @@ import {
   removeChromeStorageLocal,
   writeChromeStorageLocal
 } from '@/infrastructure/storage/chrome-storage-local'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 /** chrome.storage.local：当前活跃扩展设备的卸载 revoke token */
 export const UNINSTALL_REVOKE_TOKEN_STORAGE_KEY = 'yiveno:uninstall_revoke_token' as const
@@ -91,7 +92,7 @@ export async function postExtensionUninstallRevoke(token: string): Promise<boole
   if (!trimmed) {
     return false
   }
-  const url = `${getApiBaseUrl()}/api/auth/extension-uninstall-revoke`
+  const url = `${getApiBaseUrl()}${WORKER_ROUTES.AUTH_EXTENSION_UNINSTALL_REVOKE}`
   try {
     const res = await fetch(url, {
       method: 'POST',
@@ -124,7 +125,7 @@ export async function postDeviceRevokeSelf(deviceToken: string): Promise<boolean
   if (!trimmed) {
     return false
   }
-  const url = `${getApiBaseUrl()}/api/auth/device-revoke-self`
+  const url = `${getApiBaseUrl()}${WORKER_ROUTES.AUTH_DEVICE_REVOKE_SELF}`
   try {
     const res = await fetch(url, {
       method: 'POST',

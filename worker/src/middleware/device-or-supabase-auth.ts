@@ -10,6 +10,7 @@ import { DEVICE_TOKEN_PREFIX } from '../services/auth/device-token-kv'
 import { TRIAL_TOKEN_PREFIX } from '../services/auth/trial-token-kv'
 import { deviceAuth } from './device-auth'
 import { supabaseAuth } from './supabase-auth'
+import { WORKER_ERROR_CODES } from '@yiveno/types'
 
 interface DualAuthEnv {
   Bindings: Env
@@ -40,7 +41,7 @@ export function deviceOrSupabaseAuth(): MiddlewareHandler<DualAuthEnv> {
     }
 
     if (token.startsWith(TRIAL_TOKEN_PREFIX)) {
-      return c.json({ error: 'trial_token_not_allowed' }, 403)
+      return c.json({ error: WORKER_ERROR_CODES.TRIAL_TOKEN_NOT_ALLOWED }, 403)
     }
 
     const asAny = c as Context

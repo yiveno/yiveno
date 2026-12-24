@@ -26,6 +26,7 @@ import {
 import { isActiveProUser } from '../services/ai/require-pro-user'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 export async function handleDreamingComplete(
   request: Request,
@@ -131,7 +132,7 @@ export async function handleDreamingComplete(
         : {})
     }
   } catch (error) {
-    logError(error, { path: '/api/ai/dreaming/complete', userId, model })
+    logError(error, { path: WORKER_ROUTES.AI_DREAMING_COMPLETE, userId, model })
     return errorJson({ error: 'provider_failed' }, 502, origin)
   }
 

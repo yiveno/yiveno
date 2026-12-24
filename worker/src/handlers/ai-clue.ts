@@ -15,6 +15,7 @@ import { isAiChatProviderConfigured, resolveAiChatProvider } from '../services/a
 import { resolveAiChatCompleter } from '../services/ai/ai-chat-router'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 const DEFAULT_DAILY_LIMIT = 200
 
@@ -209,7 +210,7 @@ export async function handleClueComplete(request: Request, env: Env): Promise<Re
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     logError(err, {
-      path: '/api/ai/clue/complete',
+      path: WORKER_ROUTES.AI_CLUE_COMPLETE,
       ip,
       taskKind,
       model,

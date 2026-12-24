@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-const handlerPath = resolve(import.meta.dirname, './account-sync-handler.ts')
+const handlerPath = resolve(import.meta.dirname, './account-mcp-handlers.ts')
 
 describe('handleSetMcpReadOnly 源码契约', () => {
   it('函数体用 requireAccessToken，不用 getAuthSession 判登录', () => {

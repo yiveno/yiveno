@@ -18,6 +18,7 @@ import { toTrialHostedQuotaPublicSummary } from '../services/ai/hosted-quota-res
 import { resolveHostedModel } from '../config/ai-hosted'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
+import { WORKER_ROUTES } from '@yiveno/types'
 
 /** 试用令牌路径：embed 计数写令牌记录 */
 export type EmbedTrialAuthContext = {
@@ -158,7 +159,7 @@ async function peekEmbedDailyQuota(
       key
     }
   } catch (err) {
-    logError(err, { path: '/api/ai/embed', userId })
+    logError(err, { path: WORKER_ROUTES.AI_EMBED, userId })
     return {
       allowed: true,
       used: 0,
@@ -204,7 +205,7 @@ async function commitEmbedQuota(env: Env, peeked: EmbedQuotaOk): Promise<EmbedQu
       key: peeked.key
     }
   } catch (err) {
-    logError(err, { path: '/api/ai/embed', stage: 'commit_quota' })
+    logError(err, { path: WORKER_ROUTES.AI_EMBED, stage: 'commit_quota' })
     return {
       allowed: true,
       used: 0,
@@ -360,7 +361,7 @@ export async function handleEmbed(
         })) as unknown
       } catch (err) {
         logError(err, {
-          path: '/api/ai/embed',
+          path: WORKER_ROUTES.AI_EMBED,
           installId: trial.trialRecord.installId,
           isTrial: true,
           cause: 'ai_run_failed'
@@ -373,7 +374,7 @@ export async function handleEmbed(
         embeddings = extractEmbeddingsFromAiResponse(result, texts.length)
       } catch (err) {
         logError(err, {
-          path: '/api/ai/embed',
+          path: WORKER_ROUTES.AI_EMBED,
           installId: trial.trialRecord.installId,
           isTrial: true,
           cause: 'invalid_ai_response'
@@ -442,7 +443,7 @@ export async function handleEmbed(
         return errorJson({ error: 'embed_failed', cause: err.causeCode }, 502, origin)
       }
       logError(err, {
-        path: '/api/ai/embed',
+        path: WORKER_ROUTES.AI_EMBED,
         installId: trial.trialRecord.installId,
         isTrial: true
       })
@@ -498,7 +499,7 @@ export async function handleEmbed(
         truncate_inputs: true
       })) as unknown
     } catch (err) {
-      logError(err, { path: '/api/ai/embed', userId, cause: 'ai_run_failed' })
+      logError(err, { path: WORKER_ROUTES.AI_EMBED, userId, cause: 'ai_run_failed' })
       throw new EmbedFailMarkedError('ai_run_failed')
     }
 
@@ -506,7 +507,7 @@ export async function handleEmbed(
     try {
       embeddings = extractEmbeddingsFromAiResponse(result, texts.length)
     } catch (err) {
-      logError(err, { path: '/api/ai/embed', userId, cause: 'invalid_ai_response' })
+      logError(err, { path: WORKER_ROUTES.AI_EMBED, userId, cause: 'invalid_ai_response' })
       throw new EmbedFailMarkedError('invalid_ai_response')
     }
 
@@ -548,7 +549,7 @@ export async function handleEmbed(
     if (err instanceof EmbedFailMarkedError) {
       return errorJson({ error: 'embed_failed', cause: err.causeCode }, 502, origin)
     }
-    logError(err, { path: '/api/ai/embed', userId })
+    logError(err, { path: WORKER_ROUTES.AI_EMBED, userId })
     return errorJson({ error: 'embed_failed' }, 502, origin)
   }
 }
