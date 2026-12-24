@@ -89,14 +89,27 @@ UI 批次完成汇报**须含**：
 | --- | --- |
 | 工作区有**预期外**未提交改动（与本批文件重叠，或提示词未声明可并存的上一批层） | **硬停**；汇报 status，不改码 |
 | 上一批未提交层与本批文件**不重叠**且提示词允许记录后继续 | 记录清单后继续；**commit 绝不带入** |
-| 冒烟 / 本批定向测试红 | **当场修**；不带病报完成 |
-| 疑似存量红（非本批引入） | **贴证据停下汇报**；**禁止**带红 commit |
-| 检查点全量红 | 当场批量修或停下汇报；**禁止**登记存量基线带红继续 |
+| 冒烟 / 本批定向测试红（**新增**） | **当场修**；不带病报完成 |
+| 存量红（基线内 lint / test:must） | **放行**；汇报须写存量计数；**禁止**把新增红记进基线装绿 |
+| 检查点全量红 | 当场批量修或停下汇报；全量面仍以 `lint:check` / `test:must` 真退出码为准（可与增量分计） |
 | L3 周期审计红（周检 / real-eval 等） | **不停手**；汇报证据即可（除非本批 In 要求处置） |
+
+### 批内定向门禁模板（常规批默认 · gate-front-shift）
+
+> **定版：** 2026-12-25。常规批**不再**被全仓存量 lint / test:must 红挡住；格式类由 pre-commit 自动修。
+
+| 步 | 命令 / 动作 | 拦什么 |
+| --- | --- | --- |
+| 1 | **改动文件 lint**（pre-commit：Prettier → ESLint `--fix` → Stylelint `--fix` → 增量判定） | 格式类自动修；**新增** lint 红挡 commit；基线内存量红放行并计数 |
+| 2 | **单区 typecheck**（本批触动的 workspace，如 `bun run --cwd extension typecheck`） | 本区类型回归；他区存量 type 红不挡本批 |
+| 3 | **定向测**（本批相关 `*.test.ts` / 提示词点名的用例） | 本批行为；不默认全仓 `test:run` |
+| 4 | （可选）`bun run lint:incremental` / `bun run test:must:incremental` | 全仓增量面：存量计数 + 只拦新增 |
+
+**基线文件（入仓）：** `baselines/lint-known-reds.json` · `baselines/test-must-known-reds.json`（生成：`lint:baseline:generate` / `test:must:baseline:generate`；说明见 `baselines/README.md`）。
 
 **每批冒烟（常规批）：**
 
-1. **TS 逻辑改动**：增量 typecheck（`vue-tsc -b`）+ 本批定向测试。
+1. **TS 逻辑改动**：单区 typecheck + 本批定向测试；lint 走改动文件 / `lint:incremental`（**不要**用全仓 `lint:check` 0 当批挡板）。
 2. **纯样式 / 文案 / i18n 值改动**：跳过命令式 typecheck；靠编辑器诊断 + 定向测试；汇报须声明改动文件无诊断报错。
 3. **纯逻辑批**：跑冒烟；**文档批**：跑 `doc:check` 定向验证改动文件；均**不跑 MCP**（除非提示词另写 MCP 范围）。
 4. **不再每批查 watch / `dist` 产物**；真机验收前才查 mprocs 三进程 UP 且 extension 打包无 error。
@@ -107,14 +120,14 @@ UI 批次完成汇报**须含**：
 
 1. `bun run typecheck`
 2. `bun run test:run`
-3. `bun run test:must`
+3. `bun run test:must`（可与 `test:must:incremental` 分计：全量退出码 vs 增量新增）
 4. `bun run i18n:check`
 5. `bun run env:contract:check`
 6. `bun run doc:check:all`
 7. 全口径 `bun run knip`（包装固定仓根；**禁止**汇报简写漏 cwd）
-8. `bun run lint:check`（全仓 0）
+8. `bun run lint:check`（可与 `lint:incremental` 分计）
 
-**存量红豁免已收回：** Queue 1 清零后，**禁止**再登记「lint/knip 存量基线、带红继续」。检查点全量红 = 当场修或停下。
+**存量红（lint / test:must）：** 入仓基线 + 增量脚本放行已知红并计数；**只拦新增红**。更新基线须实测 regenerate，禁止手删装绿。knip 等其它门禁不在此基线内。
 
 **knip 汇报口径：** 必须写全命令（例：`bun run knip`、`bun run knip -- --production`），禁止只写「knip 绿」而不标明是否全口径 / 是否 `--production`。
 

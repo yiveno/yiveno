@@ -26,7 +26,7 @@ alwaysApply: true
 - **`dist-prod`**：用户自己打包；**不**派给 Cursor。
 - **不为打包停 watch**：Cursor **不**中止、重启或「补开」watch；叠第二份会锁冲突。
 - **push 不 build**：`git push` 的 Husky pre-push **只跑门禁**（typecheck / test / knip / doc:check 等），**不**跑 `build:extension` 或其它打包；产物仍靠本机 watch / 用户自打 `dist-prod`。CI 侧 build 保留。
-- **检验按检查点模式分级**：`typecheck` / `test:run` / `lint:check` / `doc:check` 等非产物命令按每批冒烟或检查点全量执行（见 `collaboration-ops.mdc`「检验检查点模式」）。
+- **检验按检查点模式分级**：`typecheck` / `test:run` / `lint:check` / `doc:check` 等非产物命令按每批冒烟或检查点全量执行（见 `collaboration-ops.mdc`「检验检查点模式」）。常规批默认走**批内定向门禁**：改动文件 lint（pre-commit `--fix` + 增量）+ 单区 typecheck + 定向测；`lint`/`test:must` 存量红基线放行、只拦新增（详 `collaboration-ops.mdc`「批内定向门禁模板」）。
 - **`dist/` 疑似未更新**：先查本机 watch 三进程是否在跑，或问用户确认；**禁止**派 Cursor 重打 / 自行补 `build`。工程禁令全文见 `project.mdc`「打包归属」。
 
 ## 验证强度（在线 / 接管）

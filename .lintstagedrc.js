@@ -3,14 +3,15 @@
  * 只检查暂存区的文件，大幅提升提交速度
  *
  * 顺序：Prettier 先行 → ESLint / Stylelint --fix 复检（不回退格式）。
+ * 残留 finding 走存量红基线增量判定：已知红放行，仅新增红挡 commit。
  * ESLint 必须在各 workspace 目录下运行，才能与 eslint.config.js 的 cwd 感知规则一致。
  */
 
 import path from 'node:path'
 
-const ESLINT_CMD = 'bunx eslint --no-cache --fix --max-warnings 0 --no-warn-ignored'
-const STYLELINT_CMD = 'bunx stylelint --no-cache --fix --max-warnings 0'
 const PRETTIER_CMD = 'bunx prettier --write'
+const ESLINT_STAGED = 'bun ./scripts/gate-baseline/lint-staged-eslint.mjs'
+const STYLELINT_STAGED = 'bun ./scripts/gate-baseline/lint-staged-stylelint.mjs'
 
 /** wrangler types 生成物：不进 ESLint / Prettier（体积大且会被下次 types:gen 覆盖） */
 function isGeneratedWorkerTypes(repoPath) {
@@ -54,22 +55,24 @@ function groupByWorkspace(filenames) {
   return groups
 }
 
-/** 在对应 workspace 目录运行 ESLint */
+/** 在对应 workspace 目录运行 ESLint --fix + 增量判定 */
 function eslintByWorkspace(filenames) {
   const groups = groupByWorkspace(filenames)
   const commands = []
 
   if (groups.extension.length > 0) {
-    commands.push(`cd extension && ${ESLINT_CMD} ${groups.extension.map(quotePath).join(' ')}`)
+    commands.push(
+      `${ESLINT_STAGED} --cwd extension -- ${groups.extension.map(quotePath).join(' ')}`
+    )
   }
   if (groups.worker.length > 0) {
-    commands.push(`cd worker && ${ESLINT_CMD} ${groups.worker.map(quotePath).join(' ')}`)
+    commands.push(`${ESLINT_STAGED} --cwd worker -- ${groups.worker.map(quotePath).join(' ')}`)
   }
   if (groups.website.length > 0) {
-    commands.push(`cd website && ${ESLINT_CMD} ${groups.website.map(quotePath).join(' ')}`)
+    commands.push(`${ESLINT_STAGED} --cwd website -- ${groups.website.map(quotePath).join(' ')}`)
   }
   if (groups.root.length > 0) {
-    commands.push(`${ESLINT_CMD} ${groups.root.map(quotePath).join(' ')}`)
+    commands.push(`${ESLINT_STAGED} --cwd . -- ${groups.root.map(quotePath).join(' ')}`)
   }
 
   return commands
@@ -85,7 +88,7 @@ function isProbePackage(repoPath) {
   return repoPath.startsWith('packages/yiveno-probe/')
 }
 
-/** 在对应 workspace 目录运行 Stylelint */
+/** 在对应 workspace 目录运行 Stylelint --fix + 增量判定 */
 function stylelintByWorkspace(filenames) {
   const lintable = filenames.filter(file => !isDesignTokenCss(toRepoRelative(file)))
   if (lintable.length === 0) return []
@@ -94,23 +97,25 @@ function stylelintByWorkspace(filenames) {
   const commands = []
 
   if (groups.extension.length > 0) {
-    commands.push(`cd extension && ${STYLELINT_CMD} ${groups.extension.map(quotePath).join(' ')}`)
+    commands.push(
+      `${STYLELINT_STAGED} --cwd extension -- ${groups.extension.map(quotePath).join(' ')}`
+    )
   }
   if (groups.website.length > 0) {
-    commands.push(`cd website && ${STYLELINT_CMD} ${groups.website.map(quotePath).join(' ')}`)
+    commands.push(`${STYLELINT_STAGED} --cwd website -- ${groups.website.map(quotePath).join(' ')}`)
   }
 
   const probeFromRoot = groups.root.filter(isProbePackage)
   const otherRoot = groups.root.filter(file => !isProbePackage(file))
   if (probeFromRoot.length > 0) {
     commands.push(
-      `cd website && ${STYLELINT_CMD} --config ./stylelint.config.js ${probeFromRoot
+      `${STYLELINT_STAGED} --cwd website --config ./stylelint.config.js -- ${probeFromRoot
         .map(file => quotePath(`../${file}`))
         .join(' ')}`
     )
   }
   if (otherRoot.length > 0) {
-    commands.push(`${STYLELINT_CMD} ${otherRoot.map(quotePath).join(' ')}`)
+    commands.push(`${STYLELINT_STAGED} --cwd . -- ${otherRoot.map(quotePath).join(' ')}`)
   }
 
   return commands
@@ -123,7 +128,7 @@ function prettierWrite(filenames) {
 }
 
 export default {
-  // Prettier 先行，ESLint --fix 后复检不回退
+  // Prettier 先行，ESLint / Stylelint --fix 后增量判定
   '**/*.{ts,tsx,js,jsx,mjs,cjs}': filenames => [
     ...prettierWrite(filenames),
     ...eslintByWorkspace(filenames)

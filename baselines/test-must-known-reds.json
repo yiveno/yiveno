@@ -1,0 +1,37 @@
+{
+  "generatedAt": "2026-12-24T18:15:46.897Z",
+  "head": "03564323",
+  "count": 6,
+  "entries": [
+    {
+      "file": "extension/tests/eval/behavior-ablation/behavior-ablation.test.ts",
+      "test": "入库 fixture 与生成器逐字一致",
+      "fullName": "behavior-ablation dataset > 入库 fixture 与生成器逐字一致"
+    },
+    {
+      "file": "extension/tests/eval/dreaming-note-recall.test.ts",
+      "test": "D-N1 命题命中进 Top1（score 24）+ Hybrid 同 top1",
+      "fullName": "dreaming-note-recall · D-N1–D-N6 > D-N1 命题命中进 Top1（score 24）+ Hybrid 同 top1"
+    },
+    {
+      "file": "extension/tests/eval/dreaming-note-recall.test.ts",
+      "test": "D-N2 单 bigram 命题命中不独占 Top Pick（score 10 → need_a_clue）",
+      "fullName": "dreaming-note-recall · D-N1–D-N6 > D-N2 单 bigram 命题命中不独占 Top Pick（score 10 → need_a_clue）"
+    },
+    {
+      "file": "extension/tests/eval/hybrid-eval.test.ts",
+      "test": "must 门禁用例全部通过（语义层召回 + R0 + 词面保护 + 佐证门）",
+      "fullName": "hybrid-eval > must 门禁用例全部通过（语义层召回 + R0 + 词面保护 + 佐证门）"
+    },
+    {
+      "file": "extension/tests/eval/probe-generated-eval.test.ts",
+      "test": "夹具基线：关键词路径 top1 / inTop3 不得回退",
+      "fullName": "probe-generated-eval > 夹具基线：关键词路径 top1 / inTop3 不得回退"
+    },
+    {
+      "file": "extension/tests/eval/recall-eval.test.ts",
+      "test": "must 门禁用例全部通过（口语解析 + 关键词 Filter 主路径）",
+      "fullName": "recall-eval > must 门禁用例全部通过（口语解析 + 关键词 Filter 主路径）"
+    }
+  ]
+}

@@ -7,26 +7,27 @@
 
 ## 总览
 
-| 脚本                                 | 触发                                         | 类别                                           |
-| ------------------------------------ | -------------------------------------------- | ---------------------------------------------- |
-| `check-doc-drift.mjs`                | `doc:check`（经 `doc:check:all`）            | CI / pre-push 门禁                             |
-| `check-doc-code-consistency.mjs`     | `doc:check:consistency`                      | CI 门禁                                        |
-| `check-eslint-architecture-gate.mjs` | `doc:check` 内调（GATE-01）                  | CI 门禁                                        |
-| `check-es1-vue-template-gate.mjs`    | `doc:check` 内调（ES-1）                     | CI 门禁                                        |
-| `check-env-contract.mjs`             | `env:contract:check`                         | CI / pre-push 门禁                             |
-| `sync-diagrams.mjs`                  | `docs:sync-diagrams` / `docs:check-diagrams` | CI（经 `doc:check:all`） / Agent 工具          |
-| `diagram-change-impact.mjs`          | `docs:diagram-impact`                        | Agent 工具（**不**改图、**不**进 CI 失败门禁） |
-| `check-commit-message.mjs`           | `.husky/commit-msg`                          | git 门禁                                       |
-| `check-rag-memorysim-blobs.mjs`      | `.husky/pre-commit`                          | git 门禁                                       |
-| `run-knip.mjs`                       | `knip` / `knip:extension`                    | CI / 周检门禁（固定仓根 cwd）                  |
-| `dev-env.mjs`                        | `env:sync*` / `env:check*`                   | 工具                                           |
-| `sync-ide-boot.mjs`                  | `sync:ide-boot`                              | 工具                                           |
-| `sync-brand-assets.mjs`              | `sync:brand-assets`                          | 工具                                           |
-| `setup-git-lfs.sh`                   | `setup:git-lfs`                              | 工具                                           |
-| `tte-summarize-telemetry.mjs`        | `tte:summarize`                              | 研究工具                                       |
-| `dev-green-check.mjs`                | `dev:check`                                  | 本地绿检                                       |
-| `reranker-2b0`（eval 目录）          | `reranker:2b0:*`                             | 研究工具（非 CI；Workers AI reranker 探针）    |
-| `llm-adjudicate-2b1`（eval 目录）    | `llm-adjudicate:2b1`                         | 研究工具（非 CI；条件 LLM 裁决离线探针）       |
+| 脚本                                 | 触发                                                       | 类别                                           |
+| ------------------------------------ | ---------------------------------------------------------- | ---------------------------------------------- |
+| `check-doc-drift.mjs`                | `doc:check`（经 `doc:check:all`）                          | CI / pre-push 门禁                             |
+| `check-doc-code-consistency.mjs`     | `doc:check:consistency`                                    | CI 门禁                                        |
+| `check-eslint-architecture-gate.mjs` | `doc:check` 内调（GATE-01）                                | CI 门禁                                        |
+| `check-es1-vue-template-gate.mjs`    | `doc:check` 内调（ES-1）                                   | CI 门禁                                        |
+| `check-env-contract.mjs`             | `env:contract:check`                                       | CI / pre-push 门禁                             |
+| `sync-diagrams.mjs`                  | `docs:sync-diagrams` / `docs:check-diagrams`               | CI（经 `doc:check:all`） / Agent 工具          |
+| `diagram-change-impact.mjs`          | `docs:diagram-impact`                                      | Agent 工具（**不**改图、**不**进 CI 失败门禁） |
+| `check-commit-message.mjs`           | `.husky/commit-msg`                                        | git 门禁                                       |
+| `check-rag-memorysim-blobs.mjs`      | `.husky/pre-commit`                                        | git 门禁                                       |
+| `gate-baseline/*`                    | `lint:incremental` / `test:must:incremental` / lint-staged | 存量红基线 + 增量判定（只拦新增）              |
+| `run-knip.mjs`                       | `knip` / `knip:extension`                                  | CI / 周检门禁（固定仓根 cwd）                  |
+| `dev-env.mjs`                        | `env:sync*` / `env:check*`                                 | 工具                                           |
+| `sync-ide-boot.mjs`                  | `sync:ide-boot`                                            | 工具                                           |
+| `sync-brand-assets.mjs`              | `sync:brand-assets`                                        | 工具                                           |
+| `setup-git-lfs.sh`                   | `setup:git-lfs`                                            | 工具                                           |
+| `tte-summarize-telemetry.mjs`        | `tte:summarize`                                            | 研究工具                                       |
+| `dev-green-check.mjs`                | `dev:check`                                                | 本地绿检                                       |
+| `reranker-2b0`（eval 目录）          | `reranker:2b0:*`                                           | 研究工具（非 CI；Workers AI reranker 探针）    |
+| `llm-adjudicate-2b1`（eval 目录）    | `llm-adjudicate:2b1`                                       | 研究工具（非 CI；条件 LLM 裁决离线探针）       |
 
 ---
 
