@@ -10,6 +10,12 @@ const getDeviceSessionMock = vi.hoisted(() => vi.fn())
 const setDeviceSessionMock = vi.hoisted(() => vi.fn())
 const storage = vi.hoisted(() => new Map<string, unknown>())
 const sessionStorage = vi.hoisted(() => new Map<string, unknown>())
+/** 第 N 次读 account.context 后挂起（测回落 await 期间 bump）。 */
+const contextReadHang = vi.hoisted(() => ({
+  count: 0,
+  hangAfter: Number.POSITIVE_INFINITY as number,
+  resolve: null as null | ((value: unknown) => void)
+}))
 
 vi.mock('@/infrastructure/data-service/account-context-api-client', async () => {
   const actual = await vi.importActual<
@@ -42,7 +48,16 @@ vi.mock('@/infrastructure/storage/chrome-storage-local', () => ({
     const raw = storage.get(key)
     if (raw === undefined) return null
     const parsed = schema.safeParse(raw)
-    return parsed.success ? parsed.data : null
+    const value = parsed.success ? parsed.data : null
+    if (key === 'yiveno.data.account.context') {
+      contextReadHang.count += 1
+      if (contextReadHang.count > contextReadHang.hangAfter) {
+        return new Promise(resolve => {
+          contextReadHang.resolve = resolve
+        }).then(() => value)
+      }
+    }
+    return value
   },
   writeChromeStorageLocal: async (key: string, value: unknown) => {
     storage.set(key, value)
@@ -135,6 +150,9 @@ describe('account-context-service', () => {
   beforeEach(() => {
     storage.clear()
     sessionStorage.clear()
+    contextReadHang.count = 0
+    contextReadHang.hangAfter = Number.POSITIVE_INFINITY
+    contextReadHang.resolve = null
     resetSessionEpochForTests()
     resetAccountContextCoordinatorForTests()
     fetchAccountContextMock.mockReset()
@@ -452,6 +470,52 @@ describe('account-context-service', () => {
     expect(fetchAccountContextMock).not.toHaveBeenCalled()
   })
 
+  it('软失败回落 await 期间 bump → 抛原错且不返回信封', async () => {
+    fetchAccountContextMock.mockResolvedValue(okContext())
+    await resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
+    const envelope = storage.get('yiveno.data.account.context') as { fetchedAtMs: number }
+    envelope.fetchedAtMs = Date.now() - 8 * 24 * 60 * 60 * 1000
+    storage.set('yiveno.data.account.context', envelope)
+    resetAccountContextCoordinatorForTests()
+    fetchAccountContextMock.mockRejectedValue(new Error('network_down'))
+    // coordinator readLocal + fetchAndPersist readLocal 后，catch 回落再读时挂起
+    contextReadHang.count = 0
+    contextReadHang.hangAfter = 2
+
+    const pending = resolveAccountContext({ hasVisibleSubscriber: false })
+    await vi.waitFor(() => expect(contextReadHang.resolve).not.toBeNull())
+    bumpSessionEpoch('account_switch')
+    contextReadHang.resolve?.(null)
+    await expect(pending).rejects.toThrow(/network_down/)
+  })
+
+  it('503 退避窗回落 await 期间 bump → 抛原错且不返回信封', async () => {
+    fetchAccountContextMock.mockResolvedValue(okContext())
+    await resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
+    const envelope = storage.get('yiveno.data.account.context') as { fetchedAtMs: number }
+    envelope.fetchedAtMs = Date.now() - 8 * 24 * 60 * 60 * 1000
+    storage.set('yiveno.data.account.context', envelope)
+    sessionStorage.set(ACCOUNT_CONTEXT_BACKOFF_STORAGE_KEY, {
+      consecutiveFailures: 1,
+      nextRetryAtMs: Date.now() + 60_000,
+      reason: 'network'
+    })
+    resetAccountContextCoordinatorForTests()
+    fetchAccountContextMock.mockClear()
+    // coordinator readLocal 一次后，catch 退避回落再读时挂起
+    contextReadHang.count = 0
+    contextReadHang.hangAfter = 1
+
+    const pending = resolveAccountContext({ hasVisibleSubscriber: false })
+    await vi.waitFor(() => expect(contextReadHang.resolve).not.toBeNull())
+    bumpSessionEpoch('account_switch')
+    contextReadHang.resolve?.(null)
+    await expect(pending).rejects.toMatchObject({
+      status: 503,
+      code: 'account_context_backoff'
+    })
+  })
+
   it('无 legacySub 迁移不产生 fresh 信封', async () => {
     resetLegacyAccountSnapshotMigrationForTests()
     storage.clear()
@@ -543,14 +607,9 @@ describe('account-context-service', () => {
     fetchAccountContextMock.mockResolvedValueOnce(okContext())
     await resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
     const subEnv = storage.get('yiveno.data.account.subscription') as { fetchedAtMs: number }
-    const compat = storage.get(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY) as { fetchedAt: string }
-    // 拨到已知 fetchedAt
+    // 拨到已知 fetchedAt（裸 key 已废弃；只认订阅信封）
     subEnv.fetchedAtMs = oldFetchedAt
     storage.set('yiveno.data.account.subscription', subEnv)
-    storage.set(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY, {
-      ...compat,
-      fetchedAt: new Date(oldFetchedAt).toISOString()
-    })
 
     fetchAccountContextMock.mockResolvedValueOnce(
       okContext({
@@ -560,9 +619,8 @@ describe('account-context-service', () => {
     )
     await resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
     const afterSub = storage.get('yiveno.data.account.subscription') as { fetchedAtMs: number }
-    const afterCompat = storage.get(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY) as { fetchedAt: string }
     expect(afterSub.fetchedAtMs).toBe(oldFetchedAt)
-    expect(Date.parse(afterCompat.fetchedAt)).toBe(oldFetchedAt)
+    expect(storage.get(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY)).toBeUndefined()
   })
 
   it('403 后旧 Pro 不复活', async () => {

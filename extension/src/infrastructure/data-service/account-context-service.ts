@@ -22,7 +22,6 @@ import type { ForceFreshReason } from '@/core/data-service/force-fresh-reason'
 import { getDataResourceCatalogEntry } from '@/core/data-service/resource-catalog'
 import { getSessionEpoch, isSessionEpochCurrent } from '@/core/identity/session-epoch'
 import {
-  createFreeSubscriptionSnapshot,
   SUBSCRIPTION_SNAPSHOT_STORAGE_KEY,
   SubscriptionSnapshotSchema,
   type SubscriptionSnapshot
@@ -55,8 +54,7 @@ import {
 import { ResourceCoordinator } from '@/infrastructure/data-service/resource-coordinator'
 import {
   readChromeStorageLocal,
-  removeChromeStorageLocal,
-  writeChromeStorageLocal
+  removeChromeStorageLocal
 } from '@/infrastructure/storage/chrome-storage-local'
 import {
   readChromeStorageSession,
@@ -368,7 +366,8 @@ async function persistContextEnvelopes(
     if (
       !(await shouldDiscardStaleSessionWrite('account_context_subscription_compat', sessionCtx))
     ) {
-      await writeChromeStorageLocal(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY, snap)
+      // 裸 key 已废弃直读；订阅以 account.subscription 信封为准（上方已写）
+      await removeChromeStorageLocal(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY)
       const { enforceSyncRequiresPro, notifySubscriptionChanged } =
         await import('@/infrastructure/identity/subscription-service')
       await enforceSyncRequiresPro()
@@ -489,7 +488,6 @@ async function fetchAndPersist(input: {
   const previous = previousEnvelope?.data ?? null
 
   if (!binding || !accessToken) {
-    const free = createFreeSubscriptionSnapshot()
     const signedOut: AccountContextData = {
       identity: { valid: false },
       subscription: {
@@ -507,7 +505,6 @@ async function fetchAndPersist(input: {
     if (await shouldDiscardStaleSessionWrite('account_context_signed_out', sessionCtx)) {
       throw new Error('session_generation_invalidated')
     }
-    await writeChromeStorageLocal(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY, free)
     return persistContextEnvelopes(signedOut, sessionCtx, previous)
   }
 
@@ -685,6 +682,10 @@ export async function resolveAccountContext(options?: AccountContextResolveOptio
           ...(entry ? { schemaVersion: entry.schemaVersion } : {})
         })
         if (freshness !== 'miss') {
+          // await 后再查代际：换号期间不得把旧信封回落给失效调用方
+          if (!isSessionEpochCurrent(epochAtStart)) {
+            throw error
+          }
           logger.info('DataService', 'account.context 退避窗内沿用本地信封', {
             nextRetryAtMs: Date.now()
           })
@@ -701,6 +702,10 @@ export async function resolveAccountContext(options?: AccountContextResolveOptio
     const binding = await getAccountBinding()
     const existing = await tryFallbackLocalContextEnvelope(binding?.accountId ?? null)
     if (existing) {
+      // await 后再查代际：换号期间不得把旧信封回落给失效调用方
+      if (!isSessionEpochCurrent(epochAtStart)) {
+        throw error
+      }
       return {
         data: existing.data,
         networked: false,

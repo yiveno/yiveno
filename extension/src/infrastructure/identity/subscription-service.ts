@@ -4,6 +4,12 @@
  */
 
 import {
+  AccountContextDataSchema,
+  AccountContextSubscriptionSchema,
+  type AccountContextSubscription
+} from '@/core/data-service/account-context'
+import { makeCacheEnvelope } from '@/core/data-service/cache-envelope'
+import {
   SUBSCRIPTION_SNAPSHOT_STORAGE_KEY,
   SubscriptionRefreshError,
   SubscriptionSnapshotSchema,
@@ -26,10 +32,15 @@ import {
   captureAccountSessionContext,
   shouldDiscardStaleSessionWrite
 } from '@/infrastructure/auth/session-epoch-guard'
+import { getDataServiceApiEnv } from '@/infrastructure/data-service/api-env'
+import {
+  clearCacheEnvelope,
+  readMatchingLocalEnvelope,
+  writeCacheEnvelope
+} from '@/infrastructure/data-service/cache-envelope-storage'
 import {
   readChromeStorageLocal,
-  removeChromeStorageLocal,
-  writeChromeStorageLocal
+  removeChromeStorageLocal
 } from '@/infrastructure/storage/chrome-storage-local'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
@@ -72,16 +83,131 @@ export function notifySubscriptionChanged(event: SubscriptionChangedEvent): void
   emitSubscriptionChanged(event)
 }
 
-/** 读本地缓存；损坏则 null。 */
+function subscriptionFieldsToSnapshot(
+  sub: AccountContextSubscription,
+  fetchedAtMs: number
+): SubscriptionSnapshot {
+  return {
+    isPro: sub.isPro,
+    tier: sub.tier,
+    status: sub.status,
+    currentPeriodEnd: sub.currentPeriodEnd,
+    cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+    fetchedAt: new Date(fetchedAtMs).toISOString(),
+    planId: sub.planId ?? null
+  }
+}
+
+function snapshotToSubscriptionFields(snapshot: SubscriptionSnapshot): AccountContextSubscription {
+  return {
+    isPro: snapshot.isPro,
+    tier: snapshot.tier,
+    status: snapshot.status,
+    currentPeriodEnd: snapshot.currentPeriodEnd,
+    cancelAtPeriodEnd: snapshot.cancelAtPeriodEnd,
+    planId: snapshot.planId ?? null
+  }
+}
+
+async function resolveSubscriptionScopeKey(): Promise<string> {
+  const binding = await getAccountBinding()
+  return binding?.accountId ?? 'signed_out'
+}
+
+/**
+ * 读本地订阅快照：scoped 信封（account.subscription；独立 fetchedAt）。
+ * 裸 key 仅一次性迁入信封后废弃直读（不留双读）。
+ */
 export async function getSubscriptionSnapshot(): Promise<SubscriptionSnapshot | null> {
-  return readChromeStorageLocal(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY, SubscriptionSnapshotSchema)
+  const scopeKey = await resolveSubscriptionScopeKey()
+  const apiEnv = getDataServiceApiEnv()
+
+  const subEnvelope = await readMatchingLocalEnvelope({
+    resourceKey: 'account.subscription',
+    dataSchema: AccountContextSubscriptionSchema,
+    scopeKey,
+    apiEnv
+  })
+  if (subEnvelope) {
+    return subscriptionFieldsToSnapshot(subEnvelope.data, subEnvelope.fetchedAtMs)
+  }
+
+  // 对齐 getPreferredNameSnapshot：派生键 miss 时回落 account.context 字段
+  const context = await readMatchingLocalEnvelope({
+    resourceKey: 'account.context',
+    dataSchema: AccountContextDataSchema,
+    scopeKey,
+    apiEnv
+  })
+  if (context?.data.subscription) {
+    // 订阅新鲜度以独立订阅信封为准；此处仅无 context 字段补洞，fetchedAt 取 context
+    return subscriptionFieldsToSnapshot(context.data.subscription, context.fetchedAtMs)
+  }
+
+  // 一次性兼容：裸 key → 写信封并删裸键（仅当前已绑定 scope）
+  if (scopeKey === 'signed_out') {
+    return null
+  }
+  const legacy = await readChromeStorageLocal(
+    SUBSCRIPTION_SNAPSHOT_STORAGE_KEY,
+    SubscriptionSnapshotSchema
+  )
+  if (!legacy) {
+    return null
+  }
+  const parsedFetched = Date.parse(legacy.fetchedAt)
+  const fetchedAtMs = Number.isFinite(parsedFetched) ? parsedFetched : 0
+  const data = snapshotToSubscriptionFields(legacy)
+  await writeCacheEnvelope(
+    makeCacheEnvelope({
+      resourceKey: 'account.subscription',
+      scopeKey,
+      apiEnv,
+      fetchedAtMs,
+      data
+    })
+  )
+  await removeChromeStorageLocal(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY)
+  return legacy
 }
 
+/** 写订阅派生信封；同步补丁 account.context.subscription（若有）。不再写裸 key。 */
 export async function setSubscriptionSnapshot(snapshot: SubscriptionSnapshot): Promise<void> {
-  await writeChromeStorageLocal(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY, snapshot)
+  const scopeKey = await resolveSubscriptionScopeKey()
+  const apiEnv = getDataServiceApiEnv()
+  const parsedFetched = Date.parse(snapshot.fetchedAt)
+  const fetchedAtMs = Number.isFinite(parsedFetched) ? parsedFetched : Date.now()
+  const data = snapshotToSubscriptionFields(snapshot)
+  await writeCacheEnvelope(
+    makeCacheEnvelope({
+      resourceKey: 'account.subscription',
+      scopeKey,
+      apiEnv,
+      fetchedAtMs,
+      data
+    })
+  )
+  const context = await readMatchingLocalEnvelope({
+    resourceKey: 'account.context',
+    dataSchema: AccountContextDataSchema,
+    scopeKey,
+    apiEnv
+  })
+  if (context) {
+    await writeCacheEnvelope({
+      ...context,
+      data: {
+        ...context.data,
+        subscription: data,
+        subscriptionError: null
+      }
+    })
+  }
 }
 
+/** 清订阅派生信封 + 遗留裸 key。 */
 export async function clearSubscriptionSnapshot(): Promise<void> {
+  await clearCacheEnvelope('account.subscription')
   await removeChromeStorageLocal(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY)
 }
 

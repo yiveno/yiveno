@@ -82,10 +82,8 @@ vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
 }))
 
 import { resetSessionEpochForTests } from '@/core/identity/session-epoch'
-import {
-  SUBSCRIPTION_SNAPSHOT_MAX_AGE_MS,
-  SUBSCRIPTION_SNAPSHOT_STORAGE_KEY
-} from '@/core/identity/subscription-snapshot'
+import { makeCacheEnvelope } from '@/core/data-service/cache-envelope'
+import { SUBSCRIPTION_SNAPSHOT_MAX_AGE_MS } from '@/core/identity/subscription-snapshot'
 import {
   resetAccountContextCoordinatorForTests,
   resetLegacyAccountSnapshotMigrationForTests
@@ -119,18 +117,24 @@ describe('isProActiveFromSnapshot · 真实组合（不 mock resolveAccountConte
   })
 
   it('超 7 天旧 Pro + 订阅字段失败 → false', async () => {
-    const staleFetchedAt = new Date(
-      Date.now() - SUBSCRIPTION_SNAPSHOT_MAX_AGE_MS - 60_000
-    ).toISOString()
-    storage.set(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY, {
-      isPro: true,
-      tier: 'pro',
-      status: 'active',
-      currentPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
-      cancelAtPeriodEnd: false,
-      fetchedAt: staleFetchedAt,
-      planId: 'pro_monthly'
-    })
+    const staleFetchedAtMs = Date.now() - SUBSCRIPTION_SNAPSHOT_MAX_AGE_MS - 60_000
+    storage.set(
+      'yiveno.data.account.subscription',
+      makeCacheEnvelope({
+        resourceKey: 'account.subscription',
+        scopeKey: accountId,
+        apiEnv: 'http://localhost:8787',
+        fetchedAtMs: staleFetchedAtMs,
+        data: {
+          isPro: true,
+          tier: 'pro',
+          status: 'active',
+          currentPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
+          cancelAtPeriodEnd: false,
+          planId: 'pro_monthly'
+        }
+      })
+    )
 
     fetchAccountContextMock.mockResolvedValue({
       identity: { valid: true, userId: accountId },
@@ -143,7 +147,7 @@ describe('isProActiveFromSnapshot · 真实组合（不 mock resolveAccountConte
     await expect(isProActiveFromSnapshot()).resolves.toBe(false)
     expect(fetchAccountContextMock).toHaveBeenCalledTimes(1)
     // 字段失败不得刷新订阅 fetchedAt
-    const after = storage.get(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY) as { fetchedAt: string }
-    expect(after.fetchedAt).toBe(staleFetchedAt)
+    const after = storage.get('yiveno.data.account.subscription') as { fetchedAtMs: number }
+    expect(after.fetchedAtMs).toBe(staleFetchedAtMs)
   })
 })

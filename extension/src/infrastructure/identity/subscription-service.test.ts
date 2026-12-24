@@ -6,6 +6,8 @@ const {
   ensureMemoryCloudSyncAlarmMock,
   getSubscriptionSnapshotMock,
   writeChromeStorageLocalMock,
+  writeCacheEnvelopeMock,
+  readMatchingLocalEnvelopeMock,
   getWorkerApiAccessTokenMock,
   getAccountBindingMock,
   fetchRemoteSubscriptionStatusMock,
@@ -16,6 +18,8 @@ const {
   ensureMemoryCloudSyncAlarmMock: vi.fn(),
   getSubscriptionSnapshotMock: vi.fn(),
   writeChromeStorageLocalMock: vi.fn(),
+  writeCacheEnvelopeMock: vi.fn(),
+  readMatchingLocalEnvelopeMock: vi.fn(),
   getWorkerApiAccessTokenMock: vi.fn(),
   getAccountBindingMock: vi.fn(),
   fetchRemoteSubscriptionStatusMock: vi.fn(),
@@ -36,6 +40,17 @@ vi.mock('@/infrastructure/storage/chrome-storage-local', () => ({
   writeChromeStorageLocal: writeChromeStorageLocalMock,
   removeChromeStorageLocal: vi.fn()
 }))
+
+vi.mock('@/infrastructure/data-service/cache-envelope-storage', async importOriginal => {
+  const actual =
+    await importOriginal<typeof import('@/infrastructure/data-service/cache-envelope-storage')>()
+  return {
+    ...actual,
+    readMatchingLocalEnvelope: (...args: unknown[]) => readMatchingLocalEnvelopeMock(...args),
+    writeCacheEnvelope: (...args: unknown[]) => writeCacheEnvelopeMock(...args),
+    clearCacheEnvelope: vi.fn(async () => undefined)
+  }
+})
 
 vi.mock('@/infrastructure/identity/worker-api-access-token', () => ({
   getWorkerApiAccessToken: getWorkerApiAccessTokenMock
@@ -63,6 +78,46 @@ vi.mock('@/infrastructure/logging/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }))
 
+/** 将单测里的裸快照 mock 桥成 account.subscription 信封。 */
+function installSnapshotEnvelopeBridge(): void {
+  readMatchingLocalEnvelopeMock.mockImplementation(
+    async (input: { resourceKey: string; scopeKey: string }) => {
+      if (input.resourceKey !== 'account.subscription') {
+        return null
+      }
+      const snap = await getSubscriptionSnapshotMock()
+      if (!snap || typeof snap !== 'object' || !('fetchedAt' in snap)) {
+        return null
+      }
+      const s = snap as {
+        isPro: boolean
+        tier: 'free' | 'pro' | 'premium'
+        status: string
+        currentPeriodEnd: string | null
+        cancelAtPeriodEnd: boolean
+        fetchedAt: string
+        planId?: string | null
+      }
+      const fetchedAtMs = Date.parse(s.fetchedAt)
+      return {
+        schemaVersion: 1,
+        resourceKey: 'account.subscription',
+        scopeKey: input.scopeKey,
+        apiEnv: 'http://localhost:8787',
+        fetchedAtMs: Number.isFinite(fetchedAtMs) ? fetchedAtMs : 0,
+        data: {
+          isPro: s.isPro,
+          tier: s.tier,
+          status: s.status,
+          currentPeriodEnd: s.currentPeriodEnd,
+          cancelAtPeriodEnd: s.cancelAtPeriodEnd,
+          planId: s.planId ?? null
+        }
+      }
+    }
+  )
+}
+
 import { bumpSessionEpoch, resetSessionEpochForTests } from '@/core/identity/session-epoch'
 import {
   enforceSyncRequiresPro,
@@ -86,7 +141,6 @@ function defer<T>(): {
 import {
   SUBSCRIPTION_SNAPSHOT_MAX_AGE_MS,
   SUBSCRIPTION_SNAPSHOT_SOFT_FRESH_MS,
-  SUBSCRIPTION_SNAPSHOT_STORAGE_KEY,
   SubscriptionRefreshError,
   isSubscriptionSnapshotFresh,
   isSubscriptionSnapshotSoftFresh
@@ -95,6 +149,9 @@ import {
 describe('enforceSyncRequiresPro', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    installSnapshotEnvelopeBridge()
+    getAccountBindingMock.mockResolvedValue({ accountId: 'acct-1' })
+    writeCacheEnvelopeMock.mockResolvedValue(undefined)
     patchSyncPrefsMock.mockResolvedValue({ enabled: false })
     ensureMemoryCloudSyncAlarmMock.mockResolvedValue(undefined)
   })
@@ -117,9 +174,8 @@ describe('enforceSyncRequiresPro', () => {
       fetchedAt: new Date().toISOString()
     })
     await enforceSyncRequiresPro()
-    expect(getSubscriptionSnapshotMock).toHaveBeenCalledWith(
-      SUBSCRIPTION_SNAPSHOT_STORAGE_KEY,
-      expect.anything()
+    expect(readMatchingLocalEnvelopeMock).toHaveBeenCalledWith(
+      expect.objectContaining({ resourceKey: 'account.subscription', scopeKey: 'acct-1' })
     )
     expect(patchSyncPrefsMock).not.toHaveBeenCalled()
   })
@@ -150,6 +206,7 @@ describe('enforceSyncRequiresPro', () => {
 describe('refreshSubscriptionSnapshot', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    installSnapshotEnvelopeBridge()
     resetSessionEpochForTests()
     getAccountBindingMock.mockResolvedValue({ accountId: 'acct-1' })
     getWorkerApiAccessTokenMock.mockResolvedValue('token')
@@ -157,6 +214,7 @@ describe('refreshSubscriptionSnapshot', () => {
     patchSyncPrefsMock.mockResolvedValue({ enabled: false })
     ensureMemoryCloudSyncAlarmMock.mockResolvedValue(undefined)
     writeChromeStorageLocalMock.mockResolvedValue(undefined)
+    writeCacheEnvelopeMock.mockResolvedValue(undefined)
   })
 
   it('拉取失败且有 Pro 快照 → 沿用，不写 Free', async () => {
@@ -173,8 +231,8 @@ describe('refreshSubscriptionSnapshot', () => {
     fetchRemoteSubscriptionStatusMock.mockRejectedValue(new Error('missing_authorization'))
 
     const snapshot = await refreshSubscriptionSnapshot({ force: true })
-    expect(snapshot).toEqual(existing)
-    expect(writeChromeStorageLocalMock).not.toHaveBeenCalled()
+    expect(snapshot).toEqual({ ...existing, planId: null })
+    expect(writeCacheEnvelopeMock).not.toHaveBeenCalled()
   })
 
   it('拉取失败且无快照 → 抛错，不写 Free', async () => {
@@ -184,7 +242,7 @@ describe('refreshSubscriptionSnapshot', () => {
     await expect(refreshSubscriptionSnapshot({ force: true })).rejects.toBeInstanceOf(
       SubscriptionRefreshError
     )
-    expect(writeChromeStorageLocalMock).not.toHaveBeenCalled()
+    expect(writeCacheEnvelopeMock).not.toHaveBeenCalled()
   })
 
   it('软新鲜窗内非 force → 零网络', async () => {
@@ -199,7 +257,7 @@ describe('refreshSubscriptionSnapshot', () => {
     getSubscriptionSnapshotMock.mockResolvedValue(existing)
 
     const snapshot = await refreshSubscriptionSnapshot()
-    expect(snapshot).toEqual(existing)
+    expect(snapshot).toEqual({ ...existing, planId: null })
     expect(fetchRemoteSubscriptionStatusMock).not.toHaveBeenCalled()
   })
 
@@ -494,7 +552,7 @@ describe('refreshSubscriptionSnapshot', () => {
     const result = await pending
     expect(result.isPro).toBe(true)
     // 仅 B 的写回；A 的远程结果不得落盘
-    expect(writeChromeStorageLocalMock).toHaveBeenCalledTimes(1)
+    expect(writeCacheEnvelopeMock).toHaveBeenCalledTimes(1)
     expect(emitSpy).toHaveBeenCalledTimes(1)
     unsub()
   })
@@ -532,7 +590,7 @@ describe('refreshSubscriptionSnapshot', () => {
       cancelAtPeriodEnd: false
     })
     await expect(pending).rejects.toBeInstanceOf(SubscriptionRefreshError)
-    expect(writeChromeStorageLocalMock).not.toHaveBeenCalled()
+    expect(writeCacheEnvelopeMock).not.toHaveBeenCalled()
   })
 })
 
@@ -567,12 +625,14 @@ describe('isProActiveFromSnapshot · staleness', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    installSnapshotEnvelopeBridge()
     getAccountBindingMock.mockResolvedValue({ accountId: 'acct-1' })
     getWorkerApiAccessTokenMock.mockResolvedValue('token')
     getSyncPrefsMock.mockResolvedValue({ enabled: false })
     patchSyncPrefsMock.mockResolvedValue({ enabled: false })
     ensureMemoryCloudSyncAlarmMock.mockResolvedValue(undefined)
     writeChromeStorageLocalMock.mockResolvedValue(undefined)
+    writeCacheEnvelopeMock.mockResolvedValue(undefined)
   })
 
   it('快照新鲜且 Pro → true，不强制刷新', async () => {
