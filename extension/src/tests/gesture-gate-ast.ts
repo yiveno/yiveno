@@ -176,10 +176,11 @@ function collectInFunction(fn: AstNode): GestureGateViolation[] {
     })
     if (!prior) continue
     const api = isPermissionsRequestCall(call) ? 'permissions.request' : 'sidePanel.open'
+    const line = lineOf(call)
     out.push({
       kind: 'gated-api-after-await',
       message: `${api} 落在首个 await 之后`,
-      line: lineOf(call)
+      ...(line !== undefined ? { line } : {})
     })
   }
   return out
@@ -203,10 +204,11 @@ export function collectPermissionsRequestCalls(source: string): GestureGateViola
   while (stack.length > 0) {
     const cur = stack.pop()!
     if (cur.type === 'CallExpression' && isPermissionsRequestCall(cur)) {
+      const line = lineOf(cur)
       out.push({
         kind: 'sw-permissions-request',
         message: '禁止 chrome.permissions.request',
-        line: lineOf(cur)
+        ...(line !== undefined ? { line } : {})
       })
     }
     for (const child of childrenOf(cur)) stack.push(child)

@@ -17,7 +17,7 @@ const clearBackoffFieldsMock = vi.hoisted(() => vi.fn(async () => ({ enabled: tr
 vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
   getSyncPrefs: (...args: unknown[]) => getSyncPrefsMock(...args),
   patchSyncPrefs: (...args: unknown[]) => patchSyncPrefsMock(...args),
-  clearMediaSyncBackoffFieldsInPrefs: (...args: unknown[]) => clearBackoffFieldsMock(...args)
+  clearMediaSyncBackoffFieldsInPrefs: () => clearBackoffFieldsMock()
 }))
 vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
   getPrivacyPrefs: (...args: unknown[]) => getPrivacyPrefsMock(...args)

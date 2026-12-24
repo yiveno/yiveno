@@ -849,3 +849,16 @@ export function parseCaptureEchoOpenClickedPayload(value: unknown) {
 export function parseSelectionFindClickedPayload(value: unknown) {
   return selectionFindClickedPayloadSchema.parse(value)
 }
+
+/** KICK_MEDIA_BYTE_DOWNLOAD 可选 payload */
+export const KickMediaByteDownloadPayloadSchema = z
+  .object({
+    memoryItemId: z.uuid().optional()
+  })
+  .optional()
+
+export function parseKickMediaByteDownloadPayload(
+  value: unknown
+): z.infer<typeof KickMediaByteDownloadPayloadSchema> {
+  return KickMediaByteDownloadPayloadSchema.parse(value)
+}

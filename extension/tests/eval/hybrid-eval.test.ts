@@ -89,8 +89,13 @@ describe('hybrid-eval', () => {
     const report = await runHybridEval([evalCase])
     const row = report.cases[0]
     if (!row?.passed) {
+      const obs = row?.failureObservation
+      const obsLine =
+        obs === undefined
+          ? `${evalCase.id}: failureObservation missing`
+          : formatEvalFailureObservationLine(evalCase.id, obs)
       throw new Error(
-        `Hybrid must ${evalCase.id} clue="${evalCase.clue}": ${row?.detail ?? 'no result'}\n  ${formatEvalFailureObservationLine(evalCase.id, row?.failureObservation)}`
+        `Hybrid must ${evalCase.id} clue="${evalCase.clue}": ${row?.detail ?? 'no result'}\n  ${obsLine}`
       )
     }
     expect(row.passed).toBe(true)

@@ -2,11 +2,111 @@
  * 偏好与了解（Personalization）Background 消息契约。
  */
 
+import { z } from 'zod'
+
 import type { BackgroundMessageScope } from '@/core/messaging/constants'
 import type { DeletePortraitUnderstandingMode } from '@/core/preferences/delete-portrait-understanding-mode'
 import type { PreferenceImportCandidate } from '@/core/preferences/parse-preference-import'
 import type { UserPreferenceRecord } from '@/core/preferences/user-preference'
 import type { PortraitFactRecord } from '@/core/portrait/portrait-facts'
+
+/** DELETE_PORTRAIT_UNDERSTANDING.mode 闭集 */
+export const DeletePortraitUnderstandingModeSchema = z.enum([
+  'soft',
+  'commit_tombstone',
+  'undo',
+  'immediate'
+])
+
+/** CREATE_USER_PREFERENCE payload */
+export const CreateUserPreferencePayloadSchema = z.object({
+  text: z.string(),
+  chips: z.array(z.string()).optional()
+})
+
+export function parseCreateUserPreferencePayload(
+  value: unknown
+): z.infer<typeof CreateUserPreferencePayloadSchema> {
+  return CreateUserPreferencePayloadSchema.parse(value)
+}
+
+/** UPDATE_USER_PREFERENCE payload */
+export const UpdateUserPreferencePayloadSchema = z.object({
+  id: z.string().min(1),
+  text: z.string(),
+  chips: z.array(z.string()).optional()
+})
+
+export function parseUpdateUserPreferencePayload(
+  value: unknown
+): z.infer<typeof UpdateUserPreferencePayloadSchema> {
+  return UpdateUserPreferencePayloadSchema.parse(value)
+}
+
+/** DELETE_USER_PREFERENCE payload */
+export const DeleteUserPreferencePayloadSchema = z.object({
+  id: z.string().min(1),
+  alsoDeleteChips: z.boolean().optional()
+})
+
+export function parseDeleteUserPreferencePayload(
+  value: unknown
+): z.infer<typeof DeleteUserPreferencePayloadSchema> {
+  return DeleteUserPreferencePayloadSchema.parse(value)
+}
+
+/** DELETE_PORTRAIT_UNDERSTANDING payload（restoreFact 结构由 handler 再校验） */
+export const DeletePortraitUnderstandingPayloadSchema = z.object({
+  factId: z.string().min(1),
+  mode: DeletePortraitUnderstandingModeSchema,
+  restoreFact: z.unknown().optional()
+})
+
+export function parseDeletePortraitUnderstandingPayload(
+  value: unknown
+): z.infer<typeof DeletePortraitUnderstandingPayloadSchema> {
+  return DeletePortraitUnderstandingPayloadSchema.parse(value)
+}
+
+/** PARSE_PREFERENCE_IMPORT payload */
+export const ParsePreferenceImportPayloadSchema = z.object({
+  text: z.string(),
+  confirmAi: z.boolean().optional(),
+  localOnly: z.boolean().optional(),
+  locale: z.enum(['en', 'zh_CN']).optional()
+})
+
+export function parseParsePreferenceImportPayload(
+  value: unknown
+): z.infer<typeof ParsePreferenceImportPayloadSchema> {
+  return ParsePreferenceImportPayloadSchema.parse(value)
+}
+
+/** OPTIMIZE_PREFERENCE_TEXT payload */
+export const OptimizePreferenceTextPayloadSchema = z.object({
+  text: z.string(),
+  confirmAi: z.literal(true),
+  locale: z.enum(['en', 'zh_CN']).optional()
+})
+
+export function parseOptimizePreferenceTextPayload(
+  value: unknown
+): z.infer<typeof OptimizePreferenceTextPayloadSchema> {
+  return OptimizePreferenceTextPayloadSchema.parse(value)
+}
+
+/** EXPORT_PERSONALIZATION 可选 payload */
+export const ExportPersonalizationPayloadSchema = z
+  .object({
+    includeBehaviorSummaries: z.boolean().optional()
+  })
+  .optional()
+
+export function parseExportPersonalizationPayload(
+  value: unknown
+): z.infer<typeof ExportPersonalizationPayloadSchema> {
+  return ExportPersonalizationPayloadSchema.parse(value)
+}
 
 export type ListUserPreferencesMessage = {
   scope: BackgroundMessageScope

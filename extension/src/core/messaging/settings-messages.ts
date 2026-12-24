@@ -1,6 +1,31 @@
+import { FORCE_FRESH_REASONS } from '@/core/data-service/force-fresh-reason'
 import type { UserSettings } from '@/core/settings/user-settings'
+import { UserSettingsPatchSchema } from '@/core/settings/user-settings'
 import type { BackgroundMessageScope } from '@/core/messaging/constants'
 import { z } from 'zod'
+
+/** UPDATE_USER_SETTINGS payload（局部 patch） */
+export const UpdateUserSettingsPayloadSchema = UserSettingsPatchSchema
+
+export function parseUpdateUserSettingsPayload(
+  value: unknown
+): z.infer<typeof UpdateUserSettingsPayloadSchema> {
+  return UpdateUserSettingsPayloadSchema.parse(value)
+}
+
+/** GET_AI_HOSTED_QUOTA 可选 payload */
+export const GetAiHostedQuotaPayloadSchema = z
+  .object({
+    refresh: z.boolean().optional(),
+    forceReason: z.enum(FORCE_FRESH_REASONS).optional()
+  })
+  .optional()
+
+export function parseGetAiHostedQuotaPayload(
+  value: unknown
+): z.infer<typeof GetAiHostedQuotaPayloadSchema> {
+  return GetAiHostedQuotaPayloadSchema.parse(value)
+}
 
 /** Settings 面向 UI 的稳定错误码。 */
 export const SettingsErrorCodeSchema = z.enum([

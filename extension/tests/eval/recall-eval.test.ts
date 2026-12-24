@@ -20,8 +20,13 @@ describe('recall-eval', () => {
     const report = runRecallEval([evalCase])
     const row = report.cases[0]
     if (!row?.passed) {
+      const obs = row?.failureObservation
+      const obsLine =
+        obs === undefined
+          ? `${evalCase.id}: failureObservation missing`
+          : formatEvalFailureObservationLine(evalCase.id, obs)
       throw new Error(
-        `must ${evalCase.id} clue="${evalCase.clue}": ${row?.detail ?? 'no result'}\n  ${formatEvalFailureObservationLine(evalCase.id, row?.failureObservation)}`
+        `must ${evalCase.id} clue="${evalCase.clue}": ${row?.detail ?? 'no result'}\n  ${obsLine}`
       )
     }
     expect(row.passed).toBe(true)

@@ -2142,7 +2142,8 @@ async function handleIncrementalMemorySyncUnlocked(options?: {
           )
           return {
             ok: false,
-            errorCode: mediaWait.lastErrorCode ?? 'SYNC_INCREMENTAL_FAILED',
+            // 响应 errorCode 闭集；媒体归因码进 error / runtime.lastErrorCode
+            errorCode: 'SYNC_INCREMENTAL_FAILED',
             error: mediaError
           }
         }

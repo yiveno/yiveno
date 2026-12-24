@@ -358,6 +358,9 @@ describe('SET_SYNC_ENABLED / 增量 sync_runtime 写入', () => {
     syncPrefsState = { enabled: true }
     const result = await handleIncrementalMemorySync({ userInitiated: true })
     expect(result.ok).toBe(false)
+    if (result.ok) {
+      throw new Error('expected media_timeout failure')
+    }
     expect(result.error).toBe('media_timeout')
     expect(waitMediaQueuesForUserSync).toHaveBeenCalled()
     expect(runtimeWrites.at(-1)).toMatchObject({

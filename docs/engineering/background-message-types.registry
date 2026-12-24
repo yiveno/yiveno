@@ -1,7 +1,7 @@
 # Background message types（SW dispatch registry）
 #
-# 权威：须与 message-handler.ts switch cases 一一对应。
-# 新增 type：先改 core/messaging/* → handler → 本文件 → 产品文档 §4（若属核心表）。
+# 权威：须与 extension/src/background/message-map.ts 注册行一一对应。
+# 新增 type：先改 core/messaging/* → message-map → 本文件 → 产品文档 §4（若属核心表）。
 # 校验：bun run doc:check
 #
 

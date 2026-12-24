@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { FORCE_FRESH_REASONS } from '@/core/data-service/force-fresh-reason'
 import type { AccountBinding } from '@/core/identity/local-profile'
 import type { SubscriptionSnapshot } from '@/core/identity/subscription-snapshot'
 import type { SyncPrefs } from '@/core/identity/sync-prefs'
@@ -77,17 +78,26 @@ export type AuthSignInResponse =
       error?: string
     }
 
+/** AUTH_SIGN_OUT payload */
+export const AuthSignOutPayloadSchema = z.object({
+  mode: AuthSignOutModeSchema,
+  /**
+   * true = 旧口径 A：删账号桶摘录、书签回迁；
+   * false / 缺省 = 全量回迁（与 clear_local 不同）。
+   */
+  deleteLocalExcerpts: z.boolean().optional()
+})
+
+export type AuthSignOutPayload = z.infer<typeof AuthSignOutPayloadSchema>
+
+export function parseAuthSignOutPayload(value: unknown): AuthSignOutPayload {
+  return AuthSignOutPayloadSchema.parse(value)
+}
+
 export type AuthSignOutMessage = {
   scope: BackgroundMessageScope
   type: 'AUTH_SIGN_OUT'
-  payload: {
-    mode: AuthSignOutMode
-    /**
-     * true = 旧口径 A：删账号桶摘录、书签回迁；
-     * false / 缺省 = 全量回迁（与 clear_local 不同）。
-     */
-    deleteLocalExcerpts?: boolean
-  }
+  payload: AuthSignOutPayload
 }
 
 export type AuthSignOutResponse =
@@ -845,3 +855,128 @@ export type AccountSyncBackgroundResponse =
   | GetPreferredNameResponse
   | UpdatePreferredNameResponse
   | CreateBillingPortalSessionResponse
+
+const ForceFreshReasonSchema = z.enum(FORCE_FRESH_REASONS)
+
+/** GET_SYNC_STATUS 可选 payload */
+export const GetSyncStatusPayloadSchema = z
+  .object({
+    includeRemote: z.boolean().optional()
+  })
+  .optional()
+
+export function parseGetSyncStatusPayload(
+  value: unknown
+): z.infer<typeof GetSyncStatusPayloadSchema> {
+  return GetSyncStatusPayloadSchema.parse(value)
+}
+
+/** RESOLVE_LOGIN_MIGRATION payload */
+export const ResolveLoginMigrationPayloadSchema = z.object({
+  action: LoginMigrationActionSchema
+})
+
+export function parseResolveLoginMigrationPayload(
+  value: unknown
+): z.infer<typeof ResolveLoginMigrationPayloadSchema> {
+  return ResolveLoginMigrationPayloadSchema.parse(value)
+}
+
+/** SET_SYNC_ENABLED payload */
+export const SetSyncEnabledPayloadSchema = z.object({
+  enabled: z.boolean()
+})
+
+export function parseSetSyncEnabledPayload(
+  value: unknown
+): z.infer<typeof SetSyncEnabledPayloadSchema> {
+  return SetSyncEnabledPayloadSchema.parse(value)
+}
+
+/** SET_MCP_READ_ONLY payload */
+export const SetMcpReadOnlyPayloadSchema = z.object({
+  enabled: z.boolean()
+})
+
+export function parseSetMcpReadOnlyPayload(
+  value: unknown
+): z.infer<typeof SetMcpReadOnlyPayloadSchema> {
+  return SetMcpReadOnlyPayloadSchema.parse(value)
+}
+
+/** RUN_INCREMENTAL_MEMORY_SYNC 可选 payload */
+export const RunIncrementalMemorySyncPayloadSchema = z
+  .object({
+    flushMediaUploadForSignOut: z.boolean().optional(),
+    userInitiated: z.boolean().optional()
+  })
+  .optional()
+
+export function parseRunIncrementalMemorySyncPayload(
+  value: unknown
+): z.infer<typeof RunIncrementalMemorySyncPayloadSchema> {
+  return RunIncrementalMemorySyncPayloadSchema.parse(value)
+}
+
+/** GET_SUBSCRIPTION_STATUS 可选 payload */
+export const GetSubscriptionStatusPayloadSchema = z
+  .object({
+    refresh: z.boolean().optional(),
+    forceReason: ForceFreshReasonSchema.optional(),
+    reconcile: z.boolean().optional()
+  })
+  .optional()
+
+export function parseGetSubscriptionStatusPayload(
+  value: unknown
+): z.infer<typeof GetSubscriptionStatusPayloadSchema> {
+  return GetSubscriptionStatusPayloadSchema.parse(value)
+}
+
+/** RENAME_ACCOUNT_DEVICE payload */
+export const RenameAccountDevicePayloadSchema = z.object({
+  deviceId: z.string().min(1),
+  name: z.string().min(1)
+})
+
+export function parseRenameAccountDevicePayload(
+  value: unknown
+): z.infer<typeof RenameAccountDevicePayloadSchema> {
+  return RenameAccountDevicePayloadSchema.parse(value)
+}
+
+/** REVOKE_ACCOUNT_DEVICE payload */
+export const RevokeAccountDevicePayloadSchema = z.object({
+  deviceId: z.string().min(1)
+})
+
+export function parseRevokeAccountDevicePayload(
+  value: unknown
+): z.infer<typeof RevokeAccountDevicePayloadSchema> {
+  return RevokeAccountDevicePayloadSchema.parse(value)
+}
+
+/** GET_PREFERRED_NAME 可选 payload */
+export const GetPreferredNamePayloadSchema = z
+  .object({
+    refresh: z.boolean().optional(),
+    forceReason: ForceFreshReasonSchema.optional()
+  })
+  .optional()
+
+export function parseGetPreferredNamePayload(
+  value: unknown
+): z.infer<typeof GetPreferredNamePayloadSchema> {
+  return GetPreferredNamePayloadSchema.parse(value)
+}
+
+/** UPDATE_PREFERRED_NAME payload */
+export const UpdatePreferredNamePayloadSchema = z.object({
+  preferredName: z.string()
+})
+
+export function parseUpdatePreferredNamePayload(
+  value: unknown
+): z.infer<typeof UpdatePreferredNamePayloadSchema> {
+  return UpdatePreferredNamePayloadSchema.parse(value)
+}

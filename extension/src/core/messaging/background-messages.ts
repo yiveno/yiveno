@@ -104,6 +104,9 @@ export type BackgroundMessage =
   | PreferenceBackgroundMessage
   | DebugBackgroundMessage
 
+/** Background 消息 type 字面量联合（与 MESSAGE_MAP / callBackground 对齐）。 */
+export type BackgroundMessageType = BackgroundMessage['type']
+
 export type BackgroundMessageResponse =
   | PingBackgroundResponse
   | MemoryBackgroundResponse

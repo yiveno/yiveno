@@ -103,7 +103,8 @@ describe('handleBackgroundMessage', () => {
     await vi.waitFor(() => {
       expect(sendResponse).toHaveBeenCalledTimes(1)
     })
-    expect(ensureBackgroundBootstrappedMock).toHaveBeenCalledTimes(1)
+    // 查表未命中即返回；不 bootstrap
+    expect(ensureBackgroundBootstrappedMock).not.toHaveBeenCalled()
     expect(sendResponse.mock.calls[0]?.[0]).toEqual({
       ok: false,
       errorCode: 'UNKNOWN_MESSAGE_TYPE',

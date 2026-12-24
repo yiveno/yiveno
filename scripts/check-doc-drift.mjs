@@ -17,7 +17,8 @@ const docsRoot = resolveDocsRepoRoot(root)
 const docsAvailable = hasDocsRepo(docsRoot)
 
 const REGISTRY_PATH = join(root, 'docs/engineering/background-message-types.registry')
-const HANDLER_PATH = join(root, 'extension/src/background/handlers/message-handler.ts')
+const HANDLER_PATH = join(root, 'extension/src/background/message-map.ts')
+const LEGACY_HANDLER_PATH = join(root, 'extension/src/background/handlers/message-handler.ts')
 const PRODUCT_DOC_PATH = join(docsRoot, 'specs/product/Yiveno-产品文档-v4.0.md')
 const CURRENT_PATH = join(docsRoot, 'specs/product/CURRENT.md')
 const SESSION_BOOT_PATH = join(root, '.cursor/rules/session-boot.mdc')
@@ -54,6 +55,11 @@ function loadRegistry(path) {
 
 function extractHandlerTypes(source) {
   const types = new Set()
+  // message-map：type: 'FOO' 或 entry('FOO'
+  for (const match of source.matchAll(/(?:type:\s*|entry\(\s*)'([A-Z][A-Z0-9_]+)'/g)) {
+    types.add(match[1])
+  }
+  // 兼容残留 switch（message-handler 过渡期）
   for (const match of source.matchAll(/case\s+'([A-Z][A-Z0-9_]+)':/g)) {
     types.add(match[1])
   }
@@ -133,20 +139,28 @@ if (!existsSync(REGISTRY_PATH)) {
 } else {
   const registry = new Set(loadRegistry(REGISTRY_PATH))
   const handler = extractHandlerTypes(read(HANDLER_PATH))
+  // 若 message-handler 仍含 case 链，并入差集校验（防双源漂移）
+  if (existsSync(LEGACY_HANDLER_PATH)) {
+    for (const t of extractHandlerTypes(read(LEGACY_HANDLER_PATH))) {
+      handler.add(t)
+    }
+  }
   const schema = extractSchemaTypes(MESSAGING_SCHEMA_FILES)
 
   const registryOnly = diffOnlyIn(registry, handler)
   const handlerOnly = diffOnlyIn(handler, registry)
   if (registryOnly.length > 0) {
-    errors.push(`registry 多出（handler 无）: ${registryOnly.join(', ')}`)
+    errors.push(`registry 多出（message-map 无）: ${registryOnly.join(', ')}`)
   }
   if (handlerOnly.length > 0) {
-    errors.push(`handler 有但 registry 缺: ${handlerOnly.join(', ')}`)
+    errors.push(`message-map 有但 registry 缺: ${handlerOnly.join(', ')}`)
   }
 
   const handlerNotInSchema = diffOnlyIn(handler, schema)
   if (handlerNotInSchema.length > 0) {
-    errors.push(`handler case 在 messaging schema 中无 type 定义: ${handlerNotInSchema.join(', ')}`)
+    errors.push(
+      `message-map type 在 messaging schema 中无 type 定义: ${handlerNotInSchema.join(', ')}`
+    )
   }
 
   if (docsAvailable && existsSync(PRODUCT_DOC_PATH)) {
@@ -199,7 +213,7 @@ if (errors.length > 0) {
     console.error(`  - ${line}`)
   }
   console.error(
-    '\n修复：新增 message type 时同步 registry、core/messaging/*、message-handler、产品文档 §4（若属核心表）。'
+    '\n修复：新增 message type 时同步 registry、core/messaging/*、message-map、产品文档 §4（若属核心表）。'
   )
   process.exit(1)
 }

@@ -1021,3 +1021,34 @@ export function parseUnderstandDecomposePayload(value: unknown): {
     ? { clue: parsed.clue }
     : { clue: parsed.clue, paths: parsed.paths }
 }
+
+/** DEV_COLD_MEMORY_LATENCY 可选 payload */
+export const ColdMemoryLatencyPayloadSchema = z
+  .object({
+    clue: z.string().optional()
+  })
+  .optional()
+
+export function parseColdMemoryLatencyPayload(
+  value: unknown
+): z.infer<typeof ColdMemoryLatencyPayloadSchema> {
+  return ColdMemoryLatencyPayloadSchema.parse(value)
+}
+
+/** DEV_PROBE_SAMPLE payload（原始样本字典） */
+export const ProbeSamplePayloadSchema = z.record(z.string(), z.unknown())
+
+export function parseProbeSamplePayload(value: unknown): z.infer<typeof ProbeSamplePayloadSchema> {
+  return ProbeSamplePayloadSchema.parse(value)
+}
+
+/** DEV_PROBE_SET_WRITE_TOKEN payload */
+export const ProbeSetWriteTokenPayloadSchema = z.object({
+  token: z.string()
+})
+
+export function parseProbeSetWriteTokenPayload(
+  value: unknown
+): z.infer<typeof ProbeSetWriteTokenPayloadSchema> {
+  return ProbeSetWriteTokenPayloadSchema.parse(value)
+}
