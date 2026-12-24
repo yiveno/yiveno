@@ -101,12 +101,15 @@ function countDueCloudPendingRefs(
   const nowIso = new Date().toISOString()
   let n = 0
   for (const ref of refs) {
-    if (
-      ref.status === 'cloud_pending' &&
-      ref.deletedAt == null &&
-      ref.blobSha256 != null &&
-      (ref.nextRetryAt == null || ref.nextRetryAt <= nowIso)
-    ) {
+    if (ref.deletedAt != null || ref.blobSha256 == null) {
+      continue
+    }
+    // 进行中也计入剩余，避免 wait 误以为已排空
+    if (ref.status === 'cloud_fetching') {
+      n += 1
+      continue
+    }
+    if (ref.status === 'cloud_pending' && (ref.nextRetryAt == null || ref.nextRetryAt <= nowIso)) {
       n += 1
     }
   }
@@ -278,6 +281,7 @@ export async function waitMediaQueuesForUserSync(
     let progressed = false
     let allUploadRetry = false
     let allDownloadRetry = false
+    let downloadLastReasonCode: string | undefined
 
     const uploadBatch = await collectMediaUploadWork(
       options.ownerId,
@@ -305,6 +309,9 @@ export async function waitMediaQueuesForUserSync(
       if (downloadOutcomes.some(outcome => outcome === 'ok' || outcome === 'dead')) {
         progressed = true
       }
+      if (allDownloadRetry) {
+        downloadLastReasonCode = 'media_download_retry'
+      }
     }
 
     if (allUploadRetry || allDownloadRetry) {
@@ -312,7 +319,9 @@ export async function waitMediaQueuesForUserSync(
       await report(snap.total)
       const prefsAfter = await getSyncPrefs()
       const lastErrorCode =
-        prefsAfter.mediaPushBackoff?.lastErrorCode ?? prefsAfter.mediaPullBackoff?.lastErrorCode
+        prefsAfter.mediaPushBackoff?.lastErrorCode ??
+        prefsAfter.mediaPullBackoff?.lastErrorCode ??
+        downloadLastReasonCode
       logger.warn('MemorySync', '媒体队列本轮全 retry，停止等待', {
         allUploadRetry,
         allDownloadRetry,

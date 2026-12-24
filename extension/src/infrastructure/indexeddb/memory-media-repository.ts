@@ -1518,13 +1518,22 @@ export class MemoryMediaRepository {
     )
   }
 
+  /**
+   * 云拉失败落态：
+   * - `requeue: true`（或缺省且 nextRetryAt 非强制耗尽）→ `cloud_pending`，队列可再认领
+   * - `requeue: false` → `cloud_failed`（耗尽 / 校验死；须用户显式重试）
+   * 禁止把可重试项留在 `cloud_fetching`。
+   */
   async markCloudRefFailed(input: {
     refId: string
     failureCode: MemoryMediaFailureCode
     nextRetryAt: string | null
+    /** 默认 true：回 cloud_pending；耗尽/死错误传 false */
+    requeue?: boolean
   }): Promise<void> {
     await this.ensureReady()
     const nowIso = new Date().toISOString()
+    const requeue = input.requeue !== false
     await indexedDBManager.withTransaction(
       MEMORY_MEDIA_REF_STORE,
       'readwrite',
@@ -1536,9 +1545,36 @@ export class MemoryMediaRepository {
         }
         const next: MemoryMediaRefRecord = {
           ...existing,
-          status: 'cloud_failed',
+          status: requeue ? 'cloud_pending' : 'cloud_failed',
           failureCode: input.failureCode,
           nextRetryAt: input.nextRetryAt,
+          updatedAt: nowIso
+        }
+        await requestToPromise(store.put(next))
+      }
+    )
+  }
+
+  /**
+   * 门禁软失败（未开同步 / 未 ack / 非 Pro / 无 token）：
+   * 从 `cloud_fetching` 放回 `cloud_pending`，清 nextRetryAt，便于门打开后立刻再认领。
+   */
+  async releaseCloudFetchingToPending(refId: string): Promise<void> {
+    await this.ensureReady()
+    const nowIso = new Date().toISOString()
+    await indexedDBManager.withTransaction(
+      MEMORY_MEDIA_REF_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_MEDIA_REF_STORE)
+        const existing = parseRefRecord(await requestToPromise(store.get(refId)))
+        if (!existing || existing.status !== 'cloud_fetching') {
+          return
+        }
+        const next: MemoryMediaRefRecord = {
+          ...existing,
+          status: 'cloud_pending',
+          nextRetryAt: null,
           updatedAt: nowIso
         }
         await requestToPromise(store.put(next))

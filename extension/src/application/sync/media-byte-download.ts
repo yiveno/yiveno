@@ -37,16 +37,17 @@ function isQuotaError(error: unknown): boolean {
   return name === 'QuotaExceededError' || /quota/i.test(message) || /QuotaExceeded/i.test(message)
 }
 
-function nextRetryIso(attemptCount: number): string | null {
+/** 可重试退避：首败立刻可认领；其后 5s / 20s；超限 exhausted。 */
+function nextCloudRetry(attemptCount: number): { nextRetryAt: string | null; exhausted: boolean } {
   const extra = Math.max(0, attemptCount - 1)
   if (extra > MEMORY_MEDIA_RETRY_MAX_EXTRA) {
-    return null
+    return { nextRetryAt: null, exhausted: true }
   }
   if (extra === 0) {
-    return null
+    return { nextRetryAt: null, exhausted: false }
   }
   const delayMs = extra === 1 ? 5_000 : 20_000
-  return new Date(Date.now() + delayMs).toISOString()
+  return { nextRetryAt: new Date(Date.now() + delayMs).toISOString(), exhausted: false }
 }
 
 async function requireToken(): Promise<string | null> {
@@ -54,34 +55,52 @@ async function requireToken(): Promise<string | null> {
   return device?.deviceToken ?? null
 }
 
+/** 门禁未开：放回 cloud_pending，避免卡死在 cloud_fetching。 */
+async function softGateRetry(refId: string): Promise<'retry'> {
+  await memoryMediaRepository.releaseCloudFetchingToPending(refId)
+  return 'retry'
+}
+
 /** 拉取并落库单条 cloud_fetching ref。 */
 export async function downloadCloudMediaRef(
   ref: MemoryMediaRefRecord
 ): Promise<'ok' | 'retry' | 'dead'> {
   if (!ref.blobSha256) {
+    await memoryMediaRepository.markCloudRefFailed({
+      refId: ref.id,
+      failureCode: 'decode_failed',
+      nextRetryAt: null,
+      requeue: false
+    })
     return 'dead'
   }
   const prefs = await getSyncPrefs()
   if (!prefs.enabled) {
-    return 'retry'
+    return softGateRetry(ref.id)
   }
   if (!hasAckedImageSyncPrivacy(await getPrivacyPrefs())) {
-    return 'retry'
+    return softGateRetry(ref.id)
   }
   if (!(await isProActiveFromSnapshot())) {
-    return 'retry'
+    return softGateRetry(ref.id)
   }
   if (pullQuotaFused) {
-    return 'retry'
+    return softGateRetry(ref.id)
   }
 
   const token = await requireToken()
   if (!token) {
-    return 'retry'
+    return softGateRetry(ref.id)
   }
 
   const stub = await memoryMediaRepository.getBlob(ref.ownerId, ref.blobSha256)
   if (!stub) {
+    await memoryMediaRepository.markCloudRefFailed({
+      refId: ref.id,
+      failureCode: 'decode_failed',
+      nextRetryAt: null,
+      requeue: false
+    })
     return 'dead'
   }
   const expectedSha = ref.blobSha256
@@ -100,7 +119,8 @@ export async function downloadCloudMediaRef(
       await memoryMediaRepository.markCloudRefFailed({
         refId: ref.id,
         failureCode: 'decode_failed',
-        nextRetryAt: nextRetryIso(ref.attemptCount)
+        nextRetryAt: null,
+        requeue: false
       })
       return 'dead'
     }
@@ -132,9 +152,10 @@ export async function downloadCloudMediaRef(
             await memoryMediaRepository.markCloudRefFailed({
               refId: ref.id,
               failureCode: 'quota_exceeded',
-              nextRetryAt: null
+              nextRetryAt: null,
+              requeue: false
             })
-            return 'retry'
+            return 'dead'
           }
           throw retryError
         }
@@ -146,13 +167,19 @@ export async function downloadCloudMediaRef(
     return 'ok'
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error)
-    logger.warn('MemorySync', '云媒体字节下拉失败', { refId: ref.id, error: msg })
+    logger.warn('MemorySync', '云媒体字节下拉失败', {
+      refId: ref.id,
+      reasonCode: msg.startsWith('r2_get_failed_') ? msg : 'media_download_failed',
+      error: msg
+    })
     recordExtensionMediaSyncProbe('download_failed')
+    const retry = nextCloudRetry(ref.attemptCount)
     await memoryMediaRepository.markCloudRefFailed({
       refId: ref.id,
       failureCode: 'network_retryable',
-      nextRetryAt: nextRetryIso(ref.attemptCount)
+      nextRetryAt: retry.nextRetryAt,
+      requeue: !retry.exhausted
     })
-    return 'retry'
+    return retry.exhausted ? 'dead' : 'retry'
   }
 }
