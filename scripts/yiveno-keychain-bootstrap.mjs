@@ -4,18 +4,51 @@
  * 机密仍仅存在本机 Keychain 文件；production 不走路径。
  */
 
+import { realpathSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
+import path from 'node:path'
 
 import { yivenoKeychainExists, yivenoKeychainPath } from './yiveno-keychain-path.mjs'
 
-/** @returns {string[]} */
-function listUserKeychainPaths() {
+/** @param {string} raw */
+function normalizeKeychainPath(raw) {
+  const stripped = raw.trim().replace(/^"|"$/gu, '')
+  if (!stripped) return ''
+  try {
+    return realpathSync(stripped)
+  } catch {
+    return path.resolve(stripped)
+  }
+}
+
+/**
+ * @returns {{ ok: true, paths: string[] } | { ok: false, reason: string }}
+ */
+export function readUserKeychainSearchList() {
   const list = spawnSync('security', ['list-keychains', '-d', 'user'], { encoding: 'utf8' })
-  if (list.status !== 0) return []
-  return (list.stdout ?? '')
+  if (list.status !== 0) {
+    const hint = (list.stderr ?? list.stdout ?? '').trim()
+    return {
+      ok: false,
+      reason: `list-keychains 读取失败，已中止写入搜索列表（避免覆盖登录/iCloud）: ${hint.slice(0, 200)}`
+    }
+  }
+  const paths = (list.stdout ?? '')
     .split(/\r?\n/u)
-    .map(line => line.trim().replace(/^"|"$/gu, ''))
+    .map(line => normalizeKeychainPath(line))
     .filter(Boolean)
+  return { ok: true, paths }
+}
+
+/**
+ * @param {string} kcPath
+ * @param {string[]} existing
+ * @returns {string[]}
+ */
+function buildSearchListWithYiveno(kcPath, existing) {
+  const normalizedKc = normalizeKeychainPath(kcPath)
+  const withoutDup = existing.filter(p => normalizeKeychainPath(p) !== normalizedKc)
+  return [...withoutDup, normalizedKc]
 }
 
 /**
@@ -47,15 +80,24 @@ export function ensureYivenoKeychainReady() {
     }
   }
 
-  const existing = listUserKeychainPaths()
-  const normalizedKc = kcPath
-  if (!existing.includes(normalizedKc)) {
-    const searchOrder = [normalizedKc, ...existing.filter(p => p !== normalizedKc)]
+  const listed = readUserKeychainSearchList()
+  if (!listed.ok) {
+    return listed
+  }
+
+  const normalizedKc = normalizeKeychainPath(kcPath)
+  const alreadyInList = listed.paths.some(p => normalizeKeychainPath(p) === normalizedKc)
+  if (!alreadyInList) {
+    const searchOrder = buildSearchListWithYiveno(kcPath, listed.paths)
     const set = spawnSync('security', ['list-keychains', '-d', 'user', '-s', ...searchOrder], {
       encoding: 'utf8'
     })
     if (set.status !== 0) {
-      return { ok: false, reason: 'list-keychains -s failed（无法加入搜索列表）' }
+      const hint = (set.stderr ?? set.stdout ?? '').trim()
+      return {
+        ok: false,
+        reason: `list-keychains -s failed（无法加入搜索列表）: ${hint.slice(0, 200)}`
+      }
     }
   }
 

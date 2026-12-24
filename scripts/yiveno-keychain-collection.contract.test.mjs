@@ -29,4 +29,15 @@ describe('yiveno-keychain-collection', () => {
     expect(raw).toContain("'-k',")
     expect(raw).toContain('ensureYivenoKeychainReady')
   })
+
+  test('bootstrap 读取搜索列表失败时不 -s，追加时保留原有再挂 yiveno', () => {
+    const raw = fs.readFileSync(
+      path.join(import.meta.dirname, 'yiveno-keychain-bootstrap.mjs'),
+      'utf8'
+    )
+    expect(raw).toContain('readUserKeychainSearchList')
+    expect(raw).toContain('已中止写入搜索列表')
+    expect(raw).toContain('buildSearchListWithYiveno')
+    expect(raw).toMatch(/\[\.\.\.withoutDup,\s*normalizedKc\]/u)
+  })
 })
