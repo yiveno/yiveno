@@ -4,6 +4,7 @@
  * 条目删除后 id 不再入候选池 → 冷却记录自然失效（孤儿键随过期修剪）。
  */
 
+import { STORAGE_KEYS } from '@yiveno/types'
 import {
   readChromeStorageLocal,
   writeChromeStorageLocal,
@@ -13,7 +14,7 @@ import {
 /** 与内容门「近 7 天排除」同窗：刚回响过的旧存 7 天内不再弹。 */
 export const CAPTURE_ECHO_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000
 
-export const CAPTURE_ECHO_COOLDOWN_STORAGE_KEY = 'yiveno.captureEchoCooldown' as const
+export const CAPTURE_ECHO_COOLDOWN_STORAGE_KEY = STORAGE_KEYS.CAPTURE_ECHO_COOLDOWN
 
 /** id → 上次回响时刻（ISO）。 */
 export type CaptureEchoCooldownBag = {

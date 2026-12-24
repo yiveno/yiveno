@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { PushBackoffStateSchema } from '@/core/identity/sync-push-backoff'
+import { STORAGE_KEYS } from '@yiveno/types'
 import {
   PushDeadLetterEntrySchema,
   PushDeadLettersSchema
@@ -53,7 +54,7 @@ export const SyncPrefsSchema = z.object({
 export type SyncPrefs = z.infer<typeof SyncPrefsSchema>
 
 /** chrome.storage.local 键名。 */
-export const SYNC_PREFS_STORAGE_KEY = 'yiveno:sync_prefs' as const
+export const SYNC_PREFS_STORAGE_KEY = STORAGE_KEYS.SYNC_PREFS
 
 /** 默认同步偏好（不同步）。 */
 export function createDefaultSyncPrefs(): SyncPrefs {

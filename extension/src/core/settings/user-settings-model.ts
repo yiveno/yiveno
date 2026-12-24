@@ -7,6 +7,7 @@
 import type { UiLocalePreference } from '@/core/i18n/ui-locale'
 import type { AccentPreference } from '@/core/settings/accent-preference'
 import type { ColorModePreference } from '@/core/settings/color-mode'
+import { STORAGE_KEYS } from '@yiveno/types'
 import {
   DEFAULT_SELECTION_TOOLBAR_ACTIONS,
   type SelectionToolbarActionConfig
@@ -15,7 +16,7 @@ import {
 export { normalizePreferredName, PREFERRED_NAME_MAX_LENGTH } from '@/core/identity/preferred-name'
 
 /** chrome.storage.local 中的用户设置键。 */
-export const USER_SETTINGS_STORAGE_KEY = 'yiveno.userSettings' as const
+export const USER_SETTINGS_STORAGE_KEY = STORAGE_KEYS.USER_SETTINGS
 
 /** 用户可配置项（Settings 页写入）。 */
 export type UserSettings = {

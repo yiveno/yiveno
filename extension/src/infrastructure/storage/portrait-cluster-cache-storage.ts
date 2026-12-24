@@ -4,13 +4,14 @@
 
 import { z } from 'zod'
 
+import { STORAGE_KEYS } from '@yiveno/types'
 import {
   readChromeStorageLocal,
   removeChromeStorageLocal,
   writeChromeStorageLocal
 } from '@/infrastructure/storage/chrome-storage-local'
 
-export const PORTRAIT_CLUSTER_CACHE_STORAGE_KEY = 'yiveno.portraitClusterCache' as const
+export const PORTRAIT_CLUSTER_CACHE_STORAGE_KEY = STORAGE_KEYS.PORTRAIT_CLUSTER_CACHE
 
 const clusterSchema = z.object({
   label: z.string(),

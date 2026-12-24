@@ -63,6 +63,8 @@ const GLOBAL_OR_NON_ACCOUNT_KEYS: Readonly<Record<string, string>> = {
   'yiveno.link_status_sweep': 'chrome.alarms 名',
   'yiveno.excerpt-media-fetch': 'chrome.alarms 名',
   'yiveno.chrome_bookmark_repair': 'chrome.alarms 名',
+  'yiveno.media-byte-download': 'chrome.alarms 名（媒体字节下拉）',
+  'yiveno.media-byte-upload': 'chrome.alarms 名（媒体字节上传）',
   'yiveno.gettingStartedTabId': '扩展页 tab 跟踪（设备级 UI）',
   'yiveno.settingsTabId': '扩展页 tab 跟踪',
   'yiveno.vaultTabId': '扩展页 tab 跟踪',

@@ -17,13 +17,13 @@ import {
   removeChromeStorageSession,
   writeChromeStorageSession
 } from '@/infrastructure/storage/chrome-storage-session'
-import { WORKER_ROUTES } from '@yiveno/types'
+import { STORAGE_KEYS, WORKER_ROUTES } from '@yiveno/types'
 
 /** 托管配额 GET 超时（毫秒）。 */
 export const HOSTED_QUOTA_FETCH_TIMEOUT_MS = 10_000
 
 /** 托管配额 network/timeout 退避（session；账号级，退登须清）。 */
-export const HOSTED_QUOTA_BACKOFF_STORAGE_KEY = 'yiveno:hosted_quota_backoff'
+export const HOSTED_QUOTA_BACKOFF_STORAGE_KEY = STORAGE_KEYS.HOSTED_QUOTA_BACKOFF
 const BACKOFF_BASE_MS = 30_000
 const BACKOFF_CAP_MS = 300_000
 

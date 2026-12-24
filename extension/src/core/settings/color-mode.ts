@@ -1,3 +1,4 @@
+import { STORAGE_KEYS } from '@yiveno/types'
 /**
  * 颜色模式偏好与生效色方案（扩展全表面单点判定）。
  * 偏好存 UserSettings；生效态写 DOM `data-color-scheme`，供 dark.css / Logo / 注入面共用。
@@ -25,7 +26,7 @@ export const COLOR_SCHEME_DOM_ATTR = 'data-color-scheme' as const
  * 扩展页 localStorage 镜像键（同步可读，供 HTML 内联脚本首帧防闪）。
  * 与 chrome.storage 权威并存；缺省按 system。
  */
-export const COLOR_MODE_LOCAL_STORAGE_KEY = 'yiveno.colorModePreference' as const
+export const COLOR_MODE_LOCAL_STORAGE_KEY = STORAGE_KEYS.COLOR_MODE_PREFERENCE
 
 /** 解析未知值为偏好；非法 / 缺省 → system。 */
 export function parseColorModePreference(value: unknown): ColorModePreference {

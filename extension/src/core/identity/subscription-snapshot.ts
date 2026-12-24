@@ -1,4 +1,4 @@
-import { SUBSCRIPTION_TIERS, type BillingPlanId } from '@yiveno/types'
+import { STORAGE_KEYS, SUBSCRIPTION_TIERS, type BillingPlanId } from '@yiveno/types'
 import { z } from 'zod'
 
 export type { BillingPlanId }
@@ -56,7 +56,7 @@ export const SubscriptionSnapshotSchema = z.object({
 
 export type SubscriptionSnapshot = z.infer<typeof SubscriptionSnapshotSchema>
 
-export const SUBSCRIPTION_SNAPSHOT_STORAGE_KEY = 'yiveno.subscriptionSnapshot'
+export const SUBSCRIPTION_SNAPSHOT_STORAGE_KEY = STORAGE_KEYS.SUBSCRIPTION_SNAPSHOT
 
 /**
  * 本地订阅快照最长可信龄。

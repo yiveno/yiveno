@@ -18,6 +18,7 @@ import { getSessionEpoch, isSessionEpochCurrent } from '@/core/identity/session-
 import { shouldDiscardStaleEpochWrite } from '@/infrastructure/auth/session-epoch-guard'
 import { formatFlowError } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
+import { STORAGE_KEYS } from '@yiveno/types'
 import {
   readChromeStorageLocal,
   removeChromeStorageLocal,
@@ -25,7 +26,7 @@ import {
 } from '@/infrastructure/storage/chrome-storage-local'
 
 /** 与扩展 storage 既有 `yiveno.*` key 同族。 */
-export const EMBED_QUOTA_BREAKER_STORAGE_KEY = 'yiveno.embedQuotaBreaker'
+export const EMBED_QUOTA_BREAKER_STORAGE_KEY = STORAGE_KEYS.EMBED_QUOTA_BREAKER
 
 /** 配额快照 TTL：与 A2 embed 缓存对齐（5 分钟）。 */
 const QUOTA_SNAPSHOT_TTL_MS = 5 * 60 * 1000

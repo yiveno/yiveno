@@ -3,10 +3,11 @@
  * 退出 / 换号 / device invalid / 删号共用；设备级与全局级不登记。
  * 新增账号级缓存必须在此登记，否则契约测试拦截。
  *
- * storageKeys 用字面量（与各模块 STORAGE_KEY 常量对齐），避免测试 mock 掉
- * 常量导出后本模块初始化失败。
+ * 清单内 clearOnSignOut 完整 key 须出现在本表 storageKeys（契约测断言）。
+ * 值取自 @yiveno/types STORAGE_KEYS（跨端单点）。
  */
 
+import { STORAGE_KEYS } from '@yiveno/types'
 import { clearAsyncMemoryEmbeddingAccountState } from '@/application/memory/schedule-async-memory-embedding'
 import { clearAsyncMemoryLlmEnrichmentAccountState } from '@/application/memory/schedule-async-memory-llm-enrichment'
 import { clearMemoryDuplicateReuseCaches } from '@/application/memory/memory-duplicate-reuse-cache'
@@ -49,39 +50,39 @@ export type AccountScopedCacheClearer = {
 export const ACCOUNT_SCOPED_CACHE_CLEARERS: readonly AccountScopedCacheClearer[] = [
   {
     id: 'subscriptionSnapshot',
-    storageKeys: ['yiveno.subscriptionSnapshot'],
+    storageKeys: [STORAGE_KEYS.SUBSCRIPTION_SNAPSHOT],
     clear: () => clearSubscriptionSnapshot()
   },
   {
     id: 'accountDataEnvelopes',
     storageKeys: [
-      'yiveno.data.account.context',
-      'yiveno.data.account.subscription',
-      'yiveno.data.account.preferred_name',
-      'yiveno.data.ai.hosted_quota'
+      STORAGE_KEYS.DATA_ACCOUNT_CONTEXT,
+      STORAGE_KEYS.DATA_ACCOUNT_SUBSCRIPTION,
+      STORAGE_KEYS.DATA_ACCOUNT_PREFERRED_NAME,
+      STORAGE_KEYS.DATA_AI_HOSTED_QUOTA
     ],
     clear: () => clearAccountContextCaches()
   },
   {
     id: 'authValidationTimestamp',
-    storageKeys: ['yiveno:auth_last_validated_at', 'yiveno:auth_last_refreshed_at'],
+    storageKeys: [STORAGE_KEYS.AUTH_LAST_VALIDATED_AT, STORAGE_KEYS.AUTH_LAST_REFRESHED_AT],
     clear: () => clearAuthValidationTimestamp()
   },
   {
     id: 'syncPrefsAndRuntime',
-    storageKeys: ['yiveno:sync_prefs', 'yiveno:sync_runtime'],
+    storageKeys: [STORAGE_KEYS.SYNC_PREFS, STORAGE_KEYS.SYNC_RUNTIME],
     clear: async () => {
       await resetSyncPrefsToDefault()
     }
   },
   {
     id: 'hostedQuotaBackoff',
-    storageKeys: ['yiveno:hosted_quota_backoff'],
+    storageKeys: [STORAGE_KEYS.HOSTED_QUOTA_BACKOFF],
     clear: () => clearHostedQuotaBackoff()
   },
   {
     id: 'accountContextBackoff',
-    storageKeys: ['yiveno:account_context_backoff'],
+    storageKeys: [STORAGE_KEYS.ACCOUNT_CONTEXT_BACKOFF],
     clear: () => clearAccountContextBackoff()
   },
   {
@@ -93,12 +94,12 @@ export const ACCOUNT_SCOPED_CACHE_CLEARERS: readonly AccountScopedCacheClearer[]
   },
   {
     id: 'embedQuotaBreaker',
-    storageKeys: ['yiveno.embedQuotaBreaker'],
+    storageKeys: [STORAGE_KEYS.EMBED_QUOTA_BREAKER],
     clear: () => clearEmbedQuotaBreaker('account_session_cleared')
   },
   {
     id: 'embedTransientBreaker',
-    storageKeys: ['yiveno.embedTransientBreaker'],
+    storageKeys: [STORAGE_KEYS.EMBED_TRANSIENT_BREAKER],
     clear: () => clearEmbedTransientBreaker('account_session_cleared')
   },
   {
@@ -110,12 +111,12 @@ export const ACCOUNT_SCOPED_CACHE_CLEARERS: readonly AccountScopedCacheClearer[]
   },
   {
     id: 'portraitClusterCache',
-    storageKeys: ['yiveno.portraitClusterCache'],
+    storageKeys: [STORAGE_KEYS.PORTRAIT_CLUSTER_CACHE],
     clear: () => clearPortraitClusterCache()
   },
   {
     id: 'portraitNarrativeCache',
-    storageKeys: ['yiveno.portraitNarrativeCache'],
+    storageKeys: [STORAGE_KEYS.PORTRAIT_NARRATIVE_CACHE],
     clear: () => clearPortraitNarrativeCache()
   },
   {

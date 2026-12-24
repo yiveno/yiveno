@@ -3,9 +3,10 @@
  */
 
 import { z } from 'zod'
+import { STORAGE_KEYS } from '@yiveno/types'
 
 /** chrome.storage.local：试用令牌（与 device_session 解耦） */
-export const TRIAL_TOKEN_SESSION_STORAGE_KEY = 'yiveno:trial_token_session' as const
+export const TRIAL_TOKEN_SESSION_STORAGE_KEY = STORAGE_KEYS.TRIAL_TOKEN_SESSION
 
 export const TrialTokenSessionSchema = z.object({
   trialToken: z.string().min(1), // opaque ytt_ Bearer

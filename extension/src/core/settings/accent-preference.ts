@@ -1,3 +1,4 @@
+import { STORAGE_KEYS } from '@yiveno/types'
 /**
  * Accent 强调色预设（扩展 Appearance；与颜色模式正交）。
  * 偏好存 UserSettings；生效态写 DOM `data-accent`，供 accent.css / 注入面共用。
@@ -39,7 +40,7 @@ export const ACCENT_DOM_ATTR = 'data-accent' as const
  * 扩展页 localStorage 镜像键（同步可读，供 FOUC 脚本首帧防闪）。
  * 与 chrome.storage 权威并存；缺省按 sage。
  */
-export const ACCENT_LOCAL_STORAGE_KEY = 'yiveno.accentPreference' as const
+export const ACCENT_LOCAL_STORAGE_KEY = STORAGE_KEYS.ACCENT_PREFERENCE
 
 /** 各预设浅/深强调三元 + surface 染色三档（HCT 构建期；与 accent.css / dark.css 同源）。 */
 export const ACCENT_TOKEN_VALUES = {

@@ -157,7 +157,7 @@ describe('Side Panel chrome CLS · 源码契约', () => {
   const chip = read('../../ui/AppAccountIdentityChip.vue')
   const header = read('../../ui/AppPageHeader.vue')
   const composer = read('components/RecallComposer.vue')
-  const panel = read('SidePanel.vue')
+  const panel = read('components/SidePanelFloatDock.vue')
 
   it('身份：sizer max-content + icon 槽恒在；tools nowrap；禁 :has 藏槽', () => {
     expect(chip).toMatch(/min-width:\s*max-content/)

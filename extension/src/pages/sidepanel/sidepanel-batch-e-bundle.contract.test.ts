@@ -44,8 +44,11 @@ describe('Side Panel Batch E 包体积契约', () => {
 
   it('SidePanel 不静态引 application/voice-recall-open', () => {
     // 开面板走 session handoff；pick 纯函数仅 SW/application 侧用，勿静态拖进 Panel 包
-    expect(sidePanelSource).not.toContain('@/application/recall/voice-recall-open')
-    expect(sidePanelSource).not.toContain('@/core/recall/pick-voice-recall-open-candidate')
-    expect(sidePanelSource).toContain('@/infrastructure/storage/voice-recall-handoff-storage')
+    const voiceSource = readFileSync(join(dir, 'use-sidepanel-voice.ts'), 'utf8')
+    const pageSource = readFileSync(join(dir, 'use-sidepanel-page.ts'), 'utf8')
+    const combined = `${sidePanelSource}\n${pageSource}\n${voiceSource}`
+    expect(combined).not.toContain('@/application/recall/voice-recall-open')
+    expect(combined).not.toContain('@/core/recall/pick-voice-recall-open-candidate')
+    expect(voiceSource).toContain('@/infrastructure/storage/voice-recall-handoff-storage')
   })
 })

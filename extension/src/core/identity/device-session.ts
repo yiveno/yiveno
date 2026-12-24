@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { STORAGE_KEYS } from '@yiveno/types'
 
 /**
  * 扩展侧持久化的设备会话（D 方案 device token）。
@@ -28,7 +29,7 @@ export const DeviceSessionSchema = z.object({
 export type DeviceSession = z.infer<typeof DeviceSessionSchema>
 
 /** chrome.storage.local 键名（替换旧 `yiveno:auth_session`）。 */
-export const DEVICE_SESSION_STORAGE_KEY = 'yiveno:device_session' as const
+export const DEVICE_SESSION_STORAGE_KEY = STORAGE_KEYS.DEVICE_SESSION
 
 /** 日志用：只暴露 token 末 4 字符。 */
 export function maskDeviceTokenForLog(deviceToken: string): string {

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { STORAGE_KEYS } from '@yiveno/types'
 
 /** 本地身份 schema 版本；升级存储结构时递增。 */
 export const LOCAL_PROFILE_SCHEMA_VERSION = 1 as const
@@ -13,7 +14,7 @@ export const LocalProfileSchema = z.object({
 export type LocalProfile = z.infer<typeof LocalProfileSchema>
 
 /** chrome.storage.local 键名。 */
-export const LOCAL_PROFILE_STORAGE_KEY = 'yiveno:local_profile' as const
+export const LOCAL_PROFILE_STORAGE_KEY = STORAGE_KEYS.LOCAL_PROFILE
 
 /** OAuth 绑定后的账号关联（可选，未登录时不存在）。 */
 export const AccountBindingSchema = z.object({
@@ -23,7 +24,7 @@ export const AccountBindingSchema = z.object({
 
 export type AccountBinding = z.infer<typeof AccountBindingSchema>
 
-export const ACCOUNT_BINDING_STORAGE_KEY = 'yiveno:account_binding' as const
+export const ACCOUNT_BINDING_STORAGE_KEY = STORAGE_KEYS.ACCOUNT_BINDING
 
 /**
  * 解析当前数据归属 ID。

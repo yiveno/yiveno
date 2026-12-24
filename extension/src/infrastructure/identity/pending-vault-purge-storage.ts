@@ -6,6 +6,7 @@ import { z } from 'zod'
 
 import { normalizeOwnerBucketId } from '@/core/identity/owner-bucket-id'
 
+import { STORAGE_KEYS } from '@yiveno/types'
 import {
   readChromeStorageLocal,
   removeChromeStorageLocal,
@@ -13,7 +14,7 @@ import {
 } from '@/infrastructure/storage/chrome-storage-local'
 
 /** chrome.storage.local 键 */
-export const PENDING_VAULT_PURGE_STORAGE_KEY = 'yiveno:pending_vault_purge'
+export const PENDING_VAULT_PURGE_STORAGE_KEY = STORAGE_KEYS.PENDING_VAULT_PURGE
 
 const PendingVaultPurgeSchema = z.object({
   /** 待补清的 ownerId 列表 */

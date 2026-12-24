@@ -613,7 +613,7 @@ describe('H22 残余 · 候选区定高与三件套 top', () => {
 
   it('源码五轮+六轮：共用后释放 chrome-reserve；邻域同门；三槽锚定；禁 turn cv', () => {
     const conv = readConv()
-    const sidePanel = readFileSync(join(here, 'SidePanel.vue'), 'utf8')
+    const sidePanel = readFileSync(join(here, 'sidepanel-shell.css'), 'utf8')
     expect(conv).toMatch(/function candidatesReserveCount\(turn: AssistantTurn\): number/)
     expect(conv).toMatch(/Math\.max\(filled,\s*RECALL_RESULT_PAGE_SIZE\)/)
     expect(conv).toMatch(

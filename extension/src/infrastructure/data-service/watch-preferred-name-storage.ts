@@ -4,15 +4,16 @@
  * 禁止页面再维护第二份独立写缓存。
  */
 
+import { STORAGE_KEYS } from '@yiveno/types'
 import { PreferredNameSnapshotSchema } from '@/core/data-service/account-context'
 import { getDataResourceCatalogEntry } from '@/core/data-service/resource-catalog'
 import { normalizePreferredName } from '@/core/identity/preferred-name'
 
 const preferredNameEntry = getDataResourceCatalogEntry('account.preferred_name')
 
-/** 与 resource-catalog 同源；缺登记时回落字面（防测试/旧包空指针）。 */
+/** 与 resource-catalog 同源；缺登记时回落注册表常量（防测试/旧包空指针）。 */
 export const PREFERRED_NAME_STORAGE_KEY =
-  preferredNameEntry?.storageKey ?? 'yiveno.data.account.preferred_name'
+  preferredNameEntry?.storageKey ?? STORAGE_KEYS.DATA_ACCOUNT_PREFERRED_NAME
 
 /**
  * 从 storage 信封 newValue 解称呼；损坏 / 非对象 → 空串。

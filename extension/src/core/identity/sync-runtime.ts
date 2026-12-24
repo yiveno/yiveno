@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { STORAGE_KEYS } from '@yiveno/types'
 
 /**
  * 云同步运行态（完成时间 / 进行中 / 失败），与水位 SyncPrefs 分离。
@@ -102,7 +103,7 @@ export function isUntrustedProgressCountResidual(
 }
 
 /** chrome.storage.local 键名。 */
-export const SYNC_RUNTIME_STORAGE_KEY = 'yiveno:sync_runtime' as const
+export const SYNC_RUNTIME_STORAGE_KEY = STORAGE_KEYS.SYNC_RUNTIME
 
 /** running 超过此时长按 idle 展示（SW 被杀残留自愈）。 */
 export const SYNC_RUNTIME_STALE_RUNNING_MS = 5 * 60 * 1000

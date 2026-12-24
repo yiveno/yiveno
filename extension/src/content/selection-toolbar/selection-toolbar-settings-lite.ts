@@ -18,9 +18,10 @@ import {
   sanitizeSelectionToolbarActions,
   type SelectionToolbarActionConfig
 } from '@/core/settings/selection-toolbar-actions'
+import { STORAGE_KEYS } from '@yiveno/types'
 
 /** 与 `core/settings/user-settings` 同键；本文件禁止 import 该模块以免拖入 Zod。 */
-export const USER_SETTINGS_STORAGE_KEY = 'yiveno.userSettings' as const
+export const USER_SETTINGS_STORAGE_KEY = STORAGE_KEYS.USER_SETTINGS
 
 /** 与 DEFAULT_USER_SETTINGS.selectionToolbarEnabled 对齐（派生位默认开）。 */
 export const DEFAULT_SELECTION_TOOLBAR_ENABLED = true

@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 
 const dir = dirname(fileURLToPath(import.meta.url))
 const sidePanelSource = readFileSync(join(dir, 'SidePanel.vue'), 'utf8')
+const shellCssSource = readFileSync(join(dir, 'sidepanel-shell.css'), 'utf8')
 const portraitPanelSource = readFileSync(join(dir, 'components/PortraitPanel.vue'), 'utf8')
 const conversationSource = readFileSync(join(dir, 'components/RecallConversation.vue'), 'utf8')
 const pageContextSource = readFileSync(
@@ -27,12 +28,12 @@ describe('Side Panel 排版批契约', () => {
   })
 
   it('顶栏工具行 gap 收紧 + 次行 text 钮压高（CSS 变量接口，禁 :deep）', () => {
-    expect(sidePanelSource).toMatch(/--app-page-header-nav-gap:\s*0/)
-    expect(sidePanelSource).toMatch(/--app-button-text-min-height:\s*32px/)
+    expect(shellCssSource).toMatch(/--app-page-header-nav-gap:\s*0/)
+    expect(shellCssSource).toMatch(/--app-button-text-min-height:\s*32px/)
     expect(sidePanelSource).not.toMatch(/:deep\(\.app-page-header__nav\)/)
     expect(sidePanelSource).not.toMatch(/:deep\(\.app-button--text\)/)
     expect(headerSource).toMatch(/gap:\s*var\(--app-page-header-nav-gap,\s*var\(--space-2xs\)\)/)
-    expect(sidePanelSource).toMatch(/\.recall-header\s*\{[^}]*margin-bottom:\s*var\(--space-xs\)/)
+    expect(shellCssSource).toMatch(/\.recall-header\s*\{[^}]*margin-bottom:\s*var\(--space-xs\)/)
   })
 })
 

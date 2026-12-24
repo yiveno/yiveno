@@ -14,6 +14,7 @@ import { WorkerApiError } from '@/infrastructure/ai/worker-api-error'
 import { shouldDiscardStaleEpochWrite } from '@/infrastructure/auth/session-epoch-guard'
 import { FetchFailureError } from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
+import { STORAGE_KEYS } from '@yiveno/types'
 import {
   readChromeStorageLocal,
   removeChromeStorageLocal,
@@ -21,7 +22,7 @@ import {
 } from '@/infrastructure/storage/chrome-storage-local'
 
 /** 与扩展 storage 既有 `yiveno.*` key 同族。 */
-export const EMBED_TRANSIENT_BREAKER_STORAGE_KEY = 'yiveno.embedTransientBreaker'
+export const EMBED_TRANSIENT_BREAKER_STORAGE_KEY = STORAGE_KEYS.EMBED_TRANSIENT_BREAKER
 
 /** 连续失败退避档（ms）：第 1/2/≥3 次。 */
 const BACKOFF_MS_BY_FAILURE_COUNT = [15 * 60_000, 30 * 60_000, 60 * 60_000] as const

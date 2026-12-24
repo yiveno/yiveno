@@ -8,7 +8,10 @@ import { describe, expect, it } from 'vitest'
 
 describe('Side Panel 称呼问候同步契约', () => {
   it('挂载 watchPreferredNameStorage 并把信封值写入 preferredName', () => {
-    const source = readFileSync(resolve(import.meta.dirname, 'SidePanel.vue'), 'utf8')
+    const source = readFileSync(
+      resolve(import.meta.dirname, 'bind-sidepanel-page-lifecycle.ts'),
+      'utf8'
+    )
     expect(source).toContain('watchPreferredNameStorage')
     expect(source).toContain('stopWatchPreferredName')
     expect(source).toMatch(
@@ -19,14 +22,18 @@ describe('Side Panel 称呼问候同步契约', () => {
 
 describe('Settings 称呼编辑不抢草稿契约', () => {
   it('订信封；编辑中 / 保存中跳过覆写', () => {
-    const source = readFileSync(
-      resolve(import.meta.dirname, '../settings/use-settings-page.ts'),
+    const lifecycle = readFileSync(
+      resolve(import.meta.dirname, '../settings/use-settings-page-lifecycle.ts'),
       'utf8'
     )
-    expect(source).toContain('watchPreferredNameStorage')
-    expect(source).toMatch(/preferredNameEditing\.value\s*\|\|\s*savingPreferredName\.value/)
+    const account = readFileSync(
+      resolve(import.meta.dirname, '../settings/use-settings-page-account.ts'),
+      'utf8'
+    )
+    expect(lifecycle).toContain('watchPreferredNameStorage')
+    expect(lifecycle).toMatch(/preferredNameEditing\.value\s*\|\|\s*savingPreferredName\.value/)
     // 失败回滚旧值 + 真实错误 toast（非静默）
-    expect(source).toMatch(/preferredName\.value\s*=\s*previous/)
-    expect(source).toContain('showToastError(tAccountSyncError(response.errorCode))')
+    expect(account).toMatch(/preferredName\.value\s*=\s*previous/)
+    expect(account).toContain('showToastError(tAccountSyncError(response.errorCode))')
   })
 })

@@ -4,7 +4,7 @@
  */
 
 import { FORCE_FRESH_REASONS, type ForceFreshReason } from './force-fresh-reason'
-import { WORKER_ROUTES } from '@yiveno/types'
+import { STORAGE_KEYS, WORKER_ROUTES } from '@yiveno/types'
 
 /** 资源作用域。 */
 export type ResourceScope =
@@ -121,7 +121,7 @@ export const DATA_RESOURCE_CATALOG: readonly DataResourceCatalogEntry[] = [
     costClass: 'cheap_get',
     privacyClass: 'account_private',
     schemaVersion: 1,
-    storageKey: 'yiveno.data.account.context',
+    storageKey: STORAGE_KEYS.DATA_ACCOUNT_CONTEXT,
     invalidateEvents: [
       'sign_out',
       'account_switch',
@@ -150,7 +150,7 @@ export const DATA_RESOURCE_CATALOG: readonly DataResourceCatalogEntry[] = [
     costClass: 'cheap_get',
     privacyClass: 'account_private',
     schemaVersion: 1,
-    storageKey: 'yiveno.data.account.subscription',
+    storageKey: STORAGE_KEYS.DATA_ACCOUNT_SUBSCRIPTION,
     invalidateEvents: ['sign_out', 'account_switch', 'device_invalid', 'subscription_changed'],
     clearOnSignOut: true,
     failurePolicies: ['keep_local_on_field_error', 'network_uncertain_keep_session'],
@@ -168,7 +168,7 @@ export const DATA_RESOURCE_CATALOG: readonly DataResourceCatalogEntry[] = [
     costClass: 'cheap_get',
     privacyClass: 'account_private',
     schemaVersion: 1,
-    storageKey: 'yiveno.data.account.preferred_name',
+    storageKey: STORAGE_KEYS.DATA_ACCOUNT_PREFERRED_NAME,
     invalidateEvents: ['sign_out', 'account_switch', 'device_invalid', 'preferred_name_updated'],
     clearOnSignOut: true,
     failurePolicies: ['keep_local_on_field_error', 'network_uncertain_keep_session'],
@@ -186,7 +186,7 @@ export const DATA_RESOURCE_CATALOG: readonly DataResourceCatalogEntry[] = [
     costClass: 'cheap_get',
     privacyClass: 'account_private',
     schemaVersion: 1,
-    storageKey: 'yiveno.data.ai.hosted_quota',
+    storageKey: STORAGE_KEYS.DATA_AI_HOSTED_QUOTA,
     invalidateEvents: [
       'sign_out',
       'account_switch',

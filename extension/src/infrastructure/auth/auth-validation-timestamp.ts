@@ -1,13 +1,14 @@
+import { STORAGE_KEYS } from '@yiveno/types'
 /**
  * 登录态校验时间戳（chrome.storage.session）。
  * 批 D：从已删的 auth-session-revalidate 抽出；device 路径仍用 mark / clear / 节流。
  */
 
 /** chrome.storage.session：上次成功/完成校验的时间戳（ms）。 */
-export const AUTH_LAST_VALIDATED_AT_KEY = 'yiveno:auth_last_validated_at' as const
+export const AUTH_LAST_VALIDATED_AT_KEY = STORAGE_KEYS.AUTH_LAST_VALIDATED_AT
 
 /** chrome.storage.session：上次成功 refresh 的时间戳（legacy 残留键，启动时一并清）。 */
-export const AUTH_LAST_REFRESHED_AT_KEY = 'yiveno:auth_last_refreshed_at' as const
+export const AUTH_LAST_REFRESHED_AT_KEY = STORAGE_KEYS.AUTH_LAST_REFRESHED_AT
 
 /** 两次完整校验最小间隔。 */
 export const AUTH_REVALIDATE_MIN_INTERVAL_MS = 5 * 60 * 1000

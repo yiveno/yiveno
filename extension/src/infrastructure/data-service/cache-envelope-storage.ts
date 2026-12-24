@@ -4,6 +4,7 @@
 
 import type { ZodType } from 'zod'
 
+import { STORAGE_KEYS } from '@yiveno/types'
 import {
   classifyCacheEnvelope,
   CacheEnvelopeMetaSchema,
@@ -61,10 +62,10 @@ export async function clearCacheEnvelope(resourceKey: DataResourceKey): Promise<
 /** 清本批全部账号级数据信封（退登注册表）。 */
 export async function clearAllAccountDataEnvelopes(): Promise<void> {
   await removeChromeStorageLocal([
-    'yiveno.data.account.context',
-    'yiveno.data.account.subscription',
-    'yiveno.data.account.preferred_name',
-    'yiveno.data.ai.hosted_quota'
+    STORAGE_KEYS.DATA_ACCOUNT_CONTEXT,
+    STORAGE_KEYS.DATA_ACCOUNT_SUBSCRIPTION,
+    STORAGE_KEYS.DATA_ACCOUNT_PREFERRED_NAME,
+    STORAGE_KEYS.DATA_AI_HOSTED_QUOTA
   ])
 }
 

@@ -10,7 +10,11 @@ import { describe, expect, it } from 'vitest'
 import {
   BRIDGE_MESSAGE_TYPE_VALUES,
   HOSTED_QUOTA_TIERS,
+  STORAGE_KEY_EXACT_VALUES,
   STORAGE_KEY_INVENTORY,
+  STORAGE_KEY_PREFIXES_CLEAR_ON_SIGN_OUT,
+  STORAGE_KEYS,
+  STORAGE_KEYS_CLEAR_ON_SIGN_OUT,
   SUBSCRIPTION_TIERS,
   WORKER_ERROR_CODE_VALUES,
   WORKER_ROUTE_PATHS,
@@ -18,6 +22,8 @@ import {
   YIVENO_AUTH_DEVICE_HANDOFF,
   YIVENO_EXTENSION_AUTH_STATUS_PROBE
 } from '@yiveno/types'
+
+import { listAccountScopedStorageKeys } from '@/application/auth/account-scoped-cache-registry'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = join(HERE, '../../..')
@@ -53,6 +59,11 @@ function collectTsFiles(dir: string): string[] {
   return out
 }
 
+/** 粗剥块注释与行注释，避免注释里的键字面量误报裸副本。 */
+function stripTsComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/.*$/gm, '$1')
+}
+
 describe('packages/types 跨端契约单点', () => {
   it('WORKER_ROUTES 闭集非空且含关键路径', () => {
     expect(WORKER_ROUTE_PATHS.length).toBeGreaterThan(20)
@@ -77,10 +88,43 @@ describe('packages/types 跨端契约单点', () => {
     expect(WORKER_ERROR_CODE_VALUES).toContain('quota_exceeded')
   })
 
-  it('storage key 清单本批只建表（含 clearOnSignOut 标记）', () => {
+  it('storage key 注册表非空且含 clearOnSignOut / 前缀', () => {
     expect(STORAGE_KEY_INVENTORY.length).toBeGreaterThan(10)
-    expect(STORAGE_KEY_INVENTORY.some(e => e.clearOnSignOut)).toBe(true)
+    expect(STORAGE_KEYS_CLEAR_ON_SIGN_OUT.length).toBeGreaterThan(5)
+    expect(STORAGE_KEY_PREFIXES_CLEAR_ON_SIGN_OUT).toContain(STORAGE_KEYS.DATA_ENVELOPE_PREFIX)
     expect(STORAGE_KEY_INVENTORY.some(e => e.prefix)).toBe(true)
+  })
+
+  it('生产源码无清单完整 key 裸字符串副本（注释除外；注册表定义文件除外）', () => {
+    const inventoryDefRel = join('packages', 'types', 'src', 'storage-key-inventory.ts')
+    const exactKeys = new Set(STORAGE_KEY_EXACT_VALUES)
+    const bare: string[] = []
+    for (const root of SCAN_ROOTS) {
+      for (const file of collectTsFiles(root)) {
+        const rel = relative(REPO_ROOT, file)
+        if (rel === inventoryDefRel) continue
+        const text = stripTsComments(readFileSync(file, 'utf8'))
+        for (const key of exactKeys) {
+          if (
+            text.includes(`'${key}'`) ||
+            text.includes(`"${key}"`) ||
+            text.includes(`\`${key}\``)
+          ) {
+            bare.push(`${rel}:${key}`)
+          }
+        }
+      }
+    }
+    expect(bare, `仍有裸 storage key:\n${bare.join('\n')}`).toEqual([])
+  })
+
+  it('clearOnSignOut 完整 key 均被账号级退出清理注册表覆盖；信封前缀有 clearer', () => {
+    const cleared = new Set(listAccountScopedStorageKeys())
+    const missing = STORAGE_KEYS_CLEAR_ON_SIGN_OUT.filter(key => !cleared.has(key))
+    expect(missing, `退出清理未覆盖:\n${missing.join('\n')}`).toEqual([])
+    expect(STORAGE_KEY_PREFIXES_CLEAR_ON_SIGN_OUT).toEqual([STORAGE_KEYS.DATA_ENVELOPE_PREFIX])
+    // 前缀项由 accountDataEnvelopes 清具体信封键（非前缀字面量入表）
+    expect(cleared.has(STORAGE_KEYS.DATA_ACCOUNT_CONTEXT)).toBe(true)
   })
 
   it('生产源码无完整 Worker 路由裸字符串副本（动态前缀除外）', () => {
@@ -107,7 +151,7 @@ describe('packages/types 跨端契约单点', () => {
     const re = /['"`](YIVENO_(?:AUTH_DEVICE_HANDOFF|EXTENSION_AUTH_STATUS_PROBE))['"`]/g
     for (const root of SCAN_ROOTS) {
       for (const file of collectTsFiles(root)) {
-        const text = readFileSync(file, 'utf8')
+        const text = stripTsComments(readFileSync(file, 'utf8'))
         for (const match of text.matchAll(re)) {
           bare.push(`${relative(REPO_ROOT, file)}:${match[1]}`)
         }

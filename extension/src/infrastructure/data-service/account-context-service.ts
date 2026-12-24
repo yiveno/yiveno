@@ -65,12 +65,13 @@ import {
 } from '@/infrastructure/storage/chrome-storage-session'
 import { FetchFailureError } from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
+import { STORAGE_KEYS } from '@yiveno/types'
 
 const MAX_GET_RETRIES = 2
 const RETRY_BASE_MS = 200
 
 /** session 级退避：连续 500 / 断网不每次重试三连 */
-export const ACCOUNT_CONTEXT_BACKOFF_STORAGE_KEY = 'yiveno:account_context_backoff' as const
+export const ACCOUNT_CONTEXT_BACKOFF_STORAGE_KEY = STORAGE_KEYS.ACCOUNT_CONTEXT_BACKOFF
 const CONTEXT_BACKOFF_BASE_MS = 30_000
 const CONTEXT_BACKOFF_CAP_MS = 300_000
 
