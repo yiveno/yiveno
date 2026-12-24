@@ -20,7 +20,8 @@ export const SyncRuntimeProgressPhaseSchema = z.enum([
   'align_merge', // 开同步：双边合并（pull+replace · 开段用并集上界）
   'pull', // 增量：云端 pull（已知 remoteCount 时 counted；否则仅阶段）
   'push', // 增量：摘录 push（按批 counted；空段仅阶段）
-  'asset' // 偏好/附注 asset push（按片 counted；空段仅阶段）
+  'asset', // 偏好/附注 asset push（按片 counted；空段仅阶段）
+  'media' // 图片字节上传/下拉（用户主动同步等待段 · 原始张数计数）
 ])
 
 export type SyncRuntimeProgressPhase = z.infer<typeof SyncRuntimeProgressPhaseSchema>

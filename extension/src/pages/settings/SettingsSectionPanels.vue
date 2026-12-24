@@ -473,7 +473,7 @@ const planTierNavAria = computed(() => {
 
 /** 阶段分组 → 用户面文案（说结果不说机制）。 */
 function syncPhaseGroupLabel(
-  group: 'align' | 'pull' | 'push' | 'asset' | null | undefined
+  group: 'align' | 'pull' | 'push' | 'asset' | 'media' | null | undefined
 ): string {
   switch (group) {
     case 'align':
@@ -484,6 +484,8 @@ function syncPhaseGroupLabel(
       return t('settings_sync_phase_push')
     case 'asset':
       return t('settings_sync_phase_asset')
+    case 'media':
+      return t('settings_sync_phase_media')
     default:
       return t('settings_sync_now_working')
   }

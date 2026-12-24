@@ -2022,6 +2022,15 @@
   "settings_sync_phase_asset": {
     "message": "Syncing extras…"
   },
+  "settings_sync_phase_media": {
+    "message": "Syncing images…"
+  },
+  "settings_sync_media_timeout_background": {
+    "message": "Images are still syncing in the background. Try again in a moment."
+  },
+  "settings_sync_media_incomplete": {
+    "message": "Sync didn’t finish — some images couldn’t be uploaded or downloaded."
+  },
   "settings_sync_progress_phase_counts": {
     "message": "$PHASE$ · $PROCESSED$/$TOTAL$",
     "placeholders": {

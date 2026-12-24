@@ -3087,7 +3087,13 @@ export function useSettingsPage() {
             error: response.error
           })
         }
-        showToastError(tAccountSyncError(response.errorCode))
+        if (response.error === 'media_timeout') {
+          showToastError(t('settings_sync_media_timeout_background'))
+        } else if (response.error?.startsWith('media_')) {
+          showToastError(t('settings_sync_media_incomplete'))
+        } else {
+          showToastError(tAccountSyncError(response.errorCode))
+        }
         void loadSyncRuntime()
         return
       }
@@ -3371,7 +3377,13 @@ export function useSettingsPage() {
           void loadSyncRuntime()
           return
         }
-        signOutError.value = tAccountSyncError(response.errorCode)
+        if (response.error === 'media_timeout') {
+          signOutError.value = t('settings_sync_media_timeout_background')
+        } else if (response.error?.startsWith('media_')) {
+          signOutError.value = t('settings_sync_media_incomplete')
+        } else {
+          signOutError.value = tAccountSyncError(response.errorCode)
+        }
         return
       }
       // 复查必须成功取到本机计数；失败则停留弹窗

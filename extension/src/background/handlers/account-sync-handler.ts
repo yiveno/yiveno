@@ -103,8 +103,8 @@ import { summarizeMediaByteSyncSurface } from '@/application/sync/media-byte-syn
 import { clearMediaUploadRetryGate, isMediaQuotaBlocked } from '@/application/sync/media-byte-sync'
 import { runMediaRefPullRound } from '@/application/sync/media-byte-sync-pull'
 import { kickMediaDownloadQueue } from '@/application/sync/media-download-queue'
+import { waitMediaQueuesForUserSync } from '@/application/sync/wait-media-queues-for-sync'
 import {
-  flushMediaUploadQueueForSignOut,
   kickMediaUploadQueue,
   snapshotMediaUploadingSha256
 } from '@/application/sync/media-upload-queue'
@@ -1315,7 +1315,7 @@ async function patchMemorySyncRuntimeSafe(
  * knownWorkTotal===null（分母尚未知）→ 短暂 unknown：清计数 + 标 phase（UI 用通用「正在同步…」）。
  */
 async function reportCountedSegmentOpen(
-  phase: 'pull' | 'push' | 'asset',
+  phase: 'pull' | 'push' | 'asset' | 'media',
   knownWorkTotal: number | null
 ): Promise<{ processed: number; total: number } | null> {
   if (knownWorkTotal != null && knownWorkTotal > 0) {
@@ -1339,7 +1339,7 @@ async function reportCountedSegmentOpen(
 
 /** 增量段检查点：本阶段原始 processed/total。 */
 async function reportCountedSegmentCheckpoint(
-  phase: 'pull' | 'push' | 'asset',
+  phase: 'pull' | 'push' | 'asset' | 'media',
   segmentProcessed: number,
   segmentTotal: number
 ): Promise<void> {
@@ -2093,8 +2093,50 @@ async function handleIncrementalMemorySyncUnlocked(options?: {
       }
     }
     if (result.ok) {
-      if (options?.flushMediaUploadForSignOut === true) {
-        await flushMediaUploadQueueForSignOut()
+      if (options?.clearMediaPushBackoff === true) {
+        const mediaWait = await waitMediaQueuesForUserSync({
+          ownerId: accountIdAtStart,
+          probeTag: options.flushMediaUploadForSignOut === true ? 'sign_out' : 'user_sync',
+          onProgress: async (processed, total) => {
+            await reportMemorySyncProgress({
+              progressPhase: 'media',
+              progressProcessed: processed,
+              progressTotal: total
+            })
+          }
+        })
+        if (!mediaWait.ok) {
+          const mediaError = `media_${mediaWait.reason}`
+          logger.warn('MemorySync', '增量摘录完成但媒体队列未排空', {
+            reason: mediaWait.reason,
+            remaining: mediaWait.remaining,
+            initialTotal: mediaWait.initialTotal,
+            lastErrorCode: mediaWait.lastErrorCode ?? null
+          })
+          if (!(await isMemorySyncGenerationValid(accountIdAtStart, epochAtStart))) {
+            return {
+              ok: false,
+              errorCode: 'SYNC_INCREMENTAL_FAILED',
+              error: 'generation_invalidated'
+            }
+          }
+          await patchMemorySyncRuntimeSafe(
+            {
+              state: 'error',
+              lastErrorCode: 'SYNC_INCREMENTAL_FAILED',
+              progressPhase: 'media',
+              progressProcessed: Math.max(0, mediaWait.initialTotal - mediaWait.remaining),
+              progressTotal: Math.max(mediaWait.initialTotal, 1)
+            },
+            { clearStartedAt: true, clearLastCompletedAt: true },
+            '媒体队列未完成写 runtime 失败'
+          )
+          return {
+            ok: false,
+            errorCode: 'SYNC_INCREMENTAL_FAILED',
+            error: mediaError
+          }
+        }
       }
       if (options?.skipSettleOnSuccess === true) {
         // 调用方将落定 error：不写 lastCompletedAt

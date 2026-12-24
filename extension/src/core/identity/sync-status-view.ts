@@ -93,7 +93,7 @@ export function resolveSyncStatusView(input: {
 }
 
 /** 阶段文案分组（对齐三支共用 align）。 */
-export type SyncProgressPhaseGroup = 'align' | 'pull' | 'push' | 'asset'
+export type SyncProgressPhaseGroup = 'align' | 'pull' | 'push' | 'asset' | 'media'
 
 export function resolveSyncProgressPhaseGroup(
   phase: SyncRuntimeProgressPhase | null | undefined
@@ -104,7 +104,7 @@ export function resolveSyncProgressPhaseGroup(
   if (phase.startsWith('align_')) {
     return 'align'
   }
-  if (phase === 'pull' || phase === 'push' || phase === 'asset') {
+  if (phase === 'pull' || phase === 'push' || phase === 'asset' || phase === 'media') {
     return phase
   }
   return null

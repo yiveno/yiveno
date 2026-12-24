@@ -2022,6 +2022,15 @@
   "settings_sync_phase_asset": {
     "message": "正在同步附加内容…"
   },
+  "settings_sync_phase_media": {
+    "message": "图片同步中…"
+  },
+  "settings_sync_media_timeout_background": {
+    "message": "图片仍在后台同步，请稍后再试。"
+  },
+  "settings_sync_media_incomplete": {
+    "message": "同步未完成，部分图片未能上传或下载。"
+  },
   "settings_sync_progress_phase_counts": {
     "message": "$PHASE$ · $PROCESSED$/$TOTAL$",
     "placeholders": {

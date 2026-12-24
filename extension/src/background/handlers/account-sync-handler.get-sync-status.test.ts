@@ -107,6 +107,10 @@ vi.mock('@/application/sync/media-upload-queue', () => ({
   }))
 }))
 
+vi.mock('@/application/sync/wait-media-queues-for-sync', () => ({
+  waitMediaQueuesForUserSync: vi.fn(async () => ({ ok: true, initialTotal: 0 }))
+}))
+
 vi.mock('@/infrastructure/identity/subscription-service', () => ({
   enforceSyncRequiresPro: vi.fn(),
   isProActiveFromSnapshot: vi.fn(async () => true),
