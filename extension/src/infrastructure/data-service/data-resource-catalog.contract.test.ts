@@ -50,6 +50,7 @@ const NON_DATA_SERVICE_API_ALLOWLIST = new Set([
   '/api/auth/extension-uninstall-revoke',
   // billing / memory / mcp / research
   '/api/billing/portal-session',
+  '/api/media',
   '/api/memory/sync',
   '/api/mcp',
   '/api/research'

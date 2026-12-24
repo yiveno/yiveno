@@ -92,6 +92,11 @@ vi.mock('@/application/memory/bookmark-sync-alignment-cache', () => ({
   invalidateBookmarkSyncAlignmentCache: invalidateBookmarkSyncAlignmentCacheMock
 }))
 
+vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
+  patchSyncPrefs: vi.fn(async () => undefined),
+  getSyncPrefs: vi.fn(async () => ({ chromeBookmarkSyncEnabled: false }))
+}))
+
 const ensureBookmarkNoteAnnotationBackfillMock = vi.hoisted(() =>
   vi.fn(async (_ownerIds: readonly string[]) => ({ written: 0, skipped: 0 }))
 )

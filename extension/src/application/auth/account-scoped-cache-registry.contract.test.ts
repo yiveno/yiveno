@@ -125,6 +125,13 @@ function shouldSkipSourcePath(relPath: string): boolean {
   if (relPath.includes(`${join('dev')}${join('/')}`) || relPath.includes('/dev/')) {
     return true
   }
+  // DEV 探针横切（原 dev/）；生产 alias 空桩，键不进账号级清理注册表
+  if (
+    relPath.includes(`${join('infrastructure', 'debug')}${join('/')}`) ||
+    relPath.includes('/infrastructure/debug/')
+  ) {
+    return true
+  }
   if (/\.(test|spec)\.(ts|tsx|vue|js|mjs)$/.test(relPath)) {
     return true
   }

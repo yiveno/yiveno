@@ -9,6 +9,7 @@ export const EXTENSION_LOCAL_DEV_API_HOST_PERMISSION = 'http://localhost:8787/*'
 /** 商店 / production dist 允许的 host_permissions。 */
 export const EXTENSION_CWS_HOST_PERMISSIONS_PRODUCTION = [
   'https://api.yiveno.com/*',
+  'https://*.r2.cloudflarestorage.com/*',
   'http://*/*',
   'https://*/*'
 ] as const

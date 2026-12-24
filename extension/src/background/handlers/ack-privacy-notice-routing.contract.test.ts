@@ -1,5 +1,5 @@
 /**
- * ACK_PRIVACY_NOTICE：registry ↔ message-handler ↔ background-client 路由真扫描。
+ * ACK_PRIVACY_NOTICE：registry ↔ message-map ↔ background-client 路由真扫描。
  */
 
 import { readFileSync } from 'node:fs'
@@ -23,22 +23,9 @@ function parseRegistryTypes(): string[] {
     .filter(line => line.length > 0 && !line.startsWith('#'))
 }
 
-function extractCaseTypes(source: string): Set<string> {
-  const out = new Set<string>()
-  const re = /case\s+'([A-Z0-9_]+)'/g
-  let m: RegExpExecArray | null
-  while ((m = re.exec(source)) != null) {
-    out.add(m[1]!)
-  }
-  return out
-}
-
 describe('ACK_PRIVACY_NOTICE 路由契约', () => {
   const registry = parseRegistryTypes()
-  const messageHandler = readFileSync(
-    resolve(EXT_SRC, 'background/handlers/message-handler.ts'),
-    'utf8'
-  )
+  const messageMap = readFileSync(resolve(EXT_SRC, 'background/message-map.ts'), 'utf8')
   const backgroundClient = readFileSync(
     resolve(EXT_SRC, 'infrastructure/messaging/background-client.ts'),
     'utf8'
@@ -48,10 +35,12 @@ describe('ACK_PRIVACY_NOTICE 路由契约', () => {
     'utf8'
   )
 
-  it('registry / handler / schema / client 均含 ACK_PRIVACY_NOTICE', () => {
+  it('registry / message-map / schema / client 均含 ACK_PRIVACY_NOTICE', () => {
     expect(registry).toContain(ACK_PRIVACY_NOTICE)
-    expect(extractCaseTypes(messageHandler).has(ACK_PRIVACY_NOTICE)).toBe(true)
+    expect(messageMap).toMatch(
+      new RegExp(`ACK_PRIVACY_NOTICE\\s*:\\s*entry\\(\\s*'${ACK_PRIVACY_NOTICE}'`)
+    )
     expect(accountSyncMessages).toContain(`type: '${ACK_PRIVACY_NOTICE}'`)
-    expect(backgroundClient).toContain(`type: '${ACK_PRIVACY_NOTICE}'`)
+    expect(backgroundClient).toContain(`callBackground('${ACK_PRIVACY_NOTICE}'`)
   })
 })

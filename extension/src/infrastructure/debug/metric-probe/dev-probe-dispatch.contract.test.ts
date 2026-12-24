@@ -7,8 +7,9 @@ import { resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-const REPO_ROOT = resolve(import.meta.dirname, '../../../..')
-const EXT_SRC = resolve(import.meta.dirname, '../..')
+/** 自 infrastructure/debug/metric-probe 上溯到仓库根 / extension/src */
+const REPO_ROOT = resolve(import.meta.dirname, '../../../../../')
+const EXT_SRC = resolve(import.meta.dirname, '../../..')
 
 /** Probe Console client 发出的 metric-probe 相关 DEV 消息（闭集） */
 const PROBE_CONSOLE_METRIC_TYPES = [
@@ -42,18 +43,28 @@ function extractCaseTypes(source: string): Set<string> {
   return out
 }
 
+function extractMessageMapTypes(source: string): Set<string> {
+  const out = new Set<string>()
+  const re = /^\s*([A-Z][A-Z0-9_]*)\s*:\s*entry\(/gm
+  let m: RegExpExecArray | null
+  while ((m = re.exec(source)) != null) {
+    out.add(m[1]!)
+  }
+  return out
+}
+
 describe('DEV_PROBE dispatch 路由契约', () => {
   const registry = parseRegistryTypes()
-  const messageHandler = readFileSync(
-    resolve(EXT_SRC, 'background/handlers/message-handler.ts'),
+  const messageMap = readFileSync(resolve(EXT_SRC, 'background/message-map.ts'), 'utf8')
+  const debugHandler = readFileSync(
+    resolve(EXT_SRC, 'infrastructure/debug/probe/debug-dev-handler.ts'),
     'utf8'
   )
-  const debugHandler = readFileSync(resolve(EXT_SRC, 'dev/probe/debug-dev-handler.ts'), 'utf8')
   const probeClient = readFileSync(
     resolve(REPO_ROOT, 'packages/yiveno-probe/src/console/probe-console-client.ts'),
     'utf8'
   )
-  const mhCases = extractCaseTypes(messageHandler)
+  const mapTypes = extractMessageMapTypes(messageMap)
   const dhCases = extractCaseTypes(debugHandler)
 
   it('Probe Console metric 消息均在 registry', () => {
@@ -62,9 +73,9 @@ describe('DEV_PROBE dispatch 路由契约', () => {
     }
   })
 
-  it('Probe Console metric 消息均在 message-handler switch', () => {
+  it('Probe Console metric 消息均在 message-map', () => {
     for (const type of PROBE_CONSOLE_METRIC_TYPES) {
-      expect(mhCases.has(type), `${type} 未进 message-handler`).toBe(true)
+      expect(mapTypes.has(type), `${type} 未进 message-map`).toBe(true)
     }
   })
 
@@ -84,7 +95,7 @@ describe('DEV_PROBE dispatch 路由契约', () => {
     expect(sent.size).toBeGreaterThan(0)
     for (const type of sent) {
       expect(registry, `client 发出 ${type} 未进 registry`).toContain(type)
-      expect(mhCases.has(type), `client 发出 ${type} 未进 message-handler`).toBe(true)
+      expect(mapTypes.has(type), `client 发出 ${type} 未进 message-map`).toBe(true)
       expect(dhCases.has(type), `client 发出 ${type} 未进 debug-dev-handler`).toBe(true)
     }
   })
@@ -93,6 +104,6 @@ describe('DEV_PROBE dispatch 路由契约', () => {
     const ingest = readFileSync(resolve(import.meta.dirname, 'ingest.ts'), 'utf8')
     expect(ingest).not.toMatch(/await\s+import\s*\(/)
     expect(ingest).toMatch(/flushProbeReportQueue/)
-    expect(ingest).toMatch(/from\s+'@\/dev\/metric-probe\/reporter'/)
+    expect(ingest).toMatch(/from\s+'@\/infrastructure\/debug\/metric-probe\/reporter'/)
   })
 })

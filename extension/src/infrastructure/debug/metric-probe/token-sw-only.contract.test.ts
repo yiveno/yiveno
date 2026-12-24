@@ -8,10 +8,10 @@ import { describe, expect, it } from 'vitest'
 
 import { PROBE_WRITE_TOKEN_STORAGE_KEY } from '@/infrastructure/debug/metric-probe/storage-keys'
 
-const EXT_SRC = resolve(import.meta.dirname, '../..')
+const EXT_SRC = resolve(import.meta.dirname, '../../..')
 const PROBE_PKG_CONSOLE = resolve(
   import.meta.dirname,
-  '../../../../packages/yiveno-probe/src/console'
+  '../../../../../packages/yiveno-probe/src/console'
 )
 
 function listTsFiles(dir: string): string[] {

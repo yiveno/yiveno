@@ -79,7 +79,7 @@ describe('AppModal 关闭交互', () => {
     expect(src).toMatch(/\.app-modal\[open\]\s*\{[\s\S]*?display:\s*flex/)
     expect(src).toMatch(/\.app-modal\s*\{[\s\S]*?overflow:\s*hidden/)
     expect(src).toMatch(/\.app-modal__body\s*\{[\s\S]*?min-height:\s*0/)
-    expect(src).toMatch(/\.app-modal__body\s*\{[\s\S]*?overflow-y:\s*auto/)
+    expect(src).toMatch(/\.app-modal__body\s*\{[\s\S]*?overflow:\s*hidden\s+auto/)
     expect(src).not.toMatch(/v-show\s*=\s*["']open["']/)
     expect(src).not.toMatch(/place-items:\s*center\s*;/)
     expect(src).not.toMatch(/use-modal-focus-trap/)

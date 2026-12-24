@@ -617,7 +617,7 @@ describe('AppPageHeader Pro 头像环源码契约', () => {
     expect(headerSource).not.toContain('headerIdentityState')
     expect(headerSource).not.toMatch(/unknown['"]\s*\?\s*['"]trial/)
     expect(headerSource).not.toMatch(/background:\s*linear-gradient\([^v]*#[0-9a-fA-F]{3,8}/)
-    expect(headerSource).toContain('-webkit-mask:')
+    expect(headerSource).toMatch(/mask:\s*radial-gradient/)
     expect(headerSource).toMatch(/mask:[\s\S]*#000/)
     expect(headerSource).not.toMatch(/mask:[\s\S]*var\(--surface-ink\)/)
   })

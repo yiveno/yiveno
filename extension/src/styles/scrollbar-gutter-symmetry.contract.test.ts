@@ -16,7 +16,7 @@ describe('scrollbar-gutter 左右对称', () => {
   it('Vault / Settings / SidePanel 长面板用 stable both-edges', () => {
     const vault = readPage('vault/Vault.vue')
     const settings = readPage('settings/Settings.vue')
-    const side = readPage('sidepanel/SidePanel.vue')
+    const sideShell = readPage('sidepanel/sidepanel-shell.css')
 
     expect(vault).toMatch(/\.vault-tabs\s*\{[\s\S]*?scrollbar-gutter:\s*stable both-edges/)
     expect(vault).toMatch(/\.vault-panel-body\s*\{[\s\S]*?scrollbar-gutter:\s*stable both-edges/)
@@ -24,10 +24,10 @@ describe('scrollbar-gutter 左右对称', () => {
       /\.settings-section-tabs\s*\{[\s\S]*?scrollbar-gutter:\s*stable both-edges/
     )
     expect(settings).toMatch(/\.settings-panel\s*\{[\s\S]*?scrollbar-gutter:\s*stable both-edges/)
-    expect(side).toMatch(
+    expect(sideShell).toMatch(
       /\.recall-banner-stack__body\s*\{[\s\S]*?scrollbar-gutter:\s*stable both-edges/
     )
-    expect(side).toMatch(/\.recall-body\s*\{[\s\S]*?scrollbar-gutter:\s*stable both-edges/)
+    expect(sideShell).toMatch(/\.recall-body\s*\{[\s\S]*?scrollbar-gutter:\s*stable both-edges/)
   })
 
   it('Vault 内层列表 gutter 在真滚动子容器；--inner-scroll 外层取消', () => {
@@ -45,8 +45,8 @@ describe('scrollbar-gutter 左右对称', () => {
   it('禁回退为仅右侧 stable（无 both-edges）', () => {
     const vault = readPage('vault/Vault.vue')
     const settings = readPage('settings/Settings.vue')
-    const side = readPage('sidepanel/SidePanel.vue')
-    const sources = [vault, settings, side]
+    const sideShell = readPage('sidepanel/sidepanel-shell.css')
+    const sources = [vault, settings, sideShell]
     for (const src of sources) {
       const singles = src.match(/scrollbar-gutter:\s*stable\s*;/g) ?? []
       expect(singles, '发现仅右侧 stable，须 both-edges').toHaveLength(0)

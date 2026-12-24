@@ -64,8 +64,12 @@ vi.mock('@/infrastructure/identity/subscription-service', () => ({
   notifySubscriptionChanged: vi.fn()
 }))
 
+const enqueueDeviceInvalidRemapMock = vi.hoisted(() =>
+  vi.fn(async () => ({ aborted: false, flushOk: true, detail: 'ok' }))
+)
+
 vi.mock('@/application/auth/device-invalid-remap', () => ({
-  enqueueDeviceInvalidRemap: vi.fn(async () => ({ aborted: false, flushOk: true, detail: 'ok' }))
+  enqueueDeviceInvalidRemap: enqueueDeviceInvalidRemapMock
 }))
 
 vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
@@ -390,7 +394,9 @@ describe('account-context-service', () => {
   })
 
   it('P0-16：6 分钟 stale_ok 信封 + force 重校验遇 401 → 发网并 remap', async () => {
-    const { enqueueDeviceInvalidRemap } = await import('@/application/auth/device-invalid-remap')
+    const { setDeviceInvalidRemapPort } =
+      await import('@/infrastructure/auth/device-invalid-remap-port')
+    setDeviceInvalidRemapPort(enqueueDeviceInvalidRemapMock)
     fetchAccountContextMock.mockResolvedValue(okContext())
     await resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
     const envelope = storage.get('yiveno.data.account.context') as { fetchedAtMs: number }
@@ -399,6 +405,7 @@ describe('account-context-service', () => {
     storage.set('yiveno.data.account.context', envelope)
     resetAccountContextCoordinatorForTests()
     fetchAccountContextMock.mockClear()
+    enqueueDeviceInvalidRemapMock.mockClear()
     fetchAccountContextMock.mockRejectedValueOnce(
       new AccountContextHttpError(401, 'device_token_unauthorized')
     )
@@ -416,7 +423,8 @@ describe('account-context-service', () => {
       })
     ).rejects.toMatchObject({ status: 401, code: 'device_token_unauthorized' })
     expect(fetchAccountContextMock).toHaveBeenCalledTimes(1)
-    expect(enqueueDeviceInvalidRemap).toHaveBeenCalled()
+    expect(enqueueDeviceInvalidRemapMock).toHaveBeenCalled()
+    setDeviceInvalidRemapPort(null)
   })
 
   it('退避窗内普通路径沿用本地；authRevalidate 抛错', async () => {

@@ -9,7 +9,10 @@ import { describe, expect, it, vi } from 'vitest'
 
 describe('settings · loadSyncRuntime 失败路径契约', () => {
   it('源码：catch 带 Settings logger 归因，禁止空 catch', () => {
-    const src = readFileSync(resolve(import.meta.dirname, 'use-settings-page.ts'), 'utf8')
+    const src = readFileSync(
+      resolve(import.meta.dirname, 'use-settings-page-sync-actions.ts'),
+      'utf8'
+    )
     const fnStart = src.indexOf('async function loadSyncRuntime(): Promise<void>')
     expect(fnStart).toBeGreaterThanOrEqual(0)
     const slice = src.slice(fnStart, fnStart + 800)

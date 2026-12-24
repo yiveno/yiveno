@@ -46,6 +46,7 @@ import {
 } from '@/core/messaging/memory-messages'
 import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
 import { kickExcerptMediaQueue } from '@/application/memory/excerpt-media-queue'
+import { kickMediaDownloadQueue } from '@/application/sync/media-download-queue'
 import {
   cancelExcerptMediaRepair,
   clearPagePreviewCacheForCurrentOwner,
@@ -909,7 +910,6 @@ export async function handleRetryExcerptMediaRef(
       return toErrorResponse('EXCERPT_MEDIA_REF_NOT_RETRYABLE')
     }
     if (existing.status === 'cloud_failed') {
-      const { kickMediaDownloadQueue } = await import('@/application/sync/media-download-queue')
       kickMediaDownloadQueue({ memoryItemId: existing.memoryItemId })
     } else {
       kickExcerptMediaQueue()
@@ -1019,7 +1019,6 @@ export async function handleKickMediaByteDownload(
     typeof (payload as { memoryItemId: unknown }).memoryItemId === 'string'
       ? (payload as { memoryItemId: string }).memoryItemId.trim()
       : undefined
-  const { kickMediaDownloadQueue } = await import('@/application/sync/media-download-queue')
   kickMediaDownloadQueue(memoryItemId ? { memoryItemId } : undefined)
   return { ok: true }
 }

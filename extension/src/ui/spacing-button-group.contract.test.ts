@@ -90,7 +90,7 @@ export const SPACING_AB_ALLOWLIST: ReadonlyArray<{
   {
     file: 'extension/src/pages/detail/Detail.vue',
     pattern: 'A',
-    line: 637,
+    line: 646,
     reason:
       '页头标题行 .detail-title-actions：编辑/删除两枚 AppIconButton；gap 已由该容器 --space-xs 承担，包 AppButtonGroup 无间距收益且会改页头 DOM 壳'
   }

@@ -105,6 +105,14 @@ vi.mock('@/background/listeners/excerpt-media-fetch-alarm', () => ({
   registerExcerptMediaFetchAlarmListener: vi.fn()
 }))
 
+vi.mock('@/background/listeners/media-upload-alarm', () => ({
+  registerMediaUploadAlarmListener: vi.fn()
+}))
+
+vi.mock('@/background/listeners/media-download-alarm', () => ({
+  registerMediaDownloadAlarmListener: vi.fn()
+}))
+
 vi.mock('@/application/recall/refresh-clue-llm-completer', () => ({
   refreshClueLlmCompleterFromDevConfig: refreshClueLlmCompleterFromDevConfigMock
 }))

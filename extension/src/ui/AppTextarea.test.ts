@@ -18,10 +18,10 @@ const textareaSource = readFileSync(
 describe('AppTextarea 样式契约（对齐 AppInput）', () => {
   it('空闲边 --border-control，圆角 --radius（非 radius-sm）', () => {
     expect(textareaSource).toMatch(
-      /\.app-textarea-field\s*\{[\s\S]*?border:\s*1px solid var\(--border-control\)/
+      /\.app-textarea-field\s*\{[\s\S]*?border:\s*var\(--app-textarea-border,\s*1px solid var\(--border-control\)\)/
     )
     expect(textareaSource).toMatch(
-      /\.app-textarea-field\s*\{[\s\S]*?border-radius:\s*var\(--radius\)/
+      /\.app-textarea-field\s*\{[\s\S]*?border-radius:\s*var\(--app-textarea-radius,\s*var\(--radius\)\)/
     )
     expect(textareaSource).not.toMatch(/border-radius:\s*var\(--radius-sm\)/)
   })

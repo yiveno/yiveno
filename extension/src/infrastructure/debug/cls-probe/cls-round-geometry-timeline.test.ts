@@ -326,7 +326,7 @@ describe('cls-round-geometry-timeline · 槽高 token 实测（对齐 chrome-res
     expect(timeline).toMatch(/bodyScrollTop/)
     expect(timeline).toMatch(/requestAnimationFrame/)
     const conv = readFileSync(
-      join(here, '../../pages/sidepanel/components/RecallConversation.vue'),
+      join(here, '../../../pages/sidepanel/components/RecallConversation.vue'),
       'utf8'
     )
     expect(conv).toMatch(

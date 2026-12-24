@@ -63,9 +63,8 @@ describe('settings-sync-status-row 几何契约', () => {
   })
 
   it('行高钉 40px；空闲/未知空槽/counted 条同高', () => {
-    expect(css).toMatch(
-      /\.settings-sync-status-row\s*\{[^}]*min-height:\s*40px[^}]*height:\s*40px/s
-    )
+    expect(css).toMatch(/\.settings-sync-status-row\s*\{[^}]*height:\s*40px/s)
+    expect(css).toMatch(/\.settings-sync-status-row\s*\{[^}]*min-height:\s*40px/s)
   })
 
   it('三段：左 flex 吃余宽；中 meter 可压缩；右 end 定宽钉刷新', () => {

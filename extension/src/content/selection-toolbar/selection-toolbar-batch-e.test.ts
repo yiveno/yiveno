@@ -75,8 +75,8 @@ describe('selection-toolbar Batch E 契约', () => {
     // AUD-13：已保存面板 pointerenter/focusin 停表 + remainingMs 续计
     expect(mainSource).toContain('pauseHideTimer')
     expect(mainSource).toContain('resumeHideTimer')
-    expect(mainSource).toContain(
-      "savedFeedbackPanel.addEventListener('pointerenter', fns.pauseHideTimer as EventListener)"
+    expect(mainSource).toMatch(
+      /savedFeedbackPanel\.addEventListener\(\s*'pointerenter',\s*fns\.pauseHideTimer as EventListener/
     )
     expect(mainSource).toContain(
       "savedFeedbackPanel.addEventListener('focusin', fns.pauseHideTimer as EventListener)"

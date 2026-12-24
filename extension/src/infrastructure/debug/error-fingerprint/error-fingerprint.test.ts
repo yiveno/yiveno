@@ -196,38 +196,50 @@ describe('error-fingerprint · 全局捕获三宿主（源码契约）', () => {
     const { resolve } = await import('node:path')
     const runtime = readFileSync(resolve(import.meta.dirname, '../metric-probe/runtime.ts'), 'utf8')
     expect(runtime).toMatch(
-      /import\s+\{\s*installErrorFingerprintProbe\s*\}\s+from\s+'@\/dev\/error-fingerprint\/install-error-fingerprint-probe'/
+      /import\s+\{\s*installErrorFingerprintProbe\s*\}\s+from\s+'@\/infrastructure\/debug\/error-fingerprint\/install-error-fingerprint-probe'/
     )
     expect(runtime).toContain("installErrorFingerprintProbe({ hostScope: 'Background' })")
     // SW 禁止对本模块动态 import
+    expect(runtime).not.toMatch(/import\('@\/infrastructure\/debug\/error-fingerprint/)
     expect(runtime).not.toMatch(/import\('@\/dev\/error-fingerprint/)
 
     const boot = readFileSync(
-      resolve(import.meta.dirname, '../../pages/shared/bootstrap-extension-ui.ts'),
+      resolve(import.meta.dirname, '../../../pages/shared/bootstrap-extension-ui.ts'),
       'utf8'
     )
-    expect(boot).toMatch(/import\('@\/dev\/error-fingerprint\/install-error-fingerprint-probe'\)/)
+    expect(boot).toMatch(
+      /import\('@\/infrastructure\/debug\/error-fingerprint\/install-error-fingerprint-probe'\)/
+    )
     expect(boot).toMatch(/installErrorFingerprintProbe\(\)/)
     expect(boot).not.toContain("hostScope: 'SidePanel'")
 
-    const offscreen = readFileSync(resolve(import.meta.dirname, '../../offscreen/main.ts'), 'utf8')
+    const offscreen = readFileSync(
+      resolve(import.meta.dirname, '../../../offscreen/main.ts'),
+      'utf8'
+    )
     expect(offscreen).toMatch(
-      /import\('@\/dev\/error-fingerprint\/install-error-fingerprint-probe'\)/
+      /import\('@\/infrastructure\/debug\/error-fingerprint\/install-error-fingerprint-probe'\)/
     )
 
-    const content = readFileSync(
-      resolve(import.meta.dirname, '../../content/selection-toolbar/main.ts'),
+    const contentMain = readFileSync(
+      resolve(import.meta.dirname, '../../../content/selection-toolbar/main.ts'),
+      'utf8'
+    )
+    const contentProbe = readFileSync(
+      resolve(import.meta.dirname, '../../../content/selection-toolbar/content-error-probe.ts'),
       'utf8'
     )
     // content：极薄内联 sendMessage，禁止 import error-fingerprint（包体积门）
-    expect(content).not.toMatch(/error-fingerprint\/install/)
-    expect(content).not.toMatch(/from\s+['"]@\/dev\/error-fingerprint/)
-    expect(content).not.toMatch(/from\s+['"]@\/dev\/metric-probe/)
-    expect(content).toContain("type: 'DEV_PROBE_SAMPLE'")
-    expect(content).toContain("probeId: 'error-fingerprint'")
-    expect(content).toContain('shouldRegisterContentErrorListeners')
-    expect(content).toContain('shouldSkipHostWorldContentError')
-    expect(content).toContain('.catch(() => {})')
+    expect(contentMain).not.toMatch(/error-fingerprint\/install/)
+    expect(contentMain).not.toMatch(/from\s+['"]@\/infrastructure\/debug\/error-fingerprint/)
+    expect(contentMain).not.toMatch(/from\s+['"]@\/infrastructure\/debug\/metric-probe/)
+    expect(contentMain).not.toMatch(/from\s+['"]@\/dev\/error-fingerprint/)
+    expect(contentMain).not.toMatch(/from\s+['"]@\/dev\/metric-probe/)
+    expect(contentProbe).toContain("type: 'DEV_PROBE_SAMPLE'")
+    expect(contentProbe).toContain("probeId: 'error-fingerprint'")
+    expect(contentProbe).toContain('shouldRegisterContentErrorListeners')
+    expect(contentProbe).toContain('shouldSkipHostWorldContentError')
+    expect(contentProbe).toContain('.catch(() => {})')
   })
 
   it('登记 content.global_error 模板（Capture 闭集 cause）', () => {

@@ -25,6 +25,7 @@ import type {
 } from '@/core/messaging/account-sync-messages'
 
 import { assembleCurrentOwnerLocalMemoryBackup } from '@/application/capture/assemble-local-memory-export'
+import { resetLocalMediaSyncState } from '@/application/sync/media-byte-sync'
 import { bumpSessionEpoch } from '@/core/identity/session-epoch'
 import { stripMemoryItemsEmbeddingsForUi } from '@/core/memory/strip-memory-item-embeddings-for-ui'
 import { enqueueAccountSessionMutation } from '@/infrastructure/auth/account-session-mutation-queue'
@@ -177,7 +178,6 @@ export async function handleDeleteCloudMemory(): Promise<DeleteCloudMemoryRespon
     const result = await deleteRemoteCloudMemory(token.accessToken)
     const binding = await getAccountBinding()
     if (binding) {
-      const { resetLocalMediaSyncState } = await import('@/application/sync/media-byte-sync')
       await resetLocalMediaSyncState(binding.accountId)
     }
     // 物理清水位：本机存量摘录相对「从未推过」全计 pending，避免假 all_synced
