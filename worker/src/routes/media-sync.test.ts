@@ -136,8 +136,7 @@ describe('POST /api/media/presign/put', () => {
         body: JSON.stringify({
           sha256: SHA,
           variant: 'web',
-          byteSize: 1000,
-          checksumSha256Base64: 'abc'
+          byteSize: 1000
         })
       },
       env

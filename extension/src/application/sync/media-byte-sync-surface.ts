@@ -33,11 +33,7 @@ type SummarizeInput = {
 }
 
 function blobFullySynced(blob: MemoryMediaBlobRecord): boolean {
-  return blob.cloudUploadedWebAt != null && blob.cloudUploadedOrigAt != null
-}
-
-function blobNeedsOrigOnly(blob: MemoryMediaBlobRecord): boolean {
-  return blob.cloudUploadedWebAt != null && blob.cloudUploadedOrigAt == null
+  return blob.cloudUploadedWebAt != null
 }
 
 export function summarizeMediaByteSyncSurface(input: SummarizeInput): MediaByteSyncSurface {
@@ -78,9 +74,7 @@ export function summarizeMediaByteSyncSurface(input: SummarizeInput): MediaByteS
 
   for (const sha of seenSha) {
     const blob = blobsBySha.get(sha)!
-    const webDead = input.deadLetterKeys.has(`${sha}:web`)
-    const origDead = input.deadLetterKeys.has(`${sha}:orig`)
-    if (webDead || origDead) {
+    if (input.deadLetterKeys.has(`${sha}:web`)) {
       out.failedCount += 1
       continue
     }
@@ -100,7 +94,7 @@ export function summarizeMediaByteSyncSurface(input: SummarizeInput): MediaByteS
       out.localOnlyCount += 1
       continue
     }
-    if (blob.cloudUploadedWebAt == null || blobNeedsOrigOnly(blob)) {
+    if (blob.cloudUploadedWebAt == null) {
       out.pendingUploadCount += 1
     }
   }

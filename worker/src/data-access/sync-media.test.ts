@@ -240,8 +240,8 @@ describe('reserveMediaUploadSlot 配额', () => {
   })
 })
 
-describe('upsertMediaRefs 墓碑联动', () => {
-  test('墓碑 ref 后 blob 标 tombstoned', async () => {
+describe('upsertMediaRefs', () => {
+  test('墓碑 ref 写入后不联动翻转 blob 账本态', async () => {
     const state: MediaState = {
       refs: [],
       blobs: [
@@ -259,29 +259,8 @@ describe('upsertMediaRefs 墓碑联动', () => {
     }
     spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(createMediaMock(state) as never)
     await upsertMediaRefs(env, [makeRef({ deletedAt: NOW, updatedAt: '2026-12-24T01:00:00.000Z' })])
-    expect(state.blobs[0]?.state).toBe('tombstoned')
-    expect(state.blobs[0]?.tombstoned_at).not.toBeNull()
-  })
-
-  test('新 live ref 清除 blob 墓碑', async () => {
-    const state: MediaState = {
-      refs: [],
-      blobs: [
-        {
-          owner_id: OWNER,
-          sha256: SHA,
-          variant: 'web',
-          state: 'tombstoned',
-          byte_size: 1000,
-          tombstoned_at: NOW,
-          pending_expires_at: null,
-          updated_at: NOW
-        }
-      ]
-    }
-    spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(createMediaMock(state) as never)
-    await upsertMediaRefs(env, [makeRef({ updatedAt: '2026-12-24T02:00:00.000Z' })])
     expect(state.blobs[0]?.state).toBe('committed')
     expect(state.blobs[0]?.tombstoned_at).toBeNull()
+    expect(state.refs[0]?.deleted_at).toBe(NOW)
   })
 })

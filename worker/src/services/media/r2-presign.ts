@@ -50,23 +50,13 @@ function buildAwsClient(env: Env): { client: AwsClient; accountId: string; bucke
   return { client, accountId, bucket }
 }
 
-/** 扩展 PUT 须携带与 SigV4 一致的 header（allHeaders 签名）；勿下发 host / content-length。 */
-function collectPresignedPutHeaders(signed: Request): Record<string, string> {
-  const out: Record<string, string> = {}
-  signed.headers.forEach((value, key) => {
-    const lower = key.toLowerCase()
-    if (lower === 'content-length' || lower === 'host') {
-      return
-    }
-    out[key] = value
-  })
-  return out
+function r2BucketBaseUrl(accountId: string, bucket: string): string {
+  return `https://${accountId}.r2.cloudflarestorage.com/${bucket}`
 }
 
 /**
- * SigV4 预签名 PUT：仅签 x-amz-checksum-sha256（不签 Content-Length）。
- * 浏览器 fetch 禁止手写 Content-Length，签入 Content-Length 易 403 SignatureDoesNotMatch；
- * 字节数以 confirm head + commit 对账为准。
+ * SigV4 预签名 PUT：仅签 host（UNSIGNED-PAYLOAD）。
+ * 扩展 fetch 零自定义头；完整性靠 confirm head 对账 + 下拉 sha256 复验。
  */
 export async function signMediaPutUrl(
   env: Env,
@@ -75,28 +65,20 @@ export async function signMediaPutUrl(
     sha256: string
     variant: MediaBlobVariant
     byteSize: number
-    checksumSha256Base64: string
   }
 ): Promise<{ url: string; expiresInSec: number; headers: Record<string, string> }> {
   void input.byteSize
   const { client, accountId, bucket } = buildAwsClient(env)
   const key = mediaObjectKey(input.ownerId, input.sha256, input.variant)
-  const putUrl = new URL(`https://${accountId}.r2.cloudflarestorage.com/${bucket}/${key}`)
+  const putUrl = new URL(`${r2BucketBaseUrl(accountId, bucket)}/${key}`)
   const expiresInSec = MEDIA_PRESIGN_PUT_EXPIRES_SEC
   putUrl.searchParams.set('X-Amz-Expires', String(expiresInSec))
-  const request = new Request(putUrl.toString(), {
-    method: 'PUT',
-    headers: {
-      'x-amz-checksum-sha256': input.checksumSha256Base64
-    }
-  })
-  const signed = await client.sign(request, {
-    aws: { signQuery: true, allHeaders: true }
-  })
+  const request = new Request(putUrl.toString(), { method: 'PUT' })
+  const signed = await client.sign(request, { aws: { signQuery: true } })
   return {
     url: signed.url,
     expiresInSec,
-    headers: collectPresignedPutHeaders(signed)
+    headers: {}
   }
 }
 
@@ -111,7 +93,7 @@ export async function signMediaGetUrl(
 ): Promise<{ url: string; expiresInSec: number }> {
   const { client, accountId, bucket } = buildAwsClient(env)
   const key = mediaObjectKey(input.ownerId, input.sha256, input.variant)
-  const getUrl = new URL(`https://${accountId}.r2.cloudflarestorage.com/${bucket}/${key}`)
+  const getUrl = new URL(`${r2BucketBaseUrl(accountId, bucket)}/${key}`)
   const expiresInSec = MEDIA_PRESIGN_GET_EXPIRES_SEC
   getUrl.searchParams.set('X-Amz-Expires', String(expiresInSec))
   const request = new Request(getUrl.toString(), { method: 'GET' })
@@ -129,7 +111,7 @@ async function headMediaObjectViaS3(
 ): Promise<{ size: number | null; exists: boolean }> {
   const { client, accountId, bucket } = buildAwsClient(env)
   const key = mediaObjectKey(input.ownerId, input.sha256, input.variant)
-  const headUrl = new URL(`https://${accountId}.r2.cloudflarestorage.com/${bucket}/${key}`)
+  const headUrl = new URL(`${r2BucketBaseUrl(accountId, bucket)}/${key}`)
   const request = new Request(headUrl.toString(), { method: 'HEAD' })
   const signed = await client.sign(request, { aws: { signQuery: true } })
   const response = await fetch(signed)
@@ -194,25 +176,92 @@ export async function headMediaObject(
   }
 }
 
-/** 分页删除 owner 命名空间下全部对象；全部成功才返回 true。 */
-export async function deleteAllMediaObjectsForOwner(env: Env, ownerId: string): Promise<number> {
-  if (!env.MEDIA_BUCKET) {
-    throw new MediaR2ConfigError('media_bucket_binding_missing')
+function parseListObjectsKeys(xml: string): {
+  keys: string[]
+  truncated: boolean
+  nextContinuationToken: string | null
+} {
+  const keys: string[] = []
+  const keyRegex = /<Key>\s*([^<]+?)\s*<\/Key>/gi
+  for (;;) {
+    const match = keyRegex.exec(xml)
+    if (!match?.[1]) break
+    keys.push(match[1])
   }
+  const truncatedMatch = /<IsTruncated>\s*(true|false)\s*<\/IsTruncated>/i.exec(xml)
+  const truncated = truncatedMatch?.[1]?.toLowerCase() === 'true'
+  const tokenMatch = /<NextContinuationToken>\s*([^<]+?)\s*<\/NextContinuationToken>/i.exec(xml)
+  return {
+    keys,
+    truncated,
+    nextContinuationToken: tokenMatch?.[1]?.trim() ?? null
+  }
+}
+
+function buildDeleteObjectsXml(keys: string[]): string {
+  const objects = keys.map(k => `<Object><Key>${escapeXml(k)}</Key></Object>`).join('')
+  return `<?xml version="1.0" encoding="UTF-8"?><Delete>${objects}</Delete>`
+}
+
+function escapeXml(value: string): string {
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+}
+
+/** S3 列表 + 批量删除 owner 前缀；与 PUT/HEAD 同真桶。 */
+export async function deleteAllMediaObjectsForOwner(env: Env, ownerId: string): Promise<number> {
+  const { client, accountId, bucket } = buildAwsClient(env)
   const prefix = `${ownerId}/`
   let deleted = 0
-  let cursor: string | undefined
+  let continuationToken: string | undefined
+
+  const listBase = new URL(r2BucketBaseUrl(accountId, bucket))
+
   do {
-    const listed = await env.MEDIA_BUCKET.list({
-      prefix,
-      ...(cursor ? { cursor } : {}),
-      limit: 1000
-    })
-    for (const obj of listed.objects) {
-      await env.MEDIA_BUCKET.delete(obj.key)
-      deleted += 1
+    listBase.search = ''
+    listBase.searchParams.set('list-type', '2')
+    listBase.searchParams.set('prefix', prefix)
+    listBase.searchParams.set('max-keys', '1000')
+    if (continuationToken) {
+      listBase.searchParams.set('continuation-token', continuationToken)
     }
-    cursor = listed.truncated ? listed.cursor : undefined
-  } while (cursor)
+
+    const listReq = new Request(listBase.toString(), { method: 'GET' })
+    const signedList = await client.sign(listReq, { aws: { signQuery: true } })
+    const listRes = await fetch(signedList)
+    if (!listRes.ok) {
+      logErrorMessage('[MediaR2] S3 list 失败', { prefix, status: listRes.status })
+      throw new Error('media_r2_list_failed')
+    }
+    const listXml = await listRes.text()
+    const page = parseListObjectsKeys(listXml)
+
+    if (page.keys.length > 0) {
+      const deleteUrl = new URL(r2BucketBaseUrl(accountId, bucket))
+      deleteUrl.searchParams.set('delete', '')
+      const deleteBody = buildDeleteObjectsXml(page.keys)
+      const deleteReq = new Request(deleteUrl.toString(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/xml' },
+        body: deleteBody
+      })
+      const signedDelete = await client.sign(deleteReq, {
+        aws: { signQuery: true, allHeaders: true }
+      })
+      const deleteRes = await fetch(signedDelete)
+      if (!deleteRes.ok) {
+        logErrorMessage('[MediaR2] S3 批量删除失败', {
+          prefix,
+          status: deleteRes.status,
+          count: page.keys.length
+        })
+        throw new Error('media_r2_delete_failed')
+      }
+      deleted += page.keys.length
+    }
+
+    continuationToken =
+      page.truncated && page.nextContinuationToken ? page.nextContinuationToken : undefined
+  } while (continuationToken)
+
   return deleted
 }

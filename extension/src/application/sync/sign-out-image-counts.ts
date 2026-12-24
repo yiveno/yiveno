@@ -41,11 +41,11 @@ type CountSignOutImageBucketsInput = {
 }
 
 function blobFullySynced(blob: MemoryMediaBlobRecord): boolean {
-  return blob.cloudUploadedWebAt != null && blob.cloudUploadedOrigAt != null
+  return blob.cloudUploadedWebAt != null
 }
 
 function shaBlockedByDeadLetter(sha256: string, deadLetterKeys: ReadonlySet<string>): boolean {
-  return deadLetterKeys.has(`${sha256}:web`) || deadLetterKeys.has(`${sha256}:orig`)
+  return deadLetterKeys.has(`${sha256}:web`)
 }
 
 function collectReadyDistinctShaForItems(

@@ -8,10 +8,7 @@ import { hasAckedImageSyncPrivacy } from '@/core/identity/privacy-prefs'
 import { isPushBackoffActive } from '@/core/identity/sync-push-backoff'
 import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
 import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service'
-import {
-  clearMediaSyncBackoffFieldsInPrefs,
-  getSyncPrefs
-} from '@/infrastructure/identity/sync-prefs-service'
+import { getSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
 import { isProActiveFromSnapshot } from '@/infrastructure/identity/subscription-service'
 import { downloadCloudMediaRef } from '@/application/sync/media-byte-download'
 import { runMediaRefPullRound } from '@/application/sync/media-byte-sync-pull'
@@ -202,8 +199,6 @@ export async function waitMediaQueuesForUserSync(
 
   const startedMs = Date.now()
   let initialTotal = 0
-  let hadHardError = false
-
   const report = async (remaining: number) => {
     if (initialTotal <= 0) {
       return
@@ -281,6 +276,8 @@ export async function waitMediaQueuesForUserSync(
     }
 
     let progressed = false
+    let allUploadRetry = false
+    let allDownloadRetry = false
 
     const uploadBatch = await collectMediaUploadWork(
       options.ownerId,
@@ -288,30 +285,42 @@ export async function waitMediaQueuesForUserSync(
       measureOpts
     )
     if (uploadBatch.length > 0) {
-      progressed = true
-      await Promise.all(
-        uploadBatch.map(async item => {
-          const outcome = await uploadMediaVariant(item)
-          if (outcome === 'retry') {
-            hadHardError = true
-          }
-        })
-      )
+      const uploadOutcomes = await Promise.all(uploadBatch.map(item => uploadMediaVariant(item)))
+      allUploadRetry =
+        uploadOutcomes.length > 0 && uploadOutcomes.every(outcome => outcome === 'retry')
+      if (uploadOutcomes.some(outcome => outcome === 'ok' || outcome === 'dead')) {
+        progressed = true
+      }
     }
 
     const downloadBatch = await memoryMediaRepository.claimCloudPendingRefs(
       MEMORY_MEDIA_UPLOAD_CONCURRENCY
     )
     if (downloadBatch.length > 0) {
-      progressed = true
-      await Promise.all(
-        downloadBatch.map(async ref => {
-          const outcome = await downloadCloudMediaRef(ref)
-          if (outcome === 'retry') {
-            hadHardError = true
-          }
-        })
+      const downloadOutcomes = await Promise.all(
+        downloadBatch.map(ref => downloadCloudMediaRef(ref))
       )
+      allDownloadRetry =
+        downloadOutcomes.length > 0 && downloadOutcomes.every(outcome => outcome === 'retry')
+      if (downloadOutcomes.some(outcome => outcome === 'ok' || outcome === 'dead')) {
+        progressed = true
+      }
+    }
+
+    if (allUploadRetry || allDownloadRetry) {
+      const snap = await measureMediaSyncQueueWork(options.ownerId, measureOpts)
+      await report(snap.total)
+      logger.warn('MemorySync', '媒体队列本轮全 retry，停止等待', {
+        allUploadRetry,
+        allDownloadRetry,
+        remaining: snap.total
+      })
+      return {
+        ok: false,
+        reason: 'pending_after_errors',
+        remaining: snap.total,
+        initialTotal: initialTotal || snap.total
+      }
     }
 
     if (!progressed) {
@@ -326,14 +335,6 @@ export async function waitMediaQueuesForUserSync(
       if (afterIdle.total === 0) {
         await pushPendingMediaRefs(options.ownerId)
         return { ok: true, initialTotal }
-      }
-      if (hadHardError) {
-        return {
-          ok: false,
-          reason: 'pending_after_errors',
-          remaining: afterIdle.total,
-          initialTotal: initialTotal || afterIdle.total
-        }
       }
       await new Promise(resolve => setTimeout(resolve, 50))
     }

@@ -1,5 +1,5 @@
 /**
- * 扩展直传 R2：header 与预签响应一致；失败解析 S3 XML Code（不记录 URL 签名段）。
+ * 扩展直传 R2：零自定义头 PUT；失败解析 S3 XML Code（不记录 URL 签名段）。
  */
 
 /** R2 PUT 失败（可归因探针 / 退避 lastErrorCode）。 */
@@ -36,32 +36,27 @@ export function buildR2PutReasonCode(httpStatus: number, s3ErrorCode: string | n
   return `r2_put_failed_${httpStatus}`
 }
 
-const FORBIDDEN_FETCH_HEADER_NAMES = new Set(['content-length', 'host'])
-
 /**
- * 组装浏览器 fetch PUT headers：与 Worker 下发的预签 header 一致。
- * Content-Length 由运行时按 body 填充，勿手写。
+ * 浏览器 fetch PUT：默认零自定义头（仅 method + body）。
+ * 若 Worker 未来下发额外已签 header，原样透传（剥 host / content-length）。
  */
-export function buildR2PresignPutHeaders(
-  presignedHeaders: Record<string, string> | undefined
-): Headers {
-  const headers = new Headers()
+export function buildR2PresignPutFetchInit(
+  presignedHeaders: Record<string, string> | undefined,
+  body: ArrayBuffer
+): RequestInit {
   const src = presignedHeaders ?? {}
-  let hasChecksum = false
+  const headers = new Headers()
   for (const [key, value] of Object.entries(src)) {
     const lower = key.toLowerCase()
-    if (FORBIDDEN_FETCH_HEADER_NAMES.has(lower)) {
+    if (lower === 'content-length' || lower === 'host') {
       continue
-    }
-    if (lower === 'x-amz-checksum-sha256') {
-      hasChecksum = true
     }
     headers.set(key, value)
   }
-  if (!hasChecksum) {
-    throw new Error('r2_put_missing_checksum_header')
+  if ([...headers.keys()].length === 0) {
+    return { method: 'PUT', body }
   }
-  return headers
+  return { method: 'PUT', headers, body }
 }
 
 /** 执行 R2 PUT；失败抛出 R2PresignPutFailure（含 httpStatus + s3ErrorCode）。 */
@@ -69,14 +64,9 @@ export async function putMediaBytesToR2PresignedUrl(
   presigned: { url: string; headers?: Record<string, string> },
   body: ArrayBuffer
 ): Promise<void> {
-  const headers = buildR2PresignPutHeaders(presigned.headers)
   let response: Response
   try {
-    response = await fetch(presigned.url, {
-      method: 'PUT',
-      headers,
-      body
-    })
+    response = await fetch(presigned.url, buildR2PresignPutFetchInit(presigned.headers, body))
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     throw new Error(`r2_put_network_${message}`)

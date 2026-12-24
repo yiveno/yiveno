@@ -100,7 +100,7 @@ describe('media-byte-sync', () => {
     })
     presignMock.mockResolvedValue({
       url: 'https://x.r2.cloudflarestorage.com/o',
-      headers: { 'x-amz-checksum-sha256': 'cksum=' }
+      headers: {}
     })
     confirmMock.mockResolvedValue({ byteSize: 8 })
     global.fetch = vi.fn(async () => new Response(null, { status: 200 })) as typeof fetch
@@ -136,16 +136,14 @@ describe('media-byte-sync', () => {
     expect(work.length).toBe(1)
   })
 
-  it('PUT R2 仅带预签 checksum header，不注入 content-type', async () => {
+  it('PUT R2 零自定义头', async () => {
     const fetchMock = vi.fn(async () => new Response(null, { status: 200 }))
     global.fetch = fetchMock as typeof fetch
     await uploadMediaVariant({ ownerId: OWNER, sha256: SHA, variant: 'web' })
     expect(fetchMock).toHaveBeenCalled()
     const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
-    const hdrs = new Headers(init.headers)
-    expect(hdrs.get('x-amz-checksum-sha256')).toBe('cksum=')
-    expect(hdrs.get('content-type')).toBeNull()
-    expect(hdrs.get('Content-Length')).toBeNull()
+    expect(init.method).toBe('PUT')
+    expect(init.headers).toBeUndefined()
   })
 
   it('PUT 403 写入可归因 lastErrorCode 且 upload_failed 探针带 reasonCode', async () => {

@@ -1,14 +1,10 @@
 /**
  * 摘录图片字节上传（ADR-035 · F）：独立水位与队列；不进 memorySyncLifecycleTail。
- * 顺序：presign → R2 PUT → confirm → refs push；web 先于 orig。
+ * 顺序：presign → R2 PUT（零自定义头）→ confirm → refs push；仅 web 变体。
  */
 
 import type { MediaBlobVariant } from '@/core/sync/media-blob-variant'
 import { putMediaBytesToR2PresignedUrl, R2PresignPutFailure } from '@/core/sync/r2-presign-put'
-import {
-  checksumBase64FromBytes,
-  sha256HexToChecksumBase64
-} from '@/core/sync/media-sha256-checksum'
 import { FetchFailureError } from '@/infrastructure/logging/fetch-failure'
 import { hasAckedImageSyncPrivacy } from '@/core/identity/privacy-prefs'
 import { buildNextPushBackoff, isPushBackoffActive } from '@/core/identity/sync-push-backoff'
@@ -71,35 +67,12 @@ function deadLetterKey(sha256: string, variant: MediaBlobVariant): string {
   return `${sha256}:${variant}`
 }
 
-function variantUploadedAt(
-  blob: MemoryMediaBlobRecord,
-  variant: MediaBlobVariant
-): string | null | undefined {
-  return variant === 'web' ? blob.cloudUploadedWebAt : blob.cloudUploadedOrigAt
-}
-
-function bytesForVariant(
-  blob: MemoryMediaBlobRecord,
-  variant: MediaBlobVariant
-): ArrayBuffer | null {
-  if (variant === 'web') {
-    return blob.bytes
-  }
-  if (blob.originalBytes instanceof ArrayBuffer) {
-    return blob.originalBytes
-  }
-  if (blob.encodedKind === 'original') {
-    return blob.bytes
-  }
-  return null
-}
-
 export type CollectMediaUploadWorkOptions = {
   /** 用户主动同步排空：忽略 mediaPushBackoff，由调用方负责先清退避。 */
   bypassMediaPushBackoff?: boolean
 }
 
-/** 收集下一批待传变体（web 优先）。 */
+/** 收集下一批待传 web 变体（仅以 cloudUploadedWebAt 判定已同步）。 */
 export async function collectMediaUploadWork(
   ownerId: string,
   limit: number,
@@ -140,14 +113,9 @@ export async function collectMediaUploadWork(
     if (!liveReadySha.has(blob.sha256)) {
       continue
     }
-    if (variantUploadedAt(blob, 'web') == null) {
+    if (blob.cloudUploadedWebAt == null) {
       if (!deadLetters[deadLetterKey(blob.sha256, 'web')]) {
         work.push({ ownerId, sha256: blob.sha256, variant: 'web' })
-      }
-    } else if (variantUploadedAt(blob, 'orig') == null) {
-      const origBytes = bytesForVariant(blob, 'orig')
-      if (origBytes && !deadLetters[deadLetterKey(blob.sha256, 'orig')]) {
-        work.push({ ownerId, sha256: blob.sha256, variant: 'orig' })
       }
     }
     if (work.length >= limit) {
@@ -210,27 +178,11 @@ export async function uploadMediaVariant(
   if (!blob) {
     return 'dead'
   }
-  const bytes = bytesForVariant(blob, item.variant)
-  if (!bytes) {
-    if (item.variant === 'orig') {
-      await memoryMediaRepository.markCloudVariantUploaded({
-        ownerId: item.ownerId,
-        sha256: item.sha256,
-        variant: 'orig',
-        confirmedAt: new Date().toISOString()
-      })
-      return 'ok'
-    }
+  const bytes = blob.bytes
+  if (!(bytes instanceof ArrayBuffer) || bytes.byteLength === 0) {
     return 'dead'
   }
   const byteSize = bytes.byteLength
-  const checksumForPut = await checksumBase64FromBytes(bytes)
-  const shaCheck = sha256HexToChecksumBase64(item.sha256)
-  if (checksumForPut !== shaCheck && item.variant === 'web') {
-    logger.warn('MemorySync', 'web 变体 sha256 与字节不一致，PUT 用实字节 checksum', {
-      sha256: item.sha256
-    })
-  }
   if (blob.byteSize > 0 && blob.byteSize !== byteSize) {
     logger.warn('MemorySync', 'blob.byteSize 与字节长度不一致，预签用实长', {
       sha256: item.sha256,
@@ -241,24 +193,23 @@ export async function uploadMediaVariant(
   try {
     const signed = await presignMediaPut(token.accessToken, {
       sha256: item.sha256,
-      variant: item.variant,
-      byteSize,
-      checksumSha256Base64: checksumForPut
+      variant: 'web',
+      byteSize
     })
     await putMediaBytesToR2PresignedUrl(signed, bytes)
     await confirmMediaUpload(token.accessToken, {
       sha256: item.sha256,
-      variant: item.variant
+      variant: 'web'
     })
     const confirmedAt = new Date().toISOString()
     await memoryMediaRepository.markCloudVariantUploaded({
       ownerId: item.ownerId,
       sha256: item.sha256,
-      variant: item.variant,
+      variant: 'web',
       confirmedAt
     })
     await clearMediaSyncBackoffFieldsInPrefs()
-    recordExtensionMediaSyncProbe('upload_success', { variant: item.variant })
+    recordExtensionMediaSyncProbe('upload_success', { variant: 'web' })
     return 'ok'
   } catch (error) {
     const failure = mediaUploadFailureDetail(error)

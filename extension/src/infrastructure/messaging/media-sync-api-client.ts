@@ -99,7 +99,6 @@ export async function presignMediaPut(
     sha256: string
     variant: MediaBlobVariant
     byteSize: number
-    checksumSha256Base64: string
   }
 ): Promise<MediaPresignPutData> {
   const startedAt = flowStart('MemorySync', 'media_presign_put')
@@ -112,11 +111,8 @@ export async function presignMediaPut(
       data.headers && typeof data.headers === 'object' && !Array.isArray(data.headers)
         ? data.headers
         : {}
-    if (
-      !Object.keys(headers).some(key => key.toLowerCase() === 'x-amz-checksum-sha256') ||
-      !data.url?.trim()
-    ) {
-      logger.warn('MemorySync', 'presign PUT 响应缺 url 或 checksum header', {
+    if (!data.url?.trim()) {
+      logger.warn('MemorySync', 'presign PUT 响应缺 url', {
         headerKeys: Object.keys(headers)
       })
     }

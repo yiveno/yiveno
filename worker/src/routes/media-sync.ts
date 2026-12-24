@@ -69,8 +69,7 @@ const RefsPushBodySchema = z.object({
 const PresignPutBodySchema = z.object({
   sha256: MediaSha256Schema,
   variant: MediaBlobVariantSchema,
-  byteSize: z.number().int().positive(),
-  checksumSha256Base64: z.string().min(1)
+  byteSize: z.number().int().positive()
 })
 
 const PresignConfirmBodySchema = z.object({
@@ -179,8 +178,7 @@ mediaSyncRouter.post('/presign/put', async c => {
       ownerId: userId,
       sha256: parsed.data.sha256,
       variant: parsed.data.variant,
-      byteSize: parsed.data.byteSize,
-      checksumSha256Base64: parsed.data.checksumSha256Base64
+      byteSize: parsed.data.byteSize
     })
     recordMediaSyncProbe('presign_put', { variant: parsed.data.variant })
     return c.json({ success: true, data: signed })

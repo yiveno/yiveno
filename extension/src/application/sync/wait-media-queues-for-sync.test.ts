@@ -166,6 +166,23 @@ describe('waitMediaQueuesForUserSync', () => {
     expect(uploadMediaVariantMock).toHaveBeenCalled()
   })
 
+  it('上传全 retry → pending_after_errors，不刷 presign 死循环', async () => {
+    const stuck = { ownerId: OWNER, sha256: 'a', variant: 'web' as const }
+    collectMediaUploadWorkMock.mockImplementation(async (_o: string, limit: number) => {
+      if (limit >= 10_000) {
+        return [stuck]
+      }
+      return [stuck]
+    })
+    uploadMediaVariantMock.mockResolvedValue('retry')
+    const result = await waitMediaQueuesForUserSync(baseOptions())
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.reason).toBe('pending_after_errors')
+    }
+    expect(uploadMediaVariantMock).toHaveBeenCalledOnce()
+  })
+
   it('超时且仍有剩余 → timeout 且不假成功', async () => {
     const stuck = { ownerId: OWNER, sha256: 'a', variant: 'web' as const }
     collectMediaUploadWorkMock.mockImplementation(async (_o: string, limit: number) => {

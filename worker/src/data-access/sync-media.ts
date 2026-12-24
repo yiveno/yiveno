@@ -301,53 +301,7 @@ export async function assertMediaBlobCommitted(
   }
 }
 
-async function recomputeBlobTombstonesForSha256(
-  supabase: SupabaseClient,
-  ownerId: string,
-  sha256: string
-): Promise<void> {
-  const { count, error: countError } = await supabase
-    .from('user_media_refs')
-    .select('sha256', { count: 'exact', head: true })
-    .eq('owner_id', ownerId)
-    .eq('sha256', sha256)
-    .is('deleted_at', null)
-
-  if (countError) {
-    throw new Error('media_ref_tombstone_failed')
-  }
-
-  const nowIso = new Date().toISOString()
-  if ((count ?? 0) === 0) {
-    const { error } = await supabase
-      .from('user_media_blobs')
-      .update({
-        state: 'tombstoned',
-        tombstoned_at: nowIso,
-        pending_expires_at: null,
-        updated_at: nowIso
-      })
-      .eq('owner_id', ownerId)
-      .eq('sha256', sha256)
-      .neq('state', 'tombstoned')
-    if (error) throw new Error('media_ref_tombstone_failed')
-  } else {
-    const { error } = await supabase
-      .from('user_media_blobs')
-      .update({
-        state: 'committed',
-        tombstoned_at: null,
-        pending_expires_at: null,
-        updated_at: nowIso
-      })
-      .eq('owner_id', ownerId)
-      .eq('sha256', sha256)
-      .eq('state', 'tombstoned')
-    if (error) throw new Error('media_ref_revive_failed')
-  }
-}
-
-/** push refs：LWW + 受影响 sha256 墓碑 / 复活 blob。 */
+/** push refs：LWW；ref.deleted_at 保留，blob 账本不做无 GC 墓碑空转。 */
 export async function upsertMediaRefs(
   env: Env,
   refs: UserMediaRefAsset[]
@@ -355,7 +309,6 @@ export async function upsertMediaRefs(
   if (refs.length === 0) return { written: 0 }
   const supabase = requireClient(env)
   const ownerId = refs[0]!.ownerId
-  const sha256Touched = new Set<string>()
   let written = 0
 
   for (const incoming of refs) {
@@ -391,14 +344,9 @@ export async function upsertMediaRefs(
       throw new Error('media_ref_upsert_failed')
     }
     written += 1
-    sha256Touched.add(incoming.sha256)
   }
 
-  for (const sha256 of sha256Touched) {
-    await recomputeBlobTombstonesForSha256(supabase, ownerId, sha256)
-  }
-
-  info('[SyncMedia] push refs 完成', { ownerId, written, sha256Count: sha256Touched.size })
+  info('[SyncMedia] push refs 完成', { ownerId, written })
   return { written }
 }
 
@@ -556,25 +504,4 @@ export async function deleteAllMediaDataForOwner(
     deletedBlobs: blobCount ?? 0,
     deletedMeta: metaCount ?? 0
   }
-}
-
-/** Pro 失效时只记降级起点（不删 R2）。 */
-export async function touchMediaDowngradeBaseline(env: Env, ownerId: string): Promise<void> {
-  const supabase = requireClient(env)
-  const nowIso = new Date().toISOString()
-  const { data } = await supabase
-    .from('user_media_storage_meta')
-    .select('downgrade_started_at')
-    .eq('owner_id', ownerId)
-    .maybeSingle()
-
-  if (data && (data as { downgrade_started_at: string | null }).downgrade_started_at != null) {
-    return
-  }
-
-  await supabase.from('user_media_storage_meta').upsert({
-    owner_id: ownerId,
-    downgrade_started_at: nowIso,
-    updated_at: nowIso
-  })
 }
