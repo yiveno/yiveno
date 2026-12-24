@@ -9,6 +9,7 @@ import {
   invalidResponseFetchFailure
 } from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
+import { logger } from '@/infrastructure/logging/logger'
 import { MEMORY_SYNC_FETCH_TIMEOUT_MS } from '@/infrastructure/messaging/memory-sync-api-client'
 
 export type UserMediaRefAssetPayload = {
@@ -107,8 +108,20 @@ export async function presignMediaPut(
       method: 'POST',
       body: JSON.stringify(body)
     })
+    const headers =
+      data.headers && typeof data.headers === 'object' && !Array.isArray(data.headers)
+        ? data.headers
+        : {}
+    if (
+      !Object.keys(headers).some(key => key.toLowerCase() === 'x-amz-checksum-sha256') ||
+      !data.url?.trim()
+    ) {
+      logger.warn('MemorySync', 'presign PUT 响应缺 url 或 checksum header', {
+        headerKeys: Object.keys(headers)
+      })
+    }
     flowOk('MemorySync', 'media_presign_put', startedAt, { variant: body.variant })
-    return data
+    return { url: data.url, headers }
   } catch (error) {
     flowFail('MemorySync', 'media_presign_put', startedAt, error)
     throw error

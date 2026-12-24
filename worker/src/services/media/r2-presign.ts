@@ -67,8 +67,9 @@ function collectPresignedPutHeaders(
       checksum = value
     }
   })
+  // Content-Length 勿下发给浏览器 fetch（forbidden）；仅下发须脚本携带的 checksum。
+  void contentLength
   return {
-    'Content-Length': contentLength,
     'x-amz-checksum-sha256': checksum
   }
 }

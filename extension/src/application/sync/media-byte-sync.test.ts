@@ -91,7 +91,10 @@ describe('media-byte-sync', () => {
       mimeType: 'image/webp',
       originalMimeType: 'image/png'
     })
-    presignMock.mockResolvedValue({ url: 'https://x.r2.cloudflarestorage.com/o', headers: {} })
+    presignMock.mockResolvedValue({
+      url: 'https://x.r2.cloudflarestorage.com/o',
+      headers: { 'x-amz-checksum-sha256': 'cksum=' }
+    })
     confirmMock.mockResolvedValue({ byteSize: 8 })
     global.fetch = vi.fn(async () => new Response(null, { status: 200 })) as typeof fetch
   })
@@ -106,7 +109,20 @@ describe('media-byte-sync', () => {
     expect(work).toEqual([])
   })
 
+  it('PUT R2 仅带预签 checksum header，不注入 content-type', async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 200 }))
+    global.fetch = fetchMock as typeof fetch
+    await uploadMediaVariant({ ownerId: OWNER, sha256: SHA, variant: 'web' })
+    expect(fetchMock).toHaveBeenCalled()
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit
+    const hdrs = new Headers(init.headers)
+    expect(hdrs.get('x-amz-checksum-sha256')).toBe('cksum=')
+    expect(hdrs.get('content-type')).toBeNull()
+    expect(hdrs.get('Content-Length')).toBeNull()
+  })
+
   it('上传顺序：先 web，confirm 后写标记', async () => {
+    global.fetch = vi.fn(async () => new Response(null, { status: 200 })) as typeof fetch
     const outcome = await uploadMediaVariant({ ownerId: OWNER, sha256: SHA, variant: 'web' })
     expect(outcome).toBe('ok')
     expect(presignMock).toHaveBeenCalled()

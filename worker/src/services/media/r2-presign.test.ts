@@ -20,7 +20,7 @@ function createEnv(): Env {
 }
 
 describe('signMediaPutUrl', () => {
-  test('返回 url 与 Content-Length / x-amz-checksum-sha256 header', async () => {
+  test('返回 url 与 x-amz-checksum-sha256 header（不下发 Content-Length）', async () => {
     const signed = await signMediaPutUrl(createEnv(), {
       ownerId: OWNER,
       sha256: SHA,
@@ -30,7 +30,7 @@ describe('signMediaPutUrl', () => {
     })
     expect(signed.url).toContain('r2.cloudflarestorage.com')
     expect(signed.expiresInSec).toBeGreaterThan(0)
-    expect(signed.headers['Content-Length']).toBe('4096')
+    expect(signed.headers['Content-Length']).toBeUndefined()
     expect(signed.headers['x-amz-checksum-sha256']).toBe('q0xCheck=')
   })
 })

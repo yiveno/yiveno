@@ -53,7 +53,7 @@ bunx wrangler secret put MEDIA_R2_SECRET_ACCESS_KEY --env production
 
 ## 5. 本地 dev 与 confirm
 
-- 扩展 PUT 使用 `POST /api/media/presign/put` 返回的 **`url` + `headers`**（含 `Content-Length`、`x-amz-checksum-sha256`）；缺 header 会导致 SigV4 与 R2 拒收。
+- 扩展 PUT 使用 `POST /api/media/presign/put` 返回的 **`url` + `headers`**（仅须脚本携带的 `x-amz-checksum-sha256`；`Content-Length` 由浏览器按 body 自动设置）；**禁止**再塞未签名的 `Content-Type`。
 - `wrangler dev --local` 时 `MEDIA_BUCKET` 为本地模拟；confirm 的 head 走与预签名相同的 **S3/R2 API**（`MEDIA_R2_*`），与直传真桶一致。
 
 ## 6. 流量披露

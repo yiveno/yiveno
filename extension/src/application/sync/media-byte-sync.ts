@@ -131,13 +131,30 @@ export async function collectMediaUploadWork(
   return work.slice(0, limit)
 }
 
+/**
+ * R2 直传：只带预签响应 header（含 x-amz-checksum-sha256）。
+ * Content-Length 为 forbidden header，由浏览器按 body 自动填充且须与 presign byteSize 一致。
+ * 禁止追加未参与签名的 Content-Type，否则易 403 SignatureDoesNotMatch。
+ */
 async function putToR2(
-  presigned: { url: string; headers: Record<string, string> },
+  presigned: { url: string; headers?: Record<string, string> },
   body: ArrayBuffer
 ) {
-  const headers = new Headers(presigned.headers)
-  if (!headers.has('content-type')) {
-    headers.set('content-type', 'application/octet-stream')
+  const headers = new Headers()
+  const src = presigned.headers ?? {}
+  let hasChecksum = false
+  for (const [key, value] of Object.entries(src)) {
+    const lower = key.toLowerCase()
+    if (lower === 'content-length') {
+      continue
+    }
+    if (lower === 'x-amz-checksum-sha256') {
+      hasChecksum = true
+    }
+    headers.set(key, value)
+  }
+  if (!hasChecksum) {
+    throw new Error('r2_put_missing_checksum_header')
   }
   const response = await fetch(presigned.url, {
     method: 'PUT',
