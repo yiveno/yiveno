@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 
-import { DEV_KEYCHAIN_SECRET_KEYS } from './env-manifest.mjs'
+import { DEV_KEYCHAIN_KEYS } from './env-manifest.mjs'
 import {
   devKeychainAccount,
   devKeychainServiceName,
@@ -29,7 +29,7 @@ function digest(value) {
 function readFromKeychain(keychainPath, service, account) {
   const result = spawnSync(
     'security',
-    ['find-generic-password', '-k', keychainPath, '-s', service, '-a', account, '-w'],
+    ['find-generic-password', '-s', service, '-a', account, '-w', keychainPath],
     { encoding: 'utf8' }
   )
   if (result.status !== 0) return null
@@ -43,11 +43,9 @@ function readFromKeychain(keychainPath, service, account) {
  * @param {string} account
  */
 function deleteFromKeychain(keychainPath, service, account) {
-  spawnSync(
-    'security',
-    ['delete-generic-password', '-k', keychainPath, '-s', service, '-a', account],
-    { stdio: 'ignore' }
-  )
+  spawnSync('security', ['delete-generic-password', '-s', service, '-a', account, keychainPath], {
+    stdio: 'ignore'
+  })
 }
 
 async function main() {
@@ -71,7 +69,7 @@ async function main() {
   const removedFromLogin = []
   const failed = []
 
-  for (const key of DEV_KEYCHAIN_SECRET_KEYS) {
+  for (const key of DEV_KEYCHAIN_KEYS) {
     const service = devKeychainServiceName(key)
     const inYiveno = readFromKeychain(yivenoKc, service, account)
     const inLogin = readFromKeychain(loginKc, service, account)

@@ -160,8 +160,7 @@ bun run knip -- --no-exit-code       # 全量报告，不 exit 1
 
 **源文件（手动维护）：**
 
-- `.env.development.local` / `.env.production.local` — 唯一 profile 源（macOS dev 闭集机密进 **专属** `~/Library/Keychains/yiveno.keychain-db` · `env:keychain:bootstrap` / `env:keychain:*`；`env:sync` 生成运行时文件）
-- `.env.development.local` / `.env.production.local` — profile 特定变量
+- macOS dev：**全部**闭集键在 `~/Library/Keychains/yiveno.keychain-db`（`DEV_KEYCHAIN_KEYS` · `env:keychain:*`）；production 仍用 `.env.production.local`；`env:sync` 生成运行时文件
 
 **目标文件（自动生成，勿手动编辑）：**
 

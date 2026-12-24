@@ -434,27 +434,33 @@ export const KEY_META = Object.freeze(
 )
 
 /**
- * development 本地机密：macOS Keychain（service `yiveno-dev.<KEY>`）；production 不走 Keychain。
- * 非机密 / 调参键仍在 `.env.development.local` / `worker/.dev.vars.local`。
+ * development 单一钥匙串闭集（macOS · service `yiveno-dev.<KEY>`）：含公开 URL、`VITE_*`、`PUBLIC_*`、机密。
+ * production 不走此表；Worker 调参仍仅 `worker/.dev.vars.local`（WORKER_OPTIONAL_KEYS，非全量闭集）。
  */
-function isDevKeychainSecretKey(key) {
-  if (PUBLIC_KEYS.has(key)) return false
-  if (WORKER_OPTIONAL_KEYS.includes(key)) return false
-  if (SECRET_KEYS.has(key)) return true
-  if (key === 'SUPABASE_SERVICE_ROLE_KEY') return true
-  if (/_API_KEY$|_SECRET_KEY$|_WEBHOOK_KEY$|_TOKEN$/u.test(key)) return true
-  return false
-}
+export const DEV_KEYCHAIN_EXTRA_KEYS = Object.freeze([
+  'JWT_SECRET',
+  'DASHSCOPE_API_KEY',
+  'OPENROUTER_API_KEY',
+  'PERPLEXITY_API_KEY',
+  'DEEPSEEK_API_KEY',
+  'WEBSITE_URL',
+  'PUBLIC_TURNSTILE_SITE_KEY'
+])
 
 /** @type {readonly string[]} */
-export const DEV_KEYCHAIN_SECRET_KEYS = Object.freeze(
+export const DEV_KEYCHAIN_KEYS = Object.freeze(
   [
     ...new Set([
-      ...WORKER_KEYS.filter(isDevKeychainSecretKey),
-      ...SHARED_OPTIONAL_KEYS.filter(isDevKeychainSecretKey)
+      ...EXTENSION_KEYS,
+      ...WORKER_KEYS,
+      ...SHARED_OPTIONAL_KEYS,
+      ...DEV_KEYCHAIN_EXTRA_KEYS
     ])
   ].sort()
 )
+
+/** @deprecated 与 DEV_KEYCHAIN_KEYS 同集；保留旧导出名供少量对照 */
+export const DEV_KEYCHAIN_SECRET_KEYS = DEV_KEYCHAIN_KEYS
 
 /** .env.example 须覆盖的源键（profile + website 源键）。 */
 export const EXAMPLE_SOURCE_KEYS = Object.freeze([

@@ -26,7 +26,8 @@ describe('yiveno-keychain-collection', () => {
   test('dev-secrets-keychain 读写带 -k 专属路径', () => {
     const raw = fs.readFileSync(path.join(import.meta.dirname, 'dev-secrets-keychain.mjs'), 'utf8')
     expect(raw).toContain('yivenoKeychainPath')
-    expect(raw).toContain("'-k',")
+    expect(raw).toContain('yivenoKeychainPath()')
+    expect(raw).toMatch(/add-generic-password[\s\S]*-U',\s*kc/u)
     expect(raw).toContain('ensureYivenoKeychainReady')
   })
 

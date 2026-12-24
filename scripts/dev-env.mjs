@@ -7,7 +7,7 @@
  * Pages 后台机密仍在 process.env，不受 --no-env-file 影响。
  *
  * 生成文件为纯输出：不从 worker/.dev.vars 回填源 env；手改生成产物会在下次 sync 被覆盖。
- * 机密与三方键只写 profile 源：`.env.development.local` / `.env.production.local`（已退役 `.env.shared.local`）。
+ * macOS development：闭集键只写专属钥匙串；production 仍用 `.env.production.local`。
  * 本地 Worker 调参写 worker/.dev.vars.local（仅 WORKER_OPTIONAL_KEYS）。
  */
 
@@ -24,7 +24,7 @@ import {
   PROCESS_ENV_SOURCE_KEYS,
   WORKER_OPTIONAL_KEYS,
   PRODUCTION_SECRET_GROUPS,
-  DEV_KEYCHAIN_SECRET_KEYS
+  DEV_KEYCHAIN_KEYS
 } from './env-manifest.mjs'
 import {
   isDevKeychainEnabled,
@@ -37,6 +37,7 @@ const repoRoot = path.resolve(import.meta.dirname, '..')
 const envSharedPath = path.join(repoRoot, '.env.shared.local')
 const envLegacyDevPath = path.join(repoRoot, '.env.local')
 const envDevelopmentPath = path.join(repoRoot, '.env.development.local')
+const envSharedMigratedPath = path.join(repoRoot, '.env.shared.local.migrated')
 const envProductionPath = path.join(repoRoot, '.env.production.local')
 const workerEnvPath = path.join(repoRoot, 'worker', '.dev.vars')
 const workerEnvLocalPath = path.join(repoRoot, 'worker', '.dev.vars.local')
@@ -393,8 +394,16 @@ function renderEnvFile(title, keys, env, includeEmpty = false) {
   return `${lines.join('\n')}\n`
 }
 
-function buildExtensionEnvFile(profile, env) {
-  return renderEnvFile(`Extension Runtime (${profile})`, EXTENSION_KEYS, env)
+function buildExtensionEnvFile(profile, env, options = {}) {
+  const omitKeychain = options.omitKeychainSecrets === true
+  const omitSet = omitKeychain ? new Set(DEV_KEYCHAIN_KEYS) : new Set()
+  /** @type {Record<string, string>} */
+  const output = {}
+  for (const key of EXTENSION_KEYS) {
+    if (omitSet.has(key)) continue
+    if (env[key]) output[key] = env[key]
+  }
+  return renderEnvFile(`Extension Runtime (${profile})`, EXTENSION_KEYS, output)
 }
 
 /**
@@ -404,7 +413,7 @@ function buildExtensionEnvFile(profile, env) {
  */
 function buildWorkerEnvFile(env, optionalOverlay = {}, options = {}) {
   const omitKeychain = options.omitKeychainSecrets === true
-  const omitSet = omitKeychain ? new Set(DEV_KEYCHAIN_SECRET_KEYS) : new Set()
+  const omitSet = omitKeychain ? new Set(DEV_KEYCHAIN_KEYS) : new Set()
   /** @type {Record<string, string>} */
   const output = {}
   for (const key of WORKER_KEYS) {
@@ -418,10 +427,13 @@ function buildWorkerEnvFile(env, optionalOverlay = {}, options = {}) {
   return renderEnvFile('Worker Runtime (development)', orderedKeys, output)
 }
 
-function buildWebsiteEnvFile(profile, env) {
+function buildWebsiteEnvFile(profile, env, options = {}) {
+  const omitKeychain = options.omitKeychainSecrets === true
+  const omitSet = omitKeychain ? new Set(DEV_KEYCHAIN_KEYS) : new Set()
   /** @type {Record<string,string>} */
   const websiteEnv = {}
   for (const [targetKey, sourceKey] of WEBSITE_KEYS) {
+    if (omitSet.has(sourceKey)) continue
     if (env[sourceKey]) websiteEnv[targetKey] = env[sourceKey]
   }
   return renderEnvFile(
@@ -785,7 +797,12 @@ function printCheck(profile, env, options = {}) {
  * @returns {Promise<boolean>}
  */
 async function verifyGeneratedFiles(options, fileOnlyNormalized, optionalOverlay) {
+  const hasKeychainDev =
+    options.profile === 'development' &&
+    isDevKeychainEnabled() &&
+    Object.keys(loadDevKeychainSecrets()).length > 0
   const hasLocalSources =
+    hasKeychainDev ||
     (await pathExists(getProfileSourcePath(options.profile))) ||
     (await pathExists(envLegacyDevPath))
 
@@ -807,7 +824,9 @@ async function verifyGeneratedFiles(options, fileOnlyNormalized, optionalOverlay
     comparisons.push({
       rel: path.relative(repoRoot, extensionEnvPath),
       path: extensionEnvPath,
-      expected: buildExtensionEnvFile(options.profile, fileOnlyNormalized)
+      expected: buildExtensionEnvFile(options.profile, fileOnlyNormalized, {
+        omitKeychainSecrets: shouldOmitKeychainSecretsFromDevVars(options.profile)
+      })
     })
   }
 
@@ -827,7 +846,9 @@ async function verifyGeneratedFiles(options, fileOnlyNormalized, optionalOverlay
     comparisons.push({
       rel: path.relative(repoRoot, websiteEnvPath),
       path: websiteEnvPath,
-      expected: buildWebsiteEnvFile(options.profile, fileOnlyNormalized)
+      expected: buildWebsiteEnvFile(options.profile, fileOnlyNormalized, {
+        omitKeychainSecrets: shouldOmitKeychainSecretsFromDevVars(options.profile)
+      })
     })
   }
 
@@ -902,7 +923,9 @@ async function sync(options) {
     const extensionEnvPath = path.join(extensionRuntimeDir, `.env.${options.profile}`)
     const updated = await writeFileIfChanged(
       extensionEnvPath,
-      buildExtensionEnvFile(options.profile, normalizedEnv)
+      buildExtensionEnvFile(options.profile, normalizedEnv, {
+        omitKeychainSecrets: shouldOmitKeychainSecretsFromDevVars(options.profile)
+      })
     )
     if (updated) changed.push(path.relative(repoRoot, extensionEnvPath))
   }
@@ -923,7 +946,9 @@ async function sync(options) {
     const websiteEnvPath = getWebsiteEnvPath(options.profile)
     const updated = await writeFileIfChanged(
       websiteEnvPath,
-      buildWebsiteEnvFile(options.profile, normalizedEnv)
+      buildWebsiteEnvFile(options.profile, normalizedEnv, {
+        omitKeychainSecrets: shouldOmitKeychainSecretsFromDevVars(options.profile)
+      })
     )
     if (updated) changed.push(path.relative(repoRoot, websiteEnvPath))
   }
@@ -987,13 +1012,27 @@ async function runCheck(options) {
     sharedLayerOk = false
   }
 
+  let devPlaintextOk = true
+  if (options.profile === 'development' && isDevKeychainEnabled()) {
+    if (await pathExists(envDevelopmentPath)) {
+      console.log(
+        'ERR .env.development.local retired (macOS dev → yiveno Keychain); run bun run env:keychain:migrate -- --purge-local'
+      )
+      devPlaintextOk = false
+    }
+    if (await pathExists(envSharedMigratedPath)) {
+      console.log('ERR remove .env.shared.local.migrated after Keychain migrate')
+      devPlaintextOk = false
+    }
+  }
+
   const staleOk = await verifyGeneratedFiles(options, fileOnlyNormalized, optionalOverlay)
   const checkOk = printCheck(options.profile, normalizedEnv, {
     target: options.target,
     wranglerAuthorityVars,
     wranglerError
   })
-  return overlayOk && sharedLayerOk && staleOk && checkOk
+  return overlayOk && sharedLayerOk && devPlaintextOk && staleOk && checkOk
 }
 
 async function main() {

@@ -1,33 +1,30 @@
-/**
- * dev Keychain 契约：命名、dev.vars 剥离、production 不启用。
- */
-
 import { describe, expect, test } from 'bun:test'
 
-import { DEV_KEYCHAIN_SECRET_KEYS } from './env-manifest.mjs'
+import { DEV_KEYCHAIN_EXTRA_KEYS, DEV_KEYCHAIN_KEYS } from './env-manifest.mjs'
 import {
   devKeychainAccount,
   devKeychainServiceName,
-  isDevKeychainSecretKey,
   shouldOmitKeychainSecretsFromDevVars
 } from './dev-secrets-keychain.mjs'
 
 describe('dev-secrets-keychain', () => {
   test('service 名为 yiveno-dev.<KEY>', () => {
-    expect(devKeychainServiceName('MEDIA_R2_ACCESS_KEY_ID')).toBe(
-      'yiveno-dev.MEDIA_R2_ACCESS_KEY_ID'
-    )
+    expect(devKeychainServiceName('SUPABASE_URL')).toBe('yiveno-dev.SUPABASE_URL')
   })
 
   test('account 为当前用户名', () => {
     expect(devKeychainAccount().length).toBeGreaterThan(0)
   })
 
-  test('闭集含 MEDIA_R2 与 SUPABASE_SERVICE_ROLE_KEY', () => {
-    expect(DEV_KEYCHAIN_SECRET_KEYS).toContain('MEDIA_R2_ACCESS_KEY_ID')
-    expect(DEV_KEYCHAIN_SECRET_KEYS).toContain('MEDIA_R2_SECRET_ACCESS_KEY')
-    expect(DEV_KEYCHAIN_SECRET_KEYS).toContain('SUPABASE_SERVICE_ROLE_KEY')
-    expect(isDevKeychainSecretKey('PUBLIC_TURNSTILE_SITE_KEY')).toBe(false)
+  test('闭集含机密、公开 VITE 与扩展补录键', () => {
+    expect(DEV_KEYCHAIN_KEYS).toContain('MEDIA_R2_ACCESS_KEY_ID')
+    expect(DEV_KEYCHAIN_KEYS).toContain('MEDIA_R2_SECRET_ACCESS_KEY')
+    expect(DEV_KEYCHAIN_KEYS).toContain('SUPABASE_SERVICE_ROLE_KEY')
+    expect(DEV_KEYCHAIN_KEYS).toContain('VITE_API_BASE_URL')
+    expect(DEV_KEYCHAIN_KEYS).toContain('PUBLIC_TURNSTILE_SITE_KEY')
+    for (const key of DEV_KEYCHAIN_EXTRA_KEYS) {
+      expect(DEV_KEYCHAIN_KEYS).toContain(key)
+    }
   })
 
   test('production profile 不从 dev.vars 剥离逻辑误开', () => {

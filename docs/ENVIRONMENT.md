@@ -6,66 +6,41 @@
 - 开发环境与生产环境严格分离，禁止把 `localhost` 带进生产配置
 - 下游运行时文件统一由脚本生成，不手改生成产物
 
-## 源文件（单层 · profile 专属）
+## 源文件
 
-只维护以下 **2** 个源文件（仓库根；**永不**提交 git）：
+**macOS development（默认）：** 闭集键**单一维护**在专属钥匙串 `yiveno.keychain-db`（见下节）。**禁止**再保留 `.env.development.local` / `.env.shared.local.migrated`（`env:check:dev` 失败）。
 
-- `.env.development.local` — 本地开发权威源（extension / worker / website 的 dev profile）
-- `.env.production.local` — 生产 profile 源（`env:sync:prod`、生产构建对拍）
+**production：** 仍用仓库根 `.env.production.local`（**永不**提交 git）+ Cloudflare Worker secrets。
 
-**已退役：** `.env.shared.local`（历史第三层）。若仍存在 → `env:check` / `env:contract:check` 失败；运行 `bun run env:migrate:single-layer` 将键合并进两个 profile 文件并归档为 `.env.shared.local.migrated`。
+**已退役：** `.env.shared.local`、`.env.development.local`（macOS dev）、`.env.shared.local.migrated`。
 
-**禁止**手改生成产物：`worker/.dev.vars`、`.env.runtime/*`、`website/.env.development` / `website/.env.production`——下次 `env:sync` 会覆盖（手改机密是历史上 sync 事故主因之一）。
+**禁止**手改生成产物：`worker/.dev.vars`、`.env.runtime/*`、`website/.env.development` / `website/.env.production`——下次 `env:sync` 会覆盖。
 
-### macOS 开发机密 · Keychain（`dev-secrets-keychain`）
+### macOS development · 单一 Keychain（`dev-secrets-keychain`）
 
-**仅本地 development**；**production 仍用 Cloudflare Worker secrets**，不与 dev Keychain 合并。
+**仅本地 development**；**production 仍用 profile 源 + Cloudflare secrets**，不与 dev Keychain 合并。
 
-| 项          | 约定                                                                                                                                                                     |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 闭集        | `scripts/env-manifest.mjs` · `DEV_KEYCHAIN_SECRET_KEYS`（含 `SUPABASE_SERVICE_ROLE_KEY`、`MEDIA_R2_*`、Dodo/AI/Turnstile secret 等；**不含**公开 `VITE_*` / `PUBLIC_*`） |
-| 钥匙串文件  | `~/Library/Keychains/yiveno.keychain-db`（专属集合；「钥匙串访问」左侧 **yiveno**）；可用 `YIVENO_KEYCHAIN_PATH` 覆盖路径；**不入 git**                                  |
-| 口令策略    | 创建时空密码（随 macOS 用户会话解锁，**不另设**独立口令，省维护；仍受登录会话与 ACL 保护）                                                                               |
-| 条目命名    | service = `yiveno-dev.<KEY>` · account = 当前 macOS 用户名；**仅**写入专属文件（`-k yiveno.keychain-db`）                                                                |
-| 明文入口    | 非机密与 URL 仍在 `.env.development.local`；机密推荐 **专属 Keychain**，勿长期留在登录钥匙串或明文                                                                       |
-| Worker 启动 | `worker` · `dev` / `dev:local` → `scripts/run-worker-dev.mjs`：bootstrap 专属钥匙串 → Keychain 注入 **process.env** → `worker/.dev.vars` **不含**闭集机密                |
-| 禁用        | 非 macOS 或 `YIVENO_DEV_KEYCHAIN=0` → 行为与改造前相同（机密仍在 profile 明文）                                                                                          |
+| 项           | 约定                                                                                                                                                    |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 闭集         | `scripts/env-manifest.mjs` · `DEV_KEYCHAIN_KEYS`（**全部** dev 配置：URL、`VITE_*`、`PUBLIC_*`、Supabase、机密、Dodo/AI/R2 等；见 `.env.example` 对拍） |
+| 钥匙串文件   | `~/Library/Keychains/yiveno.keychain-db`（「钥匙串访问」左侧 **yiveno**）；`YIVENO_KEYCHAIN_PATH` 可覆盖                                                |
+| 口令策略     | 创建时空密码（随 macOS 用户会话解锁）                                                                                                                   |
+| 条目命名     | service = `yiveno-dev.<KEY>` · account = 当前 macOS 用户名                                                                                              |
+| 注入         | `env:sync:dev`、`run-worker-dev`、`run-website-dev`、extension `build:watch` 前注入 **process.env**；生成产物**不落盘**闭集键                           |
+| 调参 overlay | 仅 `worker/.dev.vars.local`（`WORKER_OPTIONAL_KEYS` 调参；非全量闭集）                                                                                  |
+| 禁用         | 非 macOS 或 `YIVENO_DEV_KEYCHAIN=0` → 回退 `.env.development.local` 明文源（CI 无钥匙串时）                                                             |
 
 ```bash
-bun run env:keychain:bootstrap         # 创建 / 解锁 / 加入搜索列表
-bun run env:keychain:collect-migrate   # 登录钥匙串 yiveno-dev.* → 专属文件，删登录副本（只报键名）
-bun run env:keychain:list              # 仅键名 present/absent（读专属文件）
-bun run env:keychain:migrate           # 自 .env.development.local / worker/.dev.vars 迁入并剥离明文
-bun run env:keychain:set -- MEDIA_R2_ACCESS_KEY_ID   # 值从 stdin 读入（写入专属文件）
+bun run env:keychain:bootstrap                    # 创建 / 解锁 / 搜索列表
+bun run env:keychain:migrate -- --purge-local     # 自遗留明文迁入并删 profile 源（只报键名）
+bun run env:keychain:list
+bun run env:keychain:set -- SUPABASE_URL          # stdin 写入
+bun run env:keychain:collect-migrate              # 登录钥匙串副本 → 专属文件
 ```
 
-缺键时 `run-worker-dev` / 文档提示会给出上述补录命令名（**永不**打印 secret 值）。
+缺键时启动脚本 / check 只报键名（**永不**打印值）。
 
-### 1. `.env.development.local`
-
-开发 profile：Supabase dev 项目 + 本地 URL；**非机密**与未迁入 Keychain 的键可留此文件（macOS 上机密应迁 Keychain，见上节）。
-
-- `SUPABASE_URL` / `SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY`（**dev 项目**；须匹配 `worker/wrangler.toml` 顶层 `[vars]`；缺失即失败）
-
-- `WEBSITE_URL`
-- `VITE_WEBSITE_URL`
-- `VITE_API_BASE_URL`
-- `VITE_CLOUDFLARE_WORKER_URL`
-
-默认应指向本地：
-
-- `WEBSITE_URL=http://localhost:3001`
-- `VITE_API_BASE_URL=http://localhost:8787`
-
-另含（示例；完整键表见下方 manifest / `.env.example`）：
-
-- `PUBLIC_TURNSTILE_SITE_KEY`、`TURNSTILE_SECRET_KEY`（Worker + Supabase Attack Protection **同一 secret**）
-- `MEDIA_R2_ACCESS_KEY_ID` / `MEDIA_R2_SECRET_ACCESS_KEY`（R2 预签名；桶名 `MEDIA_R2_BUCKET_NAME` 在 wrangler `[vars]`，勿写进扩展）
-- Dodo / DirectMail / AI 提供商 / `CF_AIG_RUN_TOKEN` 等 Worker 与 eval 用键（见 `.env.example`）
-
-格式：`KEY=value` 或 `KEY="value"`（一行一键）；改后执行 `bun run env:sync:dev`。
-
-### 2. `.env.production.local`
+### `.env.production.local`
 
 生产 profile：Supabase prod 项目 + 正式 URL + 与生产一致的第三方机密（与 development 可同键不同值）。
 
@@ -86,7 +61,7 @@ bun run env:keychain:set -- MEDIA_R2_ACCESS_KEY_ID   # 值从 stdin 读入（写
 
 - `.env.runtime/.env.development`
 - `.env.runtime/.env.production`
-- `worker/.dev.vars`（生成后权限 **0600**；**macOS dev**：Worker 闭集机密在 Keychain，此文件仅非 Keychain 键 + 可选 overlay）
+- `worker/.dev.vars`（生成后权限 **0600**；**macOS dev**：闭集在 Keychain，此文件仅 wrangler 非闭集 + 可选 overlay）
 - `website/.env.development` / `website/.env.production`（按 profile 拆分；勿再用遗留 `website/.env`）
 
 本地 Worker 调参（配额 / `AI_ROUTING_MODE` 等）写 **`worker/.dev.vars.local`**（仅 `WORKER_OPTIONAL_KEYS`；`sync` **永不**写入该文件）。覆盖层出现 `WORKER_KEYS` 或未知键 → `env:check` 失败。
@@ -99,7 +74,7 @@ bun run env:keychain:set -- MEDIA_R2_ACCESS_KEY_ID   # 值从 stdin 读入（写
 
 ## 权威与轮换
 
-- **Supabase（profile 专属）：** development → `.env.development.local` 对齐 wrangler **顶层 `[vars]`**；production → `.env.production.local` 对齐 **`[env.production.vars]`**。两 profile 的 `SUPABASE_URL` **必须不同**。`service_role` 只进 Worker secret / 本地 profile，**永不**进 `wrangler.toml`。存在 `.env.shared.local` → ERR（须迁移）。轮换时同步对应 profile 源 + wrangler vars + Pages（prod）。
+- **Supabase（profile 专属）：** development（macOS）→ Keychain 闭集对齐 wrangler **顶层 `[vars]`**；production → `.env.production.local` 对齐 **`[env.production.vars]`**。两 profile 的 `SUPABASE_URL` **必须不同**。`service_role` 只进 Worker secret / 本地源，**永不**进 `wrangler.toml`。轮换时同步 Keychain 或 production profile + wrangler + Pages。
 - **Dodo 环境：** 生产以 wrangler **`[env.production.vars].DODO_PAYMENTS_ENVIRONMENT`** 为权威。切 `live_mode` 须同步改 wrangler 环境、Worker secrets 与本地源；`dev-env` 校验 `DODO_PAYMENTS_API_KEY` 前缀（`test_mode`→`dodo_test_`，`live_mode`→`dodo_live_`）与 webhook `whsec_` 前缀。
 - **Turnstile：** `TURNSTILE_SECRET_KEY` 写在 profile 源 → Worker；与 Supabase Attack Protection **同一 secret**；`PUBLIC_TURNSTILE_SITE_KEY` 写在 profile 源 → website。
 

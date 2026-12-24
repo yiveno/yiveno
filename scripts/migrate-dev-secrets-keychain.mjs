@@ -1,22 +1,22 @@
 #!/usr/bin/env bun
 /**
- * 将 .env.development.local 中 dev Keychain 键写入 macOS Keychain，并从明文源剥离（只留注释占位）。
- * 永不打印 secret 值。
+ * 将遗留明文 development 源（profile / shared.migrated / worker/.dev.vars）迁入专属钥匙串。
+ * 可选 --purge-local：删已迁走的明文 profile 文件（永不打印值）。
  */
 
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { DEV_KEYCHAIN_SECRET_KEYS } from './env-manifest.mjs'
-import {
-  isDevKeychainEnabled,
-  isDevKeychainSecretKey,
-  writeDevKeychainSecret
-} from './dev-secrets-keychain.mjs'
+import { DEV_KEYCHAIN_KEYS } from './env-manifest.mjs'
+import { isDevKeychainEnabled, writeDevKeychainSecret } from './dev-secrets-keychain.mjs'
 
 const repoRoot = path.resolve(import.meta.dirname, '..')
 const envDevelopmentPath = path.join(repoRoot, '.env.development.local')
+const envSharedMigratedPath = path.join(repoRoot, '.env.shared.local.migrated')
+const envLegacyLocalPath = path.join(repoRoot, '.env.local')
 const workerDevVarsPath = path.join(repoRoot, 'worker', '.dev.vars')
+
+const purgeLocal = process.argv.includes('--purge-local')
 
 /** @param {string} raw */
 function parseEnv(raw) {
@@ -34,30 +34,20 @@ function parseEnv(raw) {
   return result
 }
 
-/**
- * @param {string} raw
- * @param {Set<string>} migratedKeys
- */
-function stripMigratedSecretsFromEnvFile(raw, migratedKeys) {
-  const lines = raw.split(/\r?\n/u)
-  const out = lines.map(line => {
-    const trimmed = line.trim()
-    if (!trimmed || trimmed.startsWith('#')) return line
-    const index = trimmed.indexOf('=')
-    if (index < 0) return line
-    const key = trimmed.slice(0, index).trim()
-    if (!migratedKeys.has(key)) return line
-    return `# ${key} → macOS Keychain (bun run env:keychain:set -- ${key})`
-  })
-  const joined = out.join('\n')
-  return joined.endsWith('\n') ? joined : `${joined}\n`
-}
-
 async function readFileOrEmpty(filePath) {
   try {
     return await fs.readFile(filePath, 'utf8')
   } catch {
     return ''
+  }
+}
+
+async function pathExists(filePath) {
+  try {
+    await fs.access(filePath)
+    return true
+  } catch {
+    return false
   }
 }
 
@@ -67,40 +57,43 @@ async function main() {
     process.exit(1)
   }
 
-  const devRaw = await readFileOrEmpty(envDevelopmentPath)
-  const workerRaw = await readFileOrEmpty(workerDevVarsPath)
   const sources = [
-    { label: '.env.development.local', raw: devRaw, path: envDevelopmentPath },
-    { label: 'worker/.dev.vars', raw: workerRaw, path: null }
+    { label: '.env.development.local', raw: await readFileOrEmpty(envDevelopmentPath) },
+    { label: '.env.shared.local.migrated', raw: await readFileOrEmpty(envSharedMigratedPath) },
+    { label: '.env.local', raw: await readFileOrEmpty(envLegacyLocalPath) },
+    { label: 'worker/.dev.vars', raw: await readFileOrEmpty(workerDevVarsPath) }
   ]
 
-  const devEnv = parseEnv(devRaw)
-  const workerEnv = parseEnv(workerRaw)
   /** @type {Record<string, string>} */
-  const toMigrate = {}
-  const sourceKeys = { development: [], workerDevVars: [] }
+  const merged = {}
+  /** @type {Record<string, string[]>} */
+  const provenance = {}
 
-  for (const key of DEV_KEYCHAIN_SECRET_KEYS) {
-    if (devEnv[key]) {
-      toMigrate[key] = devEnv[key]
-      sourceKeys.development.push(key)
-    } else if (workerEnv[key]) {
-      toMigrate[key] = workerEnv[key]
-      sourceKeys.workerDevVars.push(key)
+  for (const { label, raw } of sources) {
+    const parsed = parseEnv(raw)
+    for (const key of DEV_KEYCHAIN_KEYS) {
+      if (parsed[key] && !merged[key]) {
+        merged[key] = parsed[key]
+        provenance[key] = provenance[key] || []
+        provenance[key].push(label)
+      }
     }
   }
 
-  const keyNames = Object.keys(toMigrate).sort()
+  const keyNames = Object.keys(merged).sort()
   if (!keyNames.length) {
-    console.log('OK 无明文 dev 机密可迁移（development.local / worker/.dev.vars）')
+    console.log('OK 无明文闭集键可迁移（profile / shared.migrated / worker/.dev.vars）')
+    if (purgeLocal) {
+      await purgeDevelopmentLocalFiles()
+    }
     process.exit(0)
   }
 
   const failed = []
-  const migrated = new Set()
+  const migrated = []
   for (const key of keyNames) {
-    const ok = writeDevKeychainSecret(key, toMigrate[key])
-    if (ok) migrated.add(key)
+    const ok = writeDevKeychainSecret(key, merged[key])
+    if (ok) migrated.push(key)
     else failed.push(key)
   }
 
@@ -109,22 +102,33 @@ async function main() {
     process.exit(1)
   }
 
-  if (sourceKeys.development.length) {
-    const stripped = stripMigratedSecretsFromEnvFile(devRaw, migrated)
-    await fs.writeFile(envDevelopmentPath, stripped, 'utf8')
-    await fs.chmod(envDevelopmentPath, 0o600)
+  console.log(`OK 已迁入 Keychain（键名）: ${migrated.join(', ')}`)
+  for (const key of migrated) {
+    if (provenance[key]?.length) {
+      console.log(`  - ${key} ← ${provenance[key].join(', ')}`)
+    }
   }
 
-  console.log(`OK 已迁入 Keychain（键名）: ${[...migrated].sort().join(', ')}`)
-  if (sourceKeys.development.length) {
-    console.log(`OK 已从 .env.development.local 剥离: ${sourceKeys.development.sort().join(', ')}`)
+  if (purgeLocal) {
+    await purgeDevelopmentLocalFiles()
+  } else {
+    console.log('Next: bun run env:keychain:migrate -- --purge-local  # 迁入后删明文 profile')
+    console.log('Next: bun run env:sync:dev && 重启 worker / website dev')
   }
-  if (sourceKeys.workerDevVars.length) {
-    console.log(
-      `WARN 自 worker/.dev.vars 迁入（请 bun run env:sync:dev 重生不含机密的 .dev.vars）: ${sourceKeys.workerDevVars.sort().join(', ')}`
-    )
+}
+
+async function purgeDevelopmentLocalFiles() {
+  /** @type {string[]} */
+  const removed = []
+  for (const filePath of [envDevelopmentPath, envSharedMigratedPath, envLegacyLocalPath]) {
+    if (await pathExists(filePath)) {
+      await fs.unlink(filePath)
+      removed.push(path.relative(repoRoot, filePath))
+    }
   }
-  console.log('Next: bun run env:sync:dev && 重启 worker dev:local')
+  if (removed.length) {
+    console.log(`OK 已删除明文 development 源: ${removed.join(', ')}`)
+  }
 }
 
 await main()

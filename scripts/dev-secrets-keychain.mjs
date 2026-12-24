@@ -1,5 +1,5 @@
 /**
- * development 机密：macOS 专属钥匙串 yiveno.keychain-db（仅 darwin；production 不触碰）。
+ * development 环境：macOS 专属钥匙串 yiveno.keychain-db（仅 darwin；production 不触碰）。
  * 永不记录或打印 secret 值。
  */
 
@@ -7,13 +7,13 @@ import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { userInfo } from 'node:os'
 
-import { DEV_KEYCHAIN_SECRET_KEYS } from './env-manifest.mjs'
+import { DEV_KEYCHAIN_KEYS } from './env-manifest.mjs'
 import { ensureYivenoKeychainReady } from './yiveno-keychain-bootstrap.mjs'
 import { yivenoKeychainPath } from './yiveno-keychain-path.mjs'
 
 export const DEV_KEYCHAIN_SERVICE_PREFIX = 'yiveno-dev'
 
-const KEY_SET = new Set(DEV_KEYCHAIN_SECRET_KEYS)
+const KEY_SET = new Set(DEV_KEYCHAIN_KEYS)
 
 /** @returns {boolean} */
 export function isDevKeychainEnabled() {
@@ -26,8 +26,13 @@ export function isDevKeychainEnabled() {
  * @param {string} key
  * @returns {boolean}
  */
-export function isDevKeychainSecretKey(key) {
+export function isDevKeychainKey(key) {
   return KEY_SET.has(key)
+}
+
+/** @deprecated 用 isDevKeychainKey */
+export function isDevKeychainSecretKey(key) {
+  return isDevKeychainKey(key)
 }
 
 /**
@@ -62,7 +67,7 @@ function digestSecret(value) {
  * @returns {string | null}
  */
 export function readDevKeychainSecret(key) {
-  if (!isDevKeychainSecretKey(key)) return null
+  if (!isDevKeychainKey(key)) return null
   if (!isDevKeychainEnabled()) return null
   try {
     ensureReadyOrThrow()
@@ -74,13 +79,12 @@ export function readDevKeychainSecret(key) {
     'security',
     [
       'find-generic-password',
-      '-k',
-      kc,
       '-s',
       devKeychainServiceName(key),
       '-a',
       devKeychainAccount(),
-      '-w'
+      '-w',
+      kc
     ],
     { encoding: 'utf8' }
   )
@@ -95,7 +99,7 @@ export function readDevKeychainSecret(key) {
  * @returns {boolean}
  */
 export function writeDevKeychainSecret(key, value) {
-  if (!isDevKeychainSecretKey(key)) {
+  if (!isDevKeychainKey(key)) {
     throw new Error(`not a dev keychain key: ${key}`)
   }
   if (!value.trim()) {
@@ -108,12 +112,12 @@ export function writeDevKeychainSecret(key, value) {
   const kc = yivenoKeychainPath()
   const service = devKeychainServiceName(key)
   const account = devKeychainAccount()
-  spawnSync('security', ['delete-generic-password', '-k', kc, '-s', service, '-a', account], {
+  spawnSync('security', ['delete-generic-password', '-s', service, '-a', account, kc], {
     stdio: 'ignore'
   })
   const add = spawnSync(
     'security',
-    ['add-generic-password', '-k', kc, '-s', service, '-a', account, '-w', value, '-U'],
+    ['add-generic-password', '-s', service, '-a', account, '-w', value, '-U', kc],
     { encoding: 'utf8' }
   )
   if (add.status !== 0) return false
@@ -129,7 +133,7 @@ export function loadDevKeychainSecrets() {
   if (!isDevKeychainEnabled()) return {}
   /** @type {Record<string, string>} */
   const out = {}
-  for (const key of DEV_KEYCHAIN_SECRET_KEYS) {
+  for (const key of DEV_KEYCHAIN_KEYS) {
     const value = readDevKeychainSecret(key)
     if (value) out[key] = value
   }
@@ -149,11 +153,11 @@ export function applyDevKeychainToProcessEnv() {
  */
 export function listDevKeychainPresence() {
   if (!isDevKeychainEnabled()) {
-    return { present: [], absent: [...DEV_KEYCHAIN_SECRET_KEYS] }
+    return { present: [], absent: [...DEV_KEYCHAIN_KEYS] }
   }
   const present = []
   const absent = []
-  for (const key of DEV_KEYCHAIN_SECRET_KEYS) {
+  for (const key of DEV_KEYCHAIN_KEYS) {
     if (readDevKeychainSecret(key)) present.push(key)
     else absent.push(key)
   }
@@ -172,12 +176,12 @@ export function shouldOmitKeychainSecretsFromDevVars(profile) {
  */
 export function formatDevKeychainMissingMessage(missingKeys) {
   const lines = [
-    'ERR dev Keychain 缺少下列键名（production 仍用 Cloudflare Worker secrets，不与此合并）：',
+    'ERR dev Keychain 缺少下列键名（production 仍用 profile / Cloudflare secrets）：',
     ...missingKeys.map(k => `  - ${k}`),
     '补录（值不进日志）：bun run env:keychain:set -- <KEY>   # 从 stdin 读入',
     '自检键名：bun run env:keychain:list',
-    '自 profile 明文迁入：bun run env:keychain:migrate',
-    '专属集合：bun run env:keychain:bootstrap && bun run env:keychain:collect-migrate'
+    '自遗留明文迁入：bun run env:keychain:migrate',
+    '专属集合：bun run env:keychain:bootstrap'
   ]
   return lines.join('\n')
 }

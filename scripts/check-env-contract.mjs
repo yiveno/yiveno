@@ -24,8 +24,10 @@ import {
   WRANGLER_VAR_DIFF_ALLOWLIST,
   CRITICAL_WRANGLER_EQUAL_KEYS,
   KEY_META,
-  EXAMPLE_SOURCE_KEYS
+  EXAMPLE_SOURCE_KEYS,
+  DEV_KEYCHAIN_KEYS
 } from './env-manifest.mjs'
+import { isDevKeychainEnabled, loadDevKeychainSecrets } from './dev-secrets-keychain.mjs'
 
 const repoRoot = path.resolve(import.meta.dirname, '..')
 const docsEnvPath = path.join(repoRoot, 'docs', 'ENVIRONMENT.md')
@@ -236,7 +238,10 @@ function checkSupabaseProfileSplit() {
   const prodVars = checkWranglerDualSets._prodVars
   if (!topVars || !prodVars) return
 
-  const development = readLocalEnvFile(envDevelopmentPath)
+  const development = {
+    ...readLocalEnvFile(envDevelopmentPath),
+    ...(isDevKeychainEnabled() ? loadDevKeychainSecrets() : {})
+  }
   const production = readLocalEnvFile(envProductionPath)
   const hasDev = Boolean(development.SUPABASE_URL && development.SUPABASE_ANON_KEY)
   const hasProd = Boolean(production.SUPABASE_URL && production.SUPABASE_ANON_KEY)
@@ -249,7 +254,9 @@ function checkSupabaseProfileSplit() {
   if (hasDev) {
     for (const key of ['SUPABASE_URL', 'SUPABASE_ANON_KEY']) {
       if ((development[key] || '').trim() !== (topVars[key] || '').trim()) {
-        fail(`${key}: .env.development.local must equal wrangler [vars]`)
+        fail(
+          `${key}: development profile (Keychain / legacy .env.development.local) must equal wrangler [vars]`
+        )
       }
     }
   } else {
