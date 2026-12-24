@@ -3,6 +3,8 @@
  * 禁止假进度；&lt;500ms 不展示阶段文案。
  */
 
+import type { MessageKey } from '@/core/i18n/message-keys'
+
 /** 用户可见阶段（与 SW 推送 / i18n key 对齐）。 */
 export type RecallVisibleProgressStage =
   | 'understanding' // 理解印象
@@ -30,7 +32,7 @@ export const RECALL_VISIBLE_PROGRESS_MESSAGE_KEYS = {
   understanding: 'popup_recall_progress_understanding',
   narrowing: 'popup_recall_progress_narrowing',
   checking: 'popup_recall_progress_checking'
-} as const satisfies Record<RecallVisibleProgressStage, string>
+} as const satisfies Record<RecallVisibleProgressStage, MessageKey>
 
 /** understanding 同阶段等待梯级 2（仍停在理解 · 毫秒）。 */
 export const UNDERSTANDING_WAIT_TIER2_MS = 4_000
@@ -65,7 +67,7 @@ export function selectUnderstandingWaitTier(elapsedMs: number): RecallUnderstand
 }
 
 /** understanding 梯级 → i18n message key。 */
-export function messageKeyForUnderstandingWaitTier(tier: RecallUnderstandingWaitTier): string {
+export function messageKeyForUnderstandingWaitTier(tier: RecallUnderstandingWaitTier): MessageKey {
   if (tier === 4) {
     return 'popup_recall_progress_understanding_fallback_soon'
   }

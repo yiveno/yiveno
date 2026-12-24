@@ -5,7 +5,7 @@ alwaysApply: false
 
 # 三方协作 · 操作详规（低频）
 
-> 自 `collaboration.mdc` 拆出。UI 定版约束与分工核仍常驻 `collaboration.mdc`。
+> 自 `collaboration.mdc` 拆出。分工/打包/模式硬条款常驻 `collaboration.mdc`；本文件含 UI 定版几何细则（焦点即选中、选中底贴边、内缩短条、删清 icon、双态单入口、Pro 胶囊）与测试分工全文。
 
 ## 测试分工（2026-12-09 用户定 · Cursor MCP 定向冒烟）
 

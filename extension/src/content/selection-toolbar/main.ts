@@ -547,8 +547,7 @@ function ensureLiveContext(): boolean {
 }
 
 /** 可注入的文案函数（Getting Started 用完整 t；网页 IIFE 默认 contentScriptT）。 */
-let translateFn: TranslateFn = (key, substitutions) =>
-  contentScriptT(key as MessageKey, substitutions)
+let translateFn: TranslateFn = (key, substitutions) => contentScriptT(key, substitutions)
 
 function t(key: MessageKey, substitutions?: string | string[]): string {
   return translateFn(key, substitutions)

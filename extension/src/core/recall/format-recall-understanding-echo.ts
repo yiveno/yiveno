@@ -4,6 +4,7 @@
  * 可纠错切片：类型/时间 Replace；内容词 Exclude（行为/附注本切片只读）。
  */
 
+import type { MessageKey } from '@/core/i18n/message-keys'
 import type { TranslateFn } from '@/core/i18n/translate'
 import { filterConceptGrainContentTerms } from '@/core/recall/content-term-concept-grain'
 import {
@@ -18,7 +19,7 @@ import type {
 } from '@/core/recall/parse-recall-clue-types'
 import type { RecallFramingUnderstood } from '@/core/recall/recall-framing-facts'
 
-const OBJECT_TYPE_LABEL_KEYS: Record<RecallObjectType, string> = {
+const OBJECT_TYPE_LABEL_KEYS: Record<RecallObjectType, MessageKey> = {
   poem: 'framing_object_poem',
   article: 'framing_object_article',
   song: 'framing_object_song',
@@ -31,7 +32,7 @@ const OBJECT_TYPE_LABEL_KEYS: Record<RecallObjectType, string> = {
   bookmark: 'framing_object_bookmark'
 }
 
-const TIME_LABEL_MESSAGE_KEYS: Record<RecallRelativeTimeLabel, string> = {
+const TIME_LABEL_MESSAGE_KEYS: Record<RecallRelativeTimeLabel, MessageKey> = {
   today: 'framing_time_today',
   yesterday: 'framing_time_yesterday',
   day_before_yesterday: 'framing_time_day_before_yesterday',
@@ -43,7 +44,7 @@ const TIME_LABEL_MESSAGE_KEYS: Record<RecallRelativeTimeLabel, string> = {
   long_ago: 'framing_time_long_ago'
 }
 
-const BEHAVIOR_LABEL_KEYS: Record<RecallBehaviorHint, string> = {
+const BEHAVIOR_LABEL_KEYS: Record<RecallBehaviorHint, MessageKey> = {
   half_read: 'popup_recall_echo_behavior_half_read',
   often_opened: 'popup_recall_echo_behavior_often_opened',
   recently_saved: 'popup_recall_echo_behavior_recently_saved'
@@ -90,12 +91,12 @@ export type RecallUnderstandingEchoSource = Pick<
 }
 
 /** 对象类型 → i18n key（纠错菜单复用）。 */
-export function recallObjectTypeLabelKey(type: RecallObjectType): string {
+export function recallObjectTypeLabelKey(type: RecallObjectType): MessageKey {
   return OBJECT_TYPE_LABEL_KEYS[type]
 }
 
 /** 相对时间 label → i18n key（纠错菜单复用）。 */
-export function recallTimeLabelMessageKey(label: RecallRelativeTimeLabel): string {
+export function recallTimeLabelMessageKey(label: RecallRelativeTimeLabel): MessageKey {
   return TIME_LABEL_MESSAGE_KEYS[label]
 }
 

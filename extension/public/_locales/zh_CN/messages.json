@@ -1260,6 +1260,9 @@
   "settings_account_devices_offline": {
     "message": "连不上服务器，请检查网络后重试。"
   },
+  "settings_account_devices_anonymous_not_allowed": {
+    "message": "登录账号后才能管理设备。"
+  },
   "settings_account_devices_unauthorized": {
     "message": "登录已失效，请重新登录后再试。"
   },

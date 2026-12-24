@@ -1,3 +1,4 @@
+import type { MessageKey } from '@/core/i18n/message-keys'
 import type { TranslateFn } from '@/core/i18n/translate'
 
 /** 学习面板标签种类：结果 outcome / 确认 label / 失败 stage。 */
@@ -7,14 +8,14 @@ const OUTCOME_LABEL_KEYS = {
   top_pick: 'settings_dual_thread_learning_outcome_top_pick',
   need_a_clue: 'settings_dual_thread_learning_outcome_need_a_clue',
   no_match: 'settings_dual_thread_learning_outcome_no_match'
-} as const
+} as const satisfies Record<string, MessageKey>
 
 const CONFIRM_LABEL_KEYS = {
   target: 'settings_dual_thread_learning_confirm_target',
   none_in_results: 'settings_dual_thread_learning_confirm_none_in_results',
   absent: 'settings_dual_thread_learning_confirm_absent',
   unknown: 'settings_dual_thread_learning_confirm_unknown'
-} as const
+} as const satisfies Record<string, MessageKey>
 
 const STAGE_LABEL_KEYS = {
   not_captured: 'settings_dual_thread_learning_stage_not_captured',
@@ -26,9 +27,9 @@ const STAGE_LABEL_KEYS = {
   absent_honest: 'settings_dual_thread_learning_stage_absent_honest',
   ux_friction: 'settings_dual_thread_learning_stage_ux_friction',
   unknown: 'settings_dual_thread_learning_stage_unknown'
-} as const
+} as const satisfies Record<string, MessageKey>
 
-const LABEL_TABLES: Record<DualThreadLearningLabelKind, Readonly<Record<string, string>>> = {
+const LABEL_TABLES: Record<DualThreadLearningLabelKind, Readonly<Record<string, MessageKey>>> = {
   outcome: OUTCOME_LABEL_KEYS,
   confirm: CONFIRM_LABEL_KEYS,
   stage: STAGE_LABEL_KEYS

@@ -1,6 +1,7 @@
 /**
  * 将 RecallFramingFacts 渲染为助手气泡静态文案（P1→P6 优先级）。
  */
+import type { MessageKey } from '@/core/i18n/message-keys'
 import type { TranslateFn } from '@/core/i18n/translate'
 import type {
   RecallFramingBucket,
@@ -9,7 +10,7 @@ import type {
   RecallFramingUnderstood
 } from '@/core/recall/recall-framing-facts'
 
-const OBJECT_TYPE_LABEL_KEYS: Record<string, string> = {
+const OBJECT_TYPE_LABEL_KEYS: Record<string, MessageKey> = {
   poem: 'framing_object_poem',
   article: 'framing_object_article',
   song: 'framing_object_song',
@@ -23,7 +24,7 @@ const OBJECT_TYPE_LABEL_KEYS: Record<string, string> = {
 }
 
 /** 内部 timeLabel → 用户可见美式英语短语（经 i18n；禁止把 snake_case 原样露出）。 */
-const TIME_LABEL_MESSAGE_KEYS: Record<string, string> = {
+const TIME_LABEL_MESSAGE_KEYS: Record<string, MessageKey> = {
   today: 'framing_time_today',
   yesterday: 'framing_time_yesterday',
   day_before_yesterday: 'framing_time_day_before_yesterday',
@@ -59,7 +60,7 @@ function renderUnderstood(understood: RecallFramingUnderstood, translate: Transl
   if (understood.timeLabel) {
     const timeKey = TIME_LABEL_MESSAGE_KEYS[understood.timeLabel]
     const timePhrase = timeKey ? translate(timeKey) : understood.timeLabel.split('_').join(' ')
-    const timeFrameKey =
+    const timeFrameKey: MessageKey =
       understood.timeConfidence === 'low' ? 'framing_p1_time_soft' : 'framing_p1_time'
     segments.push(translate(timeFrameKey, [timePhrase]))
   }
@@ -80,7 +81,7 @@ function renderUnderstood(understood: RecallFramingUnderstood, translate: Transl
 
 function renderRetrievalPath(path: RecallFramingRetrievalPath, translate: TranslateFn): string {
   // P2 始终报实际匹配来源（检索路径）；弱档把握度交给 P4，勿在此再套「可能相关」以免与 P4 重复。
-  const keyByPath: Record<RecallFramingRetrievalPath, string> = {
+  const keyByPath: Record<RecallFramingRetrievalPath, MessageKey> = {
     literal: 'framing_p2_literal',
     constraint_neighborhood: 'framing_p2_constraint',
     hybrid: 'framing_p2_hybrid',
@@ -142,7 +143,11 @@ function renderStance(
   return ''
 }
 
-function renderAmbiguity(promptKey: string, translate: TranslateFn, objectType?: string): string {
+function renderAmbiguity(
+  promptKey: MessageKey,
+  translate: TranslateFn,
+  objectType?: string
+): string {
   if (promptKey === 'framing_ambiguity_type_mix' && objectType) {
     const typeLabel = translate(OBJECT_TYPE_LABEL_KEYS[objectType] ?? 'framing_object_generic', [
       objectType

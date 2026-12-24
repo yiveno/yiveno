@@ -5,6 +5,7 @@
 
 import { computed, type ComputedRef, type Ref, ref } from 'vue'
 
+import type { MessageKey } from '@/core/i18n/message-keys'
 import type { RecallWaitProgressSnapshot } from '@/core/recall/recall-telemetry-model'
 import {
   advanceRecallVisibleProgress,
@@ -80,7 +81,7 @@ export function useRecallVisibleProgress(
   }
 
   /** 当前 active 阶段文案 key（understanding 可升等待梯级）。 */
-  function activeProgressMessageKey(stage: RecallVisibleProgressStage): string {
+  function activeProgressMessageKey(stage: RecallVisibleProgressStage): MessageKey {
     if (stage === 'understanding') {
       const elapsed = Math.max(0, recallProgressNowMs.value - recallProgressStartedAt.value)
       return messageKeyForUnderstandingWaitTier(selectUnderstandingWaitTier(elapsed))

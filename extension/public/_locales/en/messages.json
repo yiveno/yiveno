@@ -1260,6 +1260,9 @@
   "settings_account_devices_offline": {
     "message": "Can’t reach the server. Check your connection and try again."
   },
+  "settings_account_devices_anonymous_not_allowed": {
+    "message": "Sign in with an account to manage devices."
+  },
   "settings_account_devices_unauthorized": {
     "message": "Session expired or invalid. Sign in again, then retry."
   },

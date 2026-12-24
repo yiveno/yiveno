@@ -3,6 +3,7 @@
  * LLM 组装不可用时，summaryText / narrative 为最终展示文案。
  */
 
+import type { MessageKey } from '@/core/i18n/message-keys'
 import type { TranslateFn } from '@/core/i18n/translate'
 import type {
   PortraitPendingCluster,
@@ -21,14 +22,14 @@ function portraitNarrativeSystemVersionMaterial(): string {
   ].join('\n')
 }
 
-const GROUP_I18N: Record<PortraitSummaryGroup, string> = {
+const GROUP_I18N: Record<PortraitSummaryGroup, MessageKey> = {
   verified: 'portrait_group_verified',
   corroborated: 'portrait_group_corroborated',
   unconfirmed: 'portrait_group_unconfirmed',
   contested: 'portrait_group_contested'
 }
 
-const NARRATIVE_I18N: Record<PortraitSummaryGroup, { base: string; more: string }> = {
+const NARRATIVE_I18N: Record<PortraitSummaryGroup, { base: MessageKey; more: MessageKey }> = {
   verified: {
     base: 'portrait_narrative_verified',
     more: 'portrait_narrative_verified_more'

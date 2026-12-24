@@ -3,6 +3,8 @@
  * 有线程锚点时 Narrow/Neutral 点名锚点，避免听起来像开一场全新 Recall（新 clue 框）。
  */
 
+import type { MessageKey } from '@/core/i18n/message-keys'
+
 /** Placeholder 模式：空闲 / 收窄邀请 / 中性让位。 */
 export type ComposerPlaceholderMode =
   | 'idle' // 空闲或新会话
@@ -33,7 +35,7 @@ export type ComputeComposerPlaceholderInput = {
 export type ComputeComposerPlaceholderResult = {
   mode: ComposerPlaceholderMode
   /** i18n message key（不含举例插值时由 UI 直接 t(key)） */
-  messageKey: string
+  messageKey: MessageKey
   /** 传给 t() 的占位参数 */
   messageArgs: string[]
 }
@@ -41,8 +43,8 @@ export type ComputeComposerPlaceholderResult = {
 function withThreadLabel(
   mode: ComposerPlaceholderMode,
   threadLabel: string | null | undefined,
-  baseKey: string,
-  threadedKey: string,
+  baseKey: MessageKey,
+  threadedKey: MessageKey,
   restArgs: string[]
 ): ComputeComposerPlaceholderResult {
   const label = threadLabel?.trim()

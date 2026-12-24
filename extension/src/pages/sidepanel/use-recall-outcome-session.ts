@@ -5,6 +5,8 @@
 
 import { ref, type Ref } from 'vue'
 
+import { recallObjectTypeLabelKey } from '@/core/recall/format-recall-understanding-echo'
+import { RecallObjectTypeSchema } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch } from '@/core/recall/recall-result'
 import type { RecallDegradedReason } from '@/core/recall/resolve-recall-degraded-reason'
 import {
@@ -234,7 +236,10 @@ export function useRecallOutcomeSession(
     if (input.emptyKind === 'constrained_none') {
       // 仅类型硬门空：按类型归因 + 可点出口（换个类型 / 看全部收藏）
       if (input.typeAnchor && !input.hasTimeConstraint && !input.hasRelatedGuess) {
-        const typeLabel = t(`framing_object_${input.typeAnchor}`)
+        const parsedType = RecallObjectTypeSchema.safeParse(input.typeAnchor)
+        const typeLabel = t(
+          parsedType.success ? recallObjectTypeLabelKey(parsedType.data) : 'framing_object_generic'
+        )
         const body = t('popup_followup_miss_type_empty', [typeLabel])
         const changeType = t('popup_followup_miss_type_empty_exit_change_type')
         const browseAll = t('popup_followup_miss_type_empty_exit_browse_all')

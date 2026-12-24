@@ -19,17 +19,38 @@ export const RecallFramingStanceSchema = z.enum([
 
 /** 分桶 id 闭集：excerpt · bookmark · with_note · constraint_neighborhood · 或 `domain:host`。 */
 
+/** Framing 分桶 i18n key 闭集。 */
+export const RecallFramingBucketLabelKeySchema = z.enum([
+  'framing_bucket_excerpt',
+  'framing_bucket_bookmark',
+  'framing_bucket_with_note',
+  'framing_bucket_constraint',
+  'framing_bucket_domain'
+])
+
+export type RecallFramingBucketLabelKey = z.infer<typeof RecallFramingBucketLabelKeySchema>
+
 export const RecallFramingBucketSchema = z.object({
   /** 闭集桶 id 或 `domain:example.com`。 */
   id: z.string().min(1),
   /** i18n label key（domain 桶用 framing_bucket_domain + host 占位）。 */
-  labelKey: z.string().min(1),
+  labelKey: RecallFramingBucketLabelKeySchema,
   count: z.number().int().positive(),
   /** domain 桶专用展示 host。 */
   domain: z.string().optional()
 })
 
 export type RecallFramingBucket = z.infer<typeof RecallFramingBucketSchema>
+
+/** Framing 澄清句 i18n key 闭集。 */
+export const RecallFramingAmbiguityPromptKeySchema = z.enum([
+  'framing_ambiguity_site',
+  'framing_ambiguity_note',
+  'framing_ambiguity_type_mix',
+  'framing_ambiguity_token'
+])
+
+export type RecallFramingAmbiguityPromptKey = z.infer<typeof RecallFramingAmbiguityPromptKeySchema>
 
 export const RecallFramingAmbiguitySchema = z.object({
   kind: z.enum([
@@ -39,7 +60,7 @@ export const RecallFramingAmbiguitySchema = z.object({
     'type_mix' // 按类型混桶澄清
   ]),
   /** 静态澄清句 i18n key。 */
-  promptKey: z.string().min(1),
+  promptKey: RecallFramingAmbiguityPromptKeySchema,
   /** type_mix 时对象类型 slug（如 video）。 */
   objectType: z.string().optional()
 })

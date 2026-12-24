@@ -3,9 +3,9 @@ description: Yiveno Agent 会话开机契约（alwaysApply · 当下块由 CURRE
 alwaysApply: true
 ---
 
-# Session Boot（Agent 开机层）
+# Session Boot
 
-> **本文件 = Cursor 每会话自动注入的「当下事实」。** 「当下」块由 `yiveno-docs/specs/product/CURRENT.md` 生成；改焦点时 **只改 CURRENT**，再 `bun run sync:ide-boot`（`doc:check` 会校验）。
+> 「当下」由 `CURRENT.md` → `bun run sync:ide-boot`（`doc:check` 校验）。详规 / ADR 全文 / 术语表按需 `@`，禁会话开头通读。
 
 <!-- SYNC:IDE_BOOT:START -->
 **最后更新：** 2026-12-13
@@ -25,59 +25,8 @@ alwaysApply: true
 **能力速查：** Side Panel Recall（含悬停预览/点击确认 · P1/P2 polish；只找不导出）、偏好问题行为排序 + 浏览习惯开关、Hybrid、倒排 Phase 1、ECS 卡面、Vault detail export、只读 MCP beta、TTE 本机埋点、Dodo Pro 门禁、安装级试用令牌 + 官网登录 Connect（device）、书签 tombstone / 单一同步开关（ADR-031）、诚实归因、暗线同意开关、Dreaming 每日回顾楔子（只读狗粮）等（详表 `产品文档 §1`）。产品北极星 **库复用率**尚无对外宣称门槛数字；守侧 §5.9 **Beta**（种子用户真实库：TTE-V P50≤12s / Success@180≥75% / ECS≥92% 等）**无种子 study 数据前不得对外宣称达标**；MCP **不对用户主宣传**。进行中：**设置页内容提炼开关**；**Dreaming 每日回顾狗粮**；Getting Started / 可见进展 / 理解回声 / 分面 / CN-NA i18n **薄维护**；§5.9 质量闭环**主动扩面暂停**（回归可修）；Edge 账号核验与首次提交。
 <!-- SYNC:IDE_BOOT:END -->
 
-## 冻结（勿重议 · ADR-001–005 · ADR-010–012 · ADR-016–030）
+## 冻结 / 铁律 / 纪律
 
-- **GitHub Org `yiveno`** · 主仓 `yiveno/yiveno`（品牌产品交付仓，非个人实验项目）；对外站点 `yiveno.com`
-- Recall **主壳 = Side Panel**；`pages/popup` 已退役；关 Panel 丢会话；**New find** 清线程
-- 用户 Recall 输入 = **clue**（线索）；用户面私人提示 = **批注**（内部字段 `clues.note` = **附注**）；产品面 **禁止 Search**
-- **对外定位（Highlight 定版 · 2026-12）：** _Highlight what matters. Bring it back when you need it._ / **划下重点。需要时带回来。**；用户面 Highlight/划重点 · 批注 · 个人重点本；Recall/回响 **helps/surfaces** 软承诺；禁 always/never/guarantee；**不**对外宣传存整页、原页高亮常驻、每日回顾、Dreaming 主路径
-- 交付 **邻域集合**；`top_pick` = 建议，**非**神谕唯一答案；`no_match` 诚实终局
-- **LLM** 只做理解/NLG；数据平面仅「提议 → Zod/门禁 → 确定性执行」；理解层**默认单次** LLM（ADR-010；条件 Stage 2）
-- **相对时间** high 硬筛 / low 软排（ADR-011）；禁止糊时间单独硬空
-- **禁止**内容别名灰名单冒充全用户通解；残差留给字面/Hybrid
-- **find things / ADR-012（仅对内）：** _Find what you saved._ / find things / **那个找东西的** = 历史或战略后手，**不得**作当前对外定位；双关/翻牌**视发展再定（可以≠必须）**；终局壁垒=私有增量+习惯+信任；翻牌句**未启用**；禁止用终局叙事放松召回验收
-- **产品哲学（§0.1）：** 人机认知协同 · 机记人想（对内句 _Let humans think. Let computers remember._）；愿景可大；**当前履约面**=已存痕迹高置信邻域；哲学句**不得**替代 **Highlight 定版句**，**不得**暗示「想起来就一定找得到」
-- **双线程（ADR-016）：** 明线=划重点·重点本·按大意带回体验；暗线=记忆探索；方案五问必过、回归可 N/A；行为≠脑规律；研究笔记在 `dual-thread-notes/`；**禁止**为研究损体验或放松 §5.9；不得把未实现能力写成已上线
-- **云同步面（ADR-017）：** 上云/拉回仅 `text_excerpt`；书签 Memory 本机灌库、不上云、不经云并书签林；Backup 仍含全书签
-- **身份隔离（ADR-018）：** 未登录≟Free 本机能力（书签+摘录）；Pro=摘录换机同步；登录迁移门闸仅未登录无主摘录，禁止静默 absorb；用户主动退出默认清空本机账号资料（`clear_local`；设备撤销仍可回迁）；**官网/扩展退出解耦**（各退各的）
-- **同浏览器 UI 桥（ADR-019）：** Port 同步登录 UI / 资料展示；禁止 Port 传 token；可见才刷 DOM；接通只剩官网→扩展 mint+handoff（批 B：反向 `/auth/from-extension` + `website-session` 已下线）
-- **Chromium 双店（ADR-020）：** 同包上 CWS + Edge Add-ons；ID 分离；大陆桌面主路径 Edge；书签本机不跨浏览器合并；禁止侧载 ZIP 当主 CTA
-- **在线默认（ADR-021 / §0.1.4）：** 业务履约默认有网；离线仅薄适配；禁止为「断网找开放页」扩 sprint；Omnibox/规则≠离线产品叙事
-- **Dreaming 派生表（ADR-022）：** `memory_notes` / meta 为独立 IDB store（v5）；L3；Backup 含；v1 本地-only 不上云；只写派生永不改用户原文；无引用不入库；`CLEAR_LOCAL_MEMORY` 连带清；未过离线评估前不进 Recall 主路径
-- **书签删除 tombstone（ADR-023）：** 删除用 tombstone 标记而非直接删行；同步与清理据此判定
-- **书签单一同步（ADR-031；取代 ADR-024）：** 只问是否开启同步；开=全量+跟随；关=保留已入库停跟随；默认关
-- **第三方数据分区（ADR-025）：** 已取代；第三方导入已整块移除（书签属浏览器）
-- **诚实归因（ADR-026）：** 用户可见失败/空态/降级报真实具体原因（军规）
-- **双线程同意开关与匿名汇总接收端（ADR-027）：** 本地学习 + 贡献匿名汇总两个同意开关；hosted 接收端
-- **匿名认证（ADR-028 · 部分取代）：** device token + 存量 `is_anonymous` 90 天清理仍有效；GoTrue 匿名试用已退役；未登录云 AI = 安装级试用令牌（`ytt_`；LLM 15 / embed 30 lifetime）
-- **统一绑定 OTP（ADR-029 · 已取代）：** 扩展内 bind/promote/claim 已删；登录走官网 `/login` Connect → `ydt_`
-- **在场回响（ADR-030）：** Contextual Echo 纯本机匹配；阅读时回响两层分发；搜索时回响用户面叫法暂缓；主动递送仅库内真实 MemoryItem
-- **方向定稿指标（2026-12）：** 产品北极星 = **库复用率（30 天）**（§0.1 / §7.00）；邻域/Verified/TTE = 守侧共尺（§5.9）；付费锚 **Stock > Flow** = 云托管/同步/备份（§5.1 / A.3），**不卖**「找得更准」；D-01 入库 Capture 为根；**对外** = Highlight 定版（见上）
-
-## 架构铁律（开机必记）
-
-- UI → `background-client` → SW handler → application → core；**禁止** UI 直连 IndexedDB/Chrome API
-- 新 `message type`：先 `core/messaging/*` + registry + handler，再 UI
-- 产品面文案：**en + zh_CN** + `t()`；开发者回复可用中文
-- **打包归属：** Cursor **不**跑 `build` / 打包；本地常驻 `build:watch` 自动出 `dist/`（详 `collaboration.mdc`「打包」+ `project.mdc`「打包归属」）
-
-## 深读（仅当任务需要时再 `@`，禁止会话开头通读）
-
-| 主题                | 路径                                                |
-| ------------------- | --------------------------------------------------- |
-| 改版计划 / 市场调研 | **禁止**会话开头通读；仅任务明确需要时 `@` 对应章节 |
-| 术语                | `yiveno-docs/specs/product/Yiveno-术语表.md`             |
-| 行为契约            | `yiveno-docs/specs/product/Yiveno-产品文档-v4.0.md` §0–§7 |
-| 当下详版            | `yiveno-docs/specs/product/CURRENT.md`                   |
-| ADR 全文            | `yiveno-docs/decisions/adr/`                             |
-| 完整纪律            | `.cursor/rules/project.mdc` + `project-deep.mdc`         |
-
-## 任务纪律
-
-- **用户首条应含 Task Brief**（模板 `yiveno-docs/specs/product/AGENT-TASK-BRIEF.template.md`）：In/Out/验收/禁止；**以 Brief 的 scope 为准**
-- **长会话收尾：** 模板内「会话收尾 · Handoff」→ 新会话首条粘贴 Handoff 块；提示词收尾若写明 commit + push → **照做**（2026-11-24 用户定）
-- 提示词已写明 commit + push 指令时照做即可，**不问**「要不要 commit / push」
-- **已排序且无冲突** → 按优先级依次落地；可问「做到哪一步」，**勿**问「选 A 还是 B」
-- **默认小 scope**；用户未声明范围不得跨模块大改
-- 行为/契约变更 → **同批**改 Normative 文档（**不过问**；同主题旧表述一并扫掉）+（Recall/Capture 用户可感）must eval 或 §5 步骤；详 `.cursor/rules/project.mdc`「方案已定 → 改码即同步」
-- **报完成 =** 代码 + 文档 + 相关单测/`doc:check` + 验证分工按 `collaboration.mdc`「测试分工」（Cursor MCP **仅**提示词写明范围时的非扩展面定向冒烟；纯逻辑/文档/token 批不跑 MCP；扩展页归阿黄真机 / Antigravity）
+- **勿重议** ADR-001–005、010–012、016–031（全文 `yiveno-docs/decisions/adr/`）。要点：Org `yiveno`；主壳 Side Panel；clue/批注/禁 Search；Highlight 定版；邻域非神谕；禁内容别名灰名单；Capture 为根；库复用率北极星；Stock>Flow；诚实归因。
+- **架构：** UI→`background-client`→SW→application→core；禁 UI 直连 IDB/Chrome API；新 message type 先 `core/messaging/*`+registry；文案 en+zh_CN+`t()`；**禁** Agent 打包/`build*`（常驻 watch 出 `dist/`）。
+- **Brief 为准**；提示词写明 commit+push 则照做、不问；已排序无冲突按优先级做；默认小 scope；行为变更同批改 Normative；报完成=代码+文档+相关测/`doc:check`+协作验证分工。

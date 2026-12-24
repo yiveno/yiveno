@@ -66,7 +66,10 @@ function confirmDelete(): void {
   emit('delete')
 }
 
-function actionLabel(action: LoginMigrationRecommendedAction | 'delete', baseKey: string): string {
+function actionLabel(
+  action: LoginMigrationRecommendedAction | 'delete',
+  baseKey: 'settings_login_migration_import' | 'settings_login_migration_export'
+): string {
   const base = t(baseKey)
   if (action === props.recommendedAction) {
     return `${base}${t('settings_login_migration_recommended')}`

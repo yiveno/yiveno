@@ -43,9 +43,12 @@ import {
 } from '@/core/portrait/portrait-trust-tier'
 import { normalizePortraitValue } from '@/core/portrait/portrait-facts'
 import type { PortraitFactRecord } from '@/core/portrait/portrait-facts'
-import type { ConditionSource } from '@/core/recall/condition-credibility'
+import type { MessageKey } from '@/core/i18n/message-keys'
 import type { TranslateFn } from '@/core/i18n/translate'
 import type { UiLocaleId } from '@/core/i18n/ui-locale'
+import type { PreferenceErrorCode } from '@/core/messaging/preference-messages'
+import type { UserPreferenceSource } from '@/core/preferences/user-preference'
+import type { ConditionSource } from '@/core/recall/condition-credibility'
 import {
   clearAllPortraitUnderstanding,
   createUserPreference,
@@ -98,6 +101,32 @@ const props = defineProps<{
   /** null = 设置未就绪，镜像显示未知 */
   behaviorHistoryEnabled: boolean | null
 }>()
+
+/** 条件/亲写来源 → i18n（禁模板拼接）。 */
+const SOURCE_TYPE_MESSAGE_KEYS: Record<ConditionSource, MessageKey> = {
+  behavior: 'settings_personalization_source_type_behavior',
+  statement: 'settings_personalization_source_type_statement',
+  inference: 'settings_personalization_source_type_inference',
+  correction: 'settings_personalization_source_type_correction',
+  manual: 'settings_personalization_source_type_manual',
+  imported: 'settings_personalization_source_type_imported'
+}
+
+/** 偏好写入失败 → 用户文案；未登记码回落 failed。 */
+const PREFERENCE_ERROR_MESSAGE_KEYS: Record<PreferenceErrorCode, MessageKey> = {
+  PREFERENCE_FAILED: 'settings_personalization_err_preference_failed',
+  PREFERENCE_TEXT_TOO_LONG: 'settings_personalization_err_preference_text_too_long',
+  PREFERENCE_COUNT_EXCEEDED: 'settings_personalization_err_preference_count_exceeded',
+  FACT_NOT_FOUND: 'settings_personalization_err_failed',
+  TOMBSTONE_NOT_PENDING: 'settings_personalization_err_failed',
+  PREFERENCE_AI_CONFIRM_REQUIRED: 'settings_personalization_err_failed',
+  PREFERENCE_AI_PARSE_FAILED: 'settings_personalization_err_failed',
+  PREFERENCE_OPTIMIZE_PROVIDER: 'settings_personalization_err_optimize_provider',
+  PREFERENCE_OPTIMIZE_SCHEMA: 'settings_personalization_err_optimize_schema',
+  PREFERENCE_OPTIMIZE_QUOTA: 'settings_personalization_err_optimize_quota',
+  PREFERENCE_OPTIMIZE_INPUT_TOO_LONG: 'settings_personalization_err_optimize_input_too_long',
+  PREFERENCE_OPTIMIZE_FAILED: 'settings_personalization_err_optimize_failed'
+}
 
 const {
   success: showToastSuccess,
@@ -202,7 +231,7 @@ const sourceMetaLine = computed(() => {
     return ''
   }
   return props.t('settings_personalization_note_source', [
-    row.sourceLabel || props.t(`settings_personalization_source_type_${row.source}`),
+    row.sourceLabel || preferenceSourceTypeLabel(row.source),
     formatSourceDate(row.updatedAt)
   ])
 })
@@ -393,7 +422,7 @@ async function persistDraft(): Promise<void> {
         : await createUserPreference({ text: trimmed })
       if (!res.ok) {
         autosave.value = completePreferenceAutosaveFailure(autosave.value)
-        showToastError(props.t(`settings_personalization_err_${res.errorCode.toLowerCase()}`))
+        showToastError(props.t(PREFERENCE_ERROR_MESSAGE_KEYS[res.errorCode]))
         return
       }
       preference.value = res.preference
@@ -890,7 +919,11 @@ function formatSourceDate(iso: string): string {
 }
 
 function sourceTypeLabel(type: ConditionSource): string {
-  return props.t(`settings_personalization_source_type_${type}`)
+  return props.t(SOURCE_TYPE_MESSAGE_KEYS[type])
+}
+
+function preferenceSourceTypeLabel(source: UserPreferenceSource): string {
+  return props.t(SOURCE_TYPE_MESSAGE_KEYS[source])
 }
 
 function sourceLine(fact: PortraitFactRecord): string {

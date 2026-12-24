@@ -2,6 +2,7 @@
  * rules_fallback 更深理解轻提示：按失败 kind 分流（纯函数，供 Side Panel / 单测）。
  */
 
+import type { MessageKey } from '@/core/i18n/message-keys'
 import type { TranslateFn } from '@/core/i18n/translate'
 import type {
   ClueLlmFailureKind,
@@ -9,7 +10,7 @@ import type {
 } from '@/core/recall/understand/clue-llm-failure-kind'
 
 /** kind → i18n key（unknown 用既有泛化 key）。 */
-export const DEEPER_READING_TIP_KEYS: Record<ClueLlmFailureKind, string> = {
+export const DEEPER_READING_TIP_KEYS: Record<ClueLlmFailureKind, MessageKey> = {
   quota_monthly: 'sidepanel_recall_deeper_reading_quota_monthly',
   quota_daily: 'sidepanel_recall_deeper_reading_quota_daily',
   /** 匿名试用：文案在内联转正块；此处给无表单回退 */

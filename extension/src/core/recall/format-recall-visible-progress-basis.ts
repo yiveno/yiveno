@@ -2,10 +2,11 @@
  * 格式化 §7.0 结果页「主要依据」轻解释句。
  */
 
+import type { MessageKey } from '@/core/i18n/message-keys'
 import type { TranslateFn } from '@/core/i18n/translate'
 import type { RecallVisibleProgressBasisKind } from '@/core/recall/visible-progress-basis'
 
-const BASIS_KIND_KEYS: Record<RecallVisibleProgressBasisKind, string> = {
+const BASIS_KIND_KEYS: Record<RecallVisibleProgressBasisKind, MessageKey> = {
   timing: 'popup_recall_progress_basis_timing',
   source: 'popup_recall_progress_basis_source',
   purpose: 'popup_recall_progress_basis_purpose'

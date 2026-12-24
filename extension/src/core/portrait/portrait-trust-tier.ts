@@ -3,6 +3,7 @@
  * 映射现有五态；用户确认（亲写/导入）= 最高可信。
  */
 
+import type { MessageKey } from '@/core/i18n/message-keys'
 import type { PortraitFactRecord, PortraitFactState } from '@/core/portrait/portrait-facts'
 
 /** 产品面四档（invalid 不进清单）。 */
@@ -50,9 +51,14 @@ export function mapPortraitStateToTrustTier(state: PortraitFactState): PortraitT
   }
 }
 
-/** i18n key：settings_personalization_trust_${tier} */
-export function portraitTrustTierMessageKey(
-  tier: PortraitTrustTier
-): `settings_personalization_trust_${PortraitTrustTier}` {
-  return `settings_personalization_trust_${tier}`
+const TRUST_TIER_MESSAGE_KEYS: Record<PortraitTrustTier, MessageKey> = {
+  confirmed: 'settings_personalization_trust_confirmed',
+  corroborated: 'settings_personalization_trust_corroborated',
+  unconfirmed: 'settings_personalization_trust_unconfirmed',
+  contested: 'settings_personalization_trust_contested'
+}
+
+/** i18n key：settings_personalization_trust_* */
+export function portraitTrustTierMessageKey(tier: PortraitTrustTier): MessageKey {
+  return TRUST_TIER_MESSAGE_KEYS[tier]
 }

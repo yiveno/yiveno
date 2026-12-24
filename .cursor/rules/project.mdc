@@ -1,237 +1,58 @@
 ---
-description: Yiveno 本仓硬规则·高频核（语言/灰名单/AI禁令/打包/架构/术语UI/批执行核）；详规见 project-deep.mdc
+description: Yiveno 本仓硬规则·高频核（语言/灰名单/AI禁令/打包/架构/批执行）；详规见 project-deep.mdc
 alwaysApply: true
 ---
 
 # Yiveno 项目规则
 
-用中文回复。精简、工程化。沟通用词：Org L0 `dev-chinese-plain-core.mdc` + 本仓附录 `dev-chinese-plain.mdc`。
+用中文回复。精简、工程化。沟通用词：`dev-chinese-plain-core.mdc` + 本仓 `dev-chinese-plain.mdc`。
 
-**Org L0（自 [`yiveno/agent-rules`](https://github.com/yiveno/agent-rules) sync，约定只读）：** `agent-core`（高频核 · alwaysApply）· `agent-core-deep`（详规 · 按需）· `git-workdir-safety` · `commit-message-core` · `dev-chinese-plain-core` · `session-discipline` · `docs-sync-iron`（见 `.cursor/rules/ORG_L0_SYNC.md`）。L0 加载策略：仅 `agent-core` + `docs-sync-iron` 常驻；其余 L0 按 description 触发。
-**本文件 = 本仓 L2 单一权威·高频核**（详规见 `project-deep.mdc`）；与产品文档冲突时以产品文档为准。
+**Org L0（只读 sync）：** `agent-core`+`docs-sync-iron` 常驻；其余 L0 按 description 触发（见 `ORG_L0_SYNC.md`）。**本文件=本仓 L2 高频核**；与产品文档冲突以产品文档为准。仓归属：Org `yiveno` / [`yiveno/yiveno`](https://github.com/yiveno/yiveno) / [yiveno.com](https://yiveno.com)。
 
-**仓库归属（勿误判）：** GitHub **Org** `yiveno` · 主仓 [`yiveno/yiveno`](https://github.com/yiveno/yiveno)；对应品牌 [`yiveno.com`](https://yiveno.com)，**不是**维护者个人名下的实验仓。
+**权威序：** `session-boot` > 术语表 > `CURRENT.md`（→`sync:ide-boot`）> 产品文档 §0–§7 > ADR > 设计标准 > 本文件 > 其它。改术语先改术语表；改行为先改产品文档；不可逆补 ADR+CURRENT；改视觉先改设计标准。详规 → `project-deep.mdc`。
 
-**权威优先级（冲突时）：**
-**Agent 开机层** `.cursor/rules/session-boot.mdc`（alwaysApply · 当下+冻结）> **术语定义** `yiveno-docs/specs/product/Yiveno-术语表.md`（Glossary · 唯一权威）> **当下详版** `yiveno-docs/specs/product/CURRENT.md`（**只改本文** → `bun run sync:ide-boot`）> `yiveno-docs/specs/product/Yiveno-产品文档-v4.0.md`（Normative §0–§7 · 行为/契约）> **架构决策** `yiveno-docs/decisions/adr/` > **视觉/品牌** `yiveno-docs/specs/design/Yiveno-设计标准-v1.md`（≈ `yiveno-docs/specs/design/DESIGN.md`）> **本文件**（Yiveno AI 协作脚手架的**本仓权威**；`AGENTS.md` 为跨 IDE 薄指针）> 其它 steering。  
-改术语/概念叫法 → **先改术语表**再同步产品文档、设计标准、`.cursor/rules/terminology.mdc`、代码与 i18n。  
-改架构/消息协议/UI 硬约束 → **先改产品文档再改代码与本文件**；不可逆决策 → **补 ADR** 并更新 `CURRENT.md` + `bun run sync:ide-boot`；改品牌色/字体/物料气质 → **先改设计标准再改官网 CSS / MD token / logo**。附录 A 非实现范围。
+### 文档路径表（原则见 `docs-sync-iron.mdc`）
 
-### 文档 ↔ 代码同步（本仓路径表）
-
-**原则（不过问、半同步=漂移、禁发明未实现能力）：** 见 Org L0 `docs-sync-iron.mdc`。  
-下表仅列**本仓**改动面 → 权威文档：
-
-| 改动面 | 必须同步的文档 |
+| 改动面 | 文档 |
 | --- | --- |
-| 术语 / 概念叫法 / 禁用词 | `yiveno-docs/specs/product/Yiveno-术语表.md`（Glossary · 唯一权威） |
-| **换波次 / 本周焦点** | `yiveno-docs/specs/product/CURRENT.md` → `bun run sync:ide-boot` |
-| **不可逆架构/产品分叉** | `yiveno-docs/decisions/adr/`（ADR）+ 产品文档 |
-| **可见面 vs 契约面（展示/传输）** | `yiveno-docs/specs/product/Yiveno-可见与契约分面-体验原则.md` + 产品文档 §0.1.3 |
-| 产品行为 / Recall / Capture / 配额 / 折叠键 / 消息协议 / 分层边界 | `yiveno-docs/specs/product/Yiveno-产品文档-v4.0.md`（Normative） |
-| 视觉 / 品牌 / token / 控件气质 | `yiveno-docs/specs/design/Yiveno-设计标准-v1.md`（及 `yiveno-docs/specs/design/DESIGN.md` 摘要若受影响） |
-| 环境变量 / 部署 / Worker 绑定 | `docs/ENVIRONMENT.md` 等既有工程文档 |
-| 工程约定（日志、倒排、语料适配器等） | 对应 `yiveno-docs/specs/engineering/*` |
-| 新增 Background `message type` | `docs/engineering/background-message-types.registry` + `core/messaging/*` + handler +（核心表）产品文档 §4 |
-| manifest 权限 / `host_permissions` / CWS 上架披露 | 根目录 `CHROMEWEBSTORE.md` |
-| AI 行为 / 架构硬规则 | 本文件 + `AGENTS.md`（与产品文档冲突时仍以产品文档为准） |
-| Org 共用 L0 条文 | [`yiveno/agent-rules`](https://github.com/yiveno/agent-rules) → 再 `sync-to-repo.sh` 回灌本仓 |
+| 术语/禁用词 | 术语表 |
+| 换波次 | `CURRENT.md` → `sync:ide-boot` |
+| 不可逆分叉 | ADR + 产品文档 |
+| 可见/契约分面 | 分面原则 + 产品文档 §0.1.3 |
+| 产品行为/协议/分层 | 产品文档 Normative |
+| 视觉/token | 设计标准 |
+| env/部署 | `docs/ENVIRONMENT.md` |
+| 工程约定 | `yiveno-docs/specs/engineering/*` |
+| 新 message type | registry + `core/messaging/*` + handler + 产品文档 §4 |
+| manifest/CWS | `CHROMEWEBSTORE.md` |
+| AI/架构硬规则 | 本文件 + `AGENTS.md` |
 
-与「禁止主动写总结文档 / CHANGELOG / Spec」不冲突：**禁止**无需求地新开总结类 Spec；**必须**维护既有 Normative / 工程权威文档与代码同步。
+## 产品语言 / 灰名单
 
----
+- UI **en + zh_CN**；Recall 线索以美式英语为主；开发者面中文 OK。禁把「中文线索召回」当已上线通解。中文 UI 禁「搜索」指代找东西、禁默认「找回」。
+- **全量用户能力**：禁内容/实体别名灰名单冒充通解（拿掉表能力塌=违规）。允许：产品文档明示的闭集槽位词表；无词典通用算法；仅 eval 种子（勿进生产主路径）。
 
-> **详规**（产品定位 / 验证·MCP 细则 / 存储 / 组件查表 / 环境变量）见 `project-deep.mdc`（按 description 触发；自本文件拆出）。
-
-## 产品语言（硬规则）
-
-**产品面 UI = en + zh_CN（双语）；Recall 线索仍以美式英语为主；开发者向材料可用中文。** 禁止把「中文线索召回」当已上线通解。
-
-| 面 | 语言 | 范围 |
-| --- | --- | --- |
-| **产品面 UI** | **en + 简体中文（zh_CN）** | 扩展 / 已接线官网壳；默认跟浏览器，可切换并持久化 |
-| **产品面 Recall** | **美式英语线索为主** | 质检 / must / parser 词典仍以英语为主；中文线索非 P0 |
-| **开发者面** | **中文 OK** | 与开发者对话回复、git commit message、代码注释 / JSDoc、工程文档备注、业务日志文案 |
-
-**文案语气（产品面）：** en 用北美美式英语；zh_CN 用口语简体中文——清楚、有温度；像帮忙找东西。禁止官方刻板腔；中文 UI **禁止**用「搜索」指代找东西，亦 **禁止**默认用「找回」（见术语表 §2）。
+## AI 行为 / 打包
 
 ```
-❌ 禁止：把「中文线索」「中英互译召回」当已上线能力或 §5.9 必测
-❌ 禁止：中文内容别名灰名单冒充检索通解
-❌ 禁止：面向用户文案写成官方刻板腔或冷硬工程师口吻
-✅ 允许：UI locale `en` / `zh_CN`（`_locales/` + Settings 语言分区）
-✅ 允许：开发者协作用中文（注释、日志、文档备注、commit、本对话）
+❌ 擅自 commit/push；主动问要不要 commit/push
+❌ checkout/restore/reset --hard 静默丢 WIP；主动写总结 Spec/CHANGELOG
+❌ 文档脱节仍报完成；方案落地后再问要不要改文档；假二选一
+❌ 灰名单冒充通解；持久交付物写 /tmp；Agent 跑任何 build*/watch（提示词写了也停交还）
+✅ bug 直改码；行为差 → 同批改权威文档；commit 中文；注释/JSDoc 中文；业务路径有 log
+✅ 长篇交付 → yiveno-docs/reports/ + 对话告知路径；扩展改动维护 CHROMEWEBSTORE.md
 ```
 
----
-
-## 全量用户能力 · 禁止灰名单冒充通解（硬规则）
-
-**任何用户可感能力默认面向全量用户。** 禁止用「硬编码别名表 / 特例词典 / demo·eval 种子词面」在程序内做灰度范围实现，却对外或对内装作通解。这是**欺骗**，不是捷径。
-
-判定：「拿掉这张表，除少数预埋 case 外能力是否塌掉？」→ 塌 = 违规。正确路径是**可复用机制**（形态 / 分词 / 索引契约 / 闭合产品枚举），不是堆 `js→javascript`、`Changchun`、`Li Bai` 这类内容别名。
-
-| 类型 | 判定 | 例子 |
-| --- | --- | --- |
-| **禁止** | 内容/实体/标题/民间缩写的一对多对照，仅为过某条线索、某本库、某条 eval | `SHORT_LATIN_WORD_ALIASES`；主题/实体 seed（WWII·Hitler·Changchun）；诗人/框架 allowlist 冒充通用 enrichment |
-| **禁止** | 未在产品文档 **明确指定** 的闭集词表，却写进召回主路径冒充语义通解 | 查询侧 `expand*Terms` 靠手写 alias 扩词 |
-| **允许（须产品文档 Normative 明示 + 对全用户同一规则）** | 闭合**产品槽位**词面 → 枚举（objectType / behavior / time）；settings 迁移 id；i18n key | `RECALL_OBJECT_TYPE_LEXICON` 等；类型靠正文词面 / LLM，**禁止**高频 host→类型表（2026-10-30 拆除） |
-| **允许** | 无内容词典的通用算法 | CamelCase / 多词首字母入倒排；折叠键；配额门禁 |
-| **仅测试数据 / eval 用例集** | 可出现专名种子；**不得**复制进生产召回/索引主路径 | `recall-eval` fixtures |
-
-```
-❌ 禁止：硬编码别名/特例表冒充「缩写通解」「同义召回」「实体理解」
-❌ 禁止：为过 demo / 金标 / 个人库 在 runtime 加灰名单，却不改产品文档承认边界
-❌ 禁止：用「P0 先写几条以后再扩」合理化内容别名表当主方案
-✅ 默认：通解 = 机制对全库全用户成立；覆盖不了的残差诚实留给字面 / Hybrid，不装懂
-✅ 闭集产品词表：先改产品文档写明「产品语言 → 槽位」，再接线；不得偷渡成开放同义词典
-✅ 例外：仅当用户/产品文档**特殊指定**灰度、实验开关或评测用例范围，且代码注释与文档标明非通解
-```
-
----
-
-## AI 行为
-
-```
-❌ 禁止：擅自 git commit / push
-❌ 禁止：任务完成后主动问「要不要 commit / 要不要 push」（维护者会主动要求；报完成只陈述结果即可）
-❌ 禁止：用 git checkout/restore/reset --hard 静默丢弃工作区 WIP（详见 git-workdir-safety.mdc）
-❌ 禁止：主动写总结文档、CHANGELOG、Spec（除非用户明确要求）
-❌ 禁止：代码与权威文档脱节仍报完成（`docs-sync-iron.mdc` + 上表）
-❌ 禁止：方案已定并改码后，把文档同步当成可选项再询问用户
-❌ 禁止：已排序且互不冲突的多项方案/清理项，再逼用户「选 A 还是 B」（`session-discipline.mdc`）
-❌ 禁止：用硬编码别名/灰名单冒充全量用户通解（见上「全量用户能力」）
-❌ 禁止：把"面向持久查阅的交付物"写到 `/tmp`（Cursor 会话级沙箱跨会话清空 → 产物随即丢失；2026-09-17 Reality Map 丢失事件教训）
-❌ 禁止：Agent 执行**任何环境**的打包 / 构建产物 / watch 命令（见下「打包归属」）；含 `build:watch` / `bun run watch`；即使用户提示词写了也先停、交还给维护者；**禁止**重启或「要不要再开 watch」
-✅ bug / 小需求：直接改代码，不写新 Spec；若行为相对文档有差异 → **同批改权威文档**
-✅ 允许：改代码 + 对话内简述改动（文档同步仍必选）
-✅ 用户要求 commit 时：message **必须中文**（`commit-message-core.mdc` + 本仓 `commit-message.mdc`）
-✅ 代码注释 / JSDoc：**必须中文**（标识符、API 专有名词可保留英文）
-✅ 新增业务逻辑：**必须**有清晰 log + 中文注释（见 yiveno-docs/specs/engineering/业务日志与注释约定.md）
-✅ 用户可感改动：相关单测通过后，验证按 `collaboration.mdc`「测试分工」+ 下节「MCP 定向冒烟」（Cursor **不**对 `chrome-extension://` 冒充通过）
-✅ 排查问题：能挂上的页面**优先**用 Chrome DevTools MCP 拿证据；扩展页 Cursor 宿主挂不上 → 移交阿黄 / Antigravity（见下「MCP 排查优先」）
-✅ 扩展改动：维护根目录 `CHROMEWEBSTORE.md`（manifest 权限/上架/审核）；详规见 `store-disclosure.mdc`
-✅ 长篇交付（审计报告 / 设计稿 / 大型方案 / 跨多文件 dump）：写到独立文档仓 `yiveno-docs` 的 `reports/`（结案可迁 `yiveno-docs` `archive/`；代码仓 `docs/audits/` 不再是落点），按 `doc-report-meta.mdc` 写 frontmatter；写入后**在对话内明确告诉用户落盘路径**；**不**主动问是否 commit
-```
-
-### 打包归属（硬规则 · 维护者独占）
-
-**任何环境的打包 / 构建产物 / watch 一律由维护者负责；Agent 禁止代跑、禁止重启。**
-
-维护者本机**常驻** `build:watch`（及根仓 `bun run watch` / mprocs 等）。Agent 再开第二份会**端口/锁文件冲突报错**——这是硬禁令，不是偏好。
-
-| 禁止（Agent 不得执行） | 说明 |
-| --- | --- |
-| `bun run build` / `build:*` / `build:extension` | 一次性产物构建 |
-| `build:watch` / `vite build --watch` / 扩展 vite watch | **尤其禁止**；维护者已常驻 |
-| 根仓 `bun run watch` / `watch:stream` / `dev`（mprocs）里会拉起 extension/website 构建 watch 的入口 | 会叠第二份 watch |
-| `cd website && bun run build*` / `vite build` 等 | 官网任一 mode |
-| `wrangler deploy` / `wrangler versions upload` / 会产出 worker 包的 publish | Worker 发布面 |
-| CWS / Edge 上架用 zip / 打包脚本 / `web-ext` 等产物命令 | 商店包 |
-| 其它「生成 `dist/`、产物包、可部署 artifact」或「重启已停的 watch」 | 含 CI 本地复刻式全量 build；进程被中止后也**禁止**代重启 |
-
-| 仍允许（非打包） | 说明 |
-| --- | --- |
-| `typecheck` / `test:run` / `lint:check` / `doc:check` / `nlu:try` 等 | 验证与门禁，**不**产出部署包、**不**启 watch |
-| 读 `dist/`、确认产物是否已存在 | 只读；缺新产物 → **查 watch 三进程或问用户**，禁止自行补跑 build / watch |
-
-**默认假设：** 维护者本机 extension `build:watch` **已在跑**；Agent **不得**探测后「补开」、**不得**在回复里主动提议「要不要再开 vite watch」。
-
-**真机 / 验收前：** 改完代码后默认假设常驻 `build:watch` 已写 `dist/`；`dist` 疑似未更新 → **查 watch 三进程或问用户**，**禁止** Cursor 重打 / 停 watch / 另开 `build*`。`dist-prod` 仅用户自打。协作面见 `collaboration.mdc`「打包」。
-
-### Chrome 扩展 Agent Skills（优先级）
-
-**优先级（硬覆盖）：** `chrome-extensions` / `modern-web-guidance` / `impeccable` **只作参考**。与本文件、术语表、产品文档、或 `yiveno-docs/specs/design/Yiveno-设计标准-v1.md` 冲突时，**一律以 Yiveno 权威为准**；通用 skill 示例不得压过手势门口径（`extension-gesture-gate.mdc`）。
-
-**手势门红线：** `chrome.permissions.request` 与 `chrome.sidePanel.open` 只能在页面 handler 的同步前缀、首个 `await` 之前调用；SW **永不**调 `permissions.request`。详表与检查法见 `extension-gesture-gate.mdc`。
-
-### 多会话 / 必选可选 / 优先级
-
-见 Org L0 `session-discipline.mdc` 与开机层 `session-boot.mdc`（Brief/Handoff、必选 vs 可选、按优先级执行、报完成标准、CURRENT / sync）。
-
-> **验证 / MCP 定向冒烟 / 排查 / SW Console / 工具预算** 全文见 `project-deep.mdc`。
+**打包归属（维护者独占）：** 禁 `bun run build`/`build:*`/`build:watch`/根仓 watch·dev·mprocs 叠第二份、website build、wrangler 产包、CWS zip。允许 typecheck/test/lint/doc:check/nlu:try。默认假设 watch 已跑；`dist` 疑似旧 → 查 watch/问用户，禁补开。Skills 与 Yiveno 权威冲突以 Yiveno 为准。**手势门：** `permissions.request`/`sidePanel.open` 仅页面 handler 同步前缀、首个 await 前；SW 永不 `permissions.request`。
 
 ## 架构铁律
 
-### 1. 单向数据流
+- 单向：Chrome/选区 → Background → IDB → pages；UI 只经 `background-client`。禁 pages 直连 application/IDB/Chrome 数据 API。
+- 新 `type`：先 `core/messaging/*`+registry+handler。GATE-01 / `doc:check` / layer-dependency 合同强制分层（core 无 chrome/localStorage；禁直连 supabase-js）。
+- DDD：pages→messaging→SW→application→core；IDB 唯一入口 `indexedDBManager`；SW 无 window/document/localStorage。
 
-```
-Chrome API / 选区
-  → Background（唯一监听者）
-  → IndexedDB（indexedDBManager）
-  →（可选 Pinia；找东西主壳可用组件状态；P0 关 Side Panel 即丢）
-  → pages/* Vue UI
-  → UI 只经 background-client / sendMessage → Background
-```
+## 术语 UI / 批执行 / 代码
 
-UI 消息 shape（必须）：
-
-```typescript
-{ scope: 'background', type: 'RECALL_WITH_CLUE', payload: { clue: '…' } }
-```
-
-- `chrome.bookmarks.*` / `chrome.tabs.*` / `contextMenus` 等：仅 `extension/src/background/**`（及 SW 调用的 `infrastructure/browser/*`）。
-- UI：`extension/src/infrastructure/messaging/background-client.ts`，禁止直连 IndexedDB / 原生 Chrome 数据 API；**禁止** pages 直连 `application/`（经 background-client → SW；类型下沉 `core/`；存量运行时边精确 allowlist 随改动收敛）。
-- **禁止发明**新 message `type`：先改 `extension/src/core/messaging/*` 再接线。
-- **DDD 边界机器强制**（`eslint.config.js` · **GATE-01 / Queue 2A**）：`files` glob **相对仓根、与 cwd 无关**；`no-restricted-imports` / `no-restricted-syntax` **按层一块合并**（禁止后块整块覆盖）。生效面：`core/` 无 chrome.* / window.localStorage；`core/` 与 UI 直连 IndexedDB 阻断；presentation 禁 `chrome.bookmarks` / `chrome.tabs`；`infrastructure/**` 禁依赖 .vue；禁直连 `@supabase/supabase-js`（走 adapter）。分层宪法执法：`extension/src/tests/layer-dependency.contract.test.ts`（权威 `yiveno-docs/specs/architecture/extension-layer-constitution.md`）。**防复发：** `bun run doc:check` → `scripts/check-eslint-architecture-gate.mjs`（仓根 / `extension/` 两种 cwd print-config 一致 + 红绿探针）。message type ↔ handler ↔ schema ↔ 产品文档 §4 ↔ registry 同由 `doc:check` 校验。违反 → `lint:check` / `doc:check` 红。
-
-### 2. DDD 分层
-
-```
-pages/ → infrastructure/messaging（background-client）→ Background
-Background → application/（可依赖 infrastructure）→ core/
-pages/ 禁止直连 application/（类型下沉 core；存量运行时边 allowlist 收敛到 background-client）
-infrastructure/（IndexedDB、browser、storage、messaging / i18n / logging 横切）
-ui/（共享原语；禁 messaging，仅存量例外）
-```
-
-### 3. IndexedDB 唯一入口
-
-```typescript
-import { indexedDBManager } from '@/infrastructure/indexeddb/manager'
-// Memory 表经 memory-db / memory-item-repository；禁止 indexedDB.open(...)
-```
-
-### 4. Service Worker
-
-Background **无** `window` / `document` / `localStorage`。用全局 `setTimeout` / `fetch` / `chrome.storage.*`；定时器类型用 `ReturnType<typeof setTimeout>`。
-
----
-
-## 术语与 UI
-
-- **对外心智**跟 **Highlight 定版**（见 `project-deep.mdc`「产品定位」）；英文操作用 **Filter** / **Recall**；UI **禁止** `Search`（对内注释可用 search/filter；中文「筛选 / 找」仅开发者沟通；用户面勿写「找回」）。用户面品类：**划重点 / Highlight**、**批注**、**个人重点本**；内部字段 **摘录** / **附注** 勿写进用户文案。
-- 扩展用户文案：经 `t()` + **`_locales/en` 与 `_locales/zh_CN`**（`extension/src/infrastructure/i18n/`）；偏好 `UserSettings.uiLocalePreference`。禁止写死 UI 自然语言与 `getMessage(...) || 'fallback'`。`core` 不直接调 `chrome.i18n`（注入 `t` 或返回 key）。官网独立 `website/src/i18n`（en/zh_CN；壳 + 首页 + FAQ（含 Contact）+ Pricing/Account 已接；Privacy/Terms 双语正文；旧 `/support` → `/faq#contact`）。
-- **已支持**产品 UI locale：`en`、`zh_CN`。新增其它 locale 须先改产品文档再接线。
-- **图标优先于文案**（产品文档 §0.2 / §3）：工具操作/导航尽量用通识 Lucide 图标（内联）；省略可见文字时必须有 `title` + `aria-label`（同源 `t()`）。主 CTA、说明正文、空状态、表单标签仍用文案。
-- 面向用户的失败：演进为稳定 `errorCode` + UI `t()`；禁止用本地化 error 字符串做分支。
-- `:hover` / `:focus` / `:active`：**禁止** `translate` / `scale` / `rotate`；只用背景 / opacity / shadow / outline / state layer（浮层入场与 pop/shake 例外见产品文档 §3）。
-- **加载与占位（常驻 · 全文见设计标准 §5.6）：** ① 静态标题/字段名/说明/按钮首帧定版，永不骨架化；② 仅异步数值位占位，与终态同几何，数据到达只填充、零重排；③ 本地/缓存已知直接显示，各区独立填充、一区慢不拖整页；④ 禁用与终态无关的通用骨架——须镜像最终版式，否则只用数值位占位；⑤ 失败诚实归因到字段并给重试，不整页骨架、不装空数据；错误/失败提示不预留恒高槽（无错误零高）；无可见「加载中」（读屏 status 可视觉隐藏）；异步交互 pending 防重复并以真实成功/失败收口。
-
----
-
-
-## 批执行硬约束（常驻核）
-
-| 约束 | 要点 |
-| --- | --- |
-| **命名 / 禁用词** | 产品面见 `terminology.mdc`；中文 UI 禁「搜索」指代找东西、禁默认「找回」；开发者面用词见 `dev-chinese-plain-core.mdc`（按需加载） |
-| **几何 / token** | 间距与颜色只用现有 design token；禁硬编码 `rem`/`px` 间距与硬编码色冒充定稿（UI 批详 `collaboration.mdc`） |
-| **icon 优先** | 高频/通用/可逆 → 纯 icon + 同源 `title`/`aria-label`；破坏性确认等例外见 collaboration UI 定版 #1 |
-| **焦点即选中** | 有专属选中样式的列表/菜单/tab：焦点不另画框（设计标准 §6.2.2a） |
-| **禁 heredoc** | 执行提示词写明「禁 heredoc」时：Shell **禁止** `<<EOF` / `$(cat <<…)`；改用编辑器 Write / `git commit -F <file>` / 短 `-m` |
-| **pathspec commit** | 用户要求 commit 时 body **每个**改动文件方括号路径索引；跨线合并逐批 pathspec 清单（`commit-message-core.mdc`） |
-| **git WIP** | 禁 `checkout`/`restore`/`reset --hard` 静默丢改动（详 `git-workdir-safety.mdc`，按需加载） |
-
-## 代码约定
-
-- TS：禁止 `any` / `as any`；外部数据 Zod 校验；**注释与 JSDoc 必须中文**（专有名词可保留英文）。**字符串联合 / `z.enum` 每个成员须行尾或 JSDoc 中文释义**（见 `yiveno-docs/specs/engineering/业务日志与注释约定.md`）。
-- **CSS / JS 展示分工：** 可见截断、自适应宽度、行数 clamp → **CSS**；JS/`core` → 业务与数据。禁止固定字符数硬截 UI 标题/标签/reason/preview 冒充布局省略。允许病态安全上限与真业务/协议限（omnibox、embedding、表单 max、预填短线索、telemetry）。详见 `AGENTS.md`「代码约定」。
-- **业务可观测性**：新增/改动业务路径必须有中文注释 + 关键步骤 log（开始/分支/成功失败）；失败禁止静默。扩展优先 `infrastructure/logging/flow-log.ts`；**scope 闭集** `log-scopes.ts`（`LogScope`）；Recall 理解层用注入 `trace`。长文本用 preview。详见 `yiveno-docs/specs/engineering/业务日志与注释约定.md`。
-- Vue：`defineOptions({ name: 'ComponentName' })`。
-- 依赖：当前 extension 核心为 Vue + Zod；**不要**为约定空挂 mitt / Immer / VueUse / Pinia（需要时再引入）。
-- 锁文件：跟踪根目录 **`bun.lock`**（勿再忽略）；忽略旧 `bun.lockb`。
-- 文档入口：`docs/README.md`；跨 IDE 薄指针：`AGENTS.md`。
-
----
-
+- 对外 Highlight 定版；禁 Search；文案 `t()`+`_locales/en|zh_CN`；禁写死自然语言与 `getMessage||fallback`。失败→`errorCode`+`t()`。`:hover/:focus/:active` 禁 translate/scale/rotate（浮层例外见产品文档）。加载占位见设计标准 §5.6。
+- **批核：** 禁 heredoc（提示词写明时）；pathspec commit 方括号索引；几何/token/icon/焦点纪律见 `collaboration.mdc`。
+- TS 禁 `any`/`as any`；Zod 校验外部数据；注释中文；可见截断靠 CSS 不靠固定字数硬截；业务 log 见工程约定；Vue `defineOptions({ name })`；锁文件跟踪 `bun.lock`。

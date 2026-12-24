@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * Validate en/zh_CN messages.json keys against MESSAGE_KEYS and product-surface forbidden labels.
- * 另扫设置页 `t('…')` 字面 key，防止漏登 messages（设备区 raw key 真机回归）。
+ * 另扫全部 pages `t('…')` 字面 key，防止漏登 messages。
  * 产品面：L1 硬禁报错 / L3 软提示 warn；官网 en.ts·zh.ts·json-ld.ts 按字符串字面量扫。
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
@@ -27,8 +27,8 @@ const extensionRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const repoRoot = join(extensionRoot, '..')
 const enPath = join(extensionRoot, 'public/_locales/en/messages.json')
 const zhPath = join(extensionRoot, 'public/_locales/zh_CN/messages.json')
-const keysTsPath = join(extensionRoot, 'src/infrastructure/i18n/message-keys.ts')
-const settingsDir = join(extensionRoot, 'src/pages/settings')
+const keysTsPath = join(extensionRoot, 'src/core/i18n/message-keys.ts')
+const pagesDir = join(extensionRoot, 'src/pages')
 
 const websiteScanTargets = [
   join(repoRoot, 'website/src/i18n/en.ts'),
@@ -257,7 +257,7 @@ for (const absPath of websiteScanTargets) {
   }
 }
 
-function listSettingsPageSources(dir) {
+function listPageSources(dir) {
   const sources = []
   const walk = d => {
     let entries
@@ -287,23 +287,23 @@ function listSettingsPageSources(dir) {
   return sources
 }
 
-const settingsKeys = collectTLiteralKeysFromSources(listSettingsPageSources(settingsDir))
-const settingsMissing = findMissingSettingsPageLocaleKeys({
-  referencedKeys: settingsKeys,
+const pageKeys = collectTLiteralKeysFromSources(listPageSources(pagesDir))
+const pageMissing = findMissingSettingsPageLocaleKeys({
+  referencedKeys: pageKeys,
   enKeys: en,
   zhKeys: zh
 })
-if (settingsMissing.enMissing.length > 0) {
+if (pageMissing.enMissing.length > 0) {
   errors.push(
-    `设置页 t() 引用但 en 缺键: ${settingsMissing.enMissing.slice(0, 12).join(', ')}${
-      settingsMissing.enMissing.length > 12 ? ` …共 ${settingsMissing.enMissing.length}` : ''
+    `页面 t() 引用但 en 缺键: ${pageMissing.enMissing.slice(0, 12).join(', ')}${
+      pageMissing.enMissing.length > 12 ? ` …共 ${pageMissing.enMissing.length}` : ''
     }`
   )
 }
-if (settingsMissing.zhMissing.length > 0) {
+if (pageMissing.zhMissing.length > 0) {
   errors.push(
-    `设置页 t() 引用但 zh_CN 缺键: ${settingsMissing.zhMissing.slice(0, 12).join(', ')}${
-      settingsMissing.zhMissing.length > 12 ? ` …共 ${settingsMissing.zhMissing.length}` : ''
+    `页面 t() 引用但 zh_CN 缺键: ${pageMissing.zhMissing.slice(0, 12).join(', ')}${
+      pageMissing.zhMissing.length > 12 ? ` …共 ${pageMissing.zhMissing.length}` : ''
     }`
   )
 }
@@ -322,5 +322,5 @@ if (errors.length > 0) {
 
 const exemptCount = Object.keys(PRODUCT_SURFACE_EXEMPT_KEYS).length
 console.log(
-  `✅ i18n keys aligned (en / zh_CN / MESSAGE_KEYS, ${en.size} keys, settings t() ${settingsKeys.length}, product-surface L1 ok, L3 warns ${warnings.length}, exempt keys ${exemptCount})`
+  `✅ i18n keys aligned (en / zh_CN / MESSAGE_KEYS, ${en.size} keys, pages t() ${pageKeys.length}, product-surface L1 ok, L3 warns ${warnings.length}, exempt keys ${exemptCount})`
 )

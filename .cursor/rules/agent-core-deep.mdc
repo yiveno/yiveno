@@ -5,7 +5,7 @@ alwaysApply: false
 
 # AI Agent Core · 详规（低频）
 
-> 自 `agent-core.mdc` 拆出的扩展节。权威仍属 Org L0 行为元规则；常驻核见 `agent-core.mdc`。
+> 自 `agent-core.mdc` 拆出的扩展节（含原常驻散文：证据强度细则、自主升级、范围刹车举例、默认心智模型）。权威仍属 Org L0；常驻核见 `agent-core.mdc`。
 
 ## 1. 先理解再动手（Understand Before Acting）
 

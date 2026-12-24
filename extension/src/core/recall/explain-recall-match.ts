@@ -2,6 +2,7 @@
  * 召回命中解释：根据线索 token 与匹配字段生成可读原因。
  * 纯函数；文案经注入的 translate，无 Chrome / DOM 依赖。
  */
+import type { MessageKey } from '@/core/i18n/message-keys'
 import type { TranslateFn } from '@/core/i18n/translate'
 import { getAliveNoteBodiesOverride } from '@/core/memory/alive-note-bodies-override'
 import type { MemoryItem } from '@/core/memory/memory-item'
@@ -12,7 +13,7 @@ import {
   tokenizeRecallClue
 } from '@/core/recall/keyword-filter'
 
-const FIELD_LABEL_KEYS: Record<string, string> = {
+const FIELD_LABEL_KEYS: Record<string, MessageKey> = {
   title: 'explain_field_title',
   textExcerpt: 'explain_field_text_excerpt',
   excerptContext: 'explain_field_excerpt_context',
@@ -37,7 +38,7 @@ const FIELD_LABEL_KEYS: Record<string, string> = {
   related_guess: 'explain_field_related_guess'
 }
 
-const FIELD_SHORT_LABEL_KEYS: Record<string, string> = {
+const FIELD_SHORT_LABEL_KEYS: Record<string, MessageKey> = {
   title: 'explain_field_short_title',
   textExcerpt: 'explain_field_short_text_excerpt',
   excerptContext: 'explain_field_short_excerpt_context',

@@ -3,66 +3,22 @@ description: Yiveno 术语唯一权威（指向术语表；沟通与文档必遵
 alwaysApply: true
 ---
 
-# Yiveno 术语（硬规则）
+# Yiveno 术语
 
-**术语定义唯一权威：** `yiveno-docs/specs/product/Yiveno-术语表.md`（Normative Glossary）。  
-冲突时：**术语含义以术语表为准**；行为/契约以 `yiveno-docs/specs/product/Yiveno-产品文档-v4.0.md` §0–§7 为准。
+**唯一权威：** `yiveno-docs/specs/product/Yiveno-术语表.md`。含义以术语表为准；行为以产品文档 §0–§7 为准。
 
-## 必记锚点
-
-| 场景 | 标准叫法 | 禁止 |
+| 场景 | 标准 | 禁止 |
 | --- | --- | --- |
-| **对外定位（Highlight 定版）** | _Highlight what matters. Bring it back when you need it._ / **划下重点。需要时带回来。**；用户面 **Highlight** / **划重点** · **批注** · **个人重点本** | _Find what you saved._ · **那个找东西的** / find things（作对外主句或官网 Hero）；always / never / guarantee；准确率/神谕式承诺 |
-| 用户在 Recall composer 输入的内容 | **clue**（线索 / recall clue） | query · search · prompt · question（作产品名词） |
-| 用户找东西 | **Recall** / find / **找** · 找东西 | Search / 搜索 / **找回**（用户面默认译；暗示丢了再捡） |
-| 找会话名（对 en This/New find） | **这次找** · **新找** | 这次找回 · 新的找回 |
-| 检索执行（对内） | **Filter** | 对用户说 Filter / Search |
-| 用户存东西 | **Capture** / 划重点入库 | — |
-| 条目上的私人提示（**用户面**） | **批注** | 「笔记」易与 `note` 类型混淆 |
-| 条目私人提示（**仅内部 / 代码**） | **附注** / `clues.note` / note | 用户面文案写「附注」 |
-| 划词正文（**仅内部 / 代码**） | **摘录** / `text_excerpt` / excerpt | 用户面主打「摘录」；对外不宣传「存整页」 |
-| 条目元数据字段 | **clues**（MemoryItem 字段） | 与用户输入 clue 混称 |
-| 找结果集合 | **邻域** / ranked neighborhood | 唯一答案 · 神谕 |
-| 建议首项 | **Top Pick** / `top_pick` | 正确答案 · 押中 |
-| Recall / 保存时回响（承诺强度） | **helps** / **surfaces** 类软承诺 | always · never · guarantee · 「一定找回」 |
-| 遥测事件 type | `clue_submitted` / `clue_refined` | 文档里把用户输入叫 query |
-| 内部实现名 | `filterClue` · `buildFilterClueFromParsed` · `clueEmbeddingText` | 当产品名词使用；见术语表 §10.2 |
-| **种子 / seed（易混）** | 按术语表 **§8.1** 加限定：种子用户(§5.9) · 种库(`seedRecallProbe`) · 随机种子(`fillerSeed`) · 禁主题 seed | 裸写「种子」；用探针库冒充 §5.9 |
-| **find things / things（对内 · ADR-012）** | 工程/战略讨论 · 双关后手（视发展再定，可以≠必须） | 作对外定位或主 slogan；把后手写成必达路线；未启用翻牌句当对外主句 |
-| **产品哲学 / 愿景 vs 履约** | 人机认知协同 · 机记人想（术语表 §1 · 产品文档 §0.1）；当前履约=已存痕迹高置信邻域；哲学句仅对内 | 哲学句替代 **Highlight 定版句**；用愿景扩 sprint / 放松 §5.9；暗示「想起来就一定找得到」 |
-| **D-01 / 入库为根** | **Capture 为根**；Recall / 在场回响 / 向外喂 = 衍生品（术语表 §1；产品文档 §0.1） | 把 Recall 写成「唯一核心能力」；用纯「找东西」冒充对外 Highlight 主叙事 |
-| **北极星** | **库复用率（30 天）**（术语表 §1/§8；产品文档 §0.1 / §7.00） | 把邻域命中 / Verified / R@5 / TTE 写成产品北极星（其为守侧共尺或护栏 · §5.9） |
-| **付费锚 Stock > Flow** | Pro = **云托管 / 跨端同步 / 备份**（防死链副本 · 命题巡检 · 高阶导出等 · §5.1 / A.3） | 按调用配额 / LLM token 墙当 Pro 主价值；**更好找才给 Pro** |
-| **明线 / 暗线 / 双线程** | 明线=划重点·重点本·按大意带回体验；暗线=记忆探索；权威 `Yiveno-双线程发展原则.md` | 暗线当对外 slogan；行为当人脑定律；为研究损体验；每项强制双重 KPI |
-| **可见面 / 契约面** | 可见=UI 可读展示（芯片/缩短）；契约=传输与存储完整字面；权威 `Yiveno-可见与契约分面-体验原则.md` | 展示缩短写进 Filter/IDB；长 URL 当密集 UI 主文案 |
-| **对外不宣传** | — | 存整页 · 原页高亮常驻 · **每日回顾** · **Dreaming**（作已上线主路径能力） |
+| 对外定位 | Highlight 定版句；Highlight/划重点·批注·个人重点本 | find things 作对外主句；always/never/guarantee |
+| Recall 输入 | **clue** | query/search/prompt/question（作产品名词） |
+| 找东西 | Recall / 找 / 找东西 | Search / 搜索 / 默认「找回」 |
+| 会话名 | 这次找 · 新找 | 这次找回 · 新的找回 |
+| 用户面私人提示 | **批注** | 「笔记」；用户面写「附注」 |
+| 内部字段 | 摘录=`text_excerpt`；附注=`clues.note` | 用户文案主打「摘录/附注」 |
+| 结果 | 邻域；Top Pick=建议 | 神谕唯一答案 |
+| 承诺 | helps / surfaces | always/never/guarantee |
+| 北极星 | 库复用率（30 天） | 把 TTE/R@5 当北极星 |
+| 付费锚 | Stock>Flow（云托管/同步/备份） | 「更好找才给 Pro」 |
+| 对外不宣传 | — | 存整页·原页高亮常驻·每日回顾·Dreaming 主路径 |
 
-## 内部 ↔ 用户面（仅映射 · 用户面禁裸用左列）
-
-| 内部（工程/注释） | 标识符 | 用户面 |
-| --- | --- | --- |
-| 摘录 | `text_excerpt` · excerpt | Highlight / 划重点 · 划下的重点 |
-| 附注 | `clues.note` · note（字段） | **批注** |
-
-## 最易混三组（必须分清）
-
-```
-用户说的 clue           →  Recall 输入（动词侧）
-MemoryItem.clues        →  条目存库字段（名词侧）
-MemoryItem.clues.note   →  附注（仅内部）；用户面 **批注**（Capture 时/事后写的提示）
-```
-
-## 沟通纪律
-
-- **产品面文案**：UI 可为 en / zh_CN；对外心智跟 **Highlight 定版**；操作用 clue / Recall / vault / evidence；品类用 **划重点 / 重点本 / 批注**；中文 UI 用 **找 / 找到 / 找东西**（Recall 动作），禁止「搜索」，禁止默认「找回」。
-- **Recall / 回响**：文案用 helps / surfaces；禁 always / never / guarantee。
-- **Recall 线索**：主路径仍美式英语；勿把中文线索当已上线 P0。
-- **开发者讨论**：中文 OK；可用 **附注** / **摘录** / find things / 邻域；核心概念首次出现可括号标注英文标识符；新写用户面相关用 Highlight / 批注 / 划重点，勿把 find things / 那个找东西的当对外定位。
-- **改术语**：先改 `Yiveno-术语表.md` → 再同步产品文档、设计标准、代码、i18n。
-- **写 PR/测试/MCP 步骤**：用户动作用「提交 clue」「发起 Recall / 找」；不用「搜索」「查询」。
-
-- **代码注释**：`clues.note` → **附注**（内部）；用户可见文案 → **批注**；Recall 输入 → **clue**（见术语表 §11）。
-
-## 完整定义
-
-见 `yiveno-docs/specs/product/Yiveno-术语表.md`（§1–§12）。
+易混：用户 clue（动词侧）≠ `MemoryItem.clues`（字段）≠ `clues.note`（附注/批注）。改术语先改术语表再同步产品文档/设计/代码/i18n。完整定义见术语表 §1–§12。
