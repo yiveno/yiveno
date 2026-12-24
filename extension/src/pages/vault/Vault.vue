@@ -10,6 +10,7 @@ import {
   useId,
   watch
 } from 'vue'
+import { releaseFocusFromSubtree } from '@/ui/a11y-release-focus'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppInput from '@/ui/AppInput.vue'
@@ -213,6 +214,10 @@ const vaultSearchInputRef = ref<{
   focus: () => void
   inputEl: HTMLInputElement | null
 } | null>(null)
+/** 工具栏查找壳（折叠挂 aria-hidden/inert 前移焦用） */
+const vaultToolbarSearchRef = ref<HTMLElement | null>(null)
+/** 查找图标钮：折叠后焦点落点 */
+const vaultSearchIconBtnRef = ref<HTMLButtonElement | null>(null)
 /** 工具栏查找展开态（图标 ↔ 输入框）。 */
 const isSearchUiExpanded = computed(() =>
   isVaultToolbarSearchExpanded(searchText.value, searchManuallyExpanded.value)
@@ -370,9 +375,18 @@ function expandVaultToolbarSearch(): void {
   })
 }
 
+/** 折叠查找壳前：焦点若在壳内（input/清除），先移到图标钮。 */
+function releaseVaultToolbarSearchFocusBeforeCollapse(): void {
+  releaseFocusFromSubtree(vaultToolbarSearchRef.value, vaultSearchIconBtnRef.value)
+}
+
 /** 输入为空时失焦 → 收回图标；有字保持展开。 */
 function onVaultSearchInputBlur(): void {
-  searchManuallyExpanded.value = resolveVaultToolbarSearchExpandedOnBlur(searchText.value)
+  const next = resolveVaultToolbarSearchExpandedOnBlur(searchText.value)
+  if (!next) {
+    releaseVaultToolbarSearchFocusBeforeCollapse()
+  }
+  searchManuallyExpanded.value = next
 }
 
 /** Esc：清空查询并收回图标。 */
@@ -386,6 +400,7 @@ function onVaultSearchEscapeKeydown(event: KeyboardEvent): void {
 
 /** 清空查询（收回展开；清除钮另走 keep-focus）。 */
 function clearVaultQuery(): void {
+  releaseVaultToolbarSearchFocusBeforeCollapse()
   searchText.value = ''
   if (searchDebounceTimer !== null) {
     clearTimeout(searchDebounceTimer)
@@ -1908,10 +1923,12 @@ onUnmounted(() => {
             <template v-if="toolbarChromeGroup === 'browse'">
               <div class="vault-toolbar-browse">
                 <div
+                  ref="vaultToolbarSearchRef"
                   class="vault-toolbar-search"
                   :class="{ 'vault-toolbar-search--expanded': isSearchUiExpanded }"
                 >
                   <button
+                    ref="vaultSearchIconBtnRef"
                     type="button"
                     class="vault-toolbar-search-icon-btn"
                     :title="t('vault_search_placeholder')"

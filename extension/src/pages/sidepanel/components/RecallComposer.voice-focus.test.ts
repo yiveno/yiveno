@@ -137,6 +137,13 @@ describe('RecallComposer 语音焦点 · 挂载', () => {
     }
   })
 
+  it('退出听写前 releaseFocusFromSubtree（防 aria-hidden 滞留焦点）', () => {
+    expect(composerSource).toContain('releaseFocusFromSubtree')
+    expect(composerSource).toContain(
+      'releaseFocusFromSubtree(listeningSurfaceRef.value, editorRef.value)'
+    )
+  })
+
   it('进入听写态焦点在听写面；退出后焦点回编辑器，不落 body', async () => {
     const root = document.createElement('div')
     document.body.appendChild(root)

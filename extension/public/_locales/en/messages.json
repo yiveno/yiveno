@@ -2252,7 +2252,7 @@
     "message": "No bookmarks here yet"
   },
   "vault_empty_bookmarks_body": {
-    "message": ""
+    "message": "Save something—it'll show up here."
   },
   "vault_empty_bookmarks_sync_off_body": {
     "message": "Turn on Auto-add Chrome bookmarks to see them here."

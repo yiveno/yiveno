@@ -58,8 +58,9 @@ const gateRootRef = ref<HTMLElement | null>(null)
 const panelRef = ref<HTMLElement | null>(null)
 
 onMounted(() => {
-  setColdStartGateOutsideInert(gateRootRef.value, true)
+  // 先移焦进 Gate，再 inert 外侧（避免 inert 子树滞留焦点）
   panelRef.value?.focus({ preventScroll: true })
+  setColdStartGateOutsideInert(gateRootRef.value, true, panelRef.value)
 })
 
 onBeforeUnmount(() => {

@@ -50,6 +50,8 @@ describe('vault empty copy · 诚实分态', () => {
     const keys = [
       'vault_empty_all_title',
       'vault_empty_all_body',
+      'vault_empty_bookmarks_title',
+      'vault_empty_bookmarks_body',
       'vault_empty_excerpts_title',
       'vault_empty_excerpts_body'
     ] as const
@@ -109,6 +111,9 @@ describe('vault empty copy · 诚实分态', () => {
       const factTitle = bag.vault_empty_bookmarks_title?.message ?? ''
       expect(factTitle.length, `${locale} title`).toBeGreaterThan(0)
       assertNoSyncReasonWords(`${locale} vault_empty_bookmarks_title`, factTitle)
+      const factBody = bag.vault_empty_bookmarks_body?.message ?? ''
+      expect(factBody.length, `${locale} body`).toBeGreaterThan(0)
+      assertNoSyncReasonWords(`${locale} vault_empty_bookmarks_body`, factBody)
       const syncOffBody = bag.vault_empty_bookmarks_sync_off_body?.message ?? ''
       expect(syncOffBody.length).toBeGreaterThan(0)
       expect(bag.settings_toggle_chrome_bookmark_sync?.message ?? '').toMatch(

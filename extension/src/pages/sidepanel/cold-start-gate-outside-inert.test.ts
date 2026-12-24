@@ -58,4 +58,22 @@ describe('setColdStartGateOutsideInert', () => {
     expect(header.hasAttribute('inert')).toBe(false)
     expect(scrollRegion.hasAttribute('inert')).toBe(false)
   })
+
+  it('展开前：外侧焦点先移到 fallback，再挂 inert', () => {
+    const { root, header } = buildFixture()
+    const outsideBtn = document.createElement('button')
+    outsideBtn.type = 'button'
+    header.appendChild(outsideBtn)
+    const gatePanel = document.createElement('div')
+    gatePanel.tabIndex = -1
+    root.appendChild(gatePanel)
+
+    outsideBtn.focus()
+    expect(document.activeElement).toBe(outsideBtn)
+
+    setColdStartGateOutsideInert(root, true, gatePanel)
+    expect(header.hasAttribute('inert')).toBe(true)
+    expect(document.activeElement).toBe(gatePanel)
+    expect(header.contains(document.activeElement)).toBe(false)
+  })
 })

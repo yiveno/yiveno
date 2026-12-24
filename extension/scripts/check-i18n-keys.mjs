@@ -17,6 +17,7 @@ import {
   PRODUCT_SURFACE_WEBSITE_EXEMPTIONS,
   scanMessagesForProductSurfaceViolations
 } from '../src/infrastructure/i18n/product-surface-label-policy.ts'
+import { findEmptyLocaleMessages } from '../src/infrastructure/i18n/find-empty-locale-messages.ts'
 import {
   collectTLiteralKeysFromSources,
   findMissingSettingsPageLocaleKeys
@@ -88,6 +89,24 @@ if (zhMissing.length > 0) {
 if (zhExtra.length > 0) {
   errors.push(
     `zh_CN 多键: ${zhExtra.slice(0, 12).join(', ')}${zhExtra.length > 12 ? ` …共 ${zhExtra.length}` : ''}`
+  )
+}
+
+/** 键在但 message:"" → t()/getMessage 视同缺文案；故意单空格前缀长度>0 放行。 */
+const enEmptyMessages = findEmptyLocaleMessages(enMessages)
+const zhEmptyMessages = findEmptyLocaleMessages(zhMessages)
+if (enEmptyMessages.length > 0) {
+  errors.push(
+    `en message 为空: ${enEmptyMessages.slice(0, 12).join(', ')}${
+      enEmptyMessages.length > 12 ? ` …共 ${enEmptyMessages.length}` : ''
+    }`
+  )
+}
+if (zhEmptyMessages.length > 0) {
+  errors.push(
+    `zh_CN message 为空: ${zhEmptyMessages.slice(0, 12).join(', ')}${
+      zhEmptyMessages.length > 12 ? ` …共 ${zhEmptyMessages.length}` : ''
+    }`
   )
 }
 

@@ -2252,7 +2252,7 @@
     "message": "这里还没有书签"
   },
   "vault_empty_bookmarks_body": {
-    "message": ""
+    "message": "去保存一条，它会出现在这里。"
   },
   "vault_empty_bookmarks_sync_off_body": {
     "message": "开启自动收录 Chrome 书签后，这里会出现书签。"

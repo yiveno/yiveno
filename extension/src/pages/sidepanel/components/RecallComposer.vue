@@ -8,6 +8,7 @@ import {
 } from '@/core/recall/clamp-recall-clue-text'
 import { t } from '@/infrastructure/i18n/t'
 import { navigateActiveTab } from '@/infrastructure/messaging/background-client'
+import { releaseFocusFromSubtree } from '@/ui/a11y-release-focus'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import { useAppToast } from '@/ui/use-app-toast'
@@ -795,6 +796,8 @@ watch(isListening, async (listening, wasListening) => {
     return
   }
   window.removeEventListener('keydown', handleListeningKeydown)
+  // 听写面即将 aria-hidden：同步移焦离开，禁止 hidden 子树滞留焦点
+  releaseFocusFromSubtree(listeningSurfaceRef.value, editorRef.value)
   // 静默超时停：轻提示一次（手动停 / 取消不提示）
   if (
     shouldToastSpeechSilenceStop(
