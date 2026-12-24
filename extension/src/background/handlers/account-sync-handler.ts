@@ -100,7 +100,10 @@ import { hasAckedBaseSyncPrivacy, hasAckedImageSyncPrivacy } from '@/core/identi
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { countSignOutImageBuckets } from '@/application/sync/sign-out-image-counts'
 import { summarizeMediaByteSyncSurface } from '@/application/sync/media-byte-sync-surface'
-import { clearMediaUploadRetryGate, isMediaQuotaBlocked } from '@/application/sync/media-byte-sync'
+import {
+  clearMediaUploadBackoffForUserRetry,
+  isMediaQuotaBlocked
+} from '@/application/sync/media-byte-sync'
 import { runMediaRefPullRound } from '@/application/sync/media-byte-sync-pull'
 import { kickMediaDownloadQueue } from '@/application/sync/media-download-queue'
 import { waitMediaQueuesForUserSync } from '@/application/sync/wait-media-queues-for-sync'
@@ -2026,13 +2029,15 @@ async function handleIncrementalMemorySyncUnlocked(options?: {
   }
 
   if (options?.clearMediaPushBackoff === true) {
-    clearMediaUploadRetryGate()
-    if (prefsAtStart.mediaPushBackoff) {
-      await patchSyncPrefs({ mediaPushBackoff: undefined })
-      logger.info('MemorySync', '用户发起同步：已清除媒体上传退避', {
-        previousRetryAt: prefsAtStart.mediaPushBackoff.nextRetryAt,
-        attemptCount: prefsAtStart.mediaPushBackoff.attemptCount,
-        lastErrorCode: prefsAtStart.mediaPushBackoff.lastErrorCode
+    const hadPushBackoff = prefsAtStart.mediaPushBackoff
+    const hadPullBackoff = prefsAtStart.mediaPullBackoff
+    await clearMediaUploadBackoffForUserRetry()
+    if (hadPushBackoff || hadPullBackoff) {
+      logger.info('MemorySync', '用户发起同步：已清除媒体退避', {
+        previousPushRetryAt: hadPushBackoff?.nextRetryAt ?? null,
+        previousPullRetryAt: hadPullBackoff?.nextRetryAt ?? null,
+        pushAttemptCount: hadPushBackoff?.attemptCount ?? null,
+        lastErrorCode: hadPushBackoff?.lastErrorCode ?? hadPullBackoff?.lastErrorCode ?? null
       })
     }
   }
@@ -2078,7 +2083,8 @@ async function handleIncrementalMemorySyncUnlocked(options?: {
       accountIdAtStart,
       epochAtStart,
       skipPreferenceAssetSync: options?.skipPreferenceAssetSync === true,
-      carryProgress: options?.carryProgress === true
+      carryProgress: options?.carryProgress === true,
+      deferMediaQueueKick: options?.clearMediaPushBackoff === true
     })
     if (!(await isMemorySyncGenerationValid(accountIdAtStart, epochAtStart))) {
       logger.info('MemorySync', '增量代际/绑定已失效，丢弃 runtime 回写', {
@@ -2177,6 +2183,8 @@ async function runIncrementalMemorySync(generation: {
   skipPreferenceAssetSync?: boolean
   /** 对齐后紧跟：未知分母 / 空段不得 clearProgressCounts 抹掉已有 counted */
   carryProgress?: boolean
+  /** 用户主动同步将阻塞等待媒体：勿与 wait 并行 kick 后台队列 */
+  deferMediaQueueKick?: boolean
 }): Promise<RunIncrementalMemorySyncResponse> {
   const startedAt = flowStart('MemorySync', 'INCREMENTAL_SYNC')
   try {
@@ -2608,8 +2616,10 @@ async function runIncrementalMemorySync(generation: {
       }
     }
 
-    kickMediaUploadQueue()
-    kickMediaDownloadQueue()
+    if (generation.deferMediaQueueKick !== true) {
+      kickMediaUploadQueue()
+      kickMediaDownloadQueue()
+    }
 
     return {
       ok: true,

@@ -31,6 +31,23 @@ export async function patchSyncPrefs(patch: Partial<SyncPrefs>): Promise<SyncPre
 }
 
 /**
+ * 物理移除媒体字节上传/下拉退避键（`patch` 传 `undefined` 不可靠删掉旧值时仍用本函数）。
+ * 用户主动「立即同步」/ 退出 flush 必调，避免 storage 残留退避窗。
+ */
+export async function clearMediaSyncBackoffFieldsInPrefs(): Promise<SyncPrefs> {
+  const current = await getSyncPrefs()
+  if (!current.mediaPushBackoff && !current.mediaPullBackoff) {
+    return current
+  }
+  const next: SyncPrefs = { ...current }
+  delete next.mediaPushBackoff
+  delete next.mediaPullBackoff
+  const parsed = SyncPrefsSchema.parse(next)
+  await setSyncPrefs(parsed)
+  return parsed
+}
+
+/**
  * 重置为默认同步偏好（enabled=false；物理移除 lastPushedAt / lastPulledAt /
  * assetLastPushedAt / assetLastPulledAt）。
  * 退出 / 删账号 / handoff 换绑账号时用，避免旧水位残留导致假 pending。

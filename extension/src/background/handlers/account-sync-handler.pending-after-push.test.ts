@@ -203,7 +203,7 @@ vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
 }))
 
 vi.mock('@/application/sync/media-byte-sync', () => ({
-  clearMediaUploadRetryGate: vi.fn(),
+  clearMediaUploadBackoffForUserRetry: vi.fn(async () => undefined),
   isMediaQuotaBlocked: vi.fn(() => false)
 }))
 

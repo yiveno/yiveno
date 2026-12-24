@@ -17,7 +17,11 @@ import {
 import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
 import { isProActiveFromSnapshot } from '@/infrastructure/identity/subscription-service'
 import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service'
-import { getSyncPrefs, patchSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
+import {
+  clearMediaSyncBackoffFieldsInPrefs,
+  getSyncPrefs,
+  patchSyncPrefs
+} from '@/infrastructure/identity/sync-prefs-service'
 import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
 import {
   confirmMediaUpload,
@@ -51,6 +55,12 @@ export function clearMediaUploadRetryGate(): void {
   quotaBlockedUntilAck = false
 }
 
+/** 用户主动同步：清持久媒体退避（物理删键）+ 内存配额门。 */
+export async function clearMediaUploadBackoffForUserRetry(): Promise<void> {
+  clearMediaUploadRetryGate()
+  await clearMediaSyncBackoffFieldsInPrefs()
+}
+
 export function isMediaQuotaBlocked(): boolean {
   return quotaBlockedUntilAck
 }
@@ -82,10 +92,16 @@ function bytesForVariant(
   return null
 }
 
+export type CollectMediaUploadWorkOptions = {
+  /** 用户主动同步排空：忽略 mediaPushBackoff，由调用方负责先清退避。 */
+  bypassMediaPushBackoff?: boolean
+}
+
 /** 收集下一批待传变体（web 优先）。 */
 export async function collectMediaUploadWork(
   ownerId: string,
-  limit: number
+  limit: number,
+  options?: CollectMediaUploadWorkOptions
 ): Promise<MediaUploadWorkItem[]> {
   const prefs = await getSyncPrefs()
   if (!prefs.enabled) {
@@ -103,7 +119,10 @@ export async function collectMediaUploadWork(
     return []
   }
   const nowMs = Date.now()
-  if (isPushBackoffActive(prefs.mediaPushBackoff, nowMs)) {
+  if (
+    options?.bypassMediaPushBackoff !== true &&
+    isPushBackoffActive(prefs.mediaPushBackoff, nowMs)
+  ) {
     return []
   }
   const deadLetters = prefs.mediaPushDeadLetters ?? {}
@@ -204,10 +223,10 @@ export async function uploadMediaVariant(
     }
     return 'dead'
   }
-  const checksum = await checksumBase64FromBytes(bytes)
+  const checksumForPut = await checksumBase64FromBytes(bytes)
   const shaCheck = sha256HexToChecksumBase64(item.sha256)
-  if (checksum !== shaCheck && item.variant === 'web') {
-    logger.warn('MemorySync', 'web 变体 sha256 与字节不一致（仍以 blob.sha256 为准上传）', {
+  if (checksumForPut !== shaCheck && item.variant === 'web') {
+    logger.warn('MemorySync', 'web 变体 sha256 与字节不一致，PUT 用实字节 checksum', {
       sha256: item.sha256
     })
   }
@@ -216,7 +235,7 @@ export async function uploadMediaVariant(
       sha256: item.sha256,
       variant: item.variant,
       byteSize: bytes.byteLength,
-      checksumSha256Base64: shaCheck
+      checksumSha256Base64: checksumForPut
     })
     await putToR2(signed, bytes)
     await confirmMediaUpload(token.accessToken, {
@@ -230,7 +249,7 @@ export async function uploadMediaVariant(
       variant: item.variant,
       confirmedAt
     })
-    await patchSyncPrefs({ mediaPushBackoff: undefined })
+    await clearMediaSyncBackoffFieldsInPrefs()
     recordExtensionMediaSyncProbe('upload_success', { variant: item.variant })
     return 'ok'
   } catch (error) {
@@ -376,11 +395,10 @@ export async function pushPendingMediaRefs(ownerId: string): Promise<void> {
 export async function resetLocalMediaSyncState(ownerId: string): Promise<void> {
   quotaBlockedUntilAck = false
   await memoryMediaRepository.clearCloudUploadMarkersForOwner(ownerId)
+  await clearMediaSyncBackoffFieldsInPrefs()
   await patchSyncPrefs({
     mediaRefLastPulledAt: undefined,
     mediaRefLastPushedAt: undefined,
-    mediaPushBackoff: undefined,
-    mediaPullBackoff: undefined,
     mediaPushDeadLetters: undefined
   })
 }

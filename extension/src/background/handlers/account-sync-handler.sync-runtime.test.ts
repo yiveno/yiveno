@@ -158,7 +158,7 @@ vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
 }))
 
 vi.mock('@/application/sync/media-byte-sync', () => ({
-  clearMediaUploadRetryGate: vi.fn(),
+  clearMediaUploadBackoffForUserRetry: vi.fn(async () => undefined),
   isMediaQuotaBlocked: vi.fn(() => false)
 }))
 
@@ -166,13 +166,16 @@ vi.mock('@/application/sync/media-byte-sync-pull', () => ({
   runMediaRefPullRound: vi.fn()
 }))
 
+const kickMediaUploadQueueMock = vi.hoisted(() => vi.fn())
+const kickMediaDownloadQueueMock = vi.hoisted(() => vi.fn())
+
 vi.mock('@/application/sync/media-upload-queue', () => ({
-  kickMediaUploadQueue: vi.fn(),
+  kickMediaUploadQueue: kickMediaUploadQueueMock,
   snapshotMediaUploadingSha256: vi.fn(() => new Set())
 }))
 
 vi.mock('@/application/sync/media-download-queue', () => ({
-  kickMediaDownloadQueue: vi.fn()
+  kickMediaDownloadQueue: kickMediaDownloadQueueMock
 }))
 
 vi.mock('@/application/sync/wait-media-queues-for-sync', () => ({
@@ -365,10 +368,23 @@ describe('SET_SYNC_ENABLED / 增量 sync_runtime 写入', () => {
 
   it('非用户路径增量：不等待媒体队列', async () => {
     vi.mocked(waitMediaQueuesForUserSync).mockClear()
+    kickMediaUploadQueueMock.mockClear()
     syncPrefsState = { enabled: true }
     const result = await handleIncrementalMemorySync()
     expect(result.ok).toBe(true)
     expect(waitMediaQueuesForUserSync).not.toHaveBeenCalled()
+    expect(kickMediaUploadQueueMock).toHaveBeenCalled()
+  })
+
+  it('用户主动增量：摘录成功后不 kick 后台媒体（由 wait 同步排空）', async () => {
+    kickMediaUploadQueueMock.mockClear()
+    kickMediaDownloadQueueMock.mockClear()
+    syncPrefsState = { enabled: true }
+    const result = await handleIncrementalMemorySync({ userInitiated: true })
+    expect(result.ok).toBe(true)
+    expect(kickMediaUploadQueueMock).not.toHaveBeenCalled()
+    expect(kickMediaDownloadQueueMock).not.toHaveBeenCalled()
+    expect(waitMediaQueuesForUserSync).toHaveBeenCalled()
   })
 
   it('增量成功（空工作）：running 首帧无阶段专名 → settle → idle+lastCompletedAt', async () => {

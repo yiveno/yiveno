@@ -12,10 +12,12 @@ const getBlobMock = vi.hoisted(() => vi.fn())
 const listBlobsMock = vi.hoisted(() => vi.fn())
 const listRefsMock = vi.hoisted(() => vi.fn())
 const markUploadedMock = vi.hoisted(() => vi.fn())
+const clearBackoffFieldsMock = vi.hoisted(() => vi.fn(async () => ({ enabled: true })))
 
 vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
   getSyncPrefs: (...args: unknown[]) => getSyncPrefsMock(...args),
-  patchSyncPrefs: (...args: unknown[]) => patchSyncPrefsMock(...args)
+  patchSyncPrefs: (...args: unknown[]) => patchSyncPrefsMock(...args),
+  clearMediaSyncBackoffFieldsInPrefs: (...args: unknown[]) => clearBackoffFieldsMock(...args)
 }))
 vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
   getPrivacyPrefs: (...args: unknown[]) => getPrivacyPrefsMock(...args)
@@ -119,6 +121,16 @@ describe('media-byte-sync', () => {
     expect(work).toEqual([])
   })
 
+  it('bypassMediaPushBackoff → 退避态仍收集工作项', async () => {
+    const future = new Date(Date.now() + 60 * 60_000).toISOString()
+    getSyncPrefsMock.mockResolvedValue({
+      enabled: true,
+      mediaPushBackoff: { nextRetryAt: future, attemptCount: 2, lastErrorCode: 'r2_put_failed_403' }
+    })
+    const work = await collectMediaUploadWork(OWNER, 2, { bypassMediaPushBackoff: true })
+    expect(work.length).toBe(1)
+  })
+
   it('PUT R2 仅带预签 checksum header，不注入 content-type', async () => {
     const fetchMock = vi.fn(async () => new Response(null, { status: 200 }))
     global.fetch = fetchMock as typeof fetch
@@ -144,10 +156,10 @@ describe('media-byte-sync', () => {
 
   it('resetLocalMediaSyncState 清水位与标记', async () => {
     await resetLocalMediaSyncState(OWNER)
+    expect(clearBackoffFieldsMock).toHaveBeenCalled()
     expect(patchSyncPrefsMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        mediaRefLastPushedAt: undefined,
-        mediaPushBackoff: undefined
+        mediaRefLastPushedAt: undefined
       })
     )
   })

@@ -15,7 +15,7 @@ const isProActiveMock = vi.hoisted(() => vi.fn())
 const snapshotUploadingMock = vi.hoisted(() => vi.fn())
 
 vi.mock('@/application/sync/media-byte-sync', () => ({
-  clearMediaUploadRetryGate: vi.fn(),
+  clearMediaUploadBackoffForUserRetry: vi.fn(async () => undefined),
   collectMediaUploadWork: collectMediaUploadWorkMock,
   isMediaQuotaBlocked: vi.fn(() => false),
   pushPendingMediaRefs: pushPendingMediaRefsMock,
@@ -135,33 +135,35 @@ describe('waitMediaQueuesForUserSync', () => {
     expect(lastCall?.[1]).toBeGreaterThan(0)
   })
 
-  it('退避且仍有待传 → 失败 backoff（不假成功）', async () => {
+  it('退避态仍有待传：用户排空忽略退避门禁并尝试上传', async () => {
     const future = new Date(Date.now() + 3600_000).toISOString()
-    let simulateBackoff = false
-    getSyncPrefsMock.mockImplementation(async () => ({
+    getSyncPrefsMock.mockResolvedValue({
       enabled: true,
-      mediaPushBackoff: simulateBackoff
-        ? { nextRetryAt: future, attemptCount: 1, lastErrorCode: 'r2_put_failed_403' }
-        : undefined,
+      mediaPushBackoff: {
+        nextRetryAt: future,
+        attemptCount: 2,
+        lastErrorCode: 'r2_put_failed_403'
+      },
       mediaPullBackoff: undefined
-    }))
-    collectMediaUploadWorkMock.mockImplementation(async (_owner: string, limit: number) => {
-      const item = { ownerId: OWNER, sha256: 'a', variant: 'web' as const }
-      if (limit >= 10_000) {
-        return simulateBackoff ? [item] : [item]
+    })
+    let pendingUpload = true
+    collectMediaUploadWorkMock.mockImplementation(
+      async (_owner: string, limit: number, opts?: { bypassMediaPushBackoff?: boolean }) => {
+        const item = { ownerId: OWNER, sha256: 'a', variant: 'web' as const }
+        if (limit >= 10_000) {
+          return pendingUpload ? [item] : []
+        }
+        if (opts?.bypassMediaPushBackoff === true && pendingUpload && limit === 2) {
+          pendingUpload = false
+          return [item]
+        }
+        return []
       }
-      return !simulateBackoff && limit === 2 ? [item] : []
-    })
-    uploadMediaVariantMock.mockImplementation(async () => {
-      simulateBackoff = true
-      return 'retry'
-    })
+    )
+    uploadMediaVariantMock.mockResolvedValue('ok')
     const result = await waitMediaQueuesForUserSync(baseOptions())
-    expect(result.ok).toBe(false)
-    if (!result.ok) {
-      expect(result.reason).toBe('backoff')
-      expect(result.remaining).toBeGreaterThan(0)
-    }
+    expect(result.ok).toBe(true)
+    expect(uploadMediaVariantMock).toHaveBeenCalled()
   })
 
   it('超时且仍有剩余 → timeout 且不假成功', async () => {

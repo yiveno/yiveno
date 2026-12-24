@@ -8,12 +8,15 @@ import { hasAckedImageSyncPrivacy } from '@/core/identity/privacy-prefs'
 import { isPushBackoffActive } from '@/core/identity/sync-push-backoff'
 import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
 import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service'
-import { getSyncPrefs, patchSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
+import {
+  clearMediaSyncBackoffFieldsInPrefs,
+  getSyncPrefs
+} from '@/infrastructure/identity/sync-prefs-service'
 import { isProActiveFromSnapshot } from '@/infrastructure/identity/subscription-service'
 import { downloadCloudMediaRef } from '@/application/sync/media-byte-download'
 import { runMediaRefPullRound } from '@/application/sync/media-byte-sync-pull'
 import {
-  clearMediaUploadRetryGate,
+  clearMediaUploadBackoffForUserRetry,
   collectMediaUploadWork,
   isMediaQuotaBlocked,
   pushPendingMediaRefs,
@@ -115,9 +118,10 @@ function countDueCloudPendingRefs(
 
 /** 全量待传变体数 + 云 pending 下拉 ref 数（认领队列；只读计数）。 */
 export async function measureMediaSyncQueueWork(
-  ownerId: string
+  ownerId: string,
+  options?: { bypassMediaPushBackoff?: boolean }
 ): Promise<MediaSyncQueueWorkSnapshot> {
-  const uploadBatch = await collectMediaUploadWork(ownerId, 10_000)
+  const uploadBatch = await collectMediaUploadWork(ownerId, 10_000, options)
   const refs = await memoryMediaRepository.listRefsByOwner(ownerId)
   const downloadPending = countDueCloudPendingRefs(refs)
   const uploading = snapshotMediaUploadingSha256().size
@@ -135,7 +139,8 @@ type WaitMediaQueuesFailure = Extract<WaitMediaQueuesForSyncResult, { ok: false 
 function mapGateToFailure(
   gate: GateSnapshot,
   remaining: number,
-  initialTotal: number
+  initialTotal: number,
+  options?: { ignoreBackoff?: boolean }
 ): WaitMediaQueuesFailure | null {
   if (!gate.syncEnabled) {
     return { ok: false, reason: 'sync_disabled', remaining, initialTotal }
@@ -149,7 +154,11 @@ function mapGateToFailure(
   if (gate.quotaBlocked && remaining > 0) {
     return { ok: false, reason: 'quota_blocked', remaining, initialTotal }
   }
-  if ((gate.uploadBackoff || gate.pullBackoff) && remaining > 0) {
+  if (
+    options?.ignoreBackoff !== true &&
+    (gate.uploadBackoff || gate.pullBackoff) &&
+    remaining > 0
+  ) {
     const lastErrorCode = gate.uploadBackoffCode ?? gate.pullBackoffCode
     return {
       ok: false,
@@ -183,11 +192,7 @@ export async function waitMediaQueuesForUserSync(
     return { ok: false, reason: 'not_authenticated', remaining: 0, initialTotal: 0 }
   }
 
-  clearMediaUploadRetryGate()
-  const prefsAtStart = await getSyncPrefs()
-  if (prefsAtStart.mediaPushBackoff || prefsAtStart.mediaPullBackoff) {
-    await patchSyncPrefs({ mediaPushBackoff: undefined, mediaPullBackoff: undefined })
-  }
+  await clearMediaUploadBackoffForUserRetry()
 
   if (probeTag === 'sign_out') {
     recordExtensionMediaSyncProbe('sign_out_flush_started')
@@ -207,9 +212,12 @@ export async function waitMediaQueuesForUserSync(
     await options.onProgress?.(processed, initialTotal)
   }
 
+  const measureOpts = { bypassMediaPushBackoff: true as const }
+  const gateOpts = { ignoreBackoff: true as const }
+
   for (let round = 0; ; round += 1) {
     if (Date.now() - startedMs > timeoutMs) {
-      const snap = await measureMediaSyncQueueWork(options.ownerId)
+      const snap = await measureMediaSyncQueueWork(options.ownerId, measureOpts)
       if (snap.total > 0) {
         kickMediaUploadQueue()
         kickMediaDownloadQueue()
@@ -236,14 +244,16 @@ export async function waitMediaQueuesForUserSync(
       return { ok: true, initialTotal }
     }
 
+    await clearMediaUploadBackoffForUserRetry()
+
     const gate = await readGate(options.ownerId)
-    const work = await measureMediaSyncQueueWork(options.ownerId)
+    const work = await measureMediaSyncQueueWork(options.ownerId, measureOpts)
     if (initialTotal === 0 && work.total > 0) {
       initialTotal = work.total
     }
     await report(work.total)
 
-    const blocked = mapGateToFailure(gate, work.total, initialTotal)
+    const blocked = mapGateToFailure(gate, work.total, initialTotal, gateOpts)
     if (blocked) {
       if (probeTag === 'sign_out') {
         recordExtensionMediaSyncProbe('sign_out_flush_skipped', { reason: blocked.reason })
@@ -254,7 +264,7 @@ export async function waitMediaQueuesForUserSync(
     if (work.total === 0) {
       await pushPendingMediaRefs(options.ownerId)
       await runMediaRefPullRound(options.ownerId)
-      const afterPull = await measureMediaSyncQueueWork(options.ownerId)
+      const afterPull = await measureMediaSyncQueueWork(options.ownerId, measureOpts)
       if (afterPull.total === 0) {
         if (probeTag === 'sign_out') {
           recordExtensionMediaSyncProbe('sign_out_flush_done', {
@@ -274,7 +284,8 @@ export async function waitMediaQueuesForUserSync(
 
     const uploadBatch = await collectMediaUploadWork(
       options.ownerId,
-      MEMORY_MEDIA_UPLOAD_CONCURRENCY
+      MEMORY_MEDIA_UPLOAD_CONCURRENCY,
+      measureOpts
     )
     if (uploadBatch.length > 0) {
       progressed = true
@@ -305,10 +316,10 @@ export async function waitMediaQueuesForUserSync(
 
     if (!progressed) {
       await runMediaRefPullRound(options.ownerId)
-      const afterIdle = await measureMediaSyncQueueWork(options.ownerId)
+      const afterIdle = await measureMediaSyncQueueWork(options.ownerId, measureOpts)
       await report(afterIdle.total)
       const gateAfter = await readGate(options.ownerId)
-      const blockedAfter = mapGateToFailure(gateAfter, afterIdle.total, initialTotal)
+      const blockedAfter = mapGateToFailure(gateAfter, afterIdle.total, initialTotal, gateOpts)
       if (blockedAfter) {
         return blockedAfter
       }
