@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * 补录单个 development 机密到 macOS Keychain（值仅从 stdin 读入，不回显）。
+ * 补录单个 development 键到 macOS Keychain（值从 stdin 读入，不回显 secret）。
  */
 
 import {
@@ -8,10 +8,11 @@ import {
   isDevKeychainSecretKey,
   writeDevKeychainSecret
 } from './dev-secrets-keychain.mjs'
+import { readKeychainSetValue } from './keychain-set-read-stdin.mjs'
 
 const key = process.argv[2]?.trim()
 if (!key) {
-  console.log('用法: bun run env:keychain:set -- <KEY>   # 值从 stdin')
+  console.log('用法: bun run env:keychain:set -- <KEY>   # 交互粘贴或管道 stdin')
   process.exit(1)
 }
 
@@ -26,9 +27,9 @@ if (!isDevKeychainSecretKey(key)) {
   process.exit(1)
 }
 
-const value = (await Bun.stdin.text()).replace(/\r?\n$/u, '')
+const value = await readKeychainSetValue()
 if (!value.trim()) {
-  console.log(`ERR stdin 为空，未写入 ${key}`)
+  console.log(`ERR 输入为空，未写入 ${key}`)
   process.exit(1)
 }
 
