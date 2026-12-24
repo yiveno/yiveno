@@ -4,10 +4,12 @@
  */
 
 import type { MediaBlobVariant } from '@/core/sync/media-blob-variant'
+import { putMediaBytesToR2PresignedUrl, R2PresignPutFailure } from '@/core/sync/r2-presign-put'
 import {
   checksumBase64FromBytes,
   sha256HexToChecksumBase64
 } from '@/core/sync/media-sha256-checksum'
+import { FetchFailureError } from '@/infrastructure/logging/fetch-failure'
 import { hasAckedImageSyncPrivacy } from '@/core/identity/privacy-prefs'
 import { buildNextPushBackoff, isPushBackoffActive } from '@/core/identity/sync-push-backoff'
 import {
@@ -155,39 +157,37 @@ export async function collectMediaUploadWork(
   return work.slice(0, limit)
 }
 
-/**
- * R2 直传：只带预签响应 header（含 x-amz-checksum-sha256）。
- * Content-Length 为 forbidden header，由浏览器按 body 自动填充且须与 presign byteSize 一致。
- * 禁止追加未参与签名的 Content-Type，否则易 403 SignatureDoesNotMatch。
- */
-async function putToR2(
-  presigned: { url: string; headers?: Record<string, string> },
-  body: ArrayBuffer
-) {
-  const headers = new Headers()
-  const src = presigned.headers ?? {}
-  let hasChecksum = false
-  for (const [key, value] of Object.entries(src)) {
-    const lower = key.toLowerCase()
-    if (lower === 'content-length') {
-      continue
+function mediaUploadFailureDetail(error: unknown): {
+  reasonCode: string
+  httpStatus?: number
+  s3ErrorCode?: string
+  stage: 'put' | 'confirm' | 'presign' | 'unknown'
+} {
+  if (error instanceof R2PresignPutFailure) {
+    return {
+      reasonCode: error.reasonCode,
+      httpStatus: error.httpStatus,
+      ...(error.s3ErrorCode != null ? { s3ErrorCode: error.s3ErrorCode } : {}),
+      stage: 'put'
     }
-    if (lower === 'x-amz-checksum-sha256') {
-      hasChecksum = true
+  }
+  if (error instanceof FetchFailureError) {
+    const reasonCode = error.message.trim() || 'fetch_failed'
+    const stage =
+      reasonCode.startsWith('media_confirm') || reasonCode === 'media_confirm_object_missing'
+        ? 'confirm'
+        : reasonCode.startsWith('media_presign') || reasonCode === 'media_presign_failed'
+          ? 'presign'
+          : 'unknown'
+    return {
+      reasonCode,
+      ...(error.status !== undefined ? { httpStatus: error.status } : {}),
+      stage
     }
-    headers.set(key, value)
   }
-  if (!hasChecksum) {
-    throw new Error('r2_put_missing_checksum_header')
-  }
-  const response = await fetch(presigned.url, {
-    method: 'PUT',
-    headers,
-    body
-  })
-  if (!response.ok) {
-    throw new Error(`r2_put_failed_${response.status}`)
-  }
+  const msg = error instanceof Error ? error.message : String(error)
+  const stage = msg.startsWith('r2_put') ? 'put' : 'unknown'
+  return { reasonCode: msg, stage }
 }
 
 async function requireDeviceAccessToken(): Promise<{ accessToken: string } | null> {
@@ -223,6 +223,7 @@ export async function uploadMediaVariant(
     }
     return 'dead'
   }
+  const byteSize = bytes.byteLength
   const checksumForPut = await checksumBase64FromBytes(bytes)
   const shaCheck = sha256HexToChecksumBase64(item.sha256)
   if (checksumForPut !== shaCheck && item.variant === 'web') {
@@ -230,14 +231,21 @@ export async function uploadMediaVariant(
       sha256: item.sha256
     })
   }
+  if (blob.byteSize > 0 && blob.byteSize !== byteSize) {
+    logger.warn('MemorySync', 'blob.byteSize 与字节长度不一致，预签用实长', {
+      sha256: item.sha256,
+      metaByteSize: blob.byteSize,
+      actualByteSize: byteSize
+    })
+  }
   try {
     const signed = await presignMediaPut(token.accessToken, {
       sha256: item.sha256,
       variant: item.variant,
-      byteSize: bytes.byteLength,
+      byteSize,
       checksumSha256Base64: checksumForPut
     })
-    await putToR2(signed, bytes)
+    await putMediaBytesToR2PresignedUrl(signed, bytes)
     await confirmMediaUpload(token.accessToken, {
       sha256: item.sha256,
       variant: item.variant
@@ -253,15 +261,21 @@ export async function uploadMediaVariant(
     recordExtensionMediaSyncProbe('upload_success', { variant: item.variant })
     return 'ok'
   } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error)
-    const status =
-      error && typeof error === 'object' && 'status' in error
-        ? (error as { status?: number }).status
-        : undefined
-    const code =
-      error && typeof error === 'object' && 'errorCode' in error
-        ? String((error as { errorCode?: string }).errorCode)
-        : msg
+    const failure = mediaUploadFailureDetail(error)
+    const { reasonCode: code, httpStatus: status, s3ErrorCode, stage } = failure
+    if (stage === 'put') {
+      logger.warn('MemorySync', 'R2 PUT 失败', {
+        httpStatus: status,
+        s3ErrorCode: s3ErrorCode ?? null,
+        reasonCode: code,
+        byteSize
+      })
+    } else if (stage === 'confirm') {
+      logger.warn('MemorySync', '媒体 confirm 失败', {
+        httpStatus: status,
+        reasonCode: code
+      })
+    }
     if (code === 'media_quota_exceeded' || status === 413) {
       quotaBlockedUntilAck = true
       recordExtensionMediaSyncProbe('quota_blocked')
@@ -280,10 +294,15 @@ export async function uploadMediaVariant(
     const nextBackoff = buildNextPushBackoff({
       previous: prefs.mediaPushBackoff,
       nowMs,
-      lastErrorCode: msg
+      lastErrorCode: code
     })
     await patchSyncPrefs({ mediaPushBackoff: nextBackoff })
-    recordExtensionMediaSyncProbe('upload_failed')
+    recordExtensionMediaSyncProbe('upload_failed', {
+      reasonCode: code,
+      stage,
+      ...(status !== undefined ? { httpStatus: status } : {}),
+      ...(s3ErrorCode ? { s3ErrorCode } : {})
+    })
     return 'retry'
   }
 }

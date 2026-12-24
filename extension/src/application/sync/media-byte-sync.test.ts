@@ -50,6 +50,10 @@ import {
   resetMediaQuotaBlockedForTests,
   uploadMediaVariant
 } from '@/application/sync/media-byte-sync'
+import {
+  resetExtensionMediaSyncProbeForTests,
+  snapshotExtensionMediaSyncProbeCounts
+} from '@/infrastructure/sync/media-sync-probe'
 
 const OWNER = '00000000-0000-4000-8000-000000000101'
 const SHA = 'a'.repeat(64)
@@ -57,6 +61,7 @@ const SHA = 'a'.repeat(64)
 describe('media-byte-sync', () => {
   beforeEach(() => {
     resetMediaQuotaBlockedForTests()
+    resetExtensionMediaSyncProbeForTests()
     getSyncPrefsMock.mockResolvedValue({ enabled: true })
     getPrivacyPrefsMock.mockResolvedValue({ noticeAckedVersion: 7 })
     isProMock.mockResolvedValue(true)
@@ -136,11 +141,28 @@ describe('media-byte-sync', () => {
     global.fetch = fetchMock as typeof fetch
     await uploadMediaVariant({ ownerId: OWNER, sha256: SHA, variant: 'web' })
     expect(fetchMock).toHaveBeenCalled()
-    const init = fetchMock.mock.calls[0]?.[1] as RequestInit
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
     const hdrs = new Headers(init.headers)
     expect(hdrs.get('x-amz-checksum-sha256')).toBe('cksum=')
     expect(hdrs.get('content-type')).toBeNull()
     expect(hdrs.get('Content-Length')).toBeNull()
+  })
+
+  it('PUT 403 写入可归因 lastErrorCode 且 upload_failed 探针带 reasonCode', async () => {
+    global.fetch = vi.fn(
+      async () => new Response('<Error><Code>SignatureDoesNotMatch</Code></Error>', { status: 403 })
+    ) as typeof fetch
+    const outcome = await uploadMediaVariant({ ownerId: OWNER, sha256: SHA, variant: 'web' })
+    expect(outcome).toBe('retry')
+    expect(confirmMock).not.toHaveBeenCalled()
+    expect(patchSyncPrefsMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mediaPushBackoff: expect.objectContaining({
+          lastErrorCode: 'r2_put_SignatureDoesNotMatch'
+        })
+      })
+    )
+    expect(snapshotExtensionMediaSyncProbeCounts().upload_failed).toBe(1)
   })
 
   it('上传顺序：先 web，confirm 后写标记', async () => {

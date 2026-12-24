@@ -20,7 +20,7 @@ function createEnv(): Env {
 }
 
 describe('signMediaPutUrl', () => {
-  test('返回 url 与 x-amz-checksum-sha256 header（不下发 Content-Length）', async () => {
+  test('返回 url 与 x-amz-checksum-sha256 header（SigV4 不签 Content-Length）', async () => {
     const signed = await signMediaPutUrl(createEnv(), {
       ownerId: OWNER,
       sha256: SHA,
@@ -32,5 +32,10 @@ describe('signMediaPutUrl', () => {
     expect(signed.expiresInSec).toBeGreaterThan(0)
     expect(signed.headers['Content-Length']).toBeUndefined()
     expect(signed.headers['x-amz-checksum-sha256']).toBe('q0xCheck=')
+    const signedHeadersParam = decodeURIComponent(
+      signed.url.match(/X-Amz-SignedHeaders=([^&]+)/)?.[1] ?? ''
+    )
+    expect(signedHeadersParam).toBe('host;x-amz-checksum-sha256')
+    expect(signedHeadersParam).not.toContain('content-length')
   })
 })

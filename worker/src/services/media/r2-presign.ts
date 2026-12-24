@@ -50,31 +50,24 @@ function buildAwsClient(env: Env): { client: AwsClient; accountId: string; bucke
   return { client, accountId, bucket }
 }
 
-/** 扩展 PUT 必须回传与 SigV4 一致的 header（allHeaders 签名）。 */
-function collectPresignedPutHeaders(
-  signed: Request,
-  byteSize: number,
-  checksumSha256Base64: string
-): Record<string, string> {
-  let contentLength = String(byteSize)
-  let checksum = checksumSha256Base64
+/** 扩展 PUT 须携带与 SigV4 一致的 header（allHeaders 签名）；勿下发 host / content-length。 */
+function collectPresignedPutHeaders(signed: Request): Record<string, string> {
+  const out: Record<string, string> = {}
   signed.headers.forEach((value, key) => {
     const lower = key.toLowerCase()
-    if (lower === 'content-length') {
-      contentLength = value
+    if (lower === 'content-length' || lower === 'host') {
+      return
     }
-    if (lower === 'x-amz-checksum-sha256') {
-      checksum = value
-    }
+    out[key] = value
   })
-  // Content-Length 勿下发给浏览器 fetch（forbidden）；仅下发须脚本携带的 checksum。
-  void contentLength
-  return {
-    'x-amz-checksum-sha256': checksum
-  }
+  return out
 }
 
-/** SigV4 预签名 PUT：锁定 Content-Length 与 x-amz-checksum-sha256。 */
+/**
+ * SigV4 预签名 PUT：仅签 x-amz-checksum-sha256（不签 Content-Length）。
+ * 浏览器 fetch 禁止手写 Content-Length，签入 Content-Length 易 403 SignatureDoesNotMatch；
+ * 字节数以 confirm head + commit 对账为准。
+ */
 export async function signMediaPutUrl(
   env: Env,
   input: {
@@ -85,6 +78,7 @@ export async function signMediaPutUrl(
     checksumSha256Base64: string
   }
 ): Promise<{ url: string; expiresInSec: number; headers: Record<string, string> }> {
+  void input.byteSize
   const { client, accountId, bucket } = buildAwsClient(env)
   const key = mediaObjectKey(input.ownerId, input.sha256, input.variant)
   const putUrl = new URL(`https://${accountId}.r2.cloudflarestorage.com/${bucket}/${key}`)
@@ -93,7 +87,6 @@ export async function signMediaPutUrl(
   const request = new Request(putUrl.toString(), {
     method: 'PUT',
     headers: {
-      'Content-Length': String(input.byteSize),
       'x-amz-checksum-sha256': input.checksumSha256Base64
     }
   })
@@ -103,7 +96,7 @@ export async function signMediaPutUrl(
   return {
     url: signed.url,
     expiresInSec,
-    headers: collectPresignedPutHeaders(signed, input.byteSize, input.checksumSha256Base64)
+    headers: collectPresignedPutHeaders(signed)
   }
 }
 
