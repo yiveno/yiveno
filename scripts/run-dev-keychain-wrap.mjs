@@ -8,10 +8,14 @@ import { spawnSync } from 'node:child_process'
 
 import { prepareDevKeychainEnv } from './run-dev-keychain-inject.mjs'
 
-const dash = process.argv.indexOf('--')
-const command = dash >= 0 ? process.argv.slice(dash + 1).join(' ') : ''
+// Bun 运行脚本时会吞掉单独的 `--`，故兼容纳参：有 `--` 取其後；否则取脚本路径之后的 argv。
+const scriptIdx = process.argv.findIndex(a => a.endsWith('run-dev-keychain-wrap.mjs'))
+const afterScript = scriptIdx >= 0 ? process.argv.slice(scriptIdx + 1) : process.argv.slice(2)
+const dash = afterScript.indexOf('--')
+const commandParts = dash >= 0 ? afterScript.slice(dash + 1) : afterScript
+const command = commandParts.join(' ')
 if (!command.trim()) {
-  console.log('用法: bun ./scripts/run-dev-keychain-wrap.mjs -- <命令>')
+  console.log('用法: bun ./scripts/run-dev-keychain-wrap.mjs [--] <命令>')
   process.exit(1)
 }
 
