@@ -1,0 +1,63 @@
+/**
+ * 创建 / 解锁 Yiveno 专属钥匙串并加入用户搜索列表（Keychain Access 可见）。
+ * 密码策略：创建时使用空密码（-p ""），随 macOS 用户会话使用；不另设独立口令（省维护、脚本可解锁）。
+ * 机密仍仅存在本机 Keychain 文件；production 不走路径。
+ */
+
+import { spawnSync } from 'node:child_process'
+
+import { yivenoKeychainExists, yivenoKeychainPath } from './yiveno-keychain-path.mjs'
+
+/** @returns {string[]} */
+function listUserKeychainPaths() {
+  const list = spawnSync('security', ['list-keychains', '-d', 'user'], { encoding: 'utf8' })
+  if (list.status !== 0) return []
+  return (list.stdout ?? '')
+    .split(/\r?\n/u)
+    .map(line => line.trim().replace(/^"|"$/gu, ''))
+    .filter(Boolean)
+}
+
+/**
+ * @returns {{ ok: true } | { ok: false, reason: string }}
+ */
+export function ensureYivenoKeychainReady() {
+  const kcPath = yivenoKeychainPath()
+
+  if (!yivenoKeychainExists()) {
+    const create = spawnSync('security', ['create-keychain', '-p', '', kcPath], {
+      encoding: 'utf8'
+    })
+    if (create.status !== 0) {
+      const hint = (create.stderr ?? create.stdout ?? '').trim()
+      return {
+        ok: false,
+        reason: `create-keychain failed（若系统要求独立密码，请在「钥匙串访问」中手动新建「yiveno」并设与登录项同步策略）: ${hint.slice(0, 200)}`
+      }
+    }
+    spawnSync('security', ['set-keychain-settings', kcPath], { stdio: 'ignore' })
+  }
+
+  const unlock = spawnSync('security', ['unlock-keychain', '-p', '', kcPath], { stdio: 'ignore' })
+  if (unlock.status !== 0) {
+    return {
+      ok: false,
+      reason:
+        'unlock-keychain failed：请在「钥匙串访问」打开 yiveno 钥匙串并允许终端/Node 访问，或执行 bun run env:keychain:bootstrap'
+    }
+  }
+
+  const existing = listUserKeychainPaths()
+  const normalizedKc = kcPath
+  if (!existing.includes(normalizedKc)) {
+    const searchOrder = [normalizedKc, ...existing.filter(p => p !== normalizedKc)]
+    const set = spawnSync('security', ['list-keychains', '-d', 'user', '-s', ...searchOrder], {
+      encoding: 'utf8'
+    })
+    if (set.status !== 0) {
+      return { ok: false, reason: 'list-keychains -s failed（无法加入搜索列表）' }
+    }
+  }
+
+  return { ok: true }
+}

@@ -13,6 +13,7 @@ import {
   isDevKeychainEnabled,
   loadDevKeychainSecrets
 } from './dev-secrets-keychain.mjs'
+import { ensureYivenoKeychainReady } from './yiveno-keychain-bootstrap.mjs'
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(scriptDir, '..')
@@ -40,6 +41,14 @@ async function readEnvFile(filePath) {
     return result
   } catch {
     return {}
+  }
+}
+
+if (isDevKeychainEnabled()) {
+  const ready = ensureYivenoKeychainReady()
+  if (!ready.ok) {
+    console.log(`ERR ${ready.reason}`)
+    process.exit(1)
   }
 }
 

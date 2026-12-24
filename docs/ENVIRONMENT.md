@@ -24,15 +24,19 @@
 | 项          | 约定                                                                                                                                                                     |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 闭集        | `scripts/env-manifest.mjs` · `DEV_KEYCHAIN_SECRET_KEYS`（含 `SUPABASE_SERVICE_ROLE_KEY`、`MEDIA_R2_*`、Dodo/AI/Turnstile secret 等；**不含**公开 `VITE_*` / `PUBLIC_*`） |
-| 存贮        | macOS Keychain · service = `yiveno-dev.<KEY>` · account = 当前 macOS 用户名                                                                                              |
-| 明文入口    | 非机密与 URL 仍在 `.env.development.local`；机密推荐 **Keychain**，勿长期留在明文                                                                                        |
-| Worker 启动 | `worker` · `dev` / `dev:local` → `scripts/run-worker-dev.mjs`：Keychain 注入 **process.env** → `env:sync` 生成的 `worker/.dev.vars` **不含**上述机密                     |
+| 钥匙串文件  | `~/Library/Keychains/yiveno.keychain-db`（专属集合；「钥匙串访问」左侧 **yiveno**）；可用 `YIVENO_KEYCHAIN_PATH` 覆盖路径；**不入 git**                                  |
+| 口令策略    | 创建时空密码（随 macOS 用户会话解锁，**不另设**独立口令，省维护；仍受登录会话与 ACL 保护）                                                                               |
+| 条目命名    | service = `yiveno-dev.<KEY>` · account = 当前 macOS 用户名；**仅**写入专属文件（`-k yiveno.keychain-db`）                                                                |
+| 明文入口    | 非机密与 URL 仍在 `.env.development.local`；机密推荐 **专属 Keychain**，勿长期留在登录钥匙串或明文                                                                       |
+| Worker 启动 | `worker` · `dev` / `dev:local` → `scripts/run-worker-dev.mjs`：bootstrap 专属钥匙串 → Keychain 注入 **process.env** → `worker/.dev.vars` **不含**闭集机密                |
 | 禁用        | 非 macOS 或 `YIVENO_DEV_KEYCHAIN=0` → 行为与改造前相同（机密仍在 profile 明文）                                                                                          |
 
 ```bash
-bun run env:keychain:list              # 仅键名 present/absent
+bun run env:keychain:bootstrap         # 创建 / 解锁 / 加入搜索列表
+bun run env:keychain:collect-migrate   # 登录钥匙串 yiveno-dev.* → 专属文件，删登录副本（只报键名）
+bun run env:keychain:list              # 仅键名 present/absent（读专属文件）
 bun run env:keychain:migrate           # 自 .env.development.local / worker/.dev.vars 迁入并剥离明文
-bun run env:keychain:set -- MEDIA_R2_ACCESS_KEY_ID   # 值从 stdin 读入（不回显）
+bun run env:keychain:set -- MEDIA_R2_ACCESS_KEY_ID   # 值从 stdin 读入（写入专属文件）
 ```
 
 缺键时 `run-worker-dev` / 文档提示会给出上述补录命令名（**永不**打印 secret 值）。

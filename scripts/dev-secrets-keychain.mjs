@@ -1,5 +1,5 @@
 /**
- * development 机密：macOS Keychain（仅 darwin；production 不触碰）。
+ * development 机密：macOS 专属钥匙串 yiveno.keychain-db（仅 darwin；production 不触碰）。
  * 永不记录或打印 secret 值。
  */
 
@@ -8,6 +8,8 @@ import { spawnSync } from 'node:child_process'
 import { userInfo } from 'node:os'
 
 import { DEV_KEYCHAIN_SECRET_KEYS } from './env-manifest.mjs'
+import { ensureYivenoKeychainReady } from './yiveno-keychain-bootstrap.mjs'
+import { yivenoKeychainPath } from './yiveno-keychain-path.mjs'
 
 export const DEV_KEYCHAIN_SERVICE_PREFIX = 'yiveno-dev'
 
@@ -39,6 +41,15 @@ export function devKeychainAccount() {
   return userInfo().username
 }
 
+/** @returns {boolean} */
+function ensureReadyOrThrow() {
+  const ready = ensureYivenoKeychainReady()
+  if (!ready.ok) {
+    throw new Error(ready.reason)
+  }
+  return true
+}
+
 /**
  * @param {string} value
  */
@@ -52,9 +63,25 @@ function digestSecret(value) {
  */
 export function readDevKeychainSecret(key) {
   if (!isDevKeychainSecretKey(key)) return null
+  if (!isDevKeychainEnabled()) return null
+  try {
+    ensureReadyOrThrow()
+  } catch {
+    return null
+  }
+  const kc = yivenoKeychainPath()
   const result = spawnSync(
     'security',
-    ['find-generic-password', '-s', devKeychainServiceName(key), '-a', devKeychainAccount(), '-w'],
+    [
+      'find-generic-password',
+      '-k',
+      kc,
+      '-s',
+      devKeychainServiceName(key),
+      '-a',
+      devKeychainAccount(),
+      '-w'
+    ],
     { encoding: 'utf8' }
   )
   if (result.status !== 0) return null
@@ -74,14 +101,19 @@ export function writeDevKeychainSecret(key, value) {
   if (!value.trim()) {
     throw new Error(`empty value for ${key}`)
   }
+  const ready = ensureYivenoKeychainReady()
+  if (!ready.ok) {
+    throw new Error(ready.reason)
+  }
+  const kc = yivenoKeychainPath()
   const service = devKeychainServiceName(key)
   const account = devKeychainAccount()
-  spawnSync('security', ['delete-generic-password', '-s', service, '-a', account], {
+  spawnSync('security', ['delete-generic-password', '-k', kc, '-s', service, '-a', account], {
     stdio: 'ignore'
   })
   const add = spawnSync(
     'security',
-    ['add-generic-password', '-s', service, '-a', account, '-w', value, '-U'],
+    ['add-generic-password', '-k', kc, '-s', service, '-a', account, '-w', value, '-U'],
     { encoding: 'utf8' }
   )
   if (add.status !== 0) return false
@@ -144,7 +176,8 @@ export function formatDevKeychainMissingMessage(missingKeys) {
     ...missingKeys.map(k => `  - ${k}`),
     '补录（值不进日志）：bun run env:keychain:set -- <KEY>   # 从 stdin 读入',
     '自检键名：bun run env:keychain:list',
-    '自 profile 明文迁入：bun run env:keychain:migrate'
+    '自 profile 明文迁入：bun run env:keychain:migrate',
+    '专属集合：bun run env:keychain:bootstrap && bun run env:keychain:collect-migrate'
   ]
   return lines.join('\n')
 }
