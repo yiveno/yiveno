@@ -87,9 +87,16 @@ export async function sweepOrphanMemoryMedia(
     purgedOwnerBuckets,
     hitLimit
   }
-  logger.info('Dreaming', '媒体孤儿扫完成', {
-    ownerId: primaryOwnerId,
-    ...result
-  })
+  if (
+    result.deletedRefs > 0 ||
+    result.deletedBlobs > 0 ||
+    result.purgedOwnerBuckets > 0 ||
+    result.hitLimit
+  ) {
+    logger.info('Dreaming', '媒体孤儿扫完成', {
+      ownerId: primaryOwnerId,
+      ...result
+    })
+  }
   return result
 }

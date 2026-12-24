@@ -3,6 +3,7 @@
  * 引用计数唯一真相 = `by_owner_blob` 索引计数；不维护整数计数器。
  */
 
+import { normalizeOwnerBucketId } from '@/core/identity/owner-bucket-id'
 import {
   MEMORY_MEDIA_BLOB_INDEX_BY_OWNER,
   MEMORY_MEDIA_BLOB_STORE,
@@ -834,7 +835,10 @@ export class MemoryMediaRepository {
               return
             }
             if (typeof cursor.key === 'string') {
-              owners.add(cursor.key)
+              const ownerId = normalizeOwnerBucketId(cursor.key)
+              if (ownerId) {
+                owners.add(ownerId)
+              }
             }
             cursor.continue()
           }
@@ -857,7 +861,10 @@ export class MemoryMediaRepository {
             return
           }
           if (typeof cursor.key === 'string') {
-            owners.add(cursor.key)
+            const ownerId = normalizeOwnerBucketId(cursor.key)
+            if (ownerId) {
+              owners.add(ownerId)
+            }
           }
           cursor.continue()
         }

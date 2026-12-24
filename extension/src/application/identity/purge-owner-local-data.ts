@@ -10,6 +10,7 @@ import {
   cancelBehaviorHistoryImport,
   clearBehaviorHistoryImportState
 } from '@/application/behavior/import-behavior-history-service'
+import { normalizeOwnerBucketId } from '@/core/identity/owner-bucket-id'
 import { clearRecallTelemetryEvents } from '@/infrastructure/analytics/recall-telemetry-store'
 import { EXCERPT_DEDUPE_META_STORE } from '@/infrastructure/indexeddb/constants'
 import { behaviorStatsRepository } from '@/infrastructure/indexeddb/behavior-stats-repository'
@@ -79,71 +80,82 @@ export async function purgeOwnerLocalData(
   ownerId: string,
   options: PurgeOwnerLocalDataOptions = {}
 ): Promise<PurgeOwnerLocalDataResult> {
+  const canonicalOwnerId = normalizeOwnerBucketId(ownerId)
+  if (!canonicalOwnerId) {
+    logger.warn('Identity', 'purgeOwnerLocalData 跳过非法 ownerId（非 UUID 桶）', {
+      keyPreview: ownerId.length > 64 ? `${ownerId.slice(0, 64)}…` : ownerId
+    })
+    throw new Error('purge_owner_invalid_id')
+  }
   const clearGlobalPrivacyCaches = options.clearGlobalPrivacyCaches === true
   const startedAt = flowStart('Identity', 'purgeOwnerLocalData', {
-    ownerId,
+    ownerId: canonicalOwnerId,
     clearGlobalPrivacyCaches
   })
   const failedSteps: string[] = []
   let clearedItemCount = 0
   try {
     try {
-      const existing = await memoryItemRepository.listAllByOwnerId(ownerId, {
+      const existing = await memoryItemRepository.listAllByOwnerId(canonicalOwnerId, {
         includeDeleted: true
       })
       clearedItemCount = existing.length
     } catch (error) {
       failedSteps.push('list_memory_items')
       logger.warn('Identity', 'purgeOwnerLocalData 盘点条数失败（继续清库）', {
-        ownerId,
+        ownerId: canonicalOwnerId,
         error: error instanceof Error ? error.message : String(error)
       })
     }
 
     // 先清条目（联动可随条目走的派生），再硬清不可重建 / owner 级表与倒排占位
     await runPurgeStep('replace_owner_items', failedSteps, () =>
-      memoryItemRepository.replaceOwnerItems(ownerId, [])
+      memoryItemRepository.replaceOwnerItems(canonicalOwnerId, [])
     )
     await runPurgeStep('keyword_index', failedSteps, () =>
-      keywordIndexRepository.purgeOwnerIndex(ownerId)
+      keywordIndexRepository.purgeOwnerIndex(canonicalOwnerId)
     )
     await runPurgeStep('memory_notes', failedSteps, () =>
-      memoryNotesRepository.clearOwnerNotes(ownerId)
+      memoryNotesRepository.clearOwnerNotes(canonicalOwnerId)
     )
     await runPurgeStep('memory_note_embeddings', failedSteps, () =>
-      memoryNoteEmbeddingRepository.clearOwner(ownerId)
+      memoryNoteEmbeddingRepository.clearOwner(canonicalOwnerId)
     )
     await runPurgeStep('memory_notes_meta', failedSteps, () =>
-      memoryNotesMetaRepository.clearOwnerMeta(ownerId)
+      memoryNotesMetaRepository.clearOwnerMeta(canonicalOwnerId)
     )
     await runPurgeStep('dreaming_duplicate_groups', failedSteps, () =>
-      dreamingDuplicateGroupRepository.clearOwnerGroups(ownerId)
+      dreamingDuplicateGroupRepository.clearOwnerGroups(canonicalOwnerId)
     )
     await runPurgeStep('memory_link_status', failedSteps, () =>
-      memoryLinkStatusRepository.clearOwner(ownerId)
+      memoryLinkStatusRepository.clearOwner(canonicalOwnerId)
     )
     await runPurgeStep('page_previews', failedSteps, () =>
-      pagePreviewRepository.clearOwner(ownerId)
+      pagePreviewRepository.clearOwner(canonicalOwnerId)
     )
     await runPurgeStep('region_previews', failedSteps, () =>
-      regionPreviewRepository.clearOwner(ownerId)
+      regionPreviewRepository.clearOwner(canonicalOwnerId)
     )
-    await runPurgeStep('memory_media', failedSteps, () => memoryMediaRepository.clearOwner(ownerId))
+    await runPurgeStep('memory_media', failedSteps, () =>
+      memoryMediaRepository.clearOwner(canonicalOwnerId)
+    )
     await runPurgeStep('portrait_facts', failedSteps, () =>
-      portraitFactsRepository.clearByOwner(ownerId)
+      portraitFactsRepository.clearByOwner(canonicalOwnerId)
     )
     await runPurgeStep('portrait_tombstones', failedSteps, () =>
-      portraitTombstonesRepository.clearByOwner(ownerId)
+      portraitTombstonesRepository.clearByOwner(canonicalOwnerId)
     )
     await runPurgeStep('user_preferences', failedSteps, () =>
-      userPreferencesRepository.clearByOwner(ownerId)
+      userPreferencesRepository.clearByOwner(canonicalOwnerId)
     )
     await runPurgeStep('bookmark_note_annotations', failedSteps, () =>
-      bookmarkNoteAnnotationRepository.clearByOwner(ownerId)
+      bookmarkNoteAnnotationRepository.clearByOwner(canonicalOwnerId)
     )
-    await runPurgeStep('note_entries', failedSteps, () => noteEntryRepository.clearByOwner(ownerId))
+    await runPurgeStep('note_entries', failedSteps, () =>
+      noteEntryRepository.clearByOwner(canonicalOwnerId)
+    )
     await runPurgeStep('portrait_suppressions', failedSteps, () =>
-      clearPortraitSuppressionsForOwner(ownerId)
+      clearPortraitSuppressionsForOwner(canonicalOwnerId)
     )
     await runPurgeStep('excerpt_dedupe_meta', failedSteps, async () => {
       await initializeMemoryDatabase()
@@ -151,14 +163,16 @@ export async function purgeOwnerLocalData(
         EXCERPT_DEDUPE_META_STORE,
         'readwrite',
         async transaction => {
-          await requestToPromise(transaction.objectStore(EXCERPT_DEDUPE_META_STORE).delete(ownerId))
+          await requestToPromise(
+            transaction.objectStore(EXCERPT_DEDUPE_META_STORE).delete(canonicalOwnerId)
+          )
         }
       )
     })
     // 先取消在途导入，再清 behavior_stats，避免清除后被在途写回
     await runPurgeStep('cancel_behavior_import', failedSteps, () => cancelBehaviorHistoryImport())
     await runPurgeStep('behavior_stats', failedSteps, () =>
-      behaviorStatsRepository.clearByOwner(ownerId)
+      behaviorStatsRepository.clearByOwner(canonicalOwnerId)
     )
 
     if (clearGlobalPrivacyCaches) {
@@ -175,12 +189,12 @@ export async function purgeOwnerLocalData(
 
     if (failedSteps.length > 0) {
       await writePendingVaultPurge({
-        ownerIds: [ownerId],
+        ownerIds: [canonicalOwnerId],
         clearGlobalPrivacyCaches
       })
       const error = new Error(`purge_owner_partial_failure:${failedSteps.join(',')}`)
       flowFail('Identity', 'purgeOwnerLocalData', startedAt, error, {
-        ownerId,
+        ownerId: canonicalOwnerId,
         clearedItemCount,
         failedSteps
       })
@@ -192,7 +206,7 @@ export async function purgeOwnerLocalData(
     })
 
     flowOk('Identity', 'purgeOwnerLocalData', startedAt, {
-      ownerId,
+      ownerId: canonicalOwnerId,
       clearedItemCount,
       clearGlobalPrivacyCaches
     })
@@ -202,7 +216,7 @@ export async function purgeOwnerLocalData(
       flowFail('Identity', 'purgeOwnerLocalData', startedAt, error)
       try {
         await writePendingVaultPurge({
-          ownerIds: [ownerId],
+          ownerIds: [canonicalOwnerId],
           clearGlobalPrivacyCaches
         })
       } catch (markError) {

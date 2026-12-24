@@ -3,6 +3,7 @@
  * keyPath 即 ownerId 的表用 getAllKeys；否则游标扫行取 ownerId——禁止 getAll 物化全表（含 blob 行 OOM）。
  */
 
+import { normalizeOwnerBucketId } from '@/core/identity/owner-bucket-id'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 
 /** 从对象行提取非空 ownerId。 */
@@ -11,16 +12,16 @@ function ownerIdFromRaw(raw: unknown): string | null {
     return null
   }
   const ownerId = (raw as { ownerId?: unknown }).ownerId
-  return typeof ownerId === 'string' && ownerId.length > 0 ? ownerId : null
+  return typeof ownerId === 'string' && ownerId.length > 0 ? normalizeOwnerBucketId(ownerId) : null
 }
 
-/** 复合主键 [ownerId, …] 时从 primaryKey 取桶。 */
+/** 复合主键 [ownerId, …] 或 ``owner\0…`` 字符串主键 → 规范 UUID。 */
 function ownerIdFromPrimaryKey(key: IDBValidKey): string | null {
   if (typeof key === 'string' && key.length > 0) {
-    return key
+    return normalizeOwnerBucketId(key)
   }
   if (Array.isArray(key) && typeof key[0] === 'string' && key[0].length > 0) {
-    return key[0]
+    return normalizeOwnerBucketId(key[0])
   }
   return null
 }
@@ -41,7 +42,10 @@ export async function listDistinctOwnerIdsFromStore(
       const keys = await requestToPromise(store.getAllKeys())
       for (const key of Array.isArray(keys) ? keys : []) {
         if (typeof key === 'string' && key.length > 0) {
-          owners.add(key)
+          const ownerId = normalizeOwnerBucketId(key)
+          if (ownerId) {
+            owners.add(ownerId)
+          }
         }
       }
       return [...owners]

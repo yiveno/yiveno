@@ -3,6 +3,7 @@
  */
 
 import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-data'
+import { normalizeOwnerBucketId } from '@/core/identity/owner-bucket-id'
 import {
   clearPendingVaultPurge,
   readPendingVaultPurge,
@@ -29,10 +30,28 @@ export async function resumePendingVaultPurge(): Promise<ResumePendingVaultPurge
     return { hadPending: false, resumedOwnerCount: 0, stillFailedOwnerIds: [] }
   }
 
+  const canonicalOwnerIds = [
+    ...new Set(
+      pending.ownerIds
+        .map(id => normalizeOwnerBucketId(id))
+        .filter((id): id is string => id != null)
+    )
+  ]
+  if (canonicalOwnerIds.length === 0) {
+    logger.warn('Identity', 'pending_vault_purge 无合法 UUID，丢弃脏标记')
+    await clearPendingVaultPurge()
+    flowOk('Identity', 'resumePendingVaultPurge', startedAt, {
+      hadPending: true,
+      resumedOwnerCount: 0,
+      discardedInvalid: pending.ownerIds.length
+    })
+    return { hadPending: true, resumedOwnerCount: 0, stillFailedOwnerIds: [] }
+  }
+
   const stillFailedOwnerIds: string[] = []
   let resumedOwnerCount = 0
   let clearGlobalPrivacyCaches = pending.clearGlobalPrivacyCaches
-  for (const ownerId of pending.ownerIds) {
+  for (const ownerId of canonicalOwnerIds) {
     try {
       await purgeOwnerLocalData(ownerId, { clearGlobalPrivacyCaches })
       clearGlobalPrivacyCaches = false
@@ -51,11 +70,15 @@ export async function resumePendingVaultPurge(): Promise<ResumePendingVaultPurge
       ownerIds: stillFailedOwnerIds,
       clearGlobalPrivacyCaches: pending.clearGlobalPrivacyCaches
     })
-    const error = new Error(`resume_pending_vault_purge_partial:${stillFailedOwnerIds.join(',')}`)
-    flowFail('Identity', 'resumePendingVaultPurge', startedAt, error, {
+    logger.warn('Identity', '启动补清 vault 部分 owner 仍失败', {
+      resumedOwnerCount,
+      stillFailedCount: stillFailedOwnerIds.length
+    })
+    flowOk('Identity', 'resumePendingVaultPurge', startedAt, {
       hadPending: true,
       resumedOwnerCount,
-      stillFailedOwnerIds
+      stillFailedOwnerIds,
+      partial: true
     })
     return { hadPending: true, resumedOwnerCount, stillFailedOwnerIds }
   }

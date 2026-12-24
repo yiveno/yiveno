@@ -4,6 +4,8 @@
 
 import { z } from 'zod'
 
+import { normalizeOwnerBucketId } from '@/core/identity/owner-bucket-id'
+
 import {
   readChromeStorageLocal,
   removeChromeStorageLocal,
@@ -34,7 +36,11 @@ export async function writePendingVaultPurge(input: {
   ownerIds: readonly string[]
   clearGlobalPrivacyCaches: boolean
 }): Promise<void> {
-  const ownerIds = [...new Set(input.ownerIds.map(id => id.trim()).filter(Boolean))]
+  const ownerIds = [
+    ...new Set(
+      input.ownerIds.map(id => normalizeOwnerBucketId(id)).filter((id): id is string => id != null)
+    )
+  ]
   if (ownerIds.length === 0) {
     return
   }

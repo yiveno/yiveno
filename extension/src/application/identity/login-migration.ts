@@ -9,6 +9,7 @@ import { resetChromeBookmarkImportAfterLocalClear } from '@/application/capture/
 import { remapOwnerBucket } from '@/application/identity/owner-bucket-migration-service'
 import { summarizeOrphanOwnerBuckets } from '@/application/identity/orphan-owner-buckets'
 import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-data'
+import { normalizeOwnerBucketId } from '@/core/identity/owner-bucket-id'
 import { ensureBookmarkNoteAnnotationBackfill } from '@/application/memory/ensure-bookmark-note-annotation-backfill'
 import { ensureNoteEntriesBackfill } from '@/application/memory/note-timeline-service'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
@@ -218,13 +219,29 @@ async function collectResidualSources(accountId: string): Promise<{
  * 清无数据依托的触发态：空孤儿壳（可重建缓存/空 meta）硬清；
  * provenance 中无未软删摘录/书签依托的条目删除。不删亲写偏好/附注/画像。
  */
+let phantomResidualSweepDoneThisSw = false
+
+/** 单测：重置 SW 内 phantom 清扫门闸。 */
+export function resetPhantomResidualSweepForTests(): void {
+  phantomResidualSweepDoneThisSw = false
+}
+
 async function sweepPhantomResidualTriggers(): Promise<{
   purgedEmptyOrphanOwners: string[]
   clearedProvenanceOwnerIds: string[]
 }> {
+  if (phantomResidualSweepDoneThisSw) {
+    return { purgedEmptyOrphanOwners: [], clearedProvenanceOwnerIds: [] }
+  }
+  phantomResidualSweepDoneThisSw = true
+
   const orphans = await summarizeOrphanOwnerBuckets()
   const purgedEmptyOrphanOwners: string[] = []
-  for (const ownerId of orphans.orphanOwnerIds) {
+  for (const rawOwnerId of orphans.orphanOwnerIds) {
+    const ownerId = normalizeOwnerBucketId(rawOwnerId)
+    if (!ownerId) {
+      continue
+    }
     const items = await memoryItemRepository.listAllByOwnerId(ownerId, {
       includeDeleted: false
     })
