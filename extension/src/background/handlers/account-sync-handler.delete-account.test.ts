@@ -244,4 +244,21 @@ describe('handleDeleteAccount', () => {
     expect(purgeOwnerLocalDataMock).not.toHaveBeenCalled()
     expect(clearDeviceSessionMock).not.toHaveBeenCalled()
   })
+
+  it('清库半毁后仍 finishSignOutSession（退登）', async () => {
+    purgeOwnerLocalDataMock.mockRejectedValue(
+      new Error('purge_owner_partial_failure:page_previews')
+    )
+    const result = await handleDeleteAccount()
+    expect(result).toMatchObject({
+      ok: false,
+      errorCode: 'ACCOUNT_DELETE_FAILED',
+      error: 'purge_owner_partial_failure:page_previews'
+    })
+    expect(clearPrivacyPrefsMock).toHaveBeenCalled()
+    expect(clearDeviceSessionMock).toHaveBeenCalled()
+    expect(clearAccountBindingMock).toHaveBeenCalled()
+    expect(clearAllAccountScopedCachesMock).toHaveBeenCalledWith('sign_out')
+    expect(ensureMemoryCloudSyncAlarmMock).toHaveBeenCalledWith(false)
+  })
 })

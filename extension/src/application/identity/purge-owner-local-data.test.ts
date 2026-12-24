@@ -494,4 +494,20 @@ describe('purgeOwnerLocalData / replaceOwnerItems 边界', () => {
       clearGlobalPrivacyCaches: false
     })
   })
+
+  it('清库成功：pending 按 canonicalOwnerId 差集移除，不整键清空其它 owner', async () => {
+    const otherOwner = '33333333-3333-4333-8333-333333333333'
+    chromeMock._store['yiveno:pending_vault_purge'] = {
+      ownerIds: [accountId, otherOwner],
+      clearGlobalPrivacyCaches: true,
+      setAt: '2026-12-01T00:00:00.000Z'
+    }
+
+    await purgeOwnerLocalData(accountId, { clearGlobalPrivacyCaches: false })
+
+    expect(chromeMock._store['yiveno:pending_vault_purge']).toMatchObject({
+      ownerIds: [otherOwner],
+      clearGlobalPrivacyCaches: true
+    })
+  })
 })

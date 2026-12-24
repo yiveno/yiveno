@@ -25,12 +25,6 @@ const EXEMPTIONS: ReadonlyArray<{
     selectorIncludes: '.page-context__panel',
     reason:
       '本批 In 未列页上下文 dialog；现靠 :not([open]){display:none} 补偿关闭态；后批收口为仅 [open] 设 display'
-  },
-  {
-    rel: 'extension/src/content/selection-toolbar/region-capture.css',
-    selectorIncludes: ':host',
-    reason:
-      'Shadow :host 经 all:initial 后须重建 display:block；关闭态依赖 UA [popover]:not(:popover-open) 隐藏'
   }
 ]
 

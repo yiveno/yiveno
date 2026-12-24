@@ -8,7 +8,6 @@
   all: initial;
   position: fixed;
   inset: 0;
-  display: block;
   font-family:
     ui-sans-serif,
     system-ui,
@@ -22,6 +21,7 @@
 }
 
 :host(:popover-open) {
+  display: block;
   inset: 0;
   margin: 0;
   padding: 0;

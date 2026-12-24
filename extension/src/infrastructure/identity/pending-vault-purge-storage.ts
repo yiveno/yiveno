@@ -56,3 +56,34 @@ export async function writePendingVaultPurge(input: {
 export async function clearPendingVaultPurge(): Promise<void> {
   await removeChromeStorageLocal(PENDING_VAULT_PURGE_STORAGE_KEY)
 }
+
+/**
+ * 按 canonicalOwnerId 差集移除；无剩余则整键删除。
+ * 禁止成功清一桶时 `clearPendingVaultPurge` 误抹其它待补清 owner。
+ */
+export async function removeOwnersFromPendingVaultPurge(
+  ownerIdsToRemove: readonly string[]
+): Promise<void> {
+  const pending = await readPendingVaultPurge()
+  if (!pending) {
+    return
+  }
+  const removeSet = new Set(
+    ownerIdsToRemove.map(id => normalizeOwnerBucketId(id)).filter((id): id is string => id != null)
+  )
+  if (removeSet.size === 0) {
+    return
+  }
+  const remaining = pending.ownerIds.filter(id => {
+    const canonical = normalizeOwnerBucketId(id)
+    return canonical == null || !removeSet.has(canonical)
+  })
+  if (remaining.length === 0) {
+    await clearPendingVaultPurge()
+    return
+  }
+  await writePendingVaultPurge({
+    ownerIds: remaining,
+    clearGlobalPrivacyCaches: pending.clearGlobalPrivacyCaches
+  })
+}

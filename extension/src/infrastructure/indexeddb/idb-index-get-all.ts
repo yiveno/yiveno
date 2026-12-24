@@ -79,14 +79,15 @@ export async function idbIndexGetAllValues(
     return records.map(row => row.value)
   }
 
-  // 字典 getAll（Chrome 141）；不支持则抛错走游标
+  // 字典 getAll（Chrome 141）；须绑定 index receiver，否则 Illegal invocation
   if (direction === 'prev' || direction === 'prevunique') {
     try {
       const getAllDict = index.getAll as unknown as (
+        this: IDBIndex,
         opts: IdbGetAllOptions
       ) => IDBRequest<unknown[]>
       return await requestToPromise(
-        getAllDict({
+        getAllDict.call(index, {
           query: range,
           direction,
           ...(options.count != null ? { count: options.count } : {})

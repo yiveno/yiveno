@@ -20,9 +20,10 @@
 }
 
 :host(:popover-open) {
+  /* inset 须在 top/left 之前（或省略），否则简写覆盖长写定位 */
+  inset: auto;
   top: var(--space-md);
   left: 50%;
-  inset: auto;
   margin: 0;
   padding: 0;
   border: none;

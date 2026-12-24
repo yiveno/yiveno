@@ -275,9 +275,18 @@ async function handleDeleteAccountUnlocked(captured: {
     // 清库前 bump，使旧在途写回失效；finish 不再二次 bump
     bumpSessionEpoch('delete_account')
 
-    const { clearedItemCount: clearedLocalCount } = await purgeOwnerLocalData(captured.accountId, {
-      clearGlobalPrivacyCaches: true
-    })
+    /** 清库半毁：仍须 finishSignOutSession，再向上报失败 */
+    let vaultPurgeError: unknown = null
+    let clearedLocalCount = 0
+    try {
+      const purged = await purgeOwnerLocalData(captured.accountId, {
+        clearGlobalPrivacyCaches: true
+      })
+      clearedLocalCount = purged.clearedItemCount
+    } catch (error) {
+      vaultPurgeError = error
+      logger.warn('Privacy', 'DELETE_ACCOUNT 清库半毁（仍 finish）', error)
+    }
     // 清掉账号桶后对齐表失效（与 CLEAR_LOCAL_MEMORY 同款）
     invalidateBookmarkSyncAlignmentCache()
     void bumpMemoryVaultRevision().catch(error => {
@@ -285,8 +294,22 @@ async function handleDeleteAccountUnlocked(captured: {
     })
 
     await clearPrivacyPrefs()
-    await finishSignOutSession({ epochAlreadyBumped: true })
+    try {
+      await finishSignOutSession({ epochAlreadyBumped: true })
+    } catch (error) {
+      vaultPurgeError = vaultPurgeError ?? error
+      logger.warn('Privacy', 'DELETE_ACCOUNT finish 失败', error)
+    }
     // 官网已去常驻登录态且已删 /logout：删号不再开官网退登页
+
+    if (vaultPurgeError) {
+      flowFail('Privacy', 'DELETE_ACCOUNT', startedAt, vaultPurgeError)
+      return {
+        ok: false,
+        errorCode: 'ACCOUNT_DELETE_FAILED',
+        ...(vaultPurgeError instanceof Error ? { error: vaultPurgeError.message } : {})
+      }
+    }
 
     flowOk('Privacy', 'DELETE_ACCOUNT', startedAt, {
       ...remote,

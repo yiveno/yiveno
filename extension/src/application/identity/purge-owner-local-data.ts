@@ -32,7 +32,7 @@ import { noteEntryRepository } from '@/infrastructure/indexeddb/note-entry-repos
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { regionPreviewRepository } from '@/infrastructure/indexeddb/region-preview-repository'
 import {
-  clearPendingVaultPurge,
+  removeOwnersFromPendingVaultPurge,
   writePendingVaultPurge
 } from '@/infrastructure/identity/pending-vault-purge-storage'
 import { clearPortraitSuppressionsForOwner } from '@/infrastructure/storage/portrait-suppression-storage'
@@ -201,8 +201,8 @@ export async function purgeOwnerLocalData(
       throw error
     }
 
-    await clearPendingVaultPurge().catch(error => {
-      logger.warn('Identity', '清 pending_vault_purge 失败（库已清空）', error)
+    await removeOwnersFromPendingVaultPurge([canonicalOwnerId]).catch(error => {
+      logger.warn('Identity', '差集移除 pending_vault_purge 失败（库已清空）', error)
     })
 
     flowOk('Identity', 'purgeOwnerLocalData', startedAt, {

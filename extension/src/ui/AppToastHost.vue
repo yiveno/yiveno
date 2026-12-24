@@ -82,9 +82,11 @@ onBeforeUnmount(() => {
  */
 .app-toast-host {
   position: fixed;
+
+  /* inset 须在 right/left 之前，否则简写覆盖长写 */
+  inset: unset;
   right: 0;
   left: 0;
-  inset: unset;
   z-index: var(--z-toast);
   flex-direction: column;
   align-items: center;

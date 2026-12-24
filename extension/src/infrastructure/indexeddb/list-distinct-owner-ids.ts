@@ -15,9 +15,12 @@ function ownerIdFromRaw(raw: unknown): string | null {
   return typeof ownerId === 'string' && ownerId.length > 0 ? normalizeOwnerBucketId(ownerId) : null
 }
 
-/** 复合主键 [ownerId, …] 或 ``owner\0…`` 字符串主键 → 规范 UUID。 */
-function ownerIdFromPrimaryKey(key: IDBValidKey): string | null {
-  if (typeof key === 'string' && key.length > 0) {
+/**
+ * 仅复合主键 [ownerId, …] 或含 ``\0`` 前缀键可解析 ownerId。
+ * 严禁把单段纯 UUID 主键（如 memoryItemId）当 ownerId。
+ */
+function ownerIdFromCompositeOrPrefixedKey(key: IDBValidKey): string | null {
+  if (typeof key === 'string' && key.includes('\0')) {
     return normalizeOwnerBucketId(key)
   }
   if (Array.isArray(key) && typeof key[0] === 'string' && key[0].length > 0) {
@@ -59,9 +62,9 @@ export async function listDistinctOwnerIdsFromStore(
           resolve()
           return
         }
-        const fromKey = ownerIdFromPrimaryKey(cursor.primaryKey)
+        // 行内 ownerId 优先；仅行内缺失时才从复合/前缀键解析
         const fromValue = ownerIdFromRaw(cursor.value)
-        const ownerId = fromKey ?? fromValue
+        const ownerId = fromValue ?? ownerIdFromCompositeOrPrefixedKey(cursor.primaryKey)
         if (ownerId) {
           owners.add(ownerId)
         }
