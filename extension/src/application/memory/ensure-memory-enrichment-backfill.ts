@@ -67,7 +67,8 @@ export async function ensureMemoryEnrichmentBackfilled(
   }
 
   const nextState: MemoryEnrichmentBackfillState = {
-    version: MEMORY_ENRICHMENT_BACKFILL_VERSION
+    version: MEMORY_ENRICHMENT_BACKFILL_VERSION,
+    updated: changed.length
   }
   await writeChromeStorageLocal(MEMORY_ENRICHMENT_BACKFILL_STORAGE_KEY, nextState)
 

@@ -241,7 +241,7 @@ export const RECALL_OBJECT_TYPE_LEXICON: RecallLexiconEntry<RecallObjectType>[] 
   { surface: '散文', value: 'article' },
   // 歌曲：clueOnly（纠错八）——线索解析仍认类型；条目 enrichment / 硬门词面不用（防心情摘录误钉）
   { surface: '歌曲', value: 'song', clueOnly: true },
-  { surface: '歌词', value: 'song' },
+  { surface: '歌词', value: 'song', clueOnly: true },
   { surface: '唱歌', value: 'song' },
   { surface: '听歌', value: 'song' },
   { surface: '音乐', value: 'song' },

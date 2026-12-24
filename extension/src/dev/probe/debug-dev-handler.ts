@@ -36,8 +36,15 @@ import {
   type DevRunProbeBatchResponse,
   type DevSeedRecallProbeResponse,
   type DevProbeUnderstandDecomposeResponse,
+  type DevProbeGetEnrichmentBackfillStatusResponse,
   parseUnderstandDecomposePayload
 } from '@/core/messaging/debug-messages'
+import {
+  MEMORY_ENRICHMENT_BACKFILL_STORAGE_KEY,
+  MEMORY_ENRICHMENT_BACKFILL_VERSION,
+  MemoryEnrichmentBackfillStateSchema
+} from '@/core/memory/memory-enrichment-backfill'
+import { readChromeStorageLocal } from '@/infrastructure/storage/chrome-storage-local'
 import { backdateMemorySavedAt } from '@/infrastructure/debug/memory-dev-backdate-saved-at'
 import type { BackdateMemorySavedAtInput } from '@/infrastructure/debug/memory-dev-backdate-saved-at'
 import { runProbeBatch } from '@/dev/probe/probe-batch-runner'
@@ -70,6 +77,34 @@ import {
   handleDevProbeTriggerSynthetic
 } from '@/dev/metric-probe/handler'
 import { runUnderstandDecomposeProbe } from '@/dev/probe/understand-decompose-probe-service'
+
+async function handleDevProbeGetEnrichmentBackfillStatus(): Promise<DevProbeGetEnrichmentBackfillStatusResponse> {
+  const state = await readChromeStorageLocal(
+    MEMORY_ENRICHMENT_BACKFILL_STORAGE_KEY,
+    MemoryEnrichmentBackfillStateSchema
+  )
+  const storageVersion = state?.version ?? null
+  const lastUpdated = state?.updated ?? null
+  const target = MEMORY_ENRICHMENT_BACKFILL_VERSION
+  let statusLine: string
+  if (storageVersion == null) {
+    statusLine = `回填未跑 · 目标 v${target}`
+  } else if (storageVersion >= target) {
+    statusLine =
+      lastUpdated != null
+        ? `已对齐 v${storageVersion} · 上次更新 ${lastUpdated} 条`
+        : `已对齐 v${storageVersion}`
+  } else {
+    statusLine = `待升级 v${storageVersion} → v${target}`
+  }
+  return {
+    ok: true,
+    storageVersion,
+    targetVersion: target,
+    lastUpdated,
+    statusLine
+  }
+}
 
 /** 处理全部 DEV_* 消息。 */
 export async function handleDebugBackgroundMessage(
@@ -442,6 +477,8 @@ export async function handleDebugBackgroundMessage(
       return handleDevProbeTriggerSynthetic()
     case 'DEV_PROBE_GET_FLUSH_STATUS':
       return handleDevProbeGetFlushStatus()
+    case 'DEV_PROBE_GET_ENRICHMENT_BACKFILL_STATUS':
+      return handleDevProbeGetEnrichmentBackfillStatus()
     case 'DEV_PROBE_RESET_BASELINE':
       return handleDevProbeResetBaseline()
     case 'DEV_PROBE_UNDERSTAND_DECOMPOSE': {

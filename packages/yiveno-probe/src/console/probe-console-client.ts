@@ -470,6 +470,24 @@ export async function probeGetFlushStatus(): Promise<ProbeGetFlushStatusResponse
   })
 }
 
+export type ProbeGetEnrichmentBackfillStatusResponse =
+  | {
+      ok: true
+      storageVersion: number | null
+      targetVersion: number
+      lastUpdated: number | null
+      statusLine: string
+    }
+  | FailResponse
+
+/** 只读：enrichment 存量回填 version / 上次 updated 计数。 */
+export async function probeGetEnrichmentBackfillStatus(): Promise<ProbeGetEnrichmentBackfillStatusResponse> {
+  return sendProbeMessage({
+    scope: 'background',
+    type: 'DEV_PROBE_GET_ENRICHMENT_BACKFILL_STATUS'
+  })
+}
+
 /** 重置验收基线（清聚合计数与 buildId 基线）。 */
 export async function probeResetBaseline(): Promise<ProbeResetBaselineResponse> {
   return sendProbeMessage({

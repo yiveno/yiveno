@@ -37,6 +37,63 @@ const OBJECT_TYPE_TAG_SET = new Set<string>(
 /** 互斥消解时媒体 slug；enrichment 未主张时不盲取末位媒体 tag（纠错十 · v12）。 */
 const MUTEX_MEDIA_OBJECT_TYPE_TAGS = new Set(['song', 'video', 'poem'])
 
+/** 条目是否已有 LLM / 存量 enrichment 痕迹（规则层不得再追加媒体闭集 tag · 纠错十一）。 */
+function itemHasLlmEnrichmentTrace(item: MemoryItem): boolean {
+  if (item.clues.summary?.trim()) {
+    return true
+  }
+  const tags = item.clues.tags.map(tag => tag.trim().toLowerCase()).filter(Boolean)
+  if (tags.some(tag => !OBJECT_TYPE_TAG_SET.has(tag))) {
+    return true
+  }
+  return tags.some(tag => OBJECT_TYPE_TAG_SET.has(tag) && tag !== 'bookmark')
+}
+
+/** 规则层在已有 enrichment 痕迹时剔除媒体闭集 tag / canonical keyword。 */
+function guardRuleEnrichmentWhenTraced(
+  item: MemoryItem,
+  enrichment: MemoryClueEnrichment
+): MemoryClueEnrichment {
+  if (!itemHasLlmEnrichmentTrace(item)) {
+    return enrichment
+  }
+  const blocked = MUTEX_MEDIA_OBJECT_TYPE_TAGS
+  const blockedKeywords = new Set(
+    [...blocked].map(slug => RECALL_OBJECT_TYPE_CANONICAL_SURFACES[slug as RecallObjectType])
+  )
+  return {
+    tags: enrichment.tags.filter(tag => !blocked.has(tag.trim().toLowerCase())),
+    keywords: enrichment.keywords.filter(token => {
+      const key = token.trim().toLowerCase()
+      return !blocked.has(key) && !blockedKeywords.has(key)
+    }),
+    entities: enrichment.entities
+  }
+}
+
+function buildEnrichmentScrubEvidenceBlob(input: {
+  title?: string | undefined
+  summary?: string | undefined
+  note?: string | undefined
+}): string {
+  const parts = [input.title, input.summary, input.note].filter((value): value is string =>
+    Boolean(value?.trim())
+  )
+  return normalizeRecallText(parts.join(' '))
+}
+
+/** 实证 blob 上仍成立的媒体类型（clueOnly 表面不计 · 与 detectObjectTypesFromText 同源）。 */
+function empiricalMediaObjectTypes(blob: string): Set<string> {
+  const detected = detectObjectTypesFromText(blob)
+  const out = new Set<string>()
+  for (const type of detected) {
+    if (MUTEX_MEDIA_OBJECT_TYPE_TAGS.has(type)) {
+      out.add(type)
+    }
+  }
+  return out
+}
+
 function resolveObjectTypeMutexWinner(
   mutexInOrder: string[],
   enrichmentTags: string[]
@@ -258,16 +315,15 @@ function scrubStaleVideoEnrichment(input: {
 /**
  * 闭集 objectType tag：仅保留当前 enrichment 仍主张的（+ 书签 bookmark）。
  * 清掉旧高频站 host→类型残留。
- * 互斥闭集 objectType 冲突消解（纠错十 · v12：无需 hasSummary；非媒体优先）。
+ * 互斥消解：纠错十一 · v13 双媒体实证 / 主题+末尾 song / 单闭集+summary 保护。
  */
 function scrubStaleObjectTypeTags(input: {
   tags: string[]
   enrichmentTags: string[]
   isBookmark: boolean
-  /** 兼容旧调用；v12 互斥不再依赖 summary */
   hasSummary?: boolean
+  scrubBlob: string
 }): string[] {
-  void input.hasSummary
   const keep = new Set(input.enrichmentTags.map(tag => tag.trim().toLowerCase()).filter(Boolean))
   if (input.isBookmark) {
     keep.add('bookmark')
@@ -275,14 +331,26 @@ function scrubStaleObjectTypeTags(input: {
   const mutexInOrder = input.tags
     .map(tag => tag.trim().toLowerCase())
     .filter(key => OBJECT_TYPE_TAG_SET.has(key) && key !== 'bookmark')
-  const summaryMutexWinner =
-    mutexInOrder.length >= 2
+  const mediaInOrder = mutexInOrder.filter(key => MUTEX_MEDIA_OBJECT_TYPE_TAGS.has(key))
+  const dualMedia = mediaInOrder.length >= 2
+  const empiricalMedia = empiricalMediaObjectTypes(input.scrubBlob)
+  const hasThemeTags = input.tags.some(tag => {
+    const key = tag.trim().toLowerCase()
+    return Boolean(key) && !OBJECT_TYPE_TAG_SET.has(key)
+  })
+
+  const loneClosed = mutexInOrder.length === 1 ? mutexInOrder[0]! : null
+  const singleClosedWithSummary =
+    input.hasSummary &&
+    loneClosed &&
+    !(hasThemeTags && loneClosed === 'song' && !empiricalMedia.has('song'))
+      ? loneClosed
+      : null
+
+  const mutexWinner =
+    mutexInOrder.length >= 2 && !dualMedia
       ? resolveObjectTypeMutexWinner(mutexInOrder, input.enrichmentTags)
-      : mutexInOrder.length === 1 &&
-          input.hasSummary &&
-          MUTEX_MEDIA_OBJECT_TYPE_TAGS.has(mutexInOrder[0]!)
-        ? mutexInOrder[0]!
-        : null
+      : null
 
   return input.tags.filter(tag => {
     const key = tag.trim().toLowerCase()
@@ -295,7 +363,19 @@ function scrubStaleObjectTypeTags(input: {
     if (keep.has(key)) {
       return true
     }
-    if (summaryMutexWinner && key === summaryMutexWinner) {
+    if (singleClosedWithSummary && key === singleClosedWithSummary) {
+      return true
+    }
+    if (dualMedia && MUTEX_MEDIA_OBJECT_TYPE_TAGS.has(key)) {
+      return empiricalMedia.has(key)
+    }
+    if (hasThemeTags && key === 'song' && !empiricalMedia.has('song')) {
+      return false
+    }
+    if (mutexWinner && key === mutexWinner) {
+      return true
+    }
+    if (MUTEX_MEDIA_OBJECT_TYPE_TAGS.has(key) && empiricalMedia.has(key)) {
       return true
     }
     return false
@@ -312,7 +392,16 @@ export function mergeEnrichmentIntoMemoryItem(item: MemoryItem): {
   changed: boolean
 } {
   const enrichInput = enrichInputFromMemoryItem(item)
-  const enrichment = enrichMemoryClues(enrichInput)
+  const enrichment = guardRuleEnrichmentWhenTraced(item, enrichMemoryClues(enrichInput))
+  const titleForScrub =
+    item.type === 'bookmark'
+      ? item.payload.title
+      : item.payload.pageTitle.trim() || item.clues.title?.trim() || undefined
+  const scrubBlob = buildEnrichmentScrubEvidenceBlob({
+    title: titleForScrub,
+    summary: item.clues.summary,
+    note: item.clues.note
+  })
   const mergedTags = scrubStaleObjectTypeTags({
     tags: mergeUniqueStrings(
       item.clues.tags,
@@ -322,7 +411,8 @@ export function mergeEnrichmentIntoMemoryItem(item: MemoryItem): {
     ),
     enrichmentTags: enrichment.tags,
     isBookmark: item.type === 'bookmark',
-    hasSummary: Boolean(item.clues.summary?.trim())
+    hasSummary: Boolean(item.clues.summary?.trim()),
+    scrubBlob
   })
   const mergedKeywords = scrubRetiredEnrichmentSeedTokens(
     mergeUniqueStrings(item.clues.keywords, enrichment.keywords)

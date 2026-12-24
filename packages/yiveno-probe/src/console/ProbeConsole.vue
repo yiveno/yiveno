@@ -62,6 +62,7 @@ import {
   probeHasWriteToken,
   probeTriggerSynthetic,
   probeGetFlushStatus,
+  probeGetEnrichmentBackfillStatus,
   probeResetBaseline,
   probeInspectMemory,
   type ProbeBatchProgressView,
@@ -943,6 +944,18 @@ const relayTokenConfigured = ref(false)
 const relayBusy = ref(false)
 const relayStatusLine = ref('—')
 
+/** enrichment 回填进度（只读；生产包不含本 Console） */
+const enrichmentBackfillLine = ref('—')
+
+async function refreshEnrichmentBackfillStatus(): Promise<void> {
+  const res = await probeGetEnrichmentBackfillStatus()
+  if (res.ok) {
+    enrichmentBackfillLine.value = res.statusLine
+    return
+  }
+  enrichmentBackfillLine.value = `不可用：${res.errorCode ?? ''}`
+}
+
 async function refreshRelayTokenStatus(): Promise<void> {
   const res = await probeGetFlushStatus()
   if (res.ok) {
@@ -1262,6 +1275,7 @@ onMounted(() => {
   void refreshClsProbe()
   void refreshBridgeCorroboration()
   void refreshRelayTokenStatus()
+  void refreshEnrichmentBackfillStatus()
   void refreshWarnErrorLog()
 })
 
@@ -1706,6 +1720,27 @@ onUnmounted(() => {
         </button>
       </div>
       <p v-if="usersimImportResultLine" class="pc-estimate">{{ usersimImportResultLine }}</p>
+    </section>
+
+    <section class="pc-card" aria-labelledby="pc-enrichment-backfill">
+      <h2 id="pc-enrichment-backfill">Enrichment 回填（DEV，只读）</h2>
+      <p class="pc-hint">
+        存量规则合并版本与最近一次回填写库条数；只读，无写按钮。冷启动 / already_ready 会触发 SW
+        回填。
+      </p>
+      <div class="pc-relay-status" aria-live="polite">{{ enrichmentBackfillLine }}</div>
+      <div class="pc-actions">
+        <button
+          type="button"
+          class="pc-btn pc-btn--ghost"
+          :disabled="busy"
+          aria-label="刷新 enrichment 回填状态"
+          title="刷新 enrichment 回填状态"
+          @click="refreshEnrichmentBackfillStatus"
+        >
+          刷新
+        </button>
+      </div>
     </section>
 
     <section class="pc-card pc-relay-card" aria-labelledby="pc-relay">

@@ -842,6 +842,22 @@ export type DevProbeGetFlushStatusResponse =
     }
   | { ok: false; errorCode: 'DEV_ONLY'; error?: string }
 
+/** DEV：只读读 enrichment 存量回填进度（version / 上次 updated） */
+export type DevProbeGetEnrichmentBackfillStatusMessage = {
+  scope: BackgroundMessageScope
+  type: 'DEV_PROBE_GET_ENRICHMENT_BACKFILL_STATUS'
+}
+
+export type DevProbeGetEnrichmentBackfillStatusResponse =
+  | {
+      ok: true
+      storageVersion: number | null
+      targetVersion: number
+      lastUpdated: number | null
+      statusLine: string
+    }
+  | { ok: false; errorCode: 'DEV_ONLY'; error?: string }
+
 /** DEV：重置验收基线（清聚合计数与 buildId 基线） */
 export type DevProbeResetBaselineMessage = {
   scope: BackgroundMessageScope
@@ -916,6 +932,7 @@ export type DebugBackgroundMessage =
   | DevProbeHasWriteTokenMessage
   | DevProbeTriggerSyntheticMessage
   | DevProbeGetFlushStatusMessage
+  | DevProbeGetEnrichmentBackfillStatusMessage
   | DevProbeResetBaselineMessage
   | DevProbeUnderstandDecomposeMessage
 export type DebugBackgroundResponse =
@@ -942,6 +959,7 @@ export type DebugBackgroundResponse =
   | DevProbeHasWriteTokenResponse
   | DevProbeTriggerSyntheticResponse
   | DevProbeGetFlushStatusResponse
+  | DevProbeGetEnrichmentBackfillStatusResponse
   | DevProbeResetBaselineResponse
   | DevProbeUnderstandDecomposeResponse
 

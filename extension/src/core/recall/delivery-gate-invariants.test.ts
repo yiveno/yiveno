@@ -2263,3 +2263,130 @@ describe('纠错十 · 小库 CJK 开门 / content 严格过半 / bridge 对称 
     expect(result.topPick?.item.id).toBe(hit.id)
   })
 })
+
+describe('纠错十一 · enrichment 类型证据 / 回填 v13', () => {
+  const songClueParsed = (clue: string) =>
+    mapLlmProposalToParsedClue(
+      clue,
+      {
+        intent: 'recall',
+        objectTypes: ['song'],
+        contentTerms: ['悲伤', '歌曲'],
+        bridgeTerms: ['sad', 'song']
+      },
+      NOW_MS
+    )
+
+  it('Gmail 型 [video,song] 无媒体实证：消解后不含 song，不进歌曲池', () => {
+    const gmail = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00f0',
+      title: 'Order tracking email',
+      text: 'Your package tracking number is 1Z999AA10123456784.',
+      tags: ['video', 'song', 'shipping']
+    })
+    gmail.clues.summary = 'Gmail thread about delivery status, not media.'
+    const scrubbed = mergeEnrichmentIntoMemoryItem(gmail)
+    expect(scrubbed.item.clues.tags).not.toContain('song')
+    expect(scrubbed.item.clues.tags).not.toContain('video')
+    expect(scrubbed.item.clues.tags).toContain('shipping')
+
+    const mayday = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00f1',
+      title: '五月天 - 温柔',
+      url: 'https://music.example.com/mayday',
+      tags: ['song']
+    })
+    const result = recallByKeywordWithParsedClue([scrubbed.item, mayday], '悲伤的歌曲', {
+      nowMs: NOW_MS,
+      parsed: songClueParsed('悲伤的歌曲')
+    })
+    expect(result.outcome).toBe('top_pick')
+    expect(result.topPick?.item.id).toBe(mayday.id)
+    expect(rankedIds(result)).not.toContain(gmail.id)
+  })
+
+  it('五月天型 [song,video] 含音乐 surface：保留 song，歌曲池居首', () => {
+    const maydayExcerpt = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00f2',
+      title: '温柔 - 五月天 · QQ音乐',
+      text: '页面歌词与专辑信息（摘录不含音乐字样）。',
+      tags: ['song', 'video', 'mandopop']
+    })
+    maydayExcerpt.clues.summary = 'QQ音乐歌曲页：温柔，五月天。'
+    const scrubbed = mergeEnrichmentIntoMemoryItem(maydayExcerpt)
+    expect(scrubbed.item.clues.tags).toContain('song')
+    expect(scrubbed.item.clues.tags).not.toContain('video')
+    expect(scrubbed.item.clues.tags).toContain('mandopop')
+
+    const noise = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00f3',
+      title: 'Lyria generative studio',
+      url: 'https://lyria.example.com/',
+      tags: []
+    })
+    const result = recallByKeywordWithParsedClue([scrubbed.item, noise], '悲伤的歌曲', {
+      nowMs: NOW_MS,
+      parsed: songClueParsed('悲伤的歌曲')
+    })
+    expect(result.topPick?.item.id).toBe(scrubbed.item.id)
+  })
+
+  it('歌词创作型：主题 tag + 末尾规则 song 无实证 → scrub song，主题保留', () => {
+    const lyrics = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00f4',
+      title: 'First principles for writing lyrics',
+      text: 'How to outline themes before drafting lines.',
+      tags: ['craft', 'writing', 'lyrics', 'hooks', 'chorus', 'song']
+    })
+    lyrics.clues.summary = 'Blog post on lyric-writing craft, not a track listing.'
+    const scrubbed = mergeEnrichmentIntoMemoryItem(lyrics)
+    expect(scrubbed.item.clues.tags).not.toContain('song')
+    expect(scrubbed.item.clues.tags).toEqual(
+      expect.arrayContaining(['craft', 'writing', 'lyrics', 'hooks', 'chorus'])
+    )
+    expect(detectObjectTypesFromText(lyrics.clues.title ?? '')).not.toContain('song')
+  })
+
+  it('单 [article] + summary 不被 scrub', () => {
+    const item = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00f5',
+      title: '复仇者联盟4',
+      url: 'https://example.com/avengers',
+      tags: ['article', 'bookmark']
+    })
+    item.clues.summary = '终局之战剧情梗概'
+    const scrubbed = mergeEnrichmentIntoMemoryItem(item)
+    expect(scrubbed.item.clues.tags).toContain('article')
+  })
+
+  it('单 song + summary 真歌保留', () => {
+    const item = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00f6',
+      title: 'Apple Music - 晴天',
+      url: 'https://music.apple.com/song/qingtian',
+      tags: ['song', 'bookmark']
+    })
+    item.clues.summary = 'Jay Chou track listing on Apple Music'
+    const scrubbed = mergeEnrichmentIntoMemoryItem(item)
+    expect(scrubbed.item.clues.tags).toContain('song')
+    expect(memoryItemMatchesObjectType(scrubbed.item, 'song')).toBe(true)
+  })
+
+  it('未 enrich 含音乐 surface 仍由规则标 song', () => {
+    const qq = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00f7',
+      title: 'QQ音乐 - 温柔',
+      url: 'https://y.qq.com/n/ryqq/songDetail/001',
+      tags: []
+    })
+    const merged = mergeEnrichmentIntoMemoryItem({
+      ...qq,
+      clues: { ...qq.clues, tags: [], keywords: [], entities: [] }
+    })
+    expect(merged.item.clues.tags).toContain('song')
+  })
+
+  it('歌词 surface 仅 clueOnly，正文 enrichment 不因「歌词」误钉 song', () => {
+    expect(detectObjectTypesFromText('歌词创作的第一原则')).not.toContain('song')
+  })
+})
