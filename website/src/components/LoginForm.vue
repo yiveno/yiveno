@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
+  classifyLoginAuthError,
   getSession,
-  mapAuthUserError,
   signInWithEmailOtp,
   signInWithOAuth,
   signOut,
@@ -35,6 +35,7 @@ import {
   registerAndHandoffDeviceToExtension
 } from '../services/extension-auth-handoff'
 import { connectFailureMessageKey } from '../services/login-connect-error'
+import { shouldShowEmailInvalidHint } from '../services/login-email-hint'
 import {
   isTurnstileConfigured,
   renderTurnstile,
@@ -67,7 +68,14 @@ let resendTimerId: ReturnType<typeof setInterval> | null = null
 const turnstileEnabled = isTurnstileConfigured()
 const turnstileHost = ref<HTMLElement | null>(null)
 const captchaToken = ref<string | null>(null)
+/** idle=未挂载；loading=脚本/渲染中；ready=可发 OTP；failed=可重试；skipped=未配置 */
+type TurnstileUiState = 'idle' | 'loading' | 'ready' | 'failed' | 'skipped'
+const turnstileUiState = ref<TurnstileUiState>(turnstileEnabled ? 'idle' : 'skipped')
 let turnstileHandle: TurnstileRenderHandle | null = null
+
+/** 邮箱格式提示：仅失焦或提交后显示（禁止空框首屏就报 invalidEmail） */
+const emailFieldTouched = ref(false)
+const emailSubmitAttempted = ref(false)
 
 const connectingExtension = ref(false)
 const fromExtension = ref(false)
@@ -122,8 +130,17 @@ const canSendEmail = computed(
   () =>
     isValidEmail(emailInput.value) &&
     !oauthOrConnectBusy.value &&
-    turnstileEnabled &&
+    turnstileUiState.value === 'ready' &&
     Boolean(captchaToken.value)
+)
+
+const showEmailInvalidHint = computed(() =>
+  shouldShowEmailInvalidHint({
+    emailRaw: emailInput.value,
+    fieldTouched: emailFieldTouched.value,
+    submitAttempted: emailSubmitAttempted.value,
+    isValid: isValidEmail(emailInput.value)
+  })
 )
 
 /** 已发码且当前邮箱仍与发信地址一致时，在邮箱框下方展示验证码区 */
@@ -146,6 +163,7 @@ const primaryCtaDisabled = computed(() =>
 /**
  * 主按钮禁用时的事前提示（按实际原因，不用笼统句）。
  * 忙碌中不提示——按钮文案已是 Sending/Verifying。
+ * 空邮箱不预告 invalidEmail（须失焦/提交且已输入才提示）。
  */
 const primaryCtaDisabledHint = computed((): string | null => {
   if (!primaryCtaDisabled.value || oauthOrConnectBusy.value) {
@@ -157,17 +175,36 @@ const primaryCtaDisabledHint = computed((): string | null => {
     }
     return null
   }
-  if (!isValidEmail(emailInput.value)) {
+  if (showEmailInvalidHint.value) {
     return t('login.error.invalidEmail')
   }
-  if (!turnstileEnabled) {
+  if (turnstileUiState.value === 'skipped') {
     return t('login.error.turnstileNotConfigured')
   }
-  if (!captchaToken.value) {
+  if (turnstileUiState.value === 'failed') {
+    return t('login.error.turnstileLoadFailed')
+  }
+  if (turnstileUiState.value === 'loading' || turnstileUiState.value === 'idle') {
     return t('login.error.botCheckPending')
+  }
+  if (turnstileUiState.value === 'ready' && !captchaToken.value) {
+    return t('login.error.botCheckPending')
+  }
+  if (!emailInput.value.trim()) {
+    return null
+  }
+  if (!isValidEmail(emailInput.value)) {
+    return null
   }
   return null
 })
+
+/** 操作反馈：分类归因后 Toast；reasonCode 仅打日志 */
+function flashAuthError(err: unknown, fallbackMessage?: string): void {
+  const classified = classifyLoginAuthError(err, fallbackMessage ?? t('login.error.generic'))
+  console.warn('[LoginForm] auth failure', { reasonCode: classified.reasonCode })
+  toast.error(classified.message)
+}
 
 const primaryCtaLabel = computed(() => {
   if (showOtpField.value) {
@@ -405,27 +442,57 @@ function applyLoginErrorFromUrl(): void {
 
 async function mountTurnstile(): Promise<void> {
   if (!turnstileEnabled) {
+    turnstileUiState.value = 'skipped'
     flashError(t('login.error.turnstileNotConfigured'))
     return
   }
+  turnstileUiState.value = 'loading'
+  captchaToken.value = null
   await nextTick()
   const host = turnstileHost.value
-  if (!host) return
+  if (!host) {
+    turnstileUiState.value = 'failed'
+    flashError(t('login.error.turnstileLoadFailed'))
+    console.warn('[LoginForm] Turnstile host missing', { reasonCode: 'turnstile_host_missing' })
+    return
+  }
   try {
     turnstileHandle?.remove()
     turnstileHandle = await renderTurnstile(host, token => {
       captchaToken.value = token
+      if (token) {
+        turnstileUiState.value = 'ready'
+      }
     })
+    // interaction-only：可能尚无 token，仍算部件就绪（等 callback）
+    if (turnstileUiState.value === 'loading') {
+      turnstileUiState.value = 'ready'
+    }
   } catch (e: unknown) {
+    turnstileUiState.value = 'failed'
+    captchaToken.value = null
     const detail = e instanceof Error ? e.message : String(e || '')
     flashError(t('login.error.turnstileLoadFailed'))
-    console.warn('[LoginForm] Turnstile', detail)
+    console.warn('[LoginForm] Turnstile load failed', {
+      reasonCode: 'turnstile_load_failed',
+      detail
+    })
   }
 }
 
 function resetTurnstile(): void {
   captchaToken.value = null
   turnstileHandle?.reset()
+}
+
+/** Turnstile 失败后的显式恢复路径（不阻塞 OAuth）。 */
+function retryTurnstile(): void {
+  if (oauthOrConnectBusy.value) return
+  void mountTurnstile()
+}
+
+function onEmailBlur(): void {
+  emailFieldTouched.value = true
 }
 
 /**
@@ -555,13 +622,14 @@ async function login(provider: 'google' | 'microsoft') {
     // 正常会离开本页；未跳走或用户立刻后退时由 pageshow 复位，这里再兜底
     scheduleClearLoadingIfStillHere()
   } catch (e: unknown) {
-    flashError(mapAuthUserError(e))
+    flashAuthError(e)
     loadingProvider.value = null
   }
 }
 
 async function sendEmailCode(): Promise<void> {
   if (oauthOrConnectBusy.value) return
+  emailSubmitAttempted.value = true
   if (!isValidEmail(emailInput.value)) {
     flashError(t('login.error.invalidEmail'))
     return
@@ -575,6 +643,10 @@ async function sendEmailCode(): Promise<void> {
     beginResendUiCountdown(cooldownLeft)
     toast.info(tFormat('login.toast.resendWait', { seconds: cooldownLeft }))
     focusOtpField()
+    return
+  }
+  if (turnstileUiState.value === 'failed') {
+    flashError(t('login.error.turnstileLoadFailed'))
     return
   }
   if (!captchaToken.value) {
@@ -598,7 +670,7 @@ async function sendEmailCode(): Promise<void> {
     recordAndStartResendCooldown(email)
     focusOtpField()
   } catch (e: unknown) {
-    flashError(mapAuthUserError(e, t('login.error.sendFailed')))
+    flashAuthError(e, t('login.error.sendFailed'))
   } finally {
     emailBusy.value = false
     // token 已消耗；静默 reset 供重发
@@ -633,7 +705,7 @@ async function resendEmailCode(): Promise<void> {
     recordAndStartResendCooldown(pendingEmail.value)
     focusOtpField()
   } catch (e: unknown) {
-    flashError(mapAuthUserError(e, t('login.error.resendFailed')))
+    flashAuthError(e, t('login.error.resendFailed'))
   } finally {
     emailBusy.value = false
     resetTurnstile()
@@ -656,7 +728,7 @@ async function verifyEmailCode(): Promise<void> {
     resendSecondsLeft.value = 0
     await finishSignedInOnLoginPage()
   } catch (e: unknown) {
-    flashError(mapAuthUserError(e))
+    flashAuthError(e)
   } finally {
     emailBusy.value = false
   }
@@ -773,6 +845,7 @@ function scheduleClearLoadingIfStillHere(): void {
           :disabled="oauthOrConnectBusy"
           :readonly="showOtpField"
           required
+          @blur="onEmailBlur"
         />
 
         <div
@@ -780,6 +853,15 @@ function scheduleClearLoadingIfStillHere(): void {
           class="login-form__turnstile"
           :aria-label="t('login.turnstile.aria')"
         />
+        <button
+          v-if="turnstileUiState === 'failed'"
+          type="button"
+          class="login-form__text-link login-form__turnstile-retry"
+          :disabled="oauthOrConnectBusy"
+          @click="retryTurnstile"
+        >
+          {{ t('login.error.turnstileRetry') }}
+        </button>
 
         <!-- 发码后插在主按钮上方；位数 = EMAIL_OTP_LENGTH + 重发送尾拼接（勿拆成多格，伤 autofill） -->
         <Transition name="login-otp">
@@ -1114,6 +1196,10 @@ function scheduleClearLoadingIfStillHere(): void {
 .login-form__turnstile {
   /* interaction-only：静默过关时高度≈0；需交互时由部件自行撑开 */
   min-height: 0;
+  margin-top: var(--space-3xs);
+}
+
+.login-form__turnstile-retry {
   margin-top: var(--space-3xs);
 }
 

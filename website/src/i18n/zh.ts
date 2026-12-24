@@ -91,10 +91,15 @@ export const zh = {
   'login.error.sessionError': '没法保存登录状态。请刷新后再试。',
   'login.error.authError': '登录意外失败了。请再试一次。',
   'login.error.oauthError': '没能用该账号完成登录。请再试一次，或改用邮箱。',
+  'login.error.oauthRedirectBlocked': '打不开登录页。请检查网络后再试，或改用邮箱。',
   'login.error.generic': '登录失败。请再试一次。',
+  'login.error.supabaseNotConfigured':
+    '这个站点的登录还没就绪。稍后再试，或等配置完成后从扩展里点登录。',
+  'login.error.networkUnreachable': '连不上登录服务。请检查网络后再试。',
   'login.error.turnstileNotConfigured':
     '邮箱登录的人机验证还没配好。请改用 Google / Microsoft，或请站点管理员完成配置。',
-  'login.error.turnstileLoadFailed': '人机验证加载失败。请改用 Google / Microsoft。',
+  'login.error.turnstileLoadFailed': '人机验证加载失败。请改用 Google / Microsoft，或点下方重试。',
+  'login.error.turnstileRetry': '重试人机验证',
   'login.error.checkSession': '没法确认登录状态。请刷新后再试。',
   'login.error.invalidEmail': '请输入有效的邮箱地址。',
   'login.error.botCheckPending': '人机验证还在进行。稍等一下再试。',

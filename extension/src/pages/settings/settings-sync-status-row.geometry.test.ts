@@ -113,6 +113,13 @@ describe('settings-sync-status-row 几何契约', () => {
     expect(css).toMatch(/outline-offset:\s*-2px/)
   })
 
+  it('旋转经 --app-icon-animation（不被 AppIcon scoped animation:none 盖掉）', () => {
+    expect(css).toContain('--app-icon-animation: settings-sync-refresh-spin')
+    expect(css).not.toMatch(
+      /\.settings-sync-status-row__refresh--spinning\s+svg\s*\{[^}]*animation:/
+    )
+  })
+
   it('状态行与 toggle 同右内边距 --space-md', () => {
     expect(css).toMatch(
       /\.settings-group__status\.settings-sync-status-row\s*\{[^}]*padding-inline:\s*var\(--space-md\)/s

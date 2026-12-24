@@ -427,13 +427,16 @@ function buildWorkerEnvFile(env, optionalOverlay = {}, options = {}) {
   return renderEnvFile('Worker Runtime (development)', orderedKeys, output)
 }
 
-function buildWebsiteEnvFile(profile, env, options = {}) {
-  const omitKeychain = options.omitKeychainSecrets === true
-  const omitSet = omitKeychain ? new Set(DEV_KEYCHAIN_KEYS) : new Set()
+/**
+ * 官网生成 `.env.*`：**始终**写入 WEBSITE_KEYS 的 PUBLIC_* 目标键。
+ * 不跟 worker 一样 omit Keychain——Astro 客户端只认 `PUBLIC_*`；omit 后磁盘只剩
+ * API_BASE、钥匙串又只注入源键 `SUPABASE_*` → 登录 OAuth/Turnstile 静默缺配置。
+ * anon / sitekey 本属公开面，落盘到 gitignore 的 website/.env.* 符合约定。
+ */
+function buildWebsiteEnvFile(profile, env, _options = {}) {
   /** @type {Record<string,string>} */
   const websiteEnv = {}
   for (const [targetKey, sourceKey] of WEBSITE_KEYS) {
-    if (omitSet.has(sourceKey)) continue
     if (env[sourceKey]) websiteEnv[targetKey] = env[sourceKey]
   }
   return renderEnvFile(

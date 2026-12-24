@@ -1,5 +1,4 @@
 import type { Provider, Session } from '@supabase/supabase-js'
-import { t } from '../i18n/t'
 import {
   EMAIL_OTP_LENGTH,
   isCompleteOtpCode,
@@ -8,6 +7,9 @@ import {
   normalizeOtpCode
 } from './auth-email'
 import { getSupabase } from './supabase'
+
+export type { LoginAuthReasonCode, ClassifiedLoginAuthError } from './login-auth-error'
+export { classifyLoginAuthError, mapAuthUserError } from './login-auth-error'
 
 const providerMap: Record<'google' | 'microsoft', Provider> = {
   google: 'google',
@@ -57,6 +59,10 @@ export async function signInWithOAuth(provider: 'google' | 'microsoft') {
     }
   })
   if (error) throw error
+  // 正常会导航离开；若仍返回且无 url，视为跳转未发起
+  if (!data?.url) {
+    throw new Error('oauth redirect blocked: missing url')
+  }
   return data
 }
 
@@ -117,43 +123,4 @@ export async function verifyEmailOtp(rawEmail: string, rawToken: string): Promis
     throw new Error('Sign-in did not finish. Please try again.')
   }
   return data.session
-}
-
-/** 将 GoTrue / 网络错误压成登录页可读短句（细节打 console；文案走官网 i18n）。 */
-export function mapAuthUserError(
-  err: unknown,
-  fallback: string = t('login.error.generic')
-): string {
-  const message = err instanceof Error ? err.message : String(err || '')
-  const lower = message.toLowerCase()
-  if (!message) return fallback
-  // captcha_failed 等含 token 字样，须先于 OTP 文案匹配
-  if (lower.includes('captcha') || lower.includes('bot check')) {
-    return t('login.error.captcha')
-  }
-  if (
-    lower.includes('error sending') ||
-    lower.includes('sending magic link') ||
-    lower.includes('unexpected_failure')
-  ) {
-    return t('login.error.sendEmailFailed')
-  }
-  if (lower.includes('rate limit') || lower.includes('security purposes')) {
-    return t('login.error.rateLimited')
-  }
-  if (
-    lower.includes('otp_expired') ||
-    lower.includes('otp_disabled') ||
-    lower.includes('token has expired') ||
-    lower.includes('token is invalid') ||
-    lower.includes('invalid otp') ||
-    lower.includes('expired otp')
-  ) {
-    return t('login.error.otpInvalid')
-  }
-  if (lower.includes('valid email') || lower.includes('email address')) {
-    return t('login.error.invalidEmail')
-  }
-  console.warn('[auth] provider error', message)
-  return fallback
 }

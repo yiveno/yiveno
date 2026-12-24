@@ -192,6 +192,7 @@ const {
   syncStatusView,
   syncProgressPresentation,
   syncIconSpinning,
+  syncRuntime,
   syncRuntimeKnown,
   handleSyncStatusRefreshClick,
   savingMcpReadOnly,
@@ -521,8 +522,23 @@ const syncStatusText = computed(() => {
       }
       return t('settings_sync_now_working')
     }
-    case 'error':
+    case 'error': {
+      // 失败明示：有可映射 lastErrorCode 时说结果；否则通用「失败+点图标重试」
+      const code = syncRuntime.value?.lastErrorCode?.trim()
+      if (code === 'SYNC_INCREMENTAL_OFFLINE') {
+        return t('settings_error_sync_incremental_offline')
+      }
+      if (code === 'SYNC_INCREMENTAL_FAILED') {
+        return t('settings_error_sync_incremental')
+      }
+      if (code === 'SYNC_PULL_LIMIT_EXCEEDED') {
+        return t('settings_error_sync_pull_limit_exceeded')
+      }
+      if (code === 'SYNC_PULL_COUNT_MISMATCH') {
+        return t('settings_error_sync_pull_count_mismatch')
+      }
       return t('settings_sync_status_failed')
+    }
     case 'last': {
       const time = view.lastCompletedAt ? formatLocalizedDateTime(view.lastCompletedAt) : ''
       return time ? t('settings_sync_last_pulled', [time]) : t('settings_sync_never')

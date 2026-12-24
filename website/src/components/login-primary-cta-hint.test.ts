@@ -1,5 +1,6 @@
 /**
  * 登录主 CTA 禁用事前提示（UIUX-17）：按实际原因，不用笼统句。
+ * 空邮箱不得首屏报 invalidEmail；须失焦/提交。
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -19,5 +20,18 @@ describe('LoginForm primaryCtaDisabledHint（UIUX-17）', () => {
     expect(source).toContain('login.error.otpIncomplete')
     expect(source).toContain('login.error.botCheckPending')
     expect(source).toContain('login.error.turnstileNotConfigured')
+    expect(source).toContain('login.error.turnstileLoadFailed')
+  })
+
+  it('邮箱校验时机：失焦 / 提交 + shouldShowEmailInvalidHint', () => {
+    expect(source).toContain('@blur="onEmailBlur"')
+    expect(source).toContain('emailSubmitAttempted')
+    expect(source).toContain('shouldShowEmailInvalidHint')
+  })
+
+  it('OAuth 失败走 classifyLoginAuthError（带 reasonCode 日志）', () => {
+    expect(source).toContain('classifyLoginAuthError')
+    expect(source).toContain('reasonCode')
+    expect(source).toContain('flashAuthError')
   })
 })

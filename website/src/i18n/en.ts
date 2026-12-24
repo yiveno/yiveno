@@ -108,10 +108,18 @@ export const en = {
   'login.error.authError': 'Sign-in failed unexpectedly. Please try again.',
   'login.error.oauthError':
     "We couldn't finish sign-in with that provider. Try again or use email.",
+  'login.error.oauthRedirectBlocked':
+    "We couldn't open the sign-in page. Check your connection and try again, or use email.",
   'login.error.generic': 'Sign-in failed. Please try again.',
+  'login.error.supabaseNotConfigured':
+    "Sign-in isn't ready on this site yet. Try again later, or open Sign in from the extension after setup.",
+  'login.error.networkUnreachable':
+    "Couldn't reach the sign-in service. Check your connection and try again.",
   'login.error.turnstileNotConfigured':
     'Email sign-in bot check is not configured. Use Google / Microsoft, or ask the site owner to finish setup.',
-  'login.error.turnstileLoadFailed': 'Bot check failed to load. Try Google / Microsoft.',
+  'login.error.turnstileLoadFailed':
+    'Bot check failed to load. Try Google / Microsoft, or retry below.',
+  'login.error.turnstileRetry': 'Retry bot check',
   'login.error.checkSession': 'Could not check sign-in status. Refresh and try again.',
   'login.error.invalidEmail': 'Enter a valid email address.',
   'login.error.botCheckPending': 'Bot check is still running. Wait a moment and try again.',

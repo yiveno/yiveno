@@ -342,18 +342,19 @@ button.settings-privacy-banner__link {
   outline-offset: -2px;
 }
 
+/*
+ * AppIcon 以 --app-icon-animation 自管 animation；直接写 svg{animation}
+ * 会被 .app-icon 的 scoped 规则盖掉（正在取回时 icon 静止根因）。
+ */
 .settings-sync-status-row__refresh--spinning {
   cursor: default;
   pointer-events: none;
-}
-
-.settings-sync-status-row__refresh--spinning svg {
-  animation: settings-sync-refresh-spin var(--motion-duration-skel) linear infinite;
+  --app-icon-animation: settings-sync-refresh-spin var(--motion-duration-skel) linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .settings-sync-status-row__refresh--spinning svg {
-    animation: none;
+  .settings-sync-status-row__refresh--spinning {
+    --app-icon-animation: none;
   }
 }
 
