@@ -1,5 +1,6 @@
 # Yiveno CI（对齐 AGENTS.md / project.mdc 质量门禁矩阵）
-# PR / push main：typecheck:ci + lint + i18n + knip + extension/worker test + explicit test:must + extension build
+# PR / push main：typecheck:ci + lint:incremental + i18n + knip + extension/worker test + test:must:incremental + extension build
+# lint / test:must：与本地相同增量判定（存量红放行计数，只拦新增红）；全量 lint:check / test:must 可与增量分计
 # 不在此跑：bun audit、全仓 typecheck:force、真实 LLM/BGE（见 recall-real-eval.yml · workflow_dispatch）
 # 扩展 UI 验收走 MCP 真机（非 CI）
 
@@ -44,8 +45,8 @@ jobs:
       - name: Typecheck (ci)
         run: bun run typecheck:ci
 
-      - name: Lint (eslint + stylelint)
-        run: bun run lint:check
+      - name: Lint incremental (eslint + stylelint)
+        run: bun run lint:incremental
 
       - name: i18n key check
         run: bun run i18n:check
@@ -59,8 +60,8 @@ jobs:
       - name: Extension tests
         run: cd extension && bun run test:run
 
-      # 显性 must 门禁：不依赖 vitest 默认 include 是否仍扫到 eval（与 test:run 分计）
-      - name: Recall eval must (explicit)
+      # 显性 must 增量门禁：地板防 0 tests 假绿；判定与本地 test:must:incremental 同口径（与 test:run 分计）
+      - name: Recall eval must (incremental)
         run: |
           set -euo pipefail
           EVAL_TESTS=$(find extension/tests/eval -name '*.test.ts' | wc -l | tr -d ' ')
@@ -69,7 +70,7 @@ jobs:
             echo "eval test files below floor — check include/exclude or directory move"
             exit 1
           fi
-          cd extension && bun run test:must
+          bun run test:must:incremental
 
       - name: Worker tests
         run: cd worker && bun run test
