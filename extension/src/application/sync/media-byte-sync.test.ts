@@ -109,6 +109,16 @@ describe('media-byte-sync', () => {
     expect(work).toEqual([])
   })
 
+  it('mediaPushBackoff 未到期 → 零上传工作项', async () => {
+    const future = new Date(Date.now() + 60 * 60_000).toISOString()
+    getSyncPrefsMock.mockResolvedValue({
+      enabled: true,
+      mediaPushBackoff: { nextRetryAt: future, attemptCount: 2, lastErrorCode: 'r2_put_failed_403' }
+    })
+    const work = await collectMediaUploadWork(OWNER, 2)
+    expect(work).toEqual([])
+  })
+
   it('PUT R2 仅带预签 checksum header，不注入 content-type', async () => {
     const fetchMock = vi.fn(async () => new Response(null, { status: 200 }))
     global.fetch = fetchMock as typeof fetch

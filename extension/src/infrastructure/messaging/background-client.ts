@@ -950,9 +950,10 @@ export async function runIncrementalMemorySync(options?: {
   return sendBackgroundMessage<RunIncrementalMemorySyncResponse>({
     scope: 'background',
     type: 'RUN_INCREMENTAL_MEMORY_SYNC',
-    ...(options?.flushMediaUploadForSignOut === true
-      ? { payload: { flushMediaUploadForSignOut: true } }
-      : {})
+    payload: {
+      userInitiated: true,
+      ...(options?.flushMediaUploadForSignOut === true ? { flushMediaUploadForSignOut: true } : {})
+    }
   })
 }
 

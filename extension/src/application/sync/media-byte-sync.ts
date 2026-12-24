@@ -46,6 +46,11 @@ export function resetMediaQuotaBlockedForTests(): void {
   quotaBlockedUntilAck = false
 }
 
+/** 用户主动重试上传前：清内存侧配额熔断（与 mediaPushBackoff 持久退避一并由 handler 清）。 */
+export function clearMediaUploadRetryGate(): void {
+  quotaBlockedUntilAck = false
+}
+
 export function isMediaQuotaBlocked(): boolean {
   return quotaBlockedUntilAck
 }

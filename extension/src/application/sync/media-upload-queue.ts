@@ -4,6 +4,7 @@
 
 import { MEMORY_MEDIA_UPLOAD_CONCURRENCY } from '@/infrastructure/indexeddb/memory-media-types'
 import {
+  clearMediaUploadRetryGate,
   collectMediaUploadWork,
   isMediaQuotaBlocked,
   pushPendingMediaRefs,
@@ -12,7 +13,7 @@ import {
 import { hasAckedImageSyncPrivacy } from '@/core/identity/privacy-prefs'
 import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
 import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service'
-import { getSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
+import { getSyncPrefs, patchSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
 import { isProActiveFromSnapshot } from '@/infrastructure/identity/subscription-service'
 import { recordExtensionMediaSyncProbe } from '@/infrastructure/sync/media-sync-probe'
 import { logger } from '@/infrastructure/logging/logger'
@@ -134,6 +135,8 @@ export async function flushMediaUploadQueueForSignOut(): Promise<FlushMediaUploa
     }
   }
 
+  await patchSyncPrefs({ mediaPushBackoff: undefined })
+  clearMediaUploadRetryGate()
   recordExtensionMediaSyncProbe('sign_out_flush_started')
   const ownerId = binding.accountId
   let rounds = 0

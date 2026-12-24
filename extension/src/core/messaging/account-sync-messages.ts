@@ -436,6 +436,8 @@ export type RunIncrementalMemorySyncMessage = {
   /** 退出同步后清空：增量成功后阻塞冲刷媒体上传队列。 */
   payload?: {
     flushMediaUploadForSignOut?: boolean
+    /** UI「立即同步」/ 退出同步：清除媒体上传 mediaPushBackoff，避免静默空队列。 */
+    userInitiated?: boolean
   }
 }
 

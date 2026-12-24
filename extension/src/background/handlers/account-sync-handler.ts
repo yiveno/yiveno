@@ -100,7 +100,7 @@ import { hasAckedBaseSyncPrivacy, hasAckedImageSyncPrivacy } from '@/core/identi
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { countSignOutImageBuckets } from '@/application/sync/sign-out-image-counts'
 import { summarizeMediaByteSyncSurface } from '@/application/sync/media-byte-sync-surface'
-import { isMediaQuotaBlocked } from '@/application/sync/media-byte-sync'
+import { clearMediaUploadRetryGate, isMediaQuotaBlocked } from '@/application/sync/media-byte-sync'
 import { runMediaRefPullRound } from '@/application/sync/media-byte-sync-pull'
 import { kickMediaDownloadQueue } from '@/application/sync/media-download-queue'
 import {
@@ -1976,10 +1976,14 @@ async function loadLocalItemsForIncrementalSync(input: {
  */
 export function handleIncrementalMemorySync(options?: {
   flushMediaUploadForSignOut?: boolean
+  userInitiated?: boolean
 }): Promise<RunIncrementalMemorySyncResponse> {
+  const clearMediaPushBackoff =
+    options?.userInitiated === true || options?.flushMediaUploadForSignOut === true
   return enqueueMemorySyncLifecycle(() =>
     handleIncrementalMemorySyncUnlocked({
-      flushMediaUploadForSignOut: options?.flushMediaUploadForSignOut === true
+      flushMediaUploadForSignOut: options?.flushMediaUploadForSignOut === true,
+      clearMediaPushBackoff
     })
   )
 }
@@ -2003,6 +2007,8 @@ async function handleIncrementalMemorySyncUnlocked(options?: {
   skipSettleOnSuccess?: boolean
   /** 退出同步后清空：摘录增量成功后阻塞冲刷媒体字节队列。 */
   flushMediaUploadForSignOut?: boolean
+  /** 用户主动同步：清 mediaPushBackoff，闹钟路径不置位。 */
+  clearMediaPushBackoff?: boolean
 }): Promise<RunIncrementalMemorySyncResponse> {
   const epochAtStart = memorySyncEnableEpoch
   const bindingAtStart = await getAccountBinding()
@@ -2016,6 +2022,18 @@ async function handleIncrementalMemorySyncUnlocked(options?: {
       ok: false,
       errorCode: 'SYNC_INCREMENTAL_FAILED',
       error: 'sync_disabled'
+    }
+  }
+
+  if (options?.clearMediaPushBackoff === true) {
+    clearMediaUploadRetryGate()
+    if (prefsAtStart.mediaPushBackoff) {
+      await patchSyncPrefs({ mediaPushBackoff: undefined })
+      logger.info('MemorySync', '用户发起同步：已清除媒体上传退避', {
+        previousRetryAt: prefsAtStart.mediaPushBackoff.nextRetryAt,
+        attemptCount: prefsAtStart.mediaPushBackoff.attemptCount,
+        lastErrorCode: prefsAtStart.mediaPushBackoff.lastErrorCode
+      })
     }
   }
 
