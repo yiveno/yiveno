@@ -24,6 +24,11 @@ import { registerMemoryCloudSyncAlarmListener } from '@/background/listeners/mem
 import { registerOmniboxListeners } from '@/background/listeners/omnibox'
 import { registerSelectionToolbarKeepaliveListener } from '@/background/listeners/selection-toolbar-keepalive'
 import { clearLegacyAnonymousDeviceSessionIfNeeded } from '@/application/auth/clear-legacy-anonymous-device-session'
+import { enqueueDeviceInvalidRemap } from '@/application/auth/device-invalid-remap'
+import { setDeviceInvalidRemapPort } from '@/infrastructure/auth/device-invalid-remap-port'
+
+// SW 入口加载本模块时即挂上端口，避免 context 401 早于 essential bootstrap
+setDeviceInvalidRemapPort(enqueueDeviceInvalidRemap)
 import { resumePendingVaultPurge } from '@/application/identity/resume-pending-vault-purge'
 import { clearLegacyAuthSessionIfNeeded } from '@/infrastructure/auth/clear-legacy-auth-session'
 import { ensureDeviceSessionReady } from '@/infrastructure/auth/ensure-device-session-ready'

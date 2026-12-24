@@ -23,6 +23,10 @@ import AppEmptyState from '@/ui/AppEmptyState.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppPageHeader from '@/ui/AppPageHeader.vue'
+import {
+  handlePageHeaderOpenProbeConsole,
+  handlePageHeaderSignIn
+} from '@/pages/shared/page-header-auth-actions'
 import AppScrollJump from '@/ui/AppScrollJump.vue'
 import AppToastHost from '@/ui/AppToastHost.vue'
 import { useAppToast } from '@/ui/use-app-toast'
@@ -200,7 +204,13 @@ onMounted(() => {
   <AppScrollJump target="document" />
   <main class="review-shell">
     <header class="review-header">
-      <AppPageHeader current="none" class="review-header-top" @navigate-error="showToastError" />
+      <AppPageHeader
+        current="none"
+        class="review-header-top"
+        @navigate-error="showToastError"
+        @sign-in="() => handlePageHeaderSignIn(showToastError)"
+        @open-probe-console="() => handlePageHeaderOpenProbeConsole(showToastError)"
+      />
       <h1 class="review-title ui-page-title">{{ t('review_title') }}</h1>
       <p class="review-subtitle">{{ t('review_subtitle') }}</p>
     </header>

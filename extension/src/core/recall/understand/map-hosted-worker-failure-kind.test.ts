@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { classifyExpectedFailureFamily } from '@/dev/link-failure-rate/expected-cause'
+import { classifyExpectedFailureFamily } from '@/infrastructure/debug/link-failure-rate/expected-cause'
 import {
   HOSTED_WORKER_FAILURE_KINDS,
   mapHostedWorkerFailureKind,

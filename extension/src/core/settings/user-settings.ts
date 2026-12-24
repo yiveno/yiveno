@@ -12,7 +12,6 @@ import {
   deriveSelectionToolbarEnabled,
   sanitizeSelectionToolbarActions
 } from '@/core/settings/selection-toolbar-actions'
-import { logger } from '@/infrastructure/logging/logger'
 
 export type { UserSettings } from '@/core/settings/user-settings-model'
 export {
@@ -228,11 +227,6 @@ export function parseUserSettings(value: unknown): UserSettings {
     delete merged.preferredName
     // 划选动作：未知 id 丢弃、重复去重、缺 find 插第二位；允许全关
     let actionsSanitized = sanitizeSelectionToolbarActions(merged.selectionToolbarActions)
-    if (actionsSanitized.usedFallback) {
-      logger.warn('Settings', '划选动作表缺字段或非法，读路径回落默认', {
-        reason: 'selection_toolbar_actions_missing_or_invalid'
-      })
-    }
     // 旧总开关 false → 全取消保序（字段退役派生）
     if (raw.selectionToolbarEnabled === false) {
       actionsSanitized = {
@@ -240,9 +234,6 @@ export function parseUserSettings(value: unknown): UserSettings {
         actions: applySelectionToolbarEnabledFalseMigration(actionsSanitized.actions),
         allHidden: true
       }
-      logger.warn('Settings', '旧划选总开关 false 已迁移为动作全取消', {
-        reason: 'selection_toolbar_enabled_false_migrated'
-      })
     }
     merged.selectionToolbarActions = actionsSanitized.actions
     merged.selectionToolbarEnabled = deriveSelectionToolbarEnabled(actionsSanitized.actions)

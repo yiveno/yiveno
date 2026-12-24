@@ -33,7 +33,7 @@ import {
   shouldDiscardStaleEpochWrite,
   shouldDiscardStaleSessionWrite
 } from '@/infrastructure/auth/session-epoch-guard'
-import { enqueueDeviceInvalidRemap } from '@/application/auth/device-invalid-remap'
+import { requestDeviceInvalidRemap } from '@/infrastructure/auth/device-invalid-remap-port'
 import { markAuthValidatedNow } from '@/infrastructure/auth/auth-validation-timestamp'
 import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
 import {
@@ -440,7 +440,7 @@ async function handleContext401(
   if (device && binding && isSessionEpochCurrent(epochAtStart)) {
     try {
       // 串行队列内复核 token/binding；确认仍是旧号后才清信封（含兼容键）
-      await enqueueDeviceInvalidRemap({
+      await requestDeviceInvalidRemap({
         deviceSession: device,
         accountId: binding.accountId,
         reason: error.code

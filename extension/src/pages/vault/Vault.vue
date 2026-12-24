@@ -87,6 +87,10 @@ import { resolveVaultBookmarkEmptyCopyKind } from '@/pages/vault/vault-bookmark-
 import AppAnimatedNumber from '@/ui/AppAnimatedNumber.vue'
 import { splitI18nAroundSubstitution } from '@/ui/app-animated-number'
 import AppPageHeader from '@/ui/AppPageHeader.vue'
+import {
+  handlePageHeaderOpenProbeConsole,
+  handlePageHeaderSignIn
+} from '@/pages/shared/page-header-auth-actions'
 import AppScrollJump from '@/ui/AppScrollJump.vue'
 import {
   shouldClearExcerptListLoading,
@@ -1853,7 +1857,13 @@ onUnmounted(() => {
   <AppToastHost />
   <main class="vault-shell">
     <header class="vault-header">
-      <AppPageHeader current="vault" class="vault-header-top" @navigate-error="showToastError" />
+      <AppPageHeader
+        current="vault"
+        class="vault-header-top"
+        @navigate-error="showToastError"
+        @sign-in="() => handlePageHeaderSignIn(showToastError)"
+        @open-probe-console="() => handlePageHeaderOpenProbeConsole(showToastError)"
+      />
       <h1 class="vault-title ui-page-title">{{ t('vault_title') }}</h1>
       <p class="vault-subtitle">{{ t('vault_subtitle') }}</p>
     </header>

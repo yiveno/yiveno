@@ -15,7 +15,7 @@ import { selectMemoryItemsToPush } from '@/core/memory/select-memory-items-to-pu
 import { scheduleEmbeddingMaintenanceAfterCloudPull } from '@/application/memory/ensure-memory-embedding-maintenance'
 import type { RunIncrementalMemorySyncResponse } from '@/core/messaging/account-sync-messages'
 import { readBrowserOnline } from '@/infrastructure/browser/browser-online'
-import { maybeEnqueueFormalSession401Remap } from '@/infrastructure/auth/formal-session-401-remap'
+import { maybeEnqueueFormalSession401Remap } from '@/application/auth/formal-session-401-remap'
 import {
   getAccountBinding,
   getOrCreateLocalProfile

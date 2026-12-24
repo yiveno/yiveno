@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { HostedCompleteError } from '@/core/recall/understand/clue-llm-failure-kind'
-import { classifyExpectedFailureFamily } from '@/dev/link-failure-rate/expected-cause'
+import { classifyExpectedFailureFamily } from '@/infrastructure/debug/link-failure-rate/expected-cause'
 import { setLinkFailureRateHook } from '@/infrastructure/dev-hooks/link-failure-rate-hook'
 import {
   createHostedClueUnderstandApiCompleter,

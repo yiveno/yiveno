@@ -97,7 +97,7 @@ import {
   parseGetAiHostedQuotaPayload,
   parseUpdateUserSettingsPayload
 } from '@/core/messaging/settings-messages'
-import { handleDebugBackgroundMessage } from '@/dev/probe/debug-dev-handler'
+import { handleDebugBackgroundMessage } from '@/infrastructure/debug/probe/debug-dev-handler'
 import {
   handleAuthSignIn,
   handleAuthSignOut,

@@ -114,7 +114,8 @@ describe('applyIncomingDeviceSession', () => {
 
     await applyIncomingDeviceSession({
       deviceSession: session,
-      bindAccountId: session.userId
+      bindAccountId: session.userId,
+      clearAccountScopedCaches: clearAllAccountScopedCachesMock
     })
 
     expect(order).toEqual([
@@ -149,7 +150,8 @@ describe('applyIncomingDeviceSession', () => {
 
     await applyIncomingDeviceSession({
       deviceSession: session,
-      bindAccountId: session.userId
+      bindAccountId: session.userId,
+      clearAccountScopedCaches: clearAllAccountScopedCachesMock
     })
 
     expect(bumpSessionEpochMock).toHaveBeenCalledWith('account_switch')
@@ -167,7 +169,8 @@ describe('applyIncomingDeviceSession', () => {
 
     await applyIncomingDeviceSession({
       deviceSession: session,
-      bindAccountId: session.userId
+      bindAccountId: session.userId,
+      clearAccountScopedCaches: clearAllAccountScopedCachesMock
     })
 
     expect(bumpSessionEpochMock).toHaveBeenCalledWith('account_bind')

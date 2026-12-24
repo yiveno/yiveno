@@ -15,7 +15,7 @@ import {
   revokeAccountDeviceRemote,
   type AccountDeviceRow
 } from '@/infrastructure/identity/account-devices-api-client'
-import { maybeEnqueueFormalSession401Remap } from '@/infrastructure/auth/formal-session-401-remap'
+import { maybeEnqueueFormalSession401Remap } from '@/application/auth/formal-session-401-remap'
 import { createBillingPortalSession } from '@/infrastructure/identity/billing-portal-api-client'
 import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'

@@ -10,13 +10,19 @@ import { resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
+import {
+  assertAfterCardsTrioBoxSource,
+  assertRecallConversationChromeSlotSource
+} from '@/pages/cls-chrome-slot-source.assertions'
+
 function readSrc(relFromPages: string): string {
   return readFileSync(resolve(import.meta.dirname, relFromPages), 'utf8')
 }
 
 describe('CLS 槽 · 1 SidePanel 空槽清理（DEF-12/13/14）', () => {
   it('0 横幅时栈不占高：模板条件挂载 + 无恒在 min-height', () => {
-    const vue = readSrc('sidepanel/SidePanel.vue')
+    const vue = readSrc('sidepanel/components/SidePanelBannerStack.vue')
+    const css = readSrc('sidepanel/sidepanel-shell.css')
     // 红绿：写回恒在栈 / 定高空槽 min-height → 红
     expect(vue).toMatch(
       /v-if="renderedBannerIds\.length\s*>\s*0"[\s\S]*?data-testid="recall-banner-stack"/
@@ -24,25 +30,26 @@ describe('CLS 槽 · 1 SidePanel 空槽清理（DEF-12/13/14）', () => {
     expect(vue).toContain('data-testid="recall-banner-more-slot"')
     expect(vue).toMatch(/v-if="showBannerMoreRow"[\s\S]*?data-testid="recall-banner-more-slot"/)
     // 禁止栈规则块内写回 min-height 锁空（[^}] 限本选择器）
-    expect(vue).not.toMatch(/\.recall-banner-stack\s*\{[^}]*min-height\s*:/)
+    expect(css).not.toMatch(/\.recall-banner-stack\s*\{[^}]*min-height\s*:/)
     // 有横幅时仍有上限（按含 CTA 实高预算，禁止写回 42.8 级 caption 单行预算冒充）
-    expect(vue).toMatch(/\.recall-banner-stack\s*\{[^}]*max-height:\s*calc\(/)
-    expect(vue).toMatch(/--recall-banner-row-height:\s*62px/)
-    expect(vue).toMatch(/\.recall-banner-stack__body\s*\{[\s\S]*?overflow:\s*hidden\s+auto/)
+    expect(css).toMatch(/\.recall-banner-stack\s*\{[^}]*max-height:\s*calc\(/)
+    expect(css).toMatch(/--recall-banner-row-height:\s*62px/)
+    expect(css).toMatch(/\.recall-banner-stack__body\s*\{[\s\S]*?overflow:\s*hidden\s+auto/)
   })
 
   it('离线 composer hint：在线不渲染；dock 初值非 120px 旧空槽预算', () => {
-    const vue = readSrc('sidepanel/SidePanel.vue')
-    expect(vue).toMatch(
+    const dock = readSrc('sidepanel/components/SidePanelFloatDock.vue')
+    const css = readSrc('sidepanel/sidepanel-shell.css')
+    expect(dock).toMatch(
       /v-if="showOfflineBanner"[\s\S]*?data-testid="recall-offline-composer-hint-slot"/
     )
     // 禁止空 p 定高槽（在线占高）
-    expect(vue).not.toMatch(/<!-- 离线 composer 提示定高槽：无文案时空槽/)
-    expect(vue).not.toMatch(/--recall-dock-clearance:\s*120px/)
+    expect(dock).not.toMatch(/<!-- 离线 composer 提示定高槽：无文案时空槽/)
+    expect(css).not.toMatch(/--recall-dock-clearance:\s*120px/)
     // 在线常态理论总高下限 96px；高度改 CSS anchor-size，无 RO
-    expect(vue).toMatch(/--recall-dock-clearance:\s*max\(\s*96px/)
-    expect(vue).toMatch(/anchor-size\(--recall-float-dock height/)
-    expect(vue).toMatch(/anchor-name:\s*--recall-float-dock/)
+    expect(css).toMatch(/--recall-dock-clearance:\s*max\(\s*96px/)
+    expect(css).toMatch(/anchor-size\(--recall-float-dock height/)
+    expect(dock).toMatch(/anchor-name:\s*--recall-float-dock/)
   })
 
   it('Side Panel 无结果导出入口（只找不导出）', () => {
@@ -56,7 +63,7 @@ describe('CLS 槽 · 1 SidePanel 空槽清理（DEF-12/13/14）', () => {
   })
 
   it('固定容器 pending/ready：greeting 盒高与 vault unknown 占位表达式恒等', () => {
-    const vue = readSrc('sidepanel/SidePanel.vue')
+    const vue = readSrc('sidepanel/components/SidePanelEmptyState.vue')
     // greeting-slot 单行定高（text-display × leading-tight = 36.4px）
     const greetingHeight =
       /height:\s*calc\(\s*var\(--text-display\)\s*\*\s*var\(--leading-tight\)\s*\)/
@@ -160,7 +167,7 @@ describe('CLS 槽 · GS 书签授权卡无 sync 建议卡', () => {
 
 describe('CLS 槽 · Settings DEF-03~09', () => {
   it('DEF-03：本机快照定拓扑；登录行 min-height 对齐 caption×relaxed', () => {
-    const page = readSrc('settings/use-settings-page.ts')
+    const page = readSrc('settings/use-settings-page-lifecycle.ts')
     const css = readSrc('settings/settings-panel.css')
     // 红绿：拿掉 hydrateAuthTopologyFromLocalSnapshot → 红
     expect(page).toMatch(/hydrateAuthTopologyFromLocalSnapshot/)
@@ -218,7 +225,7 @@ describe('CLS 槽 · Settings DEF-03~09', () => {
   })
 
   it('DEF-08：快捷键静态行首帧；异步只填键位', () => {
-    const page = readSrc('settings/use-settings-page.ts')
+    const page = readSrc('settings/use-settings-page-shell.ts')
     expect(page).toMatch(/STATIC_SETTINGS_COMMAND_NAMES|OPEN_RECALL_ACTION_COMMAND/)
     expect(page).toMatch(/EXTENSION_COMMAND_IDS/)
     // commandRows 不以空 commands 数组为唯一来源
@@ -418,7 +425,7 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
   })
 
   it('DEF-10：设置布尔走本机快照首帧定拓扑', () => {
-    const page = readSrc('settings/use-settings-page.ts')
+    const page = readSrc('settings/use-settings-page-lifecycle.ts')
     expect(page).toMatch(/hydrateSettingsTogglesFromLocalSnapshot/)
     expect(page).toMatch(/getUserSettings/)
     expect(page).toMatch(/void hydrateSettingsTogglesFromLocalSnapshot\(\)/)
@@ -432,10 +439,11 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
 
   it('DEF-16：review 入口合法容器 + 定高；印象摘要预留行高', () => {
     const panel = readSrc('sidepanel/SidePanel.vue')
+    const css = readSrc('sidepanel/sidepanel-shell.css')
     const conv = readSrc('sidepanel/components/RecallConversation.vue')
     expect(panel).toMatch(/<div class="recall-review-entry">/)
     expect(panel).not.toMatch(/<p class="recall-review-entry">/)
-    expect(panel).toMatch(/\.recall-review-entry\s*\{[\s\S]*?min-height:\s*32px/)
+    expect(css).toMatch(/\.recall-review-entry\s*\{[\s\S]*?min-height:\s*32px/)
     expect(conv).toMatch(
       /\.portrait-summary__summary\s*\{[\s\S]*?min-height:\s*calc\(\s*var\(--text-body\)/
     )
@@ -538,8 +546,7 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
 
   it('DEF-28 / H22 / 五轮+六轮：三槽门+邻域同门；chrome-reserve 共用后释放；禁 turn cv', () => {
     const conv = readSrc('sidepanel/components/RecallConversation.vue')
-    const sidePanel = readSrc('sidepanel/SidePanel.vue')
-    // H22 残余：挂载门含 saneFusionPending / sanePlaceholderCount；禁仅 hasAssistantResultCards
+    const sidePanelCss = readSrc('sidepanel/sidepanel-shell.css')
     expect(conv).toMatch(
       /function shouldMountAfterCardsChrome\(turn: AssistantTurn\): boolean \{[\s\S]*?saneFusionPending/
     )
@@ -550,87 +557,11 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
       /function shouldMountAfterCardsChrome\(turn: AssistantTurn\): boolean \{\s*return hasAssistantResultCards\(turn\)\s*\}/
     )
     expect(conv).not.toMatch(/shouldMountAfterCardsChrome[\s\S]{0,160}!turn\.saneFusionPending/)
-    // 五轮①：pending 不走 4.5rem×5；candidatesReserveCount 冻结 pageSize；chrome-reserve 共用
-    expect(conv).toMatch(/function candidatesReserveCount\(turn: AssistantTurn\): number/)
-    expect(conv).toMatch(/Math\.max\(filled,\s*RECALL_RESULT_PAGE_SIZE\)/)
-    expect(conv).toMatch(
-      /function usesSaneCandidateGeometryLock\(turn: AssistantTurn\): boolean \{[\s\S]*?saneFusionPending[\s\S]*?return false/
-    )
-    expect(conv).not.toMatch(
-      /\.assistant-turn-candidates--sane-geometry\s*\{[\s\S]*?height:\s*calc\(\s*4\.5rem\s*\*\s*5/
-    )
-    expect(conv).not.toMatch(
-      /\.assistant-turn-candidates--sane-geometry-floor\s*\{[\s\S]*?min-height:\s*calc\(\s*4\.5rem\s*\*\s*5/
-    )
-    expect(conv).toMatch(/usesSaneCandidateGeometryFloor/)
-    expect(conv).toMatch(/assistant-turn-candidates--sane-screening/)
-    expect(conv).toMatch(
-      /\.assistant-turn-candidates--sane-screening\s*>\s*li[\s\S]*?max-height:\s*4\.5rem/
-    )
-    // 五轮②：邻域与三槽同门
-    expect(conv).toMatch(
-      /v-if="shouldMountAfterCardsChrome\(turn\)"[\s\S]*?data-recall-neighborhood-anchor/
-    )
-    expect(conv).not.toMatch(
-      /v-if="hasAssistantResultCards\(turn\)"[\s\S]*?data-recall-neighborhood-anchor/
-    )
-    // 回合级：理解行（chip+计数）min-height 同帧；禁旧单行 caption 锁高 / contain:size 裁 chip
-    expect(conv).toMatch(/data-testid="assistant-turn-leading"/)
-    const leadingRule = conv.match(/\.assistant-turn-leading\s*\{[^}]*\}/)?.[0]
-    expect(leadingRule).toBeTruthy()
-    expect(leadingRule).toMatch(
-      /min-height:\s*calc\(\s*var\(--echo-chip-row\)\s*\+\s*var\(--space-2xs\)\s*\+\s*var\(--echo-count-row\)\s*\)/
-    )
-    expect(leadingRule).not.toMatch(/contain:\s*size/)
-    expect(conv).not.toMatch(/\.conversation-turn\s*\{[\s\S]*?content-visibility:\s*auto/)
-    expect(conv).not.toMatch(/contain-intrinsic-size:\s*auto\s+120px/)
+    assertRecallConversationChromeSlotSource(conv, sidePanelCss)
     expect(conv).not.toMatch(
       /\.conversation-turn--assistant:has\(\[data-recall-neighborhood-anchor\]\)\s*\{[\s\S]*?content-visibility/
     )
-    // 六轮③：.recall-body 规则体禁属性行 overflow-anchor:none（注释可提，禁整树 none）
-    {
-      const bodyBlock = sidePanel.match(/\.recall-body\s*\{[\s\S]*?\n\}/)?.[0]
-      expect(bodyBlock).toBeTruthy()
-      expect(bodyBlock).not.toMatch(/^\s*overflow-anchor:\s*none\s*;/m)
-    }
-    // 四轮/五轮：chrome-reserve = height 定高 + 残差 token（禁仅 min-height / 禁 9rem 盲预算）
-    expect(conv).toMatch(/usesCandidatesChromeReserve/)
-    expect(conv).toMatch(/assistant-turn-candidates--chrome-reserve/)
-    expect(conv).toMatch(
-      /--recall-candidate-slot-top:\s*calc\([\s\S]*?var\(--text-body\)\s*\*\s*var\(--leading-relaxed\)\s*\*\s*4/
-    )
-    expect(conv).toMatch(
-      /--recall-candidate-slot-compact:\s*calc\([\s\S]*?var\(--text-meta\)\s*\*\s*var\(--leading-relaxed\)\s*\*\s*2/
-    )
-    expect(conv).toMatch(/--recall-candidate-residual-note-top/)
-    expect(conv).toMatch(/--recall-candidate-residual-open-source/)
-    expect(conv).toMatch(/data-cls-chrome-reserve/)
-    // 六轮 / card-gap：仅 SANE pending/retain 定高；直达 ready 不挂；settled 释放
-    expect(conv).toMatch(/CHROME_RESERVE_RELEASE_MS\s*=\s*64/)
-    expect(conv).toMatch(/function scheduleChromeReserveRelease\(turn: AssistantTurn\)/)
-    expect(conv).toMatch(/chromeReserveReleasedIds/)
-    expect(conv).toMatch(
-      /function usesCandidatesChromeReserve\(turn: AssistantTurn\): boolean \{[\s\S]*?saneFusionPending \|\| turn\.saneGeometryRetain/
-    )
-    expect(conv).toMatch(/data-cls-chrome-anchor/)
-    expect(conv).toMatch(/\.assistant-turn-candidates\s*\{[\s\S]*?align-content:\s*start/)
-    {
-      const reserveBlock = conv.match(
-        /\.assistant-turn-candidates--chrome-reserve\s*\{[\s\S]*?\n\}/
-      )?.[0]
-      expect(reserveBlock).toBeTruthy()
-      expect(reserveBlock).toMatch(/\bheight:\s*calc\(/)
-      expect(reserveBlock).toMatch(/overflow:\s*hidden/)
-      expect(reserveBlock).toMatch(/align-content:\s*start/)
-      expect(reserveBlock).toMatch(/overflow-anchor:\s*none/)
-      expect(reserveBlock).not.toMatch(/^\s*min-height:\s*calc\(/m)
-    }
-    expect(conv).toMatch(/\.assistant-turn-show-more\s*\{[\s\S]*?overflow-anchor:\s*auto/)
-    expect(conv).toMatch(/\.assistant-turn-copy--after-cards\s*\{[\s\S]*?overflow-anchor:\s*auto/)
-    expect(conv).toMatch(/\.assistant-turn-quick-feedback\s*\{[\s\S]*?overflow-anchor:\s*auto/)
-    expect(conv).not.toMatch(/--recall-candidate-slot-top,\s*9rem/)
     expect(conv).not.toMatch(/--recall-candidate-slot-compact,\s*5\.25rem/)
-    expect(conv).toMatch(/--recall-candidates-n/)
     expect(conv).toMatch(
       /v-if="shouldMountAfterCardsChrome\(turn\)"[\s\S]*?data-testid="assistant-turn-after-cards"/
     )
@@ -640,37 +571,24 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
     expect(conv).toMatch(
       /v-if="shouldMountAfterCardsChrome\(turn\)"[\s\S]*?data-testid="assistant-turn-show-more"/
     )
-    // show-more：禁仅靠 canShowMore 晚挂（无定高槽）
     expect(conv).not.toMatch(
       /v-if="canShowMore\(turn\)\s*\|\|\s*visibleCapNoteLabel\(turn\)"[\s\S]*?assistant-turn-show-more/
     )
-    // pending / ready 同表达式盒高（只填充不撑高）；min/max + contain 防 grid 内容撑行
     expect(conv).toMatch(
       /\.assistant-turn-show-more\s*\{[\s\S]*?height:\s*calc\(\s*var\(--space-2xs\)\s*\+\s*var\(--space-xl\)\s*\+\s*var\(--space-2xs\)\s*\)/
     )
-    expect(conv).toMatch(/\.assistant-turn-show-more\s*\{[\s\S]*?min-height:\s*calc/)
-    expect(conv).toMatch(/\.assistant-turn-show-more\s*\{[\s\S]*?max-height:\s*calc/)
-    expect(conv).toMatch(/\.assistant-turn-show-more\s*\{[\s\S]*?box-sizing:\s*border-box/)
-    expect(conv).toMatch(/\.assistant-turn-show-more\s*\{[\s\S]*?contain:\s*size\s+layout/)
     expect(conv).toMatch(/\.assistant-turn-show-more\s*\{[\s\S]*?flex-wrap:\s*nowrap/)
     expect(conv).not.toMatch(
       /\.assistant-turn-show-more\s*\{[^}]*36px|\.assistant-turn-show-more\s*\{[^}]*32px/
     )
+    assertAfterCardsTrioBoxSource(conv)
     expect(conv).toMatch(
       /\.assistant-turn-copy--after-cards\s*\{[\s\S]*?height:\s*calc\(\s*var\(--text-meta\)\s*\*\s*var\(--leading-relaxed\)\s*\*\s*2\s*\)/
     )
-    expect(conv).toMatch(/\.assistant-turn-copy--after-cards\s*\{[\s\S]*?min-height:\s*calc/)
-    expect(conv).toMatch(/\.assistant-turn-copy--after-cards\s*\{[\s\S]*?max-height:\s*calc/)
-    expect(conv).toMatch(/\.assistant-turn-copy--after-cards\s*\{[\s\S]*?contain:\s*size\s+layout/)
-    expect(conv).toMatch(/\.assistant-turn-copy--after-cards\s*\{[\s\S]*?white-space:\s*normal/)
     expect(conv).toMatch(/\.assistant-turn-copy--after-cards\s*\{[\s\S]*?line-clamp:\s*2/)
     expect(conv).toMatch(
       /\.assistant-turn-quick-feedback\s*\{[\s\S]*?height:\s*calc\(\s*var\(--space-xl\)\s*\+\s*var\(--space-2xs\)\s*\)/
     )
-    expect(conv).toMatch(/\.assistant-turn-quick-feedback\s*\{[\s\S]*?min-height:\s*calc/)
-    expect(conv).toMatch(/\.assistant-turn-quick-feedback\s*\{[\s\S]*?max-height:\s*calc/)
-    expect(conv).toMatch(/\.assistant-turn-quick-feedback\s*\{[\s\S]*?box-sizing:\s*border-box/)
-    expect(conv).toMatch(/\.assistant-turn-quick-feedback\s*\{[\s\S]*?contain:\s*size\s+layout/)
     expect(conv).toMatch(/\.assistant-turn-quick-feedback\s*\{[\s\S]*?flex-wrap:\s*nowrap/)
     expect(conv).not.toMatch(/\.assistant-turn-quick-feedback\s*\{[^}]*32px/)
     expect(conv).not.toMatch(/\.assistant-turn-pill\s*\{[^}]*min-height:\s*32px/)

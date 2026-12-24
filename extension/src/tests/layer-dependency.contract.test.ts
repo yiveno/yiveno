@@ -9,7 +9,7 @@
  * 不 import 被扫源码、不依赖 dist。
  *
  * 层映射单点：LAYER_MAP / resolveLogicalLayer —— ui 现址 src/ui；
- * infrastructure/{messaging,i18n,logging} 为横切子层常量。
+ * infrastructure/{messaging,i18n,logging,debug} 为横切子层常量。
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
@@ -33,14 +33,16 @@ const LAYER_MAP = {
   crossCuttingPrefixes: [
     'infrastructure/messaging/',
     'infrastructure/i18n/',
-    'infrastructure/logging/'
+    'infrastructure/logging/',
+    'infrastructure/debug/'
   ] as const
 } as const
 
 const CROSS_CUTTING_LAYERS = new Set([
   'infrastructure/messaging',
   'infrastructure/i18n',
-  'infrastructure/logging'
+  'infrastructure/logging',
+  'infrastructure/debug'
 ])
 
 const KNOWN_TOPS = new Set([
@@ -74,43 +76,53 @@ type PreciseEdgeAllow = {
  */
 const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
   {
-    from: 'content/selection-toolbar/main.ts',
+    from: 'content/selection-toolbar/region-capture.ts',
+    to: 'ui/color-mode/apply-color-scheme',
+    tier: '框架无关原语存量'
+  },
+  {
+    from: 'content/selection-toolbar/selection-toolbar-actions-region.ts',
     to: 'infrastructure/browser/active-tab-reader',
     tier: '随改动收敛'
   },
   {
-    from: 'content/selection-toolbar/main.ts',
-    to: 'infrastructure/browser/selection-context-page',
+    from: 'content/selection-toolbar/selection-toolbar-actions.ts',
+    to: 'infrastructure/browser/active-tab-reader',
     tier: '随改动收敛'
   },
   {
-    from: 'content/selection-toolbar/main.ts',
+    from: 'content/selection-toolbar/selection-toolbar-actions.ts',
     to: 'infrastructure/storage/first-recall-onboarding-storage',
     tier: '随改动收敛'
   },
   {
-    from: 'content/selection-toolbar/main.ts',
+    from: 'content/selection-toolbar/selection-toolbar-events.ts',
+    to: 'infrastructure/browser/active-tab-reader',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'content/selection-toolbar/selection-toolbar-render-panels.ts',
+    to: 'infrastructure/browser/active-tab-reader',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'content/selection-toolbar/selection-toolbar-render.ts',
+    to: 'infrastructure/browser/active-tab-reader',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'content/selection-toolbar/selection-toolbar-render.ts',
     to: 'ui/color-mode/apply-accent-preference',
     tier: '框架无关原语存量'
   },
   {
-    from: 'content/selection-toolbar/main.ts',
+    from: 'content/selection-toolbar/selection-toolbar-render.ts',
     to: 'ui/color-mode/apply-color-scheme',
     tier: '框架无关原语存量'
   },
   {
-    from: 'content/selection-toolbar/main.ts',
-    to: 'ui/icons/icon-paths',
-    tier: '框架无关原语存量'
-  },
-  {
-    from: 'content/selection-toolbar/main.ts',
+    from: 'content/selection-toolbar/selection-toolbar-render.ts',
     to: 'ui/selection-toolbar-chrome',
-    tier: '框架无关原语存量'
-  },
-  {
-    from: 'content/selection-toolbar/region-capture.ts',
-    to: 'ui/color-mode/apply-color-scheme',
     tier: '框架无关原语存量'
   },
   {
@@ -119,6 +131,26 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     tier: '框架无关原语存量'
   },
   {
+    from: 'content/selection-toolbar/selection-toolbar-utils.ts',
+    to: 'infrastructure/browser/selection-context-page',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'content/selection-toolbar/selection-toolbar-utils.ts',
+    to: 'ui/color-mode/apply-accent-preference',
+    tier: '框架无关原语存量'
+  },
+  {
+    from: 'content/selection-toolbar/selection-toolbar-utils.ts',
+    to: 'ui/color-mode/apply-color-scheme',
+    tier: '框架无关原语存量'
+  },
+  {
+    from: 'content/selection-toolbar/selection-toolbar-utils.ts',
+    to: 'ui/icons/icon-paths',
+    tier: '框架无关原语存量'
+  },
+  {
     from: 'content/selection-toolbar/voice-feedback-banner.ts',
     to: 'ui/color-mode/apply-accent-preference',
     tier: '框架无关原语存量'
@@ -127,39 +159,6 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     from: 'content/selection-toolbar/voice-feedback-banner.ts',
     to: 'ui/color-mode/apply-color-scheme',
     tier: '框架无关原语存量'
-  },
-  { from: 'core/recall/keyword-filter.ts', to: 'infrastructure/logging/logger', tier: '优先清理' },
-  {
-    from: 'core/recall/note-match.ts',
-    to: 'infrastructure/indexeddb/memory-note-embedding-repository',
-    tier: '优先清理'
-  },
-  {
-    from: 'core/recall/note-match.ts',
-    to: 'infrastructure/indexeddb/memory-notes-repository',
-    tier: '优先清理'
-  },
-  { from: 'core/recall/note-match.ts', to: 'infrastructure/logging/logger', tier: '优先清理' },
-  {
-    from: 'core/recall/understand/parse-recall-clue-with-llm.ts',
-    to: 'infrastructure/ai/openai-compatible-chat',
-    tier: '优先清理'
-  },
-  { from: 'core/settings/user-settings.ts', to: 'infrastructure/logging/logger', tier: '优先清理' },
-  {
-    from: 'infrastructure/auth/apply-incoming-device-session.ts',
-    to: 'application/auth/account-scoped-cache-registry',
-    tier: '优先清理'
-  },
-  {
-    from: 'infrastructure/auth/formal-session-401-remap.ts',
-    to: 'application/auth/device-invalid-remap',
-    tier: '优先清理'
-  },
-  {
-    from: 'infrastructure/data-service/account-context-service.ts',
-    to: 'application/auth/device-invalid-remap',
-    tier: '优先清理'
   },
   {
     from: 'pages/detail/Detail.vue',
@@ -280,98 +279,113 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     tier: '随改动收敛'
   },
   {
-    from: 'pages/settings/use-settings-page.ts',
+    from: 'pages/settings/use-settings-page-data.ts',
     to: 'application/capture/assemble-local-memory-export',
     tier: '随改动收敛'
   },
   {
-    from: 'pages/settings/use-settings-page.ts',
-    to: 'application/capture/assemble-sign-out-preservation-export',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/settings/use-settings-page.ts',
+    from: 'pages/settings/use-settings-page-data.ts',
     to: 'application/capture/import-local-memory-service',
     tier: '随改动收敛'
   },
   {
-    from: 'pages/settings/use-settings-page.ts',
+    from: 'pages/settings/use-settings-page-data.ts',
     to: 'application/capture/import-sign-out-preservation-zip',
     tier: '随改动收敛'
   },
   {
-    from: 'pages/settings/use-settings-page.ts',
-    to: 'infrastructure/auth/auth-validation-timestamp',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/settings/use-settings-page.ts',
-    to: 'infrastructure/auth/watch-auth-session-storage',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/settings/use-settings-page.ts',
-    to: 'infrastructure/browser/browser-online',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/settings/use-settings-page.ts',
+    from: 'pages/settings/use-settings-page-data.ts',
     to: 'infrastructure/browser/download-local-memory-envelope',
     tier: '随改动收敛'
   },
   {
-    from: 'pages/settings/use-settings-page.ts',
-    to: 'infrastructure/browser/save-binary-file',
+    from: 'pages/settings/use-settings-page-lifecycle.ts',
+    to: 'infrastructure/auth/watch-auth-session-storage',
     tier: '随改动收敛'
   },
   {
-    from: 'pages/settings/use-settings-page.ts',
-    to: 'infrastructure/browser/website-page',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/settings/use-settings-page.ts',
+    from: 'pages/settings/use-settings-page-lifecycle.ts',
     to: 'infrastructure/data-service/page-snapshot-reader',
     tier: '随改动收敛'
   },
   {
-    from: 'pages/settings/use-settings-page.ts',
+    from: 'pages/settings/use-settings-page-lifecycle.ts',
+    to: 'infrastructure/data-service/watch-preferred-name-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page-lifecycle.ts',
     to: 'infrastructure/identity/device-session-service',
     tier: '随改动收敛'
   },
   {
-    from: 'pages/settings/use-settings-page.ts',
+    from: 'pages/settings/use-settings-page-lifecycle.ts',
     to: 'infrastructure/identity/privacy-prefs-service',
     tier: '随改动收敛'
   },
   {
-    from: 'pages/settings/use-settings-page.ts',
+    from: 'pages/settings/use-settings-page-lifecycle.ts',
     to: 'infrastructure/identity/sync-prefs-service',
     tier: '随改动收敛'
   },
   {
-    from: 'pages/settings/use-settings-page.ts',
+    from: 'pages/settings/use-settings-page-lifecycle.ts',
     to: 'infrastructure/identity/sync-runtime-service',
     tier: '随改动收敛'
   },
   {
-    from: 'pages/settings/use-settings-page.ts',
+    from: 'pages/settings/use-settings-page-lifecycle.ts',
     to: 'infrastructure/identity/trial-token-session-service',
     tier: '随改动收敛'
   },
   {
-    from: 'pages/settings/use-settings-page.ts',
+    from: 'pages/settings/use-settings-page-lifecycle.ts',
     to: 'infrastructure/settings/user-settings-service',
     tier: '随改动收敛'
   },
   {
-    from: 'pages/settings/use-settings-page.ts',
-    to: 'infrastructure/storage/content-extract-owner-scan-status-storage',
+    from: 'pages/settings/use-settings-page-lifecycle.ts',
+    to: 'infrastructure/storage/memory-vault-revision-key',
     tier: '随改动收敛'
   },
   {
-    from: 'pages/settings/use-settings-page.ts',
-    to: 'infrastructure/storage/memory-vault-revision-key',
+    from: 'pages/settings/use-settings-page-quota.ts',
+    to: 'infrastructure/browser/browser-online',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page-sign-out.ts',
+    to: 'application/capture/assemble-sign-out-preservation-export',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page-sign-out.ts',
+    to: 'infrastructure/browser/save-binary-file',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page-state-b.ts',
+    to: 'infrastructure/browser/website-page',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page-sync-actions.ts',
+    to: 'infrastructure/browser/browser-online',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page-sync-actions.ts',
+    to: 'infrastructure/identity/sync-runtime-service',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page-sync-status.ts',
+    to: 'infrastructure/auth/auth-validation-timestamp',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/settings/use-settings-page-wire-prefs.ts',
+    to: 'infrastructure/storage/content-extract-owner-scan-status-storage',
     tier: '随改动收敛'
   },
   {
@@ -383,6 +397,11 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
   {
     from: 'pages/shared/bootstrap-extension-ui.ts',
     to: 'infrastructure/storage/nlg-gate-metrics-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/shared/use-empty-vault-cloud-sync-surface.ts',
+    to: 'infrastructure/identity/sync-runtime-service',
     tier: '随改动收敛'
   },
   {
@@ -407,11 +426,6 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     tier: '随改动收敛'
   },
   {
-    from: 'pages/shared/use-empty-vault-cloud-sync-surface.ts',
-    to: 'infrastructure/identity/sync-runtime-service',
-    tier: '随改动收敛'
-  },
-  {
     from: 'pages/sidepanel/RecallCardHoverPreview.vue',
     to: 'infrastructure/browser/active-tab-reader',
     tier: '随改动收敛'
@@ -432,79 +446,57 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     tier: '随改动收敛'
   },
   {
-    from: 'pages/sidepanel/SidePanel.vue',
-    to: 'application/capture/assemble-local-memory-export',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/SidePanel.vue',
+    from: 'pages/sidepanel/apply-sidepanel-recall-success.ts',
     to: 'infrastructure/analytics/recall-telemetry-recorder',
-    tier: '随改动收敛'
+    tier: '随改动收敛',
+    typeOnly: true
   },
   {
-    from: 'pages/sidepanel/SidePanel.vue',
-    to: 'infrastructure/auth/watch-auth-session-storage',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/SidePanel.vue',
-    to: 'infrastructure/identity/device-session-service',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/SidePanel.vue',
-    to: 'infrastructure/identity/local-profile-service',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/SidePanel.vue',
-    to: 'infrastructure/browser/browser-online',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/SidePanel.vue',
-    to: 'infrastructure/browser/download-local-memory-envelope',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/SidePanel.vue',
-    to: 'infrastructure/browser/extension-pages',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/SidePanel.vue',
-    to: 'infrastructure/browser/subscribe-active-tab-navigation',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/SidePanel.vue',
-    to: 'infrastructure/browser/subscribe-getting-started-tab-open',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/SidePanel.vue',
-    to: 'infrastructure/data-service/page-snapshot-reader',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/SidePanel.vue',
-    to: 'infrastructure/debug/sane-fusion-dev-decision-store',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/SidePanel.vue',
+    from: 'pages/sidepanel/apply-sidepanel-recall-success.ts',
     to: 'infrastructure/storage/first-recall-onboarding-storage',
     tier: '随改动收敛'
   },
   {
-    from: 'pages/sidepanel/SidePanel.vue',
-    to: 'infrastructure/storage/sign-out-remap-notice-storage',
+    from: 'pages/sidepanel/bind-sidepanel-page-lifecycle.ts',
+    to: 'infrastructure/auth/watch-auth-session-storage',
     tier: '随改动收敛'
   },
   {
-    from: 'pages/sidepanel/SidePanel.vue',
+    from: 'pages/sidepanel/bind-sidepanel-page-lifecycle.ts',
+    to: 'infrastructure/browser/browser-online',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/bind-sidepanel-page-lifecycle.ts',
+    to: 'infrastructure/browser/subscribe-getting-started-tab-open',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/bind-sidepanel-page-lifecycle.ts',
+    to: 'infrastructure/data-service/watch-preferred-name-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/bind-sidepanel-page-lifecycle.ts',
+    to: 'infrastructure/storage/first-recall-onboarding-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/bind-sidepanel-page-lifecycle.ts',
+    to: 'infrastructure/storage/voice-recall-handoff-storage',
+    tier: '随改动收敛',
+    typeOnly: true
+  },
+  {
+    from: 'pages/sidepanel/bind-sidepanel-page-lifecycle.ts',
     to: 'infrastructure/storage/voice-recall-handoff-storage',
     tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/components/SidePanelBannerStack.vue',
+    to: 'infrastructure/storage/sign-out-remap-notice-storage',
+    tier: '随改动收敛',
+    typeOnly: true
   },
   {
     from: 'pages/sidepanel/composer/ClueFormattedText.vue',
@@ -515,6 +507,23 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     from: 'pages/sidepanel/composer/clue-editor-dom.ts',
     to: 'infrastructure/browser/chrome-favicon',
     tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/execute-sidepanel-run-recall.ts',
+    to: 'infrastructure/analytics/recall-telemetry-recorder',
+    tier: '随改动收敛',
+    typeOnly: true
+  },
+  {
+    from: 'pages/sidepanel/execute-sidepanel-run-recall.ts',
+    to: 'infrastructure/browser/browser-online',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/handle-sidepanel-sane-fusion-push.ts',
+    to: 'infrastructure/analytics/recall-telemetry-recorder',
+    tier: '随改动收敛',
+    typeOnly: true
   },
   {
     from: 'pages/sidepanel/recall-outcome-lazy.ts',
@@ -579,6 +588,72 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     tier: '随改动收敛'
   },
   {
+    from: 'pages/sidepanel/use-sidepanel-composer.ts',
+    to: 'infrastructure/browser/subscribe-active-tab-navigation',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/use-sidepanel-identity.ts',
+    to: 'application/capture/assemble-local-memory-export',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/use-sidepanel-identity.ts',
+    to: 'infrastructure/browser/download-local-memory-envelope',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/use-sidepanel-identity.ts',
+    to: 'infrastructure/data-service/page-snapshot-reader',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/use-sidepanel-identity.ts',
+    to: 'infrastructure/identity/device-session-service',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/use-sidepanel-identity.ts',
+    to: 'infrastructure/identity/local-profile-service',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/use-sidepanel-identity.ts',
+    to: 'infrastructure/storage/sign-out-remap-notice-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/use-sidepanel-page.ts',
+    to: 'infrastructure/browser/browser-online',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/use-sidepanel-recall.ts',
+    to: 'infrastructure/analytics/recall-telemetry-recorder',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/use-sidepanel-shell-geometry.ts',
+    to: 'infrastructure/browser/browser-online',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/use-sidepanel-shell-geometry.ts',
+    to: 'infrastructure/browser/extension-pages',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/use-sidepanel-shell-geometry.ts',
+    to: 'infrastructure/storage/sign-out-remap-notice-storage',
+    tier: '随改动收敛',
+    typeOnly: true
+  },
+  {
+    from: 'pages/sidepanel/use-sidepanel-voice.ts',
+    to: 'infrastructure/storage/voice-recall-handoff-storage',
+    tier: '随改动收敛'
+  },
+  {
     from: 'pages/vault/Vault.vue',
     to: 'infrastructure/auth/watch-auth-session-storage',
     tier: '随改动收敛'
@@ -613,6 +688,8 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     to: 'infrastructure/indexeddb/page-preview-types',
     tier: '随改动收敛'
   },
+  { from: 'styles/extension-ui.css', to: 'ui/dual-state-toggle', tier: '随改动收敛' },
+  { from: 'styles/extension-ui.css', to: 'ui/list-selection', tier: '随改动收敛' },
   {
     from: 'ui/AppPageHeader.vue',
     to: 'infrastructure/auth/watch-auth-session-storage',
@@ -638,37 +715,11 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     from: 'ui/color-mode/install-extension-color-mode.ts',
     to: 'infrastructure/settings/user-settings-service',
     tier: 'ui原语存量'
-  },
-  {
-    from: 'pages/settings/use-settings-page.ts',
-    to: 'infrastructure/data-service/watch-preferred-name-storage',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/SidePanel.vue',
-    to: 'infrastructure/data-service/watch-preferred-name-storage',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'styles/extension-ui.css',
-    to: 'ui/list-selection',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'styles/extension-ui.css',
-    to: 'ui/dual-state-toggle',
-    tier: '随改动收敛'
   }
 ]
 
 /** ui → infrastructure/messaging：禁止，仅存量例外精确锁定。 */
-const UI_MESSAGING_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
-  {
-    from: 'ui/AppPageHeader.vue',
-    to: 'infrastructure/messaging/background-client',
-    tier: '优先清理'
-  }
-]
+const UI_MESSAGING_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = []
 
 /** offscreen 薄适配边（browser / speech）。 */
 const OFFSCREEN_THIN_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
@@ -688,52 +739,10 @@ const OFFSCREEN_THIN_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
  * 生产 → dev 合法模式白名单（须含 import.meta.env.DEV 守卫文本）。
  * SW：静态 import + vite prodDevStubs；页面：DEV 守卫 + 动态 import()。
  */
-const DEV_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
-  {
-    from: 'background/handlers/message-handler.ts',
-    to: 'dev/probe/debug-dev-handler',
-    tier: '优先清理'
-  },
-  {
-    from: 'background/main.ts',
-    to: 'dev/probe/expose-recall-probe-seed-debug',
-    tier: '优先清理'
-  },
-  {
-    from: 'background/main.ts',
-    to: 'dev/metric-probe/runtime',
-    tier: '优先清理'
-  },
-  {
-    from: 'pages/shared/bootstrap-extension-ui.ts',
-    to: 'dev/cls-probe/install-cls-probe',
-    tier: '优先清理'
-  },
-  {
-    from: 'pages/shared/bootstrap-extension-ui.ts',
-    to: 'dev/error-fingerprint/install-error-fingerprint-probe',
-    tier: '优先清理'
-  },
-  {
-    from: 'offscreen/main.ts',
-    to: 'dev/error-fingerprint/install-error-fingerprint-probe',
-    tier: '优先清理'
-  },
-  {
-    from: 'ui/AppPageHeader.vue',
-    to: 'dev/probe-console/open-probe-console-page',
-    tier: '优先清理'
-  }
-]
+const DEV_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = []
 
 /** 横切子层 i18n/logging 对外依赖存量（仅可依赖 core 与彼此；其余精确锁定）。 */
-const CROSS_CUTTING_OUTBOUND_ALLOWLIST: readonly PreciseEdgeAllow[] = [
-  {
-    from: 'infrastructure/i18n/t.ts',
-    to: 'infrastructure/settings/read-ui-locale-preference',
-    tier: '优先清理'
-  }
-]
+const CROSS_CUTTING_OUTBOUND_ALLOWLIST: readonly PreciseEdgeAllow[] = []
 
 /** 动态 import() 非常量 / require() 生产存量（现无；占位防漏）。 */
 const DYNAMIC_NONCONST_ALLOWLIST: readonly string[] = []
@@ -763,6 +772,7 @@ type LogicalLayer =
   | 'infrastructure/messaging'
   | 'infrastructure/i18n'
   | 'infrastructure/logging'
+  | 'infrastructure/debug'
   | 'ui'
   | 'background'
   | 'pages'
@@ -825,12 +835,20 @@ function isMatrixAllowed(src: LogicalLayer, tgt: LogicalLayer): boolean {
       'infrastructure',
       'infrastructure/messaging',
       'infrastructure/i18n',
-      'infrastructure/logging'
+      'infrastructure/logging',
+      'infrastructure/debug'
     ]),
     infrastructure: new Set(['core']),
     'infrastructure/messaging': new Set(['core', 'infrastructure/i18n', 'infrastructure/logging']),
     'infrastructure/i18n': new Set(['core', 'infrastructure/logging']),
     'infrastructure/logging': new Set(['core', 'infrastructure/i18n']),
+    'infrastructure/debug': new Set([
+      'core',
+      'infrastructure',
+      'infrastructure/messaging',
+      'infrastructure/i18n',
+      'infrastructure/logging'
+    ]),
     ui: new Set(['core', 'styles', 'infrastructure/i18n', 'infrastructure/logging']),
     background: new Set([
       'application',
@@ -838,7 +856,8 @@ function isMatrixAllowed(src: LogicalLayer, tgt: LogicalLayer): boolean {
       'infrastructure',
       'infrastructure/messaging',
       'infrastructure/i18n',
-      'infrastructure/logging'
+      'infrastructure/logging',
+      'infrastructure/debug'
     ]),
     pages: new Set([
       'ui',
@@ -846,16 +865,23 @@ function isMatrixAllowed(src: LogicalLayer, tgt: LogicalLayer): boolean {
       'core',
       'infrastructure/messaging',
       'infrastructure/i18n',
-      'infrastructure/logging'
+      'infrastructure/logging',
+      'infrastructure/debug'
     ]),
     content: new Set([
       'core',
       'styles',
       'infrastructure/messaging',
       'infrastructure/i18n',
-      'infrastructure/logging'
+      'infrastructure/logging',
+      'infrastructure/debug'
     ]),
-    offscreen: new Set(['core', 'infrastructure/i18n', 'infrastructure/logging']),
+    offscreen: new Set([
+      'core',
+      'infrastructure/i18n',
+      'infrastructure/logging',
+      'infrastructure/debug'
+    ]),
     styles: new Set()
   }
   const set = allow[src]
@@ -1139,7 +1165,10 @@ function scanAll(): {
     const top = rel.split('/')[0] ?? ''
     if (!KNOWN_TOPS.has(top)) continue
     const srcLayer = resolveLogicalLayer(rel)
-    if (srcLayer === 'dev' || srcLayer === 'tests') continue
+    // debug 横切与历史 `dev/` 同口径：探针实现可依赖 @yiveno/probe；边只计「生产层 → debug」
+    if (srcLayer === 'dev' || srcLayer === 'tests' || srcLayer === 'infrastructure/debug') {
+      continue
+    }
 
     let source = readFileSync(abs, 'utf8')
     if (rel.endsWith('.vue')) {

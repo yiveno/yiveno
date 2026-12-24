@@ -17,7 +17,9 @@ import {
   type NoteMatchSet
 } from '@/core/recall/note-match'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
+import { memoryNoteEmbeddingRepository } from '@/infrastructure/indexeddb/memory-note-embedding-repository'
 import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
+import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
 import { logger } from '@/infrastructure/logging/logger'
 
 export interface NoteMergeResult {
@@ -89,6 +91,15 @@ export async function mergeNoteMatchesForRecall(input: {
   const candidates: NoteMatchCandidate[] = await findNoteMatchesForQuery({
     ownerId,
     contentTerms: input.contentTerms,
+    scan: args => memoryNotesRepository.listByOwnerUpdated(args),
+    loadEmbeddings: async noteIds => {
+      const loaded = await memoryNoteEmbeddingRepository.getManyByIds(noteIds)
+      const map = new Map<string, ArrayLike<number>>()
+      for (const [id, row] of loaded) {
+        map.set(id, row.embedding)
+      }
+      return map
+    },
     ...(allowSemantic
       ? {
           queryVector: input.queryVector,

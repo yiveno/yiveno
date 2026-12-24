@@ -9,7 +9,7 @@ import {
   registerProbeTestLogEmitter
 } from '@yiveno/probe/console'
 import ProbeConsoleShell from '@/dev/probe-console/ProbeConsoleShell.vue'
-import { exportDevEmbeddingSnapshot } from '@/dev/probe/export-dev-embedding-snapshot'
+import { exportDevEmbeddingSnapshot } from '@/infrastructure/debug/probe/export-dev-embedding-snapshot'
 import { logger } from '@/infrastructure/logging/logger'
 import { awaitWarnErrorLogRingIdle } from '@/infrastructure/logging/warn-error-log-ring'
 import '@/pages/shared/bootstrap-extension-ui'

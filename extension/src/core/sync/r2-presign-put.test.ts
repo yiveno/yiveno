@@ -36,11 +36,11 @@ describe('putMediaBytesToR2PresignedUrl', () => {
     const fetchMock = vi.fn(
       async () => new Response('<Error><Code>InvalidArgument</Code></Error>', { status: 400 })
     )
-    global.fetch = fetchMock as typeof fetch
     await expect(
       putMediaBytesToR2PresignedUrl(
         { url: 'https://acct.r2.cloudflarestorage.com/bucket/key?sig=hidden', headers: {} },
-        new ArrayBuffer(4)
+        new ArrayBuffer(4),
+        fetchMock as typeof fetch
       )
     ).rejects.toMatchObject({
       httpStatus: 400,

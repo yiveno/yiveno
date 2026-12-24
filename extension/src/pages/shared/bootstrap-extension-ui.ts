@@ -23,14 +23,14 @@ void import('@/infrastructure/storage/nlg-gate-metrics-storage')
  * 动态 import + import.meta.env.DEV；生产 mode DCE，产物不含上述 install。
  */
 if (import.meta.env.DEV) {
-  void import('@/dev/cls-probe/install-cls-probe')
+  void import('@/infrastructure/debug/cls-probe/install-cls-probe')
     .then(({ installClsProbe }) => {
       installClsProbe()
     })
     .catch(() => {
       // 静默：探针失败不影响产品页
     })
-  void import('@/dev/error-fingerprint/install-error-fingerprint-probe')
+  void import('@/infrastructure/debug/error-fingerprint/install-error-fingerprint-probe')
     .then(({ installErrorFingerprintProbe }) => {
       // hostScope 由探针按 pathname 解析；禁止写死 SidePanel
       installErrorFingerprintProbe()

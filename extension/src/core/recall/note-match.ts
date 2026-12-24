@@ -13,10 +13,7 @@ import {
 import { cosineSimilarity } from '@/core/recall/hybrid-fusion'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import type { NoteProvenance } from '@/core/recall/recall-result'
-import { memoryNoteEmbeddingRepository } from '@/infrastructure/indexeddb/memory-note-embedding-repository'
-import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
 import type { MemoryNoteRecord } from '@/core/dreaming/memory-notes-types'
-import { logger } from '@/infrastructure/logging/logger'
 
 /** 查询侧 note 扫描上限（设计稿 §5.4 / §10：≤2000 行/查询）。 */
 export const DREAMING_NOTE_SCAN_LIMIT = 2000 as const
@@ -84,9 +81,9 @@ function isBetterCandidate(next: NoteMatchCandidate, existing: NoteMatchCandidat
 /**
  * 扫描命题表，返回按源取最优后的候选（每源 1 条）。
  * 排序：字面优先；同种内按词数/相似度；并列取 propositionIndex 最小。
- * fail-open：扫描抛错 → 空数组 + 日志，查询继续。
+ * fail-open：扫描抛错 → 空数组（日志由 application 编排）；缺 scan → 空数组。
  * 不做存活/过期判定（那需要条目，由 buildNoteMatchSet 在合并后做）。
- * 可注入 scan / loadEmbeddings（测试用）。
+ * IDB 访问须由调用方注入 scan / loadEmbeddings（core 不直连 repository）。
  */
 export async function findNoteMatchesForQuery(input: {
   ownerId: string
@@ -104,14 +101,14 @@ export async function findNoteMatchesForQuery(input: {
   if (terms.length === 0) {
     return []
   }
-  const scan = input.scan ?? (args => memoryNotesRepository.listByOwnerUpdated(args))
+  if (!input.scan) {
+    return []
+  }
+  const scan = input.scan
   let rows: MemoryNoteRecord[]
   try {
     rows = await scan({ ownerId: input.ownerId, limit: DREAMING_NOTE_SCAN_LIMIT })
-  } catch (error) {
-    logger.warn('Dreaming', '命题扫描失败，降级为空集', {
-      error: error instanceof Error ? error.message : String(error)
-    })
+  } catch {
     return []
   }
 
@@ -123,23 +120,14 @@ export async function findNoteMatchesForQuery(input: {
 
   let embeddingByNoteId: ReadonlyMap<string, ArrayLike<number>> = new Map()
   if (semanticEnabled) {
-    const load =
-      input.loadEmbeddings ??
-      (async (noteIds: readonly string[]) => {
-        const loaded = await memoryNoteEmbeddingRepository.getManyByIds(noteIds)
-        const map = new Map<string, ArrayLike<number>>()
-        for (const [id, row] of loaded) {
-          map.set(id, row.embedding)
-        }
-        return map
-      })
-    try {
-      embeddingByNoteId = await load(rows.map(row => row.id))
-    } catch (error) {
-      logger.warn('Dreaming', '命题向量加载失败，语义匹配跳过', {
-        error: error instanceof Error ? error.message : String(error)
-      })
+    if (!input.loadEmbeddings) {
       embeddingByNoteId = new Map()
+    } else {
+      try {
+        embeddingByNoteId = await input.loadEmbeddings(rows.map(row => row.id))
+      } catch {
+        embeddingByNoteId = new Map()
+      }
     }
   }
 

@@ -5,6 +5,10 @@
  */
 
 import { CLUE_LLM_COMPLETE_TIMEOUT_MS } from '@/core/recall/understand/clue-llm-timeout'
+import type {
+  LlmChatCompleter,
+  LlmChatCompleterDetailed
+} from '@/core/recall/understand/parse-recall-clue-with-llm'
 import { parseLlmChatUsage, type LlmChatUsage } from '@/core/recall/understand/llm-chat-usage'
 
 export interface OpenAiCompatibleChatMessage {
@@ -151,4 +155,34 @@ export async function completeOpenAiCompatibleChat(
 ): Promise<string> {
   const detailed = await completeOpenAiCompatibleChatDetailed(config, messages)
   return detailed.text
+}
+
+/** 用 OpenAI 兼容配置构造 completer（开发直连；忽略 taskKind，仅本地调试）。 */
+export function createOpenAiCompatibleCompleter(
+  config: OpenAiCompatibleChatConfig
+): LlmChatCompleter {
+  return (messages, options) => {
+    const temperature = options.temperature ?? config.temperature
+    return completeOpenAiCompatibleChat(
+      temperature === undefined ? config : { ...config, temperature },
+      messages
+    )
+  }
+}
+
+/**
+ * 开发直连 detailed completer（保留 usage；经 Detailed，不经只返回 text 的薄包装）。
+ */
+export function createOpenAiCompatibleCompleterDetailed(
+  config: OpenAiCompatibleChatConfig
+): LlmChatCompleterDetailed {
+  return async (messages, options) => {
+    const temperature = options.temperature ?? config.temperature
+    const detailed = await completeOpenAiCompatibleChatDetailed(
+      temperature === undefined ? config : { ...config, temperature },
+      messages
+    )
+    // 直连 detailed 无上游 model 字段；用请求配置的 model 标记缓存隔离。
+    return { text: detailed.text, usage: detailed.usage, model: config.model }
+  }
 }

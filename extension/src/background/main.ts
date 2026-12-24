@@ -29,8 +29,8 @@ import { exposeClueGatewayDebug } from '@/infrastructure/debug/expose-clue-gatew
 import { exposeMemoryDevDebug } from '@/infrastructure/debug/expose-memory-dev-debug'
 import { exposeRecallTelemetryDebug } from '@/infrastructure/debug/expose-recall-telemetry-debug'
 import { exposeDualThreadDebug } from '@/infrastructure/debug/expose-dual-thread-debug'
-import { exposeRecallProbeSeedDebug } from '@/dev/probe/expose-recall-probe-seed-debug'
-import { registerMetricProbeRuntime } from '@/dev/metric-probe/runtime'
+import { exposeRecallProbeSeedDebug } from '@/infrastructure/debug/probe/expose-recall-probe-seed-debug'
+import { registerMetricProbeRuntime } from '@/infrastructure/debug/metric-probe/runtime'
 import { logger } from '@/infrastructure/logging/logger'
 
 /**

@@ -195,7 +195,7 @@ export async function uploadMediaVariant(
       variant: 'web',
       byteSize
     })
-    await putMediaBytesToR2PresignedUrl(signed, bytes)
+    await putMediaBytesToR2PresignedUrl(signed, bytes, fetch)
     await confirmMediaUpload(token.accessToken, {
       sha256: item.sha256,
       variant: 'web'

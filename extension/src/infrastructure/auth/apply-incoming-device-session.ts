@@ -1,7 +1,7 @@
 /**
  * 写入新 device 会话。
  * 官网 handoff 写入 device 会话；binding 仅在换账号时写入。
- * 调用方负责：旧 token 撤销、迁移门闸触发。
+ * 调用方负责：旧 token 撤销、迁移门闸触发、账号级缓存清理回调。
  */
 
 import { bumpSessionEpoch } from '@/core/identity/session-epoch'
@@ -11,7 +11,6 @@ import {
   type DeviceSession
 } from '@/core/identity/device-session'
 import { ACCOUNT_BINDING_STORAGE_KEY, AccountBindingSchema } from '@/core/identity/local-profile'
-import { clearAllAccountScopedCaches } from '@/application/auth/account-scoped-cache-registry'
 import { markAuthValidatedNow } from '@/infrastructure/auth/auth-validation-timestamp'
 import { clearLegacyAuthSessionIfNeeded } from '@/infrastructure/auth/clear-legacy-auth-session'
 import { setDeviceSession } from '@/infrastructure/identity/device-session-service'
@@ -19,6 +18,11 @@ import { getAccountBinding } from '@/infrastructure/identity/local-profile-servi
 import { recordResidualProvenance } from '@/infrastructure/identity/residual-provenance-service'
 import { writeChromeStorageLocalEntries } from '@/infrastructure/storage/chrome-storage-local'
 import { ensureMemoryCloudSyncAlarm } from '@/infrastructure/sync/memory-cloud-sync-alarm'
+
+/** 换号 / 首次绑定后清账号级缓存（由 application 注入，禁 infra 静态依赖 application）。 */
+export type ClearAccountScopedCachesFn = (
+  reason: 'account_switch' | 'account_bind'
+) => Promise<unknown>
 
 /**
  * 首次绑定 / 换号：
@@ -35,6 +39,8 @@ export async function applyIncomingDeviceSession(input: {
   deviceSession: DeviceSession
   /** 换账号时写入 AccountBinding；同账号覆盖 token 时省略 */
   bindAccountId?: string
+  /** 换号/绑定后清账号级缓存；缺省则跳过（调用方应传入） */
+  clearAccountScopedCaches?: ClearAccountScopedCachesFn
 }): Promise<void> {
   if (input.bindAccountId) {
     const prevBinding = await getAccountBinding()
@@ -59,7 +65,9 @@ export async function applyIncomingDeviceSession(input: {
     })
     await clearLegacyAuthSessionIfNeeded()
     // 注册表不含 device_session / account_binding；authValidationTimestamp 清旧后由 mark 重写
-    await clearAllAccountScopedCaches(reason)
+    if (input.clearAccountScopedCaches) {
+      await input.clearAccountScopedCaches(reason)
+    }
     // 换号 / 首次绑定：关掉旧账号同步闹钟，避免残留周期推送
     await ensureMemoryCloudSyncAlarm(false)
     await markAuthValidatedNow()

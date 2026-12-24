@@ -10,7 +10,7 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) =
  * 生产 mode DCE。
  */
 if (import.meta.env.DEV) {
-  void import('@/dev/error-fingerprint/install-error-fingerprint-probe')
+  void import('@/infrastructure/debug/error-fingerprint/install-error-fingerprint-probe')
     .then(({ installErrorFingerprintProbe }) => {
       installErrorFingerprintProbe({ hostScope: 'VoiceRecall' })
     })

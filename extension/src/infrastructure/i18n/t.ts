@@ -14,7 +14,7 @@ import {
   invalidResponseFetchFailure
 } from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
-import { readUiLocalePreference } from '@/infrastructure/settings/read-ui-locale-preference'
+import { readUiLocalePreference } from '@/infrastructure/i18n/read-ui-locale-preference'
 
 export type { TranslateFn } from '@/core/i18n/translate'
 

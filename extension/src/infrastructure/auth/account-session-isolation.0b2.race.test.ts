@@ -855,7 +855,8 @@ describe('0B.2 账号隔离竞态', () => {
           userId: otherAccountId,
           createdAt: '2026-01-02T00:00:00.000Z'
         },
-        bindAccountId: otherAccountId
+        bindAccountId: otherAccountId,
+        clearAccountScopedCaches: clearAllAccountScopedCachesMock
       })
       expect(ensureMemoryCloudSyncAlarmMock).toHaveBeenCalledWith(false)
 

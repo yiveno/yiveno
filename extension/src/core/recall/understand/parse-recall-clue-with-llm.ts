@@ -6,11 +6,6 @@ import { getSessionEpoch, isSessionEpochCurrent } from '@/core/identity/session-
 import { getCachedLlmParse, setCachedLlmParse } from '@/core/recall/understand/llm-parse-cache'
 import { LlmParsedClueProposalSchema } from '@/core/recall/understand/llm-parsed-clue-proposal'
 import { mapLlmProposalToParsedClue } from '@/core/recall/understand/map-llm-proposal-to-parsed'
-import {
-  completeOpenAiCompatibleChat,
-  completeOpenAiCompatibleChatDetailed,
-  type OpenAiCompatibleChatConfig
-} from '@/infrastructure/ai/openai-compatible-chat'
 import type { ParsedRecallClue, RecallClueIntent } from '@/core/recall/parse-recall-clue-types'
 import type { LlmChatCompleteOptions } from '@/core/recall/understand/ai-chat-task-kind'
 import type { LlmChatDetailedResult } from '@/core/recall/understand/llm-chat-usage'
@@ -305,34 +300,4 @@ export async function parseRecallClueWithLlm(
     crisisFlag: mapped.crisisFlag ?? false
   })
   return mapped
-}
-
-/** 用 OpenAI 兼容配置构造 completer（开发直连；忽略 taskKind，仅本地调试）。 */
-export function createOpenAiCompatibleCompleter(
-  config: OpenAiCompatibleChatConfig
-): LlmChatCompleter {
-  return (messages, options) => {
-    const temperature = options.temperature ?? config.temperature
-    return completeOpenAiCompatibleChat(
-      temperature === undefined ? config : { ...config, temperature },
-      messages
-    )
-  }
-}
-
-/**
- * 开发直连 detailed completer（保留 usage；经 Detailed，不经只返回 text 的薄包装）。
- */
-export function createOpenAiCompatibleCompleterDetailed(
-  config: OpenAiCompatibleChatConfig
-): LlmChatCompleterDetailed {
-  return async (messages, options) => {
-    const temperature = options.temperature ?? config.temperature
-    const detailed = await completeOpenAiCompatibleChatDetailed(
-      temperature === undefined ? config : { ...config, temperature },
-      messages
-    )
-    // 直连 detailed 无上游 model 字段；用请求配置的 model 标记缓存隔离。
-    return { text: detailed.text, usage: detailed.usage, model: config.model }
-  }
 }

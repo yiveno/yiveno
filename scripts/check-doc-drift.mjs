@@ -16,6 +16,12 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const docsRoot = resolveDocsRepoRoot(root)
 const docsAvailable = hasDocsRepo(docsRoot)
 
+if (!docsAvailable) {
+  console.log(
+    `ℹ️  doc:check: skip 跨仓文档校验（未找到 yiveno-docs：${docsRoot}；请 clone 到 ../yiveno-docs 或设 YIVENO_DOCS_DIR；仓内 registry / GATE-01 / ES-1 / session-boot 仍跑）`
+  )
+}
+
 const REGISTRY_PATH = join(root, 'docs/engineering/background-message-types.registry')
 const HANDLER_PATH = join(root, 'extension/src/background/message-map.ts')
 const LEGACY_HANDLER_PATH = join(root, 'extension/src/background/handlers/message-handler.ts')

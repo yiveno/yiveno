@@ -33,16 +33,6 @@
     "extension": {
       "entry": [
         "src/pages/*/main.ts",
-        "src/dev/probe/debug-dev-handler.ts",
-        "src/dev/probe/debug-dev-handler.prod-stub.ts",
-        "src/dev/probe/expose-recall-probe-seed-debug.ts",
-        "src/dev/probe/expose-recall-probe-seed-debug.prod-stub.ts",
-        "src/dev/metric-probe/runtime.prod-stub.ts",
-        "src/dev/metric-probe/handler.prod-stub.ts",
-        "src/infrastructure/debug/expose-clue-gateway-debug.prod-stub.ts",
-        "src/infrastructure/debug/expose-memory-dev-debug.prod-stub.ts",
-        "src/infrastructure/debug/expose-recall-telemetry-debug.prod-stub.ts",
-        "src/infrastructure/debug/expose-dual-thread-debug.prod-stub.ts",
         "src/content/**/main.ts",
         "src/**/*.{test,spec}.ts",
         "src/tests/**/*.ts",

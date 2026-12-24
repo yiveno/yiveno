@@ -9,6 +9,7 @@ import { PROJECT_ROOT, SRC_DIR, logBuildConfig } from './vite/constants'
 import { createPlugins } from './vite/plugins'
 import { createBuildConfig } from './vite/build'
 import { createServerConfig } from './vite/server'
+import { PROD_DEV_STUBS } from './vite/prod-dev-stubs.manifest'
 
 function resolveProbeBuildId(): string {
   try {
@@ -38,40 +39,9 @@ export default defineConfig(({ mode }) => {
 
   const prodDevStubs =
     mode === 'production'
-      ? {
-          '@/dev/probe/debug-dev-handler': resolve(
-            SRC_DIR,
-            'dev/probe/debug-dev-handler.prod-stub.ts'
-          ),
-          '@/dev/probe/expose-recall-probe-seed-debug': resolve(
-            SRC_DIR,
-            'dev/probe/expose-recall-probe-seed-debug.prod-stub.ts'
-          ),
-          '@/dev/metric-probe/runtime': resolve(
-            SRC_DIR,
-            'dev/metric-probe/runtime.prod-stub.ts'
-          ),
-          '@/dev/metric-probe/handler': resolve(
-            SRC_DIR,
-            'dev/metric-probe/handler.prod-stub.ts'
-          ),
-          '@/infrastructure/debug/expose-clue-gateway-debug': resolve(
-            SRC_DIR,
-            'infrastructure/debug/expose-clue-gateway-debug.prod-stub.ts'
-          ),
-          '@/infrastructure/debug/expose-memory-dev-debug': resolve(
-            SRC_DIR,
-            'infrastructure/debug/expose-memory-dev-debug.prod-stub.ts'
-          ),
-          '@/infrastructure/debug/expose-recall-telemetry-debug': resolve(
-            SRC_DIR,
-            'infrastructure/debug/expose-recall-telemetry-debug.prod-stub.ts'
-          ),
-          '@/infrastructure/debug/expose-dual-thread-debug': resolve(
-            SRC_DIR,
-            'infrastructure/debug/expose-dual-thread-debug.prod-stub.ts'
-          )
-        }
+      ? Object.fromEntries(
+          PROD_DEV_STUBS.map(entry => [entry.alias, resolve(SRC_DIR, entry.stubRel)])
+        )
       : {}
 
   return {

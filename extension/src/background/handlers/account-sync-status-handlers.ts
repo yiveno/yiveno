@@ -13,7 +13,7 @@ import { synthesizeUnbackfilledBookmarkNotes } from '@/application/sync/synthesi
 import { isBookmarkNoteTombstone } from '@/core/memory/bookmark-note-annotation'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import type { GetSyncStatusResponse } from '@/core/messaging/account-sync-messages'
-import { maybeEnqueueFormalSession401Remap } from '@/infrastructure/auth/formal-session-401-remap'
+import { maybeEnqueueFormalSession401Remap } from '@/application/auth/formal-session-401-remap'
 import {
   getAccountBinding,
   getOrCreateLocalProfile

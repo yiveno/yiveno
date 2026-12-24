@@ -196,7 +196,7 @@ vi.mock('@/infrastructure/logging/flow-log', () => ({
   flowFail: vi.fn()
 }))
 
-vi.mock('@/infrastructure/auth/formal-session-401-remap', () => ({
+vi.mock('@/application/auth/formal-session-401-remap', () => ({
   maybeEnqueueFormalSession401Remap: (...args: unknown[]) =>
     maybeEnqueueFormalSession401RemapMock(...args)
 }))

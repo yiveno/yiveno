@@ -36,6 +36,10 @@ import { openExtensionVaultPage } from '@/infrastructure/browser/extension-pages
 import { formatRelativeTime } from '@/core/i18n/format-relative-time'
 import { resolveMemoryCloudSyncVisualState } from '@/core/memory/memory-cloud-sync-visual'
 import AppPageHeader from '@/ui/AppPageHeader.vue'
+import {
+  handlePageHeaderOpenProbeConsole,
+  handlePageHeaderSignIn
+} from '@/pages/shared/page-header-auth-actions'
 import AppScrollJump from '@/ui/AppScrollJump.vue'
 import AppToastHost from '@/ui/AppToastHost.vue'
 import { useAppToast } from '@/ui/use-app-toast'
@@ -562,7 +566,12 @@ onMounted(() => {
   <main class="detail-shell">
     <!-- 顶栏与金库/设置同宽外层；阅读栏另居中，切页 Logo/右上图标零横跳 -->
     <header class="detail-chrome-header">
-      <AppPageHeader class="detail-header-top" @navigate-error="showToastError" />
+      <AppPageHeader
+        class="detail-header-top"
+        @navigate-error="showToastError"
+        @sign-in="() => handlePageHeaderSignIn(showToastError)"
+        @open-probe-console="() => handlePageHeaderOpenProbeConsole(showToastError)"
+      />
     </header>
 
     <div class="detail-reading">

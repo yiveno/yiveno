@@ -6,7 +6,6 @@ import { resolveTextExcerptSource } from '@/core/memory/text-excerpt-source'
 import { DREAMING_SEMANTIC_NOTE_MATCH_MIN_SIMILARITY } from '@/core/dreaming/dreaming-constants'
 import type { NoteMatchSet } from '@/core/recall/note-match'
 import type { RecallMatch } from '@/core/recall/recall-result'
-import { logger } from '@/infrastructure/logging/logger'
 import {
   CONTENT_COVERAGE_RATIO_SCALE,
   CONTENT_COVERAGE_TERM_MIN_LEN,
@@ -724,10 +723,7 @@ export function scoreNoteVirtualField(
     const compactToken = compactRecallText(token)
     const kind = classifyMatchedTermKind(token)
     if (!exactTokenHit(fieldText, compactField, token, compactToken, virtualText)) {
-      // 门已命中、打分器未归类命中：按 exact 计并 warn（不应发生）
-      logger.warn('Dreaming', '命题虚拟字段计分：门命中但 exactTokenHit 未命中，按 exact 计', {
-        termPreview: token.slice(0, 40)
-      })
+      // 门已命中、打分器未归类命中：按 exact 计（诊断日志不上 core）
       exactScore += MEMORY_NOTE_VIRTUAL_FIELD_WEIGHT
       continue
     }

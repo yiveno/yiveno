@@ -4,6 +4,10 @@ import AppScrollJump from '@/ui/AppScrollJump.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import { getEffectiveUiLocale, t } from '@/infrastructure/i18n/t'
 import AppPageHeader from '@/ui/AppPageHeader.vue'
+import {
+  handlePageHeaderOpenProbeConsole,
+  handlePageHeaderSignIn
+} from '@/pages/shared/page-header-auth-actions'
 import AppToastHost from '@/ui/AppToastHost.vue'
 import LoginMigrationDialog from '@/pages/shared/LoginMigrationDialog.vue'
 import RecallConversation from '@/pages/sidepanel/components/RecallConversation.vue'
@@ -181,6 +185,8 @@ const {
         :session-title-label="null"
         :session-title-aria="showHeaderFindTitle ? threadTitleAria : null"
         @navigate-error="handleNavigateError"
+        @sign-in="() => handlePageHeaderSignIn(handleNavigateError)"
+        @open-probe-console="() => handlePageHeaderOpenProbeConsole(handleNavigateError)"
         @new-find="startNewFindSession"
       />
       <!-- DEF-16：合法容器（禁 p 包 div）；入口行定高，Portrait 异步挂载不推挤 -->

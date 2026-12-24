@@ -11,6 +11,7 @@ import {
   ExternalAuthHandoffMessageSchema,
   type ExternalAuthHandoffResponse
 } from '@/core/identity/external-auth-handoff'
+import { clearAllAccountScopedCaches } from '@/application/auth/account-scoped-cache-registry'
 import { applyIncomingDeviceSession } from '@/infrastructure/auth/apply-incoming-device-session'
 import { enqueueAccountSessionMutation } from '@/infrastructure/auth/account-session-mutation-queue'
 import { deviceSessionFromRegisterData } from '@/infrastructure/auth/device-register-api-client'
@@ -116,7 +117,8 @@ async function applyExternalAuthDeviceHandoffUnlocked(
     // 与 claim 共用 applyIncomingDeviceSession（setDevice → clearAuth → binding? → markValidated）
     await applyIncomingDeviceSession({
       deviceSession,
-      ...(sameAccount ? {} : { bindAccountId: incomingUserId })
+      ...(sameAccount ? {} : { bindAccountId: incomingUserId }),
+      clearAccountScopedCaches: clearAllAccountScopedCaches
     })
     // 官网 8s 超时回滚竞态：落盘后再验一次；已 revoke 则撤回刚写会话，拒收死票
     const stillAlive = await probeDeviceSessionAlive(registerFields.deviceToken)

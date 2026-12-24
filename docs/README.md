@@ -9,4 +9,4 @@
 - `docs/engineering/background-message-types.registry` — Background message type 注册表（`doc:check`）
 - `docs/design/brand-assets/` — Git LFS 品牌母本与截图脚本（`sync:brand-assets`）
 
-**双仓约定：** 本地与 `yiveno` 同级 clone `yiveno-docs`（`../yiveno-docs`），或设环境变量 `YIVENO_DOCS_DIR` 指向文档仓根目录；缺失文档仓时 `doc:check:all` 自动降级跳过跨仓文档校验。
+**双仓约定：** 本地与 `yiveno` 同级 clone `yiveno-docs`（`../yiveno-docs`），或设环境变量 `YIVENO_DOCS_DIR` 指向文档仓根目录；缺失文档仓时 `doc:check` / `doc:check:all` **显式 skip** 跨仓文档校验并打印原因（仓内 registry / GATE-01 / ES-1 / session-boot 仍跑；禁静默冒充全绿）。

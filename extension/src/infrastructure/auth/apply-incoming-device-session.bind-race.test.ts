@@ -178,7 +178,8 @@ describe('applyIncomingDeviceSession bind race', () => {
     // 使用真实注册表路径：不 mock clearAllAccountScopedCaches
     const pending = applyIncomingDeviceSession({
       deviceSession: session,
-      bindAccountId: session.userId
+      bindAccountId: session.userId,
+      clearAccountScopedCaches: clearAllAccountScopedCaches
     })
 
     await vi.waitFor(() => {

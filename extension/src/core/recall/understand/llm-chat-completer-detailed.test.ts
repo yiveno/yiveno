@@ -8,8 +8,8 @@ import { parseRecallClue } from '@/core/recall/parse-recall-clue'
 import type { RecallFramingCandidateFacts } from '@/core/recall/recall-framing-facts'
 import { completeRecallFramingNlgWithLlm } from '@/core/recall/understand/complete-recall-framing-nlg'
 import type { ClueFlowTrace } from '@/core/recall/understand/clue-flow-trace'
+import { createOpenAiCompatibleCompleterDetailed } from '@/infrastructure/ai/openai-compatible-chat'
 import {
-  createOpenAiCompatibleCompleterDetailed,
   parseRecallClueWithLlm,
   type LlmChatCompleterDetailed
 } from '@/core/recall/understand/parse-recall-clue-with-llm'

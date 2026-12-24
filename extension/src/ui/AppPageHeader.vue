@@ -15,7 +15,6 @@ import { openExtensionOptionsPage } from '@/infrastructure/browser/extension-pag
 import { openExtensionAccountSettings } from '@/infrastructure/browser/website-page'
 import { useResource } from '@/infrastructure/data-service/use-resource'
 import { t } from '@/infrastructure/i18n/t'
-import { authSignIn } from '@/infrastructure/messaging/background-client'
 import AppAccountIdentityChip from '@/ui/AppAccountIdentityChip.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
@@ -77,6 +76,10 @@ const emit = defineEmits<{
   navigateError: [message: string]
   /** 用户显式开新找回线程。 */
   newFind: []
+  /** 未登录点身份：父级走 authSignIn（ui 不直连 messaging）。 */
+  signIn: []
+  /** DEV 打开探针台：父级动态 import（ui 不直连 debug）。 */
+  openProbeConsole: []
 }>()
 
 const signedIn = ref(false)
@@ -229,38 +232,27 @@ async function handleOpenSettings() {
   }
 }
 
-/** 打开 DEV 测试工作台；动态 import，避免生产包静态依赖 src/dev。 */
-async function handleOpenProbeConsole() {
+/** 打开 DEV 测试工作台：上交 pages。 */
+function handleOpenProbeConsole() {
   if (!import.meta.env.DEV) {
     return
   }
-  try {
-    const { openProbeConsolePage } = await import('@/dev/probe-console/open-probe-console-page')
-    await openProbeConsolePage()
-  } catch {
-    emit('navigateError', 'Could not open the DEV test workbench.')
-  }
+  emit('openProbeConsole')
 }
 
 async function handleOpenAccount() {
   if (accountBusy.value) {
     return
   }
+  if (!signedIn.value) {
+    emit('signIn')
+    return
+  }
   accountBusy.value = true
   try {
-    if (signedIn.value) {
-      await openExtensionAccountSettings()
-      return
-    }
-    const response = await authSignIn()
-    if (!response.ok) {
-      emit('navigateError', t('settings_error_auth_sign_in'))
-    }
+    await openExtensionAccountSettings()
   } catch {
-    emit(
-      'navigateError',
-      signedIn.value ? t('error_open_account') : t('settings_error_auth_sign_in')
-    )
+    emit('navigateError', t('error_open_account'))
   } finally {
     accountBusy.value = false
   }

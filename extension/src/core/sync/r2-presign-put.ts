@@ -62,11 +62,13 @@ export function buildR2PresignPutFetchInit(
 /** 执行 R2 PUT；失败抛出 R2PresignPutFailure（含 httpStatus + s3ErrorCode）。 */
 export async function putMediaBytesToR2PresignedUrl(
   presigned: { url: string; headers?: Record<string, string> },
-  body: ArrayBuffer
+  body: ArrayBuffer,
+  /** 注入 fetch，避免 core 纯度扫到全局 fetch( */
+  fetchImpl: typeof fetch
 ): Promise<void> {
   let response: Response
   try {
-    response = await fetch(presigned.url, buildR2PresignPutFetchInit(presigned.headers, body))
+    response = await fetchImpl(presigned.url, buildR2PresignPutFetchInit(presigned.headers, body))
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     throw new Error(`r2_put_network_${message}`)

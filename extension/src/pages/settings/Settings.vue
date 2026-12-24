@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { provide, ref } from 'vue'
 import AppPageHeader from '@/ui/AppPageHeader.vue'
+import {
+  handlePageHeaderOpenProbeConsole,
+  handlePageHeaderSignIn
+} from '@/pages/shared/page-header-auth-actions'
 import AppScrollJump from '@/ui/AppScrollJump.vue'
 import AppSectionTabs from '@/ui/AppSectionTabs.vue'
 import AppToastHost from '@/ui/AppToastHost.vue'
@@ -8,11 +12,13 @@ import SettingsPageDialogs from '@/pages/settings/SettingsPageDialogs.vue'
 import SettingsSectionPanels from '@/pages/settings/SettingsSectionPanels.vue'
 import { useSettingsPage } from '@/pages/settings/use-settings-page'
 import { t } from '@/infrastructure/i18n/t'
+import { useAppToast } from '@/ui/use-app-toast'
 
 defineOptions({ name: 'SettingsPage' })
 
 const page = useSettingsPage()
 provide('settingsPage', page)
+const { error: showToastError } = useAppToast()
 
 const {
   activeSection,
@@ -31,7 +37,12 @@ const settingsPanelRef = ref<HTMLElement | null>(null)
   <AppToastHost />
   <main class="settings-shell">
     <header class="settings-header">
-      <AppPageHeader current="settings" class="settings-header-top" />
+      <AppPageHeader
+        current="settings"
+        class="settings-header-top"
+        @sign-in="() => handlePageHeaderSignIn(showToastError)"
+        @open-probe-console="() => handlePageHeaderOpenProbeConsole(showToastError)"
+      />
       <h1 class="settings-title ui-page-title">{{ t('settings_title') }}</h1>
       <p class="settings-subtitle">{{ t('settings_subtitle') }}</p>
     </header>
