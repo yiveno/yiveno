@@ -23,8 +23,14 @@ import {
   SUPABASE_PROFILE_KEYS,
   PROCESS_ENV_SOURCE_KEYS,
   WORKER_OPTIONAL_KEYS,
-  PRODUCTION_SECRET_GROUPS
+  PRODUCTION_SECRET_GROUPS,
+  DEV_KEYCHAIN_SECRET_KEYS
 } from './env-manifest.mjs'
+import {
+  isDevKeychainEnabled,
+  loadDevKeychainSecrets,
+  shouldOmitKeychainSecretsFromDevVars
+} from './dev-secrets-keychain.mjs'
 
 const repoRoot = path.resolve(import.meta.dirname, '..')
 /** @deprecated 单层迁移后不得再存在；存在则 env:check 失败 */
@@ -306,11 +312,15 @@ async function loadSourceEnv(profile, options = {}) {
     }
   }
 
-  // profile 源在前，process.env 非空覆盖——供 Pages Git 构建无本地 env 文件时注入
-  return {
-    ...profileEnv,
-    ...processOverrides
+  /** @type {Record<string, string>} */
+  let merged = { ...profileEnv, ...processOverrides }
+
+  if (profile === 'development' && isDevKeychainEnabled()) {
+    const fromKeychain = loadDevKeychainSecrets()
+    merged = { ...merged, ...fromKeychain }
   }
+
+  return merged
 }
 
 function pickEnv(env, keys) {
@@ -390,11 +400,15 @@ function buildExtensionEnvFile(profile, env) {
 /**
  * @param {Record<string, string>} env 源归一化 env（WORKER_KEYS）
  * @param {Record<string, string>} optionalOverlay 仅 WORKER_OPTIONAL_KEYS
+ * @param {{ omitKeychainSecrets?: boolean }} [options] darwin dev：机密经 process.env 注入 wrangler
  */
-function buildWorkerEnvFile(env, optionalOverlay = {}) {
+function buildWorkerEnvFile(env, optionalOverlay = {}, options = {}) {
+  const omitKeychain = options.omitKeychainSecrets === true
+  const omitSet = omitKeychain ? new Set(DEV_KEYCHAIN_SECRET_KEYS) : new Set()
   /** @type {Record<string, string>} */
   const output = {}
   for (const key of WORKER_KEYS) {
+    if (omitSet.has(key)) continue
     if (env[key]) output[key] = env[key]
   }
   for (const key of WORKER_OPTIONAL_KEYS) {
@@ -798,10 +812,13 @@ async function verifyGeneratedFiles(options, fileOnlyNormalized, optionalOverlay
   }
 
   if (targets.has('worker') && options.profile === 'development') {
+    const omitKc = shouldOmitKeychainSecretsFromDevVars(options.profile)
     comparisons.push({
       rel: 'worker/.dev.vars',
       path: workerEnvPath,
-      expected: buildWorkerEnvFile(fileOnlyNormalized, optionalOverlay)
+      expected: buildWorkerEnvFile(fileOnlyNormalized, optionalOverlay, {
+        omitKeychainSecrets: omitKc
+      })
     })
   }
 
@@ -891,10 +908,11 @@ async function sync(options) {
   }
 
   if (targets.has('worker') && options.profile === 'development') {
-    // 永不写入 .dev.vars.local；仅生成 .dev.vars 并 chmod 0600
+    const omitKc = shouldOmitKeychainSecretsFromDevVars(options.profile)
+    // 永不写入 .dev.vars.local；macOS dev 机密走 Keychain + process.env，不落盘 .dev.vars
     const updated = await writeFileIfChanged(
       workerEnvPath,
-      buildWorkerEnvFile(normalizedEnv, optionalOverlay),
+      buildWorkerEnvFile(normalizedEnv, optionalOverlay, { omitKeychainSecrets: omitKc }),
       { mode: 0o600 }
     )
     if (updated) changed.push('worker/.dev.vars')

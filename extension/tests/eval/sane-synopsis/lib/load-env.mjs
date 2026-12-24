@@ -7,6 +7,11 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import {
+  applyDevKeychainToProcessEnv,
+  isDevKeychainEnabled
+} from '../../../../../scripts/dev-secrets-keychain.mjs'
+
 const __dirname = dirname(fileURLToPath(import.meta.url))
 export const repoRoot = resolve(__dirname, '../../../../../')
 
@@ -33,8 +38,11 @@ function loadEnvFile(path) {
 }
 
 export function loadProbeEnv() {
-  loadEnvFile(resolve(repoRoot, 'worker/.dev.vars'))
   for (const name of ['.env.development.local', '.env.local']) {
     loadEnvFile(resolve(repoRoot, name))
+  }
+  loadEnvFile(resolve(repoRoot, 'worker/.dev.vars'))
+  if (isDevKeychainEnabled()) {
+    applyDevKeychainToProcessEnv()
   }
 }

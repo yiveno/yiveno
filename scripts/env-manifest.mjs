@@ -433,6 +433,29 @@ export const KEY_META = Object.freeze(
     })
 )
 
+/**
+ * development 本地机密：macOS Keychain（service `yiveno-dev.<KEY>`）；production 不走 Keychain。
+ * 非机密 / 调参键仍在 `.env.development.local` / `worker/.dev.vars.local`。
+ */
+function isDevKeychainSecretKey(key) {
+  if (PUBLIC_KEYS.has(key)) return false
+  if (WORKER_OPTIONAL_KEYS.includes(key)) return false
+  if (SECRET_KEYS.has(key)) return true
+  if (key === 'SUPABASE_SERVICE_ROLE_KEY') return true
+  if (/_API_KEY$|_SECRET_KEY$|_WEBHOOK_KEY$|_TOKEN$/u.test(key)) return true
+  return false
+}
+
+/** @type {readonly string[]} */
+export const DEV_KEYCHAIN_SECRET_KEYS = Object.freeze(
+  [
+    ...new Set([
+      ...WORKER_KEYS.filter(isDevKeychainSecretKey),
+      ...SHARED_OPTIONAL_KEYS.filter(isDevKeychainSecretKey)
+    ])
+  ].sort()
+)
+
 /** .env.example 须覆盖的源键（profile + website 源键）。 */
 export const EXAMPLE_SOURCE_KEYS = Object.freeze([
   ...new Set([

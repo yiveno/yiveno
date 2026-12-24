@@ -17,9 +17,29 @@
 
 **禁止**手改生成产物：`worker/.dev.vars`、`.env.runtime/*`、`website/.env.development` / `website/.env.production`——下次 `env:sync` 会覆盖（手改机密是历史上 sync 事故主因之一）。
 
+### macOS 开发机密 · Keychain（`dev-secrets-keychain`）
+
+**仅本地 development**；**production 仍用 Cloudflare Worker secrets**，不与 dev Keychain 合并。
+
+| 项          | 约定                                                                                                                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 闭集        | `scripts/env-manifest.mjs` · `DEV_KEYCHAIN_SECRET_KEYS`（含 `SUPABASE_SERVICE_ROLE_KEY`、`MEDIA_R2_*`、Dodo/AI/Turnstile secret 等；**不含**公开 `VITE_*` / `PUBLIC_*`） |
+| 存贮        | macOS Keychain · service = `yiveno-dev.<KEY>` · account = 当前 macOS 用户名                                                                                              |
+| 明文入口    | 非机密与 URL 仍在 `.env.development.local`；机密推荐 **Keychain**，勿长期留在明文                                                                                        |
+| Worker 启动 | `worker` · `dev` / `dev:local` → `scripts/run-worker-dev.mjs`：Keychain 注入 **process.env** → `env:sync` 生成的 `worker/.dev.vars` **不含**上述机密                     |
+| 禁用        | 非 macOS 或 `YIVENO_DEV_KEYCHAIN=0` → 行为与改造前相同（机密仍在 profile 明文）                                                                                          |
+
+```bash
+bun run env:keychain:list              # 仅键名 present/absent
+bun run env:keychain:migrate           # 自 .env.development.local / worker/.dev.vars 迁入并剥离明文
+bun run env:keychain:set -- MEDIA_R2_ACCESS_KEY_ID   # 值从 stdin 读入（不回显）
+```
+
+缺键时 `run-worker-dev` / 文档提示会给出上述补录命令名（**永不**打印 secret 值）。
+
 ### 1. `.env.development.local`
 
-开发 profile：Supabase dev 项目 + 本地 URL + **全部**第三方机密与 Worker 所需 secret（原 shared 层内容与此合并，只写此文件一份即可本地跑通）。
+开发 profile：Supabase dev 项目 + 本地 URL；**非机密**与未迁入 Keychain 的键可留此文件（macOS 上机密应迁 Keychain，见上节）。
 
 - `SUPABASE_URL` / `SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY`（**dev 项目**；须匹配 `worker/wrangler.toml` 顶层 `[vars]`；缺失即失败）
 
@@ -62,7 +82,7 @@
 
 - `.env.runtime/.env.development`
 - `.env.runtime/.env.production`
-- `worker/.dev.vars`（生成后权限 **0600**；机密文件）
+- `worker/.dev.vars`（生成后权限 **0600**；**macOS dev**：Worker 闭集机密在 Keychain，此文件仅非 Keychain 键 + 可选 overlay）
 - `website/.env.development` / `website/.env.production`（按 profile 拆分；勿再用遗留 `website/.env`）
 
 本地 Worker 调参（配额 / `AI_ROUTING_MODE` 等）写 **`worker/.dev.vars.local`**（仅 `WORKER_OPTIONAL_KEYS`；`sync` **永不**写入该文件）。覆盖层出现 `WORKER_KEYS` 或未知键 → `env:check` 失败。
@@ -88,10 +108,13 @@ bun run env:check:dev
 bun run env:check:prod
 bun run env:contract:check
 bun run env:docs:sync
+bun run env:keychain:list
+bun run env:keychain:migrate
 ```
 
 含义：
 
+- `env:keychain:*`：仅 development · macOS（见上节）；列表/迁移/补录**只输出键名**
 - `env:migrate:single-layer`：一次性把遗留 `.env.shared.local` 合并进 profile 源并归档（只报键名）
 - `env:sync:*`：把 profile 源文件生成到各子项目运行时文件（不读 `.dev.vars` 回填、不覆盖 profile 源）
 - `env:check:*`：**只读**校验——不写生成文件、不删遗留 `website/.env`；按 target 渲染期望内容与磁盘比对（stale → 失败，提示先 `env:sync`）；无本地源文件（Pages）则跳过 stale。另校验缺字段、`localhost` 混进错误环境、公开键角色门、Supabase wrangler 权威、Dodo 前缀/成组等。遗留 `website/.env` 若为本工具生成头 → 报 ERR（须 `env:sync` 删除）；非生成 → ERR（须手工迁键后删除）

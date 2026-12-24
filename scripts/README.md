@@ -160,7 +160,7 @@ bun run knip -- --no-exit-code       # 全量报告，不 exit 1
 
 **源文件（手动维护）：**
 
-- `.env.development.local` / `.env.production.local` — 唯一 profile 源（机密写此处，经 `env:sync` 生成各端运行时文件）
+- `.env.development.local` / `.env.production.local` — 唯一 profile 源（macOS dev 闭集机密进 Keychain · `env:keychain:*`；`env:sync` 生成各端运行时文件）
 - `.env.development.local` / `.env.production.local` — profile 特定变量
 
 **目标文件（自动生成，勿手动编辑）：**
