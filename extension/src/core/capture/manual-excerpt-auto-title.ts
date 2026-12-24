@@ -156,6 +156,18 @@ export class ManualExcerptAutoTitleController {
     void this.fire(normalized, this.lastSource)
   }
 
+  /**
+   * 用户点终止：作废在途序号、复位 generating；不改 userLocked。
+   * 可再次 requestGenerateNow（同内容也允许）。
+   */
+  cancelGenerate(): void {
+    if (this.disposed) {
+      return
+    }
+    this.lastTriggeredNormalized = ''
+    this.cancelPending('user_cancel')
+  }
+
   /** 关弹窗 / 卸载：取消一切在途。 */
   dispose(): void {
     this.disposed = true

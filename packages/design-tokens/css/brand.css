@@ -203,4 +203,30 @@
   --progress-height: 6px;
   /** 同步状态行内联进度条最大宽度 */
   --progress-inline-max-width: 200px;
+
+  /*
+   * Vault 手动录入正文框封顶（遗留别名；主路径已改 flex 剩余高）。
+   */
+  --manual-excerpt-body-max-height: 40vh;
+
+  /* AppModal size=lg：宽 ≈ sm(420)×1.15；高上限 92vh */
+  --app-modal-width-lg: 30.1875rem;
+  --app-modal-max-height-lg: 92vh;
+
+  /*
+   * 手动摘录弹窗控件：比弹窗 surface-card 深一档（浅色=paper；深色同构 surface）。
+   * 焦点再加深；禁描边，靠底色差。
+   */
+  --manual-excerpt-control-bg: var(--surface);
+  --manual-excerpt-control-bg-focus: var(--surface-2);
+  --manual-excerpt-required: var(--accent);
+  /* 附注定高（约 2 行 + 浮动 label 顶垫） */
+  --manual-excerpt-note-height: calc(
+    var(--text-caption) * var(--leading-snug) + var(--space-2xs) + var(--text-body) *
+      var(--leading-relaxed) * 2 + 2 * var(--space-sm)
+  );
+  /*
+   * 浮动 label 顶垫：caption 行高 + 间距，保证输入/placeholder 整体下移不与 label 叠。
+   */
+  --manual-excerpt-label-pad-top: calc(var(--text-caption) * var(--leading-snug) + var(--space-xs));
 }

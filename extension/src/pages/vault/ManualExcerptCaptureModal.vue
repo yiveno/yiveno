@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Vault 手动存摘录表单：标题 / 内容 / 来源 / 附注；内容防抖自动命题标题。
+ * Vault 手动存摘录表单：标题 / 内容 / 来源 / 附注；标题仅点 sparkles 生成（可终止）。
  */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
@@ -26,7 +26,6 @@ import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppInput from '@/ui/AppInput.vue'
 import AppModal from '@/ui/AppModal.vue'
-import AppSpinner from '@/ui/AppSpinner.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
 
 defineOptions({ name: 'ManualExcerptCaptureModal' })
@@ -53,7 +52,7 @@ const titleGenerating = ref(false)
 /**
  * 弹窗内标题来源：
  * - none：空或未生成（保存 → derived）
- * - llm：自动/点击生成且用户未改（保存 → llm）
+ * - llm：点击生成且用户未改（保存 → llm）
  * - user：用户改过（保存 → user）
  */
 const titleOrigin = ref<'none' | 'llm' | 'user'>('none')
@@ -72,6 +71,8 @@ const atBodyLimit = computed(() => bodyDraft.value.length >= TEXT_EXCERPT_SELECT
 const hasTitleText = computed(() => titleDraft.value.length > 0)
 const hasSourceText = computed(() => sourceDraft.value.length > 0)
 const hasNoteText = computed(() => noteDraft.value.length > 0)
+/** 内容非空才渲染 sparkles（槽位恒定；空则隐藏图标）。 */
+const hasBodyText = computed(() => bodyDraft.value.trim().length > 0)
 /** 任一字段 trim 后非空即有草稿；纯空白不算。 */
 const hasDraft = computed(
   () =>
@@ -187,8 +188,27 @@ onBeforeUnmount(() => {
   tearDownSession()
 })
 
-watch([bodyDraft, sourceDraft], () => {
-  sessionAutoTitle?.notifyBodyOrSourceChanged(bodyDraft.value, sourceDraft.value)
+/**
+ * 正文清空联动：仅清 llm 标题；user 手写保留。
+ * 不清空时不触发生成（生成仅 sparkles）。
+ */
+watch(bodyDraft, body => {
+  if (body.trim().length > 0) {
+    return
+  }
+  if (titleGenerating.value) {
+    sessionAutoTitle?.cancelGenerate()
+  }
+  if (titleOrigin.value !== 'llm') {
+    return
+  }
+  applyingLlmTitle = true
+  titleDraft.value = ''
+  titleOrigin.value = 'none'
+  sessionAutoTitle?.notifyTitleCleared()
+  void nextTick(() => {
+    applyingLlmTitle = false
+  })
 })
 
 function onTitleUpdate(value: string): void {
@@ -231,6 +251,14 @@ function handleGenerateTitleClick(): void {
     return
   }
   sessionAutoTitle?.requestGenerateNow(bodyDraft.value, sourceDraft.value)
+}
+
+/** 终止在途生成：序号作废；标题保持点击前。 */
+function handleCancelGenerateClick(): void {
+  if (!titleGenerating.value) {
+    return
+  }
+  sessionAutoTitle?.cancelGenerate()
 }
 
 /** 统一关闭入口：saving 不关；无草稿直接关；有草稿先确认。 */
@@ -324,6 +352,8 @@ function onComposerKeydown(event: KeyboardEvent): void {
 <template>
   <AppModal
     :open="open"
+    size="lg"
+    body-overflow="hidden"
     :title="t('manual_excerpt_title')"
     :description="t('manual_excerpt_hint')"
     :loading="saving"
@@ -331,135 +361,161 @@ function onComposerKeydown(event: KeyboardEvent): void {
     @close="handleClose"
   >
     <div class="manual-excerpt-form">
-      <label class="manual-excerpt-label ui-muted-meta" :for="titleInputId">{{
-        t('manual_excerpt_title_field_label')
-      }}</label>
-      <AppInput
-        :id="titleInputId"
-        class="manual-excerpt-title-input"
-        type="text"
-        :model-value="titleDraft"
-        :maxlength="MANUAL_TEXT_EXCERPT_TITLE_MAX_LENGTH"
-        :placeholder="t('manual_excerpt_title_field_placeholder')"
-        :disabled="saving || titleGenerating"
-        @update:model-value="onTitleUpdate"
-        @keydown="onComposerKeydown"
-      >
-        <template #suffix>
-          <span class="manual-excerpt-title-affix">
+      <div class="manual-excerpt-field manual-excerpt-field--title">
+        <label class="manual-excerpt-float-label" :for="titleInputId">{{
+          t('manual_excerpt_title_field_label')
+        }}</label>
+        <AppInput
+          :id="titleInputId"
+          class="manual-excerpt-title-input"
+          chrome="borderless"
+          type="text"
+          :model-value="titleDraft"
+          :maxlength="MANUAL_TEXT_EXCERPT_TITLE_MAX_LENGTH"
+          :placeholder="t('manual_excerpt_title_field_placeholder')"
+          :disabled="saving || titleGenerating"
+          @update:model-value="onTitleUpdate"
+          @keydown="onComposerKeydown"
+        >
+          <template #suffix>
+            <span class="manual-excerpt-title-affix">
+              <span class="manual-excerpt-affix-slot">
+                <AppIconButton
+                  v-if="hasTitleText"
+                  type="button"
+                  class="manual-excerpt-affix-btn"
+                  :title="t('manual_excerpt_clear_title')"
+                  :aria-label="t('manual_excerpt_clear_title')"
+                  :disabled="saving || titleGenerating"
+                  @mousedown.prevent
+                  @click="clearTitleField"
+                >
+                  <AppIcon name="close" size="16px" />
+                </AppIconButton>
+              </span>
+              <span class="manual-excerpt-affix-slot">
+                <AppIconButton
+                  v-if="titleGenerating"
+                  type="button"
+                  class="manual-excerpt-affix-btn"
+                  :title="t('manual_excerpt_cancel_title')"
+                  :aria-label="t('manual_excerpt_cancel_title')"
+                  :disabled="saving"
+                  @mousedown.prevent
+                  @click="handleCancelGenerateClick"
+                >
+                  <AppIcon name="square" size="16px" />
+                </AppIconButton>
+                <AppIconButton
+                  v-else-if="hasBodyText"
+                  type="button"
+                  class="manual-excerpt-affix-btn"
+                  :title="t('manual_excerpt_generate_title')"
+                  :aria-label="t('manual_excerpt_generate_title')"
+                  :disabled="saving"
+                  @mousedown.prevent
+                  @click="handleGenerateTitleClick"
+                >
+                  <AppIcon name="sparkles" size="16px" />
+                </AppIconButton>
+              </span>
+            </span>
+          </template>
+        </AppInput>
+      </div>
+
+      <!--
+        内容框：外壳（label 固定顶）+ 内层独立滚动；label 永不进滚动容器，避免滚后叠首行。
+      -->
+      <div class="manual-excerpt-field manual-excerpt-field--body">
+        <div class="manual-excerpt-body-shell">
+          <label class="manual-excerpt-body-label" :for="bodyTextareaId">
+            {{ t('manual_excerpt_body_label')
+            }}<span class="manual-excerpt-required" aria-hidden="true">*</span>
+          </label>
+          <div class="manual-excerpt-body-scroll">
+            <AppTextarea
+              :id="bodyTextareaId"
+              v-model="bodyDraft"
+              class="manual-excerpt-body-control"
+              chrome="borderless"
+              :rows="4"
+              :maxlength="TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH"
+              :placeholder="t('manual_excerpt_body_placeholder')"
+              :disabled="saving"
+              resize="none"
+              @keydown="onComposerKeydown"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div class="manual-excerpt-field manual-excerpt-field--source">
+        <label class="manual-excerpt-float-label" :for="sourceInputId">{{
+          t('manual_excerpt_source_label')
+        }}</label>
+        <AppInput
+          :id="sourceInputId"
+          v-model="sourceDraft"
+          class="manual-excerpt-source-input"
+          chrome="borderless"
+          type="text"
+          :maxlength="MANUAL_TEXT_EXCERPT_SOURCE_MAX_LENGTH"
+          :placeholder="t('manual_excerpt_source_placeholder')"
+          :disabled="saving"
+          @keydown="onComposerKeydown"
+        >
+          <template #suffix>
             <span class="manual-excerpt-affix-slot">
               <AppIconButton
-                v-if="hasTitleText"
+                v-if="hasSourceText"
                 type="button"
                 class="manual-excerpt-affix-btn"
-                :title="t('manual_excerpt_clear_title')"
-                :aria-label="t('manual_excerpt_clear_title')"
-                :disabled="saving || titleGenerating"
+                :title="t('manual_excerpt_clear_source')"
+                :aria-label="t('manual_excerpt_clear_source')"
+                :disabled="saving"
                 @mousedown.prevent
-                @click="clearTitleField"
+                @click="clearSourceField"
               >
                 <AppIcon name="close" size="16px" />
               </AppIconButton>
             </span>
-            <span class="manual-excerpt-affix-slot">
-              <AppSpinner
-                v-if="titleGenerating"
-                class="manual-excerpt-title-spinner"
-                :size="16"
-                :aria-label="t('manual_excerpt_title_generating')"
-              />
-              <AppIconButton
-                v-else
-                type="button"
-                class="manual-excerpt-affix-btn"
-                :title="t('manual_excerpt_generate_title')"
-                :aria-label="t('manual_excerpt_generate_title')"
-                :disabled="saving || !bodyDraft.trim()"
-                @mousedown.prevent
-                @click="handleGenerateTitleClick"
-              >
-                <AppIcon name="sparkles" size="16px" />
-              </AppIconButton>
-            </span>
-          </span>
-        </template>
-      </AppInput>
+          </template>
+        </AppInput>
+      </div>
 
-      <label class="manual-excerpt-label ui-muted-meta" :for="bodyTextareaId">{{
-        t('manual_excerpt_body_label')
-      }}</label>
-      <AppTextarea
-        :id="bodyTextareaId"
-        v-model="bodyDraft"
-        class="manual-excerpt-body"
-        :rows="4"
-        :maxlength="TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH"
-        :placeholder="t('manual_excerpt_body_placeholder')"
-        :disabled="saving"
-        resize="none"
-        @keydown="onComposerKeydown"
-      />
-
-      <label class="manual-excerpt-label ui-muted-meta" :for="sourceInputId">{{
-        t('manual_excerpt_source_label')
-      }}</label>
-      <AppInput
-        :id="sourceInputId"
-        v-model="sourceDraft"
-        class="manual-excerpt-source-input"
-        type="text"
-        :maxlength="MANUAL_TEXT_EXCERPT_SOURCE_MAX_LENGTH"
-        :placeholder="t('manual_excerpt_source_placeholder')"
-        :disabled="saving"
-        @keydown="onComposerKeydown"
-      >
-        <template #suffix>
-          <span class="manual-excerpt-affix-slot">
+      <div class="manual-excerpt-field manual-excerpt-field--note">
+        <label class="manual-excerpt-float-label" :for="noteTextareaId">{{
+          t('manual_excerpt_note_label')
+        }}</label>
+        <div class="manual-excerpt-note-wrap">
+          <AppTextarea
+            :id="noteTextareaId"
+            v-model="noteDraft"
+            class="manual-excerpt-note"
+            chrome="borderless"
+            :rows="2"
+            :maxlength="EXCERPT_NOTE_CLIENT_MAX"
+            :placeholder="t('selection_toolbar_note_placeholder')"
+            :disabled="saving"
+            resize="none"
+            @keydown="onComposerKeydown"
+          />
+          <span class="manual-excerpt-note-clear">
             <AppIconButton
-              v-if="hasSourceText"
+              v-if="hasNoteText"
               type="button"
               class="manual-excerpt-affix-btn"
-              :title="t('manual_excerpt_clear_source')"
-              :aria-label="t('manual_excerpt_clear_source')"
+              :title="t('manual_excerpt_clear_note')"
+              :aria-label="t('manual_excerpt_clear_note')"
               :disabled="saving"
               @mousedown.prevent
-              @click="clearSourceField"
+              @click="clearNoteField"
             >
               <AppIcon name="close" size="16px" />
             </AppIconButton>
           </span>
-        </template>
-      </AppInput>
-
-      <label class="manual-excerpt-label ui-muted-meta" :for="noteTextareaId">{{
-        t('manual_excerpt_note_label')
-      }}</label>
-      <div class="manual-excerpt-note-wrap">
-        <AppTextarea
-          :id="noteTextareaId"
-          v-model="noteDraft"
-          class="manual-excerpt-note"
-          :rows="2"
-          :maxlength="EXCERPT_NOTE_CLIENT_MAX"
-          :placeholder="t('selection_toolbar_note_placeholder')"
-          :disabled="saving"
-          resize="none"
-          @keydown="onComposerKeydown"
-        />
-        <span class="manual-excerpt-note-clear">
-          <AppIconButton
-            v-if="hasNoteText"
-            type="button"
-            class="manual-excerpt-affix-btn"
-            :title="t('manual_excerpt_clear_note')"
-            :aria-label="t('manual_excerpt_clear_note')"
-            :disabled="saving"
-            @mousedown.prevent
-            @click="clearNoteField"
-          >
-            <AppIcon name="close" size="16px" />
-          </AppIconButton>
-        </span>
+        </div>
       </div>
 
       <p
@@ -502,23 +558,170 @@ function onComposerKeydown(event: KeyboardEvent): void {
 </template>
 
 <style scoped>
+/*
+ * 零滚动壳：表单吃满 AppModal body；仅内容框内滚。
+ * CSS 变量挂在本组件包裹层（可继承进 AppInput/AppTextarea），避免子组件 class 上 scoped 未命中。
+ * 边框：chrome=borderless 钉死；底色/顶垫经变量。
+ */
 .manual-excerpt-form {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
   gap: var(--space-xs);
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.manual-excerpt-field {
+  /* 四控件共用底色/顶垫/禁描边变量（继承进子控件） */
+  --app-input-border: none;
+  --app-input-border-hover: transparent;
+  --app-input-outline-hover: none;
+  --app-input-focus-outline: none;
+  --app-input-focus-outline-offset: 0;
+  --app-input-bg: var(--manual-excerpt-control-bg);
+  --app-input-bg-hover: var(--manual-excerpt-control-bg);
+  --app-input-focus-bg: var(--manual-excerpt-control-bg-focus);
+  --app-input-shadow: none;
+  --app-input-shadow-hover: none;
+  --app-input-focus-shadow: none;
+  --app-input-padding: var(--manual-excerpt-label-pad-top) var(--space-sm) var(--space-sm);
+  --app-input-height: calc(
+    var(--manual-excerpt-label-pad-top) + var(--text-body) * var(--leading-relaxed) +
+      var(--space-sm)
+  );
+  --app-input-radius: var(--radius);
+  --app-textarea-border: none;
+  --app-textarea-border-hover: transparent;
+  --app-textarea-focus-outline: none;
+  --app-textarea-focus-outline-offset: 0;
+  --app-textarea-bg: var(--manual-excerpt-control-bg);
+  --app-textarea-bg-hover: var(--manual-excerpt-control-bg);
+  --app-textarea-focus-bg: var(--manual-excerpt-control-bg-focus);
+  --app-textarea-shadow: none;
+  --app-textarea-shadow-hover: none;
+  --app-textarea-focus-shadow: none;
+  --app-textarea-radius: var(--radius);
+  --app-textarea-padding: var(--space-sm);
+  --app-textarea-padding-top: var(--manual-excerpt-label-pad-top);
+
+  position: relative;
+  flex-shrink: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.manual-excerpt-field--body {
+  /* label 在外壳外；滚动区内不再预留浮动顶垫 */
+  --app-textarea-padding-top: var(--space-sm);
+
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* 浮动 label（仅标题/来源/附注）：恒显；底色与控件同色；三态不改 top/left */
+.manual-excerpt-float-label {
+  position: absolute;
+  top: var(--space-2xs);
+  left: var(--space-sm);
+  z-index: 1;
+  max-width: calc(100% - 2 * var(--space-sm));
+  margin: 0;
+  padding: 0 var(--space-2xs);
+  font-size: var(--text-caption);
+  line-height: var(--leading-snug);
+  white-space: nowrap;
+  color: var(--on-surface-muted);
+  background: var(--manual-excerpt-control-bg);
+  pointer-events: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.manual-excerpt-required {
+  margin-left: var(--space-2xs);
+  color: var(--manual-excerpt-required);
 }
 
 .manual-excerpt-title-input,
 .manual-excerpt-source-input {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
-/* 内容框：最高 40vh，超出内部滚动；不撑开弹窗其余字段 */
-.manual-excerpt-body {
-  --app-textarea-max-height: 40vh;
+/*
+ * 内容外壳：label 固定顶（非滚动）+ 内层 scroll；底色同控件。
+ */
+.manual-excerpt-body-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 0;
+  border-radius: var(--radius);
+  background: var(--manual-excerpt-control-bg);
+  overflow: hidden;
+}
+
+.manual-excerpt-body-label {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: var(--space-2xs) var(--space-sm) 0;
+  font-size: var(--text-caption);
+  line-height: var(--leading-snug);
+  white-space: nowrap;
+  color: var(--on-surface-muted);
+  background: var(--manual-excerpt-control-bg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.manual-excerpt-body-shell:focus-within {
+  background: var(--manual-excerpt-control-bg-focus);
+}
+
+.manual-excerpt-body-shell:focus-within .manual-excerpt-body-label {
+  background: var(--manual-excerpt-control-bg-focus);
+}
+
+/*
+ * 内容滚动层：锁高；仅此层 / textarea 内滚。label 不得放入本容器。
+ */
+.manual-excerpt-body-scroll {
+  --app-textarea-field-height: 100%;
+  --app-textarea-field-min-height: 0;
+  --app-textarea-height: 100%;
+  --app-textarea-min-height: 0;
+  --app-textarea-max-height: none;
   --app-textarea-overflow-y: auto;
-  --app-textarea-min-height: calc(
-    var(--text-body) * var(--leading-relaxed) * 4 + 2 * var(--space-sm)
-  );
+  --app-textarea-field-sizing: fixed;
+
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.manual-excerpt-body-control {
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
 }
 
 .manual-excerpt-title-affix {
@@ -528,7 +731,7 @@ function onComposerKeydown(event: KeyboardEvent): void {
   gap: var(--space-2xs);
 }
 
-/* 恒定预留清空槽，显隐不挤文字区 */
+/* 恒定预留清空/生成槽，显隐不挤文字区 */
 .manual-excerpt-affix-slot {
   display: inline-flex;
   flex-shrink: 0;
@@ -542,22 +745,29 @@ function onComposerKeydown(event: KeyboardEvent): void {
   --app-icon-button-size: var(--space-lg);
 }
 
-.manual-excerpt-title-spinner {
-  display: inline-flex;
-}
-
 .manual-excerpt-note-wrap {
+  /* 附注定高内滚；变量挂包裹层 */
+  --app-textarea-field-height: var(--manual-excerpt-note-height);
+  --app-textarea-field-min-height: var(--manual-excerpt-note-height);
+  --app-textarea-height: 100%;
+  --app-textarea-min-height: 0;
+  --app-textarea-max-height: none;
+  --app-textarea-overflow-y: auto;
+  --app-textarea-field-sizing: fixed;
+
+  /* 右侧恒定预留清空钮宽，避免显隐跳动 */
+  --app-textarea-padding-right: calc(var(--space-sm) + var(--space-lg) + var(--space-2xs));
+
   position: relative;
 }
 
 .manual-excerpt-note {
-  /* 右侧恒定预留清空钮宽，避免显隐跳动 */
-  --app-textarea-padding-right: calc(var(--space-sm) + var(--space-lg) + var(--space-2xs));
+  width: 100%;
 }
 
 .manual-excerpt-note-clear {
   position: absolute;
-  top: var(--space-2xs);
+  top: var(--manual-excerpt-label-pad-top);
   right: var(--space-2xs);
   display: inline-flex;
   justify-content: center;
@@ -567,6 +777,7 @@ function onComposerKeydown(event: KeyboardEvent): void {
 }
 
 .manual-excerpt-status {
+  flex-shrink: 0;
   min-height: calc(var(--text-meta) * var(--leading-relaxed));
   margin: 0;
   font-size: var(--text-meta);
@@ -576,5 +787,10 @@ function onComposerKeydown(event: KeyboardEvent): void {
 
 .manual-excerpt-status--error {
   color: var(--danger, var(--on-surface-muted));
+}
+
+/* 焦点时 label 底色跟随控件加深，避免露缝 */
+.manual-excerpt-field:focus-within .manual-excerpt-float-label {
+  background: var(--manual-excerpt-control-bg-focus);
 }
 </style>

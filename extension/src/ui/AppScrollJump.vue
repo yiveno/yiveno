@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
  * 长滚动面一键到顶/到底：右下角竖排悬浮胶囊（上置顶 / 下置底）。
- * 显隐 / 贴边禁用：目标容器 `@container scroll-state`；进度环：`animation-timeline` 命名轴。
- * 点击仍走 JS scrollTo；官网 WebsiteScrollJump 保持原 JS 量测不动。
+ * 显隐 / 贴边禁用：目标容器 `@container scroll-state`。
+ * 进度环：JS `resolveScrollProgress`（贴边阈值归 0/1；progress=0 不挂 path，防 round linecap 端帽圆点）。
+ * 点击仍走 JS scrollTo；官网 WebsiteScrollJump 全量 JS 状态机。
  */
-import { computed, onMounted, onUnmounted, watch, type CSSProperties } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch, type CSSProperties } from 'vue'
 
 import {
   SCROLL_JUMP_RING_PATH_D,
@@ -12,7 +13,11 @@ import {
 } from '@yiveno/design-tokens/scroll-jump-geometry'
 import { t } from '@/infrastructure/i18n/t'
 import {
+  SCROLL_JUMP_RING_PATH_LENGTH,
   SCROLL_JUMP_SCROLLER_CLASS,
+  readAppScrollJumpGeometry,
+  resolveScrollProgress,
+  resolveScrollProgressDashLength,
   scrollAppJumpTargetToBottom,
   scrollAppJumpTargetToTop,
   type AppScrollJumpTarget
@@ -50,6 +55,13 @@ const emit = defineEmits<{
 const topLabel = computed(() => t('ui_scroll_to_top'))
 const bottomLabel = computed(() => t('ui_scroll_to_bottom'))
 
+const scrollProgress = ref(0)
+
+const ringDashLength = computed(() =>
+  resolveScrollProgressDashLength(scrollProgress.value, SCROLL_JUMP_RING_PATH_LENGTH)
+)
+const ringDasharray = computed(() => `${ringDashLength.value} ${SCROLL_JUMP_RING_PATH_LENGTH}`)
+
 const hostStyle = computed((): CSSProperties => ({
   position: 'fixed',
   right: props.insetRight,
@@ -57,6 +69,9 @@ const hostStyle = computed((): CSSProperties => ({
 }))
 
 let markedScroller: HTMLElement | null = null
+let unbindTarget: (() => void) | null = null
+let resizeObserver: ResizeObserver | null = null
+let progressRafId = 0
 
 function unmarkScroller(): void {
   if (!markedScroller) {
@@ -77,36 +92,120 @@ function markScroller(target: AppScrollJumpTarget | null): void {
   markedScroller = el
 }
 
+function syncProgress(): void {
+  const geometry = readAppScrollJumpGeometry(props.target)
+  scrollProgress.value = geometry ? resolveScrollProgress(geometry) : 0
+}
+
+function scheduleSyncProgress(): void {
+  if (progressRafId !== 0) {
+    return
+  }
+  progressRafId = requestAnimationFrame(() => {
+    progressRafId = 0
+    syncProgress()
+  })
+}
+
+function bindTargetListeners(target: AppScrollJumpTarget | null): () => void {
+  if (target == null) {
+    return () => undefined
+  }
+  if (target === 'document') {
+    window.addEventListener('scroll', scheduleSyncProgress, { passive: true })
+    window.addEventListener('resize', scheduleSyncProgress, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', scheduleSyncProgress)
+      window.removeEventListener('resize', scheduleSyncProgress)
+    }
+  }
+  target.addEventListener('scroll', scheduleSyncProgress, { passive: true })
+  return () => {
+    target.removeEventListener('scroll', scheduleSyncProgress)
+  }
+}
+
+function teardownProgressObservers(): void {
+  unbindTarget?.()
+  unbindTarget = null
+  resizeObserver?.disconnect()
+  resizeObserver = null
+  if (progressRafId !== 0) {
+    cancelAnimationFrame(progressRafId)
+    progressRafId = 0
+  }
+}
+
+function bindContentObservers(target: AppScrollJumpTarget): void {
+  if (typeof ResizeObserver === 'undefined') {
+    return
+  }
+  resizeObserver = new ResizeObserver(() => {
+    scheduleSyncProgress()
+  })
+  if (target === 'document') {
+    resizeObserver.observe(document.documentElement)
+    if (document.body) {
+      resizeObserver.observe(document.body)
+    }
+    return
+  }
+  resizeObserver.observe(target)
+  for (const child of target.children) {
+    if (child instanceof Element) {
+      resizeObserver.observe(child)
+    }
+  }
+}
+
+function setupProgressObservers(target: AppScrollJumpTarget | null): void {
+  teardownProgressObservers()
+  unbindTarget = bindTargetListeners(target)
+  if (target != null) {
+    bindContentObservers(target)
+  }
+  syncProgress()
+}
+
 watch(
   () => props.target,
   target => {
     markScroller(target)
+    setupProgressObservers(target)
   }
 )
 
 onMounted(() => {
   markScroller(props.target)
+  setupProgressObservers(props.target)
 })
 
 onUnmounted(() => {
   unmarkScroller()
+  teardownProgressObservers()
 })
 
 function handleJumpTop(): void {
   scrollAppJumpTargetToTop(props.target)
   emit('jumpTop')
+  requestAnimationFrame(() => {
+    syncProgress()
+  })
 }
 
 function handleJumpBottom(): void {
   scrollAppJumpTargetToBottom(props.target)
   emit('jumpBottom')
+  requestAnimationFrame(() => {
+    syncProgress()
+  })
 }
 </script>
 
 <template>
   <!--
     常驻挂载：显隐 / 贴边禁用由 @container scroll-state 驱动（不可滚 → opacity0 + pointer-events none）。
-    环 progress 常挂；animation-timeline 在 0% 时 dashoffset 满隐，无 round linecap 端帽圆点。
+    环 progress：JS 占比；0 不挂 path（round linecap 零弧长仍画端帽圆点）。
   -->
   <div class="scroll-jump app-scroll-jump" :style="hostStyle" data-testid="app-scroll-jump">
     <div class="scroll-jump__shell" data-testid="app-scroll-jump-shell">
@@ -120,9 +219,12 @@ function handleJumpBottom(): void {
       >
         <path class="scroll-jump__ring-track" pathLength="100" :d="SCROLL_JUMP_RING_PATH_D" />
         <path
+          v-if="ringDashLength > 0"
           class="scroll-jump__ring-progress"
           pathLength="100"
           :d="SCROLL_JUMP_RING_PATH_D"
+          :stroke-dasharray="ringDasharray"
+          stroke-dashoffset="0"
           data-testid="app-scroll-jump-ring-progress"
         />
       </svg>

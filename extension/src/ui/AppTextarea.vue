@@ -21,12 +21,18 @@ const props = withDefaults(
     invalid?: boolean
     error?: string
     readonly?: boolean
+    /**
+     * default=自带控制边框+焦点 outline；
+     * borderless=零边框/零 outline/零 shadow（宿主用底色差，如手动摘录弹窗）
+     */
+    chrome?: 'default' | 'borderless'
     /** vertical=可纵向拖拽（默认）；none=固定高度 */
     resize?: 'vertical' | 'none'
   }>(),
   {
     disabled: false,
     rows: 4,
+    chrome: 'default',
     resize: 'vertical',
     invalid: false,
     readonly: false
@@ -95,6 +101,7 @@ defineExpose({
     :class="[
       rootClass,
       {
+        'app-textarea-field--borderless': chrome === 'borderless',
         'app-textarea-field--invalid': invalid,
         'app-textarea-field--disabled': disabled
       }
@@ -126,24 +133,45 @@ defineExpose({
 </template>
 
 <style scoped>
+/*
+ * 外壳可由宿主经 CSS 变量覆写（默认外观不变）：
+ * --app-textarea-border / border-hover / radius / bg / bg-hover /
+ * --app-textarea-focus-outline / focus-outline-offset / focus-bg / focus-shadow
+ */
+
+/*
+ * 外壳几何亦可经变量：--app-textarea-field-height / field-min-height（默认 auto / unset）。
+ */
 .app-textarea-field {
   display: block;
   box-sizing: border-box;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: var(--app-textarea-field-height, auto);
+  min-height: var(--app-textarea-field-min-height, unset);
   margin: 0;
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius);
+  border: var(--app-textarea-border, 1px solid var(--border-control));
+  border-radius: var(--app-textarea-radius, var(--radius));
   color: var(--on-surface);
-  background: var(--surface-card);
+  background: var(--app-textarea-bg, var(--surface-card));
+
+  /* clip 不触发「一轴 visible → 另一轴变 auto」；禁横滚出壳 */
+  overflow-x: clip;
+  box-shadow: var(--app-textarea-shadow, none);
 }
 
 .app-textarea-field:hover:not(.app-textarea-field--disabled) {
-  border-color: var(--border-strong);
+  border-color: var(--app-textarea-border-hover, var(--border-strong));
+  background: var(--app-textarea-bg-hover, var(--app-textarea-bg, var(--surface-card)));
+  box-shadow: var(--app-textarea-shadow-hover, var(--app-textarea-shadow, none));
 }
 
 .app-textarea-field:focus-within:not(.app-textarea-field--invalid) {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  outline: var(--app-textarea-focus-outline, 2px solid var(--focus-ring));
+  outline-offset: var(--app-textarea-focus-outline-offset, 2px);
+  background: var(--app-textarea-focus-bg, var(--app-textarea-bg, var(--surface-card)));
+  box-shadow: var(--app-textarea-focus-shadow, var(--app-textarea-shadow, none));
 }
 
 .app-textarea-field--invalid {
@@ -155,6 +183,26 @@ defineExpose({
   outline-offset: 2px;
 }
 
+/*
+ * borderless：边框在静态选择器钉死（禁在 :hover/:focus 改 border，过 no-motion-on-interaction）；
+ * 交互态只清 outline/shadow，避免默认焦点描边冒出来。
+ */
+.app-textarea-field--borderless,
+.app-textarea-field--borderless.app-textarea-field--invalid {
+  border: none;
+  outline: none;
+  outline-offset: 0;
+  box-shadow: none;
+}
+
+.app-textarea-field--borderless:hover:not(.app-textarea-field--disabled),
+.app-textarea-field--borderless:focus-within:not(.app-textarea-field--invalid),
+.app-textarea-field--borderless.app-textarea-field--invalid:focus-within {
+  outline: none;
+  outline-offset: 0;
+  box-shadow: none;
+}
+
 .app-textarea-field--disabled {
   /* 保留空闲边/字色；蒙版滤镜（批 V5.1 · 取代 chrome / muted） */
   filter: var(--disabled-filter);
@@ -163,13 +211,17 @@ defineExpose({
 
 /*
  * 几何可由宿主经 CSS 变量覆写（挂在 field 根即可继承，无需 :deep）：
- * --app-textarea-height / min-height / max-height / padding-right / padding-bottom /
+ * --app-textarea-height / min-height / max-height /
+ * --app-textarea-padding / padding-top / padding-right / padding-bottom /
  * overflow-y / field-sizing（默认 content；锁高宿主可设 fixed）
+ * 横溢：一律 clip（禁横条）；不用 hidden——与 overflow-y:visible 配对会把 y 算成 auto。
  */
 .app-textarea {
   display: block;
   box-sizing: border-box;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   height: var(--app-textarea-height, auto);
   min-height: var(--app-textarea-min-height, unset);
   max-height: var(--app-textarea-max-height, none);
@@ -177,18 +229,22 @@ defineExpose({
   /* 默认随内容长高；锁高场景设 --app-textarea-field-sizing: fixed，否则空态压成一行 */
   field-sizing: var(--app-textarea-field-sizing, content);
   margin: 0;
-  padding: var(--space-sm);
-  padding-right: var(--app-textarea-padding-right, var(--space-sm));
-  padding-bottom: var(--app-textarea-padding-bottom, var(--space-sm));
+  padding: var(--app-textarea-padding, var(--space-sm));
+  padding-top: var(--app-textarea-padding-top, var(--app-textarea-padding, var(--space-sm)));
+  padding-right: var(--app-textarea-padding-right, var(--app-textarea-padding, var(--space-sm)));
+  padding-bottom: var(--app-textarea-padding-bottom, var(--app-textarea-padding, var(--space-sm)));
   border: none;
   border-radius: inherit;
   outline: none;
   font-family: inherit;
   font-size: var(--text-body);
   line-height: var(--leading-relaxed);
+  white-space: pre-wrap;
   color: inherit;
   background: transparent;
-  overflow-y: var(--app-textarea-overflow-y, visible);
+  overflow: clip var(--app-textarea-overflow-y, visible);
+  overflow-wrap: anywhere;
+  word-break: normal;
   overscroll-behavior: contain;
   resize: vertical;
 }

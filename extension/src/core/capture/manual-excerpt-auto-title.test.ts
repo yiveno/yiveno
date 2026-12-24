@@ -158,4 +158,43 @@ describe('ManualExcerptAutoTitleController', () => {
 
     controller.dispose()
   })
+
+  it('cancelGenerate：作废在途；晚到不写；可再次 requestGenerateNow', async () => {
+    let resolvePending: ((value: { title: string }) => void) | null = null
+    const requestTitle = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<{ title: string }>(resolve => {
+            resolvePending = resolve
+          })
+      )
+      .mockResolvedValueOnce({ title: 'After cancel' })
+    const onTitleApplied = vi.fn()
+    const generatingStates: boolean[] = []
+    const controller = new ManualExcerptAutoTitleController(requestTitle, {
+      onGeneratingChange: value => {
+        generatingStates.push(value)
+      },
+      onTitleApplied
+    })
+
+    controller.requestGenerateNow('enough content for cancel', '')
+    expect(controller.isGenerating()).toBe(true)
+
+    controller.cancelGenerate()
+    expect(controller.isGenerating()).toBe(false)
+    expect(generatingStates).toEqual([true, false])
+
+    resolvePending!({ title: 'Late after cancel' })
+    await Promise.resolve()
+    expect(onTitleApplied).not.toHaveBeenCalled()
+
+    controller.requestGenerateNow('enough content for cancel', '')
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(onTitleApplied).toHaveBeenCalledWith('After cancel')
+
+    controller.dispose()
+  })
 })

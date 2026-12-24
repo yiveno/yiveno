@@ -4516,19 +4516,22 @@
     "message": "把要留下的文字粘贴或打在这里。"
   },
   "manual_excerpt_source_label": {
-    "message": "来源（可选）"
+    "message": "来源"
   },
   "manual_excerpt_note_label": {
-    "message": "附注（可选）"
+    "message": "批注"
   },
   "manual_excerpt_title_field_label": {
-    "message": "标题（可选）"
+    "message": "标题"
   },
   "manual_excerpt_title_field_placeholder": {
-    "message": "根据内容自动生成，可编辑"
+    "message": "自己写，或点右侧生成"
   },
   "manual_excerpt_generate_title": {
     "message": "生成标题"
+  },
+  "manual_excerpt_cancel_title": {
+    "message": "停止生成标题"
   },
   "manual_excerpt_title_generating": {
     "message": "正在生成标题"

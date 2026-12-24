@@ -1,7 +1,7 @@
 /**
  * 滚动跳转胶囊竖排几何 token + 共享胶囊/分段/环/分隔样式。
  * 与 js/scroll-jump-geometry.ts / js/scroll-jump.ts 数值对齐。
- * 扩展 AppScrollJump：显隐/贴边 = scroll-state；进度环 = 命名 scroll-timeline。
+ * 扩展 AppScrollJump：显隐/贴边 = scroll-state；进度环 = JS resolveScrollProgress（贴边归 0/1）。
  * 官网 WebsiteScrollJump 仍用 JS 量测 + .scroll-jump--visible（不吃 scroll-state）。
  * 两端 Vue 只留 host 定位差异（fixed + inset）；禁止页面另写 40/81/50.5 魔法数。
  */
@@ -25,13 +25,12 @@
 
 /**
  * 扩展面滚动目标（AppScrollJump 挂类）：
- * scroll-state 供子孙胶囊查询；命名 timeline 供进度环 animation-timeline。
+ * scroll-state 供子孙胶囊显隐 / 贴边禁用查询。
+ * 进度环由 JS resolveScrollProgress 驱动（贴边阈值归 0/1；不用 scroll-driven 动画）。
  */
 .scroll-jump-scroller {
   container-type: scroll-state;
   container-name: scroll-jump;
-  scroll-timeline-name: --scroll-jump-progress;
-  scroll-timeline-axis: block;
 }
 
 /*
@@ -107,28 +106,6 @@
 .scroll-jump__ring-progress {
   stroke: var(--accent);
   transition: none;
-}
-
-/*
- * 扩展进度环：pathLength=100；顶满隐 → 底满显。
- * 官网 WebsiteScrollJump 仍用 JS 设 stroke-dasharray，不挂本动画。
- */
-.app-scroll-jump .scroll-jump__ring-progress {
-  stroke-dasharray: 100;
-  stroke-dashoffset: 100;
-  animation: scroll-jump-ring-fill linear;
-  animation-timeline: --scroll-jump-progress;
-  animation-range: 0% 100%;
-}
-
-@keyframes scroll-jump-ring-fill {
-  from {
-    stroke-dashoffset: 100;
-  }
-
-  to {
-    stroke-dashoffset: 0;
-  }
 }
 
 .scroll-jump__capsule {

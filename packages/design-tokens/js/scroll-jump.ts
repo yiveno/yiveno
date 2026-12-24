@@ -90,11 +90,27 @@ export function resolveScrollJumpMetrics(
   return { canScroll, visible, topDisabled, bottomDisabled }
 }
 
-/** 滚动位置占比（0=顶，1=底）。 */
-export function resolveScrollProgress(geometry: ScrollJumpGeometry): number {
+/**
+ * 滚动位置占比（0=顶，1=底）。
+ * 比例公式仍为 scrollTop / range；贴边与 topDisabled/bottomDisabled 同阈值归 0/1，
+ * 避免小可滚范围下几 px 初始偏移冒充进度（round linecap 端帽圆点）。
+ * @param edgeThresholdPx 贴边阈值；默认 SCROLL_JUMP_EDGE_THRESHOLD_PX
+ */
+export function resolveScrollProgress(
+  geometry: ScrollJumpGeometry,
+  edgeThresholdPx = SCROLL_JUMP_EDGE_THRESHOLD_PX
+): number {
   const range = geometry.scrollHeight - geometry.clientHeight
   if (range <= 0) {
     return 0
+  }
+  const distanceFromTop = geometry.scrollTop
+  const distanceFromBottom = Math.max(0, geometry.maxScrollTop - geometry.scrollTop)
+  if (distanceFromTop < edgeThresholdPx) {
+    return 0
+  }
+  if (distanceFromBottom < edgeThresholdPx) {
+    return 1
   }
   const raw = geometry.scrollTop / range
   if (raw <= 0) {

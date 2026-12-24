@@ -1,6 +1,6 @@
 /**
  * ManualExcerptCaptureModal：附注可选、抛弃确认、duplicate/失败保留草稿、成功 emit saved。
- * 纠错轮：自动标题 llm/user/derived 保存口径、清空不立即重生成。
+ * 标题仅 sparkles 点击生成；body 清空联动 llm；终止方块作废在途。
  */
 import { createApp, h, nextTick, type App } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,7 +17,6 @@ vi.mock('@/infrastructure/messaging/background-client', () => ({
   completeManualExcerptTitle: (...args: unknown[]) => completeManualExcerptTitleMock(...args)
 }))
 
-import { MANUAL_EXCERPT_TITLE_DEBOUNCE_MS } from '@/core/capture/manual-excerpt-auto-title'
 import ManualExcerptCaptureModal from '@/pages/vault/ManualExcerptCaptureModal.vue'
 
 type MountResult = {
@@ -408,140 +407,206 @@ describe('ManualExcerptCaptureModal', () => {
     expect(findBody().value).toBe('keep draft')
   })
 
-  it('自动生成未改 → 保存 titleSource=llm', async () => {
-    vi.useFakeTimers()
-    try {
-      captureManualTextExcerptMock.mockResolvedValue({
-        ok: true,
-        item: { id: 'new' },
-        duplicate: false
-      })
-      const m = mountModal()
-      mounts.push(m)
-      await nextTick()
+  it('输入正文不自动生成；空内容无 sparkles；点 sparkles → 保存 titleSource=llm', async () => {
+    captureManualTextExcerptMock.mockResolvedValue({
+      ok: true,
+      item: { id: 'new' },
+      duplicate: false
+    })
+    const m = mountModal()
+    mounts.push(m)
+    await nextTick()
 
-      await setFieldValue(findBody(), 'enough body for auto title')
-      await nextTick()
-      await vi.advanceTimersByTimeAsync(MANUAL_EXCERPT_TITLE_DEBOUNCE_MS)
-      await Promise.resolve()
-      await Promise.resolve()
-      await nextTick()
+    expect(findClearButton('manual_excerpt_generate_title')).toBeUndefined()
 
-      expect(completeManualExcerptTitleMock).toHaveBeenCalled()
-      expect(findTitle().value).toBe('Auto proposition')
+    await setFieldValue(findBody(), 'enough body for sparkles title')
+    await nextTick()
+    expect(completeManualExcerptTitleMock).not.toHaveBeenCalled()
 
-      findSaveButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
-      await nextTick()
-      await Promise.resolve()
-      await nextTick()
+    const generateBtn = findClearButton('manual_excerpt_generate_title')
+    expect(generateBtn).toBeTruthy()
+    generateBtn!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+    await Promise.resolve()
+    await Promise.resolve()
+    await nextTick()
 
-      expect(captureManualTextExcerptMock).toHaveBeenCalledWith({
-        text: 'enough body for auto title',
-        title: 'Auto proposition',
-        titleSource: 'llm'
-      })
-    } finally {
-      vi.useRealTimers()
-    }
+    expect(completeManualExcerptTitleMock).toHaveBeenCalledTimes(1)
+    expect(findTitle().value).toBe('Auto proposition')
+
+    findSaveButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+    await Promise.resolve()
+    await nextTick()
+
+    expect(captureManualTextExcerptMock).toHaveBeenCalledWith({
+      text: 'enough body for sparkles title',
+      title: 'Auto proposition',
+      titleSource: 'llm'
+    })
   })
 
-  it('用户改标题 → 保存 titleSource=user；生成中空标题保存走 derived', async () => {
-    vi.useFakeTimers()
-    try {
-      captureManualTextExcerptMock.mockResolvedValue({
-        ok: true,
-        item: { id: 'new' },
-        duplicate: false
-      })
-      const m = mountModal()
-      mounts.push(m)
-      await nextTick()
+  it('用户改标题 → 保存 titleSource=user；生成中保存取消在途且晚到不写标题', async () => {
+    captureManualTextExcerptMock.mockResolvedValue({
+      ok: true,
+      item: { id: 'new' },
+      duplicate: false
+    })
+    const m = mountModal()
+    mounts.push(m)
+    await nextTick()
 
-      await setFieldValue(findBody(), 'enough body for user title')
-      await setFieldValue(findTitle(), 'My own title')
-      findSaveButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
-      await nextTick()
-      await Promise.resolve()
-      await nextTick()
+    await setFieldValue(findBody(), 'enough body for user title')
+    await setFieldValue(findTitle(), 'My own title')
+    findSaveButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+    await Promise.resolve()
+    await nextTick()
 
-      expect(captureManualTextExcerptMock).toHaveBeenCalledWith({
-        text: 'enough body for user title',
-        title: 'My own title',
-        titleSource: 'user'
-      })
+    expect(captureManualTextExcerptMock).toHaveBeenCalledWith({
+      text: 'enough body for user title',
+      title: 'My own title',
+      titleSource: 'user'
+    })
 
-      captureManualTextExcerptMock.mockClear()
-      m.app.unmount()
-      m.root.remove()
-      mounts.pop()
+    captureManualTextExcerptMock.mockClear()
+    m.app.unmount()
+    m.root.remove()
+    mounts.pop()
 
-      let resolvePending!: (value: { ok: true; title: string }) => void
-      const pendingPromise = new Promise<{ ok: true; title: string }>(resolve => {
-        resolvePending = resolve
-      })
-      completeManualExcerptTitleMock.mockImplementation(() => pendingPromise)
-      const m2 = mountModal()
-      mounts.push(m2)
-      await nextTick()
-      await setFieldValue(findBody(), 'enough body while generating')
-      await nextTick()
-      await vi.advanceTimersByTimeAsync(MANUAL_EXCERPT_TITLE_DEBOUNCE_MS)
-      await nextTick()
+    let resolvePending!: (value: { ok: true; title: string }) => void
+    const pendingPromise = new Promise<{ ok: true; title: string }>(resolve => {
+      resolvePending = resolve
+    })
+    completeManualExcerptTitleMock.mockImplementation(() => pendingPromise)
+    const m2 = mountModal()
+    mounts.push(m2)
+    await nextTick()
+    await setFieldValue(findBody(), 'enough body while generating')
+    await nextTick()
+    findClearButton('manual_excerpt_generate_title')!.dispatchEvent(
+      new MouseEvent('click', { bubbles: true })
+    )
+    await nextTick()
 
-      findSaveButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
-      await nextTick()
-      await Promise.resolve()
-      await nextTick()
+    findSaveButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+    await Promise.resolve()
+    await nextTick()
 
-      expect(captureManualTextExcerptMock).toHaveBeenCalledWith({
-        text: 'enough body while generating'
-      })
-      resolvePending({ ok: true, title: 'Late title' })
-      await Promise.resolve()
-      expect(findTitle().value).toBe('')
-    } finally {
-      vi.useRealTimers()
-    }
+    expect(captureManualTextExcerptMock).toHaveBeenCalledWith({
+      text: 'enough body while generating'
+    })
+    resolvePending({ ok: true, title: 'Late title' })
+    await Promise.resolve()
+    expect(findTitle().value).toBe('')
   })
 
-  it('清空按钮：有内容才出现；清空标题不立即重生成', async () => {
-    vi.useFakeTimers()
-    try {
-      const m = mountModal()
-      mounts.push(m)
-      await nextTick()
+  it('生成中点终止：晚到响应不写标题；可再次生成', async () => {
+    let resolvePending!: (value: { ok: true; title: string }) => void
+    const pendingPromise = new Promise<{ ok: true; title: string }>(resolve => {
+      resolvePending = resolve
+    })
+    completeManualExcerptTitleMock.mockImplementationOnce(() => pendingPromise)
+    completeManualExcerptTitleMock.mockResolvedValueOnce({ ok: true, title: 'Second title' })
 
-      expect(findClearButton('manual_excerpt_clear_title')).toBeUndefined()
+    const m = mountModal()
+    mounts.push(m)
+    await nextTick()
 
-      // 先等内容自动生成（勿先手改标题，否则会锁死自动路径）
-      await setFieldValue(findBody(), 'enough body for clear rearm')
-      await nextTick()
-      await vi.advanceTimersByTimeAsync(MANUAL_EXCERPT_TITLE_DEBOUNCE_MS)
-      await Promise.resolve()
-      await Promise.resolve()
-      await nextTick()
-      expect(completeManualExcerptTitleMock).toHaveBeenCalledTimes(1)
-      expect(findTitle().value).toBe('Auto proposition')
-      expect(findClearButton('manual_excerpt_clear_title')).toBeTruthy()
+    await setFieldValue(findBody(), 'enough body for cancel')
+    await nextTick()
+    findClearButton('manual_excerpt_generate_title')!.dispatchEvent(
+      new MouseEvent('click', { bubbles: true })
+    )
+    await nextTick()
 
-      findClearButton('manual_excerpt_clear_title')!.dispatchEvent(
-        new MouseEvent('click', { bubbles: true })
-      )
-      await nextTick()
-      expect(findTitle().value).toBe('')
-      expect(findClearButton('manual_excerpt_clear_title')).toBeUndefined()
+    expect(findClearButton('manual_excerpt_cancel_title')).toBeTruthy()
+    findClearButton('manual_excerpt_cancel_title')!.dispatchEvent(
+      new MouseEvent('click', { bubbles: true })
+    )
+    await nextTick()
 
-      await vi.advanceTimersByTimeAsync(MANUAL_EXCERPT_TITLE_DEBOUNCE_MS)
-      expect(completeManualExcerptTitleMock).toHaveBeenCalledTimes(1)
+    expect(findTitle().value).toBe('')
+    expect(findClearButton('manual_excerpt_generate_title')).toBeTruthy()
 
-      await setFieldValue(findBody(), 'enough body for clear rearm changed')
-      await nextTick()
-      await vi.advanceTimersByTimeAsync(MANUAL_EXCERPT_TITLE_DEBOUNCE_MS)
-      await Promise.resolve()
-      await Promise.resolve()
-      expect(completeManualExcerptTitleMock).toHaveBeenCalledTimes(2)
-    } finally {
-      vi.useRealTimers()
-    }
+    resolvePending({ ok: true, title: 'Late after cancel' })
+    await Promise.resolve()
+    await Promise.resolve()
+    await nextTick()
+    expect(findTitle().value).toBe('')
+
+    findClearButton('manual_excerpt_generate_title')!.dispatchEvent(
+      new MouseEvent('click', { bubbles: true })
+    )
+    await nextTick()
+    await Promise.resolve()
+    await Promise.resolve()
+    await nextTick()
+    expect(findTitle().value).toBe('Second title')
+  })
+
+  it('body 清空：llm 标题清掉；user 手写保留', async () => {
+    const m = mountModal()
+    mounts.push(m)
+    await nextTick()
+
+    await setFieldValue(findBody(), 'enough body for llm clear')
+    await nextTick()
+    findClearButton('manual_excerpt_generate_title')!.dispatchEvent(
+      new MouseEvent('click', { bubbles: true })
+    )
+    await nextTick()
+    await Promise.resolve()
+    await Promise.resolve()
+    await nextTick()
+    expect(findTitle().value).toBe('Auto proposition')
+
+    await setFieldValue(findBody(), '')
+    await nextTick()
+    expect(findTitle().value).toBe('')
+    expect(findClearButton('manual_excerpt_generate_title')).toBeUndefined()
+
+    m.app.unmount()
+    m.root.remove()
+    mounts.pop()
+
+    const m2 = mountModal()
+    mounts.push(m2)
+    await nextTick()
+    await setFieldValue(findBody(), 'enough body for user keep')
+    await setFieldValue(findTitle(), 'Keep my title')
+    await setFieldValue(findBody(), '')
+    await nextTick()
+    expect(findTitle().value).toBe('Keep my title')
+  })
+
+  it('清空标题按钮：有标题才出现；清空后不自动重生成', async () => {
+    const m = mountModal()
+    mounts.push(m)
+    await nextTick()
+
+    expect(findClearButton('manual_excerpt_clear_title')).toBeUndefined()
+
+    await setFieldValue(findBody(), 'enough body for clear title')
+    await nextTick()
+    findClearButton('manual_excerpt_generate_title')!.dispatchEvent(
+      new MouseEvent('click', { bubbles: true })
+    )
+    await nextTick()
+    await Promise.resolve()
+    await Promise.resolve()
+    await nextTick()
+    expect(completeManualExcerptTitleMock).toHaveBeenCalledTimes(1)
+    expect(findTitle().value).toBe('Auto proposition')
+    expect(findClearButton('manual_excerpt_clear_title')).toBeTruthy()
+
+    findClearButton('manual_excerpt_clear_title')!.dispatchEvent(
+      new MouseEvent('click', { bubbles: true })
+    )
+    await nextTick()
+    expect(findTitle().value).toBe('')
+    expect(findClearButton('manual_excerpt_clear_title')).toBeUndefined()
+    expect(completeManualExcerptTitleMock).toHaveBeenCalledTimes(1)
   })
 })

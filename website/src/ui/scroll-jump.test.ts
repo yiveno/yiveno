@@ -79,7 +79,7 @@ describe('website scroll-jump', () => {
     })
   })
 
-  it('resolveScrollProgress 顶中底', () => {
+  it('resolveScrollProgress 顶中底；小偏移归零、贴底满格', () => {
     expect(
       resolveScrollProgress({
         scrollTop: 0,
@@ -90,12 +90,28 @@ describe('website scroll-jump', () => {
     ).toBe(0)
     expect(
       resolveScrollProgress({
+        scrollTop: 8,
+        clientHeight: 400,
+        scrollHeight: 520,
+        maxScrollTop: 120
+      })
+    ).toBe(0)
+    expect(
+      resolveScrollProgress({
         scrollTop: 400,
         clientHeight: 200,
         scrollHeight: 1000,
         maxScrollTop: 800
       })
     ).toBe(0.5)
+    expect(
+      resolveScrollProgress({
+        scrollTop: 720,
+        clientHeight: 200,
+        scrollHeight: 1000,
+        maxScrollTop: 800
+      })
+    ).toBe(1)
     expect(
       resolveScrollProgress({
         scrollTop: 800,

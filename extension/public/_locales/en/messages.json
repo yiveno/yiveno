@@ -4516,19 +4516,22 @@
     "message": "Paste or type the text you want to keep."
   },
   "manual_excerpt_source_label": {
-    "message": "Source (optional)"
+    "message": "Source"
   },
   "manual_excerpt_note_label": {
-    "message": "Note (optional)"
+    "message": "Note"
   },
   "manual_excerpt_title_field_label": {
-    "message": "Title (optional)"
+    "message": "Title"
   },
   "manual_excerpt_title_field_placeholder": {
-    "message": "Auto-generated from content, editable"
+    "message": "Write one, or generate with sparkles"
   },
   "manual_excerpt_generate_title": {
     "message": "Generate title"
+  },
+  "manual_excerpt_cancel_title": {
+    "message": "Stop generating title"
   },
   "manual_excerpt_title_generating": {
     "message": "Generating title"

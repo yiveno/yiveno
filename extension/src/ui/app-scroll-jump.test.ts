@@ -177,7 +177,7 @@ describe('app-scroll-jump', () => {
   })
 
   describe('resolveScrollProgress', () => {
-    it('顶部 0、中间 0.5、底部 1', () => {
+    it('顶部 0、中间真实比例、底部 1', () => {
       expect(
         resolveScrollProgress({
           scrollTop: 0,
@@ -200,6 +200,52 @@ describe('app-scroll-jump', () => {
           clientHeight: 200,
           scrollHeight: 1000,
           maxScrollTop: 800
+        })
+      ).toBe(1)
+    })
+
+    it('小偏移归零（与 topDisabled 同阈值）；贴底满格；中间不改公式', () => {
+      // 小可滚范围：几 px 偏移若按 raw 比例会可见，须贴边归零
+      expect(
+        resolveScrollProgress({
+          scrollTop: 8,
+          clientHeight: 400,
+          scrollHeight: 520,
+          maxScrollTop: 120
+        })
+      ).toBe(0)
+      expect(
+        resolveScrollProgress({
+          scrollTop: 95,
+          clientHeight: 200,
+          scrollHeight: 1000,
+          maxScrollTop: 800
+        })
+      ).toBe(0)
+      // 阈值外：真实比例
+      expect(
+        resolveScrollProgress({
+          scrollTop: 400,
+          clientHeight: 200,
+          scrollHeight: 1000,
+          maxScrollTop: 800
+        })
+      ).toBe(0.5)
+      // 距底 < 阈值 → 满格
+      expect(
+        resolveScrollProgress({
+          scrollTop: 720,
+          clientHeight: 200,
+          scrollHeight: 1000,
+          maxScrollTop: 800
+        })
+      ).toBe(1)
+      expect(
+        resolveScrollProgress({
+          scrollTop: 110,
+          clientHeight: 400,
+          scrollHeight: 520,
+          maxScrollTop: 120
         })
       ).toBe(1)
     })

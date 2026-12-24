@@ -378,6 +378,7 @@ export const MESSAGE_KEYS = [
   'getting_started_you_found_something',
   'manual_excerpt_body_label',
   'manual_excerpt_body_placeholder',
+  'manual_excerpt_cancel_title',
   'manual_excerpt_clear_note',
   'manual_excerpt_clear_source',
   'manual_excerpt_clear_title',

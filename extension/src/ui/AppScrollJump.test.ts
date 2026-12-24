@@ -1,6 +1,6 @@
 /**
  * AppScrollJump：常驻挂载；目标挂 scroll-jump-scroller；点击滚顶/滚底。
- * 显隐 / 环进度 / 贴边禁用由 CSS scroll-state + animation-timeline（jsdom 不测计算样式）。
+ * 显隐 / 贴边禁用 = CSS scroll-state；进度环 = JS resolveScrollProgress（0 不挂 path）。
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -46,9 +46,29 @@ describe('AppScrollJump.vue', () => {
     return { root }
   }
 
-  function makeScrollEl(): HTMLElement {
+  function makeScrollEl(geometry?: {
+    scrollTop?: number
+    clientHeight?: number
+    scrollHeight?: number
+  }): HTMLElement {
     const el = document.createElement('div')
     el.scrollTo = vi.fn() as HTMLElement['scrollTo']
+    const scrollTop = geometry?.scrollTop ?? 0
+    const clientHeight = geometry?.clientHeight ?? 400
+    const scrollHeight = geometry?.scrollHeight ?? 400
+    Object.defineProperty(el, 'scrollTop', {
+      configurable: true,
+      get: () => scrollTop,
+      set: () => undefined
+    })
+    Object.defineProperty(el, 'clientHeight', {
+      configurable: true,
+      get: () => clientHeight
+    })
+    Object.defineProperty(el, 'scrollHeight', {
+      configurable: true,
+      get: () => scrollHeight
+    })
     return el
   }
 
@@ -101,26 +121,56 @@ describe('AppScrollJump.vue', () => {
     )
   })
 
-  it('进度环 path 常挂（CSS timeline 驱动；不再按 progress 卸 path）', async () => {
-    const el = makeScrollEl()
+  it('初始 progress=0：环 track 在、progress path 不挂（无端帽圆点）', async () => {
+    const el = makeScrollEl({ scrollTop: 0, clientHeight: 400, scrollHeight: 520 })
     const { root } = mountJump(el)
     await nextTick()
     expect(root.querySelector('[data-testid="app-scroll-jump-ring"]')).toBeTruthy()
-    expect(root.querySelector('[data-testid="app-scroll-jump-ring-progress"]')).toBeTruthy()
+    expect(root.querySelector('[data-testid="app-scroll-jump-ring-progress"]')).toBeNull()
   })
 
-  it('源码契约：无 JS 量测显隐；CSS 含 scroll-state 与 animation-timeline', () => {
-    const vue = readFileSync(resolve(import.meta.dirname, 'AppScrollJump.vue'), 'utf8')
-    expect(vue).not.toMatch(
-      /resolveAppScrollJumpMetrics|resolveScrollProgress|ResizeObserver|MutationObserver/
+  it('小偏移仍归零：progress path 不挂', async () => {
+    const el = makeScrollEl({ scrollTop: 8, clientHeight: 400, scrollHeight: 520 })
+    const { root } = mountJump(el)
+    await nextTick()
+    expect(root.querySelector('[data-testid="app-scroll-jump-ring-progress"]')).toBeNull()
+  })
+
+  it('中间真实比例：挂 progress path 且 dash 非满环', async () => {
+    const el = makeScrollEl({ scrollTop: 400, clientHeight: 200, scrollHeight: 1000 })
+    const { root } = mountJump(el)
+    await nextTick()
+    const progress = root.querySelector<SVGPathElement>(
+      '[data-testid="app-scroll-jump-ring-progress"]'
     )
+    expect(progress).toBeTruthy()
+    expect(progress?.getAttribute('stroke-dasharray')).toBe('50 100')
+  })
+
+  it('贴底满格：dash 满环', async () => {
+    const el = makeScrollEl({ scrollTop: 720, clientHeight: 200, scrollHeight: 1000 })
+    const { root } = mountJump(el)
+    await nextTick()
+    const progress = root.querySelector<SVGPathElement>(
+      '[data-testid="app-scroll-jump-ring-progress"]'
+    )
+    expect(progress).toBeTruthy()
+    expect(progress?.getAttribute('stroke-dasharray')).toBe('100 100')
+  })
+
+  it('源码契约：显隐/贴边仍 CSS scroll-state；进度走 resolveScrollProgress；禁 animation-timeline', () => {
+    const vue = readFileSync(resolve(import.meta.dirname, 'AppScrollJump.vue'), 'utf8')
+    expect(vue).not.toMatch(/resolveAppScrollJumpMetrics|MutationObserver/)
+    expect(vue).toMatch(/resolveScrollProgress/)
     expect(vue).toMatch(/SCROLL_JUMP_SCROLLER_CLASS|scroll-jump-scroller/)
+    expect(vue).toMatch(/ringDashLength > 0/)
     const css = readFileSync(
       resolve(import.meta.dirname, '../../../packages/design-tokens/css/scroll-jump.css'),
       'utf8'
     )
     expect(css).toMatch(/@container scroll-jump scroll-state\(scrollable:\s*y\)/)
-    expect(css).toMatch(/animation-timeline:\s*--scroll-jump-progress/)
+    expect(css).not.toMatch(/animation-timeline\s*:/)
+    expect(css).not.toMatch(/@keyframes\s+scroll-jump-ring-fill/)
     expect(css).toMatch(/scroll-state\(scrollable:\s*top\)/)
     expect(css).toMatch(/scroll-state\(scrollable:\s*bottom\)/)
   })

@@ -78,6 +78,7 @@ export const APP_ICON_NAMES = [
   'sliders_horizontal',
   'smartphone',
   'sparkles',
+  'square',
   'square_pen',
   'stacks',
   'triangle_alert',
@@ -166,6 +167,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   sliders_horizontal: 'SlidersHorizontal',
   smartphone: 'Smartphone',
   sparkles: 'Sparkles',
+  square: 'Square',
   square_pen: 'SquarePen',
   stacks: 'Layers',
   triangle_alert: 'TriangleAlert',
@@ -653,6 +655,21 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'M20 2v4' }],
     ['path', { d: 'M22 4h-4' }],
     ['circle', { cx: '4', cy: '20', r: '2' }]
+  ] as const,
+  // Lucide Square 实心：终止生成等「停」态（fill 覆盖 AppIcon 默认 fill=none）
+  square: [
+    [
+      'rect',
+      {
+        width: '14',
+        height: '14',
+        x: '5',
+        y: '5',
+        rx: '1',
+        fill: 'currentColor',
+        stroke: 'none'
+      }
+    ]
   ] as const,
   // Lucide SquarePen：Vault 进入编辑/操作模式（非多选 list_checks）
   square_pen: [
