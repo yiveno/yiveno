@@ -2115,6 +2115,7 @@ async function handleIncrementalMemorySyncUnlocked(options?: {
         })
         if (!mediaWait.ok) {
           const mediaError = `media_${mediaWait.reason}`
+          const runtimeLastErrorCode = mediaWait.lastErrorCode ?? mediaError
           logger.warn('MemorySync', '增量摘录完成但媒体队列未排空', {
             reason: mediaWait.reason,
             remaining: mediaWait.remaining,
@@ -2131,7 +2132,7 @@ async function handleIncrementalMemorySyncUnlocked(options?: {
           await patchMemorySyncRuntimeSafe(
             {
               state: 'error',
-              lastErrorCode: 'SYNC_INCREMENTAL_FAILED',
+              lastErrorCode: runtimeLastErrorCode,
               progressPhase: 'media',
               progressProcessed: Math.max(0, mediaWait.initialTotal - mediaWait.remaining),
               progressTotal: Math.max(mediaWait.initialTotal, 1)
@@ -2141,7 +2142,7 @@ async function handleIncrementalMemorySyncUnlocked(options?: {
           )
           return {
             ok: false,
-            errorCode: 'SYNC_INCREMENTAL_FAILED',
+            errorCode: mediaWait.lastErrorCode ?? 'SYNC_INCREMENTAL_FAILED',
             error: mediaError
           }
         }

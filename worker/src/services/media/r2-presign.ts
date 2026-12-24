@@ -20,6 +20,19 @@ export class MediaR2ConfigError extends Error {
   }
 }
 
+/** R2 S3 兼容 API 凭证长度（错填 API Token 时 PUT 400 InvalidArgument）。 */
+export const MEDIA_R2_S3_ACCESS_KEY_ID_LEN = 32
+export const MEDIA_R2_S3_SECRET_ACCESS_KEY_LEN = 64
+
+export function assertR2S3CredentialShape(accessKeyId: string, secretAccessKey: string): void {
+  if (
+    accessKeyId.length !== MEDIA_R2_S3_ACCESS_KEY_ID_LEN ||
+    secretAccessKey.length !== MEDIA_R2_S3_SECRET_ACCESS_KEY_LEN
+  ) {
+    throw new MediaR2ConfigError('media_r2_credentials_invalid')
+  }
+}
+
 function requireR2S3Config(env: Env): {
   accountId: string
   bucket: string
@@ -36,6 +49,7 @@ function requireR2S3Config(env: Env): {
   if (!accessKeyId || !secretAccessKey) {
     throw new MediaR2ConfigError('media_r2_credentials_missing')
   }
+  assertR2S3CredentialShape(accessKeyId, secretAccessKey)
   return { accountId, bucket, accessKeyId, secretAccessKey }
 }
 

@@ -4,7 +4,12 @@
 
 import { afterEach, describe, expect, test, vi } from 'bun:test'
 
-import { deleteAllMediaObjectsForOwner, signMediaPutUrl } from './r2-presign'
+import {
+  assertR2S3CredentialShape,
+  deleteAllMediaObjectsForOwner,
+  MediaR2ConfigError,
+  signMediaPutUrl
+} from './r2-presign'
 import type { Env } from '../../types/env'
 
 const OWNER = '11111111-1111-4111-8111-111111111111'
@@ -14,10 +19,23 @@ function createEnv(): Env {
   return {
     AI_GATEWAY_ACCOUNT_ID: '231a6a08dec7fe0133fbaac8c5e55b2a',
     MEDIA_R2_BUCKET_NAME: 'yiveno-media-dev',
-    MEDIA_R2_ACCESS_KEY_ID: 'test-access-key-id',
-    MEDIA_R2_SECRET_ACCESS_KEY: 'test-secret-access-key'
+    MEDIA_R2_ACCESS_KEY_ID: 'a'.repeat(32),
+    MEDIA_R2_SECRET_ACCESS_KEY: 'b'.repeat(64)
   } as unknown as Env
 }
+
+describe('assertR2S3CredentialShape', () => {
+  test('长度不符 → media_r2_credentials_invalid', () => {
+    expect(() => assertR2S3CredentialShape('x'.repeat(53), 'b'.repeat(64))).toThrow(
+      MediaR2ConfigError
+    )
+    try {
+      assertR2S3CredentialShape('x'.repeat(53), 'b'.repeat(64))
+    } catch (err) {
+      expect(err instanceof MediaR2ConfigError && err.message).toBe('media_r2_credentials_invalid')
+    }
+  })
+})
 
 describe('signMediaPutUrl', () => {
   test('返回 url、空 headers（SigV4 仅签 host）', async () => {

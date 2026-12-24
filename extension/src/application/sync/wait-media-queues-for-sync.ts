@@ -310,16 +310,21 @@ export async function waitMediaQueuesForUserSync(
     if (allUploadRetry || allDownloadRetry) {
       const snap = await measureMediaSyncQueueWork(options.ownerId, measureOpts)
       await report(snap.total)
+      const prefsAfter = await getSyncPrefs()
+      const lastErrorCode =
+        prefsAfter.mediaPushBackoff?.lastErrorCode ?? prefsAfter.mediaPullBackoff?.lastErrorCode
       logger.warn('MemorySync', '媒体队列本轮全 retry，停止等待', {
         allUploadRetry,
         allDownloadRetry,
-        remaining: snap.total
+        remaining: snap.total,
+        ...(lastErrorCode ? { lastErrorCode } : {})
       })
       return {
         ok: false,
         reason: 'pending_after_errors',
         remaining: snap.total,
-        initialTotal: initialTotal || snap.total
+        initialTotal: initialTotal || snap.total,
+        ...(lastErrorCode ? { lastErrorCode } : {})
       }
     }
 

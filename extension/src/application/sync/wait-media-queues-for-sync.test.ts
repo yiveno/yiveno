@@ -166,7 +166,16 @@ describe('waitMediaQueuesForUserSync', () => {
     expect(uploadMediaVariantMock).toHaveBeenCalled()
   })
 
-  it('上传全 retry → pending_after_errors，不刷 presign 死循环', async () => {
+  it('上传全 retry → pending_after_errors 且带出 lastErrorCode', async () => {
+    getSyncPrefsMock.mockResolvedValue({
+      enabled: true,
+      mediaPushBackoff: {
+        lastErrorCode: 'r2_put_InvalidArgument',
+        attemptCount: 1,
+        nextRetryAt: ''
+      },
+      mediaPullBackoff: undefined
+    })
     const stuck = { ownerId: OWNER, sha256: 'a', variant: 'web' as const }
     collectMediaUploadWorkMock.mockImplementation(async (_o: string, limit: number) => {
       if (limit >= 10_000) {
@@ -181,6 +190,9 @@ describe('waitMediaQueuesForUserSync', () => {
       expect(result.reason).toBe('pending_after_errors')
     }
     expect(uploadMediaVariantMock).toHaveBeenCalledOnce()
+    if (!result.ok) {
+      expect(result.lastErrorCode).toBe('r2_put_InvalidArgument')
+    }
   })
 
   it('超时且仍有剩余 → timeout 且不假成功', async () => {

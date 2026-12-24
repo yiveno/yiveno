@@ -32,7 +32,8 @@ bunx wrangler r2 bucket cors list yiveno-media-prod
 
 ## 3. R2 S3 兼容 API 令牌 → Worker secrets
 
-在 Cloudflare Dashboard → R2 → Manage R2 API tokens，创建 **Object Read & Write** 范围覆盖上述两桶（或分环境两把令牌）。
+在 Cloudflare Dashboard → R2 → **Manage R2 API tokens**，创建 **Object Read & Write**（S3 兼容凭证）。  
+**`MEDIA_R2_ACCESS_KEY_ID` 须恰好 32 字符、`MEDIA_R2_SECRET_ACCESS_KEY` 须 64 字符**（勿把 Cloudflare API Token / Workers 密钥误填入；错长会致扩展 PUT `400 InvalidArgument`）。
 
 写入 Worker production secrets（只写名称，值在 Dashboard 生成后本地粘贴；勿入库）：
 
@@ -53,7 +54,7 @@ bunx wrangler secret put MEDIA_R2_SECRET_ACCESS_KEY --env production
 
 ## 5. 本地 dev 与 confirm
 
-- 扩展 PUT 使用 `POST /api/media/presign/put` 返回的 **`url` + `headers`**（仅须脚本携带的 `x-amz-checksum-sha256`；`Content-Length` 由浏览器按 body 自动设置）；**禁止**再塞未签名的 `Content-Type`。
+- 扩展 PUT 使用 `POST /api/media/presign/put` 返回的 **`url`**（`headers` 为空；SigV4 仅签 `host`）；fetch 零自定义头。**禁止**自加 `Content-Type` / checksum 头。
 - `wrangler dev --local` 时 `MEDIA_BUCKET` 为本地模拟；confirm 的 head 走与预签名相同的 **S3/R2 API**（`MEDIA_R2_*`），与直传真桶一致。
 
 ## 6. 流量披露

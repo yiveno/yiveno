@@ -317,12 +317,13 @@ const KEY_META_OVERRIDES = Object.freeze({
     category: 'secret',
     targets: 'profile → worker production secret',
     authority:
-      'R2 S3 兼容 Access Key ID；仅 Worker 签发媒体预签名 URL；本地 profile / wrangler secret；E1 前可缺'
+      'R2 S3 兼容 Access Key ID（32 字符；R2 API tokens）；勿填 Cloudflare API Token；Worker presign 门禁 media_r2_credentials_invalid'
   },
   MEDIA_R2_SECRET_ACCESS_KEY: {
     category: 'secret',
     targets: 'profile → worker production secret',
-    authority: 'R2 S3 兼容 Secret Access Key；与 MEDIA_R2_ACCESS_KEY_ID 成组；永不进扩展与官网'
+    authority:
+      'R2 S3 兼容 Secret Access Key（64 字符）；与 MEDIA_R2_ACCESS_KEY_ID 成组；永不进扩展与官网'
   },
   MEDIA_R2_BUCKET_NAME: {
     category: 'config',
