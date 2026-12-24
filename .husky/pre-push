@@ -173,22 +173,8 @@ else
   echo "⏭️  无 packages 变更，跳过 typecheck / test"
 fi
 
-# 文档 / 开机层 / 漂移脚本：doc:check（CURRENT ↔ session-boot、message registry）
-DOC_CHECK_TRIGGER=$(echo "$CHANGED_FILES" | grep -E '^docs/|^\.cursor/rules/|^scripts/' || true)
-
-if [ -n "$DOC_CHECK_TRIGGER" ]; then
-  echo "📄 doc:check（文档漂移 / session-boot 同步）..."
-  DOC_OUTPUT=$(bun run doc:check 2>&1)
-  DOC_STATUS=$?
-  if [ "$DOC_STATUS" -eq 0 ]; then
-    echo "✅ doc:check 通过"
-  else
-    echo "❌ doc:check 失败"
-    ERRORS="${ERRORS}\n❌ doc:check 失败:\n${DOC_OUTPUT}\n\n"
-  fi
-else
-  echo "⏭️  无 docs / rules / scripts 变更，跳过 doc:check"
-fi
+# doc:check 只保留在常驻 doc:check:all（见上）；不再按路径二次跑 D-1，避免与常驻双跑。
+# pre-commit 只前移 diagrams（快）；完整 D-1+D-2+D-3 仍在 push / CI。
 
 # 品牌母本变更：校验运行时 public/ 已同步
 BRAND_TRIGGER=$(echo "$CHANGED_FILES" | grep -E '^docs/design/brand-assets/' || true)
@@ -255,14 +241,14 @@ if [ -n "$ERRORS" ]; then
   echo "   bun run --filter './packages/*' typecheck  # packages 类型检查"
   echo "   bun run --cwd packages/yiveno-probe test:run  # @yiveno/probe 单测"
   echo "   bun run --cwd packages/yiveno-mcp test  # @yiveno/mcp 单测"
-  echo "   bun run env:contract:check && bun run i18n:check && bun run doc:check:all  # 常驻超快四件套"
+  echo "   bun run env:contract:check && bun run i18n:check && bun run doc:check:all  # 常驻超快（含 D-1）"
   echo "   cd worker && bun test    # worker 单测"
   echo "   bun run knip              # 全仓 Knip"
   echo "   bun run knip:extension           # 仅 extension Knip"
   echo "   bunx knip -D . --workspace worker           # 仅 worker Knip"
   echo "   bun run typecheck         # 类型检查（CI 也会跑）"
   echo "   bun run lint:check        # 代码质量检查（CI 也会跑）"
-  echo "   bun run doc:check         # 文档漂移 / session-boot 同步（docs·rules·scripts 变更时）"
+  echo "   bun run doc:check         # 文档漂移 / session-boot（已含于常驻 doc:check:all）"
   echo "   bun run sync:ide-boot     # CURRENT → session-boot 当下块"
   echo "   bun run sync:brand-assets # 母本 → extension/website public"
   echo ""
