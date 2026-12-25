@@ -6,6 +6,7 @@
 import { maybeEnqueueFormalSession401Remap } from '@/application/auth/formal-session-401-remap'
 import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-data'
 import { scrubMemoryItemsForPersist } from '@/core/memory/enrich-memory-clues'
+import { gateReplaceDestructiveShrink } from '@/core/memory/gate-replace-destructive-shrink'
 import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
 import { mergeMemoryItemsByUpdatedAt } from '@/core/memory/merge-memory-items-by-updated-at'
 import type {
@@ -108,9 +109,26 @@ export async function handleSyncReplaceWithLocal(
       return { ok: true, written: 0, backupId: '' }
     }
 
-    // ADR-017：出站仅摘录；允许缩量摘除云端历史 bookmark
+    const remoteCountAtPull = (await fetchRemoteSyncStatus(token.accessToken)).remoteCount
+    if (await shouldDiscardStaleMemorySyncWrite('sync_replace_local_replace_gate', gen)) {
+      return { ok: false, errorCode: 'SYNC_REPLACE_LOCAL_FAILED', error: 'generation_invalidated' }
+    }
+    const remoteCountBeforeReplace = (await fetchRemoteSyncStatus(token.accessToken)).remoteCount
+    const shrinkGate = gateReplaceDestructiveShrink({
+      remoteCountAtPull,
+      remoteCountBeforeReplace,
+      outboundCount: outbound.length
+    })
+    if (!shrinkGate.proceed) {
+      flowFail('MemorySync', 'SYNC_REPLACE_WITH_LOCAL', startedAt, new Error(shrinkGate.reason))
+      return {
+        ok: false,
+        errorCode: 'SYNC_REPLACE_LOCAL_FAILED',
+        error: shrinkGate.reason
+      }
+    }
     const result = await replaceRemoteWithLocalItems(token.accessToken, outbound, {
-      allowDestructiveShrink: true
+      ...(shrinkGate.allowDestructiveShrink ? { allowDestructiveShrink: true } : {})
     })
     if (await shouldDiscardStaleMemorySyncWrite('sync_replace_local_prefs', gen)) {
       return { ok: false, errorCode: 'SYNC_REPLACE_LOCAL_FAILED', error: 'generation_invalidated' }

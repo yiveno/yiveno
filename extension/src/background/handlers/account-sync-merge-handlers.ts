@@ -5,6 +5,7 @@
 
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { scrubMemoryItemsForPersist } from '@/core/memory/enrich-memory-clues'
+import { gateReplaceDestructiveShrink } from '@/core/memory/gate-replace-destructive-shrink'
 import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
 import { mergeMemoryItemsByUpdatedAt } from '@/core/memory/merge-memory-items-by-updated-at'
 import type { AccountSyncErrorCode } from '@/core/messaging/account-sync-messages'
@@ -118,9 +119,21 @@ export async function handleSyncMergeLocalAndRemote(
     }
 
     const outbound = filterCloudSyncableMemoryItems(merged)
-    // 先盖云（ADR-017 允许相对历史 bookmark 缩量），成功后再写本机全集
+    if (await shouldDiscardStaleMemorySyncWrite('sync_merge_replace_gate', gen)) {
+      return { ok: false, errorCode: 'SYNC_MERGE_FAILED', error: 'generation_invalidated' }
+    }
+    const remoteCountBeforeReplace = (await fetchRemoteSyncStatus(token.accessToken)).remoteCount
+    const shrinkGate = gateReplaceDestructiveShrink({
+      remoteCountAtPull: remoteStatus.remoteCount,
+      remoteCountBeforeReplace,
+      outboundCount: outbound.length
+    })
+    if (!shrinkGate.proceed) {
+      flowFail('MemorySync', 'SYNC_MERGE_LOCAL_REMOTE', startedAt, new Error(shrinkGate.reason))
+      return { ok: false, errorCode: 'SYNC_MERGE_FAILED', error: shrinkGate.reason }
+    }
     const result = await replaceRemoteWithLocalItems(token.accessToken, outbound, {
-      allowDestructiveShrink: true
+      ...(shrinkGate.allowDestructiveShrink ? { allowDestructiveShrink: true } : {})
     })
     if (await shouldDiscardStaleMemorySyncWrite('sync_merge_idb', gen)) {
       return { ok: false, errorCode: 'SYNC_MERGE_FAILED', error: 'generation_invalidated' }
@@ -134,11 +147,18 @@ export async function handleSyncMergeLocalAndRemote(
     if (await shouldDiscardStaleMemorySyncWrite('sync_merge_prefs', gen)) {
       return { ok: false, errorCode: 'SYNC_MERGE_FAILED', error: 'generation_invalidated' }
     }
-    const now = new Date().toISOString()
+    const maxRemoteUpdatedAt =
+      remoteItems.length > 0
+        ? remoteItems.reduce(
+            (max, item) => (item.updatedAt > max ? item.updatedAt : max),
+            remoteItems[0]!.updatedAt
+          )
+        : undefined
+    const pushClock = new Date().toISOString()
     await patchSyncPrefs({
       enabled: true,
-      lastPushedAt: now,
-      lastPulledAt: now
+      lastPushedAt: pushClock,
+      ...(maxRemoteUpdatedAt ? { lastPulledAt: maxRemoteUpdatedAt } : {})
     })
     if (alignTotal != null) {
       await reportAlignSegmentCheckpoint('align_merge', alignTotal, alignTotal)

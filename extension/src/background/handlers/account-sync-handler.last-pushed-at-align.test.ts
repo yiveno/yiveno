@@ -479,6 +479,39 @@ describe('对齐后 lastPushedAt 推进（卸载警告假阳性）', () => {
     expect(statusAfterAdd.localSyncableCount).toBe(3)
   })
 
+  it('P1-3：merge 成功 lastPulledAt 取云端同步面 max updated_at', async () => {
+    const localItem = excerpt(
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      accountId,
+      '2026-02-01T00:00:00.000Z',
+      'local'
+    )
+    const remoteItem = excerpt(
+      'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      accountId,
+      '2026-05-01T00:00:00.000Z',
+      'remote'
+    )
+    listAllByOwnerIdMock.mockResolvedValue([localItem])
+    pullRemoteMemoryItemsMock.mockResolvedValue([remoteItem])
+    fetchRemoteSyncStatusMock.mockResolvedValue({
+      remoteCount: 2,
+      latestUpdatedAt: '2026-05-01T00:00:00.000Z'
+    })
+    replaceRemoteWithLocalItemsMock.mockResolvedValue({ written: 2, backupId: 'bak' })
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-01T00:00:00.000Z'))
+    const merged = await handleSyncMergeLocalAndRemote()
+    expect(merged.ok).toBe(true)
+    expect(patchSyncPrefsMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        lastPulledAt: '2026-05-01T00:00:00.000Z',
+        lastPushedAt: '2026-12-01T00:00:00.000Z'
+      })
+    )
+    vi.useRealTimers()
+  })
+
   it('对齐推送失败时 lastPushedAt 不推进', async () => {
     const localItem = excerpt(
       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',

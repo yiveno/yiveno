@@ -121,15 +121,16 @@ describe('handleSyncReplaceWithLocal', () => {
     ]
     listAllByOwnerIdMock.mockResolvedValue(items)
     replaceRemoteWithLocalItemsMock.mockResolvedValue({ written: 1, backupId: 'bak' })
+    fetchRemoteSyncStatusMock.mockResolvedValue({ remoteCount: 1, latestUpdatedAt: null })
 
     const result = await handleSyncReplaceWithLocal()
     expect(result).toEqual({ ok: true, written: 1, backupId: 'bak' })
     expect(replaceRemoteWithLocalItemsMock).toHaveBeenCalledWith(
       'ydt_' + 't'.repeat(64),
       [{ id: 'a', ownerId: accountId, type: 'text_excerpt' }],
-      { allowDestructiveShrink: true }
+      {}
     )
-    expect(fetchRemoteSyncStatusMock).not.toHaveBeenCalled()
+    expect(fetchRemoteSyncStatusMock).toHaveBeenCalledTimes(2)
   })
 
   it('本机仅书签（无同步面）且云端有数 → SYNC_REPLACE_LOCAL_EMPTY', async () => {
@@ -164,6 +165,20 @@ describe('handleSyncReplaceWithLocal', () => {
     expect(result).toEqual({ ok: true, written: 0, backupId: '' })
     expect(replaceRemoteWithLocalItemsMock).not.toHaveBeenCalled()
     expect(patchSyncPrefsMock).toHaveBeenCalledWith({ enabled: true })
+  })
+
+  it('P1-1：replace 前云端条数漂移 → 拒绝缩量 replace', async () => {
+    listAllByOwnerIdMock.mockResolvedValue([{ id: 'a', ownerId: accountId, type: 'text_excerpt' }])
+    fetchRemoteSyncStatusMock
+      .mockResolvedValueOnce({ remoteCount: 5, latestUpdatedAt: null })
+      .mockResolvedValueOnce({ remoteCount: 6, latestUpdatedAt: null })
+    const result = await handleSyncReplaceWithLocal()
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.errorCode).toBe('SYNC_REPLACE_LOCAL_FAILED')
+      expect(result.error).toBe('remote_count_raced')
+    }
+    expect(replaceRemoteWithLocalItemsMock).not.toHaveBeenCalled()
   })
 
   it('Worker 返回 empty_local_replace_denied → 映射为空库错误码', async () => {
