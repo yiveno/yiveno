@@ -11,7 +11,6 @@ import { watchPreferredNameStorage } from '@/infrastructure/data-service/watch-p
 import { clearClueUrlChipTitleCache } from '@/pages/sidepanel/composer/enrich-clue-url-chips'
 import { scheduleSidePanelAuthSessionReprobe } from '@/pages/sidepanel/sidepanel-auth-session-reprobe'
 import { consumeRecallPrefillWithRetry } from '@/infrastructure/storage/first-recall-onboarding-storage'
-import { consumeVoiceRecallHandoff } from '@/infrastructure/storage/voice-recall-handoff-storage'
 import {
   ensureTrialTokenBackground,
   maybeUploadDualThreadSketch
@@ -19,7 +18,6 @@ import {
 import { subscribeBrowserOnline } from '@/infrastructure/browser/browser-online'
 import { subscribeGettingStartedTabOpen } from '@/infrastructure/browser/subscribe-getting-started-tab-open'
 import { t } from '@/infrastructure/i18n/t'
-import type { VoiceRecallHandoffPayload } from '@/infrastructure/storage/voice-recall-handoff-storage'
 
 export type SidepanelLifecycleParts = {
   sidePanelUnmountedBox: { current: boolean }
@@ -68,7 +66,8 @@ export type SidepanelLifecycleParts = {
       changes: Record<string, chrome.storage.StorageChange>,
       areaName: string
     ) => void
-    applyVoiceRecallHandoff: (payload: VoiceRecallHandoffPayload) => Promise<void>
+    /** 带窗口归属消费；非本窗不串台 */
+    consumeAndApplyVoiceRecallHandoff: () => Promise<boolean>
   }
   geometry: {
     syncBrowserOnlineFromEnvironment: () => void
@@ -204,9 +203,8 @@ export function bindSidepanelPageLifecycle(parts: SidepanelLifecycleParts): void
     })
     void (async () => {
       try {
-        const voiceHandoff = await consumeVoiceRecallHandoff()
-        if (voiceHandoff) {
-          await voice.applyVoiceRecallHandoff(voiceHandoff)
+        const applied = await voice.consumeAndApplyVoiceRecallHandoff()
+        if (applied) {
           return
         }
         const payload = await consumeRecallPrefillWithRetry()

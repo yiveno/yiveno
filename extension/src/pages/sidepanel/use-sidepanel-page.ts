@@ -113,6 +113,7 @@ export function useSidePanelPage() {
     vaultState: coldStart.vaultState,
     voiceOpenAutoOpenAfterResult: voice.voiceOpenAutoOpenAfterResult,
     clearVoiceRecallAutoFlags: voice.clearVoiceRecallAutoFlags,
+    bumpHandoffConsumerGeneration: voice.bumpHandoffConsumerGeneration,
     portraitPanelRef: geometry.portraitPanelRef,
     refreshPageContextDomain: composer.refreshPageContextDomain,
     resetComposerSessionFields: composer.resetComposerSessionFields,

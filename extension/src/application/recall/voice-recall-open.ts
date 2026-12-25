@@ -49,7 +49,11 @@ import { showVoiceRecallPageOrNotify } from '@/infrastructure/browser/voice-reca
 import { logger } from '@/infrastructure/logging/logger'
 import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
 import { writeVoiceMicGranted } from '@/infrastructure/storage/voice-mic-granted-storage'
-import { writeVoiceRecallHandoff } from '@/infrastructure/storage/voice-recall-handoff-storage'
+import {
+  writeVoiceRecallHandoff,
+  type VoiceRecallHandoffOwnership,
+  type VoiceRecallHandoffPayload
+} from '@/infrastructure/storage/voice-recall-handoff-storage'
 
 /** 听写路径观测（日志 / 真机确认用）。 */
 export type VoiceDictationPath = 'offscreen'
@@ -89,6 +93,43 @@ function invalidateVoiceShortcutSession(): void {
 
 function isVoiceShortcutSessionCurrent(sessionId: number): boolean {
   return sessionId === voiceShortcutSessionGeneration
+}
+
+/**
+ * 解析 handoff 窗口/会话归属（跨窗防抢；与语音会话世代对齐）。
+ * getLastFocused 失败则只带 sessionId。
+ */
+async function resolveVoiceHandoffOwnership(
+  sessionId?: number
+): Promise<Partial<VoiceRecallHandoffOwnership>> {
+  const ownership: Partial<VoiceRecallHandoffOwnership> = {}
+  const sid =
+    typeof sessionId === 'number' && sessionId > 0
+      ? sessionId
+      : voiceShortcutSessionGeneration > 0
+        ? voiceShortcutSessionGeneration
+        : null
+  if (sid !== null) {
+    ownership.ownerSessionId = sid
+  }
+  try {
+    const win = await chrome.windows.getLastFocused()
+    if (typeof win?.id === 'number') {
+      ownership.ownerWindowId = win.id
+    }
+  } catch {
+    // 无窗口上下文时仍写 handoff；消费侧无 ownerWindowId 则旧口径放行
+  }
+  return ownership
+}
+
+/** 写 handoff 并附带归属字段。 */
+async function writeVoiceRecallHandoffWithOwnership(
+  base: VoiceRecallHandoffPayload,
+  sessionId?: number
+): Promise<void> {
+  const ownership = await resolveVoiceHandoffOwnership(sessionId)
+  await writeVoiceRecallHandoff({ ...base, ...ownership })
 }
 
 function getMessage(key: string, substitutions?: string | string[]): string {
@@ -280,9 +321,10 @@ export async function autoOpenRecallCandidate(
  */
 export async function handoffLowConfidenceAndNotify(
   clue: string,
-  result: RecallResult
+  result: RecallResult,
+  sessionId?: number
 ): Promise<void> {
-  await writeVoiceRecallHandoff({ kind: 'show_result', clue, result })
+  await writeVoiceRecallHandoffWithOwnership({ kind: 'show_result', clue, result }, sessionId)
   const appName = getMessage('app_name')
   const title = buildVoiceRecallHandoffNotificationTitle(result, appName)
   void showVoiceRecallPageOrNotify({
@@ -302,13 +344,20 @@ export async function handoffLowConfidenceAndNotify(
  * 零候选：写 handoff（restoreComposerClue）+ 通知；点击开面板看空态并把原文填回 composer。
  * 文案与面板 miss 同义，且只说「打开侧栏」——不谎称横幅可点、不谎称侧栏已开。
  */
-export async function handoffNoMatchAndNotify(clue: string, result: RecallResult): Promise<void> {
-  await writeVoiceRecallHandoff({
-    kind: 'show_result',
-    clue,
-    result,
-    restoreComposerClue: true
-  })
+export async function handoffNoMatchAndNotify(
+  clue: string,
+  result: RecallResult,
+  sessionId?: number
+): Promise<void> {
+  await writeVoiceRecallHandoffWithOwnership(
+    {
+      kind: 'show_result',
+      clue,
+      result,
+      restoreComposerClue: true
+    },
+    sessionId
+  )
   void showVoiceRecallPageOrNotify({
     title: getMessage('app_name'),
     message: getMessage('voice_recall_notification_no_match'),
@@ -324,10 +373,13 @@ export async function handoffNoMatchAndNotify(clue: string, result: RecallResult
  * Recall 抛错：保留转写进 restore_clue handoff；通知诚实说找失败（不用「没听清」）。
  * 点击开面板 → composer 可编辑重试。
  */
-export async function handoffRecallFailedAndNotify(clue: string): Promise<void> {
+export async function handoffRecallFailedAndNotify(
+  clue: string,
+  sessionId?: number
+): Promise<void> {
   const trimmed = clue.trim()
   if (trimmed) {
-    await writeVoiceRecallHandoff({ kind: 'restore_clue', clue: trimmed })
+    await writeVoiceRecallHandoffWithOwnership({ kind: 'restore_clue', clue: trimmed }, sessionId)
   }
   void showVoiceRecallPageOrNotify({
     title: getMessage('app_name'),
@@ -341,11 +393,11 @@ export async function handoffRecallFailedAndNotify(clue: string): Promise<void> 
 }
 
 /** 同步前缀：未授予麦 → 赶手势开面板并写 start_dictation。 */
-async function openPanelForMicGrantOnGesture(): Promise<void> {
+async function openPanelForMicGrantOnGesture(sessionId?: number): Promise<void> {
   // 先调用、后 await：把 open 压在手势同步链上
   const openPromise = openRecallSidePanel()
   try {
-    await writeVoiceRecallHandoff({ kind: 'start_dictation' })
+    await writeVoiceRecallHandoffWithOwnership({ kind: 'start_dictation' }, sessionId)
   } catch (error) {
     logger.warn('VoiceRecall', '写 start_dictation handoff 失败', {
       error: error instanceof Error ? error.message : String(error)
@@ -416,7 +468,7 @@ async function runOffscreenRecallFlow(sessionId: number): Promise<void> {
         return
       }
       logger.error('VoiceRecall', 'Recall 失败', error)
-      await handoffRecallFailedAndNotify(dictation.transcript)
+      await handoffRecallFailedAndNotify(dictation.transcript, sessionId)
       return
     }
 
@@ -439,17 +491,17 @@ async function runOffscreenRecallFlow(sessionId: number): Promise<void> {
         return
       }
       // 导航失败：不写学习正例；交接完整结果
-      await handoffLowConfidenceAndNotify(dictation.transcript, result)
+      await handoffLowConfidenceAndNotify(dictation.transcript, result, sessionId)
       return
     }
 
     if (isVoiceRecallEmptyNoMatch(result)) {
-      await handoffNoMatchAndNotify(dictation.transcript, result)
+      await handoffNoMatchAndNotify(dictation.transcript, result, sessionId)
       return
     }
 
     // need_a_clue / 分差不足 / 仅 alsoPossible → 通知呈现，不强开
-    await handoffLowConfidenceAndNotify(dictation.transcript, result)
+    await handoffLowConfidenceAndNotify(dictation.transcript, result, sessionId)
   } finally {
     if (isVoiceShortcutSessionCurrent(sessionId)) {
       voiceShortcutSessionPhase = 'idle'

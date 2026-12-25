@@ -49,6 +49,8 @@ export type UseSidepanelRecallOptions = {
   vaultState: Ref<RecallShellVaultState>
   voiceOpenAutoOpenAfterResult: Ref<boolean>
   clearVoiceRecallAutoFlags: () => void
+  /** New find：作废在途语音 handoff apply（防跨会话污染） */
+  bumpHandoffConsumerGeneration: () => void
   portraitPanelRef: Ref<PortraitPanelExposed | null>
   refreshPageContextDomain: () => Promise<void>
   resetComposerSessionFields: () => void
@@ -81,6 +83,7 @@ export function useSidepanelRecall(options: UseSidepanelRecallOptions) {
     vaultState,
     voiceOpenAutoOpenAfterResult,
     clearVoiceRecallAutoFlags,
+    bumpHandoffConsumerGeneration,
     portraitPanelRef,
     refreshPageContextDomain,
     resetComposerSessionFields,
@@ -292,6 +295,8 @@ export function useSidepanelRecall(options: UseSidepanelRecallOptions) {
     clearThreadPivotStrip()
     // New find：清零语音一次性自动标志，防劫持后续手动输入
     clearVoiceRecallAutoFlags()
+    // 作废在途 handoff apply，防跨会话串台
+    bumpHandoffConsumerGeneration()
     recordVisibleProgressWaitAbandoned('new_find')
     await flushOutcomeSession(reason, true)
     recallRequestId += 1

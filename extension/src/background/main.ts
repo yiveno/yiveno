@@ -14,6 +14,7 @@ import {
 import { registerExternalAuthHandoffListener } from '@/background/listeners/external-auth-handoff'
 import { registerUiBridgeListener } from '@/background/listeners/ui-bridge'
 import { registerCommandListeners } from '@/background/listeners/commands'
+import { closeOrphanOffscreenDocumentIfStale } from '@/infrastructure/browser/ensure-offscreen-document'
 import { registerVoiceRecallNotificationClickListener } from '@/infrastructure/browser/voice-recall-notification'
 import { registerChromeBookmarkRepairAlarmListener } from '@/background/listeners/chrome-bookmark-repair-alarm'
 import { registerDreamingAlarmListener } from '@/background/listeners/dreaming-alarm'
@@ -84,6 +85,10 @@ void syncChromeBookmarkSyncListenersWithSyncSetting().catch(error => {
 // AN4：SW 每次启动清扫残留 Turnstile 页（覆盖 SW 中途死亡 / 浏览器恢复；不用 onStartup）
 void closeStaleTurnstileTabs().catch(error => {
   logger.warn('Background', '启动时清扫残留 Turnstile 页失败', error)
+})
+// P1-15③：SW 重启后清扫超时/无戳孤儿 offscreen，防无限驻留占麦
+void closeOrphanOffscreenDocumentIfStale().catch(error => {
+  logger.warn('Background', '启动时清扫孤儿 offscreen 失败', error)
 })
 
 chrome.runtime.onInstalled.addListener(details => {

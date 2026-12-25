@@ -99,6 +99,13 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
   let caretSuffix = ''
   let intentionalStop = false
   /**
+   * Stop / 取消 / 发送关会话意图世代号。
+   * getUserMedia 在途点 Stop 后抬世代；权限返回时若世代已变 → 立刻释放轨道、不开录。
+   */
+  let stopIntentGeneration = 0
+  /** 本轮 recognition.start 是否已成功调用（未 start 时 stop() 常无 onend）。 */
+  let recognitionStarted = false
+  /**
    * 本轮听写是否仍接受 onresult 写 model。
    * 发送前 endSessionForSend 置 false，挡住 recognition.stop() 迟到的终稿回填。
    */
@@ -116,6 +123,18 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
    * SpeechRecognition 仍走浏览器自有通道；本流只服务电平。
    */
   const micStream = ref<MediaStream | null>(null)
+
+  /** 抬 Stop 意图世代（在途 getUserMedia / start 一律作废）。 */
+  function bumpStopIntentGeneration(): void {
+    stopIntentGeneration += 1
+  }
+
+  /** 释放未持有的临时麦流轨道（权限返回时已取消）。 */
+  function stopMediaStreamTracks(stream: MediaStream): void {
+    for (const track of stream.getTracks()) {
+      track.stop()
+    }
+  }
 
   function clearSilenceWatch(): void {
     if (silenceTimer !== null) {
@@ -209,8 +228,9 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
   /**
    * 开共享麦流供波形复用（在 SpeechRecognition.start 之前调用，避免二次占麦竞态）。
    * 失败则 meter 走氛围，不挡听写。
+   * @param intentGeneration 开麦时 Stop 意图世代；权限返回后若已变 → 释放轨道返回 false。
    */
-  async function acquireMicStreamForMeter(): Promise<boolean> {
+  async function acquireMicStreamForMeter(intentGeneration: number): Promise<boolean> {
     if (!navigator.mediaDevices?.getUserMedia) {
       return false
     }
@@ -223,6 +243,15 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
         },
         video: false
       })
+      // Stop 意图优先：权限返回时若已取消，立刻释放轨道、不开录
+      if (intentGeneration !== stopIntentGeneration) {
+        stopMediaStreamTracks(stream)
+        logger.info('SidePanel', '听写共享麦流权限返回时已 Stop，释放轨道不开录', {
+          intentGeneration,
+          stopIntentGeneration
+        })
+        return false
+      }
       releaseMicStream()
       micStream.value = stream
       logger.info('SidePanel', '听写共享麦流已就绪（供波形）')
@@ -245,6 +274,7 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
     clearSilenceWatch()
     clearLeadingWatch()
     sessionAcceptsResults = false
+    recognitionStarted = false
     releaseMicStream()
     if (!recognition) {
       return
@@ -263,6 +293,7 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
    * 不改 model（发送文案取关闭前内容）；迟到 onresult 不再写回。
    */
   function endSessionForSend(): void {
+    bumpStopIntentGeneration()
     clearSilenceWatch()
     clearLeadingWatch()
     sessionAcceptsResults = false
@@ -293,8 +324,12 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
   }
 
   function stopListening(reason: Exclude<SpeechDictationStopReason, 'cancel'> = 'manual'): void {
+    // Stop 意图世代优先于在途 getUserMedia / 未 start 的 recognition
+    bumpStopIntentGeneration()
     clearSilenceWatch()
     clearLeadingWatch()
+    lastStopReason.value = reason
+    intentionalStop = true
     if (!recognition || status.value !== 'listening') {
       releaseMicStream()
       if (status.value !== 'requesting_permission') {
@@ -302,8 +337,12 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
       }
       return
     }
-    lastStopReason.value = reason
-    intentionalStop = true
+    // 尚未 start：stop() 常无 onend → 直接收口，防权限返回后误开录
+    if (!recognitionStarted) {
+      teardownRecognition()
+      status.value = 'idle'
+      return
+    }
     try {
       recognition.stop()
     } catch (error) {
@@ -320,6 +359,7 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
     if (status.value !== 'listening' && status.value !== 'requesting_permission') {
       return
     }
+    bumpStopIntentGeneration()
     lastStopReason.value = 'cancel'
     intentionalStop = true
     options.model.value = sessionStartText
@@ -390,7 +430,9 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
     lastErrorKey.value = null
     lastStopReason.value = null
     intentionalStop = false
+    recognitionStarted = false
     sawSpeechResult = false
+    const intentGeneration = stopIntentGeneration
     sessionStartText = options.model.value
     const insertAt = resolveInsertOffset(sessionStartText)
     committedPrefix = sessionStartText.slice(0, insertAt)
@@ -468,6 +510,7 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
     instance.onend = () => {
       clearSilenceWatch()
       clearLeadingWatch()
+      recognitionStarted = false
       releaseMicStream()
       clearRecognitionHandlers(instance)
       if (recognition === instance) {
@@ -489,13 +532,18 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
     // 先进入 listening（即时反馈）→ 开共享麦流 → 再 start 识别，避免 meter 后置二次占麦
     status.value = 'listening'
     void (async () => {
-      await acquireMicStreamForMeter()
-      if (recognition !== instance || status.value !== 'listening') {
+      await acquireMicStreamForMeter(intentGeneration)
+      if (
+        intentGeneration !== stopIntentGeneration ||
+        recognition !== instance ||
+        status.value !== 'listening'
+      ) {
         releaseMicStream()
         return
       }
       try {
         instance.start()
+        recognitionStarted = true
         armInitialSilenceWatch()
         logger.info('SidePanel', '语音转写开始', {
           lang,
@@ -527,6 +575,7 @@ export function useComposerSpeechDictation(options: UseComposerSpeechDictationOp
   }
 
   onUnmounted(() => {
+    bumpStopIntentGeneration()
     intentionalStop = true
     teardownRecognition()
     status.value = 'idle'

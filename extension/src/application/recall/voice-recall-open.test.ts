@@ -116,6 +116,9 @@ describe('voice-recall-open 信度门 + 学习信号', () => {
         getURL: (path: string) => `chrome-extension://id/${path}`,
         sendMessage: vi.fn()
       },
+      windows: {
+        getLastFocused: vi.fn().mockResolvedValue({ id: 1 })
+      },
       i18n: {
         getMessage: (key: string, subs?: string | string[]) => {
           if (key === 'voice_recall_notification_opened_body') {
@@ -414,10 +417,14 @@ describe('voice-recall-open 信度门 + 学习信号', () => {
     const { handleVoiceRecallOpenCommand } = await import('@/application/recall/voice-recall-open')
     await handleVoiceRecallOpenCommand()
 
-    expect(writeVoiceRecallHandoff).toHaveBeenCalledWith({
-      kind: 'restore_clue',
-      clue: 'keep this clue'
-    })
+    expect(writeVoiceRecallHandoff).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'restore_clue',
+        clue: 'keep this clue',
+        ownerWindowId: 1,
+        ownerSessionId: expect.any(Number)
+      })
+    )
     expect(showVoiceRecallPageOrNotify).toHaveBeenCalledWith(
       expect.objectContaining({
         message: 'recall failed',
@@ -476,7 +483,12 @@ describe('voice-recall-open 信度门 + 学习信号', () => {
 
     expect(openCalledBeforeHandoff).toBe(true)
     expect(openRecallSidePanel).toHaveBeenCalled()
-    expect(writeVoiceRecallHandoff).toHaveBeenCalledWith({ kind: 'start_dictation' })
+    expect(writeVoiceRecallHandoff).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'start_dictation',
+        ownerWindowId: 1
+      })
+    )
     expect(ensureOffscreenDocumentForUserMedia).not.toHaveBeenCalled()
     expect(chrome.runtime.sendMessage).not.toHaveBeenCalled()
   })
