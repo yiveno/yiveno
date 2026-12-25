@@ -4,11 +4,11 @@
  *   cd extension && bun scripts/privacy-hosting-eval-batch0.mjs
  *   bun scripts/privacy-hosting-eval-batch0.mjs --arm=A
  *
- * 环境：DEEPSEEK_API_KEY / CLOUDFLARE_API_TOKEN / FIREWORKS_API_KEY（钥匙串或本地 env）
+ * 环境：DEEPSEEK_API_KEY / CLOUDFLARE_API_TOKEN / DEEPINFRA_API_KEY（钥匙串或本地 env）
  * CLOUDFLARE_ACCOUNT_ID 可缺省 → 读 worker/wrangler.toml AI_GATEWAY_ACCOUNT_ID
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -51,11 +51,17 @@ const docsReportDir = resolve(repoRoot, '../yiveno-docs/reports')
 
 export type HostingArm = 'A' | 'B' | 'C'
 
-const COST_CAP_USD = 1
+const DEFAULT_COST_CAP_USD = 1
+const C_ONLY_COST_CAP_USD = 0.5
 const ARM_RPM: Record<HostingArm, number> = { A: 30, B: 15, C: 30 }
 
 const PRICE_IN_PER_M = Number(process.env.DEEPSEEK_PRICE_IN_PER_M ?? 0.14)
 const PRICE_OUT_PER_M = Number(process.env.DEEPSEEK_PRICE_OUT_PER_M ?? 0.28)
+/** DeepInfra 目录价（deepseek-ai/DeepSeek-V4.1-Flash-1214，2026-12-26 页） */
+const DEEPINFRA_C_PRICE_IN_PER_M = Number(process.env.DEEPINFRA_PRICE_IN_PER_M ?? 0.098)
+const DEEPINFRA_C_PRICE_OUT_PER_M = Number(process.env.DEEPINFRA_PRICE_OUT_PER_M ?? 0.294)
+
+const DEEPINFRA_C_MODEL = 'deepseek-ai/DeepSeek-V4.1-Flash-1214'
 
 export type ProviderCallResult = {
   ok: boolean
@@ -96,9 +102,22 @@ function thinkTagsInContent(text: string): boolean {
   return /<\s*think[\s>]|<\/\s*think\s*>/i.test(text)
 }
 
-function estimateUsd(usage: LlmChatUsage): number {
+function resolveCostCapUsd(armsToRun: HostingArm[]): number {
+  const raw = process.env.PRIVACY_HOSTING_EVAL_COST_CAP?.trim()
+  if (raw) {
+    const n = Number(raw)
+    if (Number.isFinite(n) && n > 0) return n
+  }
+  if (armsToRun.length === 1 && armsToRun[0] === 'C') return C_ONLY_COST_CAP_USD
+  return DEFAULT_COST_CAP_USD
+}
+
+function estimateUsd(arm: HostingArm, usage: LlmChatUsage): number {
   const p = usage.promptTokens ?? 0
   const c = usage.completionTokens ?? 0
+  if (arm === 'C') {
+    return (p / 1e6) * DEEPINFRA_C_PRICE_IN_PER_M + (c / 1e6) * DEEPINFRA_C_PRICE_OUT_PER_M
+  }
   return (p / 1e6) * PRICE_IN_PER_M + (c / 1e6) * PRICE_OUT_PER_M
 }
 
@@ -139,9 +158,9 @@ function armCredentials(arm: HostingArm): { ok: boolean; reason?: string } {
       return { ok: false, reason: 'CLOUDFLARE_ACCOUNT_ID 缺失且 wrangler 无 AI_GATEWAY_ACCOUNT_ID' }
     }
   }
-  return process.env.FIREWORKS_API_KEY?.trim()
+  return process.env.DEEPINFRA_API_KEY?.trim()
     ? { ok: true }
-    : { ok: false, reason: 'FIREWORKS_API_KEY 缺失（env-manifest 未登记，需本地 env）' }
+    : { ok: false, reason: 'DEEPINFRA_API_KEY 缺失' }
 }
 
 function createRpmLimiter(maxRpm: number) {
@@ -251,15 +270,15 @@ export async function callArm(
     }
   }
 
-  const apiKey = process.env.FIREWORKS_API_KEY!.trim()
-  const response = await fetch('https://api.fireworks.ai/inference/v1/chat/completions', {
+  const apiKey = process.env.DEEPINFRA_API_KEY!.trim()
+  const response = await fetch('https://api.deepinfra.com/v1/openai/chat/completions', {
     method: 'POST',
     headers: {
       authorization: `Bearer ${apiKey}`,
       'content-type': 'application/json'
     },
     body: JSON.stringify({
-      model: 'accounts/fireworks/models/deepseek-v4p1-flash-1214',
+      model: DEEPINFRA_C_MODEL,
       messages,
       temperature: input.temperature,
       max_tokens: input.maxTokens,
@@ -292,7 +311,7 @@ function createCompleter(arm: HostingArm, onCost: (usd: number) => void): LlmCha
     const maxTokens =
       options.taskKind === 'nlu' ? 400 : options.taskKind === 'framing_nlg' ? 256 : 400
     const result = await callArm(arm, messages, { temperature: 0, maxTokens })
-    onCost(estimateUsd(result.usage))
+    onCost(estimateUsd(arm, result.usage))
     if (!result.ok) {
       throw new Error(result.error ?? 'provider_failed')
     }
@@ -326,7 +345,7 @@ async function runNluForArm(
     let intentActual: ClueChainParseRunCase['intentActual'] = null
     try {
       provider = await callArm(arm, messages, { temperature: 0, maxTokens: 400 })
-      onCost(estimateUsd(provider.usage))
+      onCost(estimateUsd(arm, provider.usage))
       if (!provider.ok) {
         throw new Error(provider.error ?? 'nlu_http_fail')
       }
@@ -445,7 +464,7 @@ async function runGenericTasks(
       temperature: task.temperature,
       maxTokens: task.maxTokens
     })
-    onCost(estimateUsd(result.usage))
+    onCost(estimateUsd(arm, result.usage))
     const parsed = classifyParse(task, result.content)
     let failureType: string | null = parsed.failureType
     if (!result.ok) failureType = result.error ?? 'http_fail'
@@ -491,6 +510,50 @@ export type ArmMetrics = {
   gateFailReasons: string[]
 }
 
+/** 从已落盘 run 产物重算指标（无 ClueChain 明细时用 nlu ok 计 core/intent，与 batch0 全绿臂一致） */
+function summarizeArmFromPersistedRows(
+  arm: HostingArm,
+  taskRows: TaskRunRow[],
+  totalUsd: number,
+  metrics?: ArmMetrics
+): ArmMetrics {
+  if (metrics) return metrics
+  const nluRows = taskRows.filter(r => r.kind === 'nlu')
+  const nluOk = nluRows.filter(r => r.ok).length
+  return summarizeArm(arm, true, null, [], new Map(), taskRows, totalUsd, {
+    nluCore: nluOk,
+    intentPass: nluOk,
+    nluZodFails: nluRows.length - nluOk
+  })
+}
+
+function loadPersistedArmRun(
+  arm: HostingArm,
+  headPrefix: string
+): {
+  rows: TaskRunRow[]
+  armUsd: number
+  metrics?: ArmMetrics
+} | null {
+  let candidates = readdirSync(runsDir)
+    .filter(name => name.startsWith(`arm-${arm}-${headPrefix}`) && name.endsWith('.json'))
+    .sort()
+  if (candidates.length === 0) {
+    candidates = readdirSync(runsDir)
+      .filter(name => name.startsWith(`arm-${arm}-`) && name.endsWith('.json'))
+      .sort()
+  }
+  const file = candidates.at(-1)
+  if (!file) return null
+  const raw = JSON.parse(readFileSync(resolve(runsDir, file), 'utf8')) as {
+    rows?: TaskRunRow[]
+    armUsd?: number
+    metrics?: ArmMetrics
+  }
+  if (!Array.isArray(raw.rows)) return null
+  return { rows: raw.rows, armUsd: raw.armUsd ?? 0, metrics: raw.metrics }
+}
+
 function summarizeArm(
   arm: HostingArm,
   ran: boolean,
@@ -498,14 +561,15 @@ function summarizeArm(
   nluRows: ClueChainParseRunCase[],
   topicJudges: Map<string, ClueChainTopicJudgeResult>,
   taskRows: TaskRunRow[],
-  totalUsd: number
+  totalUsd: number,
+  nluOverride?: { nluCore: number; intentPass: number; nluZodFails: number }
 ): ArmMetrics {
   const scored = nluRows.map(run => scoreClueChainCase(run, topicJudges.get(run.id) ?? null))
-  const nluCore = scored.filter(s => s.corePassed).length
-  const nluIntent = scored.filter(
-    s => s.fields.find(f => f.field === 'intent')?.passed === true
-  ).length
-  const nluZodFails = nluRows.filter(r => r.error || !r.parsed).length
+  const nluCore = nluOverride?.nluCore ?? scored.filter(s => s.corePassed).length
+  const nluIntent =
+    nluOverride?.intentPass ??
+    scored.filter(s => s.fields.find(f => f.field === 'intent')?.passed === true).length
+  const nluZodFails = nluOverride?.nluZodFails ?? nluRows.filter(r => r.error || !r.parsed).length
 
   const byKind = new Map<string, { ok: number; total: number }>()
   for (const row of taskRows) {
@@ -693,10 +757,13 @@ function writeReportMarkdown(input: {
     '- B：Cloudflare Workers AI REST `@cf/deepseek-ai/deepseek-v4.1-flash-1214`，`reasoning_effort=none`；RPM 本批≤15（账号总上限 20 RPM）'
   )
   lines.push(
-    '- C：Fireworks `accounts/fireworks/models/deepseek-v4p1-flash-1214`，`reasoning_effort=none`（[Fireworks Reasoning 文档](https://docs.fireworks.ai/guides/reasoning)）'
+    `- C：DeepInfra OpenAI 兼容 \`${DEEPINFRA_C_MODEL}\`，\`reasoning_effort=none\`（[DeepInfra Reasoning Models](https://docs.deepinfra.com/chat/reasoning)）；本批节流≤30 RPM`
   )
   lines.push(
-    '- C 臂 RPM 官方上限见 [Fireworks Chat Completions API](https://docs.fireworks.ai/api-reference/post-chatcompletions)（报告只记录查阅链接，不宣称数值）'
+    '- C 臂官方限流：公共模型默认 **200 并发/模型**（非固定 RPM；详见 [Rate Limits](https://docs.deepinfra.com/account/rate-limits)）；账号 TPM 见 `GET /v1/me/rate_limit`（[API](https://docs.deepinfra.com/api-reference/account/account-rate-limit)）'
+  )
+  lines.push(
+    `- C 模型目录：见 [模型页](https://deepinfra.com/deepseek-ai/DeepSeek-V4.1-Flash-1214)（标记 **Public** + **Zero retention**）；\`is_partner\` / \`zdr\` 以 [Models List API](https://docs.deepinfra.com/api-reference/models/models-list) 为准（\`zdr=true\` = DeepInfra 自托管零保留；\`is_partner=true\` = 合作伙伴基础设施）`
   )
   return `${lines.join('\n')}\n`
 }
@@ -707,6 +774,7 @@ export async function runPrivacyHostingEvalBatch0(): Promise<void> {
 
   const head = execSync('git rev-parse HEAD', { cwd: repoRoot, encoding: 'utf8' }).trim()
   const armsToRun = parseArmArg()
+  const costCapUsd = resolveCostCapUsd(armsToRun)
   const { tasks, enrichmentN, fixtureFiles } = loadBatch0FrozenTasks()
   const nluCases = loadNluClueCases()
   const nonNlu = tasks.filter(t => t.kind !== 'nlu')
@@ -715,12 +783,21 @@ export async function runPrivacyHostingEvalBatch0(): Promise<void> {
   mkdirSync(docsReportDir, { recursive: true })
 
   let globalUsd = 0
-  const budgetStop = () => globalUsd >= COST_CAP_USD
+  const budgetStop = () => globalUsd >= costCapUsd
 
   const armMetrics: ArmMetrics[] = []
+  const headPrefix = head.slice(0, 8)
 
   for (const arm of ['A', 'B', 'C'] as HostingArm[]) {
-    if (!armsToRun.includes(arm)) continue
+    if (!armsToRun.includes(arm)) {
+      const persisted = loadPersistedArmRun(arm, headPrefix)
+      if (persisted) {
+        armMetrics.push(
+          summarizeArmFromPersistedRows(arm, persisted.rows, persisted.armUsd, persisted.metrics)
+        )
+      }
+      continue
+    }
     const cred = armCredentials(arm)
     if (!cred.ok) {
       armMetrics.push(summarizeArm(arm, false, cred.reason ?? 'missing', [], new Map(), [], 0))
@@ -745,23 +822,33 @@ export async function runPrivacyHostingEvalBatch0(): Promise<void> {
     }
     const genericRows = await runGenericTasks(arm, nonNlu, onCost, budgetStop)
     const allRows = [...providerRows, ...genericRows]
-    armMetrics.push(summarizeArm(arm, true, null, rows, topicJudges, allRows, armUsd))
+    const metrics = summarizeArm(arm, true, null, rows, topicJudges, allRows, armUsd)
+    armMetrics.push(metrics)
 
     writeFileSync(
-      resolve(runsDir, `arm-${arm}-${head.slice(0, 8)}.json`),
-      JSON.stringify({ arm, head, rows: allRows, armUsd }, null, 2),
+      resolve(runsDir, `arm-${arm}-${headPrefix}.json`),
+      JSON.stringify({ arm, head, rows: allRows, armUsd, metrics }, null, 2),
       'utf8'
     )
   }
 
+  armMetrics.sort((a, b) => a.arm.localeCompare(b.arm))
   judgeGates(armMetrics)
+
+  const totalUsdAllArms = armMetrics.filter(m => m.ran).reduce((s, m) => s + m.totalUsd, 0)
 
   const createdIso = new Date().toISOString()
   const reportName = `2026-12-26-privacy-hosting-eval-batch0.md`
   const reportPath = resolve(docsReportDir, reportName)
   writeFileSync(
     reportPath,
-    writeReportMarkdown({ head, arms: armMetrics, totalUsd: globalUsd, enrichmentN, createdIso }),
+    writeReportMarkdown({
+      head,
+      arms: armMetrics,
+      totalUsd: totalUsdAllArms,
+      enrichmentN,
+      createdIso
+    }),
     'utf8'
   )
 
@@ -769,5 +856,6 @@ export async function runPrivacyHostingEvalBatch0(): Promise<void> {
   console.info(`[batch0] 结论 ${conclusion}`)
   console.info(`[batch0] 报告 ${reportPath}`)
   console.info(`[batch0] fixtures ${fixtureFiles.join(',')}`)
-  console.info(`[batch0] 花费合计约 $${globalUsd.toFixed(4)} / cap $${COST_CAP_USD}`)
+  console.info(`[batch0] 本批花费约 $${globalUsd.toFixed(4)} / cap $${costCapUsd}`)
+  console.info(`[batch0] 三臂花费合计约 $${totalUsdAllArms.toFixed(4)}`)
 }

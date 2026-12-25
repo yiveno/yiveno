@@ -19,6 +19,7 @@ export const SHARED_OPTIONAL_KEYS = Object.freeze([
   'OPENAI_API_KEY',
   'GOOGLE_AI_API_KEY',
   'GROQ_API_KEY',
+  'DEEPINFRA_API_KEY',
   'CLOUDFLARE_API_TOKEN',
   'TURNSTILE_SECRET_KEY',
   'AI_HOSTED_QUOTA_EXEMPT_USER_IDS',
@@ -308,6 +309,12 @@ const KEY_META_OVERRIDES = Object.freeze({
     authority:
       '原生 deepseek 已改 Gateway BYOK，Worker 主路径不读；留作 extension eval / gateway-compat；生产存量待验收后删'
   },
+  DEEPINFRA_API_KEY: {
+    category: 'secret',
+    targets: 'profile optional（eval）',
+    authority:
+      'DeepInfra OpenAI 兼容 API；仅 extension eval（如 privacy-hosting-eval-batch0 C 臂）与托管切换候选探针；不进生产 Worker'
+  },
   CLOUDFLARE_API_TOKEN: {
     category: 'secret',
     targets: 'profile optional（eval / Workers AI）',
@@ -444,6 +451,7 @@ export const DEV_KEYCHAIN_EXTRA_KEYS = Object.freeze([
   'OPENROUTER_API_KEY',
   'PERPLEXITY_API_KEY',
   'DEEPSEEK_API_KEY',
+  'DEEPINFRA_API_KEY',
   'WEBSITE_URL',
   'PUBLIC_TURNSTILE_SITE_KEY'
 ])
