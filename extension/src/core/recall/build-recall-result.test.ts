@@ -456,7 +456,7 @@ describe('buildRecallResult · corroborated 交付 cosine 下限 0.45', () => {
     return (item.clues.tags ?? []).includes(objectType)
   }
 
-  it('content=1 cos 0.3342：票数仍可佐证，但不交付', () => {
+  it('content 标题类强命中 cos 0.3342：豁免 0.45，可交付', () => {
     const item = createBookmarkMemoryItem({
       ...baseContext,
       payload: {
@@ -466,6 +466,28 @@ describe('buildRecallResult · corroborated 交付 cosine 下限 0.45', () => {
     })
     const matches: RecallMatch[] = [
       { item, score: RECALL_TOP_PICK_MIN_SCORE + 5, matchedFields: ['title'] }
+    ]
+    const result = buildRecallResult('retention article', matches, {
+      contentTerms: ['retention'],
+      semanticSimilarityById: new Map([[item.id, 0.3342]])
+    })
+    expect(result.outcome).not.toBe('no_match')
+  })
+
+  it('content 仅长正文弱撞 cos 0.3342：仍不交付', () => {
+    const item = createTextExcerptMemoryItem({
+      ...baseContext,
+      payload: {
+        selectedText:
+          'A long policy appendix about governance, compliance, and archival rotation. The retention clause appears once near the end without bearing the topic.',
+        sourceUrl: 'https://example.com/retention-body-low-cos',
+        pageTitle: 'Policy appendix',
+        domain: 'example.com'
+      },
+      captureEntry: 'context_menu'
+    })
+    const matches: RecallMatch[] = [
+      { item, score: RECALL_TOP_PICK_MIN_SCORE + 5, matchedFields: ['textExcerpt'] }
     ]
     const result = buildRecallResult('retention article', matches, {
       contentTerms: ['retention'],

@@ -274,7 +274,9 @@ export function mapLlmProposalToParsedClue(
   // 须在 preserveVideoGenre 之前：否则「电影」等子体裁会把 hasCjkContent 判真，挡住「漫威」等主题。
   {
     const hasCjkContent = contentTerms.some(term => /[\u3400-\u9fff]/.test(term))
-    if (contentTerms.length > 0 && !hasCjkContent) {
+    const hasLatinContent = contentTerms.some(term => /[A-Za-z]/.test(term))
+    // 纠错十四：模型已有英文 content 时不再并入线索表层中文（避免 df=0 缺席核抬高覆盖率门）
+    if (contentTerms.length > 0 && !hasCjkContent && !hasLatinContent) {
       const clueSurfaceTerms = parseRecallClue(clue, { nowMs }).contentTerms
       const seen = new Set(contentTerms.map(term => normalizeRecallText(term)).filter(Boolean))
       for (const term of clueSurfaceTerms) {

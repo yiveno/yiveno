@@ -2672,3 +2672,170 @@ describe('纠错十三 · bridge 缺席核标题类计票（XN-27 附注凑票 /
     ).toBe(true)
   })
 })
+
+describe('纠错十四 · 覆盖率可达 / 跨语言单桥 / 0.45 标题豁免', () => {
+  const fillers = (offset: number, count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      bookmark({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-${(offset + i).toString(16).padStart(12, '0')}`,
+        title: `corpus filler ${offset + i}`,
+        url: `https://example.com/fill-${offset + i}`
+      })
+    )
+
+  it('① APA 型：apa 在库 + 中文 df=0 + 英文标题命中 → 强出口 true', () => {
+    const apa = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1400',
+      title: 'APA Formatting and Style Guide',
+      url: 'https://owl.purdue.edu/owl/apa_style'
+    })
+    const corpus = [...fillers(0x1400, 99), apa]
+    const contentTerms = ['apa', '引用格式']
+    const dfPack = buildContentTermDocumentFrequency(corpus, contentTerms, [])
+    expect(dfPack.corpusDocumentCount).toBe(100)
+    expect(dfPack.termDocumentFrequency.get('apa') ?? 0).toBeGreaterThanOrEqual(1)
+    expect(dfPack.termDocumentFrequency.get('引用格式') ?? 0).toBe(0)
+    expect(
+      itemHasStrongDeliveryCorroboration(apa, contentTerms, undefined, {
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount
+      })
+    ).toBe(true)
+  })
+
+  it('② 同脚本缺席 mars/colony：仅泛词命中 → false', () => {
+    const weak = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1401',
+      title: 'Space exploration overview',
+      text: 'A long overview of missions, orbits, and launch windows without the target entities.'
+    })
+    const contentTerms = ['mars', 'colony']
+    const dfPack = buildContentTermDocumentFrequency(
+      [...fillers(0x1410, 100), weak],
+      contentTerms,
+      []
+    )
+    expect(dfPack.termDocumentFrequency.get('mars') ?? 0).toBe(0)
+    expect(dfPack.termDocumentFrequency.get('colony') ?? 0).toBe(0)
+    expect(
+      itemHasStrongDeliveryCorroboration(weak, contentTerms, undefined, {
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount
+      })
+    ).toBe(false)
+  })
+
+  it('③④ 中文双词全 df=0：英文标题 bridge1 + strong；cos 0.50 交付、0.35 不交付', () => {
+    const hit = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1402',
+      title: 'Antarctica research station life',
+      text: 'Field notes.'
+    })
+    const contentTerms = ['南极', '科考']
+    const bridgeTerms = ['antarctica', 'station', 'life']
+    const dfPack = buildContentTermDocumentFrequency(
+      [...fillers(0x1420, 99), hit],
+      contentTerms,
+      bridgeTerms
+    )
+    expect(
+      itemHasStrongDeliveryCorroboration(hit, contentTerms, undefined, {
+        bridgeTerms,
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount,
+        strongSemanticItemIds: new Set([hit.id])
+      })
+    ).toBe(true)
+
+    const match: RecallMatch = {
+      item: hit,
+      score: RECALL_TOP_PICK_MIN_SCORE + 8,
+      matchedFields: ['title']
+    }
+    const highCos = buildRecallResult('南极科考站生活', [match], {
+      contentTerms,
+      bridgeTerms,
+      termDocumentFrequency: dfPack.termDocumentFrequency,
+      corpusDocumentCount: dfPack.corpusDocumentCount,
+      strongSemanticItemIds: new Set([hit.id]),
+      semanticSimilarityById: new Map([[hit.id, 0.5]])
+    })
+    expect(highCos.outcome).not.toBe('no_match')
+
+    const lowCos = buildRecallResult('南极科考站生活', [match], {
+      contentTerms,
+      bridgeTerms,
+      termDocumentFrequency: dfPack.termDocumentFrequency,
+      corpusDocumentCount: dfPack.corpusDocumentCount,
+      semanticSimilarityById: new Map([[hit.id, 0.35]])
+    })
+    expect(lowCos.outcome).toBe('no_match')
+  })
+
+  it('⑤ 混合缺席 antarctica/station/guide：bridge1+cos0.52 → false', () => {
+    const guide = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1403',
+      title: 'Antarctic outreach brochure',
+      url: 'https://example.com/antarctic-guide'
+    })
+    const contentTerms = ['南极', '科考站', '生活', '极地']
+    const bridgeTerms = ['antarctica', 'station', 'guide']
+    const lifeNoise = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1404',
+      title: '都市生活周刊',
+      url: 'https://example.com/urban-life'
+    })
+    const dfPack = buildContentTermDocumentFrequency(
+      [...fillers(0x1430, 98), guide, lifeNoise],
+      contentTerms,
+      bridgeTerms
+    )
+    expect(dfPack.termDocumentFrequency.get('生活') ?? 0).toBeGreaterThanOrEqual(1)
+    expect(
+      computeDistinctiveContentMeta(contentTerms, dfPack).absentDistinctiveCount
+    ).toBeGreaterThanOrEqual(1)
+    expect(
+      itemHasStrongDeliveryCorroboration(guide, contentTerms, undefined, {
+        bridgeTerms,
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount,
+        strongSemanticItemIds: new Set([guide.id])
+      })
+    ).toBe(false)
+  })
+
+  it('⑥ XN-27 型混脚本缺席：bridge1+strongSemantic 仍 false', () => {
+    const wall = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1405',
+      title: 'Wall sits',
+      text: 'Office ergonomics.'
+    })
+    const withNote = {
+      ...wall,
+      clues: { ...wall.clues, note: 'draft training plan for next week' }
+    }
+    const contentTerms = ['健身房', '力量训练', '计划']
+    const bridgeTerms = ['gym', 'strength', 'training', 'plan']
+    const planNoise = Array.from({ length: 3 }, (_, i) =>
+      bookmark({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-${(0x1440 + i).toString(16).padStart(12, '0')}`,
+        title: `训练计划模板 ${i}`,
+        url: `https://example.com/plan-${i}`
+      })
+    )
+    const dfPack = buildContentTermDocumentFrequency(
+      [...fillers(0x1450, 96), withNote, ...planNoise],
+      contentTerms,
+      bridgeTerms
+    )
+    expect(dfPack.termDocumentFrequency.get('计划') ?? 0).toBeGreaterThanOrEqual(1)
+    expect(
+      itemHasStrongDeliveryCorroboration(withNote, contentTerms, undefined, {
+        bridgeTerms,
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount,
+        strongSemanticItemIds: new Set([withNote.id])
+      })
+    ).toBe(false)
+  })
+})

@@ -598,7 +598,7 @@ function countDistinctiveBridgeTitleClassCompactHits(
 }
 
 /** 区分性 content 紧凑命中是否至少落在一个标题类字段（纠错九 · 禁纯 note 撑强出口）。 */
-function distinctiveContentCompactHasTitleClassHit(
+export function distinctiveContentCompactHasTitleClassHit(
   item: MemoryItem,
   contentTerms: readonly string[],
   options?: {
@@ -771,12 +771,53 @@ export function shouldApplyContentCoverageStrongGate(
   return corpusDocumentCount >= CONTENT_TERM_HIGH_DF_MIN_CORPUS && cjkAbsentDistinctiveCount >= 2
 }
 
+/** 归一化 content 是否全员在库缺席（df=0）；无 df 路径恒 false。 */
+function normalizedContentTermsAllAbsentInCorpus(
+  contentTerms: readonly string[],
+  options?: {
+    termDocumentFrequency?: ReadonlyMap<string, number>
+    corpusDocumentCount?: number
+  }
+): boolean {
+  const normalized = normalizeContentTermsForCorroboration(contentTerms)
+  const nDoc = options?.corpusDocumentCount
+  const dfMap = options?.termDocumentFrequency
+  const useDf = nDoc != null && nDoc >= CONTENT_TERM_HIGH_DF_MIN_CORPUS && dfMap != null
+  if (!useDf || normalized.length === 0) {
+    return false
+  }
+  return normalized.every(term => dfOfTerm(term, dfMap) <= 0)
+}
+
+function minDistinctiveCompactHitsForBucket(
+  bucketDistinctiveCount: number,
+  bucketAbsentCount: number,
+  bucketInVaultDistinctiveCount: number,
+  singleScriptPool: boolean
+): number {
+  if (bucketAbsentCount === 0) {
+    return 1
+  }
+  let raw =
+    bucketAbsentCount === 1
+      ? Math.ceil(bucketDistinctiveCount / 2)
+      : Math.max(Math.ceil(bucketDistinctiveCount / 2), bucketAbsentCount + 1)
+  if (singleScriptPool && bucketInVaultDistinctiveCount > 0) {
+    raw = Math.min(raw, bucketInVaultDistinctiveCount)
+  }
+  return raw
+}
+
 /** content 强出口所需的区分性紧凑命中下限（覆盖率门）。 */
 export function minDistinctiveCompactHitsForStrongDelivery(
   distinctiveTotalCount: number,
   absentDistinctiveCount: number,
   corpusDocumentCount?: number,
-  cjkAbsentDistinctiveCount?: number
+  cjkAbsentDistinctiveCount?: number,
+  options?: {
+    contentTerms?: readonly string[]
+    termDocumentFrequency?: ReadonlyMap<string, number>
+  }
 ): number {
   const nDoc = corpusDocumentCount ?? 0
   const cjkAbsent = cjkAbsentDistinctiveCount ?? 0
@@ -786,6 +827,57 @@ export function minDistinctiveCompactHitsForStrongDelivery(
   ) {
     return 1
   }
+
+  const dfMap = options?.termDocumentFrequency
+  const contentTerms = options?.contentTerms
+  const normalizedForBucket =
+    contentTerms != null && dfMap != null ? normalizeContentTermsForCorroboration(contentTerms) : []
+  const scriptsInPool =
+    normalizedForBucket.length > 0
+      ? new Set(normalizedForBucket.map(term => contentTermPrimaryScript(term)))
+      : new Set<'latin' | 'cjk' | 'other'>()
+  const useBucketMin =
+    normalizedForBucket.length > 0 &&
+    dfMap != null &&
+    nDoc >= CONTENT_TERM_HIGH_DF_MIN_CORPUS &&
+    scriptsInPool.size > 1
+
+  if (useBucketMin) {
+    const normalized = normalizedForBucket
+    const distinctive = selectDistinctiveContentTerms(normalized, {
+      termDocumentFrequency: dfMap,
+      corpusDocumentCount: nDoc
+    })
+    const singleScript = false
+    const termsInPlay =
+      distinctive.length > 0
+        ? distinctive
+        : normalized.every(term => dfOfTerm(term, dfMap) <= 0)
+          ? normalized
+          : distinctive
+
+    const bucketTerms = (script: 'latin' | 'cjk' | 'other') =>
+      termsInPlay.filter(term => contentTermPrimaryScript(term) === script)
+
+    let required = 1
+    for (const script of ['latin', 'cjk', 'other'] as const) {
+      const bucket = bucketTerms(script)
+      if (bucket.length === 0) {
+        continue
+      }
+      const bucketAbsent = bucket.filter(term => dfOfTerm(term, dfMap) <= 0).length
+      const bucketInVault = bucket.filter(term => dfOfTerm(term, dfMap) > 0).length
+      if (bucketAbsent === 0) {
+        continue
+      }
+      required = Math.max(
+        required,
+        minDistinctiveCompactHitsForBucket(bucket.length, bucketAbsent, bucketInVault, singleScript)
+      )
+    }
+    return required
+  }
+
   if (absentDistinctiveCount === 1) {
     return Math.ceil(distinctiveTotalCount / 2)
   }
@@ -1059,11 +1151,16 @@ export function itemHasStrongDeliveryCorroboration(
         }
       : undefined
   const cjkAbsent = countCjkAbsentDistinctiveCoreTerms(content, distinctivenessOpts)
+  const minHitsOpts =
+    options?.termDocumentFrequency != null
+      ? { contentTerms: content, termDocumentFrequency: options.termDocumentFrequency }
+      : undefined
   const minContentHits = minDistinctiveCompactHitsForStrongDelivery(
     counts.distinctiveTotalCount,
     counts.absentDistinctiveCount,
     options?.corpusDocumentCount,
-    cjkAbsent
+    cjkAbsent,
+    minHitsOpts
   )
   const contentAbsent = counts.absentDistinctiveCount
   const nDoc = options?.corpusDocumentCount ?? 0
@@ -1099,6 +1196,15 @@ export function itemHasStrongDeliveryCorroboration(
       contentAbsentDistinctiveCount: contentAbsent
     })
     if (bridgeCompact >= minBridgeHits) {
+      return true
+    }
+    // 纠错十四：全员缺席且缺席核恰为 2 时，允许标题类 bridge≥1+强语义；混合缺席仍关单桥
+    if (
+      contentAbsent === 2 &&
+      normalizedContentTermsAllAbsentInCorpus(content, distinctivenessOpts) &&
+      bridgeCompact >= 1 &&
+      counts.strongSemantic
+    ) {
       return true
     }
   }

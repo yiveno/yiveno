@@ -15,6 +15,7 @@ import {
   itemCorroboratesContentTerms,
   itemHasStrongDeliveryCorroboration,
   countCjkAbsentDistinctiveCoreTerms,
+  distinctiveContentCompactHasTitleClassHit,
   minDistinctiveCompactHitsForStrongDelivery
 } from '@/core/recall/content-term-corroboration'
 import {
@@ -374,7 +375,14 @@ export function buildRecallResult(
         // corroborated 交付余弦下限：cos 已知且过低 → 不交付（票数判定不变；缺失不拦）
         const cos = similarityByIdForDelivery?.get(match.item.id)
         if (cos != null && Number.isFinite(cos) && cos < HYBRID_CORROBORATED_DELIVERY_MIN_COSINE) {
-          return false
+          // 纠错十四：区分性 content 标题类强命中豁免；仅拦弱标题词面 / bridge-only 佐证
+          const hasTitleClassContentStrong =
+            contentTerms &&
+            contentTerms.length > 0 &&
+            distinctiveContentCompactHasTitleClassHit(match.item, contentTerms, distinctivenessOpts)
+          if (!hasTitleClassContentStrong) {
+            return false
+          }
         }
         return true
       })
@@ -406,11 +414,19 @@ export function buildRecallResult(
             noteMatches,
             corroborationOpts
           )
+          const minHitsOpts =
+            corroborationOpts?.termDocumentFrequency != null
+              ? {
+                  contentTerms: contentTerms ?? [],
+                  termDocumentFrequency: corroborationOpts.termDocumentFrequency
+                }
+              : undefined
           const minContentHits = minDistinctiveCompactHitsForStrongDelivery(
             counts.distinctiveTotalCount,
             counts.absentDistinctiveCount,
             corroborationOpts?.corpusDocumentCount,
-            countCjkAbsentDistinctiveCoreTerms(contentTerms ?? [], corroborationOpts)
+            countCjkAbsentDistinctiveCoreTerms(contentTerms ?? [], corroborationOpts),
+            minHitsOpts
           )
           // 仅认区分性紧凑命中；contentHitCount 不得放行（长正文偶含学习等）
           return counts.distinctiveCompactHitCount >= minContentHits
