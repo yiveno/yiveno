@@ -3,6 +3,7 @@
  * 顺序：presign → R2 PUT（零自定义头）→ confirm → refs push；仅 web 变体。
  */
 
+import { computeNextPushedAtFromContinuousPrefix } from '@/core/memory/compute-next-pushed-at'
 import type { MediaBlobVariant } from '@/core/sync/media-blob-variant'
 import { putMediaBytesToR2PresignedUrl, R2PresignPutFailure } from '@/core/sync/r2-presign-put'
 import { FetchFailureError } from '@/infrastructure/logging/fetch-failure'
@@ -300,13 +301,35 @@ function refToAsset(
     hasAlpha: blob.hasAlpha,
     originalByteSize: blob.originalByteSize,
     originalMimeType: blob.originalMimeType,
-    updatedAt: ref.updatedAt,
+    updatedAt: mediaRefWatermarkIso(ref),
     ...(ref.deletedAt ? { deletedAt: ref.deletedAt } : {})
   }
 }
 
-/** 推送 refs 并推进 mediaRefLastPushedAt；成功后收割墓碑。 */
-export async function pushPendingMediaRefs(ownerId: string): Promise<void> {
+const MEDIA_REF_PUSH_BATCH_SIZE = 500
+
+export type MediaRefPushGenerationGuard = () => Promise<boolean>
+
+function mediaRefWatermarkIso(ref: MemoryMediaRefRecord): string {
+  if (ref.deletedAt != null && ref.deletedAt > ref.updatedAt) {
+    return ref.deletedAt
+  }
+  return ref.updatedAt
+}
+
+function sortMediaRefsForPush(refs: MemoryMediaRefRecord[]): MemoryMediaRefRecord[] {
+  return [...refs].sort((a, b) => {
+    const ta = mediaRefWatermarkIso(a)
+    const tb = mediaRefWatermarkIso(b)
+    const byTime = ta.localeCompare(tb)
+    return byTime !== 0 ? byTime : a.id.localeCompare(b.id)
+  })
+}
+
+export async function pushPendingMediaRefs(
+  ownerId: string,
+  options: { isGenerationValid?: MediaRefPushGenerationGuard } = {}
+): Promise<void> {
   const prefs = await getSyncPrefs()
   if (!prefs.enabled) {
     return
@@ -344,23 +367,40 @@ export async function pushPendingMediaRefs(ownerId: string): Promise<void> {
   if (toPush.length === 0) {
     return
   }
-  const payloads: UserMediaRefAssetPayload[] = []
-  for (const ref of toPush.slice(0, 500)) {
-    const blob = blobMap.get(ref.blobSha256!)!
-    payloads.push(refToAsset(ref, blob))
-  }
-  await pushMediaRefs(token.accessToken, payloads)
-  let maxUpdated = since ?? payloads[0]!.updatedAt
-  for (const p of payloads) {
-    if (p.updatedAt > maxUpdated) {
-      maxUpdated = p.updatedAt
+  const ordered = sortMediaRefsForPush(toPush)
+  const pushedRows: Array<{ id: string; updatedAt: string }> = []
+  const confirmedPushedRefIds = new Set<string>()
+  for (let offset = 0; offset < ordered.length; offset += MEDIA_REF_PUSH_BATCH_SIZE) {
+    if (options.isGenerationValid != null && !(await options.isGenerationValid())) {
+      return
     }
-    if (p.deletedAt && p.deletedAt > maxUpdated) {
-      maxUpdated = p.deletedAt
+    const slice = ordered.slice(offset, offset + MEDIA_REF_PUSH_BATCH_SIZE)
+    const payloads: UserMediaRefAssetPayload[] = []
+    for (const ref of slice) {
+      payloads.push(refToAsset(ref, blobMap.get(ref.blobSha256!)!))
+    }
+    await pushMediaRefs(token.accessToken, payloads)
+    for (const ref of slice) {
+      pushedRows.push({ id: ref.id, updatedAt: mediaRefWatermarkIso(ref) })
+      confirmedPushedRefIds.add(ref.id)
     }
   }
-  await patchSyncPrefs({ mediaRefLastPushedAt: maxUpdated })
-  await memoryMediaRepository.harvestTombstonedRefs(ownerId, maxUpdated)
+  if (options.isGenerationValid != null && !(await options.isGenerationValid())) {
+    return
+  }
+  const nextPushedAt = computeNextPushedAtFromContinuousPrefix({
+    toPushOrdered: ordered.map(ref => ({ id: ref.id, updatedAt: mediaRefWatermarkIso(ref) })),
+    pushedItems: pushedRows,
+    isolatedIds: new Set(),
+    previous: since,
+    nowIso: new Date().toISOString()
+  })
+  if (nextPushedAt != null) {
+    await patchSyncPrefs({ mediaRefLastPushedAt: nextPushedAt })
+    await memoryMediaRepository.harvestTombstonedRefs(ownerId, nextPushedAt, {
+      confirmedPushedRefIds
+    })
+  }
 }
 
 /** 清媒体水位与已传标记（删云 / 换号路径）。 */

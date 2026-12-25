@@ -12,6 +12,7 @@ const getBlobMock = vi.hoisted(() => vi.fn())
 const listBlobsMock = vi.hoisted(() => vi.fn())
 const listRefsMock = vi.hoisted(() => vi.fn())
 const markUploadedMock = vi.hoisted(() => vi.fn())
+const harvestMock = vi.hoisted(() => vi.fn())
 const clearBackoffFieldsMock = vi.hoisted(() => vi.fn(async () => ({ enabled: true })))
 
 vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
@@ -40,12 +41,13 @@ vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
     listRefsByOwner: (...args: unknown[]) => listRefsMock(...args),
     markCloudVariantUploaded: (...args: unknown[]) => markUploadedMock(...args),
     clearCloudUploadMarkersForOwner: vi.fn(),
-    harvestTombstonedRefs: vi.fn()
+    harvestTombstonedRefs: (...args: unknown[]) => harvestMock(...args)
   }
 }))
 
 import {
   collectMediaUploadWork,
+  pushPendingMediaRefs,
   resetLocalMediaSyncState,
   resetMediaQuotaBlockedForTests,
   uploadMediaVariant
@@ -172,6 +174,55 @@ describe('media-byte-sync', () => {
     expect(markUploadedMock).toHaveBeenCalledWith(
       expect.objectContaining({ variant: 'web', sha256: SHA })
     )
+  })
+
+  it('P1-2：ref push 升序连续前缀推进水位', async () => {
+    getSyncPrefsMock.mockResolvedValue({
+      enabled: true,
+      mediaRefLastPushedAt: '2026-12-24T00:00:00.000Z'
+    })
+    listRefsMock.mockResolvedValue([
+      {
+        id: 'r-tomb',
+        ownerId: OWNER,
+        memoryItemId: '202',
+        refKey: 't',
+        status: 'ready',
+        blobSha256: SHA,
+        deletedAt: '2026-12-24T01:30:00.000Z',
+        updatedAt: '2026-12-24T01:00:00.000Z'
+      },
+      {
+        id: 'r-live',
+        ownerId: OWNER,
+        memoryItemId: '201',
+        refKey: 'k',
+        status: 'ready',
+        blobSha256: SHA,
+        deletedAt: null,
+        updatedAt: '2026-12-24T03:00:00.000Z'
+      }
+    ])
+    listBlobsMock.mockResolvedValue([
+      {
+        ownerId: OWNER,
+        sha256: SHA,
+        bytes: new ArrayBuffer(8),
+        encodedKind: 'webp',
+        mimeType: 'image/webp',
+        originalMimeType: 'image/png',
+        cloudUploadedWebAt: '2026-12-24T02:00:00.000Z',
+        cloudUploadedOrigAt: null
+      }
+    ])
+    await pushPendingMediaRefs(OWNER)
+    const pushedOrder = (pushRefsMock.mock.calls[0]![1] as Array<{ updatedAt: string }>).map(
+      p => p.updatedAt
+    )
+    expect(pushedOrder).toEqual(['2026-12-24T01:30:00.000Z', '2026-12-24T03:00:00.000Z'])
+    expect(patchSyncPrefsMock).toHaveBeenCalledWith({
+      mediaRefLastPushedAt: '2026-12-24T03:00:00.000Z'
+    })
   })
 
   it('resetLocalMediaSyncState 清水位与标记', async () => {

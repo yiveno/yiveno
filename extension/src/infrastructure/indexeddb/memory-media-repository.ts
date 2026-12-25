@@ -1261,7 +1261,11 @@ export class MemoryMediaRepository {
   }
 
   /** refs push 成功后收割已墓碑行。 */
-  async harvestTombstonedRefs(ownerId: string, pushedBeforeIso: string): Promise<number> {
+  async harvestTombstonedRefs(
+    ownerId: string,
+    pushedBeforeIso: string,
+    options: { confirmedPushedRefIds?: ReadonlySet<string> } = {}
+  ): Promise<number> {
     await this.ensureReady()
     return indexedDBManager.withTransaction(
       [...MEDIA_TX_STORES],
@@ -1281,6 +1285,9 @@ export class MemoryMediaRepository {
             continue
           }
           if (ref.updatedAt > pushedBeforeIso) {
+            continue
+          }
+          if (options.confirmedPushedRefIds != null && !options.confirmedPushedRefIds.has(ref.id)) {
             continue
           }
           if (ref.blobSha256) {

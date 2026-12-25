@@ -3,13 +3,11 @@
  * 零成功且无旧水位 → undefined（禁止墙钟兜底）；死信隔离不挡前缀、亦不把毒条目写入水位。
  */
 
-import type { MemoryItem } from '@/core/memory/memory-item'
+export type WatermarkOrderedRow = { id: string; updatedAt: string }
 
 export type ComputeNextPushedAtInput = {
-  /** 已按 updatedAt 升序（再按 id）排好的本轮待推列表 */
-  toPushOrdered: readonly MemoryItem[]
-  /** 本轮 HTTP 成功上云的条目 */
-  pushedItems: readonly MemoryItem[]
+  toPushOrdered: readonly WatermarkOrderedRow[]
+  pushedItems: readonly WatermarkOrderedRow[]
   /** 本轮确定性隔离进死信的 id */
   isolatedIds: ReadonlySet<string>
   /** 旧水位；可缺失 */
