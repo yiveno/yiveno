@@ -74,7 +74,15 @@ describe('getTurnstileToken', () => {
     })
     vi.stubGlobal('chrome', {
       runtime: { id: 'ext-turnstile-test' },
-      tabs: { create: tabsCreate, remove: tabsRemove, query: tabsQuery },
+      tabs: {
+        create: tabsCreate,
+        remove: tabsRemove,
+        query: tabsQuery,
+        onRemoved: {
+          addListener: vi.fn(),
+          removeListener: vi.fn()
+        }
+      },
       storage: {
         local: { set: storageSet, get: storageGet, remove: storageRemove },
         session: { set: vi.fn(), get: vi.fn(), remove: vi.fn() }
@@ -119,6 +127,25 @@ describe('getTurnstileToken', () => {
     expect(persisted).toMatchObject({ count: 1, reason: 'timeout' })
     expect(persisted.lastFailedAt).toMatch(/^\d{4}-/)
     expect(JSON.stringify(persisted)).not.toMatch(/tok-|token/i)
+  })
+
+  it('P1-07：关页 → 立刻 fail（不干等 30s），reason=unreachable', async () => {
+    vi.useFakeTimers()
+    const pending = getTurnstileToken({ foreground: true })
+    await flushTabOpen(tabsCreate)
+    const onRemoved = chrome.tabs.onRemoved.addListener as ReturnType<typeof vi.fn>
+    expect(onRemoved).toHaveBeenCalledTimes(1)
+    const listener = onRemoved.mock.calls[0]![0] as (tabId: number) => void
+    listener(42)
+    await expect(pending).resolves.toBeNull()
+    // 未推进 30s 定时器即已收口
+    expect(vi.getTimerCount()).toBeGreaterThanOrEqual(0)
+    await expect(isTurnstileCaptchaRetryNeeded()).resolves.toBe(true)
+    const persisted = localStore[TURNSTILE_CAPTCHA_STATE_STORAGE_KEY] as {
+      reason?: string
+      count: number
+    }
+    expect(persisted).toMatchObject({ count: 1, reason: 'unreachable' })
   })
 
   it('开页失败返回 null 且 reason=unreachable、count 只 +1', async () => {

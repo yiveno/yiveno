@@ -64,6 +64,15 @@ export async function registerDeviceFromWebsite(
     return { status: 'failed', error: 'missing_website_access_token' }
   }
 
+  // P1-14：关页快速失败 — pagehide 立刻 abort，禁干等默认超长
+  const pageAbort = new AbortController()
+  const onPageHide = (): void => {
+    pageAbort.abort()
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', onPageHide, { once: true })
+  }
+
   try {
     const { deviceLabel, platform, browserVersion } = getDeviceLabelAndPlatform()
     const apiBase = resolveRegisterApiBase(options.apiBaseUrl)
@@ -81,7 +90,8 @@ export async function registerDeviceFromWebsite(
         ...(deviceLabel ? { deviceLabel } : {}),
         ...(platform ? { platform } : {}),
         ...(browserVersion ? { browserVersion } : {})
-      })
+      }),
+      signal: pageAbort.signal
     })
 
     const body = (await res.json().catch(() => null)) as {
@@ -132,9 +142,17 @@ export async function registerDeviceFromWebsite(
       }
     }
   } catch (error) {
-    // 网络层失败（本机 Worker 未就绪 / 断网）≠ 扩展未装；统一 api_unreachable
+    // 关页 abort → page_closed；其它网络失败 ≠ 扩展未装
+    if ((error instanceof Error && error.name === 'AbortError') || pageAbort.signal.aborted) {
+      console.warn('[RegisterDevice] Connect 页已关，快速失败')
+      return { status: 'failed', error: 'page_closed' }
+    }
     console.warn('[RegisterDevice] fetch failed', error)
     return { status: 'failed', error: 'api_unreachable' }
+  } finally {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('pagehide', onPageHide)
+    }
   }
 }
 

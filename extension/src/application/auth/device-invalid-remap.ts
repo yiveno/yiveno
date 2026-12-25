@@ -68,15 +68,25 @@ export async function enqueueDeviceInvalidRemap(input: {
     }
 
     bumpSessionEpoch('device_invalid')
+    let remapOk = false
     try {
       await remapAccountVaultToLocalProfile(displacedAccountId)
+      remapOk = true
     } catch (error) {
       logger.warn('Auth', 'device invalid 退登回迁账号桶失败', error)
     }
-    try {
-      await writeSignOutRemapNotice(flushOk)
-    } catch (error) {
-      logger.warn('Auth', '写回迁提示失败', error)
+    // P1-14：回迁失败不发假提示（flushOk 成功条会误导用户以为已回迁）
+    if (remapOk) {
+      try {
+        await writeSignOutRemapNotice(flushOk)
+      } catch (error) {
+        logger.warn('Auth', '写回迁提示失败', error)
+      }
+    } else {
+      logger.warn('Auth', 'device invalid 回迁失败，跳过回迁提示', {
+        flushOk,
+        accountId: displacedAccountId
+      })
     }
     try {
       await clearExtensionUninstallRevoke({ revokeRemote: false })

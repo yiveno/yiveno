@@ -51,6 +51,22 @@ let turnstileTabId: number | null = null
 let inflight: Promise<string | null> | null = null
 /** 同 SW 内镜像；以持久化状态为准，storage 失败时 fail-open 保留本值。 */
 let captchaRetryNeeded = false
+/** 当前等待中的关页监听；关页须立刻收口，禁干等 30s。 */
+let turnstileTabRemovedListener: ((tabId: number) => void) | null = null
+/** 关页收口标记（非超时）；供前景明示 unreachable。 */
+let turnstileClosedByUser = false
+
+function detachTurnstileTabRemovedListener(): void {
+  if (!turnstileTabRemovedListener) {
+    return
+  }
+  try {
+    chrome.tabs.onRemoved.removeListener(turnstileTabRemovedListener)
+  } catch {
+    // SW 卸载等
+  }
+  turnstileTabRemovedListener = null
+}
 
 /** GET_AUTH_STATE / 自愈：是否存在 Turnstile captcha 失败态。 */
 export async function isTurnstileCaptchaRetryNeeded(): Promise<boolean> {
@@ -95,9 +111,11 @@ export function resetTurnstileTokenProviderForTests(): void {
     clearTimeout(turnstileWaiter.timer)
     turnstileWaiter = null
   }
+  detachTurnstileTabRemovedListener()
   turnstileTabId = null
   inflight = null
   captchaRetryNeeded = false
+  turnstileClosedByUser = false
 }
 
 /** 是否为官网 `/auth/turnstile` 残留候选（解析失败则否）。 */
@@ -220,15 +238,32 @@ async function runGetTurnstileToken(options: GetTurnstileTokenOptions): Promise<
       active: foreground
     })
     turnstileTabId = typeof tab.id === 'number' ? tab.id : null
+    turnstileClosedByUser = false
 
     let timedOut = false
     const token = await new Promise<string | null>(resolve => {
       const finish = (value: string | null): void => {
+        detachTurnstileTabRemovedListener()
         if (turnstileWaiter) {
           clearTimeout(turnstileWaiter.timer)
           turnstileWaiter = null
         }
         resolve(value)
+      }
+
+      // P1-07：用户关页 → 立刻 fail，禁干等 30s
+      if (turnstileTabId != null) {
+        const watchingTabId = turnstileTabId
+        turnstileTabRemovedListener = (removedTabId: number) => {
+          if (removedTabId !== watchingTabId) {
+            return
+          }
+          turnstileClosedByUser = true
+          turnstileTabId = null
+          logger.info('Auth', 'Turnstile 页已关闭，快速失败', { foreground })
+          finish(null)
+        }
+        chrome.tabs.onRemoved.addListener(turnstileTabRemovedListener)
       }
 
       turnstileWaiter = {
@@ -252,14 +287,22 @@ async function runGetTurnstileToken(options: GetTurnstileTokenOptions): Promise<
       return token
     }
 
-    await markTurnstileCaptchaRetryNeeded(timedOut ? 'timeout' : 'unreachable')
-    logger.info('Auth', 'Turnstile 桥未拿到 token', { foreground, timedOut })
+    // 前景：关页 / 失败一律明示 unreachable（Settings 次级行 + 可重试）
+    const reason = timedOut && !turnstileClosedByUser ? 'timeout' : ('unreachable' as const)
+    await markTurnstileCaptchaRetryNeeded(reason)
+    logger.info('Auth', 'Turnstile 桥未拿到 token', {
+      foreground,
+      timedOut,
+      closedByUser: turnstileClosedByUser,
+      reason
+    })
     return null
   } catch (error) {
     await markTurnstileCaptchaRetryNeeded('unreachable')
     logger.warn('Auth', '打开 Turnstile 页失败', error)
     return null
   } finally {
+    detachTurnstileTabRemovedListener()
     await closeTurnstileTab()
   }
 }

@@ -69,6 +69,7 @@ export async function ensureExtensionUninstallFeedbackUrl(): Promise<void> {
 /**
  * 登录 handoff 成功后：持久化 token 并登记带 token 的卸载 URL。
  * token 为空则清旧 token，仍保留无 token 反馈 URL（不整段清空）。
+ * P1-14 替换票：先写新票再尽力销旧票（禁先删旧导致空窗）。
  */
 export async function registerExtensionUninstallRevoke(
   token: string | null | undefined
@@ -78,9 +79,20 @@ export async function registerExtensionUninstallRevoke(
     await clearExtensionUninstallRevoke({ revokeRemote: false })
     return
   }
+  const previous = await readChromeStorageLocal(
+    UNINSTALL_REVOKE_TOKEN_STORAGE_KEY,
+    UninstallRevokeTokenRecordSchema
+  )
+  const previousToken = previous?.token?.trim() || ''
+  // 先发新：本机 URL 立刻挂新票
   await writeChromeStorageLocal(UNINSTALL_REVOKE_TOKEN_STORAGE_KEY, { token: trimmed })
   await setChromeUninstallUrl(buildExtensionUninstallPageUrl(trimmed))
   logger.info('Auth', '已登记扩展卸载 revoke URL')
+  // 后删旧：仅当新旧不同且旧票非空时尽力远程销旧（失败不阻断）
+  if (previousToken && previousToken !== trimmed) {
+    const revoked = await postExtensionUninstallRevoke(previousToken)
+    logger.info('Auth', '替换卸载票后销旧票', { revoked })
+  }
 }
 
 /**
@@ -164,7 +176,7 @@ export type ClearExtensionUninstallRevokeOptions = {
 }
 
 /**
- * 退出 / 换发：可选远程 revoke → 清 storage 中的 token →
+ * 退出 / 换发：P1-14 **先清本地后删票**（本机 URL/storage 先摘票，再尽力远程销）。
  * **仍保留**无 token 的卸载反馈 URL（卸载与反馈强绑定，不因退登而关掉）。
  * @returns 远程是否已成功释放
  */
@@ -176,15 +188,20 @@ export async function clearExtensionUninstallRevoke(
     UNINSTALL_REVOKE_TOKEN_STORAGE_KEY,
     UninstallRevokeTokenRecordSchema
   )
-  let remoteReleased = false
-  if (revokeRemote && stored?.token) {
-    remoteReleased = await postExtensionUninstallRevoke(stored.token)
-  } else if (revokeRemote && options.deviceTokenFallback?.trim()) {
-    logger.info('Auth', '无 uninstall revoke token，改用 device-revoke-self')
-    remoteReleased = await postDeviceRevokeSelf(options.deviceTokenFallback)
-  }
+  const storedToken = stored?.token?.trim() || ''
+  const deviceFallback = options.deviceTokenFallback?.trim() || ''
+
+  // 先清本地：即使远程失败，卸载 URL 也不再带旧票
   await removeChromeStorageLocal(UNINSTALL_REVOKE_TOKEN_STORAGE_KEY)
   await setChromeUninstallUrl(buildExtensionUninstallPageUrl(null))
+
+  let remoteReleased = false
+  if (revokeRemote && storedToken) {
+    remoteReleased = await postExtensionUninstallRevoke(storedToken)
+  } else if (revokeRemote && deviceFallback) {
+    logger.info('Auth', '无 uninstall revoke token，改用 device-revoke-self')
+    remoteReleased = await postDeviceRevokeSelf(deviceFallback)
+  }
   logger.info('Auth', '已清卸载 revoke token，保留反馈 URL', { remoteReleased, revokeRemote })
   return remoteReleased
 }

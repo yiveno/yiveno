@@ -80,20 +80,56 @@ describe('extension-uninstall-url', () => {
     expect(chrome.runtime.setUninstallURL).not.toHaveBeenCalledWith('')
   })
 
-  it('clear 带 revokeRemote 会 POST 再保留无 token 反馈 URL', async () => {
+  it('P1-14：clear 先清本地 URL 再 POST 销票', async () => {
     const token = 't'.repeat(64)
     vi.mocked(chrome.storage.local.get).mockImplementation(async () => ({
       [UNINSTALL_REVOKE_TOKEN_STORAGE_KEY]: { token }
     }))
+    const order: string[] = []
+    vi.mocked(chrome.runtime.setUninstallURL).mockImplementation(async () => {
+      order.push('setUninstallURL')
+    })
+    vi.mocked(fetch).mockImplementation(async () => {
+      order.push('fetch')
+      return new Response(JSON.stringify({ success: true }), { status: 200 })
+    })
     await clearExtensionUninstallRevoke({ revokeRemote: true })
-    expect(fetch).toHaveBeenCalledWith(
-      'https://api.yiveno.com/api/auth/extension-uninstall-revoke',
-      expect.objectContaining({ method: 'POST' })
-    )
+    expect(order[0]).toBe('setUninstallURL')
+    expect(order).toContain('fetch')
+    expect(order.indexOf('setUninstallURL')).toBeLessThan(order.indexOf('fetch'))
     expect(chrome.runtime.setUninstallURL).toHaveBeenCalledWith(
       'https://yiveno.com/auth/extension-uninstalled'
     )
-    expect(chrome.runtime.setUninstallURL).not.toHaveBeenCalledWith('')
+  })
+
+  it('P1-14：register 替换票先写新再销旧', async () => {
+    const oldToken = 'o'.repeat(64)
+    const newToken = 'n'.repeat(64)
+    vi.mocked(chrome.storage.local.get).mockImplementation(async () => ({
+      [UNINSTALL_REVOKE_TOKEN_STORAGE_KEY]: { token: oldToken }
+    }))
+    const order: string[] = []
+    vi.mocked(chrome.storage.local.set).mockImplementation(async () => {
+      order.push('set')
+    })
+    vi.mocked(fetch).mockImplementation(async () => {
+      order.push('fetch')
+      return new Response(JSON.stringify({ success: true }), { status: 200 })
+    })
+    await registerExtensionUninstallRevoke(newToken)
+    expect(order[0]).toBe('set')
+    expect(order).toContain('fetch')
+    expect(order.indexOf('set')).toBeLessThan(order.indexOf('fetch'))
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      [UNINSTALL_REVOKE_TOKEN_STORAGE_KEY]: { token: newToken }
+    })
+    expect(fetch).toHaveBeenCalledWith(
+      'https://api.yiveno.com/api/auth/extension-uninstall-revoke',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ token: oldToken })
+      })
+    )
   })
 
   it('clear 无 token 时用 deviceTokenFallback 走 device-revoke-self', async () => {

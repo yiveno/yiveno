@@ -4,12 +4,16 @@ const {
   requestGettingStartedClueSamplesMock,
   getUserSettingsMock,
   readGsClueSamplesCacheMock,
-  writeGsClueSamplesCacheMock
+  writeGsClueSamplesCacheMock,
+  getWorkerApiAccessTokenMock,
+  ensureTrialTokenMock
 } = vi.hoisted(() => ({
   requestGettingStartedClueSamplesMock: vi.fn(),
   getUserSettingsMock: vi.fn(),
   readGsClueSamplesCacheMock: vi.fn(),
-  writeGsClueSamplesCacheMock: vi.fn()
+  writeGsClueSamplesCacheMock: vi.fn(),
+  getWorkerApiAccessTokenMock: vi.fn(),
+  ensureTrialTokenMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/ai/gs-clue-samples-api-client', () => ({
@@ -18,6 +22,14 @@ vi.mock('@/infrastructure/ai/gs-clue-samples-api-client', () => ({
 
 vi.mock('@/infrastructure/settings/user-settings-service', () => ({
   getUserSettings: getUserSettingsMock
+}))
+
+vi.mock('@/infrastructure/identity/worker-api-access-token', () => ({
+  getWorkerApiAccessToken: getWorkerApiAccessTokenMock
+}))
+
+vi.mock('@/infrastructure/auth/ensure-trial-token', () => ({
+  ensureTrialToken: ensureTrialTokenMock
 }))
 
 vi.mock('@/infrastructure/storage/gs-clue-samples-storage', async () => {
@@ -52,6 +64,12 @@ describe('generateGettingStartedClueSamples', () => {
     readGsClueSamplesCacheMock.mockResolvedValue(null)
     writeGsClueSamplesCacheMock.mockResolvedValue(undefined)
     getUserSettingsMock.mockResolvedValue({ aiFeaturesEnabled: true })
+    getWorkerApiAccessTokenMock.mockResolvedValue('ytt_test_bearer')
+    ensureTrialTokenMock.mockResolvedValue({
+      status: 'ready',
+      note: 'already',
+      session: { installId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }
+    })
   })
 
   it('缓存命中不二次请求 LLM', async () => {
@@ -113,6 +131,24 @@ describe('generateGettingStartedClueSamples', () => {
     expect(result?.origin).toBe('template')
     expect(result?.clues.length).toBeGreaterThan(0)
     expect(writeGsClueSamplesCacheMock).toHaveBeenCalled()
+  })
+
+  it('P1-07：deviceAuth/试用 403·缺凭证 → 模板回退但不写缓存（可重试）', async () => {
+    requestGettingStartedClueSamplesMock.mockRejectedValue(new Error('trial_token_not_allowed'))
+    const result = await generateGettingStartedClueSamples({
+      nodes: [
+        bookmark({
+          chromeId: 'c1',
+          title: 'Auth race bookmark',
+          url: 'https://x.test',
+          savedAt: '2026-09-14T00:00:00.000Z'
+        })
+      ],
+      fallbackClue: 'fallback'
+    })
+    expect(result?.origin).toBe('template')
+    expect(result?.clues.length).toBeGreaterThan(0)
+    expect(writeGsClueSamplesCacheMock).not.toHaveBeenCalled()
   })
 
   it('不上传附注作 description', async () => {

@@ -139,6 +139,8 @@ export async function handleRenameAccountDevice(payload: {
     })
     return { ok: true, device }
   } catch (error) {
+    // 401 → 既有 device_invalid 串行回迁；网络不确定不清登录
+    await maybeEnqueueFormalSession401Remap(error)
     flowFail('Account', 'RENAME_ACCOUNT_DEVICE', startedAt, error)
     return { ok: false, ...mapDeviceFailure(error) }
   }
@@ -171,6 +173,7 @@ export async function handleRevokeAccountDevice(payload: {
     flowOk('Account', 'REVOKE_ACCOUNT_DEVICE', startedAt, { deviceId: targetId })
     return { ok: true, revokedDeviceId: targetId }
   } catch (error) {
+    await maybeEnqueueFormalSession401Remap(error)
     flowFail('Account', 'REVOKE_ACCOUNT_DEVICE', startedAt, error)
     return { ok: false, ...mapDeviceFailure(error) }
   }
@@ -193,6 +196,7 @@ export async function handleCreateBillingPortalSession(): Promise<CreateBillingP
     flowOk('Subscription', 'CREATE_BILLING_PORTAL_SESSION', startedAt, {})
     return { ok: true, portalUrl }
   } catch (error) {
+    await maybeEnqueueFormalSession401Remap(error)
     flowFail('Subscription', 'CREATE_BILLING_PORTAL_SESSION', startedAt, error)
     if (error instanceof FetchFailureError) {
       if (error.message === 'not_pro' || error.message === 'anonymous_not_allowed') {

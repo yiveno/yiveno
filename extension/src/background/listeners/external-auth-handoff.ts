@@ -148,22 +148,12 @@ async function applyExternalAuthDeviceHandoffUnlocked(
       return { ok: false, error: 'device_token_rejected' }
     }
     if (stillAlive.kind === 'uncertain') {
-      logger.warn('Auth', 'device handoff 落盘后验票 uncertain，撤回会话不放行', {
-        reason: stillAlive.reason,
-        deviceId: registerFields.deviceId
-      })
-      try {
-        await clearDeviceSession()
-        await clearAccountBinding()
-      } catch (rollbackError) {
-        logger.warn('Auth', '撤回 uncertain handoff 会话失败', rollbackError)
-      }
-      flowFail('Auth', '官网 device handoff', startedAt, new Error('device_token_rejected'), {
+      // P1-14：官网/Worker 断网不确定 ≠ 令牌作废；已落盘会话保留（禁误踢）
+      logger.warn('Auth', 'device handoff 落盘后验票 uncertain，保留会话（网络不确定不清登录）', {
         reason: stillAlive.reason,
         deviceId: registerFields.deviceId,
-        tokenProbe: 'post_write_uncertain'
+        sameAccount
       })
-      return { ok: false, error: 'device_token_rejected' }
     }
 
     // 无条件登记：有票写票；null/空则清旧票并保留无 token 反馈 URL（Worker KV 失败时勿残留旧票）

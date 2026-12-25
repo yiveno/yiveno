@@ -119,7 +119,7 @@ function getChromeRuntime(): ChromeRuntimeMessenger | null {
  */
 const SEND_TO_EXTENSION_TIMEOUT_MS = 8000
 
-/** sendMessage 原始响应（超时 / lastError → null）。 */
+/** sendMessage 原始响应（超时 / lastError / 关页 → null）。 */
 function sendToExtensionRaw(extensionId: string, message: unknown): Promise<unknown | null> {
   const runtime = getChromeRuntime()
   if (!runtime?.sendMessage) {
@@ -133,8 +133,17 @@ function sendToExtensionRaw(extensionId: string, message: unknown): Promise<unkn
         return
       }
       settled = true
+      window.clearTimeout(timer)
+      window.removeEventListener('pagehide', onPageHide)
       resolve(value)
     }
+
+    // P1-14：关页立刻收口，禁干等至超时（旧 Connect 60s 同类）
+    const onPageHide = (): void => {
+      console.warn('[ExtensionHandoff] Connect 页已关，快速失败')
+      finish(null)
+    }
+    window.addEventListener('pagehide', onPageHide, { once: true })
 
     const timer = window.setTimeout(() => {
       console.warn('[ExtensionHandoff] sendMessage timed out', SEND_TO_EXTENSION_TIMEOUT_MS)
@@ -143,7 +152,6 @@ function sendToExtensionRaw(extensionId: string, message: unknown): Promise<unkn
 
     try {
       runtime.sendMessage(extensionId, message, response => {
-        window.clearTimeout(timer)
         const err = runtime.lastError
         if (err) {
           console.warn('[ExtensionHandoff] sendMessage lastError', err.message)
@@ -153,7 +161,6 @@ function sendToExtensionRaw(extensionId: string, message: unknown): Promise<unkn
         finish(response)
       })
     } catch (error) {
-      window.clearTimeout(timer)
       console.warn('[ExtensionHandoff] sendMessage failed', error)
       finish(null)
     }

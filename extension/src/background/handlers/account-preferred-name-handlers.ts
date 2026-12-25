@@ -20,6 +20,7 @@ import {
   resolveAccountContext,
   setPreferredNameSnapshot
 } from '@/infrastructure/data-service/account-context-service'
+import { maybeEnqueueFormalSession401Remap } from '@/application/auth/formal-session-401-remap'
 import { AccountContextHttpError } from '@/infrastructure/data-service/account-context-api-client'
 import { FetchFailureError } from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
@@ -163,6 +164,8 @@ export async function handleUpdatePreferredName(payload: {
     })
     return { ok: true, preferredName }
   } catch (error) {
+    // 401 → 既有 device_invalid 串行回迁；网络不确定不清登录
+    await maybeEnqueueFormalSession401Remap(error)
     flowFail('Account', 'UPDATE_PREFERRED_NAME', startedAt, error)
     return { ok: false, ...mapFailure(error) }
   }

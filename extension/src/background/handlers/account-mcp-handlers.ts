@@ -4,6 +4,7 @@
  */
 
 import type { SetMcpReadOnlyResponse } from '@/core/messaging/account-sync-messages'
+import { maybeEnqueueFormalSession401Remap } from '@/application/auth/formal-session-401-remap'
 import { putMcpReadOnlyRemote } from '@/infrastructure/mcp/mcp-api-client'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { requireAccessToken } from '@/background/handlers/account-sync-shared'
@@ -29,6 +30,8 @@ export async function handleSetMcpReadOnly(enabled: boolean): Promise<SetMcpRead
     flowOk('Mcp', 'SET_MCP_READ_ONLY', startedAt, { enabled })
     return { ok: true, enabled }
   } catch (error) {
+    // 401 → 既有 device_invalid 串行回迁；网络不确定不清登录
+    await maybeEnqueueFormalSession401Remap(error)
     flowFail('Mcp', 'SET_MCP_READ_ONLY', startedAt, error)
     return {
       ok: false,

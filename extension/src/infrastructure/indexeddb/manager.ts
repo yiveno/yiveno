@@ -8,6 +8,9 @@
 import { errorNameOf } from '@/core/common/error-name'
 import { invokeIdbWriteFailureHook } from '@/infrastructure/indexeddb/idb-write-failure-hook'
 
+/** open 挂起上限：升级被其它上下文阻塞时不得永久卡死 SW。 */
+export const IDB_OPEN_TIMEOUT_MS = 15_000
+
 function reportIdbFailure(storageOp: 'idb_tx' | 'idb_request' | 'idb_open', error: unknown): void {
   invokeIdbWriteFailureHook({ storageOp, errorName: errorNameOf(error) })
 }
@@ -61,9 +64,32 @@ export class IndexedDBManager {
     return this.database != null
   }
 
-  /** versionchange / 异常关闭时回调（用于重置上层 initializePromise）。 */
+  /** versionchange / onclose / 异常关闭时回调（用于重置上层 initializePromise）。 */
   setConnectionLostHandler(handler: (() => void) | null): void {
     this.connectionLostHandler = handler
+  }
+
+  /** 丢掉当前连接引用并通知上层可重开（幂等）。 */
+  private markConnectionLost(database: IDBDatabase): void {
+    if (this.database !== database) {
+      return
+    }
+    this.database = null
+    this.definition = null
+    this.connectionLostHandler?.()
+  }
+
+  /** 绑定连接丢失监听：versionchange 主动关；onclose 自愈重开。 */
+  private wireConnectionLifecycle(database: IDBDatabase): void {
+    // 其它上下文升版本/删库时必须关掉本连接，否则 upgrade 卡死；扩展 Reload 时尤其关键
+    database.onversionchange = () => {
+      database.close()
+      this.markConnectionLost(database)
+    }
+    // 异常关闭 / 浏览器回收：清引用，允许下次 initialize 重开（P0-14）
+    database.onclose = () => {
+      this.markConnectionLost(database)
+    }
   }
 
   /** 初始化数据库；同一运行时只能使用一个 schema 定义。 */
@@ -80,7 +106,34 @@ export class IndexedDBManager {
 
     this.definition = definition
     this.database = await new Promise<IDBDatabase>((resolve, reject) => {
+      let settled = false
+      const finish = (fn: () => void): void => {
+        if (settled) {
+          return
+        }
+        settled = true
+        clearTimeout(timeoutId)
+        fn()
+      }
+
       const request = indexedDB.open(definition.name, definition.version)
+      const timeoutId = setTimeout(() => {
+        finish(() => {
+          const err = new Error('IndexedDB 打开超时（idb_open_timeout）')
+          reportIdbFailure('idb_open', err)
+          // 尽量中止挂起的 open，避免后续晚到的 success 再占连接
+          try {
+            request.onsuccess = null
+            request.onerror = null
+            request.onblocked = null
+            request.onupgradeneeded = null
+          } catch {
+            // ignore
+          }
+          reject(err)
+        })
+      }, IDB_OPEN_TIMEOUT_MS)
+
       request.onupgradeneeded = (event: IDBVersionChangeEvent) => {
         definition.upgrade(
           request.result,
@@ -90,22 +143,26 @@ export class IndexedDBManager {
         )
       }
       request.onsuccess = () => {
-        const database = request.result
-        // 其它上下文升版本/删库时必须关掉本连接，否则 upgrade 卡死；扩展 Reload 时尤其关键
-        database.onversionchange = () => {
-          database.close()
-          if (this.database === database) {
-            this.database = null
-            this.definition = null
-            this.connectionLostHandler?.()
-          }
-        }
-        resolve(database)
+        finish(() => {
+          const database = request.result
+          this.wireConnectionLifecycle(database)
+          resolve(database)
+        })
       }
       request.onerror = () => {
-        const err = request.error ?? new Error('IndexedDB 初始化失败')
-        reportIdbFailure('idb_open', err)
-        reject(err)
+        finish(() => {
+          const err = request.error ?? new Error('IndexedDB 初始化失败')
+          reportIdbFailure('idb_open', err)
+          reject(err)
+        })
+      }
+      // 其它连接未关 → 升级阻塞；必须 fail，禁止 SW 永久等 onblocked
+      request.onblocked = () => {
+        finish(() => {
+          const err = new Error('IndexedDB 打开被阻塞（idb_open_blocked）')
+          reportIdbFailure('idb_open', err)
+          reject(err)
+        })
       }
     })
   }

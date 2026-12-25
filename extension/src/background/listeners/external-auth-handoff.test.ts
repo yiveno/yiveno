@@ -542,6 +542,22 @@ describe('external auth handoff（device）', () => {
     expect(chromeMock.store[ACCOUNT_BINDING_STORAGE_KEY]).toBeUndefined()
   })
 
+  it('P1-14：落盘后验票 uncertain → 保留会话（断网不踢）', async () => {
+    const chromeMock = createChromeStorageMock()
+    vi.stubGlobal('chrome', chromeMock)
+    probeDeviceSessionAliveMock
+      .mockResolvedValueOnce({ kind: 'alive', reason: 'ok' })
+      .mockResolvedValueOnce({ kind: 'uncertain', reason: 'http_503' })
+
+    const result = await applyExternalAuthDeviceHandoff(devicePayload())
+    expect(result).toEqual({ ok: true })
+    const session = chromeMock.store[DEVICE_SESSION_STORAGE_KEY] as
+      { deviceToken?: string; userId?: string } | undefined
+    expect(session?.deviceToken).toBe('ydt_' + 'a'.repeat(64))
+    expect(session?.userId).toBe(USER_A)
+    expect(chromeMock.store[ACCOUNT_BINDING_STORAGE_KEY]).toMatchObject({ accountId: USER_A })
+  })
+
   it('已删除的反向接通消息 → invalid_handoff_payload', async () => {
     const result = await applyExternalAuthHandoff({
       type: 'YIVENO_WEBSITE_SESSION_REQUEST',

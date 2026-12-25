@@ -3,6 +3,7 @@
  * 登录主路径：打开官网 → external handoff 写入 session（扩展不做 OAuth）。
  */
 
+import { maybeEnqueueFormalSession401Remap } from '@/application/auth/formal-session-401-remap'
 import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-data'
 import { scrubMemoryItemsForPersist } from '@/core/memory/enrich-memory-clues'
 import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
@@ -125,6 +126,7 @@ export async function handleSyncReplaceWithLocal(
     flowOk('MemorySync', 'SYNC_REPLACE_WITH_LOCAL', startedAt, result)
     return { ok: true, written: result.written, backupId: result.backupId }
   } catch (error) {
+    await maybeEnqueueFormalSession401Remap(error)
     flowFail('MemorySync', 'SYNC_REPLACE_WITH_LOCAL', startedAt, error)
     const remoteDenied = error instanceof Error && error.message === 'empty_local_replace_denied'
     return {
@@ -281,6 +283,7 @@ export async function handleSyncReplaceWithRemote(
     })
     return { ok: true, written }
   } catch (error) {
+    await maybeEnqueueFormalSession401Remap(error)
     flowFail('MemorySync', 'SYNC_REPLACE_WITH_REMOTE', startedAt, error)
     return {
       ok: false,

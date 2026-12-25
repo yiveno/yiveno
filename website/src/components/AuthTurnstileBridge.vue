@@ -107,16 +107,15 @@ onMounted(async () => {
   }, 30_000)
 
   if (!isTurnstileConfigured()) {
+    // 前景错误明示：保持文案，不 30s 自关（用户可读；扩展侧关页会快速收口）
     statusText.value = t('turnstile.status.unavailable', effectiveLocale)
     console.warn('[AuthTurnstileBridge] Turnstile site key missing')
-    scheduleWindowClose(30_000)
     return
   }
   const host = turnstileHost.value
   if (!host) {
     statusText.value = t('turnstile.status.unavailable', effectiveLocale)
     console.warn('[AuthTurnstileBridge] host element missing')
-    scheduleWindowClose(30_000)
     return
   }
   try {
@@ -127,7 +126,6 @@ onMounted(async () => {
   } catch (error) {
     statusText.value = t('turnstile.status.unavailable', effectiveLocale)
     console.warn('[AuthTurnstileBridge] Turnstile render failed', error)
-    scheduleWindowClose(30_000)
   }
 })
 
