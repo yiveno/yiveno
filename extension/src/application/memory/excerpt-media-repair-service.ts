@@ -9,7 +9,14 @@ import {
   inventoryExcerptMediaRepairNeeds,
   type ExcerptMediaRepairInventory
 } from '@/application/memory/inventory-excerpt-media-repair'
-import { isCloudMediaPullInFlight } from '@/core/memory/excerpt-media-repair-prompt-visibility'
+import {
+  countDueSourceFetchRefs,
+  countSourceFetchQueueRemaining
+} from '@/application/memory/count-source-fetch-refs'
+import {
+  isCloudMediaPullInFlight,
+  isSourceMediaFetchInFlight
+} from '@/core/memory/excerpt-media-repair-prompt-visibility'
 import { memoryItemService } from '@/application/memory/memory-item-service'
 import { countDueCloudDownloadRefs } from '@/application/sync/count-due-cloud-download-refs'
 import { isSyncRuntimeRunningFresh } from '@/core/identity/sync-status-view'
@@ -54,6 +61,12 @@ export type ExcerptMediaRepairInventoryResult = {
    * 为真时 Vault 抑制「存本机」提示，改显拉回中。
    */
   cloudMediaPullInFlight: boolean
+  /** 源站自动抓取队列剩余（pending + fetching） */
+  sourceFetchQueueRemaining: number
+  /** 到期可认领的源站抓取数（与 claimPendingRefs 同口径） */
+  dueSourceFetchCount: number
+  /** 源站自动抓取在途：为真时 Vault 显示进度，不显示「存本机」 */
+  sourceMediaFetchInFlight: boolean
 }
 
 export type ExcerptMediaRepairProgress = {
@@ -121,19 +134,38 @@ async function writeInventoryCacheWithFingerprint(input: {
 }
 
 /** 拉回在途：新鲜 sync running（且盘点仍见缺口）或 due 云下拉计数 > 0。 */
+async function readOwnerMediaRefs(ownerId: string): Promise<MemoryMediaRefRecord[]> {
+  return memoryMediaRepository.listRefsByOwner(ownerId)
+}
+
 async function computeCloudMediaPullInFlight(
   ownerId: string,
-  excerptCount: number
+  excerptCount: number,
+  refs?: readonly MemoryMediaRefRecord[]
 ): Promise<boolean> {
   const runtime = await getSyncRuntime()
   const syncRuntimeRunningFresh = isSyncRuntimeRunningFresh(runtime, Date.now())
-  const refs = await memoryMediaRepository.listRefsByOwner(ownerId)
-  const dueCloudDownloadCount = countDueCloudDownloadRefs(refs)
+  const allRefs = refs ?? (await readOwnerMediaRefs(ownerId))
+  const dueCloudDownloadCount = countDueCloudDownloadRefs(allRefs)
   return isCloudMediaPullInFlight({
     syncRuntimeRunningFresh,
     dueCloudDownloadCount,
     excerptCount
   })
+}
+
+function computeSourceFetchSignals(refs: readonly MemoryMediaRefRecord[]): {
+  sourceFetchQueueRemaining: number
+  dueSourceFetchCount: number
+  sourceMediaFetchInFlight: boolean
+} {
+  const sourceFetchQueueRemaining = countSourceFetchQueueRemaining(refs)
+  const dueSourceFetchCount = countDueSourceFetchRefs(refs)
+  const sourceMediaFetchInFlight = isSourceMediaFetchInFlight({
+    sourceFetchQueueRemaining,
+    dueSourceFetchCount
+  })
+  return { sourceFetchQueueRemaining, dueSourceFetchCount, sourceMediaFetchInFlight }
 }
 
 /** 全量扫描当前 owner 摘录（只读 IDB；无网络）。 */
@@ -178,16 +210,20 @@ export async function getExcerptMediaRepairInventory(options?: {
       cached.vaultRevision === vaultRevision &&
       mediaMetaFingerprintsEqual(cached.mediaMetaFingerprint, mediaMetaFingerprint)
     ) {
+      const ownerRefs = await readOwnerMediaRefs(ownerId)
       const cloudMediaPullInFlight = await computeCloudMediaPullInFlight(
         ownerId,
-        cached.excerptCount
+        cached.excerptCount,
+        ownerRefs
       )
+      const sourceSignals = computeSourceFetchSignals(ownerRefs)
       return {
         excerptCount: cached.excerptCount,
         imageCount: cached.imageCount,
         fromCache: true,
         vaultRevision,
-        cloudMediaPullInFlight
+        cloudMediaPullInFlight,
+        ...sourceSignals
       }
     }
   }
@@ -202,22 +238,27 @@ export async function getExcerptMediaRepairInventory(options?: {
     scannedAt: new Date().toISOString(),
     mediaMetaFingerprint
   })
+  const ownerRefs = await readOwnerMediaRefs(ownerId)
   const cloudMediaPullInFlight = await computeCloudMediaPullInFlight(
     ownerId,
-    inventory.excerptCount
+    inventory.excerptCount,
+    ownerRefs
   )
+  const sourceSignals = computeSourceFetchSignals(ownerRefs)
   logger.info('Memory', '存量媒体盘点完成', {
     excerptCount: inventory.excerptCount,
     imageCount: inventory.imageCount,
     fromCache: false,
-    cloudMediaPullInFlight
+    cloudMediaPullInFlight,
+    sourceFetchQueueRemaining: sourceSignals.sourceFetchQueueRemaining
   })
   return {
     excerptCount: inventory.excerptCount,
     imageCount: inventory.imageCount,
     fromCache: false,
     vaultRevision,
-    cloudMediaPullInFlight
+    cloudMediaPullInFlight,
+    ...sourceSignals
   }
 }
 

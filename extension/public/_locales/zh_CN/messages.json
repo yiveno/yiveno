@@ -2593,6 +2593,12 @@
   "vault_excerpt_media_repair_cloud_pulling_aria": {
     "message": "正在从云端拉回摘录图片"
   },
+  "vault_excerpt_media_source_fetching": {
+    "message": "正在把划重点图片保存到本机（剩余 $1 张）…"
+  },
+  "vault_excerpt_media_source_fetching_aria": {
+    "message": "划重点图片自动保存到本机进度"
+  },
   "vault_excerpt_media_repair_action": {
     "message": "存本机"
   },

@@ -12,10 +12,11 @@ import {
   listAliveNotesForMemoryItem,
   updateNoteEntryBody
 } from '@/application/memory/note-timeline-service'
+import { clearExcerptMediaRepairInventoryCache } from '@/infrastructure/storage/excerpt-media-repair-inventory-cache'
 import { enqueuePendingCaptureNote } from '@/infrastructure/storage/capture-note-pending-storage'
 import { scheduleAsyncMemoryEmbedding } from '@/application/memory/schedule-async-memory-embedding'
 import { scheduleAsyncMemoryLlmEnrichment } from '@/application/memory/schedule-async-memory-llm-enrichment'
-import { isManualExcerptTitlePending } from '@/core/memory/manual-excerpt-title'
+import { isExcerptTitlePending } from '@/core/memory/manual-excerpt-title'
 import { shouldRequestLlmMemoryEnrichment } from '@/core/memory/should-request-llm-memory-enrichment'
 import {
   RECALL_FALLBACK_SCAN_LIMIT,
@@ -154,7 +155,7 @@ export class MemoryItemService {
 
     if (created.duplicate) {
       // 手动摘录 duplicate：标题仍待生成时补 enrichment（不入队 embedding）
-      if (isManualExcerptTitlePending(item) && shouldRequestLlmMemoryEnrichment(item)) {
+      if (isExcerptTitlePending(item) && shouldRequestLlmMemoryEnrichment(item)) {
         scheduleAsyncMemoryLlmEnrichment(item.id)
       }
       // duplicate 也可能追加附注节点 → updatedAt 可能变；防抖合并触发
@@ -165,6 +166,14 @@ export class MemoryItemService {
     scheduleAsyncMemoryEmbedding(item.id)
     // 摘录已落库：kick 失败不得把保存报失败；pending refs 由 alarm / 下次唤醒续跑
     if (options?.enqueueExcerptMedia && created.mediaRefCount > 0) {
+      try {
+        await clearExcerptMediaRepairInventoryCache()
+      } catch (cacheError) {
+        logger.warn('Memory', '摘录媒体盘点缓存清理失败', {
+          memoryItemId: item.id,
+          error: cacheError instanceof Error ? cacheError.message : String(cacheError)
+        })
+      }
       try {
         kickExcerptMediaQueue()
       } catch (error) {

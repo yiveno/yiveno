@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   isCloudMediaPullInFlight,
+  isSourceMediaFetchInFlight,
   resolveExcerptMediaRepairBarSurface
 } from '@/core/memory/excerpt-media-repair-prompt-visibility'
 import { countDueCloudDownloadRefs } from '@/application/sync/count-due-cloud-download-refs'
@@ -27,7 +28,8 @@ describe('excerpt-media-repair-prompt-visibility', () => {
       resolveExcerptMediaRepairBarSurface({
         repairPhase: 'idle',
         excerptCount: 4,
-        cloudMediaPullInFlight: inFlight
+        cloudMediaPullInFlight: inFlight,
+        sourceMediaFetchInFlight: false
       })
     ).toBe('cloud_pulling')
   })
@@ -43,9 +45,24 @@ describe('excerpt-media-repair-prompt-visibility', () => {
       resolveExcerptMediaRepairBarSurface({
         repairPhase: 'idle',
         excerptCount: 4,
-        cloudMediaPullInFlight: inFlight
+        cloudMediaPullInFlight: inFlight,
+        sourceMediaFetchInFlight: false
       })
     ).toBe('cloud_pulling')
+  })
+
+  it('保存后源站 pending：源站抓取在途 → source_fetching，不显示存本机', () => {
+    expect(
+      isSourceMediaFetchInFlight({ sourceFetchQueueRemaining: 5, dueSourceFetchCount: 5 })
+    ).toBe(true)
+    expect(
+      resolveExcerptMediaRepairBarSurface({
+        repairPhase: 'idle',
+        excerptCount: 0,
+        cloudMediaPullInFlight: false,
+        sourceMediaFetchInFlight: true
+      })
+    ).toBe('source_fetching')
   })
 
   it('拉回排空 + 真缺口 → 显示手动存本机', () => {
@@ -59,7 +76,8 @@ describe('excerpt-media-repair-prompt-visibility', () => {
       resolveExcerptMediaRepairBarSurface({
         repairPhase: 'idle',
         excerptCount: 2,
-        cloudMediaPullInFlight: inFlight
+        cloudMediaPullInFlight: inFlight,
+        sourceMediaFetchInFlight: false
       })
     ).toBe('manual')
   })
@@ -75,7 +93,8 @@ describe('excerpt-media-repair-prompt-visibility', () => {
       resolveExcerptMediaRepairBarSurface({
         repairPhase: 'idle',
         excerptCount: 0,
-        cloudMediaPullInFlight: inFlight
+        cloudMediaPullInFlight: inFlight,
+        sourceMediaFetchInFlight: false
       })
     ).toBe('hidden')
   })
@@ -91,7 +110,8 @@ describe('excerpt-media-repair-prompt-visibility', () => {
       resolveExcerptMediaRepairBarSurface({
         repairPhase: 'idle',
         excerptCount: 3,
-        cloudMediaPullInFlight: inFlight
+        cloudMediaPullInFlight: inFlight,
+        sourceMediaFetchInFlight: false
       })
     ).toBe('manual')
   })
@@ -107,7 +127,8 @@ describe('excerpt-media-repair-prompt-visibility', () => {
       resolveExcerptMediaRepairBarSurface({
         repairPhase: 'idle',
         excerptCount: 0,
-        cloudMediaPullInFlight: inFlight
+        cloudMediaPullInFlight: inFlight,
+        sourceMediaFetchInFlight: false
       })
     ).toBe('hidden')
   })

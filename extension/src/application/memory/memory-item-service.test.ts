@@ -16,6 +16,10 @@ vi.mock('@/application/memory/excerpt-media-queue', () => ({
   kickExcerptMediaQueue: vi.fn()
 }))
 
+vi.mock('@/infrastructure/storage/excerpt-media-repair-inventory-cache', () => ({
+  clearExcerptMediaRepairInventoryCache: vi.fn(async () => undefined)
+}))
+
 vi.mock('@/infrastructure/sync/memory-cloud-sync-trigger', () => ({
   scheduleDebouncedExcerptCloudSync: vi.fn()
 }))
@@ -56,6 +60,7 @@ vi.mock('@/infrastructure/indexeddb/keyword-index-repository', () => ({
 
 import { buildExcerptMediaPendingRefs } from '@/application/memory/build-excerpt-media-pending-refs'
 import { kickExcerptMediaQueue } from '@/application/memory/excerpt-media-queue'
+import { clearExcerptMediaRepairInventoryCache } from '@/infrastructure/storage/excerpt-media-repair-inventory-cache'
 import { MemoryItemService } from '@/application/memory/memory-item-service'
 import { scheduleAsyncMemoryEmbedding } from '@/application/memory/schedule-async-memory-embedding'
 import { scheduleAsyncMemoryLlmEnrichment } from '@/application/memory/schedule-async-memory-llm-enrichment'
@@ -143,6 +148,7 @@ describe('MemoryItemService captureTextExcerpt · enqueueExcerptMedia', () => {
     )
 
     expect(result.mediaRefCount).toBe(2)
+    expect(clearExcerptMediaRepairInventoryCache).toHaveBeenCalledOnce()
     expect(kickExcerptMediaQueue).toHaveBeenCalledOnce()
     expect(memoryItemRepository.createTextExcerpt).toHaveBeenCalledWith(
       expect.anything(),

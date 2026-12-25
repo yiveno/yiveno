@@ -4,7 +4,7 @@
  */
 
 export type ExcerptMediaRepairBarSurface =
-  'hidden' | 'manual' | 'cloud_pulling' | 'running' | 'summary'
+  'hidden' | 'manual' | 'cloud_pulling' | 'source_fetching' | 'running' | 'summary'
 
 /**
  * 云端媒体拉回是否仍在途（抑制手动存本机提示）。
@@ -22,12 +22,23 @@ export function isCloudMediaPullInFlight(input: {
 }
 
 /**
- * 修复条可见面：手动修复作业相位优先；否则拉回在途 → cloud_pulling；仍有缺口 → manual。
+ * 源站自动抓取是否仍在途（保存 / 重试 / 闹钟续跑；不含一键修复 running 相位）。
+ */
+export function isSourceMediaFetchInFlight(input: {
+  sourceFetchQueueRemaining: number
+  dueSourceFetchCount: number
+}): boolean {
+  return input.sourceFetchQueueRemaining > 0 || input.dueSourceFetchCount > 0
+}
+
+/**
+ * 修复条可见面：手动修复作业相位优先；否则云拉回 → 源站自动抓取 → 存量手动缺口。
  */
 export function resolveExcerptMediaRepairBarSurface(input: {
   repairPhase: 'idle' | 'running' | 'summary'
   excerptCount: number
   cloudMediaPullInFlight: boolean
+  sourceMediaFetchInFlight: boolean
 }): ExcerptMediaRepairBarSurface {
   if (input.repairPhase === 'running') {
     return 'running'
@@ -37,6 +48,9 @@ export function resolveExcerptMediaRepairBarSurface(input: {
   }
   if (input.cloudMediaPullInFlight) {
     return 'cloud_pulling'
+  }
+  if (input.sourceMediaFetchInFlight) {
+    return 'source_fetching'
   }
   if (input.excerptCount > 0) {
     return 'manual'

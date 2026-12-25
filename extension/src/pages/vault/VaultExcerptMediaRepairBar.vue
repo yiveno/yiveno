@@ -33,6 +33,8 @@ type Phase = 'idle' | 'running' | 'summary'
 const excerptCount = ref(0)
 const imageCount = ref(0)
 const cloudMediaPullInFlight = ref(false)
+const sourceFetchQueueRemaining = ref(0)
+const sourceMediaFetchInFlight = ref(false)
 const phase = ref<Phase>('idle')
 const busy = ref(false)
 const completed = ref(0)
@@ -50,7 +52,8 @@ const barSurface = computed(() =>
   resolveExcerptMediaRepairBarSurface({
     repairPhase: phase.value,
     excerptCount: excerptCount.value,
-    cloudMediaPullInFlight: cloudMediaPullInFlight.value
+    cloudMediaPullInFlight: cloudMediaPullInFlight.value,
+    sourceMediaFetchInFlight: sourceMediaFetchInFlight.value
   })
 )
 
@@ -77,6 +80,8 @@ async function refreshInventory(forceRefresh = false): Promise<void> {
     excerptCount.value = res.excerptCount
     imageCount.value = res.imageCount
     cloudMediaPullInFlight.value = res.cloudMediaPullInFlight === true
+    sourceFetchQueueRemaining.value = Math.max(0, res.sourceFetchQueueRemaining ?? 0)
+    sourceMediaFetchInFlight.value = res.sourceMediaFetchInFlight === true
   } catch (error) {
     logger.warn('Memory', 'Vault 存量媒体盘点失败', {
       error: error instanceof Error ? error.message : String(error)
@@ -141,7 +146,12 @@ function stopProgressListening(): void {
 }
 
 async function handleRepairClick(): Promise<void> {
-  if (busy.value || phase.value === 'running' || cloudMediaPullInFlight.value) {
+  if (
+    busy.value ||
+    phase.value === 'running' ||
+    cloudMediaPullInFlight.value ||
+    sourceMediaFetchInFlight.value
+  ) {
     return
   }
   busy.value = true
@@ -273,6 +283,22 @@ watch(showContent, () => {
         <AppIcon name="download" size="18px" />
         {{ t('vault_excerpt_media_repair_action') }}
       </AppButton>
+    </div>
+
+    <div
+      v-else-if="barSurface === 'source_fetching'"
+      class="vault-excerpt-media-repair"
+      role="status"
+      data-testid="vault-excerpt-media-repair-source-fetching"
+    >
+      <p class="vault-excerpt-media-repair__copy">
+        {{ t('vault_excerpt_media_source_fetching', [String(sourceFetchQueueRemaining)]) }}
+      </p>
+      <AppSpinner
+        class="vault-excerpt-media-repair__spinner"
+        size="var(--text-body)"
+        :aria-label="t('vault_excerpt_media_source_fetching_aria')"
+      />
     </div>
 
     <div

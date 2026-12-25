@@ -14,6 +14,7 @@ import {
 import { notifyExcerptMediaRepairJobAfterRefProcessed } from '@/application/memory/excerpt-media-repair-job-progress'
 import { recoverPendingCaptureNotes } from '@/application/memory/recover-pending-capture-notes'
 import { kickMediaUploadQueue } from '@/application/sync/media-upload-queue'
+import { clearExcerptMediaRepairInventoryCache } from '@/infrastructure/storage/excerpt-media-repair-inventory-cache'
 import { logger } from '@/infrastructure/logging/logger'
 
 /** chrome.alarms 名：短延迟续跑媒体队列。 */
@@ -147,6 +148,14 @@ async function drainExcerptMediaQueue(options?: { fetchImpl?: typeof fetch }): P
             scheduledRetry = true
           }
         } finally {
+          try {
+            await clearExcerptMediaRepairInventoryCache()
+          } catch (cacheError) {
+            logger.warn('Memory', '摘录媒体盘点缓存清理失败', {
+              refId: ref.id,
+              error: cacheError instanceof Error ? cacheError.message : String(cacheError)
+            })
+          }
           try {
             await notifyExcerptMediaRepairJobAfterRefProcessed()
           } catch (notifyError) {

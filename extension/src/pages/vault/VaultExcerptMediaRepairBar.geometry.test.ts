@@ -33,6 +33,12 @@ vi.mock('@/infrastructure/i18n/t', () => ({
   t: (key: string, args?: string[]) => (args ? `${key}:${args.join(',')}` : key)
 }))
 
+const inventoryDefaults = {
+  sourceFetchQueueRemaining: 0,
+  dueSourceFetchCount: 0,
+  sourceMediaFetchInFlight: false
+} as const
+
 const inventoryMock = vi.mocked(getExcerptMediaRepairInventory)
 const progressMock = vi.mocked(getExcerptMediaRepairProgress)
 const startMock = vi.mocked(startExcerptMediaRepair)
@@ -83,7 +89,8 @@ describe('VaultExcerptMediaRepairBar 几何', () => {
       imageCount: 3,
       fromCache: false,
       vaultRevision: 1,
-      cloudMediaPullInFlight: false
+      cloudMediaPullInFlight: false,
+      ...inventoryDefaults
     })
     progressMock.mockResolvedValue({
       ok: true,
@@ -159,7 +166,8 @@ describe('VaultExcerptMediaRepairBar 几何', () => {
       imageCount: 0,
       fromCache: true,
       vaultRevision: 1,
-      cloudMediaPullInFlight: false
+      cloudMediaPullInFlight: false,
+      ...inventoryDefaults
     })
     app = createApp(VaultExcerptMediaRepairBar)
     app.mount(root)
@@ -174,7 +182,8 @@ describe('VaultExcerptMediaRepairBar 几何', () => {
       imageCount: 16,
       fromCache: false,
       vaultRevision: 1,
-      cloudMediaPullInFlight: true
+      cloudMediaPullInFlight: true,
+      ...inventoryDefaults
     })
     app = createApp(VaultExcerptMediaRepairBar)
     app.mount(root)
@@ -192,6 +201,33 @@ describe('VaultExcerptMediaRepairBar 几何', () => {
     ).toBe('cloud_pulling')
   })
 
+  it('源站自动抓取在途：显示 source_fetching，无存本机按钮', async () => {
+    inventoryMock.mockResolvedValue({
+      ok: true,
+      excerptCount: 0,
+      imageCount: 0,
+      fromCache: false,
+      vaultRevision: 1,
+      cloudMediaPullInFlight: false,
+      sourceFetchQueueRemaining: 5,
+      dueSourceFetchCount: 5,
+      sourceMediaFetchInFlight: true
+    })
+    app = createApp(VaultExcerptMediaRepairBar)
+    app.mount(root)
+    await flushMount()
+
+    expect(
+      root.querySelector('[data-testid="vault-excerpt-media-repair-source-fetching"]')
+    ).toBeTruthy()
+    expect(root.querySelector('[data-testid="vault-excerpt-media-repair-start"]')).toBeNull()
+    expect(
+      root
+        .querySelector('[data-testid="vault-excerpt-media-repair-slot"]')
+        ?.getAttribute('data-phase')
+    ).toBe('source_fetching')
+  })
+
   it('拉回排空后真缺口：显示手动存本机；无缺口不显示', async () => {
     inventoryMock.mockResolvedValue({
       ok: true,
@@ -199,7 +235,8 @@ describe('VaultExcerptMediaRepairBar 几何', () => {
       imageCount: 3,
       fromCache: false,
       vaultRevision: 1,
-      cloudMediaPullInFlight: false
+      cloudMediaPullInFlight: false,
+      ...inventoryDefaults
     })
     app = createApp(VaultExcerptMediaRepairBar)
     app.mount(root)
@@ -213,7 +250,8 @@ describe('VaultExcerptMediaRepairBar 几何', () => {
       imageCount: 0,
       fromCache: false,
       vaultRevision: 2,
-      cloudMediaPullInFlight: false
+      cloudMediaPullInFlight: false,
+      ...inventoryDefaults
     })
     storageHandler?.({ [MEMORY_VAULT_REVISION_LOCAL_KEY]: { newValue: 2 } }, 'local')
     await flushMount()
@@ -253,7 +291,8 @@ describe('VaultExcerptMediaRepairBar 几何', () => {
       imageCount: 0,
       fromCache: false,
       vaultRevision: 2,
-      cloudMediaPullInFlight: false
+      cloudMediaPullInFlight: false,
+      ...inventoryDefaults
     })
     storageHandler?.(
       { [EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY]: { newValue: { excerptCount: 0 } } },

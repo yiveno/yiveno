@@ -1,7 +1,8 @@
 /**
  * 存量摘录媒体盘点（只读、零网络）：
  * 统计含 https 图且本机无 ready ref 的摘录数 / 图片数。
- * http 不计入可修复；ready 不计；failed / pending / fetching / 无 ref 计入。
+ * http 不计入可修复；ready 不计；pending / fetching 由源站自动队列处理，不计入手动缺口；
+ * failed / 无 ref 计入。
  */
 
 import {
@@ -52,7 +53,10 @@ export function isExcerptMediaRefRepairableGap(
   if (status != null && isCloudMediaPullRefStatus(status)) {
     return false
   }
-  return status === 'pending' || status === 'fetching' || status === 'failed'
+  if (status === 'pending' || status === 'fetching') {
+    return false
+  }
+  return status === 'failed'
 }
 
 /**

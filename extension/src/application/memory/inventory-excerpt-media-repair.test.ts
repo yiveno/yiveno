@@ -40,10 +40,10 @@ function readyRef(refKey: string, sourceUrl: string): MemoryMediaRefRecord {
 }
 
 describe('inventory-excerpt-media-repair', () => {
-  it('isExcerptMediaRefRepairableGap：ready/blocked 不计；空/pending/failed 计', () => {
+  it('isExcerptMediaRefRepairableGap：ready/blocked/pending/fetching 不计；空/failed 计', () => {
     expect(isExcerptMediaRefRepairableGap(null)).toBe(true)
-    expect(isExcerptMediaRefRepairableGap('pending')).toBe(true)
-    expect(isExcerptMediaRefRepairableGap('fetching')).toBe(true)
+    expect(isExcerptMediaRefRepairableGap('pending')).toBe(false)
+    expect(isExcerptMediaRefRepairableGap('fetching')).toBe(false)
     expect(isExcerptMediaRefRepairableGap('failed')).toBe(true)
     expect(isExcerptMediaRefRepairableGap('ready')).toBe(false)
     expect(isExcerptMediaRefRepairableGap('blocked_unsafe')).toBe(false)

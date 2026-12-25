@@ -648,6 +648,9 @@ export type GetExcerptMediaRepairInventorySuccessResponse = {
   vaultRevision: number
   /** 云端媒体拉回未排空时为 true（抑制手动存本机提示） */
   cloudMediaPullInFlight: boolean
+  sourceFetchQueueRemaining: number
+  dueSourceFetchCount: number
+  sourceMediaFetchInFlight: boolean
 }
 
 export type StartExcerptMediaRepairSuccessResponse = {

@@ -2594,6 +2594,12 @@
   "vault_excerpt_media_repair_cloud_pulling_aria": {
     "message": "Bringing excerpt images from the cloud onto this device"
   },
+  "vault_excerpt_media_source_fetching": {
+    "message": "Saving highlight images on this device ($1 left)…"
+  },
+  "vault_excerpt_media_source_fetching_aria": {
+    "message": "Progress auto-saving highlight images on this device"
+  },
   "vault_excerpt_media_repair_action": {
     "message": "Save local"
   },
