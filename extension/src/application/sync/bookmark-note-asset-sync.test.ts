@@ -156,22 +156,22 @@ describe('bookmark-note-asset-sync', () => {
         progressLog.push({ ...p })
       }
     })
-    expect(pushMock).toHaveBeenCalledTimes(2)
+    expect(pushMock).toHaveBeenCalledTimes(3)
     expect(pushMock.mock.calls[0]![1]).toEqual(
       expect.objectContaining({
-        preference,
         bookmarkNotes: expect.any(Array)
       })
     )
+    expect((pushMock.mock.calls[0]![1] as { preference?: unknown }).preference).toBeUndefined()
+    expect(pushMock.mock.calls[1]![1]).toEqual(expect.objectContaining({ preference }))
     expect((pushMock.mock.calls[0]![1] as { bookmarkNotes: unknown[] }).bookmarkNotes).toHaveLength(
       BOOKMARK_NOTE_PUSH_CHUNK_SIZE
     )
-    expect(pushMock.mock.calls[1]![1]).toEqual(
+    expect(pushMock.mock.calls[2]![1]).toEqual(
       expect.objectContaining({
         bookmarkNotes: expect.any(Array)
       })
     )
-    expect((pushMock.mock.calls[1]![1] as { preference?: unknown }).preference).toBeUndefined()
     expect(progressLog).toEqual([
       { processed: BOOKMARK_NOTE_PUSH_CHUNK_SIZE, total: BOOKMARK_NOTE_PUSH_CHUNK_SIZE + 3 },
       { processed: BOOKMARK_NOTE_PUSH_CHUNK_SIZE + 3, total: BOOKMARK_NOTE_PUSH_CHUNK_SIZE + 3 }
@@ -192,6 +192,50 @@ describe('bookmark-note-asset-sync', () => {
       })
     ).rejects.toThrow('chunk2 fail')
     expect(pushMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('P1-4：首片 400 二分失败后仍发送 preference', async () => {
+    const poison = remoteRow('bad', '2026-01-01T01:00:00.000Z', null, {
+      urlKey: 'https://example.com/poison'
+    })
+    const healthy = remoteRow('ok', '2026-01-01T02:00:00.000Z', null, {
+      urlKey: 'https://example.com/ok'
+    })
+    const preference = {
+      id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      ownerId: OWNER,
+      text: 'pref',
+      source: 'manual',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      deletedAt: null
+    }
+    pushMock.mockImplementation(
+      async (_t: string, payload: { bookmarkNotes?: { urlKey: string }[] }) => {
+        if ((payload.bookmarkNotes ?? []).some(n => n.urlKey.includes('poison'))) {
+          throw new FetchFailureError({
+            failureKind: 'http',
+            url: 'x',
+            status: 400,
+            message: 'invalid_payload'
+          })
+        }
+        return {
+          written: {
+            writtenPreferences: 0,
+            writtenBookmarkNotes: payload.bookmarkNotes?.length ?? 0
+          }
+        }
+      }
+    )
+    await pushAssetsWithBookmarkNoteChunks({
+      accessToken: 'ydt_t',
+      preference,
+      bookmarkNotes: [poison, healthy]
+    })
+    expect(
+      pushMock.mock.calls.filter(c => (c[1] as { preference?: unknown }).preference != null)
+    ).toHaveLength(1)
   })
 
   it('P1-09：确定性拒绝二分隔离；单条毒不堵健康条', async () => {

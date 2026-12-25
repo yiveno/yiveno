@@ -197,14 +197,13 @@ export async function pushAssetsWithBookmarkNoteChunks(input: {
 
   const total = notes.length + entries.length
   let processed = 0
-  let sentFirst = false
-  const withPreferenceOnce = ():
-    { preference: NonNullable<typeof input.preference> } | Record<string, never> => {
-    if (sentFirst || !input.preference) {
-      return {}
-    }
-    sentFirst = true
-    return { preference: input.preference }
+  let preferencePending = input.preference
+
+  const flushPreferenceAfterSuccessfulPush = async (): Promise<void> => {
+    if (preferencePending == null) return
+    await assertGenerationValid(input.isGenerationValid)
+    await pushRemoteSyncAssets(input.accessToken, { preference: preferencePending })
+    preferencePending = undefined
   }
 
   const pushNotesSlice = async (
@@ -215,10 +214,8 @@ export async function pushAssetsWithBookmarkNoteChunks(input: {
     }
     await assertGenerationValid(input.isGenerationValid)
     try {
-      await pushRemoteSyncAssets(input.accessToken, {
-        ...withPreferenceOnce(),
-        bookmarkNotes: slice
-      })
+      await pushRemoteSyncAssets(input.accessToken, { bookmarkNotes: slice })
+      await flushPreferenceAfterSuccessfulPush()
       return []
     } catch (error) {
       if (!isDeterministicPushBatchReject(error)) {
@@ -250,10 +247,8 @@ export async function pushAssetsWithBookmarkNoteChunks(input: {
     }
     await assertGenerationValid(input.isGenerationValid)
     try {
-      await pushRemoteSyncAssets(input.accessToken, {
-        ...withPreferenceOnce(),
-        noteEntries: slice
-      })
+      await pushRemoteSyncAssets(input.accessToken, { noteEntries: slice })
+      await flushPreferenceAfterSuccessfulPush()
       return []
     } catch (error) {
       if (!isDeterministicPushBatchReject(error)) {
@@ -294,6 +289,10 @@ export async function pushAssetsWithBookmarkNoteChunks(input: {
     if (input.onBatchProgress) {
       await input.onBatchProgress({ processed, total })
     }
+  }
+  if (preferencePending != null) {
+    await assertGenerationValid(input.isGenerationValid)
+    await pushRemoteSyncAssets(input.accessToken, { preference: preferencePending })
   }
   return { isolated }
 }
