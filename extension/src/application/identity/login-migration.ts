@@ -51,6 +51,11 @@ import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
 import { patchSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
+import { enqueueAccountSessionMutation } from '@/infrastructure/auth/account-session-mutation-queue'
+import { rollbackSyncPushWatermarksAfterImport } from '@/application/sync/rollback-sync-push-watermarks-after-import'
+import { behaviorStatsRepository } from '@/infrastructure/indexeddb/behavior-stats-repository'
+import { regionPreviewRepository } from '@/infrastructure/indexeddb/region-preview-repository'
+import { listPortraitSuppressions } from '@/infrastructure/storage/portrait-suppression-storage'
 
 /** 残留决策推荐动作。 */
 export type LoginMigrationRecommendedAction = 'import' | 'export'
@@ -124,7 +129,23 @@ async function ownerHasMigratableResidualAssets(ownerId: string): Promise<boolea
     return true
   }
   const timelineRows = await noteEntryRepository.listByOwner(ownerId, { includeDeleted: true })
-  return timelineRows.length > 0
+  if (timelineRows.length > 0) {
+    return true
+  }
+  const tombstones = await portraitTombstonesRepository.listByOwner(ownerId)
+  if (tombstones.length > 0) {
+    return true
+  }
+  const suppressions = await listPortraitSuppressions(ownerId)
+  if (suppressions.length > 0) {
+    return true
+  }
+  const behaviorRows = await behaviorStatsRepository.listByOwner(ownerId)
+  if (behaviorRows.length > 0) {
+    return true
+  }
+  const regionPreviewCount = await regionPreviewRepository.countByOwner(ownerId)
+  return regionPreviewCount > 0
 }
 
 /** 未软删摘录 / 书签计数（与弹窗展示同口径）。 */
@@ -371,6 +392,16 @@ export async function importLoginMigration(accountId: string): Promise<{
     }
 
     await clearDispositionMeta()
+    const importUpdatedAts: string[] = []
+    for (const ownerId of sourceOwnerIds) {
+      const bucketItems = await memoryItemRepository.listAllByOwnerId(ownerId, {
+        includeDeleted: true
+      })
+      for (const item of bucketItems) {
+        importUpdatedAts.push(item.updatedAt)
+      }
+    }
+    await rollbackSyncPushWatermarksAfterImport(importUpdatedAts)
     await patchSyncPrefs({
       mediaRefLastPulledAt: undefined,
       mediaRefLastPushedAt: undefined,
@@ -648,8 +679,8 @@ export async function summarizeLoginMigrationForCurrentBinding(): Promise<LoginM
     return emptySummary()
   }
 
-  // 空壳孤儿会挡回迁并冒充 0/0 弹窗；盘点前先清
-  await sweepPhantomResidualTriggers()
+  // 空壳孤儿会挡回迁并冒充 0/0 弹窗；盘点前先清（与会话变更串行队列对齐）
+  await enqueueAccountSessionMutation(() => sweepPhantomResidualTriggers())
 
   const marker = await getSignOutRemapMarker()
   if (marker && marker.accountId === binding.accountId) {

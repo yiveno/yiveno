@@ -178,6 +178,22 @@ export class RegionPreviewRepository {
     )
   }
 
+  /** 盘点门闸：该 owner 框选裁剪行数。 */
+  async countByOwner(ownerId: string): Promise<number> {
+    await this.ensureReady()
+    return indexedDBManager.withTransaction(
+      MEMORY_REGION_PREVIEW_STORE,
+      'readonly',
+      async transaction => {
+        const index = transaction
+          .objectStore(MEMORY_REGION_PREVIEW_STORE)
+          .index(MEMORY_REGION_PREVIEW_INDEX_BY_OWNER)
+        const keys = (await requestToPromise(index.getAllKeys(ownerId))) as IDBValidKey[]
+        return keys.length
+      }
+    )
+  }
+
   /** `purgeOwnerLocalData` 整桶硬清。 */
   async clearOwner(ownerId: string): Promise<number> {
     await this.ensureReady()
