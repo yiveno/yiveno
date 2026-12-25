@@ -17,6 +17,7 @@ import { setDeviceSession } from '@/infrastructure/identity/device-session-servi
 import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
 import { recordResidualProvenance } from '@/infrastructure/identity/residual-provenance-service'
 import { writeChromeStorageLocalEntries } from '@/infrastructure/storage/chrome-storage-local'
+import { reconcilePendingVaultPurgeAfterOwnerWrite } from '@/infrastructure/identity/reconcile-pending-vault-purge-on-owner-write'
 import { ensureMemoryCloudSyncAlarm } from '@/infrastructure/sync/memory-cloud-sync-alarm'
 
 /** 换号 / 首次绑定后清账号级缓存（由 application 注入，禁 infra 静态依赖 application）。 */
@@ -63,6 +64,7 @@ export async function applyIncomingDeviceSession(input: {
       [DEVICE_SESSION_STORAGE_KEY]: device,
       [ACCOUNT_BINDING_STORAGE_KEY]: binding
     })
+    reconcilePendingVaultPurgeAfterOwnerWrite(input.bindAccountId)
     await clearLegacyAuthSessionIfNeeded()
     // 注册表不含 device_session / account_binding；authValidationTimestamp 清旧后由 mark 重写
     if (input.clearAccountScopedCaches) {

@@ -526,19 +526,18 @@ describe('memory media · v15', () => {
     expect(count).toBe(1)
   })
 
-  it('孤儿 owner 媒体桶：无条目时整桶清掉', async () => {
+  it('P0-1：孤儿 owner 媒体桶无 memory_items 时不整桶硬清', async () => {
     await initializeMemoryDatabase()
     await memoryMediaRepository.putBlobWithRefsAtomic({
       blob: makeBlob(otherOwnerId, SHA_OTHER, 7),
       refs: [makeRef({ owner: otherOwnerId, itemId: ITEM_B, refKey: 'ghost', sha256: SHA_OTHER })]
     })
-    // otherOwner 无 memory_items
     const swept = await sweepOrphanMemoryMedia(ownerId)
-    expect(swept.purgedOwnerBuckets).toBeGreaterThanOrEqual(1)
+    expect(swept.purgedOwnerBuckets).toBe(0)
     expect(await memoryMediaRepository.countByOwner(otherOwnerId)).toEqual({
-      refs: 0,
-      blobs: 0,
-      meta: 0
+      refs: 1,
+      blobs: 1,
+      meta: 1
     })
   })
 })

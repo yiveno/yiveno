@@ -8,18 +8,39 @@ const {
   readPendingVaultPurgeMock,
   clearPendingVaultPurgeMock,
   writePendingVaultPurgeMock,
-  purgeOwnerLocalDataMock
+  removeOwnersFromPendingVaultPurgeMock,
+  purgeOwnerLocalDataMock,
+  getAccountBindingMock,
+  ownerBucketHasPersistedActivityAfterMock,
+  enqueueAccountSessionMutationMock
 } = vi.hoisted(() => ({
   readPendingVaultPurgeMock: vi.fn(),
   clearPendingVaultPurgeMock: vi.fn(async () => undefined),
   writePendingVaultPurgeMock: vi.fn(async () => undefined),
-  purgeOwnerLocalDataMock: vi.fn()
+  removeOwnersFromPendingVaultPurgeMock: vi.fn(async () => undefined),
+  purgeOwnerLocalDataMock: vi.fn(),
+  getAccountBindingMock: vi.fn(),
+  ownerBucketHasPersistedActivityAfterMock: vi.fn(),
+  enqueueAccountSessionMutationMock: vi.fn((task: () => Promise<unknown>) => task())
 }))
 
 vi.mock('@/infrastructure/identity/pending-vault-purge-storage', () => ({
   readPendingVaultPurge: readPendingVaultPurgeMock,
   clearPendingVaultPurge: clearPendingVaultPurgeMock,
-  writePendingVaultPurge: writePendingVaultPurgeMock
+  writePendingVaultPurge: writePendingVaultPurgeMock,
+  removeOwnersFromPendingVaultPurge: removeOwnersFromPendingVaultPurgeMock
+}))
+
+vi.mock('@/infrastructure/auth/account-session-mutation-queue', () => ({
+  enqueueAccountSessionMutation: enqueueAccountSessionMutationMock
+}))
+
+vi.mock('@/infrastructure/identity/local-profile-service', () => ({
+  getAccountBinding: getAccountBindingMock
+}))
+
+vi.mock('@/application/identity/owner-bucket-activity-after', () => ({
+  ownerBucketHasPersistedActivityAfter: ownerBucketHasPersistedActivityAfterMock
 }))
 
 vi.mock('@/application/identity/purge-owner-local-data', () => ({
@@ -44,6 +65,8 @@ const ownerB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 describe('resumePendingVaultPurge', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    getAccountBindingMock.mockResolvedValue(null)
+    ownerBucketHasPersistedActivityAfterMock.mockResolvedValue(false)
   })
 
   it('无脏标记 → hadPending=false，不调 purge', async () => {
@@ -98,5 +121,71 @@ describe('resumePendingVaultPurge', () => {
       clearGlobalPrivacyCaches: false
     })
     expect(clearPendingVaultPurgeMock).not.toHaveBeenCalled()
+  })
+
+  it('P0-2：脏标后桶内已有晚于 setAt 写入 → 跳过硬清并摘除该 owner', async () => {
+    readPendingVaultPurgeMock.mockResolvedValue({
+      ownerIds: [ownerA],
+      clearGlobalPrivacyCaches: false,
+      setAt: '2026-12-01T00:00:00.000Z'
+    })
+    ownerBucketHasPersistedActivityAfterMock.mockResolvedValue(true)
+
+    const result = await resumePendingVaultPurge()
+
+    expect(result).toEqual({
+      hadPending: true,
+      resumedOwnerCount: 0,
+      stillFailedOwnerIds: []
+    })
+    expect(purgeOwnerLocalDataMock).not.toHaveBeenCalled()
+    expect(removeOwnersFromPendingVaultPurgeMock).toHaveBeenCalledWith([ownerA])
+    expect(clearPendingVaultPurgeMock).toHaveBeenCalledOnce()
+  })
+
+  it('P0-2：真半毁且无新写 → 仍补清', async () => {
+    readPendingVaultPurgeMock.mockResolvedValue({
+      ownerIds: [ownerA],
+      clearGlobalPrivacyCaches: true,
+      setAt: '2026-12-01T00:00:00.000Z'
+    })
+    ownerBucketHasPersistedActivityAfterMock.mockResolvedValue(false)
+    purgeOwnerLocalDataMock.mockResolvedValue({ clearedItemCount: 2 })
+
+    const result = await resumePendingVaultPurge()
+
+    expect(result).toEqual({
+      hadPending: true,
+      resumedOwnerCount: 1,
+      stillFailedOwnerIds: []
+    })
+    expect(purgeOwnerLocalDataMock).toHaveBeenCalledOnce()
+    expect(removeOwnersFromPendingVaultPurgeMock).not.toHaveBeenCalled()
+    expect(clearPendingVaultPurgeMock).toHaveBeenCalledOnce()
+  })
+
+  it('P0-2：owner 为当前已登录 accountId → 跳过硬清并摘除', async () => {
+    readPendingVaultPurgeMock.mockResolvedValue({
+      ownerIds: [ownerA],
+      clearGlobalPrivacyCaches: false,
+      setAt: '2026-12-01T00:00:00.000Z'
+    })
+    getAccountBindingMock.mockResolvedValue({
+      accountId: ownerA,
+      boundAt: '2026-12-10T00:00:00.000Z'
+    })
+
+    const result = await resumePendingVaultPurge()
+
+    expect(purgeOwnerLocalDataMock).not.toHaveBeenCalled()
+    expect(removeOwnersFromPendingVaultPurgeMock).toHaveBeenCalledWith([ownerA])
+    expect(result.resumedOwnerCount).toBe(0)
+    expect(clearPendingVaultPurgeMock).toHaveBeenCalledOnce()
+  })
+
+  it('P0-2：经账号会话串行队列执行', async () => {
+    readPendingVaultPurgeMock.mockResolvedValue(null)
+    await resumePendingVaultPurge()
+    expect(enqueueAccountSessionMutationMock).toHaveBeenCalledOnce()
   })
 })

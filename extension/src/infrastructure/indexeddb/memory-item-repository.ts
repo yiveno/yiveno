@@ -57,6 +57,7 @@ import {
   idbIndexGetAllKeys,
   idbIndexGetAllValues
 } from '@/infrastructure/indexeddb/idb-index-get-all'
+import { reconcilePendingVaultPurgeAfterOwnerWrite } from '@/infrastructure/identity/reconcile-pending-vault-purge-on-owner-write'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { logger } from '@/infrastructure/logging/logger'
 import { readChromeBookmarkDeleteTombstoneIds } from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
@@ -656,6 +657,10 @@ export class MemoryItemRepository {
       const list = byOwner.get(item.ownerId) ?? []
       list.push(item)
       byOwner.set(item.ownerId, list)
+    }
+
+    for (const ownerId of byOwner.keys()) {
+      reconcilePendingVaultPurgeAfterOwnerWrite(ownerId)
     }
 
     for (const [ownerId, ownerItems] of byOwner) {
@@ -1879,6 +1884,7 @@ export class MemoryItemRepository {
       await requestToPromise(store.put(validated))
     })
 
+    reconcilePendingVaultPurgeAfterOwnerWrite(validated.ownerId)
     await this.applyPutSideEffects(validated, previous)
   }
 
