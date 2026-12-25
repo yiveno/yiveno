@@ -55,19 +55,15 @@ const contactEmail = 'privacy@yiveno.com'
   </p>
   <h3>2.4 AI / 语言能力</h3>
   <p>
-    部分功能使用 AI 语言模型。当你使用这些功能时，相关内容会经我们的 Worker 与 Cloudflare AI Gateway
-    发给 <strong>DeepSeek</strong> 处理。范围包括：理解线索、提议标签 / 关键词 /
-    摘要（内容提炼），以及 Getting Started
-    示意线索。发送内容按功能而定：理解线索时发送线索文本；内容提炼时发送标题、重点原文与批注；Getting
-    Started 样本发送书签标题与链接（不含网页正文）。DeepSeek 在<strong>中华人民共和国</strong>
-    境内处理与存储这些数据。按 DeepSeek 隐私政策（2026-02-10
-    版），输入默认可用于训练与改进技术。Yiveno 曾要求 DeepSeek 将本账号的 API
-    流量排除在训练之外；DeepSeek 回复称，其目前不提供面向 API
-    使用的训练退出机制，并称其对所有用户数据做匿名化或去标识化处理。DeepSeek 未确认本账号的 API
-    流量已排除在训练之外，也未说明匿名化后的数据是否仍用于训练。在本链路中，Yiveno 是终端用户数据的
-    <strong>数据控制者</strong>
-    （controller）；DeepSeek
-    的隐私政策不覆盖基于其平台开发的下游应用的终端用户。模型不会直接创建、修改或删除你存下的内容。我们不会默认把你的整本重点本发给模型。
+    部分功能使用托管 AI 语言模型。当你使用这些功能时，相关文本会经我们的 Worker 发给位于
+    <strong>美国</strong>的<strong>DeepInfra</strong>
+    做语言模型处理。我们与 DeepInfra 的合同约定对提示与输出<strong>零留存</strong>，且
+    <strong>不得将你的内容用于训练模型</strong>
+    。发送内容按功能而定——例如线索文本；标题、重点原文与批注；偏好原文；会话 framing
+    与裁决载荷；每日回顾（dreaming）输入；页面摘要；以及 Getting Started
+    示意线索（书签标题与链接，不含网页正文）。为语义匹配，我们还会把摘录与书签文本发给
+    <strong>Cloudflare Workers AI</strong>
+    生成向量；该路径同样不用于训练且零留存，包括你未登录、仅使用安装级试用令牌时。模型不会直接创建、修改或删除你存下的内容。我们不会默认把你的整本重点本发给模型。
   </p>
   <h3>2.4a 语音听写（可选）</h3>
   <p>
@@ -91,8 +87,9 @@ const contactEmail = 'privacy@yiveno.com'
     <strong>扩展</strong>
     远端会话——不会退出你的账户，也不会删除本机或云端
     Memory。反馈可选，且与是否重装无关。我们会保存原因、备注以及改进产品与复现问题所需的技术上下文（例如大致
-    IP、浏览器
-    UA、语言、时区、屏幕尺寸，以及——若你已登录账户——显示名与账号邮箱）。保留期较短；我们可能把副本发到内部反馈邮箱。不会用此表单删除你的重点本或退出账户。需要回复的缺陷或账号问题请发
+    IP、浏览器 UA、语言、时区、屏幕尺寸，以及——若你已登录账户——显示名与账号邮箱）。我们会保留该反馈
+    <strong>180 天</strong>
+    ，并把副本转发至支持反馈邮箱，仅用于产品改进。不会用此表单删除你的重点本或退出账户。需要回复的缺陷或账号问题请发
     <a href="mailto:support@yiveno.com">support@yiveno.com</a>，而不是可选卸载表单。
   </p>
   <h3>2.7 默认不收集</h3>
@@ -142,8 +139,9 @@ const contactEmail = 'privacy@yiveno.com'
       <strong>us-east-2</strong>（美国东部 / 俄亥俄）
     </li>
     <li>
-      <strong>Cloudflare</strong> — Workers API、托管、可选卸载反馈的 KV、启用时的 Email
-      Sending、邮箱登录的 Turnstile 人机验证及相关基础设施
+      <strong>Cloudflare</strong> — Workers API、托管、<strong>Workers AI</strong>
+      （向量生成）、可选卸载反馈的 KV、启用时的 <strong>R2</strong>（图片同步存储）、结构化反馈的
+      Email Sending、邮箱登录的 Turnstile 人机验证及相关基础设施
     </li>
     <li>
       <strong>邮件投递（经认证提供商邮件路径 / 已配置 SMTP）</strong> — 若你用邮箱验证码或 magic
@@ -153,8 +151,14 @@ const contactEmail = 'privacy@yiveno.com'
       <strong>Google / Microsoft</strong> — 若你选择其 OAuth 登录
     </li>
     <li>
-      <strong>DeepSeek</strong> — 你使用的 AI 功能的语言模型处理（经我们的 Worker 与 Cloudflare AI
-      Gateway 路由）；处理地：中国；输入默认可用于训练（见 §2.4）
+      <strong>DeepInfra</strong> — 你使用的 AI
+      功能的语言模型处理（美国；合同约定零留存、不用于训练；见 §2.4）
+    </li>
+    <li>
+      <strong>阿里云 DirectMail</strong> — 交易类邮件（例如购买 Pro 后的欢迎信）
+    </li>
+    <li>
+      <strong>Gmail</strong> — 可选卸载反馈邮件副本的转发目的地
     </li>
     <li>
       <strong>支付提供商</strong>（Dodo Payments）— 若你购买订阅
@@ -179,7 +183,8 @@ const contactEmail = 'privacy@yiveno.com'
     </li>
     <li>
       <strong>卸载反馈</strong>
-      （原因与可选备注）保存在短期存储中用于产品改进，也可能出现在反馈邮箱中。不与账号登录绑定。
+      （原因与可选备注）保留 <strong>180 天</strong>用于产品改进，并转发至支持反馈邮箱；可能包含大致
+      IP、浏览器 UA，以及——若你已登录——显示名与账号邮箱。
     </li>
     <li>
       <strong>删除账号</strong>（设置 → 数据）会移除云 Memory
@@ -232,8 +237,9 @@ const contactEmail = 'privacy@yiveno.com'
   <h2>9. 国际用户</h2>
   <p>
     运营方位于中国杭州。账号数据以及（开启同步时）云 Memory 由 Supabase 存放在<strong>美国</strong>
-    （主库：<strong>美国东部 / 俄亥俄，us-east-2</strong>）。当你使用 AI 功能时，相关内容由 DeepSeek
-    在<strong>中华人民共和国</strong>境内处理（见 §2.4）。其他处理方（例如 Cloudflare
+    （主库：<strong>美国东部 / 俄亥俄，us-east-2</strong>）。当你使用 AI 功能时，相关内容由位于
+    <strong>美国</strong>的<strong>DeepInfra</strong> 处理（见 §2.4）；向量由{' '}
+    <strong>Cloudflare Workers AI</strong> 处理（见 §2.4）。其他处理方（例如 Cloudflare
     Workers，以及你购买方案时的支付提供商）可能在美国及其运营所在地处理数据。若你开启云同步、登录或使用
     AI 功能，即理解你的账号、同步数据以及与 AI 相关的载荷可能存放或处理于居住国以外。
   </p>

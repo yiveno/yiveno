@@ -370,7 +370,8 @@ export const en = {
     'Private on your device by default—we save only what you highlight and note, not whole pages behind your back.',
   'home.trust.2':
     'Export or delete your full notebook anytime—downgrading keeps everything yours, with no lock-in.',
-  'home.trust.3': "We don't sell your highlights or notes, or share them with third parties.",
+  'home.trust.3':
+    "We don't sell your highlights or notes. When a cloud feature needs a processor, it's named in our Privacy Policy — and your data is never used to train AI models.",
   'home.trust.4':
     'Cloud features are optional, and every processor is named in our Privacy Policy.',
 

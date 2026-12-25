@@ -466,7 +466,7 @@ export async function handleTitleComplete(
       providerId: result.providerId,
       model: result.model || resolveHostedModel(env),
       tokensUsed: result.tokensUsed,
-      titlePreview: parsed.title.slice(0, 48),
+      titleLength: parsed.title.length,
       quotaUsed: userQuota.used,
       quotaLimit: userQuota.limit,
       viaAiGateway

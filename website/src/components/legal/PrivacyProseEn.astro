@@ -63,22 +63,17 @@ const contactEmail = 'privacy@yiveno.com'
   </p>
   <h3>2.4 AI / language features</h3>
   <p>
-    Some features use AI language models. When you use them, related content is sent through our
-    Worker and Cloudflare AI Gateway to <strong>DeepSeek</strong> for processing. That includes
-    understanding clues, proposing tags / keywords / summaries (enrichment), and Getting Started
-    sample clues. What we send depends on the feature: clue text for understanding; title, highlight
-    text, and note for enrichment; and bookmark titles and URLs for Getting Started samples (no page
-    body). DeepSeek processes and stores this data in the{' '}
-    <strong>People’s Republic of China</strong>. Under DeepSeek’s privacy policy (dated 2026-02-10),
-    inputs may by default be used to train and improve their technology. Yiveno asked DeepSeek to
-    exclude API traffic from this account from training; DeepSeek replied that it does not currently
-    offer a training opt-out mechanism for API use, and says it anonymizes or de-identifies all user
-    data. DeepSeek has not confirmed that this account’s API traffic is excluded from training, and
-    has not stated whether anonymized data is used for training. Yiveno is the data{' '}
-    <strong>controller</strong> for end-user data on this path; DeepSeek’s privacy policy does not
-    cover end users of downstream applications built on their platform. The model does not directly
-    create, change, or delete what you saved. We do not default to sending your entire notebook to a
-    model.
+    Some features use hosted AI language models. When you use them, related text is sent through our
+    Worker to <strong>DeepInfra</strong> (United States) for language-model processing. Our contract
+    with DeepInfra requires <strong>zero retention</strong> of prompts and outputs and{' '}
+    <strong>prohibits using your content to train models</strong>. What we send depends on the
+    feature—for example clue text; title, highlight text, and notes; preference text; framing and
+    adjudication payloads; daily-review (“dreaming”) inputs; page summarization; and Getting Started
+    sample clues (bookmark titles and URLs, no page body). For semantic matching we also send
+    excerpt and bookmark text to <strong>Cloudflare Workers AI</strong> to generate embedding
+    vectors; that path is also not used for training and has zero retention, including when you use
+    an install-level trial token without signing in. The models do not directly create, change, or
+    delete what you saved. We do not default to sending your entire notebook to a model.
   </p>
   <h3>2.4a Voice dictation (optional)</h3>
   <p>
@@ -108,9 +103,10 @@ const contactEmail = 'privacy@yiveno.com'
     account, and not your local or cloud Memory. Feedback is optional and not tied to reinstalling.
     We store the reasons, note, and technical context needed to improve the product and reproduce
     issues (for example approximate IP, browser user-agent, language, timezone, screen size, and —
-    if you are signed in to your account — display name and account email). Retention is short; we
-    may email a copy to our internal feedback inbox. We do not use this form to delete your notebook
-    or sign you out of your account. Bugs or account issues that need a reply should go to
+    if you are signed in to your account — display name and account email). We keep this feedback
+    for <strong>180 days</strong>, forward a copy to our support feedback inbox, and use it only for
+    product improvement. We do not use this form to delete your notebook or sign you out of your
+    account. Bugs or account issues that need a reply should go to
     <a href="mailto:support@yiveno.com">support@yiveno.com</a>, not the optional uninstall form.
   </p>
   <h3>2.7 What we do not collect by default</h3>
@@ -172,8 +168,10 @@ const contactEmail = 'privacy@yiveno.com'
       production primary database region <strong>us-east-2</strong> (East US / Ohio)
     </li>
     <li>
-      <strong>Cloudflare</strong> — Workers API, hosting, KV for optional uninstall feedback, Email
-      Sending when enabled, Turnstile bot checks on email sign-in, and related infrastructure
+      <strong>Cloudflare</strong> — Workers API, hosting, <strong>Workers AI</strong> (embedding
+      vectors), KV for optional uninstall feedback, <strong>R2</strong> (image sync storage when
+      enabled), Email Sending for structured feedback, Turnstile bot checks on email sign-in, and
+      related infrastructure
     </li>
     <li>
       <strong>Email delivery (via our auth provider’s mail path / configured SMTP)</strong> — if you
@@ -183,9 +181,15 @@ const contactEmail = 'privacy@yiveno.com'
       <strong>Google / Microsoft</strong> — if you choose their OAuth sign-in
     </li>
     <li>
-      <strong>DeepSeek</strong> — language-model processing for AI features you use (routed through
-      our Worker and Cloudflare AI Gateway); processing location: China; inputs may by default be
-      used for training (see §2.4)
+      <strong>DeepInfra</strong> — language-model processing for AI features you use (United States;
+      zero retention, no training per contract; see §2.4)
+    </li>
+    <li>
+      <strong>Alibaba Cloud DirectMail</strong> — transactional email (for example Pro welcome
+      email) when you purchase a plan
+    </li>
+    <li>
+      <strong>Gmail</strong> — forwarding destination for optional uninstall feedback email copies
     </li>
     <li>
       <strong>Payment providers</strong> (Dodo Payments) — if you purchase a subscription
@@ -213,9 +217,10 @@ const contactEmail = 'privacy@yiveno.com'
       until we have notified you, you ask us to remove the address, or we no longer need the list.
     </li>
     <li>
-      <strong>Uninstall feedback</strong> (reason and optional note) is kept in short-lived storage
-      for product improvement, and may also appear in our feedback email inbox. It is not tied to
-      your account login.
+      <strong>Uninstall feedback</strong> (reason and optional note) is kept for{' '}
+      <strong>180 days</strong> for product improvement, forwarded to our support feedback inbox,
+      and may include approximate IP, browser user-agent, and—if you were signed in—display name and
+      account email.
     </li>
     <li>
       <strong>Delete account</strong> (Settings → Data) removes cloud Memory and backups, closes the
@@ -280,11 +285,12 @@ const contactEmail = 'privacy@yiveno.com'
     The operator is based in Hangzhou, China. Account data and (when sync is on) cloud Memory are
     stored with Supabase in the <strong>United States</strong> (primary database:{' '}
     <strong>East US / Ohio, us-east-2</strong>). When you use AI features, related content is
-    processed by DeepSeek in the <strong>People’s Republic of China</strong> (see §2.4). Other
-    processors (for example Cloudflare Workers and payment providers if you purchase a plan) may
-    process data in the United States and other locations where they operate. If you enable cloud
-    sync, sign in, or use AI features, you understand your account, synced data, and AI-related
-    payloads may be stored or processed outside your country of residence.
+    processed by <strong>DeepInfra</strong> in the <strong>United States</strong> (see §2.4);
+    embedding vectors use <strong>Cloudflare Workers AI</strong> (see §2.4). Other processors (for
+    example Cloudflare Workers and payment providers if you purchase a plan) may process data in the
+    United States and other locations where they operate. If you enable cloud sync, sign in, or use
+    AI features, you understand your account, synced data, and AI-related payloads may be stored or
+    processed outside your country of residence.
   </p>
 
   <h2>10. Changes</h2>

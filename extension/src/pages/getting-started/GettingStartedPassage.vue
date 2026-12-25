@@ -42,6 +42,7 @@ async function selectPassage(): Promise<void> {
       </h2>
       <p class="gs-passage__context">{{ t('getting_started_excerpt_empty_body') }}</p>
       <p class="gs-passage__lead">{{ t('getting_started_passage_lead') }}</p>
+      <p class="gs-passage__context" role="note">{{ t('getting_started_ai_cloud_disclosure') }}</p>
     </div>
     <article ref="passageRef" class="gs-passage__body" tabindex="0">
       <p class="gs-passage__line">{{ t('getting_started_passage_line_1') }}</p>

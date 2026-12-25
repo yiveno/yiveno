@@ -1739,6 +1739,9 @@
   "settings_error_local_export": {
     "message": "没能导出本机已存内容。再试一次。"
   },
+  "settings_ai_cloud_disclosure": {
+    "message": "云侧 AI 功能默认开启。保存时，高亮原文会发送到云端以生成标题与向量；可在设置中关闭。"
+  },
   "settings_ai_details_summary": {
     "message": "AI 如何使用"
   },
@@ -3703,6 +3706,9 @@
   },
   "command_shortcut_unset": {
     "message": "未设置"
+  },
+  "getting_started_ai_cloud_disclosure": {
+    "message": "云侧 AI 功能默认开启。保存时，高亮原文会发送到云端以生成标题与向量；可在设置中关闭。"
   },
   "getting_started_consent_detail_what": {
     "message": "Yiveno 会读取你的 Chrome 书签（标题、网址、文件夹）写入本机金库，之后新增的也会自动收录。"

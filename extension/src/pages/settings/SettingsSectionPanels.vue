@@ -1724,6 +1724,9 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
       <div class="settings-card-stack">
         <section class="settings-group" :aria-label="t('settings_tab_ai')">
           <div class="settings-group__card">
+            <p class="settings-field-row__hint settings-field-row__hint--block" role="note">
+              {{ t('settings_ai_cloud_disclosure') }}
+            </p>
             <AppFieldRow :label="t('settings_ai_toggle')" :hint="t('settings_ai_toggle_hint')">
               <template #value>
                 <AppSwitch

@@ -1739,6 +1739,10 @@
   "settings_error_local_export": {
     "message": "Couldn’t export what you saved on this device. Try again."
   },
+  "settings_ai_cloud_disclosure": {
+    "message": "AI features are on by default. When you save, the highlighted text is sent to the cloud to generate titles and embeddings. You can turn this off in Settings.",
+    "description": "UI string"
+  },
   "settings_ai_details_summary": {
     "message": "How AI is used"
   },
@@ -3703,6 +3707,10 @@
   },
   "command_shortcut_unset": {
     "message": "Not set"
+  },
+  "getting_started_ai_cloud_disclosure": {
+    "message": "AI features are on by default. When you save, the highlighted text is sent to the cloud to generate titles and embeddings. You can turn this off in Settings.",
+    "description": "UI string"
   },
   "getting_started_consent_detail_what": {
     "message": "Yiveno reads your Chrome bookmarks (titles, URLs, folders) into the vault on this device, then keeps auto-adding new ones."

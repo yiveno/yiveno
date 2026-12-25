@@ -162,6 +162,9 @@ defineExpose({
     />
 
     <template v-else>
+      <p class="gs-recall__disclosure ui-muted-meta" role="note">
+        {{ t('getting_started_ai_cloud_disclosure') }}
+      </p>
       <div v-if="showComposer" class="gs-recall__composer">
         <label class="gs-recall__label" :for="clueInputId">
           {{ t('getting_started_composer_label') }}

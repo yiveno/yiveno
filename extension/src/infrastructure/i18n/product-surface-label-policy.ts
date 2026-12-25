@@ -144,6 +144,10 @@ export const PRODUCT_SURFACE_EXEMPT_KEYS: Readonly<Record<string, string>> = {
   // —— 模型透明度句 ——
   settings_ai_model_note: '模型透明度句（云端线索帮助说明）· 批 A 豁免',
   settings_ai_bullet_boundary: '模型透明度句（send / model）· 批 A 豁免',
+  settings_ai_cloud_disclosure:
+    '模型透明度句（embeddings 定稿披露）· privacy-disclosure-batch2 豁免',
+  getting_started_ai_cloud_disclosure:
+    '模型透明度句（embeddings 定稿披露）· privacy-disclosure-batch2 豁免',
 
   // —— JSON 格式名 ——
   detail_export_format_json: 'JSON 格式名 · 批 A 豁免',
