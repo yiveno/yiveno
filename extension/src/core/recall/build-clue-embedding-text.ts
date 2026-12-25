@@ -7,6 +7,13 @@ import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
 
 const MAX_TOTAL = 2000
 
+/** 仅 CJK 锚点时最多并入的拉丁 bridge 数（纠错十五）。 */
+const CJK_ONLY_LATIN_BRIDGE_CAP = 3
+
+function termIsCjkOnlyAnchor(term: string): boolean {
+  return /[\u3400-\u9fff]/.test(term) && !/[A-Za-z]/.test(term)
+}
+
 /** 电影类表面（仅这些才拼 movie 提示）。 */
 const MOVIE_HINT_TERMS = new Set(['movie', 'movies', 'film', 'films'])
 /** 一般视频表面（拼 video，不硬抬成 movie）。 */
@@ -43,7 +50,17 @@ export function buildClueEmbeddingText(input: {
     } else if (wantsVideo) {
       hints.push('video')
     }
-    joined = [...new Set([...specificTerms, ...hints])].join(' ').trim()
+    const embedTerms = [...specificTerms]
+    const bridgeRaw = input.parsed?.bridgeTerms?.map(term => term.trim()).filter(Boolean) ?? []
+    if (embedTerms.length > 0 && embedTerms.every(termIsCjkOnlyAnchor) && bridgeRaw.length > 0) {
+      const latinBridges = bridgeRaw.filter(term => /[A-Za-z]/.test(term))
+      for (const term of latinBridges.slice(0, CJK_ONLY_LATIN_BRIDGE_CAP)) {
+        if (!embedTerms.includes(term)) {
+          embedTerms.push(term)
+        }
+      }
+    }
+    joined = [...new Set([...embedTerms, ...hints])].join(' ').trim()
   } else if (terms.length > 0) {
     joined = terms.join(' ').trim()
   } else {

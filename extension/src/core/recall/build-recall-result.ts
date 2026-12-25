@@ -15,7 +15,7 @@ import {
   itemCorroboratesContentTerms,
   itemHasStrongDeliveryCorroboration,
   countCjkAbsentDistinctiveCoreTerms,
-  distinctiveContentCompactHasTitleClassHit,
+  itemPassesCorroboratedLowCosineDeliveryExemption,
   minDistinctiveCompactHitsForStrongDelivery
 } from '@/core/recall/content-term-corroboration'
 import {
@@ -414,15 +414,22 @@ export function buildRecallResult(
     ? corroboratedGroups.filter(match => {
         // corroborated 交付余弦下限：cos 已知且过低 → 不交付（票数判定不变；缺失不拦）
         const cos = similarityByIdForDelivery?.get(match.item.id)
-        if (cos != null && Number.isFinite(cos) && cos < HYBRID_CORROBORATED_DELIVERY_MIN_COSINE) {
-          // 纠错十四：区分性 content 标题类强命中豁免；仅拦弱标题词面 / bridge-only 佐证
-          const hasTitleClassContentStrong =
-            contentTerms &&
-            contentTerms.length > 0 &&
-            distinctiveContentCompactHasTitleClassHit(match.item, contentTerms, distinctivenessOpts)
-          if (!hasTitleClassContentStrong) {
-            return false
-          }
+        if (
+          cos != null &&
+          Number.isFinite(cos) &&
+          cos < HYBRID_CORROBORATED_DELIVERY_MIN_COSINE &&
+          !itemPassesCorroboratedLowCosineDeliveryExemption(
+            match.item,
+            contentTerms,
+            cos,
+            HYBRID_CORROBORATED_DELIVERY_MIN_COSINE,
+            {
+              ...(corroborationOpts ?? {}),
+              ...(bridgeTerms && bridgeTerms.length > 0 ? { bridgeTerms } : {})
+            }
+          )
+        ) {
+          return false
         }
         return true
       })
@@ -587,11 +594,42 @@ export function buildRecallResult(
 
   const pool = buildRankedRecallPool(groups, { withTopConflictFilter: true })
   const head = pool[0] ?? best
+  const poolIds = new Set(pool.map(match => match.item.id))
+  const alsoPossible = pool.slice(1)
+  // 纠错十五 · X-06：类型硬门后池未满 PAGE_SIZE 时，同类型 cos≥0.60 仅补 alsoPossible，不夺 topPick
+  if (
+    applyTypeSelection &&
+    typeAnchor &&
+    matchesObjectTypeForHardGate &&
+    pool.length < RECALL_RESULT_PAGE_SIZE &&
+    similarityByIdForDelivery &&
+    similarityByIdForDelivery.size > 0
+  ) {
+    const semanticFloor = HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
+    for (const candidate of typeConstrainedGroups) {
+      if (poolIds.has(candidate.item.id)) {
+        continue
+      }
+      const cos = similarityByIdForDelivery.get(candidate.item.id) ?? 0
+      if (cos < semanticFloor) {
+        continue
+      }
+      if (!matchesObjectTypeForHardGate(candidate.item, typeAnchor)) {
+        continue
+      }
+      alsoPossible.push(candidate)
+      poolIds.add(candidate.item.id)
+      if (pool.length + alsoPossible.length >= RECALL_RESULT_PAGE_SIZE) {
+        break
+      }
+    }
+  }
+  const totalRankedCount = pool.length + alsoPossible.length
   return {
     outcome: 'top_pick',
     topPick: head,
-    alsoPossible: pool.slice(1),
-    totalRankedCount: pool.length,
+    alsoPossible,
+    totalRankedCount,
     clue,
     ...(topic ? { topic } : {})
   }

@@ -10,6 +10,10 @@ import {
   stripGroundedSurfacesFromTerms
 } from '@/core/recall/understand/ground-llm-parse-slots'
 import { shouldReclassifyQuestionAsRecall } from '@/core/recall/understand/reclassify-question-as-recall'
+import {
+  salvageCjkContentTokensFromClue,
+  salvageLatinEntityTokensFromClue
+} from '@/core/recall/understand/should-bypass-non-recall-for-vault-hit'
 import { normalizeRecallText } from '@/core/recall/keyword-filter'
 import { reconcilePositiveAndExcludeTerms } from '@/core/recall/exclude-content-terms'
 import {
@@ -407,6 +411,26 @@ export function mapLlmProposalToParsedClue(
   const hasContent = contentTerms.length > 0
   const typeAnchor = hasObject ? objectTypes[0] : undefined
   const certainty = mapProposalCertainty(proposal)
+
+  // 纠错十五：问句 intent 槽位掏空时打捞主题锚，供改判与 contentTerms 回写
+  if (proposal.intent === 'question' && contentTerms.length === 0) {
+    const seenSalvage = new Set<string>()
+    const salvagedTopic: string[] = []
+    for (const token of [
+      ...salvageCjkContentTokensFromClue(clue),
+      ...salvageLatinEntityTokensFromClue(clue)
+    ]) {
+      const folded = normalizeRecallText(token)
+      if (!folded || seenSalvage.has(folded)) {
+        continue
+      }
+      seenSalvage.add(folded)
+      salvagedTopic.push(folded)
+    }
+    if (salvagedTopic.length > 0) {
+      contentTerms = salvagedTopic
+    }
+  }
 
   // 问句式召回护栏：已有具体槽位 + 找回锚 → 改判 recall，清空 assistantReply
   const reclassifyAsRecall = shouldReclassifyQuestionAsRecall({

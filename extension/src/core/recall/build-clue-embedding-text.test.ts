@@ -36,6 +36,22 @@ describe('buildClueEmbeddingText', () => {
     ).toBe('数学 video')
   })
 
+  it('仅 CJK 锚点时并入至多 3 个拉丁 bridge', () => {
+    const parsed = {
+      raw: '南极科考站生活',
+      contentTerms: ['南极', '科考'],
+      bridgeTerms: ['antarctica', 'station', 'life', 'polar'],
+      confidence: 'high'
+    } as ParsedRecallClue
+    expect(
+      buildClueEmbeddingText({
+        effectiveClue: '南极科考站生活',
+        parsed,
+        rawClue: '南极科考站生活'
+      })
+    ).toBe('南极 科考 antarctica station life')
+  })
+
   it('无 contentTerms 时退回 effectiveClue', () => {
     expect(
       buildClueEmbeddingText({

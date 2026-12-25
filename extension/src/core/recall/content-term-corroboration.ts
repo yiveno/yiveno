@@ -184,6 +184,9 @@ export const CONTENT_TERM_HIGH_DF_COVERAGE_MAX = 0.25
 /** 启用高 df 硬阈值的最小语料规模。 */
 export const CONTENT_TERM_HIGH_DF_MIN_CORPUS = 8
 
+/** 低覆盖率词豁免同桶 0.75 相对截断：df/nDoc ≤ 此值且 score&gt;0 仍进区分核（纠错十五）。 */
+export const CONTENT_TERM_LOW_DF_COVERAGE_EXEMPT = 0.1
+
 /** 从 df 表取词面文档频（缺键视为 0）。 */
 function dfOfTerm(term: string, dfMap: ReadonlyMap<string, number> | undefined): number {
   if (!dfMap) {
@@ -307,7 +310,10 @@ export function selectDistinctiveContentTerms(
           const presentMax = Math.max(...present.map(row => row.score))
           const presentThreshold = presentMax * 0.75
           for (const row of present) {
-            if (row.score >= presentThreshold) {
+            if (
+              row.score >= presentThreshold ||
+              (row.df > 0 && nDoc > 0 && row.df / nDoc <= CONTENT_TERM_LOW_DF_COVERAGE_EXEMPT)
+            ) {
               distinctive.push(row.term)
             }
           }
@@ -320,7 +326,13 @@ export function selectDistinctiveContentTerms(
       }
       const threshold = bucketMax * 0.75
       for (const row of bucket) {
-        if (row.score >= threshold) {
+        if (
+          row.score >= threshold ||
+          (row.df > 0 &&
+            nDoc > 0 &&
+            row.df / nDoc <= CONTENT_TERM_LOW_DF_COVERAGE_EXEMPT &&
+            row.score > 0)
+        ) {
           distinctive.push(row.term)
         }
       }
@@ -576,10 +588,60 @@ function isStrongCorroborationField(fieldName: string, fieldText: string): boole
  */
 const TITLE_CLASS_CORROBORATION_FIELDS = new Set(['title', 'pageTitle', 'excerptTitle', 'summary'])
 
-/** 区分性 bridge 在标题类紧凑字段上的命中词数（纠错十三 · 缺席核强出口计票）。 */
-function countDistinctiveBridgeTitleClassCompactHits(
+/** 单桥侧门计票：不含 summary，防 strength+plan 分字段凑门（纠错十五）。 */
+const BRIDGE_SINGLE_EXIT_TITLE_FIELDS = new Set(['title', 'pageTitle', 'excerptTitle'])
+
+/**
+ * 长正文（&gt; 强佐证长度上限）是否精确命中至少两个内容词的连续短语（纠错十五）。
+ * 单词子串偶撞不构成强佐证；须相邻多词或含空白的多词 term。
+ */
+export function longBodyExactMultiContentPhraseHit(
+  item: MemoryItem,
+  contentTerms: readonly string[]
+): boolean {
+  const normalized = normalizeContentTermsForCorroboration(contentTerms)
+  if (normalized.length === 0) {
+    return false
+  }
+  // 短语豁免看线索侧多词面，不靠区分核截断（避免「南极」被相对长度切掉后对不上「南极科考站」）
+  const phrasePieces = normalized
+    .map(term => compactRecallText(term))
+    .filter(piece => piece.length >= 2)
+  if (phrasePieces.length === 0) {
+    return false
+  }
+  const multiWordTerm = phrasePieces.find(piece => /\s/.test(piece) || piece.length >= 6)
+  const fields = collectFilterIndexFields(item)
+  for (const field of fields) {
+    if (!BODY_CORROBORATION_FIELDS.has(field.field)) {
+      continue
+    }
+    if (field.text.trim().length <= STRONG_CORROBORATION_BODY_MAX_CHARS) {
+      continue
+    }
+    const compactHay = compactRecallText(field.text)
+    if (!compactHay) {
+      continue
+    }
+    if (multiWordTerm && compactHay.includes(multiWordTerm)) {
+      return true
+    }
+    for (let i = 0; i < phrasePieces.length - 1; i += 1) {
+      const left = phrasePieces[i]!
+      const right = phrasePieces[i + 1]!
+      const joined = `${left}${right}`
+      if (joined.length >= 4 && compactHay.includes(joined)) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+function countDistinctiveBridgeCompactHitsOnFieldSet(
   item: MemoryItem,
   bridgeTerms: readonly string[],
+  fieldSet: ReadonlySet<string>,
   options?: {
     termDocumentFrequency?: ReadonlyMap<string, number>
     corpusDocumentCount?: number
@@ -589,12 +651,29 @@ function countDistinctiveBridgeTitleClassCompactHits(
   return distinctiveBridge.filter(term => {
     const fields = collectFilterIndexFields(item)
     return fields.some(field => {
-      if (!TITLE_CLASS_CORROBORATION_FIELDS.has(field.field)) {
+      if (!fieldSet.has(field.field)) {
         return false
       }
       return indexFieldCorroboratesTerm(field.field, field.text, term)
     })
   }).length
+}
+
+/** 区分性 bridge 在标题类紧凑字段上的命中词数（纠错十三 · 缺席核强出口计票）。 */
+function countDistinctiveBridgeTitleClassCompactHits(
+  item: MemoryItem,
+  bridgeTerms: readonly string[],
+  options?: {
+    termDocumentFrequency?: ReadonlyMap<string, number>
+    corpusDocumentCount?: number
+  }
+): number {
+  return countDistinctiveBridgeCompactHitsOnFieldSet(
+    item,
+    bridgeTerms,
+    TITLE_CLASS_CORROBORATION_FIELDS,
+    options
+  )
 }
 
 /** 区分性 content 紧凑命中是否至少落在一个标题类字段（纠错九 · 禁纯 note 撑强出口）。 */
@@ -771,8 +850,11 @@ export function shouldApplyContentCoverageStrongGate(
   return corpusDocumentCount >= CONTENT_TERM_HIGH_DF_MIN_CORPUS && cjkAbsentDistinctiveCount >= 2
 }
 
-/** 归一化 content 是否全员在库缺席（df=0）；无 df 路径恒 false。 */
-function normalizedContentTermsAllAbsentInCorpus(
+/**
+ * 区分核是否全员库内缺席（df=0）；空核时回退归一化词全员缺席。
+ * 高 df 泛词不进核，故「计划」等在库时本函数为 false（XN-27 混合缺席仍关单桥）。
+ */
+export function allDistinctiveContentTermsAbsentInCorpus(
   contentTerms: readonly string[],
   options?: {
     termDocumentFrequency?: ReadonlyMap<string, number>
@@ -786,7 +868,17 @@ function normalizedContentTermsAllAbsentInCorpus(
   if (!useDf || normalized.length === 0) {
     return false
   }
-  return normalized.every(term => dfOfTerm(term, dfMap) <= 0)
+  const distinctive = selectDistinctiveContentTerms(normalized, options)
+  const termsToCheck =
+    distinctive.length > 0
+      ? distinctive
+      : normalized.every(term => dfOfTerm(term, dfMap) <= 0)
+        ? normalized
+        : []
+  if (termsToCheck.length === 0) {
+    return false
+  }
+  return termsToCheck.every(term => dfOfTerm(term, dfMap) <= 0)
 }
 
 function minDistinctiveCompactHitsForBucket(
@@ -859,6 +951,14 @@ export function minDistinctiveCompactHitsForStrongDelivery(
     const bucketTerms = (script: 'latin' | 'cjk' | 'other') =>
       termsInPlay.filter(term => contentTermPrimaryScript(term) === script)
 
+    const bucketHasInVaultDistinctive = (script: 'latin' | 'cjk' | 'other') => {
+      const bucket = bucketTerms(script)
+      return bucket.some(term => dfOfTerm(term, dfMap) > 0)
+    }
+    const hasQualifiedInVaultBucket = (['latin', 'cjk', 'other'] as const).some(script =>
+      bucketHasInVaultDistinctive(script)
+    )
+
     let required = 1
     for (const script of ['latin', 'cjk', 'other'] as const) {
       const bucket = bucketTerms(script)
@@ -868,6 +968,10 @@ export function minDistinctiveCompactHitsForStrongDelivery(
       const bucketAbsent = bucket.filter(term => dfOfTerm(term, dfMap) <= 0).length
       const bucketInVault = bucket.filter(term => dfOfTerm(term, dfMap) > 0).length
       if (bucketAbsent === 0) {
+        continue
+      }
+      const fullyAbsentBucket = bucketAbsent === bucket.length
+      if (fullyAbsentBucket && hasQualifiedInVaultBucket) {
         continue
       }
       required = Math.max(
@@ -1125,6 +1229,69 @@ export function countItemContentTermCorroboration(
  * **noteMatches：** 生产开关关。入池仍可由 {@link countItemContentTermCorroboration}
  * 短路放行；**本函数不**因 noteMatches 无条件抬强出口——避免未来开启时缺席核/伴随词绕门。
  */
+/**
+ * corroborated 交付路径在 cos 已知且 &lt; {@link HYBRID_CORROBORATED_DELIVERY_MIN_COSINE} 时是否仍可交付（纠错十五收紧）。
+ * 须先过 {@link minDistinctiveCompactHitsForStrongDelivery}；再满足其一：区分性 content 标题类、标题类 bridge≥2、长正文精确多词短语。
+ */
+export function itemPassesCorroboratedLowCosineDeliveryExemption(
+  item: MemoryItem,
+  contentTerms: readonly string[] | undefined,
+  cosine: number,
+  corroboratedMinCosine: number,
+  options?: ContentTermCorroborationOptions
+): boolean {
+  if (!Number.isFinite(cosine) || cosine >= corroboratedMinCosine) {
+    return true
+  }
+  const content = normalizeContentTermsForCorroboration(contentTerms)
+  const bridge = normalizeContentTermsForCorroboration(options?.bridgeTerms)
+  if (content.length === 0 && bridge.length === 0) {
+    return true
+  }
+  const distinctivenessOpts =
+    options?.termDocumentFrequency && options.corpusDocumentCount != null
+      ? {
+          termDocumentFrequency: options.termDocumentFrequency,
+          corpusDocumentCount: options.corpusDocumentCount
+        }
+      : undefined
+  const counts = countItemContentTermCorroboration(item, content, undefined, options)
+  const cjkAbsent = countCjkAbsentDistinctiveCoreTerms(content, distinctivenessOpts)
+  const minHitsOpts =
+    options?.termDocumentFrequency != null
+      ? { contentTerms: content, termDocumentFrequency: options.termDocumentFrequency }
+      : undefined
+  const minContentHits = minDistinctiveCompactHitsForStrongDelivery(
+    counts.distinctiveTotalCount,
+    counts.absentDistinctiveCount,
+    options?.corpusDocumentCount,
+    cjkAbsent,
+    minHitsOpts
+  )
+  let effectiveCompact = counts.distinctiveCompactHitCount
+  if (effectiveCompact < minContentHits && longBodyExactMultiContentPhraseHit(item, content)) {
+    effectiveCompact = minContentHits
+  }
+  if (effectiveCompact < minContentHits) {
+    return false
+  }
+  if (distinctiveContentCompactHasTitleClassHit(item, content, distinctivenessOpts)) {
+    return true
+  }
+  const contentAbsent = counts.absentDistinctiveCount
+  const bridgeCompactTitle =
+    contentAbsent >= 1
+      ? countDistinctiveBridgeTitleClassCompactHits(item, bridge, distinctivenessOpts)
+      : counts.distinctiveBridgeCompactHitCount
+  if (bridgeCompactTitle >= 2) {
+    return true
+  }
+  if (longBodyExactMultiContentPhraseHit(item, content)) {
+    return true
+  }
+  return false
+}
+
 export function itemHasStrongDeliveryCorroboration(
   item: MemoryItem,
   contentTerms: readonly string[] | undefined,
@@ -1164,7 +1331,14 @@ export function itemHasStrongDeliveryCorroboration(
   )
   const contentAbsent = counts.absentDistinctiveCount
   const nDoc = options?.corpusDocumentCount ?? 0
-  if (counts.distinctiveCompactHitCount >= minContentHits) {
+  let effectiveDistinctiveCompactHits = counts.distinctiveCompactHitCount
+  if (
+    effectiveDistinctiveCompactHits < minContentHits &&
+    longBodyExactMultiContentPhraseHit(item, content)
+  ) {
+    effectiveDistinctiveCompactHits = minContentHits
+  }
+  if (effectiveDistinctiveCompactHits >= minContentHits) {
     const needsTitleOnContent =
       shouldApplyContentCoverageStrongGate(nDoc, counts.distinctiveTotalCount, cjkAbsent) &&
       contentAbsent >= 1
@@ -1198,11 +1372,17 @@ export function itemHasStrongDeliveryCorroboration(
     if (bridgeCompact >= minBridgeHits) {
       return true
     }
-    // 纠错十四：全员缺席且缺席核恰为 2 时，允许标题类 bridge≥1+强语义；混合缺席仍关单桥
+    // 纠错十五：缺席核恰为 2 且区分核全员缺席 → 头线单桥 + 强语义（absent≥3 仍须双桥或双头线桥）
+    const bridgeStrictTitle = countDistinctiveBridgeCompactHitsOnFieldSet(
+      item,
+      bridge,
+      BRIDGE_SINGLE_EXIT_TITLE_FIELDS,
+      distinctivenessOpts
+    )
     if (
       contentAbsent === 2 &&
-      normalizedContentTermsAllAbsentInCorpus(content, distinctivenessOpts) &&
-      bridgeCompact >= 1 &&
+      allDistinctiveContentTermsAbsentInCorpus(content, distinctivenessOpts) &&
+      bridgeStrictTitle >= 1 &&
       counts.strongSemantic
     ) {
       return true

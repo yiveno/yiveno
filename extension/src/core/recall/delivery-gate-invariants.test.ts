@@ -17,6 +17,7 @@ import {
   buildRecallResult
 } from '@/core/recall/build-recall-result'
 import {
+  allDistinctiveContentTermsAbsentInCorpus,
   buildContentTermDocumentFrequency,
   computeDistinctiveContentMeta,
   contentTermIdf,
@@ -27,6 +28,8 @@ import {
   CONTENT_TERM_HIGH_DF_MIN_CORPUS,
   itemCorroboratesContentTerms,
   itemHasStrongDeliveryCorroboration,
+  itemPassesCorroboratedLowCosineDeliveryExemption,
+  longBodyExactMultiContentPhraseHit,
   selectDistinctiveContentTerms
 } from '@/core/recall/content-term-corroboration'
 import {
@@ -2837,5 +2840,270 @@ describe('纠错十四 · 覆盖率可达 / 跨语言单桥 / 0.45 标题豁免'
         strongSemanticItemIds: new Set([withNote.id])
       })
     ).toBe(false)
+  })
+})
+
+describe('纠错十五 · useBucketMin / 单桥 / 0.45 收紧 / X-06 / 短语', () => {
+  const fillers = (offset: number, count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      bookmark({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-${(offset + i).toString(16).padStart(12, '0')}`,
+        title: `corpus filler ${offset + i}`,
+        url: `https://example.com/fill-${offset + i}`
+      })
+    )
+
+  it('APA 混脚本 |D|=3：在库 apa + 全缺席中文桶不抬 minHits → 强出口 true', () => {
+    const apa = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1500',
+      title: 'APA Formatting and Style Guide',
+      url: 'https://owl.purdue.edu/owl/apa_style'
+    })
+    const contentTerms = ['apa', 'style', '引用格式']
+    const corpus = [...fillers(0x1500, 99), apa]
+    const dfPack = buildContentTermDocumentFrequency(corpus, contentTerms, [])
+    expect(dfPack.termDocumentFrequency.get('apa') ?? 0).toBeGreaterThanOrEqual(1)
+    expect(dfPack.termDocumentFrequency.get('引用格式') ?? 0).toBe(0)
+    expect(
+      computeDistinctiveContentMeta(contentTerms, dfPack).distinctiveTotalCount
+    ).toBeGreaterThanOrEqual(3)
+    expect(
+      minDistinctiveCompactHitsForStrongDelivery(
+        3,
+        computeDistinctiveContentMeta(contentTerms, dfPack).absentDistinctiveCount,
+        dfPack.corpusDocumentCount,
+        2,
+        { contentTerms, termDocumentFrequency: dfPack.termDocumentFrequency }
+      )
+    ).toBe(1)
+    expect(
+      itemHasStrongDeliveryCorroboration(apa, contentTerms, undefined, {
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount
+      })
+    ).toBe(true)
+  })
+
+  it('mars 单脚本双缺席：仅泛词长正文 → false（对照 XN-27 栏）', () => {
+    const weak = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1501',
+      title: 'Space exploration overview',
+      text: 'Missions and orbits without the named settlement targets in this overview paragraph.'
+    })
+    const contentTerms = ['mars', 'colony']
+    const dfPack = buildContentTermDocumentFrequency(
+      [...fillers(0x1510, 100), weak],
+      contentTerms,
+      []
+    )
+    expect(
+      itemHasStrongDeliveryCorroboration(weak, contentTerms, undefined, {
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount
+      })
+    ).toBe(false)
+  })
+
+  it('蚂蚁三核全员缺席：单 bridge 标题 + 强语义 → true；XN-27 混合缺席单桥 → false', () => {
+    const antDoc = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1502',
+      title: 'Ant colony cooperation field notes',
+      text: 'Short body.'
+    })
+    const contentTerms = ['蚂蚁', '群落', '分工']
+    const bridgeTerms = ['ant', 'colony', 'cooperation']
+    const dfPack = buildContentTermDocumentFrequency(
+      [...fillers(0x1520, 99), antDoc],
+      contentTerms,
+      bridgeTerms
+    )
+    expect(
+      allDistinctiveContentTermsAbsentInCorpus(contentTerms, {
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount
+      })
+    ).toBe(true)
+    expect(
+      itemHasStrongDeliveryCorroboration(antDoc, contentTerms, undefined, {
+        bridgeTerms,
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount,
+        strongSemanticItemIds: new Set([antDoc.id])
+      })
+    ).toBe(true)
+
+    const wall = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1503',
+      title: 'Wall sits',
+      text: 'Office ergonomics.'
+    })
+    const xnContent = ['健身房', '力量训练', '计划']
+    const xnBridge = ['gym', 'strength', 'training', 'plan']
+    const planNoise = Array.from({ length: 3 }, (_, i) =>
+      bookmark({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-${(0x1530 + i).toString(16).padStart(12, '0')}`,
+        title: `训练计划模板 ${i}`,
+        url: `https://example.com/plan-${i}`
+      })
+    )
+    const xnDf = buildContentTermDocumentFrequency(
+      [...fillers(0x1540, 96), wall, ...planNoise],
+      xnContent,
+      xnBridge
+    )
+    expect(xnDf.termDocumentFrequency.get('计划') ?? 0).toBeGreaterThanOrEqual(1)
+    expect(
+      allDistinctiveContentTermsAbsentInCorpus(xnContent, {
+        termDocumentFrequency: xnDf.termDocumentFrequency,
+        corpusDocumentCount: xnDf.corpusDocumentCount
+      })
+    ).toBe(false)
+    expect(
+      itemHasStrongDeliveryCorroboration(wall, xnContent, undefined, {
+        bridgeTerms: xnBridge,
+        termDocumentFrequency: xnDf.termDocumentFrequency,
+        corpusDocumentCount: xnDf.corpusDocumentCount,
+        strongSemanticItemIds: new Set([wall.id])
+      })
+    ).toBe(false)
+  })
+
+  it('df=4/nDoc=100 低覆盖率词仍进区分核', () => {
+    const contentTerms = ['alpha', 'beta', 'gamma', 'omega']
+    const nDoc = 100
+    const termDocumentFrequency = new Map([
+      ['alpha', 40],
+      ['beta', 40],
+      ['gamma', 40],
+      ['omega', 4]
+    ])
+    expect(
+      selectDistinctiveContentTerms(contentTerms, {
+        termDocumentFrequency,
+        corpusDocumentCount: nDoc
+      })
+    ).toContain('omega')
+  })
+
+  it('长摘录：相邻多词短语过；单词偶撞仍拦', () => {
+    const phraseBody = [
+      'Packing lists, weather apps, tickets, laundry, hobbies. ',
+      'The team discussed 南极科考站 logistics during a long unrelated weekend diary. ',
+      'More filler about groceries and transit schedules without further polar terms.'
+    ].join('')
+    const phraseHit = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1508',
+      title: 'Travel diary',
+      text: phraseBody
+    })
+    const contentTerms = ['南极', '科考站']
+    expect(longBodyExactMultiContentPhraseHit(phraseHit, contentTerms)).toBe(true)
+    expect(
+      buildRecallResult(
+        '南极科考站长文',
+        [{ item: phraseHit, score: 30, matchedFields: ['textExcerpt'] }],
+        {
+          contentTerms
+        }
+      ).outcome
+    ).toBe('top_pick')
+
+    const singleBump = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1509',
+      title: 'Weekend travel notes',
+      text: [
+        'A long diary about packing lists, weather apps, museum tickets, and weekend plans. ',
+        'Someone mentioned 南极 in a footnote while describing a documentary on nature channels. ',
+        'The rest of the page is about grocery shopping, laundry, and unrelated hobbies only.'
+      ].join('')
+    })
+    expect(longBodyExactMultiContentPhraseHit(singleBump, ['南极'])).toBe(false)
+    expect(
+      buildRecallResult(
+        '南极科考站长文',
+        [{ item: singleBump, score: 30, matchedFields: ['textExcerpt'] }],
+        {
+          contentTerms: ['南极']
+        }
+      ).outcome
+    ).toBe('no_match')
+  })
+
+  it('0.45 豁免须过 minHits；不足 minHits 的低 cos 仍拦', () => {
+    const hit = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa150a',
+      title: 'APA Formatting and Style Guide',
+      url: 'https://owl.purdue.edu/owl/apa'
+    })
+    const contentTerms = ['apa', 'style', '引用格式']
+    const dfPack = buildContentTermDocumentFrequency(
+      [...fillers(0x1560, 99), hit],
+      contentTerms,
+      []
+    )
+    expect(
+      itemPassesCorroboratedLowCosineDeliveryExemption(hit, contentTerms, 0.4, 0.45, {
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount
+      })
+    ).toBe(true)
+    const weak = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa150b',
+      title: 'Urban life weekly',
+      url: 'https://example.com/urban'
+    })
+    expect(
+      itemPassesCorroboratedLowCosineDeliveryExemption(weak, contentTerms, 0.4, 0.45, {
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount
+      })
+    ).toBe(false)
+  })
+
+  it('X-06：类型硬门池未满时 cos0.60 补 alsoPossible；cos0.58 不补', () => {
+    const songA = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa150c',
+      title: '五月天 - 温柔',
+      url: 'https://music.example.com/a',
+      tags: ['song']
+    })
+    const songB = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa150d',
+      title: '成名在望 · live',
+      url: 'https://music.example.com/b',
+      tags: ['song']
+    })
+    const groups: RecallMatch[] = [
+      { item: songA, score: RECALL_TOP_PICK_MIN_SCORE + 12, matchedFields: ['title'] },
+      { item: songB, score: RECALL_TOP_PICK_MIN_SCORE + 4, matchedFields: ['title', 'tags'] }
+    ]
+    const withHigh = buildRecallResult('五月天的歌', groups, {
+      contentTerms: ['五月天'],
+      objectTypes: ['song'],
+      typeAnchor: 'song',
+      typeHardGateApplied: true,
+      matchesObjectType: memoryItemMatchesObjectType,
+      matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate,
+      semanticSimilarityById: new Map([
+        [songA.id, 0.72],
+        [songB.id, 0.62]
+      ])
+    })
+    expect(withHigh.outcome).toBe('top_pick')
+    expect(withHigh.alsoPossible.map(m => m.item.id)).toContain(songB.id)
+
+    const withLow = buildRecallResult('五月天的歌', groups, {
+      contentTerms: ['五月天'],
+      objectTypes: ['song'],
+      typeAnchor: 'song',
+      typeHardGateApplied: true,
+      matchesObjectType: memoryItemMatchesObjectType,
+      matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate,
+      semanticSimilarityById: new Map([
+        [songA.id, 0.72],
+        [songB.id, 0.58]
+      ])
+    })
+    expect(withLow.alsoPossible.map(m => m.item.id)).not.toContain(songB.id)
   })
 })

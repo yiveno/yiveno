@@ -103,6 +103,26 @@ describe('mapLlmProposalToParsedClue · 问句式召回护栏', () => {
     expect(parsed.contentTerms.length).toBeGreaterThan(0)
   })
 
+  it('问句槽掏空但线索可打捞主题 + 找回锚 → 改判并写回 contentTerms', () => {
+    const clue = '之前看过一篇讲迁徙的文章是哪个来着'
+    const parsed = mapLlmProposalToParsedClue(
+      clue,
+      {
+        timeLabel: null,
+        objectTypes: null,
+        contentTerms: [],
+        confidence: 'medium',
+        intent: 'question',
+        assistantReply: '候鸟迁徙很有意思……'
+      },
+      PARSE_GOLD_NOW_MS
+    )
+    expect(parsed.intent ?? 'recall').toBe('recall')
+    expect(parsed.contentTerms.length).toBeGreaterThan(0)
+    expect(parsed.contentTerms.some(term => term.includes('迁徙'))).toBe(true)
+    expect(parsed.assistantReply).toBeUndefined()
+  })
+
   it('真事实问题仍保留 question + assistantReply', () => {
     const parsed = mapLlmProposalToParsedClue(
       '谁写了红楼梦',
