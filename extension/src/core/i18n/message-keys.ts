@@ -1299,6 +1299,8 @@ export const MESSAGE_KEYS = [
   'vault_empty_excerpts_title',
   'vault_excerpt_media_repair_action',
   'vault_excerpt_media_repair_cancel',
+  'vault_excerpt_media_repair_cloud_pulling',
+  'vault_excerpt_media_repair_cloud_pulling_aria',
   'vault_excerpt_media_repair_progress',
   'vault_excerpt_media_repair_progress_aria',
   'vault_excerpt_media_repair_prompt',

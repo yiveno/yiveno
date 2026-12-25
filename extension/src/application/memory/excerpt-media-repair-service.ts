@@ -9,8 +9,12 @@ import {
   inventoryExcerptMediaRepairNeeds,
   type ExcerptMediaRepairInventory
 } from '@/application/memory/inventory-excerpt-media-repair'
+import { isCloudMediaPullInFlight } from '@/core/memory/excerpt-media-repair-prompt-visibility'
 import { memoryItemService } from '@/application/memory/memory-item-service'
+import { countDueCloudDownloadRefs } from '@/application/sync/count-due-cloud-download-refs'
+import { isSyncRuntimeRunningFresh } from '@/core/identity/sync-status-view'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
+import { getSyncRuntime } from '@/infrastructure/identity/sync-runtime-service'
 import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
 import {
   MEMORY_MEDIA_SOFT_QUOTA_BYTES,
@@ -45,6 +49,11 @@ export type ExcerptMediaRepairInventoryResult = {
   imageCount: number
   fromCache: boolean
   vaultRevision: number
+  /**
+   * 云端媒体拉回未排空（新鲜 sync running 且仍见缺口，或 due cloud_pending/cloud_fetching > 0）。
+   * 为真时 Vault 抑制「存本机」提示，改显拉回中。
+   */
+  cloudMediaPullInFlight: boolean
 }
 
 export type ExcerptMediaRepairProgress = {
@@ -111,6 +120,22 @@ async function writeInventoryCacheWithFingerprint(input: {
   })
 }
 
+/** 拉回在途：新鲜 sync running（且盘点仍见缺口）或 due 云下拉计数 > 0。 */
+async function computeCloudMediaPullInFlight(
+  ownerId: string,
+  excerptCount: number
+): Promise<boolean> {
+  const runtime = await getSyncRuntime()
+  const syncRuntimeRunningFresh = isSyncRuntimeRunningFresh(runtime, Date.now())
+  const refs = await memoryMediaRepository.listRefsByOwner(ownerId)
+  const dueCloudDownloadCount = countDueCloudDownloadRefs(refs)
+  return isCloudMediaPullInFlight({
+    syncRuntimeRunningFresh,
+    dueCloudDownloadCount,
+    excerptCount
+  })
+}
+
 /** 全量扫描当前 owner 摘录（只读 IDB；无网络）。 */
 async function scanInventoryFresh(ownerId: string): Promise<ExcerptMediaRepairInventory> {
   const items = await memoryItemService.listAllActive({ type: 'text_excerpt' })
@@ -153,11 +178,16 @@ export async function getExcerptMediaRepairInventory(options?: {
       cached.vaultRevision === vaultRevision &&
       mediaMetaFingerprintsEqual(cached.mediaMetaFingerprint, mediaMetaFingerprint)
     ) {
+      const cloudMediaPullInFlight = await computeCloudMediaPullInFlight(
+        ownerId,
+        cached.excerptCount
+      )
       return {
         excerptCount: cached.excerptCount,
         imageCount: cached.imageCount,
         fromCache: true,
-        vaultRevision
+        vaultRevision,
+        cloudMediaPullInFlight
       }
     }
   }
@@ -172,16 +202,22 @@ export async function getExcerptMediaRepairInventory(options?: {
     scannedAt: new Date().toISOString(),
     mediaMetaFingerprint
   })
+  const cloudMediaPullInFlight = await computeCloudMediaPullInFlight(
+    ownerId,
+    inventory.excerptCount
+  )
   logger.info('Memory', '存量媒体盘点完成', {
     excerptCount: inventory.excerptCount,
     imageCount: inventory.imageCount,
-    fromCache: false
+    fromCache: false,
+    cloudMediaPullInFlight
   })
   return {
     excerptCount: inventory.excerptCount,
     imageCount: inventory.imageCount,
     fromCache: false,
-    vaultRevision
+    vaultRevision,
+    cloudMediaPullInFlight
   }
 }
 

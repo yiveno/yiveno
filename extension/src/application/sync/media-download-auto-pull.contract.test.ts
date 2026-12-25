@@ -12,6 +12,10 @@ const waitMedia = readFileSync(
   resolve(import.meta.dirname, 'wait-media-queues-for-sync.ts'),
   'utf8'
 )
+const dueCount = readFileSync(
+  resolve(import.meta.dirname, 'count-due-cloud-download-refs.ts'),
+  'utf8'
+)
 const download = readFileSync(resolve(import.meta.dirname, 'media-byte-download.ts'), 'utf8')
 
 describe('media-download-auto-pull 契约', () => {
@@ -29,8 +33,9 @@ describe('media-download-auto-pull 契约', () => {
     expect(download).toContain('softGateRetry')
   })
 
-  it('wait 剩余计数含 cloud_fetching', () => {
-    expect(waitMedia).toContain("ref.status === 'cloud_fetching'")
+  it('wait 剩余计数含 cloud_fetching（共用 countDueCloudDownloadRefs）', () => {
+    expect(waitMedia).toContain('countDueCloudDownloadRefs')
     expect(waitMedia).toContain('media_download_retry')
+    expect(dueCount).toContain("ref.status === 'cloud_fetching'")
   })
 })

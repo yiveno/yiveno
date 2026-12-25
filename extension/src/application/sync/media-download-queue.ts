@@ -5,6 +5,7 @@
 import { MEMORY_MEDIA_CLOUD_DOWNLOAD_CONCURRENCY } from '@/infrastructure/indexeddb/memory-media-types'
 import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
 import { downloadCloudMediaRef } from '@/application/sync/media-byte-download'
+import { clearExcerptMediaRepairInventoryCache } from '@/infrastructure/storage/excerpt-media-repair-inventory-cache'
 import { logger } from '@/infrastructure/logging/logger'
 
 export const MEDIA_DOWNLOAD_ALARM_NAME = 'yiveno.media-byte-download' as const
@@ -55,6 +56,7 @@ export function kickMediaDownloadQueue(options?: { memoryItemId?: string }): voi
 
 async function drainMediaDownloadQueue(priorityMemoryItemId: string | null): Promise<void> {
   let scheduledRetry = false
+  let drainedWork = false
   const priority = priorityMemoryItemId != null ? new Set([priorityMemoryItemId]) : undefined
   // 回收卡死的 cloud_fetching（门禁软退 / SW 中断）；再认领 cloud_pending
   try {
@@ -76,6 +78,7 @@ async function drainMediaDownloadQueue(priorityMemoryItemId: string | null): Pro
     if (batch.length === 0) {
       break
     }
+    drainedWork = true
     await Promise.all(
       batch.map(async ref => {
         const outcome = await downloadCloudMediaRef(ref)
@@ -84,6 +87,16 @@ async function drainMediaDownloadQueue(priorityMemoryItemId: string | null): Pro
         }
       })
     )
+  }
+  // 实际下拉过后清盘点缓存 → Vault 修复条经 session onChanged 重探（不靠固定延时）
+  if (drainedWork) {
+    try {
+      await clearExcerptMediaRepairInventoryCache()
+    } catch (error) {
+      logger.warn('MemorySync', '媒体下拉排空后清修复盘点缓存失败', {
+        error: error instanceof Error ? error.message : String(error)
+      })
+    }
   }
   if (scheduledRetry) {
     await scheduleMediaDownloadAlarm(0.5)

@@ -2584,6 +2584,12 @@
   "vault_excerpt_media_repair_prompt": {
     "message": "$1 excerpts still have images that aren’t saved on this device ($2 images). Tap once to save them one by one."
   },
+  "vault_excerpt_media_repair_cloud_pulling": {
+    "message": "Bringing images from the cloud onto this device…"
+  },
+  "vault_excerpt_media_repair_cloud_pulling_aria": {
+    "message": "Bringing excerpt images from the cloud onto this device"
+  },
   "vault_excerpt_media_repair_action": {
     "message": "Save local"
   },

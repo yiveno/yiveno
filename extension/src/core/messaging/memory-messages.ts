@@ -646,6 +646,8 @@ export type GetExcerptMediaRepairInventorySuccessResponse = {
   imageCount: number
   fromCache: boolean
   vaultRevision: number
+  /** 云端媒体拉回未排空时为 true（抑制手动存本机提示） */
+  cloudMediaPullInFlight: boolean
 }
 
 export type StartExcerptMediaRepairSuccessResponse = {

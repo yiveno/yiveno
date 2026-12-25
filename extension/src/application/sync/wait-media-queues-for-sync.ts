@@ -10,6 +10,7 @@ import { getAccountBinding } from '@/infrastructure/identity/local-profile-servi
 import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service'
 import { getSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
 import { isProActiveFromSnapshot } from '@/infrastructure/identity/subscription-service'
+import { countDueCloudDownloadRefs } from '@/application/sync/count-due-cloud-download-refs'
 import { downloadCloudMediaRef } from '@/application/sync/media-byte-download'
 import { runMediaRefPullRound } from '@/application/sync/media-byte-sync-pull'
 import {
@@ -95,27 +96,6 @@ async function readGate(ownerId: string): Promise<GateSnapshot & { ownerId: stri
   }
 }
 
-function countDueCloudPendingRefs(
-  refs: Awaited<ReturnType<typeof memoryMediaRepository.listRefsByOwner>>
-): number {
-  const nowIso = new Date().toISOString()
-  let n = 0
-  for (const ref of refs) {
-    if (ref.deletedAt != null || ref.blobSha256 == null) {
-      continue
-    }
-    // 进行中也计入剩余，避免 wait 误以为已排空
-    if (ref.status === 'cloud_fetching') {
-      n += 1
-      continue
-    }
-    if (ref.status === 'cloud_pending' && (ref.nextRetryAt == null || ref.nextRetryAt <= nowIso)) {
-      n += 1
-    }
-  }
-  return n
-}
-
 /** 全量待传变体数 + 云 pending 下拉 ref 数（认领队列；只读计数）。 */
 export async function measureMediaSyncQueueWork(
   ownerId: string,
@@ -123,7 +103,7 @@ export async function measureMediaSyncQueueWork(
 ): Promise<MediaSyncQueueWorkSnapshot> {
   const uploadBatch = await collectMediaUploadWork(ownerId, 10_000, options)
   const refs = await memoryMediaRepository.listRefsByOwner(ownerId)
-  const downloadPending = countDueCloudPendingRefs(refs)
+  const downloadPending = countDueCloudDownloadRefs(refs)
   const uploading = snapshotMediaUploadingSha256().size
   const uploadPending = uploadBatch.length
   return {

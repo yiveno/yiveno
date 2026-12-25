@@ -183,6 +183,7 @@ describe('excerpt-media-repair-service', () => {
     const inv = await getExcerptMediaRepairInventory()
     expect(inv.excerptCount).toBe(1)
     expect(inv.imageCount).toBe(1)
+    expect(inv.cloudMediaPullInFlight).toBe(false)
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
