@@ -1,16 +1,24 @@
 /**
  * 亲写偏好 + 书签附注 asset 通道：对齐四象限 + 日常增量 LWW（ADR-033 批 B/C）。
- * 与摘录同队列串行；失败不关同步总开关、不回滚摘录。
+ * 与摘录同队列串行；瞬时失败不关同步总开关、不回滚摘录。
+ * 401 / 403 pro_required 与摘录同口径联动（P1-08）。
  * 写 IDB / push / 水位前须经 isGenerationValid（换号/退出后旧在途结果一律丢弃）。
  * 附注与偏好共用水位 / ack / 代际；偏好阻断时不推进水位、不清阻断态。
  */
 
+import { applyAssetAuthLinkage } from '@/application/sync/asset-auth-linkage'
 import { AssetGenerationInvalidatedError } from '@/application/sync/asset-generation-invalidated-error'
 import {
   annotationToAssetPayload,
   mergeRemoteBookmarkNotes,
-  pushAssetsWithBookmarkNoteChunks
+  pushAssetsWithBookmarkNoteChunks,
+  type IsolatedAssetPushItem
 } from '@/application/sync/bookmark-note-asset-sync'
+import {
+  isPushDeadLetterBlocking,
+  mergePushDeadLetterEntry,
+  type PushDeadLetters
+} from '@/core/identity/sync-push-dead-letter'
 import {
   mergeRemoteNoteEntries,
   noteEntryToAssetPayload,
@@ -55,6 +63,39 @@ function maxIsoOrNull(...vals: Array<string | null | undefined>): string | null 
   return best
 }
 
+/** 排除仍挡住的 asset 死信（同 updatedAt）。 */
+function filterAssetDeadLetters<T extends { updatedAt: string }>(
+  items: T[],
+  keyOf: (item: T) => string,
+  deadLetters: PushDeadLetters | undefined
+): T[] {
+  if (!deadLetters) {
+    return items
+  }
+  return items.filter(item => !isPushDeadLetterBlocking(deadLetters[keyOf(item)], item.updatedAt))
+}
+
+async function persistAssetPushDeadLetters(isolated: IsolatedAssetPushItem[]): Promise<void> {
+  if (isolated.length === 0) {
+    return
+  }
+  const prefs = await getSyncPrefs()
+  const next: PushDeadLetters = { ...(prefs.assetPushDeadLetters ?? {}) }
+  const nowIso = new Date().toISOString()
+  for (const item of isolated) {
+    next[item.key] = mergePushDeadLetterEntry(next[item.key], {
+      reason: item.reason,
+      updatedAtAtFailure: item.updatedAt,
+      nowIso
+    })
+  }
+  await patchSyncPrefs({ assetPushDeadLetters: next })
+  logger.info('MemorySync', 'asset 毒条进死信', {
+    count: isolated.length,
+    keys: isolated.map(i => i.key).slice(0, 5)
+  })
+}
+
 /** 推送偏好（可选）+ 待推书签投影 + 时间轴切片。 */
 async function pushPreferenceAndPendingNotes(input: {
   accessToken: string
@@ -63,8 +104,14 @@ async function pushPreferenceAndPendingNotes(input: {
   entryMerge: EntryMergeState
   isGenerationValid: PreferenceAssetGenerationGuard
 }): Promise<void> {
-  const notes = input.noteMerge.toPush.map(annotationToAssetPayload)
-  const entries = input.entryMerge.toPush.map(noteEntryToAssetPayload)
+  const prefs = await getSyncPrefs()
+  const deadLetters = prefs.assetPushDeadLetters
+  const notes = filterAssetDeadLetters(input.noteMerge.toPush, row => row.urlKey, deadLetters).map(
+    annotationToAssetPayload
+  )
+  const entries = filterAssetDeadLetters(input.entryMerge.toPush, row => row.id, deadLetters).map(
+    noteEntryToAssetPayload
+  )
   input.noteMerge.toPush.length = 0
   input.entryMerge.toPush.length = 0
   const assetTotal = notes.length + entries.length
@@ -83,7 +130,7 @@ async function pushPreferenceAndPendingNotes(input: {
   } catch (error) {
     logger.warn('MemorySync', 'asset 进度开段写入失败（不影响推送）', error)
   }
-  await pushAssetsWithBookmarkNoteChunks({
+  const pushed = await pushAssetsWithBookmarkNoteChunks({
     accessToken: input.accessToken,
     ...(input.preference ? { preference: input.preference } : {}),
     bookmarkNotes: notes,
@@ -108,6 +155,7 @@ async function pushPreferenceAndPendingNotes(input: {
         }
       : {})
   })
+  await persistAssetPushDeadLetters(pushed.isolated)
 }
 
 /**
@@ -174,7 +222,7 @@ async function finalizeAssetRound(input: {
         isGenerationValid: input.isGenerationValid
       })
     } catch (error) {
-      return mapAssetPushCatch(error, input.flowName, input.startedAt)
+      return await mapAssetPushCatch(error, input.flowName, input.startedAt)
     }
   }
   const observed = maxIsoOrNull(
@@ -314,12 +362,12 @@ async function discardIfGenerationInvalid(
   return generationDiscarded()
 }
 
-/** push / merge 抛代际失效 → 统一映射；其它错误 → ASSET_PUSH_FAILED。 */
-function mapAssetPushCatch(
+/** push / merge 抛代际失效 → 统一映射；其它错误 → ASSET_PUSH_FAILED（含 401/pro_required 联动）。 */
+async function mapAssetPushCatch(
   error: unknown,
   flowName: string,
   startedAt: number
-): PreferenceAssetSyncResult {
+): Promise<PreferenceAssetSyncResult> {
   if (error instanceof AssetGenerationInvalidatedError) {
     logger.info('MemorySync', '偏好 asset 代际/绑定已失效，丢弃在途写', { flow: flowName })
     flowOk('MemorySync', flowName, startedAt, {
@@ -328,6 +376,7 @@ function mapAssetPushCatch(
     })
     return generationDiscarded()
   }
+  await applyAssetAuthLinkage(error)
   flowFail('MemorySync', flowName, startedAt, error)
   return {
     ok: false,
@@ -416,6 +465,7 @@ export async function alignPreferenceAssets(
     try {
       pulled = await pullRemoteSyncAssets(input.accessToken)
     } catch (error) {
+      await applyAssetAuthLinkage(error)
       flowFail('MemorySync', flowName, startedAt, error)
       return {
         ok: false,
@@ -495,7 +545,7 @@ export async function alignPreferenceAssets(
           isGenerationValid: input.isGenerationValid
         })
       } catch (error) {
-        return mapAssetPushCatch(error, flowName, startedAt)
+        return await mapAssetPushCatch(error, flowName, startedAt)
       }
       const watermarkDiscard = await finalizeAssetRound({
         accessToken: input.accessToken,
@@ -612,7 +662,7 @@ export async function alignPreferenceAssets(
               isGenerationValid: input.isGenerationValid
             })
           } catch (error) {
-            return mapAssetPushCatch(error, flowName, startedAt)
+            return await mapAssetPushCatch(error, flowName, startedAt)
           }
         }
         const winnerUpdatedAt = localNewer ? local!.updatedAt : remote!.updatedAt
@@ -684,7 +734,7 @@ export async function alignPreferenceAssets(
           isGenerationValid: input.isGenerationValid
         })
       } catch (error) {
-        return mapAssetPushCatch(error, flowName, startedAt)
+        return await mapAssetPushCatch(error, flowName, startedAt)
       }
       {
         const discarded = await discardIfGenerationInvalid(
@@ -745,7 +795,7 @@ export async function alignPreferenceAssets(
             isGenerationValid: input.isGenerationValid
           })
         } catch (error) {
-          return mapAssetPushCatch(error, flowName, startedAt)
+          return await mapAssetPushCatch(error, flowName, startedAt)
         }
         const watermarkDiscard = await finalizeAssetRound({
           accessToken: input.accessToken,
@@ -818,7 +868,7 @@ export async function alignPreferenceAssets(
     return { ok: true }
   } catch (error) {
     if (error instanceof AssetGenerationInvalidatedError) {
-      return mapAssetPushCatch(error, flowName, startedAt)
+      return await mapAssetPushCatch(error, flowName, startedAt)
     }
     flowFail('MemorySync', flowName, startedAt, error)
     return {
@@ -875,6 +925,7 @@ export async function runIncrementalPreferenceAssetSync(
         })
       }
     } catch (error) {
+      await applyAssetAuthLinkage(error)
       flowFail('MemorySync', flowName, startedAt, error)
       return {
         ok: false,
@@ -972,7 +1023,7 @@ export async function runIncrementalPreferenceAssetSync(
           isGenerationValid: input.isGenerationValid
         })
       } catch (error) {
-        return mapAssetPushCatch(error, flowName, startedAt)
+        return await mapAssetPushCatch(error, flowName, startedAt)
       }
       const watermarkDiscard = await finalizeAssetRound({
         accessToken: input.accessToken,
@@ -1015,7 +1066,7 @@ export async function runIncrementalPreferenceAssetSync(
           isGenerationValid: input.isGenerationValid
         })
       } catch (error) {
-        return mapAssetPushCatch(error, flowName, startedAt)
+        return await mapAssetPushCatch(error, flowName, startedAt)
       }
       const watermarkDiscard = await finalizeAssetRound({
         accessToken: input.accessToken,
@@ -1082,7 +1133,7 @@ export async function runIncrementalPreferenceAssetSync(
     return { ok: true }
   } catch (error) {
     if (error instanceof AssetGenerationInvalidatedError) {
-      return mapAssetPushCatch(error, flowName, startedAt)
+      return await mapAssetPushCatch(error, flowName, startedAt)
     }
     flowFail('MemorySync', flowName, startedAt, error)
     return {

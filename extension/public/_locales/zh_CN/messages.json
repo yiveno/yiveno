@@ -1500,6 +1500,9 @@
   "error_local_import_failed": {
     "message": "没能恢复这份备份。再试一次。"
   },
+  "error_local_import_quota_exceeded": {
+    "message": "本机存储空间不足，恢复已中止（未静默吞掉）。请清理空间后重试。"
+  },
   "settings_data_clear_disabled_vault_empty": {
     "message": "金库是空的，没有可清的内容。"
   },
@@ -5371,6 +5374,10 @@
     "message": "同步中"
   },
   "settings_sync_push_dead_letter": {
-    "message": "有 $1 条摘录未能上传（服务端拒绝）。它们仍留在本机，不会卡住其它同步。改一下受影响的摘录可再试那一条。"
+    "message": "有 $1 条摘录未能上传（服务端拒绝；例：$2）。它们仍留在本机，不会卡住其它同步。点「立即同步」可手动重试，或改一下受影响的摘录。",
+    "placeholders": {
+      "1": { "content": "$1" },
+      "2": { "content": "$2" }
+    }
   }
 }

@@ -1500,6 +1500,9 @@
   "error_local_import_failed": {
     "message": "Couldn’t restore that backup. Try again."
   },
+  "error_local_import_quota_exceeded": {
+    "message": "Not enough local storage — restore stopped (not swallowed). Free space and try again."
+  },
   "settings_data_clear_disabled_vault_empty": {
     "message": "Nothing to clear — your vault is empty."
   },
@@ -5371,6 +5374,10 @@
     "message": "Syncing…"
   },
   "settings_sync_push_dead_letter": {
-    "message": "Some excerpts could not be uploaded (rejected by the server). They stay on this device and will not block other sync. Edit an affected excerpt to try that one again. Count: $1"
+    "message": "Couldn’t upload $1 excerpt(s) (server rejected; e.g. $2). They stay on this device and won’t block other sync. Tap Sync now to retry, or edit an affected excerpt.",
+    "placeholders": {
+      "1": { "content": "$1" },
+      "2": { "content": "$2" }
+    }
   }
 }

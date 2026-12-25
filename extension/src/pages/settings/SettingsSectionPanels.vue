@@ -234,6 +234,7 @@ const {
   hasClearableLocalResidue,
   assetPreferenceMergeBlocked,
   pushDeadLetterCount,
+  pushDeadLetterSampleId,
   showImagePrivacyReconfirm,
   confirmImagePrivacySync,
   savingImagePrivacyAck,
@@ -1646,7 +1647,12 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
               role="status"
               data-testid="settings-sync-push-dead-letter"
             >
-              {{ t('settings_sync_push_dead_letter', [String(pushDeadLetterCount)]) }}
+              {{
+                t('settings_sync_push_dead_letter', [
+                  String(pushDeadLetterCount),
+                  pushDeadLetterSampleId || '—'
+                ])
+              }}
             </p>
             <span
               v-if="showImagePrivacyReconfirm"

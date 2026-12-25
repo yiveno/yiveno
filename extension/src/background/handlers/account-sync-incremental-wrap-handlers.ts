@@ -9,6 +9,7 @@ import { getSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
 import { patchSyncRuntime } from '@/infrastructure/identity/sync-runtime-service'
 import { clearMediaUploadBackoffForUserRetry } from '@/application/sync/media-byte-sync'
 import { waitMediaQueuesForUserSync } from '@/application/sync/wait-media-queues-for-sync'
+import { clearPushBackoffAndDeadLettersForUserRetry } from '@/infrastructure/identity/sync-prefs-service'
 import { logger } from '@/infrastructure/logging/logger'
 
 import { runIncrementalMemorySync } from '@/background/handlers/account-sync-incremental-run-handlers'
@@ -75,13 +76,26 @@ export async function handleIncrementalMemorySyncUnlocked(options?: {
   if (options?.clearMediaPushBackoff === true) {
     const hadPushBackoff = prefsAtStart.mediaPushBackoff
     const hadPullBackoff = prefsAtStart.mediaPullBackoff
+    const hadExcerptBackoff = prefsAtStart.pushBackoff
+    const deadLetterCount = prefsAtStart.pushDeadLetters
+      ? Object.keys(prefsAtStart.pushDeadLetters).length
+      : 0
     await clearMediaUploadBackoffForUserRetry()
+    // P1-09：手动同步清摘录退避 + 死信，形成重试闭环
+    await clearPushBackoffAndDeadLettersForUserRetry()
     if (hadPushBackoff || hadPullBackoff) {
       logger.info('MemorySync', '用户发起同步：已清除媒体退避', {
         previousPushRetryAt: hadPushBackoff?.nextRetryAt ?? null,
         previousPullRetryAt: hadPullBackoff?.nextRetryAt ?? null,
         pushAttemptCount: hadPushBackoff?.attemptCount ?? null,
         lastErrorCode: hadPushBackoff?.lastErrorCode ?? hadPullBackoff?.lastErrorCode ?? null
+      })
+    }
+    if (hadExcerptBackoff || deadLetterCount > 0) {
+      logger.info('MemorySync', '用户发起同步：已清除摘录退避与死信', {
+        previousRetryAt: hadExcerptBackoff?.nextRetryAt ?? null,
+        attemptCount: hadExcerptBackoff?.attemptCount ?? null,
+        clearedDeadLetters: deadLetterCount
       })
     }
   }

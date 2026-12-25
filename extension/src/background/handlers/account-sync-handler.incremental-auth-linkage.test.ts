@@ -288,13 +288,14 @@ describe('增量同步 401/403 止血联动', () => {
     )
   })
 
-  it('403 pro_required → enforceSyncRequiresPro；不 remap', async () => {
+  it('403 pro_required → enforceSyncRequiresPro({ serverProRequired: true })；不 remap', async () => {
     const err = httpFetchFailure('http://localhost/api/memory/sync/pull', 403, 'pro_required')
     pullRemoteMemoryItemsMock.mockRejectedValue(err)
 
     const result = await handleIncrementalMemorySync()
     expect(result.ok).toBe(false)
     expect(enforceSyncRequiresProMock).toHaveBeenCalledTimes(1)
+    expect(enforceSyncRequiresProMock).toHaveBeenCalledWith({ serverProRequired: true })
     expect(maybeEnqueueFormalSession401RemapMock).not.toHaveBeenCalled()
   })
 

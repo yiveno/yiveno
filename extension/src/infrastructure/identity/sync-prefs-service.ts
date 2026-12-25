@@ -48,6 +48,24 @@ export async function clearMediaSyncBackoffFieldsInPrefs(): Promise<SyncPrefs> {
 }
 
 /**
+ * 用户主动同步：物理清除摘录 push 退避与死信（手动重试闭环 · P1-09）。
+ * 闹钟路径不调；死信条目本体仍在 IDB，仅去掉同步层隔离标记。
+ */
+export async function clearPushBackoffAndDeadLettersForUserRetry(): Promise<SyncPrefs> {
+  const current = await getSyncPrefs()
+  if (!current.pushBackoff && !current.pushDeadLetters && !current.assetPushDeadLetters) {
+    return current
+  }
+  const next: SyncPrefs = { ...current }
+  delete next.pushBackoff
+  delete next.pushDeadLetters
+  delete next.assetPushDeadLetters
+  const parsed = SyncPrefsSchema.parse(next)
+  await setSyncPrefs(parsed)
+  return parsed
+}
+
+/**
  * 重置为默认同步偏好（enabled=false；物理移除 lastPushedAt / lastPulledAt /
  * assetLastPushedAt / assetLastPulledAt）。
  * 退出 / 删账号 / handoff 换绑账号时用，避免旧水位残留导致假 pending。

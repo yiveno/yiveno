@@ -6,6 +6,7 @@ export const LocalMemoryImportErrorCodeSchema = z.enum([
   'LOCAL_IMPORT_UNSUPPORTED_VERSION', // formatVersion > 1
   'LOCAL_IMPORT_EMPTY', // 0 条目且 0 命题
   'LOCAL_IMPORT_IN_PROGRESS', // 已有恢复在进行
+  'LOCAL_IMPORT_QUOTA_EXCEEDED', // IndexedDB 配额不足（明示不吞）
   'LOCAL_IMPORT_FAILED' // 其它失败
 ])
 

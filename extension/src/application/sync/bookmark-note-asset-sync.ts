@@ -12,6 +12,7 @@ import {
 } from '@/core/memory/bookmark-note-annotation'
 import { AssetGenerationInvalidatedError } from '@/application/sync/asset-generation-invalidated-error'
 import { projectAnnotationToBookmarks } from '@/application/memory/project-bookmark-note-annotation'
+import { isDeterministicPushBatchReject } from '@/infrastructure/messaging/memory-sync-push-resilient'
 import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
 import type {
   BookmarkNoteAssetPayload,
@@ -152,9 +153,23 @@ export async function mergeRemoteBookmarkNotes(input: {
   return { appliedRemote, toPush, maxUpdatedAt }
 }
 
+/** Asset 通道二分隔离出的毒条（P1-09）。 */
+export type IsolatedAssetPushItem = {
+  /** bookmark = urlKey；noteEntry = id */
+  key: string
+  kind: 'bookmark_note' | 'note_entry'
+  updatedAt: string
+  reason: 'invalid_payload' | 'owner_mismatch'
+}
+
+export type PushAssetsWithChunksResult = {
+  isolated: IsolatedAssetPushItem[]
+}
+
 /**
  * 切片串行 push bookmarkNotes + noteEntries；preference 仅随首片（或全空时单独发）。
- * 任一片失败整段抛错；已成功片靠 LWW 幂等重试。
+ * 确定性拒绝（400 invalid_payload / 403 owner_mismatch）→ 二分隔离；单条毒不堵全队。
+ * 瞬时 / 鉴权失败整段抛错；已成功片靠 LWW 幂等重试。
  * 每片网络 await 前复检 isGenerationValid；失效抛 AssetGenerationInvalidatedError。
  */
 export async function pushAssetsWithBookmarkNoteChunks(input: {
@@ -168,53 +183,117 @@ export async function pushAssetsWithBookmarkNoteChunks(input: {
    * 仅偏好、无附注切片时不回调（整包无中间计数）。
    */
   onBatchProgress?: (progress: { processed: number; total: number }) => void | Promise<void>
-}): Promise<void> {
+}): Promise<PushAssetsWithChunksResult> {
   const notes = input.bookmarkNotes
   const entries = input.noteEntries ?? []
+  const isolated: IsolatedAssetPushItem[] = []
   if (notes.length === 0 && entries.length === 0) {
     if (input.preference) {
       await assertGenerationValid(input.isGenerationValid)
       await pushRemoteSyncAssets(input.accessToken, { preference: input.preference })
     }
-    return
+    return { isolated }
   }
 
   const total = notes.length + entries.length
   let processed = 0
-
-  // 统一按 chunk 尺寸轮转：先推完 bookmarkNotes，再推 noteEntries；preference 仅第一片
   let sentFirst = false
-  const sendChunk = async (chunk: {
-    bookmarkNotes?: BookmarkNoteAssetPayload[]
-    noteEntries?: NoteEntryAssetPayload[]
-    chunkCount: number
-  }) => {
-    await assertGenerationValid(input.isGenerationValid)
-    const isFirst = !sentFirst
+  const withPreferenceOnce = ():
+    { preference: NonNullable<typeof input.preference> } | Record<string, never> => {
+    if (sentFirst || !input.preference) {
+      return {}
+    }
     sentFirst = true
-    await pushRemoteSyncAssets(input.accessToken, {
-      ...(isFirst && input.preference ? { preference: input.preference } : {}),
-      ...(chunk.bookmarkNotes ? { bookmarkNotes: chunk.bookmarkNotes } : {}),
-      ...(chunk.noteEntries ? { noteEntries: chunk.noteEntries } : {})
-    })
-    processed += chunk.chunkCount
-    if (input.onBatchProgress) {
-      await input.onBatchProgress({ processed, total })
+    return { preference: input.preference }
+  }
+
+  const pushNotesSlice = async (
+    slice: BookmarkNoteAssetPayload[]
+  ): Promise<IsolatedAssetPushItem[]> => {
+    if (slice.length === 0) {
+      return []
+    }
+    await assertGenerationValid(input.isGenerationValid)
+    try {
+      await pushRemoteSyncAssets(input.accessToken, {
+        ...withPreferenceOnce(),
+        bookmarkNotes: slice
+      })
+      return []
+    } catch (error) {
+      if (!isDeterministicPushBatchReject(error)) {
+        throw error
+      }
+      if (slice.length === 1) {
+        const only = slice[0]!
+        return [
+          {
+            key: only.urlKey,
+            kind: 'bookmark_note',
+            updatedAt: only.updatedAt,
+            reason: error.message === 'owner_mismatch' ? 'owner_mismatch' : 'invalid_payload'
+          }
+        ]
+      }
+      const mid = Math.ceil(slice.length / 2)
+      const left = await pushNotesSlice(slice.slice(0, mid))
+      const right = await pushNotesSlice(slice.slice(mid))
+      return [...left, ...right]
+    }
+  }
+
+  const pushEntriesSlice = async (
+    slice: NoteEntryAssetPayload[]
+  ): Promise<IsolatedAssetPushItem[]> => {
+    if (slice.length === 0) {
+      return []
+    }
+    await assertGenerationValid(input.isGenerationValid)
+    try {
+      await pushRemoteSyncAssets(input.accessToken, {
+        ...withPreferenceOnce(),
+        noteEntries: slice
+      })
+      return []
+    } catch (error) {
+      if (!isDeterministicPushBatchReject(error)) {
+        throw error
+      }
+      if (slice.length === 1) {
+        const only = slice[0]!
+        return [
+          {
+            key: only.id,
+            kind: 'note_entry',
+            updatedAt: only.updatedAt,
+            reason: error.message === 'owner_mismatch' ? 'owner_mismatch' : 'invalid_payload'
+          }
+        ]
+      }
+      const mid = Math.ceil(slice.length / 2)
+      const left = await pushEntriesSlice(slice.slice(0, mid))
+      const right = await pushEntriesSlice(slice.slice(mid))
+      return [...left, ...right]
     }
   }
 
   for (let offset = 0; offset < notes.length; offset += BOOKMARK_NOTE_PUSH_CHUNK_SIZE) {
     const slice = notes.slice(offset, offset + BOOKMARK_NOTE_PUSH_CHUNK_SIZE)
-    await sendChunk({
-      bookmarkNotes: slice,
-      chunkCount: slice.length
-    })
+    const part = await pushNotesSlice(slice)
+    isolated.push(...part)
+    processed += slice.length - part.length
+    if (input.onBatchProgress) {
+      await input.onBatchProgress({ processed, total })
+    }
   }
   for (let offset = 0; offset < entries.length; offset += BOOKMARK_NOTE_PUSH_CHUNK_SIZE) {
     const slice = entries.slice(offset, offset + BOOKMARK_NOTE_PUSH_CHUNK_SIZE)
-    await sendChunk({
-      noteEntries: slice,
-      chunkCount: slice.length
-    })
+    const part = await pushEntriesSlice(slice)
+    isolated.push(...part)
+    processed += slice.length - part.length
+    if (input.onBatchProgress) {
+      await input.onBatchProgress({ processed, total })
+    }
   }
+  return { isolated }
 }

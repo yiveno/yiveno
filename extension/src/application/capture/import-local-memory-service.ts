@@ -39,14 +39,23 @@ import {
   buildBookmarkNoteAnnotationId,
   isBookmarkNoteTombstone
 } from '@/core/memory/bookmark-note-annotation'
-import { NoteEntrySchema, pickNoteEntryLwwWinner } from '@/core/memory/note-entry'
+import {
+  NoteEntrySchema,
+  isCloudUnsafeNoteEntryId,
+  isNulSeparatedLegacyNoteEntryId,
+  pickNoteEntryLwwWinner,
+  resolveRemappedNoteEntryId
+} from '@/core/memory/note-entry'
 import { projectAnnotationToBookmarks } from '@/application/memory/project-bookmark-note-annotation'
 import { refreshNoteProjectionForAnchor } from '@/application/memory/note-timeline-service'
 import { normalizeBookmarkNoteUrlKey } from '@/core/memory/bookmark-note-url-key'
+import { isIndexedDbQuotaExceededError } from '@/application/memory/indexeddb-write-quota'
 import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/bookmark-note-annotation-repository'
 import { noteEntryRepository } from '@/infrastructure/indexeddb/note-entry-repository'
 import { resolveBookmarkNoteFromAnnotation } from '@/infrastructure/indexeddb/bookmark-note-projection'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
+import { getSyncPrefs, setSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
+import { SyncPrefsSchema } from '@/core/identity/sync-prefs'
 import {
   buildMemoryNoteId,
   MemoryNoteRecordSchema,
@@ -101,7 +110,7 @@ export type LocalMemoryImportResult = {
   skippedNotes: number
 }
 
-let importInFlight: Promise<LocalMemoryImportResult> | null = null
+let importInFlight: Promise<unknown> | null = null
 
 function mapParseError(error: unknown): LocalMemoryImportError {
   if (error instanceof LocalMemoryBackupParseError) {
@@ -110,21 +119,68 @@ function mapParseError(error: unknown): LocalMemoryImportError {
   if (error instanceof LocalMemoryImportError) {
     return error
   }
+  // P1-10：配额不足明示，禁止吞成通用 FAILED
+  if (isIndexedDbQuotaExceededError(error)) {
+    return new LocalMemoryImportError('LOCAL_IMPORT_QUOTA_EXCEEDED')
+  }
   return new LocalMemoryImportError('LOCAL_IMPORT_FAILED')
+}
+
+/**
+ * JSON / zip 共用导入锁（P1-10）：zip 全流程（含媒体）须包住，避免 backup 段结束释锁后 JSON 并发失同步。
+ */
+export async function withLocalMemoryImportLock<T>(run: () => Promise<T>): Promise<T> {
+  if (importInFlight) {
+    throw new LocalMemoryImportError('LOCAL_IMPORT_IN_PROGRESS')
+  }
+  const done = run().finally(() => {
+    if (importInFlight === done) {
+      importInFlight = null
+    }
+  })
+  importInFlight = done
+  return done as Promise<T>
 }
 
 /** 导入本地 Backup JSON（Settings 恢复）。 */
 export async function importLocalMemoryBackup(input: {
   content: string
+  /** 外层已持锁（zip 路径）；禁再套锁。 */
+  alreadyLocked?: boolean
 }): Promise<LocalMemoryImportResult> {
-  if (importInFlight) {
-    throw new LocalMemoryImportError('LOCAL_IMPORT_IN_PROGRESS')
+  if (input.alreadyLocked === true) {
+    return runImport({ content: input.content })
   }
+  return withLocalMemoryImportLock(() => runImport({ content: input.content }))
+}
 
-  importInFlight = runImport(input).finally(() => {
-    importInFlight = null
+/** 旧时间戳条目可上云：导入后若水位挡在条目前，回退 lastPushedAt（P1-10）。 */
+async function ensureImportedItemsCanPush(
+  items: ReadonlyArray<{ updatedAt: string }>
+): Promise<void> {
+  if (items.length === 0) {
+    return
+  }
+  const prefs = await getSyncPrefs()
+  if (!prefs.enabled || !prefs.lastPushedAt) {
+    return
+  }
+  let minUpdatedAt = items[0]!.updatedAt
+  for (const item of items) {
+    if (item.updatedAt < minUpdatedAt) {
+      minUpdatedAt = item.updatedAt
+    }
+  }
+  if (minUpdatedAt >= prefs.lastPushedAt) {
+    return
+  }
+  const next = { ...prefs }
+  next.lastPushedAt = minUpdatedAt
+  await setSyncPrefs(SyncPrefsSchema.parse(next))
+  logger.info('Import', '回退 lastPushedAt 使旧时间戳导入条目可上云', {
+    previous: prefs.lastPushedAt,
+    next: minUpdatedAt
   })
-  return importInFlight
 }
 
 async function runImport(input: { content: string }): Promise<LocalMemoryImportResult> {
@@ -315,10 +371,16 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
       }
     }
 
-    // v2：附注时间轴节点（按 id LWW；确定性 id 随 owner 改写由 schema 内 id 决定）
+    // v2：附注时间轴节点（按 id LWW；跨 owner 须 remap id，避免重复 · P1-10）
     if (parsed.noteEntries.length > 0) {
       const touchedAnchors = new Set<string>()
       for (const raw of parsed.noteEntries) {
+        const fileOwnerId =
+          typeof raw === 'object' &&
+          raw != null &&
+          typeof (raw as { ownerId?: unknown }).ownerId === 'string'
+            ? (raw as { ownerId: string }).ownerId
+            : null
         const withOwner =
           typeof raw === 'object' && raw != null
             ? { ...(raw as Record<string, unknown>), ownerId: currentOwnerId }
@@ -327,7 +389,20 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
         if (!entryParsed.success) {
           continue
         }
-        const row = { ...entryParsed.data, ownerId: currentOwnerId }
+        let row = { ...entryParsed.data, ownerId: currentOwnerId }
+        // 跨 owner：仅确定性/不可上云 id 按新 owner 重算，避免同条双份；普通 UUID 保留 id
+        if (
+          fileOwnerId != null &&
+          fileOwnerId !== currentOwnerId &&
+          (isCloudUnsafeNoteEntryId(row.id) ||
+            isNulSeparatedLegacyNoteEntryId(row.id) ||
+            row.origin === 'legacy_excerpt_migration' ||
+            row.origin === 'legacy_bookmark_migration' ||
+            row.origin === 'legacy_client_synth')
+        ) {
+          const remappedId = await resolveRemappedNoteEntryId(row)
+          row = { ...row, id: remappedId }
+        }
         const local = await noteEntryRepository.getById(row.id)
         if (local != null) {
           const { localWins } = pickNoteEntryLwwWinner(row, local)
@@ -472,6 +547,8 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
         preferenceText
       })
     }
+
+    await ensureImportedItemsCanPush(itemsToPut)
 
     invalidateBookmarkSyncAlignmentCache()
     void bumpMemoryVaultRevision().catch(error => {

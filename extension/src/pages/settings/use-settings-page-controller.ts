@@ -308,6 +308,7 @@ export function buildSettingsPageController(input: {
     readyImageCount: state.readyImageCount,
     assetPreferenceMergeBlocked: state.assetPreferenceMergeBlocked,
     pushDeadLetterCount: state.pushDeadLetterCount,
+    pushDeadLetterSampleId: state.pushDeadLetterSampleId,
     termsOfServiceUrl: state.termsOfServiceUrl,
     t: input.t
   }

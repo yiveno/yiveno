@@ -317,6 +317,8 @@ export function useSettingsPageStateB() {
   const assetPreferenceMergeBlocked = ref(false)
   /** 增量 push 死信条数（GET_SYNC_STATUS.pushDeadLetterCount） */
   const pushDeadLetterCount = ref(0)
+  /** 死信条目定位样本（首个 id；供文案 $2） */
+  const pushDeadLetterSampleId = ref('')
 
   /** 退出弹窗当前分支（pending 口径；未知态不按已同步） */
   const signOutDialogBranch = computed<SignOutDialogBranch>(() =>
@@ -473,6 +475,7 @@ export function useSettingsPageStateB() {
     readyImageCount,
     assetPreferenceMergeBlocked,
     pushDeadLetterCount,
+    pushDeadLetterSampleId,
     signOutDialogBranch,
     showImagePrivacyReconfirm,
     signOutExportAwaitingSaveConfirm,

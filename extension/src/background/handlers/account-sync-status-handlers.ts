@@ -77,9 +77,11 @@ export async function handleGetSyncStatus(options?: {
       syncPrefs.lastPushedAt
     )
     const pendingPushCount = binding ? Math.max(0, accountAgg.pendingPush - deadLetterBlocked) : 0
-    const pushDeadLetterCount = syncPrefs.pushDeadLetters
-      ? Object.keys(syncPrefs.pushDeadLetters).length
-      : 0
+    const pushDeadLetterIdList = syncPrefs.pushDeadLetters
+      ? Object.keys(syncPrefs.pushDeadLetters)
+      : []
+    const pushDeadLetterCount = pushDeadLetterIdList.length
+    const pushDeadLetterIds = pushDeadLetterIdList.slice(0, 3)
 
     // localProfile 可云同步摘录（与账号同 owner 时不计第二份）
     const localProfileSyncableCount = sameOwnerAsLocal ? 0 : localProfileAgg.syncable
@@ -333,7 +335,7 @@ export async function handleGetSyncStatus(options?: {
       ...(syncPrefs.lastPulledAt ? { lastPulledAt: syncPrefs.lastPulledAt } : {}),
       ...(syncPrefs.lastPushedAt ? { lastPushedAt: syncPrefs.lastPushedAt } : {}),
       ...(assetBlocked ? { assetPreferenceMergeBlocked: true as const } : {}),
-      ...(pushDeadLetterCount > 0 ? { pushDeadLetterCount } : {})
+      ...(pushDeadLetterCount > 0 ? { pushDeadLetterCount, pushDeadLetterIds } : {})
     } as const
 
     if (!binding) {

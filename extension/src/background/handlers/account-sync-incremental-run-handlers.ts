@@ -96,18 +96,12 @@ export async function runIncrementalMemorySync(generation: {
         error: 'sync_disabled'
       }
     }
-    // I2：退避未到期 → 零网络（闹钟 / 兜底 / 手动均尊重）
-    if (isPushBackoffActive(syncPrefs.pushBackoff, Date.now())) {
-      flowOk('MemorySync', 'INCREMENTAL_SYNC', startedAt, {
-        skipped: true,
-        reason: 'push_backoff',
+    // P1-09：pushBackoff 只跳过 push；pull / asset 仍跑（手动路径已在 wrap 清退避）
+    const skipPushDueToBackoff = isPushBackoffActive(syncPrefs.pushBackoff, Date.now())
+    if (skipPushDueToBackoff) {
+      logger.info('MemorySync', 'push 退避未到期：本轮跳过 push，仍跑 pull/asset', {
         nextRetryAt: syncPrefs.pushBackoff?.nextRetryAt ?? null
       })
-      return {
-        ok: false,
-        errorCode: 'SYNC_INCREMENTAL_FAILED',
-        error: 'push_backoff'
-      }
     }
     if (binding.accountId !== generation.accountIdAtStart) {
       flowOk('MemorySync', 'INCREMENTAL_SYNC', startedAt, {
@@ -290,9 +284,11 @@ export async function runIncrementalMemorySync(generation: {
       syncPrefs.pushDeadLetters,
       merged.map(item => ({ id: item.id, updatedAt: item.updatedAt }))
     )
-    const toPush = selectMemoryItemsToPush(merged, syncPrefs.lastPushedAt, {
-      ...(reconciledDeadLetters ? { pushDeadLetters: reconciledDeadLetters } : {})
-    })
+    const toPush = skipPushDueToBackoff
+      ? []
+      : selectMemoryItemsToPush(merged, syncPrefs.lastPushedAt, {
+          ...(reconciledDeadLetters ? { pushDeadLetters: reconciledDeadLetters } : {})
+        })
     // push：有工作开段 0/total；空段在 carry 时保留上段 counted，禁止 clear 抹条
     if (toPush.length > 0) {
       await reportCountedSegmentOpen('push', toPush.length)
@@ -306,22 +302,24 @@ export async function runIncrementalMemorySync(generation: {
       isolated: []
     }
     let pushTransientCause: unknown = null
-    try {
-      pushResult = await pushRemoteMemoryItemsResilient(token.accessToken, toPush, {
-        onBatchProgress: async progress => {
-          await reportCountedSegmentCheckpoint('push', progress.processed, progress.total)
+    if (!skipPushDueToBackoff) {
+      try {
+        pushResult = await pushRemoteMemoryItemsResilient(token.accessToken, toPush, {
+          onBatchProgress: async progress => {
+            await reportCountedSegmentCheckpoint('push', progress.processed, progress.total)
+          }
+        })
+      } catch (pushError) {
+        if (pushError instanceof MemorySyncPushPartialTransientError) {
+          pushResult = pushError.partial
+          pushTransientCause = pushError.causeError
+        } else if (isPushAuthLinkageFailure(pushError)) {
+          throw pushError
+        } else if (isTransientPushFailure(pushError)) {
+          pushTransientCause = pushError
+        } else {
+          throw pushError
         }
-      })
-    } catch (pushError) {
-      if (pushError instanceof MemorySyncPushPartialTransientError) {
-        pushResult = pushError.partial
-        pushTransientCause = pushError.causeError
-      } else if (isPushAuthLinkageFailure(pushError)) {
-        throw pushError
-      } else if (isTransientPushFailure(pushError)) {
-        pushTransientCause = pushError
-      } else {
-        throw pushError
       }
     }
     if (toPush.length > 0) {
@@ -409,7 +407,7 @@ export async function runIncrementalMemorySync(generation: {
         pushTransientCause.status === 403 &&
         pushTransientCause.message === 'pro_required'
       ) {
-        await enforceSyncRequiresPro()
+        await enforceSyncRequiresPro({ serverProRequired: true })
       }
       return {
         ok: false,
@@ -424,7 +422,8 @@ export async function runIncrementalMemorySync(generation: {
       lastPulledAt: nextPulledAt,
       lastPushedAt: nextPushedAt,
       pushDeadLetters: nextDeadLetters,
-      clearBackoff: true
+      // 退避跳过 push 时不得清退避；仅本轮真正 push 成功才清
+      clearBackoff: !skipPushDueToBackoff
     })
 
     // 摘录增量成功后串行跑偏好 asset；本轮单次、失败不回滚摘录水位，但须以部分失败落定（禁止冒充全成功）
@@ -529,7 +528,7 @@ export async function runIncrementalMemorySync(generation: {
       linkageError.status === 403 &&
       linkageError.message === 'pro_required'
     ) {
-      await enforceSyncRequiresPro()
+      await enforceSyncRequiresPro({ serverProRequired: true })
     } else if (isTransientPushFailure(error) || isTransientPushFailure(linkageError)) {
       // 整批瞬时失败（无 partial）：持久化退避
       try {

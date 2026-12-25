@@ -42,11 +42,16 @@ vi.mock('@/infrastructure/identity/local-profile-service', () => ({
   setAccountBinding: vi.fn()
 }))
 
+const clearPushBackoffAndDeadLettersForUserRetryMock = vi.hoisted(() => vi.fn())
+
 vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
   getSyncPrefs: getSyncPrefsMock,
   patchSyncPrefs: patchSyncPrefsMock,
   setSyncPrefs: setSyncPrefsMock,
-  resetSyncPrefsToDefault: vi.fn(async () => ({ enabled: false }))
+  resetSyncPrefsToDefault: vi.fn(async () => ({ enabled: false })),
+  clearMediaSyncBackoffFieldsInPrefs: vi.fn(async () => ({ enabled: true })),
+  clearPushBackoffAndDeadLettersForUserRetry: (...args: unknown[]) =>
+    clearPushBackoffAndDeadLettersForUserRetryMock(...args)
 }))
 
 vi.mock('@/infrastructure/identity/sync-runtime-service', () => ({
@@ -158,6 +163,20 @@ vi.mock('@/application/sync/preference-asset-sync', () => ({
   alignPreferenceAssets: vi.fn(async () => ({ ok: true })),
   runIncrementalPreferenceAssetSync: vi.fn(async () => ({ ok: true })),
   hasAssetPrivacyAck: vi.fn(async () => true)
+}))
+
+vi.mock('@/application/sync/media-byte-sync', () => ({
+  clearMediaUploadBackoffForUserRetry: vi.fn(async () => undefined),
+  kickMediaUploadQueue: vi.fn(),
+  kickMediaDownloadQueue: vi.fn()
+}))
+
+vi.mock('@/application/sync/media-byte-sync-pull', () => ({
+  runMediaRefPullRound: vi.fn(async () => undefined)
+}))
+
+vi.mock('@/application/sync/wait-media-queues-for-sync', () => ({
+  waitMediaQueuesForUserSync: vi.fn(async () => ({ ok: true, initialTotal: 0, remaining: 0 }))
 }))
 
 vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
@@ -283,6 +302,11 @@ describe('增量同步 push 隔离 / 退避 / pull 不连坐', () => {
     setSyncPrefsMock.mockImplementation(async prefs => {
       syncPrefsState = { ...prefs }
     })
+    clearPushBackoffAndDeadLettersForUserRetryMock.mockImplementation(async () => {
+      delete syncPrefsState.pushBackoff
+      delete syncPrefsState.pushDeadLetters
+      return { ...syncPrefsState }
+    })
     patchSyncRuntimeMock.mockResolvedValue({ state: 'idle' })
     fetchRemoteSyncStatusMock.mockResolvedValue({ remoteCount: 0, latestUpdatedAt: null })
     pullRemoteMemoryItemsMock.mockResolvedValue([])
@@ -382,15 +406,38 @@ describe('增量同步 push 隔离 / 退避 / pull 不连坐', () => {
 
     pullRemoteMemoryItemsMock.mockClear()
     pushRemoteMemoryItemsResilientMock.mockClear()
-    const blocked = await handleIncrementalMemorySync()
-    expect(blocked.ok).toBe(false)
-    if (blocked.ok) {
-      expect.unreachable('expected failure')
-    } else {
-      expect(blocked.error).toBe('push_backoff')
-    }
-    expect(pullRemoteMemoryItemsMock).not.toHaveBeenCalled()
+    // P1-09：退避只跳过 push；pull 仍跑
+    const duringBackoff = await handleIncrementalMemorySync()
+    expect(pullRemoteMemoryItemsMock).toHaveBeenCalled()
     expect(pushRemoteMemoryItemsResilientMock).not.toHaveBeenCalled()
+    expect(syncPrefsState.pushBackoff).toEqual(
+      expect.objectContaining({
+        attemptCount: 1,
+        lastErrorCode: 'http_500'
+      })
+    )
+    // pull 空成功 + 跳过 push → 整轮可成功（asset mock 默认 ok）
+    expect(duringBackoff.ok).toBe(true)
+  })
+
+  it('P1-09：userInitiated 清 pushBackoff 后可 push', async () => {
+    const item = excerpt('000000000011', '2026-01-02T01:00:00.000Z')
+    listByOwnerUpdatedAfterMock.mockResolvedValue([item])
+    syncPrefsState.pushBackoff = {
+      nextRetryAt: new Date(Date.now() + 60_000).toISOString(),
+      attemptCount: 2,
+      lastErrorCode: 'http_500'
+    }
+    pushRemoteMemoryItemsResilientMock.mockResolvedValue({
+      written: 1,
+      pushedItems: [item],
+      isolated: []
+    })
+
+    const result = await handleIncrementalMemorySync({ userInitiated: true })
+    expect(result.ok).toBe(true)
+    expect(pushRemoteMemoryItemsResilientMock).toHaveBeenCalled()
+    expect(syncPrefsState.pushBackoff).toBeUndefined()
   })
 
   it('T3：pull 瞬时失败仍推进 push', async () => {

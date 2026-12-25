@@ -196,6 +196,7 @@ export const MESSAGE_KEYS = [
   'error_import_status_read_failed',
   'error_local_import_empty',
   'error_local_import_failed',
+  'error_local_import_quota_exceeded',
   'error_local_import_in_progress',
   'error_local_import_invalid_format',
   'error_local_import_unsupported_version',

@@ -445,12 +445,12 @@ describe('account-context-service', () => {
     setDeviceInvalidRemapPort(null)
   })
 
-  it('退避窗内普通路径沿用本地；authRevalidate 抛错', async () => {
+  it('退避窗内 stale_ok 信封可沿用；authRevalidate 无 force 仍短路、force 发网', async () => {
     fetchAccountContextMock.mockResolvedValue(okContext())
     await resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
     const envelope = storage.get('yiveno.data.account.context') as { fetchedAtMs: number }
-    // 超过 maxStale → 协调核必走 fetchRemote → 撞退避
-    envelope.fetchedAtMs = Date.now() - 8 * 24 * 60 * 60 * 1000
+    // freshTtl=5min / maxStale=7d → 1h 为 stale_ok（非 expired）
+    envelope.fetchedAtMs = Date.now() - 60 * 60 * 1000
     storage.set('yiveno.data.account.context', envelope)
     sessionStorage.set(ACCOUNT_CONTEXT_BACKOFF_STORAGE_KEY, {
       consecutiveFailures: 1,
@@ -464,9 +464,45 @@ describe('account-context-service', () => {
     expect(soft.networked).toBe(false)
     expect(fetchAccountContextMock).not.toHaveBeenCalled()
 
-    await expect(
-      resolveAccountContext({ authRevalidate: true, hasVisibleSubscriber: false })
-    ).rejects.toThrow(/account_context_backoff/)
+    // 重校验须 force 发网（不得 stale_ok 短路）；force 越过 session 退避 → 真发网
+    // 此处验证：退避窗 + 无 force 的 authRevalidate 仍可能短路；带 force 才撞网
+    const softAuth = await resolveAccountContext({
+      authRevalidate: true,
+      hasVisibleSubscriber: false
+    })
+    expect(softAuth.networked).toBe(false)
+    expect(fetchAccountContextMock).not.toHaveBeenCalled()
+
+    // force 越过退避 → 会发网（本测不 mock 失败；只证不再被 backoff 503 拦）
+    fetchAccountContextMock.mockResolvedValue(okContext())
+    const forced = await resolveAccountContext({
+      force: true,
+      forceReason: 'sensitive_gate_check',
+      authRevalidate: true,
+      hasVisibleSubscriber: false
+    })
+    expect(forced.networked).toBe(true)
+    expect(fetchAccountContextMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('P1-08：退避窗不放行 expired 信封', async () => {
+    fetchAccountContextMock.mockResolvedValue(okContext())
+    await resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
+    const envelope = storage.get('yiveno.data.account.context') as { fetchedAtMs: number }
+    envelope.fetchedAtMs = Date.now() - 8 * 24 * 60 * 60 * 1000
+    storage.set('yiveno.data.account.context', envelope)
+    sessionStorage.set(ACCOUNT_CONTEXT_BACKOFF_STORAGE_KEY, {
+      consecutiveFailures: 1,
+      nextRetryAtMs: Date.now() + 60_000,
+      reason: 'network'
+    })
+    resetAccountContextCoordinatorForTests()
+    fetchAccountContextMock.mockClear()
+
+    await expect(resolveAccountContext({ hasVisibleSubscriber: false })).rejects.toMatchObject({
+      status: 503,
+      code: 'account_context_backoff'
+    })
     expect(fetchAccountContextMock).not.toHaveBeenCalled()
   })
 
@@ -502,9 +538,9 @@ describe('account-context-service', () => {
     })
     resetAccountContextCoordinatorForTests()
     fetchAccountContextMock.mockClear()
-    // coordinator readLocal 一次后，catch 退避回落再读时挂起
+    // expired：退避分支不放行 → 再进 tryFallback；挂起第三次读（coord + 退避读 + fallback）
     contextReadHang.count = 0
-    contextReadHang.hangAfter = 1
+    contextReadHang.hangAfter = 2
 
     const pending = resolveAccountContext({ hasVisibleSubscriber: false })
     await vi.waitFor(() => expect(contextReadHang.resolve).not.toBeNull())

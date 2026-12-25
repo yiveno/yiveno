@@ -10,8 +10,11 @@ import type { SignOutPreservationManifest } from '@/application/capture/assemble
 import {
   LocalMemoryImportError,
   importLocalMemoryBackup,
+  withLocalMemoryImportLock,
   type LocalMemoryImportResult
 } from '@/application/capture/import-local-memory-service'
+import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
+import { isIndexedDbQuotaExceededError } from '@/application/memory/indexeddb-write-quota'
 import { sha256HexOfBytes } from '@/core/excerpt-format/sha256-hex'
 import { readZipStore } from '@/core/common/zip-store'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
@@ -81,6 +84,13 @@ function tryDecodeUtf8Json(bytes: Uint8Array): unknown | null {
 export async function importSignOutPreservationZip(
   zipBytes: Uint8Array
 ): Promise<ImportSignOutPreservationZipResult> {
+  // P1-10：整段 zip（backup + 媒体）持同一锁，避免与 JSON 恢复失同步
+  return withLocalMemoryImportLock(() => importSignOutPreservationZipUnlocked(zipBytes))
+}
+
+async function importSignOutPreservationZipUnlocked(
+  zipBytes: Uint8Array
+): Promise<ImportSignOutPreservationZipResult> {
   const startedAt = flowStart('Import', '恢复退出保全 zip')
   try {
     const entries = readZipStore(zipBytes)
@@ -92,7 +102,8 @@ export async function importSignOutPreservationZip(
     }
 
     const backupResult = await importLocalMemoryBackup({
-      content: new TextDecoder().decode(backupBytes)
+      content: new TextDecoder().decode(backupBytes),
+      alreadyLocked: true
     })
 
     let manifest: SignOutPreservationManifest | null = null
@@ -288,6 +299,9 @@ export async function importSignOutPreservationZip(
       kickMediaUploadQueue()
     }
 
+    // 媒体段结束再失效一次，与 JSON 路径缓存口径对齐（P1-10）
+    invalidateBookmarkSyncAlignmentCache()
+
     flowOk('Import', '恢复退出保全 zip', startedAt, {
       restoredItems: backupResult.restoredItems,
       restoredNotes: backupResult.restoredNotes,
@@ -306,6 +320,9 @@ export async function importSignOutPreservationZip(
     flowFail('Import', '恢复退出保全 zip', startedAt, error)
     if (error instanceof LocalMemoryImportError) {
       throw error
+    }
+    if (isIndexedDbQuotaExceededError(error)) {
+      throw new LocalMemoryImportError('LOCAL_IMPORT_QUOTA_EXCEEDED')
     }
     throw new LocalMemoryImportError(
       'LOCAL_IMPORT_FAILED',

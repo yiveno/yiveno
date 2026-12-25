@@ -58,6 +58,7 @@ export type UseSettingsPageSignOutDeps = {
   readyImageCount: Ref<number>
   assetPreferenceMergeBlocked: Ref<boolean>
   pushDeadLetterCount: Ref<number>
+  pushDeadLetterSampleId: Ref<string>
   hasClearableLocalResidue: Ref<boolean>
   syncRuntime: Ref<SyncRuntime | null>
   syncRuntimeKnown: Ref<boolean>
@@ -143,6 +144,7 @@ export function useSettingsPageSignOut(
     readyImageCount,
     assetPreferenceMergeBlocked,
     pushDeadLetterCount,
+    pushDeadLetterSampleId,
     hasClearableLocalResidue,
     syncRuntime,
     syncRuntimeKnown,
@@ -208,6 +210,7 @@ export function useSettingsPageSignOut(
     readyImageCount.value = 0
     assetPreferenceMergeBlocked.value = false
     pushDeadLetterCount.value = 0
+    pushDeadLetterSampleId.value = ''
     hasClearableLocalResidue.value = false
     syncRuntime.value = { state: 'idle' }
     syncRuntimeKnown.value = true

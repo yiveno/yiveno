@@ -394,6 +394,11 @@ export type GetSyncStatusResponse =
        * 复用 Settings 同步状态面明示；0 / 缺省 = 无死信。
        */
       pushDeadLetterCount?: number
+      /**
+       * 死信条目定位（最多若干 id，供 Settings 明示；P1-09）。
+       * 与 pushDeadLetterCount 同现；缺省 = 无样本。
+       */
+      pushDeadLetterIds?: string[]
     }
   | {
       ok: false

@@ -668,7 +668,7 @@ export async function resolveAccountContext(options?: AccountContextResolveOptio
     if (authRevalidate) {
       throw error
     }
-    // 退避窗：匹配 scope 的本地信封即可沿用（含 expired；与旧语义对齐）
+    // 退避窗：仅 fresh / stale_ok 可沿用；expired 不放行（P1-08）
     if (
       error instanceof AccountContextHttpError &&
       error.status === 503 &&
@@ -684,12 +684,13 @@ export async function resolveAccountContext(options?: AccountContextResolveOptio
           apiEnv: getDataServiceApiEnv(),
           ...(entry ? { schemaVersion: entry.schemaVersion } : {})
         })
-        if (freshness !== 'miss') {
+        if (freshness === 'fresh' || freshness === 'stale_ok') {
           // await 后再查代际：换号期间不得把旧信封回落给失效调用方
           if (!isSessionEpochCurrent(epochAtStart)) {
             throw error
           }
-          logger.info('DataService', 'account.context 退避窗内沿用本地信封', {
+          logger.info('DataService', 'account.context 退避窗内沿用未过期本地信封', {
+            freshness,
             nextRetryAtMs: Date.now()
           })
           return {

@@ -58,6 +58,7 @@ export type UseSettingsPageSyncStatusDeps = {
   readyImageCount: Ref<number>
   assetPreferenceMergeBlocked: Ref<boolean>
   pushDeadLetterCount: Ref<number>
+  pushDeadLetterSampleId: Ref<string>
   hasClearableLocalResidue: Ref<boolean>
   privacyNoticeAcked: Ref<boolean>
   imagePrivacyNoticeAcked: Ref<boolean>
@@ -139,6 +140,7 @@ export function useSettingsPageSyncStatus(
     readyImageCount,
     assetPreferenceMergeBlocked,
     pushDeadLetterCount,
+    pushDeadLetterSampleId,
     hasClearableLocalResidue,
     privacyNoticeAcked,
     imagePrivacyNoticeAcked,
@@ -295,6 +297,12 @@ export function useSettingsPageSyncStatus(
         typeof response.pushDeadLetterCount === 'number' && response.pushDeadLetterCount > 0
           ? Math.floor(response.pushDeadLetterCount)
           : 0
+      const sampleIds = Array.isArray(response.pushDeadLetterIds)
+        ? response.pushDeadLetterIds.filter(
+            (id): id is string => typeof id === 'string' && id.length > 0
+          )
+        : []
+      pushDeadLetterSampleId.value = sampleIds[0] ?? ''
       hasClearableLocalResidue.value = response.hasClearableLocalResidue === true
       privacyNoticeAcked.value = response.privacyNoticeAcked
       imagePrivacyNoticeAcked.value = response.imagePrivacyNoticeAcked === true

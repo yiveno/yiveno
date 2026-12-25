@@ -12,6 +12,7 @@ import {
   mergePushDeadLetterEntry,
   type PushDeadLetterEntry
 } from '@/core/identity/sync-push-dead-letter'
+import { applyAssetAuthLinkage } from '@/application/sync/asset-auth-linkage'
 import { isProActiveFromSnapshot } from '@/infrastructure/identity/subscription-service'
 import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service'
 import {
@@ -239,6 +240,8 @@ export async function uploadMediaVariant(
       recordExtensionMediaSyncProbe('upload_dead_letter')
       return 'dead'
     }
+    // P1-08：presign/confirm 401 / 403 pro_required 与摘录同口径联动
+    await applyAssetAuthLinkage(error)
     const nowMs = Date.now()
     const prefs = await getSyncPrefs()
     const nextBackoff = buildNextPushBackoff({

@@ -201,6 +201,80 @@ describe('enforceSyncRequiresPro', () => {
     await enforceSyncRequiresPro()
     expect(patchSyncPrefsMock).not.toHaveBeenCalled()
   })
+
+  it('P1-08：serverProRequired → 即使本地 7 天内 Pro 缓存仍关同步并写 Free', async () => {
+    getSyncPrefsMock.mockResolvedValue({ enabled: true })
+    getSubscriptionSnapshotMock.mockResolvedValue({
+      isPro: true,
+      tier: 'pro',
+      status: 'active',
+      currentPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
+      cancelAtPeriodEnd: false,
+      fetchedAt: new Date().toISOString()
+    })
+    writeCacheEnvelopeMock.mockResolvedValue(undefined)
+    await enforceSyncRequiresPro({ serverProRequired: true })
+    expect(resolveAccountContextMock).not.toHaveBeenCalled()
+    expect(patchSyncPrefsMock).toHaveBeenCalledWith({ enabled: false })
+    expect(ensureMemoryCloudSyncAlarmMock).toHaveBeenCalledWith(false)
+    expect(writeCacheEnvelopeMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        resourceKey: 'account.subscription',
+        data: expect.objectContaining({ isPro: false, tier: 'free' })
+      })
+    )
+  })
+
+  it('P1-08：快照超 7 天 + 刷新失败 → 不永久关同步', async () => {
+    getSyncPrefsMock.mockResolvedValue({ enabled: true })
+    getSubscriptionSnapshotMock.mockResolvedValue({
+      isPro: true,
+      tier: 'pro',
+      status: 'active',
+      currentPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
+      cancelAtPeriodEnd: false,
+      fetchedAt: new Date(Date.now() - SUBSCRIPTION_SNAPSHOT_MAX_AGE_MS - 60_000).toISOString()
+    })
+    resolveAccountContextMock.mockRejectedValue(new Error('network'))
+    await enforceSyncRequiresPro()
+    expect(resolveAccountContextMock).toHaveBeenCalledWith(
+      expect.objectContaining({ force: true, forceReason: 'sensitive_gate_check' })
+    )
+    expect(patchSyncPrefsMock).not.toHaveBeenCalled()
+    expect(ensureMemoryCloudSyncAlarmMock).not.toHaveBeenCalled()
+  })
+
+  it('P1-08：快照超 7 天 + subscriptionError → 不永久关同步', async () => {
+    getSyncPrefsMock.mockResolvedValue({ enabled: true })
+    getSubscriptionSnapshotMock.mockResolvedValue({
+      isPro: true,
+      tier: 'pro',
+      status: 'active',
+      currentPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
+      cancelAtPeriodEnd: false,
+      fetchedAt: new Date(Date.now() - SUBSCRIPTION_SNAPSHOT_MAX_AGE_MS - 60_000).toISOString()
+    })
+    resolveAccountContextMock.mockResolvedValue({
+      data: {
+        identity: { valid: true, userId: 'acct-1' },
+        subscription: {
+          isPro: true,
+          tier: 'pro',
+          status: 'active',
+          currentPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
+          cancelAtPeriodEnd: false,
+          planId: 'pro_monthly'
+        },
+        subscriptionError: 'subscription_status_failed',
+        preferredName: '',
+        preferredNameError: null
+      },
+      networked: false,
+      envelope: { fetchedAtMs: Date.now() }
+    })
+    await enforceSyncRequiresPro()
+    expect(patchSyncPrefsMock).not.toHaveBeenCalled()
+  })
 })
 
 describe('refreshSubscriptionSnapshot', () => {

@@ -88,6 +88,7 @@ const LOCAL_MEMORY_IMPORT_ERROR_MESSAGE_KEYS: Record<LocalMemoryImportErrorCode,
   LOCAL_IMPORT_UNSUPPORTED_VERSION: 'error_local_import_unsupported_version',
   LOCAL_IMPORT_EMPTY: 'error_local_import_empty',
   LOCAL_IMPORT_IN_PROGRESS: 'error_local_import_in_progress',
+  LOCAL_IMPORT_QUOTA_EXCEEDED: 'error_local_import_quota_exceeded',
   LOCAL_IMPORT_FAILED: 'error_local_import_failed'
 }
 

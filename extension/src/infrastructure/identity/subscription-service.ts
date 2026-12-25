@@ -268,20 +268,64 @@ export async function isProActiveFromSnapshot(): Promise<boolean> {
 
 /**
  * Pro 失效时关闭云同步（Normative：同步 = Pro + 登录 + 开关）。
+ *
+ * - `serverProRequired`：Worker 已明示 403 `pro_required` → 不信 7 天本地缓存，立刻写 Free 并关同步。
+ * - 默认路径：仅在已确认非 Pro 时关同步；离线 / 刷新失败不得永久关（恢复联网后重验）。
  */
-export async function enforceSyncRequiresPro(): Promise<void> {
+export async function enforceSyncRequiresPro(options?: {
+  serverProRequired?: boolean
+}): Promise<void> {
   const syncPrefs = await getSyncPrefs()
   if (!syncPrefs.enabled) {
     return
   }
+
+  if (options?.serverProRequired === true) {
+    const free = createFreeSubscriptionSnapshot()
+    await setSubscriptionSnapshot(free)
+    logger.info('Subscription', '服务端 pro_required：关闭云同步并写 Free 快照')
+    await patchSyncPrefs({ enabled: false })
+    await ensureMemoryCloudSyncAlarm(false)
+    emitSubscriptionChanged({ snapshot: free, reason: 'forced' })
+    return
+  }
+
   const snapshot = await getSubscriptionSnapshot()
   if (!snapshot) {
     // 无本地快照：可能尚未拉取成功，勿因 unknown 误关同步
     return
   }
-  if (await isProActiveFromSnapshot()) {
+
+  // 超 7 天：先强制刷新；失败 / 字段失败 = 未确认降级 → 不永久关
+  if (!isSubscriptionSnapshotFresh(snapshot)) {
+    try {
+      const resolved = await resolveAccountContext({
+        force: true,
+        forceReason: 'sensitive_gate_check',
+        hasVisibleSubscriber: false
+      })
+      if (resolved.data.subscriptionError != null || !resolved.data.subscription) {
+        logger.info('Subscription', '订阅快照过期且刷新未确认，保持同步开（待联网重验）', {
+          subscriptionError: resolved.data.subscriptionError
+        })
+        return
+      }
+      const persisted = await getSubscriptionSnapshot()
+      if (!persisted || !isSubscriptionSnapshotFresh(persisted)) {
+        logger.info('Subscription', '订阅快照过期刷新后仍不新鲜，保持同步开')
+        return
+      }
+      if (await isProActiveFromSnapshot()) {
+        return
+      }
+    } catch {
+      logger.info('Subscription', '订阅快照过期且离线/刷新失败，保持同步开（待联网重验）')
+      return
+    }
+  } else if (await isProActiveFromSnapshot()) {
     return
   }
+
   logger.info('Subscription', 'Pro 失效，关闭云同步')
   await patchSyncPrefs({ enabled: false })
   await ensureMemoryCloudSyncAlarm(false)

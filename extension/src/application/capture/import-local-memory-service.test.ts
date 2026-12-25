@@ -67,6 +67,64 @@ vi.mock('@/infrastructure/storage/memory-vault-revision-storage', () => ({
   bumpMemoryVaultRevision: bumpMemoryVaultRevisionMock
 }))
 
+const { getSyncPrefsMock, setSyncPrefsMock, noteEntryPutMock, noteEntryGetByIdMock } = vi.hoisted(
+  () => ({
+    getSyncPrefsMock: vi.fn(),
+    setSyncPrefsMock: vi.fn(),
+    noteEntryPutMock: vi.fn(),
+    noteEntryGetByIdMock: vi.fn()
+  })
+)
+
+vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
+  getSyncPrefs: (...args: unknown[]) => getSyncPrefsMock(...args),
+  setSyncPrefs: (...args: unknown[]) => setSyncPrefsMock(...args),
+  patchSyncPrefs: vi.fn()
+}))
+
+vi.mock('@/infrastructure/indexeddb/note-entry-repository', () => ({
+  noteEntryRepository: {
+    getById: (...args: unknown[]) => noteEntryGetByIdMock(...args),
+    put: (...args: unknown[]) => noteEntryPutMock(...args),
+    listByOwner: vi.fn(async () => [])
+  }
+}))
+
+vi.mock('@/application/memory/note-timeline-service', () => ({
+  refreshNoteProjectionForAnchor: vi.fn(async () => undefined)
+}))
+
+vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
+  userPreferencesRepository: {
+    getById: vi.fn(async () => null),
+    putMany: vi.fn(async () => undefined)
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/portrait-facts-repository', () => ({
+  portraitFactsRepository: {
+    listByOwner: vi.fn(async () => [])
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/portrait-tombstones-repository', () => ({
+  portraitTombstonesRepository: {
+    put: vi.fn(async () => undefined)
+  }
+}))
+
+vi.mock('@/application/preferences/ensure-canonical-user-preference', () => ({
+  ensureCanonicalUserPreference: vi.fn(async () => undefined)
+}))
+
+vi.mock('@/application/portrait/restore-portrait-facts-on-import', () => ({
+  restorePortraitFactsOnImport: vi.fn(async () => ({ written: 0, skipped: 0 }))
+}))
+
+vi.mock('@/application/preferences/sync-portrait-denial-contested', () => ({
+  syncPortraitContestedFromPreferenceDenials: vi.fn(async () => undefined)
+}))
+
 vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => ({
   bookmarkNoteAnnotationRepository: {
     getByUrlKey: (...args: unknown[]) => getAnnotationByUrlKeyMock(...args),
@@ -186,6 +244,10 @@ describe('importLocalMemoryBackup', () => {
     resolveBookmarkNoteMock.mockImplementation(
       async (input: { incomingNote?: string }) => input.incomingNote?.trim() || undefined
     )
+    getSyncPrefsMock.mockResolvedValue({ enabled: false })
+    setSyncPrefsMock.mockResolvedValue(undefined)
+    noteEntryGetByIdMock.mockResolvedValue(null)
+    noteEntryPutMock.mockImplementation(async (row: unknown) => row)
   })
 
   it('有效文件恢复条目+命题+meta（计数精确）', async () => {
@@ -594,6 +656,76 @@ describe('importLocalMemoryBackup', () => {
     expect(splitNoteHitKey('abc#literal')).toEqual({ noteId: 'abc', suffix: '#literal' })
     expect(splitNoteHitKey('abc#semantic')).toEqual({ noteId: 'abc', suffix: '#semantic' })
     expect(splitNoteHitKey('abc')).toEqual({ noteId: 'abc', suffix: '' })
+  })
+
+  it('P1-10：旧时间戳条目导入后回退 lastPushedAt 可上云', async () => {
+    getSyncPrefsMock.mockResolvedValue({
+      enabled: true,
+      lastPushedAt: '2026-06-01T00:00:00.000Z'
+    })
+    await importLocalMemoryBackup({
+      content: JSON.stringify({
+        formatVersion: 1,
+        ownerId: OWNER,
+        items: [makeItem({ updatedAt: '2025-01-01T00:00:00.000Z' })],
+        memoryNotes: []
+      })
+    })
+    expect(setSyncPrefsMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        enabled: true,
+        lastPushedAt: '2025-01-01T00:00:00.000Z'
+      })
+    )
+  })
+
+  it('P1-10：QuotaExceededError → LOCAL_IMPORT_QUOTA_EXCEEDED 明示', async () => {
+    putManyMock.mockRejectedValue(
+      Object.assign(new Error('The quota has been exceeded.'), { name: 'QuotaExceededError' })
+    )
+    await expect(
+      importLocalMemoryBackup({
+        content: JSON.stringify({
+          formatVersion: 1,
+          ownerId: OWNER,
+          items: [makeItem()],
+          memoryNotes: []
+        })
+      })
+    ).rejects.toMatchObject({ errorCode: 'LOCAL_IMPORT_QUOTA_EXCEEDED' })
+  })
+
+  it('P1-10：跨 owner legacy noteEntry 按新 owner remap id 不重复', async () => {
+    const { buildLegacyExcerptNoteEntryId } = await import('@/core/memory/note-entry')
+    const oldId = await buildLegacyExcerptNoteEntryId(OTHER_OWNER, ITEM_ID)
+    const expectedId = await buildLegacyExcerptNoteEntryId(OWNER, ITEM_ID)
+    await importLocalMemoryBackup({
+      content: JSON.stringify({
+        formatVersion: 2,
+        ownerId: OTHER_OWNER,
+        items: [makeItem({ ownerId: OTHER_OWNER })],
+        memoryNotes: [],
+        noteEntries: [
+          {
+            id: oldId,
+            ownerId: OTHER_OWNER,
+            anchorKind: 'memory_item',
+            memoryItemId: ITEM_ID,
+            urlKey: null,
+            url: null,
+            body: 'legacy note',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-02T00:00:00.000Z',
+            deletedAt: null,
+            origin: 'legacy_excerpt_migration'
+          }
+        ]
+      })
+    })
+    expect(noteEntryPutMock).toHaveBeenCalledWith(
+      expect.objectContaining({ id: expectedId, ownerId: OWNER })
+    )
+    expect(expectedId).not.toBe(oldId)
   })
 })
 

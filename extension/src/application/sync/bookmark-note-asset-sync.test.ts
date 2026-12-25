@@ -41,6 +41,7 @@ import {
   pushAssetsWithBookmarkNoteChunks
 } from '@/application/sync/bookmark-note-asset-sync'
 import { buildBookmarkNoteAnnotationId } from '@/core/memory/bookmark-note-annotation'
+import { FetchFailureError } from '@/infrastructure/logging/fetch-failure'
 
 const OWNER = '33333333-3333-4333-8333-333333333333'
 const URL_KEY = 'https://example.com/a'
@@ -65,11 +66,17 @@ function localRow(
   }
 }
 
-function remoteRow(note: string | null, updatedAt: string, deletedAt: string | null = null) {
+function remoteRow(
+  note: string | null,
+  updatedAt: string,
+  deletedAt: string | null = null,
+  opts?: { urlKey?: string }
+) {
+  const urlKey = opts?.urlKey ?? URL_KEY
   return {
     ownerId: OWNER,
-    urlKey: URL_KEY,
-    url: URL_KEY,
+    urlKey,
+    url: urlKey,
     note,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt,
@@ -185,6 +192,45 @@ describe('bookmark-note-asset-sync', () => {
       })
     ).rejects.toThrow('chunk2 fail')
     expect(pushMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('P1-09：确定性拒绝二分隔离；单条毒不堵健康条', async () => {
+    const healthyA = remoteRow('a', '2026-01-01T01:00:00.000Z', null, {
+      urlKey: 'https://example.com/a'
+    })
+    const poison = remoteRow('poison', '2026-01-01T02:00:00.000Z', null, {
+      urlKey: 'https://example.com/poison'
+    })
+    const healthyB = remoteRow('b', '2026-01-01T03:00:00.000Z', null, {
+      urlKey: 'https://example.com/b'
+    })
+    pushMock.mockImplementation(
+      async (_token: string, payload: { bookmarkNotes?: typeof notes }) => {
+        const batch = payload.bookmarkNotes ?? []
+        if (batch.some(n => n.urlKey.includes('poison'))) {
+          throw new FetchFailureError({
+            failureKind: 'http',
+            url: 'http://localhost/api/memory/sync/assets/push',
+            status: 400,
+            message: 'invalid_payload'
+          })
+        }
+        return { written: { writtenPreferences: 0, writtenBookmarkNotes: batch.length } }
+      }
+    )
+    const notes = [healthyA, poison, healthyB]
+    const result = await pushAssetsWithBookmarkNoteChunks({
+      accessToken: 'ydt_t',
+      bookmarkNotes: notes
+    })
+    expect(result.isolated).toEqual([
+      expect.objectContaining({
+        key: poison.urlKey,
+        kind: 'bookmark_note',
+        reason: 'invalid_payload'
+      })
+    ])
+    expect(pushMock.mock.calls.length).toBeGreaterThanOrEqual(3)
   })
 
   it('P1-5：第二片前 generation 失效 → 停推、不发后续请求', async () => {

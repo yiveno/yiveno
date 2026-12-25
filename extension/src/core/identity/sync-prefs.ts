@@ -35,6 +35,11 @@ export const SyncPrefsSchema = z.object({
   /** 媒体上传死信（键 = ``${sha256}:${variant}` ``）。 */
   mediaPushDeadLetters: z.record(z.string().min(1), PushDeadLetterEntrySchema).optional(),
   /**
+   * Asset 通道死信（键 = bookmark `urlKey` 或 noteEntry `id`）。
+   * 二分隔离后跳过同 updatedAt；手动同步清零（P1-09）。
+   */
+  assetPushDeadLetters: z.record(z.string().min(1), PushDeadLetterEntrySchema).optional(),
+  /**
    * 亲写偏好首次对齐并集超 20000：阻断 asset 水位推进（I1）。
    * 摘录同步照跑；用户改短后下一轮自动重试并清除本标志。
    */

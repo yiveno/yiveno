@@ -71,6 +71,7 @@ export type SettingsPageWireAccountDeps = Pick<
   | 'privacySyncConsentChecked'
   | 'privacySyncEnablePrevious'
   | 'pushDeadLetterCount'
+  | 'pushDeadLetterSampleId'
   | 'readyImageCount'
   | 'refreshLoginMigrationGate'
   | 'restoreFileInputRef'
