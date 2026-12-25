@@ -898,3 +898,43 @@ describe('RecallResult.topic 字段（Gap 3）', () => {
     expect('topic' in result).toBe(false)
   })
 })
+
+describe('recall-d2 · generic-only 假阳性门（orchestrate）', () => {
+  it('atomic bomb movie review：仅 Weekly review 拦、Oppenheimer Film Review 过', () => {
+    const weekly = createTextExcerptMemoryItem({
+      ownerId: OWNER,
+      sourceLocalProfileId: PROFILE,
+      payload: {
+        selectedText: 'This week: popup empty-state tiers and vault browse.',
+        sourceUrl: 'https://notes.example.com/weekly-review',
+        pageTitle: 'Weekly review'
+      }
+    })
+    const oppenheimer = createTextExcerptMemoryItem({
+      ownerId: OWNER,
+      sourceLocalProfileId: PROFILE,
+      payload: {
+        selectedText:
+          'A powerful drama about the atomic bomb and Oppenheimer during the Manhattan Project.',
+        sourceUrl: 'https://www.rottentomatoes.com/m/oppenheimer_2023',
+        pageTitle: 'Oppenheimer (2023) | Rotten Tomatoes'
+      }
+    })
+    const clue = 'atomic bomb movie review'
+    const parsed: ParsedRecallClue = {
+      raw: clue,
+      contentTerms: ['atomic', 'bomb', 'movie', 'review'],
+      confidence: 'high'
+    }
+    const result = recallByKeywordWithParsedClue([weekly, oppenheimer], clue, {
+      parsed,
+      nowMs: NOW_MS
+    })
+    const ranked = [
+      ...(result.topPick ? [result.topPick.item.id] : []),
+      ...result.alsoPossible.map(match => match.item.id)
+    ]
+    expect(ranked).toContain(oppenheimer.id)
+    expect(ranked).not.toContain(weekly.id)
+  })
+})

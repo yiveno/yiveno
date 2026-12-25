@@ -1278,6 +1278,44 @@ export function isGenericOnlyHitAgainstSpecificClue(clue: string, item: MemoryIt
   return !hitSpecific
 }
 
+/** 特定锚点与 effective contentTerms 有交集时才启用泛词假阳性门（避免泛 clue 误拦）。 */
+export function shouldApplyGenericOnlyHitAgainstSpecificClue(
+  clue: string,
+  effectiveContentTerms: readonly string[]
+): boolean {
+  if (effectiveContentTerms.length === 0) {
+    return false
+  }
+  const termTokens = tokenizeRecallClueDetailed(clue).filter(
+    entry => entry.kind === 'term' || entry.kind === 'phrase'
+  )
+  const specificTokens = termTokens
+    .map(entry => entry.token)
+    .filter(token => !isGenericRecallToken(token, token.includes(' ') ? 'phrase' : 'term'))
+  if (specificTokens.length === 0) {
+    return false
+  }
+  const effective = new Set<string>()
+  for (const term of effectiveContentTerms) {
+    const normalized = normalizeRecallText(term)
+    if (normalized) {
+      effective.add(normalized)
+    }
+    const compact = compactRecallText(term)
+    if (compact) {
+      effective.add(compact)
+    }
+  }
+  return specificTokens.some(token => {
+    const normalized = normalizeRecallText(token)
+    if (normalized && effective.has(normalized)) {
+      return true
+    }
+    const compact = compactRecallText(token)
+    return compact.length > 0 && effective.has(compact)
+  })
+}
+
 /** 对 MemoryItem 列表执行关键词 Filter 并排序。 */
 export function filterMemoryItemsByKeyword(
   items: MemoryItem[],

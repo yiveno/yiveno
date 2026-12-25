@@ -17,8 +17,10 @@ import { getAliveNoteBodiesOverride } from '@/core/memory/alive-note-bodies-over
 import {
   applyStalePenaltiesToMatches,
   computeBehaviorBoost,
+  isGenericOnlyHitAgainstSpecificClue,
   normalizeRecallText,
   RECALL_TOP_PICK_MIN_SCORE,
+  shouldApplyGenericOnlyHitAgainstSpecificClue,
   type RecallBehaviorProfile,
   type RecallLinkStatusHint
 } from '@/core/recall/keyword-filter'
@@ -33,6 +35,7 @@ import {
 import {
   buildContentTermDocumentFrequency,
   corroborationTermsFromParsed,
+  effectiveContentTermsForRecall,
   retrievalContentTerms,
   filterMatchesByContentTermCorroboration,
   parsedClueForTimeSoftReopen,
@@ -737,7 +740,11 @@ export function applyTimeFilterThenContentCorroborationWithSoftReopen(
   scoredMatches: RecallMatch[],
   parsed: ParsedRecallClue,
   nowMs: number = Date.now(),
-  noteMatches?: NoteMatchSet
+  noteMatches?: NoteMatchSet,
+  corpusDistinctiveness?: {
+    termDocumentFrequency: ReadonlyMap<string, number>
+    corpusDocumentCount: number
+  }
 ): {
   matches: RecallMatch[]
   effectiveParsed: ParsedRecallClue
@@ -752,7 +759,14 @@ export function applyTimeFilterThenContentCorroborationWithSoftReopen(
   )
   const bridgeOpts = {
     ...(corroborationBridge.length > 0 ? { bridgeTerms: corroborationBridge } : {}),
-    ...(objectTypeOpts ?? {})
+    ...(objectTypeOpts ?? {}),
+    ...(corpusDistinctiveness?.termDocumentFrequency &&
+    corpusDistinctiveness.corpusDocumentCount != null
+      ? {
+          termDocumentFrequency: corpusDistinctiveness.termDocumentFrequency,
+          corpusDocumentCount: corpusDistinctiveness.corpusDocumentCount
+        }
+      : {})
   }
   const corroborationOpts = Object.keys(bridgeOpts).length > 0 ? bridgeOpts : undefined
   let corroborated = filterMatchesByContentTermCorroboration(
@@ -967,18 +981,29 @@ export function recallByKeywordWithParsedClue(
   const effectiveLinkStatus =
     options.behaviorProfile === 'omnibox' ? undefined : options.linkStatusByItemId
 
-  const scored = filterKeywordMatchesBeforeCollapse(items, filterClue, {
+  let scored = filterKeywordMatchesBeforeCollapse(items, filterClue, {
     nowMs,
     ...(options.behaviorProfile ? { behaviorProfile: options.behaviorProfile } : {}),
     ...(effectiveNoteMatches ? { noteMatches: effectiveNoteMatches } : {}),
     ...(effectiveLinkStatus ? { linkStatusByItemId: effectiveLinkStatus } : {})
   }).map(match => applyParsedClueScoreBoosts(match, parsed, nowMs))
+  const effectiveContentForGenericGate = effectiveContentTermsForRecall(parsed)
+  if (shouldApplyGenericOnlyHitAgainstSpecificClue(filterClue, effectiveContentForGenericGate)) {
+    scored = scored.filter(match => !isGenericOnlyHitAgainstSpecificClue(filterClue, match.item))
+  }
+  const preDeliveryCorroboration = corroborationTermsFromParsed(parsed)
+  const preDeliveryDf = buildContentTermDocumentFrequency(
+    items,
+    preDeliveryCorroboration.contentTerms,
+    preDeliveryCorroboration.bridgeTerms
+  )
   const { matches, effectiveParsed, timeSoftReopen } =
     applyTimeFilterThenContentCorroborationWithSoftReopen(
       scored,
       parsed,
       nowMs,
-      effectiveNoteMatches
+      effectiveNoteMatches,
+      preDeliveryDf
     )
 
   // soft 回退时用 softParsed 再叠一次时间软加分（窗内 +12）

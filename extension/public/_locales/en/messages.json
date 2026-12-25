@@ -3482,6 +3482,9 @@
   "framing_rules_quota_degraded": {
     "message": "Using on-device understanding for now — situational fit ranking isn’t available until tomorrow."
   },
+  "framing_rules_fallback_degraded": {
+    "message": "Using on-device understanding for now — deeper phrasing didn’t finish."
+  },
   "framing_p2_hybrid": {
     "message": "Wording and related meaning shaped this list."
   },

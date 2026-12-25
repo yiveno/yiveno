@@ -126,7 +126,11 @@ export const RecallFramingCandidateFactsSchema = z.object({
    * 日/月配额耗尽 → rules_fallback：framing 须明示本机规则、契合排序暂不可用、明天恢复。
    * 与 deeper-reading 配额 tip 并存；禁止假装智能排序。
    */
-  rulesQuotaDegraded: z.boolean().optional()
+  rulesQuotaDegraded: z.boolean().optional(),
+  /**
+   * 超时/网络/鉴权 → rules_fallback：framing 须明示本机规则降级（非配额类）。
+   */
+  rulesFallbackDegraded: z.boolean().optional()
 })
 
 export type RecallFramingCandidateFacts = z.infer<typeof RecallFramingCandidateFactsSchema>

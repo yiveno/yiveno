@@ -3482,6 +3482,9 @@
   "framing_rules_quota_degraded": {
     "message": "当前用本机理解；契合排序暂不可用，明天恢复。"
   },
+  "framing_rules_fallback_degraded": {
+    "message": "当前用本机理解；未能完成更深入的理解。"
+  },
   "framing_p2_hybrid": {
     "message": "措辞与相关含义共同形成了这份列表。"
   },

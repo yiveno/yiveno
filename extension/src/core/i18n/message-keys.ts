@@ -301,6 +301,7 @@ export const MESSAGE_KEYS = [
   'framing_p6_all',
   'framing_p6_partial',
   'framing_rules_quota_degraded',
+  'framing_rules_fallback_degraded',
   'framing_time_a_while_ago',
   'framing_time_day_before_yesterday',
   'framing_time_few_months_ago',

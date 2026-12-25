@@ -160,6 +160,22 @@ describe('规则路径 · 配额降级 framing', () => {
     expect(text).toContain('RULES_QUOTA_NOTE')
   })
 
+  it('timeout + rules_fallback → framing 挂 rulesFallbackDegraded（非配额）', () => {
+    const keyword = recallByKeywordWithParsedClue([songA, songB], '找首歌', { nowMs: NOW_MS })
+    const result: RecallResult = {
+      ...keyword,
+      understandSource: 'rules_fallback',
+      understandErrorKind: 'timeout'
+    }
+    const facts = buildRecallFramingFacts(result)
+    expect(facts?.kind).toBe('candidates')
+    if (facts?.kind !== 'candidates') {
+      return
+    }
+    expect(facts.rulesFallbackDegraded).toBe(true)
+    expect(facts.rulesQuotaDegraded).toBeUndefined()
+  })
+
   it('在线 LLM 成功路径不挂 rulesQuotaDegraded', () => {
     const keyword = recallByKeywordWithParsedClue([songA], '找首歌', { nowMs: NOW_MS })
     const result: RecallResult = {

@@ -456,7 +456,16 @@ async function finalizeKeywordResult(
       : {}),
     ...(objectTypeOpts ?? {})
   }
-  const corroborationOpts = Object.keys(bridgeOpts).length > 0 ? bridgeOpts : undefined
+  const keywordDeliveryDf = buildContentTermDocumentFrequency(
+    items,
+    deliveryCorroboration.contentTerms,
+    deliveryCorroboration.bridgeTerms
+  )
+  const corroborationOpts = {
+    ...bridgeOpts,
+    termDocumentFrequency: keywordDeliveryDf.termDocumentFrequency,
+    corpusDocumentCount: keywordDeliveryDf.corpusDocumentCount
+  }
   const withPairs = options?.skipOutcomePairs
     ? matches
     : await applyStoredOutcomePairsToMatches(matches, pairClue, {
@@ -485,11 +494,6 @@ async function finalizeKeywordResult(
   const hardGateClue = effectiveParsed.raw || displayClue
   const typeAnchor = effectiveParsed.typeAnchor
   const applyHardGate = Boolean(typeAnchor && shouldApplyTypeHardGate(typeAnchor, hardGateClue))
-  const keywordDeliveryDf = buildContentTermDocumentFrequency(
-    items,
-    deliveryCorroboration.contentTerms,
-    deliveryCorroboration.bridgeTerms
-  )
   const keywordBuilt = buildRecallResult(displayClue, withConditionBoosts, {
     contentTerms: deliveryCorroboration.contentTerms,
     ...(deliveryCorroboration.bridgeTerms.length > 0
@@ -1201,6 +1205,11 @@ export async function fuseHybridMatches(input: {
 
   const retrievalTerms = retrievalContentTerms(input.parsed)
   const deliveryCorroboration = corroborationTermsFromParsed(input.parsed)
+  const hybridCorpusDistinctiveness = buildContentTermDocumentFrequency(
+    input.items,
+    deliveryCorroboration.contentTerms,
+    deliveryCorroboration.bridgeTerms
+  )
   const objectTypeOpts = withObjectTypeCorroborationOptions(
     input.parsed.objectTypes,
     memoryItemMatchesObjectType
@@ -1356,6 +1365,8 @@ export async function fuseHybridMatches(input: {
   const strongSemanticItemIds = strongSemanticItemIdsFromSimilarity(semanticSimilarityById)
   const corroborationBridgeOpts = {
     ...bridgeOpts,
+    termDocumentFrequency: hybridCorpusDistinctiveness.termDocumentFrequency,
+    corpusDocumentCount: hybridCorpusDistinctiveness.corpusDocumentCount,
     ...(strongSemanticItemIds.size > 0 ? { strongSemanticItemIds } : {})
   }
   // 纯语义出口四重锁：在线 completer 裁决可用才开
@@ -1416,7 +1427,7 @@ export async function fuseHybridMatches(input: {
   let fused = fuseWithParsed(input.parsed)
   // Hybrid 排序：soft penalty 保留语义候选（contentTerms 误判不 hard-veto 正确近邻）。
   // soft 回退触发必须以**硬佐证**空为准——禁止用 soft 池长冒充「窗非空」导致假 no_match（诚实失败 P0）。
-  // 交付仍经 buildRecallResult 硬滤；硬滤后空 → return null 降级全库关键词。
+  // 交付仍经 buildRecallResult 硬滤；硬滤后空 → 诚实空（禁止降级关键词复活弱佐证）。
   let softRanked = softPenalizeMatchesByContentTermCorroboration(
     fused,
     deliveryCorroboration.contentTerms,
@@ -1540,11 +1551,6 @@ export async function fuseHybridMatches(input: {
     limit: RECALL_RESULT_POOL_LIMIT + RECALL_COLLAPSE_BACKFILL_EXTRA,
     noteMatchTerms: retrievalTerms
   })
-  const hybridDeliveryDf = buildContentTermDocumentFrequency(
-    input.items,
-    deliveryCorroboration.contentTerms,
-    deliveryCorroboration.bridgeTerms
-  )
   const result = buildRecallResult(input.displayClue, collapsed, {
     contentTerms: deliveryCorroboration.contentTerms,
     ...(deliveryCorroboration.bridgeTerms.length > 0
@@ -1563,8 +1569,8 @@ export async function fuseHybridMatches(input: {
     semanticSimilarityById,
     typeHardGateApplied: applyHardGate,
     allowPureSemanticDelivery,
-    termDocumentFrequency: hybridDeliveryDf.termDocumentFrequency,
-    corpusDocumentCount: hybridDeliveryDf.corpusDocumentCount,
+    termDocumentFrequency: hybridCorpusDistinctiveness.termDocumentFrequency,
+    corpusDocumentCount: hybridCorpusDistinctiveness.corpusDocumentCount,
     ...(effectiveParsed.noteHint === true ? { noteHint: true } : {})
   })
   // DEV 旁路：复用本轮已持有的 queryVector × item.embedding 本地 cos（无新 embed 请求）
@@ -1584,14 +1590,17 @@ export async function fuseHybridMatches(input: {
         })
       }
     : null
-  // 交付硬滤后空邻域 → 降级关键词（soft 回退后仍无词面佐证、或仅噪音 soft 池）
+  // 交付硬滤后空邻域 → 诚实空（禁止降级关键词复活弱佐证）
   if (result.outcome === 'no_match') {
-    input.trace('info', 'Hybrid：交付硬滤后空邻域，降级关键词', {
+    input.trace('info', 'Hybrid：交付硬滤后空邻域，诚实空', {
       keywordCount: keywordScored.length,
       semanticCount: semanticScored.length,
       timeSoftReopen
     })
-    // 枚举新增：已算 cos 时须带全表；随后关键词降级 merge 保留
+    const deliveryHardEmptyLeader = detectSaneKeywordLeader(
+      keywordScored.map(m => ({ id: m.item.id, score: m.score }))
+    )
+    // 枚举新增：已算 cos 时须带全表
     recordBridgeCorroborationObservation({
       contentTerms: deliveryCorroboration.contentTerms,
       bridgeTerms: deliveryCorroboration.bridgeTerms,
@@ -1606,11 +1615,16 @@ export async function fuseHybridMatches(input: {
         semanticMatches: semanticScored
       }),
       hybridAbortReason: 'delivery_hard_empty',
-      termDocumentFrequency: hybridDeliveryDf.termDocumentFrequency,
-      corpusDocumentCount: hybridDeliveryDf.corpusDocumentCount,
+      termDocumentFrequency: hybridCorpusDistinctiveness.termDocumentFrequency,
+      corpusDocumentCount: hybridCorpusDistinctiveness.corpusDocumentCount,
       ...(hybridDevObs ?? {})
     })
-    return null
+    return {
+      result,
+      effectiveParsed,
+      timeSoftReopen,
+      keywordLeader: deliveryHardEmptyLeader
+    }
   }
   recordBridgeCorroborationObservation({
     contentTerms: deliveryCorroboration.contentTerms,
@@ -1625,8 +1639,8 @@ export async function fuseHybridMatches(input: {
       keywordMatches: keywordScored,
       semanticMatches: semanticScored
     }),
-    termDocumentFrequency: hybridDeliveryDf.termDocumentFrequency,
-    corpusDocumentCount: hybridDeliveryDf.corpusDocumentCount,
+    termDocumentFrequency: hybridCorpusDistinctiveness.termDocumentFrequency,
+    corpusDocumentCount: hybridCorpusDistinctiveness.corpusDocumentCount,
     ...(hybridDevObs ?? {})
   })
   input.trace('info', 'Hybrid：RRF 融合完成', {

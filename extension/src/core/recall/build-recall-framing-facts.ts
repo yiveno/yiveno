@@ -329,6 +329,12 @@ export function buildRecallFramingFacts(
   const rulesQuotaDegraded =
     result.understandSource === 'rules_fallback' &&
     (result.understandErrorKind === 'quota_daily' || result.understandErrorKind === 'quota_monthly')
+  const rulesFallbackDegraded =
+    result.understandSource === 'rules_fallback' &&
+    !rulesQuotaDegraded &&
+    (result.understandErrorKind === 'timeout' ||
+      result.understandErrorKind === 'network' ||
+      result.understandErrorKind === 'auth')
 
   // 立场句措辞须出现在卡字段；听懂行（P1）仍用完整 contentTerms
   const stanceEvidenceTerms = filterContentTermsAppearingOnMatches(understood.contentTerms, pool)
@@ -347,6 +353,7 @@ export function buildRecallFramingFacts(
     ...(result.adjudicationEvidenceReason
       ? { rankingEvidenceReason: result.adjudicationEvidenceReason }
       : {}),
-    ...(rulesQuotaDegraded ? { rulesQuotaDegraded: true } : {})
+    ...(rulesQuotaDegraded ? { rulesQuotaDegraded: true } : {}),
+    ...(rulesFallbackDegraded ? { rulesFallbackDegraded: true } : {})
   }
 }

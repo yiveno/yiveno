@@ -234,6 +234,9 @@ export function renderRecallFramingRulesBody(
   if (facts.rulesQuotaDegraded === true) {
     parts.push(translate('framing_rules_quota_degraded'))
   }
+  if (facts.rulesFallbackDegraded === true) {
+    parts.push(translate('framing_rules_fallback_degraded'))
+  }
 
   return joinSentences(parts)
 }
