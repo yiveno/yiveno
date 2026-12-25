@@ -193,7 +193,7 @@ export const en = {
     'Yiveno Free includes the full highlight-and-note loop on your device. Pro adds cloud hosting, sync across devices, and backup. Prices in USD.',
   'pricing.title': 'Pricing',
   'pricing.lede':
-    "Free gives you the full loop on your device—highlight, add notes, revisit your notebook, and bring related highlights back. Pro isn't smarter at finding; it covers cloud hosting, multi-device sync, and long-term safekeeping.",
+    'Free proves the whole loop on this device. Pro adds cloud sync, backups, and room to grow — not a smarter finder.',
   'pricing.cycle.aria': 'Pro billing period',
   'pricing.cycle.month': 'Monthly',
   'pricing.cycle.year': 'Yearly',
@@ -254,18 +254,19 @@ export const en = {
   'terms.translation_note':
     'Convenience translation. If anything conflicts with the English text, the English version controls.',
 
-  'home.meta.title': 'Yiveno — Highlight what matters. Bring it back when you need it.',
+  'home.meta.title': 'Yiveno — Bring back the line you saved. Check it against the source.',
   'home.meta.description':
-    'Highlight web passages, add your notes, and keep them in a private notebook. Yiveno helps bring your closest highlights back when you need them. Edge & Chrome.',
-  'home.hero.epithet': 'Your highlight notebook',
-  'home.hero.title': 'Highlight what matters. Bring it back when you need it.',
+    'Highlight a line, add why it mattered, and later describe it in your own words. Yiveno helps surface the match—with your note and the original page attached. Edge & Chrome.',
+  'home.hero.epithet': 'Highlights you can actually find again',
+  'home.hero.title': 'Bring back the line you saved. Check it against the source.',
   'home.hero.sub':
-    'Highlight passages, add why they mattered, and revisit your notebook anytime. Later, describe what you remember—Yiveno helps surface the closest highlights. For Edge and Chrome.',
+    'Highlight a line, add why it mattered, and later describe it in your own words. Yiveno helps surface the match — with your note and the original page attached, so you can verify it instead of trusting a summary.',
   'home.hero.cta.chrome': 'Add to Chrome — free',
   'home.hero.cta.chrome_soon': 'Add to Chrome — coming soon',
   'home.hero.cta.edge': 'Add to Microsoft Edge — free',
   'home.hero.cta.edge_soon': 'Add to Microsoft Edge — coming soon',
-  'home.hero.cta.note': 'Free to start. No account needed to try.',
+  'home.hero.cta.note':
+    'Free to start. Install, highlight your first line, done — no account needed to try.',
   'home.hero.cta.aria_chrome': 'Add Yiveno to Chrome — free',
   'home.hero.cta.aria_edge': 'Add Yiveno to Microsoft Edge — free',
 

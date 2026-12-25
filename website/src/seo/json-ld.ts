@@ -14,7 +14,7 @@ export const SOFTWARE_ID = `${CANONICAL_ORIGIN}/#software`
 
 /** 产品一句话（与首页 Highlight 定版 / GEO 事实面对齐） */
 export const PRODUCT_DESCRIPTION =
-  'Highlight web passages, add your own notes, and keep them in a private notebook. Yiveno helps bring your closest highlights back when you need them. Browser extension for Microsoft Edge and Google Chrome. Not yet listed on public stores.'
+  'Highlight a line, add why it mattered, and later describe it in your own words. Yiveno helps surface the match—with your note and the original page attached, so you can verify it instead of trusting a summary. Browser extension for Microsoft Edge and Google Chrome. Not yet listed on public stores.'
 
 export type FaqEntry = {
   question: string

@@ -12,9 +12,9 @@ describe('website i18n', () => {
   })
 
   test('首页 / FAQ / 页脚键中英齐全（Highlight 定版）', () => {
-    expect(t('home.hero.title', 'zh_CN')).toBe('划下重点。需要时带回来。')
+    expect(t('home.hero.title', 'zh_CN')).toBe('带回你存下的那一行，还能对回原文核对。')
     expect(t('home.hero.title', 'en')).toBe(
-      'Highlight what matters. Bring it back when you need it.'
+      'Bring back the line you saved. Check it against the source.'
     )
     expect(t('footer.tagline', 'zh_CN')).toBe('· 划下重点，用时带回。')
     expect(t('footer.tagline', 'en')).toBe('· Highlight what matters.')
@@ -24,7 +24,9 @@ describe('website i18n', () => {
     expect(t('home.hero.cta.chrome', 'en')).toBe('Add to Chrome — free')
     expect(t('home.hero.cta.chrome', 'zh_CN')).toBe('免费添加到 Chrome')
     expect(t('home.hero.cta.edge', 'en')).toBe('Add to Microsoft Edge — free')
-    expect(t('home.hero.cta.note', 'en')).toBe('Free to start. No account needed to try.')
+    expect(t('home.hero.cta.note', 'en')).toBe(
+      'Free to start. Install, highlight your first line, done — no account needed to try.'
+    )
     expect(t('home.notebook.title', 'zh_CN')).toBe('个人重点本')
     expect(t('home.notebook.card_2_quote', 'en')).toContain('lithium-ion')
   })

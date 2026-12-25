@@ -1,12 +1,12 @@
 # Yiveno
 
-> Highlight web passages, add your notes, and keep them in a private notebook. Yiveno helps bring your closest highlights back when you need them.
+> Highlight a line, add why it mattered, and later describe it in your own words. Yiveno helps surface the match—with your note and the original page attached, so you can verify it instead of trusting a summary.
 
 Yiveno is a Chromium browser extension (Microsoft Edge and Google Chrome) for highlighting passages, personal notes, and a private highlight notebook. It is not a full-page bookmark manager, notes app, chatbot, or AI organizer as its primary promise. It does not guarantee one correct link; closest fits are suggestions.
 
 ## Product facts
 
-- Positioning: highlight what matters; bring related highlights back when you need them
+- Positioning: bring back the line you saved; check it against the source with your note and the original page attached
 - Highlight: select passages, add why they mattered; only what you highlight—not whole pages by default
 - Bring back: describe what you remember in plain words; Yiveno helps surface closest highlights; you decide
 - Privacy default: notebook stays on-device; sign-in does not upload by itself; cloud sync is opt-in

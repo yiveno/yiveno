@@ -168,7 +168,7 @@ export const zh = {
     'Yiveno Free 在本机提供完整的划重点、批注与找回循环。Pro 提供云托管、跨设备同步与云备份。标价为美元。',
   'pricing.title': '定价',
   'pricing.lede':
-    'Free 在本机完整开放核心循环：划重点、写批注、回看重点本与按大意找回。Pro 不卖找得更准，只为云托管、跨设备同步与长期保全付费。',
+    '免费版在本机完整跑通整个循环。Pro 增加云同步、备份和更大空间——不是更聪明的找回。',
   'pricing.cycle.aria': 'Pro 计费周期',
   'pricing.cycle.month': '按月',
   'pricing.cycle.year': '按年',
@@ -223,18 +223,18 @@ export const zh = {
   'terms.title': '服务条款',
   'terms.translation_note': '便利译本。若与英文正文冲突，以英文版为准。',
 
-  'home.meta.title': 'Yiveno — 划下重点。需要时带回来。',
+  'home.meta.title': 'Yiveno — 带回你存下的那一行，还能对回原文核对。',
   'home.meta.description':
-    '划下网页重点、写下你的判断，收进私密重点本。需要时按大意描述，Yiveno 帮你把最相近的重点带回来。支持 Edge 与 Chrome。',
-  'home.hero.epithet': '你的个人重点本',
-  'home.hero.title': '划下重点。需要时带回来。',
+    '划下一行，写下它为什么重要；以后用自己的话描述，奇忆帮你浮现匹配——连同你的批注和原文页面。支持 Edge 与 Chrome。',
+  'home.hero.epithet': '你划下的重点，真的找得回来',
+  'home.hero.title': '带回你存下的那一行，还能对回原文核对。',
   'home.hero.sub':
-    '划下网页重点、记一句你的判断，随时在重点本里回看。日后需要时，描述你记得的大意，Yiveno 会帮你把最相近的重点带回眼前。面向 Edge 与 Chrome 的浏览器扩展。',
+    '划下一行，写下它为什么重要；以后用自己的话描述它，奇忆帮你浮现匹配的那条——连同你的批注和原文页面一起，不用只信一段摘要。',
   'home.hero.cta.chrome': '免费添加到 Chrome',
   'home.hero.cta.chrome_soon': '添加到 Chrome — 即将推出',
   'home.hero.cta.edge': '免费添加到 Microsoft Edge',
   'home.hero.cta.edge_soon': '添加到 Microsoft Edge — 即将推出',
-  'home.hero.cta.note': '免费开始，无需账号即可试用。',
+  'home.hero.cta.note': '免费开始。安装后划下第一句就完成第一步——试用无需账号。',
   'home.hero.cta.aria_chrome': '免费将 Yiveno 添加到 Chrome',
   'home.hero.cta.aria_edge': '免费将 Yiveno 添加到 Microsoft Edge',
 
