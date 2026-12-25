@@ -116,12 +116,14 @@ function resolveMessages(request: AiChatCompleteRequest): AiChatMessage[] {
 
 async function readJsonPayload(
   response: Response
-): Promise<{ ok: true; payload: DeepSeekChatResponse } | { ok: false; rawPreview: string }> {
+): Promise<
+  { ok: true; payload: DeepSeekChatResponse } | { ok: false; responseBodyLength: number }
+> {
   const raw = await response.text()
   try {
     return { ok: true, payload: JSON.parse(raw) as DeepSeekChatResponse }
   } catch {
-    return { ok: false, rawPreview: raw.slice(0, 200) }
+    return { ok: false, responseBodyLength: raw.length }
   }
 }
 
@@ -131,7 +133,7 @@ function throwDeepSeekUpstreamFailure(args: {
   statusText: string
   headers: Headers
   payload: DeepSeekChatResponse | null
-  rawPreview?: string
+  nonJsonBodyLength?: number
 }): never {
   const err = args.payload?.error
   const failMessage = err?.message || args.statusText || 'deepseek_request_failed'
@@ -142,7 +144,9 @@ function throwDeepSeekUpstreamFailure(args: {
     path: 'gateway' as const,
     ...(err?.type !== undefined ? { type: err.type } : {}),
     ...(err?.details !== undefined ? { vendorDetails: err.details } : {}),
-    ...(args.rawPreview ? { rawPreview: args.rawPreview } : {})
+    ...(args.nonJsonBodyLength !== undefined
+      ? { responseBodyLength: args.nonJsonBodyLength, jsonParseFailed: true as const }
+      : {})
   }
   const details = sanitizeAiProviderDetails(detailsSource)
   const rateLimitHeaders = pickRateLimitHeaders(args.headers)
@@ -240,7 +244,7 @@ export const deepseekAiChatProvider: AiChatProvider = {
           statusText: response.statusText,
           headers: response.headers,
           payload: null,
-          rawPreview: parsed.rawPreview
+          nonJsonBodyLength: parsed.responseBodyLength
         })
       }
 
@@ -253,7 +257,10 @@ export const deepseekAiChatProvider: AiChatProvider = {
           model,
           status: response.status,
           causeMessage: 'deepseek_invalid_response:json_parse_failed',
-          details: sanitizeAiProviderDetails({ rawPreview: parsed.rawPreview })
+          details: sanitizeAiProviderDetails({
+            responseBodyLength: parsed.responseBodyLength,
+            jsonParseFailed: true
+          })
         })
       }
 

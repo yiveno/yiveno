@@ -107,12 +107,14 @@ function mapDeepInfraPromptCacheHitTokens(
 
 async function readJsonPayload(
   response: Response
-): Promise<{ ok: true; payload: DeepInfraChatResponse } | { ok: false; rawPreview: string }> {
+): Promise<
+  { ok: true; payload: DeepInfraChatResponse } | { ok: false; responseBodyLength: number }
+> {
   const raw = await response.text()
   try {
     return { ok: true, payload: JSON.parse(raw) as DeepInfraChatResponse }
   } catch {
-    return { ok: false, rawPreview: raw.slice(0, 200) }
+    return { ok: false, responseBodyLength: raw.length }
   }
 }
 
@@ -122,7 +124,7 @@ function throwDeepInfraUpstreamFailure(args: {
   statusText: string
   headers: Headers
   payload: DeepInfraChatResponse | null
-  rawPreview?: string
+  nonJsonBodyLength?: number
 }): never {
   const err = args.payload?.error
   const failMessage = err?.message || args.statusText || 'deepinfra_request_failed'
@@ -131,7 +133,9 @@ function throwDeepInfraUpstreamFailure(args: {
     path: 'deepinfra' as const,
     ...(err?.type !== undefined ? { type: err.type } : {}),
     ...(err?.details !== undefined ? { vendorDetails: err.details } : {}),
-    ...(args.rawPreview ? { rawPreview: args.rawPreview } : {})
+    ...(args.nonJsonBodyLength !== undefined
+      ? { responseBodyLength: args.nonJsonBodyLength, jsonParseFailed: true as const }
+      : {})
   }
   const details = sanitizeAiProviderDetails(detailsSource)
   const rateLimitHeaders = pickRateLimitHeaders(args.headers)
@@ -220,7 +224,7 @@ export const deepinfraAiChatProvider: AiChatProvider = {
           statusText: response.statusText,
           headers: response.headers,
           payload: null,
-          rawPreview: parsed.rawPreview
+          nonJsonBodyLength: parsed.responseBodyLength
         })
       }
 
@@ -233,7 +237,10 @@ export const deepinfraAiChatProvider: AiChatProvider = {
           model,
           status: response.status,
           causeMessage: 'deepinfra_invalid_response:json_parse_failed',
-          details: sanitizeAiProviderDetails({ rawPreview: parsed.rawPreview })
+          details: sanitizeAiProviderDetails({
+            responseBodyLength: parsed.responseBodyLength,
+            jsonParseFailed: true
+          })
         })
       }
 

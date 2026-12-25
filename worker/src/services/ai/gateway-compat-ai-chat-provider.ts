@@ -258,12 +258,12 @@ function extractUpstreamError(payload: CompatChatResponse): {
 
 async function readJsonPayload(
   response: Response
-): Promise<{ ok: true; payload: CompatChatResponse } | { ok: false; rawPreview: string }> {
+): Promise<{ ok: true; payload: CompatChatResponse } | { ok: false; responseBodyLength: number }> {
   const raw = await response.text()
   try {
     return { ok: true, payload: normalizeCompatPayload(JSON.parse(raw)) }
   } catch {
-    return { ok: false, rawPreview: raw.slice(0, 200) }
+    return { ok: false, responseBodyLength: raw.length }
   }
 }
 
@@ -274,13 +274,16 @@ function throwUpstreamFailure(args: {
   statusText: string
   headers: Headers
   payload: CompatChatResponse | null
-  rawPreview?: string
+  nonJsonBodyLength?: number
 }): never {
   const extracted = args.payload ? extractUpstreamError(args.payload) : {}
   const failMessage = extracted.message || args.statusText || 'gateway_compat_request_failed'
   const vendorCode = normalizeVendorCode(extracted.code)
   const details = sanitizeAiProviderDetails(
-    extracted.details ?? (args.rawPreview ? { rawPreview: args.rawPreview } : undefined)
+    extracted.details ??
+      (args.nonJsonBodyLength !== undefined
+        ? { responseBodyLength: args.nonJsonBodyLength, jsonParseFailed: true as const }
+        : undefined)
   )
   const rateLimitHeaders = pickRateLimitHeaders(args.headers)
   const retryAfterMs = parseRetryAfterMs(args.headers, extracted.details)
@@ -367,7 +370,7 @@ export const gatewayCompatAiChatProvider: AiChatProvider = {
           statusText: response.statusText,
           headers: response.headers,
           payload: null,
-          rawPreview: parsed.rawPreview
+          nonJsonBodyLength: parsed.responseBodyLength
         })
       }
 
@@ -380,7 +383,10 @@ export const gatewayCompatAiChatProvider: AiChatProvider = {
           model,
           status: response.status,
           causeMessage: `gateway_compat_invalid_response:${vendor}:json_parse_failed`,
-          details: sanitizeAiProviderDetails({ rawPreview: parsed.rawPreview })
+          details: sanitizeAiProviderDetails({
+            responseBodyLength: parsed.responseBodyLength,
+            jsonParseFailed: true
+          })
         })
       }
 
