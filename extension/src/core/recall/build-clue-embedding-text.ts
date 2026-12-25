@@ -7,8 +7,10 @@ import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
 
 const MAX_TOTAL = 2000
 
-/** 仅 CJK 锚点时最多并入的拉丁 bridge 数（纠错十五）。 */
+/** 仅 CJK 锚点时最多并入的拉丁 bridge 数（纠错十五/十六）。 */
 const CJK_ONLY_LATIN_BRIDGE_CAP = 3
+/** 媒体单主题 CJK 锚：只补 1 个直译 bridge，防向量拉偏（纠错十六）。 */
+const CJK_MEDIA_SINGLE_TOPIC_LATIN_BRIDGE_CAP = 1
 
 function termIsCjkOnlyAnchor(term: string): boolean {
   return /[\u3400-\u9fff]/.test(term) && !/[A-Za-z]/.test(term)
@@ -54,7 +56,11 @@ export function buildClueEmbeddingText(input: {
     const bridgeRaw = input.parsed?.bridgeTerms?.map(term => term.trim()).filter(Boolean) ?? []
     if (embedTerms.length > 0 && embedTerms.every(termIsCjkOnlyAnchor) && bridgeRaw.length > 0) {
       const latinBridges = bridgeRaw.filter(term => /[A-Za-z]/.test(term))
-      for (const term of latinBridges.slice(0, CJK_ONLY_LATIN_BRIDGE_CAP)) {
+      const mediaSingleTopic = (wantsMovie || wantsVideo) && embedTerms.every(termIsCjkOnlyAnchor)
+      const bridgeCap = mediaSingleTopic
+        ? CJK_MEDIA_SINGLE_TOPIC_LATIN_BRIDGE_CAP
+        : CJK_ONLY_LATIN_BRIDGE_CAP
+      for (const term of latinBridges.slice(0, bridgeCap)) {
         if (!embedTerms.includes(term)) {
           embedTerms.push(term)
         }

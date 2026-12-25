@@ -591,26 +591,35 @@ const TITLE_CLASS_CORROBORATION_FIELDS = new Set(['title', 'pageTitle', 'excerpt
 /** 单桥侧门计票：不含 summary，防 strength+plan 分字段凑门（纠错十五）。 */
 const BRIDGE_SINGLE_EXIT_TITLE_FIELDS = new Set(['title', 'pageTitle', 'excerptTitle'])
 
+/** 长正文区分核共现紧凑窗口上限（纠错十六）。 */
+export const LONG_BODY_DISTINCTIVE_CO_OCCUR_MAX_WINDOW = 24
+
 /**
- * 长正文（&gt; 强佐证长度上限）是否精确命中至少两个内容词的连续短语（纠错十五）。
- * 单词子串偶撞不构成强佐证；须相邻多词或含空白的多词 term。
+ * 长正文（&gt; 强佐证长度上限）是否命中至少两个区分核的紧凑共现（纠错十五/十六）。
+ * compact 前保留多词 term；滑动窗口≤{@link LONG_BODY_DISTINCTIVE_CO_OCCUR_MAX_WINDOW}；
+ * 单词子串偶撞不构成强佐证。
  */
 export function longBodyExactMultiContentPhraseHit(
   item: MemoryItem,
-  contentTerms: readonly string[]
+  contentTerms: readonly string[],
+  _distinctivenessOptions?: {
+    termDocumentFrequency?: ReadonlyMap<string, number>
+    corpusDocumentCount?: number
+  }
 ): boolean {
   const normalized = normalizeContentTermsForCorroboration(contentTerms)
   if (normalized.length === 0) {
     return false
   }
-  // 短语豁免看线索侧多词面，不靠区分核截断（避免「南极」被相对长度切掉后对不上「南极科考站」）
-  const phrasePieces = normalized
+  const multiWordBeforeCompact = normalized
+    .filter(term => /\s/.test(term.trim()))
     .map(term => compactRecallText(term))
-    .filter(piece => piece.length >= 2)
-  if (phrasePieces.length === 0) {
+    .filter(piece => piece.length >= 4)
+  // 短语共现：用线索侧 content 归一化词面，不靠区分核截断（纠错十六）
+  const nuclei = normalized.map(term => compactRecallText(term)).filter(piece => piece.length >= 2)
+  if (nuclei.length < 2 && multiWordBeforeCompact.length === 0) {
     return false
   }
-  const multiWordTerm = phrasePieces.find(piece => /\s/.test(piece) || piece.length >= 6)
   const fields = collectFilterIndexFields(item)
   for (const field of fields) {
     if (!BODY_CORROBORATION_FIELDS.has(field.field)) {
@@ -623,20 +632,62 @@ export function longBodyExactMultiContentPhraseHit(
     if (!compactHay) {
       continue
     }
-    if (multiWordTerm && compactHay.includes(multiWordTerm)) {
-      return true
+    for (const multiWordTerm of multiWordBeforeCompact) {
+      if (compactHay.includes(multiWordTerm)) {
+        return true
+      }
     }
-    for (let i = 0; i < phrasePieces.length - 1; i += 1) {
-      const left = phrasePieces[i]!
-      const right = phrasePieces[i + 1]!
-      const joined = `${left}${right}`
-      if (joined.length >= 4 && compactHay.includes(joined)) {
+    if (nuclei.length < 2) {
+      continue
+    }
+    for (let i = 0; i < nuclei.length; i += 1) {
+      for (let j = i + 1; j < nuclei.length; j += 1) {
+        const joined = `${nuclei[i]!}${nuclei[j]!}`
+        if (joined.length >= 4 && compactHay.includes(joined)) {
+          return true
+        }
+      }
+    }
+    const maxWin = Math.min(LONG_BODY_DISTINCTIVE_CO_OCCUR_MAX_WINDOW, compactHay.length)
+    for (let start = 0; start < compactHay.length; start += 1) {
+      const window = compactHay.slice(start, start + maxWin)
+      if (window.length < 4) {
+        break
+      }
+      const hitIndices = new Set<number>()
+      nuclei.forEach((nucleus, index) => {
+        if (window.includes(nucleus)) {
+          hitIndices.add(index)
+        }
+      })
+      if (hitIndices.size >= 2) {
         return true
       }
     }
   }
   return false
 }
+
+/** 候选级交付门结局（闭集 · DEV / 单测须断言分支名）。 */
+export type DeliveryCorroborationGateOutcome =
+  | 'pass_strong_content_compact'
+  | 'pass_strong_content_title_coverage'
+  | 'pass_strong_long_body_phrase'
+  | 'pass_strong_bridge_dual_compact'
+  | 'pass_strong_bridge_single_semantic'
+  | 'pass_strong_bridge_all_absent_single'
+  | 'pass_low_cos_content_title'
+  | 'pass_low_cos_bridge_dual_title'
+  | 'pass_low_cos_long_body'
+  | 'pass_corroborated_pool_only'
+  | 'pass_pure_semantic'
+  | 'drop_not_corroborated'
+  | 'drop_not_delivered'
+  | 'drop_weak_content_compact'
+  | 'drop_weak_content_note_only'
+  | 'drop_weak_bridge_single'
+  | 'drop_weak_bridge_absent_multi'
+  | 'drop_low_cos_no_channel'
 
 function countDistinctiveBridgeCompactHitsOnFieldSet(
   item: MemoryItem,
@@ -1233,20 +1284,20 @@ export function countItemContentTermCorroboration(
  * corroborated 交付路径在 cos 已知且 &lt; {@link HYBRID_CORROBORATED_DELIVERY_MIN_COSINE} 时是否仍可交付（纠错十五收紧）。
  * 须先过 {@link minDistinctiveCompactHitsForStrongDelivery}；再满足其一：区分性 content 标题类、标题类 bridge≥2、长正文精确多词短语。
  */
-export function itemPassesCorroboratedLowCosineDeliveryExemption(
+export function resolveLowCosCorroboratedDeliveryGateOutcome(
   item: MemoryItem,
   contentTerms: readonly string[] | undefined,
   cosine: number,
   corroboratedMinCosine: number,
   options?: ContentTermCorroborationOptions
-): boolean {
+): { pass: boolean; gateOutcome: DeliveryCorroborationGateOutcome } {
   if (!Number.isFinite(cosine) || cosine >= corroboratedMinCosine) {
-    return true
+    return { pass: true, gateOutcome: 'pass_corroborated_pool_only' }
   }
   const content = normalizeContentTermsForCorroboration(contentTerms)
   const bridge = normalizeContentTermsForCorroboration(options?.bridgeTerms)
   if (content.length === 0 && bridge.length === 0) {
-    return true
+    return { pass: true, gateOutcome: 'pass_corroborated_pool_only' }
   }
   const distinctivenessOpts =
     options?.termDocumentFrequency && options.corpusDocumentCount != null
@@ -1256,6 +1307,9 @@ export function itemPassesCorroboratedLowCosineDeliveryExemption(
         }
       : undefined
   const counts = countItemContentTermCorroboration(item, content, undefined, options)
+  if (!counts.corroborated) {
+    return { pass: false, gateOutcome: 'drop_not_corroborated' }
+  }
   const cjkAbsent = countCjkAbsentDistinctiveCoreTerms(content, distinctivenessOpts)
   const minHitsOpts =
     options?.termDocumentFrequency != null
@@ -1268,47 +1322,57 @@ export function itemPassesCorroboratedLowCosineDeliveryExemption(
     cjkAbsent,
     minHitsOpts
   )
-  let effectiveCompact = counts.distinctiveCompactHitCount
-  if (effectiveCompact < minContentHits && longBodyExactMultiContentPhraseHit(item, content)) {
-    effectiveCompact = minContentHits
-  }
-  if (effectiveCompact < minContentHits) {
-    return false
-  }
-  if (distinctiveContentCompactHasTitleClassHit(item, content, distinctivenessOpts)) {
-    return true
-  }
   const contentAbsent = counts.absentDistinctiveCount
   const bridgeCompactTitle =
     contentAbsent >= 1
       ? countDistinctiveBridgeTitleClassCompactHits(item, bridge, distinctivenessOpts)
       : counts.distinctiveBridgeCompactHitCount
+  const channelContentTitle =
+    counts.distinctiveCompactHitCount >= minContentHits &&
+    distinctiveContentCompactHasTitleClassHit(item, content, distinctivenessOpts)
+  if (channelContentTitle) {
+    return { pass: true, gateOutcome: 'pass_low_cos_content_title' }
+  }
   if (bridgeCompactTitle >= 2) {
-    return true
+    return { pass: true, gateOutcome: 'pass_low_cos_bridge_dual_title' }
   }
-  if (longBodyExactMultiContentPhraseHit(item, content)) {
-    return true
+  if (longBodyExactMultiContentPhraseHit(item, content, distinctivenessOpts)) {
+    return { pass: true, gateOutcome: 'pass_low_cos_long_body' }
   }
-  return false
+  return { pass: false, gateOutcome: 'drop_low_cos_no_channel' }
 }
 
-export function itemHasStrongDeliveryCorroboration(
+export function itemPassesCorroboratedLowCosineDeliveryExemption(
   item: MemoryItem,
   contentTerms: readonly string[] | undefined,
-  noteMatches?: NoteMatchSet,
+  cosine: number,
+  corroboratedMinCosine: number,
   options?: ContentTermCorroborationOptions
 ): boolean {
+  return resolveLowCosCorroboratedDeliveryGateOutcome(
+    item,
+    contentTerms,
+    cosine,
+    corroboratedMinCosine,
+    options
+  ).pass
+}
+
+export function resolveStrongDeliveryGateOutcome(
+  item: MemoryItem,
+  contentTerms: readonly string[] | undefined,
+  noteMatches: NoteMatchSet | undefined,
+  options?: ContentTermCorroborationOptions
+): { pass: boolean; gateOutcome: DeliveryCorroborationGateOutcome } {
   const content = normalizeContentTermsForCorroboration(contentTerms)
   const bridge = normalizeContentTermsForCorroboration(options?.bridgeTerms)
   if (content.length === 0 && bridge.length === 0) {
-    // 无词面约束时不靠本函数挡 top_pick（由分数门等负责）
-    return true
+    return { pass: true, gateOutcome: 'pass_strong_content_compact' }
   }
-  // noteMatches 生产关；交付不计其入池短路（传 undefined），须过区分性/覆盖率门
   void noteMatches
   const counts = countItemContentTermCorroboration(item, content, undefined, options)
   if (!counts.corroborated) {
-    return false
+    return { pass: false, gateOutcome: 'drop_not_corroborated' }
   }
   const distinctivenessOpts =
     options?.termDocumentFrequency && options.corpusDocumentCount != null
@@ -1331,65 +1395,77 @@ export function itemHasStrongDeliveryCorroboration(
   )
   const contentAbsent = counts.absentDistinctiveCount
   const nDoc = options?.corpusDocumentCount ?? 0
+  const longBodyPhrase = longBodyExactMultiContentPhraseHit(item, content, distinctivenessOpts)
   let effectiveDistinctiveCompactHits = counts.distinctiveCompactHitCount
-  if (
-    effectiveDistinctiveCompactHits < minContentHits &&
-    longBodyExactMultiContentPhraseHit(item, content)
-  ) {
+  if (effectiveDistinctiveCompactHits < minContentHits && longBodyPhrase) {
     effectiveDistinctiveCompactHits = minContentHits
   }
   if (effectiveDistinctiveCompactHits >= minContentHits) {
     const needsTitleOnContent =
       shouldApplyContentCoverageStrongGate(nDoc, counts.distinctiveTotalCount, cjkAbsent) &&
-      contentAbsent >= 1
+      contentAbsent >= 1 &&
+      !longBodyPhrase
     if (!needsTitleOnContent) {
-      return true
+      return { pass: true, gateOutcome: 'pass_strong_content_compact' }
     }
     if (distinctiveContentCompactHasTitleClassHit(item, content, distinctivenessOpts)) {
-      return true
+      return { pass: true, gateOutcome: 'pass_strong_content_title_coverage' }
     }
-    // absent=0 附注找回不变；覆盖率+缺席≥1 时纯 note 不抬 content 强出口
+    if (longBodyPhrase) {
+      return { pass: true, gateOutcome: 'pass_strong_long_body_phrase' }
+    }
+    if (contentAbsent >= 1) {
+      return { pass: false, gateOutcome: 'drop_weak_content_note_only' }
+    }
+    return { pass: false, gateOutcome: 'drop_weak_content_compact' }
   }
-  // bridge 强出口：缺席核≥1 时紧凑计票仅标题类（纠错十三 · 禁 summary+note 拼满 2 票）
-  const bridgeCompactAllFields = counts.distinctiveBridgeCompactHitCount
+  if (longBodyPhrase && effectiveDistinctiveCompactHits < minContentHits) {
+    return { pass: true, gateOutcome: 'pass_strong_long_body_phrase' }
+  }
   const bridgeCompact =
     contentAbsent >= 1
       ? countDistinctiveBridgeTitleClassCompactHits(item, bridge, distinctivenessOpts)
-      : bridgeCompactAllFields
+      : counts.distinctiveBridgeCompactHitCount
   if (contentAbsent < 2) {
     if (bridgeCompact >= 2) {
-      return true
+      return { pass: true, gateOutcome: 'pass_strong_bridge_dual_compact' }
     }
-    // 缺席核&lt;2 时才允许 ≥1+强语义（多核缺席关单桥后门）
     if (bridgeCompact >= 1 && counts.strongSemantic) {
-      return true
+      return { pass: true, gateOutcome: 'pass_strong_bridge_single_semantic' }
     }
-  } else {
-    const minBridgeHits = minDistinctiveBridgeCompactHitsForStrongDelivery(bridge, {
-      ...distinctivenessOpts,
-      contentAbsentDistinctiveCount: contentAbsent
-    })
-    if (bridgeCompact >= minBridgeHits) {
-      return true
-    }
-    // 纠错十五：缺席核恰为 2 且区分核全员缺席 → 头线单桥 + 强语义（absent≥3 仍须双桥或双头线桥）
-    const bridgeStrictTitle = countDistinctiveBridgeCompactHitsOnFieldSet(
-      item,
-      bridge,
-      BRIDGE_SINGLE_EXIT_TITLE_FIELDS,
-      distinctivenessOpts
-    )
-    if (
-      contentAbsent === 2 &&
-      allDistinctiveContentTermsAbsentInCorpus(content, distinctivenessOpts) &&
-      bridgeStrictTitle >= 1 &&
-      counts.strongSemantic
-    ) {
-      return true
-    }
+    return { pass: false, gateOutcome: 'drop_weak_bridge_single' }
   }
-  // 仅长正文 / 非区分性紧凑 / 原始 bridge 票 / 仅 bridge+类型 / 覆盖率不足 / 纯 note 伴随 → 弱佐证
-  return false
+  const minBridgeHits = minDistinctiveBridgeCompactHitsForStrongDelivery(bridge, {
+    ...distinctivenessOpts,
+    contentAbsentDistinctiveCount: contentAbsent
+  })
+  if (bridgeCompact >= minBridgeHits) {
+    return { pass: true, gateOutcome: 'pass_strong_bridge_dual_compact' }
+  }
+  const bridgeStrictTitle = countDistinctiveBridgeCompactHitsOnFieldSet(
+    item,
+    bridge,
+    BRIDGE_SINGLE_EXIT_TITLE_FIELDS,
+    distinctivenessOpts
+  )
+  if (
+    contentAbsent === 2 &&
+    allDistinctiveContentTermsAbsentInCorpus(content, distinctivenessOpts) &&
+    bridgeStrictTitle >= 1 &&
+    counts.strongSemantic
+  ) {
+    return { pass: true, gateOutcome: 'pass_strong_bridge_all_absent_single' }
+  }
+  return { pass: false, gateOutcome: 'drop_weak_bridge_absent_multi' }
+}
+
+export function itemHasStrongDeliveryCorroboration(
+  item: MemoryItem,
+  contentTerms: readonly string[] | undefined,
+  noteMatches?: NoteMatchSet,
+  options?: ContentTermCorroborationOptions
+): boolean {
+  return resolveStrongDeliveryGateOutcome(item, contentTerms, noteMatches, options).pass
 }
 
 /**

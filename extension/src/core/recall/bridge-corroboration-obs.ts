@@ -8,6 +8,11 @@ import {
   countItemContentTermCorroboration,
   type ContentTermCorroborationOptions
 } from '@/core/recall/content-term-corroboration'
+import {
+  diagnoseDeliveryCorroboration,
+  type DeliveryCorroborationGateOutcome
+} from '@/core/recall/diagnose-delivery-corroboration'
+import type { RecallClueIntent } from '@/core/recall/parse-recall-clue-types'
 import { HYBRID_MIN_COSINE_SIMILARITY } from '@/core/recall/hybrid-fusion'
 import type { NoteMatchSet } from '@/core/recall/note-match'
 import type { RecallObjectType } from '@/core/recall/parse-recall-clue-types'
@@ -112,6 +117,8 @@ export type BridgeCorroborationCandidateObs = {
   deliveryPath: BridgeCorroborationDeliveryPath
   /** 余弦数值；未知为 null */
   cosine: number | null
+  /** DEV：交付门分支名（纠错十六） */
+  gateOutcome?: DeliveryCorroborationGateOutcome
 }
 
 /**
@@ -187,6 +194,21 @@ export type BridgeCorroborationObsSnapshot = {
   queryEmbedError?: HybridQueryEmbedErrorInfo
   /** DEV：全池 cos 分布摘要 */
   semanticCosSummary?: BridgeCorroborationSemanticCosSummary
+  /** DEV 死因（纠错十六） */
+  rawIntent?: RecallClueIntent | null
+  resolvedIntent?: RecallClueIntent | null
+  gateA?: string | null
+  typeAnchor?: RecallObjectType
+  clueEmbeddingText?: string
+  nDoc?: number
+  distinctiveTotalCount?: number
+  absentDistinctiveCount?: number
+  allDistinctiveAbsent?: boolean
+  minContentHits?: number
+  a0Outcome?: string
+  saneOutcome?: string
+  adjudicateOutcome?: string
+  finalOutcome?: string
 }
 
 /** telemetry 聚合计数（白名单字段；无词集原文）。 */
@@ -429,6 +451,21 @@ export function buildBridgeCorroborationObsSnapshot(input: {
   /** DEV：与交付同口径 df（content∪bridge），防观测失真 */
   termDocumentFrequency?: ReadonlyMap<string, number>
   corpusDocumentCount?: number
+  /** DEV 死因：解析前 intent */
+  rawIntent?: RecallClueIntent | null
+  resolvedIntent?: RecallClueIntent | null
+  gateA?: string | null
+  typeAnchor?: RecallObjectType
+  clueEmbeddingText?: string
+  /** |D| / absent / 全员缺席 / minContentHits（与交付门同口径） */
+  distinctiveTotalCount?: number
+  absentDistinctiveCount?: number
+  allDistinctiveAbsent?: boolean
+  minContentHits?: number
+  a0Outcome?: string
+  saneOutcome?: string
+  adjudicateOutcome?: string
+  finalOutcome?: string
 }): BridgeCorroborationObsSnapshot {
   const contentTerms = [...input.contentTerms]
   const bridgeTerms = [...input.bridgeTerms]
@@ -462,6 +499,33 @@ export function buildBridgeCorroborationObsSnapshot(input: {
         }
       : undefined
 
+  const diagnosis = diagnoseDeliveryCorroboration({
+    contentTerms,
+    bridgeTerms,
+    candidates: input.candidates.slice(0, limit),
+    result: input.result,
+    ...(opts ? { corroborationOptions: opts } : {}),
+    ...(input.semanticSimilarityById
+      ? { semanticSimilarityById: input.semanticSimilarityById }
+      : {}),
+    ...(input.rawIntent !== undefined ? { rawIntent: input.rawIntent } : {}),
+    ...(input.resolvedIntent !== undefined ? { resolvedIntent: input.resolvedIntent } : {}),
+    ...(input.gateA !== undefined ? { gateA: input.gateA } : {}),
+    ...(input.typeAnchor !== undefined ? { typeAnchor: input.typeAnchor } : {}),
+    ...(input.clueEmbeddingText !== undefined
+      ? { clueEmbeddingText: input.clueEmbeddingText }
+      : {}),
+    ...(input.a0Outcome !== undefined ? { a0Outcome: input.a0Outcome } : {}),
+    ...(input.saneOutcome !== undefined ? { saneOutcome: input.saneOutcome } : {}),
+    ...(input.adjudicateOutcome !== undefined
+      ? { adjudicateOutcome: input.adjudicateOutcome }
+      : {}),
+    ...(input.finalOutcome !== undefined ? { finalOutcome: input.finalOutcome } : {})
+  })
+  const gateOutcomeByTitle = new Map(
+    diagnosis.candidates.map(row => [row.title, row.gateOutcome] as const)
+  )
+
   const candidates: BridgeCorroborationCandidateObs[] = []
   for (const match of input.candidates.slice(0, limit)) {
     const counts = countItemContentTermCorroboration(
@@ -480,14 +544,16 @@ export function buildBridgeCorroborationObsSnapshot(input: {
     const cosineRaw = input.semanticSimilarityById?.get(match.item.id)
     const cosine =
       cosineRaw != null && Number.isFinite(cosineRaw) ? Number(cosineRaw.toFixed(4)) : null
+    const title = resolveBridgeCorroborationDevTitle(match.item)
     candidates.push({
-      title: resolveBridgeCorroborationDevTitle(match.item),
+      title,
       contentHitCount: counts.contentHitCount,
       bridgeHitCount: counts.bridgeHitCount,
       strongSemantic: counts.strongSemantic,
       corroborated: counts.corroborated,
       deliveryPath,
-      cosine
+      cosine,
+      ...(gateOutcomeByTitle.get(title) ? { gateOutcome: gateOutcomeByTitle.get(title)! } : {})
     })
   }
 
@@ -495,6 +561,24 @@ export function buildBridgeCorroborationObsSnapshot(input: {
     contentTerms,
     bridgeTerms,
     candidates,
+    distinctiveTotalCount: diagnosis.distinctiveTotalCount,
+    absentDistinctiveCount: diagnosis.absentDistinctiveCount,
+    allDistinctiveAbsent: diagnosis.allDistinctiveAbsent,
+    minContentHits: diagnosis.minContentHits,
+    ...(typeof input.corpusDocumentCount === 'number' ? { nDoc: input.corpusDocumentCount } : {}),
+    ...(input.rawIntent !== undefined ? { rawIntent: input.rawIntent } : {}),
+    ...(input.resolvedIntent !== undefined ? { resolvedIntent: input.resolvedIntent } : {}),
+    ...(input.gateA !== undefined ? { gateA: input.gateA } : {}),
+    ...(input.typeAnchor !== undefined ? { typeAnchor: input.typeAnchor } : {}),
+    ...(input.clueEmbeddingText !== undefined
+      ? { clueEmbeddingText: input.clueEmbeddingText }
+      : {}),
+    ...(input.a0Outcome !== undefined ? { a0Outcome: input.a0Outcome } : {}),
+    ...(input.saneOutcome !== undefined ? { saneOutcome: input.saneOutcome } : {}),
+    ...(input.adjudicateOutcome !== undefined
+      ? { adjudicateOutcome: input.adjudicateOutcome }
+      : {}),
+    ...(input.finalOutcome !== undefined ? { finalOutcome: input.finalOutcome } : {}),
     ...(input.poolSourceCounts ? { poolSourceCounts: { ...input.poolSourceCounts } } : {}),
     ...(input.itemsSource ? { itemsSource: input.itemsSource } : {}),
     ...(typeof input.itemsTotal === 'number' ? { itemsTotal: input.itemsTotal } : {}),

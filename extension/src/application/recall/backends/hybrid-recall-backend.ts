@@ -147,7 +147,9 @@ import { hasRecallTopicAnchor, withRecallTopic } from '@/core/recall/recall-topi
 import { buildNonRecallCannedFallback } from '@/core/recall/understand/build-non-recall-canned-fallback'
 import {
   applyVaultHitNonRecallBypassToParsed,
-  shouldBypassNonRecallGateForVaultHit
+  clueEligibleForVaultSemanticProbe,
+  shouldBypassNonRecallGateForVaultHit,
+  shouldBypassNonRecallGateForVaultSemanticProbe
 } from '@/core/recall/understand/should-bypass-non-recall-for-vault-hit'
 import {
   buildContentTermDocumentFrequency,
@@ -1935,6 +1937,8 @@ export class HybridRecallBackend implements RecallBackend {
       })
     }
     let bypassNonRecallGateForVaultHit = false
+    /** 词面未过 how-to question：延后至 query embed 后语义探库（纠错十六）。 */
+    let deferQuestionSemanticVaultProbe = false
     /** Gate A+ 观测：是否打捞补主题词 / 检索词面数（不记原文）。 */
     let topicTermsSalvaged = false
     let retrievalTermCountAfterGate: number | undefined
@@ -1971,6 +1975,15 @@ export class HybridRecallBackend implements RecallBackend {
         })
         bypassNonRecallGateForVaultHit = false
       }
+      if (
+        !bypassNonRecallGateForVaultHit &&
+        !isOmniboxEntry &&
+        !isMcpEntry &&
+        currentParsedForGate.intent === 'question' &&
+        clueEligibleForVaultSemanticProbe(normalizedClue)
+      ) {
+        deferQuestionSemanticVaultProbe = true
+      }
     }
     const isNonRecallIntent =
       currentParsed.intent === 'chitchat' ||
@@ -1997,7 +2010,8 @@ export class HybridRecallBackend implements RecallBackend {
     if (
       isNonRecallIntent &&
       !bypassNonRecallGateForBehaviorFollowUp &&
-      !bypassNonRecallGateForVaultHit
+      !bypassNonRecallGateForVaultHit &&
+      !deferQuestionSemanticVaultProbe
     ) {
       const pipelineTiming: RecallPipelineTiming = {
         understandMs,
@@ -2307,8 +2321,59 @@ export class HybridRecallBackend implements RecallBackend {
     const [listedTimed, embedTimed] = await Promise.all([listedPromise, queryVectorPromise])
     const listedResult = listedTimed.result
     const candidateLoadMs = listedTimed.ms
-    const queryVector = embedTimed.vector
-    const queryEmbedMs = embedTimed.ms
+    let queryVector = embedTimed.vector
+    let queryEmbedMs = embedTimed.ms
+    if (deferQuestionSemanticVaultProbe) {
+      if (!queryVector && !isOmniboxEntry) {
+        const embedText = buildClueEmbeddingText({
+          effectiveClue: merge.effectiveRaw,
+          parsed: merge.merged,
+          rawClue: normalizedClue
+        })
+        const attempt = await requestQueryEmbeddingOnce(embedText, 'hybrid_clue')
+        if (attempt.ok) {
+          queryVector = attempt.vector
+          queryEmbedMs += Date.now() - embedStartedAt
+        }
+      }
+      const semanticBypass =
+        queryVector != null &&
+        shouldBypassNonRecallGateForVaultSemanticProbe({
+          queryVector,
+          items: listedResult.items
+        })
+      if (!semanticBypass) {
+        const pipelineTiming: RecallPipelineTiming = {
+          understandMs,
+          candidateLoadMs: 0,
+          retrieveMs: 0,
+          totalMs: Date.now() - pipelineStartedAt,
+          understandSource: understood.source,
+          nonRecallGate: 'short_circuit'
+        }
+        const reply =
+          merge.merged.assistantReply?.trim() ||
+          buildNonRecallCannedFallback(normalizedClue, merge.merged.intent, stickyReply)
+        return withReplyLang({
+          outcome: 'no_match',
+          topPick: null,
+          alsoPossible: [],
+          totalRankedCount: 0,
+          clue: normalizedClue,
+          emptyKind: 'chitchat',
+          assistantReply: reply,
+          pipelineTiming,
+          ...pickUnderstandAttributionFields(understood),
+          visibleProgressStages: [...visibleProgressStages]
+        })
+      }
+      const vaultPatch = applyVaultHitNonRecallBypassToParsed(normalizedClue, merge.merged)
+      merge.merged = vaultPatch.parsed
+      topicTermsSalvaged = vaultPatch.topicTermsSalvaged
+      retrievalTermCountAfterGate = vaultPatch.retrievalTermCount
+      bypassNonRecallGateForVaultHit = true
+      deferQuestionSemanticVaultProbe = false
+    }
     // 候选挂上全部存活时间轴正文（WeakMap 覆盖；不改 clues.note 投影、不双计）
     let listedItems = listedResult.items
     try {

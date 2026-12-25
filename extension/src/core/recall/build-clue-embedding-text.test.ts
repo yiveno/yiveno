@@ -36,6 +36,23 @@ describe('buildClueEmbeddingText', () => {
     ).toBe('数学 video')
   })
 
+  it('媒体 CJK 单主题仅并入 1 个拉丁 bridge', () => {
+    const parsed = {
+      raw: '漫威英雄电影',
+      contentTerms: ['漫威', '英雄'],
+      bridgeTerms: ['marvel', 'heroes', 'avengers'],
+      objectTypes: ['video'],
+      confidence: 'high'
+    } as ParsedRecallClue
+    expect(
+      buildClueEmbeddingText({
+        effectiveClue: '漫威英雄电影',
+        parsed,
+        rawClue: '漫威英雄电影'
+      })
+    ).toBe('漫威 英雄 marvel movie')
+  })
+
   it('仅 CJK 锚点时并入至多 3 个拉丁 bridge', () => {
     const parsed = {
       raw: '南极科考站生活',

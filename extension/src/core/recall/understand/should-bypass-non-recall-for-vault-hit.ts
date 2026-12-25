@@ -7,6 +7,10 @@
  * 与规则路径中文内容词补回主题锚（不新造内容别名灰名单）。
  */
 import { filterKeywordMatchesBeforeCollapse } from '@/core/recall/build-recall-result'
+import {
+  cosineSimilarity,
+  HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
+} from '@/core/recall/hybrid-fusion'
 import { RECALL_TOP_PICK_MIN_SCORE } from '@/core/recall/keyword-filter-weights'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import type { ParsedRecallClue, RecallClueIntent } from '@/core/recall/parse-recall-clue-types'
@@ -92,6 +96,43 @@ const RULES_RESIDUAL_NOISE = new Set(
  * - 仅 intent=question（how-to / 事实问被误路由时）
  * - Top1 关键词分 ≥ Top Pick 门槛
  */
+/** how-to / 疑问线索：词面未过强词面门槛时可走语义探库（纠错十六 Gate A+）。 */
+export function clueEligibleForVaultSemanticProbe(clue: string): boolean {
+  const trimmed = clue.trim()
+  if (!trimmed) {
+    return false
+  }
+  return /怎么|如何|怎样|咋|如何才能/u.test(trimmed) || /\bhow\s+to\b/i.test(trimmed)
+}
+
+/** 库内条目 embedding 对 query 向量的最高 cos（只读；不发 embed）。 */
+export function maxVaultSemanticProbeCosine(
+  queryVector: readonly number[],
+  items: readonly MemoryItem[]
+): number {
+  let max = 0
+  for (const item of items) {
+    const embedding = item.clues.embedding
+    if (!embedding?.length) {
+      continue
+    }
+    const cos = cosineSimilarity(queryVector, embedding)
+    if (cos > max) {
+      max = cos
+    }
+  }
+  return max
+}
+
+export function shouldBypassNonRecallGateForVaultSemanticProbe(input: {
+  queryVector: readonly number[]
+  items: readonly MemoryItem[]
+  minSimilarity?: number
+}): boolean {
+  const min = input.minSimilarity ?? HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
+  return maxVaultSemanticProbeCosine(input.queryVector, input.items) >= min
+}
+
 export function shouldBypassNonRecallGateForVaultHit(
   input: BypassNonRecallForVaultHitInput
 ): boolean {

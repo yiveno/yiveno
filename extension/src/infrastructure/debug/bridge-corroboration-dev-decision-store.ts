@@ -26,6 +26,12 @@ import {
 /** chrome.storage.session 键（DEV 观测；非遥测环）。 */
 export const BRIDGE_CORROBORATION_DEV_DECISION_KEY = 'yiveno.dev.lastBridgeCorroborationDecision'
 
+/** DEV：佐证判定环（最近 100 条；与 last 键同步写入最新项）。 */
+export const BRIDGE_CORROBORATION_DEV_DECISION_RING_KEY =
+  'yiveno.dev.bridgeCorroborationDecisionRing'
+
+const BRIDGE_CORROBORATION_DEV_DECISION_RING_MAX = 100
+
 /** 最近一次佐证判定（本机可读词集；禁止 clue）。 */
 export type BridgeCorroborationDevDecision = BridgeCorroborationObsSnapshot & {
   at: string
@@ -43,6 +49,7 @@ export type BridgeCorroborationDevDecisionPatch = BridgeCorroborationObsSnapshot
 
 /** 测试 / 无 chrome 时的内存回落。 */
 let memoryDecision: BridgeCorroborationDevDecision | null = null
+let memoryDecisionRing: BridgeCorroborationDevDecision[] = []
 
 function isDevBuild(): boolean {
   return Boolean(import.meta.env.DEV)
@@ -374,9 +381,16 @@ export async function recordBridgeCorroborationDevDecision(
     ...(semanticCosSummary ? { semanticCosSummary: { ...semanticCosSummary } } : {})
   }
   memoryDecision = next
+  memoryDecisionRing = [...memoryDecisionRing, next].slice(
+    -BRIDGE_CORROBORATION_DEV_DECISION_RING_MAX
+  )
   if (isChromeSessionAvailable()) {
     try {
       await writeChromeStorageSession(BRIDGE_CORROBORATION_DEV_DECISION_KEY, next)
+      await writeChromeStorageSession(
+        BRIDGE_CORROBORATION_DEV_DECISION_RING_KEY,
+        memoryDecisionRing
+      )
     } catch {
       // session 不可用：保留内存
     }
@@ -409,11 +423,51 @@ export async function getLastBridgeCorroborationDevDecision(): Promise<BridgeCor
 /** 测试用：清空内存与（若可用）session。 */
 export async function resetBridgeCorroborationDevDecisionForTests(): Promise<void> {
   memoryDecision = null
+  memoryDecisionRing = []
   if (isChromeSessionAvailable()) {
     try {
       await chrome.storage.session.remove(BRIDGE_CORROBORATION_DEV_DECISION_KEY)
+      await chrome.storage.session.remove(BRIDGE_CORROBORATION_DEV_DECISION_RING_KEY)
     } catch {
       // ignore
     }
   }
+}
+
+/** DEV：读佐证判定环（最旧→最新；生产恒 []）。 */
+export async function getBridgeCorroborationDevDecisionRing(): Promise<
+  BridgeCorroborationDevDecision[]
+> {
+  if (!isDevBuild()) {
+    return []
+  }
+  if (isChromeSessionAvailable()) {
+    try {
+      const fromSession = await readChromeStorageSession(
+        BRIDGE_CORROBORATION_DEV_DECISION_RING_KEY,
+        {
+          safeParse(raw: unknown) {
+            if (!Array.isArray(raw)) {
+              return { success: false as const, error: { issues: ['not_array'] } }
+            }
+            const ring: BridgeCorroborationDevDecision[] = []
+            for (const row of raw) {
+              const parsed = decisionSchema.safeParse(row)
+              if (parsed.success) {
+                ring.push(parsed.data)
+              }
+            }
+            return { success: true as const, data: ring }
+          }
+        }
+      )
+      if (fromSession) {
+        memoryDecisionRing = fromSession
+        return fromSession
+      }
+    } catch {
+      // fall through
+    }
+  }
+  return [...memoryDecisionRing]
 }

@@ -30,8 +30,12 @@ import {
   itemHasStrongDeliveryCorroboration,
   itemPassesCorroboratedLowCosineDeliveryExemption,
   longBodyExactMultiContentPhraseHit,
+  resolveLowCosCorroboratedDeliveryGateOutcome,
+  resolveStrongDeliveryGateOutcome,
   selectDistinctiveContentTerms
 } from '@/core/recall/content-term-corroboration'
+import { buildClueEmbeddingText } from '@/core/recall/build-clue-embedding-text'
+import { inferPreferenceOperatorFromClue } from '@/core/recall/understand/infer-preference-operator-from-clue'
 import {
   detectObjectTypesFromText,
   enrichMemoryClues,
@@ -2772,7 +2776,32 @@ describe('纠错十四 · 覆盖率可达 / 跨语言单桥 / 0.45 标题豁免'
       corpusDocumentCount: dfPack.corpusDocumentCount,
       semanticSimilarityById: new Map([[hit.id, 0.35]])
     })
-    expect(lowCos.outcome).toBe('no_match')
+    // 纠错十六：0.45 三通道 OR；双标题 bridge≥2 时低于 0.45 仍可 corroborated 交付
+    expect(lowCos.outcome).not.toBe('no_match')
+
+    const thinBridge = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1402b',
+      title: 'Antarctica diary',
+      text: 'Field notes.'
+    })
+    const thinMatch: RecallMatch = {
+      item: thinBridge,
+      score: RECALL_TOP_PICK_MIN_SCORE + 8,
+      matchedFields: ['title']
+    }
+    const thinDf = buildContentTermDocumentFrequency(
+      [...fillers(0x1420, 99), thinBridge],
+      contentTerms,
+      bridgeTerms
+    )
+    const blocked = buildRecallResult('南极科考站生活', [thinMatch], {
+      contentTerms,
+      bridgeTerms,
+      termDocumentFrequency: thinDf.termDocumentFrequency,
+      corpusDocumentCount: thinDf.corpusDocumentCount,
+      semanticSimilarityById: new Map([[thinBridge.id, 0.35]])
+    })
+    expect(blocked.outcome).toBe('no_match')
   })
 
   it('⑤ 混合缺席 antarctica/station/guide：bridge1+cos0.52 → false', () => {
@@ -3090,6 +3119,7 @@ describe('纠错十五 · useBucketMin / 单桥 / 0.45 收紧 / X-06 / 短语', 
       ])
     })
     expect(withHigh.outcome).toBe('top_pick')
+    expect(withHigh.totalRankedCount).toBe(2)
     expect(withHigh.alsoPossible.map(m => m.item.id)).toContain(songB.id)
 
     const withLow = buildRecallResult('五月天的歌', groups, {
@@ -3105,5 +3135,225 @@ describe('纠错十五 · useBucketMin / 单桥 / 0.45 收紧 / X-06 / 短语', 
       ])
     })
     expect(withLow.alsoPossible.map(m => m.item.id)).not.toContain(songB.id)
+  })
+})
+
+describe('纠错十六 · 0.45三通道 / 单桥absent≥2 / 短语 / embed / X-06计数 / 偏好兜底', () => {
+  const fillers = (offset: number, count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      bookmark({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-${(offset + i).toString(16).padStart(12, '0')}`,
+        title: `filler ${offset + i}`,
+        url: `https://example.com/f-${offset + i}`
+      })
+    )
+
+  function runCorpusGate(
+    nDoc: number,
+    target: MemoryItem,
+    contentTerms: string[],
+    bridgeTerms: string[],
+    opts?: { strongSemantic?: boolean; cosine?: number }
+  ) {
+    const corpus = [...fillers(0x1600, nDoc - 1), target]
+    const dfPack = buildContentTermDocumentFrequency(corpus, contentTerms, bridgeTerms)
+    const corroborationOpts = {
+      bridgeTerms,
+      termDocumentFrequency: dfPack.termDocumentFrequency,
+      corpusDocumentCount: dfPack.corpusDocumentCount,
+      ...(opts?.strongSemantic ? { strongSemanticItemIds: new Set([target.id]) } : {})
+    }
+    return {
+      dfPack,
+      corroborationOpts,
+      strong: resolveStrongDeliveryGateOutcome(target, contentTerms, undefined, corroborationOpts),
+      lowCos:
+        opts?.cosine != null
+          ? resolveLowCosCorroboratedDeliveryGateOutcome(
+              target,
+              contentTerms,
+              opts.cosine,
+              0.45,
+              corroborationOpts
+            )
+          : null
+    }
+  }
+
+  it('双桥低 cos：0.45 走 bridge 双标题通道', () => {
+    const doc = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1600',
+      title: 'Ant colony cooperation field notes',
+      text: 'Body'
+    })
+    const contentTerms = ['蚂蚁', '群落', '分工']
+    const bridgeTerms = ['ant', 'colony', 'cooperation']
+    for (const nDoc of [63, 5000] as const) {
+      const { lowCos } = runCorpusGate(nDoc, doc, contentTerms, bridgeTerms, { cosine: 0.42 })
+      expect(lowCos?.pass).toBe(true)
+      expect(lowCos?.gateOutcome).toBe('pass_low_cos_bridge_dual_title')
+    }
+  })
+
+  it('三核单桥：nDoc=63 全员缺席单桥+强语义；nDoc=5000 双桥标题', () => {
+    const doc63 = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1601',
+      title: 'Ant field notes',
+      text: 'Short'
+    })
+    const contentTermsSmall = ['蚂蚁', '群落']
+    const bridgeTerms = ['ant', 'colony', 'cooperation']
+    const small = runCorpusGate(63, doc63, contentTermsSmall, bridgeTerms, { strongSemantic: true })
+    expect(small.strong.gateOutcome).toBe('pass_strong_bridge_all_absent_single')
+    const contentTerms = ['蚂蚁', '群落', '分工']
+
+    const doc5k = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1601b',
+      title: 'Ant colony cooperation field notes',
+      text: 'Short'
+    })
+    const large = runCorpusGate(5000, doc5k, contentTerms, bridgeTerms, { strongSemantic: true })
+    expect(large.strong.gateOutcome).toBe('pass_strong_bridge_dual_compact')
+  })
+
+  it('XN-27 混合缺席：单桥 + 强语义 → drop_weak_bridge_absent_multi', () => {
+    const wall = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1602',
+      title: 'Wall sits',
+      text: 'Office ergonomics'
+    })
+    const contentTerms = ['健身房', '力量训练', '计划']
+    const bridgeTerms = ['gym', 'strength', 'training', 'plan']
+    const planNoise = Array.from({ length: 3 }, (_, i) =>
+      bookmark({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-${(0x1610 + i).toString(16).padStart(12, '0')}`,
+        title: `训练计划 ${i}`,
+        url: `https://example.com/plan-${i}`
+      })
+    )
+    const corpus = [...fillers(0x1620, 59), wall, ...planNoise]
+    const dfPack = buildContentTermDocumentFrequency(corpus, contentTerms, bridgeTerms)
+    const strong = resolveStrongDeliveryGateOutcome(wall, contentTerms, undefined, {
+      bridgeTerms,
+      termDocumentFrequency: dfPack.termDocumentFrequency,
+      corpusDocumentCount: dfPack.corpusDocumentCount,
+      strongSemanticItemIds: new Set([wall.id])
+    })
+    expect(strong.pass).toBe(false)
+    expect(strong.gateOutcome).toBe('drop_not_corroborated')
+  })
+
+  it('summary 单桥：contentAbsent≥2 时单 bridge 在 summary 不构成严格标题侧门', () => {
+    const item = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1603',
+      title: 'Neutral page title',
+      text: 'Body without bridge tokens in title class strict set.'
+    })
+    item.clues.summary = 'office ergonomics plan sketch'
+    const contentTerms = ['健身房', '力量训练', '计划']
+    const bridgeTerms = ['plan']
+    const planNoise = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1631',
+      title: '训练计划模板',
+      url: 'https://example.com/plan-template'
+    })
+    const dfPack = buildContentTermDocumentFrequency(
+      [...fillers(0x1630, 60), item, planNoise],
+      contentTerms,
+      bridgeTerms
+    )
+    const strong = resolveStrongDeliveryGateOutcome(item, contentTerms, undefined, {
+      bridgeTerms,
+      termDocumentFrequency: dfPack.termDocumentFrequency,
+      corpusDocumentCount: dfPack.corpusDocumentCount,
+      strongSemanticItemIds: new Set([item.id])
+    })
+    expect(strong.pass).toBe(false)
+    expect(strong.gateOutcome).toBe('drop_weak_bridge_absent_multi')
+  })
+
+  it('长摘录隔词短语过；单词偶撞拦', () => {
+    const spaced = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1604',
+      title: 'Travel diary',
+      text: [
+        'Packing lists, weather apps, tickets, laundry, hobbies and transit schedules. ',
+        'The team discussed 南极 科考站 logistics during a long unrelated weekend diary entry. ',
+        'More filler about groceries, museums, podcasts, transit, laundry, schedules and chores only.'
+      ].join('')
+    })
+    const terms = ['南极', '科考站']
+    expect(longBodyExactMultiContentPhraseHit(spaced, terms)).toBe(true)
+
+    const single = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1605',
+      title: 'Notes',
+      text: `${'x'.repeat(200)} 南极 ${'y'.repeat(200)}`
+    })
+    expect(longBodyExactMultiContentPhraseHit(single, ['南极'])).toBe(false)
+  })
+
+  it('混脚本 CJK 补桥；漫威媒体单主题只补 1 拉丁', () => {
+    expect(
+      buildClueEmbeddingText({
+        rawClue: '漫威英雄电影',
+        parsed: {
+          raw: '漫威英雄电影',
+          contentTerms: ['漫威', '英雄'],
+          bridgeTerms: ['marvel', 'heroes', 'avengers'],
+          objectTypes: ['video'],
+          confidence: 'high'
+        } as import('@/core/recall/parse-recall-clue-types').ParsedRecallClue
+      })
+    ).toBe('漫威 英雄 marvel movie')
+
+    expect(
+      buildClueEmbeddingText({
+        rawClue: '南极科考站生活',
+        parsed: {
+          raw: '南极科考站生活',
+          contentTerms: ['南极', '科考'],
+          bridgeTerms: ['antarctica', 'station', 'life', 'polar'],
+          confidence: 'high'
+        } as import('@/core/recall/parse-recall-clue-types').ParsedRecallClue
+      })
+    ).toContain('antarctica')
+  })
+
+  it('偏好闭集兜底 most_frequent；具名站点活动不推断', () => {
+    expect(inferPreferenceOperatorFromClue('我最常看的网站是哪个')?.preferenceOperator).toBe(
+      'most_frequent'
+    )
+    expect(inferPreferenceOperatorFromClue('我最常去 github 干什么')).toBeNull()
+    const parsed = mapLlmProposalToParsedClue(
+      '我最常看的网站是哪个',
+      {
+        intent: 'question',
+        contentTerms: [],
+        timeLabel: null,
+        objectTypes: null,
+        assistantReply: '…'
+      },
+      Date.now()
+    )
+    expect(parsed.preferenceOperator).toBe('most_frequent')
+    expect(parsed.intent ?? 'recall').toBe('recall')
+  })
+
+  it('世界知识问句：打捞不污染改判', () => {
+    const parsed = mapLlmProposalToParsedClue(
+      '谁写了红楼梦',
+      {
+        intent: 'question',
+        contentTerms: [],
+        timeLabel: null,
+        objectTypes: null,
+        assistantReply: '曹雪芹。',
+        confidence: 'high'
+      },
+      Date.now()
+    )
+    expect(parsed.intent).toBe('question')
+    expect(parsed.assistantReply).toContain('曹雪芹')
   })
 })

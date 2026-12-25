@@ -9,6 +9,7 @@ import {
   promoteClueSurfaceBridgeTermsToContent,
   stripGroundedSurfacesFromTerms
 } from '@/core/recall/understand/ground-llm-parse-slots'
+import { inferPreferenceOperatorFromClue } from '@/core/recall/understand/infer-preference-operator-from-clue'
 import { shouldReclassifyQuestionAsRecall } from '@/core/recall/understand/reclassify-question-as-recall'
 import {
   salvageCjkContentTokensFromClue,
@@ -239,13 +240,13 @@ export function mapLlmProposalToParsedClue(
   const portraitQuery = proposal.portraitQuery === true ? true : undefined
 
   // 偏好算子：语义判断，不做词面 grounding；直接透传（坏值已在 proposal .catch 置空）
-  const preferenceOperator =
+  let preferenceOperator =
     proposal.preferenceOperator === 'most_frequent' ||
     proposal.preferenceOperator === 'favorite' ||
     proposal.preferenceOperator === 'recent_frequent'
       ? proposal.preferenceOperator
       : undefined
-  const preferenceTarget =
+  let preferenceTarget =
     proposal.preferenceTarget === 'site' || proposal.preferenceTarget === 'page'
       ? proposal.preferenceTarget
       : preferenceOperator
@@ -407,10 +408,15 @@ export function mapLlmProposalToParsedClue(
   const hasObject = objectTypes.length > 0
   const hasBehavior = behaviorHints.length > 0
   const hasNote = noteHint === true
-  // confidence / certainty：hasContent 仍只看 contentTerms（bridgeTerms 不抬置信度）
-  const hasContent = contentTerms.length > 0
   const typeAnchor = hasObject ? objectTypes[0] : undefined
   const certainty = mapProposalCertainty(proposal)
+
+  // 纠错十六：闭集兜底 preferenceOperator（排除具名站点活动问句）
+  const inferredPreference = inferPreferenceOperatorFromClue(raw)
+  if (inferredPreference && !preferenceOperator) {
+    preferenceOperator = inferredPreference.preferenceOperator
+    preferenceTarget = preferenceTarget ?? inferredPreference.preferenceTarget
+  }
 
   // 纠错十五：问句 intent 槽位掏空时打捞主题锚，供改判与 contentTerms 回写
   if (proposal.intent === 'question' && contentTerms.length === 0) {
@@ -432,6 +438,9 @@ export function mapLlmProposalToParsedClue(
     }
   }
 
+  // confidence：hasContent 只看打捞后的 contentTerms（纠错十六 · 不因打捞前空槽降置信）
+  const hasContent = contentTerms.length > 0
+
   // 问句式召回护栏：已有具体槽位 + 找回锚 → 改判 recall，清空 assistantReply
   const reclassifyAsRecall = shouldReclassifyQuestionAsRecall({
     clue: raw,
@@ -440,7 +449,11 @@ export function mapLlmProposalToParsedClue(
     objectTypeOther
   })
   const crisisFlag = proposal.crisis_flag === true
-  const resolvedIntent = crisisFlag ? 'chitchat' : reclassifyAsRecall ? 'recall' : proposal.intent
+  const resolvedIntent = crisisFlag
+    ? 'chitchat'
+    : preferenceOperator || reclassifyAsRecall
+      ? 'recall'
+      : proposal.intent
 
   const nonRecallReply =
     proposal.reply_if_non_recall?.trim() || proposal.assistantReply?.trim() || ''

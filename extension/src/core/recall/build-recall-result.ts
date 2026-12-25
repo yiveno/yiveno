@@ -206,6 +206,80 @@ export function preferNonExcerptTypeSelectionHead(matches: readonly RecallMatch[
  * 纯约束邻域（无 content/bridge）：池内已有合格媒体书签时，
  * 仅靠存量 tag 的摘录须让位（无媒体实证则整段降序至书签之后）。
  */
+/**
+ * 纠错十六 · X-06：类型硬门池未满时 cos≥0.60 语义补 alsoPossible（含 need_a_clue）。
+ */
+function appendTypeSelectionSemanticAlsoPossible(input: {
+  head: RecallMatch
+  alsoPossible: RecallMatch[]
+  rankedIds: Set<string>
+  typeConstrainedGroups: readonly RecallMatch[]
+  typeAnchor: RecallObjectType
+  matchesObjectTypeForHardGate: (item: MemoryItem, objectType: RecallObjectType) => boolean
+  semanticSimilarityById: ReadonlyMap<string, number>
+  pageSize?: number
+}): number {
+  const pageSize = input.pageSize ?? RECALL_RESULT_PAGE_SIZE
+  const semanticFloor = HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
+  const qualifiedPool = dropMediaExcerptsSharingQualifiedBookmarkCanonicalUrl(
+    [input.head, ...input.alsoPossible],
+    input.typeAnchor,
+    input.matchesObjectTypeForHardGate
+  )
+  const bookmarkCanonicalUrls = new Set<string>()
+  for (const match of qualifiedPool) {
+    if (match.item.type !== 'bookmark') {
+      continue
+    }
+    const url = match.item.payload.url.trim()
+    if (url) {
+      bookmarkCanonicalUrls.add(canonicalizeBookmarkDuplicateUrl(url))
+    }
+  }
+  let added = 0
+  const rankedTotal = 1 + input.alsoPossible.length
+  if (rankedTotal >= pageSize) {
+    return 0
+  }
+  for (const candidate of input.typeConstrainedGroups) {
+    if (input.rankedIds.has(candidate.item.id)) {
+      continue
+    }
+    const cos = input.semanticSimilarityById.get(candidate.item.id) ?? 0
+    if (cos < semanticFloor) {
+      continue
+    }
+    if (!input.matchesObjectTypeForHardGate(candidate.item, input.typeAnchor)) {
+      continue
+    }
+    if (
+      !itemQualifiesTypeSelectionDelivery(
+        candidate.item,
+        input.typeAnchor,
+        input.matchesObjectTypeForHardGate
+      )
+    ) {
+      continue
+    }
+    if (candidate.item.type === 'text_excerpt' && bookmarkCanonicalUrls.size > 0) {
+      const sourceUrl = candidate.item.payload.sourceUrl?.trim() ?? ''
+      if (sourceUrl && bookmarkCanonicalUrls.has(canonicalizeBookmarkDuplicateUrl(sourceUrl))) {
+        continue
+      }
+    }
+    if (isMediaTypeAnchor(input.typeAnchor) && isTypeSelectionExcerpt(candidate.item)) {
+      continue
+    }
+    input.alsoPossible.push(candidate)
+    input.rankedIds.add(candidate.item.id)
+    added += 1
+    if (1 + input.alsoPossible.length >= pageSize) {
+      break
+    }
+  }
+  return added
+}
+
 function orderPureConstraintMediaTypeSelection(
   matches: readonly RecallMatch[],
   typeAnchor: RecallObjectType,
@@ -572,11 +646,32 @@ export function buildRecallResult(
    */
   const demoteToNeedAClue = (): RecallResult => {
     const pool = buildRankedRecallPool(groups, { withTopConflictFilter: false })
+    const alsoPossible = [...pool]
+    const rankedIds = new Set(pool.map(match => match.item.id))
+    let semanticFill = 0
+    if (
+      applyTypeSelection &&
+      typeAnchor &&
+      pool.length < RECALL_RESULT_PAGE_SIZE &&
+      similarityByIdForDelivery &&
+      similarityByIdForDelivery.size > 0
+    ) {
+      const head = pool[0] ?? best
+      semanticFill = appendTypeSelectionSemanticAlsoPossible({
+        head,
+        alsoPossible,
+        rankedIds,
+        typeConstrainedGroups,
+        typeAnchor,
+        matchesObjectTypeForHardGate,
+        semanticSimilarityById: similarityByIdForDelivery
+      })
+    }
     return {
       outcome: 'need_a_clue',
       topPick: null,
-      alsoPossible: pool,
-      totalRankedCount: pool.length,
+      alsoPossible,
+      totalRankedCount: pool.length + semanticFill,
       clue,
       ...(topic ? { topic } : {})
     }
@@ -596,35 +691,23 @@ export function buildRecallResult(
   const head = pool[0] ?? best
   const poolIds = new Set(pool.map(match => match.item.id))
   const alsoPossible = pool.slice(1)
-  // 纠错十五 · X-06：类型硬门后池未满 PAGE_SIZE 时，同类型 cos≥0.60 仅补 alsoPossible，不夺 topPick
-  if (
+  const semanticFill =
     applyTypeSelection &&
     typeAnchor &&
-    matchesObjectTypeForHardGate &&
     pool.length < RECALL_RESULT_PAGE_SIZE &&
     similarityByIdForDelivery &&
     similarityByIdForDelivery.size > 0
-  ) {
-    const semanticFloor = HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
-    for (const candidate of typeConstrainedGroups) {
-      if (poolIds.has(candidate.item.id)) {
-        continue
-      }
-      const cos = similarityByIdForDelivery.get(candidate.item.id) ?? 0
-      if (cos < semanticFloor) {
-        continue
-      }
-      if (!matchesObjectTypeForHardGate(candidate.item, typeAnchor)) {
-        continue
-      }
-      alsoPossible.push(candidate)
-      poolIds.add(candidate.item.id)
-      if (pool.length + alsoPossible.length >= RECALL_RESULT_PAGE_SIZE) {
-        break
-      }
-    }
-  }
-  const totalRankedCount = pool.length + alsoPossible.length
+      ? appendTypeSelectionSemanticAlsoPossible({
+          head,
+          alsoPossible,
+          rankedIds: poolIds,
+          typeConstrainedGroups,
+          typeAnchor,
+          matchesObjectTypeForHardGate,
+          semanticSimilarityById: similarityByIdForDelivery
+        })
+      : 0
+  const totalRankedCount = pool.length + semanticFill
   return {
     outcome: 'top_pick',
     topPick: head,
