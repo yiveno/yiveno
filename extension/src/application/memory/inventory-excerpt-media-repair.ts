@@ -11,6 +11,7 @@ import {
 import { classifyExcerptMediaUrlForEnqueue } from '@/core/excerpt-format/excerpt-media-url'
 import { sha256HexOfString } from '@/core/excerpt-format/sha256-hex'
 import {
+  MEMORY_MEDIA_MAX_IMAGES_PER_EXCERPT,
   isCloudMediaPullRefStatus,
   type MemoryMediaRefRecord
 } from '@/infrastructure/indexeddb/memory-media-types'
@@ -65,7 +66,8 @@ export async function listRepairableHttpsImagesForExcerpt(input: {
   const images = extractMarkdownImages(input.selectedText)
   const needs: ExcerptMediaRepairImageNeed[] = []
 
-  for (const img of images) {
+  // P2-05：与入队路径同口径 — 仅前 MEMORY_MEDIA_MAX_IMAGES_PER_EXCERPT 张可修复
+  for (const img of images.slice(0, MEMORY_MEDIA_MAX_IMAGES_PER_EXCERPT)) {
     const normalized = normalizeMarkdownImageUrl(img.rawUrl)
     const classified = classifyExcerptMediaUrlForEnqueue(normalized || img.rawUrl)
     if (classified.kind !== 'https') {

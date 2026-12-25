@@ -137,7 +137,8 @@ export async function completeOpenAiCompatibleChatDetailed(
   }
 
   const message = payload.choices?.[0]?.message
-  const text = message?.content?.trim() || message?.reasoning_content?.trim()
+  // P2-04：只用 content；禁回退 reasoning_content（CoT 不进业务结果）
+  const text = message?.content?.trim() ?? ''
   if (!text) {
     throw new Error(`chat_empty_response:${payload.choices?.[0]?.finish_reason ?? 'unknown'}`)
   }

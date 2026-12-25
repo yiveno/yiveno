@@ -116,3 +116,24 @@ export function bytesToDataUrl(bytes: ArrayBuffer, mimeType: string): string {
   }
   return `data:${mimeType};base64,${new Uint8Array(bytes).toBase64()}`
 }
+
+/**
+ * JPEG data URL → bytes；非 jpeg / 非法 base64 返回 null。
+ * P2-05：确认层预览入库时复用，避免再截导致不一致。
+ */
+export function jpegDataUrlToBytes(dataUrl: string): ArrayBuffer | null {
+  const match = /^data:image\/jpeg;base64,(.+)$/i.exec(dataUrl.trim())
+  if (!match?.[1]) {
+    return null
+  }
+  try {
+    const binary = atob(match[1])
+    const bytes = new Uint8Array(binary.length)
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i)
+    }
+    return bytes.byteLength > 0 ? bytes.buffer : null
+  } catch {
+    return null
+  }
+}

@@ -413,7 +413,8 @@ async function openPanelForMicGrantOnGesture(sessionId?: number): Promise<void> 
     void showVoiceRecallNotification({
       title: getMessage('app_name'),
       message: getMessage('voice_recall_notification_mic_grant_guide'),
-      openSidePanelOnClick: true
+      openSidePanelOnClick: true,
+      bypassResultMute: true
     })
   }
 }
@@ -442,7 +443,8 @@ async function runOffscreenRecallFlow(sessionId: number): Promise<void> {
         void showVoiceRecallNotification({
           title: getMessage('app_name'),
           message: getMessage('voice_recall_notification_mic_grant_guide'),
-          openSidePanelOnClick: true
+          openSidePanelOnClick: true,
+          bypassResultMute: true
         })
       } else if (dictation.reason === 'unclear') {
         void showVoiceRecallPageOrNotify({

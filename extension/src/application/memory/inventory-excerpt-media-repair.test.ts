@@ -7,6 +7,7 @@ import {
 } from '@/application/memory/inventory-excerpt-media-repair'
 import { buildExcerptMediaPendingRefs } from '@/application/memory/build-excerpt-media-pending-refs'
 import {
+  MEMORY_MEDIA_MAX_IMAGES_PER_EXCERPT,
   buildMemoryMediaRefId,
   type MemoryMediaRefRecord
 } from '@/infrastructure/indexeddb/memory-media-types'
@@ -101,6 +102,22 @@ describe('inventory-excerpt-media-repair', () => {
     expect(inventory.excerptCount).toBe(1)
     expect(inventory.imageCount).toBeGreaterThan(0)
     expect(inventory.imageCount).toBe(2)
+  })
+
+  it('P2-05：修复路径与入队同口径 — 仅前 MEMORY_MEDIA_MAX_IMAGES_PER_EXCERPT 张', async () => {
+    const lines: string[] = []
+    for (let i = 0; i < MEMORY_MEDIA_MAX_IMAGES_PER_EXCERPT + 5; i += 1) {
+      lines.push(`![n${i}](https://cdn.example.com/img-${i}.png)`)
+    }
+    const needs = await listRepairableHttpsImagesForExcerpt({
+      selectedText: lines.join('\n'),
+      refs: []
+    })
+    expect(needs).toHaveLength(MEMORY_MEDIA_MAX_IMAGES_PER_EXCERPT)
+    expect(needs[0]?.sourceUrl).toBe('https://cdn.example.com/img-0.png')
+    expect(needs[MEMORY_MEDIA_MAX_IMAGES_PER_EXCERPT - 1]?.sourceUrl).toBe(
+      `https://cdn.example.com/img-${MEMORY_MEDIA_MAX_IMAGES_PER_EXCERPT - 1}.png`
+    )
   })
 
   it('盘点计数：摘录数与图片数', async () => {

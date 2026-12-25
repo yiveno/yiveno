@@ -387,7 +387,8 @@ export const gatewayCompatAiChatProvider: AiChatProvider = {
       const payload = parsed.payload
       const choice = payload.choices?.[0]
       const message = choice?.message
-      const text = message?.content?.trim() || message?.reasoning_content?.trim()
+      // P2-04：只用 content；禁回退 reasoning_content（CoT 不进业务结果）
+      const text = message?.content?.trim() ?? ''
       if (!text) {
         const finishReason = choice?.finish_reason ?? 'unknown'
         throw new AiProviderError({

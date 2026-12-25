@@ -6,6 +6,7 @@ import {
   runIncrementalMemorySync,
   setSyncEnabled
 } from '@/infrastructure/messaging/background-client'
+import { parseSyncPullDropCount } from '@/core/identity/parse-sync-pull-drop-count'
 import { tAccountSyncError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
 import { logger } from '@/infrastructure/logging/logger'
@@ -157,7 +158,13 @@ export function useSettingsPageSyncActions(
         } else if (response.error?.startsWith('media_')) {
           showToastError(t('settings_sync_media_incomplete'))
         } else {
-          showToastError(tAccountSyncError(response.errorCode))
+          // P2-06：云端恢复/同步丢脏行 — Toast 明示计数（不拼裸 error 串）
+          const drop = parseSyncPullDropCount(response.error)
+          if (drop) {
+            showToastError(t('settings_error_sync_pull_rows_dropped', [String(drop.count)]))
+          } else {
+            showToastError(tAccountSyncError(response.errorCode))
+          }
         }
         void loadSyncRuntime()
         return

@@ -150,6 +150,11 @@ export async function embedPropositionsForWrittenNotes(input: {
           skipped += 1
           continue
         }
+        // P2-05：写前 sessionEpoch 检查，换号/清会话不得落旧向量
+        if (shouldDiscardStaleEpochWrite('proposition_embed_put', embedEpochAtStart)) {
+          skipped += batch.length - i
+          break
+        }
         const dim = result.dim > 0 ? result.dim : vector.length
         await memoryNoteEmbeddingRepository.putRecord({
           id: row.note.noteId,

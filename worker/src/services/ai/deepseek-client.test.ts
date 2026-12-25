@@ -42,7 +42,7 @@ describe('completeWithDeepSeek', () => {
     }
   })
 
-  test('content 为空时回退 reasoning_content', async () => {
+  test('content 为空时不回退 reasoning_content（CoT 不泄漏）', async () => {
     const fetchMock = mock(
       async () =>
         new Response(
@@ -63,9 +63,10 @@ describe('completeWithDeepSeek', () => {
 
     try {
       const { completeWithDeepSeek } = await import('./deepseek-ai-chat-provider')
-      const result = await completeWithDeepSeek(createEnv(), 'hello')
-
-      expect(result.text).toBe('{"ok":true}')
+      await expect(completeWithDeepSeek(createEnv(), 'hello')).rejects.toMatchObject({
+        kind: 'empty_response',
+        causeMessage: 'deepseek_empty_response:stop'
+      })
     } finally {
       globalThis.fetch = originalFetch
     }

@@ -28,6 +28,10 @@ type PersistExcerptInput = {
     viewport: { width: number; height: number }
     devicePixelRatio: number
   }
+  /**
+   * P2-05：框选确认层已裁好的预览 dataUrl；有则入库/回传与确认层一致，禁止再截一次造成不一致。
+   */
+  regionPreviewDataUrl?: string
   /** 框选：显示缩略图 + 撤销；隐藏 try-recall */
   regionMode?: boolean
 }
@@ -62,7 +66,8 @@ fns.persistExcerptCapture = async function persistExcerptCapture(
       ...(input.contextAfter ? { contextAfter: input.contextAfter } : {}),
       ...(input.note === undefined ? {} : { note: input.note }),
       captureEntry: input.captureEntry,
-      ...(input.regionCapture ? { regionCapture: input.regionCapture } : {})
+      ...(input.regionCapture ? { regionCapture: input.regionCapture } : {}),
+      ...(input.regionPreviewDataUrl ? { regionPreviewDataUrl: input.regionPreviewDataUrl } : {})
     })
 
     if (!fns.ensureLiveContext()) {

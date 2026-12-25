@@ -74,6 +74,26 @@ describe('showVoiceRecallNotification', () => {
     await resetVoiceRecallNotificationListenersForTests()
   })
 
+  it('P2-06：静音时跳过结果通知；bypassResultMute 仍发麦授权引导', async () => {
+    getUserSettingsMock.mockResolvedValue({ voiceResultNotificationEnabled: false })
+    createMock.mockResolvedValue(undefined)
+    const { showVoiceRecallNotification } =
+      await import('@/infrastructure/browser/voice-recall-notification')
+    await expect(showVoiceRecallNotification({ title: 'T', message: 'result' })).resolves.toBe(
+      false
+    )
+    expect(createMock).not.toHaveBeenCalled()
+    await expect(
+      showVoiceRecallNotification({
+        title: 'T',
+        message: 'mic grant',
+        openSidePanelOnClick: true,
+        bypassResultMute: true
+      })
+    ).resolves.toBe(true)
+    expect(createMock).toHaveBeenCalledTimes(1)
+  })
+
   it('通知失败不影响调用方（返回 false、不抛）', async () => {
     createMock.mockRejectedValueOnce(new Error('quota'))
     const { showVoiceRecallNotification } =

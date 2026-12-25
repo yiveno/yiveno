@@ -80,6 +80,39 @@ describe('isTransientEmbedError', () => {
     ).toBe(true)
   })
 
+  it('P2-03：HTTP 500/503 进瞬时熔断白名单', () => {
+    expect(
+      isTransientEmbedError(
+        new WorkerApiError('server_error', { status: 500, failureKind: 'http' })
+      )
+    ).toBe(true)
+    expect(
+      isTransientEmbedError(
+        new WorkerApiError('kv_not_configured', { status: 503, failureKind: 'http' })
+      )
+    ).toBe(true)
+    expect(
+      isTransientEmbedError(
+        new FetchFailureError({
+          failureKind: 'http',
+          url: 'http://localhost:8787/api/ai/embed',
+          message: 'server_error',
+          status: 500
+        })
+      )
+    ).toBe(true)
+    expect(
+      isTransientEmbedError(
+        new FetchFailureError({
+          failureKind: 'http',
+          url: 'http://localhost:8787/api/ai/embed',
+          message: 'unavailable',
+          status: 503
+        })
+      )
+    ).toBe(true)
+  })
+
   it('quota / auth / invalid_response / empty_embedding / aborted / unknown 为假', () => {
     expect(isTransientEmbedError(new Error('quota_exceeded'))).toBe(false)
     expect(isTransientEmbedError(new WorkerApiError('quota_exceeded', { status: 429 }))).toBe(false)
@@ -115,6 +148,16 @@ describe('isTransientEmbedError', () => {
     ).toBe(false)
     expect(
       isTransientEmbedError(new WorkerApiError('embed_failed', { cause: 'other_cause' }))
+    ).toBe(false)
+    expect(
+      isTransientEmbedError(
+        new FetchFailureError({
+          failureKind: 'http',
+          url: 'http://localhost:8787/api/ai/embed',
+          message: 'bad_gateway',
+          status: 502
+        })
+      )
     ).toBe(false)
   })
 })

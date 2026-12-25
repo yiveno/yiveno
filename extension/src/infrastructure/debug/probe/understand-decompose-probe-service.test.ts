@@ -28,4 +28,15 @@ describe('runUnderstandDecomposeProbe', () => {
     })
     expect(result.paths[0]?.contentTerms).toEqual(expect.arrayContaining(['晨昏线']))
   })
+
+  it('P2-01：无 completer 时 llm 路径 degraded=true，与 rules 主路径可分辨', async () => {
+    const result = await runUnderstandDecomposeProbe({
+      clue: '晨昏线那篇',
+      paths: ['rules', 'llm']
+    })
+    const rules = result.paths.find(p => p.path === 'rules')
+    const llm = result.paths.find(p => p.path === 'llm')
+    expect(rules?.degraded).toBe(false)
+    expect(llm?.degraded).toBe(true)
+  })
 })

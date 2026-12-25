@@ -176,20 +176,26 @@ export async function showVoiceRecallNotification(input: {
    * 与 tabId 互斥；同时传入时优先开面板。
    */
   openSidePanelOnClick?: boolean
+  /**
+   * P2-06：麦授权引导等非「结果」通知；为真时无视 voiceResultNotificationEnabled 静音。
+   */
+  bypassResultMute?: boolean
 }): Promise<boolean> {
-  try {
-    const settings = await getUserSettings()
-    if (!settings.voiceResultNotificationEnabled) {
-      logger.info('VoiceRecall', '语音系统通知已静音，跳过', {
-        path: 'notification_muted',
-        titlePreview: input.title.slice(0, 40)
+  if (!input.bypassResultMute) {
+    try {
+      const settings = await getUserSettings()
+      if (!settings.voiceResultNotificationEnabled) {
+        logger.info('VoiceRecall', '语音系统通知已静音，跳过', {
+          path: 'notification_muted',
+          titlePreview: input.title.slice(0, 40)
+        })
+        return false
+      }
+    } catch (error) {
+      logger.warn('VoiceRecall', '读语音通知静音设置失败，仍尝试发通知', {
+        error: error instanceof Error ? error.message : String(error)
       })
-      return false
     }
-  } catch (error) {
-    logger.warn('VoiceRecall', '读语音通知静音设置失败，仍尝试发通知', {
-      error: error instanceof Error ? error.message : String(error)
-    })
   }
 
   registerVoiceRecallNotificationClickListener()

@@ -46,6 +46,15 @@ const captureTextExcerptPayloadSchema = z.object({
   captureEntry: CaptureEntrySchema.optional(),
   /** 框选保存：携带裁剪几何；无此字段时行为与划词保存一致。 */
   regionCapture: regionCaptureGeometrySchema.optional(),
+  /**
+   * P2-05：确认层已裁 JPEG dataUrl；有则与入库/回传一致（禁止保存时再截造成不一致）。
+   * 须为 image/jpeg data URL；非法时忽略并回退现场裁剪。
+   */
+  regionPreviewDataUrl: z
+    .string()
+    .regex(/^data:image\/jpeg;base64,/i)
+    .max(8_000_000)
+    .optional(),
   ...capturePreviewTabContextSchema
 })
 

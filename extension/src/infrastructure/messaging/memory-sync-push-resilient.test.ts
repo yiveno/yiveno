@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { MemoryItem } from '@/core/memory/memory-item'
 import {
+  isTransientPushFailure,
   MemorySyncPushPartialTransientError,
   pushRemoteMemoryItemsResilient
 } from '@/infrastructure/messaging/memory-sync-push-resilient'
@@ -29,6 +30,20 @@ function makeItem(index: number, updatedAt = '2026-01-01T00:00:00.000Z'): Memory
     payload: { selectedText: `item-${index}`, sourceUrl: 'https://example.com' }
   } as unknown as MemoryItem
 }
+
+describe('isTransientPushFailure', () => {
+  it('P2-06：QuotaExceeded 不进 pushBackoff', () => {
+    expect(
+      isTransientPushFailure(
+        Object.assign(new Error('The quota has been exceeded.'), { name: 'QuotaExceededError' })
+      )
+    ).toBe(false)
+    expect(isTransientPushFailure(new DOMException('Quota exceeded', 'QuotaExceededError'))).toBe(
+      false
+    )
+    expect(isTransientPushFailure(new Error('network boom'))).toBe(true)
+  })
+})
 
 describe('pushRemoteMemoryItemsResilient', () => {
   afterEach(() => {

@@ -189,6 +189,21 @@ export function registerContextMenuListeners(): void {
           shown = await notifySelectionToolbarError(tabId, code)
         }
         if (!shown) {
+          // P2-05：受限页（含右键图）无 content script — 系统通知明示
+          if (code === 'CAPTURE_UNSAVABLE_PAGE' && chrome.notifications?.create) {
+            try {
+              await chrome.notifications.create(`yiveno-capture-unsavable-${Date.now()}`, {
+                type: 'basic',
+                iconUrl: 'icons/icon128.png',
+                title: t('app_name'),
+                message: t('error_capture_unsavable_page')
+              })
+            } catch (notifyError) {
+              logger.warn('ContextMenu', '受限页不可存通知失败', {
+                error: notifyError instanceof Error ? notifyError.message : String(notifyError)
+              })
+            }
+          }
           void flashActionBadge('error')
         }
       })

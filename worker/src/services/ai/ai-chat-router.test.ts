@@ -814,25 +814,64 @@ describe('quota 模式 · 真实切换 / failover / 退化', () => {
     expect(reserveCalls).toBe(0)
   })
 
-  test('候选为空回落单路', async () => {
+  test('P2-04：候选为空不回落单路（隐私门）', async () => {
     const fallbackCalls: AiChatCompleteRequest[] = []
     const ledger = trackingLedger()
-    const result = await routedComplete(
-      env({ AI_ROUTING_MODE: 'quota' }),
-      { prompt: 'hi', maxTokens: 10, taskKind: 'nlu', priority: 'interactive' },
-      {
-        resolveProvider: () =>
-          fakeProvider(async (_e, req) => {
-            fallbackCalls.push(req)
-            return { text: 'fallback', model: 'deepseek-flash', providerId: 'deepseek' }
-          }),
-        resolveLedger: () => ledger.port,
-        listCandidates: () => []
-      }
-    )
-    expect(result.text).toBe('fallback')
-    expect(fallbackCalls).toHaveLength(1)
+    await expect(
+      routedComplete(
+        env({ AI_ROUTING_MODE: 'quota' }),
+        { prompt: 'hi', maxTokens: 10, taskKind: 'nlu', priority: 'interactive' },
+        {
+          resolveProvider: () =>
+            fakeProvider(async (_e, req) => {
+              fallbackCalls.push(req)
+              return { text: 'fallback', model: 'deepseek-flash', providerId: 'deepseek' }
+            }),
+          resolveLedger: () => ledger.port,
+          listCandidates: () => []
+        }
+      )
+    ).rejects.toMatchObject({
+      kind: 'misconfigured',
+      causeMessage: 'ai_routing_quota_no_candidates'
+    })
+    expect(fallbackCalls).toHaveLength(0)
     expect(ledger.reserves).toHaveLength(0)
+  })
+
+  test('P2-04：隐私门全跳过不回落单路', async () => {
+    const fallbackCalls: AiChatCompleteRequest[] = []
+    const ledger = trackingLedger()
+    const unverified: AiCandidateEntry = {
+      ...freeCandidate('unverified', { privacyTier: 'free_terms_unverified' }),
+      qualifiedTaskKinds: [...AI_CHAT_TASK_KINDS],
+      enabled: true
+    }
+    await expect(
+      routedComplete(
+        env({ AI_ROUTING_MODE: 'quota' }),
+        { prompt: 'hi', maxTokens: 10, taskKind: 'nlu', priority: 'interactive' },
+        {
+          resolveProvider: () =>
+            fakeProvider(async (_e, req) => {
+              fallbackCalls.push(req)
+              return { text: 'fallback', model: 'deepseek-flash', providerId: 'deepseek' }
+            }),
+          resolveLedger: () => ledger.port,
+          listCandidates: () => [unverified],
+          resolveProviderForCandidate: () =>
+            fakeProvider(async () => ({
+              text: 'should-not',
+              model: 'x',
+              providerId: 'deepseek'
+            }))
+        }
+      )
+    ).rejects.toMatchObject({
+      kind: 'misconfigured',
+      causeMessage: 'ai_routing_quota_no_callable:privacy_free_terms_unverified'
+    })
+    expect(fallbackCalls).toHaveLength(0)
   })
 
   test('非 AiProviderError 不切换、原样上抛', async () => {

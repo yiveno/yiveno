@@ -884,6 +884,7 @@ export const MESSAGE_KEYS = [
   'settings_error_sync_pro_required',
   'settings_error_sync_pull_count_mismatch',
   'settings_error_sync_pull_limit_exceeded',
+  'settings_error_sync_pull_rows_dropped',
   'settings_error_sync_replace_local',
   'settings_error_sync_replace_local_empty',
   'settings_error_sync_replace_remote',

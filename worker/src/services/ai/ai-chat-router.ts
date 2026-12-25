@@ -279,12 +279,12 @@ async function quotaComplete(
   const candidates = deps.listCandidates(taskKind)
 
   if (candidates.length === 0) {
-    logWarn('ai_routing_quota_no_candidates', {
-      requestId: requestId ?? null,
-      taskKind,
-      message: 'quota 无合格候选，回落 resolveAiChatProvider 单路'
+    // P2-04：无候选不得回落单路（单路绕过隐私门与候选表）
+    throw new AiProviderError({
+      kind: 'misconfigured',
+      providerId: 'ai-chat-router',
+      causeMessage: 'ai_routing_quota_no_candidates'
     })
-    return deps.resolveProvider(env).complete(env, request)
   }
 
   let ledger: QuotaLedgerPort
@@ -519,13 +519,18 @@ async function quotaComplete(
   }
 
   if (!anyProviderCalled) {
+    // P2-04：隐私门 / 预留线跳过后禁回落单路（否则绕过隐私过滤）
     logWarn('ai_routing_quota_no_callable_candidates', {
       requestId: requestId ?? null,
       taskKind,
       lastFallbackReason: lastFallbackReason ?? null,
-      message: 'quota 候选均被跳过，回落 resolveAiChatProvider 单路'
+      message: 'quota 候选均被跳过，不回落单路'
     })
-    return deps.resolveProvider(env).complete(env, request)
+    throw new AiProviderError({
+      kind: 'misconfigured',
+      providerId: 'ai-chat-router',
+      causeMessage: `ai_routing_quota_no_callable:${lastFallbackReason ?? 'unknown'}`
+    })
   }
 
   if (lastError) {

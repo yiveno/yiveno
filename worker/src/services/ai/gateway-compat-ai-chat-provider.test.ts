@@ -373,7 +373,7 @@ describe('gatewayCompatAiChatProvider · 响应与 usage', () => {
     }
   })
 
-  test('content 空时回退 reasoning_content', async () => {
+  test('content 空时不回退 reasoning_content（CoT 不泄漏）', async () => {
     const fetchMock = mock(
       async () =>
         new Response(
@@ -391,11 +391,15 @@ describe('gatewayCompatAiChatProvider · 响应与 usage', () => {
     const originalFetch = globalThis.fetch
     globalThis.fetch = fetchMock as unknown as typeof fetch
     try {
-      const result = await gatewayCompatAiChatProvider.complete(createEnv(), {
-        prompt: 'hello',
-        model: 'deepseek/deepseek-flash'
+      await expect(
+        gatewayCompatAiChatProvider.complete(createEnv(), {
+          prompt: 'hello',
+          model: 'deepseek/deepseek-flash'
+        })
+      ).rejects.toMatchObject({
+        kind: 'empty_response',
+        causeMessage: expect.stringContaining('gateway_compat_empty_response')
       })
-      expect(result.text).toBe('from-reasoning')
     } finally {
       globalThis.fetch = originalFetch
     }

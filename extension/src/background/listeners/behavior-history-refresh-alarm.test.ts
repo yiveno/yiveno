@@ -66,6 +66,7 @@ vi.mock('@/infrastructure/logging/logger', () => ({
 
 import { BEHAVIOR_HISTORY_REFRESH_ALARM_NAME } from '@/infrastructure/sync/behavior-history-refresh-alarm'
 import {
+  armBehaviorHistoryRefreshOnBootstrap,
   isBehaviorHistoryRefreshAlarmListenerRegistered,
   registerBehaviorHistoryRefreshAlarmListener,
   resetBehaviorHistoryRefreshAlarmListenerForTests
@@ -103,6 +104,23 @@ describe('behavior-history-refresh-alarm listener', () => {
 
     expect(chrome.alarms.onAlarm.addListener).toHaveBeenCalledTimes(1)
     expect(isBehaviorHistoryRefreshAlarmListenerRegistered()).toBe(true)
+  })
+
+  it('P2-06：register 不挂闹钟；armBehaviorHistoryRefreshOnBootstrap 才挂', async () => {
+    registerBehaviorHistoryRefreshAlarmListener()
+    expect(ensureBehaviorHistoryRefreshAlarmMock).not.toHaveBeenCalled()
+    expect(importBehaviorHistoryMock).not.toHaveBeenCalled()
+
+    getBehaviorHistorySwitchStatusMock.mockResolvedValueOnce({
+      enabled: true,
+      intent: true,
+      permissionGranted: true,
+      statsCount: 0,
+      state: null
+    })
+    await armBehaviorHistoryRefreshOnBootstrap()
+    expect(ensureBehaviorHistoryRefreshAlarmMock).toHaveBeenCalledWith(true)
+    expect(importBehaviorHistoryMock).toHaveBeenCalled()
   })
 
   it('tick 时 enabled 为 false 清闹钟不导入', async () => {

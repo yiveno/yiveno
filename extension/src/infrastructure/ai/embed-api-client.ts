@@ -204,6 +204,14 @@ export async function requestWorkerEmbeddings(
   timeoutMs: number = WORKER_EMBED_FETCH_TIMEOUT_MS,
   options?: RequestWorkerEmbeddingsOptions
 ): Promise<EmbedApiResult> {
+  // P2-03：空输入拒发（整批空或含空白串）
+  if (texts.length === 0 || texts.some(text => text.trim().length === 0)) {
+    throw invalidResponseFetchFailure(
+      `${getApiBaseUrl()}${WORKER_ROUTES.AI_EMBED}`,
+      0,
+      'empty_embed_input'
+    )
+  }
   const tokenFingerprint = tokenKey(accessToken)
   // A2：分项查缓存，构建 miss 列表
   const cachedVectors: (number[] | null)[] = texts.map(text =>
@@ -277,24 +285,42 @@ export async function requestWorkerEmbeddings(
       scheduleHostedQuotaActionBackfill(body, epochAtStart)
     }
 
-    // A2：写入缓存 + 按原顺序填回结果
+    // A2：写入缓存 + 按原顺序填回结果；P2-03 校验向量长度，禁静默空向量
+    const expectedDim =
+      typeof body.data.dim === 'number' && Number.isFinite(body.data.dim) && body.data.dim > 0
+        ? Math.floor(body.data.dim)
+        : null
+    if (body.data.embeddings.length !== missTexts.length) {
+      throw invalidResponseFetchFailure(url, response.status, 'embed_vector_count_mismatch')
+    }
     const merged: number[][] = cachedVectors.map(v => v ?? [])
-    body.data.embeddings.forEach((vector, missIndex) => {
+    for (let missIndex = 0; missIndex < missTexts.length; missIndex += 1) {
       const originalIndex = missIndexes[missIndex]
       const originalText = missTexts[missIndex]
-      if (
-        originalIndex !== undefined &&
-        originalText &&
-        Array.isArray(vector) &&
-        vector.length > 0
-      ) {
-        setCachedEmbedding(tokenFingerprint, originalText.trim().toLowerCase(), vector)
-        merged[originalIndex] = vector
+      const vector = body.data.embeddings[missIndex]
+      if (originalIndex === undefined || !originalText) {
+        throw invalidResponseFetchFailure(url, response.status, 'embed_vector_index_mismatch')
       }
-    })
+      if (!Array.isArray(vector) || vector.length === 0) {
+        throw invalidResponseFetchFailure(url, response.status, 'empty_embedding')
+      }
+      if (expectedDim != null && vector.length !== expectedDim) {
+        throw invalidResponseFetchFailure(url, response.status, 'embed_vector_dim_mismatch')
+      }
+      const dimRef = expectedDim ?? vector.length
+      for (const cached of merged) {
+        if (cached.length > 0 && cached.length !== dimRef) {
+          throw invalidResponseFetchFailure(url, response.status, 'embed_vector_dim_mismatch')
+        }
+      }
+      setCachedEmbedding(tokenFingerprint, originalText.trim().toLowerCase(), vector)
+      merged[originalIndex] = vector
+    }
 
-    // 校验：合并结果维度一致
-    const dim = merged[0]?.length ?? body.data.dim
+    const dim = expectedDim ?? merged.find(v => v.length > 0)?.length ?? 0
+    if (dim <= 0 || merged.some(v => v.length !== dim)) {
+      throw invalidResponseFetchFailure(url, response.status, 'embed_vector_dim_mismatch')
+    }
     flowOk('Embed', 'Worker embed 请求', startedAt, {
       count: merged.length,
       dim,

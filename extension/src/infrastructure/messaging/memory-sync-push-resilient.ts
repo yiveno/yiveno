@@ -77,8 +77,22 @@ export function isPushAuthLinkageFailure(error: unknown): boolean {
   return error.status === 403 && error.message === 'pro_required'
 }
 
+/** IndexedDB / 存储配额耗尽：确定性本地失败，禁进 pushBackoff。 */
+function isQuotaExceededError(error: unknown): boolean {
+  if (error == null || typeof error !== 'object') {
+    return false
+  }
+  const name = 'name' in error && typeof error.name === 'string' ? error.name : ''
+  const message = error instanceof Error ? error.message : String(error)
+  return name === 'QuotaExceededError' || /QuotaExceeded/i.test(message)
+}
+
 /** 5xx / 网络 / 超时 / 中止 → 瞬时，进退避不进死信。 */
 export function isTransientPushFailure(error: unknown): boolean {
+  // P2-06：QuotaExceeded 不进 pushBackoff（确定性本地配额，非瞬时网络）
+  if (isQuotaExceededError(error)) {
+    return false
+  }
   if (!(error instanceof FetchFailureError)) {
     // 非 FetchFailure：保守当瞬时（如测试抛 Error）
     return true

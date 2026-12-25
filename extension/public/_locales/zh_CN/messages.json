@@ -2110,6 +2110,14 @@
   "settings_error_sync_pull_count_mismatch": {
     "message": "同步没完成——有些内容没传完整。再点一次立即同步继续。"
   },
+  "settings_error_sync_pull_rows_dropped": {
+    "message": "同步已停止——有 $COUNT$ 条云端内容校验失败，未写入本机。其它内容未改动。再点立即同步重试。",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
   "settings_sync_local_count": {
     "message": "本机：$COUNT$",
     "placeholders": {

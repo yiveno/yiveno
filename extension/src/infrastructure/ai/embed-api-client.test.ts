@@ -51,6 +51,44 @@ describe('requestWorkerEmbeddings · 缓存行为（A2）', () => {
     clearEmbedCacheForTests()
   })
 
+  it('P2-03：空输入拒发', async () => {
+    await expect(requestWorkerEmbeddings(TOKEN, [])).rejects.toSatisfy((err: unknown) => {
+      expect(err).toBeInstanceOf(FetchFailureError)
+      expect((err as FetchFailureError).message).toBe('empty_embed_input')
+      return true
+    })
+    await expect(requestWorkerEmbeddings(TOKEN, ['  '])).rejects.toSatisfy((err: unknown) => {
+      expect(err).toBeInstanceOf(FetchFailureError)
+      expect((err as FetchFailureError).message).toBe('empty_embed_input')
+      return true
+    })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('P2-03：空向量 / 维度不符拒收', async () => {
+    fetchMock.mockResolvedValueOnce(okResponse([[]]))
+    await expect(requestWorkerEmbeddings(TOKEN, [TEXT])).rejects.toSatisfy((err: unknown) => {
+      expect(err).toBeInstanceOf(FetchFailureError)
+      expect((err as FetchFailureError).message).toBe('empty_embedding')
+      return true
+    })
+    clearEmbedCacheForTests()
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: { model: '@cf/baai/bge-m3', dim: 1024, embeddings: [VECTOR.slice(0, 8)] }
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    )
+    await expect(requestWorkerEmbeddings(TOKEN, [TEXT])).rejects.toSatisfy((err: unknown) => {
+      expect(err).toBeInstanceOf(FetchFailureError)
+      expect((err as FetchFailureError).message).toBe('embed_vector_dim_mismatch')
+      return true
+    })
+  })
+
   it('首次请求：调 fetch 并写入缓存', async () => {
     fetchMock.mockResolvedValueOnce(okResponse([VECTOR]))
     const result = await requestWorkerEmbeddings(TOKEN, [TEXT])

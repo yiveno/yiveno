@@ -112,6 +112,8 @@ fns.handleStartRegionCapture =
         ...(noteFromConfirm === undefined ? {} : { note: noteFromConfirm }),
         captureEntry: 'region_capture',
         regionCapture: outcome.extracted.regionCapture,
+        // P2-05：确认层预览与入库同图，避免再截一次不一致
+        ...(previewDataUrl ? { regionPreviewDataUrl: previewDataUrl } : {}),
         regionMode: true
       })
       return { ok: true }

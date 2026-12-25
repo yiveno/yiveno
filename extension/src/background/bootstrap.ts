@@ -23,6 +23,7 @@ import { registerLinkStatusSweepAlarmListener } from '@/background/listeners/lin
 import { registerMemoryCloudSyncAlarmListener } from '@/background/listeners/memory-cloud-sync-alarm'
 import { registerOmniboxListeners } from '@/background/listeners/omnibox'
 import { registerSelectionToolbarKeepaliveListener } from '@/background/listeners/selection-toolbar-keepalive'
+import { armBehaviorHistoryRefreshOnBootstrap } from '@/background/listeners/behavior-history-refresh-alarm'
 import { clearLegacyAnonymousDeviceSessionIfNeeded } from '@/application/auth/clear-legacy-anonymous-device-session'
 import { enqueueDeviceInvalidRemap } from '@/application/auth/device-invalid-remap'
 import { setDeviceInvalidRemapPort } from '@/infrastructure/auth/device-invalid-remap-port'
@@ -171,6 +172,10 @@ async function bootstrapDeferred(settings: UserSettings): Promise<void> {
   })
 
   scheduleColdStartPipeline()
+  // P2-06：浏览习惯刷新挂载走延后步（与 listener 注册解耦）
+  void armBehaviorHistoryRefreshOnBootstrap().catch(error => {
+    logger.warn('Background', 'bootstrap 挂载浏览习惯刷新失败（静默）', error)
+  })
   void maybeUploadDualThreadSketch().catch(error => {
     logger.warn('Background', '暗线汇总上传检查失败（静默）', error)
   })

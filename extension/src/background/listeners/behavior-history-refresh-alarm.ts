@@ -53,7 +53,22 @@ async function handleBehaviorHistoryRefreshAlarmTick(): Promise<void> {
   })
 }
 
-/** 注册 alarms.onAlarm；启动时按有效开关挂周期闹钟，必要时立即补刷新。 */
+/**
+ * P2-06：挂/卸周期闹钟 + 必要时补刷新。
+ * 仅由 bootstrapDeferred 调用，禁止在 listener 注册时旁路启动。
+ */
+export async function armBehaviorHistoryRefreshOnBootstrap(): Promise<void> {
+  const status = await getBehaviorHistorySwitchStatus()
+  await ensureBehaviorHistoryRefreshAlarm(status.enabled)
+  if (status.enabled && shouldRefreshImmediately(status.state, Date.now())) {
+    logger.info('BehaviorImport', 'bootstrap 延后步补一次浏览习惯刷新')
+    void importBehaviorHistory().catch(error => {
+      logger.warn('BehaviorImport', 'bootstrap 补刷新失败', error)
+    })
+  }
+}
+
+/** 注册 alarms.onAlarm（幂等）。启动挂载改走 {@link armBehaviorHistoryRefreshOnBootstrap}。 */
 export function registerBehaviorHistoryRefreshAlarmListener(): void {
   if (registered) {
     return
@@ -71,20 +86,6 @@ export function registerBehaviorHistoryRefreshAlarmListener(): void {
 
   registered = true
   logger.info('BehaviorImport', '浏览习惯刷新闹钟监听已注册')
-
-  void getBehaviorHistorySwitchStatus()
-    .then(async status => {
-      await ensureBehaviorHistoryRefreshAlarm(status.enabled)
-      if (status.enabled && shouldRefreshImmediately(status.state, Date.now())) {
-        logger.info('BehaviorImport', '启动时补一次浏览习惯刷新')
-        void importBehaviorHistory().catch(error => {
-          logger.warn('BehaviorImport', '启动补刷新失败', error)
-        })
-      }
-    })
-    .catch(error => {
-      logger.warn('BehaviorImport', '启动时挂载浏览习惯刷新闹钟失败', error)
-    })
 }
 
 /** 当前是否已挂上闹钟监听（测试 / 诊断用）。 */

@@ -53,15 +53,25 @@ let mirrorLoadPromise: Promise<void> | null = null
 let mirrorLoadGeneration = 0
 
 /**
- * 仅三类瞬时失败为真：按类型与字段判定，不做 message 嗅探。
+ * 瞬时失败白名单：按类型与字段判定，不做 message 嗅探。
  * - FetchFailureError.failureKind ∈ {timeout, network}
- * - WorkerApiError.code === embed_failed && cause === ai_run_failed
+ * - WorkerApiError：embed_failed+ai_run_failed，或 HTTP 500/503（P2-03）
  */
 export function isTransientEmbedError(error: unknown): boolean {
   if (error instanceof FetchFailureError) {
-    return error.failureKind === 'timeout' || error.failureKind === 'network'
+    if (error.failureKind === 'timeout' || error.failureKind === 'network') {
+      return true
+    }
+    // P2-03：HTTP 500/503 进瞬时熔断白名单
+    if (error.failureKind === 'http' && (error.status === 500 || error.status === 503)) {
+      return true
+    }
+    return false
   }
   if (error instanceof WorkerApiError) {
+    if (error.status === 500 || error.status === 503) {
+      return true
+    }
     return error.code === 'embed_failed' && error.cause === 'ai_run_failed'
   }
   return false
@@ -76,9 +86,15 @@ export function classifyTransientEmbedReason(error: unknown): EmbedTransientReas
     if (error.failureKind === 'network') {
       return 'network'
     }
+    if (error.failureKind === 'http' && (error.status === 500 || error.status === 503)) {
+      return 'ai_run_failed'
+    }
     return null
   }
   if (error instanceof WorkerApiError) {
+    if (error.status === 500 || error.status === 503) {
+      return 'ai_run_failed'
+    }
     if (error.code === 'embed_failed' && error.cause === 'ai_run_failed') {
       return 'ai_run_failed'
     }

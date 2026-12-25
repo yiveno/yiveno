@@ -63,6 +63,7 @@ import { captureVisibleTabRegionJpeg } from '@/infrastructure/browser/capture-vi
 import { pagePreviewRepository } from '@/infrastructure/indexeddb/page-preview-repository'
 import {
   bytesToDataUrl,
+  jpegDataUrlToBytes,
   normalizePagePreviewUrlKey
 } from '@/infrastructure/indexeddb/page-preview-types'
 import { regionPreviewRepository } from '@/infrastructure/indexeddb/region-preview-repository'
@@ -189,6 +190,7 @@ export async function handleCaptureTextExcerpt(
     }
 
     // 框选：先裁剪截图（失败不挡保存），再走原保存链
+    // P2-05：确认层已传 regionPreviewDataUrl 时复用，保证确认/入库/回传同图
     let regionPreviewDataUrl: string | undefined
     let regionPreviewBytes: ArrayBuffer | undefined
     let regionPreviewMeta:
@@ -200,23 +202,39 @@ export async function handleCaptureTextExcerpt(
         }
       | undefined
     if (input.regionCapture) {
-      const crop = await captureVisibleTabRegionJpeg({
-        rect: input.regionCapture.rect,
-        viewport: input.regionCapture.viewport,
-        expectedUrl: input.sourceUrl,
-        ...optionalProp('windowId', input.windowId)
-      })
-      if (crop.ok) {
-        regionPreviewDataUrl = crop.preview.dataUrl
-        regionPreviewBytes = await crop.preview.blob.arrayBuffer()
+      const reused =
+        typeof input.regionPreviewDataUrl === 'string'
+          ? jpegDataUrlToBytes(input.regionPreviewDataUrl)
+          : null
+      if (reused && input.regionPreviewDataUrl) {
+        regionPreviewDataUrl = input.regionPreviewDataUrl
+        regionPreviewBytes = reused
+        const rect = input.regionCapture.rect
         regionPreviewMeta = {
-          width: crop.preview.width,
-          height: crop.preview.height,
-          byteSize: crop.preview.byteSize,
-          mimeType: crop.preview.blob.type || 'image/jpeg'
+          width: Math.max(1, Math.round(rect.width)),
+          height: Math.max(1, Math.round(rect.height)),
+          byteSize: reused.byteLength,
+          mimeType: 'image/jpeg'
         }
       } else {
-        logger.info('RegionPreview', '框选裁剪失败不挡保存', { reason: crop.reason })
+        const crop = await captureVisibleTabRegionJpeg({
+          rect: input.regionCapture.rect,
+          viewport: input.regionCapture.viewport,
+          expectedUrl: input.sourceUrl,
+          ...optionalProp('windowId', input.windowId)
+        })
+        if (crop.ok) {
+          regionPreviewDataUrl = crop.preview.dataUrl
+          regionPreviewBytes = await crop.preview.blob.arrayBuffer()
+          regionPreviewMeta = {
+            width: crop.preview.width,
+            height: crop.preview.height,
+            byteSize: crop.preview.byteSize,
+            mimeType: crop.preview.blob.type || 'image/jpeg'
+          }
+        } else {
+          logger.info('RegionPreview', '框选裁剪失败不挡保存', { reason: crop.reason })
+        }
       }
     }
 
