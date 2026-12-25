@@ -21,6 +21,22 @@ describe('mergeUniqueStrings', () => {
 })
 
 describe('enrichMemoryClues', () => {
+  it('text_excerpt 规则 enrichment 不消费 pageTitle 推断 song', () => {
+    const item = createTextExcerptMemoryItem({
+      ownerId: '11111111-1111-4111-8111-111111111111',
+      sourceLocalProfileId: '22222222-2222-4222-8222-222222222222',
+      payload: {
+        selectedText: '天空好想下雨，我好想住你隔壁。',
+        sourceUrl: 'https://y.qq.com/n/songDetail/1',
+        pageTitle: 'QQ音乐 - 温柔',
+        domain: 'y.qq.com'
+      },
+      captureEntry: 'context_menu'
+    })
+    const { item: merged } = mergeEnrichmentIntoMemoryItem(item)
+    expect(merged.clues.tags).not.toContain('song')
+  })
+
   it('标题含中文歌曲 → clueOnly 不钉 song；中文音乐仍护 QQ音乐（纠错八）', () => {
     expect(
       enrichMemoryClues({

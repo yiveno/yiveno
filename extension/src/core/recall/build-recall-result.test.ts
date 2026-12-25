@@ -24,6 +24,7 @@ import { RECALL_TOP_PICK_MIN_SCORE } from '@/core/recall/keyword-filter'
 import type { ParsedRecallClue, RecallObjectType } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch } from '@/core/recall/recall-result'
 import type { MemoryItem } from '@/core/memory/memory-item'
+import { memoryItemMatchesObjectType } from '@/core/recall/orchestrate-keyword-recall'
 
 const baseContext = {
   ownerId: '11111111-1111-4111-8111-111111111111',
@@ -579,5 +580,116 @@ describe('buildRecallResult · corroborated 交付 cosine 下限 0.45', () => {
     })
     expect(result.outcome).toBe('top_pick')
     expect(result.topPick?.item.id).toBe(item.id)
+  })
+})
+
+describe('纠错十四-H1 · 同曲 URL 摘录去重', () => {
+  const songTrackUrl = 'https://music.example.com/track/wenrou'
+  const matchSong = (item: MemoryItem) => memoryItemMatchesObjectType(item, 'song')
+  const typeSongOpts = {
+    typeAnchor: 'song' as const,
+    objectTypes: ['song'] as RecallObjectType[],
+    matchesObjectType: matchSong,
+    matchesObjectTypeForHardGate: matchSong,
+    typeHardGateApplied: true as const
+  }
+
+  function songBookmark(id: string): MemoryItem {
+    const item = createBookmarkMemoryItem({
+      ...baseContext,
+      payload: { title: '温柔 - 五月天', url: `${songTrackUrl}/` }
+    })
+    item.clues.tags = ['song']
+    item.id = id
+    return item
+  }
+
+  function lyricsExcerpt(id: string): MemoryItem {
+    const item = createTextExcerptMemoryItem({
+      ...baseContext,
+      payload: {
+        selectedText: '天空好想下雨，我好想住你隔壁，傻站在你家楼下。',
+        sourceUrl: `${songTrackUrl}`,
+        pageTitle: '温柔 - 五月天 · QQ音乐',
+        domain: 'music.example.com'
+      },
+      captureEntry: 'context_menu'
+    })
+    item.clues.tags = ['song']
+    item.id = id
+    return item
+  }
+
+  it('同 URL 歌曲书签+歌词摘录：查歌曲仅出书签', () => {
+    const bookmarkItem = songBookmark('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1500')
+    const lyricItem = lyricsExcerpt('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1501')
+    const result = buildRecallResult(
+      '温柔 五月天',
+      [
+        {
+          item: lyricItem,
+          score: RECALL_TOP_PICK_MIN_SCORE + 25,
+          matchedFields: ['textExcerpt']
+        },
+        {
+          item: bookmarkItem,
+          score: RECALL_TOP_PICK_MIN_SCORE + 6,
+          matchedFields: ['title']
+        }
+      ],
+      typeSongOpts
+    )
+    const delivered = [result.topPick?.item.id, ...result.alsoPossible.map(m => m.item.id)].filter(
+      Boolean
+    )
+    expect(delivered).toContain(bookmarkItem.id)
+    expect(delivered).not.toContain(lyricItem.id)
+    expect(result.topPick?.item.id).toBe(bookmarkItem.id)
+  })
+
+  it('无歌曲书签：同 URL 歌词摘录仍可出卡', () => {
+    const lyricItem = lyricsExcerpt('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1502')
+    const result = buildRecallResult(
+      '温柔 歌词',
+      [
+        {
+          item: lyricItem,
+          score: RECALL_TOP_PICK_MIN_SCORE + 10,
+          matchedFields: ['textExcerpt', 'title']
+        }
+      ],
+      typeSongOpts
+    )
+    const delivered = [result.topPick?.item.id, ...result.alsoPossible.map(m => m.item.id)].filter(
+      Boolean
+    )
+    expect(delivered).toContain(lyricItem.id)
+  })
+
+  it('引语摘录（非歌曲代选）：正常出卡', () => {
+    const quoteExcerpt = createTextExcerptMemoryItem({
+      ...baseContext,
+      payload: {
+        selectedText: 'To be, or not to be, that is the question.',
+        sourceUrl: 'https://shakespeare.example.com/hamlet-act3',
+        pageTitle: 'Hamlet Act III',
+        domain: 'shakespeare.example.com'
+      },
+      captureEntry: 'context_menu'
+    })
+    quoteExcerpt.id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1503'
+    const result = buildRecallResult(
+      'hamlet quote',
+      [
+        {
+          item: quoteExcerpt,
+          score: RECALL_TOP_PICK_MIN_SCORE + 8,
+          matchedFields: ['textExcerpt']
+        }
+      ],
+      { contentTerms: ['hamlet'] }
+    )
+    expect(result.outcome).toBe('top_pick')
+    expect(result.topPick?.item.id).toBe(quoteExcerpt.id)
   })
 })

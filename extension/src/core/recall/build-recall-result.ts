@@ -26,6 +26,7 @@ import type { NoteMatchSet } from '@/core/recall/note-match'
 import type { RecallObjectType, TopicDescriptor } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
 import { memoryItemEmpiricalMediaObjectTypes } from '@/core/memory/enrich-memory-clues'
+import { canonicalizeBookmarkDuplicateUrl } from '@/core/memory/derive-memory-duplicate-key'
 import type { MemoryItem } from '@/core/memory/memory-item'
 
 /**
@@ -138,6 +139,45 @@ function isTypeSelectionExcerpt(item: MemoryItem): boolean {
 /** 媒体类型锚：video/song 摘录零 content 仅靠 bridge 不得占首/抬确定卡。 */
 function isMediaTypeAnchor(typeAnchor: RecallObjectType | undefined): boolean {
   return typeAnchor === 'video' || typeAnchor === 'song'
+}
+
+/**
+ * 媒体类型代选：合格媒体书签 canonical URL 集合；同 URL 歌词/页内摘录去重（H1 · 纠错十四）。
+ */
+function dropMediaExcerptsSharingQualifiedBookmarkCanonicalUrl(
+  matches: readonly RecallMatch[],
+  typeAnchor: RecallObjectType,
+  matchesObjectTypeForHardGate: (item: MemoryItem, objectType: RecallObjectType) => boolean
+): RecallMatch[] {
+  if (!isMediaTypeAnchor(typeAnchor) || matches.length === 0) {
+    return [...matches]
+  }
+  const bookmarkCanonicalUrls = new Set<string>()
+  for (const match of matches) {
+    if (match.item.type !== 'bookmark') {
+      continue
+    }
+    if (!matchesObjectTypeForHardGate(match.item, typeAnchor)) {
+      continue
+    }
+    const url = match.item.payload.url.trim()
+    if (url) {
+      bookmarkCanonicalUrls.add(canonicalizeBookmarkDuplicateUrl(url))
+    }
+  }
+  if (bookmarkCanonicalUrls.size === 0) {
+    return [...matches]
+  }
+  return matches.filter(match => {
+    if (match.item.type !== 'text_excerpt') {
+      return true
+    }
+    const sourceUrl = match.item.payload.sourceUrl?.trim() ?? ''
+    if (!sourceUrl) {
+      return true
+    }
+    return !bookmarkCanonicalUrls.has(canonicalizeBookmarkDuplicateUrl(sourceUrl))
+  })
 }
 
 /**
@@ -441,10 +481,19 @@ export function buildRecallResult(
     const qualified = mediaSafeStrongGroups.filter(match =>
       itemQualifiesTypeSelectionDelivery(match.item, typeAnchor, matchesObjectTypeForHardGate)
     )
+    const mediaDeduped = dropMediaExcerptsSharingQualifiedBookmarkCanonicalUrl(
+      qualified,
+      typeAnchor,
+      matchesObjectTypeForHardGate
+    )
     groups =
       !hasCorroborationTerms && isMediaTypeAnchor(typeAnchor)
-        ? orderPureConstraintMediaTypeSelection(qualified, typeAnchor, matchesObjectTypeForHardGate)
-        : preferNonExcerptTypeSelectionHead(qualified)
+        ? orderPureConstraintMediaTypeSelection(
+            mediaDeduped,
+            typeAnchor,
+            matchesObjectTypeForHardGate
+          )
+        : preferNonExcerptTypeSelectionHead(mediaDeduped)
   }
 
   if (groups.length === 0) {
@@ -470,9 +519,14 @@ export function buildRecallResult(
         return true
       })
       if (applyTypeSelection && typeAnchor && matchesObjectTypeForHardGate) {
+        const qualifiedPure = pureSemanticGroups.filter(match =>
+          itemQualifiesTypeSelectionDelivery(match.item, typeAnchor, matchesObjectTypeForHardGate)
+        )
         pureSemanticGroups = preferNonExcerptTypeSelectionHead(
-          pureSemanticGroups.filter(match =>
-            itemQualifiesTypeSelectionDelivery(match.item, typeAnchor, matchesObjectTypeForHardGate)
+          dropMediaExcerptsSharingQualifiedBookmarkCanonicalUrl(
+            qualifiedPure,
+            typeAnchor,
+            matchesObjectTypeForHardGate
           )
         )
       }

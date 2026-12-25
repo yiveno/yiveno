@@ -244,13 +244,12 @@ export function enrichInputFromMemoryItem(item: MemoryItem): EnrichMemoryCluesIn
     }
   }
 
-  const title = item.payload.pageTitle.trim() || item.clues.title?.trim() || undefined
   return {
     text: item.payload.selectedText,
-    ...(title ? { title } : {}),
+    // 纠错十四-H1：摘录 song/video 实证不消费 pageTitle（页名易冒充曲目/视频页）
+    ...(item.clues.note?.trim() ? { note: item.clues.note } : {}),
     ...(item.payload.sourceUrl ? { url: item.payload.sourceUrl } : {}),
-    ...(item.payload.domain ? { domain: item.payload.domain } : {}),
-    ...(item.clues.note?.trim() ? { note: item.clues.note } : {})
+    ...(item.payload.domain ? { domain: item.payload.domain } : {})
   }
 }
 
@@ -394,10 +393,7 @@ export function mergeEnrichmentIntoMemoryItem(item: MemoryItem): {
 } {
   const enrichInput = enrichInputFromMemoryItem(item)
   const enrichment = guardRuleEnrichmentWhenTraced(item, enrichMemoryClues(enrichInput))
-  const titleForScrub =
-    item.type === 'bookmark'
-      ? item.payload.title
-      : item.payload.pageTitle.trim() || item.clues.title?.trim() || undefined
+  const titleForScrub = item.type === 'bookmark' ? item.payload.title : undefined
   const scrubBlob = buildEnrichmentScrubEvidenceBlob({
     title: titleForScrub,
     summary: item.clues.summary,
@@ -454,10 +450,7 @@ export function mergeEnrichmentIntoMemoryItem(item: MemoryItem): {
 
 /** 标题 / summary / 附注拼出的类型实证 blob（与 scrub 同源）。 */
 export function buildMemoryItemEnrichmentScrubBlob(item: MemoryItem): string {
-  const titleForScrub =
-    item.type === 'bookmark'
-      ? item.payload.title
-      : item.payload.pageTitle.trim() || item.clues.title?.trim() || undefined
+  const titleForScrub = item.type === 'bookmark' ? item.payload.title : undefined
   return buildEnrichmentScrubEvidenceBlob({
     title: titleForScrub,
     summary: item.clues.summary,
