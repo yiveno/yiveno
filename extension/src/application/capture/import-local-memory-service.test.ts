@@ -67,19 +67,24 @@ vi.mock('@/infrastructure/storage/memory-vault-revision-storage', () => ({
   bumpMemoryVaultRevision: bumpMemoryVaultRevisionMock
 }))
 
-const { getSyncPrefsMock, setSyncPrefsMock, noteEntryPutMock, noteEntryGetByIdMock } = vi.hoisted(
-  () => ({
-    getSyncPrefsMock: vi.fn(),
-    setSyncPrefsMock: vi.fn(),
-    noteEntryPutMock: vi.fn(),
-    noteEntryGetByIdMock: vi.fn()
-  })
-)
+const {
+  getSyncPrefsMock,
+  setSyncPrefsMock,
+  patchSyncPrefsMock,
+  noteEntryPutMock,
+  noteEntryGetByIdMock
+} = vi.hoisted(() => ({
+  getSyncPrefsMock: vi.fn(),
+  setSyncPrefsMock: vi.fn(),
+  patchSyncPrefsMock: vi.fn(async () => undefined),
+  noteEntryPutMock: vi.fn(),
+  noteEntryGetByIdMock: vi.fn()
+}))
 
 vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
-  getSyncPrefs: (...args: unknown[]) => getSyncPrefsMock(...args),
-  setSyncPrefs: (...args: unknown[]) => setSyncPrefsMock(...args),
-  patchSyncPrefs: vi.fn()
+  getSyncPrefs: getSyncPrefsMock,
+  patchSyncPrefs: patchSyncPrefsMock,
+  setSyncPrefs: setSyncPrefsMock
 }))
 
 vi.mock('@/infrastructure/indexeddb/note-entry-repository', () => ({
@@ -661,7 +666,9 @@ describe('importLocalMemoryBackup', () => {
   it('P1-10：旧时间戳条目导入后回退 lastPushedAt 可上云', async () => {
     getSyncPrefsMock.mockResolvedValue({
       enabled: true,
-      lastPushedAt: '2026-06-01T00:00:00.000Z'
+      lastPushedAt: '2026-06-01T00:00:00.000Z',
+      assetLastPushedAt: '2026-06-01T00:00:00.000Z',
+      mediaRefLastPushedAt: '2026-06-01T00:00:00.000Z'
     })
     await importLocalMemoryBackup({
       content: JSON.stringify({
@@ -671,10 +678,11 @@ describe('importLocalMemoryBackup', () => {
         memoryNotes: []
       })
     })
-    expect(setSyncPrefsMock).toHaveBeenCalledWith(
+    expect(patchSyncPrefsMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        enabled: true,
-        lastPushedAt: '2025-01-01T00:00:00.000Z'
+        lastPushedAt: '2025-01-01T00:00:00.000Z',
+        assetLastPushedAt: '2025-01-01T00:00:00.000Z',
+        mediaRefLastPushedAt: '2025-01-01T00:00:00.000Z'
       })
     )
   })

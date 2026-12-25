@@ -27,6 +27,7 @@ import { restorePortraitFactsOnImport } from '@/application/portrait/restore-por
 import { ensureCanonicalUserPreference } from '@/application/preferences/ensure-canonical-user-preference'
 import { syncPortraitContestedFromPreferenceDenials } from '@/application/preferences/sync-portrait-denial-contested'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
+import { rollbackSyncPushWatermarksAfterImport } from '@/application/sync/rollback-sync-push-watermarks-after-import'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
@@ -54,8 +55,6 @@ import { bookmarkNoteAnnotationRepository } from '@/infrastructure/indexeddb/boo
 import { noteEntryRepository } from '@/infrastructure/indexeddb/note-entry-repository'
 import { resolveBookmarkNoteFromAnnotation } from '@/infrastructure/indexeddb/bookmark-note-projection'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
-import { getSyncPrefs, setSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
-import { SyncPrefsSchema } from '@/core/identity/sync-prefs'
 import {
   buildMemoryNoteId,
   MemoryNoteRecordSchema,
@@ -152,35 +151,6 @@ export async function importLocalMemoryBackup(input: {
     return runImport({ content: input.content })
   }
   return withLocalMemoryImportLock(() => runImport({ content: input.content }))
-}
-
-/** 旧时间戳条目可上云：导入后若水位挡在条目前，回退 lastPushedAt（P1-10）。 */
-async function ensureImportedItemsCanPush(
-  items: ReadonlyArray<{ updatedAt: string }>
-): Promise<void> {
-  if (items.length === 0) {
-    return
-  }
-  const prefs = await getSyncPrefs()
-  if (!prefs.enabled || !prefs.lastPushedAt) {
-    return
-  }
-  let minUpdatedAt = items[0]!.updatedAt
-  for (const item of items) {
-    if (item.updatedAt < minUpdatedAt) {
-      minUpdatedAt = item.updatedAt
-    }
-  }
-  if (minUpdatedAt >= prefs.lastPushedAt) {
-    return
-  }
-  const next = { ...prefs }
-  next.lastPushedAt = minUpdatedAt
-  await setSyncPrefs(SyncPrefsSchema.parse(next))
-  logger.info('Import', '回退 lastPushedAt 使旧时间戳导入条目可上云', {
-    previous: prefs.lastPushedAt,
-    next: minUpdatedAt
-  })
 }
 
 async function runImport(input: { content: string }): Promise<LocalMemoryImportResult> {
@@ -548,7 +518,34 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
       })
     }
 
-    await ensureImportedItemsCanPush(itemsToPut)
+    const pushWatermarkCandidates: string[] = itemsToPut.map(item => item.updatedAt)
+    for (const raw of parsed.preferences) {
+      const pref = parseAlivePreferenceForImport(raw, currentOwnerId)
+      if (pref != null) {
+        pushWatermarkCandidates.push(pref.updatedAt)
+      }
+    }
+    for (const raw of parsed.bookmarkNoteAnnotations) {
+      const withOwner =
+        typeof raw === 'object' && raw != null
+          ? { ...(raw as Record<string, unknown>), ownerId: currentOwnerId }
+          : raw
+      const noteParsed = BookmarkNoteAnnotationSchema.safeParse(withOwner)
+      if (noteParsed.success && !isBookmarkNoteTombstone(noteParsed.data)) {
+        pushWatermarkCandidates.push(noteParsed.data.updatedAt)
+      }
+    }
+    for (const raw of parsed.noteEntries) {
+      const withOwner =
+        typeof raw === 'object' && raw != null
+          ? { ...(raw as Record<string, unknown>), ownerId: currentOwnerId }
+          : raw
+      const entryParsed = NoteEntrySchema.safeParse(withOwner)
+      if (entryParsed.success) {
+        pushWatermarkCandidates.push(entryParsed.data.updatedAt)
+      }
+    }
+    await rollbackSyncPushWatermarksAfterImport(pushWatermarkCandidates)
 
     invalidateBookmarkSyncAlignmentCache()
     void bumpMemoryVaultRevision().catch(error => {

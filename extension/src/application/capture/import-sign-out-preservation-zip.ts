@@ -27,6 +27,7 @@ import {
 } from '@/infrastructure/indexeddb/memory-media-types'
 import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
 import { kickMediaUploadQueue } from '@/application/sync/media-upload-queue'
+import { rollbackSyncPushWatermarksAfterImport } from '@/application/sync/rollback-sync-push-watermarks-after-import'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -140,6 +141,7 @@ async function importSignOutPreservationZipUnlocked(
 
     let restoredAssets = 0
     let skippedAssets = 0
+    const mediaWatermarkCandidates: string[] = []
     const mediaIndexBytes = byPath.get('media-index.json')
     if (mediaIndexBytes) {
       const rawIndex = tryDecodeUtf8Json(mediaIndexBytes)
@@ -274,6 +276,10 @@ async function importSignOutPreservationZipUnlocked(
                 blob: blobRecord,
                 refs
               })
+              for (const ref of refs) {
+                mediaWatermarkCandidates.push(ref.updatedAt)
+              }
+              mediaWatermarkCandidates.push(blobRecord.createdAt)
               restoredAssets += 1
             } catch (error) {
               skippedAssets += 1
@@ -296,6 +302,7 @@ async function importSignOutPreservationZipUnlocked(
     }
 
     if (restoredAssets > 0) {
+      await rollbackSyncPushWatermarksAfterImport(mediaWatermarkCandidates)
       kickMediaUploadQueue()
     }
 
