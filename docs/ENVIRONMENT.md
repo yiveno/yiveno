@@ -192,6 +192,7 @@ bun run env:keychain:migrate
 - `worker`
   - 本地开发读取 `worker/.dev.vars`
   - Cloudflare 线上环境变量在 Worker Dashboard / Wrangler 环境中维护
+  - **本地 `wrangler dev` / Workers AI（embed）：** `worker/wrangler.toml` `[ai] remote = true`；三进程默认走 **非 `--local`**（`mprocs.yaml` → `bun run --cwd worker dev`；`watch:stream` → `bun run dev:worker`）。Workers AI **无本地模拟**；`bun run --cwd worker dev:local`（`--local`）会禁用全部 remote binding，`env.AI.run` 抛 `Binding AI needs to be run remotely`，`POST /api/ai/embed` → 502 `embed_failed`/`ai_run_failed`。仅离线/无 CF 登录排障用 `dev:local`（此时 embed 不可用；Hosted complete 走 DeepSeek 仍可通）。须本机已 `wrangler login`。钥匙串/profile 中的 `CLOUDFLARE_API_TOKEN`（eval · Workers AI Read）**不得**传给 `wrangler dev`：`scripts/run-worker-dev.mjs` 启动前会剥掉该变量，避免盖掉 OAuth 导致 remote proxy `edge-preview`「No access」。
   - **生产 `[env.production]`：** `workers_dev = false`。`EVAL_MINT_USER_EMAIL` 写入 vars（评测 mint 固定邮箱）
   - **`bun run deploy`（`worker/package.json`）：** 先跑 `scripts/check-prod-secrets.mjs`（`wrangler secret list --env production`，只对账名称）再 `wrangler deploy --env production`。核心必需：`SUPABASE_SERVICE_ROLE_KEY` / `CF_AIG_RUN_TOKEN` / `TURNSTILE_SECRET_KEY`。Dodo 组部分存在 → 失败；全缺 → WARN（若 `[env.production.vars]` 中 `DODO_PAYMENTS_ENVIRONMENT=live_mode` 则全缺也失败）。`EVAL_MINT_TOKEN` 缺失 → WARN（评测 schedule 需要）。自建 OAuth / `JWT_SECRET` **已退役**
   - **AI Gateway（非 Secret，写在 `worker/wrangler.toml` `[vars]`）**

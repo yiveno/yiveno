@@ -87,14 +87,17 @@ function restoreWorkerDevVarsAfterDev() {
 
 const wranglerBin = path.join(repoRoot, 'node_modules', '.bin', 'wrangler')
 const wranglerArgs = ['dev', '--port', '8787', ...(useLocal ? ['--local'] : [])]
+/** eval / Workers AI Read 用；注入后会盖掉 wrangler OAuth，remote proxy edge-preview 报 No access。 */
+const wranglerEnv = {
+  ...process.env,
+  NODE_EXTRA_CA_CERTS: process.env.NODE_EXTRA_CA_CERTS || '/etc/ssl/cert.pem'
+}
+delete wranglerEnv.CLOUDFLARE_API_TOKEN
 let wranglerExit = 1
 try {
   const wrangler = spawnSync(wranglerBin, wranglerArgs, {
     cwd: workerDir,
-    env: {
-      ...process.env,
-      NODE_EXTRA_CA_CERTS: process.env.NODE_EXTRA_CA_CERTS || '/etc/ssl/cert.pem'
-    },
+    env: wranglerEnv,
     stdio: 'inherit'
   })
   wranglerExit = wrangler.status ?? 1

@@ -10,8 +10,11 @@ procs:
     shell: bun run --cwd extension build:watch
     stop: SIGTERM
   worker:
-    # --local：不连 api.cloudflare.com；remote 模式启动期超时会导致本机 Worker 从未就绪（Connect device-register 失败）
-    shell: bun run --cwd worker dev:local
+    # 默认 remote bindings（与 `bun run dev:worker` / watch:stream 一致）。
+    # Workers AI 无本地模拟；`dev:local`（`--local`）下 env.AI.run 抛
+    # "Binding AI needs to be run remotely" → embed 502 ai_run_failed。
+    # 仅离线/无 CF 登录排障时改用 `bun run --cwd worker dev:local`（embed 不可用）。
+    shell: bun run --cwd worker dev
     stop: SIGTERM
   web:
     shell: bun run dev:web

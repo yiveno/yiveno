@@ -57,7 +57,8 @@ bun run dev                   # 同 watch
 bun run watch:stream          # concurrently 混流日志（无 TUI 时用）
 
 # 或者单独启动
-bun run dev:worker              # Worker (Cloudflare - 端口 8787)
+bun run dev:worker              # Worker (Cloudflare - 端口 8787；默认 remote bindings，embed/Workers AI 可用)
+# bun run --cwd worker dev:local  # 仅离线排障；Workers AI/embed 不可用
 bun run dev:web             # 官网 (Astro - 端口 3001)
 bun run --cwd extension build:watch            # 扩展 vite build --watch（改完后 chrome://extensions 刷新）
 bun run dev:extension              # 扩展 Vite 开发服务器（页面级调试；MV3 仍以 dist watch 为准）
