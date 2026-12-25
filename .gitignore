@@ -181,3 +181,23 @@ extension/tests/eval/rag-memorysim/frozen/derived/propositions.json
 extension/tests/eval/rag-memorysim/frozen/derived/memory-anchors.json
 extension/tests/eval/rag-memorysim/frozen/derived/**/*.embeddings.json
 extension/tests/eval/rag-memorysim/frozen/derived/**/*-embeddings.json
+
+# eval 离线跑次 / 可再生语料（eval-blob-strip；summary·metrics·manifest 仍可入库）
+extension/tests/eval/user-sim/runs/*.json
+extension/tests/eval/user-sim/runs-real/*.json
+extension/tests/eval/user-sim/runs-dreaming/*.json
+extension/tests/eval/user-sim/runs-dreaming-reuse/*.json
+extension/tests/eval/behavior-ablation/runs/*.json
+extension/tests/eval/clue-chain/runs/**/*.json
+extension/tests/eval/clue-chain/stage2/runs/*.json
+extension/tests/eval/capacity/runs/*.json
+extension/tests/eval/reranker-2b0/fixtures/calibration-pack.json
+extension/tests/eval/reranker-2b0/fixtures/probe-quadrants.json
+extension/tests/eval/reranker-2b0/runs/*.json
+!extension/tests/eval/reranker-2b0/runs/*-summary.json
+extension/tests/eval/fit-context-probe/runs/*-slim.json
+extension/tests/eval/llm-adjudicate-2b1/runs/*-slim.json
+extension/tests/eval/rag-memorysim/frozen/clues-dev.json
+extension/tests/eval/rag-memorysim/runs/**/*.jsonl
+extension/tests/eval/rag-memorysim/runs/**/e3-gate-stats.json
+extension/tests/eval/rag-memorysim/runs/**/e21-prop-coverage.json
