@@ -83,7 +83,8 @@ vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
   getSyncPrefs: getSyncPrefsMock,
   patchSyncPrefs: patchSyncPrefsMock,
   setSyncPrefs: setSyncPrefsMock,
-  resetSyncPrefsToDefault: vi.fn(async () => ({ enabled: false }))
+  resetSyncPrefsToDefault: vi.fn(async () => ({ enabled: false })),
+  clearPushBackoffAndDeadLettersForUserRetry: vi.fn(async () => undefined)
 }))
 
 vi.mock('@/infrastructure/identity/sync-runtime-service', () => ({

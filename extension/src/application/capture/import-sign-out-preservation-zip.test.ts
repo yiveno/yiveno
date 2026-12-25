@@ -24,7 +24,8 @@ vi.mock('@/application/capture/import-local-memory-service', () => ({
       this.errorCode = errorCode
     }
   },
-  importLocalMemoryBackup: (...args: unknown[]) => importLocalMemoryBackupMock(...args)
+  importLocalMemoryBackup: (...args: unknown[]) => importLocalMemoryBackupMock(...args),
+  withLocalMemoryImportLock: <T>(fn: () => Promise<T>) => fn()
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({

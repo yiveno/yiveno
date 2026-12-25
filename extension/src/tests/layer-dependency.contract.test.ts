@@ -482,17 +482,6 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     tier: '随改动收敛'
   },
   {
-    from: 'pages/sidepanel/bind-sidepanel-page-lifecycle.ts',
-    to: 'infrastructure/storage/voice-recall-handoff-storage',
-    tier: '随改动收敛',
-    typeOnly: true
-  },
-  {
-    from: 'pages/sidepanel/bind-sidepanel-page-lifecycle.ts',
-    to: 'infrastructure/storage/voice-recall-handoff-storage',
-    tier: '随改动收敛'
-  },
-  {
     from: 'pages/sidepanel/components/SidePanelBannerStack.vue',
     to: 'infrastructure/storage/sign-out-remap-notice-storage',
     tier: '随改动收敛',

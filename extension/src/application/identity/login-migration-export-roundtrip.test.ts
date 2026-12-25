@@ -213,6 +213,11 @@ vi.mock('@/infrastructure/logging/flow-log', () => ({
   flowFail: vi.fn()
 }))
 
+vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
+  getSyncPrefs: vi.fn(async () => ({ enabled: false })),
+  setSyncPrefs: vi.fn(async (p: object) => p)
+}))
+
 import { exportLoginMigrationBackup } from '@/application/identity/login-migration'
 import { importLocalMemoryBackup } from '@/application/capture/import-local-memory-service'
 import { buildLocalMemoryBackupEnvelope } from '@/core/memory/build-local-memory-envelope'

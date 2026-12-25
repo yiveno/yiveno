@@ -234,6 +234,7 @@ describe('preference-asset-sync', () => {
             ...(entries.length > 0 ? { noteEntries: entries } : {})
           })
         }
+        return { isolated: [] }
       }
     )
     backfillMock.mockResolvedValue({ written: 0, skipped: 0 })
@@ -830,6 +831,7 @@ describe('preference-asset-sync', () => {
             ...(entries.length > 0 ? { noteEntries: entries } : {})
           })
         }
+        return { isolated: [] }
       }
     )
     mergeNotesMock.mockResolvedValue({

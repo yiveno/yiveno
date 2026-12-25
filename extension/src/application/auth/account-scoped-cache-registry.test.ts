@@ -22,6 +22,7 @@ const {
   clearContentExtractOwnerScanStatusMock,
   clearExcerptMediaRepairInventoryCacheMock,
   clearExcerptMediaRepairJobMock,
+  clearPendingCaptureNotesMock,
   clearAccountContextCachesMock
 } = vi.hoisted(() => ({
   clearSubscriptionSnapshotMock: vi.fn(),
@@ -45,6 +46,7 @@ const {
   clearContentExtractOwnerScanStatusMock: vi.fn(),
   clearExcerptMediaRepairInventoryCacheMock: vi.fn(),
   clearExcerptMediaRepairJobMock: vi.fn(),
+  clearPendingCaptureNotesMock: vi.fn(),
   clearAccountContextCachesMock: vi.fn()
 }))
 
@@ -144,6 +146,11 @@ vi.mock('@/infrastructure/storage/excerpt-media-repair-job-storage', () => ({
   EXCERPT_MEDIA_REPAIR_JOB_KEY: 'yiveno.excerptMediaRepairJob'
 }))
 
+vi.mock('@/infrastructure/storage/capture-note-pending-storage', () => ({
+  clearPendingCaptureNotes: clearPendingCaptureNotesMock,
+  CAPTURE_NOTE_PENDING_STORAGE_KEY: 'yiveno.captureNotePending'
+}))
+
 vi.mock('@/infrastructure/logging/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }))
@@ -168,6 +175,7 @@ describe('account-scoped-cache-registry', () => {
     clearContentExtractOwnerScanStatusMock.mockResolvedValue(undefined)
     clearExcerptMediaRepairInventoryCacheMock.mockResolvedValue(undefined)
     clearExcerptMediaRepairJobMock.mockResolvedValue(undefined)
+    clearPendingCaptureNotesMock.mockResolvedValue(undefined)
     clearAccountContextCachesMock.mockResolvedValue(undefined)
   })
 

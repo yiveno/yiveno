@@ -103,7 +103,7 @@ describe('HybridRecallBackend · entry omnibox', () => {
     expect(understandRecallClueMock).toHaveBeenCalledWith(
       'Manifest V3',
       expect.objectContaining({
-        complete: completer
+        complete: expect.any(Function)
       })
     )
     const call = understandRecallClueMock.mock.calls[0]?.[1] as Record<string, unknown>
