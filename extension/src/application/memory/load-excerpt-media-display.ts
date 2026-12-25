@@ -90,6 +90,8 @@ export async function loadExcerptMediaDisplaySnapshot(
     let objectUrl: string | null = null
     let width: number | null = null
     let height: number | null = null
+    /** ready 且 blob 行不存在 → 死态（非 bytesLocalPending 在途） */
+    let readyBlobMissing = false
 
     if (ref.blobSha256) {
       try {
@@ -110,6 +112,7 @@ export async function loadExcerptMediaDisplaySnapshot(
             })
           }
         } else if (ref.status === 'ready') {
+          readyBlobMissing = true
           logger.warn('Memory', '详情读图：ready ref 缺 blob', {
             refId: ref.id,
             sha256: ref.blobSha256
@@ -127,8 +130,8 @@ export async function loadExcerptMediaDisplaySnapshot(
       refId: ref.id,
       refKey: ref.refKey,
       sourceUrl: ref.sourceUrl,
-      status: ref.status,
-      failureCode: ref.failureCode,
+      status: readyBlobMissing ? 'failed' : ref.status,
+      failureCode: readyBlobMissing ? 'decode_failed' : ref.failureCode,
       firstFrameOnly: ref.firstFrameOnly,
       width,
       height,

@@ -12,6 +12,7 @@ import {
   listAliveNotesForMemoryItem,
   updateNoteEntryBody
 } from '@/application/memory/note-timeline-service'
+import { enqueuePendingCaptureNote } from '@/infrastructure/storage/capture-note-pending-storage'
 import { scheduleAsyncMemoryEmbedding } from '@/application/memory/schedule-async-memory-embedding'
 import { scheduleAsyncMemoryLlmEnrichment } from '@/application/memory/schedule-async-memory-llm-enrichment'
 import { isManualExcerptTitlePending } from '@/core/memory/manual-excerpt-title'
@@ -124,11 +125,29 @@ export class MemoryItemService {
       : await this.repository.createTextExcerpt(inputWithoutNote)
 
     if (noteForTimeline?.trim()) {
-      await attachCaptureNote({
-        item: created.item,
-        note: noteForTimeline,
-        duplicate: created.duplicate
-      })
+      try {
+        await attachCaptureNote({
+          item: created.item,
+          note: noteForTimeline,
+          duplicate: created.duplicate
+        })
+      } catch (error) {
+        // 条目已落库、附注未写：登记半写待恢复，仍向上抛（不得假报全成功）
+        try {
+          await enqueuePendingCaptureNote({
+            ownerId: created.item.ownerId,
+            memoryItemId: created.item.id,
+            note: noteForTimeline.trim(),
+            duplicate: created.duplicate
+          })
+        } catch (enqueueError) {
+          logger.warn('Memory', '登记半写附注待办失败', {
+            memoryItemId: created.item.id,
+            error: enqueueError instanceof Error ? enqueueError.message : String(enqueueError)
+          })
+        }
+        throw error
+      }
     }
 
     const item = (await this.repository.getById(created.item.id)) ?? created.item

@@ -101,7 +101,7 @@ const GLOBAL_OR_NON_ACCOUNT_KEYS: Readonly<Record<string, string>> = {
   'yiveno:chrome_bookmark_sync_pending': '书签同步 pending（本机）',
   'yiveno:chrome_bookmark_sync_activity':
     '书签增量同步活动态（session；金库胶囊同步中/上次同步；本机 UI，非账号桶）',
-  'yiveno:chrome_bookmark_tombstones': '书签 tombstone（本机；ADR-023）'
+  'yiveno:chrome_bookmark_tombstones': '书签 tombstone（本机；ADR-023；按 owner 分桶）'
 }
 
 /**
@@ -291,5 +291,6 @@ describe('account-scoped-cache-registry contract · 真扫描', () => {
     expect(source).toContain("id: 'contentExtractOwnerScanStatus'")
     expect(source).toContain("id: 'excerptMediaRepairInventory'")
     expect(source).toContain("id: 'excerptMediaRepairJob'")
+    expect(source).toContain("id: 'captureNotePending'")
   })
 })

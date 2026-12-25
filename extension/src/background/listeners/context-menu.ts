@@ -11,6 +11,8 @@ import { startRegionCaptureForTab } from '@/infrastructure/browser/region-captur
 import { notifySelectionToolbarError } from '@/infrastructure/browser/selection-toolbar-command'
 import { initUiLocaleFromSettings, loadUiLocaleCatalogIfNeeded, t } from '@/infrastructure/i18n/t'
 import { logger } from '@/infrastructure/logging/logger'
+import { bumpExcerptCaptureCount } from '@/infrastructure/storage/first-recall-onboarding-storage'
+import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
 
 /** 右键菜单：保存选区到 Yiveno。 */
 export const CONTEXT_MENU_SAVE_SELECTION_ID = 'yiveno-save-selection' as const
@@ -146,6 +148,13 @@ export async function handleContextMenuClick(
 
   if (!duplicate) {
     void flashActionBadge('success')
+    // 与划词 CAPTURE_TEXT_EXCERPT 同口径：计数 + 库修订 + 页预览
+    void bumpExcerptCaptureCount().catch(error => {
+      logger.warn('Capture', '右键摘录计数更新失败', error)
+    })
+    void bumpMemoryVaultRevision().catch(error => {
+      logger.warn('Capture', '右键库修订信号更新失败', error)
+    })
     // 右键不经 CAPTURE_TEXT_EXCERPT handler：此处补保存时截图，并透传 windowId
     void capturePagePreviewOnSave({
       pageUrl: sourceUrl,

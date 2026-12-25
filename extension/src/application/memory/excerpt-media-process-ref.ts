@@ -20,13 +20,19 @@ const RETRYABLE = new Set<MemoryMediaFailureCode>(['network_retryable', 'auth_re
 /**
  * 可重试失败的下次认领时刻。
  * `attemptCount` 为认领后已含本次的次数：1→5s、2→20s；超过 {@link MEMORY_MEDIA_RETRY_MAX_EXTRA} 则耗尽。
+ * 队列 catch 路径复用，禁止另造无限 5s 循环。
  */
-function nextRetryIso(attemptCount: number): string | null {
+export function nextRetryIsoForExcerptMedia(attemptCount: number): string | null {
   if (attemptCount > MEMORY_MEDIA_RETRY_MAX_EXTRA) {
     return null
   }
   const delayMs = attemptCount <= 1 ? 5_000 : 20_000
   return new Date(Date.now() + delayMs).toISOString()
+}
+
+/** @deprecated 内部别名；新代码用 {@link nextRetryIsoForExcerptMedia} */
+function nextRetryIso(attemptCount: number): string | null {
+  return nextRetryIsoForExcerptMedia(attemptCount)
 }
 
 function isQuotaError(error: unknown): boolean {

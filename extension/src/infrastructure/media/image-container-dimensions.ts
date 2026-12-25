@@ -268,35 +268,102 @@ function parseWebp(bytes: Uint8Array): ContainerDimensionResult {
   }
 }
 
-function parseAvif(bytes: Uint8Array): ContainerDimensionResult {
-  // 最小 isobmff：找 ispe box（宽高）
-  let i = 0
-  while (i + 8 <= bytes.length) {
-    const size = readU32be(bytes, i)
-    const type = String.fromCharCode(
-      bytes[i + 4] ?? 0,
-      bytes[i + 5] ?? 0,
-      bytes[i + 6] ?? 0,
-      bytes[i + 7] ?? 0
-    )
-    const boxSize = size === 1 ? Number(readU32be(bytes, i + 8)) : size
-    if (!Number.isFinite(boxSize) || boxSize < 8) {
+/** isobmff 常见容器（子 box 嵌套；ispe 多在 meta>iprp>ipco）。 */
+const ISOBMFF_CONTAINER_TYPES = new Set([
+  'moov',
+  'mdia',
+  'minf',
+  'stbl',
+  'dinf',
+  'udta',
+  'meta',
+  'iprp',
+  'ipco',
+  'iref',
+  'iinf'
+])
+
+/** FullBox：头 12 字节（size+type+version/flags）后才是子内容。 */
+const ISOBMFF_FULLBOX_CONTAINERS = new Set(['meta'])
+
+function readIsobmffType(bytes: Uint8Array, offset: number): string {
+  return String.fromCharCode(
+    bytes[offset + 4] ?? 0,
+    bytes[offset + 5] ?? 0,
+    bytes[offset + 6] ?? 0,
+    bytes[offset + 7] ?? 0
+  )
+}
+
+/**
+ * 在 [start, end) 内递归找 ispe（宽高）。
+ * 顶层-only 扫会漏嵌套 ispe → 合法 AVIF 被误杀为 unsupported_type。
+ */
+function findAvifIspeDims(
+  bytes: Uint8Array,
+  start: number,
+  end: number
+): { width: number; height: number } | null {
+  let i = start
+  while (i + 8 <= end) {
+    const sizeField = readU32be(bytes, i)
+    const type = readIsobmffType(bytes, i)
+    let headerSize = 8
+    let boxSize: number
+    if (sizeField === 1) {
+      if (i + 16 > end) {
+        break
+      }
+      boxSize = Number(readU32be(bytes, i + 8)) // 简化：仅用高 32；超大箱少见
+      headerSize = 16
+    } else if (sizeField === 0) {
+      boxSize = end - i
+    } else {
+      boxSize = sizeField
+    }
+    if (!Number.isFinite(boxSize) || boxSize < 8 || i + boxSize > end) {
       break
     }
-    if (type === 'ispe' && i + 20 <= bytes.length) {
-      const width = readU32be(bytes, i + 12)
-      const height = readU32be(bytes, i + 16)
-      if (!gate(width, height)) {
-        return { ok: false, reason: 'dimension_exceeded' }
-      }
+
+    if (type === 'ispe' && i + 20 <= end) {
       return {
-        ok: true,
-        dims: { width, height, orientation: 1, isAnimated: false, hasAlpha: true }
+        width: readU32be(bytes, i + 12),
+        height: readU32be(bytes, i + 16)
       }
     }
+
+    if (ISOBMFF_CONTAINER_TYPES.has(type)) {
+      const childStart =
+        i + (ISOBMFF_FULLBOX_CONTAINERS.has(type) ? Math.max(headerSize, 12) : headerSize)
+      const nested = findAvifIspeDims(bytes, childStart, i + boxSize)
+      if (nested) {
+        return nested
+      }
+    }
+
     i += boxSize
   }
-  return { ok: false, reason: 'unsupported_type' }
+  return null
+}
+
+function parseAvif(bytes: Uint8Array): ContainerDimensionResult {
+  const dims = findAvifIspeDims(bytes, 0, bytes.length)
+  if (!dims) {
+    return { ok: false, reason: 'unsupported_type' }
+  }
+  if (!gate(dims.width, dims.height)) {
+    return { ok: false, reason: 'dimension_exceeded' }
+  }
+  return {
+    ok: true,
+    dims: {
+      width: dims.width,
+      height: dims.height,
+      orientation: 1,
+      isAnimated: false,
+      hasAlpha: true
+    }
+  }
 }
 
 /** 按魔数种类解析容器尺寸；超限返回 dimension_exceeded。 */

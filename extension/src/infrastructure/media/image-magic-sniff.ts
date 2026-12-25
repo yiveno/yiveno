@@ -90,12 +90,16 @@ export function sniffImageMagic(bytes: ArrayBuffer | Uint8Array): ImageMagicSnif
   ) {
     return { ok: true, kind: 'webp', mimeType: 'image/webp' }
   }
-  // AVIF：ftyp....avif / avis / avif brand
+  // AVIF：ftyp major=avif/avis 直接认；mif1/miaf 须 compatible brands 含 avif/avis（扫前 256 字节，避免误杀）
   if (view[4] === 0x66 && view[5] === 0x74 && view[6] === 0x79 && view[7] === 0x70) {
     const brand = new TextDecoder('ascii').decode(view.slice(8, 12))
-    if (brand === 'avif' || brand === 'avis' || brand === 'mif1' || brand === 'miaf') {
-      // 再扫 compatible brands 是否含 avif
-      const head = new TextDecoder('ascii', { fatal: false }).decode(view.slice(0, 64))
+    if (brand === 'avif' || brand === 'avis') {
+      return { ok: true, kind: 'avif', mimeType: 'image/avif' }
+    }
+    if (brand === 'mif1' || brand === 'miaf') {
+      const head = new TextDecoder('ascii', { fatal: false }).decode(
+        view.slice(0, Math.min(256, view.length))
+      )
       if (head.includes('avif') || head.includes('avis')) {
         return { ok: true, kind: 'avif', mimeType: 'image/avif' }
       }

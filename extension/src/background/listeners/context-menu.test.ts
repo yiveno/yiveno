@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const ensureBackgroundBootstrappedMock = vi.hoisted(() => vi.fn(async () => undefined))
 const notifySelectionToolbarErrorMock = vi.hoisted(() => vi.fn(async () => false))
 const capturePagePreviewOnSaveMock = vi.hoisted(() => vi.fn(async () => true))
+const bumpExcerptCaptureCountMock = vi.hoisted(() => vi.fn(async () => 1))
+const bumpMemoryVaultRevisionMock = vi.hoisted(() => vi.fn(async () => 1))
 
 vi.mock('@/background/bootstrap-ready', () => ({
   ensureBackgroundBootstrapped: ensureBackgroundBootstrappedMock
@@ -14,6 +16,14 @@ vi.mock('@/infrastructure/browser/selection-toolbar-command', () => ({
 
 vi.mock('@/application/memory/page-preview-capture-service', () => ({
   capturePagePreviewOnSave: capturePagePreviewOnSaveMock
+}))
+
+vi.mock('@/infrastructure/storage/first-recall-onboarding-storage', () => ({
+  bumpExcerptCaptureCount: bumpExcerptCaptureCountMock
+}))
+
+vi.mock('@/infrastructure/storage/memory-vault-revision-storage', () => ({
+  bumpMemoryVaultRevision: bumpMemoryVaultRevisionMock
 }))
 
 import 'fake-indexeddb/auto'
@@ -205,6 +215,8 @@ describe('context-menu listener', () => {
       pageUrl: 'https://example.com/post',
       windowId: 7
     })
+    expect(bumpExcerptCaptureCountMock).toHaveBeenCalled()
+    expect(bumpMemoryVaultRevisionMock).toHaveBeenCalled()
   })
 
   it('registerContextMenuListeners 只注册一次 onClicked', () => {

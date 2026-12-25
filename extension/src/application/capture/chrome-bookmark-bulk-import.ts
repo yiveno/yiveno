@@ -1,4 +1,5 @@
 import { invalidateChromeBookmarkRepairCompletion } from '@/application/capture/chrome-bookmark-repair-session-gate'
+import { isCodedError } from '@/core/common/coded-error'
 import {
   CHROME_BOOKMARK_IMPORT_STORAGE_KEY,
   ChromeBookmarkImportStateSchema,
@@ -23,6 +24,25 @@ import {
 } from '@/infrastructure/storage/chrome-storage-local'
 
 const UPSERT_PROGRESS_INTERVAL = 100
+
+/**
+ * 由稳定游标（chromeBookmarkId）解析续传起点下标。
+ * 游标命中 → 从其下一叶开始；未命中 / 空 → 0（依赖 upsert 幂等与活行去重）。
+ */
+export function resolveChromeBookmarkResumeStartIndex(
+  leaves: readonly ChromeBookmarkLeaf[],
+  resumeAfterChromeBookmarkId: string | null | undefined
+): number {
+  const cursor = resumeAfterChromeBookmarkId?.trim()
+  if (!cursor) {
+    return 0
+  }
+  const idx = leaves.findIndex(leaf => leaf.chromeBookmarkId === cursor)
+  if (idx < 0) {
+    return 0
+  }
+  return idx + 1
+}
 
 /** 批量构建 Bookmark MemoryItem（无 IndexedDB 查询）。 */
 export async function buildBookmarkItemsFromChromeLeaves(
@@ -207,13 +227,20 @@ export async function bulkPutChromeBookmarkLeaves(
   return importedCount
 }
 
+export type UpsertChromeBookmarkLeavesProgress = {
+  importedCount: number
+  /** 本批最后成功处理（含墓碑跳过）的 chromeBookmarkId */
+  resumeAfterChromeBookmarkId: string | null
+}
+
 /** 续传导入：逐条 upsert，避免 bulk 中断后重复写入。 */
 export async function upsertChromeBookmarkLeaves(
   leaves: ChromeBookmarkLeaf[],
   startOffset = 0,
-  onProgress?: (importedCount: number) => Promise<void>
-): Promise<number> {
+  onProgress?: (progress: UpsertChromeBookmarkLeavesProgress) => Promise<void>
+): Promise<UpsertChromeBookmarkLeavesProgress> {
   let importedCount = startOffset
+  let resumeAfterChromeBookmarkId: string | null = null
 
   for (let index = startOffset; index < leaves.length; index += 1) {
     const leaf = leaves[index]
@@ -221,26 +248,38 @@ export async function upsertChromeBookmarkLeaves(
       continue
     }
 
-    await memoryItemRepository.upsertBookmarkFromChrome({
-      payload: {
-        title: leaf.title,
-        url: leaf.url,
-        chromeBookmarkId: leaf.chromeBookmarkId,
-        parentFolderId: leaf.parentFolderId,
-        chromeCreatedAt: leaf.chromeCreatedAt
-      },
-      captureEntry: 'sync'
-    }) // 返回 { item, wrote }；bulk 只需落盘副作用
+    try {
+      await memoryItemRepository.upsertBookmarkFromChrome({
+        payload: {
+          title: leaf.title,
+          url: leaf.url,
+          chromeBookmarkId: leaf.chromeBookmarkId,
+          parentFolderId: leaf.parentFolderId,
+          chromeCreatedAt: leaf.chromeCreatedAt
+        },
+        captureEntry: 'sync'
+      }) // 返回 { item, wrote }；bulk 只需落盘副作用
+    } catch (error) {
+      // 无行墓碑：跳过继续，勿中断整条续传
+      if (isCodedError(error) && error.errorCode === 'CHROME_BOOKMARK_TOMBSTONED') {
+        logger.info('ChromeBookmarkImport', '续传跳过墓碑叶（无行）', {
+          chromeBookmarkId: leaf.chromeBookmarkId
+        })
+      } else {
+        throw error
+      }
+    }
 
+    resumeAfterChromeBookmarkId = leaf.chromeBookmarkId
     importedCount = index + 1
     const shouldReport =
       importedCount === leaves.length || importedCount % UPSERT_PROGRESS_INTERVAL === 0
     if (shouldReport && onProgress) {
-      await onProgress(importedCount)
+      await onProgress({ importedCount, resumeAfterChromeBookmarkId })
     }
   }
 
-  return importedCount
+  return { importedCount, resumeAfterChromeBookmarkId }
 }
 
 /** 读取 chrome.storage 中的导入状态。 */

@@ -8,6 +8,7 @@ import {
   recoverExcerptMediaQueueOnStartup,
   resetExcerptMediaQueueForTests
 } from '@/application/memory/excerpt-media-queue'
+import * as processRefMod from '@/application/memory/excerpt-media-process-ref'
 import { processExcerptMediaRef } from '@/application/memory/excerpt-media-process-ref'
 import { LOCAL_PROFILE_STORAGE_KEY, type LocalProfile } from '@/core/identity/local-profile'
 import { createTextExcerptMemoryItem } from '@/core/memory/create-memory-item'
@@ -337,5 +338,42 @@ describe('excerpt media queue', () => {
     expect(result.committed).toBe(false)
     const blob = await memoryMediaRepository.getBlob(OWNER, 'a'.repeat(64))
     expect(blob).toBeNull()
+  })
+
+  it('队列 catch 有界重试：attemptCount 耗尽后 nextRetryAt=null 终态 failed', async () => {
+    await putActiveExcerpt()
+    const refs = await buildExcerptMediaPendingRefs({
+      ownerId: OWNER,
+      memoryItemId: ITEM,
+      selectedText: '![x](https://cdn.example.com/a.png)',
+      nowIso: NOW
+    })
+    // 认领后 attemptCount 2→3；nextRetryIso(3) 耗尽 → null
+    const pending: MemoryMediaRefRecord = {
+      ...refs[0]!,
+      status: 'pending',
+      attemptCount: 2,
+      nextRetryAt: null,
+      lastAttemptAt: NOW
+    }
+    await memoryMediaRepository.putRefsMany([pending])
+    const refId = buildMemoryMediaRefId(OWNER, ITEM, pending.refKey)
+
+    const spy = vi
+      .spyOn(processRefMod, 'processExcerptMediaRef')
+      .mockRejectedValue(new Error('forced_process_throw'))
+
+    kickExcerptMediaQueue()
+
+    await vi.waitFor(
+      async () => {
+        const after = await memoryMediaRepository.getRef(refId)
+        expect(after?.status).toBe('failed')
+        expect(after?.nextRetryAt).toBeNull()
+        expect(after?.failureCode).toBe('network_retryable')
+      },
+      { timeout: 5000 }
+    )
+    spy.mockRestore()
   })
 })

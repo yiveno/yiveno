@@ -2,7 +2,7 @@
  * 详情摘录媒体会话：并行加载 refs、≥2s 轮询未终态、卸载 revoke ObjectURL。
  */
 
-import { inject, onBeforeUnmount, ref, watch, type InjectionKey, type Ref } from 'vue'
+import { inject, nextTick, onBeforeUnmount, ref, watch, type InjectionKey, type Ref } from 'vue'
 
 import {
   excerptMediaSnapshotNeedsPoll,
@@ -100,9 +100,18 @@ export function useExcerptMediaSession(options: {
         snapshot.revokeAll()
         return
       }
-      revokeAll()
+      // 先挂新 URL 再 nextTick 吊销旧 URL，避免组件仍持旧 blob: 时被提前 revoke
+      const previousRevoke = revokeCurrent
       revokeCurrent = snapshot.revokeAll
       entries.value = snapshot.entries
+      if (previousRevoke) {
+        void nextTick(() => {
+          if (gen !== loadGeneration) {
+            return
+          }
+          previousRevoke()
+        })
+      }
       if (
         snapshot.entries.some(e => e.status === 'cloud_pending' || e.status === 'cloud_fetching')
       ) {

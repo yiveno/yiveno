@@ -7,8 +7,12 @@ import {
   MEMORY_MEDIA_RETRY_MAX_EXTRA
 } from '@/infrastructure/indexeddb/memory-media-types'
 import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
-import { processExcerptMediaRef } from '@/application/memory/excerpt-media-process-ref'
+import {
+  nextRetryIsoForExcerptMedia,
+  processExcerptMediaRef
+} from '@/application/memory/excerpt-media-process-ref'
 import { notifyExcerptMediaRepairJobAfterRefProcessed } from '@/application/memory/excerpt-media-repair-job-progress'
+import { recoverPendingCaptureNotes } from '@/application/memory/recover-pending-capture-notes'
 import { kickMediaUploadQueue } from '@/application/sync/media-upload-queue'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -43,8 +47,15 @@ export async function scheduleExcerptMediaFetchAlarm(delayMinutes = 0.5): Promis
   }
 }
 
-/** SW 启动：重置 stale fetching 并踢队列。 */
+/** SW 启动：重置 stale fetching 并踢队列；顺带恢复半写附注。 */
 export async function recoverExcerptMediaQueueOnStartup(): Promise<void> {
+  try {
+    await recoverPendingCaptureNotes()
+  } catch (error) {
+    logger.warn('Memory', '半写附注启动恢复失败', {
+      error: error instanceof Error ? error.message : String(error)
+    })
+  }
   const staleBefore = new Date(Date.now() - STALE_FETCHING_MS).toISOString()
   try {
     const reset = await memoryMediaRepository.resetStaleFetchingToPending(staleBefore)
@@ -125,12 +136,16 @@ async function drainExcerptMediaQueue(options?: { fetchImpl?: typeof fetch }): P
             refId: ref.id,
             error: error instanceof Error ? error.message : String(error)
           })
+          // 有界重试：沿用 P0-23 nextRetryIso（5s/20s）；耗尽 nextRetryAt=null 终态 failed
+          const retryAt = nextRetryIsoForExcerptMedia(ref.attemptCount)
           await memoryMediaRepository.markRefFailed({
             refId: ref.id,
             failureCode: 'network_retryable',
-            nextRetryAt: new Date(Date.now() + 5_000).toISOString()
+            nextRetryAt: retryAt
           })
-          scheduledRetry = true
+          if (retryAt) {
+            scheduledRetry = true
+          }
         } finally {
           try {
             await notifyExcerptMediaRepairJobAfterRefProcessed()

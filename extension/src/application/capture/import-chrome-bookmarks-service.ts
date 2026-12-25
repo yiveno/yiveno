@@ -3,6 +3,7 @@ import {
   bulkPutChromeBookmarkLeaves,
   clearChromeBookmarkImportState,
   readChromeBookmarkImportState,
+  resolveChromeBookmarkResumeStartIndex,
   upsertChromeBookmarkLeaves,
   writeChromeBookmarkImportState
 } from '@/application/capture/chrome-bookmark-bulk-import'
@@ -171,12 +172,13 @@ async function runChromeBookmarkImport(
   existing: ChromeBookmarkImportState | null
 ): Promise<ChromeBookmarkImportState> {
   const startedAt = existing?.startedAt ?? new Date().toISOString()
-  const startOffset = existing?.importedCount ?? 0
-  let importedCount = startOffset
+  let importedCount = existing?.importedCount ?? 0
+  let resumeAfterChromeBookmarkId = existing?.resumeAfterChromeBookmarkId ?? null
   let totalCount = existing?.totalCount
 
   logger.info('ChromeBookmarkImport', '书签 bulk 导入开始', {
-    startOffset,
+    resumeAfterChromeBookmarkId,
+    previousImportedCount: importedCount,
     resume: Boolean(existing && existing.status !== 'completed'),
     previousStatus: existing?.status ?? null
   })
@@ -188,6 +190,12 @@ async function runChromeBookmarkImport(
     const leaves = await readChromeBookmarkLeaves()
     totalCount = leaves.length
     failurePhase = 'write'
+
+    // 续传优先稳定游标；无游标时回落 legacy importedCount 下标（仅兼容旧状态）
+    const startOffset =
+      resumeAfterChromeBookmarkId != null
+        ? resolveChromeBookmarkResumeStartIndex(leaves, resumeAfterChromeBookmarkId)
+        : (existing?.importedCount ?? 0)
 
     // 空树：直接 completed，不写 running、不调 bulk put（UI 最多闪一轮轮询）
     if (totalCount === 0) {
@@ -211,7 +219,8 @@ async function runChromeBookmarkImport(
       status: 'running',
       importedCount: startOffset,
       totalCount,
-      startedAt
+      startedAt,
+      ...(resumeAfterChromeBookmarkId ? { resumeAfterChromeBookmarkId } : {})
     })
 
     if (startOffset >= totalCount) {
@@ -220,7 +229,8 @@ async function runChromeBookmarkImport(
         importedCount: totalCount,
         totalCount,
         startedAt,
-        completedAt: new Date().toISOString()
+        completedAt: new Date().toISOString(),
+        ...(resumeAfterChromeBookmarkId ? { resumeAfterChromeBookmarkId } : {})
       }
       await writeChromeBookmarkImportState(completed)
       await finalizeChromeBookmarkSyncAfterImport()
@@ -231,21 +241,48 @@ async function runChromeBookmarkImport(
       return completed
     }
 
-    const onProgress = async (count: number) => {
-      importedCount = count
+    const onUpsertProgress = async (progress: {
+      importedCount: number
+      resumeAfterChromeBookmarkId: string | null
+    }) => {
+      importedCount = progress.importedCount
+      resumeAfterChromeBookmarkId = progress.resumeAfterChromeBookmarkId
       await writeChromeBookmarkImportState({
         status: 'running',
-        importedCount: count,
+        importedCount: progress.importedCount,
         totalCount,
-        startedAt
+        startedAt,
+        ...(progress.resumeAfterChromeBookmarkId
+          ? { resumeAfterChromeBookmarkId: progress.resumeAfterChromeBookmarkId }
+          : {})
       })
       await yieldMain()
     }
 
-    if (startOffset > 0) {
-      importedCount = await upsertChromeBookmarkLeaves(leaves, startOffset, onProgress)
+    const onBulkProgress = async (count: number) => {
+      importedCount = count
+      const cursorLeaf = leaves[count - 1]
+      resumeAfterChromeBookmarkId = cursorLeaf?.chromeBookmarkId ?? resumeAfterChromeBookmarkId
+      await writeChromeBookmarkImportState({
+        status: 'running',
+        importedCount: count,
+        totalCount,
+        startedAt,
+        ...(resumeAfterChromeBookmarkId ? { resumeAfterChromeBookmarkId } : {})
+      })
+      await yieldMain()
+    }
+
+    if (startOffset > 0 || resumeAfterChromeBookmarkId != null) {
+      const result = await upsertChromeBookmarkLeaves(leaves, startOffset, onUpsertProgress)
+      importedCount = result.importedCount
+      resumeAfterChromeBookmarkId = result.resumeAfterChromeBookmarkId
     } else {
-      importedCount = await bulkPutChromeBookmarkLeaves(leaves, 0, onProgress)
+      importedCount = await bulkPutChromeBookmarkLeaves(leaves, 0, onBulkProgress)
+      const cursorLeaf = leaves[importedCount - 1]
+      if (cursorLeaf) {
+        resumeAfterChromeBookmarkId = cursorLeaf.chromeBookmarkId
+      }
     }
 
     // 写阶段已落库：失效对齐缓存，避免 Vault「未进入记忆」要重载扩展才更新
@@ -256,7 +293,8 @@ async function runChromeBookmarkImport(
       importedCount,
       totalCount,
       startedAt,
-      completedAt: new Date().toISOString()
+      completedAt: new Date().toISOString(),
+      ...(resumeAfterChromeBookmarkId ? { resumeAfterChromeBookmarkId } : {})
     }
     await writeChromeBookmarkImportState(completed)
 

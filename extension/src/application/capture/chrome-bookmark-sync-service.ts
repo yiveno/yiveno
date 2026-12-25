@@ -337,21 +337,24 @@ export async function flushPendingChromeBookmarkSync(): Promise<void> {
       upsertCount: upsertIds.length
     })
 
-    pendingRemoveIds.clear()
-    pendingUpsertIds.clear()
-    await persistPendingQueue()
-
+    // 先做后删：处理成功（或不可恢复失败）后再从 pending 去掉，避免中途 SW 被杀丢事件
     for (const chromeBookmarkId of removeIds) {
       try {
         await syncChromeBookmarkRemoved(chromeBookmarkId)
       } catch (error) {
         logger.error('ChromeBookmarkSync', '冲刷删除事件失败', { chromeBookmarkId, error })
       }
+      pendingRemoveIds.delete(chromeBookmarkId)
+      await persistPendingQueue()
     }
 
     for (let index = 0; index < upsertIds.length; index += 1) {
       const chromeBookmarkId = upsertIds[index]
       if (!chromeBookmarkId || removeIds.includes(chromeBookmarkId)) {
+        if (chromeBookmarkId) {
+          pendingUpsertIds.delete(chromeBookmarkId)
+          await persistPendingQueue()
+        }
         continue
       }
 
@@ -359,26 +362,26 @@ export async function flushPendingChromeBookmarkSync(): Promise<void> {
         const node = await readChromeBookmarkById(chromeBookmarkId)
         if (!node) {
           await syncChromeBookmarkRemoved(chromeBookmarkId)
-          continue
+        } else {
+          await syncChromeBookmarkNode(node)
         }
-        await syncChromeBookmarkNode(node)
+        pendingUpsertIds.delete(chromeBookmarkId)
+        await persistPendingQueue()
       } catch (error) {
         if (isIndexedDbQuotaExceededError(error)) {
-          for (let rest = index; rest < upsertIds.length; rest += 1) {
-            const remainingId = upsertIds[rest]
-            if (remainingId && !removeIds.includes(remainingId)) {
-              pendingUpsertIds.add(remainingId)
-            }
-          }
-          await persistPendingQueue()
+          // 当前条及后续仍留在 pending（未 delete）；勿清队列
           markIndexedDbWriteQuotaExhausted('chrome_bookmark_flush')
           logger.error('ChromeBookmarkSync', '冲刷因 IndexedDB 配额耗尽中止，后续本会话不再灌库', {
             chromeBookmarkId,
             remainingUpserts: upsertIds.length - index
           })
+          await persistPendingQueue()
           break
         }
         logger.error('ChromeBookmarkSync', '冲刷 upsert 事件失败', { chromeBookmarkId, error })
+        // 非配额失败：丢掉本条以免毒事件死循环，其余继续
+        pendingUpsertIds.delete(chromeBookmarkId)
+        await persistPendingQueue()
       }
     }
 

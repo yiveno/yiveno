@@ -32,6 +32,8 @@ import { clearGsClueSamplesCache } from '@/infrastructure/storage/gs-clue-sample
 import { clearContentExtractOwnerScanStatus } from '@/infrastructure/storage/content-extract-owner-scan-status-storage'
 import { clearExcerptMediaRepairInventoryCache } from '@/infrastructure/storage/excerpt-media-repair-inventory-cache'
 import { clearExcerptMediaRepairJob } from '@/infrastructure/storage/excerpt-media-repair-job-storage'
+import { clearPendingCaptureNotes } from '@/infrastructure/storage/capture-note-pending-storage'
+import { CAPTURE_NOTE_PENDING_STORAGE_KEY } from '@/core/memory/capture-note-pending'
 import { logger } from '@/infrastructure/logging/logger'
 
 export type AccountScopedCacheClearer = {
@@ -178,6 +180,11 @@ export const ACCOUNT_SCOPED_CACHE_CLEARERS: readonly AccountScopedCacheClearer[]
     id: 'excerptMediaRepairJob',
     storageKeys: ['yiveno.excerptMediaRepairJob'],
     clear: () => clearExcerptMediaRepairJob()
+  },
+  {
+    id: 'captureNotePending',
+    storageKeys: [CAPTURE_NOTE_PENDING_STORAGE_KEY],
+    clear: () => clearPendingCaptureNotes()
   }
 ]
 

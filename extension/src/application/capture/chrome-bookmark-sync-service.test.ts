@@ -471,6 +471,65 @@ describe('chrome-bookmark-sync-service', () => {
     expect(chromeMock.__sessionStore[CHROME_BOOKMARK_SYNC_PENDING_STORAGE_KEY]).toBeUndefined()
   })
 
+  it('flush 先做后删：第一条成功后 pending 只剩后续（未先清空整队）', async () => {
+    const chromeMock = createChromeMock({
+      [LOCAL_PROFILE_STORAGE_KEY]: localProfile,
+      [CHROME_BOOKMARK_IMPORT_STORAGE_KEY]: completedImportState,
+      [USER_SETTINGS_STORAGE_KEY]: {
+        ...DEFAULT_USER_SETTINGS,
+        chromeBookmarkIngestEnabled: true,
+        chromeBookmarkSyncEnabled: true
+      }
+    })
+    chromeMock.__bookmarks.set('10', {
+      id: '10',
+      syncing: false,
+      title: 'First',
+      url: 'https://example.com/10',
+      parentId: '1'
+    })
+    chromeMock.__bookmarks.set('11', {
+      id: '11',
+      syncing: false,
+      title: 'Second',
+      url: 'https://example.com/11',
+      parentId: '1'
+    })
+    vi.stubGlobal('chrome', chromeMock)
+
+    chromeMock.__sessionStore[CHROME_BOOKMARK_SYNC_PENDING_STORAGE_KEY] = {
+      upsertIds: ['10', '11'],
+      removeIds: []
+    }
+    resetPendingChromeBookmarkSyncForTests()
+
+    let releaseSecond!: () => void
+    const secondGate = new Promise<void>(resolve => {
+      releaseSecond = resolve
+    })
+    const originalGet = chromeMock.bookmarks.get
+    chromeMock.bookmarks.get = vi.fn(async (id: string | string[]) => {
+      const ids = Array.isArray(id) ? id : [id]
+      if (ids.includes('11')) {
+        await secondGate
+      }
+      return originalGet(id)
+    })
+
+    const flushPromise = flushPendingChromeBookmarkSync()
+    await vi.waitFor(() => {
+      expect(chromeMock.__sessionStore[CHROME_BOOKMARK_SYNC_PENDING_STORAGE_KEY]).toEqual({
+        upsertIds: ['11'],
+        removeIds: []
+      })
+    })
+    releaseSecond()
+    await flushPromise
+    expect(chromeMock.__sessionStore[CHROME_BOOKMARK_SYNC_PENDING_STORAGE_KEY]).toBeUndefined()
+    const items = await memoryItemRepository.listByOwner({ type: 'bookmark' })
+    expect(items).toHaveLength(2)
+  })
+
   it('reconcile 补写 Chrome 有、Memory 无的书签', async () => {
     const chromeMock = createChromeMock({
       [LOCAL_PROFILE_STORAGE_KEY]: localProfile,

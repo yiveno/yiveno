@@ -15,6 +15,11 @@ export type ChromeBookmarkImportState = {
   importedCount: number
   /** Chrome 书签树中待导入的 http(s) 叶子总数。 */
   totalCount?: number | undefined
+  /**
+   * 续传稳定游标：上次成功处理的 chromeBookmarkId。
+   * 优先于数组下标；树重排后不丢不重。
+   */
+  resumeAfterChromeBookmarkId?: string | undefined
   startedAt?: string | undefined
   completedAt?: string | undefined
   /** 失败时的稳定错误码；UI 经 t() 渲染。 */

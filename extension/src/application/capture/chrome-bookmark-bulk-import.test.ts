@@ -14,7 +14,11 @@ vi.mock('@/infrastructure/indexeddb/constants', async importOriginal => {
   }
 })
 
-import { bulkPutChromeBookmarkLeaves } from '@/application/capture/chrome-bookmark-bulk-import'
+import {
+  bulkPutChromeBookmarkLeaves,
+  resolveChromeBookmarkResumeStartIndex,
+  upsertChromeBookmarkLeaves
+} from '@/application/capture/chrome-bookmark-bulk-import'
 import { LOCAL_PROFILE_STORAGE_KEY, type LocalProfile } from '@/core/identity/local-profile'
 import type { ChromeBookmarkLeaf } from '@/infrastructure/browser/chrome-bookmark-reader'
 import { MEMORY_ITEM_BULK_IMPORT_BATCH_SIZE } from '@/infrastructure/indexeddb/constants'
@@ -24,6 +28,7 @@ import {
   resetMemoryDatabaseInitializationForTests
 } from '@/infrastructure/indexeddb/memory-db'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+import { addChromeBookmarkDeleteTombstone } from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
 
 type StorageMap = Record<string, unknown>
 
@@ -102,8 +107,6 @@ describe('chrome-bookmark-bulk-import', () => {
   })
 
   it('bulkPutChromeBookmarkLeaves 过滤墓碑叶子', async () => {
-    const { addChromeBookmarkDeleteTombstone } =
-      await import('@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage')
     await addChromeBookmarkDeleteTombstone('2')
     const leaves = createLeaves(3)
     await bulkPutChromeBookmarkLeaves(leaves)
@@ -223,5 +226,30 @@ describe('chrome-bookmark-bulk-import', () => {
     expect(
       stored.filter(item => item.type === 'bookmark' && item.payload.chromeBookmarkId === '77')
     ).toHaveLength(2)
+  })
+
+  it('稳定游标：resumeAfterChromeBookmarkId 命中后从下一叶起', () => {
+    const leaves = createLeaves(5)
+    expect(resolveChromeBookmarkResumeStartIndex(leaves, '3')).toBe(3)
+    expect(resolveChromeBookmarkResumeStartIndex(leaves, 'missing')).toBe(0)
+    expect(resolveChromeBookmarkResumeStartIndex(leaves, null)).toBe(0)
+  })
+
+  it('upsertChromeBookmarkLeaves 遇无行墓碑跳过不中断后续叶', async () => {
+    await addChromeBookmarkDeleteTombstone('2')
+    const leaves = createLeaves(3)
+    const result = await upsertChromeBookmarkLeaves(leaves, 0)
+    expect(result.importedCount).toBe(3)
+    expect(result.resumeAfterChromeBookmarkId).toBe('3')
+    const stored = await memoryItemRepository.listByOwner({
+      type: 'bookmark',
+      limit: Number.MAX_SAFE_INTEGER
+    })
+    const chromeIds = stored.map(item =>
+      item.type === 'bookmark' ? item.payload.chromeBookmarkId : null
+    )
+    expect(chromeIds).toContain('1')
+    expect(chromeIds).toContain('3')
+    expect(chromeIds).not.toContain('2')
   })
 })

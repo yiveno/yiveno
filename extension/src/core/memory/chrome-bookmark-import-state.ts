@@ -24,6 +24,11 @@ export const ChromeBookmarkImportStateSchema = z.object({
   importedCount: z.number().int().nonnegative().default(0),
   /** Chrome 书签树中待导入的 http(s) 叶子总数。 */
   totalCount: z.number().int().nonnegative().optional(),
+  /**
+   * 续传稳定游标：上次成功处理的 chromeBookmarkId。
+   * 优先于数组下标；树重排后不丢不重。
+   */
+  resumeAfterChromeBookmarkId: z.string().min(1).optional(),
   startedAt: z.string().datetime().optional(),
   completedAt: z.string().datetime().optional(),
   /** 失败时的稳定错误码；UI 经 t() 渲染。 */
