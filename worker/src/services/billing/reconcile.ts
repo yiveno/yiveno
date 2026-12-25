@@ -15,6 +15,7 @@ import { ENTITLEMENT_VERIFY_TTL_MS } from './entitlement-policy'
 import {
   expireSubscriptionPatch,
   isDodoAccessActive,
+  isLocallyRevokedTerminal,
   snapshotToSubscriptionRecord
 } from './normalize'
 import { fetchDodoSubscription } from './dodo-client'
@@ -77,17 +78,18 @@ async function applyFetchResult(
     }
   }
 
-  // 全额退款已 expire 时：Dodo 订阅若尚未 cancel，不得对账刷回 Pro
-  if (row.status === 'expired' && row.provider_status === 'refunded') {
-    info('[BillingReconcile] 本地已因退款 expire，忽略 Dodo 仍 active', {
+  // 终态撤销（退款 / 争议败诉·接受）已 expire：Dodo 若仍 active，对账不得复活 Pro
+  if (isLocallyRevokedTerminal(row)) {
+    info('[BillingReconcile] 本地终态撤销，忽略 Dodo 仍 active', {
       userId: row.user_id,
-      providerSubscriptionId: row.provider_subscription_id
+      providerSubscriptionId: row.provider_subscription_id,
+      providerStatus: row.provider_status
     })
     return {
       isPro: false,
       apiFailed: false,
       subscription: row,
-      reason: 'refunded_local'
+      reason: 'locally_revoked'
     }
   }
 

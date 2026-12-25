@@ -4,6 +4,7 @@ import type { DodoSubscriptionSnapshot } from './dodo-client'
 import {
   extractYivenoUserId,
   isDodoAccessActive,
+  isLocallyRevokedTerminal,
   mapDodoStatus,
   snapshotToSubscriptionRecord
 } from './normalize'
@@ -46,6 +47,20 @@ describe('isDodoAccessActive', () => {
     expect(isDodoAccessActive('active')).toBe(true)
     expect(isDodoAccessActive('past_due')).toBe(false)
     expect(isDodoAccessActive('cancelled')).toBe(false)
+  })
+})
+
+describe('isLocallyRevokedTerminal', () => {
+  test('expired + refunded/dispute.* → 终态；其它否', () => {
+    expect(isLocallyRevokedTerminal({ status: 'expired', provider_status: 'refunded' })).toBe(true)
+    expect(isLocallyRevokedTerminal({ status: 'expired', provider_status: 'dispute.lost' })).toBe(
+      true
+    )
+    expect(
+      isLocallyRevokedTerminal({ status: 'expired', provider_status: 'dispute.accepted' })
+    ).toBe(true)
+    expect(isLocallyRevokedTerminal({ status: 'active', provider_status: 'refunded' })).toBe(false)
+    expect(isLocallyRevokedTerminal({ status: 'expired', provider_status: 'active' })).toBe(false)
   })
 })
 

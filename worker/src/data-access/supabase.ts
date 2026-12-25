@@ -37,6 +37,11 @@ function isUniqueViolation(error: { code?: string } | null | undefined): boolean
   return error?.code === '23505'
 }
 
+/** Postgrest 外键冲突（如 payment 引用尚未存在的 subscription）。 */
+function isFkViolation(error: { code?: string } | null | undefined): boolean {
+  return error?.code === '23503'
+}
+
 function throwQueryError(context: string, error: unknown): never {
   logErrorMessage(`[Supabase] ${context}`, { detail: toLogError(error) })
   const code =
@@ -221,10 +226,37 @@ export async function upsertSubscription(
         .single<Subscription>()
 
       if (error) {
-        logErrorMessage('[Supabase] 插入订阅失败', { detail: toLogError(error) })
-        throw error
+        // 竞态：select 时空窗他路已插入 → 唯一约束冲突改走更新，禁止抛死
+        if (isUniqueViolation(error as { code?: string })) {
+          const { data: raced, error: racedLookupErr } = await supabase
+            .from('subscriptions')
+            .select('id')
+            .eq('provider_subscription_id', subscription.provider_subscription_id!)
+            .maybeSingle()
+          if (racedLookupErr || !raced?.id) {
+            logErrorMessage('[Supabase] 插入订阅 23505 后查找失败', {
+              detail: toLogError(racedLookupErr ?? error)
+            })
+            throw racedLookupErr ?? error
+          }
+          const { data: updated, error: updateErr } = await supabase
+            .from('subscriptions')
+            .update(subscriptionData)
+            .eq('id', raced.id)
+            .select()
+            .single<Subscription>()
+          if (updateErr) {
+            logErrorMessage('[Supabase] 23505 后更新订阅失败', { detail: toLogError(updateErr) })
+            throw updateErr
+          }
+          result = updated
+        } else {
+          logErrorMessage('[Supabase] 插入订阅失败', { detail: toLogError(error) })
+          throw error
+        }
+      } else {
+        result = data
       }
-      result = data
     }
 
     if (!result) {
@@ -275,18 +307,49 @@ export async function insertPaymentRecord(
       paymentData.id = payment.id
     }
 
-    const { data, error } = await supabase
-      .from('payment_records')
-      .insert(paymentData)
-      .select()
-      .single<PaymentRecord>()
+    const insertOnce = async (
+      payload: typeof paymentData
+    ): Promise<{
+      data: PaymentRecord | null
+      error: { code?: string; message?: string } | null
+    }> => {
+      const { data, error } = await supabase
+        .from('payment_records')
+        .insert(payload)
+        .select()
+        .single<PaymentRecord>()
+      return { data, error: error as { code?: string; message?: string } | null }
+    }
+
+    let { data, error } = await insertOnce(paymentData)
 
     if (error) {
-      if (isUniqueViolation(error as { code?: string })) {
+      if (isUniqueViolation(error)) {
         return payment
       }
-      logErrorMessage('[Supabase] 插入支付记录失败', { detail: toLogError(error) })
-      throw error
+      // 首单 payment.failed 常早于 subscription 行：FK 23503 → 去掉 subscription_id 重试
+      if (
+        isFkViolation(error) &&
+        payment.status === 'failed' &&
+        paymentData.provider_subscription_id
+      ) {
+        warn('[Supabase] payment.failed 撞 FK 23503，去掉 subscription_id 重试', {
+          providerTransactionId: paymentData.provider_transaction_id,
+          providerSubscriptionId: paymentData.provider_subscription_id
+        })
+        paymentData.provider_subscription_id = null
+        ;({ data, error } = await insertOnce(paymentData))
+        if (error) {
+          if (isUniqueViolation(error)) {
+            return { ...payment, provider_subscription_id: null }
+          }
+          logErrorMessage('[Supabase] 插入支付记录失败（FK 重试后）', { detail: toLogError(error) })
+          throw error
+        }
+      } else {
+        logErrorMessage('[Supabase] 插入支付记录失败', { detail: toLogError(error) })
+        throw error
+      }
     }
 
     if (!data) {
@@ -344,18 +407,23 @@ export async function insertBillingEvent(env: Env, event: BillingEventInsert): P
   }
 }
 
-/** 处理失败时删除占位，便于 Provider 重试 */
+/** 处理失败时删除占位，便于 Provider 重试。DB 错误上抛，禁止吞掉导致假幂等。 */
 export async function deleteBillingEvent(env: Env, providerEventId: string): Promise<void> {
   if (!hasSupabase(env)) return
   const supabase = createSupabaseClient(env)
   if (!supabase) return
-  const { error } = await supabase
-    .from('billing_events')
-    .delete()
-    .eq('provider', 'dodo')
-    .eq('provider_event_id', providerEventId)
-  if (error) {
-    logErrorMessage('[Supabase] 删除 billing_events 失败', { detail: toLogError(error) })
+  try {
+    const { error } = await supabase
+      .from('billing_events')
+      .delete()
+      .eq('provider', 'dodo')
+      .eq('provider_event_id', providerEventId)
+    if (error) {
+      throwQueryError('删除 billing_events 失败', error)
+    }
+  } catch (err) {
+    if (isSupabaseDataAccessError(err)) throw err
+    throwQueryError('删除 billing_events 异常', err)
   }
 }
 

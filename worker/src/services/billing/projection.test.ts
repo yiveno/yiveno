@@ -377,6 +377,37 @@ describe('projectDodoWebhook', () => {
     expect(upsert).not.toHaveBeenCalled()
   })
 
+  test('checkout/verify 墙钟抢跑：dodo_verify active + 更早 subscription.active → applied 无 reason', async () => {
+    const supabase = await import('../../data-access/supabase')
+    jest.spyOn(supabase, 'insertBillingEvent').mockResolvedValue(true)
+    jest.spyOn(supabase, 'updateBillingEventResult').mockResolvedValue(undefined)
+    await mockKnownUser(true)
+    jest.spyOn(supabase, 'getSubscriptionByProviderId').mockResolvedValue({
+      ...existingRow,
+      status: 'active',
+      source: 'dodo_verify',
+      last_verified_at: '2026-08-14T00:05:00.000Z'
+    })
+    const upsert = jest.spyOn(supabase, 'upsertSubscription').mockResolvedValue({
+      ...existingRow,
+      status: 'active',
+      source: 'dodo_webhook'
+    })
+
+    const result = await projectDodoWebhook(
+      env,
+      subscriptionEvent({
+        eventId: 'evt_active_after_verify',
+        occurredAt: '2026-08-14T00:00:00.000Z'
+      }),
+      '{}'
+    )
+    expect(result).toEqual({ outcome: 'applied' })
+    expect(result.reason).toBeUndefined()
+    expect(upsert).toHaveBeenCalled()
+    expect(upsert.mock.calls[0]?.[1]?.source).toBe('dodo_webhook')
+  })
+
   test('fetchDodoPayment api_error → 删占位上抛，不落 rejected、不 200', async () => {
     const supabase = await import('../../data-access/supabase')
     jest.spyOn(supabase, 'insertBillingEvent').mockResolvedValue(true)

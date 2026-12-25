@@ -4,6 +4,7 @@
 
 import type { BillingPlanId } from '@yiveno/types'
 import { WORKER_ROUTES } from '@yiveno/types'
+import { classifyVerifyHttpStatus } from '../billing/checkout-verify-flow'
 
 const API_BASE = (import.meta.env.PUBLIC_API_BASE_URL || 'https://api.yiveno.com')
   .trim()
@@ -51,26 +52,35 @@ export async function createCheckoutSession(
 /**
  * 结账回跳复核：用 Dodo subscriptionId 向 Worker 拉 API 投影。
  * 不信任 URL 本身；成功后调用方再刷新订阅状态。
+ * - transient：5xx/429/408 或网络异常 → 调用方退避重试，不报 failed
+ * - failed：确定性拒绝（4xx 等）
  */
 export type VerifyCheckoutResult =
   | { status: 'ok' } // 投影已写入（或幂等再写）
-  | { status: 'failed' } // 拒绝 / API 失败
+  | { status: 'failed' } // 确定性拒绝
+  | { status: 'transient' } // 可重试瞬态
 
 export async function verifyCheckoutSubscription(
   accessToken: string,
   subscriptionId: string
 ): Promise<VerifyCheckoutResult> {
-  const res = await fetch(`${API_BASE}${WORKER_ROUTES.BILLING_CHECKOUT_VERIFY}`, {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${accessToken}`,
-      'content-type': 'application/json'
-    },
-    body: JSON.stringify({ subscriptionId })
-  })
-  if (!res.ok) return { status: 'failed' }
-  const body = (await res.json().catch(() => null)) as { success?: boolean } | null
-  return body?.success ? { status: 'ok' } : { status: 'failed' }
+  try {
+    const res = await fetch(`${API_BASE}${WORKER_ROUTES.BILLING_CHECKOUT_VERIFY}`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${accessToken}`,
+        'content-type': 'application/json'
+      },
+      body: JSON.stringify({ subscriptionId })
+    })
+    const kind = classifyVerifyHttpStatus(res.status)
+    if (kind === 'transient') return { status: 'transient' }
+    if (kind === 'failed') return { status: 'failed' }
+    const body = (await res.json().catch(() => null)) as { success?: boolean } | null
+    return body?.success ? { status: 'ok' } : { status: 'failed' }
+  } catch {
+    return { status: 'transient' }
+  }
 }
 
 /**

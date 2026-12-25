@@ -2,6 +2,10 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { billingCycleAriaPressed } from '../billing/billing-cycle-pressed'
 import {
+  nextCheckoutConfirmDelayMs,
+  reduceCheckoutVerifyAttempt
+} from '../billing/checkout-verify-flow'
+import {
   buildPricingNextPath,
   resolvePricingPlanState,
   sanitizePricingCycle,
@@ -46,6 +50,10 @@ const showFxNote = ref(false)
 const installHref = ref<string | null>(null)
 const installLabelKey = ref<WebsiteMessageKey>('home.install.chrome_soon')
 let checkoutPollTimer: ReturnType<typeof setTimeout> | null = null
+/** 结账回跳 subscription_id：异常 / 瞬态重试须保留，禁止因 catch 清空 */
+let checkoutSubscriptionId: string | null = null
+/** 已完成的 verify/确认次数（含首次） */
+let checkoutConfirmAttempts = 0
 
 const intervalLabel = computed(() =>
   cycle.value === 'month' ? t('pricing.interval.month') : t('pricing.interval.year')
@@ -280,6 +288,77 @@ async function signOutAfterCheckoutTerminal(): Promise<void> {
   }
 }
 
+function clearCheckoutPollTimer(): void {
+  if (checkoutPollTimer) {
+    clearTimeout(checkoutPollTimer)
+    checkoutPollTimer = null
+  }
+}
+
+function scheduleCheckoutConfirmRetry(delayMs: number): void {
+  clearCheckoutPollTimer()
+  checkoutPollTimer = setTimeout(() => {
+    checkoutPollTimer = null
+    void runCheckoutConfirmAttempt()
+  }, delayMs)
+}
+
+/**
+ * 结账 verify + 订阅读确认一轮。瞬态不报 failed；超限诚实 failed；保留 subscription_id。
+ */
+async function runCheckoutConfirmAttempt(): Promise<void> {
+  const subscriptionId = checkoutSubscriptionId
+  const token = accessToken.value
+  if (!subscriptionId || !token) return
+
+  let outcome: 'ok' | 'failed' | 'transient'
+  try {
+    const verified = await verifyCheckoutSubscription(token, subscriptionId)
+    outcome = verified.status
+  } catch (err) {
+    // 异常保留 subscription_id，按瞬态退避
+    console.warn('[Pricing] checkout verify 异常，按瞬态重试', { subscriptionId, err })
+    outcome = 'transient'
+  }
+
+  checkoutConfirmAttempts += 1
+  const reduced = reduceCheckoutVerifyAttempt({
+    outcome,
+    attemptCompleted: checkoutConfirmAttempts,
+    subscriptionId
+  })
+  checkoutSubscriptionId = reduced.subscriptionId
+
+  if (reduced.terminalFailed) {
+    console.warn('[Pricing] checkout confirm 终态失败', {
+      subscriptionId: reduced.subscriptionId,
+      outcome,
+      attempts: checkoutConfirmAttempts
+    })
+    checkoutReturnHint.value = 'failed'
+    return
+  }
+
+  if (outcome === 'ok') {
+    const sub = await loadUserSubscription(token)
+    if (sub.status === 'ok' && sub.isPro) {
+      checkoutReturnHint.value = null
+      checkoutSubscriptionId = null
+      clearCheckoutPollTimer()
+      await signOutAfterCheckoutTerminal()
+      return
+    }
+  }
+
+  checkoutReturnHint.value = 'pending'
+  if (reduced.nextDelayMs != null) {
+    scheduleCheckoutConfirmRetry(reduced.nextDelayMs)
+  } else {
+    // 保险：reduce 未标 terminal 但无延迟 → 诚实失败
+    checkoutReturnHint.value = 'failed'
+  }
+}
+
 /**
  * 仅 getSession（不挂载订阅读）。结账回跳有 session 才 verify。
  * 无 session 回跳 → 柔性 need_session 提示，不踢登录。
@@ -291,7 +370,10 @@ async function loadSessionOnly(options?: {
 }): Promise<void> {
   const fromCheckout = options?.fromCheckout === true
   const dodoStatus = options?.dodoStatus ?? null
-  const subscriptionId = options?.subscriptionId ?? null
+  if (options?.subscriptionId) {
+    checkoutSubscriptionId = options.subscriptionId
+    checkoutConfirmAttempts = 0
+  }
   loadFailed.value = false
 
   try {
@@ -311,36 +393,27 @@ async function loadSessionOnly(options?: {
       return
     }
 
-    if (data.session?.access_token && fromCheckout && subscriptionId) {
-      const verified = await verifyCheckoutSubscription(data.session.access_token, subscriptionId)
-      if (verified.status === 'failed') {
-        console.warn('[Pricing] checkout verify failed', { subscriptionId })
-        checkoutReturnHint.value = 'failed'
-      } else {
-        // 再对账一次；确认 Pro 后终态 signOut
-        const sub = await loadUserSubscription(data.session.access_token)
-        if (sub.status === 'ok' && sub.isPro) {
-          checkoutReturnHint.value = null
-          await signOutAfterCheckoutTerminal()
-          return
-        }
-        checkoutReturnHint.value = 'pending'
-        checkoutPollTimer = setTimeout(() => {
-          checkoutPollTimer = null
-          void (async () => {
-            const token = accessToken.value
-            if (!token) return
-            const again = await loadUserSubscription(token)
-            if (again.status === 'ok' && again.isPro) {
-              checkoutReturnHint.value = null
-              await signOutAfterCheckoutTerminal()
-            }
-          })()
-        }, 2500)
-      }
+    if (data.session?.access_token && fromCheckout && checkoutSubscriptionId) {
+      await runCheckoutConfirmAttempt()
     }
   } catch (err) {
     console.warn('[Pricing] session load failed', err)
+    // 结账路径：保留 subscription_id；有 token 才按瞬态重试，勿清 id 冒充 failed
+    if (fromCheckout && checkoutSubscriptionId) {
+      if (!accessToken.value) {
+        checkoutReturnHint.value = 'need_session'
+        return
+      }
+      checkoutReturnHint.value = 'pending'
+      checkoutConfirmAttempts += 1
+      const delay = nextCheckoutConfirmDelayMs(checkoutConfirmAttempts)
+      if (delay == null) {
+        checkoutReturnHint.value = 'failed'
+      } else {
+        scheduleCheckoutConfirmRetry(delay)
+      }
+      return
+    }
     loadFailed.value = true
     customerUserId.value = null
     accessToken.value = null
@@ -380,10 +453,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
-  if (checkoutPollTimer) {
-    clearTimeout(checkoutPollTimer)
-    checkoutPollTimer = null
-  }
+  clearCheckoutPollTimer()
 })
 </script>
 

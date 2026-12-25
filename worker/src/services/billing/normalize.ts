@@ -54,6 +54,30 @@ export function isDodoAccessActive(status: SubscriptionStatus): boolean {
   return status === 'active'
 }
 
+/**
+ * 本地终态撤销：全额退款 / 争议败诉·接受后 expire。
+ * 对账与后续 active/renewed 投影不得复活 Pro。
+ */
+export const LOCAL_REVOKE_TERMINAL_PROVIDER_STATUSES = new Set([
+  'refunded',
+  'dispute.lost',
+  'dispute.accepted'
+])
+
+export function isLocallyRevokedTerminal(
+  row: Pick<
+    { status?: string | null; provider_status?: string | null },
+    'status' | 'provider_status'
+  >
+): boolean {
+  if (row.status !== 'expired') return false
+  const providerStatus = row.provider_status
+  return (
+    typeof providerStatus === 'string' &&
+    LOCAL_REVOKE_TERMINAL_PROVIDER_STATUSES.has(providerStatus)
+  )
+}
+
 export function snapshotToSubscriptionRecord(
   snapshot: DodoSubscriptionSnapshot,
   userId: string,

@@ -23,6 +23,8 @@ import {
 import {
   expireSubscriptionPatch,
   extractYivenoUserId,
+  isDodoAccessActive,
+  isLocallyRevokedTerminal,
   snapshotToSubscriptionRecord
 } from './normalize'
 import { hashWebhookPayload, type DodoWebhookEvent } from './dodo-webhook'
@@ -146,16 +148,50 @@ async function applySubscriptionEvent(
   if (unknown) return unknown
 
   const existing = await getSubscriptionByProviderId(env, snapshot.id)
+  const record = snapshotToSubscriptionRecord(snapshot, userId, 'dodo_webhook')
+
+  // 终态撤销优先：退款 / 争议后不得被 renewed/active 刷回 Pro
+  if (
+    existing &&
+    isLocallyRevokedTerminal(existing) &&
+    isDodoAccessActive(record.status ?? 'expired')
+  ) {
+    info('[Billing] 本地终态撤销，忽略复活事件', {
+      eventType: event.eventType,
+      eventId: event.eventId,
+      subscriptionId: snapshot.id,
+      providerStatus: existing.provider_status
+    })
+    return { reason: 'locally_revoked', userId }
+  }
+
   if (
     existing?.last_verified_at &&
     event.occurredAt &&
     Date.parse(event.occurredAt) < Date.parse(existing.last_verified_at)
   ) {
+    // checkout/verify 墙钟抢跑：已 dodo_verify 写入 active 时，subscription.active 仍 applied 无 reason，以免吞欢迎信
+    if (
+      event.eventType === 'subscription.active' &&
+      existing.status === 'active' &&
+      existing.source === 'dodo_verify'
+    ) {
+      await upsertSubscription(env, {
+        ...record,
+        // 翻成 webhook 源，避免后续同路径重复触发欢迎信
+        source: 'dodo_webhook'
+      })
+      info('[Billing] checkout/verify 已写入，webhook active 幂等放行（保留欢迎信）', {
+        eventId: event.eventId,
+        subscriptionId: snapshot.id,
+        userId
+      })
+      return { userId }
+    }
     info('[Billing] 乱序事件已忽略', { eventId: event.eventId, subscriptionId: snapshot.id })
     return { reason: 'stale_event', userId }
   }
 
-  const record = snapshotToSubscriptionRecord(snapshot, userId, 'dodo_webhook')
   await upsertSubscription(env, record)
   info('[Billing] 订阅投影已更新', {
     eventType: event.eventType,
