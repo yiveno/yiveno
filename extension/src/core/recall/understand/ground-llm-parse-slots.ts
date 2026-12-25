@@ -9,6 +9,7 @@ import {
   RECALL_BEHAVIOR_LEXICON,
   RECALL_OBJECT_TYPE_LEXICON,
   RECALL_TIME_LEXICON,
+  salvageEmotionFitPhrasesFromClue,
   type RecallRelativeTimeLabel
 } from '@/core/recall/parse-recall-clue-lexicon'
 import type { RecallBehaviorHint, RecallObjectType } from '@/core/recall/parse-recall-clue-types'
@@ -183,6 +184,32 @@ function groundFuzzyChineseTimeFallback(
  * 无线索词面时才回退模型提议；再无则中文糊时间兜底。
  * 仅有公历年份或 soft「old」、无相对时间词面时，丢弃模型 timeLabel。
  */
+/** 相对时间词与入库/收藏动词同现 → 「今天存的」类锚，不是处境框里的「今天心情」。 */
+const VAULT_RELATIVE_TIME_ANCHOR_PATTERNS: readonly RegExp[] = [
+  /(?:今天|今日)(?:存|保存|收藏|刚存|刚保存)/,
+  /(?:昨天|前天|上周|last week|yesterday).{0,12}(?:存|保存|收藏)/,
+  /\b(?:saved|stored|bookmarked|collected)\b/i,
+  /(?:存|保存|收藏)过/
+]
+
+/**
+ * 规则 / 接地共用：线索含处境情绪且仅有「今天」类状态框时，不得把 today 当地入库硬筛。
+ * 与 map 层「fitContext 非空且模型 timeLabel 空 → 不覆写词典时间」同口径（规则路径无 fitContext 时用 salvage 判定）。
+ */
+export function shouldSuppressLexiconTimeBindingForStatusFraming(
+  clue: string,
+  timeLabel: RecallRelativeTimeLabel | undefined
+): boolean {
+  if (timeLabel !== 'today') {
+    return false
+  }
+  if (salvageEmotionFitPhrasesFromClue(clue).length === 0) {
+    return false
+  }
+  const normalized = normalizeRecallText(clue)
+  return !VAULT_RELATIVE_TIME_ANCHOR_PATTERNS.some(pattern => pattern.test(normalized))
+}
+
 export function groundTimeLabel(
   clue: string,
   proposed: RecallRelativeTimeLabel | null | undefined

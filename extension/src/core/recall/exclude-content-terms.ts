@@ -96,7 +96,9 @@ const UNCERTAIN_NEGATION_PATTERNS: RegExp[] = [
   /\bdon't (?:know|remember)\b/i,
   /\bdo not (?:know|remember)\b/i,
   /\bmaybe not\b/i,
-  /\bnot sure if\b/i
+  /\bnot sure if\b/i,
+  /不记得/,
+  /不确定/
 ]
 
 /**
@@ -104,6 +106,9 @@ const UNCERTAIN_NEGATION_PATTERNS: RegExp[] = [
  * 捕获组 = 被排除的名词短语；无法匹配则**不猜**排除范围。
  */
 const EXPLICIT_EXCLUDE_SPAN_PATTERNS: RegExp[] = [
+  /不要(.+?)那个$/u,
+  /除了(.+?)那个$/u,
+  /不是(.+?)那个$/u,
   /,\s*not the\s+(.+)$/i,
   /\bnot the\s+(.+)$/i,
   /\bnot a\s+(.+)$/i,

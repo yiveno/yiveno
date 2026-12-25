@@ -8,6 +8,11 @@
 import { applyRuleExcludeToContentTerms } from '@/core/recall/exclude-content-terms'
 import { normalizeRecallText } from '@/core/recall/keyword-filter'
 import {
+  clueHasObjectTypeFormUncertainty,
+  dropMisleadingNoteContentTerm,
+  shouldSuppressLexiconTimeBindingForStatusFraming
+} from '@/core/recall/understand/ground-llm-parse-slots'
+import {
   isYearScaleTimeSurfaceBlockedBySeason,
   RECALL_BEHAVIOR_LEXICON,
   RECALL_CHINESE_CONTENT_FRAMING_PREFIXES,
@@ -494,8 +499,6 @@ export function parseRecallClue(
   const rawContentTerms = normalizeRulesContentTerms(extractContentTerms(residue))
 
   const timeLabel = timeHits.values[0]
-  const timeRange = timeLabel ? resolveRelativeTimeRange(timeLabel, nowMs) : undefined
-  const timeConfidence = timeLabel ? timeConfidenceForRelativeLabel(timeLabel) : undefined
   let objectTypes = objectHits.values as RecallObjectType[]
   let behaviorHints = behaviorHits.values as RecallBehaviorHint[]
   const noteHint = noteHits.values.length > 0 ? true : undefined
@@ -508,6 +511,11 @@ export function parseRecallClue(
   objectTypes = reinforceSongObjectType(normalized, objectTypes)
   // 「recently collected」若时间词先占 recently，仍补 recently_saved
   behaviorHints = reinforceRecentlySavedBehavior(normalized, behaviorHints)
+
+  // 形式不确定套话：与 LLM grounding 同规，不堆叠 objectTypes / typeAnchor
+  if (clueHasObjectTypeFormUncertainty(raw)) {
+    objectTypes = []
+  }
 
   // 明确排除跨度 → excludeContentTerms；否则仅剥孤立否定标记，不猜排除范围
   const { contentTerms: excludedTerms, excludeContentTerms } = applyRuleExcludeToContentTerms(
@@ -523,8 +531,23 @@ export function parseRecallClue(
       contentTerms = contentTerms.filter(term => !compounds.has(normalizeRecallText(term)))
     }
   }
+  contentTerms = dropMisleadingNoteContentTerm(normalized, contentTerms)
 
-  const hasTime = Boolean(timeRange)
+  let timeLabelForSuppress = timeLabel
+  if (
+    timeLabelForSuppress &&
+    shouldSuppressLexiconTimeBindingForStatusFraming(raw, timeLabelForSuppress)
+  ) {
+    timeLabelForSuppress = undefined
+  }
+  const effectiveTimeRange = timeLabelForSuppress
+    ? resolveRelativeTimeRange(timeLabelForSuppress, nowMs)
+    : undefined
+  const effectiveTimeConfidence = timeLabelForSuppress
+    ? timeConfidenceForRelativeLabel(timeLabelForSuppress)
+    : undefined
+
+  const hasTime = Boolean(effectiveTimeRange)
   const hasObject = objectTypes.length > 0
   const hasBehavior = behaviorHints.length > 0
   const hasNote = noteHint === true
@@ -542,8 +565,8 @@ export function parseRecallClue(
       hasNote,
       hasContent
     }),
-    ...(timeRange ? { timeRange } : {}),
-    ...(timeConfidence ? { timeConfidence } : {}),
+    ...(effectiveTimeRange ? { timeRange: effectiveTimeRange } : {}),
+    ...(effectiveTimeConfidence ? { timeConfidence: effectiveTimeConfidence } : {}),
     ...(hasObject ? { objectTypes } : {}),
     ...(typeAnchor ? { typeAnchor } : {}),
     ...(hasBehavior ? { behaviorHints } : {}),

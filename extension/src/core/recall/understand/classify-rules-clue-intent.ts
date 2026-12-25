@@ -25,6 +25,7 @@ import {
 } from '@/core/recall/non-recall-clue-surfaces'
 import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
 import type { StickyReplyLanguage } from '@/core/recall/understand/resolve-reply-language'
+import { shouldReclassifyQuestionAsRecall } from '@/core/recall/understand/reclassify-question-as-recall'
 
 /** 规则路径可产出的非召回意图（不含 recall）。 */
 export type RulesClueIntent = 'chitchat' | 'question' | 'instruction'
@@ -59,6 +60,25 @@ function objectTypesEmpty(parsed: ParsedRecallClue): boolean {
   return !parsed.objectTypes || parsed.objectTypes.length === 0
 }
 
+/** 召回问句护栏：与 LLM map 同用 shouldReclassifyQuestionAsRecall，避免误拦库内找回。 */
+function questionUnlessRecallClue(
+  clue: string,
+  parsed: ParsedRecallClue,
+  reply: string,
+  signal: RulesClueIntentResult['signal']
+): RulesClueIntentResult | null {
+  if (
+    shouldReclassifyQuestionAsRecall({
+      clue,
+      intent: 'question',
+      contentTerms: parsed.contentTerms
+    })
+  ) {
+    return null
+  }
+  return { intent: 'question', assistantReply: reply, signal }
+}
+
 /**
  * 规则路径最小意图判断。
  * @param clue 调用方保证已 trim 的原始线索
@@ -75,12 +95,12 @@ export function classifyRulesClueIntent(
 
   // 1) 问号 + 无对象类型 → question
   if ((clue.endsWith('?') || clue.endsWith('？')) && objectTypesEmpty(parsed)) {
-    return { intent: 'question', assistantReply: reply, signal: 'question_mark' }
+    return questionUnlessRecallClue(clue, parsed, reply, 'question_mark')
   }
 
   // 2) 问题类英文词面 → question
   if (clueHasAnySurface(clue, NON_RECALL_QUESTION_SURFACES)) {
-    return { intent: 'question', assistantReply: reply, signal: 'question_surface' }
+    return questionUnlessRecallClue(clue, parsed, reply, 'question_surface')
   }
 
   // 3) 情绪类词面 → chitchat（须先于发令/生活谓词）

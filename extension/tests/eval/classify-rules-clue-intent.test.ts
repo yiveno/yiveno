@@ -141,10 +141,9 @@ describe('classifyRulesClueIntent', () => {
     }
   })
 
-  it('已知边缘：仅时间问号召回问被判 question', () => {
-    // 已知边缘：失败路径的诚实降级回复比一次可能错误的检索可接受
+  it('找回锚 + 内容词问句：不误拦（shouldReclassifyQuestionAsRecall）', () => {
     const result = judge('昨天那个东西是什么？')
-    expect(result?.intent).toBe('question')
+    expect(result).toBeNull()
   })
 
   it('回复语言跟随线索语言', () => {
