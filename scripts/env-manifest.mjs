@@ -21,6 +21,7 @@ export const SHARED_OPTIONAL_KEYS = Object.freeze([
   'GROQ_API_KEY',
   'DEEPINFRA_API_KEY',
   'CLOUDFLARE_API_TOKEN',
+  'CLOUDFLARE_AI_GATEWAY_TOKEN',
   'TURNSTILE_SECRET_KEY',
   'AI_HOSTED_QUOTA_EXEMPT_USER_IDS',
   'ALIYUN_DM_ACCESS_KEY_ID',
@@ -325,6 +326,12 @@ const KEY_META_OVERRIDES = Object.freeze({
     category: 'secret',
     targets: 'profile optional（eval / Workers AI）',
     authority: '本地源文件；Workers AI Read；eval harness 用，不进生产 Worker secrets'
+  },
+  CLOUDFLARE_AI_GATEWAY_TOKEN: {
+    category: 'secret',
+    targets: 'profile optional（运维 / AI Gateway API）',
+    authority:
+      '本地钥匙串；Cloudflare API Token（AI Gateway 日志读写/删除等运维）；不进 Worker secrets、不进运行时注入'
   },
   MEDIA_R2_ACCESS_KEY_ID: {
     category: 'secret',
