@@ -11,6 +11,7 @@ import {
 } from '@/core/memory/note-entry'
 import { AssetGenerationInvalidatedError } from '@/application/sync/asset-generation-invalidated-error'
 import {
+  listAliveNotesForMemoryItem,
   refreshNoteProjectionForAnchor,
   synthesizeFromLegacyProjection
 } from '@/application/memory/note-timeline-service'
@@ -183,7 +184,8 @@ export async function synthesizeLegacyProjectionsAfterPull(ownerId: string): Pro
       ownerId,
       anchor: { kind: 'bookmark_url', url: ann.url, urlKey: ann.urlKey },
       legacyBody: ann.deletedAt != null ? null : ann.note,
-      legacyUpdatedAt: ann.updatedAt
+      legacyUpdatedAt: ann.updatedAt,
+      ...(ann.deletedAt != null ? { legacyNoteClearedAt: ann.deletedAt } : {})
     })
     if (result.action === 'appended' || result.action === 'tombstoned_latest') {
       synthesized += 1
@@ -195,6 +197,10 @@ export async function synthesizeLegacyProjectionsAfterPull(ownerId: string): Pro
     if (item.type !== 'text_excerpt') continue
     // 无投影变更痕迹且无附注时跳过（tombstone 合成需「有过投影」；空附注 + 无节点 = noop）
     const note = item.clues.note?.trim() || null
+    if (!note) {
+      const alive = await listAliveNotesForMemoryItem(item)
+      if (alive.length > 0) continue
+    }
     const result = await synthesizeFromLegacyProjection({
       ownerId,
       anchor: { kind: 'memory_item', memoryItemId: item.id },

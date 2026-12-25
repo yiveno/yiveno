@@ -281,7 +281,8 @@ describe('note-timeline-service', () => {
       ownerId: OWNER,
       anchor: { kind: 'memory_item', memoryItemId: created.item.id },
       legacyBody: null,
-      legacyUpdatedAt: '2026-03-01T00:00:00.000Z'
+      legacyUpdatedAt: '2026-03-01T00:00:00.000Z',
+      legacyNoteClearedAt: '2026-03-01T00:00:00.000Z'
     })
     expect(cleared.action).toBe('tombstoned_latest')
     const afterClear = await listAliveNoteEntriesForAnchor({
@@ -290,6 +291,30 @@ describe('note-timeline-service', () => {
     })
     expect(afterClear).toHaveLength(1)
     expect(afterClear[0]?.body).toBe('v1')
+  })
+
+  it('P1-5：改标题不误判附注墓碑', async () => {
+    const excerpt = await memoryItemRepository.createTextExcerpt({
+      payload: { selectedText: 't', pageTitle: '' },
+      captureEntry: 'manual'
+    })
+    await appendNoteEntry({
+      ownerId: OWNER,
+      anchor: { kind: 'memory_item', memoryItemId: excerpt.item.id },
+      body: 'keep',
+      origin: 'user_detail',
+      createdAt: '2026-05-01T00:00:00.000Z',
+      updatedAt: '2026-05-01T00:00:00.000Z'
+    })
+    await memoryItemRepository.updateTitle(excerpt.item.id, 'renamed')
+    const item = await memoryItemRepository.getById(excerpt.item.id)
+    const synth = await synthesizeFromLegacyProjection({
+      ownerId: OWNER,
+      anchor: { kind: 'memory_item', memoryItemId: excerpt.item.id },
+      legacyBody: null,
+      legacyUpdatedAt: item!.updatedAt
+    })
+    expect(synth.action).toBe('noop')
   })
 
   it('摘录投影合成：新增 / 改写 / 清空 / 重复 pull 不复制；与书签互不干扰', async () => {
@@ -337,7 +362,8 @@ describe('note-timeline-service', () => {
       ownerId: OWNER,
       anchor: { kind: 'memory_item', memoryItemId: excerpt.item.id },
       legacyBody: null,
-      legacyUpdatedAt: '2026-04-03T00:00:00.000Z'
+      legacyUpdatedAt: '2026-04-03T00:00:00.000Z',
+      legacyNoteClearedAt: '2026-04-03T00:00:00.000Z'
     })
     expect(cleared.action).toBe('tombstoned_latest')
     const after = await listAliveNoteEntriesForAnchor({

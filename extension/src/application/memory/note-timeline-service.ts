@@ -400,6 +400,7 @@ export async function synthesizeFromLegacyProjection(input: {
   anchor: NoteTimelineAnchor
   legacyBody: string | null
   legacyUpdatedAt: string
+  legacyNoteClearedAt?: string
 }): Promise<{ action: 'noop' | 'appended' | 'tombstoned_latest'; entry: NoteEntry | null }> {
   const alive = await listAliveNoteEntriesForAnchor({
     ownerId: input.ownerId,
@@ -412,18 +413,19 @@ export async function synthesizeFromLegacyProjection(input: {
     if (latest == null) {
       return { action: 'noop', entry: null }
     }
-    if (input.legacyUpdatedAt <= latest.updatedAt) {
+    const clearAt = input.legacyNoteClearedAt
+    if (clearAt == null || clearAt <= latest.updatedAt) {
       return { action: 'noop', entry: null }
     }
     const tomb = await noteEntryRepository.writeTombstone({
       id: latest.id,
       ownerId: input.ownerId,
-      updatedAt: input.legacyUpdatedAt
+      updatedAt: clearAt
     })
     await refreshNoteProjectionForAnchor({
       ownerId: input.ownerId,
       anchor: input.anchor,
-      updatedAt: input.legacyUpdatedAt
+      updatedAt: clearAt
     })
     return { action: 'tombstoned_latest', entry: tomb }
   }
