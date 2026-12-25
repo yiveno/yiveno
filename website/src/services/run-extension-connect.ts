@@ -5,12 +5,17 @@
  *
  * 不变量：跨 Tab 互斥（navigator.locks）+ 请求 nonce，保证 device-register 只调一次；
  * 回滚只撤本次 nonce 签发的票。
+ *
+ * 后到 Tab：锁 ifAvailable → busy 时不二次 register；等先到放锁（或单 Tab 回退等
+ * in-flight 结束）后 STATUS_PROBE——同账号 → ok；异账号 → account_mismatch；
+ * 不可达 / 未登录 / 旧回包无 userId → failed（不得误判成功）。
  */
 
 import { getSession } from './auth'
 import {
   clearExtensionConnectParams,
   extractProfileFromUserMetadata,
+  probeExtensionAuthStatus,
   registerAndHandoffDeviceToExtension,
   primeExtensionConnectPending
 } from './extension-auth-handoff'
@@ -23,6 +28,9 @@ const EXTENSION_CONNECT_LOCK_NAME = 'yiveno-extension-connect'
 
 /** 单 Tab 回退锁（无 navigator.locks 时）。 */
 let connectInFlight = false
+
+/** 无 locks 时后到 Tab 等待先到结束的轮询间隔。 */
+const IN_FLIGHT_WAIT_POLL_MS = 50
 
 /** 测试用：复位单 Tab 锁。 */
 export function resetExtensionConnectInFlightForTests(): void {
@@ -55,6 +63,71 @@ async function runWithConnectMutex<T>(task: () => Promise<T>): Promise<T | 'busy
   } finally {
     connectInFlight = false
   }
+}
+
+/**
+ * 据扩展 STATUS_PROBE 真实 userId 判定：同账号成功 / 异账号冲突 / 其余失败。
+ * 禁止只看本页 session 猜测；旧回包无 userId → signed_out → failed。
+ */
+async function decideConnectFromExtensionProbe(
+  extensionId: string
+): Promise<ExtensionConnectStatus> {
+  const session = await getSession()
+  if (!session?.access_token || !session.user?.id) {
+    clearExtensionConnectParams()
+    return 'no_session'
+  }
+
+  let probed = await probeExtensionAuthStatus(extensionId, session.user.id)
+  if (probed.kind === 'unreachable') {
+    console.warn('[ExtensionConnect] busy 后首次 probe unreachable，400ms 重试')
+    await new Promise<void>(resolve => {
+      globalThis.setTimeout(resolve, 400)
+    })
+    probed = await probeExtensionAuthStatus(extensionId, session.user.id)
+  }
+
+  if (probed.kind === 'same_account') {
+    console.warn('[ExtensionConnect] 后到 Tab：扩展已是同一账号，视为接通成功')
+    clearExtensionConnectParams()
+    return 'ok'
+  }
+  if (probed.kind === 'other_account') {
+    console.warn('[ExtensionConnect] 后到 Tab：扩展已是其它账号', {
+      extensionUserId: probed.userId,
+      websiteUserId: session.user.id
+    })
+    clearExtensionConnectParams()
+    return 'account_mismatch'
+  }
+
+  console.warn('[ExtensionConnect] 后到 Tab：probe 非同账号，保持失败', {
+    kind: probed.kind
+  })
+  clearExtensionConnectParams()
+  return 'failed'
+}
+
+/**
+ * 锁 busy 后：等先到放锁（不抢 register），再 STATUS_PROBE。
+ * 注册路径仍用 ifAvailable；此处仅等待 + 只读判定。
+ */
+async function resolveBusyAfterPeerConnect(extensionId: string): Promise<ExtensionConnectStatus> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+  if (locks && typeof locks.request === 'function') {
+    // 无 ifAvailable：排队等先到放锁，再只读 probe（不进入 register）
+    return locks.request(EXTENSION_CONNECT_LOCK_NAME, { mode: 'exclusive' }, async () => {
+      return decideConnectFromExtensionProbe(extensionId)
+    })
+  }
+
+  // 单 Tab 回退：等 in-flight 结束再 probe
+  while (connectInFlight) {
+    await new Promise<void>(resolve => {
+      globalThis.setTimeout(resolve, IN_FLIGHT_WAIT_POLL_MS)
+    })
+  }
+  return decideConnectFromExtensionProbe(extensionId)
 }
 
 /**
@@ -112,7 +185,7 @@ export async function runExtensionConnectFromWebsite(
     })
 
     if (outcome === 'busy') {
-      return 'busy'
+      return resolveBusyAfterPeerConnect(trimmed)
     }
     return outcome
   } catch (error) {

@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { getSessionMock, mintAndHandoffMock, primeMock, clearPendingMock } = vi.hoisted(() => ({
-  getSessionMock: vi.fn(),
-  mintAndHandoffMock: vi.fn(),
-  primeMock: vi.fn(),
-  clearPendingMock: vi.fn()
-}))
+const { getSessionMock, mintAndHandoffMock, primeMock, clearPendingMock, probeMock } = vi.hoisted(
+  () => ({
+    getSessionMock: vi.fn(),
+    mintAndHandoffMock: vi.fn(),
+    primeMock: vi.fn(),
+    clearPendingMock: vi.fn(),
+    probeMock: vi.fn()
+  })
+)
 
 vi.mock('./auth', () => ({
   getSession: getSessionMock
@@ -15,13 +18,64 @@ vi.mock('./extension-auth-handoff', () => ({
   clearExtensionConnectParams: clearPendingMock,
   extractProfileFromUserMetadata: () => ({}),
   registerAndHandoffDeviceToExtension: mintAndHandoffMock,
-  primeExtensionConnectPending: primeMock
+  primeExtensionConnectPending: primeMock,
+  probeExtensionAuthStatus: probeMock
 }))
 
 import {
   resetExtensionConnectInFlightForTests,
   runExtensionConnectFromWebsite
 } from './run-extension-connect'
+
+const USER_ID = '11111111-1111-4111-8111-111111111111'
+
+function stubSession(userId = USER_ID): void {
+  getSessionMock.mockResolvedValue({
+    access_token: 'at',
+    user: { id: userId, email: 'a@b.com' }
+  })
+}
+
+/** ifAvailable 互斥 stub：持锁中第二路立刻 null；可另开等待队列模拟后到 Tab 等锁。 */
+function stubLocksIfAvailableWithWaiters(): {
+  request: ReturnType<typeof vi.fn>
+  releaseFirst: () => void
+  firstGate: Promise<void>
+} {
+  let held = false
+  const waiters: Array<() => void> = []
+  let releaseFirst!: () => void
+  const firstGate = new Promise<void>(resolve => {
+    releaseFirst = resolve
+  })
+  const request = vi.fn(
+    async (
+      _name: string,
+      options: { ifAvailable?: boolean } | undefined,
+      callback: (lock: { name: string } | null) => Promise<unknown>
+    ) => {
+      const ifAvailable = Boolean(options && options.ifAvailable)
+      if (ifAvailable && held) {
+        return callback(null)
+      }
+      if (!ifAvailable && held) {
+        await new Promise<void>(resolve => {
+          waiters.push(resolve)
+        })
+      }
+      held = true
+      try {
+        return await callback({ name: 'yiveno-extension-connect' })
+      } finally {
+        held = false
+        const next = waiters.shift()
+        if (next) next()
+      }
+    }
+  )
+  vi.stubGlobal('navigator', { locks: { request } })
+  return { request, releaseFirst, firstGate }
+}
 
 describe('runExtensionConnectFromWebsite', () => {
   beforeEach(() => {
@@ -45,10 +99,7 @@ describe('runExtensionConnectFromWebsite', () => {
   })
 
   it('device handoff ok → ok；透传 connectNonce', async () => {
-    getSessionMock.mockResolvedValue({
-      access_token: 'at',
-      user: { id: '11111111-1111-4111-8111-111111111111', email: 'a@b.com' }
-    })
+    stubSession()
     mintAndHandoffMock.mockResolvedValue({ status: 'ok' })
     const status = await runExtensionConnectFromWebsite('ext-id-1')
     expect(status).toBe('ok')
@@ -56,17 +107,14 @@ describe('runExtensionConnectFromWebsite', () => {
     expect(mintAndHandoffMock).toHaveBeenCalledWith(
       expect.objectContaining({
         websiteAccessToken: 'at',
-        userId: '11111111-1111-4111-8111-111111111111',
+        userId: USER_ID,
         connectNonce: expect.any(String)
       })
     )
   })
 
   it('扩展已是其它账号 → account_mismatch（不清官网会话）', async () => {
-    getSessionMock.mockResolvedValue({
-      access_token: 'at',
-      user: { id: '11111111-1111-4111-8111-111111111111' }
-    })
+    stubSession()
     mintAndHandoffMock.mockResolvedValue({ status: 'account_mismatch' })
     const status = await runExtensionConnectFromWebsite('ext-id-1')
     expect(status).toBe('account_mismatch')
@@ -74,10 +122,7 @@ describe('runExtensionConnectFromWebsite', () => {
   })
 
   it('device_token_rejected → 透传专属状态', async () => {
-    getSessionMock.mockResolvedValue({
-      access_token: 'at',
-      user: { id: '11111111-1111-4111-8111-111111111111' }
-    })
+    stubSession()
     mintAndHandoffMock.mockResolvedValue({
       status: 'failed',
       error: 'device_token_rejected'
@@ -87,71 +132,118 @@ describe('runExtensionConnectFromWebsite', () => {
     expect(clearPendingMock).toHaveBeenCalled()
   })
 
-  it('P0-20：无 locks 时并发第二路 busy，device-register 只调一次', async () => {
-    let releaseFirst!: () => void
-    const firstGate = new Promise<void>(resolve => {
-      releaseFirst = resolve
-    })
-    getSessionMock.mockResolvedValue({
-      access_token: 'at',
-      user: { id: '11111111-1111-4111-8111-111111111111' }
-    })
+  it('多 Tab：同账号已连接（锁 busy 后 STATUS_PROBE）→ ok，不误报失败', async () => {
+    const { releaseFirst, firstGate } = stubLocksIfAvailableWithWaiters()
+    stubSession()
     mintAndHandoffMock.mockImplementation(async () => {
       await firstGate
       return { status: 'ok' }
     })
-
-    const first = runExtensionConnectFromWebsite('ext-id-1')
-    await vi.waitFor(() => expect(mintAndHandoffMock).toHaveBeenCalledTimes(1))
-    const second = await runExtensionConnectFromWebsite('ext-id-2')
-    expect(second).toBe('busy')
-    expect(mintAndHandoffMock).toHaveBeenCalledTimes(1)
-
-    releaseFirst()
-    expect(await first).toBe('ok')
-  })
-
-  it('P0-20：navigator.locks ifAvailable 互斥，第二路 busy', async () => {
-    let held = false
-    const request = vi.fn(
-      async (
-        _name: string,
-        options: { ifAvailable?: boolean },
-        callback: (lock: { name: string } | null) => Promise<unknown>
-      ) => {
-        if (options.ifAvailable && held) {
-          return callback(null)
-        }
-        held = true
-        try {
-          return await callback({ name: 'yiveno-extension-connect' })
-        } finally {
-          held = false
-        }
-      }
-    )
-    vi.stubGlobal('navigator', { locks: { request } })
-
-    let releaseFirst!: () => void
-    const firstGate = new Promise<void>(resolve => {
-      releaseFirst = resolve
-    })
-    getSessionMock.mockResolvedValue({
-      access_token: 'at',
-      user: { id: '11111111-1111-4111-8111-111111111111' }
-    })
-    mintAndHandoffMock.mockImplementation(async () => {
-      await firstGate
-      return { status: 'ok' }
-    })
+    probeMock.mockResolvedValue({ kind: 'same_account', userId: USER_ID })
 
     const first = runExtensionConnectFromWebsite('ext-a')
     await vi.waitFor(() => expect(mintAndHandoffMock).toHaveBeenCalledTimes(1))
-    const second = await runExtensionConnectFromWebsite('ext-b')
-    expect(second).toBe('busy')
-    expect(mintAndHandoffMock).toHaveBeenCalledTimes(1)
+    const secondPromise = runExtensionConnectFromWebsite('ext-b')
+    // 后到 Tab 等先到放锁；放锁后 probe 同账号 → ok
     releaseFirst()
     expect(await first).toBe('ok')
+    expect(await secondPromise).toBe('ok')
+    expect(mintAndHandoffMock).toHaveBeenCalledTimes(1)
+    expect(probeMock).toHaveBeenCalledWith('ext-b', USER_ID)
+    expect(clearPendingMock).toHaveBeenCalled()
+  })
+
+  it('多 Tab：busy 后 probe 异账号 → account_mismatch（不得合成成功）', async () => {
+    const { releaseFirst, firstGate } = stubLocksIfAvailableWithWaiters()
+    stubSession()
+    mintAndHandoffMock.mockImplementation(async () => {
+      await firstGate
+      return { status: 'ok' }
+    })
+    probeMock.mockResolvedValue({ kind: 'other_account', userId: 'other-user' })
+
+    const first = runExtensionConnectFromWebsite('ext-a')
+    await vi.waitFor(() => expect(mintAndHandoffMock).toHaveBeenCalledTimes(1))
+    const secondPromise = runExtensionConnectFromWebsite('ext-b')
+    releaseFirst()
+    expect(await first).toBe('ok')
+    expect(await secondPromise).toBe('account_mismatch')
+    expect(mintAndHandoffMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('多 Tab：busy 后真失败（unreachable）→ failed，不得吞错', async () => {
+    const { releaseFirst, firstGate } = stubLocksIfAvailableWithWaiters()
+    stubSession()
+    mintAndHandoffMock.mockImplementation(async () => {
+      await firstGate
+      return { status: 'failed', error: 'handoff_failed' }
+    })
+    probeMock.mockResolvedValue({ kind: 'unreachable' })
+
+    const first = runExtensionConnectFromWebsite('ext-a')
+    await vi.waitFor(() => expect(mintAndHandoffMock).toHaveBeenCalledTimes(1))
+    const secondPromise = runExtensionConnectFromWebsite('ext-b')
+    releaseFirst()
+    expect(await first).toBe('failed')
+    expect(await secondPromise).toBe('failed')
+  })
+
+  it('多 Tab：旧 probe 无 userId（signed_out）→ failed，不误判成功', async () => {
+    const { releaseFirst, firstGate } = stubLocksIfAvailableWithWaiters()
+    stubSession()
+    mintAndHandoffMock.mockImplementation(async () => {
+      await firstGate
+      return { status: 'ok' }
+    })
+    // 旧扩展 / 无账号字段：probe 解析为 signed_out
+    probeMock.mockResolvedValue({ kind: 'signed_out' })
+
+    const first = runExtensionConnectFromWebsite('ext-a')
+    await vi.waitFor(() => expect(mintAndHandoffMock).toHaveBeenCalledTimes(1))
+    const secondPromise = runExtensionConnectFromWebsite('ext-b')
+    releaseFirst()
+    expect(await first).toBe('ok')
+    expect(await secondPromise).toBe('failed')
+  })
+
+  it('P0-20：无 locks 时并发第二路等先到结束后 probe；device-register 只调一次', async () => {
+    let releaseFirst!: () => void
+    const firstGate = new Promise<void>(resolve => {
+      releaseFirst = resolve
+    })
+    stubSession()
+    mintAndHandoffMock.mockImplementation(async () => {
+      await firstGate
+      return { status: 'ok' }
+    })
+    probeMock.mockResolvedValue({ kind: 'same_account', userId: USER_ID })
+
+    const first = runExtensionConnectFromWebsite('ext-id-1')
+    await vi.waitFor(() => expect(mintAndHandoffMock).toHaveBeenCalledTimes(1))
+    const secondPromise = runExtensionConnectFromWebsite('ext-id-2')
+    releaseFirst()
+    expect(await first).toBe('ok')
+    expect(await secondPromise).toBe('ok')
+    expect(mintAndHandoffMock).toHaveBeenCalledTimes(1)
+    expect(probeMock).toHaveBeenCalled()
+  })
+
+  it('P0-20：navigator.locks ifAvailable 互斥，第二路不二次 register', async () => {
+    const { request, releaseFirst, firstGate } = stubLocksIfAvailableWithWaiters()
+    stubSession()
+    mintAndHandoffMock.mockImplementation(async () => {
+      await firstGate
+      return { status: 'ok' }
+    })
+    probeMock.mockResolvedValue({ kind: 'same_account', userId: USER_ID })
+
+    const first = runExtensionConnectFromWebsite('ext-a')
+    await vi.waitFor(() => expect(mintAndHandoffMock).toHaveBeenCalledTimes(1))
+    const secondPromise = runExtensionConnectFromWebsite('ext-b')
+    releaseFirst()
+    expect(await first).toBe('ok')
+    expect(await secondPromise).toBe('ok')
+    expect(mintAndHandoffMock).toHaveBeenCalledTimes(1)
     expect(request).toHaveBeenCalled()
   })
 
@@ -161,47 +253,22 @@ describe('runExtensionConnectFromWebsite', () => {
     expect(clearPendingMock).toHaveBeenCalled()
   })
 
-  it('P0：AuthCallback / LoginForm 两入口经锁互斥', async () => {
-    let held = false
-    const request = vi.fn(
-      async (
-        _name: string,
-        options: { ifAvailable?: boolean },
-        callback: (lock: { name: string } | null) => Promise<unknown>
-      ) => {
-        if (options.ifAvailable && held) {
-          return callback(null)
-        }
-        held = true
-        try {
-          return await callback({ name: 'yiveno-extension-connect' })
-        } finally {
-          held = false
-        }
-      }
-    )
-    vi.stubGlobal('navigator', { locks: { request } })
-
-    let releaseAuthCallback!: () => void
-    const authCallbackGate = new Promise<void>(resolve => {
-      releaseAuthCallback = resolve
-    })
-    getSessionMock.mockResolvedValue({
-      access_token: 'at',
-      user: { id: '11111111-1111-4111-8111-111111111111' }
-    })
+  it('P0：AuthCallback / LoginForm 两入口经锁互斥且后到可同账号成功', async () => {
+    const { releaseFirst: releaseAuthCallback, firstGate: authCallbackGate } =
+      stubLocksIfAvailableWithWaiters()
+    stubSession()
     mintAndHandoffMock.mockImplementation(async () => {
       await authCallbackGate
       return { status: 'ok' }
     })
+    probeMock.mockResolvedValue({ kind: 'same_account', userId: USER_ID })
 
-    // 模拟 AuthCallback 与 LoginForm 同刻接通
     const fromAuthCallback = runExtensionConnectFromWebsite('ext-from-auth-callback')
     await vi.waitFor(() => expect(mintAndHandoffMock).toHaveBeenCalledTimes(1))
-    const fromLoginForm = await runExtensionConnectFromWebsite('ext-from-login-form')
-    expect(fromLoginForm).toBe('busy')
-    expect(mintAndHandoffMock).toHaveBeenCalledTimes(1)
+    const fromLoginFormPromise = runExtensionConnectFromWebsite('ext-from-login-form')
     releaseAuthCallback()
     expect(await fromAuthCallback).toBe('ok')
+    expect(await fromLoginFormPromise).toBe('ok')
+    expect(mintAndHandoffMock).toHaveBeenCalledTimes(1)
   })
 })
