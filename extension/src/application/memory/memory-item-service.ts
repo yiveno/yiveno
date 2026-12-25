@@ -62,6 +62,11 @@ export class MemoryItemService {
     const item = await this.repository.createBookmark(input)
     scheduleAsyncMemoryLlmEnrichment(item.id)
     scheduleAsyncMemoryEmbedding(item.id)
+    if (item.type === 'bookmark') {
+      const { scheduleBookmarkOgPreviewEnqueue } =
+        await import('@/application/memory/bookmark-og-preview-enqueue-service')
+      scheduleBookmarkOgPreviewEnqueue(item)
+    }
     return item
   }
 

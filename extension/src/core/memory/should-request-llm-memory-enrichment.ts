@@ -4,7 +4,7 @@
  */
 
 import { enrichInputFromMemoryItem } from '@/core/memory/enrich-memory-clues'
-import { isManualExcerptTitlePending } from '@/core/memory/manual-excerpt-title'
+import { isExcerptTitlePending } from '@/core/memory/manual-excerpt-title'
 import type { MemoryItem } from '@/core/memory/memory-item'
 
 /** 标题/正文合计字符下限（过短不烧配额）。 */
@@ -13,7 +13,7 @@ export const LLM_MEMORY_ENRICHMENT_MIN_SIGNAL_CHARS = 4
 export type LlmMemoryEnrichmentSkipReason =
   | 'has_summary' // 已有摘要，视为已 enrich 过
   | 'signal_too_short' // 标题+正文过短
-  | 'title_pending' // 手动摘录标题待生成（即使已有 summary 也请求）
+  | 'title_pending' // 摘录标题待生成（即使已有 summary 也请求）
   | 'ok' // 可请求
 
 /**
@@ -29,8 +29,8 @@ export function evaluateLlmMemoryEnrichmentGate(item: MemoryItem): {
     return { shouldRequest: false, reason: 'signal_too_short' }
   }
 
-  // 手动摘录标题待生成：即使已有 summary 也再请求（同一次 enrichment，wantTitle）
-  if (isManualExcerptTitlePending(item)) {
+  // 标题待生成：即使已有 summary 也再请求（同一次 enrichment，wantTitle 另门控）
+  if (isExcerptTitlePending(item)) {
     if (item.clues.summary?.trim()) {
       return { shouldRequest: true, reason: 'title_pending' }
     }

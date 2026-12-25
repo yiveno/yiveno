@@ -85,7 +85,8 @@ describe('runAsyncMemoryLlmEnrichment', () => {
       accentPreference: 'sage' as const,
       voiceRecallOpenEnabled: true,
       captureEchoEnabled: true,
-      voiceResultNotificationEnabled: true
+      voiceResultNotificationEnabled: true,
+      selectionAutoTitleEnabled: true
     })
   })
 
@@ -111,7 +112,8 @@ describe('runAsyncMemoryLlmEnrichment', () => {
       accentPreference: 'sage' as const,
       voiceRecallOpenEnabled: true,
       captureEchoEnabled: true,
-      voiceResultNotificationEnabled: true
+      voiceResultNotificationEnabled: true,
+      selectionAutoTitleEnabled: true
     })
     const item = createBookmarkMemoryItem({
       ownerId: 'o',

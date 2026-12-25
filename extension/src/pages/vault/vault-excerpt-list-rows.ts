@@ -42,6 +42,8 @@ export interface ExcerptVaultListRow {
    * 仅书签树呈现、未入 Memory（合成项）：可打开链接，不可删/改附注/导出。
    */
   chromeOnly?: boolean
+  /** Memory 所有者（预览 bkog / 云同步）；合成项无。 */
+  ownerId?: string
 }
 
 /** 从 MemoryItem 构建金库资产列表行（摘录 / 书签 / 树合成书签均可）。 */
@@ -90,7 +92,8 @@ export function buildExcerptVaultListRows(items: readonly MemoryItem[]): Excerpt
       ...(pageTitle ? { pageTitle } : {}),
       ...(chromeBookmarkId ? { chromeBookmarkId } : {}),
       ...(isAutoExtract ? { isAutoExtract: true } : {}),
-      ...(chromeOnly ? { chromeOnly: true } : {})
+      ...(chromeOnly ? { chromeOnly: true } : {}),
+      ...(!chromeOnly ? { ownerId: item.ownerId } : {})
     }
   })
 }

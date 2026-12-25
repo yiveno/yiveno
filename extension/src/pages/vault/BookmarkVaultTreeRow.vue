@@ -11,9 +11,8 @@ import {
 } from '@/infrastructure/i18n/format-vault-saved-at'
 import { t } from '@/infrastructure/i18n/t'
 import AppVaultItemCard from '@/ui/AppVaultItemCard.vue'
-import AppVaultItemFavicon from '@/ui/AppVaultItemFavicon.vue'
-import VaultHighlightText from '@/ui/VaultHighlightText.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
+import TypeCard from '@/ui/TypeCard.vue'
 import { resolveBookmarkActivateAction } from '@/pages/vault/bookmark-vault-activate'
 import {
   buildVaultBookmarkDetailHref,
@@ -45,6 +44,8 @@ const props = withDefaults(
     hoverInterestDelay?: string
     /** 搜索高亮词项；空则不高亮 */
     highlightTerms?: readonly string[]
+    /** bkog 预览 ObjectURL；无则 favicon 托盘 */
+    previewObjectUrl?: string | null
     /** 树 roving tabindex：当前焦点行 */
     treeTabIndex?: 0 | -1
   }>(),
@@ -126,11 +127,6 @@ const bookmarkSavedAtTitle = computed(() => {
   }
   return formatVaultSavedAtTitle(props.row.savedAt)
 })
-
-/** 有域名或时刻即显页脚（与平铺书签同口径）。 */
-const showBookmarkFooter = computed(
-  () => Boolean(bookmarkDomain.value) || Boolean(bookmarkSavedAtLabel.value)
-)
 
 /** 书签卡 aria 与平铺摘录同口径：摘要 + 来源 + 时间 ≤120。 */
 const bookmarkActivateAriaLabel = computed(() => {
@@ -328,59 +324,45 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
       :hover-focus-active="hoverFocusActive === true"
       @activate="handleBookmarkActivate"
     >
-      <template v-if="row.url" #leading>
-        <AppVaultItemFavicon :page-url="row.url" fallback-icon="bookmark" />
-      </template>
       <template #title>
-        <span class="lib-item-title-with-flag">
-          <a
-            class="lib-item-title lib-item-title--single-line lib-item-title--link"
-            :href="row.url"
-            target="_blank"
-            rel="noopener noreferrer"
-            tabindex="-1"
-            :aria-label="bookmarkTitleLinkAriaLabel"
-            @click="handleBookmarkTitleLinkClick"
-            @auxclick="handleBookmarkTitleLinkAuxclick"
-          >
-            <VaultHighlightText :text="bookmarkTitleDisplay" :terms="highlightTerms" />
-          </a>
-          <span v-if="showUnsyncedFlags && !row.memoryItemId" class="lib-item-flag">{{
-            t('vault_bookmark_unsynced')
-          }}</span>
-          <!-- 行尾 meta：有备注时小字，位于操作区之前 -->
-          <span v-if="row.note" class="lib-item-note-mark" aria-hidden="true">{{
-            t('vault_hover_label_note')
-          }}</span>
-        </span>
-      </template>
-      <template v-if="extractedDetailHref" #badge>
-        <button
-          type="button"
-          class="lib-item-flag lib-item-flag--button ui-focus-ring--radius-2px"
-          :title="t('vault_extracted_badge')"
-          :aria-label="t('vault_extracted_badge')"
-          @click="openExtractDetail"
+        <TypeCard
+          type="bookmark"
+          mode="library"
+          :page-url="row.url"
+          :preview-object-url="previewObjectUrl"
+          :title="bookmarkTitleDisplay"
+          :title-href="row.url"
+          :domain="bookmarkDomain"
+          :saved-at-label="bookmarkSavedAtLabel"
+          :saved-at-datetime="row.savedAt"
+          :saved-at-title="bookmarkSavedAtTitle"
+          :detail-export-active="showDetailExportSelection === true && Boolean(row.memoryItemId)"
+          :detail-export-selected="detailExportSelected === true"
+          :title-link-aria-label="bookmarkTitleLinkAriaLabel"
+          :highlight-terms="highlightTerms"
+          @title-link-click="handleBookmarkTitleLinkClick"
+          @title-link-auxclick="handleBookmarkTitleLinkAuxclick"
         >
-          <AppIcon name="sparkles" size="14px" />
-          {{ t('vault_extracted_badge') }}
-        </button>
-      </template>
-      <template v-if="showBookmarkFooter" #footer>
-        <div class="lib-item-source-row">
-          <span class="lib-item-source-row__origin">
-            <p v-if="bookmarkDomain" class="lib-item-subtitle">
-              <VaultHighlightText :text="bookmarkDomain" :terms="highlightTerms" />
-            </p>
-          </span>
-          <time
-            v-if="bookmarkSavedAtLabel && row.savedAt"
-            class="lib-item-saved-at"
-            :datetime="row.savedAt"
-            :title="bookmarkSavedAtTitle || undefined"
-            >{{ bookmarkSavedAtLabel }}</time
-          >
-        </div>
+          <template #titleTrailing>
+            <span v-if="showUnsyncedFlags && !row.memoryItemId" class="lib-item-flag">{{
+              t('vault_bookmark_unsynced')
+            }}</span>
+            <span v-if="row.note" class="lib-item-note-mark" aria-hidden="true">{{
+              t('vault_hover_label_note')
+            }}</span>
+            <button
+              v-if="extractedDetailHref"
+              type="button"
+              class="lib-item-flag lib-item-flag--button ui-focus-ring--radius-2px"
+              :title="t('vault_extracted_badge')"
+              :aria-label="t('vault_extracted_badge')"
+              @click="openExtractDetail"
+            >
+              <AppIcon name="sparkles" size="14px" />
+              {{ t('vault_extracted_badge') }}
+            </button>
+          </template>
+        </TypeCard>
       </template>
     </AppVaultItemCard>
   </div>
@@ -398,8 +380,8 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
   overflow: visible;
   content-visibility: auto;
 
-  /* 统一卡片 stride = BOOKMARK_VAULT_ROW_HEIGHT + GAP = 71+8 */
-  contain-intrinsic-size: auto 79px;
+  /* 统一卡片 stride = BOOKMARK_VAULT_ROW_HEIGHT + GAP = 96+8 */
+  contain-intrinsic-size: auto 104px;
 }
 
 .tree-row--folder {

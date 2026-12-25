@@ -292,7 +292,7 @@ watch(
               :disabled="props.disabled"
               @click="selectSource('all')"
             >
-              <AppIcon name="stacks" size="18px" />
+              <AppIcon name="layers" size="18px" />
               <span class="page-context__source-label">{{ props.sourceAllLabel }}</span>
             </button>
           </template>
@@ -316,7 +316,7 @@ watch(
               :disabled="props.disabled"
               @click="selectSource('text_excerpt')"
             >
-              <AppIcon name="format_quote" size="18px" />
+              <AppIcon name="highlighter" size="18px" />
               <span class="page-context__source-label">{{ props.sourceExcerptsLabel }}</span>
             </button>
           </template>

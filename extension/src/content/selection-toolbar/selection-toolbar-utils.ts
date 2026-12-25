@@ -292,6 +292,50 @@ fns.createToolbarIconButton = function createToolbarIconButton(
   return button
 }
 
+const TOOLBAR_MEMORY_TYPE_ICON_PX = 16
+
+/** 保存回响行类型示意（16px · accent）；可达名走 label，叙述文案仍在正文行。 */
+fns.createToolbarMemoryTypeIconSpan = function createToolbarMemoryTypeIconSpan(
+  icon: AppIconName,
+  label: string
+): HTMLSpanElement {
+  const span = document.createElement('span')
+  span.className = 'saved-echo-type-icon'
+  span.setAttribute('role', 'img')
+  span.title = label
+  span.setAttribute('aria-label', label)
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.setAttribute('viewBox', getAppIconViewBox(icon))
+  svg.setAttribute('width', String(TOOLBAR_MEMORY_TYPE_ICON_PX))
+  svg.setAttribute('height', String(TOOLBAR_MEMORY_TYPE_ICON_PX))
+  svg.setAttribute('fill', 'none')
+  svg.setAttribute('stroke', 'currentColor')
+  svg.setAttribute('stroke-width', '2')
+  svg.setAttribute('stroke-linecap', 'round')
+  svg.setAttribute('stroke-linejoin', 'round')
+  svg.setAttribute('aria-hidden', 'true')
+  for (const [tag, attrs] of getAppIconNodes(icon)) {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag)
+    for (const [key, value] of Object.entries(attrs)) {
+      el.setAttribute(key, value)
+    }
+    svg.appendChild(el)
+  }
+  span.appendChild(svg)
+  return span
+}
+
+fns.applyToolbarMemoryTypeIcon = function applyToolbarMemoryTypeIcon(
+  span: HTMLSpanElement,
+  icon: AppIconName,
+  label: string
+): void {
+  span.title = label
+  span.setAttribute('aria-label', label)
+  const next = fns.createToolbarMemoryTypeIconSpan(icon, label)
+  span.replaceChildren(...next.childNodes)
+}
+
 /** 更新纯 icon 钮无障碍名；禁止 textContent 冲掉 SVG。 */
 fns.setToolbarIconButtonLabel = function setToolbarIconButtonLabel(
   button: HTMLButtonElement,

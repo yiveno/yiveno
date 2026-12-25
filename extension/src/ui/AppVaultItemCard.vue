@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import AppIcon from '@/ui/icons/AppIcon.vue'
 import '@/ui/vault-item-card-content.css'
+import '@/ui/type-card-chrome.css'
+import '@/ui/type-card-form.css'
 
 defineOptions({ name: 'AppVaultItemCard' })
 
@@ -23,7 +24,7 @@ const props = withDefaults(
     /** 悬浮详情锚定本卡：边框 + 底色强调（注意力聚焦） */
     hoverFocusActive?: boolean
     /**
-     * 条目类型 paint（颜色/左轨等）；三 tab 几何同构，禁止靠 leading icon 区分。
+     * 条目类型 paint（左色带等）；混排类型示意走列表行内 16px 槽，禁止角标 overlay。
      * 未传则无类型 paint（如文件夹行不用本卡）。
      */
     itemKind?: 'bookmark' | 'text_excerpt' | null
@@ -90,7 +91,9 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
         props.detailExportActive === true && props.detailExportSelected === true,
       'app-vault-item-card--hover-focus': props.hoverFocusActive === true,
       'app-vault-item-card--excerpt': props.itemKind === 'text_excerpt',
+      'app-vault-item-card--highlight-quote': props.itemKind === 'text_excerpt',
       'app-vault-item-card--bookmark': props.itemKind === 'bookmark',
+      'app-vault-item-card--bookmark-doc': props.itemKind === 'bookmark',
       'app-vault-item-card--interactive': isInteractive
     }"
   >
@@ -115,22 +118,6 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
           编辑态：Telegram 式圆形对号，锚定页脚来源 favicon 位（左下）；
           overlay 不占流式宽 → 模式切换零跳位；aria 仍在主激活 checkbox。
         -->
-        <span
-          v-if="props.detailExportActive === true"
-          class="app-vault-item-card__selected-mark"
-          :class="{
-            'app-vault-item-card__selected-mark--on': props.detailExportSelected === true
-          }"
-          aria-hidden="true"
-        >
-          <AppIcon
-            v-if="props.detailExportSelected === true"
-            class="app-vault-item-card__selected-check"
-            name="check"
-            size="10px"
-          />
-        </span>
-
         <!-- 标题区；操作绝对定位不占行高（触控 28px 零重排） -->
         <div class="lib-item-row lib-item-row--split">
           <div class="lib-item-row__start">
@@ -230,15 +217,6 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   overflow: hidden;
 }
 
-/* 类型 paint：摘录 ≤1px 左轨 accent；书签无轨（同底同描边，几何三 tab 一致） */
-.app-vault-item-card--excerpt .app-vault-item-card__body {
-  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--accent) 55%, var(--border));
-}
-
-.app-vault-item-card--bookmark .app-vault-item-card__body {
-  box-shadow: none;
-}
-
 .app-vault-item-card__content {
   position: relative;
   z-index: calc(var(--z-base) + 1);
@@ -249,6 +227,20 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   height: 100%;
   padding: var(--space-sm);
   pointer-events: none;
+}
+
+.app-vault-item-card--bookmark-doc .app-vault-item-card__content,
+.app-vault-item-card--highlight-quote .app-vault-item-card__content {
+  gap: 0;
+}
+
+.app-vault-item-card--bookmark-doc
+  .app-vault-item-card__content
+  > .lib-item-row--split:first-of-type,
+.app-vault-item-card--highlight-quote
+  .app-vault-item-card__content
+  > .lib-item-row--split:first-of-type {
+  min-height: 0;
 }
 
 .app-vault-item-card__badge {
@@ -294,10 +286,6 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   background: var(--surface-chrome);
 }
 
-.app-vault-item-card--hover-focus.app-vault-item-card--excerpt .app-vault-item-card__body {
-  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--accent) 55%, var(--border));
-}
-
 .app-vault-item-card--detail-export.app-vault-item-card--selected .app-vault-item-card__body {
   border-color: var(--accent);
   background: var(--surface-accent-soft);
@@ -306,9 +294,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
 
 .app-vault-item-card--detail-export.app-vault-item-card--selected.app-vault-item-card--excerpt
   .app-vault-item-card__body {
-  box-shadow:
-    inset 1px 0 0 color-mix(in srgb, var(--accent) 55%, var(--border)),
-    inset 0 0 0 1px var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .app-vault-item-card--detail-export.app-vault-item-card--selected:hover .app-vault-item-card__body {
@@ -326,9 +312,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
 
 .app-vault-item-card--excerpt:has(.app-vault-item-card__activate:focus-visible)
   .app-vault-item-card__body {
-  box-shadow:
-    inset 1px 0 0 color-mix(in srgb, var(--accent) 55%, var(--border)),
-    inset 0 0 0 2px var(--focus-ring);
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
 }
 
 /*

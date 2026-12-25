@@ -188,6 +188,23 @@ describe('Settings · USER_SETTINGS_STORAGE_KEY 订阅', () => {
     expect(fetchChromeBookmarkImportStatusMock).toHaveBeenCalled()
   })
 
+  it('外部写入 selectionAutoTitleEnabled：设置页开关随变', async () => {
+    const api = await readyPage()
+    expect(api.selectionAutoTitleEnabled.value).toBe(true)
+
+    api.onSettingsStorageChanged(
+      {
+        [USER_SETTINGS_STORAGE_KEY]: {
+          newValue: { ...DEFAULT_USER_SETTINGS, selectionAutoTitleEnabled: false }
+        }
+      },
+      'local'
+    )
+    await nextTick()
+
+    expect(api.selectionAutoTitleEnabled.value).toBe(false)
+  })
+
   it('saving 中外部写入不覆盖本页开关', async () => {
     const api = await readyPage()
     api.savingChromeBookmarkSync.value = true

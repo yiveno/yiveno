@@ -1,0 +1,143 @@
+<script setup lang="ts">
+import { computed, toRef } from 'vue'
+
+import AppVaultItemFavicon from '@/ui/AppVaultItemFavicon.vue'
+import AppIcon from '@/ui/icons/AppIcon.vue'
+import { useBookmarkOgPreviewCard } from '@/ui/use-bookmark-og-preview-card'
+import type { TypeCardSurfaceMode } from '@/ui/type-card-form-types'
+import VaultHighlightText from '@/ui/VaultHighlightText.vue'
+
+defineOptions({ name: 'TypeCardBookmarkDocument' })
+
+const props = withDefaults(
+  defineProps<{
+    mode?: TypeCardSurfaceMode
+    pageUrl?: string
+    title: string
+    titleHref?: string | null
+    domain?: string
+    savedAtLabel?: string
+    savedAtDatetime?: string
+    savedAtTitle?: string
+    previewObjectUrl?: string | null
+    ownerId?: string
+    memoryItemId?: string
+    matchClue?: string
+    detailExportActive?: boolean
+    detailExportSelected?: boolean
+    titleLinkAriaLabel?: string
+    highlightTerms?: readonly string[]
+  }>(),
+  {
+    mode: 'library',
+    highlightTerms: () => []
+  }
+)
+
+const emit = defineEmits<{
+  titleLinkClick: [event: MouseEvent]
+  titleLinkAuxclick: [event: MouseEvent]
+}>()
+
+const internalPreviewUrl = useBookmarkOgPreviewCard({
+  enabled: computed(
+    () =>
+      props.previewObjectUrl == null && Boolean(props.ownerId?.trim() && props.memoryItemId?.trim())
+  ),
+  ownerId: toRef(props, 'ownerId'),
+  memoryItemId: toRef(props, 'memoryItemId')
+})
+
+const resolvedPreviewObjectUrl = computed(() => props.previewObjectUrl ?? internalPreviewUrl.value)
+
+</script>
+
+<template>
+  <div class="type-card-bookmark-doc" :class="`type-card-bookmark-doc--mode-${mode}`">
+    <div class="type-card-bookmark-doc__preview">
+      <img
+        v-if="resolvedPreviewObjectUrl"
+        class="type-card-bookmark-doc__preview-img"
+        :src="resolvedPreviewObjectUrl"
+        alt=""
+        width="96"
+        height="72"
+        loading="lazy"
+        decoding="async"
+      />
+      <span v-else class="type-card-bookmark-doc__preview-tray" aria-hidden="true">
+        <AppVaultItemFavicon
+          v-if="pageUrl"
+          :page-url="pageUrl"
+          fallback-icon="bookmark"
+          :size="28"
+        />
+        <AppIcon v-else name="bookmark" size="28px" />
+      </span>
+      <span
+        v-if="detailExportActive && mode === 'library'"
+        class="type-card-select-mark type-card-select-mark--preview"
+        :class="{ 'type-card-select-mark--on': detailExportSelected }"
+        aria-hidden="true"
+      >
+        <AppIcon v-if="detailExportSelected" name="check" size="12px" />
+      </span>
+    </div>
+    <div class="type-card-bookmark-doc__main">
+      <div class="type-card-bookmark-doc__title-row">
+        <slot v-if="$slots.title" name="title" />
+        <a
+          v-else-if="titleHref"
+          class="type-card-bookmark-doc__title type-card-bookmark-doc__title--link"
+          :href="titleHref"
+          target="_blank"
+          rel="noopener noreferrer"
+          :aria-label="titleLinkAriaLabel || undefined"
+          @click="emit('titleLinkClick', $event)"
+          @auxclick="emit('titleLinkAuxclick', $event)"
+        >
+          <VaultHighlightText :text="title" :terms="highlightTerms" />
+        </a>
+        <p v-else class="type-card-bookmark-doc__title">
+          <VaultHighlightText :text="title" :terms="highlightTerms" />
+        </p>
+        <slot name="titleTrailing" />
+      </div>
+      <p v-if="mode === 'recall' && domain" class="type-card-bookmark-doc__domain-line">
+        <VaultHighlightText :text="domain" :terms="highlightTerms" />
+      </p>
+      <div v-if="mode === 'library'" class="type-card-bookmark-doc__meta-row">
+        <span class="type-card-bookmark-doc__origin">
+          <AppIcon name="bookmark" size="14px" aria-hidden="true" />
+          <p v-if="domain" class="type-card-bookmark-doc__origin-domain">
+            <VaultHighlightText :text="domain" :terms="highlightTerms" />
+          </p>
+        </span>
+        <time
+          v-if="savedAtLabel"
+          class="type-card-bookmark-doc__saved"
+          :datetime="savedAtDatetime"
+          :title="savedAtTitle || undefined"
+          >{{ savedAtLabel }}</time
+        >
+      </div>
+      <div
+        v-else-if="mode === 'recall' && (matchClue || savedAtLabel || $slots.matchClue)"
+        class="type-card-bookmark-doc__clue-row"
+      >
+        <p v-if="matchClue || $slots.matchClue" class="type-card-bookmark-doc__clue-text">
+          <slot name="matchClue">
+            {{ matchClue }}
+          </slot>
+        </p>
+        <time
+          v-if="savedAtLabel"
+          class="type-card-bookmark-doc__clue-time"
+          :datetime="savedAtDatetime"
+          :title="savedAtTitle || undefined"
+          >{{ savedAtLabel }}</time
+        >
+      </div>
+    </div>
+  </div>
+</template>

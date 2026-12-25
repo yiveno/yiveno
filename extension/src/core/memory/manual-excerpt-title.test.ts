@@ -17,7 +17,7 @@ const owner = {
 }
 
 describe('manual-excerpt-title', () => {
-  it('仅手动摘录参与标题生成', () => {
+  it('手动与划词待生成参与 wantTitle；书签不参与', () => {
     const manual = createTextExcerptMemoryItem({
       ...owner,
       payload: { selectedText: 'enough body text here', pageTitle: '' },
@@ -27,7 +27,7 @@ describe('manual-excerpt-title', () => {
     const selection = createTextExcerptMemoryItem({
       ...owner,
       payload: {
-        selectedText: 'selection body text',
+        selectedText: 'selection body text long enough',
         pageTitle: 'Page',
         sourceUrl: 'https://example.com/a'
       },
@@ -43,7 +43,8 @@ describe('manual-excerpt-title', () => {
     expect(shouldWantEnrichmentTitle(manual)).toBe(true)
 
     expect(isManualExcerptTitlePending(selection)).toBe(false)
-    expect(shouldWantEnrichmentTitle(selection)).toBe(false)
+    expect(shouldWantEnrichmentTitle(selection)).toBe(true)
+    expect(shouldWantEnrichmentTitle(selection, { selectionAutoTitleEnabled: false })).toBe(false)
     expect(isManualExcerptTitlePending(bookmark)).toBe(false)
   })
 

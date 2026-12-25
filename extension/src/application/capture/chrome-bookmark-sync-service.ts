@@ -167,11 +167,18 @@ export async function syncChromeBookmarkNode(
     return { captured: false }
   }
 
-  const item = await memoryItemService.upsertBookmarkFromChrome(leafToUpsertInput(leaf))
+  const { item, createdNew } = await memoryItemService.upsertBookmarkFromChromeDetailed(
+    leafToUpsertInput(leaf)
+  )
   invalidateBookmarkSyncAlignmentCache()
   // 墓碑命中时 upsert 返回已软删行（不复活、不新建）：视为未捕获，不闪角标、不调度 embedding
   if (item.deletedAt != null) {
     return { captured: false }
+  }
+  if (createdNew && item.type === 'bookmark') {
+    const { scheduleBookmarkOgPreviewEnqueue } =
+      await import('@/application/memory/bookmark-og-preview-enqueue-service')
+    scheduleBookmarkOgPreviewEnqueue(item)
   }
   return { captured: true, itemId: item.id }
 }

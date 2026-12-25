@@ -127,6 +127,10 @@ function basePage(overrides: Record<string, unknown> = {}) {
       { id: 'note' as const, visible: true }
     ]),
     selectionToolbarActionsDisabled: refOf(false),
+    selectionAutoTitleEnabled: refOf(true),
+    savingSelectionAutoTitle: refOf(false),
+    selectionAutoTitleToggleDisabled: refOf(false),
+    handleSelectionAutoTitleToggle: vi.fn(),
     savingSelectionToolbarActions: refOf(false),
     chromeBookmarkSyncEnabled: refOf(false),
     savingChromeBookmarkSync: refOf(false),
@@ -726,6 +730,7 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     await nextTick()
 
     expect(root.textContent).toContain('settings_toggle_selection_toolbar')
+    expect(root.textContent).toContain('settings_toggle_selection_auto_title')
     expect(root.textContent).toContain('settings_capture_group_save')
     expect(root.textContent).toContain('settings_selection_toolbar_action_save')
     expect(root.textContent).toContain('settings_selection_toolbar_action_note')

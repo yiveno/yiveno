@@ -99,7 +99,7 @@ const EN: Record<string, string> = {
   explain_clue_echo: 'Based on "$1"',
   explain_matched_prefix: 'Found in: $1',
   type_label_bookmark: 'Bookmark',
-  type_label_excerpt: 'Excerpt',
+  type_label_excerpt: 'Highlight',
   omnibox_default_suggestion: 'Tip: Title, site, or note keyword. Fuzzy → Side Panel',
   omnibox_default_suggestion_with_shortcut:
     'Tip: Title, site, or note keyword. Fuzzy → Side Panel ($1)',

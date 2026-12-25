@@ -46,6 +46,10 @@ export const UserSettingsSchema = z.object({
     { id: 'note', visible: true }
   ]),
   /**
+   * 划词保存后自动命题标题（enrichment wantTitle）；默认开（旧数据缺字段同开）。
+   */
+  selectionAutoTitleEnabled: z.boolean().default(true),
+  /**
    * 是否允许经 Worker 的 AI（线索理解 LLM + Capture enrichment）。
    * 关闭后理解层降级规则；不向模型发送请求。
    */
@@ -149,6 +153,7 @@ export const UserSettingsPatchSchema = z.object({
       })
     )
     .optional(),
+  selectionAutoTitleEnabled: z.boolean().optional(),
   aiFeaturesEnabled: z.boolean().optional(),
   contentExtractEnabled: z.boolean().optional(),
   linkStatusSweepEnabled: z.boolean().optional(),

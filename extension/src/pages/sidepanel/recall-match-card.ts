@@ -85,6 +85,7 @@ export function toRecallMatchCard(
 
   return {
     id: match.item.id,
+    ownerId: match.item.ownerId,
     itemKind: match.item.type === 'bookmark' ? 'bookmark' : 'text_excerpt',
     title: display.title,
     subtitle: display.subtitle,

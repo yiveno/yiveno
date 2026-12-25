@@ -19,6 +19,7 @@ import {
   resolveCaptureEchoViaBackground
 } from '@/infrastructure/messaging/background-client'
 import { CAPTURE_ECHO_SELECTED_TEXT_MAX } from '@/core/messaging/capture-echo-limits'
+import { resolveCaptureEchoTierIcon } from '@/ui/icons/memory-type-icons'
 import { getContentScriptUILanguage } from '@/infrastructure/i18n/content-script-i18n'
 import { toolbarState } from '@/content/selection-toolbar/selection-toolbar-state'
 import { fns } from '@/content/selection-toolbar/selection-toolbar-fns'
@@ -175,6 +176,21 @@ fns.showCaptureEcho = function showCaptureEcho(presentation: CaptureEchoUiPresen
   }
   toolbarState.savedEchoTextEl.textContent = line
   toolbarState.savedEchoTextEl.title = line
+  if (toolbarState.savedEchoTypeIconEl) {
+    const typeLabelKey =
+      presentation.tier === 2 ? ('type_label_bookmark' as const) : ('type_label_excerpt' as const)
+    let typeLabel: string
+    try {
+      typeLabel = fns.t(typeLabelKey)
+    } catch {
+      typeLabel = typeLabelKey === 'type_label_bookmark' ? 'Bookmark' : 'Highlight'
+    }
+    fns.applyToolbarMemoryTypeIcon(
+      toolbarState.savedEchoTypeIconEl,
+      resolveCaptureEchoTierIcon(presentation.tier),
+      typeLabel
+    )
+  }
   fns.setToolbarIconButtonLabel(
     toolbarState.savedEchoOpenButton!,
     fns.safeT('selection_toolbar_capture_echo_open_aria') ?? 'Open the related saved item'

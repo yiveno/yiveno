@@ -89,14 +89,16 @@ describe('ExcerptVaultList 正式标题双行', () => {
     const item = root.querySelector('.excerpt-vault-item')
     expect(item?.classList.contains('excerpt-vault-item--titled')).toBe(true)
     expect((item as HTMLElement | null)?.style.height).toBe(`${getExcerptVaultRowStride(true)}px`)
-    expect(EXCERPT_VAULT_TITLED_ROW_HEIGHT).toBe(90)
+    expect(EXCERPT_VAULT_TITLED_ROW_HEIGHT).toBe(114)
 
-    const stack = root.querySelector('.lib-item-excerpt-stack')
-    expect(stack).toBeTruthy()
-    expect(stack?.querySelector('.lib-item-title')?.textContent).toContain(
+    const quote = root.querySelector('.type-card-highlight-quote')
+    expect(quote).toBeTruthy()
+    expect(quote?.querySelector('.type-card-highlight-quote__formal-title')?.textContent).toContain(
       'Imaging: from echo to maps'
     )
-    expect(stack?.querySelector('.lib-item-body')?.textContent).toContain('body preview text')
+    expect(quote?.querySelector('.type-card-highlight-quote__body')?.textContent).toContain(
+      'body preview text'
+    )
 
     const activate = root.querySelector('.app-vault-item-card__activate')
     expect(activate?.getAttribute('aria-label') ?? '').toContain('Imaging: from echo to maps')
@@ -112,12 +114,14 @@ describe('ExcerptVaultList 正式标题双行', () => {
     const item = root.querySelector('.excerpt-vault-item')
     expect(item?.classList.contains('excerpt-vault-item--titled')).toBe(true)
     expect((item as HTMLElement | null)?.style.height).toBe(`${getExcerptVaultRowStride(true)}px`)
-    expect(EXCERPT_VAULT_TITLED_ROW_HEIGHT).toBe(90)
+    expect(EXCERPT_VAULT_TITLED_ROW_HEIGHT).toBe(114)
 
-    const stack = root.querySelector('.lib-item-excerpt-stack')
-    expect(stack).toBeTruthy()
-    expect(root.querySelector('.lib-item-title--slot')).toBeTruthy()
-    expect(root.querySelector('.lib-item-body')?.textContent).toContain('only body')
+    const quote = root.querySelector('.type-card-highlight-quote')
+    expect(quote).toBeTruthy()
+    expect(quote?.querySelector('.type-card-highlight-quote__formal-title')).toBeNull()
+    expect(quote?.querySelector('.type-card-highlight-quote__body')?.textContent).toContain(
+      'only body'
+    )
 
     const activate = root.querySelector('.app-vault-item-card__activate')
     expect(activate?.getAttribute('aria-label') ?? '').toContain('only body')
@@ -138,8 +142,10 @@ describe('ExcerptVaultList 正式标题双行', () => {
     await nextTick()
 
     expect(root.querySelector('.excerpt-vault-item--titled')).toBeNull()
-    expect(root.querySelector('.lib-item-excerpt-stack')).toBeNull()
-    expect(root.querySelector('.lib-item-title')?.textContent).toContain('Bookmark title')
-    expect(BOOKMARK_VAULT_ROW_HEIGHT).toBe(71)
+    expect(root.querySelector('.type-card-highlight-quote')).toBeNull()
+    expect(root.querySelector('.type-card-bookmark-doc__title')?.textContent).toContain(
+      'Bookmark title'
+    )
+    expect(BOOKMARK_VAULT_ROW_HEIGHT).toBe(96)
   })
 })

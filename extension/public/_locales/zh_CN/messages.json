@@ -105,7 +105,7 @@
     "message": "金库 – Yiveno"
   },
   "page_title_detail": {
-    "message": "摘录 – Yiveno"
+    "message": "划重点 – Yiveno"
   },
   "page_title_getting_started": {
     "message": "开始使用 – Yiveno"
@@ -342,10 +342,10 @@
     "message": "刚才没连上云端，模糊找东西和云同步暂时用不了；本机找东西照常。稍后会自动重试。"
   },
   "sidepanel_sign_out_remap_flush_ok": {
-    "message": "本机扩展已退出。摘录已同步到云端，资料仍保留在本机。"
+    "message": "本机扩展已退出。划重点已同步到云端，资料仍保留在本机。"
   },
   "sidepanel_sign_out_remap_flush_failed": {
-    "message": "本机扩展已退出。同步失败——摘录只留在本机（未上云）。需要的话请先导出备份。"
+    "message": "本机扩展已退出。同步失败——划重点只留在本机（未上云）。需要的话请先导出备份。"
   },
   "sidepanel_sign_out_remap_export": {
     "message": "导出备份"
@@ -607,10 +607,10 @@
     "message": "全部"
   },
   "sidepanel_recall_source_all_hint": {
-    "message": "书签和摘录都算。这是常规找东西。"
+    "message": "书签和划重点都算。这是常规找东西。"
   },
   "sidepanel_recall_source_excerpts": {
-    "message": "摘录"
+    "message": "划重点"
   },
   "sidepanel_recall_source_excerpts_hint": {
     "message": "只看你保存的段落。书签不参与。如果不够接近，会如实告诉你——不会打开其余库。"
@@ -1123,7 +1123,7 @@
     }
   },
   "popup_duplicate_group_excerpt": {
-    "message": "$1 条相同摘录",
+    "message": "$1 条相同划重点",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -1352,10 +1352,10 @@
     "message": "书签总数"
   },
   "settings_usage_vault_excerpts": {
-    "message": "摘录总数"
+    "message": "划重点总数"
   },
   "settings_usage_vault_cloud": {
-    "message": "已同步到云端的摘录"
+    "message": "已同步到云端的划重点"
   },
   "settings_usage_vault_last_sync": {
     "message": "上次同步"
@@ -1653,10 +1653,10 @@
     "message": "无法将 MCP 开关同步到云端。本机设置已保存——联网后再试。"
   },
   "settings_privacy_sync_confirm": {
-    "message": "开启云同步会将本机摘录与你的 Yiveno 云端账号对齐，本地摘录、亲写偏好原文，以及书签附注与完整书签链接（含 query）将按需上传。确认当前隐私说明后，划重点时保存的摘录图片也可能作为单独文件经预签名 URL 上传至 Yiveno 云存储（不进文本库）。书签条目本身仍留在本机浏览器。"
+    "message": "开启云同步会将本机划重点与你的 Yiveno 云端账号对齐，本地划重点、亲写偏好原文，以及书签附注与完整书签链接（含 query）将按需上传。确认当前隐私说明后，划重点时保存的图片也可能作为单独文件经预签名 URL 上传至 Yiveno 云存储（不进文本库）。书签条目本身仍留在本机浏览器。"
   },
   "settings_sync_asset_preference_merge_blocked": {
-    "message": "本机与云端的亲写偏好都较长，暂时合不到一起（合计超过 2 万字）。摘录同步照常。请改短任一侧后，再点立即同步。"
+    "message": "本机与云端的亲写偏好都较长，暂时合不到一起（合计超过 2 万字）。划重点同步照常。请改短任一侧后，再点立即同步。"
   },
   "settings_privacy_sync_consent_before": {
     "message": "我已阅读并同意"
@@ -1763,7 +1763,7 @@
     "message": "须先开启 AI 功能。"
   },
   "settings_content_extract_beyond_scan_cap_status": {
-    "message": "你的金库比较大：上次提炼扫描越过了最新 5000 条摘录，较旧的摘要不会被悄悄跳过。"
+    "message": "你的金库比较大：上次提炼扫描越过了最新 5000 条划重点，较旧的摘要不会被悄悄跳过。"
   },
   "vault_extracted_badge": {
     "message": "已提炼"
@@ -1792,6 +1792,12 @@
   },
   "settings_toggle_selection_toolbar": {
     "message": "划选菜单"
+  },
+  "settings_toggle_selection_auto_title": {
+    "message": "划词自动生成标题"
+  },
+  "settings_toggle_selection_auto_title_hint": {
+    "message": "开：保存后自动生成简短标题。关：用选中内容首句作标题，可在金库修改。"
   },
   "settings_selection_toolbar_actions_aria": {
     "message": "划选菜单动作"
@@ -1932,7 +1938,7 @@
     "message": "这台设备上还有属于其他账号、或未登录时留下的保存，当前账号看不到它们。请选择如何处理 — 我们不会悄悄加入或删除。"
   },
   "settings_login_migration_counts_excerpts": {
-    "message": "待决定的摘录：$EXCERPTS$",
+    "message": "待决定的划重点：$EXCERPTS$",
     "placeholders": {
       "EXCERPTS": {
         "content": "$1"
@@ -1988,7 +1994,7 @@
     "message": "删除这些保存？"
   },
   "settings_login_migration_delete_confirm_body": {
-    "message": "这会删除本机 $1 条保存（含摘录与书签记录）。浏览器里的书签本身不受影响。",
+    "message": "这会删除本机 $1 条保存（含划重点与书签记录）。浏览器里的书签本身不受影响。",
     "placeholders": {
       "1": {
         "content": "$1"
@@ -2248,7 +2254,7 @@
     "message": "书签"
   },
   "vault_tab_excerpts": {
-    "message": "摘录"
+    "message": "划重点"
   },
   "vault_asset_total": {
     "message": "共 $1 项",
@@ -2275,7 +2281,7 @@
     "message": "开启自动收录 Chrome 书签后，这里会出现书签。"
   },
   "vault_empty_excerpts_title": {
-    "message": "这里还没有文本摘录"
+    "message": "这里还没有划重点"
   },
   "vault_empty_excerpts_body": {
     "message": "去保存一条，它会出现在这里。"
@@ -2365,7 +2371,7 @@
     "message": "删除所选项目？"
   },
   "vault_batch_delete_confirm_body": {
-    "message": "删除 $total$ 项（摘录 $excerpts$ 项、书签 $bookmarks$ 项）？之后将无法再找到它们。",
+    "message": "删除 $total$ 项（划重点 $excerpts$ 项、书签 $bookmarks$ 项）？之后将无法再找到它们。",
     "placeholders": {
       "total": {
         "content": "$1",
@@ -2412,13 +2418,13 @@
     "message": "已开始导出"
   },
   "vault_delete_confirm": {
-    "message": "删除这条摘录？之后将无法再找到它。"
+    "message": "删除这条划重点？之后将无法再找到它。"
   },
   "vault_delete_failed": {
     "message": "没能删除。再试一次。"
   },
   "vault_delete_excerpt_aria": {
-    "message": "删除摘录"
+    "message": "删除划重点"
   },
   "vault_bookmark_importing_title": {
     "message": "正在自动收录书签…"
@@ -2585,13 +2591,13 @@
     "message": "图片修复已在进行中"
   },
   "vault_excerpt_media_repair_prompt": {
-    "message": "有 $1 条摘录的图片还没存进本机（共 $2 张）。点一下逐张保存。"
+    "message": "有 $1 条划重点的图片还没存进本机（共 $2 张）。点一下逐张保存。"
   },
   "vault_excerpt_media_repair_cloud_pulling": {
     "message": "正在从云端把图片拉回本机…"
   },
   "vault_excerpt_media_repair_cloud_pulling_aria": {
-    "message": "正在从云端拉回摘录图片"
+    "message": "正在从云端拉回划重点图片"
   },
   "vault_excerpt_media_source_fetching": {
     "message": "正在把划重点图片保存到本机（剩余 $1 张）…"
@@ -2606,7 +2612,7 @@
     "message": "已完成 $1 · 失败 $2 · 剩余 $3"
   },
   "vault_excerpt_media_repair_progress_aria": {
-    "message": "摘录图片存本机进度"
+    "message": "划重点图片存本机进度"
   },
   "vault_excerpt_media_repair_cancel": {
     "message": "取消"
@@ -2624,7 +2630,7 @@
     "message": "本机图片"
   },
   "settings_media_usage_label": {
-    "message": "摘录图片占用"
+    "message": "划重点图片占用"
   },
   "settings_media_usage_detail": {
     "message": "已用 $1 MB · $2 张图 · $3 MB 时提醒"
@@ -2633,16 +2639,16 @@
     "message": "暂时读不到用量，稍后再试。"
   },
   "settings_media_usage_meter_aria": {
-    "message": "本机摘录图片相对 500 MB 提醒线的用量"
+    "message": "本机划重点图片相对 500 MB 提醒线的用量"
   },
   "settings_media_soft_quota_warn": {
-    "message": "已超过 500 MB 提醒。仍可继续保存图片；要腾地方请逐条删掉不再需要的摘录。"
+    "message": "已超过 500 MB 提醒。仍可继续保存图片；要腾地方请逐条删掉不再需要的划重点。"
   },
   "settings_media_clear_previews": {
     "message": "清理页面预览缓存"
   },
   "settings_media_clear_previews_hint": {
-    "message": "只清可重建的页面截图。摘录图片不会删；要清图请逐条删摘录。",
+    "message": "只清可重建的页面截图。划重点图片不会删；要清图请逐条删划重点。",
     "description": "UI string"
   },
   "settings_media_clear_previews_done": {
@@ -2656,7 +2662,7 @@
     "description": "UI string"
   },
   "detail_title": {
-    "message": "摘录详情"
+    "message": "划重点详情"
   },
   "detail_subtitle": {
     "message": "你保存的内容——只有需要更多时才打开原页。"
@@ -2668,7 +2674,7 @@
     "message": "加载中…"
   },
   "detail_missing_id_title": {
-    "message": "打不开这条摘录"
+    "message": "打不开这条划重点"
   },
   "detail_missing_id_body": {
     "message": "请从找东西的结果再次打开。"
@@ -2683,7 +2689,7 @@
     "message": "已删除"
   },
   "detail_deleted_body": {
-    "message": "此摘录已从金库移除，不会再出现在找东西的结果里。"
+    "message": "此划重点已从金库移除，不会再出现在找东西的结果里。"
   },
   "detail_open_vault": {
     "message": "金库"
@@ -2728,19 +2734,19 @@
     }
   },
   "detail_type_excerpt": {
-    "message": "文本摘录"
+    "message": "划重点"
   },
   "detail_open_source": {
     "message": "原文"
   },
   "detail_delete": {
-    "message": "删除摘录"
+    "message": "删除划重点"
   },
   "detail_deleting": {
     "message": "正在删除…"
   },
   "detail_delete_confirm": {
-    "message": "删除这条摘录？之后将无法再找到它。"
+    "message": "删除这条划重点？之后将无法再找到它。"
   },
   "detail_delete_failed": {
     "message": "没能删除。再试一次。"
@@ -2791,7 +2797,7 @@
     "message": "没能保存附注。再试一次。"
   },
   "detail_excerpt_view_mode_aria": {
-    "message": "摘录显示方式"
+    "message": "划重点显示方式"
   },
   "detail_excerpt_view_formatted": {
     "message": "排版"
@@ -2878,7 +2884,7 @@
     "message": "无法解码这张图"
   },
   "detail_excerpt_media_fail_too_many": {
-    "message": "这篇摘录图片太多，超出保存上限"
+    "message": "这篇划重点图片太多，超出保存上限"
   },
   "error_memory_not_found": {
     "message": "找不到这条记忆。可能已删除。"
@@ -2923,7 +2929,7 @@
     "message": "，或划存一段文字。有了内容，再用自己的话找到。"
   },
   "popup_empty_no_memory_body_ingest_on_empty": {
-    "message": "保存一条摘录，或到设置里检查自动收录 Chrome 书签。"
+    "message": "保存一条划重点，或到设置里检查自动收录 Chrome 书签。"
   },
   "empty_vault_cloud_pulling_title": {
     "message": "正在从云端拉回…"
@@ -2955,10 +2961,10 @@
     "message": "金库是空的。请先"
   },
   "popup_empty_vault_empty_body_suffix": {
-    "message": "或保存一条摘录，再用自己的话试试。"
+    "message": "或保存一条划重点，再用自己的话试试。"
   },
   "popup_empty_vault_empty_body_importing": {
-    "message": "书签还在自动收录中。想马上找东西的话，可以先划存一条摘录。"
+    "message": "书签还在自动收录中。想马上找东西的话，可以先划存一条划重点。"
   },
   "popup_empty_vault_empty_body_ingest_on_empty": {
     "message": "金库还是空的。先划存一段文字，再用自己的线索回来找。"
@@ -3024,7 +3030,7 @@
     "message": "没能读到书签设置。请再试一次。"
   },
   "getting_started_excerpts_load_failed": {
-    "message": "没能检查你的摘录。请再试一次。"
+    "message": "没能检查你的划重点。请再试一次。"
   },
   "getting_started_consent_importing_title": {
     "message": "正在自动收录书签…"
@@ -3085,13 +3091,13 @@
     "message": "书签"
   },
   "getting_started_tab_excerpts": {
-    "message": "摘录"
+    "message": "划重点"
   },
   "getting_started_recall_card_aria": {
     "message": "从书签中找某条"
   },
   "getting_started_excerpt_recall_aria": {
-    "message": "从摘录中找某条"
+    "message": "从划重点中找某条"
   },
   "getting_started_excerpt_empty_body": {
     "message": "遇到值得记住的内容时，划存一行到 Yiveno。"
@@ -3220,7 +3226,7 @@
     "message": "标题"
   },
   "explain_field_text_excerpt": {
-    "message": "摘录"
+    "message": "划重点"
   },
   "explain_field_excerpt_context": {
     "message": "周围文本"
@@ -3513,7 +3519,7 @@
     }
   },
   "framing_bucket_excerpt": {
-    "message": "摘录（$1）",
+    "message": "划重点（$1）",
     "placeholders": {
       "count": {
         "content": "$1",
@@ -3687,13 +3693,13 @@
     "message": "书签"
   },
   "type_label_excerpt": {
-    "message": "文本摘录"
+    "message": "划重点"
   },
   "omnibox_type_bookmark": {
     "message": "书签"
   },
   "omnibox_type_excerpt": {
-    "message": "摘录"
+    "message": "划重点"
   },
   "command_title_open_recall": {
     "message": "显示/隐藏 Yiveno"
@@ -4542,7 +4548,7 @@
     "message": "手动存一段文字"
   },
   "manual_excerpt_title": {
-    "message": "添加摘录"
+    "message": "添加划重点"
   },
   "manual_excerpt_body_label": {
     "message": "内容"
@@ -4629,7 +4635,7 @@
     "message": "同步中…"
   },
   "detail_header_meta_aria": {
-    "message": "摘录信息"
+    "message": "划重点信息"
   },
   "relative_time_just_now": {
     "message": "刚刚"
@@ -5069,7 +5075,7 @@
     "message": "退出将清除这台设备上的本地资料。"
   },
   "settings_sign_out_unsynced_can_sync_one": {
-    "message": "还有 $COUNT$ 条摘录未同步到云端，退出将永久删除它们。",
+    "message": "还有 $COUNT$ 条划重点未同步到云端，退出将永久删除它们。",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -5077,7 +5083,7 @@
     }
   },
   "settings_sign_out_unsynced_can_sync_other": {
-    "message": "还有 $COUNT$ 条摘录未同步到云端，退出将永久删除它们。",
+    "message": "还有 $COUNT$ 条划重点未同步到云端，退出将永久删除它们。",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -5121,13 +5127,13 @@
     "message": "部分已保存的图片仍需在「设置 → 同步」确认图片同步；其余项可能仅在本机或尚无云端副本。"
   },
   "settings_sign_out_export_composition_footer_excerpts_only": {
-    "message": "这些摘录还没有云端副本，只存在这台设备上。"
+    "message": "这些划重点还没有云端副本，只存在这台设备上。"
   },
   "settings_sign_out_export_composition_footer_mixed": {
-    "message": "部分摘录还没有云端副本；上面列出的其它内容也尚未在云端重点本中。"
+    "message": "部分划重点还没有云端副本；上面列出的其它内容也尚未在云端重点本中。"
   },
   "settings_sync_image_privacy_region": {
-    "message": "确认摘录图片同步"
+    "message": "确认划重点图片同步"
   },
   "settings_sync_image_privacy_body": {
     "message": "划重点保存的图片尚未上传。确认后，它们会作为单独文件（预签名 URL）存入你的云端重点本。"
@@ -5136,7 +5142,7 @@
     "message": "确认图片同步"
   },
   "settings_sign_out_export_composition_unsynced_excerpts_one": {
-    "message": "未同步的摘录 $COUNT$",
+    "message": "未同步的划重点 $COUNT$",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -5144,7 +5150,7 @@
     }
   },
   "settings_sign_out_export_composition_unsynced_excerpts_other": {
-    "message": "未同步的摘录 $COUNT$",
+    "message": "未同步的划重点 $COUNT$",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -5256,10 +5262,10 @@
     "message": "清空这台设备上的资料"
   },
   "settings_data_clear_device_confirm": {
-    "message": "将永久删除本机由 Yiveno 保存的摘录、图片、书签索引、偏好与行为数据。云端副本（如有）与 Chrome 书签本体不动。未同步内容无法恢复。继续？"
+    "message": "将永久删除本机由 Yiveno 保存的划重点、图片、书签索引、偏好与行为数据。云端副本（如有）与 Chrome 书签本体不动。未同步内容无法恢复。继续？"
   },
   "settings_data_clear_device_confirm_signed_in": {
-    "message": "将永久删除本机由 Yiveno 保存的摘录、图片、书签索引、偏好与行为数据，并同时退出登录，避免云端再同步回来。云端副本（如有）与 Chrome 书签本体不动。未同步内容无法恢复。继续？"
+    "message": "将永久删除本机由 Yiveno 保存的划重点、图片、书签索引、偏好与行为数据，并同时退出登录，避免云端再同步回来。云端副本（如有）与 Chrome 书签本体不动。未同步内容无法恢复。继续？"
   },
   "app_info_tip_more": {
     "message": "更多说明",
@@ -5271,6 +5277,10 @@
   },
   "settings_toggle_selection_toolbar_tip": {
     "message": "点标签开或关；拖拽改顺序。全取消即关闭菜单。",
+    "description": "UI string"
+  },
+  "settings_toggle_selection_auto_title_tip": {
+    "message": "仅影响网页划词、右键等保存；金库手动录入弹窗不受此开关影响。",
     "description": "UI string"
   },
   "settings_voice_recall_open_tip": {
@@ -5403,10 +5413,14 @@
     "message": "同步中"
   },
   "settings_sync_push_dead_letter": {
-    "message": "有 $1 条摘录未能上传（服务端拒绝；例：$2）。它们仍留在本机，不会卡住其它同步。点「立即同步」可手动重试，或改一下受影响的摘录。",
+    "message": "有 $1 条划重点未能上传（服务端拒绝；例：$2）。它们仍留在本机，不会卡住其它同步。点「立即同步」可手动重试，或改一下受影响的划重点。",
     "placeholders": {
-      "1": { "content": "$1" },
-      "2": { "content": "$2" }
+      "1": {
+        "content": "$1"
+      },
+      "2": {
+        "content": "$2"
+      }
     }
   }
 }

@@ -11,6 +11,7 @@ import {
 describe('user-settings', () => {
   it('默认开启划词浮层与 AI；内容提炼默认关；书签导入与同步默认关；浏览习惯默认关', () => {
     expect(DEFAULT_USER_SETTINGS.selectionToolbarEnabled).toBe(true)
+    expect(DEFAULT_USER_SETTINGS.selectionAutoTitleEnabled).toBe(true)
     expect(DEFAULT_USER_SETTINGS.selectionToolbarActions).toEqual([
       { id: 'save', visible: true },
       { id: 'find', visible: true },
@@ -96,6 +97,14 @@ describe('user-settings', () => {
     })
     expect(parsed).not.toHaveProperty('preferredName')
     expect(parsed.selectionToolbarEnabled).toBe(true)
+  })
+
+  it('旧数据缺划词自动标题字段时按默认开', () => {
+    expect(parseUserSettings({}).selectionAutoTitleEnabled).toBe(true)
+    expect(
+      mergeUserSettings(DEFAULT_USER_SETTINGS, { selectionAutoTitleEnabled: false })
+        .selectionAutoTitleEnabled
+    ).toBe(false)
   })
 
   it('旧数据缺回响/语音通知字段时按默认开（与现状一致）', () => {

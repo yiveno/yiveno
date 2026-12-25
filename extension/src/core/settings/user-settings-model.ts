@@ -31,6 +31,11 @@ export type UserSettings = {
    */
   selectionToolbarActions: SelectionToolbarActionConfig[]
   /**
+   * 划词保存后是否自动命题标题（异步 enrichment wantTitle）。
+   * 默认开；关则落库 derived 首句标题、不向模型要标题（手动录入弹窗不受影响）。
+   */
+  selectionAutoTitleEnabled: boolean
+  /**
    * 是否允许经 Worker 的 AI（线索理解 LLM + Capture enrichment）。
    * 关闭后理解层降级规则；不向模型发送请求。
    */
@@ -106,6 +111,7 @@ export type UserSettings = {
 export const DEFAULT_USER_SETTINGS: UserSettings = {
   selectionToolbarEnabled: true,
   selectionToolbarActions: DEFAULT_SELECTION_TOOLBAR_ACTIONS.map(action => ({ ...action })),
+  selectionAutoTitleEnabled: true,
   aiFeaturesEnabled: true,
   contentExtractEnabled: false,
   linkStatusSweepEnabled: true,

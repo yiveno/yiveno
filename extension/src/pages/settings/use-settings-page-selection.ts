@@ -18,8 +18,10 @@ type SettingsLoadState = 'loading' | 'ready' | 'error'
 export type UseSettingsPageSelectionDeps = {
   selectionToolbarActions: Ref<SelectionToolbarActionConfig[]>
   selectionToolbarEnabled: Ref<boolean>
+  selectionAutoTitleEnabled: Ref<boolean>
   savingSelectionToolbar: Ref<boolean>
   savingSelectionToolbarActions: Ref<boolean>
+  savingSelectionAutoTitle: Ref<boolean>
   settingsState: Ref<SettingsLoadState>
   settingsError: Ref<string>
 }
@@ -27,6 +29,7 @@ export type UseSettingsPageSelectionDeps = {
 export type UseSettingsPageSelectionApi = {
   copySelectionToolbarActionsFromResponse: (raw: unknown) => SelectionToolbarActionConfig[]
   selectionToolbarActionsDisabled: ComputedRef<boolean>
+  selectionAutoTitleToggleDisabled: ComputedRef<boolean>
   persistSelectionToolbarActions: (nextActions: SelectionToolbarActionConfig[]) => Promise<boolean>
   handleSelectionToolbarActionVisibility: (
     id: SelectionToolbarActionId,
@@ -36,6 +39,7 @@ export type UseSettingsPageSelectionApi = {
   handleSelectionToolbarActionsReorder: (
     orderedIds: readonly SelectionToolbarActionId[]
   ) => Promise<void>
+  handleSelectionAutoTitleToggle: (nextValue: boolean) => Promise<void>
 }
 
 export function useSettingsPageSelection(
@@ -44,8 +48,10 @@ export function useSettingsPageSelection(
   const {
     selectionToolbarActions,
     selectionToolbarEnabled,
+    selectionAutoTitleEnabled,
     savingSelectionToolbar,
     savingSelectionToolbarActions,
+    savingSelectionAutoTitle,
     settingsState,
     settingsError
   } = deps
@@ -68,6 +74,10 @@ export function useSettingsPageSelection(
       settingsState.value !== 'ready' ||
       savingSelectionToolbar.value ||
       savingSelectionToolbarActions.value
+  )
+
+  const selectionAutoTitleToggleDisabled = computed(
+    () => settingsState.value !== 'ready' || savingSelectionAutoTitle.value
   )
 
   async function persistSelectionToolbarActions(
@@ -124,12 +134,34 @@ export function useSettingsPageSelection(
     await persistSelectionToolbarActions(next)
   }
 
+  async function handleSelectionAutoTitleToggle(nextValue: boolean): Promise<void> {
+    if (selectionAutoTitleToggleDisabled.value) {
+      return
+    }
+    savingSelectionAutoTitle.value = true
+    settingsError.value = ''
+    try {
+      const response = await updateUserSettings({ selectionAutoTitleEnabled: nextValue })
+      if (!response.ok) {
+        settingsError.value = tSettingsError(response.errorCode)
+        return
+      }
+      selectionAutoTitleEnabled.value = response.settings.selectionAutoTitleEnabled
+    } catch {
+      settingsError.value = t('settings_error_update')
+    } finally {
+      savingSelectionAutoTitle.value = false
+    }
+  }
+
   return {
     copySelectionToolbarActionsFromResponse,
     selectionToolbarActionsDisabled,
+    selectionAutoTitleToggleDisabled,
     persistSelectionToolbarActions,
     handleSelectionToolbarActionVisibility,
     handleSelectionToolbarActionToggle,
-    handleSelectionToolbarActionsReorder
+    handleSelectionToolbarActionsReorder,
+    handleSelectionAutoTitleToggle
   }
 }

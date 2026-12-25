@@ -96,12 +96,14 @@ export function useSettingsPageWirePrefs(
     | 'savingRecallOutcomeSoftAdjust'
     | 'savingSelectionToolbar'
     | 'savingSelectionToolbarActions'
+    | 'savingSelectionAutoTitle'
     | 'savingSync'
     | 'savingUiLocale'
     | 'savingVoiceRecallOpen'
     | 'savingVoiceResultNotification'
     | 'selectionToolbarActions'
     | 'selectionToolbarEnabled'
+    | 'selectionAutoTitleEnabled'
     | 'settingsError'
     | 'settingsState'
     | 'signedIn'
@@ -194,12 +196,14 @@ export function useSettingsPageWirePrefs(
     savingRecallOutcomeSoftAdjust,
     savingSelectionToolbar,
     savingSelectionToolbarActions,
+    savingSelectionAutoTitle,
     savingSync,
     savingUiLocale,
     savingVoiceRecallOpen,
     savingVoiceResultNotification,
     selectionToolbarActions,
     selectionToolbarEnabled,
+    selectionAutoTitleEnabled,
     settingsError,
     settingsState,
     showToastSuccess,
@@ -234,14 +238,18 @@ export function useSettingsPageWirePrefs(
   const {
     copySelectionToolbarActionsFromResponse,
     selectionToolbarActionsDisabled,
+    selectionAutoTitleToggleDisabled,
     handleSelectionToolbarActionVisibility,
     handleSelectionToolbarActionToggle,
-    handleSelectionToolbarActionsReorder
+    handleSelectionToolbarActionsReorder,
+    handleSelectionAutoTitleToggle
   } = useSettingsPageSelection({
     selectionToolbarActions,
     selectionToolbarEnabled,
+    selectionAutoTitleEnabled,
     savingSelectionToolbar,
     savingSelectionToolbarActions,
+    savingSelectionAutoTitle,
     settingsState,
     settingsError
   })
@@ -276,6 +284,7 @@ export function useSettingsPageWirePrefs(
         response.settings.selectionToolbarActions
       )
       selectionToolbarEnabled.value = deriveSelectionToolbarEnabled(selectionToolbarActions.value)
+      selectionAutoTitleEnabled.value = response.settings.selectionAutoTitleEnabled
       voiceRecallOpenEnabled.value = response.settings.voiceRecallOpenEnabled
       captureEchoEnabled.value = response.settings.captureEchoEnabled
       voiceResultNotificationEnabled.value = response.settings.voiceResultNotificationEnabled
@@ -533,9 +542,11 @@ export function useSettingsPageWirePrefs(
     handleOpenShortcutsPage,
     copySelectionToolbarActionsFromResponse,
     selectionToolbarActionsDisabled,
+    selectionAutoTitleToggleDisabled,
     handleSelectionToolbarActionVisibility,
     handleSelectionToolbarActionToggle,
     handleSelectionToolbarActionsReorder,
+    handleSelectionAutoTitleToggle,
     loadUserSettings,
     refreshContentExtractOwnerScanStatus,
     handleVoiceRecallOpenToggle,

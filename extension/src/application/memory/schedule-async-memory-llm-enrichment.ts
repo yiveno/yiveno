@@ -15,8 +15,8 @@ import {
   type DomainEnrichmentProfile
 } from '@/core/memory/domain-enrichment-profile'
 import {
+  canApplyEnrichmentProposalTitle,
   isManualExcerptTitlePending,
-  isManualTextExcerpt,
   shouldWantEnrichmentTitle
 } from '@/core/memory/manual-excerpt-title'
 import {
@@ -347,7 +347,9 @@ export async function runAsyncMemoryLlmEnrichment(
 
   try {
     const source = enrichInputFromMemoryItem(item)
-    const wantTitle = shouldWantEnrichmentTitle(item)
+    const wantTitle = shouldWantEnrichmentTitle(item, {
+      selectionAutoTitleEnabled: settings.selectionAutoTitleEnabled
+    })
     const result = await buildMergedMemoryEnrichment({
       source,
       existing,
@@ -380,12 +382,7 @@ export async function runAsyncMemoryLlmEnrichment(
     // 标题写回：仅手动摘录 + 最新非 user + 提议非空且 ≠ 现有派生原文 → 写 llm；相等则保持 derived
     let titleWritten = false
     const proposalTitle = result.merged.title?.trim()
-    if (
-      proposalTitle &&
-      isManualTextExcerpt(latest) &&
-      latest.clues.titleSource !== 'user' &&
-      isManualExcerptTitlePending(latest)
-    ) {
+    if (proposalTitle && canApplyEnrichmentProposalTitle(latest)) {
       const existingTitle = latest.clues.title?.trim() ?? ''
       if (proposalTitle !== existingTitle) {
         nextClues.title = proposalTitle

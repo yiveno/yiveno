@@ -21,7 +21,7 @@ export const MemoryCluesSchema = z.object({
   /** 标题（书签名 / 页标题等） */
   title: z.string().optional(),
   /**
-   * 标题来源（手动摘录）；缺省：仅手动摘录按 derived 理解，划词/书签不参与标题生成。
+   * 标题来源（摘录）；手动与页面选区可走 derived → llm / user；书签不参与。
    */
   titleSource: MemoryTitleSourceSchema.optional(),
   /** 摘录正文（text_excerpt 主内容） */

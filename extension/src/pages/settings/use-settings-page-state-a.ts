@@ -50,6 +50,8 @@ export function useSettingsPageStateA() {
   const selectionToolbarActions = ref<SelectionToolbarActionConfig[]>(
     DEFAULT_SELECTION_TOOLBAR_ACTIONS.map(action => ({ ...action }))
   )
+  const selectionAutoTitleEnabled = ref(true)
+  const savingSelectionAutoTitle = ref(false)
   const voiceRecallOpenEnabled = ref(true)
   const savingVoiceRecallOpen = ref(false)
   const captureEchoEnabled = ref(true)
@@ -149,6 +151,8 @@ export function useSettingsPageStateA() {
     markAwaitingWebsiteReturn,
     selectionToolbarEnabled,
     selectionToolbarActions,
+    selectionAutoTitleEnabled,
+    savingSelectionAutoTitle,
     voiceRecallOpenEnabled,
     savingVoiceRecallOpen,
     captureEchoEnabled,

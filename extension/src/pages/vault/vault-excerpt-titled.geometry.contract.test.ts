@@ -21,36 +21,34 @@ function read(rel: string): string {
 }
 
 describe('Vault 摘录 --titled 几何契约', () => {
-  it('text_excerpt 有无 title 均双行；书签否；stride=90+gap', () => {
+  it('text_excerpt 有无 title 均引文定高；书签否；stride=114+gap', () => {
     expect(excerptVaultRowUsesTitledHeight({ kind: 'text_excerpt', title: '' })).toBe(true)
     expect(excerptVaultRowUsesTitledHeight({ kind: 'text_excerpt', title: 'T' })).toBe(true)
     expect(excerptVaultRowUsesTitledHeight({ kind: 'bookmark', title: 'B' })).toBe(false)
-    expect(EXCERPT_VAULT_TITLED_ROW_HEIGHT).toBe(90)
-    expect(getExcerptVaultRowStride(true)).toBe(90 + BOOKMARK_VAULT_ROW_GAP_PX)
+    expect(EXCERPT_VAULT_TITLED_ROW_HEIGHT).toBe(114)
+    expect(getExcerptVaultRowStride(true)).toBe(114 + BOOKMARK_VAULT_ROW_GAP_PX)
   })
 
-  it('列表：--titled class + 双行栈空槽；contain-intrinsic 98', () => {
+  it('列表：--titled class + TypeCardHighlightQuote；contain-intrinsic 122', () => {
     const vue = read('ExcerptVaultList.vue')
     expect(vue).toMatch(/'excerpt-vault-item--titled':\s*excerptVaultRowUsesTitledHeight\(row\)/)
-    expect(vue).toMatch(/lib-item-excerpt-stack/)
-    expect(vue).toMatch(/lib-item-title--slot/)
+    expect(vue).toMatch(/TypeCard[\s\S]*?mode="library"/)
     expect(vue).toMatch(/EXCERPT_VAULT_TITLED_ROW_HEIGHT/)
     expect(vue).toMatch(
-      /\.excerpt-vault-item--titled\s*\{[\s\S]*?contain-intrinsic-size:\s*auto\s+98px/
+      /\.excerpt-vault-item--titled\s*\{[\s\S]*?contain-intrinsic-size:\s*auto\s+122px/
     )
-    expect(vue).toMatch(/\.excerpt-vault-tail\s*\{[\s\S]*?min-height:\s*90px/)
+    expect(vue).toMatch(/\.excerpt-vault-tail\s*\{[\s\S]*?min-height:\s*114px/)
   })
 
-  it('卡片 CSS：摘录栈两行 grid 定高；空槽 visibility hidden', () => {
-    const css = readFileSync(resolve(pagesDir, '../../ui/vault-item-card-content.css'), 'utf8')
+  it('type-card-form：主区 63px 定高 + overflow hidden', () => {
+    const css = readFileSync(resolve(pagesDir, '../../ui/type-card-form.css'), 'utf8')
     expect(css).toMatch(
-      /\.lib-item-excerpt-stack\s*\{[\s\S]*?grid-template-rows:[\s\S]*?var\(--text-body\)/
+      /\.type-card-highlight-quote__main\s*\{[\s\S]*?height:\s*var\(--type-card-highlight-main-height\)/
     )
-    expect(css).toMatch(/\.lib-item-title--slot/)
-    expect(css).toMatch(/\.lib-item-body--slot/)
+    expect(css).toMatch(/overflow:\s*hidden/)
   })
 
-  it('平铺骨架对齐双行 90；header-actions 钉死 40 单行 + 计数同宽', () => {
+  it('平铺骨架对齐双行 108；header-actions 钉死 40 单行 + 计数同宽', () => {
     const result = read('VaultResultContent.vue')
     const vault = read('Vault.vue')
     expect(result).toMatch(/EXCERPT_VAULT_TITLED_ROW_HEIGHT/)

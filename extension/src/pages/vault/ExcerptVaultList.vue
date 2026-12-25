@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 
+import { useBookmarkOgPreviewVirtualList } from '@/pages/vault/use-bookmark-og-preview-virtual-list'
+
 import type { BookmarkVaultIndexNode } from '@/core/memory/bookmark-vault-index'
 import {
   buildExcerptVaultRowMetrics,
@@ -14,10 +16,8 @@ import AppIconButton from '@/ui/AppIconButton.vue'
 import AppScrollJump from '@/ui/AppScrollJump.vue'
 import AppSkeleton from '@/ui/AppSkeleton.vue'
 import AppVaultItemCard from '@/ui/AppVaultItemCard.vue'
-import AppVaultItemFavicon from '@/ui/AppVaultItemFavicon.vue'
-import VaultHighlightText from '@/ui/VaultHighlightText.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
-import MemoryCloudSyncIcon from '@/ui/MemoryCloudSyncIcon.vue'
+import TypeCard from '@/ui/TypeCard.vue'
 import { resolveMemoryCloudSyncVisualState } from '@/core/memory/memory-cloud-sync-visual'
 import type { MemoryCloudSyncContext } from '@/pages/shared/use-memory-cloud-sync-context'
 import {
@@ -122,6 +122,19 @@ const visibleSlice = computed(() =>
 const renderedRows = computed(() =>
   props.rows.slice(visibleSlice.value.start, visibleSlice.value.end)
 )
+
+const visibleBookmarkOgPreviewKeys = computed(() =>
+  renderedRows.value.flatMap(row => {
+    if (row.kind !== 'bookmark' || row.chromeOnly || !row.ownerId?.trim()) {
+      return []
+    }
+    return [{ ownerId: row.ownerId.trim(), memoryItemId: row.id }]
+  })
+)
+
+const { previewObjectUrlFor } = useBookmarkOgPreviewVirtualList({
+  loadKeys: visibleBookmarkOgPreviewKeys
+})
 
 const handleScroll = createVaultVirtualScrollHandler(scrollTop)
 
@@ -405,17 +418,6 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
   ]
 }
 
-/**
- * 页脚：平铺卡恒显（左来源 / 手动占位；右创建或收藏时刻）。
- * 附注全文仍只在悬浮卡，列表不再挂「备注」短标签。
- */
-function showSourceFooter(row: ExcerptVaultListRow): boolean {
-  if (row.kind === 'text_excerpt') {
-    return true
-  }
-  return Boolean(row.sourceUrl || row.domain || row.sourceLabel || row.savedAtLabel)
-}
-
 /** 摘录卡云同步三态；书签 / 未开同步 → null。 */
 function rowCloudSyncState(row: ExcerptVaultListRow) {
   const ctx = props.cloudSyncContext
@@ -493,52 +495,65 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
               @activate="emit('activate', $event, row)"
             >
               <template #title>
-                <span class="lib-item-title-with-flag">
-                  <a
-                    v-if="row.kind === 'bookmark' && row.sourceUrl"
-                    class="lib-item-title lib-item-title--link"
-                    :href="row.sourceUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    :aria-label="bookmarkTitleLinkAriaLabel(row)"
-                    @click="handleBookmarkTitleLinkClick(row)"
-                    @auxclick="handleBookmarkTitleLinkAuxclick($event, row)"
+                <TypeCard
+                  v-if="row.kind === 'bookmark' || (row.kind === 'text_excerpt' && row.excerpt)"
+                  :type="row.kind"
+                  mode="library"
+                  :title="row.kind === 'bookmark' ? row.title || row.sourceUrl || '' : row.title"
+                  :body="row.excerpt ?? ''"
+                  :page-url="row.sourceUrl"
+                  :preview-object-url="row.kind === 'bookmark' ? previewObjectUrlFor(row.id) : null"
+                  :title-href="row.kind === 'bookmark' ? row.sourceUrl : undefined"
+                  :domain="row.domain || row.sourceLabel || ''"
+                  :formal-title="row.kind === 'text_excerpt' ? row.title : undefined"
+                  :origin-label="
+                    row.kind === 'text_excerpt'
+                      ? sourceFooterLabel(row) ||
+                        (isManualSourcePlaceholder(row) ? t('manual_excerpt_source_manual') : '')
+                      : undefined
+                  "
+                  :saved-at-label="row.savedAtLabel"
+                  :saved-at-datetime="row.savedAt"
+                  :saved-at-title="row.savedAtTitle"
+                  :cloud-sync-state="row.kind === 'text_excerpt' ? rowCloudSyncState(row) : null"
+                  :detail-export-active="
+                    detailExportMode &&
+                    isVaultBatchSelectableItem({ kind: row.kind, chromeOnly: row.chromeOnly })
+                  "
+                  :detail-export-selected="isDetailExportSelected(row.id)"
+                  :title-link-aria-label="
+                    row.kind === 'bookmark' ? bookmarkTitleLinkAriaLabel(row) : undefined
+                  "
+                  :highlight-terms="highlightTerms"
+                  @title-link-click="
+                    () => {
+                      if (row.kind === 'bookmark') handleBookmarkTitleLinkClick(row)
+                    }
+                  "
+                  @title-link-auxclick="
+                    (event: MouseEvent) => {
+                      if (row.kind === 'bookmark') handleBookmarkTitleLinkAuxclick(event, row)
+                    }
+                  "
+                >
+                  <template
+                    v-if="row.kind === 'bookmark' && excerptExtractHref(row)"
+                    #titleTrailing
                   >
-                    <VaultHighlightText
-                      :text="row.title || row.sourceUrl"
-                      :terms="highlightTerms"
-                    />
-                  </a>
-                  <p v-else-if="row.kind === 'bookmark' && row.title" class="lib-item-title">
-                    <VaultHighlightText :text="row.title" :terms="highlightTerms" />
-                  </p>
-                  <!--
-                    摘录：双行栈几何恒在（与 --titled stride 对齐）；正式标题有则填主行，
-                    无则主行空槽定高（可见文案仍不冒充 derived）；正文次行。
-                  -->
-                  <span v-else-if="row.kind === 'text_excerpt'" class="lib-item-excerpt-stack">
-                    <p
-                      class="lib-item-title"
-                      :class="{ 'lib-item-title--slot': !row.title }"
-                      :aria-hidden="row.title ? undefined : 'true'"
+                    <button
+                      type="button"
+                      class="lib-item-flag lib-item-flag--button ui-focus-ring--radius-2px"
+                      :title="t('vault_extracted_badge')"
+                      :aria-label="t('vault_extracted_badge')"
+                      @click="openExtractDetail($event, excerptExtractHref(row)!)"
                     >
-                      <VaultHighlightText
-                        v-if="row.title"
-                        :text="row.title"
-                        :terms="highlightTerms"
-                      />
-                    </p>
-                    <p v-if="row.excerpt" class="lib-item-body">
-                      <VaultHighlightText :text="row.excerpt" :terms="highlightTerms" />
-                    </p>
-                    <p v-else class="lib-item-body lib-item-body--slot" aria-hidden="true" />
-                  </span>
-                  <p v-else-if="row.excerpt" class="lib-item-body">
-                    <VaultHighlightText :text="row.excerpt" :terms="highlightTerms" />
-                  </p>
-                </span>
+                      <AppIcon name="sparkles" size="14px" />
+                      {{ t('vault_extracted_badge') }}
+                    </button>
+                  </template>
+                </TypeCard>
               </template>
-              <template v-if="excerptExtractHref(row)" #badge>
+              <template v-if="row.kind === 'text_excerpt' && excerptExtractHref(row)" #badge>
                 <button
                   type="button"
                   class="lib-item-flag lib-item-flag--button ui-focus-ring--radius-2px"
@@ -549,42 +564,6 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
                   <AppIcon name="sparkles" size="14px" />
                   {{ t('vault_extracted_badge') }}
                 </button>
-              </template>
-              <template v-if="showSourceFooter(row)" #footer>
-                <div class="lib-item-source-row">
-                  <span class="lib-item-source-row__origin">
-                    <AppVaultItemFavicon
-                      v-if="row.sourceUrl"
-                      :page-url="row.sourceUrl"
-                      fallback-icon="globe"
-                      :size="14"
-                    />
-                    <!-- 手动无来源：与 favicon 同位同尺，保多选勾选槽 -->
-                    <AppIcon
-                      v-else-if="isManualSourcePlaceholder(row)"
-                      name="keyboard"
-                      :size="14"
-                      class="lib-item-source-row__manual-icon"
-                    />
-                    <p v-if="sourceFooterLabel(row)" class="lib-item-subtitle">
-                      <VaultHighlightText :text="sourceFooterLabel(row)!" :terms="highlightTerms" />
-                    </p>
-                  </span>
-                  <span class="lib-item-source-row__meta">
-                    <time
-                      v-if="row.savedAtLabel"
-                      class="lib-item-saved-at"
-                      :datetime="row.savedAt"
-                      :title="row.savedAtTitle || undefined"
-                      >{{ row.savedAtLabel }}</time
-                    >
-                    <MemoryCloudSyncIcon
-                      v-if="rowCloudSyncState(row)"
-                      class="lib-item-cloud-sync"
-                      :state="rowCloudSyncState(row)!"
-                    />
-                  </span>
-                </div>
               </template>
             </AppVaultItemCard>
           </div>
@@ -721,13 +700,13 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
   padding-bottom: var(--vault-list-row-gap, var(--space-xs));
   content-visibility: auto;
 
-  /* 书签等单行：stride = 71+8 */
-  contain-intrinsic-size: auto 79px;
+  /* 书签文档卡：stride = 96+8 */
+  contain-intrinsic-size: auto 104px;
 }
 
 .excerpt-vault-item--titled {
-  /* 摘录双行内容高 90 + gap 8；有无正式标题同几何 */
-  contain-intrinsic-size: auto 98px;
+  /* 划重点引文卡 114 + gap 8 */
+  contain-intrinsic-size: auto 122px;
 }
 
 .excerpt-vault-load-sentinel {
@@ -737,7 +716,7 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
   pointer-events: none;
 }
 
-/* 尾槽：骨架/失败/到底同盒；90=EXCERPT_VAULT_TITLED_ROW_HEIGHT，inline 同步钉死 */
+/* 尾槽：骨架/失败/到底同盒；inline 同步 EXCERPT_VAULT_TITLED_ROW_HEIGHT */
 .excerpt-vault-tail {
   display: flex;
   flex-direction: column;
@@ -745,7 +724,7 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
   justify-content: center;
   box-sizing: border-box;
   width: 100%;
-  min-height: 90px;
+  min-height: 114px;
 }
 
 /* DEF-20：加载更多骨架间距与真实列表一致（padding-bottom gap，禁额外 margin-top） */

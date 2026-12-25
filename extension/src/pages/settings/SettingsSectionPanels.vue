@@ -206,6 +206,10 @@ const {
   savingAccent,
   selectionToolbarActions,
   selectionToolbarActionsDisabled,
+  selectionAutoTitleEnabled,
+  savingSelectionAutoTitle,
+  selectionAutoTitleToggleDisabled,
+  handleSelectionAutoTitleToggle,
   voiceRecallOpenEnabled,
   savingVoiceRecallOpen,
   captureEchoEnabled,
@@ -627,6 +631,22 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :disabled="selectionToolbarActionsDisabled"
                   @toggle="handleSelectionToolbarActionToggle"
                   @reorder="handleSelectionToolbarActionsReorder"
+                />
+              </template>
+            </AppFieldRow>
+            <AppFieldRow
+              :label="t('settings_toggle_selection_auto_title')"
+              :hint="t('settings_toggle_selection_auto_title_hint')"
+              :info-tip="t('settings_toggle_selection_auto_title_tip')"
+              :info-tip-aria-label="t('app_info_tip_more')"
+            >
+              <template #value>
+                <AppSwitch
+                  :aria-label="t('settings_toggle_selection_auto_title')"
+                  :model-value="selectionAutoTitleEnabled"
+                  :busy="savingSelectionAutoTitle"
+                  :disabled="selectionAutoTitleToggleDisabled"
+                  @update:model-value="handleSelectionAutoTitleToggle"
                 />
               </template>
             </AppFieldRow>

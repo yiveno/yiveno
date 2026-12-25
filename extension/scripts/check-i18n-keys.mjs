@@ -19,6 +19,10 @@ import {
 } from '../src/infrastructure/i18n/product-surface-label-policy.ts'
 import { findEmptyLocaleMessages } from '../src/infrastructure/i18n/find-empty-locale-messages.ts'
 import {
+  validateLocaleMessagesPlaceholders,
+  validateManifestLocaleMsgKeys
+} from '../src/infrastructure/i18n/validate-locale-message-placeholders.ts'
+import {
   collectTLiteralKeysFromSources,
   findMissingSettingsPageLocaleKeys
 } from '../src/infrastructure/i18n/settings-page-message-keys.ts'
@@ -27,6 +31,8 @@ const extensionRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const repoRoot = join(extensionRoot, '..')
 const enPath = join(extensionRoot, 'public/_locales/en/messages.json')
 const zhPath = join(extensionRoot, 'public/_locales/zh_CN/messages.json')
+const publicManifestPath = join(extensionRoot, 'public/manifest.json')
+const distManifestPath = join(extensionRoot, 'dist/manifest.json')
 const keysTsPath = join(extensionRoot, 'src/core/i18n/message-keys.ts')
 const pagesDir = join(extensionRoot, 'src/pages')
 
@@ -127,6 +133,43 @@ for (const key of en) {
   const zhSig = placeholderSignature(zhMessages[key]?.placeholders)
   if (JSON.stringify(enSig) !== JSON.stringify(zhSig)) {
     errors.push(`zh_CN placeholders 与 en 不一致: ${key}`)
+  }
+}
+
+for (const issue of validateLocaleMessagesPlaceholders(enMessages, 'en')) {
+  errors.push(
+    `en placeholders 未定义 $${issue.placeholder}$: ${issue.messageKey} (${issue.messagePreview})`
+  )
+}
+for (const issue of validateLocaleMessagesPlaceholders(zhMessages, 'zh_CN')) {
+  errors.push(
+    `zh_CN placeholders 未定义 $${issue.placeholder}$: ${issue.messageKey} (${issue.messagePreview})`
+  )
+}
+
+function loadManifestMsgValidation(path) {
+  let raw
+  try {
+    raw = readFileSync(path, 'utf8')
+  } catch {
+    return null
+  }
+  return validateManifestLocaleMsgKeys({
+    manifestJson: JSON.parse(raw),
+    localeKeys: en,
+    manifestPath: path.slice(extensionRoot.length + 1)
+  })
+}
+
+for (const manifestIssues of [
+  loadManifestMsgValidation(publicManifestPath),
+  loadManifestMsgValidation(distManifestPath)
+]) {
+  if (!manifestIssues) continue
+  for (const issue of manifestIssues) {
+    errors.push(
+      `manifest __MSG_ 缺 locale 键: ${issue.messageKey} (${issue.manifestPath} · ${issue.context})`
+    )
   }
 }
 

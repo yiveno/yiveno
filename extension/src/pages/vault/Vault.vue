@@ -17,6 +17,7 @@ import AppInput from '@/ui/AppInput.vue'
 import AppConfirmModal from '@/ui/AppConfirmModal.vue'
 import AppMenuButton from '@/ui/AppMenuButton.vue'
 import AppSectionTabs from '@/ui/AppSectionTabs.vue'
+import { resolveMemoryTypeFilterIcon } from '@/ui/icons/memory-type-icons'
 
 import type { BookmarkVaultIndex } from '@/core/memory/bookmark-vault-index'
 import { buildBookmarkVaultNodeMap } from '@/core/memory/bookmark-vault-index'
@@ -182,6 +183,8 @@ const activeFilter = ref<VaultTypeFilter>(parseVaultTypeFromLocationSearch(windo
 const loadState = ref<LoadState>('loading')
 const errorMessage = ref('')
 const items = shallowRef<MemoryItem[]>([])
+/** 当前库 owner（书签 bkog 预览懒加载）。 */
+const memoryOwnerId = computed(() => items.value[0]?.ownerId ?? null)
 /**
  * 浏览「全部」混排全集（Memory ∪ 书签树叶子，已去重排序）；
  * 分页从本数组切片，避免只靠 LIST 漏掉未入库书签。
@@ -886,7 +889,8 @@ const vaultActiveTabId = computed(() => `${vaultSectionTabsId}-tab-${activeFilte
 const vaultTypeTabItems = computed(() =>
   VAULT_TYPE_FILTERS.map(tab => ({
     id: tab.filter,
-    label: t(tab.labelKey)
+    label: t(tab.labelKey),
+    icon: resolveMemoryTypeFilterIcon(tab.filter)
   }))
 )
 
@@ -1875,6 +1879,7 @@ onUnmounted(() => {
         :ariaLabel="t('vault_tabs_aria')"
         :panel-id="vaultPanelId"
         :id-prefix="vaultSectionTabsId"
+        :tab-icon-size-px="16"
         layout="side"
         class="vault-tabs"
       />
@@ -2113,6 +2118,7 @@ onUnmounted(() => {
             :list-aria-label="vaultListAriaLabel"
             :highlight-terms="vaultHighlightTerms"
             :cloud-sync-context="cloudSyncContext"
+            :memory-owner-id="memoryOwnerId"
             @retry="loadPanel"
             @retry-bookmark-import="retryBookmarkImport"
             @retry-cloud-pull="handleRetryCloudPull"

@@ -96,16 +96,13 @@ describe('RecallResultCard 类型角标微文字', () => {
     mounts.push(excerpt)
     await nextTick()
 
-    const bookmarkLabels = bookmark.root.querySelectorAll('.recall-type-chip__label')
-    expect(bookmarkLabels).toHaveLength(1)
-    expect(bookmarkLabels[0]?.textContent).toBe('Bookmark')
-
-    const excerptLabels = excerpt.root.querySelectorAll('.recall-type-chip__label')
-    expect(excerptLabels).toHaveLength(1)
-    expect(excerptLabels[0]?.textContent).toBe('Text excerpt')
+    expect(bookmark.root.querySelector('.type-card-bookmark-doc')).toBeTruthy()
+    expect(bookmark.root.querySelector('.recall-type-chip--corner')).toBeNull()
+    expect(excerpt.root.querySelector('.type-card-highlight-quote')).toBeTruthy()
+    expect(excerpt.root.querySelector('.recall-type-chip--corner')).toBeNull()
   })
 
-  it('sibling 卡：书签与摘录各自渲染可见 typeLabel', async () => {
+  it('sibling 卡：书签与摘录角标仅 icon + aria-label', async () => {
     const mounted = mountCard(
       baseCard({
         id: 'group-1',
@@ -134,11 +131,11 @@ describe('RecallResultCard 类型角标微文字', () => {
     mounts.push(mounted)
     await nextTick()
 
-    const siblingChips = mounted.root.querySelectorAll(
-      '.recall-sibling-item > .recall-type-chip--corner .recall-type-chip__label'
-    )
-    expect(siblingChips).toHaveLength(2)
-    expect([...siblingChips].map(el => el.textContent)).toEqual(['Bookmark', 'Text excerpt'])
+    const siblings = mounted.root.querySelectorAll('.recall-sibling-item')
+    expect(siblings).toHaveLength(2)
+    expect(siblings[0]?.querySelector('.type-card-bookmark-doc')).toBeTruthy()
+    expect(siblings[1]?.querySelector('.type-card-highlight-quote')).toBeTruthy()
+    expect(mounted.root.querySelectorAll('.recall-type-chip--corner')).toHaveLength(0)
   })
 })
 
@@ -198,10 +195,9 @@ describe('RecallResultCard UIUX-20 布局（角标/pill 不挤正文）', () => 
     )
     expect(style).not.toMatch(/padding-right:\s*9rem/)
 
-    // 现方案：角标抬顶、pill 抬底
-    expect(style).toMatch(
-      /\.recall-card-shell:has\(>\s*\.recall-type-chip--corner\)\s*>\s*\.recall-card[\s\S]*?padding-top\s*:/
-    )
+    // type-card-form-b：无角标抬顶；pill 仍抬底
+    expect(style).not.toMatch(/recall-type-chip--corner/)
+    expect(source).toMatch(/type-card-form\.css/)
     expect(style).toMatch(
       /\.recall-card-shell--has-open-source\s*>\s*\.recall-card\s*\{[^}]*padding-bottom\s*:/
     )
@@ -256,25 +252,21 @@ describe('RecallResultCard UIUX-20 布局（角标/pill 不挤正文）', () => 
     const bmShell = bookmark.root.querySelector('.recall-card-shell')
     expect(bmShell?.classList.contains('recall-card-shell--bookmark')).toBe(true)
     expect(bmShell?.classList.contains('recall-card-shell--has-open-source')).toBe(false)
-    expect(bmShell?.querySelector('.recall-type-chip--corner')).toBeTruthy()
+    expect(bmShell?.querySelector('.type-card-bookmark-doc')).toBeTruthy()
     expect(bmShell?.querySelector('.recall-card-open-source')).toBeNull()
-    expect(bmShell?.querySelector('.recall-card-title')).toBeTruthy()
-    expect(bmShell?.querySelector('.recall-card-body')).toBeNull()
+    expect(bmShell?.querySelector('.recall-card-bookmark-hero')).toBeNull()
 
     const noSrcShell = excerptNoSource.root.querySelector('.recall-card-shell')
     expect(noSrcShell?.classList.contains('recall-card-shell--has-open-source')).toBe(false)
-    expect(noSrcShell?.querySelector('.recall-type-chip--corner')).toBeTruthy()
+    expect(noSrcShell?.querySelector('.type-card-highlight-quote')).toBeTruthy()
     expect(noSrcShell?.querySelector('.recall-card-open-source')).toBeNull()
-    // baseCard 带 Sample title → 正式标题主行 + 正文次行
-    expect(noSrcShell?.querySelector('.recall-card-title')).toBeTruthy()
-    expect(noSrcShell?.querySelector('.recall-card-body')).toBeTruthy()
+    expect(noSrcShell?.querySelector('.recall-card-eyebrow')).toBeNull()
 
     const srcShell = excerptWithSource.root.querySelector('.recall-card-shell')
     expect(srcShell?.classList.contains('recall-card-shell--has-open-source')).toBe(true)
-    expect(srcShell?.querySelector('.recall-type-chip--corner')).toBeTruthy()
+    expect(srcShell?.querySelector('.type-card-highlight-quote')).toBeTruthy()
     expect(srcShell?.querySelector('.recall-card-open-source')).toBeTruthy()
-    expect(srcShell?.querySelector('.recall-card-title')).toBeTruthy()
-    expect(srcShell?.querySelector('.recall-card-body')).toBeTruthy()
+    expect(srcShell?.querySelector('.recall-card-eyebrow')).toBeNull()
   })
 
   it('挂载：摘录无正式标题时仅正文，不留空标题槽', async () => {
@@ -292,8 +284,10 @@ describe('RecallResultCard UIUX-20 布局（角标/pill 不挤正文）', () => 
     await nextTick()
 
     const shell = mounted.root.querySelector('.recall-card-shell')
-    expect(shell?.querySelector('.recall-card-title')).toBeNull()
-    expect(shell?.querySelector('.recall-card-body')?.textContent).toContain('derived body only')
+    expect(shell?.querySelector('.recall-card-eyebrow')).toBeNull()
+    expect(shell?.querySelector('.type-card-highlight-quote__body')?.textContent).toContain(
+      'derived body only'
+    )
   })
 
   it('挂载：sibling 有来源摘录带 has-open-source，无全高右缩进依赖', async () => {
@@ -332,7 +326,7 @@ describe('RecallResultCard UIUX-20 布局（角标/pill 不挤正文）', () => 
     expect(siblings[0]?.classList.contains('recall-sibling-item--has-open-source')).toBe(true)
     expect(siblings[0]?.querySelector('.recall-card-open-source')).toBeTruthy()
     expect(siblings[1]?.classList.contains('recall-sibling-item--has-open-source')).toBe(false)
-    expect(siblings[1]?.querySelector('.recall-type-chip--corner')).toBeTruthy()
+    expect(siblings[1]?.querySelector('.type-card-bookmark-doc')).toBeTruthy()
   })
 })
 

@@ -70,6 +70,7 @@ export type UseSettingsPageLifecycleDeps = {
   accountSectionState: Ref<SettingsLoadState>
   selectionToolbarActions: Ref<SelectionToolbarActionConfig[]>
   selectionToolbarEnabled: Ref<boolean>
+  selectionAutoTitleEnabled: Ref<boolean>
   voiceRecallOpenEnabled: Ref<boolean>
   captureEchoEnabled: Ref<boolean>
   voiceResultNotificationEnabled: Ref<boolean>
@@ -87,6 +88,7 @@ export type UseSettingsPageLifecycleDeps = {
   accentPreference: Ref<AccentPreference>
   savingSelectionToolbar: Ref<boolean>
   savingSelectionToolbarActions: Ref<boolean>
+  savingSelectionAutoTitle: Ref<boolean>
   savingVoiceRecallOpen: Ref<boolean>
   savingCaptureEcho: Ref<boolean>
   savingVoiceResultNotification: Ref<boolean>
@@ -148,6 +150,7 @@ export function useSettingsPageLifecycle(deps: UseSettingsPageLifecycleDeps): {
     accountSectionState,
     selectionToolbarActions,
     selectionToolbarEnabled,
+    selectionAutoTitleEnabled,
     voiceRecallOpenEnabled,
     captureEchoEnabled,
     voiceResultNotificationEnabled,
@@ -165,6 +168,7 @@ export function useSettingsPageLifecycle(deps: UseSettingsPageLifecycleDeps): {
     accentPreference,
     savingSelectionToolbar,
     savingSelectionToolbarActions,
+    savingSelectionAutoTitle,
     savingVoiceRecallOpen,
     savingCaptureEcho,
     savingVoiceResultNotification,
@@ -340,6 +344,7 @@ export function useSettingsPageLifecycle(deps: UseSettingsPageLifecycleDeps): {
         settings.selectionToolbarActions ?? DEFAULT_SELECTION_TOOLBAR_ACTIONS
       ).actions
       selectionToolbarEnabled.value = deriveSelectionToolbarEnabled(selectionToolbarActions.value)
+      selectionAutoTitleEnabled.value = settings.selectionAutoTitleEnabled
       voiceRecallOpenEnabled.value = settings.voiceRecallOpenEnabled
       captureEchoEnabled.value = settings.captureEchoEnabled
       voiceResultNotificationEnabled.value = settings.voiceResultNotificationEnabled
@@ -386,6 +391,9 @@ export function useSettingsPageLifecycle(deps: UseSettingsPageLifecycleDeps): {
         settings.selectionToolbarActions
       ).actions
       selectionToolbarEnabled.value = deriveSelectionToolbarEnabled(selectionToolbarActions.value)
+    }
+    if (!savingSelectionAutoTitle.value) {
+      selectionAutoTitleEnabled.value = settings.selectionAutoTitleEnabled
     }
     if (!savingVoiceRecallOpen.value) {
       voiceRecallOpenEnabled.value = settings.voiceRecallOpenEnabled

@@ -30,5 +30,7 @@ export const SELECTION_TOOLBAR_CRITICAL_MESSAGE_KEYS = [
   'selection_toolbar_capture_echo_with_note',
   'selection_toolbar_capture_echo_excerpt',
   'selection_toolbar_capture_echo_open_aria',
+  'type_label_excerpt',
+  'type_label_bookmark',
   'app_toast_dismiss'
 ] as const satisfies readonly MessageKey[]

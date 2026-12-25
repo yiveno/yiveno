@@ -32,6 +32,8 @@ const props = withDefaults(
      * plain=纯导航列无卡片壳（Settings 左栏）。
      */
     appearance?: 'card' | 'plain'
+    /** 覆盖默认 tab icon 尺寸（Vault 侧栏类型 tab 固定 16px）。 */
+    tabIconSizePx?: number
   }>(),
   {
     layout: 'responsive',
@@ -110,8 +112,13 @@ const tabOrientation = computed<'horizontal' | 'vertical'>(() => {
   return isNarrowViewport.value ? 'horizontal' : 'vertical'
 })
 
-/** 竖排 18px / 窄屏横排 16px（仅图标尺寸硬编码，见任务约定）。 */
-const iconSizePx = computed(() => (tabOrientation.value === 'horizontal' ? 16 : 18))
+/** 竖排 18px / 窄屏横排 16px；`tabIconSizePx` 可覆盖（Vault 类型 tab）。 */
+const iconSizePx = computed(() => {
+  if (props.tabIconSizePx != null) {
+    return props.tabIconSizePx
+  }
+  return tabOrientation.value === 'horizontal' ? 16 : 18
+})
 
 /**
  * 本实例锚名（dashed-ident），避免同页多 tablist 抢同一 anchor-name。
@@ -233,12 +240,9 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
           @click="selectTab(item.id)"
           @keydown="onTabKeyDown($event, index)"
         >
-          <AppIcon
-            v-if="item.icon"
-            class="app-section-tabs__icon list-selection-item__icon"
-            :name="item.icon"
-            :size="iconSizePx"
-          />
+          <span v-if="item.icon" class="app-section-tabs__icon-slot list-selection-item__icon">
+            <AppIcon class="app-section-tabs__icon" :name="item.icon" :size="iconSizePx" />
+          </span>
           <!--
             字重 sizer：选中 semibold 与未选 medium 叠同格，行盒取 semibold 度量；
             避免字重切换改变 flex 交叉轴中心，导致 icon 相对文字光学下偏（零位移）。
@@ -276,12 +280,9 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
           @click="selectTab(item.id)"
           @keydown="onTabKeyDown($event, index)"
         >
-          <AppIcon
-            v-if="item.icon"
-            class="app-section-tabs__icon list-selection-item__icon"
-            :name="item.icon"
-            :size="iconSizePx"
-          />
+          <span v-if="item.icon" class="app-section-tabs__icon-slot list-selection-item__icon">
+            <AppIcon class="app-section-tabs__icon" :name="item.icon" :size="iconSizePx" />
+          </span>
           <span class="app-section-tabs__label">
             <span class="app-section-tabs__label-sizer" aria-hidden="true">{{ item.label }}</span>
             <span class="app-section-tabs__label-text">{{ item.label }}</span>
@@ -426,8 +427,21 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
     color var(--motion-duration-fast) var(--motion-easing-standard);
 }
 
-/* 导航 icon 常态 accent；光学上移见 .list-selection-item__icon（批 V6 + B5 纠错） */
+/* 类型 / 导航 icon：未选灰、选中 accent；槽位固定 16px 宽（Vault tab）。 */
+.app-section-tabs__icon-slot {
+  display: inline-flex;
+  flex-shrink: 0;
+  justify-content: center;
+  align-items: center;
+  width: 16px;
+}
+
 .app-section-tabs__icon {
+  color: var(--on-surface-muted);
+}
+
+.app-section-tabs__tab--active .app-section-tabs__icon,
+.app-section-tabs__tab.list-selection-item--selected .app-section-tabs__icon {
   color: var(--accent);
 }
 

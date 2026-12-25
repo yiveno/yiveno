@@ -105,7 +105,7 @@
     "message": "Vault – Yiveno"
   },
   "page_title_detail": {
-    "message": "Excerpt – Yiveno"
+    "message": "Highlight – Yiveno"
   },
   "page_title_getting_started": {
     "message": "Getting Started – Yiveno"
@@ -342,10 +342,10 @@
     "message": "We couldn't reach the cloud just now. Fuzzy finding and cloud sync are unavailable for now; finding on this device works as usual. We'll retry automatically."
   },
   "sidepanel_sign_out_remap_flush_ok": {
-    "message": "You were signed out here. Excerpts were synced to the cloud, and your vault stayed on this device."
+    "message": "You were signed out here. Highlights were synced to the cloud, and your vault stayed on this device."
   },
   "sidepanel_sign_out_remap_flush_failed": {
-    "message": "You were signed out here. Sync failed — excerpts stayed only on this device (not in the cloud). Export a backup if you need one."
+    "message": "You were signed out here. Sync failed — highlights stayed only on this device (not in the cloud). Export a backup if you need one."
   },
   "sidepanel_sign_out_remap_export": {
     "message": "Export backup"
@@ -607,10 +607,10 @@
     "message": "All"
   },
   "sidepanel_recall_source_all_hint": {
-    "message": "Bookmarks and excerpts both count. This is the usual way to find."
+    "message": "Bookmarks and highlights both count. This is the usual way to find."
   },
   "sidepanel_recall_source_excerpts": {
-    "message": "Excerpts"
+    "message": "Highlights"
   },
   "sidepanel_recall_source_excerpts_hint": {
     "message": "Only passages you saved. Bookmarks stay out. If nothing is close enough, you'll see that — it won't open the rest of your vault."
@@ -1123,7 +1123,7 @@
     }
   },
   "popup_duplicate_group_excerpt": {
-    "message": "$1 identical excerpts",
+    "message": "$1 identical highlights",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -1352,10 +1352,10 @@
     "message": "Bookmarks"
   },
   "settings_usage_vault_excerpts": {
-    "message": "Excerpts"
+    "message": "Highlights"
   },
   "settings_usage_vault_cloud": {
-    "message": "Excerpts synced to cloud"
+    "message": "Highlights synced to cloud"
   },
   "settings_usage_vault_last_sync": {
     "message": "Last sync"
@@ -1653,10 +1653,10 @@
     "message": "Couldn't sync the MCP switch to the cloud. Local setting still saved—try again when you're online."
   },
   "settings_privacy_sync_confirm": {
-    "message": "Turning on cloud sync aligns excerpts on this device with your Yiveno cloud account, syncing local excerpts, your written preferences, and bookmark notes with full bookmark URLs (including query strings) as needed. When you confirm the current privacy notice, excerpt images saved with highlights may also be stored in Yiveno cloud storage as separate files (not the text database), using presigned URLs. Bookmark entries themselves stay local from this browser."
+    "message": "Turning on cloud sync aligns highlights on this device with your Yiveno cloud account, syncing local highlights, your written preferences, and bookmark notes with full bookmark URLs (including query strings) as needed. When you confirm the current privacy notice, images saved with your highlights may also be stored in Yiveno cloud storage as separate files (not the text database), using presigned URLs. Bookmark entries themselves stay local from this browser."
   },
   "settings_sync_asset_preference_merge_blocked": {
-    "message": "Your written preferences on this device and in the cloud are both long, so they can't be combined yet (over 20,000 characters). Excerpt sync still works. Shorten either copy, then sync again."
+    "message": "Your written preferences on this device and in the cloud are both long, so they can't be combined yet (over 20,000 characters). Highlight sync still works. Shorten either copy, then sync again."
   },
   "settings_privacy_sync_consent_before": {
     "message": "I have read and agree to "
@@ -1764,7 +1764,7 @@
     "message": "Turn on AI features first."
   },
   "settings_content_extract_beyond_scan_cap_status": {
-    "message": "Your vault is large: the last summarize scan continued past the first 5,000 excerpts so older summaries weren’t skipped."
+    "message": "Your vault is large: the last summarize scan continued past the first 5,000 highlights so older summaries weren’t skipped."
   },
   "vault_extracted_badge": {
     "message": "Summarized"
@@ -1793,6 +1793,12 @@
   },
   "settings_toggle_selection_toolbar": {
     "message": "Selection menu"
+  },
+  "settings_toggle_selection_auto_title": {
+    "message": "Name highlights when you save"
+  },
+  "settings_toggle_selection_auto_title_hint": {
+    "message": "On: a short title is suggested after you save. Off: the first line of your save is kept—you can edit titles in your vault."
   },
   "settings_selection_toolbar_actions_aria": {
     "message": "Selection menu actions"
@@ -1933,7 +1939,7 @@
     "message": "This device still holds saves from another account, or from before you signed in. The current account can't see them. Choose what happens — we won't quietly add or delete anything."
   },
   "settings_login_migration_counts_excerpts": {
-    "message": "Excerpts to decide on: $EXCERPTS$",
+    "message": "Highlights to decide on: $EXCERPTS$",
     "placeholders": {
       "EXCERPTS": {
         "content": "$1"
@@ -1989,7 +1995,7 @@
     "message": "Delete these saves?"
   },
   "settings_login_migration_delete_confirm_body": {
-    "message": "This removes $1 saves from this device (excerpts and bookmark records). Bookmarks in your browser are untouched.",
+    "message": "This removes $1 saves from this device (highlights and bookmark records). Bookmarks in your browser are untouched.",
     "placeholders": {
       "1": {
         "content": "$1"
@@ -2249,7 +2255,7 @@
     "message": "Bookmarks"
   },
   "vault_tab_excerpts": {
-    "message": "Excerpts"
+    "message": "Highlights"
   },
   "vault_asset_total": {
     "message": "$1 saved",
@@ -2276,7 +2282,7 @@
     "message": "Turn on Auto-add Chrome bookmarks to see them here."
   },
   "vault_empty_excerpts_title": {
-    "message": "No text excerpts here yet"
+    "message": "No highlights here yet"
   },
   "vault_empty_excerpts_body": {
     "message": "Save something—it'll show up here."
@@ -2366,7 +2372,7 @@
     "message": "Delete selected items?"
   },
   "vault_batch_delete_confirm_body": {
-    "message": "Delete $total$ items ($excerpts$ excerpts, $bookmarks$ bookmarks)? You will not be able to find them afterward.",
+    "message": "Delete $total$ items ($excerpts$ highlights, $bookmarks$ bookmarks)? You will not be able to find them afterward.",
     "placeholders": {
       "total": {
         "content": "$1",
@@ -2413,13 +2419,13 @@
     "message": "Export started"
   },
   "vault_delete_confirm": {
-    "message": "Delete this excerpt? You will not be able to find it afterward."
+    "message": "Delete this highlight? You will not be able to find it afterward."
   },
   "vault_delete_failed": {
     "message": "Couldn’t delete. Try again."
   },
   "vault_delete_excerpt_aria": {
-    "message": "Delete excerpt"
+    "message": "Delete highlight"
   },
   "vault_bookmark_importing_title": {
     "message": "Auto-adding bookmarks…"
@@ -2586,13 +2592,13 @@
     "message": "Image repair is already running"
   },
   "vault_excerpt_media_repair_prompt": {
-    "message": "$1 excerpts still have images that aren’t saved on this device ($2 images). Tap once to save them one by one."
+    "message": "$1 highlights still have images that aren’t saved on this device ($2 images). Tap once to save them one by one."
   },
   "vault_excerpt_media_repair_cloud_pulling": {
     "message": "Bringing images from the cloud onto this device…"
   },
   "vault_excerpt_media_repair_cloud_pulling_aria": {
-    "message": "Bringing excerpt images from the cloud onto this device"
+    "message": "Bringing highlight images from the cloud onto this device"
   },
   "vault_excerpt_media_source_fetching": {
     "message": "Saving highlight images on this device ($1 left)…"
@@ -2607,7 +2613,7 @@
     "message": "Saved $1 · failed $2 · left $3"
   },
   "vault_excerpt_media_repair_progress_aria": {
-    "message": "Progress saving excerpt images on this device"
+    "message": "Progress saving highlight images on this device"
   },
   "vault_excerpt_media_repair_cancel": {
     "message": "Cancel"
@@ -2625,7 +2631,7 @@
     "message": "On-device images"
   },
   "settings_media_usage_label": {
-    "message": "Excerpt image storage"
+    "message": "Highlight image storage"
   },
   "settings_media_usage_detail": {
     "message": "$1 MB used · $2 images · reminder at $3 MB"
@@ -2634,16 +2640,16 @@
     "message": "Couldn't read usage right now. Try again later."
   },
   "settings_media_usage_meter_aria": {
-    "message": "On-device excerpt image storage versus the 500 MB reminder"
+    "message": "On-device highlight image storage versus the 500 MB reminder"
   },
   "settings_media_soft_quota_warn": {
-    "message": "You’re past the 500 MB reminder. New images can still be saved; free space by deleting excerpts you no longer need."
+    "message": "You’re past the 500 MB reminder. New images can still be saved; free space by deleting highlights you no longer need."
   },
   "settings_media_clear_previews": {
     "message": "Clear page preview cache"
   },
   "settings_media_clear_previews_hint": {
-    "message": "Removes rebuildable page screenshots only. Excerpt images stay until you delete those excerpts.",
+    "message": "Removes rebuildable page screenshots only. Highlight images stay until you delete those highlights.",
     "description": "UI string"
   },
   "settings_media_clear_previews_done": {
@@ -2657,7 +2663,7 @@
     "description": "UI string"
   },
   "detail_title": {
-    "message": "Excerpt detail"
+    "message": "Highlight detail"
   },
   "detail_subtitle": {
     "message": "What you saved—open the original page only if you need more."
@@ -2669,7 +2675,7 @@
     "message": "Loading…"
   },
   "detail_missing_id_title": {
-    "message": "Can’t open this excerpt"
+    "message": "Can’t open this highlight"
   },
   "detail_missing_id_body": {
     "message": "Open it again from a Find result."
@@ -2684,7 +2690,7 @@
     "message": "Deleted"
   },
   "detail_deleted_body": {
-    "message": "This excerpt was removed from your vault and will not appear in Find results."
+    "message": "This highlight was removed from your vault and will not appear in Find results."
   },
   "detail_open_vault": {
     "message": "Vault"
@@ -2729,19 +2735,19 @@
     }
   },
   "detail_type_excerpt": {
-    "message": "Text excerpt"
+    "message": "Highlight"
   },
   "detail_open_source": {
     "message": "Original"
   },
   "detail_delete": {
-    "message": "Delete excerpt"
+    "message": "Delete highlight"
   },
   "detail_deleting": {
     "message": "Deleting…"
   },
   "detail_delete_confirm": {
-    "message": "Delete this excerpt? You will not be able to find it afterward."
+    "message": "Delete this highlight? You will not be able to find it afterward."
   },
   "detail_delete_failed": {
     "message": "Couldn’t delete. Try again."
@@ -2792,7 +2798,7 @@
     "message": "Couldn’t save your note. Try again."
   },
   "detail_excerpt_view_mode_aria": {
-    "message": "Excerpt display"
+    "message": "Highlight display"
   },
   "detail_excerpt_view_formatted": {
     "message": "Formatted"
@@ -2879,7 +2885,7 @@
     "message": "Couldn’t decode this image"
   },
   "detail_excerpt_media_fail_too_many": {
-    "message": "Too many images in this excerpt to save"
+    "message": "Too many images in this highlight to save"
   },
   "error_memory_not_found": {
     "message": "This memory was not found. It may have been deleted."
@@ -2956,10 +2962,10 @@
     "message": "Your vault is empty. "
   },
   "popup_empty_vault_empty_body_suffix": {
-    "message": " or save an excerpt first, then try again in your own words."
+    "message": " or save a highlight first, then try again in your own words."
   },
   "popup_empty_vault_empty_body_importing": {
-    "message": "We’re still auto-adding your bookmarks. Save an excerpt if you want something to find right away."
+    "message": "We’re still auto-adding your bookmarks. Save a highlight if you want something to find right away."
   },
   "popup_empty_vault_empty_body_ingest_on_empty": {
     "message": "Your vault is still empty. Save a highlight, then come back with any clue in your own words."
@@ -3025,7 +3031,7 @@
     "message": "Couldn’t load your bookmark settings. Try again."
   },
   "getting_started_excerpts_load_failed": {
-    "message": "Couldn’t check your excerpts. Try again."
+    "message": "Couldn’t check your highlights. Try again."
   },
   "getting_started_consent_importing_title": {
     "message": "Auto-adding your bookmarks…"
@@ -3086,13 +3092,13 @@
     "message": "Bookmarks"
   },
   "getting_started_tab_excerpts": {
-    "message": "Excerpts"
+    "message": "Highlights"
   },
   "getting_started_recall_card_aria": {
     "message": "Find something from your bookmarks"
   },
   "getting_started_excerpt_recall_aria": {
-    "message": "Find something from your excerpts"
+    "message": "Find something from your highlights"
   },
   "getting_started_excerpt_empty_body": {
     "message": "When you find something worth remembering, save a line to Yiveno."
@@ -3221,7 +3227,7 @@
     "message": "title"
   },
   "explain_field_text_excerpt": {
-    "message": "excerpt"
+    "message": "highlight"
   },
   "explain_field_excerpt_context": {
     "message": "surrounding text"
@@ -3514,7 +3520,7 @@
     }
   },
   "framing_bucket_excerpt": {
-    "message": "excerpts ($1)",
+    "message": "highlights ($1)",
     "placeholders": {
       "count": {
         "content": "$1",
@@ -3688,13 +3694,13 @@
     "message": "Bookmark"
   },
   "type_label_excerpt": {
-    "message": "Text excerpt"
+    "message": "Highlight"
   },
   "omnibox_type_bookmark": {
     "message": "Bookmark"
   },
   "omnibox_type_excerpt": {
-    "message": "Excerpt"
+    "message": "Highlight"
   },
   "command_title_open_recall": {
     "message": "Show or hide Yiveno"
@@ -4544,7 +4550,7 @@
     "message": "Save a piece of text"
   },
   "manual_excerpt_title": {
-    "message": "Add excerpt"
+    "message": "Add highlight"
   },
   "manual_excerpt_body_label": {
     "message": "Content"
@@ -4631,7 +4637,7 @@
     "message": "Syncing…"
   },
   "detail_header_meta_aria": {
-    "message": "Excerpt details"
+    "message": "Highlight details"
   },
   "relative_time_just_now": {
     "message": "just now"
@@ -5071,7 +5077,7 @@
     "message": "Signing out clears the local data on this device."
   },
   "settings_sign_out_unsynced_can_sync_one": {
-    "message": "$COUNT$ excerpt has not synced to the cloud. Signing out will permanently delete it.",
+    "message": "$COUNT$ highlight has not synced to the cloud. Signing out will permanently delete it.",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -5079,7 +5085,7 @@
     }
   },
   "settings_sign_out_unsynced_can_sync_other": {
-    "message": "$COUNT$ excerpts have not synced to the cloud. Signing out will permanently delete them.",
+    "message": "$COUNT$ highlights have not synced to the cloud. Signing out will permanently delete them.",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -5123,22 +5129,22 @@
     "message": "Some saved images still need you to confirm image sync under Settings → Sync; other items may stay on this device alone or lack a cloud copy yet."
   },
   "settings_sign_out_export_composition_footer_excerpts_only": {
-    "message": "These excerpts have no cloud copy yet and live on this device alone."
+    "message": "These highlights have no cloud copy yet and live on this device alone."
   },
   "settings_sign_out_export_composition_footer_mixed": {
-    "message": "Some excerpts have no cloud copy yet; other items listed above are not on your cloud vault yet."
+    "message": "Some highlights have no cloud copy yet; other items listed above are not on your cloud vault yet."
   },
   "settings_sync_image_privacy_region": {
-    "message": "Confirm excerpt image sync"
+    "message": "Confirm highlight image sync"
   },
   "settings_sync_image_privacy_body": {
-    "message": "Saved excerpt images are not uploading yet. Confirm below to store them in your cloud vault as separate files (presigned URLs). "
+    "message": "Saved highlight images are not uploading yet. Confirm below to store them in your cloud vault as separate files (presigned URLs). "
   },
   "settings_sync_image_privacy_confirm": {
     "message": "Confirm image sync"
   },
   "settings_sign_out_export_composition_unsynced_excerpts_one": {
-    "message": "$COUNT$ unsynced excerpt",
+    "message": "$COUNT$ unsynced highlight",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -5146,7 +5152,7 @@
     }
   },
   "settings_sign_out_export_composition_unsynced_excerpts_other": {
-    "message": "$COUNT$ unsynced excerpts",
+    "message": "$COUNT$ unsynced highlights",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -5258,10 +5264,10 @@
     "message": "Clear data on this device"
   },
   "settings_data_clear_device_confirm": {
-    "message": "This permanently deletes excerpts, images, bookmark index, preferences, and behavior data stored by Yiveno on this device. Cloud copies (if any) and Chrome bookmarks stay. Unsynced data cannot be restored. Continue?"
+    "message": "This permanently deletes highlights, images, bookmark index, preferences, and behavior data stored by Yiveno on this device. Cloud copies (if any) and Chrome bookmarks stay. Unsynced data cannot be restored. Continue?"
   },
   "settings_data_clear_device_confirm_signed_in": {
-    "message": "This permanently deletes excerpts, images, bookmark index, preferences, and behavior data stored by Yiveno on this device, and signs you out so sync can't bring them back. Cloud copies (if any) and Chrome bookmarks stay. Unsynced data cannot be restored. Continue?"
+    "message": "This permanently deletes highlights, images, bookmark index, preferences, and behavior data stored by Yiveno on this device, and signs you out so sync can't bring them back. Cloud copies (if any) and Chrome bookmarks stay. Unsynced data cannot be restored. Continue?"
   },
   "app_info_tip_more": {
     "message": "More information",
@@ -5273,6 +5279,10 @@
   },
   "settings_toggle_selection_toolbar_tip": {
     "message": "Click a tag to show or hide it. Drag to reorder. Turn all off to close the menu.",
+    "description": "UI string"
+  },
+  "settings_toggle_selection_auto_title_tip": {
+    "message": "Applies to highlights saved from a page selection. Manual entry in your vault is unchanged.",
     "description": "UI string"
   },
   "settings_voice_recall_open_tip": {
@@ -5405,10 +5415,14 @@
     "message": "Syncing…"
   },
   "settings_sync_push_dead_letter": {
-    "message": "Couldn’t upload $1 excerpt(s) (server rejected; e.g. $2). They stay on this device and won’t block other sync. Tap Sync now to retry, or edit an affected excerpt.",
+    "message": "Couldn’t upload $1 highlight(s) (server rejected; e.g. $2). They stay on this device and won’t block other sync. Tap Sync now to retry, or edit an affected highlight.",
     "placeholders": {
-      "1": { "content": "$1" },
-      "2": { "content": "$2" }
+      "1": {
+        "content": "$1"
+      },
+      "2": {
+        "content": "$2"
+      }
     }
   }
 }

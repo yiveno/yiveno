@@ -131,6 +131,8 @@ export type ToolbarState = {
   savedUndoButton: HTMLButtonElement | null
   savedFeedbackWindowOpen: boolean
   savedEchoEl: HTMLElement | null
+  savedEchoLeadEl: HTMLElement | null
+  savedEchoTypeIconEl: HTMLSpanElement | null
   savedEchoTextEl: HTMLElement | null
   savedEchoOpenButton: HTMLButtonElement | null
   echoCollapseTimer: ReturnType<typeof setTimeout> | null
@@ -211,6 +213,8 @@ export const toolbarState: ToolbarState = {
   savedUndoButton: null,
   savedFeedbackWindowOpen: false,
   savedEchoEl: null,
+  savedEchoLeadEl: null,
+  savedEchoTypeIconEl: null,
   savedEchoTextEl: null,
   savedEchoOpenButton: null,
   echoCollapseTimer: null,

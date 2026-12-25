@@ -247,6 +247,12 @@ fns.ensureToolbarHost = function ensureToolbarHost(): void {
   toolbarState.savedEchoEl = document.createElement('div')
   // DEF-26：无回响挂 is-slot-empty → display:none 零占高；有回响再去掉
   toolbarState.savedEchoEl.className = 'saved-echo is-slot-empty'
+  toolbarState.savedEchoLeadEl = document.createElement('div')
+  toolbarState.savedEchoLeadEl.className = 'saved-echo-lead'
+  toolbarState.savedEchoTypeIconEl = fns.createToolbarMemoryTypeIconSpan(
+    'highlighter',
+    fns.safeT('type_label_excerpt') ?? 'Highlight'
+  )
   toolbarState.savedEchoTextEl = document.createElement('p')
   toolbarState.savedEchoTextEl.className = 'saved-echo-text'
   const echoOpenAria =
@@ -265,7 +271,11 @@ fns.ensureToolbarHost = function ensureToolbarHost(): void {
     event.stopPropagation()
     void fns.handleCaptureEchoOpenClick()
   })
-  toolbarState.savedEchoEl.append(toolbarState.savedEchoTextEl, toolbarState.savedEchoOpenButton!)
+  toolbarState.savedEchoLeadEl.append(
+    toolbarState.savedEchoTypeIconEl!,
+    toolbarState.savedEchoTextEl
+  )
+  toolbarState.savedEchoEl.append(toolbarState.savedEchoLeadEl, toolbarState.savedEchoOpenButton!)
   toolbarState.savedEchoEl.addEventListener(
     'pointerenter',
     fns.pauseEchoCollapseTimer as EventListener

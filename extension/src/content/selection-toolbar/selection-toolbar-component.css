@@ -149,6 +149,19 @@
   margin-top: var(--space-3xs);
 }
 
+.saved-echo-lead {
+  display: flex;
+  gap: var(--space-2xs);
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.saved-echo-type-icon {
+  flex-shrink: 0;
+  color: var(--accent);
+  line-height: 0;
+}
+
 /* 无回响：完整回收布局；不碰全局 .is-hidden */
 .saved-echo.is-slot-empty {
   display: none;

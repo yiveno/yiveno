@@ -3,15 +3,12 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import type { RecallHighlightPart } from '@/core/recall/highlight-recall-text'
 import { isOpenableExternalSourceUrl } from '@/infrastructure/browser/active-tab-reader'
-import { getChromeFaviconUrl } from '@/infrastructure/browser/chrome-favicon'
 import { t } from '@/infrastructure/i18n/t'
-import type { AppIconName } from '@/ui/icons/icon-paths'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import {
   buildRecallEvidencePayload,
   scheduleRecallEvidenceWhenVisible
 } from '@/pages/sidepanel/recall-result-card-evidence'
-import { isFaviconBroken, withBrokenFavicon } from '@/pages/sidepanel/recall-result-card-favicon'
 import { resolveRecallCardClickAction } from '@/pages/sidepanel/recall-result-card-interaction'
 import {
   RECALL_CARD_PREVIEW_HOVER_DELAY_MS,
@@ -20,6 +17,7 @@ import {
 } from '@/pages/sidepanel/recall-card-hover-preview'
 import RecallCardHoverPreview from '@/pages/sidepanel/RecallCardHoverPreview.vue'
 import RecallHighlightText from '@/pages/sidepanel/RecallHighlightText.vue'
+import TypeCard from '@/ui/TypeCard.vue'
 
 /** 找回结果卡展示模型（含可选折叠组）。 */
 export interface RecallCardModel {
@@ -62,6 +60,8 @@ export interface RecallCardModel {
   noteProvenanceLine?: { label: string; text: string }
   /** 候选排序位（TTE rank） */
   telemetryRank?: number
+  /** Memory owner（书签 bkog 预览） */
+  ownerId?: string
 }
 
 defineOptions({ name: 'RecallResultCard' })
@@ -104,29 +104,6 @@ const reasonAriaLabel = computed(() => {
   return t('recall_card_match_reason_aria', reason)
 })
 
-/** 摘录正式标题（llm/user）非空时作主行；derived 空标题不占槽。 */
-const showFormalExcerptTitle = computed(
-  () => props.card.itemKind === 'text_excerpt' && props.card.title.trim().length > 0
-)
-
-/** 书签 / 无正文摘录 / 有正式标题的摘录：渲染标题节点。 */
-const showPrimaryTitle = computed(() => showFormalExcerptTitle.value || !props.card.excerpt)
-
-function siblingShowsFormalTitle(sibling: RecallCardModel): boolean {
-  return sibling.itemKind === 'text_excerpt' && sibling.title.trim().length > 0
-}
-
-function siblingShowsPrimaryTitle(sibling: RecallCardModel): boolean {
-  return siblingShowsFormalTitle(sibling) || !sibling.excerpt
-}
-
-/** 书签角标用 Chrome 缓存 favicon；失败回退 Lucide bookmark。 */
-const brokenFaviconIds = ref<ReadonlySet<string>>(new Set())
-
-const kindIcon = computed<AppIconName>(() =>
-  props.card.itemKind === 'bookmark' ? 'bookmark' : 'format_quote'
-)
-
 /** 书签悬停：完整标题 + 路径（单行省略时靠 title 读全量） */
 const bookmarkNativeTitle = computed(() => {
   if (props.card.itemKind !== 'bookmark') {
@@ -139,22 +116,6 @@ const bookmarkNativeTitle = computed(() => {
   }
   return title || path || undefined
 })
-
-function kindIconFor(kind: RecallCardModel['itemKind']): AppIconName {
-  return kind === 'bookmark' ? 'bookmark' : 'format_quote'
-}
-
-function bookmarkFaviconSrc(url: string): string {
-  return getChromeFaviconUrl(url, 32)
-}
-
-function isCardFaviconBroken(id: string): boolean {
-  return isFaviconBroken(brokenFaviconIds.value, id)
-}
-
-function markFaviconBroken(id: string): void {
-  brokenFaviconIds.value = withBrokenFavicon(brokenFaviconIds.value, id)
-}
 
 function siblingNativeTitle(sibling: RecallCardModel): string | undefined {
   if (sibling.itemKind !== 'bookmark') {
@@ -261,29 +222,6 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
       :interestfor="hoverPreviewId"
       :style="hoverShellStyle"
     >
-      <span
-        class="recall-type-chip recall-type-chip--corner"
-        :class="
-          card.itemKind === 'bookmark' ? 'recall-type-chip--bookmark' : 'recall-type-chip--excerpt'
-        "
-        :title="card.typeLabel"
-        :aria-label="card.typeLabel"
-      >
-        <img
-          v-if="card.itemKind === 'bookmark' && card.url && !isCardFaviconBroken(card.id)"
-          class="recall-card-favicon"
-          :src="bookmarkFaviconSrc(card.url)"
-          alt=""
-          width="14"
-          height="14"
-          loading="lazy"
-          decoding="async"
-          @error="markFaviconBroken(card.id)"
-        />
-        <AppIcon v-else :name="kindIcon" size="14px" />
-        <span class="recall-type-chip__label">{{ card.typeLabel }}</span>
-      </span>
-
       <a
         :id="resultDomId"
         class="recall-card"
@@ -298,30 +236,49 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
         rel="noopener noreferrer"
         @click="handleOpen($event, card.id, card.url, card.telemetryRank)"
       >
-        <!--
-          摘录：有正式标题 → 标题主行 + 正文次行；无正式标题 → 仅正文。
-          书签：标题 → 附注 → 理由 → 域名+时间同排。
-        -->
-        <component
-          :is="topPick ? 'h2' : 'h3'"
-          v-if="showPrimaryTitle"
-          class="recall-card-title"
-          :class="{
-            'recall-card-title--compact': compact
-          }"
-          :title="card.itemKind === 'bookmark' ? card.title : undefined"
+        <TypeCard
+          v-if="card.itemKind === 'bookmark' || card.excerpt"
+          :type="card.itemKind"
+          mode="recall"
+          :title="card.title"
+          :body="card.excerpt"
+          :page-url="card.url"
+          :owner-id="card.itemKind === 'bookmark' ? card.ownerId : undefined"
+          :memory-item-id="card.itemKind === 'bookmark' ? card.id : undefined"
+          :domain="card.subtitle"
+          :match-clue="card.itemKind === 'bookmark' ? card.reasonLine : undefined"
+          :saved-at-label="card.savedAtLabel"
+          :saved-at-datetime="card.savedAtIso"
+          :saved-at-title="card.savedAtTitle"
         >
-          <RecallHighlightText :parts="card.titleParts" />
-        </component>
-        <p
-          v-if="card.excerpt"
-          class="recall-card-body"
-          :class="{
-            'recall-card-body--compact': compact
-          }"
-        >
-          <RecallHighlightText :parts="card.excerptParts" />
-        </p>
+          <template v-if="card.itemKind === 'bookmark'" #title>
+            <component
+              :is="topPick ? 'h2' : 'h3'"
+              class="type-card-bookmark-doc__title"
+              :title="card.title || undefined"
+            >
+              <RecallHighlightText :parts="card.titleParts" />
+            </component>
+          </template>
+          <template v-if="card.itemKind === 'bookmark' && card.reasonLine" #matchClue>
+            {{ card.reasonLine }}
+          </template>
+          <template v-if="card.itemKind === 'text_excerpt'" #body>
+            <RecallHighlightText :parts="card.excerptParts" />
+          </template>
+          <template v-if="card.itemKind === 'text_excerpt'" #secondary>
+            <span class="type-card-highlight-quote__secondary-origin">
+              <RecallHighlightText :parts="card.subtitleParts" />
+            </span>
+            <time
+              v-if="card.savedAtLabel"
+              class="type-card-highlight-quote__secondary-time"
+              :datetime="card.savedAtIso"
+              :title="card.savedAtTitle"
+              >{{ card.savedAtLabel }}</time
+            >
+          </template>
+        </TypeCard>
         <p
           v-if="card.noteProvenanceLine"
           class="recall-card-note"
@@ -330,22 +287,6 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
           <span class="recall-card-note-label">{{ card.noteProvenanceLine.label }}</span>
           {{ card.noteProvenanceLine.text }}
         </p>
-        <div
-          v-if="card.itemKind === 'text_excerpt' && card.subtitle"
-          class="recall-card-provenance-row"
-          :class="{ 'recall-card-provenance-row--compact': compact }"
-        >
-          <p class="recall-card-subtitle recall-card-subtitle--provenance" :title="card.subtitle">
-            <span class="recall-card-subtitle-text ui-ellipsis">
-              <RecallHighlightText :parts="card.subtitleParts" />
-            </span>
-          </p>
-          <p v-if="card.savedAtLabel" class="recall-card-saved recall-card-saved--inline">
-            <time :datetime="card.savedAtIso" :title="card.savedAtTitle">{{
-              card.savedAtLabel
-            }}</time>
-          </p>
-        </div>
         <p
           v-if="card.note"
           class="recall-card-note"
@@ -355,29 +296,13 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
           <RecallHighlightText :parts="card.noteParts" />
         </p>
         <p
-          v-if="card.reasonLine"
+          v-if="card.reasonLine && card.itemKind === 'text_excerpt'"
           class="recall-card-reason"
           :class="{ 'recall-card-reason--compact': compact }"
           :aria-label="reasonAriaLabel"
         >
           {{ card.reasonLine }}
         </p>
-        <div
-          v-if="card.itemKind === 'bookmark'"
-          class="recall-card-provenance-row"
-          :class="{ 'recall-card-provenance-row--compact': compact }"
-        >
-          <p class="recall-card-subtitle" :title="card.subtitle || undefined">
-            <span class="recall-card-subtitle-text ui-ellipsis">
-              <RecallHighlightText :parts="card.subtitleParts" />
-            </span>
-          </p>
-          <p v-if="card.savedAtLabel" class="recall-card-saved recall-card-saved--inline">
-            <time :datetime="card.savedAtIso" :title="card.savedAtTitle">{{
-              card.savedAtLabel
-            }}</time>
-          </p>
-        </div>
       </a>
 
       <!-- 次要热区：在 <a> 外，避免可交互嵌套；减「详情再点打开原文」一步 -->
@@ -423,32 +348,6 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
             sibling.itemKind === 'text_excerpt' && Boolean(sibling.sourceUrl)
         }"
       >
-        <span
-          class="recall-type-chip recall-type-chip--corner"
-          :class="
-            sibling.itemKind === 'bookmark'
-              ? 'recall-type-chip--bookmark'
-              : 'recall-type-chip--excerpt'
-          "
-          :title="sibling.typeLabel"
-          :aria-label="sibling.typeLabel"
-        >
-          <img
-            v-if="
-              sibling.itemKind === 'bookmark' && sibling.url && !isCardFaviconBroken(sibling.id)
-            "
-            class="recall-card-favicon"
-            :src="bookmarkFaviconSrc(sibling.url)"
-            alt=""
-            width="14"
-            height="14"
-            loading="lazy"
-            decoding="async"
-            @error="markFaviconBroken(sibling.id)"
-          />
-          <AppIcon v-else :name="kindIconFor(sibling.itemKind)" size="14px" />
-          <span class="recall-type-chip__label">{{ sibling.typeLabel }}</span>
-        </span>
         <a
           class="recall-card recall-card--sibling"
           :class="{
@@ -460,43 +359,48 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
           rel="noopener noreferrer"
           @click="handleOpen($event, sibling.id, sibling.url, sibling.telemetryRank)"
         >
-          <h3
-            v-if="siblingShowsPrimaryTitle(sibling)"
-            class="recall-card-title recall-card-title--compact"
-            :title="sibling.itemKind === 'bookmark' ? sibling.title : undefined"
+          <TypeCard
+            v-if="sibling.itemKind === 'bookmark' || sibling.excerpt"
+            :type="sibling.itemKind"
+            mode="recall"
+            :title="sibling.title"
+            :body="sibling.excerpt"
+            :page-url="sibling.url"
+            :domain="sibling.subtitle"
+            :owner-id="sibling.itemKind === 'bookmark' ? sibling.ownerId : undefined"
+            :memory-item-id="sibling.itemKind === 'bookmark' ? sibling.id : undefined"
+            :match-clue="sibling.itemKind === 'bookmark' ? sibling.reasonLine : undefined"
+            :saved-at-label="sibling.savedAtLabel"
+            :saved-at-datetime="sibling.savedAtIso"
+            :saved-at-title="sibling.savedAtTitle"
           >
-            <RecallHighlightText :parts="sibling.titleParts" />
-          </h3>
-          <p v-if="sibling.excerpt" class="recall-card-body recall-card-body--compact">
-            <RecallHighlightText :parts="sibling.excerptParts" />
-          </p>
-          <div
-            v-if="sibling.itemKind === 'text_excerpt' && sibling.subtitle"
-            class="recall-card-provenance-row recall-card-provenance-row--compact"
-          >
-            <p
-              class="recall-card-subtitle recall-card-subtitle--provenance recall-card-subtitle--compact"
-              :title="sibling.subtitle"
-            >
-              <span class="recall-card-subtitle-text ui-ellipsis">
+            <template v-if="sibling.itemKind === 'bookmark'" #title>
+              <h3 class="type-card-bookmark-doc__title" :title="sibling.title || undefined">
+                <RecallHighlightText :parts="sibling.titleParts" />
+              </h3>
+            </template>
+            <template v-if="sibling.itemKind === 'text_excerpt'" #body>
+              <RecallHighlightText :parts="sibling.excerptParts" />
+            </template>
+            <template v-if="sibling.itemKind === 'text_excerpt'" #secondary>
+              <span class="type-card-highlight-quote__secondary-origin">
                 <RecallHighlightText :parts="sibling.subtitleParts" />
               </span>
-            </p>
-            <p
-              v-if="sibling.savedAtLabel"
-              class="recall-card-saved recall-card-saved--inline recall-card-saved--compact"
-            >
-              <time :datetime="sibling.savedAtIso" :title="sibling.savedAtTitle">
-                {{ sibling.savedAtLabel }}
-              </time>
-            </p>
-          </div>
+              <time
+                v-if="sibling.savedAtLabel"
+                class="type-card-highlight-quote__secondary-time"
+                :datetime="sibling.savedAtIso"
+                :title="sibling.savedAtTitle"
+                >{{ sibling.savedAtLabel }}</time
+              >
+            </template>
+          </TypeCard>
           <p v-if="sibling.note" class="recall-card-note recall-card-note--compact">
             <span class="recall-card-note-label">{{ noteFieldLabel }}</span>
             <RecallHighlightText :parts="sibling.noteParts" />
           </p>
           <p
-            v-if="sibling.reasonLine"
+            v-if="sibling.reasonLine && sibling.itemKind === 'text_excerpt'"
             class="recall-card-reason recall-card-reason--compact"
             :aria-label="
               sibling.reasonLine
@@ -506,24 +410,6 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
           >
             {{ sibling.reasonLine }}
           </p>
-          <div
-            v-if="sibling.itemKind === 'bookmark'"
-            class="recall-card-provenance-row recall-card-provenance-row--compact"
-          >
-            <p class="recall-card-subtitle" :title="sibling.subtitle || undefined">
-              <span class="recall-card-subtitle-text ui-ellipsis">
-                <RecallHighlightText :parts="sibling.subtitleParts" />
-              </span>
-            </p>
-            <p
-              v-if="sibling.savedAtLabel"
-              class="recall-card-saved recall-card-saved--inline recall-card-saved--compact"
-            >
-              <time :datetime="sibling.savedAtIso" :title="sibling.savedAtTitle">
-                {{ sibling.savedAtLabel }}
-              </time>
-            </p>
-          </div>
         </a>
         <button
           v-if="
@@ -557,6 +443,8 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 </template>
 
 <style scoped>
+@import url('@/ui/type-card-form.css');
+
 .recall-card-group {
   display: grid;
   gap: var(--space-xs);
@@ -593,9 +481,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 }
 
 .recall-card-shell--excerpt:has(> .recall-card:focus-visible) {
-  box-shadow:
-    inset 1px 0 0 color-mix(in srgb, var(--accent) 55%, var(--border)),
-    inset 0 0 0 2px var(--focus-ring);
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
 }
 
 .recall-card-shell--top:has(> .recall-card:focus-visible) {
@@ -603,26 +489,23 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 }
 
 .recall-card-shell--top.recall-card-shell--excerpt:has(> .recall-card:focus-visible) {
-  box-shadow:
-    inset 1px 0 0 color-mix(in srgb, var(--accent) 55%, var(--border)),
-    inset 0 0 0 2px var(--focus-ring);
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
 }
 
 /*
  * 邻域卡壳：书签/摘录同底同描边同 hover，避免类型染色造成斑马纹与双套交互态。
- * 类型区分靠角标（quote / favicon）+ 微文字 + 内容形；摘录另加 1px 左侧 accent（非整卡铺色）。
+ * 类型区分靠角标 icon + 内容形；划重点另加 3px 左色带（type-card-chrome）。
  */
-.recall-card-shell--bookmark,
-.recall-card-shell--excerpt {
+.recall-card-shell--bookmark {
   border-color: var(--border);
   background: var(--surface-card);
   box-shadow: var(--shadow-card-xs);
 }
 
 .recall-card-shell--excerpt {
-  box-shadow:
-    inset 1px 0 0 color-mix(in srgb, var(--accent) 55%, var(--border)),
-    var(--shadow-card-xs);
+  border-color: transparent;
+  background: var(--type-card-highlight-paper);
+  box-shadow: var(--shadow-card-xs);
 }
 
 /*
@@ -637,9 +520,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 }
 
 .recall-card-shell--top.recall-card-shell--excerpt {
-  box-shadow:
-    inset 1px 0 0 color-mix(in srgb, var(--accent) 55%, var(--border)),
-    var(--shadow-card-sm);
+  box-shadow: var(--shadow-card-sm);
 }
 
 .recall-card-shell--top:hover {
@@ -660,9 +541,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 }
 
 .recall-card-shell--hover-preview-focus.recall-card-shell--excerpt {
-  box-shadow:
-    inset 1px 0 0 color-mix(in srgb, var(--accent) 55%, var(--border)),
-    var(--shadow-card-xs);
+  box-shadow: var(--shadow-card-xs);
 }
 
 .recall-card-shell--bookmark:hover,
@@ -684,14 +563,30 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   background: transparent;
 }
 
-.recall-card--excerpt {
-  /* 引文感：正文略内缩；左侧类型靠角标 + shell 1px accent */
-  padding-left: var(--space-md);
+.recall-card-bookmark-hero {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  min-width: 0;
+  margin: 0 0 var(--space-xs);
 }
 
-/* 书签：标题 / URL 单行省略；完整内容靠悬停预览 + 原生 title */
-.recall-card--bookmark .recall-card-title {
-  margin: 0 0 var(--space-xs);
+.recall-card-bookmark-favicon {
+  flex-shrink: 0;
+  width: var(--type-card-favicon-size);
+  height: var(--type-card-favicon-size);
+  object-fit: contain;
+  border-radius: var(--radius-xs);
+}
+
+.recall-card-bookmark-favicon--placeholder {
+  color: var(--accent);
+}
+
+.recall-card-title--bookmark-hero {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
   font-weight: var(--font-weight-semibold);
   letter-spacing: -0.015em;
   white-space: nowrap;
@@ -699,10 +594,26 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   text-overflow: ellipsis;
 }
 
-.recall-card--bookmark .recall-card-subtitle {
+.recall-card--bookmark .recall-card-provenance-row .recall-card-subtitle {
   min-width: 0;
-  margin-top: var(--space-3xs);
   overflow: hidden;
+  font-weight: var(--font-weight-medium);
+  color: var(--on-surface);
+}
+
+.recall-card-eyebrow {
+  margin: 0 0 var(--space-2xs);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recall-card-eyebrow--compact {
+  font-size: var(--text-meta);
 }
 
 .recall-card--has-more {
@@ -719,9 +630,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 }
 
 .recall-card--sibling.recall-card--excerpt {
-  box-shadow:
-    inset 1px 0 0 color-mix(in srgb, var(--accent) 55%, var(--border)),
-    var(--shadow-card-xs-soft);
+  box-shadow: var(--shadow-card-xs-soft);
 }
 
 .recall-card--sibling:hover,
@@ -737,70 +646,6 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 .recall-sibling-item--has-open-source > .recall-card {
   /* pill 在右下角：只抬底边，禁止全高 padding-right 把正文夹成竖条 */
   padding-bottom: calc(var(--space-sm) + var(--space-xl));
-}
-
-.recall-type-chip {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  gap: var(--space-2xs);
-  width: auto;
-  min-height: 24px;
-  padding: 0 var(--space-xs);
-  border-radius: var(--radius-full);
-  line-height: 1;
-}
-
-/* 角落种类标记：不占文档流高度；图标 + 可见 typeLabel 微文字 */
-.recall-type-chip--corner {
-  position: absolute;
-  top: var(--space-xs);
-  left: var(--space-xs);
-  z-index: calc(var(--z-base) + 1);
-  pointer-events: none;
-}
-
-.recall-type-chip__label {
-  font-size: var(--text-caption);
-  font-weight: var(--font-weight-medium);
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.recall-type-chip--bookmark {
-  /* favicon 豁免色相；回退 AppIcon / 文案跟 accent（批 V6） */
-  color: var(--accent);
-  background: color-mix(in srgb, var(--surface-chrome) 88%, var(--surface-card));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 80%, transparent);
-}
-
-.recall-type-chip .app-icon,
-.recall-card-favicon {
-  flex-shrink: 0;
-}
-
-.recall-card-favicon {
-  display: block;
-  width: 14px;
-  height: 14px;
-  object-fit: contain;
-  border-radius: var(--radius-xs);
-}
-
-.recall-type-chip--excerpt {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--surface-card) 70%, var(--surface-accent-soft));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent);
-}
-
-/*
- * 角标叠在顶边：只抬 padding-top 清出角标高度，正文整列满宽。
- * 禁止全高 padding-left（曾 calc(3xl+xl+lg)=120px，360 面板下正文≈51px 竖条）。
- * 不用 float：正文 -webkit-box 行钳与 float 绕排互斥。
- */
-.recall-card-shell:has(> .recall-type-chip--corner) > .recall-card,
-.recall-sibling-item:has(> .recall-type-chip--corner) > .recall-card {
-  padding-top: calc(var(--space-xs) + var(--space-lg) + var(--space-2xs));
 }
 
 .recall-card-title {
@@ -829,9 +674,18 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   -webkit-box-orient: vertical;
 }
 
-.recall-card--excerpt .recall-card-body {
+.recall-card-body--hero {
+  display: -webkit-box;
+  margin: 0 0 var(--space-xs);
+  overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: var(--text-body);
+  font-weight: var(--font-weight-medium);
   line-height: var(--leading-relaxed);
+  color: var(--on-surface);
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  -webkit-box-orient: vertical;
 }
 
 .recall-card-body--compact {

@@ -67,7 +67,7 @@ describe('shouldRequestLlmMemoryEnrichment', () => {
     })
   })
 
-  it('划词摘录有 summary 仍跳过（不因标题待生成）', () => {
+  it('划词摘录 derived 待生成：有 summary 仍请求（title_pending）', () => {
     const item = createTextExcerptMemoryItem({
       ownerId: 'o',
       sourceLocalProfileId: 'p',
@@ -76,12 +76,12 @@ describe('shouldRequestLlmMemoryEnrichment', () => {
         sourceUrl: 'https://example.com/s',
         pageTitle: 'Page title'
       },
-      clues: { summary: 'done' },
+      clues: { summary: 'done', titleSource: 'derived' },
       captureEntry: 'selection_toolbar'
     })
     expect(evaluateLlmMemoryEnrichmentGate(item)).toEqual({
-      shouldRequest: false,
-      reason: 'has_summary'
+      shouldRequest: true,
+      reason: 'title_pending'
     })
   })
 })

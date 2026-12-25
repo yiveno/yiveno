@@ -144,6 +144,8 @@ function normalizeMemoryItemForPersist(item: MemoryItem): MemoryItem {
 export type UpsertBookmarkFromChromeResult = {
   item: MemoryItem
   wrote: boolean
+  /** 本次新建行（非复活/非跳过）；用于 og 预览等仅新入库副作用。 */
+  createdNew: boolean
 }
 
 /**
@@ -534,7 +536,7 @@ export class MemoryItemRepository {
     const chromeBookmarkId = input.payload.chromeBookmarkId
     if (!chromeBookmarkId) {
       const item = await this.createBookmark(input)
-      return { item, wrote: true }
+      return { item, wrote: true, createdNew: true }
     }
 
     const existing = await this.getByChromeBookmarkId(chromeBookmarkId, undefined, {
@@ -545,7 +547,7 @@ export class MemoryItemRepository {
     if (tombstones.has(chromeBookmarkId)) {
       logger.info('Memory', 'upsert 跳过墓碑书签（不复活/不新建）', { chromeBookmarkId })
       if (existing && existing.type === 'bookmark') {
-        return { item: existing, wrote: false }
+        return { item: existing, wrote: false, createdNew: false }
       }
       throw new CodedError('CHROME_BOOKMARK_TOMBSTONED', 'chrome bookmark tombstoned')
     }
@@ -555,7 +557,7 @@ export class MemoryItemRepository {
         ...input,
         captureEntry: input.captureEntry ?? 'sync'
       })
-      return { item, wrote: true }
+      return { item, wrote: true, createdNew: true }
     }
 
     // 活行且 Chrome 权威字段未变、且无 clues 补丁：跳过 put，避免刷 updatedAt / 污染同步 LWW
@@ -568,7 +570,7 @@ export class MemoryItemRepository {
         chromeBookmarkId,
         itemId: existing.id
       })
-      return { item: existing, wrote: false }
+      return { item: existing, wrote: false, createdNew: false }
     }
 
     const [ownerId, profile] = await Promise.all([getCurrentOwnerId(), getOrCreateLocalProfile()])
@@ -617,7 +619,7 @@ export class MemoryItemRepository {
     }
 
     await this.put(merged)
-    return { item: merged, wrote: true }
+    return { item: merged, wrote: true, createdNew: false }
   }
 
   /** 批量写入 MemoryItem（同一事务）。 */

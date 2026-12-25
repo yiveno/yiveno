@@ -310,7 +310,8 @@ describe('MemoryItemService LLM enrichment 调度', () => {
     })
     vi.mocked(memoryItemRepository.upsertBookmarkFromChrome).mockResolvedValue({
       item: created,
-      wrote: true
+      wrote: true,
+      createdNew: false
     })
 
     const service = new MemoryItemService(memoryItemRepository)

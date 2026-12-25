@@ -12,10 +12,10 @@ import {
  * 算式：卡片开销 26（padding --space-sm×2=24 + border 2）
  *   + 标题行 14×1.4=19.6 + 正文行 14×1.4=19.6
  *   + 卡内 gap 8 + 页脚 12×1.4=16.8
- *   = 90。
+ *   + 正文升阶（2 行 relaxed）≈ 108。
  * 单行主标识仍用 `BOOKMARK_VAULT_ROW_HEIGHT`（71）。
  */
-export const EXCERPT_VAULT_TITLED_ROW_HEIGHT = 90
+export const EXCERPT_VAULT_TITLED_ROW_HEIGHT = 114
 
 /** 虚拟行输入：仅需 kind + title 判定双行形态。 */
 export interface ExcerptVaultRowHeightInput {

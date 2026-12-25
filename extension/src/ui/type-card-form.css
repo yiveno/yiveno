@@ -1,0 +1,410 @@
+/**
+ * type-card-form-b：书签网页文档卡 + 划重点引文卡（Vault / Recall 同形）。
+ */
+
+:root {
+  --type-card-preview-width: 96px;
+  --type-card-preview-height: 72px;
+  --type-card-preview-radius: var(--radius-sm);
+  --type-card-preview-width-narrow: 72px;
+  --type-card-preview-height-narrow: 54px;
+  --type-card-highlight-card-height: 114px;
+  --type-card-highlight-main-height: 63px;
+  --type-card-highlight-paper: color-mix(in srgb, var(--accent) 4%, var(--surface));
+  --type-card-highlight-rail-inline-width: 3px;
+  --type-card-highlight-rail-inline-color: color-mix(in srgb, var(--accent) 75%, transparent);
+}
+
+/* —— 书签：网页文档卡 —— */
+.type-card-bookmark-doc {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-sm);
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.type-card-bookmark-doc--mode-library {
+  min-height: var(--type-card-preview-height);
+  max-height: var(--type-card-preview-height);
+}
+
+.type-card-bookmark-doc--mode-recall {
+  --type-card-preview-width: var(--type-card-preview-width-narrow);
+  --type-card-preview-height: var(--type-card-preview-height-narrow);
+
+  min-height: var(--type-card-preview-height-narrow);
+  max-height: none;
+}
+
+.type-card-bookmark-doc--mode-recall .type-card-bookmark-doc__main {
+  min-height: var(--type-card-preview-height-narrow);
+  max-height: none;
+  justify-content: flex-start;
+  gap: 2px;
+}
+
+.type-card-bookmark-doc__preview {
+  position: relative;
+  flex-shrink: 0;
+  width: var(--type-card-preview-width);
+  height: var(--type-card-preview-height);
+  border-radius: var(--type-card-preview-radius);
+  background: var(--surface-chrome);
+  overflow: hidden;
+}
+
+.type-card-bookmark-doc__preview-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.type-card-bookmark-doc__preview-tray {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--accent);
+}
+
+.type-card-bookmark-doc--mode-library .type-card-bookmark-doc__main {
+  min-height: var(--type-card-preview-height);
+  max-height: var(--type-card-preview-height);
+}
+
+.type-card-bookmark-doc__main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-2xs);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.type-card-bookmark-doc__domain-line {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-caption);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.type-card-bookmark-doc__clue-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2xs);
+  min-width: 0;
+  margin-top: auto;
+}
+
+.type-card-bookmark-doc__clue-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-meta);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.type-card-bookmark-doc__clue-time {
+  flex-shrink: 0;
+  margin: 0;
+  font-size: var(--text-meta);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+  white-space: nowrap;
+}
+
+.type-card-bookmark-doc__title-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+
+.type-card-bookmark-doc__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-snug);
+  color: var(--on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+a.type-card-bookmark-doc__title--link {
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+a.type-card-bookmark-doc__title--link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.type-card-bookmark-doc__meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.type-card-bookmark-doc__origin {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-width: 0;
+  font-size: var(--text-body);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+}
+
+.type-card-bookmark-doc__origin-domain {
+  min-width: 0;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.type-card-bookmark-doc__saved {
+  flex-shrink: 0;
+  margin: 0;
+  font-size: var(--text-body);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+  white-space: nowrap;
+}
+
+/* —— 划重点：引文卡 —— */
+.type-card-highlight-quote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.type-card-highlight-quote--mode-library {
+  min-height: var(--type-card-highlight-card-height);
+  max-height: var(--type-card-highlight-card-height);
+}
+
+.type-card-highlight-quote--mode-recall {
+  gap: var(--space-2xs);
+  min-height: 0;
+  max-height: none;
+}
+
+.type-card-highlight-quote--mode-library .type-card-highlight-quote__main {
+  height: var(--type-card-highlight-main-height);
+  max-height: var(--type-card-highlight-main-height);
+}
+
+.type-card-highlight-quote--mode-recall .type-card-highlight-quote__main {
+  height: auto;
+  max-height: none;
+}
+
+.type-card-highlight-quote__main {
+  position: relative;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  padding-left: calc(var(--type-card-highlight-rail-inline-width) + var(--space-xs));
+  overflow: hidden;
+}
+
+.type-card-highlight-quote__main::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--type-card-highlight-rail-inline-width);
+  border-radius: var(--radius-full);
+  background: var(--type-card-highlight-rail-inline-color);
+  content: '';
+  pointer-events: none;
+}
+
+.type-card-highlight-quote__stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  height: 100%;
+  overflow: hidden;
+}
+
+.type-card-highlight-quote__stack--no-title {
+  justify-content: flex-start;
+}
+
+.type-card-highlight-quote__body {
+  display: -webkit-box;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--text-body);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-relaxed);
+  color: var(--on-surface);
+  -webkit-box-orient: vertical;
+}
+
+.type-card-highlight-quote__stack--titled .type-card-highlight-quote__body {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.type-card-highlight-quote__stack--no-title .type-card-highlight-quote__body {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.type-card-highlight-quote__formal-title {
+  flex-shrink: 0;
+  margin: 0;
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.type-card-highlight-quote__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.type-card-highlight-quote__origin {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-width: 0;
+  font-size: var(--text-body);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+}
+
+.type-card-highlight-quote__origin-label {
+  min-width: 0;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.type-card-highlight-quote--mode-recall
+  .type-card-highlight-quote__stack--no-title
+  .type-card-highlight-quote__body {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  font-weight: var(--font-weight-medium);
+}
+
+.type-card-highlight-quote__secondary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding-left: calc(var(--type-card-highlight-rail-inline-width) + var(--space-xs));
+  font-size: var(--text-meta);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+}
+
+.type-card-highlight-quote__secondary-origin {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.type-card-highlight-quote__secondary-time {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* 多选：图位 / 页脚 icon 原地勾选圆 */
+.type-card-select-mark {
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--z-base) + 2);
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
+  border: 1.5px solid var(--border-control);
+  border-radius: var(--radius-full);
+  color: transparent;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  pointer-events: none;
+}
+
+.type-card-select-mark--on {
+  border-color: var(--accent);
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+.type-card-select-mark--preview {
+  border-radius: var(--type-card-preview-radius);
+}
+
+.type-card-select-mark--footer-icon {
+  position: relative;
+  inset: auto;
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+}
+
+.app-vault-item-card--detail-export .type-card-bookmark-doc__preview .app-vault-item-favicon,
+.app-vault-item-card--detail-export .type-card-bookmark-doc__preview-img {
+  visibility: hidden;
+}
+
+.app-vault-item-card--detail-export .type-card-highlight-quote__origin > .app-icon:first-child {
+  visibility: hidden;
+}
+
+.app-vault-item-card--highlight-quote .app-vault-item-card__body {
+  border-color: transparent;
+  background: var(--type-card-highlight-paper);
+}
+
+.app-vault-item-card--highlight-quote.app-vault-item-card--detail-export.app-vault-item-card--selected
+  .app-vault-item-card__body {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}

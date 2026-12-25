@@ -41,6 +41,7 @@ import {
   handlePageHeaderSignIn
 } from '@/pages/shared/page-header-auth-actions'
 import AppScrollJump from '@/ui/AppScrollJump.vue'
+import MemoryTypeIcon from '@/ui/MemoryTypeIcon.vue'
 import AppToastHost from '@/ui/AppToastHost.vue'
 import { useAppToast } from '@/ui/use-app-toast'
 import MemoryCloudSyncIcon from '@/ui/MemoryCloudSyncIcon.vue'
@@ -674,6 +675,11 @@ onMounted(() => {
             class="detail-header-meta"
             :aria-label="t('detail_header_meta_aria')"
           >
+            <MemoryTypeIcon
+              class="detail-header-meta__type"
+              target="text_excerpt"
+              :label="t('type_label_excerpt')"
+            />
             <span
               v-if="createdAtLabels"
               class="detail-header-meta__item"
@@ -756,7 +762,11 @@ onMounted(() => {
               <span class="detail-value-slot detail-value-slot--page" />
             </div>
             <div class="detail-meta">
-              <span class="detail-type">{{ t('type_label_bookmark') }}</span>
+              <MemoryTypeIcon
+                class="detail-type detail-type--icon"
+                target="bookmark"
+                :label="t('type_label_bookmark')"
+              />
               <span class="detail-value-slot detail-value-slot--domain" />
               <span class="detail-value-slot detail-value-slot--time" />
             </div>
@@ -906,7 +916,11 @@ onMounted(() => {
             </span>
           </div>
           <div class="detail-meta">
-            <span class="detail-type">{{ t('type_label_bookmark') }}</span>
+            <MemoryTypeIcon
+              class="detail-type detail-type--icon"
+              target="bookmark"
+              :label="t('type_label_bookmark')"
+            />
             <span v-if="bookmark.payload.domain" class="detail-domain">{{
               bookmark.payload.domain
             }}</span>
@@ -1331,6 +1345,11 @@ onMounted(() => {
 .detail-type {
   font-weight: var(--font-weight-semibold);
   color: var(--accent);
+}
+
+.detail-type--icon,
+.detail-header-meta__type {
+  flex-shrink: 0;
 }
 
 .detail-page,

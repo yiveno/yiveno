@@ -68,12 +68,15 @@ const props = withDefaults(
     highlightTerms?: readonly string[]
     /** 条目云同步水位 + runtime（摘录卡 footer）；null=未知不渲染。 */
     cloudSyncContext?: MemoryCloudSyncContext | null
+    /** 当前库 ownerId（书签 og 预览）。 */
+    memoryOwnerId?: string | null
   }>(),
   {
     listAriaLabel: '',
     highlightTerms: () => [],
     loadingMoreExcerptsError: '',
-    cloudSyncContext: null
+    cloudSyncContext: null,
+    memoryOwnerId: null
   }
 )
 
@@ -473,6 +476,7 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
           :list-aria-label="listAriaLabel"
           :highlight-terms="highlightTerms"
           :cloud-sync-context="cloudSyncContext"
+          :memory-owner-id="memoryOwnerId"
           @activate="(event, row) => emit('activate', event, row)"
           @open-bookmark="payload => emit('openBookmark', payload)"
           @load-more="emit('loadMore')"
@@ -548,6 +552,7 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
         :detail-export-selection-revision="detailExportSelectionRevision"
         :auto-extract-index="autoExtractIndex"
         :highlight-terms="highlightTerms"
+        :memory-owner-id="memoryOwnerId"
         @open-bookmark="payload => emit('openBookmark', payload)"
         @toggle-detail-export-selection="id => emit('toggleDetailExportSelection', id)"
         @visible-row-count-change="count => emit('visibleRowCountChange', count)"

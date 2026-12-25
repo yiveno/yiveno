@@ -94,6 +94,9 @@ export async function handleUpdateUserSettings(
         }
       }
     }
+    if (typeof parsed.selectionAutoTitleEnabled === 'boolean') {
+      patch.selectionAutoTitleEnabled = parsed.selectionAutoTitleEnabled
+    }
     if (typeof parsed.aiFeaturesEnabled === 'boolean') {
       patch.aiFeaturesEnabled = parsed.aiFeaturesEnabled
     }

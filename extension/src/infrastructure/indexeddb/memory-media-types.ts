@@ -9,7 +9,8 @@ import { z } from 'zod'
 export const MemoryMediaSourceKindSchema = z.enum([
   'markdown_image', // Markdown `![alt](url)`
   'markdown_linked_image', // 外层链接包裹图片
-  'html_img' // HTML <img>（预留）
+  'html_img', // HTML <img>（预留）
+  'bookmark_og_image' // 书签入库 og:image 弱信号（非 Recall 硬约束）
 ])
 
 /** 引用抓取状态闭集。 */

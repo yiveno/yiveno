@@ -39,6 +39,7 @@ import {
 } from '@/pages/vault/vault-item-hover-detail'
 import { useVaultItemHoverDetail } from '@/pages/vault/use-vault-item-hover-detail'
 import { createVaultVirtualScrollHandler } from '@/pages/vault/use-vault-virtual-scroll'
+import { useBookmarkOgPreviewVirtualList } from '@/pages/vault/use-bookmark-og-preview-virtual-list'
 import AppScrollJump from '@/ui/AppScrollJump.vue'
 
 defineOptions({ name: 'BookmarkVaultTree' })
@@ -65,11 +66,14 @@ const props = withDefaults(
     autoExtractIndex?: ReadonlyMap<string, AutoExtractIndexEntry>
     /** 搜索高亮词项；空则不高亮。 */
     highlightTerms?: readonly string[]
+    /** 当前库 ownerId（书签预览 bkog）。 */
+    memoryOwnerId?: string | null
   }>(),
   {
     query: '',
     surfaceActive: true,
-    highlightTerms: () => []
+    highlightTerms: () => [],
+    memoryOwnerId: null
   }
 )
 
@@ -135,6 +139,23 @@ const visibleSlice = computed(() =>
 const renderedRows = computed(() =>
   visibleRows.value.slice(visibleSlice.value.start, visibleSlice.value.end)
 )
+
+const visibleBookmarkOgPreviewKeys = computed(() => {
+  const ownerId = props.memoryOwnerId?.trim() || ''
+  if (!ownerId) {
+    return []
+  }
+  return renderedRows.value.flatMap(row => {
+    if (row.kind !== 'bookmark' || !row.memoryItemId?.trim()) {
+      return []
+    }
+    return [{ ownerId, memoryItemId: row.memoryItemId.trim() }]
+  })
+})
+
+const { previewObjectUrlFor } = useBookmarkOgPreviewVirtualList({
+  loadKeys: visibleBookmarkOgPreviewKeys
+})
 
 let resizeObserver: ResizeObserver | null = null
 
@@ -476,6 +497,11 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
             :data-tree-chrome-id="row.chromeId"
             :hover-preview-id="showDetailExportSelection === true ? undefined : hoverPreviewId"
             :hover-interest-delay="hoverInterestDelay"
+            :preview-object-url="
+              row.kind === 'bookmark' && row.memoryItemId
+                ? previewObjectUrlFor(row.memoryItemId)
+                : null
+            "
             @toggle-folder="toggleFolder"
             @open-bookmark="$emit('openBookmark', $event)"
             @toggle-detail-export-selection="$emit('toggleDetailExportSelection', $event)"

@@ -11,7 +11,7 @@ import { getChromeFaviconUrl } from '@/infrastructure/browser/chrome-favicon'
 import { t } from '@/infrastructure/i18n/t'
 import { getPagePreview } from '@/infrastructure/messaging/background-client'
 import AppIcon from '@/ui/icons/AppIcon.vue'
-import type { AppIconName } from '@/ui/icons/icon-paths'
+import { MEMORY_TYPE_ICON_SIZE, resolveMemoryItemKindIcon } from '@/ui/icons/memory-type-icons'
 import type { RecallCardModel } from '@/pages/sidepanel/RecallResultCard.vue'
 import { RECALL_CARD_PREVIEW_HOVER_DELAY_MS } from '@/pages/sidepanel/recall-card-hover-preview'
 
@@ -47,9 +47,7 @@ watch(
   { immediate: true }
 )
 
-const kindIcon = computed<AppIconName>(() =>
-  props.card.itemKind === 'bookmark' ? 'bookmark' : 'format_quote'
-)
+const kindIcon = computed(() => resolveMemoryItemKindIcon(props.card.itemKind))
 
 /**
  * 悬停预览查图 / 域名用的外部 URL。
@@ -238,7 +236,7 @@ const interestDelayStyle = computed(() => ({
             loading="lazy"
             decoding="async"
           />
-          <AppIcon v-else :name="kindIcon" size="16px" />
+          <AppIcon v-else :name="kindIcon" :size="MEMORY_TYPE_ICON_SIZE" />
           <p class="recall-card-hover-preview__title">{{ card.title }}</p>
         </div>
         <p v-if="card.excerpt" class="recall-card-hover-preview__excerpt">{{ card.excerpt }}</p>

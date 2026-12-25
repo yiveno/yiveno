@@ -54,11 +54,10 @@ export interface BookmarkVaultVisibleRow {
  * 书签/摘录卡片虚拟行内容高（统一；附注全文下沉悬浮卡，行高不再按 hasNote 分支）。
  * 主标识单行（nowrap + ellipsis）后按 token 重算：
  *   卡片开销 26（padding --space-sm×2=24 + border 2）
- *   + 单行标题 14×1.4=19.6 + 卡内 gap 8 + 页脚 12×1.4=16.8
- *   = 70.4 → 71。
- * 单行省略见 `vault-item-card-content.css`；悬浮操作层贴齐首行见 AppVaultItemCard。
+ *   + 预览图位 72（--type-card-preview-height）
+ *   = 98 → 定高 96（内容区垂直 = padding 24 + 预览 72，与图位对齐）。
  */
-export const BOOKMARK_VAULT_ROW_HEIGHT = 71
+export const BOOKMARK_VAULT_ROW_HEIGHT = 96
 /** 文件夹行内容高（树节点，非卡片） */
 export const BOOKMARK_VAULT_FOLDER_ROW_HEIGHT = 32
 /**

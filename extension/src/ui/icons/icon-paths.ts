@@ -1,6 +1,12 @@
 /**
  * 扩展 UI 通识图标：Lucide 线框按需内联（离线、控体积；ISC License）。
  * 增补：从 https://lucide.dev 取图标节点写入下表；禁止图标字体 / CDN / 第二套图标库。
+ *
+ * **库内条目类型示意（type-icon-system · 定版）：**
+ * - 全部混排 → `layers`（Lucide Layers）
+ * - 划重点 → `highlighter`（Lucide Highlighter）
+ * - 书签 → `bookmark`（Lucide Bookmark）
+ * 登记名与解析见 `memory-type-icons.ts`。
  */
 
 /** Lucide 风格 SVG 子节点：[标签名, 属性表] */
@@ -52,6 +58,7 @@ export const APP_ICON_NAMES = [
   'inbox',
   'info',
   'keyboard',
+  'layers',
   'library_books',
   'list_checks',
   'list_x',
@@ -141,6 +148,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   inbox: 'Inbox',
   info: 'Info',
   keyboard: 'Keyboard',
+  layers: 'Layers',
   library_books: 'Library',
   list_checks: 'ListChecks',
   list_x: 'ListX',
@@ -434,7 +442,7 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20' }],
     ['path', { d: 'M2 12h20' }]
   ] as const,
-  // Lucide Highlighter：Vault 摘录类型位 / 书签树 favicon 回退
+  // Lucide Highlighter：库内「划重点」类型示意（type-icon-system 定版）
   highlighter: [
     ['path', { d: 'm9 11-6 6v3h9l3-3' }],
     ['path', { d: 'm22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4' }]
@@ -680,6 +688,17 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
         d: 'M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z'
       }
     ]
+  ] as const,
+  // Lucide Layers：库内「全部」类型示意（type-icon-system）；`stacks` 同源路径供格式化视图等复用
+  layers: [
+    [
+      'path',
+      {
+        d: 'M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z'
+      }
+    ],
+    ['path', { d: 'M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12' }],
+    ['path', { d: 'M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17' }]
   ] as const,
   stacks: [
     [
