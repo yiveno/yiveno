@@ -451,7 +451,7 @@ export async function upsertSyncAssets(
     const ids = slice.map(e => e.id)
     const { data: existingEntries, error: entryReadError } = await supabase
       .from('user_note_entries')
-      .select('id, updated_at')
+      .select('id, owner_id, updated_at')
       .in('id', ids)
     if (entryReadError) {
       logErrorMessage('[SyncAsset] upsert 读时间轴失败', {
@@ -460,18 +460,36 @@ export async function upsertSyncAssets(
       })
       throw new Error('asset_upsert_failed')
     }
-    const existingEntryUpdated = new Map<string, string>()
-    for (const row of (existingEntries as Array<{ id: string; updated_at: string }> | null) ?? []) {
+    const existingEntryById = new Map<string, { ownerId: string; updatedAt: string }>()
+    for (const row of (existingEntries as Array<{
+      id: string
+      owner_id: string
+      updated_at: string
+    }> | null) ?? []) {
       try {
-        existingEntryUpdated.set(row.id, toIsoDateTime(row.updated_at))
+        existingEntryById.set(row.id, {
+          ownerId: row.owner_id,
+          updatedAt: toIsoDateTime(row.updated_at)
+        })
       } catch {
-        existingEntryUpdated.set(row.id, row.updated_at)
+        existingEntryById.set(row.id, {
+          ownerId: row.owner_id,
+          updatedAt: row.updated_at
+        })
       }
     }
     const accepted = slice.filter(entry => {
-      const cloudUpdated = existingEntryUpdated.get(entry.id)
-      if (cloudUpdated == null) return true
-      return entry.updatedAt >= cloudUpdated
+      const existing = existingEntryById.get(entry.id)
+      if (existing == null) return true
+      if (existing.ownerId !== entry.ownerId) {
+        logErrorMessage('[SyncAsset] upsert 拒绝跨 owner 覆写时间轴', {
+          id: entry.id,
+          incomingOwnerId: entry.ownerId,
+          existingOwnerId: existing.ownerId
+        })
+        throw new Error('asset_upsert_owner_mismatch')
+      }
+      return entry.updatedAt >= existing.updatedAt
     })
     if (accepted.length === 0) {
       continue

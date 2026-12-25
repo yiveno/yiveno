@@ -37,6 +37,23 @@ function makePref(overrides: Partial<UserPreferenceRow> = {}): UserPreferenceRow
   }
 }
 
+function makeEntry(overrides: Partial<NoteEntryRow> = {}): NoteEntryRow {
+  return {
+    id: 'e0000000-0000-4000-8000-000000000001',
+    owner_id: OWNER,
+    anchor_kind: 'memory_item',
+    memory_item_id: 'm0000000-0000-4000-8000-000000000001',
+    url_key: null,
+    url: null,
+    body: 'note',
+    created_at: NOW,
+    updated_at: NOW,
+    deleted_at: null,
+    origin: 'manual',
+    ...overrides
+  }
+}
+
 function makeNote(index: number, overrides: Partial<BookmarkNoteRow> = {}): BookmarkNoteRow {
   const updatedAt = new Date(Date.UTC(2026, 11, 16, 0, 0, index)).toISOString()
   return {
@@ -366,6 +383,43 @@ describe('upsertSyncAssets', () => {
     expect(written.writtenPreferences).toBe(0)
     expect(state.upsertPrefCalls).toBe(0)
     expect(state.preferences[0]?.text).toBe('cloud-new')
+  })
+
+  test('跨 owner 时间轴 id 拒绝覆写', async () => {
+    const state: MockState = {
+      preferences: [],
+      notes: [],
+      entries: [makeEntry({ owner_id: OWNER, body: 'victim' })],
+      upsertPrefCalls: 0,
+      upsertNoteCalls: 0,
+      upsertEntryCalls: 0,
+      tableCalls: []
+    }
+    spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(
+      createAssetMockClient(state) as never
+    )
+
+    await expect(
+      upsertSyncAssets(env, {
+        noteEntries: [
+          {
+            id: 'e0000000-0000-4000-8000-000000000001',
+            ownerId: OTHER,
+            anchorKind: 'memory_item',
+            memoryItemId: 'm0000000-0000-4000-8000-000000000001',
+            urlKey: null,
+            url: null,
+            body: 'attacker',
+            createdAt: NOW,
+            updatedAt: NOW,
+            deletedAt: null,
+            origin: 'manual'
+          }
+        ]
+      })
+    ).rejects.toThrow('asset_upsert_owner_mismatch')
+    expect(state.upsertEntryCalls).toBe(0)
+    expect(state.entries[0]?.body).toBe('victim')
   })
 
   test('盲 upsert 偏好与附注', async () => {

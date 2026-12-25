@@ -10,13 +10,14 @@ import type { MemoryItem } from '../schemas/memory-item'
 import type { Env } from '../types/env'
 
 const OWNER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+const OTHER_OWNER = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
 const SOURCE = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 const ID = '00000000-0000-4000-8000-000000000001'
 
-function makeItem(updatedAt: string, selectedText: string): MemoryItem {
+function makeItem(updatedAt: string, selectedText: string, ownerId: string = OWNER): MemoryItem {
   return {
     id: ID,
-    ownerId: OWNER,
+    ownerId,
     sourceLocalProfileId: SOURCE,
     type: 'text_excerpt',
     payload: {
@@ -81,7 +82,11 @@ function createUpsertMockClient(state: MockState) {
                 col === 'id'
                   ? state.rows
                       .filter(r => vals.includes(r.id))
-                      .map(r => ({ id: r.id, updated_at: r.updated_at }))
+                      .map(r => ({
+                        id: r.id,
+                        owner_id: r.owner_id,
+                        updated_at: r.updated_at
+                      }))
                   : []
               return Promise.resolve({ data, error: null })
             }
@@ -141,5 +146,21 @@ describe('upsertMemoryItems updated_at 守卫', () => {
     expect(written).toBe(1)
     expect(state.upsertCalls).toBe(1)
     expect(state.rows[0]?.payload).toMatchObject({ selectedText: 'local-newer' })
+  })
+
+  test('跨 owner 同 id 拒绝覆写', async () => {
+    const state: MockState = {
+      rows: [makeRow('2026-06-01T00:00:00.000Z', 'victim')],
+      upsertCalls: 0
+    }
+    spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(
+      createUpsertMockClient(state) as never
+    )
+
+    await expect(
+      upsertMemoryItems(env, [makeItem('2026-06-02T00:00:00.000Z', 'attacker', OTHER_OWNER)])
+    ).rejects.toThrow('memory_upsert_owner_mismatch')
+    expect(state.upsertCalls).toBe(0)
+    expect(state.rows[0]?.owner_id).toBe(OWNER)
   })
 })

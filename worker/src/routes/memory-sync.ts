@@ -224,6 +224,9 @@ memorySyncRouter.post('/push', async c => {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
     logErrorMessage('[MemorySync] push 异常', { detail: msg, userId })
+    if (msg === 'memory_upsert_owner_mismatch') {
+      return c.json({ error: 'owner_mismatch' }, 403)
+    }
     return c.json({ error: msg === 'supabase_not_configured' ? msg : 'memory_upsert_failed' }, 500)
   }
 })
@@ -419,6 +422,9 @@ memorySyncRouter.post('/assets/push', async c => {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
     logErrorMessage('[MemorySync] assets push 异常', { detail: msg, userId })
+    if (msg === 'asset_upsert_owner_mismatch') {
+      return c.json({ error: 'owner_mismatch' }, 403)
+    }
     return c.json({ error: msg === 'supabase_not_configured' ? msg : 'asset_upsert_failed' }, 500)
   }
 })

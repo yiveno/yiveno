@@ -355,7 +355,7 @@ export async function upsertMemoryItems(
     const ids = slice.map(item => item.id)
     const { data: existingRows, error: existingError } = await supabase
       .from('memory_items')
-      .select('id, updated_at')
+      .select('id, owner_id, updated_at')
       .in('id', ids)
     if (existingError) {
       logErrorMessage('[MemorySync] upsert 读现有 updated_at 失败', {
@@ -365,20 +365,38 @@ export async function upsertMemoryItems(
       })
       throw new Error('memory_upsert_failed')
     }
-    const existingUpdated = new Map<string, string>()
-    for (const row of (existingRows as Array<{ id: string; updated_at: string }> | null) ?? []) {
+    const existingById = new Map<string, { ownerId: string; updatedAt: string }>()
+    for (const row of (existingRows as Array<{
+      id: string
+      owner_id: string
+      updated_at: string
+    }> | null) ?? []) {
       try {
-        existingUpdated.set(row.id, toIsoDateTime(row.updated_at))
+        existingById.set(row.id, {
+          ownerId: row.owner_id,
+          updatedAt: toIsoDateTime(row.updated_at)
+        })
       } catch {
-        existingUpdated.set(row.id, row.updated_at)
+        existingById.set(row.id, {
+          ownerId: row.owner_id,
+          updatedAt: row.updated_at
+        })
       }
     }
     const accepted = slice.filter(item => {
-      const cloudUpdated = existingUpdated.get(item.id)
-      if (cloudUpdated == null) {
+      const existing = existingById.get(item.id)
+      if (existing == null) {
         return true
       }
-      return item.updatedAt >= cloudUpdated
+      if (existing.ownerId !== item.ownerId) {
+        logErrorMessage('[MemorySync] upsert 拒绝跨 owner 覆写', {
+          id: item.id,
+          incomingOwnerId: item.ownerId,
+          existingOwnerId: existing.ownerId
+        })
+        throw new Error('memory_upsert_owner_mismatch')
+      }
+      return item.updatedAt >= existing.updatedAt
     })
     if (accepted.length === 0) {
       continue
