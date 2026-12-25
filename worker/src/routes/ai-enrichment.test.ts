@@ -504,6 +504,26 @@ describe('POST /api/ai/enrichment/title', () => {
     }
   })
 
+  test('AI_PROVIDER=deepinfra 且无 DEEPINFRA_API_KEY → 503 ai_provider_not_configured', async () => {
+    const { handleTitleComplete } = await import('../handlers/ai-enrichment')
+    const response = await handleTitleComplete(
+      new Request('http://localhost/api/ai/enrichment/title', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text: 'enough body for provider gate' })
+      }),
+      createBaseEnv({
+        AI_PROVIDER: 'deepinfra',
+        DEEPINFRA_API_KEY: '',
+        CF_AIG_RUN_TOKEN: ''
+      }),
+      TEST_USER_ID
+    )
+    expect(response.status).toBe(503)
+    const payload = (await response.json()) as { error?: string }
+    expect(payload.error).toBe('ai_provider_not_configured')
+  })
+
   test('配额超限 → 429 供扩展静默降级', async () => {
     const { handleTitleComplete } = await import('../handlers/ai-enrichment')
     const day = new Date().toISOString().slice(0, 10)

@@ -31,6 +31,7 @@ import {
   loadDevKeychainSecrets,
   shouldOmitKeychainSecretsFromDevVars
 } from './dev-secrets-keychain.mjs'
+import { materializeWorkerWranglerDevVars } from './materialize-worker-wrangler-dev-vars.mjs'
 
 const repoRoot = path.resolve(import.meta.dirname, '..')
 /** @deprecated 单层迁移后不得再存在；存在则 env:check 失败 */
@@ -942,6 +943,25 @@ async function sync(options) {
       { mode: 0o600 }
     )
     if (updated) changed.push('worker/.dev.vars')
+    // wrangler dev 只读 .dev.vars；extension watch 等也会 sync worker，须每次把钥匙串 WORKER 闭集合并回盘
+    if (omitKc && isDevKeychainEnabled()) {
+      const keychainEnv = loadDevKeychainSecrets()
+      /** @type {Record<string, string>} */
+      const forWrangler = { ...normalizedEnv, ...optionalOverlay }
+      for (const key of WORKER_KEYS) {
+        const value = keychainEnv[key]?.trim() || normalizedEnv[key]?.trim()
+        if (value) forWrangler[key] = value
+      }
+      const materialized = materializeWorkerWranglerDevVars(forWrangler)
+      if (materialized.wrote) {
+        if (!changed.includes('worker/.dev.vars')) changed.push('worker/.dev.vars')
+        if (!options.quiet) {
+          console.log(
+            `OK worker/.dev.vars 已合并钥匙串 WORKER 闭集：${materialized.addedKeys.join(', ')}`
+          )
+        }
+      }
+    }
   }
 
   if (targets.has('website')) {

@@ -20,15 +20,15 @@
 
 **仅本地 development**；**production 仍用 profile 源 + Cloudflare secrets**，不与 dev Keychain 合并。
 
-| 项           | 约定                                                                                                                                                                                                                                                  |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 闭集         | `scripts/env-manifest.mjs` · `DEV_KEYCHAIN_KEYS`（**全部** dev 配置：URL、`VITE_*`、`PUBLIC_*`、Supabase、机密、Dodo/AI/R2 等；见 `.env.example` 对拍）                                                                                               |
-| 钥匙串文件   | `~/Library/Keychains/yiveno.keychain-db`（「钥匙串访问」左侧 **yiveno**）；`YIVENO_KEYCHAIN_PATH` 可覆盖                                                                                                                                              |
-| 口令策略     | 创建时空密码（随 macOS 用户会话解锁）                                                                                                                                                                                                                 |
-| 条目命名     | service = `yiveno-dev.<KEY>` · account = 当前 macOS 用户名                                                                                                                                                                                            |
-| 注入         | `env:sync:dev`、`run-worker-dev`、`run-website-dev`、extension `build:watch` 前注入 **process.env**；**worker** `.dev.vars` 不落盘闭集机密；**website** 仍写入 `PUBLIC_*`（含 `SUPABASE_*`→`PUBLIC_SUPABASE_*` 别名），因 Astro 客户端只认 `PUBLIC_*` |
-| 调参 overlay | 仅 `worker/.dev.vars.local`（`WORKER_OPTIONAL_KEYS` 调参；非全量闭集）                                                                                                                                                                                |
-| 禁用         | 非 macOS 或 `YIVENO_DEV_KEYCHAIN=0` → 回退 `.env.development.local` 明文源（CI 无钥匙串时）                                                                                                                                                           |
+| 项           | 约定                                                                                                                                                                                                                                                                                                                                                                |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 闭集         | `scripts/env-manifest.mjs` · `DEV_KEYCHAIN_KEYS`（**全部** dev 配置：URL、`VITE_*`、`PUBLIC_*`、Supabase、机密、Dodo/AI/R2 等；见 `.env.example` 对拍）                                                                                                                                                                                                             |
+| 钥匙串文件   | `~/Library/Keychains/yiveno.keychain-db`（「钥匙串访问」左侧 **yiveno**）；`YIVENO_KEYCHAIN_PATH` 可覆盖                                                                                                                                                                                                                                                            |
+| 口令策略     | 创建时空密码（随 macOS 用户会话解锁）                                                                                                                                                                                                                                                                                                                               |
+| 条目命名     | service = `yiveno-dev.<KEY>` · account = 当前 macOS 用户名                                                                                                                                                                                                                                                                                                          |
+| 注入         | `env:sync:dev`、`run-worker-dev`、`run-website-dev`、extension `build:watch` 前注入 **process.env**；**worker** sync 先写无闭集机密产物，再 **`materialize` 合并钥匙串 `WORKER_KEYS` 进 `.dev.vars`（0600）** 供 wrangler 读取；改动后须 **重启 worker**；**website** 仍写入 `PUBLIC_*`（含 `SUPABASE_*`→`PUBLIC_SUPABASE_*` 别名），因 Astro 客户端只认 `PUBLIC_*` |
+| 调参 overlay | 仅 `worker/.dev.vars.local`（`WORKER_OPTIONAL_KEYS` 调参；非全量闭集）                                                                                                                                                                                                                                                                                              |
+| 禁用         | 非 macOS 或 `YIVENO_DEV_KEYCHAIN=0` → 回退 `.env.development.local` 明文源（CI 无钥匙串时）                                                                                                                                                                                                                                                                         |
 
 ```bash
 bun run env:keychain:bootstrap                    # 创建 / 解锁 / 搜索列表
@@ -61,7 +61,7 @@ bun run env:keychain:collect-migrate              # 登录钥匙串副本 → �
 
 - `.env.runtime/.env.development`
 - `.env.runtime/.env.production`
-- `worker/.dev.vars`（生成后权限 **0600**；**macOS dev**：`env sync` 仅写可选调参，Keychain 闭集由 `scripts/run-worker-dev.mjs` 在启动 wrangler 前临时合并、退出后 sync 还原）
+- `worker/.dev.vars`（生成后权限 **0600**；**macOS dev**：`env sync` 写可选调参与公开键后 **同批 materialize 钥匙串 `WORKER_KEYS`**；`run-worker-dev` 启动前再合并一次；wrangler 退出后 sync 可还原无机密产物，**运行中改钥匙串须 sync + 重启 worker**）
 - `website/.env.development` / `website/.env.production`（按 profile 拆分；勿再用遗留 `website/.env`）
 
 本地 Worker 调参（配额 / `AI_ROUTING_MODE` 等）写 **`worker/.dev.vars.local`**（仅 `WORKER_OPTIONAL_KEYS`；`sync` **永不**写入该文件）。覆盖层出现 `WORKER_KEYS` 或未知键 → `env:check` 失败。

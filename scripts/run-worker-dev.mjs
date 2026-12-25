@@ -3,6 +3,7 @@
  * Worker 本地开发：Keychain → process.env → env sync（可选键）→ 合并闭集进 .dev.vars → wrangler dev。
  */
 
+import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -75,6 +76,26 @@ if (sync.status !== 0) {
 const materialized = materializeWorkerWranglerDevVars(merged)
 if (materialized.wrote) {
   console.log(`OK worker/.dev.vars 已合并 wrangler 闭集键：${materialized.addedKeys.join(', ')}`)
+}
+
+function readWranglerTopLevelStringVar(varName) {
+  try {
+    const text = readFileSync(path.join(workerDir, 'wrangler.toml'), 'utf8')
+    const re = new RegExp(`^\\s*${varName}\\s*=\\s*"([^"]+)"`, 'm')
+    return text.match(re)?.[1]?.trim() ?? ''
+  } catch {
+    return ''
+  }
+}
+
+const aiProvider = readWranglerTopLevelStringVar('AI_PROVIDER') || 'deepinfra'
+if (aiProvider === 'deepinfra' && !merged.DEEPINFRA_API_KEY?.trim()) {
+  console.log(
+    'ERR AI_PROVIDER=deepinfra 但 DEEPINFRA_API_KEY 未注入。' +
+      '钥匙串：bun run env:keychain:set -- DEEPINFRA_API_KEY；' +
+      '合并进 worker/.dev.vars 后须重启 worker（watch 三进程或 mprocs worker 窗）。'
+  )
+  process.exit(1)
 }
 
 function restoreWorkerDevVarsAfterDev() {
