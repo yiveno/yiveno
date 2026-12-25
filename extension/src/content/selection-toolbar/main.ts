@@ -95,9 +95,9 @@ export function isSelectionToolbarBooted(): boolean {
   }
 }
 
-if (fns.shouldBootThisInstance()) {
-  fns.bootSelectionToolbar()
-}
-
 fns.bootSelectionToolbar = bootSelectionToolbar
 fns.isSelectionToolbarBooted = isSelectionToolbarBooted
+
+if (fns.shouldBootThisInstance()) {
+  bootSelectionToolbar()
+}
