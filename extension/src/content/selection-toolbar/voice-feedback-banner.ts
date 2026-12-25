@@ -9,7 +9,6 @@ import brandCss from '@yiveno/design-tokens/css/brand.css?raw'
 import darkCss from '@yiveno/design-tokens/css/dark.css?raw'
 import semanticColorsCss from '@yiveno/design-tokens/css/semantic-colors.css?raw'
 
-import { remainingEchoCollapseMs } from '@/core/recall/capture-echo-ui'
 import {
   adoptShadowCss,
   closeContentPopoverHost,
@@ -21,6 +20,14 @@ import { applyAccentPreferenceToElement } from '@/ui/color-mode/apply-accent-pre
 import { applyColorSchemeToElement } from '@/ui/color-mode/apply-color-scheme'
 import { DEFAULT_ACCENT_PREFERENCE, type AccentPreference } from '@/core/settings/accent-preference'
 import { resolveEffectiveColorScheme, type ColorModePreference } from '@/core/settings/color-mode'
+import {
+  armAutoDismiss,
+  createAutoDismissPauseState,
+  pauseAutoDismiss,
+  resetAutoDismissPause,
+  resumeAutoDismiss,
+  type AutoDismissPauseState
+} from '@/core/auto-dismiss-pause'
 
 export const VOICE_FEEDBACK_HOST_ID = 'yiveno-voice-feedback-host' as const
 
@@ -35,12 +42,10 @@ export const VOICE_FEEDBACK_BANNER_COMPONENT_CSS = voiceFeedbackBannerComponentC
 
 let activeHost: HTMLElement | null = null
 let dismissTimer: ReturnType<typeof setTimeout> | null = null
-/** 当前倒计时截止；暂停后清掉，改存 remainingMs */
-let dismissDeadlineMs: number | null = null
-/** 悬停/聚焦暂停时的剩余毫秒 */
-let dismissRemainingMs = VOICE_FEEDBACK_AUTO_DISMISS_MS
-/** 暂停引用计数（pointerenter + focusin 可叠） */
-let dismissPauseDepth = 0
+/** 与 AppToast 共用 auto-dismiss-pause 单点。 */
+const dismissPause: AutoDismissPauseState = createAutoDismissPauseState(
+  VOICE_FEEDBACK_AUTO_DISMISS_MS
+)
 
 /** 组装 Shadow 内样式（token + dark + accent 覆盖 + 组件）。 */
 export function getVoiceFeedbackBannerStyles(): string {
@@ -62,57 +67,37 @@ function clearDismissTimer(): void {
 
 function armDismissTimer(ms: number): void {
   clearDismissTimer()
-  const remaining = Math.max(0, ms)
-  dismissRemainingMs = remaining
+  const remaining = armAutoDismiss(dismissPause, ms)
   if (remaining === 0) {
-    dismissDeadlineMs = null
     dismissVoiceFeedbackBanner()
     return
   }
-  const deadline = Date.now() + remaining
-  dismissDeadlineMs = deadline
   dismissTimer = setTimeout(() => {
     dismissTimer = null
-    dismissDeadlineMs = null
-    dismissRemainingMs = 0
-    dismissPauseDepth = 0
+    resetAutoDismissPause(dismissPause, VOICE_FEEDBACK_AUTO_DISMISS_MS)
     dismissVoiceFeedbackBanner()
   }, remaining)
 }
 
 /** 悬停 / 聚焦：暂停自动消失倒计时。 */
 function pauseDismissTimer(): void {
-  dismissPauseDepth += 1
-  if (dismissPauseDepth > 1) {
-    return
-  }
-  dismissRemainingMs = remainingEchoCollapseMs({
-    nowMs: Date.now(),
-    deadlineMs: dismissDeadlineMs,
-    fullMs: dismissRemainingMs
-  })
+  pauseAutoDismiss(dismissPause)
   clearDismissTimer()
-  dismissDeadlineMs = null
 }
 
 /** 移出 / 失焦：按剩余毫秒续计。 */
 function resumeDismissTimer(): void {
-  if (dismissPauseDepth <= 0) {
+  const remaining = resumeAutoDismiss(dismissPause)
+  if (remaining === null) {
     return
   }
-  dismissPauseDepth -= 1
-  if (dismissPauseDepth > 0) {
-    return
-  }
-  armDismissTimer(dismissRemainingMs)
+  armDismissTimer(remaining)
 }
 
 /** 拆除当前横幅（若有）。 */
 export function dismissVoiceFeedbackBanner(): void {
   clearDismissTimer()
-  dismissDeadlineMs = null
-  dismissRemainingMs = VOICE_FEEDBACK_AUTO_DISMISS_MS
-  dismissPauseDepth = 0
+  resetAutoDismissPause(dismissPause, VOICE_FEEDBACK_AUTO_DISMISS_MS)
   closeContentPopoverHost(activeHost)
   activeHost?.remove()
   activeHost = null

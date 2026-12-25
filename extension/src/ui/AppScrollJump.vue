@@ -12,10 +12,12 @@ import {
   SCROLL_JUMP_RING_VIEWBOX
 } from '@yiveno/design-tokens/scroll-jump-geometry'
 import { t } from '@/infrastructure/i18n/t'
+import { releaseFocusFromSubtree } from '@/ui/a11y-release-focus'
 import {
   SCROLL_JUMP_RING_PATH_LENGTH,
   SCROLL_JUMP_SCROLLER_CLASS,
   readAppScrollJumpGeometry,
+  resolveAppScrollJumpMetrics,
   resolveScrollProgress,
   resolveScrollProgressDashLength,
   scrollAppJumpTargetToBottom,
@@ -56,6 +58,9 @@ const topLabel = computed(() => t('ui_scroll_to_top'))
 const bottomLabel = computed(() => t('ui_scroll_to_bottom'))
 
 const scrollProgress = ref(0)
+/** 不可滚时 inert：opacity0 仍可 Tab 进按钮（幽灵焦点），须同步退出焦点序。 */
+const jumpInert = ref(true)
+const hostEl = ref<HTMLElement | null>(null)
 
 const ringDashLength = computed(() =>
   resolveScrollProgressDashLength(scrollProgress.value, SCROLL_JUMP_RING_PATH_LENGTH)
@@ -94,7 +99,21 @@ function markScroller(target: AppScrollJumpTarget | null): void {
 
 function syncProgress(): void {
   const geometry = readAppScrollJumpGeometry(props.target)
-  scrollProgress.value = geometry ? resolveScrollProgress(geometry) : 0
+  if (!geometry) {
+    scrollProgress.value = 0
+    setJumpInert(true)
+    return
+  }
+  scrollProgress.value = resolveScrollProgress(geometry)
+  setJumpInert(!resolveAppScrollJumpMetrics(geometry).canScroll)
+}
+
+/** 切 inert 前：若焦点在胶囊内，先移出（对齐 a11y-hidden-focus 契约）。 */
+function setJumpInert(next: boolean): void {
+  if (next && !jumpInert.value && hostEl.value) {
+    releaseFocusFromSubtree(hostEl.value, null)
+  }
+  jumpInert.value = next
 }
 
 function scheduleSyncProgress(): void {
@@ -207,7 +226,13 @@ function handleJumpBottom(): void {
     常驻挂载：显隐 / 贴边禁用由 @container scroll-state 驱动（不可滚 → opacity0 + pointer-events none）。
     环 progress：JS 占比；0 不挂 path（round linecap 零弧长仍画端帽圆点）。
   -->
-  <div class="scroll-jump app-scroll-jump" :style="hostStyle" data-testid="app-scroll-jump">
+  <div
+    ref="hostEl"
+    class="scroll-jump app-scroll-jump"
+    :style="hostStyle"
+    :inert="jumpInert || undefined"
+    data-testid="app-scroll-jump"
+  >
     <div class="scroll-jump__shell" data-testid="app-scroll-jump-shell">
       <svg
         class="scroll-jump__ring"

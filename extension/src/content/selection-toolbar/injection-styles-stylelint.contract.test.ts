@@ -29,11 +29,6 @@ export const SL3_GEOMETRY_ALLOWLIST = [
     reason: '关闭钮触控目标 ≥28px（对齐 Toast / AUD-18）；非 spacing 属性，SL-2 不锁'
   },
   {
-    source: 'SELECTION_TOOLBAR_COMPONENT_CSS / REGION_CAPTURE_COMPONENT_CSS / VOICE_*',
-    pattern: 'z-index: 2147483647',
-    reason: '网页注入浮层须压过宿主页；无设计 token'
-  },
-  {
     source: 'VOICE_FEEDBACK_BANNER_COMPONENT_CSS / SELECTION_TOOLBAR_COMPONENT_CSS',
     pattern: 'max-width: min(…px, calc(100vw - …))',
     reason: '视口钳制几何；非 spacing token 语义'
@@ -115,5 +110,12 @@ describe('SL-3 注入面样式 stylelint 契约', () => {
 `
     const result = runStylelintOnCss(good)
     expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0)
+  })
+
+  it('F-12：注入面走 Top Layer（:popover-open），禁 2147483646/7 拼杀', () => {
+    for (const entry of INJECT_CSS) {
+      expect(entry.css, entry.name).toMatch(/:host\(:popover-open\)/)
+      expect(entry.css, entry.name).not.toMatch(/214748364[67]/)
+    }
   })
 })

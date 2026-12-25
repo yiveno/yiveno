@@ -12,8 +12,6 @@ import {
   isUntrustedProgressCountResidual,
   SYNC_PROGRESS_COUNT_KIND_RAW
 } from '@/core/identity/sync-runtime'
-import { LEGACY_SYNC_PROGRESS_CONTINUUM_SCALE } from '@/core/identity/sync-status-view'
-
 const EXT_SRC = resolve(import.meta.dirname, '../..')
 
 const WRITE_PATH_FILES = [
@@ -39,18 +37,21 @@ describe('sync progress 原始计数契约', () => {
     expect(leaks).toEqual([])
   })
 
-  it('continuum 模块已删除', () => {
+  it('continuum 模块与 LEGACY SCALE 常量已删除', () => {
     expect(existsSync(resolve(EXT_SRC, 'core/identity/sync-progress-continuum.ts'))).toBe(false)
+    const view = readFileSync(resolve(EXT_SRC, 'core/identity/sync-status-view.ts'), 'utf8')
+    expect(view).not.toMatch(/\bLEGACY_SYNC_PROGRESS_CONTINUUM_SCALE\b/)
+    expect(view).not.toMatch(/\bSYNC_PROGRESS_CONTINUUM_SCALE\b/)
   })
 
-  it('对齐开段 total 为本机/云端并集原始量，不是 SCALE', () => {
+  it('对齐开段 total 为本机/云端并集原始量，不是旧折算 SCALE 1000', () => {
     const total = resolveAlignOpenTotal({
       branch: 'align_merge',
       localCount: 59,
       remoteCount: 21
     })
     expect(total).toBe(80)
-    expect(total).not.toBe(LEGACY_SYNC_PROGRESS_CONTINUUM_SCALE)
+    expect(total).not.toBe(1000)
     // 权重折算轴上的典型假分子不得冒充本段 total
     expect(444).not.toBe(total)
   })
@@ -86,7 +87,6 @@ describe('sync progress 原始计数契约', () => {
     expect(service).toContain('progressCountKind = SYNC_PROGRESS_COUNT_KIND_RAW')
     const view = readFileSync(resolve(EXT_SRC, 'core/identity/sync-status-view.ts'), 'utf8')
     expect(view).toContain('hasTrustedRawProgressCounts')
-    expect(view).not.toMatch(/total\s*===\s*LEGACY_SYNC_PROGRESS_CONTINUUM_SCALE/)
     expect(view).not.toMatch(/total\s*===\s*1000/)
   })
 })

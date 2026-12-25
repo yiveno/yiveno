@@ -291,6 +291,7 @@ const INPUT_MAX_HEIGHT_PX = 160
  * Edge Side Panel 窄栏下 field-sizing:content 会按长 placeholder 撑高，
  * 首字输入后回落并触发 focus scroll，整页下移、底栏贴边裁切；Chrome 宽栏不易复现。
  * 空态固定单行；有字再按 scrollHeight 长高。长高后钉死文档滚动，防止 Edge 滚视口。
+ * 键入路径经 rAF 合并，避免每键同步读 layout 触发全量回流。
  */
 function pinDocumentScroll(): void {
   if (typeof window === 'undefined') {
@@ -324,22 +325,49 @@ function updateEmptyAttr(): void {
   }
 }
 
-function resizeInput(): void {
+/** 上一帧已应用高度；同高跳过写与 pin，减回流。 */
+let lastAppliedInputHeightPx: number | null = null
+let resizeInputRafId = 0
+
+function resizeInputNow(): void {
   const el = editorRef.value
   if (!el) {
     return
   }
   if (isEditorEmpty()) {
-    el.style.height = `${INPUT_MIN_HEIGHT_PX}px`
+    if (lastAppliedInputHeightPx !== INPUT_MIN_HEIGHT_PX) {
+      el.style.height = `${INPUT_MIN_HEIGHT_PX}px`
+      lastAppliedInputHeightPx = INPUT_MIN_HEIGHT_PX
+    }
     updateEmptyAttr()
     pinDocumentScroll()
     return
   }
   el.style.height = 'auto'
   const next = Math.min(Math.max(el.scrollHeight, INPUT_MIN_HEIGHT_PX), INPUT_MAX_HEIGHT_PX)
-  el.style.height = `${next}px`
+  if (lastAppliedInputHeightPx !== next) {
+    el.style.height = `${next}px`
+    lastAppliedInputHeightPx = next
+  } else {
+    el.style.height = `${next}px`
+  }
   updateEmptyAttr()
   pinDocumentScroll()
+}
+
+/** 合并同帧多次键入的 layout 读写；立即路径（粘贴 / 外部写入）仍直调 resizeInputNow。 */
+function resizeInput(): void {
+  if (typeof requestAnimationFrame !== 'function') {
+    resizeInputNow()
+    return
+  }
+  if (resizeInputRafId !== 0) {
+    return
+  }
+  resizeInputRafId = requestAnimationFrame(() => {
+    resizeInputRafId = 0
+    resizeInputNow()
+  })
 }
 
 /**
@@ -838,6 +866,10 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleListeningKeydown)
+  if (resizeInputRafId !== 0) {
+    cancelAnimationFrame(resizeInputRafId)
+    resizeInputRafId = 0
+  }
 })
 
 /**

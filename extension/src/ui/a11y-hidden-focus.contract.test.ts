@@ -26,9 +26,10 @@ const TOGGLE_SURFACES: ReadonlyArray<{
     mustContain: /:aria-hidden="isListening \? undefined : 'true'"/
   },
   {
-    id: 'cold-start-gate-outside-inert',
-    path: 'src/pages/sidepanel/cold-start-gate-outside-inert.ts',
-    mustContain: /setAttribute\('inert'/
+    // ColdStartGate 已迁 dialog；ScrollJump 不可滚时 inert 替手写 outside-inert
+    id: 'app-scroll-jump-inert',
+    path: 'src/ui/AppScrollJump.vue',
+    mustContain: /:inert="jumpInert/
   }
 ]
 

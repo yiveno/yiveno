@@ -165,10 +165,6 @@ const copyInstructionBusy = ref(false)
 const copyInstructionDone = ref(false)
 /** 复制成功 check 图标复位定时器 */
 let copyInstructionResetTimer: ReturnType<typeof setTimeout> | null = null
-/** 未确认推断折叠：默认收起，展开不持久化 */
-const unconfirmedInferredExpanded = ref(false)
-/** 已失效条目可查折叠 */
-const expiredUnderstandingExpanded = ref(false)
 
 /** 自动提炼：不挡编辑；不转 sparkles loading */
 let autoExtractTimer: ReturnType<typeof setTimeout> | null = null
@@ -991,14 +987,6 @@ const understandingSkeletonShowUnconfirmed = computed(
 const understandingSkeletonShowExpired = computed(
   () => showUnderstandingSkeleton.value && Boolean(layoutHint.value?.hasExpiredRow)
 )
-
-function toggleUnconfirmedInferred(): void {
-  unconfirmedInferredExpanded.value = !unconfirmedInferredExpanded.value
-}
-
-function toggleExpiredUnderstanding(): void {
-  expiredUnderstandingExpanded.value = !expiredUnderstandingExpanded.value
-}
 </script>
 
 <template>
@@ -1246,79 +1234,85 @@ function toggleExpiredUnderstanding(): void {
                   </template>
                 </AppFieldRow>
 
-                <AppFieldRow
+                <details
                   v-if="unconfirmedInferredCount > 0"
-                  variant="nav"
-                  :label="
-                    t('settings_personalization_unconfirmed_inferred_count', [
-                      String(unconfirmedInferredCount)
-                    ])
-                  "
-                  :hint="
-                    unconfirmedInferredExpanded
-                      ? t('settings_personalization_unconfirmed_inferred_collapse')
-                      : t('settings_personalization_unconfirmed_inferred_expand')
-                  "
-                  :aria-label="
-                    t('settings_personalization_unconfirmed_inferred_count', [
-                      String(unconfirmedInferredCount)
-                    ])
-                  "
-                  @click="toggleUnconfirmedInferred"
-                />
-                <AppFieldRow
-                  v-for="fact in unconfirmedInferredExpanded ? unconfirmedInferredFacts : []"
-                  :key="fact.id"
-                  :label="fact.value"
-                  :hint="factTrustHint(fact)"
+                  class="settings-details settings-personalization-fold"
+                  data-testid="personalization-unconfirmed-fold"
                 >
-                  <template #value>
-                    <AppIconButton
-                      type="button"
-                      tone="danger"
-                      :title="t('settings_personalization_delete_fact')"
-                      :aria-label="t('settings_personalization_delete_fact')"
-                      @click="handleDeleteFact(fact.id)"
-                    >
-                      <AppIcon name="delete" />
-                    </AppIconButton>
-                  </template>
-                </AppFieldRow>
+                  <summary class="settings-details__summary ui-focus-ring--radius-sm">
+                    <span class="settings-details__summary-label ui-focus-ring--radius-sm">
+                      {{
+                        t('settings_personalization_unconfirmed_inferred_count', [
+                          String(unconfirmedInferredCount)
+                        ])
+                      }}
+                    </span>
+                    <AppIcon
+                      class="settings-details__chevron ui-dual-toggle-chevron"
+                      name="expand_more"
+                      size="18px"
+                      aria-hidden="true"
+                    />
+                  </summary>
+                  <AppFieldRow
+                    v-for="fact in unconfirmedInferredFacts"
+                    :key="fact.id"
+                    :label="fact.value"
+                    :hint="factTrustHint(fact)"
+                  >
+                    <template #value>
+                      <AppIconButton
+                        type="button"
+                        tone="danger"
+                        :title="t('settings_personalization_delete_fact')"
+                        :aria-label="t('settings_personalization_delete_fact')"
+                        @click="handleDeleteFact(fact.id)"
+                      >
+                        <AppIcon name="delete" />
+                      </AppIconButton>
+                    </template>
+                  </AppFieldRow>
+                </details>
 
-                <AppFieldRow
+                <details
                   v-if="expiredUnderstandingCount > 0"
-                  variant="nav"
-                  :label="
-                    t('settings_personalization_expired_count', [String(expiredUnderstandingCount)])
-                  "
-                  :hint="
-                    expiredUnderstandingExpanded
-                      ? t('settings_personalization_expired_collapse')
-                      : t('settings_personalization_expired_expand')
-                  "
-                  :aria-label="
-                    t('settings_personalization_expired_count', [String(expiredUnderstandingCount)])
-                  "
-                  @click="toggleExpiredUnderstanding"
-                />
-                <AppFieldRow
-                  v-for="fact in expiredUnderstandingExpanded ? expiredUnderstandingFacts : []"
-                  :key="`expired:${fact.id}`"
-                  :label="fact.value"
-                  :hint="factTrustHint(fact)"
+                  class="settings-details settings-personalization-fold"
+                  data-testid="personalization-expired-fold"
                 >
-                  <template #value>
-                    <AppIconButton
-                      type="button"
-                      tone="danger"
-                      :title="t('settings_personalization_delete_fact')"
-                      :aria-label="t('settings_personalization_delete_fact')"
-                      @click="handleDeleteFact(fact.id)"
-                    >
-                      <AppIcon name="delete" />
-                    </AppIconButton>
-                  </template>
-                </AppFieldRow>
+                  <summary class="settings-details__summary ui-focus-ring--radius-sm">
+                    <span class="settings-details__summary-label ui-focus-ring--radius-sm">
+                      {{
+                        t('settings_personalization_expired_count', [
+                          String(expiredUnderstandingCount)
+                        ])
+                      }}
+                    </span>
+                    <AppIcon
+                      class="settings-details__chevron ui-dual-toggle-chevron"
+                      name="expand_more"
+                      size="18px"
+                      aria-hidden="true"
+                    />
+                  </summary>
+                  <AppFieldRow
+                    v-for="fact in expiredUnderstandingFacts"
+                    :key="`expired:${fact.id}`"
+                    :label="fact.value"
+                    :hint="factTrustHint(fact)"
+                  >
+                    <template #value>
+                      <AppIconButton
+                        type="button"
+                        tone="danger"
+                        :title="t('settings_personalization_delete_fact')"
+                        :aria-label="t('settings_personalization_delete_fact')"
+                        @click="handleDeleteFact(fact.id)"
+                      >
+                        <AppIcon name="delete" />
+                      </AppIconButton>
+                    </template>
+                  </AppFieldRow>
+                </details>
               </template>
             </div>
 

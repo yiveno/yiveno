@@ -1,10 +1,12 @@
 <script setup lang="ts">
 /**
- * Side Panel 冷启动全屏门禁：分阶段真实进度（vault align → rules → AI 尽力）。
+ * Side Panel 冷启动全屏门禁：原生 `<dialog showModal>` 顶层。
+ * 分阶段真实进度（vault align → rules → AI 尽力）。
  * 书签 bulk 用户主进度在 Getting Started / 首存决策卡；本门禁 import 步仅在真实导入时出现。
  * P1-18：停滞可跳过、读失败可重试（不重启 pipeline）。
+ * closedby=none：禁 Esc / 光驱退关；仅 stalled 跳过 / 读失败重试出口。
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
@@ -21,7 +23,6 @@ import {
   type ColdStartStage
 } from '@/core/memory/cold-start-pipeline-state-model'
 import { t } from '@/infrastructure/i18n/t'
-import { setColdStartGateOutsideInert } from '@/pages/sidepanel/cold-start-gate-outside-inert'
 
 defineOptions({ name: 'ColdStartGate' })
 
@@ -52,19 +53,41 @@ const cloudFailureCopyKey = computed(() => {
   return resolveCloudPrepFailedCopyKey(props.cloudFailureReason)
 })
 
-/** Gate 根：inert 排除锚点 */
-const gateRootRef = ref<HTMLElement | null>(null)
+/** 原生 dialog 根（showModal → Top Layer） */
+const dialogRef = ref<HTMLDialogElement | null>(null)
 /** 面板焦点落点（无可聚焦控件时） */
 const panelRef = ref<HTMLElement | null>(null)
 
-onMounted(() => {
-  // 先移焦进 Gate，再 inert 外侧（避免 inert 子树滞留焦点）
+async function openGateDialog(): Promise<void> {
+  await nextTick()
+  const dialog = dialogRef.value
+  if (!dialog) {
+    return
+  }
+  if (!dialog.open && typeof dialog.showModal === 'function') {
+    dialog.showModal()
+  }
   panelRef.value?.focus({ preventScroll: true })
-  setColdStartGateOutsideInert(gateRootRef.value, true, panelRef.value)
+}
+
+function closeGateDialog(): void {
+  const dialog = dialogRef.value
+  if (dialog?.open) {
+    dialog.close()
+  }
+}
+
+/** 禁 Esc / 光驱退关门（须走 skip / retry）。 */
+function onDialogCancel(event: Event): void {
+  event.preventDefault()
+}
+
+onMounted(() => {
+  void openGateDialog()
 })
 
 onBeforeUnmount(() => {
-  setColdStartGateOutsideInert(gateRootRef.value, false)
+  closeGateDialog()
 })
 
 const stageTitleKey = computed(() => {
@@ -155,121 +178,149 @@ const progressValue = computed((): number | null => {
 </script>
 
 <template>
-  <div ref="gateRootRef" class="cold-start-gate" role="status" aria-live="polite">
-    <div ref="panelRef" class="cold-start-gate__panel" tabindex="-1">
-      <p class="cold-start-gate__eyebrow">{{ t('cold_start_eyebrow') }}</p>
-      <h1 class="cold-start-gate__title">{{ t(stageTitleKey) }}</h1>
-      <p class="cold-start-gate__body">{{ t(stageBodyKey) }}</p>
-      <div class="cold-start-gate__progress" data-testid="cold-start-gate-progress">
-        <AppLinearProgress
-          v-if="progressValue !== null"
-          class="cold-start-gate__bar"
-          :value="progressValue"
-          :sheen="true"
-          :aria-label="t('cold_start_progress_aria')"
-        />
-        <AppSpinner
-          v-else
-          class="cold-start-gate__spinner"
-          size="var(--text-body)"
-          :aria-label="t('cold_start_progress_aria')"
-        />
-      </div>
-      <!--
+  <Teleport to="body">
+    <dialog
+      ref="dialogRef"
+      class="cold-start-gate"
+      closedby="none"
+      role="status"
+      aria-live="polite"
+      aria-labelledby="cold-start-gate-title"
+      data-testid="cold-start-gate"
+      @cancel="onDialogCancel"
+    >
+      <div ref="panelRef" class="cold-start-gate__panel" tabindex="-1">
+        <p class="cold-start-gate__eyebrow">{{ t('cold_start_eyebrow') }}</p>
+        <h1 id="cold-start-gate-title" class="cold-start-gate__title">{{ t(stageTitleKey) }}</h1>
+        <p class="cold-start-gate__body">{{ t(stageBodyKey) }}</p>
+        <div class="cold-start-gate__progress" data-testid="cold-start-gate-progress">
+          <AppLinearProgress
+            v-if="progressValue !== null"
+            class="cold-start-gate__bar"
+            :value="progressValue"
+            :sheen="true"
+            :aria-label="t('cold_start_progress_aria')"
+          />
+          <AppSpinner
+            v-else
+            class="cold-start-gate__spinner"
+            size="var(--text-body)"
+            :aria-label="t('cold_start_progress_aria')"
+          />
+        </div>
+        <!--
         DEF-18：进度区下固定两行状态区——counts / hint / 错误 / 重试在区内切换，
         禁 v-if 增删导致面板高增减居中抖动。
       -->
-      <div class="cold-start-gate__status" data-testid="cold-start-gate-status">
-        <p class="cold-start-gate__detail" :data-empty="detailLine ? 'false' : 'true'">
-          {{ detailLine || '\u00a0' }}
-        </p>
-        <div class="cold-start-gate__status-row">
-          <p
-            v-if="cloudFailureCopyKey"
-            class="cold-start-gate__cloud-status cold-start-gate__cloud-status--failed"
-            role="status"
-          >
-            {{ t(cloudFailureCopyKey) }}
+        <div class="cold-start-gate__status" data-testid="cold-start-gate-status">
+          <p class="cold-start-gate__detail" :data-empty="detailLine ? 'false' : 'true'">
+            {{ detailLine || '\u00a0' }}
           </p>
-          <p v-else-if="readFailed" class="cold-start-gate__error" role="alert">
-            {{ t('cold_start_gate_read_failed') }}
-          </p>
-          <span v-else class="cold-start-gate__status-spacer" aria-hidden="true" />
-          <div class="cold-start-gate__actions">
-            <AppIconButton
-              v-if="readFailed"
-              type="button"
-              :title="t('cold_start_gate_retry')"
-              :aria-label="t('cold_start_gate_retry')"
-              @click="emit('retry')"
+          <div class="cold-start-gate__status-row">
+            <p
+              v-if="cloudFailureCopyKey"
+              class="cold-start-gate__cloud-status cold-start-gate__cloud-status--failed"
+              role="status"
             >
-              <AppIcon name="refresh" size="18px" />
-            </AppIconButton>
-            <AppButton
-              v-else-if="stalled"
-              type="button"
-              variant="text"
-              :title="t('cold_start_gate_skip')"
-              :aria-label="t('cold_start_gate_skip')"
-              @click="emit('skip')"
-            >
-              {{ t('cold_start_gate_skip') }}
-            </AppButton>
+              {{ t(cloudFailureCopyKey) }}
+            </p>
+            <p v-else-if="readFailed" class="cold-start-gate__error" role="alert">
+              {{ t('cold_start_gate_read_failed') }}
+            </p>
+            <span v-else class="cold-start-gate__status-spacer" aria-hidden="true" />
+            <div class="cold-start-gate__actions">
+              <AppIconButton
+                v-if="readFailed"
+                type="button"
+                :title="t('cold_start_gate_retry')"
+                :aria-label="t('cold_start_gate_retry')"
+                @click="emit('retry')"
+              >
+                <AppIcon name="refresh" size="18px" />
+              </AppIconButton>
+              <AppButton
+                v-else-if="stalled"
+                type="button"
+                variant="text"
+                :title="t('cold_start_gate_skip')"
+                :aria-label="t('cold_start_gate_skip')"
+                @click="emit('skip')"
+              >
+                {{ t('cold_start_gate_skip') }}
+              </AppButton>
+            </div>
           </div>
         </div>
+        <ol
+          v-if="importStepState !== 'hidden' || showRulesStep || showAiStep"
+          class="cold-start-gate__steps"
+          aria-hidden="true"
+        >
+          <li
+            v-if="importStepState !== 'hidden'"
+            class="cold-start-gate__step"
+            :class="{
+              'cold-start-gate__step--active': importStepState === 'active',
+              'cold-start-gate__step--done': importStepState === 'done'
+            }"
+          >
+            {{ t('cold_start_step_import') }}
+          </li>
+          <li
+            v-if="showRulesStep"
+            class="cold-start-gate__step"
+            :class="{
+              'cold-start-gate__step--active': state.stage === 'rules',
+              'cold-start-gate__step--done': state.stage === 'ai' || state.stage === 'done'
+            }"
+          >
+            {{ t('cold_start_step_rules') }}
+          </li>
+          <li
+            v-if="showAiStep"
+            class="cold-start-gate__step"
+            :class="{
+              'cold-start-gate__step--active': state.stage === 'ai',
+              'cold-start-gate__step--done': state.stage === 'done'
+            }"
+          >
+            {{ t('cold_start_step_ai') }}
+          </li>
+        </ol>
       </div>
-      <ol
-        v-if="importStepState !== 'hidden' || showRulesStep || showAiStep"
-        class="cold-start-gate__steps"
-        aria-hidden="true"
-      >
-        <li
-          v-if="importStepState !== 'hidden'"
-          class="cold-start-gate__step"
-          :class="{
-            'cold-start-gate__step--active': importStepState === 'active',
-            'cold-start-gate__step--done': importStepState === 'done'
-          }"
-        >
-          {{ t('cold_start_step_import') }}
-        </li>
-        <li
-          v-if="showRulesStep"
-          class="cold-start-gate__step"
-          :class="{
-            'cold-start-gate__step--active': state.stage === 'rules',
-            'cold-start-gate__step--done': state.stage === 'ai' || state.stage === 'done'
-          }"
-        >
-          {{ t('cold_start_step_rules') }}
-        </li>
-        <li
-          v-if="showAiStep"
-          class="cold-start-gate__step"
-          :class="{
-            'cold-start-gate__step--active': state.stage === 'ai',
-            'cold-start-gate__step--done': state.stage === 'done'
-          }"
-        >
-          {{ t('cold_start_step_ai') }}
-        </li>
-      </ol>
-    </div>
-  </div>
+    </dialog>
+  </Teleport>
 </template>
 
 <style scoped>
+/*
+ * 原生 dialog + showModal：Top Layer；禁基座非 none display（仅 [open] 布局）。
+ * closedby=none + cancel preventDefault：无 Esc/光驱退关。
+ */
 .cold-start-gate {
-  position: absolute;
   inset: 0;
   z-index: var(--z-modal);
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
   padding: var(--space-lg);
+  border: none;
 
   /* 模糊门：半透明表面压暗（非压暗 scrim；见设计标准 §6.2.11 同类） */
   background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: inherit;
+}
+
+.cold-start-gate[open] {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.cold-start-gate::backdrop {
+  background: transparent;
 }
 
 .cold-start-gate__panel {

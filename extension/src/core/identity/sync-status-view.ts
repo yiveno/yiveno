@@ -6,13 +6,6 @@ import {
   type SyncRuntimeProgressPhase
 } from '@/core/identity/sync-runtime'
 
-/**
- * 已退役 continuum 折算分母（旧权重轴 0–1000）。
- * 仅作历史对照 / 契约说明；呈现层**禁止**用 total===SCALE 猜旧帧（真实段亦可恰为 1000）。
- * 旧残留靠缺 `progressCountKind: 'raw'` 识别。
- */
-export const LEGACY_SYNC_PROGRESS_CONTINUUM_SCALE = 1000
-
 export { hasTrustedRawProgressCounts, isUntrustedProgressCountResidual }
 
 /**

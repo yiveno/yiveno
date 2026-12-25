@@ -32,12 +32,20 @@ const LOCALE_OPTIONS: ReadonlyArray<{ id: WebsiteUiLocaleId; label: string }> = 
 
 const MENU_ID = 'yiveno-site-lang-menu'
 
+/**
+ * SSR / 首帧 hydration 稳定回落：preference=system、effective=en、anchor=fallback。
+ * onMounted 再读 localStorage / CSS.supports，避免 SSR HTML 与客户端首帧不一致。
+ */
+const hydrated = ref(false)
 const preference = ref<WebsiteUiLocalePreference>('system')
 const open = ref(false)
 const menuEl = ref<HTMLElement | null>(null)
 const triggerEl = ref<HTMLElement | null>(null)
 const rootEl = ref<HTMLElement | null>(null)
-const effective = computed(() => getWebsiteEffectiveUiLocale(preference.value))
+const anchorMode = ref<'css' | 'fallback'>('fallback')
+const effective = computed(() =>
+  hydrated.value ? getWebsiteEffectiveUiLocale(preference.value) : 'en'
+)
 /** 触发器短码（B · globe + 语言短码）；菜单选项仍用全称（C） */
 const triggerLabel = computed(() => (effective.value === 'zh_CN' ? 'ZH' : 'EN'))
 
@@ -52,7 +60,7 @@ function applyAnchorFallbackPosition(): void {
   const root = rootEl.value
   const trigger = triggerEl.value
   const menu = menuEl.value
-  if (!root || !trigger || !menu || cssAnchorSupported()) {
+  if (!root || !trigger || !menu || anchorMode.value === 'css') {
     return
   }
   const rect = trigger.getBoundingClientRect()
@@ -86,6 +94,8 @@ function clearAnchorFallbackPosition(): void {
 
 onMounted(() => {
   preference.value = readWebsiteUiLocalePreference()
+  anchorMode.value = cssAnchorSupported() ? 'css' : 'fallback'
+  hydrated.value = true
 })
 
 onUnmounted(() => {
@@ -121,7 +131,7 @@ function pick(locale: WebsiteUiLocaleId): void {
     :data-effective="effective"
     :data-open="open ? 'true' : 'false'"
     :data-placement="menuPlacement"
-    :data-anchor="cssAnchorSupported() ? 'css' : 'fallback'"
+    :data-anchor="anchorMode"
   >
     <button
       ref="triggerEl"

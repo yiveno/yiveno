@@ -12,7 +12,6 @@ import {
   isSyncIconSpinning,
   isSyncRuntimeRunningFresh,
   isUntrustedProgressCountResidual,
-  LEGACY_SYNC_PROGRESS_CONTINUUM_SCALE,
   resolveSyncProgressPresentation,
   resolveSyncStatusView
 } from '@/core/identity/sync-status-view'
@@ -391,7 +390,7 @@ describe('resolveSyncProgressPresentation', () => {
       state: 'running' as const,
       progressPhase: 'align_merge' as const,
       progressProcessed: 444,
-      progressTotal: LEGACY_SYNC_PROGRESS_CONTINUUM_SCALE
+      progressTotal: 1000
     }
     expect(isUntrustedProgressCountResidual(residual)).toBe(true)
     const out = resolveSyncProgressPresentation({

@@ -187,7 +187,7 @@
 
   /*
    * 叠层六档（B6）：数值对齐既有字面量相对序，禁止改序。
-   * base 局部再叠用 calc(var(--z-base) + N)；content 注入面 2147483646/7 豁免。
+   * base 局部再叠用 calc(var(--z-base) + N)；content 注入面走 popover Top Layer（勿再写 2147483646/7）。
    * --z-sticky=60 对齐官网 nav（原 --z-nav）；扩展局部粘性 chrome 用 base+N，勿误用 sticky。
    */
   --z-base: 0;

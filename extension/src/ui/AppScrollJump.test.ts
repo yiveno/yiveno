@@ -102,7 +102,7 @@ describe('AppScrollJump.vue', () => {
   })
 
   it('点击置底调用 scrollTo', async () => {
-    const el = makeScrollEl()
+    const el = makeScrollEl({ scrollTop: 0, clientHeight: 200, scrollHeight: 1000 })
     const { root } = mountJump(el)
     await nextTick()
     root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-bottom"]')?.click()
@@ -112,13 +112,29 @@ describe('AppScrollJump.vue', () => {
   })
 
   it('点击置顶调用 scrollTo(0)', async () => {
-    const el = makeScrollEl()
+    const el = makeScrollEl({ scrollTop: 400, clientHeight: 200, scrollHeight: 1000 })
     const { root } = mountJump(el)
     await nextTick()
     root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-top"]')?.click()
     expect(el.scrollTo).toHaveBeenCalledWith(
       expect.objectContaining({ top: 0, behavior: expect.any(String) })
     )
+  })
+
+  it('不可滚：宿主 inert，消除幽灵 Tab 焦点', async () => {
+    const el = makeScrollEl({ scrollTop: 0, clientHeight: 400, scrollHeight: 400 })
+    const { root } = mountJump(el)
+    await nextTick()
+    const host = root.querySelector<HTMLElement>('[data-testid="app-scroll-jump"]')
+    expect(host?.hasAttribute('inert')).toBe(true)
+  })
+
+  it('可滚：宿主不 inert', async () => {
+    const el = makeScrollEl({ scrollTop: 0, clientHeight: 200, scrollHeight: 1000 })
+    const { root } = mountJump(el)
+    await nextTick()
+    const host = root.querySelector<HTMLElement>('[data-testid="app-scroll-jump"]')
+    expect(host?.hasAttribute('inert')).toBe(false)
   })
 
   it('初始 progress=0：环 track 在、progress path 不挂（无端帽圆点）', async () => {
@@ -158,10 +174,12 @@ describe('AppScrollJump.vue', () => {
     expect(progress?.getAttribute('stroke-dasharray')).toBe('100 100')
   })
 
-  it('源码契约：显隐/贴边仍 CSS scroll-state；进度走 resolveScrollProgress；禁 animation-timeline', () => {
+  it('源码契约：显隐/贴边仍 CSS scroll-state；进度走 resolveScrollProgress；inert 跟 canScroll；禁 MutationObserver / animation-timeline', () => {
     const vue = readFileSync(resolve(import.meta.dirname, 'AppScrollJump.vue'), 'utf8')
-    expect(vue).not.toMatch(/resolveAppScrollJumpMetrics|MutationObserver/)
+    expect(vue).not.toMatch(/MutationObserver/)
     expect(vue).toMatch(/resolveScrollProgress/)
+    expect(vue).toMatch(/resolveAppScrollJumpMetrics/)
+    expect(vue).toMatch(/:inert="jumpInert/)
     expect(vue).toMatch(/SCROLL_JUMP_SCROLLER_CLASS|scroll-jump-scroller/)
     expect(vue).toMatch(/ringDashLength > 0/)
     const css = readFileSync(
