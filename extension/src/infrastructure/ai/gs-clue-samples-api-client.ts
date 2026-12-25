@@ -62,6 +62,7 @@ export async function requestGettingStartedClueSamples(
   })
   const startedAt = Date.now()
 
+  const signal = AbortSignal.timeout(60_000)
   let response: Response
   try {
     response = await fetch(url, {
@@ -76,7 +77,8 @@ export async function requestGettingStartedClueSamples(
           ...(bookmark.url?.trim() ? { url: bookmark.url.trim() } : {}),
           ...(bookmark.description?.trim() ? { description: bookmark.description.trim() } : {})
         }
-      })
+      }),
+      signal
     })
   } catch (error) {
     logger.error('Onboarding', '示意 clue 网络失败', {
@@ -88,7 +90,15 @@ export async function requestGettingStartedClueSamples(
     throw error
   }
 
-  const payload = (await response.json().catch(() => ({}))) as ApiResponse
+  let payload: ApiResponse
+  try {
+    payload = (await response.json()) as ApiResponse
+  } catch (error) {
+    if (signal.aborted) {
+      throw error
+    }
+    payload = {}
+  }
   if (!response.ok) {
     logger.warn('Onboarding', '示意 clue 非 2xx', {
       url,

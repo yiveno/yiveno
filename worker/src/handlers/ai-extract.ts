@@ -17,6 +17,7 @@ import { isActiveProUser } from '../services/ai/require-pro-user'
 import { buildAiGateRejectedLogFields } from '../services/ai/ai-gate-log'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
+import { throwIfRequestAborted } from '../utils/throw-if-request-aborted'
 import { WORKER_ROUTES } from '@yiveno/types'
 
 export async function handleExtractComplete(
@@ -91,6 +92,7 @@ export async function handleExtractComplete(
     promptCacheMissTokens?: number
   } = {}
   try {
+    throwIfRequestAborted(request.signal, 'extract_complete_client_aborted_before_provider')
     const completion = await completer.complete(env, {
       model,
       maxTokens,
@@ -108,7 +110,8 @@ export async function handleExtractComplete(
         }
       ],
       taskKind,
-      priority: 'background'
+      priority: 'background',
+      signal: request.signal
     })
     rawText = completion.text
     completionUsage = {
@@ -142,6 +145,7 @@ export async function handleExtractComplete(
     return errorJson({ error: 'parse_failed' }, 422, origin)
   }
 
+  throwIfRequestAborted(request.signal, 'extract_complete_client_aborted_before_commit')
   const snapshot = await commitExtractQuota(env, peek.snapshot)
   logInfo('extract_complete_ok', {
     userId,

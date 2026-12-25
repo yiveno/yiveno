@@ -2,6 +2,7 @@ import { recallService } from '@/application/recall/recall-service'
 import {
   clearActiveRecall,
   getActiveRecall,
+  getActiveRecallAbortSignal,
   setActiveRecall
 } from '@/background/handlers/active-recall-registry'
 import type {
@@ -136,8 +137,10 @@ export async function handleRecallWithClue(payload: unknown): Promise<RecallBack
     }
 
     const progressRequestId = input.progressRequestId
+    const cancelSignal = getActiveRecallAbortSignal(source)
     const result = await recallService.recallWithClue(input.clue, {
       ...(context ? { context } : {}),
+      ...(cancelSignal ? { signal: cancelSignal } : {}),
       ...(progressRequestId
         ? {
             onVisibleProgress: stage => {

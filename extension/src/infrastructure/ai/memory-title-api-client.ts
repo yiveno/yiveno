@@ -3,6 +3,7 @@
  * 复用 enrichment 鉴权与日配额池；失败由调用方静默降级。
  */
 
+import { combineAbortSignals } from '@/core/recall/sane/combine-abort-signals'
 import { resolveApiBaseUrl } from '@/infrastructure/ai/clue-understand-api-client'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { logger } from '@/infrastructure/logging/logger'
@@ -57,6 +58,8 @@ export async function requestMemoryTitleComplete(
   })
   const startedAt = Date.now()
 
+  const signal =
+    combineAbortSignals([AbortSignal.timeout(60_000), input.signal]) ?? AbortSignal.timeout(60_000)
   let response: Response
   try {
     response = await fetch(url, {
@@ -71,10 +74,10 @@ export async function requestMemoryTitleComplete(
         ...(input.domain?.trim() ? { domain: input.domain.trim() } : {}),
         ...(input.sourceLabel?.trim() ? { sourceLabel: input.sourceLabel.trim() } : {})
       }),
-      ...(input.signal ? { signal: input.signal } : {})
+      signal
     })
   } catch (error) {
-    if (input.signal?.aborted) {
+    if (signal.aborted) {
       throw error
     }
     logger.error('MemoryEnrichment', '轻量标题网络失败', {
@@ -86,7 +89,15 @@ export async function requestMemoryTitleComplete(
     throw error
   }
 
-  const payload = (await response.json().catch(() => ({}))) as TitleApiResponse
+  let payload: TitleApiResponse
+  try {
+    payload = (await response.json()) as TitleApiResponse
+  } catch (error) {
+    if (signal.aborted) {
+      throw error
+    }
+    payload = {}
+  }
   if (!response.ok) {
     logger.warn('MemoryEnrichment', '轻量标题非 2xx', {
       url,

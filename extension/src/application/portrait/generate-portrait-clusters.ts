@@ -171,27 +171,10 @@ export async function generatePortraitClusters(
     return { clusters: firstCheck.clusters, source: 'llm', signature }
   }
 
+  // 校验失败不二次 LLM（禁双扣配额）；回退共现
   recordNlgGateOutcome('portrait_cluster', 'rejected:partition')
-  logger.info('Portrait', '画像语义聚类首次校验未过，纠正重试', {
+  logger.info('Portrait', '画像语义聚类校验未过，回退共现且不重试（防双扣）', {
     reasons: firstCheck.reasons
   })
-
-  const second = await completeOnce(complete, values, input.locale, firstCheck.reasons)
-  if (!second) {
-    return { clusters: fallback, source: 'cooccurrence', signature }
-  }
-  const secondCheck = validatePortraitClusters(second, values)
-  if (secondCheck.ok) {
-    if (!shouldDiscardStaleEpochWrite('portrait_cluster_cache', epochAtStart)) {
-      await writePortraitClusterCache(signature, input.locale, secondCheck.clusters)
-    }
-    recordNlgGateOutcome('portrait_cluster', 'accepted')
-    return { clusters: secondCheck.clusters, source: 'llm', signature }
-  }
-
-  logger.info('Portrait', '画像语义聚类二次校验未过，回退共现且不缓存', {
-    reasons: secondCheck.reasons
-  })
-  recordNlgGateOutcome('portrait_cluster', 'rejected:partition')
   return { clusters: fallback, source: 'cooccurrence', signature }
 }

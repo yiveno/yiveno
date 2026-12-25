@@ -22,6 +22,7 @@ import {
 import { buildAiGateRejectedLogFields } from '../services/ai/ai-gate-log'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
+import { throwIfRequestAborted } from '../utils/throw-if-request-aborted'
 import { WORKER_ROUTES } from '@yiveno/types'
 
 const DEFAULT_DAILY_LIMIT = 80
@@ -223,6 +224,7 @@ export async function handleEnrichmentComplete(
   }
 
   try {
+    throwIfRequestAborted(request.signal, 'enrichment_complete_client_aborted_before_provider')
     const completer = resolveAiChatCompleter(env)
     const result = await completer.complete(env, {
       prompt: ' ',
@@ -238,7 +240,8 @@ export async function handleEnrichmentComplete(
         { role: 'user', content: buildEnrichmentUserPrompt(body) }
       ],
       taskKind: 'enrichment',
-      priority: 'background'
+      priority: 'background',
+      signal: request.signal
     })
 
     const proposal = parseEnrichmentProposalText(result.text, body)
@@ -255,6 +258,8 @@ export async function handleEnrichmentComplete(
       return errorJson({ error: 'enrichment_parse_failed' }, 502, origin)
     }
 
+    // abort 后不 commit
+    throwIfRequestAborted(request.signal, 'enrichment_complete_client_aborted_before_commit')
     // 两道配额都按成功计费；IP peek 仍作滥用闸门
     const userQuota = await commitEnrichmentDailyQuota(env, userKey, userPeek)
     await commitEnrichmentDailyQuota(env, ipKey, ipPeek)
@@ -420,6 +425,7 @@ export async function handleTitleComplete(
   }
 
   try {
+    throwIfRequestAborted(request.signal, 'enrichment_title_client_aborted_before_provider')
     const completer = resolveAiChatCompleter(env)
     const result = await completer.complete(env, {
       prompt: ' ',
@@ -432,7 +438,8 @@ export async function handleTitleComplete(
         { role: 'user', content: buildTitleOnlyUserPrompt(body) }
       ],
       taskKind: 'enrichment',
-      priority: 'interactive'
+      priority: 'interactive',
+      signal: request.signal
     })
 
     const parsed = parseTitleCompleteText(result.text)
@@ -448,6 +455,7 @@ export async function handleTitleComplete(
       return errorJson({ error: 'enrichment_title_parse_failed' }, 502, origin)
     }
 
+    throwIfRequestAborted(request.signal, 'enrichment_title_client_aborted_before_commit')
     const userQuota = await commitEnrichmentDailyQuota(env, userKey, userPeek)
     await commitEnrichmentDailyQuota(env, ipKey, ipPeek)
 

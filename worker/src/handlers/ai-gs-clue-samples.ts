@@ -18,6 +18,7 @@ import {
 import { buildAiGateRejectedLogFields } from '../services/ai/ai-gate-log'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
+import { throwIfRequestAborted } from '../utils/throw-if-request-aborted'
 import { WORKER_ROUTES } from '@yiveno/types'
 
 const DEFAULT_DAILY_LIMIT = 40
@@ -200,6 +201,7 @@ export async function handleGsClueSamplesComplete(
   }
 
   try {
+    throwIfRequestAborted(request.signal, 'gs_clue_samples_client_aborted_before_provider')
     const completer = resolveAiChatCompleter(env)
     const result = await completer.complete(env, {
       prompt: ' ',
@@ -212,7 +214,8 @@ export async function handleGsClueSamplesComplete(
         { role: 'user', content: buildGsClueSamplesUserPrompt(bookmark) }
       ],
       taskKind: 'gs_samples',
-      priority: 'background'
+      priority: 'background',
+      signal: request.signal
     })
 
     const samples = parseGsClueSamplesText(result.text, bookmark)
@@ -228,6 +231,7 @@ export async function handleGsClueSamplesComplete(
       return errorJson({ error: 'gs_clue_samples_parse_failed' }, 502, origin)
     }
 
+    throwIfRequestAborted(request.signal, 'gs_clue_samples_client_aborted_before_commit')
     // 两道配额都按 peek-then-commit 扣费
     const userQuota = await commitGsDailyQuota(env, userKey, userPeek)
     await commitGsDailyQuota(env, ipKey, ipPeek)

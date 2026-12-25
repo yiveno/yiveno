@@ -10,6 +10,7 @@
  */
 
 import { getSessionEpoch } from '@/core/identity/session-epoch'
+import { combineAbortSignals } from '@/core/recall/sane/combine-abort-signals'
 import { isTransientEmbedError } from '@/infrastructure/ai/embed-transient-circuit-breaker'
 import { parseWorkerErrorResponse, WorkerApiError } from '@/infrastructure/ai/worker-api-error'
 import { scheduleHostedQuotaActionBackfill } from '@/infrastructure/data-service/schedule-hosted-quota-backfill'
@@ -184,6 +185,8 @@ export type RequestWorkerEmbeddingsOptions = {
    * 默认 false；现有调用方零改动。
    */
   logTransientFailureAsInfo?: boolean
+  /** RECALL_CANCEL 等外层中止；与 timeout 合并。 */
+  signal?: AbortSignal
 }
 
 /**
@@ -238,6 +241,9 @@ export async function requestWorkerEmbeddings(
   })
   const epochAtStart = getSessionEpoch()
   const url = `${getApiBaseUrl()}${WORKER_ROUTES.AI_EMBED}`
+  const signal =
+    combineAbortSignals([AbortSignal.timeout(timeoutMs), options?.signal]) ??
+    AbortSignal.timeout(timeoutMs)
   try {
     const response = await fetch(url, {
       method: 'POST',
@@ -246,7 +252,7 @@ export async function requestWorkerEmbeddings(
         'content-type': 'application/json'
       },
       body: JSON.stringify({ texts: missTexts }),
-      signal: AbortSignal.timeout(timeoutMs)
+      signal
     })
     // 先读正文：body 阶段超时/中止自然抛到外层 classifyFetchFailure
     const rawText = await response.text()

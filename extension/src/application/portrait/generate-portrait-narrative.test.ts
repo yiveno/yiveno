@@ -110,37 +110,14 @@ describe('generatePortraitNarrative', () => {
     expect(writeCacheMock).not.toHaveBeenCalled()
   })
 
-  it('首次不过 → 重试通过 → 展示重试文案并缓存', async () => {
-    const complete = vi
-      .fn()
-      .mockResolvedValueOnce('你喜欢 github.com，也喜欢 evil.example。')
-      .mockResolvedValueOnce('比较确定的是，你喜欢 github.com。')
+  it('校验不过 → 不二次 LLM（防双扣）→ 确定性文案且不缓存', async () => {
+    const complete = vi.fn().mockResolvedValueOnce('你喜欢 github.com，也喜欢 evil.example。')
     const result = await generatePortraitNarrative({
       view: makeView(),
       locale: 'zh_CN',
       complete
     })
-    expect(complete).toHaveBeenCalledTimes(2)
-    expect(result.source).toBe('llm')
-    expect(result.text).toBe('比较确定的是，你喜欢 github.com。')
-    expect(writeCacheMock).toHaveBeenCalledWith(
-      'sig-abc',
-      'zh_CN',
-      '比较确定的是，你喜欢 github.com。'
-    )
-  })
-
-  it('两次不过 → 确定性文案且不缓存', async () => {
-    const complete = vi
-      .fn()
-      .mockResolvedValueOnce('# bad markdown github.com')
-      .mockResolvedValueOnce('还是 **markdown** github.com')
-    const result = await generatePortraitNarrative({
-      view: makeView(),
-      locale: 'zh_CN',
-      complete
-    })
-    expect(complete).toHaveBeenCalledTimes(2)
+    expect(complete).toHaveBeenCalledTimes(1)
     expect(result.source).toBe('deterministic')
     expect(result.text).toBe('比较确定的是，你喜欢 github.com。')
     expect(writeCacheMock).not.toHaveBeenCalled()

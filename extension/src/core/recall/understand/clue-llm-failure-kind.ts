@@ -93,10 +93,22 @@ export function classifyClueLlmFailure(input: ClassifyClueLlmFailureInput): Clue
   if (status === 503 && workerError && NOT_CONFIGURED_ERRORS.has(workerError)) {
     return 'not_configured'
   }
-  if (status === 500) {
-    // 按 Worker failureKind 映射；缺字段 → provider_error（旧 Worker）
+  // 500/502/504：按 Worker failureKind 归因；JSON/Zod/commit 失败走 provider_error，禁止折 unknown / 配额类
+  if (status === 500 || status === 502 || status === 504) {
     const mapped = mapHostedWorkerFailureKind(input.workerFailureKind)
-    return mapped ?? 'provider_error'
+    if (mapped !== null) {
+      return mapped
+    }
+    if (
+      workerError === 'json_failed' ||
+      workerError === 'schema_failed' ||
+      workerError === 'quota_commit_failed' ||
+      workerError === 'provider_failed'
+    ) {
+      return 'provider_error'
+    }
+    // 旧 Worker 缺 failureKind → provider_error（不得 unknown）
+    return 'provider_error'
   }
   return 'unknown'
 }

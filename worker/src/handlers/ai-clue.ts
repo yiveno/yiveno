@@ -15,6 +15,7 @@ import { isAiChatProviderConfigured, resolveAiChatProvider } from '../services/a
 import { resolveAiChatCompleter } from '../services/ai/ai-chat-router'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
+import { throwIfRequestAborted } from '../utils/throw-if-request-aborted'
 import { WORKER_ROUTES } from '@yiveno/types'
 
 const DEFAULT_DAILY_LIMIT = 200
@@ -43,21 +44,34 @@ function utcDayKey(date = new Date()): string {
   return `${year}-${month}-${day}`
 }
 
+function clueDailyLimit(env: Env): number {
+  const limit = Number.parseInt(env.AI_CLUE_DAILY_LIMIT ?? '', 10)
+  return Number.isFinite(limit) && limit > 0 ? limit : DEFAULT_DAILY_LIMIT
+}
+
+function clueQuotaKey(ip: string): string {
+  return `clue_ai:${ip}:${utcDayKey()}`
+}
+
 async function consumeClueDailyQuota(
   env: Env,
   ip: string
 ): Promise<
-  | { allowed: true; used: number; limit: number }
-  | { allowed: false; used: number; limit: number; reason: 'quota_exceeded' | 'kv_not_configured' }
+  | { allowed: true; used: number; limit: number; key: string }
+  | {
+      allowed: false
+      used: number
+      limit: number
+      reason: 'quota_exceeded' | 'kv_not_configured'
+    }
 > {
-  const limit = Number.parseInt(env.AI_CLUE_DAILY_LIMIT ?? '', 10)
-  const dailyLimit = Number.isFinite(limit) && limit > 0 ? limit : DEFAULT_DAILY_LIMIT
+  const dailyLimit = clueDailyLimit(env)
   const kv = env.AI_USAGE_KV
   if (!kv) {
     return { allowed: false, used: 0, limit: dailyLimit, reason: 'kv_not_configured' }
   }
 
-  const key = `clue_ai:${ip}:${utcDayKey()}`
+  const key = clueQuotaKey(ip)
   const raw = await kv.get(key)
   const used = raw ? Number.parseInt(raw, 10) || 0 : 0
   if (used >= dailyLimit) {
@@ -65,7 +79,17 @@ async function consumeClueDailyQuota(
   }
 
   await kv.put(key, String(used + 1), { expirationTtl: 60 * 60 * 48 })
-  return { allowed: true, used: used + 1, limit: dailyLimit }
+  return { allowed: true, used: used + 1, limit: dailyLimit, key }
+}
+
+/** 预扣后 provider/abort 失败 → 退还 1 次（不低于 0）。 */
+async function refundClueDailyQuota(env: Env, key: string): Promise<void> {
+  const kv = env.AI_USAGE_KV
+  if (!kv) return
+  const raw = await kv.get(key)
+  const used = raw ? Number.parseInt(raw, 10) || 0 : 0
+  const next = Math.max(0, used - 1)
+  await kv.put(key, String(next), { expirationTtl: 60 * 60 * 48 })
 }
 
 /**
@@ -161,6 +185,7 @@ export async function handleClueComplete(request: Request, env: Env): Promise<Re
   }
 
   try {
+    throwIfRequestAborted(request.signal, 'clue_complete_client_aborted_before_provider')
     const completer = resolveAiChatCompleter(env)
     const result = await completer.complete(env, {
       prompt: prompt || ' ',
@@ -170,9 +195,11 @@ export async function handleClueComplete(request: Request, env: Env): Promise<Re
       model,
       ...(hasMessages ? { messages: body.messages } : {}),
       taskKind,
-      priority: 'interactive'
+      priority: 'interactive',
+      signal: request.signal
     })
 
+    throwIfRequestAborted(request.signal, 'clue_complete_client_aborted_before_ok')
     logInfo('clue_complete_ok', {
       ip,
       taskKind,
@@ -208,6 +235,10 @@ export async function handleClueComplete(request: Request, env: Env): Promise<Re
       origin
     )
   } catch (err) {
+    // 预扣失败路径退还，避免 abort/上游失败仍占额度
+    await refundClueDailyQuota(env, quota.key).catch(() => {
+      // 退还失败 fail-open：不掩盖原错误
+    })
     const message = err instanceof Error ? err.message : String(err)
     logError(err, {
       path: WORKER_ROUTES.AI_CLUE_COMPLETE,

@@ -71,6 +71,15 @@ describe('requestPreferenceOptimize', () => {
     expect(res).toEqual({ ok: false, errorCode: 'provider_failed' })
   })
 
+  it('502 + quota_commit_failed → provider_failed（不折 quota_exceeded）', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ error: 'quota_commit_failed' }, { status: 502 }))
+    )
+    const res = await requestPreferenceOptimize({ text: 'raw', locale: 'en' })
+    expect(res).toEqual({ ok: false, errorCode: 'provider_failed' })
+  })
+
   it('schema_failed → schema_failed', async () => {
     vi.stubGlobal(
       'fetch',

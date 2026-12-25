@@ -68,7 +68,7 @@ describe('generatePortraitClusters', () => {
     getTokenMock.mockResolvedValue(null)
   })
 
-  it('校验两次失败 → 回退共现聚类', async () => {
+  it('校验失败 → 不二次 LLM（防双扣）→ 回退共现聚类', async () => {
     const complete = vi.fn(async () =>
       JSON.stringify({
         clusters: [{ label: '水果', items: ['苹果'] }]
@@ -79,7 +79,7 @@ describe('generatePortraitClusters', () => {
       locale: 'zh_CN',
       complete
     })
-    expect(complete).toHaveBeenCalledTimes(2)
+    expect(complete).toHaveBeenCalledTimes(1)
     expect(result.source).toBe('cooccurrence')
     expect(result.clusters).toHaveLength(1)
     expect(result.clusters[0]?.items.sort()).toEqual(['梨', '苹果'].sort())

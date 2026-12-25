@@ -184,28 +184,11 @@ export async function generatePortraitNarrative(
     return { text: first, source: 'llm' }
   }
 
+  // 校验失败不二次 LLM（禁双扣配额）；回退确定性文案
   const firstReason = firstCheck.reasons[0] ?? 'validation_failed'
   recordNlgGateOutcome('portrait_narrative', `rejected:${firstReason}`)
-  logger.info('Portrait', '画像叙事首次校验未过，纠正重试', {
+  logger.info('Portrait', '画像叙事校验未过，回退确定性文案且不重试（防双扣）', {
     reasons: firstCheck.reasons
-  })
-
-  const second = await completeOnce(complete, points, firstCheck.reasons)
-  if (!second) {
-    recordNlgGateOutcome('portrait_narrative', 'fallback')
-    return { text: fallback, source: 'deterministic' }
-  }
-  const secondCheck = validatePortraitNarrative(second, points, locale)
-  if (secondCheck.ok) {
-    if (signature && !shouldDiscardStaleEpochWrite('portrait_narrative_cache', epochAtStart)) {
-      await writePortraitNarrativeCache(signature, locale, second)
-    }
-    recordNlgGateOutcome('portrait_narrative', 'accepted')
-    return { text: second, source: 'llm' }
-  }
-
-  logger.info('Portrait', '画像叙事二次校验未过，回退确定性文案且不缓存', {
-    reasons: secondCheck.reasons
   })
   recordNlgGateOutcome('portrait_narrative', 'fallback')
   return { text: fallback, source: 'deterministic' }

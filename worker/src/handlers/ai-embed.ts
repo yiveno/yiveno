@@ -18,6 +18,7 @@ import { toTrialHostedQuotaPublicSummary } from '../services/ai/hosted-quota-res
 import { resolveHostedModel } from '../config/ai-hosted'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
+import { throwIfRequestAborted } from '../utils/throw-if-request-aborted'
 import { WORKER_ROUTES } from '@yiveno/types'
 
 /** 试用令牌路径：embed 计数写令牌记录 */
@@ -353,6 +354,7 @@ export async function handleEmbed(
     }
 
     try {
+      throwIfRequestAborted(request.signal, 'embed_client_aborted_before_ai_run')
       let result: unknown
       try {
         result = (await env.AI.run(EMBEDDING_MODEL, {
@@ -387,6 +389,7 @@ export async function handleEmbed(
         throw new EmbedFailMarkedError('empty_embedding')
       }
 
+      throwIfRequestAborted(request.signal, 'embed_client_aborted_before_commit')
       // 回包两侧均用 commit 合并后最新 record（禁鉴权陈旧 trialRecord 倒回 hosted）
       const committed = await commitTrialEmbedQuota(env, trial.trialToken, trial.trialRecord)
       const quota = committed.snapshot
@@ -491,6 +494,7 @@ export async function handleEmbed(
   }
 
   try {
+    throwIfRequestAborted(request.signal, 'embed_client_aborted_before_ai_run')
     // bge-m3：text 支持 string | string[]；一次 batch 降低往返
     let result: unknown
     try {
@@ -516,6 +520,7 @@ export async function handleEmbed(
       throw new EmbedFailMarkedError('empty_embedding')
     }
 
+    throwIfRequestAborted(request.signal, 'embed_client_aborted_before_commit')
     // 仅成功拿到合法 embeddings 后才扣配额（embed_failed 各路径不扣）
     const quota = await commitEmbedQuota(env, peek)
 

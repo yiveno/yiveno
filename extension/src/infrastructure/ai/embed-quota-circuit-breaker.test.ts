@@ -22,6 +22,7 @@ import {
   isEmbedQuotaBreakerOpen,
   isEmbedQuotaBreakerOpenSync,
   isWorkerQuotaEmbedError,
+  markEmbedQuotaBreakerMirrorUnloadedForTests,
   nextUtcMidnightMs,
   reloadEmbedQuotaCircuitBreakerFromStorageForTests,
   resetEmbedQuotaCircuitBreakerForTests,
@@ -117,12 +118,29 @@ describe('embed-quota-circuit-breaker', () => {
     expect(await isEmbedQuotaBreakerOpen(now)).toBe(true)
   })
 
-  it('UTC 午夜过期后放行并惰性清理', async () => {
+  it('UTC 午夜到期 → 半开探活放行一次，再次读则闭合清理', async () => {
     const now = Date.UTC(2026, 10, 24, 12, 0, 0)
     tripEmbedQuotaBreaker(TOKEN_A, getSessionEpoch(), now)
     const afterMidnight = nextUtcMidnightMs(now)
+    // 第一次：半开放行
+    expect(await isEmbedQuotaBreakerOpen(afterMidnight)).toBe(false)
+    // 第二次：探活已用 → 闭合
     expect(await isEmbedQuotaBreakerOpen(afterMidnight)).toBe(false)
     expect(isEmbedQuotaBreakerOpenSync(afterMidnight)).toBe(false)
+  })
+
+  it('trial（ytt_）午夜不解封', async () => {
+    const trialToken = `ytt_${'x'.repeat(40)}`
+    const now = Date.UTC(2026, 10, 24, 12, 0, 0)
+    tripEmbedQuotaBreaker(trialToken, getSessionEpoch(), now)
+    const afterMidnight = nextUtcMidnightMs(now)
+    expect(await isEmbedQuotaBreakerOpen(afterMidnight)).toBe(true)
+    expect(isEmbedQuotaBreakerOpenSync(afterMidnight)).toBe(true)
+  })
+
+  it('SW 冷启动 mirror 未加载 → 同步门控 fail-closed（挡入队）', () => {
+    markEmbedQuotaBreakerMirrorUnloadedForTests()
+    expect(isEmbedQuotaBreakerOpenSync()).toBe(true)
   })
 
   it('同身份不清；换身份清', async () => {

@@ -114,10 +114,11 @@ export async function requestPreferenceOptimize(input: {
     if (errorCode === 'input_too_long') {
       return { ok: false, errorCode: 'input_too_long' }
     }
-    // 429 / 配额类 → 统一 quota 归因面；耗尽态立即校准信封
+    // 仅 429 / 明确配额 error 码 → quota；禁 includes('quota')（会把 quota_commit_failed 误折）
     if (
       response.status === 429 ||
-      errorCode.includes('quota') ||
+      errorCode === 'quota_exceeded' ||
+      errorCode === 'daily_cap_exceeded' ||
       errorCode === 'daily_limit' ||
       errorCode === 'monthly_limit' ||
       errorCode === 'lifetime_limit'
@@ -126,6 +127,10 @@ export async function requestPreferenceOptimize(input: {
         scheduleHostedQuotaActionBackfill(raw, epochAtStart)
       }
       return { ok: false, errorCode: 'quota_exceeded' }
+    }
+    // commit 失败属基础设施：不折配额耗尽
+    if (errorCode === 'quota_commit_failed') {
+      return { ok: false, errorCode: 'provider_failed' }
     }
     if (errorCode === 'provider_failed' || errorCode === 'ai_provider_not_configured') {
       return { ok: false, errorCode: 'provider_failed' }

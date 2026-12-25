@@ -26,6 +26,7 @@ import {
 import { isActiveProUser } from '../services/ai/require-pro-user'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
+import { throwIfRequestAborted } from '../utils/throw-if-request-aborted'
 import { WORKER_ROUTES } from '@yiveno/types'
 
 export async function handleDreamingComplete(
@@ -105,6 +106,7 @@ export async function handleDreamingComplete(
     promptCacheMissTokens?: number
   } = {}
   try {
+    throwIfRequestAborted(request.signal, 'dreaming_complete_client_aborted_before_provider')
     const completion = await completer.complete(env, {
       model,
       maxTokens,
@@ -115,7 +117,8 @@ export async function handleDreamingComplete(
         { role: 'user', content: buildDreamingCompileUserPrompt(sources) }
       ],
       taskKind,
-      priority: 'background'
+      priority: 'background',
+      signal: request.signal
     })
     rawText = completion.text
     completionUsage = {
@@ -173,6 +176,8 @@ export async function handleDreamingComplete(
     else statusOmitted += 1
   }
 
+  // abort 后不 commit
+  throwIfRequestAborted(request.signal, 'dreaming_complete_client_aborted_before_commit')
   // 仅当至少一条来源产出有效命题时记账；全 dropped/omitted/empty 不 commit（释放 peek 预留）
   const shouldCommit = shouldCommitDreamingQuotaForResults(results)
   const snapshot = shouldCommit ? await commitDreamingQuota(env, peek.snapshot) : peek.snapshot

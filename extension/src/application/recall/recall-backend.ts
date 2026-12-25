@@ -36,6 +36,10 @@ export type RecallWithClueOptions = {
    * 超时/失败不调用或推送 status=fallback 的同结果。
    */
   onSaneFusionUpdate?: (payload: SaneFusionUpdatePayload) => void
+  /**
+   * RECALL_CANCEL / 同源覆盖级联：中止 hosted LLM 与 embed fetch，避免取消后仍扣配额。
+   */
+  signal?: AbortSignal
 }
 
 export interface RecallBackend {

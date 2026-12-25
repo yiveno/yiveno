@@ -63,6 +63,8 @@ export async function requestMemoryEnrichmentProposal(
   })
   const startedAt = Date.now()
 
+  // 缺超时会挂死 body；AbortSignal.timeout 覆盖 fetch+读 body
+  const signal = AbortSignal.timeout(60_000)
   let response: Response
   try {
     response = await fetch(url, {
@@ -71,7 +73,8 @@ export async function requestMemoryEnrichmentProposal(
         'content-type': 'application/json',
         authorization: `Bearer ${accessToken}`
       },
-      body: JSON.stringify(input)
+      body: JSON.stringify(input),
+      signal
     })
   } catch (error) {
     logger.error('MemoryEnrichment', '提议请求网络失败', {
@@ -83,7 +86,16 @@ export async function requestMemoryEnrichmentProposal(
     throw error
   }
 
-  const payload = (await response.json().catch(() => ({}))) as EnrichmentApiResponse
+  let payload: EnrichmentApiResponse
+  try {
+    payload = (await response.json()) as EnrichmentApiResponse
+  } catch (error) {
+    // 禁 .catch 吞 Abort/超时；空 body 仍按 {} 走校验
+    if (signal.aborted) {
+      throw error
+    }
+    payload = {}
+  }
   if (!response.ok) {
     logger.warn('MemoryEnrichment', '提议请求非 2xx', {
       url,

@@ -114,6 +114,38 @@ describe('classifyClueLlmFailure', () => {
   it('其它 status → unknown', () => {
     expect(classifyClueLlmFailure({ status: 418, workerError: 'teapot' })).toBe('unknown')
   })
+
+  it('502 + failureKind=timeout → timeout（不折 unknown）', () => {
+    expect(classifyClueLlmFailure({ status: 502, workerFailureKind: 'timeout' })).toBe('timeout')
+  })
+
+  it('504 + failureKind=upstream_5xx → provider_error（不折 unknown）', () => {
+    expect(classifyClueLlmFailure({ status: 504, workerFailureKind: 'upstream_5xx' })).toBe(
+      'provider_error'
+    )
+  })
+
+  it('502 + workerError=json_failed → provider_error（JSON 归因）', () => {
+    expect(classifyClueLlmFailure({ status: 502, workerError: 'json_failed' })).toBe(
+      'provider_error'
+    )
+  })
+
+  it('502 + workerError=schema_failed → provider_error（Zod 归因）', () => {
+    expect(classifyClueLlmFailure({ status: 502, workerError: 'schema_failed' })).toBe(
+      'provider_error'
+    )
+  })
+
+  it('502 + workerError=quota_commit_failed → provider_error（不折配额类）', () => {
+    expect(classifyClueLlmFailure({ status: 502, workerError: 'quota_commit_failed' })).toBe(
+      'provider_error'
+    )
+  })
+
+  it('502 无 failureKind/无结构化 error → provider_error（旧 Worker）', () => {
+    expect(classifyClueLlmFailure({ status: 502 })).toBe('provider_error')
+  })
 })
 
 describe('HostedCompleteError / resolve helpers', () => {

@@ -173,10 +173,15 @@ import {
 import type { RecallPipelineTiming } from '@/core/recall/recall-telemetry'
 import { completeComposerNarrowExamplePolishWithLlm } from '@/core/recall/understand/complete-composer-narrow-example-polish'
 import { completeRecallFramingNlgWithLlm } from '@/core/recall/understand/complete-recall-framing-nlg'
+import { combineAbortSignals } from '@/core/recall/sane/combine-abort-signals'
 import {
   understandRecallClue,
   type UnderstandRecallClueResult
 } from '@/core/recall/understand/understand-recall-clue'
+import type {
+  LlmChatCompleter,
+  LlmChatCompleterDetailed
+} from '@/core/recall/understand/parse-recall-clue-with-llm'
 import {
   requestWorkerEmbeddings,
   WORKER_EMBEDDING_MODEL
@@ -1774,12 +1779,24 @@ export class HybridRecallBackend implements RecallBackend {
       // 按需 single-flight：冷启动首条 Recall 不等 bootstrap 延后步
       await ensureClueLlmCompleterReady()
     }
-    const complete =
+    const cancelSignal = options?.signal
+    const bindCancelSignal = <T extends LlmChatCompleter | LlmChatCompleterDetailed>(fn: T): T =>
+      ((messages, completeOpts) => {
+        const signal =
+          combineAbortSignals([completeOpts.signal, cancelSignal]) ??
+          completeOpts.signal ??
+          cancelSignal
+        // exactOptionalPropertyTypes：undefined 不得写入 optional signal
+        return fn(messages, signal === undefined ? completeOpts : { ...completeOpts, signal })
+      }) as T
+    const completeRaw =
       isOmniboxEntry || omitClueLlmForBrowserOffline
         ? undefined
         : (getClueLlmCompleter() ?? undefined)
-    const completeDetailed =
-      complete == null ? undefined : (getClueLlmCompleterDetailed() ?? undefined)
+    const complete = completeRaw ? bindCancelSignal(completeRaw) : undefined
+    const completeDetailedRaw =
+      completeRaw == null ? undefined : (getClueLlmCompleterDetailed() ?? undefined)
+    const completeDetailed = completeDetailedRaw ? bindCancelSignal(completeDetailedRaw) : undefined
     const visibleProgressStages: RecallVisibleProgressStage[] = []
     const reportProgress = (stage: RecallVisibleProgressStage) => {
       if (isOmniboxEntry) {
@@ -2226,7 +2243,9 @@ export class HybridRecallBackend implements RecallBackend {
           return { ok: false, detail: 'circuit_open' }
         }
         try {
-          const embed = await requestWorkerEmbeddings(bearer, [text])
+          const embed = await requestWorkerEmbeddings(bearer, [text], undefined, {
+            ...(cancelSignal ? { signal: cancelSignal } : {})
+          })
           const vector = embed.embeddings[0]
           if (!vector?.length) {
             return { ok: false, detail: 'empty_vector' }
