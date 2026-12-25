@@ -4546,6 +4546,270 @@
   "settings_login_migration_recommended": {
     "message": " (Recommended)"
   },
+  "import_bookmark_html_body": {
+    "message": "Found $COUNT$ browser bookmarks. Yiveno doesn’t copy bookmarks—import them in Chrome’s bookmark manager, then Yiveno can follow them.",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_bookmark_html_step1": {
+    "message": "Open Chrome’s bookmark manager."
+  },
+  "import_bookmark_html_step2": {
+    "message": "Use Import bookmarks to add the HTML file."
+  },
+  "import_bookmark_html_step3": {
+    "message": "Turn on Auto-add Chrome bookmarks in Yiveno Settings so new bookmarks show up here."
+  },
+  "import_cancel": {
+    "message": "Cancel"
+  },
+  "import_close": {
+    "message": "Close"
+  },
+  "import_confirm": {
+    "message": "Import $COUNT$ highlights",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_done_duplicate": {
+    "message": "Skipped duplicates: $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_done_failed": {
+    "message": "Failed: $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_done_imported": {
+    "message": "Imported: $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_done_note_overflow": {
+    "message": "Long notes appended to content: $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_done_notes_merged": {
+    "message": "Notes merged on duplicates: $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_done_toast": {
+    "message": "Highlights imported"
+  },
+  "import_error_all_files_unreadable": {
+    "message": "Couldn’t read those files. Try different files."
+  },
+  "import_error_commit_failed": {
+    "message": "Import didn’t finish. Try again."
+  },
+  "import_error_empty_input": {
+    "message": "That file is empty."
+  },
+  "import_error_parse_failed": {
+    "message": "Couldn’t parse that file. Try a different format."
+  },
+  "import_error_retry": {
+    "message": "Choose another file"
+  },
+  "import_error_zip_empty": {
+    "message": "That ZIP has nothing we can import."
+  },
+  "import_file_failed_line": {
+    "message": "$FILE$: $REASON$",
+    "placeholders": {
+      "FILE": {
+        "content": "$1"
+      },
+      "REASON": {
+        "content": "$2"
+      }
+    }
+  },
+  "import_idle_formats": {
+    "message": "ZIP, Markdown, text, CSV, JSON, or HTML."
+  },
+  "import_idle_lead": {
+    "message": "Drop files here or choose files."
+  },
+  "import_idle_privacy": {
+    "message": "Parsed on this device only—nothing is uploaded."
+  },
+  "import_importing_aria": {
+    "message": "Importing highlights"
+  },
+  "import_importing_progress": {
+    "message": "Importing $DONE$ of $TOTAL$",
+    "placeholders": {
+      "DONE": {
+        "content": "$1"
+      },
+      "TOTAL": {
+        "content": "$2"
+      }
+    }
+  },
+  "import_modal_description": {
+    "message": "Add highlights from files you already have."
+  },
+  "import_modal_title": {
+    "message": "Import highlights"
+  },
+  "import_open_aria": {
+    "message": "Import highlights"
+  },
+  "import_open_bookmark_manager": {
+    "message": "Open bookmark manager"
+  },
+  "import_parsing_aria": {
+    "message": "Reading file"
+  },
+  "import_parsing_file": {
+    "message": "Reading $FILE$…",
+    "placeholders": {
+      "FILE": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_pick_files": {
+    "message": "Choose files"
+  },
+  "import_preview_format": {
+    "message": "Detected format: $FORMAT$",
+    "placeholders": {
+      "FORMAT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_preview_sample_heading": {
+    "message": "New highlights (sample)"
+  },
+  "import_preview_stat_duplicate": {
+    "message": "Already saved"
+  },
+  "import_preview_stat_new": {
+    "message": "New"
+  },
+  "import_preview_stat_skipped": {
+    "message": "Skipped"
+  },
+  "import_preview_stats_aria": {
+    "message": "Import preview counts"
+  },
+  "import_skip_attachment": {
+    "message": "Attachments skipped: $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_skip_binary": {
+    "message": "Non-text files skipped: $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_skip_empty": {
+    "message": "Empty skipped: $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_skip_nested_archive": {
+    "message": "Nested packages skipped: $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_skip_parse_error": {
+    "message": "Unrecognized rows skipped: $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_skip_path_traversal": {
+    "message": "Unsafe paths skipped: $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_skip_too_large": {
+    "message": "Too large skipped: $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_skip_unsupported": {
+    "message": "Unsupported skipped: $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_skip_within_batch": {
+    "message": "Duplicates in file skipped: $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_undo": {
+    "message": "Undo this import"
+  },
+  "import_undo_owner_mismatch": {
+    "message": "This import belongs to another account on this device—it can’t be undone here."
+  },
+  "import_undo_result": {
+    "message": "Removed $DELETED$; kept $RETAINED$ you edited",
+    "placeholders": {
+      "DELETED": {
+        "content": "$1"
+      },
+      "RETAINED": {
+        "content": "$2"
+      }
+    }
+  },
   "manual_excerpt_open_aria": {
     "message": "Save a piece of text"
   },

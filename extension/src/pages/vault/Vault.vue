@@ -107,6 +107,7 @@ import {
   shouldSetLoadStateLoadingOnPanelLoad
 } from '@/pages/vault/vault-panel-tab-switch'
 import AppIcon from '@/ui/icons/AppIcon.vue'
+import ImportHighlightsModal from '@/pages/vault/ImportHighlightsModal.vue'
 import ManualExcerptCaptureModal from '@/pages/vault/ManualExcerptCaptureModal.vue'
 import { resolveVaultListAriaLabelKey } from '@/pages/vault/vault-list-aria-label'
 import { resolveVaultToolbarSearchA11y } from '@/pages/vault/vault-toolbar-search-a11y'
@@ -274,6 +275,7 @@ const bookmarkExportableIds = shallowRef<string[]>([])
 const detailExportMode = ref(false)
 /** 手动存摘录表单显隐。 */
 const manualExcerptModalOpen = ref(false)
+const importHighlightsModalOpen = ref(false)
 const detailExportExporting = ref(false)
 /** 批量删除进行中（确认框 loading）。 */
 const batchDeleting = ref(false)
@@ -542,6 +544,16 @@ const toolbarChromeGroup = computed(() => resolveVaultToolbarChromeGroup(detailE
 const toolbarBrowseActions = computed(() => resolveVaultToolbarBrowseActions(activeFilter.value))
 
 const showToolbarAdd = computed(() => toolbarBrowseActions.value.includes('add'))
+const showToolbarImport = computed(
+  () => showToolbarAdd.value && activeFilter.value === 'text_excerpt'
+)
+const showImportHighlightsEmptyCta = computed(
+  () =>
+    activeFilter.value === 'text_excerpt' &&
+    !searchText.value.trim() &&
+    !detailExportMode.value &&
+    loadState.value === 'ready'
+)
 const showToolbarEdit = computed(() => toolbarBrowseActions.value.includes('edit'))
 
 const batchActionsEnabled = computed(() =>
@@ -1195,6 +1207,17 @@ function openManualExcerptModal(): void {
   manualExcerptModalOpen.value = true
 }
 
+function openImportHighlightsModal(): void {
+  if (detailExportMode.value) {
+    return
+  }
+  importHighlightsModalOpen.value = true
+}
+
+function closeImportHighlightsModal(): void {
+  importHighlightsModalOpen.value = false
+}
+
 function closeManualExcerptModal(): void {
   manualExcerptModalOpen.value = false
 }
@@ -1202,6 +1225,12 @@ function closeManualExcerptModal(): void {
 /** 手动摘录保存成功：toast + 静默刷新列表，保留当前查询与 tab。 */
 function handleManualExcerptSaved(): void {
   showToastSuccess(t('manual_excerpt_saved'))
+  void refreshAutoExtractIndex()
+  void refreshFlatListSilent()
+}
+
+function handleImportHighlightsImported(): void {
+  showToastSuccess(t('import_done_toast'))
   void refreshAutoExtractIndex()
   void refreshFlatListSilent()
 }
@@ -2013,6 +2042,18 @@ onUnmounted(() => {
                     <AppIcon name="plus" size="22px" />
                   </AppIconButton>
                   <AppIconButton
+                    v-if="showToolbarImport"
+                    type="button"
+                    class="vault-import-highlights-btn"
+                    data-testid="vault-import-highlights"
+                    :title="t('import_open_aria')"
+                    :aria-label="t('import_open_aria')"
+                    :disabled="toolbarBrowseActionDisabled"
+                    @click="openImportHighlightsModal"
+                  >
+                    <AppIcon name="upload" size="22px" />
+                  </AppIconButton>
+                  <AppIconButton
                     v-if="showToolbarEdit"
                     type="button"
                     class="vault-batch-enter-btn"
@@ -2119,7 +2160,9 @@ onUnmounted(() => {
             :highlight-terms="vaultHighlightTerms"
             :cloud-sync-context="cloudSyncContext"
             :memory-owner-id="memoryOwnerId"
+            :show-import-highlights-cta="showImportHighlightsEmptyCta"
             @retry="loadPanel"
+            @open-import-highlights="openImportHighlightsModal"
             @retry-bookmark-import="retryBookmarkImport"
             @retry-cloud-pull="handleRetryCloudPull"
             @load-more="loadMoreExcerpts"
@@ -2139,6 +2182,12 @@ onUnmounted(() => {
       :open="manualExcerptModalOpen"
       @close="closeManualExcerptModal"
       @saved="handleManualExcerptSaved"
+    />
+
+    <ImportHighlightsModal
+      :open="importHighlightsModalOpen"
+      @close="closeImportHighlightsModal"
+      @imported="handleImportHighlightsImported"
     />
 
     <AppConfirmModal

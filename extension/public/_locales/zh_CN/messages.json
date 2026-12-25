@@ -4544,6 +4544,270 @@
   "settings_login_migration_recommended": {
     "message": "（推荐）"
   },
+  "import_bookmark_html_body": {
+    "message": "识别出 $COUNT$ 条浏览器书签。Yiveno 不复制书签，请先在 Chrome 书签管理器中导入，再让 Yiveno 自动收录。",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_bookmark_html_step1": {
+    "message": "打开 Chrome 书签管理器。"
+  },
+  "import_bookmark_html_step2": {
+    "message": "使用「导入书签」添加该 HTML 文件。"
+  },
+  "import_bookmark_html_step3": {
+    "message": "在 Yiveno 设置中开启「跟随 Chrome 书签」，新书签会出现在这里。"
+  },
+  "import_cancel": {
+    "message": "取消"
+  },
+  "import_close": {
+    "message": "关闭"
+  },
+  "import_confirm": {
+    "message": "导入 $COUNT$ 条划重点",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_done_duplicate": {
+    "message": "跳过重复：$COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_done_failed": {
+    "message": "失败：$COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_done_imported": {
+    "message": "已导入：$COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_done_note_overflow": {
+    "message": "超长批注已拼入正文：$COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_done_notes_merged": {
+    "message": "重复项合并批注：$COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_done_toast": {
+    "message": "划重点已导入"
+  },
+  "import_error_all_files_unreadable": {
+    "message": "无法读取这些文件，请换一批文件试试。"
+  },
+  "import_error_commit_failed": {
+    "message": "导入未完成，请重试。"
+  },
+  "import_error_empty_input": {
+    "message": "该文件为空。"
+  },
+  "import_error_parse_failed": {
+    "message": "无法解析该文件，请换种格式试试。"
+  },
+  "import_error_retry": {
+    "message": "重新选择文件"
+  },
+  "import_error_zip_empty": {
+    "message": "该 ZIP 里没有可导入的内容。"
+  },
+  "import_file_failed_line": {
+    "message": "$FILE$：$REASON$",
+    "placeholders": {
+      "FILE": {
+        "content": "$1"
+      },
+      "REASON": {
+        "content": "$2"
+      }
+    }
+  },
+  "import_idle_formats": {
+    "message": "支持 ZIP、Markdown、文本、CSV、JSON、HTML。"
+  },
+  "import_idle_lead": {
+    "message": "拖放文件到此处，或选择文件。"
+  },
+  "import_idle_privacy": {
+    "message": "仅在本机解析，不上传。"
+  },
+  "import_importing_aria": {
+    "message": "正在导入划重点"
+  },
+  "import_importing_progress": {
+    "message": "正在导入 $DONE$ / $TOTAL$",
+    "placeholders": {
+      "DONE": {
+        "content": "$1"
+      },
+      "TOTAL": {
+        "content": "$2"
+      }
+    }
+  },
+  "import_modal_description": {
+    "message": "从已有文件批量添加划重点。"
+  },
+  "import_modal_title": {
+    "message": "导入划重点"
+  },
+  "import_open_aria": {
+    "message": "导入划重点"
+  },
+  "import_open_bookmark_manager": {
+    "message": "打开书签管理器"
+  },
+  "import_parsing_aria": {
+    "message": "正在读取文件"
+  },
+  "import_parsing_file": {
+    "message": "正在读取 $FILE$…",
+    "placeholders": {
+      "FILE": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_pick_files": {
+    "message": "选择文件"
+  },
+  "import_preview_format": {
+    "message": "识别格式：$FORMAT$",
+    "placeholders": {
+      "FORMAT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_preview_sample_heading": {
+    "message": "将新增划重点（抽样）"
+  },
+  "import_preview_stat_duplicate": {
+    "message": "库内已有"
+  },
+  "import_preview_stat_new": {
+    "message": "新增"
+  },
+  "import_preview_stat_skipped": {
+    "message": "无法识别"
+  },
+  "import_preview_stats_aria": {
+    "message": "导入预览计数"
+  },
+  "import_skip_attachment": {
+    "message": "附件跳过：$COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_skip_binary": {
+    "message": "非文本文件跳过：$COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_skip_empty": {
+    "message": "空白跳过：$COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_skip_nested_archive": {
+    "message": "嵌套包跳过：$COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_skip_parse_error": {
+    "message": "无法识别跳过：$COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_skip_path_traversal": {
+    "message": "不安全路径跳过：$COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_skip_too_large": {
+    "message": "过大跳过：$COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_skip_unsupported": {
+    "message": "不支持跳过：$COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_skip_within_batch": {
+    "message": "文件内重复跳过：$COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_undo": {
+    "message": "撤销本次导入"
+  },
+  "import_undo_owner_mismatch": {
+    "message": "该批次属于本机其他账号，无法在此撤销。"
+  },
+  "import_undo_result": {
+    "message": "已删除 $DELETED$ 条；保留你已修改的 $RETAINED$ 条",
+    "placeholders": {
+      "DELETED": {
+        "content": "$1"
+      },
+      "RETAINED": {
+        "content": "$2"
+      }
+    }
+  },
   "manual_excerpt_open_aria": {
     "message": "手动存一段文字"
   },

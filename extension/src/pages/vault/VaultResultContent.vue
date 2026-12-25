@@ -16,6 +16,7 @@ import {
 } from '@/core/memory/bookmark-vault-index'
 import { EXCERPT_VAULT_TITLED_ROW_HEIGHT } from '@/core/memory/vault-excerpt-virtual-list'
 import { t } from '@/infrastructure/i18n/t'
+import AppButton from '@/ui/AppButton.vue'
 import AppEmptyState from '@/ui/AppEmptyState.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppLinearProgress from '@/ui/AppLinearProgress.vue'
@@ -70,13 +71,16 @@ const props = withDefaults(
     cloudSyncContext?: MemoryCloudSyncContext | null
     /** 当前库 ownerId（书签 og 预览）。 */
     memoryOwnerId?: string | null
+    /** 划重点 Tab 空态「导入划重点」按钮。 */
+    showImportHighlightsCta?: boolean
   }>(),
   {
     listAriaLabel: '',
     highlightTerms: () => [],
     loadingMoreExcerptsError: '',
     cloudSyncContext: null,
-    memoryOwnerId: null
+    memoryOwnerId: null,
+    showImportHighlightsCta: false
   }
 )
 
@@ -97,6 +101,7 @@ const emit = defineEmits<{
   toggleDetailExportSelection: [id: string]
   visibleRowCountChange: [count: number]
   expandToggleStateChange: [state: VaultTreeExpandToggleState]
+  openImportHighlights: []
 }>()
 
 type BookmarkVaultTreeExposed = {
@@ -459,7 +464,13 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
         :title="result.emptyTitle"
         :data-testid="emptyReserveBookmarkActionSlot ? 'vault-bookmark-empty' : undefined"
         v-bind="emptyDescriptionText ? { description: emptyDescriptionText } : {}"
-      />
+      >
+        <template v-if="showImportHighlightsCta" #action>
+          <AppButton type="button" variant="outlined" @click="emit('openImportHighlights')">
+            {{ t('import_open_aria') }}
+          </AppButton>
+        </template>
+      </AppEmptyState>
       <div v-else class="vault-list-scroll-host">
         <ExcerptVaultList
           :rows="result.rows"

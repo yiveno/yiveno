@@ -58,7 +58,7 @@ function noop(): void {}
 describe('ES-1 Vue 模板红线', () => {
   it('allowlist ≤10 且每条有理由', () => {
     expect(ES1_ALLOWLIST.length).toBeLessThanOrEqual(10)
-    expect(ES1_ALLOWLIST.length).toBe(2)
+    expect(ES1_ALLOWLIST.length).toBe(3)
     for (const entry of ES1_ALLOWLIST) {
       expect(entry.reason.length).toBeGreaterThan(8)
       expect(entry.rules.length).toBeGreaterThan(0)

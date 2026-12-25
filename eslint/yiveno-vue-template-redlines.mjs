@@ -26,6 +26,11 @@ export const ES1_ALLOWLIST = Object.freeze([
     rules: ['no-bare-textarea'],
     reason:
       'GS 试用 composer 保留独立壳样式（AppTextarea JSDoc 明示 GS 可独立）；IME 经 shouldSubmitGsComposerOnEnter'
+  },
+  {
+    file: 'pages/vault/ImportHighlightsModal.vue',
+    rules: ['no-bare-input'],
+    reason: '导入划重点隐藏 type=file 多选；由拖放区与 AppButton 触发 pick'
   }
 ])
 
