@@ -2,7 +2,7 @@
  * replaceMemoryItems：非破坏顺序；第二批 upsert 失败时旧集完整保留。
  */
 
-import { beforeEach, describe, expect, spyOn, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, jest, spyOn, test } from 'bun:test'
 
 import * as supabaseMod from './supabase'
 import * as syncMediaMod from './sync-media'
@@ -14,6 +14,10 @@ const OWNER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 
 beforeEach(() => {
   spyOn(syncMediaMod, 'tombstoneMediaRefsForMemoryItems').mockResolvedValue(0)
+})
+
+afterEach(() => {
+  jest.restoreAllMocks()
 })
 const SOURCE = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 
