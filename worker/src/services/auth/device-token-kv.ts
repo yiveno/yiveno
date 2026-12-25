@@ -100,6 +100,27 @@ export type UserDevicesIndex = {
 export type UserMetaRecord = {
   email?: string
   updatedAt: string
+  /** 账号注销进行中：撤全设备后写入，deleteUser 成功后删 meta。 */
+  accountDeletionStartedAt?: string
+}
+
+/**
+ * 标记账号注销中（幂等）；撤全设备后、清云数据前调用。
+ */
+export async function markAccountDeletionStarted(env: Env, userId: string): Promise<void> {
+  const existing = await getUserMeta(env, userId)
+  if (existing?.accountDeletionStartedAt) {
+    return
+  }
+  const now = new Date().toISOString()
+  const put = await putUserMeta(env, userId, {
+    ...(existing?.email ? { email: existing.email } : {}),
+    updatedAt: now,
+    accountDeletionStartedAt: now
+  })
+  if (!put.ok) {
+    throw new Error('account_delete_failed')
+  }
 }
 
 /** 生成 opaque device token：`ydt_` + 64 hex（两次 UUID 去连字符）。 */

@@ -6,6 +6,11 @@
 import { deleteAllDualThreadSketchesForUser } from './dual-thread-sketches'
 import { deleteAllCloudMemoryForOwner } from './memory-items'
 import { createSupabaseClient, hasSupabase } from './supabase'
+import {
+  deleteUserMeta,
+  markAccountDeletionStarted,
+  revokeAllDevicesForUser
+} from '../services/auth/device-token-kv'
 import type { Env } from '../types/env'
 import { error as logErrorMessage, info } from '../utils/logger'
 
@@ -34,6 +39,10 @@ export async function deleteAccountForOwner(
     throw new Error('supabase_not_configured')
   }
 
+  // ① 撤全端 device token → ② 标记删除中 → ③ 清云数据（可重试续跑）
+  await revokeAllDevicesForUser(env, userId)
+  await markAccountDeletionStarted(env, userId)
+
   const memory = await deleteAllCloudMemoryForOwner(env, userId)
   const sketches = await deleteAllDualThreadSketchesForUser(env, userId)
 
@@ -41,6 +50,8 @@ export async function deleteAccountForOwner(
   if (!supabase) {
     throw new Error('supabase_not_configured')
   }
+
+  await deleteUserMeta(env, userId)
 
   const { error } = await supabase.auth.admin.deleteUser(userId)
   if (error) {
