@@ -34,6 +34,8 @@ import { clearExcerptMediaRepairInventoryCache } from '@/infrastructure/storage/
 import { clearExcerptMediaRepairJob } from '@/infrastructure/storage/excerpt-media-repair-job-storage'
 import { clearPendingCaptureNotes } from '@/infrastructure/storage/capture-note-pending-storage'
 import { CAPTURE_NOTE_PENDING_STORAGE_KEY } from '@/core/memory/capture-note-pending'
+import { clearImportBatchesStorage } from '@/application/import/import-batch-record'
+import { IMPORT_BATCHES_STORAGE_KEY } from '@/application/import/import-types'
 import { logger } from '@/infrastructure/logging/logger'
 
 export type AccountScopedCacheClearer = {
@@ -185,6 +187,11 @@ export const ACCOUNT_SCOPED_CACHE_CLEARERS: readonly AccountScopedCacheClearer[]
     id: 'captureNotePending',
     storageKeys: [CAPTURE_NOTE_PENDING_STORAGE_KEY],
     clear: () => clearPendingCaptureNotes()
+  },
+  {
+    id: 'importBatches',
+    storageKeys: [IMPORT_BATCHES_STORAGE_KEY],
+    clear: () => clearImportBatchesStorage()
   }
 ]
 

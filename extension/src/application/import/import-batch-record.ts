@@ -7,21 +7,25 @@ import { z } from 'zod'
 
 import {
   readChromeStorageLocal,
+  removeChromeStorageLocal,
   writeChromeStorageLocal
 } from '@/infrastructure/storage/chrome-storage-local'
 
 const ImportBatchItemRecordSchema = z.object({
   id: z.string().min(1),
-  contentHash: z.string().min(1)
+  contentHash: z.string().min(1),
+  noteEntryIds: z.array(z.string().min(1)).optional()
 })
 
 const ImportBatchRecordSchema = z.object({
   batchId: z.string().min(1),
+  ownerId: z.string().uuid(),
   fileName: z.string(),
   importedAt: z.string().min(1),
   importedCount: z.number().int().nonnegative(),
   duplicateCount: z.number().int().nonnegative(),
   failedCount: z.number().int().nonnegative(),
+  noteEntryIds: z.array(z.string().min(1)).default([]),
   items: z.array(ImportBatchItemRecordSchema)
 })
 
@@ -57,6 +61,11 @@ export async function removeImportBatchRecord(batchId: string): Promise<void> {
     return
   }
   await writeChromeStorageLocal(IMPORT_BATCHES_STORAGE_KEY, { batches: next })
+}
+
+/** 账号切换：清空导入批次元数据。 */
+export async function clearImportBatchesStorage(): Promise<void> {
+  await removeChromeStorageLocal(IMPORT_BATCHES_STORAGE_KEY)
 }
 
 /** 测试用：读全量批次存储。 */

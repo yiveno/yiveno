@@ -1,15 +1,11 @@
+import {
+  buildImportCandidateDedupeKey,
+  buildTextExcerptItemDedupeKey
+} from '@/application/import/import-candidate-dedupe'
 import type { ImportPreviewResult, ImportPreviewSample } from '@/application/import/import-types'
-import { buildImportDedupeKey } from '@/core/import/dedupe-key'
 import type { ImportCandidate } from '@/core/import/import-candidate'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
-
-function excerptDedupeKeyFromItem(item: MemoryItem): string | null {
-  if (item.type !== 'text_excerpt' || item.deletedAt != null) {
-    return null
-  }
-  return buildImportDedupeKey(item.payload.selectedText, item.payload.sourceUrl)
-}
 
 function toPreviewSample(candidate: ImportCandidate): ImportPreviewSample {
   return {
@@ -29,7 +25,7 @@ const defaultDeps: PreviewImportDeps = {
 }
 
 /**
- * 导入预览：按批 A dedupeKey 口径统计新条/库内重复/批内重复；软删不计入库内重复。
+ * 导入预览：与 createTextExcerpt 同口径去重键；软删不计入库内重复。
  */
 export async function previewImport(
   candidates: readonly ImportCandidate[],
@@ -38,7 +34,7 @@ export async function previewImport(
   const active = await deps.listActiveTextExcerpts()
   const existingKeys = new Set<string>()
   for (const item of active) {
-    const key = excerptDedupeKeyFromItem(item)
+    const key = buildTextExcerptItemDedupeKey(item)
     if (key) {
       existingKeys.add(key)
     }
@@ -50,7 +46,7 @@ export async function previewImport(
   const newEntries: ImportPreviewSample[] = []
 
   for (const candidate of candidates) {
-    const key = candidate.dedupeKey
+    const key = buildImportCandidateDedupeKey(candidate)
     if (seenInBatch.has(key)) {
       withinBatchDuplicateCount += 1
       continue

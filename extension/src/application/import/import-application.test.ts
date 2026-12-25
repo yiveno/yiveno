@@ -5,6 +5,7 @@ import { commitImport } from '@/application/import/import-commit'
 import { previewImport } from '@/application/import/import-preview'
 import { undoImportBatch } from '@/application/import/import-undo'
 import { mapImportCandidateToCreateInput } from '@/application/import/map-import-candidate'
+import { buildImportCandidateDedupeKey } from '@/application/import/import-candidate-dedupe'
 import { buildImportDedupeKey } from '@/core/import/dedupe-key'
 import type { ImportCandidate } from '@/core/import/import-candidate'
 import { createTextExcerptMemoryItem } from '@/core/memory/create-memory-item'
@@ -31,7 +32,7 @@ function candidate(
 
 describe('previewImport', () => {
   it('预览新旧计数与前五抽样', async () => {
-    const existingKey = buildImportDedupeKey('dup', 'https://a.com')
+    const existingKey = buildImportCandidateDedupeKey({ text: 'dup', sourceUrl: 'https://a.com' })
     const result = await previewImport(
       [
         candidate({ text: 'new1', originPath: 'a.md' }),
@@ -56,11 +57,10 @@ describe('previewImport', () => {
   })
 
   it('批内重复', async () => {
-    const key = buildImportDedupeKey('same', undefined)
     const r = await previewImport(
       [
-        candidate({ text: 'same', originPath: '1.md', dedupeKey: key }),
-        candidate({ text: 'same', originPath: '2.md', dedupeKey: key })
+        candidate({ text: 'same', originPath: '1.md' }),
+        candidate({ text: 'same', originPath: '2.md' })
       ],
       { listActiveTextExcerpts: async () => [] }
     )
@@ -99,7 +99,7 @@ describe('mapImportCandidateToCreateInput', () => {
     expect(mapped.payload.sourceLabel).toBe('lbl')
     expect(mapped.clues?.title).toBe('My Title')
     expect(mapped.clues?.titleSource).toBe('user')
-    expect(mapped.clues?.note).toBe('note')
+    expect(mapped.clues?.note).toBeUndefined()
     expect(mapped.clues?.tags).toEqual(['t1'])
     expect(mapped.captureEntry).toBe('import')
     expect(mapped.createdAt).toBe('2019-06-01T00:00:00.000Z')
@@ -179,11 +179,14 @@ describe('commitImport', () => {
       { fileName: 'mix.zip' },
       undefined,
       {
+        getOwnerId: async () => 'o',
         createTextExcerpt: createMock,
         bumpVaultRevision: bumpMock,
         scheduleCloudSync: cloudMock,
         scheduleEmbeddingMaintenance: embedMaintMock,
-        prependBatchRecord: prependMock
+        prependBatchRecord: prependMock,
+        appendImportNoteEntry: vi.fn(async () => null),
+        mergeImportNoteOnDuplicate: vi.fn(async () => ({ merged: false, noteEntryId: null }))
       }
     )
 
@@ -222,11 +225,14 @@ describe('commitImport', () => {
         expect(total).toBe(55)
       },
       {
+        getOwnerId: async () => 'o',
         createTextExcerpt: createMock,
         bumpVaultRevision: bumpMock,
         scheduleCloudSync: cloudMock,
         scheduleEmbeddingMaintenance: embedMaintMock,
-        prependBatchRecord: prependMock
+        prependBatchRecord: prependMock,
+        appendImportNoteEntry: vi.fn(async () => null),
+        mergeImportNoteOnDuplicate: vi.fn(async () => ({ merged: false, noteEntryId: null }))
       }
     )
     expect(progress).toContain(50)
@@ -261,11 +267,13 @@ describe('import batch record retention', () => {
     for (let i = 0; i < 7; i += 1) {
       await prependImportBatchRecord({
         batchId: `b${i}`,
+        ownerId: '11111111-1111-4111-8111-111111111111',
         fileName: `f${i}`,
         importedAt: `2026-01-0${i + 1}T00:00:00.000Z`,
         importedCount: 1,
         duplicateCount: 0,
         failedCount: 0,
+        noteEntryIds: [],
         items: [{ id: `id${i}`, contentHash: 'abc' }]
       })
     }
@@ -299,11 +307,13 @@ describe('undoImportBatch', () => {
 
     const findBatch = vi.fn().mockResolvedValue({
       batchId: 'batch-1',
+      ownerId: 'o',
       fileName: 'f',
       importedAt: '2026-01-01T00:00:00.000Z',
       importedCount: 2,
       duplicateCount: 0,
       failedCount: 0,
+      noteEntryIds: [],
       items: [
         {
           id: unchanged.id,
@@ -335,10 +345,12 @@ describe('undoImportBatch', () => {
     const removeBatch = vi.fn(async () => undefined)
 
     const result = await undoImportBatch('batch-1', {
+      getOwnerId: async () => 'o',
       findBatch,
       removeBatch,
       getById,
       softDelete,
+      deleteNoteEntry: vi.fn(async () => null),
       bumpVaultRevision: vi.fn(async () => 1),
       scheduleCloudSync: vi.fn(),
       scheduleEmbeddingMaintenance: vi.fn()

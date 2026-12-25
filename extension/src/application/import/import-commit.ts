@@ -1,9 +1,15 @@
 import { prependImportBatchRecord } from '@/application/import/import-batch-record'
 import { computeImportItemContentHash } from '@/application/import/import-content-hash'
+import {
+  applyImportNoteToSelectedText,
+  appendImportNoteEntry,
+  mergeImportNoteOnDuplicate
+} from '@/application/import/import-note'
 import { mapImportCandidateToCreateInput } from '@/application/import/map-import-candidate'
 import type { ImportFailureEntry, ImportReport } from '@/application/import/import-types'
 import { scheduleSilentMemoryEmbeddingMaintenance } from '@/application/memory/ensure-memory-embedding-maintenance'
 import type { ImportCandidate } from '@/core/import/import-candidate'
+import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { logger } from '@/infrastructure/logging/logger'
 import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
@@ -24,19 +30,25 @@ export type CommitImportMeta = {
 }
 
 export type CommitImportDeps = {
+  getOwnerId: () => Promise<string>
   createTextExcerpt: typeof memoryItemRepository.createTextExcerpt
   bumpVaultRevision: typeof bumpMemoryVaultRevision
   scheduleCloudSync: typeof scheduleDebouncedExcerptCloudSync
   scheduleEmbeddingMaintenance: typeof scheduleSilentMemoryEmbeddingMaintenance
   prependBatchRecord: typeof prependImportBatchRecord
+  appendImportNoteEntry: typeof appendImportNoteEntry
+  mergeImportNoteOnDuplicate: typeof mergeImportNoteOnDuplicate
 }
 
 const defaultDeps: CommitImportDeps = {
+  getOwnerId: getCurrentOwnerId,
   createTextExcerpt: memoryItemRepository.createTextExcerpt.bind(memoryItemRepository),
   bumpVaultRevision: bumpMemoryVaultRevision,
   scheduleCloudSync: scheduleDebouncedExcerptCloudSync,
   scheduleEmbeddingMaintenance: scheduleSilentMemoryEmbeddingMaintenance,
-  prependBatchRecord: prependImportBatchRecord
+  prependBatchRecord: prependImportBatchRecord,
+  appendImportNoteEntry,
+  mergeImportNoteOnDuplicate
 }
 
 /**
@@ -50,29 +62,68 @@ export async function commitImport(
 ): Promise<ImportReport> {
   const batchId = crypto.randomUUID()
   const importNowIso = new Date().toISOString()
+  const ownerId = await deps.getOwnerId()
   const total = candidates.length
   let importedCount = 0
   let duplicateCount = 0
   let failedCount = 0
+  let noteOverflowCount = 0
+  let notesMergedCount = 0
   const failures: ImportFailureEntry[] = []
   const batchItems: ImportBatchItemRecord[] = []
+  const batchNoteEntryIds: string[] = []
 
   for (let index = 0; index < candidates.length; index += 1) {
     const candidate = candidates[index]!
     try {
-      const input = mapImportCandidateToCreateInput(candidate, importNowIso)
+      const noteSplit = applyImportNoteToSelectedText(candidate)
+      noteOverflowCount += noteSplit.noteOverflowCount
+      const input = mapImportCandidateToCreateInput(candidate, importNowIso, {
+        selectedTextOverride: noteSplit.selectedText
+      })
       const result = await deps.createTextExcerpt(input)
+      const noteEntryIds: string[] = []
+
       if (result.duplicate) {
         duplicateCount += 1
+        if (noteSplit.timelineBody) {
+          const merged = await deps.mergeImportNoteOnDuplicate({
+            item: result.item,
+            noteBody: noteSplit.timelineBody,
+            candidateCreatedAt: candidate.createdAt,
+            importNowIso
+          })
+          if (merged.merged) {
+            notesMergedCount += 1
+            if (merged.noteEntryId) {
+              noteEntryIds.push(merged.noteEntryId)
+              batchNoteEntryIds.push(merged.noteEntryId)
+            }
+          }
+        }
       } else {
         importedCount += 1
+        if (noteSplit.timelineBody) {
+          const noteEntryId = await deps.appendImportNoteEntry({
+            ownerId: result.item.ownerId,
+            memoryItemId: result.item.id,
+            body: noteSplit.timelineBody,
+            candidateCreatedAt: candidate.createdAt,
+            importNowIso
+          })
+          if (noteEntryId) {
+            noteEntryIds.push(noteEntryId)
+            batchNoteEntryIds.push(noteEntryId)
+          }
+        }
         batchItems.push({
           id: result.item.id,
           contentHash: computeImportItemContentHash({
-            text: candidate.text,
+            text: noteSplit.selectedText,
             title: candidate.title,
-            note: candidate.note
-          })
+            note: noteSplit.timelineBody
+          }),
+          ...(noteEntryIds.length > 0 ? { noteEntryIds } : {})
         })
       }
     } catch (error) {
@@ -96,11 +147,13 @@ export async function commitImport(
 
   await deps.prependBatchRecord({
     batchId,
+    ownerId,
     fileName: meta.fileName,
     importedAt: importNowIso,
     importedCount,
     duplicateCount,
     failedCount,
+    noteEntryIds: batchNoteEntryIds,
     items: batchItems
   })
 
@@ -118,6 +171,8 @@ export async function commitImport(
     importedCount,
     duplicateCount,
     failedCount,
+    noteOverflowCount,
+    notesMergedCount,
     total
   })
 
@@ -126,6 +181,8 @@ export async function commitImport(
     importedCount,
     duplicateCount,
     failedCount,
-    failures
+    failures,
+    noteOverflowCount,
+    notesMergedCount
   }
 }
