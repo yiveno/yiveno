@@ -1,5 +1,7 @@
+import { deriveManualExcerptTitle } from '@/core/capture/manual-text-excerpt'
 import { buildCaptureDreamingPreprocess } from '@/core/dreaming/capture-dreaming-preprocess'
 import type { CaptureEntry } from '@/core/memory/capture-entry'
+import { isPageSelectionCaptureEntry } from '@/core/memory/manual-excerpt-title'
 import type { MemoryCluesInput } from '@/core/memory/clues'
 import {
   enrichMemoryClues,
@@ -33,6 +35,8 @@ interface BookmarkBuildInput extends MemoryItemBuildContext {
 
 interface TextExcerptBuildInput extends MemoryItemBuildContext {
   payload: Omit<TextExcerptPayload, 'domain'> & { domain?: string }
+  /** 导入等场景保真创建时间；updatedAt 仍用 now。调用方须保证 ≤ now。 */
+  createdAt?: string
 }
 
 function resolveNow(now?: TimestampProvider): string {
@@ -195,8 +199,18 @@ export function createTextExcerptMemoryItem(input: TextExcerptBuildInput): TextE
     dedupeSourceKey: getTextExcerptSourceIdentity(input.payload)
   })
 
-  // clues.title：调用方派生标题优先，其次 pageTitle（手动页标题恒空）
-  const derivedTitle = input.clues?.title?.trim() || payload.pageTitle
+  const resolvedCaptureEntry = input.captureEntry ?? input.clues?.captureEntry
+  const explicitTitleSource = input.clues?.titleSource
+  const pageSelectionPath =
+    isPageSelectionCaptureEntry(resolvedCaptureEntry) &&
+    explicitTitleSource !== 'llm' &&
+    explicitTitleSource !== 'user'
+  const derivedFromSelectionText = pageSelectionPath
+    ? deriveManualExcerptTitle(payload.selectedText)
+    : null
+
+  // clues.title：页面选区→正文首句派生；否则调用方标题优先，其次 pageTitle（手动页标题恒空）
+  const derivedTitle = input.clues?.title?.trim() || derivedFromSelectionText || payload.pageTitle
 
   const clueDefaults = {
     title: derivedTitle,
@@ -205,21 +219,31 @@ export function createTextExcerptMemoryItem(input: TextExcerptBuildInput): TextE
     ...(payload.domain ? { domain: payload.domain } : {})
   }
 
+  const selectionTitleClues =
+    derivedFromSelectionText != null
+      ? {
+          ...input.clues,
+          title: derivedFromSelectionText,
+          titleSource: explicitTitleSource ?? ('derived' as const)
+        }
+      : input.clues
+
   // Dreaming 预处理：withEnrichment 之前算去重/折叠键（零网络；不写 clues）
+  const createdAt = input.createdAt ?? now
   const draftBeforeEnrichment: TextExcerptMemoryItem = {
     id,
     ownerId: input.ownerId,
     sourceLocalProfileId: input.sourceLocalProfileId,
     type: 'text_excerpt',
     payload,
-    clues: buildClues(input.clues, clueDefaults, input.captureEntry),
-    createdAt: now,
+    clues: buildClues(selectionTitleClues, clueDefaults, input.captureEntry),
+    createdAt,
     updatedAt: now,
     deletedAt: null
   }
   buildCaptureDreamingPreprocess(draftBeforeEnrichment)
 
-  const clues = withEnrichment(input.clues, {
+  const clues = withEnrichment(selectionTitleClues, {
     title: derivedTitle,
     text: payload.selectedText,
     ...(payload.sourceUrl ? { url: payload.sourceUrl } : {}),

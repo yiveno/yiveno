@@ -1,0 +1,90 @@
+import {
+  findImportBatchRecord,
+  removeImportBatchRecord
+} from '@/application/import/import-batch-record'
+import { memoryItemMatchesImportContentHash } from '@/application/import/import-content-hash'
+import type { ImportUndoResult } from '@/application/import/import-types'
+import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+import { logger } from '@/infrastructure/logging/logger'
+import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
+import { scheduleDebouncedExcerptCloudSync } from '@/infrastructure/sync/memory-cloud-sync-trigger'
+import { scheduleSilentMemoryEmbeddingMaintenance } from '@/application/memory/ensure-memory-embedding-maintenance'
+
+export type UndoImportBatchDeps = {
+  findBatch: typeof findImportBatchRecord
+  removeBatch: typeof removeImportBatchRecord
+  getById: typeof memoryItemRepository.getById
+  softDelete: typeof memoryItemRepository.softDelete
+  bumpVaultRevision: typeof bumpMemoryVaultRevision
+  scheduleCloudSync: typeof scheduleDebouncedExcerptCloudSync
+  scheduleEmbeddingMaintenance: typeof scheduleSilentMemoryEmbeddingMaintenance
+}
+
+const defaultDeps: UndoImportBatchDeps = {
+  findBatch: findImportBatchRecord,
+  removeBatch: removeImportBatchRecord,
+  getById: memoryItemRepository.getById.bind(memoryItemRepository),
+  softDelete: memoryItemRepository.softDelete.bind(memoryItemRepository),
+  bumpVaultRevision: bumpMemoryVaultRevision,
+  scheduleCloudSync: scheduleDebouncedExcerptCloudSync,
+  scheduleEmbeddingMaintenance: scheduleSilentMemoryEmbeddingMaintenance
+}
+
+/**
+ * 撤销导入批次：未改动的条目软删；用户已改正文/标题/批注的保留。
+ */
+export async function undoImportBatch(
+  batchId: string,
+  deps: UndoImportBatchDeps = defaultDeps
+): Promise<ImportUndoResult> {
+  const batch = await deps.findBatch(batchId)
+  if (!batch) {
+    return { deletedCount: 0, retainedEditedCount: 0, missingCount: 0 }
+  }
+
+  let deletedCount = 0
+  let retainedEditedCount = 0
+  let missingCount = 0
+
+  for (const entry of batch.items) {
+    const item = await deps.getById(entry.id)
+    if (!item || item.deletedAt != null) {
+      missingCount += 1
+      continue
+    }
+    if (item.type !== 'text_excerpt') {
+      retainedEditedCount += 1
+      continue
+    }
+    if (!memoryItemMatchesImportContentHash(item, entry.contentHash)) {
+      retainedEditedCount += 1
+      continue
+    }
+    const deleted = await deps.softDelete(entry.id)
+    if (deleted) {
+      deletedCount += 1
+    } else {
+      missingCount += 1
+    }
+  }
+
+  await deps.removeBatch(batchId)
+
+  await deps.bumpVaultRevision().catch(error => {
+    logger.warn('Import', '撤销后库修订信号更新失败', {
+      batchId,
+      error: error instanceof Error ? error.message : String(error)
+    })
+  })
+  deps.scheduleCloudSync()
+  deps.scheduleEmbeddingMaintenance('file_import_undo')
+
+  logger.info('Import', '导入批次撤销完成', {
+    batchId,
+    deletedCount,
+    retainedEditedCount,
+    missingCount
+  })
+
+  return { deletedCount, retainedEditedCount, missingCount }
+}

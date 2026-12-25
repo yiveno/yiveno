@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { deriveManualExcerptTitle } from '@/core/capture/manual-text-excerpt'
 import {
   createBookmarkMemoryItem,
   createTextExcerptMemoryItem
@@ -62,6 +63,25 @@ describe('create-memory-item', () => {
     expect(item.type).toBe('text_excerpt')
     expect(item.payload.domain).toBe('docs.example.com')
     expect(item.clues.textExcerpt).toBe('Key paragraph')
-    expect(item.clues.title).toBe('Docs page')
+    expect(item.clues.title).toBe(deriveManualExcerptTitle('Key paragraph'))
+    expect(item.clues.titleSource).toBe('derived')
+    expect(item.payload.pageTitle).toBe('Docs page')
+  })
+
+  it('createTextExcerptMemoryItem 可选 createdAt 保真且 updatedAt 为灌库时刻', () => {
+    const item = createTextExcerptMemoryItem({
+      ...baseContext,
+      now: () => '2026-07-28T12:00:00.000Z',
+      createdAt: '2020-03-01T08:30:00.000Z',
+      payload: {
+        selectedText: 'Historical note',
+        pageTitle: ''
+      },
+      captureEntry: 'import',
+      clues: { titleSource: 'derived' }
+    })
+    expect(item.createdAt).toBe('2020-03-01T08:30:00.000Z')
+    expect(item.updatedAt).toBe('2026-07-28T12:00:00.000Z')
+    expect(item.clues.captureEntry).toBe('import')
   })
 })
