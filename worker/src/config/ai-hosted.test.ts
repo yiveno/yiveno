@@ -5,7 +5,8 @@ import {
   clampCompletionMaxTokens,
   isDeepSeekAiGatewayEnabled,
   isQuotaExemptUser,
-  resolveDeepSeekChatCompletionsUrl
+  resolveDeepSeekChatCompletionsUrl,
+  resolveHostedLlmViaAiGatewayForLog
 } from './ai-hosted'
 
 describe('clampCompletionMaxTokens', () => {
@@ -50,6 +51,30 @@ describe('isQuotaExemptUser', () => {
 
   test('子串不算命中', () => {
     expect(isQuotaExemptUser({ AI_HOSTED_QUOTA_EXEMPT_USER_IDS: 'ab' }, 'abc')).toBe(false)
+  })
+})
+
+describe('resolveHostedLlmViaAiGatewayForLog', () => {
+  const gatewayEnv = {
+    AI_GATEWAY_ACCOUNT_ID: 'acc123',
+    AI_GATEWAY_ID: 'yiveno'
+  }
+
+  test('默认 deepinfra → false（即使 Gateway env 已配）', () => {
+    expect(resolveHostedLlmViaAiGatewayForLog(gatewayEnv)).toBe(false)
+    expect(resolveHostedLlmViaAiGatewayForLog({ ...gatewayEnv, AI_PROVIDER: 'deepinfra' })).toBe(
+      false
+    )
+  })
+
+  test('deepseek 回滚且 Gateway 已配 → true', () => {
+    expect(resolveHostedLlmViaAiGatewayForLog({ ...gatewayEnv, AI_PROVIDER: 'deepseek' })).toBe(
+      true
+    )
+  })
+
+  test('deepseek 但未配 Gateway → false', () => {
+    expect(resolveHostedLlmViaAiGatewayForLog({ AI_PROVIDER: 'deepseek' })).toBe(false)
   })
 })
 

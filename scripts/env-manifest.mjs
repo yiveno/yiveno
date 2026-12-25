@@ -52,6 +52,7 @@ export const WORKER_KEYS = Object.freeze([
   'SUPABASE_SERVICE_ROLE_KEY',
   'WEBSITE_URL',
   'CF_AIG_RUN_TOKEN',
+  'DEEPINFRA_API_KEY',
   'OPENAI_API_KEY',
   'GOOGLE_AI_API_KEY',
   'GROQ_API_KEY',
@@ -191,7 +192,12 @@ export const WORKER_BINDINGS = Object.freeze([
 export const LEGACY_ENV_KEYS = Object.freeze([])
 
 export const PRODUCTION_SECRET_GROUPS = Object.freeze({
-  core: Object.freeze(['SUPABASE_SERVICE_ROLE_KEY', 'CF_AIG_RUN_TOKEN', 'TURNSTILE_SECRET_KEY']),
+  core: Object.freeze([
+    'SUPABASE_SERVICE_ROLE_KEY',
+    'DEEPINFRA_API_KEY',
+    'CF_AIG_RUN_TOKEN',
+    'TURNSTILE_SECRET_KEY'
+  ]),
   dodo: Object.freeze([
     'DODO_PAYMENTS_API_KEY',
     'DODO_PAYMENTS_WEBHOOK_KEY',
@@ -311,9 +317,9 @@ const KEY_META_OVERRIDES = Object.freeze({
   },
   DEEPINFRA_API_KEY: {
     category: 'secret',
-    targets: 'profile optional（eval）',
+    targets: 'profile → worker',
     authority:
-      'DeepInfra OpenAI 兼容 API；仅 extension eval（如 privacy-hosting-eval-batch0 C 臂）与托管切换候选探针；不进生产 Worker'
+      'DeepInfra OpenAI 兼容 API（`AI_PROVIDER=deepinfra` 默认托管 chat）；eval batch0 C 臂同源；生产 Worker secret；dev 钥匙串 yiveno-dev.DEEPINFRA_API_KEY'
   },
   CLOUDFLARE_API_TOKEN: {
     category: 'secret',

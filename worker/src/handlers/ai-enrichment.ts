@@ -5,7 +5,7 @@
  */
 
 import type { Env } from '../types/env'
-import { isDeepSeekAiGatewayEnabled, resolveHostedModel } from '../config/ai-hosted'
+import { resolveHostedLlmViaAiGatewayForLog, resolveHostedModel } from '../config/ai-hosted'
 import { resolveHostedModelForTask, resolveHostedMaxTokensForTask } from '../config/ai-task-kind'
 import { isAiChatProviderConfigured, resolveAiChatProvider } from '../services/ai/ai-chat-provider'
 import { resolveAiChatCompleter } from '../services/ai/ai-chat-router'
@@ -158,7 +158,7 @@ export async function handleEnrichmentComplete(
   }
 
   const model = resolveHostedModelForTask(env, 'enrichment')
-  const viaAiGateway = isDeepSeekAiGatewayEnabled(env)
+  const viaAiGateway = resolveHostedLlmViaAiGatewayForLog(env)
   const day = utcDayKey()
   logInfo('enrichment_complete_start', {
     userId,
@@ -371,7 +371,7 @@ export async function handleTitleComplete(
   }
 
   const model = resolveHostedModelForTask(env, 'enrichment')
-  const viaAiGateway = isDeepSeekAiGatewayEnabled(env)
+  const viaAiGateway = resolveHostedLlmViaAiGatewayForLog(env)
   const day = utcDayKey()
   logInfo('enrichment_title_start', {
     userId,

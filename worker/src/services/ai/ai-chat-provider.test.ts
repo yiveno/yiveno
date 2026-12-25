@@ -6,6 +6,7 @@ import { AiProviderError } from './ai-provider-error'
 
 function env(overrides: Record<string, unknown> = {}): Env {
   return {
+    DEEPINFRA_API_KEY: 'deepinfra-test-key',
     CF_AIG_RUN_TOKEN: 'cf-aig-test-token',
     AI_GATEWAY_ACCOUNT_ID: 'acc-test',
     AI_GATEWAY_ID: 'yiveno',
@@ -14,9 +15,14 @@ function env(overrides: Record<string, unknown> = {}): Env {
 }
 
 describe('resolveAiChatProvider', () => {
-  test('默认 / 空 / deepseek → deepseek adapter', () => {
-    expect(resolveAiChatProvider(env()).id).toBe('deepseek')
-    expect(resolveAiChatProvider(env({ AI_PROVIDER: '' })).id).toBe('deepseek')
+  test('默认 / 空 / deepinfra → deepinfra adapter', () => {
+    expect(resolveAiChatProvider(env()).id).toBe('deepinfra')
+    expect(resolveAiChatProvider(env({ AI_PROVIDER: '' })).id).toBe('deepinfra')
+    expect(resolveAiChatProvider(env({ AI_PROVIDER: 'DeepInfra' })).id).toBe('deepinfra')
+  })
+
+  test('deepseek → deepseek adapter（回滚）', () => {
+    expect(resolveAiChatProvider(env({ AI_PROVIDER: 'deepseek' })).id).toBe('deepseek')
     expect(resolveAiChatProvider(env({ AI_PROVIDER: 'DeepSeek' })).id).toBe('deepseek')
   })
 

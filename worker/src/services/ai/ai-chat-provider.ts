@@ -1,11 +1,12 @@
 /**
  * Worker 侧聊天补全 Provider 抽象。
- * Handler 只依赖本接口；具体厂商由 AI_PROVIDER 选择（默认 deepseek）。
+ * Handler 只依赖本接口；具体厂商由 AI_PROVIDER 选择（默认 deepinfra）。
  */
 
 import type { AiChatTaskKind } from '../../config/ai-task-kind'
 import type { Env } from '../../types/env'
 import { AiProviderError } from './ai-provider-error'
+import { deepinfraAiChatProvider } from './deepinfra-ai-chat-provider'
 import { deepseekAiChatProvider } from './deepseek-ai-chat-provider'
 import { gatewayCompatAiChatProvider } from './gateway-compat-ai-chat-provider'
 
@@ -89,12 +90,14 @@ export interface AiChatProvider {
 
 /**
  * 从 env 解析当前 Provider（未知值抛错，避免静默落到错误上游）。
- * 未设置或空字符串 → deepseek。
+ * 未设置或空字符串 → deepinfra。
  */
 export function resolveAiChatProvider(env: Env): AiChatProvider {
-  const raw = (env.AI_PROVIDER ?? 'deepseek').trim().toLowerCase()
+  const raw = (env.AI_PROVIDER ?? 'deepinfra').trim().toLowerCase()
   switch (raw) {
     case '':
+    case 'deepinfra':
+      return deepinfraAiChatProvider
     case 'deepseek':
       return deepseekAiChatProvider
     case 'gateway-compat':

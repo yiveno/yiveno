@@ -4,7 +4,7 @@
  */
 
 import type { Env } from '../types/env'
-import { isDeepSeekAiGatewayEnabled, resolveHostedModel } from '../config/ai-hosted'
+import { resolveHostedLlmViaAiGatewayForLog, resolveHostedModel } from '../config/ai-hosted'
 import {
   parseAiChatTaskKind,
   resolveHostedMaxTokensForTask,
@@ -145,7 +145,7 @@ export async function handleClueComplete(request: Request, env: Env): Promise<Re
     return errorJson({ error: 'missing_prompt_or_messages' }, 400, origin)
   }
 
-  const viaAiGateway = isDeepSeekAiGatewayEnabled(env)
+  const viaAiGateway = resolveHostedLlmViaAiGatewayForLog(env)
   logInfo('clue_complete_start', {
     ip,
     providerId,

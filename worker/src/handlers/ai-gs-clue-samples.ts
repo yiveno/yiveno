@@ -5,7 +5,7 @@
  */
 
 import type { Env } from '../types/env'
-import { isDeepSeekAiGatewayEnabled, resolveHostedModel } from '../config/ai-hosted'
+import { resolveHostedLlmViaAiGatewayForLog, resolveHostedModel } from '../config/ai-hosted'
 import { resolveHostedModelForTask, resolveHostedMaxTokensForTask } from '../config/ai-task-kind'
 import { isAiChatProviderConfigured, resolveAiChatProvider } from '../services/ai/ai-chat-provider'
 import { resolveAiChatCompleter } from '../services/ai/ai-chat-router'
@@ -136,7 +136,7 @@ export async function handleGsClueSamplesComplete(
 
   const { bookmark } = bodyParsed.data
   const model = resolveHostedModelForTask(env, 'gs_samples')
-  const viaAiGateway = isDeepSeekAiGatewayEnabled(env)
+  const viaAiGateway = resolveHostedLlmViaAiGatewayForLog(env)
   const day = utcDayKey()
   const userKey = `gs_clue_samples_ai:user:${userId}:${day}`
   const ipKey = `gs_clue_samples_ai:${ip}:${day}`

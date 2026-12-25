@@ -2,11 +2,16 @@
  * 托管 LLM 服务端配置
  *
  * 配额与模型由服务端控制，前端仅展示。
- * DeepSeek 经 Cloudflare AI Gateway BYOK 转发（观测 / 限流 / 预算）；Worker 不持 DeepSeek 钥匙。
+ * 默认 hosted chat 走 DeepInfra OpenAI 兼容 API（`AI_PROVIDER=deepinfra`）。
+ * 回滚：`AI_PROVIDER=deepseek` + DeepSeek 经 Cloudflare AI Gateway BYOK（Worker 不持 DeepSeek 钥匙）。
  */
 
-/** 默认托管模型 */
-export const AI_HOSTED_DEFAULT_MODEL = 'deepseek-flash'
+/** 默认托管模型（与 wrangler `AI_HOSTED_MODEL`、DeepInfra 目录名对齐） */
+export const AI_HOSTED_DEFAULT_MODEL = 'deepseek-ai/DeepSeek-V4.1-Flash-1214'
+
+/** DeepInfra OpenAI 兼容 Chat Completions 端点 */
+export const DEEPINFRA_OPENAI_CHAT_COMPLETIONS_URL =
+  'https://api.deepinfra.com/v1/openai/chat/completions'
 
 /** 登录 Free：每月 Clue LLM 次数（Normative 起步值） */
 // 开发期临时放大（2026-12-19）；上线前恢复 60
@@ -63,6 +68,22 @@ export type HostedQuotaEnv = {
  */
 export function isDeepSeekAiGatewayEnabled(env: DeepSeekEndpointEnv): boolean {
   return Boolean(env.AI_GATEWAY_ACCOUNT_ID?.trim() && env.AI_GATEWAY_ID?.trim())
+}
+
+export type HostedLlmProviderLogEnv = DeepSeekEndpointEnv & {
+  AI_PROVIDER?: string
+}
+
+/**
+ * 结构化日志：仅 deepseek 回滚路径且 Gateway 已配时为 true。
+ * DeepInfra 直连不得误报 viaAiGateway。
+ */
+export function resolveHostedLlmViaAiGatewayForLog(env: HostedLlmProviderLogEnv): boolean {
+  const provider = (env.AI_PROVIDER ?? 'deepinfra').trim().toLowerCase()
+  if (provider !== 'deepseek') {
+    return false
+  }
+  return isDeepSeekAiGatewayEnabled(env)
 }
 
 /**

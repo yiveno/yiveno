@@ -74,9 +74,8 @@ export type Env = Cloudflare.Env & {
   AI_EXTRACT_PRO_DAILY_CAP?: string
   AI_EXTRACT_PRO_MONTHLY_QUOTA?: string
   /**
-   * 聊天补全 Provider：deepseek（默认）| gateway-compat。
+   * 聊天补全 Provider：deepinfra（默认）| deepseek（Gateway BYOK 回滚）| gateway-compat。
    * 未知值 → 503 ai_provider_unsupported。换厂商时加 adapter + 改此变量，业务 handler 不改。
-   * 生产默认保持 deepseek；gateway-compat 仅作可插拔证明 / 本地切换。
    */
   AI_PROVIDER?: string
   /**
@@ -98,6 +97,10 @@ export type Env = Cloudflare.Env & {
    * deepseek 原生路径改用 `CF_AIG_RUN_TOKEN`，不再读本键。
    */
   AI_GATEWAY_TOKEN?: string
+  /**
+   * DeepInfra API key（`AI_PROVIDER=deepinfra` 必需；生产 Worker secret）。
+   */
+  DEEPINFRA_API_KEY?: string
   /**
    * DeepSeek API key（可选；仅 `AI_PROVIDER=gateway-compat` 且模型前缀 deepseek/）。
    * deepseek 原生 adapter 经 Gateway BYOK，不读本键。

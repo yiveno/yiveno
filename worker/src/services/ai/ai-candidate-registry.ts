@@ -36,8 +36,8 @@ export type AiCandidatePaidPricePer1M = {
 export type AiCandidateEntry = {
   /** 稳定候选 id（如 deepseek-flash） */
   candidateId: string
-  /** deepseek | gateway-compat */
-  providerId: 'deepseek' | 'gateway-compat'
+  /** deepinfra | deepseek | gateway-compat */
+  providerId: 'deepinfra' | 'deepseek' | 'gateway-compat'
   /** compat 时的厂商前缀 */
   compatVendor?: 'deepseek' | 'openai' | 'google-ai-studio' | 'groq'
   /**
@@ -66,6 +66,7 @@ export type AiCandidateEntry = {
  * 与 gateway-compat / deepseek adapter 读取的 Secret 对齐。
  */
 export const AI_CANDIDATE_KNOWN_API_KEY_ENV_NAMES = [
+  'DEEPINFRA_API_KEY',
   'CF_AIG_RUN_TOKEN',
   'DEEPSEEK_API_KEY', // gateway-compat deepseek/ 前缀仍可读；原生 deepseek 用 CF_AIG_RUN_TOKEN
   'OPENAI_API_KEY',

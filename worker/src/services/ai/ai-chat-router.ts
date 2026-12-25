@@ -27,6 +27,7 @@ import {
   reserveFloorForTask,
   type AiRoutingSnapshotMap
 } from './ai-routing-policy'
+import { deepinfraAiChatProvider } from './deepinfra-ai-chat-provider'
 import { deepseekAiChatProvider } from './deepseek-ai-chat-provider'
 import { gatewayCompatAiChatProvider } from './gateway-compat-ai-chat-provider'
 import { resolveQuotaLedger, type QuotaLedgerPort } from './quota-ledger-client'
@@ -117,6 +118,8 @@ export function defaultResolveProviderForCandidate(
   providerId: AiCandidateEntry['providerId']
 ): AiChatProvider {
   switch (providerId) {
+    case 'deepinfra':
+      return deepinfraAiChatProvider
     case 'deepseek':
       return deepseekAiChatProvider
     case 'gateway-compat':
