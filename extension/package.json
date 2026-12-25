@@ -45,6 +45,7 @@
     "portrait-cluster:eval": "bun scripts/portrait-cluster-eval.mjs",
     "probe-eval:export-fixture": "bun scripts/export-probe-eval-fixture.mjs",
     "retrieval-ablation:real": "bun scripts/run-retrieval-ablation-real.mjs",
+    "privacy-hosting:eval-batch0": "bun scripts/privacy-hosting-eval-batch0.mjs",
     "i18n:check": "bun scripts/check-i18n-keys.mjs",
     "clean": "bun scripts/clean-dist.cjs",
     "knip": "bun ../scripts/run-knip.mjs",
