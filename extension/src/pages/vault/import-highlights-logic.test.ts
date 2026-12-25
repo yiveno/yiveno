@@ -6,10 +6,16 @@ import {
   canConfirmImportPreview,
   createEmptyParseAccumulator,
   formatImportPreviewSampleLine,
+  IMPORT_HIGHLIGHTS_FILE_ACCEPT,
   resolvePhaseAfterFiles
 } from '@/pages/vault/import-highlights-logic'
 
 describe('import-highlights-logic', () => {
+  it('IMPORT_HIGHLIGHTS_FILE_ACCEPT：纯扩展名、无 MIME 斜杠', () => {
+    expect(IMPORT_HIGHLIGHTS_FILE_ACCEPT).toBe('.zip,.md,.markdown,.txt,.csv,.json,.html,.htm')
+    expect(IMPORT_HIGHLIGHTS_FILE_ACCEPT).not.toMatch(/\//u)
+  })
+
   it('多文件全读失败 → error', () => {
     const acc = createEmptyParseAccumulator()
     acc.fileReadErrors.push({ fileName: 'a.md', message: 'import_empty_input' })

@@ -129,5 +129,6 @@ export function canConfirmImportPreview(preview: ImportPreviewResult | null): bo
   return preview != null && preview.newCount > 0
 }
 
+/** macOS 文件面板：仅扩展名，勿混 MIME（UTI 过滤会丢扩展名项）。 */
 export const IMPORT_HIGHLIGHTS_FILE_ACCEPT =
-  '.zip,.md,.markdown,.txt,.csv,.json,.html,text/plain,text/markdown,text/csv,application/json,text/html' as const
+  '.zip,.md,.markdown,.txt,.csv,.json,.html,.htm' as const
