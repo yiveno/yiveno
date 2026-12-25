@@ -112,6 +112,7 @@ describe('bindScrollingScrollbarIndicator', () => {
     document.dispatchEvent(
       new PointerEvent('pointermove', { clientX: 290, clientY: 50, bubbles: true })
     )
+    vi.advanceTimersByTime(16)
     expect(getScrollbarPhaseForTest(scroller)).toBe('fading')
     expect(scroller.classList.contains(SCROLLING_SCROLLBAR_FADING_CLASS)).toBe(true)
 
@@ -144,6 +145,7 @@ describe('bindScrollingScrollbarIndicator', () => {
     document.dispatchEvent(
       new PointerEvent('pointermove', { clientX: 290, clientY: 50, bubbles: true })
     )
+    vi.advanceTimersByTime(16)
     expect(scroller.classList.contains(SCROLLING_SCROLLBAR_CLASS)).toBe(true)
     expect(getScrollbarPhaseForTest(scroller)).toBe('scrolling')
 
@@ -154,6 +156,7 @@ describe('bindScrollingScrollbarIndicator', () => {
     document.dispatchEvent(
       new PointerEvent('pointermove', { clientX: 10, clientY: 50, bubbles: true })
     )
+    vi.advanceTimersByTime(16)
     expect(getScrollbarPhaseForTest(scroller)).toBe('dwelling')
     vi.advanceTimersByTime(SCROLLING_SCROLLBAR_HIDE_MS)
     expect(getScrollbarPhaseForTest(scroller)).toBe('fading')
@@ -171,10 +174,52 @@ describe('bindScrollingScrollbarIndicator', () => {
     document.dispatchEvent(
       new PointerEvent('pointermove', { clientX: 10, clientY: 50, bubbles: true })
     )
+    vi.advanceTimersByTime(16)
     vi.advanceTimersByTime(SCROLLING_SCROLLBAR_HIDE_MS + 50)
     expect(scroller.classList.contains(SCROLLING_SCROLLBAR_CLASS)).toBe(true)
     document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
     vi.advanceTimersByTime(SCROLLING_SCROLLBAR_HIDE_MS + SCROLLING_SCROLLBAR_FADE_MS + 50)
     expect(scroller.classList.contains(SCROLLING_SCROLLBAR_CLASS)).toBe(false)
+  })
+
+  it('同帧多次 pointermove 至多一次布局读（getBoundingClientRect）', () => {
+    const rectSpy = vi.spyOn(scroller, 'getBoundingClientRect')
+    vi.spyOn(document, 'elementFromPoint').mockReturnValue(scroller)
+    for (let i = 0; i < 8; i += 1) {
+      document.dispatchEvent(
+        new PointerEvent('pointermove', { clientX: 290, clientY: 50, bubbles: true })
+      )
+    }
+    expect(rectSpy).toHaveBeenCalledTimes(0)
+    vi.advanceTimersByTime(16)
+    expect(rectSpy).toHaveBeenCalledTimes(1)
+    expect(scroller.classList.contains(SCROLLING_SCROLLBAR_CLASS)).toBe(true)
+  })
+
+  it('无 scrollend 时仍经 dwell 淡出退类', () => {
+    unbind?.()
+    const win = globalThis as typeof globalThis & { onscrollend?: unknown }
+    const had = Object.prototype.hasOwnProperty.call(win, 'onscrollend')
+    const prev = win.onscrollend
+    // 模拟无 scrollend 能力：绑定前去掉 onscrollend
+    Reflect.deleteProperty(win, 'onscrollend')
+    unbind = bindScrollingScrollbarIndicator(document)
+
+    scroller.dispatchEvent(new Event('scroll', { bubbles: true }))
+    vi.advanceTimersByTime(16)
+    // 故意不派发 scrollend
+    expect(getScrollbarPhaseForTest(scroller)).toBe('dwelling')
+    expect(scroller.classList.contains(SCROLLING_SCROLLBAR_CLASS)).toBe(true)
+
+    vi.advanceTimersByTime(SCROLLING_SCROLLBAR_HIDE_MS + SCROLLING_SCROLLBAR_FADE_MS + 50)
+    expect(getScrollbarPhaseForTest(scroller)).toBe('idle')
+    expect(scroller.classList.contains(SCROLLING_SCROLLBAR_CLASS)).toBe(false)
+
+    unbind?.()
+    unbind = null
+    if (had) {
+      win.onscrollend = prev
+    }
+    unbind = bindScrollingScrollbarIndicator(document)
   })
 })

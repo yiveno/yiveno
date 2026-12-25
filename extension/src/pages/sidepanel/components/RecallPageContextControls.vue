@@ -427,8 +427,6 @@ watch(
 .page-context__panel {
   inset: auto anchor(right) calc(anchor(top) + var(--space-2xs)) anchor(left);
   inset: auto;
-  display: flex;
-  flex-direction: column;
   gap: var(--space-xs);
   width: auto;
   max-width: none;
@@ -444,12 +442,14 @@ watch(
   box-shadow: var(--shadow-menu);
 }
 
-.page-context__panel::backdrop {
-  background: var(--overlay-scrim);
+/* 基座禁 display；仅 [open] 设 flex（与 AppModal / popover-dialog-base-display 契约一致） */
+.page-context__panel[open] {
+  display: flex;
+  flex-direction: column;
 }
 
-.page-context__panel:not([open]) {
-  display: none;
+.page-context__panel::backdrop {
+  background: var(--overlay-scrim);
 }
 
 .page-context__dismiss {

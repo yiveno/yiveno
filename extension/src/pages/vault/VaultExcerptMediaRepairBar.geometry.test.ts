@@ -15,6 +15,8 @@ import {
   getExcerptMediaRepairProgress,
   startExcerptMediaRepair
 } from '@/infrastructure/messaging/background-client'
+import { EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY } from '@/infrastructure/storage/excerpt-media-repair-inventory-cache-key'
+import { MEMORY_VAULT_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-vault-revision-key'
 
 vi.mock('@/infrastructure/messaging/background-client', () => ({
   getExcerptMediaRepairInventory: vi.fn(),
@@ -34,9 +36,6 @@ vi.mock('@/infrastructure/i18n/t', () => ({
 const inventoryMock = vi.mocked(getExcerptMediaRepairInventory)
 const progressMock = vi.mocked(getExcerptMediaRepairProgress)
 const startMock = vi.mocked(startExcerptMediaRepair)
-
-const EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY = 'yiveno.excerptMediaRepairInventoryCache'
-const MEMORY_VAULT_REVISION_LOCAL_KEY = 'yiveno.memoryVaultRevision'
 
 type StorageChangedHandler = (
   changes: { [key: string]: chrome.storage.StorageChange },

@@ -5,7 +5,8 @@
  * - 淡出中：忽略邻近；新 scroll 可回到 scrolling（持续显形，非「亮一下再隐」）
  * - 邻近区：仅 idle → scrolling 唤醒；dwelling/fading 不重复加类
  * - 淡出：宿主 CSS 变量分步降透明（webkit 伪元素 transition 不可靠）
- * - scroll：rAF 合并；passive；有 scrollend 时停滚后再开停留计时
+ * - scroll：rAF 合并；passive；有 scrollend 时停滚后再开停留；无则 rAF 后 dwell 兜底
+ * - pointermove：rAF 合批；同帧查找缓存，避免每事件同步回流
  */
 
 /** 细档显形 class（与 scrollbar.css 一致） */
@@ -327,8 +328,34 @@ export function bindScrollingScrollbarIndicator(root: ParentNode = document): ()
     scheduleDwell(target, held)
   }
 
-  const onPointerMove = (event: PointerEvent): void => {
-    const raw = findProximityScrollContainer(event.clientX, event.clientY)
+  /**
+   * 指针邻近查找：move 经 rAF 合批；同坐标缓存供 down 复用。
+   * 保证单帧多次 move/down 至多一次 findProximityScrollContainer（布局读）。
+   */
+  let pendingPointer: { x: number; y: number } | null = null
+  let pointerRaf = 0
+  let cachedLookupX = Number.NaN
+  let cachedLookupY = Number.NaN
+  let cachedLookupEl: Element | null = null
+  let lookupCacheValid = false
+
+  const lookupProximityCached = (clientX: number, clientY: number): Element | null => {
+    if (lookupCacheValid && cachedLookupX === clientX && cachedLookupY === clientY) {
+      return cachedLookupEl
+    }
+    cachedLookupEl = findProximityScrollContainer(clientX, clientY)
+    cachedLookupX = clientX
+    cachedLookupY = clientY
+    lookupCacheValid = true
+    return cachedLookupEl
+  }
+
+  const invalidatePointerLookupCache = (): void => {
+    lookupCacheValid = false
+  }
+
+  const applyProximityFromPoint = (clientX: number, clientY: number): void => {
+    const raw = lookupProximityCached(clientX, clientY)
     // 淡出中忽略邻近（不得 held 卡住淡出，也不得重新加亮）
     const next = raw && getPhase(raw) !== 'fading' ? raw : null
     if (next === proximityEl) {
@@ -359,11 +386,42 @@ export function bindScrollingScrollbarIndicator(root: ParentNode = document): ()
     }
   }
 
+  const flushPointerBatch = (): void => {
+    pointerRaf = 0
+    if (!pendingPointer) {
+      return
+    }
+    const { x, y } = pendingPointer
+    pendingPointer = null
+    // 新帧开始：旧缓存作废，本帧合批只查一次
+    invalidatePointerLookupCache()
+    applyProximityFromPoint(x, y)
+  }
+
+  const onPointerMove = (event: PointerEvent): void => {
+    pendingPointer = { x: event.clientX, y: event.clientY }
+    if (pointerRaf !== 0) {
+      return
+    }
+    pointerRaf = requestAnimationFrame(flushPointerBatch)
+  }
+
   const onPointerDown = (event: PointerEvent): void => {
     if (event.button !== 0) {
       return
     }
-    const near = findProximityScrollContainer(event.clientX, event.clientY)
+    // 按下须同步响应：先落地未刷的 move（同坐标复用缓存），再处理 down
+    if (pointerRaf !== 0) {
+      cancelAnimationFrame(pointerRaf)
+      pointerRaf = 0
+      if (pendingPointer) {
+        const { x, y } = pendingPointer
+        pendingPointer = null
+        invalidatePointerLookupCache()
+        applyProximityFromPoint(x, y)
+      }
+    }
+    const near = lookupProximityCached(event.clientX, event.clientY)
     if (!near) {
       return
     }
@@ -412,7 +470,12 @@ export function bindScrollingScrollbarIndicator(root: ParentNode = document): ()
       cancelAnimationFrame(scrollRaf)
       scrollRaf = 0
     }
+    if (pointerRaf !== 0) {
+      cancelAnimationFrame(pointerRaf)
+      pointerRaf = 0
+    }
     pendingScrollTargets.clear()
+    pendingPointer = null
     root.removeEventListener('scroll', onScroll, scrollListenerOpts)
     if (useScrollEnd) {
       root.removeEventListener('scrollend', onScrollEnd, scrollListenerOpts)

@@ -32,6 +32,7 @@ import {
   captureAccountSessionContext,
   shouldDiscardStaleSessionWrite
 } from '@/infrastructure/auth/session-epoch-guard'
+import { resolveAccountContext } from '@/infrastructure/data-service/account-context-service'
 import { getDataServiceApiEnv } from '@/infrastructure/data-service/api-env'
 import {
   clearCacheEnvelope,
@@ -225,9 +226,7 @@ export async function isProActiveFromSnapshot(): Promise<boolean> {
   if (!isSubscriptionSnapshotFresh(snapshot)) {
     try {
       // 敏感门禁：不认 maxStale 旧值；经 account.context 强制刷新（闭集 reason）
-      // 动态 import：避免与 account-context-service 顶层循环依赖（infrastructure，非 SW 禁动态 import 面）
-      const { resolveAccountContext } =
-        await import('@/infrastructure/data-service/account-context-service')
+      // 静态 import：破环靠 account-context → subscription 单向副作用；禁动态 import（SW preload-helper）
       const resolved = await resolveAccountContext({
         force: true,
         forceReason: 'sensitive_gate_check',

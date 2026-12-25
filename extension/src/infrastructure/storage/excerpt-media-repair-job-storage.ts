@@ -4,8 +4,9 @@
  */
 
 import type { MemoryMediaFailureCode } from '@/infrastructure/indexeddb/memory-media-types'
+import { EXCERPT_MEDIA_REPAIR_JOB_KEY } from '@/infrastructure/storage/excerpt-media-repair-job-key'
 
-export const EXCERPT_MEDIA_REPAIR_JOB_KEY = 'yiveno.excerptMediaRepairJob' as const
+export { EXCERPT_MEDIA_REPAIR_JOB_KEY }
 
 export type ExcerptMediaRepairJobStatus =
   | 'running' // 进行中

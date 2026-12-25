@@ -343,6 +343,15 @@ function bindCapObservers(): void {
     if (el.parentElement) capResizeObserver.observe(el.parentElement)
     const head = el.querySelector('.detail-note-head')
     if (head) capResizeObserver.observe(head)
+    // measureMinCapHeight 读条目 / 空态高度：须观察，否则仅骨架→实条时 RO 不触发
+    const scroll = scrollRef.value
+    if (scroll) {
+      for (const node of scroll.querySelectorAll(
+        '.detail-note-item, .detail-note-empty, .detail-note-loading'
+      )) {
+        capResizeObserver.observe(node)
+      }
+    }
   }
   // 上方正文变高 / 图片撑开 → reading 尺寸变
   const reading = el?.closest('.detail-reading') ?? null
@@ -844,6 +853,8 @@ watch(
 
 watch(visibleEntries, () => {
   void nextTick(() => {
+    // 条目/空态节点换批后重绑 RO，供 measureMinCapHeight 读高
+    bindCapObservers()
     measureOverflows()
     scheduleMeasureCap()
   })

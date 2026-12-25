@@ -3,8 +3,9 @@
  * 与 vaultRevision + 媒体 meta 指纹绑定；摘录增删或图入本机后失效。
  */
 
-export const EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY =
-  'yiveno.excerptMediaRepairInventoryCache' as const
+import { EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY } from '@/infrastructure/storage/excerpt-media-repair-inventory-cache-key'
+
+export { EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY }
 
 /** 媒体 meta 指纹（blobCount + totalBytes + updatedAt）。 */
 export type ExcerptMediaRepairMediaMetaFingerprint = {

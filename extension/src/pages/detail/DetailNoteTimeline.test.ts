@@ -454,6 +454,9 @@ describe('DetailNoteTimeline 行为', () => {
     expect(SOURCE).toContain('measureMinCapHeight')
     expect(SOURCE).toContain('bindCapObservers')
     expect(SOURCE).toContain('ResizeObserver')
+    expect(SOURCE).toMatch(
+      /bindCapObservers[\s\S]*?\.detail-note-item,\s*\.detail-note-empty,\s*\.detail-note-loading/
+    )
     expect(SOURCE).toContain('onAboveContentLoad')
     expect(SOURCE).toContain('bottomSlackPx')
     expect(SOURCE).toContain('pageOverflowPx')

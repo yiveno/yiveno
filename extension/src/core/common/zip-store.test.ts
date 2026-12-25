@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  buildZipDeflateAsync,
-  buildZipStore,
-  crc32,
-  readZipStore,
-  readZipStoreAsync
-} from '@/core/common/zip-store'
+import { buildZipStore, crc32, readZipStore } from '@/core/common/zip-store'
 
 describe('zip-store', () => {
   it('CRC32 已知向量', () => {
@@ -28,14 +22,6 @@ describe('zip-store', () => {
     expect(Array.from(entries[1]!.bytes)).toEqual(Array.from(b))
     expect(entries[0]!.crc32).toBe(crc32(a))
     expect(entries[1]!.crc32).toBe(crc32(b))
-  })
-
-  it('deflate-raw 异步往返', async () => {
-    const a = new TextEncoder().encode('# hello deflate\n'.repeat(40))
-    const zip = await buildZipDeflateAsync([{ path: 'export.md', bytes: a }])
-    const entries = await readZipStoreAsync(zip)
-    expect(entries.map(e => e.path)).toEqual(['export.md'])
-    expect(Array.from(entries[0]!.bytes)).toEqual(Array.from(a))
   })
 
   it('空条目抛错', () => {

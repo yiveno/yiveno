@@ -12,6 +12,8 @@ import {
   getExcerptMediaRepairProgress,
   startExcerptMediaRepair
 } from '@/infrastructure/messaging/background-client'
+import { EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY } from '@/infrastructure/storage/excerpt-media-repair-inventory-cache-key'
+import { EXCERPT_MEDIA_REPAIR_JOB_KEY } from '@/infrastructure/storage/excerpt-media-repair-job-key'
 import { MEMORY_VAULT_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-vault-revision-key'
 import { logger } from '@/infrastructure/logging/logger'
 import AppButton from '@/ui/AppButton.vue'
@@ -21,10 +23,6 @@ import AppLinearProgress from '@/ui/AppLinearProgress.vue'
 import AppSpinner from '@/ui/AppSpinner.vue'
 
 defineOptions({ name: 'VaultExcerptMediaRepairBar' })
-
-/** 与 infrastructure/storage 同字面；UI 只听 key，禁直连 storage 模块（层依赖）。 */
-const EXCERPT_MEDIA_REPAIR_JOB_KEY = 'yiveno.excerptMediaRepairJob'
-const EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY = 'yiveno.excerptMediaRepairInventoryCache'
 
 type Phase = 'idle' | 'running' | 'summary'
 

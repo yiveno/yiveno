@@ -675,6 +675,16 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
   },
   {
     from: 'pages/vault/VaultExcerptMediaRepairBar.vue',
+    to: 'infrastructure/storage/excerpt-media-repair-inventory-cache-key',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/vault/VaultExcerptMediaRepairBar.vue',
+    to: 'infrastructure/storage/excerpt-media-repair-job-key',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/vault/VaultExcerptMediaRepairBar.vue',
     to: 'infrastructure/storage/memory-vault-revision-key',
     tier: '随改动收敛'
   },

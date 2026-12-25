@@ -12,21 +12,14 @@ const SCAN_ROOTS = [join(REPO_ROOT, 'extension/src'), join(REPO_ROOT, 'website/s
 
 const SKIP_DIR_NAMES = new Set(['node_modules', 'dist', 'dist-prod'])
 
-/** 豁免：基座仍写了非 none display，但本批不改或有独立理由。 */
+/** 豁免：基座仍写了非 none display，但本批不改或有独立理由。空 = 无豁免。 */
 const EXEMPTIONS: ReadonlyArray<{
   /** 相对仓根路径 */
   rel: string
   /** 选择器片段（用于匹配命中行） */
   selectorIncludes: string
   reason: string
-}> = [
-  {
-    rel: 'extension/src/pages/sidepanel/components/RecallPageContextControls.vue',
-    selectorIncludes: '.page-context__panel',
-    reason:
-      '本批 In 未列页上下文 dialog；现靠 :not([open]){display:none} 补偿关闭态；后批收口为仅 [open] 设 display'
-  }
-]
+}> = []
 
 type Violation = {
   rel: string
@@ -183,5 +176,19 @@ describe('popover/dialog 基座 display 契约', () => {
       open,
       open.map(v => `${v.rel} :: ${v.selector} { display: ${v.display} }`).join('\n')
     ).toEqual([])
+  })
+
+  it('RecallPageContextControls：基座无 display，仅 [open] 设 flex；无 :not([open]) 补偿', () => {
+    const rel = 'extension/src/pages/sidepanel/components/RecallPageContextControls.vue'
+    const source = readFileSync(join(REPO_ROOT, rel), 'utf8')
+    const style = extractStyleText(source, rel)
+    const rules = parseDisplayRules(style)
+    const base = rules.filter(r => r.selector.trim() === '.page-context__panel')
+    const open = rules.filter(r => r.selector.includes('.page-context__panel[open]'))
+    const notOpen = rules.filter(r => r.selector.includes(':not([open])'))
+    expect(base.every(r => r.display === 'none' || !r.display)).toBe(true)
+    expect(base).toEqual([])
+    expect(open.some(r => r.display.includes('flex'))).toBe(true)
+    expect(notOpen).toEqual([])
   })
 })

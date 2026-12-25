@@ -41,6 +41,10 @@ import {
 } from '@/infrastructure/identity/device-session-service'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import {
+  enforceSyncRequiresPro,
+  notifySubscriptionChanged
+} from '@/infrastructure/identity/subscription-service'
+import {
   AccountContextHttpError,
   fetchAccountContext
 } from '@/infrastructure/data-service/account-context-api-client'
@@ -368,8 +372,7 @@ async function persistContextEnvelopes(
     ) {
       // 裸 key 已废弃直读；订阅以 account.subscription 信封为准（上方已写）
       await removeChromeStorageLocal(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY)
-      const { enforceSyncRequiresPro, notifySubscriptionChanged } =
-        await import('@/infrastructure/identity/subscription-service')
+      // 静态 import subscription-service（与 isProActiveFromSnapshot→resolve 反向依赖成环但仅函数体互调；禁动态 import / preload-helper）
       await enforceSyncRequiresPro()
       // 恢复 Pro/Free 切换后 completer 重挂
       notifySubscriptionChanged({
