@@ -37,6 +37,8 @@ export const STORAGE_KEYS = {
   EMBED_TRANSIENT_BREAKER: 'yiveno.embedTransientBreaker',
   PORTRAIT_CLUSTER_CACHE: 'yiveno.portraitClusterCache',
   PORTRAIT_NARRATIVE_CACHE: 'yiveno.portraitNarrativeCache',
+  /** LLM 理解层 parse 缓存（chrome.storage.session；SW 休眠可 hydrate） */
+  LLM_PARSE_CACHE: 'yiveno.llmParseCache',
   USER_SETTINGS: 'yiveno.userSettings',
   COLOR_MODE_PREFERENCE: 'yiveno.colorModePreference',
   ACCENT_PREFERENCE: 'yiveno.accentPreference',
@@ -77,6 +79,11 @@ export const STORAGE_KEY_INVENTORY: readonly StorageKeyInventoryEntry[] = Object
   { key: STORAGE_KEYS.EMBED_TRANSIENT_BREAKER, clearOnSignOut: true },
   { key: STORAGE_KEYS.PORTRAIT_CLUSTER_CACHE, clearOnSignOut: true },
   { key: STORAGE_KEYS.PORTRAIT_NARRATIVE_CACHE, clearOnSignOut: true },
+  {
+    key: STORAGE_KEYS.LLM_PARSE_CACHE,
+    clearOnSignOut: true,
+    note: 'LLM parse session 缓存；退登/换号清'
+  },
   { key: STORAGE_KEYS.USER_SETTINGS, clearOnSignOut: false, note: '设备级设置' },
   { key: STORAGE_KEYS.COLOR_MODE_PREFERENCE, clearOnSignOut: false },
   { key: STORAGE_KEYS.ACCENT_PREFERENCE, clearOnSignOut: false },

@@ -91,7 +91,7 @@ export const ACCOUNT_SCOPED_CACHE_CLEARERS: readonly AccountScopedCacheClearer[]
   },
   {
     id: 'llmParseCache',
-    storageKeys: [],
+    storageKeys: [STORAGE_KEYS.LLM_PARSE_CACHE],
     clear: () => {
       clearLlmParseCache()
     }

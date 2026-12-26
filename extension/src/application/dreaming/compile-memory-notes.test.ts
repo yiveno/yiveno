@@ -13,6 +13,19 @@ vi.mock('@/application/dreaming/dreaming-llm-client', () => ({
   requestDreamingCompileBatch: vi.fn()
 }))
 
+/** 既有编译测默认门控开；可翻 false 测空转。仓内无独立 dreaming compile dev 开关。 */
+const dreamingGate = vi.hoisted(() => ({ preferReadEnabled: true }))
+
+vi.mock('@/core/dreaming/dreaming-constants', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/core/dreaming/dreaming-constants')>()
+  return {
+    ...actual,
+    get DREAMING_PREFER_READ_ENABLED() {
+      return dreamingGate.preferReadEnabled
+    }
+  }
+})
+
 vi.mock('@/infrastructure/identity/worker-api-access-token', () => ({
   getWorkerApiAccessToken: vi.fn(async () => 'tok')
 }))
@@ -66,6 +79,7 @@ vi.mock('@/application/dreaming/schedule-proposition-embeddings', () => ({
 }))
 
 import { requestDreamingCompileBatch } from '@/application/dreaming/dreaming-llm-client'
+import { embedPropositionsForWrittenNotes } from '@/application/dreaming/schedule-proposition-embeddings'
 import {
   compileMemoryNotesTick,
   DREAMING_COMPILE_NOTE_MAX_CHARS,
@@ -107,6 +121,7 @@ function makeStaleNote(sourceId: string, sourceUpdatedAt: string): MemoryNoteRec
 describe('compile-memory-notes', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    dreamingGate.preferReadEnabled = true
     resetCompileMemoryNotesTickInFlightForTests()
     vi.mocked(getUserSettings).mockResolvedValue({
       aiFeaturesEnabled: true
@@ -117,6 +132,25 @@ describe('compile-memory-notes', () => {
     vi.mocked(memoryNotesRepository.deleteBySource).mockResolvedValue(0)
     vi.mocked(memoryNoteEmbeddingRepository.deleteBySource).mockResolvedValue(0)
     vi.mocked(memoryNotesRepository.putProposition).mockResolvedValue(null)
+  })
+
+  it('DREAMING_PREFER_READ_ENABLED=false 时空转且不调 LLM/embedder', async () => {
+    dreamingGate.preferReadEnabled = false
+    const result = await compileMemoryNotesTick()
+    expect(result).toEqual({
+      skipped: true,
+      reason: 'prefer_read_disabled',
+      processedSources: 0,
+      failedSources: 0,
+      writtenPropositions: 0,
+      deferred: false,
+      dreamRunId: null,
+      restartedRunForRetry: false
+    })
+    expect(requestDreamingCompileBatch).not.toHaveBeenCalled()
+    expect(embedPropositionsForWrittenNotes).not.toHaveBeenCalled()
+    expect(getUserSettings).not.toHaveBeenCalled()
+    expect(getWorkerApiAccessToken).not.toHaveBeenCalled()
   })
 
   it('aiFeaturesEnabled=false 时跳过且不调 LLM', async () => {

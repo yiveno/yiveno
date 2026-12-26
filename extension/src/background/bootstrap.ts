@@ -49,6 +49,7 @@ import { getUserSettings } from '@/infrastructure/settings/user-settings-service
 import { logger } from '@/infrastructure/logging/logger'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { installNlgGateMetricsChromeStorage } from '@/infrastructure/storage/nlg-gate-metrics-storage'
+import { installLlmParseCacheSessionPersist } from '@/infrastructure/storage/llm-parse-cache-session-storage'
 import { logChromeStorageQuotaSample } from '@/infrastructure/storage/chrome-storage-quota'
 import type { UserSettings } from '@/core/settings/user-settings'
 
@@ -181,6 +182,9 @@ async function bootstrapDeferred(settings: UserSettings): Promise<void> {
   })
   void installNlgGateMetricsChromeStorage().catch(error => {
     logger.warn('Background', 'NLG 门禁度量落盘接线失败（静默）', error)
+  })
+  void installLlmParseCacheSessionPersist().catch(error => {
+    logger.warn('Background', 'LLM parse 缓存 session 接线失败（静默）', error)
   })
   void logChromeStorageQuotaSample('bootstrap')
 }

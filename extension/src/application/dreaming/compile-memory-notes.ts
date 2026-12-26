@@ -13,7 +13,8 @@ import {
   DREAMING_ALARM_PERIOD_MINUTES,
   DREAMING_COMPILE_BATCH_SIZE,
   DREAMING_COMPILE_MAX_BATCHES_PER_TICK,
-  DREAMING_MAX_PROPOSITIONS_PER_SOURCE
+  DREAMING_MAX_PROPOSITIONS_PER_SOURCE,
+  DREAMING_PREFER_READ_ENABLED
 } from '@/core/dreaming/dreaming-constants'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import {
@@ -315,6 +316,13 @@ export function resetCompileMemoryNotesTickInFlightForTests(): void {
 }
 
 async function runCompileMemoryNotesTick(): Promise<CompileMemoryNotesTickResult> {
+  // 优先读未开时编译产出召回主路径不读；空转避免烧远端 LLM + Embedding。
+  // 仓内无独立 dreaming compile dev 开关；仅认 DREAMING_PREFER_READ_ENABLED。
+  if (!DREAMING_PREFER_READ_ENABLED) {
+    logger.info('Dreaming', '编译跳过：DREAMING_PREFER_READ_ENABLED=false')
+    return skippedTickResult('prefer_read_disabled', false)
+  }
+
   const settings = await getUserSettings()
   if (!settings.aiFeaturesEnabled) {
     logger.info('Dreaming', '编译跳过：aiFeaturesEnabled=false')
