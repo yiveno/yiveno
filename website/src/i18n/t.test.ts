@@ -16,8 +16,8 @@ describe('website i18n', () => {
     expect(t('home.hero.title', 'en')).toBe(
       'Bring back the line you saved. Check it against the source.'
     )
-    expect(t('footer.tagline', 'zh_CN')).toBe('· 划下重点，用时带回。')
-    expect(t('footer.tagline', 'en')).toBe('· Highlight what matters.')
+    expect(t('footer.tagline', 'zh_CN')).toBe('带回那一行，对回原文核对。')
+    expect(t('footer.tagline', 'en')).toBe('Bring back the line. Check it against the source.')
     expect(t('footer.faq', 'zh_CN')).toBe('常见问题')
     expect(t('faq.what_is.q', 'zh_CN')).toContain('Yiveno')
     expect(t('home.geo.title_html', 'zh_CN')).toContain('home-kicker-em')

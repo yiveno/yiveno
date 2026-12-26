@@ -154,7 +154,7 @@ export const zh = {
   'footer.faq': '常见问题',
   'footer.privacy': '隐私',
   'footer.terms': '条款',
-  'footer.tagline': '· 划下重点，用时带回。',
+  'footer.tagline': '带回那一行，对回原文核对。',
   'a11y.skip_to_content': '跳到正文',
   /** 长页滚动跳转胶囊（与扩展 ui_scroll_* 同义） */
   ui_scroll_jump_group: '滚动跳转',

@@ -178,7 +178,7 @@ export const en = {
   'footer.faq': 'FAQ',
   'footer.privacy': 'Privacy',
   'footer.terms': 'Terms',
-  'footer.tagline': '· Highlight what matters.',
+  'footer.tagline': 'Bring back the line. Check it against the source.',
   'a11y.skip_to_content': 'Skip to content',
   /** 长页滚动跳转胶囊（与扩展 ui_scroll_* 同义） */
   ui_scroll_jump_group: 'Scroll jump',
