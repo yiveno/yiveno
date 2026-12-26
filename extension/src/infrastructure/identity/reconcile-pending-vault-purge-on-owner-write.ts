@@ -1,5 +1,6 @@
 /**
- * 登录 / 核心 memory_items 写入落盘后，将 owner 从 pending_vault_purge 差集移除。
+ * 登录 / 核心资产（见 OWNER_BUCKET_PURGE_TABLE_REGISTRY · core_asset）写入落盘后，
+ * 将 owner 从 pending_vault_purge 差集移除。
  */
 
 import { removeOwnersFromPendingVaultPurge } from '@/infrastructure/identity/pending-vault-purge-storage'

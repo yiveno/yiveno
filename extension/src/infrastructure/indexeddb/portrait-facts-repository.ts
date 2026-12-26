@@ -7,6 +7,7 @@ import {
   PORTRAIT_FACTS_INDEX_BY_OWNER,
   PORTRAIT_FACTS_STORE
 } from '@/infrastructure/indexeddb/constants'
+import { reconcilePendingVaultPurgeAfterOwnerWrite } from '@/infrastructure/identity/reconcile-pending-vault-purge-on-owner-write'
 import { initializeMemoryDatabase } from '@/infrastructure/indexeddb/memory-db'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import {
@@ -40,7 +41,7 @@ export class PortraitFactsRepository {
   async put(record: PortraitFactRecord): Promise<PortraitFactRecord> {
     await this.ensureReady()
     const parsed = PortraitFactRecordSchema.parse(record)
-    return indexedDBManager.withTransaction(
+    const written = await indexedDBManager.withTransaction(
       PORTRAIT_FACTS_STORE,
       'readwrite',
       async transaction => {
@@ -48,6 +49,8 @@ export class PortraitFactsRepository {
         return parsed
       }
     )
+    reconcilePendingVaultPurgeAfterOwnerWrite(written.ownerId)
+    return written
   }
 
   /** 批量 upsert。 */
@@ -56,12 +59,13 @@ export class PortraitFactsRepository {
     if (records.length === 0) {
       return 0
     }
-    return indexedDBManager.withTransaction(
+    const result = await indexedDBManager.withTransaction(
       PORTRAIT_FACTS_STORE,
       'readwrite',
       async transaction => {
         const store = transaction.objectStore(PORTRAIT_FACTS_STORE)
         let written = 0
+        const owners = new Set<string>()
         for (const record of records) {
           const parsed = PortraitFactRecordSchema.safeParse(record)
           if (!parsed.success) {
@@ -71,11 +75,16 @@ export class PortraitFactsRepository {
             continue
           }
           await requestToPromise(store.put(parsed.data))
+          owners.add(parsed.data.ownerId)
           written += 1
         }
-        return written
+        return { written, owners }
       }
     )
+    for (const ownerId of result.owners) {
+      reconcilePendingVaultPurgeAfterOwnerWrite(ownerId)
+    }
+    return result.written
   }
 
   /** 全表去重 ownerId（登录残留盘点：仅有画像无条目的桶）。 */

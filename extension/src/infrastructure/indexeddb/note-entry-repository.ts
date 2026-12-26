@@ -25,6 +25,7 @@ import {
   NOTE_ENTRIES_INDEX_BY_OWNER_URL_KEY,
   NOTE_ENTRIES_STORE
 } from '@/infrastructure/indexeddb/constants'
+import { reconcilePendingVaultPurgeAfterOwnerWrite } from '@/infrastructure/identity/reconcile-pending-vault-purge-on-owner-write'
 import { initializeMemoryDatabase } from '@/infrastructure/indexeddb/memory-db'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { logger } from '@/infrastructure/logging/logger'
@@ -194,6 +195,7 @@ export class NoteEntryRepository {
     await indexedDBManager.withTransaction(NOTE_ENTRIES_STORE, 'readwrite', async transaction => {
       await requestToPromise(transaction.objectStore(NOTE_ENTRIES_STORE).put(parsed))
     })
+    reconcilePendingVaultPurgeAfterOwnerWrite(parsed.ownerId)
     return parsed
   }
 

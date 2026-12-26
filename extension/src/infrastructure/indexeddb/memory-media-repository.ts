@@ -13,6 +13,7 @@ import {
   MEMORY_MEDIA_REF_INDEX_BY_OWNER_ITEM,
   MEMORY_MEDIA_REF_STORE
 } from '@/infrastructure/indexeddb/constants'
+import { reconcilePendingVaultPurgeAfterOwnerWrite } from '@/infrastructure/identity/reconcile-pending-vault-purge-on-owner-write'
 import { initializeMemoryDatabase } from '@/infrastructure/indexeddb/memory-db'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import {
@@ -336,7 +337,7 @@ export class MemoryMediaRepository {
     if (validated.length === 0) {
       return 0
     }
-    return indexedDBManager.withTransaction(
+    const written = await indexedDBManager.withTransaction(
       MEMORY_MEDIA_REF_STORE,
       'readwrite',
       async transaction => {
@@ -347,6 +348,11 @@ export class MemoryMediaRepository {
         return validated.length
       }
     )
+    const owners = new Set(validated.map(row => row.ownerId))
+    for (const ownerId of owners) {
+      reconcilePendingVaultPurgeAfterOwnerWrite(ownerId)
+    }
+    return written
   }
 
   /**
@@ -429,6 +435,7 @@ export class MemoryMediaRepository {
         } satisfies MemoryMediaMetaRow)
       )
     })
+    reconcilePendingVaultPurgeAfterOwnerWrite(toStore.ownerId)
   }
 
   /** 读 meta；缺失或漂移时游标自愈重算并写回。 */
@@ -930,6 +937,7 @@ export class MemoryMediaRepository {
         await requestToPromise(transaction.objectStore(MEMORY_MEDIA_REF_STORE).put(parsed))
       }
     )
+    reconcilePendingVaultPurgeAfterOwnerWrite(parsed.ownerId)
   }
 
   /**
@@ -1072,7 +1080,7 @@ export class MemoryMediaRepository {
       refs.push(parsed.data)
     }
 
-    return indexedDBManager.withTransaction(
+    const result = await indexedDBManager.withTransaction(
       [...MEDIA_TX_STORES, input.memoryItemStoreName],
       'readwrite',
       async transaction => {
@@ -1135,6 +1143,10 @@ export class MemoryMediaRepository {
         return { committed: true as const }
       }
     )
+    if (result.committed) {
+      reconcilePendingVaultPurgeAfterOwnerWrite(toStore.ownerId)
+    }
+    return result
   }
 
   /**
@@ -1638,7 +1650,7 @@ export class MemoryMediaRepository {
       thumbBytes: null,
       bytesLocalPending: true
     }
-    return indexedDBManager.withTransaction(
+    const outcome = await indexedDBManager.withTransaction(
       [...MEDIA_TX_STORES, input.memoryItemStoreName],
       'readwrite',
       async transaction => {
@@ -1695,6 +1707,10 @@ export class MemoryMediaRepository {
         return 'written' as const
       }
     )
+    if (outcome === 'written') {
+      reconcilePendingVaultPurgeAfterOwnerWrite(input.ref.ownerId)
+    }
+    return outcome
   }
 
   /** 云字节验盘后落库：ref→ready，清 bytesLocalPending，再生缩略图计入 meta。 */
@@ -1751,6 +1767,7 @@ export class MemoryMediaRepository {
         } satisfies MemoryMediaMetaRow)
       )
     })
+    reconcilePendingVaultPurgeAfterOwnerWrite(input.blob.ownerId)
   }
 }
 

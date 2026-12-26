@@ -22,6 +22,7 @@ import {
   parsePropositionIndexFromNoteId,
   type MemoryNoteRecord
 } from '@/core/dreaming/memory-notes-types'
+import { reconcilePendingVaultPurgeAfterOwnerWrite } from '@/infrastructure/identity/reconcile-pending-vault-purge-on-owner-write'
 import { listDistinctOwnerIdsFromStore } from '@/infrastructure/indexeddb/list-distinct-owner-ids'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { logger } from '@/infrastructure/logging/logger'
@@ -151,6 +152,7 @@ export class MemoryNotesRepository {
       await requestToPromise(transaction.objectStore(MEMORY_NOTES_STORE).put(parsed.data))
     })
 
+    reconcilePendingVaultPurgeAfterOwnerWrite(parsed.data.ownerId)
     logger.info('Dreaming', 'Backup 恢复命题已写入', {
       id: parsed.data.id,
       sourceMemoryItemId: parsed.data.sourceMemoryItemId
@@ -240,6 +242,7 @@ export class MemoryNotesRepository {
       await requestToPromise(transaction.objectStore(MEMORY_NOTES_STORE).put(parsed.data))
     })
 
+    reconcilePendingVaultPurgeAfterOwnerWrite(parsed.data.ownerId)
     logger.info('Dreaming', '命题已写入', {
       id: parsed.data.id,
       sourceMemoryItemId: input.sourceMemoryItemId,

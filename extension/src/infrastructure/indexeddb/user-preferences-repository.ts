@@ -18,6 +18,7 @@ import {
   USER_PREFERENCES_INDEX_BY_OWNER,
   USER_PREFERENCES_STORE
 } from '@/infrastructure/indexeddb/constants'
+import { reconcilePendingVaultPurgeAfterOwnerWrite } from '@/infrastructure/identity/reconcile-pending-vault-purge-on-owner-write'
 import { initializeMemoryDatabase } from '@/infrastructure/indexeddb/memory-db'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { logger } from '@/infrastructure/logging/logger'
@@ -224,7 +225,7 @@ export class UserPreferencesRepository {
   async put(record: UserPreferenceRecord): Promise<UserPreferenceRecord> {
     await this.ensureReady()
     const parsed = UserPreferenceRecordSchema.parse(record)
-    return indexedDBManager.withTransaction(
+    const written = await indexedDBManager.withTransaction(
       USER_PREFERENCES_STORE,
       'readwrite',
       async transaction => {
@@ -232,6 +233,8 @@ export class UserPreferencesRepository {
         return parsed
       }
     )
+    reconcilePendingVaultPurgeAfterOwnerWrite(written.ownerId)
+    return written
   }
 
   async putMany(records: readonly UserPreferenceRecord[]): Promise<number> {
@@ -239,12 +242,13 @@ export class UserPreferencesRepository {
     if (records.length === 0) {
       return 0
     }
-    return indexedDBManager.withTransaction(
+    const result = await indexedDBManager.withTransaction(
       USER_PREFERENCES_STORE,
       'readwrite',
       async transaction => {
         const store = transaction.objectStore(USER_PREFERENCES_STORE)
         let written = 0
+        const owners = new Set<string>()
         for (const record of records) {
           const parsed = UserPreferenceRecordSchema.safeParse(record)
           if (!parsed.success) {
@@ -254,11 +258,16 @@ export class UserPreferencesRepository {
             continue
           }
           await requestToPromise(store.put(parsed.data))
+          owners.add(parsed.data.ownerId)
           written += 1
         }
-        return written
+        return { written, owners }
       }
     )
+    for (const ownerId of result.owners) {
+      reconcilePendingVaultPurgeAfterOwnerWrite(ownerId)
+    }
+    return result.written
   }
 
   /**
@@ -266,7 +275,7 @@ export class UserPreferencesRepository {
    */
   async deleteById(ownerId: string, id: string): Promise<boolean> {
     await this.ensureReady()
-    return indexedDBManager.withTransaction(
+    const deleted = await indexedDBManager.withTransaction(
       USER_PREFERENCES_STORE,
       'readwrite',
       async transaction => {
@@ -288,6 +297,10 @@ export class UserPreferencesRepository {
         return true
       }
     )
+    if (deleted) {
+      reconcilePendingVaultPurgeAfterOwnerWrite(ownerId)
+    }
+    return deleted
   }
 
   /** 物理删除单行（create 清残留墓碑 / remap 去重用）。 */
