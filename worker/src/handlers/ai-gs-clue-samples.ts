@@ -243,6 +243,8 @@ export async function handleGsClueSamplesComplete(
       providerId: result.providerId,
       model: result.model || resolveHostedModel(env),
       tokensUsed: result.tokensUsed,
+      promptTokens: result.promptTokens ?? null,
+      completionTokens: result.completionTokens ?? null,
       promptCacheHitTokens: result.promptCacheHitTokens ?? null,
       promptCacheMissTokens: result.promptCacheMissTokens ?? null,
       clueCount: samples.clues.length,

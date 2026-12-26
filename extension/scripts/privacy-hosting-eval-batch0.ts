@@ -293,6 +293,10 @@ export async function callArm(
   const content = typeof message.content === 'string' ? message.content.trim() : ''
   const reasoning =
     typeof message.reasoning_content === 'string' && message.reasoning_content.trim().length > 0
+  const rawUsage = payload.usage as
+    { prompt_tokens_details?: { cached_tokens?: number } } | undefined
+  const nestedCached = rawUsage?.prompt_tokens_details?.cached_tokens
+  const cachedPromptTokens = typeof nestedCached === 'number' ? nestedCached : null
   return {
     ok: response.ok && content.length > 0,
     httpStatus: response.status,
@@ -301,7 +305,7 @@ export async function callArm(
     reasoningContentPresent: reasoning,
     thinkTagInContent: thinkTagsInContent(content),
     usage,
-    cachedPromptTokens: null,
+    cachedPromptTokens,
     error: response.ok ? undefined : `http_${response.status}`
   }
 }

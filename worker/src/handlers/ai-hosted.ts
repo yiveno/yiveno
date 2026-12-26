@@ -349,6 +349,10 @@ export async function handleHostedComplete(
         providerId: result.providerId,
         latencyMs: Date.now() - startedAt,
         tokensUsed: result.tokensUsed ?? null,
+        promptTokens: result.promptTokens ?? null,
+        completionTokens: result.completionTokens ?? null,
+        promptCacheHitTokens: result.promptCacheHitTokens ?? null,
+        promptCacheMissTokens: result.promptCacheMissTokens ?? null,
         textLength: result.text.length,
         outcome: 'ok'
       })

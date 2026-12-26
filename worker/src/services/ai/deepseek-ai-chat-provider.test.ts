@@ -37,6 +37,50 @@ function okResponse(
 
 const GATEWAY_URL = 'https://gateway.ai.cloudflare.com/v1/acc-test/yiveno/deepseek/chat/completions'
 
+describe('deepseekAiChatProvider · 斜杠模型名回退', () => {
+  test('DeepInfra 斜杠模型名 → body.model=deepseek-flash', async () => {
+    let capturedBody = ''
+    const fetchMock = mock(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      capturedBody = String(init?.body ?? '')
+      return okResponse('slash-fallback')
+    })
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = fetchMock as unknown as typeof fetch
+
+    try {
+      await deepseekAiChatProvider.complete(
+        createEnv({ AI_HOSTED_MODEL: 'deepseek-ai/DeepSeek-V4.1-Flash-1214' }),
+        { prompt: 'hello', maxTokens: 32 }
+      )
+      const body = JSON.parse(capturedBody) as { model?: string }
+      expect(body.model).toBe('deepseek-flash')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  test('request.model 含斜杠亦回退 deepseek-flash', async () => {
+    let capturedBody = ''
+    const fetchMock = mock(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      capturedBody = String(init?.body ?? '')
+      return okResponse('slash-req')
+    })
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = fetchMock as unknown as typeof fetch
+
+    try {
+      await deepseekAiChatProvider.complete(createEnv(), {
+        prompt: 'hello',
+        model: 'deepseek-ai/DeepSeek-V4.1-Flash-1214'
+      })
+      const body = JSON.parse(capturedBody) as { model?: string }
+      expect(body.model).toBe('deepseek-flash')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+})
+
 describe('deepseekAiChatProvider · Gateway BYOK 请求头', () => {
   test('含 cf-aig-authorization / byok-alias / collect-log / skip-cache；不含 Authorization；URL 与 body 不变', async () => {
     let capturedUrl = ''

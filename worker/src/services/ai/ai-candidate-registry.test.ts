@@ -33,6 +33,20 @@ describe('AI_CANDIDATE_REGISTRY 契约', () => {
     }
   })
 
+  test('deepinfra-deepseek-v4-flash 启用且合格全部 taskKind', () => {
+    const deepinfra = getCandidate('deepinfra-deepseek-v4-flash')
+    expect(deepinfra).toBeDefined()
+    expect(deepinfra!.providerId).toBe('deepinfra')
+    expect(deepinfra!.model).toBe('deepseek-ai/DeepSeek-V4.1-Flash-1214')
+    expect(deepinfra!.apiKeyEnv).toBe('DEEPINFRA_API_KEY')
+    expect(deepinfra!.enabled).toBe(true)
+    expect(deepinfra!.privacyTier).toBe('paid_standard')
+    expect(deepinfra!.qualifiedTaskKinds.length).toBe(AI_CHAT_TASK_KINDS.length)
+    for (const kind of AI_CHAT_TASK_KINDS) {
+      expect(deepinfra!.qualifiedTaskKinds).toContain(kind)
+    }
+  })
+
   test('deepseek-flash 启用且合格全部 10 个 taskKind', () => {
     const deepseek = getCandidate('deepseek-flash')
     expect(deepseek).toBeDefined()
@@ -66,9 +80,12 @@ describe('AI_CANDIDATE_REGISTRY 契约', () => {
 describe('listRoutableCandidates / getCandidate', () => {
   test('listRoutableCandidates 仅返回 enabled+合格条目', () => {
     const nlu = listRoutableCandidates('nlu')
-    expect(nlu.map(e => e.candidateId)).toEqual(['deepseek-flash'])
+    expect(nlu.map(e => e.candidateId)).toEqual(['deepinfra-deepseek-v4-flash', 'deepseek-flash'])
     const extract = listRoutableCandidates('extract' as AiChatTaskKind)
-    expect(extract.map(e => e.candidateId)).toEqual(['deepseek-flash'])
+    expect(extract.map(e => e.candidateId)).toEqual([
+      'deepinfra-deepseek-v4-flash',
+      'deepseek-flash'
+    ])
   })
 
   test('getCandidate 未知 id → undefined', () => {

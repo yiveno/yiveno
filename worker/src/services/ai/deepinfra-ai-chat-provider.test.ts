@@ -1,11 +1,17 @@
 /**
- * DeepInfra adapter：reasoning_effort、cached_tokens 映射、错误分类。
+ * DeepInfra adapter：reasoning_effort、cached_tokens 映射、prompt_cache_key、错误分类。
  */
 import { describe, expect, mock, test } from 'bun:test'
 import type { Env } from '../../types/env'
 import { DEEPINFRA_OPENAI_CHAT_COMPLETIONS_URL } from '../../config/ai-hosted'
 import { AiProviderError } from './ai-provider-error'
-import { deepinfraAiChatProvider } from './deepinfra-ai-chat-provider'
+import {
+  buildChatBody,
+  deepinfraAiChatProvider,
+  fnv1a32Hex,
+  mapDeepInfraPromptCacheMissTokens,
+  resolveDeepInfraPromptCacheKey
+} from './deepinfra-ai-chat-provider'
 
 const DEFAULT_MODEL = 'deepseek-ai/DeepSeek-V4.1-Flash-1214'
 
@@ -80,9 +86,100 @@ describe('deepinfraAiChatProvider · cached_tokens 记账字段', () => {
     try {
       const result = await deepinfraAiChatProvider.complete(createEnv(), { prompt: 'x' })
       expect(result.promptCacheHitTokens).toBe(42)
+      // hit 有限且无 miss 字段 → miss = prompt − hit
+      expect(result.promptCacheMissTokens).toBe(58)
     } finally {
       globalThis.fetch = originalFetch
     }
+  })
+
+  test('上游 prompt_cache_miss_tokens 优先于派生', async () => {
+    const fetchMock = mock(async () =>
+      okResponse('miss', {
+        prompt_tokens: 100,
+        completion_tokens: 10,
+        total_tokens: 110,
+        cached_tokens: 40,
+        prompt_cache_miss_tokens: 7
+      })
+    )
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = fetchMock as unknown as typeof fetch
+
+    try {
+      const result = await deepinfraAiChatProvider.complete(createEnv(), { prompt: 'x' })
+      expect(result.promptCacheHitTokens).toBe(40)
+      expect(result.promptCacheMissTokens).toBe(7)
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  test('无 hit 且无 miss 字段 → 不填 promptCacheMissTokens', () => {
+    expect(
+      mapDeepInfraPromptCacheMissTokens({ prompt_tokens: 100, completion_tokens: 5 }, undefined)
+    ).toBeUndefined()
+  })
+})
+
+describe('deepinfra · prompt_cache_key', () => {
+  test('fnv1a32Hex 稳定 8 位小写 hex', () => {
+    expect(fnv1a32Hex('')).toBe('811c9dc5')
+    expect(fnv1a32Hex('yiveno')).toMatch(/^[0-9a-f]{8}$/)
+    expect(fnv1a32Hex('yiveno')).toBe(fnv1a32Hex('yiveno'))
+  })
+
+  test('system ≥ 1000 chars → 注入 prompt_cache_key；短 system / 无 system 不注入', () => {
+    const longSystem = 's'.repeat(1000)
+    const key = resolveDeepInfraPromptCacheKey(
+      [
+        { role: 'system', content: longSystem },
+        { role: 'user', content: 'u' }
+      ],
+      'nlu'
+    )
+    expect(key).toBe(`yiveno:nlu:${fnv1a32Hex(longSystem)}`)
+
+    const bodyWith = JSON.parse(
+      buildChatBody(
+        DEFAULT_MODEL,
+        [
+          { role: 'system', content: longSystem },
+          { role: 'user', content: 'u' }
+        ],
+        64,
+        0,
+        true,
+        'nlu'
+      )
+    ) as { prompt_cache_key?: string }
+    expect(bodyWith.prompt_cache_key).toBe(key)
+
+    const shortBody = JSON.parse(
+      buildChatBody(
+        DEFAULT_MODEL,
+        [
+          { role: 'system', content: 'short' },
+          { role: 'user', content: 'u' }
+        ],
+        64,
+        0,
+        true,
+        'nlu'
+      )
+    ) as { prompt_cache_key?: string }
+    expect(shortBody.prompt_cache_key).toBeUndefined()
+
+    const noSystem = JSON.parse(
+      buildChatBody(DEFAULT_MODEL, [{ role: 'user', content: 'u' }], 64, 0, true, undefined)
+    ) as { prompt_cache_key?: string }
+    expect(noSystem.prompt_cache_key).toBeUndefined()
+
+    const hostedFallback = resolveDeepInfraPromptCacheKey(
+      [{ role: 'system', content: longSystem }],
+      undefined
+    )
+    expect(hostedFallback).toBe(`yiveno:hosted:${fnv1a32Hex(longSystem)}`)
   })
 })
 

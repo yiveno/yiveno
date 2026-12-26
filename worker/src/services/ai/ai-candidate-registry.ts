@@ -77,6 +77,17 @@ export const AI_CANDIDATE_KNOWN_API_KEY_ENV_NAMES = [
 /** 全量候选（顺序稳定；路由取第一个可用）。 */
 export const AI_CANDIDATE_REGISTRY: readonly AiCandidateEntry[] = [
   {
+    candidateId: 'deepinfra-deepseek-v4-flash',
+    providerId: 'deepinfra',
+    model: 'deepseek-ai/DeepSeek-V4.1-Flash-1214',
+    apiKeyEnv: 'DEEPINFRA_API_KEY',
+    privacyTier: 'paid_standard',
+    qualifiedTaskKinds: [...AI_CHAT_TASK_KINDS],
+    evalNote:
+      '2026-12-26：privacy-hosting-eval-batch0 过门；batch1 生产默认 AI_PROVIDER=deepinfra；全部 taskKind 合格。',
+    enabled: true
+  },
+  {
     candidateId: 'deepseek-flash',
     providerId: 'deepseek',
     model: 'deepseek-flash',
@@ -84,7 +95,7 @@ export const AI_CANDIDATE_REGISTRY: readonly AiCandidateEntry[] = [
     privacyTier: 'paid_standard',
     qualifiedTaskKinds: [...AI_CHAT_TASK_KINDS],
     evalNote:
-      '2026-11-27：现任生产对照组（AI_PROVIDER=deepseek）；全部 taskKind 合格；Batch 2 注册表落地。' +
+      '2026-11-27：Gateway BYOK 回滚对照组（AI_PROVIDER=deepseek）；全部 taskKind 合格；Batch 2 注册表落地。' +
       '2026-12-17：原生路径改 Gateway BYOK（CF_AIG_RUN_TOKEN），不持 DEEPSEEK_API_KEY。',
     enabled: true
   },
@@ -137,7 +148,7 @@ export function getCandidate(candidateId: string): AiCandidateEntry | undefined 
 
 /**
  * 可路由候选：enabled 且 qualifiedTaskKinds 含该 taskKind。
- * 保持注册表顺序（当前仅 deepseek-flash 可路由）。
+ * 保持注册表顺序（当前 deepinfra 生产 + deepseek 回滚对照均可路由）。
  */
 export function listRoutableCandidates(taskKind: AiChatTaskKind): AiCandidateEntry[] {
   return AI_CANDIDATE_REGISTRY.filter(

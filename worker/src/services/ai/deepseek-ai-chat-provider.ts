@@ -203,7 +203,11 @@ export const deepseekAiChatProvider: AiChatProvider = {
     }
 
     const completionsUrl = resolveDeepSeekChatCompletionsUrl(env)
-    const model = request.model?.trim() || resolveHostedModel(env)
+    // DeepSeek 原生模型名不含斜杠。生产默认 AI_HOSTED_MODEL 已是 DeepInfra 目录名
+    //（如 deepseek-ai/DeepSeek-V4.1-Flash-1214）；AI_PROVIDER=deepseek 回滚时若仍沿用该名会上游 400。
+    // 含斜杠时回退 deepseek-flash（勿用 AI_HOSTED_DEFAULT_MODEL——其本身亦为 DeepInfra 斜杠名）。
+    const rawModel = request.model?.trim() || resolveHostedModel(env)
+    const model = rawModel.includes('/') ? 'deepseek-flash' : rawModel
     // 尊重任务天花板（dreaming 可达 3000）；无 taskKind 仍硬顶 1024
     const maxTokens = clampCompletionMaxTokens(
       request.maxTokens,

@@ -203,7 +203,11 @@ export async function handlePreferenceParse(
       userId,
       ms: Date.now() - startedAt,
       statements: proposalParsed.data.statements.length,
-      chips: proposalParsed.data.chips.length
+      chips: proposalParsed.data.chips.length,
+      promptTokens: completion.promptTokens ?? null,
+      completionTokens: completion.completionTokens ?? null,
+      promptCacheHitTokens: completion.promptCacheHitTokens ?? null,
+      promptCacheMissTokens: completion.promptCacheMissTokens ?? null
     })
     return okJson(
       {

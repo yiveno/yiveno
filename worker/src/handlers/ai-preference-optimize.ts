@@ -228,7 +228,11 @@ export async function handlePreferenceOptimize(
       ms: Date.now() - startedAt,
       inputLength: bodyParsed.data.text.length,
       outputLength: proposalParsed.data.optimizedText.length,
-      maxTokens
+      maxTokens,
+      promptTokens: completion.promptTokens ?? null,
+      completionTokens: completion.completionTokens ?? null,
+      promptCacheHitTokens: completion.promptCacheHitTokens ?? null,
+      promptCacheMissTokens: completion.promptCacheMissTokens ?? null
     })
     return okJson(
       {
