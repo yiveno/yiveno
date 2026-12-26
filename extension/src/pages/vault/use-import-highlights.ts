@@ -20,17 +20,40 @@ import {
   type ImportParseAccumulator
 } from '@/pages/vault/import-highlights-logic'
 
+/** 单文件 parse / 整批 preview 各自上限；超时进 error，避免 parsing spinner 无限转。 */
+export const IMPORT_INGEST_STEP_TIMEOUT_MS = 15_000
+
 export type ImportHighlightsDeps = {
   parseFile: typeof parseImportFile
   preview: typeof previewImport
   commit: typeof commitImport
   undo: (batchId: string) => Promise<ImportUndoResult>
   readFileBytes: (file: File) => Promise<Uint8Array>
+  /** 测试可缩短；生产默认 15s。 */
+  ingestStepTimeoutMs?: number
 }
 
 async function defaultReadFileBytes(file: File): Promise<Uint8Array> {
   const buffer = await file.arrayBuffer()
   return new Uint8Array(buffer)
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`import_timeout:${label}`))
+    }, ms)
+    promise.then(
+      value => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      error => {
+        clearTimeout(timer)
+        reject(error)
+      }
+    )
+  })
 }
 
 const defaultDeps: ImportHighlightsDeps = {
@@ -82,6 +105,7 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     if (files.length === 0 || importingLocked.value) {
       return
     }
+    const stepTimeoutMs = deps.ingestStepTimeoutMs ?? IMPORT_INGEST_STEP_TIMEOUT_MS
     const acc = createEmptyParseAccumulator()
     importFileLabel.value = files.length === 1 ? files[0]!.name : files.map(f => f.name).join(', ')
 
@@ -89,8 +113,14 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
       phase.value = 'parsing'
       parsingFileName.value = file.name
       try {
-        const bytes = await deps.readFileBytes(file)
-        const result = await deps.parseFile({ fileName: file.name, bytes })
+        const result = await withTimeout(
+          (async () => {
+            const bytes = await deps.readFileBytes(file)
+            return deps.parseFile({ fileName: file.name, bytes })
+          })(),
+          stepTimeoutMs,
+          `parse:${file.name}`
+        )
         applyParseResultToAccumulator(acc, file.name, result)
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
@@ -112,9 +142,18 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     }
 
     importCandidates.value = [...acc.candidates]
-    const previewResult = await deps.preview(acc.candidates)
-    preview.value = previewResult
-    phase.value = 'preview'
+    try {
+      const previewResult = await withTimeout(
+        deps.preview(acc.candidates),
+        stepTimeoutMs,
+        'preview'
+      )
+      preview.value = previewResult
+      phase.value = 'preview'
+    } catch {
+      phase.value = 'error'
+      errorMessageKey.value = 'import_error_all_files_unreadable'
+    }
   }
 
   async function confirmImport(): Promise<void> {

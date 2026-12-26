@@ -25,26 +25,39 @@ function hasPathTraversal(path: string): boolean {
   return norm.split('/').some(seg => seg === '..')
 }
 
+/**
+ * deflate-raw 解压。
+ * 必须 writer 与 reader 并行：扩展页 DecompressionStream 有背压，
+ * 先 await write/close 再读 readable 会死锁（hang）。
+ */
 async function inflateDeflateRaw(compressed: Uint8Array): Promise<Uint8Array> {
-  const stream = new DecompressionStream('deflate-raw')
-  const writer = stream.writable.getWriter()
   const chunk = new Uint8Array(compressed.byteLength)
   chunk.set(compressed)
-  await writer.write(chunk)
-  await writer.close()
+  const stream = new DecompressionStream('deflate-raw')
+  const writer = stream.writable.getWriter()
   const reader = stream.readable.getReader()
+
+  const writeDone = (async () => {
+    await writer.write(chunk)
+    await writer.close()
+  })()
+
   const chunks: Uint8Array[] = []
   let total = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) {
-      break
+  const readDone = (async () => {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) {
+        break
+      }
+      if (value) {
+        chunks.push(value)
+        total += value.byteLength
+      }
     }
-    if (value) {
-      chunks.push(value)
-      total += value.byteLength
-    }
-  }
+  })()
+
+  await Promise.all([writeDone, readDone])
   const out = new Uint8Array(total)
   let offset = 0
   for (const part of chunks) {

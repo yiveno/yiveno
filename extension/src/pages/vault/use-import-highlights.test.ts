@@ -164,4 +164,46 @@ describe('useImportHighlights', () => {
     await flow.undoLastImport()
     expect(flow.undoResult.value?.ownerMismatch).toBe(true)
   })
+
+  it('parse 超时 → error（不无限 parsing）', async () => {
+    const deps = {
+      parseFile: vi.fn(() => new Promise<ImportParseResult>(() => {})),
+      preview: vi.fn(),
+      commit: vi.fn(),
+      undo: vi.fn(),
+      readFileBytes: vi.fn(async () => new Uint8Array([1])),
+      ingestStepTimeoutMs: 40
+    }
+    const flow = useImportHighlights(deps)
+    await flow.ingestFiles([makeFile('hang.zip')])
+    expect(flow.phase.value).toBe('error')
+    expect(flow.errorMessageKey.value).toBe('import_error_all_files_unreadable')
+    expect(deps.preview).not.toHaveBeenCalled()
+  })
+
+  it('preview 超时 → error', async () => {
+    const candidate: ImportCandidate = {
+      text: 'a',
+      tags: [],
+      originPath: 'a.md',
+      dedupeKey: 'k'
+    }
+    const deps = {
+      parseFile: vi.fn(async () => ({
+        kind: 'candidates' as const,
+        detectedFormat: 'markdown',
+        candidates: [candidate],
+        skipped: []
+      })),
+      preview: vi.fn(() => new Promise<ImportPreviewResult>(() => {})),
+      commit: vi.fn(),
+      undo: vi.fn(),
+      readFileBytes: vi.fn(async () => new Uint8Array([1])),
+      ingestStepTimeoutMs: 40
+    }
+    const flow = useImportHighlights(deps)
+    await flow.ingestFiles([makeFile('a.md')])
+    expect(flow.phase.value).toBe('error')
+    expect(flow.errorMessageKey.value).toBe('import_error_all_files_unreadable')
+  })
 })
