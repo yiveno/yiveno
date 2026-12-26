@@ -88,11 +88,30 @@ export function contentScriptMemoryError(errorCode: string): string {
   return contentScriptT(MEMORY_ERROR_KEYS[errorCode])
 }
 
+/**
+ * 冷启动「键是否存在」探测用空占位（最多 $1…$9）。
+ * chrome.i18n：带 placeholders 的 key 若不传 substitutions 会返回 ""，
+ * 与真缺 key 同形，会让 `contentScriptT(key) === key` 误判。
+ */
+const MESSAGE_PRESENCE_PROBE_SUBSTITUTIONS: readonly string[] = Object.freeze([
+  '',
+  '',
+  '',
+  '',
+  '',
+  '',
+  '',
+  '',
+  ''
+])
+
 /** 冷启动：关键 key 未解析时打 warn（不拖 extension-i18n-boot → t.ts）。 */
 export function warnIfSelectionToolbarMessagesMissing(keys: readonly MessageKey[]): void {
   let missing: MessageKey[] = []
   try {
-    missing = keys.filter(key => contentScriptT(key) === key)
+    missing = keys.filter(
+      key => contentScriptT(key, [...MESSAGE_PRESENCE_PROBE_SUBSTITUTIONS]) === key
+    )
   } catch {
     // 上下文已失效：跳过 warn
     return

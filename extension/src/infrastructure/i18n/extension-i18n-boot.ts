@@ -75,11 +75,29 @@ export function getCriticalMessageKeysForContentScript(
   return CRITICAL_MESSAGE_KEYS_BY_CONTENT_SCRIPT[bundle]
 }
 
+/**
+ * 键存在探测用空占位（$1…$9）。
+ * 与 content-script-i18n 同因：带 placeholders 的 key 不传 substitutions 时
+ * chrome.i18n.getMessage 返回 ""，catalog=null 回退路径会误判缺 key。
+ */
+const MESSAGE_PRESENCE_PROBE_SUBSTITUTIONS: readonly string[] = Object.freeze([
+  '',
+  '',
+  '',
+  '',
+  '',
+  '',
+  '',
+  '',
+  ''
+])
+
 /** 返回 `t(key) === key` 的 key 列表（未解析或缺文案）。 */
 export function findMissingExtensionMessages(keys: readonly MessageKey[]): MessageKey[] {
   const missing: MessageKey[] = []
+  const probe = [...MESSAGE_PRESENCE_PROBE_SUBSTITUTIONS]
   for (const key of keys) {
-    if (t(key) === key) {
+    if (t(key, probe) === key) {
       missing.push(key)
     }
   }

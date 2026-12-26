@@ -130,4 +130,23 @@ describe('extension-i18n-boot', () => {
       })
     )
   })
+
+  it('划词占位符关键键：无 substitutions 返空时 findMissing 不误判', () => {
+    getMessage.mockImplementation((key: string, substitutions?: string | string[]) => {
+      if (
+        key === 'selection_toolbar_capture_echo_with_note' ||
+        key === 'selection_toolbar_capture_echo_excerpt'
+      ) {
+        return substitutions === undefined ? '' : `resolved:${key}`
+      }
+      return `resolved:${key}`
+    })
+    expect(
+      findMissingExtensionMessages([
+        'selection_toolbar_try_recall',
+        'selection_toolbar_capture_echo_with_note',
+        'selection_toolbar_capture_echo_excerpt'
+      ])
+    ).toEqual([])
+  })
 })
