@@ -154,8 +154,8 @@ export function buildExportPackageRitualSchedule(
     throwsEndMs = Math.max(throwsEndMs, streamDelay + streamDur)
   }
 
-  let sealDurationMs = EXPORT_PACKAGE_RITUAL_MS.medium
-  let labelDurationMs = EXPORT_PACKAGE_RITUAL_MS.slow
+  let sealDurationMs: number = EXPORT_PACKAGE_RITUAL_MS.medium
+  let labelDurationMs: number = EXPORT_PACKAGE_RITUAL_MS.slow
   const settleMs = EXPORT_PACKAGE_RITUAL_MS.panel
 
   let sealAtMs = throwsEndMs + EXPORT_PACKAGE_RITUAL_MS.fast
