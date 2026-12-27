@@ -8,6 +8,7 @@ import { deleteAccountForOwner } from './account-delete'
 import * as dualThread from './dual-thread-sketches'
 import * as memoryItems from './memory-items'
 import * as supabaseMod from './supabase'
+import * as deviceTokenKv from '../services/auth/device-token-kv'
 import type { Env } from '../types/env'
 
 const USER_ID = '11111111-1111-4111-8111-111111111111'
@@ -19,6 +20,9 @@ afterEach(() => {
 describe('deleteAccountForOwner asset 覆盖', () => {
   test('结果含 deletedPreferences / deletedBookmarkNotes 并注销 Auth', async () => {
     spyOn(supabaseMod, 'hasSupabase').mockReturnValue(true)
+    spyOn(deviceTokenKv, 'revokeAllDevicesForUser').mockResolvedValue(undefined)
+    spyOn(deviceTokenKv, 'markAccountDeletionStarted').mockResolvedValue(undefined)
+    spyOn(deviceTokenKv, 'deleteUserMeta').mockResolvedValue(undefined)
     spyOn(memoryItems, 'deleteAllCloudMemoryForOwner').mockResolvedValue({
       deletedMediaRefs: 0,
       deletedMediaBlobs: 0,
