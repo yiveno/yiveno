@@ -28,10 +28,11 @@ if (requireDist && !hasDist) {
  * 2026-12-10 本机 dist 实测 sidepanel=107651 / content=43733；
  * 2026-12-20 含图选区序列化入 content 后实测 content≈57988；
  * 2026-12-25 agent-friendly 切分后 content≈71157；sidepanel 预算仍 130000；
- * 2026-12-25 content 预算收回：现值 71157 +约 10% 余量 → 78000（原 85000）。
+ * 2026-12-25 content 预算收回：现值 71157 +约 10% 余量 → 78000（原 85000）；
+ * 2026-12-28 划选入账仪式入 content 后实测 ≈80342 +约 10% → 89000。
  */
 const SIDEPANEL_GZIP_BUDGET_BYTES = 130_000
-const CONTENT_GZIP_BUDGET_BYTES = 78_000
+const CONTENT_GZIP_BUDGET_BYTES = 89_000
 
 describe.skipIf(!hasDist)('Batch E dist 产物契约', () => {
   it('content-selection-toolbar.js 不含 Zod 运行时与 resolveCaptureEcho 实现', () => {
