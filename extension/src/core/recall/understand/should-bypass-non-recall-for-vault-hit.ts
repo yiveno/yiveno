@@ -109,25 +109,6 @@ export function clueEligibleForVaultSemanticProbe(clue: string): boolean {
   return /怎么|如何|怎样|咋|如何才能/u.test(trimmed) || /\bhow\s+to\b/i.test(trimmed)
 }
 
-/** 库内条目 embedding 对 query 向量的最高 cos（只读；不发 embed）。 */
-export function maxVaultSemanticProbeCosine(
-  queryVector: readonly number[],
-  items: readonly MemoryItem[]
-): number {
-  let max = 0
-  for (const item of items) {
-    const embedding = item.clues.embedding
-    if (!embedding?.length) {
-      continue
-    }
-    const cos = cosineSimilarity(queryVector, embedding)
-    if (cos > max) {
-      max = cos
-    }
-  }
-  return max
-}
-
 /**
  * 语义探库豁免：最高 cos≥0.60，或 Top1 过强佐证（纠错十九 · S5）。
  */
