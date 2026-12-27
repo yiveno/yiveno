@@ -150,8 +150,11 @@ export function clueEligibleForVaultSemanticProbe(clue: string): boolean {
 }
 
 /**
- * 语义探库豁免：Worker 同模型 embedding 的 Top5 中，
+ * 语义探库豁免：Worker 同模型 embedding 的候选池中，
  * 任一项 cos≥0.60，或 cos≥0.45 且过强佐证（可借助 strongSemanticItemIds）。
+ *
+ * 候选池 = 语义 TopK ∪（词面 TopK 合格 id 且已有同模 cos）——
+ * 避免单桥目标落在语义第 6+ 时被纯语义 Top5 误杀。
  */
 export function shouldBypassNonRecallGateForVaultSemanticProbe(input: {
   queryVector: readonly number[]
@@ -164,12 +167,19 @@ export function shouldBypassNonRecallGateForVaultSemanticProbe(input: {
    * 探库时尚无完整表时可省略；省略时由本函数按同次 cos 现算。
    */
   strongSemanticItemIds?: ReadonlySet<string>
+  /**
+   * 词面探库 TopK 且 score≥Top Pick 的候选 id。
+   * 与语义 TopK 去重并集后进门槛检查；无同模 cos 的 id 忽略。
+   */
+  lexicalCandidateIds?: ReadonlySet<string>
 }): boolean {
   const pureMin = input.minSimilarity ?? HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
   const contentTerms = input.contentTerms ?? []
   const bridgeTerms = input.bridgeTerms ?? []
 
   const scored: { item: MemoryItem; cos: number }[] = []
+  const cosById = new Map<string, number>()
+  const itemsById = new Map<string, MemoryItem>()
   const derivedStrong = new Set<string>()
   for (const item of input.items) {
     const embedding = item.clues.embedding
@@ -181,6 +191,8 @@ export function shouldBypassNonRecallGateForVaultSemanticProbe(input: {
     }
     const cos = cosineSimilarity(input.queryVector, embedding)
     scored.push({ item, cos })
+    cosById.set(item.id, cos)
+    itemsById.set(item.id, item)
     if (cos >= HYBRID_STRONG_SEMANTIC_MIN_COSINE) {
       derivedStrong.add(item.id)
     }
@@ -189,10 +201,29 @@ export function shouldBypassNonRecallGateForVaultSemanticProbe(input: {
     return false
   }
   scored.sort((left, right) => right.cos - left.cos)
-  const topK = scored.slice(0, VAULT_PROBE_TOP_K)
+  const semanticTopK = scored.slice(0, VAULT_PROBE_TOP_K)
+  const probePoolById = new Map<string, { item: MemoryItem; cos: number }>()
+  for (const row of semanticTopK) {
+    probePoolById.set(row.item.id, row)
+  }
+  if (input.lexicalCandidateIds) {
+    for (const id of input.lexicalCandidateIds) {
+      if (probePoolById.has(id) || !cosById.has(id)) {
+        continue
+      }
+      const item = itemsById.get(id)
+      const cos = cosById.get(id)
+      if (!item || cos === undefined) {
+        continue
+      }
+      probePoolById.set(id, { item, cos })
+    }
+  }
+  const probePool = [...probePoolById.values()]
   const strongSemanticItemIds = input.strongSemanticItemIds ?? derivedStrong
+  const dfPack = buildContentTermDocumentFrequency(input.items, contentTerms, bridgeTerms)
 
-  for (const { item, cos } of topK) {
+  for (const { item, cos } of probePool) {
     if (cos >= pureMin) {
       return true
     }
@@ -202,7 +233,6 @@ export function shouldBypassNonRecallGateForVaultSemanticProbe(input: {
     if (contentTerms.length === 0 && bridgeTerms.length === 0) {
       continue
     }
-    const dfPack = buildContentTermDocumentFrequency(input.items, contentTerms, bridgeTerms)
     if (
       itemHasStrongDeliveryCorroboration(item, contentTerms, undefined, {
         bridgeTerms,
@@ -217,19 +247,27 @@ export function shouldBypassNonRecallGateForVaultSemanticProbe(input: {
   return false
 }
 
+/** 词面探库结果：是否豁免 + TopK 合格候选 id（供语义探库并集复用）。 */
+export type VaultLexicalProbeResult = {
+  bypass: boolean
+  /** filterKeywordMatchesBeforeCollapse 后前 TopK 且 score≥Top Pick 的条目 id。 */
+  lexicalCandidateIds: ReadonlySet<string>
+}
+
 /**
- * 词面探库豁免：用 content∪bridge（含理解层透传）计分，
- * Top5 任一项过 Top Pick 门槛且过强佐证。
+ * 词面探库：用 content∪bridge（含理解层透传）计分；
+ * 同时导出 TopK 合格候选 id，避免语义探库再跑一遍词面。
  */
-export function shouldBypassNonRecallGateForVaultHit(
+export function probeVaultLexicalHitForNonRecallBypass(
   input: BypassNonRecallForVaultHitInput
-): boolean {
+): VaultLexicalProbeResult {
+  const empty: VaultLexicalProbeResult = { bypass: false, lexicalCandidateIds: new Set() }
   if (input.intent !== 'question') {
-    return false
+    return empty
   }
   const clue = input.clue.trim()
   if (!clue || input.items.length === 0) {
-    return false
+    return empty
   }
   const parsed = parseRecallClue(clue)
   const salvaged = [
@@ -245,12 +283,18 @@ export function shouldBypassNonRecallGateForVaultHit(
     )
   ]
   if (retrievalTerms.length === 0) {
-    return false
+    return empty
   }
   const matches = filterKeywordMatchesBeforeCollapse([...input.items], retrievalTerms.join(' '))
   const topK = matches.slice(0, VAULT_PROBE_TOP_K)
+  const lexicalCandidateIds = new Set<string>()
+  for (const match of topK) {
+    if (match.score >= RECALL_TOP_PICK_MIN_SCORE) {
+      lexicalCandidateIds.add(match.item.id)
+    }
+  }
   if (topK.length === 0) {
-    return false
+    return { bypass: false, lexicalCandidateIds }
   }
   const dfPack = buildContentTermDocumentFrequency(input.items, contentTerms, bridgeTerms)
   for (const match of topK) {
@@ -264,10 +308,20 @@ export function shouldBypassNonRecallGateForVaultHit(
         corpusDocumentCount: dfPack.corpusDocumentCount
       })
     ) {
-      return true
+      return { bypass: true, lexicalCandidateIds }
     }
   }
-  return false
+  return { bypass: false, lexicalCandidateIds }
+}
+
+/**
+ * 词面探库豁免：用 content∪bridge（含理解层透传）计分，
+ * Top5 任一项过 Top Pick 门槛且过强佐证。
+ */
+export function shouldBypassNonRecallGateForVaultHit(
+  input: BypassNonRecallForVaultHitInput
+): boolean {
+  return probeVaultLexicalHitForNonRecallBypass(input).bypass
 }
 
 /**

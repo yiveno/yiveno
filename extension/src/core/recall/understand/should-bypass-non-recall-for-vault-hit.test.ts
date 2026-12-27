@@ -244,6 +244,215 @@ describe('shouldBypassNonRecallGateForVaultSemanticProbe', () => {
       })
     ).toBe(true)
   })
+
+  /**
+   * 语义 Top5 被无桥干扰占满时，词面 Top5 单桥目标须进 probePool（异域题材，零论文词表）。
+   */
+  describe('probePool = 语义TopK ∪ 词面候选（异域 how-to）', () => {
+    const CONTENT = ['数据库', '查询优化'] as const
+    const BRIDGE = ['relational', 'index', 'planner', 'scan', 'cost'] as const
+
+    /** 单位向量上构造精确 cos（query=[1,0,… ]）。 */
+    function vecAtCos(cos: number, dim = 4): number[] {
+      const clamped = Math.max(-1, Math.min(1, cos))
+      const v = Array.from({ length: dim }, () => 0)
+      v[0] = clamped
+      v[1] = Math.sqrt(Math.max(0, 1 - clamped * clamped))
+      return v
+    }
+
+    function withEmbedding(
+      item: ReturnType<typeof createBookmarkMemoryItem>,
+      cos: number,
+      model = MODEL
+    ) {
+      return {
+        ...item,
+        clues: {
+          ...item.clues,
+          embedding: vecAtCos(cos),
+          embeddingModel: model,
+          embeddingDim: 4
+        }
+      }
+    }
+
+    function buildCorpus(
+      nDoc: number,
+      opts: {
+        targetCos: number
+        targetModel?: string
+        bridgeDf?: number
+        contentPlanDf?: number
+        targetNote?: string
+        targetTitle?: string
+        contentTerms?: readonly string[]
+      }
+    ) {
+      const distractorCos = [0.59, 0.58, 0.57, 0.56, 0.55]
+      const distractors = distractorCos.map((cos, i) => {
+        const base = createBookmarkMemoryItem({
+          ...baseContext,
+          payload: {
+            title: `Unrelated noise bookmark ${i}`,
+            url: `https://noise.example/d${i}`,
+            domain: 'noise.example',
+            chromeBookmarkId: `d${i}`
+          }
+        })
+        return withEmbedding(base, cos)
+      })
+
+      const targetBase = createBookmarkMemoryItem({
+        ...baseContext,
+        payload: {
+          title: opts.targetTitle ?? 'How to tune a relational query',
+          url: 'https://docs.example/tune-relational-query',
+          domain: 'docs.example',
+          chromeBookmarkId: 'tgt-rel'
+        },
+        ...(opts.targetNote ? { clues: { note: opts.targetNote } } : {})
+      })
+      const target = withEmbedding(targetBase, opts.targetCos, opts.targetModel ?? MODEL)
+
+      const bridgeDf = opts.bridgeDf ?? 1
+      const bridgeFillers: typeof distractors = []
+      // 除目标外再铺 bridgeDf-1 条含 relational 的填充（负例 C：抬高 df）
+      for (let i = 0; i < Math.max(0, bridgeDf - 1); i++) {
+        const base = createBookmarkMemoryItem({
+          ...baseContext,
+          payload: {
+            title: `Other relational notes ${i}`,
+            url: `https://fill.example/rel-${i}`,
+            domain: 'fill.example',
+            chromeBookmarkId: `rel-fill-${i}`
+          }
+        })
+        bridgeFillers.push(withEmbedding(base, 0.2))
+      }
+
+      const planDf = opts.contentPlanDf ?? 0
+      const planFillers: typeof distractors = []
+      for (let i = 0; i < planDf; i++) {
+        const base = createBookmarkMemoryItem({
+          ...baseContext,
+          payload: {
+            title: `训练计划周记 ${i}`,
+            url: `https://gym.example/plan-${i}`,
+            domain: 'gym.example',
+            chromeBookmarkId: `plan-${i}`
+          }
+        })
+        planFillers.push(withEmbedding(base, 0.2))
+      }
+
+      const used = distractors.length + 1 + bridgeFillers.length + planFillers.length
+      const padCount = Math.max(0, nDoc - used)
+      const pads = Array.from({ length: padCount }, (_, i) => {
+        const base = createBookmarkMemoryItem({
+          ...baseContext,
+          payload: {
+            title: `Pad filler ${i}`,
+            url: `https://pad.example/${i}`,
+            domain: 'pad.example',
+            chromeBookmarkId: `pad-${i}`
+          }
+        })
+        return withEmbedding(base, 0.1)
+      })
+
+      const items = [...distractors, target, ...bridgeFillers, ...planFillers, ...pads]
+      expect(items).toHaveLength(nDoc)
+      return { items, target, contentTerms: opts.contentTerms ?? CONTENT }
+    }
+
+    for (const nDoc of [68, 50] as const) {
+      it(`nDoc=${nDoc}：词面候选并入后单桥稀缺 → true；无 lexical → false`, () => {
+        const { items, target, contentTerms } = buildCorpus(nDoc, { targetCos: 0.52 })
+        const query = vecAtCos(1)
+        const common = {
+          queryVector: query,
+          items,
+          contentTerms: [...contentTerms],
+          bridgeTerms: [...BRIDGE]
+        }
+        // 修复前：仅语义 Top5，目标排第 6 → false
+        expect(shouldBypassNonRecallGateForVaultSemanticProbe(common)).toBe(false)
+        expect(
+          shouldBypassNonRecallGateForVaultSemanticProbe({
+            ...common,
+            lexicalCandidateIds: new Set([target.id])
+          })
+        ).toBe(true)
+      })
+
+      it(`nDoc=${nDoc}：目标 cos=0.46（低于 0.48 强语义）→ false`, () => {
+        const { items, target, contentTerms } = buildCorpus(nDoc, { targetCos: 0.46 })
+        expect(
+          shouldBypassNonRecallGateForVaultSemanticProbe({
+            queryVector: vecAtCos(1),
+            items,
+            contentTerms: [...contentTerms],
+            bridgeTerms: [...BRIDGE],
+            lexicalCandidateIds: new Set([target.id])
+          })
+        ).toBe(false)
+      })
+
+      it(`nDoc=${nDoc}：负例B 内容词部分在库 + note 英词 → false`, () => {
+        const { items, target } = buildCorpus(nDoc, {
+          targetCos: 0.54,
+          contentPlanDf: 1,
+          targetNote: 'weekly plan checklist',
+          targetTitle: 'Unrelated hobby bookmark',
+          contentTerms: ['健身房', '力量训练', '计划']
+        })
+        expect(
+          shouldBypassNonRecallGateForVaultSemanticProbe({
+            queryVector: vecAtCos(1),
+            items,
+            contentTerms: ['健身房', '力量训练', '计划'],
+            bridgeTerms: [...BRIDGE],
+            lexicalCandidateIds: new Set([target.id])
+          })
+        ).toBe(false)
+      })
+
+      it(`nDoc=${nDoc}：负例C 单桥 df/nDoc 超过 0.10 → false`, () => {
+        // 比例：df 须超过 0.10 * nDoc
+        const minDfOver = Math.floor(0.1 * nDoc) + 1
+        const { items, target, contentTerms } = buildCorpus(nDoc, {
+          targetCos: 0.52,
+          bridgeDf: minDfOver
+        })
+        expect(
+          shouldBypassNonRecallGateForVaultSemanticProbe({
+            queryVector: vecAtCos(1),
+            items,
+            contentTerms: [...contentTerms],
+            bridgeTerms: [...BRIDGE],
+            lexicalCandidateIds: new Set([target.id])
+          })
+        ).toBe(false)
+      })
+    }
+
+    it('目标 embeddingModel=legacy → 不进 cosById，lexical 并集仍 false', () => {
+      const { items, target, contentTerms } = buildCorpus(50, {
+        targetCos: 0.52,
+        targetModel: 'legacy'
+      })
+      expect(
+        shouldBypassNonRecallGateForVaultSemanticProbe({
+          queryVector: vecAtCos(1),
+          items,
+          contentTerms: [...contentTerms],
+          bridgeTerms: [...BRIDGE],
+          lexicalCandidateIds: new Set([target.id])
+        })
+      ).toBe(false)
+    })
+  })
 })
 
 describe('salvageLatinEntityTokensFromClue', () => {

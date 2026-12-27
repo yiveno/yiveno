@@ -67,6 +67,7 @@ import {
   cosineSimilarity,
   HYBRID_KEYWORD_POOL,
   HYBRID_MIN_COSINE_SIMILARITY,
+  HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE,
   HYBRID_SEMANTIC_NEIGHBOR_LIMIT,
   HYBRID_SEMANTIC_NEIGHBOR_LIMIT_EXPANDED,
   isKeywordLeaderProtected,
@@ -152,7 +153,7 @@ import { buildNonRecallCannedFallback } from '@/core/recall/understand/build-non
 import {
   applyVaultHitNonRecallBypassToParsed,
   clueEligibleForVaultSemanticProbe,
-  shouldBypassNonRecallGateForVaultHit,
+  probeVaultLexicalHitForNonRecallBypass,
   shouldBypassNonRecallGateForVaultSemanticProbe
 } from '@/core/recall/understand/should-bypass-non-recall-for-vault-hit'
 import {
@@ -1955,6 +1956,8 @@ export class HybridRecallBackend implements RecallBackend {
     let bypassNonRecallGateForVaultHit = false
     /** 词面未过 how-to question：延后至 query embed 后语义探库（纠错十六）。 */
     let deferQuestionSemanticVaultProbe = false
+    /** 词面探库 TopK 合格 id：语义探库并集复用（避免再跑词面）。 */
+    let lexicalCandidateIdsForSemanticProbe: ReadonlySet<string> = new Set()
     /** Gate A+ 观测：是否打捞补主题词 / 检索词面数（不记原文）。 */
     let topicTermsSalvaged = false
     let retrievalTermCountAfterGate: number | undefined
@@ -1966,7 +1969,7 @@ export class HybridRecallBackend implements RecallBackend {
     ) {
       try {
         const probeItems = await memoryItemService.listAllActive()
-        bypassNonRecallGateForVaultHit = shouldBypassNonRecallGateForVaultHit({
+        const lexicalProbe = probeVaultLexicalHitForNonRecallBypass({
           intent: currentParsedForGate.intent,
           clue: normalizedClue,
           items: probeItems,
@@ -1977,6 +1980,8 @@ export class HybridRecallBackend implements RecallBackend {
             ? { parsedBridgeTerms: currentParsedForGate.bridgeTerms }
             : {})
         })
+        bypassNonRecallGateForVaultHit = lexicalProbe.bypass
+        lexicalCandidateIdsForSemanticProbe = lexicalProbe.lexicalCandidateIds
         if (bypassNonRecallGateForVaultHit) {
           // 清非召回槽 + 打捞拉丁实体/中文内容词（防 question 掏空槽后掉进 missing_topic 吞卡）
           const patch = applyVaultHitNonRecallBypassToParsed(normalizedClue, currentParsed)
@@ -2247,7 +2252,10 @@ export class HybridRecallBackend implements RecallBackend {
           queryVector: probeVector,
           items: probeItems,
           contentTerms: probeContent,
-          bridgeTerms: probeBridge
+          bridgeTerms: probeBridge,
+          ...(lexicalCandidateIdsForSemanticProbe.size > 0
+            ? { lexicalCandidateIds: lexicalCandidateIdsForSemanticProbe }
+            : {})
         })
       if (!semanticBypass) {
         const pipelineTiming: RecallPipelineTiming = {
@@ -2261,6 +2269,44 @@ export class HybridRecallBackend implements RecallBackend {
         const reply =
           merge.merged.assistantReply?.trim() ||
           buildNonRecallCannedFallback(normalizedClue, merge.merged.intent, stickyReply)
+        // DEV 去盲：复用已算 probeVector 建 cos 表/df；零额外 embed；生产仍空操作
+        let vaultProbeObs: {
+          termDocumentFrequency?: ReadonlyMap<string, number>
+          corpusDocumentCount?: number
+          semanticCosTable?: ReturnType<typeof buildBridgeCorroborationSemanticCosTable>
+          semanticCosSummary?: ReturnType<typeof buildBridgeCorroborationSemanticCosSummary>
+        } = {}
+        if (import.meta.env.DEV && probeVector != null) {
+          const dfPack = buildContentTermDocumentFrequency(probeItems, probeContent, probeBridge)
+          const cosineById = new Map<string, number>()
+          const scoredIds: { id: string; cos: number }[] = []
+          // 与语义探库同模口径（core 禁 import infrastructure，本地对齐 Worker 模型名）
+          const vaultProbeModel = '@cf/baai/bge-m3'
+          for (const item of probeItems) {
+            const embedding = item.clues.embedding
+            if (!embedding?.length || item.clues.embeddingModel !== vaultProbeModel) {
+              continue
+            }
+            const cos = cosineSimilarity(probeVector, embedding)
+            cosineById.set(item.id, cos)
+            scoredIds.push({ id: item.id, cos })
+          }
+          scoredIds.sort((left, right) => right.cos - left.cos)
+          const semanticPoolIds = new Set(scoredIds.slice(0, 5).map(row => row.id))
+          vaultProbeObs = {
+            termDocumentFrequency: dfPack.termDocumentFrequency,
+            corpusDocumentCount: dfPack.corpusDocumentCount,
+            semanticCosTable: buildBridgeCorroborationSemanticCosTable({
+              items: probeItems,
+              cosineById,
+              semanticPoolIds
+            }),
+            semanticCosSummary: buildBridgeCorroborationSemanticCosSummary({
+              cosineById,
+              minSimilarity: HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
+            })
+          }
+        }
         recordBridgeCorroborationObservation({
           contentTerms: probeContent,
           bridgeTerms: probeBridge,
@@ -2276,7 +2322,19 @@ export class HybridRecallBackend implements RecallBackend {
           gateA: 'short_circuit',
           rawIntent: currentParsedForGate.intent ?? null,
           resolvedIntent: merge.merged.intent ?? null,
-          finalOutcome: 'no_match'
+          finalOutcome: 'no_match',
+          ...(vaultProbeObs.termDocumentFrequency
+            ? { termDocumentFrequency: vaultProbeObs.termDocumentFrequency }
+            : {}),
+          ...(vaultProbeObs.corpusDocumentCount !== undefined
+            ? { corpusDocumentCount: vaultProbeObs.corpusDocumentCount }
+            : {}),
+          ...(vaultProbeObs.semanticCosTable
+            ? { semanticCosTable: vaultProbeObs.semanticCosTable }
+            : {}),
+          ...(vaultProbeObs.semanticCosSummary
+            ? { semanticCosSummary: vaultProbeObs.semanticCosSummary }
+            : {})
         })
         return withReplyLang({
           outcome: 'no_match',
