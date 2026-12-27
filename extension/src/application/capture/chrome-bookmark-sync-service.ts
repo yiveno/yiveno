@@ -16,6 +16,7 @@ import {
 } from '@/application/memory/schedule-async-memory-embedding'
 import { clearAsyncMemoryLlmEnrichmentQueue } from '@/application/memory/schedule-async-memory-llm-enrichment'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
+import { scheduleBookmarkOgPreviewEnqueue } from '@/application/memory/bookmark-og-preview-enqueue-service'
 import {
   isIndexedDbQuotaExceededError,
   isIndexedDbWriteQuotaExhausted,
@@ -176,8 +177,6 @@ export async function syncChromeBookmarkNode(
     return { captured: false }
   }
   if (createdNew && item.type === 'bookmark') {
-    const { scheduleBookmarkOgPreviewEnqueue } =
-      await import('@/application/memory/bookmark-og-preview-enqueue-service')
     scheduleBookmarkOgPreviewEnqueue(item)
   }
   return { captured: true, itemId: item.id }

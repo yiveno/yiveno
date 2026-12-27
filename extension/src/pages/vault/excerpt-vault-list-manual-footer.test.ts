@@ -1,5 +1,6 @@
 /**
- * 平铺卡页脚：手动无来源 keyboard icon；有 URL 不渲染；无 isManualSourcePlaceholder Vue warn。
+ * 平铺卡页脚：手动无来源显示 manual 出处文案；有 URL 显示来源域；无 isManualSourcePlaceholder Vue warn。
+ * TypeCard 后页脚走 TypeCardHighlightQuote（highlighter + originLabel），不再有 keyboard 专用 class。
  * @vitest-environment happy-dom
  */
 import { createApp, h, nextTick, type App } from 'vue'
@@ -85,16 +86,17 @@ describe('ExcerptVaultList 手动来源页脚', () => {
     vueWarns.push(`${msg}\n${trace}`)
   }
 
-  it('手动无来源：footer 渲染 keyboard icon', async () => {
+  it('手动无来源：footer 渲染 originLabel（manual 文案）', async () => {
     const m = mountList([excerptRow()], captureWarn)
     mounts.push(m)
     await nextTick()
 
-    expect(m.root.querySelector('.lib-item-source-row__manual-icon')).toBeTruthy()
-    expect(m.root.querySelector('.app-vault-item-favicon')).toBeNull()
+    const origin = m.root.querySelector('.type-card-highlight-quote__origin-label')
+    expect(origin).toBeTruthy()
+    expect(origin?.textContent?.trim().length ?? 0).toBeGreaterThan(0)
   })
 
-  it('有 sourceUrl：不渲染手动 icon，渲染 favicon', async () => {
+  it('有 sourceUrl：footer 仍有 origin 行（域/来源文案）', async () => {
     const m = mountList(
       [excerptRow({ sourceUrl: 'https://example.com/x', domain: 'example.com' })],
       captureWarn
@@ -102,8 +104,9 @@ describe('ExcerptVaultList 手动来源页脚', () => {
     mounts.push(m)
     await nextTick()
 
-    expect(m.root.querySelector('.lib-item-source-row__manual-icon')).toBeNull()
-    expect(m.root.querySelector('.app-vault-item-favicon')).toBeTruthy()
+    const origin = m.root.querySelector('.type-card-highlight-quote__origin-label')
+    expect(origin).toBeTruthy()
+    expect(origin?.textContent ?? '').toContain('example.com')
   })
 
   it('渲染时不出现 isManualSourcePlaceholder 未定义 Vue warn', async () => {
@@ -119,7 +122,6 @@ describe('ExcerptVaultList 手动来源页脚', () => {
       captureWarn
     )
     mounts.push(m)
-    await nextTick()
     await nextTick()
 
     expect(vueWarns.some(w => w.includes('isManualSourcePlaceholder'))).toBe(false)

@@ -109,7 +109,7 @@ describe('BookmarkVaultTreeRow aria', () => {
     })
     mounts.push(m)
     await nextTick()
-    const time = m.root.querySelector('time.lib-item-saved-at')
+    const time = m.root.querySelector('time.type-card-bookmark-doc__saved')
     expect(time).toBeTruthy()
     expect(time?.getAttribute('datetime')).toBe('2026-06-01T00:00:00.000Z')
     expect(time?.textContent?.trim()).toBe('Jun 1')

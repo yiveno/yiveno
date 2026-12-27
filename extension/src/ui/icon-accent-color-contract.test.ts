@@ -80,6 +80,16 @@ const EXEMPT_SELECTOR_REASONS: ReadonlyArray<{
     reason: '头像 / 品牌标回退'
   },
   {
+    pathIncludes: 'AppSectionTabs.vue',
+    selectorIncludes: 'app-section-tabs__icon',
+    reason: '未选中 tab icon 用 muted；选中态另有 --accent'
+  },
+  {
+    pathIncludes: 'MemoryTypeIcon.vue',
+    selectorIncludes: 'memory-type-icon--muted',
+    reason: 'tone=muted 显式弱化；accent 态另有 --accent'
+  },
+  {
     pathIncludes: 'AppAccountIdentityChip.vue',
     selectorIncludes: '',
     reason: '身份签整组件豁免'

@@ -14,6 +14,7 @@ import {
 } from '@/application/memory/note-timeline-service'
 import { clearExcerptMediaRepairInventoryCache } from '@/infrastructure/storage/excerpt-media-repair-inventory-cache'
 import { enqueuePendingCaptureNote } from '@/infrastructure/storage/capture-note-pending-storage'
+import { scheduleBookmarkOgPreviewEnqueue } from '@/application/memory/bookmark-og-preview-enqueue-service'
 import { scheduleAsyncMemoryEmbedding } from '@/application/memory/schedule-async-memory-embedding'
 import { scheduleAsyncMemoryLlmEnrichment } from '@/application/memory/schedule-async-memory-llm-enrichment'
 import { isExcerptTitlePending } from '@/core/memory/manual-excerpt-title'
@@ -64,8 +65,6 @@ export class MemoryItemService {
     scheduleAsyncMemoryLlmEnrichment(item.id)
     scheduleAsyncMemoryEmbedding(item.id)
     if (item.type === 'bookmark') {
-      const { scheduleBookmarkOgPreviewEnqueue } =
-        await import('@/application/memory/bookmark-og-preview-enqueue-service')
       scheduleBookmarkOgPreviewEnqueue(item)
     }
     return item

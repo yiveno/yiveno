@@ -23,7 +23,8 @@ const {
   clearExcerptMediaRepairInventoryCacheMock,
   clearExcerptMediaRepairJobMock,
   clearPendingCaptureNotesMock,
-  clearAccountContextCachesMock
+  clearAccountContextCachesMock,
+  clearImportBatchesStorageMock
 } = vi.hoisted(() => ({
   clearSubscriptionSnapshotMock: vi.fn(),
   clearAuthValidationTimestampMock: vi.fn(),
@@ -47,7 +48,8 @@ const {
   clearExcerptMediaRepairInventoryCacheMock: vi.fn(),
   clearExcerptMediaRepairJobMock: vi.fn(),
   clearPendingCaptureNotesMock: vi.fn(),
-  clearAccountContextCachesMock: vi.fn()
+  clearAccountContextCachesMock: vi.fn(),
+  clearImportBatchesStorageMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/subscription-service', () => ({
@@ -151,6 +153,10 @@ vi.mock('@/infrastructure/storage/capture-note-pending-storage', () => ({
   CAPTURE_NOTE_PENDING_STORAGE_KEY: 'yiveno.captureNotePending'
 }))
 
+vi.mock('@/application/import/import-batch-record', () => ({
+  clearImportBatchesStorage: clearImportBatchesStorageMock
+}))
+
 vi.mock('@/infrastructure/logging/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }))
@@ -177,6 +183,7 @@ describe('account-scoped-cache-registry', () => {
     clearExcerptMediaRepairJobMock.mockResolvedValue(undefined)
     clearPendingCaptureNotesMock.mockResolvedValue(undefined)
     clearAccountContextCachesMock.mockResolvedValue(undefined)
+    clearImportBatchesStorageMock.mockResolvedValue(undefined)
   })
 
   it('注册表覆盖审计点名项与 storage key', () => {
@@ -204,7 +211,8 @@ describe('account-scoped-cache-registry', () => {
         'gsClueSamples',
         'contentExtractOwnerScanStatus',
         'excerptMediaRepairInventory',
-        'excerptMediaRepairJob'
+        'excerptMediaRepairJob',
+        'importBatches'
       ])
     )
     const keys = listAccountScopedStorageKeys()
@@ -259,6 +267,7 @@ describe('account-scoped-cache-registry', () => {
     expect(clearContentExtractOwnerScanStatusMock).toHaveBeenCalledOnce()
     expect(clearExcerptMediaRepairInventoryCacheMock).toHaveBeenCalledOnce()
     expect(clearExcerptMediaRepairJobMock).toHaveBeenCalledOnce()
+    expect(clearImportBatchesStorageMock).toHaveBeenCalledOnce()
   })
 
   it('单项清理抛错不阻断其余项', async () => {

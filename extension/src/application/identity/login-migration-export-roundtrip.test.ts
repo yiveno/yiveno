@@ -189,7 +189,8 @@ vi.mock('@/infrastructure/indexeddb/keyword-index-repository', () => ({
   }
 }))
 vi.mock('@/infrastructure/storage/portrait-suppression-storage', () => ({
-  listPortraitSuppressionOwnerIds: emptyDistinctOwnersMock
+  listPortraitSuppressionOwnerIds: emptyDistinctOwnersMock,
+  listPortraitSuppressions: vi.fn(async () => [])
 }))
 vi.mock('@/infrastructure/indexeddb/page-preview-repository', () => ({
   pagePreviewRepository: { listDistinctOwnerIds: emptyDistinctOwnersMock }

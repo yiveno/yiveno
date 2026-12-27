@@ -58,6 +58,10 @@ vi.mock('@/application/memory/bookmark-sync-alignment-cache', () => ({
   invalidateBookmarkSyncAlignmentCache: vi.fn()
 }))
 
+vi.mock('@/application/sync/rollback-sync-push-watermarks-after-import', () => ({
+  rollbackSyncPushWatermarksAfterImport: vi.fn(async () => undefined)
+}))
+
 vi.mock('@/infrastructure/storage/memory-vault-revision-storage', () => ({
   bumpMemoryVaultRevision: vi.fn(async () => 1)
 }))

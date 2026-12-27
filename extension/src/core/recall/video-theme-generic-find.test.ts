@@ -125,7 +125,7 @@ describe('视频泛找 · 标题含主题词须进池（三形态）', () => {
     expect(pool.some(match => match.item.id === songBm.id)).toBe(false)
   })
 
-  it('LLM 英文-only content 无 bridge：仍并入线索表面中文主题，中文标题出卡', () => {
+  it('LLM 英文-only content + 线索表面中文 bridge：升 content，中文标题出卡', () => {
     const clue = '想看漫威电影'
     const parsed = mapLlmProposalToParsedClue(
       clue,
@@ -133,7 +133,8 @@ describe('视频泛找 · 标题含主题词须进池（三形态）', () => {
         intent: 'recall',
         objectTypes: ['video'],
         contentTerms: ['marvel'],
-        bridgeTerms: [],
+        // 纠错十四：有拉丁 content 时不再自动并入线索表层中文；须经 bridge 升 content
+        bridgeTerms: ['漫威'],
         confidence: 'high'
       },
       NOW_MS

@@ -188,7 +188,10 @@ vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
 }))
 
 vi.mock('@/infrastructure/indexeddb/behavior-stats-repository', () => ({
-  behaviorStatsRepository: { listDistinctOwnerIds: emptyDistinctOwnersMock }
+  behaviorStatsRepository: {
+    listDistinctOwnerIds: emptyDistinctOwnersMock,
+    listByOwner: vi.fn(async () => [])
+  }
 }))
 vi.mock('@/infrastructure/indexeddb/keyword-index-repository', () => ({
   keywordIndexRepository: {
@@ -197,13 +200,17 @@ vi.mock('@/infrastructure/indexeddb/keyword-index-repository', () => ({
   }
 }))
 vi.mock('@/infrastructure/storage/portrait-suppression-storage', () => ({
-  listPortraitSuppressionOwnerIds: emptyDistinctOwnersMock
+  listPortraitSuppressionOwnerIds: emptyDistinctOwnersMock,
+  listPortraitSuppressions: vi.fn(async () => [])
 }))
 vi.mock('@/infrastructure/indexeddb/page-preview-repository', () => ({
   pagePreviewRepository: { listDistinctOwnerIds: emptyDistinctOwnersMock }
 }))
 vi.mock('@/infrastructure/indexeddb/region-preview-repository', () => ({
-  regionPreviewRepository: { listDistinctOwnerIds: emptyDistinctOwnersMock }
+  regionPreviewRepository: {
+    listDistinctOwnerIds: emptyDistinctOwnersMock,
+    countByOwner: vi.fn(async () => 0)
+  }
 }))
 vi.mock('@/infrastructure/indexeddb/memory-link-status-repository', () => ({
   memoryLinkStatusRepository: { listDistinctOwnerIds: emptyDistinctOwnersMock }

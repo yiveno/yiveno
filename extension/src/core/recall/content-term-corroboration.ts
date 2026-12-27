@@ -658,13 +658,13 @@ export function longBodyExactMultiContentPhraseHit(
     let maxWindowDistinctiveHits = 0
     const maxWin = Math.min(LONG_BODY_DISTINCTIVE_CO_OCCUR_MAX_WINDOW, compactHay.length)
     for (let start = 0; start < compactHay.length; start += 1) {
-      const window = compactHay.slice(start, start + maxWin)
-      if (window.length < 4) {
+      const haySlice = compactHay.slice(start, start + maxWin)
+      if (haySlice.length < 4) {
         break
       }
       const hitIndices = new Set<number>()
       nuclei.forEach((nucleus, index) => {
-        if (window.includes(nucleus)) {
+        if (haySlice.includes(nucleus)) {
           hitIndices.add(index)
         }
       })

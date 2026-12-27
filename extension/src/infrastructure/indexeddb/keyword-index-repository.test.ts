@@ -106,6 +106,8 @@ describe('keyword-index-repository', () => {
       },
       clues: {
         ...created.clues,
+        // 同步清掉 derived 标题，否则仍索引旧 apple 正文
+        title: 'second draft switches to banana',
         textExcerpt: 'second draft switches to banana'
       }
     } as typeof created
@@ -171,12 +173,20 @@ describe('keyword-index-repository', () => {
     const nextFirst = {
       ...first,
       payload: { ...first.payload, selectedText: 'batch alpha switches to mango' },
-      clues: { ...first.clues, textExcerpt: 'batch alpha switches to mango' }
+      clues: {
+        ...first.clues,
+        title: 'batch alpha switches to mango',
+        textExcerpt: 'batch alpha switches to mango'
+      }
     } as typeof first
     const nextSecond = {
       ...second,
       payload: { ...second.payload, selectedText: 'batch beta switches to lychee' },
-      clues: { ...second.clues, textExcerpt: 'batch beta switches to lychee' }
+      clues: {
+        ...second.clues,
+        title: 'batch beta switches to lychee',
+        textExcerpt: 'batch beta switches to lychee'
+      }
     } as typeof second
 
     const applied = await keywordIndexRepository.applyItemTokenDiffs({
@@ -224,6 +234,7 @@ describe('keyword-index-repository', () => {
       },
       clues: {
         ...created.clues,
+        title: 'after putMany switches to orange',
         textExcerpt: 'after putMany switches to orange'
       }
     } as typeof created

@@ -71,7 +71,7 @@ describe('getMemoryItemDisplay', () => {
       subtitle: 'Growth notes · notes.example.com',
       url: 'https://notes.example.com/post',
       excerpt: 'Key retention metrics overview',
-      typeLabel: 'Excerpt'
+      typeLabel: 'Highlight'
     })
   })
 

@@ -59,6 +59,14 @@ vi.mock('@/application/sync/media-upload-queue', () => ({
   kickMediaUploadQueue: kickMediaUploadQueueMock
 }))
 
+vi.mock('@/application/memory/bookmark-sync-alignment-cache', () => ({
+  invalidateBookmarkSyncAlignmentCache: vi.fn()
+}))
+
+vi.mock('@/application/sync/rollback-sync-push-watermarks-after-import', () => ({
+  rollbackSyncPushWatermarksAfterImport: vi.fn(async () => undefined)
+}))
+
 import { buildZipStore } from '@/core/common/zip-store'
 import { sha256HexOfBytes } from '@/core/excerpt-format/sha256-hex'
 import { importSignOutPreservationZip } from '@/application/capture/import-sign-out-preservation-zip'

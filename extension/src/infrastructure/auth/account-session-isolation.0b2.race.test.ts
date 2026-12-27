@@ -529,7 +529,8 @@ describe('0B.2 账号隔离竞态', () => {
       replaceRemoteWithLocalItemsMock.mockReturnValueOnce(cloud.promise)
       const remoteId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
       pullRemoteMemoryItemsMock.mockResolvedValueOnce([makeExcerpt(remoteId, accountId)])
-      fetchRemoteSyncStatusMock.mockResolvedValueOnce({ remoteCount: 1 })
+      // pull 与 replace 前各读一次 status；须同值，否则 gateReplaceDestructiveShrink 拒写
+      fetchRemoteSyncStatusMock.mockResolvedValue({ remoteCount: 1 })
 
       const pending = handleSyncMergeLocalAndRemote({
         accountIdAtStart: accountId,
@@ -554,6 +555,8 @@ describe('0B.2 账号隔离竞态', () => {
     it('replaceLocal：云写回后退出 → 不写 prefs / alarm', async () => {
       const cloud = defer<{ written: number; backupId: string }>()
       replaceRemoteWithLocalItemsMock.mockReturnValueOnce(cloud.promise)
+      // replace 路径两次 status 也须一致
+      fetchRemoteSyncStatusMock.mockResolvedValue({ remoteCount: 0 })
       const pending = handleSyncReplaceWithLocal({
         accountIdAtStart: accountId,
         epochAtStart: 0

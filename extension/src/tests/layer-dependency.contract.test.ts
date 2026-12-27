@@ -106,6 +106,11 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     tier: '随改动收敛'
   },
   {
+    from: 'content/selection-toolbar/selection-toolbar-render-panels.ts',
+    to: 'ui/icons/memory-type-icons',
+    tier: '框架无关原语存量'
+  },
+  {
     from: 'content/selection-toolbar/selection-toolbar-render.ts',
     to: 'infrastructure/browser/active-tab-reader',
     tier: '随改动收敛'
@@ -441,11 +446,6 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     tier: '随改动收敛'
   },
   {
-    from: 'pages/sidepanel/RecallResultCard.vue',
-    to: 'infrastructure/browser/chrome-favicon',
-    tier: '随改动收敛'
-  },
-  {
     from: 'pages/sidepanel/apply-sidepanel-recall-success.ts',
     to: 'infrastructure/analytics/recall-telemetry-recorder',
     tier: '随改动收敛',
@@ -643,6 +643,11 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     tier: '随改动收敛'
   },
   {
+    from: 'pages/vault/ImportHighlightsModal.vue',
+    to: 'infrastructure/browser/open-chrome-bookmark-manager',
+    tier: '随改动收敛'
+  },
+  {
     from: 'pages/vault/Vault.vue',
     to: 'infrastructure/auth/watch-auth-session-storage',
     tier: '随改动收敛'
@@ -683,6 +688,38 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     tier: '随改动收敛'
   },
   {
+    from: 'pages/vault/import-highlights-logic.ts',
+    to: 'application/import/import-types',
+    tier: '随改动收敛',
+    typeOnly: true
+  },
+  {
+    from: 'pages/vault/use-bookmark-og-preview-virtual-list.ts',
+    to: 'application/memory/load-bookmark-og-preview-display',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/vault/use-import-highlights.ts',
+    to: 'application/import/import-commit',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/vault/use-import-highlights.ts',
+    to: 'application/import/import-preview',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/vault/use-import-highlights.ts',
+    to: 'application/import/import-types',
+    tier: '随改动收敛',
+    typeOnly: true
+  },
+  {
+    from: 'pages/vault/use-import-highlights.ts',
+    to: 'application/import/import-undo',
+    tier: '随改动收敛'
+  },
+  {
     from: 'pages/vault/vault-auto-extract-index.ts',
     to: 'infrastructure/indexeddb/page-preview-types',
     tier: '随改动收敛'
@@ -713,6 +750,11 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
   {
     from: 'ui/color-mode/install-extension-color-mode.ts',
     to: 'infrastructure/settings/user-settings-service',
+    tier: 'ui原语存量'
+  },
+  {
+    from: 'ui/use-bookmark-og-preview-card.ts',
+    to: 'application/memory/load-bookmark-og-preview-display',
     tier: 'ui原语存量'
   }
 ]
