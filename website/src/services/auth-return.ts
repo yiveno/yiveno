@@ -1,10 +1,14 @@
 /**
  * 登录后回跳：用 sessionStorage 扛过 Google/Microsoft OAuth 离页，
  * 并用 query `next` / `intent` 在登录页展示意图。
+ * 意图带定版 TTL；过期清键，避免陈旧结账/门户参数残留。
  */
+
+import { AUTH_INTENT_TTL_MS, isAuthIntentFresh } from './auth-intent-ttl'
 
 const STORAGE_NEXT = 'yiveno.auth.next'
 const STORAGE_INTENT = 'yiveno.auth.intent'
+const STORAGE_SAVED_AT = 'yiveno.auth.return.savedAt'
 
 /** 仅允许站内相对路径，防 open redirect */
 export function sanitizeAuthNext(raw: string | null | undefined): string | null {
@@ -25,9 +29,51 @@ export function sanitizeAuthIntent(raw: string | null | undefined): string | nul
   return null
 }
 
+function readSavedAt(): number | null {
+  try {
+    const raw = sessionStorage.getItem(STORAGE_SAVED_AT)
+    if (!raw) return null
+    const n = Number(raw)
+    return Number.isFinite(n) ? n : null
+  } catch {
+    return null
+  }
+}
+
+function clearAuthReturnStorage(): void {
+  sessionStorage.removeItem(STORAGE_NEXT)
+  sessionStorage.removeItem(STORAGE_INTENT)
+  sessionStorage.removeItem(STORAGE_SAVED_AT)
+}
+
+/** 过期则清键；返回是否仍有效。 */
+function ensureAuthReturnFresh(nowMs: number = Date.now()): boolean {
+  const next = sanitizeAuthNext(sessionStorage.getItem(STORAGE_NEXT))
+  const intent = sanitizeAuthIntent(sessionStorage.getItem(STORAGE_INTENT))
+  if (!next && !intent) {
+    clearAuthReturnStorage()
+    return false
+  }
+  const savedAt = readSavedAt()
+  // 旧键无 savedAt：回填此刻起算 TTL（避免中途部署误伤在途 OAuth）
+  if (savedAt == null) {
+    sessionStorage.setItem(STORAGE_SAVED_AT, String(nowMs))
+    return true
+  }
+  if (!isAuthIntentFresh(savedAt, nowMs)) {
+    clearAuthReturnStorage()
+    return false
+  }
+  return true
+}
+
 export function persistAuthReturn(next: string | null, intent: string | null): void {
   const safeNext = sanitizeAuthNext(next)
   const safeIntent = sanitizeAuthIntent(intent)
+  if (!safeNext && !safeIntent) {
+    clearAuthReturnStorage()
+    return
+  }
   if (safeNext) {
     sessionStorage.setItem(STORAGE_NEXT, safeNext)
   } else {
@@ -38,6 +84,7 @@ export function persistAuthReturn(next: string | null, intent: string | null): v
   } else {
     sessionStorage.removeItem(STORAGE_INTENT)
   }
+  sessionStorage.setItem(STORAGE_SAVED_AT, String(Date.now()))
 }
 
 /** 从当前 URL query 写入 sessionStorage（登录页 / 回调防御） */
@@ -51,6 +98,9 @@ export function captureAuthReturnFromUrl(search?: string): void {
 }
 
 export function peekAuthReturn(): { next: string | null; intent: string | null } {
+  if (!ensureAuthReturnFresh()) {
+    return { next: null, intent: null }
+  }
   return {
     next: sanitizeAuthNext(sessionStorage.getItem(STORAGE_NEXT)),
     intent: sanitizeAuthIntent(sessionStorage.getItem(STORAGE_INTENT))
@@ -60,8 +110,7 @@ export function peekAuthReturn(): { next: string | null; intent: string | null }
 /** 读出并清空，供 AuthCallback / 已登录落点使用 */
 export function consumeAuthReturn(): { next: string | null; intent: string | null } {
   const value = peekAuthReturn()
-  sessionStorage.removeItem(STORAGE_NEXT)
-  sessionStorage.removeItem(STORAGE_INTENT)
+  clearAuthReturnStorage()
   return value
 }
 
@@ -88,3 +137,6 @@ export function buildLoginHref(next: string, intent?: string | null): string {
   if (safeIntent) params.set('intent', safeIntent)
   return `/login?${params.toString()}`
 }
+
+/** 测试/运维：导出 TTL 常量，避免散落魔法数 */
+export { AUTH_INTENT_TTL_MS }

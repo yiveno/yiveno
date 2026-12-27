@@ -23,6 +23,7 @@ import {
   remainingOtpResendSecFor
 } from '../services/otp-resend-cooldown'
 import {
+  buildLoginHref,
   buildPostAuthHref,
   captureAuthReturnFromUrl,
   peekAuthReturn
@@ -30,11 +31,26 @@ import {
 import { buildPortalFailedHref, runPortalIntentAfterSignIn } from '../services/run-portal-intent'
 import {
   captureExtensionConnectParamsFromUrl,
+  clearExtensionConnectParams,
   getPendingExtensionId
 } from '../services/extension-auth-handoff'
 import { runExtensionConnectFromWebsite } from '../services/run-extension-connect'
 import { connectFailureMessageKey } from '../services/login-connect-error'
 import { shouldShowEmailInvalidHint } from '../services/login-email-hint'
+import {
+  initialBotCheckState,
+  isEmailSendCtaEnabled,
+  reduceBotCheck,
+  shouldAutoRetryBotCheckLoad,
+  shouldGuideOAuthAfterBotCheck,
+  type BotCheckState
+} from '../services/login-bot-check-state'
+import {
+  isIncompleteConnectQuery,
+  planLoginUrlIntentRestore,
+  stripIncompleteConnectQuery
+} from '../services/login-url-intent-restore'
+import { resolvePrimaryInstallCta } from '../install/store-links'
 import {
   isTurnstileConfigured,
   renderTurnstile,
@@ -43,6 +59,7 @@ import {
 import SoftToastHost from './SoftToastHost.vue'
 import { useSoftToast } from '../composables/use-soft-toast'
 import { t, tFormat } from '../i18n/t'
+import type { WebsiteMessageKey } from '../i18n/t'
 
 defineOptions({ name: 'LoginForm' })
 
@@ -63,14 +80,19 @@ const otpInputEl = ref<HTMLInputElement | null>(null)
 const resendSecondsLeft = ref(0)
 let resendTimerId: ReturnType<typeof setInterval> | null = null
 
-/** Turnstile：发 OTP 前必过；Secret 在 Supabase 校验 */
+/** Turnstile：点击发码时触发；Secret 在 Supabase 校验 */
 const turnstileEnabled = isTurnstileConfigured()
 const turnstileHost = ref<HTMLElement | null>(null)
 const captchaToken = ref<string | null>(null)
-/** idle=未挂载；loading=脚本/渲染中；ready=可发 OTP；failed=可重试；skipped=未配置 */
-type TurnstileUiState = 'idle' | 'loading' | 'ready' | 'failed' | 'skipped'
-const turnstileUiState = ref<TurnstileUiState>(turnstileEnabled ? 'idle' : 'skipped')
+const botCheck = ref<BotCheckState>(initialBotCheckState(turnstileEnabled))
 let turnstileHandle: TurnstileRenderHandle | null = null
+/** 点击发码后等待 token 的 Promise 解析器 */
+let tokenWaiter: {
+  resolve: (token: string | null) => void
+  timerId: ReturnType<typeof setTimeout>
+} | null = null
+/** 粘性等待 toast id（bot check / 接通） */
+let pendingWaitToastId: number | null = null
 
 /** 邮箱格式提示：仅失焦或提交后显示（禁止空框首屏就报 invalidEmail） */
 const emailFieldTouched = ref(false)
@@ -89,12 +111,17 @@ const fromPortal = ref(false)
  * 无意图直访 → 仅引导说明（官网已去常驻登录态）。
  */
 const hasLoginIntent = ref(false)
+/** 引导页：安装扩展 CTA（商店未上架则 disabled + soon 文案） */
+const installHref = ref<string | null>(null)
+const installLabelKey = ref<WebsiteMessageKey>('login.tool_guide.install_soon')
 /** 已登录且正在跳转时，避免闪一下登录按钮 */
 const redirecting = ref(false)
 /** 首屏入场就绪（阶梯 rise） */
 const motionReady = ref(false)
 /** 验码/已登录跳转前整卡淡出 */
 const leaving = ref(false)
+/** 人机验证等待中（按钮 checking 态） */
+const botCheckBusy = ref(false)
 
 /** 与 CSS `.login-form--leaving` 时长对齐 */
 const LOGIN_LEAVE_MS = 220
@@ -122,15 +149,20 @@ async function goAfterSignIn(href: string): Promise<void> {
 }
 
 const oauthOrConnectBusy = computed(
-  () => loadingProvider.value !== null || connectingExtension.value || emailBusy.value
+  () =>
+    loadingProvider.value !== null ||
+    connectingExtension.value ||
+    emailBusy.value ||
+    botCheckBusy.value
 )
 
-const canSendEmail = computed(
-  () =>
-    isValidEmail(emailInput.value) &&
-    !oauthOrConnectBusy.value &&
-    turnstileUiState.value === 'ready' &&
-    Boolean(captchaToken.value)
+/** 主按钮只按邮箱格式高亮；Turnstile 在点击后触发/等待 */
+const canSendEmail = computed(() =>
+  isEmailSendCtaEnabled({
+    emailValid: isValidEmail(emailInput.value),
+    busy: oauthOrConnectBusy.value,
+    phase: botCheck.value.phase
+  })
 )
 
 const showEmailInvalidHint = computed(() =>
@@ -161,8 +193,7 @@ const primaryCtaDisabled = computed(() =>
 
 /**
  * 主按钮禁用时的事前提示（按实际原因，不用笼统句）。
- * 忙碌中不提示——按钮文案已是 Sending/Verifying。
- * 空邮箱不预告 invalidEmail（须失焦/提交且已输入才提示）。
+ * bot check 等待走粘性 toast，不占文档流。
  */
 const primaryCtaDisabledHint = computed((): string | null => {
   if (!primaryCtaDisabled.value || oauthOrConnectBusy.value) {
@@ -177,40 +208,74 @@ const primaryCtaDisabledHint = computed((): string | null => {
   if (showEmailInvalidHint.value) {
     return t('login.error.invalidEmail')
   }
-  if (turnstileUiState.value === 'skipped') {
+  if (botCheck.value.phase === 'skipped') {
     return t('login.error.turnstileNotConfigured')
   }
-  if (turnstileUiState.value === 'failed') {
-    return t('login.error.turnstileLoadFailed')
-  }
-  if (turnstileUiState.value === 'loading' || turnstileUiState.value === 'idle') {
-    return t('login.error.botCheckPending')
-  }
-  if (turnstileUiState.value === 'ready' && !captchaToken.value) {
-    return t('login.error.botCheckPending')
-  }
-  if (!emailInput.value.trim()) {
-    return null
-  }
-  if (!isValidEmail(emailInput.value)) {
-    return null
+  if (botCheck.value.phase === 'exhausted') {
+    return t('login.error.botCheckExhausted')
   }
   return null
 })
 
-/** 操作反馈：分类归因后 Toast；reasonCode 仅打日志 */
+/** 操作反馈：分类归因后粘性错误 Toast；reasonCode 仅打日志 */
 function flashAuthError(err: unknown, fallbackMessage?: string): void {
   const classified = classifyLoginAuthError(err, fallbackMessage ?? t('login.error.generic'))
   console.warn('[LoginForm] auth failure', { reasonCode: classified.reasonCode })
-  toast.error(classified.message)
+  clearStickyErrorToasts()
+  toast.error(classified.message, 0)
 }
 
 const primaryCtaLabel = computed(() => {
   if (showOtpField.value) {
     return emailBusy.value ? t('login.cta.verifying') : t('login.cta.verify')
   }
+  if (botCheckBusy.value) {
+    return t('login.cta.checking')
+  }
   return emailBusy.value ? t('login.cta.sending') : t('login.cta.send')
 })
+
+const showTurnstileRetry = computed(() => botCheck.value.phase === 'failed')
+
+function resolveInstallCta(): void {
+  const cta = resolvePrimaryInstallCta(window.location.hostname)
+  installHref.value = cta.href
+  installLabelKey.value = cta.href ? 'login.tool_guide.install' : 'login.tool_guide.install_soon'
+}
+
+function openPortalFromGuide(): void {
+  clearStickyErrorToasts()
+  window.location.assign(buildLoginHref('/pricing', 'portal'))
+}
+
+function clearTokenWaiter(token: string | null): void {
+  if (!tokenWaiter) return
+  window.clearTimeout(tokenWaiter.timerId)
+  const { resolve } = tokenWaiter
+  tokenWaiter = null
+  resolve(token)
+}
+
+function dismissWaitToast(): void {
+  if (pendingWaitToastId == null) return
+  toast.dismiss(pendingWaitToastId)
+  pendingWaitToastId = null
+}
+
+/** 粘性错误：用户关或下一次操作才清（等待 toast 不走此清） */
+function clearStickyErrorToasts(): void {
+  toast.dismissSticky(item => item.tone === 'error')
+}
+
+function failWaitToast(message: string): void {
+  if (pendingWaitToastId != null) {
+    // 等待→错误：保持粘性，不自动消失
+    toast.update(pendingWaitToastId, 'error', message, 0)
+    pendingWaitToastId = null
+    return
+  }
+  toast.error(message, 0)
+}
 
 /** 改邮箱：仍在冷却的同址可恢复码区；换址则收起并清冷却键（防刷新又拉回旧址） */
 watch(emailInput, raw => {
@@ -263,9 +328,10 @@ function focusOtpField(): void {
   })
 }
 
-/** 操作反馈一律走顶部 Toast，不写进表单文档流 */
+/** 操作反馈一律走顶部粘性错误 Toast，不写进表单文档流；不自动消失 */
 function flashError(message: string): void {
-  toast.error(message)
+  clearStickyErrorToasts()
+  toast.error(message, 0)
 }
 
 /** 仅驱动 UI 倒计时；不写 storage（恢复冷却时用） */
@@ -322,14 +388,18 @@ async function tryHandoffCurrentSession(): Promise<'ok' | 'account_mismatch' | {
     return { failed: 'missing_connect_pending' }
   }
   connectingExtension.value = true
-  toast.info(t('login.toast.connectingExtension'), 8000)
+  dismissWaitToast()
+  pendingWaitToastId = toast.info(t('login.toast.connectingExtension'), 0)
   try {
     // 全站唯一 device-register 入口：经 navigator.locks 互斥层
     const status = await runExtensionConnectFromWebsite(extensionId)
     if (status === 'ok') {
+      dismissWaitToast()
       toast.success(t('login.toast.extensionConnected'))
       return 'ok'
     }
+    // 失败：粘性等待转错误由调用方 flash；此处只收口等待 toast
+    dismissWaitToast()
     if (status === 'account_mismatch') {
       return 'account_mismatch'
     }
@@ -429,59 +499,166 @@ function applyLoginErrorFromUrl(): void {
   flashError(label)
 }
 
-async function mountTurnstile(): Promise<void> {
-  if (!turnstileEnabled) {
-    turnstileUiState.value = 'skipped'
-    flashError(t('login.error.turnstileNotConfigured'))
-    return
+function onTurnstileToken(token: string | null): void {
+  captchaToken.value = token
+  botCheck.value = reduceBotCheck(botCheck.value, { type: 'token', present: Boolean(token) })
+  if (token) {
+    clearTokenWaiter(token)
   }
-  turnstileUiState.value = 'loading'
+}
+
+async function mountTurnstileOnce(): Promise<boolean> {
+  if (!turnstileEnabled) {
+    botCheck.value = reduceBotCheck(botCheck.value, { type: 'skip_unconfigured' })
+    return false
+  }
+  botCheck.value = reduceBotCheck(botCheck.value, { type: 'load_start' })
   captchaToken.value = null
   await nextTick()
   const host = turnstileHost.value
   if (!host) {
-    turnstileUiState.value = 'failed'
-    flashError(t('login.error.turnstileLoadFailed'))
+    botCheck.value = reduceBotCheck(botCheck.value, { type: 'load_fail' })
     console.warn('[LoginForm] Turnstile host missing', { reasonCode: 'turnstile_host_missing' })
-    return
+    return false
   }
   try {
     turnstileHandle?.remove()
-    turnstileHandle = await renderTurnstile(host, token => {
-      captchaToken.value = token
-      if (token) {
-        turnstileUiState.value = 'ready'
-      }
-    })
-    // interaction-only：可能尚无 token，仍算部件就绪（等 callback）
-    if (turnstileUiState.value === 'loading') {
-      turnstileUiState.value = 'ready'
+    turnstileHandle = await renderTurnstile(host, onTurnstileToken)
+    botCheck.value = reduceBotCheck(botCheck.value, { type: 'load_ok' })
+    // 已有静默 token 时立即兑现
+    const existing = captchaToken.value
+    if (existing) {
+      clearTokenWaiter(existing)
     }
+    return true
   } catch (e: unknown) {
-    turnstileUiState.value = 'failed'
+    botCheck.value = reduceBotCheck(botCheck.value, { type: 'load_fail' })
     captchaToken.value = null
     const detail = e instanceof Error ? e.message : String(e || '')
-    flashError(t('login.error.turnstileLoadFailed'))
     console.warn('[LoginForm] Turnstile load failed', {
       reasonCode: 'turnstile_load_failed',
-      detail
+      detail,
+      loadAttempts: botCheck.value.loadAttempts
     })
+    return false
+  }
+}
+
+/** 加载失败自动重试至上限；多次失败 → exhausted。 */
+async function mountTurnstileWithAutoRetry(): Promise<boolean> {
+  while (true) {
+    const ok = await mountTurnstileOnce()
+    if (ok) return true
+    if (shouldGuideOAuthAfterBotCheck(botCheck.value)) return false
+    if (!shouldAutoRetryBotCheckLoad(botCheck.value)) return false
+    // failed → 立刻再试
   }
 }
 
 function resetTurnstile(): void {
   captchaToken.value = null
   turnstileHandle?.reset()
+  botCheck.value = reduceBotCheck(botCheck.value, { type: 'reset_after_send' })
 }
 
 /** Turnstile 失败后的显式恢复路径（不阻塞 OAuth）。 */
 function retryTurnstile(): void {
   if (oauthOrConnectBusy.value) return
-  void mountTurnstile()
+  botCheck.value = reduceBotCheck(botCheck.value, { type: 'manual_retry' })
+  void mountTurnstileWithAutoRetry()
+}
+
+/**
+ * 点击发码/重发：触发或等待 Turnstile；粘性 toast；秒过直接拿 token。
+ * @returns captcha token；失败返回 null（已 toast）
+ */
+async function ensureCaptchaTokenForSend(): Promise<string | null> {
+  clearStickyErrorToasts()
+  if (!turnstileEnabled) {
+    botCheck.value = reduceBotCheck(botCheck.value, { type: 'skip_unconfigured' })
+    flashError(t('login.error.turnstileNotConfigured'))
+    return null
+  }
+  if (shouldGuideOAuthAfterBotCheck(botCheck.value)) {
+    flashError(t('login.error.botCheckExhausted'))
+    return null
+  }
+  if (captchaToken.value) {
+    return captchaToken.value
+  }
+
+  botCheckBusy.value = true
+  botCheck.value = reduceBotCheck(botCheck.value, { type: 'click_send' })
+  dismissWaitToast()
+  pendingWaitToastId = toast.info(t('login.toast.botCheckPending'), 0)
+
+  try {
+    const needMount =
+      !turnstileHandle ||
+      botCheck.value.phase === 'idle' ||
+      botCheck.value.phase === 'failed' ||
+      botCheck.value.phase === 'checking'
+
+    if (needMount && !captchaToken.value) {
+      const mounted = await mountTurnstileWithAutoRetry()
+      if (!mounted) {
+        failWaitToast(
+          shouldGuideOAuthAfterBotCheck(botCheck.value)
+            ? t('login.error.botCheckExhausted')
+            : t('login.error.turnstileLoadFailed')
+        )
+        return null
+      }
+    }
+
+    if (captchaToken.value) {
+      dismissWaitToast()
+      return captchaToken.value
+    }
+
+    // interaction-only：等用户交互或静默 callback
+    const token = await new Promise<string | null>(resolve => {
+      clearTokenWaiter(null)
+      const timerId = window.setTimeout(() => {
+        if (tokenWaiter?.timerId === timerId) {
+          tokenWaiter = null
+          resolve(null)
+        }
+      }, 120_000)
+      tokenWaiter = { resolve, timerId }
+      if (captchaToken.value) {
+        clearTokenWaiter(captchaToken.value)
+      }
+    })
+
+    if (!token) {
+      failWaitToast(t('login.error.botCheckPending'))
+      return null
+    }
+    dismissWaitToast()
+    return token
+  } finally {
+    botCheckBusy.value = false
+  }
 }
 
 function onEmailBlur(): void {
   emailFieldTouched.value = true
+}
+
+/** sessionStorage 有意图而 URL 缺参时 replaceState 拼回；不覆盖 error / extension_connected。 */
+function restoreIntentQueryFromSession(): void {
+  const pending = peekAuthReturn()
+  const extensionId = getPendingExtensionId()
+  const plan = planLoginUrlIntentRestore({
+    search: window.location.search,
+    next: pending.next,
+    intent: pending.intent,
+    connectExtensionId: extensionId
+  })
+  if (plan.action !== 'replace') return
+  const url = new URL(window.location.href)
+  window.history.replaceState({}, '', `${url.pathname}${plan.search}${url.hash}`)
 }
 
 /**
@@ -494,12 +671,58 @@ onMounted(async () => {
   requestAnimationFrame(() => {
     motionReady.value = true
   })
+  resolveInstallCta()
+
+  const arrivalSearch = window.location.search
+  /** 参数残缺：针对性提示回扩展重试，不出接通表单 */
+  if (isIncompleteConnectQuery(arrivalSearch)) {
+    flashError(t('login.error.connectParamsIncomplete'))
+    clearExtensionConnectParams()
+    const cleaned = stripIncompleteConnectQuery(arrivalSearch)
+    const url = new URL(window.location.href)
+    window.history.replaceState({}, '', `${url.pathname}${cleaned}${url.hash}`)
+    hasLoginIntent.value = false
+    applyLoginErrorFromUrl()
+    return
+  }
+
+  const arrivalParamsEarly = new URLSearchParams(arrivalSearch)
+  const urlHasFreshConnect =
+    arrivalParamsEarly.get('connect_extension') === '1' &&
+    Boolean(arrivalParamsEarly.get('extension_id')?.trim())
+  const urlHasReturnIntent =
+    arrivalParamsEarly.get('intent') === 'subscribe' ||
+    arrivalParamsEarly.get('intent') === 'portal' ||
+    Boolean(arrivalParamsEarly.get('next')?.trim()?.startsWith('/'))
+
+  // 过期探测：capture 前看旧键；capture 会用 URL 刷新 TTL
+  const hadStaleConnectHint = sessionStorage.getItem('yiveno_connect_extension') === '1'
+  const hadStaleReturnHint =
+    Boolean(sessionStorage.getItem('yiveno.auth.next')) ||
+    Boolean(sessionStorage.getItem('yiveno.auth.intent'))
 
   captureExtensionConnectParamsFromUrl()
   captureAuthReturnFromUrl()
-  fromExtension.value = Boolean(getPendingExtensionId())
-  fromSubscribe.value = peekAuthReturn().intent === 'subscribe'
-  fromPortal.value = peekAuthReturn().intent === 'portal'
+
+  const pendingExt = getPendingExtensionId()
+  const pendingReturn = peekAuthReturn()
+
+  if (hadStaleConnectHint && !pendingExt && !urlHasFreshConnect) {
+    flashError(t('login.error.intentExpired'))
+  } else if (
+    hadStaleReturnHint &&
+    !pendingReturn.next &&
+    !pendingReturn.intent &&
+    !urlHasReturnIntent
+  ) {
+    flashError(t('login.error.intentExpired'))
+  }
+
+  restoreIntentQueryFromSession()
+
+  fromExtension.value = Boolean(pendingExt)
+  fromSubscribe.value = pendingReturn.intent === 'subscribe'
+  fromPortal.value = pendingReturn.intent === 'portal'
   applyLoginErrorFromUrl()
 
   const arrivalParams = new URLSearchParams(window.location.search)
@@ -523,7 +746,7 @@ onMounted(async () => {
     Boolean(peekAuthReturn().next)
 
   if (!hasLoginIntent.value) {
-    // 无意图：清残余 session，不出表单
+    // 无意图：清残余 session，不出表单；Turnstile 等点击再挂
     try {
       if (await getSession()) {
         await signOut()
@@ -537,7 +760,7 @@ onMounted(async () => {
     return
   }
 
-  void mountTurnstile()
+  // Turnstile 懒挂载：主按钮只按邮箱高亮，点击后再触发
   if (connectFailedArrival) {
     restoreOtpResendFromStorage()
     return
@@ -563,6 +786,8 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.removeEventListener('pageshow', onPageShow)
   clearResendTimer()
+  clearTokenWaiter(null)
+  dismissWaitToast()
   turnstileHandle?.remove()
   turnstileHandle = null
 })
@@ -600,6 +825,7 @@ async function login(provider: 'google' | 'microsoft') {
   if (oauthOrConnectBusy.value) {
     return
   }
+  clearStickyErrorToasts()
   loadingProvider.value = provider
   try {
     captureIntentFlags()
@@ -618,6 +844,7 @@ async function login(provider: 'google' | 'microsoft') {
 
 async function sendEmailCode(): Promise<void> {
   if (oauthOrConnectBusy.value) return
+  clearStickyErrorToasts()
   emailSubmitAttempted.value = true
   if (!isValidEmail(emailInput.value)) {
     flashError(t('login.error.invalidEmail'))
@@ -634,17 +861,13 @@ async function sendEmailCode(): Promise<void> {
     focusOtpField()
     return
   }
-  if (turnstileUiState.value === 'failed') {
-    flashError(t('login.error.turnstileLoadFailed'))
-    return
-  }
-  if (!captchaToken.value) {
-    flashError(t('login.error.botCheckPending'))
+
+  const tokenForRequest = await ensureCaptchaTokenForSend()
+  if (!tokenForRequest) {
     return
   }
 
   emailBusy.value = true
-  const tokenForRequest = captchaToken.value
   try {
     captureIntentFlags()
     if (await tryConnectExistingOrPrepareFreshSignIn()) {
@@ -662,7 +885,7 @@ async function sendEmailCode(): Promise<void> {
     flashAuthError(e, t('login.error.sendFailed'))
   } finally {
     emailBusy.value = false
-    // token 已消耗；静默 reset 供重发
+    // token 已消耗；静默 reset 供重发（同路径再走 ensure）
     resetTurnstile()
   }
 }
@@ -671,6 +894,7 @@ async function resendEmailCode(): Promise<void> {
   if (resendSecondsLeft.value > 0 || oauthOrConnectBusy.value) {
     return
   }
+  clearStickyErrorToasts()
   // 重发前对齐当前邮箱框（与发信地址一致时才允许）
   if (!showOtpField.value) {
     await sendEmailCode()
@@ -682,12 +906,13 @@ async function resendEmailCode(): Promise<void> {
     toast.info(tFormat('login.toast.resendWait', { seconds: cooldownLeft }))
     return
   }
-  if (!captchaToken.value) {
-    flashError(t('login.error.botCheckPending'))
+
+  const tokenForRequest = await ensureCaptchaTokenForSend()
+  if (!tokenForRequest) {
     return
   }
+
   emailBusy.value = true
-  const tokenForRequest = captchaToken.value
   try {
     await signInWithEmailOtp(pendingEmail.value, tokenForRequest)
     toast.success(tFormat('login.toast.newCodeSent', { email: pendingEmail.value }))
@@ -702,6 +927,7 @@ async function resendEmailCode(): Promise<void> {
 }
 
 async function verifyEmailCode(): Promise<void> {
+  clearStickyErrorToasts()
   if (!canVerifyOtp.value) {
     if (!isCompleteOtpCode(otpInput.value)) {
       flashError(tFormat('login.error.otpIncomplete', { digits: EMAIL_OTP_LENGTH }))
@@ -795,7 +1021,21 @@ function scheduleClearLoadingIfStillHere(): void {
         {{ t('login.tool_guide.connect') }}
       </p>
       <div class="login-form__actions login-form__rise login-form__rise--5">
-        <a class="ui-btn ui-btn--primary" href="/pricing">{{ t('login.tool_guide.pricing') }}</a>
+        <a
+          v-if="installHref"
+          class="ui-btn ui-btn--primary"
+          :href="installHref"
+          rel="noopener noreferrer"
+          target="_blank"
+          >{{ t(installLabelKey) }}</a
+        >
+        <button v-else type="button" class="ui-btn ui-btn--primary" disabled>
+          {{ t(installLabelKey) }}
+        </button>
+        <button type="button" class="ui-btn" @click="openPortalFromGuide">
+          {{ t('login.tool_guide.portal') }}
+        </button>
+        <a class="ui-btn" href="/pricing">{{ t('login.tool_guide.pricing') }}</a>
         <a class="ui-btn" href="/">{{ t('login.tool_guide.home') }}</a>
       </div>
     </template>
@@ -843,7 +1083,7 @@ function scheduleClearLoadingIfStillHere(): void {
           :aria-label="t('login.turnstile.aria')"
         />
         <button
-          v-if="turnstileUiState === 'failed'"
+          v-if="showTurnstileRetry"
           type="button"
           class="login-form__text-link login-form__turnstile-retry"
           :disabled="oauthOrConnectBusy"
@@ -880,7 +1120,7 @@ function scheduleClearLoadingIfStillHere(): void {
                 class="login-form__otp-resend"
                 :title="t('login.resend.aria')"
                 :aria-label="t('login.resend.aria')"
-                :disabled="oauthOrConnectBusy || resendSecondsLeft > 0 || !captchaToken"
+                :disabled="oauthOrConnectBusy || resendSecondsLeft > 0"
                 @click="resendEmailCode"
               >
                 <svg
@@ -907,7 +1147,7 @@ function scheduleClearLoadingIfStillHere(): void {
                   }}</span>
                   {{ t('login.resend.afterSeconds') }}
                 </template>
-                <template v-else-if="!captchaToken">{{ t('login.resend.preparing') }}</template>
+                <template v-else-if="botCheckBusy">{{ t('login.cta.checking') }}</template>
                 <template v-else>{{ t('login.resend.idle') }}</template>
               </button>
             </div>

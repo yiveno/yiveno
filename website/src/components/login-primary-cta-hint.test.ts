@@ -1,6 +1,5 @@
 /**
- * 登录主 CTA 禁用事前提示（UIUX-17）：按实际原因，不用笼统句。
- * 空邮箱不得首屏报 invalidEmail；须失焦/提交。
+ * 登录主 CTA 禁用事前提示（UIUX-17）：邮箱/码区原因；bot check 走 toast 不占文档流。
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -15,12 +14,13 @@ describe('LoginForm primaryCtaDisabledHint（UIUX-17）', () => {
     expect(source).toContain('aria-describedby')
   })
 
-  it('按原因分支：邮箱无效 / 验证码未齐 / bot check / turnstile', () => {
+  it('文档流提示仅邮箱/码区/未配置/耗尽；bot check 等待不占文档流', () => {
     expect(source).toContain('login.error.invalidEmail')
     expect(source).toContain('login.error.otpIncomplete')
-    expect(source).toContain('login.error.botCheckPending')
     expect(source).toContain('login.error.turnstileNotConfigured')
-    expect(source).toContain('login.error.turnstileLoadFailed')
+    expect(source).toContain('login.error.botCheckExhausted')
+    // 等待提示改走粘性 toast
+    expect(source).toContain("toast.info(t('login.toast.botCheckPending'), 0)")
   })
 
   it('邮箱校验时机：失焦 / 提交 + shouldShowEmailInvalidHint', () => {

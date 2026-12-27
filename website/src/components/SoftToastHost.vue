@@ -2,12 +2,15 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   subscribeSoftToast,
+  useSoftToast,
   type SoftToastItem,
   type SoftToastTone
 } from '../composables/use-soft-toast'
+import { t } from '../i18n/t'
 
 defineOptions({ name: 'SoftToastHost' })
 
+const toastApi = useSoftToast()
 const items = ref<SoftToastItem[]>([])
 /** 避免 Astro/SSR Teleport 水合不匹配：仅客户端挂载浮层 */
 const mounted = ref(false)
@@ -31,6 +34,15 @@ const markByTone: Record<SoftToastTone, string> = {
   warning: '!',
   error: '!'
 }
+
+/** 粘性错误可手动关；等待 info 粘性仍靠完成/转错误收口 */
+function showDismiss(item: SoftToastItem): boolean {
+  return item.sticky && item.tone === 'error'
+}
+
+function onDismiss(id: number): void {
+  toastApi.dismiss(id)
+}
 </script>
 
 <template>
@@ -40,7 +52,11 @@ const markByTone: Record<SoftToastTone, string> = {
         v-for="item in items"
         :key="item.id"
         class="soft-toast ui-toast"
-        :class="[`soft-toast--${item.tone}`, `ui-toast--${item.tone}`]"
+        :class="[
+          `soft-toast--${item.tone}`,
+          `ui-toast--${item.tone}`,
+          { 'soft-toast--dismissible': showDismiss(item) }
+        ]"
         :role="item.tone === 'error' ? 'alert' : 'status'"
         :aria-live="item.tone === 'error' ? 'assertive' : 'polite'"
       >
@@ -48,6 +64,28 @@ const markByTone: Record<SoftToastTone, string> = {
           markByTone[item.tone]
         }}</span>
         <p class="soft-toast__message">{{ item.message }}</p>
+        <button
+          v-if="showDismiss(item)"
+          type="button"
+          class="soft-toast__dismiss"
+          :aria-label="t('toast.dismiss')"
+          :title="t('toast.dismiss')"
+          @click="onDismiss(item.id)"
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
       </div>
     </div>
   </Teleport>
@@ -84,6 +122,10 @@ const markByTone: Record<SoftToastTone, string> = {
   animation: soft-toast-enter var(--motion-duration-medium) ease-out;
 }
 
+.soft-toast--dismissible {
+  pointer-events: auto;
+}
+
 .soft-toast__mark {
   flex-shrink: 0;
   width: 1.15rem;
@@ -107,6 +149,31 @@ const markByTone: Record<SoftToastTone, string> = {
   font-weight: 300;
   line-height: var(--leading-relaxed);
   overflow-wrap: anywhere;
+}
+
+.soft-toast__dismiss {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin: calc(var(--space-3xs) * -1) calc(var(--space-3xs) * -1) calc(var(--space-3xs) * -1) 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.soft-toast__dismiss:hover {
+  color: var(--accent-hover);
+}
+
+.soft-toast__dismiss:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 @keyframes soft-toast-enter {

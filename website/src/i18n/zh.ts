@@ -40,8 +40,11 @@ export const zh = {
   /** 无 Connect / Subscribe 意图直访 /login：只出引导，不出表单 */
   'login.tool_guide.title': '登录只用于接通、结账或管账单',
   'login.tool_guide.lede':
-    '官网不会一直保持登录。请从扩展里点接通，从定价页开始结账；若还没装扩展，也可从定价页底部的账单入口登录一次。',
+    '官网不会一直保持登录。请安装扩展后点接通，从定价页开始结账；已订阅但未装扩展时，也可在下方登录一次管理账单。',
   'login.tool_guide.connect': '在扩展：设置 → 账户 → 接通（或登录）。那会打开带正确参数的本页。',
+  'login.tool_guide.install': '安装扩展',
+  'login.tool_guide.install_soon': '安装扩展 — 即将推出',
+  'login.tool_guide.portal': '管理账单',
   'login.tool_guide.pricing': '查看定价',
   'login.tool_guide.home': '回首页',
 
@@ -58,6 +61,7 @@ export const zh = {
 
   'login.cta.send': '发验证码到邮箱',
   'login.cta.sending': '发送中…',
+  'login.cta.checking': '人机验证中…',
   'login.cta.verify': '验证并继续',
   'login.cta.verifying': '验证中…',
 
@@ -72,12 +76,16 @@ export const zh = {
   'login.toast.codeSent': '验证码已发到 {email}',
   'login.toast.newCodeSent': '新验证码已发到 {email}',
   'login.toast.resendWait': '请再等 {seconds} 秒再重新获取验证码。',
+  'login.toast.botCheckPending': '正在进行人机验证…',
+  'toast.dismiss': '关闭',
 
   'login.error.connectFailed': '没能完成接通。请到扩展：设置 → 账户 → 登录，再试一次。',
   'login.error.connectUnreachable': '这个浏览器里好像还没装 Yiveno。请先安装，再从扩展里点登录。',
   'login.error.connectApiUnreachable':
     '连不上 Yiveno 服务。请检查网络，确认本机 API 已启动，再试一次。',
   'login.error.connectExpired': '这次接通已失效。请从扩展里再点一次登录。',
+  'login.error.connectParamsIncomplete': '这个登录链接参数不完整。请从扩展里再点一次登录。',
+  'login.error.intentExpired': '这次登录意图已过期。请从扩展里再点登录，或从定价页重新开始。',
   'login.error.connectExtension': '没能完成接通。请到扩展：设置 → 账户 → 登录，再试一次。',
   'login.error.connectAccountMismatch':
     '这个浏览器里的扩展已经用另一个账号登录了。请先在扩展里退出，再点连接。',
@@ -100,6 +108,8 @@ export const zh = {
     '邮箱登录的人机验证还没配好。请改用 Google / Microsoft，或请站点管理员完成配置。',
   'login.error.turnstileLoadFailed': '人机验证加载失败。请改用 Google / Microsoft，或点下方重试。',
   'login.error.turnstileRetry': '重试人机验证',
+  'login.error.botCheckExhausted':
+    '人机验证多次失败。请改用 Google / Microsoft，或刷新后再试邮箱登录。',
   'login.error.checkSession': '没法确认登录状态。请刷新后再试。',
   'login.error.invalidEmail': '请输入有效的邮箱地址。',
   'login.error.botCheckPending': '人机验证还在进行。稍等一下再试。',

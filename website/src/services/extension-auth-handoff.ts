@@ -12,6 +12,7 @@ import {
   type RegisteredDeviceFromWebsite
 } from './register-device-from-website'
 import { YIVENO_AUTH_DEVICE_HANDOFF, YIVENO_EXTENSION_AUTH_STATUS_PROBE } from '@yiveno/types'
+import { isAuthIntentFresh } from './auth-intent-ttl'
 
 /** device-register + handoff 结果 */
 export type RegisterAndHandoffResult =
@@ -20,6 +21,7 @@ export type RegisterAndHandoffResult =
 /** 本次从扩展打开登录时的临时 connect（OAuth 跳转用 sessionStorage）。 */
 const STORAGE_EXTENSION_ID = 'yiveno_connect_extension_id'
 const STORAGE_CONNECT_FLAG = 'yiveno_connect_extension'
+const STORAGE_CONNECT_SAVED_AT = 'yiveno_connect_extension_at'
 
 /** 官网 → 扩展 device handoff 载荷（与扩展 ExternalAuthDeviceHandoffSchema 对齐）。 */
 export type ExtensionDeviceHandoffPayload = {
@@ -61,6 +63,12 @@ export function extractProfileFromUserMetadata(
   }
 }
 
+function writeConnectPending(extensionId: string): void {
+  sessionStorage.setItem(STORAGE_CONNECT_FLAG, '1')
+  sessionStorage.setItem(STORAGE_EXTENSION_ID, extensionId)
+  sessionStorage.setItem(STORAGE_CONNECT_SAVED_AT, String(Date.now()))
+}
+
 /** 从当前 URL 读取并持久化 connect 参数（OAuth 跳转后仍可用）。 */
 export function captureExtensionConnectParamsFromUrl(
   search: string = window.location.search
@@ -69,14 +77,14 @@ export function captureExtensionConnectParamsFromUrl(
   const connect = params.get('connect_extension')
   const extensionId = params.get('extension_id')?.trim()
   if (connect === '1' && extensionId) {
-    sessionStorage.setItem(STORAGE_CONNECT_FLAG, '1')
-    sessionStorage.setItem(STORAGE_EXTENSION_ID, extensionId)
+    writeConnectPending(extensionId)
   }
 }
 
 export function clearExtensionConnectParams(): void {
   sessionStorage.removeItem(STORAGE_CONNECT_FLAG)
   sessionStorage.removeItem(STORAGE_EXTENSION_ID)
+  sessionStorage.removeItem(STORAGE_CONNECT_SAVED_AT)
 }
 
 /**
@@ -88,12 +96,34 @@ export function primeExtensionConnectPending(extensionId: string): void {
   if (!trimmed) {
     return
   }
-  sessionStorage.setItem(STORAGE_CONNECT_FLAG, '1')
-  sessionStorage.setItem(STORAGE_EXTENSION_ID, trimmed)
+  writeConnectPending(trimmed)
+}
+
+function ensureConnectPendingFresh(nowMs: number = Date.now()): boolean {
+  if (sessionStorage.getItem(STORAGE_CONNECT_FLAG) !== '1') {
+    return false
+  }
+  const id = sessionStorage.getItem(STORAGE_EXTENSION_ID)?.trim()
+  if (!id) {
+    clearExtensionConnectParams()
+    return false
+  }
+  const rawAt = sessionStorage.getItem(STORAGE_CONNECT_SAVED_AT)
+  const savedAt = rawAt ? Number(rawAt) : NaN
+  // 旧键无 savedAt：回填此刻，从本读起算 TTL（避免中途部署误伤在途 OAuth）
+  if (!Number.isFinite(savedAt)) {
+    sessionStorage.setItem(STORAGE_CONNECT_SAVED_AT, String(nowMs))
+    return true
+  }
+  if (!isAuthIntentFresh(savedAt, nowMs)) {
+    clearExtensionConnectParams()
+    return false
+  }
+  return true
 }
 
 export function getPendingExtensionId(): string | null {
-  if (sessionStorage.getItem(STORAGE_CONNECT_FLAG) !== '1') {
+  if (!ensureConnectPendingFresh()) {
     return null
   }
   return sessionStorage.getItem(STORAGE_EXTENSION_ID)

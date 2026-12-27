@@ -44,9 +44,12 @@ export const en = {
   /** 无 Connect / Subscribe 意图直访 /login：只出引导，不出表单 */
   'login.tool_guide.title': 'Sign-in is for Connect, checkout, or billing',
   'login.tool_guide.lede':
-    'This site doesn’t keep you signed in. Open Connect from the extension, start checkout from Pricing, or manage billing from the Pricing link if you don’t have the extension yet.',
+    'This site doesn’t keep you signed in. Install the extension and open Connect, start checkout from Pricing, or open billing once below if you already subscribe without the extension.',
   'login.tool_guide.connect':
     'In Yiveno: Settings → Account → Connect (or Sign in). That opens this page with the right link.',
+  'login.tool_guide.install': 'Install the extension',
+  'login.tool_guide.install_soon': 'Install the extension — coming soon',
+  'login.tool_guide.portal': 'Manage billing',
   'login.tool_guide.pricing': 'View pricing',
   'login.tool_guide.home': 'Back to home',
 
@@ -64,6 +67,7 @@ export const en = {
 
   'login.cta.send': 'Email me a code',
   'login.cta.sending': 'Sending…',
+  'login.cta.checking': 'Checking…',
   'login.cta.verify': 'Verify and continue',
   'login.cta.verifying': 'Verifying…',
 
@@ -78,6 +82,8 @@ export const en = {
   'login.toast.codeSent': 'Code sent to {email}',
   'login.toast.newCodeSent': 'New code sent to {email}',
   'login.toast.resendWait': 'Please wait {seconds}s before requesting another code.',
+  'login.toast.botCheckPending': 'Running bot check…',
+  'toast.dismiss': 'Dismiss',
 
   /** 笼统交接失败（非「未安装」） */
   'login.error.connectFailed':
@@ -91,6 +97,12 @@ export const en = {
   /** OAuth 回跳丢了 connect pending */
   'login.error.connectExpired':
     'This Connect session expired. Open Sign in from the extension and try again.',
+  /** URL 接通参数残缺（有旗标无 id 或反之） */
+  'login.error.connectParamsIncomplete':
+    'This sign-in link is missing details. Open Sign in from the extension and try again.',
+  /** sessionStorage 意图 / Connect pending 过 TTL */
+  'login.error.intentExpired':
+    'This sign-in session expired. Open Sign in from the extension, or start again from Pricing.',
   /** 兼容旧键：与 connectFailed 同文案 */
   'login.error.connectExtension':
     'Could not finish connecting. Try again from the extension: Settings → Account → Sign in.',
@@ -120,6 +132,8 @@ export const en = {
   'login.error.turnstileLoadFailed':
     'Bot check failed to load. Try Google / Microsoft, or retry below.',
   'login.error.turnstileRetry': 'Retry bot check',
+  'login.error.botCheckExhausted':
+    'Bot check kept failing. Use Google / Microsoft, or refresh and try email again.',
   'login.error.checkSession': 'Could not check sign-in status. Refresh and try again.',
   'login.error.invalidEmail': 'Enter a valid email address.',
   'login.error.botCheckPending': 'Bot check is still running. Wait a moment and try again.',
