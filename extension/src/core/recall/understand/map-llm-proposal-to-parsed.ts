@@ -394,7 +394,8 @@ export function mapLlmProposalToParsedClue(
   }
   // 线索原文已出现的 bridge → content（防英文 content + 单中文 bridge 整类空）
   const promotedSlots = promoteClueSurfaceBridgeTermsToContent(clue, contentTerms, bridgeRaw, {
-    additionalPromoteBlocklist: promoteBlocklist
+    additionalPromoteBlocklist: promoteBlocklist,
+    ...(objectTypes.length > 0 ? { consumedObjectTypes: objectTypes } : {})
   })
   contentTerms = promotedSlots.contentTerms
   // 有类型约束且 content 已空（情歌剥空 / 动词+类型只剩锚）→ 清 bridge 打通约束邻域

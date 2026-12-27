@@ -118,7 +118,13 @@ export function corroborationTermsFromParsed(parsed: ParsedRecallClue): {
   const promoted = promoteClueSurfaceBridgeTermsToContent(
     parsed.raw,
     parsed.contentTerms,
-    parsed.bridgeTerms ?? []
+    parsed.bridgeTerms ?? [],
+    {
+      // 只透传已消费 objectTypes；佐证判定公式一行不动
+      ...(parsed.objectTypes && parsed.objectTypes.length > 0
+        ? { consumedObjectTypes: parsed.objectTypes }
+        : {})
+    }
   )
   return {
     contentTerms: normalizeContentTermsForCorroboration(promoted.contentTerms),

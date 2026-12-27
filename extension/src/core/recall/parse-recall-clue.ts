@@ -394,11 +394,22 @@ function stripRulesContentResidualNoise(terms: string[]): string[] {
 }
 
 /**
+ * Latin 字母与 CJK 边界插入空格，便于切分「APA格式」→ apa + 格式。
+ * 数字与 CJK 不切（保「2024年3月」整块）；不碰 C++ / C# / R&D / react-native / v2.0。
+ * 「b站」会被切成 b + 站，由 {@link preservePlatformChannelTerms} 按渠道表面保回。
+ */
+function insertLatinDigitCjkBoundarySeparators(text: string): string {
+  return text
+    .replace(/([A-Za-z])([\u3400-\u9fff])/gu, '$1 $2')
+    .replace(/([\u3400-\u9fff])([A-Za-z])/gu, '$1 $2')
+}
+
+/**
  * 从残留文本抽出内容词：拉丁词 + 连续汉字块（长度 ≥ 1）。
  * 不做 ngram，避免把「李白」拆成噪声。
  */
 export function extractContentTerms(residue: string): string[] {
-  const normalized = normalizeRecallText(residue)
+  const normalized = insertLatinDigitCjkBoundarySeparators(normalizeRecallText(residue))
   if (!normalized.trim()) {
     return []
   }

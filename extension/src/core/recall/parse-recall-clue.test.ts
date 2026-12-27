@@ -6,6 +6,7 @@ import {
   resolveRelativeTimeRange,
   timeConfidenceForRelativeLabel
 } from '@/core/recall/parse-recall-clue'
+import { preservePlatformChannelTerms } from '@/core/recall/understand/ground-llm-parse-slots'
 import { hasRecallTopicAnchor, withRecallTopic } from '@/core/recall/recall-topic'
 
 /** 固定时钟：2026-07-28 正午 UTC，便于断言时间窗。 */
@@ -81,8 +82,23 @@ describe('extractContentTerms', () => {
     expect(extractContentTerms('R&D')).toEqual(['r&d'])
     expect(extractContentTerms('#tag')).toEqual(['tag'])
     expect(extractContentTerms('hello-world')).toEqual(['hello-world'])
+    expect(extractContentTerms('react-native')).toEqual(['react-native'])
+    expect(extractContentTerms('v2.0')).toEqual(['v2.0'])
     expect(extractContentTerms('a.b')).toEqual(['a.b'])
     expect(extractContentTerms('x/y')).toEqual(['x/y'])
+  })
+
+  it('Latin↔CJK 边界切分：APA格式指南 / Docker镜像 / OAuth回调；数字年不切', () => {
+    expect(extractContentTerms('APA格式指南')).toEqual(['apa', '格式指南'])
+    expect(extractContentTerms('Docker镜像')).toEqual(['docker', '镜像'])
+    expect(extractContentTerms('OAuth回调')).toEqual(['oauth', '回调'])
+    expect(extractContentTerms('2024年3月')).toEqual(['2024年3月'])
+  })
+
+  it('b站切分后由 preservePlatformChannelTerms 保回', () => {
+    const peeled = extractContentTerms('b站教程')
+    expect(peeled).toEqual(['b', '站教程'])
+    expect(preservePlatformChannelTerms('b站教程', peeled)).toEqual(expect.arrayContaining(['b站']))
   })
 })
 

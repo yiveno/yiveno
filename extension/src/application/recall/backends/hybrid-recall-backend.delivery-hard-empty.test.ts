@@ -137,6 +137,76 @@ describe('fuseHybridMatches · recall-d2-delivery-hard-empty', () => {
     expect(obs?.hybridAbortReason).toBe('delivery_hard_empty')
   })
 
+  it('cos0.44 顶候选拦下时 cos0.12 无关卡按真实值入环（非 null）', async () => {
+    // 标题无 CJK 核、无双桥 → 0.44 过不了低 cos 豁免；0.12 低于近邻门槛但仍在 fullCosine 表
+    const clue = '南极科考站生活'
+    const parsed: ParsedRecallClue = {
+      raw: clue,
+      contentTerms: ['南极', '科考站'],
+      bridgeTerms: ['antarctica'],
+      confidence: 'high'
+    }
+    const filterClue = buildFilterClueFromParsed(parsed)
+    const queryVector = makeSeedUnitVector('d2-full-cos-query', DIM)
+    const topWeak = withEmbedding(
+      {
+        ...createTextExcerptMemoryItem({
+          ownerId: OWNER,
+          sourceLocalProfileId: PROFILE,
+          payload: {
+            selectedText: 'Polar logistics diary without Chinese cores.',
+            sourceUrl: 'https://notes.example.com/polar',
+            pageTitle: 'Polar logistics diary'
+          }
+        }),
+        id: '44444444-4444-4444-8444-444444444444'
+      },
+      makeVectorAtCosine(queryVector, 0.44, 'top-044')
+    )
+    const unrelated = withEmbedding(
+      {
+        ...createTextExcerptMemoryItem({
+          ownerId: OWNER,
+          sourceLocalProfileId: PROFILE,
+          payload: {
+            selectedText: 'Grocery list and laundry tips only.',
+            sourceUrl: 'https://notes.example.com/chores',
+            pageTitle: 'Weekend chores'
+          }
+        }),
+        id: '55555555-5555-4555-8555-555555555555'
+      },
+      makeVectorAtCosine(queryVector, 0.12, 'noise-012')
+    )
+
+    const fused = await fuseHybridMatches({
+      displayClue: clue,
+      pairClue: clue,
+      items: [topWeak, unrelated],
+      filterClue,
+      parsed,
+      clueEmbeddingText: clue,
+      queryVector,
+      trace: createRecallFlowTrace('RecallFlow'),
+      rawIntent: 'recall',
+      gateA: 'n/a'
+    })
+
+    expect(fused).not.toBeNull()
+    expect(fused?.result.outcome).toBe('no_match')
+    expect(fused?.result.topPick).toBeNull()
+
+    const obs = await getLastBridgeCorroborationDevDecision()
+    expect(obs?.hybridAbortReason).toBe('delivery_hard_empty')
+    expect(obs?.rawIntent).toBe('recall')
+    expect(obs?.gateA).toBe('n/a')
+    const noiseCos = obs?.semanticCosTable?.rows.find(row => Math.abs(row.cosine - 0.12) < 0.001)
+    expect(noiseCos?.cosine).toBe(0.12)
+    expect(noiseCos?.cosine).not.toBeNull()
+    const topCos = obs?.semanticCosTable?.rows.find(row => Math.abs(row.cosine - 0.44) < 0.001)
+    expect(topCos?.cosine).toBe(0.44)
+  })
+
   it('query_embed_null 仍降级关键词（return null）', async () => {
     const clue = 'manifest v3 service worker'
     const parsed: ParsedRecallClue = {

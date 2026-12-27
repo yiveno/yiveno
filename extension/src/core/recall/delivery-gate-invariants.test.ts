@@ -3323,7 +3323,7 @@ describe('纠错十六 · 0.45三通道 / 单桥absent≥2 / 短语 / embed / X-
     expect(longBodyExactMultiContentPhraseHit(single, ['南极'], spacedOpts)).toBe(false)
   })
 
-  it('混脚本 CJK 补桥；漫威媒体单主题只补 1 拉丁', () => {
+  it('混脚本 CJK 补桥；漫威媒体单主题只补 1 拉丁；两锚 cap=2', () => {
     expect(
       buildClueEmbeddingText({
         rawClue: '漫威英雄电影',
@@ -3347,7 +3347,7 @@ describe('纠错十六 · 0.45三通道 / 单桥absent≥2 / 短语 / embed / X-
           confidence: 'high'
         } as import('@/core/recall/parse-recall-clue-types').ParsedRecallClue
       })
-    ).toContain('antarctica')
+    ).toBe('南极 科考 antarctica station')
   })
 
   it('偏好闭集兜底 most_frequent；具名站点活动不推断', () => {

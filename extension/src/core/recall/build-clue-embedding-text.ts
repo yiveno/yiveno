@@ -54,15 +54,36 @@ export function buildClueEmbeddingText(input: {
     }
     const embedTerms = [...specificTerms]
     const bridgeRaw = input.parsed?.bridgeTerms?.map(term => term.trim()).filter(Boolean) ?? []
-    if (embedTerms.length > 0 && embedTerms.every(termIsCjkOnlyAnchor) && bridgeRaw.length > 0) {
-      const latinBridges = bridgeRaw.filter(term => /[A-Za-z]/.test(term))
+    // 有任一纯 CJK 锚即可补拉丁桥（混脚本也补）；剔泛词与已出现词
+    if (embedTerms.length > 0 && embedTerms.some(termIsCjkOnlyAnchor) && bridgeRaw.length > 0) {
+      const presentFolded = new Set(embedTerms.map(term => term.toLowerCase()))
+      const latinBridges = bridgeRaw.filter(term => {
+        if (!/[A-Za-z]/.test(term)) {
+          return false
+        }
+        const folded = term.toLowerCase()
+        if (RECALL_GENERIC_CLUE_TERMS.has(folded)) {
+          return false
+        }
+        if (presentFolded.has(folded)) {
+          return false
+        }
+        return true
+      })
+      const cjkCount = embedTerms.filter(termIsCjkOnlyAnchor).length
       const mediaSingleTopic = (wantsMovie || wantsVideo) && embedTerms.every(termIsCjkOnlyAnchor)
       const bridgeCap = mediaSingleTopic
         ? CJK_MEDIA_SINGLE_TOPIC_LATIN_BRIDGE_CAP
-        : CJK_ONLY_LATIN_BRIDGE_CAP
-      for (const term of latinBridges.slice(0, bridgeCap)) {
+        : Math.min(CJK_ONLY_LATIN_BRIDGE_CAP, Math.max(2, cjkCount))
+      // 桥数 ≤ cap：字典序归一，防 LLM 顺序颠倒抖向量；超出则保模型序取前 cap
+      const selected =
+        latinBridges.length <= bridgeCap
+          ? [...latinBridges].sort((left, right) => left.localeCompare(right))
+          : latinBridges.slice(0, bridgeCap)
+      for (const term of selected) {
         if (!embedTerms.includes(term)) {
           embedTerms.push(term)
+          presentFolded.add(term.toLowerCase())
         }
       }
     }

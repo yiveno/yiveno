@@ -333,6 +333,64 @@ describe('bridgeTerms · 跨语言桥接（retrieval-only）', () => {
     expect(system).toMatch(/Form OK|Form BAD|form example|BAD form/i)
     // 多词实体：优先同文种整词，禁止拆碎占满 12 槽
     expect(system).toMatch(/fragment|split.*entity|do NOT split|don't split/i)
+    // 非拉丁复合概念 → 英文多词等价物每实词独立 token；专名不拆碎
+    expect(system).toMatch(/EACH content word|each content word/i)
+    expect(system).toMatch(/proper name|proper-name/i)
+  })
+
+  it('question 保留 content/bridge 供 Gate A+；chitchat/instruction 清空；指纹契约锚仍在', () => {
+    const system = buildLlmParseClueMessages('clue').find(m => m.role === 'system')?.content ?? ''
+    expect(
+      system.startsWith(
+        'You convert a user recall clue into a JSON object for a personal memory finder.'
+      )
+    ).toBe(true)
+    expect(system).toContain('Output ONLY one JSON object. No markdown, no commentary.')
+    expect(system).toContain('Do not invent memory ids or database operations. JSON proposal only.')
+    expect(system).toMatch(/When intent is chitchat or instruction, leave the recall slots empty/)
+    expect(system).toMatch(
+      /When intent is question:[\s\S]*keep topical contentTerms and their bridgeTerms/
+    )
+    expect(system).toMatch(/Gate A\+/)
+    expect(system).toMatch(/short-circuit when the vault probe misses|vault probe misses/)
+    expect(system).not.toMatch(
+      /When intent is chitchat, question, or instruction, leave the recall slots empty/
+    )
+  })
+
+  it('question 映射保留双桥；世界问答仍标 question', () => {
+    const withBridges = mapLlmProposalToParsedClue(
+      '线性代数怎么入门',
+      {
+        intent: 'question',
+        contentTerms: ['线性代数'],
+        bridgeTerms: ['linear', 'algebra'],
+        timeLabel: null,
+        objectTypes: null,
+        assistantReply: '可以从矩阵与向量空间开始。',
+        confidence: 'high'
+      },
+      PARSE_GOLD_NOW_MS
+    )
+    expect(withBridges.intent).toBe('question')
+    expect(withBridges.contentTerms).toEqual(expect.arrayContaining(['线性代数']))
+    expect(withBridges.bridgeTerms).toEqual(expect.arrayContaining(['linear', 'algebra']))
+
+    const world = mapLlmProposalToParsedClue(
+      '谁写了红楼梦',
+      {
+        intent: 'question',
+        contentTerms: ['红楼梦'],
+        bridgeTerms: ['dream', 'red', 'chamber'],
+        timeLabel: null,
+        objectTypes: null,
+        assistantReply: '曹雪芹。',
+        confidence: 'high'
+      },
+      PARSE_GOLD_NOW_MS
+    )
+    expect(world.intent).toBe('question')
+    expect(world.assistantReply).toContain('曹雪芹')
   })
 
   it('提取 bridgeTerms；与 contentTerms 去重', () => {

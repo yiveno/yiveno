@@ -163,7 +163,7 @@ import {
 } from '@/core/recall/content-term-corroboration'
 import { filterMatchesByExcludeContentTerms } from '@/core/recall/exclude-content-terms'
 import type { MemoryItem } from '@/core/memory/memory-item'
-import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
+import type { ParsedRecallClue, RecallClueIntent } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
 import { getMemoryItemDisplay } from '@/core/recall/recall-result'
 import {
@@ -1184,6 +1184,10 @@ export async function fuseHybridMatches(input: {
   }
   /** DEV：listForKeywordRecall 来源（仅观测；不改交付） */
   itemsSource?: BridgeCorroborationItemsSource
+  /** DEV 死因：理解层原始 intent（Gate A+ 改判前） */
+  rawIntent?: RecallClueIntent | null
+  /** DEV 死因：Gate A+ 结果枚举（short_circuit / bypass_vault_hit / …） */
+  gateA?: string | null
 }): Promise<{
   result: RecallResult
   effectiveParsed: ParsedRecallClue
@@ -1553,6 +1557,7 @@ export async function fuseHybridMatches(input: {
     limit: RECALL_RESULT_POOL_LIMIT + RECALL_COLLAPSE_BACKFILL_EXTRA,
     noteMatchTerms: retrievalTerms
   })
+  // 交付与死因环统一传全池 cos（含门槛下真实值；禁只用近邻表导致 0.12 记成 null）
   const result = buildRecallResult(input.displayClue, collapsed, {
     contentTerms: deliveryCorroboration.contentTerms,
     ...(deliveryCorroboration.bridgeTerms.length > 0
@@ -1568,7 +1573,7 @@ export async function fuseHybridMatches(input: {
     ...(applyHardGate
       ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
       : {}),
-    semanticSimilarityById,
+    semanticSimilarityById: fullCosineById,
     typeHardGateApplied: applyHardGate,
     allowPureSemanticDelivery,
     termDocumentFrequency: hybridCorpusDistinctiveness.termDocumentFrequency,
@@ -1591,7 +1596,9 @@ export async function fuseHybridMatches(input: {
           cosineById: fullCosineById
         }),
         // 死因九字段（本机 session；clueEmbeddingText 严禁进 telemetry）
+        ...(input.rawIntent !== undefined ? { rawIntent: input.rawIntent } : {}),
         resolvedIntent: effectiveParsed.intent ?? null,
+        ...(input.gateA !== undefined ? { gateA: input.gateA } : {}),
         ...(typeAnchor ? { typeAnchor } : {}),
         clueEmbeddingText: input.clueEmbeddingText,
         finalOutcome: result.outcome
@@ -1615,7 +1622,7 @@ export async function fuseHybridMatches(input: {
       result,
       ...(strongSemanticItemIds.size > 0 ? { strongSemanticItemIds } : {}),
       ...(objectTypeOpts ?? {}),
-      semanticSimilarityById,
+      semanticSimilarityById: fullCosineById,
       ...(input.noteMatches ? { noteMatches: input.noteMatches } : {}),
       poolSourceCounts: countBridgeCorroborationPoolSources({
         keywordMatches: keywordScored,
@@ -1640,7 +1647,7 @@ export async function fuseHybridMatches(input: {
     result,
     ...(strongSemanticItemIds.size > 0 ? { strongSemanticItemIds } : {}),
     ...(objectTypeOpts ?? {}),
-    semanticSimilarityById,
+    semanticSimilarityById: fullCosineById,
     ...(input.noteMatches ? { noteMatches: input.noteMatches } : {}),
     poolSourceCounts: countBridgeCorroborationPoolSources({
       keywordMatches: keywordScored,
@@ -2538,7 +2545,9 @@ export class HybridRecallBackend implements RecallBackend {
           ...(noteMatches.size > 0 ? { noteMatches } : {}),
           ...(linkStatusByItemId.size > 0 ? { linkStatusByItemId } : {}),
           ...(sessionConditions.length > 0 ? { conditions: sessionConditions, conditionTurn } : {}),
-          itemsSource: candidateItemsSource
+          itemsSource: candidateItemsSource,
+          rawIntent: understood.parsed.intent ?? null,
+          gateA: nonRecallGateTiming.nonRecallGate ?? null
         })) ?? null
 
       if (hybrid) {

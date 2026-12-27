@@ -82,6 +82,66 @@ describe('promoteClueSurfaceBridgeTermsToContent · 线索表面 bridge 升 cont
     expect(promoted.contentTerms).toEqual(['黑洞'])
     expect(promoted.bridgeTerms).toEqual(['blackout'])
   })
+
+  it('未消费 music/code 留 bridge 不升 content；已消费则丢弃', () => {
+    const unconsumed = promoteClueSurfaceBridgeTermsToContent(
+      'lyria generative tip',
+      ['lyria'],
+      ['music', 'code', 'waveform'],
+      { consumedObjectTypes: [] }
+    )
+    expect(unconsumed.contentTerms).toEqual(['lyria'])
+    expect(unconsumed.bridgeTerms).toEqual(expect.arrayContaining(['music', 'code', 'waveform']))
+    expect(unconsumed.contentTerms).not.toContain('music')
+    expect(unconsumed.contentTerms).not.toContain('code')
+
+    const consumedSong = promoteClueSurfaceBridgeTermsToContent(
+      'find that song',
+      ['lyria'],
+      ['music', 'waveform'],
+      { consumedObjectTypes: ['song'] }
+    )
+    expect(consumedSong.bridgeTerms).not.toContain('music')
+    expect(consumedSong.contentTerms).not.toContain('music')
+    expect(consumedSong.bridgeTerms).toContain('waveform')
+  })
+
+  it('意图动词 filler 恒丢弃', () => {
+    const promoted = promoteClueSurfaceBridgeTermsToContent(
+      'watched that video',
+      ['topic'],
+      ['watched', 'saved', '看过', 'bridge'],
+      { consumedObjectTypes: ['video'] }
+    )
+    expect(promoted.bridgeTerms).toEqual(['bridge'])
+    expect(promoted.contentTerms).toEqual(['topic'])
+  })
+})
+
+describe('groundObjectTypes · clueOnly 不强塞 / 显式找歌', () => {
+  it('clueOnly music 不自动补 song（防 Lyria）', () => {
+    expect(groundObjectTypes('Lyria generative music notes', undefined)).toBeUndefined()
+  })
+
+  it('LLM 提议 song + music 表面仍放行', () => {
+    expect(groundObjectTypes('background music track tip', ['song'])).toEqual(['song'])
+  })
+
+  it('显式找歌仍产 song 锚', () => {
+    expect(groundObjectTypes('找一首缓解心情的歌', undefined)).toEqual(['song'])
+    const parsed = mapLlmProposalToParsedClue(
+      '找一首缓解心情的歌',
+      {
+        intent: 'recall',
+        objectTypes: null,
+        contentTerms: ['缓解', '心情'],
+        timeLabel: null
+      },
+      PARSE_GOLD_NOW_MS
+    )
+    expect(parsed.objectTypes).toEqual(['song'])
+    expect(parsed.typeAnchor).toBe('song')
+  })
 })
 
 describe('mapLlmProposalToParsedClue · 平台补回与类型收敛', () => {

@@ -300,8 +300,9 @@ export function groundObjectTypes(
   }
 
   // 规则词典词面命中也补上（模型漏提 bookmark / article 时）；page 弱表面不走此路
+  // clueOnly 歧义词（music/track/clip/歌曲…）不自动补全——防 Lyria 等误钉；LLM 提议仍走上方 kept
   for (const entry of RECALL_OBJECT_TYPE_LEXICON) {
-    if (entry.value === 'page') {
+    if (entry.value === 'page' || entry.clueOnly) {
       continue
     }
     if (clueHasSurface(normalized, entry.surface)) {
@@ -371,32 +372,9 @@ export function preservePlatformChannelTerms(clue: string, terms: string[]): str
 }
 
 /**
- * 已消费槽位词 / 意图动词 filler：禁止从 bridge 升回 content。
- * 子体裁词（电影/movie/film/影片）由 {@link preserveVideoGenreContentTerms} 单独保留，不在此表。
+ * 意图动词 filler：恒禁从 bridge 升 content / 留 bridge（与 strip 对齐）。
  */
-const BRIDGE_PROMOTE_BLOCKLIST = new Set([
-  // 泛类型槽（非子体裁）
-  'video',
-  'videos',
-  'youtube',
-  'song',
-  'songs',
-  'music',
-  'article',
-  'articles',
-  'poem',
-  'page',
-  'bookmark',
-  'quote',
-  'code',
-  'command',
-  'password',
-  '视频',
-  '歌曲',
-  '音乐',
-  '文章',
-  '诗歌',
-  // 意图动词 filler（与 strip 对齐）
+const BRIDGE_PROMOTE_INTENT_VERB_BLOCKLIST = new Set([
   'watched',
   'watching',
   'watch',
@@ -420,6 +398,52 @@ const BRIDGE_PROMOTE_BLOCKLIST = new Set([
   '读',
   '读过'
 ])
+
+/**
+ * 类型表面 → 仅当本轮已消费对应 objectTypes 时丢弃（不升 content、不留 bridge）。
+ * 未消费的 music/code 等留 bridgeTerms、不升 content（检索桥保留、硬佐证不抬）。
+ * 子体裁词（电影/movie/film/影片）由 {@link preserveVideoGenreContentTerms} 单独保留，不在此表。
+ */
+const BRIDGE_PROMOTE_TYPE_SURFACES_BY_OBJECT_TYPE: Readonly<
+  Record<RecallObjectType, readonly string[]>
+> = {
+  video: ['video', 'videos', 'youtube', '视频'],
+  song: ['song', 'songs', 'music', '歌曲', '音乐'],
+  article: ['article', 'articles', '文章'],
+  poem: ['poem', '诗歌'],
+  page: ['page'],
+  bookmark: ['bookmark'],
+  quote: ['quote'],
+  code: ['code'],
+  command: ['command'],
+  password: ['password']
+}
+
+const ALL_BRIDGE_PROMOTE_TYPE_SURFACES = new Set(
+  Object.values(BRIDGE_PROMOTE_TYPE_SURFACES_BY_OBJECT_TYPE).flatMap(surfaces =>
+    surfaces.map(surface => normalizeRecallText(surface)).filter(Boolean)
+  )
+)
+
+/** 类型表面是否对应本轮已消费 objectTypes。 */
+function isConsumedObjectTypeSurface(
+  normalizedTerm: string,
+  consumedObjectTypes: readonly RecallObjectType[] | undefined
+): boolean {
+  if (!consumedObjectTypes || consumedObjectTypes.length === 0) {
+    return false
+  }
+  for (const type of consumedObjectTypes) {
+    const surfaces = BRIDGE_PROMOTE_TYPE_SURFACES_BY_OBJECT_TYPE[type]
+    if (!surfaces) {
+      continue
+    }
+    if (surfaces.some(surface => normalizeRecallText(surface) === normalizedTerm)) {
+      return true
+    }
+  }
+  return false
+}
 
 /** video 子体裁表面：线索点名电影/movie/film/影片时保留进 content（不进 strip 黑名单终点）。 */
 export const VIDEO_GENRE_CONTENT_SURFACES = [
@@ -478,7 +502,8 @@ export function preserveVideoGenreContentTerms(
  * 动机：LLM 常把英文放 content、把用户写过的中文主题放 bridge；
  * 单桥接过不了佐证门 → 中文库标题对得上却整类空。用户字面是主题佐证，不是跨语言猜词。
  * **不**升线索里没有的 bridge（假 cognate / NEG-05 仍挡）。
- * **不**升已消费泛类型槽词与意图动词 filler（防 VERB 偷渡复活 Hybrid）。
+ * **分层：** 意图动词 filler 恒丢弃；类型表面仅丢弃本轮已消费 objectTypes 对应词；
+ * 未消费的 music/code 等留 bridge、不升 content。
  * 子体裁词（电影/movie…）允许升/留——与 {@link preserveVideoGenreContentTerms} 对齐。
  */
 export function promoteClueSurfaceBridgeTermsToContent(
@@ -488,10 +513,13 @@ export function promoteClueSurfaceBridgeTermsToContent(
   options?: {
     /** 已消费曲目复合 / fitContext 等：禁止升 content、不留 bridge（防理解层回灌）。 */
     additionalPromoteBlocklist?: ReadonlySet<string>
+    /** 本轮已消费 objectTypes：仅禁对应类型表面（公式侧只透传，不改佐证判定）。 */
+    consumedObjectTypes?: readonly RecallObjectType[]
   }
 ): { contentTerms: string[]; bridgeTerms: string[] } {
   const normalizedClue = normalizeRecallText(clue)
   const extraBlock = options?.additionalPromoteBlocklist ?? new Set<string>()
+  const consumedObjectTypes = options?.consumedObjectTypes
   const contentOut: string[] = []
   const contentSeen = new Set<string>()
   for (const term of contentTerms) {
@@ -513,11 +541,23 @@ export function promoteClueSurfaceBridgeTermsToContent(
     if (!normalized || bridgeSeen.has(normalized) || contentSeen.has(normalized)) {
       continue
     }
-    const blocked =
-      (BRIDGE_PROMOTE_BLOCKLIST.has(normalized) && !genreAllow.has(normalized)) ||
-      extraBlock.has(normalized)
-    if (blocked) {
-      // 泛类型 / 动词 filler / 已消费槽：丢弃，不升 content、不留 bridge
+    if (extraBlock.has(normalized)) {
+      continue
+    }
+    if (BRIDGE_PROMOTE_INTENT_VERB_BLOCKLIST.has(normalized)) {
+      // 意图动词 filler：恒丢弃
+      continue
+    }
+    const isTypeSurface =
+      ALL_BRIDGE_PROMOTE_TYPE_SURFACES.has(normalized) && !genreAllow.has(normalized)
+    if (isTypeSurface) {
+      if (isConsumedObjectTypeSurface(normalized, consumedObjectTypes)) {
+        // 已消费类型表面：丢弃
+        continue
+      }
+      // 未消费类型表面（如 music/code）：留 bridge，不升 content
+      bridgeSeen.add(normalized)
+      bridgeOut.push(normalized)
       continue
     }
     if (normalizedClue && clueHasSurface(normalizedClue, normalized)) {
