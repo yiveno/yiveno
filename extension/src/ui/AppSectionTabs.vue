@@ -338,7 +338,8 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 .app-section-tabs--plain .app-section-tabs__group {
   display: grid;
   gap: 0;
-  padding: var(--space-sm) 0 0;
+  padding: var(--space-sm) calc(var(--space-2xs) + var(--space-3xs))
+    calc(var(--space-2xs) + var(--space-3xs));
 }
 
 /* 组内 tab：宽贴组内壁；圆角跟行盒（指示层同 token，不写 plain/card 分支几何） */
