@@ -4,7 +4,7 @@
  * 意图带定版 TTL；过期清键，避免陈旧结账/门户参数残留。
  */
 
-import { AUTH_INTENT_TTL_MS, isAuthIntentFresh } from './auth-intent-ttl'
+import { isAuthIntentFresh } from './auth-intent-ttl'
 
 const STORAGE_NEXT = 'yiveno.auth.next'
 const STORAGE_INTENT = 'yiveno.auth.intent'
@@ -137,6 +137,3 @@ export function buildLoginHref(next: string, intent?: string | null): string {
   if (safeIntent) params.set('intent', safeIntent)
   return `/login?${params.toString()}`
 }
-
-/** 测试/运维：导出 TTL 常量，避免散落魔法数 */
-export { AUTH_INTENT_TTL_MS }

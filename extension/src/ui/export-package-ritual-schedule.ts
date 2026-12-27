@@ -18,11 +18,8 @@ export const EXPORT_PACKAGE_RITUAL_MS = {
 /** 总墙钟封顶 = breathe。 */
 export const EXPORT_PACKAGE_RITUAL_TOTAL_CAP_MS = EXPORT_PACKAGE_RITUAL_MS.breathe
 
-/** 前几条逐条投掷上限；超出走汇流成股。 */
+/** 前几条逐条投掷上限；超出走汇流成股（视觉槽同此上限）。 */
 export const EXPORT_PACKAGE_RITUAL_INDIVIDUAL_MAX = 4
-
-/** 视觉投掷槽上限（真实条数可更大；多出的进 stream 股）。 */
-export const EXPORT_PACKAGE_RITUAL_VISUAL_THROW_MAX = EXPORT_PACKAGE_RITUAL_INDIVIDUAL_MAX
 
 export type ExportPackageRitualThrowKind = 'individual' | 'stream'
 
