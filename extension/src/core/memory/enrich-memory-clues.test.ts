@@ -109,6 +109,16 @@ describe('enrichMemoryClues', () => {
     expect(result.keywords).not.toEqual(expect.arrayContaining(['video', 'youtube']))
   })
 
+  it('标题仅含 documentary 不打 video（clueOnly；防 X 帖误钉）', () => {
+    const result = enrichMemoryClues({
+      title: 'New documentary thread on wildlife',
+      text: 'A post about watching habits',
+      url: 'https://x.com/user/status/1',
+      domain: 'x.com'
+    })
+    expect(result.tags).not.toContain('video')
+  })
+
   it('merge 会 scrub 旧版 clip→video 误标（非视频站）', () => {
     const item = createTextExcerptMemoryItem({
       ownerId: '11111111-1111-4111-8111-111111111111',

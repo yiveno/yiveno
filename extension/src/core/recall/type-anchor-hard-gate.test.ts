@@ -425,4 +425,55 @@ describe('typeAnchor · video 硬门不挡书签形态视频内容', () => {
     })
     expect(result.outcome).toBe('no_match')
   })
+
+  it('纪录片硬门：标题含 documentary 的 X 帖（无 video 证据）拦截；tags video 正例出卡', () => {
+    const xTweet = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2101',
+      title: 'Wildlife documentary thread',
+      url: 'https://x.com/user/status/42',
+      domain: 'x.com',
+      tags: ['bookmark']
+    })
+    const bbcDoc = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2102',
+      title: 'BBC Wildlife Documentary',
+      url: 'https://www.bbc.com/programmes/wildlife-doc',
+      domain: 'www.bbc.com',
+      tags: ['video']
+    })
+    expect(memoryItemMatchesObjectType(xTweet, 'video')).toBe(false)
+    expect(memoryItemMatchesObjectType(bbcDoc, 'video')).toBe(true)
+    // clueOnly：标题 documentary  alone 不规则 enrichment 钉 video
+    expect(memoryItemMatchesObjectType(xTweet, 'video')).toBe(false)
+
+    const clue = '想看纪录片'
+    const parsed = parseRecallClue(clue, { nowMs: NOW_MS })
+    expect(parsed.typeAnchor).toBe('video')
+    expect(parsed.objectTypes).toEqual(['video'])
+    expect(shouldApplyTypeHardGate('video', clue)).toBe(true)
+
+    const poolIds = (result: {
+      topPick: { item: MemoryItem } | null
+      alsoPossible: Array<{ item: MemoryItem }>
+    }) => [
+      ...(result.topPick ? [result.topPick.item.id] : []),
+      ...result.alsoPossible.map(match => match.item.id)
+    ]
+
+    // 无 video 证据的 X 帖：类型硬门拦截（即使标题含 documentary、语义近邻 ≥0.48）
+    const blocked = recallByKeywordWithParsedClue([xTweet], clue, {
+      nowMs: NOW_MS,
+      parsed
+    })
+    expect(poolIds(blocked)).not.toContain(xTweet.id)
+    expect(blocked.outcome).toBe('no_match')
+
+    const hit = recallByKeywordWithParsedClue([bbcDoc, xTweet], clue, {
+      nowMs: NOW_MS,
+      parsed
+    })
+    const hitIds = poolIds(hit)
+    expect(hitIds).toContain(bbcDoc.id)
+    expect(hitIds).not.toContain(xTweet.id)
+  })
 })

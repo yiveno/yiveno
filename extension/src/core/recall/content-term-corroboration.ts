@@ -1594,6 +1594,8 @@ export function resolveStrongDeliveryGateOutcome(
   const allContentAbsent = allDistinctiveContentTermsAbsentInCorpus(content, distinctivenessOpts)
   const noteHint = options?.noteHint === true
   const scarceZeroAbsentScript = findZeroAbsentScarceScriptBucket(content, distinctivenessOpts)
+  // content 紧凑子门失败时记录诊断码并 fall through → 长正文 / bridge 强出口（纠错二十）
+  let contentFailOutcome: DeliveryCorroborationGateOutcome | undefined
   // content 紧凑路径：不因长正文篡改命中数 / 不跳过 needsTitleOnContent（纠错十七）
   if (counts.distinctiveCompactHitCount >= minContentHits) {
     // |D|=2 ∧ absent=1 ∧ nDoc≥30：须标题类且命中核 df/nDoc≤0.10；noteHint 豁免（S4）
@@ -1611,48 +1613,50 @@ export function resolveStrongDeliveryGateOutcome(
       if (titleScarce) {
         return { pass: true, gateOutcome: 'pass_strong_content_title_coverage' }
       }
-      return { pass: false, gateOutcome: 'drop_weak_content_compact' }
-    }
-    const needsTitleOnContent =
-      shouldApplyContentCoverageStrongGate(nDoc, counts.distinctiveTotalCount, cjkAbsent) &&
-      contentAbsent >= 1
-    if (!needsTitleOnContent) {
-      // 另桶有缺席 + 本桶零缺席高稀缺：不抬门时仍须标题命中稀缺核（S2）
-      // contentAbsent=0 时无「另桶抬门」问题，域名/摘录紧凑命中照常过
-      if (
-        !noteHint &&
-        contentAbsent >= 1 &&
-        scarceZeroAbsentScript != null &&
-        !distinctiveScarceBucketHasTitleHit(
-          item,
-          content,
-          scarceZeroAbsentScript,
-          distinctivenessOpts
-        )
-      ) {
-        return { pass: false, gateOutcome: 'drop_weak_content_compact' }
+      contentFailOutcome = 'drop_weak_content_compact'
+    } else {
+      const needsTitleOnContent =
+        shouldApplyContentCoverageStrongGate(nDoc, counts.distinctiveTotalCount, cjkAbsent) &&
+        contentAbsent >= 1
+      if (!needsTitleOnContent) {
+        // 另桶有缺席 + 本桶零缺席高稀缺：不抬门时仍须标题命中稀缺核（S2）
+        // contentAbsent=0 时无「另桶抬门」问题，域名/摘录紧凑命中照常过
+        if (
+          !noteHint &&
+          contentAbsent >= 1 &&
+          scarceZeroAbsentScript != null &&
+          !distinctiveScarceBucketHasTitleHit(
+            item,
+            content,
+            scarceZeroAbsentScript,
+            distinctivenessOpts
+          )
+        ) {
+          contentFailOutcome = 'drop_weak_content_compact'
+        } else {
+          return { pass: true, gateOutcome: 'pass_strong_content_compact' }
+        }
+      } else if (distinctiveContentCompactHasTitleClassHit(item, content, distinctivenessOpts)) {
+        if (
+          !noteHint &&
+          scarceZeroAbsentScript != null &&
+          !distinctiveScarceBucketHasTitleHit(
+            item,
+            content,
+            scarceZeroAbsentScript,
+            distinctivenessOpts
+          )
+        ) {
+          contentFailOutcome = 'drop_weak_content_note_only'
+        } else {
+          return { pass: true, gateOutcome: 'pass_strong_content_title_coverage' }
+        }
+      } else if (contentAbsent >= 1) {
+        contentFailOutcome = 'drop_weak_content_note_only'
+      } else {
+        contentFailOutcome = 'drop_weak_content_compact'
       }
-      return { pass: true, gateOutcome: 'pass_strong_content_compact' }
     }
-    if (distinctiveContentCompactHasTitleClassHit(item, content, distinctivenessOpts)) {
-      if (
-        !noteHint &&
-        scarceZeroAbsentScript != null &&
-        !distinctiveScarceBucketHasTitleHit(
-          item,
-          content,
-          scarceZeroAbsentScript,
-          distinctivenessOpts
-        )
-      ) {
-        return { pass: false, gateOutcome: 'drop_weak_content_note_only' }
-      }
-      return { pass: true, gateOutcome: 'pass_strong_content_title_coverage' }
-    }
-    if (contentAbsent >= 1) {
-      return { pass: false, gateOutcome: 'drop_weak_content_note_only' }
-    }
-    return { pass: false, gateOutcome: 'drop_weak_content_compact' }
   }
   // 长正文独立分支：达标显式 pass_strong_long_body_phrase（消死代码）
   if (longBodyExactMultiContentPhraseHit(item, content, distinctivenessOpts)) {
@@ -1674,6 +1678,9 @@ export function resolveStrongDeliveryGateOutcome(
     }
     if (bridgeCompact >= 1 && counts.strongSemantic) {
       return { pass: true, gateOutcome: 'pass_strong_bridge_single_semantic' }
+    }
+    if (contentFailOutcome != null) {
+      return { pass: false, gateOutcome: contentFailOutcome }
     }
     return { pass: false, gateOutcome: 'drop_weak_bridge_single' }
   }
@@ -1700,6 +1707,9 @@ export function resolveStrongDeliveryGateOutcome(
     distinctiveStrictTitleBridgeHasScarceHit(item, bridge, distinctivenessOpts)
   ) {
     return { pass: true, gateOutcome: 'pass_strong_bridge_all_absent_single' }
+  }
+  if (contentFailOutcome != null) {
+    return { pass: false, gateOutcome: contentFailOutcome }
   }
   return { pass: false, gateOutcome: 'drop_weak_bridge_absent_multi' }
 }

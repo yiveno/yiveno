@@ -272,6 +272,11 @@ function hasObjectTypeSurfaceEvidence(normalizedClue: string, type: RecallObject
   )
 }
 
+/** 线索是否点名 video 子体裁（电影/纪录片…；含 clueOnly documentary，供 ground 落地 video）。 */
+function clueHasVideoGenreSurface(normalizedClue: string): boolean {
+  return VIDEO_GENRE_CONTENT_SURFACES.some(surface => clueHasSurface(normalizedClue, surface))
+}
+
 /** song 的 clueOnly 歧义表面（music/音乐/track/歌曲…）；无强曲目时不得单独撑 LLM song。 */
 function clueHasOnlyClueOnlySongAmbiguousSurface(normalizedClue: string): boolean {
   const songSurfaces = RECALL_OBJECT_TYPE_LEXICON.filter(entry => entry.value === 'song')
@@ -290,6 +295,7 @@ function clueHasOnlyClueOnlySongAmbiguousSurface(normalizedClue: string): boolea
  * - 形式不确定套话 → 整槽留空（不猜、不堆叠）
  * - page 仅认强表面（网站/website/webpage）；弱「页面/网页/page」不撑类型、不自动补
  * - song：仅 clueOnly 歧义词且无强曲目表面时拒绝 LLM 提议（纠错十九 · S3）；隐式曲目仍放行
+ * - video：子体裁（电影/纪录片/documentary…）允许落地，即使 documentary 为 clueOnly
  */
 export function groundObjectTypes(
   clue: string,
@@ -302,6 +308,7 @@ export function groundObjectTypes(
 
   const kept = new Set<RecallObjectType>()
   const strongSongSurface = clueImpliesSongObjectType(normalized)
+  const videoGenreSurface = clueHasVideoGenreSurface(normalized)
 
   for (const type of types ?? []) {
     if (type === 'song') {
@@ -310,6 +317,12 @@ export function groundObjectTypes(
         continue
       }
       if (hasObjectTypeSurfaceEvidence(normalized, type) || strongSongSurface) {
+        kept.add(type)
+      }
+      continue
+    }
+    if (type === 'video') {
+      if (hasObjectTypeSurfaceEvidence(normalized, type) || videoGenreSurface) {
         kept.add(type)
       }
       continue
@@ -337,6 +350,11 @@ export function groundObjectTypes(
   // 隐式 song 表面：词典未列「情歌」等时仍补全（与 reinforce 同口径）
   if (strongSongSurface) {
     kept.add('song')
+  }
+
+  // video 子体裁（含 clueOnly 纪录片/documentary）：线索点名即落地
+  if (videoGenreSurface) {
+    kept.add('video')
   }
 
   return kept.size > 0 ? [...kept] : undefined
@@ -421,7 +439,7 @@ const BRIDGE_PROMOTE_INTENT_VERB_BLOCKLIST = new Set([
 /**
  * 类型表面 → 仅当本轮已消费对应 objectTypes 时丢弃（不升 content、不留 bridge）。
  * 未消费的 music/code 等留 bridgeTerms、不升 content（检索桥保留、硬佐证不抬）。
- * 子体裁词（电影/movie/film/影片）由 {@link preserveVideoGenreContentTerms} 单独保留，不在此表。
+ * 子体裁词（电影/纪录片/movie/documentary…）由 {@link preserveVideoGenreContentTerms} 单独保留，不在此表。
  */
 const BRIDGE_PROMOTE_TYPE_SURFACES_BY_OBJECT_TYPE: Readonly<
   Record<RecallObjectType, readonly string[]>
@@ -464,18 +482,21 @@ function isConsumedObjectTypeSurface(
   return false
 }
 
-/** video 子体裁表面：线索点名电影/movie/film/影片时保留进 content（不进 strip 黑名单终点）。 */
+/** video 子体裁表面：线索点名电影/纪录片/movie/film/documentary 时保留进 content（不进 strip 黑名单终点）。 */
 export const VIDEO_GENRE_CONTENT_SURFACES = [
   '电影',
   '影片',
+  '纪录片',
   'movie',
   'movies',
   'film',
-  'films'
+  'films',
+  'documentary',
+  'documentaries'
 ] as const
 
 /**
- * objectTypes 含 video 且线索含电影类子体裁词时：
+ * objectTypes 含 video 且线索含电影/纪录片类子体裁词时：
  * - 已有非子体裁主题词 → 剥除体裁词（不补回；「超级英雄那部电影」只留超级英雄）
  * - 非子体裁为空（动词对偶 / 纯体裁）→ 从线索补回体裁词，防剥光落入脏约束邻域
  */
@@ -493,11 +514,11 @@ export function preserveVideoGenreContentTerms(
   const nonGenre = terms
     .map(term => normalizeRecallText(term))
     .filter((token): token is string => Boolean(token) && !genreSet.has(token))
-  // 有主题词：正常剥除电影类词
+  // 有主题词：正常剥除电影/纪录片类词
   if (nonGenre.length > 0) {
     return nonGenre
   }
-  // 空：从线索补回体裁（动词对偶无内容词仍保留电影）
+  // 空：从线索补回体裁（动词对偶无内容词仍保留电影/纪录片）
   const normalizedClue = normalizeRecallText(clue)
   const out: string[] = []
   const seen = new Set<string>()
@@ -523,7 +544,7 @@ export function preserveVideoGenreContentTerms(
  * **不**升线索里没有的 bridge（假 cognate / NEG-05 仍挡）。
  * **分层：** 意图动词 filler 恒丢弃；类型表面仅丢弃本轮已消费 objectTypes 对应词；
  * 未消费的 music/code 等留 bridge、不升 content。
- * 子体裁词（电影/movie…）允许升/留——与 {@link preserveVideoGenreContentTerms} 对齐。
+ * 子体裁词（电影/纪录片/movie/documentary…）允许升/留——与 {@link preserveVideoGenreContentTerms} 对齐。
  */
 export function promoteClueSurfaceBridgeTermsToContent(
   clue: string,
@@ -580,7 +601,7 @@ export function promoteClueSurfaceBridgeTermsToContent(
       continue
     }
     if (normalizedClue && clueHasSurface(normalizedClue, normalized)) {
-      // 已有主题词 → 子体裁（电影）禁止从 bridge 升回 content（纠错八 · X-07）
+      // 已有主题词 → 子体裁（电影/纪录片）禁止从 bridge 升回 content（纠错八 · X-07）
       if (genreAllow.has(normalized) && hasNonGenreContent) {
         bridgeSeen.add(normalized)
         bridgeOut.push(normalized)
@@ -653,7 +674,7 @@ export function stripGroundedSurfacesFromTerms(
     }
   }
 
-  // video 子体裁（电影/movie/film/影片）：已点名时不进 strip 黑名单——
+  // video 子体裁（电影/纪录片/movie/documentary…）：已点名时不进 strip 黑名单——
   // 由 preserveVideoGenreContentTerms 保留；此处从 blocklist 去掉以免误杀
   if (input.objectTypes?.includes('video')) {
     for (const surface of VIDEO_GENRE_CONTENT_SURFACES) {

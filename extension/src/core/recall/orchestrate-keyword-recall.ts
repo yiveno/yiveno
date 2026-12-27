@@ -415,8 +415,9 @@ function itemBlobHasSurface(normalizedBlob: string, surface: string): boolean {
 /** 与 article 硬门冲突的媒体/专有类型 tag（有则摘录/书签不再默认算文章）。 */
 const ARTICLE_CONFLICT_TYPE_TAGS = new Set(['song', 'video', 'poem', 'code', 'command', 'password'])
 
-/** 线索含明确视频形态（不含歧义 clip）。 */
-const STRONG_VIDEO_CLUE_PATTERN = /\b(video|movie|film|youtube)\b|视频|电影|影片/
+/** 线索含明确视频形态（不含歧义 clip；含 documentary/纪录片子体裁）。 */
+const STRONG_VIDEO_CLUE_PATTERN =
+  /\b(video|movie|film|youtube|documentar(?:y|ies))\b|视频|电影|影片|纪录片/
 
 /**
  * 该 typeAnchor 是否启用硬门（否则仅软加分）。

@@ -4063,3 +4063,119 @@ describe('纠错十九 · S1–S5 双规模 df 真算异域对偶', () => {
     }
   })
 })
+
+describe('纠错二十 · content 子门失败 fallthrough → bridge / 长正文', () => {
+  const fillers = (offset: number, count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      bookmark({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-${(offset + i).toString(16).padStart(12, '0')}`,
+        title: `corpus filler ${offset + i}`,
+        url: `https://example.com/f20-${offset + i}`
+      })
+    )
+
+  function runDual(
+    nDoc: number,
+    target: MemoryItem,
+    contentTerms: string[],
+    bridgeTerms: string[],
+    extras: MemoryItem[] = [],
+    opts?: { strongSemantic?: boolean }
+  ) {
+    const corpus = [...fillers(0x2000, Math.max(0, nDoc - 1 - extras.length)), ...extras, target]
+    expect(corpus.length).toBe(nDoc)
+    const dfPack = buildContentTermDocumentFrequency(corpus, contentTerms, bridgeTerms)
+    const corroborationOpts = {
+      bridgeTerms,
+      termDocumentFrequency: dfPack.termDocumentFrequency,
+      corpusDocumentCount: dfPack.corpusDocumentCount,
+      ...(opts?.strongSemantic ? { strongSemanticItemIds: new Set([target.id]) } : {})
+    }
+    return {
+      dfPack,
+      strong: resolveStrongDeliveryGateOutcome(target, contentTerms, undefined, corroborationOpts),
+      meta: computeDistinctiveContentMeta(contentTerms, {
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount
+      })
+    }
+  }
+
+  it('① domain 命中 + 2–3 标题 bridge → pass_strong_bridge_dual_compact', () => {
+    // content 仅 domain 标签命中（非标题类）→ 子门失败；双桥标题 fallthrough 放行
+    const target = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2001',
+      title: 'Ant colony field notes',
+      url: 'https://slack.com/help/articles/colony-notes'
+    })
+    const contentTerms = ['slack', '蚂蚁', '群落']
+    const bridgeTerms = ['ant', 'colony', 'cooperation']
+    for (const nDoc of [68, 5000] as const) {
+      const row = runDual(nDoc, target, contentTerms, bridgeTerms)
+      expect(row.meta.absentDistinctiveCount, `nDoc=${nDoc}`).toBeGreaterThanOrEqual(1)
+      expect(row.meta.distinctiveTotalCount).toBeGreaterThanOrEqual(3)
+      expect(row.strong.pass, `nDoc=${nDoc}`).toBe(true)
+      expect(row.strong.gateOutcome).toBe('pass_strong_bridge_dual_compact')
+    }
+  })
+
+  it('② 短摘录≤160 content 命中 + 标题单桥 + 强语义 → pass_strong_bridge_single_semantic', () => {
+    const target = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2002',
+      title: 'Ant field notes',
+      text: 'Short packing note about 蚂蚁 logistics only.'
+    })
+    expect(target.clues.textExcerpt!.length).toBeLessThanOrEqual(160)
+    const contentTerms = ['蚂蚁', '群落', 'cooperation']
+    const bridgeTerms = ['ant', 'colony', 'cooperation']
+    const coopNoise = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2003',
+      title: 'cooperation overview weekly',
+      url: 'https://example.com/coop-noise'
+    })
+    for (const nDoc of [68, 5000] as const) {
+      const row = runDual(nDoc, target, contentTerms, bridgeTerms, [coopNoise], {
+        strongSemantic: true
+      })
+      expect(row.meta.absentDistinctiveCount, `nDoc=${nDoc}`).toBe(1)
+      expect(row.meta.distinctiveTotalCount).toBeGreaterThanOrEqual(3)
+      expect(row.strong.pass, `nDoc=${nDoc}`).toBe(true)
+      expect(row.strong.gateOutcome).toBe('pass_strong_bridge_single_semantic')
+    }
+  })
+
+  it('③ domain 命中 + 单标题桥 / 附注凑桥 → false（诊断保留 contentFail）', () => {
+    const domainHit = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2004',
+      title: 'Ant field notes',
+      url: 'https://slack.com/help/articles/ant-notes'
+    })
+    const contentTerms = ['slack', '蚂蚁', '群落']
+    for (const nDoc of [68, 5000] as const) {
+      const singleBridge = runDual(nDoc, domainHit, contentTerms, ['ant'])
+      expect(singleBridge.strong.pass, `nDoc=${nDoc} single`).toBe(false)
+      expect(['drop_weak_content_note_only', 'drop_weak_content_compact']).toContain(
+        singleBridge.strong.gateOutcome
+      )
+    }
+
+    // 附注凑桥：contentAbsent≥1 时 note 不计 bridge 强出口
+    const noteOnly = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2005',
+      title: 'Wall sits tip',
+      text: 'Office chair notes.'
+    })
+    noteOnly.clues.note = 'ant colony cooperation sketch'
+    for (const nDoc of [68, 5000] as const) {
+      const row = runDual(
+        nDoc,
+        noteOnly,
+        ['蚂蚁', '群落', '分工'],
+        ['ant', 'colony', 'cooperation'],
+        [],
+        { strongSemantic: true }
+      )
+      expect(row.strong.pass, `nDoc=${nDoc} note`).toBe(false)
+    }
+  })
+})

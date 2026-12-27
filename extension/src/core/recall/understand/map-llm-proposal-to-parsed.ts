@@ -294,7 +294,7 @@ export function mapLlmProposalToParsedClue(
       }
     }
   }
-  // video+电影/movie/film/影片：确定性保留子体裁词（防剥光落入脏约束邻域）
+  // video+电影/纪录片/movie/documentary：确定性保留子体裁词（防剥光落入脏约束邻域）
   contentTerms = preserveVideoGenreContentTerms(clue, objectTypes, contentTerms)
 
   // 刚存/类型约束线索：剥掉模型常残留的虚词，避免挡约束邻域；保留真实内容词

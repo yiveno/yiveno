@@ -187,6 +187,9 @@ export const RECALL_OBJECT_TYPE_LEXICON: RecallLexiconEntry<RecallObjectType>[] 
   { surface: 'videos', value: 'video' },
   { surface: 'video', value: 'video' },
   { surface: 'youtube', value: 'video' },
+  // documentary：线索侧子体裁；clueOnly 防标题含 documentary 的 X 帖 enrichment 误钉 video
+  { surface: 'documentaries', value: 'video', clueOnly: true },
+  { surface: 'documentary', value: 'video', clueOnly: true },
   // clip：口语线索可指视频；条目侧不用（标题 “clip 1201” 等假阳性）
   { surface: 'clip', value: 'video', clueOnly: true },
 
@@ -255,6 +258,8 @@ export const RECALL_OBJECT_TYPE_LEXICON: RecallLexiconEntry<RecallObjectType>[] 
   { surface: '视频', value: 'video' },
   { surface: '电影', value: 'video' },
   { surface: '影片', value: 'video' },
+  // 纪录片：与 documentary 同口径 clueOnly（条目 enrichment 不钉）
+  { surface: '纪录片', value: 'video', clueOnly: true },
   { surface: '代码', value: 'code' },
   { surface: '代码片段', value: 'code' },
   { surface: '源码', value: 'code' },

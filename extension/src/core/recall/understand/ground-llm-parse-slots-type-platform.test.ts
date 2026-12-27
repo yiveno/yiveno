@@ -119,6 +119,17 @@ describe('promoteClueSurfaceBridgeTermsToContent · 线索表面 bridge 升 cont
   })
 })
 
+describe('groundObjectTypes · video 纪录片子体裁（clueOnly 仍落地）', () => {
+  it('纪录片 / documentary 线索落地 video；条目侧 clueOnly 不钉 enrichment', () => {
+    expect(groundObjectTypes('想看纪录片', undefined)).toEqual(['video'])
+    expect(groundObjectTypes('a documentary I watched', ['video'])).toEqual(['video'])
+    expect(groundObjectTypes('BBC documentaries about wildlife', undefined)).toEqual(['video'])
+    const parsed = parseRecallClue('想看纪录片', { nowMs: PARSE_GOLD_NOW_MS })
+    expect(parsed.typeAnchor).toBe('video')
+    expect(parsed.objectTypes).toEqual(['video'])
+  })
+})
+
 describe('groundObjectTypes · clueOnly 不强塞 / 显式找歌', () => {
   it('clueOnly music 不自动补 song（防 Lyria）', () => {
     expect(groundObjectTypes('Lyria generative music notes', undefined)).toBeUndefined()
