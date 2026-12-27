@@ -12,6 +12,7 @@ import {
   MANUAL_TEXT_EXCERPT_SOURCE_MAX_LENGTH,
   MANUAL_TEXT_EXCERPT_TITLE_MAX_LENGTH
 } from '@/core/capture/manual-text-excerpt'
+import { convertPastedRichHtmlToMarkdown } from '@/core/capture/manual-paste-rich-html'
 import { TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH } from '@/core/capture/text-excerpt-selection'
 import { EXCERPT_NOTE_CLIENT_MAX } from '@/core/memory/bookmark-note-annotation'
 import { extractDomainFromUrl } from '@/core/memory/payload'
@@ -347,6 +348,50 @@ function onComposerKeydown(event: KeyboardEvent): void {
     void handleSave()
   }
 }
+
+/**
+ * 正文富文本粘贴：有图 HTML → Markdown 图片语法；无图 / 空 html 不拦截（纯文本默认）。
+ * saving 与 disabled 口径一致，不拦截。
+ */
+function onBodyPaste(event: ClipboardEvent): void {
+  if (saving.value) {
+    return
+  }
+  const html = event.clipboardData?.getData('text/html') ?? ''
+  if (!html) {
+    return
+  }
+  const converted = convertPastedRichHtmlToMarkdown(html, sourceDraft.value.trim() || undefined)
+  if (converted === null) {
+    return
+  }
+
+  event.preventDefault()
+
+  const target = event.target
+  const current = bodyDraft.value
+  let start = current.length
+  let end = current.length
+  if (target instanceof HTMLTextAreaElement) {
+    start = target.selectionStart ?? current.length
+    end = target.selectionEnd ?? current.length
+  }
+  const before = current.slice(0, start)
+  const after = current.slice(end)
+  const room = TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH - before.length - after.length
+  const insert = room <= 0 ? '' : converted.slice(0, room)
+  const next = before + insert + after
+  bodyDraft.value = next
+
+  const caret = before.length + insert.length
+  void nextTick(() => {
+    const host = document.getElementById(bodyTextareaId)
+    if (host instanceof HTMLTextAreaElement) {
+      host.focus()
+      host.setSelectionRange(caret, caret)
+    }
+  })
+}
 </script>
 
 <template>
@@ -445,6 +490,7 @@ function onComposerKeydown(event: KeyboardEvent): void {
               :disabled="saving"
               resize="none"
               @keydown="onComposerKeydown"
+              @paste="onBodyPaste"
             />
           </div>
         </div>

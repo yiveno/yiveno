@@ -609,4 +609,48 @@ describe('ManualExcerptCaptureModal', () => {
     expect(findClearButton('manual_excerpt_clear_title')).toBeUndefined()
     expect(completeManualExcerptTitleMock).toHaveBeenCalledTimes(1)
   })
+
+  it('含图 html 粘贴后正文含图片语法', async () => {
+    const m = mountModal()
+    mounts.push(m)
+    await nextTick()
+
+    const body = findBody()
+    const html = '<p>Before</p><img src="https://cdn.example.com/a.png" alt="chart" /><p>After</p>'
+    const prevented = dispatchHtmlPaste(body, html)
+    await nextTick()
+
+    expect(prevented).toBe(true)
+    expect(body.value).toContain('![chart](https://cdn.example.com/a.png)')
+    expect(body.value).toContain('Before')
+    expect(body.value).toContain('After')
+  })
+
+  it('无图 html 粘贴不拦截', async () => {
+    const m = mountModal()
+    mounts.push(m)
+    await nextTick()
+
+    const body = findBody()
+    await setFieldValue(body, 'seed')
+    const html = '<p>Hello <strong>world</strong></p>'
+    const prevented = dispatchHtmlPaste(body, html)
+    await nextTick()
+
+    expect(prevented).toBe(false)
+    expect(body.value).toBe('seed')
+  })
 })
+
+/** 构造带 text/html 的 paste 事件；返回 defaultPrevented。 */
+function dispatchHtmlPaste(target: HTMLTextAreaElement, html: string): boolean {
+  const transfer = new DataTransfer()
+  transfer.setData('text/html', html)
+  const event = new ClipboardEvent('paste', {
+    bubbles: true,
+    cancelable: true,
+    clipboardData: transfer
+  })
+  target.dispatchEvent(event)
+  return event.defaultPrevented
+}
