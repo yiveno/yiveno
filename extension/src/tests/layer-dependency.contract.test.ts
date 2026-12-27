@@ -654,6 +654,11 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
   },
   {
     from: 'pages/vault/Vault.vue',
+    to: 'infrastructure/identity/device-session-service',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/vault/Vault.vue',
     to: 'infrastructure/recall/detail-export-client',
     tier: '随改动收敛'
   },
@@ -756,6 +761,11 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     from: 'ui/use-bookmark-og-preview-card.ts',
     to: 'application/memory/load-bookmark-og-preview-display',
     tier: 'ui原语存量'
+  },
+  {
+    from: 'ui/use-export-parcel-ritual.ts',
+    to: 'infrastructure/browser/clipboard-and-download',
+    tier: '随改动收敛'
   }
 ]
 

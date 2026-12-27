@@ -1964,8 +1964,8 @@ onBeforeUnmount(() => {
 }
 
 .export-parcel-ritual__btn:disabled {
-  opacity: 0.42;
   cursor: not-allowed;
+  filter: var(--disabled-filter);
 }
 
 .export-parcel-ritual__btn:focus-visible,

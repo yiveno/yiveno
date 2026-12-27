@@ -4144,7 +4144,8 @@ describe('纠错二十 · content 子门失败 fallthrough → bridge / 长正�
     }
   })
 
-  it('③ domain 命中 + 单标题桥 / 附注凑桥 → false（诊断保留 contentFail）', () => {
+  it('③ 品牌 host + 单标题桥 → dual_compact；附注凑桥仍 false', () => {
+    // suppress + S 桶稀缺 host 对称：titleHits≥1 时 content 稀缺 host 可 +1 → dual_compact
     const domainHit = bookmark({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2004',
       title: 'Ant field notes',
@@ -4153,10 +4154,8 @@ describe('纠错二十 · content 子门失败 fallthrough → bridge / 长正�
     const contentTerms = ['slack', '蚂蚁', '群落']
     for (const nDoc of [68, 5000] as const) {
       const singleBridge = runDual(nDoc, domainHit, contentTerms, ['ant'])
-      expect(singleBridge.strong.pass, `nDoc=${nDoc} single`).toBe(false)
-      expect(['drop_weak_content_note_only', 'drop_weak_content_compact']).toContain(
-        singleBridge.strong.gateOutcome
-      )
+      expect(singleBridge.strong.pass, `nDoc=${nDoc} brand-host`).toBe(true)
+      expect(singleBridge.strong.gateOutcome).toBe('pass_strong_bridge_dual_compact')
     }
 
     // 附注凑桥：contentAbsent≥1 时 note 不计 bridge 强出口
