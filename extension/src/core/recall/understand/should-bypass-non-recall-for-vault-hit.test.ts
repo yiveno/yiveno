@@ -277,6 +277,35 @@ describe('shouldBypassNonRecallGateForVaultSemanticProbe', () => {
       }
     }
 
+    /**
+     * 大库填充：模板浅拷贝改 id/title/url，避免 nDoc=5000 时反复 createBookmarkMemoryItem。
+     * 填充标题不含 CONTENT/BRIDGE 词面（除 bridge 抬 df 模板外）。
+     */
+    function cloneFiller(
+      template: ReturnType<typeof createBookmarkMemoryItem>,
+      index: number,
+      opts: { title: string; url: string; domain: string; cos: number; idPrefix: string }
+    ) {
+      return {
+        ...template,
+        // 仅作 Map 键唯一；探库不校验 UUID 形态
+        id: `${opts.idPrefix}-${index}`,
+        payload: {
+          ...template.payload,
+          title: opts.title,
+          url: opts.url,
+          domain: opts.domain,
+          chromeBookmarkId: `${opts.domain}-${index}`
+        },
+        clues: {
+          ...template.clues,
+          embedding: vecAtCos(opts.cos),
+          embeddingModel: MODEL,
+          embeddingDim: 4
+        }
+      }
+    }
+
     function buildCorpus(
       nDoc: number,
       opts: {
@@ -315,58 +344,83 @@ describe('shouldBypassNonRecallGateForVaultSemanticProbe', () => {
       })
       const target = withEmbedding(targetBase, opts.targetCos, opts.targetModel ?? MODEL)
 
+      // 填充模板各建一次；规模填充走 clone（nDoc=5000 不拖慢）
+      const bridgeTemplate = createBookmarkMemoryItem({
+        ...baseContext,
+        payload: {
+          title: 'Other relational notes',
+          url: 'https://fill.example/rel',
+          domain: 'fill.example',
+          chromeBookmarkId: 'rel-fill'
+        }
+      })
+      const planTemplate = createBookmarkMemoryItem({
+        ...baseContext,
+        payload: {
+          title: '训练计划周记',
+          url: 'https://gym.example/plan',
+          domain: 'gym.example',
+          chromeBookmarkId: 'plan'
+        }
+      })
+      const padTemplate = createBookmarkMemoryItem({
+        ...baseContext,
+        payload: {
+          title: 'Pad filler',
+          url: 'https://pad.example/0',
+          domain: 'pad.example',
+          chromeBookmarkId: 'pad'
+        }
+      })
+
       const bridgeDf = opts.bridgeDf ?? 1
-      const bridgeFillers: typeof distractors = []
-      // 除目标外再铺 bridgeDf-1 条含 relational 的填充（负例 C：抬高 df）
+      const bridgeFillers: ReturnType<typeof withEmbedding>[] = []
+      // 除目标外再铺 bridgeDf-1 条含 relational 的填充（负例 C：抬高 df；按 nDoc 比例）
       for (let i = 0; i < Math.max(0, bridgeDf - 1); i++) {
-        const base = createBookmarkMemoryItem({
-          ...baseContext,
-          payload: {
+        bridgeFillers.push(
+          cloneFiller(bridgeTemplate, i, {
             title: `Other relational notes ${i}`,
             url: `https://fill.example/rel-${i}`,
             domain: 'fill.example',
-            chromeBookmarkId: `rel-fill-${i}`
-          }
-        })
-        bridgeFillers.push(withEmbedding(base, 0.2))
+            cos: 0.2,
+            idPrefix: 'bridge-fill'
+          })
+        )
       }
 
       const planDf = opts.contentPlanDf ?? 0
-      const planFillers: typeof distractors = []
+      const planFillers: ReturnType<typeof withEmbedding>[] = []
       for (let i = 0; i < planDf; i++) {
-        const base = createBookmarkMemoryItem({
-          ...baseContext,
-          payload: {
+        planFillers.push(
+          cloneFiller(planTemplate, i, {
             title: `训练计划周记 ${i}`,
             url: `https://gym.example/plan-${i}`,
             domain: 'gym.example',
-            chromeBookmarkId: `plan-${i}`
-          }
-        })
-        planFillers.push(withEmbedding(base, 0.2))
+            cos: 0.2,
+            idPrefix: 'plan-fill'
+          })
+        )
       }
 
       const used = distractors.length + 1 + bridgeFillers.length + planFillers.length
       const padCount = Math.max(0, nDoc - used)
-      const pads = Array.from({ length: padCount }, (_, i) => {
-        const base = createBookmarkMemoryItem({
-          ...baseContext,
-          payload: {
-            title: `Pad filler ${i}`,
-            url: `https://pad.example/${i}`,
-            domain: 'pad.example',
-            chromeBookmarkId: `pad-${i}`
-          }
+      const pads: ReturnType<typeof withEmbedding>[] = new Array(padCount)
+      for (let i = 0; i < padCount; i++) {
+        pads[i] = cloneFiller(padTemplate, i, {
+          title: `Pad filler ${i}`,
+          url: `https://pad.example/${i}`,
+          domain: 'pad.example',
+          cos: 0.1,
+          idPrefix: 'pad-fill'
         })
-        return withEmbedding(base, 0.1)
-      })
+      }
 
       const items = [...distractors, target, ...bridgeFillers, ...planFillers, ...pads]
       expect(items).toHaveLength(nDoc)
       return { items, target, contentTerms: opts.contentTerms ?? CONTENT }
     }
 
-    for (const nDoc of [68, 50] as const) {
+    for (const nDoc of [68, 5000] as const) {
       it(`nDoc=${nDoc}：词面候选并入后单桥稀缺 → true；无 lexical → false`, () => {
         const { items, target, contentTerms } = buildCorpus(nDoc, { targetCos: 0.52 })
         const query = vecAtCos(1)
@@ -438,7 +492,7 @@ describe('shouldBypassNonRecallGateForVaultSemanticProbe', () => {
     }
 
     it('目标 embeddingModel=legacy → 不进 cosById，lexical 并集仍 false', () => {
-      const { items, target, contentTerms } = buildCorpus(50, {
+      const { items, target, contentTerms } = buildCorpus(68, {
         targetCos: 0.52,
         targetModel: 'legacy'
       })
