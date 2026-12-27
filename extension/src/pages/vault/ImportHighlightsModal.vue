@@ -18,6 +18,8 @@ import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppModal from '@/ui/AppModal.vue'
 import AppSpinner from '@/ui/AppSpinner.vue'
+import type { ImportUnboxRitualLabels } from '@/ui/import-unbox-ritual-meta'
+import ImportUnboxRitual from '@/ui/ImportUnboxRitual.vue'
 
 defineOptions({ name: 'ImportHighlightsModal' })
 
@@ -181,6 +183,32 @@ function handleCancelPreview(): void {
 async function openBookmarkManager(): Promise<void> {
   await openChromeBookmarkManager()
 }
+
+const unboxLabels = computed<ImportUnboxRitualLabels>(() => ({
+  regionAria: t('import_unbox_region_aria'),
+  stageAria: t('import_unbox_stage_aria'),
+  titleAnimating: t('import_unbox_title_animating'),
+  titleAnimatingWithFails: t('import_unbox_title_animating_with_fails'),
+  titleSettled: t('import_unbox_title_settled'),
+  titleSettledWithFails: failCount => t('import_unbox_title_settled_with_fails', [failCount]),
+  titleUndone: t('import_unbox_title_undone'),
+  skip: t('import_unbox_skip'),
+  statusShelved: t('import_unbox_status_shelved'),
+  statusUndone: t('import_unbox_status_undone'),
+  shelvedCount: count => t('import_unbox_shelved_count', [count]),
+  undoneCount: count => t('import_unbox_undone_count', [count]),
+  failedCount: count => t('import_unbox_failed_count', [count]),
+  shelfTitle: t('import_unbox_shelf_title'),
+  shelfCount: count => t('import_unbox_shelf_count', [count]),
+  failTagAria: t('import_unbox_fail_tag_aria'),
+  failDrawerTitle: t('import_unbox_fail_drawer_title'),
+  failDrawerClose: t('import_unbox_fail_drawer_close'),
+  undo: t('import_unbox_undo')
+}))
+
+async function handleUnboxUndo(): Promise<void> {
+  await undoLastImport()
+}
 </script>
 
 <template>
@@ -281,15 +309,14 @@ async function openBookmarkManager(): Promise<void> {
       </template>
 
       <template v-else-if="phase === 'done' && importReport">
-        <ul class="import-highlights-report">
-          <li>{{ t('import_done_imported', [String(importReport.importedCount)]) }}</li>
-          <li>{{ t('import_done_duplicate', [String(importReport.duplicateCount)]) }}</li>
-          <li>{{ t('import_done_notes_merged', [String(importReport.notesMergedCount)]) }}</li>
-          <li>{{ t('import_done_failed', [String(importReport.failedCount)]) }}</li>
-          <li v-if="importReport.noteOverflowCount > 0">
-            {{ t('import_done_note_overflow', [String(importReport.noteOverflowCount)]) }}
-          </li>
-        </ul>
+        <ImportUnboxRitual
+          :imported-count="importReport.importedCount"
+          :failed-count="importReport.failedCount"
+          :failures="importReport.failures"
+          :labels="unboxLabels"
+          :undone="undoPerformed"
+          @undo="() => void handleUnboxUndo()"
+        />
         <p v-if="undoResult?.ownerMismatch" class="import-highlights-warn">
           {{ t('import_undo_owner_mismatch') }}
         </p>
@@ -301,15 +328,12 @@ async function openBookmarkManager(): Promise<void> {
             ])
           }}
         </p>
-        <AppButton
-          v-if="!undoResult"
-          type="button"
-          variant="outlined"
-          :disabled="undoPerformed"
-          @click="() => void undoLastImport()"
+        <p
+          v-if="!undoPerformed && importReport.noteOverflowCount > 0"
+          class="import-highlights-undo-result ui-muted-meta"
         >
-          {{ t('import_undo') }}
-        </AppButton>
+          {{ t('import_done_note_overflow', [String(importReport.noteOverflowCount)]) }}
+        </p>
       </template>
 
       <template v-else-if="phase === 'bookmark_html'">
@@ -472,11 +496,6 @@ async function openBookmarkManager(): Promise<void> {
 .import-highlights-status {
   margin: 0;
   text-align: center;
-}
-
-.import-highlights-report {
-  margin: 0;
-  padding-left: var(--space-lg);
 }
 
 .import-highlights-warn {

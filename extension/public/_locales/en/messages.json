@@ -4806,6 +4806,88 @@
       }
     }
   },
+  "import_unbox_fail_drawer_close": {
+    "message": "Collapse"
+  },
+  "import_unbox_fail_drawer_title": {
+    "message": "Not imported (original file kept—nothing silent)"
+  },
+  "import_unbox_fail_tag_aria": {
+    "message": "View items that couldn’t be imported"
+  },
+  "import_unbox_failed_count": {
+    "message": "$COUNT$ couldn’t be imported",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_unbox_region_aria": {
+    "message": "Import unbox and shelf result"
+  },
+  "import_unbox_shelf_count": {
+    "message": "$COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_unbox_shelf_title": {
+    "message": "Highlights"
+  },
+  "import_unbox_shelved_count": {
+    "message": "Shelved $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_unbox_skip": {
+    "message": "Skip animation"
+  },
+  "import_unbox_stage_aria": {
+    "message": "Animation of unboxing a carton and shelving highlight cards into the Highlights shelf"
+  },
+  "import_unbox_status_shelved": {
+    "message": "Shelved"
+  },
+  "import_unbox_status_undone": {
+    "message": "Undone"
+  },
+  "import_unbox_title_animating": {
+    "message": "Unboxing and shelving"
+  },
+  "import_unbox_title_animating_with_fails": {
+    "message": "Unboxing and shelving (some not imported)"
+  },
+  "import_unbox_title_settled": {
+    "message": "Shelved to Highlights"
+  },
+  "import_unbox_title_settled_with_fails": {
+    "message": "Shelved ($COUNT$ need a look)",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_unbox_title_undone": {
+    "message": "Import batch undone"
+  },
+  "import_unbox_undo": {
+    "message": "Undo batch"
+  },
+  "import_unbox_undone_count": {
+    "message": "Undid $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
   "import_undo": {
     "message": "Undo this import"
   },

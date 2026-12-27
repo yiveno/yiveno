@@ -1,5 +1,5 @@
 /**
- * Export Parcel Ritual（导出包裹确认中间态）色板与微字号。
+ * Parcel Ritual 同族色板与微字号（导出封箱 + 导入拆箱上架共用）。
  * 组件只引 var(--epr-*) / var(--text-parcel-*) / var(--space-parcel-*)；禁组件内 hex 字面量。
  * 加载：brand.css → … → 本文件（经 extension-ui.css）。
  */
@@ -7,11 +7,15 @@
   /* ── 宿主面板桥接 Product Roles ── */
   --epr-bg: var(--surface-card);
   --epr-border: var(--border);
+  --epr-border-strong: var(--border-strong);
   --epr-fg: var(--on-surface);
   --epr-muted: var(--on-surface-muted);
   --epr-accent: var(--accent);
   --epr-on-accent: var(--on-accent);
   --epr-panel-shadow: var(--shadow-ink-md);
+  --epr-danger: var(--danger);
+  --epr-danger-bg: var(--danger-bg);
+  --epr-danger-border: var(--danger-border);
 
   /* ── 瓦楞纸箱色阶（浅/深 light-dark） ── */
   --epr-kraft-top-hi: light-dark(#ece1cc, #5b5244);
@@ -40,9 +44,22 @@
 
   /* ── 划重点卡片 ── */
   --epr-slip-bg: light-dark(#fff, #2a342f);
+  --epr-slip-bg-back: light-dark(#f4f7f3, #242e29);
   --epr-slip-stroke: light-dark(#c6d0c6, #4b5b52);
   --epr-slip-line-strong: light-dark(#56665e, #a8bab0);
   --epr-slip-line: light-dark(#a2b0a8, #6b7d72);
+
+  /* ── 导入拆箱舞台 / 重点本书架（与导出同族，不另开色板） ── */
+  --epr-stage-bg: light-dark(#f8faf7, #1d2621);
+  --epr-desk-line: light-dark(#d2dad0, #344139);
+  --epr-shelf-frame-hi: light-dark(#f3f5f0, #2b3530);
+  --epr-shelf-frame-lo: light-dark(#e5ebe3, #232c27);
+  --epr-shelf-stroke: light-dark(#9eaba2, #53635a);
+  --epr-shelf-plank: light-dark(#d8e0d6, #37443d);
+  --epr-shelf-plank-top: light-dark(#f7faf6, #495950);
+  --epr-shelf-header-bg: light-dark(#e3ebe4, #2f3c35);
+  --epr-cubby-bg: light-dark(#e9eee7, #19211d);
+  --epr-cubby-shade: light-dark(#d8e0d6, #131916);
 
   /* ── 半透明印刷封箱胶带 ── */
   --epr-tape: light-dark(#5a7063, #96b0a0);

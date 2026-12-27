@@ -1,5 +1,5 @@
 /**
- * 导入划重点弹窗：内容区 min-height 恒定；无进度条 / 百分比；完成态计数与撤销仍在。
+ * 导入划重点弹窗：内容区 min-height 恒定；无进度条 / 百分比；完成态接拆箱上架仪式。
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -19,16 +19,17 @@ describe('导入划重点弹窗几何契约', () => {
     expect(vue).toMatch(/body-overflow="hidden"/)
   })
 
-  it('无 progressbar 角色 / 百分比进度文案；完成态计数与撤销仍在', () => {
+  it('无 progressbar 角色 / 百分比进度文案；完成态接 ImportUnboxRitual', () => {
     const vue = readFileSync(modalVuePath, 'utf8')
     expect(vue).not.toMatch(/AppLinearProgress/)
     expect(vue).not.toMatch(/role=["']progressbar["']/)
     expect(vue).not.toMatch(/import_importing_progress/)
     expect(vue).not.toMatch(/importProgress(?:Done|Total|Ratio)/)
-    expect(vue).toMatch(/import_done_imported/)
-    expect(vue).toMatch(/import_done_duplicate/)
-    expect(vue).toMatch(/import_done_failed/)
-    expect(vue).toMatch(/import_undo/)
+    expect(vue).toMatch(/ImportUnboxRitual/)
+    expect(vue).toMatch(/import_unbox_shelved_count/)
+    expect(vue).toMatch(/import_unbox_failed_count/)
+    expect(vue).toMatch(/import_unbox_undo/)
     expect(vue).toMatch(/import_undo_result/)
+    expect(vue).not.toMatch(/:disabled="undoPerformed"/)
   })
 })

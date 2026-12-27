@@ -4804,6 +4804,88 @@
       }
     }
   },
+  "import_unbox_fail_drawer_close": {
+    "message": "收起"
+  },
+  "import_unbox_fail_drawer_title": {
+    "message": "未导入明细（已保留原文件，不会静默丢弃）"
+  },
+  "import_unbox_fail_tag_aria": {
+    "message": "查看没能导入的条目"
+  },
+  "import_unbox_failed_count": {
+    "message": "$COUNT$ 条没能导入",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_unbox_region_aria": {
+    "message": "导入拆箱上架结果"
+  },
+  "import_unbox_shelf_count": {
+    "message": "$COUNT$ 条",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_unbox_shelf_title": {
+    "message": "重点本"
+  },
+  "import_unbox_shelved_count": {
+    "message": "已上架 $COUNT$ 条",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_unbox_skip": {
+    "message": "跳过动画"
+  },
+  "import_unbox_stage_aria": {
+    "message": "搬家纸箱拆箱并将划重点卡片逐格上架到右侧重点本书架的动画"
+  },
+  "import_unbox_status_shelved": {
+    "message": "已上架"
+  },
+  "import_unbox_status_undone": {
+    "message": "已撤销"
+  },
+  "import_unbox_title_animating": {
+    "message": "正在拆箱上架"
+  },
+  "import_unbox_title_animating_with_fails": {
+    "message": "正在拆箱上架（含未导入件）"
+  },
+  "import_unbox_title_settled": {
+    "message": "已上架至重点本"
+  },
+  "import_unbox_title_settled_with_fails": {
+    "message": "已上架（$COUNT$ 条需核对）",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_unbox_title_undone": {
+    "message": "已撤销本批导入"
+  },
+  "import_unbox_undo": {
+    "message": "撤销整批"
+  },
+  "import_unbox_undone_count": {
+    "message": "已撤销 $COUNT$ 条",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
   "import_undo": {
     "message": "撤销本次导入"
   },
