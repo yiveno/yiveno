@@ -419,7 +419,6 @@ export const MESSAGE_KEYS = [
   'import_idle_lead',
   'import_idle_privacy',
   'import_importing_aria',
-  'import_importing_progress',
   'import_modal_description',
   'import_modal_title',
   'import_open_aria',

@@ -16,7 +16,6 @@ import {
 import { useImportHighlights } from '@/pages/vault/use-import-highlights'
 import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
-import AppLinearProgress from '@/ui/AppLinearProgress.vue'
 import AppModal from '@/ui/AppModal.vue'
 import AppSpinner from '@/ui/AppSpinner.vue'
 
@@ -39,15 +38,13 @@ const {
   parsingFileName,
   parseAccumulator,
   preview,
-  importProgressDone,
-  importProgressTotal,
   importReport,
   errorMessageKey,
   bookmarkHtmlCount,
   undoResult,
   undoPerformed,
   canConfirm,
-  importingLocked,
+  busyLocked,
   detectedFormatLabel,
   resetToIdle,
   ingestFiles,
@@ -87,14 +84,7 @@ watch(
   }
 )
 
-const modalLoading = computed(() => phase.value === 'importing')
-
-const importProgressRatio = computed(() => {
-  if (importProgressTotal.value <= 0) {
-    return 0
-  }
-  return importProgressDone.value / importProgressTotal.value
-})
+const modalLoading = computed(() => busyLocked.value)
 
 const previewSampleSlots = computed(() => {
   const samples = preview.value?.sampleNewEntries ?? []
@@ -137,7 +127,7 @@ const skippedTotal = computed(() => {
 })
 
 function handleModalClose(): void {
-  if (importingLocked.value) {
+  if (busyLocked.value) {
     return
   }
   emit('close')
@@ -286,18 +276,7 @@ async function openBookmarkManager(): Promise<void> {
 
       <template v-else-if="phase === 'importing'">
         <div class="import-highlights-center">
-          <AppLinearProgress
-            :value="importProgressRatio"
-            :aria-label="t('import_importing_aria')"
-          />
-          <p class="import-highlights-status">
-            {{
-              t('import_importing_progress', [
-                String(importProgressDone),
-                String(importProgressTotal)
-              ])
-            }}
-          </p>
+          <p class="import-highlights-status" role="status">{{ t('import_importing_aria') }}</p>
         </div>
       </template>
 

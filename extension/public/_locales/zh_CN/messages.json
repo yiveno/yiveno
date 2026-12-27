@@ -4683,17 +4683,6 @@
   "import_importing_aria": {
     "message": "正在导入划重点"
   },
-  "import_importing_progress": {
-    "message": "正在导入 $DONE$ / $TOTAL$",
-    "placeholders": {
-      "DONE": {
-        "content": "$1"
-      },
-      "TOTAL": {
-        "content": "$2"
-      }
-    }
-  },
   "import_modal_description": {
     "message": "从已有文件批量添加划重点。"
   },

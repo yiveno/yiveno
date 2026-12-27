@@ -72,8 +72,6 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
   const parsingFileName = ref('')
   const parseAccumulator = shallowRef<ImportParseAccumulator>(createEmptyParseAccumulator())
   const preview = shallowRef<ImportPreviewResult | null>(null)
-  const importProgressDone = ref(0)
-  const importProgressTotal = ref(0)
   const importReport = shallowRef<ImportReport | null>(null)
   const importFileLabel = ref('')
   const errorMessageKey = ref<MessageKey>('import_error_parse_failed')
@@ -83,15 +81,14 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
   const importCandidates = shallowRef<ImportCandidate[]>([])
 
   const canConfirm = computed(() => canConfirmImportPreview(preview.value))
-  const importingLocked = computed(() => phase.value === 'importing')
+  /** 解析 / 落库进行中：禁关弹窗、禁重复确认（真实忙态；不演进度条）。 */
+  const busyLocked = computed(() => phase.value === 'parsing' || phase.value === 'importing')
 
   function resetToIdle(): void {
     phase.value = 'idle'
     parsingFileName.value = ''
     parseAccumulator.value = createEmptyParseAccumulator()
     preview.value = null
-    importProgressDone.value = 0
-    importProgressTotal.value = 0
     importReport.value = null
     importFileLabel.value = ''
     errorMessageKey.value = 'import_error_parse_failed'
@@ -102,15 +99,17 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
   }
 
   async function ingestFiles(files: readonly File[]): Promise<void> {
-    if (files.length === 0 || importingLocked.value) {
+    if (files.length === 0 || busyLocked.value) {
       return
     }
     const stepTimeoutMs = deps.ingestStepTimeoutMs ?? IMPORT_INGEST_STEP_TIMEOUT_MS
     const acc = createEmptyParseAccumulator()
     importFileLabel.value = files.length === 1 ? files[0]!.name : files.map(f => f.name).join(', ')
+    // 进循环前先锁相，防同 tick 重复 ingest
+    phase.value = 'parsing'
+    parsingFileName.value = files[0]!.name
 
     for (const file of files) {
-      phase.value = 'parsing'
       parsingFileName.value = file.name
       try {
         const result = await withTimeout(
@@ -157,21 +156,14 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
   }
 
   async function confirmImport(): Promise<void> {
-    if (!canConfirm.value || importCandidates.value.length === 0) {
+    if (busyLocked.value || !canConfirm.value || importCandidates.value.length === 0) {
       return
     }
     phase.value = 'importing'
-    importProgressDone.value = 0
-    importProgressTotal.value = importCandidates.value.length
     try {
-      const report = await deps.commit(
-        importCandidates.value,
-        { fileName: importFileLabel.value || 'import' },
-        (done, total) => {
-          importProgressDone.value = done
-          importProgressTotal.value = total
-        }
-      )
+      const report = await deps.commit(importCandidates.value, {
+        fileName: importFileLabel.value || 'import'
+      })
       importReport.value = report
       phase.value = 'done'
     } catch {
@@ -194,7 +186,7 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
   }
 
   function cancelToIdle(): void {
-    if (importingLocked.value) {
+    if (busyLocked.value) {
       return
     }
     resetToIdle()
@@ -209,8 +201,6 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     parsingFileName,
     parseAccumulator,
     preview,
-    importProgressDone,
-    importProgressTotal,
     importReport,
     importFileLabel,
     errorMessageKey,
@@ -218,7 +208,7 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     undoResult,
     undoPerformed,
     canConfirm,
-    importingLocked,
+    busyLocked,
     detectedFormatLabel,
     resetToIdle,
     ingestFiles,

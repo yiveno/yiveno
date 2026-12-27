@@ -4685,17 +4685,6 @@
   "import_importing_aria": {
     "message": "Importing highlights"
   },
-  "import_importing_progress": {
-    "message": "Importing $DONE$ of $TOTAL$",
-    "placeholders": {
-      "DONE": {
-        "content": "$1"
-      },
-      "TOTAL": {
-        "content": "$2"
-      }
-    }
-  },
   "import_modal_description": {
     "message": "Add highlights from files you already have."
   },

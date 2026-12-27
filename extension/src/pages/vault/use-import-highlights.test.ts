@@ -45,10 +45,7 @@ describe('useImportHighlights', () => {
     const deps = {
       parseFile: vi.fn(async () => parseResult),
       preview: vi.fn(async () => preview),
-      commit: vi.fn(async (_c, _m, onProgress) => {
-        onProgress?.(1, 1)
-        return report
-      }),
+      commit: vi.fn(async () => report),
       undo: vi.fn(async () => ({
         deletedCount: 1,
         retainedEditedCount: 0,
