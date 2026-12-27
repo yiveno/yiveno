@@ -8,6 +8,11 @@
  */
 import { filterKeywordMatchesBeforeCollapse } from '@/core/recall/build-recall-result'
 import {
+  buildContentTermDocumentFrequency,
+  itemHasStrongDeliveryCorroboration,
+  retrievalContentTerms
+} from '@/core/recall/content-term-corroboration'
+import {
   cosineSimilarity,
   HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
 } from '@/core/recall/hybrid-fusion'
@@ -19,7 +24,6 @@ import { RECALL_RULES_CONTENT_RESIDUAL_NOISE } from '@/core/recall/parse-recall-
 import { normalizeRecallText } from '@/core/recall/keyword-filter'
 import { isGenericTopicTerm } from '@/core/recall/recall-topic'
 import { preservePlatformChannelTerms } from '@/core/recall/understand/ground-llm-parse-slots'
-import { retrievalContentTerms } from '@/core/recall/content-term-corroboration'
 
 /** 词面是否含汉字（CJK 统一表意文字块）。 */
 function termHasCjk(term: string): boolean {
@@ -124,15 +128,52 @@ export function maxVaultSemanticProbeCosine(
   return max
 }
 
+/**
+ * 语义探库豁免：最高 cos≥0.60，或 Top1 过强佐证（纠错十九 · S5）。
+ */
 export function shouldBypassNonRecallGateForVaultSemanticProbe(input: {
   queryVector: readonly number[]
   items: readonly MemoryItem[]
   minSimilarity?: number
+  contentTerms?: readonly string[]
+  bridgeTerms?: readonly string[]
 }): boolean {
   const min = input.minSimilarity ?? HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
-  return maxVaultSemanticProbeCosine(input.queryVector, input.items) >= min
+  let bestItem: MemoryItem | null = null
+  let bestCos = 0
+  for (const item of input.items) {
+    const embedding = item.clues.embedding
+    if (!embedding?.length) {
+      continue
+    }
+    const cos = cosineSimilarity(input.queryVector, embedding)
+    if (cos > bestCos) {
+      bestCos = cos
+      bestItem = item
+    }
+  }
+  if (bestCos >= min) {
+    return true
+  }
+  if (!bestItem) {
+    return false
+  }
+  const contentTerms = input.contentTerms ?? []
+  const bridgeTerms = input.bridgeTerms ?? []
+  if (contentTerms.length === 0 && bridgeTerms.length === 0) {
+    return false
+  }
+  const dfPack = buildContentTermDocumentFrequency(input.items, contentTerms, bridgeTerms)
+  return itemHasStrongDeliveryCorroboration(bestItem, contentTerms, undefined, {
+    bridgeTerms,
+    termDocumentFrequency: dfPack.termDocumentFrequency,
+    corpusDocumentCount: dfPack.corpusDocumentCount
+  })
 }
 
+/**
+ * 词面探库豁免：用 content∪bridge 计分，且 Top1 过强佐证（纠错十九 · S5）。
+ */
 export function shouldBypassNonRecallGateForVaultHit(
   input: BypassNonRecallForVaultHitInput
 ): boolean {
@@ -143,9 +184,41 @@ export function shouldBypassNonRecallGateForVaultHit(
   if (!clue || input.items.length === 0) {
     return false
   }
-  const matches = filterKeywordMatchesBeforeCollapse([...input.items], clue)
+  const parsed = parseRecallClue(clue)
+  const salvaged = [
+    ...salvageLatinEntityTokensFromClue(clue),
+    ...salvageCjkContentTokensFromClue(clue)
+  ]
+  const contentSeen = new Set(
+    parsed.contentTerms.map(term => normalizeRecallText(term)).filter(Boolean)
+  )
+  const contentTerms = [...parsed.contentTerms]
+  for (const token of salvaged) {
+    if (!contentSeen.has(token)) {
+      contentSeen.add(token)
+      contentTerms.push(token)
+    }
+  }
+  const bridgeTerms = parsed.bridgeTerms ?? []
+  const retrievalTerms = [
+    ...new Set(
+      [...contentTerms, ...bridgeTerms].map(term => normalizeRecallText(term)).filter(Boolean)
+    )
+  ]
+  if (retrievalTerms.length === 0) {
+    return false
+  }
+  const matches = filterKeywordMatchesBeforeCollapse([...input.items], retrievalTerms.join(' '))
   const best = matches[0]
-  return Boolean(best && best.score >= RECALL_TOP_PICK_MIN_SCORE)
+  if (!best || best.score < RECALL_TOP_PICK_MIN_SCORE) {
+    return false
+  }
+  const dfPack = buildContentTermDocumentFrequency(input.items, contentTerms, bridgeTerms)
+  return itemHasStrongDeliveryCorroboration(best.item, contentTerms, undefined, {
+    bridgeTerms,
+    termDocumentFrequency: dfPack.termDocumentFrequency,
+    corpusDocumentCount: dfPack.corpusDocumentCount
+  })
 }
 
 /**

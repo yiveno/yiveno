@@ -235,6 +235,19 @@ describe('SANE 触发门（弱/空/protected；强不抢 fitContext）', () => {
     expect(decision.reason).toBe('strong_top_pick')
   })
 
+  it('protected 但调用方已按 top1LexicalHits<3 降级 → 不锁门（纠错十九 · S4）', () => {
+    // hybrid 在 top1LexicalHits<3 时把 protected 置 false 再入 shouldTriggerSane
+    const decision = shouldTriggerSane({
+      result: a0Result(['a0', 'b']),
+      online: true,
+      hasCompleter: true,
+      skip: false,
+      keywordLeaderProtected: false
+    })
+    expect(decision.trigger).toBe(false)
+    expect(decision.reason).toBe('strong_top_pick')
+  })
+
   it('need_a_clue 弱档触发', () => {
     const decision = shouldTriggerSane({
       result: a0Result(['a0', 'b'], 'need_a_clue'),

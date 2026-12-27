@@ -42,12 +42,28 @@ describe('shouldReclassifyQuestionAsRecall', () => {
     }
   })
 
-  it('真事实问题 / 无槽位 question → 不改判', () => {
+  it('真事实问题 / 无槽位 / 话题名词 alone → 不改判（纠错十九 · S5）', () => {
     expect(
       shouldReclassifyQuestionAsRecall({
         clue: '谁写了红楼梦',
         intent: 'question',
         contentTerms: [],
+        objectTypeOther: null
+      })
+    ).toBe(false)
+    expect(
+      shouldReclassifyQuestionAsRecall({
+        clue: 'TCP功能',
+        intent: 'question',
+        contentTerms: ['tcp'],
+        objectTypeOther: '功能'
+      })
+    ).toBe(false)
+    expect(
+      shouldReclassifyQuestionAsRecall({
+        clue: '微波炉怎么热牛奶',
+        intent: 'question',
+        contentTerms: ['微波炉', '牛奶'],
         objectTypeOther: null
       })
     ).toBe(false)
@@ -67,6 +83,17 @@ describe('shouldReclassifyQuestionAsRecall', () => {
         objectTypeOther: null
       })
     ).toBe(false)
+  })
+
+  it('记忆回溯锚 + 槽位 → 改判', () => {
+    expect(
+      shouldReclassifyQuestionAsRecall({
+        clue: '记忆回溯那篇讲迁徙的文章是哪个来着',
+        intent: 'question',
+        contentTerms: ['迁徙'],
+        objectTypeOther: null
+      })
+    ).toBe(true)
   })
 
   it('非 question intent → 不改判', () => {

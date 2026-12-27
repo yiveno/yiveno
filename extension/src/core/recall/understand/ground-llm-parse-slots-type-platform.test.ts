@@ -10,6 +10,7 @@ import {
   preservePlatformChannelTerms,
   promoteClueSurfaceBridgeTermsToContent
 } from '@/core/recall/understand/ground-llm-parse-slots'
+import { parseRecallClue } from '@/core/recall/parse-recall-clue'
 import { mapLlmProposalToParsedClue } from '@/core/recall/understand/map-llm-proposal-to-parsed'
 
 describe('groundObjectTypes · 形式证据强弱', () => {
@@ -123,8 +124,9 @@ describe('groundObjectTypes · clueOnly 不强塞 / 显式找歌', () => {
     expect(groundObjectTypes('Lyria generative music notes', undefined)).toBeUndefined()
   })
 
-  it('LLM 提议 song + music 表面仍放行', () => {
-    expect(groundObjectTypes('background music track tip', ['song'])).toEqual(['song'])
+  it('LLM 提议 song + 仅 clueOnly music/track 无强曲目 → 拒绝（纠错十九 · S3）', () => {
+    expect(groundObjectTypes('background music track tip', ['song'])).toBeUndefined()
+    expect(groundObjectTypes('合成音乐引擎技术笔记', ['song'])).toBeUndefined()
   })
 
   it('显式找歌仍产 song 锚', () => {
@@ -141,6 +143,24 @@ describe('groundObjectTypes · clueOnly 不强塞 / 显式找歌', () => {
     )
     expect(parsed.objectTypes).toEqual(['song'])
     expect(parsed.typeAnchor).toBe('song')
+  })
+
+  it('纯约束来点音乐仍 song 锚；合成音乐引擎 music 留 bridge', () => {
+    const pure = parseRecallClue('来点音乐')
+    expect(pure.objectTypes).toEqual(['song'])
+    const engine = mapLlmProposalToParsedClue(
+      '合成音乐引擎技术笔记',
+      {
+        intent: 'recall',
+        objectTypes: ['song'],
+        contentTerms: ['合成', '引擎'],
+        bridgeTerms: ['music', 'engine'],
+        timeLabel: null
+      },
+      PARSE_GOLD_NOW_MS
+    )
+    expect(engine.objectTypes ?? []).not.toContain('song')
+    expect(engine.bridgeTerms).toEqual(expect.arrayContaining(['music']))
   })
 })
 

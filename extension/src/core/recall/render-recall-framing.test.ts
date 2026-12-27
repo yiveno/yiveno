@@ -61,7 +61,11 @@ describe('renderRecallFraming', () => {
     }
 
     const text = renderRecallFraming(facts, translate)
-    expect(text).toContain('video')
+    // 弱候选优先弱标注（纠错十九 · S4）；P1 仍可含类型
+    expect(text).toContain('Looking for')
+    expect(text).toContain(
+      'These might be related — nothing here is strong enough to pin down yet.'
+    )
     expect(text).toContain('12 related')
     expect(text).toContain('showing 1–5')
   })
@@ -83,7 +87,9 @@ describe('renderRecallFraming', () => {
     }
 
     const text = renderRecallFraming(facts, translate, { omitCounts: true })
-    expect(text).toContain('video')
+    expect(text).toContain(
+      'These might be related — nothing here is strong enough to pin down yet.'
+    )
     expect(text).not.toContain('12 related')
     expect(text).not.toContain('showing 1–5')
   })
@@ -151,16 +157,19 @@ describe('renderRecallFraming', () => {
 
     const text = renderRecallFraming(facts, translate, { omitUnderstood: true })
     expect(text).not.toContain('Looking for')
-    // 弱候选 P2 报实际路径；P4 参数化类型证据（不再与 P2 叠两句「可能相关」）
+    // 弱候选优先弱标注；P2 仍报路径（纠错十九 · S4）
     expect(text).toContain('These match the kind you pointed at.')
-    expect(text).toContain('Matched the video kind you named.')
+    expect(text).toContain(
+      'These might be related — nothing here is strong enough to pin down yet.'
+    )
+    expect(text).not.toContain('Matched the video kind you named.')
     expect(text).not.toContain('good place to start')
     expect(text).not.toContain('不错的起点')
     expect(text).not.toMatch(/\d+%/)
     expect(text).toContain('12 related')
   })
 
-  it('弱候选 framing：P2 路径 + P4 证据参数化，无重复弱档套话 / 无过度宣称', () => {
+  it('弱候选 framing：P2 路径 + P4 弱标注优先，无过度宣称（纠错十九 · S4）', () => {
     const facts: RecallFramingCandidateFacts = {
       kind: 'candidates',
       understood: {
@@ -178,9 +187,8 @@ describe('renderRecallFraming', () => {
     }
     const text = renderRecallFraming(facts, translate)
     expect(text).toContain('Ranked by the wording in what you saved.')
-    expect(text).toContain('Matched wording like “mood”')
-    // 有 contentTerms 时不再另叠 framing_p4_weak
-    expect(text).not.toMatch(/nothing here is strong enough/i)
+    expect(text).toMatch(/nothing here is strong enough/i)
+    expect(text).not.toContain('Matched wording like “mood”')
     expect(text).not.toMatch(/good place to start/i)
     expect(text).not.toMatch(/found in/i)
     expect(text).not.toMatch(/\d+%/)

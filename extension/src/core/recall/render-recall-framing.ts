@@ -119,6 +119,10 @@ function renderStance(
   translate: TranslateFn,
   stanceEvidenceTerms?: readonly string[]
 ): string {
+  // 弱候选优先弱标注（纠错十九 · S4）：不因 contentTerms 冒充「对上了」
+  if (stance === 'weak_candidates') {
+    return translate('framing_p4_weak')
+  }
   // 显式传入（含空数组）时以卡字段校验结果为准；未传则兼容旧调用用 contentTerms
   const claimTerms =
     stanceEvidenceTerms !== undefined ? stanceEvidenceTerms : understood.contentTerms
@@ -136,9 +140,6 @@ function renderStance(
     const timeKey = TIME_LABEL_MESSAGE_KEYS[understood.timeLabel]
     const timePhrase = timeKey ? translate(timeKey) : understood.timeLabel.split('_').join(' ')
     return translate('framing_p4_evidence_time', [timePhrase])
-  }
-  if (stance === 'weak_candidates') {
-    return translate('framing_p4_weak')
   }
   return ''
 }

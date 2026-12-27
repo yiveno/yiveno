@@ -32,7 +32,7 @@ describe('shouldBypassNonRecallGateForVaultHit', () => {
     }
   })
 
-  it('how-to question + 库内强词面（Slack 域名）→ 豁免', () => {
+  it('how-to question + 库内强词面（Slack）→ 豁免（纠错十九 · S5）', () => {
     expect(
       shouldBypassNonRecallGateForVaultHit({
         intent: 'question',
@@ -40,6 +40,23 @@ describe('shouldBypassNonRecallGateForVaultHit', () => {
         items: [slackHowTo]
       })
     ).toBe(true)
+  })
+
+  it('微波炉 how-to 无库命中 / 红楼梦短路 → 不豁免', () => {
+    expect(
+      shouldBypassNonRecallGateForVaultHit({
+        intent: 'question',
+        clue: '微波炉怎么热牛奶',
+        items: [slackHowTo]
+      })
+    ).toBe(false)
+    expect(
+      shouldBypassNonRecallGateForVaultHit({
+        intent: 'question',
+        clue: '谁写了红楼梦',
+        items: [slackHowTo]
+      })
+    ).toBe(false)
   })
 
   it('question 但库空 / 无关库 → 不豁免', () => {

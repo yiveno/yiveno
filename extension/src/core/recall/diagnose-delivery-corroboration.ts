@@ -15,7 +15,10 @@ import {
   normalizeContentTermsForCorroboration,
   type ContentTermCorroborationOptions
 } from '@/core/recall/content-term-corroboration'
-import { HYBRID_CORROBORATED_DELIVERY_MIN_COSINE } from '@/core/recall/hybrid-fusion'
+import {
+  HYBRID_CORROBORATED_DELIVERY_MIN_COSINE,
+  HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
+} from '@/core/recall/hybrid-fusion'
 import type { RecallClueIntent, RecallObjectType } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
 
@@ -159,6 +162,14 @@ export function diagnoseDeliveryCorroboration(
       gateOutcome = lowCosGateOutcome
     } else if (strong.pass && !deliveredIds.has(match.item.id)) {
       gateOutcome = 'drop_not_delivered'
+    } else if (
+      !strong.pass &&
+      deliveredIds.has(match.item.id) &&
+      cosine != null &&
+      cosine >= HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
+    ) {
+      // 受控纯语义出口（纠错十九）：diagnose 显式 pass_pure_semantic
+      gateOutcome = 'pass_pure_semantic'
     } else {
       gateOutcome = strongGateOutcome
     }

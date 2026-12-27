@@ -37,7 +37,7 @@ describe('enrichMemoryClues', () => {
     expect(merged.clues.tags).not.toContain('song')
   })
 
-  it('标题含中文歌曲 → clueOnly 不钉 song；中文音乐仍护 QQ音乐（纠错八）', () => {
+  it('标题含中文歌曲 → clueOnly 不钉 song；音乐同口径 clueOnly 不钉 QQ音乐（纠错十九 · S3）', () => {
     expect(
       enrichMemoryClues({
         title: '听着悲伤的歌曲写随笔',
@@ -45,27 +45,32 @@ describe('enrichMemoryClues', () => {
         domain: 'example.com'
       }).tags
     ).not.toContain('song')
+    // 条目侧与线索词典解耦：音乐 clueOnly 后 QQ音乐 标题 alone 不规则钉 song
     expect(
       enrichMemoryClues({
         title: 'QQ音乐 - 温柔',
         url: 'https://y.qq.com/n/ryqq/songDetail/1',
         domain: 'y.qq.com'
       }).tags
+    ).not.toContain('song')
+    // 非 clueOnly 表面（听歌）仍可钉
+    expect(
+      enrichMemoryClues({
+        title: '听歌笔记：温柔',
+        url: 'https://y.qq.com/n/ryqq/songDetail/1',
+        domain: 'y.qq.com'
+      }).tags
     ).toContain('song')
   })
 
-  it('标题含中文音乐 → song tag；英文 music clueOnly 不钉（纠错七）', () => {
+  it('中英 music/音乐均 clueOnly 不钉；song 表面仍钉（纠错十九 · S3）', () => {
     expect(
       enrichMemoryClues({
         title: 'QQ音乐 - 温柔',
         url: 'https://y.qq.com/n/ryqq/songDetail/1',
         domain: 'y.qq.com'
-      })
-    ).toEqual({
-      tags: ['song'],
-      keywords: ['song'],
-      entities: []
-    })
+      }).tags
+    ).not.toContain('song')
     expect(
       enrichMemoryClues({
         title: 'NetEase Cloud Music',
@@ -73,6 +78,13 @@ describe('enrichMemoryClues', () => {
         domain: 'music.163.com'
       }).tags
     ).not.toContain('song')
+    expect(
+      enrichMemoryClues({
+        title: 'Favorite song playlist',
+        url: 'https://example.com/songs',
+        domain: 'example.com'
+      }).tags
+    ).toContain('song')
   })
 
   it('仅 YouTube host、标题无类型词 → 不钉 video', () => {
@@ -243,11 +255,11 @@ describe('create-memory-item enrichment', () => {
     now: () => '2026-07-22T06:00:00.000Z'
   }
 
-  it('creating bookmark auto-fills tags/keywords', () => {
+  it('creating bookmark auto-fills tags/keywords（听歌非 clueOnly）', () => {
     const item = createBookmarkMemoryItem({
       ...baseContext,
       payload: {
-        title: 'QQ音乐 - 温柔',
+        title: '听歌笔记：温柔',
         url: 'https://y.qq.com/'
       }
     })
@@ -294,7 +306,7 @@ describe('mergeEnrichmentIntoMemoryItem', () => {
     const item = createBookmarkMemoryItem({
       ...baseContext,
       payload: {
-        title: 'QQ音乐 - 温柔',
+        title: '听歌笔记：温柔',
         url: 'https://y.qq.com/'
       }
     })
@@ -359,7 +371,7 @@ describe('mergeEnrichmentIntoMemoryItem', () => {
       clues: {
         ...item.clues,
         tags: ['song', 'bookmark'],
-        summary: 'QQ音乐曲目页：晴天，周杰伦'
+        summary: '听歌曲目页：晴天，周杰伦'
       }
     }
     const merged = mergeEnrichmentIntoMemoryItem(withSummary)

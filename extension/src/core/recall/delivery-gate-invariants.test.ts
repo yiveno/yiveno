@@ -1186,10 +1186,11 @@ describe('纠错五 · 覆盖率门 / 媒体锚 / 动词归一', () => {
 describe('纠错六 · XN-27 / X-10 / A-01 / 动词对偶 / SANE', () => {
   it('A-01：detectObjectTypesFromText 不因 tracking/track 误钉 song', () => {
     expect(detectObjectTypesFromText('Order tracking email')).not.toContain('song')
-    // track / 英文 music 均 clueOnly；中文「音乐」仍可钉（护 QQ音乐）
+    // track / music / 音乐均 clueOnly；条目侧与词典解耦（纠错十九 · S3）
     expect(detectObjectTypesFromText('shipping track status update')).not.toContain('song')
     expect(detectObjectTypesFromText('NetEase Cloud Music')).not.toContain('song')
-    expect(detectObjectTypesFromText('QQ音乐 - 温柔')).toContain('song')
+    expect(detectObjectTypesFromText('QQ音乐 - 温柔')).not.toContain('song')
+    expect(detectObjectTypesFromText('听歌笔记：温柔')).toContain('song')
   })
 
   it('A-01/X-04 端到端：五月天占首；Lyria/Gmail 无 song tag 不出卡', () => {
@@ -1715,13 +1716,21 @@ describe('纠错七 · bridge 出口 / 子体裁空保留 / Lyria / fit / 覆盖
     expect(memoryItemMatchesObjectType(lyria, 'song')).toBe(false)
     expect(detectObjectTypesFromText(lyria.clues.title ?? '')).not.toContain('song')
 
-    const qq = bookmark({
+    // 音乐 clueOnly 后：无 song tag 的 QQ音乐 标题 alone 不过硬门；有 tag 仍过（条目侧解耦）
+    const qqBare = bookmark({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a7',
       title: 'QQ音乐 - 温柔',
       url: 'https://y.qq.com/n/ryqq/songDetail/001',
       tags: []
     })
-    expect(memoryItemMatchesObjectType(qq, 'song')).toBe(true)
+    expect(memoryItemMatchesObjectType(qqBare, 'song')).toBe(false)
+    const qqTagged = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a71',
+      title: 'QQ音乐 - 温柔',
+      url: 'https://y.qq.com/n/ryqq/songDetail/001',
+      tags: ['song']
+    })
+    expect(memoryItemMatchesObjectType(qqTagged, 'song')).toBe(true)
 
     const appleBase = bookmark({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a8',
@@ -1733,7 +1742,7 @@ describe('纠错七 · bridge 出口 / 子体裁空保留 / Lyria / fit / 覆盖
       ...appleBase,
       clues: {
         ...appleBase.clues,
-        summary: 'QQ音乐同步：晴天，周杰伦曲目',
+        summary: '听歌同步：晴天，周杰伦曲目',
         tags: ['song', 'bookmark']
       }
     }
@@ -1771,7 +1780,7 @@ describe('纠错七 · bridge 出口 / 子体裁空保留 / Lyria / fit / 覆盖
     expect(sadParsed.fitContext?.some(p => p.includes('悲伤'))).toBe(true)
 
     const fitText = serializeFitCandidateText(apple)
-    expect(fitText).toContain('QQ音乐同步')
+    expect(fitText).toContain('听歌同步')
   })
 
   it('动词对偶集合一致回归锁', () => {
@@ -1928,7 +1937,8 @@ describe('纠错九 · video 保护 / blob 去 keywords / 标题类强出口', (
     const qq = bookmark({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00d8',
       title: 'QQ音乐 - 温柔',
-      url: 'https://y.qq.com/n/song/001'
+      url: 'https://y.qq.com/n/song/001',
+      tags: ['song']
     })
     expect(memoryItemMatchesObjectType(qq, 'song')).toBe(true)
   })
@@ -2337,7 +2347,7 @@ describe('纠错十一 · enrichment 类型证据 / 回填 v13', () => {
       text: '页面歌词与专辑信息（摘录不含音乐字样）。',
       tags: ['song', 'video', 'mandopop']
     })
-    maydayExcerpt.clues.summary = 'QQ音乐歌曲页：温柔，五月天。'
+    maydayExcerpt.clues.summary = '听歌曲目页：温柔，五月天。'
     const scrubbed = mergeEnrichmentIntoMemoryItem(maydayExcerpt)
     expect(scrubbed.item.clues.tags).toContain('song')
     expect(scrubbed.item.clues.tags).not.toContain('video')
@@ -2391,13 +2401,13 @@ describe('纠错十一 · enrichment 类型证据 / 回填 v13', () => {
       url: 'https://music.apple.com/song/qingtian',
       tags: ['song', 'bookmark']
     })
-    item.clues.summary = 'QQ音乐曲目页：晴天，周杰伦'
+    item.clues.summary = '听歌曲目页：晴天，周杰伦'
     const scrubbed = mergeEnrichmentIntoMemoryItem(item)
     expect(scrubbed.item.clues.tags).toContain('song')
     expect(memoryItemMatchesObjectType(scrubbed.item, 'song')).toBe(true)
   })
 
-  it('未 enrich 含音乐 surface 仍由规则标 song', () => {
+  it('未 enrich 仅音乐 surface：clueOnly 不规则钉 song（纠错十九 · S3）', () => {
     const qq = bookmark({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00f7',
       title: 'QQ音乐 - 温柔',
@@ -2408,7 +2418,7 @@ describe('纠错十一 · enrichment 类型证据 / 回填 v13', () => {
       ...qq,
       clues: { ...qq.clues, tags: [], keywords: [], entities: [] }
     })
-    expect(merged.item.clues.tags).toContain('song')
+    expect(merged.item.clues.tags).not.toContain('song')
   })
 
   it('歌词 surface 仅 clueOnly，正文 enrichment 不因「歌词」误钉 song', () => {
@@ -2483,7 +2493,7 @@ describe('纠错十二 · 交付门 / 回填 v14 / 云 pull scrub', () => {
       text: '摘录正文无关音乐字样',
       tags: ['song', 'mandopop']
     })
-    maydayGood.clues.summary = 'QQ音乐歌曲页：温柔，五月天。'
+    maydayGood.clues.summary = '听歌曲目页：温柔，五月天。'
     const staleScrub = mergeEnrichmentIntoMemoryItem(staleTag).item
     const maydayScrub = mergeEnrichmentIntoMemoryItem(maydayGood).item
     expect(staleScrub.clues.tags).not.toContain('song')
@@ -3857,6 +3867,199 @@ describe('纠错十八 · 纯跨语言不抬 minBridgeHits / 混合缺席维持'
       expect(row.minBridgeHits).toBe(2)
       expect(row.strong.pass).toBe(true)
       expect(row.strong.gateOutcome).toBe('pass_strong_bridge_dual_compact')
+    }
+  })
+})
+
+describe('纠错十九 · S1–S5 双规模 df 真算异域对偶', () => {
+  const fillers = (offset: number, count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      bookmark({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-${(offset + i).toString(16).padStart(12, '0')}`,
+        title: `corpus filler ${offset + i}`,
+        url: `https://example.com/fill-${offset + i}`
+      })
+    )
+
+  function runDual(
+    nDoc: number,
+    target: MemoryItem,
+    contentTerms: string[],
+    bridgeTerms: string[],
+    extras: MemoryItem[] = [],
+    opts?: { strongSemantic?: boolean }
+  ) {
+    const corpus = [...fillers(0x1900, Math.max(0, nDoc - 1 - extras.length)), ...extras, target]
+    const dfPack = buildContentTermDocumentFrequency(corpus, contentTerms, bridgeTerms)
+    const corroborationOpts = {
+      bridgeTerms,
+      termDocumentFrequency: dfPack.termDocumentFrequency,
+      corpusDocumentCount: dfPack.corpusDocumentCount,
+      ...(opts?.strongSemantic ? { strongSemanticItemIds: new Set([target.id]) } : {})
+    }
+    return {
+      dfPack,
+      strong: resolveStrongDeliveryGateOutcome(target, contentTerms, undefined, corroborationOpts),
+      allAbsent: allDistinctiveContentTermsAbsentInCorpus(contentTerms, {
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount
+      }),
+      meta: computeDistinctiveContentMeta(contentTerms, {
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount
+      })
+    }
+  }
+
+  it('S1 三核单桥正例：全缺席稀缺桥 + 强语义；泛词单桥 / 混合缺席负例', () => {
+    // 标题仅单桥 ant（勿写 colony，否则走 dual_compact）
+    const ant = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1901',
+      title: 'Ant field notes',
+      text: 'Short'
+    })
+    const contentTerms = ['蚂蚁', '群落', '分工']
+    const bridgeTerms = ['ant', 'colony', 'cooperation']
+    for (const nDoc of [68, 5000] as const) {
+      const row = runDual(nDoc, ant, contentTerms, bridgeTerms, [], { strongSemantic: true })
+      expect(row.allAbsent, `nDoc=${nDoc}`).toBe(true)
+      expect(row.meta.absentDistinctiveCount).toBeGreaterThanOrEqual(2)
+      expect(row.dfPack.termDocumentFrequency.get('ant') ?? 0).toBeGreaterThan(0)
+      const df = row.dfPack.termDocumentFrequency.get('ant') ?? 0
+      expect(df / nDoc).toBeLessThanOrEqual(0.1)
+      expect(row.strong.pass, `nDoc=${nDoc}`).toBe(true)
+      expect(row.strong.gateOutcome).toBe('pass_strong_bridge_all_absent_single')
+    }
+
+    // 泛词单桥：bridge 高 df（>0.10）→ 稀缺门关
+    const generic = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1902',
+      title: 'Plan overview notes',
+      text: 'Short'
+    })
+    for (const nDoc of [68, 5000] as const) {
+      const planNoiseCount = Math.max(12, Math.ceil(nDoc * 0.15))
+      const planNoise = Array.from({ length: planNoiseCount }, (_, i) =>
+        bookmark({
+          id: `cccccccc-cccc-4ccc-8ccc-${i.toString(16).padStart(12, '0')}`,
+          title: `Weekly plan ${i}`,
+          url: `https://example.com/plan-${nDoc}-${i}`
+        })
+      )
+      const row = runDual(nDoc, generic, ['蚂蚁', '群落', '分工'], ['plan'], planNoise, {
+        strongSemantic: true
+      })
+      const planDf = row.dfPack.termDocumentFrequency.get('plan') ?? 0
+      expect(planDf / nDoc).toBeGreaterThan(0.1)
+      expect(row.allAbsent).toBe(true)
+      expect(row.strong.pass, `nDoc=${nDoc} generic`).toBe(false)
+    }
+
+    // 混合缺席负例
+    const wall = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1903',
+      title: 'Wall sits tip',
+      text: 'Office'
+    })
+    const mixNoise = Array.from({ length: 3 }, (_, i) =>
+      bookmark({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-${(0x1930 + i).toString(16).padStart(12, '0')}`,
+        title: `训练计划 ${i}`,
+        url: `https://example.com/xp-${i}`
+      })
+    )
+    for (const nDoc of [68, 5000] as const) {
+      const row = runDual(
+        nDoc,
+        wall,
+        ['健身房', '力量训练', '计划'],
+        ['gym', 'strength'],
+        mixNoise,
+        { strongSemantic: true }
+      )
+      expect(row.allAbsent).toBe(false)
+      expect(row.strong.pass).toBe(false)
+      expect(['drop_weak_bridge_absent_multi', 'drop_not_corroborated']).toContain(
+        row.strong.gateOutcome
+      )
+    }
+  })
+
+  it('S2 webrtc 正例 / web 负例：零缺席高稀缺桶不抬门', () => {
+    // 同槽 webrtc（稀缺）+ web（高 df）：稀缺零缺席桶 required=1；正例标题命中稀缺核，负例只撞高 df 同胞
+    const mixedTerms = ['webrtc', 'web', '实时']
+    for (const nDoc of [68, 5000] as const) {
+      const webNoiseCount = Math.max(12, Math.ceil(nDoc * 0.15))
+      const webNoise = Array.from({ length: webNoiseCount }, (_, i) =>
+        bookmark({
+          id: `bbbbbbbb-bbbb-4bbb-8bbb-${i.toString(16).padStart(12, '0')}`,
+          title: `Web portal tips ${i}`,
+          url: `https://example.com/web-${nDoc}-${i}`
+        })
+      )
+      // 负例语料也须含 webrtc，否则稀缺核 df=0、零缺席桶不成立
+      const webrtcNoise = bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa193f',
+        title: 'WebRTC protocol overview',
+        url: 'https://webrtc.example.com/overview'
+      })
+      const webrtcDoc = bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1940',
+        title: 'WebRTC realtime media guide',
+        url: 'https://webrtc.example.com/guide'
+      })
+      const positive = runDual(nDoc, webrtcDoc, mixedTerms, [], [...webNoise, webrtcNoise])
+      expect(
+        minDistinctiveCompactHitsForStrongDelivery(
+          positive.meta.distinctiveTotalCount,
+          positive.meta.absentDistinctiveCount,
+          positive.dfPack.corpusDocumentCount,
+          1,
+          {
+            contentTerms: mixedTerms,
+            termDocumentFrequency: positive.dfPack.termDocumentFrequency
+          }
+        )
+      ).toBe(1)
+      expect(positive.strong.pass, `nDoc=${nDoc} webrtc`).toBe(true)
+
+      const webDoc = bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1941',
+        title: 'Web portal tips home',
+        url: 'https://example.com/web-home'
+      })
+      const negative = runDual(nDoc, webDoc, mixedTerms, [], [...webNoise, webrtcNoise])
+      const webDf = negative.dfPack.termDocumentFrequency.get('web') ?? 0
+      expect(webDf / nDoc).toBeGreaterThan(0.1)
+      expect(negative.dfPack.termDocumentFrequency.get('webrtc') ?? 0).toBeGreaterThan(0)
+      expect(negative.strong.pass, `nDoc=${nDoc} web`).toBe(false)
+    }
+  })
+
+  it('S4 summary 凑桥负例；|D|=2 absent=1 须稀缺标题', () => {
+    const item = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1960',
+      title: 'Neutral page title',
+      text: 'Body without bridge in title.'
+    })
+    item.clues.summary = 'office ergonomics plan sketch'
+    for (const nDoc of [68, 5000] as const) {
+      const row = runDual(
+        nDoc,
+        item,
+        ['健身房', '力量训练'],
+        ['plan'],
+        [
+          bookmark({
+            id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1961',
+            title: '训练计划模板',
+            url: 'https://example.com/plan-t'
+          })
+        ],
+        { strongSemantic: true }
+      )
+      expect(row.meta.absentDistinctiveCount).toBeGreaterThanOrEqual(1)
+      expect(row.strong.pass).toBe(false)
     }
   })
 })

@@ -97,6 +97,10 @@ import {
 import { enrichEmptyRecallResult } from '@/core/recall/enrich-empty-recall-result'
 import { completeConditionalLlmAdjudicate } from '@/core/recall/adjudicate/complete-llm-adjudicate'
 import {
+  countTop1LexicalHits,
+  STRONG_LEXICAL_HIT_MIN
+} from '@/core/recall/adjudicate/serialize-adjudicate-candidate'
+import {
   prepareSanePendingResult,
   runSaneFusionFill
 } from '@/core/recall/sane/complete-sane-fusion'
@@ -2001,7 +2005,7 @@ export class HybridRecallBackend implements RecallBackend {
       currentParsed.intent === 'chitchat' ||
       currentParsed.intent === 'question' ||
       currentParsed.intent === 'instruction'
-    const nonRecallGateTiming: Pick<
+    let nonRecallGateTiming: Pick<
       RecallPipelineTiming,
       'nonRecallGate' | 'topicTermsSalvaged' | 'retrievalTermCount'
     > = bypassNonRecallGateForVaultHit
@@ -2033,6 +2037,24 @@ export class HybridRecallBackend implements RecallBackend {
         understandSource: understood.source,
         ...nonRecallGateTiming
       }
+      // Gate A+ 短路轻量写环：不写 clue 原文（纠错十九）
+      recordBridgeCorroborationObservation({
+        contentTerms: [],
+        bridgeTerms: [],
+        candidates: [],
+        result: {
+          outcome: 'no_match',
+          topPick: null,
+          alsoPossible: [],
+          totalRankedCount: 0,
+          clue: '',
+          emptyKind: 'chitchat'
+        },
+        gateA: 'short_circuit',
+        rawIntent: currentParsedForGate.intent ?? null,
+        resolvedIntent: currentParsed.intent ?? null,
+        finalOutcome: 'no_match'
+      })
       if (isMcpEntry) {
         trace('info', 'Recall：MCP 非召回短路（无对话回复）', {
           clue: normalizedClue,
@@ -2173,6 +2195,113 @@ export class HybridRecallBackend implements RecallBackend {
           visibleProgressStages: [...visibleProgressStages]
         })
       }
+    }
+
+    // Gate A+ 语义探库：须在 H-topic / topic 填之前完成（纠错十九 · S5）
+    // 命中 → 同步 merge.merged + gateA；未命中 → 保 assistantReply 短路
+    if (deferQuestionSemanticVaultProbe) {
+      let probeVector: number[] | null = null
+      if (readBrowserOnline()) {
+        try {
+          const bearer = await getWorkerApiAccessToken()
+          if (bearer) {
+            const gate = await gateWorkerEmbedRequest({
+              accessToken: bearer,
+              allowNetworkPrecheck: false
+            })
+            if (gate.allow) {
+              const embedText = buildClueEmbeddingText({
+                effectiveClue: merge.effectiveRaw,
+                parsed: merge.merged,
+                rawClue: normalizedClue
+              })
+              const embed = await requestWorkerEmbeddings(bearer, [embedText], undefined, {
+                ...(cancelSignal ? { signal: cancelSignal } : {})
+              })
+              probeVector = embed.embeddings[0] ?? null
+            }
+          }
+        } catch (error) {
+          trace('warn', 'Recall：Gate A+ 语义探库 embed 失败', {
+            error: error instanceof Error ? error.message : String(error)
+          })
+        }
+      }
+      let probeItems: MemoryItem[] = []
+      try {
+        probeItems = await memoryItemService.listAllActive()
+      } catch {
+        probeItems = []
+      }
+      const probeContent = merge.merged.contentTerms ?? []
+      const probeBridge = merge.merged.bridgeTerms ?? []
+      const semanticBypass =
+        probeVector != null &&
+        shouldBypassNonRecallGateForVaultSemanticProbe({
+          queryVector: probeVector,
+          items: probeItems,
+          contentTerms: probeContent,
+          bridgeTerms: probeBridge
+        })
+      if (!semanticBypass) {
+        const pipelineTiming: RecallPipelineTiming = {
+          understandMs,
+          candidateLoadMs: 0,
+          retrieveMs: 0,
+          totalMs: Date.now() - pipelineStartedAt,
+          understandSource: understood.source,
+          nonRecallGate: 'short_circuit'
+        }
+        const reply =
+          merge.merged.assistantReply?.trim() ||
+          buildNonRecallCannedFallback(normalizedClue, merge.merged.intent, stickyReply)
+        recordBridgeCorroborationObservation({
+          contentTerms: [],
+          bridgeTerms: [],
+          candidates: [],
+          result: {
+            outcome: 'no_match',
+            topPick: null,
+            alsoPossible: [],
+            totalRankedCount: 0,
+            clue: '',
+            emptyKind: 'chitchat'
+          },
+          gateA: 'short_circuit',
+          rawIntent: currentParsedForGate.intent ?? null,
+          resolvedIntent: merge.merged.intent ?? null,
+          finalOutcome: 'no_match'
+        })
+        return withReplyLang({
+          outcome: 'no_match',
+          topPick: null,
+          alsoPossible: [],
+          totalRankedCount: 0,
+          clue: normalizedClue,
+          emptyKind: 'chitchat',
+          assistantReply: reply,
+          pipelineTiming,
+          ...pickUnderstandAttributionFields(understood),
+          visibleProgressStages: [...visibleProgressStages]
+        })
+      }
+      const vaultPatch = applyVaultHitNonRecallBypassToParsed(normalizedClue, merge.merged)
+      merge.merged = vaultPatch.parsed
+      topicTermsSalvaged = vaultPatch.topicTermsSalvaged
+      retrievalTermCountAfterGate = vaultPatch.retrievalTermCount
+      bypassNonRecallGateForVaultHit = true
+      deferQuestionSemanticVaultProbe = false
+      nonRecallGateTiming = {
+        nonRecallGate: 'bypass_vault_hit',
+        ...(topicTermsSalvaged ? { topicTermsSalvaged: true } : {}),
+        ...(retrievalTermCountAfterGate === undefined
+          ? {}
+          : { retrievalTermCount: retrievalTermCountAfterGate })
+      }
+      trace('info', 'Recall：语义探库命中，豁免 Gate A+ 并同步 merged', {
+        topicTermsSalvaged,
+        retrievalTermCount: retrievalTermCountAfterGate ?? null
+      })
     }
 
     // D3-C Gap 5：Topic embedding 注入（仅 Side Panel / 完整 Recall 轨）。
@@ -2333,59 +2462,8 @@ export class HybridRecallBackend implements RecallBackend {
     const [listedTimed, embedTimed] = await Promise.all([listedPromise, queryVectorPromise])
     const listedResult = listedTimed.result
     const candidateLoadMs = listedTimed.ms
-    let queryVector = embedTimed.vector
-    let queryEmbedMs = embedTimed.ms
-    if (deferQuestionSemanticVaultProbe) {
-      if (!queryVector && !isOmniboxEntry) {
-        const embedText = buildClueEmbeddingText({
-          effectiveClue: merge.effectiveRaw,
-          parsed: merge.merged,
-          rawClue: normalizedClue
-        })
-        const attempt = await requestQueryEmbeddingOnce(embedText, 'hybrid_clue')
-        if (attempt.ok) {
-          queryVector = attempt.vector
-          queryEmbedMs += Date.now() - embedStartedAt
-        }
-      }
-      const semanticBypass =
-        queryVector != null &&
-        shouldBypassNonRecallGateForVaultSemanticProbe({
-          queryVector,
-          items: listedResult.items
-        })
-      if (!semanticBypass) {
-        const pipelineTiming: RecallPipelineTiming = {
-          understandMs,
-          candidateLoadMs: 0,
-          retrieveMs: 0,
-          totalMs: Date.now() - pipelineStartedAt,
-          understandSource: understood.source,
-          nonRecallGate: 'short_circuit'
-        }
-        const reply =
-          merge.merged.assistantReply?.trim() ||
-          buildNonRecallCannedFallback(normalizedClue, merge.merged.intent, stickyReply)
-        return withReplyLang({
-          outcome: 'no_match',
-          topPick: null,
-          alsoPossible: [],
-          totalRankedCount: 0,
-          clue: normalizedClue,
-          emptyKind: 'chitchat',
-          assistantReply: reply,
-          pipelineTiming,
-          ...pickUnderstandAttributionFields(understood),
-          visibleProgressStages: [...visibleProgressStages]
-        })
-      }
-      const vaultPatch = applyVaultHitNonRecallBypassToParsed(normalizedClue, merge.merged)
-      merge.merged = vaultPatch.parsed
-      topicTermsSalvaged = vaultPatch.topicTermsSalvaged
-      retrievalTermCountAfterGate = vaultPatch.retrievalTermCount
-      bypassNonRecallGateForVaultHit = true
-      deferQuestionSemanticVaultProbe = false
-    }
+    const queryVector = embedTimed.vector
+    const queryEmbedMs = embedTimed.ms
     // 候选挂上全部存活时间轴正文（WeakMap 覆盖；不改 clues.note 投影、不双计）
     let listedItems = listedResult.items
     try {
@@ -2593,19 +2671,31 @@ export class HybridRecallBackend implements RecallBackend {
         : getClueLlmCompleter()
       // SANE：弱/空/protected 触发；强 top_pick 且 !protected 不抢 fitContext 裁决席位
       // 纯约束邻域且 fitContext 空 → skip；fitContext 非空亦 skip 让位契合重排（纠错七）
+      // top1LexicalHits<3：keywordLeaderProtected 不跳同步裁决、不锁 abstain（纠错十九 · S4）
       const fitContext = effectiveParsedForFraming.fitContext ?? []
       const skipConstraintNeighborhood = usedConstraintNeighborhood && fitContext.length === 0
       const skipForFitContext = fitContext.length > 0
+      const a0Outcome = result.outcome
+      const top1ForLexical = result.topPick ?? result.alsoPossible[0] ?? null
+      const top1LexicalHitsEarly = countTop1LexicalHits(merge.effectiveRaw, top1ForLexical)
+      const keywordLeaderForSane: SaneKeywordLeaderSignal =
+        keywordLeader.protected && top1LexicalHitsEarly < STRONG_LEXICAL_HIT_MIN
+          ? { ...keywordLeader, protected: false }
+          : keywordLeader
       const sanePrepared = prepareSanePendingResult({
         a0Result: result,
         query: merge.effectiveRaw,
         complete: saneComplete,
         online: readBrowserOnline(),
         skip: skipConstraintNeighborhood || skipForFitContext,
-        keywordLeader,
+        keywordLeader: keywordLeaderForSane,
         trace
       })
       result = sanePrepared.result
+      const saneOutcome: string | undefined = sanePrepared.shouldRun
+        ? 'pending'
+        : (sanePrepared.meta.triggerReason ?? 'skipped')
+      let adjudicateOutcome: string | undefined
       // DEV：A0 交付瞬间记触发判定（不记 clue）；UI 接受态稍后补写
       void recordSaneFusionDevDecision({
         triggered: sanePrepared.meta.triggered,
@@ -2623,7 +2713,7 @@ export class HybridRecallBackend implements RecallBackend {
         saneShouldRunAsync = true
         skipNarrowPolishForQuota = true
         trace('info', 'SANE：A0 先交付，A1 异步补位', {
-          keywordLeaderProtected: keywordLeader.protected,
+          keywordLeaderProtected: keywordLeaderForSane.protected,
           rankedCount: result.totalRankedCount,
           triggerReason: sanePrepared.meta.triggerReason
         })
@@ -2643,6 +2733,9 @@ export class HybridRecallBackend implements RecallBackend {
           replyLanguage: stickyReply
         })
         result = adjudicated.result
+        adjudicateOutcome = adjudicated.meta.triggered
+          ? (adjudicated.meta.rerankStatus ?? 'triggered')
+          : 'skipped'
         if (adjudicated.meta.triggered && adjudicated.meta.called) {
           skipNarrowPolishForQuota = true
         }
@@ -2659,6 +2752,19 @@ export class HybridRecallBackend implements RecallBackend {
           })
         }
       }
+      // 环补 a0/sane/adjudicate（不写 clue 原文）
+      recordBridgeCorroborationObservation({
+        contentTerms: effectiveParsedForFraming.contentTerms ?? [],
+        bridgeTerms: effectiveParsedForFraming.bridgeTerms ?? [],
+        candidates: [...(result.topPick ? [result.topPick] : []), ...result.alsoPossible],
+        result,
+        a0Outcome,
+        ...(saneOutcome !== undefined ? { saneOutcome } : {}),
+        ...(adjudicateOutcome !== undefined ? { adjudicateOutcome } : {}),
+        finalOutcome: result.outcome,
+        gateA: nonRecallGateTiming.nonRecallGate ?? null,
+        mergeHybridObservation: true
+      })
     }
 
     const withMeta = attachDialogMeta(result, {

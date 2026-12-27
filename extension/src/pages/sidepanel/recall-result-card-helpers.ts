@@ -136,11 +136,23 @@ export function resolveListReplyText(
     rawLlmFramingText && omitCounts && facts
       ? stripTrailingFramingCounts(rawLlmFramingText, facts, total, visibleCount)
       : rawLlmFramingText
+  // 裁决已拼诚实句的 framing.text：优先保留，勿被 facts 重渲盖掉（纠错十九 · S4）
+  const adjudicateFramingText =
+    result.rerankStatus === 'llm_adjudicate_ok' &&
+    result.recallFraming?.text.trim() &&
+    (Boolean(result.adjudicationEvidenceReason?.trim()) || result.outcome === 'need_a_clue')
+      ? omitCounts && facts
+        ? stripTrailingFramingCounts(result.recallFraming.text.trim(), facts, total, visibleCount)
+        : result.recallFraming.text.trim()
+      : ''
+
   let text: string
   if (behaviorFramingText) {
     text = behaviorFramingText
   } else if (llmFramingText) {
     text = llmFramingText
+  } else if (adjudicateFramingText) {
+    text = adjudicateFramingText
   } else if (facts) {
     text = renderFramingWithShownCount(facts, total, visibleCount, {
       omitUnderstood,

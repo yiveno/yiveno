@@ -261,21 +261,35 @@ function hasStrongPageEvidence(normalizedClue: string): boolean {
   return STRONG_PAGE_SURFACES.some(surface => clueHasSurface(normalizedClue, surface))
 }
 
-/** 某类型在线索中是否有可用词面支撑（page 另走强证据）。 */
+/** 某类型在线索中是否有非 clueOnly 词面支撑（page 另走强证据）。 */
 function hasObjectTypeSurfaceEvidence(normalizedClue: string, type: RecallObjectType): boolean {
   if (type === 'page') {
     return hasStrongPageEvidence(normalizedClue)
   }
   return RECALL_OBJECT_TYPE_LEXICON.some(
-    entry => entry.value === type && clueHasSurface(normalizedClue, entry.surface)
+    entry =>
+      entry.value === type && !entry.clueOnly && clueHasSurface(normalizedClue, entry.surface)
   )
+}
+
+/** song 的 clueOnly 歧义表面（music/音乐/track/歌曲…）；无强曲目时不得单独撑 LLM song。 */
+function clueHasOnlyClueOnlySongAmbiguousSurface(normalizedClue: string): boolean {
+  const songSurfaces = RECALL_OBJECT_TYPE_LEXICON.filter(entry => entry.value === 'song')
+  const hitAny = songSurfaces.some(entry => clueHasSurface(normalizedClue, entry.surface))
+  if (!hitAny) {
+    return false
+  }
+  const hitNonClueOnly = songSurfaces.some(
+    entry => !entry.clueOnly && clueHasSurface(normalizedClue, entry.surface)
+  )
+  return !hitNonClueOnly
 }
 
 /**
  * 只保留线索中确有词典词面支撑的对象类型；词面命中时可补全模型漏提的类型。
  * - 形式不确定套话 → 整槽留空（不猜、不堆叠）
  * - page 仅认强表面（网站/website/webpage）；弱「页面/网页/page」不撑类型、不自动补
- * - song：LLM 提议时，隐式曲目表面（情歌/找首…歌）与 prompt 契约对齐，不抹掉
+ * - song：仅 clueOnly 歧义词且无强曲目表面时拒绝 LLM 提议（纠错十九 · S3）；隐式曲目仍放行
  */
 export function groundObjectTypes(
   clue: string,
@@ -287,20 +301,25 @@ export function groundObjectTypes(
   }
 
   const kept = new Set<RecallObjectType>()
+  const strongSongSurface = clueImpliesSongObjectType(normalized)
 
   for (const type of types ?? []) {
-    if (hasObjectTypeSurfaceEvidence(normalized, type)) {
-      kept.add(type)
+    if (type === 'song') {
+      // 仅 clueOnly 歧义（music/音乐/track…）且无强曲目 → 拒 LLM song（合成音乐引擎）
+      if (!strongSongSurface && clueHasOnlyClueOnlySongAmbiguousSurface(normalized)) {
+        continue
+      }
+      if (hasObjectTypeSurfaceEvidence(normalized, type) || strongSongSurface) {
+        kept.add(type)
+      }
       continue
     }
-    // 隐式 song：与 reinforceSongObjectType / prompt 契约对齐，放行 LLM 提议
-    if (type === 'song' && clueImpliesSongObjectType(normalized)) {
+    if (hasObjectTypeSurfaceEvidence(normalized, type)) {
       kept.add(type)
     }
   }
 
-  // 规则词典词面命中也补上（模型漏提 bookmark / article 时）；page 弱表面不走此路
-  // clueOnly 歧义词（music/track/clip/歌曲…）不自动补全——防 Lyria 等误钉；LLM 提议仍走上方 kept
+  // 规则词典词面命中也补上（模型漏提 bookmark / article 时）；page 弱表面 / clueOnly 不走此路
   for (const entry of RECALL_OBJECT_TYPE_LEXICON) {
     if (entry.value === 'page' || entry.clueOnly) {
       continue
@@ -316,7 +335,7 @@ export function groundObjectTypes(
   }
 
   // 隐式 song 表面：词典未列「情歌」等时仍补全（与 reinforce 同口径）
-  if (clueImpliesSongObjectType(normalized)) {
+  if (strongSongSurface) {
     kept.add('song')
   }
 

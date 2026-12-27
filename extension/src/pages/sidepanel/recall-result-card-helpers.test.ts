@@ -214,7 +214,11 @@ describe('resolveListReplyText', () => {
     })
 
     expect(text).toContain(genericP2)
-    expect(text).toContain('Matched wording like “deploy”')
+    // 弱候选优先弱标注（纠错十九 · S4）
+    expect(text).toContain(
+      'These might be related — nothing here is strong enough to pin down yet.'
+    )
+    expect(text).not.toContain('Matched wording like “deploy”')
     expect(text).not.toContain('rules-baseline-should-yield-to-facts-rerender')
     expect(text).not.toMatch(/\d+%/)
   })

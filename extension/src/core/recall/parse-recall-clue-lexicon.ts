@@ -174,8 +174,8 @@ export const RECALL_OBJECT_TYPE_LEXICON: RecallLexiconEntry<RecallObjectType>[] 
   { surface: 'track', value: 'song', clueOnly: true },
   { surface: 'songs', value: 'song' },
   { surface: 'song', value: 'song' },
-  // music：clueOnly（纠错七）——条目 enrichment / 硬门表面不用，防 Lyria generative audio 等误钉
-  // 中文「音乐」仍非 clueOnly，护 QQ音乐 等站名后缀未 enrich 词面过硬门
+  // music / 音乐：clueOnly（纠错十九 · S3）——线索解析仍认；条目 enrichment / 硬门表面不用
+  // 防 Lyria / 合成音乐引擎误钉；条目侧硬门靠 tags / 非 clueOnly 表面，与词典解耦
   { surface: 'music', value: 'song', clueOnly: true },
 
   // video（与 song 分立：movie/film 口语归 video）
@@ -244,7 +244,8 @@ export const RECALL_OBJECT_TYPE_LEXICON: RecallLexiconEntry<RecallObjectType>[] 
   { surface: '歌词', value: 'song', clueOnly: true },
   { surface: '唱歌', value: 'song' },
   { surface: '听歌', value: 'song' },
-  { surface: '音乐', value: 'song' },
+  // 与英文 music 同口径 clueOnly（纠错十九 · S3）；纯约束「来点音乐」仍由线索侧 collectLexiconHits 产 song
+  { surface: '音乐', value: 'song', clueOnly: true },
   // 量词/「的」+歌：认类型锚；裸「歌」仍不进表（误伤歌颂/歌剧/歌手）
   { surface: '一首歌', value: 'song', clueOnly: true },
   { surface: '首歌', value: 'song', clueOnly: true },
