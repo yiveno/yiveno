@@ -321,6 +321,17 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 
 /* 纯导航列：无整轨卡片壳（Settings 左栏）；组间用描边容器分区 */
 .app-section-tabs--plain {
+  /* 组水平内距：选中底不贴边裁切；与嵌边 label 同轴算式共用 */
+  --app-section-tabs-group-pad-inline: calc(var(--space-2xs) + var(--space-3xs));
+
+  /*
+   * §6.3：嵌边 label 文字左缘 = icon 左缘
+   * = 组水平 pad + 行水平 pad（icon 在行 padding 之后）
+   */
+  --app-outlined-group-label-inset-inline: calc(
+    var(--app-section-tabs-group-pad-inline) + var(--list-selection-row-pad-inline)
+  );
+
   /* 组间距 token > 组内行距（2xs）；防相邻嵌边 label 互压 */
   gap: var(--app-outlined-group-gap);
 
@@ -338,8 +349,8 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 .app-section-tabs--plain .app-section-tabs__group {
   display: grid;
   gap: 0;
-  padding: var(--space-sm) calc(var(--space-2xs) + var(--space-3xs))
-    calc(var(--space-2xs) + var(--space-3xs));
+  padding: var(--space-sm) var(--app-section-tabs-group-pad-inline)
+    var(--app-section-tabs-group-pad-inline);
 }
 
 /* 组内 tab：宽贴组内壁；圆角跟行盒（指示层同 token，不写 plain/card 分支几何） */

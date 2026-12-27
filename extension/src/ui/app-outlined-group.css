@@ -18,6 +18,12 @@
    * 右栏若组外底不是 --surface，可在容器上覆写本 token。
    */
   --app-outlined-group-label-gap-fill: var(--surface);
+
+  /*
+   * 嵌边 label 文字左缘相对组框（§6.3 对齐轴默认 = --space-sm）。
+   * plain 导航组覆写为「组水平 pad + 行 pad」，与 icon 左缘同轴。
+   */
+  --app-outlined-group-label-inset-inline: var(--space-sm);
 }
 
 .app-outlined-group {
@@ -43,7 +49,9 @@
 .app-outlined-group__label {
   position: absolute;
   top: 0;
-  left: calc(var(--space-sm) - 2px);
+
+  /* -2px 抵 padding 左右 2px，使文字左缘落在 --app-outlined-group-label-inset-inline */
+  left: calc(var(--app-outlined-group-label-inset-inline) - 2px);
 
   /* 高于组内 tab（z-base+1）与贴边 hover/选中底，避免盖住标题字 */
   z-index: calc(var(--z-base) + 2);

@@ -193,7 +193,17 @@ describe('AppSectionTabs 样式契约（F3）', () => {
       /\.app-section-tabs--plain\s+\.app-section-tabs__group\s*\{[\s\S]*?gap:\s*0/
     )
     expect(source).toMatch(
-      /\.app-section-tabs--plain\s+\.app-section-tabs__group\s*\{[\s\S]*?padding:\s*var\(--space-sm\)\s+0\s+0/
+      /--app-section-tabs-group-pad-inline:\s*calc\(var\(--space-2xs\)\s*\+\s*var\(--space-3xs\)\)/
+    )
+    expect(source).toMatch(
+      /--app-outlined-group-label-inset-inline:\s*calc\(\s*var\(--app-section-tabs-group-pad-inline\)\s*\+\s*var\(--list-selection-row-pad-inline\)\s*\)/
+    )
+    expect(source).toMatch(
+      /\.app-section-tabs--plain\s+\.app-section-tabs__group\s*\{[\s\S]*?padding:\s*var\(--space-sm\)\s+var\(--app-section-tabs-group-pad-inline\)/
+    )
+    expect(sharedCss).toMatch(/--app-outlined-group-label-inset-inline:\s*var\(--space-sm\)/)
+    expect(sharedCss).toMatch(
+      /\.app-outlined-group__label\s*\{[\s\S]*?left:\s*calc\(var\(--app-outlined-group-label-inset-inline\)\s*-\s*2px\)/
     )
     // 禁 first::after 负 top 上延进标题区；无 plain/card 指示层分支几何
     expect(source).not.toMatch(
