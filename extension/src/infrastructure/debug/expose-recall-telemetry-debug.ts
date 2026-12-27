@@ -7,6 +7,7 @@
  *   await yiveno.summarizeVisibleProgressTelemetry()
  *   await yiveno.getLastSaneFusionDecision()
  *   await yiveno.getLastBridgeCorroborationDecision()
+ *   await yiveno.getBridgeCorroborationDecisionRing()
  *
  * 总索引：yiveno-docs/specs/engineering/DEV-调试API.md
  */
@@ -18,6 +19,7 @@ import {
 } from '@/core/recall/summarize-visible-progress-telemetry'
 import { listRecallTelemetryEvents } from '@/infrastructure/analytics/recall-telemetry-store'
 import {
+  getBridgeCorroborationDevDecisionRing,
   getLastBridgeCorroborationDevDecision,
   type BridgeCorroborationDevDecision
 } from '@/infrastructure/debug/bridge-corroboration-dev-decision-store'
@@ -32,6 +34,7 @@ type TelemetryDebugHost = {
     summarizeVisibleProgressTelemetry?: () => Promise<VisibleProgressTelemetrySummary>
     getLastSaneFusionDecision?: () => Promise<SaneFusionDevDecision | null>
     getLastBridgeCorroborationDecision?: () => Promise<BridgeCorroborationDevDecision | null>
+    getBridgeCorroborationDecisionRing?: () => Promise<BridgeCorroborationDevDecision[]>
   }
 }
 
@@ -50,9 +53,10 @@ export function exposeRecallTelemetryDebug(): void {
       return summarizeVisibleProgressTelemetry(events)
     },
     getLastSaneFusionDecision: getLastSaneFusionDevDecision,
-    getLastBridgeCorroborationDecision: getLastBridgeCorroborationDevDecision
+    getLastBridgeCorroborationDecision: getLastBridgeCorroborationDevDecision,
+    getBridgeCorroborationDecisionRing: getBridgeCorroborationDevDecisionRing
   }
   console.info(
-    '[yiveno] DEV：SW 可用 yiveno.listRecallTelemetryEvents() / yiveno.summarizeVisibleProgressTelemetry() / yiveno.getLastSaneFusionDecision() / yiveno.getLastBridgeCorroborationDecision()'
+    '[yiveno] DEV：SW 可用 yiveno.listRecallTelemetryEvents() / yiveno.summarizeVisibleProgressTelemetry() / yiveno.getLastSaneFusionDecision() / yiveno.getLastBridgeCorroborationDecision() / yiveno.getBridgeCorroborationDecisionRing()'
   )
 }

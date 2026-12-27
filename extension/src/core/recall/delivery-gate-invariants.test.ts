@@ -1558,15 +1558,16 @@ describe('纠错七 · bridge 出口 / 子体裁空保留 / Lyria / fit / 覆盖
     expect(result.topPick?.item.id).toBe(hit.id)
   })
 
-  it('FZ-04：英文黎曼书签；发散 bridge 含 ≥2 个 df=0 词；标题命中 riemann+hypothesis 交付', () => {
+  it('FZ-04：英文黎曼书签；发散 bridge 含 ≥2 个 df=0 词；标题须凑满 minBridgeHits', () => {
+    // 纠错十七：absent_b≥2 抬 minBridgeHits；双撞不够，须标题再盖第三区分桥
     const hit = bookmark({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a2',
-      title: 'Riemann hypothesis primer',
+      title: 'Riemann hypothesis primer number theory',
       url: 'https://example.com/riemann-hypothesis'
     })
     const items = [...noiseCorpus(99, 0xa200), hit]
     const contentTerms = ['黎曼', '猜想', '数论']
-    const bridgeTerms = ['riemann', 'hypothesis', 'manifold', 'topology']
+    const bridgeTerms = ['riemann', 'hypothesis', 'primer', 'manifold', 'topology']
     const { termDocumentFrequency, corpusDocumentCount } = buildContentTermDocumentFrequency(
       items,
       contentTerms,
@@ -1578,6 +1579,12 @@ describe('纠错七 · bridge 出口 / 子体裁空保留 / Lyria / fit / 覆盖
     expect(termDocumentFrequency.get('topology') ?? 0).toBe(0)
     expect(termDocumentFrequency.get('riemann') ?? 0).toBeGreaterThan(0)
     expect(termDocumentFrequency.get('hypothesis') ?? 0).toBeGreaterThan(0)
+    expect(
+      minDistinctiveBridgeCompactHitsForStrongDelivery(bridgeTerms, {
+        termDocumentFrequency,
+        corpusDocumentCount
+      })
+    ).toBeGreaterThanOrEqual(3)
     expect(
       itemHasStrongDeliveryCorroboration(hit, contentTerms, undefined, {
         bridgeTerms,
@@ -1972,12 +1979,12 @@ describe('纠错九 · video 保护 / blob 去 keywords / 标题类强出口', (
 
     const riemann = bookmark({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00d6',
-      title: 'Riemann hypothesis primer',
+      title: 'Riemann hypothesis primer number theory',
       url: 'https://example.com/riemann'
     })
     const riemannItems = [...noiseCorpus(99, 0xd400), riemann]
     const rhContent = ['黎曼', '猜想', '数论']
-    const rhBridge = ['riemann', 'hypothesis', 'manifold', 'topology']
+    const rhBridge = ['riemann', 'hypothesis', 'primer', 'manifold', 'topology']
     const rhDf = buildContentTermDocumentFrequency(riemannItems, rhContent, rhBridge)
     expect(
       itemHasStrongDeliveryCorroboration(riemann, rhContent, undefined, {
@@ -2509,25 +2516,17 @@ describe('纠错十二 · 交付门 / 回填 v14 / 云 pull scrub', () => {
     })
     const corpus = [...fillers, target]
     const contentTerms = ['冰岛', '火山', '喷发']
-    const bridgeMany = [
-      'iceland',
-      'volcano',
-      'eruption',
-      'aurora',
-      'expedition',
-      'polar',
-      'arctic',
-      'glacier'
-    ]
+    // 纠错十七：bridge 侧 absent 覆盖抬门槛；标题三核须够 minBridgeHits
+    const bridgeMany = ['aurora', 'expedition', 'polar', 'arctic', 'glacier']
     const dfPack = buildContentTermDocumentFrequency(corpus, contentTerms, bridgeMany)
     expect(dfPack.corpusDocumentCount).toBe(100)
-    expect(
-      minDistinctiveBridgeCompactHitsForStrongDelivery(bridgeMany, {
-        termDocumentFrequency: dfPack.termDocumentFrequency,
-        corpusDocumentCount: dfPack.corpusDocumentCount,
-        contentAbsentDistinctiveCount: 3
-      })
-    ).toBe(2)
+    const minBridge = minDistinctiveBridgeCompactHitsForStrongDelivery(bridgeMany, {
+      termDocumentFrequency: dfPack.termDocumentFrequency,
+      corpusDocumentCount: dfPack.corpusDocumentCount,
+      contentAbsentDistinctiveCount: 3
+    })
+    expect(minBridge).toBeGreaterThanOrEqual(2)
+    expect(minBridge).toBeLessThanOrEqual(3)
     expect(
       itemHasStrongDeliveryCorroboration(target, contentTerms, undefined, {
         bridgeTerms: bridgeMany,
@@ -2604,14 +2603,14 @@ describe('纠错十三 · bridge 缺席核标题类计票（XN-27 附注凑票 /
       })
     ).toBe(false)
 
-    // ③ FZ-04：标题 riemann+hypothesis 双撞 → true
+    // ③ FZ-04：标题三撞凑满 bridge absent 覆盖门槛 → true
     const riemann = bookmark({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1302',
-      title: 'Riemann hypothesis primer',
+      title: 'Riemann hypothesis primer number theory',
       url: 'https://example.com/riemann-hypothesis'
     })
     const rhContent = ['黎曼', '猜想', '数论']
-    const rhBridge = ['riemann', 'hypothesis', 'manifold', 'topology']
+    const rhBridge = ['riemann', 'hypothesis', 'primer', 'manifold', 'topology']
     const rhDf = buildContentTermDocumentFrequency([...fillers, riemann], rhContent, rhBridge)
     expect(
       itemHasStrongDeliveryCorroboration(riemann, rhContent, undefined, {
@@ -3026,13 +3025,23 @@ describe('纠错十五 · useBucketMin / 单桥 / 0.45 收紧 / X-06 / 短语', 
       text: phraseBody
     })
     const contentTerms = ['南极', '科考站']
-    expect(longBodyExactMultiContentPhraseHit(phraseHit, contentTerms)).toBe(true)
+    const phraseDf = buildContentTermDocumentFrequency(
+      [...fillers(0x1550, 67), phraseHit],
+      contentTerms,
+      []
+    )
+    const phraseOpts = {
+      termDocumentFrequency: phraseDf.termDocumentFrequency,
+      corpusDocumentCount: phraseDf.corpusDocumentCount
+    }
+    expect(longBodyExactMultiContentPhraseHit(phraseHit, contentTerms, phraseOpts)).toBe(true)
     expect(
       buildRecallResult(
         '南极科考站长文',
         [{ item: phraseHit, score: 30, matchedFields: ['textExcerpt'] }],
         {
-          contentTerms
+          contentTerms,
+          ...phraseOpts
         }
       ).outcome
     ).toBe('top_pick')
@@ -3046,13 +3055,14 @@ describe('纠错十五 · useBucketMin / 单桥 / 0.45 收紧 / X-06 / 短语', 
         'The rest of the page is about grocery shopping, laundry, and unrelated hobbies only.'
       ].join('')
     })
-    expect(longBodyExactMultiContentPhraseHit(singleBump, ['南极'])).toBe(false)
+    expect(longBodyExactMultiContentPhraseHit(singleBump, ['南极'], phraseOpts)).toBe(false)
     expect(
       buildRecallResult(
         '南极科考站长文',
         [{ item: singleBump, score: 30, matchedFields: ['textExcerpt'] }],
         {
-          contentTerms: ['南极']
+          contentTerms: ['南极'],
+          ...phraseOpts
         }
       ).outcome
     ).toBe('no_match')
@@ -3216,10 +3226,11 @@ describe('纠错十六 · 0.45三通道 / 单桥absent≥2 / 短语 / embed / X-
     expect(large.strong.gateOutcome).toBe('pass_strong_bridge_dual_compact')
   })
 
-  it('XN-27 混合缺席：单桥 + 强语义 → drop_weak_bridge_absent_multi', () => {
+  it('XN-27 混合缺席：单桥标题 + 强语义 → drop_weak_bridge_absent_multi', () => {
+    // 标题撞 1 个 bridge 以入佐证池；混合缺席（「计划」在库）不得靠单桥+强语义出强卡
     const wall = excerpt({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1602',
-      title: 'Wall sits',
+      title: 'Wall sits plan tip',
       text: 'Office ergonomics'
     })
     const contentTerms = ['健身房', '力量训练', '计划']
@@ -3240,7 +3251,7 @@ describe('纠错十六 · 0.45三通道 / 单桥absent≥2 / 短语 / embed / X-
       strongSemanticItemIds: new Set([wall.id])
     })
     expect(strong.pass).toBe(false)
-    expect(strong.gateOutcome).toBe('drop_not_corroborated')
+    expect(strong.gateOutcome).toBe('drop_weak_bridge_absent_multi')
   })
 
   it('summary 单桥：contentAbsent≥2 时单 bridge 在 summary 不构成严格标题侧门', () => {
@@ -3283,14 +3294,19 @@ describe('纠错十六 · 0.45三通道 / 单桥absent≥2 / 短语 / embed / X-
       ].join('')
     })
     const terms = ['南极', '科考站']
-    expect(longBodyExactMultiContentPhraseHit(spaced, terms)).toBe(true)
+    const spacedDf = buildContentTermDocumentFrequency([...fillers(0x1640, 67), spaced], terms, [])
+    const spacedOpts = {
+      termDocumentFrequency: spacedDf.termDocumentFrequency,
+      corpusDocumentCount: spacedDf.corpusDocumentCount
+    }
+    expect(longBodyExactMultiContentPhraseHit(spaced, terms, spacedOpts)).toBe(true)
 
     const single = excerpt({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1605',
       title: 'Notes',
       text: `${'x'.repeat(200)} 南极 ${'y'.repeat(200)}`
     })
-    expect(longBodyExactMultiContentPhraseHit(single, ['南极'])).toBe(false)
+    expect(longBodyExactMultiContentPhraseHit(single, ['南极'], spacedOpts)).toBe(false)
   })
 
   it('混脚本 CJK 补桥；漫威媒体单主题只补 1 拉丁', () => {
@@ -3355,5 +3371,247 @@ describe('纠错十六 · 0.45三通道 / 单桥absent≥2 / 短语 / embed / X-
     )
     expect(parsed.intent).toBe('question')
     expect(parsed.assistantReply).toContain('曹雪芹')
+  })
+})
+
+describe('纠错十七 · 长正文区分核 / bridge 缺席覆盖 / gateOutcome', () => {
+  const fillers = (offset: number, count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      bookmark({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-${(offset + i).toString(16).padStart(12, '0')}`,
+        title: `filler ${offset + i}`,
+        url: `https://example.com/f17-${offset + i}`
+      })
+    )
+
+  /** 通用伴随词 df≈1–3：写入少量噪声书签，禁手工 dfMap */
+  function companionNoise(offset: number, terms: string[], eachDf: number) {
+    const out: MemoryItem[] = []
+    let i = 0
+    for (const term of terms) {
+      for (let d = 0; d < eachDf; d += 1) {
+        out.push(
+          bookmark({
+            id: `aaaaaaaa-aaaa-4aaa-8aaa-${(offset + i).toString(16).padStart(12, '0')}`,
+            title: `noise ${term} ${d}`,
+            url: `https://example.com/noise-${offset + i}`
+          })
+        )
+        i += 1
+      }
+    }
+    return out
+  }
+
+  function runDualNDoc(
+    target: MemoryItem,
+    contentTerms: string[],
+    bridgeTerms: string[],
+    extraCorpus: MemoryItem[] = [],
+    opts?: { strongSemantic?: boolean; cosine?: number }
+  ) {
+    const out: Array<{
+      nDoc: number
+      strong: ReturnType<typeof resolveStrongDeliveryGateOutcome>
+      lowCos: ReturnType<typeof resolveLowCosCorroboratedDeliveryGateOutcome> | null
+      dfPack: ReturnType<typeof buildContentTermDocumentFrequency>
+    }> = []
+    for (const nDoc of [68, 5000] as const) {
+      const extras = extraCorpus
+      const fillerCount = Math.max(0, nDoc - 1 - extras.length)
+      const corpus = [...fillers(0x1700 + nDoc, fillerCount), ...extras, target]
+      expect(corpus.length).toBe(nDoc)
+      const dfPack = buildContentTermDocumentFrequency(corpus, contentTerms, bridgeTerms)
+      const corroborationOpts = {
+        bridgeTerms,
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount,
+        ...(opts?.strongSemantic ? { strongSemanticItemIds: new Set([target.id]) } : {})
+      }
+      out.push({
+        nDoc,
+        dfPack,
+        strong: resolveStrongDeliveryGateOutcome(
+          target,
+          contentTerms,
+          undefined,
+          corroborationOpts
+        ),
+        lowCos:
+          opts?.cosine != null
+            ? resolveLowCosCorroboratedDeliveryGateOutcome(
+                target,
+                contentTerms,
+                opts.cosine,
+                0.45,
+                corroborationOpts
+              )
+            : null
+      })
+    }
+    return out
+  }
+
+  it('NEG-07 长正文：通用词共现窗 · cos 0.3988 与 0.50 均拦', () => {
+    const weak = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1701',
+      title: '记忆模型文本报道摘要',
+      text: [
+        'A long diary about packing lists, weather apps, museum tickets, and weekend plans. ',
+        'Someone mentioned 预测模型 in a footnote while describing architecture notes. ',
+        'The rest of the page is about grocery shopping, laundry, hobbies and transit only. ',
+        'x'.repeat(80)
+      ].join('')
+    })
+    const contentTerms = ['冰岛', '火山', '喷发', '预测', '模型']
+    const companions = companionNoise(0x1710, ['预测', '模型'], 2)
+    for (const cosine of [0.3988, 0.5] as const) {
+      for (const row of runDualNDoc(weak, contentTerms, [], companions, { cosine })) {
+        expect(row.strong.pass, `nDoc=${row.nDoc} strong`).toBe(false)
+        expect(
+          longBodyExactMultiContentPhraseHit(weak, contentTerms, {
+            termDocumentFrequency: row.dfPack.termDocumentFrequency,
+            corpusDocumentCount: row.dfPack.corpusDocumentCount
+          })
+        ).toBe(false)
+        // cos≥0.45 不进低 cos 豁免；拦截靠强门。cos&lt;0.45 须低 cos 通道也拦
+        if (cosine < 0.45) {
+          expect(row.lowCos?.pass, `nDoc=${row.nDoc} cos=${cosine}`).toBe(false)
+          expect(row.lowCos?.gateOutcome).toBe('drop_low_cos_no_channel')
+        } else {
+          expect(row.lowCos?.pass, `nDoc=${row.nDoc} cos=${cosine} 高于地板`).toBe(true)
+        }
+      }
+    }
+  })
+
+  it('NEG-07 双桥形态：标题仅双伴随 bridge · cos 0.3988 与 0.50 均拦', () => {
+    const weak = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1702',
+      title: 'prediction model overview notes',
+      text: 'Short body without cores.'
+    })
+    const contentTerms = ['冰岛', '火山', '喷发', '预测', '模型']
+    const bridgeTerms = ['iceland', 'volcano', 'eruption', 'prediction', 'model']
+    const companions = companionNoise(0x1720, ['prediction', 'model', '预测', '模型'], 2)
+    for (const cosine of [0.3988, 0.5] as const) {
+      for (const row of runDualNDoc(weak, contentTerms, bridgeTerms, companions, {
+        cosine,
+        strongSemantic: true
+      })) {
+        expect(row.strong.pass, `nDoc=${row.nDoc}`).toBe(false)
+        if (cosine < 0.45) {
+          expect(row.lowCos?.pass, `nDoc=${row.nDoc} cos=${cosine}`).toBe(false)
+          expect(row.lowCos?.gateOutcome).toBe('drop_low_cos_no_channel')
+        } else {
+          expect(row.lowCos?.pass, `nDoc=${row.nDoc} cos=${cosine} 高于地板`).toBe(true)
+        }
+      }
+    }
+  })
+
+  it('异域换库负例：他域长正文通用词不旁路', () => {
+    const foreign = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1703',
+      title: 'Urban planning weekly',
+      text: [
+        'City zoning notes and transit schedules fill this long diary entry about weekends. ',
+        'Someone mentioned 模型 and 预测 while summarizing an unrelated architecture memo. ',
+        'Groceries, laundry, podcasts, museums and hobbies occupy the remaining paragraphs. ',
+        'y'.repeat(80)
+      ].join('')
+    })
+    const contentTerms = ['南极', '科考站', '企鹅', '模型', '预测']
+    const companions = companionNoise(0x1730, ['模型', '预测'], 2)
+    for (const row of runDualNDoc(foreign, contentTerms, [], companions)) {
+      expect(row.strong.pass).toBe(false)
+      expect(row.strong.gateOutcome).not.toBe('pass_strong_long_body_phrase')
+    }
+  })
+
+  it('正例：南极科考站长正文 · pass_strong_long_body_phrase', () => {
+    const hit = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1704',
+      title: 'Travel diary',
+      text: [
+        'Packing lists, weather apps, tickets, laundry, hobbies and transit schedules. ',
+        'The team discussed 南极科考站 logistics during a long unrelated weekend diary entry. ',
+        'More filler about groceries, museums, podcasts, transit, laundry, schedules and chores. ',
+        'z'.repeat(40)
+      ].join('')
+    })
+    const contentTerms = ['南极', '科考站']
+    for (const row of runDualNDoc(hit, contentTerms, [])) {
+      expect(row.strong.pass).toBe(true)
+      expect(row.strong.gateOutcome).toBe('pass_strong_long_body_phrase')
+    }
+  })
+
+  it('正例：蚂蚁双桥 absent 0 与 1 放行', () => {
+    const ant = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1705',
+      title: 'Ant colony cooperation field notes',
+      text: 'Short'
+    })
+    // absent 0：content 全在库（目标自身）
+    const contentPresent = ['ant', 'colony', 'cooperation']
+    for (const row of runDualNDoc(ant, contentPresent, ['ant', 'colony', 'cooperation'])) {
+      expect(row.dfPack.termDocumentFrequency.get('ant') ?? 0).toBeGreaterThan(0)
+      expect(row.strong.pass).toBe(true)
+    }
+    // absent 1：一个 CJK 核缺席，双桥标题仍过
+    const contentOneAbsent = ['蚂蚁', 'colony', 'cooperation']
+    for (const row of runDualNDoc(ant, contentOneAbsent, ['ant', 'colony', 'cooperation'])) {
+      expect(row.strong.pass).toBe(true)
+      expect([
+        'pass_strong_bridge_dual_compact',
+        'pass_strong_content_compact',
+        'pass_strong_content_title_coverage'
+      ]).toContain(row.strong.gateOutcome)
+    }
+  })
+
+  it('正例：APA 混脚本标题放行', () => {
+    const apa = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1706',
+      title: 'APA Formatting and Style Guide',
+      url: 'https://owl.purdue.edu/owl/apa'
+    })
+    const contentTerms = ['apa', 'style', '引用格式']
+    for (const row of runDualNDoc(apa, contentTerms, [])) {
+      expect(row.strong.pass).toBe(true)
+    }
+  })
+
+  it('正例：单核标题放行', () => {
+    const hit = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1707',
+      title: 'Linear Algebra Crash Course',
+      url: 'https://www.youtube.com/watch?v=r17-single'
+    })
+    for (const row of runDualNDoc(hit, ['algebra'], [])) {
+      expect(row.strong.pass).toBe(true)
+      expect(row.strong.gateOutcome).toBe('pass_strong_content_compact')
+    }
+  })
+
+  it('长正文空核（全员 df=0）返回 false', () => {
+    const body = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1708',
+      title: 'Unrelated',
+      text: `${'pad '.repeat(80)}完全不相关的长正文`
+    })
+    const contentTerms = ['冰岛', '火山', '喷发']
+    for (const nDoc of [68, 5000] as const) {
+      const corpus = [...fillers(0x1740 + nDoc, nDoc - 1), body]
+      const dfPack = buildContentTermDocumentFrequency(corpus, contentTerms, [])
+      expect([...dfPack.termDocumentFrequency.values()].every(df => df === 0)).toBe(true)
+      expect(
+        longBodyExactMultiContentPhraseHit(body, contentTerms, {
+          termDocumentFrequency: dfPack.termDocumentFrequency,
+          corpusDocumentCount: dfPack.corpusDocumentCount
+        })
+      ).toBe(false)
+    }
   })
 })

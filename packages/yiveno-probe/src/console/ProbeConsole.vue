@@ -30,7 +30,9 @@ import type { ProbeSeedPayload } from '../presets/seed-payload'
 import {
   clearBridgeCorroborationConsoleState,
   readBridgeCorroborationConsoleState,
-  type BridgeCorroborationConsoleState
+  readBridgeCorroborationRingConsoleState,
+  type BridgeCorroborationConsoleState,
+  type BridgeCorroborationRingConsoleState
 } from './bridge-corroboration-console'
 import {
   clearClsProbeConsoleState,
@@ -1103,6 +1105,9 @@ const bridgeCorrState = ref<BridgeCorroborationConsoleState>({
   candidates: []
 })
 const bridgeCorrBusy = ref(false)
+const bridgeCorrRing = ref<BridgeCorroborationRingConsoleState>({ entries: [] })
+const bridgeCorrRingBusy = ref(false)
+const bridgeCorrRingCopyStatus = ref('')
 
 async function refreshBridgeCorroboration(): Promise<void> {
   bridgeCorrBusy.value = true
@@ -1120,6 +1125,26 @@ async function clearBridgeCorroboration(): Promise<void> {
     setStatus('bridge 佐证判定已清空')
   } finally {
     bridgeCorrBusy.value = false
+  }
+}
+
+async function refreshBridgeCorroborationRing(): Promise<void> {
+  bridgeCorrRingBusy.value = true
+  bridgeCorrRingCopyStatus.value = ''
+  try {
+    bridgeCorrRing.value = await readBridgeCorroborationRingConsoleState()
+  } finally {
+    bridgeCorrRingBusy.value = false
+  }
+}
+
+async function copyBridgeCorroborationRingJson(): Promise<void> {
+  const text = JSON.stringify(bridgeCorrRing.value.entries, null, 2)
+  try {
+    await navigator.clipboard.writeText(text)
+    bridgeCorrRingCopyStatus.value = `已复制 ${bridgeCorrRing.value.entries.length} 条`
+  } catch {
+    bridgeCorrRingCopyStatus.value = '复制失败'
   }
 }
 
@@ -1274,6 +1299,7 @@ onMounted(() => {
   void refreshRunHistory()
   void refreshClsProbe()
   void refreshBridgeCorroboration()
+  void refreshBridgeCorroborationRing()
   void refreshRelayTokenStatus()
   void refreshEnrichmentBackfillStatus()
   void refreshWarnErrorLog()
@@ -1918,6 +1944,20 @@ onUnmounted(() => {
             </ul>
             <p v-else class="pc-hint">本轮 items 中无带 embedding 且已算 cos 的条目。</p>
           </template>
+          <p
+            v-if="bridgeCorrState.nDoc != null || bridgeCorrState.minContentHits != null"
+            class="pc-hint"
+          >
+            nDoc={{ bridgeCorrState.nDoc ?? '—' }} · |D|={{
+              bridgeCorrState.distinctiveTotalCount ?? '—'
+            }}
+            · absent={{ bridgeCorrState.absentDistinctiveCount ?? '—' }} · minHits={{
+              bridgeCorrState.minContentHits ?? '—'
+            }}
+            <template v-if="bridgeCorrState.finalOutcome">
+              · final={{ bridgeCorrState.finalOutcome }}
+            </template>
+          </p>
           <ul v-if="bridgeCorrState.candidates.length > 0" class="pc-list">
             <li v-for="(row, idx) in bridgeCorrState.candidates" :key="`${row.title}-${idx}`">
               <strong>{{ row.title }}</strong>
@@ -1927,6 +1967,13 @@ onUnmounted(() => {
               · 佐证={{ row.corroborated ? 'pass' : 'fail' }} · path={{ row.deliveryPath }} · cos={{
                 formatBridgeCosine(row.cosine)
               }}
+              <template v-if="row.gateOutcome"> · gate={{ row.gateOutcome }}</template>
+              <template v-if="row.strongGateOutcome">
+                · strongGate={{ row.strongGateOutcome }}</template
+              >
+              <template v-if="row.lowCosGateOutcome != null">
+                · lowCosGate={{ row.lowCosGateOutcome }}</template
+              >
             </li>
           </ul>
           <p v-else class="pc-hint">无候选摘要。</p>
@@ -1934,6 +1981,51 @@ onUnmounted(() => {
         <p v-else class="pc-hint">
           尚无判定。在 Side Panel 跑一次 Recall 后点刷新（勿依赖 DevTools 控制台）。
         </p>
+      </div>
+    </section>
+
+    <section class="pc-card" aria-labelledby="pc-bridge-corr-ring">
+      <h2 id="pc-bridge-corr-ring">bridge 佐证判定环（DEV，只读）</h2>
+      <p class="pc-hint">
+        session 环最多 100 条（历史剥 cos 表/书签标题清单防配额）。可复制 JSON；生产零残留。
+      </p>
+      <p class="pc-estimate">环内 {{ bridgeCorrRing.entries.length }} 条</p>
+      <div class="pc-actions">
+        <button
+          type="button"
+          class="pc-btn"
+          :disabled="bridgeCorrRingBusy"
+          @click="refreshBridgeCorroborationRing"
+        >
+          刷新环
+        </button>
+        <button
+          type="button"
+          class="pc-btn ghost"
+          :disabled="bridgeCorrRingBusy || bridgeCorrRing.entries.length === 0"
+          @click="copyBridgeCorroborationRingJson"
+        >
+          复制 JSON
+        </button>
+      </div>
+      <p v-if="bridgeCorrRingCopyStatus" class="pc-hint">{{ bridgeCorrRingCopyStatus }}</p>
+      <div class="pc-async-slot pc-async-slot--bridge">
+        <ul v-if="bridgeCorrRing.entries.length > 0" class="pc-list">
+          <li
+            v-for="(entry, idx) in bridgeCorrRing.entries.slice().reverse()"
+            :key="`ring-${entry.at}-${idx}`"
+          >
+            <strong>{{ entry.at }}</strong>
+            · content {{ entry.contentTerms.length }} · bridge {{ entry.bridgeTerms.length }} · 候选
+            {{ entry.candidates.length }}
+            <template v-if="entry.nDoc != null"> · nDoc={{ entry.nDoc }}</template>
+            <template v-if="entry.finalOutcome"> · final={{ entry.finalOutcome }}</template>
+            <template v-if="entry.candidates[0]?.gateOutcome">
+              · topGate={{ entry.candidates[0]?.gateOutcome }}</template
+            >
+          </li>
+        </ul>
+        <p v-else class="pc-hint">环空。跑若干次 Recall 后刷新。</p>
       </div>
     </section>
 

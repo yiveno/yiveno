@@ -25,16 +25,19 @@ describe('bridge-corroboration 白名单', () => {
       bridgeTerms: ['线性代数', 'algebra'],
       contentTerms: ['数学'],
       clue: '找个讲数学的视频看看',
+      clueEmbeddingText: '数学 线性代数 algebra',
       title: '辩证法导论',
       url: 'https://example.com/private',
       note: 'user-note',
-      accountId: 'acc_xxx'
+      accountId: 'acc_xxx',
+      gateOutcome: 'drop_low_cos_no_channel',
+      rawIntent: 'recall'
     })
     expect(r.ok).toBe(true)
     if (!r.ok) {
       return
     }
-    expect(r.droppedFieldCount).toBeGreaterThanOrEqual(6)
+    expect(r.droppedFieldCount).toBeGreaterThanOrEqual(8)
     expect(r.sample.bridgeTermCount).toBe(5)
     expect(r.sample.sameLanguageBridgeCount).toBe(2)
     expect(r.sample.pureSemanticDeliveryCount).toBe(1)
@@ -46,8 +49,12 @@ describe('bridge-corroboration 白名单', () => {
     expect(json).not.toContain('example.com')
     expect(json).not.toContain('user-note')
     expect(json).not.toContain('acc_xxx')
+    expect(json).not.toContain('clueEmbeddingText')
+    expect(json).not.toContain('drop_low_cos_no_channel')
     expect(r.sample).not.toHaveProperty('bridgeTerms')
     expect(r.sample).not.toHaveProperty('contentTerms')
     expect(r.sample).not.toHaveProperty('clue')
+    expect(r.sample).not.toHaveProperty('clueEmbeddingText')
+    expect(r.sample).not.toHaveProperty('gateOutcome')
   })
 })

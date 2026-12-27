@@ -5,6 +5,9 @@
 
 export const BRIDGE_CORROBORATION_STORAGE_KEY = 'yiveno.dev.lastBridgeCorroborationDecision'
 
+/** 与 extension `BRIDGE_CORROBORATION_DEV_DECISION_RING_KEY` 对齐 */
+export const BRIDGE_CORROBORATION_RING_STORAGE_KEY = 'yiveno.dev.bridgeCorroborationDecisionRing'
+
 export type BridgeCorroborationDeliveryPath = 'corroborated' | 'pure-semantic' | 'none'
 
 /** 候选池按来源 × 条目类型的聚合计数（与 extension DEV store 字段对齐） */
@@ -71,6 +74,9 @@ export type BridgeCorroborationCandidateView = {
   corroborated: boolean
   deliveryPath: BridgeCorroborationDeliveryPath
   cosine: number | null
+  gateOutcome?: string
+  strongGateOutcome?: string
+  lowCosGateOutcome?: string | null
 }
 
 export type BridgeCorroborationConsoleState = {
@@ -90,6 +96,18 @@ export type BridgeCorroborationConsoleState = {
   hybridAbortReason?: HybridRecallAbortReason
   queryEmbedDetail?: HybridQueryEmbedNullDetail
   semanticCosSummary?: BridgeCorroborationSemanticCosSummary
+  nDoc?: number
+  distinctiveTotalCount?: number
+  absentDistinctiveCount?: number
+  allDistinctiveAbsent?: boolean
+  minContentHits?: number
+  finalOutcome?: string
+  clueEmbeddingText?: string
+}
+
+/** 环只读态（最近→最旧由调用方反转展示亦可） */
+export type BridgeCorroborationRingConsoleState = {
+  entries: BridgeCorroborationConsoleState[]
 }
 
 function emptyState(): BridgeCorroborationConsoleState {
@@ -244,6 +262,15 @@ function parseCandidate(raw: unknown): BridgeCorroborationCandidateView | null {
       : typeof bag.cosine === 'number' && Number.isFinite(bag.cosine)
         ? bag.cosine
         : null
+  const gateOutcome = typeof bag.gateOutcome === 'string' ? bag.gateOutcome : undefined
+  const strongGateOutcome =
+    typeof bag.strongGateOutcome === 'string' ? bag.strongGateOutcome : undefined
+  const lowCosGateOutcome =
+    bag.lowCosGateOutcome === null
+      ? null
+      : typeof bag.lowCosGateOutcome === 'string'
+        ? bag.lowCosGateOutcome
+        : undefined
   return {
     title: bag.title,
     contentHitCount: bag.contentHitCount,
@@ -251,7 +278,10 @@ function parseCandidate(raw: unknown): BridgeCorroborationCandidateView | null {
     strongSemantic: bag.strongSemantic,
     corroborated: bag.corroborated,
     deliveryPath: bag.deliveryPath,
-    cosine
+    cosine,
+    ...(gateOutcome ? { gateOutcome } : {}),
+    ...(strongGateOutcome ? { strongGateOutcome } : {}),
+    ...(lowCosGateOutcome !== undefined ? { lowCosGateOutcome } : {})
   }
 }
 
@@ -287,6 +317,15 @@ function parseState(raw: unknown): BridgeCorroborationConsoleState {
   const hybridAbortReason = parseHybridAbortReason(bag.hybridAbortReason)
   const queryEmbedDetail = parseQueryEmbedDetail(bag.queryEmbedDetail)
   const semanticCosSummary = parseSemanticCosSummary(bag.semanticCosSummary)
+  const nDoc = parseNonNegInt(bag.nDoc)
+  const distinctiveTotalCount = parseNonNegInt(bag.distinctiveTotalCount)
+  const absentDistinctiveCount = parseNonNegInt(bag.absentDistinctiveCount)
+  const minContentHits = parseNonNegInt(bag.minContentHits)
+  const allDistinctiveAbsent =
+    typeof bag.allDistinctiveAbsent === 'boolean' ? bag.allDistinctiveAbsent : undefined
+  const finalOutcome = typeof bag.finalOutcome === 'string' ? bag.finalOutcome : undefined
+  const clueEmbeddingText =
+    typeof bag.clueEmbeddingText === 'string' ? bag.clueEmbeddingText : undefined
   return {
     at: typeof bag.at === 'string' ? bag.at : null,
     contentTerms: bag.contentTerms.filter((t): t is string => typeof t === 'string'),
@@ -302,7 +341,14 @@ function parseState(raw: unknown): BridgeCorroborationConsoleState {
     ...(semanticCosTable ? { semanticCosTable } : {}),
     ...(hybridAbortReason ? { hybridAbortReason } : {}),
     ...(queryEmbedDetail ? { queryEmbedDetail } : {}),
-    ...(semanticCosSummary ? { semanticCosSummary } : {})
+    ...(semanticCosSummary ? { semanticCosSummary } : {}),
+    ...(nDoc !== undefined ? { nDoc } : {}),
+    ...(distinctiveTotalCount !== undefined ? { distinctiveTotalCount } : {}),
+    ...(absentDistinctiveCount !== undefined ? { absentDistinctiveCount } : {}),
+    ...(allDistinctiveAbsent !== undefined ? { allDistinctiveAbsent } : {}),
+    ...(minContentHits !== undefined ? { minContentHits } : {}),
+    ...(finalOutcome ? { finalOutcome } : {}),
+    ...(clueEmbeddingText ? { clueEmbeddingText } : {})
   }
 }
 
@@ -314,6 +360,27 @@ export async function readBridgeCorroborationConsoleState(): Promise<BridgeCorro
   }
   const bag = await chromeApi.storage.session.get(BRIDGE_CORROBORATION_STORAGE_KEY)
   return parseState(bag[BRIDGE_CORROBORATION_STORAGE_KEY])
+}
+
+/** 读佐证判定环（最旧→最新；只读） */
+export async function readBridgeCorroborationRingConsoleState(): Promise<BridgeCorroborationRingConsoleState> {
+  const chromeApi = (globalThis as { chrome?: typeof chrome }).chrome
+  if (!chromeApi?.storage?.session?.get) {
+    return { entries: [] }
+  }
+  const bag = await chromeApi.storage.session.get(BRIDGE_CORROBORATION_RING_STORAGE_KEY)
+  const raw = bag[BRIDGE_CORROBORATION_RING_STORAGE_KEY]
+  if (!Array.isArray(raw)) {
+    return { entries: [] }
+  }
+  const entries: BridgeCorroborationConsoleState[] = []
+  for (const row of raw) {
+    const parsed = parseState(row)
+    if (parsed.at) {
+      entries.push(parsed)
+    }
+  }
+  return { entries }
 }
 
 /** 清空最近一次判定 */

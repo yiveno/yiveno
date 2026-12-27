@@ -19,6 +19,8 @@ assertDistProdPresentWhenRequired()
 const MARKERS = [
   'bridge-corroboration',
   'lastBridgeCorroborationDecision',
+  'bridgeCorroborationDecisionRing',
+  'getBridgeCorroborationDecisionRing',
   'installBridgeCorroborationProbe'
 ] as const
 

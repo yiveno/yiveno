@@ -1,5 +1,6 @@
 /**
  * 交付佐证门只读诊断（DEV / 单测；零交付行为变更）。
+ * 真实交付序：先低 cos 豁免，再强佐证；两结局独立输出。
  */
 
 import type { MemoryItem } from '@/core/memory/memory-item'
@@ -25,6 +26,7 @@ export type DiagnoseDeliveryCorroborationInput = {
   resolvedIntent?: RecallClueIntent | null
   gateA?: string | null
   typeAnchor?: RecallObjectType
+  /** 仅本机 session；严禁进 telemetry 白名单 */
   clueEmbeddingText?: string
   contentTerms: readonly string[]
   bridgeTerms: readonly string[]
@@ -41,7 +43,12 @@ export type DiagnoseDeliveryCorroborationInput = {
 
 export type DiagnoseDeliveryCorroborationCandidateRow = {
   title: string
+  /** 综合结局（真实序：低 cos 拦 → 强佐证 → 未交付） */
   gateOutcome: DeliveryCorroborationGateOutcome
+  /** 强佐证分支（独立） */
+  strongGateOutcome: DeliveryCorroborationGateOutcome
+  /** 低 cos 豁免分支；cos 未知或不低于门槛时为 null */
+  lowCosGateOutcome: DeliveryCorroborationGateOutcome | null
   cosine: number | null
 }
 
@@ -75,7 +82,7 @@ function resolveDevTitle(item: MemoryItem): string {
 }
 
 /**
- * 只读复刻交付强佐证 + 低 cos 豁免，产出 gateOutcome 分支名。
+ * 只读复刻交付：先低 cos 后强佐证，独立产出两分支名。
  */
 export function diagnoseDeliveryCorroboration(
   input: DiagnoseDeliveryCorroborationInput
@@ -128,28 +135,39 @@ export function diagnoseDeliveryCorroboration(
     const cosineRaw = input.semanticSimilarityById?.get(match.item.id)
     const cosine =
       cosineRaw != null && Number.isFinite(cosineRaw) ? Number(cosineRaw.toFixed(4)) : null
-    const strong = resolveStrongDeliveryGateOutcome(match.item, content, undefined, opts)
-    let gateOutcome = strong.gateOutcome
-    if (
-      !strong.pass &&
-      cosine != null &&
-      Number.isFinite(cosine) &&
-      cosine < corroboratedMinCosine
-    ) {
-      gateOutcome = resolveLowCosCorroboratedDeliveryGateOutcome(
+
+    // 真实序：先低 cos（与 buildRecallResult 交付滤同序）
+    let lowCosGateOutcome: DeliveryCorroborationGateOutcome | null = null
+    let lowCosPass = true
+    if (cosine != null && Number.isFinite(cosine) && cosine < corroboratedMinCosine) {
+      const lowCos = resolveLowCosCorroboratedDeliveryGateOutcome(
         match.item,
         content,
         cosine,
         corroboratedMinCosine,
         opts
-      ).gateOutcome
+      )
+      lowCosGateOutcome = lowCos.gateOutcome
+      lowCosPass = lowCos.pass
     }
-    if (strong.pass && !deliveredIds.has(match.item.id)) {
+
+    const strong = resolveStrongDeliveryGateOutcome(match.item, content, undefined, opts)
+    const strongGateOutcome = strong.gateOutcome
+
+    let gateOutcome: DeliveryCorroborationGateOutcome
+    if (!lowCosPass && lowCosGateOutcome != null) {
+      gateOutcome = lowCosGateOutcome
+    } else if (strong.pass && !deliveredIds.has(match.item.id)) {
       gateOutcome = 'drop_not_delivered'
+    } else {
+      gateOutcome = strongGateOutcome
     }
+
     candidates.push({
       title: resolveDevTitle(match.item),
       gateOutcome,
+      strongGateOutcome,
+      lowCosGateOutcome,
       cosine
     })
   }

@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.stubEnv('DEV', true)
 
 import {
+  getBridgeCorroborationDevDecisionRing,
   getLastBridgeCorroborationDevDecision,
   recordBridgeCorroborationDevDecision,
   resetBridgeCorroborationDevDecisionForTests
@@ -173,5 +174,103 @@ describe('bridge-corroboration-dev-decision-store', () => {
     const last = await getLastBridgeCorroborationDevDecision()
     expect(last?.contentTerms).toEqual(['fresh'])
     expect(last?.hybridAbortReason).toBeUndefined()
+  })
+
+  it('环：nDoc/distinctive/gateOutcome/死因字段无损回读；同标题双摘录独立结局', async () => {
+    await recordBridgeCorroborationDevDecision({
+      contentTerms: ['蚂蚁', '群落'],
+      bridgeTerms: ['ant', 'colony'],
+      nDoc: 68,
+      distinctiveTotalCount: 3,
+      absentDistinctiveCount: 2,
+      allDistinctiveAbsent: false,
+      minContentHits: 2,
+      rawIntent: 'recall',
+      resolvedIntent: 'recall',
+      gateA: 'pass',
+      typeAnchor: 'article',
+      clueEmbeddingText: '蚂蚁 群落 ant colony',
+      a0Outcome: 'top_pick',
+      saneOutcome: 'skip',
+      adjudicateOutcome: 'skip',
+      finalOutcome: 'no_match',
+      candidates: [
+        {
+          title: 'Same Title',
+          contentHitCount: 0,
+          bridgeHitCount: 1,
+          strongSemantic: false,
+          corroborated: true,
+          deliveryPath: 'none',
+          cosine: 0.3988,
+          gateOutcome: 'drop_low_cos_no_channel',
+          strongGateOutcome: 'drop_weak_bridge_single',
+          lowCosGateOutcome: 'drop_low_cos_no_channel'
+        },
+        {
+          title: 'Same Title',
+          contentHitCount: 2,
+          bridgeHitCount: 2,
+          strongSemantic: true,
+          corroborated: true,
+          deliveryPath: 'corroborated',
+          cosine: 0.62,
+          gateOutcome: 'pass_strong_bridge_dual_compact',
+          strongGateOutcome: 'pass_strong_bridge_dual_compact',
+          lowCosGateOutcome: null
+        }
+      ],
+      semanticCosTable: {
+        rows: [{ title: 'Same Title', cosine: 0.62, inSemanticPool: true }],
+        truncated: 0
+      },
+      itemsBookmarkTitles: ['A', 'B']
+    })
+    const last = await getLastBridgeCorroborationDevDecision()
+    expect(last?.nDoc).toBe(68)
+    expect(last?.distinctiveTotalCount).toBe(3)
+    expect(last?.absentDistinctiveCount).toBe(2)
+    expect(last?.allDistinctiveAbsent).toBe(false)
+    expect(last?.minContentHits).toBe(2)
+    expect(last?.clueEmbeddingText).toBe('蚂蚁 群落 ant colony')
+    expect(last?.finalOutcome).toBe('no_match')
+    expect(last?.candidates[0]?.gateOutcome).toBe('drop_low_cos_no_channel')
+    expect(last?.candidates[1]?.gateOutcome).toBe('pass_strong_bridge_dual_compact')
+    expect(last?.semanticCosTable?.rows).toHaveLength(1)
+    expect(last?.itemsBookmarkTitles).toEqual(['A', 'B'])
+
+    const ring = await getBridgeCorroborationDevDecisionRing()
+    expect(ring.length).toBeGreaterThanOrEqual(1)
+    const ringLast = ring[ring.length - 1]
+    expect(ringLast?.nDoc).toBe(68)
+    expect(ringLast?.candidates[0]?.gateOutcome).toBe('drop_low_cos_no_channel')
+    expect(ringLast?.candidates[1]?.gateOutcome).toBe('pass_strong_bridge_dual_compact')
+    // 环历史剥大字段
+    expect(ringLast?.semanticCosTable).toBeUndefined()
+    expect(ringLast?.itemsBookmarkTitles).toBeUndefined()
+    // last 键仍完整
+    expect(last?.semanticCosTable?.rows[0]?.cosine).toBe(0.62)
+  })
+
+  it('环：模拟 SW 休眠后读回再追加不丢历史', async () => {
+    await recordBridgeCorroborationDevDecision({
+      contentTerms: ['a'],
+      bridgeTerms: [],
+      candidates: [],
+      nDoc: 10
+    })
+    // 模拟 SW 重启：清空内存但 session 仍在（无 chrome 时本测只验内存环长度路径）
+    const before = await getBridgeCorroborationDevDecisionRing()
+    expect(before.length).toBeGreaterThanOrEqual(1)
+    await recordBridgeCorroborationDevDecision({
+      contentTerms: ['b'],
+      bridgeTerms: [],
+      candidates: [],
+      nDoc: 20
+    })
+    const after = await getBridgeCorroborationDevDecisionRing()
+    expect(after.length).toBe(before.length + 1)
+    expect(after[after.length - 1]?.contentTerms).toEqual(['b'])
+    expect(after[after.length - 2]?.contentTerms).toEqual(['a'])
   })
 })

@@ -16,7 +16,7 @@ import {
   type HybridRecallAbortReason
 } from '@/core/recall/bridge-corroboration-obs'
 import type { NoteMatchSet } from '@/core/recall/note-match'
-import type { RecallObjectType } from '@/core/recall/parse-recall-clue-types'
+import type { RecallClueIntent, RecallObjectType } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
 import { recordBridgeCorroborationDevDecision } from '@/infrastructure/debug/bridge-corroboration-dev-decision-store'
 import { invokeBridgeCorroborationProbeHook } from '@/infrastructure/dev-hooks/bridge-corroboration-probe-hook'
@@ -25,6 +25,7 @@ import { logger } from '@/infrastructure/logging/logger'
 /**
  * 异步记录最近一次 bridge 佐证观测（本机词集 + telemetry 计数钩子）。
  * 失败只打日志，不抛、不改 Recall 结果。
+ * clueEmbeddingText 仅本机 session，严禁进 telemetry 白名单。
  */
 export function recordBridgeCorroborationObservation(input: {
   contentTerms: readonly string[]
@@ -60,6 +61,16 @@ export function recordBridgeCorroborationObservation(input: {
   /** 与交付同口径 df（content∪bridge） */
   termDocumentFrequency?: ReadonlyMap<string, number>
   corpusDocumentCount?: number
+  /** DEV 死因九字段（本机 session） */
+  rawIntent?: RecallClueIntent | null
+  resolvedIntent?: RecallClueIntent | null
+  gateA?: string | null
+  typeAnchor?: RecallObjectType
+  clueEmbeddingText?: string
+  a0Outcome?: string
+  saneOutcome?: string
+  adjudicateOutcome?: string
+  finalOutcome?: string
 }): void {
   if (!import.meta.env.DEV) {
     return

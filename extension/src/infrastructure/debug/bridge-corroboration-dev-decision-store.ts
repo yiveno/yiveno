@@ -18,6 +18,8 @@ import {
   HYBRID_QUERY_EMBED_NULL_DETAILS,
   HYBRID_RECALL_ABORT_REASONS
 } from '@/core/recall/bridge-corroboration-obs'
+import type { DeliveryCorroborationGateOutcome } from '@/core/recall/diagnose-delivery-corroboration'
+import type { RecallClueIntent, RecallObjectType } from '@/core/recall/parse-recall-clue-types'
 import {
   readChromeStorageSession,
   writeChromeStorageSession
@@ -212,6 +214,21 @@ function parseStringArray(raw: unknown): string[] | undefined {
   return raw.filter((t): t is string => typeof t === 'string')
 }
 
+function parseGateOutcome(raw: unknown): DeliveryCorroborationGateOutcome | undefined {
+  return typeof raw === 'string' && raw.length > 0
+    ? (raw as DeliveryCorroborationGateOutcome)
+    : undefined
+}
+
+function parseOptionalGateOutcome(
+  raw: unknown
+): DeliveryCorroborationGateOutcome | null | undefined {
+  if (raw === null) {
+    return null
+  }
+  return parseGateOutcome(raw)
+}
+
 function parseCandidate(raw: unknown): BridgeCorroborationDevDecision['candidates'][number] | null {
   if (!raw || typeof raw !== 'object') {
     return null
@@ -235,6 +252,10 @@ function parseCandidate(raw: unknown): BridgeCorroborationDevDecision['candidate
       : typeof bag.cosine === 'number' && Number.isFinite(bag.cosine)
         ? bag.cosine
         : null
+  const gateOutcome = parseGateOutcome(bag.gateOutcome)
+  const strongGateOutcome = parseGateOutcome(bag.strongGateOutcome)
+  const lowCosGateOutcome =
+    'lowCosGateOutcome' in bag ? parseOptionalGateOutcome(bag.lowCosGateOutcome) : undefined
   return {
     title: bag.title,
     contentHitCount: bag.contentHitCount,
@@ -242,7 +263,78 @@ function parseCandidate(raw: unknown): BridgeCorroborationDevDecision['candidate
     strongSemantic: bag.strongSemantic,
     corroborated: bag.corroborated,
     deliveryPath: bag.deliveryPath,
-    cosine
+    cosine,
+    ...(gateOutcome ? { gateOutcome } : {}),
+    ...(strongGateOutcome ? { strongGateOutcome } : {}),
+    ...(lowCosGateOutcome !== undefined ? { lowCosGateOutcome } : {})
+  }
+}
+
+function parseOptionalString(raw: unknown): string | undefined {
+  return typeof raw === 'string' ? raw : undefined
+}
+
+function parseNullableString(raw: unknown): string | null | undefined {
+  if (raw === null) {
+    return null
+  }
+  return parseOptionalString(raw)
+}
+
+function parseRecallIntent(raw: unknown): RecallClueIntent | null | undefined {
+  if (raw === null) {
+    return null
+  }
+  return typeof raw === 'string' ? (raw as RecallClueIntent) : undefined
+}
+
+function parseTypeAnchor(raw: unknown): RecallObjectType | undefined {
+  return typeof raw === 'string' ? (raw as RecallObjectType) : undefined
+}
+
+/** 环条目剥大字段，防 session 配额（last 键保留完整）。 */
+function stripBulkyFieldsForRing(
+  decision: BridgeCorroborationDevDecision
+): BridgeCorroborationDevDecision {
+  const { semanticCosTable: _cosTable, itemsBookmarkTitles: _titles, ...rest } = decision
+  void _cosTable
+  void _titles
+  return { ...rest }
+}
+
+function attachDeathCauseAndDistinctiveFields(
+  bag: Record<string, unknown>
+): Partial<BridgeCorroborationObsSnapshot> {
+  const nDoc = parseNonNegInt(bag.nDoc)
+  const distinctiveTotalCount = parseNonNegInt(bag.distinctiveTotalCount)
+  const absentDistinctiveCount = parseNonNegInt(bag.absentDistinctiveCount)
+  const minContentHits = parseNonNegInt(bag.minContentHits)
+  const allDistinctiveAbsent =
+    typeof bag.allDistinctiveAbsent === 'boolean' ? bag.allDistinctiveAbsent : undefined
+  const rawIntent = 'rawIntent' in bag ? parseRecallIntent(bag.rawIntent) : undefined
+  const resolvedIntent = 'resolvedIntent' in bag ? parseRecallIntent(bag.resolvedIntent) : undefined
+  const gateA = 'gateA' in bag ? parseNullableString(bag.gateA) : undefined
+  const typeAnchor = parseTypeAnchor(bag.typeAnchor)
+  const clueEmbeddingText = parseOptionalString(bag.clueEmbeddingText)
+  const a0Outcome = parseOptionalString(bag.a0Outcome)
+  const saneOutcome = parseOptionalString(bag.saneOutcome)
+  const adjudicateOutcome = parseOptionalString(bag.adjudicateOutcome)
+  const finalOutcome = parseOptionalString(bag.finalOutcome)
+  return {
+    ...(nDoc !== undefined ? { nDoc } : {}),
+    ...(distinctiveTotalCount !== undefined ? { distinctiveTotalCount } : {}),
+    ...(absentDistinctiveCount !== undefined ? { absentDistinctiveCount } : {}),
+    ...(allDistinctiveAbsent !== undefined ? { allDistinctiveAbsent } : {}),
+    ...(minContentHits !== undefined ? { minContentHits } : {}),
+    ...(rawIntent !== undefined ? { rawIntent } : {}),
+    ...(resolvedIntent !== undefined ? { resolvedIntent } : {}),
+    ...(gateA !== undefined ? { gateA } : {}),
+    ...(typeAnchor !== undefined ? { typeAnchor } : {}),
+    ...(clueEmbeddingText !== undefined ? { clueEmbeddingText } : {}),
+    ...(a0Outcome !== undefined ? { a0Outcome } : {}),
+    ...(saneOutcome !== undefined ? { saneOutcome } : {}),
+    ...(adjudicateOutcome !== undefined ? { adjudicateOutcome } : {}),
+    ...(finalOutcome !== undefined ? { finalOutcome } : {})
   }
 }
 
@@ -297,6 +389,7 @@ const decisionSchema = {
     const queryEmbedDetail = parseQueryEmbedDetail(bag.queryEmbedDetail)
     const queryEmbedError = parseQueryEmbedError(bag.queryEmbedError)
     const semanticCosSummary = parseSemanticCosSummary(bag.semanticCosSummary)
+    const deathCauseAndDistinctive = attachDeathCauseAndDistinctiveFields(bag)
     return {
       success: true,
       data: {
@@ -304,6 +397,7 @@ const decisionSchema = {
         contentTerms,
         bridgeTerms,
         candidates,
+        ...deathCauseAndDistinctive,
         ...(poolSourceCounts ? { poolSourceCounts } : {}),
         ...(itemsSource ? { itemsSource } : {}),
         ...(itemsTotal !== undefined ? { itemsTotal } : {}),
@@ -318,6 +412,35 @@ const decisionSchema = {
         ...(semanticCosSummary ? { semanticCosSummary } : {})
       }
     }
+  }
+}
+
+/** SW 休眠后内存空：先从 session 读回环再追加。 */
+async function hydrateDecisionRingFromSessionIfNeeded(): Promise<void> {
+  if (memoryDecisionRing.length > 0 || !isChromeSessionAvailable()) {
+    return
+  }
+  try {
+    const fromSession = await readChromeStorageSession(BRIDGE_CORROBORATION_DEV_DECISION_RING_KEY, {
+      safeParse(raw: unknown) {
+        if (!Array.isArray(raw)) {
+          return { success: false as const, error: { issues: ['not_array'] } }
+        }
+        const ring: BridgeCorroborationDevDecision[] = []
+        for (const row of raw) {
+          const parsed = decisionSchema.safeParse(row)
+          if (parsed.success) {
+            ring.push(parsed.data)
+          }
+        }
+        return { success: true as const, data: ring }
+      }
+    })
+    if (fromSession) {
+      memoryDecisionRing = fromSession
+    }
+  } catch {
+    // session 不可用：保持空环
   }
 }
 
@@ -338,6 +461,7 @@ export async function recordBridgeCorroborationDevDecision(
   ) {
     return memoryDecision
   }
+  await hydrateDecisionRingFromSessionIfNeeded()
   const prev = memoryDecision
   const mergeHybrid = patch.mergeHybridObservation === true
   const semanticCosTable =
@@ -354,6 +478,30 @@ export async function recordBridgeCorroborationDevDecision(
     contentTerms: [...patch.contentTerms],
     bridgeTerms: [...patch.bridgeTerms],
     candidates: patch.candidates.map(row => ({ ...row })),
+    ...(typeof patch.nDoc === 'number' ? { nDoc: patch.nDoc } : {}),
+    ...(typeof patch.distinctiveTotalCount === 'number'
+      ? { distinctiveTotalCount: patch.distinctiveTotalCount }
+      : {}),
+    ...(typeof patch.absentDistinctiveCount === 'number'
+      ? { absentDistinctiveCount: patch.absentDistinctiveCount }
+      : {}),
+    ...(typeof patch.allDistinctiveAbsent === 'boolean'
+      ? { allDistinctiveAbsent: patch.allDistinctiveAbsent }
+      : {}),
+    ...(typeof patch.minContentHits === 'number' ? { minContentHits: patch.minContentHits } : {}),
+    ...(patch.rawIntent !== undefined ? { rawIntent: patch.rawIntent } : {}),
+    ...(patch.resolvedIntent !== undefined ? { resolvedIntent: patch.resolvedIntent } : {}),
+    ...(patch.gateA !== undefined ? { gateA: patch.gateA } : {}),
+    ...(patch.typeAnchor !== undefined ? { typeAnchor: patch.typeAnchor } : {}),
+    ...(patch.clueEmbeddingText !== undefined
+      ? { clueEmbeddingText: patch.clueEmbeddingText }
+      : {}),
+    ...(patch.a0Outcome !== undefined ? { a0Outcome: patch.a0Outcome } : {}),
+    ...(patch.saneOutcome !== undefined ? { saneOutcome: patch.saneOutcome } : {}),
+    ...(patch.adjudicateOutcome !== undefined
+      ? { adjudicateOutcome: patch.adjudicateOutcome }
+      : {}),
+    ...(patch.finalOutcome !== undefined ? { finalOutcome: patch.finalOutcome } : {}),
     ...(patch.poolSourceCounts ? { poolSourceCounts: { ...patch.poolSourceCounts } } : {}),
     ...(patch.itemsSource ? { itemsSource: patch.itemsSource } : {}),
     ...(typeof patch.itemsTotal === 'number' ? { itemsTotal: patch.itemsTotal } : {}),
@@ -381,7 +529,8 @@ export async function recordBridgeCorroborationDevDecision(
     ...(semanticCosSummary ? { semanticCosSummary: { ...semanticCosSummary } } : {})
   }
   memoryDecision = next
-  memoryDecisionRing = [...memoryDecisionRing, next].slice(
+  // 环内历史剥大字段；最新项也剥（last 键保留完整）
+  memoryDecisionRing = [...memoryDecisionRing, stripBulkyFieldsForRing(next)].slice(
     -BRIDGE_CORROBORATION_DEV_DECISION_RING_MAX
   )
   if (isChromeSessionAvailable()) {

@@ -1589,7 +1589,12 @@ export async function fuseHybridMatches(input: {
         }),
         semanticCosSummary: buildBridgeCorroborationSemanticCosSummary({
           cosineById: fullCosineById
-        })
+        }),
+        // 死因九字段（本机 session；clueEmbeddingText 严禁进 telemetry）
+        resolvedIntent: effectiveParsed.intent ?? null,
+        ...(typeAnchor ? { typeAnchor } : {}),
+        clueEmbeddingText: input.clueEmbeddingText,
+        finalOutcome: result.outcome
       }
     : null
   // 交付硬滤后空邻域 → 诚实空（禁止降级关键词复活弱佐证）

@@ -5,13 +5,16 @@
 export { default as ProbeConsole } from './ProbeConsole.vue'
 export * from './probe-console-client'
 export {
+  BRIDGE_CORROBORATION_RING_STORAGE_KEY,
   BRIDGE_CORROBORATION_STORAGE_KEY,
   clearBridgeCorroborationConsoleState,
   readBridgeCorroborationConsoleState,
+  readBridgeCorroborationRingConsoleState,
   type BridgeCorroborationCandidateView,
   type BridgeCorroborationConsoleState,
   type BridgeCorroborationDeliveryPath,
   type BridgeCorroborationPoolSourceCounts,
+  type BridgeCorroborationRingConsoleState,
   type BridgeCorroborationSemanticCosSummary,
   type BridgeCorroborationSemanticCosTable,
   type HybridQueryEmbedNullDetail,

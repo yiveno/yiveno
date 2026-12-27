@@ -117,8 +117,12 @@ export type BridgeCorroborationCandidateObs = {
   deliveryPath: BridgeCorroborationDeliveryPath
   /** 余弦数值；未知为 null */
   cosine: number | null
-  /** DEV：交付门分支名（纠错十六） */
+  /** DEV：综合交付门分支名（真实序） */
   gateOutcome?: DeliveryCorroborationGateOutcome
+  /** DEV：强佐证分支（独立） */
+  strongGateOutcome?: DeliveryCorroborationGateOutcome
+  /** DEV：低 cos 豁免分支；未知/不低于门槛为 null */
+  lowCosGateOutcome?: DeliveryCorroborationGateOutcome | null
 }
 
 /**
@@ -499,10 +503,11 @@ export function buildBridgeCorroborationObsSnapshot(input: {
         }
       : undefined
 
+  const limitedCandidates = input.candidates.slice(0, limit)
   const diagnosis = diagnoseDeliveryCorroboration({
     contentTerms,
     bridgeTerms,
-    candidates: input.candidates.slice(0, limit),
+    candidates: limitedCandidates,
     result: input.result,
     ...(opts ? { corroborationOptions: opts } : {}),
     ...(input.semanticSimilarityById
@@ -522,12 +527,12 @@ export function buildBridgeCorroborationObsSnapshot(input: {
       : {}),
     ...(input.finalOutcome !== undefined ? { finalOutcome: input.finalOutcome } : {})
   })
-  const gateOutcomeByTitle = new Map(
-    diagnosis.candidates.map(row => [row.title, row.gateOutcome] as const)
-  )
 
   const candidates: BridgeCorroborationCandidateObs[] = []
-  for (const match of input.candidates.slice(0, limit)) {
+  // 下标对齐 diagnose 结果；禁止用 title 作 key（同标题双摘录独立 gateOutcome）
+  for (let index = 0; index < limitedCandidates.length; index += 1) {
+    const match = limitedCandidates[index]!
+    const diagnosisRow = diagnosis.candidates[index]
     const counts = countItemContentTermCorroboration(
       match.item,
       contentTerms,
@@ -553,7 +558,11 @@ export function buildBridgeCorroborationObsSnapshot(input: {
       corroborated: counts.corroborated,
       deliveryPath,
       cosine,
-      ...(gateOutcomeByTitle.get(title) ? { gateOutcome: gateOutcomeByTitle.get(title)! } : {})
+      ...(diagnosisRow?.gateOutcome ? { gateOutcome: diagnosisRow.gateOutcome } : {}),
+      ...(diagnosisRow?.strongGateOutcome
+        ? { strongGateOutcome: diagnosisRow.strongGateOutcome }
+        : {}),
+      ...(diagnosisRow ? { lowCosGateOutcome: diagnosisRow.lowCosGateOutcome } : {})
     })
   }
 
