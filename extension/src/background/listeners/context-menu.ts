@@ -9,6 +9,7 @@ import { flashActionBadge } from '@/infrastructure/browser/action-badge'
 import { isSavablePageUrl } from '@/infrastructure/browser/active-tab-reader'
 import { startRegionCaptureForTab } from '@/infrastructure/browser/region-capture-command'
 import { notifySelectionToolbarError } from '@/infrastructure/browser/selection-toolbar-command'
+import { notifyExcerptCaptureSucceeded } from '@/infrastructure/messaging/notify-excerpt-capture-succeeded'
 import { initUiLocaleFromSettings, loadUiLocaleCatalogIfNeeded, t } from '@/infrastructure/i18n/t'
 import { logger } from '@/infrastructure/logging/logger'
 import { bumpExcerptCaptureCount } from '@/infrastructure/storage/first-recall-onboarding-storage'
@@ -148,7 +149,8 @@ export async function handleContextMenuClick(
 
   if (!duplicate) {
     void flashActionBadge('success')
-    // 与划词 CAPTURE_TEXT_EXCERPT 同口径：计数 + 库修订 + 页预览
+    notifyExcerptCaptureSucceeded()
+    // 与划词 CAPTURE_TEXT_EXCERPT 同口径：计数 + 库修订 + 页预览 + 会话角标
     void bumpExcerptCaptureCount().catch(error => {
       logger.warn('Capture', '右键摘录计数更新失败', error)
     })

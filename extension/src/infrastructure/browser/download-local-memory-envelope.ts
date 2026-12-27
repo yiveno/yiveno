@@ -6,12 +6,13 @@
  * 文件名用 envelope 而非 backup：根 .gitignore 有 `*-backup.*`。
  */
 
+import { formatLocalCalendarDay } from '@/core/common/format-local-calendar-day'
 import {
   buildLocalMemoryBackupEnvelope,
   type BuildLocalMemoryBackupInput
 } from '@/core/memory/build-local-memory-envelope'
-import { downloadBlobFile } from '@/infrastructure/browser/clipboard-and-download'
 import { shortChecksumHex, utf8Bytes } from '@/core/memory/export-checksum'
+import { downloadBlobFile } from '@/infrastructure/browser/clipboard-and-download'
 
 export type DownloadLocalMemoryBackupInput = BuildLocalMemoryBackupInput & {
   /** 完整文件名（含 .json）。 */
@@ -66,10 +67,10 @@ export function downloadLocalMemoryBackup(
   return result
 }
 
-/** 按日戳拼默认 Backup 文件名。 */
+/** 按本地日历日拼默认 Backup 文件名（与面单 formatLocalCalendarDay 同一函数）。 */
 export function localMemoryBackupFilename(
   prefix: 'yiveno-memory-export' | 'yiveno-residual-backup',
   now: Date = new Date()
 ): string {
-  return `${prefix}-${now.toISOString().slice(0, 10)}.json`
+  return `${prefix}-${formatLocalCalendarDay(now)}.json`
 }

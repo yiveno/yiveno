@@ -11,6 +11,13 @@ import {
 } from '@/infrastructure/i18n/content-script-i18n'
 import { writeRecallPrefill } from '@/infrastructure/storage/first-recall-onboarding-storage'
 import {
+  commitHighlightSaveRitualRange,
+  getHighlightSaveRitualController,
+  normalizeHighlightSaveRitualRects,
+  revertHighlightSaveRitualRange
+} from '@/content/selection-toolbar/highlight-save-ritual'
+import { resolveSelectionToolbarColorScheme } from '@/content/selection-toolbar/selection-toolbar-settings-lite'
+import {
   toolbarState,
   NOTE_MAX_LENGTH,
   SAVED_FEEDBACK_HIDE_MS
@@ -38,27 +45,57 @@ type PersistExcerptInput = {
 
 /**
  * 划词与框选共用的保存链（禁止复制一份保存代码）。
+ * 划选（非框选）：入账仪式替换旧 status 保存 toast；框选仍走状态条 + 卡片。
  * @returns true 表示保存响应 ok（含 duplicate）
  */
 fns.persistExcerptCapture = async function persistExcerptCapture(
   input: PersistExcerptInput
 ): Promise<boolean> {
-  if (!fns.ensureLiveContext() || toolbarState.buttonState === 'saving') {
+  if (!fns.ensureLiveContext()) {
+    return false
+  }
+  const useRitual = !input.regionMode
+  // 框选串行；划选入账仪式允许多条并发（引擎上限 12）
+  if (!useRitual && toolbarState.buttonState === 'saving') {
     return false
   }
 
   try {
-    // 缺 key 用英文兜底，不卡 saving；仅扩展上下文失效才中止
     if (!fns.ensureLiveContext()) {
       return false
     }
-    const saving = fns.safeT('selection_toolbar_saving') ?? 'Saving…'
     if (toolbarState.notePanel) {
       toolbarState.notePanel.classList.remove('is-open')
     }
-    fns.showStatus('saving', saving)
 
-    const response = await captureTextExcerpt({
+    // 划选：保存前快照选区几何（藏条/清选区仅在真正开飞时）
+    let ritualRange: Range | null = null
+    let ritualRects = normalizeHighlightSaveRitualRects([])
+    if (useRitual) {
+      const selection = window.getSelection()
+      if (selection && selection.rangeCount > 0 && !selection.isCollapsed) {
+        ritualRange = selection.getRangeAt(0).cloneRange()
+        ritualRects = normalizeHighlightSaveRitualRects(selection.getRangeAt(0).getClientRects())
+      }
+      if (ritualRects.length === 0 && toolbarState.pendingCapture?.anchorRect) {
+        const a = toolbarState.pendingCapture.anchorRect
+        ritualRects = normalizeHighlightSaveRitualRects([
+          {
+            left: a.left,
+            top: a.top,
+            width: a.width,
+            height: a.height,
+            right: a.left + a.width,
+            bottom: a.top + a.height
+          }
+        ])
+      }
+    } else {
+      const saving = fns.safeT('selection_toolbar_saving') ?? 'Saving…'
+      fns.showStatus('saving', saving)
+    }
+
+    const capturePayload = {
       selectedText: input.selectedText,
       sourceUrl: window.location.href,
       pageTitle: document.title,
@@ -68,7 +105,129 @@ fns.persistExcerptCapture = async function persistExcerptCapture(
       captureEntry: input.captureEntry,
       ...(input.regionCapture ? { regionCapture: input.regionCapture } : {}),
       ...(input.regionPreviewDataUrl ? { regionPreviewDataUrl: input.regionPreviewDataUrl } : {})
-    })
+    }
+
+    if (useRitual) {
+      const theme = resolveSelectionToolbarColorScheme({
+        colorModePreference: toolbarState.colorModePreference
+      })
+      const ritual = getHighlightSaveRitualController({
+        theme: theme === 'dark' ? 'dark' : 'light'
+      })
+      const confirmFallback =
+        fns.safeT('selection_toolbar_save_ritual_confirm') ??
+        fns.safeT('selection_toolbar_saved') ??
+        'Saved'
+      const failMessage =
+        fns.safeT('selection_toolbar_save_ritual_failed') ??
+        fns.safeT('selection_toolbar_failed') ??
+        'Not saved · Retry'
+      const clonedRange = ritualRange
+      let confirmLabel = confirmFallback
+
+      // 有几何：清选区并藏条，由三幕接管；无几何：仍禁旧 toast，仅 pill
+      if (ritualRects.length > 0) {
+        fns.clearPageSelection()
+        fns.clearHideTimer()
+        if (toolbarState.hostElement) {
+          toolbarState.hostElement.style.display = 'none'
+        }
+        fns.resetActionsView()
+        toolbarState.buttonState = 'idle'
+      }
+
+      const savePromise = captureTextExcerpt(capturePayload).then(response => {
+        if (!response?.ok) {
+          const err = new Error('CAPTURE_FAILED') as Error & { response: typeof response }
+          err.response = response
+          throw err
+        }
+        const isDuplicate = 'duplicate' in response && response.duplicate === true
+        confirmLabel = isDuplicate
+          ? (fns.safeT('selection_toolbar_saved_duplicate') ?? confirmFallback)
+          : confirmFallback
+        return response
+      })
+
+      if (ritualRects.length > 0) {
+        ritual.play({
+          rects: ritualRects,
+          text: input.selectedText,
+          savePromise,
+          resolveConfirmMessage: () => confirmLabel,
+          formatConfirmCount: (count: number) =>
+            fns.safeT('selection_toolbar_save_ritual_confirm_count', [String(count)]) ??
+            `${confirmFallback} · ${count}`,
+          failMessage,
+          onCommitHighlight: () => {
+            if (clonedRange) {
+              commitHighlightSaveRitualRange(clonedRange)
+            }
+          },
+          onRevertHighlight: () => {
+            if (clonedRange) {
+              revertHighlightSaveRitualRange(clonedRange)
+            }
+          }
+        })
+      }
+
+      let response: Awaited<typeof savePromise>
+      try {
+        response = await savePromise
+      } catch (error) {
+        if (fns.isContextInvalidatedError(error) || !fns.isExtensionContextValid()) {
+          fns.teardown()
+          return false
+        }
+        if (ritualRects.length === 0) {
+          ritual.showFail(failMessage)
+        }
+        // 有几何时失败视觉由仪式半途坠落承担；不演 status 成功 toast
+        fns.clearPendingCapture()
+        return false
+      }
+
+      if (!fns.ensureLiveContext()) {
+        return false
+      }
+
+      if (ritualRects.length === 0) {
+        ritual.showConfirm(confirmLabel)
+        if (clonedRange) {
+          commitHighlightSaveRitualRange(clonedRange)
+        }
+      }
+
+      if (toolbarState.noteInput) {
+        toolbarState.noteInput.value = ''
+      }
+
+      try {
+        if (isGettingStartedPageUrl(window.location.href)) {
+          await writeRecallPrefill('')
+        }
+      } catch {
+        // storage 失败不影响入账确认
+      }
+
+      toolbarState.savedFeedbackWindowOpen = true
+      const savedItemId =
+        response && 'item' in response && response.item?.id ? response.item.id : undefined
+      fns.scheduleCaptureEchoAfterSave({
+        selectedText: input.selectedText,
+        ...(savedItemId ? { savedItemId } : {})
+      })
+
+      fns.clearPageSelection()
+      fns.clearPendingCapture()
+      // 划选无状态条：短窗留给回响到达；无命中则仪式 pill 自行淡出
+      fns.scheduleHideToolbar(SAVED_FEEDBACK_HIDE_MS)
+      return true
+    }
+
+    // 框选 / 无几何可飞：旧状态条路径
+    const response = await captureTextExcerpt(capturePayload)
 
     if (!fns.ensureLiveContext()) {
       return false
@@ -106,8 +265,8 @@ fns.persistExcerptCapture = async function persistExcerptCapture(
     if (saved === null) {
       return false
     }
-    if (toolbarState.noteInput!) {
-      toolbarState.noteInput!.value = ''
+    if (toolbarState.noteInput) {
+      toolbarState.noteInput.value = ''
     }
     fns.showStatus('saved', saved)
 
@@ -130,7 +289,6 @@ fns.persistExcerptCapture = async function persistExcerptCapture(
         ? response.item.id
         : undefined
 
-    // 存后窗口开：状态条停留 + 回响到达门；卡片仅框选缩略图/撤销才开
     toolbarState.savedFeedbackWindowOpen = true
     if (regionPreviewDataUrl || undoItemId) {
       fns.openSavedCardPanel({
@@ -141,7 +299,6 @@ fns.persistExcerptCapture = async function persistExcerptCapture(
 
     const savedItemId =
       response && 'item' in response && response.item?.id ? response.item.id : undefined
-    // 回响在 saved 态之后异步触发：不 await，不阻塞状态条；命中才开卡。
     fns.scheduleCaptureEchoAfterSave({
       selectedText: input.selectedText,
       ...(savedItemId ? { savedItemId } : {})
@@ -160,8 +317,10 @@ fns.persistExcerptCapture = async function persistExcerptCapture(
     if (failed === null) {
       return false
     }
-    fns.showStatus('error', failed)
-    fns.scheduleHideToolbar(1800)
+    if (!useRitual) {
+      fns.showStatus('error', failed)
+      fns.scheduleHideToolbar(1800)
+    }
     return false
   }
 }

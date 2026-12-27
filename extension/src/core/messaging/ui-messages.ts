@@ -50,6 +50,15 @@ export type RecallSaneFusionUpdateMessage = {
   }
 }
 
+/**
+ * SW 通知：划选/右键摘录非 duplicate 入库成功。
+ * Side Panel 本展开会话金库角标 +1；失败与 duplicate 不发。
+ */
+export type ExcerptCaptureSucceededMessage = {
+  scope: UiMessageScope
+  type: 'EXCERPT_CAPTURE_SUCCEEDED' // 摘录入库成功（会话角标）
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -144,6 +153,19 @@ export function parseRecallSaneFusionUpdateMessage(
       result: result as unknown as RecallSaneFusionUpdateMessage['payload']['result']
     }
   }
+}
+
+/** 解析摘录入库成功推送；非法则返回 null。 */
+export function parseExcerptCaptureSucceededMessage(
+  value: unknown
+): ExcerptCaptureSucceededMessage | null {
+  if (!isRecord(value) || value.scope !== UI_MESSAGE_SCOPE) {
+    return null
+  }
+  if (value.type !== 'EXCERPT_CAPTURE_SUCCEEDED') {
+    return null
+  }
+  return { scope: UI_MESSAGE_SCOPE, type: 'EXCERPT_CAPTURE_SUCCEEDED' }
 }
 
 export function isUiScopedMessage(

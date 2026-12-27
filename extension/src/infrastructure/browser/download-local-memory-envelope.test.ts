@@ -10,10 +10,26 @@ vi.mock('@/infrastructure/browser/clipboard-and-download', () => ({
   downloadBlobFile: (...args: unknown[]) => downloadBlobFileMock(...args)
 }))
 
+import { formatLocalCalendarDay } from '@/core/common/format-local-calendar-day'
 import {
   downloadLocalMemoryBackup,
+  localMemoryBackupFilename,
   prepareLocalMemoryBackup
 } from '@/infrastructure/browser/download-local-memory-envelope'
+
+describe('localMemoryBackupFilename', () => {
+  it('文件名日期=本地日历日（与面单同一 formatLocalCalendarDay）', () => {
+    const now = new Date(2026, 11, 28, 22, 30, 0)
+    const localDay = formatLocalCalendarDay(now)
+    expect(localMemoryBackupFilename('yiveno-memory-export', now)).toBe(
+      `yiveno-memory-export-${localDay}.json`
+    )
+    expect(localDay).toBe('2026-12-28')
+    // 禁 UTC 日戳：同刻 toISOString 在西半球可能是 12-29
+    expect(localMemoryBackupFilename.toString()).toContain('formatLocalCalendarDay')
+    expect(localMemoryBackupFilename.toString()).not.toMatch(/toISOString/)
+  })
+})
 
 describe('prepareLocalMemoryBackup / downloadLocalMemoryBackup', () => {
   it('prepare 序列化为紧凑 JSON 且不触发下载', () => {

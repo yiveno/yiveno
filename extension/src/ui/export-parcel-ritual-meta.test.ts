@@ -9,13 +9,14 @@ vi.mock('@/infrastructure/i18n/t', () => ({
   t: (...args: unknown[]) => tMock(...(args as [string]))
 }))
 
+import { formatLocalCalendarDay } from '@/core/common/format-local-calendar-day'
+import { shortChecksumHex, utf8Bytes } from '@/core/memory/export-checksum'
 import {
   buildExportParcelRitualLabel,
   formatExportParcelByteSize,
   formatExportParcelDate,
   resolveExportParcelRecipientName
 } from '@/ui/export-parcel-ritual-meta'
-import { shortChecksumHex, utf8Bytes } from '@/core/memory/export-checksum'
 
 describe('export-parcel-ritual-meta', () => {
   beforeEach(() => {
@@ -38,13 +39,12 @@ describe('export-parcel-ritual-meta', () => {
     expect(formatExportParcelByteSize(2 * 1024 * 1024)).toBe('2.0 MB')
   })
 
-  it('formatExportParcelDate 用本地时区日历日（非 toISOString UTC）', () => {
+  it('formatExportParcelDate 委托 formatLocalCalendarDay（本地日，非 UTC）', () => {
     const local = new Date(2026, 11, 28, 22, 30, 0)
     expect(formatExportParcelDate(local)).toBe('2026-12-28')
-    expect(formatExportParcelDate.toString()).toMatch(/getFullYear/)
-    expect(formatExportParcelDate.toString()).toMatch(/getMonth/)
-    expect(formatExportParcelDate.toString()).toMatch(/getDate/)
-    expect(formatExportParcelDate.toString()).not.toMatch(/toISOString/)
+    expect(formatExportParcelDate(local)).toBe(formatLocalCalendarDay(local))
+    // 包装层直调共用函数；实现细节锁在 format-local-calendar-day
+    expect(formatExportParcelDate.toString()).toContain('formatLocalCalendarDay')
   })
 
   it('buildExportParcelRitualLabel 汇总字段', () => {

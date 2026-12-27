@@ -1,5 +1,10 @@
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { formatLocalCalendarDay } from '@/core/common/format-local-calendar-day'
 import { readZipStore } from '@/core/common/zip-store'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import {
@@ -213,5 +218,16 @@ describe('exportDetailExport · 媒体 zip', () => {
     expect(broken.missingImageCount).toBe(1)
     expect(broken.markdown).toContain(DETAIL_EXPORT_IMAGE_NOT_SAVED_NOTE)
     expect(broken.markdown).not.toMatch(/Signature=/i)
+  })
+
+  it('下载文件名日期=本地日历日（与面单同一 formatLocalCalendarDay）', () => {
+    const src = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), 'export-detail-export-service.ts'),
+      'utf8'
+    )
+    expect(src).toContain('formatLocalCalendarDay(new Date())')
+    expect(src).not.toMatch(/toISOString\(\)\.slice\(0,\s*10\)/)
+    const now = new Date(2026, 11, 28, 22, 30, 0)
+    expect(formatLocalCalendarDay(now)).toBe('2026-12-28')
   })
 })

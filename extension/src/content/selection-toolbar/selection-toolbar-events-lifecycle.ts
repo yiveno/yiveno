@@ -7,6 +7,7 @@ import {
 } from '@/core/messaging/content-messages'
 import { scrollDismiss } from '@/content/selection-toolbar/selection-toolbar-events'
 import { dismissVoiceFeedbackBanner } from '@/content/selection-toolbar/voice-feedback-banner'
+import { destroyHighlightSaveRitualController } from '@/content/selection-toolbar/highlight-save-ritual'
 import { toolbarState } from '@/content/selection-toolbar/selection-toolbar-state'
 import { fns } from '@/content/selection-toolbar/selection-toolbar-fns'
 
@@ -225,6 +226,7 @@ fns.teardown = function teardown(): void {
   toolbarState.savedRegionThumbEl = null
   toolbarState.savedUndoButton = null
   toolbarState.savedFeedbackWindowOpen = false
+  destroyHighlightSaveRitualController()
   fns.hideCaptureEcho()
   toolbarState.savedEchoEl = null
   toolbarState.savedEchoTextEl = null

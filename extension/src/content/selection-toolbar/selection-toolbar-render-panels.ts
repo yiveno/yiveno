@@ -21,6 +21,7 @@ import {
 import { CAPTURE_ECHO_SELECTED_TEXT_MAX } from '@/core/messaging/capture-echo-limits'
 import { resolveCaptureEchoTierIcon } from '@/ui/icons/memory-type-icons'
 import { getContentScriptUILanguage } from '@/infrastructure/i18n/content-script-i18n'
+import { getHighlightSaveRitualController } from '@/content/selection-toolbar/highlight-save-ritual'
 import { toolbarState } from '@/content/selection-toolbar/selection-toolbar-state'
 import { fns } from '@/content/selection-toolbar/selection-toolbar-fns'
 
@@ -176,6 +177,12 @@ fns.showCaptureEcho = function showCaptureEcho(presentation: CaptureEchoUiPresen
   }
   toolbarState.savedEchoTextEl.textContent = line
   toolbarState.savedEchoTextEl.title = line
+  // 入账仪式回响层：仅命中旧重点时出现关联小字（pointer-events:none）
+  try {
+    getHighlightSaveRitualController().showAssociation(line)
+  } catch {
+    // 仪式层失败不挡交互回响卡
+  }
   if (toolbarState.savedEchoTypeIconEl) {
     const typeLabelKey =
       presentation.tier === 2 ? ('type_label_bookmark' as const) : ('type_label_excerpt' as const)

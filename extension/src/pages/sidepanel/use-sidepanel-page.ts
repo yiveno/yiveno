@@ -21,6 +21,7 @@ import { useSidepanelVoice } from '@/pages/sidepanel/use-sidepanel-voice'
 import { useSidepanelRecall } from '@/pages/sidepanel/use-sidepanel-recall'
 import { useSidepanelIdleEmpty } from '@/pages/sidepanel/use-sidepanel-idle-empty'
 import { bindSidepanelPageLifecycle } from '@/pages/sidepanel/bind-sidepanel-page-lifecycle'
+import { useSidepanelVaultSessionBadge } from '@/pages/sidepanel/use-sidepanel-vault-session-badge'
 import type { RecallResult } from '@/core/recall/recall-result'
 
 /** Side Panel 页状态与动作（从 SidePanel.vue 拆出；纯重构零行为）。 */
@@ -123,6 +124,8 @@ export function useSidePanelPage() {
   })
   commitSendTurnBox.current = recall.commitSendTurn
 
+  const vaultBadge = useSidepanelVaultSessionBadge()
+
   bindSidepanelPageLifecycle({
     sidePanelUnmountedBox,
     isBrowserOnline,
@@ -134,6 +137,7 @@ export function useSidePanelPage() {
     voice,
     geometry,
     recall,
+    vaultBadge,
     refreshEmptyVaultCloudSync: idleEmpty.refreshEmptyVaultCloudSync
   })
 
@@ -146,6 +150,7 @@ export function useSidePanelPage() {
     ...geometry,
     ...composer,
     ...recall,
+    ...vaultBadge,
     isRecallRefreshing,
     errorMessage,
     conversationTurns,

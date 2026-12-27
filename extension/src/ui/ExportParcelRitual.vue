@@ -5,8 +5,8 @@
  * 流程：
  * 1. 点导出后打开，固定编排：5 张划重点卡片入盒 → 折盖压实 → 半透明印刷胶带封口 → 下方贴出真实快递面单
  * 2. 包裹与面单上下分置，包裹本体与箱面 YIVENO 印刷字标完整露出；停留完成态供核对，提供「确认导出」+「取消」
- * 3. 点击「确认导出」：起飞瞬间轻散纸屑 → 面板自居中起点按视口右上角重算三段抛物线飞走（总计 750ms）→ 回调 confirm 触发真下载
- * 4. 点击「取消」或按 Esc：直接收尾触发 cancel 回调，不触发下载；遮罩点击不取消（防误触丢 pending）
+ * 3. 点击「确认导出」：起飞瞬间散花；面单/按钮/标题/遮罩 panel 时长渐隐；只剩箱子 ~800ms 上扬弧飞向下载图标水平位并越出视口上缘 → confirm 真下载
+ * 4. 点击「取消」或按 Esc：整弹窗收尾、不下载；遮罩点击不取消（防误触丢 pending）
  * 5. prefers-reduced-motion：直达完成态等确认；点击确认后直接消失不飞，立即触发 confirm
  *
  * 约束：
@@ -18,6 +18,10 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import { getEffectiveUiLocale } from '@/infrastructure/i18n/t'
+import {
+  DOWNLOAD_ICON_INSET_FROM_WINDOW_RIGHT_PX,
+  resolveDispatchFlightEndDelta
+} from '@/ui/export-parcel-ritual-flight'
 import {
   formatExportParcelByteSize,
   formatExportParcelDate,
@@ -77,8 +81,24 @@ const MOTION_MS = {
 
 const MOTION_EASING_FALLBACK = {
   standard: 'cubic-bezier(0.2, 0, 0, 1)',
-  emphasized: 'cubic-bezier(0.16, 1, 0.3, 1)'
+  emphasized: 'cubic-bezier(0.16, 1, 0.3, 1)',
+  linear: 'linear'
 } as const
+
+/**
+ * confirm 飞出节奏（真机）：总 ~800ms；顶点 40% 时横向 37%、纵向约 55%；
+ * Y 全程单调上升（无过冲回落）；关键帧只起/顶/终；easing 只挂整条；opacity 末 15% 淡出。
+ */
+const DISPATCH_FLIGHT_MS = MOTION_MS.slow * 2 + MOTION_MS.panel // 800
+const DISPATCH_APEX_AT = 0.4
+const DISPATCH_APEX_X_FRAC = 0.37
+/** 顶点纵向进度（相对 endTy）；须 ∈ (0,1)，保证起→顶→终 Y 单调 */
+const DISPATCH_APEX_Y_FRAC = 0.55
+const DISPATCH_FADE_START = 0.85
+const DISPATCH_END_ROTATE_DEG = 8
+const DISPATCH_APEX_ROTATE_DEG = 3.2
+const DISPATCH_APEX_SCALE = 0.72
+const DISPATCH_END_SCALE = 0.35
 
 /** 固定 5 张划重点卡片飞入轨道 */
 interface SlipCue {
@@ -303,11 +323,8 @@ let runToken = 0
 /** 程序 close() 触发的原生 close，勿再当作用户取消 */
 let closingFromProp = false
 
-/** 视口右上角落点 inset（对齐 --space-indent） */
-const DISPATCH_CORNER_INSET_PX = 20
-
 function readEasing(
-  token: '--motion-easing-standard' | '--motion-easing-emphasized',
+  token: '--motion-easing-standard' | '--motion-easing-emphasized' | '--motion-easing-linear',
   fallback: string
 ): string {
   if (typeof window === 'undefined' || typeof getComputedStyle !== 'function') {
@@ -535,28 +552,33 @@ function handleCancel(): void {
 }
 
 /**
- * 自居中面板中心 → 视口右上角，返回相对 transform 位移（px）。
- * 终点取面板缩小后中心贴近右上 inset，避免飞出屏外。
+ * 自箱子中心 → 下载图标水平意向（窗右内偏）× 工具栏中心 Y；
+ * endCx：侧栏关 ≤inner−200；开 ≤inner+20（可略越右缘），从顶边飞出。
  */
-function resolveDispatchFlightDelta(panel: HTMLElement): { endTx: number; endTy: number } {
-  const rect = panel.getBoundingClientRect()
+function resolveDispatchFlightDelta(flyer: Element): { endTx: number; endTy: number } {
+  const rect = flyer.getBoundingClientRect()
   const startCx = rect.left + rect.width / 2
   const startCy = rect.top + rect.height / 2
-  const endScale = 0.15
-  const endCx = window.innerWidth - DISPATCH_CORNER_INSET_PX - (rect.width * endScale) / 2
-  const endCy = DISPATCH_CORNER_INSET_PX + (rect.height * endScale) / 2
-  return {
-    endTx: endCx - startCx,
-    endTy: endCy - startCy
-  }
+  const { endTx, endTy } = resolveDispatchFlightEndDelta({
+    startCx,
+    startCy,
+    flyerWidth: rect.width,
+    flyerHeight: rect.height,
+    innerWidth: window.innerWidth,
+    outerWidth: window.outerWidth,
+    endScale: DISPATCH_END_SCALE,
+    insetFromWindowRightPx: DOWNLOAD_ICON_INSET_FROM_WINDOW_RIGHT_PX
+  })
+  return { endTx, endTy }
 }
 
 /**
  * 点击「确认导出」：
  * - RM：直接消失不飞，立即触发 confirm
- * - 正常动效（总时长 = medium 250 + panel 200 + slow 300 = 750ms）：
- *   1. 起飞瞬间轻散纸屑 + 落地阴影收缩 + 面单淡出
- *   2. 面板自居中起点按视口右上角重算三段抛物线飞走
+ * - 正常动效：
+ *   1. 起飞瞬间散花 + 落地阴影收缩
+ *   2. 面单 / 标题 / 按钮 / 面板壳 / 遮罩 panel 时长渐隐
+ *   3. 箱子本体：起/顶/终三点连续曲线（~800ms）；easing 只挂整条；末 15% 淡出
  */
 function handleConfirm(): void {
   if (!props.visible || resolvedCurrentRun || !isAwaitingConfirm.value) return
@@ -566,9 +588,9 @@ function handleConfirm(): void {
     return
   }
 
-  const card = cardRef.value
   const svg = svgRef.value
-  if (!card || !svg || typeof card.animate !== 'function') {
+  const assembly = queryPart('parcel-assembly')
+  if (!svg || !assembly || typeof assembly.animate !== 'function') {
     finishOnce('confirmed')
     return
   }
@@ -579,14 +601,13 @@ function handleConfirm(): void {
 
   const easeStd = readEasing('--motion-easing-standard', MOTION_EASING_FALLBACK.standard)
   const easeEmp = readEasing('--motion-easing-emphasized', MOTION_EASING_FALLBACK.emphasized)
+  const easeLinear = readEasing('--motion-easing-linear', MOTION_EASING_FALLBACK.linear)
 
-  const tLift = MOTION_MS.medium // 250ms
-  const tApex = MOTION_MS.panel // 200ms
-  const tDive = MOTION_MS.slow // 300ms
-  const tTotal = tLift + tApex + tDive // 750ms
-  const { endTx, endTy } = resolveDispatchFlightDelta(card)
+  const { endTx, endTy } = resolveDispatchFlightDelta(assembly)
+  const apexTx = endTx * DISPATCH_APEX_X_FRAC
+  const apexTy = endTy * DISPATCH_APEX_Y_FRAC
 
-  // 1. 起飞瞬间轻散档案纸屑（0 -> 250/300ms）
+  // 1. 起飞瞬间轻散档案纸屑
   svg.querySelectorAll<SVGElement>('[data-part="confetti"]').forEach((node, idx) => {
     const spec = CONFETTI_SPECS[idx]
     if (!spec) return
@@ -608,7 +629,7 @@ function handleConfirm(): void {
     )
   })
 
-  // 2. 落地阴影随起飞收缩消散（0 -> 200ms）
+  // 2. 落地阴影随起飞收缩消散
   trackAnim(
     queryPart('ground-shadow'),
     [
@@ -618,64 +639,61 @@ function handleConfirm(): void {
     { delay: 0, duration: MOTION_MS.panel, easing: easeStd }
   )
 
-  // 3. 分置面单轻柔淡出（100ms -> 300ms）
+  // 3. 面单 / 标题 / 按钮 panel 时长渐隐（遮罩与面板壳靠 --dispatching class）
   trackAnim(
     queryPart('waybill'),
     [
       { opacity: 1, transform: 'translate(0px, 0px) scale(1)' },
-      { opacity: 0, transform: 'translate(0px, 8px) scale(0.98)' }
+      { opacity: 0, transform: 'translate(0px, 6px) scale(0.98)' }
     ],
-    { delay: MOTION_MS.fast, duration: MOTION_MS.panel, easing: easeStd }
+    { delay: 0, duration: MOTION_MS.panel, easing: easeStd }
   )
+  const header = cardRef.value?.querySelector<HTMLElement>('.export-parcel-ritual__header')
+  const footer = cardRef.value?.querySelector<HTMLElement>('.export-parcel-ritual__footer')
+  for (const chrome of [header, footer]) {
+    trackAnim(chrome, [{ opacity: 1 }, { opacity: 0 }], {
+      delay: 0,
+      duration: MOTION_MS.panel,
+      easing: easeStd
+    })
+  }
 
-  // 4. 面板自居中 → 视口右上角三段抛物线（单轨 WAAPI，总计 750ms）
+  // 4. 箱子本体：上扬弧直达右上角（Y 单调上升、无过冲回落）；整条 linear；rotate 0→8°
   trackAnim(
-    card,
+    assembly,
     [
       {
         offset: 0,
-        opacity: 1,
-        transform: 'translate(0px, 0px) rotate(0deg) scale(1)',
-        easing: easeEmp
+        transform: 'translate(0px, 0px) rotate(0deg) scale(1)'
       },
       {
-        offset: tLift / tTotal,
-        opacity: 1,
-        transform: `translate(${endTx * 0.18}px, ${endTy * 0.38}px) rotate(-4deg) scale(0.92)`,
-        easing: easeStd
-      },
-      {
-        offset: (tLift + tApex) / tTotal,
-        opacity: 1,
-        transform: `translate(${endTx * 0.32}px, ${endTy * 0.48}px) rotate(2deg) scale(0.84)`,
-        easing: easeStd
-      },
-      {
-        offset: (tLift + tApex + MOTION_MS.fast) / tTotal,
-        opacity: 0.96,
-        transform: `translate(${endTx * 0.48}px, ${endTy * 0.6}px) rotate(5deg) scale(0.74)`,
-        easing: easeStd
-      },
-      {
-        offset: (tLift + tApex + MOTION_MS.panel) / tTotal,
-        opacity: 0.62,
-        transform: `translate(${endTx * 0.72}px, ${endTy * 0.8}px) rotate(9deg) scale(0.46)`,
-        easing: easeStd
+        offset: DISPATCH_APEX_AT,
+        transform: `translate(${apexTx}px, ${apexTy}px) rotate(${DISPATCH_APEX_ROTATE_DEG}deg) scale(${DISPATCH_APEX_SCALE})`
       },
       {
         offset: 1,
-        opacity: 0,
-        transform: `translate(${endTx}px, ${endTy}px) rotate(14deg) scale(0.15)`
+        transform: `translate(${endTx}px, ${endTy}px) rotate(${DISPATCH_END_ROTATE_DEG}deg) scale(${DISPATCH_END_SCALE})`
       }
     ],
-    { delay: 0, duration: tTotal }
+    { delay: 0, duration: DISPATCH_FLIGHT_MS, easing: easeLinear }
+  )
+
+  // 5. opacity 最后 30% 线性淡出（独立轨，关键帧无 easing）
+  trackAnim(
+    assembly,
+    [
+      { offset: 0, opacity: 1 },
+      { offset: DISPATCH_FADE_START, opacity: 1 },
+      { offset: 1, opacity: 0 }
+    ],
+    { delay: 0, duration: DISPATCH_FLIGHT_MS, easing: easeLinear }
   )
 
   scheduleTimeout(() => {
     if (runToken === currentToken) {
       finishOnce('confirmed')
     }
-  }, tTotal)
+  }, DISPATCH_FLIGHT_MS)
 }
 
 /** Esc → 取消；起飞中拦截。遮罩点击由 closedby=closerequest 禁止。 */
@@ -1027,6 +1045,7 @@ onBeforeUnmount(() => {
     <dialog
       ref="dialogRef"
       class="export-parcel-ritual"
+      :class="{ 'export-parcel-ritual--dispatching': isDispatching }"
       closedby="closerequest"
       data-testid="export-parcel-ritual"
       aria-modal="true"
@@ -1037,7 +1056,10 @@ onBeforeUnmount(() => {
       <div
         ref="cardRef"
         class="export-parcel-ritual__panel"
-        :class="{ 'export-parcel-ritual__panel--animating': isAnimating }"
+        :class="{
+          'export-parcel-ritual__panel--animating': isAnimating,
+          'export-parcel-ritual__panel--dispatching': isDispatching
+        }"
         :data-color-scheme="themeAttr"
         :data-phase="phase"
       >
@@ -1726,6 +1748,12 @@ onBeforeUnmount(() => {
 .export-parcel-ritual::backdrop {
   /* 轻遮罩：弱化背景，弱于 AppModal 满幅 scrim */
   background: color-mix(in srgb, var(--overlay-scrim) 48%, transparent);
+  transition: opacity var(--motion-duration-panel) var(--motion-easing-standard);
+}
+
+/* confirm 起飞：遮罩随 panel 时长渐隐；cancel 整窗收尾不走此态 */
+.export-parcel-ritual--dispatching::backdrop {
+  opacity: 0;
 }
 
 .export-parcel-ritual__panel {
@@ -1772,6 +1800,22 @@ onBeforeUnmount(() => {
 .export-parcel-ritual__panel:focus-visible {
   outline: 2px solid var(--focus-ring, var(--epr-accent));
   outline-offset: 2px;
+}
+
+/* confirm 起飞：面板壳透明，只留舞台内箱子飞走 */
+.export-parcel-ritual__panel--dispatching {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  transition:
+    background-color var(--motion-duration-panel) var(--motion-easing-standard),
+    border-color var(--motion-duration-panel) var(--motion-easing-standard),
+    box-shadow var(--motion-duration-panel) var(--motion-easing-standard);
+}
+
+.export-parcel-ritual__panel--dispatching .export-parcel-ritual__header,
+.export-parcel-ritual__panel--dispatching .export-parcel-ritual__footer {
+  pointer-events: none;
 }
 
 .export-parcel-ritual__header {
@@ -1965,6 +2009,11 @@ onBeforeUnmount(() => {
 }
 
 .export-parcel-ritual__panel--animating {
+  will-change: opacity;
+}
+
+/* packing 期面板可有入场变换；dispatch 只飞箱子，面板本身不再 transform */
+.export-parcel-ritual__panel--animating:not(.export-parcel-ritual__panel--dispatching) {
   will-change: transform, opacity;
 }
 

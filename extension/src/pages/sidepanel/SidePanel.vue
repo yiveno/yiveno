@@ -126,6 +126,8 @@ const {
   handleNavigateError,
   openDailyReview,
   handleOpenVaultFromMiss,
+  vaultSessionSaveCount,
+  clearVaultSessionSaveCount,
   handleClearTypeRetry,
   handleSendTurn,
   handleThreadPivotContinue,
@@ -184,10 +186,12 @@ const {
         :session-title="showHeaderFindTitle ? threadFindTitleDisplay : null"
         :session-title-label="null"
         :session-title-aria="showHeaderFindTitle ? threadTitleAria : null"
+        :vault-session-save-count="vaultSessionSaveCount"
         @navigate-error="handleNavigateError"
         @sign-in="() => handlePageHeaderSignIn(handleNavigateError)"
         @open-probe-console="() => handlePageHeaderOpenProbeConsole(handleNavigateError)"
         @new-find="startNewFindSession"
+        @vault-entry-click="clearVaultSessionSaveCount"
       />
       <!-- DEF-16：合法容器（禁 p 包 div）；入口行定高，Portrait 异步挂载不推挤 -->
       <div class="recall-review-entry">
@@ -293,7 +297,12 @@ const {
           @open-behavior-import-settings="handleOpenBehaviorImportSettings"
           @open-ai-settings="handleOpenAiSettings"
           @open-account-settings="handleOpenAccountSettings"
-          @open-vault="handleOpenVaultFromMiss"
+          @open-vault="
+            () => {
+              clearVaultSessionSaveCount()
+              void handleOpenVaultFromMiss()
+            }
+          "
           @start-new-find="startNewFindSession"
           @clear-type-retry="handleClearTypeRetry"
           @request-sign-in="handleRequestSignInFromRecall"

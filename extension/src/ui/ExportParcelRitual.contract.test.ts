@@ -65,20 +65,83 @@ describe('ExportParcelRitual 契约', () => {
     expect(vue).toMatch(/function onDialogCancel[\s\S]*?handleCancel\(\)/)
   })
 
-  it('confirm 自居中飞视口右上角后回调；RM 直达等确认；skip 只定格不下载', () => {
+  it('confirm：壳渐隐 + 只箱子飞右上角；cancel 整窗收尾；RM/skip', () => {
     expect(vue).toContain("finishOnce('confirmed')")
     expect(vue).toContain("emit('confirm')")
     expect(vue).toContain('resolveDispatchFlightDelta')
+    expect(vue).toContain('resolveDispatchFlightEndDelta')
+    expect(vue).toContain("queryPart('parcel-assembly')")
     expect(vue).toContain('getBoundingClientRect')
-    expect(vue).toContain('innerWidth')
-    expect(vue).toContain('DISPATCH_CORNER_INSET_PX')
+    expect(vue).toContain('DOWNLOAD_ICON_INSET_FROM_WINDOW_RIGHT_PX')
+    expect(vue).toContain('resolveDispatchFlightEndDelta')
+    expect(vue).toContain('export-parcel-ritual-flight')
+    expect(vue).toContain('export-parcel-ritual--dispatching')
+    expect(vue).toContain('export-parcel-ritual__panel--dispatching')
+    expect(vue).toContain('MOTION_MS.panel')
+    const confirmBody = vue.match(
+      /function handleConfirm\(\): void \{([\s\S]*?)\n\}\n\n\/\*\* Esc/
+    )?.[1]
+    expect(confirmBody).toBeTruthy()
+    expect(confirmBody).toContain("queryPart('parcel-assembly')")
+    expect(confirmBody).toContain("queryPart('waybill')")
+    expect(confirmBody).toContain('data-part="confetti"')
+    expect(confirmBody).toContain('export-parcel-ritual__header')
+    expect(confirmBody).toContain('export-parcel-ritual__footer')
+    expect(confirmBody).toContain('trackAnim(\n    assembly,')
+    expect(confirmBody).not.toContain('trackAnim(\n    card,')
     expect(vue).not.toContain('translate(194px, -168px)')
+    expect(vue).toContain("finishOnce('cancelled')")
+    const cancelBody = vue.match(/function handleCancel\(\): void \{([\s\S]*?)\n\}/)?.[1]
+    expect(cancelBody).toContain("finishOnce('cancelled')")
+    expect(cancelBody).not.toContain('resolveDispatchFlightDelta')
     expect(vue).toContain('prefersReducedMotion()')
     expect(vue).toMatch(/prefersReducedMotion\(\)[\s\S]{0,80}applySealedReadyState/)
     expect(vue).toContain('handleSkipIntro')
     const skipBody = vue.match(/function handleSkipIntro\(\): void \{([\s\S]*?)\n\}/)?.[1]
     expect(skipBody).toContain('applySealedReadyState()')
     expect(skipBody).not.toContain('finishOnce')
+  })
+
+  it('confirm 飞出：800ms 三点；淡出 85%；endScale 0.35；Y 单调；终点带越界上限', () => {
+    expect(vue).toContain('DISPATCH_FLIGHT_MS = MOTION_MS.slow * 2 + MOTION_MS.panel')
+    expect(vue).toContain('DISPATCH_APEX_AT = 0.4')
+    expect(vue).toContain('DISPATCH_FADE_START = 0.85')
+    expect(vue).toContain('DISPATCH_END_SCALE = 0.35')
+    expect(vue).toContain('DISPATCH_END_ROTATE_DEG = 8')
+    const apexXFrac = Number(vue.match(/DISPATCH_APEX_X_FRAC = (0\.\d+)/)?.[1] ?? NaN)
+    expect(apexXFrac).toBeGreaterThanOrEqual(0.35)
+    expect(apexXFrac).toBeLessThanOrEqual(0.4)
+    const apexYFrac = Number(vue.match(/DISPATCH_APEX_Y_FRAC = (0\.\d+)/)?.[1] ?? NaN)
+    expect(apexYFrac).toBeGreaterThan(0)
+    expect(apexYFrac).toBeLessThan(1)
+    expect(vue).toContain('endTx * DISPATCH_APEX_X_FRAC')
+    expect(vue).toContain('endTy * DISPATCH_APEX_Y_FRAC')
+    expect(vue).toContain('offset: DISPATCH_APEX_AT')
+    expect(vue).toContain('outerWidth')
+    expect(vue).toContain('innerWidth')
+
+    const confirmBody = vue.match(
+      /function handleConfirm\(\): void \{([\s\S]*?)\n\}\n\n\/\*\* Esc/
+    )?.[1]
+    expect(confirmBody).toBeTruthy()
+    expect(confirmBody).toContain('rotate(0deg)')
+    expect(confirmBody).toContain('rotate(${DISPATCH_END_ROTATE_DEG}deg)')
+    expect(confirmBody).not.toMatch(/rotate\(-/)
+    expect(0).toBeLessThan(apexYFrac)
+    expect(apexYFrac).toBeLessThan(1)
+    const assemblyAnims = [
+      ...(confirmBody ?? '').matchAll(
+        /trackAnim\(\s*assembly,\s*(\[[\s\S]*?\])\s*,\s*(\{[\s\S]*?\})\s*\)/g
+      )
+    ]
+    expect(assemblyAnims.length).toBeGreaterThanOrEqual(2)
+    for (const match of assemblyAnims) {
+      const keyframes = match[1] ?? ''
+      const options = match[2] ?? ''
+      expect(keyframes).not.toMatch(/\beasing\s*:/)
+      expect(options).toMatch(/\beasing\s*:/)
+      expect(options).toContain('DISPATCH_FLIGHT_MS')
+    }
   })
 
   it('motion 直引 var(--motion-*)；无本地 --epr-dur/--epr-ease 转发；无 hex 字面量色板', () => {

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   isUiScopedMessage,
   parseChromeBookmarkTreeChangedMessage,
+  parseExcerptCaptureSucceededMessage,
   parseRecallSaneFusionUpdateMessage,
   parseRecallVisibleProgressMessage,
   UI_MESSAGE_SCOPE
@@ -56,6 +57,21 @@ describe('ui-messages', () => {
         scope: UI_MESSAGE_SCOPE,
         type: 'RECALL_SANE_FUSION_UPDATE',
         payload: { progressRequestId: 'req', result: { outcome: 'bogus', alsoPossible: [] } }
+      })
+    ).toBeNull()
+  })
+
+  it('解析 EXCERPT_CAPTURE_SUCCEEDED', () => {
+    expect(
+      parseExcerptCaptureSucceededMessage({
+        scope: UI_MESSAGE_SCOPE,
+        type: 'EXCERPT_CAPTURE_SUCCEEDED'
+      })
+    ).toEqual({ scope: 'ui', type: 'EXCERPT_CAPTURE_SUCCEEDED' })
+    expect(
+      parseExcerptCaptureSucceededMessage({
+        scope: 'background',
+        type: 'EXCERPT_CAPTURE_SUCCEEDED'
       })
     ).toBeNull()
   })

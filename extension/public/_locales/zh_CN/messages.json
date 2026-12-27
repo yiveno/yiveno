@@ -77,6 +77,15 @@
   "nav_vault": {
     "message": "金库"
   },
+  "nav_vault_session_saves": {
+    "message": "金库 · 新增 $1",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
   "nav_settings": {
     "message": "设置"
   },
@@ -118,6 +127,21 @@
   },
   "selection_toolbar_saved_duplicate": {
     "message": "已经保存过了"
+  },
+  "selection_toolbar_save_ritual_confirm": {
+    "message": "已保存"
+  },
+  "selection_toolbar_save_ritual_confirm_count": {
+    "message": "已保存 · $1",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "selection_toolbar_save_ritual_failed": {
+    "message": "未保存 · 可重试"
   },
   "region_capture_hint": {
     "message": "拖动框住要保存的内容，Esc 取消"

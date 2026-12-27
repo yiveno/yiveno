@@ -3,6 +3,7 @@
  */
 
 import { isCodedError } from '@/core/common/coded-error'
+import { formatLocalCalendarDay } from '@/core/common/format-local-calendar-day'
 import { buildZipStore } from '@/core/common/zip-store'
 import { loadReadyMediaAssetsForZip } from '@/application/capture/export-ready-media-assets'
 import { memoryItemService } from '@/application/memory/memory-item-service'
@@ -135,7 +136,8 @@ export async function exportDetailExport(ids: string[]): Promise<DetailExportRes
 
     const markdown = renderDetailExportMarkdown(downloadPack)
     const clipboardMarkdown = renderDetailExportMarkdown(clipboardPack)
-    const dateIsoDay = new Date().toISOString().slice(0, 10)
+    // 与面单同一本地日历日函数（禁 toISOString UTC 日戳）
+    const dateIsoDay = formatLocalCalendarDay(new Date())
     const singleExcerpt = pack.items.length === 1 ? pack.items[0] : null
     const titlePart =
       singleExcerpt?.type === 'text_excerpt'

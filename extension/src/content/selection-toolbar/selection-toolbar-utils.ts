@@ -2,6 +2,7 @@
 import { remainingEchoCollapseMs } from '@/core/recall/capture-echo-ui'
 import { extractRichSelectionFromSelection } from '@/core/capture/extract-rich-selection'
 import { extractSelectionContextOnPage } from '@/infrastructure/browser/selection-context-page'
+import { setHighlightSaveRitualThemeIfMounted } from '@/content/selection-toolbar/highlight-save-ritual'
 import { resolveSelectionAnchorRect } from '@/content/selection-toolbar/selection-toolbar-logic'
 import {
   readAccentPreference,
@@ -210,14 +211,15 @@ fns.resolveCaptureForSave = function resolveCaptureForSave(): PendingSelectionCa
 
 /** 把缓存的颜色模式与 Accent 写到划词 host（已挂载时）。 */
 fns.applyCachedAppearanceToToolbarHost = function applyCachedAppearanceToToolbarHost(): void {
-  if (!toolbarState.hostElement) {
-    return
+  const scheme = resolveSelectionToolbarColorScheme({
+    colorModePreference: toolbarState.colorModePreference
+  })
+  if (toolbarState.hostElement) {
+    applyColorSchemeToElement(toolbarState.hostElement, scheme)
+    applyAccentPreferenceToElement(toolbarState.hostElement, toolbarState.accentPreference)
   }
-  applyColorSchemeToElement(
-    toolbarState.hostElement,
-    resolveSelectionToolbarColorScheme({ colorModePreference: toolbarState.colorModePreference })
-  )
-  applyAccentPreferenceToElement(toolbarState.hostElement, toolbarState.accentPreference)
+  // 入账仪式层跟随同一外观偏好（已挂载才同步，不提前注入）
+  setHighlightSaveRitualThemeIfMounted(scheme === 'dark' ? 'dark' : 'light')
 }
 
 fns.refreshToolbarEnabledFromStorage =

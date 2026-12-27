@@ -80,6 +80,10 @@ export type SidepanelLifecycleParts = {
     recallTelemetry: { clearActiveTask: () => void }
     bumpRecallRequestIdOnUnmount: () => void
   }
+  vaultBadge: {
+    handleExcerptCaptureSucceededPush: (message: unknown) => void
+    clearVaultSessionSaveCount: () => void
+  }
   refreshEmptyVaultCloudSync: () => void | Promise<void>
 }
 
@@ -96,6 +100,7 @@ export function bindSidepanelPageLifecycle(parts: SidepanelLifecycleParts): void
     voice,
     geometry,
     recall,
+    vaultBadge,
     refreshEmptyVaultCloudSync
   } = parts
 
@@ -155,6 +160,7 @@ export function bindSidepanelPageLifecycle(parts: SidepanelLifecycleParts): void
     sidePanelUnmountedBox.current = false
     chrome.runtime.onMessage.addListener(recall.handleRecallVisibleProgressPush)
     chrome.runtime.onMessage.addListener(recall.handleRecallSaneFusionUpdatePush)
+    chrome.runtime.onMessage.addListener(vaultBadge.handleExcerptCaptureSucceededPush)
     chrome.storage.onChanged.addListener(handleSidePanelStorageChanged)
     geometry.syncBrowserOnlineFromEnvironment()
     stopBrowserOnline = subscribeBrowserOnline(online => {
@@ -231,9 +237,11 @@ export function bindSidepanelPageLifecycle(parts: SidepanelLifecycleParts): void
     sidePanelUnmountedBox.current = true
     chrome.runtime.onMessage.removeListener(recall.handleRecallVisibleProgressPush)
     chrome.runtime.onMessage.removeListener(recall.handleRecallSaneFusionUpdatePush)
+    chrome.runtime.onMessage.removeListener(vaultBadge.handleExcerptCaptureSucceededPush)
     chrome.storage.onChanged.removeListener(handleSidePanelStorageChanged)
     identity.clearCaptchaRetryTimer()
     recall.clearRecallVisibleProgressUi()
+    vaultBadge.clearVaultSessionSaveCount()
     coldStart.clearColdStartPostReleaseBannerExpiry()
     void recall.handlePanelCloseOutcome()
     recall.recallTelemetry.clearActiveTask()

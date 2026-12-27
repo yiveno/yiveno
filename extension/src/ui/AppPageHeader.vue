@@ -18,6 +18,7 @@ import { t } from '@/infrastructure/i18n/t'
 import AppAccountIdentityChip from '@/ui/AppAccountIdentityChip.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
+import AppVaultSessionBadge from '@/ui/AppVaultSessionBadge.vue'
 
 defineOptions({ name: 'AppPageHeader' })
 
@@ -56,6 +57,11 @@ const props = withDefaults(
      * 关时仍保留独立账号头像入口；Pro 头像渐变环不受本开关影响。
      */
     showIdentityChip?: boolean
+    /**
+     * Side Panel 本展开会话划选保存成功条数；>0 时金库 icon 右下角 +N。
+     * 其它页保持 0。
+     */
+    vaultSessionSaveCount?: number
   }>(),
   {
     current: 'none',
@@ -67,7 +73,8 @@ const props = withDefaults(
     sessionTitleLabel: null,
     sessionTitleAria: null,
     titleHeading: false,
-    showIdentityChip: true
+    showIdentityChip: true,
+    vaultSessionSaveCount: 0
   }
 )
 
@@ -80,6 +87,8 @@ const emit = defineEmits<{
   signIn: []
   /** DEV 打开探针台：父级动态 import（ui 不直连 debug）。 */
   openProbeConsole: []
+  /** 点击金库入口（打开前）；Side Panel 用以清零会话角标。 */
+  vaultEntryClick: []
 }>()
 
 const signedIn = ref(false)
@@ -216,7 +225,16 @@ async function hydrateIdentityFromLocalStorage(): Promise<void> {
   }
 }
 
+const vaultButtonLabel = computed(() => {
+  const n = Math.max(0, Math.trunc(props.vaultSessionSaveCount))
+  if (n <= 0) {
+    return t('nav_vault')
+  }
+  return t('nav_vault_session_saves', [String(n)])
+})
+
 async function handleOpenVault() {
+  emit('vaultEntryClick')
   try {
     await openExtensionVaultPage()
   } catch {
@@ -394,14 +412,17 @@ onUnmounted(() => {
               <AppIcon v-else name="account_circle" size="22px" />
             </span>
           </AppIconButton>
-          <AppIconButton
-            v-if="showVault"
-            :title="t('nav_vault')"
-            :aria-label="t('nav_vault')"
-            @click="handleOpenVault"
-          >
-            <AppIcon name="library_books" size="22px" />
-          </AppIconButton>
+          <span v-if="showVault" class="app-page-header__vault-wrap">
+            <AppIconButton
+              :title="vaultButtonLabel"
+              :aria-label="vaultButtonLabel"
+              data-testid="app-page-header-vault"
+              @click="handleOpenVault"
+            >
+              <AppIcon name="library_books" size="22px" />
+            </AppIconButton>
+            <AppVaultSessionBadge :count="vaultSessionSaveCount" />
+          </span>
           <AppIconButton
             v-if="showSettings"
             :title="t('nav_settings')"
@@ -559,6 +580,14 @@ onUnmounted(() => {
   flex-shrink: 0;
   align-items: center;
   gap: 0;
+}
+
+/* 金库入口：角标叠右下角，不占工具行宽 */
+.app-page-header__vault-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  overflow: visible;
 }
 
 /* 操作组与导航组之间留一小段，组内仍叠热区 */

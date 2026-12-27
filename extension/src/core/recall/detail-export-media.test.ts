@@ -75,4 +75,14 @@ describe('detail-export-media', () => {
       'abcdef0123456789.webp'
     )
   })
+
+  it('下载文件名日戳位接入本地日历日（与面单同形 YYYY-MM-DD）', () => {
+    const localDay = '2026-12-28'
+    expect(buildDetailExportDownloadFileName({ format: 'json', dateIsoDay: localDay })).toBe(
+      `yiveno-detail-export-${localDay}.json`
+    )
+    expect(buildDetailExportDownloadFileName({ format: 'md', dateIsoDay: localDay })).toContain(
+      localDay
+    )
+  })
 })

@@ -2,6 +2,7 @@
  * 导出包裹标签字段：条数 / 大小 / 日期 / 校验（短校验，非安全哈希）。
  */
 
+import { formatLocalCalendarDay } from '@/core/common/format-local-calendar-day'
 import { t } from '@/infrastructure/i18n/t'
 
 /** 宿主经 t() 注入的闭集文案（禁组件内硬编码产品句） */
@@ -42,16 +43,9 @@ export function formatExportParcelByteSize(byteLength: number): string {
   return `${mb.toFixed(1)} MB`
 }
 
-/** 标签日期：YYYY-MM-DD（本地时区日历日）。 */
+/** 面单日期：YYYY-MM-DD（本地时区；与下载文件名共用 formatLocalCalendarDay）。 */
 export function formatExportParcelDate(isoOrDate: string | Date): string {
-  const d = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate
-  if (Number.isNaN(d.getTime())) {
-    return '----.--.--'
-  }
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
+  return formatLocalCalendarDay(isoOrDate)
 }
 
 export type ExportParcelRitualLabel = {

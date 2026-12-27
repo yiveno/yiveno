@@ -67,11 +67,15 @@ describe('selection-toolbar Batch E 契约', () => {
     expect(mainSource).toContain('saved-region-thumb-slot')
     expect(mainSource).toContain('region-confirm-thumb-slot')
 
-    // 普通保存：只开存后窗口 + 状态条；卡片仅框选路径 openSavedCardPanel
+    // 划选：入账仪式；框选：状态条 + 卡片 openSavedCardPanel
     expect(mainSource).toContain('savedFeedbackWindowOpen = true')
+    expect(mainSource).toContain('getHighlightSaveRitualController')
     expect(mainSource).toContain('if (regionPreviewDataUrl || undoItemId)')
     expect(mainSource).toContain('openSavedCardPanel({')
     expect(mainSource).toContain('scheduleHideToolbar(SAVED_FEEDBACK_HIDE_MS)')
+    // 划选成功路径禁旧 status 保存 toast
+    expect(mainSource).toContain('useRitual')
+    expect(mainSource).toMatch(/useRitual[\s\S]*?ritual\.play\(/)
     // AUD-13：已保存面板 pointerenter/focusin 停表 + remainingMs 续计
     expect(mainSource).toContain('pauseHideTimer')
     expect(mainSource).toContain('resumeHideTimer')

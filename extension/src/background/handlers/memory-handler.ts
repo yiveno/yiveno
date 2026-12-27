@@ -57,6 +57,7 @@ import {
 } from '@/application/memory/excerpt-media-repair-service'
 import { requestMemoryTitleComplete } from '@/infrastructure/ai/memory-title-api-client'
 import { flashActionBadge } from '@/infrastructure/browser/action-badge'
+import { notifyExcerptCaptureSucceeded } from '@/infrastructure/messaging/notify-excerpt-capture-succeeded'
 import { normalizeManualTextExcerpt } from '@/core/capture/manual-text-excerpt'
 import { isSavablePageUrl } from '@/infrastructure/browser/active-tab-reader'
 import { captureVisibleTabRegionJpeg } from '@/infrastructure/browser/capture-visible-tab-jpeg'
@@ -255,6 +256,7 @@ export async function handleCaptureTextExcerpt(
     )
     if (!duplicate) {
       void flashActionBadge('success')
+      notifyExcerptCaptureSucceeded()
       void bumpExcerptCaptureCount().catch(error => {
         logger.warn('Capture', '摘录计数更新失败', error)
       })

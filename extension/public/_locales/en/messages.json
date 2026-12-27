@@ -77,6 +77,15 @@
   "nav_vault": {
     "message": "Vault"
   },
+  "nav_vault_session_saves": {
+    "message": "Vault · $1 new",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
   "nav_settings": {
     "message": "Settings"
   },
@@ -118,6 +127,21 @@
   },
   "selection_toolbar_saved_duplicate": {
     "message": "Already saved to Yiveno"
+  },
+  "selection_toolbar_save_ritual_confirm": {
+    "message": "Saved"
+  },
+  "selection_toolbar_save_ritual_confirm_count": {
+    "message": "Saved · $1",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "selection_toolbar_save_ritual_failed": {
+    "message": "Not saved · Retry"
   },
   "region_capture_hint": {
     "message": "Drag to frame what to save. Esc to cancel."
