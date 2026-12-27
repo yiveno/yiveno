@@ -1045,9 +1045,11 @@ export function minDistinctiveCompactHitsForStrongDelivery(
 }
 
 /**
- * bridge 强出口 / 低 cos 双桥通道紧凑命中下限（纠错十七 · 与 content 对称缺席覆盖）。
- * nDoc≥30 且 |D_b|≥3 且 absent_b≥2 → max(2, ceil(|D_b|/2), absent_b+1)；
- * absent_b≤1 → 维持 2。仅依赖 df/nDoc/absent，零词表特判。
+ * bridge 强出口 / 低 cos 双桥通道紧凑命中下限（纠错十七 / 十八）。
+ * 抬升仅混合缺席（contentAbsent≥2 且非全员缺席）：nDoc≥30∧|D_b|≥3∧absent_b≥2
+ * → max(2, ceil(|D_b|/2), absent_b+1)。
+ * 纯跨语言（allContentDistinctiveAbsent）或 absent_b≤1 → 维持 2。
+ * 仅依赖 df/nDoc/absent + content 缺席形态，零词表特判。
  */
 export function minDistinctiveBridgeCompactHitsForStrongDelivery(
   bridgeTerms: readonly string[],
@@ -1055,9 +1057,14 @@ export function minDistinctiveBridgeCompactHitsForStrongDelivery(
     termDocumentFrequency?: ReadonlyMap<string, number>
     corpusDocumentCount?: number
     contentAbsentDistinctiveCount?: number
+    /** content 区分核全员缺席（纯跨语言）；为真时不抬 minBridgeHits */
+    allContentDistinctiveAbsent?: boolean
   }
 ): number {
-  void options?.contentAbsentDistinctiveCount
+  // 纯跨语言：bridge 是唯一证据，不因跑偏词 absent_b≥2 抬门槛（纠错十八）
+  if (options?.allContentDistinctiveAbsent === true) {
+    return 2
+  }
   const nDoc = options?.corpusDocumentCount ?? 0
   const meta = computeDistinctiveContentMeta(bridgeTerms, {
     ...(options?.termDocumentFrequency
@@ -1070,7 +1077,11 @@ export function minDistinctiveBridgeCompactHitsForStrongDelivery(
   if (meta.absentDistinctiveCount <= 1) {
     return 2
   }
+  // 抬升只绑混合缺席：须显式 contentAbsent≥2 且 allContentDistinctiveAbsent===false
+  const contentAbsent = options?.contentAbsentDistinctiveCount ?? 0
+  const mixedAbsence = contentAbsent >= 2 && options?.allContentDistinctiveAbsent === false
   if (
+    mixedAbsence &&
     nDoc >= CONTENT_TERM_COVERAGE_MIN_CORPUS &&
     meta.distinctiveTotalCount >= 3 &&
     meta.absentDistinctiveCount >= 2
@@ -1367,7 +1378,8 @@ export function resolveLowCosCorroboratedDeliveryGateOutcome(
         : counts.distinctiveBridgeCompactHitCount
   const minBridgeHits = minDistinctiveBridgeCompactHitsForStrongDelivery(bridge, {
     ...distinctivenessOpts,
-    contentAbsentDistinctiveCount: contentAbsent
+    contentAbsentDistinctiveCount: contentAbsent,
+    allContentDistinctiveAbsent: allContentAbsent
   })
   const channelContentTitle =
     counts.distinctiveCompactHitCount >= minContentHits &&
@@ -1480,7 +1492,8 @@ export function resolveStrongDeliveryGateOutcome(
   }
   const minBridgeHits = minDistinctiveBridgeCompactHitsForStrongDelivery(bridge, {
     ...distinctivenessOpts,
-    contentAbsentDistinctiveCount: contentAbsent
+    contentAbsentDistinctiveCount: contentAbsent,
+    allContentDistinctiveAbsent: allContentAbsent
   })
   if (bridgeCompact >= minBridgeHits) {
     return { pass: true, gateOutcome: 'pass_strong_bridge_dual_compact' }

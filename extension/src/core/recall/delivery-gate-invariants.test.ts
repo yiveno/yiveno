@@ -1558,8 +1558,8 @@ describe('纠错七 · bridge 出口 / 子体裁空保留 / Lyria / fit / 覆盖
     expect(result.topPick?.item.id).toBe(hit.id)
   })
 
-  it('FZ-04：英文黎曼书签；发散 bridge 含 ≥2 个 df=0 词；标题须凑满 minBridgeHits', () => {
-    // 纠错十七：absent_b≥2 抬 minBridgeHits；双撞不够，须标题再盖第三区分桥
+  it('FZ-04：英文黎曼书签；发散 bridge 含 ≥2 个 df=0 词；纯跨语言双桥仍过', () => {
+    // 纠错十八：全员缺席不因 absent_b≥2 抬 minBridgeHits；双撞即可
     const hit = bookmark({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a2',
       title: 'Riemann hypothesis primer number theory',
@@ -1580,11 +1580,19 @@ describe('纠错七 · bridge 出口 / 子体裁空保留 / Lyria / fit / 覆盖
     expect(termDocumentFrequency.get('riemann') ?? 0).toBeGreaterThan(0)
     expect(termDocumentFrequency.get('hypothesis') ?? 0).toBeGreaterThan(0)
     expect(
-      minDistinctiveBridgeCompactHitsForStrongDelivery(bridgeTerms, {
+      allDistinctiveContentTermsAbsentInCorpus(contentTerms, {
         termDocumentFrequency,
         corpusDocumentCount
       })
-    ).toBeGreaterThanOrEqual(3)
+    ).toBe(true)
+    expect(
+      minDistinctiveBridgeCompactHitsForStrongDelivery(bridgeTerms, {
+        termDocumentFrequency,
+        corpusDocumentCount,
+        contentAbsentDistinctiveCount: 3,
+        allContentDistinctiveAbsent: true
+      })
+    ).toBe(2)
     expect(
       itemHasStrongDeliveryCorroboration(hit, contentTerms, undefined, {
         bridgeTerms,
@@ -2516,17 +2524,23 @@ describe('纠错十二 · 交付门 / 回填 v14 / 云 pull scrub', () => {
     })
     const corpus = [...fillers, target]
     const contentTerms = ['冰岛', '火山', '喷发']
-    // 纠错十七：bridge 侧 absent 覆盖抬门槛；标题三核须够 minBridgeHits
+    // 纠错十八：纯跨语言全员缺席不抬 minBridgeHits；双桥标题过
     const bridgeMany = ['aurora', 'expedition', 'polar', 'arctic', 'glacier']
     const dfPack = buildContentTermDocumentFrequency(corpus, contentTerms, bridgeMany)
     expect(dfPack.corpusDocumentCount).toBe(100)
+    expect(
+      allDistinctiveContentTermsAbsentInCorpus(contentTerms, {
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount
+      })
+    ).toBe(true)
     const minBridge = minDistinctiveBridgeCompactHitsForStrongDelivery(bridgeMany, {
       termDocumentFrequency: dfPack.termDocumentFrequency,
       corpusDocumentCount: dfPack.corpusDocumentCount,
-      contentAbsentDistinctiveCount: 3
+      contentAbsentDistinctiveCount: 3,
+      allContentDistinctiveAbsent: true
     })
-    expect(minBridge).toBeGreaterThanOrEqual(2)
-    expect(minBridge).toBeLessThanOrEqual(3)
+    expect(minBridge).toBe(2)
     expect(
       itemHasStrongDeliveryCorroboration(target, contentTerms, undefined, {
         bridgeTerms: bridgeMany,
@@ -3612,6 +3626,237 @@ describe('纠错十七 · 长正文区分核 / bridge 缺席覆盖 / gateOutcome
           corpusDocumentCount: dfPack.corpusDocumentCount
         })
       ).toBe(false)
+    }
+  })
+})
+
+describe('纠错十八 · 纯跨语言不抬 minBridgeHits / 混合缺席维持', () => {
+  const fillers = (offset: number, count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      bookmark({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-${(offset + i).toString(16).padStart(12, '0')}`,
+        title: `filler ${offset + i}`,
+        url: `https://example.com/f18-${offset + i}`
+      })
+    )
+
+  function companionNoise(offset: number, terms: string[], eachDf: number) {
+    const out: MemoryItem[] = []
+    let i = 0
+    for (const term of terms) {
+      for (let d = 0; d < eachDf; d += 1) {
+        out.push(
+          bookmark({
+            id: `aaaaaaaa-aaaa-4aaa-8aaa-${(offset + i).toString(16).padStart(12, '0')}`,
+            title: `noise ${term} ${d}`,
+            url: `https://example.com/noise18-${offset + i}`
+          })
+        )
+        i += 1
+      }
+    }
+    return out
+  }
+
+  function runDualNDoc(
+    target: MemoryItem,
+    contentTerms: string[],
+    bridgeTerms: string[],
+    extraCorpus: MemoryItem[] = [],
+    opts?: { strongSemantic?: boolean; cosine?: number }
+  ) {
+    const out: Array<{
+      nDoc: number
+      strong: ReturnType<typeof resolveStrongDeliveryGateOutcome>
+      lowCos: ReturnType<typeof resolveLowCosCorroboratedDeliveryGateOutcome> | null
+      dfPack: ReturnType<typeof buildContentTermDocumentFrequency>
+      minBridgeHits: number
+      allContentAbsent: boolean
+    }> = []
+    for (const nDoc of [68, 5000] as const) {
+      const extras = extraCorpus
+      const fillerCount = Math.max(0, nDoc - 1 - extras.length)
+      const corpus = [...fillers(0x1800 + nDoc, fillerCount), ...extras, target]
+      expect(corpus.length).toBe(nDoc)
+      const dfPack = buildContentTermDocumentFrequency(corpus, contentTerms, bridgeTerms)
+      const allContentAbsent = allDistinctiveContentTermsAbsentInCorpus(contentTerms, {
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount
+      })
+      const contentMeta = computeDistinctiveContentMeta(contentTerms, {
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount
+      })
+      const corroborationOpts = {
+        bridgeTerms,
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount,
+        ...(opts?.strongSemantic ? { strongSemanticItemIds: new Set([target.id]) } : {})
+      }
+      out.push({
+        nDoc,
+        dfPack,
+        allContentAbsent,
+        minBridgeHits: minDistinctiveBridgeCompactHitsForStrongDelivery(bridgeTerms, {
+          termDocumentFrequency: dfPack.termDocumentFrequency,
+          corpusDocumentCount: dfPack.corpusDocumentCount,
+          contentAbsentDistinctiveCount: contentMeta.absentDistinctiveCount,
+          allContentDistinctiveAbsent: allContentAbsent
+        }),
+        strong: resolveStrongDeliveryGateOutcome(
+          target,
+          contentTerms,
+          undefined,
+          corroborationOpts
+        ),
+        lowCos:
+          opts?.cosine != null
+            ? resolveLowCosCorroboratedDeliveryGateOutcome(
+                target,
+                contentTerms,
+                opts.cosine,
+                0.45,
+                corroborationOpts
+              )
+            : null
+      })
+    }
+    return out
+  }
+
+  it('蚂蚁全缺席 + bridge absent_b≥2：双桥放行 · gateOutcome 精确', () => {
+    // 真机蚂蚁动画：content 纯跨语言全缺席；bridge 含跑偏 df=0 词；标题仅双核
+    // 旧抬门槛 max(2,ceil,absent+1)≥3 会误杀；纠错十八维持 minBridgeHits=2
+    const ant = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1801',
+      title: 'Ant colony field notes',
+      text: 'Short body'
+    })
+    const contentTerms = ['蚂蚁', '群落', '分工']
+    const bridgeTerms = ['ant', 'colony', 'cooperation', 'manifold', 'topology']
+    for (const row of runDualNDoc(ant, contentTerms, bridgeTerms)) {
+      expect(row.allContentAbsent, `nDoc=${row.nDoc}`).toBe(true)
+      expect(row.dfPack.termDocumentFrequency.get('蚂蚁') ?? 0).toBe(0)
+      expect(row.dfPack.termDocumentFrequency.get('cooperation') ?? 0).toBe(0)
+      expect(row.dfPack.termDocumentFrequency.get('manifold') ?? 0).toBe(0)
+      expect(row.dfPack.termDocumentFrequency.get('topology') ?? 0).toBe(0)
+      expect(row.dfPack.termDocumentFrequency.get('ant') ?? 0).toBeGreaterThan(0)
+      const bridgeMeta = computeDistinctiveContentMeta(bridgeTerms, {
+        termDocumentFrequency: row.dfPack.termDocumentFrequency,
+        corpusDocumentCount: row.dfPack.corpusDocumentCount
+      })
+      expect(bridgeMeta.absentDistinctiveCount).toBeGreaterThanOrEqual(2)
+      expect(bridgeMeta.distinctiveTotalCount).toBeGreaterThanOrEqual(3)
+      // 旧公式会抬到 ≥3；双桥标题不够 → 误杀
+      const raisedIfMixed = Math.max(
+        2,
+        Math.ceil(bridgeMeta.distinctiveTotalCount / 2),
+        bridgeMeta.absentDistinctiveCount + 1
+      )
+      expect(raisedIfMixed).toBeGreaterThan(2)
+      expect(row.minBridgeHits).toBe(2)
+      expect(row.strong.pass, `nDoc=${row.nDoc}`).toBe(true)
+      expect(row.strong.gateOutcome).toBe('pass_strong_bridge_dual_compact')
+    }
+  })
+
+  it('NEG-07 混合缺席双桥：标题仅伴随 · cos 0.3988 与 0.50 仍拦', () => {
+    const weak = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1802',
+      title: 'prediction model overview notes',
+      text: 'Short body without cores.'
+    })
+    const contentTerms = ['冰岛', '火山', '喷发', '预测', '模型']
+    const bridgeTerms = ['iceland', 'volcano', 'eruption', 'prediction', 'model']
+    const companions = companionNoise(0x1820, ['prediction', 'model', '预测', '模型'], 2)
+    for (const cosine of [0.3988, 0.5] as const) {
+      for (const row of runDualNDoc(weak, contentTerms, bridgeTerms, companions, {
+        cosine,
+        strongSemantic: true
+      })) {
+        expect(row.allContentAbsent, `nDoc=${row.nDoc}`).toBe(false)
+        expect(row.minBridgeHits).toBeGreaterThan(2)
+        expect(row.strong.pass, `nDoc=${row.nDoc}`).toBe(false)
+        expect(row.strong.gateOutcome).toBe('drop_weak_bridge_absent_multi')
+        if (cosine < 0.45) {
+          expect(row.lowCos?.pass, `nDoc=${row.nDoc} cos=${cosine}`).toBe(false)
+          expect(row.lowCos?.gateOutcome).toBe('drop_low_cos_no_channel')
+        } else {
+          expect(row.lowCos?.pass, `nDoc=${row.nDoc} cos=${cosine} 高于地板`).toBe(true)
+        }
+      }
+    }
+  })
+
+  it('NEG-07 混合缺席长正文：通用词共现窗 · cos 0.3988 与 0.50 仍拦', () => {
+    const weak = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1803',
+      title: '记忆模型文本报道摘要',
+      text: [
+        'A long diary about packing lists, weather apps, museum tickets, and weekend plans. ',
+        'Someone mentioned 预测模型 in a footnote while describing architecture notes. ',
+        'The rest of the page is about grocery shopping, laundry, hobbies and transit only. ',
+        'x'.repeat(80)
+      ].join('')
+    })
+    const contentTerms = ['冰岛', '火山', '喷发', '预测', '模型']
+    const companions = companionNoise(0x1830, ['预测', '模型'], 2)
+    for (const cosine of [0.3988, 0.5] as const) {
+      for (const row of runDualNDoc(weak, contentTerms, [], companions, { cosine })) {
+        expect(row.allContentAbsent, `nDoc=${row.nDoc}`).toBe(false)
+        expect(row.strong.pass, `nDoc=${row.nDoc} strong`).toBe(false)
+        expect(
+          longBodyExactMultiContentPhraseHit(weak, contentTerms, {
+            termDocumentFrequency: row.dfPack.termDocumentFrequency,
+            corpusDocumentCount: row.dfPack.corpusDocumentCount
+          })
+        ).toBe(false)
+        if (cosine < 0.45) {
+          expect(row.lowCos?.pass, `nDoc=${row.nDoc} cos=${cosine}`).toBe(false)
+          expect(row.lowCos?.gateOutcome).toBe('drop_low_cos_no_channel')
+        } else {
+          expect(row.lowCos?.pass, `nDoc=${row.nDoc} cos=${cosine} 高于地板`).toBe(true)
+        }
+      }
+    }
+  })
+
+  it('异域换库对偶：混合缺席拦 / 全缺席跨语言放行', () => {
+    const contentMixed = ['南极', '科考站', '企鹅', '模型', '预测']
+    const companions = companionNoise(0x1840, ['模型', '预测'], 2)
+
+    const mixedHit = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1804',
+      title: 'prediction model weekly digest',
+      text: 'Short body without polar cores.'
+    })
+    const bridgeMixed = ['antarctica', 'station', 'penguin', 'prediction', 'model']
+    for (const row of runDualNDoc(mixedHit, contentMixed, bridgeMixed, companions, {
+      strongSemantic: true
+    })) {
+      expect(row.allContentAbsent, `nDoc=${row.nDoc} mixed`).toBe(false)
+      expect(row.minBridgeHits).toBeGreaterThan(2)
+      expect(row.strong.pass).toBe(false)
+      expect(row.strong.gateOutcome).toBe('drop_weak_bridge_absent_multi')
+    }
+
+    // 标题仅双桥：在旧抬门槛下不够；全缺席跨语言仍放行
+    const pureHit = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1805',
+      title: 'Antarctica station field log',
+      text: 'Short'
+    })
+    const contentPure = ['南极', '科考站', '企鹅']
+    const bridgePure = ['antarctica', 'station', 'penguin', 'manifold', 'topology']
+    for (const row of runDualNDoc(pureHit, contentPure, bridgePure, [], {
+      strongSemantic: true
+    })) {
+      expect(row.allContentAbsent, `nDoc=${row.nDoc} pure`).toBe(true)
+      expect(row.dfPack.termDocumentFrequency.get('penguin') ?? 0).toBe(0)
+      expect(row.dfPack.termDocumentFrequency.get('manifold') ?? 0).toBe(0)
+      expect(row.minBridgeHits).toBe(2)
+      expect(row.strong.pass).toBe(true)
+      expect(row.strong.gateOutcome).toBe('pass_strong_bridge_dual_compact')
     }
   })
 })
