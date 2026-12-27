@@ -2,6 +2,10 @@
  * publishable-single-source：派生来源 / 格式门 / target 必需集。
  */
 
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
 import { describe, expect, test } from 'bun:test'
 
 import { DEV_KEYCHAIN_KEYS, KEY_META, WRANGLER_PUBLIC_AUTHORITY_KEYS } from './env-manifest.mjs'
@@ -12,6 +16,8 @@ import {
   hasWrappedQuotes,
   isPublishableAnonKey
 } from './env-publishable-authority.mjs'
+
+const scriptDir = dirname(fileURLToPath(import.meta.url))
 
 describe('publishable-single-source', () => {
   test('派生来源=toml：authority 元数据 + apply 覆盖源/钥匙串值', () => {
@@ -94,5 +100,15 @@ describe('publishable-single-source', () => {
 
     const all = getRequiredKeysForTarget('all')
     expect(all).toContain('SUPABASE_SERVICE_ROLE_KEY')
+  })
+
+  test('run-worker-dev：publishable 读 toml，缺真密钥才走钥匙串 ERR', () => {
+    const source = readFileSync(join(scriptDir, 'run-worker-dev.mjs'), 'utf8')
+    expect(source).toContain('applyWranglerPublicAuthority')
+    expect(source).toContain('parseWranglerTopVars')
+    expect(source).toContain('WRANGLER_PUBLIC_AUTHORITY_KEYS')
+    expect(source).toContain('formatDevKeychainMissingMessage(missingSecrets)')
+    expect(source).not.toMatch(/formatDevKeychainMissingMessage\(\s*missingRequired\s*\)/)
+    expect(source).toMatch(/worker\/wrangler\.toml \[vars\] 缺少公开键/)
   })
 })
