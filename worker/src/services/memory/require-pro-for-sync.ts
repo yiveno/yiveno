@@ -5,10 +5,15 @@
 import { isSupabaseDataAccessError } from '../../data-access/supabase'
 import type { Env } from '../../types/env'
 import { isActiveProUser } from '../ai/require-pro-user'
+import { resolveSubscriptionStatusFailedReasonCode } from '../billing/subscription-status-failed'
 
 export type DenyUnlessActiveProResult =
   | { error: 'pro_required'; status: 403 } // 确定性非 Pro
-  | { error: 'subscription_status_failed'; status: 503 } // 订阅查询基础设施失败（勿折 Free）
+  | {
+      error: 'subscription_status_failed'
+      status: 503
+      reasonCode: string
+    } // 订阅查询基础设施失败（勿折 Free）
   | null
 
 /**
@@ -27,7 +32,11 @@ export async function denyUnlessActivePro(
     return null
   } catch (err) {
     if (isSupabaseDataAccessError(err)) {
-      return { error: 'subscription_status_failed', status: 503 }
+      return {
+        error: 'subscription_status_failed',
+        status: 503,
+        reasonCode: resolveSubscriptionStatusFailedReasonCode(err)
+      }
     }
     throw err
   }

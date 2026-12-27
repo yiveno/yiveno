@@ -24,6 +24,7 @@ import {
 } from '../services/ai/hosted-quota-response'
 import { isSupabaseDataAccessError } from '../data-access/supabase'
 import { isActiveProUser } from '../services/ai/require-pro-user'
+import { subscriptionStatusFailedBody } from '../services/billing/subscription-status-failed'
 import {
   commitTrialHostedQuota,
   peekTrialHostedQuota,
@@ -117,7 +118,7 @@ export async function handleHostedQuota(
     isPro = await isActiveProUser(env, userId)
   } catch (err) {
     if (isSupabaseDataAccessError(err)) {
-      return errorJson({ error: 'subscription_status_failed' }, 503, origin)
+      return errorJson(subscriptionStatusFailedBody(err), 503, origin)
     }
     throw err
   }
@@ -436,14 +437,16 @@ export async function handleHostedComplete(
     isPro = await raceWithTimeout(isActiveProUser(env, userId), remainingForPro)
   } catch (err) {
     if (isSupabaseDataAccessError(err) || isTimeoutAbortError(err)) {
+      const failedBody = subscriptionStatusFailedBody(err)
       logInfo('hosted_complete_rejected', {
         reason: 'subscription_status_failed',
+        reasonCode: failedBody.reasonCode,
         userId,
         taskKind,
         model,
         ...(isTimeoutAbortError(err) ? { timedOut: true } : {})
       })
-      return errorJson({ error: 'subscription_status_failed' }, 503, origin)
+      return errorJson(failedBody, 503, origin)
     }
     throw err
   }

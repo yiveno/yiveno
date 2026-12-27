@@ -83,6 +83,12 @@ describe('classifyClueLlmFailure', () => {
     )
   })
 
+  it('503 + subscription_status_failed → provider_error（可归因；勿 unknown）', () => {
+    expect(classifyClueLlmFailure({ status: 503, workerError: 'subscription_status_failed' })).toBe(
+      'provider_error'
+    )
+  })
+
   it('500 无 failureKind → provider_error（旧 Worker）', () => {
     expect(classifyClueLlmFailure({ status: 500 })).toBe('provider_error')
   })

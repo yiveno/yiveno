@@ -592,8 +592,9 @@ describe('handleEmbed 成功计费', () => {
       userId
     )
     expect(response.status).toBe(503)
-    const body = (await response.json()) as { error: string; tier?: string }
+    const body = (await response.json()) as { error: string; reasonCode?: string; tier?: string }
     expect(body.error).toBe('subscription_status_failed')
+    expect(body.reasonCode).toBe('PGRST301')
     expect(body.tier).toBeUndefined()
     expect(aiCalls).toBe(0)
     expect(kv.store.get(key)).toBeUndefined()

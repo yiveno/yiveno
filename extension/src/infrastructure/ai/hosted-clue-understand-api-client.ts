@@ -33,6 +33,8 @@ import { WORKER_ROUTES } from '@yiveno/types'
 export interface HostedCompleteApiResponse {
   text?: string
   error?: string
+  /** 503 subscription_status_failed 等：可归因子码（timeout / not_configured / PostgREST…）。 */
+  reasonCode?: string
   model?: string
   provider?: string
   taskKind?: string
@@ -218,6 +220,7 @@ async function requestHostedCompleteDetailed(
 
   if (!response.ok) {
     const workerError = typeof payload.error === 'string' ? payload.error : undefined
+    const reasonCode = typeof payload.reasonCode === 'string' ? payload.reasonCode : undefined
     const tier = typeof payload.tier === 'string' ? payload.tier : undefined
     const workerFailureKind =
       typeof payload.failureKind === 'string' ? payload.failureKind : undefined
@@ -241,6 +244,7 @@ async function requestHostedCompleteDetailed(
       status: response.status,
       durationMs: Date.now() - startedAt,
       error: payload.error ?? response.statusText,
+      ...(reasonCode !== undefined ? { reasonCode } : {}),
       ...(tier !== undefined ? { tier } : {}),
       ...(workerFailureKind !== undefined ? { workerFailureKind } : {}),
       ...(providerStatus !== undefined ? { providerStatus } : {}),
@@ -279,6 +283,7 @@ async function requestHostedCompleteDetailed(
         ...(retryable !== undefined ? { retryable } : {}),
         ...(workerFailureKind !== undefined ? { workerFailureKind } : {}),
         ...(workerLatencyMs !== undefined ? { latencyMs: workerLatencyMs } : {}),
+        ...(reasonCode !== undefined ? { reasonCode } : {}),
         ...(authSurface !== undefined ? { authSurface } : {})
       }
     )

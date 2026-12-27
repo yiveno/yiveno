@@ -9,6 +9,7 @@ import { z } from 'zod'
 import { isSupabaseDataAccessError } from '../data-access/supabase'
 import { deviceAuth } from '../middleware/device-auth'
 import { isActiveProUser } from '../services/ai/require-pro-user'
+import { resolveSubscriptionStatusFailedReasonCode } from '../services/billing/subscription-status-failed'
 import {
   McpRecallArgsSchema,
   recallCloudKeywordEvidence,
@@ -52,7 +53,7 @@ const toolDescriptors = [
 async function requireMcpGate(
   env: Env,
   userId: string
-): Promise<{ ok: true } | { ok: false; status: 403 | 503; error: string }> {
+): Promise<{ ok: true } | { ok: false; status: 403 | 503; error: string; reasonCode?: string }> {
   if (!env.AI_USAGE_KV) {
     return { ok: false, status: 503, error: 'kv_unavailable' }
   }
@@ -68,7 +69,12 @@ async function requireMcpGate(
     return { ok: true }
   } catch (err) {
     if (isSupabaseDataAccessError(err)) {
-      return { ok: false, status: 503, error: 'subscription_status_failed' }
+      return {
+        ok: false,
+        status: 503,
+        error: 'subscription_status_failed',
+        reasonCode: resolveSubscriptionStatusFailedReasonCode(err)
+      }
     }
     throw err
   }
@@ -82,7 +88,13 @@ mcpRouter.get('/tools', async c => {
   const userId = c.get('supabaseUserId')
   const gate = await requireMcpGate(c.env, userId)
   if (!gate.ok) {
-    return c.json({ error: gate.error }, gate.status)
+    return c.json(
+      {
+        error: gate.error,
+        ...(gate.reasonCode !== undefined ? { reasonCode: gate.reasonCode } : {})
+      },
+      gate.status
+    )
   }
   return c.json({ success: true, data: { tools: toolDescriptors } })
 })
@@ -100,7 +112,13 @@ mcpRouter.post('/tools/call', async c => {
   const userId = c.get('supabaseUserId')
   const gate = await requireMcpGate(c.env, userId)
   if (!gate.ok) {
-    return c.json({ error: gate.error }, gate.status)
+    return c.json(
+      {
+        error: gate.error,
+        ...(gate.reasonCode !== undefined ? { reasonCode: gate.reasonCode } : {})
+      },
+      gate.status
+    )
   }
 
   let body: unknown

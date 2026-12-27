@@ -4,6 +4,9 @@ const ensureBackgroundBootstrappedMock = vi.hoisted(() => vi.fn(async () => unde
 const handleIncrementalMemorySyncMock = vi.hoisted(() => vi.fn(async () => ({ ok: true as const })))
 const getSyncPrefsMock = vi.hoisted(() => vi.fn(async () => ({ enabled: false })))
 const ensureMemoryCloudSyncAlarmMock = vi.hoisted(() => vi.fn(async () => undefined))
+const setMemoryCloudSyncIncrementalRunnerMock = vi.hoisted(() => vi.fn())
+const registerMemoryCloudSyncOnlineListenerMock = vi.hoisted(() => vi.fn())
+const maybeCatchUpIncrementalOnStartupMock = vi.hoisted(() => vi.fn(async () => false))
 
 vi.mock('@/background/bootstrap-ready', () => ({
   ensureBackgroundBootstrapped: ensureBackgroundBootstrappedMock
@@ -27,9 +30,9 @@ vi.mock('@/infrastructure/sync/memory-cloud-sync-alarm', async importOriginal =>
 })
 
 vi.mock('@/infrastructure/sync/memory-cloud-sync-trigger', () => ({
-  setMemoryCloudSyncIncrementalRunner: vi.fn(),
-  registerMemoryCloudSyncOnlineListener: vi.fn(),
-  maybeCatchUpIncrementalOnStartup: vi.fn(async () => false)
+  setMemoryCloudSyncIncrementalRunner: setMemoryCloudSyncIncrementalRunnerMock,
+  registerMemoryCloudSyncOnlineListener: registerMemoryCloudSyncOnlineListenerMock,
+  maybeCatchUpIncrementalOnStartup: maybeCatchUpIncrementalOnStartupMock
 }))
 
 vi.mock('@/infrastructure/logging/logger', () => ({
@@ -64,6 +67,13 @@ describe('memory-cloud-sync-alarm listener', () => {
 
     expect(chrome.alarms.onAlarm.addListener).toHaveBeenCalledTimes(1)
     expect(isMemoryCloudSyncAlarmListenerRegistered()).toBe(true)
+  })
+
+  it('已注册时仍重绑 runner（防 HMR 丢 runner）', () => {
+    registerMemoryCloudSyncAlarmListener()
+    registerMemoryCloudSyncAlarmListener()
+    expect(setMemoryCloudSyncIncrementalRunnerMock).toHaveBeenCalledTimes(2)
+    expect(registerMemoryCloudSyncOnlineListenerMock).toHaveBeenCalledTimes(2)
   })
 
   it('注册时按 syncPrefs 对齐闹钟', async () => {

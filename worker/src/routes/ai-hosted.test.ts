@@ -620,8 +620,9 @@ describe('hosted ai routes', () => {
       TEST_USER_ID
     )
     expect(response.status).toBe(503)
-    const body = (await response.json()) as { error: string; tier?: string }
+    const body = (await response.json()) as { error: string; reasonCode?: string; tier?: string }
     expect(body.error).toBe('subscription_status_failed')
+    expect(body.reasonCode).toBe('PGRST301')
     expect(body.tier).toBeUndefined()
   })
 
@@ -650,8 +651,9 @@ describe('hosted ai routes', () => {
       TEST_USER_ID
     )
     expect(response.status).toBe(503)
-    const body = (await response.json()) as { error: string; tier?: string }
+    const body = (await response.json()) as { error: string; reasonCode?: string; tier?: string }
     expect(body.error).toBe('subscription_status_failed')
+    expect(body.reasonCode).toBe('PGRST301')
     expect(body.tier).toBeUndefined()
     expect(kv.store.size).toBe(putsBefore)
   })

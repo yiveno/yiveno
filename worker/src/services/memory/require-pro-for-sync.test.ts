@@ -35,6 +35,10 @@ describe('denyUnlessActivePro', () => {
     }))
     const { denyUnlessActivePro } = await import('./require-pro-for-sync')
     const denied = await denyUnlessActivePro({} as Env, 'user_1')
-    expect(denied).toEqual({ error: 'subscription_status_failed', status: 503 })
+    expect(denied).toEqual({
+      error: 'subscription_status_failed',
+      status: 503,
+      reasonCode: 'PGRST301'
+    })
   })
 })

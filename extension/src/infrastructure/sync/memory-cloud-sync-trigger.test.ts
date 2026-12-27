@@ -146,4 +146,27 @@ describe('memory-cloud-sync-trigger', () => {
     await Promise.resolve()
     expect(runner).not.toHaveBeenCalled()
   })
+
+  it('无 runner 时防抖挂起；setRunner 后 flush 不丢同步', async () => {
+    scheduleDebouncedExcerptCloudSync()
+    await vi.advanceTimersByTimeAsync(MEMORY_SYNC_EXCERPT_WRITE_DEBOUNCE_MS)
+
+    const runner = vi.fn(async () => ({ ok: true }))
+    setMemoryCloudSyncIncrementalRunner(runner)
+    await vi.waitFor(() => {
+      expect(runner).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('无 runner 时 online 挂起；setRunner 后 flush', async () => {
+    scheduleIncrementalOnBrowserOnline()
+    await Promise.resolve()
+    await Promise.resolve()
+
+    const runner = vi.fn(async () => ({ ok: true }))
+    setMemoryCloudSyncIncrementalRunner(runner)
+    await vi.waitFor(() => {
+      expect(runner).toHaveBeenCalledTimes(1)
+    })
+  })
 })

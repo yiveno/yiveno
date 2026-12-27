@@ -29,10 +29,26 @@ type IncrementalRunner = () => Promise<{ ok: boolean; errorCode?: string; error?
 let excerptWriteTimer: ReturnType<typeof setTimeout> | null = null
 let runner: IncrementalRunner | null = null
 let onlineSubscribed = false
+/** runner 未就绪时挂起的兜底 reason；setRunner(非 null) 时按序 flush，禁止静默丢同步。 */
+const pendingReasons = new Set<string>()
+
+async function flushPendingReasons(): Promise<void> {
+  if (!runner || pendingReasons.size === 0) {
+    return
+  }
+  const reasons = [...pendingReasons]
+  pendingReasons.clear()
+  for (const reason of reasons) {
+    await invokeIncremental(reason)
+  }
+}
 
 /** 注入增量入口（避免 trigger ↔ handler 循环依赖；测试可替身）。 */
 export function setMemoryCloudSyncIncrementalRunner(next: IncrementalRunner | null): void {
   runner = next
+  if (next) {
+    void flushPendingReasons()
+  }
 }
 
 /** 测试用：清防抖定时器与 runner。 */
@@ -43,6 +59,7 @@ export function resetMemoryCloudSyncTriggerForTests(): void {
   }
   runner = null
   onlineSubscribed = false
+  pendingReasons.clear()
 }
 
 /**
@@ -76,7 +93,9 @@ export async function canTriggerIncrementalMemorySync(nowMs: number = Date.now()
 
 async function invokeIncremental(reason: string): Promise<void> {
   if (!runner) {
-    logger.warn('MemorySync', '兜底触发无 runner，跳过', { reason })
+    // 机制：挂起待 setRunner flush；禁止 warn+跳过导致同步丢失（HMR/注册竞态）
+    pendingReasons.add(reason)
+    logger.info('MemorySync', '兜底触发 runner 未就绪，已挂起待 flush', { reason })
     return
   }
   const gate = await canTriggerIncrementalMemorySync()

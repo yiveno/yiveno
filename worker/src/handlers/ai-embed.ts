@@ -8,6 +8,7 @@ import type { Env } from '../types/env'
 import { isQuotaExemptUser } from '../config/ai-hosted'
 import { isSupabaseDataAccessError } from '../data-access/supabase'
 import { isActiveProUser } from '../services/ai/require-pro-user'
+import { subscriptionStatusFailedBody } from '../services/billing/subscription-status-failed'
 import {
   commitTrialEmbedQuota,
   peekTrialEmbedQuota,
@@ -461,8 +462,13 @@ export async function handleEmbed(
     isPro = await isActiveProUser(env, userId)
   } catch (err) {
     if (isSupabaseDataAccessError(err)) {
-      logInfo('embed_rejected', { reason: 'subscription_status_failed', userId })
-      return errorJson({ error: 'subscription_status_failed' }, 503, origin)
+      const failedBody = subscriptionStatusFailedBody(err)
+      logInfo('embed_rejected', {
+        reason: 'subscription_status_failed',
+        reasonCode: failedBody.reasonCode,
+        userId
+      })
+      return errorJson(failedBody, 503, origin)
     }
     throw err
   }

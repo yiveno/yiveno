@@ -24,7 +24,9 @@ import {
   resolveHostedQuotaModelName,
   toHostedQuotaPublicSummary
 } from '../services/ai/hosted-quota-response'
+import { isSupabaseDataAccessError } from '../data-access/supabase'
 import { isActiveProUser } from '../services/ai/require-pro-user'
+import { subscriptionStatusFailedBody } from '../services/billing/subscription-status-failed'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
 import { isTimeoutAbortError, raceWithTimeout } from '../utils/race-with-timeout'
@@ -133,8 +135,8 @@ export async function handlePreferenceOptimize(
     const remainingForPro = resolveHostedRemainingMs(deadlineAt, Date.now())
     isPro = await raceWithTimeout(isActiveProUser(env, userId), remainingForPro)
   } catch (err) {
-    if (isTimeoutAbortError(err)) {
-      return errorJson({ error: 'subscription_status_failed' }, 503, origin)
+    if (isSupabaseDataAccessError(err) || isTimeoutAbortError(err)) {
+      return errorJson(subscriptionStatusFailedBody(err), 503, origin)
     }
     throw err
   }

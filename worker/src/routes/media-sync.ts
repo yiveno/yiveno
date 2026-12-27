@@ -49,8 +49,19 @@ async function requireProForMedia(c: {
   const userId = c.get('supabaseUserId')
   const denied = await denyUnlessActivePro(c.env, userId)
   if (denied) {
-    info('[MediaSync] Pro 门禁拒绝', { userId, error: denied.error, status: denied.status })
-    return c.json({ error: denied.error }, denied.status)
+    info('[MediaSync] Pro 门禁拒绝', {
+      userId,
+      error: denied.error,
+      status: denied.status,
+      ...('reasonCode' in denied ? { reasonCode: denied.reasonCode } : {})
+    })
+    return c.json(
+      {
+        error: denied.error,
+        ...('reasonCode' in denied ? { reasonCode: denied.reasonCode } : {})
+      },
+      denied.status
+    )
   }
   return null
 }

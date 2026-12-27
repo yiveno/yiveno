@@ -26,12 +26,13 @@ async function ensureBootstrapReady(): Promise<void> {
 
 /** 注册 alarms.onAlarm；启动时按偏好对齐闹钟状态。 */
 export function registerMemoryCloudSyncAlarmListener(): void {
+  // 每次调用重绑 runner（幂等）：防 HMR/模块热更后 registered 仍 true 但 runner 已丢
+  setMemoryCloudSyncIncrementalRunner(() => handleIncrementalMemorySync())
+  registerMemoryCloudSyncOnlineListener()
+
   if (registered) {
     return
   }
-  // 兜底触发共用增量入口（串行队列在 handler 内）
-  setMemoryCloudSyncIncrementalRunner(() => handleIncrementalMemorySync())
-  registerMemoryCloudSyncOnlineListener()
 
   chrome.alarms.onAlarm.addListener(alarm => {
     if (alarm.name !== MEMORY_CLOUD_SYNC_ALARM_NAME) {

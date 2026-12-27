@@ -93,6 +93,10 @@ export function classifyClueLlmFailure(input: ClassifyClueLlmFailureInput): Clue
   if (status === 503 && workerError && NOT_CONFIGURED_ERRORS.has(workerError)) {
     return 'not_configured'
   }
+  // 订阅投影查询基础设施失败：503 可归因（reasonCode 另见日志）；UI 走 provider_error 稍后再试
+  if (status === 503 && workerError === 'subscription_status_failed') {
+    return 'provider_error'
+  }
   // 500/502/504：按 Worker failureKind 归因；JSON/Zod/commit 失败走 provider_error，禁止折 unknown / 配额类
   if (status === 500 || status === 502 || status === 504) {
     const mapped = mapHostedWorkerFailureKind(input.workerFailureKind)
@@ -129,6 +133,8 @@ export type HostedCompleteErrorAttribution = {
   workerFailureKind?: string
   /** Worker 报告的逻辑请求耗时。 */
   latencyMs?: number
+  /** 503 等：Worker reasonCode（如 subscription_status_failed 子码）。 */
+  reasonCode?: string
   /**
    * 探针 cause 覆盖：调用方主动截断（SANE / adjudicate）记 `aborted` 预期族，不进失败率。
    * 业务 kind 仍可为 timeout（UI 降级口径）；探针只读本字段。
@@ -149,6 +155,7 @@ export class HostedCompleteError extends Error {
   readonly retryable?: boolean
   readonly workerFailureKind?: string
   readonly latencyMs?: number
+  readonly reasonCode?: string
   readonly probeCause?: 'aborted'
   readonly authSurface?: 'trial'
 
@@ -183,6 +190,9 @@ export class HostedCompleteError extends Error {
     }
     if (options?.latencyMs !== undefined) {
       this.latencyMs = options.latencyMs
+    }
+    if (options?.reasonCode !== undefined) {
+      this.reasonCode = options.reasonCode
     }
     if (options?.probeCause !== undefined) {
       this.probeCause = options.probeCause
