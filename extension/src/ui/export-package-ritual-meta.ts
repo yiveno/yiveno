@@ -1,21 +1,9 @@
 /**
  * 导出包裹标签字段：条数 / 大小 / 日期 / 校验（短校验，非安全哈希）。
+ * checksum 原语在 core（供 infrastructure 同用）；此处再导出给 UI。
  */
 
-/** FNV-1a 32 → 8 位 hex，作快递签「校验」示意。 */
-export function shortChecksumHex(bytes: Uint8Array): string {
-  let hash = 0x811c9dc5
-  for (let i = 0; i < bytes.length; i += 1) {
-    hash ^= bytes[i]!
-    hash = Math.imul(hash, 0x01000193)
-  }
-  return (hash >>> 0).toString(16).padStart(8, '0')
-}
-
-/** UTF-8 字节视图（标签 size / checksum 同源）。 */
-export function utf8Bytes(text: string): Uint8Array {
-  return new TextEncoder().encode(text)
-}
+export { shortChecksumHex, utf8Bytes } from '@/core/memory/export-checksum'
 
 /** 导出体积短写：B / KB / MB（一位小数；<0.1KB 且 >0 → `<0.1 KB`）。 */
 export function formatExportByteSize(byteLength: number): string {

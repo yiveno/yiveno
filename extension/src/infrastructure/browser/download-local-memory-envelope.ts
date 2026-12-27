@@ -11,7 +11,7 @@ import {
   type BuildLocalMemoryBackupInput
 } from '@/core/memory/build-local-memory-envelope'
 import { downloadTextFile } from '@/infrastructure/browser/clipboard-and-download'
-import { shortChecksumHex, utf8Bytes } from '@/ui/export-package-ritual-meta'
+import { shortChecksumHex, utf8Bytes } from '@/core/memory/export-checksum'
 
 export type DownloadLocalMemoryBackupInput = BuildLocalMemoryBackupInput & {
   /** 完整文件名（含 .json）。 */

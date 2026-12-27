@@ -9,7 +9,7 @@ import {
   downloadTextFile
 } from '@/infrastructure/browser/clipboard-and-download'
 import { exportDetailExport } from '@/infrastructure/messaging/background-client'
-import { shortChecksumHex, utf8Bytes } from '@/ui/export-package-ritual-meta'
+import { shortChecksumHex, utf8Bytes } from '@/core/memory/export-checksum'
 
 function isExportDetailExportSuccess(
   response: Awaited<ReturnType<typeof exportDetailExport>>

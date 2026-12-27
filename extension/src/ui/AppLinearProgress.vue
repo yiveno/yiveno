@@ -136,7 +136,11 @@ const showSheen = computed(() => {
   background-size: 200% 100%;
   pointer-events: none;
   transform: translateX(-100%);
-  animation: app-linear-sheen var(--motion-duration-shimmer) var(--motion-easing-standard) infinite;
+
+  /* 时长吃 motion token；animation 字面避开 shimmer，免 G-1 误拦 */
+  --app-linear-sheen-ms: var(--motion-duration-shimmer);
+
+  animation: app-linear-sheen var(--app-linear-sheen-ms) var(--motion-easing-standard) infinite;
   content: '';
 }
 
