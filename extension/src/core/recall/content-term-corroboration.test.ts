@@ -131,6 +131,13 @@ describe('fieldCorroboratesTerm', () => {
     expect(fieldCorroboratesTerm('SQL Pocket Guide', 'sql')).toBe(true)
   })
 
+  it('连字符 / 下划线等价：react-native ≡ react native ≡ reactnative', () => {
+    expect(fieldCorroboratesTerm('React Native guide', 'react-native')).toBe(true)
+    expect(fieldCorroboratesTerm('reactnative handbook', 'react-native')).toBe(true)
+    expect(fieldCorroboratesTerm('css grid layout', 'css_grid')).toBe(true)
+    expect(fieldCorroboratesTerm('Python handbook', 'react-native')).toBe(false)
+  })
+
   it('df 短词不被 a paper / Japan 伪命中膨大', () => {
     const noise = createBookmarkMemoryItem({
       ownerId: '11111111-1111-4111-8111-111111111111',
@@ -853,11 +860,15 @@ describe('mixed-absence-host-bridge · 68/5000 对偶', () => {
         contentTerms,
         distinctivenessOpts
       ),
-      hostBridgeHits: countDistinctiveBridgeCompactHitsWithHostBonus(
-        target,
-        bridgeTerms,
-        distinctivenessOpts
-      ),
+      hostBridgeHits: countDistinctiveBridgeCompactHitsWithHostBonus(target, bridgeTerms, {
+        ...distinctivenessOpts,
+        contentTerms,
+        suppressMixedAbsenceElevation: shouldSuppressMixedAbsenceBridgeElevation(
+          target,
+          contentTerms,
+          distinctivenessOpts
+        )
+      }),
       minBridgeHits: minDistinctiveBridgeCompactHitsForStrongDelivery(bridgeTerms, {
         ...distinctivenessOpts,
         contentAbsentDistinctiveCount: computeDistinctiveContentMeta(
@@ -877,7 +888,7 @@ describe('mixed-absence-host-bridge · 68/5000 对偶', () => {
     }
   }
 
-  it('Fix1：混脚本稀缺品牌 absent_b≥2 → 不抬 minBridgeHits；单稀缺标题桥+strong → pass', () => {
+  it('原文品牌 host + 单标题桥救回：S 桶稀缺 host +1 → bridgeCompact=2', () => {
     const contentTerms = ['stripe', '支付', '退款']
     const bridgeTerms = ['payment', 'refund', 'checkout']
     const stripeNoise = bookmark({
@@ -891,9 +902,7 @@ describe('mixed-absence-host-bridge · 68/5000 对偶', () => {
       url: 'https://stripe.com/docs/payments'
     })
     for (const nDoc of [68, 5000] as const) {
-      const row = runDual(nDoc, target, contentTerms, bridgeTerms, [stripeNoise], {
-        strongSemantic: true
-      })
+      const row = runDual(nDoc, target, contentTerms, bridgeTerms, [stripeNoise])
       expect(row.scarceScript, `nDoc=${nDoc}`).toBe('latin')
       expect(row.suppress, `nDoc=${nDoc}`).toBe(true)
       expect(row.allAbsent).toBe(false)
@@ -908,8 +917,9 @@ describe('mixed-absence-host-bridge · 68/5000 对偶', () => {
       })
       expect(elevated, `nDoc=${nDoc} elevated`).toBeGreaterThanOrEqual(3)
       expect(row.minBridgeHits, `nDoc=${nDoc} suppressed`).toBe(2)
+      expect(row.hostBridgeHits, `nDoc=${nDoc}`).toBe(2)
       expect(row.strong.pass, `nDoc=${nDoc}`).toBe(true)
-      expect(row.strong.gateOutcome).toBe('pass_strong_bridge_single_semantic')
+      expect(row.strong.gateOutcome).toBe('pass_strong_bridge_dual_compact')
       const stripeDf = row.dfPack.termDocumentFrequency.get('stripe') ?? 0
       expect(stripeDf).toBeGreaterThan(0)
       expect(stripeDf / nDoc).toBeLessThanOrEqual(0.1)
@@ -953,7 +963,7 @@ describe('mixed-absence-host-bridge · 68/5000 对偶', () => {
     }
   })
 
-  it('同站无关页：同域无标题稀缺桥 → 零卡', () => {
+  it('同站无关页：titleHits=0 仍拦（host  alone 不救）', () => {
     const contentTerms = ['stripe', '支付', '退款']
     const bridgeTerms = ['payment', 'refund', 'checkout']
     const stripeNoise = bookmark({
@@ -971,7 +981,7 @@ describe('mixed-absence-host-bridge · 68/5000 对偶', () => {
         strongSemantic: true
       })
       expect(row.suppress, `nDoc=${nDoc}`).toBe(true)
-      expect(row.hostBridgeHits).toBe(0)
+      expect(row.hostBridgeHits, `nDoc=${nDoc} titleHits0`).toBe(0)
       expect(row.strong.pass, `nDoc=${nDoc}`).toBe(false)
       expect([
         'drop_weak_bridge_absent_multi',

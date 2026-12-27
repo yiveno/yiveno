@@ -19,6 +19,7 @@ import {
   latinInflectionVariants,
   looksLikeRecallHostClue,
   normalizeRecallText,
+  splitHyphenUnderscoreVariants,
   stripRecallHostWwwPrefix,
   tokenAllowsCompactSubstring
 } from '@/core/recall/keyword-filter'
@@ -506,6 +507,14 @@ export function fieldCorroboratesTerm(originalField: string, term: string): bool
     if (variant === term) {
       continue
     }
+    if (
+      corroborationFieldHitsNeedle(fieldText, compactField, variant, compactRecallText(variant))
+    ) {
+      return true
+    }
+  }
+  // 连字符 / 下划线等价：react-native ≡ react native ≡ reactnative（与 Filter tokenize 同源）
+  for (const variant of splitHyphenUnderscoreVariants(term)) {
     if (
       corroborationFieldHitsNeedle(fieldText, compactField, variant, compactRecallText(variant))
     ) {
@@ -1125,8 +1134,9 @@ export function shouldSuppressMixedAbsenceBridgeElevation(
 
 /**
  * contentAbsent≥1 时 bridge 强/低 cos 出口计票（纠错 · host bridge）：
- * 仅严格标题字段（禁 summary/note）；标题桥≥1 时，domain/url 精确 host 标签
- * 命中未计过的高稀缺 bridge 至多 +1；无标题桥恒 0。
+ * 仅严格标题字段（禁 summary/note）；标题桥≥1 时 hostBonus 封顶 +1；无标题桥恒 0。
+ * hostBonus 候选：① 未计过的高稀缺 distinctiveBridge；② suppressMixedAbsenceElevation 时
+ * 另允许 contentTerms 稀缺零缺席桶 S 内未计过的稀缺词精确 host 标签（零词表特判）。
  */
 export function countDistinctiveBridgeCompactHitsWithHostBonus(
   item: MemoryItem,
@@ -1134,6 +1144,8 @@ export function countDistinctiveBridgeCompactHitsWithHostBonus(
   options?: {
     termDocumentFrequency?: ReadonlyMap<string, number>
     corpusDocumentCount?: number
+    contentTerms?: readonly string[]
+    suppressMixedAbsenceElevation?: boolean
   }
 ): number {
   const titleHits = countDistinctiveBridgeCompactHitsOnFieldSet(
@@ -1162,17 +1174,32 @@ export function countDistinctiveBridgeCompactHitsWithHostBonus(
       })
     })
   )
-  const hostBonus = distinctiveBridge.some(term => {
-    if (titleHitTerms.has(term)) {
-      return false
+  const scarceHostBonusFrom = (terms: readonly string[]): boolean =>
+    terms.some(term => {
+      if (titleHitTerms.has(term)) {
+        return false
+      }
+      if (!isScarceContentTermDf(dfOfTerm(term, dfMap), nDoc)) {
+        return false
+      }
+      return itemExactHostLabelHitsTerm(item, term)
+    })
+  let hostBonus = scarceHostBonusFrom(distinctiveBridge) ? 1 : 0
+  if (hostBonus === 0 && options?.suppressMixedAbsenceElevation === true && options.contentTerms) {
+    const script = findZeroAbsentScarceScriptBucket(options.contentTerms, options)
+    if (script != null) {
+      const normalized = normalizeContentTermsForCorroboration(options.contentTerms)
+      const distinctive = selectDistinctiveContentTerms(normalized, options)
+      const scarceInS = (distinctive.length > 0 ? distinctive : normalized).filter(
+        term =>
+          contentTermPrimaryScript(term) === script &&
+          isScarceContentTermDf(dfOfTerm(term, dfMap), nDoc)
+      )
+      if (scarceHostBonusFrom(scarceInS)) {
+        hostBonus = 1
+      }
     }
-    if (!isScarceContentTermDf(dfOfTerm(term, dfMap), nDoc)) {
-      return false
-    }
-    return itemExactHostLabelHitsTerm(item, term)
-  })
-    ? 1
-    : 0
+  }
   return titleHits + hostBonus
 }
 
@@ -1693,7 +1720,11 @@ export function resolveLowCosCorroboratedDeliveryGateOutcome(
   // contentAbsent≥1：bridge 强/低 cos 出口统一剔 summary/note；标题桥≥1 可 host 稀缺 +1
   const bridgeCompactTitle =
     contentAbsent >= 1
-      ? countDistinctiveBridgeCompactHitsWithHostBonus(item, bridge, distinctivenessOpts)
+      ? countDistinctiveBridgeCompactHitsWithHostBonus(item, bridge, {
+          ...distinctivenessOpts,
+          contentTerms: content,
+          suppressMixedAbsenceElevation
+        })
       : counts.distinctiveBridgeCompactHitCount
   const minBridgeHits = minDistinctiveBridgeCompactHitsForStrongDelivery(bridge, {
     ...distinctivenessOpts,
@@ -1845,10 +1876,14 @@ export function resolveStrongDeliveryGateOutcome(
     content,
     distinctivenessOpts
   )
-  // contentAbsent≥1：bridge 强出口统一剔 summary/note；标题桥≥1 可 host 稀缺 +1（Fix2A）
+  // contentAbsent≥1：bridge 强出口统一剔 summary/note；标题桥≥1 可 host 稀缺 +1（含 S 桶对称）
   const bridgeCompact =
     contentAbsent >= 1
-      ? countDistinctiveBridgeCompactHitsWithHostBonus(item, bridge, distinctivenessOpts)
+      ? countDistinctiveBridgeCompactHitsWithHostBonus(item, bridge, {
+          ...distinctivenessOpts,
+          contentTerms: content,
+          suppressMixedAbsenceElevation
+        })
       : counts.distinctiveBridgeCompactHitCount
   if (contentAbsent < 2) {
     if (bridgeCompact >= 2) {
