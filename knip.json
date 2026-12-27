@@ -1,7 +1,12 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "treatConfigHintsAsErrors": true,
-  "ignore": ["**/*.d.ts", "extension/tests/eval/rag-memorysim/**"],
+  "ignore": [
+    "**/*.d.ts",
+    "extension/tests/eval/rag-memorysim/**",
+    "extension/scripts/privacy-hosting-eval-batch0.ts",
+    "extension/scripts/privacy-hosting-eval-batch0-frozen.ts"
+  ],
   "ignoreExportsUsedInFile": true,
   "ignoreBinaries": ["mprocs"],
   "tags": ["-lintignore"],

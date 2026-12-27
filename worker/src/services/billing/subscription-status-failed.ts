@@ -6,10 +6,10 @@
 import { isSupabaseDataAccessError, type SupabaseDataAccessError } from '../../data-access/supabase'
 import { isTimeoutAbortError } from '../../utils/race-with-timeout'
 
-/** 闭集主码；PostgREST 等细节码亦允许透传（字符串）。 */
-export type SubscriptionStatusFailedReasonCode =
-  'timeout' | 'supabase_unavailable' | 'not_configured' | 'client_unavailable' | 'unknown'
-
+/**
+ * reasonCode 闭集主码：timeout / supabase_unavailable / not_configured /
+ * client_unavailable / unknown；PostgREST 等细节码亦允许透传（字符串）。
+ */
 export type SubscriptionStatusFailedBody = {
   error: 'subscription_status_failed'
   reasonCode: string
