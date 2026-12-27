@@ -679,12 +679,12 @@ export function extractOrthographicAcronyms(text: string): string[] {
       if (index + windowSize > words.length) {
         continue
       }
-      const window = words.slice(index, index + windowSize)
+      const wordSpan = words.slice(index, index + windowSize)
       // 全小写「a practical approach」不得产出 apa；TitleCase 窗才认
-      if (!window.every(isTitleOrPascalCaseWord)) {
+      if (!wordSpan.every(isTitleOrPascalCaseWord)) {
         continue
       }
-      const acronym = window.map(word => word[0]?.toLowerCase() ?? '').join('')
+      const acronym = wordSpan.map(word => word[0]?.toLowerCase() ?? '').join('')
       push(acronym)
     }
   }
