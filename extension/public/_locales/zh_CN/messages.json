@@ -3222,6 +3222,15 @@
   "popup_no_match_body": {
     "message": "没有足够接近的结果。试试另一个你记得住的细节。"
   },
+  "export_package_ritual_hint": {
+    "message": "文件已保存。以下仅打包旁演。"
+  },
+  "export_package_ritual_skip": {
+    "message": "跳过"
+  },
+  "export_package_ritual_title": {
+    "message": "包裹已就绪"
+  },
   "explain_field_title": {
     "message": "标题"
   },

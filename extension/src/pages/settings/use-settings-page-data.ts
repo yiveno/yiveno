@@ -18,6 +18,8 @@ import {
 import { tAccountSyncError, tLocalMemoryImportError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
 import { logger } from '@/infrastructure/logging/logger'
+import { buildExportPackageRitualLabel } from '@/ui/export-package-ritual-meta'
+import { playExportPackageRitual } from '@/ui/use-export-package-ritual'
 
 type SettingsConfirmAction =
   | 'clear_local'
@@ -96,7 +98,7 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
     try {
       // 页面侧直读 IDB 组装；禁止 sendMessage 回传含向量的全库
       const payload = await assembleCurrentOwnerLocalMemoryBackup()
-      downloadLocalMemoryBackup({
+      const downloaded = downloadLocalMemoryBackup({
         filename: localMemoryBackupFilename('yiveno-memory-export'),
         ownerId: payload.ownerId,
         items: payload.items,
@@ -108,7 +110,15 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
         portraitFacts: payload.portraitFacts,
         portraitTombstones: payload.portraitTombstones
       })
-      showToastSuccess(t('settings_privacy_export_done', [String(payload.items.length)]))
+      // 文件先落地 → 包裹仪式旁演（失败不走此分支）
+      playExportPackageRitual(
+        buildExportPackageRitualLabel({
+          itemCount: downloaded.itemCount,
+          byteLength: downloaded.byteLength,
+          checksumShort: downloaded.checksumShort,
+          exportedAt: downloaded.exportedAt
+        })
+      )
     } catch {
       showToastError(t('settings_error_local_export'))
     } finally {

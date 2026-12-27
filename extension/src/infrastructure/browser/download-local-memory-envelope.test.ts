@@ -13,9 +13,9 @@ vi.mock('@/infrastructure/browser/clipboard-and-download', () => ({
 import { downloadLocalMemoryBackup } from '@/infrastructure/browser/download-local-memory-envelope'
 
 describe('downloadLocalMemoryBackup', () => {
-  it('序列化为紧凑 JSON（无缩进空白）', () => {
+  it('序列化为紧凑 JSON（无缩进空白）；返回条数/字节/校验供仪式', () => {
     downloadTextFileMock.mockClear()
-    downloadLocalMemoryBackup({
+    const result = downloadLocalMemoryBackup({
       filename: 'yiveno-memory-export-2026-12-10.json',
       ownerId: 'owner-1',
       items: [{ id: 'a' }],
@@ -31,5 +31,10 @@ describe('downloadLocalMemoryBackup', () => {
       ownerId: 'owner-1',
       items: [{ id: 'a' }]
     })
+    expect(result.itemCount).toBe(1)
+    expect(result.byteLength).toBeGreaterThan(0)
+    expect(result.checksumShort).toMatch(/^[0-9a-f]{8}$/)
+    expect(result.exportedAt).toBe('2026-12-10T00:00:00.000Z')
+    expect(result.filename).toBe('yiveno-memory-export-2026-12-10.json')
   })
 })

@@ -3223,6 +3223,15 @@
   "popup_no_match_body": {
     "message": "Nothing close enough turned up. Try another detail that stuck with you."
   },
+  "export_package_ritual_hint": {
+    "message": "Your file is saved. This is just the packing show."
+  },
+  "export_package_ritual_skip": {
+    "message": "Skip"
+  },
+  "export_package_ritual_title": {
+    "message": "Package ready"
+  },
   "explain_field_title": {
     "message": "title"
   },

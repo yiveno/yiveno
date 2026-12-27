@@ -11,21 +11,42 @@ import {
   type BuildLocalMemoryBackupInput
 } from '@/core/memory/build-local-memory-envelope'
 import { downloadTextFile } from '@/infrastructure/browser/clipboard-and-download'
+import { shortChecksumHex, utf8Bytes } from '@/ui/export-package-ritual-meta'
 
 export type DownloadLocalMemoryBackupInput = BuildLocalMemoryBackupInput & {
   /** 完整文件名（含 .json）。 */
   filename: string
 }
 
-/** 构建统一信封并触发浏览器下载（紧凑 JSON）。 */
-export function downloadLocalMemoryBackup(input: DownloadLocalMemoryBackupInput): void {
+/** 下载结果元数据（供完成态包裹仪式旁演；文件已先触发下载）。 */
+export type DownloadLocalMemoryBackupResult = {
+  itemCount: number
+  byteLength: number
+  checksumShort: string
+  exportedAt: string
+  filename: string
+}
+
+/** 构建统一信封并触发浏览器下载（紧凑 JSON）；返回体积/校验供仪式标签。 */
+export function downloadLocalMemoryBackup(
+  input: DownloadLocalMemoryBackupInput
+): DownloadLocalMemoryBackupResult {
   const { filename, ...envelopeInput } = input
   const envelope = buildLocalMemoryBackupEnvelope(envelopeInput)
+  const content = JSON.stringify(envelope)
+  const bytes = utf8Bytes(content)
   downloadTextFile({
     filename,
-    content: JSON.stringify(envelope),
+    content,
     mimeType: 'application/json'
   })
+  return {
+    itemCount: Array.isArray(envelope.items) ? envelope.items.length : 0,
+    byteLength: bytes.byteLength,
+    checksumShort: shortChecksumHex(bytes),
+    exportedAt: envelope.exportedAt,
+    filename
+  }
 }
 
 /** 按日戳拼默认 Backup 文件名。 */

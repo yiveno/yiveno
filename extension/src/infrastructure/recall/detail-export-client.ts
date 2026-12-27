@@ -9,6 +9,7 @@ import {
   downloadTextFile
 } from '@/infrastructure/browser/clipboard-and-download'
 import { exportDetailExport } from '@/infrastructure/messaging/background-client'
+import { shortChecksumHex, utf8Bytes } from '@/ui/export-package-ritual-meta'
 
 function isExportDetailExportSuccess(
   response: Awaited<ReturnType<typeof exportDetailExport>>
@@ -60,6 +61,14 @@ export type DetailExportClientOk = {
   missingImageCount: number
   /** markdown 下载是否走了 zip */
   usedZip: boolean
+  /** 导出条目数（所选 ids） */
+  itemCount: number
+  /** 已下载文件字节数（仪式标签） */
+  byteLength: number
+  /** 短校验（仪式标签） */
+  checksumShort: string
+  /** 日戳 ISO（仪式标签；取下载触发时刻） */
+  exportedAt: string
 }
 
 /** 经 Background 构建并触发浏览器下载。 */
@@ -71,37 +80,51 @@ export async function downloadDetailExport(
   if (!fetched.ok) {
     return fetched
   }
+  const exportedAt = new Date().toISOString()
+  const itemCount = ids.length
   if (format === 'json') {
     const date = fetched.downloadFileName.replace(/\.(zip|md)$/i, '.json')
+    const content = JSON.stringify(fetched.pack)
+    const bytes = utf8Bytes(content)
     downloadTextFile({
       filename: date.endsWith('.json') ? date : `yiveno-detail-export.json`,
-      content: JSON.stringify(fetched.pack),
+      content,
       mimeType: 'application/json;charset=utf-8'
     })
     return {
       ok: true,
       imageCount: fetched.imageCount,
       missingImageCount: fetched.missingImageCount,
-      usedZip: false
+      usedZip: false,
+      itemCount,
+      byteLength: bytes.byteLength,
+      checksumShort: shortChecksumHex(bytes),
+      exportedAt
     }
   }
 
   if (fetched.zipBase64) {
+    const bytes = base64ToUint8Array(fetched.zipBase64)
     downloadBinaryFile({
       filename: fetched.downloadFileName.endsWith('.zip')
         ? fetched.downloadFileName
         : fetched.downloadFileName.replace(/\.md$/i, '.zip'),
-      bytes: base64ToUint8Array(fetched.zipBase64),
+      bytes,
       mimeType: 'application/zip'
     })
     return {
       ok: true,
       imageCount: fetched.imageCount,
       missingImageCount: fetched.missingImageCount,
-      usedZip: true
+      usedZip: true,
+      itemCount,
+      byteLength: bytes.byteLength,
+      checksumShort: shortChecksumHex(bytes),
+      exportedAt
     }
   }
 
+  const bytes = utf8Bytes(fetched.markdown)
   downloadTextFile({
     filename: fetched.downloadFileName.endsWith('.md')
       ? fetched.downloadFileName
@@ -113,7 +136,11 @@ export async function downloadDetailExport(
     ok: true,
     imageCount: fetched.imageCount,
     missingImageCount: fetched.missingImageCount,
-    usedZip: false
+    usedZip: false,
+    itemCount,
+    byteLength: bytes.byteLength,
+    checksumShort: shortChecksumHex(bytes),
+    exportedAt
   }
 }
 
@@ -135,6 +162,10 @@ export async function copyDetailExportToClipboard(
     ok: true,
     imageCount: fetched.imageCount,
     missingImageCount: fetched.missingImageCount,
-    usedZip: false
+    usedZip: false,
+    itemCount: ids.length,
+    byteLength: 0,
+    checksumShort: '',
+    exportedAt: new Date().toISOString()
   }
 }

@@ -134,7 +134,10 @@ import {
   type ExcerptVaultListRow
 } from '@/pages/vault/vault-excerpt-list-rows'
 import AppToastHost from '@/ui/AppToastHost.vue'
+import ExportPackageRitualHost from '@/ui/ExportPackageRitualHost.vue'
 import { useAppToast } from '@/ui/use-app-toast'
+import { buildExportPackageRitualLabel } from '@/ui/export-package-ritual-meta'
+import { playExportPackageRitual } from '@/ui/use-export-package-ritual'
 import {
   copyDetailExportToClipboard,
   downloadDetailExport
@@ -1020,16 +1023,23 @@ async function runDetailExportAction(
       )
       return
     }
+    // 下载：文件已落地 → 包裹仪式旁演（失败分支上方已 return，不演成功）
+    playExportPackageRitual(
+      buildExportPackageRitualLabel({
+        itemCount: result.itemCount,
+        byteLength: result.byteLength,
+        checksumShort: result.checksumShort,
+        exportedAt: result.exportedAt
+      })
+    )
     if (result.imageCount > 0 || result.missingImageCount > 0) {
-      showToastSuccess(
+      showToastInfo(
         t('detail_export_success_with_images', [
           String(result.imageCount),
           String(result.missingImageCount)
         ])
       )
-      return
     }
-    showToastSuccess(t('vault_export_success'))
   } catch {
     showToastError(t('error_detail_export_operation_failed'))
   } finally {
@@ -1888,6 +1898,7 @@ onUnmounted(() => {
 
 <template>
   <AppToastHost />
+  <ExportPackageRitualHost />
   <main class="vault-shell">
     <header class="vault-header">
       <AppPageHeader
