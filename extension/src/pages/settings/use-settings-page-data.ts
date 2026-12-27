@@ -12,14 +12,17 @@ import { assembleCurrentOwnerLocalMemoryBackup } from '@/application/capture/ass
 import { LocalMemoryImportError } from '@/application/capture/import-local-memory-service'
 import { importSignOutPreservationZip } from '@/application/capture/import-sign-out-preservation-zip'
 import {
-  downloadLocalMemoryBackup,
-  localMemoryBackupFilename
+  localMemoryBackupFilename,
+  prepareLocalMemoryBackup
 } from '@/infrastructure/browser/download-local-memory-envelope'
 import { tAccountSyncError, tLocalMemoryImportError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
 import { logger } from '@/infrastructure/logging/logger'
-import { buildExportPackageRitualLabel } from '@/ui/export-package-ritual-meta'
-import { playExportPackageRitual } from '@/ui/use-export-package-ritual'
+import {
+  buildExportParcelRitualLabel,
+  resolveExportParcelRecipientName
+} from '@/ui/export-parcel-ritual-meta'
+import { prepareExportParcelRitual } from '@/ui/use-export-parcel-ritual'
 
 type SettingsConfirmAction =
   | 'clear_local'
@@ -48,6 +51,8 @@ export type UseSettingsPageDataDeps = {
   mediaUsageState: Ref<SettingsLoadState>
   mediaUsageClearWorking: Ref<boolean>
   restoreFileInputRef: Ref<HTMLInputElement | null>
+  accountDisplayName: Ref<string>
+  accountEmail: Ref<string>
   showToastSuccess: (message: string) => void
   showToastError: (message: string) => void
   refreshSyncStatus: () => Promise<void>
@@ -84,6 +89,8 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
     mediaUsageState,
     mediaUsageClearWorking,
     restoreFileInputRef,
+    accountDisplayName,
+    accountEmail,
     showToastSuccess,
     showToastError,
     refreshSyncStatus,
@@ -98,7 +105,7 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
     try {
       // 页面侧直读 IDB 组装；禁止 sendMessage 回传含向量的全库
       const payload = await assembleCurrentOwnerLocalMemoryBackup()
-      const downloaded = downloadLocalMemoryBackup({
+      const prepared = prepareLocalMemoryBackup({
         filename: localMemoryBackupFilename('yiveno-memory-export'),
         ownerId: payload.ownerId,
         items: payload.items,
@@ -110,15 +117,20 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
         portraitFacts: payload.portraitFacts,
         portraitTombstones: payload.portraitTombstones
       })
-      // 文件先落地 → 包裹仪式旁演（失败不走此分支）
-      playExportPackageRitual(
-        buildExportPackageRitualLabel({
-          itemCount: downloaded.itemCount,
-          byteLength: downloaded.byteLength,
-          checksumShort: downloaded.checksumShort,
-          exportedAt: downloaded.exportedAt
-        })
-      )
+      // 先组包算摘要开确认中间态；confirm 才真下载（失败不打开）
+      prepareExportParcelRitual({
+        ...buildExportParcelRitualLabel({
+          itemCount: prepared.itemCount,
+          byteLength: prepared.byteLength,
+          checksumShort: prepared.checksumShort,
+          exportedAt: prepared.exportedAt
+        }),
+        recipientName: resolveExportParcelRecipientName({
+          displayName: accountDisplayName.value,
+          email: accountEmail.value
+        }),
+        pending: { filename: prepared.filename, blob: prepared.blob }
+      })
     } catch {
       showToastError(t('settings_error_local_export'))
     } finally {

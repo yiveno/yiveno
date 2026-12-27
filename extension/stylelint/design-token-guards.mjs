@@ -19,6 +19,7 @@ const TOKEN_SOURCE_FILES = [
   'packages/design-tokens/css/dark.css',
   'packages/design-tokens/css/variables.css',
   'packages/design-tokens/css/motion.css',
+  'packages/design-tokens/css/parcel.css',
   'extension/src/styles/extension-ui.css'
 ]
 
@@ -39,7 +40,18 @@ const RAW_PALETTE_TOKENS = new Set([
   '--hero-muted'
 ])
 
-const HARDCODED_COLOR_FNS = new Set(['rgb', 'rgba', 'hsl', 'hsla', 'hwb', 'lab', 'lch', 'oklab', 'oklch', 'color'])
+const HARDCODED_COLOR_FNS = new Set([
+  'rgb',
+  'rgba',
+  'hsl',
+  'hsla',
+  'hwb',
+  'lab',
+  'lch',
+  'oklab',
+  'oklch',
+  'color'
+])
 
 function loadKnownTokens() {
   const known = new Set()
@@ -70,7 +82,8 @@ const messagesUnknown = stylelint.utils.ruleMessages(ruleNameUnknown, {
 })
 
 const messagesRaw = stylelint.utils.ruleMessages(ruleNameRaw, {
-  rejected: name => `禁止组件直用原始色板 ${name}；请改用 Product Roles（如 --surface / --on-surface / --accent）`
+  rejected: name =>
+    `禁止组件直用原始色板 ${name}；请改用 Product Roles（如 --surface / --on-surface / --accent）`
 })
 
 function isTokenDefinitionContext(decl) {

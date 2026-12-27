@@ -10,7 +10,7 @@ import {
   buildLocalMemoryBackupEnvelope,
   type BuildLocalMemoryBackupInput
 } from '@/core/memory/build-local-memory-envelope'
-import { downloadTextFile } from '@/infrastructure/browser/clipboard-and-download'
+import { downloadBlobFile } from '@/infrastructure/browser/clipboard-and-download'
 import { shortChecksumHex, utf8Bytes } from '@/core/memory/export-checksum'
 
 export type DownloadLocalMemoryBackupInput = BuildLocalMemoryBackupInput & {
@@ -18,7 +18,7 @@ export type DownloadLocalMemoryBackupInput = BuildLocalMemoryBackupInput & {
   filename: string
 }
 
-/** 下载结果元数据（供完成态包裹仪式旁演；文件已先触发下载）。 */
+/** 组包 / 下载结果元数据（供确认中间态仪式；prepare 时尚末触发下载）。 */
 export type DownloadLocalMemoryBackupResult = {
   itemCount: number
   byteLength: number
@@ -27,26 +27,43 @@ export type DownloadLocalMemoryBackupResult = {
   filename: string
 }
 
-/** 构建统一信封并触发浏览器下载（紧凑 JSON）；返回体积/校验供仪式标签。 */
-export function downloadLocalMemoryBackup(
+export type PreparedLocalMemoryBackup = DownloadLocalMemoryBackupResult & {
+  blob: Blob
+}
+
+function buildLocalMemoryBackupPrepared(
   input: DownloadLocalMemoryBackupInput
-): DownloadLocalMemoryBackupResult {
+): PreparedLocalMemoryBackup {
   const { filename, ...envelopeInput } = input
   const envelope = buildLocalMemoryBackupEnvelope(envelopeInput)
   const content = JSON.stringify(envelope)
   const bytes = utf8Bytes(content)
-  downloadTextFile({
-    filename,
-    content,
-    mimeType: 'application/json'
-  })
+  const blob = new Blob([content], { type: 'application/json' })
   return {
     itemCount: Array.isArray(envelope.items) ? envelope.items.length : 0,
     byteLength: bytes.byteLength,
     checksumShort: shortChecksumHex(bytes),
     exportedAt: envelope.exportedAt,
-    filename
+    filename,
+    blob
   }
+}
+
+/** 仅组包算摘要，不触发浏览器下载（Settings 确认中间态）。 */
+export function prepareLocalMemoryBackup(
+  input: DownloadLocalMemoryBackupInput
+): PreparedLocalMemoryBackup {
+  return buildLocalMemoryBackupPrepared(input)
+}
+
+/** 构建统一信封并立即触发浏览器下载（紧凑 JSON）；Side Panel / 迁移等直下路径。 */
+export function downloadLocalMemoryBackup(
+  input: DownloadLocalMemoryBackupInput
+): DownloadLocalMemoryBackupResult {
+  const prepared = buildLocalMemoryBackupPrepared(input)
+  downloadBlobFile({ filename: prepared.filename, blob: prepared.blob })
+  const { blob: _blob, ...result } = prepared
+  return result
 }
 
 /** 按日戳拼默认 Backup 文件名。 */

@@ -21,6 +21,9 @@
 /* Accent 预设：须在 dark 之后，才能覆写深色强调三元；官网不引入 */
 @import url('@yiveno/design-tokens/css/accent.css') layer(tokens);
 
+/* Export Parcel Ritual 色板 / 微字号（仅扩展 UI） */
+@import url('@yiveno/design-tokens/css/parcel.css') layer(tokens);
+
 /*
  * 列表选中标识（§6.2.2a）：Settings / Vault tab / 菜单等共享。
  * 经 bootstrap-extension-ui → 本入口全局挂载；禁止 Vue `\3c style src>` 引入纯 css

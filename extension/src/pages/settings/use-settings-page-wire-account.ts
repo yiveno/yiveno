@@ -383,6 +383,8 @@ export function useSettingsPageWireAccount(deps: SettingsPageWireAccountDeps) {
     mediaUsageState,
     mediaUsageClearWorking,
     restoreFileInputRef,
+    accountDisplayName,
+    accountEmail,
     showToastSuccess,
     showToastError,
     refreshSyncStatus,

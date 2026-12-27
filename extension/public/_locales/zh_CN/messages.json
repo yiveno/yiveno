@@ -3222,15 +3222,6 @@
   "popup_no_match_body": {
     "message": "没有足够接近的结果。试试另一个你记得住的细节。"
   },
-  "export_package_ritual_hint": {
-    "message": "文件已保存。以下仅打包旁演。"
-  },
-  "export_package_ritual_skip": {
-    "message": "跳过"
-  },
-  "export_package_ritual_title": {
-    "message": "包裹已就绪"
-  },
   "explain_field_title": {
     "message": "标题"
   },
@@ -5693,6 +5684,60 @@
       },
       "2": {
         "content": "$2"
+      }
+    }
+  },
+  "export_parcel_ritual_title_packing": {
+    "message": "正在封装导出包裹"
+  },
+  "export_parcel_ritual_title_ready": {
+    "message": "核对面单并确认导出"
+  },
+  "export_parcel_ritual_title_dispatching": {
+    "message": "正在寄出备份"
+  },
+  "export_parcel_ritual_skip": {
+    "message": "跳过动画"
+  },
+  "export_parcel_ritual_ready_tag": {
+    "message": "待确认"
+  },
+  "export_parcel_ritual_verify_hint": {
+    "message": "核对无误后开始下载"
+  },
+  "export_parcel_ritual_confirm": {
+    "message": "确认导出"
+  },
+  "export_parcel_ritual_cancel": {
+    "message": "取消"
+  },
+  "export_parcel_ritual_sealed_badge": {
+    "message": "已封箱"
+  },
+  "export_parcel_ritual_from_label": {
+    "message": "寄件"
+  },
+  "export_parcel_ritual_to_label": {
+    "message": "收件"
+  },
+  "export_parcel_ritual_to_anonymous": {
+    "message": "Your highlights"
+  },
+  "export_parcel_ritual_items_label": {
+    "message": "条数"
+  },
+  "export_parcel_ritual_size_label": {
+    "message": "大小"
+  },
+  "export_parcel_ritual_date_label": {
+    "message": "日期"
+  },
+  "export_parcel_ritual_items_value": {
+    "message": "$1 条",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "42"
       }
     }
   }

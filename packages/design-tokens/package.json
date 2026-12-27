@@ -69,6 +69,12 @@
       "import": "./css/accent.css",
       "require": "./css/accent.css",
       "default": "./css/accent.css"
+    },
+    "./css/parcel.css": {
+      "style": "./css/parcel.css",
+      "import": "./css/parcel.css",
+      "require": "./css/parcel.css",
+      "default": "./css/parcel.css"
     }
   },
   "files": [

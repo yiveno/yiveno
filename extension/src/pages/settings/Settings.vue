@@ -8,7 +8,7 @@ import {
 import AppScrollJump from '@/ui/AppScrollJump.vue'
 import AppSectionTabs from '@/ui/AppSectionTabs.vue'
 import AppToastHost from '@/ui/AppToastHost.vue'
-import ExportPackageRitualHost from '@/ui/ExportPackageRitualHost.vue'
+import ExportParcelRitualHost from '@/ui/ExportParcelRitualHost.vue'
 import SettingsPageDialogs from '@/pages/settings/SettingsPageDialogs.vue'
 import SettingsSectionPanels from '@/pages/settings/SettingsSectionPanels.vue'
 import { useSettingsPage } from '@/pages/settings/use-settings-page'
@@ -36,7 +36,7 @@ const settingsPanelRef = ref<HTMLElement | null>(null)
 
 <template>
   <AppToastHost />
-  <ExportPackageRitualHost />
+  <ExportParcelRitualHost />
   <main class="settings-shell">
     <header class="settings-header">
       <AppPageHeader

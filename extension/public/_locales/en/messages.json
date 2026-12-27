@@ -3223,15 +3223,6 @@
   "popup_no_match_body": {
     "message": "Nothing close enough turned up. Try another detail that stuck with you."
   },
-  "export_package_ritual_hint": {
-    "message": "Your file is saved. This is just the packing show."
-  },
-  "export_package_ritual_skip": {
-    "message": "Skip"
-  },
-  "export_package_ritual_title": {
-    "message": "Package ready"
-  },
   "explain_field_title": {
     "message": "title"
   },
@@ -5695,6 +5686,60 @@
       },
       "2": {
         "content": "$2"
+      }
+    }
+  },
+  "export_parcel_ritual_title_packing": {
+    "message": "Packing backup parcel"
+  },
+  "export_parcel_ritual_title_ready": {
+    "message": "Verify & confirm export"
+  },
+  "export_parcel_ritual_title_dispatching": {
+    "message": "Dispatching backup"
+  },
+  "export_parcel_ritual_skip": {
+    "message": "Skip intro"
+  },
+  "export_parcel_ritual_ready_tag": {
+    "message": "READY"
+  },
+  "export_parcel_ritual_verify_hint": {
+    "message": "Verify to export"
+  },
+  "export_parcel_ritual_confirm": {
+    "message": "Confirm export"
+  },
+  "export_parcel_ritual_cancel": {
+    "message": "Cancel"
+  },
+  "export_parcel_ritual_sealed_badge": {
+    "message": "SEALED"
+  },
+  "export_parcel_ritual_from_label": {
+    "message": "FROM"
+  },
+  "export_parcel_ritual_to_label": {
+    "message": "TO"
+  },
+  "export_parcel_ritual_to_anonymous": {
+    "message": "Your highlights"
+  },
+  "export_parcel_ritual_items_label": {
+    "message": "ITEMS"
+  },
+  "export_parcel_ritual_size_label": {
+    "message": "SIZE"
+  },
+  "export_parcel_ritual_date_label": {
+    "message": "DATE"
+  },
+  "export_parcel_ritual_items_value": {
+    "message": "$1 items",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "42"
       }
     }
   }

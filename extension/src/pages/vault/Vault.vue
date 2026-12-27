@@ -133,14 +133,18 @@ import {
   collectBookmarkExportableMemoryIds,
   type ExcerptVaultListRow
 } from '@/pages/vault/vault-excerpt-list-rows'
+import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
 import AppToastHost from '@/ui/AppToastHost.vue'
-import ExportPackageRitualHost from '@/ui/ExportPackageRitualHost.vue'
+import ExportParcelRitualHost from '@/ui/ExportParcelRitualHost.vue'
 import { useAppToast } from '@/ui/use-app-toast'
-import { buildExportPackageRitualLabel } from '@/ui/export-package-ritual-meta'
-import { playExportPackageRitual } from '@/ui/use-export-package-ritual'
+import {
+  buildExportParcelRitualLabel,
+  resolveExportParcelRecipientName
+} from '@/ui/export-parcel-ritual-meta'
+import { prepareExportParcelRitual } from '@/ui/use-export-parcel-ritual'
 import {
   copyDetailExportToClipboard,
-  downloadDetailExport
+  prepareDetailExport
 } from '@/infrastructure/recall/detail-export-client'
 import { toggleDetailExportSelection as toggleDetailExportSelectionSet } from '@/infrastructure/recall/detail-export-selection'
 import { MEMORY_VAULT_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-vault-revision-storage'
@@ -1008,38 +1012,52 @@ async function runDetailExportAction(
   }
   detailExportExporting.value = true
   try {
-    const result =
-      channel === 'copy'
-        ? await copyDetailExportToClipboard(ids, format)
-        : await downloadDetailExport(ids, format)
-    if (!result.ok) {
-      showToastError(tMemoryError(result.errorCode))
-      return
-    }
     if (channel === 'copy') {
+      const result = await copyDetailExportToClipboard(ids, format)
+      if (!result.ok) {
+        showToastError(tMemoryError(result.errorCode))
+        return
+      }
       const hasImages = result.imageCount > 0 || result.missingImageCount > 0
       showToastSuccess(
         hasImages ? t('detail_export_copy_success_images_omitted') : t('detail_export_copy_success')
       )
       return
     }
-    // 下载：文件已落地 → 包裹仪式旁演（失败分支上方已 return，不演成功）
-    playExportPackageRitual(
-      buildExportPackageRitualLabel({
+    // 下载：先组包算摘要开确认中间态；confirm 才真下载（失败不打开）
+    const result = await prepareDetailExport(ids, format)
+    if (!result.ok) {
+      showToastError(tMemoryError(result.errorCode))
+      return
+    }
+    const device = await getDeviceSession()
+    const imageCount = result.imageCount
+    const missingImageCount = result.missingImageCount
+    prepareExportParcelRitual({
+      ...buildExportParcelRitualLabel({
         itemCount: result.itemCount,
         byteLength: result.byteLength,
         checksumShort: result.checksumShort,
         exportedAt: result.exportedAt
-      })
-    )
-    if (result.imageCount > 0 || result.missingImageCount > 0) {
-      showToastInfo(
-        t('detail_export_success_with_images', [
-          String(result.imageCount),
-          String(result.missingImageCount)
-        ])
-      )
-    }
+      }),
+      recipientName: resolveExportParcelRecipientName({
+        displayName: device?.displayName ?? null,
+        email: device?.email ?? null
+      }),
+      pending: { filename: result.filename, blob: result.blob },
+      ...(imageCount > 0 || missingImageCount > 0
+        ? {
+            onConfirmed: () => {
+              showToastInfo(
+                t('detail_export_success_with_images', [
+                  String(imageCount),
+                  String(missingImageCount)
+                ])
+              )
+            }
+          }
+        : {})
+    })
   } catch {
     showToastError(t('error_detail_export_operation_failed'))
   } finally {
@@ -1898,7 +1916,7 @@ onUnmounted(() => {
 
 <template>
   <AppToastHost />
-  <ExportPackageRitualHost />
+  <ExportParcelRitualHost />
   <main class="vault-shell">
     <header class="vault-header">
       <AppPageHeader

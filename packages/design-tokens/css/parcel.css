@@ -1,0 +1,96 @@
+/**
+ * Export Parcel Ritual（导出包裹确认中间态）色板与微字号。
+ * 组件只引 var(--epr-*) / var(--text-parcel-*) / var(--space-parcel-*)；禁组件内 hex 字面量。
+ * 加载：brand.css → … → 本文件（经 extension-ui.css）。
+ */
+:root {
+  /* ── 宿主面板桥接 Product Roles ── */
+  --epr-bg: var(--surface-card);
+  --epr-border: var(--border);
+  --epr-fg: var(--on-surface);
+  --epr-muted: var(--on-surface-muted);
+  --epr-accent: var(--accent);
+  --epr-on-accent: var(--on-accent);
+  --epr-panel-shadow: var(--shadow-ink-md);
+
+  /* ── 瓦楞纸箱色阶（浅/深 light-dark） ── */
+  --epr-kraft-top-hi: light-dark(#ece1cc, #5b5244);
+  --epr-kraft-top-lo: light-dark(#dfd0b4, #4c4438);
+  --epr-kraft-left-hi: light-dark(#e0d2b8, #4d4539);
+  --epr-kraft-left-lo: light-dark(#cfbda0, #3f382e);
+  --epr-kraft-right-hi: light-dark(#c6b394, #3b352c);
+  --epr-kraft-right-lo: light-dark(#b39e7d, #2f2a23);
+  --epr-kraft-dust: light-dark(#d8c8ac, #443d32);
+  --epr-kraft-inner: light-dark(#d7c7aa, #3e382e);
+  --epr-kraft-inner-shade: light-dark(#c4b293, #312c24);
+  --epr-kraft-stroke: light-dark(#8b785c, #6e6352);
+  --epr-kraft-highlight: light-dark(#fbf6ec, #857865);
+  --epr-kraft-edge-shadow: light-dark(#6c5b43, #171410);
+  --epr-kraft-fiber: light-dark(#7c684d, #8d7f6a);
+  --epr-kraft-speck: light-dark(#5a4a34, #1b1712);
+
+  /* ── 箱面单色油墨 ── */
+  --epr-ink-print: light-dark(#463827, #cfc3ae);
+
+  /* ── 盒腔景深 ── */
+  --epr-cavity-top: light-dark(#9e8c72, #25211b);
+  --epr-cavity-left: light-dark(#8d7c63, #1f1c17);
+  --epr-cavity-right: light-dark(#7a6a54, #181612);
+  --epr-cavity-deep: light-dark(#625442, #12100d);
+
+  /* ── 划重点卡片 ── */
+  --epr-slip-bg: light-dark(#fff, #2a342f);
+  --epr-slip-stroke: light-dark(#c6d0c6, #4b5b52);
+  --epr-slip-line-strong: light-dark(#56665e, #a8bab0);
+  --epr-slip-line: light-dark(#a2b0a8, #6b7d72);
+
+  /* ── 半透明印刷封箱胶带 ── */
+  --epr-tape: light-dark(#5a7063, #96b0a0);
+  --epr-tape-dark: light-dark(#46594e, #718a7b);
+  --epr-tape-border: light-dark(rgb(42 56 48 / 38%), rgb(220 235 225 / 30%));
+  --epr-tape-glint: light-dark(#fff, #eef7f1);
+  --epr-tape-ink: light-dark(#f2f7f3, #141f19);
+
+  /* ── 白纸热敏快递面单 ── */
+  --epr-label-bg-hi: light-dark(#fff, #222a25);
+  --epr-label-bg-lo: light-dark(#f6f7f4, #1b221e);
+  --epr-label-border: light-dark(#9ba59d, #56665c);
+  --epr-label-grid: light-dark(#d8dfd9, #36433b);
+  --epr-label-ink: light-dark(#1d2620, #dce4de);
+  --epr-label-muted: light-dark(#586860, #97a89d);
+  --epr-label-curl-hi: light-dark(#e5e8e3, #2f3a33);
+  --epr-badge-bg: color-mix(in srgb, var(--epr-accent) 12%, transparent);
+
+  /* ── 确认瞬间档案纸屑 ── */
+  --epr-confetti-accent: var(--epr-accent);
+  --epr-confetti-kraft: light-dark(#c9b492, #8e7d63);
+  --epr-confetti-paper: light-dark(#f7f5ef, #dce4de);
+  --epr-confetti-ink: light-dark(#5e6d64, #7e9487);
+
+  /* ── 落地阴影与面单翘边 ── */
+  --epr-shadow-core: light-dark(rgb(36 30 20 / 22%), rgb(0 0 0 / 54%));
+  --epr-shadow-soft: light-dark(rgb(36 30 20 / 12%), rgb(0 0 0 / 32%));
+  --epr-shadow-strong: light-dark(rgb(25 32 28 / 15%), rgb(0 0 0 / 42%));
+  --epr-shadow-curl: light-dark(rgb(25 32 28 / 24%), rgb(0 0 0 / 52%));
+
+  /* ── 面单 / 箱面微字号（SVG 印刷感；仅本仪式） ── */
+  --text-parcel-meta: 11px;
+  --text-parcel-print-lg: 7.4px;
+  --text-parcel-print-sm: 5.2px;
+  --text-parcel-tape: 4.9px;
+  --text-parcel-tape-sm: 3.6px;
+  --text-parcel-wb-brand: 8.5px;
+  --text-parcel-wb-sub: 6.8px;
+  --text-parcel-wb-badge: 7.5px;
+  --text-parcel-wb-key: 6.4px;
+  --text-parcel-wb-party: 9.2px;
+  --text-parcel-wb-val-strong: 10.5px;
+  --text-parcel-wb-val: 9.6px;
+  --text-parcel-wb-mono: 8px;
+  --text-parcel-wb-mono-strong: 8.5px;
+
+  /* ── 仪式局部间距（闭集外奇数档） ── */
+  --space-parcel-gap: 6px;
+  --space-parcel-pad-x: 10px;
+  --space-parcel-btn-x: 11px;
+}

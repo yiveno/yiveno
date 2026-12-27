@@ -4,9 +4,7 @@ import type {
 } from '@/core/messaging/memory-messages'
 import {
   base64ToUint8Array,
-  copyTextToClipboard,
-  downloadBinaryFile,
-  downloadTextFile
+  copyTextToClipboard
 } from '@/infrastructure/browser/clipboard-and-download'
 import { exportDetailExport } from '@/infrastructure/messaging/background-client'
 import { shortChecksumHex, utf8Bytes } from '@/core/memory/export-checksum'
@@ -63,19 +61,24 @@ export type DetailExportClientOk = {
   usedZip: boolean
   /** 导出条目数（所选 ids） */
   itemCount: number
-  /** 已下载文件字节数（仪式标签） */
+  /** 文件字节数（仪式标签） */
   byteLength: number
   /** 短校验（仪式标签） */
   checksumShort: string
-  /** 日戳 ISO（仪式标签；取下载触发时刻） */
+  /** 日戳 ISO（仪式标签；取组包时刻） */
   exportedAt: string
 }
 
-/** 经 Background 构建并触发浏览器下载。 */
-export async function downloadDetailExport(
+export type PreparedDetailExport = DetailExportClientOk & {
+  filename: string
+  blob: Blob
+}
+
+/** 经 Background 构建文件 Blob，不触发浏览器下载（Vault 确认中间态）。 */
+export async function prepareDetailExport(
   ids: string[],
   format: 'json' | 'markdown'
-): Promise<DetailExportClientOk | { ok: false; errorCode: MemoryErrorCode }> {
+): Promise<PreparedDetailExport | { ok: false; errorCode: MemoryErrorCode }> {
   const fetched = await fetchDetailExport(ids)
   if (!fetched.ok) {
     return fetched
@@ -86,11 +89,7 @@ export async function downloadDetailExport(
     const date = fetched.downloadFileName.replace(/\.(zip|md)$/i, '.json')
     const content = JSON.stringify(fetched.pack)
     const bytes = utf8Bytes(content)
-    downloadTextFile({
-      filename: date.endsWith('.json') ? date : `yiveno-detail-export.json`,
-      content,
-      mimeType: 'application/json;charset=utf-8'
-    })
+    const filename = date.endsWith('.json') ? date : `yiveno-detail-export.json`
     return {
       ok: true,
       imageCount: fetched.imageCount,
@@ -99,19 +98,19 @@ export async function downloadDetailExport(
       itemCount,
       byteLength: bytes.byteLength,
       checksumShort: shortChecksumHex(bytes),
-      exportedAt
+      exportedAt,
+      filename,
+      blob: new Blob([content], { type: 'application/json;charset=utf-8' })
     }
   }
 
   if (fetched.zipBase64) {
     const bytes = base64ToUint8Array(fetched.zipBase64)
-    downloadBinaryFile({
-      filename: fetched.downloadFileName.endsWith('.zip')
-        ? fetched.downloadFileName
-        : fetched.downloadFileName.replace(/\.md$/i, '.zip'),
-      bytes,
-      mimeType: 'application/zip'
-    })
+    const filename = fetched.downloadFileName.endsWith('.zip')
+      ? fetched.downloadFileName
+      : fetched.downloadFileName.replace(/\.md$/i, '.zip')
+    const copy = new Uint8Array(bytes.byteLength)
+    copy.set(bytes)
     return {
       ok: true,
       imageCount: fetched.imageCount,
@@ -120,18 +119,16 @@ export async function downloadDetailExport(
       itemCount,
       byteLength: bytes.byteLength,
       checksumShort: shortChecksumHex(bytes),
-      exportedAt
+      exportedAt,
+      filename,
+      blob: new Blob([copy], { type: 'application/zip' })
     }
   }
 
   const bytes = utf8Bytes(fetched.markdown)
-  downloadTextFile({
-    filename: fetched.downloadFileName.endsWith('.md')
-      ? fetched.downloadFileName
-      : fetched.downloadFileName.replace(/\.zip$/i, '.md'),
-    content: fetched.markdown,
-    mimeType: 'text/markdown;charset=utf-8'
-  })
+  const filename = fetched.downloadFileName.endsWith('.md')
+    ? fetched.downloadFileName
+    : fetched.downloadFileName.replace(/\.zip$/i, '.md')
   return {
     ok: true,
     imageCount: fetched.imageCount,
@@ -140,7 +137,9 @@ export async function downloadDetailExport(
     itemCount,
     byteLength: bytes.byteLength,
     checksumShort: shortChecksumHex(bytes),
-    exportedAt
+    exportedAt,
+    filename,
+    blob: new Blob([fetched.markdown], { type: 'text/markdown;charset=utf-8' })
   }
 }
 
