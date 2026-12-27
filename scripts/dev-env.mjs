@@ -24,8 +24,15 @@ import {
   PROCESS_ENV_SOURCE_KEYS,
   WORKER_OPTIONAL_KEYS,
   PRODUCTION_SECRET_GROUPS,
-  DEV_KEYCHAIN_KEYS
+  DEV_KEYCHAIN_KEYS,
+  WRANGLER_PUBLIC_AUTHORITY_KEYS
 } from './env-manifest.mjs'
+import {
+  applyWranglerPublicAuthority,
+  collectPublishableFormatErrors,
+  getRequiredKeysForTarget,
+  isPublishableAnonKey
+} from './env-publishable-authority.mjs'
 import {
   isDevKeychainEnabled,
   loadDevKeychainSecrets,
@@ -83,7 +90,7 @@ const WORKER_OPTIONAL_KEY_SET = new Set(WORKER_OPTIONAL_KEYS)
 const WORKER_KEY_SET = new Set(WORKER_KEYS)
 
 /**
- * 判定 Supabase key 角色。
+ * 判定 Supabase key 角色（service_role 门仍认 JWT / sb_secret_；公开 anon 另须 sb_publishable_）。
  * @param {string | undefined} value
  * @returns {'publishable' | 'anon' | 'service_role' | 'invalid'}
  */
@@ -106,10 +113,6 @@ function classifySupabaseKeyRole(value) {
   } catch {
     return 'invalid'
   }
-}
-
-function isPublicSupabaseRole(role) {
-  return role === 'publishable' || role === 'anon'
 }
 
 function parseArgs(argv) {
@@ -319,6 +322,10 @@ async function loadSourceEnv(profile, options = {}) {
 
   if (profile === 'development' && isDevKeychainEnabled()) {
     const fromKeychain = loadDevKeychainSecrets()
+    // wrangler 权威公开键即使钥匙串仍有残留也不读
+    for (const key of WRANGLER_PUBLIC_AUTHORITY_KEYS) {
+      delete fromKeychain[key]
+    }
     merged = { ...merged, ...fromKeychain }
   }
 
@@ -538,26 +545,16 @@ function isRemoteHttps(url) {
 }
 
 /**
- * 按 target 返回必需键。
- * @param {string} target
- */
-function getRequiredKeysForTarget(target) {
-  if (target === 'website' || target === 'extension') {
-    return ['SUPABASE_URL', 'SUPABASE_ANON_KEY']
-  }
-  return ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY']
-}
-
-/**
  * @param {Record<string, string>} env
  * @param {{ target?: string }} [options]
  */
 function getMissing(env, options = {}) {
   const target = options.target || 'all'
   const requiredKeys = getRequiredKeysForTarget(target)
+  const needsWorkerSecrets = target === 'worker' || target === 'all'
   return {
     required: requiredKeys.filter(key => !env[key]),
-    dodo: [...PRODUCTION_SECRET_GROUPS.dodo].filter(key => !env[key])
+    dodo: needsWorkerSecrets ? [...PRODUCTION_SECRET_GROUPS.dodo].filter(key => !env[key]) : []
   }
 }
 
@@ -633,22 +630,20 @@ function printSecurityGates(env, options) {
   const target = options.target
   const needsWorkerSecrets = target === 'worker' || target === 'all'
 
-  const anonRole = classifySupabaseKeyRole(env.SUPABASE_ANON_KEY)
   if (env.SUPABASE_ANON_KEY) {
-    if (isPublicSupabaseRole(anonRole)) {
-      console.log(`OK  SUPABASE_ANON_KEY role=${anonRole}`)
+    if (isPublishableAnonKey(env.SUPABASE_ANON_KEY)) {
+      console.log('OK  SUPABASE_ANON_KEY role=publishable')
     } else {
-      console.log(`ERR SUPABASE_ANON_KEY invalid role=${anonRole}`)
+      console.log('ERR SUPABASE_ANON_KEY must start with sb_publishable_')
       ok = false
     }
   }
 
-  const viteAnonRole = classifySupabaseKeyRole(env.VITE_SUPABASE_ANON_KEY)
   if (env.VITE_SUPABASE_ANON_KEY) {
-    if (isPublicSupabaseRole(viteAnonRole)) {
-      console.log(`OK  VITE_SUPABASE_ANON_KEY role=${viteAnonRole}`)
+    if (isPublishableAnonKey(env.VITE_SUPABASE_ANON_KEY)) {
+      console.log('OK  VITE_SUPABASE_ANON_KEY role=publishable')
     } else {
-      console.log(`ERR VITE_SUPABASE_ANON_KEY invalid role=${viteAnonRole}`)
+      console.log('ERR VITE_SUPABASE_ANON_KEY must start with sb_publishable_')
       ok = false
     }
   }
@@ -666,24 +661,41 @@ function printSecurityGates(env, options) {
     }
   }
 
-  const siteKey = (env.PUBLIC_TURNSTILE_SITE_KEY || '').trim()
-  const turnstileSecret = (env.TURNSTILE_SECRET_KEY || '').trim()
-  if (siteKey && turnstileSecret && siteKey === turnstileSecret) {
-    console.log('ERR PUBLIC_TURNSTILE_SITE_KEY must not equal TURNSTILE_SECRET_KEY')
+  for (const err of collectPublishableFormatErrors(env)) {
+    // anon 前缀已在上方单独打日志；此处只补 sitekey 引号 / sitekey=secret
+    if (err.includes('must start with sb_publishable_')) continue
+    console.log(`ERR ${err}`)
     ok = false
   }
 
-  // Supabase 权威门：development→顶层 [vars]；production→[env.production.vars]（只报键名）
+  // 公开权威门：development→顶层 [vars]；production→[env.production.vars]（只报键名）
   if (options.wranglerError) {
     console.log(`ERR wrangler authority: ${options.wranglerError}`)
     ok = false
   } else if (options.wranglerAuthorityVars) {
     const authorityLabel =
       options.profile === 'production' ? 'wrangler [env.production.vars]' : 'wrangler [vars]'
-    for (const key of ['SUPABASE_URL', 'SUPABASE_ANON_KEY']) {
+    for (const key of ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'TURNSTILE_SITE_KEY']) {
       const expected = (options.wranglerAuthorityVars[key] || '').trim()
+      if (!expected) {
+        console.log(`ERR ${key} missing in ${authorityLabel}`)
+        ok = false
+        continue
+      }
+      if (key === 'SUPABASE_ANON_KEY' && !isPublishableAnonKey(expected)) {
+        console.log(`ERR ${key} in ${authorityLabel} must start with sb_publishable_`)
+        ok = false
+      }
+      if (key === 'TURNSTILE_SITE_KEY') {
+        const actualSite = (env.TURNSTILE_SITE_KEY || env.PUBLIC_TURNSTILE_SITE_KEY || '').trim()
+        if (actualSite && actualSite !== expected) {
+          console.log(`ERR PUBLIC_TURNSTILE_SITE_KEY does not match ${authorityLabel}`)
+          ok = false
+        }
+        continue
+      }
       const actual = (env[key] || '').trim()
-      if (actual && expected && actual !== expected) {
+      if (actual && actual !== expected) {
         console.log(`ERR ${key} does not match ${authorityLabel}`)
         ok = false
       }
@@ -781,12 +793,14 @@ function printCheck(profile, env, options = {}) {
 
   if (missing.required.length) console.log(`ERR required missing: ${missing.required.join(', ')}`)
   else if (target === 'website' || target === 'extension')
-    console.log(`OK required ${target} secrets complete`)
+    console.log(`OK required ${target} keys complete`)
   else console.log('OK required worker secrets complete')
 
-  // test_mode 且 dodo 组全缺 → 保持 WARN；部分缺仍 WARN（live 缺由 security 门 ERR）
-  if (missing.dodo.length) console.log(`WARN dodo missing: ${missing.dodo.join(', ')}`)
-  else console.log('OK dodo credentials complete')
+  // dodo 仅 worker|all；extension/website 不连带 WARN
+  if (target === 'worker' || target === 'all') {
+    if (missing.dodo.length) console.log(`WARN dodo missing: ${missing.dodo.join(', ')}`)
+    else console.log('OK dodo credentials complete')
+  }
 
   return (
     securityOk &&
@@ -836,12 +850,42 @@ async function verifyGeneratedFiles(options, fileOnlyNormalized, optionalOverlay
 
   if (targets.has('worker') && options.profile === 'development') {
     const omitKc = shouldOmitKeychainSecretsFromDevVars(options.profile)
+    let expected = buildWorkerEnvFile(fileOnlyNormalized, optionalOverlay, {
+      omitKeychainSecrets: omitKc
+    })
+    // sync 后 disk = omit 产物 + materialize 追加；期望须同构，否则永远 stale
+    if (omitKc && isDevKeychainEnabled()) {
+      const keychainEnv = loadDevKeychainSecrets()
+      for (const key of WRANGLER_PUBLIC_AUTHORITY_KEYS) {
+        delete keychainEnv[key]
+      }
+      /** @type {Set<string>} */
+      const present = new Set()
+      for (const line of expected.split(/\r?\n/u)) {
+        const trimmed = line.trim()
+        if (!trimmed || trimmed.startsWith('#')) continue
+        const idx = trimmed.indexOf('=')
+        if (idx > 0) present.add(trimmed.slice(0, idx))
+      }
+      /** @type {string[]} */
+      const additions = []
+      for (const key of WORKER_KEYS) {
+        if (present.has(key)) continue
+        const value =
+          keychainEnv[key]?.trim() ||
+          fileOnlyNormalized[key]?.trim() ||
+          optionalOverlay[key]?.trim()
+        if (!value) continue
+        additions.push(`${key}=${serializeValue(value)}`)
+      }
+      if (additions.length) {
+        expected = `${expected.trimEnd()}\n${additions.join('\n')}\n`
+      }
+    }
     comparisons.push({
       rel: 'worker/.dev.vars',
       path: workerEnvPath,
-      expected: buildWorkerEnvFile(fileOnlyNormalized, optionalOverlay, {
-        omitKeychainSecrets: omitKc
-      })
+      expected
     })
   }
 
@@ -898,18 +942,25 @@ async function verifyGeneratedFiles(options, fileOnlyNormalized, optionalOverlay
 }
 
 async function sync(options) {
+  /** @type {Record<string, string> | null} */
+  let wranglerAuthorityVars = null
   let wranglerHints = {}
   try {
-    const { productionVars } = await loadWranglerAuthority()
+    const authority = await loadWranglerAuthority()
+    wranglerAuthorityVars =
+      options.profile === 'production' ? authority.productionVars : authority.topVars
     wranglerHints = {
-      productionDodoEnvironment: productionVars.DODO_PAYMENTS_ENVIRONMENT || ''
+      productionDodoEnvironment: authority.productionVars.DODO_PAYMENTS_ENVIRONMENT || ''
     }
   } catch {
     // sync 时 wrangler 失败不阻断写入；check 会 fail-closed
   }
 
   const sourceEnv = await loadSourceEnv(options.profile)
-  const normalizedEnv = normalizeEnv(options.profile, sourceEnv, wranglerHints)
+  const normalizedEnv = applyWranglerPublicAuthority(
+    normalizeEnv(options.profile, sourceEnv, wranglerHints),
+    wranglerAuthorityVars
+  )
   const optionalOverlay =
     options.profile === 'development' && (await pathExists(workerEnvLocalPath))
       ? await readEnvFile(workerEnvLocalPath)
@@ -1007,8 +1058,14 @@ async function runCheck(options) {
   const sourceEnv = await loadSourceEnv(options.profile)
   const fileOnlySourceEnv = await loadSourceEnv(options.profile, { applyProcessEnv: false })
   const wranglerHints = { productionDodoEnvironment }
-  const normalizedEnv = normalizeEnv(options.profile, sourceEnv, wranglerHints)
-  const fileOnlyNormalized = normalizeEnv(options.profile, fileOnlySourceEnv, wranglerHints)
+  const normalizedEnv = applyWranglerPublicAuthority(
+    normalizeEnv(options.profile, sourceEnv, wranglerHints),
+    wranglerAuthorityVars
+  )
+  const fileOnlyNormalized = applyWranglerPublicAuthority(
+    normalizeEnv(options.profile, fileOnlySourceEnv, wranglerHints),
+    wranglerAuthorityVars
+  )
 
   const optionalOverlay =
     options.profile === 'development' && (await pathExists(workerEnvLocalPath))

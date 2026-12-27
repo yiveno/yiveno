@@ -25,8 +25,10 @@ import {
   CRITICAL_WRANGLER_EQUAL_KEYS,
   KEY_META,
   EXAMPLE_SOURCE_KEYS,
-  DEV_KEYCHAIN_KEYS
+  DEV_KEYCHAIN_KEYS,
+  WRANGLER_PUBLIC_AUTHORITY_KEYS
 } from './env-manifest.mjs'
+import { hasWrappedQuotes, isPublishableAnonKey } from './env-publishable-authority.mjs'
 import { isDevKeychainEnabled, loadDevKeychainSecrets } from './dev-secrets-keychain.mjs'
 
 const repoRoot = path.resolve(import.meta.dirname, '..')
@@ -210,8 +212,8 @@ function readLocalEnvFile(filePath) {
 }
 
 /**
- * shared 不得残留 Supabase 三键；本地 profile 与 wrangler 双集对齐；两 profile URL 不得相同。
- * 无本地源文件时跳过值对拍（CI / 无密钥机器）。
+ * shared 不得残留 Supabase 三键；URL 本地源与 wrangler 对齐；anon/sitekey 以 wrangler 为唯一权威。
+ * 无本地源文件时跳过 URL 对拍（CI / 无密钥机器）。
  */
 function checkSupabaseProfileSplit() {
   for (const key of SUPABASE_PROFILE_KEYS) {
@@ -223,6 +225,12 @@ function checkSupabaseProfileSplit() {
     }
     if (!LEGACY_PROFILE_KEYS.production.includes(key)) {
       fail(`LEGACY_PROFILE_KEYS.production must include ${key}`)
+    }
+  }
+
+  for (const key of WRANGLER_PUBLIC_AUTHORITY_KEYS) {
+    if (DEV_KEYCHAIN_KEYS.includes(key)) {
+      fail(`DEV_KEYCHAIN_KEYS must not include wrangler-public authority key: ${key}`)
     }
   }
 
@@ -238,42 +246,58 @@ function checkSupabaseProfileSplit() {
   const prodVars = checkWranglerDualSets._prodVars
   if (!topVars || !prodVars) return
 
+  for (const [label, vars] of [
+    ['[vars]', topVars],
+    ['[env.production.vars]', prodVars]
+  ]) {
+    const anon = (vars.SUPABASE_ANON_KEY || '').trim()
+    if (!anon) fail(`wrangler ${label} missing SUPABASE_ANON_KEY`)
+    else if (!isPublishableAnonKey(anon)) {
+      fail(`wrangler ${label} SUPABASE_ANON_KEY must start with sb_publishable_`)
+    }
+    const siteKey = (vars.TURNSTILE_SITE_KEY || '').trim()
+    if (!siteKey) fail(`wrangler ${label} missing TURNSTILE_SITE_KEY`)
+    else if (hasWrappedQuotes(siteKey)) {
+      fail(`wrangler ${label} TURNSTILE_SITE_KEY must not be wrapped in quotes`)
+    }
+  }
+
   const development = {
     ...readLocalEnvFile(envDevelopmentPath),
     ...(isDevKeychainEnabled() ? loadDevKeychainSecrets() : {})
   }
   const production = readLocalEnvFile(envProductionPath)
-  const hasDev = Boolean(development.SUPABASE_URL && development.SUPABASE_ANON_KEY)
-  const hasProd = Boolean(production.SUPABASE_URL && production.SUPABASE_ANON_KEY)
+  const hasDevUrl = Boolean((development.SUPABASE_URL || '').trim())
+  const hasProdUrl = Boolean((production.SUPABASE_URL || '').trim())
 
-  if (!hasDev && !hasProd) {
-    notes.push('skip Supabase profile↔wrangler value checks (no local profile SUPABASE keys)')
-    return
+  if (!hasDevUrl && !hasProdUrl) {
+    notes.push('skip Supabase URL profile↔wrangler checks (no local SUPABASE_URL)')
   }
 
-  if (hasDev) {
-    for (const key of ['SUPABASE_URL', 'SUPABASE_ANON_KEY']) {
-      if ((development[key] || '').trim() !== (topVars[key] || '').trim()) {
-        fail(
-          `${key}: development profile (Keychain / legacy .env.development.local) must equal wrangler [vars]`
-        )
-      }
+  if (hasDevUrl) {
+    if ((development.SUPABASE_URL || '').trim() !== (topVars.SUPABASE_URL || '').trim()) {
+      fail('SUPABASE_URL: development profile (Keychain / legacy) must equal wrangler [vars]')
     }
   } else {
-    notes.push('skip development Supabase↔wrangler check (profile keys missing)')
+    notes.push('skip development SUPABASE_URL↔wrangler check (profile URL missing)')
   }
 
-  if (hasProd) {
-    for (const key of ['SUPABASE_URL', 'SUPABASE_ANON_KEY']) {
-      if ((production[key] || '').trim() !== (prodVars[key] || '').trim()) {
-        fail(`${key}: .env.production.local must equal wrangler [env.production.vars]`)
-      }
+  if (hasProdUrl) {
+    if ((production.SUPABASE_URL || '').trim() !== (prodVars.SUPABASE_URL || '').trim()) {
+      fail('SUPABASE_URL: .env.production.local must equal wrangler [env.production.vars]')
+    }
+    // 生产文件若仍残留 anon，须与 wrangler 一致（权威仍是 toml）
+    const fileAnon = (production.SUPABASE_ANON_KEY || '').trim()
+    if (fileAnon && fileAnon !== (prodVars.SUPABASE_ANON_KEY || '').trim()) {
+      fail(
+        'SUPABASE_ANON_KEY: stale .env.production.local does not match wrangler (toml is authority)'
+      )
     }
   } else {
-    notes.push('skip production Supabase↔wrangler check (profile keys missing)')
+    notes.push('skip production SUPABASE_URL↔wrangler check (profile URL missing)')
   }
 
-  if (hasDev && hasProd) {
+  if (hasDevUrl && hasProdUrl) {
     if ((development.SUPABASE_URL || '').trim() === (production.SUPABASE_URL || '').trim()) {
       fail('SUPABASE_URL must differ between development and production profiles')
     }

@@ -127,6 +127,33 @@ export function writeDevKeychainSecret(key, value) {
 }
 
 /**
+ * 删除钥匙串条目（可删已移出闭集的残留公开键；只报键名，永不打印值）。
+ * @param {string} key
+ * @returns {'deleted' | 'absent' | 'error'}
+ */
+export function deleteDevKeychainSecret(key) {
+  if (!isDevKeychainEnabled()) return 'error'
+  try {
+    ensureReadyOrThrow()
+  } catch {
+    return 'error'
+  }
+  const kc = yivenoKeychainPath()
+  const service = devKeychainServiceName(key)
+  const account = devKeychainAccount()
+  const find = spawnSync('security', ['find-generic-password', '-s', service, '-a', account, kc], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'ignore', 'ignore']
+  })
+  if (find.status !== 0) return 'absent'
+  const del = spawnSync('security', ['delete-generic-password', '-s', service, '-a', account, kc], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'ignore', 'ignore']
+  })
+  return del.status === 0 ? 'deleted' : 'error'
+}
+
+/**
  * @returns {Record<string, string>}
  */
 export function loadDevKeychainSecrets() {

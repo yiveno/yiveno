@@ -50,9 +50,7 @@ async function main() {
   if (existing.SUPABASE_URL && !existing.VITE_SUPABASE_URL) {
     toWrite.VITE_SUPABASE_URL = existing.SUPABASE_URL
   }
-  if (existing.SUPABASE_ANON_KEY && !existing.VITE_SUPABASE_ANON_KEY) {
-    toWrite.VITE_SUPABASE_ANON_KEY = existing.SUPABASE_ANON_KEY
-  }
+  // VITE_SUPABASE_ANON_KEY / PUBLIC_TURNSTILE_SITE_KEY：权威为 wrangler.toml，不进钥匙串
   if (!existing.VITE_RUNTIME_ENV) {
     toWrite.VITE_RUNTIME_ENV = 'dev'
   }

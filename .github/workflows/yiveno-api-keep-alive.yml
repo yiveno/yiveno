@@ -7,7 +7,9 @@
 #
 # 依赖：
 #   - REPO VARIABLES: SUPABASE_URL
-#   - REPO SECRETS: SUPABASE_ANON_KEY
+#   - publishable（SUPABASE_ANON_KEY）：从 worker/wrangler.toml [env.production.vars] 解析
+#     （公开值单一来源；不再读 secrets.SUPABASE_ANON_KEY）
+#   - secrets.SUPABASE_ANON_KEY 已废弃，可在 GitHub repo Settings → Secrets 手动删除（本 workflow 不删）
 #
 # 注意：扩展 IndexedDB 为本机存储，与 Supabase 解耦；Supabase 仅用于 worker auth。
 #
@@ -31,11 +33,33 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve publishable from wrangler.toml
+        id: publishable
+        run: |
+          set -euo pipefail
+          KEY="$(node -e "
+            const fs = require('fs');
+            const raw = fs.readFileSync('worker/wrangler.toml', 'utf8');
+            const m = raw.match(/\\[env\\.production\\.vars\\]([\\s\\S]*?)(?=\\n\\[|$)/);
+            if (!m) { console.error('missing [env.production.vars]'); process.exit(1); }
+            const km = m[1].match(/^\\s*SUPABASE_ANON_KEY\\s*=\\s*\\\"([^\\\"]*)\\\"/m);
+            if (!km || !km[1]) { console.error('missing SUPABASE_ANON_KEY'); process.exit(1); }
+            if (!km[1].startsWith('sb_publishable_')) { console.error('anon must be sb_publishable_'); process.exit(1); }
+            process.stdout.write(km[1]);
+          ")"
+          echo "::add-mask::$KEY"
+          echo "key=$KEY" >> "$GITHUB_OUTPUT"
+
       - name: Check Supabase auth service
+        env:
+          SUPABASE_ANON_KEY: ${{ steps.publishable.outputs.key }}
         run: |
           set -euo pipefail
           URL="${{ vars.SUPABASE_URL }}"
-          KEY="${{ secrets.SUPABASE_ANON_KEY }}"
+          KEY="$SUPABASE_ANON_KEY"
           CODE="$(curl -fsS -o /dev/null -w '%{http_code}' \
             -G "$URL/auth/v1/health" \
             -H "apikey: $KEY")"
@@ -43,10 +67,12 @@ jobs:
           test "$CODE" -lt 500 || exit 1
 
       - name: Check Supabase REST API
+        env:
+          SUPABASE_ANON_KEY: ${{ steps.publishable.outputs.key }}
         run: |
           set -euo pipefail
           URL="${{ vars.SUPABASE_URL }}"
-          KEY="${{ secrets.SUPABASE_ANON_KEY }}"
+          KEY="$SUPABASE_ANON_KEY"
           # -G 把 query params 隔离，避免 * 被 shell glob 扩展
           # 注意：/rest/v1/ 需要 service_role 权限才不受 RLS 限制，anon key 会 401
           # 不用 -f：预期 401 属正常；仅 5xx 失败（见下方）

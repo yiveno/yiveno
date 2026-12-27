@@ -37,6 +37,8 @@ head_sampling_rate = 0
 [vars]
 SUPABASE_URL = "https://pfajoyapensvjcddxesx.supabase.co"
 SUPABASE_ANON_KEY = "sb_publishable_5nYm9yDAkQ9Nebl8T00xOA_oQuKcbqa"
+# Turnstile 公开 sitekey（唯一权威；官网 PUBLIC_TURNSTILE_SITE_KEY 由此派生；Secret 仍为 Worker secret）
+TURNSTILE_SITE_KEY = "0x4AAAAAADQljXtogaNU8cqP"
 AI_HOSTED_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1214"
 AI_HOSTED_MODEL_DREAMING = "deepseek-ai/DeepSeek-V4.1-Flash-1214"
 # 开发期临时放大（2026-12-19）；上线前恢复 1000（Pro 月配额）
@@ -125,6 +127,8 @@ head_sampling_rate = 0
 AI_CLUE_PROXY_ENABLED = "false"
 SUPABASE_URL = "https://ugxgxytykxblctsyulsg.supabase.co"
 SUPABASE_ANON_KEY = "sb_publishable_LDtxsAhpASg7Op-d3hFQjw_PydqgUjY"
+# Turnstile 公开 sitekey（唯一权威；与顶层同 widget 时可同值；Secret 仍为 Worker secret）
+TURNSTILE_SITE_KEY = "0x4AAAAAADQljXtogaNU8cqP"
 AI_HOSTED_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1214"
 AI_HOSTED_MODEL_DREAMING = "deepseek-ai/DeepSeek-V4.1-Flash-1214"
 # 开发期临时放大（2026-12-19）；上线前恢复 1000（Pro 月配额）

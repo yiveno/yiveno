@@ -4,6 +4,10 @@
  * 本文件只含键名与元数据，永不含 secret 值。
  */
 
+import { WRANGLER_PUBLIC_AUTHORITY_KEYS } from './env-publishable-authority.mjs'
+
+export { WRANGLER_PUBLIC_AUTHORITY_KEYS }
+
 /** @type {readonly string[]} */
 export const SHARED_OPTIONAL_KEYS = Object.freeze([
   'DODO_PAYMENTS_API_KEY',
@@ -86,8 +90,8 @@ export const WEBSITE_KEYS = Object.freeze([
   ['PUBLIC_SUPABASE_URL', 'SUPABASE_URL'],
   ['PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_ANON_KEY'],
   ['PUBLIC_WEBSITE_URL', 'WEBSITE_URL'],
-  // Turnstile sitekey；Secret 进 Worker（TURNSTILE_SECRET_KEY）与 Supabase Attack Protection
-  ['PUBLIC_TURNSTILE_SITE_KEY', 'PUBLIC_TURNSTILE_SITE_KEY']
+  // Turnstile sitekey：源键 = wrangler.toml TURNSTILE_SITE_KEY；Secret 进 Worker / Supabase Attack Protection
+  ['PUBLIC_TURNSTILE_SITE_KEY', 'TURNSTILE_SITE_KEY']
 ])
 
 /** Supabase 三键：profile 专属（development→dev 项目 / production→prod 项目）；禁止 shared 回落。 */
@@ -142,6 +146,7 @@ export const PROCESS_ENV_SOURCE_KEYS = Object.freeze([
     ...WEBSITE_KEYS.flatMap(([targetKey, sourceKey]) => [targetKey, sourceKey]),
     'SUPABASE_URL',
     'SUPABASE_ANON_KEY',
+    'TURNSTILE_SITE_KEY',
     'PUBLIC_TURNSTILE_SITE_KEY'
   ])
 ])
@@ -265,9 +270,9 @@ const KEY_META_OVERRIDES = Object.freeze({
   },
   SUPABASE_ANON_KEY: {
     category: 'public',
-    targets: 'profile → extension/worker/website',
+    targets: 'wrangler → extension/worker/website',
     authority:
-      'profile 专属：development→dev、production→prod；wrangler 顶层=dev / production vars=prod；须为 publishable/anon；禁止 shared 回落'
+      '唯一权威 worker/wrangler.toml（顶层=dev / [env.production.vars]=prod）；须 sb_publishable_ 前缀；官网/扩展由 sync 派生；禁止钥匙串'
   },
   SUPABASE_SERVICE_ROLE_KEY: {
     category: 'secret',
@@ -280,10 +285,25 @@ const KEY_META_OVERRIDES = Object.freeze({
     targets: 'profile → worker',
     authority: 'Worker 必需 secret；与 Supabase Attack Protection 使用同一 secret'
   },
+  TURNSTILE_SITE_KEY: {
+    category: 'public',
+    targets: 'wrangler → website（→ PUBLIC_TURNSTILE_SITE_KEY）',
+    authority: '唯一权威 worker/wrangler.toml vars；禁止钥匙串；不得带首尾引号'
+  },
   PUBLIC_TURNSTILE_SITE_KEY: {
     category: 'public',
-    targets: 'profile → website',
-    authority: '公开 sitekey；同步 website/.env.development / .env.production / Pages'
+    targets: 'wrangler TURNSTILE_SITE_KEY → website',
+    authority: '由 wrangler.toml TURNSTILE_SITE_KEY 派生；禁止钥匙串 / 禁止手工多份同步'
+  },
+  VITE_SUPABASE_ANON_KEY: {
+    category: 'public',
+    targets: 'wrangler SUPABASE_ANON_KEY → extension',
+    authority: '由 wrangler.toml SUPABASE_ANON_KEY 派生；禁止钥匙串'
+  },
+  PUBLIC_SUPABASE_ANON_KEY: {
+    category: 'public',
+    targets: 'wrangler SUPABASE_ANON_KEY → website',
+    authority: '由 wrangler.toml SUPABASE_ANON_KEY 派生；禁止钥匙串'
   },
   DODO_PAYMENTS_ENVIRONMENT: {
     category: 'config',
@@ -366,6 +386,7 @@ const SECRET_KEYS = new Set([
 const PUBLIC_KEYS = new Set([
   'SUPABASE_URL',
   'SUPABASE_ANON_KEY',
+  'TURNSTILE_SITE_KEY',
   'PUBLIC_API_BASE_URL',
   'PUBLIC_SUPABASE_URL',
   'PUBLIC_SUPABASE_ANON_KEY',
@@ -410,8 +431,11 @@ function defaultTargets(key) {
  * @returns {string}
  */
 function defaultAuthority(key) {
-  if (key === 'SUPABASE_URL' || key === 'SUPABASE_ANON_KEY') {
+  if (key === 'SUPABASE_URL') {
     return 'profile 专属 + wrangler（顶层=dev / production vars=prod）'
+  }
+  if (key === 'SUPABASE_ANON_KEY' || key === 'TURNSTILE_SITE_KEY') {
+    return '唯一权威 worker/wrangler.toml vars'
   }
   if (key === 'DODO_PAYMENTS_ENVIRONMENT') {
     return 'wrangler [env.production.vars]（生产）；development 默认 test_mode'
@@ -432,6 +456,7 @@ export const KEY_META = Object.freeze(
       'SUPABASE_URL',
       'SUPABASE_ANON_KEY',
       'SUPABASE_SERVICE_ROLE_KEY',
+      'TURNSTILE_SITE_KEY',
       'PUBLIC_TURNSTILE_SITE_KEY',
       ...SHARED_OPTIONAL_KEYS,
       ...EXTENSION_KEYS,
@@ -455,7 +480,8 @@ export const KEY_META = Object.freeze(
 )
 
 /**
- * development 单一钥匙串闭集（macOS · service `yiveno-dev.<KEY>`）：含公开 URL、`VITE_*`、`PUBLIC_*`、机密。
+ * development 单一钥匙串闭集（macOS · service `yiveno-dev.<KEY>`）：URL / 机密 / 非 wrangler 权威公开配置。
+ * publishable anon 与 Turnstile sitekey **不进**钥匙串（见 WRANGLER_PUBLIC_AUTHORITY_KEYS）。
  * production 不走此表；Worker 调参仍仅 `worker/.dev.vars.local`（WORKER_OPTIONAL_KEYS，非全量闭集）。
  */
 export const DEV_KEYCHAIN_EXTRA_KEYS = Object.freeze([
@@ -465,9 +491,10 @@ export const DEV_KEYCHAIN_EXTRA_KEYS = Object.freeze([
   'PERPLEXITY_API_KEY',
   'DEEPSEEK_API_KEY',
   'DEEPINFRA_API_KEY',
-  'WEBSITE_URL',
-  'PUBLIC_TURNSTILE_SITE_KEY'
+  'WEBSITE_URL'
 ])
+
+const WRANGLER_PUBLIC_AUTHORITY_KEY_SET = new Set(WRANGLER_PUBLIC_AUTHORITY_KEYS)
 
 /** @type {readonly string[]} */
 export const DEV_KEYCHAIN_KEYS = Object.freeze(
@@ -478,16 +505,18 @@ export const DEV_KEYCHAIN_KEYS = Object.freeze(
       ...SHARED_OPTIONAL_KEYS,
       ...DEV_KEYCHAIN_EXTRA_KEYS
     ])
-  ].sort()
+  ]
+    .filter(key => !WRANGLER_PUBLIC_AUTHORITY_KEY_SET.has(key))
+    .sort()
 )
 
-/** .env.example 须覆盖的源键（profile + website 源键）。 */
+/** .env.example 须覆盖的源键（profile + website 源键；wrangler 权威公开键仅作占位说明）。 */
 export const EXAMPLE_SOURCE_KEYS = Object.freeze([
   ...new Set([
     'SUPABASE_URL',
     'SUPABASE_ANON_KEY',
     'SUPABASE_SERVICE_ROLE_KEY',
-    'PUBLIC_TURNSTILE_SITE_KEY',
+    'TURNSTILE_SITE_KEY',
     ...SHARED_OPTIONAL_KEYS,
     ...LEGACY_PROFILE_KEYS.development,
     ...LEGACY_PROFILE_KEYS.production,
