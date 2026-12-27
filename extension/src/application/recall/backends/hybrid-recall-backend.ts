@@ -1969,7 +1969,13 @@ export class HybridRecallBackend implements RecallBackend {
         bypassNonRecallGateForVaultHit = shouldBypassNonRecallGateForVaultHit({
           intent: currentParsedForGate.intent,
           clue: normalizedClue,
-          items: probeItems
+          items: probeItems,
+          ...(currentParsedForGate.contentTerms?.length
+            ? { parsedContentTerms: currentParsedForGate.contentTerms }
+            : {}),
+          ...(currentParsedForGate.bridgeTerms?.length
+            ? { parsedBridgeTerms: currentParsedForGate.bridgeTerms }
+            : {})
         })
         if (bypassNonRecallGateForVaultHit) {
           // 清非召回槽 + 打捞拉丁实体/中文内容词（防 question 掏空槽后掉进 missing_topic 吞卡）
@@ -2037,10 +2043,10 @@ export class HybridRecallBackend implements RecallBackend {
         understandSource: understood.source,
         ...nonRecallGateTiming
       }
-      // Gate A+ 短路轻量写环：不写 clue 原文（纠错十九）
+      // Gate A+ 短路轻量写环：透传真实 content/bridge，不写 clue 原文
       recordBridgeCorroborationObservation({
-        contentTerms: [],
-        bridgeTerms: [],
+        contentTerms: currentParsedForGate.contentTerms ?? [],
+        bridgeTerms: currentParsedForGate.bridgeTerms ?? [],
         candidates: [],
         result: {
           outcome: 'no_match',
@@ -2256,8 +2262,8 @@ export class HybridRecallBackend implements RecallBackend {
           merge.merged.assistantReply?.trim() ||
           buildNonRecallCannedFallback(normalizedClue, merge.merged.intent, stickyReply)
         recordBridgeCorroborationObservation({
-          contentTerms: [],
-          bridgeTerms: [],
+          contentTerms: probeContent,
+          bridgeTerms: probeBridge,
           candidates: [],
           result: {
             outcome: 'no_match',
@@ -2548,6 +2554,8 @@ export class HybridRecallBackend implements RecallBackend {
       margin: 0,
       protected: false
     }
+    /** 交给 SANE 的词面领先信号（弱词面可降 protected；异步 A1 须同口径）。 */
+    let keywordLeaderForSane: SaneKeywordLeaderSignal = keywordLeader
     /** SANE 是否将异步跑 A1（A0 先返回）。 */
     let saneShouldRunAsync = false
 
@@ -2678,7 +2686,7 @@ export class HybridRecallBackend implements RecallBackend {
       const a0Outcome = result.outcome
       const top1ForLexical = result.topPick ?? result.alsoPossible[0] ?? null
       const top1LexicalHitsEarly = countTop1LexicalHits(merge.effectiveRaw, top1ForLexical)
-      const keywordLeaderForSane: SaneKeywordLeaderSignal =
+      keywordLeaderForSane =
         keywordLeader.protected && top1LexicalHitsEarly < STRONG_LEXICAL_HIT_MIN
           ? { ...keywordLeader, protected: false }
           : keywordLeader
@@ -2897,7 +2905,8 @@ export class HybridRecallBackend implements RecallBackend {
         complete: saneComplete,
         online: readBrowserOnline(),
         skip: false,
-        keywordLeader,
+        // 与 prepareSanePendingResult 同口径：弱词面不锁 protected（纠错十九 · S4 / FZ-14）
+        keywordLeader: keywordLeaderForSane,
         // 双池 RRF 邻域 ≤50（与 buildRecallResult 池软顶对齐）
         candidatePool: [
           ...(finalResult.topPick ? [finalResult.topPick] : []),

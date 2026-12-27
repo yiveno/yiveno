@@ -208,6 +208,21 @@ describe('SANE abstain 门 + need_a_clue 写回卡数', () => {
     expect(turn.sanePlaceholderCount).toBe(0)
     expect(turn.saneFusionPending).toBe(false)
   })
+
+  it('fuse ∧ A0>5：首屏融合后 A0 余量顺延回填，不硬截到 5（FZ-14）', () => {
+    const a0 = a0Result(['a0', 'b', 'c', 'd', 'e', 'f', 'g'], 'top_pick')
+    const fused = applySaneFusionToResult({
+      a0Result: a0,
+      a1SelectedIds: ['c', 'e'],
+      abstain: false,
+      keywordLeaderProtected: false,
+      meta: { status: 'applied' }
+    })
+    expect(fused.saneFusion?.mode).toBe('fuse')
+    expect(fused.topPick?.item.id).toBe('a0')
+    expect(rankedIdsFromRecallResult(fused)).toEqual(['a0', 'c', 'e', 'b', 'd', 'f', 'g'])
+    expect(fused.totalRankedCount).toBe(7)
+  })
 })
 
 describe('SANE 触发门（弱/空/protected；强不抢 fitContext）', () => {

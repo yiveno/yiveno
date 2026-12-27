@@ -7,9 +7,40 @@ import type {
   LlmAdjudicateValidated,
   LlmFitRerankValidated
 } from '@/core/recall/adjudicate/llm-adjudicate-types'
-import { preferNonExcerptTypeSelectionHead } from '@/core/recall/build-recall-result'
+import {
+  preferNonExcerptTypeSelectionHead,
+  RECALL_RESULT_MAX_VISIBLE_DOM
+} from '@/core/recall/build-recall-result'
 import { shouldApplyTypeHardGate } from '@/core/recall/orchestrate-keyword-recall'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
+
+/** prior 邻域（topPick ⊕ alsoPossible）相对序。 */
+function priorNeighborhoodPool(prior: RecallResult): RecallMatch[] {
+  return [...(prior.topPick ? [prior.topPick] : []), ...prior.alsoPossible]
+}
+
+/**
+ * 裁决 kept 后回拼 prior 窗外尾池（未进 kept 的项，按 prior 相对序），
+ * 总数 ≤ {@link RECALL_RESULT_MAX_VISIBLE_DOM}。
+ */
+function appendPriorTailAfterKept(
+  kept: readonly RecallMatch[],
+  prior: RecallResult
+): RecallMatch[] {
+  const used = new Set(kept.map(match => match.item.id))
+  const combined: RecallMatch[] = [...kept]
+  for (const match of priorNeighborhoodPool(prior)) {
+    if (combined.length >= RECALL_RESULT_MAX_VISIBLE_DOM) {
+      break
+    }
+    if (used.has(match.item.id)) {
+      continue
+    }
+    used.add(match.item.id)
+    combined.push(match)
+  }
+  return combined
+}
 
 /** 类型代选打开时，裁决/契合重排后仍须挡摘录占首。 */
 function withTypeSelectionHeadGuard(prior: RecallResult, ordered: RecallMatch[]): RecallMatch[] {
@@ -80,6 +111,7 @@ export function applyLlmAdjudicationToResult(
     null
 
   if (validated.verdict === 'none' || kept.length === 0) {
+    // none / kept 空：全清空，不回拼尾池
     return {
       ...base,
       outcome: 'no_match',
@@ -94,30 +126,32 @@ export function applyLlmAdjudicationToResult(
   }
 
   const orderedKept = withTypeSelectionHeadGuard(prior, kept)
+  // found / weak_only：回拼 prior 第 6–20 位窗外尾池（未进 kept），≤ MAX_VISIBLE
+  const withTail = appendPriorTailAfterKept(orderedKept, prior)
 
   if (validated.verdict === 'weak_only') {
     return {
       ...base,
       outcome: 'need_a_clue',
       topPick: null,
-      alsoPossible: orderedKept,
-      totalRankedCount: orderedKept.length,
+      alsoPossible: withTail,
+      totalRankedCount: withTail.length,
       rerankStatus: 'llm_adjudicate_ok',
       ...(topReason ? { adjudicationEvidenceReason: topReason } : {})
     }
   }
 
-  // found：邻域仅 strong+weak。
+  // found：邻域 = kept ⊕ prior 尾池。
   // 弱佐证入池（prior=need_a_clue）不得被 LLM 抬回 top_pick——只改序，保持猜测档。
-  const head = orderedKept[0] ?? null
-  const rest = orderedKept.slice(1)
+  const head = withTail[0] ?? null
+  const rest = withTail.slice(1)
   if (prior.outcome === 'need_a_clue') {
     return {
       ...base,
       outcome: 'need_a_clue',
       topPick: null,
-      alsoPossible: orderedKept,
-      totalRankedCount: orderedKept.length,
+      alsoPossible: withTail,
+      totalRankedCount: withTail.length,
       rerankStatus: 'llm_adjudicate_ok',
       ...(topReason ? { adjudicationEvidenceReason: topReason } : {})
     }
@@ -127,7 +161,7 @@ export function applyLlmAdjudicationToResult(
     outcome: 'top_pick',
     topPick: head,
     alsoPossible: rest,
-    totalRankedCount: orderedKept.length,
+    totalRankedCount: withTail.length,
     rerankStatus: 'llm_adjudicate_ok',
     ...(topReason ? { adjudicationEvidenceReason: topReason } : {})
   }

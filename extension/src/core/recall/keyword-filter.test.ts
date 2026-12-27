@@ -165,7 +165,7 @@ describe('keyword-filter', () => {
     expect(ranked.map(m => m.item.id)).toEqual([settled.id, openedOnly.id, cold.id])
   })
 
-  it('extractOrthographicAcronyms：CamelCase 与多词首字母（无词典）', () => {
+  it('extractOrthographicAcronyms：CamelCase 与 TitleCase 多词首字母（无词典）', () => {
     expect(extractOrthographicAcronyms('现代 JavaScript 教程')).toEqual(
       expect.arrayContaining(['js'])
     )
@@ -174,6 +174,34 @@ describe('keyword-filter', () => {
       expect.arrayContaining(['css'])
     )
     expect(extractOrthographicAcronyms('javascript handbook')).not.toContain('js')
+    // 全小写多词窗不得产出 apa；TitleCase APA 指南靠词面/边界，不靠伪缩写
+    expect(extractOrthographicAcronyms('a practical approach')).not.toContain('apa')
+    expect(extractOrthographicAcronyms('A Practical Approach')).toEqual(
+      expect.arrayContaining(['apa'])
+    )
+  })
+
+  it('短词 apa：a paper / Japan 不得伪命中；APA Guide 放行', () => {
+    const noise = createBookmarkMemoryItem({
+      ...baseContext,
+      payload: {
+        title: 'a paper about Japan with a practical approach',
+        url: 'https://noise.example/paper',
+        domain: 'noise.example',
+        chromeBookmarkId: 'apa-noise'
+      }
+    })
+    const guide = createBookmarkMemoryItem({
+      ...baseContext,
+      payload: {
+        title: 'APA Formatting and Style Guide',
+        url: 'https://owl.example/apa',
+        domain: 'owl.example',
+        chromeBookmarkId: 'apa-guide'
+      }
+    })
+    expect(scoreMemoryItem(noise, 'apa').score).toBeLessThan(RECALL_MIN_MATCH_SCORE)
+    expect(scoreMemoryItem(guide, 'apa').score).toBeGreaterThanOrEqual(RECALL_MIN_MATCH_SCORE)
   })
 
   it('精排短词：js 经形态缩写命中 JavaScript（非字面子串、无别名表）', () => {

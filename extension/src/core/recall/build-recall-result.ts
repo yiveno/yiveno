@@ -26,7 +26,10 @@ import type { NoteMatchSet } from '@/core/recall/note-match'
 import type { RecallObjectType, TopicDescriptor } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
 import { memoryItemEmpiricalMediaObjectTypes } from '@/core/memory/enrich-memory-clues'
-import { canonicalizeBookmarkDuplicateUrl } from '@/core/memory/derive-memory-duplicate-key'
+import {
+  canonicalizeBookmarkDuplicateUrl,
+  normalizeDuplicateHostname
+} from '@/core/memory/derive-memory-duplicate-key'
 import type { MemoryItem } from '@/core/memory/memory-item'
 
 /**
@@ -320,13 +323,175 @@ function orderPureConstraintMediaTypeSelection(
 }
 
 /**
- * 从已折叠组构建排序池（≤ {@link RECALL_RESULT_POOL_LIMIT}）。
+ * 多样性用规范化 URL：剥 hash 后走书签折叠规范化（统一 bookmark.url / excerpt.sourceUrl）。
+ */
+export function recallItemDiversityCanonicalUrl(item: MemoryItem): string | null {
+  const raw =
+    item.type === 'bookmark' ? item.payload.url.trim() : (item.payload.sourceUrl?.trim() ?? '')
+  if (!raw) {
+    return null
+  }
+  const parsed = URL.parse(raw)
+  if (parsed) {
+    parsed.hash = ''
+    return canonicalizeBookmarkDuplicateUrl(parsed.href)
+  }
+  return canonicalizeBookmarkDuplicateUrl(raw)
+}
+
+/** 多样性用注册 host（normalizeDuplicateHostname）；无 URL 时回退 payload.domain。 */
+export function recallItemDiversityHost(item: MemoryItem): string | null {
+  const raw =
+    item.type === 'bookmark' ? item.payload.url.trim() : (item.payload.sourceUrl?.trim() ?? '')
+  if (raw) {
+    const parsed = URL.parse(raw)
+    if (parsed?.hostname) {
+      return normalizeDuplicateHostname(parsed.hostname)
+    }
+  }
+  const domain = item.payload.domain?.trim()
+  if (domain) {
+    return normalizeDuplicateHostname(domain)
+  }
+  return null
+}
+
+/**
+ * clue 是否显式含该 host（或含其带点后缀注册形态）。
+ * 零词表：只做规范化子串匹配，禁止域名灰名单。
+ */
+export function clueExplicitlyContainsDiversityHost(clue: string, host: string): boolean {
+  const normalizedClue = normalizeRecallText(clue)
+  const normalizedHost = normalizeDuplicateHostname(host)
+  if (!normalizedClue || !normalizedHost) {
+    return false
+  }
+  const parts = normalizedHost.split('.').filter(Boolean)
+  for (let i = 0; i < parts.length - 1; i++) {
+    const suffix = parts.slice(i).join('.')
+    if (suffix.includes('.') && normalizedClue.includes(suffix)) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * 同分时书签优先于摘录（仅动 top1 之后；top1 不动）。
+ */
+function preferBookmarkOnEqualScoreKeepTop1(pool: readonly RecallMatch[]): RecallMatch[] {
+  if (pool.length <= 1) {
+    return [...pool]
+  }
+  const head = pool[0]!
+  const rest = [...pool.slice(1)].sort((a, b) => {
+    if (b.score !== a.score) {
+      return b.score - a.score
+    }
+    const rankA = a.item.type === 'bookmark' ? 0 : 1
+    const rankB = b.item.type === 'bookmark' ? 0 : 1
+    return rankA - rankB
+  })
+  return [head, ...rest]
+}
+
+/**
+ * 首屏 PAGE_SIZE 两级软后置多样性：超席降到第 6 位起尾池（不删）；
+ * 异族不足则按原序回填满首屏；top1 不动。
+ * - 一级：同源规范化 URL 首屏至多 1 席
+ * - 二级：同 host 至多 2 席——仅当池内 ≥2 个不同 host 且传入 clue 且 clue 未显式含该 host
+ */
+export function applyFirstScreenDiversityRerank(
+  pool: readonly RecallMatch[],
+  options: { pageSize?: number; clue?: string } = {}
+): RecallMatch[] {
+  const pageSize = options.pageSize ?? RECALL_RESULT_PAGE_SIZE
+  if (pool.length <= 1) {
+    return [...pool]
+  }
+
+  const ordered = preferBookmarkOnEqualScoreKeepTop1(pool)
+  const head = ordered[0]!
+  const rest = ordered.slice(1)
+
+  const hostsInPool = new Set<string>()
+  for (const match of ordered) {
+    const host = recallItemDiversityHost(match.item)
+    if (host) {
+      hostsInPool.add(host)
+    }
+  }
+  const clue = options.clue?.trim() ?? ''
+  const applyHostCap = hostsInPool.size >= 2 && clue.length > 0
+
+  const firstScreen: RecallMatch[] = [head]
+  const overflow: RecallMatch[] = []
+  const urlSeats = new Map<string, number>()
+  const hostSeats = new Map<string, number>()
+
+  const headUrl = recallItemDiversityCanonicalUrl(head.item)
+  const headHost = recallItemDiversityHost(head.item)
+  if (headUrl) {
+    urlSeats.set(headUrl, 1)
+  }
+  if (headHost) {
+    hostSeats.set(headHost, 1)
+  }
+
+  for (const candidate of rest) {
+    if (firstScreen.length >= pageSize) {
+      overflow.push(candidate)
+      continue
+    }
+    const url = recallItemDiversityCanonicalUrl(candidate.item)
+    const host = recallItemDiversityHost(candidate.item)
+    let blocked = false
+    if (url && (urlSeats.get(url) ?? 0) >= 1) {
+      blocked = true
+    }
+    if (
+      !blocked &&
+      applyHostCap &&
+      host &&
+      !clueExplicitlyContainsDiversityHost(clue, host) &&
+      (hostSeats.get(host) ?? 0) >= 2
+    ) {
+      blocked = true
+    }
+    if (blocked) {
+      overflow.push(candidate)
+      continue
+    }
+    firstScreen.push(candidate)
+    if (url) {
+      urlSeats.set(url, (urlSeats.get(url) ?? 0) + 1)
+    }
+    if (host) {
+      hostSeats.set(host, (hostSeats.get(host) ?? 0) + 1)
+    }
+  }
+
+  // 异族不足 5：按溢出原序回填满首屏（允许同族）
+  const remainingOverflow: RecallMatch[] = []
+  for (const candidate of overflow) {
+    if (firstScreen.length < pageSize) {
+      firstScreen.push(candidate)
+    } else {
+      remainingOverflow.push(candidate)
+    }
+  }
+  return [...firstScreen, ...remainingOverflow]
+}
+
+/**
+ * 从已折叠组构建排序池（≤ {@link RECALL_RESULT_MAX_VISIBLE_DOM}）。
  * - withTopConflictFilter：相对头名做同键互斥（top_pick 路径）
  * - 否则按序截取（need_a_clue 弱候选）
+ * - 截取后做首屏两级软后置多样性；可选 clue 才启用 host 级
  */
 export function buildRankedRecallPool(
   collapsedGroups: RecallMatch[],
-  options: { withTopConflictFilter: boolean }
+  options: { withTopConflictFilter: boolean; clue?: string }
 ): RecallMatch[] {
   // 交付展开上限：≤ MAX_VISIBLE（首屏 PAGE_SIZE 由 UI 切；池软顶 POOL_LIMIT 仅折叠余量）
   const deliveryCap = RECALL_RESULT_MAX_VISIBLE_DOM
@@ -334,26 +499,31 @@ export function buildRankedRecallPool(
     return []
   }
 
+  let pool: RecallMatch[]
   if (!options.withTopConflictFilter) {
-    return collapsedGroups.slice(0, deliveryCap)
+    pool = collapsedGroups.slice(0, deliveryCap)
+  } else {
+    const best = collapsedGroups[0]
+    if (!best) {
+      return []
+    }
+
+    pool = [best]
+    for (const candidate of collapsedGroups.slice(1)) {
+      if (recallMatchConflictsWithTopPick(best, candidate)) {
+        continue
+      }
+      pool.push(candidate)
+      if (pool.length >= deliveryCap) {
+        break
+      }
+    }
   }
 
-  const best = collapsedGroups[0]
-  if (!best) {
-    return []
-  }
-
-  const pool: RecallMatch[] = [best]
-  for (const candidate of collapsedGroups.slice(1)) {
-    if (recallMatchConflictsWithTopPick(best, candidate)) {
-      continue
-    }
-    pool.push(candidate)
-    if (pool.length >= deliveryCap) {
-      break
-    }
-  }
-  return pool
+  return applyFirstScreenDiversityRerank(pool, {
+    pageSize: RECALL_RESULT_PAGE_SIZE,
+    ...(options.clue !== undefined ? { clue: options.clue } : {})
+  })
 }
 
 /** 由已折叠的互异组构建结果；池内全量交给 UI，首屏由 PAGE_SIZE 控制。 */
@@ -612,7 +782,10 @@ export function buildRecallResult(
         )
       }
       if (pureSemanticGroups.length > 0) {
-        const pool = buildRankedRecallPool(pureSemanticGroups, { withTopConflictFilter: false })
+        const pool = buildRankedRecallPool(pureSemanticGroups, {
+          withTopConflictFilter: false,
+          clue
+        })
         return {
           outcome: 'need_a_clue',
           topPick: null,
@@ -645,7 +818,7 @@ export function buildRecallResult(
    * 仅分数 / 泛词 pageTitle 门走此档；弱佐证不得再 demote 成弱卡池。
    */
   const demoteToNeedAClue = (): RecallResult => {
-    const pool = buildRankedRecallPool(groups, { withTopConflictFilter: false })
+    const pool = buildRankedRecallPool(groups, { withTopConflictFilter: false, clue })
     const alsoPossible = [...pool]
     const rankedIds = new Set(pool.map(match => match.item.id))
     let semanticFill = 0
@@ -687,7 +860,7 @@ export function buildRecallResult(
     return demoteToNeedAClue()
   }
 
-  const pool = buildRankedRecallPool(groups, { withTopConflictFilter: true })
+  const pool = buildRankedRecallPool(groups, { withTopConflictFilter: true, clue })
   const head = pool[0] ?? best
   const poolIds = new Set(pool.map(match => match.item.id))
   const alsoPossible = pool.slice(1)

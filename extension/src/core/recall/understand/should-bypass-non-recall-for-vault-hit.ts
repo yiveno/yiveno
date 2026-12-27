@@ -14,7 +14,9 @@ import {
 } from '@/core/recall/content-term-corroboration'
 import {
   cosineSimilarity,
-  HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
+  HYBRID_CORROBORATED_DELIVERY_MIN_COSINE,
+  HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE,
+  HYBRID_STRONG_SEMANTIC_MIN_COSINE
 } from '@/core/recall/hybrid-fusion'
 import { RECALL_TOP_PICK_MIN_SCORE } from '@/core/recall/keyword-filter-weights'
 import type { MemoryItem } from '@/core/memory/memory-item'
@@ -25,9 +27,38 @@ import { normalizeRecallText } from '@/core/recall/keyword-filter'
 import { isGenericTopicTerm } from '@/core/recall/recall-topic'
 import { preservePlatformChannelTerms } from '@/core/recall/understand/ground-llm-parse-slots'
 
+/**
+ * 语义探库仅认 Worker 当前 embedding 模型。
+ * 与 `embed-api-client.WORKER_EMBEDDING_MODEL` 同值；core 禁 import infrastructure，故本地对齐。
+ */
+const VAULT_PROBE_WORKER_EMBEDDING_MODEL = '@cf/baai/bge-m3'
+
+/** 词面探库 / 语义探库：检查排序后的前几席（不只看首位）。 */
+const VAULT_PROBE_TOP_K = 5
+
 /** 词面是否含汉字（CJK 统一表意文字块）。 */
 function termHasCjk(term: string): boolean {
   return /[\u3400-\u9fff]/.test(term)
+}
+
+/** 合并多路词面，按归一化去重，保留首次出现的原始表面。 */
+function mergeUniqueTerms(...lists: Array<readonly string[] | undefined>): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const list of lists) {
+    if (!list) {
+      continue
+    }
+    for (const term of list) {
+      const normalized = normalizeRecallText(term)
+      if (!normalized || seen.has(normalized)) {
+        continue
+      }
+      seen.add(normalized)
+      out.push(term)
+    }
+  }
+  return out
 }
 
 export type BypassNonRecallForVaultHitInput = {
@@ -37,6 +68,15 @@ export type BypassNonRecallForVaultHitInput = {
   clue: string
   /** 本机有效条目（探库用）。 */
   items: readonly MemoryItem[]
+  /**
+   * 理解层已填 contentTerms（question 留槽）；与规则解析 + 打捞词合并。
+   * 不传则仅用 parseRecallClue + 打捞。
+   */
+  parsedContentTerms?: readonly string[]
+  /**
+   * 理解层已填 bridgeTerms（question 留桥）；与规则路径 bridge 合并，不得恒空丢弃。
+   */
+  parsedBridgeTerms?: readonly string[]
 }
 
 /**
@@ -98,7 +138,7 @@ const RULES_RESIDUAL_NOISE = new Set(
 /**
  * 是否因库内强词面命中而豁免非召回短路。
  * - 仅 intent=question（how-to / 事实问被误路由时）
- * - Top1 关键词分 ≥ Top Pick 门槛
+ * - Top5 任一项关键词分 ≥ Top Pick 门槛且过强佐证
  */
 /** how-to / 疑问线索：词面未过强词面门槛时可走语义探库（纠错十六 Gate A+）。 */
 export function clueEligibleForVaultSemanticProbe(clue: string): boolean {
@@ -110,7 +150,8 @@ export function clueEligibleForVaultSemanticProbe(clue: string): boolean {
 }
 
 /**
- * 语义探库豁免：最高 cos≥0.60，或 Top1 过强佐证（纠错十九 · S5）。
+ * 语义探库豁免：Worker 同模型 embedding 的 Top5 中，
+ * 任一项 cos≥0.60，或 cos≥0.45 且过强佐证（可借助 strongSemanticItemIds）。
  */
 export function shouldBypassNonRecallGateForVaultSemanticProbe(input: {
   queryVector: readonly number[]
@@ -118,42 +159,67 @@ export function shouldBypassNonRecallGateForVaultSemanticProbe(input: {
   minSimilarity?: number
   contentTerms?: readonly string[]
   bridgeTerms?: readonly string[]
+  /**
+   * 强语义条目 id（通常 cos≥ {@link HYBRID_STRONG_SEMANTIC_MIN_COSINE}）。
+   * 探库时尚无完整表时可省略；省略时由本函数按同次 cos 现算。
+   */
+  strongSemanticItemIds?: ReadonlySet<string>
 }): boolean {
-  const min = input.minSimilarity ?? HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
-  let bestItem: MemoryItem | null = null
-  let bestCos = 0
+  const pureMin = input.minSimilarity ?? HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
+  const contentTerms = input.contentTerms ?? []
+  const bridgeTerms = input.bridgeTerms ?? []
+
+  const scored: { item: MemoryItem; cos: number }[] = []
+  const derivedStrong = new Set<string>()
   for (const item of input.items) {
     const embedding = item.clues.embedding
     if (!embedding?.length) {
       continue
     }
+    if (item.clues.embeddingModel !== VAULT_PROBE_WORKER_EMBEDDING_MODEL) {
+      continue
+    }
     const cos = cosineSimilarity(input.queryVector, embedding)
-    if (cos > bestCos) {
-      bestCos = cos
-      bestItem = item
+    scored.push({ item, cos })
+    if (cos >= HYBRID_STRONG_SEMANTIC_MIN_COSINE) {
+      derivedStrong.add(item.id)
     }
   }
-  if (bestCos >= min) {
-    return true
-  }
-  if (!bestItem) {
+  if (scored.length === 0) {
     return false
   }
-  const contentTerms = input.contentTerms ?? []
-  const bridgeTerms = input.bridgeTerms ?? []
-  if (contentTerms.length === 0 && bridgeTerms.length === 0) {
-    return false
+  scored.sort((left, right) => right.cos - left.cos)
+  const topK = scored.slice(0, VAULT_PROBE_TOP_K)
+  const strongSemanticItemIds = input.strongSemanticItemIds ?? derivedStrong
+
+  for (const { item, cos } of topK) {
+    if (cos >= pureMin) {
+      return true
+    }
+    if (cos < HYBRID_CORROBORATED_DELIVERY_MIN_COSINE) {
+      continue
+    }
+    if (contentTerms.length === 0 && bridgeTerms.length === 0) {
+      continue
+    }
+    const dfPack = buildContentTermDocumentFrequency(input.items, contentTerms, bridgeTerms)
+    if (
+      itemHasStrongDeliveryCorroboration(item, contentTerms, undefined, {
+        bridgeTerms,
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount,
+        ...(strongSemanticItemIds.size > 0 ? { strongSemanticItemIds } : {})
+      })
+    ) {
+      return true
+    }
   }
-  const dfPack = buildContentTermDocumentFrequency(input.items, contentTerms, bridgeTerms)
-  return itemHasStrongDeliveryCorroboration(bestItem, contentTerms, undefined, {
-    bridgeTerms,
-    termDocumentFrequency: dfPack.termDocumentFrequency,
-    corpusDocumentCount: dfPack.corpusDocumentCount
-  })
+  return false
 }
 
 /**
- * 词面探库豁免：用 content∪bridge 计分，且 Top1 过强佐证（纠错十九 · S5）。
+ * 词面探库豁免：用 content∪bridge（含理解层透传）计分，
+ * Top5 任一项过 Top Pick 门槛且过强佐证。
  */
 export function shouldBypassNonRecallGateForVaultHit(
   input: BypassNonRecallForVaultHitInput
@@ -170,17 +236,9 @@ export function shouldBypassNonRecallGateForVaultHit(
     ...salvageLatinEntityTokensFromClue(clue),
     ...salvageCjkContentTokensFromClue(clue)
   ]
-  const contentSeen = new Set(
-    parsed.contentTerms.map(term => normalizeRecallText(term)).filter(Boolean)
-  )
-  const contentTerms = [...parsed.contentTerms]
-  for (const token of salvaged) {
-    if (!contentSeen.has(token)) {
-      contentSeen.add(token)
-      contentTerms.push(token)
-    }
-  }
-  const bridgeTerms = parsed.bridgeTerms ?? []
+  const contentTerms = mergeUniqueTerms(parsed.contentTerms, input.parsedContentTerms, salvaged)
+  // 规则路径可有 bridge；理解层 question 留桥不得再恒空丢弃
+  const bridgeTerms = mergeUniqueTerms(parsed.bridgeTerms, input.parsedBridgeTerms)
   const retrievalTerms = [
     ...new Set(
       [...contentTerms, ...bridgeTerms].map(term => normalizeRecallText(term)).filter(Boolean)
@@ -190,16 +248,26 @@ export function shouldBypassNonRecallGateForVaultHit(
     return false
   }
   const matches = filterKeywordMatchesBeforeCollapse([...input.items], retrievalTerms.join(' '))
-  const best = matches[0]
-  if (!best || best.score < RECALL_TOP_PICK_MIN_SCORE) {
+  const topK = matches.slice(0, VAULT_PROBE_TOP_K)
+  if (topK.length === 0) {
     return false
   }
   const dfPack = buildContentTermDocumentFrequency(input.items, contentTerms, bridgeTerms)
-  return itemHasStrongDeliveryCorroboration(best.item, contentTerms, undefined, {
-    bridgeTerms,
-    termDocumentFrequency: dfPack.termDocumentFrequency,
-    corpusDocumentCount: dfPack.corpusDocumentCount
-  })
+  for (const match of topK) {
+    if (match.score < RECALL_TOP_PICK_MIN_SCORE) {
+      continue
+    }
+    if (
+      itemHasStrongDeliveryCorroboration(match.item, contentTerms, undefined, {
+        bridgeTerms,
+        termDocumentFrequency: dfPack.termDocumentFrequency,
+        corpusDocumentCount: dfPack.corpusDocumentCount
+      })
+    ) {
+      return true
+    }
+  }
+  return false
 }
 
 /**

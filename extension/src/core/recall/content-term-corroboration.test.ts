@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { createBookmarkMemoryItem } from '@/core/memory/create-memory-item'
 import {
+  buildContentTermDocumentFrequency,
   effectiveContentTermsForRecall,
   fieldCorroboratesTerm,
   filterContentTermsAppearingOnMatches,
@@ -105,6 +106,47 @@ describe('fieldCorroboratesTerm', () => {
     expect(fieldCorroboratesTerm('Python handbook', 'js')).toBe(false)
     // 单字符：仍只走子串等既有分支（长度守卫与评分层一致）；无关字段无子串 → false
     expect(fieldCorroboratesTerm('Python handbook', 'j')).toBe(false)
+  })
+
+  it('短词 APA：禁止 a paper / Japan / 全小写多词窗伪命中；TitleCase / 真 APA 放行', () => {
+    expect(fieldCorroboratesTerm('a paper', 'apa')).toBe(false)
+    expect(fieldCorroboratesTerm('Japan', 'apa')).toBe(false)
+    expect(fieldCorroboratesTerm('a practical approach', 'apa')).toBe(false)
+    expect(fieldCorroboratesTerm('APA Formatting and Style Guide', 'apa')).toBe(true)
+    expect(fieldCorroboratesTerm('React Native', 'rn')).toBe(true)
+    expect(fieldCorroboratesTerm('JavaScript', 'js')).toBe(true)
+  })
+
+  it('异域短词同形态对偶：rfc / sql 不靠 compact 跨空格伪命中', () => {
+    expect(fieldCorroboratesTerm('a perfect cup', 'rfc')).toBe(false)
+    expect(fieldCorroboratesTerm('RFC 9110 HTTP Semantics', 'rfc')).toBe(true)
+    expect(fieldCorroboratesTerm('casual query language notes', 'sql')).toBe(false)
+    expect(fieldCorroboratesTerm('SQL Pocket Guide', 'sql')).toBe(true)
+  })
+
+  it('df 短词不被 a paper / Japan 伪命中膨大', () => {
+    const noise = createBookmarkMemoryItem({
+      ownerId: '11111111-1111-4111-8111-111111111111',
+      sourceLocalProfileId: '22222222-2222-4222-8222-222222222222',
+      payload: {
+        title: 'a paper about Japan with a practical approach',
+        url: 'https://noise.example/x',
+        domain: 'noise.example',
+        chromeBookmarkId: '1'
+      }
+    })
+    const guide = createBookmarkMemoryItem({
+      ownerId: '11111111-1111-4111-8111-111111111111',
+      sourceLocalProfileId: '22222222-2222-4222-8222-222222222222',
+      payload: {
+        title: 'APA Formatting and Style Guide',
+        url: 'https://owl.example/apa',
+        domain: 'owl.example',
+        chromeBookmarkId: '2'
+      }
+    })
+    const dfPack = buildContentTermDocumentFrequency([noise, guide], ['apa'])
+    expect(dfPack.termDocumentFrequency.get('apa')).toBe(1)
   })
 })
 

@@ -10,14 +10,17 @@ import type { ParsedRecallClue, RecallObjectType } from '@/core/recall/parse-rec
 import type { NoteMatchSet } from '@/core/recall/note-match'
 import type { RecallMatch } from '@/core/recall/recall-result'
 import {
+  asciiWordBoundaryContains,
   collectFilterIndexFields,
   compactRecallText,
   expandRecallHostClueVariants,
   extractOrthographicAcronyms,
+  isShortAsciiAlnumToken,
   latinInflectionVariants,
   looksLikeRecallHostClue,
   normalizeRecallText,
-  stripRecallHostWwwPrefix
+  stripRecallHostWwwPrefix,
+  tokenAllowsCompactSubstring
 } from '@/core/recall/keyword-filter'
 import { RECALL_ORTHOGRAPHIC_ACRONYM_MAX_LEN } from '@/core/recall/keyword-filter-weights'
 import { timeConfidenceForRelativeLabel } from '@/core/recall/parse-recall-clue'
@@ -461,9 +464,33 @@ export function normalizeContentTermsForCorroboration(
   return out
 }
 
+/** 佐证侧字段命中（与 keyword-filter `fieldTextHitsNeedle` 同口径）。 */
+function corroborationFieldHitsNeedle(
+  fieldText: string,
+  compactField: string,
+  needle: string,
+  compactNeedle: string
+): boolean {
+  if (isShortAsciiAlnumToken(needle)) {
+    return asciiWordBoundaryContains(fieldText, needle)
+  }
+  if (fieldText.includes(needle)) {
+    return true
+  }
+  if (
+    tokenAllowsCompactSubstring(needle) &&
+    compactNeedle.length >= 2 &&
+    compactField.includes(compactNeedle)
+  ) {
+    return true
+  }
+  return false
+}
+
 /**
  * 单字段是否词面命中 contentTerm（与 keyword-filter exact 路径对齐：
- * 包含、compact、拉丁屈折、host www 变体、形态缩写；无同义词表 / 民间缩写词典）。
+ * 短词 ASCII 词边界、compact 仅空白/连字符/非 ASCII、拉丁屈折、host www 变体、形态缩写全等；
+ * 无同义词表 / 民间缩写词典）。
  */
 export function fieldCorroboratesTerm(originalField: string, term: string): boolean {
   const fieldText = normalizeRecallText(originalField)
@@ -472,17 +499,16 @@ export function fieldCorroboratesTerm(originalField: string, term: string): bool
   if (!fieldText || !term) {
     return false
   }
-  if (fieldText.includes(term) || compactField.includes(term)) {
-    return true
-  }
-  if (compactTerm.length >= 2 && compactField.includes(compactTerm)) {
+  if (corroborationFieldHitsNeedle(fieldText, compactField, term, compactTerm)) {
     return true
   }
   for (const variant of latinInflectionVariants(term)) {
     if (variant === term) {
       continue
     }
-    if (fieldText.includes(variant) || compactField.includes(compactRecallText(variant))) {
+    if (
+      corroborationFieldHitsNeedle(fieldText, compactField, variant, compactRecallText(variant))
+    ) {
       return true
     }
   }
@@ -499,18 +525,14 @@ export function fieldCorroboratesTerm(originalField: string, term: string): bool
       return true
     }
   }
-  // 形态缩写（与 keyword-filter.shortLatinTokenHitsField 对齐；传原文保留大小写边界）
+  // 形态缩写：仅全等（取消 startsWith）；传原文保留 TitleCase 边界
   if (
     term.length >= 2 &&
     term.length <= RECALL_ORTHOGRAPHIC_ACRONYM_MAX_LEN &&
     /^[a-z][a-z0-9]*$/i.test(term)
   ) {
     const needle = term.toLowerCase()
-    if (
-      extractOrthographicAcronyms(originalField).some(
-        acronym => acronym === needle || acronym.startsWith(needle)
-      )
-    ) {
+    if (extractOrthographicAcronyms(originalField).some(acronym => acronym === needle)) {
       return true
     }
   }

@@ -3,10 +3,17 @@ import { describe, expect, it } from 'vitest'
 import { createBookmarkMemoryItem } from '@/core/memory/create-memory-item'
 import {
   applyVaultHitNonRecallBypassToParsed,
+  clueEligibleForVaultSemanticProbe,
   salvageCjkContentTokensFromClue,
   salvageLatinEntityTokensFromClue,
-  shouldBypassNonRecallGateForVaultHit
+  shouldBypassNonRecallGateForVaultHit,
+  shouldBypassNonRecallGateForVaultSemanticProbe
 } from '@/core/recall/understand/should-bypass-non-recall-for-vault-hit'
+import {
+  HYBRID_CORROBORATED_DELIVERY_MIN_COSINE,
+  HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE,
+  HYBRID_STRONG_SEMANTIC_MIN_COSINE
+} from '@/core/recall/hybrid-fusion'
 import { hasRecallTopicAnchor, withRecallTopic } from '@/core/recall/recall-topic'
 import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
 
@@ -96,6 +103,146 @@ describe('shouldBypassNonRecallGateForVaultHit', () => {
         String(intent)
       ).toBe(false)
     }
+  })
+
+  it('question 透传 bridgeTerms 双词探库命中英文标题 → 豁免', () => {
+    const paper = createBookmarkMemoryItem({
+      ...baseContext,
+      payload: {
+        title: 'Attention Is All You Need',
+        url: 'https://arxiv.org/abs/1706.03762',
+        domain: 'arxiv.org',
+        chromeBookmarkId: 'paper-1'
+      }
+    })
+    expect(
+      shouldBypassNonRecallGateForVaultHit({
+        intent: 'question',
+        clue: '这篇论文核心句是什么',
+        items: [paper],
+        parsedContentTerms: [],
+        // 双桥均在标题内（机制：≥2 bridge 强佐证）；不写死论文专名表
+        parsedBridgeTerms: ['attention', 'need']
+      })
+    ).toBe(true)
+  })
+})
+
+describe('shouldBypassNonRecallGateForVaultSemanticProbe', () => {
+  const MODEL = '@cf/baai/bge-m3'
+
+  function unit(at: number, dim = 4): number[] {
+    const v = Array.from({ length: dim }, () => 0)
+    v[at] = 1
+    return v
+  }
+
+  it('how-to 线索才 eligible；微波炉/红楼梦形态不走语义探库 eligibility 仍可由词面短路', () => {
+    expect(clueEligibleForVaultSemanticProbe('怎么设 Slack 状态')).toBe(true)
+    expect(clueEligibleForVaultSemanticProbe('how to set status')).toBe(true)
+    expect(clueEligibleForVaultSemanticProbe('微波炉怎么热牛奶')).toBe(true)
+    expect(clueEligibleForVaultSemanticProbe('谁写了红楼梦')).toBe(false)
+  })
+
+  it('语义探库第 2–5 位目标 + strongSemantic → 豁免；异模 embedding 忽略', () => {
+    const distractors = Array.from({ length: 4 }, (_, i) => {
+      const item = createBookmarkMemoryItem({
+        ...baseContext,
+        payload: {
+          title: `噪音 ${i}`,
+          url: `https://noise.example/${i}`,
+          domain: 'noise.example',
+          chromeBookmarkId: `n${i}`
+        }
+      })
+      return {
+        ...item,
+        clues: {
+          ...item.clues,
+          embedding: unit(0),
+          embeddingModel: MODEL,
+          embeddingDim: 4
+        }
+      }
+    })
+    const targetBase = createBookmarkMemoryItem({
+      ...baseContext,
+      payload: {
+        title: 'Attention Is All You Need',
+        url: 'https://arxiv.org/abs/1706.03762',
+        domain: 'arxiv.org',
+        chromeBookmarkId: 'tgt'
+      }
+    })
+    const target = {
+      ...targetBase,
+      clues: {
+        ...targetBase.clues,
+        embedding: unit(1),
+        embeddingModel: MODEL,
+        embeddingDim: 4
+      }
+    }
+    const wrongModel = {
+      ...targetBase,
+      id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      clues: {
+        ...targetBase.clues,
+        embedding: unit(1),
+        embeddingModel: 'legacy-other-model',
+        embeddingDim: 4
+      }
+    }
+    const query = unit(1)
+    // 目标 cos=1 ≥ 0.60 → 即使排在 Top5 内（与噪音正交 cos=0，目标为唯一高分）
+    expect(
+      shouldBypassNonRecallGateForVaultSemanticProbe({
+        queryVector: query,
+        items: [...distractors, target, wrongModel],
+        contentTerms: ['attention'],
+        bridgeTerms: ['transformer']
+      })
+    ).toBe(true)
+
+    // 构造 cos 在 [0.45, 0.60) 且依赖 strongSemantic：用非单位正交混合
+    const midVec = [0.5, Math.sqrt(0.75), 0, 0]
+    const midTarget = {
+      ...targetBase,
+      id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      clues: {
+        ...targetBase.clues,
+        embedding: midVec,
+        embeddingModel: MODEL,
+        embeddingDim: 4
+      }
+    }
+    // query = [0,1,0,0]；mid cos = sqrt(0.75) ≈ 0.866 ≥ 0.60 — still pure path
+    // 改用更低：embedding ≈ [0.9, 0.435, 0, 0] → cos≈0.435 不够；用 [0.8, 0.6, 0, 0] → cos=0.6 边界
+    const bandVec = [Math.sqrt(1 - 0.5 ** 2), 0.5, 0, 0] // cos with [0,1,0,0] = 0.5
+    expect(0.5).toBeGreaterThanOrEqual(HYBRID_CORROBORATED_DELIVERY_MIN_COSINE)
+    expect(0.5).toBeLessThan(HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE)
+    expect(0.5).toBeGreaterThanOrEqual(HYBRID_STRONG_SEMANTIC_MIN_COSINE) // 0.48 — 0.5 >= 0.48
+    const bandTarget = {
+      ...midTarget,
+      clues: {
+        ...midTarget.clues,
+        embedding: bandVec
+      }
+    }
+    const fillers = distractors.map((d, i) => ({
+      ...d,
+      id: `eeeeeeee-eeee-4eee-8eee-eeeeeeeeee0${i}`,
+      clues: { ...d.clues, embedding: unit(2) }
+    }))
+    expect(
+      shouldBypassNonRecallGateForVaultSemanticProbe({
+        queryVector: query,
+        items: [...fillers, bandTarget],
+        contentTerms: ['attention', 'need'],
+        bridgeTerms: [],
+        strongSemanticItemIds: new Set([bandTarget.id])
+      })
+    ).toBe(true)
   })
 })
 

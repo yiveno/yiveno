@@ -108,10 +108,24 @@ export function applySaneFusionToResult(input: {
   // 交付展开上限 ≤ MAX_VISIBLE；首屏 PAGE_SIZE 由 UI 切（SANE_FUSION_TOP_K 对齐首屏）
   const deliveryCap = RECALL_RESULT_MAX_VISIBLE_DOM
   const orderedRaw: RecallMatch[] = []
+  const usedIds = new Set<string>()
   for (const id of fused.rankedIds) {
     const match = byId.get(id)
-    if (match) orderedRaw.push(match)
+    if (!match || usedIds.has(id)) continue
+    orderedRaw.push(match)
+    usedIds.add(id)
     if (orderedRaw.length >= deliveryCap) break
+  }
+  // fuse：A0 首位 + A1 前 4 占首屏后，其余 A0 候选按 A0 序顺延回填至 20（不硬截尾池到 5）
+  if (fused.mode === 'fuse' && orderedRaw.length < deliveryCap) {
+    for (const id of a0Ids) {
+      if (orderedRaw.length >= deliveryCap) break
+      if (!id || usedIds.has(id)) continue
+      const match = byId.get(id)
+      if (!match) continue
+      orderedRaw.push(match)
+      usedIds.add(id)
+    }
   }
   // 类型代选：融合重排后仍挡摘录占首（与 A0 交付门同口径）
   const typeAnchor = input.a0Result.parsed?.typeAnchor

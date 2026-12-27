@@ -545,6 +545,57 @@ export function latinInflectionVariants(token: string): string[] {
   return [...variants].filter(variant => variant.length >= 3)
 }
 
+/**
+ * 短纯 ASCII 字母数字（归一化后 2–4）：强制词边界，禁止 compact includes 伪命中。
+ * 与 {@link fieldCorroboratesTerm} / {@link exactTokenHit} 同口径；零词表。
+ */
+export function isShortAsciiAlnumToken(token: string): boolean {
+  return /^[a-z0-9]{2,4}$/.test(token)
+}
+
+/**
+ * compact 子串路径是否启用：仅 token 含空白 / 连字符 / 非 ASCII。
+ * 纯拉丁整词（含 5+）走字段 includes / 屈折，不靠抹空格伪命中。
+ */
+export function tokenAllowsCompactSubstring(token: string): boolean {
+  return /[\s-]/.test(token) || /[^\x00-\x7f]/.test(token)
+}
+
+/**
+ * ASCII 词边界包含（haystack / needle 宜已小写归一）。
+ * `\b` 对纯 `[a-z0-9]+` needle 即字母数字边界。
+ */
+export function asciiWordBoundaryContains(haystack: string, needle: string): boolean {
+  if (!haystack || !needle) {
+    return false
+  }
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`\\b${escaped}\\b`).test(haystack)
+}
+
+/** 字段词面是否命中 needle（短词词边界；长词 includes；compact 按门）。 */
+function fieldTextHitsNeedle(
+  fieldText: string,
+  compactField: string,
+  needle: string,
+  compactNeedle: string
+): boolean {
+  if (isShortAsciiAlnumToken(needle)) {
+    return asciiWordBoundaryContains(fieldText, needle)
+  }
+  if (fieldText.includes(needle)) {
+    return true
+  }
+  if (
+    tokenAllowsCompactSubstring(needle) &&
+    compactNeedle.length >= 2 &&
+    compactField.includes(compactNeedle)
+  ) {
+    return true
+  }
+  return false
+}
+
 function exactTokenHit(
   fieldText: string,
   compactField: string,
@@ -554,10 +605,7 @@ function exactTokenHit(
   /** 原文（保留大小写）；供 CamelCase 缩写匹配 */
   originalField = ''
 ): boolean {
-  if (fieldText.includes(token) || compactField.includes(token)) {
-    return true
-  }
-  if (compactToken.length >= 2 && compactField.includes(compactToken)) {
+  if (fieldTextHitsNeedle(fieldText, compactField, token, compactToken)) {
     return true
   }
   // 短词：原文形态缩写（JavaScript→js；React Native→rn）
@@ -569,7 +617,7 @@ function exactTokenHit(
     if (variant === token) {
       continue
     }
-    if (fieldText.includes(variant) || compactField.includes(compactRecallText(variant))) {
+    if (fieldTextHitsNeedle(fieldText, compactField, variant, compactRecallText(variant))) {
       return true
     }
   }
@@ -596,10 +644,15 @@ export function camelCaseAcronym(word: string): string {
   return parts.map(part => part[0]?.toLowerCase() ?? '').join('')
 }
 
+/** 多词首字母窗：词须 TitleCase / PascalCase（首字母大写）；全小写窗不产出缩写。 */
+function isTitleOrPascalCaseWord(word: string): boolean {
+  return /^[A-Z]/.test(word)
+}
+
 /**
  * 从原文抽取形态缩写（无词典）：
  * - 单词语 CamelCase / PascalCase / 连续大写（JavaScript→js，CSS→css）
- * - 连续 2–3 个拉丁词的首字母（React Native→rn）
+ * - 连续 2–3 个拉丁词的首字母（React Native→rn）；**仅当窗内词均大写开头**
  * 仅保留长度 ∈ [2, {@link RECALL_ORTHOGRAPHIC_ACRONYM_MAX_LEN}]。
  */
 export function extractOrthographicAcronyms(text: string): string[] {
@@ -626,10 +679,12 @@ export function extractOrthographicAcronyms(text: string): string[] {
       if (index + windowSize > words.length) {
         continue
       }
-      const acronym = words
-        .slice(index, index + windowSize)
-        .map(word => word[0]?.toLowerCase() ?? '')
-        .join('')
+      const window = words.slice(index, index + windowSize)
+      // 全小写「a practical approach」不得产出 apa；TitleCase 窗才认
+      if (!window.every(isTitleOrPascalCaseWord)) {
+        continue
+      }
+      const acronym = window.map(word => word[0]?.toLowerCase() ?? '').join('')
       push(acronym)
     }
   }
@@ -638,7 +693,7 @@ export function extractOrthographicAcronyms(text: string): string[] {
 
 /**
  * 短拉丁 token 是否命中字段原文形态缩写（JavaScript→js；React Native→rn）。
- * 不做民间缩写词典；全小写整词推不出的残差交给字面 / Hybrid。
+ * 仅全等；取消 startsWith（防 ap 撞 apa）。不做民间缩写词典。
  */
 function shortLatinTokenHitsField(originalField: string, token: string): boolean {
   if (token.length < 2 || token.length > RECALL_ORTHOGRAPHIC_ACRONYM_MAX_LEN) {
@@ -648,9 +703,7 @@ function shortLatinTokenHitsField(originalField: string, token: string): boolean
     return false
   }
   const needle = token.toLowerCase()
-  return extractOrthographicAcronyms(originalField).some(
-    acronym => acronym === needle || acronym.startsWith(needle)
-  )
+  return extractOrthographicAcronyms(originalField).some(acronym => acronym === needle)
 }
 
 function scoreFactorForKind(kind: TokenKind): number {
