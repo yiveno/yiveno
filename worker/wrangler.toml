@@ -36,7 +36,7 @@ head_sampling_rate = 0
 # 若写成 yiveno-production 再加 --env production，会变成 yiveno-production-production。
 [vars]
 SUPABASE_URL = "https://pfajoyapensvjcddxesx.supabase.co"
-SUPABASE_ANON_KEY = "sb_publishable_MqlHmAYFYE8II0wvLdyvsA__lPHwRg9"
+SUPABASE_ANON_KEY = "sb_publishable_5nYm9yDAkQ9Nebl8T00xOA_oQuKcbqa"
 AI_HOSTED_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1214"
 AI_HOSTED_MODEL_DREAMING = "deepseek-ai/DeepSeek-V4.1-Flash-1214"
 # 开发期临时放大（2026-12-19）；上线前恢复 1000（Pro 月配额）
@@ -124,7 +124,7 @@ head_sampling_rate = 0
 [env.production.vars]
 AI_CLUE_PROXY_ENABLED = "false"
 SUPABASE_URL = "https://ugxgxytykxblctsyulsg.supabase.co"
-SUPABASE_ANON_KEY = "sb_publishable_2FY9uDfqNbLwUYXxgcu8lw_qQ8SEbXo"
+SUPABASE_ANON_KEY = "sb_publishable_LDtxsAhpASg7Op-d3hFQjw_PydqgUjY"
 AI_HOSTED_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1214"
 AI_HOSTED_MODEL_DREAMING = "deepseek-ai/DeepSeek-V4.1-Flash-1214"
 # 开发期临时放大（2026-12-19）；上线前恢复 1000（Pro 月配额）
