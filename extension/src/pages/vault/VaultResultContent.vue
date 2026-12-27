@@ -686,8 +686,8 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
  * （opacity 0 + pointer-events none）；结束立即摘 class → 瞬时收起。
  */
 .vault-refresh-overlay--active {
-  animation: vault-refresh-appear var(--motion-duration-fade) var(--motion-easing-standard, ease)
-    150ms both;
+  animation: vault-refresh-appear var(--motion-duration-fast) var(--motion-easing-standard)
+    var(--motion-duration-short) both;
 }
 
 @keyframes vault-refresh-appear {
@@ -705,13 +705,7 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
 .vault-refresh-spinner {
   display: flex;
   color: var(--accent);
-  animation: vault-refresh-spin var(--motion-duration-spin) linear infinite;
-}
-
-@keyframes vault-refresh-spin {
-  to {
-    transform: rotate(360deg);
-  }
+  animation: yiveno-spin var(--motion-duration-spin) var(--motion-easing-linear) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

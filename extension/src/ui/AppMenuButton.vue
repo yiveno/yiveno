@@ -425,12 +425,12 @@ onBeforeUnmount(() => {
  * 菜单 popover=auto：顶层；相对触发器锚定位；top=上方、bottom=下方。
  * 未打开隐藏是 UA/popover 语义——禁止在基座写 display（会盖掉关闭态）。
  * 仅 :popover-open 设 flex；光驱退 / Esc 关由 UA；禁 document 监听。
+ * Top Layer：免写 z-index。
  */
 .app-menu-button__panel {
   right: anchor(right);
   left: auto;
   inset: auto;
-  z-index: var(--z-popover);
   flex-direction: column;
   box-sizing: border-box;
   min-width: max(anchor-size(width), 9.5rem);

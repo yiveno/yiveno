@@ -31,8 +31,9 @@ const emit = defineEmits<{
 }>()
 
 const DRAG_THRESHOLD_PX = 4
-const FLIP_MS = 160
-const SETTLE_MS = 120
+/** 对齐 --motion-duration-short / fast */
+const FLIP_MS = 150
+const SETTLE_MS = 100
 /** 与共享 `.divider` 宽度一致（toolbar 内无 flex gap）。 */
 const DIVIDER_GAP_PX = 1
 
@@ -165,7 +166,8 @@ function applyVisuals(state: DragState) {
         : 0
     el.style.zIndex = ''
     el.style.boxShadow = ''
-    el.style.transition = reduce || !state.dragging ? 'none' : `transform ${FLIP_MS}ms ease`
+    el.style.transition =
+      reduce || !state.dragging ? 'none' : `transform ${FLIP_MS}ms var(--motion-easing-standard)`
     el.style.transform = dx === 0 ? '' : `translateX(${dx}px)`
   }
 }
@@ -273,7 +275,7 @@ function finishDrag(commit: boolean) {
       : 0
 
   if (el) {
-    el.style.transition = reduce ? 'none' : `transform ${SETTLE_MS}ms ease`
+    el.style.transition = reduce ? 'none' : `transform ${SETTLE_MS}ms var(--motion-easing-standard)`
     el.style.transform = `translateX(${settleDx}px)`
     el.style.boxShadow = ''
   }
@@ -293,7 +295,9 @@ function finishDrag(commit: boolean) {
         ? slotLeft(finalOrder, nTo, state.widths, gap) -
           slotLeft(state.originOrder, nFrom, state.widths, gap)
         : 0
-    neighbor.style.transition = reduce ? 'none' : `transform ${SETTLE_MS}ms ease`
+    neighbor.style.transition = reduce
+      ? 'none'
+      : `transform ${SETTLE_MS}ms var(--motion-easing-standard)`
     neighbor.style.transform = ndx === 0 ? '' : `translateX(${ndx}px)`
   }
 

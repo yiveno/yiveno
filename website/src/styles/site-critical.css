@@ -47,9 +47,11 @@ html {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
   }
 }
 
@@ -147,6 +149,8 @@ img {
 }
 
 .skip-link:focus {
+  /* a11y：跳过导航链接获焦须移入视口；非装饰几何 */
+  /* stylelint-disable-next-line yiveno/no-motion-on-interaction -- skip-link 获焦入视口 */
   transform: translate(-50%, 0);
   pointer-events: auto;
   outline: 2px solid var(--accent);
@@ -167,7 +171,7 @@ img {
   background: var(--nav-bg);
   color: var(--nav-fg);
   border-bottom: 1px solid var(--nav-line);
-  transition: color var(--motion-duration-medium) ease;
+  transition: color var(--motion-duration-medium) var(--motion-easing-standard);
 }
 
 .site-nav--waitlist {

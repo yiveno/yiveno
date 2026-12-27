@@ -113,7 +113,7 @@ describe('settings-sync-status-row 几何契约', () => {
   })
 
   it('旋转经 --app-icon-animation（不被 AppIcon scoped animation:none 盖掉）', () => {
-    expect(css).toContain('--app-icon-animation: settings-sync-refresh-spin')
+    expect(css).toContain('--app-icon-animation: yiveno-spin')
     expect(css).not.toMatch(
       /\.settings-sync-status-row__refresh--spinning\s+svg\s*\{[^}]*animation:/
     )

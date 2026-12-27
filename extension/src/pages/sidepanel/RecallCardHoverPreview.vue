@@ -283,8 +283,8 @@ const interestDelayStyle = computed(() => ({
   margin-block-start: var(--space-xs);
 }
 
+/* Top Layer（popover）：免写 z-index */
 .recall-card-hover-preview--ready {
-  z-index: var(--z-modal);
   border: 1px solid var(--border);
   background: var(--surface-card);
   box-shadow: var(--shadow-ink-sm);

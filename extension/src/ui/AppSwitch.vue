@@ -121,6 +121,11 @@ function onToggle() {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .app-switch__track,
+  .app-switch__thumb {
+    transition: none;
+  }
+
   .app-switch--busy .app-switch__thumb {
     animation: none;
   }

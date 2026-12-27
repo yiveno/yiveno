@@ -119,7 +119,7 @@ function onDismiss(id: number): void {
   border-radius: var(--radius);
   background: var(--surface-raised);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--ink) 12%, transparent);
-  animation: soft-toast-enter var(--motion-duration-medium) ease-out;
+  animation: soft-toast-enter var(--motion-duration-medium) var(--motion-easing-emphasized);
 }
 
 .soft-toast--dismissible {

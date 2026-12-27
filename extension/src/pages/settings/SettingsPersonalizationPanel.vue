@@ -1599,18 +1599,12 @@ const understandingSkeletonShowExpired = computed(
 }
 
 .settings-personalization-ai-anchor--busy {
-  --app-icon-animation: settings-personalization-ai-spin var(--motion-duration-spin) linear infinite;
+  --app-icon-animation: yiveno-spin var(--motion-duration-spin) var(--motion-easing-linear) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .settings-personalization-ai-anchor--busy {
     --app-icon-animation: none;
-  }
-}
-
-@keyframes settings-personalization-ai-spin {
-  to {
-    transform: rotate(360deg);
   }
 }
 

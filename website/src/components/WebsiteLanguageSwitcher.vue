@@ -256,7 +256,7 @@ function pick(locale: WebsiteUiLocaleId): void {
 .site-lang__chevron {
   display: inline-flex;
   opacity: 0.7;
-  transition: transform var(--motion-duration-short) ease;
+  transition: transform var(--motion-duration-short) var(--motion-easing-standard);
 }
 
 .site-lang[data-open='true'] .site-lang__chevron {

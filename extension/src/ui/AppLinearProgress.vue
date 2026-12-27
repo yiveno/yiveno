@@ -136,7 +136,7 @@ const showSheen = computed(() => {
   background-size: 200% 100%;
   pointer-events: none;
   transform: translateX(-100%);
-  animation: app-linear-sheen var(--motion-duration-sheen) var(--motion-easing-standard) infinite;
+  animation: app-linear-sheen var(--motion-duration-shimmer) var(--motion-easing-standard) infinite;
   content: '';
 }
 

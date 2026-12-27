@@ -839,7 +839,7 @@ onUnmounted(() => {
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, currentcolor 28%, transparent);
   opacity: 0.75;
-  animation: plan-cta-skel var(--motion-duration-skel) ease-in-out infinite;
+  animation: plan-cta-skel var(--motion-duration-pulse) var(--motion-easing-symmetric) infinite;
 }
 
 @keyframes plan-cta-skel {

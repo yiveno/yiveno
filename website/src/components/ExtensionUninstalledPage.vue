@@ -455,8 +455,8 @@ onMounted(() => {
   color: var(--on-surface);
   cursor: pointer;
   transition:
-    background var(--motion-duration-short) ease,
-    border-color var(--motion-duration-short) ease;
+    background var(--motion-duration-short) var(--motion-easing-standard),
+    border-color var(--motion-duration-short) var(--motion-easing-standard);
 }
 
 .uninstall__reason--custom {

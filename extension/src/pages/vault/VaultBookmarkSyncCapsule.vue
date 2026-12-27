@@ -207,19 +207,13 @@ function handleActivate(): void {
 }
 
 .vault-bookmark-sync-capsule__icon--spin {
-  animation: vault-bookmark-sync-capsule-spin var(--motion-duration-spin) linear infinite;
+  animation: yiveno-spin var(--motion-duration-spin) var(--motion-easing-linear) infinite;
 }
 
 .vault-bookmark-sync-capsule__label {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-@keyframes vault-bookmark-sync-capsule-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

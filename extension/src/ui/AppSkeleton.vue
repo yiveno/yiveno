@@ -35,10 +35,18 @@ withDefaults(
 
 <style scoped>
 .app-skeleton {
+  position: relative;
   display: inline-block;
   flex-shrink: 0;
   vertical-align: middle;
+  overflow: hidden;
   background: color-mix(in srgb, var(--on-surface) 10%, var(--surface));
+}
+
+/* 微光走 transform（禁 background-position 触发布局/绘制抖动） */
+.app-skeleton::after {
+  position: absolute;
+  inset: 0;
   background-image: linear-gradient(
     90deg,
     transparent 0%,
@@ -49,23 +57,26 @@ withDefaults(
   );
   background-repeat: no-repeat;
   background-size: 200% 100%;
+  transform: translateX(50%);
   animation: app-skeleton-shimmer var(--motion-duration-shimmer) var(--motion-easing-standard)
     infinite;
+  content: '';
+  pointer-events: none;
 }
 
 @keyframes app-skeleton-shimmer {
   0% {
-    background-position: 100% 0;
+    transform: translateX(50%);
   }
 
   100% {
-    background-position: -100% 0;
+    transform: translateX(-50%);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .app-skeleton {
-    background-image: none;
+  .app-skeleton::after {
+    content: none;
     animation: none;
   }
 }

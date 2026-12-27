@@ -349,7 +349,7 @@ button.settings-privacy-banner__link {
  * 会被 .app-icon 的 scoped 规则盖掉（正在取回时 icon 静止根因）。
  */
 .settings-sync-status-row__refresh--spinning {
-  --app-icon-animation: settings-sync-refresh-spin var(--motion-duration-skel) linear infinite;
+  --app-icon-animation: yiveno-spin var(--motion-duration-spin) var(--motion-easing-linear) infinite;
 
   cursor: default;
   pointer-events: none;
@@ -358,12 +358,6 @@ button.settings-privacy-banner__link {
 @media (prefers-reduced-motion: reduce) {
   .settings-sync-status-row__refresh--spinning {
     --app-icon-animation: none;
-  }
-}
-
-@keyframes settings-sync-refresh-spin {
-  to {
-    transform: rotate(360deg);
   }
 }
 
@@ -792,10 +786,13 @@ button.settings-privacy-banner__link {
  * open 起点靠 @starting-style；关合收至 0。
  */
 .settings-details::details-content {
+  /* 局部时长：原 enter 240ms → panel 200ms（全局闭集） */
   height: 0;
+
+  /* layout-transition 白名单：::details-content 须真实塌 height 0↔auto（§5.5） */
   transition:
-    height var(--motion-duration-enter) var(--motion-easing-emphasized),
-    content-visibility var(--motion-duration-enter) allow-discrete;
+    height var(--motion-duration-panel) var(--motion-easing-emphasized),
+    content-visibility var(--motion-duration-panel) allow-discrete;
   overflow: hidden;
 }
 
@@ -1223,6 +1220,8 @@ button.settings-privacy-banner__link {
   border-radius: var(--radius);
   background: transparent;
   pointer-events: none;
+
+  /* layout-transition 白名单：选中框贴锚 inset（§6.2.2a 同类） */
   transition: inset var(--motion-duration-medium) var(--motion-easing-standard);
   position-anchor: var(--list-selection-anchor-name);
 }
@@ -1487,8 +1486,8 @@ button.settings-privacy-banner__link {
     flip-block flip-inline;
 }
 
+/* Top Layer（popover）：免写 z-index */
 .settings-accent-picker__menu:popover-open {
-  z-index: var(--z-popover);
   display: grid;
   gap: var(--space-3xs);
 }

@@ -1351,7 +1351,7 @@ defineExpose({ focus, startVoiceDictation })
   border-radius: var(--radius-full);
   background: var(--voice-meter-bar);
   transform-origin: center bottom;
-  transition: transform var(--motion-duration-fast) linear;
+  transition: transform var(--motion-duration-fast) var(--motion-easing-linear);
 }
 
 .recall-voice-cancel {
@@ -1386,10 +1386,16 @@ defineExpose({ focus, startVoiceDictation })
   }
 }
 
+.recall-voice-meter--ambient {
+  /* 电平柱错峰私有档（约 90ms；勿升全局） */
+  --recall-meter-bar-stagger: 90ms;
+}
+
 .recall-voice-meter--ambient .recall-voice-meter__bar {
   transition: none;
-  animation: recall-voice-meter-ambient 1.15s ease-in-out infinite;
-  animation-delay: calc(var(--meter-bar-i, 0) * 0.09s);
+  animation: recall-voice-meter-ambient var(--motion-duration-pulse) var(--motion-easing-symmetric)
+    infinite;
+  animation-delay: calc(var(--meter-bar-i, 0) * var(--recall-meter-bar-stagger));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1421,8 +1427,8 @@ defineExpose({ focus, startVoiceDictation })
   background: transparent;
   cursor: pointer;
   transition:
-    background-color var(--motion-duration-short) ease-out,
-    color var(--motion-duration-short) ease-out;
+    background-color var(--motion-duration-short) var(--motion-easing-emphasized),
+    color var(--motion-duration-short) var(--motion-easing-emphasized);
 }
 
 .recall-voice-button:hover:not(:disabled) {
@@ -1465,7 +1471,7 @@ defineExpose({ focus, startVoiceDictation })
   color: var(--on-accent);
   background: var(--accent);
   cursor: pointer;
-  transition: background-color var(--motion-duration-short) ease-out;
+  transition: background-color var(--motion-duration-short) var(--motion-easing-emphasized);
 }
 
 /* disabled 置末：保留 accent 底 + 蒙版滤镜（批 V5.1 · 取代中性灰） */

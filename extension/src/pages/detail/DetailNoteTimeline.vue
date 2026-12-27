@@ -1206,12 +1206,12 @@ function foldAriaLabel(): string {
   --detail-note-line-span-below: calc(var(--space-md) + var(--detail-note-line-top));
   --detail-note-surface: var(--surface-raised);
 
-  /* 动画局部时长（进场 240 / 离场 200 / 错峰 40 / 墨迹 ≤600；缓动用 motion token） */
-  --detail-note-enter-dur: var(--motion-duration-enter);
-  --detail-note-dur: var(--motion-duration-exit);
+  /* 动画局部时长（私有档；勿升全局 motion.css） */
+  --detail-note-enter-dur: 240ms;
+  --detail-note-dur: 200ms;
   --detail-note-stagger: var(--motion-stagger-step);
-  --detail-note-pop-dur: var(--motion-duration-pop);
-  --detail-note-ink-dur: var(--motion-duration-ink);
+  --detail-note-pop-dur: 280ms;
+  --detail-note-ink-dur: 560ms;
   --detail-note-ease: var(--motion-easing-emphasized);
 
   /* 与 AppIconButton 热区同宽（≥32）；供首行对齐与操作列预留算式 */
@@ -1505,6 +1505,8 @@ function foldAriaLabel(): string {
 .detail-note-body-clip {
   min-width: 0;
   height: auto;
+
+  /* layout-transition 白名单：正文 clip 须真实塌 height（§5.5） */
   transition: height var(--detail-note-enter-dur) var(--detail-note-ease);
   overflow: hidden;
 }
@@ -1615,6 +1617,8 @@ function foldAriaLabel(): string {
   /* overflow:hidden 裁 bottom 负伸出 → 半截线；扩底 padding 纳入 clip，负 margin 抵布局 */
   margin-bottom: calc(-1 * var(--detail-note-line-span-below));
   padding-bottom: var(--detail-note-line-span-below);
+
+  /* layout-transition 白名单：列表进离场须真实塌 height/margin（§5.5） */
   transition:
     height var(--detail-note-enter-dur) var(--detail-note-ease),
     margin-block-start var(--detail-note-enter-dur) var(--detail-note-ease),
@@ -1626,6 +1630,8 @@ function foldAriaLabel(): string {
 
 .detail-note-item-leave-active {
   height: auto;
+
+  /* layout-transition 白名单：列表进离场须真实塌 height/margin（§5.5） */
   transition:
     height var(--detail-note-dur) var(--detail-note-ease),
     margin-block-start var(--detail-note-dur) var(--detail-note-ease),

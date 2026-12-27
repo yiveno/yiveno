@@ -106,6 +106,12 @@ function onKeydown(event: KeyboardEvent): void {
     background-color var(--motion-duration-fast) var(--motion-easing-standard);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .app-info-tip__trigger {
+    transition: none;
+  }
+}
+
 .app-info-tip__trigger:hover,
 .app-info-tip__trigger:focus-visible {
   color: var(--accent);
@@ -140,9 +146,7 @@ function onKeydown(event: KeyboardEvent): void {
   position-area: block-start;
   position-try-fallbacks: flip-block;
   margin-block-end: 6px;
-}
 
-.app-info-tip__bubble:popover-open {
-  z-index: var(--z-popover);
+  /* Top Layer（popover=hint）：免写 z-index */
 }
 </style>

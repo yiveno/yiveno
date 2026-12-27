@@ -111,7 +111,7 @@ body[data-chrome='default'] #main {
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent);
   text-underline-offset: 2px;
-  transition: color var(--motion-duration-short) ease;
+  transition: color var(--motion-duration-short) var(--motion-easing-standard);
 }
 
 .page__section a:hover,

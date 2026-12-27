@@ -296,10 +296,10 @@ const progressValue = computed((): number | null => {
 /*
  * 原生 dialog + showModal：Top Layer；禁基座非 none display（仅 [open] 布局）。
  * closedby=none + cancel preventDefault：无 Esc/光驱退关。
+ * Top Layer：免写 z-index。
  */
 .cold-start-gate {
   inset: 0;
-  z-index: var(--z-modal);
   width: 100%;
   max-width: none;
   height: 100%;

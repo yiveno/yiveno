@@ -1,12 +1,25 @@
 /* 首页 below-fold（异步加载） */
 /* 首页段落样式 — 对齐 Figma Make */
 
+/*
+ * 营销 demo 私有时长（下沉局部；勿升全局 motion.css）。
+ */
+:root {
+  --home-demo-dur-fast: 0.45s;
+  --home-demo-dur: 0.55s;
+  --home-demo-dur-slow: 0.6s;
+  --home-demo-dur-caret: 0.9s;
+  --home-demo-caret-delay: 1.3s;
+  --home-demo-hit-delay-a: 1.25s;
+  --home-demo-hit-delay-b: 1.55s;
+}
+
 .reveal {
   opacity: 0;
   transform: translateY(16px);
   transition:
-    opacity var(--motion-duration-demo-slow) ease,
-    transform var(--motion-duration-demo-slow) ease;
+    opacity var(--home-demo-dur-slow) var(--motion-easing-standard),
+    transform var(--home-demo-dur-slow) var(--motion-easing-standard);
 }
 
 .reveal.is-in,
@@ -180,8 +193,8 @@
   opacity: 0;
   visibility: hidden;
   transition:
-    opacity var(--motion-duration-demo-fast) ease,
-    visibility var(--motion-duration-demo-fast) ease;
+    opacity var(--home-demo-dur-fast) var(--motion-easing-standard),
+    visibility var(--home-demo-dur-fast) var(--motion-easing-standard);
 }
 
 .flow-demo[data-phase='save'] .flow-demo__scene--save,
@@ -281,7 +294,8 @@
 }
 
 .flow-demo[data-phase='save'] .flow-demo__toast {
-  animation: flow-toast-in var(--motion-duration-demo) ease var(--motion-duration-medium) forwards;
+  animation: flow-toast-in var(--home-demo-dur) var(--motion-easing-standard)
+    var(--motion-duration-medium) forwards;
 }
 
 .flow-demo__toast-kicker {
@@ -353,7 +367,7 @@
 }
 
 .flow-demo[data-phase='forget'] .flow-demo__time-card--c {
-  animation: flow-soft-pulse var(--motion-duration-breathe) ease-in-out infinite;
+  animation: flow-soft-pulse var(--motion-duration-breathe) var(--motion-easing-symmetric) infinite;
 }
 
 .flow-demo__time-caption {
@@ -446,8 +460,7 @@
 }
 
 .flow-demo[data-phase='recall'] .flow-demo__caret {
-  animation: flow-caret var(--motion-duration-demo-caret) step-end
-    var(--motion-duration-demo-caret-delay) 3;
+  animation: flow-caret var(--home-demo-dur-caret) step-end var(--home-demo-caret-delay) 3;
 }
 
 .flow-demo__hits {
@@ -489,13 +502,13 @@
 }
 
 .flow-demo[data-phase='recall'] .flow-demo__hit--top {
-  animation: flow-hit-in var(--motion-duration-demo-fast) ease
-    var(--motion-duration-demo-hit-delay-a) forwards;
+  animation: flow-hit-in var(--home-demo-dur-fast) var(--motion-easing-standard)
+    var(--home-demo-hit-delay-a) forwards;
 }
 
 .flow-demo[data-phase='recall'] .flow-demo__hit:not(.flow-demo__hit--top) {
-  animation: flow-hit-in var(--motion-duration-demo-fast) ease
-    var(--motion-duration-demo-hit-delay-b) forwards;
+  animation: flow-hit-in var(--home-demo-dur-fast) var(--motion-easing-standard)
+    var(--home-demo-hit-delay-b) forwards;
 }
 
 .flow-demo__rail {

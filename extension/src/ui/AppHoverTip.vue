@@ -82,11 +82,11 @@ const slotProps = computed(() => ({
 /*
  * popover=hint：未打开隐藏是 UA 语义——禁止基座写 display。
  * 仅 :popover-open 设 flex；重置 UA 居中；贴触发器（interestfor 隐式锚）。
+ * Top Layer：免写 z-index。
  */
 .app-hover-tip__bubble {
   bottom: calc(anchor(top) + var(--space-2xs));
   inset: auto;
-  z-index: calc(var(--z-base) + 1);
   flex-direction: column;
   gap: var(--space-3xs);
   width: max-content;

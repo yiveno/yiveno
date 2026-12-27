@@ -2415,6 +2415,11 @@ onUnmounted(() => {
   outline: none;
   color: var(--accent);
   background: transparent;
+
+  /*
+   * layout-transition 白名单：查找入口单容器加宽须真实改 max-width（§6.2.5）；
+   * 不可改 scaleX（会压扁输入与清除钮，且收起裁切语义依赖 overflow+max-width）。
+   */
   transition:
     max-width var(--motion-duration-panel) var(--motion-easing-standard),
     background-color var(--motion-duration-panel) var(--motion-easing-standard),

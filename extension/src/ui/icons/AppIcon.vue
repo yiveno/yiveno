@@ -54,4 +54,10 @@ const viewBox = computed(() => getAppIconViewBox(props.name))
   color: var(--app-icon-color, currentColor);
   animation: var(--app-icon-animation, none);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .app-icon {
+    animation: none;
+  }
+}
 </style>

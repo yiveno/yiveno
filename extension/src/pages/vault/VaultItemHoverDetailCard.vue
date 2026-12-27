@@ -227,8 +227,8 @@ const hostStyle = computed(() => ({
   margin-block-start: var(--space-xs);
 }
 
+/* Top Layer（popover）：免写 z-index */
 .vault-hover-detail--open {
-  z-index: var(--z-popover);
   border: 1px solid var(--border-strong);
   background: var(--surface);
   opacity: 1;

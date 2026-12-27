@@ -183,19 +183,23 @@
   --radius-lg: 12px;
   --radius-xl: 16px;
   --radius-full: 9999px;
+  /*
+   * @deprecated 请用 --motion-easing-emphasized（motion.css）。
+   * 保留字面仅防存量 var(--ease-out)；新代码禁写。值须与 emphasized 同构。
+   */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
   /*
-   * 叠层六档（B6）：数值对齐既有字面量相对序，禁止改序。
-   * base 局部再叠用 calc(var(--z-base) + N)；content 注入面走 popover Top Layer（勿再写 2147483646/7）。
-   * --z-sticky=60 对齐官网 nav（原 --z-nav）；扩展局部粘性 chrome 用 base+N，勿误用 sticky。
+   * 叠层六档：严格单调 base < sticky < dropdown < modal < popover < toast。
+   * base 局部再叠用 calc(var(--z-base) + N)；popover/dialog Top Layer 元件免写 z-index。
+   * --z-sticky 对齐官网 nav（别名 --z-nav）；扩展局部粘性 chrome 用 base+N，勿误用 sticky。
    */
   --z-base: 0;
-  --z-sticky: 60;
+  --z-sticky: 10;
   --z-dropdown: 20;
   --z-modal: 40;
-  --z-popover: 10000;
-  --z-toast: 10000;
+  --z-popover: 50;
+  --z-toast: 60;
   /* 官网 Nav 别名（site-critical / LanguageSwitcher） */
   --z-nav: var(--z-sticky);
 

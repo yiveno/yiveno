@@ -35,6 +35,7 @@ export default {
   plugins: [
     './stylelint/no-motion-on-interaction.mjs',
     './stylelint/design-token-guards.mjs',
+    './stylelint/motion-foundation-guards.mjs',
     './stylelint/no-system-colors.mjs',
     './stylelint/token-lock-spacing-radius-font.mjs',
     './stylelint/no-on-surface-overlay.mjs'
@@ -157,6 +158,14 @@ export default {
         // allow-list examples: color, background, opacity, box-shadow, outline, text-decoration
         // everything else that changes geometry under :hover/:focus/:active will be flagged by the plugin
       }
-    ]
+    ],
+
+    // motion-foundation：时长/缓动闭集、裸缓动、裸 z、布局 transition
+    'yiveno/no-bare-motion-easing': true,
+    'yiveno/no-bare-z-index': true,
+    'yiveno/token-lock-motion-duration': true,
+    'yiveno/token-lock-motion-easing': true,
+    'yiveno/no-layout-transition': true
   }
 }
+

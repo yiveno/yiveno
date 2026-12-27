@@ -18,7 +18,7 @@ describe('MemoryCloudSyncIcon 契约', () => {
     expect(vue).toContain('memory-cloud-sync--syncing')
     expect(vue).toContain('width: 16px')
     expect(vue).toContain('height: 16px')
-    expect(vue).toContain('memory-cloud-sync-spin')
+    expect(vue).toContain('yiveno-spin')
     expect(vue).toMatch(/prefers-reduced-motion:\s*reduce[\s\S]*animation:\s*none/)
     expect(vue).toContain('t(labelKey[props.state])')
     expect(vue).toContain('memory_cloud_sync_synced')

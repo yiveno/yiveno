@@ -385,8 +385,8 @@ watch(
   cursor: pointer;
   font: inherit;
   transition:
-    background-color var(--motion-duration-short) ease-out,
-    color var(--motion-duration-short) ease-out;
+    background-color var(--motion-duration-short) var(--motion-easing-emphasized),
+    color var(--motion-duration-short) var(--motion-easing-emphasized);
 }
 
 .page-context__toggle--active {

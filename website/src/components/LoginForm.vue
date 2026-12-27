@@ -1285,7 +1285,7 @@ function scheduleClearLoadingIfStillHere(): void {
 }
 
 .login-form--ready .login-form__rise {
-  animation: login-rise var(--motion-duration-medium) var(--ease-out) forwards;
+  animation: login-rise var(--motion-duration-medium) var(--motion-easing-emphasized) forwards;
 }
 
 .login-form--ready .login-form__rise--1 {
@@ -1412,7 +1412,7 @@ function scheduleClearLoadingIfStillHere(): void {
   -webkit-text-fill-color: var(--ink);
   caret-color: var(--ink);
   box-shadow: 0 0 0 1000px var(--surface-raised) inset;
-  transition: background-color 99999s ease-out 0s;
+  transition: background-color 99999s var(--motion-easing-emphasized) 0s;
 }
 
 .login-form__input:read-only:autofill,
@@ -1466,7 +1466,7 @@ function scheduleClearLoadingIfStillHere(): void {
 .login-otp-leave-active {
   transition:
     opacity var(--motion-duration-medium) var(--motion-easing-standard),
-    transform var(--motion-duration-medium) var(--ease-out);
+    transform var(--motion-duration-medium) var(--motion-easing-emphasized);
 }
 
 .login-otp-enter-from,

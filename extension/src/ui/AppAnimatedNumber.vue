@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 整数滚动数字：@property <integer> + transition + counter()；
- * 值变化时约 300ms ease-out；首挂直落不从 0 滚；prefers-reduced-motion 直切。
+ * 值变化时 --motion-duration-slow + emphasized；首挂直落不从 0 滚；prefers-reduced-motion 直切。
  * 视觉专用（aria-hidden）；读屏文案由调用方用终值提供。
  */
 import { computed, nextTick, onMounted, ref } from 'vue'
@@ -59,7 +59,7 @@ onMounted(() => {
 }
 
 .app-animated-number--animate {
-  transition: --app-animated-number 300ms cubic-bezier(0.33, 1, 0.68, 1);
+  transition: --app-animated-number var(--motion-duration-slow) var(--motion-easing-emphasized);
 }
 
 @media (prefers-reduced-motion: reduce) {

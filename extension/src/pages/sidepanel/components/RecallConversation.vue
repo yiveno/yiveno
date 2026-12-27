@@ -1551,7 +1551,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   border-radius: var(--radius-full);
   background: var(--on-surface-muted);
   opacity: 0.35;
-  animation: pending-pulse var(--motion-duration-pulse) ease-in-out infinite;
+  animation: pending-pulse var(--motion-duration-pulse) var(--motion-easing-symmetric) infinite;
 }
 
 .pending-dot:nth-child(2) {
@@ -1570,7 +1570,8 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   color: var(--on-surface);
 
   /* 仅 opacity 呼吸；禁止几何变换（产品 §3） */
-  animation: pending-label-breathe var(--motion-duration-breathe) ease-in-out infinite;
+  animation: pending-label-breathe var(--motion-duration-breathe) var(--motion-easing-symmetric)
+    infinite;
 }
 
 @keyframes pending-label-breathe {

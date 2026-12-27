@@ -543,11 +543,11 @@ function hasExcluded(): boolean {
  * 纠错菜单 popover=auto：
  * 未打开隐藏是 UA/popover 语义——禁止在基座选择器写 display（会盖掉关闭态）。
  * 仅 :popover-open 设 flex；光驱退 / Esc / 互斥由 UA（popover=auto）。
+ * Top Layer：免写 z-index。
  */
 .assistant-turn-echo-menu {
   inset: calc(anchor(bottom) + var(--space-2xs)) auto auto anchor(left);
   inset: auto;
-  z-index: var(--z-popover);
   flex-direction: column;
   gap: var(--space-3xs);
   box-sizing: border-box;

@@ -75,18 +75,12 @@ const label = computed(() => t(labelKey[props.state]))
   right: -1px;
   bottom: -1px;
   color: var(--accent);
-  animation: memory-cloud-sync-spin 1s linear infinite;
+  animation: yiveno-spin var(--motion-duration-spin) var(--motion-easing-linear) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .memory-cloud-sync__spin {
     animation: none;
-  }
-}
-
-@keyframes memory-cloud-sync-spin {
-  to {
-    transform: rotate(360deg);
   }
 }
 </style>

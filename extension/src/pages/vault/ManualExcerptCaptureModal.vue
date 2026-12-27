@@ -676,7 +676,7 @@ function onBodyPaste(event: ClipboardEvent): void {
   position: absolute;
   top: var(--space-2xs);
   left: var(--space-sm);
-  z-index: 1;
+  z-index: calc(var(--z-base) + 1);
   max-width: calc(100% - 2 * var(--space-sm));
   margin: 0;
   padding: 0 var(--space-2xs);

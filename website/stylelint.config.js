@@ -2,10 +2,12 @@ export default {
   ignoreFiles: ['**/dist/**', '**/.astro/**', '**/node_modules/**'],
   extends: ['stylelint-config-standard', 'stylelint-config-recommended-vue'],
   plugins: [
-    // 与 extension 共用 SL-1 / SL-2 / G-5 插件（相对路径；门禁 Queue 2B-1 / 2B-1b / 2B-2）
+    // 与 extension 共用 SL-1 / SL-2 / G-5 / motion-foundation / 交互几何门禁
     '../extension/stylelint/no-system-colors.mjs',
     '../extension/stylelint/token-lock-spacing-radius-font.mjs',
-    '../extension/stylelint/no-on-surface-overlay.mjs'
+    '../extension/stylelint/no-on-surface-overlay.mjs',
+    '../extension/stylelint/no-motion-on-interaction.mjs',
+    '../extension/stylelint/motion-foundation-guards.mjs'
   ],
   overrides: [
     {
@@ -57,6 +59,14 @@ export default {
     'yiveno/token-lock-spacing-radius-font': true,
 
     // G-5：遮罩类选择器禁 --on-surface / --ink，须 --overlay-scrim（Queue 2B-2）
-    'yiveno/no-on-surface-overlay': true
+    'yiveno/no-on-surface-overlay': true,
+
+    // 与 extension 对齐：交互几何 + motion-foundation
+    'yiveno/no-motion-on-interaction': true,
+    'yiveno/no-bare-motion-easing': true,
+    'yiveno/no-bare-z-index': true,
+    'yiveno/token-lock-motion-duration': true,
+    'yiveno/token-lock-motion-easing': true,
+    'yiveno/no-layout-transition': true
   }
 }

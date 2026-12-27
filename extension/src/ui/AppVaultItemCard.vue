@@ -168,8 +168,8 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
     pointer-events: none;
     transform: translateX(var(--vault-actions-shift));
     transition:
-      opacity 160ms var(--motion-easing-standard),
-      transform 160ms var(--motion-easing-standard);
+      opacity var(--motion-duration-short) var(--motion-easing-standard),
+      transform var(--motion-duration-short) var(--motion-easing-standard);
   }
 
   .app-vault-item-card:hover .lib-item-actions,
