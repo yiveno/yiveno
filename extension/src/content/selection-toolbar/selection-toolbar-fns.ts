@@ -25,6 +25,8 @@ export type ToolbarFns = {
   refreshToolbarEnabledFromStorage: Function
   preserveSelectionOnMouseDown: Function
   createToolbarIconButton: Function
+  createToolbarMemoryTypeIconSpan: Function
+  applyToolbarMemoryTypeIcon: Function
   setToolbarIconButtonLabel: Function
   createIconActionButton: Function
   ensureToolbarHost: Function

@@ -162,6 +162,9 @@ describe('media-save-local-fetch-fix', () => {
       selectedText,
       nowIso: NOW
     })
+    if (!ref) {
+      throw new Error('expected media ref')
+    }
     await memoryMediaRepository.putRefsMany([
       {
         ...ref,

@@ -11,17 +11,17 @@ defineOptions({ name: 'TypeCardHighlightQuote' })
 
 const props = withDefaults(
   defineProps<{
-    mode?: TypeCardSurfaceMode
-    formalTitle?: string
+    mode?: TypeCardSurfaceMode | undefined
+    formalTitle?: string | undefined
     body: string
-    originLabel?: string
-    savedAtLabel?: string
-    savedAtDatetime?: string
-    savedAtTitle?: string
-    cloudSyncState?: MemoryCloudSyncVisualState | null
-    detailExportActive?: boolean
-    detailExportSelected?: boolean
-    highlightTerms?: readonly string[]
+    originLabel?: string | undefined
+    savedAtLabel?: string | undefined
+    savedAtDatetime?: string | undefined
+    savedAtTitle?: string | undefined
+    cloudSyncState?: MemoryCloudSyncVisualState | null | undefined
+    detailExportActive?: boolean | undefined
+    detailExportSelected?: boolean | undefined
+    highlightTerms?: readonly string[] | undefined
   }>(),
   {
     mode: 'library',

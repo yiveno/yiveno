@@ -40,7 +40,7 @@ export async function buildBookmarkOgMediaPendingRef(
     sourceUrl: classified.href,
     sourceUrlHash: urlHash,
     urlLooksSigned: false,
-    alt: null,
+    alt: '',
     blobSha256: null,
     firstFrameOnly: false,
     status: 'pending',

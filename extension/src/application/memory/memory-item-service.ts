@@ -50,7 +50,8 @@ import { keywordIndexRepository } from '@/infrastructure/indexeddb/keyword-index
 import {
   memoryItemRepository,
   type ListMemoryItemsOptions,
-  type MemoryItemRepository
+  type MemoryItemRepository,
+  type UpsertBookmarkFromChromeResult
 } from '@/infrastructure/indexeddb/memory-item-repository'
 import { scheduleDebouncedExcerptCloudSync } from '@/infrastructure/sync/memory-cloud-sync-trigger'
 
@@ -81,11 +82,12 @@ export class MemoryItemService {
   }
 
   /**
-   * 同 {@link upsertBookmarkFromChrome}，额外返回是否实际 put（repair 汇总未变跳过用）。
+   * 同 {@link upsertBookmarkFromChrome}，额外返回是否实际 put / 是否新建
+   * （repair 汇总未变跳过、og 预览仅新入库副作用）。
    */
   async upsertBookmarkFromChromeDetailed(
     input: CreateBookmarkInput
-  ): Promise<{ item: MemoryItem; wrote: boolean }> {
+  ): Promise<UpsertBookmarkFromChromeResult> {
     return this.repository.upsertBookmarkFromChrome(input)
   }
 

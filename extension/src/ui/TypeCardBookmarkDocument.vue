@@ -11,22 +11,22 @@ defineOptions({ name: 'TypeCardBookmarkDocument' })
 
 const props = withDefaults(
   defineProps<{
-    mode?: TypeCardSurfaceMode
-    pageUrl?: string
+    mode?: TypeCardSurfaceMode | undefined
+    pageUrl?: string | undefined
     title: string
-    titleHref?: string | null
-    domain?: string
-    savedAtLabel?: string
-    savedAtDatetime?: string
-    savedAtTitle?: string
-    previewObjectUrl?: string | null
-    ownerId?: string
-    memoryItemId?: string
-    matchClue?: string
-    detailExportActive?: boolean
-    detailExportSelected?: boolean
-    titleLinkAriaLabel?: string
-    highlightTerms?: readonly string[]
+    titleHref?: string | null | undefined
+    domain?: string | undefined
+    savedAtLabel?: string | undefined
+    savedAtDatetime?: string | undefined
+    savedAtTitle?: string | undefined
+    previewObjectUrl?: string | null | undefined
+    ownerId?: string | undefined
+    memoryItemId?: string | undefined
+    matchClue?: string | undefined
+    detailExportActive?: boolean | undefined
+    detailExportSelected?: boolean | undefined
+    titleLinkAriaLabel?: string | undefined
+    highlightTerms?: readonly string[] | undefined
   }>(),
   {
     mode: 'library',
@@ -49,7 +49,6 @@ const internalPreviewUrl = useBookmarkOgPreviewCard({
 })
 
 const resolvedPreviewObjectUrl = computed(() => props.previewObjectUrl ?? internalPreviewUrl.value)
-
 </script>
 
 <template>

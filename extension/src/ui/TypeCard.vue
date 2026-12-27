@@ -12,29 +12,29 @@ defineOptions({ name: 'TypeCard' })
 withDefaults(
   defineProps<{
     type: TypeCardMemoryKind
-    mode?: TypeCardSurfaceMode
+    mode?: TypeCardSurfaceMode | undefined
     title: string
     /** 划重点正文（type=text_excerpt 必填） */
-    body?: string
-    pageUrl?: string
-    titleHref?: string | null
-    domain?: string
-    originLabel?: string
-    formalTitle?: string
-    savedAtLabel?: string
-    savedAtDatetime?: string
-    savedAtTitle?: string
-    previewObjectUrl?: string | null
+    body?: string | undefined
+    pageUrl?: string | undefined
+    titleHref?: string | null | undefined
+    domain?: string | undefined
+    originLabel?: string | undefined
+    formalTitle?: string | undefined
+    savedAtLabel?: string | undefined
+    savedAtDatetime?: string | undefined
+    savedAtTitle?: string | undefined
+    previewObjectUrl?: string | null | undefined
     /** 无 previewObjectUrl 时自加载 bkog（Recall 单卡） */
-    ownerId?: string
-    memoryItemId?: string
+    ownerId?: string | undefined
+    memoryItemId?: string | undefined
     /** recall 书签：匹配线索（命中解释等） */
-    matchClue?: string
-    cloudSyncState?: MemoryCloudSyncVisualState | null
-    detailExportActive?: boolean
-    detailExportSelected?: boolean
-    titleLinkAriaLabel?: string
-    highlightTerms?: readonly string[]
+    matchClue?: string | undefined
+    cloudSyncState?: MemoryCloudSyncVisualState | null | undefined
+    detailExportActive?: boolean | undefined
+    detailExportSelected?: boolean | undefined
+    titleLinkAriaLabel?: string | undefined
+    highlightTerms?: readonly string[] | undefined
   }>(),
   {
     mode: 'library',

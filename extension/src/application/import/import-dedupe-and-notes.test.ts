@@ -190,8 +190,12 @@ describe('import note timeline', () => {
     )
     expect(report.noteOverflowCount).toBe(1)
     const item = (await memoryItemRepository.listAllActiveByOwner({ type: 'text_excerpt' }))[0]
-    expect(item?.payload.selectedText.startsWith('core')).toBe(true)
-    expect(item?.payload.selectedText.length).toBeGreaterThan('core'.length)
+    expect(item?.type).toBe('text_excerpt')
+    if (item?.type !== 'text_excerpt') {
+      throw new Error('expected text_excerpt')
+    }
+    expect(item.payload.selectedText.startsWith('core')).toBe(true)
+    expect(item.payload.selectedText.length).toBeGreaterThan('core'.length)
   })
 })
 

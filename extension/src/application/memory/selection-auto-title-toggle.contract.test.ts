@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runAsyncMemoryLlmEnrichment } from '@/application/memory/schedule-async-memory-llm-enrichment'
 import { deriveManualExcerptTitle } from '@/core/capture/manual-text-excerpt'
 import { createTextExcerptMemoryItem } from '@/core/memory/create-memory-item'
-import type { MemoryItem } from '@/core/memory/memory-item'
+import type { TextExcerptMemoryItem } from '@/core/memory/memory-item'
 import type { MemoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 
 vi.mock('@/application/memory/build-merged-memory-enrichment', () => ({
@@ -38,7 +38,7 @@ const owner = {
 const selectionBody =
   'Ultrasound imaging turns sound echoes into tissue maps for clinical diagnosis purposes'
 
-function buildSelectionItem(): MemoryItem {
+function buildSelectionItem(): TextExcerptMemoryItem {
   return createTextExcerptMemoryItem({
     ...owner,
     payload: {
@@ -50,7 +50,7 @@ function buildSelectionItem(): MemoryItem {
   })
 }
 
-function createRepoMock(item: MemoryItem) {
+function createRepoMock(item: TextExcerptMemoryItem) {
   const putEnrichmentClues = vi.fn(async () => undefined)
   const repo = {
     getById: vi.fn(async () => item),
