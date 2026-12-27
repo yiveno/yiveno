@@ -52,8 +52,9 @@ describe('Settings 描边分组契约（三修）', () => {
     expect(tabs).toMatch(
       /\.app-section-tabs--plain\s+\.app-section-tabs__group\s*\{[\s\S]*?gap:\s*0/
     )
+    // 左右/底同吃组水平 pad（与嵌边 label 同轴；见 plain --app-section-tabs-group-pad-inline）
     expect(tabs).toMatch(
-      /\.app-section-tabs--plain\s+\.app-section-tabs__group\s*\{[\s\S]*?padding:\s*var\(--space-sm\)\s+0\s+0/
+      /\.app-section-tabs--plain\s+\.app-section-tabs__group\s*\{[\s\S]*?padding:\s*var\(--space-sm\)\s+var\(--app-section-tabs-group-pad-inline\)/
     )
     // 底色不进标题区：禁 first::after 负 top；指示层 CSS anchor，无 JS 量测
     expect(tabs).not.toMatch(
