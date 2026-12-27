@@ -651,7 +651,7 @@ function handleConfirm(): void {
   const header = cardRef.value?.querySelector<HTMLElement>('.export-parcel-ritual__header')
   const footer = cardRef.value?.querySelector<HTMLElement>('.export-parcel-ritual__footer')
   for (const chrome of [header, footer]) {
-    trackAnim(chrome, [{ opacity: 1 }, { opacity: 0 }], {
+    trackAnim(chrome ?? null, [{ opacity: 1 }, { opacity: 0 }], {
       delay: 0,
       duration: MOTION_MS.panel,
       easing: easeStd
