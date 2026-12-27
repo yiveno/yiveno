@@ -3,17 +3,24 @@ import { describe, expect, it } from 'vitest'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { createBookmarkMemoryItem } from '@/core/memory/create-memory-item'
 import {
+  allDistinctiveContentTermsAbsentInCorpus,
   buildContentTermDocumentFrequency,
+  computeDistinctiveContentMeta,
+  countDistinctiveBridgeCompactHitsWithHostBonus,
   effectiveContentTermsForRecall,
   fieldCorroboratesTerm,
   filterContentTermsAppearingOnMatches,
   filterMatchesByContentTermCorroboration,
+  findMixedScriptScarcePresentFullyAbsentOthers,
   HYBRID_CORROBORATION_SOFT_PENALTY,
   itemCorroboratesContentTerms,
+  minDistinctiveBridgeCompactHitsForStrongDelivery,
   normalizeContentTermsForCorroboration,
   parsedClueForTimeSoftReopen,
+  resolveStrongDeliveryGateOutcome,
   retrievalContentTerms,
   shouldAttemptTimeSoftReopen,
+  shouldSuppressMixedAbsenceBridgeElevation,
   softPenalizeMatchesByContentTermCorroboration
 } from '@/core/recall/content-term-corroboration'
 import { buildRecallResult } from '@/core/recall/build-recall-result'
@@ -772,5 +779,300 @@ describe('佐证门 · bridge≥1 + 类型命中（第四条放行）', () => {
     expect(counts.corroboratedDeliveryCount).toBe(1)
     expect(counts.pureSemanticDeliveryCount).toBe(0)
     expect(JSON.stringify(counts)).not.toContain('主题词甲')
+  })
+})
+
+describe('mixed-absence-host-bridge · 68/5000 对偶', () => {
+  const NOW = '2026-12-28T00:00:00.000Z'
+
+  function bookmark(input: { id: string; title: string; url: string }): MemoryItem {
+    const item = createBookmarkMemoryItem({
+      ownerId,
+      sourceLocalProfileId: profileId,
+      now: () => NOW,
+      payload: { title: input.title, url: input.url }
+    })
+    return {
+      ...item,
+      id: input.id,
+      clues: { ...item.clues, title: input.title }
+    }
+  }
+
+  function excerpt(input: { id: string; title: string; text: string; url?: string }): MemoryItem {
+    return excerptItem({
+      id: input.id,
+      pageTitle: input.title,
+      selectedText: input.text,
+      sourceUrl: input.url ?? `https://example.com/${input.id}`
+    })
+  }
+
+  const fillers = (offset: number, count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      bookmark({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-${(offset + i).toString(16).padStart(12, '0')}`,
+        title: `corpus filler ${offset + i}`,
+        url: `https://example.com/fill-hb-${offset + i}`
+      })
+    )
+
+  function runDual(
+    nDoc: number,
+    target: MemoryItem,
+    contentTerms: string[],
+    bridgeTerms: string[],
+    extras: MemoryItem[] = [],
+    opts?: { strongSemantic?: boolean }
+  ) {
+    const corpus = [...fillers(0x2800, Math.max(0, nDoc - 1 - extras.length)), ...extras, target]
+    expect(corpus.length).toBe(nDoc)
+    const dfPack = buildContentTermDocumentFrequency(corpus, contentTerms, bridgeTerms)
+    const distinctivenessOpts = {
+      termDocumentFrequency: dfPack.termDocumentFrequency,
+      corpusDocumentCount: dfPack.corpusDocumentCount
+    }
+    const corroborationOpts = {
+      bridgeTerms,
+      ...distinctivenessOpts,
+      ...(opts?.strongSemantic ? { strongSemanticItemIds: new Set([target.id]) } : {})
+    }
+    return {
+      dfPack,
+      distinctivenessOpts,
+      strong: resolveStrongDeliveryGateOutcome(target, contentTerms, undefined, corroborationOpts),
+      allAbsent: allDistinctiveContentTermsAbsentInCorpus(contentTerms, distinctivenessOpts),
+      meta: computeDistinctiveContentMeta(contentTerms, distinctivenessOpts),
+      bridgeMeta: computeDistinctiveContentMeta(bridgeTerms, distinctivenessOpts),
+      suppress: shouldSuppressMixedAbsenceBridgeElevation(
+        target,
+        contentTerms,
+        distinctivenessOpts
+      ),
+      scarceScript: findMixedScriptScarcePresentFullyAbsentOthers(
+        contentTerms,
+        distinctivenessOpts
+      ),
+      hostBridgeHits: countDistinctiveBridgeCompactHitsWithHostBonus(
+        target,
+        bridgeTerms,
+        distinctivenessOpts
+      ),
+      minBridgeHits: minDistinctiveBridgeCompactHitsForStrongDelivery(bridgeTerms, {
+        ...distinctivenessOpts,
+        contentAbsentDistinctiveCount: computeDistinctiveContentMeta(
+          contentTerms,
+          distinctivenessOpts
+        ).absentDistinctiveCount,
+        allContentDistinctiveAbsent: allDistinctiveContentTermsAbsentInCorpus(
+          contentTerms,
+          distinctivenessOpts
+        ),
+        suppressMixedAbsenceElevation: shouldSuppressMixedAbsenceBridgeElevation(
+          target,
+          contentTerms,
+          distinctivenessOpts
+        )
+      })
+    }
+  }
+
+  it('Fix1：混脚本稀缺品牌 absent_b≥2 → 不抬 minBridgeHits；单稀缺标题桥+strong → pass', () => {
+    const contentTerms = ['stripe', '支付', '退款']
+    const bridgeTerms = ['payment', 'refund', 'checkout']
+    const stripeNoise = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2801',
+      title: 'Stripe API changelog mirror',
+      url: 'https://docs.example.com/stripe-mirror'
+    })
+    const target = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2802',
+      title: 'Payment integration notes',
+      url: 'https://stripe.com/docs/payments'
+    })
+    for (const nDoc of [68, 5000] as const) {
+      const row = runDual(nDoc, target, contentTerms, bridgeTerms, [stripeNoise], {
+        strongSemantic: true
+      })
+      expect(row.scarceScript, `nDoc=${nDoc}`).toBe('latin')
+      expect(row.suppress, `nDoc=${nDoc}`).toBe(true)
+      expect(row.allAbsent).toBe(false)
+      expect(row.meta.absentDistinctiveCount).toBeGreaterThanOrEqual(1)
+      expect(row.bridgeMeta.absentDistinctiveCount).toBeGreaterThanOrEqual(2)
+      expect(row.bridgeMeta.distinctiveTotalCount).toBeGreaterThanOrEqual(3)
+      const elevated = minDistinctiveBridgeCompactHitsForStrongDelivery(bridgeTerms, {
+        ...row.distinctivenessOpts,
+        contentAbsentDistinctiveCount: row.meta.absentDistinctiveCount,
+        allContentDistinctiveAbsent: false,
+        suppressMixedAbsenceElevation: false
+      })
+      expect(elevated, `nDoc=${nDoc} elevated`).toBeGreaterThanOrEqual(3)
+      expect(row.minBridgeHits, `nDoc=${nDoc} suppressed`).toBe(2)
+      expect(row.strong.pass, `nDoc=${nDoc}`).toBe(true)
+      expect(row.strong.gateOutcome).toBe('pass_strong_bridge_single_semantic')
+      const stripeDf = row.dfPack.termDocumentFrequency.get('stripe') ?? 0
+      expect(stripeDf).toBeGreaterThan(0)
+      expect(stripeDf / nDoc).toBeLessThanOrEqual(0.1)
+    }
+  })
+
+  it('Fix2A：host 稀缺桥 + 单标题桥 → bridgeCompact=2；无标题桥恒 0', () => {
+    const contentTerms = ['健身房', '计划']
+    const bridgeTerms = ['stripe', 'payment', 'refund']
+    const planNoise = Array.from({ length: 4 }, (_, i) =>
+      bookmark({
+        id: `aaaaaaaa-aaaa-4aaa-8aaa-${(0x2810 + i).toString(16).padStart(12, '0')}`,
+        title: `训练计划模板 ${i}`,
+        url: `https://example.com/plan-hb-${i}`
+      })
+    )
+    const withTitle = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2818',
+      title: 'Payment checkout sketch',
+      url: 'https://stripe.com/docs/checkout'
+    })
+    const hostOnly = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2819',
+      title: 'Neutral ops page',
+      url: 'https://stripe.com/docs/orphan'
+    })
+    for (const nDoc of [68, 5000] as const) {
+      const pos = runDual(nDoc, withTitle, contentTerms, bridgeTerms, planNoise)
+      expect(pos.meta.absentDistinctiveCount, `nDoc=${nDoc}`).toBeGreaterThanOrEqual(1)
+      expect(pos.hostBridgeHits, `nDoc=${nDoc}`).toBe(2)
+      expect(pos.strong.pass, `nDoc=${nDoc}`).toBe(true)
+      expect(pos.strong.gateOutcome).toBe('pass_strong_bridge_dual_compact')
+      const paymentDf = pos.dfPack.termDocumentFrequency.get('payment') ?? 0
+      const stripeDf = pos.dfPack.termDocumentFrequency.get('stripe') ?? 0
+      expect(paymentDf / nDoc).toBeLessThanOrEqual(0.1)
+      expect(stripeDf / nDoc).toBeLessThanOrEqual(0.1)
+
+      const neg = runDual(nDoc, hostOnly, contentTerms, bridgeTerms, planNoise)
+      expect(neg.hostBridgeHits, `nDoc=${nDoc} host-only`).toBe(0)
+      expect(neg.strong.pass, `nDoc=${nDoc} host-only`).toBe(false)
+    }
+  })
+
+  it('同站无关页：同域无标题稀缺桥 → 零卡', () => {
+    const contentTerms = ['stripe', '支付', '退款']
+    const bridgeTerms = ['payment', 'refund', 'checkout']
+    const stripeNoise = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2820',
+      title: 'Stripe API changelog mirror',
+      url: 'https://docs.example.com/stripe-mirror-b'
+    })
+    const unrelated = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2821',
+      title: 'Careers and benefits overview',
+      url: 'https://stripe.com/jobs'
+    })
+    for (const nDoc of [68, 5000] as const) {
+      const row = runDual(nDoc, unrelated, contentTerms, bridgeTerms, [stripeNoise], {
+        strongSemantic: true
+      })
+      expect(row.suppress, `nDoc=${nDoc}`).toBe(true)
+      expect(row.hostBridgeHits).toBe(0)
+      expect(row.strong.pass, `nDoc=${nDoc}`).toBe(false)
+      expect([
+        'drop_weak_bridge_absent_multi',
+        'drop_weak_content_compact',
+        'drop_weak_content_note_only',
+        'drop_not_corroborated'
+      ]).toContain(row.strong.gateOutcome)
+    }
+  })
+
+  it('NEG-07 / XN-27 / S2 / S4 负例零退化', () => {
+    for (const nDoc of [68, 5000] as const) {
+      // NEG-07：五核仅中伴随词
+      const neg07 = excerpt({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2830',
+        title: '办公室日常随记',
+        text: '今天计划安排与训练节奏'
+      })
+      const neg07Row = runDual(
+        nDoc,
+        neg07,
+        ['健身房', '力量训练', '深蹲', '硬拉', '卧推'],
+        [],
+        [
+          bookmark({
+            id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2831',
+            title: '训练计划周记',
+            url: 'https://example.com/neg07-plan'
+          })
+        ]
+      )
+      expect(neg07Row.strong.pass, `NEG-07 nDoc=${nDoc}`).toBe(false)
+
+      // XN-27：混合缺席 + 单桥标题 + 强语义 → 仍拦
+      const xn27 = excerpt({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2832',
+        title: 'Wall sits tip',
+        text: 'Office'
+      })
+      const xn27Row = runDual(
+        nDoc,
+        xn27,
+        ['健身房', '力量训练', '计划'],
+        ['gym', 'strength', 'plan'],
+        [
+          bookmark({
+            id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2833',
+            title: '训练计划模板',
+            url: 'https://example.com/xn27-plan'
+          })
+        ],
+        { strongSemantic: true }
+      )
+      expect(xn27Row.allAbsent).toBe(false)
+      expect(xn27Row.suppress).toBe(false)
+      expect(xn27Row.strong.pass, `XN-27 nDoc=${nDoc}`).toBe(false)
+
+      // S2：高 df web 同胞负例（稀缺 webrtc 在库但不命中）
+      const webNoiseCount = Math.max(12, Math.ceil(nDoc * 0.15))
+      const webNoise = Array.from({ length: webNoiseCount }, (_, i) =>
+        bookmark({
+          id: `bbbbbbbb-bbbb-4bbb-8bbb-${i.toString(16).padStart(12, '0')}`,
+          title: `Web portal tips ${i}`,
+          url: `https://example.com/web-hb-${nDoc}-${i}`
+        })
+      )
+      const webrtcNoise = bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2834',
+        title: 'WebRTC protocol overview',
+        url: 'https://webrtc.example.com/overview-hb'
+      })
+      const webDoc = bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2835',
+        title: 'Web portal tips home',
+        url: 'https://example.com/web-home-hb'
+      })
+      const s2 = runDual(nDoc, webDoc, ['webrtc', 'web', '实时'], [], [...webNoise, webrtcNoise])
+      expect(s2.strong.pass, `S2 nDoc=${nDoc}`).toBe(false)
+
+      // S4：summary 凑桥
+      const s4 = excerpt({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2836',
+        title: 'Neutral page title',
+        text: 'Body without bridge in title.'
+      })
+      s4.clues.summary = 'office ergonomics plan sketch'
+      const s4Row = runDual(
+        nDoc,
+        s4,
+        ['健身房', '力量训练'],
+        ['plan'],
+        [
+          bookmark({
+            id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2837',
+            title: '训练计划模板',
+            url: 'https://example.com/s4-plan'
+          })
+        ],
+        { strongSemantic: true }
+      )
+      expect(s4Row.strong.pass, `S4 nDoc=${nDoc}`).toBe(false)
+    }
   })
 })

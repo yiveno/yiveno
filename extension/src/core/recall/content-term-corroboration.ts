@@ -1006,6 +1006,176 @@ export function findZeroAbsentScarceScriptBucket(
   return null
 }
 
+/**
+ * 混脚本：零缺席高稀缺桶 S，且其余非空脚本桶 100% 全缺席。
+ * 供 mixedAbsence 不抬 minBridgeHits / 单桥侧门（零词表 · 零 host 特判）。
+ */
+export function findMixedScriptScarcePresentFullyAbsentOthers(
+  contentTerms: readonly string[],
+  options?: {
+    termDocumentFrequency?: ReadonlyMap<string, number>
+    corpusDocumentCount?: number
+  }
+): 'latin' | 'cjk' | 'other' | null {
+  const nDoc = options?.corpusDocumentCount ?? 0
+  const dfMap = options?.termDocumentFrequency
+  if (!dfMap || nDoc < CONTENT_TERM_HIGH_DF_MIN_CORPUS) {
+    return null
+  }
+  const scarceZero = findZeroAbsentScarceScriptBucket(contentTerms, options)
+  if (scarceZero == null) {
+    return null
+  }
+  const normalized = normalizeContentTermsForCorroboration(contentTerms)
+  const distinctive = selectDistinctiveContentTerms(normalized, options)
+  const termsInPlay =
+    distinctive.length > 0
+      ? distinctive
+      : normalized.every(term => dfOfTerm(term, dfMap) <= 0)
+        ? normalized
+        : distinctive
+  const scriptsInPool = new Set(termsInPlay.map(term => contentTermPrimaryScript(term)))
+  if (scriptsInPool.size <= 1) {
+    return null
+  }
+  for (const script of ['latin', 'cjk', 'other'] as const) {
+    if (script === scarceZero) {
+      continue
+    }
+    const bucket = termsInPlay.filter(term => contentTermPrimaryScript(term) === script)
+    if (bucket.length === 0) {
+      continue
+    }
+    if (!bucket.every(term => dfOfTerm(term, dfMap) <= 0)) {
+      return null
+    }
+  }
+  return scarceZero
+}
+
+/** domain/url 是否精确 host 标签命中 term（与品牌短词 path 禁令同口径；非 host 形态线索）。 */
+function itemExactHostLabelHitsTerm(item: MemoryItem, term: string): boolean {
+  const needle = normalizeRecallText(term)
+  if (!needle) {
+    return false
+  }
+  const fields = collectFilterIndexFields(item)
+  return fields.some(field => {
+    if (!URL_OR_DOMAIN_FIELDS.has(field.field)) {
+      return false
+    }
+    const host = hostFromUrlOrDomainField(field.text)
+    if (!host) {
+      return false
+    }
+    return host.split('.').some(label => label === needle)
+  })
+}
+
+/**
+ * 候选紧凑字段或精确 host 标签是否命中零缺席高稀缺桶 S 核。
+ */
+export function candidateHitsScarceZeroAbsentBucketCompactOrHost(
+  item: MemoryItem,
+  contentTerms: readonly string[],
+  script: 'latin' | 'cjk' | 'other',
+  options?: {
+    termDocumentFrequency?: ReadonlyMap<string, number>
+    corpusDocumentCount?: number
+  }
+): boolean {
+  const nDoc = options?.corpusDocumentCount ?? 0
+  const dfMap = options?.termDocumentFrequency
+  if (!dfMap || nDoc <= 0) {
+    return false
+  }
+  const normalized = normalizeContentTermsForCorroboration(contentTerms)
+  const distinctive = selectDistinctiveContentTerms(normalized, options)
+  const terms = (distinctive.length > 0 ? distinctive : normalized).filter(
+    term =>
+      contentTermPrimaryScript(term) === script &&
+      isScarceContentTermDf(dfOfTerm(term, dfMap), nDoc)
+  )
+  if (terms.length === 0) {
+    return false
+  }
+  return terms.some(
+    term =>
+      itemFieldsHitTerm(item, term, { compactOnly: true }) || itemExactHostLabelHitsTerm(item, term)
+  )
+}
+
+/**
+ * 混脚本稀缺在库形态 + 候选命中 S → 不走 mixedAbsence 抬升 minBridgeHits。
+ */
+export function shouldSuppressMixedAbsenceBridgeElevation(
+  item: MemoryItem,
+  contentTerms: readonly string[],
+  options?: {
+    termDocumentFrequency?: ReadonlyMap<string, number>
+    corpusDocumentCount?: number
+  }
+): boolean {
+  const script = findMixedScriptScarcePresentFullyAbsentOthers(contentTerms, options)
+  if (script == null) {
+    return false
+  }
+  return candidateHitsScarceZeroAbsentBucketCompactOrHost(item, contentTerms, script, options)
+}
+
+/**
+ * contentAbsent≥1 时 bridge 强/低 cos 出口计票（纠错 · host bridge）：
+ * 仅严格标题字段（禁 summary/note）；标题桥≥1 时，domain/url 精确 host 标签
+ * 命中未计过的高稀缺 bridge 至多 +1；无标题桥恒 0。
+ */
+export function countDistinctiveBridgeCompactHitsWithHostBonus(
+  item: MemoryItem,
+  bridgeTerms: readonly string[],
+  options?: {
+    termDocumentFrequency?: ReadonlyMap<string, number>
+    corpusDocumentCount?: number
+  }
+): number {
+  const titleHits = countDistinctiveBridgeCompactHitsOnFieldSet(
+    item,
+    bridgeTerms,
+    BRIDGE_SINGLE_EXIT_TITLE_FIELDS,
+    options
+  )
+  if (titleHits === 0) {
+    return 0
+  }
+  const nDoc = options?.corpusDocumentCount ?? 0
+  const dfMap = options?.termDocumentFrequency
+  if (!dfMap || nDoc <= 0) {
+    return titleHits
+  }
+  const distinctiveBridge = selectDistinctiveContentTerms(bridgeTerms, options)
+  const titleHitTerms = new Set(
+    distinctiveBridge.filter(term => {
+      const fields = collectFilterIndexFields(item)
+      return fields.some(field => {
+        if (!BRIDGE_SINGLE_EXIT_TITLE_FIELDS.has(field.field)) {
+          return false
+        }
+        return indexFieldCorroboratesTerm(field.field, field.text, term)
+      })
+    })
+  )
+  const hostBonus = distinctiveBridge.some(term => {
+    if (titleHitTerms.has(term)) {
+      return false
+    }
+    if (!isScarceContentTermDf(dfOfTerm(term, dfMap), nDoc)) {
+      return false
+    }
+    return itemExactHostLabelHitsTerm(item, term)
+  })
+    ? 1
+    : 0
+  return titleHits + hostBonus
+}
+
 /** 标题类字段是否命中指定脚本桶内的高稀缺区分核。 */
 function distinctiveScarceBucketHasTitleHit(
   item: MemoryItem,
@@ -1193,6 +1363,7 @@ export function minDistinctiveCompactHitsForStrongDelivery(
  * 抬升仅混合缺席（contentAbsent≥2 且非全员缺席）：nDoc≥30∧|D_b|≥3∧absent_b≥2
  * → max(2, ceil(|D_b|/2), absent_b+1)。
  * 纯跨语言（allContentDistinctiveAbsent）或 absent_b≤1 → 维持 2。
+ * 混脚本零缺席高稀缺桶 + 其余桶全缺席 + 候选命中 S（suppressMixedAbsenceElevation）→ 不抬，维持 2。
  * 仅依赖 df/nDoc/absent + content 缺席形态，零词表特判。
  */
 export function minDistinctiveBridgeCompactHitsForStrongDelivery(
@@ -1203,6 +1374,11 @@ export function minDistinctiveBridgeCompactHitsForStrongDelivery(
     contentAbsentDistinctiveCount?: number
     /** content 区分核全员缺席（纯跨语言）；为真时不抬 minBridgeHits */
     allContentDistinctiveAbsent?: boolean
+    /**
+     * 混脚本稀缺在库 + 其余桶全缺席 + 候选命中 S 核时为真：
+     * 不走 mixedAbsence 抬升，minBridgeHits 维持 2。
+     */
+    suppressMixedAbsenceElevation?: boolean
   }
 ): number {
   // 纯跨语言：bridge 是唯一证据，不因跑偏词 absent_b≥2 抬门槛（纠错十八）
@@ -1226,6 +1402,7 @@ export function minDistinctiveBridgeCompactHitsForStrongDelivery(
   const mixedAbsence = contentAbsent >= 2 && options?.allContentDistinctiveAbsent === false
   if (
     mixedAbsence &&
+    options?.suppressMixedAbsenceElevation !== true &&
     nDoc >= CONTENT_TERM_COVERAGE_MIN_CORPUS &&
     meta.distinctiveTotalCount >= 3 &&
     meta.absentDistinctiveCount >= 2
@@ -1508,20 +1685,21 @@ export function resolveLowCosCorroboratedDeliveryGateOutcome(
   )
   const contentAbsent = counts.absentDistinctiveCount
   const allContentAbsent = allDistinctiveContentTermsAbsentInCorpus(content, distinctivenessOpts)
-  // contentAbsent≥1：bridge 强/低 cos 出口统一剔 summary（纠错十九 · S4）
+  const suppressMixedAbsenceElevation = shouldSuppressMixedAbsenceBridgeElevation(
+    item,
+    content,
+    distinctivenessOpts
+  )
+  // contentAbsent≥1：bridge 强/低 cos 出口统一剔 summary/note；标题桥≥1 可 host 稀缺 +1
   const bridgeCompactTitle =
     contentAbsent >= 1
-      ? countDistinctiveBridgeCompactHitsOnFieldSet(
-          item,
-          bridge,
-          BRIDGE_SINGLE_EXIT_TITLE_FIELDS,
-          distinctivenessOpts
-        )
+      ? countDistinctiveBridgeCompactHitsWithHostBonus(item, bridge, distinctivenessOpts)
       : counts.distinctiveBridgeCompactHitCount
   const minBridgeHits = minDistinctiveBridgeCompactHitsForStrongDelivery(bridge, {
     ...distinctivenessOpts,
     contentAbsentDistinctiveCount: contentAbsent,
-    allContentDistinctiveAbsent: allContentAbsent
+    allContentDistinctiveAbsent: allContentAbsent,
+    suppressMixedAbsenceElevation
   })
   const channelContentTitle =
     counts.distinctiveCompactHitCount >= minContentHits &&
@@ -1662,15 +1840,15 @@ export function resolveStrongDeliveryGateOutcome(
   if (longBodyExactMultiContentPhraseHit(item, content, distinctivenessOpts)) {
     return { pass: true, gateOutcome: 'pass_strong_long_body_phrase' }
   }
-  // contentAbsent≥1：bridge 强出口统一剔 summary（S4）
+  const suppressMixedAbsenceElevation = shouldSuppressMixedAbsenceBridgeElevation(
+    item,
+    content,
+    distinctivenessOpts
+  )
+  // contentAbsent≥1：bridge 强出口统一剔 summary/note；标题桥≥1 可 host 稀缺 +1（Fix2A）
   const bridgeCompact =
     contentAbsent >= 1
-      ? countDistinctiveBridgeCompactHitsOnFieldSet(
-          item,
-          bridge,
-          BRIDGE_SINGLE_EXIT_TITLE_FIELDS,
-          distinctivenessOpts
-        )
+      ? countDistinctiveBridgeCompactHitsWithHostBonus(item, bridge, distinctivenessOpts)
       : counts.distinctiveBridgeCompactHitCount
   if (contentAbsent < 2) {
     if (bridgeCompact >= 2) {
@@ -1687,7 +1865,8 @@ export function resolveStrongDeliveryGateOutcome(
   const minBridgeHits = minDistinctiveBridgeCompactHitsForStrongDelivery(bridge, {
     ...distinctivenessOpts,
     contentAbsentDistinctiveCount: contentAbsent,
-    allContentDistinctiveAbsent: allContentAbsent
+    allContentDistinctiveAbsent: allContentAbsent,
+    suppressMixedAbsenceElevation
   })
   if (bridgeCompact >= minBridgeHits) {
     return { pass: true, gateOutcome: 'pass_strong_bridge_dual_compact' }
@@ -1707,6 +1886,16 @@ export function resolveStrongDeliveryGateOutcome(
     distinctiveStrictTitleBridgeHasScarceHit(item, bridge, distinctivenessOpts)
   ) {
     return { pass: true, gateOutcome: 'pass_strong_bridge_all_absent_single' }
+  }
+  // 混脚本稀缺在库 + 其余桶全缺席 + 候选命中 S：单稀缺标题桥 + cos≥0.48（强语义）侧门
+  if (
+    contentAbsent >= 2 &&
+    suppressMixedAbsenceElevation &&
+    bridgeStrictTitle >= 1 &&
+    counts.strongSemantic &&
+    distinctiveStrictTitleBridgeHasScarceHit(item, bridge, distinctivenessOpts)
+  ) {
+    return { pass: true, gateOutcome: 'pass_strong_bridge_single_semantic' }
   }
   if (contentFailOutcome != null) {
     return { pass: false, gateOutcome: contentFailOutcome }
