@@ -166,11 +166,15 @@ export async function handleCaptureManualTextExcerpt(
       hasSourceUrl: Boolean(normalized.sourceUrl),
       hasSourceLabel: Boolean(normalized.sourceLabel)
     })
-    reportLinkSuccess('local-save')
+    if (import.meta.env.DEV) {
+      reportLinkSuccess('local-save')
+    }
     return { ok: true, item, duplicate }
   } catch (error) {
     flowFail('Capture', '手动录入摘录', startedAt, error)
-    reportLinkFailure('local-save', error)
+    if (import.meta.env.DEV) {
+      reportLinkFailure('local-save', error)
+    }
     return toErrorResponse('MEMORY_OPERATION_FAILED', error)
   }
 }
@@ -312,7 +316,9 @@ export async function handleCaptureTextExcerpt(
       }
     }
 
-    reportLinkSuccess('local-save')
+    if (import.meta.env.DEV) {
+      reportLinkSuccess('local-save')
+    }
     return {
       ok: true,
       item,
@@ -322,7 +328,9 @@ export async function handleCaptureTextExcerpt(
   } catch (error) {
     flowFail('Capture', '捕获摘录', startedAt, error)
     void flashActionBadge('error')
-    reportLinkFailure('local-save', error)
+    if (import.meta.env.DEV) {
+      reportLinkFailure('local-save', error)
+    }
     return toErrorResponse('MEMORY_OPERATION_FAILED', error)
   }
 }

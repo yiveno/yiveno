@@ -269,7 +269,7 @@ function entry<T>(
     : { type, requestSchema, handler: wrapped }
 }
 
-/** 全量 Background 消息注册表（127）。 */
+/** Background 消息注册表（生产剥离 DEV_*；DEV/vitest 下为全量）。 */
 export const MESSAGE_MAP: Record<string, MessageMapEntry> = {
   PING: entry('PING', noPayloadSchema, async () => ({ ok: true as const }), true),
   AUTH_SIGN_IN: entry('AUTH_SIGN_IN', noPayloadSchema, async () => handleAuthSignIn()),
@@ -780,553 +780,572 @@ export const MESSAGE_MAP: Record<string, MessageMapEntry> = {
     async () => handleMaybeUploadDualThreadSketch()
   ),
   GET_DAILY_REVIEW: entry('GET_DAILY_REVIEW', noPayloadSchema, async () => handleGetDailyReview()),
-  DEV_SEED_RECALL_PROBE: entry(
-    'DEV_SEED_RECALL_PROBE',
-    schemaFromParse(parseSeedRecallProbePayload),
-    async payload => {
-      if (!import.meta.env.DEV) {
-        return {
-          ok: false as const,
-          errorCode: 'DEV_ONLY' as const,
-          error: 'DEV_SEED_RECALL_PROBE 仅开发构建可用'
-        }
-      }
-      return handleDebugBackgroundMessage(
-        (payload === undefined
-          ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_SEED_RECALL_PROBE' as const }
-          : {
-              scope: BACKGROUND_MESSAGE_SCOPE,
-              type: 'DEV_SEED_RECALL_PROBE' as const,
-              payload
-            }) as DebugBackgroundMessage
-      )
-    }
-  ),
-  DEV_PURGE_PROBE_NOISE: entry('DEV_PURGE_PROBE_NOISE', noPayloadSchema, async payload => {
-    if (!import.meta.env.DEV) {
-      return {
-        ok: false as const,
-        errorCode: 'DEV_ONLY' as const,
-        error: 'DEV_PURGE_PROBE_NOISE 仅开发构建可用'
-      }
-    }
-    return handleDebugBackgroundMessage(
-      (payload === undefined
-        ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PURGE_PROBE_NOISE' as const }
-        : {
-            scope: BACKGROUND_MESSAGE_SCOPE,
-            type: 'DEV_PURGE_PROBE_NOISE' as const,
-            payload
-          }) as DebugBackgroundMessage
-    )
-  }),
-  DEV_PROBE_CLEANUP: entry(
-    'DEV_PROBE_CLEANUP',
-    schemaFromParse(parseProbeCleanupPayload),
-    async payload => {
-      if (!import.meta.env.DEV) {
-        return {
-          ok: false as const,
-          errorCode: 'DEV_ONLY' as const,
-          error: 'DEV_PROBE_CLEANUP 仅开发构建可用'
-        }
-      }
-      return handleDebugBackgroundMessage(
-        (payload === undefined
-          ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_CLEANUP' as const }
-          : {
-              scope: BACKGROUND_MESSAGE_SCOPE,
-              type: 'DEV_PROBE_CLEANUP' as const,
-              payload
-            }) as DebugBackgroundMessage
-      )
-    }
-  ),
-  DEV_BACKDATE_MEMORY_SAVED_AT: entry(
-    'DEV_BACKDATE_MEMORY_SAVED_AT',
-    schemaFromParse(parseBackdateMemorySavedAtPayload),
-    async payload => {
-      if (!import.meta.env.DEV) {
-        return {
-          ok: false as const,
-          errorCode: 'DEV_ONLY' as const,
-          error: 'DEV_BACKDATE_MEMORY_SAVED_AT 仅开发构建可用'
-        }
-      }
-      return handleDebugBackgroundMessage(
-        (payload === undefined
-          ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_BACKDATE_MEMORY_SAVED_AT' as const }
-          : {
-              scope: BACKGROUND_MESSAGE_SCOPE,
-              type: 'DEV_BACKDATE_MEMORY_SAVED_AT' as const,
-              payload
-            }) as DebugBackgroundMessage
-      )
-    }
-  ),
-  DEV_PROBE_VAULT_SNAPSHOT: entry('DEV_PROBE_VAULT_SNAPSHOT', noPayloadSchema, async payload => {
-    if (!import.meta.env.DEV) {
-      return {
-        ok: false as const,
-        errorCode: 'DEV_ONLY' as const,
-        error: 'DEV_PROBE_VAULT_SNAPSHOT 仅开发构建可用'
-      }
-    }
-    return handleDebugBackgroundMessage(
-      (payload === undefined
-        ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_VAULT_SNAPSHOT' as const }
-        : {
-            scope: BACKGROUND_MESSAGE_SCOPE,
-            type: 'DEV_PROBE_VAULT_SNAPSHOT' as const,
-            payload
-          }) as DebugBackgroundMessage
-    )
-  }),
-  DEV_PROBE_INSPECT_MEMORY: entry(
-    'DEV_PROBE_INSPECT_MEMORY',
-    schemaFromParse(parseInspectMemoryPayload),
-    async payload => {
-      if (!import.meta.env.DEV) {
-        return {
-          ok: false as const,
-          errorCode: 'DEV_ONLY' as const,
-          error: 'DEV_PROBE_INSPECT_MEMORY 仅开发构建可用'
-        }
-      }
-      return handleDebugBackgroundMessage(
-        (payload === undefined
-          ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_INSPECT_MEMORY' as const }
-          : {
-              scope: BACKGROUND_MESSAGE_SCOPE,
-              type: 'DEV_PROBE_INSPECT_MEMORY' as const,
-              payload
-            }) as DebugBackgroundMessage
-      )
-    }
-  ),
-  DEV_LIST_PROBE_FIXTURES: entry(
-    'DEV_LIST_PROBE_FIXTURES',
-    schemaFromParse(parseListProbeFixturesPayload),
-    async payload => {
-      if (!import.meta.env.DEV) {
-        return {
-          ok: false as const,
-          errorCode: 'DEV_ONLY' as const,
-          error: 'DEV_LIST_PROBE_FIXTURES 仅开发构建可用'
-        }
-      }
-      return handleDebugBackgroundMessage(
-        (payload === undefined
-          ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_LIST_PROBE_FIXTURES' as const }
-          : {
-              scope: BACKGROUND_MESSAGE_SCOPE,
-              type: 'DEV_LIST_PROBE_FIXTURES' as const,
-              payload
-            }) as DebugBackgroundMessage
-      )
-    }
-  ),
-  DEV_COLD_MEMORY_IMPACT: entry('DEV_COLD_MEMORY_IMPACT', noPayloadSchema, async payload => {
-    if (!import.meta.env.DEV) {
-      return {
-        ok: false as const,
-        errorCode: 'DEV_ONLY' as const,
-        error: 'DEV_COLD_MEMORY_IMPACT 仅开发构建可用'
-      }
-    }
-    return handleDebugBackgroundMessage(
-      (payload === undefined
-        ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_COLD_MEMORY_IMPACT' as const }
-        : {
-            scope: BACKGROUND_MESSAGE_SCOPE,
-            type: 'DEV_COLD_MEMORY_IMPACT' as const,
-            payload
-          }) as DebugBackgroundMessage
-    )
-  }),
-  DEV_COLD_MEMORY_LATENCY: entry(
-    'DEV_COLD_MEMORY_LATENCY',
-    schemaFromParse(parseColdMemoryLatencyPayload),
-    async payload => {
-      if (!import.meta.env.DEV) {
-        return {
-          ok: false as const,
-          errorCode: 'DEV_ONLY' as const,
-          error: 'DEV_COLD_MEMORY_LATENCY 仅开发构建可用'
-        }
-      }
-      return handleDebugBackgroundMessage(
-        (payload === undefined
-          ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_COLD_MEMORY_LATENCY' as const }
-          : {
-              scope: BACKGROUND_MESSAGE_SCOPE,
-              type: 'DEV_COLD_MEMORY_LATENCY' as const,
-              payload
-            }) as DebugBackgroundMessage
-      )
-    }
-  ),
-  DEV_RUN_PROBE_BATCH: entry(
-    'DEV_RUN_PROBE_BATCH',
-    schemaFromParse(parseRunProbeBatchPayload),
-    async payload => {
-      if (!import.meta.env.DEV) {
-        return {
-          ok: false as const,
-          errorCode: 'DEV_ONLY' as const,
-          error: 'DEV_RUN_PROBE_BATCH 仅开发构建可用'
-        }
-      }
-      return handleDebugBackgroundMessage(
-        (payload === undefined
-          ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_RUN_PROBE_BATCH' as const }
-          : {
-              scope: BACKGROUND_MESSAGE_SCOPE,
-              type: 'DEV_RUN_PROBE_BATCH' as const,
-              payload
-            }) as DebugBackgroundMessage
-      )
-    }
-  ),
-  DEV_GET_PROBE_BATCH_PROGRESS: entry(
-    'DEV_GET_PROBE_BATCH_PROGRESS',
-    noPayloadSchema,
-    async payload => {
-      if (!import.meta.env.DEV) {
-        return {
-          ok: false as const,
-          errorCode: 'DEV_ONLY' as const,
-          error: 'DEV_GET_PROBE_BATCH_PROGRESS 仅开发构建可用'
-        }
-      }
-      return handleDebugBackgroundMessage(
-        (payload === undefined
-          ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_GET_PROBE_BATCH_PROGRESS' as const }
-          : {
-              scope: BACKGROUND_MESSAGE_SCOPE,
-              type: 'DEV_GET_PROBE_BATCH_PROGRESS' as const,
-              payload
-            }) as DebugBackgroundMessage
-      )
-    }
-  ),
-  DEV_LIST_PROBE_RUNS: entry('DEV_LIST_PROBE_RUNS', noPayloadSchema, async payload => {
-    if (!import.meta.env.DEV) {
-      return {
-        ok: false as const,
-        errorCode: 'DEV_ONLY' as const,
-        error: 'DEV_LIST_PROBE_RUNS 仅开发构建可用'
-      }
-    }
-    return handleDebugBackgroundMessage(
-      (payload === undefined
-        ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_LIST_PROBE_RUNS' as const }
-        : {
-            scope: BACKGROUND_MESSAGE_SCOPE,
-            type: 'DEV_LIST_PROBE_RUNS' as const,
-            payload
-          }) as DebugBackgroundMessage
-    )
-  }),
-  DEV_EXPORT_PROBE_RUN_HISTORY: entry(
-    'DEV_EXPORT_PROBE_RUN_HISTORY',
-    noPayloadSchema,
-    async payload => {
-      if (!import.meta.env.DEV) {
-        return {
-          ok: false as const,
-          errorCode: 'DEV_ONLY' as const,
-          error: 'DEV_EXPORT_PROBE_RUN_HISTORY 仅开发构建可用'
-        }
-      }
-      return handleDebugBackgroundMessage(
-        (payload === undefined
-          ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_EXPORT_PROBE_RUN_HISTORY' as const }
-          : {
-              scope: BACKGROUND_MESSAGE_SCOPE,
-              type: 'DEV_EXPORT_PROBE_RUN_HISTORY' as const,
-              payload
-            }) as DebugBackgroundMessage
-      )
-    }
-  ),
-  DEV_GET_PROBE_RUN: entry(
-    'DEV_GET_PROBE_RUN',
-    schemaFromParse(parseGetProbeRunPayload),
-    async payload => {
-      if (!import.meta.env.DEV) {
-        return {
-          ok: false as const,
-          errorCode: 'DEV_ONLY' as const,
-          error: 'DEV_GET_PROBE_RUN 仅开发构建可用'
-        }
-      }
-      return handleDebugBackgroundMessage(
-        (payload === undefined
-          ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_GET_PROBE_RUN' as const }
-          : {
-              scope: BACKGROUND_MESSAGE_SCOPE,
-              type: 'DEV_GET_PROBE_RUN' as const,
-              payload
-            }) as DebugBackgroundMessage
-      )
-    }
-  ),
-  DEV_DIFF_PROBE_RUNS: entry(
-    'DEV_DIFF_PROBE_RUNS',
-    schemaFromParse(parseDiffProbeRunsPayload),
-    async payload => {
-      if (!import.meta.env.DEV) {
-        return {
-          ok: false as const,
-          errorCode: 'DEV_ONLY' as const,
-          error: 'DEV_DIFF_PROBE_RUNS 仅开发构建可用'
-        }
-      }
-      return handleDebugBackgroundMessage(
-        (payload === undefined
-          ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_DIFF_PROBE_RUNS' as const }
-          : {
-              scope: BACKGROUND_MESSAGE_SCOPE,
-              type: 'DEV_DIFF_PROBE_RUNS' as const,
-              payload
-            }) as DebugBackgroundMessage
-      )
-    }
-  ),
-  DEV_PROBE_SEED_ASSERT: entry('DEV_PROBE_SEED_ASSERT', noPayloadSchema, async payload => {
-    if (!import.meta.env.DEV) {
-      return {
-        ok: false as const,
-        errorCode: 'DEV_ONLY' as const,
-        error: 'DEV_PROBE_SEED_ASSERT 仅开发构建可用'
-      }
-    }
-    return handleDebugBackgroundMessage(
-      (payload === undefined
-        ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_SEED_ASSERT' as const }
-        : {
-            scope: BACKGROUND_MESSAGE_SCOPE,
-            type: 'DEV_PROBE_SEED_ASSERT' as const,
-            payload
-          }) as DebugBackgroundMessage
-    )
-  }),
-  DEV_PROBE_USERSIM_IMPORT: entry(
-    'DEV_PROBE_USERSIM_IMPORT',
-    schemaFromParse(parseProbeUsersimImportPayload),
-    async payload => {
-      if (!import.meta.env.DEV) {
-        return {
-          ok: false as const,
-          errorCode: 'DEV_ONLY' as const,
-          error: 'DEV_PROBE_USERSIM_IMPORT 仅开发构建可用'
-        }
-      }
-      return handleDebugBackgroundMessage(
-        (payload === undefined
-          ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_USERSIM_IMPORT' as const }
-          : {
-              scope: BACKGROUND_MESSAGE_SCOPE,
-              type: 'DEV_PROBE_USERSIM_IMPORT' as const,
-              payload
-            }) as DebugBackgroundMessage
-      )
-    }
-  ),
-  DEV_PROBE_SAMPLE: entry(
-    'DEV_PROBE_SAMPLE',
-    schemaFromParse(parseProbeSamplePayload),
-    async payload => {
-      if (!import.meta.env.DEV) {
-        return {
-          ok: false as const,
-          errorCode: 'DEV_ONLY' as const,
-          error: 'DEV_PROBE_SAMPLE 仅开发构建可用'
-        }
-      }
-      return handleDebugBackgroundMessage(
-        (payload === undefined
-          ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_SAMPLE' as const }
-          : {
-              scope: BACKGROUND_MESSAGE_SCOPE,
-              type: 'DEV_PROBE_SAMPLE' as const,
-              payload
-            }) as DebugBackgroundMessage
-      )
-    }
-  ),
-  DEV_PROBE_SET_WRITE_TOKEN: entry(
-    'DEV_PROBE_SET_WRITE_TOKEN',
-    schemaFromParse(parseProbeSetWriteTokenPayload),
-    async payload => {
-      if (!import.meta.env.DEV) {
-        return {
-          ok: false as const,
-          errorCode: 'DEV_ONLY' as const,
-          error: 'DEV_PROBE_SET_WRITE_TOKEN 仅开发构建可用'
-        }
-      }
-      return handleDebugBackgroundMessage(
-        (payload === undefined
-          ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_SET_WRITE_TOKEN' as const }
-          : {
-              scope: BACKGROUND_MESSAGE_SCOPE,
-              type: 'DEV_PROBE_SET_WRITE_TOKEN' as const,
-              payload
-            }) as DebugBackgroundMessage
-      )
-    }
-  ),
-  DEV_PROBE_CLEAR_WRITE_TOKEN: entry(
-    'DEV_PROBE_CLEAR_WRITE_TOKEN',
-    noPayloadSchema,
-    async payload => {
-      if (!import.meta.env.DEV) {
-        return {
-          ok: false as const,
-          errorCode: 'DEV_ONLY' as const,
-          error: 'DEV_PROBE_CLEAR_WRITE_TOKEN 仅开发构建可用'
-        }
-      }
-      return handleDebugBackgroundMessage(
-        (payload === undefined
-          ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_CLEAR_WRITE_TOKEN' as const }
-          : {
-              scope: BACKGROUND_MESSAGE_SCOPE,
-              type: 'DEV_PROBE_CLEAR_WRITE_TOKEN' as const,
-              payload
-            }) as DebugBackgroundMessage
-      )
-    }
-  ),
-  DEV_PROBE_HAS_WRITE_TOKEN: entry('DEV_PROBE_HAS_WRITE_TOKEN', noPayloadSchema, async payload => {
-    if (!import.meta.env.DEV) {
-      return {
-        ok: false as const,
-        errorCode: 'DEV_ONLY' as const,
-        error: 'DEV_PROBE_HAS_WRITE_TOKEN 仅开发构建可用'
-      }
-    }
-    return handleDebugBackgroundMessage(
-      (payload === undefined
-        ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_HAS_WRITE_TOKEN' as const }
-        : {
-            scope: BACKGROUND_MESSAGE_SCOPE,
-            type: 'DEV_PROBE_HAS_WRITE_TOKEN' as const,
-            payload
-          }) as DebugBackgroundMessage
-    )
-  }),
-  DEV_PROBE_TRIGGER_SYNTHETIC: entry(
-    'DEV_PROBE_TRIGGER_SYNTHETIC',
-    noPayloadSchema,
-    async payload => {
-      if (!import.meta.env.DEV) {
-        return {
-          ok: false as const,
-          errorCode: 'DEV_ONLY' as const,
-          error: 'DEV_PROBE_TRIGGER_SYNTHETIC 仅开发构建可用'
-        }
-      }
-      return handleDebugBackgroundMessage(
-        (payload === undefined
-          ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_TRIGGER_SYNTHETIC' as const }
-          : {
-              scope: BACKGROUND_MESSAGE_SCOPE,
-              type: 'DEV_PROBE_TRIGGER_SYNTHETIC' as const,
-              payload
-            }) as DebugBackgroundMessage
-      )
-    }
-  ),
-  DEV_PROBE_GET_FLUSH_STATUS: entry(
-    'DEV_PROBE_GET_FLUSH_STATUS',
-    noPayloadSchema,
-    async payload => {
-      if (!import.meta.env.DEV) {
-        return {
-          ok: false as const,
-          errorCode: 'DEV_ONLY' as const,
-          error: 'DEV_PROBE_GET_FLUSH_STATUS 仅开发构建可用'
-        }
-      }
-      return handleDebugBackgroundMessage(
-        (payload === undefined
-          ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_GET_FLUSH_STATUS' as const }
-          : {
-              scope: BACKGROUND_MESSAGE_SCOPE,
-              type: 'DEV_PROBE_GET_FLUSH_STATUS' as const,
-              payload
-            }) as DebugBackgroundMessage
-      )
-    }
-  ),
-  DEV_PROBE_GET_ENRICHMENT_BACKFILL_STATUS: entry(
-    'DEV_PROBE_GET_ENRICHMENT_BACKFILL_STATUS',
-    noPayloadSchema,
-    async payload => {
-      if (!import.meta.env.DEV) {
-        return {
-          ok: false as const,
-          errorCode: 'DEV_ONLY' as const,
-          error: 'DEV_PROBE_GET_ENRICHMENT_BACKFILL_STATUS 仅开发构建可用'
-        }
-      }
-      return handleDebugBackgroundMessage(
-        (payload === undefined
-          ? {
-              scope: BACKGROUND_MESSAGE_SCOPE,
-              type: 'DEV_PROBE_GET_ENRICHMENT_BACKFILL_STATUS' as const
+  ...(import.meta.env.DEV
+    ? {
+        DEV_SEED_RECALL_PROBE: entry(
+          'DEV_SEED_RECALL_PROBE',
+          schemaFromParse(parseSeedRecallProbePayload),
+          async payload => {
+            if (!import.meta.env.DEV) {
+              return {
+                ok: false as const,
+                errorCode: 'DEV_ONLY' as const,
+                error: 'DEV_SEED_RECALL_PROBE 仅开发构建可用'
+              }
             }
-          : {
-              scope: BACKGROUND_MESSAGE_SCOPE,
-              type: 'DEV_PROBE_GET_ENRICHMENT_BACKFILL_STATUS' as const,
-              payload
-            }) as DebugBackgroundMessage
-      )
-    }
-  ),
-  DEV_PROBE_RESET_BASELINE: entry('DEV_PROBE_RESET_BASELINE', noPayloadSchema, async payload => {
-    if (!import.meta.env.DEV) {
-      return {
-        ok: false as const,
-        errorCode: 'DEV_ONLY' as const,
-        error: 'DEV_PROBE_RESET_BASELINE 仅开发构建可用'
+            return handleDebugBackgroundMessage(
+              (payload === undefined
+                ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_SEED_RECALL_PROBE' as const }
+                : {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_SEED_RECALL_PROBE' as const,
+                    payload
+                  }) as DebugBackgroundMessage
+            )
+          }
+        ),
+        DEV_PURGE_PROBE_NOISE: entry('DEV_PURGE_PROBE_NOISE', noPayloadSchema, async payload => {
+          if (!import.meta.env.DEV) {
+            return {
+              ok: false as const,
+              errorCode: 'DEV_ONLY' as const,
+              error: 'DEV_PURGE_PROBE_NOISE 仅开发构建可用'
+            }
+          }
+          return handleDebugBackgroundMessage(
+            (payload === undefined
+              ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PURGE_PROBE_NOISE' as const }
+              : {
+                  scope: BACKGROUND_MESSAGE_SCOPE,
+                  type: 'DEV_PURGE_PROBE_NOISE' as const,
+                  payload
+                }) as DebugBackgroundMessage
+          )
+        }),
+        DEV_PROBE_CLEANUP: entry(
+          'DEV_PROBE_CLEANUP',
+          schemaFromParse(parseProbeCleanupPayload),
+          async payload => {
+            if (!import.meta.env.DEV) {
+              return {
+                ok: false as const,
+                errorCode: 'DEV_ONLY' as const,
+                error: 'DEV_PROBE_CLEANUP 仅开发构建可用'
+              }
+            }
+            return handleDebugBackgroundMessage(
+              (payload === undefined
+                ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_CLEANUP' as const }
+                : {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_PROBE_CLEANUP' as const,
+                    payload
+                  }) as DebugBackgroundMessage
+            )
+          }
+        ),
+        DEV_BACKDATE_MEMORY_SAVED_AT: entry(
+          'DEV_BACKDATE_MEMORY_SAVED_AT',
+          schemaFromParse(parseBackdateMemorySavedAtPayload),
+          async payload => {
+            if (!import.meta.env.DEV) {
+              return {
+                ok: false as const,
+                errorCode: 'DEV_ONLY' as const,
+                error: 'DEV_BACKDATE_MEMORY_SAVED_AT 仅开发构建可用'
+              }
+            }
+            return handleDebugBackgroundMessage(
+              (payload === undefined
+                ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_BACKDATE_MEMORY_SAVED_AT' as const }
+                : {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_BACKDATE_MEMORY_SAVED_AT' as const,
+                    payload
+                  }) as DebugBackgroundMessage
+            )
+          }
+        ),
+        DEV_PROBE_VAULT_SNAPSHOT: entry(
+          'DEV_PROBE_VAULT_SNAPSHOT',
+          noPayloadSchema,
+          async payload => {
+            if (!import.meta.env.DEV) {
+              return {
+                ok: false as const,
+                errorCode: 'DEV_ONLY' as const,
+                error: 'DEV_PROBE_VAULT_SNAPSHOT 仅开发构建可用'
+              }
+            }
+            return handleDebugBackgroundMessage(
+              (payload === undefined
+                ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_VAULT_SNAPSHOT' as const }
+                : {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_PROBE_VAULT_SNAPSHOT' as const,
+                    payload
+                  }) as DebugBackgroundMessage
+            )
+          }
+        ),
+        DEV_PROBE_INSPECT_MEMORY: entry(
+          'DEV_PROBE_INSPECT_MEMORY',
+          schemaFromParse(parseInspectMemoryPayload),
+          async payload => {
+            if (!import.meta.env.DEV) {
+              return {
+                ok: false as const,
+                errorCode: 'DEV_ONLY' as const,
+                error: 'DEV_PROBE_INSPECT_MEMORY 仅开发构建可用'
+              }
+            }
+            return handleDebugBackgroundMessage(
+              (payload === undefined
+                ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_INSPECT_MEMORY' as const }
+                : {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_PROBE_INSPECT_MEMORY' as const,
+                    payload
+                  }) as DebugBackgroundMessage
+            )
+          }
+        ),
+        DEV_LIST_PROBE_FIXTURES: entry(
+          'DEV_LIST_PROBE_FIXTURES',
+          schemaFromParse(parseListProbeFixturesPayload),
+          async payload => {
+            if (!import.meta.env.DEV) {
+              return {
+                ok: false as const,
+                errorCode: 'DEV_ONLY' as const,
+                error: 'DEV_LIST_PROBE_FIXTURES 仅开发构建可用'
+              }
+            }
+            return handleDebugBackgroundMessage(
+              (payload === undefined
+                ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_LIST_PROBE_FIXTURES' as const }
+                : {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_LIST_PROBE_FIXTURES' as const,
+                    payload
+                  }) as DebugBackgroundMessage
+            )
+          }
+        ),
+        DEV_COLD_MEMORY_IMPACT: entry('DEV_COLD_MEMORY_IMPACT', noPayloadSchema, async payload => {
+          if (!import.meta.env.DEV) {
+            return {
+              ok: false as const,
+              errorCode: 'DEV_ONLY' as const,
+              error: 'DEV_COLD_MEMORY_IMPACT 仅开发构建可用'
+            }
+          }
+          return handleDebugBackgroundMessage(
+            (payload === undefined
+              ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_COLD_MEMORY_IMPACT' as const }
+              : {
+                  scope: BACKGROUND_MESSAGE_SCOPE,
+                  type: 'DEV_COLD_MEMORY_IMPACT' as const,
+                  payload
+                }) as DebugBackgroundMessage
+          )
+        }),
+        DEV_COLD_MEMORY_LATENCY: entry(
+          'DEV_COLD_MEMORY_LATENCY',
+          schemaFromParse(parseColdMemoryLatencyPayload),
+          async payload => {
+            if (!import.meta.env.DEV) {
+              return {
+                ok: false as const,
+                errorCode: 'DEV_ONLY' as const,
+                error: 'DEV_COLD_MEMORY_LATENCY 仅开发构建可用'
+              }
+            }
+            return handleDebugBackgroundMessage(
+              (payload === undefined
+                ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_COLD_MEMORY_LATENCY' as const }
+                : {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_COLD_MEMORY_LATENCY' as const,
+                    payload
+                  }) as DebugBackgroundMessage
+            )
+          }
+        ),
+        DEV_RUN_PROBE_BATCH: entry(
+          'DEV_RUN_PROBE_BATCH',
+          schemaFromParse(parseRunProbeBatchPayload),
+          async payload => {
+            if (!import.meta.env.DEV) {
+              return {
+                ok: false as const,
+                errorCode: 'DEV_ONLY' as const,
+                error: 'DEV_RUN_PROBE_BATCH 仅开发构建可用'
+              }
+            }
+            return handleDebugBackgroundMessage(
+              (payload === undefined
+                ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_RUN_PROBE_BATCH' as const }
+                : {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_RUN_PROBE_BATCH' as const,
+                    payload
+                  }) as DebugBackgroundMessage
+            )
+          }
+        ),
+        DEV_GET_PROBE_BATCH_PROGRESS: entry(
+          'DEV_GET_PROBE_BATCH_PROGRESS',
+          noPayloadSchema,
+          async payload => {
+            if (!import.meta.env.DEV) {
+              return {
+                ok: false as const,
+                errorCode: 'DEV_ONLY' as const,
+                error: 'DEV_GET_PROBE_BATCH_PROGRESS 仅开发构建可用'
+              }
+            }
+            return handleDebugBackgroundMessage(
+              (payload === undefined
+                ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_GET_PROBE_BATCH_PROGRESS' as const }
+                : {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_GET_PROBE_BATCH_PROGRESS' as const,
+                    payload
+                  }) as DebugBackgroundMessage
+            )
+          }
+        ),
+        DEV_LIST_PROBE_RUNS: entry('DEV_LIST_PROBE_RUNS', noPayloadSchema, async payload => {
+          if (!import.meta.env.DEV) {
+            return {
+              ok: false as const,
+              errorCode: 'DEV_ONLY' as const,
+              error: 'DEV_LIST_PROBE_RUNS 仅开发构建可用'
+            }
+          }
+          return handleDebugBackgroundMessage(
+            (payload === undefined
+              ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_LIST_PROBE_RUNS' as const }
+              : {
+                  scope: BACKGROUND_MESSAGE_SCOPE,
+                  type: 'DEV_LIST_PROBE_RUNS' as const,
+                  payload
+                }) as DebugBackgroundMessage
+          )
+        }),
+        DEV_EXPORT_PROBE_RUN_HISTORY: entry(
+          'DEV_EXPORT_PROBE_RUN_HISTORY',
+          noPayloadSchema,
+          async payload => {
+            if (!import.meta.env.DEV) {
+              return {
+                ok: false as const,
+                errorCode: 'DEV_ONLY' as const,
+                error: 'DEV_EXPORT_PROBE_RUN_HISTORY 仅开发构建可用'
+              }
+            }
+            return handleDebugBackgroundMessage(
+              (payload === undefined
+                ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_EXPORT_PROBE_RUN_HISTORY' as const }
+                : {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_EXPORT_PROBE_RUN_HISTORY' as const,
+                    payload
+                  }) as DebugBackgroundMessage
+            )
+          }
+        ),
+        DEV_GET_PROBE_RUN: entry(
+          'DEV_GET_PROBE_RUN',
+          schemaFromParse(parseGetProbeRunPayload),
+          async payload => {
+            if (!import.meta.env.DEV) {
+              return {
+                ok: false as const,
+                errorCode: 'DEV_ONLY' as const,
+                error: 'DEV_GET_PROBE_RUN 仅开发构建可用'
+              }
+            }
+            return handleDebugBackgroundMessage(
+              (payload === undefined
+                ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_GET_PROBE_RUN' as const }
+                : {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_GET_PROBE_RUN' as const,
+                    payload
+                  }) as DebugBackgroundMessage
+            )
+          }
+        ),
+        DEV_DIFF_PROBE_RUNS: entry(
+          'DEV_DIFF_PROBE_RUNS',
+          schemaFromParse(parseDiffProbeRunsPayload),
+          async payload => {
+            if (!import.meta.env.DEV) {
+              return {
+                ok: false as const,
+                errorCode: 'DEV_ONLY' as const,
+                error: 'DEV_DIFF_PROBE_RUNS 仅开发构建可用'
+              }
+            }
+            return handleDebugBackgroundMessage(
+              (payload === undefined
+                ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_DIFF_PROBE_RUNS' as const }
+                : {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_DIFF_PROBE_RUNS' as const,
+                    payload
+                  }) as DebugBackgroundMessage
+            )
+          }
+        ),
+        DEV_PROBE_SEED_ASSERT: entry('DEV_PROBE_SEED_ASSERT', noPayloadSchema, async payload => {
+          if (!import.meta.env.DEV) {
+            return {
+              ok: false as const,
+              errorCode: 'DEV_ONLY' as const,
+              error: 'DEV_PROBE_SEED_ASSERT 仅开发构建可用'
+            }
+          }
+          return handleDebugBackgroundMessage(
+            (payload === undefined
+              ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_SEED_ASSERT' as const }
+              : {
+                  scope: BACKGROUND_MESSAGE_SCOPE,
+                  type: 'DEV_PROBE_SEED_ASSERT' as const,
+                  payload
+                }) as DebugBackgroundMessage
+          )
+        }),
+        DEV_PROBE_USERSIM_IMPORT: entry(
+          'DEV_PROBE_USERSIM_IMPORT',
+          schemaFromParse(parseProbeUsersimImportPayload),
+          async payload => {
+            if (!import.meta.env.DEV) {
+              return {
+                ok: false as const,
+                errorCode: 'DEV_ONLY' as const,
+                error: 'DEV_PROBE_USERSIM_IMPORT 仅开发构建可用'
+              }
+            }
+            return handleDebugBackgroundMessage(
+              (payload === undefined
+                ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_USERSIM_IMPORT' as const }
+                : {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_PROBE_USERSIM_IMPORT' as const,
+                    payload
+                  }) as DebugBackgroundMessage
+            )
+          }
+        ),
+        DEV_PROBE_SAMPLE: entry(
+          'DEV_PROBE_SAMPLE',
+          schemaFromParse(parseProbeSamplePayload),
+          async payload => {
+            if (!import.meta.env.DEV) {
+              return {
+                ok: false as const,
+                errorCode: 'DEV_ONLY' as const,
+                error: 'DEV_PROBE_SAMPLE 仅开发构建可用'
+              }
+            }
+            return handleDebugBackgroundMessage(
+              (payload === undefined
+                ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_SAMPLE' as const }
+                : {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_PROBE_SAMPLE' as const,
+                    payload
+                  }) as DebugBackgroundMessage
+            )
+          }
+        ),
+        DEV_PROBE_SET_WRITE_TOKEN: entry(
+          'DEV_PROBE_SET_WRITE_TOKEN',
+          schemaFromParse(parseProbeSetWriteTokenPayload),
+          async payload => {
+            if (!import.meta.env.DEV) {
+              return {
+                ok: false as const,
+                errorCode: 'DEV_ONLY' as const,
+                error: 'DEV_PROBE_SET_WRITE_TOKEN 仅开发构建可用'
+              }
+            }
+            return handleDebugBackgroundMessage(
+              (payload === undefined
+                ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_SET_WRITE_TOKEN' as const }
+                : {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_PROBE_SET_WRITE_TOKEN' as const,
+                    payload
+                  }) as DebugBackgroundMessage
+            )
+          }
+        ),
+        DEV_PROBE_CLEAR_WRITE_TOKEN: entry(
+          'DEV_PROBE_CLEAR_WRITE_TOKEN',
+          noPayloadSchema,
+          async payload => {
+            if (!import.meta.env.DEV) {
+              return {
+                ok: false as const,
+                errorCode: 'DEV_ONLY' as const,
+                error: 'DEV_PROBE_CLEAR_WRITE_TOKEN 仅开发构建可用'
+              }
+            }
+            return handleDebugBackgroundMessage(
+              (payload === undefined
+                ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_CLEAR_WRITE_TOKEN' as const }
+                : {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_PROBE_CLEAR_WRITE_TOKEN' as const,
+                    payload
+                  }) as DebugBackgroundMessage
+            )
+          }
+        ),
+        DEV_PROBE_HAS_WRITE_TOKEN: entry(
+          'DEV_PROBE_HAS_WRITE_TOKEN',
+          noPayloadSchema,
+          async payload => {
+            if (!import.meta.env.DEV) {
+              return {
+                ok: false as const,
+                errorCode: 'DEV_ONLY' as const,
+                error: 'DEV_PROBE_HAS_WRITE_TOKEN 仅开发构建可用'
+              }
+            }
+            return handleDebugBackgroundMessage(
+              (payload === undefined
+                ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_HAS_WRITE_TOKEN' as const }
+                : {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_PROBE_HAS_WRITE_TOKEN' as const,
+                    payload
+                  }) as DebugBackgroundMessage
+            )
+          }
+        ),
+        DEV_PROBE_TRIGGER_SYNTHETIC: entry(
+          'DEV_PROBE_TRIGGER_SYNTHETIC',
+          noPayloadSchema,
+          async payload => {
+            if (!import.meta.env.DEV) {
+              return {
+                ok: false as const,
+                errorCode: 'DEV_ONLY' as const,
+                error: 'DEV_PROBE_TRIGGER_SYNTHETIC 仅开发构建可用'
+              }
+            }
+            return handleDebugBackgroundMessage(
+              (payload === undefined
+                ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_TRIGGER_SYNTHETIC' as const }
+                : {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_PROBE_TRIGGER_SYNTHETIC' as const,
+                    payload
+                  }) as DebugBackgroundMessage
+            )
+          }
+        ),
+        DEV_PROBE_GET_FLUSH_STATUS: entry(
+          'DEV_PROBE_GET_FLUSH_STATUS',
+          noPayloadSchema,
+          async payload => {
+            if (!import.meta.env.DEV) {
+              return {
+                ok: false as const,
+                errorCode: 'DEV_ONLY' as const,
+                error: 'DEV_PROBE_GET_FLUSH_STATUS 仅开发构建可用'
+              }
+            }
+            return handleDebugBackgroundMessage(
+              (payload === undefined
+                ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_GET_FLUSH_STATUS' as const }
+                : {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_PROBE_GET_FLUSH_STATUS' as const,
+                    payload
+                  }) as DebugBackgroundMessage
+            )
+          }
+        ),
+        DEV_PROBE_GET_ENRICHMENT_BACKFILL_STATUS: entry(
+          'DEV_PROBE_GET_ENRICHMENT_BACKFILL_STATUS',
+          noPayloadSchema,
+          async payload => {
+            if (!import.meta.env.DEV) {
+              return {
+                ok: false as const,
+                errorCode: 'DEV_ONLY' as const,
+                error: 'DEV_PROBE_GET_ENRICHMENT_BACKFILL_STATUS 仅开发构建可用'
+              }
+            }
+            return handleDebugBackgroundMessage(
+              (payload === undefined
+                ? {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_PROBE_GET_ENRICHMENT_BACKFILL_STATUS' as const
+                  }
+                : {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_PROBE_GET_ENRICHMENT_BACKFILL_STATUS' as const,
+                    payload
+                  }) as DebugBackgroundMessage
+            )
+          }
+        ),
+        DEV_PROBE_RESET_BASELINE: entry(
+          'DEV_PROBE_RESET_BASELINE',
+          noPayloadSchema,
+          async payload => {
+            if (!import.meta.env.DEV) {
+              return {
+                ok: false as const,
+                errorCode: 'DEV_ONLY' as const,
+                error: 'DEV_PROBE_RESET_BASELINE 仅开发构建可用'
+              }
+            }
+            return handleDebugBackgroundMessage(
+              (payload === undefined
+                ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_RESET_BASELINE' as const }
+                : {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_PROBE_RESET_BASELINE' as const,
+                    payload
+                  }) as DebugBackgroundMessage
+            )
+          }
+        ),
+        DEV_PROBE_UNDERSTAND_DECOMPOSE: entry(
+          'DEV_PROBE_UNDERSTAND_DECOMPOSE',
+          schemaFromParse(parseUnderstandDecomposePayload),
+          async payload => {
+            if (!import.meta.env.DEV) {
+              return {
+                ok: false as const,
+                errorCode: 'DEV_ONLY' as const,
+                error: 'DEV_PROBE_UNDERSTAND_DECOMPOSE 仅开发构建可用'
+              }
+            }
+            return handleDebugBackgroundMessage(
+              (payload === undefined
+                ? {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_PROBE_UNDERSTAND_DECOMPOSE' as const
+                  }
+                : {
+                    scope: BACKGROUND_MESSAGE_SCOPE,
+                    type: 'DEV_PROBE_UNDERSTAND_DECOMPOSE' as const,
+                    payload
+                  }) as DebugBackgroundMessage
+            )
+          }
+        )
       }
-    }
-    return handleDebugBackgroundMessage(
-      (payload === undefined
-        ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_RESET_BASELINE' as const }
-        : {
-            scope: BACKGROUND_MESSAGE_SCOPE,
-            type: 'DEV_PROBE_RESET_BASELINE' as const,
-            payload
-          }) as DebugBackgroundMessage
-    )
-  }),
-  DEV_PROBE_UNDERSTAND_DECOMPOSE: entry(
-    'DEV_PROBE_UNDERSTAND_DECOMPOSE',
-    schemaFromParse(parseUnderstandDecomposePayload),
-    async payload => {
-      if (!import.meta.env.DEV) {
-        return {
-          ok: false as const,
-          errorCode: 'DEV_ONLY' as const,
-          error: 'DEV_PROBE_UNDERSTAND_DECOMPOSE 仅开发构建可用'
-        }
-      }
-      return handleDebugBackgroundMessage(
-        (payload === undefined
-          ? { scope: BACKGROUND_MESSAGE_SCOPE, type: 'DEV_PROBE_UNDERSTAND_DECOMPOSE' as const }
-          : {
-              scope: BACKGROUND_MESSAGE_SCOPE,
-              type: 'DEV_PROBE_UNDERSTAND_DECOMPOSE' as const,
-              payload
-            }) as DebugBackgroundMessage
-      )
-    }
-  )
+    : {})
 }
 
 /** 注册表型名有序列表。 */

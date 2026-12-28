@@ -37,13 +37,17 @@ function onBookmarkCreated(id: string, bookmark: chrome.bookmarks.BookmarkTreeNo
     .then(result => {
       if (result.captured) {
         void flashActionBadge('success')
-        reportLinkSuccess('local-save')
+        if (import.meta.env.DEV) {
+          reportLinkSuccess('local-save')
+        }
       }
     })
     .catch(error => {
       logger.error('ChromeBookmarkSync', 'onCreated 同步失败', { id, error })
       void flashActionBadge('error')
-      reportLinkFailure('local-save', error)
+      if (import.meta.env.DEV) {
+        reportLinkFailure('local-save', error)
+      }
     })
     .finally(() => {
       // 目录改名等不进 Memory，仍须刷新金库只读树（仅同步开启时本监听才挂着）
@@ -56,7 +60,9 @@ function onBookmarkChanged(id: string, changeInfo: { title?: string; url?: strin
     .then(() => handleChromeBookmarkChanged(id))
     .catch(error => {
       logger.error('ChromeBookmarkSync', 'onChanged 同步失败', { id, changeInfo, error })
-      reportLinkFailure('local-save', error)
+      if (import.meta.env.DEV) {
+        reportLinkFailure('local-save', error)
+      }
     })
     .finally(() => {
       notifyBookmarkVaultTreeRefresh()

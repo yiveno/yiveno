@@ -328,7 +328,9 @@ export async function requestWorkerEmbeddings(
       fetchCount: missTexts.length
     })
     // 仅真实网络请求计入失败率窗（全缓存命中不计）
-    reportLinkSuccess('embed')
+    if (import.meta.env.DEV) {
+      reportLinkSuccess('embed')
+    }
     return {
       model: body.data.model,
       dim,
@@ -348,7 +350,9 @@ export async function requestWorkerEmbeddings(
     } else {
       flowFail('Embed', 'Worker embed 请求', startedAt, classified)
     }
-    reportLinkFailure('embed', classified)
+    if (import.meta.env.DEV) {
+      reportLinkFailure('embed', classified)
+    }
     throw classified
   }
 }

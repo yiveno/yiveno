@@ -103,7 +103,9 @@ async function requestHostedCompleteDetailed(
   const accessToken = await accessTokenProvider()
   if (!accessToken) {
     const authErr = new HostedCompleteError('auth', 'hosted_missing_auth')
-    reportLinkFailure('hosted-understand', authErr)
+    if (import.meta.env.DEV) {
+      reportLinkFailure('hosted-understand', authErr)
+    }
     throw authErr
   }
 
@@ -183,7 +185,9 @@ async function requestHostedCompleteDetailed(
         failureKind: 'timeout'
       })
       const timeoutErr = new HostedCompleteError('timeout', 'hosted_complete_timeout')
-      reportLinkFailure('hosted-understand', timeoutErr)
+      if (import.meta.env.DEV) {
+        reportLinkFailure('hosted-understand', timeoutErr)
+      }
       throw timeoutErr
     }
     if (failureKind === 'aborted') {
@@ -198,7 +202,9 @@ async function requestHostedCompleteDetailed(
       const abortedErr = new HostedCompleteError('timeout', 'hosted_complete_aborted', {
         probeCause: 'aborted'
       })
-      reportLinkFailure('hosted-understand', abortedErr)
+      if (import.meta.env.DEV) {
+        reportLinkFailure('hosted-understand', abortedErr)
+      }
       throw abortedErr
     }
     logger.error('ClueLlm', '托管请求网络失败', {
@@ -214,7 +220,9 @@ async function requestHostedCompleteDetailed(
       'network',
       error instanceof Error ? error.message : 'hosted_complete_network'
     )
-    reportLinkFailure('hosted-understand', networkErr)
+    if (import.meta.env.DEV) {
+      reportLinkFailure('hosted-understand', networkErr)
+    }
     throw networkErr
   }
 
@@ -287,7 +295,9 @@ async function requestHostedCompleteDetailed(
         ...(authSurface !== undefined ? { authSurface } : {})
       }
     )
-    reportLinkFailure('hosted-understand', httpErr)
+    if (import.meta.env.DEV) {
+      reportLinkFailure('hosted-understand', httpErr)
+    }
     throw httpErr
   }
   // 成功已扣：顺路校准；字段不全时服务保留旧快照
@@ -305,7 +315,9 @@ async function requestHostedCompleteDetailed(
     const emptyErr = new HostedCompleteError('empty_response', 'hosted_complete_empty', {
       status: response.status
     })
-    reportLinkFailure('hosted-understand', emptyErr)
+    if (import.meta.env.DEV) {
+      reportLinkFailure('hosted-understand', emptyErr)
+    }
     throw emptyErr
   }
 
@@ -324,7 +336,9 @@ async function requestHostedCompleteDetailed(
     textLength: text.length,
     outcome: 'ok'
   })
-  reportLinkSuccess('hosted-understand')
+  if (import.meta.env.DEV) {
+    reportLinkSuccess('hosted-understand')
+  }
   return {
     text,
     usage,

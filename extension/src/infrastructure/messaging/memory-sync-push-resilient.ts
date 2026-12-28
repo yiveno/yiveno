@@ -232,11 +232,15 @@ export async function pushRemoteMemoryItemsResilient(
       written: acc.written,
       isolated: acc.isolated.length
     })
-    reportLinkSuccess('sync-push')
+    if (import.meta.env.DEV) {
+      reportLinkSuccess('sync-push')
+    }
     return acc
   } catch (error) {
     flowFail('MemorySync', 'push 云端（弹性）', startedAt, error)
-    reportLinkFailure('sync-push', error)
+    if (import.meta.env.DEV) {
+      reportLinkFailure('sync-push', error)
+    }
     throw error
   }
 }

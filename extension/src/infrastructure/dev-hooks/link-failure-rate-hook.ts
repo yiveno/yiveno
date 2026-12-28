@@ -1,6 +1,7 @@
 /**
  * DEV 探针挂钩：链路请求成败（由 link-failure-rate install 注册）。
- * 生产 import.meta.env.DEV=false → 调用方 DCE；禁止上报 clue/标题/URL/note/账号。
+ * 生产剥离：调用点须 `if (import.meta.env.DEV) reportLink*(…)`（字面量随守卫 DCE）；
+ * 本函数内早退只防漏网，不能单独剥掉调用点链路名字面量。禁止上报 clue/标题/URL/note/账号。
  */
 
 /** 闭集链路名 */

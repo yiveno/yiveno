@@ -228,11 +228,15 @@ export async function pullRemoteMemoryItems(
       count: data.items.length,
       droppedCount: 0
     })
-    reportLinkSuccess('sync-pull')
+    if (import.meta.env.DEV) {
+      reportLinkSuccess('sync-pull')
+    }
     return data.items
   } catch (error) {
     flowFail('MemorySync', 'pull 云端', startedAt, error)
-    reportLinkFailure('sync-pull', error)
+    if (import.meta.env.DEV) {
+      reportLinkFailure('sync-pull', error)
+    }
     throw error
   }
 }
@@ -291,11 +295,15 @@ export async function pushRemoteMemoryItems(
       }
     }
     flowOk('MemorySync', 'push 云端', startedAt, { written })
-    reportLinkSuccess('sync-push')
+    if (import.meta.env.DEV) {
+      reportLinkSuccess('sync-push')
+    }
     return { written }
   } catch (error) {
     flowFail('MemorySync', 'push 云端', startedAt, error)
-    reportLinkFailure('sync-push', error)
+    if (import.meta.env.DEV) {
+      reportLinkFailure('sync-push', error)
+    }
     throw error
   }
 }

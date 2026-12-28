@@ -1,5 +1,7 @@
 /**
- * 业务调用点：链路成败上报（DEV hook；生产 no-op）。
+ * 业务调用点：链路成败上报（DEV hook）。
+ * 生产剥离：调用点须包在 `import.meta.env.DEV` 内，链路名字面量才能随守卫 DCE；
+ * 本函数顶栏早退只防漏网 / 避免 prod 仍跑 classifyCause。
  * 分类只用既有错误类型字段，禁止 message 嗅探用户内容。
  */
 
@@ -86,8 +88,11 @@ function classifyCause(error: unknown): {
   return { cause: 'unknown' }
 }
 
-/** 报告成功 */
+/** 报告成功（调用点须 DEV 守卫包住链路名字面量） */
 export function reportLinkSuccess(link: LinkFailureRateLinkName): void {
+  if (!import.meta.env.DEV) {
+    return
+  }
   invokeLinkFailureRateHook({
     link,
     ok: true,
@@ -96,8 +101,11 @@ export function reportLinkSuccess(link: LinkFailureRateLinkName): void {
   })
 }
 
-/** 报告失败 */
+/** 报告失败（调用点须 DEV 守卫包住链路名字面量） */
 export function reportLinkFailure(link: LinkFailureRateLinkName, error: unknown): void {
+  if (!import.meta.env.DEV) {
+    return
+  }
   const classified = classifyCause(error)
   invokeLinkFailureRateHook({
     link,
