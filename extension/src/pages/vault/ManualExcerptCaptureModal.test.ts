@@ -60,8 +60,13 @@ function findSaveButton(): HTMLButtonElement {
   return findButtonByLabel('manual_excerpt_save')
 }
 
-function findCancelButton(): HTMLButtonElement {
-  return findButtonByLabel('common_cancel')
+/** 关闭入口只留右上 X（aria-label=common_close） */
+function findCloseButton(): HTMLButtonElement {
+  const match = [...modalRoot().querySelectorAll('button')].find(
+    button => button.getAttribute('aria-label') === 'common_close'
+  )
+  expect(match, 'close button').toBeTruthy()
+  return match as HTMLButtonElement
 }
 
 function findBody(): HTMLTextAreaElement {
@@ -118,8 +123,8 @@ async function setFieldValue(
   await nextTick()
 }
 
-async function clickCancel(): Promise<void> {
-  findCancelButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
+async function clickClose(): Promise<void> {
+  findCloseButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await nextTick()
 }
 
@@ -151,7 +156,7 @@ describe('ManualExcerptCaptureModal', () => {
     mounts.push(m)
     await nextTick()
 
-    await clickCancel()
+    await clickClose()
 
     expect(m.onClose).toHaveBeenCalledTimes(1)
     expect(discardConfirmVisible()).toBe(false)
@@ -165,7 +170,7 @@ describe('ManualExcerptCaptureModal', () => {
     await setFieldValue(findBody(), '   \n  ')
     await setFieldValue(findSource(), '  ')
     await setFieldValue(findNote(), '\t  ')
-    await clickCancel()
+    await clickClose()
 
     expect(m.onClose).toHaveBeenCalledTimes(1)
     expect(discardConfirmVisible()).toBe(false)
@@ -177,7 +182,7 @@ describe('ManualExcerptCaptureModal', () => {
     await nextTick()
 
     await setFieldValue(findBody(), 'draft body')
-    await clickCancel()
+    await clickClose()
 
     expect(m.onClose).not.toHaveBeenCalled()
     expect(discardConfirmVisible()).toBe(true)
@@ -190,7 +195,7 @@ describe('ManualExcerptCaptureModal', () => {
     await nextTick()
 
     await setFieldValue(findSource(), 'meeting notes')
-    await clickCancel()
+    await clickClose()
 
     expect(m.onClose).not.toHaveBeenCalled()
     expect(discardConfirmVisible()).toBe(true)
@@ -203,7 +208,7 @@ describe('ManualExcerptCaptureModal', () => {
     await nextTick()
 
     await setFieldValue(findNote(), 'later note')
-    await clickCancel()
+    await clickClose()
 
     expect(m.onClose).not.toHaveBeenCalled()
     expect(discardConfirmVisible()).toBe(true)
@@ -217,7 +222,7 @@ describe('ManualExcerptCaptureModal', () => {
 
     await setFieldValue(findBody(), 'esc draft')
     await setFieldValue(findNote(), 'esc note')
-    await clickCancel()
+    await clickClose()
 
     expect(m.onClose).not.toHaveBeenCalled()
     expect(discardConfirmVisible()).toBe(true)
@@ -243,7 +248,7 @@ describe('ManualExcerptCaptureModal', () => {
     await setFieldValue(findBody(), 'keep body')
     await setFieldValue(findSource(), 'keep source')
     await setFieldValue(findNote(), 'keep note')
-    await clickCancel()
+    await clickClose()
     expect(discardConfirmVisible()).toBe(true)
 
     findButtonByLabel('manual_excerpt_discard_keep').dispatchEvent(
@@ -258,7 +263,7 @@ describe('ManualExcerptCaptureModal', () => {
     expect(findSource().value).toBe('keep source')
     expect(findNote().value).toBe('keep note')
 
-    await clickCancel()
+    await clickClose()
     findButtonByLabel('manual_excerpt_discard_confirm').dispatchEvent(
       new MouseEvent('click', { bubbles: true })
     )
@@ -337,7 +342,7 @@ describe('ManualExcerptCaptureModal', () => {
     expect(m.onClose).not.toHaveBeenCalled()
     expect(modalRoot().textContent).toContain('manual_excerpt_duplicate')
 
-    await clickCancel()
+    await clickClose()
     expect(m.onClose).not.toHaveBeenCalled()
     expect(discardConfirmVisible()).toBe(true)
     expect(findBody().value).toBe('same text')
@@ -364,7 +369,7 @@ describe('ManualExcerptCaptureModal', () => {
 
     expect(modalRoot().textContent).toContain('manual_excerpt_failed')
 
-    await clickCancel()
+    await clickClose()
     expect(m.onClose).not.toHaveBeenCalled()
     expect(discardConfirmVisible()).toBe(true)
     expect(findBody().value).toBe('keep me')

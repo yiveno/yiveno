@@ -69,6 +69,15 @@ function findButtonByLabel(label: string): HTMLButtonElement {
   return match as HTMLButtonElement
 }
 
+/** 关闭入口只留右上 X（aria-label=common_close） */
+function findCloseButton(): HTMLButtonElement {
+  const match = [...modalRoot().querySelectorAll('button')].find(
+    button => button.getAttribute('aria-label') === 'common_close'
+  )
+  expect(match, 'close button').toBeTruthy()
+  return match as HTMLButtonElement
+}
+
 function findBody(): HTMLTextAreaElement {
   const area = modalRoot().querySelector('#detail-note-form-body')
   expect(area).toBeTruthy()
@@ -138,7 +147,7 @@ describe('DetailNoteFormModal', () => {
     mounts.push(m)
     await nextTick()
     await nextTick()
-    findButtonByLabel('common_cancel').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    findCloseButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
     expect(m.onClose).toHaveBeenCalledTimes(1)
     expect(discardConfirmVisible()).toBe(false)
@@ -154,7 +163,7 @@ describe('DetailNoteFormModal', () => {
     mounts.push(m)
     await setDraft('draft text')
     expect(findBody().value).toBe('draft text')
-    findButtonByLabel('common_cancel').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    findCloseButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
     await nextTick()
     expect(m.onClose).not.toHaveBeenCalled()
@@ -168,7 +177,7 @@ describe('DetailNoteFormModal', () => {
     expect(discardConfirmVisible()).toBe(false)
     expect(findBody().value).toBe('draft text')
 
-    findButtonByLabel('common_cancel').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    findCloseButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
     await nextTick()
     await vi.waitFor(() => expect(discardConfirmVisible()).toBe(true))
@@ -208,7 +217,7 @@ describe('DetailNoteFormModal', () => {
     mounts.push(m)
     await nextTick()
     expect(findBody().value).toBe('same body')
-    findButtonByLabel('common_cancel').click()
+    findCloseButton().click()
     await nextTick()
     expect(m.onClose).toHaveBeenCalledTimes(1)
     expect(updateNoteEntryMock).not.toHaveBeenCalled()

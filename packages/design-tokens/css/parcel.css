@@ -58,6 +58,8 @@
   --epr-shelf-plank: light-dark(#d8e0d6, #37443d);
   --epr-shelf-plank-top: light-dark(#f7faf6, #495950);
   --epr-shelf-header-bg: light-dark(#e3ebe4, #2f3c35);
+  /* 货架支脚：比 frame-lo 深一档；描边仍用 shelf-stroke；随 light-dark 适配 */
+  --epr-shelf-foot: light-dark(#d0d9ce, #1c2420);
   --epr-cubby-bg: light-dark(#e9eee7, #19211d);
   --epr-cubby-shade: light-dark(#d8e0d6, #131916);
 

@@ -235,6 +235,7 @@ const signOutButtonsDisabled = computed(
     :title="t('settings_sign_out_dialog_title')"
     :described-by-ids="signOutDescribedById"
     :loading="signingOut"
+    :show-close-button="!signingOut"
     size="md"
     @close="closeSignOutDialog"
   >
@@ -275,17 +276,9 @@ const signOutButtonsDisabled = computed(
         {{ t('settings_sign_out_confirm_saved') }}
       </AppButton>
 
-      <AppButton
-        v-if="!signOutExportAwaitingSaveConfirm"
-        type="button"
-        :disabled="signOutButtonsDisabled"
-        variant="text"
-        @click="closeSignOutDialog"
-      >
-        {{ t('common_cancel') }}
-      </AppButton>
+      <!-- 关闭入口只留右上 X；底栏不再放取消/关闭重复钮 -->
 
-      <!-- 状态未知：仅取消 + 仍然退出 -->
+      <!-- 状态未知：仍然退出 -->
       <AppButton
         v-if="!signOutExportAwaitingSaveConfirm && signOutDialogBranch.kind === 'status_unknown'"
         type="button"
@@ -299,7 +292,7 @@ const signOutButtonsDisabled = computed(
         {{ t('settings_sign_out_anyway') }}
       </AppButton>
 
-      <!-- 已同步 / 空库：取消 + 退出登录 -->
+      <!-- 已同步 / 空库：退出登录 -->
       <AppButton
         v-else-if="!signOutExportAwaitingSaveConfirm && signOutDialogBranch.kind === 'all_synced'"
         type="button"
@@ -312,7 +305,7 @@ const signOutButtonsDisabled = computed(
         {{ t('settings_account_sign_out') }}
       </AppButton>
 
-      <!-- 仅账号待同步且能同步：同步后退出 / 仍然退出 / 取消 -->
+      <!-- 仅账号待同步且能同步：同步后退出 / 仍然退出 -->
       <AppButtonGroup
         v-else-if="
           !signOutExportAwaitingSaveConfirm && signOutDialogBranch.kind === 'unsynced_can_sync'

@@ -256,13 +256,6 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     }
   }
 
-  function cancelToIdle(): void {
-    if (busyLocked.value) {
-      return
-    }
-    resetToIdle()
-  }
-
   const detectedFormatLabel = computed(() =>
     formatDetectedFormatsLabel(parseAccumulator.value.detectedFormats)
   )
@@ -288,7 +281,6 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     resetToIdle,
     ingestFiles,
     confirmImport,
-    undoLastImport,
-    cancelToIdle
+    undoLastImport
   }
 }

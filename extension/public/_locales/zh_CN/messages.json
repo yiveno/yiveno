@@ -4585,20 +4585,6 @@
   "import_bookmark_html_step3": {
     "message": "在 Yiveno 设置中开启「跟随 Chrome 书签」，新书签会出现在这里。"
   },
-  "import_cancel": {
-    "message": "取消"
-  },
-  "import_close": {
-    "message": "关闭"
-  },
-  "import_confirm": {
-    "message": "导入 $COUNT$ 条划重点",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
-      }
-    }
-  },
   "import_done_duplicate": {
     "message": "跳过重复：$COUNT$",
     "placeholders": {
@@ -4813,30 +4799,17 @@
   "import_unbox_fail_tag_aria": {
     "message": "查看没能导入的条目"
   },
-  "import_unbox_failed_count": {
-    "message": "$COUNT$ 条没能导入",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
-      }
-    }
+  "import_unbox_fail_reason_empty_name": {
+    "message": "空条目"
+  },
+  "import_unbox_fail_reason_too_large_name": {
+    "message": "超长"
   },
   "import_unbox_region_aria": {
     "message": "导入拆箱上架结果"
   },
-  "import_unbox_shelf_count": {
-    "message": "$COUNT$ 条",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
-      }
-    }
-  },
-  "import_unbox_shelf_title": {
-    "message": "重点本"
-  },
   "import_unbox_shelved_count": {
-    "message": "已上架 $COUNT$ 条",
+    "message": "成功上架 $COUNT$ 条",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -4849,9 +4822,6 @@
   "import_unbox_stage_aria": {
     "message": "搬家纸箱拆箱并将划重点卡片逐格上架到右侧重点本书架的动画"
   },
-  "import_unbox_status_shelved": {
-    "message": "已上架"
-  },
   "import_unbox_status_undone": {
     "message": "已撤销"
   },
@@ -4863,14 +4833,6 @@
   },
   "import_unbox_title_settled": {
     "message": "已上架至重点本"
-  },
-  "import_unbox_title_settled_with_fails": {
-    "message": "已上架（$COUNT$ 条需核对）",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
-      }
-    }
   },
   "import_unbox_title_undone": {
     "message": "已撤销本批导入"
@@ -5857,9 +5819,6 @@
   "import_backup_open_settings_restore": {
     "message": "打开设置恢复"
   },
-  "import_unbox_confirm_disabled_reason": {
-    "message": "没有可导入的新增条目。"
-  },
   "import_unbox_notes_count": {
     "message": "已恢复 $COUNT$ 条小结",
     "placeholders": {
@@ -5871,35 +5830,39 @@
   "import_unbox_title_preview": {
     "message": "待拆箱上架"
   },
-  "import_unbox_waybill_existing": {
-    "message": "重复 $COUNT$",
+  "import_unbox_result_failed_both": {
+    "message": "失败 $TOTAL$ 条（重复 $DUP$、无法识别 $UNREC$）",
     "placeholders": {
-      "COUNT": {
+      "TOTAL": {
         "content": "$1"
+      },
+      "DUP": {
+        "content": "$2"
+      },
+      "UNREC": {
+        "content": "$3"
       }
     }
   },
-  "import_unbox_waybill_new": {
-    "message": "新增 $COUNT$",
+  "import_unbox_result_failed_dup_only": {
+    "message": "失败 $TOTAL$ 条（重复 $DUP$）",
     "placeholders": {
-      "COUNT": {
+      "TOTAL": {
         "content": "$1"
+      },
+      "DUP": {
+        "content": "$2"
       }
     }
   },
-  "import_unbox_waybill_unrecognized": {
-    "message": "无法识别 $COUNT$",
+  "import_unbox_result_failed_unrec_only": {
+    "message": "失败 $TOTAL$ 条（无法识别 $UNREC$）",
     "placeholders": {
-      "COUNT": {
+      "TOTAL": {
         "content": "$1"
-      }
-    }
-  },
-  "import_unbox_confirm_disabled_all_existing": {
-    "message": "库内已有 $COUNT$ 条，无新增",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
+      },
+      "UNREC": {
+        "content": "$2"
       }
     }
   }

@@ -31,7 +31,7 @@ const LAYOUT_ANIM_PROPS =
   /\b(?:transition|animation)\s*:[^;]*(?:\bwidth\b|\bheight\b|\btop\b|\bleft\b|\bright\b|\bbottom\b|\binset\b|\bmargin\b|\bpadding\b)/i
 
 describe('ImportUnboxRitual 契约', () => {
-  it('同容器：全已有封箱面单 + 完成拆箱；无确认钮；无独立预览计数/抽样区', () => {
+  it('同容器：全已有封箱 + 完成拆箱；无确认钮；无独立预览计数/抽样区；箱下无面单标签', () => {
     expect(modal).toContain('ImportUnboxRitual')
     expect(modal).toContain(':act="ritualAct"')
     expect(modal).toContain("ritualAct === 'preview'")
@@ -40,11 +40,55 @@ describe('ImportUnboxRitual 契约', () => {
     expect(modal).not.toContain('import_preview_sample_heading')
     expect(modal).not.toContain('@confirm')
     expect(vue).toContain("act === 'preview'")
-    expect(vue).toContain('import-unbox-waybill')
-    expect(vue).toContain('showSealedBlockedHint')
+    expect(vue).not.toContain('import-unbox-waybill')
+    expect(vue).not.toContain('waybillLines')
+    expect(vue).not.toContain('showSealedBlockedHint')
+    expect(vue).not.toContain('confirmDisabledReason')
+    expect(vue).not.toContain('import-unbox-confirm-disabled-reason')
     expect(vue).not.toContain('import-unbox-ritual-confirm')
     expect(vue).not.toContain("emit('confirm')")
     expect(vue).not.toContain('<dialog')
+  })
+
+  it('货架顶无数字：只留 logo+字标；计数只在底栏', () => {
+    expect(vue).not.toContain('shelfCounterRef')
+    expect(vue).not.toContain('iur-shelf-meta')
+    expect(vue).not.toContain('labels.shelfCount')
+    expect(vue).not.toContain('shelfCount')
+    expect(meta).not.toContain('shelfCount')
+    expect(modal).not.toContain('import_unbox_shelf_count')
+    expect(settingsHost).not.toContain('import_unbox_shelf_count')
+    // 货架顶品牌仍在；底栏仍有成功计数
+    expect(vue).toContain('data-testid="import-unbox-shelf-brand"')
+    expect(vue).toContain('iur-shelf-brand-wordmark')
+    expect(vue).toContain('import-unbox-ritual-count')
+    expect(vue).toContain('successCountLabel')
+  })
+
+  it('货架支脚：左右各一、对称；token 深一档；不改 viewBox', () => {
+    expect(vue).toContain('data-testid="import-unbox-shelf-feet"')
+    expect(vue).toContain('data-testid="import-unbox-shelf-foot-left"')
+    expect(vue).toContain('data-testid="import-unbox-shelf-foot-right"')
+    expect(vue).toContain('var(--epr-shelf-foot)')
+    expect(vue).toContain('var(--epr-shelf-stroke)')
+    expect(parcelCss).toContain('--epr-shelf-foot')
+    expect(vue).toContain('viewBox="0 0 480 256"')
+    // 柜 x306 w152 底 y196；脚 inset12 宽14 → 左 318…332、右 432…446；中轴 382 对称
+    const left = vue.match(/data-testid="import-unbox-shelf-foot-left"[^>]*\bd="([^"]+)"/)?.[1]
+    const right = vue.match(/data-testid="import-unbox-shelf-foot-right"[^>]*\bd="([^"]+)"/)?.[1]
+    expect(left).toBeTruthy()
+    expect(right).toBeTruthy()
+    expect(left!).toMatch(/M 318 194/)
+    expect(right!).toMatch(/M 432 194/)
+    // 左右顶边中点相对货架中心 382 等距：325 / 439 → |382-325|=|439-382|=57
+    const leftTopMid = (318 + 332) / 2
+    const rightTopMid = (432 + 446) / 2
+    expect(Math.abs(382 - leftTopMid)).toBe(Math.abs(rightTopMid - 382))
+    // 支脚在柜体之前（下层被柜底遮 2px）
+    const feetIdx = vue.indexOf('import-unbox-shelf-feet')
+    const bodyIdx = vue.indexOf('书架主柜体')
+    expect(feetIdx).toBeGreaterThan(-1)
+    expect(bodyIdx).toBeGreaterThan(feetIdx)
   })
 
   it('直达落库：有新增 ingest 内自动 commit；全已有停 preview 不演拆箱', () => {
@@ -63,7 +107,8 @@ describe('ImportUnboxRitual 契约', () => {
     expect(vue).toContain("emit('undo')")
     expect(vue).toContain('showUndo')
     expect(vue).not.toMatch(/import-unbox-ritual-undo[^>]*(?:disabled|:disabled)/)
-    expect(vue).toContain('v-if="hasFailures"')
+    expect(vue).toContain('showFailFooter')
+    expect(vue).toContain('import-unbox-ritual-fail')
     expect(settingsHost).toContain(':show-undo="state.showUndo"')
     expect(settingsData).toContain('prepareImportUnboxRitual')
     expect(settingsData).toContain('showUndo: false')
@@ -126,18 +171,13 @@ describe('ImportUnboxRitual 契约', () => {
     expect(parcelCss).toContain('--epr-danger')
   })
 
-  it('舞台修正：状态标签在箱子下方；无桌面地面线', () => {
+  it('舞台修正：无箱下状态标签；无桌面地面线；结果文案只在底栏', () => {
     expect(vue).not.toContain('epr-desk-line')
     expect(vue).not.toContain('统一桌面水平基准线')
-    const waybillBlock = vue.match(
-      /data-testid="import-unbox-waybill"[\s\S]*?<\/g>\s*(?=<\/svg>)/
-    )?.[0]
-    expect(waybillBlock).toBeTruthy()
-    const rectY = Number(waybillBlock!.match(/<rect\s+x="72"\s+y="(\d+)"/)?.[1] ?? NaN)
-    // 箱体地面阴影约 cy=191；标签须在其下，不叠箱面
-    expect(rectY).toBeGreaterThanOrEqual(198)
-    const textY0 = Number(waybillBlock!.match(/:y="(\d+) \+ index \* 12"/)?.[1] ?? NaN)
-    expect(textY0).toBeGreaterThan(rectY)
+    expect(vue).not.toContain('import-unbox-waybill')
+    expect(vue).not.toContain('data-part="waybill"')
+    expect(vue).toContain('import-unbox-ritual__footer')
+    expect(vue).toContain('formatImportUnboxFooterFailLabel')
   })
 
   it('标记语义：箱体正面用户标识；货架顶 logo+Yiveno 字标；导出包裹箱体 Yiveno+收件人不变', () => {
@@ -177,7 +217,7 @@ describe('ImportUnboxRitual 契约', () => {
     expect(vue).toContain('viewBox="0 0 480 256"')
   })
 
-  it('弹窗四态同高：选文件/拆箱/完成/封箱共用固定舞台；超出内滚；底栏占位恒在', () => {
+  it('弹窗四态同高：选文件/拆箱/完成/封箱共用固定舞台；超出内滚；meta 占位恒在', () => {
     const logic = readFileSync(
       resolve(import.meta.dirname, '../pages/vault/import-highlights-logic.ts'),
       'utf8'
@@ -189,9 +229,9 @@ describe('ImportUnboxRitual 契约', () => {
     expect(modal).toContain("phase === 'idle'")
     expect(modal).toContain('showRitualStage')
     expect(modal).toContain("ritualAct === 'preview'")
-    expect(modal).toContain("phase === 'done'")
-    expect(modal).toContain('import-highlights-actions')
-    expect(modal).toContain('import-highlights-actions__spacer')
+    expect(modal).toContain("phase.value === 'done'")
+    expect(modal).not.toContain('import-highlights-actions')
+    expect(modal).not.toContain('#actions')
     expect(modal).toContain('import-highlights-meta')
     expect(modal).toContain('import-highlights-meta__spacer')
     const style = modal.match(/<style scoped>([\s\S]*?)<\/style>/)?.[1] ?? ''
@@ -207,5 +247,100 @@ describe('ImportUnboxRitual 契约', () => {
       .filter(v => v.includes('--import-highlights-stage-height'))
     expect(heightDecls).toHaveLength(3)
     expect(new Set(heightDecls).size).toBe(1)
+  })
+
+  it('收尾四修：货架无重点本；底栏纯文案+撤销 icon；关闭只留右上 X；失败浅底+原因计数', () => {
+    // 1) 货架顶：logo+字标；无数字 / shelfTitle / 重点本名牌
+    expect(vue).toContain('data-testid="import-unbox-shelf-brand"')
+    expect(vue).toContain('iur-shelf-brand-wordmark')
+    expect(vue).not.toContain('shelfCounterRef')
+    expect(vue).not.toContain('shelfTitle')
+    expect(vue).not.toContain('labels.shelfTitle')
+    expect(meta).not.toContain('shelfTitle')
+    const shelfBrand = vue.match(/data-testid="import-unbox-shelf-brand"[\s\S]*?<\/g>/)?.[0]
+    expect(shelfBrand).toBeTruthy()
+    expect(shelfBrand!).toMatch(/>Yiveno</)
+    expect(shelfBrand!).not.toContain('重点本')
+    expect(shelfBrand!).not.toContain('shelfTitle')
+    expect(shelfBrand!).not.toContain('shelfCounter')
+
+    // 2) 底栏状态纯文案；撤销 AppIconButton + aria/title；左右 padding
+    expect(vue).toContain('import-unbox-ritual__status')
+    expect(vue).toContain('AppIconButton')
+    expect(vue).toContain('import-unbox-ritual__undo-icon')
+    expect(vue).toContain(':title="labels.undo"')
+    expect(vue).toContain(':aria-label="labels.undo"')
+    expect(vue).not.toContain('import-unbox-ritual__count-btn')
+    expect(vue).not.toContain('import-unbox-ritual__undo-btn')
+    const footerStyle = vue.match(/\.import-unbox-ritual__footer\s*\{([\s\S]*?)\}/)?.[1]
+    expect(footerStyle).toBeTruthy()
+    expect(footerStyle!).toMatch(/padding:\s*var\(--space-sm\)\s+var\(--space-md\)/)
+
+    // 3) 关闭入口只留右上 X：导入弹窗 / Settings 恢复宿主无底栏取消关闭
+    expect(modal).toContain(':show-close-button="!modalLoading"')
+    expect(modal).not.toContain('import_cancel')
+    expect(modal).not.toContain('import_close')
+    expect(modal).not.toContain('common_cancel')
+    expect(settingsHost).toContain(':show-close-button="true"')
+    expect(settingsHost).not.toContain('#actions')
+    expect(settingsHost).not.toContain('common_cancel')
+
+    // 4) 失败浅底警示；舞台无失败文案重复
+    expect(vue).not.toContain('data-part="failed-tag"')
+    const failDrawerStyle = vue.match(/\.import-unbox-ritual__fail-drawer\s*\{([\s\S]*?)\}/)?.[1]
+    expect(failDrawerStyle).toBeTruthy()
+    expect(failDrawerStyle!).toContain('color-mix(in srgb, var(--epr-danger)')
+    expect(failDrawerStyle!).not.toMatch(/background:\s*(?:#000|black|var\(--epr-fg\))/)
+  })
+
+  it('结果文案统一底栏：成功绿·失败红；撤销已撤销 N；与 icon 上下居中；旧键已删', () => {
+    expect(meta).toContain('formatImportUnboxFooterFailLabel')
+    expect(meta).toContain('failedBoth')
+    expect(meta).toContain('failedDupOnly')
+    expect(meta).toContain('failedUnrecOnly')
+    expect(meta).not.toContain('failedCount:')
+    expect(meta).not.toContain('confirmImport')
+    expect(meta).not.toContain('titleSettledWithFails')
+    expect(vue).toContain('formatImportUnboxFooterFailLabel')
+    expect(vue).toContain('failFooterLabel')
+    expect(vue).toContain('showFailFooter')
+    expect(vue).toContain('successCountLabel')
+    expect(vue).toContain('undoneCount')
+    expect(vue).toContain('import-unbox-ritual__status--ok')
+    expect(vue).toContain('import-unbox-ritual__fail-summary')
+    expect(vue).toContain('import-unbox-ritual__status-sep')
+    // 颜色语义：成功跟 accent（绿系），失败跟 danger
+    const okStyle = vue.match(/\.import-unbox-ritual__status--ok\s*\{([\s\S]*?)\}/)?.[1]
+    expect(okStyle).toBeTruthy()
+    expect(okStyle!).toContain('var(--epr-accent)')
+    const failStyle = vue.match(/\.import-unbox-ritual__fail-summary\s*\{([\s\S]*?)\}/)?.[1]
+    expect(failStyle).toBeTruthy()
+    expect(failStyle!).toContain('var(--epr-danger)')
+    expect(failStyle!).toContain('var(--text-body)')
+    expect(failStyle!).toContain('line-height: 36px')
+    const statusStyle = vue.match(/\.import-unbox-ritual__status\s*\{([\s\S]*?)\}/)?.[1]
+    expect(statusStyle!).toContain('line-height: 36px')
+    // 底栏与撤销 icon 上下居中
+    const footerStyle = vue.match(/\.import-unbox-ritual__footer\s*\{([\s\S]*?)\}/)?.[1]
+    expect(footerStyle!).toMatch(/align-items:\s*center/)
+    const countsStyle = vue.match(/\.import-unbox-ritual__counts\s*\{([\s\S]*?)\}/)?.[1]
+    expect(countsStyle!).toMatch(/align-items:\s*center/)
+    expect(countsStyle!).toContain('min-height: 36px')
+    const actionsStyle = vue.match(/\.import-unbox-ritual__actions\s*\{([\s\S]*?)\}/)?.[1]
+    expect(actionsStyle!).toMatch(/align-items:\s*center/)
+    expect(actionsStyle!).toContain('min-height: 36px')
+    expect(vue).toContain('--app-icon-button-size: 36px')
+    // 失败为 0 不渲染失败行；箱下标签已移除
+    expect(vue).toContain('v-if="showFailFooter && canOpenFailDrawer"')
+    expect(vue).toContain('v-else-if="showFailFooter"')
+    expect(vue).not.toContain('import-unbox-waybill')
+    expect(modal).toContain('import_unbox_result_failed_both')
+    expect(modal).toContain('import_unbox_result_failed_dup_only')
+    expect(modal).toContain('import_unbox_result_failed_unrec_only')
+    expect(modal).toContain('import_unbox_shelved_count')
+    expect(modal).toContain('import_unbox_undone_count')
+    expect(modal).not.toContain('import_unbox_failed_count')
+    expect(modal).not.toContain('import_confirm')
+    expect(modal).not.toContain('import_unbox_title_settled_with_fails')
   })
 })

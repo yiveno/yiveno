@@ -4587,20 +4587,6 @@
   "import_bookmark_html_step3": {
     "message": "Turn on Auto-add Chrome bookmarks in Yiveno Settings so new bookmarks show up here."
   },
-  "import_cancel": {
-    "message": "Cancel"
-  },
-  "import_close": {
-    "message": "Close"
-  },
-  "import_confirm": {
-    "message": "Import $COUNT$ highlights",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
-      }
-    }
-  },
   "import_done_duplicate": {
     "message": "Skipped duplicates: $COUNT$",
     "placeholders": {
@@ -4815,27 +4801,14 @@
   "import_unbox_fail_tag_aria": {
     "message": "View items that couldn’t be imported"
   },
-  "import_unbox_failed_count": {
-    "message": "$COUNT$ couldn’t be imported",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
-      }
-    }
+  "import_unbox_fail_reason_empty_name": {
+    "message": "Empty"
+  },
+  "import_unbox_fail_reason_too_large_name": {
+    "message": "Too large"
   },
   "import_unbox_region_aria": {
     "message": "Import unbox and shelf result"
-  },
-  "import_unbox_shelf_count": {
-    "message": "$COUNT$",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
-      }
-    }
-  },
-  "import_unbox_shelf_title": {
-    "message": "Highlights"
   },
   "import_unbox_shelved_count": {
     "message": "Shelved $COUNT$",
@@ -4851,9 +4824,6 @@
   "import_unbox_stage_aria": {
     "message": "Animation of unboxing a carton and shelving highlight cards into the Highlights shelf"
   },
-  "import_unbox_status_shelved": {
-    "message": "Shelved"
-  },
   "import_unbox_status_undone": {
     "message": "Undone"
   },
@@ -4865,14 +4835,6 @@
   },
   "import_unbox_title_settled": {
     "message": "Shelved to Highlights"
-  },
-  "import_unbox_title_settled_with_fails": {
-    "message": "Shelved ($COUNT$ need a look)",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
-      }
-    }
   },
   "import_unbox_title_undone": {
     "message": "Import batch undone"
@@ -5859,9 +5821,6 @@
   "import_backup_open_settings_restore": {
     "message": "Open Settings restore"
   },
-  "import_unbox_confirm_disabled_reason": {
-    "message": "Nothing new to import."
-  },
   "import_unbox_notes_count": {
     "message": "$COUNT$ notes restored",
     "placeholders": {
@@ -5873,35 +5832,39 @@
   "import_unbox_title_preview": {
     "message": "Ready to unbox"
   },
-  "import_unbox_waybill_existing": {
-    "message": "Duplicates: $COUNT$",
+  "import_unbox_result_failed_both": {
+    "message": "Failed $TOTAL$ (duplicates: $DUP$, unrecognized: $UNREC$)",
     "placeholders": {
-      "COUNT": {
+      "TOTAL": {
         "content": "$1"
+      },
+      "DUP": {
+        "content": "$2"
+      },
+      "UNREC": {
+        "content": "$3"
       }
     }
   },
-  "import_unbox_waybill_new": {
-    "message": "New: $COUNT$",
+  "import_unbox_result_failed_dup_only": {
+    "message": "Failed $TOTAL$ (duplicates: $DUP$)",
     "placeholders": {
-      "COUNT": {
+      "TOTAL": {
         "content": "$1"
+      },
+      "DUP": {
+        "content": "$2"
       }
     }
   },
-  "import_unbox_waybill_unrecognized": {
-    "message": "Unrecognized: $COUNT$",
+  "import_unbox_result_failed_unrec_only": {
+    "message": "Failed $TOTAL$ (unrecognized: $UNREC$)",
     "placeholders": {
-      "COUNT": {
+      "TOTAL": {
         "content": "$1"
-      }
-    }
-  },
-  "import_unbox_confirm_disabled_all_existing": {
-    "message": "Already in vault: $COUNT$ — nothing new to import.",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
+      },
+      "UNREC": {
+        "content": "$2"
       }
     }
   }

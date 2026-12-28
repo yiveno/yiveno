@@ -402,6 +402,7 @@ function onBodyPaste(event: ClipboardEvent): void {
     :title="t('manual_excerpt_title')"
     :description="t('manual_excerpt_hint')"
     :loading="saving"
+    :show-close-button="!saving"
     :close-on-escape="!discardConfirmOpen"
     @close="handleClose"
   >
@@ -574,9 +575,7 @@ function onBodyPaste(event: ClipboardEvent): void {
     </div>
 
     <template #actions>
-      <AppButton type="button" variant="outlined" :disabled="saving" @click="handleClose">
-        {{ t('common_cancel') }}
-      </AppButton>
+      <!-- 关闭入口只留右上 X；底栏仅保留主操作保存 -->
       <AppButton
         type="button"
         variant="filled"

@@ -7,6 +7,7 @@ vi.mock('@/infrastructure/i18n/t', () => ({
 }))
 
 import {
+  formatImportUnboxFooterFailLabel,
   formatImportUnboxFailureLine,
   formatImportUnboxOwnerPrintLabel,
   resolveImportUnboxOwnerInitial,
@@ -71,6 +72,22 @@ describe('formatImportUnboxFailureLine', () => {
     expect(formatImportUnboxFailureLine('very-long-filename-that-exceeds-limit.md', 0)).toMatch(
       /…$/
     )
+  })
+})
+
+describe('formatImportUnboxFooterFailLabel', () => {
+  const labels = {
+    failedBoth: (total: string, dup: string, unrec: string) =>
+      `失败 ${total} 条（重复 ${dup}、无法识别 ${unrec}）`,
+    failedDupOnly: (total: string, dup: string) => `失败 ${total} 条（重复 ${dup}）`,
+    failedUnrecOnly: (total: string, unrec: string) => `失败 ${total} 条（无法识别 ${unrec}）`
+  }
+
+  it('双分 / 仅重复 / 仅无法识别；全 0 空串', () => {
+    expect(formatImportUnboxFooterFailLabel(2, 3, labels)).toBe('失败 5 条（重复 2、无法识别 3）')
+    expect(formatImportUnboxFooterFailLabel(4, 0, labels)).toBe('失败 4 条（重复 4）')
+    expect(formatImportUnboxFooterFailLabel(0, 2, labels)).toBe('失败 2 条（无法识别 2）')
+    expect(formatImportUnboxFooterFailLabel(0, 0, labels)).toBe('')
   })
 })
 

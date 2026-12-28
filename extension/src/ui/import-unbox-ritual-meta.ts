@@ -1,7 +1,7 @@
 /**
  * 导入拆箱上架：抽样 / 铰链矩阵 / 书架格位 / 闭集文案类型。
  * 动画固定预算 ≤ 2.5s；真实 N/M 只驱动计数与抽样规模，不拉长时长。
- * 箱体正面 = 用户标识；货架顶 = Yiveno logo（导出包裹仍箱体 Yiveno + 面单收件人）。
+ * 箱体正面 = 用户标识；货架顶 = Yiveno logo+字标（无数字；计数只在底栏；导出包裹仍箱体 Yiveno + 面单收件人）。
  */
 
 import { resolveExportParcelRecipientName } from '@/ui/export-parcel-ritual-meta'
@@ -14,25 +14,25 @@ export type ImportUnboxRitualLabels = {
   titleAnimating: string
   titleAnimatingWithFails: string
   titleSettled: string
-  titleSettledWithFails: (failCount: string) => string
   titleUndone: string
   skip: string
   statusUndone: string
+  /** 底栏成功：成功上架 N 条（全态同口径；撤销另用 undoneCount） */
   shelvedCount: (count: string) => string
+  /** 撤销态：已撤销 N 条 */
   undoneCount: (count: string) => string
-  failedCount: (count: string) => string
+  /** 底栏失败：失败 M 条（重复 X、无法识别 Y）；或仅其一 */
+  failedBoth: (total: string, dup: string, unrec: string) => string
+  failedDupOnly: (total: string, dup: string) => string
+  failedUnrecOnly: (total: string, unrec: string) => string
+  /** 明细行原因短名（无计数） */
+  failReasonEmptyName: string
+  failReasonTooLargeName: string
   notesCount?: (count: string) => string
-  shelfTitle: string
-  shelfCount: (count: string) => string
   failTagAria: string
   failDrawerTitle: string
   failDrawerClose: string
   undo: string
-  confirmImport: (count: string) => string
-  confirmDisabledReason: string
-  waybillNew: (count: string) => string
-  waybillExisting: (count: string) => string
-  waybillUnrecognized: (count: string) => string
 }
 
 /** 与 ExportParcelRitual 同源等距纸箱折翼仿射矩阵（拆箱倒序播放） */
@@ -234,4 +234,27 @@ export function formatImportUnboxOwnerPrintLabel(label: string, maxChars = 14): 
     return trimmed
   }
   return `${chars.slice(0, Math.max(1, maxChars - 1)).join('')}…`
+}
+
+/**
+ * 底栏失败句：失败 M 条（重复 X 条、无法识别 Y 条）；0 不计；双分齐全或仅其一。
+ */
+export function formatImportUnboxFooterFailLabel(
+  duplicateCount: number,
+  unrecognizedCount: number,
+  labels: Pick<ImportUnboxRitualLabels, 'failedBoth' | 'failedDupOnly' | 'failedUnrecOnly'>
+): string {
+  const dup = Number.isFinite(duplicateCount) ? Math.max(0, Math.floor(duplicateCount)) : 0
+  const unrec = Number.isFinite(unrecognizedCount) ? Math.max(0, Math.floor(unrecognizedCount)) : 0
+  const total = dup + unrec
+  if (total <= 0) {
+    return ''
+  }
+  if (dup > 0 && unrec > 0) {
+    return labels.failedBoth(String(total), String(dup), String(unrec))
+  }
+  if (dup > 0) {
+    return labels.failedDupOnly(String(total), String(dup))
+  }
+  return labels.failedUnrecOnly(String(total), String(unrec))
 }

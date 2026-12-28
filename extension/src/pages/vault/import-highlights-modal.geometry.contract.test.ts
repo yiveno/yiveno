@@ -9,11 +9,14 @@ import { describe, expect, it } from 'vitest'
 const modalVuePath = resolve(import.meta.dirname, 'ImportHighlightsModal.vue')
 
 describe('导入划重点弹窗几何契约', () => {
-  it('stage 与主要状态容器共用 min-height', () => {
+  it('stage 四态同高：height/min/max 同源 CSS 变量；无抽样区', () => {
     const vue = readFileSync(modalVuePath, 'utf8')
-    expect(vue).toMatch(/\.import-highlights-stage\s*\{[\s\S]*?min-height:\s*16\.5rem/)
-    expect(vue).toMatch(/\.import-highlights-dropzone\s*\{[\s\S]*?min-height:\s*16\.5rem/)
-    expect(vue).toMatch(/\.import-highlights-center\s*\{[\s\S]*?min-height:\s*16\.5rem/)
+    expect(vue).toContain('IMPORT_HIGHLIGHTS_STAGE_HEIGHT')
+    expect(vue).toContain('--import-highlights-stage-height')
+    const style = vue.match(/<style scoped>([\s\S]*?)<\/style>/)?.[1] ?? ''
+    expect(style).toMatch(
+      /\.import-highlights-stage\s*\{[\s\S]*?min-height:\s*var\(--import-highlights-stage-height\)/
+    )
     expect(vue).not.toMatch(/import-highlights-sample-row/)
     expect(vue).not.toMatch(/import-highlights-stats/)
     expect(vue).toMatch(/size="md"/)
@@ -29,7 +32,8 @@ describe('导入划重点弹窗几何契约', () => {
     expect(vue).toMatch(/ImportUnboxRitual/)
     expect(vue).toMatch(/:act="ritualAct"/)
     expect(vue).toMatch(/import_unbox_shelved_count/)
-    expect(vue).toMatch(/import_unbox_failed_count/)
+    expect(vue).toMatch(/import_unbox_result_failed_both/)
+    expect(vue).toMatch(/import_unbox_undone_count/)
     expect(vue).toMatch(/import_unbox_undo/)
     expect(vue).toMatch(/import_undo_result/)
     expect(vue).toMatch(/import_backup_open_settings_restore/)

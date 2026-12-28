@@ -52,8 +52,7 @@ const {
   detectedFormatLabel,
   resetToIdle,
   ingestFiles,
-  undoLastImport,
-  cancelToIdle
+  undoLastImport
 } = useImportHighlights()
 
 const SKIP_REASON_ORDER: ImportSkipReason[] = [
@@ -88,15 +87,24 @@ const showRitualStage = computed(
 const ritualAct = computed(() => (phase.value === 'done' ? 'result' : 'preview'))
 
 const ritualNewCount = computed(() => preview.value?.newCount ?? 0)
-const ritualExistingCount = computed(() => preview.value?.duplicateCount ?? 0)
+/** 重复：完成态取 report；封箱幕取预览库内+批内重复 */
+const ritualExistingCount = computed(() => {
+  if (phase.value === 'done' && importReport.value) {
+    return importReport.value.duplicateCount
+  }
+  return (preview.value?.duplicateCount ?? 0) + (preview.value?.withinBatchDuplicateCount ?? 0)
+})
+/** 无法识别：完成态取 failedCount（含 parse skipped）；封箱幕取 unrecognized+skipped */
 const ritualUnrecognizedCount = computed(() => {
+  if (phase.value === 'done' && importReport.value) {
+    return importReport.value.failedCount
+  }
   const fromPreview = preview.value?.unrecognizedCount ?? 0
   const counts = aggregateSkippedByReason(parseAccumulator.value.skipped)
   let skipped = fromPreview
   for (const reason of SKIP_REASON_ORDER) {
     skipped += counts[reason] ?? 0
   }
-  skipped += preview.value?.withinBatchDuplicateCount ?? 0
   return skipped
 })
 
@@ -148,10 +156,6 @@ function onDragLeave(): void {
   dragActive.value = false
 }
 
-function handleCancelPreview(): void {
-  cancelToIdle()
-}
-
 async function openBookmarkManager(): Promise<void> {
   await openChromeBookmarkManager()
 }
@@ -168,27 +172,20 @@ const unboxLabels = computed<ImportUnboxRitualLabels>(() => ({
   titleAnimating: t('import_unbox_title_animating'),
   titleAnimatingWithFails: t('import_unbox_title_animating_with_fails'),
   titleSettled: t('import_unbox_title_settled'),
-  titleSettledWithFails: failCount => t('import_unbox_title_settled_with_fails', [failCount]),
   titleUndone: t('import_unbox_title_undone'),
   skip: t('import_unbox_skip'),
   statusUndone: t('import_unbox_status_undone'),
   shelvedCount: count => t('import_unbox_shelved_count', [count]),
   undoneCount: count => t('import_unbox_undone_count', [count]),
-  failedCount: count => t('import_unbox_failed_count', [count]),
-  shelfTitle: t('import_unbox_shelf_title'),
-  shelfCount: count => t('import_unbox_shelf_count', [count]),
+  failedBoth: (total, dup, unrec) => t('import_unbox_result_failed_both', [total, dup, unrec]),
+  failedDupOnly: (total, dup) => t('import_unbox_result_failed_dup_only', [total, dup]),
+  failedUnrecOnly: (total, unrec) => t('import_unbox_result_failed_unrec_only', [total, unrec]),
+  failReasonEmptyName: t('import_unbox_fail_reason_empty_name'),
+  failReasonTooLargeName: t('import_unbox_fail_reason_too_large_name'),
   failTagAria: t('import_unbox_fail_tag_aria'),
   failDrawerTitle: t('import_unbox_fail_drawer_title'),
   failDrawerClose: t('import_unbox_fail_drawer_close'),
-  undo: t('import_unbox_undo'),
-  confirmImport: count => t('import_confirm', [count]),
-  confirmDisabledReason:
-    ritualNewCount.value === 0 && ritualExistingCount.value > 0
-      ? t('import_unbox_confirm_disabled_all_existing', [String(ritualExistingCount.value)])
-      : t('import_unbox_confirm_disabled_reason'),
-  waybillNew: count => t('import_unbox_waybill_new', [count]),
-  waybillExisting: count => t('import_unbox_waybill_existing', [count]),
-  waybillUnrecognized: count => t('import_unbox_waybill_unrecognized', [count])
+  undo: t('import_unbox_undo')
 }))
 
 async function handleUnboxUndo(): Promise<void> {
@@ -337,23 +334,7 @@ async function handleUnboxUndo(): Promise<void> {
       </template>
     </div>
 
-    <!-- 底栏恒在：选文件/忙态占位与封箱取消/完成关闭同高，弹窗外壳零跳变 -->
-    <template #actions>
-      <div class="import-highlights-actions" data-testid="import-highlights-actions">
-        <AppButton
-          v-if="phase === 'preview'"
-          type="button"
-          variant="text"
-          @click="handleCancelPreview"
-        >
-          {{ t('import_cancel') }}
-        </AppButton>
-        <AppButton v-else-if="phase === 'done'" type="button" @click="handleModalClose">
-          {{ t('import_close') }}
-        </AppButton>
-        <span v-else class="import-highlights-actions__spacer" aria-hidden="true" />
-      </div>
-    </template>
+    <!-- 关闭入口只留右上 X；禁底栏取消/关闭重复 -->
   </AppModal>
 </template>
 
@@ -430,23 +411,6 @@ async function handleUnboxUndo(): Promise<void> {
   min-height: 0;
   height: 100%;
   box-sizing: border-box;
-}
-
-.import-highlights-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  min-height: 40px;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.import-highlights-actions__spacer {
-  display: block;
-  width: 1px;
-  height: 40px;
-  visibility: hidden;
-  pointer-events: none;
 }
 
 .import-highlights-lead {

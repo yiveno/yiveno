@@ -196,6 +196,7 @@ function onComposerKeydown(event: KeyboardEvent): void {
     :open="open"
     :title="title"
     :loading="saving"
+    :show-close-button="!saving"
     :close-on-escape="!discardConfirmOpen"
     @close="handleClose"
   >
@@ -230,9 +231,7 @@ function onComposerKeydown(event: KeyboardEvent): void {
     </div>
 
     <template #actions>
-      <AppButton type="button" variant="outlined" :disabled="saving" @click="handleClose">
-        {{ t('common_cancel') }}
-      </AppButton>
+      <!-- 关闭入口只留右上 X；底栏仅保留主操作保存 -->
       <AppButton
         type="button"
         variant="filled"

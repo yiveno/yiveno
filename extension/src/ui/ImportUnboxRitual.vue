@@ -9,6 +9,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { ImportFailureEntry } from '@/application/import/import-types'
 import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
 import {
+  formatImportUnboxFooterFailLabel,
   formatImportUnboxFailureLine,
   formatImportUnboxOwnerPrintLabel,
   resolveImportUnboxOwnerInitial,
@@ -17,6 +18,8 @@ import {
   type ImportUnboxFailureItem,
   type ImportUnboxRitualLabels
 } from '@/ui/import-unbox-ritual-meta'
+import AppIcon from '@/ui/icons/AppIcon.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
 import {
   applyImportUnboxPreviewSealed,
   applyImportUnboxSettledVisual,
@@ -78,9 +81,6 @@ const svgRef = ref<SVGSVGElement | null>(null)
 const cubbiesLayerRef = ref<SVGGElement | null>(null)
 const flyingLayerRef = ref<SVGGElement | null>(null)
 const failedZoneRef = ref<SVGGElement | null>(null)
-const failedLabelRef = ref<SVGTextElement | null>(null)
-const shelfCounterRef = ref<SVGTextElement | null>(null)
-
 const visualState = ref<ImportUnboxRitualVisualState>('idle')
 const failDrawerOpen = ref(false)
 const cubbiesReady = ref(false)
@@ -143,30 +143,45 @@ watch(
 
 const isPreview = computed(() => props.act === 'preview')
 const resultCount = computed(() => (isPreview.value ? props.newCount : props.importedCount))
-const previewFailCount = computed(() =>
-  isPreview.value ? props.unrecognizedCount : props.failedCount
+/** 底栏失败分：重复 + 无法识别；舞台失败摞仍看 failedCount / unrecognized */
+const footerDuplicateCount = computed(() => props.existingCount)
+const footerUnrecognizedCount = computed(() =>
+  isPreview.value ? props.unrecognizedCount : Math.max(props.failedCount, props.unrecognizedCount)
 )
+const footerFailTotal = computed(() => footerDuplicateCount.value + footerUnrecognizedCount.value)
 
 const sampling = computed(() => resolveImportUnboxSampling(resultCount.value))
+
+function localizeFailReason(reason: string): string {
+  if (reason === 'empty') return props.labels.failReasonEmptyName
+  if (reason === 'too_large') return props.labels.failReasonTooLargeName
+  return reason
+}
 
 const failureItems = computed<ImportUnboxFailureItem[]>(() => {
   return props.failures.map((f, i) => ({
     line: formatImportUnboxFailureLine(f.path, i),
-    reason: f.reason
+    reason: localizeFailReason(f.reason)
   }))
 })
 
+/** 底栏失败：失败 M 条（重复 X、无法识别 Y）；M=0 不渲染 */
+const failFooterLabel = computed(() =>
+  formatImportUnboxFooterFailLabel(
+    footerDuplicateCount.value,
+    footerUnrecognizedCount.value,
+    props.labels
+  )
+)
+
 const isUndoing = computed(() => visualState.value === 'undoing')
 const isUndone = computed(() => visualState.value === 'undone')
-const hasFailures = computed(
-  () => previewFailCount.value > 0 && !isUndone.value && !isUndoing.value
+const showFailFooter = computed(
+  () => footerFailTotal.value > 0 && !isUndone.value && !isUndoing.value && !!failFooterLabel.value
 )
 const isAnimating = computed(() => visualState.value === 'animating')
 /** 上架或倒放进行中均可跳过 */
 const showSkip = computed(() => isAnimating.value || isUndoing.value)
-/** 封箱幕：无可新增时底栏明示原因（无「导入 N 条」确认钮） */
-const showSealedBlockedHint = computed(() => isPreview.value && props.newCount <= 0)
-
 const activeTitle = computed(() => {
   if (isPreview.value) return props.labels.titlePreview
   if (isUndone.value || isUndoing.value) return props.labels.titleUndone
@@ -179,14 +194,18 @@ const activeTitle = computed(() => {
   return props.labels.titleSettled
 })
 
-const countLabel = computed(() => {
-  const n = String(props.importedCount)
-  return isUndone.value || isUndoing.value
-    ? props.labels.undoneCount(n)
-    : props.labels.shelvedCount(n)
+/** 底栏成功行：预览用新增数；结果用已上架数；撤销另句 */
+const successCountLabel = computed(() => {
+  if (isUndone.value || isUndoing.value) {
+    return props.labels.undoneCount(String(props.importedCount))
+  }
+  const n = isPreview.value ? props.newCount : props.importedCount
+  return props.labels.shelvedCount(String(n))
 })
 
-const failBtnLabel = computed(() => props.labels.failedCount(String(previewFailCount.value)))
+const showSuccessFooter = computed(() => !isUndone.value && !isUndoing.value)
+const showUndoneFooter = computed(() => isUndone.value || isUndoing.value)
+
 const notesBtnLabel = computed(() => {
   const fn = props.labels.notesCount
   if (!fn || props.notesCount <= 0) return ''
@@ -194,34 +213,8 @@ const notesBtnLabel = computed(() => {
 })
 const showNotesCount = computed(() => props.notesCount > 0 && !!props.labels.notesCount)
 
-const waybillLines = computed(() => {
-  const lines: Array<{ key: string; text: string; tone: 'new' | 'existing' | 'fail' }> = []
-  if (props.newCount > 0) {
-    lines.push({
-      key: 'new',
-      text: props.labels.waybillNew(String(props.newCount)),
-      tone: 'new'
-    })
-  }
-  if (props.existingCount > 0) {
-    lines.push({
-      key: 'existing',
-      text: props.labels.waybillExisting(String(props.existingCount)),
-      tone: 'existing'
-    })
-  }
-  if (props.unrecognizedCount > 0) {
-    lines.push({
-      key: 'fail',
-      text: props.labels.waybillUnrecognized(String(props.unrecognizedCount)),
-      tone: 'fail'
-    })
-  }
-  return lines
-})
-
 const canOpenFailDrawer = computed(
-  () => hasFailures.value && props.failures.length > 0 && !isPreview.value
+  () => showFailFooter.value && props.failures.length > 0 && !isPreview.value
 )
 
 function clearRuntime(): void {
@@ -275,26 +268,14 @@ function buildHost(): ImportUnboxPlayHost {
   }
 }
 
+/** 失败摞显隐 + 明细抽屉门禁（货架顶无数字；计数只在底栏） */
 function syncChrome(): void {
-  const shelf = shelfCounterRef.value
-  const shelfN =
-    isUndone.value || isUndoing.value
-      ? 0
-      : isPreview.value
-        ? props.existingCount
-        : props.importedCount
-  if (shelf) {
-    shelf.textContent = props.labels.shelfCount(String(shelfN))
-  }
-  const failLabel = failedLabelRef.value
-  if (failLabel) {
-    failLabel.textContent = props.labels.failedCount(String(previewFailCount.value))
-  }
   const zone = failedZoneRef.value
+  const failStackCount = isPreview.value ? props.unrecognizedCount : props.failedCount
   if (zone) {
-    zone.style.display = previewFailCount.value > 0 ? '' : 'none'
+    zone.style.display = failStackCount > 0 ? '' : 'none'
   }
-  if (!hasFailures.value) {
+  if (!canOpenFailDrawer.value) {
     failDrawerOpen.value = false
   }
 }
@@ -390,13 +371,6 @@ function toggleFailDrawer(): void {
   if (!canOpenFailDrawer.value) return
   failDrawerOpen.value = !failDrawerOpen.value
   emit('toggleFailures', failDrawerOpen.value)
-}
-
-function onFailTagKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Enter' || event.key === ' ') {
-    event.preventDefault()
-    toggleFailDrawer()
-  }
 }
 
 function handleUndoClick(): void {
@@ -625,7 +599,33 @@ onBeforeUnmount(() => {
           <!-- 书架落地投影 -->
           <ellipse cx="382" cy="197" rx="78" ry="6.5" fill="url(#iur-ground-grad)" opacity="0.82" />
 
-          <!-- 书架主柜体 -->
+          <!--
+            支脚：柜底左右对称（距左右缘 ≈ 宽 8%）；上宽下窄、底圆角 2；
+            先于柜体绘制，柜底遮住顶端 2px 形成连接；落在既有留白，不改 viewBox / 落点。
+            柜：x306 w152 → 底 y196；脚高 11、宽 14、inset 12。
+          -->
+          <g data-testid="import-unbox-shelf-feet" aria-hidden="true">
+            <path
+              data-testid="import-unbox-shelf-foot-left"
+              data-part="shelf-foot-left"
+              d="M 318 194 L 332 194 L 330 203 Q 330 205 328 205 L 322 205 Q 320 205 320 203 Z"
+              fill="var(--epr-shelf-foot)"
+              stroke="var(--epr-shelf-stroke)"
+              stroke-width="1"
+              stroke-linejoin="round"
+            />
+            <path
+              data-testid="import-unbox-shelf-foot-right"
+              data-part="shelf-foot-right"
+              d="M 432 194 L 446 194 L 444 203 Q 444 205 442 205 L 436 205 Q 434 205 434 203 Z"
+              fill="var(--epr-shelf-foot)"
+              stroke="var(--epr-shelf-stroke)"
+              stroke-width="1"
+              stroke-linejoin="round"
+            />
+          </g>
+
+          <!-- 书架主柜体（压住支脚顶端 2px） -->
           <rect
             x="306"
             y="24"
@@ -686,10 +686,6 @@ onBeforeUnmount(() => {
             </foreignObject>
             <text x="332" y="40.5" class="iur-shelf-brand-wordmark">Yiveno</text>
           </g>
-          <text x="382" y="40" class="iur-shelf-title">{{ labels.shelfTitle }}</text>
-          <text ref="shelfCounterRef" x="449" y="39.5" text-anchor="end" class="iur-shelf-meta">
-            128 条
-          </text>
 
           <!-- 3 层 × 4 格书架格口（由脚本注入 12 个格位与卡脊层） -->
           <g id="shelf-cubbies-layer" ref="cubbiesLayerRef"></g>
@@ -1259,142 +1255,77 @@ onBeforeUnmount(() => {
             </g>
           </g>
 
-          <!-- 诚实纸签标签：3 条没能导入 -->
-          <g
-            data-part="failed-tag"
-            class="iur-anim iur-fail-tag"
-            role="button"
-            tabindex="0"
-            :aria-label="labels.failTagAria"
-            @click.stop="toggleFailDrawer"
-            @keydown="onFailTagKeydown"
-          >
-            <line
-              x1="244"
-              y1="201"
-              x2="244"
-              y2="210"
-              stroke="var(--epr-danger-border)"
-              stroke-width="1"
-            />
-            <rect
-              x="197"
-              y="210"
-              width="94"
-              height="23"
-              rx="6"
-              fill="var(--epr-danger-bg)"
-              stroke="var(--epr-danger-border)"
-              stroke-width="1"
-            />
-            <circle cx="209.5" cy="221.5" r="2.6" fill="var(--epr-danger)" />
-            <text ref="failedLabelRef" x="217" y="224.8" class="iur-fail-tag-text"></text>
-          </g>
+          <!-- 失败文案只在底栏出现一次；舞台仅保留失败摞视觉 -->
         </g>
 
         <!-- ═══════ 成批飞出的划重点卡片层（由箱口裁切平滑涌出） ═══════ -->
         <g id="flying-slips-layer" ref="flyingLayerRef" clip-path="url(#iur-emerge-clip)"></g>
-
-        <!-- 预览状态标签：落在箱子下方，不遮挡箱体（新增 / 重复 / 无法识别；0 不渲染） -->
-        <g
-          v-if="isPreview && waybillLines.length > 0"
-          data-part="waybill"
-          class="iur-waybill"
-          data-testid="import-unbox-waybill"
-        >
-          <rect
-            x="72"
-            y="204"
-            width="108"
-            :height="14 + waybillLines.length * 12"
-            rx="4"
-            fill="var(--epr-slip-bg)"
-            stroke="var(--epr-slip-stroke)"
-            stroke-width="1"
-          />
-          <text
-            v-for="(line, index) in waybillLines"
-            :key="line.key"
-            x="80"
-            :y="218 + index * 12"
-            class="iur-waybill-line"
-            :class="{
-              'iur-waybill-line--muted': line.tone === 'existing',
-              'iur-waybill-line--danger': line.tone === 'fail'
-            }"
-          >
-            {{ line.text }}
-          </text>
-        </g>
+        <!-- 结果文案统一底栏；箱下状态标签已移除 -->
       </svg>
     </div>
 
     <footer class="import-unbox-ritual__footer">
       <div class="import-unbox-ritual__counts">
-        <button
-          v-if="!isPreview"
-          type="button"
-          class="import-unbox-ritual__count-btn"
-          :class="{ 'import-unbox-ritual__count-btn--undone': isUndone || isUndoing }"
+        <!-- 成功绿 · 失败红；失败为 0 只显成功行 -->
+        <span
+          v-if="showUndoneFooter"
+          class="import-unbox-ritual__status import-unbox-ritual__status--undone"
           data-testid="import-unbox-ritual-count"
         >
-          <svg
-            class="import-unbox-ritual__count-icon"
-            viewBox="0 0 16 16"
-            fill="none"
-            aria-hidden="true"
+          {{ successCountLabel }}
+        </span>
+        <template v-else-if="showSuccessFooter">
+          <span
+            class="import-unbox-ritual__status import-unbox-ritual__status--ok"
+            data-testid="import-unbox-ritual-count"
           >
-            <path
-              d="M3.2 8.4L6.4 11.5L12.8 4.8"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-          <span>{{ countLabel }}</span>
-        </button>
+            {{ successCountLabel }}
+          </span>
+          <span v-if="showFailFooter" class="import-unbox-ritual__status-sep" aria-hidden="true">
+            ·
+          </span>
+          <button
+            v-if="showFailFooter && canOpenFailDrawer"
+            type="button"
+            class="import-unbox-ritual__fail-summary"
+            data-testid="import-unbox-ritual-fail"
+            :aria-expanded="failDrawerOpen"
+            :aria-label="labels.failTagAria"
+            aria-controls="import-unbox-fail-drawer"
+            @click="toggleFailDrawer"
+          >
+            {{ failFooterLabel }}
+          </button>
+          <span
+            v-else-if="showFailFooter"
+            class="import-unbox-ritual__fail-summary"
+            data-testid="import-unbox-ritual-fail"
+          >
+            {{ failFooterLabel }}
+          </span>
+        </template>
 
         <span
-          v-if="showSealedBlockedHint"
-          class="import-unbox-ritual__confirm-hint"
-          data-testid="import-unbox-confirm-disabled-reason"
-        >
-          {{ labels.confirmDisabledReason }}
-        </span>
-
-        <button
           v-if="showNotesCount && !isPreview"
-          type="button"
-          class="import-unbox-ritual__notes-btn"
+          class="import-unbox-ritual__status import-unbox-ritual__status--muted"
           data-testid="import-unbox-ritual-notes"
         >
-          <span>{{ notesBtnLabel }}</span>
-        </button>
-
-        <button
-          v-if="hasFailures"
-          type="button"
-          class="import-unbox-ritual__fail-btn"
-          data-testid="import-unbox-ritual-fail"
-          :aria-expanded="failDrawerOpen"
-          aria-controls="import-unbox-fail-drawer"
-          @click="toggleFailDrawer"
-        >
-          <span>{{ failBtnLabel }}</span>
-        </button>
+          {{ notesBtnLabel }}
+        </span>
       </div>
 
       <div class="import-unbox-ritual__actions">
-        <button
+        <AppIconButton
           v-if="showUndo && !isPreview && !isUndone && !isUndoing"
           type="button"
-          class="import-unbox-ritual__undo-btn"
+          class="import-unbox-ritual__undo-icon"
           data-testid="import-unbox-ritual-undo"
+          :title="labels.undo"
+          :aria-label="labels.undo"
           @click="handleUndoClick"
         >
-          {{ labels.undo }}
-        </button>
+          <AppIcon name="undo" size="18px" />
+        </AppIconButton>
       </div>
     </footer>
 
@@ -1589,12 +1520,6 @@ onBeforeUnmount(() => {
   transform-origin: 244px 197px;
 }
 
-.iur-fail-tag {
-  transform-box: view-box;
-  transform-origin: 244px 220px;
-  cursor: pointer;
-}
-
 .iur-shelf-settle {
   transform-box: view-box;
   transform-origin: 382px 196px;
@@ -1640,187 +1565,93 @@ onBeforeUnmount(() => {
   letter-spacing: 0.02em;
 }
 
-.iur-shelf-title {
-  fill: var(--epr-muted);
-  font-size: var(--text-parcel-wb-mono-strong);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
-.iur-shelf-meta {
-  fill: var(--epr-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-parcel-wb-mono-strong);
-  font-variant-numeric: tabular-nums;
-}
-
-.iur-fail-tag-text {
-  fill: var(--epr-danger);
-  font-size: var(--text-caption);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-/* 结果先行底栏：t = 0ms 即清晰呈现并可点击，绝不阻塞 */
+/* 底栏：成功/失败同口径文案；与撤销 icon 上下居中对齐 */
 .import-unbox-ritual__footer {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-xs) var(--space-sm);
-  padding: var(--space-sm);
+  gap: var(--space-sm);
+  min-height: calc(36px + 2 * var(--space-sm));
+  padding: var(--space-sm) var(--space-md);
   border-top: 1px solid var(--epr-border);
   background: var(--epr-bg);
+  box-sizing: border-box;
 }
 
 .import-unbox-ritual__counts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-parcel-gap);
+  gap: var(--space-xs) var(--space-sm);
   min-width: 0;
+  min-height: 36px;
 }
 
-.import-unbox-ritual__count-btn {
-  position: relative;
-  height: 1.875rem;
-  padding: 0 var(--space-sm);
-  border: 1px solid color-mix(in srgb, var(--epr-accent) 34%, var(--epr-border));
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--epr-accent) 13%, transparent);
+.import-unbox-ritual__status {
+  font: 600 var(--text-body) / 1.3 var(--font-sans);
+  font-variant-numeric: tabular-nums;
   color: var(--epr-fg);
-  font: 600 var(--text-body)/1 var(--font-sans);
-  font-variant-numeric: tabular-nums;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-parcel-gap);
-  cursor: pointer;
-  transition:
-    background-color var(--motion-duration-fast) var(--motion-easing-standard),
-    border-color var(--motion-duration-fast) var(--motion-easing-standard),
-    opacity var(--motion-duration-fast) var(--motion-easing-standard);
+  line-height: 36px;
 }
 
-.import-unbox-ritual__count-btn:hover {
-  background: color-mix(in srgb, var(--epr-accent) 20%, transparent);
-  border-color: var(--epr-accent);
-}
-
-.import-unbox-ritual__count-btn--undone {
-  border-color: var(--epr-border);
-  background: var(--epr-bg);
-  color: var(--epr-muted);
-}
-
-.import-unbox-ritual__confirm-hint {
-  font-size: var(--text-caption);
-  color: var(--epr-muted);
-  line-height: 1.3;
-}
-
-.import-unbox-ritual__notes-btn {
-  height: 1.875rem;
-  padding: 0 var(--space-parcel-gap);
-  border: 1px solid var(--epr-border);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--epr-fg);
-  font: 600 var(--text-caption)/1 var(--font-sans);
-  font-variant-numeric: tabular-nums;
-}
-
-.iur-waybill-line {
-  fill: var(--epr-fg);
-  font-size: var(--text-parcel-meta);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.iur-waybill-line--muted {
-  fill: var(--epr-muted);
-  font-weight: 500;
-}
-
-.iur-waybill-line--danger {
-  fill: var(--epr-danger);
-}
-
-.import-unbox-ritual__count-icon {
-  width: 14px;
-  height: 14px;
-  flex: none;
+/* 成功上架：绿色语义（跟 accent / sage） */
+.import-unbox-ritual__status--ok {
   color: var(--epr-accent);
 }
 
-.import-unbox-ritual__count-btn--undone .import-unbox-ritual__count-icon {
+.import-unbox-ritual__status--undone,
+.import-unbox-ritual__status--muted {
   color: var(--epr-muted);
+  font-weight: 500;
 }
 
-.import-unbox-ritual__fail-btn {
-  height: 1.875rem;
-  padding: 0 var(--space-parcel-gap);
-  border: 1px solid var(--epr-danger-border);
-  border-radius: var(--radius-sm);
-  background: var(--epr-danger-bg);
+.import-unbox-ritual__status-sep {
+  color: var(--epr-muted);
+  font: 600 var(--text-body) / 1.3 var(--font-sans);
+  line-height: 36px;
+}
+
+/* 失败：红色语义；字号/行高与成功同行，便于与撤销 icon 居中 */
+.import-unbox-ritual__fail-summary {
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
   color: var(--epr-danger);
-  font: 600 var(--text-caption)/1 var(--font-sans);
+  font: 600 var(--text-body) / 1.3 var(--font-sans);
   font-variant-numeric: tabular-nums;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3xs);
+  line-height: 36px;
+  text-align: start;
+}
+
+button.import-unbox-ritual__fail-summary {
   cursor: pointer;
-  transition:
-    opacity var(--motion-duration-fast) var(--motion-easing-standard),
-    border-color var(--motion-duration-fast) var(--motion-easing-standard);
 }
 
-.import-unbox-ritual__fail-btn:hover {
-  border-color: var(--epr-danger);
-}
-
-.import-unbox-ritual__fail-btn[hidden] {
-  display: none;
+button.import-unbox-ritual__fail-summary:hover {
+  text-decoration: underline;
 }
 
 .import-unbox-ritual__actions {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-parcel-gap);
   flex: none;
+  min-height: 36px;
 }
 
-.import-unbox-ritual__undo-btn {
-  height: 1.875rem;
-  padding: 0 var(--space-parcel-btn-x);
-  border: 1px solid var(--epr-border-strong);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--epr-fg);
-  font: 500 var(--text-caption)/1 var(--font-sans);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3xs);
-  transition:
-    background-color var(--motion-duration-fast) var(--motion-easing-standard),
-    border-color var(--motion-duration-fast) var(--motion-easing-standard),
-    color var(--motion-duration-fast) var(--motion-easing-standard);
+.import-unbox-ritual__undo-icon {
+  --app-icon-button-size: 36px;
 }
 
-.import-unbox-ritual__undo-btn:hover {
-  background: color-mix(in srgb, var(--epr-fg) 6%, transparent);
-  border-color: var(--epr-fg);
-}
-
-.import-unbox-ritual__undo-btn[hidden] {
-  display: none;
-}
-
-/* 诚实失败清单（点击「3 条没能导入」可随时展开核对，不阻塞） */
+/* 失败明细：浅色警示底（禁黑底）；舞台失败文案不重复） */
 .import-unbox-ritual__fail-drawer {
-  border-top: 1px solid var(--epr-danger-border);
-  background: var(--epr-danger-bg);
-  padding: var(--space-sm);
+  border-top: 1px solid color-mix(in srgb, var(--epr-danger) 28%, var(--epr-border));
+  background: color-mix(in srgb, var(--epr-danger) 12%, var(--surface-card));
+  padding: var(--space-sm) var(--space-md);
   display: grid;
   gap: var(--space-parcel-gap);
 }
@@ -1946,10 +1777,7 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .import-unbox-ritual__dot,
-  .import-unbox-ritual__skip,
-  .import-unbox-ritual__count-btn,
-  .import-unbox-ritual__fail-btn,
-  .import-unbox-ritual__undo-btn {
+  .import-unbox-ritual__skip {
     transition: none;
   }
 }
