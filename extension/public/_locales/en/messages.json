@@ -5874,7 +5874,7 @@
     "message": "Ready to unbox"
   },
   "import_unbox_waybill_existing": {
-    "message": "Already in vault: $COUNT$",
+    "message": "Duplicates: $COUNT$",
     "placeholders": {
       "COUNT": {
         "content": "$1"

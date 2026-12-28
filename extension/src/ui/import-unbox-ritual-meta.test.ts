@@ -1,7 +1,16 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const tMock = vi.hoisted(() => vi.fn((key: string) => `t:${key}`))
+
+vi.mock('@/infrastructure/i18n/t', () => ({
+  t: (...args: unknown[]) => tMock(...(args as [string]))
+}))
 
 import {
   formatImportUnboxFailureLine,
+  formatImportUnboxOwnerPrintLabel,
+  resolveImportUnboxOwnerInitial,
+  resolveImportUnboxOwnerLabel,
   resolveImportUnboxSampling
 } from '@/ui/import-unbox-ritual-meta'
 
@@ -62,5 +71,32 @@ describe('formatImportUnboxFailureLine', () => {
     expect(formatImportUnboxFailureLine('very-long-filename-that-exceeds-limit.md', 0)).toMatch(
       /…$/
     )
+  })
+})
+
+describe('箱体用户标识解析', () => {
+  beforeEach(() => {
+    tMock.mockClear()
+    tMock.mockImplementation((key: string) => `t:${key}`)
+  })
+
+  it('resolveImportUnboxOwnerLabel：显示名 → 邮箱前缀 → 匿名', () => {
+    expect(resolveImportUnboxOwnerLabel({ displayName: 'Ada', email: 'ada@example.com' })).toBe(
+      'Ada'
+    )
+    expect(resolveImportUnboxOwnerLabel({ displayName: '  ', email: 'bob@x.io' })).toBe('bob')
+    expect(resolveImportUnboxOwnerLabel({ displayName: null, email: null })).toBe(
+      't:export_parcel_ritual_to_anonymous'
+    )
+    expect(tMock).toHaveBeenCalledWith('export_parcel_ritual_to_anonymous')
+  })
+
+  it('首字按码点；印刷字标截断', () => {
+    expect(resolveImportUnboxOwnerInitial('张三')).toBe('张')
+    expect(resolveImportUnboxOwnerInitial('Ada')).toBe('A')
+    expect(resolveImportUnboxOwnerInitial('')).toBe('?')
+    expect(formatImportUnboxOwnerPrintLabel('Short')).toBe('Short')
+    expect(formatImportUnboxOwnerPrintLabel('abcdefghijklmnop')).toBe('abcdefghijklm…')
+    expect(formatImportUnboxOwnerPrintLabel('abcdefghijklmnop', 10)).toBe('abcdefghi…')
   })
 })

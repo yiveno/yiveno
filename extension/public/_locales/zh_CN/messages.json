@@ -5872,7 +5872,7 @@
     "message": "待拆箱上架"
   },
   "import_unbox_waybill_existing": {
-    "message": "库内已有 $COUNT$",
+    "message": "重复 $COUNT$",
     "placeholders": {
       "COUNT": {
         "content": "$1"

@@ -1,7 +1,10 @@
 /**
  * 导入拆箱上架：抽样 / 铰链矩阵 / 书架格位 / 闭集文案类型。
  * 动画固定预算 ≤ 2.5s；真实 N/M 只驱动计数与抽样规模，不拉长时长。
+ * 箱体正面 = 用户标识；货架顶 = Yiveno logo（导出包裹仍箱体 Yiveno + 面单收件人）。
  */
+
+import { resolveExportParcelRecipientName } from '@/ui/export-parcel-ritual-meta'
 
 /** 宿主经 t() 注入的闭集文案（禁组件内硬编码产品句） */
 export type ImportUnboxRitualLabels = {
@@ -199,4 +202,36 @@ export function formatImportUnboxFailureLine(path: string, index: number): strin
     return base
   }
   return `${base.slice(0, 21)}…`
+}
+
+/**
+ * 箱体正面用户名：显示名 → 邮箱前缀 → 匿名（与导出面单收件人同源解析）。
+ */
+export function resolveImportUnboxOwnerLabel(input: {
+  displayName?: string | null
+  email?: string | null
+}): string {
+  return resolveExportParcelRecipientName(input)
+}
+
+/** 无头像时箱面首字（按码点；空 → ?）。 */
+export function resolveImportUnboxOwnerInitial(label: string): string {
+  const trimmed = label.trim()
+  if (!trimmed) {
+    return '?'
+  }
+  return [...trimmed][0] ?? '?'
+}
+
+/** 箱面印刷用户名截断（仿射面窄；尽量完整可见，超出加省略）。 */
+export function formatImportUnboxOwnerPrintLabel(label: string, maxChars = 14): string {
+  const trimmed = label.trim()
+  if (!trimmed) {
+    return '?'
+  }
+  const chars = [...trimmed]
+  if (chars.length <= maxChars) {
+    return trimmed
+  }
+  return `${chars.slice(0, Math.max(1, maxChars - 1)).join('')}…`
 }

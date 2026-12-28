@@ -126,10 +126,86 @@ describe('ImportUnboxRitual 契约', () => {
     expect(parcelCss).toContain('--epr-danger')
   })
 
+  it('舞台修正：状态标签在箱子下方；无桌面地面线', () => {
+    expect(vue).not.toContain('epr-desk-line')
+    expect(vue).not.toContain('统一桌面水平基准线')
+    const waybillBlock = vue.match(
+      /data-testid="import-unbox-waybill"[\s\S]*?<\/g>\s*(?=<\/svg>)/
+    )?.[0]
+    expect(waybillBlock).toBeTruthy()
+    const rectY = Number(waybillBlock!.match(/<rect\s+x="72"\s+y="(\d+)"/)?.[1] ?? NaN)
+    // 箱体地面阴影约 cy=191；标签须在其下，不叠箱面
+    expect(rectY).toBeGreaterThanOrEqual(198)
+    const textY0 = Number(waybillBlock!.match(/:y="(\d+) \+ index \* 12"/)?.[1] ?? NaN)
+    expect(textY0).toBeGreaterThan(rectY)
+  })
+
+  it('标记语义：箱体正面用户标识；货架顶 logo+Yiveno 字标；导出包裹箱体 Yiveno+收件人不变', () => {
+    expect(vue).toContain('data-testid="import-unbox-owner-mark"')
+    expect(vue).toContain('data-testid="import-unbox-shelf-brand"')
+    expect(vue).toContain('resolveImportUnboxOwnerLabel')
+    expect(vue).toContain('iur-box-owner')
+    expect(vue).toContain('ownerPrintLabel')
+    expect(vue).toContain('iur-shelf-brand')
+    expect(vue).toContain('iur-shelf-brand-wordmark')
+    // 货架顶：logo 双图 + 字标文本「Yiveno」完整存在
+    const shelfBrand = vue.match(/data-testid="import-unbox-shelf-brand"[\s\S]*?<\/g>/)?.[0]
+    expect(shelfBrand).toBeTruthy()
+    expect(shelfBrand!).toContain('brandLogoLightUrl')
+    expect(shelfBrand!).toContain('brandLogoDarkUrl')
+    expect(shelfBrand!).toMatch(/>Yiveno</)
+    const ownerMarkBlock = vue.match(/data-testid="import-unbox-owner-mark"[\s\S]*?<\/g>/)?.[0]
+    expect(ownerMarkBlock).toBeTruthy()
+    expect(ownerMarkBlock!).not.toContain('YIVENO')
+    expect(ownerMarkBlock!).toContain('ownerPrintLabel')
+    expect(ownerMarkBlock!).toContain('iur-box-owner__avatar')
+    const exportVue = readFileSync(resolve(import.meta.dirname, 'ExportParcelRitual.vue'), 'utf8')
+    const exportMeta = readFileSync(
+      resolve(import.meta.dirname, 'export-parcel-ritual-meta.ts'),
+      'utf8'
+    )
+    expect(exportVue).toContain('epr-box-logo')
+    expect(exportVue).toMatch(/YIVENO/)
+    expect(exportMeta).toContain("fromValue: 'Yiveno'")
+    expect(exportMeta).toContain('resolveExportParcelRecipientName')
+  })
+
   it('运动直引 var(--motion-*)；窄面舞台固定 aspect', () => {
     expect(vue).toContain('var(--motion-duration-fast)')
     expect(vue).toContain('var(--motion-easing-standard)')
     expect(vue).toContain('aspect-ratio: 480 / 256')
     expect(vue).toContain('viewBox="0 0 480 256"')
+  })
+
+  it('弹窗四态同高：选文件/拆箱/完成/封箱共用固定舞台；超出内滚；底栏占位恒在', () => {
+    const logic = readFileSync(
+      resolve(import.meta.dirname, '../pages/vault/import-highlights-logic.ts'),
+      'utf8'
+    )
+    expect(logic).toContain("IMPORT_HIGHLIGHTS_STAGE_HEIGHT = '23rem'")
+    expect(modal).toContain('IMPORT_HIGHLIGHTS_STAGE_HEIGHT')
+    expect(modal).toContain('import-highlights-stage')
+    expect(modal).toContain('--import-highlights-stage-height')
+    expect(modal).toContain("phase === 'idle'")
+    expect(modal).toContain('showRitualStage')
+    expect(modal).toContain("ritualAct === 'preview'")
+    expect(modal).toContain("phase === 'done'")
+    expect(modal).toContain('import-highlights-actions')
+    expect(modal).toContain('import-highlights-actions__spacer')
+    expect(modal).toContain('import-highlights-meta')
+    expect(modal).toContain('import-highlights-meta__spacer')
+    const style = modal.match(/<style scoped>([\s\S]*?)<\/style>/)?.[1] ?? ''
+    expect(style).toMatch(/height:\s*var\(--import-highlights-stage-height\)/)
+    expect(style).toMatch(/min-height:\s*var\(--import-highlights-stage-height\)/)
+    expect(style).toMatch(/max-height:\s*var\(--import-highlights-stage-height\)/)
+    expect(style).toMatch(/overflow-y:\s*auto/)
+    // 四态高度同源：height === min-height === max-height（同一 CSS 变量）
+    const heightDecls = [
+      ...style.matchAll(/(?:^|\n)\s*(?:height|min-height|max-height):\s*([^;]+);/g)
+    ]
+      .map(m => (m[1] ?? '').trim())
+      .filter(v => v.includes('--import-highlights-stage-height'))
+    expect(heightDecls).toHaveLength(3)
+    expect(new Set(heightDecls).size).toBe(1)
   })
 })

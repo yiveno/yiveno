@@ -89,7 +89,7 @@ export function parseGenericHtmlImport(html: string, originPath: string): Import
   const title = extractTagContent(html, 'title')
   const sourceUrl = extractLinkRel(html, 'canonical') ?? extractMetaProperty(html, 'og:url')
   const text = extractBodyText(html)
-  if (!text || text.length > IMPORT_MAX_TEXT_CHARS) {
+  if (!text || text.length >= IMPORT_MAX_TEXT_CHARS) {
     return null
   }
   return {

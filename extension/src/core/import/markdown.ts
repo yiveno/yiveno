@@ -463,7 +463,7 @@ export function parseMarkdownImport(text: string, originPath: string): MarkdownI
 
   const structured = markdownBodyHasStructure(content)
   if (!structured) {
-    if (content.length > IMPORT_MAX_TEXT_CHARS) {
+    if (content.length >= IMPORT_MAX_TEXT_CHARS) {
       return { candidates: [], skipped: [{ path: originPath, reason: 'too_large' }] }
     }
     // 无结构：仍吃前五行 Source/来源
@@ -498,7 +498,7 @@ export function parseMarkdownImport(text: string, originPath: string): MarkdownI
     skipped.push({ path: `${originPath}#${emptyIdx + 1}`, reason: 'empty' })
   }
   for (const draft of drafts) {
-    if (draft.body.length > IMPORT_MAX_TEXT_CHARS) {
+    if (draft.body.length >= IMPORT_MAX_TEXT_CHARS) {
       skipped.push({ path: `${originPath}#${draft.originIndex + 1}`, reason: 'too_large' })
       continue
     }

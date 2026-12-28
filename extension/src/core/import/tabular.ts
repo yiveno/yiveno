@@ -161,7 +161,7 @@ function rowToCandidate(
     }
     text = parts.join('\n')
   }
-  if (text.length > IMPORT_MAX_TEXT_CHARS) {
+  if (text.length >= IMPORT_MAX_TEXT_CHARS) {
     return null
   }
   const tags = tagsRaw ? splitTags(tagsRaw) : []
@@ -298,7 +298,7 @@ function objectRowToCandidate(
     }
     text = parts.join('\n')
   }
-  if (text.length > IMPORT_MAX_TEXT_CHARS) {
+  if (text.length >= IMPORT_MAX_TEXT_CHARS) {
     return null
   }
   const tags = tagsField ? splitTags(tagsField) : []
@@ -333,7 +333,7 @@ export function parseJsonImport(text: string, originPath: string): ImportCandida
     const candidates: ImportCandidate[] = []
     parsed.forEach((s, i) => {
       const line = s.trim()
-      if (!line || line.length > IMPORT_MAX_TEXT_CHARS) {
+      if (!line || line.length >= IMPORT_MAX_TEXT_CHARS) {
         return
       }
       candidates.push({

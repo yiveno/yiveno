@@ -18,6 +18,7 @@ import {
   canConfirmImportPreview,
   createEmptyParseAccumulator,
   formatDetectedFormatsLabel,
+  mergeImportReportWithParseSkipped,
   resolvePhaseAfterFiles,
   type ImportHighlightsPhase,
   type ImportParseAccumulator
@@ -206,7 +207,10 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
         : await deps.commit(importCandidates.value, {
             fileName: importFileLabel.value || 'import'
           })
-      importReport.value = report
+      // Backup 跳过已在 commit 报告内；普通导入把 parse skipped 并入完成态失败摞
+      importReport.value = backup
+        ? report
+        : mergeImportReportWithParseSkipped(report, parseAccumulator.value.skipped)
       phase.value = 'done'
     } catch {
       phase.value = 'error'

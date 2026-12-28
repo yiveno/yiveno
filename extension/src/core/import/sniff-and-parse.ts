@@ -57,7 +57,7 @@ function pushCandidate(
     acc.skipped.push({ path, reason: reason === 'parse_error' ? reason : 'empty' })
     return
   }
-  if (candidate.text.length > IMPORT_MAX_TEXT_CHARS) {
+  if (candidate.text.length >= IMPORT_MAX_TEXT_CHARS) {
     acc.skipped.push({ path, reason: 'too_large' })
     return
   }

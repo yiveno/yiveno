@@ -82,6 +82,56 @@ describe('useImportHighlights', () => {
     expect(deps.undo).toHaveBeenCalledTimes(1)
   })
 
+  it('完成态：parse empty/too_large 并入失败摞（7 新增 + 2 失败）', async () => {
+    const candidates: ImportCandidate[] = Array.from({ length: 7 }, (_, i) => ({
+      text: `body ${i + 1}`,
+      tags: [],
+      originPath: `mixed.md#${i + 1}`,
+      dedupeKey: `k${i + 1}`,
+      title: `正常${i + 1}`
+    }))
+    const deps = baseDeps({
+      parseFile: vi.fn(async () => ({
+        kind: 'candidates' as const,
+        detectedFormat: 'markdown',
+        candidates,
+        skipped: [
+          { path: 'mixed.md#8', reason: 'empty' as const },
+          { path: 'mixed.md#9', reason: 'too_large' as const }
+        ]
+      })),
+      preview: vi.fn(async () => ({
+        newCount: 7,
+        duplicateCount: 0,
+        withinBatchDuplicateCount: 0,
+        sampleNewEntries: candidates.slice(0, 1).map(c => ({
+          text: c.text,
+          originPath: c.originPath,
+          title: c.title
+        }))
+      })),
+      commit: vi.fn(async () => ({
+        batchId: 'mixed-batch',
+        importedCount: 7,
+        duplicateCount: 0,
+        failedCount: 0,
+        failures: [],
+        noteOverflowCount: 0,
+        notesMergedCount: 0
+      })),
+      readFileBytes: vi.fn(async () => new Uint8Array([1]))
+    })
+    const flow = useImportHighlights(deps)
+    await flow.ingestFiles([makeFile('mixed.md')])
+    expect(flow.phase.value).toBe('done')
+    expect(flow.importReport.value?.importedCount).toBe(7)
+    expect(flow.importReport.value?.failedCount).toBe(2)
+    expect(flow.importReport.value?.failures).toEqual([
+      { path: 'mixed.md#8', reason: 'empty' },
+      { path: 'mixed.md#9', reason: 'too_large' }
+    ])
+  })
+
   it('bookmark_html 分支', async () => {
     const deps = baseDeps({
       parseFile: vi.fn(async () => ({

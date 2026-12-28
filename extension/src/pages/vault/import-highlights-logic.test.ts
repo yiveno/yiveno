@@ -7,6 +7,8 @@ import {
   createEmptyParseAccumulator,
   formatImportPreviewSampleLine,
   IMPORT_HIGHLIGHTS_FILE_ACCEPT,
+  IMPORT_HIGHLIGHTS_STAGE_HEIGHT,
+  mergeImportReportWithParseSkipped,
   resolvePhaseAfterFiles
 } from '@/pages/vault/import-highlights-logic'
 
@@ -14,6 +16,10 @@ describe('import-highlights-logic', () => {
   it('IMPORT_HIGHLIGHTS_FILE_ACCEPT：纯扩展名、无 MIME 斜杠', () => {
     expect(IMPORT_HIGHLIGHTS_FILE_ACCEPT).toBe('.zip,.md,.markdown,.txt,.csv,.json,.html,.htm')
     expect(IMPORT_HIGHLIGHTS_FILE_ACCEPT).not.toMatch(/\//u)
+  })
+
+  it('IMPORT_HIGHLIGHTS_STAGE_HEIGHT：四态固定舞台高度常量', () => {
+    expect(IMPORT_HIGHLIGHTS_STAGE_HEIGHT).toBe('23rem')
   })
 
   it('多文件全读失败 → error', () => {
@@ -92,5 +98,29 @@ describe('import-highlights-logic', () => {
         originPath: 'x.md'
       })
     ).toBe('first line')
+  })
+
+  it('完成态：parse skipped 并入失败计数与明细', () => {
+    const merged = mergeImportReportWithParseSkipped(
+      {
+        batchId: 'b1',
+        importedCount: 7,
+        duplicateCount: 0,
+        failedCount: 0,
+        failures: [],
+        noteOverflowCount: 0,
+        notesMergedCount: 0
+      },
+      [
+        { path: 'mixed.md#8', reason: 'empty' },
+        { path: 'mixed.md#9', reason: 'too_large' }
+      ]
+    )
+    expect(merged.importedCount).toBe(7)
+    expect(merged.failedCount).toBe(2)
+    expect(merged.failures).toEqual([
+      { path: 'mixed.md#8', reason: 'empty' },
+      { path: 'mixed.md#9', reason: 'too_large' }
+    ])
   })
 })

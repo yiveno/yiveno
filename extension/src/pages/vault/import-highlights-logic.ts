@@ -1,4 +1,8 @@
-import type { ImportPreviewResult } from '@/application/import/import-types'
+import type {
+  ImportFailureEntry,
+  ImportPreviewResult,
+  ImportReport
+} from '@/application/import/import-types'
 import type {
   ImportCandidate,
   ImportParseResult,
@@ -157,6 +161,34 @@ export function canConfirmImportPreview(preview: ImportPreviewResult | null): bo
   return preview != null && preview.newCount > 0
 }
 
+/**
+ * 完成态失败摞：解析 skipped（empty / too_large 等）并入落库 report，
+ * 失败>0 时计数入口与可展开明细必现；不静默丢空节/超长节。
+ */
+export function mergeImportReportWithParseSkipped(
+  report: ImportReport,
+  skipped: readonly ImportSkippedEntry[]
+): ImportReport {
+  if (skipped.length === 0) {
+    return report
+  }
+  const parseFailures: ImportFailureEntry[] = skipped.map(entry => ({
+    path: entry.path,
+    reason: entry.reason
+  }))
+  return {
+    ...report,
+    failedCount: report.failedCount + skipped.length,
+    failures: [...parseFailures, ...report.failures]
+  }
+}
+
 /** macOS 文件面板：仅扩展名，勿混 MIME（UTI 过滤会丢扩展名项）。 */
 export const IMPORT_HIGHLIGHTS_FILE_ACCEPT =
   '.zip,.md,.markdown,.txt,.csv,.json,.html,.htm' as const
+
+/**
+ * 导入弹窗舞台固定高度（选文件 / 拆箱 / 完成 / 封箱四态共用）。
+ * 与 Modal CSS `--import-highlights-stage-height` 同源；内容超出舞台内滚，不撑高弹窗。
+ */
+export const IMPORT_HIGHLIGHTS_STAGE_HEIGHT = '23rem' as const

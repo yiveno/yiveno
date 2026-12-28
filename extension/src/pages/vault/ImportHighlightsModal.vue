@@ -11,7 +11,8 @@ import { focusOrOpenSettingsTab } from '@/infrastructure/browser/extension-tab'
 import { t } from '@/infrastructure/i18n/t'
 import {
   aggregateSkippedByReason,
-  IMPORT_HIGHLIGHTS_FILE_ACCEPT
+  IMPORT_HIGHLIGHTS_FILE_ACCEPT,
+  IMPORT_HIGHLIGHTS_STAGE_HEIGHT
 } from '@/pages/vault/import-highlights-logic'
 import { useImportHighlights } from '@/pages/vault/use-import-highlights'
 import AppButton from '@/ui/AppButton.vue'
@@ -218,7 +219,11 @@ async function handleUnboxUndo(): Promise<void> {
       @change="onFileInputChange"
     />
 
-    <div class="import-highlights-stage">
+    <div
+      class="import-highlights-stage"
+      data-testid="import-highlights-stage"
+      :style="{ '--import-highlights-stage-height': IMPORT_HIGHLIGHTS_STAGE_HEIGHT }"
+    >
       <template v-if="phase === 'idle'">
         <div
           class="import-highlights-dropzone"
@@ -252,9 +257,33 @@ async function handleUnboxUndo(): Promise<void> {
       </template>
 
       <template v-else-if="showRitualStage">
-        <p v-if="ritualAct === 'preview'" class="import-highlights-format">
-          {{ t('import_preview_format', [detectedFormatLabel]) }}
-        </p>
+        <!-- 元信息条恒高：封箱格式 / 撤销结果切换零位移 -->
+        <div class="import-highlights-meta" aria-live="polite">
+          <p v-if="ritualAct === 'preview'" class="import-highlights-format">
+            {{ t('import_preview_format', [detectedFormatLabel]) }}
+          </p>
+          <p v-else-if="undoFailed && undoErrorKey" class="import-highlights-warn">
+            {{ t(undoErrorKey) }}
+          </p>
+          <p
+            v-else-if="undoPerformed && undoResult"
+            class="import-highlights-undo-result ui-muted-meta"
+          >
+            {{
+              t('import_undo_result', [
+                String(undoResult.deletedCount),
+                String(undoResult.retainedEditedCount)
+              ])
+            }}
+          </p>
+          <p
+            v-else-if="importReport && importReport.noteOverflowCount > 0"
+            class="import-highlights-undo-result ui-muted-meta"
+          >
+            {{ t('import_done_note_overflow', [String(importReport.noteOverflowCount)]) }}
+          </p>
+          <span v-else class="import-highlights-meta__spacer" aria-hidden="true">&nbsp;</span>
+        </div>
         <ImportUnboxRitual
           :act="ritualAct"
           :imported-count="ritualImportedCount"
@@ -269,26 +298,6 @@ async function handleUnboxUndo(): Promise<void> {
           :show-undo="true"
           @undo="() => void handleUnboxUndo()"
         />
-        <p v-if="undoFailed && undoErrorKey" class="import-highlights-warn">
-          {{ t(undoErrorKey) }}
-        </p>
-        <p
-          v-else-if="undoPerformed && undoResult"
-          class="import-highlights-undo-result ui-muted-meta"
-        >
-          {{
-            t('import_undo_result', [
-              String(undoResult.deletedCount),
-              String(undoResult.retainedEditedCount)
-            ])
-          }}
-        </p>
-        <p
-          v-if="!undoPerformed && importReport && importReport.noteOverflowCount > 0"
-          class="import-highlights-undo-result ui-muted-meta"
-        >
-          {{ t('import_done_note_overflow', [String(importReport.noteOverflowCount)]) }}
-        </p>
       </template>
 
       <template v-else-if="phase === 'bookmark_html'">
@@ -328,14 +337,22 @@ async function handleUnboxUndo(): Promise<void> {
       </template>
     </div>
 
-    <template v-if="phase === 'preview'" #actions>
-      <AppButton type="button" variant="text" @click="handleCancelPreview">
-        {{ t('import_cancel') }}
-      </AppButton>
-    </template>
-
-    <template v-else-if="phase === 'done'" #actions>
-      <AppButton type="button" @click="handleModalClose">{{ t('import_close') }}</AppButton>
+    <!-- 底栏恒在：选文件/忙态占位与封箱取消/完成关闭同高，弹窗外壳零跳变 -->
+    <template #actions>
+      <div class="import-highlights-actions" data-testid="import-highlights-actions">
+        <AppButton
+          v-if="phase === 'preview'"
+          type="button"
+          variant="text"
+          @click="handleCancelPreview"
+        >
+          {{ t('import_cancel') }}
+        </AppButton>
+        <AppButton v-else-if="phase === 'done'" type="button" @click="handleModalClose">
+          {{ t('import_close') }}
+        </AppButton>
+        <span v-else class="import-highlights-actions__spacer" aria-hidden="true" />
+      </div>
     </template>
   </AppModal>
 </template>
@@ -349,26 +366,53 @@ async function handleUnboxUndo(): Promise<void> {
   pointer-events: none;
 }
 
+/*
+ * 四态同高：选文件 / 拆箱 / 完成 / 封箱共用固定舞台；
+ * 内容（失败明细等）超出 → 舞台内滚，不撑 AppModal。
+ */
 .import-highlights-stage {
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
-  min-height: 16.5rem;
+  gap: var(--space-sm);
   box-sizing: border-box;
+  height: var(--import-highlights-stage-height);
+  min-height: var(--import-highlights-stage-height);
+  max-height: var(--import-highlights-stage-height);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.import-highlights-meta {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 1.25rem;
+  box-sizing: border-box;
+}
+
+.import-highlights-meta__spacer {
+  display: block;
+  width: 100%;
+  min-height: 1.25rem;
+  line-height: 1.25rem;
 }
 
 .import-highlights-dropzone {
   display: flex;
-  flex: 1;
+  flex: 1 1 auto;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: var(--space-sm);
-  min-height: 16.5rem;
+  min-height: 0;
+  height: 100%;
   padding: var(--space-md);
   border: 1px dashed var(--border);
   border-radius: var(--radius-sm);
   text-align: center;
+  box-sizing: border-box;
 }
 
 .import-highlights-dropzone--active {
@@ -378,12 +422,31 @@ async function handleUnboxUndo(): Promise<void> {
 
 .import-highlights-center {
   display: flex;
-  flex: 1;
+  flex: 1 1 auto;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: var(--space-md);
-  min-height: 16.5rem;
+  min-height: 0;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.import-highlights-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 40px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.import-highlights-actions__spacer {
+  display: block;
+  width: 1px;
+  height: 40px;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .import-highlights-lead {

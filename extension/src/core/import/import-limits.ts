@@ -4,8 +4,11 @@ export const IMPORT_INPUT_MAX_BYTES = 100 * 1024 * 1024
 /** 候选条数上限。 */
 export const IMPORT_MAX_CANDIDATES = 20_000
 
-/** 单条正文最大字符数。 */
-export const IMPORT_MAX_TEXT_CHARS = 1_000_000
+/**
+ * 单条正文上限（字符）。
+ * Normative：长度 ≥ 本值 → too_large（5000 字须判失败，不静默截断入库）。
+ */
+export const IMPORT_MAX_TEXT_CHARS = 5000
 
 /** ZIP 内条目数上限。 */
 export const IMPORT_ZIP_MAX_ENTRIES = 20_000

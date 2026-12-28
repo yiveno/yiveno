@@ -4,11 +4,15 @@
  * 结果先行：计数 / 失败入口 / 撤销从 t=0 可点；撤销倒放与落库并行；失败中止不假装退回。
  * RM 上架/撤销均直达终态；运动仅 transform / opacity。
  */
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import type { ImportFailureEntry } from '@/application/import/import-types'
+import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
 import {
   formatImportUnboxFailureLine,
+  formatImportUnboxOwnerPrintLabel,
+  resolveImportUnboxOwnerInitial,
+  resolveImportUnboxOwnerLabel,
   resolveImportUnboxSampling,
   type ImportUnboxFailureItem,
   type ImportUnboxRitualLabels
@@ -44,7 +48,7 @@ const props = withDefaults(
     undoFailed?: boolean
     /** Settings 恢复无整批撤销语义时 false */
     showUndo?: boolean
-    /** 预览：新增 / 库内已有 / 无法识别 */
+    /** 预览：新增 / 重复 / 无法识别 */
     newCount?: number
     existingCount?: number
     unrecognizedCount?: number
@@ -98,6 +102,43 @@ const brandLogoLightUrl = resolveExtensionAssetUrl('images/logo-mark.svg', '/ima
 const brandLogoDarkUrl = resolveExtensionAssetUrl(
   'images/logo-mark-mono-dark.svg',
   '/images/logo-mark-mono-dark.svg'
+)
+
+/** 箱体正面用户标识（头像或首字 + 用户名）；货架顶另挂 Yiveno logo。 */
+const ownerLabel = ref('')
+const ownerPrintLabel = ref('')
+const ownerInitial = ref('?')
+const ownerAvatarUrl = ref('')
+const ownerAvatarBroken = ref(false)
+
+const showOwnerAvatar = computed(() => Boolean(ownerAvatarUrl.value) && !ownerAvatarBroken.value)
+
+async function hydrateOwnerMark(): Promise<void> {
+  const device = await getDeviceSession()
+  const label = resolveImportUnboxOwnerLabel({
+    displayName: device?.displayName ?? null,
+    email: device?.email ?? null
+  })
+  ownerLabel.value = label
+  ownerPrintLabel.value = formatImportUnboxOwnerPrintLabel(label)
+  ownerInitial.value = resolveImportUnboxOwnerInitial(label)
+  ownerAvatarUrl.value = device?.avatarUrl?.trim() ?? ''
+  ownerAvatarBroken.value = false
+}
+
+function onOwnerAvatarError(): void {
+  ownerAvatarBroken.value = true
+}
+
+onMounted(() => {
+  void hydrateOwnerMark()
+})
+
+watch(
+  () => props.act,
+  () => {
+    void hydrateOwnerMark()
+  }
 )
 
 const isPreview = computed(() => props.act === 'preview')
@@ -579,17 +620,6 @@ onBeforeUnmount(() => {
           </radialGradient>
         </defs>
 
-        <!-- 统一桌面水平基准线 -->
-        <line
-          x1="28"
-          y1="196"
-          x2="458"
-          y2="196"
-          stroke="var(--epr-desk-line)"
-          stroke-width="1"
-          opacity="0.65"
-        />
-
         <!-- ═══════ 右侧：「重点本」书架 ═══════ -->
         <g data-part="bookshelf" class="iur-anim iur-shelf-settle">
           <!-- 书架落地投影 -->
@@ -632,18 +662,31 @@ onBeforeUnmount(() => {
             opacity="0.75"
           />
 
-          <!-- 鼠尾草绿书脊小徽章 -->
-          <rect x="315" y="31.5" width="4" height="10.5" rx="1.5" fill="var(--epr-accent)" />
-          <rect
-            x="320.5"
-            y="33"
-            width="2.2"
-            height="9"
-            rx="1"
-            fill="var(--epr-accent)"
-            opacity="0.52"
-          />
-          <text x="328" y="40" class="iur-shelf-title">{{ labels.shelfTitle }}</text>
+          <!-- 货架顶：Yiveno logo 图 + 字标完整可辨；导出包裹箱面品牌不变 -->
+          <g data-testid="import-unbox-shelf-brand" class="iur-shelf-brand-mark">
+            <foreignObject x="311" y="27" width="18" height="18" class="iur-shelf-brand-fo">
+              <span xmlns="http://www.w3.org/1999/xhtml" class="iur-shelf-brand" aria-hidden="true">
+                <img
+                  class="iur-shelf-brand__img iur-shelf-brand__img--light"
+                  :src="brandLogoLightUrl"
+                  alt=""
+                  width="18"
+                  height="18"
+                  decoding="async"
+                />
+                <img
+                  class="iur-shelf-brand__img iur-shelf-brand__img--dark"
+                  :src="brandLogoDarkUrl"
+                  alt=""
+                  width="18"
+                  height="18"
+                  decoding="async"
+                />
+              </span>
+            </foreignObject>
+            <text x="332" y="40.5" class="iur-shelf-brand-wordmark">Yiveno</text>
+          </g>
+          <text x="382" y="40" class="iur-shelf-title">{{ labels.shelfTitle }}</text>
           <text ref="shelfCounterRef" x="449" y="39.5" text-anchor="end" class="iur-shelf-meta">
             128 条
           </text>
@@ -855,33 +898,40 @@ onBeforeUnmount(() => {
                 opacity="0.28"
               />
 
-              <!-- 左侧箱面印刷：Yiveno 标志 + 字标 -->
-              <g transform="matrix(0.8944, 0.4472, 0, 1, 80, 86)" class="iur-box-print">
-                <foreignObject x="22" y="14" width="30" height="30" class="iur-box-logo-fo">
+              <!-- 左侧箱面：头像/首字 + 用户名完整可见（状态标签已落箱下，不遮挡） -->
+              <g
+                transform="matrix(0.8944, 0.4472, 0, 1, 80, 86)"
+                class="iur-box-print"
+                data-testid="import-unbox-owner-mark"
+              >
+                <foreignObject x="18" y="10" width="36" height="36" class="iur-box-owner-fo">
                   <span
                     xmlns="http://www.w3.org/1999/xhtml"
-                    class="iur-box-logo"
+                    class="iur-box-owner"
                     aria-hidden="true"
                   >
                     <img
-                      class="iur-box-logo__img iur-box-logo__img--light"
-                      :src="brandLogoLightUrl"
+                      v-if="showOwnerAvatar"
+                      class="iur-box-owner__avatar"
+                      :src="ownerAvatarUrl"
                       alt=""
-                      width="30"
-                      height="30"
+                      width="36"
+                      height="36"
                       decoding="async"
+                      @error="onOwnerAvatarError"
                     />
-                    <img
-                      class="iur-box-logo__img iur-box-logo__img--dark"
-                      :src="brandLogoDarkUrl"
-                      alt=""
-                      width="30"
-                      height="30"
-                      decoding="async"
-                    />
+                    <span v-else class="iur-box-owner__initial">{{ ownerInitial }}</span>
                   </span>
                 </foreignObject>
-                <text x="37" y="54.5" text-anchor="middle" class="iur-print-wordmark">YIVENO</text>
+                <text
+                  x="36"
+                  y="58"
+                  text-anchor="middle"
+                  class="iur-print-owner-name"
+                  :aria-label="ownerLabel"
+                >
+                  {{ ownerPrintLabel }}
+                </text>
               </g>
 
               <!-- 右侧箱面印刷：向上标志 + 搬家入库批号 -->
@@ -1245,7 +1295,7 @@ onBeforeUnmount(() => {
         <!-- ═══════ 成批飞出的划重点卡片层（由箱口裁切平滑涌出） ═══════ -->
         <g id="flying-slips-layer" ref="flyingLayerRef" clip-path="url(#iur-emerge-clip)"></g>
 
-        <!-- 预览面单：真实计数（新增 / 已有 / 无法识别）；0 不渲染对应行 -->
+        <!-- 预览状态标签：落在箱子下方，不遮挡箱体（新增 / 重复 / 无法识别；0 不渲染） -->
         <g
           v-if="isPreview && waybillLines.length > 0"
           data-part="waybill"
@@ -1254,7 +1304,7 @@ onBeforeUnmount(() => {
         >
           <rect
             x="72"
-            y="148"
+            y="204"
             width="108"
             :height="14 + waybillLines.length * 12"
             rx="4"
@@ -1266,7 +1316,7 @@ onBeforeUnmount(() => {
             v-for="(line, index) in waybillLines"
             :key="line.key"
             x="80"
-            :y="162 + index * 12"
+            :y="218 + index * 12"
             class="iur-waybill-line"
             :class="{
               'iur-waybill-line--muted': line.tone === 'existing',
@@ -1551,12 +1601,12 @@ onBeforeUnmount(() => {
 }
 
 /* SVG 内印刷文字样式 */
-.iur-print-wordmark {
+.iur-print-owner-name {
   fill: var(--epr-ink-print);
-  opacity: 0.62;
-  font-size: var(--text-parcel-print-lg);
+  opacity: 0.88;
+  font-size: var(--text-parcel-wb-party);
   font-weight: 700;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.02em;
 }
 
 .iur-print-code {
@@ -1583,11 +1633,18 @@ onBeforeUnmount(() => {
   letter-spacing: 0.06em;
 }
 
-.iur-shelf-title {
+.iur-shelf-brand-wordmark {
   fill: var(--epr-fg);
   font-size: var(--text-parcel-wb-val-strong);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.iur-shelf-title {
+  fill: var(--epr-muted);
+  font-size: var(--text-parcel-wb-mono-strong);
   font-weight: 600;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
 }
 
 .iur-shelf-meta {
@@ -1806,41 +1863,81 @@ onBeforeUnmount(() => {
   font-variant-numeric: tabular-nums;
 }
 
-.iur-box-logo-fo {
+.iur-box-owner-fo {
   overflow: visible;
   pointer-events: none;
 }
 
-.iur-box-logo {
-  display: block;
-  width: 30px;
-  height: 30px;
+.iur-box-owner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--epr-ink-print) 14%, transparent);
   line-height: 0;
 }
 
-.iur-box-logo__img {
+.iur-box-owner__avatar {
   display: block;
-  width: 30px;
-  height: 30px;
-  object-fit: contain;
-  filter: saturate(0.32) contrast(0.95);
-  opacity: 0.72;
+  width: 36px;
+  height: 36px;
+  object-fit: cover;
+  opacity: 0.92;
   mix-blend-mode: multiply;
 }
 
-.iur-box-logo__img--dark {
-  display: none;
+.iur-box-owner__initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: var(--text-parcel-wb-val-strong);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--epr-ink-print);
+  opacity: 0.78;
+  text-transform: uppercase;
 }
 
-:global(:root[data-color-scheme='dark']) .iur-box-logo__img--light {
-  display: none;
+.iur-shelf-brand-fo {
+  overflow: visible;
+  pointer-events: none;
 }
 
-:global(:root[data-color-scheme='dark']) .iur-box-logo__img--dark {
+.iur-shelf-brand {
   display: block;
-  filter: saturate(0.28) brightness(0.92);
-  opacity: 0.66;
+  width: 18px;
+  height: 18px;
+  line-height: 0;
+}
+
+.iur-shelf-brand__img {
+  display: block;
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  opacity: 0.95;
+}
+
+.iur-shelf-brand__img--dark {
+  display: none;
+}
+
+:global(:root[data-color-scheme='dark']) .iur-shelf-brand__img--light {
+  display: none;
+}
+
+:global(:root[data-color-scheme='dark']) .iur-shelf-brand__img--dark {
+  display: block;
+}
+
+:global(:root[data-color-scheme='dark']) .iur-box-owner__avatar {
   mix-blend-mode: screen;
+  opacity: 0.82;
 }
 
 .import-unbox-ritual--animating .iur-anim {
