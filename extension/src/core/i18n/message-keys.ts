@@ -474,6 +474,7 @@ export const MESSAGE_KEYS = [
   'import_unbox_waybill_new',
   'import_unbox_waybill_unrecognized',
   'import_undo',
+  'import_undo_failed',
   'import_undo_owner_mismatch',
   'import_undo_result',
   'manual_excerpt_body_label',

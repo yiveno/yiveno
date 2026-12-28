@@ -93,6 +93,10 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
   const bookmarkHtmlCount = ref(0)
   const undoResult = shallowRef<ImportUndoResult | null>(null)
   const undoPerformed = ref(false)
+  /** 撤销落库失败（含 ownerMismatch）；仪式停倒放回完成态 */
+  const undoFailed = ref(false)
+  const undoErrorKey = ref<MessageKey | null>(null)
+  const undoInFlight = ref(false)
   const importCandidates = shallowRef<ImportCandidate[]>([])
   const backupContent = ref<string | null>(null)
 
@@ -113,6 +117,9 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     bookmarkHtmlCount.value = 0
     undoResult.value = null
     undoPerformed.value = false
+    undoFailed.value = false
+    undoErrorKey.value = null
+    undoInFlight.value = false
     importCandidates.value = []
     backupContent.value = null
   }
@@ -173,6 +180,11 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
         'preview'
       )
       preview.value = previewResult
+      // 有新增 → 跳过确认幕，直接落库并进完成拆箱；全已有 → 停封箱面单明示
+      if (canConfirmImportPreview(previewResult)) {
+        await runCommit()
+        return
+      }
       phase.value = 'preview'
     } catch {
       phase.value = 'error'
@@ -180,10 +192,7 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     }
   }
 
-  async function confirmImport(): Promise<void> {
-    if (busyLocked.value || !canConfirm.value) {
-      return
-    }
+  async function runCommit(): Promise<void> {
     const backup = backupContent.value
     if (!backup && importCandidates.value.length === 0) {
       return
@@ -205,17 +214,42 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     }
   }
 
+  /** 仅封箱态手动重试边界（生产路径由 ingest 自动落库） */
+  async function confirmImport(): Promise<void> {
+    if (busyLocked.value || !canConfirm.value) {
+      return
+    }
+    await runCommit()
+  }
+
   async function undoLastImport(): Promise<void> {
-    if (undoPerformed.value || phase.value !== 'done') {
+    if (undoPerformed.value || undoInFlight.value || phase.value !== 'done') {
       return
     }
     const batchId = importReport.value?.batchId
     if (!batchId) {
       return
     }
-    undoPerformed.value = true
-    const result = await deps.undo(batchId)
-    undoResult.value = result
+    // 与倒放动画并行：不先标 performed；失败则 undoFailed 让仪式中止
+    undoInFlight.value = true
+    undoFailed.value = false
+    undoErrorKey.value = null
+    undoResult.value = null
+    try {
+      const result = await deps.undo(batchId)
+      undoResult.value = result
+      if (result.ownerMismatch) {
+        undoFailed.value = true
+        undoErrorKey.value = 'import_undo_owner_mismatch'
+        return
+      }
+      undoPerformed.value = true
+    } catch {
+      undoFailed.value = true
+      undoErrorKey.value = 'import_undo_failed'
+    } finally {
+      undoInFlight.value = false
+    }
   }
 
   function cancelToIdle(): void {
@@ -241,6 +275,8 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     bookmarkHtmlCount,
     undoResult,
     undoPerformed,
+    undoFailed,
+    undoErrorKey,
     canConfirm,
     busyLocked,
     isBackupImport,

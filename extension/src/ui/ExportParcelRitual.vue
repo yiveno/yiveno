@@ -1086,7 +1086,7 @@ onBeforeUnmount(() => {
           </span>
         </header>
 
-        <!-- 固定比例舞台 308×312（包裹与面单上下分置，窄面等比缩放，零跳变） -->
+        <!-- 舞台 viewBox 308×312；面板 1× 几何 + zoom 整体等比（满幅 2× / 窄面钳制），零跳变 -->
         <div class="export-parcel-ritual__stage" data-testid="export-parcel-ritual-stage">
           <svg
             ref="svgRef"
@@ -1757,13 +1757,16 @@ onBeforeUnmount(() => {
 }
 
 .export-parcel-ritual__panel {
-  /* 固定尺寸面板（常规 328×404px；窄面 max-width calc(100vw-32px) 等比缩放） */
+  /*
+   * 1× 设计几何（328×404 / 舞台 viewBox 308×312）+ Chromium zoom 整体等比。
+   * 满幅 zoom=2 → 视觉约 656；窄面 min(2, vw/328, dvh/404) 钳制；容器/箱体/面单/字号同一比例，零叠字。
+   */
   box-sizing: border-box;
   display: grid;
   grid-template-rows: 28px auto 48px;
   gap: 0;
   width: 328px;
-  max-width: calc(100vw - 32px);
+  max-width: none;
   padding: var(--space-xs) var(--space-parcel-pad-x);
   overflow: visible;
   border: 1px solid var(--epr-border);
@@ -1773,6 +1776,7 @@ onBeforeUnmount(() => {
   box-shadow: var(--epr-panel-shadow);
   font-family: var(--font-sans);
   user-select: none;
+  zoom: min(2, calc((100vw - 32px) / 328px), calc((100dvh - 32px) / 404px));
 }
 
 .export-parcel-ritual__panel[data-color-scheme='light'] {
@@ -1887,7 +1891,7 @@ onBeforeUnmount(() => {
   letter-spacing: 0.04em;
 }
 
-/* 固定纵横比舞台（常规 308×312，窄面随容器等比缩放） */
+/* 固定纵横比舞台（1× 308×312；随面板 zoom 整体等比） */
 .export-parcel-ritual__stage {
   width: 100%;
   aspect-ratio: 308 / 312;
@@ -2094,6 +2098,7 @@ onBeforeUnmount(() => {
   mix-blend-mode: multiply;
 }
 
+/* ── 箱面 / 胶带印刷字（1× token；随面板 zoom 整体等比，禁另开 cqw 字号） ── */
 .epr-print-wordmark {
   fill: var(--epr-ink-print);
   opacity: 0.6;
@@ -2126,7 +2131,7 @@ onBeforeUnmount(() => {
   letter-spacing: 0.06em;
 }
 
-/* ── 快递面单排版 ── */
+/* ── 快递面单排版（寄件/收件/条数/大小/日期/校验随 zoom 同比，网格不重排字号） ── */
 .epr-wb-brand {
   fill: var(--epr-label-ink);
   font-size: var(--text-parcel-wb-brand);

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Vault 通用划重点文件导入：本机解析、预览去重、确认落库、批次撤销。
- * 预览与完成同舞台（ImportUnboxRitual 两幕）；自家 Backup 嗅探后走恢复语义。
+ * Vault 通用划重点文件导入：本机解析、有新增直达落库拆箱、批次撤销。
+ * 全已有停封箱面单；完成同舞台 ImportUnboxRitual；自家 Backup 嗅探后走恢复语义。
  */
 import { computed, ref, watch } from 'vue'
 
@@ -45,12 +45,12 @@ const {
   bookmarkHtmlCount,
   undoResult,
   undoPerformed,
-  canConfirm,
+  undoFailed,
+  undoErrorKey,
   busyLocked,
   detectedFormatLabel,
   resetToIdle,
   ingestFiles,
-  confirmImport,
   undoLastImport,
   cancelToIdle
 } = useImportHighlights()
@@ -77,10 +77,10 @@ watch(
 
 const modalLoading = computed(() => busyLocked.value)
 
+/** 封箱仅全已有；落库中走 spinner，不闪确认幕；完成才演拆箱 */
 const showRitualStage = computed(
   () =>
     (phase.value === 'preview' && preview.value != null) ||
-    phase.value === 'importing' ||
     (phase.value === 'done' && importReport.value != null)
 )
 
@@ -122,6 +122,9 @@ async function onFilesSelected(fileList: FileList | null | undefined): Promise<v
   if (fileInputRef.value) {
     fileInputRef.value.value = ''
   }
+  if (phase.value === 'done') {
+    emit('imported')
+  }
 }
 
 function onFileInputChange(event: Event): void {
@@ -142,16 +145,6 @@ function onDragOver(event: DragEvent): void {
 
 function onDragLeave(): void {
   dragActive.value = false
-}
-
-async function handleConfirm(): Promise<void> {
-  if (!canConfirm.value) {
-    return
-  }
-  await confirmImport()
-  if (phase.value === 'done') {
-    emit('imported')
-  }
 }
 
 function handleCancelPreview(): void {
@@ -244,10 +237,17 @@ async function handleUnboxUndo(): Promise<void> {
         </div>
       </template>
 
-      <template v-else-if="phase === 'parsing'">
+      <template v-else-if="phase === 'parsing' || phase === 'importing'">
         <div class="import-highlights-center">
-          <AppSpinner size="var(--text-title)" :aria-label="t('import_parsing_aria')" />
-          <p class="import-highlights-status">{{ t('import_parsing_file', [parsingFileName]) }}</p>
+          <AppSpinner
+            size="var(--text-title)"
+            :aria-label="
+              phase === 'importing' ? t('import_importing_aria') : t('import_parsing_aria')
+            "
+          />
+          <p v-if="phase === 'parsing'" class="import-highlights-status">
+            {{ t('import_parsing_file', [parsingFileName]) }}
+          </p>
         </div>
       </template>
 
@@ -265,15 +265,17 @@ async function handleUnboxUndo(): Promise<void> {
           :unrecognized-count="ritualUnrecognizedCount"
           :labels="unboxLabels"
           :undone="undoPerformed"
+          :undo-failed="undoFailed"
           :show-undo="true"
-          :confirm-busy="phase === 'importing'"
-          @confirm="() => void handleConfirm()"
           @undo="() => void handleUnboxUndo()"
         />
-        <p v-if="undoResult?.ownerMismatch" class="import-highlights-warn">
-          {{ t('import_undo_owner_mismatch') }}
+        <p v-if="undoFailed && undoErrorKey" class="import-highlights-warn">
+          {{ t(undoErrorKey) }}
         </p>
-        <p v-else-if="undoResult" class="import-highlights-undo-result ui-muted-meta">
+        <p
+          v-else-if="undoPerformed && undoResult"
+          class="import-highlights-undo-result ui-muted-meta"
+        >
           {{
             t('import_undo_result', [
               String(undoResult.deletedCount),

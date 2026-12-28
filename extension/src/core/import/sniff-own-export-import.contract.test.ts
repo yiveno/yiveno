@@ -21,7 +21,7 @@ function encoder(text: string): Uint8Array {
 }
 
 describe('自家 Backup 导入嗅探契约', () => {
-  it('预览按库内现状分新增/已有（与 md 同口径）；同包二次导入 newCount=0', async () => {
+  it('预览按库内现状分新增/已有（与 md 同口径）；同包二次导入停封箱不落库', async () => {
     const previewSrc = readFileSync(
       resolve(import.meta.dirname, '../../application/import/preview-local-memory-envelope.ts'),
       'utf8'
@@ -30,11 +30,17 @@ describe('自家 Backup 导入嗅探契约', () => {
       resolve(import.meta.dirname, '../../pages/vault/ImportHighlightsModal.vue'),
       'utf8'
     )
+    const flowSrc = readFileSync(
+      resolve(import.meta.dirname, '../../pages/vault/use-import-highlights.ts'),
+      'utf8'
+    )
     expect(previewSrc).toContain('includeDeleted: false')
     expect(previewSrc).toContain('localById.has(fileItem.id)')
     expect(previewSrc).not.toContain('local.updatedAt > fileItem.updatedAt')
     expect(modalSrc).toContain('import_unbox_confirm_disabled_all_existing')
     expect(modalSrc).toContain('ritualNewCount.value === 0 && ritualExistingCount.value > 0')
+    expect(flowSrc).toContain('canConfirmImportPreview(previewResult)')
+    expect(flowSrc).toContain('await runCommit()')
   })
 
   it('判定字段：ownerId + items；常量对齐 Settings messaging', () => {

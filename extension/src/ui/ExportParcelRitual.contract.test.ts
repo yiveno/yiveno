@@ -20,11 +20,19 @@ const LAYOUT_ANIM_PROPS =
   /\b(?:transition|animation)\s*:[^;]*(?:\bwidth\b|\bheight\b|\btop\b|\bleft\b|\bright\b|\bbottom\b|\binset\b|\bmargin\b|\bpadding\b)/i
 
 describe('ExportParcelRitual 契约', () => {
-  it('新尺寸：舞台 aspect 308/312；容器 328 + 窄面 max-width calc(100vw - 32px)', () => {
+  it('约 2×：1× 几何 328 + zoom 整体等比；viewBox 308/312；窄面 vw/dvh 钳制', () => {
     expect(vue).toContain('viewBox="0 0 308 312"')
     expect(vue).toContain('aspect-ratio: 308 / 312')
     expect(vue).toContain('width: 328px')
-    expect(vue).toContain('max-width: calc(100vw - 32px)')
+    expect(vue).toContain(
+      'zoom: min(2, calc((100vw - 32px) / 328px), calc((100dvh - 32px) / 404px))'
+    )
+    expect(vue).toContain('var(--text-parcel-wb-party)')
+    expect(vue).toContain('var(--text-parcel-wb-val-strong)')
+    expect(vue).toContain('var(--text-parcel-wb-mono)')
+    expect(vue).not.toContain('100cqw')
+    expect(vue).not.toContain('--epr-scale-base')
+    expect(vue).not.toContain('container-type: inline-size')
     expect(vue).toContain('data-testid="export-parcel-ritual-stage"')
   })
 

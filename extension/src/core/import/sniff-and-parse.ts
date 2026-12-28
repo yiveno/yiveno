@@ -80,28 +80,28 @@ function parseTextByFormat(
   originPath: string
 ):
   | { kind: 'bookmark_html'; bookmarkCount: number }
-  | { kind: 'candidates'; candidates: ImportCandidate[] } {
+  | { kind: 'candidates'; candidates: ImportCandidate[]; skipped: ImportSkippedEntry[] } {
   if (format === 'html') {
     const bookmark = detectBookmarkHtml(text)
     if (bookmark) {
       return { kind: 'bookmark_html', bookmarkCount: bookmark.bookmarkCount }
     }
     const one = parseGenericHtmlImport(text, originPath)
-    return { kind: 'candidates', candidates: one ? [one] : [] }
+    return { kind: 'candidates', candidates: one ? [one] : [], skipped: [] }
   }
   if (format === 'markdown') {
-    const one = parseMarkdownImport(text, originPath)
-    return { kind: 'candidates', candidates: one ? [one] : [] }
+    const md = parseMarkdownImport(text, originPath)
+    return { kind: 'candidates', candidates: md.candidates, skipped: md.skipped }
   }
   if (format === 'csv') {
-    return { kind: 'candidates', candidates: parseCsvImport(text, originPath) }
+    return { kind: 'candidates', candidates: parseCsvImport(text, originPath), skipped: [] }
   }
   if (format === 'json') {
     // 自家 Backup 由 parseImportFile 顶层分流；此处仅通用条目数组
-    return { kind: 'candidates', candidates: parseJsonImport(text, originPath) }
+    return { kind: 'candidates', candidates: parseJsonImport(text, originPath), skipped: [] }
   }
   const one = plainTextCandidate(text, originPath)
-  return { kind: 'candidates', candidates: text.trim() ? [one] : [] }
+  return { kind: 'candidates', candidates: text.trim() ? [one] : [], skipped: [] }
 }
 
 function sniffEntryFormat(path: string, bytes: Uint8Array, text: string): SniffedFormat {
@@ -162,10 +162,12 @@ async function parseZipBytes(fileName: string, bytes: Uint8Array): Promise<Impor
       skipped.push({ path: entry.path, reason: 'unsupported' })
       continue
     }
+    skipped.push(...parsed.skipped)
     for (const c of parsed.candidates) {
-      pushCandidate({ candidates, skipped }, c, entry.path, 'parse_error')
+      pushCandidate({ candidates, skipped }, c, c.originPath, 'parse_error')
     }
-    if (parsed.candidates.length === 0 && format !== 'json') {
+    // 已有结构性 skipped（如 md 超长段）时禁整文件回落冒充一条
+    if (parsed.candidates.length === 0 && parsed.skipped.length === 0 && format !== 'json') {
       const fallback = plainTextCandidate(text, entry.path)
       pushCandidate({ candidates, skipped }, fallback, entry.path, 'empty')
     }
@@ -229,12 +231,13 @@ export async function parseImportFile(input: ParseImportFileInput): Promise<Impo
       bookmarkCount: parsed.bookmarkCount
     }
   }
-  const skipped: ImportSkippedEntry[] = []
+  const skipped: ImportSkippedEntry[] = [...parsed.skipped]
   const candidates: ImportCandidate[] = []
   for (const c of parsed.candidates) {
-    pushCandidate({ candidates, skipped }, c, fileName, 'parse_error')
+    pushCandidate({ candidates, skipped }, c, c.originPath, 'parse_error')
   }
-  if (candidates.length === 0 && text.trim()) {
+  // 已有结构性 skipped（如 md 超长段）时禁整文件回落冒充一条
+  if (candidates.length === 0 && skipped.length === 0 && text.trim()) {
     const fallback = plainTextCandidate(text, fileName)
     pushCandidate({ candidates, skipped }, fallback, fileName, 'empty')
   }

@@ -14,7 +14,12 @@ const SVG_NS = 'http://www.w3.org/2000/svg'
 const EASE_STD = 'cubic-bezier(0.2, 0, 0, 1)'
 const EASE_EMP = 'cubic-bezier(0.16, 1, 0.3, 1)'
 
-export type ImportUnboxRitualVisualState = 'idle' | 'animating' | 'settled' | 'undone'
+export type ImportUnboxRitualVisualState = 'idle' | 'animating' | 'settled' | 'undoing' | 'undone'
+
+/** 撤销倒放总时长：≤ 上架 totalMs，且封顶 2000ms */
+export function resolveImportUnboxUndoTotalMs(sampling: ImportUnboxSampling): number {
+  return Math.min(sampling.totalMs, 2000)
+}
 
 function elSvg(tag: string, attrs: Record<string, string | number> = {}): SVGElement {
   const node = document.createElementNS(SVG_NS, tag)
@@ -348,23 +353,9 @@ export function applyImportUnboxSettledVisual(
   host.flyingLayer?.replaceChildren()
 }
 
+/** 撤销终态 = 封箱（货架/失败摞清空）；可关弹窗 */
 export function applyImportUnboxUndoneBox(host: ImportUnboxPlayHost): void {
-  const m = IMPORT_UNBOX_FLAP_MATRICES
-  host.setPartStyle('parcel-assembly', '1', 'translate(0px, 0px) scaleY(1)')
-  host.setPartStyle('ground-shadow', '0.86', 'scale(0.97)')
-  host.setPartStyle('cavity', '1', 'translate(0px, 0px)')
-  host.setPartStyle('inner-stack', '0', 'translate(0px, 12px)')
-  host.setPartStyle('flap-bl-in', '1', m.blInner[0])
-  host.setPartStyle('flap-bl-out', '0', m.blOuter[0])
-  host.setPartStyle('flap-fr-out', '1', m.frOuter[0])
-  host.setPartStyle('flap-br-in', '1', m.brInner[0])
-  host.setPartStyle('flap-br-out', '0', m.brOuter[0])
-  host.setPartStyle('flap-fl-out', '1', m.flOuter[0])
-  host.setPartStyle('seam-crease', '0', 'scaleX(0)')
-  host.setPartStyle('tape-top', '0', 'scaleX(0)')
-  host.setPartStyle('tape-tongue', '0', 'scaleY(0)')
-  host.setPartStyle('tape-curl', '0', 'translate(-70px, -36px) rotate(-42deg) scale(0.8)')
-  host.flyingLayer?.replaceChildren()
+  applyImportUnboxSealedState(host)
 }
 
 /** 完整拆箱上架序列（总时长 = sampling.totalMs ≤ 2.5s） */
@@ -702,37 +693,36 @@ export function playImportUnboxSequence(
   host.scheduleTimeout(onComplete, sampling.totalMs)
 }
 
-/** 撤销回撤已上架卡脊与失败摞（190ms） */
+/**
+ * 撤销倒放：货架卡按上架逆序飞回箱内（抽样数同上架）→ 箱盖倒序合上 → 胶带贴回。
+ * 总时长 ≤ 上架 totalMs；终态由本函数切封箱后再 onComplete。
+ */
 export function playImportUnboxUndoRetract(
   host: ImportUnboxPlayHost,
+  sampling: ImportUnboxSampling,
   failedCount: number,
   onComplete: () => void
 ): void {
-  host.cubbiesLayer?.querySelectorAll<SVGElement>('[data-cubby-card]').forEach(el => {
-    if (getComputedStyle(el).opacity === '0') return
-    host.trackAnim(
-      el,
-      [
-        {
-          opacity: Number(getComputedStyle(el).opacity) || 1,
-          transform: 'translateY(0px) scaleY(1)'
-        },
-        { opacity: 0, transform: 'translateY(-5px) scaleY(0.86)' }
-      ],
-      { duration: 190, easing: EASE_STD }
-    )
-  })
+  const m = IMPORT_UNBOX_FLAP_MATRICES
+  const totalMs = resolveImportUnboxUndoTotalMs(sampling)
+  const flyingLayer = host.flyingLayer
+  if (flyingLayer) {
+    flyingLayer.replaceChildren()
+  }
+
+  // 失败摞先收（不假装另走成功路径）
   if (failedCount > 0) {
     host.trackAnim(
       host.queryPart('failed-tag'),
       [
-        { opacity: 1, transform: 'translateY(0px)' },
-        { opacity: 0, transform: 'translateY(4px)' }
+        { opacity: 1, transform: 'translateY(0px) scale(1)' },
+        { opacity: 0, transform: 'translateY(4px) scale(0.96)' }
       ],
-      { duration: 160, easing: EASE_STD }
+      { delay: 0, duration: 140, easing: EASE_STD }
     )
     host.trackAnim(host.queryPart('failed-shadow'), [{ opacity: 0.82 }, { opacity: 0 }], {
-      duration: 160,
+      delay: 0,
+      duration: 140,
       easing: EASE_STD
     })
     for (let i = 0; i < 3; i += 1) {
@@ -741,12 +731,234 @@ export function playImportUnboxUndoRetract(
       host.trackAnim(
         el,
         [
-          { opacity: 1, transform: 'translateY(0px)' },
-          { opacity: 0, transform: 'translateY(-4px)' }
+          { opacity: 1, transform: 'translateY(0px) scale(1)' },
+          { opacity: 0, transform: 'translateY(-4px) scale(0.92)' }
         ],
-        { duration: 160, easing: EASE_STD }
+        { delay: i * 28, duration: 140, easing: EASE_STD }
       )
     }
   }
-  host.scheduleTimeout(onComplete, 210)
+
+  const totalCards = sampling.sampledSuccessCards
+  const waves = 4
+  const perWave = Math.max(1, Math.ceil(Math.max(totalCards, 1) / waves))
+  const waveStarts = totalCards > 12 ? [40, 180, 320, 460] : [60, 220, 380, 540]
+  const intraStagger = totalCards > 12 ? 28 : 38
+  const flightDur = totalCards > 12 ? 360 : 390
+
+  // 货架卡脊按上架逆序收回；飞片同抽样数回箱口
+  for (let rev = 0; rev < totalCards; rev += 1) {
+    const i = totalCards - 1 - rev
+    const wave = Math.floor(rev / perWave)
+    const idxInWave = rev % perWave
+    const delay =
+      (waveStarts[Math.min(wave, waveStarts.length - 1)] ?? 60) + idxInWave * intraStagger
+    const cubbyIdx = i < 12 ? i : (i - 12) * 3 + 1
+    const cubby = IMPORT_UNBOX_CUBBIES[cubbyIdx]
+    if (!cubby) continue
+
+    for (let tier = sampling.shelfFillDepth; tier >= 1; tier -= 1) {
+      const cardEl = host.cubbiesLayer?.querySelector<SVGElement>(
+        `[data-cubby-card="${cubbyIdx}-${tier}"]`
+      )
+      if (!cardEl) continue
+      const opacityNow = Number(getComputedStyle(cardEl).opacity) || 0
+      if (opacityNow <= 0.01) continue
+      host.trackAnim(
+        cardEl,
+        [
+          { opacity: opacityNow, transform: 'translateY(0px) scaleY(1)' },
+          { opacity: 0, transform: 'translateY(-6px) scaleY(0.84)' }
+        ],
+        { delay, duration: 120, easing: EASE_STD }
+      )
+    }
+
+    if (!flyingLayer) continue
+    const slip = createImportUnboxFlyingSlip(false, i)
+    flyingLayer.appendChild(slip)
+
+    const endX = 126 + ((i % 3) - 1) * 11
+    const endY = 144 + (i % 2) * 5
+    const liftX = cubby.cx - 18 - (idxInWave - 1) * 6
+    const liftY = 48 + (i % 3) * 8
+    const midX = (liftX + endX) * 0.52
+    const midY = Math.min(liftY, endY) - 20 - (i % 2) * 6
+    const startRot = cubby.index % 2 === 0 ? -4 : 4
+    const midRot = -8 + (i % 4) * 5
+    const endRot = -14 + (i % 5) * 6
+
+    host.trackAnim(
+      slip,
+      [
+        {
+          opacity: 0,
+          transform: `translate(${cubby.cx}px, ${cubby.cy + 2}px) rotate(0deg) scale(0.58)`
+        },
+        {
+          opacity: 0.96,
+          transform: `translate(${cubby.cx - 8}px, ${cubby.cy - 4}px) rotate(${startRot}deg) scale(0.76)`,
+          offset: 0.12
+        },
+        {
+          opacity: 1,
+          transform: `translate(${midX}px, ${midY}px) rotate(${midRot}deg) scale(0.96)`,
+          offset: 0.42
+        },
+        {
+          opacity: 1,
+          transform: `translate(${liftX}px, ${liftY}px) rotate(${endRot * 0.5}deg) scale(1)`,
+          offset: 0.72
+        },
+        {
+          opacity: 0,
+          transform: `translate(${endX}px, ${endY}px) rotate(${endRot}deg) scale(0.84)`
+        }
+      ],
+      { delay: delay + 40, duration: flightDur, easing: EASE_EMP }
+    )
+  }
+
+  // 箱内堆叠回升（卡片回箱后）
+  const stackDelay = totalCards > 0 ? 420 : 80
+  host.trackAnim(
+    host.queryPart('inner-stack'),
+    [
+      { opacity: 0, transform: 'translate(0px, 12px)' },
+      { opacity: 0.72, transform: 'translate(0px, 5px)', offset: 0.4 },
+      { opacity: 1, transform: 'translate(0px, 0px)' }
+    ],
+    { delay: stackDelay, duration: 420, easing: EASE_STD }
+  )
+
+  // 箱盖倒序合上（相对上架开盖）
+  const flapBase = Math.min(720, Math.max(480, totalMs - 900))
+  host.trackAnim(
+    host.queryPart('flap-bl-in'),
+    [
+      { opacity: 1, transform: m.blInner[0] },
+      { opacity: 1, transform: m.blInner[1], offset: 0.48 },
+      { opacity: 1, transform: m.blInner[2], offset: 0.92 },
+      { opacity: 0, transform: m.blInner[2] }
+    ],
+    { delay: flapBase, duration: 115, easing: EASE_EMP }
+  )
+  host.trackAnim(
+    host.queryPart('flap-bl-out'),
+    [
+      { opacity: 0, transform: m.blOuter[0] },
+      { opacity: 1, transform: m.blOuter[0], offset: 0.05 },
+      { opacity: 1, transform: m.blOuter[1], offset: 0.5 },
+      { opacity: 1, transform: m.blOuter[2] }
+    ],
+    { delay: flapBase + 20, duration: 95, easing: EASE_STD }
+  )
+  host.trackAnim(
+    host.queryPart('flap-fr-out'),
+    [
+      { opacity: 1, transform: m.frOuter[0] },
+      { opacity: 1, transform: m.frOuter[1], offset: 0.32 },
+      { opacity: 1, transform: m.frOuter[2], offset: 0.68 },
+      { opacity: 1, transform: m.frOuter[3] }
+    ],
+    { delay: flapBase + 40, duration: 170, easing: EASE_EMP }
+  )
+  host.trackAnim(
+    host.queryPart('flap-br-in'),
+    [
+      { opacity: 1, transform: m.brInner[0] },
+      { opacity: 1, transform: m.brInner[1], offset: 0.28 },
+      { opacity: 1, transform: m.brInner[2], offset: 0.62 },
+      { opacity: 1, transform: m.brInner[3], offset: 0.92 },
+      { opacity: 0, transform: m.brInner[3] }
+    ],
+    { delay: flapBase + 70, duration: 130, easing: EASE_EMP }
+  )
+  host.trackAnim(
+    host.queryPart('flap-br-out'),
+    [
+      { opacity: 0, transform: m.brOuter[0] },
+      { opacity: 1, transform: m.brOuter[0], offset: 0.04 },
+      { opacity: 1, transform: m.brOuter[1], offset: 0.36 },
+      { opacity: 1, transform: m.brOuter[2], offset: 0.72 },
+      { opacity: 1, transform: m.brOuter[3] }
+    ],
+    { delay: flapBase + 90, duration: 110, easing: EASE_STD }
+  )
+  host.trackAnim(
+    host.queryPart('flap-fl-out'),
+    [
+      { opacity: 1, transform: m.flOuter[0] },
+      { opacity: 1, transform: m.flOuter[1], offset: 0.24 },
+      { opacity: 1, transform: m.flOuter[2], offset: 0.5 },
+      { opacity: 1, transform: m.flOuter[3], offset: 0.78 },
+      { opacity: 1, transform: m.flOuter[4] }
+    ],
+    { delay: flapBase + 110, duration: 190, easing: EASE_EMP }
+  )
+  host.trackAnim(host.queryPart('cavity'), [{ opacity: 1 }, { opacity: 0 }], {
+    delay: flapBase + 80,
+    duration: 160,
+    easing: EASE_STD
+  })
+
+  // 胶带贴回
+  const tapeBase = Math.min(flapBase + 280, totalMs - 420)
+  host.trackAnim(
+    host.queryPart('seam-crease'),
+    [
+      { opacity: 0, transform: 'scaleX(0)' },
+      { opacity: 1, transform: 'scaleX(1)' }
+    ],
+    { delay: tapeBase, duration: 90, easing: EASE_STD }
+  )
+  host.trackAnim(
+    host.queryPart('tape-curl'),
+    [
+      { opacity: 0, transform: 'translate(-88px, -44px) rotate(-46deg) scale(0.75)' },
+      {
+        opacity: 0.85,
+        transform: 'translate(-66px, -36px) rotate(-32deg) scale(0.96)',
+        offset: 0.22
+      },
+      {
+        opacity: 0.94,
+        transform: 'translate(-22px, -16px) rotate(-14deg) scale(1)',
+        offset: 0.58
+      },
+      { opacity: 0, transform: 'translate(4px, 4px) rotate(12deg) scale(0.7)' }
+    ],
+    { delay: tapeBase + 20, duration: 220, easing: EASE_EMP }
+  )
+  host.trackAnim(
+    host.queryPart('tape-top'),
+    [
+      { opacity: 0, transform: 'scaleX(0)' },
+      { opacity: 0.95, transform: 'scaleX(0.18)', offset: 0.18 },
+      { opacity: 1, transform: 'scaleX(1)' }
+    ],
+    { delay: tapeBase + 40, duration: 200, easing: EASE_EMP }
+  )
+  host.trackAnim(
+    host.queryPart('tape-tongue'),
+    [
+      { opacity: 0, transform: 'scaleY(0)' },
+      { opacity: 0.9, transform: 'scaleY(0.25)', offset: 0.28 },
+      { opacity: 1, transform: 'scaleY(1)' }
+    ],
+    { delay: tapeBase + 120, duration: 140, easing: EASE_STD }
+  )
+  host.trackAnim(
+    host.queryPart('ground-shadow'),
+    [
+      { opacity: 0.86, transform: 'scale(0.97)' },
+      { opacity: 0.96, transform: 'scale(1)' }
+    ],
+    { delay: tapeBase + 80, duration: 200, easing: EASE_STD }
+  )
+
+  host.scheduleTimeout(() => {
+    applyImportUnboxSealedState(host)
+    onComplete()
+  }, totalMs)
 }

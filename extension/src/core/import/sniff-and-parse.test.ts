@@ -95,7 +95,7 @@ async function buildZipDeflateAsync(
 }
 
 describe('markdown import', () => {
-  it('frontmatter 全字段', () => {
+  it('frontmatter + 标题节：标题/散文正文/FM 来源合并', () => {
     const md = `---
 title: FM Title
 url: https://example.com/a
@@ -106,24 +106,29 @@ author: Ada
 # Ignored H1
 Body line one.
 `
-    const c = parseMarkdownImport(md, 'notes/clip.md')
-    expect(c).not.toBeNull()
-    expect(c?.title).toBe('FM Title')
+    const r = parseMarkdownImport(md, 'notes/clip.md')
+    expect(r.candidates).toHaveLength(1)
+    const c = r.candidates[0]
+    expect(c?.title).toBe('Ignored H1')
     expect(c?.sourceUrl).toBe('https://example.com/a')
     expect(c?.tags).toEqual(expect.arrayContaining(['alpha', 'beta']))
     expect(c?.createdAt).toMatch(/2020-01-15/)
-    expect(c?.text).toContain('Body line one')
+    expect(c?.text).toBe('Body line one.')
   })
 
-  it('仅一级标题', () => {
-    const md = `# 主标题\n\n正文。`
-    const c = parseMarkdownImport(md, 'x.md')
-    expect(c?.title).toBe('主标题')
+  it('标题+引用+来源行同节合并', () => {
+    const md = `# 主标题\n> 引用正文\n来源：https://example.com/x\n`
+    const r = parseMarkdownImport(md, 'x.md')
+    expect(r.candidates).toHaveLength(1)
+    expect(r.candidates[0]?.title).toBe('主标题')
+    expect(r.candidates[0]?.text).toBe('引用正文')
+    expect(r.candidates[0]?.sourceUrl).toBe('https://example.com/x')
   })
 
-  it('无标题用文件名', () => {
-    const c = parseMarkdownImport('只有正文', 'folder/my-note.md')
-    expect(c?.title).toBe('my-note')
+  it('无结构无标题用文件名', () => {
+    const r = parseMarkdownImport('只有正文', 'folder/my-note.md')
+    expect(r.candidates).toHaveLength(1)
+    expect(r.candidates[0]?.title).toBe('my-note')
   })
 })
 

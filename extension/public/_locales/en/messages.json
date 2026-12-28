@@ -4891,6 +4891,9 @@
   "import_undo": {
     "message": "Undo this import"
   },
+  "import_undo_failed": {
+    "message": "Undo didn’t finish—nothing was removed."
+  },
   "import_undo_owner_mismatch": {
     "message": "This import belongs to another account on this device—it can’t be undone here."
   },

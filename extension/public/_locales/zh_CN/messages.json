@@ -4889,6 +4889,9 @@
   "import_undo": {
     "message": "撤销本次导入"
   },
+  "import_undo_failed": {
+    "message": "撤销未能完成，条目仍在库中。"
+  },
   "import_undo_owner_mismatch": {
     "message": "该批次属于本机其他账号，无法在此撤销。"
   },

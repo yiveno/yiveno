@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * Vault 导入完成态：拆箱上架仪式（弹窗内原地变舞台，不出新表面）。
- * 结果先行：计数 / 失败入口 / 撤销从 t=0 可点；prefers-reduced-motion 直达完成态。
- * 运动仅 transform / opacity；复用 parcel token 与导出仪式 logo 双图规则。
+ * 结果先行：计数 / 失败入口 / 撤销从 t=0 可点；撤销倒放与落库并行；失败中止不假装退回。
+ * RM 上架/撤销均直达终态；运动仅 transform / opacity。
  */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
@@ -38,8 +38,10 @@ const props = withDefaults(
     failedCount: number
     failures: readonly ImportFailureEntry[]
     labels: ImportUnboxRitualLabels
-    /** 宿主已完成撤销后传入 true，仪式切已撤销态 */
+    /** 宿主撤销落库成功后 true（动画可已在途或已封箱） */
     undone?: boolean
+    /** 宿主撤销失败：停倒放、回完成态，不假装退回 */
+    undoFailed?: boolean
     /** Settings 恢复无整批撤销语义时 false */
     showUndo?: boolean
     /** 预览：新增 / 库内已有 / 无法识别 */
@@ -48,24 +50,21 @@ const props = withDefaults(
     unrecognizedCount?: number
     /** Settings：小结条数（>0 时底栏明示） */
     notesCount?: number
-    /** 预览确认忙态 */
-    confirmBusy?: boolean
   }>(),
   {
     act: 'result',
     undone: false,
+    undoFailed: false,
     showUndo: true,
     newCount: 0,
     existingCount: 0,
     unrecognizedCount: 0,
-    notesCount: 0,
-    confirmBusy: false
+    notesCount: 0
   }
 )
 
 const emit = defineEmits<{
   undo: []
-  confirm: []
   toggleFailures: [open: boolean]
 }>()
 
@@ -116,14 +115,20 @@ const failureItems = computed<ImportUnboxFailureItem[]>(() => {
   }))
 })
 
-const hasFailures = computed(() => previewFailCount.value > 0 && visualState.value !== 'undone')
-const isAnimating = computed(() => visualState.value === 'animating')
+const isUndoing = computed(() => visualState.value === 'undoing')
 const isUndone = computed(() => visualState.value === 'undone')
-const canConfirmPreview = computed(() => props.newCount > 0 && !props.confirmBusy)
+const hasFailures = computed(
+  () => previewFailCount.value > 0 && !isUndone.value && !isUndoing.value
+)
+const isAnimating = computed(() => visualState.value === 'animating')
+/** 上架或倒放进行中均可跳过 */
+const showSkip = computed(() => isAnimating.value || isUndoing.value)
+/** 封箱幕：无可新增时底栏明示原因（无「导入 N 条」确认钮） */
+const showSealedBlockedHint = computed(() => isPreview.value && props.newCount <= 0)
 
 const activeTitle = computed(() => {
   if (isPreview.value) return props.labels.titlePreview
-  if (isUndone.value) return props.labels.titleUndone
+  if (isUndone.value || isUndoing.value) return props.labels.titleUndone
   if (isAnimating.value) {
     return props.failedCount > 0
       ? props.labels.titleAnimatingWithFails
@@ -134,11 +139,10 @@ const activeTitle = computed(() => {
 })
 
 const countLabel = computed(() => {
-  if (isPreview.value) {
-    return props.labels.confirmImport(String(props.newCount))
-  }
   const n = String(props.importedCount)
-  return isUndone.value ? props.labels.undoneCount(n) : props.labels.shelvedCount(n)
+  return isUndone.value || isUndoing.value
+    ? props.labels.undoneCount(n)
+    : props.labels.shelvedCount(n)
 })
 
 const failBtnLabel = computed(() => props.labels.failedCount(String(previewFailCount.value)))
@@ -232,7 +236,12 @@ function buildHost(): ImportUnboxPlayHost {
 
 function syncChrome(): void {
   const shelf = shelfCounterRef.value
-  const shelfN = isUndone.value ? 0 : isPreview.value ? props.existingCount : props.importedCount
+  const shelfN =
+    isUndone.value || isUndoing.value
+      ? 0
+      : isPreview.value
+        ? props.existingCount
+        : props.importedCount
   if (shelf) {
     shelf.textContent = props.labels.shelfCount(String(shelfN))
   }
@@ -308,15 +317,29 @@ function startPlay(): void {
   })
 }
 
+function applyUndoneSealed(): void {
+  visualState.value = 'undone'
+  applyImportUnboxUndoneBox(buildHost())
+  failDrawerOpen.value = false
+  syncChrome()
+}
+
 function handleSkip(): void {
-  if (visualState.value !== 'animating') return
-  clearRuntime()
-  runToken += 1
-  applySettled()
+  if (visualState.value === 'animating') {
+    clearRuntime()
+    runToken += 1
+    applySettled()
+    return
+  }
+  if (visualState.value === 'undoing') {
+    clearRuntime()
+    runToken += 1
+    applyUndoneSealed()
+  }
 }
 
 function onStageClick(event: MouseEvent): void {
-  if (visualState.value !== 'animating') return
+  if (!showSkip.value) return
   const target = event.target as HTMLElement | null
   if (target?.closest?.('button, a, [role="button"]')) return
   handleSkip()
@@ -336,45 +359,57 @@ function onFailTagKeydown(event: KeyboardEvent): void {
 }
 
 function handleUndoClick(): void {
-  if (visualState.value === 'undone') return
-  // 结果先行：点击即中止动画并回撤，不等宿主 await
-  enterUndoneVisual()
+  if (visualState.value === 'undone' || visualState.value === 'undoing') return
+  // 倒放与落库并行：点即开倒放，不等宿主 await
+  startUndoPlay()
   emit('undo')
 }
 
-function enterUndoneVisual(): void {
+function startUndoPlay(): void {
   clearRuntime()
   runToken += 1
   const tok = runToken
-  visualState.value = 'undone'
-  syncChrome()
-  applyImportUnboxUndoneBox(buildHost())
   failDrawerOpen.value = false
 
   if (prefersReducedMotion()) {
-    setImportUnboxShelfCards(cubbiesLayerRef.value, false, 0, 0)
-    setImportUnboxFailedStack(buildHost(), false, props.failedCount)
+    applyUndoneSealed()
     return
   }
 
-  playImportUnboxUndoRetract(buildHost(), props.failedCount, () => {
+  visualState.value = 'undoing'
+  syncChrome()
+  const undoSampling = resolveImportUnboxSampling(props.importedCount)
+  playImportUnboxUndoRetract(buildHost(), undoSampling, props.failedCount, () => {
     if (tok !== runToken) return
     clearRuntime()
-    setImportUnboxShelfCards(cubbiesLayerRef.value, false, 0, 0)
-    setImportUnboxFailedStack(buildHost(), false, props.failedCount)
+    applyUndoneSealed()
   })
 }
 
-function handleConfirmClick(): void {
-  if (!canConfirmPreview.value) return
-  emit('confirm')
+/** 撤销落库失败：停半途回完成态货架，不假装封箱退回 */
+function abortUndoOnFailure(): void {
+  if (visualState.value !== 'undoing' && visualState.value !== 'undone') return
+  clearRuntime()
+  runToken += 1
+  failDrawerOpen.value = false
+  applySettled()
 }
 
 watch(
   () => props.undone,
   undone => {
-    if (undone && visualState.value !== 'undone') {
-      enterUndoneVisual()
+    if (!undone) return
+    // 已在倒放 / 已封箱：不重开；宿主成功仅确认态
+    if (visualState.value === 'undoing' || visualState.value === 'undone') return
+    startUndoPlay()
+  }
+)
+
+watch(
+  () => props.undoFailed,
+  failed => {
+    if (failed) {
+      abortUndoOnFailure()
     }
   }
 )
@@ -391,7 +426,9 @@ watch(
       props.unrecognizedCount
     ] as const,
   async () => {
-    if (props.undone || visualState.value === 'undone') return
+    if (props.undone || visualState.value === 'undone' || visualState.value === 'undoing') {
+      return
+    }
     await nextTick()
     startPlay()
   },
@@ -407,7 +444,7 @@ onBeforeUnmount(() => {
 <template>
   <aside
     class="import-unbox-ritual"
-    :class="{ 'import-unbox-ritual--animating': isAnimating }"
+    :class="{ 'import-unbox-ritual--animating': showSkip }"
     role="region"
     :aria-label="labels.regionAria"
     data-testid="import-unbox-ritual"
@@ -418,7 +455,7 @@ onBeforeUnmount(() => {
           class="import-unbox-ritual__dot"
           :class="{
             'import-unbox-ritual__dot--done': visualState === 'settled',
-            'import-unbox-ritual__dot--undone': isUndone
+            'import-unbox-ritual__dot--undone': isUndone || isUndoing
           }"
           aria-hidden="true"
         />
@@ -426,7 +463,7 @@ onBeforeUnmount(() => {
       </span>
       <span class="import-unbox-ritual__header-right">
         <button
-          v-if="isAnimating"
+          v-if="showSkip"
           type="button"
           class="import-unbox-ritual__skip"
           data-testid="import-unbox-ritual-skip"
@@ -1245,21 +1282,10 @@ onBeforeUnmount(() => {
     <footer class="import-unbox-ritual__footer">
       <div class="import-unbox-ritual__counts">
         <button
-          v-if="isPreview"
+          v-if="!isPreview"
           type="button"
           class="import-unbox-ritual__count-btn"
-          :class="{ 'import-unbox-ritual__count-btn--disabled': !canConfirmPreview }"
-          :disabled="!canConfirmPreview"
-          data-testid="import-unbox-ritual-confirm"
-          @click="handleConfirmClick"
-        >
-          <span>{{ countLabel }}</span>
-        </button>
-        <button
-          v-else
-          type="button"
-          class="import-unbox-ritual__count-btn"
-          :class="{ 'import-unbox-ritual__count-btn--undone': isUndone }"
+          :class="{ 'import-unbox-ritual__count-btn--undone': isUndone || isUndoing }"
           data-testid="import-unbox-ritual-count"
         >
           <svg
@@ -1280,7 +1306,7 @@ onBeforeUnmount(() => {
         </button>
 
         <span
-          v-if="isPreview && !canConfirmPreview"
+          v-if="showSealedBlockedHint"
           class="import-unbox-ritual__confirm-hint"
           data-testid="import-unbox-confirm-disabled-reason"
         >
@@ -1311,7 +1337,7 @@ onBeforeUnmount(() => {
 
       <div class="import-unbox-ritual__actions">
         <button
-          v-if="showUndo && !isPreview && !isUndone"
+          v-if="showUndo && !isPreview && !isUndone && !isUndoing"
           type="button"
           class="import-unbox-ritual__undo-btn"
           data-testid="import-unbox-ritual-undo"
@@ -1627,12 +1653,6 @@ onBeforeUnmount(() => {
   border-color: var(--epr-border);
   background: var(--epr-bg);
   color: var(--epr-muted);
-}
-
-.import-unbox-ritual__count-btn--disabled,
-.import-unbox-ritual__count-btn:disabled {
-  opacity: 0.48;
-  cursor: not-allowed;
 }
 
 .import-unbox-ritual__confirm-hint {

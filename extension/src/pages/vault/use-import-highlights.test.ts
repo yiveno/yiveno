@@ -26,7 +26,7 @@ function baseDeps(overrides: Partial<ImportHighlightsDeps>): ImportHighlightsDep
 }
 
 describe('useImportHighlights', () => {
-  it('idle → preview → importing → done 全路径', async () => {
+  it('选文件后无确认步：有新增 → 直达 done；撤销中途生效', async () => {
     const candidate: ImportCandidate = {
       text: 'a',
       tags: [],
@@ -70,12 +70,11 @@ describe('useImportHighlights', () => {
 
     const flow = useImportHighlights(deps)
     await flow.ingestFiles([makeFile('a.md')])
-    expect(flow.phase.value).toBe('preview')
-    expect(flow.canConfirm.value).toBe(true)
-
-    await flow.confirmImport()
     expect(flow.phase.value).toBe('done')
     expect(flow.importReport.value?.batchId).toBe('batch-1')
+    expect(flow.importReport.value?.importedCount).toBe(1)
+    expect(deps.commit).toHaveBeenCalledOnce()
+    expect(deps.preview).toHaveBeenCalledOnce()
 
     await flow.undoLastImport()
     expect(flow.undoPerformed.value).toBe(true)
@@ -104,7 +103,7 @@ describe('useImportHighlights', () => {
     expect(deps.preview).not.toHaveBeenCalled()
   })
 
-  it('自家 Backup：previewBackup + commitBackup；撤销中途生效', async () => {
+  it('自家 Backup：有新增直达 commitBackup；撤销中途生效', async () => {
     const content = '{"ownerId":"x","items":[]}'
     const deps = baseDeps({
       parseFile: vi.fn(async () => ({
@@ -142,23 +141,20 @@ describe('useImportHighlights', () => {
     })
     const flow = useImportHighlights(deps)
     await flow.ingestFiles([makeFile('backup.json')])
-    expect(flow.phase.value).toBe('preview')
+    expect(flow.phase.value).toBe('done')
     expect(deps.previewBackup).toHaveBeenCalledWith(content)
     expect(deps.preview).not.toHaveBeenCalled()
-    expect(flow.preview.value?.newCount).toBe(2)
-    expect(flow.preview.value?.unrecognizedCount).toBe(1)
-
-    await flow.confirmImport()
-    expect(flow.phase.value).toBe('done')
     expect(deps.commitBackup).toHaveBeenCalledOnce()
     expect(deps.commit).not.toHaveBeenCalled()
+    expect(flow.importReport.value?.importedCount).toBe(2)
+    expect(flow.importReport.value?.failedCount).toBe(1)
 
     await flow.undoLastImport()
     expect(flow.undoPerformed.value).toBe(true)
     expect(deps.undo).toHaveBeenCalledWith('backup-batch')
   })
 
-  it('同包二次导入：全已有 → 不可确认', async () => {
+  it('同包二次导入：全已有 → 停封箱、不演拆箱、不落库', async () => {
     const content = '{"ownerId":"x","items":[]}'
     const deps = baseDeps({
       parseFile: vi.fn(async () => ({
@@ -183,8 +179,38 @@ describe('useImportHighlights', () => {
     expect(flow.phase.value).toBe('preview')
     expect(flow.canConfirm.value).toBe(false)
     expect(flow.preview.value?.duplicateCount).toBe(3)
+    expect(deps.commitBackup).not.toHaveBeenCalled()
     await flow.confirmImport()
     expect(deps.commitBackup).not.toHaveBeenCalled()
+  })
+
+  it('md 全已有 → 停封箱、不落库', async () => {
+    const candidate: ImportCandidate = {
+      text: 'a',
+      tags: [],
+      originPath: 'a.md',
+      dedupeKey: 'k'
+    }
+    const deps = baseDeps({
+      parseFile: vi.fn(async () => ({
+        kind: 'candidates' as const,
+        detectedFormat: 'markdown',
+        candidates: [candidate],
+        skipped: []
+      })),
+      preview: vi.fn(async () => ({
+        newCount: 0,
+        duplicateCount: 1,
+        withinBatchDuplicateCount: 0,
+        sampleNewEntries: []
+      })),
+      commit: vi.fn(),
+      readFileBytes: vi.fn(async () => new Uint8Array([1]))
+    })
+    const flow = useImportHighlights(deps)
+    await flow.ingestFiles([makeFile('a.md')])
+    expect(flow.phase.value).toBe('preview')
+    expect(deps.commit).not.toHaveBeenCalled()
   })
 
   it('损坏 Backup → backup_error 明示（非误导 0 条预览）', async () => {
@@ -237,11 +263,11 @@ describe('useImportHighlights', () => {
     })
     const flow = useImportHighlights(deps)
     await flow.ingestFiles([makeFile('a.md')])
-    await flow.confirmImport()
     expect(flow.phase.value).toBe('error')
+    expect(deps.commit).toHaveBeenCalledOnce()
   })
 
-  it('undo ownerMismatch 结果可展示', async () => {
+  it('undo ownerMismatch → 失败明示、不标 performed', async () => {
     const undoRes: ImportUndoResult = {
       deletedCount: 0,
       retainedEditedCount: 0,
@@ -275,9 +301,48 @@ describe('useImportHighlights', () => {
     })
     const flow = useImportHighlights(deps)
     await flow.ingestFiles([makeFile('t.txt')])
-    await flow.confirmImport()
+    expect(flow.phase.value).toBe('done')
     await flow.undoLastImport()
     expect(flow.undoResult.value?.ownerMismatch).toBe(true)
+    expect(flow.undoPerformed.value).toBe(false)
+    expect(flow.undoFailed.value).toBe(true)
+    expect(flow.undoErrorKey.value).toBe('import_undo_owner_mismatch')
+  })
+
+  it('undo 抛错 → undoFailed，不假装成功', async () => {
+    const deps = baseDeps({
+      parseFile: vi.fn(async () => ({
+        kind: 'candidates' as const,
+        detectedFormat: 'markdown',
+        candidates: [{ text: 'a', tags: [], originPath: 'a.md', dedupeKey: 'k' }],
+        skipped: []
+      })),
+      preview: vi.fn(async () => ({
+        newCount: 1,
+        duplicateCount: 0,
+        withinBatchDuplicateCount: 0,
+        sampleNewEntries: []
+      })),
+      commit: vi.fn(async () => ({
+        batchId: 'b',
+        importedCount: 1,
+        duplicateCount: 0,
+        failedCount: 0,
+        failures: [],
+        noteOverflowCount: 0,
+        notesMergedCount: 0
+      })),
+      undo: vi.fn(async () => {
+        throw new Error('idb')
+      }),
+      readFileBytes: vi.fn(async () => new Uint8Array([1]))
+    })
+    const flow = useImportHighlights(deps)
+    await flow.ingestFiles([makeFile('a.md')])
+    await flow.undoLastImport()
+    expect(flow.undoPerformed.value).toBe(false)
+    expect(flow.undoFailed.value).toBe(true)
+    expect(flow.undoErrorKey.value).toBe('import_undo_failed')
   })
 
   it('parse 超时 → error（不无限 parsing）', async () => {
