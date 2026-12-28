@@ -407,11 +407,6 @@ export function splitMarkdownSectionsByHeading(body: string): {
   return { drafts, emptyOriginIndexes }
 }
 
-/** @deprecated 兼容旧名：改为按节拆后的正文草稿 body 列表（测试迁移用） */
-export function splitMarkdownBodyByStructure(body: string): string[] {
-  return splitMarkdownSectionsByHeading(body).drafts.map(d => d.body)
-}
-
 function buildCandidateFromDraft(
   draft: MarkdownSectionDraft,
   originPath: string,
