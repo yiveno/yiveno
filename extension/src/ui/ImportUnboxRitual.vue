@@ -14,6 +14,7 @@ import {
   type ImportUnboxRitualLabels
 } from '@/ui/import-unbox-ritual-meta'
 import {
+  applyImportUnboxPreviewSealed,
   applyImportUnboxSettledVisual,
   applyImportUnboxUndoneBox,
   buildImportUnboxBookshelfCubbies,
@@ -28,19 +29,47 @@ import { prefersReducedMotion } from '@/ui/prefers-reduced-motion'
 
 defineOptions({ name: 'ImportUnboxRitual' })
 
-const props = defineProps<{
-  importedCount: number
-  failedCount: number
-  failures: readonly ImportFailureEntry[]
-  labels: ImportUnboxRitualLabels
-  /** 宿主已完成撤销后传入 true，仪式切已撤销态 */
-  undone?: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    /** 预览封箱 / 结果拆箱（同容器零跳变） */
+    act?: ImportUnboxRitualAct
+    /** 结果态：已上架条数 */
+    importedCount: number
+    failedCount: number
+    failures: readonly ImportFailureEntry[]
+    labels: ImportUnboxRitualLabels
+    /** 宿主已完成撤销后传入 true，仪式切已撤销态 */
+    undone?: boolean
+    /** Settings 恢复无整批撤销语义时 false */
+    showUndo?: boolean
+    /** 预览：新增 / 库内已有 / 无法识别 */
+    newCount?: number
+    existingCount?: number
+    unrecognizedCount?: number
+    /** Settings：小结条数（>0 时底栏明示） */
+    notesCount?: number
+    /** 预览确认忙态 */
+    confirmBusy?: boolean
+  }>(),
+  {
+    act: 'result',
+    undone: false,
+    showUndo: true,
+    newCount: 0,
+    existingCount: 0,
+    unrecognizedCount: 0,
+    notesCount: 0,
+    confirmBusy: false
+  }
+)
 
 const emit = defineEmits<{
   undo: []
+  confirm: []
   toggleFailures: [open: boolean]
 }>()
+
+type ImportUnboxRitualAct = 'preview' | 'result'
 
 const svgRef = ref<SVGSVGElement | null>(null)
 const cubbiesLayerRef = ref<SVGGElement | null>(null)
@@ -72,7 +101,13 @@ const brandLogoDarkUrl = resolveExtensionAssetUrl(
   '/images/logo-mark-mono-dark.svg'
 )
 
-const sampling = computed(() => resolveImportUnboxSampling(props.importedCount))
+const isPreview = computed(() => props.act === 'preview')
+const resultCount = computed(() => (isPreview.value ? props.newCount : props.importedCount))
+const previewFailCount = computed(() =>
+  isPreview.value ? props.unrecognizedCount : props.failedCount
+)
+
+const sampling = computed(() => resolveImportUnboxSampling(resultCount.value))
 
 const failureItems = computed<ImportUnboxFailureItem[]>(() => {
   return props.failures.map((f, i) => ({
@@ -81,28 +116,68 @@ const failureItems = computed<ImportUnboxFailureItem[]>(() => {
   }))
 })
 
-const hasFailures = computed(() => props.failedCount > 0 && visualState.value !== 'undone')
+const hasFailures = computed(() => previewFailCount.value > 0 && visualState.value !== 'undone')
 const isAnimating = computed(() => visualState.value === 'animating')
 const isUndone = computed(() => visualState.value === 'undone')
+const canConfirmPreview = computed(() => props.newCount > 0 && !props.confirmBusy)
 
 const activeTitle = computed(() => {
+  if (isPreview.value) return props.labels.titlePreview
   if (isUndone.value) return props.labels.titleUndone
   if (isAnimating.value) {
     return props.failedCount > 0
       ? props.labels.titleAnimatingWithFails
       : props.labels.titleAnimating
   }
-  return props.failedCount > 0
-    ? props.labels.titleSettledWithFails(String(props.failedCount))
-    : props.labels.titleSettled
+  // 完成态标题只留「已上架至重点本」；失败明细走底栏/失败摞，不改标题
+  return props.labels.titleSettled
 })
 
 const countLabel = computed(() => {
+  if (isPreview.value) {
+    return props.labels.confirmImport(String(props.newCount))
+  }
   const n = String(props.importedCount)
   return isUndone.value ? props.labels.undoneCount(n) : props.labels.shelvedCount(n)
 })
 
-const failBtnLabel = computed(() => props.labels.failedCount(String(props.failedCount)))
+const failBtnLabel = computed(() => props.labels.failedCount(String(previewFailCount.value)))
+const notesBtnLabel = computed(() => {
+  const fn = props.labels.notesCount
+  if (!fn || props.notesCount <= 0) return ''
+  return fn(String(props.notesCount))
+})
+const showNotesCount = computed(() => props.notesCount > 0 && !!props.labels.notesCount)
+
+const waybillLines = computed(() => {
+  const lines: Array<{ key: string; text: string; tone: 'new' | 'existing' | 'fail' }> = []
+  if (props.newCount > 0) {
+    lines.push({
+      key: 'new',
+      text: props.labels.waybillNew(String(props.newCount)),
+      tone: 'new'
+    })
+  }
+  if (props.existingCount > 0) {
+    lines.push({
+      key: 'existing',
+      text: props.labels.waybillExisting(String(props.existingCount)),
+      tone: 'existing'
+    })
+  }
+  if (props.unrecognizedCount > 0) {
+    lines.push({
+      key: 'fail',
+      text: props.labels.waybillUnrecognized(String(props.unrecognizedCount)),
+      tone: 'fail'
+    })
+  }
+  return lines
+})
+
+const canOpenFailDrawer = computed(
+  () => hasFailures.value && props.failures.length > 0 && !isPreview.value
+)
 
 function clearRuntime(): void {
   for (const id of activeTimers) clearTimeout(id)
@@ -157,18 +232,17 @@ function buildHost(): ImportUnboxPlayHost {
 
 function syncChrome(): void {
   const shelf = shelfCounterRef.value
+  const shelfN = isUndone.value ? 0 : isPreview.value ? props.existingCount : props.importedCount
   if (shelf) {
-    shelf.textContent = isUndone.value
-      ? props.labels.shelfCount('0')
-      : props.labels.shelfCount(String(props.importedCount))
+    shelf.textContent = props.labels.shelfCount(String(shelfN))
   }
   const failLabel = failedLabelRef.value
   if (failLabel) {
-    failLabel.textContent = props.labels.failedCount(String(props.failedCount))
+    failLabel.textContent = props.labels.failedCount(String(previewFailCount.value))
   }
   const zone = failedZoneRef.value
   if (zone) {
-    zone.style.display = props.failedCount > 0 ? '' : 'none'
+    zone.style.display = previewFailCount.value > 0 ? '' : 'none'
   }
   if (!hasFailures.value) {
     failDrawerOpen.value = false
@@ -188,6 +262,17 @@ function applySettled(): void {
   syncChrome()
 }
 
+function applyPreviewStage(): void {
+  visualState.value = 'idle'
+  applyImportUnboxPreviewSealed(
+    buildHost(),
+    props.existingCount,
+    props.unrecognizedCount,
+    props.newCount
+  )
+  syncChrome()
+}
+
 function startPlay(): void {
   clearRuntime()
   runToken += 1
@@ -195,10 +280,15 @@ function startPlay(): void {
   ensureCubbies()
   syncChrome()
 
+  if (isPreview.value) {
+    applyPreviewStage()
+    return
+  }
+
   if (props.undone) {
     visualState.value = 'undone'
     applyImportUnboxUndoneBox(buildHost())
-    setImportUnboxShelfCards(cubbiesLayerRef.value, false, 0)
+    setImportUnboxShelfCards(cubbiesLayerRef.value, false, 0, 0)
     setImportUnboxFailedStack(buildHost(), false, props.failedCount)
     syncChrome()
     return
@@ -233,7 +323,7 @@ function onStageClick(event: MouseEvent): void {
 }
 
 function toggleFailDrawer(): void {
-  if (!hasFailures.value) return
+  if (!canOpenFailDrawer.value) return
   failDrawerOpen.value = !failDrawerOpen.value
   emit('toggleFailures', failDrawerOpen.value)
 }
@@ -262,7 +352,7 @@ function enterUndoneVisual(): void {
   failDrawerOpen.value = false
 
   if (prefersReducedMotion()) {
-    setImportUnboxShelfCards(cubbiesLayerRef.value, false, 0)
+    setImportUnboxShelfCards(cubbiesLayerRef.value, false, 0, 0)
     setImportUnboxFailedStack(buildHost(), false, props.failedCount)
     return
   }
@@ -270,9 +360,14 @@ function enterUndoneVisual(): void {
   playImportUnboxUndoRetract(buildHost(), props.failedCount, () => {
     if (tok !== runToken) return
     clearRuntime()
-    setImportUnboxShelfCards(cubbiesLayerRef.value, false, 0)
+    setImportUnboxShelfCards(cubbiesLayerRef.value, false, 0, 0)
     setImportUnboxFailedStack(buildHost(), false, props.failedCount)
   })
+}
+
+function handleConfirmClick(): void {
+  if (!canConfirmPreview.value) return
+  emit('confirm')
 }
 
 watch(
@@ -285,7 +380,16 @@ watch(
 )
 
 watch(
-  () => [props.importedCount, props.failedCount, props.failures] as const,
+  () =>
+    [
+      props.act,
+      props.importedCount,
+      props.failedCount,
+      props.failures,
+      props.newCount,
+      props.existingCount,
+      props.unrecognizedCount
+    ] as const,
   async () => {
     if (props.undone || visualState.value === 'undone') return
     await nextTick()
@@ -331,11 +435,10 @@ onBeforeUnmount(() => {
           {{ labels.skip }}
         </button>
         <span
-          v-else
-          class="import-unbox-ritual__status-pill"
-          :class="{ 'import-unbox-ritual__status-pill--muted': isUndone }"
+          v-else-if="isUndone"
+          class="import-unbox-ritual__status-pill import-unbox-ritual__status-pill--muted"
         >
-          {{ isUndone ? labels.statusUndone : labels.statusShelved }}
+          {{ labels.statusUndone }}
         </span>
       </span>
     </header>
@@ -1104,12 +1207,56 @@ onBeforeUnmount(() => {
 
         <!-- ═══════ 成批飞出的划重点卡片层（由箱口裁切平滑涌出） ═══════ -->
         <g id="flying-slips-layer" ref="flyingLayerRef" clip-path="url(#iur-emerge-clip)"></g>
+
+        <!-- 预览面单：真实计数（新增 / 已有 / 无法识别）；0 不渲染对应行 -->
+        <g
+          v-if="isPreview && waybillLines.length > 0"
+          data-part="waybill"
+          class="iur-waybill"
+          data-testid="import-unbox-waybill"
+        >
+          <rect
+            x="72"
+            y="148"
+            width="108"
+            :height="14 + waybillLines.length * 12"
+            rx="4"
+            fill="var(--epr-slip-bg)"
+            stroke="var(--epr-slip-stroke)"
+            stroke-width="1"
+          />
+          <text
+            v-for="(line, index) in waybillLines"
+            :key="line.key"
+            x="80"
+            :y="162 + index * 12"
+            class="iur-waybill-line"
+            :class="{
+              'iur-waybill-line--muted': line.tone === 'existing',
+              'iur-waybill-line--danger': line.tone === 'fail'
+            }"
+          >
+            {{ line.text }}
+          </text>
+        </g>
       </svg>
     </div>
 
     <footer class="import-unbox-ritual__footer">
       <div class="import-unbox-ritual__counts">
         <button
+          v-if="isPreview"
+          type="button"
+          class="import-unbox-ritual__count-btn"
+          :class="{ 'import-unbox-ritual__count-btn--disabled': !canConfirmPreview }"
+          :disabled="!canConfirmPreview"
+          data-testid="import-unbox-ritual-confirm"
+          @click="handleConfirmClick"
+        >
+          <span>{{ countLabel }}</span>
+        </button>
+        <button
+          v-else
           type="button"
           class="import-unbox-ritual__count-btn"
           :class="{ 'import-unbox-ritual__count-btn--undone': isUndone }"
@@ -1132,6 +1279,23 @@ onBeforeUnmount(() => {
           <span>{{ countLabel }}</span>
         </button>
 
+        <span
+          v-if="isPreview && !canConfirmPreview"
+          class="import-unbox-ritual__confirm-hint"
+          data-testid="import-unbox-confirm-disabled-reason"
+        >
+          {{ labels.confirmDisabledReason }}
+        </span>
+
+        <button
+          v-if="showNotesCount && !isPreview"
+          type="button"
+          class="import-unbox-ritual__notes-btn"
+          data-testid="import-unbox-ritual-notes"
+        >
+          <span>{{ notesBtnLabel }}</span>
+        </button>
+
         <button
           v-if="hasFailures"
           type="button"
@@ -1147,7 +1311,7 @@ onBeforeUnmount(() => {
 
       <div class="import-unbox-ritual__actions">
         <button
-          v-if="!isUndone"
+          v-if="showUndo && !isPreview && !isUndone"
           type="button"
           class="import-unbox-ritual__undo-btn"
           data-testid="import-unbox-ritual-undo"
@@ -1159,7 +1323,7 @@ onBeforeUnmount(() => {
     </footer>
 
     <div
-      v-if="hasFailures && failDrawerOpen"
+      v-if="canOpenFailDrawer && failDrawerOpen"
       id="import-unbox-fail-drawer"
       class="import-unbox-ritual__fail-drawer"
       data-testid="import-unbox-ritual-fail-drawer"
@@ -1463,6 +1627,45 @@ onBeforeUnmount(() => {
   border-color: var(--epr-border);
   background: var(--epr-bg);
   color: var(--epr-muted);
+}
+
+.import-unbox-ritual__count-btn--disabled,
+.import-unbox-ritual__count-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.import-unbox-ritual__confirm-hint {
+  font-size: var(--text-caption);
+  color: var(--epr-muted);
+  line-height: 1.3;
+}
+
+.import-unbox-ritual__notes-btn {
+  height: 1.875rem;
+  padding: 0 var(--space-parcel-gap);
+  border: 1px solid var(--epr-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--epr-fg);
+  font: 600 var(--text-caption)/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.iur-waybill-line {
+  fill: var(--epr-fg);
+  font-size: var(--text-parcel-meta);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.iur-waybill-line--muted {
+  fill: var(--epr-muted);
+  font-weight: 500;
+}
+
+.iur-waybill-line--danger {
+  fill: var(--epr-danger);
 }
 
 .import-unbox-ritual__count-icon {

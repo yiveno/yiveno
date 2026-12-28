@@ -7,23 +7,29 @@
 export type ImportUnboxRitualLabels = {
   regionAria: string
   stageAria: string
+  titlePreview: string
   titleAnimating: string
   titleAnimatingWithFails: string
   titleSettled: string
   titleSettledWithFails: (failCount: string) => string
   titleUndone: string
   skip: string
-  statusShelved: string
   statusUndone: string
   shelvedCount: (count: string) => string
   undoneCount: (count: string) => string
   failedCount: (count: string) => string
+  notesCount?: (count: string) => string
   shelfTitle: string
   shelfCount: (count: string) => string
   failTagAria: string
   failDrawerTitle: string
   failDrawerClose: string
   undo: string
+  confirmImport: (count: string) => string
+  confirmDisabledReason: string
+  waybillNew: (count: string) => string
+  waybillExisting: (count: string) => string
+  waybillUnrecognized: (count: string) => string
 }
 
 /** 与 ExportParcelRitual 同源等距纸箱折翼仿射矩阵（拆箱倒序播放） */
@@ -105,32 +111,76 @@ export const IMPORT_UNBOX_FAIL_LANDINGS = [
 ] as const
 
 export type ImportUnboxSampling = {
-  /** 成批飞出的成功卡抽样数（≤16） */
+  /** 成批飞出的成功卡抽样数（≤16）；1 条 = 1 张 */
   sampledSuccessCards: number
-  /** 每格书脊层数：小 1 / 中 2 / 大批量厚叠 3 */
+  /** 占用格口数（≤12）；与可见卡脊一致 */
+  occupiedCubbies: number
+  /** 每格书脊层数：小批量 1；中 2；大批量厚叠 3 */
   shelfFillDepth: 0 | 1 | 2 | 3
+  /** 货架可见卡脊总数（与底栏计数同比例；大批量封顶 36） */
+  visibleShelfCards: number
   /** 固定动画预算（ms），恒 ≤ 2500 */
   totalMs: number
 }
 
 /**
- * 按真实导入条数抽样：小批量按比例；≥300 用 16 张 / 厚叠；动画时长固定不跟 N 拉长。
+ * 按真实导入条数抽样：1 条飞 1 张占 1 格；小批量按条数封顶 16；大批量厚叠满架。
+ * 货架可见卡数与底栏条数同比例（小批量 1:1，大批量满架）。
  */
 export function resolveImportUnboxSampling(importedCount: number): ImportUnboxSampling {
   const n = Number.isFinite(importedCount) ? Math.max(0, Math.floor(importedCount)) : 0
   if (n <= 0) {
-    return { sampledSuccessCards: 0, shelfFillDepth: 0, totalMs: 2200 }
+    return {
+      sampledSuccessCards: 0,
+      occupiedCubbies: 0,
+      shelfFillDepth: 0,
+      visibleShelfCards: 0,
+      totalMs: 2200
+    }
   }
-  if (n <= 4) {
-    return { sampledSuccessCards: n, shelfFillDepth: 1, totalMs: 2200 }
+  if (n === 1) {
+    return {
+      sampledSuccessCards: 1,
+      occupiedCubbies: 1,
+      shelfFillDepth: 1,
+      visibleShelfCards: 1,
+      totalMs: 2200
+    }
   }
   if (n <= 12) {
-    return { sampledSuccessCards: n, shelfFillDepth: 2, totalMs: 2300 }
+    return {
+      sampledSuccessCards: n,
+      occupiedCubbies: n,
+      shelfFillDepth: 1,
+      visibleShelfCards: n,
+      totalMs: 2200
+    }
+  }
+  if (n <= 16) {
+    return {
+      sampledSuccessCards: n,
+      occupiedCubbies: 12,
+      shelfFillDepth: 2,
+      visibleShelfCards: Math.min(n, 24),
+      totalMs: 2300
+    }
   }
   if (n < 300) {
-    return { sampledSuccessCards: 12, shelfFillDepth: 2, totalMs: 2360 }
+    return {
+      sampledSuccessCards: 16,
+      occupiedCubbies: 12,
+      shelfFillDepth: 2,
+      visibleShelfCards: 24,
+      totalMs: 2360
+    }
   }
-  return { sampledSuccessCards: 16, shelfFillDepth: 3, totalMs: 2340 }
+  return {
+    sampledSuccessCards: 16,
+    occupiedCubbies: 12,
+    shelfFillDepth: 3,
+    visibleShelfCards: 36,
+    totalMs: 2340
+  }
 }
 
 export type ImportUnboxFailureItem = {

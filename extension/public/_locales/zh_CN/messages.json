@@ -5835,5 +5835,69 @@
         "example": "42"
       }
     }
+  },
+  "import_backup_error_empty": {
+    "message": "这份备份里没有可恢复的内容。"
+  },
+  "import_backup_error_invalid": {
+    "message": "这像是 Yiveno 备份，但文件已损坏或无法读取。"
+  },
+  "import_backup_error_settings_hint": {
+    "message": "可去设置 · 数据管理恢复，或另选文件。"
+  },
+  "import_backup_error_too_large": {
+    "message": "这份备份超过恢复上限（与设置页恢复一致）。"
+  },
+  "import_backup_error_unsupported_version": {
+    "message": "这份备份的格式版本当前版本不支持。"
+  },
+  "import_backup_open_settings_restore": {
+    "message": "打开设置恢复"
+  },
+  "import_unbox_confirm_disabled_reason": {
+    "message": "没有可导入的新增条目。"
+  },
+  "import_unbox_notes_count": {
+    "message": "已恢复 $COUNT$ 条小结",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_unbox_title_preview": {
+    "message": "待拆箱上架"
+  },
+  "import_unbox_waybill_existing": {
+    "message": "库内已有 $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_unbox_waybill_new": {
+    "message": "新增 $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_unbox_waybill_unrecognized": {
+    "message": "无法识别 $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_unbox_confirm_disabled_all_existing": {
+    "message": "库内已有 $COUNT$ 条，无新增",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
   }
 }

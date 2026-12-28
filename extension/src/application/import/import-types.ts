@@ -10,6 +10,8 @@ export type ImportPreviewResult = {
   duplicateCount: number
   withinBatchDuplicateCount: number
   sampleNewEntries: ImportPreviewSample[]
+  /** 自家 Backup：schema 失败条数（无法识别）；普通导入缺省 0 */
+  unrecognizedCount?: number
 }
 
 export type ImportFailureEntry = {
@@ -41,6 +43,8 @@ export type ImportBatchItemRecord = {
   noteEntryIds?: string[] | undefined
 }
 
+export type ImportBatchSource = 'candidates' | 'local_memory_backup'
+
 export type ImportBatchRecord = {
   batchId: string
   ownerId: string
@@ -52,6 +56,8 @@ export type ImportBatchRecord = {
   /** 本批写入的时间轴节点（含合并进既有条目的），撤销时墓碑 */
   noteEntryIds: string[]
   items: ImportBatchItemRecord[]
+  /** 缺省 candidates；Backup 恢复批撤销时按 id 软删（含书签） */
+  source?: ImportBatchSource | undefined
 }
 
 export const IMPORT_BATCHES_STORAGE_KEY = 'yiveno:import_batches' as const

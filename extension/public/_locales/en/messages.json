@@ -5837,5 +5837,69 @@
         "example": "42"
       }
     }
+  },
+  "import_backup_error_empty": {
+    "message": "This backup file has nothing to restore."
+  },
+  "import_backup_error_invalid": {
+    "message": "This looks like a Yiveno backup, but the file is damaged or unreadable."
+  },
+  "import_backup_error_settings_hint": {
+    "message": "Restore from Settings → Data management, or pick another file."
+  },
+  "import_backup_error_too_large": {
+    "message": "This backup is larger than the restore limit (same as Settings restore)."
+  },
+  "import_backup_error_unsupported_version": {
+    "message": "This backup uses a newer format this build cannot restore."
+  },
+  "import_backup_open_settings_restore": {
+    "message": "Open Settings restore"
+  },
+  "import_unbox_confirm_disabled_reason": {
+    "message": "Nothing new to import."
+  },
+  "import_unbox_notes_count": {
+    "message": "$COUNT$ notes restored",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_unbox_title_preview": {
+    "message": "Ready to unbox"
+  },
+  "import_unbox_waybill_existing": {
+    "message": "Already in vault: $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_unbox_waybill_new": {
+    "message": "New: $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_unbox_waybill_unrecognized": {
+    "message": "Unrecognized: $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_unbox_confirm_disabled_all_existing": {
+    "message": "Already in vault: $COUNT$ — nothing new to import.",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
   }
 }

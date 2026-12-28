@@ -26,7 +26,8 @@ const ImportBatchRecordSchema = z.object({
   duplicateCount: z.number().int().nonnegative(),
   failedCount: z.number().int().nonnegative(),
   noteEntryIds: z.array(z.string().min(1)).default([]),
-  items: z.array(ImportBatchItemRecordSchema)
+  items: z.array(ImportBatchItemRecordSchema),
+  source: z.enum(['candidates', 'local_memory_backup']).optional()
 })
 
 const ImportBatchesStoreSchema = z.object({

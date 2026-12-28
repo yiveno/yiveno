@@ -273,7 +273,8 @@ describe('importLocalMemoryBackup', () => {
       restoredItems: 1,
       skippedItems: 0,
       restoredNotes: 1,
-      skippedNotes: 0
+      skippedNotes: 0,
+      restoredItemIds: [ITEM_ID]
     })
     expect(putManyMock).toHaveBeenCalledOnce()
     expect(putNoteRecordMock).toHaveBeenCalledOnce()

@@ -107,6 +107,8 @@ export type LocalMemoryImportResult = {
   skippedItems: number
   restoredNotes: number
   skippedNotes: number
+  /** 本批实际 put 的条目 id（Vault 导入撤销用） */
+  restoredItemIds: string[]
 }
 
 let importInFlight: Promise<unknown> | null = null
@@ -179,6 +181,7 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
     let restoredItems = 0
     let skippedItems = 0
     const itemsToPut: MemoryItem[] = []
+    const restoredItemIds: string[] = []
 
     for (const raw of parsed.items) {
       const withOwner =
@@ -225,6 +228,7 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
         }
       }
       itemsToPut.push(fileItem)
+      restoredItemIds.push(fileItem.id)
       restoredItems += 1
     }
 
@@ -556,7 +560,8 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
       restoredItems,
       skippedItems,
       restoredNotes,
-      skippedNotes
+      skippedNotes,
+      restoredItemIds
     }
     flowOk('Import', '完成', startedAt, {
       ...result,

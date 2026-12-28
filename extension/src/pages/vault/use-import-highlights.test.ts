@@ -6,10 +6,23 @@ import type {
   ImportUndoResult
 } from '@/application/import/import-types'
 import type { ImportCandidate, ImportParseResult } from '@/core/import/import-candidate'
-import { useImportHighlights } from '@/pages/vault/use-import-highlights'
+import { useImportHighlights, type ImportHighlightsDeps } from '@/pages/vault/use-import-highlights'
 
 function makeFile(name: string): File {
   return new File(['body'], name, { type: 'text/plain' })
+}
+
+function baseDeps(overrides: Partial<ImportHighlightsDeps>): ImportHighlightsDeps {
+  return {
+    parseFile: vi.fn(),
+    preview: vi.fn(),
+    previewBackup: vi.fn(),
+    commit: vi.fn(),
+    commitBackup: vi.fn(),
+    undo: vi.fn(),
+    readFileBytes: vi.fn(async () => new Uint8Array([1])),
+    ...overrides
+  }
 }
 
 describe('useImportHighlights', () => {
@@ -42,7 +55,7 @@ describe('useImportHighlights', () => {
       notesMergedCount: 0
     }
 
-    const deps = {
+    const deps = baseDeps({
       parseFile: vi.fn(async () => parseResult),
       preview: vi.fn(async () => preview),
       commit: vi.fn(async () => report),
@@ -53,7 +66,7 @@ describe('useImportHighlights', () => {
         ownerMismatch: false
       })),
       readFileBytes: vi.fn(async () => new Uint8Array([1]))
-    }
+    })
 
     const flow = useImportHighlights(deps)
     await flow.ingestFiles([makeFile('a.md')])
@@ -71,7 +84,7 @@ describe('useImportHighlights', () => {
   })
 
   it('bookmark_html 分支', async () => {
-    const deps = {
+    const deps = baseDeps({
       parseFile: vi.fn(async () => ({
         kind: 'bookmark_html' as const,
         detectedFormat: 'bookmark_html',
@@ -83,12 +96,117 @@ describe('useImportHighlights', () => {
       commit: vi.fn(),
       undo: vi.fn(),
       readFileBytes: vi.fn(async () => new Uint8Array([1]))
-    }
+    })
     const flow = useImportHighlights(deps)
     await flow.ingestFiles([makeFile('bookmarks.html')])
     expect(flow.phase.value).toBe('bookmark_html')
     expect(flow.bookmarkHtmlCount.value).toBe(3)
     expect(deps.preview).not.toHaveBeenCalled()
+  })
+
+  it('自家 Backup：previewBackup + commitBackup；撤销中途生效', async () => {
+    const content = '{"ownerId":"x","items":[]}'
+    const deps = baseDeps({
+      parseFile: vi.fn(async () => ({
+        kind: 'local_memory_backup' as const,
+        detectedFormat: 'local_memory_backup',
+        candidates: [],
+        skipped: [],
+        backupContent: content
+      })),
+      preview: vi.fn(),
+      previewBackup: vi.fn(async () => ({
+        newCount: 2,
+        duplicateCount: 1,
+        withinBatchDuplicateCount: 0,
+        unrecognizedCount: 1,
+        sampleNewEntries: [{ text: 'a', originPath: 'backup#1' }]
+      })),
+      commit: vi.fn(),
+      commitBackup: vi.fn(async () => ({
+        batchId: 'backup-batch',
+        importedCount: 2,
+        duplicateCount: 0,
+        failedCount: 1,
+        failures: [{ path: 'b.json', reason: 'skipped:1' }],
+        noteOverflowCount: 0,
+        notesMergedCount: 0
+      })),
+      undo: vi.fn(async () => ({
+        deletedCount: 2,
+        retainedEditedCount: 0,
+        missingCount: 0,
+        ownerMismatch: false
+      })),
+      readFileBytes: vi.fn(async () => new Uint8Array([1]))
+    })
+    const flow = useImportHighlights(deps)
+    await flow.ingestFiles([makeFile('backup.json')])
+    expect(flow.phase.value).toBe('preview')
+    expect(deps.previewBackup).toHaveBeenCalledWith(content)
+    expect(deps.preview).not.toHaveBeenCalled()
+    expect(flow.preview.value?.newCount).toBe(2)
+    expect(flow.preview.value?.unrecognizedCount).toBe(1)
+
+    await flow.confirmImport()
+    expect(flow.phase.value).toBe('done')
+    expect(deps.commitBackup).toHaveBeenCalledOnce()
+    expect(deps.commit).not.toHaveBeenCalled()
+
+    await flow.undoLastImport()
+    expect(flow.undoPerformed.value).toBe(true)
+    expect(deps.undo).toHaveBeenCalledWith('backup-batch')
+  })
+
+  it('同包二次导入：全已有 → 不可确认', async () => {
+    const content = '{"ownerId":"x","items":[]}'
+    const deps = baseDeps({
+      parseFile: vi.fn(async () => ({
+        kind: 'local_memory_backup' as const,
+        detectedFormat: 'local_memory_backup',
+        candidates: [],
+        skipped: [],
+        backupContent: content
+      })),
+      previewBackup: vi.fn(async () => ({
+        newCount: 0,
+        duplicateCount: 3,
+        withinBatchDuplicateCount: 0,
+        unrecognizedCount: 0,
+        sampleNewEntries: []
+      })),
+      commitBackup: vi.fn(),
+      readFileBytes: vi.fn(async () => new Uint8Array([1]))
+    })
+    const flow = useImportHighlights(deps)
+    await flow.ingestFiles([makeFile('backup.json')])
+    expect(flow.phase.value).toBe('preview')
+    expect(flow.canConfirm.value).toBe(false)
+    expect(flow.preview.value?.duplicateCount).toBe(3)
+    await flow.confirmImport()
+    expect(deps.commitBackup).not.toHaveBeenCalled()
+  })
+
+  it('损坏 Backup → backup_error 明示（非误导 0 条预览）', async () => {
+    const deps = baseDeps({
+      parseFile: vi.fn(async () => ({
+        kind: 'local_memory_backup_error' as const,
+        detectedFormat: 'local_memory_backup',
+        candidates: [],
+        skipped: [],
+        backupErrorCode: 'LOCAL_IMPORT_INVALID_FORMAT' as const
+      })),
+      preview: vi.fn(),
+      commit: vi.fn(),
+      undo: vi.fn(),
+      readFileBytes: vi.fn(async () => new Uint8Array([1]))
+    })
+    const flow = useImportHighlights(deps)
+    await flow.ingestFiles([makeFile('bad.json')])
+    expect(flow.phase.value).toBe('backup_error')
+    expect(flow.errorMessageKey.value).toBe('import_backup_error_invalid')
+    expect(deps.preview).not.toHaveBeenCalled()
+    expect(deps.previewBackup).not.toHaveBeenCalled()
   })
 
   it('commit 失败 → error', async () => {
@@ -98,7 +216,7 @@ describe('useImportHighlights', () => {
       originPath: 'a.md',
       dedupeKey: 'k'
     }
-    const deps = {
+    const deps = baseDeps({
       parseFile: vi.fn(async () => ({
         kind: 'candidates' as const,
         detectedFormat: 'markdown',
@@ -116,7 +234,7 @@ describe('useImportHighlights', () => {
       }),
       undo: vi.fn(),
       readFileBytes: vi.fn(async () => new Uint8Array([1]))
-    }
+    })
     const flow = useImportHighlights(deps)
     await flow.ingestFiles([makeFile('a.md')])
     await flow.confirmImport()
@@ -130,7 +248,7 @@ describe('useImportHighlights', () => {
       missingCount: 0,
       ownerMismatch: true
     }
-    const deps = {
+    const deps = baseDeps({
       parseFile: vi.fn(async () => ({
         kind: 'candidates' as const,
         detectedFormat: 'plain_text',
@@ -154,7 +272,7 @@ describe('useImportHighlights', () => {
       })),
       undo: vi.fn(async () => undoRes),
       readFileBytes: vi.fn(async () => new Uint8Array([1]))
-    }
+    })
     const flow = useImportHighlights(deps)
     await flow.ingestFiles([makeFile('t.txt')])
     await flow.confirmImport()
@@ -163,14 +281,14 @@ describe('useImportHighlights', () => {
   })
 
   it('parse 超时 → error（不无限 parsing）', async () => {
-    const deps = {
+    const deps = baseDeps({
       parseFile: vi.fn(() => new Promise<ImportParseResult>(() => {})),
       preview: vi.fn(),
       commit: vi.fn(),
       undo: vi.fn(),
       readFileBytes: vi.fn(async () => new Uint8Array([1])),
       ingestStepTimeoutMs: 40
-    }
+    })
     const flow = useImportHighlights(deps)
     await flow.ingestFiles([makeFile('hang.zip')])
     expect(flow.phase.value).toBe('error')
@@ -185,7 +303,7 @@ describe('useImportHighlights', () => {
       originPath: 'a.md',
       dedupeKey: 'k'
     }
-    const deps = {
+    const deps = baseDeps({
       parseFile: vi.fn(async () => ({
         kind: 'candidates' as const,
         detectedFormat: 'markdown',
@@ -197,7 +315,7 @@ describe('useImportHighlights', () => {
       undo: vi.fn(),
       readFileBytes: vi.fn(async () => new Uint8Array([1])),
       ingestStepTimeoutMs: 40
-    }
+    })
     const flow = useImportHighlights(deps)
     await flow.ingestFiles([makeFile('a.md')])
     expect(flow.phase.value).toBe('error')

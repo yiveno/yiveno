@@ -229,14 +229,23 @@ export type ImportUnboxPlayHost = {
 export function setImportUnboxShelfCards(
   cubbiesLayer: SVGGElement | null,
   visible: boolean,
-  depth: number
+  depth: number,
+  occupiedCubbies = 12,
+  options?: { grayExisting?: boolean; existingOnlyUpTo?: number }
 ): void {
   if (!cubbiesLayer) return
+  const grayExisting = options?.grayExisting === true
+  const existingOnlyUpTo = options?.existingOnlyUpTo
   cubbiesLayer.querySelectorAll<SVGElement>('[data-cubby-card]').forEach(el => {
     const raw = el.getAttribute('data-cubby-card') ?? ''
-    const tier = Number(raw.split('-')[1] ?? 0)
-    const show = visible && tier <= depth
-    el.style.opacity = show ? '1' : '0'
+    const [cubbyRaw, tierRaw] = raw.split('-')
+    const cubbyIdx = Number(cubbyRaw ?? -1)
+    const tier = Number(tierRaw ?? 0)
+    const withinCubby = cubbyIdx >= 0 && cubbyIdx < occupiedCubbies
+    const withinExisting =
+      existingOnlyUpTo == null ? true : cubbyIdx >= 0 && cubbyIdx < existingOnlyUpTo
+    const show = visible && withinCubby && withinExisting && tier <= depth
+    el.style.opacity = show ? (grayExisting ? '0.42' : '1') : '0'
     el.style.transform = show ? '' : 'translateY(-6px) scaleY(0.84)'
   })
 }
@@ -278,9 +287,34 @@ export function applyImportUnboxSealedState(host: ImportUnboxPlayHost): void {
   host.setPartStyle('tape-tongue', '1', 'scaleY(1)')
   host.setPartStyle('tape-curl', '0', 'translate(0px, 0px) rotate(0deg) scale(0.7)')
   host.setPartStyle('shelf-settled-glow', '0')
-  setImportUnboxShelfCards(host.cubbiesLayer, false, 0)
+  setImportUnboxShelfCards(host.cubbiesLayer, false, 0, 0)
   setImportUnboxFailedStack(host, false, 0)
   host.flyingLayer?.replaceChildren()
+}
+
+/** 预览封箱：货架灰显「已有」、失败摞落定、箱内抽样露出 */
+export function applyImportUnboxPreviewSealed(
+  host: ImportUnboxPlayHost,
+  existingCount: number,
+  failedCount: number,
+  sampleCount: number
+): void {
+  applyImportUnboxSealedState(host)
+  const existingCubbies = Math.min(12, Math.max(0, Math.floor(existingCount)))
+  const existingDepth: 0 | 1 | 2 | 3 =
+    existingCount <= 0 ? 0 : existingCount <= 12 ? 1 : existingCount <= 24 ? 2 : 3
+  if (existingCubbies > 0) {
+    setImportUnboxShelfCards(host.cubbiesLayer, true, existingDepth, existingCubbies, {
+      grayExisting: true,
+      existingOnlyUpTo: existingCubbies
+    })
+  }
+  setImportUnboxFailedStack(host, true, failedCount)
+  // 箱内抽样：抬高 inner-stack 透明度作「卡片面露出」
+  if (sampleCount > 0) {
+    host.setPartStyle('inner-stack', '1', 'translate(0px, 0px)')
+    host.setPartStyle('cavity', '0.35', 'translate(0px, 0px)')
+  }
 }
 
 export function applyImportUnboxSettledVisual(
@@ -304,7 +338,12 @@ export function applyImportUnboxSettledVisual(
   host.setPartStyle('tape-tongue', '0', 'scaleY(0)')
   host.setPartStyle('tape-curl', '0', 'translate(-70px, -36px) rotate(-42deg) scale(0.8)')
   host.setPartStyle('shelf-settled-glow', '0')
-  setImportUnboxShelfCards(host.cubbiesLayer, true, sampling.shelfFillDepth)
+  setImportUnboxShelfCards(
+    host.cubbiesLayer,
+    true,
+    sampling.shelfFillDepth,
+    sampling.occupiedCubbies
+  )
   setImportUnboxFailedStack(host, true, failedCount)
   host.flyingLayer?.replaceChildren()
 }
@@ -564,7 +603,7 @@ export function playImportUnboxSequence(
       }
     }
 
-    for (let c = 0; c < 12; c += 1) {
+    for (let c = 0; c < sampling.occupiedCubbies; c += 1) {
       const baseArrive = cubbyArrival[c] ?? 1200 + c * 45
       for (let tier = 1; tier <= sampling.shelfFillDepth; tier += 1) {
         const cardEl = host.cubbiesLayer?.querySelector<SVGElement>(
@@ -674,7 +713,10 @@ export function playImportUnboxUndoRetract(
     host.trackAnim(
       el,
       [
-        { opacity: 1, transform: 'translateY(0px) scaleY(1)' },
+        {
+          opacity: Number(getComputedStyle(el).opacity) || 1,
+          transform: 'translateY(0px) scaleY(1)'
+        },
         { opacity: 0, transform: 'translateY(-5px) scaleY(0.86)' }
       ],
       { duration: 190, easing: EASE_STD }

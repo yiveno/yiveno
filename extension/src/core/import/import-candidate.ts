@@ -28,7 +28,15 @@ export type ImportCandidate = {
   dedupeKey: string
 }
 
-export type ImportParseResultKind = 'candidates' | 'bookmark_html'
+export type ImportParseResultKind =
+  'candidates' | 'bookmark_html' | 'local_memory_backup' | 'local_memory_backup_error'
+
+/** 自家 Backup 信封解析失败码（与 Settings 恢复对齐 + 整包超限）。 */
+export type LocalMemoryBackupImportParseErrorCode =
+  | 'LOCAL_IMPORT_INVALID_FORMAT'
+  | 'LOCAL_IMPORT_UNSUPPORTED_VERSION'
+  | 'LOCAL_IMPORT_EMPTY'
+  | 'LOCAL_IMPORT_TOO_LARGE'
 
 export type ImportParseResult = {
   kind: ImportParseResultKind
@@ -38,4 +46,8 @@ export type ImportParseResult = {
   skipped: ImportSkippedEntry[]
   /** 仅 kind=bookmark_html 时 */
   bookmarkCount?: number | undefined
+  /** 仅 kind=local_memory_backup：原始 JSON 文本，确认后走 merge/upsert */
+  backupContent?: string | undefined
+  /** 仅 kind=local_memory_backup_error */
+  backupErrorCode?: LocalMemoryBackupImportParseErrorCode | undefined
 }

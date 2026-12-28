@@ -23,6 +23,7 @@ import {
   resolveExportParcelRecipientName
 } from '@/ui/export-parcel-ritual-meta'
 import { prepareExportParcelRitual } from '@/ui/use-export-parcel-ritual'
+import { prepareImportUnboxRitual } from '@/ui/use-import-unbox-ritual'
 
 type SettingsConfirmAction =
   | 'clear_local'
@@ -211,13 +212,13 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
         const bytes = new Uint8Array(await file.arrayBuffer())
         const result = await importSignOutPreservationZip(bytes)
         const skipped = result.skippedItems + result.skippedNotes + result.skippedAssets
-        showToastSuccess(
-          t('settings_privacy_restore_done', [
-            String(result.restoredItems),
-            String(result.restoredNotes),
-            String(skipped)
-          ])
-        )
+        prepareImportUnboxRitual({
+          importedCount: result.restoredItems,
+          failedCount: skipped,
+          failures: skipped > 0 ? [{ path: file.name, reason: `skipped:${skipped}` }] : [],
+          notesCount: result.restoredNotes,
+          showUndo: false
+        })
         const sidecarCorrupt = result.unresolvedImageRefs.some(
           imageRef =>
             imageRef.reason.startsWith('manifest_') || imageRef.reason.startsWith('media_index_')
@@ -245,13 +246,13 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
         return
       }
       const skipped = response.skippedItems + response.skippedNotes
-      showToastSuccess(
-        t('settings_privacy_restore_done', [
-          String(response.restoredItems),
-          String(response.restoredNotes),
-          String(skipped)
-        ])
-      )
+      prepareImportUnboxRitual({
+        importedCount: response.restoredItems,
+        failedCount: skipped,
+        failures: skipped > 0 ? [{ path: file.name, reason: `skipped:${skipped}` }] : [],
+        notesCount: response.restoredNotes,
+        showUndo: false
+      })
       await Promise.all([refreshSyncStatus(), loadMemoryMediaUsage()])
     } catch (error) {
       if (error instanceof LocalMemoryImportError) {

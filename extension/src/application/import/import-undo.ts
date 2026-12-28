@@ -73,17 +73,29 @@ export async function undoImportBatch(
   let retainedEditedCount = 0
   let missingCount = 0
 
+  const isBackupBatch = batch.source === 'local_memory_backup'
+
   for (const entry of batch.items) {
     const item = await deps.getById(entry.id)
     if (!item || item.deletedAt != null) {
       missingCount += 1
       continue
     }
-    if (item.type !== 'text_excerpt') {
-      retainedEditedCount += 1
-      continue
-    }
-    if (!memoryItemMatchesImportContentHash(item, entry.contentHash)) {
+    // Backup 恢复批：按 id 软删（含书签）；普通导入仍只撤未改动的 text_excerpt
+    if (!isBackupBatch) {
+      if (item.type !== 'text_excerpt') {
+        retainedEditedCount += 1
+        continue
+      }
+      if (!memoryItemMatchesImportContentHash(item, entry.contentHash)) {
+        retainedEditedCount += 1
+        continue
+      }
+    } else if (
+      item.type === 'text_excerpt' &&
+      !memoryItemMatchesImportContentHash(item, entry.contentHash)
+    ) {
+      // Backup 批内摘录若用户已改正文/标题/批注则保留
       retainedEditedCount += 1
       continue
     }

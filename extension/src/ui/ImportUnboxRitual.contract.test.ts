@@ -1,5 +1,5 @@
 /**
- * 导入拆箱上架契约：结果先行、无进度条、失败 0 无入口、RM 直达、撤销中途、复用 parcel token。
+ * 导入拆箱上架契约：两幕同容器、结果先行、无进度条、密度真实、RM 直达、撤销中途。
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -13,6 +13,11 @@ const modal = readFileSync(
   resolve(import.meta.dirname, '../pages/vault/ImportHighlightsModal.vue'),
   'utf8'
 )
+const settingsHost = readFileSync(resolve(import.meta.dirname, 'ImportUnboxRitualHost.vue'), 'utf8')
+const settingsData = readFileSync(
+  resolve(import.meta.dirname, '../pages/settings/use-settings-page-data.ts'),
+  'utf8'
+)
 const parcelCss = readFileSync(
   resolve(import.meta.dirname, '../../../packages/design-tokens/css/parcel.css'),
   'utf8'
@@ -22,57 +27,55 @@ const LAYOUT_ANIM_PROPS =
   /\b(?:transition|animation)\s*:[^;]*(?:\bwidth\b|\bheight\b|\btop\b|\bleft\b|\bright\b|\bbottom\b|\binset\b|\bmargin\b|\bpadding\b)/i
 
 describe('ImportUnboxRitual 契约', () => {
-  it('弹窗内完成态接入；无新 dialog 表面', () => {
+  it('两幕同容器：预览+完成接同一 ImportUnboxRitual；无独立预览计数/抽样区', () => {
     expect(modal).toContain('ImportUnboxRitual')
-    expect(modal).toContain(':undone="undoPerformed"')
+    expect(modal).toContain(':act="ritualAct"')
+    expect(modal).toContain("ritualAct === 'preview'")
+    expect(modal).not.toContain('import-highlights-stats')
+    expect(modal).not.toContain('import-highlights-samples')
+    expect(modal).not.toContain('import_preview_sample_heading')
+    expect(vue).toContain("act === 'preview'")
+    expect(vue).toContain('import-unbox-waybill')
+    expect(vue).toContain('import-unbox-ritual-confirm')
     expect(vue).not.toContain('<dialog')
-    expect(vue).toContain('data-testid="import-unbox-ritual"')
-    expect(vue).toContain('data-testid="import-unbox-ritual-stage"')
-    expect(vue).toContain('data-testid="import-unbox-ritual-count"')
-    expect(vue).toContain('data-testid="import-unbox-ritual-undo"')
-    expect(vue).toContain('data-testid="import-unbox-ritual-fail"')
-    expect(vue).toContain('data-testid="import-unbox-ritual-skip"')
   })
 
-  it('结果先行：计数 / 失败 / 撤销 t=0 可点不置灰', () => {
+  it('结果先行：计数 / 失败 / 撤销 t=0 可点不置灰；Settings 可关撤销', () => {
     expect(vue).toContain('import-unbox-ritual-count')
     expect(vue).toContain('import-unbox-ritual-undo')
     expect(vue).toContain('enterUndoneVisual()')
     expect(vue).toContain("emit('undo')")
+    expect(vue).toContain('showUndo')
     expect(vue).not.toMatch(/import-unbox-ritual-undo[^>]*(?:disabled|:disabled)/)
-    expect(vue).not.toMatch(/import-unbox-ritual-count[^>]*(?:disabled|:disabled)/)
     expect(vue).toContain('v-if="hasFailures"')
-    expect(vue).toContain('hasFailures = computed(() => props.failedCount > 0')
+    expect(settingsHost).toContain(':show-undo="state.showUndo"')
+    expect(settingsData).toContain('prepareImportUnboxRitual')
+    expect(settingsData).toContain('showUndo: false')
+    expect(settingsData).not.toMatch(/showToastSuccess\(\s*t\('settings_privacy_restore_done'/)
   })
 
-  it('无 progressbar / 百分比进度；文案不写全部完成', () => {
+  it('完成态去重：标题只留已上架至重点本；无右上已上架胶囊；文案不写全部完成', () => {
+    expect(vue).toContain('titleSettled')
+    expect(vue).not.toContain('statusShelved')
+    expect(vue).toContain('statusUndone')
     expect(vue).not.toMatch(/role=["']progressbar["']/)
-    expect(vue).not.toMatch(/progress(?:Percent|Ratio)|percentComplete/i)
     expect(vue).not.toContain('全部完成')
     expect(vue).not.toContain('all complete')
     expect(vue).not.toContain('All done')
-    expect(vue).toContain('statusShelved')
     expect(vue).toContain('shelvedCount')
   })
 
-  it('RM 直达完成态；跳过按钮+点舞台；撤销中途生效', () => {
-    expect(vue).toContain('prefersReducedMotion()')
-    expect(vue).toMatch(/prefersReducedMotion\(\)[\s\S]{0,80}applySettled/)
-    expect(vue).toContain('handleSkip')
-    expect(vue).toContain('onStageClick')
-    expect(vue).toContain('enterUndoneVisual')
-    expect(play).toContain('playImportUnboxUndoRetract')
-    expect(play).toContain('playImportUnboxSequence')
-  })
-
-  it('真实抽样：大批量 16/厚叠；动画预算 ≤ 2500；失败明细复用 failures', () => {
-    expect(meta).toContain('resolveImportUnboxSampling')
+  it('密度真实：1 条 1 格；occupiedCubbies；RM 直达；撤销中途', () => {
+    expect(meta).toContain('occupiedCubbies')
+    expect(meta).toContain('visibleShelfCards')
     expect(meta).toContain('sampledSuccessCards: 16')
     expect(meta).toContain('shelfFillDepth: 3')
-    expect(meta).toContain('totalMs: 2340')
-    expect(vue).toContain('props.failures')
-    expect(vue).toContain('formatImportUnboxFailureLine')
-    expect(play).toContain('sampling.totalMs')
+    expect(play).toContain('sampling.occupiedCubbies')
+    expect(vue).toContain('prefersReducedMotion()')
+    expect(vue).toMatch(/prefersReducedMotion\(\)[\s\S]{0,80}applySettled/)
+    expect(vue).toContain('enterUndoneVisual')
+    expect(play).toContain('playImportUnboxUndoRetract')
+    expect(play).toContain('applyImportUnboxPreviewSealed')
   })
 
   it('零 layout 动画；仅 transform/opacity；复用 --epr-* / logo 双图', () => {
@@ -82,12 +85,8 @@ describe('ImportUnboxRitual 契约', () => {
     expect(style).toContain('var(--epr-')
     expect(vue).toContain('brandLogoLightUrl')
     expect(vue).toContain('brandLogoDarkUrl')
-    expect(vue).toContain('iur-box-logo__img--light')
-    expect(vue).toContain('iur-box-logo__img--dark')
     expect(vue).toContain('el.animate(')
     expect(parcelCss).toContain('--epr-stage-bg')
-    expect(parcelCss).toContain('--epr-shelf-frame-hi')
-    expect(parcelCss).toContain('--epr-slip-bg-back')
     expect(parcelCss).toContain('--epr-danger')
   })
 

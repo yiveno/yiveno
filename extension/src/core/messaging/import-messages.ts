@@ -6,6 +6,7 @@ import type { ChromeBookmarkImportState } from '@/core/memory/chrome-bookmark-im
 import type { ColdStartEnrichmentBatch } from '@/core/memory/cold-start-enrichment-batch'
 import type { ColdStartPipelineState } from '@/core/memory/cold-start-pipeline-state'
 import type { LocalMemoryImportErrorCode } from '@/core/memory/local-memory-import-error'
+import { LOCAL_MEMORY_BACKUP_CONTENT_MAX_CHARS } from '@/core/memory/sniff-local-memory-envelope'
 import type { BackgroundMessageScope } from '@/core/messaging/constants'
 
 /** Import / 书签树面向 UI 的稳定错误码。 */
@@ -230,9 +231,9 @@ export type GenerateGettingStartedClueSamplesErrorResponse = {
 export type GenerateGettingStartedClueSamplesResponse =
   GenerateGettingStartedClueSamplesSuccessResponse | GenerateGettingStartedClueSamplesErrorResponse
 
-/** Chrome sendMessage 上限 64MiB；50M 字符对典型 Backup JSON 安全。 */
+/** Chrome sendMessage 上限 64MiB；与 sniff 常量对齐，对典型 Backup JSON 安全。 */
 const importLocalMemoryPayloadSchema = z.object({
-  content: z.string().min(1).max(50_000_000)
+  content: z.string().min(1).max(LOCAL_MEMORY_BACKUP_CONTENT_MAX_CHARS)
 })
 
 /** 恢复本地 Backup JSON（含 L3 · Settings「数据与隐私」）。 */

@@ -1,13 +1,16 @@
 import { computed, ref, shallowRef } from 'vue'
 
 import { commitImport } from '@/application/import/import-commit'
+import { commitLocalMemoryBackupImport } from '@/application/import/commit-local-memory-envelope-import'
 import { previewImport } from '@/application/import/import-preview'
+import { previewLocalMemoryBackup } from '@/application/import/preview-local-memory-envelope'
 import type { MessageKey } from '@/core/i18n/message-keys'
 import type {
   ImportPreviewResult,
   ImportReport,
   ImportUndoResult
 } from '@/application/import/import-types'
+import type { LocalMemoryBackupImportParseErrorCode } from '@/core/import/import-candidate'
 import { parseImportFile } from '@/core/import/sniff-and-parse'
 import type { ImportCandidate } from '@/core/import/import-candidate'
 import {
@@ -26,7 +29,9 @@ export const IMPORT_INGEST_STEP_TIMEOUT_MS = 15_000
 export type ImportHighlightsDeps = {
   parseFile: typeof parseImportFile
   preview: typeof previewImport
+  previewBackup: typeof previewLocalMemoryBackup
   commit: typeof commitImport
+  commitBackup: typeof commitLocalMemoryBackupImport
   undo: (batchId: string) => Promise<ImportUndoResult>
   readFileBytes: (file: File) => Promise<Uint8Array>
   /** 测试可缩短；生产默认 15s。 */
@@ -59,12 +64,21 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 const defaultDeps: ImportHighlightsDeps = {
   parseFile: parseImportFile,
   preview: previewImport,
+  previewBackup: previewLocalMemoryBackup,
   commit: commitImport,
+  commitBackup: commitLocalMemoryBackupImport,
   undo: async batchId => {
     const { undoImportBatch } = await import('@/application/import/import-undo')
     return undoImportBatch(batchId)
   },
   readFileBytes: defaultReadFileBytes
+}
+
+const BACKUP_ERROR_MESSAGE_KEYS: Record<LocalMemoryBackupImportParseErrorCode, MessageKey> = {
+  LOCAL_IMPORT_INVALID_FORMAT: 'import_backup_error_invalid',
+  LOCAL_IMPORT_UNSUPPORTED_VERSION: 'import_backup_error_unsupported_version',
+  LOCAL_IMPORT_EMPTY: 'import_backup_error_empty',
+  LOCAL_IMPORT_TOO_LARGE: 'import_backup_error_too_large'
 }
 
 export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
@@ -75,14 +89,17 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
   const importReport = shallowRef<ImportReport | null>(null)
   const importFileLabel = ref('')
   const errorMessageKey = ref<MessageKey>('import_error_parse_failed')
+  const backupErrorCode = ref<LocalMemoryBackupImportParseErrorCode | null>(null)
   const bookmarkHtmlCount = ref(0)
   const undoResult = shallowRef<ImportUndoResult | null>(null)
   const undoPerformed = ref(false)
   const importCandidates = shallowRef<ImportCandidate[]>([])
+  const backupContent = ref<string | null>(null)
 
   const canConfirm = computed(() => canConfirmImportPreview(preview.value))
   /** 解析 / 落库进行中：禁关弹窗、禁重复确认（真实忙态；不演进度条）。 */
   const busyLocked = computed(() => phase.value === 'parsing' || phase.value === 'importing')
+  const isBackupImport = computed(() => backupContent.value != null)
 
   function resetToIdle(): void {
     phase.value = 'idle'
@@ -92,10 +109,12 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     importReport.value = null
     importFileLabel.value = ''
     errorMessageKey.value = 'import_error_parse_failed'
+    backupErrorCode.value = null
     bookmarkHtmlCount.value = 0
     undoResult.value = null
     undoPerformed.value = false
     importCandidates.value = []
+    backupContent.value = null
   }
 
   async function ingestFiles(files: readonly File[]): Promise<void> {
@@ -105,7 +124,6 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     const stepTimeoutMs = deps.ingestStepTimeoutMs ?? IMPORT_INGEST_STEP_TIMEOUT_MS
     const acc = createEmptyParseAccumulator()
     importFileLabel.value = files.length === 1 ? files[0]!.name : files.map(f => f.name).join(', ')
-    // 进循环前先锁相，防同 tick 重复 ingest
     phase.value = 'parsing'
     parsingFileName.value = files[0]!.name
 
@@ -134,16 +152,23 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
       errorMessageKey.value = 'import_error_all_files_unreadable'
       return
     }
+    if (resolution.phase === 'backup_error') {
+      phase.value = 'backup_error'
+      backupErrorCode.value = resolution.errorCode
+      errorMessageKey.value = BACKUP_ERROR_MESSAGE_KEYS[resolution.errorCode]
+      return
+    }
     if (resolution.phase === 'bookmark_html') {
       phase.value = 'bookmark_html'
       bookmarkHtmlCount.value = resolution.bookmarkCount
       return
     }
 
+    backupContent.value = acc.backupContent
     importCandidates.value = [...acc.candidates]
     try {
       const previewResult = await withTimeout(
-        deps.preview(acc.candidates),
+        acc.backupContent ? deps.previewBackup(acc.backupContent) : deps.preview(acc.candidates),
         stepTimeoutMs,
         'preview'
       )
@@ -156,14 +181,22 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
   }
 
   async function confirmImport(): Promise<void> {
-    if (busyLocked.value || !canConfirm.value || importCandidates.value.length === 0) {
+    if (busyLocked.value || !canConfirm.value) {
+      return
+    }
+    const backup = backupContent.value
+    if (!backup && importCandidates.value.length === 0) {
       return
     }
     phase.value = 'importing'
     try {
-      const report = await deps.commit(importCandidates.value, {
-        fileName: importFileLabel.value || 'import'
-      })
+      const report = backup
+        ? await deps.commitBackup(backup, {
+            fileName: importFileLabel.value || 'backup.json'
+          })
+        : await deps.commit(importCandidates.value, {
+            fileName: importFileLabel.value || 'import'
+          })
       importReport.value = report
       phase.value = 'done'
     } catch {
@@ -204,11 +237,13 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     importReport,
     importFileLabel,
     errorMessageKey,
+    backupErrorCode,
     bookmarkHtmlCount,
     undoResult,
     undoPerformed,
     canConfirm,
     busyLocked,
+    isBackupImport,
     detectedFormatLabel,
     resetToIdle,
     ingestFiles,

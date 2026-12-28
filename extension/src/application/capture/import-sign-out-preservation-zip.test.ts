@@ -88,7 +88,8 @@ describe('importSignOutPreservationZip', () => {
       restoredPreferences: 0,
       restoredPortraitFacts: 0,
       skippedItems: 0,
-      skippedNotes: 0
+      skippedNotes: 0,
+      restoredItemIds: [itemId]
     })
     putBlobWithRefsAtomicMock.mockResolvedValue(undefined)
     getByIdMock.mockResolvedValue({

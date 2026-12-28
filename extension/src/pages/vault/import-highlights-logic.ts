@@ -3,12 +3,13 @@ import type {
   ImportCandidate,
   ImportParseResult,
   ImportSkipReason,
-  ImportSkippedEntry
+  ImportSkippedEntry,
+  LocalMemoryBackupImportParseErrorCode
 } from '@/core/import/import-candidate'
 
 /** 弹窗状态闭集（UI 与单测共用）。 */
 export type ImportHighlightsPhase =
-  'idle' | 'parsing' | 'preview' | 'importing' | 'done' | 'bookmark_html' | 'error'
+  'idle' | 'parsing' | 'preview' | 'importing' | 'done' | 'bookmark_html' | 'backup_error' | 'error'
 
 type ImportFileReadError = {
   fileName: string
@@ -22,6 +23,9 @@ export type ImportParseAccumulator = {
   bookmarkHtmlTotal: number
   bookmarkHtmlFileNames: string[]
   fileReadErrors: ImportFileReadError[]
+  /** 自家 Backup 原文（单文件命中时） */
+  backupContent: string | null
+  backupErrorCode: LocalMemoryBackupImportParseErrorCode | null
 }
 
 export function createEmptyParseAccumulator(): ImportParseAccumulator {
@@ -31,7 +35,9 @@ export function createEmptyParseAccumulator(): ImportParseAccumulator {
     detectedFormats: [],
     bookmarkHtmlTotal: 0,
     bookmarkHtmlFileNames: [],
-    fileReadErrors: []
+    fileReadErrors: [],
+    backupContent: null,
+    backupErrorCode: null
   }
 }
 
@@ -56,6 +62,23 @@ export function applyParseResultToAccumulator(
     acc.bookmarkHtmlTotal += result.bookmarkCount ?? 0
     return acc
   }
+  if (result.kind === 'local_memory_backup') {
+    // 多文件时只保留首个 Backup；后续 Backup 记 skipped unsupported
+    if (acc.backupContent == null && result.backupContent) {
+      acc.backupContent = result.backupContent
+    } else {
+      acc.skipped.push({ path: fileName, reason: 'unsupported' })
+    }
+    return acc
+  }
+  if (result.kind === 'local_memory_backup_error') {
+    if (acc.backupErrorCode == null && result.backupErrorCode) {
+      acc.backupErrorCode = result.backupErrorCode
+    } else {
+      acc.skipped.push({ path: fileName, reason: 'parse_error' })
+    }
+    return acc
+  }
   acc.candidates.push(...result.candidates)
   for (const entry of result.skipped) {
     acc.skipped.push(entry)
@@ -66,25 +89,30 @@ export function applyParseResultToAccumulator(
 export type AfterFilesPhaseResolution =
   | { phase: 'bookmark_html'; bookmarkCount: number }
   | { phase: 'preview' }
+  | { phase: 'backup_error'; errorCode: LocalMemoryBackupImportParseErrorCode }
   | { phase: 'error'; errorCode: 'all_files_unreadable' }
 
 /**
- * 多文件解析后的下一态：有划重点候选 → 预览；仅书签 HTML → 指引；全读失败 → 错误。
+ * 多文件解析后的下一态：Backup 错误明示；有候选/Backup → 预览；仅书签 HTML → 指引；全读失败 → 错误。
  */
 export function resolvePhaseAfterFiles(
   acc: ImportParseAccumulator,
   fileCount: number
 ): AfterFilesPhaseResolution {
+  if (acc.backupErrorCode != null && acc.backupContent == null && acc.candidates.length === 0) {
+    return { phase: 'backup_error', errorCode: acc.backupErrorCode }
+  }
   if (
     fileCount > 0 &&
     acc.fileReadErrors.length === fileCount &&
     acc.candidates.length === 0 &&
     acc.bookmarkHtmlTotal === 0 &&
-    acc.skipped.length === 0
+    acc.skipped.length === 0 &&
+    acc.backupContent == null
   ) {
     return { phase: 'error', errorCode: 'all_files_unreadable' }
   }
-  if (acc.candidates.length === 0 && acc.bookmarkHtmlTotal > 0) {
+  if (acc.candidates.length === 0 && acc.backupContent == null && acc.bookmarkHtmlTotal > 0) {
     return { phase: 'bookmark_html', bookmarkCount: acc.bookmarkHtmlTotal }
   }
   return { phase: 'preview' }

@@ -1,16 +1,16 @@
 <script setup lang="ts">
 /**
  * Vault 通用划重点文件导入：本机解析、预览去重、确认落库、批次撤销。
+ * 预览与完成同舞台（ImportUnboxRitual 两幕）；自家 Backup 嗅探后走恢复语义。
  */
 import { computed, ref, watch } from 'vue'
 
-import type { MessageKey } from '@/core/i18n/message-keys'
 import type { ImportSkipReason } from '@/core/import/import-candidate'
 import { openChromeBookmarkManager } from '@/infrastructure/browser/open-chrome-bookmark-manager'
+import { focusOrOpenSettingsTab } from '@/infrastructure/browser/extension-tab'
 import { t } from '@/infrastructure/i18n/t'
 import {
   aggregateSkippedByReason,
-  formatImportPreviewSampleLine,
   IMPORT_HIGHLIGHTS_FILE_ACCEPT
 } from '@/pages/vault/import-highlights-logic'
 import { useImportHighlights } from '@/pages/vault/use-import-highlights'
@@ -66,17 +66,6 @@ const SKIP_REASON_ORDER: ImportSkipReason[] = [
   'nested_archive'
 ]
 
-const SKIP_REASON_KEYS: Record<ImportSkipReason, MessageKey> = {
-  binary: 'import_skip_binary',
-  empty: 'import_skip_empty',
-  too_large: 'import_skip_too_large',
-  unsupported: 'import_skip_unsupported',
-  parse_error: 'import_skip_parse_error',
-  path_traversal: 'import_skip_path_traversal',
-  nested_archive: 'import_skip_nested_archive',
-  attachment: 'import_skip_attachment'
-}
-
 watch(
   () => props.open,
   open => {
@@ -88,45 +77,31 @@ watch(
 
 const modalLoading = computed(() => busyLocked.value)
 
-const previewSampleSlots = computed(() => {
-  const samples = preview.value?.sampleNewEntries ?? []
-  const rows: string[] = []
-  for (let i = 0; i < 5; i += 1) {
-    const sample = samples[i]
-    rows.push(sample ? formatImportPreviewSampleLine(sample) : '')
+const showRitualStage = computed(
+  () =>
+    (phase.value === 'preview' && preview.value != null) ||
+    phase.value === 'importing' ||
+    (phase.value === 'done' && importReport.value != null)
+)
+
+const ritualAct = computed(() => (phase.value === 'done' ? 'result' : 'preview'))
+
+const ritualNewCount = computed(() => preview.value?.newCount ?? 0)
+const ritualExistingCount = computed(() => preview.value?.duplicateCount ?? 0)
+const ritualUnrecognizedCount = computed(() => {
+  const fromPreview = preview.value?.unrecognizedCount ?? 0
+  const counts = aggregateSkippedByReason(parseAccumulator.value.skipped)
+  let skipped = fromPreview
+  for (const reason of SKIP_REASON_ORDER) {
+    skipped += counts[reason] ?? 0
   }
-  return rows
+  skipped += preview.value?.withinBatchDuplicateCount ?? 0
+  return skipped
 })
 
-const skippedReasonLines = computed(() => {
-  const counts = aggregateSkippedByReason(parseAccumulator.value.skipped)
-  const lines: string[] = []
-  for (const reason of SKIP_REASON_ORDER) {
-    const count = counts[reason]
-    if (!count) {
-      continue
-    }
-    lines.push(t(SKIP_REASON_KEYS[reason], [String(count)]))
-  }
-  const withinBatch = preview.value?.withinBatchDuplicateCount ?? 0
-  if (withinBatch > 0) {
-    lines.push(t('import_skip_within_batch', [String(withinBatch)]))
-  }
-  for (const err of parseAccumulator.value.fileReadErrors) {
-    lines.push(t('import_file_failed_line', [err.fileName, err.message]))
-  }
-  return lines
-})
-
-const skippedTotal = computed(() => {
-  const counts = aggregateSkippedByReason(parseAccumulator.value.skipped)
-  let total = 0
-  for (const reason of SKIP_REASON_ORDER) {
-    total += counts[reason] ?? 0
-  }
-  total += preview.value?.withinBatchDuplicateCount ?? 0
-  return total
-})
+const ritualImportedCount = computed(() => importReport.value?.importedCount ?? 0)
+const ritualFailedCount = computed(() => importReport.value?.failedCount ?? 0)
+const ritualFailures = computed(() => importReport.value?.failures ?? [])
 
 function handleModalClose(): void {
   if (busyLocked.value) {
@@ -170,6 +145,9 @@ function onDragLeave(): void {
 }
 
 async function handleConfirm(): Promise<void> {
+  if (!canConfirm.value) {
+    return
+  }
   await confirmImport()
   if (phase.value === 'done') {
     emit('imported')
@@ -184,16 +162,21 @@ async function openBookmarkManager(): Promise<void> {
   await openChromeBookmarkManager()
 }
 
+async function openSettingsRestore(): Promise<void> {
+  await focusOrOpenSettingsTab({ section: 'data_management' })
+  emit('close')
+}
+
 const unboxLabels = computed<ImportUnboxRitualLabels>(() => ({
   regionAria: t('import_unbox_region_aria'),
   stageAria: t('import_unbox_stage_aria'),
+  titlePreview: t('import_unbox_title_preview'),
   titleAnimating: t('import_unbox_title_animating'),
   titleAnimatingWithFails: t('import_unbox_title_animating_with_fails'),
   titleSettled: t('import_unbox_title_settled'),
   titleSettledWithFails: failCount => t('import_unbox_title_settled_with_fails', [failCount]),
   titleUndone: t('import_unbox_title_undone'),
   skip: t('import_unbox_skip'),
-  statusShelved: t('import_unbox_status_shelved'),
   statusUndone: t('import_unbox_status_undone'),
   shelvedCount: count => t('import_unbox_shelved_count', [count]),
   undoneCount: count => t('import_unbox_undone_count', [count]),
@@ -203,7 +186,15 @@ const unboxLabels = computed<ImportUnboxRitualLabels>(() => ({
   failTagAria: t('import_unbox_fail_tag_aria'),
   failDrawerTitle: t('import_unbox_fail_drawer_title'),
   failDrawerClose: t('import_unbox_fail_drawer_close'),
-  undo: t('import_unbox_undo')
+  undo: t('import_unbox_undo'),
+  confirmImport: count => t('import_confirm', [count]),
+  confirmDisabledReason:
+    ritualNewCount.value === 0 && ritualExistingCount.value > 0
+      ? t('import_unbox_confirm_disabled_all_existing', [String(ritualExistingCount.value)])
+      : t('import_unbox_confirm_disabled_reason'),
+  waybillNew: count => t('import_unbox_waybill_new', [count]),
+  waybillExisting: count => t('import_unbox_waybill_existing', [count]),
+  waybillUnrecognized: count => t('import_unbox_waybill_unrecognized', [count])
 }))
 
 async function handleUnboxUndo(): Promise<void> {
@@ -260,61 +251,23 @@ async function handleUnboxUndo(): Promise<void> {
         </div>
       </template>
 
-      <template v-else-if="phase === 'preview' && preview">
-        <p class="import-highlights-format">
+      <template v-else-if="showRitualStage">
+        <p v-if="ritualAct === 'preview'" class="import-highlights-format">
           {{ t('import_preview_format', [detectedFormatLabel]) }}
         </p>
-        <div
-          class="import-highlights-stats"
-          role="group"
-          :aria-label="t('import_preview_stats_aria')"
-        >
-          <div class="import-highlights-stat">
-            <span class="import-highlights-stat__value">{{ preview.newCount }}</span>
-            <span class="import-highlights-stat__label">{{ t('import_preview_stat_new') }}</span>
-          </div>
-          <div class="import-highlights-stat">
-            <span class="import-highlights-stat__value">{{ preview.duplicateCount }}</span>
-            <span class="import-highlights-stat__label">{{
-              t('import_preview_stat_duplicate')
-            }}</span>
-          </div>
-          <div class="import-highlights-stat">
-            <span class="import-highlights-stat__value">{{ skippedTotal }}</span>
-            <span class="import-highlights-stat__label">{{
-              t('import_preview_stat_skipped')
-            }}</span>
-          </div>
-        </div>
-        <p v-if="skippedReasonLines.length > 0" class="import-highlights-skipped ui-muted-meta">
-          <span v-for="(line, index) in skippedReasonLines" :key="index">{{ line }}</span>
-        </p>
-        <p class="import-highlights-sample-heading">{{ t('import_preview_sample_heading') }}</p>
-        <ul class="import-highlights-samples" aria-live="polite">
-          <li
-            v-for="(line, index) in previewSampleSlots"
-            :key="index"
-            class="import-highlights-sample-row"
-            :class="{ 'import-highlights-sample-row--empty': !line }"
-          >
-            {{ line || '\u00a0' }}
-          </li>
-        </ul>
-      </template>
-
-      <template v-else-if="phase === 'importing'">
-        <div class="import-highlights-center">
-          <p class="import-highlights-status" role="status">{{ t('import_importing_aria') }}</p>
-        </div>
-      </template>
-
-      <template v-else-if="phase === 'done' && importReport">
         <ImportUnboxRitual
-          :imported-count="importReport.importedCount"
-          :failed-count="importReport.failedCount"
-          :failures="importReport.failures"
+          :act="ritualAct"
+          :imported-count="ritualImportedCount"
+          :failed-count="ritualFailedCount"
+          :failures="ritualFailures"
+          :new-count="ritualNewCount"
+          :existing-count="ritualExistingCount"
+          :unrecognized-count="ritualUnrecognizedCount"
           :labels="unboxLabels"
           :undone="undoPerformed"
+          :show-undo="true"
+          :confirm-busy="phase === 'importing'"
+          @confirm="() => void handleConfirm()"
           @undo="() => void handleUnboxUndo()"
         />
         <p v-if="undoResult?.ownerMismatch" class="import-highlights-warn">
@@ -329,7 +282,7 @@ async function handleUnboxUndo(): Promise<void> {
           }}
         </p>
         <p
-          v-if="!undoPerformed && importReport.noteOverflowCount > 0"
+          v-if="!undoPerformed && importReport && importReport.noteOverflowCount > 0"
           class="import-highlights-undo-result ui-muted-meta"
         >
           {{ t('import_done_note_overflow', [String(importReport.noteOverflowCount)]) }}
@@ -350,6 +303,21 @@ async function handleUnboxUndo(): Promise<void> {
         </AppButton>
       </template>
 
+      <template v-else-if="phase === 'backup_error'">
+        <p class="import-highlights-error">{{ t(errorMessageKey) }}</p>
+        <p class="import-highlights-lead ui-muted-meta">
+          {{ t('import_backup_error_settings_hint') }}
+        </p>
+        <div class="import-highlights-backup-actions">
+          <AppButton type="button" @click="() => void openSettingsRestore()">
+            {{ t('import_backup_open_settings_restore') }}
+          </AppButton>
+          <AppButton type="button" variant="outlined" @click="resetToIdle">
+            {{ t('import_error_retry') }}
+          </AppButton>
+        </div>
+      </template>
+
       <template v-else-if="phase === 'error'">
         <p class="import-highlights-error">{{ t(errorMessageKey) }}</p>
         <AppButton type="button" variant="outlined" @click="resetToIdle">
@@ -361,9 +329,6 @@ async function handleUnboxUndo(): Promise<void> {
     <template v-if="phase === 'preview'" #actions>
       <AppButton type="button" variant="text" @click="handleCancelPreview">
         {{ t('import_cancel') }}
-      </AppButton>
-      <AppButton type="button" :disabled="!canConfirm" @click="() => void handleConfirm()">
-        {{ t('import_confirm', [String(preview?.newCount ?? 0)]) }}
       </AppButton>
     </template>
 
@@ -435,64 +400,6 @@ async function handleUnboxUndo(): Promise<void> {
   color: var(--on-surface-muted);
 }
 
-.import-highlights-stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-sm);
-}
-
-.import-highlights-stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: var(--space-sm);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-}
-
-.import-highlights-stat__value {
-  font-size: var(--text-title);
-  font-weight: 600;
-}
-
-.import-highlights-stat__label {
-  font-size: var(--text-caption);
-  color: var(--on-surface-muted);
-  text-align: center;
-}
-
-.import-highlights-skipped {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2xs);
-  margin: 0;
-  font-size: var(--text-caption);
-}
-
-.import-highlights-sample-heading {
-  margin: 0;
-  font-size: var(--text-caption);
-  color: var(--on-surface-muted);
-}
-
-.import-highlights-samples {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.import-highlights-sample-row {
-  min-height: 1.375rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-body);
-}
-
-.import-highlights-sample-row--empty {
-  color: var(--on-surface-muted);
-}
-
 .import-highlights-status {
   margin: 0;
   text-align: center;
@@ -515,5 +422,11 @@ async function handleUnboxUndo(): Promise<void> {
 .import-highlights-error {
   margin: 0;
   color: var(--danger);
+}
+
+.import-highlights-backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
 }
 </style>

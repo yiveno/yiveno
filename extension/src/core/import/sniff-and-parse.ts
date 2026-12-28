@@ -20,6 +20,14 @@ import {
   type SniffedFormat
 } from '@/core/import/sniff-import-format'
 import { parseCsvImport, parseJsonImport } from '@/core/import/tabular'
+import {
+  LocalMemoryBackupParseError,
+  parseLocalMemoryBackup
+} from '@/core/memory/parse-local-memory-export'
+import {
+  isLocalMemoryBackupContentTooLarge,
+  looksLikeLocalMemoryBackup
+} from '@/core/memory/sniff-local-memory-envelope'
 
 export type ParseImportFileInput = {
   fileName: string
@@ -89,6 +97,7 @@ function parseTextByFormat(
     return { kind: 'candidates', candidates: parseCsvImport(text, originPath) }
   }
   if (format === 'json') {
+    // 自家 Backup 由 parseImportFile 顶层分流；此处仅通用条目数组
     return { kind: 'candidates', candidates: parseJsonImport(text, originPath) }
   }
   const one = plainTextCandidate(text, originPath)
@@ -201,6 +210,15 @@ export async function parseImportFile(input: ParseImportFileInput): Promise<Impo
   }
   const text = decodeImportText(bytes)
   const format = sniffImportFormat(bytes, fileName, text)
+
+  // JSON：先嗅探自家 Backup 信封；命中走恢复语义，不命中再走通用条目数组
+  if (format === 'json') {
+    const backupResult = tryParseLocalMemoryBackupFile(text)
+    if (backupResult) {
+      return backupResult
+    }
+  }
+
   const parsed = parseTextByFormat(format, text, fileName)
   if (parsed.kind === 'bookmark_html') {
     return {
@@ -228,5 +246,80 @@ export async function parseImportFile(input: ParseImportFileInput): Promise<Impo
     detectedFormat: format,
     candidates,
     skipped
+  }
+}
+
+/**
+ * 嗅探并解析自家 Backup。不命中返回 null（调用方走通用 JSON）。
+ * 像备份但损坏 / 版本不支持 / 超限 → local_memory_backup_error（禁误导性 0 条）。
+ */
+function tryParseLocalMemoryBackupFile(text: string): ImportParseResult | null {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text) as unknown
+  } catch {
+    return null
+  }
+  if (!looksLikeLocalMemoryBackup(raw)) {
+    return null
+  }
+
+  if (isLocalMemoryBackupContentTooLarge(text)) {
+    return {
+      kind: 'local_memory_backup_error',
+      detectedFormat: 'local_memory_backup',
+      candidates: [],
+      skipped: [],
+      backupErrorCode: 'LOCAL_IMPORT_TOO_LARGE'
+    }
+  }
+
+  try {
+    const parsed = parseLocalMemoryBackup(text)
+    if (
+      parsed.items.length === 0 &&
+      parsed.memoryNotes.length === 0 &&
+      parsed.preferences.length === 0 &&
+      parsed.bookmarkNoteAnnotations.length === 0 &&
+      parsed.noteEntries.length === 0 &&
+      parsed.portraitFacts.length === 0 &&
+      parsed.portraitTombstones.length === 0
+    ) {
+      return {
+        kind: 'local_memory_backup_error',
+        detectedFormat: 'local_memory_backup',
+        candidates: [],
+        skipped: [],
+        backupErrorCode: 'LOCAL_IMPORT_EMPTY'
+      }
+    }
+    return {
+      kind: 'local_memory_backup',
+      detectedFormat: 'local_memory_backup',
+      candidates: [],
+      skipped: [],
+      backupContent: text
+    }
+  } catch (error) {
+    if (error instanceof LocalMemoryBackupParseError) {
+      const code =
+        error.errorCode === 'LOCAL_IMPORT_UNSUPPORTED_VERSION'
+          ? 'LOCAL_IMPORT_UNSUPPORTED_VERSION'
+          : 'LOCAL_IMPORT_INVALID_FORMAT'
+      return {
+        kind: 'local_memory_backup_error',
+        detectedFormat: 'local_memory_backup',
+        candidates: [],
+        skipped: [],
+        backupErrorCode: code
+      }
+    }
+    return {
+      kind: 'local_memory_backup_error',
+      detectedFormat: 'local_memory_backup',
+      candidates: [],
+      skipped: [],
+      backupErrorCode: 'LOCAL_IMPORT_INVALID_FORMAT'
+    }
   }
 }
