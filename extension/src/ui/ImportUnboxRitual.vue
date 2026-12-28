@@ -32,6 +32,8 @@ import {
   type ImportUnboxPlayHost,
   type ImportUnboxRitualVisualState
 } from '@/ui/import-unbox-ritual-play'
+import type { ParcelBoxMark, ParcelBoxState } from '@/ui/parcel-box'
+import ParcelBox from '@/ui/ParcelBox.vue'
 import { prefersReducedMotion } from '@/ui/prefers-reduced-motion'
 
 defineOptions({ name: 'ImportUnboxRitual' })
@@ -111,7 +113,29 @@ const ownerInitial = ref('?')
 const ownerAvatarUrl = ref('')
 const ownerAvatarBroken = ref(false)
 
-const showOwnerAvatar = computed(() => Boolean(ownerAvatarUrl.value) && !ownerAvatarBroken.value)
+const boxMark = computed<ParcelBoxMark>(() => ({
+  kind: 'owner',
+  label: ownerLabel.value,
+  printLabel: ownerPrintLabel.value,
+  initial: ownerInitial.value,
+  avatarUrl: ownerAvatarUrl.value,
+  avatarBroken: ownerAvatarBroken.value
+}))
+
+const boxState = computed<ParcelBoxState>(() => {
+  switch (visualState.value) {
+    case 'animating':
+      return 'opening'
+    case 'settled':
+      return 'open'
+    case 'undoing':
+      return 'closing'
+    case 'undone':
+    case 'idle':
+    default:
+      return 'sealed'
+  }
+})
 
 async function hydrateOwnerMark(): Promise<void> {
   const device = await getDeviceSession()
@@ -180,6 +204,11 @@ const showFailFooter = computed(
   () => footerFailTotal.value > 0 && !isUndone.value && !isUndoing.value && !!failFooterLabel.value
 )
 const isAnimating = computed(() => visualState.value === 'animating')
+/** 标题前状态点：成功绿 / 有失败红 / 进行中·撤销中性；仅 settled 跟结果 */
+const titleDotTone = computed<'ok' | 'fail' | 'neutral'>(() => {
+  if (visualState.value !== 'settled') return 'neutral'
+  return footerFailTotal.value > 0 ? 'fail' : 'ok'
+})
 /** 上架或倒放进行中均可跳过 */
 const showSkip = computed(() => isAnimating.value || isUndoing.value)
 const activeTitle = computed(() => {
@@ -468,10 +497,8 @@ onBeforeUnmount(() => {
       <span class="import-unbox-ritual__title-group">
         <span
           class="import-unbox-ritual__dot"
-          :class="{
-            'import-unbox-ritual__dot--done': visualState === 'settled',
-            'import-unbox-ritual__dot--undone': isUndone || isUndoing
-          }"
+          :class="`import-unbox-ritual__dot--${titleDotTone}`"
+          data-testid="import-unbox-ritual-title-dot"
           aria-hidden="true"
         />
         <span class="import-unbox-ritual__title">{{ activeTitle }}</span>
@@ -517,7 +544,7 @@ onBeforeUnmount(() => {
             />
           </clipPath>
 
-          <!-- 牛皮纸纤维噪点（与导出仪式同源） -->
+          <!-- 货架柜体微噪（箱体滤镜已迁 ParcelBox） -->
           <filter id="iur-kraft-noise" x="0%" y="0%" width="100%" height="100%">
             <feTurbulence
               type="fractalNoise"
@@ -531,55 +558,6 @@ onBeforeUnmount(() => {
               <feFuncA type="linear" slope="0.09" />
             </feComponentTransfer>
           </filter>
-
-          <pattern id="iur-kraft-flute" width="14" height="14" patternUnits="userSpaceOnUse">
-            <path
-              d="M 0 3.5 L 14 3.5 M 0 10.5 L 14 10.5"
-              stroke="var(--epr-kraft-fiber)"
-              stroke-width="0.6"
-              opacity="0.22"
-            />
-            <circle cx="3" cy="2" r="0.55" fill="var(--epr-kraft-speck)" opacity="0.24" />
-            <circle cx="10.5" cy="6.5" r="0.45" fill="var(--epr-kraft-speck)" opacity="0.18" />
-            <circle cx="6.5" cy="12" r="0.5" fill="var(--epr-kraft-fiber)" opacity="0.2" />
-            <path
-              d="M 9 1.5 L 11.5 2.1 M 1.5 8.8 L 3.8 9.2"
-              stroke="var(--epr-kraft-speck)"
-              stroke-width="0.45"
-              opacity="0.2"
-            />
-          </pattern>
-
-          <!-- 箱体与箱盖渐变 -->
-          <linearGradient id="iur-grad-left" x1="0" y1="0" x2="0.85" y2="1">
-            <stop offset="0%" stop-color="var(--epr-kraft-left-hi)" />
-            <stop offset="100%" stop-color="var(--epr-kraft-left-lo)" />
-          </linearGradient>
-          <linearGradient id="iur-grad-right" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="var(--epr-kraft-right-hi)" />
-            <stop offset="100%" stop-color="var(--epr-kraft-right-lo)" />
-          </linearGradient>
-          <linearGradient id="iur-grad-top" x1="0" y1="0" x2="1" y2="0.9">
-            <stop offset="0%" stop-color="var(--epr-kraft-top-hi)" />
-            <stop offset="100%" stop-color="var(--epr-kraft-top-lo)" />
-          </linearGradient>
-          <linearGradient id="iur-grad-top-shade" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="var(--epr-kraft-top-lo)" />
-            <stop offset="100%" stop-color="var(--epr-kraft-left-lo)" />
-          </linearGradient>
-          <linearGradient id="iur-grad-cavity" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="var(--epr-cavity-top)" />
-            <stop offset="100%" stop-color="var(--epr-cavity-deep)" />
-          </linearGradient>
-
-          <!-- 胶带半透明反光 -->
-          <linearGradient id="iur-tape-sheen" x1="0" y1="0" x2="1" y2="0.4">
-            <stop offset="0%" stop-color="var(--epr-tape-glint)" stop-opacity="0" />
-            <stop offset="34%" stop-color="var(--epr-tape-glint)" stop-opacity="0.34" />
-            <stop offset="46%" stop-color="var(--epr-tape-glint)" stop-opacity="0.06" />
-            <stop offset="72%" stop-color="var(--epr-tape-glint)" stop-opacity="0.22" />
-            <stop offset="100%" stop-color="var(--epr-tape-glint)" stop-opacity="0" />
-          </linearGradient>
 
           <!-- 书架纸木渐变 -->
           <linearGradient id="iur-shelf-grad" x1="0" y1="0" x2="0.3" y2="1">
@@ -767,357 +745,38 @@ onBeforeUnmount(() => {
           />
         </g>
 
-        <!-- ═══════ 左侧中央：搬家牛皮纸箱（与导出包裹同构等距投影） ═══════ -->
-        <!-- 纸箱地面阴影 -->
-        <g data-part="ground-shadow" class="iur-anim iur-shadow">
-          <ellipse cx="126" cy="191" rx="68" ry="15" fill="url(#iur-ground-grad)" />
-          <path
-            d="M 126 174 L 185 172 L 126 202 L 67 172 Z"
-            fill="var(--epr-shadow-core)"
-            opacity="0.46"
-          />
-        </g>
-
-        <!-- 纸箱整体：从原始 154,123 坐标系等比缩放 0.80 落位至 (126, 136) -->
-        <g data-part="parcel-assembly" class="iur-anim iur-box-root">
-          <g transform="translate(126, 136) scale(0.8) translate(-154, -123)">
-            <!-- 后两片翻开内面 -->
-            <g transform="translate(154, 49)">
-              <g data-part="flap-bl-in" class="iur-anim iur-hinge">
-                <path
-                  d="M 0 0 L -74 37 L -86.21 6.17 L -12.21 -30.83 Z"
-                  fill="var(--epr-kraft-inner-shade)"
-                  stroke="var(--epr-kraft-stroke)"
-                  stroke-width="1.2"
-                  stroke-linejoin="round"
-                />
-                <path
-                  d="M 0 0 L -74 37 L -86.21 6.17 L -12.21 -30.83 Z"
-                  fill="url(#iur-kraft-flute)"
-                />
-              </g>
-              <g data-part="flap-br-in" class="iur-anim iur-hinge">
-                <path
-                  d="M 0 0 L 74 37 L 93.61 -6.73 L 19.61 -43.73 Z"
-                  fill="var(--epr-kraft-inner)"
-                  stroke="var(--epr-kraft-stroke)"
-                  stroke-width="1.2"
-                  stroke-linejoin="round"
-                />
-                <path
-                  d="M 0 0 L 74 37 L 93.61 -6.73 L 19.61 -43.73 Z"
-                  fill="url(#iur-kraft-flute)"
-                />
-              </g>
-            </g>
-
-            <!-- 箱内腔与待飞出的余纸叠层 -->
-            <g data-part="cavity" class="iur-anim">
-              <path d="M 154 49 L 80 86 L 154 123 L 228 86 Z" fill="url(#iur-grad-cavity)" />
-              <path d="M 154 49 L 80 86 L 80 100 L 154 81 Z" fill="var(--epr-cavity-left)" />
-              <path d="M 154 49 L 228 86 L 228 100 L 154 81 Z" fill="var(--epr-cavity-right)" />
+        <!-- ═══════ 左侧中央：搬家牛皮纸箱（ParcelBox · size=import） ═══════ -->
+        <ParcelBox
+          :mark="boxMark"
+          :state="boxState"
+          size="import"
+          @avatar-error="onOwnerAvatarError"
+        >
+          <template #cavity>
+            <!-- 拆箱初始可见的箱内纸叠，随卡片飞出逐步降低并淡出 -->
+            <g data-part="inner-stack" class="iur-anim">
               <path
-                d="M 154 49 L 154 81"
-                fill="none"
-                stroke="var(--epr-kraft-stroke)"
-                stroke-width="1"
-                opacity="0.55"
-              />
-
-              <!-- 拆箱初始可见的箱内纸叠，随卡片飞出逐步降低并淡出 -->
-              <g data-part="inner-stack" class="iur-anim">
-                <path
-                  d="M 154 64 L 104 89 L 154 114 L 204 89 Z"
-                  fill="var(--epr-slip-bg-back)"
-                  stroke="var(--epr-slip-stroke)"
-                  stroke-width="0.9"
-                />
-                <path
-                  d="M 154 58 L 106 82 L 154 106 L 202 82 Z"
-                  fill="var(--epr-slip-bg)"
-                  stroke="var(--epr-slip-stroke)"
-                  stroke-width="0.9"
-                />
-                <path
-                  d="M 122 80 L 146 68 M 132 86 L 166 69 M 142 91 L 174 75"
-                  stroke="var(--epr-accent)"
-                  stroke-width="1.8"
-                  stroke-linecap="round"
-                  opacity="0.62"
-                />
-              </g>
-            </g>
-
-            <!-- 箱体前两面 -->
-            <g class="iur-body">
-              <path
-                d="M 80 86 L 154 123 L 154 197 L 80 160 Z"
-                fill="url(#iur-grad-left)"
-                stroke="var(--epr-kraft-stroke)"
-                stroke-width="1.2"
-                stroke-linejoin="round"
-              />
-              <path d="M 80 86 L 154 123 L 154 197 L 80 160 Z" fill="url(#iur-kraft-flute)" />
-              <path
-                d="M 154 123 L 228 86 L 228 160 L 154 197 Z"
-                fill="url(#iur-grad-right)"
-                stroke="var(--epr-kraft-stroke)"
-                stroke-width="1.2"
-                stroke-linejoin="round"
-              />
-              <path d="M 154 123 L 228 86 L 228 160 L 154 197 Z" fill="url(#iur-kraft-flute)" />
-              <path
-                d="M 80 86 L 154 123 L 228 86 L 228 160 L 154 197 L 80 160 Z"
-                fill="var(--epr-kraft-speck)"
-                filter="url(#iur-kraft-noise)"
-                opacity="0.55"
-              />
-              <path
-                d="M 154 124 L 154 195.5"
-                fill="none"
-                stroke="var(--epr-kraft-highlight)"
-                stroke-width="1.1"
-                opacity="0.55"
-              />
-              <path
-                d="M 81.5 159.5 L 154 196 L 226.5 159.5"
-                fill="none"
-                stroke="var(--epr-kraft-edge-shadow)"
-                stroke-width="1.5"
-                opacity="0.35"
-              />
-              <path
-                d="M 81 88.5 L 154 125 L 227 88.5"
-                fill="none"
-                stroke="var(--epr-kraft-edge-shadow)"
+                d="M 154 64 L 104 89 L 154 114 L 204 89 Z"
+                fill="var(--epr-slip-bg-back)"
+                stroke="var(--epr-slip-stroke)"
                 stroke-width="0.9"
-                opacity="0.28"
               />
-
-              <!-- 左侧箱面：头像/首字 + 用户名完整可见（状态标签已落箱下，不遮挡） -->
-              <g
-                transform="matrix(0.8944, 0.4472, 0, 1, 80, 86)"
-                class="iur-box-print"
-                data-testid="import-unbox-owner-mark"
-              >
-                <foreignObject x="18" y="10" width="36" height="36" class="iur-box-owner-fo">
-                  <span
-                    xmlns="http://www.w3.org/1999/xhtml"
-                    class="iur-box-owner"
-                    aria-hidden="true"
-                  >
-                    <img
-                      v-if="showOwnerAvatar"
-                      class="iur-box-owner__avatar"
-                      :src="ownerAvatarUrl"
-                      alt=""
-                      width="36"
-                      height="36"
-                      decoding="async"
-                      @error="onOwnerAvatarError"
-                    />
-                    <span v-else class="iur-box-owner__initial">{{ ownerInitial }}</span>
-                  </span>
-                </foreignObject>
-                <text
-                  x="36"
-                  y="58"
-                  text-anchor="middle"
-                  class="iur-print-owner-name"
-                  :aria-label="ownerLabel"
-                >
-                  {{ ownerPrintLabel }}
-                </text>
-              </g>
-
-              <!-- 右侧箱面印刷：向上标志 + 搬家入库批号 -->
-              <g transform="matrix(0.8944, -0.4472, 0, 1, 154, 123)">
-                <g
-                  stroke="var(--epr-ink-print)"
-                  stroke-width="1.25"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  fill="none"
-                  opacity="0.5"
-                >
-                  <path d="M 31 39 L 31 28 M 28 31.2 L 31 28 L 34 31.2" />
-                  <path d="M 38 39 L 38 28 M 35 31.2 L 38 28 L 41 31.2" />
-                  <path d="M 27.5 42 L 41.5 42" stroke-dasharray="6 0.8 7" />
-                </g>
-                <g
-                  stroke="var(--epr-ink-print)"
-                  stroke-width="1.15"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  fill="none"
-                  opacity="0.48"
-                >
-                  <rect x="49" y="28" width="11" height="14" rx="1.4" />
-                  <path d="M 52 32.5 H 57 M 52 36 H 56" />
-                </g>
-                <rect
-                  x="24"
-                  y="52"
-                  width="38"
-                  height="9.5"
-                  fill="none"
-                  stroke="var(--epr-ink-print)"
-                  stroke-width="0.8"
-                  stroke-dasharray="11 1 16 0.8"
-                  opacity="0.36"
-                />
-                <text x="27.5" y="58.8" class="iur-print-code">INBOUND</text>
-              </g>
+              <path
+                d="M 154 58 L 106 82 L 154 106 L 202 82 Z"
+                fill="var(--epr-slip-bg)"
+                stroke="var(--epr-slip-stroke)"
+                stroke-width="0.9"
+              />
+              <path
+                d="M 122 80 L 146 68 M 132 86 L 166 69 M 142 91 L 174 75"
+                stroke="var(--epr-accent)"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                opacity="0.62"
+              />
             </g>
-
-            <!-- 内侧防尘折翼（bl-out / fr-out） -->
-            <g transform="translate(154, 49)">
-              <g data-part="flap-bl-out" class="iur-anim iur-hinge">
-                <path
-                  d="M 0 0 L -74 37 L -48 50 L 26 13 Z"
-                  fill="var(--epr-kraft-dust)"
-                  stroke="var(--epr-kraft-stroke)"
-                  stroke-width="1.2"
-                  stroke-linejoin="round"
-                />
-                <path d="M 0 0 L -74 37 L -48 50 L 26 13 Z" fill="url(#iur-kraft-flute)" />
-              </g>
-            </g>
-            <g transform="translate(228, 86)">
-              <g data-part="flap-fr-out" class="iur-anim iur-hinge">
-                <path
-                  d="M 0 0 L -74 37 L -100 24 L -26 -13 Z"
-                  fill="var(--epr-kraft-dust)"
-                  stroke="var(--epr-kraft-stroke)"
-                  stroke-width="1.2"
-                  stroke-linejoin="round"
-                />
-                <path d="M 0 0 L -74 37 L -100 24 L -26 -13 Z" fill="url(#iur-kraft-flute)" />
-              </g>
-            </g>
-
-            <!-- 外侧大箱盖（br-out / fl-out） -->
-            <g transform="translate(154, 49)">
-              <g data-part="flap-br-out" class="iur-anim iur-hinge">
-                <path
-                  d="M 0 0 L 74 37 L 37 55.5 L -37 18.5 Z"
-                  fill="url(#iur-grad-top)"
-                  stroke="var(--epr-kraft-stroke)"
-                  stroke-width="1.2"
-                  stroke-linejoin="round"
-                />
-                <path d="M 0 0 L 74 37 L 37 55.5 L -37 18.5 Z" fill="url(#iur-kraft-flute)" />
-                <path
-                  d="M 2 2.4 L 71 36.9"
-                  stroke="var(--epr-kraft-highlight)"
-                  stroke-width="0.9"
-                  opacity="0.5"
-                />
-              </g>
-            </g>
-            <g transform="translate(80, 86)">
-              <g data-part="flap-fl-out" class="iur-anim iur-hinge">
-                <path
-                  d="M 0 0 L 74 37 L 111 18.5 L 37 -18.5 Z"
-                  fill="url(#iur-grad-top-shade)"
-                  stroke="var(--epr-kraft-stroke)"
-                  stroke-width="1.2"
-                  stroke-linejoin="round"
-                />
-                <path d="M 0 0 L 74 37 L 111 18.5 L 37 -18.5 Z" fill="url(#iur-kraft-flute)" />
-                <path
-                  d="M 2.5 2.4 L 72 37.2"
-                  stroke="var(--epr-kraft-edge-shadow)"
-                  stroke-width="0.9"
-                  opacity="0.3"
-                />
-              </g>
-            </g>
-
-            <!-- 中缝折痕 -->
-            <g transform="matrix(0.8944, 0.4472, -0.8944, 0.4472, 117, 67.5)">
-              <g data-part="seam-crease" class="iur-anim iur-hinge">
-                <rect
-                  x="0"
-                  y="-0.8"
-                  width="82.73"
-                  height="1.6"
-                  fill="var(--epr-kraft-stroke)"
-                  opacity="0.65"
-                />
-              </g>
-            </g>
-
-            <!-- 鼠尾草绿印刷封箱胶带（拆箱时先扯起舌头，再沿中缝撕卷剥离） -->
-            <g transform="matrix(0.8944, 0.4472, -0.8944, 0.4472, 117, 67.5)">
-              <g data-part="tape-top" class="iur-anim iur-hinge">
-                <path
-                  d="M 1.4 -7.6 L 0 -5.2 L 1.6 -2.8 L 0.2 -0.3 L 1.7 2.2 L 0.1 4.8 L 1.5 7.6 L 82.73 7.6 L 82.73 -7.6 Z"
-                  fill="var(--epr-tape)"
-                  fill-opacity="0.78"
-                  stroke="var(--epr-tape-border)"
-                  stroke-width="0.6"
-                />
-                <path
-                  d="M 1.4 -7.6 L 0 -5.2 L 1.6 -2.8 L 0.2 -0.3 L 1.7 2.2 L 0.1 4.8 L 1.5 7.6 L 82.73 7.6 L 82.73 -7.6 Z"
-                  fill="url(#iur-tape-sheen)"
-                />
-                <line
-                  x1="1.6"
-                  y1="-6.6"
-                  x2="82.2"
-                  y2="-6.6"
-                  stroke="var(--epr-tape-glint)"
-                  stroke-width="0.85"
-                  opacity="0.45"
-                />
-                <text x="42" y="1.9" text-anchor="middle" class="iur-tape-print">
-                  YIVENO · YIVENO · YIVENO
-                </text>
-              </g>
-            </g>
-            <g transform="matrix(0.8944, -0.4472, 0, 1, 191, 104.5)">
-              <g data-part="tape-tongue" class="iur-anim iur-hinge">
-                <path
-                  d="M -7.6 0 L 7.6 0 L 7.6 15.6 L 5.1 17.4 L 2.7 15.5 L 0.3 17.2 L -2.1 15.7 L -4.7 17.5 L -7.6 15.8 Z"
-                  fill="var(--epr-tape-dark)"
-                  fill-opacity="0.82"
-                  stroke="var(--epr-tape-border)"
-                  stroke-width="0.55"
-                />
-                <rect
-                  x="-7"
-                  y="0.5"
-                  width="14"
-                  height="2.2"
-                  fill="var(--epr-tape-glint)"
-                  opacity="0.24"
-                />
-                <text x="0" y="10.2" text-anchor="middle" class="iur-tape-print-sm">YIVENO</text>
-              </g>
-            </g>
-
-            <!-- 撕起卷曲的胶带飘条（只在撕胶带瞬间掠过并淡出） -->
-            <g transform="translate(191, 104.5)">
-              <g data-part="tape-curl" class="iur-anim iur-hinge">
-                <path
-                  d="M -6 -5 C -2 -18, 12 -24, 24 -18 L 28 -10 C 15 -14, 4 -9, 1 3 Z"
-                  fill="var(--epr-tape)"
-                  fill-opacity="0.84"
-                  stroke="var(--epr-tape-border)"
-                  stroke-width="0.65"
-                />
-                <path
-                  d="M -4 -6 C 1 -15, 11 -19, 22 -15"
-                  fill="none"
-                  stroke="var(--epr-tape-glint)"
-                  stroke-width="1.1"
-                  opacity="0.5"
-                />
-              </g>
-            </g>
-          </g>
-        </g>
+          </template>
+        </ParcelBox>
 
         <!-- ═══════ 诚实失败件小摞（独立置于箱与书架之间桌面，不藏不美化） ═══════ -->
         <g id="failed-zone" ref="failedZoneRef" data-part="failed-zone">
@@ -1353,6 +1012,13 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .import-unbox-ritual {
+  /* 顶栏 / 底栏同高同字号：各态零跳变；行高对齐撤销 icon 36 */
+  --iur-chrome-row: 36px;
+  --iur-chrome-pad-y: var(--space-sm);
+  --iur-chrome-pad-x: var(--space-md);
+  --iur-chrome-min-h: calc(var(--iur-chrome-row) + 2 * var(--iur-chrome-pad-y));
+  --iur-chrome-font: 600 var(--text-body) / 1.3 var(--font-sans);
+
   width: 100%;
   max-width: 100%;
   overflow: hidden;
@@ -1364,13 +1030,20 @@ onBeforeUnmount(() => {
   user-select: none;
 }
 
-.import-unbox-ritual__header {
+.import-unbox-ritual__header,
+.import-unbox-ritual__footer {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-xs);
-  min-height: 2.375rem;
-  padding: var(--space-xs) var(--space-sm);
+  gap: var(--space-sm);
+  box-sizing: border-box;
+  min-height: var(--iur-chrome-min-h);
+  height: var(--iur-chrome-min-h);
+  padding: var(--iur-chrome-pad-y) var(--iur-chrome-pad-x);
+}
+
+.import-unbox-ritual__header {
   border-bottom: 1px solid color-mix(in srgb, var(--epr-border) 68%, transparent);
 }
 
@@ -1379,10 +1052,12 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: var(--space-parcel-gap);
   min-width: 0;
+  min-height: var(--iur-chrome-row);
 }
 
 .import-unbox-ritual__dot {
   flex: none;
+  align-self: center;
   width: 7px;
   height: 7px;
   border-radius: var(--radius-full);
@@ -1393,20 +1068,23 @@ onBeforeUnmount(() => {
     background-color var(--motion-duration-short) var(--motion-easing-standard);
 }
 
-.import-unbox-ritual__dot--done {
+.import-unbox-ritual__dot--ok {
   background: var(--epr-accent);
   opacity: 1;
 }
 
-.import-unbox-ritual__dot--undone {
+.import-unbox-ritual__dot--fail {
+  background: var(--epr-danger);
+  opacity: 1;
+}
+
+.import-unbox-ritual__dot--neutral {
   background: var(--epr-muted);
-  opacity: 0.55;
+  opacity: 0.72;
 }
 
 .import-unbox-ritual__title {
-  font-size: var(--text-body);
-  font-weight: 600;
-  line-height: 1.3;
+  font: var(--iur-chrome-font);
   letter-spacing: 0.01em;
   white-space: nowrap;
   overflow: hidden;
@@ -1416,17 +1094,22 @@ onBeforeUnmount(() => {
 .import-unbox-ritual__header-right {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-parcel-gap);
   flex: none;
+  min-height: var(--iur-chrome-row);
+  min-width: var(--iur-chrome-row);
 }
 
 .import-unbox-ritual__skip {
-  padding: var(--space-3xs) var(--space-xs);
+  box-sizing: border-box;
+  min-height: var(--iur-chrome-row);
+  padding: 0 var(--space-xs);
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--epr-muted);
-  font: 500 var(--text-caption)/1.3 var(--font-sans);
+  font: 500 var(--text-body) / 1.3 var(--font-sans);
   cursor: pointer;
   transition:
     color var(--motion-duration-fast) var(--motion-easing-standard),
@@ -1439,13 +1122,15 @@ onBeforeUnmount(() => {
 }
 
 .import-unbox-ritual__status-pill {
-  padding: var(--space-3xs) var(--space-parcel-gap);
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--iur-chrome-row);
+  padding: 0 var(--space-parcel-gap);
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--epr-accent) 13%, transparent);
   color: var(--epr-accent);
-  font-size: var(--text-parcel-meta);
-  font-weight: 600;
-  line-height: 1.4;
+  font: 600 var(--text-body) / 1.3 var(--font-sans);
   letter-spacing: 0.02em;
 }
 
@@ -1486,20 +1171,6 @@ onBeforeUnmount(() => {
   will-change: transform, opacity;
 }
 
-.iur-box-root {
-  transform-box: view-box;
-  transform-origin: 126px 186px;
-}
-
-.iur-shadow {
-  transform-box: view-box;
-  transform-origin: 126px 190px;
-}
-
-.iur-hinge {
-  transform-origin: 0 0;
-}
-
 .iur-slip-fly {
   transform-box: view-box;
   transform-origin: 0 0;
@@ -1525,39 +1196,6 @@ onBeforeUnmount(() => {
   transform-origin: 382px 196px;
 }
 
-/* SVG 内印刷文字样式 */
-.iur-print-owner-name {
-  fill: var(--epr-ink-print);
-  opacity: 0.88;
-  font-size: var(--text-parcel-wb-party);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
-.iur-print-code {
-  fill: var(--epr-ink-print);
-  opacity: 0.42;
-  font-family: var(--font-mono);
-  font-size: var(--text-parcel-print-sm);
-  letter-spacing: 0.06em;
-}
-
-.iur-tape-print {
-  fill: var(--epr-tape-ink);
-  opacity: 0.56;
-  font-size: var(--text-parcel-tape);
-  font-weight: 700;
-  letter-spacing: 0.14em;
-}
-
-.iur-tape-print-sm {
-  fill: var(--epr-tape-ink);
-  opacity: 0.48;
-  font-size: var(--text-parcel-tape-sm);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-}
-
 .iur-shelf-brand-wordmark {
   fill: var(--epr-fg);
   font-size: var(--text-parcel-wb-val-strong);
@@ -1565,34 +1203,25 @@ onBeforeUnmount(() => {
   letter-spacing: 0.02em;
 }
 
-/* 底栏：成功/失败同口径文案；与撤销 icon 上下居中对齐 */
+/* 底栏：与顶栏同 token；成功/失败同口径；与撤销 icon 上下居中 */
 .import-unbox-ritual__footer {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  min-height: calc(36px + 2 * var(--space-sm));
-  padding: var(--space-sm) var(--space-md);
   border-top: 1px solid var(--epr-border);
   background: var(--epr-bg);
-  box-sizing: border-box;
 }
 
 .import-unbox-ritual__counts {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-xs) var(--space-sm);
   min-width: 0;
-  min-height: 36px;
+  min-height: var(--iur-chrome-row);
 }
 
 .import-unbox-ritual__status {
-  font: 600 var(--text-body) / 1.3 var(--font-sans);
+  font: var(--iur-chrome-font);
   font-variant-numeric: tabular-nums;
   color: var(--epr-fg);
-  line-height: 36px;
 }
 
 /* 成功上架：绿色语义（跟 accent / sage） */
@@ -1608,11 +1237,10 @@ onBeforeUnmount(() => {
 
 .import-unbox-ritual__status-sep {
   color: var(--epr-muted);
-  font: 600 var(--text-body) / 1.3 var(--font-sans);
-  line-height: 36px;
+  font: var(--iur-chrome-font);
 }
 
-/* 失败：红色语义；字号/行高与成功同行，便于与撤销 icon 居中 */
+/* 失败：红色语义；字号与顶栏/成功同行 */
 .import-unbox-ritual__fail-summary {
   margin: 0;
   padding: 0;
@@ -1620,9 +1248,8 @@ onBeforeUnmount(() => {
   border-radius: 0;
   background: transparent;
   color: var(--epr-danger);
-  font: 600 var(--text-body) / 1.3 var(--font-sans);
+  font: var(--iur-chrome-font);
   font-variant-numeric: tabular-nums;
-  line-height: 36px;
   text-align: start;
 }
 
@@ -1640,11 +1267,12 @@ button.import-unbox-ritual__fail-summary:hover {
   justify-content: center;
   gap: var(--space-parcel-gap);
   flex: none;
-  min-height: 36px;
+  min-height: var(--iur-chrome-row);
+  min-width: var(--iur-chrome-row);
 }
 
 .import-unbox-ritual__undo-icon {
-  --app-icon-button-size: 36px;
+  --app-icon-button-size: var(--iur-chrome-row);
 }
 
 /* 失败明细：浅色警示底（禁黑底）；舞台失败文案不重复） */
@@ -1694,46 +1322,6 @@ button.import-unbox-ritual__fail-summary:hover {
   font-variant-numeric: tabular-nums;
 }
 
-.iur-box-owner-fo {
-  overflow: visible;
-  pointer-events: none;
-}
-
-.iur-box-owner {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-full);
-  overflow: hidden;
-  background: color-mix(in srgb, var(--epr-ink-print) 14%, transparent);
-  line-height: 0;
-}
-
-.iur-box-owner__avatar {
-  display: block;
-  width: 36px;
-  height: 36px;
-  object-fit: cover;
-  opacity: 0.92;
-  mix-blend-mode: multiply;
-}
-
-.iur-box-owner__initial {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  font-size: var(--text-parcel-wb-val-strong);
-  font-weight: 700;
-  line-height: 1;
-  color: var(--epr-ink-print);
-  opacity: 0.78;
-  text-transform: uppercase;
-}
-
 .iur-shelf-brand-fo {
   overflow: visible;
   pointer-events: none;
@@ -1766,12 +1354,8 @@ button.import-unbox-ritual__fail-summary:hover {
   display: block;
 }
 
-:global(:root[data-color-scheme='dark']) .iur-box-owner__avatar {
-  mix-blend-mode: screen;
-  opacity: 0.82;
-}
-
-.import-unbox-ritual--animating .iur-anim {
+.import-unbox-ritual--animating .iur-anim,
+.import-unbox-ritual--animating :deep(.parcel-box__anim) {
   will-change: transform, opacity;
 }
 

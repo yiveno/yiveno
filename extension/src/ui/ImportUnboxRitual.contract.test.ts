@@ -181,10 +181,10 @@ describe('ImportUnboxRitual 契约', () => {
   })
 
   it('标记语义：箱体正面用户标识；货架顶 logo+Yiveno 字标；导出包裹箱体 Yiveno+收件人不变', () => {
-    expect(vue).toContain('data-testid="import-unbox-owner-mark"')
+    expect(vue).toContain('ParcelBox')
+    expect(vue).toContain("kind: 'owner'")
     expect(vue).toContain('data-testid="import-unbox-shelf-brand"')
     expect(vue).toContain('resolveImportUnboxOwnerLabel')
-    expect(vue).toContain('iur-box-owner')
     expect(vue).toContain('ownerPrintLabel')
     expect(vue).toContain('iur-shelf-brand')
     expect(vue).toContain('iur-shelf-brand-wordmark')
@@ -194,18 +194,24 @@ describe('ImportUnboxRitual 契约', () => {
     expect(shelfBrand!).toContain('brandLogoLightUrl')
     expect(shelfBrand!).toContain('brandLogoDarkUrl')
     expect(shelfBrand!).toMatch(/>Yiveno</)
-    const ownerMarkBlock = vue.match(/data-testid="import-unbox-owner-mark"[\s\S]*?<\/g>/)?.[0]
+    // 箱面用户标识迁 ParcelBox；仪式只传 owner mark
+    const parcelBox = readFileSync(resolve(import.meta.dirname, 'ParcelBox.vue'), 'utf8')
+    const ownerMarkBlock = parcelBox.match(
+      /data-testid="import-unbox-owner-mark"[\s\S]*?<\/g>/
+    )?.[0]
     expect(ownerMarkBlock).toBeTruthy()
     expect(ownerMarkBlock!).not.toContain('YIVENO')
-    expect(ownerMarkBlock!).toContain('ownerPrintLabel')
-    expect(ownerMarkBlock!).toContain('iur-box-owner__avatar')
+    expect(ownerMarkBlock!).toContain('ownerMark.printLabel')
+    expect(ownerMarkBlock!).toContain('parcel-box__owner-avatar')
     const exportVue = readFileSync(resolve(import.meta.dirname, 'ExportParcelRitual.vue'), 'utf8')
     const exportMeta = readFileSync(
       resolve(import.meta.dirname, 'export-parcel-ritual-meta.ts'),
       'utf8'
     )
-    expect(exportVue).toContain('epr-box-logo')
-    expect(exportVue).toMatch(/YIVENO/)
+    expect(exportVue).toContain('ParcelBox')
+    expect(exportVue).toContain("kind: 'brand'")
+    expect(parcelBox).toContain('parcel-box__logo')
+    expect(parcelBox).toMatch(/>\s*YIVENO\s*</)
     expect(exportMeta).toContain("fromValue: 'Yiveno'")
     expect(exportMeta).toContain('resolveExportParcelRecipientName')
   })
@@ -272,9 +278,11 @@ describe('ImportUnboxRitual 契约', () => {
     expect(vue).toContain(':aria-label="labels.undo"')
     expect(vue).not.toContain('import-unbox-ritual__count-btn')
     expect(vue).not.toContain('import-unbox-ritual__undo-btn')
-    const footerStyle = vue.match(/\.import-unbox-ritual__footer\s*\{([\s\S]*?)\}/)?.[1]
-    expect(footerStyle).toBeTruthy()
-    expect(footerStyle!).toMatch(/padding:\s*var\(--space-sm\)\s+var\(--space-md\)/)
+    // 顶栏/底栏同 chrome token（高度+字号零跳变）
+    expect(vue).toContain('--iur-chrome-min-h')
+    expect(vue).toContain('--iur-chrome-font')
+    expect(vue).toContain('--iur-chrome-row: 36px')
+    expect(vue).toMatch(/\.import-unbox-ritual__header,\s*\n\s*\.import-unbox-ritual__footer\s*\{/)
 
     // 3) 关闭入口只留右上 X：导入弹窗 / Settings 恢复宿主无底栏取消关闭
     expect(modal).toContain(':show-close-button="!modalLoading"')
@@ -316,20 +324,42 @@ describe('ImportUnboxRitual 契约', () => {
     const failStyle = vue.match(/\.import-unbox-ritual__fail-summary\s*\{([\s\S]*?)\}/)?.[1]
     expect(failStyle).toBeTruthy()
     expect(failStyle!).toContain('var(--epr-danger)')
-    expect(failStyle!).toContain('var(--text-body)')
-    expect(failStyle!).toContain('line-height: 36px')
+    expect(failStyle!).toContain('var(--iur-chrome-font)')
     const statusStyle = vue.match(/\.import-unbox-ritual__status\s*\{([\s\S]*?)\}/)?.[1]
-    expect(statusStyle!).toContain('line-height: 36px')
-    // 底栏与撤销 icon 上下居中
-    const footerStyle = vue.match(/\.import-unbox-ritual__footer\s*\{([\s\S]*?)\}/)?.[1]
-    expect(footerStyle!).toMatch(/align-items:\s*center/)
+    expect(statusStyle!).toContain('var(--iur-chrome-font)')
+    const titleStyle = vue.match(/\.import-unbox-ritual__title\s*\{([\s\S]*?)\}/)?.[1]
+    expect(titleStyle!).toContain('var(--iur-chrome-font)')
+    // 顶栏/底栏同高同字号；文案与撤销 icon 上下居中
+    const chromePair = vue.match(
+      /\.import-unbox-ritual__header,\s*\n\s*\.import-unbox-ritual__footer\s*\{([\s\S]*?)\}/
+    )?.[1]
+    expect(chromePair).toBeTruthy()
+    expect(chromePair!).toMatch(/align-items:\s*center/)
+    expect(chromePair!).toContain('min-height: var(--iur-chrome-min-h)')
+    expect(chromePair!).toContain('height: var(--iur-chrome-min-h)')
+    expect(chromePair!).toContain('padding: var(--iur-chrome-pad-y) var(--iur-chrome-pad-x)')
     const countsStyle = vue.match(/\.import-unbox-ritual__counts\s*\{([\s\S]*?)\}/)?.[1]
     expect(countsStyle!).toMatch(/align-items:\s*center/)
-    expect(countsStyle!).toContain('min-height: 36px')
+    expect(countsStyle!).toContain('min-height: var(--iur-chrome-row)')
     const actionsStyle = vue.match(/\.import-unbox-ritual__actions\s*\{([\s\S]*?)\}/)?.[1]
     expect(actionsStyle!).toMatch(/align-items:\s*center/)
-    expect(actionsStyle!).toContain('min-height: 36px')
-    expect(vue).toContain('--app-icon-button-size: 36px')
+    expect(actionsStyle!).toContain('min-height: var(--iur-chrome-row)')
+    expect(vue).toContain('--app-icon-button-size: var(--iur-chrome-row)')
+    // 标题前状态点：成功绿 / 有失败红 / 进行中中性；与标题同行居中
+    expect(vue).toContain('titleDotTone')
+    expect(vue).toContain('import-unbox-ritual__dot--ok')
+    expect(vue).toContain('import-unbox-ritual__dot--fail')
+    expect(vue).toContain('import-unbox-ritual__dot--neutral')
+    expect(vue).not.toContain('import-unbox-ritual__dot--done')
+    expect(vue).not.toContain('import-unbox-ritual__dot--undone')
+    const titleGroupStyle = vue.match(/\.import-unbox-ritual__title-group\s*\{([\s\S]*?)\}/)?.[1]
+    expect(titleGroupStyle!).toMatch(/align-items:\s*center/)
+    const okDot = vue.match(/\.import-unbox-ritual__dot--ok\s*\{([\s\S]*?)\}/)?.[1]
+    expect(okDot!).toContain('var(--epr-accent)')
+    const failDot = vue.match(/\.import-unbox-ritual__dot--fail\s*\{([\s\S]*?)\}/)?.[1]
+    expect(failDot!).toContain('var(--epr-danger)')
+    const neutralDot = vue.match(/\.import-unbox-ritual__dot--neutral\s*\{([\s\S]*?)\}/)?.[1]
+    expect(neutralDot!).toContain('var(--epr-muted)')
     // 失败为 0 不渲染失败行；箱下标签已移除
     expect(vue).toContain('v-if="showFailFooter && canOpenFailDrawer"')
     expect(vue).toContain('v-else-if="showFailFooter"')
