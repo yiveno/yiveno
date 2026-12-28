@@ -644,6 +644,11 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
   },
   {
     from: 'pages/vault/ImportHighlightsModal.vue',
+    to: 'infrastructure/browser/extension-tab',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/vault/ImportHighlightsModal.vue',
     to: 'infrastructure/browser/open-chrome-bookmark-manager',
     tier: '随改动收敛'
   },
@@ -705,6 +710,11 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
   },
   {
     from: 'pages/vault/use-import-highlights.ts',
+    to: 'application/import/commit-local-memory-envelope-import',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/vault/use-import-highlights.ts',
     to: 'application/import/import-commit',
     tier: '随改动收敛'
   },
@@ -722,6 +732,11 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
   {
     from: 'pages/vault/use-import-highlights.ts',
     to: 'application/import/import-undo',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/vault/use-import-highlights.ts',
+    to: 'application/import/preview-local-memory-envelope',
     tier: '随改动收敛'
   },
   {
@@ -758,6 +773,17 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     tier: 'ui原语存量'
   },
   {
+    from: 'ui/ImportUnboxRitual.vue',
+    to: 'application/import/import-types',
+    tier: '随改动收敛',
+    typeOnly: true
+  },
+  {
+    from: 'ui/ImportUnboxRitual.vue',
+    to: 'infrastructure/identity/device-session-service',
+    tier: '随改动收敛'
+  },
+  {
     from: 'ui/use-bookmark-og-preview-card.ts',
     to: 'application/memory/load-bookmark-og-preview-display',
     tier: 'ui原语存量'
@@ -766,6 +792,12 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     from: 'ui/use-export-parcel-ritual.ts',
     to: 'infrastructure/browser/clipboard-and-download',
     tier: '随改动收敛'
+  },
+  {
+    from: 'ui/use-import-unbox-ritual.ts',
+    to: 'application/import/import-types',
+    tier: '随改动收敛',
+    typeOnly: true
   }
 ]
 

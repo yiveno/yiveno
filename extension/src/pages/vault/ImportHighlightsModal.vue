@@ -16,6 +16,7 @@ import {
 } from '@/pages/vault/import-highlights-logic'
 import { useImportHighlights } from '@/pages/vault/use-import-highlights'
 import AppButton from '@/ui/AppButton.vue'
+import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppModal from '@/ui/AppModal.vue'
 import AppSpinner from '@/ui/AppSpinner.vue'
@@ -316,14 +317,14 @@ async function handleUnboxUndo(): Promise<void> {
         <p class="import-highlights-lead ui-muted-meta">
           {{ t('import_backup_error_settings_hint') }}
         </p>
-        <div class="import-highlights-backup-actions">
+        <AppButtonGroup>
           <AppButton type="button" @click="() => void openSettingsRestore()">
             {{ t('import_backup_open_settings_restore') }}
           </AppButton>
           <AppButton type="button" variant="outlined" @click="resetToIdle">
             {{ t('import_error_retry') }}
           </AppButton>
-        </div>
+        </AppButtonGroup>
       </template>
 
       <template v-else-if="phase === 'error'">
@@ -456,11 +457,5 @@ async function handleUnboxUndo(): Promise<void> {
 .import-highlights-error {
   margin: 0;
   color: var(--danger);
-}
-
-.import-highlights-backup-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
 }
 </style>
