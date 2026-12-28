@@ -349,7 +349,8 @@ async function handleUnboxUndo(): Promise<void> {
 
 /*
  * 四态同高：选文件 / 拆箱 / 完成 / 封箱共用固定舞台；
- * 内容（失败明细等）超出 → 舞台内滚，不撑 AppModal。
+ * 高度以 meta + 顶栏 + 舞台 + 底栏总高为准（见 IMPORT_HIGHLIGHTS_STAGE_HEIGHT）；
+ * 失败明细等超出 → 舞台内滚，不撑 AppModal、不裁切底栏。
  */
 .import-highlights-stage {
   display: flex;
@@ -363,6 +364,10 @@ async function handleUnboxUndo(): Promise<void> {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
+}
+
+.import-highlights-stage :deep(.import-unbox-ritual) {
+  flex: none;
 }
 
 .import-highlights-meta {

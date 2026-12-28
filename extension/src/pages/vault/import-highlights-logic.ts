@@ -189,6 +189,14 @@ export const IMPORT_HIGHLIGHTS_FILE_ACCEPT =
 
 /**
  * 导入弹窗舞台固定高度（选文件 / 拆箱 / 完成 / 封箱四态共用）。
- * 与 Modal CSS `--import-highlights-stage-height` 同源；内容超出舞台内滚，不撑高弹窗。
+ * 与 Modal CSS `--import-highlights-stage-height` 同源。
+ *
+ * 核算（AppModal size=md · 宽 520px · padding --space-md）：
+ * - meta 占位 1.25rem + 列 gap --space-sm(0.75rem)
+ * - 仪式顶/底栏各 --iur-chrome-min-h = 36px + 2×12px = 3.75rem → 7.5rem
+ * - 舞台 aspect 480/256 × 内容宽≈488px ≈ 16.27rem
+ * - 仪式描边 ≈ 0.125rem
+ * → ≈ 25.9rem；取 26rem 保证顶栏+舞台+底栏三段全显、底栏不裁切。
+ * 失败明细抽屉超出后由舞台内滚，不撑高弹窗。
  */
-export const IMPORT_HIGHLIGHTS_STAGE_HEIGHT = '23rem' as const
+export const IMPORT_HIGHLIGHTS_STAGE_HEIGHT = '26rem' as const

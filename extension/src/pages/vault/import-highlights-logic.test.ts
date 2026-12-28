@@ -18,8 +18,8 @@ describe('import-highlights-logic', () => {
     expect(IMPORT_HIGHLIGHTS_FILE_ACCEPT).not.toMatch(/\//u)
   })
 
-  it('IMPORT_HIGHLIGHTS_STAGE_HEIGHT：四态固定舞台高度常量', () => {
-    expect(IMPORT_HIGHLIGHTS_STAGE_HEIGHT).toBe('23rem')
+  it('IMPORT_HIGHLIGHTS_STAGE_HEIGHT：四态固定舞台高度常量（顶栏+舞台+底栏三段全显）', () => {
+    expect(IMPORT_HIGHLIGHTS_STAGE_HEIGHT).toBe('26rem')
   })
 
   it('多文件全读失败 → error', () => {

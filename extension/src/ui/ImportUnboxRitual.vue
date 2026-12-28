@@ -1019,6 +1019,9 @@ onBeforeUnmount(() => {
   --iur-chrome-min-h: calc(var(--iur-chrome-row) + 2 * var(--iur-chrome-pad-y));
   --iur-chrome-font: 600 var(--text-body) / 1.3 var(--font-sans);
 
+  display: flex;
+  flex-direction: column;
+  flex: none;
   width: 100%;
   max-width: 100%;
   overflow: hidden;
@@ -1033,6 +1036,7 @@ onBeforeUnmount(() => {
 .import-unbox-ritual__header,
 .import-unbox-ritual__footer {
   display: flex;
+  flex: none;
   flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
@@ -1139,9 +1143,10 @@ onBeforeUnmount(() => {
   color: var(--epr-muted);
 }
 
-/* 舞台区域：暖纸底面 + 细微点阵质感 */
+/* 舞台区域：暖纸底面 + 细微点阵质感；flex none 避免被压扁裁切底栏 */
 .import-unbox-ritual__stage {
   position: relative;
+  flex: none;
   width: 100%;
   aspect-ratio: 480 / 256;
   background:

@@ -223,12 +223,14 @@ describe('ImportUnboxRitual 契约', () => {
     expect(vue).toContain('viewBox="0 0 480 256"')
   })
 
-  it('弹窗四态同高：选文件/拆箱/完成/封箱共用固定舞台；超出内滚；meta 占位恒在', () => {
+  it('弹窗四态同高：固定高=顶栏+舞台+底栏；仪式禁收缩；超出内滚；meta 占位恒在', () => {
     const logic = readFileSync(
       resolve(import.meta.dirname, '../pages/vault/import-highlights-logic.ts'),
       'utf8'
     )
-    expect(logic).toContain("IMPORT_HIGHLIGHTS_STAGE_HEIGHT = '23rem'")
+    expect(logic).toContain("IMPORT_HIGHLIGHTS_STAGE_HEIGHT = '26rem'")
+    expect(logic).toContain('顶栏')
+    expect(logic).toContain('底栏不裁切')
     expect(modal).toContain('IMPORT_HIGHLIGHTS_STAGE_HEIGHT')
     expect(modal).toContain('import-highlights-stage')
     expect(modal).toContain('--import-highlights-stage-height')
@@ -245,6 +247,7 @@ describe('ImportUnboxRitual 契约', () => {
     expect(style).toMatch(/min-height:\s*var\(--import-highlights-stage-height\)/)
     expect(style).toMatch(/max-height:\s*var\(--import-highlights-stage-height\)/)
     expect(style).toMatch(/overflow-y:\s*auto/)
+    expect(style).toMatch(/:deep\(\.import-unbox-ritual\)\s*\{[\s\S]*?flex:\s*none/)
     // 四态高度同源：height === min-height === max-height（同一 CSS 变量）
     const heightDecls = [
       ...style.matchAll(/(?:^|\n)\s*(?:height|min-height|max-height):\s*([^;]+);/g)
@@ -253,6 +256,17 @@ describe('ImportUnboxRitual 契约', () => {
       .filter(v => v.includes('--import-highlights-stage-height'))
     expect(heightDecls).toHaveLength(3)
     expect(new Set(heightDecls).size).toBe(1)
+    // 仪式自身：列布局 + 三段 flex:none，避免被父级压扁裁切底栏
+    const ritualRoot = vue.match(/\.import-unbox-ritual\s*\{([\s\S]*?)\}/)?.[1]
+    expect(ritualRoot!).toContain('flex: none')
+    expect(ritualRoot!).toContain('flex-direction: column')
+    const chromePair = vue.match(
+      /\.import-unbox-ritual__header,\s*\n\s*\.import-unbox-ritual__footer\s*\{([\s\S]*?)\}/
+    )?.[1]
+    expect(chromePair!).toContain('flex: none')
+    const stageStyle = vue.match(/\.import-unbox-ritual__stage\s*\{([\s\S]*?)\}/)?.[1]
+    expect(stageStyle!).toContain('flex: none')
+    expect(stageStyle!).toContain('aspect-ratio: 480 / 256')
   })
 
   it('收尾四修：货架无重点本；底栏纯文案+撤销 icon；关闭只留右上 X；失败浅底+原因计数', () => {
