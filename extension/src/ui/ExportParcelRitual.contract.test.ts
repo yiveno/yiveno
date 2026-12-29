@@ -57,7 +57,9 @@ describe('ExportParcelRitual 契约', () => {
     expect(style).toMatch(
       /\.export-parcel-ritual__panel--animating[\s\S]*will-change:\s*transform,\s*opacity/
     )
-    expect(style).not.toMatch(/\.epr-slip\s*\{[^}]*will-change/)
+    expect(style).not.toMatch(/^\.epr-slip\s*\{[^}]*will-change/m)
+    expect(style).not.toMatch(/^\.epr-waybill-body\s*\{[^}]*will-change/m)
+    expect(style).not.toMatch(/^\.epr-seal-stamp\s*\{[^}]*will-change/m)
     expect(vue).toContain('el.animate(')
   })
 
@@ -89,15 +91,57 @@ describe('ExportParcelRitual 契约', () => {
     )
   })
 
-  it('面单封装期半透预告 opacity≈0.25；贴单动画升至 1；槽位几何不变', () => {
-    expect(vue).toContain('WAYBILL_PREVIEW_OPACITY = 0.25')
-    expect(vue).toContain('String(WAYBILL_PREVIEW_OPACITY)')
-    expect(vue).toContain('opacity: WAYBILL_PREVIEW_OPACITY')
-    expect(vue).toContain('function applyOpenState')
-    expect(vue).not.toMatch(/setPartStyle\(\s*'waybill',\s*'0'/)
-    // 贴单轨终点仍升至不透明
+  it('已删半透预告旧轨；封装期面单与印章完全缺席且箱体固定原位；贴单+印章参数与预览一致', () => {
+    // 禁止半透预告残留双轨
+    expect(vue).not.toContain('WAYBILL_PREVIEW_OPACITY')
+    expect(vue).not.toContain('epr-badge-bg')
+    expect(vue).not.toContain('epr-wb-badge')
+
+    // 封装期面单/阴影/纸面/印章/墨边均 opacity=0，箱体固定原位不偏移
+    expect(vue).toMatch(/setPartStyle\('waybill',\s*'0',\s*'translate\(0px, 0px\) scale\(1\)'\)/)
     expect(vue).toMatch(
-      /queryPart\('waybill'\)[\s\S]*?opacity:\s*WAYBILL_PREVIEW_OPACITY[\s\S]*?opacity:\s*1/
+      /setPartStyle\('waybill-shadow',\s*'0',\s*'translate\(0px, 18px\) scale\(1\.28\)'\)/
+    )
+    expect(vue).toMatch(
+      /setPartStyle\('waybill-body',\s*'0',\s*'translate\(0px, -6px\) scale\(1\.56\)'\)/
+    )
+    expect(vue).toMatch(/setPartStyle\('waybill-curl',\s*'0\.95',\s*'scale\(1\.38\)'\)/)
+    expect(vue).toMatch(
+      /setPartStyle\('seal-stamp',\s*'0',\s*'translate\(-10px, -28px\) rotate\(-14deg\) scale\(2\.05\)'\)/
+    )
+    expect(vue).toMatch(
+      /setPartStyle\('seal-ink-bleed',\s*'0',\s*'rotate\(-8deg\) scale\(0\.94\)'\)/
+    )
+
+    // 物理贴单 350ms（panel+short）：正对零倾斜 1.56→压扁(1.036,0.942)→回弹(0.996,1.006)→1 + 墙面/箱体微震
+    expect(vue).toContain('const tWaybillDur = MOTION_MS.panel + MOTION_MS.short // 350ms')
+    expect(vue).toContain("transform: 'translate(0px, -6px) scale(1.56)'")
+    expect(vue).toContain("transform: 'translate(0px, 2.2px) scaleX(1.036) scaleY(0.942)'")
+    expect(vue).toContain("transform: 'translate(0px, -0.4px) scaleX(0.996) scaleY(1.006)'")
+    expect(vue).toContain("transform: 'translate(0px, 2.2px) scale(1)'")
+    expect(vue).toContain("transform: 'translate(0.7px, 2px) rotate(0.25deg) scaleY(0.992)'")
+
+    // 印泥印章砸落 250ms（medium）：scale 2.05→0.95→1、倾角 -14°→-8° + 墨边微扩 + 桌面/箱体轻震 + 印泥滤镜
+    expect(vue).toContain('const tStampStart = tWaybillStart + tWaybillDur + MOTION_MS.fast')
+    expect(vue).toContain('const tStampHit = tStampStart + MOTION_MS.short')
+    expect(vue).toContain("transform: 'translate(-10px, -28px) rotate(-14deg) scale(2.05)'")
+    expect(vue).toContain("transform: 'translate(0px, 1.5px) rotate(-7.5deg) scale(0.95)'")
+    expect(vue).toContain("transform: 'translate(0px, 0px) rotate(-8deg) scale(1)'")
+    expect(vue).toContain("transform: 'rotate(-8deg) scale(1.07)'")
+    expect(vue).toContain("transform: 'translate(-0.9px, 2.2px) rotate(-0.4deg) scaleY(0.992)'")
+    expect(vue).toContain('feDisplacementMap')
+    expect(vue).toContain('var(--epr-stamp-ink)')
+    expect(vue).toContain('var(--epr-stamp-halo)')
+    expect(vue).toContain('var(--epr-stamp-paper-bite)')
+    expect(vue).toContain('var(--text-parcel-stamp)')
+    expect(vue).toContain('var(--text-parcel-stamp-en)')
+
+    // 完成态定格参数与预览一致，槽位几何不变
+    expect(vue).toMatch(
+      /setPartStyle\('seal-stamp',\s*'0\.92',\s*'translate\(0px, 0px\) rotate\(-8deg\) scale\(1\)'\)/
+    )
+    expect(vue).toMatch(
+      /setPartStyle\('seal-ink-bleed',\s*'0\.18',\s*'rotate\(-8deg\) scale\(1\.07\)'\)/
     )
     expect(vue).toContain('viewBox="0 0 308 312"')
     expect(vue).toContain('aspect-ratio: 308 / 312')

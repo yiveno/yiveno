@@ -3,6 +3,7 @@
  */
 
 import { formatLocalCalendarDay } from '@/core/common/format-local-calendar-day'
+import { shortChecksumHex, utf8Bytes } from '@/core/memory/export-checksum'
 import { t } from '@/infrastructure/i18n/t'
 
 /** 宿主经 t() 注入的闭集文案（禁组件内硬编码产品句） */
@@ -59,19 +60,96 @@ export type ExportParcelRitualLabel = {
   checksumShort: string
 }
 
-/** 由组包结果拼标签摘要（开仪式前；尚未下载）。 */
-export function buildExportParcelRitualLabel(input: {
-  itemCount: number
-  byteLength: number
-  checksumShort: string
-  exportedAt: string | Date
-}): ExportParcelRitualLabel {
+/** 递归规范化对象（稳定键序；顶层剥离易变导出时间戳 exportedAt，确保同内容同 CHK）。 */
+function canonicalizeChecksumValue(value: unknown, isRoot: boolean): unknown {
+  if (Array.isArray(value)) {
+    return value.map(item => canonicalizeChecksumValue(item, false))
+  }
+  if (value !== null && typeof value === 'object') {
+    const record = value as Record<string, unknown>
+    const sorted: Record<string, unknown> = {}
+    const keys = Object.keys(record).sort()
+    for (const key of keys) {
+      if (isRoot && key === 'exportedAt') continue
+      const next = record[key]
+      if (next !== undefined) {
+        sorted[key] = canonicalizeChecksumValue(next, false)
+      }
+    }
+    return sorted
+  }
+  return value
+}
+
+/**
+ * 内容稳定短校验（FNV-1a 32 → 8 位小写 hex）：
+ * - 同内容永远同码，绝不掺入当前时间或随机数
+ * - JSON/对象信封自动剥离顶层 exportedAt 并稳定键序，不同导出时刻同内容产生同一 CHK
+ */
+export function computeExportContentChecksum(
+  content: string | Uint8Array | Record<string, unknown>
+): string {
+  if (content instanceof Uint8Array) {
+    return shortChecksumHex(content)
+  }
+  if (typeof content === 'string') {
+    const trimmed = content.trim()
+    if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+      try {
+        const parsed: unknown = JSON.parse(trimmed)
+        if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return shortChecksumHex(
+            utf8Bytes(JSON.stringify(canonicalizeChecksumValue(parsed, true)))
+          )
+        }
+      } catch {
+        /* 非 JSON 文本按原内容字节哈希 */
+      }
+    }
+    return shortChecksumHex(utf8Bytes(content))
+  }
+  return shortChecksumHex(utf8Bytes(JSON.stringify(canonicalizeChecksumValue(content, true))))
+}
+
+function normalizeChecksumShort(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^sha-?\d*:/i, '')
+    .replace(/^#/, '')
+    .slice(0, 8)
+    .toLowerCase()
+}
+
+export type BuildExportParcelRitualLabelInput =
+  | {
+      itemCount: number
+      byteLength: number
+      checksumShort: string
+      exportedAt: string | Date
+      content?: string | Uint8Array | Record<string, unknown>
+    }
+  | {
+      itemCount: number
+      byteLength: number
+      checksumShort?: string
+      exportedAt: string | Date
+      content: string | Uint8Array | Record<string, unknown>
+    }
+
+/** 由组包结果拼标签摘要（开仪式前；尚未下载）。传入 content 时按内容稳定哈希，不掺入 exportedAt。 */
+export function buildExportParcelRitualLabel(
+  input: BuildExportParcelRitualLabelInput
+): ExportParcelRitualLabel {
+  const checksumShort =
+    input.content !== undefined
+      ? computeExportContentChecksum(input.content)
+      : normalizeChecksumShort(input.checksumShort ?? '')
   return {
     itemCount: Math.max(0, Math.floor(input.itemCount)),
     byteLength: Math.max(0, Math.floor(input.byteLength)),
     sizeLabel: formatExportParcelByteSize(input.byteLength),
     dateLabel: formatExportParcelDate(input.exportedAt),
-    checksumShort: input.checksumShort.slice(0, 8).toLowerCase()
+    checksumShort
   }
 }
 

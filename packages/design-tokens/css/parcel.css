@@ -78,7 +78,12 @@
   --epr-label-ink: light-dark(#1d2620, #dce4de);
   --epr-label-muted: light-dark(#586860, #97a89d);
   --epr-label-curl-hi: light-dark(#e5e8e3, #2f3a33);
-  --epr-badge-bg: color-mix(in srgb, var(--epr-accent) 12%, transparent);
+
+  /* ── 实体封箱印泥印章（浅/深 light-dark） ── */
+  --epr-stamp-ink: light-dark(#a43d2c, #e08269);
+  --epr-stamp-halo: light-dark(rgb(164 61 44 / 36%), rgb(224 130 105 / 34%));
+  --epr-stamp-paper-bite: light-dark(#fbfbf9, #1f2722);
+  --font-parcel-stamp: 'Songti SC', 'Noto Serif SC', 'Hiragino Mincho ProN', Georgia, serif;
 
   /* ── 确认瞬间档案纸屑 ── */
   --epr-confetti-accent: var(--epr-accent);
@@ -100,7 +105,8 @@
   --text-parcel-tape-sm: 3.6px;
   --text-parcel-wb-brand: 7.5px;
   --text-parcel-wb-sub: 6px;
-  --text-parcel-wb-badge: 6.6px;
+  --text-parcel-stamp: 11px;
+  --text-parcel-stamp-en: 9.5px;
   --text-parcel-wb-key: 5.6px;
   --text-parcel-wb-party: 8.1px;
   --text-parcel-wb-val-strong: 9.2px;
