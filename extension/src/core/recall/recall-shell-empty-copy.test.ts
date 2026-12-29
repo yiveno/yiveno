@@ -349,9 +349,10 @@ describe('recall-shell-empty-copy', () => {
     expect(copy.body).not.toMatch(FORBIDDEN)
   })
 
-  it('R1 welcome copy stays focused on recall, not assistance', () => {
-    expect(testTranslateEn('popup_welcome_title')).toBe('What are you looking for?')
-    expect(testTranslateEn('popup_welcome_body')).toMatch(/whatever|comes to mind|starter/i)
-    expect(testTranslateEn('popup_welcome_body')).not.toMatch(FORBIDDEN)
+  it('R1 welcome invite stays focused on recall, not assistance', () => {
+    expect(testTranslateEn('popup_welcome_invite')).toBe(
+      "Say it however it comes to mind, I'll find it"
+    )
+    expect(testTranslateEn('popup_welcome_invite')).not.toMatch(FORBIDDEN)
   })
 })

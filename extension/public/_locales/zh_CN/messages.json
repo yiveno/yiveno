@@ -398,11 +398,8 @@
   "sidepanel_back_online": {
     "message": "已恢复在线。"
   },
-  "popup_welcome_title": {
-    "message": "你想找什么？"
-  },
-  "popup_welcome_body": {
-    "message": "想到什么就说什么。"
+  "popup_welcome_invite": {
+    "message": "想到什么就说什么，我来帮你找"
   },
   "popup_vault_unknown_title": {
     "message": "正在确认你的库…"

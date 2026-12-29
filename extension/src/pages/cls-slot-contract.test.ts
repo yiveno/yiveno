@@ -75,9 +75,10 @@ describe('CLS 槽 · 1 SidePanel 空槽清理（DEF-12/13/14）', () => {
     )
     expect(vue).toMatch(/\.recall-greeting\s*\{[\s\S]*?white-space:\s*nowrap/)
     expect(vue).toMatch(/\.recall-greeting\s*\{[\s\S]*?text-overflow:\s*ellipsis/)
-    // unknown：不渲染欢迎业务文案；同几何 pending 占位
-    expect(vue).toMatch(/vaultState === 'unknown'[\s\S]*?recall-empty--vault-pending/)
-    expect(vue).not.toMatch(/vaultState === 'unknown'[\s\S]{0,200}popup_welcome_title/)
+    // unknown：不渲染欢迎业务文案；与瘦身邀请同高一行占位
+    expect(vue).toMatch(/vaultState === 'unknown'[\s\S]*?recall-empty-invite--pending/)
+    expect(vue).not.toMatch(/vaultState === 'unknown'[\s\S]{0,200}popup_welcome_invite/)
+    expect(vue).toMatch(/idleEmptyDisplay\.slimInvite[\s\S]*?recall-empty-invite/)
   })
 })
 

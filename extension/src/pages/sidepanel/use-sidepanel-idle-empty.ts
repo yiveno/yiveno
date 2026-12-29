@@ -8,6 +8,12 @@ import type {
   RecallShellTextSegment,
   RecallShellVaultState
 } from '@/core/recall/recall-shell-empty-copy'
+import {
+  resolveIdleEmptyCopyDisplay,
+  type SidePanelIdleEmptyDisplay
+} from '@/pages/sidepanel/idle-empty-display'
+
+export type { SidePanelIdleEmptyDisplay }
 
 export type UseSidepanelIdleEmptyOptions = {
   vaultState: Ref<RecallShellVaultState>
@@ -34,7 +40,7 @@ export function useSidepanelIdleEmpty(options: UseSidepanelIdleEmptyOptions) {
     })
 
   /** Idle 空态：仅拉取中 / 失败（runtime 实证）优先；不预设未开云同步 */
-  const idleEmptyDisplay = computed(() => {
+  const idleEmptyDisplay = computed((): SidePanelIdleEmptyDisplay => {
     const surface = emptyVaultSyncSurface.value
     if (surface.kind === 'pulling') {
       const progress = surface.progress
@@ -52,7 +58,8 @@ export function useSidepanelIdleEmpty(options: UseSidepanelIdleEmptyOptions) {
         progressRatio: progress.mode === 'counted' ? progress.ratio : null,
         showSpinner: progress.mode !== 'counted',
         showRetry: false,
-        suppressBookmarkCta: true
+        suppressBookmarkCta: true,
+        slimInvite: false
       }
     }
     if (surface.kind === 'failed') {
@@ -63,19 +70,11 @@ export function useSidepanelIdleEmpty(options: UseSidepanelIdleEmptyOptions) {
         progressRatio: null,
         showSpinner: false,
         showRetry: true,
-        suppressBookmarkCta: true
+        suppressBookmarkCta: true,
+        slimInvite: false
       }
     }
-    return {
-      title: idleEmptyCopy.value?.title ?? t('popup_welcome_title'),
-      body: idleEmptyCopy.value?.body ?? t('popup_welcome_body'),
-      bodySegments: idleEmptyCopy.value?.bodySegments,
-      showProgressBar: false,
-      progressRatio: null,
-      showSpinner: false,
-      showRetry: false,
-      suppressBookmarkCta: false
-    }
+    return resolveIdleEmptyCopyDisplay(idleEmptyCopy.value, t)
   })
 
   return {

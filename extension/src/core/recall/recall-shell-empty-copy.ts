@@ -235,7 +235,7 @@ export function getRecallShellIdleEmptyCopy(
     }
   }
 
-  // ready：无额外空态块，模板走 popup_welcome_* 问候
+  // ready：无额外空态块，模板走 popup_welcome_invite 瘦身邀请
   if (vault !== 'empty') {
     return null
   }

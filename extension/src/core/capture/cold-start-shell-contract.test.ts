@@ -53,7 +53,7 @@ function allColdStartCopyStrings(): string[] {
     getRecallShellNoMatchCopy({ vault: 'ready', clue: 'poem I saved yesterday' }, testTranslateEn)
   ]
 
-  const welcome = [testTranslateEn('popup_welcome_title'), testTranslateEn('popup_welcome_body')]
+  const welcome = [testTranslateEn('popup_welcome_invite')]
 
   return [
     ...idleVariants.flatMap(copy => [copy.title, copy.body]),

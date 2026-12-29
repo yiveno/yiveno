@@ -6,7 +6,7 @@ import AppIconButton from '@/ui/AppIconButton.vue'
 import AppLinearProgress from '@/ui/AppLinearProgress.vue'
 import AppSpinner from '@/ui/AppSpinner.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
-import type { RecallShellTextSegment } from '@/core/recall/recall-shell-empty-copy'
+import type { SidePanelIdleEmptyDisplay } from '@/pages/sidepanel/idle-empty-display'
 import type { MessageKey } from '@/infrastructure/i18n/message-keys'
 import { t } from '@/infrastructure/i18n/t'
 
@@ -34,17 +34,6 @@ const emit = defineEmits<{
   openHelpSettings: []
 }>()
 
-export type SidePanelIdleEmptyDisplay = {
-  title: string
-  body: string
-  bodySegments?: RecallShellTextSegment[] | undefined
-  showProgressBar: boolean
-  progressRatio: number | null
-  showSpinner: boolean
-  showRetry: boolean
-  suppressBookmarkCta: boolean
-}
-
 void props
 </script>
 
@@ -64,7 +53,6 @@ void props
       </p>
     </div>
     <div class="recall-empty-main">
-      <!-- AUD-14：空态迁 AppEmptyState；问候槽仍在上方独立定高 -->
       <AppEmptyState
         v-if="vaultState === 'error'"
         icon="triangle_alert"
@@ -82,18 +70,16 @@ void props
           </AppIconButton>
         </template>
       </AppEmptyState>
-      <!-- unknown：同几何占位，禁止猜欢迎语 / 提前挂 CTA -->
-      <AppEmptyState
+      <!-- unknown：与瘦身邀请同高一行占位，禁猜欢迎语 / 提前挂 CTA -->
+      <p
         v-else-if="vaultState === 'unknown'"
-        class="recall-empty--vault-pending"
-        icon="inbox"
-        title=""
-        role="status"
-      >
-        <template #description>
-          <div class="recall-empty-copy recall-empty-copy--pending" aria-hidden="true" />
-        </template>
-      </AppEmptyState>
+        class="recall-empty-invite recall-empty-invite--pending"
+        aria-hidden="true"
+      />
+      <!-- ready idle welcome：单行邀请，无 icon / 无 AppEmptyState -->
+      <p v-else-if="idleEmptyDisplay.slimInvite" class="recall-empty-invite">
+        {{ idleEmptyDisplay.body }}
+      </p>
       <AppEmptyState v-else icon="inbox" :title="idleEmptyDisplay.title">
         <template #description>
           <!-- AUD-15：内联链不得嵌在 p 内 → div -->
@@ -292,23 +278,31 @@ void props
   text-overflow: ellipsis;
 }
 
-/* unknown 库态：与 AppEmptyState 标题行同几何（--app-empty-state-title-min-height） */
-.recall-empty--vault-pending {
-  --app-empty-state-title-min-height: calc(var(--text-body) * var(--leading-snug));
-}
-
-.recall-empty-copy--pending {
-  min-height: calc(var(--text-meta) * var(--leading-relaxed) * 2);
-}
-
 .recall-empty-main {
   display: grid;
   flex: 1 1 auto;
   justify-items: start;
+  align-content: start;
   flex-shrink: 0;
   gap: var(--space-xs);
   width: 100%;
   max-width: 44ch;
+}
+
+/* ready idle 瘦身邀请 / unknown 同高占位 */
+.recall-empty-invite {
+  max-width: 32ch;
+  margin: 0;
+  font-size: var(--text-body);
+  line-height: var(--leading-relaxed);
+  color: var(--on-surface-muted);
+  text-align: left;
+  text-wrap: pretty;
+}
+
+.recall-empty-invite--pending {
+  min-height: calc(var(--text-body) * var(--leading-relaxed));
+  visibility: hidden;
 }
 
 .recall-empty-copy {

@@ -398,11 +398,8 @@
   "sidepanel_back_online": {
     "message": "You're back online."
   },
-  "popup_welcome_title": {
-    "message": "What are you looking for?"
-  },
-  "popup_welcome_body": {
-    "message": "Just say whatever comes to mind."
+  "popup_welcome_invite": {
+    "message": "Say it however it comes to mind, I'll find it"
   },
   "popup_vault_unknown_title": {
     "message": "Checking your vault…"
