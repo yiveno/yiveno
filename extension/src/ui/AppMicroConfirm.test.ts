@@ -15,6 +15,7 @@ import {
   MICRO_CONFIRM_CONFETTI_COUNT,
   MICRO_CONFIRM_ERROR_HOLD_MS,
   MICRO_CONFIRM_LABEL_EXIT_MS,
+  MICRO_CONFIRM_LABEL_GAP_PX,
   MICRO_CONFIRM_SUCCESS_HOLD_MS
 } from '@/core/feedback/micro-confirm'
 import AppMicroConfirm from '@/ui/AppMicroConfirm.vue'
@@ -236,12 +237,16 @@ describe('AppMicroConfirm + useMicroConfirm 交互契约', () => {
     await nextTick()
     expect(document.querySelector('.mc-float-label')).toBeNull()
 
-    // 传入成功 label：Teleport→body；与对勾同步停留 1200ms，随后切 idle 并在 150ms 淡出后移除
-    triggerMicroConfirm('test:float-label', 'success', { label: '已复制' })
+    // 传入成功 label + labelIcon：Teleport→body；与对勾同步停留 1200ms，随后切 idle 并在 150ms 淡出后移除
+    triggerMicroConfirm('test:float-label', 'success', {
+      label: '已复制',
+      labelIcon: 'content_copy'
+    })
     await nextTick()
     const okLabel = document.querySelector<HTMLElement>('.mc-float-label')
     expect(okLabel).toBeTruthy()
-    expect(okLabel!.textContent?.trim()).toBe('已复制')
+    expect(okLabel!.textContent?.trim()).toContain('已复制')
+    expect(okLabel!.querySelector('.mc-float-label__icon')).toBeTruthy()
     expect(okLabel!.getAttribute('data-mc-label-state')).toBe('success')
 
     vi.advanceTimersByTime(MICRO_CONFIRM_SUCCESS_HOLD_MS)
@@ -345,8 +350,9 @@ describe('AppMicroConfirm + useMicroConfirm 交互契约', () => {
     await nextTick()
 
     expect(label!.classList.contains('mc-float-label--below')).toBe(true)
-    expect(label!.style.top).toBe(`${22 + 6}px`)
-    expect(label!.style.left).toBeTruthy()
+    expect(label!.style.top).toBe(`${22 + MICRO_CONFIRM_LABEL_GAP_PX}px`)
+    // center 锚点 = stage 水平中点（40+9）；配合 CSS translateX(-50%)
+    expect(label!.style.left).toBe('49px')
   })
 })
 
@@ -367,17 +373,28 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
     }
   })
 
-  it('浮现文案 fixed 顶层定位、上浮 6px、不遮挡点击且失败用 --danger', () => {
+  it('浮现文案 fixed 顶层正上方居中、可传 labelIcon、与 stage 间距 12px', () => {
     const css = readFileSync(resolve(EXTENSION_SRC, 'ui/micro-confirm.css'), 'utf8')
     const vue = readFileSync(resolve(EXTENSION_SRC, 'ui/AppMicroConfirm.vue'), 'utf8')
+    const core = readFileSync(resolve(EXTENSION_SRC, 'core/feedback/micro-confirm.ts'), 'utf8')
+    const hook = readFileSync(resolve(EXTENSION_SRC, 'ui/use-micro-confirm.ts'), 'utf8')
     expect(css).toContain('--mc-label-float: 6px;')
+    expect(css).toContain('--mc-label-gap: 12px;')
+    expect(core).toMatch(/MICRO_CONFIRM_LABEL_GAP_PX\s*=\s*12/)
+    expect(vue).toContain('MICRO_CONFIRM_LABEL_GAP_PX')
     expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?position:\s*fixed/)
+    expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?translate\(-50%/)
+    expect(css).toContain('mc-label-float-in-center')
     expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?pointer-events:\s*none/)
     expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?white-space:\s*nowrap/)
     expect(css).toMatch(/\.mc-float-label\[data-mc-label-state='error'\][\s\S]*?var\(--danger\)/)
     expect(vue).toMatch(/<Teleport\s+to="body">/)
     expect(vue).toContain('resolveMicroConfirmLabelPlacement')
     expect(vue).toContain('mc-float-label--below')
+    expect(vue).toContain('resolvedLabelIcon')
+    expect(vue).toContain('mc-float-label__icon')
+    expect(hook).toContain('labelIcon?: AppIconName')
+    expect(hook).toContain('labelIcon.value')
   })
 
   it('全站 AppMicroConfirm 接入点共用 Teleport 浮层，无局部改写裁切定位', () => {
@@ -477,7 +494,9 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
     expect(detailSrc).not.toContain("showToastSuccess(t('detail_copy_original_done'))")
 
     const vaultSrc = readFileSync(resolve(EXTENSION_SRC, 'pages/vault/Vault.vue'), 'utf8')
-    expect(vaultSrc).not.toContain('showToastSuccess')
+    // 复制成功走微确认；删除成功仍可 Toast（与复制双轨无关）
+    expect(vaultSrc).not.toMatch(/batch-copy[\s\S]{0,500}showToastSuccess/)
+    expect(vaultSrc).not.toMatch(/micro_confirm_copied[\s\S]{0,120}showToastSuccess/)
 
     const persSrc = readFileSync(
       resolve(EXTENSION_SRC, 'pages/settings/SettingsPersonalizationPanel.vue'),

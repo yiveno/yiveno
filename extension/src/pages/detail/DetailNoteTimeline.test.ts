@@ -317,6 +317,32 @@ describe('DetailNoteTimeline 行为', () => {
     expect(m.root.querySelector('#detail-note-body-e1')?.textContent?.trim()).toBe('keep me')
   })
 
+  it('内联编辑：空失焦红框不保存；清空钮可清空', async () => {
+    listNoteEntriesMock.mockResolvedValue({
+      ok: true,
+      noteEntries: [entry({ id: 'e0', body: 'keep', createdAt: '2026-12-18T10:00:00.000Z' })]
+    })
+    const m = mountTimeline()
+    mounts.push(m)
+    await waitReady(m.root)
+    ;(m.root.querySelector('#detail-note-body-e0') as HTMLElement).click()
+    await nextTick()
+    expect(m.root.querySelector('[data-testid="detail-note-inline-clear"]')).toBeTruthy()
+    ;(
+      m.root.querySelector('[data-testid="detail-note-inline-clear"]') as HTMLButtonElement
+    ).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+    await nextTick()
+    const textarea = m.root.querySelector('#detail-note-edit-e0') as HTMLTextAreaElement
+    expect(textarea.value).toBe('')
+    textarea.dispatchEvent(new FocusEvent('blur', { bubbles: true }))
+    await nextTick()
+    expect(updateNoteEntryMock).not.toHaveBeenCalled()
+    expect(m.root.querySelector('[data-testid="detail-note-inline-edit"]')).toBeTruthy()
+    expect(SOURCE).toContain('editEmptyInvalid')
+    expect(SOURCE).toContain('detail-note-inline-clear')
+    expect(SOURCE).toContain('--app-textarea-padding: 0')
+  })
+
   it('内联编辑：失焦自动保存后退出编辑框回文本态', async () => {
     listNoteEntriesMock.mockResolvedValue({
       ok: true,

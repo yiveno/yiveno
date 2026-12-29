@@ -16,9 +16,9 @@
   --mc-draw-easing: var(--motion-easing-emphasized, cubic-bezier(0.16, 1, 0.3, 1));
   --mc-restore-easing: var(--motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
 
-  /* icon 上方浮现状态文案（对齐 micro-confirm.ts：上浮 6px 淡入，与对勾同步停留后淡出） */
+  /* icon 上方浮现状态文案（对齐 micro-confirm.ts：上浮 6px 淡入；与 icon 间距 12px） */
   --mc-label-float: 6px;
-  --mc-label-gap: 6px;
+  --mc-label-gap: 12px;
   --mc-label-enter-duration: var(--motion-duration-short, 150ms);
   --mc-label-exit-duration: var(--motion-duration-short, 150ms);
 
@@ -177,6 +177,9 @@
   top: 0;
   left: 0;
   z-index: calc(var(--z-toast, 60) + 5);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
   padding: var(--space-3xs) var(--space-xs);
   border: 1px solid var(--border);
   border-radius: var(--radius-xs);
@@ -188,7 +191,9 @@
   background: var(--surface-card);
   box-shadow: var(--shadow-card-xs);
   opacity: 0;
-  transform: translateY(0);
+
+  /* center 默认：left=中点 + translateX(-50%) 正上方居中 */
+  transform: translate(-50%, 0);
   transition:
     opacity var(--mc-label-exit-duration) var(--mc-restore-easing),
     transform var(--mc-label-exit-duration) var(--mc-restore-easing);
@@ -196,44 +201,87 @@
   user-select: none;
 }
 
+.mc-float-label__icon {
+  flex-shrink: 0;
+  color: currentColor;
+}
+
+.mc-float-label--end {
+  transform: translate(-100%, 0);
+}
+
 .mc-float-label[data-mc-label-state='success'] {
   border-color: color-mix(in srgb, var(--yiveno-semantic-success) 32%, var(--border));
   color: var(--yiveno-semantic-success);
-  animation: mc-label-float-in var(--mc-label-enter-duration) var(--mc-draw-easing) forwards;
+  animation: mc-label-float-in-center var(--mc-label-enter-duration) var(--mc-draw-easing) forwards;
 }
 
 .mc-float-label[data-mc-label-state='error'] {
   border-color: color-mix(in srgb, var(--danger) 38%, var(--border));
   color: var(--danger);
-  animation: mc-label-float-in var(--mc-label-enter-duration) var(--mc-draw-easing) forwards;
+  animation: mc-label-float-in-center var(--mc-label-enter-duration) var(--mc-draw-easing) forwards;
+}
+
+.mc-float-label--end[data-mc-label-state='success'],
+.mc-float-label--end[data-mc-label-state='error'] {
+  animation-name: mc-label-float-in-end;
 }
 
 .mc-float-label--below[data-mc-label-state='success'],
 .mc-float-label--below[data-mc-label-state='error'] {
-  animation-name: mc-label-float-in-below;
+  animation-name: mc-label-float-in-center-below;
 }
 
-@keyframes mc-label-float-in {
+.mc-float-label--end.mc-float-label--below[data-mc-label-state='success'],
+.mc-float-label--end.mc-float-label--below[data-mc-label-state='error'] {
+  animation-name: mc-label-float-in-end-below;
+}
+
+@keyframes mc-label-float-in-center {
   0% {
     opacity: 0;
-    transform: translateY(var(--mc-label-float));
+    transform: translate(-50%, var(--mc-label-float));
   }
 
   100% {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate(-50%, 0);
   }
 }
 
-@keyframes mc-label-float-in-below {
+@keyframes mc-label-float-in-center-below {
   0% {
     opacity: 0;
-    transform: translateY(calc(-1 * var(--mc-label-float)));
+    transform: translate(-50%, calc(-1 * var(--mc-label-float)));
   }
 
   100% {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate(-50%, 0);
+  }
+}
+
+@keyframes mc-label-float-in-end {
+  0% {
+    opacity: 0;
+    transform: translate(-100%, var(--mc-label-float));
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate(-100%, 0);
+  }
+}
+
+@keyframes mc-label-float-in-end-below {
+  0% {
+    opacity: 0;
+    transform: translate(-100%, calc(-1 * var(--mc-label-float)));
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate(-100%, 0);
   }
 }
 

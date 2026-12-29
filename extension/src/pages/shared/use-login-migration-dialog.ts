@@ -69,6 +69,7 @@ export function useLoginMigrationDialog() {
         loginMigrationError.value = tAccountSyncError(response.errorCode)
         triggerMicroConfirm('login-migration:import', 'error', {
           label: t('micro_confirm_import_failed'),
+          labelIcon: 'circle_alert',
           announce: loginMigrationError.value
         })
         return
@@ -77,12 +78,14 @@ export function useLoginMigrationDialog() {
         loginMigrationError.value = t('settings_error_login_migration')
         triggerMicroConfirm('login-migration:import', 'error', {
           label: t('micro_confirm_import_failed'),
+          labelIcon: 'circle_alert',
           announce: loginMigrationError.value
         })
         return
       }
       triggerMicroConfirm('login-migration:import', 'success', {
         label: t('micro_confirm_imported'),
+        labelIcon: 'check',
         confetti: true,
         announce: t('settings_login_migration_import_done')
       })
@@ -91,6 +94,7 @@ export function useLoginMigrationDialog() {
       loginMigrationError.value = t('settings_error_login_migration')
       triggerMicroConfirm('login-migration:import', 'error', {
         label: t('micro_confirm_import_failed'),
+        labelIcon: 'circle_alert',
         announce: loginMigrationError.value
       })
     } finally {
@@ -127,6 +131,7 @@ export function useLoginMigrationDialog() {
       })
       triggerMicroConfirm('login-migration:export', 'success', {
         label: t('micro_confirm_exported'),
+        labelIcon: 'check',
         confetti: true,
         announce: t('settings_login_migration_export_done', [String(payload.items.length)])
       })
@@ -139,6 +144,7 @@ export function useLoginMigrationDialog() {
       }
       triggerMicroConfirm('login-migration:export', 'error', {
         label: t('micro_confirm_export_failed'),
+        labelIcon: 'circle_alert',
         announce: loginMigrationError.value
       })
     } finally {

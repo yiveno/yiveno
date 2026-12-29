@@ -118,6 +118,7 @@ export function useSettingsPageSyncActions(
         const errMsg = tAccountSyncError(response.errorCode)
         triggerMicroConfirm('settings:switch:sync', 'error', {
           label: t('micro_confirm_update_failed'),
+          labelIcon: 'circle_alert',
           announce: errMsg
         })
         showToastError(errMsg)
@@ -126,6 +127,7 @@ export function useSettingsPageSyncActions(
       syncEnabled.value = response.syncPrefs.enabled
       triggerMicroConfirm('settings:switch:sync', 'success', {
         label: t('micro_confirm_updated'),
+        labelIcon: 'check',
         announce: t('settings_sync_toggle')
       })
       await refreshSyncStatus()
@@ -139,6 +141,7 @@ export function useSettingsPageSyncActions(
       const errMsg = t('settings_error_sync_prefs')
       triggerMicroConfirm('settings:switch:sync', 'error', {
         label: t('micro_confirm_update_failed'),
+        labelIcon: 'circle_alert',
         announce: errMsg
       })
       showToastError(errMsg)

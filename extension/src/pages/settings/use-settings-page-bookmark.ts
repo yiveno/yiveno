@@ -95,6 +95,7 @@ export function useSettingsPageBookmark(
         settingsError.value = tSettingsError(response.errorCode)
         triggerMicroConfirm('settings:switch:chrome-bookmark-sync', 'error', {
           label: t('micro_confirm_update_failed'),
+          labelIcon: 'circle_alert',
           announce: settingsError.value
         })
         return
@@ -103,6 +104,7 @@ export function useSettingsPageBookmark(
       chromeBookmarkSyncEnabled.value = response.settings.chromeBookmarkSyncEnabled
       triggerMicroConfirm('settings:switch:chrome-bookmark-sync', 'success', {
         label: t('micro_confirm_updated'),
+        labelIcon: 'check',
         announce: t('settings_toggle_chrome_bookmark_sync')
       })
       await loadChromeBookmarkImportStatus()
@@ -116,6 +118,7 @@ export function useSettingsPageBookmark(
       settingsError.value = t('settings_error_update')
       triggerMicroConfirm('settings:switch:chrome-bookmark-sync', 'error', {
         label: t('micro_confirm_update_failed'),
+        labelIcon: 'circle_alert',
         announce: settingsError.value
       })
     } finally {
@@ -214,6 +217,7 @@ export function useSettingsPageBookmark(
             settingsError.value = tSettingsError(settingsResponse.errorCode)
             triggerMicroConfirm('settings:switch:behavior-history', 'error', {
               label: t('micro_confirm_update_failed'),
+              labelIcon: 'circle_alert',
               announce: settingsError.value
             })
             return
@@ -227,6 +231,7 @@ export function useSettingsPageBookmark(
           behaviorImportBusy.value = false
           triggerMicroConfirm('settings:switch:behavior-history', 'error', {
             label: t('micro_confirm_update_failed'),
+            labelIcon: 'circle_alert',
             announce: settingsError.value
           })
           await refreshBehaviorImportStatus()
@@ -241,11 +246,13 @@ export function useSettingsPageBookmark(
         if (granted) {
           triggerMicroConfirm('settings:switch:behavior-history', 'success', {
             label: t('micro_confirm_updated'),
+            labelIcon: 'check',
             announce: t('settings_behavior_toggle_title')
           })
         } else {
           triggerMicroConfirm('settings:switch:behavior-history', 'error', {
             label: t('micro_confirm_update_failed'),
+            labelIcon: 'circle_alert',
             announce: t('settings_behavior_import_permission_denied')
           })
         }
@@ -258,12 +265,14 @@ export function useSettingsPageBookmark(
         settingsError.value = tSettingsError(settingsResponse.errorCode)
         triggerMicroConfirm('settings:switch:behavior-history', 'error', {
           label: t('micro_confirm_update_failed'),
+          labelIcon: 'circle_alert',
           announce: settingsError.value
         })
         return
       }
       triggerMicroConfirm('settings:switch:behavior-history', 'success', {
         label: t('micro_confirm_updated'),
+        labelIcon: 'check',
         announce: t('settings_behavior_toggle_title')
       })
       await refreshBehaviorImportStatus()
@@ -271,6 +280,7 @@ export function useSettingsPageBookmark(
       settingsError.value = t('settings_error_update')
       triggerMicroConfirm('settings:switch:behavior-history', 'error', {
         label: t('micro_confirm_update_failed'),
+        labelIcon: 'circle_alert',
         announce: settingsError.value
       })
     } finally {

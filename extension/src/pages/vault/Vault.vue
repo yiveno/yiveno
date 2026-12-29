@@ -1033,6 +1033,7 @@ async function runDetailExportAction(
         const errMsg = tMemoryError(result.errorCode)
         triggerMicroConfirm('vault:batch-copy', 'error', {
           label: t('micro_confirm_copy_failed'),
+          labelIcon: 'circle_alert',
           announce: errMsg
         })
         showToastError(errMsg)
@@ -1041,6 +1042,7 @@ async function runDetailExportAction(
       const hasImages = result.imageCount > 0 || result.missingImageCount > 0
       triggerMicroConfirm('vault:batch-copy', 'success', {
         label: t('micro_confirm_copied'),
+        labelIcon: 'content_copy',
         confetti: true,
         announce: hasImages
           ? t('detail_export_copy_success_images_omitted')
@@ -1086,6 +1088,7 @@ async function runDetailExportAction(
     if (channel === 'copy') {
       triggerMicroConfirm('vault:batch-copy', 'error', {
         label: t('micro_confirm_copy_failed'),
+        labelIcon: 'circle_alert',
         announce: t('error_detail_export_operation_failed')
       })
     }
@@ -1326,6 +1329,7 @@ function handleManualExcerptSaved(): void {
 function handleImportHighlightsImported(): void {
   triggerMicroConfirm('vault:import-done', 'success', {
     label: t('micro_confirm_imported'),
+    labelIcon: 'check',
     confetti: true,
     announce: t('import_done_toast')
   })

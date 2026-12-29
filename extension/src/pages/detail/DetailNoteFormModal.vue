@@ -140,6 +140,7 @@ async function handleSave(): Promise<void> {
     formError.value = tMemoryError('MEMORY_NOTE_TOO_LONG')
     triggerMicroConfirm('detail:note-form-save', 'error', {
       label: t('micro_confirm_save_failed'),
+      labelIcon: 'circle_alert',
       announce: formError.value
     })
     return
@@ -153,6 +154,7 @@ async function handleSave(): Promise<void> {
         formError.value = t('detail_note_save_failed')
         triggerMicroConfirm('detail:note-form-save', 'error', {
           label: t('micro_confirm_save_failed'),
+          labelIcon: 'circle_alert',
           announce: formError.value
         })
         return
@@ -171,6 +173,7 @@ async function handleSave(): Promise<void> {
         formError.value = tMemoryError(response.errorCode)
         triggerMicroConfirm('detail:note-form-save', 'error', {
           label: t('micro_confirm_save_failed'),
+          labelIcon: 'circle_alert',
           announce: formError.value
         })
         return
@@ -188,6 +191,7 @@ async function handleSave(): Promise<void> {
       formError.value = tMemoryError(response.errorCode)
       triggerMicroConfirm('detail:note-form-save', 'error', {
         label: t('micro_confirm_save_failed'),
+        labelIcon: 'circle_alert',
         announce: formError.value
       })
       return
@@ -198,6 +202,7 @@ async function handleSave(): Promise<void> {
     formError.value = t('detail_note_save_failed')
     triggerMicroConfirm('detail:note-form-save', 'error', {
       label: t('micro_confirm_save_failed'),
+      labelIcon: 'circle_alert',
       announce: formError.value
     })
   } finally {

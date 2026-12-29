@@ -186,12 +186,14 @@ async function copySelectedTextOriginal(): Promise<void> {
     await navigator.clipboard.writeText(text)
     triggerMicroConfirm('detail:copy-original', 'success', {
       label: t('micro_confirm_copied'),
+      labelIcon: 'content_copy',
       confetti: true,
       announce: t('detail_copy_original_done')
     })
   } catch {
     triggerMicroConfirm('detail:copy-original', 'error', {
       label: t('micro_confirm_copy_failed'),
+      labelIcon: 'circle_alert',
       announce: t('detail_copy_original_failed')
     })
     showToastError(t('detail_copy_original_failed'))
@@ -496,6 +498,7 @@ async function saveEditExcerptTitle(): Promise<void> {
     if (!response.ok || !('item' in response) || !response.item) {
       triggerMicroConfirm('detail:rename-title-save', 'error', {
         label: t('micro_confirm_save_failed'),
+        labelIcon: 'circle_alert',
         announce: t('detail_excerpt_title_save_failed')
       })
       showToastError(t('detail_excerpt_title_save_failed'))
@@ -507,12 +510,14 @@ async function saveEditExcerptTitle(): Promise<void> {
     void nextTick(() => {
       triggerMicroConfirm('detail:rename-title', 'success', {
         label: t('micro_confirm_saved'),
+        labelIcon: 'check',
         announce: t('detail_save_excerpt_title')
       })
     })
   } catch {
     triggerMicroConfirm('detail:rename-title-save', 'error', {
       label: t('micro_confirm_save_failed'),
+      labelIcon: 'circle_alert',
       announce: t('detail_excerpt_title_save_failed')
     })
     showToastError(t('detail_excerpt_title_save_failed'))

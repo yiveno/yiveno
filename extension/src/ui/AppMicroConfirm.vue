@@ -18,6 +18,8 @@ import {
   resolveMicroConfirmLabelPlacement,
   type MicroConfirmState
 } from '@/core/feedback/micro-confirm'
+import AppIcon from '@/ui/icons/AppIcon.vue'
+import type { AppIconName } from '@/ui/icons/icon-paths'
 import { getMicroConfirmChannel } from '@/ui/use-micro-confirm'
 import '@/ui/micro-confirm.css'
 
@@ -33,7 +35,9 @@ const props = withDefaults(
     channel?: string
     /** 受控浮现状态文案（调用方经 i18n t() 传入；组件内不设默认业务文案） */
     label?: string
-    /** 浮现文案水平对齐：center=居中；end=贴控件右缘再钳制 */
+    /** 受控浮文左侧 icon（与 channel.labelIcon 二选一；组件不写死语义） */
+    labelIcon?: AppIconName | null
+    /** 浮现文案水平对齐：center=正上方居中；end=贴控件右缘再钳制 */
     labelAlign?: 'center' | 'end'
     /** icon=包裹默认图标原地 morph；slot=固定宽高静默预留槽 */
     mode?: 'icon' | 'slot'
@@ -45,6 +49,7 @@ const props = withDefaults(
   {
     state: 'idle',
     runKey: 0,
+    labelIcon: null,
     labelAlign: 'center',
     mode: 'icon',
     size: '18px',
@@ -70,6 +75,13 @@ const resolvedRunKey = computed<number>(() =>
 const resolvedLabel = computed<string>(() => {
   const raw = channelHandle.value ? channelHandle.value.label.value : (props.label ?? '')
   return raw.trim()
+})
+
+const resolvedLabelIcon = computed<AppIconName | null>(() => {
+  if (channelHandle.value) {
+    return channelHandle.value.labelIcon.value
+  }
+  return props.labelIcon ?? null
 })
 
 const resolvedSize = computed(() =>
@@ -133,7 +145,7 @@ function updateLabelPlacement(): void {
 let placementRaf = 0
 let viewportListenersBound = false
 
-function scheduleLabelPlacement(): void {
+function scheduleLabelPlacement(pass = 0): void {
   if (typeof requestAnimationFrame !== 'function') {
     void nextTick(() => updateLabelPlacement())
     return
@@ -144,6 +156,10 @@ function scheduleLabelPlacement(): void {
   placementRaf = requestAnimationFrame(() => {
     placementRaf = 0
     updateLabelPlacement()
+    // 第二帧再量：浮文含 icon 时首帧宽度常偏小，会导致视觉偏右
+    if (pass < 1) {
+      scheduleLabelPlacement(1)
+    }
   })
 }
 
@@ -181,24 +197,27 @@ watch(channelHandle, (next, prev) => {
   next?.bindAnchor(stageRef.value)
 })
 
-watch([resolvedLabel, resolvedRunKey, () => props.labelAlign], async (vals, _old, onCleanup) => {
-  const labelText = vals[0]
-  if (!labelText) {
-    unbindViewportListeners()
-    labelStyle.value = {}
-    labelSide.value = 'above'
-    return
-  }
-  bindViewportListeners()
-  await nextTick()
-  scheduleLabelPlacement()
-  onCleanup(() => {
-    if (placementRaf && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(placementRaf)
-      placementRaf = 0
+watch(
+  [resolvedLabel, resolvedLabelIcon, resolvedRunKey, () => props.labelAlign],
+  async (vals, _old, onCleanup) => {
+    const labelText = vals[0]
+    if (!labelText) {
+      unbindViewportListeners()
+      labelStyle.value = {}
+      labelSide.value = 'above'
+      return
     }
-  })
-})
+    bindViewportListeners()
+    await nextTick()
+    scheduleLabelPlacement()
+    onCleanup(() => {
+      if (placementRaf && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(placementRaf)
+        placementRaf = 0
+      }
+    })
+  }
+)
 
 onBeforeUnmount(() => {
   channelHandle.value?.bindAnchor(null)
@@ -256,7 +275,7 @@ defineExpose({
   <Teleport to="body">
     <span
       v-if="resolvedLabel"
-      :key="`label-${resolvedRunKey}`"
+      :key="`label-${resolvedRunKey}-${resolvedLabelIcon ?? 'text'}`"
       ref="labelRef"
       class="mc-float-label"
       :class="{
@@ -268,7 +287,13 @@ defineExpose({
       data-testid="mc-float-label"
       aria-hidden="true"
     >
-      {{ resolvedLabel }}
+      <AppIcon
+        v-if="resolvedLabelIcon"
+        class="mc-float-label__icon"
+        :name="resolvedLabelIcon"
+        size="12px"
+      />
+      <span class="mc-float-label__text">{{ resolvedLabel }}</span>
     </span>
   </Teleport>
 </template>

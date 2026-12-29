@@ -54,7 +54,7 @@ const expandedList = ref(false)
 /** 新增弹窗（编辑改为节点内联） */
 const formOpen = ref(false)
 
-/** 内联编辑：单条；失焦保存；Esc/空内容恢复原文，不留空节点 */
+/** 内联编辑：单条；失焦保存退出；Esc 恢复原文；空内容红框不保存 */
 const editingId = ref<string | null>(null)
 const editDraft = ref('')
 const editBaseline = ref('')
@@ -68,7 +68,10 @@ const pendingDeleteId = ref<string | null>(null)
 /** 拖选判定：pointerdown 坐标；移动超阈值或选区非空则不进编辑 */
 let bodyPointerDown: { x: number; y: number } | null = null
 const BODY_DRAG_THRESHOLD_PX = 4
-const EDIT_COMPOSE_ROWS = 3
+/** 与展示态同高起步，靠 field-sizing 随内容长高，避免进编辑跳三行 */
+const EDIT_COMPOSE_ROWS = 1
+/** 清空 / 空失焦：红框不写库，留在编辑态 */
+const editEmptyInvalid = ref(false)
 
 const expandedBodies = ref<Set<string>>(new Set())
 const overflowIds = ref<Set<string>>(new Set())
@@ -767,6 +770,7 @@ function cancelInlineEdit(options?: { force?: boolean }): void {
   editDraft.value = ''
   editBaseline.value = ''
   editError.value = ''
+  editEmptyInvalid.value = false
   bodyPointerDown = null
 }
 
@@ -781,6 +785,7 @@ function beginInlineEdit(entry: NoteEntry): void {
   editBaseline.value = entry.body ?? ''
   editDraft.value = entry.body ?? ''
   editError.value = ''
+  editEmptyInvalid.value = false
   suppressBlurSave = false
   void nextTick(() => {
     const el = document.getElementById(`detail-note-edit-${entry.id}`)
@@ -840,6 +845,7 @@ async function onFormSaved(
   }
   triggerMicroConfirm('detail:note-add', 'success', {
     label: t('micro_confirm_saved'),
+    labelIcon: 'check',
     announce: t('selection_toolbar_note_save')
   })
   emit('changed')
@@ -850,8 +856,14 @@ async function saveInlineEdit(): Promise<void> {
   if (!entryId || editSaving.value) return
 
   const body = editDraft.value.trim()
-  // 空内容 / 未改动：恢复原文退出，不写库、不留空节点
-  if (!body || body === editBaseline.value.trim()) {
+  // 空：红框留编辑态，不写库、不退出
+  if (!body) {
+    editEmptyInvalid.value = true
+    return
+  }
+  editEmptyInvalid.value = false
+  // 未改动：恢复原文退出
+  if (body === editBaseline.value.trim()) {
     cancelInlineEdit()
     return
   }
@@ -859,6 +871,7 @@ async function saveInlineEdit(): Promise<void> {
     editError.value = tMemoryError('MEMORY_NOTE_TOO_LONG')
     triggerMicroConfirm(`detail:note-edit:${entryId}`, 'error', {
       label: t('micro_confirm_save_failed'),
+      labelIcon: 'circle_alert',
       announce: editError.value
     })
     return
@@ -876,6 +889,7 @@ async function saveInlineEdit(): Promise<void> {
       editError.value = tMemoryError(response.errorCode)
       triggerMicroConfirm(`detail:note-edit:${entryId}`, 'error', {
         label: t('micro_confirm_save_failed'),
+        labelIcon: 'circle_alert',
         announce: editError.value
       })
       return
@@ -887,6 +901,7 @@ async function saveInlineEdit(): Promise<void> {
     await nextTick()
     triggerMicroConfirm(`detail:note-edit:${entryId}`, 'success', {
       label: t('micro_confirm_saved'),
+      labelIcon: 'check',
       announce: t('selection_toolbar_note_save')
     })
     emit('changed')
@@ -894,10 +909,32 @@ async function saveInlineEdit(): Promise<void> {
     editError.value = t('detail_note_save_failed')
     triggerMicroConfirm(`detail:note-edit:${entryId}`, 'error', {
       label: t('micro_confirm_save_failed'),
+      labelIcon: 'circle_alert',
       announce: editError.value
     })
   } finally {
     editSaving.value = false
+  }
+}
+
+function onClearInlineEdit(): void {
+  if (editSaving.value) return
+  editDraft.value = ''
+  editEmptyInvalid.value = true
+  editError.value = ''
+  void nextTick(() => {
+    const id = editingId.value
+    if (!id) return
+    const el = document.getElementById(`detail-note-edit-${id}`)
+    if (el instanceof HTMLTextAreaElement) {
+      el.focus()
+    }
+  })
+}
+
+function onInlineDraftInput(): void {
+  if (editDraft.value.trim()) {
+    editEmptyInvalid.value = false
   }
 }
 
@@ -1275,14 +1312,29 @@ function foldAriaLabel(): string {
                         :id="`detail-note-edit-${entry.id}`"
                         v-model="editDraft"
                         class="detail-note-inline-textarea"
+                        :class="{ 'detail-note-inline-textarea--empty': editEmptyInvalid }"
                         :rows="EDIT_COMPOSE_ROWS"
                         :maxlength="editEffectiveMax"
+                        :invalid="editEmptyInvalid"
                         :disabled="editSaving || isDeleting(entry.id)"
                         :aria-label="t('detail_note_edit_aria')"
                         resize="none"
                         @keydown="onInlineEditKeydown"
                         @blur="onInlineEditBlur"
+                        @update:model-value="onInlineDraftInput"
                       />
+                      <AppIconButton
+                        v-if="editDraft.length > 0"
+                        type="button"
+                        class="detail-note-inline-clear"
+                        data-testid="detail-note-inline-clear"
+                        :title="t('common_close')"
+                        :aria-label="t('common_close')"
+                        :disabled="editSaving || isDeleting(entry.id)"
+                        @mousedown.prevent="onClearInlineEdit"
+                      >
+                        <AppIcon name="close" size="14px" />
+                      </AppIconButton>
                       <p v-if="editError" class="detail-note-inline-error" role="alert">
                         {{ editError }}
                       </p>
@@ -1751,20 +1803,51 @@ function foldAriaLabel(): string {
 }
 
 .detail-note-inline-edit {
+  position: relative;
   display: grid;
-  gap: var(--space-xs);
+  gap: var(--space-2xs);
   min-width: 0;
 }
 
+/*
+ * 零偏移：与 .detail-note-body 同字号/行高/内边距；仅边框示意可输入。
+ * 展示态预留透明 1px 边，进编辑换色不推内容。
+ */
 .detail-note-inline-textarea {
-  --app-textarea-max-height: calc(
-    var(--text-body) * var(--leading-relaxed) * 8 + var(--space-sm) * 2
-  );
+  --app-textarea-padding: 0;
+  --app-textarea-padding-right: 28px;
+  --app-textarea-border: 1px solid var(--border-control);
+  --app-textarea-border-hover: var(--border-strong);
+  --app-textarea-focus-border: var(--focus-ring);
+  --app-textarea-radius: var(--radius-xs);
+  --app-textarea-max-height: calc(var(--text-body) * var(--leading-relaxed) * 8);
   --app-textarea-overflow-y: auto;
+  --app-textarea-bg: transparent;
+  --app-textarea-bg-hover: transparent;
+  --app-textarea-focus-bg: transparent;
+  --app-textarea-focus-shadow: none;
 
   box-sizing: border-box;
   width: 100%;
   max-width: 100%;
+  font-size: var(--text-body);
+  line-height: var(--leading-relaxed);
+}
+
+.detail-note-inline-textarea :deep(.app-textarea) {
+  font-size: var(--text-body);
+  line-height: var(--leading-relaxed);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.detail-note-inline-clear {
+  --app-icon-button-size: 28px;
+
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: calc(var(--z-base) + 1);
 }
 
 .detail-note-inline-error {
@@ -1813,7 +1896,9 @@ function foldAriaLabel(): string {
   box-sizing: border-box;
   width: 100%;
   padding: 0;
-  border: none;
+
+  /* 预留 1px，与编辑态边框同盒，进编辑零偏移 */
+  border: 1px solid transparent;
   border-radius: var(--radius-xs);
   font: inherit;
   text-align: start;

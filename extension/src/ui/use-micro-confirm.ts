@@ -24,11 +24,17 @@ import {
   type MicroConfirmOutcome,
   type MicroConfirmState
 } from '@/core/feedback/micro-confirm'
+import type { AppIconName } from '@/ui/icons/icon-paths'
 import { prefersReducedMotion } from '@/ui/prefers-reduced-motion'
 
 export interface MicroConfirmTriggerOptions {
   /** icon 上方浮现的短状态文案（调用方经 i18n t() 传入；组件内禁写死业务字面量） */
   label?: string
+  /**
+   * 浮文左侧可选 icon（调用方按语义传入，如 success→`check`、clipboard→`content_copy`；
+   * 组件内不写死映射）
+   */
+  labelIcon?: AppIconName
   /** 可选无障碍读屏播报文案（缺省复用 label） */
   announce?: string
   /** 是否触发 L2 散花（仅成功态 + 非 Reduced Motion 生效） */
@@ -40,6 +46,7 @@ export interface MicroConfirmTriggerOptions {
 export interface MicroConfirmHandle {
   state: Ref<MicroConfirmState>
   label: Ref<string>
+  labelIcon: Ref<AppIconName | null>
   runKey: Ref<number>
   trigger: (outcome: MicroConfirmOutcome, options?: MicroConfirmTriggerOptions) => void
   confirm: (options?: MicroConfirmTriggerOptions) => void
@@ -303,6 +310,7 @@ let nextInstanceSeq = 0
 function createCoreController(sourceId: string, defaultConfetti: boolean): MicroConfirmHandle {
   const state: Ref<MicroConfirmState> = ref('idle')
   const label = ref('')
+  const labelIcon: Ref<AppIconName | null> = ref(null)
   const runKey = ref(0)
   let timerId: ReturnType<typeof setTimeout> | null = null
   let labelClearTimerId: ReturnType<typeof setTimeout> | null = null
@@ -319,11 +327,16 @@ function createCoreController(sourceId: string, defaultConfetti: boolean): Micro
     }
   }
 
+  function clearLabelChrome(): void {
+    label.value = ''
+    labelIcon.value = null
+  }
+
   function reset(): void {
     clearTimer()
     cleanupMicroConfirmConfetti(sourceId)
     state.value = 'idle'
-    label.value = ''
+    clearLabelChrome()
   }
 
   function trigger(outcome: MicroConfirmOutcome, options: MicroConfirmTriggerOptions = {}): void {
@@ -340,6 +353,7 @@ function createCoreController(sourceId: string, defaultConfetti: boolean): Micro
     const nextLabel = (options.label ?? '').trim()
     runKey.value += 1
     label.value = nextLabel
+    labelIcon.value = nextLabel && options.labelIcon ? options.labelIcon : null
     state.value = outcome
 
     const targetAnchor = options.anchorEl ?? anchorEl
@@ -358,13 +372,13 @@ function createCoreController(sourceId: string, defaultConfetti: boolean): Micro
       timerId = null
       state.value = 'idle'
       if (reducedMotion || !nextLabel) {
-        label.value = ''
+        clearLabelChrome()
         return
       }
       // 淡出 150ms 期间保留文本节点，避免文字瞬空闪烁
       labelClearTimerId = setTimeout(() => {
         labelClearTimerId = null
-        label.value = ''
+        clearLabelChrome()
       }, MICRO_CONFIRM_LABEL_EXIT_MS)
     }, behavior.holdMs)
   }
@@ -372,6 +386,7 @@ function createCoreController(sourceId: string, defaultConfetti: boolean): Micro
   return {
     state,
     label,
+    labelIcon,
     runKey,
     trigger,
     confirm: options => trigger('success', options),

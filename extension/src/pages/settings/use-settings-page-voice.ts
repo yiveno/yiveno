@@ -41,6 +41,7 @@ export function useSettingsPageVoice(deps: UseSettingsPageVoiceDeps): UseSetting
         settingsError.value = tSettingsError(response.errorCode)
         triggerMicroConfirm('settings:switch:voice-recall-open', 'error', {
           label: t('micro_confirm_update_failed'),
+          labelIcon: 'circle_alert',
           announce: settingsError.value
         })
         return
@@ -48,12 +49,14 @@ export function useSettingsPageVoice(deps: UseSettingsPageVoiceDeps): UseSetting
       voiceRecallOpenEnabled.value = response.settings.voiceRecallOpenEnabled
       triggerMicroConfirm('settings:switch:voice-recall-open', 'success', {
         label: t('micro_confirm_updated'),
+        labelIcon: 'check',
         announce: t('settings_voice_recall_open_title')
       })
     } catch {
       settingsError.value = t('settings_error_update')
       triggerMicroConfirm('settings:switch:voice-recall-open', 'error', {
         label: t('micro_confirm_update_failed'),
+        labelIcon: 'circle_alert',
         announce: settingsError.value
       })
     } finally {
@@ -70,6 +73,7 @@ export function useSettingsPageVoice(deps: UseSettingsPageVoiceDeps): UseSetting
         settingsError.value = tSettingsError(response.errorCode)
         triggerMicroConfirm('settings:switch:capture-echo', 'error', {
           label: t('micro_confirm_update_failed'),
+          labelIcon: 'circle_alert',
           announce: settingsError.value
         })
         return
@@ -77,12 +81,14 @@ export function useSettingsPageVoice(deps: UseSettingsPageVoiceDeps): UseSetting
       captureEchoEnabled.value = response.settings.captureEchoEnabled
       triggerMicroConfirm('settings:switch:capture-echo', 'success', {
         label: t('micro_confirm_updated'),
+        labelIcon: 'check',
         announce: t('settings_toggle_capture_echo')
       })
     } catch {
       settingsError.value = t('settings_error_update')
       triggerMicroConfirm('settings:switch:capture-echo', 'error', {
         label: t('micro_confirm_update_failed'),
+        labelIcon: 'circle_alert',
         announce: settingsError.value
       })
     } finally {
@@ -99,6 +105,7 @@ export function useSettingsPageVoice(deps: UseSettingsPageVoiceDeps): UseSetting
         settingsError.value = tSettingsError(response.errorCode)
         triggerMicroConfirm('settings:switch:voice-result-notification', 'error', {
           label: t('micro_confirm_update_failed'),
+          labelIcon: 'circle_alert',
           announce: settingsError.value
         })
         return
@@ -106,12 +113,14 @@ export function useSettingsPageVoice(deps: UseSettingsPageVoiceDeps): UseSetting
       voiceResultNotificationEnabled.value = response.settings.voiceResultNotificationEnabled
       triggerMicroConfirm('settings:switch:voice-result-notification', 'success', {
         label: t('micro_confirm_updated'),
+        labelIcon: 'check',
         announce: t('settings_toggle_voice_result_notification')
       })
     } catch {
       settingsError.value = t('settings_error_update')
       triggerMicroConfirm('settings:switch:voice-result-notification', 'error', {
         label: t('micro_confirm_update_failed'),
+        labelIcon: 'circle_alert',
         announce: settingsError.value
       })
     } finally {

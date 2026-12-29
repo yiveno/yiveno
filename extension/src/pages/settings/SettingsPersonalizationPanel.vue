@@ -578,6 +578,7 @@ async function handleCopyInstruction(): Promise<void> {
     if (!ok) {
       triggerMicroConfirm(COPY_INSTRUCTION_CHANNEL, 'error', {
         label: props.t('micro_confirm_copy_failed'),
+        labelIcon: 'circle_alert',
         announce: props.t('settings_personalization_err_failed')
       })
       showToastError(props.t('settings_personalization_err_failed'))
@@ -585,12 +586,14 @@ async function handleCopyInstruction(): Promise<void> {
     }
     triggerMicroConfirm(COPY_INSTRUCTION_CHANNEL, 'success', {
       label: props.t('micro_confirm_copied'),
+      labelIcon: 'content_copy',
       confetti: true,
       announce: props.t('settings_personalization_instruction_copied')
     })
   } catch {
     triggerMicroConfirm(COPY_INSTRUCTION_CHANNEL, 'error', {
       label: props.t('micro_confirm_copy_failed'),
+      labelIcon: 'circle_alert',
       announce: props.t('settings_personalization_err_failed')
     })
     showToastError(props.t('settings_personalization_err_failed'))

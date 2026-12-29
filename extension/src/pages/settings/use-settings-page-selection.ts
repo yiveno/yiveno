@@ -147,6 +147,7 @@ export function useSettingsPageSelection(
         settingsError.value = tSettingsError(response.errorCode)
         triggerMicroConfirm('settings:switch:selection-auto-title', 'error', {
           label: t('micro_confirm_update_failed'),
+          labelIcon: 'circle_alert',
           announce: settingsError.value
         })
         return
@@ -154,12 +155,14 @@ export function useSettingsPageSelection(
       selectionAutoTitleEnabled.value = response.settings.selectionAutoTitleEnabled
       triggerMicroConfirm('settings:switch:selection-auto-title', 'success', {
         label: t('micro_confirm_updated'),
+        labelIcon: 'check',
         announce: t('settings_toggle_selection_auto_title')
       })
     } catch {
       settingsError.value = t('settings_error_update')
       triggerMicroConfirm('settings:switch:selection-auto-title', 'error', {
         label: t('micro_confirm_update_failed'),
+        labelIcon: 'circle_alert',
         announce: settingsError.value
       })
     } finally {

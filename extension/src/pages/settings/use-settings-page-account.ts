@@ -238,6 +238,7 @@ export function useSettingsPageAccount(
         void nextTick(() => {
           triggerMicroConfirm('settings:rename-preferred-name', 'error', {
             label: t('micro_confirm_save_failed'),
+            labelIcon: 'circle_alert',
             announce: errMsg
           })
         })
@@ -250,6 +251,7 @@ export function useSettingsPageAccount(
       void nextTick(() => {
         triggerMicroConfirm('settings:rename-preferred-name', 'success', {
           label: t('micro_confirm_saved'),
+          labelIcon: 'check',
           announce: t('settings_account_preferred_name')
         })
       })
@@ -262,6 +264,7 @@ export function useSettingsPageAccount(
       void nextTick(() => {
         triggerMicroConfirm('settings:rename-preferred-name', 'error', {
           label: t('micro_confirm_save_failed'),
+          labelIcon: 'circle_alert',
           announce: errMsg
         })
       })
@@ -306,6 +309,7 @@ export function useSettingsPageAccount(
       accountDeviceRenameError.value = t('settings_account_devices_name_invalid')
       triggerMicroConfirm(`settings:rename-device-save:${deviceId}`, 'error', {
         label: t('micro_confirm_save_failed'),
+        labelIcon: 'circle_alert',
         announce: accountDeviceRenameError.value
       })
       return
@@ -321,6 +325,7 @@ export function useSettingsPageAccount(
             : formatAccountDevicesError(response)
         triggerMicroConfirm(`settings:rename-device-save:${deviceId}`, 'error', {
           label: t('micro_confirm_save_failed'),
+          labelIcon: 'circle_alert',
           announce: accountDeviceRenameError.value
         })
         return
@@ -332,6 +337,7 @@ export function useSettingsPageAccount(
       void nextTick(() => {
         triggerMicroConfirm(`settings:rename-device:${deviceId}`, 'success', {
           label: t('micro_confirm_saved'),
+          labelIcon: 'check',
           announce: t('settings_account_devices_rename_save')
         })
       })
@@ -342,6 +348,7 @@ export function useSettingsPageAccount(
       })
       triggerMicroConfirm(`settings:rename-device-save:${deviceId}`, 'error', {
         label: t('micro_confirm_save_failed'),
+        labelIcon: 'circle_alert',
         announce: accountDeviceRenameError.value
       })
     } finally {
