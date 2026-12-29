@@ -5,13 +5,17 @@
  * - mode="icon"：包裹按钮默认图标，成功原地 200ms 描边变对勾 1.2s，失败变红叉 1.5s；
  * - mode="slot"：固定尺寸静默占位槽（如设置开关旁），平时隐形零 CLS，触发时原地描边确认；
  * - 支持受控（state + runKey）或具名通道（channel，自动绑定散花原点与状态）。
+ * - 浮现文案 Teleport→body + position:fixed，避开祖先 overflow 裁切；近顶翻下、左右钳制。
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import {
   MICRO_CONFIRM_CHECK_PATH,
   MICRO_CONFIRM_CROSS_PATH_1,
   MICRO_CONFIRM_CROSS_PATH_2,
+  MICRO_CONFIRM_LABEL_EDGE_PAD_PX,
+  MICRO_CONFIRM_LABEL_GAP_PX,
+  resolveMicroConfirmLabelPlacement,
   type MicroConfirmState
 } from '@/core/feedback/micro-confirm'
 import { getMicroConfirmChannel } from '@/ui/use-micro-confirm'
@@ -29,7 +33,7 @@ const props = withDefaults(
     channel?: string
     /** 受控浮现状态文案（调用方经 i18n t() 传入；组件内不设默认业务文案） */
     label?: string
-    /** 浮现文案水平对齐：center=居中；end=贴控件右缘防边缘溢出 */
+    /** 浮现文案水平对齐：center=居中；end=贴控件右缘再钳制 */
     labelAlign?: 'center' | 'end'
     /** icon=包裹默认图标原地 morph；slot=固定宽高静默预留槽 */
     mode?: 'icon' | 'slot'
@@ -49,6 +53,9 @@ const props = withDefaults(
 )
 
 const stageRef = ref<HTMLElement | null>(null)
+const labelRef = ref<HTMLElement | null>(null)
+const labelSide = ref<'above' | 'below'>('above')
+const labelStyle = ref<Record<string, string>>({})
 
 const channelHandle = computed(() => (props.channel ? getMicroConfirmChannel(props.channel) : null))
 
@@ -79,6 +86,92 @@ function syncAnchor(el: HTMLElement | null): void {
   }
 }
 
+function readViewportSize(): { width: number; height: number } {
+  if (typeof window === 'undefined') {
+    return { width: 0, height: 0 }
+  }
+  return {
+    width: window.innerWidth || document.documentElement.clientWidth || 0,
+    height: window.innerHeight || document.documentElement.clientHeight || 0
+  }
+}
+
+function updateLabelPlacement(): void {
+  const stage = stageRef.value
+  const label = labelRef.value
+  if (!stage || !label || !resolvedLabel.value) {
+    return
+  }
+  const stageRect = stage.getBoundingClientRect()
+  const labelRect = label.getBoundingClientRect()
+  const width = labelRect.width > 0 ? labelRect.width : label.offsetWidth
+  const height = labelRect.height > 0 ? labelRect.height : label.offsetHeight
+  if (width <= 0 || height <= 0) {
+    return
+  }
+  const placement = resolveMicroConfirmLabelPlacement({
+    stage: {
+      left: stageRect.left,
+      top: stageRect.top,
+      right: stageRect.right,
+      bottom: stageRect.bottom,
+      width: stageRect.width
+    },
+    labelSize: { width, height },
+    viewport: readViewportSize(),
+    align: props.labelAlign,
+    gapPx: MICRO_CONFIRM_LABEL_GAP_PX,
+    edgePadPx: MICRO_CONFIRM_LABEL_EDGE_PAD_PX
+  })
+  labelSide.value = placement.side
+  labelStyle.value = {
+    left: `${Math.round(placement.left)}px`,
+    top: `${Math.round(placement.top)}px`
+  }
+}
+
+let placementRaf = 0
+let viewportListenersBound = false
+
+function scheduleLabelPlacement(): void {
+  if (typeof requestAnimationFrame !== 'function') {
+    void nextTick(() => updateLabelPlacement())
+    return
+  }
+  if (placementRaf) {
+    cancelAnimationFrame(placementRaf)
+  }
+  placementRaf = requestAnimationFrame(() => {
+    placementRaf = 0
+    updateLabelPlacement()
+  })
+}
+
+function onViewportChange(): void {
+  if (!resolvedLabel.value) {
+    return
+  }
+  scheduleLabelPlacement()
+}
+
+function bindViewportListeners(): void {
+  if (viewportListenersBound || typeof window === 'undefined') {
+    return
+  }
+  window.addEventListener('resize', onViewportChange)
+  window.addEventListener('scroll', onViewportChange, true)
+  viewportListenersBound = true
+}
+
+function unbindViewportListeners(): void {
+  if (!viewportListenersBound || typeof window === 'undefined') {
+    return
+  }
+  window.removeEventListener('resize', onViewportChange)
+  window.removeEventListener('scroll', onViewportChange, true)
+  viewportListenersBound = false
+}
+
 onMounted(() => {
   syncAnchor(stageRef.value)
 })
@@ -88,12 +181,37 @@ watch(channelHandle, (next, prev) => {
   next?.bindAnchor(stageRef.value)
 })
 
+watch([resolvedLabel, resolvedRunKey, () => props.labelAlign], async (vals, _old, onCleanup) => {
+  const labelText = vals[0]
+  if (!labelText) {
+    unbindViewportListeners()
+    labelStyle.value = {}
+    labelSide.value = 'above'
+    return
+  }
+  bindViewportListeners()
+  await nextTick()
+  scheduleLabelPlacement()
+  onCleanup(() => {
+    if (placementRaf && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(placementRaf)
+      placementRaf = 0
+    }
+  })
+})
+
 onBeforeUnmount(() => {
   channelHandle.value?.bindAnchor(null)
+  unbindViewportListeners()
+  if (placementRaf && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(placementRaf)
+    placementRaf = 0
+  }
 })
 
 defineExpose({
-  stageEl: stageRef
+  stageEl: stageRef,
+  updateLabelPlacement
 })
 </script>
 
@@ -133,15 +251,24 @@ defineExpose({
         <path class="mc-draw-path mc-draw-path--2" :d="MICRO_CONFIRM_CROSS_PATH_2" pathLength="1" />
       </svg>
     </span>
+  </span>
+  <!-- Teleport→body：浮层脱离祖先 overflow / transform 裁切（与散花 portal 同策略） -->
+  <Teleport to="body">
     <span
       v-if="resolvedLabel"
       :key="`label-${resolvedRunKey}`"
+      ref="labelRef"
       class="mc-float-label"
-      :class="{ 'mc-float-label--end': labelAlign === 'end' }"
+      :class="{
+        'mc-float-label--end': labelAlign === 'end',
+        'mc-float-label--below': labelSide === 'below'
+      }"
+      :style="labelStyle"
       :data-mc-label-state="resolvedState"
+      data-testid="mc-float-label"
       aria-hidden="true"
     >
       {{ resolvedLabel }}
     </span>
-  </span>
+  </Teleport>
 </template>

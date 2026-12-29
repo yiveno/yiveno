@@ -229,57 +229,124 @@ describe('AppMicroConfirm + useMicroConfirm 交互契约', () => {
   })
 
   it('icon 上方浮现文案与对勾/红叉停留同步，淡出后清理；不传 label 不渲染任何默认文案', async () => {
-    const { root } = mountChannel('test:float-label')
+    mountChannel('test:float-label')
 
     // 未传 label：不渲染浮现文案（禁止组件内默认兜底文案）
     triggerMicroConfirm('test:float-label', 'success')
     await nextTick()
-    expect(root.querySelector('.mc-float-label')).toBeNull()
+    expect(document.querySelector('.mc-float-label')).toBeNull()
 
-    // 传入成功 label：与对勾同步停留 1200ms，随后切 idle 并在 150ms 淡出后移除
+    // 传入成功 label：Teleport→body；与对勾同步停留 1200ms，随后切 idle 并在 150ms 淡出后移除
     triggerMicroConfirm('test:float-label', 'success', { label: '已复制' })
     await nextTick()
-    const okLabel = root.querySelector<HTMLElement>('.mc-float-label')
+    const okLabel = document.querySelector<HTMLElement>('.mc-float-label')
     expect(okLabel).toBeTruthy()
     expect(okLabel!.textContent?.trim()).toBe('已复制')
     expect(okLabel!.getAttribute('data-mc-label-state')).toBe('success')
 
     vi.advanceTimersByTime(MICRO_CONFIRM_SUCCESS_HOLD_MS)
     await nextTick()
-    expect(root.querySelector('.mc-float-label')?.getAttribute('data-mc-label-state')).toBe('idle')
+    expect(document.querySelector('.mc-float-label')?.getAttribute('data-mc-label-state')).toBe(
+      'idle'
+    )
 
     vi.advanceTimersByTime(MICRO_CONFIRM_LABEL_EXIT_MS)
     await nextTick()
-    expect(root.querySelector('.mc-float-label')).toBeNull()
+    expect(document.querySelector('.mc-float-label')).toBeNull()
 
     // 失败态：浮现失败文案停留 1500ms
     triggerMicroConfirm('test:float-label', 'error', { label: '复制失败' })
     await nextTick()
-    const errLabel = root.querySelector<HTMLElement>('.mc-float-label')
+    const errLabel = document.querySelector<HTMLElement>('.mc-float-label')
     expect(errLabel?.textContent?.trim()).toBe('复制失败')
     expect(errLabel?.getAttribute('data-mc-label-state')).toBe('error')
 
     vi.advanceTimersByTime(MICRO_CONFIRM_SUCCESS_HOLD_MS)
     await nextTick()
-    expect(root.querySelector('.mc-float-label')?.getAttribute('data-mc-label-state')).toBe('error')
+    expect(document.querySelector('.mc-float-label')?.getAttribute('data-mc-label-state')).toBe(
+      'error'
+    )
 
     vi.advanceTimersByTime(MICRO_CONFIRM_ERROR_HOLD_MS - MICRO_CONFIRM_SUCCESS_HOLD_MS)
     await nextTick()
-    expect(root.querySelector('.mc-float-label')?.getAttribute('data-mc-label-state')).toBe('idle')
+    expect(document.querySelector('.mc-float-label')?.getAttribute('data-mc-label-state')).toBe(
+      'idle'
+    )
   })
 
   it('Reduced Motion：浮现文案停留 1.2s 后直消无淡出延迟', async () => {
     mockMatchMedia(true)
-    const { root } = mountChannel('test:rm-label')
+    mountChannel('test:rm-label')
 
     triggerMicroConfirm('test:rm-label', 'success', { label: 'Copied', confetti: true })
     await nextTick()
-    expect(root.querySelector('.mc-float-label')?.textContent?.trim()).toBe('Copied')
+    expect(document.querySelector('.mc-float-label')?.textContent?.trim()).toBe('Copied')
     expect(document.querySelectorAll('.mc-particle').length).toBe(0)
 
     vi.advanceTimersByTime(MICRO_CONFIRM_SUCCESS_HOLD_MS)
     await nextTick()
-    expect(root.querySelector('.mc-float-label')).toBeNull()
+    expect(document.querySelector('.mc-float-label')).toBeNull()
+  })
+
+  it('浮现文案 Teleport→body，祖先 overflow:hidden 裁不到；近顶翻至下方', async () => {
+    const clip = document.createElement('div')
+    clip.style.cssText = 'overflow:hidden;height:36px;width:120px;position:relative;'
+    document.body.appendChild(clip)
+
+    const root = document.createElement('div')
+    clip.appendChild(root)
+    const app = createApp({
+      setup() {
+        return () =>
+          h(AppMicroConfirm, { channel: 'test:clip' }, () =>
+            h('span', { class: 'test-base-icon' }, 'base')
+          )
+      }
+    })
+    app.mount(root)
+    apps.push({ app, root: clip })
+
+    const stage = root.querySelector<HTMLElement>('.mc-stage')!
+    vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue({
+      x: 40,
+      y: 4,
+      left: 40,
+      top: 4,
+      right: 58,
+      bottom: 22,
+      width: 18,
+      height: 18,
+      toJSON: () => ({})
+    })
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 400 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 600 })
+
+    triggerMicroConfirm('test:clip', 'success', { label: '已复制' })
+    await nextTick()
+
+    const label = document.querySelector<HTMLElement>('[data-testid="mc-float-label"]')
+    expect(label).toBeTruthy()
+    expect(clip.contains(label)).toBe(false)
+    expect(label!.parentElement).toBe(document.body)
+    // jsdom 常给 0×0；mock 尺寸后 resize 触发重算，近顶应翻到下方
+    vi.spyOn(label!, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 64,
+      bottom: 22,
+      width: 64,
+      height: 22,
+      toJSON: () => ({})
+    })
+    window.dispatchEvent(new Event('resize'))
+    vi.advanceTimersByTime(16)
+    await nextTick()
+
+    expect(label!.classList.contains('mc-float-label--below')).toBe(true)
+    expect(label!.style.top).toBe(`${22 + 6}px`)
+    expect(label!.style.left).toBeTruthy()
   })
 })
 
@@ -300,13 +367,68 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
     }
   })
 
-  it('浮现文案绝对定位、上浮 6px、不遮挡点击且失败用 --danger', () => {
+  it('浮现文案 fixed 顶层定位、上浮 6px、不遮挡点击且失败用 --danger', () => {
     const css = readFileSync(resolve(EXTENSION_SRC, 'ui/micro-confirm.css'), 'utf8')
+    const vue = readFileSync(resolve(EXTENSION_SRC, 'ui/AppMicroConfirm.vue'), 'utf8')
     expect(css).toContain('--mc-label-float: 6px;')
-    expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?position:\s*absolute/)
+    expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?position:\s*fixed/)
     expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?pointer-events:\s*none/)
     expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?white-space:\s*nowrap/)
     expect(css).toMatch(/\.mc-float-label\[data-mc-label-state='error'\][\s\S]*?var\(--danger\)/)
+    expect(vue).toMatch(/<Teleport\s+to="body">/)
+    expect(vue).toContain('resolveMicroConfirmLabelPlacement')
+    expect(vue).toContain('mc-float-label--below')
+  })
+
+  it('全站 AppMicroConfirm 接入点共用 Teleport 浮层，无局部改写裁切定位', () => {
+    function collectFiles(dir: string, out: string[] = []): string[] {
+      for (const ent of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, ent.name)
+        if (ent.isDirectory()) {
+          collectFiles(full, out)
+        } else if (
+          (ent.name.endsWith('.vue') || ent.name.endsWith('.ts')) &&
+          !ent.name.includes('.test.')
+        ) {
+          out.push(full)
+        }
+      }
+      return out
+    }
+
+    const hosts = collectFiles(resolve(EXTENSION_SRC, 'pages'))
+      .concat(collectFiles(resolve(EXTENSION_SRC, 'ui')))
+      .filter(abs => {
+        const src = readFileSync(abs, 'utf8')
+        return (
+          src.includes('AppMicroConfirm') ||
+          src.includes('confirm-channel=') ||
+          src.includes('confirmChannel')
+        )
+      })
+      .map(abs => relative(EXTENSION_SRC, abs).split('\\').join('/'))
+      .sort()
+
+    expect(hosts).toEqual([
+      'pages/detail/Detail.vue',
+      'pages/detail/DetailNoteFormModal.vue',
+      'pages/detail/DetailNoteTimeline.vue',
+      'pages/settings/SettingsPersonalizationPanel.vue',
+      'pages/settings/SettingsSectionPanels.vue',
+      'pages/shared/LoginMigrationDialog.vue',
+      'pages/vault/Vault.vue',
+      'ui/AppMicroConfirm.vue',
+      'ui/AppSwitch.vue'
+    ])
+
+    for (const rel of hosts) {
+      if (rel === 'ui/AppMicroConfirm.vue') {
+        continue
+      }
+      const src = readFileSync(resolve(EXTENSION_SRC, rel), 'utf8')
+      expect(src, rel).not.toMatch(/\.mc-float-label\s*\{/)
+      expect(src, rel).not.toMatch(/mc-float-label[\s\S]{0,80}overflow\s*:/)
+    }
   })
 
   it('micro_confirm_* 文案中英对称且非空', () => {

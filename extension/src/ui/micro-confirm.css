@@ -168,12 +168,15 @@
   }
 }
 
-/* icon 上方绝对定位状态文案浮层：不占位、不挡点击、不引发布局跳变 */
+/*
+ * 浮现文案：Teleport→body + position:fixed（left/top 由 JS 钳制）。
+ * 脱离祖先 overflow/transform 裁切；近顶翻至下方（--below）；近左右缘水平钳制。
+ */
 .mc-float-label {
-  position: absolute;
-  bottom: calc(100% + var(--mc-label-gap));
-  left: 50%;
-  z-index: var(--z-popover, 50);
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: calc(var(--z-toast, 60) + 5);
   padding: var(--space-3xs) var(--space-xs);
   border: 1px solid var(--border);
   border-radius: var(--radius-xs);
@@ -185,18 +188,12 @@
   background: var(--surface-card);
   box-shadow: var(--shadow-card-xs);
   opacity: 0;
-  transform: translate(-50%, 0);
+  transform: translateY(0);
   transition:
     opacity var(--mc-label-exit-duration) var(--mc-restore-easing),
     transform var(--mc-label-exit-duration) var(--mc-restore-easing);
   pointer-events: none;
   user-select: none;
-}
-
-.mc-float-label--end {
-  right: 0;
-  left: auto;
-  transform: translateY(0);
 }
 
 .mc-float-label[data-mc-label-state='success'] {
@@ -211,27 +208,27 @@
   animation: mc-label-float-in var(--mc-label-enter-duration) var(--mc-draw-easing) forwards;
 }
 
-.mc-float-label--end[data-mc-label-state='success'],
-.mc-float-label--end[data-mc-label-state='error'] {
-  animation-name: mc-label-float-in-end;
+.mc-float-label--below[data-mc-label-state='success'],
+.mc-float-label--below[data-mc-label-state='error'] {
+  animation-name: mc-label-float-in-below;
 }
 
 @keyframes mc-label-float-in {
   0% {
     opacity: 0;
-    transform: translate(-50%, var(--mc-label-float));
+    transform: translateY(var(--mc-label-float));
   }
 
   100% {
     opacity: 1;
-    transform: translate(-50%, 0);
+    transform: translateY(0);
   }
 }
 
-@keyframes mc-label-float-in-end {
+@keyframes mc-label-float-in-below {
   0% {
     opacity: 0;
-    transform: translateY(var(--mc-label-float));
+    transform: translateY(calc(-1 * var(--mc-label-float)));
   }
 
   100% {
@@ -289,12 +286,7 @@
   .mc-float-label[data-mc-label-state='success'],
   .mc-float-label[data-mc-label-state='error'] {
     opacity: 1;
-    transform: translate(-50%, 0);
+    transform: translateY(0);
     animation: none;
-  }
-
-  .mc-float-label--end[data-mc-label-state='success'],
-  .mc-float-label--end[data-mc-label-state='error'] {
-    transform: none;
   }
 }

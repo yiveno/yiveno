@@ -29,11 +29,59 @@ export const MICRO_CONFIRM_RESTORE_MS = 150 as const
 export const MICRO_CONFIRM_SUCCESS_HOLD_MS = 1200 as const
 export const MICRO_CONFIRM_ERROR_HOLD_MS = 1500 as const
 
-/** 上浮状态文案参数（icon 上方绝对定位浮层，不写死业务文案，由调用方传 label） */
+/** 上浮状态文案参数（Teleport→body 的 fixed 浮层；不写死业务文案，由调用方传 label） */
 export const MICRO_CONFIRM_LABEL_FLOAT_PX = 6 as const
 export const MICRO_CONFIRM_LABEL_GAP_PX = 6 as const
 export const MICRO_CONFIRM_LABEL_ENTER_MS = 150 as const
 export const MICRO_CONFIRM_LABEL_EXIT_MS = 150 as const
+/** 视口边缘安全距（近顶翻边 / 左右钳制） */
+export const MICRO_CONFIRM_LABEL_EDGE_PAD_PX = 8 as const
+
+export type MicroConfirmLabelAlign = 'center' | 'end'
+
+export type MicroConfirmLabelPlacementInput = {
+  stage: { left: number; top: number; right: number; bottom: number; width: number }
+  labelSize: { width: number; height: number }
+  viewport: { width: number; height: number }
+  align: MicroConfirmLabelAlign
+  gapPx?: number
+  edgePadPx?: number
+}
+
+export type MicroConfirmLabelPlacement = {
+  side: 'above' | 'below'
+  left: number
+  top: number
+}
+
+/**
+ * 计算浮现文案 fixed 坐标：
+ * - 默认贴 icon 上方；近顶不够高则翻到下方；
+ * - 水平按 center/end 锚定后钳进视口左右安全区。
+ */
+export function resolveMicroConfirmLabelPlacement(
+  input: MicroConfirmLabelPlacementInput
+): MicroConfirmLabelPlacement {
+  const gapPx = input.gapPx ?? MICRO_CONFIRM_LABEL_GAP_PX
+  const edgePadPx = input.edgePadPx ?? MICRO_CONFIRM_LABEL_EDGE_PAD_PX
+  const { stage, labelSize, viewport, align } = input
+
+  const needAbove = labelSize.height + gapPx + edgePadPx
+  const side: 'above' | 'below' = stage.top >= needAbove ? 'above' : 'below'
+  const unclampedTop =
+    side === 'above' ? stage.top - gapPx - labelSize.height : stage.bottom + gapPx
+  const maxTop = Math.max(edgePadPx, viewport.height - edgePadPx - labelSize.height)
+  const top = Math.min(Math.max(unclampedTop, edgePadPx), maxTop)
+
+  const preferredLeft =
+    align === 'end'
+      ? stage.right - labelSize.width
+      : stage.left + stage.width / 2 - labelSize.width / 2
+  const maxLeft = Math.max(edgePadPx, viewport.width - edgePadPx - labelSize.width)
+  const left = Math.min(Math.max(preferredLeft, edgePadPx), maxLeft)
+
+  return { side, left, top }
+}
 
 /** 散花粒子参数（严格对齐 preview.html 定版：12 粒 · 4px · 600ms · 360° 四周散开） */
 export const MICRO_CONFIRM_CONFETTI_COUNT = 12 as const
