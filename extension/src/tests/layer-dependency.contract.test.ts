@@ -573,6 +573,11 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
   },
   {
     from: 'pages/sidepanel/use-sidepanel-cold-start.ts',
+    to: 'infrastructure/storage/greeting-last-shown-storage',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/sidepanel/use-sidepanel-cold-start.ts',
     to: 'infrastructure/storage/memory-vault-revision-key',
     tier: '随改动收敛'
   },

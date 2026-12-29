@@ -56,7 +56,7 @@ describe('Detail 摘录页头改版契约', () => {
 
   it('书签 ready 块仍自含标题元信息，不受摘录页头改版搬迁', () => {
     const bookmarkBlock = vue.match(
-      /v-else-if="viewState === 'ready' && bookmark"[\s\S]*?(?=<article v-else-if="viewState === 'ready' && excerpt")/
+      /<article v-else-if="viewState === 'ready' && bookmark"[\s\S]*?<\/article>/
     )?.[0]
     expect(bookmarkBlock).toBeTruthy()
     expect(bookmarkBlock).toContain('detail-meta-stack')

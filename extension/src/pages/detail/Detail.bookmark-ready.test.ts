@@ -25,9 +25,9 @@ describe('Detail 书签 ready 契约', () => {
     expect(vue).toContain("t('detail_bookmark_index_only')")
     expect(vue).toContain("t('detail_open_bookmark')")
     expect(vue).toContain('openBookmarkOriginal')
-    // 书签 ready 块内不得出现删除钮
+    // 书签 ready 块内不得出现删除钮（摘录 article 可能跨行写 v-else-if，按整块 </article> 截）
     const bookmarkBlock = vue.match(
-      /v-else-if="viewState === 'ready' && bookmark"[\s\S]*?(?=<article v-else-if="viewState === 'ready' && excerpt"|<\/template>)/
+      /<article v-else-if="viewState === 'ready' && bookmark"[\s\S]*?<\/article>/
     )
     expect(bookmarkBlock?.[0]).toBeTruthy()
     expect(bookmarkBlock?.[0]).not.toMatch(/detail-delete|handleDelete|detail_delete/)

@@ -36,7 +36,8 @@ vi.mock('@/infrastructure/messaging/background-client', () => ({
 }))
 
 vi.mock('@/infrastructure/i18n/t', () => ({
-  t: (key: string) => key
+  t: (key: string) => key,
+  getUILanguage: () => 'en'
 }))
 
 vi.mock('@/ui/use-app-toast', () => ({
@@ -51,6 +52,11 @@ vi.mock('@/infrastructure/browser/extension-tab', () => ({
 vi.mock('@/infrastructure/storage/cold-start-post-release-banner-storage', () => ({
   readColdStartPostReleaseBannerDismissedReadyAt: vi.fn(async () => null),
   writeColdStartPostReleaseBannerDismissedReadyAt: vi.fn(async () => undefined)
+}))
+
+vi.mock('@/infrastructure/storage/greeting-last-shown-storage', () => ({
+  readGreetingLastShownKey: vi.fn(async () => null),
+  writeGreetingLastShownKey: vi.fn(async () => undefined)
 }))
 
 const readFirstDataEncouragementShownMock = vi.hoisted(() => vi.fn(async () => false))
