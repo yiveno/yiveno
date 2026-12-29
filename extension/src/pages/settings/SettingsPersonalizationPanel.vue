@@ -79,7 +79,7 @@ import AppConfirmModal from '@/ui/AppConfirmModal.vue'
 import AppModal from '@/ui/AppModal.vue'
 import AppOutlinedGroupLabel from '@/ui/AppOutlinedGroupLabel.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
-import { triggerMicroConfirm, useMicroConfirm } from '@/ui/use-micro-confirm'
+import { getMicroConfirmChannel, triggerMicroConfirm } from '@/ui/use-micro-confirm'
 import {
   buildUnderstandingLayoutHint,
   readUnderstandingLayoutHint,
@@ -161,7 +161,8 @@ let suppressDraftWatch = false
 
 const importModalOpen = ref(false)
 const copyInstructionBusy = ref(false)
-const copyInstructionMc = useMicroConfirm({ id: 'settings:copy-instruction' })
+const COPY_INSTRUCTION_CHANNEL = 'settings:copy-instruction'
+const copyInstructionChannel = getMicroConfirmChannel(COPY_INSTRUCTION_CHANNEL)
 
 /** 自动提炼：不挡编辑；不转 sparkles loading */
 let autoExtractTimer: ReturnType<typeof setTimeout> | null = null
@@ -333,7 +334,7 @@ onUnmounted(() => {
     clearPendingDeleteTimer()
     void commitPendingTombstone(factId)
   }
-  copyInstructionMc.reset()
+  copyInstructionChannel.reset()
 })
 
 function clearAutosaveTimer(): void {
@@ -575,19 +576,20 @@ async function handleCopyInstruction(): Promise<void> {
   try {
     const ok = await copyTextToClipboard(instructionText.value)
     if (!ok) {
-      copyInstructionMc.fail({
+      triggerMicroConfirm(COPY_INSTRUCTION_CHANNEL, 'error', {
         label: props.t('micro_confirm_copy_failed'),
         announce: props.t('settings_personalization_err_failed')
       })
       showToastError(props.t('settings_personalization_err_failed'))
       return
     }
-    copyInstructionMc.confirm({
+    triggerMicroConfirm(COPY_INSTRUCTION_CHANNEL, 'success', {
       label: props.t('micro_confirm_copied'),
+      confetti: true,
       announce: props.t('settings_personalization_instruction_copied')
     })
   } catch {
-    copyInstructionMc.fail({
+    triggerMicroConfirm(COPY_INSTRUCTION_CHANNEL, 'error', {
       label: props.t('micro_confirm_copy_failed'),
       announce: props.t('settings_personalization_err_failed')
     })
@@ -599,7 +601,7 @@ async function handleCopyInstruction(): Promise<void> {
 
 function openImportModal(): void {
   importModalOpen.value = true
-  copyInstructionMc.reset()
+  copyInstructionChannel.reset()
 }
 
 function closeImportModal(): void {
@@ -1487,33 +1489,27 @@ const understandingSkeletonShowExpired = computed(
           class="settings-personalization-copy-capsule"
           :disabled="copyInstructionBusy"
           :data-copy-state="
-            copyInstructionMc.state.value === 'success'
+            copyInstructionChannel.state.value === 'success'
               ? 'done'
-              : copyInstructionMc.state.value === 'error'
+              : copyInstructionChannel.state.value === 'error'
                 ? 'error'
                 : copyInstructionBusy
                   ? 'busy'
                   : 'idle'
           "
           :title="
-            copyInstructionMc.state.value === 'success'
+            copyInstructionChannel.state.value === 'success'
               ? t('settings_personalization_instruction_copied_btn')
               : t('settings_personalization_copy_instruction')
           "
           :aria-label="
-            copyInstructionMc.state.value === 'success'
+            copyInstructionChannel.state.value === 'success'
               ? t('settings_personalization_instruction_copied_btn')
               : t('settings_personalization_copy_instruction')
           "
           @click="handleCopyInstruction"
         >
-          <AppMicroConfirm
-            :state="copyInstructionMc.state.value"
-            :label="copyInstructionMc.label.value"
-            :run-key="copyInstructionMc.runKey.value"
-            label-align="end"
-            size="18px"
-          >
+          <AppMicroConfirm :channel="COPY_INSTRUCTION_CHANNEL" label-align="end" size="18px">
             <AppIcon name="content_copy" size="18px" />
           </AppMicroConfirm>
         </AppIconButton>

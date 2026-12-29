@@ -177,6 +177,7 @@ async function copySelectedTextOriginal(): Promise<void> {
     await navigator.clipboard.writeText(text)
     triggerMicroConfirm('detail:copy-original', 'success', {
       label: t('micro_confirm_copied'),
+      confetti: true,
       announce: t('detail_copy_original_done')
     })
   } catch {

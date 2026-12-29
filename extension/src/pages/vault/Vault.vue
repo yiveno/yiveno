@@ -1041,6 +1041,7 @@ async function runDetailExportAction(
       const hasImages = result.imageCount > 0 || result.missingImageCount > 0
       triggerMicroConfirm('vault:batch-copy', 'success', {
         label: t('micro_confirm_copied'),
+        confetti: true,
         announce: hasImages
           ? t('detail_export_copy_success_images_omitted')
           : t('detail_export_copy_success')

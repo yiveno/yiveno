@@ -7,8 +7,8 @@
  * - 接入点已删除旧成功 Toast，不留双轨。
  */
 import { createApp, h, nextTick, ref, type App } from 'vue'
-import { existsSync, readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join, relative, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -377,5 +377,93 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
       "showToastSuccess(t('settings_login_migration_import_done'))"
     )
     expect(migrationSrc).not.toContain("showToastSuccess(t('settings_login_migration_export_done'")
+  })
+
+  it('复制 = 散花层级契约：全仓复制入口穷举防漏，成功必开 confetti + 已复制浮文，失败必禁散花', () => {
+    function collectPageFiles(dir: string, out: string[] = []): string[] {
+      for (const ent of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, ent.name)
+        if (ent.isDirectory()) {
+          collectPageFiles(full, out)
+        } else if (
+          (ent.name.endsWith('.vue') || ent.name.endsWith('.ts')) &&
+          !ent.name.includes('.test.')
+        ) {
+          out.push(full)
+        }
+      }
+      return out
+    }
+
+    // 穷举 pages 目录下所有剪贴板写入入口，防后续新增复制入口漏接散花
+    const copyWriteRe =
+      /\bnavigator\.clipboard\.writeText\b|\bcopyTextToClipboard\s*\(|\bcopyDetailExportToClipboard\s*\(/
+    const discoveredCopyFiles = collectPageFiles(resolve(EXTENSION_SRC, 'pages'))
+      .filter(abs => copyWriteRe.test(readFileSync(abs, 'utf8')))
+      .map(abs => relative(EXTENSION_SRC, abs).split('\\').join('/'))
+      .sort()
+
+    expect(discoveredCopyFiles).toEqual([
+      'pages/detail/Detail.vue',
+      'pages/settings/SettingsPersonalizationPanel.vue',
+      'pages/vault/Vault.vue'
+    ])
+
+    // 1. Detail 复制原文
+    const detailSrc = readFileSync(resolve(EXTENSION_SRC, 'pages/detail/Detail.vue'), 'utf8')
+    expect(detailSrc).toMatch(
+      /triggerMicroConfirm\('detail:copy-original',\s*'success',\s*\{[\s\S]*?label:\s*t\('micro_confirm_copied'\)[\s\S]*?confetti:\s*true/
+    )
+    expect(detailSrc).toMatch(
+      /triggerMicroConfirm\('detail:copy-original',\s*'error',\s*\{[\s\S]*?label:\s*t\('micro_confirm_copy_failed'\)/
+    )
+    expect(detailSrc).not.toMatch(
+      /triggerMicroConfirm\('detail:copy-original',\s*'error',\s*\{[^}]*confetti:\s*true/
+    )
+
+    // 2. Vault 批量复制
+    const vaultSrc = readFileSync(resolve(EXTENSION_SRC, 'pages/vault/Vault.vue'), 'utf8')
+    expect(vaultSrc).toMatch(
+      /triggerMicroConfirm\('vault:batch-copy',\s*'success',\s*\{[\s\S]*?label:\s*t\('micro_confirm_copied'\)[\s\S]*?confetti:\s*true/
+    )
+    expect(vaultSrc).toMatch(
+      /triggerMicroConfirm\('vault:batch-copy',\s*'error',\s*\{[\s\S]*?label:\s*t\('micro_confirm_copy_failed'\)/
+    )
+    expect(vaultSrc).not.toMatch(
+      /triggerMicroConfirm\('vault:batch-copy',\s*'error',\s*\{[^}]*confetti:\s*true/
+    )
+
+    // 3. Settings 偏好与了解复制指令
+    const persSrc = readFileSync(
+      resolve(EXTENSION_SRC, 'pages/settings/SettingsPersonalizationPanel.vue'),
+      'utf8'
+    )
+    expect(persSrc).toMatch(
+      /triggerMicroConfirm\(COPY_INSTRUCTION_CHANNEL,\s*'success',\s*\{[\s\S]*?label:\s*props\.t\('micro_confirm_copied'\)[\s\S]*?confetti:\s*true/
+    )
+    expect(persSrc).toMatch(
+      /triggerMicroConfirm\(COPY_INSTRUCTION_CHANNEL,\s*'error',\s*\{[\s\S]*?label:\s*props\.t\('micro_confirm_copy_failed'\)/
+    )
+    expect(persSrc).not.toMatch(
+      /triggerMicroConfirm\(COPY_INSTRUCTION_CHANNEL,\s*'error',\s*\{[^}]*confetti:\s*true/
+    )
+  })
+
+  it('其他日常操作（开关 / 重命名 / 批注）保持 L1 微确认，不开散花', () => {
+    const plainFiles = [
+      'pages/detail/DetailNoteTimeline.vue',
+      'pages/detail/DetailNoteFormModal.vue',
+      'pages/settings/use-settings-page-account.ts',
+      'pages/settings/use-settings-page-selection.ts',
+      'pages/settings/use-settings-page-locale.ts',
+      'pages/settings/use-settings-page-voice.ts',
+      'pages/settings/use-settings-page-ai.ts',
+      'pages/settings/use-settings-page-bookmark.ts',
+      'pages/settings/use-settings-page-sync-actions.ts'
+    ]
+    for (const rel of plainFiles) {
+      const src = readFileSync(resolve(EXTENSION_SRC, rel), 'utf8')
+      expect(src, rel).not.toMatch(/confetti:\s*true/)
+    }
   })
 })
