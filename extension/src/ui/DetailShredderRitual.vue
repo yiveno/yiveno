@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
- * 详情页单条删除 · 底部碎纸机仪式（严格对齐 artifacts/detail-shredder-ritual/preview.html 定版参数）。
- * - 固定视口锚定阅读栏（返回箭头下方至视口底沿）：顶栏/返回静止，长内容碎纸机绝不掉出屏底。
- * - 三明治进纸口穿插：后唇背板 z=4 → 内容纸裁切罩 z=8（进纸口前唇精确 clip-path）→ 机头前脸与透明仓 z=12。
- * - 单向向下零回拉 + 55ms 咬合微顿 + 4 相位全宽 7-9px 真实文本细丝帘 + 尾批落堆归零沉降 + 长内容 1.8s 封顶。
- * - API 失败立即停喂、红灯、±2px 机械微震、解除裁切、整纸平滑回升复原、堆层清场退场。
+ * 详情页单条删除 · 底部碎纸机仪式（用户定版：真实内容零偏移零缩放直接喂入）。
+ * - 碎纸全程真实整页内容零偏移、零缩放，不替换假卡片；顶栏与返回箭头全程静止。
+ * - 碎纸机从页面下方弹出停在视口底部（后唇 z=sticky+8 在内容后 → 真实内容 z=sticky+10 → 前脸与透明仓 z=sticky+12）。
+ * - 机子停稳后，真实内容像页面滚动一样匀速向下移动喂入机器，在进纸口前唇处逐行 clip-path 裁切消失，
+ *   机口下方同步以 4 相位全宽切出 7-9px 真实文本细丝（批注先喂、标题最后）垂落堆积，入堆销毁零活 DOM。
+ * - 长内容喂速自适应，总时长上限 1.8s；API 失败立即停喂、内容滚回原位恢复 + 红错；动画关 / RM 直达。
  */
 import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 
@@ -28,11 +29,13 @@ defineOptions({ name: 'DetailShredderRitual' })
 
 const props = defineProps<{
   active: boolean
-  /** API 已成功：演完进空状态；未决时并行等 settle；失败时停喂回升 */
+  /** API 已成功：演完进空状态；未决时并行等 settle；失败时停喂滚回原位 */
   apiOutcome: 'pending' | 'success' | 'failure'
   sheet: DetailShredSheetInput
   skipLabel: string
   hasNotes: boolean
+  /** 真实页面可碎内容元素（标题行 / 来源行 / 正文卡含批注区）；零偏移零缩放直接驱动 */
+  contentTargets?: readonly HTMLElement[]
 }>()
 
 const emit = defineEmits<{
@@ -41,10 +44,7 @@ const emit = defineEmits<{
   skip: []
 }>()
 
-const rootRef = useTemplateRef<HTMLElement>('rootRef')
 const backDockRef = useTemplateRef<HTMLElement>('backDockRef')
-const clipMaskRef = useTemplateRef<HTMLElement>('clipMaskRef')
-const paperRef = useTemplateRef<HTMLElement>('paperRef')
 const dockRef = useTemplateRef<HTMLElement>('dockRef')
 const chassisRef = useTemplateRef<HTMLElement>('chassisRef')
 const slotShadowRef = useTemplateRef<HTMLElement>('slotShadowRef')
@@ -55,9 +55,24 @@ const pileClusterFrontRef = useTemplateRef<SVGGElement>('pileClusterFrontRef')
 const pileKraftAccentsRef = useTemplateRef<SVGGElement>('pileKraftAccentsRef')
 const ledRef = useTemplateRef<HTMLElement>('ledRef')
 const statusLabelRef = useTemplateRef<HTMLElement>('statusLabelRef')
+const skipRef = useTemplateRef<HTMLButtonElement>('skipRef')
 
 const showSkip = ref(false)
-const stageStyle = ref<Record<string, string>>({})
+const dockBoundsStyle = ref<Record<string, string>>({})
+const skipBoundsStyle = ref<Record<string, string>>({})
+
+type MeasuredTarget = {
+  el: HTMLElement
+  top: number
+  bottom: number
+  height: number
+  prevTransform: string
+  prevClipPath: string
+  prevWillChange: string
+  prevPosition: string
+  prevZIndex: string
+}
+
 let abort: AbortController | null = null
 let capTimer = 0
 let activeTimers: number[] = []
@@ -65,10 +80,10 @@ let activeAnims: Animation[] = []
 let activeRaf = 0
 let pileSvgBuilt = false
 let ritualFinished = false
+let measuredTargets: MeasuredTarget[] = []
 
 const DOCK_SLOT_FROM_BOTTOM_PX = 167
 const PILE_FULL_HEIGHT_PX = 118
-const BITE_MS = 55
 
 function trackTimer(fn: () => void, ms: number): number {
   const id = window.setTimeout(fn, ms)
@@ -82,7 +97,19 @@ function trackAnim(el: Element, keyframes: Keyframe[], opts: KeyframeAnimationOp
   return a
 }
 
-function clearRuntime(): void {
+/** 恢复真实内容元素的内联样式（零偏移零缩放还原） */
+function restoreTargetElements(): void {
+  for (const t of measuredTargets) {
+    t.el.style.transform = t.prevTransform
+    t.el.style.clipPath = t.prevClipPath
+    t.el.style.willChange = t.prevWillChange
+    t.el.style.position = t.prevPosition
+    t.el.style.zIndex = t.prevZIndex
+  }
+  measuredTargets = []
+}
+
+function clearRuntime(preserveShreddedTargets = false): void {
   if (abort) {
     abort.abort()
     abort = null
@@ -109,6 +136,9 @@ function clearRuntime(): void {
   activeAnims = []
   showSkip.value = false
   if (chamberRef.value) chamberRef.value.innerHTML = ''
+  if (!preserveShreddedTargets) {
+    restoreTargetElements()
+  }
 }
 
 function setLed(mode: 'idle' | 'active' | 'settle' | 'error'): void {
@@ -134,7 +164,7 @@ function setLed(mode: 'idle' | 'active' | 'settle' | 'error'): void {
   }
 }
 
-/** 一次性构建透明仓静态细丝簇 SVG（两层微倾 7.8px 细丝 + 批注牛皮纸暖色丝簇，零运行时活 DOM 累加） */
+/** 一次性构建透明仓静态细丝簇 SVG（两层微倾 7.8px 细丝 + 批注牛皮纸暖色丝簇，零活 DOM 累加） */
 function ensureStaticPileSvg(): void {
   if (pileSvgBuilt) return
   const back = pileClusterBackRef.value
@@ -257,27 +287,79 @@ function ensureStaticPileSvg(): void {
   })
 }
 
-/** 测量视口内阅读区边界：顶栏与返回箭头永远露在上方纹丝不动，碎纸机永远贴合浏览器视口底沿 */
-function measureFixedStageBounds(): void {
+/** 采集真实可碎内容元素（标题行 / 来源行 / 正文卡含批注区） */
+function resolveRealContentTargets(): HTMLElement[] {
+  if (props.contentTargets && props.contentTargets.length > 0) {
+    return Array.from(props.contentTargets).filter(el => el.isConnected)
+  }
+  const reading = document.querySelector<HTMLElement>('.detail-reading')
+  if (!reading) return []
+  const els = [
+    reading.querySelector<HTMLElement>('.detail-header-title-row'),
+    reading.querySelector<HTMLElement>('.detail-header-meta'),
+    reading.querySelector<HTMLElement>('.detail-article')
+  ].filter((el): el is HTMLElement => Boolean(el && el.isConnected))
+  return els
+}
+
+/** 测量底部碎纸机水平锚位与返回箭头下沿，保证碎纸机精准对准阅读栏底沿且不遮挡顶栏/返回 */
+function measureDockAndBoundaries(): {
+  topBoundaryY: number
+  viewportH: number
+} {
+  const viewportH = window.innerHeight || 672
   const readingEl = document.querySelector<HTMLElement>('.detail-reading')
   const backEl = document.querySelector<HTMLElement>('.detail-back')
   const readingRect = readingEl?.getBoundingClientRect()
   const backRect = backEl?.getBoundingClientRect()
+
+  const topBoundaryY =
+    backRect && backRect.bottom > 0 ? Math.max(0, Math.round(backRect.bottom + 4)) : 0
+
   if (readingRect && readingRect.width > 0) {
-    const topPx = backRect && backRect.bottom > 0 ? Math.max(0, Math.round(backRect.bottom + 4)) : 0
-    stageStyle.value = {
-      top: `${topPx}px`,
-      left: `${Math.round(readingRect.left)}px`,
-      width: `${Math.round(readingRect.width)}px`,
-      bottom: '0px'
+    const padX = Math.min(12, Math.round(readingRect.width * 0.02))
+    const leftPx = Math.max(8, Math.round(readingRect.left - padX))
+    const widthPx = Math.min(
+      window.innerWidth ? window.innerWidth - 16 : readingRect.width + padX * 2,
+      Math.round(readingRect.width + padX * 2)
+    )
+    dockBoundsStyle.value = {
+      left: `${leftPx}px`,
+      width: `${widthPx}px`
     }
-    return
+    skipBoundsStyle.value = {
+      top: `${Math.max(12, topBoundaryY - 36)}px`,
+      right: `${Math.max(16, Math.round((window.innerWidth || widthPx) - (leftPx + widthPx)) + 4)}px`
+    }
+  } else {
+    dockBoundsStyle.value = {
+      left: '12px',
+      right: '12px'
+    }
+    skipBoundsStyle.value = {
+      top: '12px',
+      right: '16px'
+    }
   }
-  stageStyle.value = {
-    top: '0px',
-    left: '0px',
-    right: '0px',
-    bottom: '0px'
+
+  return { topBoundaryY, viewportH }
+}
+
+/** 对真实内容元素施加统一匀速位移 dy（零缩放、零横偏）并在进纸口前唇与返回箭头下沿精确 clip-path */
+function applyRealContentShift(
+  targets: readonly MeasuredTarget[],
+  dy: number,
+  topBoundaryY: number,
+  slotViewportY: number
+): void {
+  for (const t of targets) {
+    const shiftedTop = t.top + dy
+    const shiftedBottom = t.bottom + dy
+    const cutTop = Math.max(0, Math.round(topBoundaryY - shiftedTop))
+    const cutBottom = Math.max(0, Math.round(shiftedBottom - slotViewportY))
+    t.el.style.transform = `translate3d(0px, ${dy.toFixed(1)}px, 0)`
+    t.el.style.clipPath =
+      cutTop > 0 || cutBottom > 0 ? `inset(${cutTop}px 0px ${cutBottom}px 0px)` : ''
   }
 }
 
@@ -345,9 +427,15 @@ function waitUntilOutcome(signal: AbortSignal): Promise<'success' | 'failure'> {
 function finishOnce(outcome: 'done' | 'restored'): void {
   if (ritualFinished) return
   ritualFinished = true
-  clearRuntime()
+  // 成功切空态时不先撤销已裁切态，避免切视图前闪回 1 帧旧内容
+  clearRuntime(outcome === 'done')
   if (outcome === 'restored') emit('restored')
   else emit('done')
+}
+
+function easeOutCubic(t: number): number {
+  const inv = 1 - Math.max(0, Math.min(1, t))
+  return 1 - inv * inv * inv
 }
 
 async function runRitual(): Promise<void> {
@@ -364,14 +452,11 @@ async function runRitual(): Promise<void> {
     return
   }
 
-  measureFixedStageBounds()
+  const { topBoundaryY, viewportH } = measureDockAndBoundaries()
   await nextTick()
   ensureStaticPileSvg()
 
-  const root = rootRef.value
   const backDock = backDockRef.value
-  const clipMask = clipMaskRef.value
-  const paper = paperRef.value
   const dock = dockRef.value
   const chassis = chassisRef.value
   const slotShadow = slotShadowRef.value
@@ -379,56 +464,76 @@ async function runRitual(): Promise<void> {
   const pileLayer = pileLayerRef.value
   const kraftAccents = pileKraftAccentsRef.value
 
-  if (!root || !backDock || !clipMask || !paper || !dock || !chassis || !chamber || !pileLayer) {
+  if (!backDock || !dock || !chassis || !chamber || !pileLayer) {
     finishOnce('done')
     return
   }
 
-  const stageH = root.clientHeight || window.innerHeight || 576
+  // 测量真实内容元素：零偏移零缩放原地锁定
+  const realEls = resolveRealContentTargets()
+  measuredTargets = realEls.map(el => {
+    const r = el.getBoundingClientRect()
+    return {
+      el,
+      top: r.top,
+      bottom: r.bottom,
+      height: Math.max(1, r.height || el.offsetHeight || 1),
+      prevTransform: el.style.transform,
+      prevClipPath: el.style.clipPath,
+      prevWillChange: el.style.willChange,
+      prevPosition: el.style.position,
+      prevZIndex: el.style.zIndex
+    }
+  })
+
+  // 将真实内容置于后唇(sticky+8)与前脸(sticky+12)之间，零偏移、零缩放
+  for (const t of measuredTargets) {
+    t.el.style.willChange = 'transform, clip-path'
+    t.el.style.position = 'relative'
+    t.el.style.zIndex = 'calc(var(--z-sticky) + 10)'
+  }
+
   const slotFromBottom = Math.min(
     DOCK_SLOT_FROM_BOTTOM_PX,
-    Math.max(120, Math.round(stageH * 0.34))
+    Math.max(120, Math.round(viewportH * 0.34))
   )
-  const slotLineY = stageH - slotFromBottom
-  const sheetH = paper.offsetHeight || 380
-  const sheetTopOffset = paper.offsetTop || 0
-  const isLongContent = sheetH > stageH * 1.35 || props.sheet.bodyTexts.join('').length > 900
+  const slotViewportY = viewportH - slotFromBottom
 
-  // 单向向下零回拉：短纸底边若高于机口则轻向下放入暗缝 6px；长纸从 0 原位直接咬合加速向下
-  const baseStartY = 0
-  const currentBottomY = sheetTopOffset + baseStartY + sheetH
-  const dropToSlotPx = Math.max(0, Math.round(slotLineY - currentBottomY + 6))
-  const engagedY = baseStartY + dropToSlotPx
-  const bitePx = 8
-  const postBiteY = engagedY + bitePx
-  const endY = slotLineY - sheetTopOffset + 6
-  const remainingTravelPx = Math.max(80, endY - postBiteY)
+  const hasMeasuredRects = measuredTargets.some(t => t.height > 1 && t.bottom > t.top)
+  const groupTop = hasMeasuredRects
+    ? Math.min(...measuredTargets.map(t => t.top))
+    : Math.max(topBoundaryY, 96)
+  const groupBottom = hasMeasuredRects
+    ? Math.max(...measuredTargets.map(t => t.bottom))
+    : groupTop + 380
+  const groupHeight = Math.max(1, groupBottom - groupTop)
 
-  const hiddenBelowSlotPx = Math.max(0, currentBottomY - slotLineY)
-  const preFeedRatio = isLongContent
-    ? Math.min(0.28, (hiddenBelowSlotPx / Math.max(1, sheetH)) * 0.36)
-    : 0
+  const isLongContent =
+    groupHeight > viewportH * 1.15 || props.sheet.bodyTexts.join('').length > 900
 
-  // 对齐 preview.html 定版节奏预算（长内容严格 ≤ 1800ms）
-  const popInMs = isLongContent ? 195 : 215
+  // 零偏移：内容起点恒为 dy=0，终点使最上方的标题也完全越过进纸口前唇
+  const endDy = Math.max(120, Math.round(slotViewportY - groupTop + 6))
+  // 若纸底原本在进纸口上方，先匀速下移 gapToSlot 后才开始接触机口吐纸条
+  const gapToSlot = Math.max(0, Math.round(slotViewportY - groupBottom))
+  const shredTravelPx = Math.max(60, endDy - gapToSlot)
+
+  // 长内容喂速自适应，保证总时长（弹起 + 喂纸 + 沉降 + 退场）严格 ≤ 1800ms
+  const popInMs = isLongContent ? 190 : 210
+  const settleMs = isLongContent ? 240 : 265
+  const exitMs = isLongContent ? 185 : 200
+  const maxFeedBudgetMs = DETAIL_LONG_TOTAL_CAP_MS - popInMs - settleMs - exitMs - 85 // 留 85ms 调度余量
   const feedMs = isLongContent
-    ? Math.min(820, Math.round(680 + (remainingTravelPx / 1200) * 140))
-    : Math.round(580 + Math.min(120, Math.max(0, (sheetH - 340) * 0.38)))
-  const settleMs = isLongContent ? 255 : 275
-  const exitMs = isLongContent ? 185 : 205
+    ? Math.min(maxFeedBudgetMs, Math.max(720, Math.round(endDy * 0.72)))
+    : Math.min(maxFeedBudgetMs, Math.round(620 + Math.min(180, Math.max(0, (endDy - 360) * 0.4))))
 
   const maxPileHeightPx = isLongContent ? 98 : props.hasNotes ? 74 : 64
-  const startPileH = Math.round(maxPileHeightPx * preFeedRatio)
 
-  // 初始化各层状态
-  pileLayer.style.transform = `translate3d(0, ${PILE_FULL_HEIGHT_PX - startPileH}px, 0)`
+  pileLayer.style.transform = `translate3d(0, ${PILE_FULL_HEIGHT_PX}px, 0)`
   if (kraftAccents) kraftAccents.setAttribute('opacity', props.hasNotes ? '0.92' : '0')
-  paper.style.transform = `translate3d(0, ${baseStartY}px, 0)`
-  clipMask.style.clipPath = `inset(0px 0px ${slotFromBottom}px 0px)`
   slotShadow?.classList.remove('dsr-detail-slot-shadow--active')
   setLed('idle')
 
-  // ── 阶段 1：三明治碎纸机（后唇背板 + 前脸透明仓）从视口底部弹起停稳；短纸轻向下入缝 ──
+  // ── 阶段 1：碎纸机从页面下方弹出停在底部（整页内容此时 0px 偏移、0 缩放、纹丝不动）──
   const popKf: Keyframe[] = [
     { opacity: 0.2, transform: 'translate3d(0, 198px, 0)' },
     { opacity: 1, transform: 'translate3d(0, 0px, 0)' }
@@ -437,62 +542,30 @@ async function runRitual(): Promise<void> {
     duration: popInMs,
     easing: DELETE_SHREDDER_EASE_EMP
   })
-  const popFront = trackAnim(dock, popKf, { duration: popInMs, easing: DELETE_SHREDDER_EASE_EMP })
-  if (dropToSlotPx > 0) {
-    trackAnim(
-      paper,
-      [
-        { transform: `translate3d(0, ${baseStartY}px, 0)` },
-        { transform: `translate3d(0, ${engagedY}px, 0)` }
-      ],
-      { duration: popInMs, easing: DELETE_SHREDDER_EASE_EMP }
-    )
-  }
-  trackTimer(
-    () => {
-      if (!signal.aborted) slotShadow?.classList.add('dsr-detail-slot-shadow--active')
-    },
-    Math.round(popInMs * 0.62)
-  )
-
+  const popFront = trackAnim(dock, popKf, {
+    duration: popInMs,
+    easing: DELETE_SHREDDER_EASE_EMP
+  })
   await Promise.all([waitAnim(popBack, signal), waitAnim(popFront, signal)])
   if (signal.aborted) return
 
-  // ── 阶段 2：55ms 滚刀咬合微顿 ──
-  setLed('active')
-  const biteAnim = trackAnim(
-    paper,
-    [
-      { transform: `translate3d(0, ${engagedY}px, 0)` },
-      { transform: `translate3d(0, ${postBiteY}px, 0)` }
-    ],
-    { duration: BITE_MS, easing: 'cubic-bezier(0.32, 0, 0.2, 1)' }
-  )
-  await waitAnim(biteAnim, signal)
-  if (signal.aborted) return
+  // 停稳后对已伸到机口下方的内容激活精确裁切（dy=0，可视区域零偏移）
+  applyRealContentShift(measuredTargets, 0, topBoundaryY, slotViewportY)
 
-  // ── 阶段 3：单向匀速喂纸 + 4 相位全宽 7-9px 细丝帘慢飘堆积 ──
+  // ── 阶段 2：内容像页面滚动一样匀速向下移动喂入机器，逐行被碎，标题最后喂完 ──
   const bands = buildDetailSheetTextBands(props.sheet)
   const chamberW = chamber.clientWidth || 430
   const chamberH = chamber.clientHeight || 114
   const { count: colCount, stripW, visualW } = computeDetailChamberStripGeometry(chamberW)
 
-  const feedAnim = trackAnim(
-    paper,
-    [
-      { transform: `translate3d(0, ${postBiteY}px, 0)` },
-      { transform: `translate3d(0, ${endY}px, 0)` }
-    ],
-    { duration: feedMs, easing: 'linear' }
-  )
-
   const feedStart = performance.now()
-  const waveIntervalMs = isLongContent ? 70 : 92
-  const stopSpawnProgress = 0.86
+  const waveIntervalMs = isLongContent ? 68 : 90
+  const stopSpawnProgress = 0.88
   let nextWaveAt = 0
   let waveIdx = 0
-  let lastProgress = 0
+  let currentDy = 0
   let failedMidFeed = false
+  let feedingActivated = false
 
   await new Promise<void>(resolve => {
     const step = (now: number) => {
@@ -501,50 +574,60 @@ async function runRitual(): Promise<void> {
         return
       }
       const elapsed = now - feedStart
-      const rawProgress = Math.min(1, elapsed / feedMs)
-      lastProgress = rawProgress
+      const linearProgress = Math.min(1, elapsed / feedMs)
+      currentDy = endDy * linearProgress
 
-      // API 失败：至少咬合试拉 ~140ms 后立即停喂（若本来就 >140ms 则当下急停）
-      if (props.apiOutcome === 'failure' && elapsed >= Math.min(160, feedMs * 0.24)) {
+      // API 失败：在确认可见移动后立刻停喂（至少 ~140ms 或实时触发）
+      if (props.apiOutcome === 'failure' && elapsed >= Math.min(160, feedMs * 0.22)) {
         failedMidFeed = true
         resolve()
         return
       }
 
-      const effectiveFeedRatio = preFeedRatio + rawProgress * (1 - preFeedRatio)
-      const currentPileH = Math.round(
-        startPileH + (maxPileHeightPx - startPileH) * Math.max(0, Math.min(1, rawProgress * 1.03))
-      )
-      pileLayer.style.transform = `translate3d(0, ${PILE_FULL_HEIGHT_PX - currentPileH}px, 0)`
+      // 真实内容匀速向下移动并逐行在进纸口前唇处裁切消失（零缩放、零横移）
+      applyRealContentShift(measuredTargets, currentDy, topBoundaryY, slotViewportY)
 
-      if (elapsed >= nextWaveAt && rawProgress < stopSpawnProgress) {
-        const phaseSlot = waveIdx % 4
-        const band = pickBandAtProgress(bands, effectiveFeedRatio)
-        const pileTopY = Math.max(18, chamberH - currentPileH)
-        const fallDur = Math.round(235 + (pileTopY / chamberH) * 85)
-
-        // 全宽 4 相位交错细丝帘（每波覆盖 1/4 全宽列，4 波铺满整宽）
-        for (let col = phaseSlot; col < colCount; col += 4) {
-          spawnDetailPaperStrip({
-            chamberEl: chamber,
-            colIndex: col,
-            stripW,
-            visualW,
-            chamberW,
-            chamberH,
-            band,
-            pileTopY,
-            waveSeed: waveIdx + 1,
-            fallDurationMs: fallDur,
-            signal
-          })
+      // 纸底接触进纸口后开始亮灯、显现接触阴影、4 相位全宽切丝、堆高随喂入比例增长
+      if (currentDy >= gapToSlot) {
+        if (!feedingActivated) {
+          feedingActivated = true
+          setLed('active')
+          slotShadow?.classList.add('dsr-detail-slot-shadow--active')
         }
+        const shredProgress = Math.min(1, (currentDy - gapToSlot) / shredTravelPx)
+        const currentPileH = Math.round(
+          maxPileHeightPx * Math.max(0, Math.min(1, shredProgress * 1.04))
+        )
+        pileLayer.style.transform = `translate3d(0, ${PILE_FULL_HEIGHT_PX - currentPileH}px, 0)`
 
-        waveIdx += 1
-        nextWaveAt = elapsed + waveIntervalMs
+        if (elapsed >= nextWaveAt && shredProgress < stopSpawnProgress) {
+          const phaseSlot = waveIdx % 4
+          const band = pickBandAtProgress(bands, shredProgress)
+          const pileTopY = Math.max(18, chamberH - currentPileH)
+          const fallDur = Math.round(230 + (pileTopY / chamberH) * 80)
+
+          for (let col = phaseSlot; col < colCount; col += 4) {
+            spawnDetailPaperStrip({
+              chamberEl: chamber,
+              colIndex: col,
+              stripW,
+              visualW,
+              chamberW,
+              chamberH,
+              band,
+              pileTopY,
+              waveSeed: waveIdx + 1,
+              fallDurationMs: fallDur,
+              signal
+            })
+          }
+
+          waveIdx += 1
+          nextWaveAt = elapsed + waveIntervalMs
+        }
       }
 
-      if (rawProgress < 1) {
+      if (linearProgress < 1) {
         activeRaf = window.requestAnimationFrame(step)
       } else {
         resolve()
@@ -567,17 +650,9 @@ async function runRitual(): Promise<void> {
 
   if (signal.aborted) return
 
-  // ── 分支 A：API 失败 → 红灯卡停微震 → 整纸平滑上移复原 → 堆层清空 → 碎纸机下沉退场 ──
+  // ── 分支 A：API 失败 → 停喂微震 → 真实内容平滑滚回原位(dy→0)恢复 → 机器沉下 → restored ──
   if (finalOutcome === 'failure') {
-    const currentY = Math.round(postBiteY + remainingTravelPx * lastProgress)
-    try {
-      feedAnim.cancel()
-    } catch {
-      // ignore
-    }
-    paper.style.transform = `translate3d(0, ${currentY}px, 0)`
     setLed('error')
-
     const jamAnim = trackAnim(
       chassis,
       [
@@ -595,19 +670,7 @@ async function runRitual(): Promise<void> {
     const restoreMs = 300
     const dockExitMs = 220
 
-    const restoreMask = trackAnim(
-      clipMask,
-      [
-        { clipPath: `inset(0px 0px ${slotFromBottom}px 0px)` },
-        { clipPath: 'inset(0px 0px 0px 0px)' }
-      ],
-      { duration: restoreMs, easing: DELETE_SHREDDER_EASE_EMP }
-    )
-    const restorePaper = trackAnim(
-      paper,
-      [{ transform: `translate3d(0, ${currentY}px, 0)` }, { transform: 'translate3d(0, 0px, 0)' }],
-      { duration: restoreMs, easing: DELETE_SHREDDER_EASE_EMP }
-    )
+    // 堆层清空 + 碎纸机错峰下沉
     trackAnim(
       pileLayer,
       [
@@ -630,20 +693,37 @@ async function runRitual(): Promise<void> {
       duration: dockExitMs,
       easing: DELETE_SHREDDER_EASE_STD
     })
-    await Promise.all([
-      waitAnim(restoreMask, signal),
-      waitAnim(restorePaper, signal),
-      waitAnim(exitBack, signal),
-      waitAnim(exitFront, signal)
-    ])
+
+    // 真实内容从 currentDy 平滑滚回 0 原位并同步展开 clip-path
+    const startRollbackDy = currentDy
+    const rollbackStart = performance.now()
+    const rollbackPromise = new Promise<void>(resolve => {
+      const stepBack = (now: number) => {
+        if (signal.aborted) {
+          resolve()
+          return
+        }
+        const t = Math.min(1, (now - rollbackStart) / restoreMs)
+        const dy = startRollbackDy * (1 - easeOutCubic(t))
+        applyRealContentShift(measuredTargets, dy, topBoundaryY, slotViewportY)
+        if (t < 1) {
+          activeRaf = window.requestAnimationFrame(stepBack)
+        } else {
+          resolve()
+        }
+      }
+      activeRaf = window.requestAnimationFrame(stepBack)
+    })
+
+    await Promise.all([rollbackPromise, waitAnim(exitBack, signal), waitAnim(exitFront, signal)])
     if (!signal.aborted) finishOnce('restored')
     return
   }
 
-  // ── 分支 B：成功喂完 → 尾批细丝落入堆层归零 → 堆层轻压 5px 沉实 → 碎纸机下沉退场 ──
+  // ── 分支 B：标题喂完 → 尾批纸条落定沉降 → 机器沉下 → 删除完成态 ──
   setLed('settle')
-  paper.style.opacity = '0'
   slotShadow?.classList.remove('dsr-detail-slot-shadow--active')
+  applyRealContentShift(measuredTargets, endDy, topBoundaryY, slotViewportY)
 
   const settledY = PILE_FULL_HEIGHT_PX - maxPileHeightPx
   trackAnim(
@@ -652,7 +732,7 @@ async function runRitual(): Promise<void> {
       { transform: `translate3d(0, ${settledY}px, 0)` },
       { transform: `translate3d(0, ${settledY + 5}px, 0)` }
     ],
-    { delay: 90, duration: Math.max(120, settleMs - 90), easing: DELETE_SHREDDER_EASE_STD }
+    { delay: 85, duration: Math.max(110, settleMs - 85), easing: DELETE_SHREDDER_EASE_STD }
   )
   await waitMs(settleMs, signal)
   if (signal.aborted) return
@@ -680,7 +760,6 @@ function handleSkip(): void {
   } else if (props.apiOutcome === 'success') {
     finishOnce('done')
   } else {
-    // pending：先立刻停止过程动画并等待 API 终态
     const pendingAbort = new AbortController()
     clearRuntime()
     abort = pendingAbort
@@ -689,12 +768,6 @@ function handleSkip(): void {
       finishOnce(outcome === 'failure' ? 'restored' : 'done')
     })
   }
-}
-
-function handleStageClick(event: MouseEvent): void {
-  const target = event.target as HTMLElement | null
-  if (target?.closest('button')) return
-  handleSkip()
 }
 
 function handleKeydown(event: KeyboardEvent): void {
@@ -733,25 +806,27 @@ onBeforeUnmount(() => {
 
 defineExpose({
   focusSkip(): void {
-    rootRef.value?.querySelector<HTMLButtonElement>('.dsr-detail-skip')?.focus()
+    skipRef.value?.focus()
   }
 })
 </script>
 
 <template>
-  <div
-    v-if="active"
-    ref="rootRef"
-    class="dsr-detail-root"
-    data-testid="detail-shredder-ritual"
-    :style="stageStyle"
-    @click="handleStageClick"
-  >
-    <!-- 后唇背板（z=4，位于纸页后方形成真实插缝透视） -->
+  <template v-if="active">
+    <!-- 透明点击跳过遮罩（不遮挡视觉、点击页面任意空白可跳过，位于真实内容下/外） -->
+    <div
+      class="dsr-detail-scrim"
+      data-testid="detail-shredder-ritual"
+      aria-hidden="true"
+      @click="handleSkip"
+    />
+
+    <!-- 后唇背板（z=sticky+8，位于真实内容纸后方，形成真实进纸口插缝透视） -->
     <div
       ref="backDockRef"
       class="dsr-detail-back-dock"
       data-testid="detail-shredder-back-dock"
+      :style="dockBoundsStyle"
       aria-hidden="true"
     >
       <div class="dsr-detail-back-lip">
@@ -759,35 +834,14 @@ defineExpose({
       </div>
     </div>
 
-    <!-- 进纸口裁切罩（z=8，进纸口前唇处 clip-path 精确裁切纸页） -->
-    <div ref="clipMaskRef" class="dsr-detail-clip-mask" aria-hidden="true">
-      <article ref="paperRef" class="dsr-detail-paper" data-testid="detail-shredder-paper">
-        <div class="dsr-detail-paper__head">
-          <h2 class="dsr-detail-paper__title">{{ sheet.title }}</h2>
-          <p v-if="sheet.sourceLabel" class="dsr-detail-paper__meta">{{ sheet.sourceLabel }}</p>
-        </div>
-
-        <div class="dsr-detail-paper__body-card">
-          <p v-for="(block, idx) in sheet.bodyTexts" :key="idx" class="dsr-detail-paper__body">
-            {{ block }}
-          </p>
-        </div>
-
-        <section v-if="sheet.notes.length > 0" class="dsr-detail-paper__notes">
-          <p v-for="(note, idx) in sheet.notes" :key="`n-${idx}`" class="dsr-detail-paper__note">
-            <span v-if="note.time" class="dsr-detail-paper__note-time">{{ note.time }}</span>
-            <span>{{ note.text }}</span>
-          </p>
-        </section>
-      </article>
-    </div>
-
-    <!-- 机头前脸与透明仓（z=12，压住纸页裁切线 + 透明仓落丝 + 细丝簇堆层） -->
+    <!-- 机头前脸与透明仓（z=sticky+12，固定贴在视口底沿，压住真实内容进纸裁切线） -->
     <div
       ref="dockRef"
       class="dsr-detail-dock"
       data-testid="detail-shredder-dock"
+      :style="dockBoundsStyle"
       aria-hidden="true"
+      @click="handleSkip"
     >
       <div ref="chassisRef" class="dsr-detail-chassis">
         <div class="dsr-detail-head">
@@ -829,36 +883,36 @@ defineExpose({
 
     <button
       v-if="showSkip"
+      ref="skipRef"
       type="button"
       class="dsr-detail-skip"
       data-testid="detail-shredder-skip"
+      :style="skipBoundsStyle"
       :title="skipLabel"
       :aria-label="skipLabel"
       @click.stop="handleSkip"
     >
       {{ skipLabel }}
     </button>
-  </div>
+  </template>
 </template>
 
 <style scoped>
-.dsr-detail-root {
+/* 透明交互层：点击页面任意处可跳过，本身零遮挡，真实整页内容完全原样呈现 */
+.dsr-detail-scrim {
   position: fixed;
-  z-index: calc(var(--z-sticky) + 12);
-  pointer-events: auto;
+  inset: 0;
+  z-index: calc(var(--z-sticky) + 11);
+  background: transparent;
   cursor: pointer;
-  overflow: hidden;
-  background: var(--surface);
 }
 
-/* 后唇背板：z=4，位于内容纸后方 */
+/* 后唇背板：z=sticky+8，位于真实详情页内容（sticky+10）后方 */
 .dsr-detail-back-dock {
-  position: absolute;
-  left: var(--space-dsr-dock-x);
-  right: var(--space-dsr-dock-x);
+  position: fixed;
   bottom: var(--space-dsr-back-dock-bottom);
   height: var(--space-dsr-back-dock-h);
-  z-index: calc(var(--z-base) + 4);
+  z-index: calc(var(--z-sticky) + 8);
   pointer-events: none;
   transform: translate3d(0, 204px, 0);
   opacity: 0;
@@ -890,128 +944,14 @@ defineExpose({
   background: var(--dsr-shred-slot-deep);
 }
 
-/* 进纸口裁切罩：z=8 */
-.dsr-detail-clip-mask {
-  position: absolute;
-  inset: 0;
-  z-index: calc(var(--z-base) + 8);
-  padding: var(--space-2xs) var(--space-dsr-dock-x) var(--space-lg);
-  overflow: hidden;
-  pointer-events: none;
-  will-change: clip-path;
-}
-
-/* 整张 sage 纸页（与导出包裹 / 导入拆箱同族） */
-.dsr-detail-paper {
-  position: relative;
-  width: 100%;
-  box-sizing: border-box;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--dsr-kraft-strip) 38%, var(--dsr-strip-bg)) 0%,
-    var(--dsr-strip-bg) 54px,
-    var(--dsr-strip-bg) 100%
-  );
-  padding: var(--space-md) var(--space-indent);
-  display: grid;
-  gap: var(--space-sm);
-  color: var(--on-surface);
-  will-change: transform, opacity;
-}
-
-.dsr-detail-paper::before {
-  content: '';
-  position: absolute;
-  left: var(--space-indent);
-  right: var(--space-indent);
-  top: 0;
-  height: 3px;
-  border-radius: 0 0 var(--radius-xs) var(--radius-xs);
-  background: linear-gradient(
-    to right,
-    var(--accent) 0%,
-    color-mix(in srgb, var(--accent) 45%, var(--dsr-kraft-stroke)) 62%,
-    color-mix(in srgb, var(--dsr-kraft-stroke) 42%, transparent) 100%
-  );
-  opacity: 0.72;
-}
-
-.dsr-detail-paper__head {
-  display: grid;
-  gap: var(--space-dsr-gap-pill);
-}
-
-.dsr-detail-paper__title {
-  margin: 0;
-  font-size: var(--text-title);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--leading-snug);
-  color: var(--on-surface);
-  overflow-wrap: anywhere;
-}
-
-.dsr-detail-paper__meta {
-  margin: 0;
-  font-size: var(--text-meta);
-  line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.dsr-detail-paper__body-card {
-  padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: var(--surface-card);
-  display: grid;
-  gap: var(--space-xs);
-}
-
-.dsr-detail-paper__body {
-  margin: 0;
-  font-size: var(--text-body);
-  line-height: var(--leading-relaxed);
-  color: var(--on-surface);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.dsr-detail-paper__notes {
-  padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius);
-  border: 1px solid color-mix(in srgb, var(--dsr-kraft-stroke) 36%, var(--border));
-  background: var(--dsr-kraft-strip);
-  display: grid;
-  gap: var(--space-xs);
-}
-
-.dsr-detail-paper__note {
-  margin: 0;
-  display: grid;
-  gap: var(--space-2xs);
-  font-size: var(--text-meta);
-  line-height: var(--leading-relaxed);
-  color: var(--dsr-kraft-ink);
-}
-
-.dsr-detail-paper__note-time {
-  font-size: var(--text-dsr-ink);
-  color: var(--on-surface-muted);
-}
-
-/* 机头前脸与透明仓：z=12，压住纸页裁切线 */
+/* 机头前脸与透明仓：z=sticky+12，固定在视口底沿，压住真实内容进纸裁切线 */
 .dsr-detail-dock {
-  position: absolute;
-  left: var(--space-dsr-dock-x);
-  right: var(--space-dsr-dock-x);
+  position: fixed;
   bottom: 0;
   height: var(--space-dsr-dock-h);
-  z-index: calc(var(--z-base) + 12);
-  pointer-events: none;
+  z-index: calc(var(--z-sticky) + 12);
+  pointer-events: auto;
+  cursor: pointer;
   transform: translate3d(0, 204px, 0);
   opacity: 0;
   will-change: transform, opacity;
@@ -1046,7 +986,7 @@ defineExpose({
   padding: 0 var(--space-md);
 }
 
-/* 进纸口接触阴影：紧贴纸张插入机口前唇上方的 10px 柔暗咬合影 */
+/* 进纸口接触阴影：紧贴真实内容插入机口前唇上方的 10px 柔暗咬合影 */
 .dsr-detail-slot-shadow {
   position: absolute;
   left: var(--space-md);
@@ -1185,10 +1125,8 @@ defineExpose({
 
 .dsr-detail-skip {
   pointer-events: auto;
-  position: absolute;
-  top: var(--space-xs);
-  right: var(--space-sm);
-  z-index: calc(var(--z-base) + 16);
+  position: fixed;
+  z-index: calc(var(--z-sticky) + 16);
   border: 1px solid var(--border);
   background: var(--surface-card);
   color: var(--on-surface);

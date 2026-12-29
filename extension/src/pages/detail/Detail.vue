@@ -767,10 +767,7 @@ onMounted(() => {
 
         <!-- 摘录改版页头：大标题=摘录标题；删除居右；二级信息单行缺项不占位 -->
         <template v-if="showExcerptPageHeader">
-          <div
-            class="detail-header-title-row"
-            :class="{ 'detail-header-content--shredding': shredActive }"
-          >
+          <div class="detail-header-title-row">
             <template v-if="viewState === 'ready' && titleEditing && isManualExcerpt">
               <AppInput
                 :id="titleEditInputId"
@@ -824,7 +821,10 @@ onMounted(() => {
                 <template v-else>{{ excerptHeaderTitle || '\u00a0' }}</template>
               </h1>
             </template>
-            <div class="detail-title-actions">
+            <div
+              class="detail-title-actions"
+              :class="{ 'detail-title-actions--shredding': shredActive }"
+            >
               <AppIconButton
                 v-if="viewState === 'ready' && isManualExcerpt && !titleEditing"
                 type="button"
@@ -856,7 +856,6 @@ onMounted(() => {
           <p
             v-if="viewState === 'ready' && excerpt"
             class="detail-header-meta"
-            :class="{ 'detail-header-content--shredding': shredActive }"
             :aria-label="t('detail_header_meta_aria')"
           >
             <MemoryTypeIcon
@@ -1337,6 +1336,8 @@ onMounted(() => {
 }
 
 .detail-chrome-header {
+  position: relative;
+  z-index: calc(var(--z-sticky) + 14);
   margin-bottom: var(--space-2xs);
 }
 
@@ -1353,9 +1354,15 @@ onMounted(() => {
   margin: 0 auto;
 }
 
-.detail-article--shredding,
-.detail-header-content--shredding {
-  visibility: hidden;
+/* 碎纸全程真实整页内容保持可见、零偏移零缩放，仅禁交互并淡出右上操作钮 */
+.detail-article--shredding {
+  pointer-events: none;
+}
+
+.detail-title-actions--shredding {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-duration-fast) var(--motion-easing-standard);
 }
 
 .detail-deleted-empty:focus {
@@ -1383,6 +1390,8 @@ onMounted(() => {
 }
 
 .detail-back {
+  position: relative;
+  z-index: calc(var(--z-sticky) + 14);
   margin: 0 0 var(--space-xs);
 }
 

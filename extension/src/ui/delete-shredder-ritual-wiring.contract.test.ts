@@ -25,7 +25,7 @@ const zh = JSON.parse(
 ) as Record<string, { message?: string }>
 
 describe('delete-shredder-ritual UI 接线契约', () => {
-  it('Vault / Detail 接入判定、防重拉门控与双标题防穿帮', () => {
+  it('Vault / Detail 接入判定、防重拉门控与详情真实内容零隐藏', () => {
     expect(vault).toContain('runVaultDeleteShredder')
     expect(vault).toContain('delete-shredder-vault-orchestrate')
     expect(vault).toContain('markVaultShredFailed')
@@ -38,7 +38,8 @@ describe('delete-shredder-ritual UI 接线契约', () => {
     expect(detail).toContain("shredApiOutcome.value = 'failure'")
     expect(detail).toContain('finishShredRestored')
     expect(detail).toContain('detail_delete_confirm_notes')
-    expect(detail).toContain('detail-header-content--shredding')
+    expect(detail).toContain('detail-title-actions--shredding')
+    expect(detail).not.toMatch(/\.detail-article--shredding\s*\{[^}]*visibility:\s*hidden/)
   })
 
   it('确认文案不可恢复口径（中英）', () => {

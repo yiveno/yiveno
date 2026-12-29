@@ -1,10 +1,10 @@
 /**
- * 详情碎纸机仪式组件定向测：
+ * 详情碎纸机仪式组件定向测（定版：真实内容零偏移零缩放直接喂入）：
  * - 批注先喂、标题最后分段顺序；
- * - 中帧三明治结构（后唇 + 纸页裁切罩 + 机头前脸 + 透明仓 + 细丝簇堆层）挂载可见；
- * - 全宽 4 相位生成多根 7–9px 真实文本细丝（非单根牙签）且 opacity 恒 1；
- * - API 失败停喂回升并 emit('restored')；
- * - 动画关直达终态（零过程动画）；跳过立即可用。
+ * - 碎纸全程真实内容零偏移（起点 dy=0）零缩放（无 scale），不替换假卡片；
+ * - 碎纸机从底部弹出停稳后，真实内容匀速向下移动并精确 clip-path 裁切，全宽 4 相位切出 7–9px 细丝；
+ * - API 失败停喂、真实内容滚回原位恢复并 emit('restored')；
+ * - 动画关 / RM 直达终态（零过程动画）；跳过立即可用。
  */
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -33,6 +33,47 @@ function createInstantAnim(delayMs = 10): Animation {
   return anim
 }
 
+function mountRealDetailContent(): {
+  reading: HTMLElement
+  titleRow: HTMLElement
+  meta: HTMLElement
+  article: HTMLElement
+} {
+  const reading = document.createElement('div')
+  reading.className = 'detail-reading'
+  Object.defineProperty(reading, 'getBoundingClientRect', {
+    value: () => ({ top: 60, bottom: 560, left: 120, right: 640, width: 520, height: 500 })
+  })
+
+  const back = document.createElement('button')
+  back.className = 'detail-back'
+  Object.defineProperty(back, 'getBoundingClientRect', {
+    value: () => ({ top: 60, bottom: 96, left: 120, right: 156, width: 36, height: 36 })
+  })
+
+  const titleRow = document.createElement('div')
+  titleRow.className = 'detail-header-title-row'
+  Object.defineProperty(titleRow, 'getBoundingClientRect', {
+    value: () => ({ top: 108, bottom: 148, left: 120, right: 640, width: 520, height: 40 })
+  })
+
+  const meta = document.createElement('p')
+  meta.className = 'detail-header-meta'
+  Object.defineProperty(meta, 'getBoundingClientRect', {
+    value: () => ({ top: 152, bottom: 174, left: 120, right: 640, width: 520, height: 22 })
+  })
+
+  const article = document.createElement('article')
+  article.className = 'detail-article'
+  Object.defineProperty(article, 'getBoundingClientRect', {
+    value: () => ({ top: 188, bottom: 540, left: 120, right: 640, width: 520, height: 352 })
+  })
+
+  reading.append(back, titleRow, meta, article)
+  document.body.appendChild(reading)
+  return { reading, titleRow, meta, article }
+}
+
 const SAMPLE_SHEET = {
   title: '详情页最终压轴标题',
   sourceLabel: '2 小时前 · 划重点 · yiveno.com',
@@ -47,7 +88,8 @@ describe('DetailShredderRitual', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     interfaceAnimationEnabled.mockReturnValue(true)
-    // 让纸条动画（200ms+）在喂纸中帧仍可见，机子弹起/咬合则快进完成
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 680 })
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 960 })
     Element.prototype.animate = vi.fn(function animate(
       this: Element,
       _kf: Keyframe[] | PropertyIndexedKeyframes | null,
@@ -87,7 +129,8 @@ describe('DetailShredderRitual', () => {
     expect(bands[bands.length - 1]?.text).toBe('详情页最终压轴标题')
   })
 
-  it('动画开 + API 成功：中帧三明治与全宽细丝挂载可见，结束清零活 DOM 并 emit done', async () => {
+  it('直接驱动真实内容零偏移零缩放喂入；全宽多根细丝可见；结束清零活 DOM 并 emit done', async () => {
+    const { titleRow, article } = mountRealDetailContent()
     const wrapper = mount(DetailShredderRitual, {
       props: {
         active: true,
@@ -98,15 +141,21 @@ describe('DetailShredderRitual', () => {
       }
     })
 
-    await vi.advanceTimersByTimeAsync(120)
-
-    expect(wrapper.find('[data-testid="detail-shredder-ritual"]').exists()).toBe(true)
+    // 1) 机子弹起瞬间：真实内容零偏移、零缩放，不渲染任何假代理卡片
+    await vi.advanceTimersByTimeAsync(5)
+    expect(wrapper.find('[data-testid="detail-shredder-paper"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="detail-shredder-back-dock"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="detail-shredder-paper"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="detail-shredder-dock"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="detail-shredder-pile"]').exists()).toBe(true)
+    expect(titleRow.style.transform).toBe('')
+    expect(article.style.transform).toBe('')
 
-    // 推进到喂纸中段：验证每波全宽多根细丝（>1 根，非单根牙签）且宽 7–9px、opacity 恒 1
+    // 2) 推进到喂纸中段：真实内容仅做纯竖直 translate3d(0px, dy, 0)（零缩放、零横移）+ clip-path 裁切
+    await vi.advanceTimersByTimeAsync(220)
+    expect(titleRow.style.transform).toMatch(/^translate3d\(0px, \d+(\.\d+)?px, 0\)$/)
+    expect(article.style.transform).not.toMatch(/scale|skew|rotate/i)
+    expect(article.style.clipPath).toMatch(/^inset\(/)
+
     const chamber = wrapper.find('[data-testid="detail-shredder-chamber"]').element as HTMLElement
     const midStrips = Array.from(chamber.querySelectorAll<HTMLElement>('.dsr-shred-strip'))
     expect(midStrips.length).toBeGreaterThan(5)
@@ -116,20 +165,18 @@ describe('DetailShredderRitual', () => {
       expect(w).toBeLessThanOrEqual(9)
       expect(s.style.opacity).toBe('1')
     }
-    // 真实文本切片（批注先喂）
     expect(midStrips[0]?.textContent).toContain('批注')
 
-    // 推进完整流程结束
+    // 3) 推进至结束：活 DOM 归零并发出 done
     await vi.advanceTimersByTimeAsync(2200)
-
     expect(wrapper.emitted('done')?.length).toBe(1)
     expect(wrapper.emitted('restored')).toBeUndefined()
-    // 结束后仓内不残留活 DOM
     expect(chamber.children.length).toBe(0)
     wrapper.unmount()
   })
 
-  it('API 失败：停喂回升复原并 emit restored，绝不假碎 done', async () => {
+  it('API 失败：停喂、真实内容滚回原位恢复内联样式并 emit restored', async () => {
+    const { titleRow, article } = mountRealDetailContent()
     const wrapper = mount(DetailShredderRitual, {
       props: {
         active: true,
@@ -143,11 +190,17 @@ describe('DetailShredderRitual', () => {
     await vi.advanceTimersByTimeAsync(2200)
     expect(wrapper.emitted('restored')?.length).toBe(1)
     expect(wrapper.emitted('done')).toBeUndefined()
+    // 真实内容已完整复原回原位（零残留位移与裁切）
+    expect(titleRow.style.transform).toBe('')
+    expect(titleRow.style.clipPath).toBe('')
+    expect(article.style.transform).toBe('')
+    expect(article.style.clipPath).toBe('')
     wrapper.unmount()
   })
 
   it('动画关 / RM：直达终态，不触发过程动画', async () => {
     interfaceAnimationEnabled.mockReturnValue(false)
+    mountRealDetailContent()
     const wrapper = mount(DetailShredderRitual, {
       props: {
         active: true,
@@ -165,6 +218,7 @@ describe('DetailShredderRitual', () => {
   })
 
   it('点击跳过：立刻收尾并触发 skip + done', async () => {
+    mountRealDetailContent()
     const wrapper = mount(DetailShredderRitual, {
       props: {
         active: true,

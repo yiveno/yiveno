@@ -55,10 +55,12 @@ describe('delete-shredder-ritual 契约（共享层）', () => {
     expect(listPlay).toMatch(/appendChild\(portal\)[\s\S]*?startDelay/)
   })
 
-  it('详情仪式：固定视口锚定 + 三明治进纸口 + 4 相位全宽切丝 + 堆层 + failure → restored', () => {
+  it('详情仪式：真实内容零偏移零缩放直接喂入 + 底部固定三明治进纸口 + 4 相位全宽切丝 + 堆层 + failure → restored', () => {
     expect(detailRitual).toContain('position: fixed')
+    expect(detailRitual).toContain('resolveRealContentTargets')
+    expect(detailRitual).toContain('applyRealContentShift')
+    expect(detailRitual).not.toContain('dsr-detail-paper-proxy')
     expect(detailRitual).toContain('dsr-detail-back-dock')
-    expect(detailRitual).toContain('dsr-detail-clip-mask')
     expect(detailRitual).toContain('dsr-detail-pile-layer')
     expect(detailRitual).toContain('for (let col = phaseSlot; col < colCount; col += 4)')
     expect(detailRitual).toContain("emit('restored')")
