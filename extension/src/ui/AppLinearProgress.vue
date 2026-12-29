@@ -3,6 +3,7 @@
  * 自研线性进度条：仅真实计数进度或静态占比。
  * 未知时长加载走 AppSpinner / AppSkeleton；value 必填（0–1）。
  * 条高走 --progress-height；确定态检查点滑动 + 可选流光（进行中）。
+ * 可选 infoLabel：antd 线形内嵌百分比——叠在条内左对齐，不裁进填充段。
  */
 import { computed } from 'vue'
 
@@ -30,6 +31,10 @@ const props = withDefaults(
      * 命名不用 shimmer：G-1 禁自建骨架 shimmer 关键帧；进度流光走独立标识。
      */
     sheen?: boolean | undefined
+    /**
+     * 条内进度文案（如剩余占比「88%」）；有值则叠层显示，不改变 value 语义。
+     */
+    infoLabel?: string | undefined
   }>(),
   {
     tone: 'accent',
@@ -38,23 +43,27 @@ const props = withDefaults(
   }
 )
 
-/** 电池色谱：value=1 → accent；value=0 → danger；中间 color-mix。 */
-const batteryToneStyle = computed(() => {
-  if (props.spectrum !== 'battery') {
-    return undefined
-  }
-  const ratio = Number.isFinite(props.value) ? Math.min(1, Math.max(0, props.value)) : 0
-  const dangerPct = Math.round((1 - ratio) * 100)
-  return {
-    '--app-linear-progress-tone': `color-mix(in srgb, var(--danger) ${dangerPct}%, var(--accent))`
-  }
-})
-
 const clampedRatio = computed(() => {
   if (!Number.isFinite(props.value)) {
     return 0
   }
   return Math.min(1, Math.max(0, props.value))
+})
+
+/**
+ * 根样式变量：进度比（供条内反白 clip）+ 电池色谱 tone。
+ * ratio 始终写出，info 双层字依赖 `--app-linear-progress-ratio`。
+ */
+const rootStyle = computed(() => {
+  const style: Record<string, string> = {
+    '--app-linear-progress-ratio': String(clampedRatio.value)
+  }
+  if (props.spectrum === 'battery') {
+    const dangerPct = Math.round((1 - clampedRatio.value) * 100)
+    style['--app-linear-progress-tone'] =
+      `color-mix(in srgb, var(--danger) ${dangerPct}%, var(--accent))`
+  }
+  return style
 })
 
 /** 斜纹流光：未满格且父声明进行中。 */
@@ -64,6 +73,11 @@ const showSheen = computed(() => {
   }
   return clampedRatio.value < 1
 })
+
+const showInfo = computed(() => {
+  const label = props.infoLabel
+  return typeof label === 'string' && label.trim().length > 0
+})
 </script>
 
 <template>
@@ -72,9 +86,10 @@ const showSheen = computed(() => {
     :class="{
       'app-linear-progress--warning': spectrum !== 'battery' && tone === 'warning',
       'app-linear-progress--danger': spectrum !== 'battery' && tone === 'danger',
-      'app-linear-progress--sheen': showSheen
+      'app-linear-progress--sheen': showSheen,
+      'app-linear-progress--info': showInfo
     }"
-    :style="batteryToneStyle"
+    :style="rootStyle"
     role="progressbar"
     :aria-label="ariaLabel"
     :aria-valuemin="0"
@@ -84,6 +99,15 @@ const showSheen = computed(() => {
     :data-spectrum="spectrum === 'battery' ? 'battery' : undefined"
   >
     <div class="app-linear-progress__bar" :style="{ transform: `scaleX(${clampedRatio})` }" />
+    <!-- 底字可读轨面；反白层 clip 到填充宽（不随 scaleX 压扁字形） -->
+    <template v-if="showInfo">
+      <span class="app-linear-progress__info" aria-hidden="true">{{ infoLabel }}</span>
+      <span
+        class="app-linear-progress__info app-linear-progress__info--invert"
+        aria-hidden="true"
+        >{{ infoLabel }}</span
+      >
+    </template>
   </div>
 </template>
 
@@ -121,6 +145,32 @@ const showSheen = computed(() => {
   /* 检查点跳变：scaleX 合成层过渡，避免 width 触发布局 */
   transition: transform var(--motion-duration-medium) var(--motion-easing-standard);
   overflow: hidden;
+}
+
+.app-linear-progress__info {
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--z-base) + 1);
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  padding-inline: var(--space-xs);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-medium);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+
+  /* 轨面底字：未填充段可读 */
+  color: var(--on-surface-muted);
+}
+
+/** 填充段反白：白字 + 右侧按剩余未填比例裁切 */
+.app-linear-progress__info--invert {
+  z-index: calc(var(--z-base) + 2);
+  color: var(--pro-on-soft);
+  clip-path: inset(0 calc((1 - var(--app-linear-progress-ratio)) * 100%) 0 0);
 }
 
 /* 进行中斜纹流光：伪元素 translateX，不改 width/触发布局 */

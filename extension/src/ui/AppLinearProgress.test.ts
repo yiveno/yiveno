@@ -12,11 +12,24 @@ const brandCss = readFileSync(
 )
 
 describe('AppLinearProgress 样式契约（G1）', () => {
-  it('条高走 --progress-height；brand token 为 6px', () => {
-    expect(brandCss).toMatch(/--progress-height:\s*6px/)
+  it('条高走 --progress-height；brand token 为 16px', () => {
+    expect(brandCss).toMatch(/--progress-height:\s*16px/)
     expect(brandCss).toMatch(/--progress-inline-max-width:\s*200px/)
     expect(source).toContain('height: var(--progress-height)')
     expect(source).not.toMatch(/height:\s*4px/)
+    expect(source).not.toMatch(/height:\s*6px/)
+  })
+
+  it('可选 infoLabel：条内叠层文案；填充段反白 clip', () => {
+    expect(source).toContain('infoLabel?: string')
+    expect(source).toContain('app-linear-progress__info')
+    expect(source).toContain('app-linear-progress--info')
+    expect(source).toContain('app-linear-progress__info--invert')
+    expect(source).toContain('--app-linear-progress-ratio')
+    expect(source).toContain(
+      'clip-path: inset(0 calc((1 - var(--app-linear-progress-ratio)) * 100%) 0 0)'
+    )
+    expect(source).toContain('v-if="showInfo"')
   })
 
   it('确定态 scaleX 过渡用中时长 + 标准缓动', () => {

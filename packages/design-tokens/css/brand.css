@@ -203,8 +203,8 @@
   /* 官网 Nav 别名（site-critical / LanguageSwitcher） */
   --z-nav: var(--z-sticky);
 
-  /* ── Progress（AppLinearProgress 默认条高；额度条等可局部覆盖） ── */
-  --progress-height: 6px;
+  /* ── Progress（AppLinearProgress 默认条高；可内嵌 infoLabel） ── */
+  --progress-height: 16px;
   /** 同步状态行内联进度条最大宽度 */
   --progress-inline-max-width: 200px;
 

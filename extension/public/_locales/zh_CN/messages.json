@@ -1683,25 +1683,6 @@
   "settings_usage_plan_free_price": {
     "message": "Free · 每月 $0"
   },
-  "settings_usage_plan_pro_price_hint": {
-    "message": "Pro 为每月 $7.99 或每年 $59.99"
-  },
-  "settings_usage_plan_pro_price_month": {
-    "message": "Pro · $PRICE$ / 月",
-    "placeholders": {
-      "PRICE": {
-        "content": "$1"
-      }
-    }
-  },
-  "settings_usage_plan_pro_price_year": {
-    "message": "Pro · $PRICE$ / 年",
-    "placeholders": {
-      "PRICE": {
-        "content": "$1"
-      }
-    }
-  },
   "settings_usage_plan_renews": {
     "message": "续订日 $DATE$",
     "placeholders": {
@@ -1723,14 +1704,6 @@
   },
   "settings_usage_quota_scope": {
     "message": "云端线索帮助调用会计入额度；本机找东西和重点本查找不计。"
-  },
-  "settings_usage_quota_resets": {
-    "message": "重置日 $DATE$",
-    "placeholders": {
-      "DATE": {
-        "content": "$1"
-      }
-    }
   },
   "settings_usage_vault": {
     "message": "重点本资产"
@@ -2227,16 +2200,13 @@
     "message": "云端线索帮助额度"
   },
   "settings_quota_meter_month": {
-    "message": "本月已用 $USED$ / $LIMIT$，剩余 $REMAINING$",
+    "message": "本月已用 $USED$ / $LIMIT$",
     "placeholders": {
       "USED": {
         "content": "$1"
       },
       "LIMIT": {
         "content": "$2"
-      },
-      "REMAINING": {
-        "content": "$3"
       }
     }
   },
@@ -2252,16 +2222,13 @@
     }
   },
   "settings_quota_meter_trial": {
-    "message": "试用额度已用 $USED$ / $LIMIT$，剩余 $REMAINING$",
+    "message": "试用额度已用 $USED$ / $LIMIT$",
     "placeholders": {
       "USED": {
         "content": "$1"
       },
       "LIMIT": {
         "content": "$2"
-      },
-      "REMAINING": {
-        "content": "$3"
       }
     }
   },
@@ -6132,6 +6099,9 @@
   "export_parcel_ritual_sealed_badge": {
     "message": "已封箱"
   },
+  "export_parcel_ritual_valuable_tag": {
+    "message": "贵重物品"
+  },
   "export_parcel_ritual_from_label": {
     "message": "寄件"
   },
@@ -6229,9 +6199,6 @@
   },
   "getting_started_region_note": {
     "message": "当前面向美国与加拿大（不含魁北克）开放，不支持中国大陆。"
-  },
-  "settings_usage_plan_boundary": {
-    "message": "免费版在这台设备上完整跑通整个循环。Pro 增加云同步、备份和更大空间——不是更聪明的找回。"
   },
   "settings_help_region_note": {
     "message": "当前面向美国与加拿大（不含魁北克）开放，不支持中国大陆。"

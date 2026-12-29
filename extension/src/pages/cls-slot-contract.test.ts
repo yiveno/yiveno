@@ -199,16 +199,18 @@ describe('CLS 槽 · Settings DEF-03~09', () => {
     expect(css).toMatch(/\.settings-value-slot__line--short\s*\{[^}]*min-width:/)
   })
 
-  it('DEF-06：配额 pending 进 quota-meter 同结构；空重置行不挂载', () => {
+  it('DEF-06：配额 pending 进 quota-meter 同结构；Pro 周期日行条件挂载', () => {
     const vue = readSrc('settings/SettingsSectionPanels.vue')
-    // pending 骨架须在 settings-quota-meter 内（条+主文案同行）
+    // pending 骨架须在 settings-quota-meter 内（通栏条 + 文案槽）
     expect(vue).toMatch(
       /!authStateKnown[\s\S]*?settings-quota-meter[\s\S]*?settings-quota-meter__row/
     )
-    // 重置行：有文案或 loading 才挂；禁恒挂空 div
+    // 周期日行：showSubscriptionPeriodFooter 才挂；禁恒挂空 div / 重置日
     expect(vue).toMatch(
-      /v-if="[^"]*(quotaResetsAtLabel|hostedQuotaState)[^"]*"[\s\S]*?settings-field-row--quota-reset/
+      /v-if="showSubscriptionPeriodFooter"[\s\S]*?settings-field-row--quota-reset/
     )
+    expect(vue).not.toContain('settings_usage_quota_resets')
+    expect(vue).not.toContain('quotaResetsAtLabel')
   })
 
   it('DEF-07：同步区无卸载提示卡；Pro 提示走开关 tooltip', () => {

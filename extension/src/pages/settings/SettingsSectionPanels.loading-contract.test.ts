@@ -292,7 +292,7 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     await nextTick()
 
     expect(root.textContent).not.toContain('account_identity_trial')
-    expect(root.querySelector('.settings-value-slot__line')).toBeTruthy()
+    expect(root.querySelector('.app-account-identity-chip--pending')).toBeTruthy()
     expect(root.querySelector('.app-skeleton')).toBeNull()
   })
 

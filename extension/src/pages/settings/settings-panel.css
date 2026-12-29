@@ -58,12 +58,15 @@
   flex-shrink: 0;
 }
 
-/** 套餐行档位纯文案（非身份签）；min-width 对齐档位字槽，pending/unknown 不塌 */
+/**
+ * 套餐行档位身份签槽；min-height 对齐 CTA 40px，
+ * Pro 无 hint 时签与「管理套餐」垂直居中对齐。
+ */
 .settings-plan-tier-label {
   display: inline-flex;
   align-items: center;
   min-width: 3.5rem;
-  min-height: calc(var(--text-meta) * var(--leading-snug));
+  min-height: 40px;
   font-size: var(--text-meta);
   font-weight: var(--font-weight-medium);
   line-height: var(--leading-snug);
@@ -450,11 +453,11 @@ button.settings-privacy-banner__link {
 
 /** 加载态 aria 文案：视觉隐藏，保留读屏 */
 
-/** 异步数值位同几何占位（无 shimmer；到达只填充；条几何对齐剩余量指示器 8px×5.5rem） */
+/** 异步数值位同几何占位（无 shimmer；到达只填充；条高对齐 --progress-height） */
 .settings-value-slot__bar {
   display: block;
-  width: 5.5rem;
-  height: 8px;
+  width: 100%;
+  height: var(--progress-height);
   border-radius: var(--radius-full);
   background: var(--surface-2);
 }
@@ -702,34 +705,27 @@ button.settings-privacy-banner__link {
 
 /**
  * 额度条块（剩余量电池语义）：与字段行同左右内边距，不贴卡边；
- * 同行 = 短粗条 + 已用/剩余文案；其下今日次行 / 告警。
- * 条高 4px→8px；条长由 100% 改为固定 5.5rem。
+ * 上行 = 通栏增高进度条（可内嵌剩余占比）；其下已用文案 / 今日 / 告警。
  */
 .settings-quota-meter {
   display: grid;
   gap: var(--space-xs);
-  min-height: calc(8px + (var(--text-meta) * var(--leading-snug)));
+  min-height: calc(var(--progress-height) + (var(--text-meta) * var(--leading-snug)));
   padding: var(--space-sm) var(--space-md);
 }
 
 .settings-quota-meter__row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-sm);
   min-width: 0;
 }
 
 .settings-quota-meter__bar {
-  flex: 0 0 auto;
-
-  /* 条长缩短：改前 100% 卡宽 → 改后 5.5rem */
-  width: 5.5rem;
-}
-
-/* 条高增加：改前 AppLinearProgress 默认 4px → 改后 8px（纯 CSS 文件；勿 :deep） */
-.settings-quota-meter .settings-quota-meter__bar {
-  height: 8px;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
 }
 
 .settings-quota-meter__scope {
@@ -743,7 +739,6 @@ button.settings-privacy-banner__link {
 
 .settings-quota-meter__stats {
   display: grid;
-  flex: 1 1 12rem;
   gap: var(--space-2xs);
   min-width: 0;
 }
