@@ -1,0 +1,209 @@
+/**
+ * 删除碎纸仪式结构样式（列表行槽 + 详情细丝）。
+ * 色值只走 --dsr-* / 产品 token；运动属性仅 transform/opacity/clip-path。
+ */
+
+.dsr-vault-slot {
+  position: relative;
+}
+
+.dsr-vault-slot--shredding {
+  pointer-events: none;
+}
+
+.dsr-row-cutlines {
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--z-base) + 4);
+  pointer-events: none;
+  will-change: clip-path, opacity;
+}
+
+.dsr-row-cutlines svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.dsr-row-strips {
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--z-base) + 5);
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+}
+
+.dsr-fold-strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  background: var(--dsr-strip-paper);
+  border-left: 0.5px solid color-mix(in srgb, var(--dsr-strip-seam) 62%, transparent);
+  border-right: 0.6px solid var(--dsr-strip-seam);
+  border-bottom: 0.6px solid var(--dsr-strip-seam);
+  transform-origin: center top;
+  contain: layout style paint;
+  will-change: transform;
+  opacity: 1;
+}
+
+.dsr-fold-strip--bookmark {
+  background: var(--dsr-strip-paper-kraft);
+}
+
+.dsr-fold-strip__curl {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    var(--dsr-strip-curl-shade) 0%,
+    transparent 26%,
+    var(--dsr-strip-curl-glint) 54%,
+    var(--dsr-strip-curl-shade) 100%
+  );
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.dsr-row-pile-floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--space-dsr-pile-h);
+  z-index: calc(var(--z-base) + 6);
+  background: linear-gradient(to top, var(--dsr-strip-pile-shadow), transparent);
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.dsr-fold-strip__print {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: var(--space-dsr-print-y) var(--space-dsr-print-x) var(--space-dsr-print-y-lo)
+    var(--space-dsr-print-x-rail);
+  display: grid;
+  gap: var(--space-dsr-gap-tight);
+  pointer-events: none;
+  color: var(--on-surface);
+  box-sizing: border-box;
+}
+
+.dsr-fold-strip__rail {
+  position: absolute;
+  left: 0;
+  top: var(--space-dsr-rail-inset);
+  bottom: var(--space-dsr-rail-inset);
+  width: 3px;
+  border-radius: var(--radius-xs);
+  background: var(--accent);
+  opacity: 0.45;
+}
+
+.dsr-fold-strip__top {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-dsr-gap-pill);
+  min-width: 0;
+}
+
+.dsr-fold-strip__pill {
+  flex: none;
+  font-size: var(--text-dsr-micro);
+  font-weight: 600;
+  color: var(--on-surface-muted);
+}
+
+.dsr-fold-strip__title {
+  margin: 0;
+  font-size: var(--text-meta);
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.dsr-fold-strip__excerpt {
+  margin: 0;
+  font-size: var(--text-caption);
+  line-height: 1.35;
+  color: var(--on-surface-muted);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.dsr-fold-strip__footer {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  font-size: var(--text-dsr-ink);
+  color: var(--on-surface-muted);
+  white-space: nowrap;
+}
+
+.dsr-row-failed {
+  outline: 1.5px solid var(--dsr-fail-outline);
+  outline-offset: -1px;
+  background: var(--dsr-fail-bg);
+  border-radius: var(--radius-lg);
+}
+
+.dsr-shred-strip {
+  position: absolute;
+  top: 0;
+  overflow: hidden;
+  background: var(--dsr-strip-bg);
+  border: 0.55px solid var(--dsr-strip-edge);
+  border-radius: 0.7px;
+  opacity: 1;
+  will-change: transform;
+  pointer-events: none;
+  contain: layout style paint;
+}
+
+.dsr-shred-strip--alt {
+  background: var(--dsr-strip-bg-alt);
+}
+
+.dsr-shred-strip--kraft {
+  background: var(--dsr-kraft-strip);
+  border-color: color-mix(in srgb, var(--dsr-kraft-stroke) 40%, transparent);
+}
+
+.dsr-shred-strip__ink {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: var(--space-dsr-gap-tight) 0;
+  font-size: var(--text-dsr-ink);
+  line-height: 1.35;
+  color: var(--dsr-strip-ink);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.dsr-shred-strip__ink--title {
+  font-weight: 600;
+  font-size: var(--text-caption);
+}
+
+.dsr-shred-strip__ink--meta {
+  color: var(--dsr-strip-ink-muted);
+  font-size: var(--text-dsr-micro);
+}
+
+.dsr-shred-strip__ink--note {
+  color: var(--dsr-kraft-ink);
+  font-size: var(--text-dsr-ink-note);
+}
+
+.dsr-shred-strip__ink--body {
+  color: var(--dsr-strip-ink);
+}

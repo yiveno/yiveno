@@ -1,0 +1,57 @@
+/**
+ * 删除碎纸仪式契约（共享层）：判定入口、失败不碎编排、纸条参数、真实文本切片。
+ * Vault.vue / Detail.vue / locales 接线断言见同目录 wiring 测（随 UI 面合入）。
+ */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+import { describe, expect, it } from 'vitest'
+
+const physics = readFileSync(
+  resolve(import.meta.dirname, 'delete-shredder-ritual-physics.ts'),
+  'utf8'
+)
+const listPlay = readFileSync(resolve(import.meta.dirname, 'delete-shredder-list-play.ts'), 'utf8')
+const detailPlay = readFileSync(
+  resolve(import.meta.dirname, 'delete-shredder-detail-play.ts'),
+  'utf8'
+)
+const orchestrate = readFileSync(
+  resolve(import.meta.dirname, 'delete-shredder-vault-orchestrate.ts'),
+  'utf8'
+)
+const detailRitual = readFileSync(resolve(import.meta.dirname, 'DetailShredderRitual.vue'), 'utf8')
+
+describe('delete-shredder-ritual 契约（共享层）', () => {
+  it('判定入口统一走 interfaceAnimationEnabled()', () => {
+    expect(orchestrate).toContain('interfaceAnimationEnabled()')
+    expect(detailRitual).toContain('interfaceAnimationEnabled()')
+  })
+
+  it('列表编排：API 失败 markFailed 不 play；屏外不演', () => {
+    expect(orchestrate).toContain("outcome === 'fail'")
+    expect(orchestrate).toContain('markFailed')
+    expect(orchestrate).toContain('isListRowInScrollView')
+    expect(orchestrate).toContain('playListRowShred')
+    expect(orchestrate).toMatch(/if \(outcome === 'fail'\)[\s\S]*?continue/)
+  })
+
+  it('详情仪式：failure → restored；禁止假碎完成', () => {
+    expect(detailRitual).toContain("emit('restored')")
+    expect(detailRitual).toContain("emit('done')")
+    expect(detailRitual).toContain("finalOutcome === 'failure'")
+  })
+
+  it('纸条参数上限与真实文本切片（禁重复拼接）', () => {
+    expect(physics).toContain('STRIP_TARGET_WIDTH_PX = 8.2')
+    expect(physics).toContain('LIST_STRIP_STAGGER_STEP_MS = 28')
+    expect(physics).toContain('STRIP_OPACITY_LOCKED = 1')
+    expect(physics).toContain('DETAIL_STRIP_MAX_ROT_DEG = 1.8')
+    expect(physics).toContain('DETAIL_STRIP_MAX_DRIFT_PX = 1.8')
+    expect(physics).toContain('LIST_BATCH_TOTAL_CAP_MS = 2500')
+    expect(physics).toContain('DETAIL_LONG_TOTAL_CAP_MS = 1800')
+    expect(listPlay).toContain('禁止重复拼接')
+    expect(detailPlay).toContain('禁止重复拼接')
+    expect(detailPlay).not.toMatch(/\$\{band\.text\}.*\$\{band\.text\}/)
+  })
+})

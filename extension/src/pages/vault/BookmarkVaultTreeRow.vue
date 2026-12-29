@@ -287,6 +287,7 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
       row.kind === 'bookmark' ? 'tree-row--bookmark' : 'tree-row--folder',
       { 'tree-row--hover-active': hoverFocusActive === true }
     ]"
+    :data-memory-item-id="row.kind === 'bookmark' ? row.memoryItemId : undefined"
     :interestfor="rowInterestFor"
     :style="rowStyle"
     @focus="onTreeRowFocus"

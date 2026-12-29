@@ -20,6 +20,7 @@ const TOKEN_SOURCE_FILES = [
   'packages/design-tokens/css/variables.css',
   'packages/design-tokens/css/motion.css',
   'packages/design-tokens/css/parcel.css',
+  'packages/design-tokens/css/delete-shredder.css',
   'extension/src/styles/extension-ui.css'
 ]
 

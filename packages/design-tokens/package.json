@@ -75,6 +75,12 @@
       "import": "./css/parcel.css",
       "require": "./css/parcel.css",
       "default": "./css/parcel.css"
+    },
+    "./css/delete-shredder.css": {
+      "style": "./css/delete-shredder.css",
+      "import": "./css/delete-shredder.css",
+      "require": "./css/delete-shredder.css",
+      "default": "./css/delete-shredder.css"
     }
   },
   "files": [

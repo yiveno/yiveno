@@ -23,6 +23,7 @@
 
 /* Export Parcel Ritual 色板 / 微字号（仅扩展 UI） */
 @import url('@yiveno/design-tokens/css/parcel.css') layer(tokens);
+@import url('@yiveno/design-tokens/css/delete-shredder.css') layer(tokens);
 
 /*
  * 列表选中标识（§6.2.2a）：Settings / Vault tab / 菜单等共享。

@@ -475,6 +475,7 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
               'excerpt-vault-item--hover-active': hoverActiveCardId === row.id,
               'excerpt-vault-item--titled': excerptVaultRowUsesTitledHeight(row)
             }"
+            :data-memory-item-id="row.id"
             role="listitem"
             :interestfor="detailExportMode ? undefined : hoverPreviewId"
             :style="excerptRowHoverStyle(row)"

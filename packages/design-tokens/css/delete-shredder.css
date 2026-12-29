@@ -1,0 +1,65 @@
+/**
+ * 删除碎纸仪式同族 token（列表原地三步 + 详情底部碎纸机）。
+ * 组件只引 var(--dsr-*) / var(--text-dsr-*) / var(--space-dsr-*)；禁组件内 hex 字面量冒充定稿。
+ * 加载：经 extension-ui.css。
+ */
+:root {
+  --dsr-cutline-ink: light-dark(rgb(34 44 36 / 36%), rgb(196 214 202 / 34%));
+  --dsr-cutline-glint: light-dark(rgb(255 255 255 / 78%), rgb(12 18 15 / 62%));
+  --dsr-strip-paper: light-dark(#ffffff, #27322c);
+  --dsr-strip-paper-kraft: light-dark(#fbf6ec, #302b24);
+  --dsr-strip-seam: light-dark(#aeb9b0, #4d5d53);
+  --dsr-strip-curl-shade: light-dark(rgb(25 36 32 / 18%), rgb(0 0 0 / 46%));
+  --dsr-strip-curl-glint: light-dark(rgb(255 255 255 / 16%), rgb(215 232 221 / 10%));
+  --dsr-strip-pile-shadow: light-dark(rgb(25 36 32 / 14%), rgb(0 0 0 / 40%));
+  --dsr-strip-bg: light-dark(#f9faf7, #27312c);
+  --dsr-strip-bg-alt: light-dark(#f2f5f0, #232c27);
+  --dsr-strip-edge: light-dark(#c5cfc6, #435048);
+  --dsr-strip-ink: light-dark(#2a352d, #c8d3cb);
+  --dsr-strip-ink-muted: light-dark(#6c7b72, #85968b);
+  --dsr-kraft-strip: light-dark(#eee6d6, #322d24);
+  --dsr-kraft-stroke: light-dark(#9d896c, #796b57);
+  --dsr-kraft-ink: light-dark(#5a4a35, #d5c8b4);
+  --dsr-shred-head-top: light-dark(#48524c, #3b453f);
+  --dsr-shred-head-mid: light-dark(#353e39, #2b332e);
+  --dsr-shred-head-bot: light-dark(#262d29, #1f2622);
+  --dsr-shred-head-rim: light-dark(#616e66, #525f57);
+  --dsr-shred-head-stroke: light-dark(#222925, #4b5850);
+  --dsr-shred-slot-deep: light-dark(#121714, #0b0f0d);
+  --dsr-shred-slot-lip: light-dark(#5c6861, #4b5750);
+  --dsr-shred-bin-frame: light-dark(#3b443f, #313a35);
+  --dsr-shred-bin-back: light-dark(rgb(233 238 231 / 88%), rgb(20 26 23 / 90%));
+  --dsr-shred-bin-glass: light-dark(rgb(255 255 255 / 26%), rgb(195 215 202 / 9%));
+  --dsr-shred-bin-border: light-dark(#97a39b, #4a574f);
+  --dsr-shred-led-idle: light-dark(#76847c, #5c6a62);
+  --dsr-shred-led-active: light-dark(#89c7a0, #8fd4a8);
+  --dsr-shred-led-error: light-dark(#df7a57, #ee8e6c);
+  --dsr-fail-outline: var(--danger);
+  --dsr-fail-bg: color-mix(in srgb, var(--danger) 12%, transparent);
+
+  /* 微字号 / 仪式内间距（同族 parcel 私有档） */
+  --text-dsr-micro: 10px;
+  --text-dsr-ink: 11px;
+  --text-dsr-ink-note: 10.5px;
+  --text-dsr-skip: 12.5px;
+  --space-dsr-gap-tight: 4px;
+  --space-dsr-gap-pill: 6px;
+  --space-dsr-print-y: 10px;
+  --space-dsr-print-x: 12px;
+  --space-dsr-print-y-lo: 9px;
+  --space-dsr-print-x-rail: 14px;
+  --space-dsr-rail-inset: 8px;
+  --space-dsr-pile-h: 10px;
+  --space-dsr-head-pad-y: 10px;
+  --space-dsr-head-pad-x: 12px;
+  --space-dsr-head-pad-y-lo: 8px;
+  --space-dsr-bin-pad: 6px;
+  --space-dsr-dock-x: 12px;
+  --space-dsr-dock-y: 10px;
+  --space-dsr-skip-pad-y: 6px;
+  --space-dsr-skip-pad-x: 10px;
+  --space-dsr-paper-proxy-top: 56px;
+  --space-dsr-chamber-h: 118px;
+  --space-dsr-led: 8px;
+  --space-dsr-slot-h: 10px;
+}
