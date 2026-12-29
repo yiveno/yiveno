@@ -19,7 +19,8 @@ import { extractDomainFromUrl } from '@/core/memory/payload'
 import { t } from '@/infrastructure/i18n/t'
 import {
   captureManualTextExcerpt,
-  completeManualExcerptTitle
+  completeManualExcerptTitle,
+  fetchUserSettings
 } from '@/infrastructure/messaging/background-client'
 import AppButton from '@/ui/AppButton.vue'
 import AppConfirmModal from '@/ui/AppConfirmModal.vue'
@@ -50,6 +51,8 @@ const formError = ref<'duplicate' | 'failed' | null>(null)
 const discardConfirmOpen = ref(false)
 /** 标题生成中：标题框禁用，内容框仍可编。 */
 const titleGenerating = ref(false)
+/** null = 未读设置；false 时生成按钮禁用（icon 仍在）。 */
+const aiFeaturesEnabled = ref<boolean | null>(null)
 /**
  * 弹窗内标题来源：
  * - none：空或未生成（保存 → derived）
@@ -74,6 +77,14 @@ const hasSourceText = computed(() => sourceDraft.value.length > 0)
 const hasNoteText = computed(() => noteDraft.value.length > 0)
 /** 内容非空才渲染 sparkles（槽位恒定；空则隐藏图标）。 */
 const hasBodyText = computed(() => bodyDraft.value.trim().length > 0)
+const canGenerateTitle = computed(
+  () => hasBodyText.value && !saving.value && aiFeaturesEnabled.value === true
+)
+const generateTitleButtonTitle = computed(() =>
+  aiFeaturesEnabled.value === false
+    ? t('manual_excerpt_generate_title_ai_off')
+    : t('manual_excerpt_generate_title')
+)
 /** 任一字段 trim 后非空即有草稿；纯空白不算。 */
 const hasDraft = computed(
   () =>
@@ -176,6 +187,14 @@ watch(
     tearDownSession()
     if (open) {
       resetFormFields()
+      aiFeaturesEnabled.value = null
+      void fetchUserSettings()
+        .then(response => {
+          aiFeaturesEnabled.value = response.ok ? response.settings.aiFeaturesEnabled : null
+        })
+        .catch(() => {
+          aiFeaturesEnabled.value = null
+        })
       sessionAutoTitle = createSessionController()
       void focusBody()
       return
@@ -245,7 +264,7 @@ function clearNoteField(): void {
 }
 
 function handleGenerateTitleClick(): void {
-  if (titleGenerating.value || saving.value) {
+  if (titleGenerating.value || saving.value || aiFeaturesEnabled.value !== true) {
     return
   }
   if (!normalizeManualExcerptTitleSignal(bodyDraft.value)) {
@@ -456,9 +475,9 @@ function onBodyPaste(event: ClipboardEvent): void {
                   v-else-if="hasBodyText"
                   type="button"
                   class="manual-excerpt-affix-btn"
-                  :title="t('manual_excerpt_generate_title')"
-                  :aria-label="t('manual_excerpt_generate_title')"
-                  :disabled="saving"
+                  :title="generateTitleButtonTitle"
+                  :aria-label="generateTitleButtonTitle"
+                  :disabled="!canGenerateTitle"
                   @mousedown.prevent
                   @click="handleGenerateTitleClick"
                 >

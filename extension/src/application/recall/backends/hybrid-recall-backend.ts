@@ -201,6 +201,7 @@ import { WorkerApiError } from '@/infrastructure/ai/worker-api-error'
 import { FetchFailureError } from '@/infrastructure/logging/fetch-failure'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
+import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
 import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
 import {
   ensureReplyLocaleCatalogs,
@@ -1303,6 +1304,12 @@ export async function fuseHybridMatches(input: {
     }
     queryVector = attempt.vector
   } else {
+    const settings = await getUserSettings()
+    if (!settings.aiFeaturesEnabled) {
+      input.trace('info', 'embed：AI 已关，跳过 Worker 调用', { site: 'hybrid_clue' })
+      recordQueryEmbedNull('ai_off')
+      return null
+    }
     if (!readBrowserOnline()) {
       input.trace('info', 'embed：浏览器离线，跳过 Worker 调用', { site: 'hybrid_clue' })
       recordQueryEmbedNull('offline')
@@ -2212,7 +2219,10 @@ export class HybridRecallBackend implements RecallBackend {
     // 命中 → 同步 merge.merged + gateA；未命中 → 保 assistantReply 短路
     if (deferQuestionSemanticVaultProbe) {
       let probeVector: number[] | null = null
-      if (readBrowserOnline()) {
+      const gateASettings = await getUserSettings()
+      if (!gateASettings.aiFeaturesEnabled) {
+        trace('info', 'Recall：Gate A+ 语义探库跳过（AI 已关）')
+      } else if (readBrowserOnline()) {
         try {
           const bearer = await getWorkerApiAccessToken()
           if (bearer) {
@@ -2450,6 +2460,11 @@ export class HybridRecallBackend implements RecallBackend {
       text: string,
       site: 'hybrid_clue' | 'semantic_note'
     ): Promise<QueryEmbeddingAttemptResult> => {
+      const settings = await getUserSettings()
+      if (!settings.aiFeaturesEnabled) {
+        trace('info', 'embed：AI 已关，跳过 Worker 调用', { site })
+        return { ok: false, detail: 'ai_off' }
+      }
       if (!readBrowserOnline()) {
         trace('info', 'embed：浏览器离线，跳过 Worker 调用', { site })
         return { ok: false, detail: 'offline' }

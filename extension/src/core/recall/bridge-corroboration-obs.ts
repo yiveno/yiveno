@@ -43,6 +43,7 @@ export type HybridQueryEmbedNullDetail =
   | 'circuit_open' // embed 熔断 gate 静默拒绝
   | 'empty_vector' // Worker/缓存返回空向量
   | 'embed_error' // embed 抛错
+  | 'ai_off' // 用户关闭 AI 功能
   | 'request_null' // 无法归因的未知空（不得吞已知故障段）
 
 /** queryEmbedDetail 闭集（解析 / 校验用）。 */
@@ -52,6 +53,7 @@ export const HYBRID_QUERY_EMBED_NULL_DETAILS: ReadonlySet<HybridQueryEmbedNullDe
   'circuit_open',
   'empty_vector',
   'embed_error',
+  'ai_off',
   'request_null'
 ])
 

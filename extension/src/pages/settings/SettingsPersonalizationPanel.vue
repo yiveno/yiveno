@@ -26,6 +26,7 @@ import {
   shouldClearOptimizeRevertAfterSave,
   shouldScheduleDebouncedAutosave
 } from '@/core/preferences/preference-optimize-inline'
+import { DREAMING_PREFER_READ_ENABLED } from '@/core/dreaming/dreaming-constants'
 import { PREFERENCE_OPTIMIZE_TEXT_MAX } from '@/core/preferences/preference-optimize-limit'
 import { selectAutoExtractChipTexts } from '@/core/preferences/select-auto-extract-chips'
 import {
@@ -100,6 +101,8 @@ const props = defineProps<{
   dualThreadLocalLearningEnabled: boolean | null
   /** null = 设置未就绪，镜像显示未知 */
   behaviorHistoryEnabled: boolean | null
+  /** null = 设置未就绪；false 时优化按钮禁用（icon 仍在） */
+  aiFeaturesEnabled: boolean | null
 }>()
 
 /** 条件/亲写来源 → i18n（禁模板拼接）。 */
@@ -121,6 +124,7 @@ const PREFERENCE_ERROR_MESSAGE_KEYS: Record<PreferenceErrorCode, MessageKey> = {
   TOMBSTONE_NOT_PENDING: 'settings_personalization_err_failed',
   PREFERENCE_AI_CONFIRM_REQUIRED: 'settings_personalization_err_failed',
   PREFERENCE_AI_PARSE_FAILED: 'settings_personalization_err_failed',
+  PREFERENCE_AI_OFF: 'settings_personalization_err_ai_off',
   PREFERENCE_OPTIMIZE_PROVIDER: 'settings_personalization_err_optimize_provider',
   PREFERENCE_OPTIMIZE_SCHEMA: 'settings_personalization_err_optimize_schema',
   PREFERENCE_OPTIMIZE_QUOTA: 'settings_personalization_err_optimize_quota',
@@ -258,8 +262,23 @@ const aiActionBusy = computed(() => optimizeBusy.value)
 const optimizeRevertPending = computed(() => optimizeRevertTo.value != null)
 
 const canTriggerOptimize = computed(
-  () => loadState.value === 'ready' && hasDraftText.value && !overLimit.value && !aiActionBusy.value
+  () =>
+    loadState.value === 'ready' &&
+    hasDraftText.value &&
+    !overLimit.value &&
+    !aiActionBusy.value &&
+    props.aiFeaturesEnabled === true
 )
+
+const optimizeButtonTitle = computed(() => {
+  if (aiActionBusy.value) {
+    return props.t('settings_personalization_ai_busy')
+  }
+  if (props.aiFeaturesEnabled === false) {
+    return props.t('settings_personalization_ai_optimize_ai_off')
+  }
+  return props.t('settings_personalization_ai_optimize')
+})
 
 const aiActionIcon = computed((): AppIconName =>
   aiActionBusy.value ? 'loader_circle' : 'sparkles'
@@ -1058,16 +1077,8 @@ const understandingSkeletonShowExpired = computed(
                 <AppIconButton
                   type="button"
                   :disabled="!canTriggerOptimize"
-                  :title="
-                    aiActionBusy
-                      ? t('settings_personalization_ai_busy')
-                      : t('settings_personalization_ai_optimize')
-                  "
-                  :aria-label="
-                    aiActionBusy
-                      ? t('settings_personalization_ai_busy')
-                      : t('settings_personalization_ai_optimize')
-                  "
+                  :title="optimizeButtonTitle"
+                  :aria-label="optimizeButtonTitle"
                   @click="handleOptimizeClick"
                 >
                   <AppIcon :name="aiActionIcon" />
@@ -1321,6 +1332,7 @@ const understandingSkeletonShowExpired = computed(
               data-testid="personalization-understanding-fixed"
             >
               <AppFieldRow
+                v-if="DREAMING_PREFER_READ_ENABLED"
                 variant="nav"
                 :label="t('settings_personalization_notes_count')"
                 :aria-label="t('settings_personalization_notes_count')"

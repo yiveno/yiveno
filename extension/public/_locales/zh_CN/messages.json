@@ -1773,7 +1773,7 @@
     "message": "启用 AI 辅助"
   },
   "settings_ai_toggle_hint": {
-    "message": "关闭后线索理解改回本地规则，不再调用云端 AI。",
+    "message": "关闭后，保存不再外发云端 AI，找东西仅用本机规则。",
     "description": "UI string"
   },
   "settings_content_extract_toggle": {
@@ -3750,7 +3750,7 @@
     "message": "Yiveno 会读取你的 Chrome 书签（标题、网址、文件夹）写入本机金库，之后新增的也会自动收录。"
   },
   "getting_started_consent_detail_local": {
-    "message": "书签只存在这台设备上，不上传、不分享给第三方。"
+    "message": "书签列表留在本机；开启 AI 时，书签标题与链接会发送到云端辅助索引与找回，可随时在设置中关闭 AI。"
   },
   "getting_started_consent_detail_control": {
     "message": "书签仍在 Chrome 里管理；Yiveno 只在本机保留只读索引，方便你找。"
@@ -3759,7 +3759,7 @@
     "message": "正在打开…"
   },
   "settings_chrome_bookmark_sync_intro": {
-    "message": "现有和新增书签进入本机库，只存本机、不上传。",
+    "message": "现有和新增书签进入本机重点本；列表留在本机，开启 AI 时标题与链接会发送到云端辅助索引。",
     "description": "UI string"
   },
   "settings_toggle_chrome_bookmark_sync": {
@@ -3922,7 +3922,7 @@
     "message": "每日回顾"
   },
   "review_subtitle": {
-    "message": "一屏看看半小时内整理出的新联系。"
+    "message": "一屏看看划重点之间的新联系。"
   },
   "review_nav_open": {
     "message": "每日回顾"
@@ -4052,7 +4052,7 @@
     "message": "还没有小结"
   },
   "review_empty_no_notes_body": {
-    "message": "保存新内容后，半小时内会整理出新联系。"
+    "message": "每日回顾开放后，新的联系会出现在这里。"
   },
   "review_empty_not_signed_in_body": {
     "message": "登录后才会整理出新联系。"
@@ -4664,7 +4664,7 @@
     "message": "拖放文件到此处，或选择文件。"
   },
   "import_idle_privacy": {
-    "message": "仅在本机解析，不上传。"
+    "message": "文件仅在本机解析；确认导入后，存入的划重点按你的 AI 与云同步设置处理。"
   },
   "import_importing_aria": {
     "message": "正在导入划重点"
@@ -4894,6 +4894,9 @@
   },
   "manual_excerpt_generate_title": {
     "message": "生成标题"
+  },
+  "manual_excerpt_generate_title_ai_off": {
+    "message": "请先在设置中开启 AI，才能生成标题。"
   },
   "manual_excerpt_cancel_title": {
     "message": "停止生成标题"
@@ -5317,6 +5320,12 @@
   },
   "settings_personalization_ai_optimize": {
     "message": "优化表达"
+  },
+  "settings_personalization_ai_optimize_ai_off": {
+    "message": "请先在设置中开启 AI，才能优化表达。"
+  },
+  "settings_personalization_err_ai_off": {
+    "message": "AI 已关闭。请先在设置中开启后再使用。"
   },
   "settings_personalization_auto_extract_added": {
     "message": "新加了 $1 条了解。"

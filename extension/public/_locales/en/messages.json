@@ -1774,7 +1774,7 @@
     "message": "Enable AI assistance"
   },
   "settings_ai_toggle_hint": {
-    "message": "When off, clue understanding falls back to local rules—no cloud AI calls.",
+    "message": "When off, saving won't send highlights to cloud AI and Find uses local rules only.",
     "description": "UI string"
   },
   "settings_content_extract_toggle": {
@@ -3752,7 +3752,7 @@
     "message": "Yiveno reads your Chrome bookmarks (titles, URLs, folders) into the vault on this device, then keeps auto-adding new ones."
   },
   "getting_started_consent_detail_local": {
-    "message": "Your bookmarks stay on this device. They are never uploaded or shared with anyone."
+    "message": "Your bookmark list stays on this device. When AI is on, bookmark titles and links are sent to the cloud to help with indexing and finding—you can turn AI off anytime in Settings."
   },
   "getting_started_consent_detail_control": {
     "message": "Bookmarks stay managed in Chrome. Yiveno keeps a read-only index on this device so you can find them."
@@ -3761,7 +3761,7 @@
     "message": "Opening…"
   },
   "settings_chrome_bookmark_sync_intro": {
-    "message": "Existing and new bookmarks enter the local vault on this device—local only, never uploaded.",
+    "message": "Existing and new bookmarks enter the Vault on this device. The list stays local; when AI is on, titles and links are sent to the cloud to help with indexing.",
     "description": "UI string"
   },
   "settings_toggle_chrome_bookmark_sync": {
@@ -3924,7 +3924,7 @@
     "message": "Daily review"
   },
   "review_subtitle": {
-    "message": "A one-screen look at new connections organized within the last half hour."
+    "message": "A one-screen look at new connections among your highlights."
   },
   "review_nav_open": {
     "message": "Review"
@@ -4054,7 +4054,7 @@
     "message": "No notes yet"
   },
   "review_empty_no_notes_body": {
-    "message": "Save something new and new connections will be organized within half an hour."
+    "message": "New connections will appear here once Daily Review is available."
   },
   "review_empty_not_signed_in_body": {
     "message": "Sign in so new connections can be organized."
@@ -4666,7 +4666,7 @@
     "message": "Drop files here or choose files."
   },
   "import_idle_privacy": {
-    "message": "Parsed on this device only—nothing is uploaded."
+    "message": "Files are parsed on this device only. After import, saved highlights follow your AI and sync settings."
   },
   "import_importing_aria": {
     "message": "Importing highlights"
@@ -4896,6 +4896,9 @@
   },
   "manual_excerpt_generate_title": {
     "message": "Generate title"
+  },
+  "manual_excerpt_generate_title_ai_off": {
+    "message": "Turn on AI in Settings to generate a title."
   },
   "manual_excerpt_cancel_title": {
     "message": "Stop generating title"
@@ -5319,6 +5322,12 @@
   },
   "settings_personalization_ai_optimize": {
     "message": "Optimize wording"
+  },
+  "settings_personalization_ai_optimize_ai_off": {
+    "message": "Turn on AI in Settings to optimize wording."
+  },
+  "settings_personalization_err_ai_off": {
+    "message": "AI is off. Turn it on in Settings to use this."
   },
   "settings_personalization_auto_extract_added": {
     "message": "Added $1 understanding chips."

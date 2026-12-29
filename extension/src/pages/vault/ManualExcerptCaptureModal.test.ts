@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const captureManualTextExcerptMock = vi.fn()
 const completeManualExcerptTitleMock = vi.fn()
+const fetchUserSettingsMock = vi.fn()
 
 vi.mock('@/infrastructure/i18n/t', () => ({
   t: (key: string) => key
@@ -14,7 +15,8 @@ vi.mock('@/infrastructure/i18n/t', () => ({
 
 vi.mock('@/infrastructure/messaging/background-client', () => ({
   captureManualTextExcerpt: (...args: unknown[]) => captureManualTextExcerptMock(...args),
-  completeManualExcerptTitle: (...args: unknown[]) => completeManualExcerptTitleMock(...args)
+  completeManualExcerptTitle: (...args: unknown[]) => completeManualExcerptTitleMock(...args),
+  fetchUserSettings: (...args: unknown[]) => fetchUserSettingsMock(...args)
 }))
 
 import ManualExcerptCaptureModal from '@/pages/vault/ManualExcerptCaptureModal.vue'
@@ -26,7 +28,7 @@ type MountResult = {
   onSaved: ReturnType<typeof vi.fn>
 }
 
-function mountModal(): MountResult {
+async function mountModal(): Promise<MountResult> {
   const root = document.createElement('div')
   document.body.appendChild(root)
   const onClose = vi.fn()
@@ -41,6 +43,10 @@ function mountModal(): MountResult {
     }
   })
   app.mount(root)
+  // 等 watch(open) 内 fetchUserSettings settle，否则 sparkles 仍禁用
+  await Promise.resolve()
+  await Promise.resolve()
+  await nextTick()
   return { app, root, onClose, onSaved }
 }
 
@@ -134,7 +140,12 @@ describe('ManualExcerptCaptureModal', () => {
   beforeEach(() => {
     captureManualTextExcerptMock.mockReset()
     completeManualExcerptTitleMock.mockReset()
+    fetchUserSettingsMock.mockReset()
     completeManualExcerptTitleMock.mockResolvedValue({ ok: true, title: 'Auto proposition' })
+    fetchUserSettingsMock.mockResolvedValue({
+      ok: true,
+      settings: { aiFeaturesEnabled: true }
+    })
   })
 
   afterEach(() => {
@@ -145,14 +156,14 @@ describe('ManualExcerptCaptureModal', () => {
   })
 
   it('空正文时保存禁用', async () => {
-    const m = mountModal()
+    const m = await mountModal()
     mounts.push(m)
     await nextTick()
     expect(findSaveButton().disabled).toBe(true)
   })
 
   it('空表单点取消直接 emit close，不出现确认弹窗', async () => {
-    const m = mountModal()
+    const m = await mountModal()
     mounts.push(m)
     await nextTick()
 
@@ -163,7 +174,7 @@ describe('ManualExcerptCaptureModal', () => {
   })
 
   it('纯空白不算草稿，直接关闭', async () => {
-    const m = mountModal()
+    const m = await mountModal()
     mounts.push(m)
     await nextTick()
 
@@ -177,7 +188,7 @@ describe('ManualExcerptCaptureModal', () => {
   })
 
   it('正文有内容时点取消先确认且不 emit close', async () => {
-    const m = mountModal()
+    const m = await mountModal()
     mounts.push(m)
     await nextTick()
 
@@ -190,7 +201,7 @@ describe('ManualExcerptCaptureModal', () => {
   })
 
   it('来源有内容时点取消先确认', async () => {
-    const m = mountModal()
+    const m = await mountModal()
     mounts.push(m)
     await nextTick()
 
@@ -203,7 +214,7 @@ describe('ManualExcerptCaptureModal', () => {
   })
 
   it('附注有内容时点取消先确认', async () => {
-    const m = mountModal()
+    const m = await mountModal()
     mounts.push(m)
     await nextTick()
 
@@ -216,7 +227,7 @@ describe('ManualExcerptCaptureModal', () => {
   })
 
   it('有草稿先确认；继续编辑只关确认层并保留草稿', async () => {
-    const m = mountModal()
+    const m = await mountModal()
     mounts.push(m)
     await nextTick()
 
@@ -241,7 +252,7 @@ describe('ManualExcerptCaptureModal', () => {
   })
 
   it('点继续编辑保留全部草稿；点抛弃内容才 emit close', async () => {
-    const m = mountModal()
+    const m = await mountModal()
     mounts.push(m)
     await nextTick()
 
@@ -278,7 +289,7 @@ describe('ManualExcerptCaptureModal', () => {
       item: { id: 'new' },
       duplicate: false
     })
-    const m = mountModal()
+    const m = await mountModal()
     mounts.push(m)
     await nextTick()
 
@@ -303,7 +314,7 @@ describe('ManualExcerptCaptureModal', () => {
       item: { id: 'new' },
       duplicate: false
     })
-    const m = mountModal()
+    const m = await mountModal()
     mounts.push(m)
     await nextTick()
 
@@ -325,7 +336,7 @@ describe('ManualExcerptCaptureModal', () => {
       item: { id: 'x' },
       duplicate: true
     })
-    const m = mountModal()
+    const m = await mountModal()
     mounts.push(m)
     await nextTick()
 
@@ -355,7 +366,7 @@ describe('ManualExcerptCaptureModal', () => {
       ok: false,
       errorCode: 'MEMORY_OPERATION_FAILED'
     })
-    const m = mountModal()
+    const m = await mountModal()
     mounts.push(m)
     await nextTick()
 
@@ -382,7 +393,7 @@ describe('ManualExcerptCaptureModal', () => {
       item: { id: 'new' },
       duplicate: false
     })
-    const m = mountModal()
+    const m = await mountModal()
     mounts.push(m)
     await nextTick()
 
@@ -399,7 +410,7 @@ describe('ManualExcerptCaptureModal', () => {
   })
 
   it('有草稿时默认禁遮罩关闭、不丢正文', async () => {
-    const m = mountModal()
+    const m = await mountModal()
     mounts.push(m)
     await nextTick()
 
@@ -418,7 +429,7 @@ describe('ManualExcerptCaptureModal', () => {
       item: { id: 'new' },
       duplicate: false
     })
-    const m = mountModal()
+    const m = await mountModal()
     mounts.push(m)
     await nextTick()
 
@@ -457,7 +468,7 @@ describe('ManualExcerptCaptureModal', () => {
       item: { id: 'new' },
       duplicate: false
     })
-    const m = mountModal()
+    const m = await mountModal()
     mounts.push(m)
     await nextTick()
 
@@ -484,7 +495,7 @@ describe('ManualExcerptCaptureModal', () => {
       resolvePending = resolve
     })
     completeManualExcerptTitleMock.mockImplementation(() => pendingPromise)
-    const m2 = mountModal()
+    const m2 = await mountModal()
     mounts.push(m2)
     await nextTick()
     await setFieldValue(findBody(), 'enough body while generating')
@@ -515,7 +526,7 @@ describe('ManualExcerptCaptureModal', () => {
     completeManualExcerptTitleMock.mockImplementationOnce(() => pendingPromise)
     completeManualExcerptTitleMock.mockResolvedValueOnce({ ok: true, title: 'Second title' })
 
-    const m = mountModal()
+    const m = await mountModal()
     mounts.push(m)
     await nextTick()
 
@@ -552,7 +563,7 @@ describe('ManualExcerptCaptureModal', () => {
   })
 
   it('body 清空：llm 标题清掉；user 手写保留', async () => {
-    const m = mountModal()
+    const m = await mountModal()
     mounts.push(m)
     await nextTick()
 
@@ -576,7 +587,7 @@ describe('ManualExcerptCaptureModal', () => {
     m.root.remove()
     mounts.pop()
 
-    const m2 = mountModal()
+    const m2 = await mountModal()
     mounts.push(m2)
     await nextTick()
     await setFieldValue(findBody(), 'enough body for user keep')
@@ -587,7 +598,7 @@ describe('ManualExcerptCaptureModal', () => {
   })
 
   it('清空标题按钮：有标题才出现；清空后不自动重生成', async () => {
-    const m = mountModal()
+    const m = await mountModal()
     mounts.push(m)
     await nextTick()
 
@@ -616,7 +627,7 @@ describe('ManualExcerptCaptureModal', () => {
   })
 
   it('含图 html 粘贴后正文含图片语法', async () => {
-    const m = mountModal()
+    const m = await mountModal()
     mounts.push(m)
     await nextTick()
 
@@ -632,7 +643,7 @@ describe('ManualExcerptCaptureModal', () => {
   })
 
   it('无图 html 粘贴不拦截', async () => {
-    const m = mountModal()
+    const m = await mountModal()
     mounts.push(m)
     await nextTick()
 

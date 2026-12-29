@@ -56,6 +56,7 @@ import {
   startExcerptMediaRepair
 } from '@/application/memory/excerpt-media-repair-service'
 import { requestMemoryTitleComplete } from '@/infrastructure/ai/memory-title-api-client'
+import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
 import { flashActionBadge } from '@/infrastructure/browser/action-badge'
 import { notifyExcerptCaptureSucceeded } from '@/infrastructure/messaging/notify-excerpt-capture-succeeded'
 import { normalizeManualTextExcerpt } from '@/core/capture/manual-text-excerpt'
@@ -500,6 +501,11 @@ export async function handleCompleteManualExcerptTitle(
   const startedAt = flowStart('Memory', '轻量命题标题')
   try {
     const input = parseCompleteManualExcerptTitlePayload(payload)
+    const settings = await getUserSettings()
+    if (!settings.aiFeaturesEnabled) {
+      flowOk('Memory', '轻量命题标题', startedAt, { ok: false, reason: 'ai_off' })
+      return toErrorResponse('MEMORY_OPERATION_FAILED', new Error('ai_off'))
+    }
     // SW 禁止动态 import()；标题 client 须静态导入（见 sw-no-dynamic-import 契约）。
     const result = await requestMemoryTitleComplete({
       text: input.text,

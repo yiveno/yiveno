@@ -51,6 +51,7 @@ import { behaviorStatsRepository } from '@/infrastructure/indexeddb/behavior-sta
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
 import { requestPreferenceOptimize } from '@/infrastructure/ai/preference-optimize-api-client'
 import { requestPreferenceAiParse } from '@/infrastructure/ai/preference-parse-api-client'
+import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -401,6 +402,23 @@ export async function handleParsePreferenceImport(payload: {
       return { ok: true, path: 'ai_confirm_required', rawText: parsed.rawText }
     }
 
+    const settings = await getUserSettings()
+    if (!settings.aiFeaturesEnabled) {
+      flowOk('Preferences', 'PARSE_PREFERENCE_IMPORT', startedAt, {
+        path: 'ai_fallback',
+        reason: 'ai_off',
+        quotaCharged: false
+      })
+      return {
+        ok: true,
+        path: 'ai_fallback',
+        candidates: [],
+        unrecognized: [],
+        statementTexts: parsed.rawText.trim() ? [parsed.rawText.trim()] : [],
+        quotaCharged: false
+      }
+    }
+
     const aiResult = await requestPreferenceAiParse({
       text: parsed.rawText,
       locale: payload.locale ?? 'en'
@@ -502,6 +520,14 @@ export async function handleOptimizePreferenceText(payload: {
         'PREFERENCE_OPTIMIZE_INPUT_TOO_LONG',
         `optimize_input_max_${PREFERENCE_OPTIMIZE_TEXT_MAX}`
       )
+    }
+    const settings = await getUserSettings()
+    if (!settings.aiFeaturesEnabled) {
+      flowOk('Preferences', 'OPTIMIZE_PREFERENCE_TEXT', startedAt, {
+        ok: false,
+        errorCode: 'PREFERENCE_AI_OFF'
+      })
+      return preferenceFail('PREFERENCE_AI_OFF')
     }
     const aiResult = await requestPreferenceOptimize({
       text: trimmed,

@@ -1849,6 +1849,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
         settingsState === 'ready' ? dualThreadLocalLearningEnabled : null
       "
       :behavior-history-enabled="settingsState === 'ready' ? behaviorHistoryEnabled : null"
+      :ai-features-enabled="settingsState === 'ready' ? aiFeaturesEnabled : null"
     />
   </template>
 

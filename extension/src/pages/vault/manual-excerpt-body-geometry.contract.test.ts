@@ -13,7 +13,11 @@ vi.mock('@/infrastructure/i18n/t', () => ({
 
 vi.mock('@/infrastructure/messaging/background-client', () => ({
   captureManualTextExcerpt: vi.fn(),
-  completeManualExcerptTitle: vi.fn()
+  completeManualExcerptTitle: vi.fn(),
+  fetchUserSettings: vi.fn(async () => ({
+    ok: true,
+    settings: { aiFeaturesEnabled: true }
+  }))
 }))
 
 import ManualExcerptCaptureModal from '@/pages/vault/ManualExcerptCaptureModal.vue'

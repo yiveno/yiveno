@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DREAMING_PREFER_READ_ENABLED } from '@/core/dreaming/dreaming-constants'
 import AppButton from '@/ui/AppButton.vue'
 import AppScrollJump from '@/ui/AppScrollJump.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
@@ -196,6 +197,7 @@ const {
       <!-- DEF-16：合法容器（禁 p 包 div）；入口行定高，Portrait 异步挂载不推挤 -->
       <div class="recall-review-entry">
         <AppButton
+          v-if="DREAMING_PREFER_READ_ENABLED"
           type="button"
           variant="text"
           :busy="dailyReviewBusy"
