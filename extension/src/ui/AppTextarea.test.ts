@@ -26,9 +26,30 @@ describe('AppTextarea 样式契约（对齐 AppInput）', () => {
     expect(textareaSource).not.toMatch(/border-radius:\s*var\(--radius-sm\)/)
   })
 
-  it('错误态用 --danger / --danger-ring；禁用走蒙版滤镜', () => {
+  it('焦点：单层边框变色 + 内阴影，禁外圈 outline', () => {
+    expect(textareaSource).toMatch(
+      /\.app-textarea-field:focus-within:not\(\.app-textarea-field--invalid\)\s*\{[\s\S]*?border-color:\s*var\(--app-textarea-focus-border,\s*var\(--focus-ring\)\)/
+    )
+    expect(textareaSource).toMatch(
+      /\.app-textarea-field:focus-within:not\(\.app-textarea-field--invalid\)\s*\{[\s\S]*?outline:\s*none/
+    )
+    expect(textareaSource).toMatch(
+      /\.app-textarea-field:focus-within:not\(\.app-textarea-field--invalid\)\s*\{[\s\S]*?inset 0 0 0 1px var\(--focus-ring\)/
+    )
+    expect(textareaSource).not.toMatch(
+      /\.app-textarea-field:focus-within:not\(\.app-textarea-field--invalid\)\s*\{[\s\S]*?outline:\s*var\(--app-textarea-focus-outline/
+    )
+  })
+
+  it('错误态用 --danger / --danger-ring 内阴影；禁用走蒙版滤镜', () => {
     expect(textareaSource).toContain('border-color: var(--danger)')
-    expect(textareaSource).toContain('outline: 2px solid var(--danger-ring)')
+    expect(textareaSource).toMatch(
+      /\.app-textarea-field--invalid:focus-within\s*\{[\s\S]*?inset 0 0 0 1px var\(--danger-ring\)/
+    )
+    expect(textareaSource).toMatch(
+      /\.app-textarea-field--invalid:focus-within\s*\{[\s\S]*?outline:\s*none/
+    )
+    expect(textareaSource).not.toContain('outline: 2px solid var(--danger-ring)')
     expect(textareaSource).toMatch(
       /\.app-textarea-field--disabled\s*\{[\s\S]*?filter:\s*var\(--disabled-filter\)/
     )

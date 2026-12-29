@@ -22,7 +22,7 @@ const props = withDefaults(
     error?: string
     readonly?: boolean
     /**
-     * default=自带控制边框+焦点 outline；
+     * default=自带控制边框；焦点只加浓同一层边框 + 可选内阴影（禁外圈 outline）；
      * borderless=零边框/零 outline/零 shadow（宿主用底色差，如手动摘录弹窗）
      */
     chrome?: 'default' | 'borderless'
@@ -136,7 +136,8 @@ defineExpose({
 /*
  * 外壳可由宿主经 CSS 变量覆写（默认外观不变）：
  * --app-textarea-border / border-hover / radius / bg / bg-hover /
- * --app-textarea-focus-outline / focus-outline-offset / focus-bg / focus-shadow
+ * --app-textarea-focus-border / focus-bg / focus-shadow
+ * 焦点口径：单层边框变色 + 内阴影；禁止外圈 outline（对齐 AppInput）。
  */
 
 /*
@@ -163,15 +164,18 @@ defineExpose({
 
 .app-textarea-field:hover:not(.app-textarea-field--disabled) {
   border-color: var(--app-textarea-border-hover, var(--border-strong));
+  outline: none;
+  outline-offset: 0;
   background: var(--app-textarea-bg-hover, var(--app-textarea-bg, var(--surface-card)));
   box-shadow: var(--app-textarea-shadow-hover, var(--app-textarea-shadow, none));
 }
 
 .app-textarea-field:focus-within:not(.app-textarea-field--invalid) {
-  outline: var(--app-textarea-focus-outline, 2px solid var(--focus-ring));
-  outline-offset: var(--app-textarea-focus-outline-offset, 2px);
+  border-color: var(--app-textarea-focus-border, var(--focus-ring));
+  outline: none;
+  outline-offset: 0;
   background: var(--app-textarea-focus-bg, var(--app-textarea-bg, var(--surface-card)));
-  box-shadow: var(--app-textarea-focus-shadow, var(--app-textarea-shadow, none));
+  box-shadow: var(--app-textarea-focus-shadow, inset 0 0 0 1px var(--focus-ring));
 }
 
 .app-textarea-field--invalid {
@@ -179,8 +183,10 @@ defineExpose({
 }
 
 .app-textarea-field--invalid:focus-within {
-  outline: 2px solid var(--danger-ring);
-  outline-offset: 2px;
+  border-color: var(--danger);
+  outline: none;
+  outline-offset: 0;
+  box-shadow: var(--app-textarea-focus-shadow, inset 0 0 0 1px var(--danger-ring));
 }
 
 /*

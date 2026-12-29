@@ -644,9 +644,7 @@ function onBodyPaste(event: ClipboardEvent): void {
   /* 四控件共用底色/顶垫/禁描边变量（继承进子控件） */
   --app-input-border: none;
   --app-input-border-hover: transparent;
-  --app-input-outline-hover: none;
-  --app-input-focus-outline: none;
-  --app-input-focus-outline-offset: 0;
+  --app-input-focus-border: transparent;
   --app-input-bg: var(--manual-excerpt-control-bg);
   --app-input-bg-hover: var(--manual-excerpt-control-bg);
   --app-input-focus-bg: var(--manual-excerpt-control-bg-focus);
@@ -661,8 +659,7 @@ function onBodyPaste(event: ClipboardEvent): void {
   --app-input-radius: var(--radius);
   --app-textarea-border: none;
   --app-textarea-border-hover: transparent;
-  --app-textarea-focus-outline: none;
-  --app-textarea-focus-outline-offset: 0;
+  --app-textarea-focus-border: transparent;
   --app-textarea-bg: var(--manual-excerpt-control-bg);
   --app-textarea-bg-hover: var(--manual-excerpt-control-bg);
   --app-textarea-focus-bg: var(--manual-excerpt-control-bg-focus);

@@ -1386,8 +1386,10 @@ function scheduleClearLoadingIfStillHere(): void {
 }
 
 .login-form__input:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  border-color: var(--focus-ring, var(--accent));
+  outline: none;
+  outline-offset: 0;
+  box-shadow: inset 0 0 0 1px var(--focus-ring, var(--accent));
 }
 
 .login-form__input:disabled {
@@ -1456,9 +1458,10 @@ function scheduleClearLoadingIfStillHere(): void {
 }
 
 .login-form__otp-row:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-color: var(--focus-ring, var(--accent));
+  outline: none;
+  outline-offset: 0;
+  box-shadow: inset 0 0 0 1px var(--focus-ring, var(--accent));
 }
 
 /* ② 码区进出 */

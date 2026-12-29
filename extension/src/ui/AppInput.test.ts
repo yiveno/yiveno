@@ -79,6 +79,25 @@ describe('AppInput 样式契约', () => {
     expect(inputSource).toContain('appearance: none')
   })
 
+  it('焦点：单层边框变色 + 内阴影，禁外圈 outline', () => {
+    expect(inputSource).toMatch(
+      /\.app-input:focus-within:not\(\.app-input--invalid\)\s*\{[\s\S]*?border-color:\s*var\(--app-input-focus-border,\s*var\(--focus-ring\)\)/
+    )
+    expect(inputSource).toMatch(
+      /\.app-input:focus-within:not\(\.app-input--invalid\)\s*\{[\s\S]*?outline:\s*none/
+    )
+    expect(inputSource).toMatch(
+      /\.app-input:focus-within:not\(\.app-input--invalid\)\s*\{[\s\S]*?inset 0 0 0 1px var\(--focus-ring\)/
+    )
+    expect(inputSource).not.toMatch(
+      /\.app-input:focus-within:not\(\.app-input--invalid\)\s*\{[\s\S]*?outline:\s*var\(--app-input-focus-outline/
+    )
+    expect(inputSource).toMatch(
+      /\.app-input--invalid:focus-within\s*\{[\s\S]*?inset 0 0 0 1px var\(--danger-ring\)/
+    )
+    expect(inputSource).toMatch(/\.app-input--invalid:focus-within\s*\{[\s\S]*?outline:\s*none/)
+  })
+
   it('chrome=borderless 变体钉死 border/outline/box-shadow；padding 走 --app-input-padding', () => {
     expect(inputSource).toMatch(/chrome\?:\s*'default'\s*\|\s*'borderless'/)
     expect(inputSource).toContain("'app-input--borderless': chrome === 'borderless'")

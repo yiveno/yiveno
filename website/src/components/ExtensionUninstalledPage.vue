@@ -516,8 +516,10 @@ onMounted(() => {
 }
 
 .uninstall__custom-input:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  border-color: var(--focus-ring, var(--accent));
+  outline: none;
+  outline-offset: 0;
+  box-shadow: inset 0 0 0 1px var(--focus-ring, var(--accent));
 }
 
 .uninstall__note-label {
@@ -555,8 +557,10 @@ onMounted(() => {
 }
 
 .uninstall__textarea:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  border-color: var(--focus-ring, var(--accent));
+  outline: none;
+  outline-offset: 0;
+  box-shadow: inset 0 0 0 1px var(--focus-ring, var(--accent));
 }
 
 .uninstall__hp {

@@ -13,7 +13,7 @@ const props = withDefaults(
     /** text=普通；email=邮箱；password=密码；search=查找（无原生清除钮） */
     type?: 'text' | 'email' | 'password' | 'search'
     /**
-     * default=自带控制边框+焦点 outline；
+     * default=自带控制边框；焦点只加浓同一层边框 + 可选内阴影（禁外圈 outline）；
      * borderless=零边框/零 outline/零 shadow（宿主自绘外围单边框，如 Vault 顶栏查找）
      */
     chrome?: 'default' | 'borderless'
@@ -153,7 +153,8 @@ defineExpose({
 /*
  * 外壳可由宿主经 CSS 变量覆写（挂在根 class 即可，无需 :deep）：
  * --app-input-height / padding / border / radius / bg / shadow /
- * --app-input-border-hover / --app-input-focus-outline / --app-input-focus-bg / --app-input-focus-shadow
+ * --app-input-border-hover / --app-input-focus-border / --app-input-focus-bg / --app-input-focus-shadow
+ * 焦点口径：单层边框变色 + 内阴影；禁止外圈 outline（与 Vault 查找 / Recall composer 同标准）。
  */
 .app-input {
   display: inline-flex;
@@ -173,16 +174,18 @@ defineExpose({
 
 .app-input:hover:not(.app-input--disabled) {
   border-color: var(--app-input-border-hover, var(--border-strong));
-  outline: var(--app-input-outline-hover, none);
+  outline: none;
+  outline-offset: 0;
   background: var(--app-input-bg-hover, var(--app-input-bg, var(--surface-card)));
   box-shadow: var(--app-input-shadow-hover, var(--app-input-shadow, none));
 }
 
 .app-input:focus-within:not(.app-input--invalid) {
-  outline: var(--app-input-focus-outline, 2px solid var(--focus-ring));
-  outline-offset: var(--app-input-focus-outline-offset, 2px);
+  border-color: var(--app-input-focus-border, var(--focus-ring));
+  outline: none;
+  outline-offset: 0;
   background: var(--app-input-focus-bg, var(--app-input-bg, var(--surface-card)));
-  box-shadow: var(--app-input-focus-shadow, var(--app-input-shadow, none));
+  box-shadow: var(--app-input-focus-shadow, inset 0 0 0 1px var(--focus-ring));
 }
 
 .app-input--invalid {
@@ -190,8 +193,10 @@ defineExpose({
 }
 
 .app-input--invalid:focus-within {
-  outline: 2px solid var(--danger-ring);
-  outline-offset: 2px;
+  border-color: var(--danger);
+  outline: none;
+  outline-offset: 0;
+  box-shadow: var(--app-input-focus-shadow, inset 0 0 0 1px var(--danger-ring));
 }
 
 /*
