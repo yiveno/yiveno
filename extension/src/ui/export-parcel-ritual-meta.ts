@@ -20,6 +20,8 @@ export type ExportParcelRitualLabels = {
   confirm: string
   cancel: string
   sealedBadge: string
+  /** 箱体侧面贵重物品印刷文案 */
+  valuableTag: string
   fromLabel: string
   fromValue: string
   toLabel: string
@@ -184,6 +186,7 @@ export function buildExportParcelRitualLabels(recipientName: string): ExportParc
     confirm: t('export_parcel_ritual_confirm'),
     cancel: t('export_parcel_ritual_cancel'),
     sealedBadge: t('export_parcel_ritual_sealed_badge'),
+    valuableTag: t('export_parcel_ritual_valuable_tag'),
     fromLabel: t('export_parcel_ritual_from_label'),
     fromValue: 'Yiveno',
     toLabel: t('export_parcel_ritual_to_label'),

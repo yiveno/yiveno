@@ -99,6 +99,10 @@
 
   /* ── 面单 / 箱面微字号（SVG 印刷感；仅本仪式；相对前档整体降一档） ── */
   --text-parcel-meta: 10px;
+  /* 导出弹窗 2× zoom 面板专用 chrome 字号（视觉对应 15px / 13px / 12px） */
+  --text-parcel-chrome-title: 7.5px;
+  --text-parcel-chrome-body: 6.5px;
+  --text-parcel-chrome-hint: 6px;
   --text-parcel-print-lg: 7.4px;
   --text-parcel-print-sm: 5.2px;
   --text-parcel-tape: 4.9px;

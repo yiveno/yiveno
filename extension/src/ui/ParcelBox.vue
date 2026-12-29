@@ -58,6 +58,11 @@ const brandLogoDarkUrl = resolveExtensionAssetUrl(
 
 const markKind = computed(() => props.mark.kind)
 const isBrand = computed(() => props.mark.kind === 'brand')
+const brandValuableLabel = computed(() =>
+  props.mark.kind === 'brand' && props.mark.valuableLabel?.trim()
+    ? props.mark.valuableLabel.trim()
+    : 'VALUABLE'
+)
 const isImportSize = computed(() => props.size === 'import')
 
 const ownerMark = computed(() => (props.mark.kind === 'owner' ? props.mark : null))
@@ -363,50 +368,50 @@ function onAvatarError(): void {
             </text>
           </g>
 
-          <!-- 侧面标识：品牌 = 向上箭头 + 酒杯 + LOT；用户 = 向上箭头 + 箱标 + INBOUND -->
+          <!-- 侧面标识：品牌 = 居中几何棱钻 + 贵重物品；用户 = 向上箭头 + 箱标 + INBOUND -->
           <g
             v-if="isBrand"
             transform="matrix(0.8944, -0.4472, 0, 1, 154, 123)"
             class="parcel-box__print"
+            data-testid="parcel-box-valuable-mark"
           >
+            <!-- 居中几何棱钻轮廓（珍贵资产标识，单色油墨镂空风，对齐胶带垂边中轴 x=41.4） -->
             <g
               stroke="var(--epr-ink-print)"
-              stroke-width="1.25"
+              stroke-width="1.2"
               stroke-linecap="round"
               stroke-linejoin="round"
               fill="none"
-              opacity="0.5"
+              opacity="0.52"
             >
-              <path d="M 31 39 L 31 28 M 28 31.2 L 31 28 L 34 31.2" />
-              <path d="M 38 39 L 38 28 M 35 31.2 L 38 28 L 41 31.2" />
-              <path d="M 27.5 42 L 41.5 42" stroke-dasharray="6 0.8 7" />
-            </g>
-            <g
-              stroke="var(--epr-ink-print)"
-              stroke-width="1.15"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              fill="none"
-              opacity="0.48"
-            >
+              <path d="M 36.2 26.5 L 46.6 26.5 L 49.8 32 L 41.4 43 L 33 32 Z" />
+              <path d="M 33.5 32 L 49.3 32" stroke-width="0.95" />
               <path
-                d="M 49.5 28 L 57.5 28 L 56.6 33.5 C 56.2 36 54.8 37.2 53.5 37.2 C 52.2 37.2 50.8 36 50.4 33.5 Z"
+                d="M 36.2 26.5 L 38.7 32 L 41.4 43 L 44.1 32 L 46.6 26.5"
+                stroke-width="0.9"
+                opacity="0.82"
               />
-              <path d="M 53.5 37.2 L 53.5 42 M 50.5 42 L 56.5 42" />
-              <path d="M 54.2 28.4 L 52.8 31.2 L 54.4 32.6" stroke-width="0.9" />
             </g>
+            <!-- 贵重物品镂空印框 -->
             <rect
-              x="26"
-              y="52"
-              width="33"
-              height="9.5"
+              x="22.4"
+              y="50.5"
+              width="38"
+              height="10.5"
               fill="none"
               stroke="var(--epr-ink-print)"
-              stroke-width="0.8"
-              stroke-dasharray="11 1 15 0.8"
-              opacity="0.34"
+              stroke-width="0.85"
+              stroke-dasharray="12 1 18 0.9 14 1"
+              opacity="0.38"
             />
-            <text x="29.5" y="59" class="parcel-box__print-code">LOT 26-B</text>
+            <text
+              x="41.4"
+              y="57.9"
+              text-anchor="middle"
+              class="parcel-box__print-code parcel-box__print-code--valuable"
+            >
+              {{ brandValuableLabel }}
+            </text>
           </g>
           <g v-else transform="matrix(0.8944, -0.4472, 0, 1, 154, 123)" class="parcel-box__print">
             <g
@@ -700,6 +705,12 @@ function onAvatarError(): void {
   font-family: var(--font-mono);
   font-size: var(--text-parcel-print-sm);
   letter-spacing: 0.06em;
+}
+
+.parcel-box__print-code--valuable {
+  opacity: 0.48;
+  font-weight: 600;
+  letter-spacing: 0.12em;
 }
 
 .parcel-box__print-code--inbound {

@@ -5,7 +5,11 @@
 
 /** 正面标记：品牌字标 或 用户头像/首字+名 */
 export type ParcelBoxMark =
-  | { kind: 'brand' }
+  | {
+      kind: 'brand'
+      /** 侧面贵重物品印章文案（经 i18n 传入；默认 VALUABLE） */
+      valuableLabel?: string
+    }
   | {
       kind: 'owner'
       /** 读屏完整名 */

@@ -399,7 +399,10 @@ const isPackingPhase = computed(() => phase.value === 'packing' || phase.value =
 const showConfirmButton = computed(() => isAwaitingConfirm.value || isDispatching.value)
 const themeAttr = computed(() => (props.colorScheme === 'auto' ? undefined : props.colorScheme))
 
-const boxMark = computed<ParcelBoxMark>(() => ({ kind: 'brand' }))
+const boxMark = computed<ParcelBoxMark>(() => ({
+  kind: 'brand',
+  valuableLabel: resolvedCopy.value.valuableTag
+}))
 /** 盖/胶带语义态：具体矩阵仍由本组件 WAAPI 写 data-part */
 const boxState = computed<ParcelBoxState>(() => {
   switch (phase.value) {
@@ -1057,40 +1060,9 @@ function runPackingChoreography(currentToken: number): void {
     ],
     { delay: tWaybillHit, duration: MOTION_MS.short, easing: easeEmp }
   )
-  // 狠狠盖落瞬间（2150ms）的物理微震动：弹窗墙面沉振 + 箱体/阴影共振传导
-  trackAnim(
-    card,
-    [
-      { transform: 'translate(0px, 0px) scale(1)' },
-      { transform: 'translate(0px, 2.2px) scale(1)', offset: 0.22 },
-      { transform: 'translate(0px, -0.9px) scale(1)', offset: 0.52 },
-      { transform: 'translate(0px, 0.4px) scale(1)', offset: 0.78 },
-      { transform: 'translate(0px, 0px) scale(1)' }
-    ],
-    { delay: tWaybillHit, duration: MOTION_MS.short, easing: easeStd }
-  )
-  trackAnim(
-    assembly,
-    [
-      { transform: 'translate(0px, 0px) rotate(0deg) scale(1)' },
-      { transform: 'translate(0.7px, 2px) rotate(0.25deg) scaleY(0.992)', offset: 0.28 },
-      { transform: 'translate(-0.5px, -0.5px) rotate(-0.15deg) scaleY(1.002)', offset: 0.62 },
-      { transform: 'translate(0px, 0px) rotate(0deg) scale(1)' }
-    ],
-    { delay: tWaybillHit, duration: MOTION_MS.short, easing: easeStd }
-  )
-  trackAnim(
-    shadow,
-    [
-      { opacity: 0.96, transform: 'scale(1.01)' },
-      { opacity: 1, transform: 'scale(1.036)', offset: 0.28 },
-      { opacity: 0.98, transform: 'scale(1.01)' }
-    ],
-    { delay: tWaybillHit, duration: MOTION_MS.short, easing: easeStd }
-  )
 
   // Act 3b：实体「已封箱」印章砸落（2400ms -> 2650ms，medium 250ms）
-  // scale 2.05 -> 1、倾角 -8°；砸落瞬间落印墨边微扩（fast 100ms）+ 面单微压 + 箱体轻震（short 150ms）
+  // scale 2.05 -> 1、倾角 -8°；砸落瞬间落印墨边微扩（fast 100ms），不加震动
   const tStampStart = tWaybillStart + tWaybillDur + MOTION_MS.fast // 2400ms
   const tStampHit = tStampStart + MOTION_MS.short // 2550ms
   trackAnim(
@@ -1131,41 +1103,13 @@ function runPackingChoreography(currentToken: number): void {
     ],
     { delay: tStampHit, duration: MOTION_MS.fast, easing: easeEmp }
   )
-  trackAnim(
-    queryPart('waybill-body'),
-    [
-      { transform: 'translate(0px, 0px) rotate(0deg) scale(1)' },
-      { transform: 'translate(0px, 1.4px) rotate(0deg) scale(0.996)', offset: 0.45 },
-      { transform: 'translate(0px, 0px) rotate(0deg) scale(1)' }
-    ],
-    { delay: tStampHit, duration: MOTION_MS.fast, easing: easeStd }
-  )
-  trackAnim(
-    assembly,
-    [
-      { transform: 'translate(0px, 0px) rotate(0deg) scale(1)' },
-      { transform: 'translate(-0.9px, 2.2px) rotate(-0.4deg) scaleY(0.992)', offset: 0.32 },
-      { transform: 'translate(0.7px, -0.5px) rotate(0.25deg) scaleY(1.003)', offset: 0.68 },
-      { transform: 'translate(0px, 0px) rotate(0deg) scale(1)' }
-    ],
-    { delay: tStampHit, duration: MOTION_MS.short, easing: easeStd }
-  )
-  trackAnim(
-    shadow,
-    [
-      { opacity: 0.96, transform: 'scale(1.01)' },
-      { opacity: 1, transform: 'scale(1.038)', offset: 0.38 },
-      { opacity: 0.98, transform: 'scale(1.01)' }
-    ],
-    { delay: tStampHit, duration: MOTION_MS.short, easing: easeStd }
-  )
 
-  // 2700ms 贴单盖章完成：停住等待用户核对面单并点击「确认导出」或「取消」
+  // 2650ms 贴单盖章完成：停住等待用户核对面单并点击「确认导出」或「取消」
   scheduleTimeout(() => {
     if (runToken === currentToken && !resolvedCurrentRun) {
       applySealedReadyState()
     }
-  }, tStampHit + MOTION_MS.short) // 2700ms
+  }, tStampStart + MOTION_MS.medium) // 2650ms
 }
 
 async function startSequence(): Promise<void> {
@@ -1260,9 +1204,6 @@ onBeforeUnmount(() => {
           >
             {{ resolvedCopy.skipIntro }}
           </button>
-          <span v-else class="export-parcel-ritual__ready-tag">
-            {{ resolvedCopy.readyTag }}
-          </span>
         </header>
 
         <!-- 舞台 viewBox 308×312；面板 1× 几何 + zoom 整体等比（满幅 2× / 窄面钳制），零跳变 -->
@@ -1279,7 +1220,7 @@ onBeforeUnmount(() => {
             <defs>
               <!-- 静态盒口裁切域：高于盒口全部可见，低于前缘 V 线自然被前箱壁遮挡 -->
               <clipPath id="epr-mouth-clip">
-                <path d="M 0 0 L 308 0 L 308 86 L 228 86 L 154 123 L 80 86 L 0 86 Z" />
+                <path d="M 0 -32 L 308 -32 L 308 86 L 228 86 L 154 123 L 80 86 L 0 86 Z" />
               </clipPath>
 
               <!-- 实体印泥滤镜：边缘轻微不匀 + 细微纸纹透出，营造真实印章落墨感 -->
@@ -1322,59 +1263,74 @@ onBeforeUnmount(() => {
               </linearGradient>
             </defs>
 
-            <ParcelBox :mark="boxMark" :state="boxState" size="export" :color-scheme="colorScheme">
-              <template #mid>
-                <!-- 确认瞬间轻散档案纸屑层（位于包裹周身；叠在阴影之上、箱体之下） -->
-                <g class="epr-confetti-layer" transform="translate(154, 114)">
-                  <rect
-                    v-for="piece in CONFETTI_SPECS"
-                    :key="piece.id"
-                    data-part="confetti"
-                    class="epr-confetti"
-                    :x="-piece.w / 2"
-                    :y="-piece.h / 2"
-                    :width="piece.w"
-                    :height="piece.h"
-                    rx="0.8"
-                    :fill="`var(--epr-confetti-${piece.tone})`"
-                  />
-                </g>
-              </template>
-              <template #mouth>
-                <!-- 5 张划重点卡片飞入层（静态 clipPath 真实入腔） -->
-                <g clip-path="url(#epr-mouth-clip)">
-                  <g v-for="slip in SLIP_CUES" :key="slip.id" data-part="slip" class="epr-slip">
+            <!-- 箱体略上移（-14px），减少顶栏下方留白并拉开箱底与面单间距 -->
+            <g transform="translate(0, -14)">
+              <ParcelBox
+                :mark="boxMark"
+                :state="boxState"
+                size="export"
+                :color-scheme="colorScheme"
+              >
+                <template #mid>
+                  <!-- 确认瞬间轻散档案纸屑层（位于包裹周身；叠在阴影之上、箱体之下） -->
+                  <g class="epr-confetti-layer" transform="translate(154, 114)">
                     <rect
-                      x="134"
-                      y="64"
-                      width="40"
-                      height="23"
-                      rx="2.5"
-                      fill="var(--epr-slip-bg)"
-                      stroke="var(--epr-slip-stroke)"
-                      stroke-width="1"
-                    />
-                    <rect x="138" y="68" width="3" height="15" rx="1.5" fill="var(--epr-accent)" />
-                    <rect
-                      x="144"
-                      y="70.5"
-                      :width="slip.line1Width"
-                      height="2.5"
-                      rx="1.25"
-                      fill="var(--epr-slip-line-strong)"
-                    />
-                    <rect
-                      x="144"
-                      y="76"
-                      :width="slip.line2Width"
-                      height="2"
-                      rx="1"
-                      fill="var(--epr-slip-line)"
+                      v-for="piece in CONFETTI_SPECS"
+                      :key="piece.id"
+                      data-part="confetti"
+                      class="epr-confetti"
+                      :x="-piece.w / 2"
+                      :y="-piece.h / 2"
+                      :width="piece.w"
+                      :height="piece.h"
+                      rx="0.8"
+                      :fill="`var(--epr-confetti-${piece.tone})`"
                     />
                   </g>
-                </g>
-              </template>
-            </ParcelBox>
+                </template>
+                <template #mouth>
+                  <!-- 5 张划重点卡片飞入层（静态 clipPath 真实入腔） -->
+                  <g clip-path="url(#epr-mouth-clip)">
+                    <g v-for="slip in SLIP_CUES" :key="slip.id" data-part="slip" class="epr-slip">
+                      <rect
+                        x="134"
+                        y="64"
+                        width="40"
+                        height="23"
+                        rx="2.5"
+                        fill="var(--epr-slip-bg)"
+                        stroke="var(--epr-slip-stroke)"
+                        stroke-width="1"
+                      />
+                      <rect
+                        x="138"
+                        y="68"
+                        width="3"
+                        height="15"
+                        rx="1.5"
+                        fill="var(--epr-accent)"
+                      />
+                      <rect
+                        x="144"
+                        y="70.5"
+                        :width="slip.line1Width"
+                        height="2.5"
+                        rx="1.25"
+                        fill="var(--epr-slip-line-strong)"
+                      />
+                      <rect
+                        x="144"
+                        y="76"
+                        :width="slip.line2Width"
+                        height="2"
+                        rx="1"
+                        fill="var(--epr-slip-line)"
+                      />
+                    </g>
+                  </g>
+                </template>
+              </ParcelBox>
+            </g>
 
             <!-- Layer 9：独立下置快递面单（封装期完全不存在；贴单时阴影散→实、纸面正对急加速压实回弹、边角服帖 + 印泥印章砸落） -->
             <g data-part="waybill" class="epr-waybill">
@@ -1748,8 +1704,8 @@ onBeforeUnmount(() => {
 
 .export-parcel-ritual__dot {
   flex: none;
-  width: var(--space-parcel-gap);
-  height: var(--space-parcel-gap);
+  width: var(--space-2xs);
+  height: var(--space-2xs);
   border-radius: var(--radius-full);
   background: var(--epr-muted);
   opacity: 0.72;
@@ -1763,7 +1719,7 @@ onBeforeUnmount(() => {
 
 .export-parcel-ritual__title {
   overflow: hidden;
-  font-size: var(--text-parcel-meta);
+  font-size: var(--text-parcel-chrome-title);
   font-weight: var(--font-weight-semibold);
   line-height: var(--leading-snug);
   letter-spacing: 0.01em;
@@ -1779,7 +1735,7 @@ onBeforeUnmount(() => {
   background: transparent;
   color: var(--epr-muted);
   font: inherit;
-  font-size: var(--text-parcel-meta);
+  font-size: var(--text-parcel-chrome-body);
   line-height: var(--leading-snug);
   cursor: pointer;
   transition: color var(--motion-duration-fast) var(--motion-easing-standard);
@@ -1787,17 +1743,6 @@ onBeforeUnmount(() => {
 
 .export-parcel-ritual__skip:hover {
   color: var(--epr-fg);
-}
-
-.export-parcel-ritual__ready-tag {
-  flex: none;
-  padding: var(--space-3xs) var(--space-parcel-gap);
-  color: var(--epr-accent);
-  font-family: var(--font-mono);
-  font-size: var(--text-parcel-meta);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--leading-snug);
-  letter-spacing: 0.04em;
 }
 
 /* 固定纵横比舞台（1× 308×312；随面板 zoom 整体等比） */
@@ -1828,7 +1773,7 @@ onBeforeUnmount(() => {
   min-width: 0;
   overflow: hidden;
   color: var(--epr-muted);
-  font-size: var(--text-parcel-meta);
+  font-size: var(--text-parcel-chrome-hint);
   line-height: var(--leading-snug);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1842,11 +1787,11 @@ onBeforeUnmount(() => {
 }
 
 .export-parcel-ritual__btn {
-  height: 26px;
-  padding: 0 var(--space-parcel-btn-x);
+  height: 18px;
+  padding: 0 var(--space-xs);
   border-radius: var(--radius-sm);
   font: inherit;
-  font-size: var(--text-parcel-meta);
+  font-size: var(--text-parcel-chrome-body);
   font-weight: var(--font-weight-medium);
   line-height: 1;
   cursor: pointer;

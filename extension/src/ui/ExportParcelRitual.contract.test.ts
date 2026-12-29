@@ -113,28 +113,35 @@ describe('ExportParcelRitual 契约', () => {
       /setPartStyle\('seal-ink-bleed',\s*'0',\s*'rotate\(-8deg\) scale\(0\.94\)'\)/
     )
 
-    // 物理贴单 350ms（panel+short）：正对零倾斜 1.56→压扁(1.036,0.942)→回弹(0.996,1.006)→1 + 墙面/箱体微震
+    // 物理贴单 350ms（panel+short）：正对零倾斜 1.56→压扁(1.036,0.942)→回弹(0.996,1.006)→1；无弹窗/箱体震动
     expect(vue).toContain('const tWaybillDur = MOTION_MS.panel + MOTION_MS.short // 350ms')
     expect(vue).toContain("transform: 'translate(0px, -6px) scale(1.56)'")
     expect(vue).toContain("transform: 'translate(0px, 2.2px) scaleX(1.036) scaleY(0.942)'")
     expect(vue).toContain("transform: 'translate(0px, -0.4px) scaleX(0.996) scaleY(1.006)'")
-    expect(vue).toContain("transform: 'translate(0px, 2.2px) scale(1)'")
-    expect(vue).toContain("transform: 'translate(0.7px, 2px) rotate(0.25deg) scaleY(0.992)'")
+    expect(vue).not.toContain("transform: 'translate(0px, 2.2px) scale(1)'")
+    expect(vue).not.toContain("transform: 'translate(0.7px, 2px) rotate(0.25deg) scaleY(0.992)'")
+    expect(vue).not.toContain("transform: 'translate(-0.9px, 2.2px) rotate(-0.4deg) scaleY(0.992)'")
 
-    // 印泥印章砸落 250ms（medium）：scale 2.05→0.95→1、倾角 -14°→-8° + 墨边微扩 + 桌面/箱体轻震 + 印泥滤镜
+    // 印泥印章砸落 250ms（medium）：scale 2.05→0.95→1、倾角 -14°→-8° + 墨边微扩 + 印泥滤镜
     expect(vue).toContain('const tStampStart = tWaybillStart + tWaybillDur + MOTION_MS.fast')
     expect(vue).toContain('const tStampHit = tStampStart + MOTION_MS.short')
     expect(vue).toContain("transform: 'translate(-10px, -28px) rotate(-14deg) scale(2.05)'")
     expect(vue).toContain("transform: 'translate(0px, 1.5px) rotate(-7.5deg) scale(0.95)'")
     expect(vue).toContain("transform: 'translate(0px, 0px) rotate(-8deg) scale(1)'")
     expect(vue).toContain("transform: 'rotate(-8deg) scale(1.07)'")
-    expect(vue).toContain("transform: 'translate(-0.9px, 2.2px) rotate(-0.4deg) scaleY(0.992)'")
     expect(vue).toContain('feDisplacementMap')
     expect(vue).toContain('var(--epr-stamp-ink)')
     expect(vue).toContain('var(--epr-stamp-halo)')
     expect(vue).toContain('var(--epr-stamp-paper-bite)')
     expect(vue).toContain('var(--text-parcel-stamp)')
     expect(vue).toContain('var(--text-parcel-stamp-en)')
+
+    // 右上角不显示「待确认」角标；顶/底栏字号收小并独立于 1× --text-parcel-meta
+    expect(vue).not.toContain('export-parcel-ritual__ready-tag')
+    expect(vue).toContain('var(--text-parcel-chrome-title)')
+    expect(vue).toContain('var(--text-parcel-chrome-body)')
+    expect(vue).toContain('var(--text-parcel-chrome-hint)')
+    expect(vue).toContain('transform="translate(0, -14)"')
 
     // 完成态定格参数与预览一致，槽位几何不变
     expect(vue).toMatch(

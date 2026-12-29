@@ -39,7 +39,9 @@ describe('ParcelBox 契约', () => {
     expect(box).toContain('parcel-box__owner-initial')
     expect(box).toMatch(/>\s*YIVENO\s*</)
     expect(box).toContain('INBOUND')
-    expect(box).toContain('LOT 26-B')
+    expect(box).toContain('data-testid="parcel-box-valuable-mark"')
+    expect(box).toContain('brandValuableLabel')
+    expect(box).not.toContain('LOT 26-B')
     const brandBlock = box.match(/data-testid="parcel-box-brand-mark"[\s\S]*?<\/g>/)?.[0]
     expect(brandBlock).toBeTruthy()
     expect(brandBlock!).toContain('brandLogoLightUrl')
