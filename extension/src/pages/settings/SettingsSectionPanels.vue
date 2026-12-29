@@ -2377,7 +2377,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :aria-label="t('settings_media_clear_previews')"
                   @click="handleClearPagePreviewCache"
                 >
-                  <AppIcon name="broom" size="18px" />
+                  <AppIcon name="brush_cleaning" size="18px" />
                 </AppIconButton>
               </template>
             </AppFieldRow>

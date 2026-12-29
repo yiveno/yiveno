@@ -22,7 +22,7 @@ export const APP_ICON_NAMES = [
   'bell',
   'bookmark',
   'bookmark_add',
-  'broom',
+  'brush_cleaning',
   'celebration',
   'check',
   'check_circle',
@@ -112,7 +112,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   bell: 'Bell',
   bookmark: 'Bookmark',
   bookmark_add: 'BookmarkPlus',
-  broom: 'Broom',
+  brush_cleaning: 'BrushCleaning',
   celebration: 'PartyPopper',
   check: 'Check',
   check_circle: 'CircleCheck',
@@ -247,17 +247,22 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
       }
     ]
   ] as const,
-  // Lucide Broom：可重建缓存清理（中性，非永久删除）
-  broom: [
-    ['path', { d: 'M13.5 10.5 22 2' }],
+  // Lucide BrushCleaning：可重建缓存清理（中性，非永久删除）
+  brush_cleaning: [
+    ['path', { d: 'm16 22-1-4' }],
     [
       'path',
       {
-        d: 'M14.734 13.841a2 2 0 0 0-.314-2.42L12.58 9.58a2 2 0 0 0-2.421-.314l-7.657 4.461A1 1 0 0 0 2.3 15.3l6.403 6.403a1 1 0 0 0 1.571-.204z'
+        d: 'M19 14a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2h-3a1 1 0 0 1-1-1V4a2 2 0 0 0-4 0v5a1 1 0 0 1-1 1H6a2 2 0 0 0-2 2v1a1 1 0 0 0 1 1'
       }
     ],
-    ['path', { d: 'm5 18 2-2' }],
-    ['path', { d: 'm7.699 10.7 5.602 5.601' }]
+    [
+      'path',
+      {
+        d: 'M19 14H5l-1.973 6.767A1 1 0 0 0 4 22h16a1 1 0 0 0 .973-1.233z'
+      }
+    ],
+    ['path', { d: 'm8 22 1-4' }]
   ] as const,
   celebration: [
     ['path', { d: 'M5.8 11.3 2 22l10.7-3.79' }],
