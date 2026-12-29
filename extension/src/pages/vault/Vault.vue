@@ -137,6 +137,9 @@ import { getDeviceSession } from '@/infrastructure/identity/device-session-servi
 import AppToastHost from '@/ui/AppToastHost.vue'
 import ExportParcelRitualHost from '@/ui/ExportParcelRitualHost.vue'
 import { useAppToast } from '@/ui/use-app-toast'
+import AppMicroConfirm from '@/ui/AppMicroConfirm.vue'
+import { triggerMicroConfirm } from '@/ui/use-micro-confirm'
+import { resolveSaveCelebrationKind } from '@/core/feedback/micro-confirm'
 import {
   buildExportParcelRitualLabel,
   resolveExportParcelRecipientName
@@ -297,7 +300,7 @@ const detailExportExporting = ref(false)
 /** 批量删除进行中（确认框 loading）。 */
 const batchDeleting = ref(false)
 
-const { success: showToastSuccess, error: showToastError, info: showToastInfo } = useAppToast()
+const { error: showToastError, info: showToastInfo } = useAppToast()
 
 /** 空库云拉回失败：入队开同步重试。 */
 async function handleRetryCloudPull(): Promise<void> {
@@ -1025,13 +1028,17 @@ async function runDetailExportAction(
     if (channel === 'copy') {
       const result = await copyDetailExportToClipboard(ids, format)
       if (!result.ok) {
-        showToastError(tMemoryError(result.errorCode))
+        const errMsg = tMemoryError(result.errorCode)
+        triggerMicroConfirm('vault:batch-copy', 'error', { announce: errMsg })
+        showToastError(errMsg)
         return
       }
       const hasImages = result.imageCount > 0 || result.missingImageCount > 0
-      showToastSuccess(
-        hasImages ? t('detail_export_copy_success_images_omitted') : t('detail_export_copy_success')
-      )
+      triggerMicroConfirm('vault:batch-copy', 'success', {
+        announce: hasImages
+          ? t('detail_export_copy_success_images_omitted')
+          : t('detail_export_copy_success')
+      })
       return
     }
     // 下载：先组包算摘要开确认中间态；confirm 才真下载（失败不打开）
@@ -1069,6 +1076,11 @@ async function runDetailExportAction(
         : {})
     })
   } catch {
+    if (channel === 'copy') {
+      triggerMicroConfirm('vault:batch-copy', 'error', {
+        announce: t('error_detail_export_operation_failed')
+      })
+    }
     showToastError(t('error_detail_export_operation_failed'))
   } finally {
     detailExportExporting.value = false
@@ -1267,15 +1279,24 @@ function closeManualExcerptModal(): void {
   manualExcerptModalOpen.value = false
 }
 
-/** 手动摘录保存成功：toast + 静默刷新列表，保留当前查询与 tab。 */
+/** 手动摘录保存成功：首次保存 / 里程碑走散花（L2），常规保存走微确认（L1），静默刷新列表。 */
 function handleManualExcerptSaved(): void {
-  showToastSuccess(t('manual_excerpt_saved'))
+  const previousCount = listTotal.value
+  const kind = resolveSaveCelebrationKind(previousCount, previousCount + 1)
+  triggerMicroConfirm('vault:manual-save', 'success', {
+    confetti: kind === 'first_save' || kind === 'milestone',
+    announce: t('manual_excerpt_saved')
+  })
   void refreshAutoExtractIndex()
   void refreshFlatListSilent()
 }
 
+/** 导入完成：工具栏导入图标原地变对勾 + 品牌色散花（L2），不再弹旧成功 Toast。 */
 function handleImportHighlightsImported(): void {
-  showToastSuccess(t('import_done_toast'))
+  triggerMicroConfirm('vault:import-done', 'success', {
+    confetti: true,
+    announce: t('import_done_toast')
+  })
   void refreshAutoExtractIndex()
   void refreshFlatListSilent()
 }
@@ -2182,7 +2203,9 @@ onUnmounted(() => {
                     :disabled="toolbarBrowseActionDisabled"
                     @click="openManualExcerptModal"
                   >
-                    <AppIcon name="plus" size="22px" />
+                    <AppMicroConfirm channel="vault:manual-save" size="22px">
+                      <AppIcon name="plus" size="22px" />
+                    </AppMicroConfirm>
                   </AppIconButton>
                   <AppIconButton
                     v-if="showToolbarImport"
@@ -2194,7 +2217,9 @@ onUnmounted(() => {
                     :disabled="toolbarBrowseActionDisabled"
                     @click="openImportHighlightsModal"
                   >
-                    <AppIcon name="upload" size="22px" />
+                    <AppMicroConfirm channel="vault:import-done" size="22px">
+                      <AppIcon name="upload" size="22px" />
+                    </AppMicroConfirm>
                   </AppIconButton>
                   <AppIconButton
                     v-if="showToolbarEdit"
@@ -2262,7 +2287,9 @@ onUnmounted(() => {
                   "
                   @click="handleVaultBatchCopy"
                 >
-                  <AppIcon name="content_copy" size="22px" />
+                  <AppMicroConfirm channel="vault:batch-copy" size="22px">
+                    <AppIcon name="content_copy" size="22px" />
+                  </AppMicroConfirm>
                 </AppIconButton>
                 <AppIconButton
                   type="button"

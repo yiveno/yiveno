@@ -51,6 +51,8 @@ import AppScrollJump from '@/ui/AppScrollJump.vue'
 import MemoryTypeIcon from '@/ui/MemoryTypeIcon.vue'
 import AppToastHost from '@/ui/AppToastHost.vue'
 import { useAppToast } from '@/ui/use-app-toast'
+import AppMicroConfirm from '@/ui/AppMicroConfirm.vue'
+import { triggerMicroConfirm } from '@/ui/use-micro-confirm'
 import MemoryCloudSyncIcon from '@/ui/MemoryCloudSyncIcon.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import { detectMarkdown } from '@/core/excerpt-format/detect-markdown'
@@ -90,7 +92,7 @@ const shredApiOutcome = ref<'pending' | 'success' | 'failure'>('pending')
 const shredSheet = ref<DetailShredSheetInput | null>(null)
 const deletedEmptyRef = useTemplateRef<HTMLElement>('deletedEmptyRef')
 
-const { error: showToastError, success: showToastSuccess } = useAppToast()
+const { error: showToastError } = useAppToast()
 const { cloudSyncContext, refreshCloudSyncContext } = useMemoryCloudSyncContext()
 
 const excerpt = computed((): TextExcerptMemoryItem | null => {
@@ -173,8 +175,13 @@ async function copySelectedTextOriginal(): Promise<void> {
   }
   try {
     await navigator.clipboard.writeText(text)
-    showToastSuccess(t('detail_copy_original_done'))
+    triggerMicroConfirm('detail:copy-original', 'success', {
+      announce: t('detail_copy_original_done')
+    })
   } catch {
+    triggerMicroConfirm('detail:copy-original', 'error', {
+      announce: t('detail_copy_original_failed')
+    })
     showToastError(t('detail_copy_original_failed'))
   }
 }
@@ -465,13 +472,24 @@ async function saveEditExcerptTitle(): Promise<void> {
   try {
     const response = await updateMemoryTitle({ id: current.id, title: next })
     if (!response.ok || !('item' in response) || !response.item) {
+      triggerMicroConfirm('detail:rename-title-save', 'error', {
+        announce: t('detail_excerpt_title_save_failed')
+      })
       showToastError(t('detail_excerpt_title_save_failed'))
       return
     }
     item.value = response.item
     titleEditing.value = false
     titleDraft.value = ''
+    void nextTick(() => {
+      triggerMicroConfirm('detail:rename-title', 'success', {
+        announce: t('detail_save_excerpt_title')
+      })
+    })
   } catch {
+    triggerMicroConfirm('detail:rename-title-save', 'error', {
+      announce: t('detail_excerpt_title_save_failed')
+    })
     showToastError(t('detail_excerpt_title_save_failed'))
   } finally {
     titleSaving.value = false
@@ -746,7 +764,9 @@ onMounted(() => {
                   :disabled="titleSaving"
                   @click="saveEditExcerptTitle"
                 >
-                  <AppIcon name="check" size="14px" />
+                  <AppMicroConfirm channel="detail:rename-title-save" size="14px">
+                    <AppIcon name="check" size="14px" />
+                  </AppMicroConfirm>
                 </AppIconButton>
                 <AppIconButton
                   type="button"
@@ -788,7 +808,9 @@ onMounted(() => {
                 :disabled="titleSaving"
                 @click="beginEditExcerptTitle"
               >
-                <AppIcon name="edit_note" size="18px" />
+                <AppMicroConfirm channel="detail:rename-title" size="18px">
+                  <AppIcon name="edit_note" size="18px" />
+                </AppMicroConfirm>
               </AppIconButton>
               <AppIconButton
                 type="button"
@@ -1177,7 +1199,9 @@ onMounted(() => {
             :aria-label="t('detail_copy_original')"
             @click="copySelectedTextOriginal"
           >
-            <AppIcon name="content_copy" size="18px" />
+            <AppMicroConfirm channel="detail:copy-original" size="18px">
+              <AppIcon name="content_copy" size="18px" />
+            </AppMicroConfirm>
           </AppIconButton>
         </div>
 

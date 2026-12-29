@@ -2,7 +2,10 @@
 /**
  * 自研开关：受控 modelValue；失败回滚由父组件保持旧值即可。
  * busy 时不可切换，thumb 呼吸动画提示进行中。
+ * 传入 confirmChannel 时，左侧附固定 20×20px 微确认静默槽（零 CLS）。
  */
+import AppMicroConfirm from '@/ui/AppMicroConfirm.vue'
+
 defineOptions({ name: 'AppSwitch' })
 
 const props = withDefaults(
@@ -12,6 +15,8 @@ const props = withDefaults(
     /** 异步写设置进行中：阻切换 + aria-busy + thumb 脉冲 */
     busy?: boolean
     ariaLabel?: string
+    /** 可选微确认具名通道（设置即时生效）；未传时不渲染槽位 */
+    confirmChannel?: string
   }>(),
   {
     disabled: false,
@@ -32,7 +37,26 @@ function onToggle() {
 </script>
 
 <template>
+  <span v-if="confirmChannel" class="app-switch-confirm-wrap">
+    <AppMicroConfirm mode="slot" :channel="confirmChannel" size="16px" />
+    <button
+      class="app-switch"
+      :class="{ 'app-switch--busy': busy }"
+      type="button"
+      role="switch"
+      :aria-checked="modelValue"
+      :aria-busy="busy ? 'true' : undefined"
+      :aria-label="ariaLabel"
+      :disabled="disabled"
+      @click="onToggle"
+    >
+      <span class="app-switch__track" aria-hidden="true">
+        <span class="app-switch__thumb" />
+      </span>
+    </button>
+  </span>
   <button
+    v-else
     class="app-switch"
     :class="{ 'app-switch--busy': busy }"
     type="button"
@@ -50,6 +74,13 @@ function onToggle() {
 </template>
 
 <style scoped>
+.app-switch-confirm-wrap {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
 .app-switch {
   display: inline-flex;
   flex-shrink: 0;

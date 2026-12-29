@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppConfirmModal from '@/ui/AppConfirmModal.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
+import AppMicroConfirm from '@/ui/AppMicroConfirm.vue'
 import AppModal from '@/ui/AppModal.vue'
 import { t } from '@/infrastructure/i18n/t'
 import type { LoginMigrationRecommendedAction } from '@/application/identity/login-migration'
@@ -109,6 +110,9 @@ function variantFor(action: LoginMigrationRecommendedAction | 'delete'): 'filled
         :variant="variantFor('import')"
         @click="emit('import')"
       >
+        <AppMicroConfirm channel="login-migration:import" size="18px">
+          <AppIcon name="upload" size="18px" />
+        </AppMicroConfirm>
         {{ actionLabel('import', 'settings_login_migration_import') }}
       </AppButton>
       <p class="settings-sign-out-option-hint">{{ t('settings_login_migration_import_hint') }}</p>
@@ -123,7 +127,9 @@ function variantFor(action: LoginMigrationRecommendedAction | 'delete'): 'filled
         :aria-label="t('settings_login_migration_export')"
         @click="emit('export')"
       >
-        <AppIcon name="download" size="18px" />
+        <AppMicroConfirm channel="login-migration:export" size="18px">
+          <AppIcon name="download" size="18px" />
+        </AppMicroConfirm>
         {{ actionLabel('export', 'settings_login_migration_export') }}
       </AppButton>
       <p class="settings-sign-out-option-hint">{{ t('settings_login_migration_export_hint') }}</p>

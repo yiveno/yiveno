@@ -16,6 +16,7 @@ import {
 } from '@/infrastructure/messaging/background-client'
 import { tAccountSyncError, tSettingsError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
+import { triggerMicroConfirm } from '@/ui/use-micro-confirm'
 
 type SettingsLoadState = 'loading' | 'ready' | 'error'
 type SettingsConfirmAction =
@@ -114,12 +115,21 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
       const response = await updateUserSettings({ aiFeaturesEnabled: nextValue })
       if (!response.ok) {
         settingsError.value = tSettingsError(response.errorCode)
+        triggerMicroConfirm('settings:switch:ai-features', 'error', {
+          announce: settingsError.value
+        })
         return
       }
 
       aiFeaturesEnabled.value = response.settings.aiFeaturesEnabled
+      triggerMicroConfirm('settings:switch:ai-features', 'success', {
+        announce: t('settings_ai_toggle')
+      })
     } catch {
       settingsError.value = t('settings_error_update')
+      triggerMicroConfirm('settings:switch:ai-features', 'error', {
+        announce: settingsError.value
+      })
     } finally {
       savingAiFeatures.value = false
     }
@@ -134,12 +144,21 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
       const response = await updateUserSettings({ contentExtractEnabled: nextValue })
       if (!response.ok) {
         settingsError.value = tSettingsError(response.errorCode)
+        triggerMicroConfirm('settings:switch:content-extract', 'error', {
+          announce: settingsError.value
+        })
         return
       }
 
       contentExtractEnabled.value = response.settings.contentExtractEnabled
+      triggerMicroConfirm('settings:switch:content-extract', 'success', {
+        announce: t('settings_content_extract_toggle')
+      })
     } catch {
       settingsError.value = t('settings_error_update')
+      triggerMicroConfirm('settings:switch:content-extract', 'error', {
+        announce: settingsError.value
+      })
     } finally {
       savingContentExtract.value = false
     }
@@ -154,12 +173,21 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
       const response = await updateUserSettings({ linkStatusSweepEnabled: nextValue })
       if (!response.ok) {
         settingsError.value = tSettingsError(response.errorCode)
+        triggerMicroConfirm('settings:switch:link-sweep', 'error', {
+          announce: settingsError.value
+        })
         return
       }
 
       linkStatusSweepEnabled.value = response.settings.linkStatusSweepEnabled
+      triggerMicroConfirm('settings:switch:link-sweep', 'success', {
+        announce: t('settings_link_sweep_toggle')
+      })
     } catch {
       settingsError.value = t('settings_error_update')
+      triggerMicroConfirm('settings:switch:link-sweep', 'error', {
+        announce: settingsError.value
+      })
     } finally {
       savingLinkStatusSweep.value = false
     }
@@ -175,12 +203,21 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
       })
       if (!response.ok) {
         settingsError.value = tSettingsError(response.errorCode)
+        triggerMicroConfirm('settings:switch:outcome-soft-adjust', 'error', {
+          announce: settingsError.value
+        })
         return
       }
       recallOutcomePairSoftAdjustEnabled.value =
         response.settings.recallOutcomePairSoftAdjustEnabled
+      triggerMicroConfirm('settings:switch:outcome-soft-adjust', 'success', {
+        announce: t('settings_data_outcome_soft_adjust_toggle')
+      })
     } catch {
       settingsError.value = t('settings_error_update')
+      triggerMicroConfirm('settings:switch:outcome-soft-adjust', 'error', {
+        announce: settingsError.value
+      })
     } finally {
       savingRecallOutcomeSoftAdjust.value = false
     }
@@ -195,6 +232,9 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
       const response = await updateUserSettings({ mcpReadOnlyEnabled: nextValue })
       if (!response.ok) {
         settingsError.value = tSettingsError(response.errorCode)
+        triggerMicroConfirm('settings:switch:mcp-read-only', 'error', {
+          announce: settingsError.value
+        })
         return
       }
       mcpReadOnlyEnabled.value = response.settings.mcpReadOnlyEnabled
@@ -202,10 +242,20 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
         const sync = await setMcpReadOnly(nextValue)
         if (!sync.ok) {
           settingsError.value = tAccountSyncError(sync.errorCode)
+          triggerMicroConfirm('settings:switch:mcp-read-only', 'error', {
+            announce: settingsError.value
+          })
+          return
         }
       }
+      triggerMicroConfirm('settings:switch:mcp-read-only', 'success', {
+        announce: t('settings_mcp_toggle')
+      })
     } catch {
       settingsError.value = t('settings_error_update')
+      triggerMicroConfirm('settings:switch:mcp-read-only', 'error', {
+        announce: settingsError.value
+      })
     } finally {
       savingMcpReadOnly.value = false
     }
@@ -245,9 +295,15 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
       const response = await updateUserSettings({ dualThreadLocalLearningEnabled: nextValue })
       if (!response.ok) {
         settingsError.value = tSettingsError(response.errorCode)
+        triggerMicroConfirm('settings:switch:dual-thread-local', 'error', {
+          announce: settingsError.value
+        })
         return
       }
       dualThreadLocalLearningEnabled.value = response.settings.dualThreadLocalLearningEnabled
+      triggerMicroConfirm('settings:switch:dual-thread-local', 'success', {
+        announce: t('settings_dual_thread_local_learning_toggle')
+      })
       if (!nextValue) {
         dualThreadLearningSketch.value = null
       } else {
@@ -255,6 +311,9 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
       }
     } catch {
       settingsError.value = t('settings_error_update')
+      triggerMicroConfirm('settings:switch:dual-thread-local', 'error', {
+        announce: settingsError.value
+      })
     } finally {
       savingDualThreadLocalLearning.value = false
     }
@@ -270,15 +329,24 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
       })
       if (!response.ok) {
         settingsError.value = tSettingsError(response.errorCode)
+        triggerMicroConfirm('settings:switch:dual-thread-contribute', 'error', {
+          announce: settingsError.value
+        })
         return
       }
       dualThreadContributeAggregatesEnabled.value =
         response.settings.dualThreadContributeAggregatesEnabled
+      triggerMicroConfirm('settings:switch:dual-thread-contribute', 'success', {
+        announce: t('settings_dual_thread_contribute_toggle')
+      })
       if (nextValue) {
         await loadDualThreadLearningStatus()
       }
     } catch {
       settingsError.value = t('settings_error_update')
+      triggerMicroConfirm('settings:switch:dual-thread-contribute', 'error', {
+        announce: settingsError.value
+      })
     } finally {
       savingDualThreadContribute.value = false
     }

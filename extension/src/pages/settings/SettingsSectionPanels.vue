@@ -11,7 +11,6 @@ import { PREFERRED_NAME_MAX_LENGTH } from '@/core/identity/preferred-name'
 import AppInput from '@/ui/AppInput.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppAccountIdentityChip from '@/ui/AppAccountIdentityChip.vue'
-import { BILLING_PLAN_DISPLAY } from '@/core/identity/billing-plan-display'
 import { resolveUiLocale, type UiLocalePreference } from '@/core/i18n/ui-locale'
 import { formatLocalizedDateTime } from '@/infrastructure/i18n/format-vault-saved-at'
 import { getUILanguage } from '@/infrastructure/i18n/t'
@@ -20,6 +19,7 @@ import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppFieldRow from '@/ui/AppFieldRow.vue'
 import AppOutlinedGroupLabel from '@/ui/AppOutlinedGroupLabel.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
+import AppMicroConfirm from '@/ui/AppMicroConfirm.vue'
 import AppLinearProgress from '@/ui/AppLinearProgress.vue'
 import AppSpinner from '@/ui/AppSpinner.vue'
 import AppRadioGroup from '@/ui/AppRadioGroup.vue'
@@ -143,12 +143,10 @@ const {
   handleColorModePreferenceChange,
   handleAccentPreferenceChange,
   hostedQuotaError,
-  hostedQuotaState,
   hostedQuotaUsed,
   hostedQuotaLimit,
   hostedQuotaDailyUsed,
   hostedQuotaDailyLimit,
-  hostedQuotaResetsAt,
   loadHostedQuota,
   loadVaultInventoryCounts,
   vaultInventoryError,
@@ -296,16 +294,14 @@ const mediaUsageMeterRatio = computed(() => {
   return Math.min(1, mediaUsageTotalBytes.value / mediaUsageSoftQuotaBytes.value)
 })
 
-/** 月额度文案全文（已用 / 上限 / 剩余）。 */
+/** 月额度文案全文（已用 / 上限；剩余占比改进行内）。 */
 const accountQuotaMonthText = computed(() => {
-  const meter = accountQuotaMeter.value
-  if (!meter || hostedQuotaUsed.value === null || hostedQuotaLimit.value === null) {
+  if (hostedQuotaUsed.value === null || hostedQuotaLimit.value === null) {
     return ''
   }
   return t('settings_quota_meter_month', [
     String(hostedQuotaUsed.value),
-    String(hostedQuotaLimit.value),
-    String(meter.remaining)
+    String(hostedQuotaLimit.value)
   ])
 })
 
@@ -341,17 +337,12 @@ const trialQuotaMeter = computed(() => {
   })
 })
 
-/** 试用额度文案全文。 */
+/** 试用额度文案全文（已用 / 上限；剩余占比改进行内）。 */
 const trialQuotaText = computed(() => {
-  const meter = trialQuotaMeter.value
-  if (!meter || trialLlmUsed.value === null || trialLlmLimit.value === null) {
+  if (trialLlmUsed.value === null || trialLlmLimit.value === null) {
     return ''
   }
-  return t('settings_quota_meter_trial', [
-    String(trialLlmUsed.value),
-    String(trialLlmLimit.value),
-    String(meter.remaining)
-  ])
+  return t('settings_quota_meter_trial', [String(trialLlmUsed.value), String(trialLlmLimit.value)])
 })
 
 /** 试用额度剩余占比百分比（与进度条同口径）；limit≤0 不显示。 */
@@ -391,37 +382,7 @@ const subscriptionPeriodEndLabel = computed(() => {
 })
 
 /**
- * Pro 价格行：planId 已知 → 对应价+周期；未知 → 通用 hint。
- * Free/trial 不走此 computed。
- */
-const proPlanPriceLabel = computed(() => {
-  const planId = subscriptionSnapshot.value?.planId
-  if (!planId) {
-    return t('settings_usage_plan_pro_price_hint')
-  }
-  const display = BILLING_PLAN_DISPLAY[planId]
-  const key =
-    display.interval === 'year'
-      ? 'settings_usage_plan_pro_price_year'
-      : 'settings_usage_plan_pro_price_month'
-  return t(key, [`$${display.displayUsd}`])
-})
-
-/**
- * 用量限额重置时刻（本地时区年月日+时分，与同步时间行同口径）；
- * 非法 / 缺失 → null（整行不渲染；禁止客户端推导）。
- */
-const quotaResetsAtLabel = computed(() => {
-  const raw = hostedQuotaResetsAt.value
-  if (!raw) {
-    return null
-  }
-  const label = formatLocalizedDateTime(raw)
-  return label || null
-})
-
-/**
- * 套餐档位纯文案（不用身份签组件；档位签只在页头身份胶囊）。
+ * 套餐档位读屏名（与账户身份签同词；UI 用 AppAccountIdentityChip）。
  * unknown / 未就绪：空串，禁止用 trial 等档位文案冒充。
  */
 const planTierLabel = computed(() => {
@@ -452,6 +413,41 @@ const planTierPending = computed(() => {
     return true
   }
   return false
+})
+
+/** Pro 周期行文案（续订 / 到期）；无日则空。 */
+const subscriptionPeriodHintText = computed(() => {
+  if (!subscriptionPeriodEndLabel.value) {
+    return ''
+  }
+  return subscriptionSnapshot.value?.cancelAtPeriodEnd
+    ? t('settings_usage_plan_ends', [subscriptionPeriodEndLabel.value])
+    : t('settings_usage_plan_renews', [subscriptionPeriodEndLabel.value])
+})
+
+/**
+ * 当前套餐 hint 槽：Pro 不占 hint（签与 CTA 同行对齐）；
+ * free / trial / 未登录提示才定高。
+ */
+const showPlanHintSlot = computed(() => {
+  if (planTierPending.value) {
+    return false
+  }
+  if (!signedIn.value || identityState.value === 'unknown') {
+    return true
+  }
+  return identityState.value === 'free' || identityState.value === 'trial'
+})
+
+/** 用量限额底：Pro 周期日行（承接原重置日位；无日且非加载不挂）。 */
+const showSubscriptionPeriodFooter = computed(() => {
+  if (identityState.value !== 'pro') {
+    return false
+  }
+  if (subscriptionPeriodHintText.value) {
+    return true
+  }
+  return planTierPending.value || (!subscriptionKnown.value && signedIn.value)
 })
 
 /**
@@ -656,6 +652,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :model-value="selectionAutoTitleEnabled"
                   :busy="savingSelectionAutoTitle"
                   :disabled="selectionAutoTitleToggleDisabled"
+                  confirm-channel="settings:switch:selection-auto-title"
                   @update:model-value="handleSelectionAutoTitleToggle"
                 />
               </template>
@@ -684,6 +681,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :model-value="chromeBookmarkSyncEnabled"
                   :busy="savingChromeBookmarkSync"
                   :disabled="settingsState !== 'ready'"
+                  confirm-channel="settings:switch:chrome-bookmark-sync"
                   @update:model-value="handleChromeBookmarkSyncToggle"
                 />
               </template>
@@ -781,6 +779,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :model-value="voiceRecallOpenEnabled"
                   :busy="savingVoiceRecallOpen"
                   :disabled="settingsState !== 'ready'"
+                  confirm-channel="settings:switch:voice-recall-open"
                   @update:model-value="handleVoiceRecallOpenToggle"
                 />
               </template>
@@ -951,7 +950,9 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                     :disabled="savingPreferredName"
                     @click="startEditPreferredName"
                   >
-                    <AppIcon name="edit_note" size="18px" />
+                    <AppMicroConfirm channel="settings:rename-preferred-name" size="18px">
+                      <AppIcon name="edit_note" size="18px" />
+                    </AppMicroConfirm>
                   </AppIconButton>
                 </div>
               </template>
@@ -1098,7 +1099,12 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                         :aria-label="t('settings_account_devices_rename_save')"
                         @click="saveRenameAccountDevice"
                       >
-                        <AppIcon name="check" size="18px" />
+                        <AppMicroConfirm
+                          :channel="`settings:rename-device-save:${device.deviceId}`"
+                          size="18px"
+                        >
+                          <AppIcon name="check" size="18px" />
+                        </AppMicroConfirm>
                       </AppIconButton>
                       <AppIconButton
                         type="button"
@@ -1124,7 +1130,12 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                         :aria-label="t('settings_account_devices_rename')"
                         @click="startRenameAccountDevice(device)"
                       >
-                        <AppIcon name="edit_note" size="18px" />
+                        <AppMicroConfirm
+                          :channel="`settings:rename-device:${device.deviceId}`"
+                          size="18px"
+                        >
+                          <AppIcon name="edit_note" size="18px" />
+                        </AppMicroConfirm>
                       </AppIconButton>
                       <AppIconButton
                         v-if="!device.isCurrent"
@@ -1214,36 +1225,27 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   class="settings-field-row__label settings-plan-tier-label"
                   :aria-busy="planTierPending ? 'true' : undefined"
                 >
-                  <span
-                    v-if="planTierPending"
-                    class="settings-value-slot__line settings-value-slot__line--mid"
-                    aria-hidden="true"
+                  <!-- 与账户栏同构：身份签几何；pending 槽 → 确认后只填档位 -->
+                  <AppAccountIdentityChip
+                    :state="identityState"
+                    :pending="planTierPending"
+                    variant="pill"
                   />
-                  <template v-else>{{ planTierLabel }}</template>
                 </p>
-                <!-- hint 区定高两行：pending/单行/双行只填充，不增删推挤 CTA -->
-                <div class="settings-plan-hint-slot" data-testid="settings-plan-hint-slot">
-                  <template v-if="!planTierPending && (!signedIn || identityState === 'unknown')">
+                <!-- Pro 不占 hint（签与 CTA 同行对齐）；free/trial/未登录才定高 -->
+                <div
+                  v-if="showPlanHintSlot"
+                  class="settings-plan-hint-slot"
+                  data-testid="settings-plan-hint-slot"
+                >
+                  <template v-if="!signedIn || identityState === 'unknown'">
                     <p class="settings-field-row__hint">
                       {{ t('settings_account_sign_in_hint') }}
-                    </p>
-                  </template>
-                  <template v-else-if="identityState === 'pro'">
-                    <p class="settings-field-row__hint">{{ proPlanPriceLabel }}</p>
-                    <p v-if="subscriptionPeriodEndLabel" class="settings-field-row__hint">
-                      {{
-                        subscriptionSnapshot?.cancelAtPeriodEnd
-                          ? t('settings_usage_plan_ends', [subscriptionPeriodEndLabel])
-                          : t('settings_usage_plan_renews', [subscriptionPeriodEndLabel])
-                      }}
                     </p>
                   </template>
                   <template v-else-if="identityState === 'free'">
                     <p class="settings-field-row__hint">
                       {{ t('settings_usage_plan_free_price') }}
-                    </p>
-                    <p class="settings-field-row__hint">
-                      {{ t('settings_usage_plan_pro_price_hint') }}
                     </p>
                   </template>
                   <template v-else-if="identityState === 'trial'">
@@ -1256,13 +1258,6 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                     </p>
                   </template>
                 </div>
-                <p
-                  v-if="!planTierPending && (identityState === 'free' || identityState === 'pro')"
-                  class="settings-field-row__hint"
-                  role="note"
-                >
-                  {{ t('settings_usage_plan_boundary') }}
-                </p>
               </div>
               <!-- CTA 右侧 40px 槽恒在；pending 不猜档位、不挂幽灵钮文案 -->
               <div
@@ -1336,11 +1331,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
               <div class="settings-quota-meter" aria-hidden="true" data-quota-auth="pending">
                 <div class="settings-quota-meter__row">
                   <span class="settings-value-slot__bar settings-quota-meter__bar" />
-                  <div class="settings-quota-meter__stats">
-                    <span class="settings-value-slot__line settings-value-slot__line--wide" />
-                  </div>
                 </div>
-                <span class="settings-value-slot__line settings-value-slot__line--narrow" />
+                <div class="settings-quota-meter__stats">
+                  <span class="settings-value-slot__line settings-value-slot__line--wide" />
+                  <span class="settings-value-slot__line settings-value-slot__line--narrow" />
+                </div>
               </div>
             </template>
 
@@ -1353,17 +1348,13 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                       :value="trialQuotaMeter.ratio"
                       :aria-label="t('settings_quota_meter_label')"
                       :aria-value-text="trialQuotaAriaValueText"
+                      :info-label="trialQuotaRemainingPctLabel ?? undefined"
                       :tone="trialQuotaMeter.tone"
                       spectrum="battery"
                     />
-                    <div class="settings-quota-meter__stats">
-                      <p class="settings-quota-meter__primary">
-                        {{ trialQuotaText
-                        }}<template v-if="trialQuotaRemainingPctLabel !== null">
-                          · {{ trialQuotaRemainingPctLabel }}</template
-                        >
-                      </p>
-                    </div>
+                  </div>
+                  <div class="settings-quota-meter__stats">
+                    <p class="settings-quota-meter__primary">{{ trialQuotaText }}</p>
                   </div>
                   <p
                     v-if="trialQuotaMeter.exhaustedBy === 'trial'"
@@ -1375,9 +1366,9 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 <div v-else aria-hidden="true">
                   <div class="settings-quota-meter__row">
                     <span class="settings-value-slot__bar settings-quota-meter__bar" />
-                    <div class="settings-quota-meter__stats">
-                      <span class="settings-value-slot__line settings-value-slot__line--wide" />
-                    </div>
+                  </div>
+                  <div class="settings-quota-meter__stats">
+                    <span class="settings-value-slot__line settings-value-slot__line--wide" />
                   </div>
                 </div>
               </div>
@@ -1414,26 +1405,22 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                       :value="accountQuotaMeter.ratio"
                       :aria-label="t('settings_quota_meter_label')"
                       :aria-value-text="accountQuotaAriaValueText"
+                      :info-label="accountQuotaRemainingPctLabel ?? undefined"
                       :tone="accountQuotaMeter.tone"
                       spectrum="battery"
                     />
-                    <div class="settings-quota-meter__stats">
-                      <p class="settings-quota-meter__primary">
-                        {{ accountQuotaMonthText
-                        }}<template v-if="accountQuotaRemainingPctLabel !== null">
-                          · {{ accountQuotaRemainingPctLabel }}</template
-                        >
-                      </p>
-                    </div>
                   </div>
-                  <p class="settings-quota-meter__secondary">
-                    {{
-                      t('settings_quota_meter_today', [
-                        String(hostedQuotaDailyUsed ?? 0),
-                        String(hostedQuotaDailyLimit ?? 0)
-                      ])
-                    }}
-                  </p>
+                  <div class="settings-quota-meter__stats">
+                    <p class="settings-quota-meter__primary">{{ accountQuotaMonthText }}</p>
+                    <p class="settings-quota-meter__secondary">
+                      {{
+                        t('settings_quota_meter_today', [
+                          String(hostedQuotaDailyUsed ?? 0),
+                          String(hostedQuotaDailyLimit ?? 0)
+                        ])
+                      }}
+                    </p>
+                  </div>
                   <p
                     v-if="accountQuotaMeter.exhaustedBy === 'monthly'"
                     class="settings-quota-meter__alert"
@@ -1450,20 +1437,21 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 <div v-else aria-hidden="true">
                   <div class="settings-quota-meter__row">
                     <span class="settings-value-slot__bar settings-quota-meter__bar" />
-                    <div class="settings-quota-meter__stats">
-                      <span class="settings-value-slot__line settings-value-slot__line--wide" />
-                    </div>
                   </div>
-                  <span class="settings-value-slot__line settings-value-slot__line--narrow" />
+                  <div class="settings-quota-meter__stats">
+                    <span class="settings-value-slot__line settings-value-slot__line--wide" />
+                    <span class="settings-value-slot__line settings-value-slot__line--narrow" />
+                  </div>
                 </div>
               </div>
               <div
-                v-if="quotaResetsAtLabel || hostedQuotaState === 'loading'"
+                v-if="showSubscriptionPeriodFooter"
                 class="settings-field-row settings-field-row--quota-reset"
+                data-testid="settings-plan-period-footer"
               >
                 <div class="settings-field-row__copy">
-                  <p v-if="quotaResetsAtLabel" class="settings-field-row__label">
-                    {{ t('settings_usage_quota_resets', [quotaResetsAtLabel]) }}
+                  <p v-if="subscriptionPeriodHintText" class="settings-field-row__label">
+                    {{ subscriptionPeriodHintText }}
                   </p>
                   <span
                     v-else
@@ -1627,6 +1615,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :model-value="syncEnabled"
                   :busy="savingSync"
                   :disabled="syncToggleDisabled"
+                  confirm-channel="settings:switch:sync"
                   @update:model-value="handleSyncToggle"
                 />
               </span>
@@ -1771,6 +1760,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :busy="savingAiFeatures"
                   :disabled="settingsState !== 'ready'"
                   :aria-label="t('settings_ai_toggle')"
+                  confirm-channel="settings:switch:ai-features"
                   @update:model-value="handleAiFeaturesToggle"
                 />
               </template>
@@ -1800,6 +1790,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :busy="savingContentExtract"
                   :disabled="!aiFeaturesEnabled || savingAiFeatures || settingsState !== 'ready'"
                   :aria-label="t('settings_content_extract_toggle')"
+                  confirm-channel="settings:switch:content-extract"
                   @update:model-value="handleContentExtractToggle"
                 />
               </template>
@@ -1817,6 +1808,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :busy="savingLinkStatusSweep"
                   :disabled="settingsState !== 'ready'"
                   :aria-label="t('settings_link_sweep_toggle')"
+                  confirm-channel="settings:switch:link-sweep"
                   @update:model-value="handleLinkStatusSweepToggle"
                 />
               </template>
@@ -1930,6 +1922,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :busy="savingMcpReadOnly"
                   :disabled="settingsState !== 'ready'"
                   :aria-label="t('settings_mcp_toggle')"
+                  confirm-channel="settings:switch:mcp-read-only"
                   @update:model-value="handleMcpReadOnlyToggle"
                 />
               </template>
@@ -1955,6 +1948,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :busy="savingRecallOutcomeSoftAdjust"
                   :disabled="dataWorking || settingsState !== 'ready'"
                   :aria-label="t('settings_data_outcome_soft_adjust_toggle')"
+                  confirm-channel="settings:switch:outcome-soft-adjust"
                   @update:model-value="handleRecallOutcomePairSoftAdjustToggle"
                 />
               </template>
@@ -1974,6 +1968,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                     :busy="savingDualThreadLocalLearning"
                     :disabled="dataWorking || settingsState !== 'ready'"
                     :aria-label="t('settings_dual_thread_local_learning_toggle')"
+                    confirm-channel="settings:switch:dual-thread-local"
                     @update:model-value="handleDualThreadLocalLearningToggle"
                   />
                 </template>
@@ -2110,6 +2105,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                     :busy="savingDualThreadContribute"
                     :disabled="dualThreadContributeDisabled"
                     :aria-label="t('settings_dual_thread_contribute_toggle')"
+                    confirm-channel="settings:switch:dual-thread-contribute"
                     @update:model-value="handleDualThreadContributeToggle"
                   />
                 </template>
@@ -2226,6 +2222,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :model-value="behaviorHistoryEnabled"
                   :busy="savingBehaviorHistory"
                   :disabled="settingsState !== 'ready'"
+                  confirm-channel="settings:switch:behavior-history"
                   @update:model-value="handleBehaviorHistoryToggle"
                 />
               </template>
@@ -2647,7 +2644,14 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           <div class="settings-group__card settings-group__card--appearance">
             <div class="settings-field-row settings-field-row--color-mode">
               <div class="settings-field-row__copy">
-                <p class="settings-field-row__label">{{ t('settings_color_mode_label') }}</p>
+                <p class="settings-field-row__label">
+                  <span>{{ t('settings_color_mode_label') }}</span>
+                  <AppMicroConfirm
+                    mode="slot"
+                    channel="settings:appearance:color-mode"
+                    size="16px"
+                  />
+                </p>
               </div>
               <SettingsColorModePicker
                 :model-value="colorModePreference"
@@ -2662,7 +2666,8 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
             <div class="settings-field-row settings-field-row--accent">
               <div class="settings-field-row__copy">
                 <p id="settings-accent-field-label" class="settings-field-row__label">
-                  {{ t('settings_accent_label') }}
+                  <span>{{ t('settings_accent_label') }}</span>
+                  <AppMicroConfirm mode="slot" channel="settings:appearance:accent" size="16px" />
                 </p>
               </div>
               <SettingsAccentPicker
@@ -2693,6 +2698,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :model-value="interfaceAnimationSwitchValue"
                   :busy="savingInterfaceAnimation"
                   :disabled="savingInterfaceAnimation || settingsState !== 'ready'"
+                  confirm-channel="settings:switch:interface-animation"
                   @update:model-value="handleInterfaceAnimationToggle"
                 />
               </template>
@@ -2769,6 +2775,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :model-value="captureEchoEnabled"
                   :busy="savingCaptureEcho"
                   :disabled="settingsState !== 'ready'"
+                  confirm-channel="settings:switch:capture-echo"
                   @update:model-value="handleCaptureEchoToggle"
                 />
               </template>
@@ -2809,6 +2816,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :model-value="voiceResultNotificationEnabled"
                   :busy="savingVoiceResultNotification"
                   :disabled="settingsState !== 'ready' || !voiceRecallOpenEnabled"
+                  confirm-channel="settings:switch:voice-result-notification"
                   @update:model-value="handleVoiceResultNotificationToggle"
                 />
               </template>

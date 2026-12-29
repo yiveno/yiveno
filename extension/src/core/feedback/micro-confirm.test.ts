@@ -1,0 +1,109 @@
+/**
+ * 操作反馈微确认与散花核心参数与分层判定测试。
+ */
+import { describe, expect, it } from 'vitest'
+
+import {
+  MICRO_CONFIRM_CHECK_PATH,
+  MICRO_CONFIRM_CONFETTI_BASE_SIZE_PX,
+  MICRO_CONFIRM_CONFETTI_COUNT,
+  MICRO_CONFIRM_CONFETTI_DRIFT_MIN_PX,
+  MICRO_CONFIRM_CONFETTI_DRIFT_SPAN_PX,
+  MICRO_CONFIRM_CONFETTI_DURATION_MS,
+  MICRO_CONFIRM_CONFETTI_RADIUS_MIN_PX,
+  MICRO_CONFIRM_CONFETTI_RADIUS_SPAN_PX,
+  MICRO_CONFIRM_CROSS_PATH_1,
+  MICRO_CONFIRM_CROSS_PATH_2,
+  MICRO_CONFIRM_CROSS_SECOND_DELAY_MS,
+  MICRO_CONFIRM_CROSS_STROKE_MS,
+  MICRO_CONFIRM_DRAW_MS,
+  MICRO_CONFIRM_ERROR_HOLD_MS,
+  MICRO_CONFIRM_MORPH_OUT_MS,
+  MICRO_CONFIRM_RESTORE_MS,
+  MICRO_CONFIRM_SUCCESS_HOLD_MS,
+  resolveMicroConfirmBehavior,
+  resolveSaveCelebrationKind
+} from '@/core/feedback/micro-confirm'
+
+describe('micro-confirm 定版参数契约（对齐 artifacts/micro-confirm/preview.html）', () => {
+  it('时序与停留参数逐项锁死不漂移', () => {
+    expect(MICRO_CONFIRM_DRAW_MS).toBe(200)
+    expect(MICRO_CONFIRM_CROSS_STROKE_MS).toBe(150)
+    expect(MICRO_CONFIRM_CROSS_SECOND_DELAY_MS).toBe(50)
+    expect(MICRO_CONFIRM_MORPH_OUT_MS).toBe(110)
+    expect(MICRO_CONFIRM_RESTORE_MS).toBe(150)
+    expect(MICRO_CONFIRM_SUCCESS_HOLD_MS).toBe(1200)
+    expect(MICRO_CONFIRM_ERROR_HOLD_MS).toBe(1500)
+  })
+
+  it('散花密度/大小/时长与四周径向散开参数逐项锁死', () => {
+    expect(MICRO_CONFIRM_CONFETTI_COUNT).toBe(12)
+    expect(MICRO_CONFIRM_CONFETTI_BASE_SIZE_PX).toBe(4)
+    expect(MICRO_CONFIRM_CONFETTI_DURATION_MS).toBe(600)
+    expect(MICRO_CONFIRM_CONFETTI_RADIUS_MIN_PX).toBe(22)
+    expect(MICRO_CONFIRM_CONFETTI_RADIUS_SPAN_PX).toBe(16)
+    expect(MICRO_CONFIRM_CONFETTI_DRIFT_MIN_PX).toBe(3)
+    expect(MICRO_CONFIRM_CONFETTI_DRIFT_SPAN_PX).toBe(3)
+    expect(MICRO_CONFIRM_CHECK_PATH).toBe('M4 12.5 9.25 17.75 20 6.5')
+    expect(MICRO_CONFIRM_CROSS_PATH_1).toBe('M6 6 18 18')
+    expect(MICRO_CONFIRM_CROSS_PATH_2).toBe('M18 6 6 18')
+  })
+})
+
+describe('resolveMicroConfirmBehavior', () => {
+  it('成功态：非 Reduced Motion 按需散花并停留 1.2s', () => {
+    expect(
+      resolveMicroConfirmBehavior({ outcome: 'success', confetti: true, reducedMotion: false })
+    ).toEqual({
+      holdMs: 1200,
+      shouldBurstConfetti: true,
+      instantSwap: false
+    })
+  })
+
+  it('Reduced Motion：散花关闭、瞬换图标，停留仍为 1.2s / 1.5s', () => {
+    expect(
+      resolveMicroConfirmBehavior({ outcome: 'success', confetti: true, reducedMotion: true })
+    ).toEqual({
+      holdMs: 1200,
+      shouldBurstConfetti: false,
+      instantSwap: true
+    })
+    expect(
+      resolveMicroConfirmBehavior({ outcome: 'error', confetti: true, reducedMotion: true })
+    ).toEqual({
+      holdMs: 1500,
+      shouldBurstConfetti: false,
+      instantSwap: true
+    })
+  })
+
+  it('失败态：一律不散花，停留 1.5s', () => {
+    expect(
+      resolveMicroConfirmBehavior({ outcome: 'error', confetti: true, reducedMotion: false })
+    ).toEqual({
+      holdMs: 1500,
+      shouldBurstConfetti: false,
+      instantSwap: false
+    })
+  })
+})
+
+describe('resolveSaveCelebrationKind', () => {
+  it('0 → 1 识别为首次保存', () => {
+    expect(resolveSaveCelebrationKind(0, 1)).toBe('first_save')
+  })
+
+  it('跨过里程碑刻度（10 / 50 / 100 / 200 / 500）识别为 milestone', () => {
+    expect(resolveSaveCelebrationKind(9, 10)).toBe('milestone')
+    expect(resolveSaveCelebrationKind(49, 50)).toBe('milestone')
+    expect(resolveSaveCelebrationKind(99, 100)).toBe('milestone')
+    expect(resolveSaveCelebrationKind(198, 200)).toBe('milestone')
+  })
+
+  it('日常常规保存回落 L1 微确认', () => {
+    expect(resolveSaveCelebrationKind(1, 2)).toBe('micro_confirm')
+    expect(resolveSaveCelebrationKind(10, 11)).toBe('micro_confirm')
+    expect(resolveSaveCelebrationKind(50, 50)).toBe('micro_confirm')
+  })
+})

@@ -21,6 +21,7 @@ import {
   tAccountSyncError
 } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
+import { triggerMicroConfirm } from '@/ui/use-micro-confirm'
 import type { SettingsSectionId } from '@/core/settings/settings-sections'
 import type { AwaitingWebsiteReturnKind } from '@/pages/settings/settings-visibility-refresh'
 
@@ -233,18 +234,31 @@ export function useSettingsPageAccount(
         preferredNameDraft.value = previous
         preferredNameEditing.value = false
         preferredNameError.value = ''
-        showToastError(tAccountSyncError(response.errorCode))
+        const errMsg = tAccountSyncError(response.errorCode)
+        void nextTick(() => {
+          triggerMicroConfirm('settings:rename-preferred-name', 'error', { announce: errMsg })
+        })
+        showToastError(errMsg)
         return
       }
       preferredName.value = response.preferredName
       preferredNameEditing.value = false
       preferredNameDraft.value = response.preferredName
+      void nextTick(() => {
+        triggerMicroConfirm('settings:rename-preferred-name', 'success', {
+          announce: t('settings_account_preferred_name')
+        })
+      })
     } catch {
       preferredName.value = previous
       preferredNameDraft.value = previous
       preferredNameEditing.value = false
       preferredNameError.value = ''
-      showToastError(t('settings_error_update'))
+      const errMsg = t('settings_error_update')
+      void nextTick(() => {
+        triggerMicroConfirm('settings:rename-preferred-name', 'error', { announce: errMsg })
+      })
+      showToastError(errMsg)
     } finally {
       savingPreferredName.value = false
     }
@@ -283,6 +297,9 @@ export function useSettingsPageAccount(
     const name = accountDeviceRenameDraft.value.trim()
     if (!name || name.length > 64) {
       accountDeviceRenameError.value = t('settings_account_devices_name_invalid')
+      triggerMicroConfirm(`settings:rename-device-save:${deviceId}`, 'error', {
+        announce: accountDeviceRenameError.value
+      })
       return
     }
     accountDevicesBusyId.value = deviceId
@@ -294,16 +311,27 @@ export function useSettingsPageAccount(
           response.error === 'invalid_name'
             ? t('settings_account_devices_name_invalid')
             : formatAccountDevicesError(response)
+        triggerMicroConfirm(`settings:rename-device-save:${deviceId}`, 'error', {
+          announce: accountDeviceRenameError.value
+        })
         return
       }
       accountDevices.value = accountDevices.value.map(d =>
         d.deviceId === deviceId ? response.device : d
       )
       cancelRenameAccountDevice()
+      void nextTick(() => {
+        triggerMicroConfirm(`settings:rename-device:${deviceId}`, 'success', {
+          announce: t('settings_account_devices_rename_save')
+        })
+      })
     } catch {
       accountDeviceRenameError.value = formatAccountDevicesError({
         errorCode: 'ACCOUNT_DEVICES_FAILED',
         error: 'offline'
+      })
+      triggerMicroConfirm(`settings:rename-device-save:${deviceId}`, 'error', {
+        announce: accountDeviceRenameError.value
       })
     } finally {
       accountDevicesBusyId.value = null

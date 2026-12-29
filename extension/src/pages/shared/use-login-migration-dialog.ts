@@ -15,6 +15,7 @@ import {
 import { tAccountSyncError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
 import { useAppToast } from '@/ui/use-app-toast'
+import { triggerMicroConfirm } from '@/ui/use-micro-confirm'
 import type { LoginMigrationRecommendedAction } from '@/application/identity/login-migration'
 import type { LoginMigrationAction } from '@/core/messaging/account-sync-messages'
 
@@ -66,16 +67,28 @@ export function useLoginMigrationDialog() {
       const response = await resolveLoginMigration('import')
       if (!response.ok) {
         loginMigrationError.value = tAccountSyncError(response.errorCode)
+        triggerMicroConfirm('login-migration:import', 'error', {
+          announce: loginMigrationError.value
+        })
         return
       }
       if (response.action !== 'import') {
         loginMigrationError.value = t('settings_error_login_migration')
+        triggerMicroConfirm('login-migration:import', 'error', {
+          announce: loginMigrationError.value
+        })
         return
       }
-      showToastSuccess(t('settings_login_migration_import_done'))
+      triggerMicroConfirm('login-migration:import', 'success', {
+        confetti: true,
+        announce: t('settings_login_migration_import_done')
+      })
       loginMigrationOpen.value = false
     } catch {
       loginMigrationError.value = t('settings_error_login_migration')
+      triggerMicroConfirm('login-migration:import', 'error', {
+        announce: loginMigrationError.value
+      })
     } finally {
       loginMigrationLoading.value = false
       loginMigrationAction.value = null
@@ -108,7 +121,10 @@ export function useLoginMigrationDialog() {
         portraitFacts: payload.portraitFacts,
         portraitTombstones: payload.portraitTombstones
       })
-      showToastSuccess(t('settings_login_migration_export_done', [String(payload.items.length)]))
+      triggerMicroConfirm('login-migration:export', 'success', {
+        confetti: true,
+        announce: t('settings_login_migration_export_done', [String(payload.items.length)])
+      })
       loginMigrationDeleteAfterExportOpen.value = true
     } catch (error) {
       if (error instanceof Error && error.message === 'SYNC_NOT_AUTHENTICATED') {
@@ -116,6 +132,9 @@ export function useLoginMigrationDialog() {
       } else {
         loginMigrationError.value = t('settings_error_login_migration')
       }
+      triggerMicroConfirm('login-migration:export', 'error', {
+        announce: loginMigrationError.value
+      })
     } finally {
       loginMigrationLoading.value = false
       loginMigrationAction.value = null

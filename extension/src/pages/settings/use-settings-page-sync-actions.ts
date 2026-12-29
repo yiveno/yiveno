@@ -9,6 +9,7 @@ import {
 import { parseSyncPullDropCount } from '@/core/identity/parse-sync-pull-drop-count'
 import { tAccountSyncError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
+import { triggerMicroConfirm } from '@/ui/use-micro-confirm'
 import { logger } from '@/infrastructure/logging/logger'
 import { readBrowserOnline } from '@/infrastructure/browser/browser-online'
 
@@ -114,10 +115,15 @@ export function useSettingsPageSyncActions(
         }
         bumpSyncEnabledWriteEpoch()
         syncEnabled.value = previous
-        showToastError(tAccountSyncError(response.errorCode))
+        const errMsg = tAccountSyncError(response.errorCode)
+        triggerMicroConfirm('settings:switch:sync', 'error', { announce: errMsg })
+        showToastError(errMsg)
         return
       }
       syncEnabled.value = response.syncPrefs.enabled
+      triggerMicroConfirm('settings:switch:sync', 'success', {
+        announce: t('settings_sync_toggle')
+      })
       await refreshSyncStatus()
     } catch {
       // 消息 reject（SW 被杀等）：不盲目回滚，先以 SW 真值对齐开关
@@ -126,7 +132,9 @@ export function useSettingsPageSyncActions(
       } catch {
         // refresh 失败仍提示；开关保持乐观值直至下次成功 refresh
       }
-      showToastError(t('settings_error_sync_prefs'))
+      const errMsg = t('settings_error_sync_prefs')
+      triggerMicroConfirm('settings:switch:sync', 'error', { announce: errMsg })
+      showToastError(errMsg)
     } finally {
       savingSync.value = false
     }

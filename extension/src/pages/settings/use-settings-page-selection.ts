@@ -12,6 +12,7 @@ import { logger } from '@/infrastructure/logging/logger'
 import { updateUserSettings } from '@/infrastructure/messaging/background-client'
 import { tSettingsError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
+import { triggerMicroConfirm } from '@/ui/use-micro-confirm'
 
 type SettingsLoadState = 'loading' | 'ready' | 'error'
 
@@ -144,11 +145,20 @@ export function useSettingsPageSelection(
       const response = await updateUserSettings({ selectionAutoTitleEnabled: nextValue })
       if (!response.ok) {
         settingsError.value = tSettingsError(response.errorCode)
+        triggerMicroConfirm('settings:switch:selection-auto-title', 'error', {
+          announce: settingsError.value
+        })
         return
       }
       selectionAutoTitleEnabled.value = response.settings.selectionAutoTitleEnabled
+      triggerMicroConfirm('settings:switch:selection-auto-title', 'success', {
+        announce: t('settings_toggle_selection_auto_title')
+      })
     } catch {
       settingsError.value = t('settings_error_update')
+      triggerMicroConfirm('settings:switch:selection-auto-title', 'error', {
+        announce: settingsError.value
+      })
     } finally {
       savingSelectionAutoTitle.value = false
     }

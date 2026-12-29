@@ -10,6 +10,7 @@ import { runColorSchemeViewTransition } from '@/ui/color-mode/theme-view-transit
 import { updateUserSettings } from '@/infrastructure/messaging/background-client'
 import { tSettingsError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
+import { triggerMicroConfirm } from '@/ui/use-micro-confirm'
 
 export type UseSettingsPageLocaleDeps = {
   uiLocalePreference: Ref<UiLocalePreference>
@@ -88,14 +89,23 @@ export function useSettingsPageLocale(deps: UseSettingsPageLocaleDeps): UseSetti
         colorModePreference.value = previous
         applyColorModePreferenceToDocument(previous)
         settingsError.value = tSettingsError(response.errorCode)
+        triggerMicroConfirm('settings:appearance:color-mode', 'error', {
+          announce: settingsError.value
+        })
         return
       }
       colorModePreference.value = response.settings.colorModePreference
       applyColorModePreferenceToDocument(response.settings.colorModePreference)
+      triggerMicroConfirm('settings:appearance:color-mode', 'success', {
+        announce: t('settings_color_mode_label')
+      })
     } catch {
       colorModePreference.value = previous
       applyColorModePreferenceToDocument(previous)
       settingsError.value = t('settings_error_update')
+      triggerMicroConfirm('settings:appearance:color-mode', 'error', {
+        announce: settingsError.value
+      })
     } finally {
       savingColorMode.value = false
     }
@@ -119,14 +129,23 @@ export function useSettingsPageLocale(deps: UseSettingsPageLocaleDeps): UseSetti
         accentPreference.value = previous
         applyAccentPreferenceToDocument(previous)
         settingsError.value = tSettingsError(response.errorCode)
+        triggerMicroConfirm('settings:appearance:accent', 'error', {
+          announce: settingsError.value
+        })
         return
       }
       accentPreference.value = response.settings.accentPreference
       applyAccentPreferenceToDocument(response.settings.accentPreference)
+      triggerMicroConfirm('settings:appearance:accent', 'success', {
+        announce: t('settings_accent_label')
+      })
     } catch {
       accentPreference.value = previous
       applyAccentPreferenceToDocument(previous)
       settingsError.value = t('settings_error_update')
+      triggerMicroConfirm('settings:appearance:accent', 'error', {
+        announce: settingsError.value
+      })
     } finally {
       savingAccent.value = false
     }
@@ -150,12 +169,22 @@ export function useSettingsPageLocale(deps: UseSettingsPageLocaleDeps): UseSetti
       if (!response.ok) {
         interfaceAnimationPreference.value = previous
         settingsError.value = tSettingsError(response.errorCode)
+        triggerMicroConfirm('settings:switch:interface-animation', 'error', {
+          announce: settingsError.value
+        })
         return
       }
       interfaceAnimationPreference.value = response.settings.interfaceAnimationPreference
+      // 动画总开关关闭时仍触发微确认（动画总开关不关微确认）
+      triggerMicroConfirm('settings:switch:interface-animation', 'success', {
+        announce: t('settings_interface_animation_label')
+      })
     } catch {
       interfaceAnimationPreference.value = previous
       settingsError.value = t('settings_error_update')
+      triggerMicroConfirm('settings:switch:interface-animation', 'error', {
+        announce: settingsError.value
+      })
     } finally {
       savingInterfaceAnimation.value = false
     }

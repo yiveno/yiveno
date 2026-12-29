@@ -1,0 +1,205 @@
+/**
+ * 通用微确认（L1）与散花微确认（L2）共享样式。
+ * 参数严格对齐 artifacts/micro-confirm/preview.html 定版，经 extension-ui.css 挂载到 components 层。
+ * 铁律：
+ * - 宿主控件 :hover / :focus / :active 严禁 translate / scale / rotate；
+ * - 图标三层原地重叠，零布局位移（CLS = 0）；
+ * - prefers-reduced-motion: reduce 零过渡直接瞬换对勾 / 红叉，散花由 JS 关闭。
+ */
+
+:root {
+  --mc-draw-duration: 200ms;
+  --mc-cross-stroke-duration: 150ms;
+  --mc-cross-second-delay: 50ms;
+  --mc-morph-out-duration: 110ms;
+  --mc-restore-duration: 150ms;
+  --mc-draw-easing: var(--motion-easing-emphasized, cubic-bezier(0.16, 1, 0.3, 1));
+  --mc-restore-easing: var(--motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+
+  /* 散花品牌色系（全部由品牌语义 token 派生，自动适配浅/深色与 Accent 预设，禁彩虹荧光） */
+  --mc-confetti-1: var(--accent);
+  --mc-confetti-2: var(--yiveno-semantic-success);
+  --mc-confetti-3: color-mix(in srgb, var(--yiveno-semantic-success) 72%, var(--surface-card));
+  --mc-confetti-4: color-mix(in srgb, var(--accent) 58%, var(--surface-card));
+  --mc-confetti-5: color-mix(in srgb, var(--yiveno-semantic-warning) 62%, var(--surface-card));
+  --mc-confetti-6: var(--accent-hover);
+}
+
+.mc-stage {
+  position: relative;
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--mc-icon-size, 18px);
+  height: var(--mc-icon-size, 18px);
+  vertical-align: middle;
+}
+
+.mc-stage--slot {
+  width: var(--mc-slot-size, 20px);
+  height: var(--mc-slot-size, 20px);
+  border-radius: var(--radius-xs);
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-easing-standard),
+    color var(--motion-duration-fast) var(--motion-easing-standard);
+}
+
+.mc-stage--slot[data-mc-state='success'] {
+  color: var(--yiveno-semantic-success);
+  background: color-mix(in srgb, var(--yiveno-semantic-success) 12%, transparent);
+}
+
+.mc-stage--slot[data-mc-state='error'] {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+.mc-stage[data-mc-state='success'] {
+  color: var(--yiveno-semantic-success);
+}
+
+.mc-stage[data-mc-state='error'] {
+  color: var(--danger);
+}
+
+.mc-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.mc-layer--base {
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    opacity var(--mc-restore-duration) var(--mc-restore-easing),
+    transform var(--mc-restore-duration) var(--mc-restore-easing);
+}
+
+.mc-stage--slot .mc-layer--base {
+  opacity: 0;
+  transform: scale(0.82);
+}
+
+.mc-layer--check,
+.mc-layer--cross {
+  opacity: 0;
+  transform: scale(0.76);
+  transition:
+    opacity var(--mc-restore-duration) var(--mc-restore-easing),
+    transform var(--mc-restore-duration) var(--mc-restore-easing);
+}
+
+.mc-svg {
+  display: block;
+  width: var(--mc-icon-size, 18px);
+  height: var(--mc-icon-size, 18px);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mc-draw-path {
+  stroke-dasharray: 1.04;
+  stroke-dashoffset: 1.04;
+}
+
+/* 成功态：原图标 110ms 淡出，对勾原地 200ms 顺向描边 */
+.mc-stage[data-mc-state='success'] .mc-layer--base {
+  opacity: 0;
+  transform: scale(0.72);
+  transition-duration: var(--mc-morph-out-duration);
+}
+
+.mc-stage[data-mc-state='success'] .mc-layer--check {
+  opacity: 1;
+  transform: scale(1);
+  transition-duration: var(--mc-morph-out-duration);
+}
+
+.mc-stage[data-mc-state='success'] .mc-layer--check .mc-draw-path {
+  animation: mc-stroke-draw var(--mc-draw-duration) var(--mc-draw-easing) forwards;
+}
+
+/* 失败态：原图标 110ms 淡出，红叉双笔 150ms + 50ms 顺向描边 */
+.mc-stage[data-mc-state='error'] .mc-layer--base {
+  opacity: 0;
+  transform: scale(0.72);
+  transition-duration: var(--mc-morph-out-duration);
+}
+
+.mc-stage[data-mc-state='error'] .mc-layer--cross {
+  opacity: 1;
+  transform: scale(1);
+  transition-duration: var(--mc-morph-out-duration);
+}
+
+.mc-stage[data-mc-state='error'] .mc-layer--cross .mc-draw-path--1 {
+  animation: mc-stroke-draw var(--mc-cross-stroke-duration) var(--mc-draw-easing) forwards;
+}
+
+.mc-stage[data-mc-state='error'] .mc-layer--cross .mc-draw-path--2 {
+  animation: mc-stroke-draw var(--mc-cross-stroke-duration) var(--mc-draw-easing)
+    var(--mc-cross-second-delay) forwards;
+}
+
+/* 双态稳态（收藏/置顶等）：未在确认瞬态时可高亮内部填色路径 */
+.mc-stage[data-mc-toggled='true'][data-mc-state='idle'] .mc-layer--base {
+  color: var(--accent);
+}
+
+@keyframes mc-stroke-draw {
+  0% {
+    stroke-dashoffset: 1.04;
+  }
+
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* 散花固定透明层（不改布局、不被祖先 overflow 裁切） */
+.mc-confetti-portal {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-toast, 60) + 10);
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.mc-particle {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* 减动效：零过渡直接瞬换对勾 / 红叉（停留时长由 JS 保持 1.2s / 1.5s） */
+@media (prefers-reduced-motion: reduce) {
+  .mc-stage--slot,
+  .mc-layer,
+  .mc-layer--base,
+  .mc-layer--check,
+  .mc-layer--cross {
+    transition: none;
+    transform: none;
+  }
+
+  .mc-stage[data-mc-state='success'] .mc-layer--base,
+  .mc-stage[data-mc-state='error'] .mc-layer--base,
+  .mc-stage[data-mc-state='success'] .mc-layer--check,
+  .mc-stage[data-mc-state='error'] .mc-layer--cross {
+    transform: none;
+  }
+
+  .mc-stage[data-mc-state='success'] .mc-layer--check .mc-draw-path,
+  .mc-stage[data-mc-state='error'] .mc-layer--cross .mc-draw-path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

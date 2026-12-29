@@ -3,6 +3,7 @@ import type { Ref } from 'vue'
 import { updateUserSettings } from '@/infrastructure/messaging/background-client'
 import { tSettingsError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
+import { triggerMicroConfirm } from '@/ui/use-micro-confirm'
 
 export type UseSettingsPageVoiceDeps = {
   voiceRecallOpenEnabled: Ref<boolean>
@@ -38,11 +39,20 @@ export function useSettingsPageVoice(deps: UseSettingsPageVoiceDeps): UseSetting
       const response = await updateUserSettings({ voiceRecallOpenEnabled: nextValue })
       if (!response.ok) {
         settingsError.value = tSettingsError(response.errorCode)
+        triggerMicroConfirm('settings:switch:voice-recall-open', 'error', {
+          announce: settingsError.value
+        })
         return
       }
       voiceRecallOpenEnabled.value = response.settings.voiceRecallOpenEnabled
+      triggerMicroConfirm('settings:switch:voice-recall-open', 'success', {
+        announce: t('settings_voice_recall_open_title')
+      })
     } catch {
       settingsError.value = t('settings_error_update')
+      triggerMicroConfirm('settings:switch:voice-recall-open', 'error', {
+        announce: settingsError.value
+      })
     } finally {
       savingVoiceRecallOpen.value = false
     }
@@ -55,11 +65,20 @@ export function useSettingsPageVoice(deps: UseSettingsPageVoiceDeps): UseSetting
       const response = await updateUserSettings({ captureEchoEnabled: nextValue })
       if (!response.ok) {
         settingsError.value = tSettingsError(response.errorCode)
+        triggerMicroConfirm('settings:switch:capture-echo', 'error', {
+          announce: settingsError.value
+        })
         return
       }
       captureEchoEnabled.value = response.settings.captureEchoEnabled
+      triggerMicroConfirm('settings:switch:capture-echo', 'success', {
+        announce: t('settings_toggle_capture_echo')
+      })
     } catch {
       settingsError.value = t('settings_error_update')
+      triggerMicroConfirm('settings:switch:capture-echo', 'error', {
+        announce: settingsError.value
+      })
     } finally {
       savingCaptureEcho.value = false
     }
@@ -72,11 +91,20 @@ export function useSettingsPageVoice(deps: UseSettingsPageVoiceDeps): UseSetting
       const response = await updateUserSettings({ voiceResultNotificationEnabled: nextValue })
       if (!response.ok) {
         settingsError.value = tSettingsError(response.errorCode)
+        triggerMicroConfirm('settings:switch:voice-result-notification', 'error', {
+          announce: settingsError.value
+        })
         return
       }
       voiceResultNotificationEnabled.value = response.settings.voiceResultNotificationEnabled
+      triggerMicroConfirm('settings:switch:voice-result-notification', 'success', {
+        announce: t('settings_toggle_voice_result_notification')
+      })
     } catch {
       settingsError.value = t('settings_error_update')
+      triggerMicroConfirm('settings:switch:voice-result-notification', 'error', {
+        announce: settingsError.value
+      })
     } finally {
       savingVoiceResultNotification.value = false
     }

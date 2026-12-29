@@ -8,6 +8,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
+import AppMicroConfirm from '@/ui/AppMicroConfirm.vue'
+import { triggerMicroConfirm } from '@/ui/use-micro-confirm'
 import { deleteNoteEntry, listNoteEntries } from '@/infrastructure/messaging/background-client'
 import { t } from '@/infrastructure/i18n/t'
 import { tMemoryError } from '@/infrastructure/i18n/memory-error'
@@ -741,7 +743,7 @@ function closeForm(): void {
   formOpen.value = false
 }
 
-/** 弹窗保存成功：reload + 进场墨迹 / 编辑淡入 */
+/** 弹窗保存成功：reload + 进场墨迹 / 编辑淡入 + 原地微确认 */
 async function onFormSaved(
   payload: { mode: 'add' } | { mode: 'edit'; noteEntryId: string }
 ): Promise<void> {
@@ -757,9 +759,15 @@ async function onFormSaved(
         requestAnimationFrame(() => scrollNewEntryIntoViewIfNeeded(newest.id))
       })
     }
+    triggerMicroConfirm('detail:note-add', 'success', {
+      announce: t('selection_toolbar_note_save')
+    })
   } else {
     await loadEntries({ silent: true })
     triggerBodyFade(payload.noteEntryId)
+    triggerMicroConfirm(`detail:note-edit:${payload.noteEntryId}`, 'success', {
+      announce: t('selection_toolbar_note_save')
+    })
   }
   emit('changed')
 }
@@ -948,7 +956,9 @@ function foldAriaLabel(): string {
             :disabled="loading || Boolean(loadError)"
             @click="openAddForm"
           >
-            <AppIcon name="edit_note" size="18px" />
+            <AppMicroConfirm channel="detail:note-add" size="18px">
+              <AppIcon name="edit_note" size="18px" />
+            </AppMicroConfirm>
           </AppIconButton>
         </AppButtonGroup>
       </div>
@@ -1143,7 +1153,9 @@ function foldAriaLabel(): string {
                         :disabled="isDeleting(entry.id)"
                         @click="openEditForm(entry)"
                       >
-                        <AppIcon name="edit_note" size="16px" />
+                        <AppMicroConfirm :channel="`detail:note-edit:${entry.id}`" size="16px">
+                          <AppIcon name="edit_note" size="16px" />
+                        </AppMicroConfirm>
                       </AppIconButton>
                       <AppIconButton
                         type="button"

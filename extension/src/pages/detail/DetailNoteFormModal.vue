@@ -10,8 +10,10 @@ import { tMemoryError } from '@/infrastructure/i18n/memory-error'
 import { addNoteEntry, updateNoteEntry } from '@/infrastructure/messaging/background-client'
 import AppButton from '@/ui/AppButton.vue'
 import AppConfirmModal from '@/ui/AppConfirmModal.vue'
+import AppMicroConfirm from '@/ui/AppMicroConfirm.vue'
 import AppModal from '@/ui/AppModal.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
+import { triggerMicroConfirm } from '@/ui/use-micro-confirm'
 
 defineOptions({ name: 'DetailNoteFormModal' })
 
@@ -136,6 +138,7 @@ async function handleSave(): Promise<void> {
   const body = draft.value.trim()
   if (body.length > effectiveMax.value) {
     formError.value = tMemoryError('MEMORY_NOTE_TOO_LONG')
+    triggerMicroConfirm('detail:note-form-save', 'error', { announce: formError.value })
     return
   }
   saving.value = true
@@ -145,6 +148,7 @@ async function handleSave(): Promise<void> {
       const noteEntryId = props.noteEntryId
       if (!noteEntryId) {
         formError.value = t('detail_note_save_failed')
+        triggerMicroConfirm('detail:note-form-save', 'error', { announce: formError.value })
         return
       }
       // 无修改：直关不写库（防御；canSave 已挡）
@@ -159,6 +163,7 @@ async function handleSave(): Promise<void> {
       })
       if (!response.ok) {
         formError.value = tMemoryError(response.errorCode)
+        triggerMicroConfirm('detail:note-form-save', 'error', { announce: formError.value })
         return
       }
       emit('saved', { mode: 'edit', noteEntryId })
@@ -172,12 +177,14 @@ async function handleSave(): Promise<void> {
     })
     if (!response.ok) {
       formError.value = tMemoryError(response.errorCode)
+      triggerMicroConfirm('detail:note-form-save', 'error', { announce: formError.value })
       return
     }
     emit('saved', { mode: 'add' })
     emit('close')
   } catch {
     formError.value = t('detail_note_save_failed')
+    triggerMicroConfirm('detail:note-form-save', 'error', { announce: formError.value })
   } finally {
     saving.value = false
   }
@@ -226,7 +233,8 @@ function onComposerKeydown(event: KeyboardEvent): void {
         :class="{ 'detail-note-form-status--error': Boolean(formError) }"
         role="status"
       >
-        {{ statusMessage }}
+        <AppMicroConfirm mode="slot" channel="detail:note-form-save" size="16px" />
+        <span>{{ statusMessage }}</span>
       </p>
     </div>
 
@@ -287,6 +295,9 @@ function onComposerKeydown(event: KeyboardEvent): void {
 }
 
 .detail-note-form-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
   min-height: calc(var(--text-meta) * var(--leading-relaxed));
   margin: 0;
   font-size: var(--text-meta);

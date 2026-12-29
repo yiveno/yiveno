@@ -15,13 +15,6 @@ import {
   type PreferenceAutosaveSnapshot
 } from '@/core/preferences/preference-autosave-state'
 import {
-  COPY_INSTRUCTION_FEEDBACK_MS,
-  beginCopyInstructionFeedback,
-  failCopyInstructionFeedback,
-  resetCopyInstructionFeedback,
-  succeedCopyInstructionFeedback
-} from '@/core/preferences/copy-instruction-feedback'
-import {
   decideOptimizeInlineArrival,
   shouldClearOptimizeRevertAfterSave,
   shouldScheduleDebouncedAutosave
@@ -81,10 +74,12 @@ import AppInfoTip from '@/ui/AppInfoTip.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import type { AppIconName } from '@/ui/icons/icon-paths'
 import AppIconButton from '@/ui/AppIconButton.vue'
+import AppMicroConfirm from '@/ui/AppMicroConfirm.vue'
 import AppConfirmModal from '@/ui/AppConfirmModal.vue'
 import AppModal from '@/ui/AppModal.vue'
 import AppOutlinedGroupLabel from '@/ui/AppOutlinedGroupLabel.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
+import { triggerMicroConfirm, useMicroConfirm } from '@/ui/use-micro-confirm'
 import {
   buildUnderstandingLayoutHint,
   readUnderstandingLayoutHint,
@@ -166,9 +161,7 @@ let suppressDraftWatch = false
 
 const importModalOpen = ref(false)
 const copyInstructionBusy = ref(false)
-const copyInstructionDone = ref(false)
-/** 复制成功 check 图标复位定时器 */
-let copyInstructionResetTimer: ReturnType<typeof setTimeout> | null = null
+const copyInstructionMc = useMicroConfirm({ id: 'settings:copy-instruction' })
 
 /** 自动提炼：不挡编辑；不转 sparkles loading */
 let autoExtractTimer: ReturnType<typeof setTimeout> | null = null
@@ -340,7 +333,7 @@ onUnmounted(() => {
     clearPendingDeleteTimer()
     void commitPendingTombstone(factId)
   }
-  clearCopyInstructionResetTimer()
+  copyInstructionMc.reset()
 })
 
 function clearAutosaveTimer(): void {
@@ -574,55 +567,36 @@ function handleTextareaBlur(): void {
   void persistDraft()
 }
 
-function clearCopyInstructionResetTimer(): void {
-  if (copyInstructionResetTimer != null) {
-    clearTimeout(copyInstructionResetTimer)
-    copyInstructionResetTimer = null
-  }
-}
-
 async function handleCopyInstruction(): Promise<void> {
   if (copyInstructionBusy.value) {
     return
   }
-  clearCopyInstructionResetTimer()
-  const begun = beginCopyInstructionFeedback()
-  copyInstructionBusy.value = begun.busy
-  copyInstructionDone.value = begun.done
+  copyInstructionBusy.value = true
   try {
     const ok = await copyTextToClipboard(instructionText.value)
     if (!ok) {
-      const failed = failCopyInstructionFeedback()
-      copyInstructionBusy.value = failed.busy
-      copyInstructionDone.value = failed.done
+      copyInstructionMc.fail({
+        announce: props.t('settings_personalization_err_failed')
+      })
       showToastError(props.t('settings_personalization_err_failed'))
       return
     }
-    const succeeded = succeedCopyInstructionFeedback()
-    copyInstructionBusy.value = succeeded.busy
-    copyInstructionDone.value = succeeded.done
-    showToastSuccess(props.t('settings_personalization_instruction_copied'))
-    // 可见反馈：check 图标保持约 1.5s 后复位
-    copyInstructionResetTimer = setTimeout(() => {
-      const reset = resetCopyInstructionFeedback()
-      copyInstructionBusy.value = reset.busy
-      copyInstructionDone.value = reset.done
-      copyInstructionResetTimer = null
-    }, COPY_INSTRUCTION_FEEDBACK_MS)
+    copyInstructionMc.confirm({
+      announce: props.t('settings_personalization_instruction_copied')
+    })
   } catch {
-    const failed = failCopyInstructionFeedback()
-    copyInstructionBusy.value = failed.busy
-    copyInstructionDone.value = failed.done
+    copyInstructionMc.fail({
+      announce: props.t('settings_personalization_err_failed')
+    })
     showToastError(props.t('settings_personalization_err_failed'))
+  } finally {
+    copyInstructionBusy.value = false
   }
 }
 
 function openImportModal(): void {
   importModalOpen.value = true
-  clearCopyInstructionResetTimer()
-  const reset = resetCopyInstructionFeedback()
-  copyInstructionBusy.value = reset.busy
-  copyInstructionDone.value = reset.done
+  copyInstructionMc.reset()
 }
 
 function closeImportModal(): void {
@@ -848,7 +822,10 @@ function downloadPersonalizationExport(input: {
       mimeType: 'application/json'
     })
   }
-  showToastSuccess(props.t('settings_personalization_export_done'))
+  triggerMicroConfirm(`settings:personalization-export-${input.format}`, 'success', {
+    confetti: true,
+    announce: props.t('settings_personalization_export_done')
+  })
 }
 
 async function handleExport(format: 'md' | 'json'): Promise<void> {
@@ -861,6 +838,9 @@ async function handleExport(format: 'md' | 'json'): Promise<void> {
       includeBehaviorSummaries: exportIncludeBehavior.value
     })
     if (!res.ok) {
+      triggerMicroConfirm(`settings:personalization-export-${format}`, 'error', {
+        announce: props.t('settings_personalization_err_failed')
+      })
       showToastError(props.t('settings_personalization_err_failed'))
       return
     }
@@ -879,6 +859,9 @@ async function handleExport(format: 'md' | 'json'): Promise<void> {
       envelope: res.envelope
     })
   } catch {
+    triggerMicroConfirm(`settings:personalization-export-${format}`, 'error', {
+      announce: props.t('settings_personalization_err_failed')
+    })
     showToastError(props.t('settings_personalization_err_failed'))
   } finally {
     exportBusy.value = false
@@ -1447,7 +1430,9 @@ const understandingSkeletonShowExpired = computed(
                   :title="t('settings_personalization_export_md')"
                   @click="handleExport('md')"
                 >
-                  <AppIcon name="download" size="18px" />
+                  <AppMicroConfirm channel="settings:personalization-export-md" size="18px">
+                    <AppIcon name="download" size="18px" />
+                  </AppMicroConfirm>
                   <span>{{ t('settings_personalization_export_md') }}</span>
                 </AppButton>
                 <AppButton
@@ -1457,7 +1442,9 @@ const understandingSkeletonShowExpired = computed(
                   :title="t('settings_personalization_export_json')"
                   @click="handleExport('json')"
                 >
-                  <AppIcon name="download" size="18px" />
+                  <AppMicroConfirm channel="settings:personalization-export-json" size="18px">
+                    <AppIcon name="download" size="18px" />
+                  </AppMicroConfirm>
                   <span>{{ t('settings_personalization_export_json') }}</span>
                 </AppButton>
               </AppButtonGroup>
@@ -1493,20 +1480,34 @@ const understandingSkeletonShowExpired = computed(
           type="button"
           class="settings-personalization-copy-capsule"
           :disabled="copyInstructionBusy"
-          :data-copy-state="copyInstructionDone ? 'done' : copyInstructionBusy ? 'busy' : 'idle'"
+          :data-copy-state="
+            copyInstructionMc.state.value === 'success'
+              ? 'done'
+              : copyInstructionMc.state.value === 'error'
+                ? 'error'
+                : copyInstructionBusy
+                  ? 'busy'
+                  : 'idle'
+          "
           :title="
-            copyInstructionDone
+            copyInstructionMc.state.value === 'success'
               ? t('settings_personalization_instruction_copied_btn')
               : t('settings_personalization_copy_instruction')
           "
           :aria-label="
-            copyInstructionDone
+            copyInstructionMc.state.value === 'success'
               ? t('settings_personalization_instruction_copied_btn')
               : t('settings_personalization_copy_instruction')
           "
           @click="handleCopyInstruction"
         >
-          <AppIcon :name="copyInstructionDone ? 'check' : 'content_copy'" size="18px" />
+          <AppMicroConfirm
+            :state="copyInstructionMc.state.value"
+            :run-key="copyInstructionMc.runKey.value"
+            size="18px"
+          >
+            <AppIcon name="content_copy" size="18px" />
+          </AppMicroConfirm>
         </AppIconButton>
       </div>
     </AppModal>

@@ -12,6 +12,7 @@ import {
 } from '@/infrastructure/messaging/background-client'
 import { tImportError, tSettingsError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
+import { triggerMicroConfirm } from '@/ui/use-micro-confirm'
 
 type SettingsConfirmAction =
   | 'clear_local'
@@ -92,10 +93,16 @@ export function useSettingsPageBookmark(
       const response = await updateUserSettings({ chromeBookmarkSyncEnabled: nextValue })
       if (!response.ok) {
         settingsError.value = tSettingsError(response.errorCode)
+        triggerMicroConfirm('settings:switch:chrome-bookmark-sync', 'error', {
+          announce: settingsError.value
+        })
         return
       }
 
       chromeBookmarkSyncEnabled.value = response.settings.chromeBookmarkSyncEnabled
+      triggerMicroConfirm('settings:switch:chrome-bookmark-sync', 'success', {
+        announce: t('settings_toggle_chrome_bookmark_sync')
+      })
       await loadChromeBookmarkImportStatus()
       const status = chromeBookmarkImportState.value?.status
       if (nextValue && (status === 'running' || status === 'pending')) {
@@ -105,6 +112,9 @@ export function useSettingsPageBookmark(
       }
     } catch {
       settingsError.value = t('settings_error_update')
+      triggerMicroConfirm('settings:switch:chrome-bookmark-sync', 'error', {
+        announce: settingsError.value
+      })
     } finally {
       savingChromeBookmarkSync.value = false
     }
@@ -199,6 +209,9 @@ export function useSettingsPageBookmark(
           const settingsResponse = await updateUserSettings({ behaviorHistoryEnabled: true })
           if (!settingsResponse.ok) {
             settingsError.value = tSettingsError(settingsResponse.errorCode)
+            triggerMicroConfirm('settings:switch:behavior-history', 'error', {
+              announce: settingsError.value
+            })
             return
           }
         }
@@ -208,6 +221,9 @@ export function useSettingsPageBookmark(
         if (!response.ok) {
           settingsError.value = tImportError(response.errorCode)
           behaviorImportBusy.value = false
+          triggerMicroConfirm('settings:switch:behavior-history', 'error', {
+            announce: settingsError.value
+          })
           await refreshBehaviorImportStatus()
           return
         }
@@ -217,6 +233,15 @@ export function useSettingsPageBookmark(
         } else {
           behaviorImportBusy.value = false
         }
+        if (granted) {
+          triggerMicroConfirm('settings:switch:behavior-history', 'success', {
+            announce: t('settings_behavior_toggle_title')
+          })
+        } else {
+          triggerMicroConfirm('settings:switch:behavior-history', 'error', {
+            announce: t('settings_behavior_import_permission_denied')
+          })
+        }
         await refreshBehaviorImportStatus()
         return
       }
@@ -224,11 +249,20 @@ export function useSettingsPageBookmark(
       const settingsResponse = await updateUserSettings({ behaviorHistoryEnabled: false })
       if (!settingsResponse.ok) {
         settingsError.value = tSettingsError(settingsResponse.errorCode)
+        triggerMicroConfirm('settings:switch:behavior-history', 'error', {
+          announce: settingsError.value
+        })
         return
       }
+      triggerMicroConfirm('settings:switch:behavior-history', 'success', {
+        announce: t('settings_behavior_toggle_title')
+      })
       await refreshBehaviorImportStatus()
     } catch {
       settingsError.value = t('settings_error_update')
+      triggerMicroConfirm('settings:switch:behavior-history', 'error', {
+        announce: settingsError.value
+      })
     } finally {
       savingBehaviorHistory.value = false
     }
