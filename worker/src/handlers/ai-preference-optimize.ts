@@ -25,7 +25,7 @@ import {
   toHostedQuotaPublicSummary
 } from '../services/ai/hosted-quota-response'
 import { isSupabaseDataAccessError } from '../data-access/supabase'
-import { isActiveProUser } from '../services/ai/require-pro-user'
+import { resolveActiveProAccess } from '../services/ai/require-pro-user'
 import { subscriptionStatusFailedBody } from '../services/billing/subscription-status-failed'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
@@ -130,17 +130,25 @@ export async function handlePreferenceOptimize(
     return errorJson({ error: 'invalid_body' }, 400, origin)
   }
 
-  let isPro: boolean
+  let quotaOpts: {
+    isPro: boolean
+    currentPeriodStart: string | null
+    currentPeriodEnd: string | null
+  }
   try {
     const remainingForPro = resolveHostedRemainingMs(deadlineAt, Date.now())
-    isPro = await raceWithTimeout(isActiveProUser(env, userId), remainingForPro)
+    const access = await raceWithTimeout(resolveActiveProAccess(env, userId), remainingForPro)
+    quotaOpts = {
+      isPro: access.isPro,
+      currentPeriodStart: access.currentPeriodStart,
+      currentPeriodEnd: access.currentPeriodEnd
+    }
   } catch (err) {
     if (isSupabaseDataAccessError(err) || isTimeoutAbortError(err)) {
       return errorJson(subscriptionStatusFailedBody(err), 503, origin)
     }
     throw err
   }
-  const quotaOpts = { isPro }
   let quotaPeek: Awaited<ReturnType<typeof peekHostedQuota>>
   try {
     const remainingForPeek = resolveHostedRemainingMs(deadlineAt, Date.now())

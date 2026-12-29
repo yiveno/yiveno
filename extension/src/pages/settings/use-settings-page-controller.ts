@@ -144,7 +144,6 @@ export function buildSettingsPageController(input: {
     hostedQuotaLimit: state.hostedQuotaLimit,
     hostedQuotaDailyUsed: state.hostedQuotaDailyUsed,
     hostedQuotaDailyLimit: state.hostedQuotaDailyLimit,
-    hostedQuotaResetsAt: state.hostedQuotaResetsAt,
     accountSectionState: state.accountSectionState,
     authStateKnown: state.authStateKnown,
     identityState: state.identityState,

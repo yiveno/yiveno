@@ -2,6 +2,7 @@ import { afterEach, describe, expect, mock, test } from 'bun:test'
 
 import type { Env } from '../types/env'
 import { AI_EXTRACT_FREE_DAILY_CAP } from '../services/ai/extract-quota'
+import { mockRequireProUser } from '../test-support/mock-require-pro-user'
 
 function createKvMock(initial: Record<string, string> = {}) {
   const store = new Map(Object.entries(initial))
@@ -41,9 +42,7 @@ describe('handleExtractComplete', () => {
   })
 
   test('日盖满 → 429 deferred（peek 前拦，不调 provider）', async () => {
-    mock.module('../services/ai/require-pro-user', () => ({
-      isActiveProUser: async () => false
-    }))
+    mock.module('../services/ai/require-pro-user', () => mockRequireProUser(false))
 
     const kv = createKvMock()
     const userId = '44444444-4444-4444-8444-444444444444'
@@ -68,9 +67,7 @@ describe('handleExtractComplete', () => {
   })
 
   test('解析失败 → 422 且不扣费（fetch mock，不污染 provider 模块）', async () => {
-    mock.module('../services/ai/require-pro-user', () => ({
-      isActiveProUser: async () => false
-    }))
+    mock.module('../services/ai/require-pro-user', () => mockRequireProUser(false))
 
     const originalFetch = globalThis.fetch
     globalThis.fetch = (async () =>

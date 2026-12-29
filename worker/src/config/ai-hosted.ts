@@ -187,7 +187,7 @@ export function resolveHostedModel(env: { AI_HOSTED_MODEL?: string }): string {
 }
 
 /**
- * 生成当月配额 KV Key（UTC 月）
+ * 生成 Free 档自然月配额 KV Key（UTC 月；Pro 走订阅周期键 `ai_usage:{id}:p:YYYY-MM-DD`）。
  */
 export function buildMonthlyUsageKey(userId: string, date = new Date()): string {
   const year = date.getUTCFullYear()

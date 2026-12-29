@@ -13,7 +13,7 @@ import {
   parseExtractSummaryText
 } from '../services/ai/extract-summary-proposal'
 import { commitExtractQuota, peekExtractQuota } from '../services/ai/extract-quota'
-import { isActiveProUser } from '../services/ai/require-pro-user'
+import { resolveActiveProAccess } from '../services/ai/require-pro-user'
 import { buildAiGateRejectedLogFields } from '../services/ai/ai-gate-log'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
@@ -47,8 +47,12 @@ export async function handleExtractComplete(
   }
   const { url, title, text } = bodyParsed.data
 
-  const isPro = await isActiveProUser(env, userId)
-  const peek = await peekExtractQuota(env, userId, isPro)
+  const access = await resolveActiveProAccess(env, userId)
+  const peek = await peekExtractQuota(env, userId, {
+    isPro: access.isPro,
+    currentPeriodStart: access.currentPeriodStart,
+    currentPeriodEnd: access.currentPeriodEnd
+  })
   if (!peek.allowed) {
     logInfo('extract_complete_deferred', {
       userId,

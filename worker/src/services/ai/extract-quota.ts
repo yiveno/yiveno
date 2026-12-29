@@ -1,9 +1,15 @@
 /**
  * 内容提炼独立调用配额（与 Dreaming / 托管 Clue LLM 分桶）。
  * peek-then-commit：先探额，成功后再扣。
+ * 月周期：Pro 跟订阅；Free 跟 UTC 自然月。
  */
 
 import type { Env } from '../../types/env'
+import {
+  readPeriodUsageCount,
+  resolveQuotaPeriodBinding,
+  utcYearMonth
+} from './quota-billing-cycle'
 
 /** Free：每日 extract 调用上限。 */
 export const AI_EXTRACT_FREE_DAILY_CAP = 5
@@ -13,6 +19,12 @@ export const AI_EXTRACT_FREE_MONTHLY_QUOTA = 20
 export const AI_EXTRACT_PRO_DAILY_CAP = 30
 /** Pro：每月 extract 调用上限。 */
 export const AI_EXTRACT_PRO_MONTHLY_QUOTA = 300
+
+export type ExtractQuotaOptions = {
+  isPro: boolean
+  currentPeriodStart?: string | null
+  currentPeriodEnd?: string | null
+}
 
 export type ExtractQuotaSnapshot = {
   used: number
@@ -24,12 +36,6 @@ export type ExtractQuotaSnapshot = {
   monthKey: string
   dayKey: string
   tier: 'free' | 'pro'
-}
-
-function utcMonthKey(date = new Date()): string {
-  const year = date.getUTCFullYear()
-  const month = String(date.getUTCMonth() + 1).padStart(2, '0')
-  return `${year}-${month}`
 }
 
 function utcDayKey(date = new Date()): string {
@@ -58,27 +64,53 @@ export function resolveExtractDailyCap(env: Env, isPro: boolean): number {
   return parsePositiveInt(env.AI_EXTRACT_FREE_DAILY_CAP, AI_EXTRACT_FREE_DAILY_CAP)
 }
 
-function buildMonthKey(userId: string): string {
-  return `extract_ai:${userId}:m:${utcMonthKey()}`
+function resolveOpts(isProOrOptions: boolean | ExtractQuotaOptions): ExtractQuotaOptions {
+  return typeof isProOrOptions === 'boolean' ? { isPro: isProOrOptions } : isProOrOptions
 }
 
-function buildDayKey(userId: string): string {
-  return `extract_ai:${userId}:d:${utcDayKey()}`
+function buildExtractPeriodKey(userId: string, cycleSuffix: string): string {
+  // Free：extract_ai:u:m:YYYY-MM；Pro：extract_ai:u:p:YYYY-MM-DD
+  if (cycleSuffix.startsWith('p:')) {
+    return `extract_ai:${userId}:${cycleSuffix}`
+  }
+  return `extract_ai:${userId}:m:${cycleSuffix}`
+}
+
+function buildExtractLegacyKeys(userId: string, monthSuffixes: string[]): string[] {
+  return monthSuffixes.map(suffix => `extract_ai:${userId}:m:${suffix}`)
+}
+
+function buildDayKey(userId: string, now: Date): string {
+  return `extract_ai:${userId}:d:${utcDayKey(now)}`
 }
 
 export async function getExtractQuotaSnapshot(
   env: Env,
   userId: string,
-  isPro: boolean
+  isProOrOptions: boolean | ExtractQuotaOptions,
+  now: Date = new Date()
 ): Promise<ExtractQuotaSnapshot> {
-  const limit = resolveExtractMonthlyQuota(env, isPro)
-  const dailyLimit = resolveExtractDailyCap(env, isPro)
-  const monthKey = buildMonthKey(userId)
-  const dayKey = buildDayKey(userId)
+  const opts = resolveOpts(isProOrOptions)
+  const limit = resolveExtractMonthlyQuota(env, opts.isPro)
+  const dailyLimit = resolveExtractDailyCap(env, opts.isPro)
+  const binding = resolveQuotaPeriodBinding({
+    isPro: opts.isPro,
+    currentPeriodStart: opts.currentPeriodStart,
+    currentPeriodEnd: opts.currentPeriodEnd,
+    now
+  })
+  const monthKey = buildExtractPeriodKey(userId, binding.cycleSuffix)
+  const dayKey = buildDayKey(userId, now)
   const kv = env.AI_USAGE_KV
-  const monthRaw = kv ? await kv.get(monthKey) : null
+  const used = kv
+    ? await readPeriodUsageCount({
+        get: key => kv.get(key),
+        periodKey: monthKey,
+        legacyKeys: buildExtractLegacyKeys(userId, binding.legacyMonthSuffixes),
+        seedFromLegacy: binding.seedFromLegacy
+      })
+    : 0
   const dayRaw = kv ? await kv.get(dayKey) : null
-  const used = Number.parseInt(monthRaw ?? '0', 10) || 0
   const dailyUsed = Number.parseInt(dayRaw ?? '0', 10) || 0
   return {
     used,
@@ -89,7 +121,7 @@ export async function getExtractQuotaSnapshot(
     dailyRemaining: Math.max(0, dailyLimit - dailyUsed),
     monthKey,
     dayKey,
-    tier: isPro ? 'pro' : 'free'
+    tier: opts.isPro ? 'pro' : 'free'
   }
 }
 
@@ -97,7 +129,7 @@ export async function getExtractQuotaSnapshot(
 export async function peekExtractQuota(
   env: Env,
   userId: string,
-  isPro: boolean
+  isProOrOptions: boolean | ExtractQuotaOptions
 ): Promise<
   | { allowed: true; snapshot: ExtractQuotaSnapshot }
   | {
@@ -106,15 +138,16 @@ export async function peekExtractQuota(
       reason: 'quota_exceeded' | 'daily_cap_exceeded' | 'kv_not_configured'
     }
 > {
+  const opts = resolveOpts(isProOrOptions)
   if (!env.AI_USAGE_KV) {
-    const snapshot = await getExtractQuotaSnapshot(env, userId, isPro)
+    const snapshot = await getExtractQuotaSnapshot(env, userId, opts)
     return {
       allowed: false,
       reason: 'kv_not_configured',
       snapshot: { ...snapshot, remaining: 0, dailyRemaining: 0 }
     }
   }
-  const snapshot = await getExtractQuotaSnapshot(env, userId, isPro)
+  const snapshot = await getExtractQuotaSnapshot(env, userId, opts)
   if (snapshot.used >= snapshot.limit) {
     return { allowed: false, reason: 'quota_exceeded', snapshot }
   }
@@ -133,7 +166,12 @@ export async function commitExtractQuota(
   if (!kv) {
     return peeked
   }
-  const nextUsed = peeked.used + 1
+  let baseUsed = peeked.used
+  const monthRaw = await kv.get(peeked.monthKey)
+  if (monthRaw != null) {
+    baseUsed = Number.parseInt(monthRaw, 10) || 0
+  }
+  const nextUsed = baseUsed + 1
   const nextDailyUsed = peeked.dailyUsed + 1
   // 月键 40 天 TTL：覆盖月末边界滞留；日键另计
   await kv.put(peeked.monthKey, String(nextUsed), { expirationTtl: 40 * 24 * 3600 })
@@ -145,4 +183,10 @@ export async function commitExtractQuota(
     dailyUsed: nextDailyUsed,
     dailyRemaining: Math.max(0, peeked.dailyLimit - nextDailyUsed)
   }
+}
+
+/** 单测：当前自然月旧键形。 */
+export function buildExtractLegacyCalendarKeyForTests(userId: string, date = new Date()): string {
+  const ym = utcYearMonth(date) ?? '1970-01'
+  return `extract_ai:${userId}:m:${ym}`
 }

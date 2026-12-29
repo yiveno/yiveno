@@ -2,17 +2,25 @@
  * 托管 LLM 配额服务：Free/Pro 月度+日盖。
  * peek-then-commit：先探额，成功后再扣。
  * 测试账号可通过 AI_HOSTED_QUOTA_EXEMPT_USER_IDS 豁免拒绝（仍计数）。
+ *
+ * 月周期：Pro = 订阅 current_period_*；Free = UTC 自然月；试用终身另档。
  */
 
 import {
   buildDailyUsageKey,
-  buildMonthlyUsageKey,
   isQuotaExemptUser,
   resolveHostedDailyCap,
   resolveHostedMonthlyQuota
 } from '../../config/ai-hosted'
 import type { Env } from '../../types/env'
 import { error as logError } from '../../utils/logger'
+import {
+  nextUtcMonthBoundaryIso,
+  readPeriodUsageCount,
+  resolveQuotaPeriodBinding
+} from './quota-billing-cycle'
+
+export { nextUtcMonthBoundaryIso }
 
 export interface HostedQuotaSnapshot {
   used: number
@@ -26,29 +34,32 @@ export interface HostedQuotaSnapshot {
   dailyRemaining: number
   tier: 'free' | 'pro'
   /**
-   * 下个 UTC 月界（ISO）。
-   * 扩展对缺失字段须兼容（隐藏重置行，禁止客户端推导日期）。
+   * 本周期终点 ISO（Pro = 订阅续订/到期日；Free = 下个 UTC 自然月界；缺省兼容旧客户端）。
+   * 设置页不展示本字段；UI 续订日只读订阅快照。
    */
   resetsAt: string | null
 }
 
 export type HostedQuotaOptions = {
   isPro: boolean
+  /** Pro 订阅周期起点；与 end 成对传入以免热路径再查库 */
+  currentPeriodStart?: string | null
+  /** Pro 订阅周期终点（= 续订/到期日） */
+  currentPeriodEnd?: string | null
 }
 
 type HostedQuotaDeniedReason = 'quota_exceeded' | 'daily_cap_exceeded' | 'kv_not_configured'
 
-/**
- * 下个 UTC 自然月 1 日 00:00:00.000Z（入参可注入供单测；12 月自动跨年）。
- */
-export function nextUtcMonthBoundaryIso(from: Date = new Date()): string {
-  return new Date(
-    Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 1, 0, 0, 0, 0)
-  ).toISOString()
-}
-
 function resolveOpts(isProOrOptions: boolean | HostedQuotaOptions): HostedQuotaOptions {
   return typeof isProOrOptions === 'boolean' ? { isPro: isProOrOptions } : isProOrOptions
+}
+
+function buildHostedPeriodKey(userId: string, cycleSuffix: string): string {
+  return `ai_usage:${userId}:${cycleSuffix}`
+}
+
+function buildHostedLegacyKeys(userId: string, monthSuffixes: string[]): string[] {
+  return monthSuffixes.map(suffix => `ai_usage:${userId}:${suffix}`)
 }
 
 /**
@@ -68,13 +79,24 @@ export async function getHostedQuotaSnapshot(
   const exempt = isQuotaExemptUser(env, userId)
   const limit = exempt ? Number.MAX_SAFE_INTEGER : resolveHostedMonthlyQuota(env, isPro)
   const dailyLimit = exempt ? Number.MAX_SAFE_INTEGER : resolveHostedDailyCap(env, isPro)
-  const monthKey = buildMonthlyUsageKey(userId, now)
+  const binding = resolveQuotaPeriodBinding({
+    isPro,
+    currentPeriodStart: opts.currentPeriodStart,
+    currentPeriodEnd: opts.currentPeriodEnd,
+    now
+  })
+  const monthKey = buildHostedPeriodKey(userId, binding.cycleSuffix)
   const dayKey = buildDailyUsageKey(userId, now)
   const kv = env.AI_USAGE_KV
-  const [monthRaw, dayRaw] = kv
-    ? await Promise.all([kv.get(monthKey), kv.get(dayKey)])
-    : [null, null]
-  const used = Number.parseInt(monthRaw ?? '0', 10) || 0
+  const used = kv
+    ? await readPeriodUsageCount({
+        get: key => kv.get(key),
+        periodKey: monthKey,
+        legacyKeys: buildHostedLegacyKeys(userId, binding.legacyMonthSuffixes),
+        seedFromLegacy: binding.seedFromLegacy
+      })
+    : 0
+  const dayRaw = kv ? await kv.get(dayKey) : null
   const dailyUsed = Number.parseInt(dayRaw ?? '0', 10) || 0
 
   return {
@@ -87,7 +109,7 @@ export async function getHostedQuotaSnapshot(
     dailyLimit,
     dailyRemaining: Math.max(0, dailyLimit - dailyUsed),
     tier: isPro ? 'pro' : 'free',
-    resetsAt: nextUtcMonthBoundaryIso(now)
+    resetsAt: binding.resetsAt
   }
 }
 
@@ -99,17 +121,23 @@ function kvMissingSnapshot(
   const limit = resolveHostedMonthlyQuota(env, opts.isPro)
   const dailyLimit = resolveHostedDailyCap(env, opts.isPro)
   const now = new Date()
+  const binding = resolveQuotaPeriodBinding({
+    isPro: opts.isPro,
+    currentPeriodStart: opts.currentPeriodStart,
+    currentPeriodEnd: opts.currentPeriodEnd,
+    now
+  })
   return {
     used: 0,
     limit,
     remaining: 0,
-    monthKey: buildMonthlyUsageKey(userId, now),
+    monthKey: buildHostedPeriodKey(userId, binding.cycleSuffix),
     dayKey: buildDailyUsageKey(userId, now),
     dailyUsed: 0,
     dailyLimit,
     dailyRemaining: 0,
     tier: opts.isPro ? 'pro' : 'free',
-    resetsAt: nextUtcMonthBoundaryIso(now)
+    resetsAt: binding.resetsAt
   }
 }
 
@@ -177,7 +205,10 @@ export async function commitHostedQuota(
   let baseDailyUsed = peeked.dailyUsed
   try {
     const [monthRaw, dayRaw] = await Promise.all([kv.get(peeked.monthKey), kv.get(peeked.dayKey)])
-    baseUsed = Number.parseInt(monthRaw ?? '0', 10) || 0
+    // 周期键已落盘 → 用盘面；尚未写入 → 保留 peek 承接值（含迁移浅拷贝）
+    if (monthRaw != null) {
+      baseUsed = Number.parseInt(monthRaw, 10) || 0
+    }
     baseDailyUsed = Number.parseInt(dayRaw ?? '0', 10) || 0
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err)
@@ -200,7 +231,7 @@ export async function commitHostedQuota(
     dailyRemaining: Math.max(0, peeked.dailyLimit - nextDailyUsed)
   }
 
-  // 月键 40 天 TTL：覆盖月末边界滞留；日键写 peek 日键（非 commit 墙钟）
+  // 月键 40 天 TTL：覆盖月末/跨月订阅周期滞留；日键写 peek 日键（非 commit 墙钟）
   try {
     await Promise.all([
       kv.put(peeked.monthKey, String(nextUsed), {

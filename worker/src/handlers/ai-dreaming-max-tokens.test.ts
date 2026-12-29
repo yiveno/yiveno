@@ -4,6 +4,7 @@
 
 import { afterEach, describe, expect, mock, test } from 'bun:test'
 
+import { mockRequireProUser } from '../test-support/mock-require-pro-user'
 import { restoreRequireProUserModule } from '../test-support/restore-require-pro-user'
 import type { Env } from '../types/env'
 
@@ -47,9 +48,7 @@ function makeEightSources(): Array<{
 }
 
 async function importDreamingHandlerAsPro() {
-  mock.module('../services/ai/require-pro-user', () => ({
-    isActiveProUser: async () => true
-  }))
+  mock.module('../services/ai/require-pro-user', () => mockRequireProUser(true))
   return import('./ai-dreaming')
 }
 

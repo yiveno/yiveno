@@ -73,7 +73,6 @@ export function useSettingsPageWirePrefs(
     | 'hostedQuotaError'
     | 'hostedQuotaLimit'
     | 'hostedQuotaLoading'
-    | 'hostedQuotaResetsAt'
     | 'hostedQuotaState'
     | 'hostedQuotaText'
     | 'hostedQuotaUsed'
@@ -175,7 +174,6 @@ export function useSettingsPageWirePrefs(
     hostedQuotaError,
     hostedQuotaLimit,
     hostedQuotaLoading,
-    hostedQuotaResetsAt,
     hostedQuotaState,
     hostedQuotaText,
     hostedQuotaUsed,
@@ -479,7 +477,6 @@ export function useSettingsPageWirePrefs(
     hostedQuotaLimit,
     hostedQuotaDailyUsed,
     hostedQuotaDailyLimit,
-    hostedQuotaResetsAt,
     trialLlmUsed,
     trialLlmRemaining,
     trialLlmLimit,

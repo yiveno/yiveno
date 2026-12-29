@@ -207,10 +207,12 @@ describe('CLS 槽 · Settings DEF-03~09', () => {
     )
     // 周期日行：showSubscriptionPeriodFooter 才挂；禁恒挂空 div / 重置日
     expect(vue).toMatch(
-      /v-if="showSubscriptionPeriodFooter"[\s\S]*?settings-field-row--quota-reset/
+      /v-if="showSubscriptionPeriodFooter"[\s\S]*?settings-field-row--plan-period/
     )
     expect(vue).not.toContain('settings_usage_quota_resets')
     expect(vue).not.toContain('quotaResetsAtLabel')
+    expect(vue).not.toContain('hostedQuotaResetsAt')
+    expect(vue).not.toContain('settings-field-row--quota-reset')
   })
 
   it('DEF-07：同步区无卸载提示卡；Pro 提示走开关 tooltip', () => {

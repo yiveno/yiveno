@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, mock, test } from 'bun:test'
 
+import { mockRequireProUser } from '../test-support/mock-require-pro-user'
 import { restoreRequireProUserModule } from '../test-support/restore-require-pro-user'
 import type { Env } from '../types/env'
 
@@ -43,9 +44,7 @@ afterEach(async () => {
 
 describe('handlePreferenceOptimize abort / 不 commit', () => {
   test('request.signal 已 abort → provider_failed 且 KV 未扣（真 abort 守卫）', async () => {
-    mock.module('../services/ai/require-pro-user', () => ({
-      isActiveProUser: async () => false
-    }))
+    mock.module('../services/ai/require-pro-user', () => mockRequireProUser(false))
 
     const { handlePreferenceOptimize } = await import('./ai-preference-optimize')
     const kv = createKvMock()

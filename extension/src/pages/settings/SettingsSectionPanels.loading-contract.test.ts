@@ -62,7 +62,6 @@ function basePage(overrides: Record<string, unknown> = {}) {
     hostedQuotaLimit: refOf<number | null>(null),
     hostedQuotaDailyUsed: refOf<number | null>(null),
     hostedQuotaDailyLimit: refOf<number | null>(null),
-    hostedQuotaResetsAt: refOf<string | null>(null),
     trialLlmUsed: refOf<number | null>(null),
     trialLlmLimit: refOf<number | null>(null),
     trialEmbedRemaining: refOf<number | null>(null),

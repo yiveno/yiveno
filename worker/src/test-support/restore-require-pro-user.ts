@@ -1,5 +1,5 @@
 /**
- * 测试辅助：恢复真实 `isActiveProUser`。
+ * 测试辅助：恢复真实 `require-pro-user` 导出。
  *
  * Bun 的 `mock.module` 会跨文件/随机顺序残留；`mock.restore()` 不能还原该模块。
  * 用 query 旁路 mock 注册表加载真实实现，再挂回同一模块路径。
@@ -19,6 +19,8 @@ export async function restoreRequireProUserModule(): Promise<void> {
   )
   // mock.module 同步返回 void；显式 void 满足 no-floating-promises 类型
   void mock.module(REQUIRE_PRO_USER_SPEC, () => ({
-    isActiveProUser: real.isActiveProUser
+    isActiveProUser: real.isActiveProUser,
+    resolveActiveProAccess: real.resolveActiveProAccess,
+    isProFromSubscriptionProjection: real.isProFromSubscriptionProjection
   }))
 }

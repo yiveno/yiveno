@@ -131,8 +131,6 @@ export function useSettingsPageStateA() {
   /** 日额度 used/limit（额度条今日行；失败则为 null） */
   const hostedQuotaDailyUsed = ref<number | null>(null)
   const hostedQuotaDailyLimit = ref<number | null>(null)
-  /** 配额重置 ISO；缺失 / null / 匿名 → UI 隐藏重置行（禁止客户端推导） */
-  const hostedQuotaResetsAt = ref<string | null>(null)
   /** 匿名试用配额数字（失败走 hostedQuotaError，不静默） */
   const trialLlmUsed = ref<number | null>(null)
   const trialLlmRemaining = ref<number | null>(null)
@@ -220,7 +218,6 @@ export function useSettingsPageStateA() {
     hostedQuotaLimit,
     hostedQuotaDailyUsed,
     hostedQuotaDailyLimit,
-    hostedQuotaResetsAt,
     trialLlmUsed,
     trialLlmRemaining,
     trialLlmLimit,

@@ -439,7 +439,7 @@ const showPlanHintSlot = computed(() => {
   return identityState.value === 'free' || identityState.value === 'trial'
 })
 
-/** 用量限额底：Pro 周期日行（承接原重置日位；无日且非加载不挂）。 */
+/** 用量限额底：Pro 续订/到期日行（无日且非加载不挂）。 */
 const showSubscriptionPeriodFooter = computed(() => {
   if (identityState.value !== 'pro') {
     return false
@@ -1446,7 +1446,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
               </div>
               <div
                 v-if="showSubscriptionPeriodFooter"
-                class="settings-field-row settings-field-row--quota-reset"
+                class="settings-field-row settings-field-row--plan-period"
                 data-testid="settings-plan-period-footer"
               >
                 <div class="settings-field-row__copy">

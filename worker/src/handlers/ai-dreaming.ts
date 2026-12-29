@@ -23,7 +23,7 @@ import {
   peekDreamingQuota,
   shouldCommitDreamingQuotaForResults
 } from '../services/ai/dreaming-quota'
-import { isActiveProUser } from '../services/ai/require-pro-user'
+import { resolveActiveProAccess } from '../services/ai/require-pro-user'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
 import { throwIfRequestAborted } from '../utils/throw-if-request-aborted'
@@ -57,8 +57,12 @@ export async function handleDreamingComplete(
   const sources = bodyParsed.data.sources
   const allowedIds = new Set(sources.map(source => source.id))
 
-  const isPro = await isActiveProUser(env, userId)
-  const peek = await peekDreamingQuota(env, userId, isPro)
+  const access = await resolveActiveProAccess(env, userId)
+  const peek = await peekDreamingQuota(env, userId, {
+    isPro: access.isPro,
+    currentPeriodStart: access.currentPeriodStart,
+    currentPeriodEnd: access.currentPeriodEnd
+  })
   if (!peek.allowed) {
     logInfo('dreaming_complete_deferred', {
       userId,

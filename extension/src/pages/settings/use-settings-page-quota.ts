@@ -18,7 +18,6 @@ export type UseSettingsPageQuotaDeps = {
   hostedQuotaLimit: Ref<number | null>
   hostedQuotaDailyUsed: Ref<number | null>
   hostedQuotaDailyLimit: Ref<number | null>
-  hostedQuotaResetsAt: Ref<string | null>
   trialLlmUsed: Ref<number | null>
   trialLlmRemaining: Ref<number | null>
   trialLlmLimit: Ref<number | null>
@@ -34,7 +33,6 @@ export type UseSettingsPageQuotaApi = {
     remaining: number
     dailyUsed: number
     dailyLimit: number
-    resetsAt?: string | null
     embedRemaining?: number
     embedLimit?: number
   }) => Promise<void>
@@ -53,7 +51,6 @@ export function useSettingsPageQuota(deps: UseSettingsPageQuotaDeps): UseSetting
     hostedQuotaLimit,
     hostedQuotaDailyUsed,
     hostedQuotaDailyLimit,
-    hostedQuotaResetsAt,
     trialLlmUsed,
     trialLlmRemaining,
     trialLlmLimit,
@@ -73,7 +70,6 @@ export function useSettingsPageQuota(deps: UseSettingsPageQuotaDeps): UseSetting
     remaining: number
     dailyUsed: number
     dailyLimit: number
-    resetsAt?: string | null
     embedRemaining?: number
     embedLimit?: number
   }): Promise<void> {
@@ -83,7 +79,6 @@ export function useSettingsPageQuota(deps: UseSettingsPageQuotaDeps): UseSetting
       trialLlmLimit.value = quota.limit
       hostedQuotaDailyUsed.value = quota.dailyUsed
       hostedQuotaDailyLimit.value = quota.dailyLimit
-      hostedQuotaResetsAt.value = null
       if (typeof quota.embedRemaining === 'number' && typeof quota.embedLimit === 'number') {
         trialEmbedRemaining.value = quota.embedRemaining
         trialEmbedLimit.value = quota.embedLimit
@@ -102,7 +97,6 @@ export function useSettingsPageQuota(deps: UseSettingsPageQuotaDeps): UseSetting
     hostedQuotaLimit.value = quota.limit
     hostedQuotaDailyUsed.value = quota.dailyUsed
     hostedQuotaDailyLimit.value = quota.dailyLimit
-    hostedQuotaResetsAt.value = typeof quota.resetsAt === 'string' ? quota.resetsAt : null
     hostedQuotaText.value = t('settings_ai_quota_summary', [
       quota.tier === 'pro'
         ? t('settings_subscription_tier_pro')

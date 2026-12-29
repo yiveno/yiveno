@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, mock } from 'bun:test'
 import { createApp } from '../app'
+import { mockRequireProUser } from '../test-support/mock-require-pro-user'
 import { restoreRequireProUserModule } from '../test-support/restore-require-pro-user'
 import type { Env } from '../types/env'
 import {
@@ -37,9 +38,7 @@ function createBaseEnv(overrides: Record<string, unknown> = {}): Env {
 }
 
 async function importHostedHandlersAsPro() {
-  mock.module('../services/ai/require-pro-user', () => ({
-    isActiveProUser: async () => true
-  }))
+  mock.module('../services/ai/require-pro-user', () => mockRequireProUser(true))
   return import('../handlers/ai-hosted')
 }
 
@@ -588,9 +587,7 @@ describe('hosted ai routes', () => {
   })
 
   test('handleHostedQuota returns free tier limit when not pro', async () => {
-    mock.module('../services/ai/require-pro-user', () => ({
-      isActiveProUser: async () => false
-    }))
+    mock.module('../services/ai/require-pro-user', () => mockRequireProUser(false))
     const { handleHostedQuota } = await import('../handlers/ai-hosted')
 
     const response = await handleHostedQuota(
@@ -608,10 +605,12 @@ describe('hosted ai routes', () => {
 
   test('handleHostedQuota：订阅查询抛错 → 503，不折 Free', async () => {
     const { SupabaseDataAccessError } = await import('../data-access/supabase')
+    const boom = async () => {
+      throw new SupabaseDataAccessError('PGRST301')
+    }
     mock.module('../services/ai/require-pro-user', () => ({
-      isActiveProUser: async () => {
-        throw new SupabaseDataAccessError('PGRST301')
-      }
+      isActiveProUser: boom,
+      resolveActiveProAccess: boom
     }))
     const { handleHostedQuota } = await import('../handlers/ai-hosted')
     const response = await handleHostedQuota(
@@ -628,10 +627,12 @@ describe('hosted ai routes', () => {
 
   test('handleHostedComplete：订阅查询抛错 → 503，不扣配额', async () => {
     const { SupabaseDataAccessError } = await import('../data-access/supabase')
+    const boom = async () => {
+      throw new SupabaseDataAccessError('PGRST301')
+    }
     mock.module('../services/ai/require-pro-user', () => ({
-      isActiveProUser: async () => {
-        throw new SupabaseDataAccessError('PGRST301')
-      }
+      isActiveProUser: boom,
+      resolveActiveProAccess: boom
     }))
     const { handleHostedComplete } = await import('../handlers/ai-hosted')
     const env = createBaseEnv()
@@ -659,9 +660,7 @@ describe('hosted ai routes', () => {
   })
 
   test('handleHostedComplete：peek KV 抛错 → 503 kv_unavailable（非 provider_error）', async () => {
-    mock.module('../services/ai/require-pro-user', () => ({
-      isActiveProUser: async () => true
-    }))
+    mock.module('../services/ai/require-pro-user', () => mockRequireProUser(true))
     const { handleHostedComplete } = await import('../handlers/ai-hosted')
     const kv = {
       get: async () => {

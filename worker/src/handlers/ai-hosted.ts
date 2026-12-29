@@ -23,7 +23,7 @@ import {
   toTrialHostedQuotaPublicSummary
 } from '../services/ai/hosted-quota-response'
 import { isSupabaseDataAccessError } from '../data-access/supabase'
-import { isActiveProUser } from '../services/ai/require-pro-user'
+import { resolveActiveProAccess } from '../services/ai/require-pro-user'
 import { subscriptionStatusFailedBody } from '../services/billing/subscription-status-failed'
 import {
   commitTrialHostedQuota,
@@ -113,16 +113,25 @@ export async function handleHostedQuota(
   }
 
   // 订阅查询基础设施失败 → 503；禁止折成 Free 限额展示
-  let isPro: boolean
+  let quotaOpts: {
+    isPro: boolean
+    currentPeriodStart: string | null
+    currentPeriodEnd: string | null
+  }
   try {
-    isPro = await isActiveProUser(env, userId)
+    const access = await resolveActiveProAccess(env, userId)
+    quotaOpts = {
+      isPro: access.isPro,
+      currentPeriodStart: access.currentPeriodStart,
+      currentPeriodEnd: access.currentPeriodEnd
+    }
   } catch (err) {
     if (isSupabaseDataAccessError(err)) {
       return errorJson(subscriptionStatusFailedBody(err), 503, origin)
     }
     throw err
   }
-  const snapshot = await getHostedQuotaSnapshot(env, userId, { isPro })
+  const snapshot = await getHostedQuotaSnapshot(env, userId, quotaOpts)
 
   return okJson(toHostedQuotaPublicSummary(snapshot, resolveHostedQuotaModelName(env)), origin)
 }
@@ -431,10 +440,19 @@ export async function handleHostedComplete(
   const deadlineAt = startedAt + HOSTED_WORKER_DEADLINE_MS
 
   // 订阅查询基础设施失败 / 超时 → 503；禁止折 Free 限额并 peek/扣配额；不进 provider_error
-  let isPro: boolean
+  let quotaOpts: {
+    isPro: boolean
+    currentPeriodStart: string | null
+    currentPeriodEnd: string | null
+  }
   try {
     const remainingForPro = resolveHostedRemainingMs(deadlineAt, Date.now())
-    isPro = await raceWithTimeout(isActiveProUser(env, userId), remainingForPro)
+    const access = await raceWithTimeout(resolveActiveProAccess(env, userId), remainingForPro)
+    quotaOpts = {
+      isPro: access.isPro,
+      currentPeriodStart: access.currentPeriodStart,
+      currentPeriodEnd: access.currentPeriodEnd
+    }
   } catch (err) {
     if (isSupabaseDataAccessError(err) || isTimeoutAbortError(err)) {
       const failedBody = subscriptionStatusFailedBody(err)
@@ -450,7 +468,6 @@ export async function handleHostedComplete(
     }
     throw err
   }
-  const quotaOpts = { isPro }
   // peek-then-commit：不足仍 429/503；KV/超时 → 503 基础设施类（不进 hosted_complete_failed / provider_error）
   let quotaPeek: Awaited<ReturnType<typeof peekHostedQuota>>
   try {
