@@ -83,7 +83,22 @@
     0 8px 32px color-mix(in srgb, var(--ink) 5%, transparent);
   --shadow-popover-sm: 0 2px 10px rgb(0 0 0 / 10%);
   --shadow-card-xs: 0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent);
-  --shadow-card-xs-soft: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent);
+  --shadow-card-xs-soft:
+    0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent),
+    0 2px 6px color-mix(in srgb, var(--ink) 3%, transparent);
+  /* ── Highlight 暖纸摘录卡语义色（preview.html 方案 B 正本参数；深色双档由扩展主题层覆写） ── */
+  --highlight-paper-bg: #fbf9f3;
+  --highlight-paper-hover: #f6f1e4;
+  --highlight-paper-border: #e3dac6;
+  --highlight-paper-border-hover: #cbbd9f;
+  --highlight-paper-rail: #c9973b;
+  --highlight-paper-accent: #8a6118;
+  --highlight-paper-accent-hover: #6e4c10;
+  --highlight-paper-note-bg: #f3ede0;
+  --highlight-paper-note-border: #e6dcc6;
+  --highlight-paper-note-text: #3a3326;
+  --highlight-paper-meta-muted: #6c675b;
+  --highlight-paper-action-tray-bg: color-mix(in srgb, #fbf9f3 96%, #ffffff);
   --shadow-card-sm: 0 1px 3px color-mix(in srgb, var(--ink) 7%, transparent);
   --shadow-menu:
     0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent),
@@ -137,6 +152,9 @@
   --text-body: 14px;
   --text-meta: 13px;
   --text-caption: 12px;
+  /* 划重点暖纸摘录卡字阶（preview.html 方案 B 正本参数） */
+  --text-highlight-body: 15px;
+  --text-highlight-count: 11.5px;
 
   /*
    * 长文阅读字阶（闭集 · §4.5）：仅 Detail 摘录 Markdown / 官网 legal prose。

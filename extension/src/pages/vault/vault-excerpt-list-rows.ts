@@ -1,5 +1,6 @@
 import { resolveMemoryItemSavedAtIso } from '@/core/memory/memory-item-saved-at'
 import type { MemoryItem } from '@/core/memory/memory-item'
+import type { MemoryItemNoteSummary } from '@/core/memory/note-entry'
 import type { SupportedMemoryItemType } from '@/core/memory/memory-item-type'
 import { isVaultSyntheticBookmarkItem } from '@/core/memory/vault-asset-union'
 import { resolveTextExcerptSource } from '@/core/memory/text-excerpt-source'
@@ -20,6 +21,10 @@ export interface ExcerptVaultListRow {
   subtitle: string
   excerpt: string | null
   note: string | null
+  /** 最新一条存活批注原话（不派生标题；无批注为 null）。 */
+  latestNote?: string | null | undefined
+  /** 存活批注总数（0 表示无批注）。 */
+  noteCount?: number | undefined
   href: string
   savedAt: string
   savedAtLabel: string
@@ -47,7 +52,10 @@ export interface ExcerptVaultListRow {
 }
 
 /** 从 MemoryItem 构建金库资产列表行（摘录 / 书签 / 树合成书签均可）。 */
-export function buildExcerptVaultListRows(items: readonly MemoryItem[]): ExcerptVaultListRow[] {
+export function buildExcerptVaultListRows(
+  items: readonly MemoryItem[],
+  noteSummaries?: Readonly<Record<string, MemoryItemNoteSummary>>
+): ExcerptVaultListRow[] {
   const detailPageUrl = chrome.runtime.getURL('detail.html')
   return items.map(item => {
     const display = getMemoryItemDisplay(item, t)
@@ -73,13 +81,20 @@ export function buildExcerptVaultListRows(items: readonly MemoryItem[]): Excerpt
       item.type === 'text_excerpt' ? item.payload.pageTitle.trim() || undefined : undefined
     const chromeBookmarkId =
       item.type === 'bookmark' ? item.payload.chromeBookmarkId?.trim() || undefined : undefined
+    const summary = item.type === 'text_excerpt' ? noteSummaries?.[item.id] : undefined
+    const fallbackNote = item.clues.note?.trim() || null
+    const latestNote =
+      summary && summary.latestBody.trim().length > 0 ? summary.latestBody.trim() : fallbackNote
+    const noteCount = summary && summary.count > 0 ? summary.count : latestNote ? 1 : 0
     return {
       id: item.id,
       kind: item.type,
       title: display.title,
       subtitle: display.subtitle,
       excerpt: display.excerpt ?? null,
-      note: item.clues.note?.trim() || null,
+      note: latestNote,
+      latestNote,
+      noteCount,
       // Vault 平铺专用：入库书签进详情；Recall 仍走 getMemoryItemOpenHref
       href: resolveVaultExcerptListRowHref(item, detailPageUrl),
       savedAt,

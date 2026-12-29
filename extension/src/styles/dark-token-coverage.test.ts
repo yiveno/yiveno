@@ -54,7 +54,19 @@ export const THEME_SENSITIVE_TOKENS = [
   '--yiveno-semantic-success',
   '--yiveno-semantic-warning',
   '--yiveno-semantic-error',
-  '--yiveno-primary-alpha-10'
+  '--yiveno-primary-alpha-10',
+  '--highlight-paper-bg',
+  '--highlight-paper-hover',
+  '--highlight-paper-border',
+  '--highlight-paper-border-hover',
+  '--highlight-paper-rail',
+  '--highlight-paper-accent',
+  '--highlight-paper-accent-hover',
+  '--highlight-paper-note-bg',
+  '--highlight-paper-note-border',
+  '--highlight-paper-note-text',
+  '--highlight-paper-meta-muted',
+  '--highlight-paper-action-tray-bg'
 ] as const
 
 /** 任意选择器内出现 `--token:` 即视为已覆盖。 */

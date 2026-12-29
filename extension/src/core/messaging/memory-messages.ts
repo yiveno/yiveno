@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { CaptureEntrySchema } from '@/core/memory/capture-entry'
 import { SupportedMemoryItemTypeSchema } from '@/core/memory/memory-item-type'
 import type { MemoryItem } from '@/core/memory/memory-item'
-import type { NoteEntry } from '@/core/memory/note-entry'
+import type { MemoryItemNoteSummary, NoteEntry } from '@/core/memory/note-entry'
 import type { CaptureEchoUiPresentation } from '@/core/recall/capture-echo-ui'
 import type { DetailExport } from '@/core/recall/detail-export'
 import { RECALL_RESULT_POOL_LIMIT } from '@/core/recall/build-recall-result'
@@ -529,6 +529,8 @@ export type MemoryItemListSuccessResponse = {
   ok: true
   items: MemoryItem[]
   total: number
+  /** 摘录条目最新存活批注原话 + 总数（可选，后向兼容）。 */
+  noteSummaries?: Record<string, MemoryItemNoteSummary>
 }
 
 /** auto_extract 徽标索引最小条目（无正文 / embedding）。 */

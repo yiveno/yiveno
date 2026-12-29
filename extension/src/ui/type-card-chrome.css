@@ -1,31 +1,10 @@
 /**
- * Vault / Recall 类型卡共用：划重点左色带、书签 favicon 图位、角标尺寸。
+ * Vault / Recall 类型卡共用：书签 favicon 图位、角标尺寸。
  */
 
 :root {
-  --type-card-highlight-rail-width: 3px;
-  --type-card-highlight-rail-color: color-mix(in srgb, var(--accent) 38%, transparent);
   --type-card-favicon-size: 24px;
   --type-card-corner-icon-size: 16px;
-}
-
-/* 划重点：左侧荧光划痕色带（壳层裁切圆角） */
-.type-card-highlight-rail {
-  position: relative;
-  overflow: hidden;
-}
-
-.type-card-highlight-rail::before {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  z-index: calc(var(--z-base) + 1);
-  width: var(--type-card-highlight-rail-width);
-  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
-  background: var(--type-card-highlight-rail-color);
-  content: '';
-  pointer-events: none;
 }
 
 /* 角标：仅 16px icon，无 pill 底 */

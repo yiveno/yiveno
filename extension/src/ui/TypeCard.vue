@@ -21,6 +21,9 @@ withDefaults(
     domain?: string | undefined
     originLabel?: string | undefined
     formalTitle?: string | undefined
+    latestNote?: string | null | undefined
+    noteCount?: number | undefined
+    isManualSource?: boolean | undefined
     savedAtLabel?: string | undefined
     savedAtDatetime?: string | undefined
     savedAtTitle?: string | undefined
@@ -85,6 +88,9 @@ const emit = defineEmits<{
     :mode="mode"
     :formal-title="formalTitle"
     :body="body ?? ''"
+    :latest-note="latestNote"
+    :note-count="noteCount"
+    :is-manual-source="isManualSource"
     :origin-label="originLabel"
     :saved-at-label="savedAtLabel"
     :saved-at-datetime="savedAtDatetime"

@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, shallowRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  shallowRef,
+  watch,
+  type ComponentPublicInstance
+} from 'vue'
 
 import { useBookmarkOgPreviewVirtualList } from '@/pages/vault/use-bookmark-og-preview-virtual-list'
 
@@ -11,13 +19,16 @@ import {
   getExcerptVaultRowStrideForRow
 } from '@/core/memory/vault-excerpt-virtual-list'
 import { resolveBookmarkVaultVisibleSlice } from '@/core/memory/bookmark-vault-virtual-list'
+import { isOpenableExternalSourceUrl } from '@/infrastructure/browser/active-tab-reader'
 import { t } from '@/infrastructure/i18n/t'
 import AppIconButton from '@/ui/AppIconButton.vue'
+import AppMicroConfirm from '@/ui/AppMicroConfirm.vue'
 import AppScrollJump from '@/ui/AppScrollJump.vue'
 import AppSkeleton from '@/ui/AppSkeleton.vue'
 import AppVaultItemCard from '@/ui/AppVaultItemCard.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import TypeCard from '@/ui/TypeCard.vue'
+import { triggerMicroConfirm } from '@/ui/use-micro-confirm'
 import { resolveMemoryCloudSyncVisualState } from '@/core/memory/memory-cloud-sync-visual'
 import type { MemoryCloudSyncContext } from '@/pages/shared/use-memory-cloud-sync-context'
 import {
@@ -98,6 +109,8 @@ const emit = defineEmits<{
       memoryItemId?: string
     }
   ]
+  /** 摘录悬停工具条删除请求（交父级打开确认弹窗 + 碎纸仪式） */
+  requestDelete: [row: ExcerptVaultListRow]
   loadMore: []
 }>()
 
@@ -106,8 +119,12 @@ const VIRTUAL_OVERSCAN = 8
 const scrollContainerRef = shallowRef<HTMLElement | null>(null)
 const scrollTop = shallowRef(0)
 const viewportHeight = shallowRef(480)
+/** Highlight 卡片内容定高：实测 stride 缓存（id → px，含底部 gap）。 */
+const measuredRowStrides = shallowRef<Map<string, number>>(new Map())
+const observedRowElById = new Map<string, HTMLElement>()
+let rowHeightObserver: ResizeObserver | null = null
 
-const rowMetrics = computed(() => buildExcerptVaultRowMetrics(props.rows))
+const rowMetrics = computed(() => buildExcerptVaultRowMetrics(props.rows, measuredRowStrides.value))
 
 const visibleSlice = computed(() =>
   resolveBookmarkVaultVisibleSlice(
@@ -248,6 +265,48 @@ watch(
   }
 )
 
+/** 同步单条 Highlight 行实测高，变化 ≥1px 才更新缓存避免循环重排。 */
+function recordMeasuredRowHeight(id: string, height: number): void {
+  const rounded = Math.round(height)
+  if (rounded <= 0) {
+    return
+  }
+  const prev = measuredRowStrides.value.get(id)
+  if (prev !== undefined && Math.abs(prev - rounded) < 1) {
+    return
+  }
+  const next = new Map(measuredRowStrides.value)
+  next.set(id, rounded)
+  measuredRowStrides.value = next
+}
+
+/** 绑定 Highlight 虚拟行 DOM 供 ResizeObserver 实测内容高度（书签恒定高不观测）。 */
+function bindExcerptRowEl(
+  row: ExcerptVaultListRow,
+  el: Element | ComponentPublicInstance | null
+): void {
+  if (row.kind !== 'text_excerpt') {
+    return
+  }
+  const prev = observedRowElById.get(row.id)
+  const htmlEl = el instanceof HTMLElement ? el : null
+  if (prev === htmlEl) {
+    return
+  }
+  if (prev) {
+    rowHeightObserver?.unobserve(prev)
+    observedRowElById.delete(row.id)
+  }
+  if (htmlEl) {
+    observedRowElById.set(row.id, htmlEl)
+    rowHeightObserver?.observe(htmlEl)
+    const initialHeight = htmlEl.getBoundingClientRect().height
+    if (initialHeight > 0) {
+      recordMeasuredRowHeight(row.id, initialHeight)
+    }
+  }
+}
+
 onMounted(() => {
   const container = scrollContainerRef.value
   if (!container) {
@@ -262,6 +321,25 @@ onMounted(() => {
     }
   })
   resizeObserver.observe(container)
+
+  if (typeof ResizeObserver !== 'undefined') {
+    rowHeightObserver = new ResizeObserver(entries => {
+      for (const entry of entries) {
+        const target = entry.target as HTMLElement
+        const id = target.dataset.memoryItemId
+        if (!id) continue
+        const boxHeight =
+          entry.borderBoxSize?.[0]?.blockSize ?? target.getBoundingClientRect().height
+        if (boxHeight > 0) {
+          recordMeasuredRowHeight(id, boxHeight)
+        }
+      }
+    })
+    for (const el of observedRowElById.values()) {
+      rowHeightObserver.observe(el)
+    }
+  }
+
   void nextTick(() => {
     bindLoadMoreObserver()
   })
@@ -270,11 +348,52 @@ onMounted(() => {
 onUnmounted(() => {
   resizeObserver?.disconnect()
   resizeObserver = null
+  rowHeightObserver?.disconnect()
+  rowHeightObserver = null
+  observedRowElById.clear()
   disconnectLoadMoreObserver()
 })
 
-function excerptRowStyle(row: ExcerptVaultListRow): { height: string } {
-  return { height: `${getExcerptVaultRowStrideForRow(row)}px` }
+/** 书签行保持固定 stride；Highlight 暖纸卡由内容定高，不写内联固定高度。 */
+function excerptRowStyle(row: ExcerptVaultListRow): Record<string, string> {
+  if (row.kind === 'bookmark') {
+    return { height: `${getExcerptVaultRowStrideForRow(row)}px` }
+  }
+  return {}
+}
+
+function copyConfirmChannel(id: string): string {
+  return `vault:highlight-copy:${id}`
+}
+
+async function handleCopyExcerpt(row: ExcerptVaultListRow): Promise<void> {
+  const text = row.excerpt?.trim()
+  if (!text) {
+    return
+  }
+  const channel = copyConfirmChannel(row.id)
+  try {
+    await navigator.clipboard.writeText(text)
+    triggerMicroConfirm(channel, 'success', {
+      label: t('micro_confirm_copied'),
+      labelIcon: 'content_copy',
+      confetti: true,
+      announce: t('micro_confirm_copied')
+    })
+  } catch {
+    triggerMicroConfirm(channel, 'error', {
+      label: t('micro_confirm_copy_failed'),
+      labelIcon: 'circle_alert',
+      announce: t('detail_copy_original_failed')
+    })
+  }
+}
+
+function handleOpenExcerptSource(row: ExcerptVaultListRow): void {
+  if (!row.sourceUrl || !isOpenableExternalSourceUrl(row.sourceUrl)) {
+    return
+  }
+  window.open(row.sourceUrl, '_blank', 'noopener,noreferrer')
 }
 
 function isDetailExportSelected(id: string): boolean {
@@ -403,6 +522,8 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
   return [
     row.id,
     row.note,
+    row.latestNote,
+    row.noteCount,
     row.excerpt,
     row.title,
     row.domain,
@@ -469,6 +590,7 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
           <div
             v-for="row in renderedRows"
             :key="row.id"
+            :ref="el => bindExcerptRowEl(row, el)"
             v-memo="excerptRowMemoDeps(row)"
             class="excerpt-vault-item"
             :class="{
@@ -492,7 +614,7 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
               :detail-export-selected="isDetailExportSelected(row.id)"
               :hover-focus-active="hoverActiveCardId === row.id"
               :item-kind="row.kind === 'bookmark' ? 'bookmark' : 'text_excerpt'"
-              fill-height
+              :fill-height="row.kind === 'bookmark'"
               @activate="emit('activate', $event, row)"
             >
               <template #title>
@@ -507,6 +629,13 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
                   :title-href="row.kind === 'bookmark' ? row.sourceUrl : undefined"
                   :domain="row.domain || row.sourceLabel || ''"
                   :formal-title="row.kind === 'text_excerpt' ? row.title : undefined"
+                  :latest-note="
+                    row.kind === 'text_excerpt' ? (row.latestNote ?? row.note) : undefined
+                  "
+                  :note-count="row.kind === 'text_excerpt' ? row.noteCount : undefined"
+                  :is-manual-source="
+                    row.kind === 'text_excerpt' ? isManualSourcePlaceholder(row) : undefined
+                  "
                   :origin-label="
                     row.kind === 'text_excerpt'
                       ? sourceFooterLabel(row) ||
@@ -564,6 +693,46 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
                 >
                   <AppIcon name="sparkles" size="14px" />
                   {{ t('vault_extracted_badge') }}
+                </button>
+              </template>
+              <template v-if="row.kind === 'text_excerpt'" #actions>
+                <button
+                  v-if="row.excerpt"
+                  type="button"
+                  class="excerpt-card-act-btn"
+                  data-testid="excerpt-action-copy"
+                  :title="t('detail_copy_original')"
+                  :aria-label="t('detail_copy_original')"
+                  @click="handleCopyExcerpt(row)"
+                >
+                  <AppMicroConfirm
+                    :channel="copyConfirmChannel(row.id)"
+                    size="14px"
+                    label-align="end"
+                  >
+                    <AppIcon name="content_copy" size="14px" />
+                  </AppMicroConfirm>
+                </button>
+                <button
+                  v-if="row.sourceUrl && isOpenableExternalSourceUrl(row.sourceUrl)"
+                  type="button"
+                  class="excerpt-card-act-btn"
+                  data-testid="excerpt-action-open"
+                  :title="t('detail_open_source')"
+                  :aria-label="t('detail_open_source')"
+                  @click="handleOpenExcerptSource(row)"
+                >
+                  <AppIcon name="open_in_new" size="14px" />
+                </button>
+                <button
+                  type="button"
+                  class="excerpt-card-act-btn excerpt-card-act-btn--danger"
+                  data-testid="excerpt-action-delete"
+                  :title="t('vault_delete_excerpt_aria')"
+                  :aria-label="t('vault_delete_excerpt_aria')"
+                  @click="emit('requestDelete', row)"
+                >
+                  <AppIcon name="delete" size="14px" />
                 </button>
               </template>
             </AppVaultItemCard>
@@ -706,8 +875,54 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
 }
 
 .excerpt-vault-item--titled {
-  /* 划重点引文卡 114 + gap 8 */
-  contain-intrinsic-size: auto 122px;
+  /* 暖纸摘录卡内容定高：未实测前估高 100 + gap 8 */
+  contain-intrinsic-size: auto 108px;
+}
+
+/* 暖纸摘录卡悬停工具条按钮（preview.html 方案 B 正本：26px 方钮、零位移） */
+.excerpt-card-act-btn {
+  --excerpt-act-btn-size: 26px;
+  --excerpt-act-btn-radius: 6px;
+
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: var(--excerpt-act-btn-size);
+  height: var(--excerpt-act-btn-size);
+  padding: 0;
+  border: none;
+  border-radius: var(--excerpt-act-btn-radius);
+  color: var(--accent);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background var(--motion-duration-fast) var(--motion-easing-standard),
+    color var(--motion-duration-fast) var(--motion-easing-standard);
+}
+
+.excerpt-card-act-btn:hover {
+  color: var(--accent-hover);
+  background: var(--surface-chrome);
+}
+
+.excerpt-card-act-btn--danger {
+  color: var(--on-surface-muted);
+}
+
+.excerpt-card-act-btn--danger:hover {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+.excerpt-card-act-btn:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .excerpt-card-act-btn {
+    transition: none;
+  }
 }
 
 .excerpt-vault-load-sentinel {
@@ -725,7 +940,7 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
   justify-content: center;
   box-sizing: border-box;
   width: 100%;
-  min-height: 114px;
+  min-height: 100px;
 }
 
 /* DEF-20：加载更多骨架间距与真实列表一致（padding-bottom gap，禁额外 margin-top） */

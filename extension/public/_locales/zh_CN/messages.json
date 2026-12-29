@@ -6379,5 +6379,16 @@
   },
   "micro_confirm_update_failed": {
     "message": "未生效"
+  },
+  "vault_highlight_note_count_one": {
+    "message": "1 条"
+  },
+  "vault_highlight_note_count_many": {
+    "message": "共 $COUNT$ 条",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   }
 }

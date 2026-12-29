@@ -6381,5 +6381,16 @@
   },
   "micro_confirm_update_failed": {
     "message": "Update failed"
+  },
+  "vault_highlight_note_count_one": {
+    "message": "1 note"
+  },
+  "vault_highlight_note_count_many": {
+    "message": "$COUNT$ notes",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   }
 }

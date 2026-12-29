@@ -91,6 +91,7 @@ const emit = defineEmits<{
   retryCloudPull: []
   loadMore: []
   activate: [event: MouseEvent | KeyboardEvent, row: ExcerptVaultListRow]
+  requestDelete: [row: ExcerptVaultListRow]
   openBookmark: [
     payload: {
       url: string
@@ -489,6 +490,7 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
           :cloud-sync-context="cloudSyncContext"
           :memory-owner-id="memoryOwnerId"
           @activate="(event, row) => emit('activate', event, row)"
+          @request-delete="row => emit('requestDelete', row)"
           @open-bookmark="payload => emit('openBookmark', payload)"
           @load-more="emit('loadMore')"
         />

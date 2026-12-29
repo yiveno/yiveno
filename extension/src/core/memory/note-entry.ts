@@ -360,10 +360,57 @@ export function compareNoteEntriesByCreatedAtDesc(a: NoteEntry, b: NoteEntry): n
   return a.id < b.id ? 1 : -1
 }
 
+/** 列表卡批注摘要：最新一条存活原话 + 存活总数（不派生标题）。 */
+export interface MemoryItemNoteSummary {
+  latestBody: string
+  count: number
+}
+
 /** 取锚点最近一条存活节点（展示序第一条）。 */
 export function pickLatestAliveNoteEntry(entries: readonly NoteEntry[]): NoteEntry | null {
   const alive = entries.filter(isNoteEntryAlive).sort(compareNoteEntriesByCreatedAtDesc)
   return alive[0] ?? null
+}
+
+/**
+ * 批量聚合一批摘录的存活批注摘要（按 memoryItemId 分组）。
+ * 仅取存活原话 body（按 createdAt 倒序取最新一条）+ 存活总数；无存活节点不写入表。
+ */
+export function summarizeAliveNotesByMemoryItemId(
+  entries: readonly NoteEntry[],
+  memoryItemIds: ReadonlySet<string>
+): Record<string, MemoryItemNoteSummary> {
+  if (memoryItemIds.size === 0 || entries.length === 0) {
+    return {}
+  }
+  const grouped = new Map<string, Array<NoteEntry & { body: string }>>()
+  for (const row of entries) {
+    if (
+      row.anchorKind !== 'memory_item' ||
+      !row.memoryItemId ||
+      !memoryItemIds.has(row.memoryItemId) ||
+      !isNoteEntryAlive(row)
+    ) {
+      continue
+    }
+    const bucket = grouped.get(row.memoryItemId)
+    if (bucket) {
+      bucket.push(row)
+    } else {
+      grouped.set(row.memoryItemId, [row])
+    }
+  }
+  const summaries: Record<string, MemoryItemNoteSummary> = {}
+  for (const [memoryItemId, bucket] of grouped) {
+    bucket.sort(compareNoteEntriesByCreatedAtDesc)
+    const latest = bucket[0]
+    if (!latest) continue
+    summaries[memoryItemId] = {
+      latestBody: latest.body.trim(),
+      count: bucket.length
+    }
+  }
+  return summaries
 }
 
 /** 按锚点种类返回新写 body 上限。 */

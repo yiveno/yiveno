@@ -50,20 +50,25 @@ describe('vault-excerpt-virtual-list', () => {
     expect(excerptVaultRowUsesTitledHeight({ kind: 'bookmark', title: 'Bookmark' })).toBe(false)
   })
 
-  it('混合行：摘录恒双行、书签单行；切片窗口稳定', () => {
+  it('混合行：无实测值用参考估高；有实测 stride 优先用实测高度；书签恒定高', () => {
     const rows = [
-      { kind: 'text_excerpt', title: '' },
-      { kind: 'text_excerpt', title: 'LLM title' },
-      { kind: 'bookmark', title: 'BM' },
-      { kind: 'text_excerpt', title: 'User title' }
+      { id: 'h1', kind: 'text_excerpt', title: '' },
+      { id: 'h2', kind: 'text_excerpt', title: 'LLM title' },
+      { id: 'b1', kind: 'bookmark', title: 'BM' },
+      { id: 'h3', kind: 'text_excerpt', title: 'User title' }
     ]
-    const metrics = buildExcerptVaultRowMetrics(rows)
-    expect(metrics.heights[0]).toBe(getExcerptVaultRowStride(true))
-    expect(metrics.heights[1]).toBe(getExcerptVaultRowStride(true))
+    const measured = new Map<string, number>([
+      ['h1', 73],
+      ['h2', 158],
+      ['b1', 999] // 书签忽略实测，恒定高
+    ])
+    const metrics = buildExcerptVaultRowMetrics(rows, measured)
+    expect(metrics.heights[0]).toBe(73)
+    expect(metrics.heights[1]).toBe(158)
     expect(metrics.heights[2]).toBe(getExcerptVaultRowStride(false))
     expect(metrics.heights[3]).toBe(getExcerptVaultRowStride(true))
     expect(metrics.totalHeight).toBe(
-      getExcerptVaultRowStride(true) * 3 + getExcerptVaultRowStride(false)
+      73 + 158 + getExcerptVaultRowStride(false) + getExcerptVaultRowStride(true)
     )
     const slice = resolveBookmarkVaultVisibleSlice(metrics, rows.length, 0, 200, 1)
     expect(slice.end - slice.start).toBeGreaterThan(0)

@@ -1,5 +1,6 @@
 /**
- * type-card-form-b：2 类型 × 2 模式（library / recall）几何契约。
+ * type-card-form-b：书签文档卡（不动） + 划重点暖纸摘录卡（方案 B · 内容定高）几何与行为契约。
+ * 锁定：无定高 / 批注最新一条+总数 / 无展开入口 / 赭黄引文轨只及正文高 / 悬停三钮去编辑。
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -7,13 +8,11 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { BOOKMARK_VAULT_ROW_HEIGHT } from '@/core/memory/bookmark-vault-index'
-import { EXCERPT_VAULT_TITLED_ROW_HEIGHT } from '@/core/memory/vault-excerpt-virtual-list'
 import {
   TYPE_CARD_BOOKMARK_LIBRARY_PREVIEW_HEIGHT_PX,
   TYPE_CARD_BOOKMARK_LIBRARY_PREVIEW_WIDTH_PX,
   TYPE_CARD_BOOKMARK_RECALL_PREVIEW_HEIGHT_PX,
-  TYPE_CARD_BOOKMARK_RECALL_PREVIEW_WIDTH_PX,
-  TYPE_CARD_HIGHLIGHT_LIBRARY_HEIGHT_PX
+  TYPE_CARD_BOOKMARK_RECALL_PREVIEW_WIDTH_PX
 } from '@/ui/type-card-form-types'
 
 const pagesDir = resolve(import.meta.dirname)
@@ -27,28 +26,104 @@ function readUi(rel: string): string {
   return readFileSync(resolve(uiDir, rel), 'utf8')
 }
 
-describe('type-card-form-b · library 模式（Vault）', () => {
-  it('行高常量：书签 96 · 划重点 114', () => {
+describe('type-card-form-b · library 模式（Vault 暖纸摘录卡）', () => {
+  it('书签卡几何常量不动；旧划重点 114 定高常量已清零', () => {
     expect(BOOKMARK_VAULT_ROW_HEIGHT).toBe(96)
-    expect(EXCERPT_VAULT_TITLED_ROW_HEIGHT).toBe(114)
-    expect(TYPE_CARD_HIGHLIGHT_LIBRARY_HEIGHT_PX).toBe(114)
     expect(TYPE_CARD_BOOKMARK_LIBRARY_PREVIEW_WIDTH_PX).toBe(96)
     expect(TYPE_CARD_BOOKMARK_LIBRARY_PREVIEW_HEIGHT_PX).toBe(72)
+
+    const typesSrc = readUi('type-card-form-types.ts')
+    expect(typesSrc).not.toMatch(/TYPE_CARD_HIGHLIGHT_LIBRARY_HEIGHT_PX/)
   })
 
-  it('Vault 列表：TypeCard + mode=library', () => {
+  it('无定高契约：Highlight 卡片内容定高，严禁固定高 / 主区定高 / 满高左轨', () => {
+    const css = readUi('type-card-form.css')
     const list = readPage('ExcerptVaultList.vue')
+
+    expect(css).not.toMatch(/--type-card-highlight-card-height/)
+    expect(css).not.toMatch(/--type-card-highlight-main-height/)
+    expect(css).not.toMatch(
+      /\.type-card-highlight-quote--mode-library\s*\{[^}]*(?:min-|max-)?height:/
+    )
+    expect(css).not.toMatch(/\.type-card-highlight-quote__main\b/)
+    expect(css).toMatch(/\.type-card-highlight-quote__body\s*\{[\s\S]*?-webkit-line-clamp:\s*3/)
+    expect(css).toMatch(/@container\s+highlight-card\s*\(max-width:\s*380px\)/)
+
+    // 列表仅对书签行固定 stride / fillHeight；Highlight 行由内容定高
+    expect(list).toMatch(/:fill-height="row\.kind === 'bookmark'"/)
+    expect(list).toMatch(/if\s*\(row\.kind === 'bookmark'\)\s*\{[\s\S]*?height:/)
+  })
+
+  it('结构顺序与赭黄引文轨契约：标题小字在正文上方，引文轨只及正文高', () => {
+    const quote = readUi('TypeCardHighlightQuote.vue')
+    const css = readUi('type-card-form.css')
+
+    const titlePos = quote.indexOf('type-card-highlight-quote__formal-title')
+    const quotePos = quote.indexOf('type-card-highlight-quote__quote')
+    const notePos = quote.indexOf('type-card-highlight-quote__note')
+    const footerPos = quote.indexOf('type-card-highlight-quote__footer')
+    expect(titlePos).toBeGreaterThan(-1)
+    expect(quotePos).toBeGreaterThan(titlePos)
+    expect(notePos).toBeGreaterThan(quotePos)
+    expect(footerPos).toBeGreaterThan(notePos)
+
+    expect(css).toMatch(
+      /\.type-card-highlight-quote__quote::before\s*\{[\s\S]*?background:\s*var\(--highlight-paper-rail\)/
+    )
+    expect(css).toMatch(
+      /\.type-card-highlight-quote__body\s*\{[\s\S]*?font-size:\s*var\(--text-highlight-body\)/
+    )
+  })
+
+  it('批注最新一条契约：有才显、单行截断 + 总数、无派生标题', () => {
+    const quote = readUi('TypeCardHighlightQuote.vue')
+    const css = readUi('type-card-form.css')
+
+    expect(quote).toMatch(/v-if="showNoteInLibrary"\s+class="type-card-highlight-quote__note"/)
+    expect(quote).toMatch(/class="type-card-highlight-quote__note-text"/)
+    expect(quote).toMatch(/class="type-card-highlight-quote__note-count"/)
+    expect(quote).toMatch(/vault_highlight_note_count_one/)
+    expect(quote).toMatch(/vault_highlight_note_count_many/)
+    expect(css).toMatch(
+      /\.type-card-highlight-quote__note-text\s*\{[\s\S]*?white-space:\s*nowrap[\s\S]*?text-overflow:\s*ellipsis/
+    )
+  })
+
+  it('无展开入口契约：列表只认出、全文进详情，严禁展开更多按钮', () => {
+    const quote = readUi('TypeCardHighlightQuote.vue')
+    const list = readPage('ExcerptVaultList.vue')
+    const css = readUi('type-card-form.css')
+
+    for (const src of [quote, list, css]) {
+      expect(src).not.toMatch(/expand-btn|is-expanded|展开全文|展开更多|toggleExpand/)
+    }
+  })
+
+  it('悬停工具条契约：仅复制(散花+浮文)/打开原文/删除(走确认)，去编辑、零位移', () => {
+    const list = readPage('ExcerptVaultList.vue')
+    const card = readUi('AppVaultItemCard.vue')
+
+    expect(list).toMatch(/data-testid="excerpt-action-copy"/)
+    expect(list).toMatch(/data-testid="excerpt-action-open"/)
+    expect(list).toMatch(/data-testid="excerpt-action-delete"/)
+    expect(list).not.toMatch(/excerpt-action-edit/)
+    expect(list).toMatch(/confetti:\s*true/)
+    expect(list).toMatch(/label:\s*t\('micro_confirm_copied'\)/)
+    expect(list).toMatch(/emit\('requestDelete',\s*row\)/)
+    expect(card).toMatch(
+      /\.app-vault-item-card--highlight-quote\s+\.lib-item-actions\s*\{[\s\S]*?--vault-actions-shift:\s*0/
+    )
+  })
+
+  it('Vault 列表：TypeCard + mode=library；旧双轨清零', () => {
+    const list = readPage('ExcerptVaultList.vue')
+    const chrome = readUi('type-card-chrome.css')
+    const content = readUi('vault-item-card-content.css')
+
     expect(list).toMatch(/<TypeCard[\s\S]*?mode="library"/)
     expect(list).not.toMatch(/mode="recall"/)
-  })
-
-  it('CSS library：预览 96×72、引文卡 114、溢出裁切', () => {
-    const css = readUi('type-card-form.css')
-    expect(css).toMatch(/\.type-card-bookmark-doc--mode-library/)
-    expect(css).toMatch(/\.type-card-highlight-quote--mode-library/)
-    expect(css).toMatch(/max-height:\s*var\(--type-card-highlight-card-height\)/)
-    expect(css).toMatch(/height:\s*var\(--type-card-highlight-main-height\)/)
-    expect(css).toMatch(/overflow:\s*hidden/)
+    expect(chrome).not.toMatch(/type-card-highlight-rail/)
+    expect(content).not.toMatch(/lib-item-excerpt-stack/)
   })
 
   it('TypeCard 入口：type + mode 双参', () => {
@@ -68,7 +143,7 @@ describe('type-card-form-b · recall 模式（Side Panel）', () => {
     expect(TYPE_CARD_BOOKMARK_RECALL_PREVIEW_HEIGHT_PX).toBe(54)
   })
 
-  it('CSS recall：紧凑、无 library 114 定高；书签线索行', () => {
+  it('CSS recall：紧凑无定高；书签线索行', () => {
     const css = readUi('type-card-form.css')
     expect(css).toMatch(/\.type-card-bookmark-doc--mode-recall/)
     expect(css).toMatch(/\.type-card-highlight-quote--mode-recall/)

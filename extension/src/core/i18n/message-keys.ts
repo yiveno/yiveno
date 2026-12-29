@@ -1519,6 +1519,8 @@ export const MESSAGE_KEYS = [
   'vault_extracted_badge',
   'vault_filter_all',
   'vault_folder_unnamed',
+  'vault_highlight_note_count_many',
+  'vault_highlight_note_count_one',
   'vault_hover_detail_aria',
   'vault_hover_excerpt_truncated_hint',
   'vault_hover_label_bookmarked_at',

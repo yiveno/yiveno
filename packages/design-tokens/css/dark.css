@@ -58,6 +58,23 @@
   --yiveno-semantic-warning: light-dark(#3a4e44, #c4a574);
   --yiveno-semantic-error: var(--danger);
   --yiveno-primary-alpha-10: color-mix(in srgb, var(--accent) 10%, transparent);
+
+  /* ── Highlight 暖纸摘录卡语义色（浅=暖米白纸张；深=低饱和暖炭纸，preview.html 方案 B 正本） ── */
+  --highlight-paper-bg: light-dark(#fbf9f3, #25241e);
+  --highlight-paper-hover: light-dark(#f6f1e4, #2d2b23);
+  --highlight-paper-border: light-dark(#e3dac6, #464135);
+  --highlight-paper-border-hover: light-dark(#cbbd9f, #645c49);
+  --highlight-paper-rail: light-dark(#c9973b, #cfa95f);
+  --highlight-paper-accent: light-dark(#8a6118, #dfc07f);
+  --highlight-paper-accent-hover: light-dark(#6e4c10, #eed399);
+  --highlight-paper-note-bg: light-dark(#f3ede0, #1f1e18);
+  --highlight-paper-note-border: light-dark(#e6dcc6, #3c372c);
+  --highlight-paper-note-text: light-dark(#3a3326, #ddd6c7);
+  --highlight-paper-meta-muted: light-dark(#6c675b, #a6a092);
+  --highlight-paper-action-tray-bg: light-dark(
+    color-mix(in srgb, #fbf9f3 96%, #ffffff),
+    color-mix(in srgb, #2d2b23 96%, #1f1e18)
+  );
 }
 
 /*

@@ -35,6 +35,7 @@ import {
   type ChromeBookmarkSyncActivity
 } from '@/core/memory/chrome-bookmark-sync-activity'
 import type { MemoryItem } from '@/core/memory/memory-item'
+import type { MemoryItemNoteSummary } from '@/core/memory/note-entry'
 import {
   collectChromeBookmarkLeavesFromIndex,
   paginateVaultUnionAssets,
@@ -341,8 +342,25 @@ const exportableDetailExportIds = computed(() => {
   return listVaultBatchSelectableIds(listRows.value)
 })
 
+/** 摘录条目最新存活批注原话 + 总数缓存（随列表/检索响应刷新）。 */
+const noteSummaryById = shallowRef<Record<string, MemoryItemNoteSummary>>({})
+
+function mergeNoteSummaries(
+  incoming?: Record<string, MemoryItemNoteSummary>,
+  replace = false
+): void {
+  if (replace) {
+    noteSummaryById.value = incoming ? { ...incoming } : {}
+    return
+  }
+  if (!incoming || Object.keys(incoming).length === 0) {
+    return
+  }
+  noteSummaryById.value = { ...noteSummaryById.value, ...incoming }
+}
+
 function rebuildListRows(): void {
-  listRows.value = buildExcerptVaultListRows(items.value)
+  listRows.value = buildExcerptVaultListRows(items.value, noteSummaryById.value)
 }
 
 /** 轻量拉 auto_extract 索引并建成 URL 映射（失败静默保留旧索引）。 */
@@ -1373,6 +1391,7 @@ async function listAllMemoryItemsForBrowseUnion(): Promise<MemoryItem[]> {
   if (!response.ok || !('items' in response)) {
     throw new Error(response.ok ? 'invalid_list' : response.errorCode)
   }
+  mergeNoteSummaries(response.noteSummaries, true)
   return response.items
 }
 
@@ -1433,6 +1452,7 @@ async function refreshFlatListSilent(): Promise<void> {
       browseUnionAssets.value = []
       items.value = response.items
       listTotal.value = response.total
+      mergeNoteSummaries(response.noteSummaries, true)
       rebuildListRows()
     } else if (activeFilter.value === 'all') {
       await ensureBookmarkIndexLoaded({ silent: true })
@@ -1461,6 +1481,7 @@ async function refreshFlatListSilent(): Promise<void> {
       // 保留并集缓存，避免切 tab 再闪异步重查
       items.value = response.items
       listTotal.value = response.total
+      mergeNoteSummaries(response.noteSummaries, true)
       rebuildListRows()
     }
     if (loadState.value !== 'ready') {
@@ -1501,6 +1522,7 @@ async function loadMoreExcerpts(): Promise<void> {
       }
       items.value = [...items.value, ...response.items]
       listTotal.value = response.total
+      mergeNoteSummaries(response.noteSummaries, false)
       rebuildListRows()
       return
     }
@@ -1543,6 +1565,7 @@ async function loadMoreExcerpts(): Promise<void> {
     }
     items.value = [...items.value, ...response.items]
     listTotal.value = response.total
+    mergeNoteSummaries(response.noteSummaries, false)
     rebuildListRows()
   } catch {
     loadingMoreExcerptsError.value = tMemoryError('MEMORY_OPERATION_FAILED')
@@ -1694,6 +1717,7 @@ async function loadFlatAssetList() {
       browseUnionAssets.value = []
       items.value = response.items
       listTotal.value = response.total
+      mergeNoteSummaries(response.noteSummaries, true)
       rebuildListRows()
       loadState.value = 'ready'
       return
@@ -1739,6 +1763,7 @@ async function loadFlatAssetList() {
     // 摘录 / 单类型浏览：保留并集缓存，供切回「全部」或摘录同步派生
     items.value = response.items
     listTotal.value = response.total
+    mergeNoteSummaries(response.noteSummaries, true)
     rebuildListRows()
     loadState.value = 'ready'
   } catch {
@@ -1855,6 +1880,16 @@ function openBatchDeleteConfirm() {
     return
   }
   pendingDeleteIds.value = ids
+  deleteConfirmError.value = ''
+  deleteConfirmOpen.value = true
+}
+
+/** 单卡悬停工具条删除：复用确认弹窗与碎纸删除流水线。 */
+function openSingleDeleteConfirm(row: ExcerptVaultListRow) {
+  if (batchDeleting.value || row.chromeOnly) {
+    return
+  }
+  pendingDeleteIds.value = [row.id]
   deleteConfirmError.value = ''
   deleteConfirmOpen.value = true
 }
@@ -2498,6 +2533,7 @@ onUnmounted(() => {
             @retry-cloud-pull="handleRetryCloudPull"
             @load-more="loadMoreExcerpts"
             @activate="handleVaultRowActivate"
+            @request-delete="openSingleDeleteConfirm"
             @open-bookmark="handleOpenBookmark"
             @toggle-detail-export-selection="handleToggleDetailExportSelection"
             @visible-row-count-change="handleBookmarkVisibleRowCountChange"

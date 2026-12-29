@@ -503,8 +503,8 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 }
 
 .recall-card-shell--excerpt {
-  border-color: transparent;
-  background: var(--type-card-highlight-paper);
+  border-color: var(--highlight-paper-border);
+  background: var(--highlight-paper-bg);
   box-shadow: var(--shadow-card-xs);
 }
 

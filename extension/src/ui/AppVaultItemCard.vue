@@ -198,6 +198,11 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   min-width: 0;
 }
 
+.app-vault-item-card--highlight-quote {
+  container-type: inline-size;
+  container-name: highlight-card;
+}
+
 .app-vault-item-card--fill,
 .app-vault-item-card--fill .app-vault-item-card__body {
   height: 100%;
@@ -232,6 +237,10 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
 .app-vault-item-card--bookmark-doc .app-vault-item-card__content,
 .app-vault-item-card--highlight-quote .app-vault-item-card__content {
   gap: 0;
+}
+
+.app-vault-item-card--highlight-quote .app-vault-item-card__content {
+  padding: 0;
 }
 
 .app-vault-item-card--bookmark-doc
@@ -380,5 +389,20 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   align-items: center;
   gap: var(--space-2xs);
   pointer-events: auto;
+}
+
+/* 暖纸摘录卡悬停工具条：右上 6px 浮盘，纯 opacity 显隐（零位移、零跳变） */
+.app-vault-item-card--highlight-quote .lib-item-actions {
+  --highlight-action-offset: 6px;
+  --vault-actions-shift: 0;
+
+  top: var(--highlight-action-offset);
+  right: var(--highlight-action-offset);
+  gap: var(--space-3xs);
+  padding: var(--space-3xs);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--highlight-paper-action-tray-bg);
+  box-shadow: var(--shadow-card-xs);
 }
 </style>

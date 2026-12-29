@@ -126,4 +126,60 @@ describe('vault-excerpt-list-rows', () => {
     expect(labeledRow?.sourceLabel).toBe('meeting notes')
     expect(labeledRow?.sourceUrl).toBeUndefined()
   })
+
+  it('批注摘要：优先取 noteSummaries 最新原话与总数；无摘要回退 clues.note（总数 1）', () => {
+    const itemWithSummary = {
+      id: 'ex-multi',
+      type: 'text_excerpt',
+      payload: {
+        sourceUrl: 'https://example.com/a',
+        selectedText: 'body a',
+        pageTitle: 'Page A',
+        domain: 'example.com'
+      },
+      clues: { note: '旧投影文案' },
+      createdAt: '2026-01-15T10:00:00.000Z',
+      updatedAt: '2026-01-16T10:00:00.000Z'
+    } as MemoryItem
+    const itemFallback = {
+      id: 'ex-single',
+      type: 'text_excerpt',
+      payload: {
+        sourceUrl: 'https://example.com/b',
+        selectedText: 'body b',
+        pageTitle: 'Page B',
+        domain: 'example.com'
+      },
+      clues: { note: '单条旧批注原话' },
+      createdAt: '2026-01-15T10:00:00.000Z',
+      updatedAt: '2026-01-16T10:00:00.000Z'
+    } as MemoryItem
+    const itemEmpty = {
+      id: 'ex-none',
+      type: 'text_excerpt',
+      payload: {
+        sourceUrl: 'https://example.com/c',
+        selectedText: 'body c',
+        pageTitle: 'Page C',
+        domain: 'example.com'
+      },
+      clues: {},
+      createdAt: '2026-01-15T10:00:00.000Z',
+      updatedAt: '2026-01-16T10:00:00.000Z'
+    } as MemoryItem
+
+    const [multiRow, singleRow, emptyRow] = buildExcerptVaultListRows(
+      [itemWithSummary, itemFallback, itemEmpty],
+      {
+        'ex-multi': { latestBody: '最新存活原话，不含派生标题', count: 3 }
+      }
+    )
+
+    expect(multiRow?.latestNote).toBe('最新存活原话，不含派生标题')
+    expect(multiRow?.noteCount).toBe(3)
+    expect(singleRow?.latestNote).toBe('单条旧批注原话')
+    expect(singleRow?.noteCount).toBe(1)
+    expect(emptyRow?.latestNote).toBeNull()
+    expect(emptyRow?.noteCount).toBe(0)
+  })
 })

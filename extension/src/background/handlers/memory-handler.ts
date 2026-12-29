@@ -4,7 +4,12 @@ import { invalidateBookmarkVaultTreeOnChromeChange } from '@/background/handlers
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import { memoryItemService } from '@/application/memory/memory-item-service'
 import { BookmarkNoteLimitError } from '@/core/memory/bookmark-note-annotation'
-import { NoteEntryLimitError } from '@/core/memory/note-entry'
+import {
+  NoteEntryLimitError,
+  summarizeAliveNotesByMemoryItemId,
+  type MemoryItemNoteSummary
+} from '@/core/memory/note-entry'
+import { noteEntryRepository } from '@/infrastructure/indexeddb/note-entry-repository'
 import { appendNoteEntry } from '@/application/memory/note-timeline-service'
 import { searchVaultByOmniboxKeyword } from '@/application/vault/vault-keyword-search'
 import { capturePagePreviewOnSave } from '@/application/memory/page-preview-capture-service'
@@ -336,6 +341,40 @@ export async function handleCaptureTextExcerpt(
   }
 }
 
+/** 为返回列表中的摘录条目聚合最新存活批注原话与总数（best-effort，不阻塞主列表）。 */
+async function collectNoteSummariesForListedItems(
+  items: readonly { id: string; type: string; ownerId: string }[]
+): Promise<Record<string, MemoryItemNoteSummary>> {
+  const idsByOwner = new Map<string, Set<string>>()
+  for (const item of items) {
+    if (item.type !== 'text_excerpt' || !item.ownerId) {
+      continue
+    }
+    const set = idsByOwner.get(item.ownerId)
+    if (set) {
+      set.add(item.id)
+    } else {
+      idsByOwner.set(item.ownerId, new Set([item.id]))
+    }
+  }
+  if (idsByOwner.size === 0) {
+    return {}
+  }
+  try {
+    const merged: Record<string, MemoryItemNoteSummary> = {}
+    await Promise.all(
+      [...idsByOwner.entries()].map(async ([ownerId, idSet]) => {
+        const entries = await noteEntryRepository.listByOwner(ownerId, { includeDeleted: false })
+        Object.assign(merged, summarizeAliveNotesByMemoryItemId(entries, idSet))
+      })
+    )
+    return merged
+  } catch (error) {
+    logger.warn('Memory', '聚合列表批注摘要失败，回退 clues.note', error)
+    return {}
+  }
+}
+
 /** 列出当前用户的 MemoryItem（UI 出口剥 embedding）。 */
 export async function handleListMemoryItems(payload: unknown): Promise<MemoryBackgroundResponse> {
   const startedAt = flowStart('Memory', '列出条目')
@@ -349,6 +388,7 @@ export async function handleListMemoryItems(payload: unknown): Promise<MemoryBac
         ...optionalProp('sort', options.sort)
       })
       const items = stripMemoryItemsEmbeddingsForUi(rawItems)
+      const noteSummaries = await collectNoteSummariesForListedItems(items)
       const total = items.length
       flowOk('Memory', '列出条目', startedAt, {
         count: items.length,
@@ -358,7 +398,12 @@ export async function handleListMemoryItems(payload: unknown): Promise<MemoryBac
         hasQuery: Boolean(options.query?.trim()),
         sort: options.sort ?? 'newest'
       })
-      return { ok: true, items, total }
+      return {
+        ok: true,
+        items,
+        total,
+        ...(Object.keys(noteSummaries).length > 0 ? { noteSummaries } : {})
+      }
     }
 
     const [rawItems, total] = await Promise.all([
@@ -372,6 +417,7 @@ export async function handleListMemoryItems(payload: unknown): Promise<MemoryBac
       memoryItemService.countActive(options?.type, options?.query)
     ])
     const items = stripMemoryItemsEmbeddingsForUi(rawItems)
+    const noteSummaries = await collectNoteSummariesForListedItems(items)
     flowOk('Memory', '列出条目', startedAt, {
       count: items.length,
       total,
@@ -382,7 +428,12 @@ export async function handleListMemoryItems(payload: unknown): Promise<MemoryBac
       hasQuery: Boolean(options?.query?.trim()),
       sort: options?.sort ?? 'newest'
     })
-    return { ok: true, items, total }
+    return {
+      ok: true,
+      items,
+      total,
+      ...(Object.keys(noteSummaries).length > 0 ? { noteSummaries } : {})
+    }
   } catch (error) {
     flowFail('Memory', '列出条目', startedAt, error)
     return toErrorResponse('MEMORY_OPERATION_FAILED', error)
@@ -419,6 +470,7 @@ export async function handleSearchVaultItems(payload: unknown): Promise<MemoryBa
       offset: input.offset
     })
     const items = stripMemoryItemsEmbeddingsForUi(result.items)
+    const noteSummaries = await collectNoteSummariesForListedItems(items)
     flowOk('Memory', '金库关键词检索', startedAt, {
       count: items.length,
       total: result.total,
@@ -427,7 +479,12 @@ export async function handleSearchVaultItems(payload: unknown): Promise<MemoryBa
       offset: input.offset,
       query: previewText(input.query)
     })
-    return { ok: true, items, total: result.total }
+    return {
+      ok: true,
+      items,
+      total: result.total,
+      ...(Object.keys(noteSummaries).length > 0 ? { noteSummaries } : {})
+    }
   } catch (error) {
     flowFail('Memory', '金库关键词检索', startedAt, error)
     return toErrorResponse('MEMORY_OPERATION_FAILED', error)
