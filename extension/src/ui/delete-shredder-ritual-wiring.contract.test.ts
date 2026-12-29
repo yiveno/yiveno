@@ -40,6 +40,7 @@ describe('delete-shredder-ritual UI 接线契约', () => {
     expect(detail).toContain('detail_delete_confirm_notes')
     expect(detail).toContain('detail-title-actions--shredding')
     expect(detail).toContain('returnToExtensionVaultAfterDelete')
+    expect(detail).toContain('writeDetailDeleteSuccessNotice')
     expect(detail).toContain('DETAIL_DELETE_AUTO_RETURN_DELAY_MS')
     expect(detail).toContain('finishShredSuccess(true)')
     expect(detail).toContain('finishShredSuccess(false)')
@@ -47,9 +48,12 @@ describe('delete-shredder-ritual UI 接线契约', () => {
     expect(detail).not.toContain("viewState.value = 'deleted'")
     expect(detail).not.toContain('detail_deleted_title')
     expect(detail).not.toMatch(/\.detail-article--shredding\s*\{[^}]*visibility:\s*hidden/)
+    expect(vault).toContain('consumeDetailDeleteSuccessNotice')
+    expect(vault).toContain('DETAIL_DELETE_SUCCESS_NOTICE_KEY')
+    expect(vault).toContain("showToastSuccess(t('vault_delete_success'))")
   })
 
-  it('确认文案不可恢复口径（中英）', () => {
+  it('确认文案不可恢复口径（中英）与返回重点本删除成功提示', () => {
     const enBody = en.vault_batch_delete_confirm_body?.message ?? ''
     const zhBody = zh.vault_batch_delete_confirm_body?.message ?? ''
     expect(enBody.toLowerCase()).toMatch(/cannot be undone|permanently/)
@@ -60,6 +64,8 @@ describe('delete-shredder-ritual UI 接线契约', () => {
     expect(zhDetail).toMatch(/不可恢复|永久粉碎/)
     expect(en.detail_delete_confirm_notes?.message).toMatch(/notes/i)
     expect(zh.detail_delete_confirm_notes?.message).toMatch(/批注/)
+    expect(zh.vault_delete_success?.message).toBe('删除成功')
+    expect(en.vault_delete_success?.message?.trim().length).toBeGreaterThan(0)
   })
 
   it('书签行同口径 data-memory-item-id', () => {
