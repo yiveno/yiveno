@@ -118,8 +118,8 @@ function buildFoldStrips(
 }
 
 /**
- * 在已有行槽上挂切线/纸条层并播三步；返回可取消 runtime。
- * slotEl 须 position:relative；cardEl 为可见卡片面。
+ * API 成功后立刻量测并锁槽位高度、挂叠层；错峰 startDelay 只推迟开播，不推迟占位。
+ * 三步演完后销毁叠层并 resolve；调用方再 removeLocally（槽位收拢 / 列表补位）。
  */
 export function playListRowShred(input: {
   slotEl: HTMLElement
@@ -147,8 +147,29 @@ export function playListRowShred(input: {
   floorEl.className = 'dsr-row-pile-floor'
   floorEl.setAttribute('aria-hidden', 'true')
 
-  input.slotEl.classList.add('dsr-vault-slot')
+  // 同步占位：revision 重拉前先锁高度 + 挂可见叠层宿主，避免行被拆或 content-visibility 跳过绘制
+  const slotRect = input.slotEl.getBoundingClientRect()
+  const cardRect = input.cardEl.getBoundingClientRect()
+  const slotH = Math.max(1, slotRect.height || cardRect.height)
+  const cardW = Math.max(1, cardRect.width || slotRect.width)
+  const cardH = Math.max(1, cardRect.height || slotH)
+  input.slotEl.classList.add('dsr-vault-slot', 'dsr-vault-slot--shredding')
+  input.slotEl.style.height = `${slotH.toFixed(1)}px`
+  input.slotEl.style.minHeight = `${slotH.toFixed(1)}px`
+  input.slotEl.style.overflow = 'hidden'
+  input.slotEl.style.contentVisibility = 'visible'
   input.slotEl.append(cutlinesEl, stripsEl, floorEl)
+
+  const { strips, stripW, count } = buildFoldStrips(
+    input.slotEl,
+    input.spec,
+    cardW,
+    cardH,
+    input.rowSeed
+  )
+  cutlinesEl.innerHTML = buildCutlinesSvg(cardW, cardH, count, stripW)
+  cutlinesEl.style.opacity = '1'
+  cutlinesEl.style.clipPath = 'inset(0px 100% 0px 0px)'
 
   const schedule = (fn: () => void, ms: number) => {
     const id = window.setTimeout(fn, ms)
@@ -162,18 +183,7 @@ export function playListRowShred(input: {
     return inst
   }
 
-  const cleanupDom = () => {
-    cutlinesEl.remove()
-    stripsEl.remove()
-    floorEl.remove()
-    input.slotEl.classList.remove(
-      'dsr-vault-slot',
-      'dsr-vault-slot--shredding',
-      'dsr-vault-slot--dropping'
-    )
-  }
-
-  const cancel = () => {
+  const finish = () => {
     if (settled) return
     settled = true
     timers.forEach(clearTimeout)
@@ -184,11 +194,26 @@ export function playListRowShred(input: {
         // ignore
       }
     })
-    cleanupDom()
+    // 销毁叠层；高度锁 / shredding 类保留到 removeLocally，避免收槽前列表先塌
+    stripsEl.innerHTML = ''
+    cutlinesEl.innerHTML = ''
+    cutlinesEl.remove()
+    stripsEl.remove()
+    floorEl.remove()
+    input.slotEl.classList.remove('dsr-vault-slot--dropping')
     resolveDone()
   }
 
+  const cancel = () => {
+    finish()
+  }
+
   input.signal?.addEventListener('abort', cancel, { once: true })
+
+  if (input.signal?.aborted) {
+    cancel()
+    return { cancel, done }
+  }
 
   const startDelay = Math.max(0, input.startDelayMs ?? 0)
 
@@ -197,21 +222,6 @@ export function playListRowShred(input: {
       cancel()
       return
     }
-
-    const rect = input.cardEl.getBoundingClientRect()
-    const cardW = Math.max(1, rect.width)
-    const cardH = Math.max(1, rect.height)
-    const { strips, stripW, count } = buildFoldStrips(
-      input.slotEl,
-      input.spec,
-      cardW,
-      cardH,
-      input.rowSeed
-    )
-
-    cutlinesEl.innerHTML = buildCutlinesSvg(cardW, cardH, count, stripW)
-    cutlinesEl.style.opacity = '1'
-    cutlinesEl.style.clipPath = 'inset(0px 100% 0px 0px)'
 
     anim(
       cutlinesEl,
@@ -227,7 +237,7 @@ export function playListRowShred(input: {
         cancel()
         return
       }
-      input.slotEl.classList.add('dsr-vault-slot--shredding', 'dsr-vault-slot--dropping')
+      input.slotEl.classList.add('dsr-vault-slot--dropping')
       input.cardEl.style.visibility = 'hidden'
       cutlinesEl.style.opacity = '0'
 
@@ -282,13 +292,7 @@ export function playListRowShred(input: {
       const allLandedAt =
         (LIST_STRIP_TIER_ORDER.length - 1) * LIST_STRIP_STAGGER_STEP_MS + LIST_STRIP_DROOP_MS
       schedule(() => {
-        if (settled) return
-        settled = true
-        // 收拢前销毁纸条 DOM，不累积
-        stripsEl.innerHTML = ''
-        cutlinesEl.innerHTML = ''
-        cleanupDom()
-        resolveDone()
+        finish()
       }, allLandedAt + LIST_PILE_DWELL_MS)
     }, LIST_CUTLINES_MS)
   }, startDelay)

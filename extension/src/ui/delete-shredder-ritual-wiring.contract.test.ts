@@ -30,6 +30,8 @@ describe('delete-shredder-ritual UI 接线契约', () => {
     expect(vault).toContain('delete-shredder-vault-orchestrate')
     expect(vault).toContain('markVaultShredFailed')
     expect(vault).toContain('dsr-row-failed')
+    expect(vault).toContain('deferredVaultRefreshAfterShred')
+    expect(vault).toContain('shreddingDelete.value')
     expect(detail).toContain('interfaceAnimationEnabled()')
     expect(detail).toContain('DetailShredderRitual')
     expect(detail).toContain("shredApiOutcome.value = 'failure'")

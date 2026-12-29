@@ -1222,6 +1222,9 @@ function handleUiPushMessage(message: unknown): void {
   scheduleBookmarkTreeRefresh()
 }
 
+/** 碎纸仪式进行中收到 revision：推迟到仪式结束再静默对齐，避免行 DOM 被拆掉叠层消失。 */
+let deferredVaultRefreshAfterShred = false
+
 /**
  * 可见时静默对齐当前面板（资产流重拉 / 书签树防抖刷新）。
  * 划存后切回 Vault、或页仍开着时靠 revision 信号；勿只刷书签树。
@@ -1231,6 +1234,10 @@ function refreshVisibleVaultPanel(): void {
     return
   }
   void refreshAutoExtractIndex()
+  if (shreddingDelete.value) {
+    deferredVaultRefreshAfterShred = true
+    return
+  }
   if (showingBookmarkTreeBrowse.value) {
     scheduleBookmarkTreeRefresh()
     return
@@ -1892,6 +1899,10 @@ async function confirmDeleteMemoryItem() {
     batchDeleting.value = false
     shreddingDelete.value = false
     shredAbort = null
+    if (deferredVaultRefreshAfterShred) {
+      deferredVaultRefreshAfterShred = false
+      refreshVisibleVaultPanel()
+    }
   }
 }
 
