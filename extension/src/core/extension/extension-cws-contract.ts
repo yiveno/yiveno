@@ -27,7 +27,7 @@ export const EXTENSION_CWS_CONTENT_SCRIPT_JS = 'content-selection-toolbar.js' as
 
 /** 商店短描述与 _locales/en `app_description` 同源。 */
 export const EXTENSION_CWS_SHORT_DESCRIPTION =
-  'Highlight lines you want to keep, and find them again even when you forget what they were called.' as const
+  'Highlight lines you want to keep, find them even when you forget the name, and jump back to the source.' as const
 
 /** 相对仓库根的 CWS 元数据路径。 */
 export const CHROMEWEBSTORE_DOC_PATH = 'CHROMEWEBSTORE.md' as const

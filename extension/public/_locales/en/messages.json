@@ -3,7 +3,7 @@
     "message": "Yiveno"
   },
   "app_description": {
-    "message": "Highlight lines you want to keep, and find them again even when you forget what they were called."
+    "message": "Highlight lines you want to keep, find them even when you forget the name, and jump back to the source."
   },
   "app_toast_dismiss": {
     "message": "Dismiss"

@@ -112,11 +112,18 @@ function syncExtensionPublicAssets() {
   }
 }
 
-/** production 输出目录：剔除 localhost Worker host（与 extension-manifest-profile.ts 同步）。 */
+/** production 输出目录：与 extension-manifest-profile.ts PRODUCTION 同步。 */
 const EXTENSION_CWS_HOST_PERMISSIONS_PRODUCTION = [
   'https://api.yiveno.com/*',
+  'https://*.r2.cloudflarestorage.com/*',
   'http://*/*',
   'https://*/*'
+]
+
+/** production 仅保留官网主域；剔除 localhost / yiveno.cn（源码 manifest 仍保留全表）。 */
+const EXTENSION_CWS_EXTERNALLY_CONNECTABLE_PRODUCTION = [
+  'https://yiveno.com/*',
+  'https://www.yiveno.com/*'
 ]
 
 function applyDistManifestHostProfile(distManifestPath) {
@@ -129,8 +136,13 @@ function applyDistManifestHostProfile(distManifestPath) {
 
   const manifest = JSON.parse(fs.readFileSync(distManifestPath, 'utf8'))
   manifest.host_permissions = [...EXTENSION_CWS_HOST_PERMISSIONS_PRODUCTION]
+  if (manifest.externally_connectable && Array.isArray(manifest.externally_connectable.matches)) {
+    manifest.externally_connectable.matches = [...EXTENSION_CWS_EXTERNALLY_CONNECTABLE_PRODUCTION]
+  }
   fs.writeFileSync(distManifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
-  console.log('[clean-dist] production manifest: 已移除 localhost API host_permissions')
+  console.log(
+    '[clean-dist] production manifest: 已同步 host_permissions（含 r2，无 localhost API），并剔除 externally_connectable 中的 localhost / yiveno.cn'
+  )
 }
 
 function finalizeExtensionDist() {

@@ -91,20 +91,20 @@ const EMAIL_LOGO_URL = `${EMAIL_ASSET_ORIGIN}/apple-touch-icon.png`
 /**
  * Pro 欢迎信定稿文案（美式英语 · 轻品牌单栏）。
  * 产品致谢归本信；支付确认归 Dodo；
- * 主 CTA = 扩展 Settings 管套餐；备选 = `/login?intent=portal` 一次性官网登录兑门户。
+ * 主引导 = 扩展 Settings → Sync 开同步；备选 CTA = `/login?intent=portal` 一次性官网登录兑门户。
  */
 export function welcomeCopy(origin: string): { subject: string; text: string; html: string } {
   const siteOrigin = (origin || EMAIL_ASSET_ORIGIN).replace(/\/$/, '') || EMAIL_ASSET_ORIGIN
   const portalLoginUrl = `${siteOrigin}/login?intent=portal`
   const logoUrl = EMAIL_LOGO_URL
   const subject = "You're on Yiveno Pro"
-  const preview = 'Cloud sync and more room for clue understanding are ready.'
+  const preview = 'Cloud sync, backups, and more room for your Vault are ready.'
   const text = [
     'Thanks for going Pro.',
     '',
-    "You're all set. Cloud sync is available, and you have more room for hosted clue understanding when you need it.",
+    "You're all set. Cloud sync, backups, and more room for your Vault are ready.",
     '',
-    "Next: open the Yiveno Chrome extension → Settings → Account → Manage subscription (and turn on sync when you're ready).",
+    'Next step: open the Yiveno extension → Settings → Sync to turn on sync for your highlights, notes, and backups (your browser bookmarks list stays on each device).',
     '',
     "Don't have the extension nearby? Manage billing with a one-time sign-in:",
     portalLoginUrl,
@@ -146,12 +146,12 @@ export function welcomeCopy(origin: string): { subject: string; text: string; ht
         </tr>
         <tr>
           <td style="padding:12px 28px 0;font-family:${EMAIL_FONT};font-size:15px;line-height:1.6;color:${EMAIL_CHARCOAL};">
-            You&rsquo;re all set. Cloud sync is available, and you have more room for hosted clue understanding when you need it.
+            You&rsquo;re all set. Cloud sync, backups, and more room for your Vault are ready.
           </td>
         </tr>
         <tr>
           <td style="padding:14px 28px 0;font-family:${EMAIL_FONT};font-size:15px;line-height:1.6;color:${EMAIL_CHARCOAL};">
-            <strong style="font-weight:600;">Next step:</strong> open the Yiveno Chrome extension &rarr; Settings &rarr; Account &rarr; Manage subscription (and turn on sync when you&rsquo;re ready).
+            <strong style="font-weight:600;">Next step:</strong> open the Yiveno extension &rarr; Settings &rarr; Sync to turn on sync for your highlights, notes, and backups (your browser bookmarks list stays on each device).
           </td>
         </tr>
         <tr>
