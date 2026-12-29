@@ -136,6 +136,7 @@ import {
   type ExcerptVaultListRow
 } from '@/pages/vault/vault-excerpt-list-rows'
 import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
+import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
 import AppToastHost from '@/ui/AppToastHost.vue'
 import ExportParcelRitualHost from '@/ui/ExportParcelRitualHost.vue'
 import { useAppToast } from '@/ui/use-app-toast'
@@ -203,8 +204,20 @@ const activeFilter = ref<VaultTypeFilter>(parseVaultTypeFromLocationSearch(windo
 const loadState = ref<LoadState>('loading')
 const errorMessage = ref('')
 const items = shallowRef<MemoryItem[]>([])
-/** 当前库 owner（书签 bkog 预览懒加载）。 */
-const memoryOwnerId = computed(() => items.value[0]?.ownerId ?? null)
+/**
+ * 当前库 owner（书签 bkog 预览懒加载）。
+ * 书签树浏览不拉平铺 items → 不可只靠 items[0]；profileOwnerId 兜底。
+ */
+const profileOwnerId = ref<string | null>(null)
+const memoryOwnerId = computed(() => items.value[0]?.ownerId ?? profileOwnerId.value)
+
+async function refreshProfileOwnerId(): Promise<void> {
+  try {
+    profileOwnerId.value = await getCurrentOwnerId()
+  } catch {
+    profileOwnerId.value = null
+  }
+}
 /**
  * 浏览「全部」混排全集（Memory ∪ 书签树叶子，已去重排序）；
  * 分页从本数组切片，避免只靠 LIST 漏掉未入库书签。
@@ -2168,10 +2181,12 @@ onMounted(() => {
     listTotal.value = 0
     autoExtractIndex.value = new Map()
     bookmarkIndex.value = null
+    void refreshProfileOwnerId()
     void loadPanel()
     void refreshChromeBookmarkSyncEnabled()
     void refreshChromeBookmarkSyncActivity()
   })
+  void refreshProfileOwnerId()
 })
 
 onUnmounted(() => {

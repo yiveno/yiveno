@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 
 import { BOOKMARK_OG_MEDIA_REF_KEY } from '@/application/memory/build-bookmark-og-media-pending-ref'
 import {
+  bookmarkOgPreviewStatusNeedsPoll,
   loadBookmarkOgPreviewDisplaySnapshot,
   pickBookmarkOgPreviewEntry
 } from '@/application/memory/load-bookmark-og-preview-display'
@@ -49,6 +50,30 @@ describe('loadBookmarkOgPreviewDisplaySnapshot', () => {
     expect(picked?.objectUrl).toBe('blob:og')
   })
 
+  it('有 bkog ready 时 objectUrl 必非空（有 og 必显图）', async () => {
+    const revokeAll = vi.fn()
+    vi.mocked(loadExcerptMediaDisplaySnapshot).mockResolvedValue({
+      entries: [
+        {
+          refId: 'b',
+          refKey: BOOKMARK_OG_MEDIA_REF_KEY,
+          sourceUrl: 'https://cdn.example.com/og.png',
+          status: 'ready',
+          failureCode: null,
+          firstFrameOnly: false,
+          width: 1200,
+          height: 630,
+          objectUrl: 'blob:og-ready'
+        }
+      ],
+      revokeAll
+    })
+    const snap = await loadBookmarkOgPreviewDisplaySnapshot(OWNER, ITEM)
+    expect(snap.objectUrl).toBe('blob:og-ready')
+    expect(snap.status).toBe('ready')
+    expect(bookmarkOgPreviewStatusNeedsPoll(snap.status)).toBe(false)
+  })
+
   it('无 bkog ready 时 objectUrl=null', async () => {
     vi.mocked(loadExcerptMediaDisplaySnapshot).mockResolvedValue({
       entries: [],
@@ -57,5 +82,15 @@ describe('loadBookmarkOgPreviewDisplaySnapshot', () => {
     const snap = await loadBookmarkOgPreviewDisplaySnapshot(OWNER, ITEM)
     expect(snap.objectUrl).toBeNull()
     expect(snap.status).toBe('absent')
+  })
+
+  it('bookmarkOgPreviewStatusNeedsPoll：pending 续轮询；absent 限次；ready/失败停', () => {
+    expect(bookmarkOgPreviewStatusNeedsPoll('pending')).toBe(true)
+    expect(bookmarkOgPreviewStatusNeedsPoll('fetching')).toBe(true)
+    expect(bookmarkOgPreviewStatusNeedsPoll('ready')).toBe(false)
+    expect(bookmarkOgPreviewStatusNeedsPoll('failed')).toBe(false)
+    expect(bookmarkOgPreviewStatusNeedsPoll('blocked_unsafe')).toBe(false)
+    expect(bookmarkOgPreviewStatusNeedsPoll('absent', { absentAttempts: 0 })).toBe(true)
+    expect(bookmarkOgPreviewStatusNeedsPoll('absent', { absentAttempts: 15 })).toBe(false)
   })
 })

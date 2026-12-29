@@ -176,6 +176,11 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     tier: '随改动收敛'
   },
   {
+    from: 'pages/detail/Detail.vue',
+    to: 'infrastructure/storage/detail-delete-notice-storage',
+    tier: '随改动收敛'
+  },
+  {
     from: 'pages/detail/excerpt-markdown/ExcerptRemoteImage.vue',
     to: 'application/memory/load-excerpt-media-display',
     tier: '随改动收敛',
@@ -669,12 +674,22 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
   },
   {
     from: 'pages/vault/Vault.vue',
+    to: 'infrastructure/identity/local-profile-service',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/vault/Vault.vue',
     to: 'infrastructure/recall/detail-export-client',
     tier: '随改动收敛'
   },
   {
     from: 'pages/vault/Vault.vue',
     to: 'infrastructure/recall/detail-export-selection',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/vault/Vault.vue',
+    to: 'infrastructure/storage/detail-delete-notice-storage',
     tier: '随改动收敛'
   },
   {
