@@ -1,5 +1,5 @@
 /**
- * 列表碎纸：API 成功后同步锁槽 + 挂叠层；done 前槽位仍在；叠层可见。
+ * 列表碎纸：锁槽 + fixed portal 叠层可见；done 前槽位保留、portal 仍在。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -22,12 +22,12 @@ function mountRow(): { slotEl: HTMLElement; cardEl: HTMLElement } {
     value: () => ({
       width: 360,
       height: 104,
-      top: 0,
-      left: 0,
-      bottom: 104,
-      right: 360,
-      x: 0,
-      y: 0,
+      top: 40,
+      left: 12,
+      bottom: 144,
+      right: 372,
+      x: 12,
+      y: 40,
       toJSON: () => ({})
     })
   })
@@ -39,12 +39,12 @@ function mountRow(): { slotEl: HTMLElement; cardEl: HTMLElement } {
     value: () => ({
       width: 360,
       height: 96,
-      top: 0,
-      left: 0,
-      bottom: 96,
-      right: 360,
-      x: 0,
-      y: 0,
+      top: 40,
+      left: 12,
+      bottom: 136,
+      right: 372,
+      x: 12,
+      y: 40,
       toJSON: () => ({})
     })
   })
@@ -53,7 +53,7 @@ function mountRow(): { slotEl: HTMLElement; cardEl: HTMLElement } {
   return { slotEl, cardEl }
 }
 
-describe('playListRowShred 槽位占位', () => {
+describe('playListRowShred 槽位占位 + portal', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     Element.prototype.animate = vi.fn(function animate(this: Element) {
@@ -94,7 +94,7 @@ describe('playListRowShred 槽位占位', () => {
     delete Element.prototype.animate
   })
 
-  it('开播前同步锁高度并挂上可见切线/纸条宿主；done 前槽位仍在 DOM', async () => {
+  it('同步锁槽高；portal 挂 body 且切线/纸条层可见；done 前槽位与 portal 仍在', async () => {
     const { slotEl, cardEl } = mountRow()
     const runtime = playListRowShred({
       slotEl,
@@ -114,12 +114,27 @@ describe('playListRowShred 槽位占位', () => {
     expect(parseFloat(slotEl.style.height)).toBe(104)
     expect(parseFloat(slotEl.style.minHeight)).toBe(104)
     expect(slotEl.classList.contains('dsr-vault-slot--shredding')).toBe(true)
-    const cutlines = slotEl.querySelector('.dsr-row-cutlines')
-    const strips = slotEl.querySelector('.dsr-row-strips')
+    // 切线阶段原卡仍可见；垂落后才藏
+    expect(cardEl.style.visibility).not.toBe('hidden')
+
+    const portal = document.body.querySelector<HTMLElement>('.dsr-vault-portal')
+    expect(portal).toBeTruthy()
+    expect(portal?.parentElement).toBe(document.body)
+    expect(portal?.style.position).toBe('fixed')
+    expect(parseFloat(portal?.style.width ?? '0')).toBe(360)
+    expect(parseFloat(portal?.style.height ?? '0')).toBe(96)
+
+    const cutlines = portal?.querySelector('.dsr-row-cutlines')
+    const strips = portal?.querySelector('.dsr-row-strips')
     expect(cutlines).toBeTruthy()
     expect(strips).toBeTruthy()
-    expect(cutlines?.innerHTML.length).toBeGreaterThan(0)
+    expect((cutlines?.innerHTML.length ?? 0) > 0).toBe(true)
+    expect(cutlines && getComputedStyle(cutlines).position).toBeTruthy()
     expect(document.body.contains(slotEl)).toBe(true)
+
+    // 叠层不在行内（避免虚拟列表裁切）
+    expect(slotEl.querySelector('.dsr-row-cutlines')).toBeNull()
+    expect(slotEl.querySelector('.dsr-vault-portal')).toBeNull()
 
     const ritualMs =
       80 +
@@ -129,11 +144,11 @@ describe('playListRowShred 槽位占位', () => {
       LIST_PILE_DWELL_MS
     await vi.advanceTimersByTimeAsync(ritualMs - 1)
     expect(document.body.contains(slotEl)).toBe(true)
+    expect(document.body.querySelector('.dsr-vault-portal')).toBeTruthy()
     expect(slotEl.classList.contains('dsr-vault-slot--shredding')).toBe(true)
 
     await vi.advanceTimersByTimeAsync(2)
     await runtime.done
-    expect(slotEl.querySelector('.dsr-row-cutlines')).toBeNull()
-    expect(slotEl.querySelector('.dsr-row-strips')).toBeNull()
+    expect(document.body.querySelector('.dsr-vault-portal')).toBeNull()
   })
 })

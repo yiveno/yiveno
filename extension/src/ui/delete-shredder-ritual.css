@@ -11,6 +11,16 @@
   pointer-events: none;
 }
 
+/** fixed 叠层：挂 document.body，避开虚拟列表 overflow / content-visibility */
+.dsr-vault-portal {
+  position: fixed;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  z-index: calc(var(--z-sticky) + 20);
+  background: transparent;
+}
+
 .dsr-row-cutlines {
   position: absolute;
   inset: 0;

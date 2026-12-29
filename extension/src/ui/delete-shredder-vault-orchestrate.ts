@@ -1,12 +1,10 @@
 /**
- * 金库批量删除碎纸编排：逐条 API 成功才碎屏内行；失败标红；屏外只计数。
+ * 金库批量删除碎纸编排：逐条 API 成功才碎；失败标红。
+ * 屏外 = 虚拟列表未挂 DOM（findRowEls null）→ 只计数移除；有行 DOM 且动画开 → 必播（不因
+ * scrollRoot/相交误判立刻 remove，避免「跳过按钮在、行已塌、无切线纸条」）。
  */
 
-import {
-  isListRowInScrollView,
-  playListRowShred,
-  type ListShredRowSpec
-} from '@/ui/delete-shredder-list-play'
+import { playListRowShred, type ListShredRowSpec } from '@/ui/delete-shredder-list-play'
 import { listBatchTotalMs, LIST_ROW_STAGGER_MS } from '@/ui/delete-shredder-ritual-physics'
 import { interfaceAnimationEnabled } from '@/ui/interface-animation'
 
@@ -18,11 +16,11 @@ export type VaultDeleteShredItem = {
 export type VaultDeleteShredHooks = {
   /** 调删除 API；返回 ok / not_found / fail */
   deleteOne: (id: string) => Promise<'ok' | 'not_found' | 'fail'>
-  /** 查找行槽与卡片面；无则视为屏外 */
+  /** 查找行槽与卡片面；无则视为屏外（虚拟窗外） */
   findRowEls: (id: string) => { slotEl: HTMLElement; cardEl: HTMLElement } | null
-  /** 列表滚动根（判屏内） */
+  /** 列表滚动根（保留钩子；编排不再用相交挡播） */
   getScrollRoot: () => HTMLElement | null
-  /** 成功删除后从本地列表移除（可在碎完或即时） */
+  /** 成功删除后从本地列表移除（有仪式则等 done） */
   removeLocally: (id: string) => void
   /** 失败行原地标红 */
   markFailed: (id: string) => void
@@ -49,7 +47,8 @@ export async function runVaultDeleteShredder(
   let failCount = 0
   const failedIds: string[] = []
   const animEnabled = interfaceAnimationEnabled()
-  const scrollRoot = hooks.getScrollRoot()
+  // 保留调用：钩子侧可做滚动测量；编排不依赖返回值挡播
+  void hooks.getScrollRoot()
   const pendingShreds: Promise<void>[] = []
   let visibleShredIndex = 0
   const batchStartedAt = performance.now()
@@ -69,13 +68,8 @@ export async function runVaultDeleteShredder(
     // ok / not_found 均视为成功移除
     successCount += 1
     const els = hooks.findRowEls(item.id)
-    const inView =
-      animEnabled &&
-      els != null &&
-      scrollRoot != null &&
-      isListRowInScrollView(els.slotEl, scrollRoot)
-
-    if (!inView || !els) {
+    // 动画关、或行已不在 DOM（虚拟窗外）→ 即时本地移除
+    if (!animEnabled || !els) {
       hooks.removeLocally(item.id)
       hooks.onProgress?.(successCount, total, failCount)
       continue

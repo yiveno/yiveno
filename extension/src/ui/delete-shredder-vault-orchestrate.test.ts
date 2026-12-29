@@ -1,5 +1,5 @@
 /**
- * 金库碎纸编排：失败不碎、成功可即时移除（动画关）；动画开时屏内等 done 再 remove。
+ * 金库碎纸编排：失败不碎；动画关即时移除；有行 DOM 且动画开则等 done 再 remove（不因相交误判）。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -80,7 +80,7 @@ describe('runVaultDeleteShredder', () => {
     expect(failed).toEqual(['fail-1'])
   })
 
-  it('动画开且屏内：removeLocally 仅在 play done 后', async () => {
+  it('动画开且有行 DOM：即使 scrollRoot null 也 play；removeLocally 仅在 done 后', async () => {
     interfaceAnimationEnabled.mockReturnValue(true)
     let resolvePlay: () => void = () => {}
     const playDone = new Promise<void>(resolve => {
@@ -93,14 +93,6 @@ describe('runVaultDeleteShredder', () => {
 
     const slotEl = document.createElement('div')
     const cardEl = document.createElement('div')
-    const scrollRoot = document.createElement('div')
-    Object.defineProperty(slotEl, 'getBoundingClientRect', {
-      value: () => ({ top: 10, bottom: 90, left: 0, right: 100, width: 100, height: 80 })
-    })
-    Object.defineProperty(scrollRoot, 'getBoundingClientRect', {
-      value: () => ({ top: 0, bottom: 200, left: 0, right: 100, width: 100, height: 200 })
-    })
-
     const removed: string[] = []
     const runPromise = runVaultDeleteShredder(
       [
@@ -119,7 +111,7 @@ describe('runVaultDeleteShredder', () => {
       {
         deleteOne: async () => 'ok',
         findRowEls: () => ({ slotEl, cardEl }),
-        getScrollRoot: () => scrollRoot,
+        getScrollRoot: () => null,
         removeLocally: id => {
           removed.push(id)
         },

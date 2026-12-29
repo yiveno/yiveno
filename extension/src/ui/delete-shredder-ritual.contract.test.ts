@@ -28,24 +28,28 @@ describe('delete-shredder-ritual 契约（共享层）', () => {
     expect(detailRitual).toContain('interfaceAnimationEnabled()')
   })
 
-  it('列表编排：API 失败 markFailed 不 play；屏外不演；屏内 remove 等 done', () => {
+  it('列表编排：API 失败 markFailed 不 play；无行 DOM 才即时 remove；有 DOM 等 done', () => {
     expect(orchestrate).toContain("outcome === 'fail'")
     expect(orchestrate).toContain('markFailed')
-    expect(orchestrate).toContain('isListRowInScrollView')
+    expect(orchestrate).not.toContain('isListRowInScrollView')
     expect(orchestrate).toContain('playListRowShred')
     expect(orchestrate).toMatch(/if \(outcome === 'fail'\)[\s\S]*?continue/)
+    expect(orchestrate).toMatch(/if \(!animEnabled \|\| !els\)/)
     expect(orchestrate).toMatch(
       /runtime\.done\.then\(\(\) => \{\s*hooks\.removeLocally\(item\.id\)/
     )
   })
 
-  it('列表 play：同步锁槽高度并挂叠层；startDelay 只推迟开播', () => {
+  it('列表 play：锁槽 + fixed portal 挂叠层；startDelay 只推迟开播', () => {
     expect(listPlay).toContain('contentVisibility')
     expect(listPlay).toContain('style.height = `${slotH.toFixed(1)}px`')
     expect(listPlay).toContain('style.minHeight = `${slotH.toFixed(1)}px`')
     expect(listPlay).toContain("classList.add('dsr-vault-slot', 'dsr-vault-slot--shredding')")
+    expect(listPlay).toContain('dsr-vault-portal')
+    expect(listPlay).toContain("style.position = 'fixed'")
+    expect(listPlay).toContain('document.body')
     expect(listPlay).toContain('append(cutlinesEl, stripsEl, floorEl)')
-    expect(listPlay).toMatch(/append\(cutlinesEl, stripsEl, floorEl\)[\s\S]*?startDelay/)
+    expect(listPlay).toMatch(/appendChild\(portal\)[\s\S]*?startDelay/)
   })
 
   it('详情仪式：failure → restored；禁止假碎完成', () => {

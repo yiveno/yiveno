@@ -1,5 +1,6 @@
 /**
- * 金库列表删除 · 单行原地三步碎纸播放（切线 → 顶边铰链垂落 → 槽底堆积 → 收拢）。
+ * 金库列表删除 · 单行三步碎纸（切线 → 顶边铰链垂落 → 槽底堆积）。
+ * 叠层挂 fixed portal（不挂虚拟行内），避免 overflow/content-visibility/Vue 补丁裁切或拆掉。
  * 仅 transform / opacity / clip-path；纸条 DOM 收拢后销毁。
  */
 
@@ -26,7 +27,7 @@ export type ListShredRowSpec = {
 
 export type ListShredRuntime = {
   cancel: () => void
-  /** Promise 在该行三步+停留结束时 resolve（不含外层收拢） */
+  /** Promise 在该行三步+停留结束时 resolve（调用方再 removeLocally） */
   done: Promise<void>
 }
 
@@ -63,7 +64,6 @@ type StripSpec = {
 }
 
 function buildFoldStrips(
-  host: HTMLElement,
   spec: ListShredRowSpec,
   cardW: number,
   cardH: number,
@@ -97,6 +97,7 @@ function buildFoldStrips(
     el.style.left = `${(i * stripW).toFixed(2)}px`
     el.style.opacity = String(STRIP_OPACITY_LOCKED)
     el.style.transform = 'perspective(380px) translate3d(0px, 0px, 0px) rotateX(0deg) scaleY(1)'
+    el.style.transformOrigin = 'center top'
 
     const print = printTemplate.cloneNode(true) as HTMLDivElement
     print.style.left = `${(-i * stripW).toFixed(2)}px`
@@ -113,13 +114,20 @@ function buildFoldStrips(
 
     strips.push({ el, curl, tier, restTiltDeg, restScaleY, restTopY })
   }
-  void host
   return { strips, stripW, count }
 }
 
 /**
- * API 成功后立刻量测并锁槽位高度、挂叠层；错峰 startDelay 只推迟开播，不推迟占位。
- * 三步演完后销毁叠层并 resolve；调用方再 removeLocally（槽位收拢 / 列表补位）。
+ * 叠层挂 document.body：fixed 相对视口，不被页面 shell transform / 列表 overflow 改基准或裁切。
+ * （勿挂 .vault-shred-chrome：其祖先若有 transform，fixed 会变成相对该祖先。）
+ */
+function resolvePortalParent(): HTMLElement {
+  return document.body
+}
+
+/**
+ * API 成功后立刻：锁槽高度 + fixed portal 挂切线/纸条；startDelay 只推迟开播。
+ * 三步演完销毁 portal 后 resolve；调用方再 removeLocally。
  */
 export function playListRowShred(input: {
   slotEl: HTMLElement
@@ -137,38 +145,73 @@ export function playListRowShred(input: {
     resolveDone = resolve
   })
 
-  const cutlinesEl = document.createElement('div')
-  cutlinesEl.className = 'dsr-row-cutlines'
-  cutlinesEl.setAttribute('aria-hidden', 'true')
-  const stripsEl = document.createElement('div')
-  stripsEl.className = 'dsr-row-strips'
-  stripsEl.setAttribute('aria-hidden', 'true')
-  const floorEl = document.createElement('div')
-  floorEl.className = 'dsr-row-pile-floor'
-  floorEl.setAttribute('aria-hidden', 'true')
-
-  // 同步占位：revision 重拉前先锁高度 + 挂可见叠层宿主，避免行被拆或 content-visibility 跳过绘制
   const slotRect = input.slotEl.getBoundingClientRect()
   const cardRect = input.cardEl.getBoundingClientRect()
   const slotH = Math.max(1, slotRect.height || cardRect.height)
+  const portalTop = cardRect.height > 0 ? cardRect.top : slotRect.top
+  const portalLeft = cardRect.width > 0 ? cardRect.left : slotRect.left
   const cardW = Math.max(1, cardRect.width || slotRect.width)
   const cardH = Math.max(1, cardRect.height || slotH)
+
+  // 槽位占位：仪式中保留高度，列表不先塌；切线阶段仍露原卡，垂落时再藏
   input.slotEl.classList.add('dsr-vault-slot', 'dsr-vault-slot--shredding')
   input.slotEl.style.height = `${slotH.toFixed(1)}px`
   input.slotEl.style.minHeight = `${slotH.toFixed(1)}px`
   input.slotEl.style.overflow = 'hidden'
   input.slotEl.style.contentVisibility = 'visible'
-  input.slotEl.append(cutlinesEl, stripsEl, floorEl)
 
-  const { strips, stripW, count } = buildFoldStrips(
-    input.slotEl,
-    input.spec,
-    cardW,
-    cardH,
-    input.rowSeed
-  )
-  cutlinesEl.innerHTML = buildCutlinesSvg(cardW, cardH, count, stripW)
+  const portal = document.createElement('div')
+  portal.className = 'dsr-vault-portal'
+  portal.setAttribute('aria-hidden', 'true')
+  portal.setAttribute('data-dsr-portal', '1')
+  // 内联关键定位：即使结构 CSS chunk 未挂也能看见
+  portal.style.position = 'fixed'
+  portal.style.top = `${portalTop.toFixed(1)}px`
+  portal.style.left = `${portalLeft.toFixed(1)}px`
+  portal.style.width = `${cardW.toFixed(1)}px`
+  portal.style.height = `${cardH.toFixed(1)}px`
+  // 内联须为数字；类名 .dsr-vault-portal 另用 token 叠层
+  portal.style.zIndex = '100'
+  portal.style.pointerEvents = 'none'
+  portal.style.overflow = 'hidden'
+  portal.style.borderRadius = 'var(--radius-lg, 12px)'
+  portal.style.background = 'transparent'
+
+  const cutlinesEl = document.createElement('div')
+  cutlinesEl.className = 'dsr-row-cutlines'
+  cutlinesEl.setAttribute('aria-hidden', 'true')
+  cutlinesEl.style.position = 'absolute'
+  cutlinesEl.style.inset = '0'
+  cutlinesEl.style.zIndex = '2'
+  cutlinesEl.style.pointerEvents = 'none'
   cutlinesEl.style.opacity = '1'
+
+  const stripsEl = document.createElement('div')
+  stripsEl.className = 'dsr-row-strips'
+  stripsEl.setAttribute('aria-hidden', 'true')
+  stripsEl.style.position = 'absolute'
+  stripsEl.style.inset = '0'
+  stripsEl.style.zIndex = '3'
+  stripsEl.style.pointerEvents = 'none'
+  stripsEl.style.overflow = 'hidden'
+
+  const floorEl = document.createElement('div')
+  floorEl.className = 'dsr-row-pile-floor'
+  floorEl.setAttribute('aria-hidden', 'true')
+  floorEl.style.position = 'absolute'
+  floorEl.style.left = '0'
+  floorEl.style.right = '0'
+  floorEl.style.bottom = '0'
+  floorEl.style.height = 'var(--space-dsr-pile-h, 10px)'
+  floorEl.style.zIndex = '4'
+  floorEl.style.pointerEvents = 'none'
+  floorEl.style.opacity = '0'
+
+  portal.append(cutlinesEl, stripsEl, floorEl)
+  resolvePortalParent().appendChild(portal)
+
+  const { strips, stripW, count } = buildFoldStrips(input.spec, cardW, cardH, input.rowSeed)
+  cutlinesEl.innerHTML = buildCutlinesSvg(cardW, cardH, count, stripW)
   cutlinesEl.style.clipPath = 'inset(0px 100% 0px 0px)'
 
   const schedule = (fn: () => void, ms: number) => {
@@ -194,12 +237,9 @@ export function playListRowShred(input: {
         // ignore
       }
     })
-    // 销毁叠层；高度锁 / shredding 类保留到 removeLocally，避免收槽前列表先塌
     stripsEl.innerHTML = ''
     cutlinesEl.innerHTML = ''
-    cutlinesEl.remove()
-    stripsEl.remove()
-    floorEl.remove()
+    portal.remove()
     input.slotEl.classList.remove('dsr-vault-slot--dropping')
     resolveDone()
   }
@@ -239,6 +279,9 @@ export function playListRowShred(input: {
       }
       input.slotEl.classList.add('dsr-vault-slot--dropping')
       input.cardEl.style.visibility = 'hidden'
+      portal.style.background = input.spec.isBookmark
+        ? 'var(--dsr-strip-paper-kraft, #fbf6ec)'
+        : 'var(--dsr-strip-paper, #fff)'
       cutlinesEl.style.opacity = '0'
 
       stripsEl.innerHTML = ''
@@ -300,7 +343,10 @@ export function playListRowShred(input: {
   return { cancel, done }
 }
 
-/** 行是否与滚动根相交（屏外不演） */
+/**
+ * 行是否与滚动根相交。
+ * 编排侧：屏外 = 虚拟列表未挂 DOM（findRowEls null）；有 DOM 即播，不再用本函数挡仪式。
+ */
 export function isListRowInScrollView(rowEl: HTMLElement, scrollRoot: HTMLElement): boolean {
   const row = rowEl.getBoundingClientRect()
   const root = scrollRoot.getBoundingClientRect()
