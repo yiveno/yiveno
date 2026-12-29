@@ -102,8 +102,8 @@ describe('ExportParcelRitual 契约', () => {
     const cancelBody = vue.match(/function handleCancel\(\): void \{([\s\S]*?)\n\}/)?.[1]
     expect(cancelBody).toContain("finishOnce('cancelled')")
     expect(cancelBody).not.toContain('resolveDispatchFlightDelta')
-    expect(vue).toContain('prefersReducedMotion()')
-    expect(vue).toMatch(/prefersReducedMotion\(\)[\s\S]{0,80}applySealedReadyState/)
+    expect(vue).toContain('interfaceAnimationEnabled()')
+    expect(vue).toMatch(/!interfaceAnimationEnabled\(\)[\s\S]{0,80}applySealedReadyState/)
     expect(vue).toContain('handleSkipIntro')
     const skipBody = vue.match(/function handleSkipIntro\(\): void \{([\s\S]*?)\n\}/)?.[1]
     expect(skipBody).toContain('applySealedReadyState()')

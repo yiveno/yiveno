@@ -35,7 +35,7 @@ import {
 } from '@/ui/import-unbox-ritual-play'
 import type { ParcelBoxMark, ParcelBoxState } from '@/ui/parcel-box'
 import ParcelBox from '@/ui/ParcelBox.vue'
-import { prefersReducedMotion } from '@/ui/prefers-reduced-motion'
+import { interfaceAnimationEnabled } from '@/ui/interface-animation'
 
 defineOptions({ name: 'ImportUnboxRitual' })
 
@@ -362,7 +362,7 @@ function startPlay(): void {
     return
   }
 
-  if (prefersReducedMotion()) {
+  if (!interfaceAnimationEnabled()) {
     applySettled()
     return
   }
@@ -423,7 +423,7 @@ function startUndoPlay(): void {
   const tok = runToken
   failDrawerOpen.value = false
 
-  if (prefersReducedMotion()) {
+  if (!interfaceAnimationEnabled()) {
     applyUndoneSealed()
     return
   }

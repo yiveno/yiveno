@@ -28,11 +28,13 @@ import {
   readAccentPreference,
   readCaptureEchoEnabled,
   readColorModePreference,
+  readInterfaceAnimationPreference,
   readSelectionToolbarActions,
   readSelectionToolbarEnabled,
   resolveSelectionToolbarLocale,
   USER_SETTINGS_STORAGE_KEY
 } from '@/content/selection-toolbar/selection-toolbar-settings-lite'
+import { setHighlightSaveRitualInterfaceAnimationPreferenceIfMounted } from '@/content/selection-toolbar/highlight-save-ritual'
 import type { AccentPreference } from '@/core/settings/accent-preference'
 import type { ColorModePreference } from '@/core/settings/color-mode'
 import { setContentScriptUiLocale } from '@/infrastructure/i18n/content-script-i18n'
@@ -403,6 +405,10 @@ fns.handleStorageChanged = function handleStorageChanged(
     toolbarState.captureEchoEnabled = readCaptureEchoEnabled(raw)
     toolbarState.colorModePreference = readColorModePreference(raw)
     toolbarState.accentPreference = readAccentPreference(raw)
+    toolbarState.interfaceAnimationPreference = readInterfaceAnimationPreference(raw)
+    setHighlightSaveRitualInterfaceAnimationPreferenceIfMounted(
+      toolbarState.interfaceAnimationPreference
+    )
     // 已显示的划词条本批不要求热切；缓存更新供下次唤起。仍尝试写 host 无害。
     fns.applyCachedAppearanceToToolbarHost()
     try {

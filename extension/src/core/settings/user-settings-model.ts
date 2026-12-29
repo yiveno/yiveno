@@ -7,6 +7,7 @@
 import type { UiLocalePreference } from '@/core/i18n/ui-locale'
 import type { AccentPreference } from '@/core/settings/accent-preference'
 import type { ColorModePreference } from '@/core/settings/color-mode'
+import type { InterfaceAnimationPreference } from '@/core/settings/interface-animation'
 import { STORAGE_KEYS } from '@yiveno/types'
 import {
   DEFAULT_SELECTION_TOOLBAR_ACTIONS,
@@ -92,6 +93,11 @@ export type UserSettings = {
    */
   accentPreference: AccentPreference
   /**
+   * 界面动画：system 跟减动效；on / off 强制。
+   * 缺字段（旧数据）按 system（无减动效时 = 开）。
+   */
+  interfaceAnimationPreference: InterfaceAnimationPreference
+  /**
    * 语音快捷键「听写 → 找 → 高置信自动开新标签」。
    */
   voiceRecallOpenEnabled: boolean
@@ -125,6 +131,7 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   uiLocalePreference: 'system' satisfies UiLocalePreference,
   colorModePreference: 'system' satisfies ColorModePreference,
   accentPreference: 'sage' satisfies AccentPreference,
+  interfaceAnimationPreference: 'system' satisfies InterfaceAnimationPreference,
   voiceRecallOpenEnabled: true,
   captureEchoEnabled: true,
   voiceResultNotificationEnabled: true

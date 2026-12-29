@@ -112,7 +112,8 @@ fns.persistExcerptCapture = async function persistExcerptCapture(
         colorModePreference: toolbarState.colorModePreference
       })
       const ritual = getHighlightSaveRitualController({
-        theme: theme === 'dark' ? 'dark' : 'light'
+        theme: theme === 'dark' ? 'dark' : 'light',
+        interfaceAnimationPreference: toolbarState.interfaceAnimationPreference
       })
       const confirmFallback =
         fns.safeT('selection_toolbar_save_ritual_confirm') ??

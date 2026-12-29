@@ -115,6 +115,10 @@ export const UserSettingsSchema = z.object({
     .enum(['sage', 'blue', 'amber', 'rose', 'violet', 'graphite', 'teal', 'terracotta'])
     .default('sage'),
   /**
+   * 界面动画：system 跟减动效；on / off 强制。旧数据缺字段 → system。
+   */
+  interfaceAnimationPreference: z.enum(['system', 'on', 'off']).default('system'),
+  /**
    * 语音快捷键「听写 → 找 → 高置信自动开新标签」。
    * 默认开（与 composer 麦克风听写同一浏览器语音服务）；关则按快捷键无动作。
    */
@@ -169,6 +173,7 @@ export const UserSettingsPatchSchema = z.object({
   accentPreference: z
     .enum(['sage', 'blue', 'amber', 'rose', 'violet', 'graphite', 'teal', 'terracotta'])
     .optional(),
+  interfaceAnimationPreference: z.enum(['system', 'on', 'off']).optional(),
   voiceRecallOpenEnabled: z.boolean().optional(),
   captureEchoEnabled: z.boolean().optional(),
   voiceResultNotificationEnabled: z.boolean().optional()

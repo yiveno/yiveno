@@ -2,12 +2,16 @@
 import { remainingEchoCollapseMs } from '@/core/recall/capture-echo-ui'
 import { extractRichSelectionFromSelection } from '@/core/capture/extract-rich-selection'
 import { extractSelectionContextOnPage } from '@/infrastructure/browser/selection-context-page'
-import { setHighlightSaveRitualThemeIfMounted } from '@/content/selection-toolbar/highlight-save-ritual'
+import {
+  setHighlightSaveRitualInterfaceAnimationPreferenceIfMounted,
+  setHighlightSaveRitualThemeIfMounted
+} from '@/content/selection-toolbar/highlight-save-ritual'
 import { resolveSelectionAnchorRect } from '@/content/selection-toolbar/selection-toolbar-logic'
 import {
   readAccentPreference,
   readCaptureEchoEnabled,
   readColorModePreference,
+  readInterfaceAnimationPreference,
   readSelectionToolbarActions,
   readSelectionToolbarEnabled,
   resolveSelectionToolbarColorScheme,
@@ -238,6 +242,10 @@ fns.refreshToolbarEnabledFromStorage =
       toolbarState.captureEchoEnabled = readCaptureEchoEnabled(raw)
       toolbarState.colorModePreference = readColorModePreference(raw)
       toolbarState.accentPreference = readAccentPreference(raw)
+      toolbarState.interfaceAnimationPreference = readInterfaceAnimationPreference(raw)
+      setHighlightSaveRitualInterfaceAnimationPreferenceIfMounted(
+        toolbarState.interfaceAnimationPreference
+      )
       fns.applyCachedAppearanceToToolbarHost()
       try {
         setContentScriptUiLocale(resolveSelectionToolbarLocale(raw, chrome.i18n.getUILanguage()))

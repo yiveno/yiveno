@@ -15,6 +15,7 @@ import {
 } from '@/content/selection-toolbar/selection-toolbar-settings-lite'
 import { DEFAULT_ACCENT_PREFERENCE, type AccentPreference } from '@/core/settings/accent-preference'
 import type { ColorModePreference } from '@/core/settings/color-mode'
+import type { InterfaceAnimationPreference } from '@/core/settings/interface-animation'
 import type { TranslateFn } from '@/core/i18n/translate'
 import { contentScriptT } from '@/infrastructure/i18n/content-script-i18n'
 
@@ -116,6 +117,7 @@ export type ToolbarState = {
   captureEchoEnabled: boolean
   colorModePreference: ColorModePreference
   accentPreference: AccentPreference
+  interfaceAnimationPreference: InterfaceAnimationPreference
   showTimer: ReturnType<typeof setTimeout> | null
   hideTimer: ReturnType<typeof setTimeout> | null
   hideDeadlineMs: number | null
@@ -198,6 +200,7 @@ export const toolbarState: ToolbarState = {
   captureEchoEnabled: DEFAULT_CAPTURE_ECHO_ENABLED,
   colorModePreference: 'system',
   accentPreference: DEFAULT_ACCENT_PREFERENCE,
+  interfaceAnimationPreference: 'system',
   showTimer: null,
   hideTimer: null,
   hideDeadlineMs: null,

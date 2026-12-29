@@ -129,6 +129,22 @@ describe('user-settings', () => {
     expect(DEFAULT_USER_SETTINGS.accentPreference).toBe('sage')
   })
 
+  it('旧数据缺 interfaceAnimationPreference 时按 system', () => {
+    expect(parseUserSettings({}).interfaceAnimationPreference).toBe('system')
+    expect(DEFAULT_USER_SETTINGS.interfaceAnimationPreference).toBe('system')
+  })
+
+  it('mergeUserSettings 可写界面动画三档', () => {
+    expect(
+      mergeUserSettings(DEFAULT_USER_SETTINGS, { interfaceAnimationPreference: 'off' })
+        .interfaceAnimationPreference
+    ).toBe('off')
+    expect(
+      mergeUserSettings(DEFAULT_USER_SETTINGS, { interfaceAnimationPreference: 'on' })
+        .interfaceAnimationPreference
+    ).toBe('on')
+  })
+
   it('mergeUserSettings 可写颜色模式三档', () => {
     expect(
       mergeUserSettings(DEFAULT_USER_SETTINGS, { colorModePreference: 'dark' }).colorModePreference

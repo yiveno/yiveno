@@ -12,6 +12,10 @@ import {
   type EffectiveColorScheme
 } from '@/core/settings/color-mode'
 import {
+  parseInterfaceAnimationPreference,
+  type InterfaceAnimationPreference
+} from '@/core/settings/interface-animation'
+import {
   applySelectionToolbarEnabledFalseMigration,
   DEFAULT_SELECTION_TOOLBAR_ACTIONS,
   deriveSelectionToolbarEnabled,
@@ -92,6 +96,16 @@ export function readAccentPreference(value: unknown): AccentPreference {
     return parseAccentPreference(undefined)
   }
   return parseAccentPreference((value as Record<string, unknown>).accentPreference)
+}
+
+/** 从 storage 原始值读界面动画偏好；缺省 / 非法 → system（规则同 parse）。 */
+export function readInterfaceAnimationPreference(value: unknown): InterfaceAnimationPreference {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return parseInterfaceAnimationPreference(undefined)
+  }
+  return parseInterfaceAnimationPreference(
+    (value as Record<string, unknown>).interfaceAnimationPreference
+  )
 }
 
 /** 解析划词页生效 locale（偏好 + 浏览器语言）。 */

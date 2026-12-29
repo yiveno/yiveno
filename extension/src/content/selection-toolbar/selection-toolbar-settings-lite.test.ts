@@ -7,6 +7,7 @@ import {
   readAccentPreference,
   readCaptureEchoEnabled,
   readColorModePreference,
+  readInterfaceAnimationPreference,
   readSelectionToolbarActions,
   readSelectionToolbarEnabled,
   readUiLocalePreference,
@@ -97,5 +98,15 @@ describe('selection-toolbar-settings-lite', () => {
     expect(readAccentPreference({})).toBe('sage')
     expect(readAccentPreference({ accentPreference: 'violet' })).toBe('violet')
     expect(readAccentPreference({ accentPreference: 'custom' })).toBe('sage')
+  })
+
+  it('界面动画：缺省 / 非法 → system；合法三档', () => {
+    expect(readInterfaceAnimationPreference(undefined)).toBe('system')
+    expect(readInterfaceAnimationPreference({})).toBe('system')
+    expect(readInterfaceAnimationPreference({ interfaceAnimationPreference: 'off' })).toBe('off')
+    expect(readInterfaceAnimationPreference({ interfaceAnimationPreference: 'on' })).toBe('on')
+    expect(readInterfaceAnimationPreference({ interfaceAnimationPreference: 'nope' })).toBe(
+      'system'
+    )
   })
 })

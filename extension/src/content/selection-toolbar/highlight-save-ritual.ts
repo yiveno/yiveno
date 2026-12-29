@@ -12,6 +12,11 @@ import {
   HIGHLIGHT_SAVE_RITUAL_PAGE_CSS,
   HIGHLIGHT_SAVE_RITUAL_SHADOW_CSS
 } from '@/content/selection-toolbar/highlight-save-ritual-styles'
+import {
+  parseInterfaceAnimationPreference,
+  resolveInterfaceAnimationEnabled,
+  type InterfaceAnimationPreference
+} from '@/core/settings/interface-animation'
 
 export const HIGHLIGHT_SAVE_RITUAL_DURATION = Object.freeze({
   fast: 100,
@@ -68,6 +73,7 @@ export type HighlightSaveRitualController = {
   showConfirm: (message: string) => void
   showFail: (message: string) => void
   setTheme: (theme: 'light' | 'dark') => void
+  setInterfaceAnimationPreference: (preference: InterfaceAnimationPreference) => void
   destroy: () => void
   getActiveSlipCount: () => number
 }
@@ -192,9 +198,13 @@ let singleton: HighlightSaveRitualController | null = null
 export function getHighlightSaveRitualController(options?: {
   theme?: 'light' | 'dark'
   doc?: Document
+  interfaceAnimationPreference?: InterfaceAnimationPreference
 }): HighlightSaveRitualController {
   if (singleton) {
     if (options?.theme) singleton.setTheme(options.theme)
+    if (options?.interfaceAnimationPreference !== undefined) {
+      singleton.setInterfaceAnimationPreference(options.interfaceAnimationPreference)
+    }
     return singleton
   }
   singleton = createHighlightSaveRitualController(options)
@@ -213,9 +223,17 @@ export function setHighlightSaveRitualThemeIfMounted(theme: 'light' | 'dark'): v
   singleton?.setTheme(theme)
 }
 
+/** 仅已挂载时同步界面动画偏好；不创建单例。 */
+export function setHighlightSaveRitualInterfaceAnimationPreferenceIfMounted(
+  preference: InterfaceAnimationPreference
+): void {
+  singleton?.setInterfaceAnimationPreference(preference)
+}
+
 export function createHighlightSaveRitualController(options?: {
   theme?: 'light' | 'dark'
   doc?: Document
+  interfaceAnimationPreference?: InterfaceAnimationPreference
 }): HighlightSaveRitualController {
   const doc = options?.doc ?? document
   const DURATION = HIGHLIGHT_SAVE_RITUAL_DURATION
@@ -230,6 +248,8 @@ export function createHighlightSaveRitualController(options?: {
   let assocEl: HTMLElement | null = null
 
   let theme: 'light' | 'dark' = options?.theme ?? 'light'
+  let interfaceAnimationPreference: InterfaceAnimationPreference =
+    parseInterfaceAnimationPreference(options?.interfaceAnimationPreference)
   const activeSlips = new Set<SlipRecord>()
   let burstCount = 0
   let burstResetTimer: ReturnType<typeof setTimeout> | null = null
@@ -241,12 +261,13 @@ export function createHighlightSaveRitualController(options?: {
   let assocAnim: Animation | null = null
   let assocVisible = false
 
+  /** 动画关或系统减动效 → 走现有 reduced 分支（只变色不飞、仍等 savePromise）。 */
   function isReducedMotion(): boolean {
-    return (
+    const prefersReduced =
       typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    )
+    return !resolveInterfaceAnimationEnabled(interfaceAnimationPreference, prefersReduced)
   }
 
   function ensureMounted(): void {
@@ -952,6 +973,9 @@ export function createHighlightSaveRitualController(options?: {
     setTheme(nextTheme: 'light' | 'dark') {
       theme = nextTheme === 'dark' ? 'dark' : 'light'
       if (host) host.setAttribute('data-theme', theme)
+    },
+    setInterfaceAnimationPreference(preference: InterfaceAnimationPreference) {
+      interfaceAnimationPreference = parseInterfaceAnimationPreference(preference)
     },
     destroy() {
       activeSlips.forEach(s => s.cleanup())

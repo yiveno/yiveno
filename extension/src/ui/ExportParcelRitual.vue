@@ -29,7 +29,7 @@ import {
 } from '@/ui/export-parcel-ritual-meta'
 import type { ParcelBoxMark, ParcelBoxState } from '@/ui/parcel-box'
 import ParcelBox from '@/ui/ParcelBox.vue'
-import { prefersReducedMotion } from '@/ui/prefers-reduced-motion'
+import { interfaceAnimationEnabled } from '@/ui/interface-animation'
 
 defineOptions({ name: 'ExportParcelRitual' })
 
@@ -583,7 +583,7 @@ function resolveDispatchFlightDelta(flyer: Element): { endTx: number; endTy: num
 function handleConfirm(): void {
   if (!props.visible || resolvedCurrentRun || !isAwaitingConfirm.value) return
 
-  if (prefersReducedMotion()) {
+  if (!interfaceAnimationEnabled()) {
     finishOnce('confirmed')
     return
   }
@@ -1004,7 +1004,7 @@ async function startSequence(): Promise<void> {
   await nextTick()
   if (runToken !== currentToken || !props.visible) return
 
-  if (prefersReducedMotion()) {
+  if (!interfaceAnimationEnabled()) {
     applySealedReadyState()
     return
   }
