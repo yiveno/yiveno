@@ -543,8 +543,6 @@ export const MESSAGE_KEYS = [
   'nav_sign_in',
   'nav_vault',
   'nav_vault_session_saves',
-  'omnibox_default_suggestion',
-  'omnibox_default_suggestion_with_shortcut',
   'omnibox_duplicate_count',
   'omnibox_lookup_failed',
   'omnibox_no_match',

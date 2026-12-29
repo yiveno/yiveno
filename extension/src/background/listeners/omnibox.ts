@@ -10,7 +10,6 @@ import { OPEN_RECALL_ACTION_COMMAND } from '@/core/commands/command-ids'
 import {
   buildOmniboxHandoffContent,
   escapeOmniboxXml,
-  formatOmniboxDefaultSuggestionDescription,
   formatOmniboxNoMatchSuggestionDescription,
   recallResultToOmniboxSuggests,
   tryParseOmniboxHandoffClue
@@ -26,7 +25,7 @@ let listenersRegistered = false
 let inputChangedRequestId = 0
 
 /**
- * `_execute_action` 快捷键缓存（Tip/CTA 文案用）。
+ * `_execute_action` 快捷键缓存（CTA 文案用）。
  * 避免每键 `commands.getAll`；用户改绑后最多 TTL 内仍显示旧键（可接受）。
  */
 const OPEN_RECALL_SHORTCUT_CACHE_TTL_MS = 60_000
@@ -34,7 +33,7 @@ let openRecallShortcutCache: { value: string; atMs: number } | null = null
 
 /**
  * 最近一次 inputChanged 的快跳结果（同 clue 回车可跳过二次 Recall，尽早开 Panel 保手势）。
- * SW 休眠后为空，则回车路径再跑一轮 Offline lookup。
+ * SW 休眠后为空，则回车路径再跑一轮 offline lookup。
  */
 let lastOmniboxLookup: { clue: string; hasNavigableTopPick: boolean } | null = null
 
@@ -81,14 +80,14 @@ async function getOpenRecallActionShortcut(): Promise<string> {
   }
 }
 
-async function getDefaultSuggestionDescription(): Promise<string> {
-  const shortcut = await getOpenRecallActionShortcut()
-  return escapeOmniboxXml(formatOmniboxDefaultSuggestionDescription(shortcut, t))
-}
-
 async function getNoMatchSuggestionDescription(): Promise<string> {
   const shortcut = await getOpenRecallActionShortcut()
   return escapeOmniboxXml(formatOmniboxNoMatchSuggestionDescription(shortcut, t))
+}
+
+/** 清空 default 行（平台强制 C 位；禁再填 Tip 教程式文案）。 */
+function clearOmniboxDefaultSuggestion(): void {
+  void chrome.omnibox.setDefaultSuggestion({ description: '' })
 }
 
 /**
@@ -145,8 +144,11 @@ async function recordOpenBestEffort(memoryItemId: string | null | undefined): Pr
  *
  * **suggest 只调用一次（硬约束）：** Chromium 对单次 `onInputChanged` 的 `suggest`
  * 回调历史上按 one-shot 消费；若在异步 Recall 前先 `suggest([])`，后续真实结果会被丢弃，
- * 地址栏只剩 default 文案 + 浏览器历史补位——表现为「永远都不进 IndexedDB」。
+ * 地址栏只剩 default 行 + 浏览器历史补位——表现为「永远都不进 IndexedDB」。
  * 新键入会换新的 suggest 回调；过期请求用 requestId 丢弃，勿再抢先清空。
+ *
+ * **有命中：** 首条 Memory 升到 default 描述（直接出结果；回车仍为线索字面 → Top Pick）；
+ * 其余 Memory + 末行换赛道 CTA 进 `suggest`。**无命中：** default 空 + 可点无命中 CTA。
  */
 async function handleOmniboxInputChanged(
   requestId: number,
@@ -160,20 +162,10 @@ async function handleOmniboxInputChanged(
 
   if (!clue) {
     lastOmniboxLookup = null
-    void chrome.omnibox.setDefaultSuggestion({
-      description: await getDefaultSuggestionDescription()
-    })
+    clearOmniboxDefaultSuggestion()
     suggest([])
     return
   }
-
-  // Tip 与 lookup 并行：禁止先 await Tip 再开 Recall（短路径优先；仍禁止提前 suggest([])）。
-  const tipUpdate = getDefaultSuggestionDescription().then(description => {
-    if (isStaleOmniboxInputChangedRequest(requestId)) {
-      return
-    }
-    void chrome.omnibox.setDefaultSuggestion({ description })
-  })
 
   await ensureReady()
   if (isStaleOmniboxInputChangedRequest(requestId)) {
@@ -186,7 +178,6 @@ async function handleOmniboxInputChanged(
     clueLength: clue.length
   })
   const result = await recallService.recallWithClue(clue, { entry: 'omnibox' })
-  await tipUpdate.catch(() => undefined)
 
   if (isStaleOmniboxInputChangedRequest(requestId)) {
     logger.info('Omnibox', 'inputChanged：结果已过期，丢弃', { requestId })
@@ -217,11 +208,8 @@ async function handleOmniboxInputChanged(
     locale: getUILanguage()
   })
   if (suggests.length === 0) {
-    // 第 1 行 = default（常驻 Tip，非 CTA）；
-    // 第 2 行 = 可点 SuggestResult（无命中 CTA → handoff）；content ≠ 输入字面。
-    void chrome.omnibox.setDefaultSuggestion({
-      description: await getDefaultSuggestionDescription()
-    })
+    // default 空（非 Tip）；可点 SuggestResult = 无命中 CTA → handoff；content ≠ 输入字面。
+    clearOmniboxDefaultSuggestion()
     suggest([
       {
         content: buildOmniboxHandoffContent(clue),
@@ -231,10 +219,12 @@ async function handleOmniboxInputChanged(
     return
   }
 
+  // 首条升 default；其余（含末行换赛道 CTA）进 suggest
+  const [first, ...rest] = suggests
   void chrome.omnibox.setDefaultSuggestion({
-    description: await getDefaultSuggestionDescription()
+    description: first?.description ?? ''
   })
-  suggest(suggests)
+  suggest(rest)
 }
 
 /**
@@ -323,13 +313,7 @@ export function registerOmniboxListeners(): void {
   }
   listenersRegistered = true
 
-  void getDefaultSuggestionDescription()
-    .then(description => {
-      void chrome.omnibox.setDefaultSuggestion({ description })
-    })
-    .catch(error => {
-      logger.warn('Omnibox', '注册时设置 default suggestion 失败', error)
-    })
+  clearOmniboxDefaultSuggestion()
 
   chrome.omnibox.onInputChanged.addListener((text, suggest) => {
     const requestId = beginOmniboxInputChangedRequest()
@@ -344,6 +328,7 @@ export function registerOmniboxListeners(): void {
         suggest([])
         return
       }
+      clearOmniboxDefaultSuggestion()
       suggest([
         {
           content: buildOmniboxHandoffContent(clue),

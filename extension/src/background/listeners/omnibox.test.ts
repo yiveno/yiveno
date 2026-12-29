@@ -92,12 +92,6 @@ describe('omnibox listeners', () => {
               : Array.isArray(substitutions)
                 ? (substitutions[0] ?? '')
                 : substitutions
-          if (key === 'omnibox_default_suggestion') {
-            return 'Tip: Title, site, or note keyword. Fuzzy → Side Panel'
-          }
-          if (key === 'omnibox_default_suggestion_with_shortcut') {
-            return `Tip: Title, site, or note keyword. Fuzzy → Side Panel (${sub})`
-          }
           if (key === 'omnibox_no_match') {
             return 'No quick match — try finding it in the Side Panel'
           }
@@ -146,41 +140,59 @@ describe('omnibox listeners', () => {
     })
   })
 
-  it('registerOmniboxListeners 只注册一次', async () => {
+  it('registerOmniboxListeners 只注册一次；default 空（无 Tip）', () => {
     registerOmniboxListeners()
     registerOmniboxListeners()
 
     expect(onInputChangedAddListener).toHaveBeenCalledTimes(1)
     expect(onInputEnteredAddListener).toHaveBeenCalledTimes(1)
-    await vi.waitFor(() => {
-      expect(setDefaultSuggestion).toHaveBeenCalledTimes(1)
-    })
-    expect(setDefaultSuggestion).toHaveBeenCalledWith({
-      description: 'Tip: Title, site, or note keyword. Fuzzy → Side Panel (Alt+Shift+Y)'
-    })
+    expect(setDefaultSuggestion).toHaveBeenCalledTimes(1)
+    expect(setDefaultSuggestion).toHaveBeenCalledWith({ description: '' })
   })
 
-  it('default suggestion 使用 commands.getAll 真实快捷键；未绑定则省略', async () => {
+  it('无命中 CTA 使用 commands.getAll 真实快捷键；未绑定则省略', async () => {
+    recallWithClueMock.mockResolvedValue({
+      outcome: 'no_match',
+      topPick: null,
+      alsoPossible: [],
+      totalRankedCount: 0,
+      clue: 'zzzz-no-match'
+    })
     commandsGetAll.mockResolvedValue([{ name: '_execute_action', shortcut: 'Ctrl+Shift+Y' }])
     registerOmniboxListeners()
+    const onChanged = onInputChangedAddListener.mock.calls[0]?.[0] as (
+      text: string,
+      suggest: (results: chrome.omnibox.SuggestResult[]) => void
+    ) => void
+    const suggest = vi.fn()
+    onChanged('zzzz-no-match', suggest)
     await vi.waitFor(() => {
-      expect(setDefaultSuggestion).toHaveBeenCalledWith({
-        description: 'Tip: Title, site, or note keyword. Fuzzy → Side Panel (Ctrl+Shift+Y)'
-      })
+      expect(suggest).toHaveBeenCalled()
     })
+    const rows = suggest.mock.calls[0]?.[0] as chrome.omnibox.SuggestResult[]
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.description).toContain('Ctrl+Shift+Y')
+    expect(setDefaultSuggestion).toHaveBeenCalledWith({ description: '' })
 
     resetOmniboxListenersForTests()
     setDefaultSuggestion.mockClear()
+    suggest.mockClear()
     commandsGetAll.mockResolvedValue([{ name: '_execute_action', shortcut: '' }])
     registerOmniboxListeners()
+    const onChanged2 = onInputChangedAddListener.mock.calls[0]?.[0] as (
+      text: string,
+      suggest: (results: chrome.omnibox.SuggestResult[]) => void
+    ) => void
+    onChanged2('zzzz-no-match', suggest)
     await vi.waitFor(() => {
-      expect(setDefaultSuggestion).toHaveBeenCalledWith({
-        description: 'Tip: Title, site, or note keyword. Fuzzy → Side Panel'
-      })
+      expect(suggest).toHaveBeenCalled()
     })
+    const rows2 = suggest.mock.calls[0]?.[0] as chrome.omnibox.SuggestResult[]
+    expect(rows2[0]?.description).toBe('No quick match — try finding it in the Side Panel')
+    expect(rows2[0]?.description).not.toContain('(')
   })
 
-  it('输入变化时用 recallService 提供建议', async () => {
+  it('输入变化时首条升 default，suggest 仅其余 + 换赛道末行', async () => {
     recallWithClueMock.mockResolvedValue({
       outcome: 'top_pick',
       topPick: {
@@ -209,10 +221,15 @@ describe('omnibox listeners', () => {
     // suggest 只应调用一次（禁止异步前 suggest([]) 吃掉 one-shot 回调）
     expect(suggest).toHaveBeenCalledTimes(1)
     const rows = suggest.mock.calls[0]?.[0] as chrome.omnibox.SuggestResult[]
-    expect(rows).toHaveLength(2)
-    expect(rows[0]?.content).toBe(`chrome-extension://testid/omnibox-open.html?id=${BOOKMARK_ID}`)
-    expect(rows[1]?.content).toMatch(/^yiveno-omnibox-handoff:/)
-    expect(rows[1]?.description).toContain('Not what you wanted')
+    // 单命中：首条升 default → suggest 只剩换赛道 CTA
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.content).toMatch(/^yiveno-omnibox-handoff:/)
+    expect(rows[0]?.description).toContain('Not what you wanted')
+    expect(setDefaultSuggestion).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: expect.stringContaining('Retention analysis')
+      })
+    )
   })
 
   it('慢请求过期后不得回写旧结果（suggest 不抢先清空）', async () => {
@@ -298,8 +315,12 @@ describe('omnibox listeners', () => {
 
     await vi.waitFor(() => {
       expect(fontSuggest).toHaveBeenCalledTimes(1)
-      expect(fontSuggest.mock.calls[0]?.[0]?.[0]?.content).toBe(
-        `chrome-extension://testid/omnibox-open.html?id=${fontItem.id}`
+      // 单命中：首条升 default，suggest 仅换赛道 CTA
+      expect(fontSuggest.mock.calls[0]?.[0]?.[0]?.content).toMatch(/^yiveno-omnibox-handoff:/)
+      expect(setDefaultSuggestion).toHaveBeenCalledWith(
+        expect.objectContaining({
+          description: expect.stringContaining('Font pairing')
+        })
       )
     })
 
@@ -320,9 +341,7 @@ describe('omnibox listeners', () => {
     // 过期请求不得再 suggest（含不得抢先 suggest([])）
     expect(chromeSuggest).toHaveBeenCalledTimes(0)
     expect(fontSuggest).toHaveBeenCalledTimes(1)
-    expect(fontSuggest.mock.calls[0]?.[0]?.[0]?.content).toBe(
-      `chrome-extension://testid/omnibox-open.html?id=${fontItem.id}`
-    )
+    expect(fontSuggest.mock.calls[0]?.[0]?.[0]?.content).toMatch(/^yiveno-omnibox-handoff:/)
   })
 
   it('过期请求失败时不得清空当前建议', async () => {
@@ -371,8 +390,13 @@ describe('omnibox listeners', () => {
     })
 
     await vi.waitFor(() => {
-      expect(fontSuggest.mock.calls[fontSuggest.mock.calls.length - 1]?.[0]?.[0]?.content).toBe(
-        `chrome-extension://testid/omnibox-open.html?id=${BOOKMARK_ID}`
+      expect(fontSuggest.mock.calls[fontSuggest.mock.calls.length - 1]?.[0]?.[0]?.content).toMatch(
+        /^yiveno-omnibox-handoff:/
+      )
+      expect(setDefaultSuggestion).toHaveBeenCalledWith(
+        expect.objectContaining({
+          description: expect.stringContaining('Retention analysis')
+        })
       )
     })
 
@@ -383,9 +407,7 @@ describe('omnibox listeners', () => {
     // 过期失败不得 suggest([])，以免吃掉 / 干扰当前键位的建议回调语义
     expect(chromeSuggest).toHaveBeenCalledTimes(0)
     expect(fontSuggest).toHaveBeenCalledTimes(1)
-    expect(fontSuggest.mock.calls[0]?.[0]?.[0]?.content).toBe(
-      `chrome-extension://testid/omnibox-open.html?id=${BOOKMARK_ID}`
-    )
+    expect(fontSuggest.mock.calls[0]?.[0]?.[0]?.content).toMatch(/^yiveno-omnibox-handoff:/)
   })
 
   it('选中书签占位建议时写回并打开真实 URL', async () => {

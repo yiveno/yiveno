@@ -8,7 +8,6 @@ import { testTranslateEn } from '@/core/i18n/test-translate-en'
 import {
   buildOmniboxHandoffContent,
   escapeOmniboxXml,
-  formatOmniboxDefaultSuggestionDescription,
   formatOmniboxNoMatchSuggestionDescription,
   formatOmniboxPrimaryMatch,
   getOmniboxTypePrefix,
@@ -40,16 +39,7 @@ describe('omnibox-suggest', () => {
     expect(tryParseOmniboxHandoffClue('jh')).toBeNull()
   })
 
-  it('default / no_match / switch_track 文案：有真实快捷键才括号展示，禁止写死建议键', () => {
-    expect(formatOmniboxDefaultSuggestionDescription('Alt+Shift+Y', testTranslateEn)).toBe(
-      'Tip: Title, site, or note keyword. Fuzzy → Side Panel (Alt+Shift+Y)'
-    )
-    expect(formatOmniboxDefaultSuggestionDescription('', testTranslateEn)).toBe(
-      'Tip: Title, site, or note keyword. Fuzzy → Side Panel'
-    )
-    expect(formatOmniboxDefaultSuggestionDescription(null, testTranslateEn)).toBe(
-      'Tip: Title, site, or note keyword. Fuzzy → Side Panel'
-    )
+  it('no_match / switch_track 文案：有真实快捷键才括号展示，禁止写死建议键', () => {
     expect(formatOmniboxNoMatchSuggestionDescription('Ctrl+Shift+Y', testTranslateEn)).toBe(
       'No quick match — try finding it in the Side Panel (Ctrl+Shift+Y)'
     )

@@ -14,18 +14,6 @@
   "context_menu_region_capture": {
     "message": "框选保存到 Yiveno"
   },
-  "omnibox_default_suggestion": {
-    "message": "提示：标题、站点或批注关键词。模糊线索 → 侧边栏"
-  },
-  "omnibox_default_suggestion_with_shortcut": {
-    "message": "提示：标题、站点或批注关键词。模糊线索 → 侧边栏（$1）",
-    "placeholders": {
-      "shortcut": {
-        "content": "$1",
-        "example": "Alt+Shift+Y"
-      }
-    }
-  },
   "omnibox_no_match": {
     "message": "没有快速匹配 — 去侧边栏找找"
   },

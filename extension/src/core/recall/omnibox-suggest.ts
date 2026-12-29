@@ -12,10 +12,11 @@ import {
  * Omnibox 下拉建议条数上限（Normative · 与 Side Panel `RECALL_RESULT_PAGE_SIZE` 解耦）。
  *
  * Omnibox 无 Show more：这一屏是唯一机会。Chrome 官方未钉死扩展 SuggestResult 条数；
- * MDN 常写「前 6 条」、桌面整栏 autocomplete 约 8（含 default 行）。本常量取 6 为自限预算，
+ * MDN 常写「前 6 条」、桌面整栏 autocomplete 约 8（另含 `setDefaultSuggestion` 行）。本常量取 6 为自限预算，
  * 禁止复用 Panel 首屏页长。
  *
  * **有 Memory 命中时：** 末行固定「换赛道」CTA（handoff），Memory 行 ≤ {@link OMNIBOX_MEMORY_SUGGEST_LIMIT}。
+ * Listener 将首条 Memory 升到 default 行描述（直接出结果；回车仍走线索字面 → Top Pick），其余 + CTA 进 `suggest`。
  */
 export const OMNIBOX_SUGGEST_LIMIT = 6
 
@@ -23,24 +24,8 @@ export const OMNIBOX_SUGGEST_LIMIT = 6
 export const OMNIBOX_MEMORY_SUGGEST_LIMIT = OMNIBOX_SUGGEST_LIMIT - 1
 
 /**
- * Omnibox **default 行**（平台强制 C 位）：友情提示，非 CTA、无命中接力。
- * 价值：教用户「快跳要关键字 / 模糊去 Side Panel」——出镜率最高故须一句顶用。
+ * 无命中时可点 SuggestResult 文案（CTA 行；非 default）。
  * 有真实快捷键才括号展示，禁止写死 manifest 建议键。
- */
-export function formatOmniboxDefaultSuggestionDescription(
-  openRecallShortcut: string | null | undefined,
-  translate: TranslateFn
-): string {
-  const shortcut = openRecallShortcut?.trim() ?? ''
-  if (shortcut.length > 0) {
-    return translate('omnibox_default_suggestion_with_shortcut', shortcut)
-  }
-  return translate('omnibox_default_suggestion')
-}
-
-/**
- * 无命中时可点 SuggestResult 文案（CTA 行；与 default 友情提示分工）。
- * 规则同 `formatOmniboxDefaultSuggestionDescription`（有真实快捷键才括号展示）。
  */
 export function formatOmniboxNoMatchSuggestionDescription(
   openRecallShortcut: string | null | undefined,

@@ -159,9 +159,6 @@ const EN: Record<string, string> = {
   explain_matched_prefix: 'Found in: $1',
   type_label_bookmark: 'Bookmark',
   type_label_excerpt: 'Highlight',
-  omnibox_default_suggestion: 'Tip: Title, site, or note keyword. Fuzzy → Side Panel',
-  omnibox_default_suggestion_with_shortcut:
-    'Tip: Title, site, or note keyword. Fuzzy → Side Panel ($1)',
   omnibox_no_match: 'No quick match — try finding it in the Side Panel',
   omnibox_no_match_with_shortcut: 'No quick match — try finding it in the Side Panel ($1)',
   omnibox_switch_track: 'Not what you wanted? Open Side Panel',
