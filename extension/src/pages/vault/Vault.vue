@@ -2513,6 +2513,7 @@ onUnmounted(() => {
       :cancel-label="t('common_cancel')"
       :confirm-label="deleteConfirmLabel"
       confirm-tone="danger"
+      confirm-icon="delete"
       :error="deleteConfirmError || undefined"
       :loading="batchDeleting && !shreddingDelete"
       :confirm-loading-label="t('detail_deleting')"

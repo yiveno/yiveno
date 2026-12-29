@@ -280,6 +280,7 @@ function onComposerKeydown(event: KeyboardEvent): void {
     :cancel-label="t('detail_note_discard_keep')"
     :confirm-label="t('detail_note_discard_confirm')"
     confirm-tone="danger"
+    confirm-icon="delete"
     :loading="saving"
     @close="handleDiscardKeep"
     @confirm="handleDiscardConfirm"

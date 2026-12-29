@@ -1326,6 +1326,7 @@ onBeforeUnmount(() => {
       :confirm-label="t('detail_delete')"
       :confirm-loading-label="t('detail_deleting')"
       confirm-tone="danger"
+      confirm-icon="delete"
       :error="deleteConfirmError || undefined"
       :loading="deleting && !shredActive"
       @close="closeDeleteConfirm"

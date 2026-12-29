@@ -20,6 +20,7 @@ function mountConfirmModal(options: {
   body?: string
   slotText?: string
   confirmTone?: 'default' | 'danger'
+  confirmIcon?: 'delete' | 'eraser' | 'logout'
 }): MountResult {
   const root = document.createElement('div')
   document.body.appendChild(root)
@@ -36,6 +37,7 @@ function mountConfirmModal(options: {
           confirmLabel: 'Confirm',
           cancelLabel: 'Cancel',
           confirmTone: options.confirmTone ?? 'default',
+          confirmIcon: options.confirmIcon,
           confirmDisabled: options.confirmDisabled ?? false,
           onClose,
           onConfirm
@@ -58,8 +60,9 @@ function modalRoot(): HTMLElement {
 }
 
 function findConfirmButton(): HTMLButtonElement {
-  const buttons = [...modalRoot().querySelectorAll('button')]
-  const confirm = buttons.find(button => button.textContent?.trim() === 'Confirm')
+  const confirm = modalRoot().querySelector(
+    '[data-testid="app-confirm-modal-confirm"]'
+  ) as HTMLButtonElement | null
   expect(confirm).toBeTruthy()
   return confirm as HTMLButtonElement
 }
@@ -122,24 +125,29 @@ describe('AppConfirmModal confirmDisabled / slot', () => {
     expect(body?.textContent).toBe('Delete everything permanently.')
   })
 
-  it('confirmTone=danger 时确认钮为 filled+danger，与 outlined 取消区分', async () => {
+  it('confirmTone=danger 时确认钮为 filled+danger+icon+文案，取消纯文案', async () => {
     const m = mountConfirmModal({
       body: 'Irreversible',
-      confirmTone: 'danger'
+      confirmTone: 'danger',
+      confirmIcon: 'delete'
     })
     mounts.push(m)
     await nextTick()
 
-    const buttons = [...modalRoot().querySelectorAll('button')]
-    const cancel = buttons.find(button => button.textContent?.trim() === 'Cancel')
-    const confirm = buttons.find(button => button.textContent?.trim() === 'Confirm')
+    const buttons = [...modalRoot().querySelectorAll('.app-modal__actions button')]
+    const cancel = buttons[0]
+    const confirm = findConfirmButton()
     expect(cancel?.className).toContain('app-button--outlined')
     expect(cancel?.className).not.toContain('app-button--danger')
-    expect(confirm?.className).toContain('app-button--filled')
-    expect(confirm?.className).toContain('app-button--danger')
+    expect(cancel?.querySelector('svg.app-icon')).toBeNull()
+    expect(cancel?.textContent?.trim()).toBe('Cancel')
+    expect(confirm.className).toContain('app-button--filled')
+    expect(confirm.className).toContain('app-button--danger')
+    expect(confirm.querySelector('svg.app-icon')).toBeTruthy()
+    expect(confirm.textContent?.replace(/\s+/g, ' ').trim()).toContain('Confirm')
   })
 
-  it('非 danger 确认默认 filled（页脚左取消右确认）', async () => {
+  it('非 danger 确认默认 filled、无强制 icon（页脚左取消右确认）', async () => {
     const m = mountConfirmModal({ body: 'Continue?' })
     mounts.push(m)
     await nextTick()
@@ -147,15 +155,17 @@ describe('AppConfirmModal confirmDisabled / slot', () => {
     const buttons = [...modalRoot().querySelectorAll('.app-modal__actions button')]
     expect(buttons).toHaveLength(2)
     expect(buttons[0]?.textContent?.trim()).toBe('Cancel')
-    expect(buttons[1]?.textContent?.trim()).toBe('Confirm')
+    expect(buttons[1]?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Confirm')
     expect(buttons[1]?.className).toContain('app-button--filled')
     expect(buttons[1]?.className).not.toContain('app-button--danger')
+    expect(buttons[1]?.querySelector('svg.app-icon')).toBeNull()
   })
 
   it('危险确认打开后初焦落在取消按钮', async () => {
     const m = mountConfirmModal({
       body: 'Irreversible',
-      confirmTone: 'danger'
+      confirmTone: 'danger',
+      confirmIcon: 'eraser'
     })
     mounts.push(m)
     await nextTick()
@@ -166,5 +176,18 @@ describe('AppConfirmModal confirmDisabled / slot', () => {
     expect(cancel?.textContent?.trim()).toBe('Cancel')
     // 产品契约：危险确认 DOM 序取消在前；AppConfirmModal 显式 focus 兜底（jsdom showModal 不挪焦）。
     expect(document.activeElement).toBe(cancel)
+  })
+
+  it('danger 未传 confirmIcon 时回落 delete（trash-2）', async () => {
+    const m = mountConfirmModal({
+      body: 'Irreversible',
+      confirmTone: 'danger'
+    })
+    mounts.push(m)
+    await nextTick()
+
+    const confirm = findConfirmButton()
+    expect(confirm.querySelector('svg.app-icon')).toBeTruthy()
+    expect(confirm.textContent?.replace(/\s+/g, ' ').trim()).toContain('Confirm')
   })
 })

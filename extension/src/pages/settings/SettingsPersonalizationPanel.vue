@@ -1395,10 +1395,13 @@ const understandingSkeletonShowExpired = computed(
                     <AppButton
                       type="button"
                       variant="filled"
+                      tone="danger"
                       :busy="clearAllBusy"
+                      :title="t('settings_personalization_clear_all_confirm')"
                       @click="handleClearAll"
                     >
-                      {{ t('settings_personalization_clear_all_confirm') }}
+                      <AppIcon name="delete" size="18px" />
+                      <span>{{ t('settings_personalization_clear_all_confirm') }}</span>
                     </AppButton>
                   </AppButtonGroup>
                 </template>

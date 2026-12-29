@@ -549,6 +549,7 @@ describe('DetailNoteTimeline 行为', () => {
       /data-testid="detail-note-delete"[\s\S]{0,500}?\{\{\s*t\('detail_note_delete_confirm_aria'\)/
     )
     expect(SOURCE).toContain(':confirm-label="t(\'detail_note_delete_confirm_aria\')"')
+    expect(SOURCE).toContain('confirm-icon="delete"')
     expect(SOURCE).not.toContain('openEditForm')
     expect(SOURCE).not.toContain('detail-note-inline-save')
     expect(SOURCE).not.toContain('detail-note-compose')

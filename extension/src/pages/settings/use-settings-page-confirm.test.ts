@@ -157,6 +157,7 @@ describe('SettingsConfirmAction 新 danger 分支', () => {
       'settings_dual_thread_delete_contributed_confirm'
     )
     expect(harness.api.confirmDialogTone.value).toBe('danger')
+    expect(harness.api.confirmDialogIcon.value).toBe('delete')
     expect(harness.api.confirmDialogLoading.value).toBe(false)
 
     let resolveDelete!: (value: unknown) => void
@@ -185,6 +186,7 @@ describe('SettingsConfirmAction 新 danger 分支', () => {
     expect(harness.api.confirmDialogTitle.value).toBe('settings_behavior_clear_title')
     expect(harness.api.confirmDialogBody.value).toBe('settings_behavior_clear_confirm')
     expect(harness.api.confirmDialogTone.value).toBe('danger')
+    expect(harness.api.confirmDialogIcon.value).toBe('eraser')
     expect(harness.api.confirmDialogLoading.value).toBe(false)
 
     let resolveClear!: (value: unknown) => void

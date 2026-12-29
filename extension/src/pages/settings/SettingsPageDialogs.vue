@@ -4,6 +4,7 @@ import AppButton from '@/ui/AppButton.vue'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppConfirmModal from '@/ui/AppConfirmModal.vue'
+import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppModal from '@/ui/AppModal.vue'
 import LoginMigrationDialog from '@/pages/shared/LoginMigrationDialog.vue'
 import {
@@ -34,6 +35,7 @@ const {
   confirmDialogOpen,
   confirmDialogTitle,
   confirmDialogTone,
+  confirmDialogIcon,
   confirmSignOutClear,
   confirmSignOutAnyway,
   confirmSignOutExportSaved,
@@ -84,6 +86,14 @@ const {
   signingOut,
   t
 } = inject<SettingsPageController>('settingsPage')!
+
+/** 退出确认钮可见文案：busy 时换进度/signing_out，保留 icon */
+function signOutConfirmLabel(busy: boolean, idleLabel: string, fallbackBusyLabel: string): string {
+  if (!busy) {
+    return idleLabel
+  }
+  return signOutProgressLabel.value || fallbackBusyLabel
+}
 
 /** 英文复数：one / other */
 function signOutCountCopy(kind: 'can_sync' | 'cannot_sync', count: number): string {
@@ -283,13 +293,20 @@ const signOutButtonsDisabled = computed(
         v-if="!signOutExportAwaitingSaveConfirm && signOutDialogBranch.kind === 'status_unknown'"
         type="button"
         :busy="signOutBusyAction === 'anyway'"
-        :busy-label="signOutProgressLabel || t('settings_account_signing_out')"
         :disabled="signOutButtonsDisabled && signOutBusyAction !== 'anyway'"
         variant="filled"
         tone="danger"
+        :title="t('settings_sign_out_anyway')"
         @click="confirmSignOutAnyway"
       >
-        {{ t('settings_sign_out_anyway') }}
+        <AppIcon name="logout" size="18px" />
+        <span>{{
+          signOutConfirmLabel(
+            signOutBusyAction === 'anyway',
+            t('settings_sign_out_anyway'),
+            t('settings_account_signing_out')
+          )
+        }}</span>
       </AppButton>
 
       <!-- 已同步 / 空库：退出登录 -->
@@ -297,12 +314,20 @@ const signOutButtonsDisabled = computed(
         v-else-if="!signOutExportAwaitingSaveConfirm && signOutDialogBranch.kind === 'all_synced'"
         type="button"
         :busy="signOutBusyAction === 'clear'"
-        :busy-label="signOutProgressLabel || t('settings_account_signing_out')"
         :disabled="signOutButtonsDisabled && signOutBusyAction !== 'clear'"
         variant="filled"
+        tone="danger"
+        :title="t('settings_account_sign_out')"
         @click="confirmSignOutClear"
       >
-        {{ t('settings_account_sign_out') }}
+        <AppIcon name="logout" size="18px" />
+        <span>{{
+          signOutConfirmLabel(
+            signOutBusyAction === 'clear',
+            t('settings_account_sign_out'),
+            t('settings_account_signing_out')
+          )
+        }}</span>
       </AppButton>
 
       <!-- 仅账号待同步且能同步：同步后退出 / 仍然退出 -->
@@ -314,13 +339,20 @@ const signOutButtonsDisabled = computed(
         <AppButton
           type="button"
           :busy="signOutBusyAction === 'anyway'"
-          :busy-label="signOutProgressLabel || t('settings_account_signing_out')"
           :disabled="signOutButtonsDisabled && signOutBusyAction !== 'anyway'"
           variant="outlined"
           tone="danger"
+          :title="t('settings_sign_out_anyway')"
           @click="confirmSignOutAnyway"
         >
-          {{ t('settings_sign_out_anyway') }}
+          <AppIcon name="logout" size="18px" />
+          <span>{{
+            signOutConfirmLabel(
+              signOutBusyAction === 'anyway',
+              t('settings_sign_out_anyway'),
+              t('settings_account_signing_out')
+            )
+          }}</span>
         </AppButton>
         <AppButton
           type="button"
@@ -343,13 +375,20 @@ const signOutButtonsDisabled = computed(
         <AppButton
           type="button"
           :busy="signOutBusyAction === 'anyway'"
-          :busy-label="signOutProgressLabel || t('settings_account_signing_out')"
           :disabled="signOutButtonsDisabled && signOutBusyAction !== 'anyway'"
           variant="outlined"
           tone="danger"
+          :title="t('settings_sign_out_anyway')"
           @click="confirmSignOutAnyway"
         >
-          {{ t('settings_sign_out_anyway') }}
+          <AppIcon name="logout" size="18px" />
+          <span>{{
+            signOutConfirmLabel(
+              signOutBusyAction === 'anyway',
+              t('settings_sign_out_anyway'),
+              t('settings_account_signing_out')
+            )
+          }}</span>
         </AppButton>
         <AppButton
           type="button"
@@ -374,6 +413,7 @@ const signOutButtonsDisabled = computed(
     :confirm-label="t('settings_privacy_delete_account')"
     :confirm-loading-label="t('settings_privacy_working')"
     confirm-tone="danger"
+    confirm-icon="delete"
     :error="dataError || undefined"
     :loading="dataWorking"
     @close="closeDeleteAccountDialog"
@@ -392,6 +432,7 @@ const signOutButtonsDisabled = computed(
     :confirm-label="t('settings_account_devices_revoke')"
     :confirm-loading-label="t('settings_account_devices_revoke')"
     confirm-tone="danger"
+    confirm-icon="delete"
     :loading="Boolean(pendingRevokeDevice && accountDevicesBusyId === pendingRevokeDevice.deviceId)"
     @close="closeRevokeDeviceDialog"
     @confirm="confirmRevokeAccountDevice"
@@ -405,6 +446,7 @@ const signOutButtonsDisabled = computed(
     :confirm-label="confirmDialogTitle"
     :confirm-loading-label="t('settings_privacy_working')"
     :confirm-tone="confirmDialogTone"
+    :confirm-icon="confirmDialogIcon || undefined"
     :confirm-disabled="confirmDialogConfirmDisabled"
     :error="confirmDialogError || undefined"
     :loading="confirmDialogLoading"

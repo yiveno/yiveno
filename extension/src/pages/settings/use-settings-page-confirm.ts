@@ -8,6 +8,7 @@ import {
 } from '@/infrastructure/messaging/background-client'
 import { tAccountSyncError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
+import type { AppIconName } from '@/ui/icons/icon-paths'
 
 type SettingsConfirmAction =
   | 'clear_local'
@@ -61,6 +62,8 @@ export type UseSettingsPageConfirmApi = {
   confirmDialogTitle: ComputedRef<string>
   confirmDialogBody: ComputedRef<string>
   confirmDialogTone: ComputedRef<'default' | 'danger'>
+  /** 危险确认 icon；非 danger 为 null */
+  confirmDialogIcon: ComputedRef<AppIconName | null>
   confirmDialogLoading: ComputedRef<boolean>
   confirmDialogConfirmDisabled: ComputedRef<boolean>
   closeConfirmDialog: () => void
@@ -238,6 +241,21 @@ export function useSettingsPageConfirm(
       : 'default'
   })
 
+  /** 按动作选 icon：删资产 delete；抹记录 eraser；非 danger 无 icon */
+  const confirmDialogIcon = computed<AppIconName | null>(() => {
+    switch (confirmDialogAction.value) {
+      case 'clear_recall_adaptation':
+      case 'clear_behavior':
+        return 'eraser'
+      case 'clear_local':
+      case 'delete_cloud':
+      case 'delete_dual_thread_contributed':
+        return 'delete'
+      default:
+        return null
+    }
+  })
+
   const confirmDialogLoading = computed(() => {
     switch (confirmDialogAction.value) {
       case 'clear_local':
@@ -413,6 +431,7 @@ export function useSettingsPageConfirm(
     confirmDialogTitle,
     confirmDialogBody,
     confirmDialogTone,
+    confirmDialogIcon,
     confirmDialogLoading,
     confirmDialogConfirmDisabled,
     closeConfirmDialog,

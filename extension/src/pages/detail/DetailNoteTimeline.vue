@@ -1440,6 +1440,7 @@ function foldAriaLabel(): string {
       :cancel-label="t('common_cancel')"
       :confirm-label="t('detail_note_delete_confirm_aria')"
       confirm-tone="danger"
+      confirm-icon="delete"
       :loading="Boolean(pendingDeleteId && isDeleting(pendingDeleteId))"
       @close="closeDeleteConfirm"
       @confirm="confirmDeleteNote"

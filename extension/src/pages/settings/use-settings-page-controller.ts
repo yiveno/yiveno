@@ -90,6 +90,7 @@ export function buildSettingsPageController(input: {
     confirmDialogOpen: account.confirmDialogOpen,
     confirmDialogTitle: account.confirmDialogTitle,
     confirmDialogTone: account.confirmDialogTone,
+    confirmDialogIcon: account.confirmDialogIcon,
     privacySyncConsentChecked: state.privacySyncConsentChecked,
     dataError: state.dataError,
     dataWorking: state.dataWorking,

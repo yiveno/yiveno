@@ -615,6 +615,7 @@ function onBodyPaste(event: ClipboardEvent): void {
     :cancel-label="t('manual_excerpt_discard_keep')"
     :confirm-label="t('manual_excerpt_discard_confirm')"
     confirm-tone="danger"
+    confirm-icon="delete"
     :loading="saving"
     @close="handleDiscardKeep"
     @confirm="handleDiscardConfirm"

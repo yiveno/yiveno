@@ -26,7 +26,7 @@ Muse↔Cursor 不直连。**提示词=全部授权**；锚点漂移先停汇报�
 
 ## UI / 产品面硬条款（每批默认；Brief 豁免须明示）
 
-1. **icon 优先**：高频/通用/可逆 → 纯 icon + 同源 `title`/`aria-label`；破坏性确认等例外见 ops。
+1. **icon 优先**：高频/通用/可逆 → 纯 icon + 同源 `title`/`aria-label`；破坏性确认 = icon+文案+危险色（取消纯文案），见 ops / 设计标准 §6.2.15 C。
 2. **只编码不回归（UI 批默认）**：不新建 fixture、不量测截图、不自行扩大 MCP 产品回归；门禁冒烟仍按检查点。
 3. **几何/token**：只用现有 design token；禁硬编码间距/色冒充定稿。
 4. **焦点即选中 / 选中底贴边 / 内缩短条 / 双态单入口 / 删清 icon 语义 / Pro 胶囊炫彩**：详设计标准 §6.2.* 与 `collaboration-ops.mdc`（linter/共享 CSS 已覆盖处不在此复述）。

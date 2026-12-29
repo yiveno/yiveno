@@ -1,11 +1,14 @@
 <script setup lang="ts">
 /**
  * 确认类 Modal：薄封装 AppModal，固定 Cancel + Confirm 操作区。
+ * 危险确认：确认钮必含 icon+文案+danger；取消纯文案（无 icon）。
  */
 import { computed, nextTick, useId, useTemplateRef, watch } from 'vue'
 
 import AppButton from '@/ui/AppButton.vue'
+import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppModal from '@/ui/AppModal.vue'
+import type { AppIconName } from '@/ui/icons/icon-paths'
 
 defineOptions({ name: 'AppConfirmModal' })
 
@@ -25,8 +28,13 @@ const props = withDefaults(
     cancelLabel: string
     /** loading 时确认按钮文案；缺省同 confirmLabel */
     confirmLoadingLabel?: string | undefined
-    /** 确认按钮着色；danger 时确认钮 filled+danger，初焦落取消（DOM 序） */
+    /** 确认按钮着色；danger 时确认钮 filled+danger+icon，初焦落取消（DOM 序） */
     confirmTone?: 'default' | 'danger'
+    /**
+     * 确认按钮左侧 icon（Lucide 登记名）。
+     * danger 时必显：缺省回落 `delete`（trash-2）；清空/退出等调用方须显式传入 eraser/logout。
+     */
+    confirmIcon?: AppIconName | undefined
     /** 确认按钮 variant；缺省一律 filled（可显式覆写） */
     confirmVariant?: 'filled' | 'outlined'
     /** 取消按钮 variant */
@@ -65,6 +73,28 @@ const resolvedConfirmVariant = computed<'filled' | 'outlined'>(() => {
     return props.confirmVariant
   }
   return 'filled'
+})
+
+/**
+ * 危险确认强制 icon；非 danger 仅在显式传入时显示。
+ * 缺省 danger → delete（trash-2）；清空/退出等勿依赖缺省。
+ */
+const resolvedConfirmIcon = computed<AppIconName | null>(() => {
+  if (props.confirmIcon) {
+    return props.confirmIcon
+  }
+  if (props.confirmTone === 'danger') {
+    return 'delete'
+  }
+  return null
+})
+
+/** 确认可见文案：busy 时换 loading 文案（slot 自管，避免 busyLabel 吞掉 icon） */
+const confirmVisibleLabel = computed(() => {
+  if (props.loading && props.confirmLoadingLabel) {
+    return props.confirmLoadingLabel
+  }
+  return props.confirmLabel
 })
 
 const cancelButtonRef = useTemplateRef<InstanceType<typeof AppButton>>('cancelButtonRef')
@@ -121,13 +151,14 @@ watch(
         type="button"
         :tone="confirmTone"
         :busy="loading"
-        :busy-label="confirmLoadingLabel"
         :disabled="confirmDisabled"
         :title="confirmLabel"
         :variant="resolvedConfirmVariant"
+        data-testid="app-confirm-modal-confirm"
         @click="emit('confirm')"
       >
-        {{ confirmLabel }}
+        <AppIcon v-if="resolvedConfirmIcon" :name="resolvedConfirmIcon" size="18px" />
+        <span>{{ confirmVisibleLabel }}</span>
       </AppButton>
     </template>
   </AppModal>
