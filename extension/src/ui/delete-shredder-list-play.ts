@@ -342,13 +342,3 @@ export function playListRowShred(input: {
 
   return { cancel, done }
 }
-
-/**
- * 行是否与滚动根相交。
- * 编排侧：屏外 = 虚拟列表未挂 DOM（findRowEls null）；有 DOM 即播，不再用本函数挡仪式。
- */
-export function isListRowInScrollView(rowEl: HTMLElement, scrollRoot: HTMLElement): boolean {
-  const row = rowEl.getBoundingClientRect()
-  const root = scrollRoot.getBoundingClientRect()
-  return row.bottom > root.top + 1 && row.top < root.bottom - 1
-}
