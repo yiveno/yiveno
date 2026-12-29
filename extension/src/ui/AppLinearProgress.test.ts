@@ -20,12 +20,15 @@ describe('AppLinearProgress 样式契约（G1）', () => {
     expect(source).not.toMatch(/height:\s*6px/)
   })
 
-  it('可选 infoLabel：条内叠层文案；填充段反白 clip', () => {
+  it('可选 infoLabel：条内叠层文案；填充段 on-accent 反白 clip', () => {
     expect(source).toContain('infoLabel?: string')
     expect(source).toContain('app-linear-progress__info')
     expect(source).toContain('app-linear-progress--info')
     expect(source).toContain('app-linear-progress__info--invert')
     expect(source).toContain('--app-linear-progress-ratio')
+    expect(source).toMatch(
+      /\.app-linear-progress__info--invert\s*\{[\s\S]*?color:\s*var\(--on-accent\)/
+    )
     expect(source).toContain(
       'clip-path: inset(0 calc((1 - var(--app-linear-progress-ratio)) * 100%) 0 0)'
     )

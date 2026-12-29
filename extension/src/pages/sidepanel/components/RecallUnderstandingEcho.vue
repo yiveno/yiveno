@@ -546,8 +546,8 @@ function hasExcluded(): boolean {
  * Top Layer：免写 z-index。
  */
 .assistant-turn-echo-menu {
+  /* 禁 inset:auto 冲掉锚点（与 Accent 下拉同根因） */
   inset: calc(anchor(bottom) + var(--space-2xs)) auto auto anchor(left);
-  inset: auto;
   flex-direction: column;
   gap: var(--space-3xs);
   box-sizing: border-box;

@@ -1461,8 +1461,9 @@ button.settings-privacy-banner__link {
 
 .settings-accent-picker__menu {
   position: fixed;
+
+  /* 禁再写 inset:auto 冲掉锚点（否则 top layer 回落到视口左上/居中） */
   inset: calc(anchor(bottom) + var(--space-2xs)) anchor(right) auto auto;
-  inset: auto;
   box-sizing: border-box;
   width: max(anchor-size(width), 140px);
   max-width: min(100vw - 16px, 20rem);

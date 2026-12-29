@@ -427,8 +427,8 @@ watch(
 }
 
 .page-context__panel {
+  /* 禁 inset:auto 冲掉锚点（与 Accent 下拉同根因） */
   inset: auto anchor(right) calc(anchor(top) + var(--space-2xs)) anchor(left);
-  inset: auto;
   gap: var(--space-xs);
   width: auto;
   max-width: none;

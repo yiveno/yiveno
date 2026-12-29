@@ -155,6 +155,10 @@ describe('SettingsAccentPicker', () => {
       /\.settings-group__card\.settings-group__card--appearance\s*\{[\s\S]*?overflow:\s*visible/
     )
     expect(css).toMatch(/\.settings-block--appearance\s*\{[\s\S]*?content-visibility:\s*visible/)
+    // 定位：锚点 inset 不得被随后 inset:auto 冲掉（真机曾飞到左上角）
+    const menuBlock = css.match(/\.settings-accent-picker__menu\s*\{[^}]+\}/)
+    expect(menuBlock?.[0]).toMatch(/inset:\s*calc\(anchor\(bottom\)/)
+    expect(menuBlock?.[0]).not.toMatch(/inset:\s*auto\s*;/)
   })
 
   it('ArrowDown 打开；Esc 关闭并把焦点还回触发器', async () => {

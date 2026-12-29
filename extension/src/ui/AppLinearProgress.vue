@@ -166,10 +166,13 @@ const showInfo = computed(() => {
   color: var(--on-surface-muted);
 }
 
-/** 填充段反白：白字 + 右侧按剩余未填比例裁切 */
+/**
+ * 填充段反白：吃 --on-accent（浅底深字 / 深底浅字随 Accent+配色）；
+ * 右侧按未填比例裁切，不随 scaleX 压扁字形。
+ */
 .app-linear-progress__info--invert {
   z-index: calc(var(--z-base) + 2);
-  color: var(--pro-on-soft);
+  color: var(--on-accent);
   clip-path: inset(0 calc((1 - var(--app-linear-progress-ratio)) * 100%) 0 0);
 }
 
