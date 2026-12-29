@@ -136,11 +136,8 @@ const detailLine = computed(() => {
   }
   if (s.stage === 'ai') {
     if (s.aiEmbedAttempted > 0) {
-      return t('cold_start_detail_ai', [
-        String(s.aiEmbedWritten),
-        String(s.aiEmbedAttempted),
-        String(s.aiLlmEnqueued)
-      ])
+      // 文案无占位；勿传未消费参数（避免假进度感）
+      return t('cold_start_detail_ai')
     }
     if (s.aiLlmEnqueued > 0) {
       return t('cold_start_detail_enrichment', [String(s.aiLlmEnqueued)])

@@ -175,7 +175,7 @@ describe('HybridRecallBackend · L0 扩集', () => {
     const settings = await backend.recallWithClue('改设置', { entry: 'sidepanel' })
     expect(settings.assistantReply).toMatch(/设置/)
     const del = await backend.recallWithClue('清空库', { entry: 'sidepanel' })
-    expect(del.assistantReply).toMatch(/绝不会删/)
+    expect(del.assistantReply).toMatch(/不会在这里删|重点本/)
 
     setUiLocaleCatalogForTests('en', enMessages as never)
     const exp = await backend.recallWithClue('export', { entry: 'sidepanel' })
@@ -244,9 +244,9 @@ describe('HybridRecallBackend · L0 扩集', () => {
     for (const clue of ['settings', 'export all', 'vault', '清空库']) {
       const result = await backend.recallWithClue(clue, { entry: 'sidepanel' })
       expect(result.assistantReply).toBeTruthy()
-      // 出口：设置/导出/金库/找 或 never delete
+      // 出口：设置/导出/Vault·重点本/找 或不在此删
       expect(result.assistantReply).toMatch(
-        /Settings|Data|Vault|find|never delete|设置|数据|金库|找|绝不会删/i
+        /Settings|Data|Vault|find|don't delete|设置|数据|重点本|找|不会在这里删/i
       )
     }
   })

@@ -14,6 +14,7 @@ import type { ConversationTurn } from '@/pages/sidepanel/recall-conversation-typ
 import type { RecallDialogState } from '@/core/recall/merge-recall-dialog-turn'
 import type { RecallResult } from '@/core/recall/recall-result'
 import type { RecallOutcomeSessionState } from '@/core/recall/recall-outcome-session'
+import { t } from '@/infrastructure/i18n/t'
 import type RecallComposer from '@/pages/sidepanel/components/RecallComposer.vue'
 
 export type CreateSidepanelRecallSendDeps = {
@@ -172,11 +173,11 @@ export function createSidepanelRecallSend(deps: CreateSidepanelRecallSendDeps) {
   }
 
   /**
-   * 理解回声内容词排除：合成 `not the …` 立刻 refine 发送（跳过软岔路口），不填 composer。
+   * 理解回声内容词排除：合成排除线索（i18n）立刻 refine 发送（跳过软岔路口），不填 composer。
    * 检索侧仍走 excludeContentTerms 硬过滤既有链。
    */
   function handleExcludeUnderstandingTerm(term: string): void {
-    const clueText = synthesizeEchoContentTermExcludeClue(term)
+    const clueText = synthesizeEchoContentTermExcludeClue(term, t)
     if (!clueText) {
       return
     }

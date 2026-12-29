@@ -61,6 +61,7 @@ import {
 } from '@/core/recall/recall-shell-empty-copy'
 import { getTimeOfDayGreeting } from '@/core/recall/time-of-day-greeting'
 import {
+  focusOrOpenGettingStartedTab,
   focusOrOpenSettingsTab,
   hasOpenGettingStartedTab
 } from '@/infrastructure/browser/extension-tab'
@@ -204,6 +205,8 @@ export type UseSidepanelColdStartResult = {
   ) => void
   loadFirstSaveState: () => Promise<void>
   refreshGettingStartedTabOpen: () => Promise<void>
+  /** 空库主动作：打开 Getting Started 划重点面。 */
+  handleOpenGettingStarted: () => void
   handleOpenBookmarkIngestSettings: () => void
   /** 首存帮助：打开 Settings 帮助与法律区。 */
   handleOpenHelpSettings: () => void
@@ -759,7 +762,12 @@ export function useSidepanelColdStart(
     }
   }
 
-  /** 空库「同步书签」→ Settings 保存分区书签同步开关。 */
+  /** 空库主动作：打开 Getting Started（默认划重点面）。 */
+  function handleOpenGettingStarted(): void {
+    void focusOrOpenGettingStartedTab()
+  }
+
+  /** 空库次要「自动收录书签」→ Settings 保存分区书签同步开关。 */
   function handleOpenBookmarkIngestSettings(): void {
     void focusOrOpenSettingsTab({ hash: SETTINGS_HASH_CHROME_BOOKMARK_SYNC })
   }
@@ -1172,6 +1180,7 @@ export function useSidepanelColdStart(
     handleVaultMembershipStorageChanged,
     loadFirstSaveState,
     refreshGettingStartedTabOpen,
+    handleOpenGettingStarted,
     handleOpenBookmarkIngestSettings,
     handleOpenHelpSettings,
     dismissFirstDataEncouragement,

@@ -8,7 +8,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import type { PageContextMode } from '@/core/recall/page-context-mode'
 import type { UiLocaleId } from '@/core/i18n/ui-locale'
 import { joinAriaLabelParts } from '@/infrastructure/i18n/join-aria-label-parts'
-import { getEffectiveUiLocale } from '@/infrastructure/i18n/t'
+import { getEffectiveUiLocale, t } from '@/infrastructure/i18n/t'
 import AppHoverTip from '@/ui/AppHoverTip.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import { resolvePageContextHoverTip } from '@/pages/sidepanel/page-context-hover-tip'
@@ -76,9 +76,11 @@ const toggleAriaLabel = computed(() => {
   const source = sourceSummary.value
   let active = ''
   if (props.domain && props.mode === 'restrict') {
-    active = source ? `${source} · Only ${props.domain}` : `Only ${props.domain}`
+    const onlyDomain = t('recall_page_context_only_domain', [props.domain])
+    active = source ? `${source} · ${onlyDomain}` : onlyDomain
   } else if (props.domain && props.mode === 'boost') {
-    active = source ? `${source} · With ${props.domain}` : `With ${props.domain}`
+    const withDomain = t('recall_page_context_with_domain', [props.domain])
+    active = source ? `${source} · ${withDomain}` : withDomain
   } else if (source) {
     active = source
   }

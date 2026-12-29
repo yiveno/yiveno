@@ -55,6 +55,7 @@ const {
   showEmptyImportCta,
   showEmptyBookmarkSettingsCta,
   idleGreeting,
+  handleOpenGettingStarted,
   handleOpenBookmarkIngestSettings,
   handleOpenHelpSettings,
   handleOpenBehaviorImportSettings,
@@ -258,6 +259,7 @@ const {
           :cloud-pull-retry-busy="cloudPullRetryBusy"
           @probe-memory-vault="probeMemoryVault"
           @retry-cloud-pull="retryCloudPull"
+          @open-getting-started="handleOpenGettingStarted"
           @open-bookmark-ingest-settings="handleOpenBookmarkIngestSettings"
           @open-ai-settings="handleOpenAiSettings"
           @open-account-settings="handleOpenAccountSettings"

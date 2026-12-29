@@ -16,6 +16,13 @@ describe('buildEnvironmentRecallSuggestions', () => {
       hasRecentlySavedSignal: true,
       hasRecentlyOpenedSignal: true
     })
-    expect(chips.map(c => c.value)).toEqual(['just saved', 'opened recently'])
+    expect(chips.map(c => c.labelKey)).toEqual([
+      'popup_env_chip_just_saved',
+      'popup_env_chip_just_opened'
+    ])
+    expect(chips.map(c => c.valueKey)).toEqual([
+      'popup_env_chip_just_saved_value',
+      'popup_env_chip_just_opened_value'
+    ])
   })
 })

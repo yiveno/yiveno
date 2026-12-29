@@ -3,6 +3,9 @@
  * 禁止内容别名灰名单；仅固定模板 + 标题字面。
  */
 
+import type { MessageKey } from '@/core/i18n/message-keys'
+import type { TranslateFn } from '@/core/i18n/translate'
+
 export interface GettingStartedBookmarkSampleSource {
   kind: 'folder' | 'bookmark'
   title: string
@@ -12,24 +15,24 @@ export interface GettingStartedBookmarkSampleSource {
 
 export interface GettingStartedBookmarkSample {
   title: string
-  /** 口语样句（en） */
+  /** 口语样句（已按 UI 语言解析） */
   clue: string
 }
 
-/** 固定口语模板（按条轮换；不含内容词典）。 */
-const ORAL_CLUE_TEMPLATES = [
-  (title: string) => `That article about ${title}`,
-  (title: string) => `Something I saved about ${title}`,
-  (title: string) => `Something I wanted to read about ${title}`
-] as const
+/** 固定口语模板键（按条轮换；不含内容词典）。 */
+const ORAL_CLUE_TEMPLATE_KEYS = [
+  'getting_started_sample_clue_article_about',
+  'getting_started_sample_clue_saved_about',
+  'getting_started_sample_clue_wanted_to_read'
+] as const satisfies readonly MessageKey[]
 
 /** 单条兜底口语（无标题时）。 */
-export function formatGettingStartedBookmarkClue(title: string): string {
+export function formatGettingStartedBookmarkClue(title: string, translate: TranslateFn): string {
   const trimmed = title.trim().replace(/\s+/g, ' ')
   if (!trimmed) {
-    return 'something I bookmarked'
+    return translate('getting_started_sample_clue_fallback')
   }
-  return ORAL_CLUE_TEMPLATES[0](trimmed)
+  return translate(ORAL_CLUE_TEMPLATE_KEYS[0], [trimmed])
 }
 
 function listEligibleBookmarks(
@@ -63,9 +66,10 @@ function listEligibleBookmarks(
  * 从扁平书签索引挑一条：仅 bookmark、非空 title，savedAt 近者优先。
  */
 export function pickGettingStartedBookmarkSample(
-  nodes: readonly GettingStartedBookmarkSampleSource[]
+  nodes: readonly GettingStartedBookmarkSampleSource[],
+  translate: TranslateFn
 ): GettingStartedBookmarkSample | null {
-  const samples = listGettingStartedBookmarkSuggestions(nodes, 1)
+  const samples = listGettingStartedBookmarkSuggestions(nodes, translate, 1)
   return samples[0] ?? null
 }
 
@@ -74,9 +78,10 @@ export function pickGettingStartedBookmarkSample(
  */
 export function listGettingStartedBookmarkSuggestions(
   nodes: readonly GettingStartedBookmarkSampleSource[],
+  translate: TranslateFn,
   limit = 3
 ): GettingStartedBookmarkSample[] {
-  const max = Math.max(0, Math.min(limit, ORAL_CLUE_TEMPLATES.length))
+  const max = Math.max(0, Math.min(limit, ORAL_CLUE_TEMPLATE_KEYS.length))
   const sorted = listEligibleBookmarks(nodes)
   const out: GettingStartedBookmarkSample[] = []
   const seenTitles = new Set<string>()
@@ -90,13 +95,13 @@ export function listGettingStartedBookmarkSuggestions(
       continue
     }
     seenTitles.add(key)
-    const template = ORAL_CLUE_TEMPLATES[out.length]
-    if (!template) {
+    const templateKey = ORAL_CLUE_TEMPLATE_KEYS[out.length]
+    if (!templateKey) {
       break
     }
     out.push({
       title,
-      clue: template(title)
+      clue: translate(templateKey, [title])
     })
   }
   return out
@@ -105,12 +110,13 @@ export function listGettingStartedBookmarkSuggestions(
 /** 解析最终展示 clue 列表：有样句用样句，否则单条 fallback。 */
 export function resolveGettingStartedSampleSuggestions(
   nodes: readonly GettingStartedBookmarkSampleSource[],
-  fallbackClue: string
+  fallbackClue: string,
+  translate: TranslateFn
 ): GettingStartedBookmarkSample[] {
-  const samples = listGettingStartedBookmarkSuggestions(nodes, 3)
+  const samples = listGettingStartedBookmarkSuggestions(nodes, translate, 3)
   if (samples.length > 0) {
     return samples
   }
-  const fallback = fallbackClue.trim() || 'something I bookmarked'
+  const fallback = fallbackClue.trim() || translate('getting_started_sample_clue_fallback')
   return [{ title: '', clue: fallback }]
 }

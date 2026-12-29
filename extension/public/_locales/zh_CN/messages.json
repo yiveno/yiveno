@@ -15,10 +15,10 @@
     "message": "框选保存到 Yiveno"
   },
   "omnibox_default_suggestion": {
-    "message": "提示：标题、站点或附注关键词。模糊线索 → 侧边栏"
+    "message": "提示：标题、站点或批注关键词。模糊线索 → 侧边栏"
   },
   "omnibox_default_suggestion_with_shortcut": {
-    "message": "提示：标题、站点或附注关键词。模糊线索 → 侧边栏（$1）",
+    "message": "提示：标题、站点或批注关键词。模糊线索 → 侧边栏（$1）",
     "placeholders": {
       "shortcut": {
         "content": "$1",
@@ -54,7 +54,7 @@
     "message": "显示/隐藏 Yiveno"
   },
   "command_open_vault": {
-    "message": "打开 Yiveno 金库"
+    "message": "打开 Yiveno 重点本"
   },
   "command_open_settings": {
     "message": "打开 Yiveno 设置"
@@ -63,7 +63,7 @@
     "message": "将选中文本保存到 Yiveno"
   },
   "command_save_selection_with_note": {
-    "message": "保存选中文本并加附注"
+    "message": "保存选中文本并加批注"
   },
   "command_region_capture": {
     "message": "框选保存到 Yiveno"
@@ -75,10 +75,10 @@
     "message": "新找"
   },
   "nav_vault": {
-    "message": "金库"
+    "message": "重点本"
   },
   "nav_vault_session_saves": {
-    "message": "金库 · 新增 $1",
+    "message": "重点本 · 新增 $1",
     "placeholders": {
       "count": {
         "content": "$1",
@@ -96,7 +96,7 @@
     "message": "登录"
   },
   "error_open_vault": {
-    "message": "没能打开金库。再试一次。"
+    "message": "没能打开重点本。再试一次。"
   },
   "error_open_settings": {
     "message": "没能打开设置。再试一次。"
@@ -111,7 +111,7 @@
     "message": "设置 – Yiveno"
   },
   "page_title_vault": {
-    "message": "金库 – Yiveno"
+    "message": "重点本 – Yiveno"
   },
   "page_title_detail": {
     "message": "划重点 – Yiveno"
@@ -141,7 +141,7 @@
     }
   },
   "selection_toolbar_save_ritual_failed": {
-    "message": "未保存 · 可重试"
+    "message": "没存上，请再试一次"
   },
   "region_capture_hint": {
     "message": "拖动框住要保存的内容，Esc 取消"
@@ -183,7 +183,7 @@
     "message": "用这段来找"
   },
   "selection_toolbar_capture_echo_with_note": {
-    "message": "$1你也存过相关片段，当时附注：「$2」",
+    "message": "$1你也存过相关片段，当时批注：「$2」",
     "placeholders": {
       "relative_time": {
         "content": "$1",
@@ -209,7 +209,7 @@
     }
   },
   "omnibox_lookup_failed": {
-    "message": "刚才没查成——再试一次，或打开金库"
+    "message": "刚才没查成——再试一次，或打开侧边栏"
   },
   "selection_toolbar_capture_echo_open_aria": {
     "message": "打开相关的旧存条目"
@@ -227,10 +227,10 @@
     "message": "选区已消失"
   },
   "selection_toolbar_add_note": {
-    "message": "添加附注"
+    "message": "添加批注"
   },
   "selection_toolbar_note_placeholder": {
-    "message": "加一句附注，方便以后找到…"
+    "message": "加一句批注，方便以后找到…"
   },
   "selection_toolbar_note_save": {
     "message": "保存"
@@ -248,19 +248,19 @@
     "message": "首次设置进度"
   },
   "cold_start_stage_idle_title": {
-    "message": "正在准备你的金库"
+    "message": "正在准备你的重点本"
   },
   "cold_start_stage_idle_body": {
     "message": "正在启动本机准备。"
   },
   "cold_start_stage_import_title": {
-    "message": "正在准备金库"
+    "message": "正在准备重点本"
   },
   "cold_start_stage_import_body": {
-    "message": "确认你已授权的书签都已就绪，写入本机金库。"
+    "message": "确认你已授权的书签都已就绪，写入本机重点本。"
   },
   "cold_start_stage_rules_title": {
-    "message": "让金库更好找"
+    "message": "让重点本更好找"
   },
   "cold_start_stage_rules_body": {
     "message": "在本机准备标签和关键词，精确词和站点会更快出现。"
@@ -319,16 +319,16 @@
     "message": "书签"
   },
   "cold_start_step_rules": {
-    "message": "金库准备"
+    "message": "重点本准备"
   },
   "cold_start_step_ai": {
     "message": "尽量把找东西做得更准"
   },
   "cold_start_post_release_banner": {
-    "message": "现在就能找东西了——但还没到最佳状态。Yiveno 仍在后台整理你的金库。再等几分钟就好。"
+    "message": "现在就能找东西了——但还没到最佳状态。Yiveno 仍在后台整理你的重点本。再等几分钟就好。"
   },
   "cold_start_post_release_banner_progress": {
-    "message": "现在就能找东西了——但还没到最佳状态。正在整理金库… $DONE$ / $TOTAL$。",
+    "message": "现在就能找东西了——但还没到最佳状态。正在整理重点本… $DONE$ / $TOTAL$。",
     "placeholders": {
       "done": {
         "content": "$1",
@@ -341,7 +341,7 @@
     }
   },
   "cold_start_post_release_banner_paused": {
-    "message": "现在就能找东西了。金库整理已暂停在 $DONE$ / $TOTAL$（今日 AI 上限）。稍后会继续。",
+    "message": "现在就能找东西了。重点本整理已暂停在 $DONE$ / $TOTAL$（今日 AI 上限）。稍后会继续。",
     "placeholders": {
       "done": {
         "content": "$1",
@@ -354,7 +354,7 @@
     }
   },
   "cold_start_post_release_progress_aria": {
-    "message": "金库整理进度"
+    "message": "重点本整理进度"
   },
   "cold_start_post_release_dismiss_aria": {
     "message": "关闭后台设置提示"
@@ -369,7 +369,7 @@
     "message": "本机扩展已退出。划重点已同步到云端，资料仍保留在本机。"
   },
   "sidepanel_sign_out_remap_flush_failed": {
-    "message": "本机扩展已退出。同步失败——划重点只留在本机（未上云）。需要的话请先导出备份。"
+    "message": "已退出登录。同步未完成，划重点只留在本机，建议先导出备份。"
   },
   "sidepanel_sign_out_remap_export": {
     "message": "导出备份"
@@ -407,9 +407,6 @@
   "popup_vault_unknown_title": {
     "message": "正在确认你的库…"
   },
-  "popup_vault_unknown_body": {
-    "message": "稍等一下，正在看看你的库里有什么。"
-  },
   "sidepanel_banner_more_hints": {
     "message": "更多（$1）",
     "placeholders": {
@@ -435,16 +432,16 @@
     "message": "早上好"
   },
   "popup_greeting_afternoon": {
-    "message": "下午好"
+    "message": "你好"
   },
   "popup_greeting_evening": {
     "message": "晚上好"
   },
   "popup_greeting_night": {
-    "message": "晚安"
+    "message": "还没睡？"
   },
   "popup_greeting_morning_named": {
-    "message": "$NAME$，今天过得如何？",
+    "message": "$NAME$，早上好",
     "placeholders": {
       "NAME": {
         "content": "$1",
@@ -453,7 +450,7 @@
     }
   },
   "popup_greeting_afternoon_named": {
-    "message": "$NAME$，今天过得如何？",
+    "message": "你好，$NAME$",
     "placeholders": {
       "NAME": {
         "content": "$1",
@@ -462,7 +459,7 @@
     }
   },
   "popup_greeting_evening_named": {
-    "message": "$NAME$，今天过得如何？",
+    "message": "$NAME$，晚上好",
     "placeholders": {
       "NAME": {
         "content": "$1",
@@ -471,7 +468,7 @@
     }
   },
   "popup_greeting_night_named": {
-    "message": "$NAME$，今天过得如何？",
+    "message": "$NAME$，还没睡？",
     "placeholders": {
       "NAME": {
         "content": "$1",
@@ -560,9 +557,6 @@
         "example": "history"
       }
     }
-  },
-  "popup_thread_title_label": {
-    "message": "这次找"
   },
   "popup_thread_title_aria": {
     "message": "这次找：$1",
@@ -687,12 +681,6 @@
   "sidepanel_voice_permission_dismiss": {
     "message": "关闭"
   },
-  "sidepanel_scroll_to_top": {
-    "message": "到顶部"
-  },
-  "sidepanel_scroll_to_bottom": {
-    "message": "到底部"
-  },
   "sidepanel_clue_too_long": {
     "message": "线索有点长 — 最多 $1 字，先精简一下。",
     "placeholders": {
@@ -724,7 +712,7 @@
     "message": "没拿到更深层理解 — 已改用更简单的本机处理。"
   },
   "popup_recall_progress_narrowing": {
-    "message": "正在缩小金库范围…"
+    "message": "正在缩小重点本范围…"
   },
   "popup_recall_progress_checking": {
     "message": "正在核对最接近的匹配…"
@@ -778,7 +766,7 @@
     "message": "刚保存"
   },
   "popup_recall_echo_note": {
-    "message": "附注"
+    "message": "批注"
   },
   "popup_recall_echo_undecomposed": {
     "message": "主题未拆解"
@@ -871,7 +859,7 @@
     "message": "关闭"
   },
   "popup_reply_confident": {
-    "message": "金库里最贴合的是这些："
+    "message": "重点本里最贴合的是这些："
   },
   "popup_reply_ranked_all": {
     "message": "共 $total$ 条相关：",
@@ -1019,7 +1007,7 @@
     "message": "嗨——有想找的存过的东西吗？跟我说你记得的就行。"
   },
   "popup_reply_l0_greeting_2": {
-    "message": "你好呀。丢一条线索给我，我帮你把存过的找出来。"
+    "message": "丢一条线索，说说你存过什么，我帮你找找看。"
   },
   "popup_reply_l0_greeting_3": {
     "message": "你好！说说主题、大概时间，或你记得的细节——我帮你找。"
@@ -1046,16 +1034,16 @@
     "message": "打开设置 → 账号就能管 Pro。要我帮你找存过的东西吗？"
   },
   "popup_reply_l0_action_vault_1": {
-    "message": "金库入口在扩展里，可以自己翻库。或者跟我说线索，我帮你找。"
+    "message": "我不会在这里删条目。整理请到重点本，或者直接说你想找什么。"
   },
   "popup_reply_l0_action_vault_2": {
-    "message": "想自己逛库就开金库。有想找的，丢一条线索给我也行。"
+    "message": "想自己逛就开重点本。有想找的，丢一条线索给我也行。"
   },
   "popup_reply_l0_action_delete_refused_1": {
-    "message": "我绝不会删任何东西。要整理可以去金库；想找什么直接说。"
+    "message": "我不会在这里删条目。整理请到重点本，或者直接说你想找什么。"
   },
   "popup_reply_l0_action_delete_refused_2": {
-    "message": "我绝不会删任何东西。条目可以在金库里管，或者给我一条找的线索。"
+    "message": "我不会在这里删条目。可以在重点本里整理，或者给我一条找的线索。"
   },
   "popup_session_status_continuing": {
     "message": "仍在细化这次找 — 不是新的。"
@@ -1073,10 +1061,10 @@
     "message": "好，那些先排除。你还记得它哪一点？"
   },
   "popup_followup_miss_constrained_empty": {
-    "message": "金库里没有同时符合该时间和类型的条目。如果日期可能不对，换个时间再试。"
+    "message": "重点本里没有同时符合该时间和类型的条目。如果日期可能不对，换个时间再试。"
   },
   "popup_followup_miss_constrained_empty_with_guess": {
-    "message": "金库里没有同时符合该时间和类型的条目。如果你可能记错了日期，这是最近一条类似保存——只是猜测，不是答案。"
+    "message": "重点本里没有同时符合该时间和类型的条目。如果你可能记错了日期，这是最近一条类似保存——只是猜测，不是答案。"
   },
   "popup_followup_miss_type_empty": {
     "message": "库里没有相关的$1。",
@@ -1122,9 +1110,6 @@
         "example": "3 周前"
       }
     }
-  },
-  "recall_card_saved_just_now": {
-    "message": "刚保存"
   },
   "recall_card_match_reason_aria": {
     "message": "为何贴合：$reason$",
@@ -1276,7 +1261,7 @@
     "message": "退出该设备？"
   },
   "settings_account_devices_revoke_confirm_body": {
-    "message": "该设备需要重新登录。设备上的本机库仍留在当地。"
+    "message": "该设备需要重新登录，本机已存内容仍保留在该设备上。"
   },
   "settings_account_devices_load_failed": {
     "message": "没能加载设备列表。再试一次。"
@@ -1359,7 +1344,7 @@
     "message": "用量限额"
   },
   "settings_usage_quota_scope": {
-    "message": "云端线索帮助调用会计入额度；本机找东西和金库查找不计。"
+    "message": "云端线索帮助调用会计入额度；本机找东西和重点本查找不计。"
   },
   "settings_usage_quota_resets": {
     "message": "重置日 $DATE$",
@@ -1370,7 +1355,7 @@
     }
   },
   "settings_usage_vault": {
-    "message": "金库资产"
+    "message": "重点本资产"
   },
   "settings_usage_vault_bookmarks": {
     "message": "书签总数"
@@ -1525,10 +1510,10 @@
     "message": "没能恢复这份备份。再试一次。"
   },
   "error_local_import_quota_exceeded": {
-    "message": "本机存储空间不足，恢复已中止（未静默吞掉）。请清理空间后重试。"
+    "message": "本机存储空间不足，恢复已暂停以防漏项。请清理空间后重试。"
   },
   "settings_data_clear_disabled_vault_empty": {
-    "message": "金库是空的，没有可清的内容。"
+    "message": "重点本是空的，没有可清的内容。"
   },
   "settings_data_clear_local_done": {
     "message": "已清空 $COUNT$ 条本机条目（本浏览器书签未改动）",
@@ -1616,7 +1601,7 @@
     "message": "找东西花了多久"
   },
   "settings_dual_thread_learning_timing_samples": {
-    "message": "有计时的找：$1",
+    "message": "已统计耗时：$1",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -1632,7 +1617,7 @@
     }
   },
   "settings_dual_thread_learning_timing_most": {
-    "message": "多数不超：$1",
+    "message": "多数不超过：$1",
     "placeholders": {
       "MS": {
         "content": "$1"
@@ -1649,7 +1634,7 @@
     "message": "清除本机找东西学习记录"
   },
   "settings_data_clear_recall_adaptation_confirm": {
-    "message": "仅清除找东西排序记录与本地运行记录。金库、书签与同步设置不变。继续？"
+    "message": "仅清除找东西排序记录与本地运行记录。重点本、书签与同步设置不变。继续？"
   },
   "settings_data_clear_recall_adaptation_done": {
     "message": "已清除本机找东西学习记录"
@@ -1661,7 +1646,7 @@
     "message": "没能清除本机找东西学习记录。再试一次。"
   },
   "settings_privacy_banner_title": {
-    "message": "我们重视你的隐私"
+    "message": "默认本机优先，云端 AI 与同步由你掌控。"
   },
   "settings_privacy_banner_learn_more": {
     "message": "详细了解"
@@ -1677,7 +1662,7 @@
     "message": "无法将 MCP 开关同步到云端。本机设置已保存——联网后再试。"
   },
   "settings_privacy_sync_confirm": {
-    "message": "开启云同步会将本机划重点与你的 Yiveno 云端账号对齐，本地划重点、亲写偏好原文，以及书签附注与完整书签链接（含 query）将按需上传。确认当前隐私说明后，划重点时保存的图片也可能作为单独文件经预签名 URL 上传至 Yiveno 云存储（不进文本库）。书签条目本身仍留在本机浏览器。"
+    "message": "开启云同步会将本机划重点与你的 Yiveno 云端账号对齐，本地划重点、亲写偏好原文，以及书签批注与完整书签链接（含 query）将按需上传。确认当前隐私说明后，划重点时保存的图片也可能作为独立文件存入 Yiveno 云存储（不进文本库）。书签条目本身仍留在本机浏览器。"
   },
   "settings_sync_asset_preference_merge_blocked": {
     "message": "本机与云端的亲写偏好都较长，暂时合不到一起（合计超过 2 万字）。划重点同步照常。请改短任一侧后，再点立即同步。"
@@ -1724,10 +1709,10 @@
     }
   },
   "settings_privacy_delete_cloud": {
-    "message": "删除云端记忆"
+    "message": "删除云端数据"
   },
   "settings_privacy_delete_cloud_confirm": {
-    "message": "这将永久删除云端记忆与备份（无法从备份恢复）。本机数据默认保留。继续？"
+    "message": "这将永久删除云端数据与备份（无法从备份恢复）。本机数据默认保留。继续？"
   },
   "settings_privacy_delete_cloud_done": {
     "message": "已删除云端副本并关闭同步"
@@ -1736,11 +1721,11 @@
     "message": "删除账号"
   },
   "settings_privacy_delete_account_hint": {
-    "message": "关闭账号，并删除此身份下的云端与本机记忆。",
+    "message": "关闭账号，并删除此身份下的云端与本机数据。",
     "description": "UI string"
   },
   "settings_privacy_delete_account_confirm": {
-    "message": "这将永久删除你的账号（云端记忆、登录身份，以及此账号的本机记忆）。无法撤销。若只想退出登录，请用账户。继续？"
+    "message": "这将永久删除你的账号（云端数据、登录身份，以及此账号的本机数据）。无法撤销。若只想退出登录，请用账户。继续？"
   },
   "settings_privacy_delete_account_done": {
     "message": "账号已删除"
@@ -1787,7 +1772,7 @@
     "message": "须先开启 AI 功能。"
   },
   "settings_content_extract_beyond_scan_cap_status": {
-    "message": "你的金库比较大：上次提炼扫描越过了最新 5000 条划重点，较旧的摘要不会被悄悄跳过。"
+    "message": "条目较多：较早的划重点也会继续纳入摘要更新。"
   },
   "vault_extracted_badge": {
     "message": "已提炼"
@@ -1809,7 +1794,7 @@
     "message": "保存时，Yiveno 会自动通过 DeepInfra（美国）在后台整理，帮助你日后找回，且绝不会覆盖你的批注。"
   },
   "settings_ai_bullet_boundary": {
-    "message": "默认不会把整库发给模型；模型不能直接改你的金库。"
+    "message": "默认不会把整库发给模型；模型不能直接改你的重点本。"
   },
   "settings_loading": {
     "message": "正在加载设置…"
@@ -1821,7 +1806,7 @@
     "message": "划词自动生成标题"
   },
   "settings_toggle_selection_auto_title_hint": {
-    "message": "开：保存后自动生成简短标题。关：用选中内容首句作标题，可在金库修改。"
+    "message": "开：保存后自动生成简短标题。关：用选中内容首句作标题，可在重点本修改。"
   },
   "settings_selection_toolbar_actions_aria": {
     "message": "划选菜单动作"
@@ -1830,7 +1815,7 @@
     "message": "保存"
   },
   "settings_selection_toolbar_action_note": {
-    "message": "加附注"
+    "message": "加批注"
   },
   "settings_selection_toolbar_action_find": {
     "message": "用这段来找"
@@ -1845,7 +1830,7 @@
     "message": "正在打开…"
   },
   "settings_account_sign_in_hint": {
-    "message": "未登录。登录后可管理同步与云端记忆。",
+    "message": "未登录。登录后可管理同步与云端数据。",
     "description": "UI string"
   },
   "account_identity_aria_free": {
@@ -2035,13 +2020,13 @@
     "message": "返回选择"
   },
   "settings_error_login_migration": {
-    "message": "没能完成该金库选择。再试一次。"
+    "message": "没能完成该重点本选择。再试一次。"
   },
   "settings_error_login_migration_status": {
     "message": "没能检查可导入的本机保存。再试一次。"
   },
   "settings_sync_toggle": {
-    "message": "将记忆同步到云端"
+    "message": "将划重点同步到云端"
   },
   "settings_sync_now": {
     "message": "立即同步"
@@ -2263,7 +2248,7 @@
     "message": "没能更新设置。再试一次。"
   },
   "vault_title": {
-    "message": "金库"
+    "message": "重点本"
   },
   "vault_subtitle": {
     "message": "你存下的全部内容，都在这里。"
@@ -2311,7 +2296,7 @@
     "message": "去保存一条，它会出现在这里。"
   },
   "vault_search_placeholder": {
-    "message": "在金库里找…"
+    "message": "在重点本里找…"
   },
   "vault_clear_query": {
     "message": "清除查找文字"
@@ -2320,7 +2305,7 @@
     "message": "没有找到匹配的内容"
   },
   "vault_search_no_results_body": {
-    "message": "换个关键词试试，你的金库本身不是空的。"
+    "message": "换个关键词试试；重点本里还有内容，只是这次没对上。"
   },
   "vault_loading": {
     "message": "加载中…"
@@ -2332,7 +2317,7 @@
     "message": "重试"
   },
   "vault_load_failed": {
-    "message": "没能打开金库。再试一次。"
+    "message": "没能打开重点本。再试一次。"
   },
   "vault_invalid_response": {
     "message": "加载出错了。请再试一次。"
@@ -2395,19 +2380,11 @@
     "message": "删除所选项目？"
   },
   "vault_batch_delete_confirm_body": {
-    "message": "删除 $total$ 项（划重点 $excerpts$ 项、书签 $bookmarks$ 项）？之后将无法再找到它们。",
+    "message": "删除这 $total$ 条划重点？删后将无法再找到。",
     "placeholders": {
       "total": {
         "content": "$1",
         "example": "5"
-      },
-      "excerpts": {
-        "content": "$2",
-        "example": "3"
-      },
-      "bookmarks": {
-        "content": "$3",
-        "example": "2"
       }
     }
   },
@@ -2454,7 +2431,7 @@
     "message": "正在自动收录书签…"
   },
   "vault_bookmark_importing_body": {
-    "message": "Yiveno 正在把 Chrome 书签写入本金库（自动收录开启后的首次全量）。书签很多时可能要一会儿。"
+    "message": "Yiveno 正在把 Chrome 书签写入本重点本（自动收录开启后的首次全量）。书签很多时可能要一会儿。"
   },
   "vault_bookmark_import_progress_detail": {
     "message": "$imported$ / $total$",
@@ -2482,7 +2459,7 @@
     "message": "重试自动收录"
   },
   "vault_bookmark_sync_off": {
-    "message": "自动收录 Chrome 书签未开启。请在设置 → 保存中开启，然后再试。"
+    "message": "自动收录 Chrome 书签已关闭，可在上方开关或「设置 → 保存与来源」中开启。"
   },
   "vault_bookmark_sync_capsule_last_synced": {
     "message": "最后同步 $TIME$",
@@ -2503,7 +2480,7 @@
     "message": "同步中"
   },
   "vault_bookmark_unsynced": {
-    "message": "未进入记忆"
+    "message": "尚未收录"
   },
   "vault_bookmark_title_open_aria": {
     "message": "打开原网页：$1",
@@ -2551,22 +2528,22 @@
     "message": "文件夹"
   },
   "vault_hover_label_note": {
-    "message": "备注"
+    "message": "批注"
   },
   "vault_hover_excerpt_truncated_hint": {
     "message": "全文见详情页"
   },
   "vault_add_note_aria": {
-    "message": "添加附注"
+    "message": "添加批注"
   },
   "vault_edit_note_aria": {
-    "message": "编辑附注"
+    "message": "编辑批注"
   },
   "vault_note_dialog_title": {
-    "message": "附注"
+    "message": "批注"
   },
   "vault_note_save_failed": {
-    "message": "没能保存附注。再试一次。"
+    "message": "没能保存批注。再试一次。"
   },
   "detail_export_format_markdown": {
     "message": "Markdown"
@@ -2648,7 +2625,7 @@
     "message": "其中 $1 张远程已过期。"
   },
   "vault_excerpt_media_repair_summary_auth": {
-    "message": "其中 $1 张需要你在来源站登录后才能抓。"
+    "message": "其中 $1 张需先在原网站登录后才能保存。"
   },
   "settings_data_group_media": {
     "message": "本机图片"
@@ -2682,7 +2659,7 @@
     "message": "没能清理页面预览。再试一次。"
   },
   "settings_privacy_export_media_note": {
-    "message": "备份 JSON 不含图片二进制；恢复后请在金库修复图片。",
+    "message": "JSON 备份不含图片文件；恢复后可在重点本中重新拉取图片。",
     "description": "UI string"
   },
   "detail_title": {
@@ -2704,7 +2681,7 @@
     "message": "请从找东西的结果再次打开。"
   },
   "detail_not_found_title": {
-    "message": "找不到这条记忆"
+    "message": "找不到这条内容"
   },
   "detail_not_found_body": {
     "message": "可能已删除，或属于其他配置。"
@@ -2713,13 +2690,13 @@
     "message": "已删除"
   },
   "detail_deleted_body": {
-    "message": "此划重点已从金库移除，不会再出现在找东西的结果里。"
+    "message": "此划重点已从重点本移除，不会再出现在找东西的结果里。"
   },
   "detail_open_vault": {
-    "message": "金库"
+    "message": "重点本"
   },
   "detail_back_to_vault": {
-    "message": "返回金库"
+    "message": "返回重点本"
   },
   "detail_error_title": {
     "message": "没能打开这一页。再试一次。"
@@ -2731,7 +2708,7 @@
     "message": "这里打不开这类条目"
   },
   "detail_wrong_type_body": {
-    "message": "这个页面还不支持这类记忆。请从金库再打开一次。"
+    "message": "这个页面还不支持这类条目。请从重点本再打开一次。"
   },
   "detail_open_bookmark": {
     "message": "书签"
@@ -2782,19 +2759,19 @@
     "message": "加载出错了。请再试一次。"
   },
   "detail_note_label": {
-    "message": "附注"
+    "message": "批注"
   },
   "detail_note_empty": {
-    "message": "还没有附注。给未来的自己留一句提醒。"
+    "message": "还没有批注。给未来的自己留一句提醒。"
   },
   "detail_note_add_aria": {
-    "message": "添加附注"
+    "message": "添加批注"
   },
   "detail_note_form_add_title": {
-    "message": "添加附注"
+    "message": "添加批注"
   },
   "detail_note_form_edit_title": {
-    "message": "编辑附注"
+    "message": "编辑批注"
   },
   "detail_note_form_limit": {
     "message": "已到字数上限。"
@@ -2803,22 +2780,22 @@
     "message": "正在保存…"
   },
   "detail_note_discard_title": {
-    "message": "抛弃这段附注？"
+    "message": "放弃这条批注？"
   },
   "detail_note_discard_body": {
-    "message": "还没存好，抛弃后刚写的内容会消失。"
+    "message": "还没存好，放弃后刚写的内容会消失。"
   },
   "detail_note_discard_keep": {
     "message": "继续编辑"
   },
   "detail_note_discard_confirm": {
-    "message": "抛弃内容"
+    "message": "放弃更改"
   },
   "detail_note_edit_aria": {
-    "message": "编辑附注"
+    "message": "编辑批注"
   },
   "detail_note_save_failed": {
-    "message": "没能保存附注。再试一次。"
+    "message": "没能保存批注。再试一次。"
   },
   "detail_excerpt_view_mode_aria": {
     "message": "划重点显示方式"
@@ -2911,16 +2888,16 @@
     "message": "这篇划重点图片太多，超出保存上限"
   },
   "error_memory_not_found": {
-    "message": "找不到这条记忆。可能已删除。"
+    "message": "找不到这条内容。可能已删除。"
   },
   "error_memory_note_too_long": {
-    "message": "附注太长了，改短一点再保存。"
+    "message": "批注太长了，改短一点再保存。"
   },
   "error_memory_operation_failed": {
     "message": "没能完成。请再试一次。"
   },
   "error_capture_unsavable_page": {
-    "message": "无法从此页保存选区。请在普通网页上再试。"
+    "message": "无法在这个页面保存，请在普通网页上再试。"
   },
   "error_capture_empty_selection": {
     "message": "选区为空。请重新选中文字后再保存。"
@@ -2941,7 +2918,7 @@
     "message": "重试"
   },
   "popup_empty_no_memory_title": {
-    "message": "金库还是空的"
+    "message": "重点本还是空的"
   },
   "popup_empty_no_memory_body_importing": {
     "message": "书签还在自动收录中。你也可以先划存一行——保存后，用自己的话就能找到。"
@@ -2982,7 +2959,7 @@
     "message": "还没有任何保存"
   },
   "popup_empty_vault_empty_body_prefix": {
-    "message": "金库是空的。请先"
+    "message": "重点本是空的。请先"
   },
   "popup_empty_vault_empty_body_suffix": {
     "message": "或保存一条划重点，再用自己的话试试。"
@@ -2991,7 +2968,7 @@
     "message": "书签还在自动收录中。想马上找东西的话，可以先划存一条划重点。"
   },
   "popup_empty_vault_empty_body_ingest_on_empty": {
-    "message": "金库还是空的。先划存一段文字，再用自己的线索回来找。"
+    "message": "重点本还是空的。先划存一段文字，再用自己的线索回来找。"
   },
   "popup_empty_import_bookmarks": {
     "message": "自动收录 Chrome 书签"
@@ -3021,10 +2998,10 @@
     "message": "这里还没有任何数据。先看看开始使用页的介绍吧，开启自动收录 Chrome 书签或存一句演示都可以。"
   },
   "popup_first_data_title": {
-    "message": "干得漂亮"
+    "message": "第一条已存好。"
   },
   "popup_first_data_body": {
-    "message": "第一批记忆已经在了。以后想找什么，尽管问我。"
+    "message": "以后想找它，随时来说你记得的细节。"
   },
   "popup_open_bookmark_settings": {
     "message": "书签设置"
@@ -3042,7 +3019,7 @@
     "message": "自动收录你的浏览器书签"
   },
   "getting_started_consent_body": {
-    "message": "开启自动收录后，Chrome 书签会进入这台设备上的本机库，之后新增的也会跟着进来——即使记不清名字，之后也能找到。"
+    "message": "开启自动收录后，Chrome 书签会进入这台设备上的重点本，之后新增的也会跟着进来——即使记不清名字，之后也能找到。"
   },
   "getting_started_consent_cta": {
     "message": "同意并自动收录"
@@ -3109,7 +3086,7 @@
     "message": "先跳过，直接打开"
   },
   "getting_started_tabs_aria": {
-    "message": "金库来源"
+    "message": "重点本来源"
   },
   "getting_started_tab_bookmarks": {
     "message": "书签"
@@ -3229,7 +3206,7 @@
     "message": "打不开那个链接。请再试一次。"
   },
   "getting_started_open_side_panel_failed": {
-    "message": "没能打开侧边面板，再试一次。"
+    "message": "没能打开侧边栏，再试一次。"
   },
   "popup_no_match_title_with_clue": {
     "message": "没有与「$clue$」相关的结果",
@@ -3277,7 +3254,7 @@
     "message": "标签"
   },
   "explain_field_note": {
-    "message": "附注"
+    "message": "批注"
   },
   "explain_field_memory_note": {
     "message": "转述"
@@ -3331,7 +3308,7 @@
     "message": "标签"
   },
   "explain_field_short_note": {
-    "message": "附注"
+    "message": "批注"
   },
   "explain_field_short_memory_note": {
     "message": "转述"
@@ -3358,7 +3335,7 @@
     "message": "与你的线索相关"
   },
   "explain_reason_constraint_neighborhood": {
-    "message": "符合金库中的此类型"
+    "message": "符合重点本中的此类型"
   },
   "explain_reason_behavior_preference": {
     "message": "按你的浏览习惯排的"
@@ -3386,7 +3363,7 @@
     }
   },
   "explain_reason_dated_note_contains": {
-    "message": "附注（$date$）里找到「$token$」",
+    "message": "批注（$date$）里找到「$token$」",
     "placeholders": {
       "date": {
         "content": "$1",
@@ -3399,7 +3376,7 @@
     }
   },
   "explain_reason_dated_note_related": {
-    "message": "与你 $date$ 的附注相关",
+    "message": "与你 $date$ 的批注相关",
     "placeholders": {
       "date": {
         "content": "$1",
@@ -3444,7 +3421,7 @@
     "message": "、"
   },
   "framing_p1_object_types": {
-    "message": "在金库中找$1。",
+    "message": "在重点本中找$1。",
     "placeholders": {
       "types": {
         "content": "$1",
@@ -3510,7 +3487,7 @@
     "message": "正在翻看你存过的内容。"
   },
   "framing_p1_note_hint": {
-    "message": "你暗示过有附注。"
+    "message": "你暗示过有批注。"
   },
   "framing_p2_literal": {
     "message": "按你保存内容中的措辞排序。"
@@ -3561,7 +3538,7 @@
     }
   },
   "framing_bucket_with_note": {
-    "message": "带附注的条目（$1）",
+    "message": "带批注的条目（$1）",
     "placeholders": {
       "count": {
         "content": "$1",
@@ -3590,9 +3567,6 @@
         "example": "6"
       }
     }
-  },
-  "framing_p4_confident": {
-    "message": "这里看起来是个不错的起点。"
   },
   "framing_p4_weak": {
     "message": "这些可能相关——还没有足够强的结果可以定下来。"
@@ -3628,7 +3602,7 @@
     "message": "你想到的是哪个站点或平台？"
   },
   "framing_ambiguity_note": {
-    "message": "还记得附注里写了什么吗？"
+    "message": "还记得批注里写了什么吗？"
   },
   "framing_ambiguity_type_mix": {
     "message": "有好几种$1 — 什么能缩小范围？",
@@ -3640,7 +3614,7 @@
     }
   },
   "framing_ambiguity_token": {
-    "message": "页面或附注里一个独特的词会有帮助。"
+    "message": "页面或批注里一个独特的词会有帮助。"
   },
   "framing_p6_all": {
     "message": "$1 条相关：",
@@ -3669,7 +3643,7 @@
     }
   },
   "framing_guess_unconstrained": {
-    "message": "金库中没有匹配此线索的条目。"
+    "message": "重点本中没有匹配此线索的条目。"
   },
   "framing_guess_disclaimer": {
     "message": "下方条目只是猜测 — 不是答案。"
@@ -3705,13 +3679,7 @@
     "message": "书签"
   },
   "framing_object_generic": {
-    "message": "内容",
-    "placeholders": {
-      "type": {
-        "content": "$1",
-        "example": "video"
-      }
-    }
+    "message": "条目"
   },
   "type_label_bookmark": {
     "message": "书签"
@@ -3729,7 +3697,7 @@
     "message": "显示/隐藏 Yiveno"
   },
   "command_title_open_vault": {
-    "message": "打开金库"
+    "message": "打开重点本"
   },
   "command_title_open_settings": {
     "message": "打开设置"
@@ -3738,7 +3706,7 @@
     "message": "保存选区"
   },
   "command_title_save_selection_with_note": {
-    "message": "保存选区并加附注"
+    "message": "保存选区并加批注"
   },
   "command_shortcut_unset": {
     "message": "未设置"
@@ -3747,7 +3715,7 @@
     "message": "AI 默认开启：保存时划重点会自动外发 DeepInfra（美国）做整理，不用于训练、默认零留存（向量由 Cloudflare Workers AI 处理）；随时可在设置中关闭。"
   },
   "getting_started_consent_detail_what": {
-    "message": "Yiveno 会读取你的 Chrome 书签（标题、网址、文件夹）写入本机金库，之后新增的也会自动收录。"
+    "message": "Yiveno 会读取你的 Chrome 书签（标题、网址、文件夹）写入本机重点本，之后新增的也会自动收录。"
   },
   "getting_started_consent_detail_local": {
     "message": "书签列表留在本机；开启 AI 时，书签标题与链接会发送到云端辅助索引与找回，可随时在设置中关闭 AI。"
@@ -3815,7 +3783,7 @@
     "message": "另外：自动收录 Chrome 书签还没开，书签类内容现在找不到。请先"
   },
   "popup_miss_bookmarks_not_imported_suffix": {
-    "message": "，再回来找。"
+    "message": "，再回来试试。"
   },
   "popup_miss_bookmarks_importing": {
     "message": "另外：你的 Chrome 书签还在首次自动收录中，完成后请再试一次。"
@@ -4061,7 +4029,7 @@
     "message": "昨天没有新整理的小结"
   },
   "review_open_vault": {
-    "message": "金库"
+    "message": "重点本"
   },
   "review_open_source": {
     "message": "看来源"
@@ -4535,16 +4503,16 @@
     "message": "没听清，请再说一次"
   },
   "voice_recall_notification_no_match": {
-    "message": "没有足够接近的结果。打开侧栏改线索再试。"
+    "message": "没有足够接近的结果。打开侧边栏改线索再试。"
   },
   "voice_recall_notification_recall_failed": {
-    "message": "这次没找成。打开侧栏——线索已填好，可改再试。"
+    "message": "这次没找成。打开侧边栏——线索已填好，可改再试。"
   },
   "voice_recall_notification_mic_grant_guide": {
-    "message": "请先在侧栏允许麦克风（Alt+Shift+Y 或点工具栏图标），再试一次"
+    "message": "请点工具栏 Yiveno 图标打开侧边栏并允许麦克风，再试一次。"
   },
   "voice_recall_notification_candidates_ready": {
-    "message": "有候选可看 — 打开侧栏查看"
+    "message": "有候选可看 — 打开侧边栏查看"
   },
   "settings_voice_recall_open_title": {
     "message": "语音快捷键"
@@ -4583,7 +4551,7 @@
     "message": "使用「导入书签」添加该 HTML 文件。"
   },
   "import_bookmark_html_step3": {
-    "message": "在 Yiveno 设置中开启「跟随 Chrome 书签」，新书签会出现在这里。"
+    "message": "在 Yiveno 设置中开启「自动收录 Chrome 书签」，新书签会出现在这里。"
   },
   "import_done_duplicate": {
     "message": "跳过重复：$COUNT$",
@@ -4794,7 +4762,7 @@
     "message": "收起"
   },
   "import_unbox_fail_drawer_title": {
-    "message": "未导入明细（已保留原文件，不会静默丢弃）"
+    "message": "未导入条目（原文件未改动）"
   },
   "import_unbox_fail_tag_aria": {
     "message": "查看没能导入的条目"
@@ -4911,7 +4879,7 @@
     "message": "清空来源"
   },
   "manual_excerpt_clear_note": {
-    "message": "清空附注"
+    "message": "清空批注"
   },
   "detail_edit_excerpt_title": {
     "message": "编辑标题"
@@ -4941,7 +4909,7 @@
     "message": "打开页提炼"
   },
   "detail_tag_open_vault_aria": {
-    "message": "在金库按标签「$1」找东西",
+    "message": "在重点本按标签「$1」找东西",
     "placeholders": {
       "tag": {
         "content": "$1",
@@ -5046,7 +5014,7 @@
     "message": "比如：会议记录、某本书，或粘贴链接"
   },
   "manual_excerpt_hint": {
-    "message": "存好后，之后凭记得的细节就能找回来。"
+    "message": "存好后，之后凭记得的细节可以帮你找回来。"
   },
   "manual_excerpt_limit": {
     "message": "这里最多留前 10000 字。"
@@ -5058,16 +5026,16 @@
     "message": "正在存…"
   },
   "manual_excerpt_discard_title": {
-    "message": "抛弃这段内容？"
+    "message": "放弃这段内容？"
   },
   "manual_excerpt_discard_body": {
-    "message": "还没存好，抛弃后文字、来源和附注都会消失。"
+    "message": "还没存好，放弃后文字、来源和批注都会消失。"
   },
   "manual_excerpt_discard_keep": {
     "message": "继续编辑"
   },
   "manual_excerpt_discard_confirm": {
-    "message": "抛弃内容"
+    "message": "放弃更改"
   },
   "manual_excerpt_duplicate": {
     "message": "这段已经存过了。想另存一条，可以换个来源。"
@@ -5091,7 +5059,7 @@
     "message": "存一段话"
   },
   "settings_usage_vault_inventory_failed": {
-    "message": "读不到金库计数。再试一次。"
+    "message": "读不到重点本计数。再试一次。"
   },
   "popup_vault_probe_failed_title": {
     "message": "没法确认你的库"
@@ -5128,7 +5096,7 @@
     "message": "$1 · $2"
   },
   "settings_personalization_write_placeholder": {
-    "message": "示例：我关注检索与本地优先工具。常看 Ars Technica 和 HN。更喜欢短答、带具体链接。"
+    "message": "示例：我关注信息整理与本地优先工具，常看 Ars Technica 和 HN，偏好简短、带原链接的回答。"
   },
   "settings_personalization_copy_instruction": {
     "message": "复制"
@@ -5277,7 +5245,7 @@
     "message": "从AI导入"
   },
   "settings_personalization_import_modal_desc": {
-    "message": "复制导出指令，发给常用 AI，再把回复贴回偏好正文。保存成功后会自动提炼了解芯片。"
+    "message": "复制导出指令，发给常用 AI，再把回复贴回偏好正文。保存后会自动整理成可勾选的了解条目。"
   },
   "settings_personalization_save_status_saving": {
     "message": "保存中…"
@@ -5328,7 +5296,7 @@
     "message": "AI 已关闭。请先在设置中开启后再使用。"
   },
   "settings_personalization_auto_extract_added": {
-    "message": "新加了 $1 条了解。"
+    "message": "新加了 $1 条了解条目。"
   },
   "settings_personalization_optimize_quota_hint": {
     "message": "已计 1 次额度"
@@ -5469,7 +5437,7 @@
     "message": "确认划重点图片同步"
   },
   "settings_sync_image_privacy_body": {
-    "message": "划重点保存的图片尚未上传。确认后，它们会作为单独文件（预签名 URL）存入你的云端重点本。"
+    "message": "划重点保存的图片尚未上传。确认后，它们会作为独立文件存入你的云端重点本。"
   },
   "settings_sync_image_privacy_confirm": {
     "message": "确认图片同步"
@@ -5491,7 +5459,7 @@
     }
   },
   "settings_sign_out_export_composition_bookmark_notes_one": {
-    "message": "书签附注 $COUNT$",
+    "message": "书签批注 $COUNT$",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -5499,7 +5467,7 @@
     }
   },
   "settings_sign_out_export_composition_bookmark_notes_other": {
-    "message": "书签附注 $COUNT$",
+    "message": "书签批注 $COUNT$",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -5613,7 +5581,7 @@
     "description": "UI string"
   },
   "settings_toggle_selection_auto_title_tip": {
-    "message": "仅影响网页划词、右键等保存；金库手动录入弹窗不受此开关影响。",
+    "message": "仅影响网页划词、右键等保存；重点本手动录入弹窗不受此开关影响。",
     "description": "UI string"
   },
   "settings_voice_recall_open_tip": {
@@ -5685,10 +5653,10 @@
     }
   },
   "detail_note_delete_aria": {
-    "message": "删除附注"
+    "message": "删除批注"
   },
   "detail_note_delete_confirm": {
-    "message": "删除这条附注？"
+    "message": "删除这条批注？"
   },
   "detail_note_delete_confirm_aria": {
     "message": "删除"
@@ -5722,7 +5690,7 @@
     "message": "收起"
   },
   "detail_note_load_failed": {
-    "message": "没能加载附注。稍后再试一次。"
+    "message": "没能加载批注。稍后再试一次。"
   },
   "detail_note_empty_body": {
     "message": "先写点内容"
@@ -5790,7 +5758,7 @@
     "message": "收件"
   },
   "export_parcel_ritual_to_anonymous": {
-    "message": "Your highlights"
+    "message": "我的划重点"
   },
   "export_parcel_ritual_items_label": {
     "message": "条数"
@@ -5886,5 +5854,119 @@
   },
   "settings_help_region_note": {
     "message": "当前面向美国与加拿大（不含魁北克）开放，不支持中国大陆。"
+  },
+  "getting_started_sample_clue_article_about": {
+    "message": "那篇关于$1的文章",
+    "placeholders": {
+      "1": {
+        "content": "$1",
+        "example": "AI agents"
+      }
+    }
+  },
+  "getting_started_sample_clue_saved_about": {
+    "message": "我存过关于$1的内容",
+    "placeholders": {
+      "1": {
+        "content": "$1",
+        "example": "AI agents"
+      }
+    }
+  },
+  "getting_started_sample_clue_wanted_to_read": {
+    "message": "我想读的关于$1的内容",
+    "placeholders": {
+      "1": {
+        "content": "$1",
+        "example": "AI agents"
+      }
+    }
+  },
+  "import_fail_reason_binary": {
+    "message": "不支持非文本文件"
+  },
+  "import_fail_reason_parse_error": {
+    "message": "无法解析此文件"
+  },
+  "import_fail_reason_skipped": {
+    "message": "跳过 $1 条",
+    "placeholders": {
+      "1": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "import_fail_reason_unknown": {
+    "message": "导入异常"
+  },
+  "import_format_binary": {
+    "message": "非文本文件"
+  },
+  "import_format_local_memory_backup": {
+    "message": "Yiveno 备份"
+  },
+  "import_format_plain_text": {
+    "message": "纯文本"
+  },
+  "import_format_unknown": {
+    "message": "未知格式"
+  },
+  "popup_env_chip_just_opened_value": {
+    "message": "最近打开过"
+  },
+  "popup_env_chip_just_saved_value": {
+    "message": "刚保存"
+  },
+  "recall_echo_exclude_clue": {
+    "message": "不是$1那个",
+    "placeholders": {
+      "1": {
+        "content": "$1",
+        "example": "论文"
+      }
+    }
+  },
+  "recall_page_context_only_domain": {
+    "message": "仅 $1",
+    "placeholders": {
+      "1": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "sidepanel_empty_primary_highlight": {
+    "message": "划存第一句重点"
+  },
+  "sidepanel_empty_primary_highlight_aria": {
+    "message": "打开入门指引，划存第一句重点"
+  },
+  "recall_page_context_with_domain": {
+    "message": "结合 $1",
+    "placeholders": {
+      "1": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "import_format_markdown": {
+    "message": "Markdown"
+  },
+  "import_format_json": {
+    "message": "JSON"
+  },
+  "import_format_csv": {
+    "message": "CSV"
+  },
+  "import_format_html": {
+    "message": "HTML"
+  },
+  "import_format_zip": {
+    "message": "ZIP 压缩包"
+  },
+  "import_format_bookmark_html": {
+    "message": "Chrome 书签 HTML"
   }
 }

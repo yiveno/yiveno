@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppButton from '@/ui/AppButton.vue'
+import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppEmptyState from '@/ui/AppEmptyState.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppLinearProgress from '@/ui/AppLinearProgress.vue'
@@ -26,6 +27,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   probeMemoryVault: []
   retryCloudPull: []
+  openGettingStarted: []
   openBookmarkIngestSettings: []
   openAiSettings: []
   openAccountSettings: []
@@ -192,27 +194,38 @@ void props
           >
             <AppIcon name="refresh" size="18px" />
           </AppIconButton>
-          <AppButton
-            v-else-if="showEmptyImportCta"
-            type="button"
-            variant="tonal"
-            :title="t('popup_empty_import_bookmarks')"
-            :aria-label="t('popup_empty_import_bookmarks')"
-            @click="emit('openBookmarkIngestSettings')"
-          >
-            {{ t('popup_empty_import_bookmarks') }}
-          </AppButton>
-          <AppButton
-            v-else
-            type="button"
-            variant="tonal"
-            :title="t('popup_open_bookmark_settings')"
-            :aria-label="t('popup_open_bookmark_settings')"
-            @click="emit('openBookmarkIngestSettings')"
-          >
-            <AppIcon name="bookmark" size="18px" />
-            <span>{{ t('popup_open_bookmark_settings') }}</span>
-          </AppButton>
+          <AppButtonGroup v-else-if="showEmptyImportCta || showEmptyBookmarkSettingsCta">
+            <AppButton
+              type="button"
+              variant="tonal"
+              :title="t('sidepanel_empty_primary_highlight')"
+              :aria-label="t('sidepanel_empty_primary_highlight_aria')"
+              @click="emit('openGettingStarted')"
+            >
+              {{ t('sidepanel_empty_primary_highlight') }}
+            </AppButton>
+            <AppButton
+              v-if="showEmptyImportCta"
+              type="button"
+              variant="text"
+              :title="t('popup_empty_import_bookmarks')"
+              :aria-label="t('popup_empty_import_bookmarks_aria')"
+              @click="emit('openBookmarkIngestSettings')"
+            >
+              {{ t('popup_empty_import_bookmarks') }}
+            </AppButton>
+            <AppButton
+              v-else-if="showEmptyBookmarkSettingsCta"
+              type="button"
+              variant="text"
+              :title="t('popup_open_bookmark_settings')"
+              :aria-label="t('popup_open_bookmark_settings')"
+              @click="emit('openBookmarkIngestSettings')"
+            >
+              <AppIcon name="bookmark" size="18px" />
+              <span>{{ t('popup_open_bookmark_settings') }}</span>
+            </AppButton>
+          </AppButtonGroup>
         </template>
       </AppEmptyState>
     </div>

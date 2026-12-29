@@ -53,11 +53,11 @@ describe('L0 canned 变体与出口', () => {
         expect(en.length).toBeGreaterThan(10)
         expect(zh.length).toBeGreaterThan(10)
         if (exit === 'delete_refused') {
-          expect(en).toMatch(/never delete/i)
-          expect(zh).toMatch(/绝不会删/)
+          expect(en).toMatch(/don't delete/i)
+          expect(zh).toMatch(/不会在这里删/)
         } else {
           expect(en).toMatch(/Settings|Vault|find|Data|Account|Pro/i)
-          expect(zh).toMatch(/设置|金库|找|数据|账号|Pro/)
+          expect(zh).toMatch(/设置|重点本|找|数据|账号|Pro/)
         }
       }
     }

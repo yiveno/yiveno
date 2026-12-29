@@ -207,6 +207,13 @@
   text-overflow: ellipsis;
 }
 
+/* 登出 remap 横幅：长句允许换行，避免 ellipsis 截断关键提示 */
+.recall-website-connect--remap .recall-website-connect-label {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+}
+
 .recall-website-connect-cta {
   flex: 0 0 auto;
   margin: 0;

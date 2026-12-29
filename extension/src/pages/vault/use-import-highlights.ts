@@ -5,6 +5,7 @@ import { commitLocalMemoryBackupImport } from '@/application/import/commit-local
 import { previewImport } from '@/application/import/import-preview'
 import { previewLocalMemoryBackup } from '@/application/import/preview-local-memory-envelope'
 import type { MessageKey } from '@/core/i18n/message-keys'
+import { t } from '@/infrastructure/i18n/t'
 import type {
   ImportPreviewResult,
   ImportReport,
@@ -257,7 +258,7 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
   }
 
   const detectedFormatLabel = computed(() =>
-    formatDetectedFormatsLabel(parseAccumulator.value.detectedFormats)
+    formatDetectedFormatsLabel(parseAccumulator.value.detectedFormats, t)
   )
 
   return {

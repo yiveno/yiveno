@@ -1010,7 +1010,8 @@ function attachEnvironmentFollowUpIfNeeded(
   const suggestions = specs.map(spec => ({
     id: spec.id,
     label: t(spec.labelKey),
-    value: spec.value
+    // 填入线索走 valueKey（en 小写 surface；zh 中文线索）
+    value: t(spec.valueKey)
   }))
   input.trace('info', '环境芯片：已挂弱芯片', {
     ids: suggestions.map(item => item.id),

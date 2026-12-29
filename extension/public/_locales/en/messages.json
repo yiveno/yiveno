@@ -141,7 +141,7 @@
     }
   },
   "selection_toolbar_save_ritual_failed": {
-    "message": "Not saved · Retry"
+    "message": "Not saved — try again"
   },
   "region_capture_hint": {
     "message": "Drag to frame what to save. Esc to cancel."
@@ -209,7 +209,7 @@
     }
   },
   "omnibox_lookup_failed": {
-    "message": "Couldn't look that up just now — try again, or open Vault"
+    "message": "Couldn't look that up just now — try again, or open the Side Panel"
   },
   "selection_toolbar_capture_echo_open_aria": {
     "message": "Open the related saved item"
@@ -369,7 +369,7 @@
     "message": "You were signed out here. Highlights were synced to the cloud, and your vault stayed on this device."
   },
   "sidepanel_sign_out_remap_flush_failed": {
-    "message": "You were signed out here. Sync failed — highlights stayed only on this device (not in the cloud). Export a backup if you need one."
+    "message": "Signed out. Sync failed—highlights are only on this device. Export a backup."
   },
   "sidepanel_sign_out_remap_export": {
     "message": "Export backup"
@@ -407,9 +407,6 @@
   "popup_vault_unknown_title": {
     "message": "Checking your vault…"
   },
-  "popup_vault_unknown_body": {
-    "message": "Hang on—looking at what’s in your vault."
-  },
   "sidepanel_banner_more_hints": {
     "message": "More ($1)",
     "placeholders": {
@@ -435,16 +432,16 @@
     "message": "Good morning"
   },
   "popup_greeting_afternoon": {
-    "message": "Good afternoon"
+    "message": "Hi"
   },
   "popup_greeting_evening": {
     "message": "Good evening"
   },
   "popup_greeting_night": {
-    "message": "Good night"
+    "message": "Hi"
   },
   "popup_greeting_morning_named": {
-    "message": "Hi $NAME$, how's your day going?",
+    "message": "Good morning, $NAME$",
     "placeholders": {
       "NAME": {
         "content": "$1",
@@ -453,7 +450,7 @@
     }
   },
   "popup_greeting_afternoon_named": {
-    "message": "Hi $NAME$, how's your day going?",
+    "message": "Hi $NAME$",
     "placeholders": {
       "NAME": {
         "content": "$1",
@@ -462,7 +459,7 @@
     }
   },
   "popup_greeting_evening_named": {
-    "message": "Hi $NAME$, how's your day going?",
+    "message": "Good evening, $NAME$",
     "placeholders": {
       "NAME": {
         "content": "$1",
@@ -471,7 +468,7 @@
     }
   },
   "popup_greeting_night_named": {
-    "message": "Hi $NAME$, how's your day going?",
+    "message": "Hi $NAME$",
     "placeholders": {
       "NAME": {
         "content": "$1",
@@ -560,9 +557,6 @@
         "example": "history"
       }
     }
-  },
-  "popup_thread_title_label": {
-    "message": "This find"
   },
   "popup_thread_title_aria": {
     "message": "This find: $1",
@@ -686,12 +680,6 @@
   },
   "sidepanel_voice_permission_dismiss": {
     "message": "Dismiss"
-  },
-  "sidepanel_scroll_to_top": {
-    "message": "Jump to top"
-  },
-  "sidepanel_scroll_to_bottom": {
-    "message": "Jump to bottom"
   },
   "sidepanel_clue_too_long": {
     "message": "That clue is too long — keep it under $1 characters.",
@@ -1019,7 +1007,7 @@
     "message": "Hey — got something you saved that you want me to find? Just say what you remember."
   },
   "popup_reply_l0_greeting_2": {
-    "message": "Hi there. Drop a clue about what you saved and I'll dig it up."
+    "message": "Drop a clue about what you saved and I'll help look for it."
   },
   "popup_reply_l0_greeting_3": {
     "message": "Hello! Tell me a bit about the thing you saved — topic, when, whatever sticks."
@@ -1046,16 +1034,16 @@
     "message": "Open Settings → Account to manage Pro. Want help finding something you saved?"
   },
   "popup_reply_l0_action_vault_1": {
-    "message": "Open Vault from the extension to browse what you've saved. Or describe what you remember and I'll find it."
+    "message": "I don't delete items here. Open Vault to manage them, or tell me what you're looking for."
   },
   "popup_reply_l0_action_vault_2": {
-    "message": "Vault is the place to browse everything you've saved. Got a clue for me to find something?"
+    "message": "Open Vault to browse on your own. Or drop a clue and I'll help look."
   },
   "popup_reply_l0_action_delete_refused_1": {
-    "message": "I never delete anything. Open Vault if you need to manage items, or tell me what you want to find."
+    "message": "I don't delete items here. Open Vault to manage them, or tell me what you're looking for."
   },
   "popup_reply_l0_action_delete_refused_2": {
-    "message": "I never delete anything. You can manage items in Vault, or give me a find clue."
+    "message": "I don't delete items here. You can manage them in Vault, or give me a find clue."
   },
   "popup_session_status_continuing": {
     "message": "Still refining this find — not a new one."
@@ -1122,9 +1110,6 @@
         "example": "3 weeks ago"
       }
     }
-  },
-  "recall_card_saved_just_now": {
-    "message": "Just saved"
   },
   "recall_card_match_reason_aria": {
     "message": "Why this fits: $reason$",
@@ -1276,7 +1261,7 @@
     "message": "Sign out this device?"
   },
   "settings_account_devices_revoke_confirm_body": {
-    "message": "That device will need to sign in again. Saved items on that device stay local."
+    "message": "That device will need to sign in again. Saved items on that device stay on that device."
   },
   "settings_account_devices_load_failed": {
     "message": "Couldn’t load devices. Try again."
@@ -1525,7 +1510,7 @@
     "message": "Couldn’t restore that backup. Try again."
   },
   "error_local_import_quota_exceeded": {
-    "message": "Not enough local storage — restore stopped (not swallowed). Free space and try again."
+    "message": "Not enough local storage—restore stopped so nothing was lost. Free some space and try again."
   },
   "settings_data_clear_disabled_vault_empty": {
     "message": "Nothing to clear — your vault is empty."
@@ -1616,7 +1601,7 @@
     "message": "How long finds took"
   },
   "settings_dual_thread_learning_timing_samples": {
-    "message": "Finds with a timing: $1",
+    "message": "Timed finds: $1",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -1661,7 +1646,7 @@
     "message": "Couldn’t clear local finding adaptation records. Try again."
   },
   "settings_privacy_banner_title": {
-    "message": "We value your privacy"
+    "message": "Local by default. You control cloud AI and sync."
   },
   "settings_privacy_banner_learn_more": {
     "message": "Learn more"
@@ -1677,7 +1662,7 @@
     "message": "Couldn't sync the MCP switch to the cloud. Local setting still saved—try again when you're online."
   },
   "settings_privacy_sync_confirm": {
-    "message": "Turning on cloud sync aligns highlights on this device with your Yiveno cloud account, syncing local highlights, your written preferences, and bookmark notes with full bookmark URLs (including query strings) as needed. When you confirm the current privacy notice, images saved with your highlights may also be stored in Yiveno cloud storage as separate files (not the text database), using presigned URLs. Bookmark entries themselves stay local from this browser."
+    "message": "Turning on cloud sync aligns highlights on this device with your Yiveno cloud account, syncing local highlights, your written preferences, and bookmark notes with full bookmark URLs (including query strings) as needed. When you confirm the current privacy notice, images saved with your highlights may also be stored in Yiveno cloud storage as separate files (not the text database). Bookmark entries themselves stay local from this browser."
   },
   "settings_sync_asset_preference_merge_blocked": {
     "message": "Your written preferences on this device and in the cloud are both long, so they can't be combined yet (over 20,000 characters). Highlight sync still works. Shorten either copy, then sync again."
@@ -1724,10 +1709,10 @@
     }
   },
   "settings_privacy_delete_cloud": {
-    "message": "Delete cloud memories"
+    "message": "Delete cloud data"
   },
   "settings_privacy_delete_cloud_confirm": {
-    "message": "This permanently deletes cloud memories and backups (not recoverable from backup). Local data stays by default. Continue?"
+    "message": "This permanently deletes cloud data and backups (not recoverable from backup). Local data stays by default. Continue?"
   },
   "settings_privacy_delete_cloud_done": {
     "message": "Cloud copies deleted; sync is off"
@@ -1736,11 +1721,11 @@
     "message": "Delete account"
   },
   "settings_privacy_delete_account_hint": {
-    "message": "Closes this account and deletes cloud and local memories for this identity.",
+    "message": "Closes this account and deletes cloud and local data for this identity.",
     "description": "UI string"
   },
   "settings_privacy_delete_account_confirm": {
-    "message": "This permanently deletes your account (cloud memories, login identity, and this account’s local memories). It cannot be undone. To sign out only, use Account. Continue?"
+    "message": "This permanently deletes your account (cloud data, login identity, and this account’s local data). It cannot be undone. To sign out only, use Account. Continue?"
   },
   "settings_privacy_delete_account_done": {
     "message": "Account deleted"
@@ -1788,7 +1773,7 @@
     "message": "Turn on AI features first."
   },
   "settings_content_extract_beyond_scan_cap_status": {
-    "message": "Your vault is large: the last summarize scan continued past the first 5,000 highlights so older summaries weren’t skipped."
+    "message": "Large collection detected: older highlights are still included in summary updates."
   },
   "vault_extracted_badge": {
     "message": "Summarized"
@@ -1846,7 +1831,7 @@
     "message": "Opening…"
   },
   "settings_account_sign_in_hint": {
-    "message": "Not signed in. Sign in to manage sync and cloud memories.",
+    "message": "Not signed in. Sign in to manage sync and cloud data.",
     "description": "UI string"
   },
   "account_identity_aria_free": {
@@ -2042,7 +2027,7 @@
     "message": "Couldn’t check for local saves to import. Try again."
   },
   "settings_sync_toggle": {
-    "message": "Sync memories to the cloud"
+    "message": "Sync highlights to the cloud"
   },
   "settings_sync_now": {
     "message": "Sync now"
@@ -2321,7 +2306,7 @@
     "message": "No matches"
   },
   "vault_search_no_results_body": {
-    "message": "Try different keywords. Your vault itself isn't empty."
+    "message": "Try different keywords. There's still more in Vault—just nothing matched this time."
   },
   "vault_loading": {
     "message": "Loading…"
@@ -2396,19 +2381,11 @@
     "message": "Delete selected items?"
   },
   "vault_batch_delete_confirm_body": {
-    "message": "Delete $total$ items ($excerpts$ highlights, $bookmarks$ bookmarks)? You will not be able to find them afterward.",
+    "message": "Delete $total$ highlights? You won't be able to find them afterward.",
     "placeholders": {
       "total": {
         "content": "$1",
         "example": "5"
-      },
-      "excerpts": {
-        "content": "$2",
-        "example": "3"
-      },
-      "bookmarks": {
-        "content": "$3",
-        "example": "2"
       }
     }
   },
@@ -2483,7 +2460,7 @@
     "message": "Retry Auto-add"
   },
   "vault_bookmark_sync_off": {
-    "message": "Auto-add Chrome bookmarks is off. Turn it on in Settings → Capture, then try again."
+    "message": "Auto-add Chrome bookmarks is off. Turn it on above or in Settings → Save & sources."
   },
   "vault_bookmark_sync_capsule_last_synced": {
     "message": "Last synced $TIME$",
@@ -2504,7 +2481,7 @@
     "message": "Syncing"
   },
   "vault_bookmark_unsynced": {
-    "message": "Not in memory"
+    "message": "Not indexed yet"
   },
   "vault_bookmark_title_open_aria": {
     "message": "Open original page: $1",
@@ -2649,7 +2626,7 @@
     "message": "$1 expired on the remote host."
   },
   "vault_excerpt_media_repair_summary_auth": {
-    "message": "$1 need a signed-in session on the source site."
+    "message": "$1 need a signed-in session on the source site before they can be saved."
   },
   "settings_data_group_media": {
     "message": "On-device images"
@@ -2683,7 +2660,7 @@
     "message": "Couldn’t clear page previews. Try again."
   },
   "settings_privacy_export_media_note": {
-    "message": "Backup JSON does not include image binaries—repair images in Vault after restore.",
+    "message": "JSON backups don't include saved images—you can re-save them in Vault after restoring.",
     "description": "UI string"
   },
   "detail_title": {
@@ -2705,7 +2682,7 @@
     "message": "Open it again from a Find result."
   },
   "detail_not_found_title": {
-    "message": "Memory not found"
+    "message": "Item not found"
   },
   "detail_not_found_body": {
     "message": "It may have been deleted, or it belongs to another profile."
@@ -2732,7 +2709,7 @@
     "message": "This item can’t be shown here"
   },
   "detail_wrong_type_body": {
-    "message": "This memory type isn’t supported on this page. Open it again from your vault."
+    "message": "This item type isn’t supported on this page. Open it again from Vault."
   },
   "detail_open_bookmark": {
     "message": "Bookmark"
@@ -2912,7 +2889,7 @@
     "message": "Too many images in this highlight to save"
   },
   "error_memory_not_found": {
-    "message": "This memory was not found. It may have been deleted."
+    "message": "Item not found. It may have been deleted."
   },
   "error_memory_note_too_long": {
     "message": "That note is too long. Shorten it, then save."
@@ -2921,7 +2898,7 @@
     "message": "Couldn’t finish that. Try again."
   },
   "error_capture_unsavable_page": {
-    "message": "Can't save a selection from this page. Try on a regular webpage."
+    "message": "Can't save from this page. Try on a regular webpage."
   },
   "error_capture_empty_selection": {
     "message": "Selection is empty. Select text again, then save."
@@ -3022,10 +2999,10 @@
     "message": "There’s nothing here yet. Start with the Getting Started guide—turn on Auto-add Chrome bookmarks or save a demo line."
   },
   "popup_first_data_title": {
-    "message": "Nice work"
+    "message": "First highlight saved."
   },
   "popup_first_data_body": {
-    "message": "Your first memories are in. Ask me whenever you want to find something."
+    "message": "Come back anytime and describe what you remember."
   },
   "popup_open_bookmark_settings": {
     "message": "Bookmarks"
@@ -3592,9 +3569,6 @@
       }
     }
   },
-  "framing_p4_confident": {
-    "message": "This looks like a good place to start."
-  },
   "framing_p4_weak": {
     "message": "These might be related — nothing here is strong enough to pin down yet."
   },
@@ -3706,13 +3680,7 @@
     "message": "bookmark"
   },
   "framing_object_generic": {
-    "message": "$1",
-    "placeholders": {
-      "type": {
-        "content": "$1",
-        "example": "video"
-      }
-    }
+    "message": "item"
   },
   "type_label_bookmark": {
     "message": "Bookmark"
@@ -3817,7 +3785,7 @@
     "message": "Also: Auto-add Chrome bookmarks is off, so bookmark content isn’t findable right now. Please "
   },
   "popup_miss_bookmarks_not_imported_suffix": {
-    "message": " first, then come back and find it."
+    "message": " first, then try again."
   },
   "popup_miss_bookmarks_importing": {
     "message": "Also: we’re still auto-adding your Chrome bookmarks. Try again once the first Auto-add finishes."
@@ -4543,7 +4511,7 @@
     "message": "Couldn't finish that find. Open the side panel — your clue is ready to edit."
   },
   "voice_recall_notification_mic_grant_guide": {
-    "message": "Allow the mic in the side panel (Alt+Shift+Y or the toolbar icon), then try again"
+    "message": "Open the Yiveno side panel from the toolbar to allow the mic, then try again."
   },
   "voice_recall_notification_candidates_ready": {
     "message": "Possible match ready — open the side panel to review"
@@ -4796,7 +4764,7 @@
     "message": "Collapse"
   },
   "import_unbox_fail_drawer_title": {
-    "message": "Not imported (original file kept—nothing silent)"
+    "message": "Not imported (your original file wasn't changed)"
   },
   "import_unbox_fail_tag_aria": {
     "message": "View items that couldn’t be imported"
@@ -4892,7 +4860,7 @@
     "message": "Title"
   },
   "manual_excerpt_title_field_placeholder": {
-    "message": "Write one, or generate with sparkles"
+    "message": "Write one, or generate a title"
   },
   "manual_excerpt_generate_title": {
     "message": "Generate title"
@@ -5048,7 +5016,7 @@
     "message": "For example: meeting notes, a book, or a link"
   },
   "manual_excerpt_hint": {
-    "message": "Once saved, you can find it later by the details you remember."
+    "message": "Once saved, Yiveno helps you find it later from details you remember."
   },
   "manual_excerpt_limit": {
     "message": "Only the first 10,000 characters can be kept here."
@@ -5130,7 +5098,7 @@
     "message": "$1 · $2"
   },
   "settings_personalization_write_placeholder": {
-    "message": "Example: I follow retrieval and local-first tools. I often read Ars Technica and HN. I prefer short answers with concrete links."
+    "message": "Example: I care about organizing information and local-first tools. I often read Ars Technica and HN. I prefer short answers with original links."
   },
   "settings_personalization_copy_instruction": {
     "message": "Copy"
@@ -5279,7 +5247,7 @@
     "message": "Import from AI"
   },
   "settings_personalization_import_modal_desc": {
-    "message": "Copy the export instruction, send it to an AI you already use, then paste the reply into your preference note. Understanding chips are extracted automatically after it saves."
+    "message": "Copy the export instruction, send it to an AI you already use, then paste the reply into your preference note. Preference items are extracted automatically after saving."
   },
   "settings_personalization_save_status_saving": {
     "message": "Saving…"
@@ -5330,7 +5298,7 @@
     "message": "AI is off. Turn it on in Settings to use this."
   },
   "settings_personalization_auto_extract_added": {
-    "message": "Added $1 understanding chips."
+    "message": "Added $1 preference items."
   },
   "settings_personalization_optimize_quota_hint": {
     "message": "Counted as 1 AI use"
@@ -5471,7 +5439,7 @@
     "message": "Confirm highlight image sync"
   },
   "settings_sync_image_privacy_body": {
-    "message": "Saved highlight images are not uploading yet. Confirm below to store them in your cloud vault as separate files (presigned URLs). "
+    "message": "Saved highlight images are not uploading yet. Confirm below to store them in your cloud vault as separate files. "
   },
   "settings_sync_image_privacy_confirm": {
     "message": "Confirm image sync"
@@ -5888,5 +5856,119 @@
   },
   "settings_help_region_note": {
     "message": "Currently available in the US and Canada (excluding Quebec). Not available in Mainland China."
+  },
+  "getting_started_sample_clue_article_about": {
+    "message": "That article about $1",
+    "placeholders": {
+      "1": {
+        "content": "$1",
+        "example": "AI agents"
+      }
+    }
+  },
+  "getting_started_sample_clue_saved_about": {
+    "message": "Something I saved about $1",
+    "placeholders": {
+      "1": {
+        "content": "$1",
+        "example": "AI agents"
+      }
+    }
+  },
+  "getting_started_sample_clue_wanted_to_read": {
+    "message": "Something I wanted to read about $1",
+    "placeholders": {
+      "1": {
+        "content": "$1",
+        "example": "AI agents"
+      }
+    }
+  },
+  "import_fail_reason_binary": {
+    "message": "Non-text files aren't supported"
+  },
+  "import_fail_reason_parse_error": {
+    "message": "Couldn't parse this file"
+  },
+  "import_fail_reason_skipped": {
+    "message": "Skipped $1 item(s)",
+    "placeholders": {
+      "1": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "import_fail_reason_unknown": {
+    "message": "Import issue"
+  },
+  "import_format_binary": {
+    "message": "Non-text file"
+  },
+  "import_format_local_memory_backup": {
+    "message": "Yiveno backup"
+  },
+  "import_format_plain_text": {
+    "message": "Plain text"
+  },
+  "import_format_unknown": {
+    "message": "Unknown format"
+  },
+  "popup_env_chip_just_opened_value": {
+    "message": "opened recently"
+  },
+  "popup_env_chip_just_saved_value": {
+    "message": "just saved"
+  },
+  "recall_echo_exclude_clue": {
+    "message": "not the $1",
+    "placeholders": {
+      "1": {
+        "content": "$1",
+        "example": "paper"
+      }
+    }
+  },
+  "recall_page_context_only_domain": {
+    "message": "Only $1",
+    "placeholders": {
+      "1": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "sidepanel_empty_primary_highlight": {
+    "message": "Highlight your first passage"
+  },
+  "sidepanel_empty_primary_highlight_aria": {
+    "message": "Open Getting Started to save your first highlight"
+  },
+  "recall_page_context_with_domain": {
+    "message": "With $1",
+    "placeholders": {
+      "1": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "import_format_markdown": {
+    "message": "Markdown"
+  },
+  "import_format_json": {
+    "message": "JSON"
+  },
+  "import_format_csv": {
+    "message": "CSV"
+  },
+  "import_format_html": {
+    "message": "HTML"
+  },
+  "import_format_zip": {
+    "message": "ZIP archive"
+  },
+  "import_format_bookmark_html": {
+    "message": "Chrome bookmark HTML"
   }
 }

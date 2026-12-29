@@ -8,6 +8,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import type { ImportFailureEntry } from '@/application/import/import-types'
 import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
+import { t } from '@/infrastructure/i18n/t'
 import {
   formatImportUnboxFooterFailLabel,
   formatImportUnboxFailureLine,
@@ -179,7 +180,14 @@ const sampling = computed(() => resolveImportUnboxSampling(resultCount.value))
 function localizeFailReason(reason: string): string {
   if (reason === 'empty') return props.labels.failReasonEmptyName
   if (reason === 'too_large') return props.labels.failReasonTooLargeName
-  return reason
+  if (reason === 'parse_error') return t('import_fail_reason_parse_error')
+  if (reason === 'binary') return t('import_fail_reason_binary')
+  const skippedMatch = /^skipped:(\d+)$/u.exec(reason)
+  if (skippedMatch) {
+    return t('import_fail_reason_skipped', [skippedMatch[1] ?? '0'])
+  }
+  // 未知枚举走兜底，不直出原值
+  return t('import_fail_reason_unknown')
 }
 
 const failureItems = computed<ImportUnboxFailureItem[]>(() => {

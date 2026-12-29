@@ -9,6 +9,7 @@ import { ensureTrialToken } from '@/infrastructure/auth/ensure-trial-token'
 import { requestGettingStartedClueSamples } from '@/infrastructure/ai/gs-clue-samples-api-client'
 import { WorkerApiError } from '@/infrastructure/ai/worker-api-error'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
+import { t } from '@/infrastructure/i18n/t'
 import { FetchFailureError } from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
@@ -79,7 +80,7 @@ function templateCluesFromNodes(
   nodes: readonly BookmarkVaultIndexNode[],
   fallbackClue: string
 ): string[] {
-  const samples = resolveGettingStartedSampleSuggestions(nodes, fallbackClue)
+  const samples = resolveGettingStartedSampleSuggestions(nodes, fallbackClue, t)
   return samples.map(sample => sample.clue).filter(Boolean)
 }
 

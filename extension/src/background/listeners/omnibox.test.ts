@@ -122,9 +122,6 @@ describe('omnibox listeners', () => {
           if (key === 'explain_field_short_title') {
             return 'title'
           }
-          if (key === 'recall_card_saved_just_now') {
-            return 'Just saved'
-          }
           if (key === 'recall_card_saved') {
             const arg = Array.isArray(substitutions) ? substitutions[0] : substitutions
             return `Saved ${String(arg ?? '')}`

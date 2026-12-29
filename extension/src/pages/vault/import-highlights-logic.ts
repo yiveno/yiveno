@@ -3,6 +3,8 @@ import type {
   ImportPreviewResult,
   ImportReport
 } from '@/application/import/import-types'
+import type { MessageKey } from '@/core/i18n/message-keys'
+import type { TranslateFn } from '@/core/i18n/translate'
 import type {
   ImportCandidate,
   ImportParseResult,
@@ -122,11 +124,35 @@ export function resolvePhaseAfterFiles(
   return { phase: 'preview' }
 }
 
-export function formatDetectedFormatsLabel(formats: readonly string[]): string {
+const IMPORT_FORMAT_MESSAGE_KEYS: Record<string, MessageKey> = {
+  plain_text: 'import_format_plain_text',
+  local_memory_backup: 'import_format_local_memory_backup',
+  binary: 'import_format_binary',
+  markdown: 'import_format_markdown',
+  json: 'import_format_json',
+  csv: 'import_format_csv',
+  html: 'import_format_html',
+  zip: 'import_format_zip',
+  bookmark_html: 'import_format_bookmark_html'
+}
+
+/** 识别格式枚举 → i18n 键；未知走 import_format_unknown。 */
+export function importFormatMessageKey(format: string): MessageKey {
+  return IMPORT_FORMAT_MESSAGE_KEYS[format] ?? 'import_format_unknown'
+}
+
+/**
+ * 将检测到的格式枚举映射为用户可见标签（经 translate）。
+ * 空列表 → 纯文本兜底标签。
+ */
+export function formatDetectedFormatsLabel(
+  formats: readonly string[],
+  translate: TranslateFn
+): string {
   if (formats.length === 0) {
-    return 'plain_text'
+    return translate('import_format_plain_text')
   }
-  return formats.join(', ')
+  return formats.map(format => translate(importFormatMessageKey(format))).join(', ')
 }
 
 export type SkippedReasonCounts = Partial<Record<ImportSkipReason, number>>

@@ -24,7 +24,7 @@ async function notifyRestrictedPageCaptureBlocked(): Promise<void> {
   try {
     await chrome.notifications.create(`yiveno-capture-unsavable-${Date.now()}`, {
       type: 'basic',
-      iconUrl: 'icons/icon128.png',
+      iconUrl: 'images/icon128.png',
       title: t('app_name'),
       message: t('error_capture_unsavable_page')
     })

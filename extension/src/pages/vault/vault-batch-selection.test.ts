@@ -96,7 +96,7 @@ describe('vault-batch-selection', () => {
         idToKind
       )
       expect(composition).toEqual({ total: 3, excerpts: 2, bookmarks: 1 })
-      expect(vaultBatchDeleteConfirmPlaceholders(composition)).toEqual(['3', '2', '1'])
+      expect(vaultBatchDeleteConfirmPlaceholders(composition)).toEqual(['3'])
     })
   })
 })

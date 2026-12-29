@@ -23,19 +23,25 @@ describe('getTimeOfDayGreeting', () => {
     )
   })
 
-  it('有称呼时带入问候（全时段统一朋友式）', () => {
+  it("有称呼时按时段分化（深夜不问 how's your day）", () => {
     expect(
       getTimeOfDayGreeting(testTranslateEn, {
         preferredName: 'Alex',
         now: new Date(2026, 0, 1, 19, 0)
       })
-    ).toBe("Hi Alex, how's your day going?")
+    ).toBe('Good evening, Alex')
     expect(
       getTimeOfDayGreeting(testTranslateEn, {
         preferredName: 'Alex',
         now: new Date(2026, 0, 1, 8, 0)
       })
-    ).toBe("Hi Alex, how's your day going?")
+    ).toBe('Good morning, Alex')
+    expect(
+      getTimeOfDayGreeting(testTranslateEn, {
+        preferredName: 'Alex',
+        now: new Date(2026, 0, 1, 23, 0)
+      })
+    ).toBe('Hi Alex')
   })
 
   it('空白称呼视为无名（不走带名文案）', () => {

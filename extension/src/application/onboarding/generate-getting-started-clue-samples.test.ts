@@ -43,6 +43,24 @@ vi.mock('@/infrastructure/storage/gs-clue-samples-storage', async () => {
   }
 })
 
+vi.mock('@/infrastructure/i18n/t', () => ({
+  t: (key: string, substitutions?: string | string[]) => {
+    const title = Array.isArray(substitutions) ? substitutions[0] : substitutions
+    switch (key) {
+      case 'getting_started_sample_clue_article_about':
+        return `That article about ${title ?? ''}`
+      case 'getting_started_sample_clue_saved_about':
+        return `Something I saved about ${title ?? ''}`
+      case 'getting_started_sample_clue_wanted_to_read':
+        return `Something I wanted to read about ${title ?? ''}`
+      case 'getting_started_sample_clue_fallback':
+        return 'something I bookmarked'
+      default:
+        return key
+    }
+  }
+}))
+
 import { generateGettingStartedClueSamples } from '@/application/onboarding/generate-getting-started-clue-samples'
 import type { BookmarkVaultIndexNode } from '@/core/memory/bookmark-vault-index'
 

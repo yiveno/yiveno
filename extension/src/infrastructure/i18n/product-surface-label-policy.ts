@@ -3,7 +3,7 @@
  *
  * ## 工程概念 → 用户叫法（映射表）
  * - Recall → Find / 找东西
- * - Vault → vault / 金库
+ * - Vault → vault / 重点本
  * - Dreaming → 去名词化：页面名 Daily review / 每日回顾；后台整理主语用 Yiveno（不造第二人格名）
  * - Embedding / Token / Index → 用户面不出现
  * - Quota → allowance（计数）/ limit（触顶）；zh 额度 / 上限；禁 quota / 配额
@@ -12,7 +12,7 @@
  * - Proposition → note / insight；小结（可数）
  * - Weak match → possibly related / 可能相关
  * - Follow → Auto-add Chrome bookmarks；zh 自动收录 Chrome 书签
- * - Memory 三层：容器 Vault/金库；数据对象 saved items/已存内容；仅品牌叙事保留「记忆」
+ * - Memory 三层：容器 Vault/重点本；数据对象 saved items/已存内容；仅品牌叙事保留「记忆」
  * - Sync 机制词 → 只说同步结果
  *
  * ## 分层

@@ -1,8 +1,9 @@
 /**
- * 理解回声纠错 → 稳定英文 refine 短句（走现有 parser / merge，不新开 message type）。
- * 本切片：时间/类型 Replace；内容词 Exclude（`not the …`）。
+ * 理解回声纠错 → refine 短句（走现有 parser / merge，不新开 message type）。
+ * 本切片：时间/类型 Replace；内容词 Exclude（i18n `not the …` / 「不是…」）。
  */
 
+import type { TranslateFn } from '@/core/i18n/translate'
 import {
   RECALL_OBJECT_TYPE_CANONICAL_SURFACES,
   type RecallRelativeTimeLabel
@@ -54,12 +55,13 @@ export function synthesizeEchoObjectTypeReplaceClue(nextType: RecallObjectType):
 
 /**
  * 丢掉某内容词：写成明确排除跨度，进 excludeContentTerms，并与正词冲突消解。
- * @see exclude-content-terms `not the …`
+ * @see exclude-content-terms `not the …` / 中文排除表面
  */
-export function synthesizeEchoContentTermExcludeClue(term: string): string {
+export function synthesizeEchoContentTermExcludeClue(term: string, translate: TranslateFn): string {
   const trimmed = term.trim()
   if (!trimmed) {
     return ''
   }
-  return `not the ${trimmed}`
+  // zh「不是$1那个」对齐 exclude-content-terms 既有表面
+  return translate('recall_echo_exclude_clue', [trimmed])
 }

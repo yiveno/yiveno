@@ -77,13 +77,13 @@ export function countVaultBatchSelectionByKind(
 }
 
 /**
- * 删除确认正文占位：总数、摘录数、书签数（供 i18n 插值）。
+ * 删除确认正文占位：仅总数（批量模式不能勾书签，$bookmarks$ 恒 0）。
  * total=0 时调用方不应打开确认框。
  */
 export function vaultBatchDeleteConfirmPlaceholders(
   composition: VaultBatchDeleteComposition
-): [string, string, string] {
-  return [String(composition.total), String(composition.excerpts), String(composition.bookmarks)]
+): [string] {
+  return [String(composition.total)]
 }
 
 /** 当前视图可见可选项是否已全部勾上。 */

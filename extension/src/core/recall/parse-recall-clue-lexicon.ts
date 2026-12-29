@@ -357,7 +357,11 @@ export const RECALL_NOTE_HINT_LEXICON: RecallLexiconEntry<'note'>[] = [
   { surface: 'note', value: 'note' },
 
   // 中文 surface（刻意不加裸「笔记」，避免误伤「笔记本」）
-  // 「附注」= 产品术语表正式叫法；须能点亮 noteHint（rules_fallback 实证缺口）
+  // 「批注」= 产品术语表正式叫法；「附注/备注」保留作口语别名以点亮 noteHint
+  { surface: '加了批注', value: 'note' },
+  { surface: '写了批注', value: 'note' },
+  { surface: '我的批注', value: 'note' },
+  { surface: '批注', value: 'note' },
   { surface: '加了附注', value: 'note' },
   { surface: '写了附注', value: 'note' },
   { surface: '我的附注', value: 'note' },
@@ -366,7 +370,6 @@ export const RECALL_NOTE_HINT_LEXICON: RecallLexiconEntry<'note'>[] = [
   { surface: '做的笔记', value: 'note' },
   { surface: '记笔记', value: 'note' },
   { surface: '备注', value: 'note' },
-  { surface: '批注', value: 'note' },
   { surface: '我写的', value: 'note' },
   { surface: '我记的', value: 'note' }
 ]

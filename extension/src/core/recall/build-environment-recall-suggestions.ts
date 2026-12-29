@@ -3,15 +3,18 @@
  * 与 LLM 芯片同屏时由上层隐藏本列表（不抢主）。
  * 禁止 site/quote/note/type 固定银行。
  * 「当前站」已迁 composer 页上下文开关（boost/restrict）；不再以追问芯片把 host 塞进 clue。
+ * 显示文案与填入线索分键；application 层分别 t()。
  */
 
-/** 环境芯片规格（label 由 UI/application 经 t(labelKey) 解析）。 */
+import type { MessageKey } from '@/core/i18n/message-keys'
+
+/** 环境芯片规格（label / value 均由 UI/application 经 t() 解析）。 */
 export type EnvironmentRecallSuggestionSpec = {
   id: string
-  /** i18n message key */
-  labelKey: 'popup_env_chip_just_saved' | 'popup_env_chip_just_opened'
-  /** 点击填入 composer 的稳定英文 value */
-  value: string
+  /** 芯片显示文案 */
+  labelKey: MessageKey
+  /** 填入 composer 的线索文案（en 小写 surface 对齐 lexicon） */
+  valueKey: MessageKey
 }
 
 export type BuildEnvironmentRecallSuggestionsInput = {
@@ -42,7 +45,7 @@ export function buildEnvironmentRecallSuggestions(
     out.push({
       id: 'env-just-saved',
       labelKey: 'popup_env_chip_just_saved',
-      value: 'just saved'
+      valueKey: 'popup_env_chip_just_saved_value'
     })
   }
 
@@ -50,7 +53,7 @@ export function buildEnvironmentRecallSuggestions(
     out.push({
       id: 'env-just-opened',
       labelKey: 'popup_env_chip_just_opened',
-      value: 'opened recently'
+      valueKey: 'popup_env_chip_just_opened_value'
     })
   }
 
