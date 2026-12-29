@@ -1,12 +1,11 @@
 <script setup lang="ts">
 /**
  * 摘录/书签共用附注时间轴（antd Timeline 形态）：左时间、中圆点竖线、右正文。
- * 展开收起为末端折叠节点；新增墨迹进场；点正文内联编辑（失焦保存 / Esc 取消）；
- * 删除在数据行尾走破坏性确认（icon+文案；Lucide delete_key）。
+ * 展开收起为末端折叠节点；新增墨迹进场；点正文内联编辑（失焦保存退出 / Esc 取消）；
+ * 删除在数据行尾纯 icon（delete_key）对齐首行，点击走破坏性确认弹窗。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-import AppButton from '@/ui/AppButton.vue'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppConfirmModal from '@/ui/AppConfirmModal.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
@@ -881,8 +880,8 @@ async function saveInlineEdit(): Promise<void> {
       })
       return
     }
-    // 先退出内联，让展示态 slot 挂上通道，再触发微确认
-    cancelInlineEdit()
+    // force：editSaving 仍为 true 时也须退出，否则失焦保存后卡在编辑框
+    cancelInlineEdit({ force: true })
     await loadEntries({ silent: true })
     triggerBodyFade(entryId)
     await nextTick()
@@ -1352,9 +1351,8 @@ function foldAriaLabel(): string {
                       :channel="`detail:note-edit:${entry.id}`"
                       size="16px"
                     />
-                    <AppButton
+                    <AppIconButton
                       type="button"
-                      variant="outlined"
                       tone="danger"
                       class="detail-note-delete"
                       data-testid="detail-note-delete"
@@ -1364,8 +1362,7 @@ function foldAriaLabel(): string {
                       @click="openDeleteConfirm(entry.id)"
                     >
                       <AppIcon name="delete_key" size="16px" />
-                      {{ t('detail_note_delete_confirm_aria') }}
-                    </AppButton>
+                    </AppIconButton>
                   </div>
                 </div>
               </div>
@@ -1721,20 +1718,20 @@ function foldAriaLabel(): string {
 
 .detail-note-edit-mc {
   flex-shrink: 0;
-  margin-block-start: calc(
-    (var(--text-body) * var(--leading-relaxed) - var(--mc-slot-size, 20px)) / 2
-  );
 }
 
 /*
- * 行尾操作：微确认槽 + 删除（icon+文案）；预留流内宽度防正文跳；
+ * 行尾操作：微确认槽 + 纯 icon 删除；热区 28 与正文首行光学对齐；
  * 有 hover 时默认淡出，hover/focus-within 显现。
  */
 .detail-note-item-actions {
+  --detail-note-action-size: 28px;
+  --app-icon-button-size: var(--detail-note-action-size);
+
   display: flex;
   flex-shrink: 0;
-  flex-direction: column;
-  align-items: stretch;
+  flex-direction: row;
+  align-items: center;
   gap: var(--space-2xs);
   margin-block-start: calc(
     (var(--text-body) * var(--leading-relaxed) - var(--detail-note-action-size)) / 2

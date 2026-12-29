@@ -317,7 +317,7 @@ describe('DetailNoteTimeline 行为', () => {
     expect(m.root.querySelector('#detail-note-body-e1')?.textContent?.trim()).toBe('keep me')
   })
 
-  it('内联编辑：失焦自动保存并走微确认通道', async () => {
+  it('内联编辑：失焦自动保存后退出编辑框回文本态', async () => {
     listNoteEntriesMock.mockResolvedValue({
       ok: true,
       noteEntries: [entry({ id: 'e2', body: 'old', createdAt: '2026-12-18T10:00:00.000Z' })]
@@ -338,6 +338,11 @@ describe('DetailNoteTimeline 行为', () => {
         expect.objectContaining({ noteEntryId: 'e2', body: 'new body' })
       )
     })
+    await vi.waitFor(() => {
+      expect(m.root.querySelector('[data-testid="detail-note-inline-edit"]')).toBeNull()
+      expect(m.root.querySelector('#detail-note-body-e2')).toBeTruthy()
+    })
+    expect(SOURCE).toContain('cancelInlineEdit({ force: true })')
     expect(SOURCE).toContain('triggerMicroConfirm(`detail:note-edit:${entryId}`')
   })
 
@@ -501,7 +506,7 @@ describe('DetailNoteTimeline 行为', () => {
     expect(SOURCE).toContain('gap: var(--space-md)')
   })
 
-  it('展示态：弹窗仅新增；编辑点正文内联失焦保存；删除行尾 delete_key', () => {
+  it('展示态：弹窗仅新增；编辑点正文内联失焦保存；删除行尾纯 icon', () => {
     expect(SOURCE).toContain('DetailNoteFormModal')
     expect(SOURCE).toContain('openAddForm')
     expect(SOURCE).toContain('mode="add"')
@@ -510,6 +515,14 @@ describe('DetailNoteTimeline 行为', () => {
     expect(SOURCE).toContain('shouldIgnoreBodyActivate')
     expect(SOURCE).toContain('detail-note-item-actions')
     expect(SOURCE).toContain('name="delete_key"')
+    expect(SOURCE).toContain('data-testid="detail-note-delete"')
+    expect(SOURCE).toMatch(
+      /data-testid="detail-note-delete"[\s\S]{0,500}?<AppIcon name="delete_key" size="16px" \/>\s*<\/AppIconButton>/
+    )
+    expect(SOURCE).not.toMatch(
+      /data-testid="detail-note-delete"[\s\S]{0,500}?\{\{\s*t\('detail_note_delete_confirm_aria'\)/
+    )
+    expect(SOURCE).toContain(':confirm-label="t(\'detail_note_delete_confirm_aria\')"')
     expect(SOURCE).not.toContain('openEditForm')
     expect(SOURCE).not.toContain('detail-note-inline-save')
     expect(SOURCE).not.toContain('detail-note-compose')
