@@ -109,9 +109,11 @@ const fullSettings = {
   uiLocalePreference: 'system' as const,
   colorModePreference: 'system' as const,
   accentPreference: 'sage' as const,
+  interfaceAnimationPreference: 'system' as const,
   voiceRecallOpenEnabled: true,
   captureEchoEnabled: true,
-  voiceResultNotificationEnabled: true
+  voiceResultNotificationEnabled: true,
+  selectionAutoTitleEnabled: true
 }
 
 const hostedQuotaSnapshot = {
@@ -315,6 +317,23 @@ describe('settings-handler', () => {
     })
     expect(refreshClueLlmCompleterFromDevConfigMock).not.toHaveBeenCalled()
     expect(syncChromeBookmarkSyncListenersWithSyncSettingMock).not.toHaveBeenCalled()
+  })
+
+  it('界面动画 patch off → response.settings.interfaceAnimationPreference 为 off', async () => {
+    updateUserSettingsMock.mockResolvedValue({
+      ...fullSettings,
+      interfaceAnimationPreference: 'off'
+    })
+
+    const response = await handleUpdateUserSettings({ interfaceAnimationPreference: 'off' })
+    expect(response.ok).toBe(true)
+    if (!response.ok) {
+      return
+    }
+    expect(response.settings.interfaceAnimationPreference).toBe('off')
+    expect(updateUserSettingsMock).toHaveBeenCalledWith({
+      interfaceAnimationPreference: 'off'
+    })
   })
 
   it('置 true 未授权不持久化 true 且不挂闹钟', async () => {

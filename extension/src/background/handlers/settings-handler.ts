@@ -139,6 +139,9 @@ export async function handleUpdateUserSettings(
     if (parsed.accentPreference !== undefined) {
       patch.accentPreference = parsed.accentPreference
     }
+    if (parsed.interfaceAnimationPreference !== undefined) {
+      patch.interfaceAnimationPreference = parsed.interfaceAnimationPreference
+    }
     if (typeof parsed.contentExtractEnabled === 'boolean') {
       patch.contentExtractEnabled = parsed.contentExtractEnabled
     }
