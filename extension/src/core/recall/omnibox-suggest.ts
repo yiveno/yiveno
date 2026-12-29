@@ -39,7 +39,7 @@ export function formatOmniboxNoMatchSuggestionDescription(
 }
 
 /**
- * 有快跳命中时末行「换赛道」CTA：不满意当前邻域 → Side Panel 完整 Recall。
+ * 有快跳命中时末行换赛道 CTA（「以上都不是？试试 Yiveno」）→ 完整 Recall 接力。
  * 规则同无命中 CTA（有真实快捷键才括号展示）。
  */
 export function formatOmniboxSwitchTrackSuggestionDescription(

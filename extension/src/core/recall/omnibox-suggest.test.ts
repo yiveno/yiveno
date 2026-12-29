@@ -47,10 +47,10 @@ describe('omnibox-suggest', () => {
       'No quick match — try finding it in the Side Panel'
     )
     expect(formatOmniboxSwitchTrackSuggestionDescription('Alt+Shift+Y', testTranslateEn)).toBe(
-      'Not what you wanted? Open Side Panel (Alt+Shift+Y)'
+      'None of these? Try Yiveno (Alt+Shift+Y)'
     )
     expect(formatOmniboxSwitchTrackSuggestionDescription('', testTranslateEn)).toBe(
-      'Not what you wanted? Open Side Panel'
+      'None of these? Try Yiveno'
     )
   })
 
@@ -217,7 +217,7 @@ describe('omnibox-suggest', () => {
     expect(suggests[1]?.content).toContain('/omnibox-open.html?id=')
     expect(suggests[1]?.content).toContain(result.alsoPossible[0]!.item.id)
     expect(suggests[2]?.content).toMatch(/^yiveno-omnibox-handoff:/)
-    expect(suggests[2]?.description).toContain('Not what you wanted')
+    expect(suggests[2]?.description).toContain('None of these? Try Yiveno')
   })
 
   it('相同 URL 去重；末行仍可换赛道', () => {

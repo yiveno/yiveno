@@ -99,10 +99,10 @@ describe('omnibox listeners', () => {
             return `No quick match — try finding it in the Side Panel (${sub})`
           }
           if (key === 'omnibox_switch_track') {
-            return 'Not what you wanted? Open Side Panel'
+            return 'None of these? Try Yiveno'
           }
           if (key === 'omnibox_switch_track_with_shortcut') {
-            return `Not what you wanted? Open Side Panel (${sub})`
+            return `None of these? Try Yiveno (${sub})`
           }
           if (key === 'omnibox_lookup_failed') {
             return "Couldn't look that up just now — try again, or open Vault"
@@ -224,7 +224,7 @@ describe('omnibox listeners', () => {
     // 单命中：首条升 default → suggest 只剩换赛道 CTA
     expect(rows).toHaveLength(1)
     expect(rows[0]?.content).toMatch(/^yiveno-omnibox-handoff:/)
-    expect(rows[0]?.description).toContain('Not what you wanted')
+    expect(rows[0]?.description).toContain('None of these? Try Yiveno')
     expect(setDefaultSuggestion).toHaveBeenCalledWith(
       expect.objectContaining({
         description: expect.stringContaining('Retention analysis')

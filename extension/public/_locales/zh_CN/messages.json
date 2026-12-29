@@ -27,10 +27,10 @@
     }
   },
   "omnibox_switch_track": {
-    "message": "不是想要的？打开侧边栏"
+    "message": "以上都不是？试试 Yiveno"
   },
   "omnibox_switch_track_with_shortcut": {
-    "message": "不是想要的？打开侧边栏（$1）",
+    "message": "以上都不是？试试 Yiveno（$1）",
     "placeholders": {
       "shortcut": {
         "content": "$1",

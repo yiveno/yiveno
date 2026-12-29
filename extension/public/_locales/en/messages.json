@@ -27,10 +27,10 @@
     }
   },
   "omnibox_switch_track": {
-    "message": "Not what you wanted? Open Side Panel"
+    "message": "None of these? Try Yiveno"
   },
   "omnibox_switch_track_with_shortcut": {
-    "message": "Not what you wanted? Open Side Panel ($1)",
+    "message": "None of these? Try Yiveno ($1)",
     "placeholders": {
       "shortcut": {
         "content": "$1",
