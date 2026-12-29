@@ -1,5 +1,5 @@
 /**
- * Detail 摘录页头二级信息：捕获方式文案 key（纯函数）。
+ * Detail 摘录页头二级信息：捕获方式文案 key + 创建/更新时间去重（纯函数）。
  */
 import type { TextExcerptCaptureKind } from '@/core/memory/text-excerpt-source'
 
@@ -24,4 +24,25 @@ export function resolveDetailCaptureKindLabelKey(
     default:
       return null
   }
+}
+
+/**
+ * 创建与最后编辑是否视为不同（同刻只显示创建时间）。
+ * 与 Vault 悬浮卡 `shouldShowVaultHoverUpdatedAt` 同口径。
+ */
+export function shouldShowDetailMetaUpdatedAt(
+  createdAtIso: string | null | undefined,
+  updatedAtIso: string | null | undefined
+): boolean {
+  const created = createdAtIso?.trim()
+  const updated = updatedAtIso?.trim()
+  if (!created || !updated) {
+    return false
+  }
+  const createdMs = Date.parse(created)
+  const updatedMs = Date.parse(updated)
+  if (Number.isNaN(createdMs) || Number.isNaN(updatedMs)) {
+    return created !== updated
+  }
+  return updatedMs !== createdMs
 }

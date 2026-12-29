@@ -47,7 +47,7 @@ describe('全站骨架 · Settings 左栏 sticky（§6.3.1）', () => {
   })
 })
 
-describe('全站骨架 · Detail 同宽顶栏与返回金库（§6.3.2）', () => {
+describe('全站骨架 · Detail 同宽顶栏（§6.3.2）', () => {
   it('detail-shell 与双栏壳同宽 960；阅读栏 720 居中', () => {
     const source = readFileSync(resolve(pagesDir, 'detail/Detail.vue'), 'utf8')
     expect(source).toMatch(/\.detail-shell\s*\{[\s\S]*?width:\s*100%/)
@@ -57,10 +57,16 @@ describe('全站骨架 · Detail 同宽顶栏与返回金库（§6.3.2）', () =
     expect(source).toMatch(/\.detail-reading\s*\{[\s\S]*?margin:\s*0\s+auto/)
   })
 
-  it('页头有轻量返回金库（左箭头）并绑 handleOpenVault', () => {
+  it('阅读栏无返回金库左箭头；异常空态仍保留打开金库 CTA', () => {
     const source = readFileSync(resolve(pagesDir, 'detail/Detail.vue'), 'utf8')
-    expect(source).toMatch(/data-testid="detail-back-to-vault"[\s\S]*?@click="handleOpenVault"/)
-    expect(source).toContain("t('detail_back_to_vault')")
-    expect(source).toMatch(/name="arrow_left"/)
+    expect(source).not.toContain('detail-back-to-vault')
+    expect(source).not.toContain("t('detail_back_to_vault')")
+    expect(source).not.toMatch(/class="detail-back"/)
+    expect(source).toMatch(
+      /viewState === 'missing_id'[\s\S]*?data-testid="detail-missing-id-open-vault"[\s\S]*?@click="handleOpenVault"/
+    )
+    expect(source).toMatch(
+      /viewState === 'not_found'[\s\S]*?data-testid="detail-not-found-open-vault"[\s\S]*?@click="handleOpenVault"/
+    )
   })
 })

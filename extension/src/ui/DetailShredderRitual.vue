@@ -302,19 +302,19 @@ function resolveRealContentTargets(): HTMLElement[] {
   return els
 }
 
-/** 测量底部碎纸机水平锚位与返回箭头下沿，保证碎纸机精准对准阅读栏底沿且不遮挡顶栏/返回 */
+/** 测量底部碎纸机水平锚位与顶栏下沿，保证碎纸机对准阅读栏底沿且不遮挡顶栏 */
 function measureDockAndBoundaries(): {
   topBoundaryY: number
   viewportH: number
 } {
   const viewportH = window.innerHeight || 672
   const readingEl = document.querySelector<HTMLElement>('.detail-reading')
-  const backEl = document.querySelector<HTMLElement>('.detail-back')
+  const chromeEl = document.querySelector<HTMLElement>('.detail-chrome-header')
   const readingRect = readingEl?.getBoundingClientRect()
-  const backRect = backEl?.getBoundingClientRect()
+  const chromeRect = chromeEl?.getBoundingClientRect()
 
   const topBoundaryY =
-    backRect && backRect.bottom > 0 ? Math.max(0, Math.round(backRect.bottom + 4)) : 0
+    chromeRect && chromeRect.bottom > 0 ? Math.max(0, Math.round(chromeRect.bottom + 4)) : 0
 
   if (readingRect && readingRect.width > 0) {
     const padX = Math.min(12, Math.round(readingRect.width * 0.02))
@@ -345,7 +345,7 @@ function measureDockAndBoundaries(): {
   return { topBoundaryY, viewportH }
 }
 
-/** 对真实内容元素施加统一匀速位移 dy（零缩放、零横偏）并在进纸口前唇与返回箭头下沿精确 clip-path */
+/** 对真实内容元素施加统一匀速位移 dy（零缩放、零横偏）并在进纸口前唇与顶栏下沿精确 clip-path */
 function applyRealContentShift(
   targets: readonly MeasuredTarget[],
   dy: number,

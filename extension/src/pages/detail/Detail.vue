@@ -44,6 +44,7 @@ import {
   openExtensionVaultPage,
   returnToExtensionVaultAfterDelete
 } from '@/infrastructure/browser/extension-pages'
+import { writeDetailDeleteSuccessNotice } from '@/infrastructure/storage/detail-delete-notice-storage'
 import { formatRelativeTime } from '@/core/i18n/format-relative-time'
 import { resolveMemoryCloudSyncVisualState } from '@/core/memory/memory-cloud-sync-visual'
 import AppPageHeader from '@/ui/AppPageHeader.vue'
@@ -61,7 +62,10 @@ import MemoryCloudSyncIcon from '@/ui/MemoryCloudSyncIcon.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import { detectMarkdown } from '@/core/excerpt-format/detect-markdown'
 import { buildDetailBookmarkOpenTraceLabel } from '@/pages/detail/detail-bookmark-open-trace'
-import { resolveDetailCaptureKindLabelKey } from '@/pages/detail/detail-excerpt-header-meta'
+import {
+  resolveDetailCaptureKindLabelKey,
+  shouldShowDetailMetaUpdatedAt
+} from '@/pages/detail/detail-excerpt-header-meta'
 import { useMemoryCloudSyncContext } from '@/pages/shared/use-memory-cloud-sync-context'
 import { readDetailSkeletonKindFromLocation } from '@/pages/detail/detail-skeleton-kind'
 import DetailNoteTimeline from '@/pages/detail/DetailNoteTimeline.vue'
@@ -222,6 +226,15 @@ const createdAtLabels = computed(() => {
     return null
   }
   return formatRelativeTime(raw, { t, locale: getUILanguage() })
+})
+
+/** 摘录页头最后编辑：与创建同刻则不展示（去重）。 */
+const updatedAtLabels = computed(() => {
+  const current = excerpt.value
+  if (!current || !shouldShowDetailMetaUpdatedAt(current.createdAt, current.updatedAt)) {
+    return null
+  }
+  return formatRelativeTime(current.updatedAt, { t, locale: getUILanguage() })
 })
 
 /** 书签收藏时间：payload.chromeCreatedAt 优先，否则 createdAt。 */
@@ -605,6 +618,11 @@ function clearAutoReturnTimer(): void {
 async function performReturnToVaultAfterDelete(): Promise<void> {
   vaultOpenError.value = ''
   try {
+    await writeDetailDeleteSuccessNotice()
+  } catch {
+    // 忽略：写入重点本提示标记失败不阻塞返回
+  }
+  try {
     await returnToExtensionVaultAfterDelete()
   } catch {
     vaultOpenError.value = t('error_open_vault')
@@ -771,18 +789,6 @@ onBeforeUnmount(() => {
 
     <div class="detail-reading">
       <header class="detail-header">
-        <!-- 轻量返回金库：纯 icon（label 在 title/aria） -->
-        <AppIconButton
-          type="button"
-          class="detail-back"
-          data-testid="detail-back-to-vault"
-          :title="t('detail_back_to_vault')"
-          :aria-label="t('detail_back_to_vault')"
-          @click="handleOpenVault"
-        >
-          <AppIcon name="arrow_left" size="18px" />
-        </AppIconButton>
-
         <!-- 摘录改版页头：大标题=摘录标题；删除居右；二级信息单行缺项不占位 -->
         <template v-if="showExcerptPageHeader">
           <div
@@ -886,11 +892,37 @@ onBeforeUnmount(() => {
               :label="t('type_label_excerpt')"
             />
             <span
-              v-if="createdAtLabels"
-              class="detail-header-meta__item"
+              v-if="createdAtLabels && excerpt"
+              class="detail-header-meta__item detail-header-meta__time"
+              data-testid="detail-meta-created-at"
               :title="createdAtLabels.absolute"
-              >{{ createdAtLabels.relative }}</span
             >
+              <span
+                class="detail-header-meta__time-icon"
+                role="img"
+                :title="t('detail_meta_created_at_icon')"
+                :aria-label="t('detail_meta_created_at_icon')"
+              >
+                <AppIcon name="calendar_plus" size="12px" />
+              </span>
+              <time :datetime="excerpt.createdAt">{{ createdAtLabels.relative }}</time>
+            </span>
+            <span
+              v-if="updatedAtLabels && excerpt"
+              class="detail-header-meta__item detail-header-meta__time"
+              data-testid="detail-meta-updated-at"
+              :title="updatedAtLabels.absolute"
+            >
+              <span
+                class="detail-header-meta__time-icon"
+                role="img"
+                :title="t('detail_meta_updated_at_icon')"
+                :aria-label="t('detail_meta_updated_at_icon')"
+              >
+                <AppIcon name="history" size="12px" />
+              </span>
+              <time :datetime="excerpt.updatedAt">{{ updatedAtLabels.relative }}</time>
+            </span>
             <span v-if="excerptCaptureKindLabelKey" class="detail-header-meta__item">{{
               t(excerptCaptureKindLabelKey)
             }}</span>
@@ -1381,12 +1413,6 @@ onBeforeUnmount(() => {
   margin-bottom: var(--space-lg);
 }
 
-.detail-back {
-  position: relative;
-  z-index: calc(var(--z-sticky) + 14);
-  margin: 0 0 var(--space-xs);
-}
-
 /* 摘录页头：标题可换行；编辑/删除同尺并排居右 */
 .detail-header-title-row {
   display: flex;
@@ -1435,10 +1461,10 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 
-/* 二级信息：单行次级色；缺项不占位；过长 ellipsis */
+/* 二级信息：次级色；缺项不占位；窄宽换行不挤压时间 */
 .detail-header-meta {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-xs);
   min-width: 0;
@@ -1447,7 +1473,6 @@ onBeforeUnmount(() => {
   font-size: var(--text-meta);
   line-height: var(--leading-snug);
   color: var(--on-surface-muted);
-  overflow: hidden;
 }
 
 .detail-header-meta--slot {
@@ -1461,6 +1486,21 @@ onBeforeUnmount(() => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.detail-header-meta__time {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-3xs);
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.detail-header-meta__time-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: inherit;
 }
 
 .detail-header-meta__item + .detail-header-meta__item::before {

@@ -3034,9 +3034,6 @@
   "detail_open_vault": {
     "message": "重点本"
   },
-  "detail_back_to_vault": {
-    "message": "返回重点本"
-  },
   "detail_error_title": {
     "message": "没能打开这一页。再试一次。"
   },
@@ -5271,6 +5268,12 @@
   "detail_header_meta_aria": {
     "message": "划重点信息"
   },
+  "detail_meta_created_at_icon": {
+    "message": "创建时间"
+  },
+  "detail_meta_updated_at_icon": {
+    "message": "最后编辑"
+  },
   "relative_time_just_now": {
     "message": "刚刚"
   },
@@ -6331,6 +6334,9 @@
   },
   "vault_delete_shred_skip": {
     "message": "跳过"
+  },
+  "vault_delete_success": {
+    "message": "删除成功"
   },
   "detail_delete_confirm_notes": {
     "message": "含 $count$ 条批注，将随正文一并粉碎。",

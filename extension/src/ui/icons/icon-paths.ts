@@ -23,6 +23,7 @@ export const APP_ICON_NAMES = [
   'bookmark',
   'bookmark_add',
   'brush_cleaning',
+  'calendar_plus',
   'celebration',
   'check',
   'check_circle',
@@ -54,6 +55,7 @@ export const APP_ICON_NAMES = [
   'gauge',
   'globe',
   'highlighter',
+  'history',
   'image',
   'inbox',
   'info',
@@ -113,6 +115,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   bookmark: 'Bookmark',
   bookmark_add: 'BookmarkPlus',
   brush_cleaning: 'BrushCleaning',
+  calendar_plus: 'CalendarPlus',
   celebration: 'PartyPopper',
   check: 'Check',
   check_circle: 'CircleCheck',
@@ -144,6 +147,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   gauge: 'Gauge',
   globe: 'Globe',
   highlighter: 'Highlighter',
+  history: 'History',
   image: 'Image',
   inbox: 'Inbox',
   info: 'Info',
@@ -200,7 +204,7 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'm19 12-7 7-7-7' }],
     ['path', { d: 'M12 5v14' }]
   ] as const,
-  /** Lucide ArrowLeft：详情返回金库等回退通识箭头 */
+  /** Lucide ArrowLeft：回退通识箭头 */
   arrow_left: [
     ['path', { d: 'm12 19-7-7 7-7' }],
     ['path', { d: 'M19 12H5' }]
@@ -293,6 +297,15 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
   close: [
     ['path', { d: 'M18 6 6 18' }],
     ['path', { d: 'm6 6 12 12' }]
+  ] as const,
+  // Lucide CalendarPlus：详情元信息创建时间
+  calendar_plus: [
+    ['path', { d: 'M8 2v4' }],
+    ['path', { d: 'M16 2v4' }],
+    ['path', { d: 'M21 13V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8' }],
+    ['path', { d: 'M3 10h18' }],
+    ['path', { d: 'M16 19h6' }],
+    ['path', { d: 'M19 16v6' }]
   ] as const,
   // Lucide Clock：理解回声时间槽扫读锚点
   clock: [
@@ -451,6 +464,12 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
   highlighter: [
     ['path', { d: 'm9 11-6 6v3h9l3-3' }],
     ['path', { d: 'm22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4' }]
+  ] as const,
+  // Lucide History：详情元信息最后编辑（无 pencil-clock）
+  history: [
+    ['path', { d: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8' }],
+    ['path', { d: 'M3 3v5h5' }],
+    ['path', { d: 'M12 7v5l4 2' }]
   ] as const,
   // Lucide Inbox：空库 / 空列表通识
   inbox: [

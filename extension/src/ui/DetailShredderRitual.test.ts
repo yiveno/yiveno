@@ -39,38 +39,38 @@ function mountRealDetailContent(): {
   meta: HTMLElement
   article: HTMLElement
 } {
+  const chrome = document.createElement('header')
+  chrome.className = 'detail-chrome-header'
+  Object.defineProperty(chrome, 'getBoundingClientRect', {
+    value: () => ({ top: 0, bottom: 56, left: 0, right: 960, width: 960, height: 56 })
+  })
+
   const reading = document.createElement('div')
   reading.className = 'detail-reading'
   Object.defineProperty(reading, 'getBoundingClientRect', {
     value: () => ({ top: 60, bottom: 560, left: 120, right: 640, width: 520, height: 500 })
   })
 
-  const back = document.createElement('button')
-  back.className = 'detail-back'
-  Object.defineProperty(back, 'getBoundingClientRect', {
-    value: () => ({ top: 60, bottom: 96, left: 120, right: 156, width: 36, height: 36 })
-  })
-
   const titleRow = document.createElement('div')
   titleRow.className = 'detail-header-title-row'
   Object.defineProperty(titleRow, 'getBoundingClientRect', {
-    value: () => ({ top: 108, bottom: 148, left: 120, right: 640, width: 520, height: 40 })
+    value: () => ({ top: 68, bottom: 108, left: 120, right: 640, width: 520, height: 40 })
   })
 
   const meta = document.createElement('p')
   meta.className = 'detail-header-meta'
   Object.defineProperty(meta, 'getBoundingClientRect', {
-    value: () => ({ top: 152, bottom: 174, left: 120, right: 640, width: 520, height: 22 })
+    value: () => ({ top: 112, bottom: 134, left: 120, right: 640, width: 520, height: 22 })
   })
 
   const article = document.createElement('article')
   article.className = 'detail-article'
   Object.defineProperty(article, 'getBoundingClientRect', {
-    value: () => ({ top: 188, bottom: 540, left: 120, right: 640, width: 520, height: 352 })
+    value: () => ({ top: 148, bottom: 540, left: 120, right: 640, width: 520, height: 392 })
   })
 
-  reading.append(back, titleRow, meta, article)
-  document.body.appendChild(reading)
+  reading.append(titleRow, meta, article)
+  document.body.append(chrome, reading)
   return { reading, titleRow, meta, article }
 }
 

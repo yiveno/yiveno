@@ -3035,9 +3035,6 @@
   "detail_open_vault": {
     "message": "Vault"
   },
-  "detail_back_to_vault": {
-    "message": "Back to vault"
-  },
   "detail_error_title": {
     "message": "Couldn’t load this page. Try again."
   },
@@ -5273,6 +5270,12 @@
   "detail_header_meta_aria": {
     "message": "Highlight details"
   },
+  "detail_meta_created_at_icon": {
+    "message": "Created"
+  },
+  "detail_meta_updated_at_icon": {
+    "message": "Last edited"
+  },
   "relative_time_just_now": {
     "message": "just now"
   },
@@ -6333,6 +6336,9 @@
   },
   "vault_delete_shred_skip": {
     "message": "Skip"
+  },
+  "vault_delete_success": {
+    "message": "Deleted"
   },
   "detail_delete_confirm_notes": {
     "message": "Includes $count$ notes; they will be shredded together.",
