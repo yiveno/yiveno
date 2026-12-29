@@ -42,7 +42,11 @@ describe('website i18n', () => {
       'pricing.checkout.failed',
       'pricing.checkout.need_session',
       'pricing.checkout.dismiss',
-      'pricing.fx_note',
+      'pricing.region',
+      'checkout.title',
+      'checkout.lede',
+      'checkout.cta',
+      'pricing.pro.f5',
       'login.connect_done.title',
       'login.connect_done.lede',
       'login.connect_done.guide',
@@ -83,8 +87,11 @@ describe('website i18n', () => {
       expect(t(key, 'zh_CN').length).toBeGreaterThan(0)
     }
     expect(t('pricing.title', 'zh_CN')).toBe('定价')
-    expect(t('login.connect_done.title', 'zh_CN')).toBe('扩展已接通')
-    expect(t('login.tool_guide.title', 'zh_CN')).toContain('接通')
+    expect(t('login.connect_done.title', 'zh_CN')).toBe('扩展已连接')
+    expect(t('login.tool_guide.title', 'zh_CN')).toContain('连接')
+    expect(t('home.notebook.title', 'en')).toBe('Your Vault')
+    expect(t('pricing.lede', 'en')).toContain('not a smarter Find')
+    expect(t('pricing.region', 'en')).toContain('excluding Quebec')
     expect(t('faq.contact.title', 'zh_CN')).toBe('联系')
     expect(t('privacy.translation_note', 'zh_CN')).toMatch(/英文/)
     // 已去常驻登录顶栏：这些键不得残留

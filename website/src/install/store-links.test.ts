@@ -12,12 +12,13 @@ function listingOrNull(url: string): string | null {
 }
 
 describe('resolvePrimaryInstallCta', () => {
-  it('.cn 主机主推 Edge', () => {
+  it('.cn 主机仍主推 Chrome（不再按大陆切 Edge）', () => {
     const cta = resolvePrimaryInstallCta('yiveno.cn')
-    expect(cta.store).toBe('edge')
-    expect(cta.labelEn).toContain('Edge')
-    expect(cta.secondary.store).toBe('chrome')
-    expect(cta.href).toBe(listingOrNull(EDGE_ADDONS_LISTING_URL))
+    expect(cta.store).toBe('chrome')
+    expect(cta.labelEn).toContain('Chrome')
+    expect(cta.secondary.store).toBe('edge')
+    expect(cta.href).toBe(listingOrNull(CHROME_WEB_STORE_LISTING_URL))
+    expect(cta.secondary.href).toBe(listingOrNull(EDGE_ADDONS_LISTING_URL))
   })
 
   it('.com 主机主推 Chrome', () => {

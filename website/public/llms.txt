@@ -2,18 +2,20 @@
 
 > Highlight a line, add why it mattered, and later describe it in your own words. Yiveno helps surface the match—with your note and the original page attached, so you can verify it instead of trusting a summary.
 
-Yiveno is a Chromium browser extension (Microsoft Edge and Google Chrome) for highlighting passages, personal notes, and a private highlight notebook. It is not a full-page bookmark manager, notes app, chatbot, or AI organizer as its primary promise. It does not guarantee one correct link; closest fits are suggestions.
+Yiveno is a Chromium browser extension (Microsoft Edge and Google Chrome) for highlighting passages, personal notes, and a private Vault. It is not a full-page bookmark manager, notes app, chatbot, or AI organizer as its primary promise. It does not guarantee one correct link; closest fits are suggestions.
 
 ## Product facts
 
 - Positioning: bring back the line you saved; check it against the source with your note and the original page attached
 - Highlight: select passages, add why they mattered; only what you highlight—not whole pages by default
 - Bring back: describe what you remember in plain words; Yiveno helps surface closest highlights; you decide
-- Privacy default: notebook stays on-device; sign-in does not upload by itself; cloud sync is opt-in
-- Cloud features are optional; every processor is named in the Privacy Policy
-- Platforms: Chromium — Edge and Chrome (mainland desktop prefers Edge Add-ons when listed)
+- Storage: Vault stays on-device by default; sign-in does not upload by itself; cloud sync is opt-in
+- AI: on by default; saving sends highlight text and notes to DeepInfra (US) for enrichment and clue understanding and to Cloudflare Workers AI for embeddings — no training, default zero retention; turn AI off anytime and no cloud AI calls are made; bookmarks list stays on this device, and while AI is on, bookmark titles and links are sent to help index them
+- Every processor is named in the Privacy Policy
+- Platforms: Chromium — Edge and Chrome
+- Regions: US and Canada (excluding Quebec); Mainland China not supported; currently Private trusted testers
 - Store status: not yet listed on the public Chrome Web Store or Microsoft Edge Add-ons; no ZIP sideload as the main install path
-- Pricing: Free $0 (full highlight loop on device; same matching capability as Pro); Pro display anchors $7.99/month or $59.99/year USD (cloud hosting, sync across devices, cloud backup). Not a claim of a live public paid customer base
+- Pricing: Free $0 (full highlight loop on device; same matching capability as Pro; AI on by default, can turn off in Settings); Pro display anchors $7.99/month or $59.99/year USD (cloud hosting, sync across devices, cloud backup, more room for your Vault — not smarter Find)
 
 ## Canonical pages
 

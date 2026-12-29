@@ -14,14 +14,15 @@ import '../styles/pages.css'
   i18nTitleKey="checkout.meta.title"
 >
   <article class="page page--narrow">
-    <h1 class="page__title">Checkout</h1>
-    <p class="page__lede">
-      Subscriptions start from the pricing page after you sign in. We never open checkout without
-      linking it to your Yiveno account.
+    <h1 class="page__title" data-yiveno-i18n="checkout.title">
+      {en['checkout.title']}
+    </h1>
+    <p class="page__lede" data-yiveno-i18n="checkout.lede">
+      {en['checkout.lede']}
     </p>
     <p class="page__actions">
-      <a class="ui-btn ui-btn--primary" href="/pricing">
-        Go to pricing
+      <a class="ui-btn ui-btn--primary" href="/pricing" data-yiveno-i18n="checkout.cta">
+        {en['checkout.cta']}
       </a>
     </p>
   </article>

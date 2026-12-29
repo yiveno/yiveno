@@ -14,7 +14,7 @@ export const SOFTWARE_ID = `${CANONICAL_ORIGIN}/#software`
 
 /** 产品一句话（与首页 Highlight 定版 / GEO 事实面对齐） */
 export const PRODUCT_DESCRIPTION =
-  'Highlight a line, add why it mattered, and later describe it in your own words. Yiveno helps surface the match—with your note and the original page attached, so you can verify it instead of trusting a summary. Browser extension for Microsoft Edge and Google Chrome. Not yet listed on public stores.'
+  'Highlight a line, add why it mattered, and later describe it in your own words. Yiveno helps surface the match—with your note and the original page attached, so you can verify it instead of trusting a summary. Browser extension for Microsoft Edge and Google Chrome. Currently private testing for the United States and Canada (excluding Quebec); Mainland China not supported.'
 
 export type FaqEntry = {
   question: string
@@ -59,18 +59,18 @@ export function buildHomeJsonLdGraph(): Record<string, unknown> {
             name: 'Free',
             price: '0',
             priceCurrency: 'USD',
-            availability: 'https://schema.org/PreOrder',
+            availability: 'https://schema.org/LimitedAvailability',
             description:
-              'Full highlight, note, notebook, export, and bring-back loop on your device. Same matching capability as Pro. Store listing not public yet; Free is $0 when available.'
+              'Full highlight, note, Vault, export, and bring-back loop on your device. Same matching capability as Pro. AI on by default (can turn off in Settings). Currently private testing (Private trusted testers) for the United States and Canada (excluding Quebec); Free is $0 when available.'
           },
           {
             '@type': 'Offer',
             name: 'Pro',
             price: '7.99',
             priceCurrency: 'USD',
-            availability: 'https://schema.org/PreOrder',
+            availability: 'https://schema.org/LimitedAvailability',
             description:
-              '$7.99/month or $59.99/year (USD). Adds cloud hosting, sync across devices, and cloud backup. Same matching capability as Free.'
+              '$7.99/month or $59.99/year (USD). Adds cloud hosting, sync across devices, cloud backup, and more room for your Vault — not a smarter Find. Same matching capability as Free. Currently private testing for the United States and Canada (excluding Quebec).'
           }
         ]
       }

@@ -5,6 +5,11 @@ import { t } from '../../i18n/t'
 import '../../styles/pages.css'
 ---
 
-<MainLayout noindex title={t('uninstall.meta.title')} description={t('uninstall.meta.description')}>
+<MainLayout
+  noindex
+  title={t('uninstall.meta.title')}
+  description={t('uninstall.meta.description')}
+  i18nTitleKey="uninstall.meta.title"
+>
   <ExtensionUninstalledPage client:load />
 </MainLayout>

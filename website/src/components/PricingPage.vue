@@ -14,7 +14,6 @@ import {
   type PricingCheckoutHint
 } from '../billing/pricing-plan-state'
 import { getPaidTiers, type Tier } from '../billing/tiers'
-import { isCnMarketHost } from '../geo/resolve-geo-domain-redirect'
 import { t } from '../i18n/t'
 import type { WebsiteMessageKey } from '../i18n/t'
 import { resolvePrimaryInstallCta } from '../install/store-links'
@@ -44,8 +43,6 @@ const accessToken = ref<string | null>(null)
 const authSettled = ref(false)
 /** session 读取失败 */
 const loadFailed = ref(false)
-/** 大陆市场域名：展示换汇旁注（仍只标 USD 锚点） */
-const showFxNote = ref(false)
 /** Free 卡安装主 CTA */
 const installHref = ref<string | null>(null)
 const installLabelKey = ref<WebsiteMessageKey>('home.install.chrome_soon')
@@ -58,12 +55,12 @@ let checkoutConfirmAttempts = 0
 const intervalLabel = computed(() =>
   cycle.value === 'month' ? t('pricing.interval.month') : t('pricing.interval.year')
 )
-const fxNote = computed(() => t('pricing.fx_note'))
 const proFeatures = computed(() => [
   t('pricing.pro.f1'),
   t('pricing.pro.f2'),
   t('pricing.pro.f3'),
-  t('pricing.pro.f4')
+  t('pricing.pro.f4'),
+  t('pricing.pro.f5')
 ])
 
 const authPhase = computed<PricingAuthPhase>(() => {
@@ -429,7 +426,6 @@ async function retryLoadSession(): Promise<void> {
 }
 
 onMounted(async () => {
-  showFxNote.value = isCnMarketHost(window.location.hostname)
   resolveInstallCta()
   restoreCycleFromUrl()
   captureExtensionConnectParamsFromUrl()
@@ -483,8 +479,6 @@ onUnmounted(() => {
           {{ t('pricing.cycle.year') }}
         </button>
       </div>
-
-      <p v-if="showFxNote" class="pricing-page__fx-note">{{ fxNote }}</p>
     </header>
 
     <p v-if="checkoutReturnHintText" class="ui-banner" role="status">
@@ -643,6 +637,7 @@ onUnmounted(() => {
       </section>
     </div>
 
+    <p class="pricing-page__region">{{ t('pricing.region') }}</p>
     <p class="pricing-page__footnote">{{ t('pricing.footnote') }}</p>
     <p class="pricing-page__portal-entry">
       <button type="button" class="pricing-page__portal-link" @click="openPortalLogin">
@@ -871,22 +866,21 @@ onUnmounted(() => {
   --ui-btn-primary-border-hover: color-mix(in srgb, var(--hero-fg) 30%, transparent);
 }
 
-.pricing-page__fx-note {
-  margin: var(--space-md) auto 0;
-  max-width: 32rem;
-  font-size: var(--text-meta);
-  font-weight: 300;
-  line-height: var(--leading-relaxed);
-  color: var(--on-surface-muted);
-}
-
+.pricing-page__region,
 .pricing-page__footnote {
-  margin-top: clamp(var(--space-xl), 4vw, var(--space-section));
   text-align: center;
   color: var(--on-surface-muted);
   font-size: var(--text-meta);
   font-weight: 300;
   line-height: var(--leading-relaxed);
+}
+
+.pricing-page__region {
+  margin-top: clamp(var(--space-xl), 4vw, var(--space-section));
+}
+
+.pricing-page__footnote {
+  margin-top: var(--space-sm);
 }
 
 .pricing-page__portal-entry {

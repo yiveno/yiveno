@@ -11,7 +11,7 @@ const contactEmail = 'privacy@yiveno.com'
     本隐私政策说明 <strong>Yiveno</strong>（「我们」）在你使用 Yiveno 浏览器扩展、yiveno.com
     官网及相关后端服务（Cloudflare Workers）时如何处理信息。Yiveno 帮你<strong>划下网页重点</strong>
     、写下你的
-    <strong>批注</strong>，收进个人重点本；需要时按你记得的大意描述，Yiveno
+    <strong>批注</strong>，收进个人<strong>重点本</strong>；需要时按你记得的大意描述，Yiveno
     <strong>会尽量帮你</strong>
     把最相近的重点呈现在前面——由你判断。它不是整页书签管理器、全功能笔记软件、聊天机器人，也不以「AI
     整理工具」为主要承诺。
@@ -22,10 +22,13 @@ const contactEmail = 'privacy@yiveno.com'
     <a href={`mailto:${contactEmail}`}>{contactEmail}</a>。
   </p>
   <p>
-    浏览器扩展（Chromium——Microsoft Edge 与 Google Chrome）目前<strong>尚未</strong>在
-    <strong>Chrome 网上应用店</strong>或 <strong>Microsoft Edge 加载项</strong>公开上架，我们也
-    <strong>尚未</strong>向公众收取付费方案费用。产品页可能描述规划中的 Free / Pro
-    能力，并不代表已有付费用户群。上架后，大陆桌面安装优先 Edge 加载项（见产品文档 · ADR-020）。
+    Yiveno 目前处于<strong>私测</strong>（面向受信任的测试者）。首发面向
+    <strong>美国与加拿大（不含魁北克）</strong>，<strong>不支持中国大陆</strong>
+    。英文为正式产品语言；中文面向美国与加拿大的中文使用者。浏览器扩展（Chromium——Google Chrome 与
+    Microsoft Edge）目前<strong>尚未</strong>在 <strong>Chrome 网上应用店</strong>或{' '}
+    <strong>Microsoft Edge 加载项</strong>公开上架。我们<strong>尚未向公众收取</strong>
+    付费方案费用；当前访问限于私测受信任测试者，私测期间如有结账，仅限受邀的 Private trusted
+    testers。产品页可能描述 Free / Pro 能力，并不代表已有面向公众的付费用户群。
   </p>
 
   <h2>2. 我们收集什么</h2>
@@ -34,45 +37,68 @@ const contactEmail = 'privacy@yiveno.com'
     默认情况下，你划下的重点（例如高亮段落、你选择保存的相关页面元数据，以及批注）存放在扩展本机
     IndexedDB（浏览器配置）中。卸载扩展通常会清除该本机重点本。
   </p>
+  <p>
+    可选的<strong>浏览习惯</strong>开关可读取本机浏览器记录中最近 <strong>90 天</strong>
+    的网址、访问次数与时间戳。这些数据<strong>仅留在本机</strong>
+    ，不会上传。你可以随时关闭开关并清除本机统计。
+  </p>
   <h3>2.2 账号（可选登录）</h3>
   <p>
     若你登录账户——邮箱一次性验证码（或 magic link），或经我们的认证提供商使用 Google / Microsoft
     OAuth——我们会处理账号标识（如用户 id、邮箱）以及提供商分享的资料字段（如显示名或头像 URL）。
     <strong>登录本身不会上传你的重点本。</strong>
   </p>
-  <h3>2.3 云端记忆（需明确开启同步）</h3>
+  <h3>2.3 云端重点本（需明确开启同步）</h3>
   <p>
     仅当你在扩展中明确开启云同步后，我们才会把你划下的<strong>重点</strong>、你在「偏好」里写下的
     <strong>亲写偏好原文</strong>
     ，以及同步备份存入云数据库（当前为 Supabase），并限定在你的账号范围内。生产环境 Supabase
-    主库位于<strong>美国东部（俄亥俄）</strong>，AWS 区域 <strong>us-east-2</strong>。
-    <strong>从浏览器导入的书签条目仍留在本机</strong>
-    ，不会经 Yiveno 云同步跨设备合并。开启同步后，还会上传书签附注与完整书签 URL（含
-    query）。在确认当前隐私说明后，划重点时保存的摘录<strong>图片</strong>也可能作为单独文件，经我们
-    API 签发的短期预签名 URL 上传至 Cloudflare R2 对象存储（不进文本库）。关闭同步
+    主库位于<strong>美国东部（俄亥俄）</strong>，AWS 区域 <strong>us-east-2</strong>
+    。书签按三种方式分别处理：
+  </p>
+  <ul>
+    <li>
+      <strong>书签条目 / 书签列表</strong>仍留在本机，不会经 Yiveno 云同步跨设备合并。
+    </li>
+    <li>
+      <strong>开启同步后</strong>，会上传书签批注与完整书签 URL（含 query）。
+    </li>
+    <li>
+      <strong>开启 AI 后</strong>，书签标题与链接可能被发送以辅助索引（见
+      §2.4）——这与同步上传是分开的。
+    </li>
+  </ul>
+  <p>
+    在确认当前隐私说明后，划重点时保存的重点<strong>图片</strong>也可能作为单独文件，经我们 API
+    签发的短期预签名 URL 上传至 Cloudflare R2 对象存储（不进文本库）。关闭同步
     <strong>不会</strong>
-    自动删除云副本；你可在「设置 → 数据」删除云记忆或删除账号。
+    自动删除云副本；你可在「设置 → 数据管理」删除云端重点本数据或删除账号。
   </p>
   <h3>2.4 AI / 语言能力</h3>
   <p>
-    部分功能使用托管 AI 语言模型。当你使用这些功能时，相关文本会经我们的 Worker 发给位于
-    <strong>美国</strong>的<strong>DeepInfra</strong>
-    做语言模型处理。我们与 DeepInfra 的合同约定对提示与输出<strong>零留存</strong>，且
-    <strong>不得将你的内容用于训练模型</strong>
-    。发送内容按功能而定——例如线索文本；标题、重点原文与批注；偏好原文；会话 framing
-    与裁决载荷；每日回顾（dreaming）输入；页面摘要；以及 Getting Started
-    示意线索（书签标题与链接，不含网页正文）。为语义匹配，我们还会把摘录与书签文本发给
-    <strong>Cloudflare Workers AI</strong>
-    生成向量；该路径同样不用于训练且零留存，包括你未登录、仅使用安装级试用令牌时。模型不会直接创建、修改或删除你存下的内容。我们不会默认把你的整本重点本发给模型。
+    云端 AI 功能<strong>默认开启</strong>。你可以随时在设置中关闭；关闭后，Yiveno
+    <strong>不会发起任何云端 AI 调用</strong>。
+  </p>
+  <p>
+    AI 开启时，保存重点会把重点正文与批注经我们的 Worker 发给位于<strong>美国</strong>的
+    <strong>DeepInfra</strong>
+    ，用于内容充实与线索理解；同时发给 <strong>Cloudflare Workers AI</strong>
+    生成向量。你使用相关功能时，线索文本、标题、偏好原文等用于尽量呈现相近结果的载荷也可能发送。书签列表本身留在本机；AI
+    开启时，书签标题与链接可能被发送以辅助索引（不含网页正文）。
+  </p>
+  <p>
+    我们与 DeepInfra 的合同约定对提示与输出采用<strong>默认零留存</strong>，且
+    <strong>不得将你的内容用于训练模型</strong>。Cloudflare Workers AI
+    向量路径同样不用于训练，并采用<strong>默认零留存</strong>
+    ，包括你未登录、仅使用安装级试用令牌时。模型不会直接创建、修改或删除你存下的内容。我们不会默认把你的整本重点本发给模型。
   </p>
   <h3>2.4a 语音听写（可选）</h3>
   <p>
-    在 Recall 侧栏中，你可以点麦克风控件，把<strong>线索听写</strong>
+    在找回侧栏中，你可以点麦克风控件，把<strong>线索听写</strong>
     进输入框（路径与打字相同——不是实时语音聊天）。浏览器的 Web Speech /
     语音识别栈可能处理该音频，这通常意味着由<strong>浏览器厂商</strong>（而非 Yiveno
     API）临时处理音频以完成转写。Yiveno 不会在 <code>api.yiveno.com</code>{' '}
-    收到原始音频。转写文本留在 composer 中，供你编辑后再提交
-    Recall。仅在使用该控件时请求麦克风；若侧栏无法弹出系统提示，Yiveno
+    收到原始音频。转写文本留在输入框中，供你编辑后再提交。仅在使用该控件时请求麦克风；若侧栏无法弹出系统提示，Yiveno
     会在面板内提供「允许」控件（并可能在权限仍被拒时打开该扩展的站点设置）。
   </p>
   <h3>2.5 上架通知（可选）</h3>
@@ -85,8 +111,7 @@ const contactEmail = 'privacy@yiveno.com'
     当你移除浏览器扩展时，浏览器可能打开 yiveno.com
     上的短页（尽力而为；不依赖账户登录状态）。你可以可选勾选闭集原因并留下短备注。若存在一次性卸载令牌（你曾登录扩展），该页还会清除
     <strong>扩展</strong>
-    远端会话——不会退出你的账户，也不会删除本机或云端
-    Memory。反馈可选，且与是否重装无关。我们会保存原因、备注以及改进产品与复现问题所需的技术上下文（例如大致
+    远端会话——不会退出你的账户，也不会删除本机或云端重点本。反馈可选，且与是否重装无关。我们会保存原因、备注以及改进产品与复现问题所需的技术上下文（例如大致
     IP、浏览器 UA、语言、时区、屏幕尺寸，以及——若你已登录账户——显示名与账号邮箱）。我们会保留该反馈
     <strong>180 天</strong>
     ，并把副本转发至支持反馈邮箱，仅用于产品改进。不会用此表单删除你的重点本或退出账户。需要回复的缺陷或账号问题请发
@@ -94,26 +119,25 @@ const contactEmail = 'privacy@yiveno.com'
   </p>
   <h3>2.7 默认不收集</h3>
   <ul>
-    <li>完整浏览历史</li>
+    <li>完整浏览历史（除非你开启可选的浏览习惯开关；即便开启，统计也仅留本机、不上传——见 §2.1）</li>
     <li>始终开启的剪贴板读取</li>
-    <li>你未主动 Capture 的整页内容</li>
-    <li>未开启同步时把记忆上传到云</li>
+    <li>你未主动保存的整页内容</li>
+    <li>未开启同步时把重点本上传到云</li>
   </ul>
-  <h3>2.8 你库上的使用信号</h3>
+  <h3>2.8 你重点本上的使用信号</h3>
   <p>
-    为改善<strong>你本机</strong>上的 Recall 排序，Yiveno
-    可能记录你与已存条目的互动——例如打开结果的频率、何时点「都不对」，以及用于对相似线索软升/降权的
-    Outcome 对。这些信号描述的是你与<strong>你的</strong>库的关系；留在浏览器配置中，默认
-    <strong>不会</strong>作为产品分析上传，也不会作为单独产品资产出售。在设置 →
-    数据中，你可以在不删库的情况下清除本机 Outcome
-    对缓冲与本地计时诊断；清空本机记忆时也会一并清除这些缓冲。条目上的打开计数仅在清空记忆库时删除。
+    为改善<strong>你本机</strong>上的排序，Yiveno
+    可能记录你与已存条目的互动——例如打开结果的频率、何时点「都不对」，以及用于对相似线索软升/降权的本机反馈记录。这些信号描述的是你与
+    <strong>你的</strong>重点本的关系；留在浏览器配置中，默认<strong>不会</strong>
+    作为产品分析上传，也不会作为单独产品资产出售。在设置 →
+    数据管理中，你可以在不删重点本的情况下清除本机反馈缓冲与本地计时诊断；清空本机重点本时也会一并清除这些缓冲。条目上的打开计数仅在清空重点本时删除。
   </p>
   <p>
-    我们<strong>默认不</strong>上传去标识的聚合产品分析。上文可选卸载反馈是范围很窄的独立路径。开启
-    AI 功能可能在你使用时把线索文本发给模型做理解；这<strong>不等于</strong>
+    我们<strong>默认不</strong>上传去标识的聚合产品分析。上文可选卸载反馈是范围很窄的独立路径。AI
+    开启时，可能在你使用时把线索文本发给模型做理解；这<strong>不等于</strong>
     授权我们把你的内容留存到单独的 AI 质量评估数据集。
   </p>
-  <h3>2.9 条目级召回辅助</h3>
+  <h3>2.9 条目级找回辅助</h3>
   <p>
     Yiveno
     可能为特定已存条目计算找回辅助——例如从标题或重点正文推断的标签/关键词，或随条目保存的匹配辅助以便按大意找回更稳。它们留在你的本机重点本（若开启同步则也在云副本中），用来找回
@@ -135,7 +159,7 @@ const contactEmail = 'privacy@yiveno.com'
   <p>视你使用的功能，数据可能由以下方处理：</p>
   <ul>
     <li>
-      <strong>Supabase</strong> — 认证，以及（开启同步时）云 Memory 存储；生产主库区域
+      <strong>Supabase</strong> — 认证，以及（开启同步时）云端重点本存储；生产主库区域
       <strong>us-east-2</strong>（美国东部 / 俄亥俄）
     </li>
     <li>
@@ -151,8 +175,8 @@ const contactEmail = 'privacy@yiveno.com'
       <strong>Google / Microsoft</strong> — 若你选择其 OAuth 登录
     </li>
     <li>
-      <strong>DeepInfra</strong> — 你使用的 AI
-      功能的语言模型处理（美国；合同约定零留存、不用于训练；见 §2.4）
+      <strong>DeepInfra</strong> — AI 开启时的语言模型处理（美国；合同约定默认零留存、不用于训练；见
+      §2.4）
     </li>
     <li>
       <strong>阿里云 DirectMail</strong> — 交易类邮件（例如购买 Pro 后的欢迎信）
@@ -168,10 +192,11 @@ const contactEmail = 'privacy@yiveno.com'
   <h2>5. 保留与删除</h2>
   <ul>
     <li>
-      <strong>本机记忆</strong>保留至你删除它们、清理残留账号数据或卸载扩展。
+      <strong>本机重点本</strong>保留至你删除它们、清理残留账号数据或卸载扩展。
     </li>
     <li>
-      <strong>云记忆</strong>在账号存在且同步数据未删除期间保留；你可以删除全部云记忆而不删账号。
+      <strong>云端重点本</strong>
+      在账号存在且同步数据未删除期间保留；你可以删除全部云端重点本数据而不删账号。
     </li>
     <li>
       为控制存储冗余，我们可能定期清理部分云相关数据，例如同步备份与软删除账单记录。例如，同步备份仅保留最近快照（当前每账号最多
@@ -187,26 +212,25 @@ const contactEmail = 'privacy@yiveno.com'
       IP、浏览器 UA，以及——若你已登录——显示名与账号邮箱。
     </li>
     <li>
-      <strong>删除账号</strong>（设置 → 数据）会移除云 Memory
-      与备份、关闭认证用户、清空该账号在本机的 Memory
-      桶并退出登录。账单记录可能以匿名或依法要求的形式保留，且不可作为可恢复登录。
+      <strong>删除账号</strong>（设置 →
+      数据管理）会移除云端重点本与备份、关闭认证用户、清空该账号在本机的重点本并退出登录。账单记录可能以匿名或依法要求的形式保留，且不可作为可恢复登录。
     </li>
   </ul>
 
   <h2>6. 数据归属与导出</h2>
   <p>
     Yiveno 本机优先：你应能<strong>带走、清空并离开</strong>
-    ，带走自己的库。导出是产品责任，不是付费特权。
+    ，带走自己的重点本。导出是产品责任，不是付费特权。
   </p>
   <ul>
     <li>
       <strong>你的内容</strong>——你选择保存的重点、批注、URL 与书签痕迹——属于你。
     </li>
     <li>
-      <strong>库内使用</strong>——条目上的打开/否定信号与时间戳——作为库历史属于你。
+      <strong>重点本内使用</strong>——条目上的打开/否定信号与时间戳——作为重点本历史属于你。
     </li>
     <li>
-      <strong>条目级召回辅助</strong>——推断标签/关键词与匹配辅助——随该条目留在备份中；不会作为单独
+      <strong>条目级找回辅助</strong>——推断标签/关键词与匹配辅助——随该条目留在备份中；不会作为单独
       Yiveno 财产扣留。
     </li>
     <li>
@@ -215,8 +239,8 @@ const contactEmail = 'privacy@yiveno.com'
     </li>
   </ul>
   <p>
-    <strong>完整备份导出</strong>（设置 → 数据）会以 JSON 下载当前身份的本机
-    Memory，含软删除条目及上述字段。日后可能增加更轻的「可迁移」导出以便迁到其他工具；它不会替代完整备份。
+    <strong>完整备份导出</strong>（设置 → 数据管理）会以 JSON
+    下载当前身份的本机重点本，含软删除条目及上述字段。日后可能增加更轻的「可迁移」导出以便迁到其他工具；它不会替代完整备份。
   </p>
 
   <h2>7. 你的选择</h2>
@@ -224,7 +248,9 @@ const contactEmail = 'privacy@yiveno.com'
     <li>不登录使用 Yiveno（本机配置）</li>
     <li>登录但不开启云同步</li>
     <li>开启或关闭云同步</li>
-    <li>在「设置 → 数据」导出完整备份、删除云记忆或删除账号</li>
+    <li>在设置中关闭 AI（关闭后无云端 AI 调用）</li>
+    <li>关闭浏览习惯并清除本机访问统计</li>
+    <li>在「设置 → 数据管理」导出完整备份、删除云端重点本或删除账号</li>
     <li>开启同步前在「设置 → 隐私」阅读简短隐私提示</li>
     <li>移除扩展后发送可选卸载反馈</li>
   </ul>
@@ -236,12 +262,12 @@ const contactEmail = 'privacy@yiveno.com'
 
   <h2>9. 国际用户</h2>
   <p>
-    运营方位于中国杭州。账号数据以及（开启同步时）云 Memory 由 Supabase 存放在<strong>美国</strong>
-    （主库：<strong>美国东部 / 俄亥俄，us-east-2</strong>）。当你使用 AI 功能时，相关内容由位于
+    运营方位于中国杭州。账号数据以及（开启同步时）云端重点本由 Supabase 存放在<strong>美国</strong>
+    （主库：<strong>美国东部 / 俄亥俄，us-east-2</strong>）。AI 开启时，相关内容由位于
     <strong>美国</strong>的<strong>DeepInfra</strong> 处理（见 §2.4）；向量由{' '}
     <strong>Cloudflare Workers AI</strong> 处理（见 §2.4）。其他处理方（例如 Cloudflare
-    Workers，以及你购买方案时的支付提供商）可能在美国及其运营所在地处理数据。若你开启云同步、登录或使用
-    AI 功能，即理解你的账号、同步数据以及与 AI 相关的载荷可能存放或处理于居住国以外。
+    Workers，以及你购买方案时的支付提供商）可能在美国及其运营所在地处理数据。若你开启云同步、登录或保持
+    AI 开启，即理解你的账号、同步数据以及与 AI 相关的载荷可能存放或处理于居住国以外。
   </p>
 
   <h2>10. 变更</h2>

@@ -14,6 +14,10 @@ export const en = {
   'turnstile.meta.description': 'Complete a quick bot check so the Yiveno extension can continue.',
   'checkout.meta.title': 'Checkout · Yiveno',
   'checkout.meta.description': 'Start checkout from Yiveno pricing.',
+  'checkout.title': 'Checkout',
+  'checkout.lede':
+    'Subscriptions start from the pricing page after you sign in. We never open checkout without linking it to your Yiveno account.',
+  'checkout.cta': 'Go to pricing',
   'auth.callback.meta.title': 'Signing in · Yiveno',
   'auth.callback.meta.description': 'Completing Yiveno sign-in.',
   'turnstile.status.loading': 'Preparing a quick check…',
@@ -46,7 +50,7 @@ export const en = {
   'login.tool_guide.lede':
     'This site doesn’t keep you signed in. Install the extension and open Connect, start checkout from Pricing, or open billing once below if you already subscribe without the extension.',
   'login.tool_guide.connect':
-    'In Yiveno: Settings → Account → Connect (or Sign in). That opens this page with the right link.',
+    'In Yiveno: Settings → Account → Sign in. That opens this page with the right link.',
   'login.tool_guide.install': 'Install the extension',
   'login.tool_guide.install_soon': 'Install the extension — coming soon',
   'login.tool_guide.portal': 'Manage billing',
@@ -91,9 +95,9 @@ export const en = {
   /** 探测不可达：多半未装扩展或 extension_id 不对 */
   'login.error.connectUnreachable':
     "Yiveno doesn't seem installed in this browser. Install it, then open Sign in from the extension.",
-  /** device-register 等网络失败（本机 Worker 未就绪 / 断网）；≠ 未装扩展 */
+  /** device-register 等网络失败；≠ 未装扩展 */
   'login.error.connectApiUnreachable':
-    "Couldn't reach Yiveno's servers. Check your connection, make sure the local API is running, then try again.",
+    "Couldn't reach Yiveno's servers. Check your connection and try again.",
   /** OAuth 回跳丢了 connect pending */
   'login.error.connectExpired':
     'This Connect session expired. Open Sign in from the extension and try again.',
@@ -112,7 +116,7 @@ export const en = {
   'login.status.connectingExtension': 'Connecting to the extension…',
   'login.status.openingPortal': 'Opening billing…',
   'login.status.connectFailed':
-    'Signed in on the website, but the extension did not connect. Use Connect in the side panel, or Settings → Sign in.',
+    'Signed in on the website, but the extension did not connect. Use Connect in the side panel, or Settings → Account → Sign in.',
   'login.status.connectAccountMismatch':
     'Signed in on the website, but this browser’s extension is already signed in with a different account. Sign out of the extension first, then Connect again.',
   'login.error.noToken': "Sign-in didn't finish. Please try again.",
@@ -128,7 +132,7 @@ export const en = {
   'login.error.networkUnreachable':
     "Couldn't reach the sign-in service. Check your connection and try again.",
   'login.error.turnstileNotConfigured':
-    'Email sign-in bot check is not configured. Use Google / Microsoft, or ask the site owner to finish setup.',
+    'Email sign-in bot check is not ready. Try again later or use Google / Microsoft.',
   'login.error.turnstileLoadFailed':
     'Bot check failed to load. Try Google / Microsoft, or retry below.',
   'login.error.turnstileRetry': 'Retry bot check',
@@ -148,11 +152,11 @@ export const en = {
 
   'uninstall.meta.title': 'Quick note · Yiveno',
   'uninstall.meta.description':
-    'Optional note after removing the Yiveno extension. Your account and any synced highlights stay put.',
+    'Optional note after removing the Yiveno extension. Your account and any synced Vault stay put.',
 
   'uninstall.feedback.title': 'What made you leave?',
   'uninstall.feedback.lede':
-    'Totally optional. A quick note helps us make highlighting and bringing notes back better — your account and any synced highlights stay put.',
+    'Totally optional. A quick note helps us make highlighting and bringing notes back better — your account and any synced Vault stay put.',
   'uninstall.feedback.supportHintBefore': 'Bug or account snag?',
   'uninstall.feedback.supportHintLink': 'Email support@yiveno.com',
   'uninstall.feedback.supportHintAfter': '— we write back there.',
@@ -180,7 +184,7 @@ export const en = {
   'uninstall.feedback.error.sendFailed': "Couldn't send that — try once more?",
 
   'uninstall.feedback.revokeFailed':
-    "Couldn't finish a quiet sign-out in the background. Your account and any synced highlights are unchanged.",
+    "Couldn't finish a quiet sign-out in the background. Your account and any synced Vault are unchanged.",
 
   'uninstall.done.title': 'Thanks — that helps',
   'uninstall.done.lede': "We'll use it to make Yiveno better.",
@@ -199,25 +203,25 @@ export const en = {
   ui_scroll_to_top: 'Jump to top',
   ui_scroll_to_bottom: 'Jump to bottom',
 
-  /** `.cn` 定价页：诚实说明换汇，非独立人民币套餐价 */
-  'pricing.fx_note':
-    'Listed prices are in USD. At checkout, your total may show in a local currency converted from this price.',
   'pricing.meta.title': 'Pricing · Yiveno',
   'pricing.meta.description':
-    'Yiveno Free includes the full highlight-and-note loop on your device. Pro adds cloud hosting, sync across devices, and backup. Prices in USD.',
+    'Yiveno Free includes the full highlight-and-note loop on your device. Pro adds cloud hosting, sync across devices, backup, and more room for your Vault. Prices in USD.',
   'pricing.title': 'Pricing',
   'pricing.lede':
-    'Free proves the whole loop on this device. Pro adds cloud sync, backups, and room to grow — not a smarter finder.',
+    'Free proves the whole loop on this device. Pro adds cloud sync, backups, and more room for your Vault — not a smarter Find.',
+  'pricing.region':
+    'Available in the United States and Canada (excluding Quebec); not available in Mainland China. Prices are in USD; Canadian checkout may convert to CAD.',
   'pricing.cycle.aria': 'Pro billing period',
   'pricing.cycle.month': 'Monthly',
   'pricing.cycle.year': 'Yearly',
   'pricing.interval.month': '/mo',
   'pricing.interval.year': '/yr',
   'pricing.free.tier': 'Free',
-  'pricing.free.desc': 'The complete highlight loop on your device. Private, local, no cloud sync.',
+  'pricing.free.desc':
+    'The complete highlight loop on your device. No cloud sync. AI is on by default and can be turned off in Settings.',
   'pricing.free.f1': 'Highlight passages & add your notes',
-  'pricing.free.f2': 'Revisit your notebook & surface related highlights',
-  'pricing.free.f3': 'Local notebook & full export anytime',
+  'pricing.free.f2': 'Revisit your Vault & surface related highlights',
+  'pricing.free.f3': 'Local Vault & full export anytime',
   'pricing.free.f4': 'Same matching capability as Pro',
   'pricing.pro.tier': 'Pro',
   'pricing.pro.desc':
@@ -225,7 +229,8 @@ export const en = {
   'pricing.pro.f1': 'Same matching capability as Free',
   'pricing.pro.f2': 'Cloud hosting & sync across devices',
   'pricing.pro.f3': 'Cloud backup snapshots for safekeeping',
-  'pricing.pro.f4': 'Downgrade anytime—your notebook stays yours, no lock-in',
+  'pricing.pro.f4': 'More room for your Vault',
+  'pricing.pro.f5': 'Downgrade anytime—your Vault stays yours, no lock-in',
   'pricing.pro.subscribe': 'Upgrade to Pro',
   'pricing.pro.sign_in_subscribe': 'Sign in to upgrade to Pro',
   'pricing.pro.opening': 'Opening…',
@@ -244,19 +249,19 @@ export const en = {
   'pricing.error.portal_not_pro':
     "This account isn't on Pro yet. Subscribe above, or manage billing after you're on Pro.",
   'pricing.error.portal_no_customer':
-    "We couldn't find a billing customer for this account. Write support@yiveno.com if you already paid.",
+    "We couldn't find a subscription or billing record for this account. Write support@yiveno.com if you already paid.",
   'pricing.portal_return':
     'Billing portal closed. Prefer the extension when you can: Settings → Account → Manage subscription.',
   'pricing.portal_entry': 'Already subscribed but haven’t installed the extension? Manage billing',
 
   'pricing.footnote':
-    'Roadmap only (not for sale): Power User, Team. Displayed totals are list prices before tax. Checkout happens on our secure checkout page after you sign in.',
+    'Currently private testing (Private trusted testers)—paid plans are not offered to the general public; any checkout during private testing is limited to invited Private trusted testers. Available in the United States and Canada (excluding Quebec); not available in Mainland China. Prices are pre-tax USD list prices; checkout is hosted by Dodo Payments after you sign in. Subscriptions renew automatically until you cancel. If you downgrade, your on-device Vault stays complete and exportable.',
 
   'account.loading': 'Loading…',
 
   'privacy.meta.title': 'Privacy Policy · Yiveno',
   'privacy.meta.description':
-    'How Yiveno handles personal data for the Chromium extension (Edge and Chrome) and website: on-device storage with minimal upload, optional cloud sync, account, and AI.',
+    'How Yiveno handles personal data for the Chromium extension (Edge and Chrome) and website: on-device Vault, cloud AI processing that is on by default and can be turned off, and optional cloud sync.',
   'privacy.title': 'Privacy Policy',
   'privacy.translation_note':
     'Convenience translation. If anything conflicts with the English text, the English version controls.',
@@ -287,9 +292,9 @@ export const en = {
   'home.geo.title_html':
     'A bookmark saves the whole page. <em class="home-kicker-em">Yiveno keeps the line—and why it mattered.</em>',
   'home.geo.lede':
-    "Keep only what caught your eye, build a notebook you'll actually revisit, and let Yiveno help surface closest matches when you need them.",
+    "Keep only what caught your eye, build a Vault you'll actually revisit, and let Yiveno help surface closest matches when you need them.",
   'home.geo.is_label': 'What it is',
-  'home.geo.is_1': 'A private notebook for your web highlights and notes',
+  'home.geo.is_1': 'A private Vault for your web highlights and notes',
   'home.geo.is_2': 'Helps bring back related highlights from what you remember',
   'home.geo.not_label': "What it isn't",
   'home.geo.not_1': 'Not a full-page bookmark pile or heavy notes app',
@@ -297,28 +302,27 @@ export const en = {
 
   'home.org.title': 'Highlight as you read. Skip the filing.',
   'home.org.lede':
-    'The loop: highlight with your note, grow your notebook, and bring related lines back later.',
+    'The loop: highlight with your note, grow your Vault, and bring related lines back later.',
 
-  'home.flow.aria': 'How Yiveno works: highlight, build your notebook, then bring it back',
+  'home.flow.aria': 'How Yiveno works: highlight, build your Vault, then bring it back',
   'home.flow.steps_aria': 'Flow steps',
   'home.flow.tab_save': 'Highlight',
   'home.flow.tab_save_hint': 'Keep the line & your note',
   'home.flow.tab_forget': 'Build',
-  'home.flow.tab_forget_hint': 'Your notebook over time',
+  'home.flow.tab_forget_hint': 'Your Vault over time',
   'home.flow.tab_recall': 'Bring back',
   'home.flow.tab_recall_hint': 'Describe what you remember',
   'home.flow.live_save': 'Highlight — keep the passage and add your own note.',
   'home.flow.live_forget':
-    'Build — your notebook grows over time, and new highlights can surface older related ones.',
+    'Build — your Vault grows over time, and new highlights can surface older related ones.',
   'home.flow.live_recall':
     'Bring back — describe a clue; Yiveno helps surface your closest highlights.',
-  'home.flow.toast_kicker': 'Saved to your notebook',
+  'home.flow.toast_kicker': 'Saved to your Vault',
   'home.flow.toast_quote':
     '"Cold weather quietly drains lithium-ion cells — range drops before the pack looks empty."',
   'home.flow.toast_note_html': '<em>Your note</em> · check before winter trip',
   'home.flow.time_later': 'Months later',
-  'home.flow.time_caption':
-    'As your notebook grows, new highlights can surface related older ones.',
+  'home.flow.time_caption': 'As your Vault grows, new highlights can surface related older ones.',
   'home.flow.panel_chip': 'Side Panel',
   'home.flow.clue_label': 'Clue',
   'home.flow.clue_text': 'that line about batteries in winter',
@@ -329,14 +333,14 @@ export const en = {
 
   'home.capture.title': 'Highlight the line. Add your take.',
   'home.capture.body':
-    'Select the passage worth keeping and add a quick note on why it mattered. We save only what you highlight—not the whole page behind your back—straight into your notebook to revisit anytime.',
-  'home.capture.tag': 'No folders required. Straight to your notebook.',
+    'Select the passage worth keeping and add a quick note on why it mattered. We save only what you highlight—not the whole page behind your back—straight into your Vault to revisit anytime.',
+  'home.capture.tag': 'No folders required. Straight to your Vault.',
 
-  'home.notebook.title': 'Your highlight notebook',
+  'home.notebook.title': 'Your Vault',
   'home.notebook.lede': 'Highlights and notes you chose—ready to revisit.',
   'home.notebook.note_label': 'Note',
   'home.notebook.sr_summary':
-    'Example highlight notebook with three saved passages: two include a personal note, one is highlight-only.',
+    'Example Vault with three saved passages: two include a personal note, one is highlight-only.',
   'home.notebook.card_1_quote': '"The sea doesn\'t keep track of the things it\'s swallowed."',
   'home.notebook.card_1_note': 'remind me for the intro',
   'home.notebook.card_1_meta': 'example.com · highlighted last week',
@@ -350,7 +354,7 @@ export const en = {
   'home.examples.title_html':
     'Need a highlight back? <em class="home-kicker-em">Start with what you remember.</em>',
   'home.examples.body':
-    'Describe what you remember in plain words. As your notebook grows, Yiveno helps surface your closest highlights—marks nearby topics clearly, and says so honestly when nothing fits.',
+    'Describe what you remember in plain words. As your Vault grows, Yiveno helps surface your closest highlights—marks nearby topics clearly, and says so honestly when nothing fits.',
   'home.examples.panel_aria': 'Example of surfacing saved highlights with an everyday clue',
   'home.examples.panel_chip': 'Side Panel',
   'home.examples.clue_label': 'Clue',
@@ -364,11 +368,11 @@ export const en = {
   'home.examples.card_3_title': 'Cold-soak test findings on LFP vs. NMC cells',
   'home.examples.card_3_meta': 'Highlighted last year · nearby topic',
   'home.examples.caption':
-    'Example from a growing notebook. Closest fits rise first—you pick, and we say so if nothing matches.',
+    'Example from a growing Vault. Closest fits rise first—you pick, and we say so if nothing matches.',
 
   'home.install.title': 'Get Yiveno for your browser',
   'home.install.lede':
-    'Browser extension for Microsoft Edge and Google Chrome. Highlight, add your notes, and revisit your notebook free—same core loop on both. Mainland desktop: Edge Add-ons is the primary path when listed.',
+    'Browser extension for Microsoft Edge and Google Chrome. Highlight, add your notes, and revisit your Vault free—same core loop on both. Currently in private testing (Private trusted testers); first release for the United States and Canada (excluding Quebec); not available in Mainland China.',
   'home.install.chrome': 'Get for Chrome',
   'home.install.chrome_soon': 'Get for Chrome — coming soon',
   'home.install.edge': 'Get for Microsoft Edge',
@@ -378,24 +382,24 @@ export const en = {
   'home.install.cws_secondary': 'Chrome Web Store',
   'home.install.cws_secondary_soon': 'Chrome Web Store — coming soon',
   'home.install.note':
-    'Not listed on the public stores yet. We will not ask you to sideload a ZIP as the main install path.',
+    'Not listed on the public stores yet. Currently private testing (Private trusted testers). We will not ask you to sideload a ZIP as the main install path.',
 
   'home.trust.title': 'Your highlights stay yours.',
   'home.trust.1':
-    'Private on your device by default—we save only what you highlight and note, not whole pages behind your back.',
+    'AI is on by default: saving sends highlight text and notes to DeepInfra (US) for automatic organization and clue understanding and to Cloudflare Workers AI to help match related highlights — no training, default zero retention. Turn AI off anytime and no cloud AI calls are made.',
   'home.trust.2':
-    'Export or delete your full notebook anytime—downgrading keeps everything yours, with no lock-in.',
+    'Export or delete your full Vault anytime—downgrading keeps everything yours, with no lock-in.',
   'home.trust.3':
     "We don't sell your highlights or notes. When a cloud feature needs a processor, it's named in our Privacy Policy — and your data is never used to train AI models.",
   'home.trust.4':
-    'Cloud features are optional, and every processor is named in our Privacy Policy.',
+    'Storage stays on this device by default; cloud sync is optional. Your bookmarks list stays on this device, and while AI is on, bookmark titles and links are sent to help index them.',
 
   'faq.meta.title': 'FAQ · Yiveno',
   'faq.meta.description':
     "What Yiveno is and isn't, how highlighting and bringing notes back work, privacy defaults, Free vs Pro, and store status.",
   'faq.title': 'FAQ',
   'faq.lede_before':
-    'Short answers about highlighting, your notebook, and bringing notes back. For bugs or account help, see',
+    'Short answers about highlighting, your Vault, and bringing notes back. For bugs or account help, see',
   'faq.lede_contact': 'Contact',
   'faq.lede_after': '.',
   'faq.contact.title': 'Contact',
@@ -407,7 +411,7 @@ export const en = {
     'Something broken, can’t sign in, sync issues, or billing questions:',
   'faq.contact.bugs.hint':
     'Include what you tried, your browser (Edge or Chrome) and version, and the extension version if you can — one clear note helps us reply once.',
-  'faq.contact.install.title': 'Install availability',
+  'faq.contact.install.title': 'Install status',
   'faq.contact.install.body_before':
     'Yiveno is not listed on the public Chrome Web Store or Microsoft Edge Add-ons yet. If you want a notice when a public listing is available, email',
   'faq.contact.install.body_after': 'with the subject "Install notify".',
@@ -418,22 +422,22 @@ export const en = {
   'faq.contact.privacy.policy': 'Privacy Policy',
   'faq.what_is.q': 'What is Yiveno?',
   'faq.what_is.a':
-    'Yiveno is a browser extension for Microsoft Edge and Google Chrome that lets you highlight web passages, add your own notes, and keep them in a personal highlight notebook. When you need something later, describe what you remember and Yiveno helps surface the closest highlights—you decide what fits.',
+    'Yiveno is a browser extension for Microsoft Edge and Google Chrome that lets you highlight web passages, add your own notes, and keep them in a personal Vault. You can optionally import browser bookmarks into your on-device Vault—the bookmarks list stays on this device, and while AI is on, bookmark titles and links are sent to help index them. AI is on by default and can be turned off anytime in Settings. When you need something later, describe what you remember and Yiveno helps surface the closest highlights—you decide what fits.',
   'faq.what_isnt.q': "What isn't Yiveno?",
   'faq.what_isnt.a':
-    'Yiveno is not a full-page bookmark manager, a full-featured notes app, or a chatbot that pretends to know one right answer. Your highlight notebook is the reliable place to revisit what you kept; Yiveno does not silently grab whole webpages, and it does not promise highlights stay painted on every page after you refresh.',
+    'Yiveno is not a full-page bookmark manager, a full-featured notes app, or a chatbot that pretends to know one right answer. Your Vault is the reliable place to revisit what you kept; Yiveno does not silently grab whole webpages, and it does not promise highlights stay painted on every page after you refresh.',
   'faq.recall.q': 'How does bringing highlights back work?',
   'faq.recall.a':
     "Describe what you remember in plain words—you don't need an exact title. Because results depend on what you have collected over time, matches are helpful suggestions rather than a guarantee. Closest highlights appear first, nearby topics are clearly marked, and when nothing fits, Yiveno tells you honestly instead of making something up. Your own notes remain yours; any system-suggested links are only helpers.",
   'faq.data.q': 'Where is my data stored?',
   'faq.data.a':
-    'By default, your highlights and notes stay on your device in your browser—we do not silently grab full webpages. Signing in does not upload your notebook by itself; cloud sync is optional and tied to your account. You can export your full notebook anytime, and downgrading does not lock your data. We do not sell your highlights, and every processor is named in our Privacy Policy.',
+    'Your highlights and notes are stored on this device by default—we do not silently grab full webpages. AI is on by default: saving sends highlight text and notes to DeepInfra (US) for automatic organization and clue understanding and to Cloudflare Workers AI to help match related highlights — no training, default zero retention. Turn AI off anytime and no cloud AI calls are made. Your bookmarks list stays on this device, and while AI is on, bookmark titles and links are sent to help index them. Signing in does not upload your Vault by itself; cloud sync is optional and tied to your account. You can export your full Vault anytime, and downgrading does not lock your data. We do not sell your highlights, and every processor is named in our Privacy Policy.',
   'faq.pricing.q': 'What is Free vs Pro?',
   'faq.pricing.a':
-    'Free ($0) gives you the full highlight, note, notebook, export, and bring-back loop on your device—with the same matching capability as Pro. Pro ($7.99/month or $59.99/year USD) is for cloud hosting, sync across devices, and cloud backup—not smarter matching. If you cancel, your highlights and notes remain yours to view and export. Prices are listed in USD; local currency on your receipt may differ.',
+    'Free ($0) gives you the full highlight, note, Vault, export, and bring-back loop on your device—with the same matching capability as Pro. AI is on by default and can be turned off in Settings. Pro ($7.99/month or $59.99/year USD) is for cloud hosting, sync across devices, cloud backup, and more room for your Vault—not a smarter Find. If you cancel, your highlights and notes remain yours to view and export. Available in the United States and Canada (excluding Quebec); not available in Mainland China. Prices are listed in USD; Canadian checkout may convert to CAD.',
   'faq.install.q': 'Can I install Yiveno today?',
   'faq.install.a':
-    'Not from the public Chrome Web Store or Microsoft Edge Add-ons yet. When listed, mainland desktop prefers Edge Add-ons. We will not ask you to sideload a ZIP as the main install path.'
+    'Not from the public Chrome Web Store or Microsoft Edge Add-ons yet. Currently in private testing (Private trusted testers); first release for the United States and Canada (excluding Quebec); not available in Mainland China. We will not ask you to sideload a ZIP as the main install path.'
 } as const
 
 export type WebsiteMessageKey = keyof typeof en

@@ -1,9 +1,9 @@
 /**
- * 扩展商店安装深链（ADR-020）。
+ * 扩展商店安装深链。
+ * 主 CTA 恒为 Chrome，副链恒为 Edge（与主机名无关）。
  * 空串 = 该店尚未公开上架；UI 须诚实 Coming soon，禁止假装可装。
+ * 私测期：US+Canada（excl Quebec）；非中国大陆主路径。
  */
-import { isCnMarketHost } from '../geo/resolve-geo-domain-redirect'
-
 /** Microsoft Edge Add-ons 公开页；上架后填入 Partner Center 商店 URL。 */
 export const EDGE_ADDONS_LISTING_URL = '' as string
 
@@ -31,26 +31,12 @@ function listingOrNull(url: string): string | null {
 }
 
 /**
- * 大陆 / `.cn` 主 CTA → Edge；其它主机主 CTA → Chrome。
- * 副链给出另一店（同样可能未上架）。
+ * 主 CTA → Chrome；副链 → Edge。
+ * `hostname` 保留给调用方签名兼容，不再参与路由。
  */
-export function resolvePrimaryInstallCta(hostname: string): PrimaryInstallCta {
+export function resolvePrimaryInstallCta(_hostname: string): PrimaryInstallCta {
   const edgeHref = listingOrNull(EDGE_ADDONS_LISTING_URL)
   const chromeHref = listingOrNull(CHROME_WEB_STORE_LISTING_URL)
-  const preferEdge = isCnMarketHost(hostname)
-
-  if (preferEdge) {
-    return {
-      store: 'edge',
-      href: edgeHref,
-      labelEn: 'Get for Microsoft Edge',
-      secondary: {
-        store: 'chrome',
-        href: chromeHref,
-        labelEn: 'Chrome Web Store'
-      }
-    }
-  }
 
   return {
     store: 'chrome',
