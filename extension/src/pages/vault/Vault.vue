@@ -1029,12 +1029,16 @@ async function runDetailExportAction(
       const result = await copyDetailExportToClipboard(ids, format)
       if (!result.ok) {
         const errMsg = tMemoryError(result.errorCode)
-        triggerMicroConfirm('vault:batch-copy', 'error', { announce: errMsg })
+        triggerMicroConfirm('vault:batch-copy', 'error', {
+          label: t('micro_confirm_copy_failed'),
+          announce: errMsg
+        })
         showToastError(errMsg)
         return
       }
       const hasImages = result.imageCount > 0 || result.missingImageCount > 0
       triggerMicroConfirm('vault:batch-copy', 'success', {
+        label: t('micro_confirm_copied'),
         announce: hasImages
           ? t('detail_export_copy_success_images_omitted')
           : t('detail_export_copy_success')
@@ -1078,6 +1082,7 @@ async function runDetailExportAction(
   } catch {
     if (channel === 'copy') {
       triggerMicroConfirm('vault:batch-copy', 'error', {
+        label: t('micro_confirm_copy_failed'),
         announce: t('error_detail_export_operation_failed')
       })
     }
@@ -1283,7 +1288,14 @@ function closeManualExcerptModal(): void {
 function handleManualExcerptSaved(): void {
   const previousCount = listTotal.value
   const kind = resolveSaveCelebrationKind(previousCount, previousCount + 1)
+  const label =
+    kind === 'first_save'
+      ? t('micro_confirm_first_saved')
+      : kind === 'milestone'
+        ? t('micro_confirm_milestone_reached')
+        : t('micro_confirm_saved')
   triggerMicroConfirm('vault:manual-save', 'success', {
+    label,
     confetti: kind === 'first_save' || kind === 'milestone',
     announce: t('manual_excerpt_saved')
   })
@@ -1294,6 +1306,7 @@ function handleManualExcerptSaved(): void {
 /** 导入完成：工具栏导入图标原地变对勾 + 品牌色散花（L2），不再弹旧成功 Toast。 */
 function handleImportHighlightsImported(): void {
   triggerMicroConfirm('vault:import-done', 'success', {
+    label: t('micro_confirm_imported'),
     confetti: true,
     announce: t('import_done_toast')
   })

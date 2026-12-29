@@ -116,6 +116,7 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
       if (!response.ok) {
         settingsError.value = tSettingsError(response.errorCode)
         triggerMicroConfirm('settings:switch:ai-features', 'error', {
+          label: t('micro_confirm_update_failed'),
           announce: settingsError.value
         })
         return
@@ -123,11 +124,13 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
 
       aiFeaturesEnabled.value = response.settings.aiFeaturesEnabled
       triggerMicroConfirm('settings:switch:ai-features', 'success', {
+        label: t('micro_confirm_updated'),
         announce: t('settings_ai_toggle')
       })
     } catch {
       settingsError.value = t('settings_error_update')
       triggerMicroConfirm('settings:switch:ai-features', 'error', {
+        label: t('micro_confirm_update_failed'),
         announce: settingsError.value
       })
     } finally {
@@ -145,6 +148,7 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
       if (!response.ok) {
         settingsError.value = tSettingsError(response.errorCode)
         triggerMicroConfirm('settings:switch:content-extract', 'error', {
+          label: t('micro_confirm_update_failed'),
           announce: settingsError.value
         })
         return
@@ -152,11 +156,13 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
 
       contentExtractEnabled.value = response.settings.contentExtractEnabled
       triggerMicroConfirm('settings:switch:content-extract', 'success', {
+        label: t('micro_confirm_updated'),
         announce: t('settings_content_extract_toggle')
       })
     } catch {
       settingsError.value = t('settings_error_update')
       triggerMicroConfirm('settings:switch:content-extract', 'error', {
+        label: t('micro_confirm_update_failed'),
         announce: settingsError.value
       })
     } finally {
@@ -174,6 +180,7 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
       if (!response.ok) {
         settingsError.value = tSettingsError(response.errorCode)
         triggerMicroConfirm('settings:switch:link-sweep', 'error', {
+          label: t('micro_confirm_update_failed'),
           announce: settingsError.value
         })
         return
@@ -181,11 +188,13 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
 
       linkStatusSweepEnabled.value = response.settings.linkStatusSweepEnabled
       triggerMicroConfirm('settings:switch:link-sweep', 'success', {
+        label: t('micro_confirm_updated'),
         announce: t('settings_link_sweep_toggle')
       })
     } catch {
       settingsError.value = t('settings_error_update')
       triggerMicroConfirm('settings:switch:link-sweep', 'error', {
+        label: t('micro_confirm_update_failed'),
         announce: settingsError.value
       })
     } finally {
@@ -204,6 +213,7 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
       if (!response.ok) {
         settingsError.value = tSettingsError(response.errorCode)
         triggerMicroConfirm('settings:switch:outcome-soft-adjust', 'error', {
+          label: t('micro_confirm_update_failed'),
           announce: settingsError.value
         })
         return
@@ -211,11 +221,13 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
       recallOutcomePairSoftAdjustEnabled.value =
         response.settings.recallOutcomePairSoftAdjustEnabled
       triggerMicroConfirm('settings:switch:outcome-soft-adjust', 'success', {
+        label: t('micro_confirm_updated'),
         announce: t('settings_data_outcome_soft_adjust_toggle')
       })
     } catch {
       settingsError.value = t('settings_error_update')
       triggerMicroConfirm('settings:switch:outcome-soft-adjust', 'error', {
+        label: t('micro_confirm_update_failed'),
         announce: settingsError.value
       })
     } finally {
@@ -233,6 +245,7 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
       if (!response.ok) {
         settingsError.value = tSettingsError(response.errorCode)
         triggerMicroConfirm('settings:switch:mcp-read-only', 'error', {
+          label: t('micro_confirm_update_failed'),
           announce: settingsError.value
         })
         return
@@ -243,17 +256,20 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
         if (!sync.ok) {
           settingsError.value = tAccountSyncError(sync.errorCode)
           triggerMicroConfirm('settings:switch:mcp-read-only', 'error', {
+            label: t('micro_confirm_update_failed'),
             announce: settingsError.value
           })
           return
         }
       }
       triggerMicroConfirm('settings:switch:mcp-read-only', 'success', {
+        label: t('micro_confirm_updated'),
         announce: t('settings_mcp_toggle')
       })
     } catch {
       settingsError.value = t('settings_error_update')
       triggerMicroConfirm('settings:switch:mcp-read-only', 'error', {
+        label: t('micro_confirm_update_failed'),
         announce: settingsError.value
       })
     } finally {
@@ -296,12 +312,14 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
       if (!response.ok) {
         settingsError.value = tSettingsError(response.errorCode)
         triggerMicroConfirm('settings:switch:dual-thread-local', 'error', {
+          label: t('micro_confirm_update_failed'),
           announce: settingsError.value
         })
         return
       }
       dualThreadLocalLearningEnabled.value = response.settings.dualThreadLocalLearningEnabled
       triggerMicroConfirm('settings:switch:dual-thread-local', 'success', {
+        label: t('micro_confirm_updated'),
         announce: t('settings_dual_thread_local_learning_toggle')
       })
       if (!nextValue) {
@@ -312,6 +330,7 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
     } catch {
       settingsError.value = t('settings_error_update')
       triggerMicroConfirm('settings:switch:dual-thread-local', 'error', {
+        label: t('micro_confirm_update_failed'),
         announce: settingsError.value
       })
     } finally {
@@ -330,6 +349,7 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
       if (!response.ok) {
         settingsError.value = tSettingsError(response.errorCode)
         triggerMicroConfirm('settings:switch:dual-thread-contribute', 'error', {
+          label: t('micro_confirm_update_failed'),
           announce: settingsError.value
         })
         return
@@ -337,6 +357,7 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
       dualThreadContributeAggregatesEnabled.value =
         response.settings.dualThreadContributeAggregatesEnabled
       triggerMicroConfirm('settings:switch:dual-thread-contribute', 'success', {
+        label: t('micro_confirm_updated'),
         announce: t('settings_dual_thread_contribute_toggle')
       })
       if (nextValue) {
@@ -345,6 +366,7 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
     } catch {
       settingsError.value = t('settings_error_update')
       triggerMicroConfirm('settings:switch:dual-thread-contribute', 'error', {
+        label: t('micro_confirm_update_failed'),
         announce: settingsError.value
       })
     } finally {

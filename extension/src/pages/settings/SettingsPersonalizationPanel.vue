@@ -576,16 +576,19 @@ async function handleCopyInstruction(): Promise<void> {
     const ok = await copyTextToClipboard(instructionText.value)
     if (!ok) {
       copyInstructionMc.fail({
+        label: props.t('micro_confirm_copy_failed'),
         announce: props.t('settings_personalization_err_failed')
       })
       showToastError(props.t('settings_personalization_err_failed'))
       return
     }
     copyInstructionMc.confirm({
+      label: props.t('micro_confirm_copied'),
       announce: props.t('settings_personalization_instruction_copied')
     })
   } catch {
     copyInstructionMc.fail({
+      label: props.t('micro_confirm_copy_failed'),
       announce: props.t('settings_personalization_err_failed')
     })
     showToastError(props.t('settings_personalization_err_failed'))
@@ -823,6 +826,7 @@ function downloadPersonalizationExport(input: {
     })
   }
   triggerMicroConfirm(`settings:personalization-export-${input.format}`, 'success', {
+    label: props.t('micro_confirm_exported'),
     confetti: true,
     announce: props.t('settings_personalization_export_done')
   })
@@ -839,6 +843,7 @@ async function handleExport(format: 'md' | 'json'): Promise<void> {
     })
     if (!res.ok) {
       triggerMicroConfirm(`settings:personalization-export-${format}`, 'error', {
+        label: props.t('micro_confirm_export_failed'),
         announce: props.t('settings_personalization_err_failed')
       })
       showToastError(props.t('settings_personalization_err_failed'))
@@ -860,6 +865,7 @@ async function handleExport(format: 'md' | 'json'): Promise<void> {
     })
   } catch {
     triggerMicroConfirm(`settings:personalization-export-${format}`, 'error', {
+      label: props.t('micro_confirm_export_failed'),
       announce: props.t('settings_personalization_err_failed')
     })
     showToastError(props.t('settings_personalization_err_failed'))
@@ -1503,7 +1509,9 @@ const understandingSkeletonShowExpired = computed(
         >
           <AppMicroConfirm
             :state="copyInstructionMc.state.value"
+            :label="copyInstructionMc.label.value"
             :run-key="copyInstructionMc.runKey.value"
+            label-align="end"
             size="18px"
           >
             <AppIcon name="content_copy" size="18px" />

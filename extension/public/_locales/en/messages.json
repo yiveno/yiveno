@@ -6351,5 +6351,47 @@
   },
   "detail_delete_shred_skip": {
     "message": "Skip"
+  },
+  "micro_confirm_copied": {
+    "message": "Copied"
+  },
+  "micro_confirm_copy_failed": {
+    "message": "Copy failed"
+  },
+  "micro_confirm_saved": {
+    "message": "Saved"
+  },
+  "micro_confirm_save_failed": {
+    "message": "Save failed"
+  },
+  "micro_confirm_imported": {
+    "message": "Imported"
+  },
+  "micro_confirm_import_failed": {
+    "message": "Import failed"
+  },
+  "micro_confirm_exported": {
+    "message": "Exported"
+  },
+  "micro_confirm_export_failed": {
+    "message": "Export failed"
+  },
+  "micro_confirm_first_saved": {
+    "message": "First highlight saved"
+  },
+  "micro_confirm_milestone_reached": {
+    "message": "Milestone reached"
+  },
+  "micro_confirm_favorited": {
+    "message": "Favorited"
+  },
+  "micro_confirm_pinned": {
+    "message": "Pinned"
+  },
+  "micro_confirm_updated": {
+    "message": "Updated"
+  },
+  "micro_confirm_update_failed": {
+    "message": "Update failed"
   }
 }

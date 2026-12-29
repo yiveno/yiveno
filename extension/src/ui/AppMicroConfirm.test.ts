@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   MICRO_CONFIRM_CONFETTI_COUNT,
   MICRO_CONFIRM_ERROR_HOLD_MS,
+  MICRO_CONFIRM_LABEL_EXIT_MS,
   MICRO_CONFIRM_SUCCESS_HOLD_MS
 } from '@/core/feedback/micro-confirm'
 import AppMicroConfirm from '@/ui/AppMicroConfirm.vue'
@@ -221,14 +222,122 @@ describe('AppMicroConfirm + useMicroConfirm 交互契约', () => {
     app.mount(root)
     apps.push({ app, root })
 
-    api.confirm({ announce: '已保存' })
+    api.confirm({ label: '已保存', announce: '已保存' })
     await nextTick()
     expect(root.querySelector('.mc-stage')?.getAttribute('data-mc-state')).toBe('success')
     expect(api.runKey.value).toBe(1)
   })
+
+  it('icon 上方浮现文案与对勾/红叉停留同步，淡出后清理；不传 label 不渲染任何默认文案', async () => {
+    const { root } = mountChannel('test:float-label')
+
+    // 未传 label：不渲染浮现文案（禁止组件内默认兜底文案）
+    triggerMicroConfirm('test:float-label', 'success')
+    await nextTick()
+    expect(root.querySelector('.mc-float-label')).toBeNull()
+
+    // 传入成功 label：与对勾同步停留 1200ms，随后切 idle 并在 150ms 淡出后移除
+    triggerMicroConfirm('test:float-label', 'success', { label: '已复制' })
+    await nextTick()
+    const okLabel = root.querySelector<HTMLElement>('.mc-float-label')
+    expect(okLabel).toBeTruthy()
+    expect(okLabel!.textContent?.trim()).toBe('已复制')
+    expect(okLabel!.getAttribute('data-mc-label-state')).toBe('success')
+
+    vi.advanceTimersByTime(MICRO_CONFIRM_SUCCESS_HOLD_MS)
+    await nextTick()
+    expect(root.querySelector('.mc-float-label')?.getAttribute('data-mc-label-state')).toBe('idle')
+
+    vi.advanceTimersByTime(MICRO_CONFIRM_LABEL_EXIT_MS)
+    await nextTick()
+    expect(root.querySelector('.mc-float-label')).toBeNull()
+
+    // 失败态：浮现失败文案停留 1500ms
+    triggerMicroConfirm('test:float-label', 'error', { label: '复制失败' })
+    await nextTick()
+    const errLabel = root.querySelector<HTMLElement>('.mc-float-label')
+    expect(errLabel?.textContent?.trim()).toBe('复制失败')
+    expect(errLabel?.getAttribute('data-mc-label-state')).toBe('error')
+
+    vi.advanceTimersByTime(MICRO_CONFIRM_SUCCESS_HOLD_MS)
+    await nextTick()
+    expect(root.querySelector('.mc-float-label')?.getAttribute('data-mc-label-state')).toBe('error')
+
+    vi.advanceTimersByTime(MICRO_CONFIRM_ERROR_HOLD_MS - MICRO_CONFIRM_SUCCESS_HOLD_MS)
+    await nextTick()
+    expect(root.querySelector('.mc-float-label')?.getAttribute('data-mc-label-state')).toBe('idle')
+  })
+
+  it('Reduced Motion：浮现文案停留 1.2s 后直消无淡出延迟', async () => {
+    mockMatchMedia(true)
+    const { root } = mountChannel('test:rm-label')
+
+    triggerMicroConfirm('test:rm-label', 'success', { label: 'Copied', confetti: true })
+    await nextTick()
+    expect(root.querySelector('.mc-float-label')?.textContent?.trim()).toBe('Copied')
+    expect(document.querySelectorAll('.mc-particle').length).toBe(0)
+
+    vi.advanceTimersByTime(MICRO_CONFIRM_SUCCESS_HOLD_MS)
+    await nextTick()
+    expect(root.querySelector('.mc-float-label')).toBeNull()
+  })
 })
 
 describe('操作反馈迁移反双轨与架构红线契约', () => {
+  it('文案不写死：微确认共享组件与样式内严禁包含业务文案字面量', () => {
+    const files = [
+      resolve(EXTENSION_SRC, 'core/feedback/micro-confirm.ts'),
+      resolve(EXTENSION_SRC, 'ui/use-micro-confirm.ts'),
+      resolve(EXTENSION_SRC, 'ui/AppMicroConfirm.vue'),
+      resolve(EXTENSION_SRC, 'ui/micro-confirm.css')
+    ]
+    const forbiddenLiterals =
+      /已复制|复制失败|已保存|保存失败|已收藏|已置顶|已导入|导入失败|已导出|导出失败|已生效|未生效|首条已存|达成里程碑|\bCopied\b|\bCopy failed\b|\bSaved\b|\bSave failed\b|\bFavorited\b|\bPinned\b|\bImported\b|\bExported\b|\bUpdated\b|\bUpdate failed\b/
+
+    for (const file of files) {
+      const src = readFileSync(file, 'utf8')
+      expect(src, file).not.toMatch(forbiddenLiterals)
+    }
+  })
+
+  it('浮现文案绝对定位、上浮 6px、不遮挡点击且失败用 --danger', () => {
+    const css = readFileSync(resolve(EXTENSION_SRC, 'ui/micro-confirm.css'), 'utf8')
+    expect(css).toContain('--mc-label-float: 6px;')
+    expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?position:\s*absolute/)
+    expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?pointer-events:\s*none/)
+    expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?white-space:\s*nowrap/)
+    expect(css).toMatch(/\.mc-float-label\[data-mc-label-state='error'\][\s\S]*?var\(--danger\)/)
+  })
+
+  it('micro_confirm_* 文案中英对称且非空', () => {
+    const en = JSON.parse(
+      readFileSync(resolve(EXTENSION_SRC, '../public/_locales/en/messages.json'), 'utf8')
+    ) as Record<string, { message?: string }>
+    const zh = JSON.parse(
+      readFileSync(resolve(EXTENSION_SRC, '../public/_locales/zh_CN/messages.json'), 'utf8')
+    ) as Record<string, { message?: string }>
+
+    const requiredKeys = [
+      'micro_confirm_copied',
+      'micro_confirm_copy_failed',
+      'micro_confirm_saved',
+      'micro_confirm_save_failed',
+      'micro_confirm_imported',
+      'micro_confirm_import_failed',
+      'micro_confirm_exported',
+      'micro_confirm_export_failed',
+      'micro_confirm_first_saved',
+      'micro_confirm_milestone_reached',
+      'micro_confirm_favorited',
+      'micro_confirm_pinned',
+      'micro_confirm_updated',
+      'micro_confirm_update_failed'
+    ]
+    for (const key of requiredKeys) {
+      expect(en[key]?.message?.trim(), `en:${key}`).toBeTruthy()
+      expect(zh[key]?.message?.trim(), `zh_CN:${key}`).toBeTruthy()
+    }
+  })
   it('动画总开关不关微确认：微确认核心与控制器均不依赖 interfaceAnimationEnabled', () => {
     const coreSrc = readFileSync(resolve(EXTENSION_SRC, 'core/feedback/micro-confirm.ts'), 'utf8')
     const uiSrc = readFileSync(resolve(EXTENSION_SRC, 'ui/use-micro-confirm.ts'), 'utf8')

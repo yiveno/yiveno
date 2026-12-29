@@ -38,7 +38,7 @@ function onToggle() {
 
 <template>
   <span v-if="confirmChannel" class="app-switch-confirm-wrap">
-    <AppMicroConfirm mode="slot" :channel="confirmChannel" size="16px" />
+    <AppMicroConfirm mode="slot" :channel="confirmChannel" size="16px" label-align="end" />
     <button
       class="app-switch"
       :class="{ 'app-switch--busy': busy }"

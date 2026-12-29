@@ -29,6 +29,12 @@ export const MICRO_CONFIRM_RESTORE_MS = 150 as const
 export const MICRO_CONFIRM_SUCCESS_HOLD_MS = 1200 as const
 export const MICRO_CONFIRM_ERROR_HOLD_MS = 1500 as const
 
+/** 上浮状态文案参数（icon 上方绝对定位浮层，不写死业务文案，由调用方传 label） */
+export const MICRO_CONFIRM_LABEL_FLOAT_PX = 6 as const
+export const MICRO_CONFIRM_LABEL_GAP_PX = 6 as const
+export const MICRO_CONFIRM_LABEL_ENTER_MS = 150 as const
+export const MICRO_CONFIRM_LABEL_EXIT_MS = 150 as const
+
 /** 散花粒子参数（严格对齐 preview.html 定版：12 粒 · 4px · 600ms · 360° 四周散开） */
 export const MICRO_CONFIRM_CONFETTI_COUNT = 12 as const
 export const MICRO_CONFIRM_CONFETTI_BASE_SIZE_PX = 4 as const

@@ -138,7 +138,10 @@ async function handleSave(): Promise<void> {
   const body = draft.value.trim()
   if (body.length > effectiveMax.value) {
     formError.value = tMemoryError('MEMORY_NOTE_TOO_LONG')
-    triggerMicroConfirm('detail:note-form-save', 'error', { announce: formError.value })
+    triggerMicroConfirm('detail:note-form-save', 'error', {
+      label: t('micro_confirm_save_failed'),
+      announce: formError.value
+    })
     return
   }
   saving.value = true
@@ -148,7 +151,10 @@ async function handleSave(): Promise<void> {
       const noteEntryId = props.noteEntryId
       if (!noteEntryId) {
         formError.value = t('detail_note_save_failed')
-        triggerMicroConfirm('detail:note-form-save', 'error', { announce: formError.value })
+        triggerMicroConfirm('detail:note-form-save', 'error', {
+          label: t('micro_confirm_save_failed'),
+          announce: formError.value
+        })
         return
       }
       // 无修改：直关不写库（防御；canSave 已挡）
@@ -163,7 +169,10 @@ async function handleSave(): Promise<void> {
       })
       if (!response.ok) {
         formError.value = tMemoryError(response.errorCode)
-        triggerMicroConfirm('detail:note-form-save', 'error', { announce: formError.value })
+        triggerMicroConfirm('detail:note-form-save', 'error', {
+          label: t('micro_confirm_save_failed'),
+          announce: formError.value
+        })
         return
       }
       emit('saved', { mode: 'edit', noteEntryId })
@@ -177,14 +186,20 @@ async function handleSave(): Promise<void> {
     })
     if (!response.ok) {
       formError.value = tMemoryError(response.errorCode)
-      triggerMicroConfirm('detail:note-form-save', 'error', { announce: formError.value })
+      triggerMicroConfirm('detail:note-form-save', 'error', {
+        label: t('micro_confirm_save_failed'),
+        announce: formError.value
+      })
       return
     }
     emit('saved', { mode: 'add' })
     emit('close')
   } catch {
     formError.value = t('detail_note_save_failed')
-    triggerMicroConfirm('detail:note-form-save', 'error', { announce: formError.value })
+    triggerMicroConfirm('detail:note-form-save', 'error', {
+      label: t('micro_confirm_save_failed'),
+      announce: formError.value
+    })
   } finally {
     saving.value = false
   }

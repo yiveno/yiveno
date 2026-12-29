@@ -90,6 +90,7 @@ export function useSettingsPageLocale(deps: UseSettingsPageLocaleDeps): UseSetti
         applyColorModePreferenceToDocument(previous)
         settingsError.value = tSettingsError(response.errorCode)
         triggerMicroConfirm('settings:appearance:color-mode', 'error', {
+          label: t('micro_confirm_update_failed'),
           announce: settingsError.value
         })
         return
@@ -97,6 +98,7 @@ export function useSettingsPageLocale(deps: UseSettingsPageLocaleDeps): UseSetti
       colorModePreference.value = response.settings.colorModePreference
       applyColorModePreferenceToDocument(response.settings.colorModePreference)
       triggerMicroConfirm('settings:appearance:color-mode', 'success', {
+        label: t('micro_confirm_updated'),
         announce: t('settings_color_mode_label')
       })
     } catch {
@@ -104,6 +106,7 @@ export function useSettingsPageLocale(deps: UseSettingsPageLocaleDeps): UseSetti
       applyColorModePreferenceToDocument(previous)
       settingsError.value = t('settings_error_update')
       triggerMicroConfirm('settings:appearance:color-mode', 'error', {
+        label: t('micro_confirm_update_failed'),
         announce: settingsError.value
       })
     } finally {
@@ -130,6 +133,7 @@ export function useSettingsPageLocale(deps: UseSettingsPageLocaleDeps): UseSetti
         applyAccentPreferenceToDocument(previous)
         settingsError.value = tSettingsError(response.errorCode)
         triggerMicroConfirm('settings:appearance:accent', 'error', {
+          label: t('micro_confirm_update_failed'),
           announce: settingsError.value
         })
         return
@@ -137,6 +141,7 @@ export function useSettingsPageLocale(deps: UseSettingsPageLocaleDeps): UseSetti
       accentPreference.value = response.settings.accentPreference
       applyAccentPreferenceToDocument(response.settings.accentPreference)
       triggerMicroConfirm('settings:appearance:accent', 'success', {
+        label: t('micro_confirm_updated'),
         announce: t('settings_accent_label')
       })
     } catch {
@@ -144,6 +149,7 @@ export function useSettingsPageLocale(deps: UseSettingsPageLocaleDeps): UseSetti
       applyAccentPreferenceToDocument(previous)
       settingsError.value = t('settings_error_update')
       triggerMicroConfirm('settings:appearance:accent', 'error', {
+        label: t('micro_confirm_update_failed'),
         announce: settingsError.value
       })
     } finally {
@@ -170,6 +176,7 @@ export function useSettingsPageLocale(deps: UseSettingsPageLocaleDeps): UseSetti
         interfaceAnimationPreference.value = previous
         settingsError.value = tSettingsError(response.errorCode)
         triggerMicroConfirm('settings:switch:interface-animation', 'error', {
+          label: t('micro_confirm_update_failed'),
           announce: settingsError.value
         })
         return
@@ -177,12 +184,14 @@ export function useSettingsPageLocale(deps: UseSettingsPageLocaleDeps): UseSetti
       interfaceAnimationPreference.value = response.settings.interfaceAnimationPreference
       // 动画总开关关闭时仍触发微确认（动画总开关不关微确认）
       triggerMicroConfirm('settings:switch:interface-animation', 'success', {
+        label: t('micro_confirm_updated'),
         announce: t('settings_interface_animation_label')
       })
     } catch {
       interfaceAnimationPreference.value = previous
       settingsError.value = t('settings_error_update')
       triggerMicroConfirm('settings:switch:interface-animation', 'error', {
+        label: t('micro_confirm_update_failed'),
         announce: settingsError.value
       })
     } finally {

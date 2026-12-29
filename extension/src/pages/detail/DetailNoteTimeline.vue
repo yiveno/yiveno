@@ -760,12 +760,14 @@ async function onFormSaved(
       })
     }
     triggerMicroConfirm('detail:note-add', 'success', {
+      label: t('micro_confirm_saved'),
       announce: t('selection_toolbar_note_save')
     })
   } else {
     await loadEntries({ silent: true })
     triggerBodyFade(payload.noteEntryId)
     triggerMicroConfirm(`detail:note-edit:${payload.noteEntryId}`, 'success', {
+      label: t('micro_confirm_saved'),
       announce: t('selection_toolbar_note_save')
     })
   }

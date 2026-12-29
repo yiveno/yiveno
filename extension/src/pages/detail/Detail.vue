@@ -176,10 +176,12 @@ async function copySelectedTextOriginal(): Promise<void> {
   try {
     await navigator.clipboard.writeText(text)
     triggerMicroConfirm('detail:copy-original', 'success', {
+      label: t('micro_confirm_copied'),
       announce: t('detail_copy_original_done')
     })
   } catch {
     triggerMicroConfirm('detail:copy-original', 'error', {
+      label: t('micro_confirm_copy_failed'),
       announce: t('detail_copy_original_failed')
     })
     showToastError(t('detail_copy_original_failed'))
@@ -473,6 +475,7 @@ async function saveEditExcerptTitle(): Promise<void> {
     const response = await updateMemoryTitle({ id: current.id, title: next })
     if (!response.ok || !('item' in response) || !response.item) {
       triggerMicroConfirm('detail:rename-title-save', 'error', {
+        label: t('micro_confirm_save_failed'),
         announce: t('detail_excerpt_title_save_failed')
       })
       showToastError(t('detail_excerpt_title_save_failed'))
@@ -483,11 +486,13 @@ async function saveEditExcerptTitle(): Promise<void> {
     titleDraft.value = ''
     void nextTick(() => {
       triggerMicroConfirm('detail:rename-title', 'success', {
+        label: t('micro_confirm_saved'),
         announce: t('detail_save_excerpt_title')
       })
     })
   } catch {
     triggerMicroConfirm('detail:rename-title-save', 'error', {
+      label: t('micro_confirm_save_failed'),
       announce: t('detail_excerpt_title_save_failed')
     })
     showToastError(t('detail_excerpt_title_save_failed'))

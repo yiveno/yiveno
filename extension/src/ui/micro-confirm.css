@@ -16,6 +16,12 @@
   --mc-draw-easing: var(--motion-easing-emphasized, cubic-bezier(0.16, 1, 0.3, 1));
   --mc-restore-easing: var(--motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
 
+  /* icon 上方浮现状态文案（对齐 micro-confirm.ts：上浮 6px 淡入，与对勾同步停留后淡出） */
+  --mc-label-float: 6px;
+  --mc-label-gap: 6px;
+  --mc-label-enter-duration: var(--motion-duration-short, 150ms);
+  --mc-label-exit-duration: var(--motion-duration-short, 150ms);
+
   /* 散花品牌色系（全部由品牌语义 token 派生，自动适配浅/深色与 Accent 预设，禁彩虹荧光） */
   --mc-confetti-1: var(--accent);
   --mc-confetti-2: var(--yiveno-semantic-success);
@@ -162,6 +168,78 @@
   }
 }
 
+/* icon 上方绝对定位状态文案浮层：不占位、不挡点击、不引发布局跳变 */
+.mc-float-label {
+  position: absolute;
+  bottom: calc(100% + var(--mc-label-gap));
+  left: 50%;
+  z-index: var(--z-popover, 50);
+  padding: var(--space-3xs) var(--space-xs);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-medium, 500);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+  color: var(--on-surface);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-card-xs);
+  opacity: 0;
+  transform: translate(-50%, 0);
+  transition:
+    opacity var(--mc-label-exit-duration) var(--mc-restore-easing),
+    transform var(--mc-label-exit-duration) var(--mc-restore-easing);
+  pointer-events: none;
+  user-select: none;
+}
+
+.mc-float-label--end {
+  right: 0;
+  left: auto;
+  transform: translateY(0);
+}
+
+.mc-float-label[data-mc-label-state='success'] {
+  border-color: color-mix(in srgb, var(--yiveno-semantic-success) 32%, var(--border));
+  color: var(--yiveno-semantic-success);
+  animation: mc-label-float-in var(--mc-label-enter-duration) var(--mc-draw-easing) forwards;
+}
+
+.mc-float-label[data-mc-label-state='error'] {
+  border-color: color-mix(in srgb, var(--danger) 38%, var(--border));
+  color: var(--danger);
+  animation: mc-label-float-in var(--mc-label-enter-duration) var(--mc-draw-easing) forwards;
+}
+
+.mc-float-label--end[data-mc-label-state='success'],
+.mc-float-label--end[data-mc-label-state='error'] {
+  animation-name: mc-label-float-in-end;
+}
+
+@keyframes mc-label-float-in {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, var(--mc-label-float));
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@keyframes mc-label-float-in-end {
+  0% {
+    opacity: 0;
+    transform: translateY(var(--mc-label-float));
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 /* 散花固定透明层（不改布局、不被祖先 overflow 裁切） */
 .mc-confetti-portal {
   position: fixed;
@@ -201,5 +279,22 @@
   .mc-stage[data-mc-state='error'] .mc-layer--cross .mc-draw-path {
     animation: none;
     stroke-dashoffset: 0;
+  }
+
+  .mc-float-label {
+    transition: none;
+    animation: none;
+  }
+
+  .mc-float-label[data-mc-label-state='success'],
+  .mc-float-label[data-mc-label-state='error'] {
+    opacity: 1;
+    transform: translate(-50%, 0);
+    animation: none;
+  }
+
+  .mc-float-label--end[data-mc-label-state='success'],
+  .mc-float-label--end[data-mc-label-state='error'] {
+    transform: none;
   }
 }

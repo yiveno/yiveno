@@ -68,6 +68,7 @@ export function useLoginMigrationDialog() {
       if (!response.ok) {
         loginMigrationError.value = tAccountSyncError(response.errorCode)
         triggerMicroConfirm('login-migration:import', 'error', {
+          label: t('micro_confirm_import_failed'),
           announce: loginMigrationError.value
         })
         return
@@ -75,11 +76,13 @@ export function useLoginMigrationDialog() {
       if (response.action !== 'import') {
         loginMigrationError.value = t('settings_error_login_migration')
         triggerMicroConfirm('login-migration:import', 'error', {
+          label: t('micro_confirm_import_failed'),
           announce: loginMigrationError.value
         })
         return
       }
       triggerMicroConfirm('login-migration:import', 'success', {
+        label: t('micro_confirm_imported'),
         confetti: true,
         announce: t('settings_login_migration_import_done')
       })
@@ -87,6 +90,7 @@ export function useLoginMigrationDialog() {
     } catch {
       loginMigrationError.value = t('settings_error_login_migration')
       triggerMicroConfirm('login-migration:import', 'error', {
+        label: t('micro_confirm_import_failed'),
         announce: loginMigrationError.value
       })
     } finally {
@@ -122,6 +126,7 @@ export function useLoginMigrationDialog() {
         portraitTombstones: payload.portraitTombstones
       })
       triggerMicroConfirm('login-migration:export', 'success', {
+        label: t('micro_confirm_exported'),
         confetti: true,
         announce: t('settings_login_migration_export_done', [String(payload.items.length)])
       })
@@ -133,6 +138,7 @@ export function useLoginMigrationDialog() {
         loginMigrationError.value = t('settings_error_login_migration')
       }
       triggerMicroConfirm('login-migration:export', 'error', {
+        label: t('micro_confirm_export_failed'),
         announce: loginMigrationError.value
       })
     } finally {

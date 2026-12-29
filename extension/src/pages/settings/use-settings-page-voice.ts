@@ -40,17 +40,20 @@ export function useSettingsPageVoice(deps: UseSettingsPageVoiceDeps): UseSetting
       if (!response.ok) {
         settingsError.value = tSettingsError(response.errorCode)
         triggerMicroConfirm('settings:switch:voice-recall-open', 'error', {
+          label: t('micro_confirm_update_failed'),
           announce: settingsError.value
         })
         return
       }
       voiceRecallOpenEnabled.value = response.settings.voiceRecallOpenEnabled
       triggerMicroConfirm('settings:switch:voice-recall-open', 'success', {
+        label: t('micro_confirm_updated'),
         announce: t('settings_voice_recall_open_title')
       })
     } catch {
       settingsError.value = t('settings_error_update')
       triggerMicroConfirm('settings:switch:voice-recall-open', 'error', {
+        label: t('micro_confirm_update_failed'),
         announce: settingsError.value
       })
     } finally {
@@ -66,17 +69,20 @@ export function useSettingsPageVoice(deps: UseSettingsPageVoiceDeps): UseSetting
       if (!response.ok) {
         settingsError.value = tSettingsError(response.errorCode)
         triggerMicroConfirm('settings:switch:capture-echo', 'error', {
+          label: t('micro_confirm_update_failed'),
           announce: settingsError.value
         })
         return
       }
       captureEchoEnabled.value = response.settings.captureEchoEnabled
       triggerMicroConfirm('settings:switch:capture-echo', 'success', {
+        label: t('micro_confirm_updated'),
         announce: t('settings_toggle_capture_echo')
       })
     } catch {
       settingsError.value = t('settings_error_update')
       triggerMicroConfirm('settings:switch:capture-echo', 'error', {
+        label: t('micro_confirm_update_failed'),
         announce: settingsError.value
       })
     } finally {
@@ -92,17 +98,20 @@ export function useSettingsPageVoice(deps: UseSettingsPageVoiceDeps): UseSetting
       if (!response.ok) {
         settingsError.value = tSettingsError(response.errorCode)
         triggerMicroConfirm('settings:switch:voice-result-notification', 'error', {
+          label: t('micro_confirm_update_failed'),
           announce: settingsError.value
         })
         return
       }
       voiceResultNotificationEnabled.value = response.settings.voiceResultNotificationEnabled
       triggerMicroConfirm('settings:switch:voice-result-notification', 'success', {
+        label: t('micro_confirm_updated'),
         announce: t('settings_toggle_voice_result_notification')
       })
     } catch {
       settingsError.value = t('settings_error_update')
       triggerMicroConfirm('settings:switch:voice-result-notification', 'error', {
+        label: t('micro_confirm_update_failed'),
         announce: settingsError.value
       })
     } finally {

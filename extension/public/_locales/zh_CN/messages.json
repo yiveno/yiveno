@@ -6349,5 +6349,47 @@
   },
   "detail_delete_shred_skip": {
     "message": "跳过"
+  },
+  "micro_confirm_copied": {
+    "message": "已复制"
+  },
+  "micro_confirm_copy_failed": {
+    "message": "复制失败"
+  },
+  "micro_confirm_saved": {
+    "message": "已保存"
+  },
+  "micro_confirm_save_failed": {
+    "message": "保存失败"
+  },
+  "micro_confirm_imported": {
+    "message": "已导入"
+  },
+  "micro_confirm_import_failed": {
+    "message": "导入失败"
+  },
+  "micro_confirm_exported": {
+    "message": "已导出"
+  },
+  "micro_confirm_export_failed": {
+    "message": "导出失败"
+  },
+  "micro_confirm_first_saved": {
+    "message": "首条已存"
+  },
+  "micro_confirm_milestone_reached": {
+    "message": "达成里程碑"
+  },
+  "micro_confirm_favorited": {
+    "message": "已收藏"
+  },
+  "micro_confirm_pinned": {
+    "message": "已置顶"
+  },
+  "micro_confirm_updated": {
+    "message": "已生效"
+  },
+  "micro_confirm_update_failed": {
+    "message": "未生效"
   }
 }

@@ -116,12 +116,16 @@ export function useSettingsPageSyncActions(
         bumpSyncEnabledWriteEpoch()
         syncEnabled.value = previous
         const errMsg = tAccountSyncError(response.errorCode)
-        triggerMicroConfirm('settings:switch:sync', 'error', { announce: errMsg })
+        triggerMicroConfirm('settings:switch:sync', 'error', {
+          label: t('micro_confirm_update_failed'),
+          announce: errMsg
+        })
         showToastError(errMsg)
         return
       }
       syncEnabled.value = response.syncPrefs.enabled
       triggerMicroConfirm('settings:switch:sync', 'success', {
+        label: t('micro_confirm_updated'),
         announce: t('settings_sync_toggle')
       })
       await refreshSyncStatus()
@@ -133,7 +137,10 @@ export function useSettingsPageSyncActions(
         // refresh 失败仍提示；开关保持乐观值直至下次成功 refresh
       }
       const errMsg = t('settings_error_sync_prefs')
-      triggerMicroConfirm('settings:switch:sync', 'error', { announce: errMsg })
+      triggerMicroConfirm('settings:switch:sync', 'error', {
+        label: t('micro_confirm_update_failed'),
+        announce: errMsg
+      })
       showToastError(errMsg)
     } finally {
       savingSync.value = false

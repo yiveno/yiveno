@@ -19,6 +19,7 @@ import {
   MICRO_CONFIRM_CONFETTI_JITTER_DEG,
   MICRO_CONFIRM_CONFETTI_RADIUS_MIN_PX,
   MICRO_CONFIRM_CONFETTI_RADIUS_SPAN_PX,
+  MICRO_CONFIRM_LABEL_EXIT_MS,
   resolveMicroConfirmBehavior,
   type MicroConfirmOutcome,
   type MicroConfirmState
@@ -26,7 +27,9 @@ import {
 import { prefersReducedMotion } from '@/ui/prefers-reduced-motion'
 
 export interface MicroConfirmTriggerOptions {
-  /** 可选无障碍读屏播报文案（由调用方经 t() 传入） */
+  /** icon 上方浮现的短状态文案（调用方经 i18n t() 传入；组件内禁写死业务字面量） */
+  label?: string
+  /** 可选无障碍读屏播报文案（缺省复用 label） */
   announce?: string
   /** 是否触发 L2 散花（仅成功态 + 非 Reduced Motion 生效） */
   confetti?: boolean
@@ -36,6 +39,7 @@ export interface MicroConfirmTriggerOptions {
 
 export interface MicroConfirmHandle {
   state: Ref<MicroConfirmState>
+  label: Ref<string>
   runKey: Ref<number>
   trigger: (outcome: MicroConfirmOutcome, options?: MicroConfirmTriggerOptions) => void
   confirm: (options?: MicroConfirmTriggerOptions) => void
@@ -298,8 +302,10 @@ let nextInstanceSeq = 0
 
 function createCoreController(sourceId: string, defaultConfetti: boolean): MicroConfirmHandle {
   const state: Ref<MicroConfirmState> = ref('idle')
+  const label = ref('')
   const runKey = ref(0)
   let timerId: ReturnType<typeof setTimeout> | null = null
+  let labelClearTimerId: ReturnType<typeof setTimeout> | null = null
   let anchorEl: HTMLElement | null = null
 
   function clearTimer(): void {
@@ -307,12 +313,17 @@ function createCoreController(sourceId: string, defaultConfetti: boolean): Micro
       clearTimeout(timerId)
       timerId = null
     }
+    if (labelClearTimerId !== null) {
+      clearTimeout(labelClearTimerId)
+      labelClearTimerId = null
+    }
   }
 
   function reset(): void {
     clearTimer()
     cleanupMicroConfirmConfetti(sourceId)
     state.value = 'idle'
+    label.value = ''
   }
 
   function trigger(outcome: MicroConfirmOutcome, options: MicroConfirmTriggerOptions = {}): void {
@@ -326,7 +337,9 @@ function createCoreController(sourceId: string, defaultConfetti: boolean): Micro
     // 连点不叠加：严格清空旧定时器，单实例活跃计时器恒 <= 1
     clearTimer()
 
+    const nextLabel = (options.label ?? '').trim()
     runKey.value += 1
+    label.value = nextLabel
     state.value = outcome
 
     const targetAnchor = options.anchorEl ?? anchorEl
@@ -336,18 +349,29 @@ function createCoreController(sourceId: string, defaultConfetti: boolean): Micro
       cleanupMicroConfirmConfetti(sourceId)
     }
 
-    if (options.announce) {
-      announceMicroConfirm(options.announce)
+    const announceText = options.announce ?? nextLabel
+    if (announceText) {
+      announceMicroConfirm(announceText)
     }
 
     timerId = setTimeout(() => {
       timerId = null
       state.value = 'idle'
+      if (reducedMotion || !nextLabel) {
+        label.value = ''
+        return
+      }
+      // 淡出 150ms 期间保留文本节点，避免文字瞬空闪烁
+      labelClearTimerId = setTimeout(() => {
+        labelClearTimerId = null
+        label.value = ''
+      }, MICRO_CONFIRM_LABEL_EXIT_MS)
     }, behavior.holdMs)
   }
 
   return {
     state,
+    label,
     runKey,
     trigger,
     confirm: options => trigger('success', options),
@@ -396,8 +420,9 @@ export function triggerMicroConfirm(
     return
   }
   // 通道未挂载时仍保底播报无障碍文案（如弹窗关闭后回调）
-  if (options?.announce) {
-    announceMicroConfirm(options.announce)
+  const fallbackAnnounce = options?.announce ?? options?.label
+  if (fallbackAnnounce) {
+    announceMicroConfirm(fallbackAnnounce)
   }
 }
 

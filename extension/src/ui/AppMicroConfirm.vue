@@ -27,6 +27,10 @@ const props = withDefaults(
     runKey?: number
     /** 具名通道：绑定后可从 composable 调用 triggerMicroConfirm(channel, ...) */
     channel?: string
+    /** 受控浮现状态文案（调用方经 i18n t() 传入；组件内不设默认业务文案） */
+    label?: string
+    /** 浮现文案水平对齐：center=居中；end=贴控件右缘防边缘溢出 */
+    labelAlign?: 'center' | 'end'
     /** icon=包裹默认图标原地 morph；slot=固定宽高静默预留槽 */
     mode?: 'icon' | 'slot'
     /** 图标尺寸（默认 18px，与 AppIconButton 内常用尺寸一致） */
@@ -37,6 +41,7 @@ const props = withDefaults(
   {
     state: 'idle',
     runKey: 0,
+    labelAlign: 'center',
     mode: 'icon',
     size: '18px',
     toggled: false
@@ -54,6 +59,11 @@ const resolvedState = computed<MicroConfirmState>(() =>
 const resolvedRunKey = computed<number>(() =>
   channelHandle.value ? channelHandle.value.runKey.value : props.runKey
 )
+
+const resolvedLabel = computed<string>(() => {
+  const raw = channelHandle.value ? channelHandle.value.label.value : (props.label ?? '')
+  return raw.trim()
+})
 
 const resolvedSize = computed(() =>
   typeof props.size === 'number' ? `${props.size}px` : props.size
@@ -122,6 +132,16 @@ defineExpose({
         <path class="mc-draw-path mc-draw-path--1" :d="MICRO_CONFIRM_CROSS_PATH_1" pathLength="1" />
         <path class="mc-draw-path mc-draw-path--2" :d="MICRO_CONFIRM_CROSS_PATH_2" pathLength="1" />
       </svg>
+    </span>
+    <span
+      v-if="resolvedLabel"
+      :key="`label-${resolvedRunKey}`"
+      class="mc-float-label"
+      :class="{ 'mc-float-label--end': labelAlign === 'end' }"
+      :data-mc-label-state="resolvedState"
+      aria-hidden="true"
+    >
+      {{ resolvedLabel }}
     </span>
   </span>
 </template>
