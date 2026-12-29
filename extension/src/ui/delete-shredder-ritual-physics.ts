@@ -16,19 +16,19 @@ export const STRIP_WIDTH_MIN_PX = 7
 export const STRIP_WIDTH_MAX_PX = 9
 
 /** 列表：竖切线逐条显现 */
-export const LIST_CUTLINES_MS = 200
+export const LIST_CUTLINES_MS = 300
 /** 列表：相邻纸条错峰（须落在 20–40ms） */
-export const LIST_STRIP_STAGGER_STEP_MS = 28
+export const LIST_STRIP_STAGGER_STEP_MS = 36
 /** 列表：错峰档位数 */
 export const LIST_STRIP_TIER_COUNT = 12
 /** 列表：单条顶边铰链垂落 */
-export const LIST_STRIP_DROOP_MS = 340
+export const LIST_STRIP_DROOP_MS = 650
 /** 列表：槽底堆积停留 */
-export const LIST_PILE_DWELL_MS = 200
+export const LIST_PILE_DWELL_MS = 350
 /** 列表：多行错峰 */
 export const LIST_ROW_STAGGER_MS = 80
 /** 列表：大批量采样封顶（含收拢） */
-export const LIST_BATCH_TOTAL_CAP_MS = 2500
+export const LIST_BATCH_TOTAL_CAP_MS = 3000
 
 /** 详情：落仓细丝旋转上限（deg，硬 ≤±2） */
 export const DETAIL_STRIP_MAX_ROT_DEG = 1.8

@@ -44,11 +44,14 @@ describe('delete-shredder-ritual 契约（共享层）', () => {
 
   it('纸条参数上限与真实文本切片（禁重复拼接）', () => {
     expect(physics).toContain('STRIP_TARGET_WIDTH_PX = 8.2')
-    expect(physics).toContain('LIST_STRIP_STAGGER_STEP_MS = 28')
+    expect(physics).toContain('LIST_CUTLINES_MS = 300')
+    expect(physics).toContain('LIST_STRIP_STAGGER_STEP_MS = 36')
+    expect(physics).toContain('LIST_STRIP_DROOP_MS = 650')
+    expect(physics).toContain('LIST_PILE_DWELL_MS = 350')
     expect(physics).toContain('STRIP_OPACITY_LOCKED = 1')
     expect(physics).toContain('DETAIL_STRIP_MAX_ROT_DEG = 1.8')
     expect(physics).toContain('DETAIL_STRIP_MAX_DRIFT_PX = 1.8')
-    expect(physics).toContain('LIST_BATCH_TOTAL_CAP_MS = 2500')
+    expect(physics).toContain('LIST_BATCH_TOTAL_CAP_MS = 3000')
     expect(physics).toContain('DETAIL_LONG_TOTAL_CAP_MS = 1800')
     expect(listPlay).toContain('禁止重复拼接')
     expect(detailPlay).toContain('禁止重复拼接')

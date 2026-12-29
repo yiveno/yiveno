@@ -9,10 +9,12 @@ import {
   DETAIL_STRIP_MAX_DRIFT_PX,
   DETAIL_STRIP_MAX_ROT_DEG,
   listBatchTotalMs,
+  listRowRitualBudgetMs,
   LIST_BATCH_TOTAL_CAP_MS,
   LIST_CUTLINES_MS,
   LIST_PILE_DWELL_MS,
   LIST_ROW_STAGGER_MS,
+  LIST_STRIP_DROOP_MS,
   LIST_STRIP_STAGGER_STEP_MS,
   resolveDetailStripVisualWidth,
   resolveStripLayout,
@@ -48,12 +50,15 @@ describe('delete-shredder-ritual-physics', () => {
     }
   })
 
-  it('列表节拍：切线 200 / 堆积 200 / 行错峰 80；50 条封顶 2.5s', () => {
-    expect(LIST_CUTLINES_MS).toBe(200)
-    expect(LIST_PILE_DWELL_MS).toBe(200)
+  it('列表节拍：切线 300 / 错峰 36 / 垂落 650 / 堆积 350；单行 1696；封顶 3s', () => {
+    expect(LIST_CUTLINES_MS).toBe(300)
+    expect(LIST_STRIP_STAGGER_STEP_MS).toBe(36)
+    expect(LIST_STRIP_DROOP_MS).toBe(650)
+    expect(LIST_PILE_DWELL_MS).toBe(350)
     expect(LIST_ROW_STAGGER_MS).toBe(80)
-    expect(LIST_BATCH_TOTAL_CAP_MS).toBe(2500)
-    expect(listBatchTotalMs(50)).toBeLessThanOrEqual(2500)
+    expect(LIST_BATCH_TOTAL_CAP_MS).toBe(3000)
+    expect(listRowRitualBudgetMs()).toBe(1696)
+    expect(listBatchTotalMs(50)).toBeLessThanOrEqual(3000)
     expect(DETAIL_LONG_TOTAL_CAP_MS).toBe(1800)
   })
 })
