@@ -151,6 +151,9 @@ onUnmounted(() => {
       <p class="getting-started__eyebrow">{{ t('getting_started_eyebrow') }}</p>
       <h1 class="getting-started__title">{{ t('getting_started_hero_title') }}</h1>
       <p class="getting-started__lead">{{ t('getting_started_hero_body') }}</p>
+      <p class="getting-started__disclosure" role="note">
+        {{ t('getting_started_ai_cloud_disclosure') }}
+      </p>
     </header>
 
     <div class="getting-started__layout">
@@ -187,6 +190,11 @@ onUnmounted(() => {
     <p v-if="continueError" class="getting-started__continue-error" role="alert">
       {{ continueError }}
     </p>
+
+    <div class="getting-started__footnotes" role="note">
+      <p class="getting-started__footnote">{{ t('getting_started_plan_note') }}</p>
+      <p class="getting-started__footnote">{{ t('getting_started_region_note') }}</p>
+    </div>
 
     <!-- footer 恒显：探测中定宽占位；有库种强出口；无库种 settle 后仍留弱出口 -->
     <footer v-if="showFooterContinue" class="getting-started__footer">
@@ -257,6 +265,27 @@ onUnmounted(() => {
   max-width: 42ch;
   margin: 0;
   font-size: var(--text-body);
+  line-height: var(--leading-relaxed);
+  color: var(--on-surface-muted);
+}
+
+.getting-started__disclosure {
+  max-width: 52ch;
+  margin: 0;
+  font-size: var(--text-meta);
+  line-height: var(--leading-relaxed);
+  color: var(--on-surface-muted);
+}
+
+.getting-started__footnotes {
+  display: grid;
+  gap: var(--space-2xs);
+  margin: 0 0 var(--space-md);
+}
+
+.getting-started__footnote {
+  margin: 0;
+  font-size: var(--text-caption);
   line-height: var(--leading-relaxed);
   color: var(--on-surface-muted);
 }

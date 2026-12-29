@@ -80,6 +80,11 @@
   color: var(--on-surface-muted);
 }
 
+/** 节头下地区/定位说明：与下方 card-stack 留缝 */
+.settings-section-head + .settings-section-copy {
+  margin-bottom: var(--space-md);
+}
+
 /** 隐私分区顶栏说明卡：盾牌图标 + 标题/说明 + 官网政策文字链 */
 .settings-privacy-banner {
   display: flex;

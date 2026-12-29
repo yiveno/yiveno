@@ -16,9 +16,9 @@ Yiveno
 
 **Short Description** [REQUIRED]
 
-Save what matters. Find it later.
+Highlight lines you want to keep, and find them again even when you forget what they were called.
 
-<!-- 43 characters. Matches _locales/en `app_description`. Max 132. -->
+<!-- 97 characters. Matches _locales/en `app_description`. Max 132. -->
 
 **Detailed Description** [REQUIRED]
 

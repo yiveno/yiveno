@@ -13,7 +13,7 @@ Yiveno
 
 **Short Description** [REQUIRED]
 
-Save what matters. Find it later.
+Highlight lines you want to keep, and find them again even when you forget what they were called.
 
 **Detailed Description** [REQUIRED]
 

@@ -77,12 +77,13 @@ describe('L0 canned 变体与出口', () => {
     expect(routeL0PreRouter('导出功能那篇摘录', opts)).toBeNull()
   })
 
-  it('危机中文含地域限定（110/120 + 911），不含裸写请拨打 911', () => {
+  it('危机中文含地域限定（美国或加拿大 911），不含大陆 110/120', () => {
     const tZh = translateFrom(zhMessages as never)
     const reply = buildCrisisSupportReply(tZh, 'zh')
-    expect(reply).toMatch(/110/)
-    expect(reply).toMatch(/120/)
     expect(reply).toMatch(/911/)
+    expect(reply).toMatch(/美国或加拿大/)
+    expect(reply).not.toMatch(/110/)
+    expect(reply).not.toMatch(/120/)
     expect(reply).not.toMatch(/^如果情况紧急，请拨打 911。$/m)
     expect(reply).toMatch(/当地急救电话/)
   })

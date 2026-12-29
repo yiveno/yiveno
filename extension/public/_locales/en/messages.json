@@ -3,7 +3,7 @@
     "message": "Yiveno"
   },
   "app_description": {
-    "message": "Save what matters. Find it later."
+    "message": "Highlight lines you want to keep, and find them again even when you forget what they were called."
   },
   "app_toast_dismiss": {
     "message": "Dismiss"
@@ -269,13 +269,13 @@
     "message": "Helping with fuzzier clues"
   },
   "cold_start_stage_ai_body": {
-    "message": "Optional AI polish so vaguer clues work better—no sign-in required for this step. Sign in later for richer matching. Large vaults may finish in the background."
+    "message": "Optional AI polish so vaguer clues work better—no sign-in required for this step. Large vaults may finish in the background."
   },
   "cold_start_stage_done_title": {
     "message": "Ready to find"
   },
   "cold_start_stage_done_body": {
-    "message": "Your vault is ready. Sign in later if you want richer fuzzy matching."
+    "message": "Your Vault is ready. Sign in anytime to keep a monthly cloud allowance."
   },
   "cold_start_detail_import": {
     "message": "Ready $imported$ of $total$ bookmarks",
@@ -1670,7 +1670,7 @@
     "message": "Read-only MCP (beta)"
   },
   "settings_mcp_toggle_hint": {
-    "message": "External AI assistants can only read your vault—never change or delete.",
+    "message": "External AI assistants can only read your Vault—never change or delete. Cloud MCP requires Pro.",
     "description": "UI string"
   },
   "settings_mcp_remote_sync_failed": {
@@ -1764,7 +1764,7 @@
     "message": "Couldn’t export what you saved on this device. Try again."
   },
   "settings_ai_cloud_disclosure": {
-    "message": "AI features are on by default. When you save, the highlighted text is sent to the cloud to generate titles and embeddings. You can turn this off in Settings.",
+    "message": "AI is on by default. When you save, your highlight is sent to DeepInfra (US) for automatic enrichment—no model training, default zero retention (embeddings run on Cloudflare Workers AI). Turn it off below anytime.",
     "description": "UI string"
   },
   "settings_ai_details_summary": {
@@ -1804,10 +1804,10 @@
     "message": "How cloud clue help is provided:"
   },
   "settings_ai_bullet_clue": {
-    "message": "Clue understanding: when you’re signed in, requests go through our cloud; if your allowance runs out or something fails, we fall back to on-device understanding."
+    "message": "Clue understanding: requests go through DeepInfra (US) while AI is on (including during trial); if your allowance runs out or the cloud is unreachable, Find falls back to on-device rules."
   },
   "settings_ai_bullet_enrichment": {
-    "message": "When you save, Yiveno may occasionally suggest extras in the background—and never overwrites your note."
+    "message": "When you save, Yiveno automatically runs background enrichment via DeepInfra (US) to help you find it later—and never overwrites your note."
   },
   "settings_ai_bullet_boundary": {
     "message": "We don’t send your entire vault to a model by default; models can’t directly change your vault."
@@ -3098,16 +3098,16 @@
     "message": "Retry Auto-add"
   },
   "getting_started_hero_title": {
-    "message": "Give Yiveno something to remember."
+    "message": "Highlight your first line."
   },
   "getting_started_hero_body": {
-    "message": "Bring in what you’ve already saved, or save something new."
+    "message": "Save a line here, then find it later in your own words — even when you forget what it was called."
   },
   "getting_started_continue": {
     "message": "Continue to Yiveno"
   },
   "getting_started_continue_without": {
-    "message": "Skip Auto-add for now"
+    "message": "Skip for now"
   },
   "getting_started_tabs_aria": {
     "message": "Vault sources"
@@ -3128,7 +3128,7 @@
     "message": "When you find something worth remembering, save a line to Yiveno."
   },
   "getting_started_passage_lead": {
-    "message": "Select this passage, then tap Save on the floating menu."
+    "message": "Select this passage, then click Save on the floating menu."
   },
   "getting_started_passage_line_1": {
     "message": "Some things we miss never actually happened."
@@ -3745,7 +3745,7 @@
     "message": "Not set"
   },
   "getting_started_ai_cloud_disclosure": {
-    "message": "AI features are on by default. When you save, the highlighted text is sent to the cloud to generate titles and embeddings. You can turn this off in Settings.",
+    "message": "AI is on by default: saving sends your highlight to DeepInfra (US) for enrichment—no model training, default zero retention (embeddings run on Cloudflare Workers AI). Turn it off anytime in Settings.",
     "description": "UI string"
   },
   "getting_started_consent_detail_what": {
@@ -3823,7 +3823,7 @@
     "message": "Also: we’re still auto-adding your Chrome bookmarks. Try again once the first Auto-add finishes."
   },
   "popup_recall_failed_offline": {
-    "message": "You're offline, and Find needs a connection. Reconnect and try again."
+    "message": "You're offline, and on-device Find hit an error. Try again."
   },
   "error_bookmark_import_read_failed": {
     "message": "Couldn’t read Chrome bookmarks. Check bookmark permission, then retry Auto-add."
@@ -5876,5 +5876,17 @@
         "content": "$2"
       }
     }
+  },
+  "getting_started_plan_note": {
+    "message": "Free proves the whole loop on this device. Pro adds cloud sync, backups, and room to grow — not a smarter finder."
+  },
+  "getting_started_region_note": {
+    "message": "Currently available in the US and Canada (excluding Quebec). Not available in Mainland China."
+  },
+  "settings_usage_plan_boundary": {
+    "message": "Free proves the whole loop on this device. Pro adds cloud sync, backups, and room to grow — not a smarter finder."
+  },
+  "settings_help_region_note": {
+    "message": "Currently available in the US and Canada (excluding Quebec). Not available in Mainland China."
   }
 }

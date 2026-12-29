@@ -3,7 +3,7 @@
     "message": "Yiveno"
   },
   "app_description": {
-    "message": "存下重要的，之后找到它。"
+    "message": "划下想留的重点，忘了叫什么也能用自己的话找回，并直达原出处。"
   },
   "app_toast_dismiss": {
     "message": "关闭"
@@ -269,13 +269,13 @@
     "message": "帮模糊线索更好用"
   },
   "cold_start_stage_ai_body": {
-    "message": "可选的 AI 润色，让更含糊的线索也好用——这一步不必登录。之后登录可获得更丰富的匹配。大型库可能在后台完成。"
+    "message": "可选的 AI 润色，让更含糊的线索也好用——这一步不必登录。大型重点本可能在后台完成。"
   },
   "cold_start_stage_done_title": {
     "message": "可以开始找东西了"
   },
   "cold_start_stage_done_body": {
-    "message": "金库已就绪。若想要更丰富的模糊匹配，稍后登录即可。"
+    "message": "重点本已就绪。随时登录即可获得每月云端额度。"
   },
   "cold_start_detail_import": {
     "message": "已就绪 $imported$ / $total$ 个书签",
@@ -1010,7 +1010,7 @@
     "message": "也可以在 findahelpline.com 找到当地的求助渠道。"
   },
   "popup_reply_crisis_emergency": {
-    "message": "如果情况紧急，请拨打当地急救电话（中国大陆 110/120；美国或加拿大 911）。"
+    "message": "如果情况紧急，请拨打当地急救电话（美国或加拿大请拨 911）。"
   },
   "popup_reply_crisis_continue_find": {
     "message": "如果你还想找收藏里的东西，告诉我你记得的线索，我可以帮你找。"
@@ -1025,7 +1025,7 @@
     "message": "你好！说说主题、大概时间，或你记得的细节——我帮你找。"
   },
   "popup_reply_l0_identity": {
-    "message": "我是奇忆（Yiveno），帮你找存过的东西。底层模型以后可能会换，我不会编造模型名。想找什么直接说。"
+    "message": "我是 Yiveno，帮你找存过的东西。底层模型以后可能会换，我不会编造模型名。想找什么直接说。"
   },
   "popup_reply_l0_action_settings_1": {
     "message": "这边改不了设置——去扩展的设置页就行。或者跟我说你想找什么。"
@@ -1670,7 +1670,7 @@
     "message": "只读 MCP（beta）"
   },
   "settings_mcp_toggle_hint": {
-    "message": "外部 AI 助手只能读金库，不能改或删。",
+    "message": "外部 AI 助手只能读重点本，不能改或删。云端 MCP 需 Pro。",
     "description": "UI string"
   },
   "settings_mcp_remote_sync_failed": {
@@ -1764,7 +1764,7 @@
     "message": "没能导出本机已存内容。再试一次。"
   },
   "settings_ai_cloud_disclosure": {
-    "message": "云侧 AI 功能默认开启。保存时，高亮原文会发送到云端以生成标题与向量；可在设置中关闭。"
+    "message": "AI 默认开启。保存时，划重点会自动外发 DeepInfra（美国）做整理，不用于训练、默认零留存（向量由 Cloudflare Workers AI 处理）；下方可随时关闭。"
   },
   "settings_ai_details_summary": {
     "message": "AI 如何使用"
@@ -1803,10 +1803,10 @@
     "message": "云端线索帮助怎么提供："
   },
   "settings_ai_bullet_clue": {
-    "message": "线索理解：已登录时经我们的云端；若额度用尽或失败，会改用本机理解。"
+    "message": "线索理解：开启 AI 时（含试用期）经 DeepInfra（美国）处理；额度用完或离线时自动切回本机规则。"
   },
   "settings_ai_bullet_enrichment": {
-    "message": "保存时，Yiveno 偶尔会在后台给出建议，且绝不会覆盖你的附注。"
+    "message": "保存时，Yiveno 会自动通过 DeepInfra（美国）在后台整理，帮助你日后找回，且绝不会覆盖你的批注。"
   },
   "settings_ai_bullet_boundary": {
     "message": "默认不会把整库发给模型；模型不能直接改你的金库。"
@@ -3097,16 +3097,16 @@
     "message": "再次尝试自动收录"
   },
   "getting_started_hero_title": {
-    "message": "给 Yiveno 一些可记住的东西。"
+    "message": "先划下第一句重点。"
   },
   "getting_started_hero_body": {
-    "message": "导入已有保存，或存一些新的。"
+    "message": "存下一句话，之后忘了它叫什么，也能用自己的话找回来。"
   },
   "getting_started_continue": {
     "message": "继续使用 Yiveno"
   },
   "getting_started_continue_without": {
-    "message": "暂不自动收录，继续"
+    "message": "先跳过，直接打开"
   },
   "getting_started_tabs_aria": {
     "message": "金库来源"
@@ -3744,7 +3744,7 @@
     "message": "未设置"
   },
   "getting_started_ai_cloud_disclosure": {
-    "message": "云侧 AI 功能默认开启。保存时，高亮原文会发送到云端以生成标题与向量；可在设置中关闭。"
+    "message": "AI 默认开启：保存时划重点会自动外发 DeepInfra（美国）做整理，不用于训练、默认零留存（向量由 Cloudflare Workers AI 处理）；随时可在设置中关闭。"
   },
   "getting_started_consent_detail_what": {
     "message": "Yiveno 会读取你的 Chrome 书签（标题、网址、文件夹）写入本机金库，之后新增的也会自动收录。"
@@ -3821,7 +3821,7 @@
     "message": "另外：你的 Chrome 书签还在首次自动收录中，完成后请再试一次。"
   },
   "popup_recall_failed_offline": {
-    "message": "网络已断开，联网后才能找东西。请联网后再试。"
+    "message": "当前离线，本机找东西刚才出错了，再试一次。"
   },
   "error_bookmark_import_read_failed": {
     "message": "读不了 Chrome 书签。请确认书签权限后重试自动收录。"
@@ -5874,5 +5874,17 @@
         "content": "$2"
       }
     }
+  },
+  "getting_started_plan_note": {
+    "message": "免费版在这台设备上完整跑通整个循环。Pro 增加云同步、备份和更大空间——不是更聪明的找回。"
+  },
+  "getting_started_region_note": {
+    "message": "当前面向美国与加拿大（不含魁北克）开放，不支持中国大陆。"
+  },
+  "settings_usage_plan_boundary": {
+    "message": "免费版在这台设备上完整跑通整个循环。Pro 增加云同步、备份和更大空间——不是更聪明的找回。"
+  },
+  "settings_help_region_note": {
+    "message": "当前面向美国与加拿大（不含魁北克）开放，不支持中国大陆。"
   }
 }

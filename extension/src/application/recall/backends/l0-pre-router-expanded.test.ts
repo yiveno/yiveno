@@ -126,7 +126,8 @@ describe('HybridRecallBackend · L0 扩集', () => {
     setUiLocaleCatalogForTests('zh_CN', zhMessages as never)
     const a = await backend.recallWithClue('你是谁', { entry: 'sidepanel' })
     const b = await backend.recallWithClue('你能干什么', { entry: 'sidepanel' })
-    expect(a.assistantReply).toContain('奇忆')
+    expect(a.assistantReply).toContain('Yiveno')
+    expect(a.assistantReply).not.toContain('奇忆')
     expect(b.assistantReply).toBe(a.assistantReply)
     expect(completer).not.toHaveBeenCalled()
 
@@ -146,7 +147,8 @@ describe('HybridRecallBackend · L0 扩集', () => {
     setUiLocaleCatalogForTests('zh_CN', zhMessages as never)
     const zhIntro = await backend.recallWithClue('介绍下自己', { entry: 'sidepanel' })
     expect(zhIntro.emptyKind).toBe('chitchat')
-    expect(zhIntro.assistantReply).toContain('奇忆')
+    expect(zhIntro.assistantReply).toContain('Yiveno')
+    expect(zhIntro.assistantReply).not.toContain('奇忆')
     expect(completer).not.toHaveBeenCalled()
     expect(understandRecallClueMock).not.toHaveBeenCalled()
 

@@ -1246,6 +1246,13 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                     </p>
                   </template>
                 </div>
+                <p
+                  v-if="!planTierPending && (identityState === 'free' || identityState === 'pro')"
+                  class="settings-field-row__hint"
+                  role="note"
+                >
+                  {{ t('settings_usage_plan_boundary') }}
+                </p>
               </div>
               <!-- CTA 右侧 40px 槽恒在；pending 不猜档位、不挂幽灵钮文案 -->
               <div
@@ -2504,6 +2511,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           {{ t('settings_tab_help_legal') }}
         </h2>
       </div>
+      <p class="settings-section-copy" role="note">{{ t('settings_help_region_note') }}</p>
 
       <div class="settings-card-stack">
         <section class="settings-group app-outlined-group" :aria-label="t('settings_tab_help')">
