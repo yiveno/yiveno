@@ -92,21 +92,21 @@
   --epr-shadow-strong: light-dark(rgb(25 32 28 / 15%), rgb(0 0 0 / 42%));
   --epr-shadow-curl: light-dark(rgb(25 32 28 / 24%), rgb(0 0 0 / 52%));
 
-  /* ── 面单 / 箱面微字号（SVG 印刷感；仅本仪式） ── */
-  --text-parcel-meta: 11px;
+  /* ── 面单 / 箱面微字号（SVG 印刷感；仅本仪式；相对前档整体降一档） ── */
+  --text-parcel-meta: 10px;
   --text-parcel-print-lg: 7.4px;
   --text-parcel-print-sm: 5.2px;
   --text-parcel-tape: 4.9px;
   --text-parcel-tape-sm: 3.6px;
-  --text-parcel-wb-brand: 8.5px;
-  --text-parcel-wb-sub: 6.8px;
-  --text-parcel-wb-badge: 7.5px;
-  --text-parcel-wb-key: 6.4px;
-  --text-parcel-wb-party: 9.2px;
-  --text-parcel-wb-val-strong: 10.5px;
-  --text-parcel-wb-val: 9.6px;
-  --text-parcel-wb-mono: 8px;
-  --text-parcel-wb-mono-strong: 8.5px;
+  --text-parcel-wb-brand: 7.5px;
+  --text-parcel-wb-sub: 6px;
+  --text-parcel-wb-badge: 6.6px;
+  --text-parcel-wb-key: 5.6px;
+  --text-parcel-wb-party: 8.1px;
+  --text-parcel-wb-val-strong: 9.2px;
+  --text-parcel-wb-val: 8.4px;
+  --text-parcel-wb-mono: 7px;
+  --text-parcel-wb-mono-strong: 7.5px;
 
   /* ── 仪式局部间距（闭集外奇数档） ── */
   --space-parcel-gap: 6px;

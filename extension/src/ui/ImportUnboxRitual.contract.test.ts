@@ -292,10 +292,12 @@ describe('ImportUnboxRitual 契约', () => {
     expect(vue).toContain(':aria-label="labels.undo"')
     expect(vue).not.toContain('import-unbox-ritual__count-btn')
     expect(vue).not.toContain('import-unbox-ritual__undo-btn')
-    // 顶栏/底栏同 chrome token（高度+字号零跳变）
+    // 顶栏/底栏同 chrome token（高度+字号零跳变）；字号与导出仪式对齐 --text-parcel-meta
     expect(vue).toContain('--iur-chrome-min-h')
     expect(vue).toContain('--iur-chrome-font')
     expect(vue).toContain('--iur-chrome-row: 36px')
+    expect(vue).toContain('600 var(--text-parcel-meta) / 1.3 var(--font-sans)')
+    expect(vue).not.toContain('600 var(--text-body) / 1.3 var(--font-sans)')
     expect(vue).toMatch(/\.import-unbox-ritual__header,\s*\n\s*\.import-unbox-ritual__footer\s*\{/)
 
     // 3) 关闭入口只留右上 X：导入弹窗 / Settings 恢复宿主无底栏取消关闭

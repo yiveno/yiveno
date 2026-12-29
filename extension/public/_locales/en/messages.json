@@ -6119,6 +6119,9 @@
   "export_parcel_ritual_ready_tag": {
     "message": "READY"
   },
+  "export_parcel_ritual_packing_hint": {
+    "message": "Packing — you can cancel"
+  },
   "export_parcel_ritual_verify_hint": {
     "message": "Verify to export"
   },

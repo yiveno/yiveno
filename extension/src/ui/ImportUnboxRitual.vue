@@ -1025,7 +1025,7 @@ onBeforeUnmount(() => {
   --iur-chrome-pad-y: var(--space-sm);
   --iur-chrome-pad-x: var(--space-md);
   --iur-chrome-min-h: calc(var(--iur-chrome-row) + 2 * var(--iur-chrome-pad-y));
-  --iur-chrome-font: 600 var(--text-body) / 1.3 var(--font-sans);
+  --iur-chrome-font: 600 var(--text-parcel-meta) / 1.3 var(--font-sans);
 
   display: flex;
   flex-direction: column;
@@ -1121,7 +1121,7 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--epr-muted);
-  font: 500 var(--text-body) / 1.3 var(--font-sans);
+  font: 500 var(--text-parcel-meta) / 1.3 var(--font-sans);
   cursor: pointer;
   transition:
     color var(--motion-duration-fast) var(--motion-easing-standard),
@@ -1142,7 +1142,7 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--epr-accent) 13%, transparent);
   color: var(--epr-accent);
-  font: 600 var(--text-body) / 1.3 var(--font-sans);
+  font: 600 var(--text-parcel-meta) / 1.3 var(--font-sans);
   letter-spacing: 0.02em;
 }
 

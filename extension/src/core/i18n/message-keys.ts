@@ -216,6 +216,7 @@ export const MESSAGE_KEYS = [
   'export_parcel_ritual_from_label',
   'export_parcel_ritual_items_label',
   'export_parcel_ritual_items_value',
+  'export_parcel_ritual_packing_hint',
   'export_parcel_ritual_ready_tag',
   'export_parcel_ritual_sealed_badge',
   'export_parcel_ritual_size_label',

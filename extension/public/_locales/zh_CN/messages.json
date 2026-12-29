@@ -6117,6 +6117,9 @@
   "export_parcel_ritual_ready_tag": {
     "message": "待确认"
   },
+  "export_parcel_ritual_packing_hint": {
+    "message": "封装中，可取消"
+  },
   "export_parcel_ritual_verify_hint": {
     "message": "核对无误后开始下载"
   },

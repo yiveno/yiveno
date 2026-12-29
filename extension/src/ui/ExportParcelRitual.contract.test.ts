@@ -73,6 +73,36 @@ describe('ExportParcelRitual 契约', () => {
     expect(vue).toMatch(/function onDialogCancel[\s\S]*?handleCancel\(\)/)
   })
 
+  it('确认钮仅 awaiting-confirm（+起飞渐隐）渲染；封装期 hint 换语义；取消始终可点', () => {
+    expect(vue).toContain('v-if="showConfirmButton"')
+    expect(vue).toContain(
+      'const showConfirmButton = computed(() => isAwaitingConfirm.value || isDispatching.value)'
+    )
+    expect(vue).toContain('activeFooterHint')
+    expect(vue).toContain('packingHint')
+    expect(vue).toContain('resolvedCopy.value.verifyHint')
+    expect(meta).toContain('export_parcel_ritual_packing_hint')
+    expect(meta).toContain('packingHint:')
+    // 取消：起飞中才 disabled；封装期可点
+    expect(vue).toMatch(
+      /data-testid="export-parcel-ritual-cancel"[\s\S]*?:disabled="isDispatching"/
+    )
+  })
+
+  it('面单封装期半透预告 opacity≈0.25；贴单动画升至 1；槽位几何不变', () => {
+    expect(vue).toContain('WAYBILL_PREVIEW_OPACITY = 0.25')
+    expect(vue).toContain('String(WAYBILL_PREVIEW_OPACITY)')
+    expect(vue).toContain('opacity: WAYBILL_PREVIEW_OPACITY')
+    expect(vue).toContain('function applyOpenState')
+    expect(vue).not.toMatch(/setPartStyle\(\s*'waybill',\s*'0'/)
+    // 贴单轨终点仍升至不透明
+    expect(vue).toMatch(
+      /queryPart\('waybill'\)[\s\S]*?opacity:\s*WAYBILL_PREVIEW_OPACITY[\s\S]*?opacity:\s*1/
+    )
+    expect(vue).toContain('viewBox="0 0 308 312"')
+    expect(vue).toContain('aspect-ratio: 308 / 312')
+  })
+
   it('confirm：壳渐隐 + 只箱子飞右上角；cancel 整窗收尾；RM/skip', () => {
     expect(vue).toContain("finishOnce('confirmed')")
     expect(vue).toContain("emit('confirm')")

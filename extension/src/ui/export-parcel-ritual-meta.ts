@@ -12,6 +12,9 @@ export type ExportParcelRitualLabels = {
   titleDispatching: string
   skipIntro: string
   readyTag: string
+  /** packing/sealing 底栏提示 */
+  packingHint: string
+  /** awaiting-confirm 底栏提示 */
   verifyHint: string
   confirm: string
   cancel: string
@@ -98,6 +101,7 @@ export function buildExportParcelRitualLabels(recipientName: string): ExportParc
     titleDispatching: t('export_parcel_ritual_title_dispatching'),
     skipIntro: t('export_parcel_ritual_skip'),
     readyTag: t('export_parcel_ritual_ready_tag'),
+    packingHint: t('export_parcel_ritual_packing_hint'),
     verifyHint: t('export_parcel_ritual_verify_hint'),
     confirm: t('export_parcel_ritual_confirm'),
     cancel: t('export_parcel_ritual_cancel'),

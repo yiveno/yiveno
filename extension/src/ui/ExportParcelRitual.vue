@@ -102,6 +102,9 @@ const DISPATCH_APEX_ROTATE_DEG = 3.2
 const DISPATCH_APEX_SCALE = 0.72
 const DISPATCH_END_SCALE = 0.35
 
+/** 封装期面单半透预告（占槽零跳变；贴单动画升至 1） */
+const WAYBILL_PREVIEW_OPACITY = 0.25
+
 /** 固定 5 张划重点卡片飞入轨道 */
 interface SlipCue {
   id: number
@@ -381,9 +384,19 @@ const activeTitle = computed(() => {
   return resolvedCopy.value.titlePacking
 })
 
+/** packing/sealing → 封装 hint；核对/起飞 → 核对 hint */
+const activeFooterHint = computed(() => {
+  if (phase.value === 'packing' || phase.value === 'sealing') {
+    return resolvedCopy.value.packingHint
+  }
+  return resolvedCopy.value.verifyHint
+})
+
 const isAwaitingConfirm = computed(() => phase.value === 'awaiting-confirm')
 const isDispatching = computed(() => phase.value === 'dispatching')
 const isPackingPhase = computed(() => phase.value === 'packing' || phase.value === 'sealing')
+/** 确认钮：仅核对态渲染；起飞期保留以便 footer 渐隐不跳布局 */
+const showConfirmButton = computed(() => isAwaitingConfirm.value || isDispatching.value)
 const themeAttr = computed(() => (props.colorScheme === 'auto' ? undefined : props.colorScheme))
 
 const boxMark = computed<ParcelBoxMark>(() => ({ kind: 'brand' }))
@@ -511,7 +524,12 @@ function applyOpenState(): void {
   setPartStyle('seam-crease', '0', 'scaleX(0)')
   setPartStyle('tape-top', '0', 'scaleX(0)')
   setPartStyle('tape-tongue', '0', 'scaleY(0)')
-  setPartStyle('waybill', '0', 'translate(6px, -14px) rotate(-1.6deg) scale(1.04)')
+  // 半透预告：占槽零跳变，贴单动画再升到 1
+  setPartStyle(
+    'waybill',
+    String(WAYBILL_PREVIEW_OPACITY),
+    'translate(6px, -14px) rotate(-1.6deg) scale(1.04)'
+  )
   setPartStyle('seal-stamp', '0', 'scale(1.18)')
 }
 
@@ -944,7 +962,10 @@ function runPackingChoreography(currentToken: number): void {
   trackAnim(
     queryPart('waybill'),
     [
-      { opacity: 0, transform: 'translate(6px, -14px) rotate(-1.6deg) scale(1.04)' },
+      {
+        opacity: WAYBILL_PREVIEW_OPACITY,
+        transform: 'translate(6px, -14px) rotate(-1.6deg) scale(1.04)'
+      },
       { opacity: 1, transform: 'translate(1px, -2px) rotate(-0.3deg) scale(1.008)', offset: 0.62 },
       { opacity: 1, transform: 'translate(0px, 0px) rotate(0deg) scale(1)' }
     ],
@@ -1166,149 +1187,154 @@ onBeforeUnmount(() => {
 
             <!-- Layer 9：独立下置快递面单（与上方包裹完全分离，不遮盖箱体与 YIVENO 印刷） -->
             <g data-part="waybill" class="epr-waybill">
-              <!-- 整体柔和投影 -->
-              <rect
-                x="36"
-                y="216.5"
-                width="240"
-                height="88"
-                rx="2.5"
-                fill="var(--epr-shadow-strong)"
-              />
-              <!-- 右下角轻微翘边剥离阴影 -->
-              <path
-                d="M 238 302 Q 264 305.5 278.5 301 L 275.5 282 Q 276.5 294 273.5 301.5 Z"
-                fill="var(--epr-shadow-curl)"
-              />
-              <!-- 白纸热敏面单本体 -->
-              <rect
-                x="34"
-                y="214"
-                width="240"
-                height="88"
-                rx="2.5"
-                fill="url(#epr-waybill-paper)"
-                stroke="var(--epr-label-border)"
-                stroke-width="1.15"
-              />
-              <!-- 右下角极微翘边高光折痕 -->
-              <path
-                d="M 266.5 301.5 L 273.5 294.5 L 273.5 301.5 Z"
-                fill="var(--epr-label-curl-hi)"
-                opacity="0.7"
-              />
-
-              <!-- 顶栏：面单品牌抬头 + 已封箱印章 -->
-              <text x="42" y="226" class="epr-wb-brand">YIVENO</text>
-              <text x="86" y="226" class="epr-wb-sub">PARCEL · LOC-BK</text>
-
-              <g data-part="seal-stamp" class="epr-seal-stamp">
+              <!-- 收字后微收箱–面单间距（内层定偏移，外层仍供 WAAPI 写 transform） -->
+              <g transform="translate(0, -4)">
+                <!-- 整体柔和投影 -->
                 <rect
-                  x="212"
-                  y="217.5"
-                  width="55"
-                  height="12.5"
-                  rx="2"
-                  fill="var(--epr-badge-bg)"
-                  stroke="var(--epr-accent)"
-                  stroke-width="0.9"
+                  x="36"
+                  y="216.5"
+                  width="240"
+                  height="88"
+                  rx="2.5"
+                  fill="var(--epr-shadow-strong)"
                 />
+                <!-- 右下角轻微翘边剥离阴影 -->
                 <path
-                  d="M 217.5 223.8 L 219.7 226 L 223.6 221.7"
-                  fill="none"
-                  stroke="var(--epr-accent)"
-                  stroke-width="1.35"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
+                  d="M 238 302 Q 264 305.5 278.5 301 L 275.5 282 Q 276.5 294 273.5 301.5 Z"
+                  fill="var(--epr-shadow-curl)"
                 />
-                <text x="227.5" y="226.2" class="epr-wb-badge">{{ resolvedCopy.sealedBadge }}</text>
-              </g>
-
-              <!-- 面单网格线（真实字段格结构） -->
-              <g stroke="var(--epr-label-grid)" stroke-width="0.85">
-                <line x1="34" y1="232.5" x2="274" y2="232.5" />
-                <line x1="34" y1="253" x2="274" y2="253" />
-                <line x1="122" y1="232.5" x2="122" y2="253" />
-                <line x1="34" y1="277.5" x2="234" y2="277.5" />
-                <line x1="108" y1="253" x2="108" y2="277.5" />
-                <line x1="168" y1="253" x2="168" y2="277.5" />
-                <line x1="234" y1="253" x2="234" y2="302" />
-              </g>
-
-              <!-- Row 1：寄件人 Yiveno / 收件人 Your highlights -->
-              <text x="42" y="240.2" class="epr-wb-key">{{ resolvedCopy.fromLabel }}</text>
-              <text x="42" y="249.5" class="epr-wb-party">{{ resolvedCopy.fromValue }}</text>
-              <text x="129" y="240.2" class="epr-wb-key">{{ resolvedCopy.toLabel }}</text>
-              <text x="129" y="249.5" class="epr-wb-party">{{ resolvedCopy.toValue }}</text>
-
-              <!-- Row 2：真实条数 / 真实文件大小 / 真实导出日期 -->
-              <text x="42" y="260.8" class="epr-wb-key">{{ resolvedCopy.itemsLabel }}</text>
-              <text x="42" y="272.2" class="epr-wb-val-strong">{{ displayCount }}</text>
-
-              <text x="114.5" y="260.8" class="epr-wb-key">{{ resolvedCopy.sizeLabel }}</text>
-              <text x="114.5" y="272.2" class="epr-wb-val">{{ displaySize }}</text>
-
-              <text x="174.5" y="260.8" class="epr-wb-key">{{ resolvedCopy.dateLabel }}</text>
-              <text x="174.5" y="272.2" class="epr-wb-mono">{{ displayDate }}</text>
-
-              <!-- Row 3：真实感条形码 + 真实校验码 -->
-              <g fill="var(--epr-label-ink)" opacity="0.82">
+                <!-- 白纸热敏面单本体 -->
                 <rect
-                  v-for="bar in BARCODE_BARS"
-                  :key="bar.x"
-                  :x="bar.x"
-                  y="282"
-                  :width="bar.w"
-                  height="13.5"
+                  x="34"
+                  y="214"
+                  width="240"
+                  height="88"
+                  rx="2.5"
+                  fill="url(#epr-waybill-paper)"
+                  stroke="var(--epr-label-border)"
+                  stroke-width="1.15"
                 />
-              </g>
-              <text x="227" y="286.5" text-anchor="end" class="epr-wb-key">
-                {{ resolvedCopy.checksumLabel }}
-              </text>
-              <text x="227" y="296.2" text-anchor="end" class="epr-wb-mono-strong">
-                {{ displayChecksum }}
-              </text>
+                <!-- 右下角极微翘边高光折痕 -->
+                <path
+                  d="M 266.5 301.5 L 273.5 294.5 L 273.5 301.5 Z"
+                  fill="var(--epr-label-curl-hi)"
+                  opacity="0.7"
+                />
 
-              <!-- 右侧二维码装饰块（三定位框 + 数据点阵） -->
-              <g transform="translate(240.5, 261.5)" fill="var(--epr-label-ink)" opacity="0.84">
-                <path d="M 0 0 H 8 V 8 H 0 Z M 1.5 1.5 V 6.5 H 6.5 V 1.5 Z M 3 3 H 5 V 5 H 3 Z" />
-                <path
-                  d="M 19 0 H 27 V 8 H 19 Z M 20.5 1.5 V 6.5 H 25.5 V 1.5 Z M 22 3 H 24 V 5 H 22 Z"
-                />
-                <path
-                  d="M 0 19 H 8 V 27 H 0 Z M 1.5 20.5 V 25.5 H 6.5 V 20.5 Z M 3 22 H 5 V 24 H 3 Z"
-                />
-                <rect x="10" y="0.5" width="2" height="2" />
-                <rect x="14" y="0.5" width="2.5" height="2" />
-                <rect x="10" y="4.5" width="4" height="2" />
-                <rect x="15.5" y="4.5" width="2" height="2" />
-                <rect x="0.5" y="10" width="2.5" height="2" />
-                <rect x="5" y="10" width="2" height="4" />
-                <rect x="9.5" y="9.5" width="2.5" height="2.5" />
-                <rect x="13.5" y="10" width="3.5" height="2" />
-                <rect x="19" y="10" width="2" height="2.5" />
-                <rect x="23" y="10" width="3.5" height="2" />
-                <rect x="1.5" y="14" width="2" height="3" />
-                <rect x="9.5" y="14" width="4" height="2" />
-                <rect x="15.5" y="14" width="2" height="3.5" />
-                <rect x="19.5" y="14.5" width="3" height="2" />
-                <rect x="24.5" y="14" width="2" height="3.5" />
-                <rect x="10" y="18.5" width="2.5" height="2" />
-                <rect x="14" y="19.5" width="2" height="3" />
-                <rect x="18" y="19" width="4" height="2" />
-                <rect x="23.5" y="19.5" width="3" height="2.5" />
-                <rect x="10" y="23" width="2" height="3.5" />
-                <rect x="14" y="24.5" width="3.5" height="2" />
-                <rect x="19.5" y="23" width="2" height="3.5" />
-                <rect x="23.5" y="24" width="3" height="2.5" />
+                <!-- 顶栏：面单品牌抬头 + 已封箱印章 -->
+                <text x="42" y="226" class="epr-wb-brand">YIVENO</text>
+                <text x="86" y="226" class="epr-wb-sub">PARCEL · LOC-BK</text>
+
+                <g data-part="seal-stamp" class="epr-seal-stamp">
+                  <rect
+                    x="212"
+                    y="217.5"
+                    width="55"
+                    height="12.5"
+                    rx="2"
+                    fill="var(--epr-badge-bg)"
+                    stroke="var(--epr-accent)"
+                    stroke-width="0.9"
+                  />
+                  <path
+                    d="M 217.5 223.8 L 219.7 226 L 223.6 221.7"
+                    fill="none"
+                    stroke="var(--epr-accent)"
+                    stroke-width="1.35"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <text x="227.5" y="226.2" class="epr-wb-badge">
+                    {{ resolvedCopy.sealedBadge }}
+                  </text>
+                </g>
+
+                <!-- 面单网格线（真实字段格结构） -->
+                <g stroke="var(--epr-label-grid)" stroke-width="0.85">
+                  <line x1="34" y1="232.5" x2="274" y2="232.5" />
+                  <line x1="34" y1="253" x2="274" y2="253" />
+                  <line x1="122" y1="232.5" x2="122" y2="253" />
+                  <line x1="34" y1="277.5" x2="234" y2="277.5" />
+                  <line x1="108" y1="253" x2="108" y2="277.5" />
+                  <line x1="168" y1="253" x2="168" y2="277.5" />
+                  <line x1="234" y1="253" x2="234" y2="302" />
+                </g>
+
+                <!-- Row 1：寄件人 Yiveno / 收件人 Your highlights -->
+                <text x="42" y="240.2" class="epr-wb-key">{{ resolvedCopy.fromLabel }}</text>
+                <text x="42" y="249.5" class="epr-wb-party">{{ resolvedCopy.fromValue }}</text>
+                <text x="129" y="240.2" class="epr-wb-key">{{ resolvedCopy.toLabel }}</text>
+                <text x="129" y="249.5" class="epr-wb-party">{{ resolvedCopy.toValue }}</text>
+
+                <!-- Row 2：真实条数 / 真实文件大小 / 真实导出日期 -->
+                <text x="42" y="260.8" class="epr-wb-key">{{ resolvedCopy.itemsLabel }}</text>
+                <text x="42" y="272.2" class="epr-wb-val-strong">{{ displayCount }}</text>
+
+                <text x="114.5" y="260.8" class="epr-wb-key">{{ resolvedCopy.sizeLabel }}</text>
+                <text x="114.5" y="272.2" class="epr-wb-val">{{ displaySize }}</text>
+
+                <text x="174.5" y="260.8" class="epr-wb-key">{{ resolvedCopy.dateLabel }}</text>
+                <text x="174.5" y="272.2" class="epr-wb-mono">{{ displayDate }}</text>
+
+                <!-- Row 3：真实感条形码 + 真实校验码 -->
+                <g fill="var(--epr-label-ink)" opacity="0.82">
+                  <rect
+                    v-for="bar in BARCODE_BARS"
+                    :key="bar.x"
+                    :x="bar.x"
+                    y="282"
+                    :width="bar.w"
+                    height="13.5"
+                  />
+                </g>
+                <text x="227" y="286.5" text-anchor="end" class="epr-wb-key">
+                  {{ resolvedCopy.checksumLabel }}
+                </text>
+                <text x="227" y="296.2" text-anchor="end" class="epr-wb-mono-strong">
+                  {{ displayChecksum }}
+                </text>
+
+                <!-- 右侧二维码装饰块（三定位框 + 数据点阵） -->
+                <g transform="translate(240.5, 261.5)" fill="var(--epr-label-ink)" opacity="0.84">
+                  <path d="M 0 0 H 8 V 8 H 0 Z M 1.5 1.5 V 6.5 H 6.5 V 1.5 Z M 3 3 H 5 V 5 H 3 Z" />
+                  <path
+                    d="M 19 0 H 27 V 8 H 19 Z M 20.5 1.5 V 6.5 H 25.5 V 1.5 Z M 22 3 H 24 V 5 H 22 Z"
+                  />
+                  <path
+                    d="M 0 19 H 8 V 27 H 0 Z M 1.5 20.5 V 25.5 H 6.5 V 20.5 Z M 3 22 H 5 V 24 H 3 Z"
+                  />
+                  <rect x="10" y="0.5" width="2" height="2" />
+                  <rect x="14" y="0.5" width="2.5" height="2" />
+                  <rect x="10" y="4.5" width="4" height="2" />
+                  <rect x="15.5" y="4.5" width="2" height="2" />
+                  <rect x="0.5" y="10" width="2.5" height="2" />
+                  <rect x="5" y="10" width="2" height="4" />
+                  <rect x="9.5" y="9.5" width="2.5" height="2.5" />
+                  <rect x="13.5" y="10" width="3.5" height="2" />
+                  <rect x="19" y="10" width="2" height="2.5" />
+                  <rect x="23" y="10" width="3.5" height="2" />
+                  <rect x="1.5" y="14" width="2" height="3" />
+                  <rect x="9.5" y="14" width="4" height="2" />
+                  <rect x="15.5" y="14" width="2" height="3.5" />
+                  <rect x="19.5" y="14.5" width="3" height="2" />
+                  <rect x="24.5" y="14" width="2" height="3.5" />
+                  <rect x="10" y="18.5" width="2.5" height="2" />
+                  <rect x="14" y="19.5" width="2" height="3" />
+                  <rect x="18" y="19" width="4" height="2" />
+                  <rect x="23.5" y="19.5" width="3" height="2.5" />
+                  <rect x="10" y="23" width="2" height="3.5" />
+                  <rect x="14" y="24.5" width="3.5" height="2" />
+                  <rect x="19.5" y="23" width="2" height="3.5" />
+                  <rect x="23.5" y="24" width="3" height="2.5" />
+                </g>
               </g>
             </g>
           </svg>
         </div>
 
-        <!-- 固定底部操作栏：全程锁定 48px，零跳变 -->
+        <!-- 固定底部操作栏：全程锁定 48px，零跳变；确认钮仅 awaiting-confirm（+起飞渐隐）渲染 -->
         <footer class="export-parcel-ritual__footer">
-          <span class="export-parcel-ritual__hint">{{ resolvedCopy.verifyHint }}</span>
+          <span class="export-parcel-ritual__hint">{{ activeFooterHint }}</span>
           <div class="export-parcel-ritual__actions">
             <button
               type="button"
@@ -1320,6 +1346,7 @@ onBeforeUnmount(() => {
               {{ resolvedCopy.cancel }}
             </button>
             <button
+              v-if="showConfirmButton"
               ref="confirmBtnRef"
               type="button"
               class="export-parcel-ritual__btn export-parcel-ritual__btn--confirm"
@@ -1473,7 +1500,7 @@ onBeforeUnmount(() => {
 
 .export-parcel-ritual__title {
   overflow: hidden;
-  font-size: var(--text-caption);
+  font-size: var(--text-parcel-meta);
   font-weight: var(--font-weight-semibold);
   line-height: var(--leading-snug);
   letter-spacing: 0.01em;
@@ -1489,7 +1516,7 @@ onBeforeUnmount(() => {
   background: transparent;
   color: var(--epr-muted);
   font: inherit;
-  font-size: var(--text-caption);
+  font-size: var(--text-parcel-meta);
   line-height: var(--leading-snug);
   cursor: pointer;
   transition: color var(--motion-duration-fast) var(--motion-easing-standard);
@@ -1552,11 +1579,11 @@ onBeforeUnmount(() => {
 }
 
 .export-parcel-ritual__btn {
-  height: 30px;
+  height: 26px;
   padding: 0 var(--space-parcel-btn-x);
   border-radius: var(--radius-sm);
   font: inherit;
-  font-size: var(--text-caption);
+  font-size: var(--text-parcel-meta);
   font-weight: var(--font-weight-medium);
   line-height: 1;
   cursor: pointer;
@@ -1609,12 +1636,16 @@ onBeforeUnmount(() => {
 
 .epr-waybill {
   transform-box: view-box;
-  transform-origin: 154px 258px;
+
+  /* 面单内层 translate(0,-4) 后贴落原点上移 */
+  transform-origin: 154px 254px;
 }
 
 .epr-seal-stamp {
   transform-box: view-box;
-  transform-origin: 239px 224px;
+
+  /* 面单内层 translate(0,-4) 后印章视觉中心上移 */
+  transform-origin: 239px 220px;
 }
 
 .export-parcel-ritual__panel--animating {
