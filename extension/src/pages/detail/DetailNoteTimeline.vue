@@ -1,16 +1,23 @@
 <script setup lang="ts">
 /**
  * 摘录/书签共用附注时间轴（antd Timeline 形态）：左时间、中圆点竖线、右正文。
- * 展开收起为末端折叠节点；新增墨迹进场；删除点即离场动画后墓碑落定（无撤销窗）。
+ * 展开收起为末端折叠节点；新增墨迹进场；点正文内联编辑；删除在编辑框内走破坏性确认。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import AppButton from '@/ui/AppButton.vue'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
+import AppConfirmModal from '@/ui/AppConfirmModal.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMicroConfirm from '@/ui/AppMicroConfirm.vue'
+import AppTextarea from '@/ui/AppTextarea.vue'
 import { triggerMicroConfirm } from '@/ui/use-micro-confirm'
-import { deleteNoteEntry, listNoteEntries } from '@/infrastructure/messaging/background-client'
+import {
+  deleteNoteEntry,
+  listNoteEntries,
+  updateNoteEntry
+} from '@/infrastructure/messaging/background-client'
 import { t } from '@/infrastructure/i18n/t'
 import { tMemoryError } from '@/infrastructure/i18n/memory-error'
 import type { NoteEntry } from '@/core/memory/note-entry'
@@ -44,11 +51,20 @@ const loadError = ref('')
 const entries = ref<NoteEntry[]>([])
 const expandedList = ref(false)
 
-/** 新增/编辑弹窗（容器内不再内嵌输入） */
+/** 新增弹窗（编辑改为节点内联） */
 const formOpen = ref(false)
-const formMode = ref<'add' | 'edit'>('add')
-const formNoteEntryId = ref<string | undefined>(undefined)
-const formInitialBody = ref('')
+
+/** 内联编辑：单条；空保存/取消恢复原文，不留空节点 */
+const editingId = ref<string | null>(null)
+const editDraft = ref('')
+const editBaseline = ref('')
+const editSaving = ref(false)
+const editError = ref('')
+const deleteConfirmOpen = ref(false)
+/** 拖选判定：pointerdown 坐标；移动超阈值或选区非空则不进编辑 */
+let bodyPointerDown: { x: number; y: number } | null = null
+const BODY_DRAG_THRESHOLD_PX = 4
+const EDIT_COMPOSE_ROWS = 3
 
 const expandedBodies = ref<Set<string>>(new Set())
 const overflowIds = ref<Set<string>>(new Set())
@@ -721,17 +737,7 @@ function measureOverflows(): void {
 }
 
 function openAddForm(): void {
-  formMode.value = 'add'
-  formNoteEntryId.value = undefined
-  formInitialBody.value = ''
-  formOpen.value = true
-}
-
-function openEditForm(entry: NoteEntry): void {
-  if (deletingIds.value.has(entry.id)) return
-  formMode.value = 'edit'
-  formNoteEntryId.value = entry.id
-  formInitialBody.value = entry.body ?? ''
+  cancelInlineEdit()
   formOpen.value = true
 }
 
@@ -743,48 +749,194 @@ function closeForm(): void {
   formOpen.value = false
 }
 
-/** 弹窗保存成功：reload + 进场墨迹 / 编辑淡入 + 原地微确认 */
+function isEditing(entryId: string): boolean {
+  return editingId.value === entryId
+}
+
+const editEffectiveMax = computed(() =>
+  Math.max(props.clientMax, editBaseline.value.length, editDraft.value.length)
+)
+
+const editCanSave = computed(() => {
+  if (editSaving.value || !editingId.value) return false
+  const body = editDraft.value.trim()
+  if (!body) return false
+  return body !== editBaseline.value.trim()
+})
+
+function cancelInlineEdit(options?: { force?: boolean }): void {
+  if (editSaving.value && !options?.force) return
+  editingId.value = null
+  editDraft.value = ''
+  editBaseline.value = ''
+  editError.value = ''
+  deleteConfirmOpen.value = false
+  bodyPointerDown = null
+}
+
+function beginInlineEdit(entry: NoteEntry): void {
+  if (deletingIds.value.has(entry.id) || editSaving.value) return
+  if (editingId.value === entry.id) return
+  if (editingId.value && editingId.value !== entry.id) {
+    cancelInlineEdit()
+  }
+  formOpen.value = false
+  editingId.value = entry.id
+  editBaseline.value = entry.body ?? ''
+  editDraft.value = entry.body ?? ''
+  editError.value = ''
+  deleteConfirmOpen.value = false
+  void nextTick(() => {
+    const el = document.getElementById(`detail-note-edit-${entry.id}`)
+    if (el instanceof HTMLTextAreaElement) {
+      el.focus()
+      const len = el.value.length
+      el.setSelectionRange(len, len)
+    }
+  })
+}
+
+function onBodyPointerDown(event: PointerEvent): void {
+  bodyPointerDown = { x: event.clientX, y: event.clientY }
+}
+
+function shouldIgnoreBodyActivate(event: MouseEvent): boolean {
+  const sel = typeof window.getSelection === 'function' ? window.getSelection() : null
+  if (sel && !sel.isCollapsed && (sel.toString() || '').length > 0) {
+    return true
+  }
+  if (bodyPointerDown) {
+    const dx = Math.abs(event.clientX - bodyPointerDown.x)
+    const dy = Math.abs(event.clientY - bodyPointerDown.y)
+    if (dx > BODY_DRAG_THRESHOLD_PX || dy > BODY_DRAG_THRESHOLD_PX) {
+      return true
+    }
+  }
+  return false
+}
+
+function onBodyActivate(entry: NoteEntry, event: MouseEvent): void {
+  if (shouldIgnoreBodyActivate(event)) {
+    bodyPointerDown = null
+    return
+  }
+  bodyPointerDown = null
+  beginInlineEdit(entry)
+}
+
+/** 弹窗新增成功：reload + 进场墨迹 + 原地微确认 */
 async function onFormSaved(
   payload: { mode: 'add' } | { mode: 'edit'; noteEntryId: string }
 ): Promise<void> {
-  if (payload.mode === 'add') {
-    setExpandedList(false)
-    const beforeIds = new Set(alive.value.map(e => e.id))
-    await loadEntries({ silent: true })
-    const newest = alive.value[0]
-    if (newest && !beforeIds.has(newest.id)) {
-      triggerPopDot(newest.id)
-      triggerInk(newest.id)
-      void nextTick(() => {
-        requestAnimationFrame(() => scrollNewEntryIntoViewIfNeeded(newest.id))
-      })
-    }
-    triggerMicroConfirm('detail:note-add', 'success', {
-      label: t('micro_confirm_saved'),
-      announce: t('selection_toolbar_note_save')
-    })
-  } else {
-    await loadEntries({ silent: true })
-    triggerBodyFade(payload.noteEntryId)
-    triggerMicroConfirm(`detail:note-edit:${payload.noteEntryId}`, 'success', {
-      label: t('micro_confirm_saved'),
-      announce: t('selection_toolbar_note_save')
+  if (payload.mode !== 'add') {
+    return
+  }
+  setExpandedList(false)
+  const beforeIds = new Set(alive.value.map(e => e.id))
+  await loadEntries({ silent: true })
+  const newest = alive.value[0]
+  if (newest && !beforeIds.has(newest.id)) {
+    triggerPopDot(newest.id)
+    triggerInk(newest.id)
+    void nextTick(() => {
+      requestAnimationFrame(() => scrollNewEntryIntoViewIfNeeded(newest.id))
     })
   }
+  triggerMicroConfirm('detail:note-add', 'success', {
+    label: t('micro_confirm_saved'),
+    announce: t('selection_toolbar_note_save')
+  })
   emit('changed')
 }
 
+async function saveInlineEdit(): Promise<void> {
+  const entryId = editingId.value
+  if (!entryId || editSaving.value) return
+
+  const body = editDraft.value.trim()
+  // 空内容 / 未改动：恢复原文退出，不写库、不留空节点
+  if (!body || body === editBaseline.value.trim()) {
+    cancelInlineEdit()
+    return
+  }
+  if (body.length > editEffectiveMax.value) {
+    editError.value = tMemoryError('MEMORY_NOTE_TOO_LONG')
+    triggerMicroConfirm(`detail:note-edit:${entryId}`, 'error', {
+      label: t('micro_confirm_save_failed'),
+      announce: editError.value
+    })
+    return
+  }
+
+  editSaving.value = true
+  editError.value = ''
+  try {
+    const response = await updateNoteEntry({
+      memoryItemId: props.memoryItemId,
+      noteEntryId: entryId,
+      body
+    })
+    if (!response.ok) {
+      editError.value = tMemoryError(response.errorCode)
+      triggerMicroConfirm(`detail:note-edit:${entryId}`, 'error', {
+        label: t('micro_confirm_save_failed'),
+        announce: editError.value
+      })
+      return
+    }
+    // 先退出内联，让展示态 slot 挂上通道，再触发微确认
+    cancelInlineEdit()
+    await loadEntries({ silent: true })
+    triggerBodyFade(entryId)
+    await nextTick()
+    triggerMicroConfirm(`detail:note-edit:${entryId}`, 'success', {
+      label: t('micro_confirm_saved'),
+      announce: t('selection_toolbar_note_save')
+    })
+    emit('changed')
+  } catch {
+    editError.value = t('detail_note_save_failed')
+    triggerMicroConfirm(`detail:note-edit:${entryId}`, 'error', {
+      label: t('micro_confirm_save_failed'),
+      announce: editError.value
+    })
+  } finally {
+    editSaving.value = false
+  }
+}
+
+function onInlineEditKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    cancelInlineEdit()
+    return
+  }
+  if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+    event.preventDefault()
+    void saveInlineEdit()
+  }
+}
+
+function openDeleteConfirm(): void {
+  if (!editingId.value || editSaving.value) return
+  deleteConfirmOpen.value = true
+}
+
+function closeDeleteConfirm(): void {
+  if (editSaving.value) return
+  deleteConfirmOpen.value = false
+}
+
 /**
- * 点删除：立即本地墓碑（触发离场动画）+ API；无待删除/撤销窗。
- * 多条可并行；全部落定后再 silent reload，避免打断进行中的离场。
+ * 确认删除：本地墓碑（离场）+ API；多条可并行。
  */
 async function commitDelete(entryId: string): Promise<void> {
   if (deletingIds.value.has(entryId)) return
   const prior = entries.value.find(e => e.id === entryId)
   if (!prior || prior.deletedAt) return
 
-  if (formOpen.value && formMode.value === 'edit' && formNoteEntryId.value === entryId) {
-    closeForm()
+  if (editingId.value === entryId) {
+    cancelInlineEdit({ force: true })
   }
 
   const nextDeleting = new Set(deletingIds.value)
@@ -823,6 +975,16 @@ async function commitDelete(entryId: string): Promise<void> {
   }
 }
 
+async function confirmDeleteFromEdit(): Promise<void> {
+  const entryId = editingId.value
+  if (!entryId) {
+    deleteConfirmOpen.value = false
+    return
+  }
+  deleteConfirmOpen.value = false
+  await commitDelete(entryId)
+}
+
 /**
  * 正文展开/收起：只改展开集合；高度由 clip 的 CSS
  * interpolate-size（clamped 定长 ↔ auto）过渡；保留封顶时滚入修正。
@@ -850,12 +1012,13 @@ async function toggleBody(entryId: string): Promise<void> {
 watch(
   () => props.memoryItemId,
   () => {
-    // 切换条目：清动效与弹窗；在途删除仍各自完成 API
+    // 切换条目：清动效与弹窗/内联编辑；在途删除仍各自完成 API
     void (async () => {
       deletingIds.value = new Set()
       resetMotionState()
       expandedList.value = false
       formOpen.value = false
+      cancelInlineEdit()
       await loadEntries()
     })()
   }
@@ -959,7 +1122,7 @@ function foldAriaLabel(): string {
             @click="openAddForm"
           >
             <AppMicroConfirm channel="detail:note-add" size="18px">
-              <AppIcon name="edit_note" size="18px" />
+              <AppIcon name="message_square_plus" size="18px" />
             </AppMicroConfirm>
           </AppIconButton>
         </AppButtonGroup>
@@ -968,7 +1131,7 @@ function foldAriaLabel(): string {
 
     <!--
       标题行在滚动区外常驻。展示态：展开保持原位；收起不跳顶不跳底。
-      新增/编辑走 DetailNoteFormModal，容器内无输入。
+      新增走 DetailNoteFormModal；编辑点正文内联。
     -->
     <div ref="scrollRef" class="detail-note-scroll">
       <div v-if="loading" class="detail-note-loading" aria-hidden="true">
@@ -1095,7 +1258,55 @@ function foldAriaLabel(): string {
               </div>
               <div class="detail-note-content">
                 <div class="detail-note-body-wrap">
-                  <div class="detail-note-body-row">
+                  <div
+                    v-if="isEditing(entry.id)"
+                    class="detail-note-inline-edit"
+                    data-testid="detail-note-inline-edit"
+                  >
+                    <AppTextarea
+                      :id="`detail-note-edit-${entry.id}`"
+                      v-model="editDraft"
+                      class="detail-note-inline-textarea"
+                      :rows="EDIT_COMPOSE_ROWS"
+                      :maxlength="editEffectiveMax"
+                      :disabled="editSaving || isDeleting(entry.id)"
+                      :aria-label="t('detail_note_edit_aria')"
+                      resize="none"
+                      @keydown="onInlineEditKeydown"
+                    />
+                    <p v-if="editError" class="detail-note-inline-error" role="alert">
+                      {{ editError }}
+                    </p>
+                    <div class="detail-note-inline-actions">
+                      <AppButton
+                        type="button"
+                        variant="filled"
+                        data-testid="detail-note-inline-save"
+                        :disabled="!editCanSave"
+                        :busy="editSaving"
+                        :busy-label="t('detail_note_form_saving')"
+                        :title="t('selection_toolbar_note_save')"
+                        @click="saveInlineEdit"
+                      >
+                        <AppIcon name="check" size="16px" />
+                        {{ t('selection_toolbar_note_save') }}
+                      </AppButton>
+                      <AppButton
+                        type="button"
+                        variant="outlined"
+                        tone="danger"
+                        data-testid="detail-note-inline-delete"
+                        :disabled="editSaving || isDeleting(entry.id)"
+                        :title="t('detail_note_delete_aria')"
+                        :aria-label="t('detail_note_delete_aria')"
+                        @click="openDeleteConfirm"
+                      >
+                        <AppIcon name="delete" size="16px" />
+                        {{ t('detail_note_delete_confirm_aria') }}
+                      </AppButton>
+                    </div>
+                  </div>
+                  <div v-else class="detail-note-view">
                     <div class="detail-note-body-stack">
                       <div
                         class="detail-note-body-clip"
@@ -1106,20 +1317,25 @@ function foldAriaLabel(): string {
                         }"
                         :data-note-id="entry.id"
                       >
-                        <p
+                        <button
                           :id="`detail-note-body-${entry.id}`"
-                          class="detail-note-body"
+                          type="button"
+                          class="detail-note-body detail-note-body--editable"
+                          :title="t('detail_note_edit_aria')"
+                          :aria-label="t('detail_note_edit_aria')"
                           :class="{
                             'detail-note-body--expanded': expandedBodies.has(entry.id),
                             'detail-note-body--fade': bodyFadeIds.has(entry.id)
                           }"
+                          @pointerdown="onBodyPointerDown"
+                          @click="onBodyActivate(entry, $event)"
                         >
                           {{ entry.body }}
-                        </p>
+                        </button>
                       </div>
                       <!--
-                      展开全文：截断下方独立行放 icon；双态单入口 chevron 翻转。
-                    -->
+                        展开全文：截断下方独立行放 icon；双态单入口 chevron 翻转。
+                      -->
                       <AppIconButton
                         v-if="overflowIds.has(entry.id) || expandedBodies.has(entry.id)"
                         type="button"
@@ -1147,29 +1363,13 @@ function foldAriaLabel(): string {
                         />
                       </AppIconButton>
                     </div>
-                    <AppButtonGroup class="detail-note-item-actions" align="start" :wrap="false">
-                      <AppIconButton
-                        type="button"
-                        :title="t('detail_note_edit_aria')"
-                        :aria-label="t('detail_note_edit_aria')"
-                        :disabled="isDeleting(entry.id)"
-                        @click="openEditForm(entry)"
-                      >
-                        <AppMicroConfirm :channel="`detail:note-edit:${entry.id}`" size="16px">
-                          <AppIcon name="edit_note" size="16px" />
-                        </AppMicroConfirm>
-                      </AppIconButton>
-                      <AppIconButton
-                        type="button"
-                        tone="danger"
-                        :title="t('detail_note_delete_aria')"
-                        :aria-label="t('detail_note_delete_aria')"
-                        :disabled="isDeleting(entry.id)"
-                        @click="commitDelete(entry.id)"
-                      >
-                        <AppIcon name="delete" size="16px" />
-                      </AppIconButton>
-                    </AppButtonGroup>
+                    <!-- 保存后微确认落点（编辑态卸下后仍可 morph） -->
+                    <AppMicroConfirm
+                      mode="slot"
+                      class="detail-note-edit-mc"
+                      :channel="`detail:note-edit:${entry.id}`"
+                      size="16px"
+                    />
                   </div>
                 </div>
               </div>
@@ -1181,14 +1381,23 @@ function foldAriaLabel(): string {
 
     <DetailNoteFormModal
       :open="formOpen"
-      :mode="formMode"
+      mode="add"
       :context-title="contextTitle"
       :memory-item-id="memoryItemId"
       :client-max="clientMax"
-      :note-entry-id="formNoteEntryId"
-      :initial-body="formInitialBody"
       @close="closeForm"
       @saved="onFormSaved"
+    />
+
+    <AppConfirmModal
+      :open="deleteConfirmOpen"
+      :title="t('detail_note_delete_confirm')"
+      :cancel-label="t('common_cancel')"
+      :confirm-label="t('detail_note_delete_confirm_aria')"
+      confirm-tone="danger"
+      :loading="editSaving"
+      @close="closeDeleteConfirm"
+      @confirm="confirmDeleteFromEdit"
     />
   </section>
 </template>
@@ -1495,12 +1704,10 @@ function foldAriaLabel(): string {
   min-width: 0;
 }
 
-.detail-note-body-row {
+.detail-note-view {
   display: grid;
   align-items: start;
-
-  /* 正文与操作组呼吸感；组内 icon 间距由 AppButtonGroup = --space-xs */
-  column-gap: var(--space-sm);
+  column-gap: var(--space-xs);
   grid-template-columns: minmax(0, 1fr) auto;
   min-width: 0;
 }
@@ -1510,6 +1717,43 @@ function foldAriaLabel(): string {
   justify-items: start;
   gap: var(--space-2xs);
   min-width: 0;
+}
+
+.detail-note-edit-mc {
+  margin-block-start: calc(
+    (var(--text-body) * var(--leading-relaxed) - var(--mc-slot-size, 20px)) / 2
+  );
+}
+
+.detail-note-inline-edit {
+  display: grid;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.detail-note-inline-textarea {
+  --app-textarea-max-height: calc(
+    var(--text-body) * var(--leading-relaxed) * 8 + var(--space-sm) * 2
+  );
+  --app-textarea-overflow-y: auto;
+
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+}
+
+.detail-note-inline-error {
+  margin: 0;
+  font-size: var(--text-meta);
+  line-height: var(--leading-snug);
+  color: var(--danger);
+}
+
+.detail-note-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
 }
 
 /*
@@ -1533,31 +1777,6 @@ function foldAriaLabel(): string {
   height: auto;
 }
 
-/*
- * 操作组几何取舍：预留固定宽（始终占流），hover/focus 只改 opacity → 正文宽度不跳。
- * 垂直：组顶偏移使 40px 热区中心 = 正文首行行高中心；长文多行不随正文高度漂移。
- */
-.detail-note-item-actions {
-  flex-shrink: 0;
-  width: calc(var(--detail-note-action-size) * 2 + var(--space-xs));
-  margin-block-start: calc(
-    (var(--text-body) * var(--leading-relaxed) - var(--detail-note-action-size)) / 2
-  );
-  opacity: 1;
-}
-
-/* 有 hover 能力：默认淡出，hover / focus-within 显现；触控无 hover 仍 opacity 1 可达 */
-@media (hover: hover) and (pointer: fine) {
-  .detail-note-item-actions {
-    opacity: 0;
-  }
-
-  .detail-note-body-row:hover .detail-note-item-actions,
-  .detail-note-body-row:focus-within .detail-note-item-actions {
-    opacity: 1;
-  }
-}
-
 .detail-note-body {
   display: -webkit-box;
   margin: 0;
@@ -1569,6 +1788,26 @@ function foldAriaLabel(): string {
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: v-bind(BODY_CLAMP_LINES);
+}
+
+.detail-note-body--editable {
+  display: -webkit-box;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-xs);
+  font: inherit;
+  text-align: start;
+  color: inherit;
+  background: transparent;
+  cursor: text;
+  appearance: none;
+}
+
+.detail-note-body--editable:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .detail-note-body--expanded {

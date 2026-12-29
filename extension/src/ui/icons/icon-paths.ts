@@ -69,6 +69,7 @@ export const APP_ICON_NAMES = [
   'looks_one',
   'looks_two',
   'message_circle_plus',
+  'message_square_plus',
   'mic',
   'more_horiz',
   'note',
@@ -161,6 +162,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   looks_one: 'custom-step-1',
   looks_two: 'custom-step-2',
   message_circle_plus: 'MessageCirclePlus',
+  message_square_plus: 'MessageSquarePlus',
   mic: 'Mic',
   more_horiz: 'MoreHorizontal',
   note: 'Notebook',
@@ -552,6 +554,12 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ],
     ['path', { d: 'M8 12h8' }],
     ['path', { d: 'M12 8v8' }]
+  ] as const,
+  // Lucide MessageSquarePlus：详情批注轴新增入口
+  message_square_plus: [
+    ['path', { d: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' }],
+    ['path', { d: 'M12 7v6' }],
+    ['path', { d: 'M9 10h6' }]
   ] as const,
   open_in_new: [
     ['path', { d: 'M15 3h6v6' }],
