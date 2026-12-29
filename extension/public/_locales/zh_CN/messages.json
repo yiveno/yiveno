@@ -428,20 +428,8 @@
   "cold_start_gate_retry": {
     "message": "重试"
   },
-  "popup_greeting_morning": {
-    "message": "早上好"
-  },
-  "popup_greeting_afternoon": {
-    "message": "你好"
-  },
-  "popup_greeting_evening": {
-    "message": "晚上好"
-  },
-  "popup_greeting_night": {
-    "message": "还没睡？"
-  },
-  "popup_greeting_morning_named": {
-    "message": "$NAME$，早上好",
+  "popup_greeting_afternoon_1": {
+    "message": "下午好呀，$NAME$",
     "placeholders": {
       "NAME": {
         "content": "$1",
@@ -449,8 +437,8 @@
       }
     }
   },
-  "popup_greeting_afternoon_named": {
-    "message": "你好，$NAME$",
+  "popup_greeting_afternoon_2": {
+    "message": "$NAME$，下午过得咋样",
     "placeholders": {
       "NAME": {
         "content": "$1",
@@ -458,8 +446,14 @@
       }
     }
   },
-  "popup_greeting_evening_named": {
-    "message": "$NAME$，晚上好",
+  "popup_greeting_afternoon_3": {
+    "message": "嘿，喝杯水休息一下"
+  },
+  "popup_greeting_canada_day_1": {
+    "message": "加拿大日快乐！"
+  },
+  "popup_greeting_canada_day_2": {
+    "message": "$NAME$，今天好好玩",
     "placeholders": {
       "NAME": {
         "content": "$1",
@@ -467,14 +461,401 @@
       }
     }
   },
-  "popup_greeting_night_named": {
-    "message": "$NAME$，还没睡？",
+  "popup_greeting_canada_day_3": {
+    "message": "嘿，加拿大日快乐"
+  },
+  "popup_greeting_christmas_1": {
+    "message": "圣诞快乐，$NAME$！",
     "placeholders": {
       "NAME": {
         "content": "$1",
         "example": "Alex"
       }
     }
+  },
+  "popup_greeting_christmas_2": {
+    "message": "嘿，圣诞快乐"
+  },
+  "popup_greeting_christmas_3": {
+    "message": "$NAME$，今天要开心呀",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_christmas_eve_1": {
+    "message": "平安夜快乐呀"
+  },
+  "popup_greeting_christmas_eve_2": {
+    "message": "$NAME$，今晚早点休息",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_christmas_eve_3": {
+    "message": "明天圣诞节，期待吗？"
+  },
+  "popup_greeting_evening_1": {
+    "message": "晚上好呀，$NAME$",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_evening_2": {
+    "message": "$NAME$，今天辛苦啦",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_evening_3": {
+    "message": "嘿，晚上吃点啥"
+  },
+  "popup_greeting_fathers_day_1": {
+    "message": "父亲节快乐！"
+  },
+  "popup_greeting_fathers_day_2": {
+    "message": "今天给爸爸打个电话吧"
+  },
+  "popup_greeting_fathers_day_3": {
+    "message": "$NAME$，陪爸爸聊聊天",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_friday_afternoon_1": {
+    "message": "明天周末了，有什么打算吗"
+  },
+  "popup_greeting_friday_afternoon_2": {
+    "message": "$NAME$，周末要来啦",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_friday_afternoon_3": {
+    "message": "嘿，再坚持一下下",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_halloween_1": {
+    "message": "万圣节快乐！"
+  },
+  "popup_greeting_halloween_2": {
+    "message": "$NAME$，不给糖就捣蛋",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_halloween_3": {
+    "message": "嘿，今晚怪可爱的"
+  },
+  "popup_greeting_independence_day_1": {
+    "message": "独立日快乐！"
+  },
+  "popup_greeting_independence_day_2": {
+    "message": "$NAME$，今晚看烟火去",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_independence_day_3": {
+    "message": "嘿，假期快乐"
+  },
+  "popup_greeting_lunar_new_year_1": {
+    "message": "新春快乐，$NAME$！",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_lunar_new_year_2": {
+    "message": "过年好呀"
+  },
+  "popup_greeting_lunar_new_year_3": {
+    "message": "$NAME$，今年顺顺利利",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_lunar_new_year_eve_1": {
+    "message": "除夕快乐，$NAME$！",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_lunar_new_year_eve_2": {
+    "message": "今晚吃顿好的"
+  },
+  "popup_greeting_lunar_new_year_eve_3": {
+    "message": "$NAME$，过年啦",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_mid_autumn_1": {
+    "message": "中秋快乐，$NAME$！",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_mid_autumn_2": {
+    "message": "月饼吃了吗？"
+  },
+  "popup_greeting_mid_autumn_3": {
+    "message": "$NAME$，今晚月亮很圆",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_monday_morning_1": {
+    "message": "周一好，$NAME$",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_monday_morning_2": {
+    "message": "新的一周，一起加油"
+  },
+  "popup_greeting_monday_morning_3": {
+    "message": "$NAME$，这周想做点啥",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_morning_1": {
+    "message": "早上好呀，$NAME$",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_morning_2": {
+    "message": "$NAME$，今天过得如何？",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_morning_3": {
+    "message": "早安，吃早饭了吗"
+  },
+  "popup_greeting_mothers_day_1": {
+    "message": "母亲节快乐！"
+  },
+  "popup_greeting_mothers_day_2": {
+    "message": "今天给妈妈打个电话吧"
+  },
+  "popup_greeting_mothers_day_3": {
+    "message": "$NAME$，陪妈妈聊聊天",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_new_year_1": {
+    "message": "新年好啊，$NAME$",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_new_year_2": {
+    "message": "嘿，新的一年开始啦"
+  },
+  "popup_greeting_new_year_3": {
+    "message": "$NAME$，今年一起加油",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_new_year_eve_1": {
+    "message": "跨年啦，$NAME$！",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_new_year_eve_2": {
+    "message": "今年辛苦啦"
+  },
+  "popup_greeting_new_year_eve_3": {
+    "message": "明年见，$NAME$！",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_night_1": {
+    "message": "还没睡呀，$NAME$",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_night_2": {
+    "message": "$NAME$，早点休息啦",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_night_3": {
+    "message": "夜深了，晚安"
+  },
+  "popup_greeting_saturday_1": {
+    "message": "周六好呀，$NAME$",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_saturday_2": {
+    "message": "周末愉快，慢慢来"
+  },
+  "popup_greeting_saturday_3": {
+    "message": "$NAME$，今天睡懒觉了吗",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_sunday_1": {
+    "message": "周日好呀，$NAME$",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_sunday_2": {
+    "message": "周末过得怎么样？"
+  },
+  "popup_greeting_sunday_3": {
+    "message": "$NAME$，今天好好放松",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_thanksgiving_ca_1": {
+    "message": "感恩节快乐！"
+  },
+  "popup_greeting_thanksgiving_ca_2": {
+    "message": "$NAME$，谢谢你这一年",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_thanksgiving_ca_3": {
+    "message": "今天好好吃一顿"
+  },
+  "popup_greeting_thanksgiving_us_1": {
+    "message": "感恩节快乐！"
+  },
+  "popup_greeting_thanksgiving_us_2": {
+    "message": "$NAME$，谢谢你这一年",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_thanksgiving_us_3": {
+    "message": "今天好好吃一顿"
+  },
+  "popup_greeting_valentines_1": {
+    "message": "情人节快乐呀"
+  },
+  "popup_greeting_valentines_2": {
+    "message": "$NAME$，今天有约吗？",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_valentines_3": {
+    "message": "嘿，今天宜心动"
   },
   "popup_clue_input_aria": {
     "message": "线索"
@@ -5968,5 +6349,14 @@
   },
   "import_format_bookmark_html": {
     "message": "Chrome 书签 HTML"
+  },
+  "settings_interface_animation_label": {
+    "message": "界面动画"
+  },
+  "settings_interface_animation_hint": {
+    "message": "关闭后，保存、导入、导出和删除将直接完成，不播放动画"
+  },
+  "settings_interface_animation_saving": {
+    "message": "正在保存界面动画偏好…"
   }
 }

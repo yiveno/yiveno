@@ -59,7 +59,7 @@ import {
   shouldShowRecallEmptyBookmarkSettingsCta,
   type RecallShellVaultState
 } from '@/core/recall/recall-shell-empty-copy'
-import { getTimeOfDayGreeting } from '@/core/recall/time-of-day-greeting'
+import { getCalendarGreeting, resolveGreetingLocale } from '@/core/recall/calendar-greeting'
 import {
   focusOrOpenGettingStartedTab,
   focusOrOpenSettingsTab,
@@ -69,7 +69,11 @@ import {
   SETTINGS_HASH_BEHAVIOR_IMPORT,
   SETTINGS_HASH_CHROME_BOOKMARK_SYNC
 } from '@/core/settings/settings-sections'
-import { t } from '@/infrastructure/i18n/t'
+import { getUILanguage, t } from '@/infrastructure/i18n/t'
+import {
+  readGreetingLastShownKey,
+  writeGreetingLastShownKey
+} from '@/infrastructure/storage/greeting-last-shown-storage'
 import {
   readColdStartPostReleaseBannerDismissedReadyAt,
   writeColdStartPostReleaseBannerDismissedReadyAt
@@ -679,11 +683,39 @@ export function useSidepanelColdStart(
     })
   )
 
-  /** 空线程时占位问候：按时段，有称呼则带名。 */
-  const idleGreeting = computed(() =>
-    getTimeOfDayGreeting(t, {
-      ...(preferredName.value ? { preferredName: preferredName.value } : {})
+  /** 上次问候 key（storage 水合；失败保持 null，不挡显示）。 */
+  const greetingLastShownKey = ref<string | null>(null)
+  /** 本会话抽取用随机种子：composable 挂载时生成一次，computed 只读。 */
+  const greetingRandomIndex = ref(Math.random())
+  void readGreetingLastShownKey().then(key => {
+    greetingLastShownKey.value = key
+  })
+
+  /** 空线程日历问候：节日 / 周末节律 / 时段；有称呼则带名。 */
+  const idleGreetingPick = computed(() => {
+    let browserLanguage = 'en'
+    try {
+      browserLanguage = chrome.i18n.getUILanguage()
+    } catch {
+      browserLanguage = getUILanguage()
+    }
+    return getCalendarGreeting(t, {
+      locale: resolveGreetingLocale(getUILanguage(), browserLanguage),
+      ...(preferredName.value ? { preferredName: preferredName.value } : {}),
+      lastKey: greetingLastShownKey.value,
+      randomIndex: greetingRandomIndex.value
     })
+  })
+
+  const idleGreeting = computed(() => idleGreetingPick.value.text)
+
+  // 成功展示后写回 key（只写 storage，不回写 ref，避免同会话重抽闪烁）
+  watch(
+    () => idleGreetingPick.value.key,
+    key => {
+      void writeGreetingLastShownKey(key)
+    },
+    { immediate: true }
   )
 
   const idleEmptyCopy = computed(() =>

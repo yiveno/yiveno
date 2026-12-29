@@ -1,8 +1,7 @@
 /**
- * Side Panel 空态按时问候（纯函数；文案经注入的 translate）。
- * 只做人味开场，不承担引导或闲聊。
+ * Side Panel 空态时段桶（纯函数）。
+ * 日历问候场景兜底复用本模块；文案池见 calendar-greeting。
  */
-import type { TranslateFn } from '@/core/i18n/translate'
 
 /** 本地时段桶（按小时，闭开区间语义见 resolve）。 */
 export type TimeOfDayPeriod =
@@ -27,20 +26,4 @@ export function resolveTimeOfDayPeriod(now: Date = new Date()): TimeOfDayPeriod 
     return 'evening'
   }
   return 'night'
-}
-
-/**
- * 生成空态问候语。有称呼（preferredName）时带名；无称呼则仅时段问候。
- * 禁止用账号 displayName / 用户名兜底。
- */
-export function getTimeOfDayGreeting(
-  translate: TranslateFn,
-  options: { preferredName?: string; now?: Date } = {}
-): string {
-  const period = resolveTimeOfDayPeriod(options.now ?? new Date())
-  const name = options.preferredName?.trim()
-  if (name) {
-    return translate(`popup_greeting_${period}_named`, name)
-  }
-  return translate(`popup_greeting_${period}`)
 }

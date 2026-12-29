@@ -428,20 +428,8 @@
   "cold_start_gate_retry": {
     "message": "Retry"
   },
-  "popup_greeting_morning": {
-    "message": "Good morning"
-  },
-  "popup_greeting_afternoon": {
-    "message": "Hi"
-  },
-  "popup_greeting_evening": {
-    "message": "Good evening"
-  },
-  "popup_greeting_night": {
-    "message": "Hi"
-  },
-  "popup_greeting_morning_named": {
-    "message": "Good morning, $NAME$",
+  "popup_greeting_afternoon_1": {
+    "message": "Afternoon, $NAME$!",
     "placeholders": {
       "NAME": {
         "content": "$1",
@@ -449,8 +437,8 @@
       }
     }
   },
-  "popup_greeting_afternoon_named": {
-    "message": "Hi $NAME$",
+  "popup_greeting_afternoon_2": {
+    "message": "How's your day going, $NAME$?",
     "placeholders": {
       "NAME": {
         "content": "$1",
@@ -458,8 +446,14 @@
       }
     }
   },
-  "popup_greeting_evening_named": {
-    "message": "Good evening, $NAME$",
+  "popup_greeting_afternoon_3": {
+    "message": "Hey, take a little break"
+  },
+  "popup_greeting_canada_day_1": {
+    "message": "Happy Canada Day!"
+  },
+  "popup_greeting_canada_day_2": {
+    "message": "Enjoy the day, $NAME$!",
     "placeholders": {
       "NAME": {
         "content": "$1",
@@ -467,14 +461,401 @@
       }
     }
   },
-  "popup_greeting_night_named": {
-    "message": "Hi $NAME$",
+  "popup_greeting_canada_day_3": {
+    "message": "Hey, happy Canada Day!"
+  },
+  "popup_greeting_christmas_1": {
+    "message": "Merry Christmas, $NAME$!",
     "placeholders": {
       "NAME": {
         "content": "$1",
         "example": "Alex"
       }
     }
+  },
+  "popup_greeting_christmas_2": {
+    "message": "Hey, merry Christmas!"
+  },
+  "popup_greeting_christmas_3": {
+    "message": "Hope your day is cozy, $NAME$",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_christmas_eve_1": {
+    "message": "Happy Christmas Eve!"
+  },
+  "popup_greeting_christmas_eve_2": {
+    "message": "Rest up tonight, $NAME$",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_christmas_eve_3": {
+    "message": "Christmas tomorrow, excited?"
+  },
+  "popup_greeting_evening_1": {
+    "message": "Evening, $NAME$!",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_evening_2": {
+    "message": "Long day, $NAME$?",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_evening_3": {
+    "message": "Hey, what's for dinner?"
+  },
+  "popup_greeting_fathers_day_1": {
+    "message": "Happy Father's Day!"
+  },
+  "popup_greeting_fathers_day_2": {
+    "message": "Give your dad a call today"
+  },
+  "popup_greeting_fathers_day_3": {
+    "message": "Sending love to dads today",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_friday_afternoon_1": {
+    "message": "Weekend tomorrow, any plans?"
+  },
+  "popup_greeting_friday_afternoon_2": {
+    "message": "$NAME$, weekend's coming!",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_friday_afternoon_3": {
+    "message": "Almost there, $NAME$!",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_halloween_1": {
+    "message": "Happy Halloween!"
+  },
+  "popup_greeting_halloween_2": {
+    "message": "Trick or treat, $NAME$!",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_halloween_3": {
+    "message": "Hey, spooky night tonight"
+  },
+  "popup_greeting_independence_day_1": {
+    "message": "Happy Fourth of July!"
+  },
+  "popup_greeting_independence_day_2": {
+    "message": "Fireworks tonight, $NAME$?",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_independence_day_3": {
+    "message": "Hey, enjoy the holiday!"
+  },
+  "popup_greeting_lunar_new_year_1": {
+    "message": "Happy Lunar New Year!",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_lunar_new_year_2": {
+    "message": "Hey, happy New Year!"
+  },
+  "popup_greeting_lunar_new_year_3": {
+    "message": "Wishing you luck, $NAME$",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_lunar_new_year_eve_1": {
+    "message": "Happy Lunar New Year's Eve!",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_lunar_new_year_eve_2": {
+    "message": "Feast night tonight!"
+  },
+  "popup_greeting_lunar_new_year_eve_3": {
+    "message": "Hey $NAME$, it's New Year's Eve",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_mid_autumn_1": {
+    "message": "Happy Mid-Autumn Festival!",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_mid_autumn_2": {
+    "message": "Had a mooncake yet?"
+  },
+  "popup_greeting_mid_autumn_3": {
+    "message": "Moon's full tonight, $NAME$",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_monday_morning_1": {
+    "message": "Happy Monday, $NAME$!",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_monday_morning_2": {
+    "message": "New week, let's go!"
+  },
+  "popup_greeting_monday_morning_3": {
+    "message": "What's up this week, $NAME$?",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_morning_1": {
+    "message": "Morning, $NAME$!",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_morning_2": {
+    "message": "Hey $NAME$, how's today?",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_morning_3": {
+    "message": "Good morning! Had breakfast?"
+  },
+  "popup_greeting_mothers_day_1": {
+    "message": "Happy Mother's Day!"
+  },
+  "popup_greeting_mothers_day_2": {
+    "message": "Give your mom a call today"
+  },
+  "popup_greeting_mothers_day_3": {
+    "message": "Sending love to moms today",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_new_year_1": {
+    "message": "Hey $NAME$, happy new year!",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_new_year_2": {
+    "message": "New year, let's go!"
+  },
+  "popup_greeting_new_year_3": {
+    "message": "Happy new year, friend",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_new_year_eve_1": {
+    "message": "It's New Year's Eve, $NAME$!",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_new_year_eve_2": {
+    "message": "What a year, huh?"
+  },
+  "popup_greeting_new_year_eve_3": {
+    "message": "See you next year, $NAME$!",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_night_1": {
+    "message": "Still up, $NAME$?",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_night_2": {
+    "message": "Get some rest, $NAME$",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_night_3": {
+    "message": "Night night"
+  },
+  "popup_greeting_saturday_1": {
+    "message": "Happy Saturday, $NAME$!",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_saturday_2": {
+    "message": "Enjoy your weekend!"
+  },
+  "popup_greeting_saturday_3": {
+    "message": "Sleep in today, $NAME$?",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_sunday_1": {
+    "message": "Happy Sunday, $NAME$!",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_sunday_2": {
+    "message": "How's your weekend going?"
+  },
+  "popup_greeting_sunday_3": {
+    "message": "Take it easy today, $NAME$",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_thanksgiving_ca_1": {
+    "message": "Happy Thanksgiving!"
+  },
+  "popup_greeting_thanksgiving_ca_2": {
+    "message": "Grateful for you, $NAME$",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_thanksgiving_ca_3": {
+    "message": "Let's eat well today"
+  },
+  "popup_greeting_thanksgiving_us_1": {
+    "message": "Happy Thanksgiving!"
+  },
+  "popup_greeting_thanksgiving_us_2": {
+    "message": "Grateful for you, $NAME$",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_thanksgiving_us_3": {
+    "message": "Let's eat well today"
+  },
+  "popup_greeting_valentines_1": {
+    "message": "Happy Valentine's Day!"
+  },
+  "popup_greeting_valentines_2": {
+    "message": "Got plans today, $NAME$?",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Alex"
+      }
+    }
+  },
+  "popup_greeting_valentines_3": {
+    "message": "Hey, love is in the air"
   },
   "popup_clue_input_aria": {
     "message": "Clue"
@@ -5970,5 +6351,14 @@
   },
   "import_format_bookmark_html": {
     "message": "Chrome bookmark HTML"
+  },
+  "settings_interface_animation_label": {
+    "message": "Interface animation"
+  },
+  "settings_interface_animation_hint": {
+    "message": "When off, save, import, export, and delete finish immediately without playing animations"
+  },
+  "settings_interface_animation_saving": {
+    "message": "Saving interface animation preference…"
   }
 }

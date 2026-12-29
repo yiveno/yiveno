@@ -38,6 +38,7 @@ const DEVICE_SCOPED_KEYS: Readonly<Record<string, string>> = {
   'yiveno.voiceMicGranted': '本机麦克风授权记忆',
   'yiveno.firstRecallOpenDone': '本机首次开 Recall 标记',
   'yiveno.firstDataEncouragementShown': '本机首次鼓励条',
+  'yiveno.greetingLastShownKey': '本机日历问候上次展示 key（避开连续重复）',
   'yiveno.coldStartPostReleaseBannerDismissedReadyAt': '本机冷启动条关闭',
   'yiveno.dev.warnErrorLogRing.v1': '本机开发者 warn 环（非账号）',
   'yiveno.dev.lastSaneFusionDecision':
