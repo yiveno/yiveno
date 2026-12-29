@@ -42,6 +42,7 @@ export const APP_ICON_NAMES = [
   'contrast',
   'database',
   'delete',
+  'delete_key',
   'download',
   'edit_note',
   'eraser',
@@ -135,6 +136,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   contrast: 'Contrast',
   database: 'Database',
   delete: 'Trash2',
+  delete_key: 'Delete',
   download: 'Download',
   edit_note: 'Pen',
   eraser: 'Eraser',
@@ -370,6 +372,17 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6' }],
     ['path', { d: 'M3 6h18' }],
     ['path', { d: 'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2' }]
+  ] as const,
+  // Lucide Delete：退格键形（批注行删；与 trash `delete` 区分）
+  delete_key: [
+    [
+      'path',
+      {
+        d: 'M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z'
+      }
+    ],
+    ['path', { d: 'm12 9 6 6' }],
+    ['path', { d: 'm18 9-6 6' }]
   ] as const,
   // Lucide Eraser：抹学习/信号/行为等记录（非删资产；配 danger tone）
   eraser: [

@@ -86,12 +86,11 @@ function entryItems(root: HTMLElement): NodeListOf<Element> {
   return root.querySelectorAll('.detail-note-item:not(.detail-note-item--skeleton)')
 }
 
-/** 点正文进编辑 → 点删除 → 确认弹窗主钮（勿误点编辑框内同文案删除钮） */
-async function deleteNoteViaInlineConfirm(root: HTMLElement, noteId: string): Promise<void> {
-  ;(root.querySelector(`#detail-note-body-${noteId}`) as HTMLElement).click()
-  await nextTick()
-  expect(root.querySelector('[data-testid="detail-note-inline-edit"]')).toBeTruthy()
-  ;(root.querySelector('[data-testid="detail-note-inline-delete"]') as HTMLButtonElement).click()
+/** 行尾删除 → 确认弹窗主钮 */
+async function deleteNoteViaRowConfirm(root: HTMLElement, noteId: string): Promise<void> {
+  const row = root.querySelector(`#detail-note-body-${noteId}`)?.closest('.detail-note-item')
+  expect(row).toBeTruthy()
+  ;(row!.querySelector('[data-testid="detail-note-delete"]') as HTMLButtonElement).click()
   await nextTick()
   await nextTick()
   // 页面同时挂着新增弹窗 dialog；按标题文案锁定删除确认层
@@ -268,7 +267,7 @@ describe('DetailNoteTimeline 行为', () => {
     expect(listNoteEntriesMock.mock.calls.length).toBeGreaterThanOrEqual(2)
   })
 
-  it('点正文进内联编辑；删除在编辑框内确认后 API + 离场', async () => {
+  it('点正文进内联编辑；行尾删除确认后 API + 离场', async () => {
     listNoteEntriesMock.mockResolvedValue({
       ok: true,
       noteEntries: [entry({ id: 'd1', body: 'bye', createdAt: '2026-12-18T10:00:00.000Z' })]
@@ -278,10 +277,14 @@ describe('DetailNoteTimeline 行为', () => {
     mounts.push(m)
     await waitReady(m.root)
     expect(entryItems(m.root)).toHaveLength(1)
-    expect(m.root.querySelector('[data-testid="detail-note-inline-delete"]')).toBeNull()
-    await deleteNoteViaInlineConfirm(m.root, 'd1')
+    expect(m.root.querySelector('[data-testid="detail-note-delete"]')).toBeTruthy()
+    expect(m.root.querySelector('[data-testid="detail-note-inline-save"]')).toBeNull()
+    expect(SOURCE).toContain('delete_key')
+    expect(SOURCE).toContain('onInlineEditBlur')
+    expect(SOURCE).not.toContain('detail-note-inline-delete')
+    await deleteNoteViaRowConfirm(m.root, 'd1')
     expect(deleteNoteEntryMock).toHaveBeenCalledWith(expect.objectContaining({ noteEntryId: 'd1' }))
-    expect(SOURCE).not.toContain('pendingDeleteId')
+    expect(SOURCE).toContain('pendingDeleteId')
     expect(SOURCE).not.toContain('undoPendingDelete')
     expect(SOURCE).toContain('deletingIds')
     expect(SOURCE).toContain('AppConfirmModal')
@@ -291,7 +294,7 @@ describe('DetailNoteTimeline 行为', () => {
     })
   })
 
-  it('内联编辑：空保存恢复原文不写库', async () => {
+  it('内联编辑：Esc 取消恢复原文不写库', async () => {
     listNoteEntriesMock.mockResolvedValue({
       ok: true,
       noteEntries: [entry({ id: 'e1', body: 'keep me', createdAt: '2026-12-18T10:00:00.000Z' })]
@@ -303,18 +306,39 @@ describe('DetailNoteTimeline 行为', () => {
     await nextTick()
     const textarea = m.root.querySelector('#detail-note-edit-e1') as HTMLTextAreaElement
     expect(textarea).toBeTruthy()
-    textarea.value = '   '
+    textarea.value = 'changed'
     textarea.dispatchEvent(new Event('input'))
     await nextTick()
-    const saveBtn = m.root.querySelector(
-      '[data-testid="detail-note-inline-save"]'
-    ) as HTMLButtonElement
-    // 空内容 canSave=false；直接 Esc 取消路径由 cancelInlineEdit 覆盖——此处点保存应被 disabled 挡住
-    expect(saveBtn.disabled).toBe(true)
     textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+    textarea.dispatchEvent(new FocusEvent('blur', { bubbles: true }))
     await nextTick()
     expect(updateNoteEntryMock).not.toHaveBeenCalled()
     expect(m.root.querySelector('#detail-note-body-e1')?.textContent?.trim()).toBe('keep me')
+  })
+
+  it('内联编辑：失焦自动保存并走微确认通道', async () => {
+    listNoteEntriesMock.mockResolvedValue({
+      ok: true,
+      noteEntries: [entry({ id: 'e2', body: 'old', createdAt: '2026-12-18T10:00:00.000Z' })]
+    })
+    updateNoteEntryMock.mockResolvedValue({ ok: true })
+    const m = mountTimeline()
+    mounts.push(m)
+    await waitReady(m.root)
+    ;(m.root.querySelector('#detail-note-body-e2') as HTMLElement).click()
+    await nextTick()
+    const textarea = m.root.querySelector('#detail-note-edit-e2') as HTMLTextAreaElement
+    textarea.value = 'new body'
+    textarea.dispatchEvent(new Event('input'))
+    await nextTick()
+    textarea.dispatchEvent(new FocusEvent('blur', { bubbles: true }))
+    await vi.waitFor(() => {
+      expect(updateNoteEntryMock).toHaveBeenCalledWith(
+        expect.objectContaining({ noteEntryId: 'e2', body: 'new body' })
+      )
+    })
+    expect(SOURCE).toContain('triggerMicroConfirm(`detail:note-edit:${entryId}`')
   })
 
   it('连续删除多条：各自经确认后 API，不互相阻塞', async () => {
@@ -329,8 +353,8 @@ describe('DetailNoteTimeline 行为', () => {
     const m = mountTimeline()
     mounts.push(m)
     await waitReady(m.root)
-    await deleteNoteViaInlineConfirm(m.root, 'a')
-    await deleteNoteViaInlineConfirm(m.root, 'b')
+    await deleteNoteViaRowConfirm(m.root, 'a')
+    await deleteNoteViaRowConfirm(m.root, 'b')
     await vi.waitFor(() => {
       expect(deleteNoteEntryMock).toHaveBeenCalledWith(
         expect.objectContaining({ noteEntryId: 'a' })
@@ -355,7 +379,7 @@ describe('DetailNoteTimeline 行为', () => {
     mounts.push(m)
     await waitReady(m.root)
     expect(m.root.querySelector('.detail-note-item--latest')?.textContent).toContain('alpha-latest')
-    await deleteNoteViaInlineConfirm(m.root, 'a')
+    await deleteNoteViaRowConfirm(m.root, 'a')
     await vi.waitFor(() => {
       const latest = Array.from(m.root.querySelectorAll('.detail-note-item--latest')).filter(
         el => !el.classList.contains('detail-note-item-leave-active')
@@ -477,14 +501,17 @@ describe('DetailNoteTimeline 行为', () => {
     expect(SOURCE).toContain('gap: var(--space-md)')
   })
 
-  it('展示态：弹窗仅新增；编辑点正文内联；节点无编辑/删除 icon', () => {
+  it('展示态：弹窗仅新增；编辑点正文内联失焦保存；删除行尾 delete_key', () => {
     expect(SOURCE).toContain('DetailNoteFormModal')
     expect(SOURCE).toContain('openAddForm')
     expect(SOURCE).toContain('mode="add"')
     expect(SOURCE).toContain('beginInlineEdit')
+    expect(SOURCE).toContain('onInlineEditBlur')
     expect(SOURCE).toContain('shouldIgnoreBodyActivate')
+    expect(SOURCE).toContain('detail-note-item-actions')
+    expect(SOURCE).toContain('name="delete_key"')
     expect(SOURCE).not.toContain('openEditForm')
-    expect(SOURCE).not.toContain('detail-note-item-actions')
+    expect(SOURCE).not.toContain('detail-note-inline-save')
     expect(SOURCE).not.toContain('detail-note-compose')
     expect(SOURCE).toContain('--detail-note-scroll-cap')
     expect(SOURCE).toContain('scrollCapPx')
