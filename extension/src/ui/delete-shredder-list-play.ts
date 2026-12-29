@@ -135,16 +135,20 @@ export function playListRowShred(input: {
   spec: ListShredRowSpec
   rowSeed: number
   startDelayMs?: number
+  scrollRoot?: HTMLElement | null
   signal?: AbortSignal
 }): ListShredRuntime {
   const timers: number[] = []
   const anims: Animation[] = []
   let settled = false
+  let scrollRaf = 0
   let resolveDone: () => void = () => {}
   const done = new Promise<void>(resolve => {
     resolveDone = resolve
   })
 
+  // 先解除虚拟行 content-visibility: auto 跳过绘制，再量槽位与卡片真实几何，防测出 0 高
+  input.slotEl.style.contentVisibility = 'visible'
   const slotRect = input.slotEl.getBoundingClientRect()
   const cardRect = input.cardEl.getBoundingClientRect()
   const slotH = Math.max(1, slotRect.height || cardRect.height)
@@ -158,7 +162,6 @@ export function playListRowShred(input: {
   input.slotEl.style.height = `${slotH.toFixed(1)}px`
   input.slotEl.style.minHeight = `${slotH.toFixed(1)}px`
   input.slotEl.style.overflow = 'hidden'
-  input.slotEl.style.contentVisibility = 'visible'
 
   const portal = document.createElement('div')
   portal.className = 'dsr-vault-portal'
@@ -176,6 +179,26 @@ export function playListRowShred(input: {
   portal.style.overflow = 'hidden'
   portal.style.borderRadius = 'var(--radius-lg, 12px)'
   portal.style.background = 'transparent'
+  portal.style.boxSizing = 'border-box'
+
+  const syncPortalRect = () => {
+    scrollRaf = 0
+    if (settled) return
+    const nextCard = input.cardEl.getBoundingClientRect()
+    const nextSlot = input.slotEl.getBoundingClientRect()
+    const top = nextCard.height > 0 ? nextCard.top : nextSlot.top
+    const left = nextCard.width > 0 ? nextCard.left : nextSlot.left
+    portal.style.top = `${top.toFixed(1)}px`
+    portal.style.left = `${left.toFixed(1)}px`
+  }
+
+  const onScroll = () => {
+    if (settled || scrollRaf) return
+    scrollRaf = window.requestAnimationFrame(syncPortalRect)
+  }
+
+  const scrollTarget: EventTarget = input.scrollRoot ?? window
+  scrollTarget.addEventListener('scroll', onScroll, { passive: true })
 
   const cutlinesEl = document.createElement('div')
   cutlinesEl.className = 'dsr-row-cutlines'
@@ -229,6 +252,11 @@ export function playListRowShred(input: {
   const finish = () => {
     if (settled) return
     settled = true
+    scrollTarget.removeEventListener('scroll', onScroll)
+    if (scrollRaf) {
+      window.cancelAnimationFrame(scrollRaf)
+      scrollRaf = 0
+    }
     timers.forEach(clearTimeout)
     anims.forEach(a => {
       try {
@@ -279,9 +307,10 @@ export function playListRowShred(input: {
       }
       input.slotEl.classList.add('dsr-vault-slot--dropping')
       input.cardEl.style.visibility = 'hidden'
-      portal.style.background = input.spec.isBookmark
-        ? 'var(--dsr-strip-paper-kraft, #fbf6ec)'
-        : 'var(--dsr-strip-paper, #fff)'
+      // 垂落阶段露出偏暗凹槽底（非纸面同色白底），让 7–9px 竖纸条弯折垂落清晰可见
+      portal.classList.add('dsr-vault-portal--dropping')
+      portal.style.background = 'var(--dsr-slot-well-bg, var(--surface-2, #e8ece5))'
+      portal.style.border = '1px dashed var(--border, #ced8cb)'
       cutlinesEl.style.opacity = '0'
 
       stripsEl.innerHTML = ''

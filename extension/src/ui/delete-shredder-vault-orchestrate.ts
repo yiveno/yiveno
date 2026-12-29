@@ -1,10 +1,14 @@
 /**
  * 金库批量删除碎纸编排：逐条 API 成功才碎；失败标红。
- * 屏外 = 虚拟列表未挂 DOM（findRowEls null）→ 只计数移除；有行 DOM 且动画开 → 必播（不因
- * scrollRoot/相交误判立刻 remove，避免「跳过按钮在、行已塌、无切线纸条」）。
+ * 屏外 = 虚拟列表未挂 DOM 或位于滚动视口外 → 只计数延迟移除；
+ * 仪式进行中严禁提前 removeLocally（避免列表提前上移塌陷、破坏在播槽位与 portal 对齐）。
  */
 
-import { playListRowShred, type ListShredRowSpec } from '@/ui/delete-shredder-list-play'
+import {
+  playListRowShred,
+  type ListShredRowSpec,
+  type ListShredRuntime
+} from '@/ui/delete-shredder-list-play'
 import { listBatchTotalMs, LIST_ROW_STAGGER_MS } from '@/ui/delete-shredder-ritual-physics'
 import { interfaceAnimationEnabled } from '@/ui/interface-animation'
 
@@ -18,9 +22,9 @@ export type VaultDeleteShredHooks = {
   deleteOne: (id: string) => Promise<'ok' | 'not_found' | 'fail'>
   /** 查找行槽与卡片面；无则视为屏外（虚拟窗外） */
   findRowEls: (id: string) => { slotEl: HTMLElement; cardEl: HTMLElement } | null
-  /** 列表滚动根（保留钩子；编排不再用相交挡播） */
+  /** 列表滚动根（用于准确判定 overscan 屏外行及跟随滚动） */
   getScrollRoot: () => HTMLElement | null
-  /** 成功删除后从本地列表移除（有仪式则等 done） */
+  /** 成功删除后从本地列表移除（有仪式则等整批仪式结束/跳过统一移除，零跳变） */
   removeLocally: (id: string) => void
   /** 失败行原地标红 */
   markFailed: (id: string) => void
@@ -33,9 +37,22 @@ export type VaultDeleteShredResult = {
   failedIds: string[]
 }
 
+/** 判定行槽是否位于滚动容器可视区内；无布局环境（scrollRoot 空或高为 0）兜底为屏内。 */
+function isSlotInVisibleScrollViewport(
+  slotEl: HTMLElement,
+  scrollRoot: HTMLElement | null
+): boolean {
+  if (!scrollRoot) return true
+  const rootRect = scrollRoot.getBoundingClientRect()
+  if (rootRect.height <= 0 || rootRect.width <= 0) return true
+  const slotRect = slotEl.getBoundingClientRect()
+  if (slotRect.height <= 0) return true
+  return slotRect.bottom > rootRect.top && slotRect.top < rootRect.bottom
+}
+
 /**
  * 执行批量删除碎纸。动画关 / reduced-motion：直达结果。
- * signal abort = 用户跳过（已成功的仍移除，进行中取消动画）。
+ * signal abort = 用户跳过（取消所有在播动画、清理 portal，统一移除已成功项）。
  */
 export async function runVaultDeleteShredder(
   items: readonly VaultDeleteShredItem[],
@@ -46,10 +63,10 @@ export async function runVaultDeleteShredder(
   let successCount = 0
   let failCount = 0
   const failedIds: string[] = []
+  const succeededIds: string[] = []
   const animEnabled = interfaceAnimationEnabled()
-  // 保留调用：钩子侧可做滚动测量；编排不依赖返回值挡播
-  void hooks.getScrollRoot()
-  const pendingShreds: Promise<void>[] = []
+  const scrollRoot = hooks.getScrollRoot()
+  const activeRuntimes: ListShredRuntime[] = []
   let visibleShredIndex = 0
   const batchStartedAt = performance.now()
 
@@ -67,10 +84,17 @@ export async function runVaultDeleteShredder(
 
     // ok / not_found 均视为成功移除
     successCount += 1
-    const els = hooks.findRowEls(item.id)
-    // 动画关、或行已不在 DOM（虚拟窗外）→ 即时本地移除
-    if (!animEnabled || !els) {
+    succeededIds.push(item.id)
+
+    if (!animEnabled || signal?.aborted) {
       hooks.removeLocally(item.id)
+      hooks.onProgress?.(successCount, total, failCount)
+      continue
+    }
+
+    const els = hooks.findRowEls(item.id)
+    // 虚拟窗外或 overscan 屏外行：只计数，待整批仪式结束统一 removeLocally（不提前抽塌列表）
+    if (!els || !isSlotInVisibleScrollViewport(els.slotEl, scrollRoot)) {
       hooks.onProgress?.(successCount, total, failCount)
       continue
     }
@@ -79,9 +103,8 @@ export async function runVaultDeleteShredder(
     visibleShredIndex += 1
     const elapsed = performance.now() - batchStartedAt
     const remainingCap = Math.max(0, listBatchTotalMs(Math.max(1, visibleShredIndex)) - elapsed)
-    // 封顶：若已无预算则跳过动画直接移除
+    // 封顶：若已无预算则只计数，待整批收尾统一移除
     if (remainingCap < 120) {
-      hooks.removeLocally(item.id)
       hooks.onProgress?.(successCount, total, failCount)
       continue
     }
@@ -92,33 +115,41 @@ export async function runVaultDeleteShredder(
       spec: item.spec,
       rowSeed: visibleShredIndex,
       startDelayMs: Math.min(startDelayMs, 400),
+      scrollRoot,
       ...(signal ? { signal } : {})
     })
-    pendingShreds.push(
-      runtime.done.then(() => {
-        hooks.removeLocally(item.id)
-        hooks.onProgress?.(successCount, total, failCount)
-      })
-    )
+    activeRuntimes.push(runtime)
     hooks.onProgress?.(successCount, total, failCount)
   }
 
-  if (pendingShreds.length > 0 && !signal?.aborted) {
-    const cap = listBatchTotalMs(visibleShredIndex)
-    await Promise.race([
-      Promise.all(pendingShreds),
-      new Promise<void>(resolve => {
-        const left = Math.max(0, cap - (performance.now() - batchStartedAt))
-        window.setTimeout(resolve, left)
-      })
-    ])
-  } else if (pendingShreds.length > 0 && signal?.aborted) {
-    // 跳过：取消动画后仍移除已成功项（play 的 abort 会 resolve；确保本地已清）
-    for (const item of items) {
-      if (!failedIds.includes(item.id)) {
-        hooks.removeLocally(item.id)
+  // 等待全部在播行完成三步+堆积停留（或到总封顶 / 用户跳过），再统一移除成功行避免中途塌陷
+  if (animEnabled) {
+    if (activeRuntimes.length > 0 && !signal?.aborted) {
+      const cap = listBatchTotalMs(visibleShredIndex)
+      let capTimer = 0
+      await Promise.race([
+        Promise.all(activeRuntimes.map(r => r.done)),
+        new Promise<void>(resolve => {
+          const left = Math.max(0, cap - (performance.now() - batchStartedAt))
+          capTimer = window.setTimeout(resolve, left)
+        })
+      ])
+      if (capTimer) window.clearTimeout(capTimer)
+      // 封顶命中时收清仍在跑的 portal，防止孤儿叠层残留
+      for (const rt of activeRuntimes) {
+        rt.cancel()
+      }
+    } else if (activeRuntimes.length > 0 && signal?.aborted) {
+      for (const rt of activeRuntimes) {
+        rt.cancel()
       }
     }
+
+    // 统一收拢：所有已成功项（含屏内已演完与屏外计数项）在 portal 销毁后一次性本地移除
+    for (const id of succeededIds) {
+      hooks.removeLocally(id)
+    }
+    hooks.onProgress?.(successCount, total, failCount)
   }
 
   return { successCount, failCount, failedIds }

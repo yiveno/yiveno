@@ -21,6 +21,8 @@ import { resolveMemoryTypeFilterIcon } from '@/ui/icons/memory-type-icons'
 
 import type { BookmarkVaultIndex } from '@/core/memory/bookmark-vault-index'
 import { buildBookmarkVaultNodeMap } from '@/core/memory/bookmark-vault-index'
+import { extractDomainFromUrl } from '@/core/memory/payload'
+import { formatVaultSavedAt } from '@/infrastructure/i18n/format-vault-saved-at'
 import {
   CHROME_BOOKMARK_IMPORT_STORAGE_KEY,
   ChromeBookmarkImportStateSchema,
@@ -1192,9 +1194,13 @@ function needsBookmarkIndexForCurrentView(): boolean {
   return activeFilter.value === 'all' || activeFilter.value === 'bookmark'
 }
 
-/** 防抖重拉书签树（混排 / 书签树浏览依赖索引）。 */
+/** 防抖重拉书签树（混排 / 书签树浏览依赖索引）；碎纸仪式进行中推迟，防重绘拆行。 */
 function scheduleBookmarkTreeRefresh(): void {
   if (!needsBookmarkIndexForCurrentView()) {
+    return
+  }
+  if (shreddingDelete.value) {
+    deferredVaultRefreshAfterShred = true
     return
   }
   if (bookmarkTreeRefreshTimer !== null) {
@@ -1202,12 +1208,20 @@ function scheduleBookmarkTreeRefresh(): void {
   }
   bookmarkTreeRefreshTimer = setTimeout(() => {
     bookmarkTreeRefreshTimer = null
+    if (shreddingDelete.value) {
+      deferredVaultRefreshAfterShred = true
+      return
+    }
     void runSilentBookmarkTreeRefresh()
   }, BOOKMARK_TREE_REFRESH_DEBOUNCE_MS)
 }
 
 async function runSilentBookmarkTreeRefresh(): Promise<void> {
   if (!needsBookmarkIndexForCurrentView()) {
+    return
+  }
+  if (shreddingDelete.value) {
+    deferredVaultRefreshAfterShred = true
     return
   }
   if (bookmarkTreeRefreshInFlight) {
@@ -1217,6 +1231,10 @@ async function runSilentBookmarkTreeRefresh(): Promise<void> {
   bookmarkTreeRefreshInFlight = true
   try {
     await loadBookmarkTree({ silent: true })
+    if (shreddingDelete.value) {
+      deferredVaultRefreshAfterShred = true
+      return
+    }
     // 浏览「全部」混排依赖树叶子；树变更后重算并集（搜索走 SW，不在此刷）
     if (activeFilter.value === 'all' && !hasActiveVaultQuery.value) {
       void refreshBrowseUnionFromLoadedSources()
@@ -1365,9 +1383,13 @@ async function refreshBrowseUnionFromLoadedSources(): Promise<void> {
   }
 }
 
-/** 平铺列表静默重拉：不闪 loading，失败保留旧列表；窗口同步到已加载条数。 */
+/** 平铺列表静默重拉：不闪 loading，失败保留旧列表；碎纸仪式中推迟，防覆盖在播行 DOM。 */
 async function refreshFlatListSilent(): Promise<void> {
   if (showingBookmarkTreeBrowse.value) {
+    return
+  }
+  if (shreddingDelete.value) {
+    deferredVaultRefreshAfterShred = true
     return
   }
   const requestToken = ++excerptListRequestToken
@@ -1377,6 +1399,10 @@ async function refreshFlatListSilent(): Promise<void> {
         buildSearchVaultPayload(Math.max(VAULT_LIST_LIMIT, items.value.length), 0)
       )
       if (requestToken !== excerptListRequestToken) {
+        return
+      }
+      if (shreddingDelete.value) {
+        deferredVaultRefreshAfterShred = true
         return
       }
       if (!response.ok || !('items' in response)) {
@@ -1391,12 +1417,20 @@ async function refreshFlatListSilent(): Promise<void> {
       if (requestToken !== excerptListRequestToken) {
         return
       }
+      if (shreddingDelete.value) {
+        deferredVaultRefreshAfterShred = true
+        return
+      }
       await refreshBrowseUnionFromLoadedSources()
     } else {
       const response = await listMemoryItems(
         buildBrowseListPayload(Math.max(VAULT_LIST_LIMIT, items.value.length), 0)
       )
       if (requestToken !== excerptListRequestToken) {
+        return
+      }
+      if (shreddingDelete.value) {
+        deferredVaultRefreshAfterShred = true
         return
       }
       if (!response.ok || !('items' in response)) {
@@ -1828,18 +1862,46 @@ function getVaultShredScrollRoot(): HTMLElement | null {
 
 function buildVaultShredItems(ids: readonly string[]): VaultDeleteShredItem[] {
   const rowById = new Map(listRows.value.map(r => [r.id, r]))
+  // 书签树视图下 listRows 不含树行，补建 memoryItemId -> 真实书签节点索引，确保纸条切真实文本
+  const bookmarkByMemoryId = new Map<
+    string,
+    { title: string; url?: string; savedAt?: string; note?: string }
+  >()
+  if (bookmarkNodeById.value) {
+    for (const node of bookmarkNodeById.value.values()) {
+      if (node.kind === 'bookmark' && node.memoryItemId) {
+        bookmarkByMemoryId.set(node.memoryItemId, {
+          title: node.title,
+          ...(node.url ? { url: node.url } : {}),
+          ...(node.savedAt ? { savedAt: node.savedAt } : {}),
+          ...(node.note ? { note: node.note } : {})
+        })
+      }
+    }
+  }
   return ids.map(id => {
     const row = rowById.get(id)
+    const treeBookmark = bookmarkByMemoryId.get(id)
     const kind = selectedIdToKind.value.get(id)
-    const isBookmark = kind === 'bookmark' || row?.kind === 'bookmark'
+    const isBookmark = kind === 'bookmark' || row?.kind === 'bookmark' || Boolean(treeBookmark)
+    const treeDomain = treeBookmark?.url
+      ? (() => {
+          try {
+            return extractDomainFromUrl(treeBookmark.url)
+          } catch {
+            return treeBookmark.url
+          }
+        })()
+      : ''
+    const treeSavedAt = treeBookmark?.savedAt ? formatVaultSavedAt(treeBookmark.savedAt) : ''
     return {
       id,
       spec: {
-        title: row?.title?.trim() || id,
-        excerpt: (row?.excerpt ?? row?.subtitle ?? '').trim(),
+        title: row?.title?.trim() || treeBookmark?.title?.trim() || id,
+        excerpt: (row?.excerpt ?? row?.subtitle ?? treeBookmark?.note ?? '').trim(),
         kindLabel: isBookmark ? t('type_label_bookmark') : t('type_label_excerpt'),
-        domain: (row?.domain || row?.sourceLabel || '').trim(),
-        savedAt: row?.savedAtLabel ?? '',
+        domain: (row?.domain || row?.sourceLabel || treeDomain).trim(),
+        savedAt: row?.savedAtLabel ?? treeSavedAt,
         isBookmark: Boolean(isBookmark)
       }
     }
@@ -1859,12 +1921,31 @@ function skipVaultShred(): void {
   shredAbort?.abort()
 }
 
-function focusVaultListAfterShred(): void {
-  const root = getVaultShredScrollRoot()
-  if (root) {
-    root.setAttribute('tabindex', '-1')
-    root.focus({ preventScroll: true })
+function handleShredEscapeKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && shreddingDelete.value) {
+    event.preventDefault()
+    skipVaultShred()
   }
+}
+
+function focusVaultListAfterShred(): void {
+  void nextTick(() => {
+    const root = getVaultShredScrollRoot()
+    if (root) {
+      root.setAttribute('tabindex', '-1')
+      root.focus({ preventScroll: true })
+      return
+    }
+    const emptyFocusable = document.querySelector<HTMLElement>(
+      '.app-empty-state button, .app-empty-state [href], .vault-shell'
+    )
+    if (emptyFocusable) {
+      if (!emptyFocusable.hasAttribute('tabindex') && emptyFocusable.matches('.vault-shell')) {
+        emptyFocusable.setAttribute('tabindex', '-1')
+      }
+      emptyFocusable.focus({ preventScroll: true })
+    }
+  })
 }
 
 async function confirmDeleteMemoryItem() {
@@ -1881,6 +1962,7 @@ async function confirmDeleteMemoryItem() {
   shredAbort?.abort()
   shredAbort = new AbortController()
   const signal = shredAbort.signal
+  window.addEventListener('keydown', handleShredEscapeKeydown)
 
   dismissDeleteConfirmAfterSuccess()
 
@@ -1912,9 +1994,6 @@ async function confirmDeleteMemoryItem() {
       shredFailBanner.value = t('vault_delete_shred_fail_count', [String(result.failCount)])
     }
 
-    if (showingBookmarkTreeBrowse.value) {
-      scheduleBookmarkTreeRefresh()
-    }
     if (result.failCount === 0) {
       exitBatchMode()
     } else {
@@ -1930,9 +2009,13 @@ async function confirmDeleteMemoryItem() {
   } catch {
     shredFailBanner.value = t('vault_delete_failed')
   } finally {
+    window.removeEventListener('keydown', handleShredEscapeKeydown)
     batchDeleting.value = false
     shreddingDelete.value = false
     shredAbort = null
+    if (showingBookmarkTreeBrowse.value) {
+      scheduleBookmarkTreeRefresh()
+    }
     if (deferredVaultRefreshAfterShred) {
       deferredVaultRefreshAfterShred = false
       refreshVisibleVaultPanel()

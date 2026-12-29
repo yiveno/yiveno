@@ -28,31 +28,39 @@ describe('delete-shredder-ritual 契约（共享层）', () => {
     expect(detailRitual).toContain('interfaceAnimationEnabled()')
   })
 
-  it('列表编排：API 失败 markFailed 不 play；无行 DOM 才即时 remove；有 DOM 等 done', () => {
+  it('列表编排：API 失败 markFailed 不 play；整批仪式未完前不提前 removeLocally', () => {
     expect(orchestrate).toContain("outcome === 'fail'")
     expect(orchestrate).toContain('markFailed')
-    expect(orchestrate).not.toContain('isListRowInScrollView')
+    expect(orchestrate).toContain('isSlotInVisibleScrollViewport')
     expect(orchestrate).toContain('playListRowShred')
     expect(orchestrate).toMatch(/if \(outcome === 'fail'\)[\s\S]*?continue/)
-    expect(orchestrate).toMatch(/if \(!animEnabled \|\| !els\)/)
+    expect(orchestrate).toContain('Promise.all(activeRuntimes.map(r => r.done))')
     expect(orchestrate).toMatch(
-      /runtime\.done\.then\(\(\) => \{\s*hooks\.removeLocally\(item\.id\)/
+      /for \(const id of succeededIds\)\s*\{\s*hooks\.removeLocally\(id\)/
     )
   })
 
-  it('列表 play：锁槽 + fixed portal 挂叠层；startDelay 只推迟开播', () => {
+  it('列表 play：先解 contentVisibility 再锁槽 + fixed portal 凹槽底板；startDelay 只推迟开播', () => {
     expect(listPlay).toContain('contentVisibility')
+    expect(listPlay).toMatch(/contentVisibility = 'visible'[\s\S]*?getBoundingClientRect\(\)/)
     expect(listPlay).toContain('style.height = `${slotH.toFixed(1)}px`')
     expect(listPlay).toContain('style.minHeight = `${slotH.toFixed(1)}px`')
     expect(listPlay).toContain("classList.add('dsr-vault-slot', 'dsr-vault-slot--shredding')")
     expect(listPlay).toContain('dsr-vault-portal')
+    expect(listPlay).toContain('dsr-vault-portal--dropping')
+    expect(listPlay).toContain('--dsr-slot-well-bg')
     expect(listPlay).toContain("style.position = 'fixed'")
     expect(listPlay).toContain('document.body')
     expect(listPlay).toContain('append(cutlinesEl, stripsEl, floorEl)')
     expect(listPlay).toMatch(/appendChild\(portal\)[\s\S]*?startDelay/)
   })
 
-  it('详情仪式：failure → restored；禁止假碎完成', () => {
+  it('详情仪式：固定视口锚定 + 三明治进纸口 + 4 相位全宽切丝 + 堆层 + failure → restored', () => {
+    expect(detailRitual).toContain('position: fixed')
+    expect(detailRitual).toContain('dsr-detail-back-dock')
+    expect(detailRitual).toContain('dsr-detail-clip-mask')
+    expect(detailRitual).toContain('dsr-detail-pile-layer')
+    expect(detailRitual).toContain('for (let col = phaseSlot; col < colCount; col += 4)')
     expect(detailRitual).toContain("emit('restored')")
     expect(detailRitual).toContain("emit('done')")
     expect(detailRitual).toContain("finalOutcome === 'failure'")

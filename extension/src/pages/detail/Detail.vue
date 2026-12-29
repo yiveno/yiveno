@@ -360,6 +360,7 @@ async function loadDetail() {
       viewState.value = 'ready'
       void refreshDetailAutoExtractBadge(response.item)
       void refreshCloudSyncContext()
+      void refreshDeleteNotesSnapshot(response.item.id)
       void recordMemoryOpen({ id: response.item.id }).catch(() => {
         // 忽略：打开记录失败不影响详情展示
       })
@@ -551,14 +552,22 @@ async function refreshDeleteNotesSnapshot(memoryItemId: string): Promise<void> {
 function buildDetailShredSheet(current: TextExcerptMemoryItem): DetailShredSheetInput {
   const title = excerptHeaderTitle.value.trim() || current.payload.pageTitle.trim() || current.id
   const source = resolveTextExcerptSource(current)
-  const sourceLabel = [source?.domain || source?.sourceLabel, current.payload.pageTitle]
+  const sourceLabel = [
+    createdAtLabels.value?.relative,
+    excerptCaptureKindLabelKey.value ? t(excerptCaptureKindLabelKey.value) : '',
+    source?.sourceLabel || source?.domain || current.payload.pageTitle
+  ]
     .filter(Boolean)
     .join(' · ')
-  const bodyTexts = [current.payload.selectedText].filter(text => text.trim().length > 0)
+  // 真实按自然换行分段；禁止模拟拼接假文本
+  const bodyTexts = current.payload.selectedText
+    .split(/\n+/)
+    .map(segment => segment.trim())
+    .filter(segment => segment.length > 0)
   return {
     title,
     sourceLabel,
-    bodyTexts,
+    bodyTexts: bodyTexts.length > 0 ? bodyTexts : [current.payload.selectedText],
     notes: deleteNotesForShred.value
   }
 }
@@ -605,6 +614,11 @@ function finishShredRestored(): void {
   if (!errorMessage.value) {
     errorMessage.value = t('detail_delete_failed')
   }
+  void nextTick(() => {
+    document
+      .querySelector<HTMLButtonElement>('[data-testid="detail-delete"]')
+      ?.focus({ preventScroll: true })
+  })
 }
 
 async function confirmDelete() {
@@ -686,11 +700,14 @@ function onShredSkip(): void {
   // pending：等 API；跳过只收动画，outcome 到了再收尾由 watch/组件处理
 }
 
-/** 时间轴变更后重读条目，刷新兼容投影（clues.note）。 */
+/** 时间轴变更后重读条目，刷新兼容投影（clues.note）及删除批注快照。 */
 async function onNoteTimelineChanged(): Promise<void> {
   const current = item.value
   if (!current) {
     return
+  }
+  if (current.type === 'text_excerpt') {
+    void refreshDeleteNotesSnapshot(current.id)
   }
   try {
     const response = await getMemoryItem({ id: current.id })
@@ -749,7 +766,10 @@ onMounted(() => {
 
         <!-- 摘录改版页头：大标题=摘录标题；删除居右；二级信息单行缺项不占位 -->
         <template v-if="showExcerptPageHeader">
-          <div class="detail-header-title-row">
+          <div
+            class="detail-header-title-row"
+            :class="{ 'detail-header-content--shredding': shredActive }"
+          >
             <template v-if="viewState === 'ready' && titleEditing && isManualExcerpt">
               <AppInput
                 :id="titleEditInputId"
@@ -835,6 +855,7 @@ onMounted(() => {
           <p
             v-if="viewState === 'ready' && excerpt"
             class="detail-header-meta"
+            :class="{ 'detail-header-content--shredding': shredActive }"
             :aria-label="t('detail_header_meta_aria')"
           >
             <MemoryTypeIcon
@@ -1331,7 +1352,8 @@ onMounted(() => {
   margin: 0 auto;
 }
 
-.detail-article--shredding {
+.detail-article--shredding,
+.detail-header-content--shredding {
   visibility: hidden;
 }
 

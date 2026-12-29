@@ -1,5 +1,6 @@
 /**
- * 列表碎纸：锁槽 + fixed portal 叠层可见；done 前槽位保留、portal 仍在。
+ * 列表碎纸：锁槽 + fixed portal 叠层可见 + 凹槽底板对比 + 纸条 7–9px / opacity=1 / center top；
+ * done 前槽位保留、portal 仍在；done 后 portal 清理零残留。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -9,7 +10,9 @@ import {
   LIST_PILE_DWELL_MS,
   LIST_STRIP_DROOP_MS,
   LIST_STRIP_STAGGER_STEP_MS,
-  LIST_STRIP_TIER_COUNT
+  LIST_STRIP_TIER_COUNT,
+  STRIP_WIDTH_MAX_PX,
+  STRIP_WIDTH_MIN_PX
 } from '@/ui/delete-shredder-ritual-physics'
 
 function mountRow(): { slotEl: HTMLElement; cardEl: HTMLElement } {
@@ -53,7 +56,7 @@ function mountRow(): { slotEl: HTMLElement; cardEl: HTMLElement } {
   return { slotEl, cardEl }
 }
 
-describe('playListRowShred 槽位占位 + portal', () => {
+describe('playListRowShred 槽位占位 + portal 中帧可见性', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     Element.prototype.animate = vi.fn(function animate(this: Element) {
@@ -94,33 +97,35 @@ describe('playListRowShred 槽位占位 + portal', () => {
     delete Element.prototype.animate
   })
 
-  it('同步锁槽高；portal 挂 body 且切线/纸条层可见；done 前槽位与 portal 仍在', async () => {
+  it('同步锁槽高；切线→垂落中帧 portal 与纸条可见且参数达标；done 后清理', async () => {
     const { slotEl, cardEl } = mountRow()
     const runtime = playListRowShred({
       slotEl,
       cardEl,
       spec: {
-        title: 'Title',
-        excerpt: 'Excerpt body',
-        kindLabel: 'Highlight',
-        domain: 'example.com',
-        savedAt: 'today',
+        title: '真实重点标题',
+        excerpt: '这是一段来自本地知识库的真实摘录正文。',
+        kindLabel: '划重点',
+        domain: 'yiveno.com',
+        savedAt: '今天',
         isBookmark: false
       },
       rowSeed: 1,
       startDelayMs: 80
     })
 
+    // 1) 同步锁槽高 + 解除 content-visibility
+    expect(slotEl.style.contentVisibility).toBe('visible')
     expect(parseFloat(slotEl.style.height)).toBe(104)
     expect(parseFloat(slotEl.style.minHeight)).toBe(104)
     expect(slotEl.classList.contains('dsr-vault-slot--shredding')).toBe(true)
-    // 切线阶段原卡仍可见；垂落后才藏
     expect(cardEl.style.visibility).not.toBe('hidden')
 
     const portal = document.body.querySelector<HTMLElement>('.dsr-vault-portal')
     expect(portal).toBeTruthy()
     expect(portal?.parentElement).toBe(document.body)
     expect(portal?.style.position).toBe('fixed')
+    expect(Number(portal?.style.zIndex)).toBeGreaterThanOrEqual(100)
     expect(parseFloat(portal?.style.width ?? '0')).toBe(360)
     expect(parseFloat(portal?.style.height ?? '0')).toBe(96)
 
@@ -129,24 +134,41 @@ describe('playListRowShred 槽位占位 + portal', () => {
     expect(cutlines).toBeTruthy()
     expect(strips).toBeTruthy()
     expect((cutlines?.innerHTML.length ?? 0) > 0).toBe(true)
-    expect(cutlines && getComputedStyle(cutlines).position).toBeTruthy()
-    expect(document.body.contains(slotEl)).toBe(true)
-
-    // 叠层不在行内（避免虚拟列表裁切）
-    expect(slotEl.querySelector('.dsr-row-cutlines')).toBeNull()
     expect(slotEl.querySelector('.dsr-vault-portal')).toBeNull()
 
+    // 2) 推进到第 2 步垂落中帧（startDelay 80 + cutlines 300 + 20ms）
+    await vi.advanceTimersByTimeAsync(80 + LIST_CUTLINES_MS + 20)
+    expect(slotEl.classList.contains('dsr-vault-slot--dropping')).toBe(true)
+    expect(cardEl.style.visibility).toBe('hidden')
+    // 垂落阶段 portal 切至凹槽底，而非白底遮挡
+    expect(portal?.classList.contains('dsr-vault-portal--dropping')).toBe(true)
+    expect(portal?.style.background).toContain('--dsr-slot-well-bg')
+
+    const stripEls = Array.from(portal?.querySelectorAll<HTMLElement>('.dsr-fold-strip') ?? [])
+    expect(stripEls.length).toBeGreaterThanOrEqual(40)
+    for (const s of stripEls) {
+      const w = parseFloat(s.style.width)
+      expect(w).toBeGreaterThanOrEqual(STRIP_WIDTH_MIN_PX)
+      expect(w).toBeLessThanOrEqual(STRIP_WIDTH_MAX_PX)
+      expect(s.style.opacity).toBe('1')
+      expect(s.style.transformOrigin).toBe('center top')
+    }
+    // 真实文本切片存在且未重复拼接
+    expect(stripEls[0]?.textContent).toContain('真实重点标题')
+    expect(stripEls[0]?.textContent).toContain('这是一段来自本地知识库的真实摘录正文。')
+
+    // 3) 推进到结束前 1ms：槽位与 portal 仍在
     const ritualMs =
       80 +
       LIST_CUTLINES_MS +
       (LIST_STRIP_TIER_COUNT - 1) * LIST_STRIP_STAGGER_STEP_MS +
       LIST_STRIP_DROOP_MS +
       LIST_PILE_DWELL_MS
-    await vi.advanceTimersByTimeAsync(ritualMs - 1)
+    await vi.advanceTimersByTimeAsync(ritualMs - (80 + LIST_CUTLINES_MS + 20) - 1)
     expect(document.body.contains(slotEl)).toBe(true)
     expect(document.body.querySelector('.dsr-vault-portal')).toBeTruthy()
-    expect(slotEl.classList.contains('dsr-vault-slot--shredding')).toBe(true)
 
+    // 4) 结束后 portal 销毁归零
     await vi.advanceTimersByTimeAsync(2)
     await runtime.done
     expect(document.body.querySelector('.dsr-vault-portal')).toBeNull()

@@ -12,6 +12,15 @@
   --dsr-strip-curl-shade: light-dark(rgb(25 36 32 / 18%), rgb(0 0 0 / 46%));
   --dsr-strip-curl-glint: light-dark(rgb(255 255 255 / 16%), rgb(215 232 221 / 10%));
   --dsr-strip-pile-shadow: light-dark(rgb(25 36 32 / 14%), rgb(0 0 0 / 40%));
+  --dsr-slot-well-bg: light-dark(#e8ece5, #161c19);
+  --dsr-slot-well-inset: light-dark(rgb(25 36 32 / 8%), rgb(0 0 0 / 34%));
+  --dsr-slot-shadow-mid: light-dark(rgb(20 29 24 / 14%), rgb(0 0 0 / 26%));
+  --dsr-slot-shadow-edge: light-dark(rgb(20 29 24 / 32%), rgb(0 0 0 / 54%));
+  --dsr-shred-bin-glint: light-dark(rgb(255 255 255 / 44%), rgb(215 232 221 / 14%));
+  --dsr-shred-bin-vignette: light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 28%));
+  --dsr-shred-panel-ink: light-dark(rgb(220 229 223 / 64%), rgb(220 229 223 / 64%));
+  --dsr-pile-depth-mid: light-dark(rgb(25 36 30 / 6%), rgb(0 0 0 / 16%));
+  --dsr-pile-depth-bot: light-dark(rgb(25 36 30 / 22%), rgb(0 0 0 / 38%));
   --dsr-strip-bg: light-dark(#f9faf7, #27312c);
   --dsr-strip-bg-alt: light-dark(#f2f5f0, #232c27);
   --dsr-strip-edge: light-dark(#c5cfc6, #435048);
@@ -60,6 +69,11 @@
   --space-dsr-skip-pad-x: 10px;
   --space-dsr-paper-proxy-top: 56px;
   --space-dsr-chamber-h: 118px;
-  --space-dsr-led: 8px;
+  --space-dsr-dock-h: 168px;
+  --space-dsr-back-dock-h: 28px;
+  --space-dsr-back-dock-bottom: 158px;
+  --space-dsr-head-h: 44px;
+  --space-dsr-slot-shadow-h: 10px;
+  --space-dsr-led: 6px;
   --space-dsr-slot-h: 10px;
 }
