@@ -46,6 +46,7 @@ import type { SelectionToolbarActionConfig } from '@/core/settings/selection-too
 import type { UiLocalePreference } from '@/core/i18n/ui-locale'
 import type { ColorModePreference } from '@/core/settings/color-mode'
 import type { AccentPreference } from '@/core/settings/accent-preference'
+import type { InterfaceAnimationPreference } from '@/core/settings/interface-animation'
 import type { ChromeBookmarkImportState } from '@/core/memory/chrome-bookmark-import-state'
 import type { SettingsLoadState } from '@/pages/settings/use-settings-page-state-types'
 
@@ -86,6 +87,7 @@ export type UseSettingsPageLifecycleDeps = {
   uiLocalePreference: Ref<UiLocalePreference>
   colorModePreference: Ref<ColorModePreference>
   accentPreference: Ref<AccentPreference>
+  interfaceAnimationPreference: Ref<InterfaceAnimationPreference>
   savingSelectionToolbar: Ref<boolean>
   savingSelectionToolbarActions: Ref<boolean>
   savingSelectionAutoTitle: Ref<boolean>
@@ -104,6 +106,7 @@ export type UseSettingsPageLifecycleDeps = {
   savingUiLocale: Ref<boolean>
   savingColorMode: Ref<boolean>
   savingAccent: Ref<boolean>
+  savingInterfaceAnimation: Ref<boolean>
   chromeBookmarkImportState: Ref<ChromeBookmarkImportState | null>
   bookmarkImportListeningCell: { value: boolean }
   behaviorImportListeningCell: { value: boolean }
@@ -166,6 +169,7 @@ export function useSettingsPageLifecycle(deps: UseSettingsPageLifecycleDeps): {
     uiLocalePreference,
     colorModePreference,
     accentPreference,
+    interfaceAnimationPreference,
     savingSelectionToolbar,
     savingSelectionToolbarActions,
     savingSelectionAutoTitle,
@@ -184,6 +188,7 @@ export function useSettingsPageLifecycle(deps: UseSettingsPageLifecycleDeps): {
     savingUiLocale,
     savingColorMode,
     savingAccent,
+    savingInterfaceAnimation,
     chromeBookmarkImportState,
     bookmarkImportListeningCell,
     behaviorImportListeningCell,
@@ -443,6 +448,9 @@ export function useSettingsPageLifecycle(deps: UseSettingsPageLifecycleDeps): {
     }
     if (!savingAccent.value) {
       accentPreference.value = settings.accentPreference
+    }
+    if (!savingInterfaceAnimation.value) {
+      interfaceAnimationPreference.value = settings.interfaceAnimationPreference
     }
   }
 

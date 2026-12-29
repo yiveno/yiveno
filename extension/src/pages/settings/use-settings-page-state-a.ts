@@ -8,6 +8,7 @@ import type { ExtensionCommandInfo } from '@/core/messaging/commands-messages'
 import type { UiLocalePreference } from '@/core/i18n/ui-locale'
 import type { AccentPreference } from '@/core/settings/accent-preference'
 import type { ColorModePreference } from '@/core/settings/color-mode'
+import type { InterfaceAnimationPreference } from '@/core/settings/interface-animation'
 import {
   parseSettingsSectionFromLocationSearch,
   type SettingsSectionId
@@ -88,6 +89,7 @@ export function useSettingsPageStateA() {
   const uiLocalePreference = ref<UiLocalePreference>('system')
   const colorModePreference = ref<ColorModePreference>('system')
   const accentPreference = ref<AccentPreference>('sage')
+  const interfaceAnimationPreference = ref<InterfaceAnimationPreference>('system')
   const settingsState = ref<SettingsLoadState>('loading')
   const settingsError = ref('')
   const savingSelectionToolbar = ref(false)
@@ -117,6 +119,7 @@ export function useSettingsPageStateA() {
   const savingUiLocale = ref(false)
   const savingColorMode = ref(false)
   const savingAccent = ref(false)
+  const savingInterfaceAnimation = ref(false)
   const hostedQuotaLoading = ref(false)
   /** 配额区三态：loading / ready / error（匿名与正式同一套，失败不静默）。 */
   const hostedQuotaState = ref<SettingsLoadState>('loading')
@@ -181,6 +184,7 @@ export function useSettingsPageStateA() {
     uiLocalePreference,
     colorModePreference,
     accentPreference,
+    interfaceAnimationPreference,
     settingsState,
     settingsError,
     savingSelectionToolbar,
@@ -207,6 +211,7 @@ export function useSettingsPageStateA() {
     savingUiLocale,
     savingColorMode,
     savingAccent,
+    savingInterfaceAnimation,
     hostedQuotaLoading,
     hostedQuotaState,
     hostedQuotaText,

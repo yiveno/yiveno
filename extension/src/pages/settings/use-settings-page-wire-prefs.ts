@@ -28,6 +28,7 @@ export function useSettingsPageWirePrefs(
   deps: Pick<
     SettingsPageState,
     | 'accentPreference'
+    | 'interfaceAnimationPreference'
     | 'activeSection'
     | 'aiFeaturesEnabled'
     | 'awaitingShortcutsReturn'
@@ -83,6 +84,7 @@ export function useSettingsPageWirePrefs(
     | 'recallOutcomePairSoftAdjustEnabled'
     | 'runningIncrementalSync'
     | 'savingAccent'
+    | 'savingInterfaceAnimation'
     | 'savingAiFeatures'
     | 'savingBehaviorHistory'
     | 'savingCaptureEcho'
@@ -128,6 +130,7 @@ export function useSettingsPageWirePrefs(
 ) {
   const {
     accentPreference,
+    interfaceAnimationPreference,
     activeSection,
     aiFeaturesEnabled,
     awaitingShortcutsReturn,
@@ -183,6 +186,7 @@ export function useSettingsPageWirePrefs(
     recallOutcomePairSoftAdjustEnabled,
     runningIncrementalSync,
     savingAccent,
+    savingInterfaceAnimation,
     savingAiFeatures,
     savingBehaviorHistory,
     savingCaptureEcho,
@@ -301,6 +305,7 @@ export function useSettingsPageWirePrefs(
       uiLocalePreference.value = response.settings.uiLocalePreference
       colorModePreference.value = response.settings.colorModePreference
       accentPreference.value = response.settings.accentPreference
+      interfaceAnimationPreference.value = response.settings.interfaceAnimationPreference
       settingsState.value = 'ready'
       void refreshBehaviorImportStatus()
       void refreshContentExtractOwnerScanStatus()
@@ -449,14 +454,17 @@ export function useSettingsPageWirePrefs(
   const {
     handleUiLocalePreferenceChange,
     handleColorModePreferenceChange,
-    handleAccentPreferenceChange
+    handleAccentPreferenceChange,
+    handleInterfaceAnimationToggle
   } = useSettingsPageLocale({
     uiLocalePreference,
     colorModePreference,
     accentPreference,
+    interfaceAnimationPreference,
     savingUiLocale,
     savingColorMode,
     savingAccent,
+    savingInterfaceAnimation,
     settingsError
   })
 
@@ -585,6 +593,7 @@ export function useSettingsPageWirePrefs(
     handleUiLocalePreferenceChange,
     handleColorModePreferenceChange,
     handleAccentPreferenceChange,
+    handleInterfaceAnimationToggle,
     loadHostedQuota,
     syncIconSpinning,
     syncStatusView,

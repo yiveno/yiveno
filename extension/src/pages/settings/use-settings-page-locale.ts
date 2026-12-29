@@ -1,8 +1,9 @@
-/** 设置页域：界面语言 / 颜色模式 / Accent（纯重构，零行为变化）。 */
+/** 设置页域：界面语言 / 颜色模式 / Accent / 界面动画（纯重构，零行为变化）。 */
 import type { Ref } from 'vue'
 import type { UiLocalePreference } from '@/core/i18n/ui-locale'
 import type { AccentPreference } from '@/core/settings/accent-preference'
 import type { ColorModePreference } from '@/core/settings/color-mode'
+import type { InterfaceAnimationPreference } from '@/core/settings/interface-animation'
 import { applyAccentPreferenceToDocument } from '@/ui/color-mode/apply-accent-preference'
 import { applyColorModePreferenceToDocument } from '@/ui/color-mode/apply-color-scheme'
 import { runColorSchemeViewTransition } from '@/ui/color-mode/theme-view-transition'
@@ -14,9 +15,11 @@ export type UseSettingsPageLocaleDeps = {
   uiLocalePreference: Ref<UiLocalePreference>
   colorModePreference: Ref<ColorModePreference>
   accentPreference: Ref<AccentPreference>
+  interfaceAnimationPreference: Ref<InterfaceAnimationPreference>
   savingUiLocale: Ref<boolean>
   savingColorMode: Ref<boolean>
   savingAccent: Ref<boolean>
+  savingInterfaceAnimation: Ref<boolean>
   settingsError: Ref<string>
 }
 
@@ -24,6 +27,7 @@ export type UseSettingsPageLocaleApi = {
   handleUiLocalePreferenceChange: (nextValue: UiLocalePreference) => Promise<void>
   handleColorModePreferenceChange: (nextValue: ColorModePreference) => Promise<void>
   handleAccentPreferenceChange: (nextValue: AccentPreference) => Promise<void>
+  handleInterfaceAnimationToggle: (nextEnabled: boolean) => Promise<void>
 }
 
 export function useSettingsPageLocale(deps: UseSettingsPageLocaleDeps): UseSettingsPageLocaleApi {
@@ -31,9 +35,11 @@ export function useSettingsPageLocale(deps: UseSettingsPageLocaleDeps): UseSetti
     uiLocalePreference,
     colorModePreference,
     accentPreference,
+    interfaceAnimationPreference,
     savingUiLocale,
     savingColorMode,
     savingAccent,
+    savingInterfaceAnimation,
     settingsError
   } = deps
 
@@ -126,9 +132,39 @@ export function useSettingsPageLocale(deps: UseSettingsPageLocaleDeps): UseSetti
     }
   }
 
+  /**
+   * 界面动画二值开关；拨动写显式 on/off（乐观更新 + 失败回滚）。
+   * 显示态由面板按偏好 × 系统减动效合成；本 handler 只收开关布尔。
+   */
+  async function handleInterfaceAnimationToggle(nextEnabled: boolean) {
+    const nextValue: InterfaceAnimationPreference = nextEnabled ? 'on' : 'off'
+    if (nextValue === interfaceAnimationPreference.value) {
+      return
+    }
+    savingInterfaceAnimation.value = true
+    settingsError.value = ''
+    const previous = interfaceAnimationPreference.value
+    interfaceAnimationPreference.value = nextValue
+    try {
+      const response = await updateUserSettings({ interfaceAnimationPreference: nextValue })
+      if (!response.ok) {
+        interfaceAnimationPreference.value = previous
+        settingsError.value = tSettingsError(response.errorCode)
+        return
+      }
+      interfaceAnimationPreference.value = response.settings.interfaceAnimationPreference
+    } catch {
+      interfaceAnimationPreference.value = previous
+      settingsError.value = t('settings_error_update')
+    } finally {
+      savingInterfaceAnimation.value = false
+    }
+  }
+
   return {
     handleUiLocalePreferenceChange,
     handleColorModePreferenceChange,
-    handleAccentPreferenceChange
+    handleAccentPreferenceChange,
+    handleInterfaceAnimationToggle
   }
 }

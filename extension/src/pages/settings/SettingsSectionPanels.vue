@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, type ComponentPublicInstance } from 'vue'
+import { resolveInterfaceAnimationEnabled } from '@/core/settings/interface-animation'
+import { prefersReducedMotion } from '@/ui/prefers-reduced-motion'
 import {
   SETTINGS_HASH_ACCOUNT_DEVICES,
   SETTINGS_HASH_BEHAVIOR_IMPORT,
@@ -204,6 +206,7 @@ const {
   savingUiLocale,
   savingColorMode,
   savingAccent,
+  savingInterfaceAnimation,
   selectionToolbarActions,
   selectionToolbarActionsDisabled,
   selectionAutoTitleEnabled,
@@ -219,6 +222,8 @@ const {
   uiLocalePreference,
   colorModePreference,
   accentPreference,
+  interfaceAnimationPreference,
+  handleInterfaceAnimationToggle,
   settingsError,
   settingsState,
   signedIn,
@@ -250,6 +255,11 @@ const {
 function onUiLocaleRadioChange(value: string): void {
   void handleUiLocalePreferenceChange(value as UiLocalePreference)
 }
+
+/** 开关显示有效态：system + 系统减动效 → 关；其余按偏好。 */
+const interfaceAnimationSwitchValue = computed(() =>
+  resolveInterfaceAnimationEnabled(interfaceAnimationPreference.value, prefersReducedMotion())
+)
 
 /** 非匿名账号月额度条态（数据未到则为 null）。 */
 const accountQuotaMeter = computed(() => {
@@ -2673,6 +2683,20 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 @update:model-value="handleAccentPreferenceChange"
               />
             </div>
+            <AppFieldRow
+              :label="t('settings_interface_animation_label')"
+              :hint="t('settings_interface_animation_hint')"
+            >
+              <template #value>
+                <AppSwitch
+                  :aria-label="t('settings_interface_animation_label')"
+                  :model-value="interfaceAnimationSwitchValue"
+                  :busy="savingInterfaceAnimation"
+                  :disabled="savingInterfaceAnimation || settingsState !== 'ready'"
+                  @update:model-value="handleInterfaceAnimationToggle"
+                />
+              </template>
+            </AppFieldRow>
           </div>
         </section>
 
@@ -2681,6 +2705,13 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
         </p>
         <p v-if="savingAccent" class="settings-visually-hidden ui-visually-hidden" role="status">
           {{ t('settings_accent_saving') }}
+        </p>
+        <p
+          v-if="savingInterfaceAnimation"
+          class="settings-visually-hidden ui-visually-hidden"
+          role="status"
+        >
+          {{ t('settings_interface_animation_saving') }}
         </p>
         <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
       </div>
