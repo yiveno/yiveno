@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppEmptyState from '@/ui/AppEmptyState.vue'
@@ -8,6 +8,7 @@ import AppConfirmModal from '@/ui/AppConfirmModal.vue'
 import AppInput from '@/ui/AppInput.vue'
 import DetailShredderRitual from '@/ui/DetailShredderRitual.vue'
 import type { DetailShredSheetInput } from '@/ui/delete-shredder-detail-play'
+import { DETAIL_DELETE_AUTO_RETURN_DELAY_MS } from '@/ui/delete-shredder-ritual-physics'
 import { interfaceAnimationEnabled } from '@/ui/interface-animation'
 import '@/ui/delete-shredder-ritual.css'
 
@@ -39,7 +40,10 @@ import {
 import { formatNoteTimelineCreatedAt } from '@/pages/detail/format-note-timeline-created-at'
 import { isNoteEntryAlive } from '@/core/memory/note-entry'
 import { isOpenableExternalSourceUrl } from '@/infrastructure/browser/active-tab-reader'
-import { openExtensionVaultPage } from '@/infrastructure/browser/extension-pages'
+import {
+  openExtensionVaultPage,
+  returnToExtensionVaultAfterDelete
+} from '@/infrastructure/browser/extension-pages'
 import { formatRelativeTime } from '@/core/i18n/format-relative-time'
 import { resolveMemoryCloudSyncVisualState } from '@/core/memory/memory-cloud-sync-visual'
 import AppPageHeader from '@/ui/AppPageHeader.vue'
@@ -71,8 +75,7 @@ import {
 
 defineOptions({ name: 'DetailPage' })
 
-type DetailViewState =
-  'loading' | 'ready' | 'not_found' | 'wrong_type' | 'error' | 'missing_id' | 'deleted'
+type DetailViewState = 'loading' | 'ready' | 'not_found' | 'wrong_type' | 'error' | 'missing_id'
 
 const viewState = ref<DetailViewState>('loading')
 /** 首帧骨架壳：仅 URL type，禁猜 IDB（DEF-22） */
@@ -90,7 +93,9 @@ const deleteNotesForShred = ref<{ time: string; text: string }[]>([])
 const shredActive = ref(false)
 const shredApiOutcome = ref<'pending' | 'success' | 'failure'>('pending')
 const shredSheet = ref<DetailShredSheetInput | null>(null)
-const deletedEmptyRef = useTemplateRef<HTMLElement>('deletedEmptyRef')
+/** 碎完短暂停留准备返回重点本：保持阅读区安静留白，不回闪旧内容、不展示已删除停留页 */
+const deleteReturning = ref(false)
+let autoReturnTimer = 0
 
 const { error: showToastError } = useAppToast()
 const { cloudSyncContext, refreshCloudSyncContext } = useMemoryCloudSyncContext()
@@ -590,27 +595,43 @@ function closeDeleteConfirm() {
   deleteConfirmError.value = ''
 }
 
-function focusDeletedEmpty(): void {
-  void nextTick(() => {
-    const root = deletedEmptyRef.value
-    const focusable =
-      root?.querySelector<HTMLElement>('button, [href], [tabindex]:not([tabindex="-1"])') ?? root
-    focusable?.focus?.({ preventScroll: true })
-  })
+function clearAutoReturnTimer(): void {
+  if (autoReturnTimer) {
+    window.clearTimeout(autoReturnTimer)
+    autoReturnTimer = 0
+  }
 }
 
-function finishShredSuccess(): void {
+async function performReturnToVaultAfterDelete(): Promise<void> {
+  vaultOpenError.value = ''
+  try {
+    await returnToExtensionVaultAfterDelete()
+  } catch {
+    vaultOpenError.value = t('error_open_vault')
+  }
+}
+
+function finishShredSuccess(instant: boolean): void {
+  clearAutoReturnTimer()
   shredActive.value = false
   shredSheet.value = null
-  item.value = null
-  viewState.value = 'deleted'
+  deleteReturning.value = true
   deleting.value = false
-  focusDeletedEmpty()
+  if (instant) {
+    void performReturnToVaultAfterDelete()
+    return
+  }
+  autoReturnTimer = window.setTimeout(() => {
+    autoReturnTimer = 0
+    void performReturnToVaultAfterDelete()
+  }, DETAIL_DELETE_AUTO_RETURN_DELAY_MS)
 }
 
 function finishShredRestored(): void {
+  clearAutoReturnTimer()
   shredActive.value = false
   shredSheet.value = null
+  deleteReturning.value = false
   deleting.value = false
   if (!errorMessage.value) {
     errorMessage.value = t('detail_delete_failed')
@@ -624,7 +645,7 @@ function finishShredRestored(): void {
 
 async function confirmDelete() {
   const current = excerpt.value
-  if (!current || deleting.value || shredActive.value) {
+  if (!current || deleting.value || shredActive.value || deleteReturning.value) {
     return
   }
 
@@ -647,31 +668,24 @@ async function confirmDelete() {
     if (!response.ok) {
       shredApiOutcome.value = 'failure'
       const msg = tMemoryError(response.errorCode)
-      if (playRitual) {
-        errorMessage.value = msg
-        // 仪式组件会 restore 并发 restored
-      } else {
-        deleteConfirmOpen.value = true
-        deleteConfirmError.value = msg
-        shredActive.value = false
-        deleting.value = false
+      errorMessage.value = msg
+      if (!playRitual) {
+        // 动画总开关关 / RM：失败停留本页红错不返回
+        finishShredRestored()
       }
       return
     }
     shredApiOutcome.value = 'success'
     if (!playRitual) {
-      finishShredSuccess()
+      // 动画总开关关 / RM：删除成功后直接返回重点本
+      finishShredSuccess(true)
     }
-    // 有仪式：等 DetailShredderRitual @done
+    // 有仪式：等 DetailShredderRitual @done 后停留约 600ms 自动返回
   } catch {
     shredApiOutcome.value = 'failure'
-    if (playRitual) {
-      errorMessage.value = t('detail_delete_failed')
-    } else {
-      deleteConfirmOpen.value = true
-      deleteConfirmError.value = t('detail_delete_failed')
-      shredActive.value = false
-      deleting.value = false
+    errorMessage.value = t('detail_delete_failed')
+    if (!playRitual) {
+      finishShredRestored()
     }
   }
 }
@@ -685,7 +699,7 @@ function onShredDone(): void {
     finishShredRestored()
     return
   }
-  finishShredSuccess()
+  finishShredSuccess(false)
 }
 
 function onShredRestored(): void {
@@ -694,11 +708,11 @@ function onShredRestored(): void {
 
 function onShredSkip(): void {
   if (shredApiOutcome.value === 'success') {
-    finishShredSuccess()
+    finishShredSuccess(true)
   } else if (shredApiOutcome.value === 'failure') {
     finishShredRestored()
   }
-  // pending：等 API；跳过只收动画，outcome 到了再收尾由 watch/组件处理
+  // pending：等 API；跳过只收动画，outcome 到了再收尾由组件处理
 }
 
 /** 时间轴变更后重读条目，刷新兼容投影（clues.note）及删除批注快照。 */
@@ -735,6 +749,10 @@ function openBookmarkOriginal(): void {
 onMounted(() => {
   void loadDetail()
 })
+
+onBeforeUnmount(() => {
+  clearAutoReturnTimer()
+})
 </script>
 
 <template>
@@ -767,7 +785,10 @@ onMounted(() => {
 
         <!-- 摘录改版页头：大标题=摘录标题；删除居右；二级信息单行缺项不占位 -->
         <template v-if="showExcerptPageHeader">
-          <div class="detail-header-title-row">
+          <div
+            class="detail-header-title-row"
+            :class="{ 'detail-content--returning': deleteReturning }"
+          >
             <template v-if="viewState === 'ready' && titleEditing && isManualExcerpt">
               <AppInput
                 :id="titleEditInputId"
@@ -856,6 +877,7 @@ onMounted(() => {
           <p
             v-if="viewState === 'ready' && excerpt"
             class="detail-header-meta"
+            :class="{ 'detail-content--returning': deleteReturning }"
             :aria-label="t('detail_header_meta_aria')"
           >
             <MemoryTypeIcon
@@ -1043,36 +1065,6 @@ onMounted(() => {
         </template>
       </AppEmptyState>
 
-      <div
-        v-else-if="viewState === 'deleted'"
-        ref="deletedEmptyRef"
-        class="detail-deleted-empty"
-        data-testid="detail-deleted-empty"
-        tabindex="-1"
-      >
-        <AppEmptyState
-          icon="inbox"
-          :title="t('detail_deleted_title')"
-          :description="t('detail_deleted_body')"
-        >
-          <template #action>
-            <AppButton
-              type="button"
-              :title="t('detail_open_vault')"
-              :aria-label="t('detail_open_vault')"
-              variant="outlined"
-              @click="handleOpenVault"
-            >
-              <AppIcon name="library_books" size="18px" />
-              {{ t('detail_open_vault') }}
-            </AppButton>
-            <p v-if="vaultOpenError" class="detail-action-error" role="alert">
-              {{ vaultOpenError }}
-            </p>
-          </template>
-        </AppEmptyState>
-      </div>
-
       <AppEmptyState
         v-else-if="viewState === 'error'"
         icon="circle_alert"
@@ -1158,7 +1150,10 @@ onMounted(() => {
       <article
         v-else-if="viewState === 'ready' && excerpt"
         class="detail-article"
-        :class="{ 'detail-article--shredding': shredActive }"
+        :class="{
+          'detail-article--shredding': shredActive,
+          'detail-content--returning': deleteReturning
+        }"
       >
         <!-- 标题/删除已外移页头；卡片内正文直接起 -->
         <p v-if="excerpt.payload.contextBefore" class="detail-context">
@@ -1359,19 +1354,16 @@ onMounted(() => {
   pointer-events: none;
 }
 
+/* 碎完短暂停留准备自动返回重点本：保持阅读区安静留白不回闪 */
+.detail-content--returning {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .detail-title-actions--shredding {
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--motion-duration-fast) var(--motion-easing-standard);
-}
-
-.detail-deleted-empty:focus {
-  outline: none;
-}
-
-.detail-deleted-empty:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 
 .detail-delete-notes-callout {

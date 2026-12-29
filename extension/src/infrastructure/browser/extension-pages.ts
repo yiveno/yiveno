@@ -33,6 +33,22 @@ export async function openExtensionVaultPage(options?: { query?: string }): Prom
 }
 
 /**
+ * 详情删除完成后返回重点本并关闭当前已删详情标签页：
+ * 先激活已有 vault 标签页（不重载不改址，天然保持列表滚动位置），再温和关闭当前 detail 标签页。
+ */
+export async function returnToExtensionVaultAfterDelete(): Promise<void> {
+  await openExtensionVaultPage()
+  try {
+    const currentTab = await chrome.tabs?.getCurrent?.()
+    if (typeof currentTab?.id === 'number') {
+      await chrome.tabs.remove(currentTab.id)
+    }
+  } catch {
+    // 忽略：关闭当前标签失败不影响已切回重点本
+  }
+}
+
+/**
  * 打开或聚焦 Dreaming 每日回顾页（楔子 #1）。
  */
 export async function openExtensionReviewPage(): Promise<void> {

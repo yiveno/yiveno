@@ -90,8 +90,6 @@ export const MESSAGE_KEYS = [
   'detail_delete_confirm_notes',
   'detail_delete_failed',
   'detail_delete_shred_skip',
-  'detail_deleted_body',
-  'detail_deleted_title',
   'detail_deleting',
   'detail_edit_excerpt_title',
   'detail_error_title',

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   assertDeleteShredderPhysicsInvariants,
+  DETAIL_DELETE_AUTO_RETURN_DELAY_MS,
   DETAIL_LONG_TOTAL_CAP_MS,
   DETAIL_STRIP_MAX_DRIFT_PX,
   DETAIL_STRIP_MAX_ROT_DEG,
@@ -60,5 +61,6 @@ describe('delete-shredder-ritual-physics', () => {
     expect(listRowRitualBudgetMs()).toBe(1696)
     expect(listBatchTotalMs(50)).toBeLessThanOrEqual(3000)
     expect(DETAIL_LONG_TOTAL_CAP_MS).toBe(1800)
+    expect(DETAIL_DELETE_AUTO_RETURN_DELAY_MS).toBe(600)
   })
 })

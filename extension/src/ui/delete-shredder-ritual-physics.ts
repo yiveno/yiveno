@@ -36,6 +36,8 @@ export const DETAIL_STRIP_MAX_ROT_DEG = 1.8
 export const DETAIL_STRIP_MAX_DRIFT_PX = 1.8
 /** 详情：长内容总时长封顶 */
 export const DETAIL_LONG_TOTAL_CAP_MS = 1800
+/** 详情：碎完短暂停留后自动返回重点本（保持列表滚动位置） */
+export const DETAIL_DELETE_AUTO_RETURN_DELAY_MS = 600
 
 /** 全程纸条本体 opacity 恒为 1（禁止淡出飞散） */
 export const STRIP_OPACITY_LOCKED = 1 as const

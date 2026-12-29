@@ -3032,12 +3032,6 @@
   "detail_not_found_body": {
     "message": "It may have been deleted, or it belongs to another profile."
   },
-  "detail_deleted_title": {
-    "message": "Deleted"
-  },
-  "detail_deleted_body": {
-    "message": "This highlight was removed from your vault and will not appear in Find results."
-  },
   "detail_open_vault": {
     "message": "Vault"
   },
