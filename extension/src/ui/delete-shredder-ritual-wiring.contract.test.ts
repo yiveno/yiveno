@@ -1,0 +1,58 @@
+/**
+ * 删除碎纸 · UI 接线契约（Vault / Detail / locales）。
+ * 随 UI 面合入；非 UI pathspec commit 可不带本文件。
+ */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+import { describe, expect, it } from 'vitest'
+
+const vault = readFileSync(resolve(import.meta.dirname, '../pages/vault/Vault.vue'), 'utf8')
+const detail = readFileSync(resolve(import.meta.dirname, '../pages/detail/Detail.vue'), 'utf8')
+const excerptList = readFileSync(
+  resolve(import.meta.dirname, '../pages/vault/ExcerptVaultList.vue'),
+  'utf8'
+)
+const treeRow = readFileSync(
+  resolve(import.meta.dirname, '../pages/vault/BookmarkVaultTreeRow.vue'),
+  'utf8'
+)
+const en = JSON.parse(
+  readFileSync(resolve(import.meta.dirname, '../../public/_locales/en/messages.json'), 'utf8')
+) as Record<string, { message?: string }>
+const zh = JSON.parse(
+  readFileSync(resolve(import.meta.dirname, '../../public/_locales/zh_CN/messages.json'), 'utf8')
+) as Record<string, { message?: string }>
+
+describe('delete-shredder-ritual UI 接线契约', () => {
+  it('Vault / Detail 接入判定与编排', () => {
+    expect(vault).toContain('runVaultDeleteShredder')
+    expect(vault).toContain('delete-shredder-vault-orchestrate')
+    expect(vault).toContain('markVaultShredFailed')
+    expect(vault).toContain('dsr-row-failed')
+    expect(detail).toContain('interfaceAnimationEnabled()')
+    expect(detail).toContain('DetailShredderRitual')
+    expect(detail).toContain("shredApiOutcome.value = 'failure'")
+    expect(detail).toContain('finishShredRestored')
+    expect(detail).toContain('detail_delete_confirm_notes')
+  })
+
+  it('确认文案不可恢复口径（中英）', () => {
+    const enBody = en.vault_batch_delete_confirm_body?.message ?? ''
+    const zhBody = zh.vault_batch_delete_confirm_body?.message ?? ''
+    expect(enBody.toLowerCase()).toMatch(/cannot be undone|permanently/)
+    expect(zhBody).toMatch(/不可恢复|永久粉碎/)
+    const enDetail = en.detail_delete_confirm?.message ?? ''
+    const zhDetail = zh.detail_delete_confirm?.message ?? ''
+    expect(enDetail.toLowerCase()).toMatch(/cannot be undone|permanently/)
+    expect(zhDetail).toMatch(/不可恢复|永久粉碎/)
+    expect(en.detail_delete_confirm_notes?.message).toMatch(/notes/i)
+    expect(zh.detail_delete_confirm_notes?.message).toMatch(/批注/)
+  })
+
+  it('书签行同口径 data-memory-item-id', () => {
+    expect(excerptList).toContain('data-memory-item-id')
+    expect(treeRow).toContain('data-memory-item-id')
+    expect(vault).toContain('type_label_bookmark')
+  })
+})

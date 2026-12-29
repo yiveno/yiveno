@@ -2755,10 +2755,10 @@
     "message": "已清空选中（视图已切换）"
   },
   "vault_batch_delete_confirm_title": {
-    "message": "删除所选项目？"
+    "message": "永久粉碎所选项目？"
   },
   "vault_batch_delete_confirm_body": {
-    "message": "删除这 $total$ 条划重点？删后将无法再找到。",
+    "message": "将永久粉碎这 $total$ 项内容。粉碎后不可恢复。",
     "placeholders": {
       "total": {
         "content": "$1",
@@ -3125,7 +3125,7 @@
     "message": "正在删除…"
   },
   "detail_delete_confirm": {
-    "message": "删除这条划重点？之后将无法再找到它。"
+    "message": "将永久粉碎这条划重点。粉碎后不可恢复。"
   },
   "detail_delete_failed": {
     "message": "没能删除。再试一次。"
@@ -6355,5 +6355,29 @@
   },
   "settings_interface_animation_saving": {
     "message": "正在保存界面动画偏好…"
+  },
+  "vault_delete_shred_fail_count": {
+    "message": "有 $count$ 条删除失败，失败行已原地保留。",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "vault_delete_shred_skip": {
+    "message": "跳过"
+  },
+  "detail_delete_confirm_notes": {
+    "message": "含 $count$ 条批注，将随正文一并粉碎。",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "detail_delete_shred_skip": {
+    "message": "跳过"
   }
 }

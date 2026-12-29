@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppEmptyState from '@/ui/AppEmptyState.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppConfirmModal from '@/ui/AppConfirmModal.vue'
 import AppInput from '@/ui/AppInput.vue'
+import DetailShredderRitual from '@/ui/DetailShredderRitual.vue'
+import type { DetailShredSheetInput } from '@/ui/delete-shredder-detail-play'
+import { interfaceAnimationEnabled } from '@/ui/interface-animation'
+import '@/ui/delete-shredder-ritual.css'
 
 import { MANUAL_TEXT_EXCERPT_TITLE_MAX_LENGTH } from '@/core/capture/manual-text-excerpt'
 import {
@@ -28,9 +32,12 @@ import {
   deleteMemoryItem,
   getMemoryItem,
   listAutoExtractIndex,
+  listNoteEntries,
   recordMemoryOpen,
   updateMemoryTitle
 } from '@/infrastructure/messaging/background-client'
+import { formatNoteTimelineCreatedAt } from '@/pages/detail/format-note-timeline-created-at'
+import { isNoteEntryAlive } from '@/core/memory/note-entry'
 import { isOpenableExternalSourceUrl } from '@/infrastructure/browser/active-tab-reader'
 import { openExtensionVaultPage } from '@/infrastructure/browser/extension-pages'
 import { formatRelativeTime } from '@/core/i18n/format-relative-time'
@@ -74,6 +81,14 @@ const deleting = ref(false)
 const deleteConfirmOpen = ref(false)
 const deleteConfirmError = ref('')
 const vaultOpenError = ref('')
+/** 确认框批注条数（打开确认时拉取） */
+const deleteNotesCount = ref(0)
+const deleteNotesForShred = ref<{ time: string; text: string }[]>([])
+/** 详情碎纸仪式 */
+const shredActive = ref(false)
+const shredApiOutcome = ref<'pending' | 'success' | 'failure'>('pending')
+const shredSheet = ref<DetailShredSheetInput | null>(null)
+const deletedEmptyRef = useTemplateRef<HTMLElement>('deletedEmptyRef')
 
 const { error: showToastError, success: showToastSuccess } = useAppToast()
 const { cloudSyncContext, refreshCloudSyncContext } = useMemoryCloudSyncContext()
@@ -483,49 +498,169 @@ function openExtractDetail(): void {
   window.open(href, '_blank', 'noopener,noreferrer')
 }
 
+const deleteConfirmBody = computed(() => t('detail_delete_confirm'))
+
+const deleteConfirmNotesCallout = computed(() => {
+  if (deleteNotesCount.value < 1) return ''
+  return t('detail_delete_confirm_notes', [String(deleteNotesCount.value)])
+})
+
+async function refreshDeleteNotesSnapshot(memoryItemId: string): Promise<void> {
+  try {
+    const response = await listNoteEntries({ memoryItemId })
+    if (!response.ok || !('noteEntries' in response)) {
+      deleteNotesCount.value = 0
+      deleteNotesForShred.value = []
+      return
+    }
+    const alive = response.noteEntries.filter(isNoteEntryAlive)
+    deleteNotesCount.value = alive.length
+    deleteNotesForShred.value = alive.map(entry => ({
+      time: formatNoteTimelineCreatedAt(entry.createdAt),
+      text: entry.body
+    }))
+  } catch {
+    deleteNotesCount.value = 0
+    deleteNotesForShred.value = []
+  }
+}
+
+function buildDetailShredSheet(current: TextExcerptMemoryItem): DetailShredSheetInput {
+  const title = excerptHeaderTitle.value.trim() || current.payload.pageTitle.trim() || current.id
+  const source = resolveTextExcerptSource(current)
+  const sourceLabel = [source?.domain || source?.sourceLabel, current.payload.pageTitle]
+    .filter(Boolean)
+    .join(' · ')
+  const bodyTexts = [current.payload.selectedText].filter(text => text.trim().length > 0)
+  return {
+    title,
+    sourceLabel,
+    bodyTexts,
+    notes: deleteNotesForShred.value
+  }
+}
+
 function openDeleteConfirm() {
-  if (deleting.value || !excerpt.value) {
+  if (deleting.value || shredActive.value || !excerpt.value) {
     return
   }
   deleteConfirmError.value = ''
+  void refreshDeleteNotesSnapshot(excerpt.value.id)
   deleteConfirmOpen.value = true
 }
 
 function closeDeleteConfirm() {
-  if (deleting.value) {
+  if (deleting.value || shredActive.value) {
     return
   }
   deleteConfirmOpen.value = false
   deleteConfirmError.value = ''
 }
 
+function focusDeletedEmpty(): void {
+  void nextTick(() => {
+    const root = deletedEmptyRef.value
+    const focusable =
+      root?.querySelector<HTMLElement>('button, [href], [tabindex]:not([tabindex="-1"])') ?? root
+    focusable?.focus?.({ preventScroll: true })
+  })
+}
+
+function finishShredSuccess(): void {
+  shredActive.value = false
+  shredSheet.value = null
+  item.value = null
+  viewState.value = 'deleted'
+  deleting.value = false
+  focusDeletedEmpty()
+}
+
+function finishShredRestored(): void {
+  shredActive.value = false
+  shredSheet.value = null
+  deleting.value = false
+  if (!errorMessage.value) {
+    errorMessage.value = t('detail_delete_failed')
+  }
+}
+
 async function confirmDelete() {
   const current = excerpt.value
-  if (!current || deleting.value) {
+  if (!current || deleting.value || shredActive.value) {
     return
   }
 
   deleting.value = true
   deleteConfirmError.value = ''
   errorMessage.value = ''
+  deleteConfirmOpen.value = false
+
+  shredApiOutcome.value = 'pending'
+  const playRitual = interfaceAnimationEnabled()
+  if (playRitual) {
+    shredSheet.value = buildDetailShredSheet(current)
+    shredActive.value = true
+  } else {
+    shredSheet.value = null
+  }
+
   try {
     const response = await deleteMemoryItem({ id: current.id })
     if (!response.ok) {
-      deleteConfirmError.value = tMemoryError(response.errorCode)
+      shredApiOutcome.value = 'failure'
+      const msg = tMemoryError(response.errorCode)
+      if (playRitual) {
+        errorMessage.value = msg
+        // 仪式组件会 restore 并发 restored
+      } else {
+        deleteConfirmOpen.value = true
+        deleteConfirmError.value = msg
+        shredActive.value = false
+        deleting.value = false
+      }
       return
     }
-    item.value = null
-    viewState.value = 'deleted'
-    deleteConfirmOpen.value = false
+    shredApiOutcome.value = 'success'
+    if (!playRitual) {
+      finishShredSuccess()
+    }
+    // 有仪式：等 DetailShredderRitual @done
   } catch {
-    deleteConfirmError.value = t('detail_delete_failed')
-  } finally {
-    deleting.value = false
+    shredApiOutcome.value = 'failure'
+    if (playRitual) {
+      errorMessage.value = t('detail_delete_failed')
+    } else {
+      deleteConfirmOpen.value = true
+      deleteConfirmError.value = t('detail_delete_failed')
+      shredActive.value = false
+      deleting.value = false
+    }
   }
 }
 
 function handleDelete() {
   openDeleteConfirm()
+}
+
+function onShredDone(): void {
+  if (shredApiOutcome.value === 'failure') {
+    finishShredRestored()
+    return
+  }
+  finishShredSuccess()
+}
+
+function onShredRestored(): void {
+  finishShredRestored()
+}
+
+function onShredSkip(): void {
+  if (shredApiOutcome.value === 'success') {
+    finishShredSuccess()
+  } else if (shredApiOutcome.value === 'failure') {
+    finishShredRestored()
+  }
+  // pending：等 API；跳过只收动画，outcome 到了再收尾由 watch/组件处理
 }
 
 /** 时间轴变更后重读条目，刷新兼容投影（clues.note）。 */
@@ -860,26 +995,35 @@ onMounted(() => {
         </template>
       </AppEmptyState>
 
-      <AppEmptyState
+      <div
         v-else-if="viewState === 'deleted'"
-        icon="inbox"
-        :title="t('detail_deleted_title')"
-        :description="t('detail_deleted_body')"
+        ref="deletedEmptyRef"
+        class="detail-deleted-empty"
+        data-testid="detail-deleted-empty"
+        tabindex="-1"
       >
-        <template #action>
-          <AppButton
-            type="button"
-            :title="t('detail_open_vault')"
-            :aria-label="t('detail_open_vault')"
-            variant="outlined"
-            @click="handleOpenVault"
-          >
-            <AppIcon name="library_books" size="18px" />
-            {{ t('detail_open_vault') }}
-          </AppButton>
-          <p v-if="vaultOpenError" class="detail-action-error" role="alert">{{ vaultOpenError }}</p>
-        </template>
-      </AppEmptyState>
+        <AppEmptyState
+          icon="inbox"
+          :title="t('detail_deleted_title')"
+          :description="t('detail_deleted_body')"
+        >
+          <template #action>
+            <AppButton
+              type="button"
+              :title="t('detail_open_vault')"
+              :aria-label="t('detail_open_vault')"
+              variant="outlined"
+              @click="handleOpenVault"
+            >
+              <AppIcon name="library_books" size="18px" />
+              {{ t('detail_open_vault') }}
+            </AppButton>
+            <p v-if="vaultOpenError" class="detail-action-error" role="alert">
+              {{ vaultOpenError }}
+            </p>
+          </template>
+        </AppEmptyState>
+      </div>
 
       <AppEmptyState
         v-else-if="viewState === 'error'"
@@ -963,7 +1107,11 @@ onMounted(() => {
         </div>
       </article>
 
-      <article v-else-if="viewState === 'ready' && excerpt" class="detail-article">
+      <article
+        v-else-if="viewState === 'ready' && excerpt"
+        class="detail-article"
+        :class="{ 'detail-article--shredding': shredActive }"
+      >
         <!-- 标题/删除已外移页头；卡片内正文直接起 -->
         <p v-if="excerpt.payload.contextBefore" class="detail-context">
           …{{ excerpt.payload.contextBefore }}
@@ -1074,21 +1222,42 @@ onMounted(() => {
           </div>
         </div>
       </article>
+
+      <DetailShredderRitual
+        v-if="shredSheet"
+        :active="shredActive"
+        :api-outcome="shredApiOutcome"
+        :sheet="shredSheet"
+        :skip-label="t('detail_delete_shred_skip')"
+        :has-notes="deleteNotesCount > 0"
+        @done="onShredDone"
+        @restored="onShredRestored"
+        @skip="onShredSkip"
+      />
     </div>
 
     <AppConfirmModal
       :open="deleteConfirmOpen"
       :title="t('detail_delete')"
-      :body="t('detail_delete_confirm')"
+      :body="deleteConfirmBody"
       :cancel-label="t('common_cancel')"
       :confirm-label="t('detail_delete')"
       :confirm-loading-label="t('detail_deleting')"
       confirm-tone="danger"
       :error="deleteConfirmError || undefined"
-      :loading="deleting"
+      :loading="deleting && !shredActive"
       @close="closeDeleteConfirm"
       @confirm="confirmDelete"
-    />
+    >
+      <p
+        v-if="deleteConfirmNotesCallout"
+        class="detail-delete-notes-callout"
+        data-testid="detail-delete-notes-callout"
+        role="note"
+      >
+        {{ deleteConfirmNotesCallout }}
+      </p>
+    </AppConfirmModal>
   </main>
 </template>
 
@@ -1126,10 +1295,35 @@ onMounted(() => {
 
 /* 返回链 + 标题 + 阅读卡：单栏阅读宽居中 */
 .detail-reading {
+  position: relative;
   box-sizing: border-box;
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
+}
+
+.detail-article--shredding {
+  visibility: hidden;
+}
+
+.detail-deleted-empty:focus {
+  outline: none;
+}
+
+.detail-deleted-empty:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.detail-delete-notes-callout {
+  margin: 0;
+  padding: var(--space-xs) var(--space-dsr-skip-pad-x);
+  border-radius: var(--radius);
+  border: 1px solid var(--dsr-fail-outline);
+  background: var(--dsr-fail-bg);
+  color: var(--danger);
+  font-size: var(--text-dsr-skip);
+  line-height: 1.45;
 }
 
 .detail-header {

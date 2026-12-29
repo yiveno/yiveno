@@ -142,6 +142,9 @@ import {
   resolveExportParcelRecipientName
 } from '@/ui/export-parcel-ritual-meta'
 import { prepareExportParcelRitual } from '@/ui/use-export-parcel-ritual'
+import { runVaultDeleteShredder } from '@/ui/delete-shredder-vault-orchestrate'
+import type { VaultDeleteShredItem } from '@/ui/delete-shredder-vault-orchestrate'
+import '@/ui/delete-shredder-ritual.css'
 import {
   copyDetailExportToClipboard,
   prepareDetailExport
@@ -273,6 +276,13 @@ const deleteConfirmOpen = ref(false)
 /** 批量删除待确认 id（走既有 DELETE_MEMORY_ITEM）。 */
 const pendingDeleteIds = shallowRef<string[]>([])
 const deleteConfirmError = ref('')
+/** 碎纸进行中（可跳过）；与 batchDeleting 重叠时段。 */
+const shreddingDelete = ref(false)
+/** 本次碎纸失败 id（原地标红）。 */
+const shredFailedIds = shallowRef<Set<string>>(new Set())
+/** 结尾红字失败数文案。 */
+const shredFailBanner = ref('')
+let shredAbort: AbortController | null = null
 
 const selectedDetailExportIds = shallowRef<Set<string>>(new Set())
 /** 操作模式多选 revision：配合子列表 v-memo，避免整表重绘。 */
@@ -1758,6 +1768,64 @@ function removeExcerptRowLocally(id: string): void {
   }
 }
 
+function findVaultShredRowEls(id: string): { slotEl: HTMLElement; cardEl: HTMLElement } | null {
+  const slotEl = document.querySelector<HTMLElement>(`[data-memory-item-id="${CSS.escape(id)}"]`)
+  if (!slotEl) return null
+  const cardEl =
+    slotEl.querySelector<HTMLElement>('.app-vault-item-card') ??
+    slotEl.querySelector<HTMLElement>('.tree-folder')
+  if (!cardEl) return null
+  return { slotEl, cardEl }
+}
+
+function getVaultShredScrollRoot(): HTMLElement | null {
+  return (
+    document.querySelector<HTMLElement>('.excerpt-vault-scroll') ??
+    document.querySelector<HTMLElement>('.bookmark-tree-scroll')
+  )
+}
+
+function buildVaultShredItems(ids: readonly string[]): VaultDeleteShredItem[] {
+  const rowById = new Map(listRows.value.map(r => [r.id, r]))
+  return ids.map(id => {
+    const row = rowById.get(id)
+    const kind = selectedIdToKind.value.get(id)
+    const isBookmark = kind === 'bookmark' || row?.kind === 'bookmark'
+    return {
+      id,
+      spec: {
+        title: row?.title?.trim() || id,
+        excerpt: (row?.excerpt ?? row?.subtitle ?? '').trim(),
+        kindLabel: isBookmark ? t('type_label_bookmark') : t('type_label_excerpt'),
+        domain: (row?.domain || row?.sourceLabel || '').trim(),
+        savedAt: row?.savedAtLabel ?? '',
+        isBookmark: Boolean(isBookmark)
+      }
+    }
+  })
+}
+
+function markVaultShredFailed(id: string): void {
+  const next = new Set(shredFailedIds.value)
+  next.add(id)
+  shredFailedIds.value = next
+  const els = findVaultShredRowEls(id)
+  els?.slotEl.classList.add('dsr-row-failed')
+  els?.cardEl.classList.remove('app-vault-item-card--selected')
+}
+
+function skipVaultShred(): void {
+  shredAbort?.abort()
+}
+
+function focusVaultListAfterShred(): void {
+  const root = getVaultShredScrollRoot()
+  if (root) {
+    root.setAttribute('tabindex', '-1')
+    root.focus({ preventScroll: true })
+  }
+}
+
 async function confirmDeleteMemoryItem() {
   const ids = pendingDeleteIds.value
   if (ids.length < 1 || batchDeleting.value) {
@@ -1765,30 +1833,65 @@ async function confirmDeleteMemoryItem() {
   }
 
   batchDeleting.value = true
+  shreddingDelete.value = true
   deleteConfirmError.value = ''
+  shredFailBanner.value = ''
+  shredFailedIds.value = new Set()
+  shredAbort?.abort()
+  shredAbort = new AbortController()
+  const signal = shredAbort.signal
+
+  dismissDeleteConfirmAfterSuccess()
+
   try {
-    for (const id of ids) {
-      const response = await deleteMemoryItem({ id })
-      if (!response.ok) {
-        if (response.errorCode === 'MEMORY_NOT_FOUND') {
-          removeExcerptRowLocally(id)
-          continue
-        }
-        deleteConfirmError.value = tMemoryError(response.errorCode)
-        return
-      }
-      removeExcerptRowLocally(id)
+    const result = await runVaultDeleteShredder(
+      buildVaultShredItems(ids),
+      {
+        deleteOne: async id => {
+          try {
+            const response = await deleteMemoryItem({ id })
+            if (!response.ok) {
+              if (response.errorCode === 'MEMORY_NOT_FOUND') return 'not_found'
+              return 'fail'
+            }
+            return 'ok'
+          } catch {
+            return 'fail'
+          }
+        },
+        findRowEls: findVaultShredRowEls,
+        getScrollRoot: getVaultShredScrollRoot,
+        removeLocally: removeExcerptRowLocally,
+        markFailed: markVaultShredFailed
+      },
+      signal
+    )
+
+    if (result.failCount > 0) {
+      shredFailBanner.value = t('vault_delete_shred_fail_count', [String(result.failCount)])
     }
-    dismissDeleteConfirmAfterSuccess()
-    // 书签树浏览：静默刷新树以反映墓碑隐藏
+
     if (showingBookmarkTreeBrowse.value) {
       scheduleBookmarkTreeRefresh()
     }
-    exitBatchMode()
+    if (result.failCount === 0) {
+      exitBatchMode()
+    } else {
+      // 保留失败行选中态清理；失败行已标红
+      const next = new Set(selectedDetailExportIds.value)
+      for (const id of ids) {
+        if (!result.failedIds.includes(id)) next.delete(id)
+      }
+      selectedDetailExportIds.value = next
+      bumpDetailExportSelectionRevision()
+    }
+    focusVaultListAfterShred()
   } catch {
-    deleteConfirmError.value = t('vault_delete_failed')
+    shredFailBanner.value = t('vault_delete_failed')
   } finally {
     batchDeleting.value = false
+    shreddingDelete.value = false
+    shredAbort = null
   }
 }
 
@@ -2227,16 +2330,42 @@ onUnmounted(() => {
       :confirm-label="deleteConfirmLabel"
       confirm-tone="danger"
       :error="deleteConfirmError || undefined"
-      :loading="batchDeleting"
+      :loading="batchDeleting && !shreddingDelete"
       :confirm-loading-label="t('detail_deleting')"
       @close="closeDeleteConfirm"
       @confirm="confirmDeleteMemoryItem"
     />
+
+    <div
+      v-if="shreddingDelete"
+      class="vault-shred-chrome"
+      data-testid="vault-delete-shredder-chrome"
+    >
+      <button
+        type="button"
+        class="vault-shred-skip"
+        data-testid="vault-delete-shredder-skip"
+        :title="t('vault_delete_shred_skip')"
+        :aria-label="t('vault_delete_shred_skip')"
+        @click="skipVaultShred"
+      >
+        {{ t('vault_delete_shred_skip') }}
+      </button>
+    </div>
+    <p
+      v-if="shredFailBanner"
+      class="vault-shred-fail"
+      data-testid="vault-delete-shredder-fail"
+      role="alert"
+    >
+      {{ shredFailBanner }}
+    </p>
   </main>
 </template>
 
 <style scoped>
 .vault-shell {
+  position: relative;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -2249,6 +2378,41 @@ onUnmounted(() => {
     var(--page-shell-padding-bottom-compact);
   color: var(--on-surface);
   overflow: hidden;
+}
+
+.vault-shred-chrome {
+  position: absolute;
+  top: var(--page-shell-padding-top);
+  right: var(--page-shell-padding-x);
+  z-index: calc(var(--z-sticky) + 2);
+}
+
+.vault-shred-skip {
+  border: 1px solid var(--border);
+  background: var(--surface-card);
+  color: var(--on-surface);
+  border-radius: var(--radius);
+  padding: var(--space-dsr-skip-pad-y) var(--space-dsr-skip-pad-x);
+  font: inherit;
+  font-size: var(--text-dsr-skip);
+  cursor: pointer;
+}
+
+.vault-shred-skip:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.vault-shred-fail {
+  flex: none;
+  margin: 0 0 var(--space-sm);
+  padding: var(--space-xs) var(--space-dsr-skip-pad-x);
+  border-radius: var(--radius);
+  border: 1px solid var(--dsr-fail-outline);
+  background: var(--dsr-fail-bg);
+  color: var(--danger);
+  font-size: var(--text-dsr-skip);
+  line-height: 1.4;
 }
 
 .vault-header {

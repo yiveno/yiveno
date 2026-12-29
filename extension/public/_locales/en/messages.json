@@ -2756,10 +2756,10 @@
     "message": "Selection cleared — view changed"
   },
   "vault_batch_delete_confirm_title": {
-    "message": "Delete selected items?"
+    "message": "Permanently shred selected items?"
   },
   "vault_batch_delete_confirm_body": {
-    "message": "Delete $total$ highlights? You won't be able to find them afterward.",
+    "message": "This will permanently shred $total$ items. This cannot be undone.",
     "placeholders": {
       "total": {
         "content": "$1",
@@ -3126,7 +3126,7 @@
     "message": "Deleting…"
   },
   "detail_delete_confirm": {
-    "message": "Delete this highlight? You will not be able to find it afterward."
+    "message": "This will permanently shred this highlight. This cannot be undone."
   },
   "detail_delete_failed": {
     "message": "Couldn’t delete. Try again."
@@ -6357,5 +6357,29 @@
   },
   "settings_interface_animation_saving": {
     "message": "Saving interface animation preference…"
+  },
+  "vault_delete_shred_fail_count": {
+    "message": "Failed to delete $count$ items. Failed rows stay marked.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "vault_delete_shred_skip": {
+    "message": "Skip"
+  },
+  "detail_delete_confirm_notes": {
+    "message": "Includes $count$ notes; they will be shredded together.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "detail_delete_shred_skip": {
+    "message": "Skip"
   }
 }
