@@ -19,19 +19,25 @@ describe('Icon 审计 · P0 强猜义立修契约', () => {
     expect(SELECTION_TOOLBAR_ACTION_ICONS.find).toBe('search')
   })
 
-  it('2-6：Vault 浏览工具栏「进入批量编辑」使用 list_checks + 短文案，不再用 square_pen', () => {
+  it('2-6：Vault 浏览工具栏「进入批量编辑」纯 icon list_checks（title/aria），不再用 square_pen', () => {
     const vaultVue = readExt('pages/vault/Vault.vue')
     expect(vaultVue).not.toMatch(/vault-batch-enter[\s\S]{0,400}square_pen/)
     expect(vaultVue).toMatch(
-      /<AppButton[\s\S]{0,360}data-testid="vault-batch-enter"[\s\S]{0,360}<AppIcon name="list_checks"[\s\S]{0,160}t\('vault_batch_enter'\)/
+      /<AppIconButton[\s\S]{0,360}data-testid="vault-batch-enter"[\s\S]{0,360}<AppIcon name="list_checks"/
+    )
+    expect(vaultVue).not.toMatch(
+      /data-testid="vault-batch-enter"[\s\S]{0,400}t\('vault_batch_enter'\)/
     )
   })
 
-  it('2-7：Vault 浏览工具栏「导入划重点」使用 file_input + 短文案「导入」，不再用 upload', () => {
+  it('2-7：Vault 浏览工具栏「导入划重点」纯 icon file_input（title/aria），不再用 upload', () => {
     const vaultVue = readExt('pages/vault/Vault.vue')
     expect(vaultVue).not.toMatch(/vault-import-highlights[\s\S]{0,400}name="upload"/)
     expect(vaultVue).toMatch(
-      /<AppButton[\s\S]{0,360}data-testid="vault-import-highlights"[\s\S]{0,420}<AppIcon name="file_input"[\s\S]{0,180}t\('import_open_short'\)/
+      /<AppIconButton[\s\S]{0,360}data-testid="vault-import-highlights"[\s\S]{0,420}<AppIcon name="file_input"/
+    )
+    expect(vaultVue).not.toMatch(
+      /data-testid="vault-import-highlights"[\s\S]{0,400}t\('import_open_short'\)/
     )
   })
 

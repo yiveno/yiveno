@@ -2823,9 +2823,6 @@
   "vault_invalid_response": {
     "message": "加载出错了。请再试一次。"
   },
-  "vault_batch_enter": {
-    "message": "编辑"
-  },
   "vault_batch_enter_aria": {
     "message": "切换到编辑操作"
   },
@@ -5152,9 +5149,6 @@
   },
   "import_open_aria": {
     "message": "导入划重点"
-  },
-  "import_open_short": {
-    "message": "导入"
   },
   "import_open_bookmark_manager": {
     "message": "打开书签管理器"
