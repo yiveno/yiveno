@@ -1,12 +1,16 @@
 /**
- * R1b song-tag-evidence 双判契约：
+ * R1b / recall-song-url-evidence 双判契约：
  * - 精确轴：脏 song tag / 单 tag 不过硬门；解释不虚标「符合此类型」
- * - 召回轴：有媒体实证的真歌曲仍命中
+ * - 召回轴：有媒体实证（含 URL 路径 song/songs token）的真歌曲仍命中
  */
 import { describe, expect, it } from 'vitest'
 
-import { createBookmarkMemoryItem } from '@/core/memory/create-memory-item'
 import {
+  createBookmarkMemoryItem,
+  createTextExcerptMemoryItem
+} from '@/core/memory/create-memory-item'
+import {
+  memoryItemEmpiricalMediaObjectTypes,
   mergeEnrichmentIntoMemoryItem,
   scrubMemoryItemsForPersist
 } from '@/core/memory/enrich-memory-clues'
@@ -219,5 +223,140 @@ describe('R1b 精确轴 · 解释不虚标', () => {
     remote.clues.tags = ['song', 'bookmark']
     const [persisted] = scrubMemoryItemsForPersist([remote])
     expect(persisted?.clues.tags).not.toContain('song')
+  })
+})
+
+describe('recall-song-url-evidence · URL 路径形态实证', () => {
+  const SNAPSHOT_TITLE =
+    '但愿人长久 - 王菲 - QQ音乐-千万正版音乐海量无损曲库新歌热歌天天畅听的高品质音乐平台！'
+
+  function snapshotBookmark(input: { id: string; url: string; tags?: string[] }) {
+    const item = bookmark({
+      id: input.id,
+      title: SNAPSHOT_TITLE,
+      url: input.url,
+      tags: []
+    })
+    item.clues.tags = input.tags ?? ['song', 'bookmark']
+    item.clues.summary = undefined
+    item.clues.note = undefined
+    return item
+  }
+
+  it('快照形态书签：songDetail 路径 → 实证/ scrub / 硬门 / 召回均成立', () => {
+    const item = snapshotBookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa4010',
+      url: 'https://y.qq.com/n/ryqq_v2/songDetail/002Hn2QM1xcdc6'
+    })
+    expect(memoryItemEmpiricalMediaObjectTypes(item).has('song')).toBe(true)
+    const scrubbed = mergeEnrichmentIntoMemoryItem(item)
+    expect(scrubbed.item.clues.tags).toContain('song')
+    expect(memoryItemMatchesObjectType(item, 'song')).toBe(true)
+
+    const clue = '找首歌'
+    const parsed = parseRecallClue(clue, { nowMs: NOW_MS })
+    const result = recallByKeywordWithParsedClue([item], clue, { nowMs: NOW_MS, parsed })
+    expect(result.outcome).not.toBe('no_match')
+    expect(rankedIds(result)).toContain(item.id)
+  })
+
+  it('换域名同形态：非音乐站 host 仍判 song（无 host 名单）', () => {
+    for (const url of [
+      'https://example.com/song/abc123',
+      'https://example.org/n/ryqq_v2/songDetail/xyz'
+    ]) {
+      const item = snapshotBookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa4011',
+        url
+      })
+      expect(memoryItemEmpiricalMediaObjectTypes(item).has('song')).toBe(true)
+      expect(mergeEnrichmentIntoMemoryItem(item).item.clues.tags).toContain('song')
+      expect(memoryItemMatchesObjectType(item, 'song')).toBe(true)
+    }
+  })
+
+  it('摘录形态：sourceUrl 为 songDetail、summary 空 → song 实证成立', () => {
+    const item = createTextExcerptMemoryItem({
+      ownerId: OWNER,
+      sourceLocalProfileId: PROFILE,
+      payload: {
+        selectedText: '摘录正文不提曲目。',
+        sourceUrl: 'https://example.com/n/ryqq_v2/songDetail/002Hn2QM1xcdc6',
+        pageTitle: '无关页面标题'
+      },
+      clues: { tags: ['song'] },
+      captureEntry: 'context_menu'
+    })
+    item.id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa4012'
+    item.clues.summary = undefined
+    item.clues.note = undefined
+    // create 路径 dropSongTags：URL 实证应保住 song
+    expect(item.clues.tags.map(t => t.toLowerCase())).toContain('song')
+    expect(memoryItemEmpiricalMediaObjectTypes(item).has('song')).toBe(true)
+    expect(mergeEnrichmentIntoMemoryItem(item).item.clues.tags).toContain('song')
+    expect(memoryItemMatchesObjectType(item, 'song')).toBe(true)
+  })
+
+  it('精确轴：脏 tag 烹饪博客仍 scrub 清 song、不过门、不召回', () => {
+    const dirty = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa4013',
+      title: 'Unrelated cooking blog',
+      url: 'https://example.com/cooking',
+      tags: []
+    })
+    dirty.clues.tags = ['song', 'bookmark']
+    expect(memoryItemEmpiricalMediaObjectTypes(dirty).has('song')).toBe(false)
+    expect(mergeEnrichmentIntoMemoryItem(dirty).item.clues.tags).not.toContain('song')
+    expect(memoryItemMatchesObjectType(dirty, 'song')).toBe(false)
+    const clue = '找首歌'
+    const parsed = parseRecallClue(clue, { nowMs: NOW_MS })
+    const result = recallByKeywordWithParsedClue([dirty], clue, { nowMs: NOW_MS, parsed })
+    expect(rankedIds(result)).not.toContain(dirty.id)
+  })
+
+  it('URL 子串负例：songwriter / mysong 不判实证、scrub 清 tag', () => {
+    for (const url of [
+      'https://example.com/songwriter/interview',
+      'https://example.com/blog/mysong-story'
+    ]) {
+      const item = bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa4014',
+        title: 'Unrelated cooking blog',
+        url,
+        tags: []
+      })
+      item.clues.tags = ['song', 'bookmark']
+      expect(memoryItemEmpiricalMediaObjectTypes(item).has('song')).toBe(false)
+      expect(mergeEnrichmentIntoMemoryItem(item).item.clues.tags).not.toContain('song')
+    }
+  })
+
+  it('query/hash 负例：?id=songDetail 与 #song 不判实证', () => {
+    for (const url of [
+      'https://example.com/article?id=songDetail',
+      'https://example.com/page#song'
+    ]) {
+      const item = bookmark({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa4015',
+        title: 'Unrelated cooking blog',
+        url,
+        tags: []
+      })
+      item.clues.tags = ['song', 'bookmark']
+      expect(memoryItemEmpiricalMediaObjectTypes(item).has('song')).toBe(false)
+      expect(mergeEnrichmentIntoMemoryItem(item).item.clues.tags).not.toContain('song')
+    }
+  })
+
+  it('已知取舍：song-history 路径段拆出独立 song token → 判实证成立', () => {
+    const item = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa4016',
+      title: 'Unrelated cooking blog',
+      url: 'https://example.com/song-history/archive',
+      tags: []
+    })
+    item.clues.tags = ['song', 'bookmark']
+    expect(memoryItemEmpiricalMediaObjectTypes(item).has('song')).toBe(true)
+    expect(mergeEnrichmentIntoMemoryItem(item).item.clues.tags).toContain('song')
   })
 })

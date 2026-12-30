@@ -94,6 +94,80 @@ function empiricalMediaObjectTypes(blob: string): Set<string> {
   return out
 }
 
+/**
+ * 从 URL pathname 切出小写 token（camelCase / 连字符 / 下划线）。
+ * 只看 pathname，忽略 host / query / hash；解析失败或空 URL → 空序列。
+ */
+function pathnameTokensFromUrl(rawUrl: string): string[] {
+  const trimmed = rawUrl.trim()
+  if (!trimmed) {
+    return []
+  }
+  try {
+    const pathname = new URL(trimmed).pathname
+    const tokens: string[] = []
+    for (const segment of pathname.split('/')) {
+      if (!segment) {
+        continue
+      }
+      let decoded = segment
+      try {
+        decoded = decodeURIComponent(segment)
+      } catch {
+        // 非法百分号编码：保留原段继续拆
+      }
+      const camelBroken = decoded.replace(/([a-z0-9])([A-Z])/g, '$1\0$2')
+      for (const part of camelBroken.split(/[-_\0]+/)) {
+        const token = part.trim().toLowerCase()
+        if (token) {
+          tokens.push(token)
+        }
+      }
+    }
+    return tokens
+  } catch {
+    return []
+  }
+}
+
+/** pathname token 精确等于 song/songs → song 实证（本批只做 song，不扩 video/poem）。 */
+function empiricalSongFromUrlPath(rawUrl: string): boolean {
+  return pathnameTokensFromUrl(rawUrl).some(token => token === 'song' || token === 'songs')
+}
+
+/** 书签 payload.url；摘录 payload.sourceUrl + clues.sourceUrl。 */
+function memoryItemEvidenceUrls(item: MemoryItem): string[] {
+  const urls: string[] = []
+  if (item.type === 'bookmark') {
+    const url = item.payload.url.trim()
+    if (url) {
+      urls.push(url)
+    }
+    return urls
+  }
+  const payloadUrl = item.payload.sourceUrl?.trim()
+  if (payloadUrl) {
+    urls.push(payloadUrl)
+  }
+  const clueUrl = item.clues.sourceUrl?.trim()
+  if (clueUrl) {
+    urls.push(clueUrl)
+  }
+  return urls
+}
+
+/** URL 路径形态贡献的媒体实证（与 blob 判定并集）。 */
+function empiricalMediaObjectTypesFromItemUrls(item: MemoryItem): Set<string> {
+  const out = new Set<string>()
+  for (const url of memoryItemEvidenceUrls(item)) {
+    if (empiricalSongFromUrlPath(url)) {
+      out.add('song')
+      break
+    }
+  }
+  return out
+}
+
 function resolveObjectTypeMutexWinner(
   mutexInOrder: string[],
   enrichmentTags: string[]
@@ -321,7 +395,8 @@ function scrubStaleObjectTypeTags(input: {
   enrichmentTags: string[]
   isBookmark: boolean
   hasSummary?: boolean
-  scrubBlob: string
+  /** 与 memoryItemEmpiricalMediaObjectTypes 同源（blob ∪ URL 路径形态）。 */
+  empiricalMedia: Set<string>
 }): string[] {
   const keep = new Set(input.enrichmentTags.map(tag => tag.trim().toLowerCase()).filter(Boolean))
   if (input.isBookmark) {
@@ -332,7 +407,7 @@ function scrubStaleObjectTypeTags(input: {
     .filter(key => OBJECT_TYPE_TAG_SET.has(key) && key !== 'bookmark')
   const mediaInOrder = mutexInOrder.filter(key => MUTEX_MEDIA_OBJECT_TYPE_TAGS.has(key))
   const dualMedia = mediaInOrder.length >= 2
-  const empiricalMedia = empiricalMediaObjectTypes(input.scrubBlob)
+  const empiricalMedia = input.empiricalMedia
   const hasThemeTags = input.tags.some(tag => {
     const key = tag.trim().toLowerCase()
     return Boolean(key) && !OBJECT_TYPE_TAG_SET.has(key)
@@ -360,7 +435,7 @@ function scrubStaleObjectTypeTags(input: {
     if (key === 'bookmark' && input.isBookmark) {
       return true
     }
-    // R1b：song 无媒体实证（title/summary/note 非 clueOnly 词面）→ 一律清掉；幂等
+    // R1b+：song 无媒体实证（title/summary/note 词面 ∪ URL 路径 song/songs token）→ 清掉；幂等
     if (key === 'song' && !empiricalMedia.has('song')) {
       return false
     }
@@ -394,7 +469,6 @@ export function mergeEnrichmentIntoMemoryItem(item: MemoryItem): {
 } {
   const enrichInput = enrichInputFromMemoryItem(item)
   const enrichment = guardRuleEnrichmentWhenTraced(item, enrichMemoryClues(enrichInput))
-  const scrubBlob = buildMemoryItemEnrichmentScrubBlob(item)
   const mergedTags = scrubStaleObjectTypeTags({
     tags: mergeUniqueStrings(
       item.clues.tags,
@@ -405,7 +479,7 @@ export function mergeEnrichmentIntoMemoryItem(item: MemoryItem): {
     enrichmentTags: enrichment.tags,
     isBookmark: item.type === 'bookmark',
     hasSummary: Boolean(item.clues.summary?.trim()),
-    scrubBlob
+    empiricalMedia: memoryItemEmpiricalMediaObjectTypes(item)
   })
   const mergedKeywords = scrubRetiredEnrichmentSeedTokens(
     mergeUniqueStrings(item.clues.keywords, enrichment.keywords)
@@ -475,9 +549,16 @@ export function dropSongTagsWithoutEmpiricalEvidence<T extends MemoryItem>(item:
   }
 }
 
-/** 条目在 scrub blob 上经规则仍成立的互斥媒体类型（song/video）。 */
+/**
+ * 条目仍成立的互斥媒体类型（song/video/poem）：
+ * title/summary/note 实证 blob ∪ URL pathname 的 song/songs token（无 host 名单）。
+ */
 export function memoryItemEmpiricalMediaObjectTypes(item: MemoryItem): Set<string> {
-  return empiricalMediaObjectTypes(buildMemoryItemEnrichmentScrubBlob(item))
+  const out = empiricalMediaObjectTypes(buildMemoryItemEnrichmentScrubBlob(item))
+  for (const type of empiricalMediaObjectTypesFromItemUrls(item)) {
+    out.add(type)
+  }
+  return out
 }
 
 /** 云 pull / 本机写 IDB 前统一规则 merge+scrub，避免陈旧 clues.tags 绕过回填复活。 */
