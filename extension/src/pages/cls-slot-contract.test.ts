@@ -470,13 +470,6 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
     expect(vue).toMatch(
       /class="recall-card-hover-preview__shot"[\s\S]*?<img[\s\S]*?width="320"[\s\S]*?height="180"/
     )
-    // Vault（CLS 批2）：有 region id 即预留 shot 槽（aspect）；img 仍按 showRegionShot 填充
-    const vault = readSrc('vault/VaultItemHoverDetailCard.vue')
-    expect(vault).toMatch(/showRegionShotSlot/)
-    expect(vault).toMatch(/v-if="showRegionShotSlot"/)
-    expect(vault).toMatch(/\.vault-hover-detail__shot\s*\{[\s\S]*?aspect-ratio:\s*16\s*\/\s*9/)
-    expect(vault).toMatch(/<img[\s\S]*?v-if="showRegionShot"/)
-    expect(vault).toMatch(/v-if="showRegionShot"[\s\S]*?width="320"[\s\S]*?height="180"/)
   })
 
   it('DEF-18：冷启动门禁进度条下固定两行状态区', () => {

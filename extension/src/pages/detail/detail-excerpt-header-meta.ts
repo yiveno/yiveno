@@ -28,7 +28,6 @@ export function resolveDetailCaptureKindLabelKey(
 
 /**
  * 创建与最后编辑是否视为不同（同刻只显示创建时间）。
- * 与 Vault 悬浮卡 `shouldShowVaultHoverUpdatedAt` 同口径。
  */
 export function shouldShowDetailMetaUpdatedAt(
   createdAtIso: string | null | undefined,

@@ -2516,7 +2516,6 @@ onUnmounted(() => {
             :selected-detail-export-ids="selectedDetailExportIds"
             :detail-export-selection-revision="detailExportSelectionRevision"
             :auto-extract-index="autoExtractIndex"
-            :bookmark-node-by-id="bookmarkNodeById"
             :bookmark-sync-ready="bookmarkSyncReady"
             :retrying-bookmark-import="retryingBookmarkImport"
             :loading-more-excerpts="loadingMoreExcerpts"

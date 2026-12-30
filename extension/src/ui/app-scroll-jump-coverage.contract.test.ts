@@ -33,7 +33,6 @@ const EXEMPT_NO_MOUNT = [
   ['pages/detail/DetailNoteFormModal.vue', '附注表单弹窗；页已挂 document'],
   ['pages/detail/DetailNoteTimeline.vue', '页内次级嵌套滚；主阅读层已挂'],
   ['pages/vault/ManualExcerptCaptureModal.vue', '短表单弹窗'],
-  ['pages/vault/VaultItemHoverDetailCard.vue', '短悬浮卡'],
   ['pages/settings/SettingsPageDialogs.vue', 'Settings 弹窗叠层'],
   ['pages/shared/LoginMigrationDialog.vue', '登录迁移短弹窗'],
   ['pages/sidepanel/components/RecallComposer.vue', 'composer 内部滚'],

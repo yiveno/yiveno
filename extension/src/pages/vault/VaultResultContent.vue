@@ -8,7 +8,7 @@
 import { computed, ref, type ComponentPublicInstance } from 'vue'
 
 import { resolveEmptyVaultSyncSurface } from '@/core/identity/empty-vault-sync-surface'
-import type { BookmarkVaultIndex, BookmarkVaultIndexNode } from '@/core/memory/bookmark-vault-index'
+import type { BookmarkVaultIndex } from '@/core/memory/bookmark-vault-index'
 import {
   BOOKMARK_VAULT_FOLDER_ROW_HEIGHT,
   BOOKMARK_VAULT_ROW_GAP_PX,
@@ -50,7 +50,6 @@ const props = withDefaults(
     selectedDetailExportIds: Set<string>
     detailExportSelectionRevision: number
     autoExtractIndex: ReadonlyMap<string, AutoExtractIndexEntry>
-    bookmarkNodeById: ReadonlyMap<string, BookmarkVaultIndexNode> | null
     bookmarkSyncReady: boolean
     retryingBookmarkImport: boolean
     loadingMoreExcerpts: boolean
@@ -64,7 +63,7 @@ const props = withDefaults(
     listAriaLabel?: string
     /**
      * 搜索高亮词项（与 keyword-conformance 入选同一口径）。
-     * 空数组 / 未传 → 卡片与悬浮卡不高亮。
+     * 空数组 / 未传 → 卡片不高亮。
      */
     highlightTerms?: readonly string[]
     /** 条目云同步水位 + runtime（摘录卡 footer）；null=未知不渲染。 */
@@ -511,7 +510,6 @@ function flatSkeletonPreset(index: number): (typeof FLAT_SKELETON_LINE_PRESETS)[
           :selected-detail-export-ids="selectedDetailExportIds"
           :detail-export-selection-revision="detailExportSelectionRevision"
           :auto-extract-index="autoExtractIndex"
-          :bookmark-node-by-id="bookmarkNodeById"
           :has-more="result.hasMore"
           :loading-more="loadingMoreExcerpts"
           :loading-more-error="loadingMoreExcerptsError"
@@ -590,7 +588,6 @@ function flatSkeletonPreset(index: number): (typeof FLAT_SKELETON_LINE_PRESETS)[
         ref="bookmarkTreeRef"
         :index="treeKeepaliveIndex"
         query=""
-        :surface-active="treeHostVisible && treeRowsRevealable"
         :show-unsynced-flags="treeSyncReady"
         :show-detail-export-selection="false"
         :selected-detail-export-ids="selectedDetailExportIds"

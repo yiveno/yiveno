@@ -64,13 +64,6 @@ describe('buildBookmarkVaultRowMemoDeps', () => {
     expect(a).not.toEqual(b)
   })
 
-  it('hoverFocusActive 变化 → 依赖数组变化', () => {
-    const row = baseBookmarkRow()
-    const a = buildBookmarkVaultRowMemoDeps(row, { ...baseCtx, hoverFocusActive: false })
-    const b = buildBookmarkVaultRowMemoDeps(row, { ...baseCtx, hoverFocusActive: true })
-    expect(a).not.toEqual(b)
-  })
-
   it('highlightTermsKey 变化 → 依赖数组变化', () => {
     const row = baseBookmarkRow()
     const a = buildBookmarkVaultRowMemoDeps(row, { ...baseCtx, highlightTermsKey: '' })
@@ -82,7 +75,7 @@ describe('buildBookmarkVaultRowMemoDeps', () => {
     const row = baseBookmarkRow()
     const a = buildBookmarkVaultRowMemoDeps(row, baseCtx)
     const b = buildBookmarkVaultRowMemoDeps(row, baseCtx)
-    expect(a).toHaveLength(17)
+    expect(a).toHaveLength(16)
     expect(a).toEqual(b)
   })
 

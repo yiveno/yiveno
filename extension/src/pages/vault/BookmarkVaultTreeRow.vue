@@ -19,8 +19,6 @@ import {
   resolveVaultBookmarkCardActivate
 } from '@/pages/vault/vault-bookmark-detail-href'
 import { buildVaultCardActivateAriaLabel } from '@/pages/vault/vault-card-activate-aria-label'
-import type { VaultHoverDetailFields } from '@/pages/vault/vault-item-hover-detail'
-import { vaultHoverDetailAnchorName } from '@/pages/vault/use-vault-item-hover-detail'
 
 defineOptions({ name: 'BookmarkVaultTreeRow' })
 
@@ -34,14 +32,6 @@ const props = withDefaults(
     showDetailExportSelection?: boolean
     /** 已提炼摘要详情页 href；有则显示徽标 */
     extractedDetailHref?: string | null | undefined
-    /** 悬浮详情字段（仅书签行；文件夹行不传） */
-    hoverDetailFields?: VaultHoverDetailFields | null
-    /** 悬浮详情锚定本行：注意力聚焦强调 */
-    hoverFocusActive?: boolean
-    /** 共享气泡 id；有字段时 interestfor 直绑 */
-    hoverPreviewId?: string | undefined
-    /** interest-delay（与 VAULT_HOVER_DETAIL_SHOW_DELAY_MS 同源） */
-    hoverInterestDelay?: string
     /** 搜索高亮词项；空则不高亮 */
     highlightTerms?: readonly string[]
     /** bkog 预览 ObjectURL；无则 favicon 托盘 */
@@ -67,35 +57,20 @@ const emit = defineEmits<{
     }
   ]
   toggleDetailExportSelection: [memoryItemId: string]
-  hoverInterest: [payload: { cardId: string; fields: VaultHoverDetailFields }]
-  hoverLoseInterest: [cardId: string]
   /** 行获得焦点时上报，供树同步 roving 焦点 id */
   treeFocus: [chromeId: string]
 }>()
 
 /** 行高留给虚拟列表 stride；缩进步长交给 CSS（--vault-tree-indent-step × --tree-depth）。 */
-const rowStyle = computed(() => {
-  const base: Record<string, string> = {
-    height: `${getBookmarkVaultRowStride(props.row)}px`,
-    '--tree-depth': String(props.row.depth)
-  }
-  if (props.hoverDetailFields && props.hoverPreviewId) {
-    base['anchor-name'] = vaultHoverDetailAnchorName(props.row.chromeId)
-    if (props.hoverInterestDelay) {
-      base['interest-delay'] = props.hoverInterestDelay
-    }
-  }
-  return base
-})
-
-const rowInterestFor = computed(() =>
-  props.hoverDetailFields && props.hoverPreviewId ? props.hoverPreviewId : undefined
-)
+const rowStyle = computed(() => ({
+  height: `${getBookmarkVaultRowStride(props.row)}px`,
+  '--tree-depth': String(props.row.depth)
+}))
 
 /** aria-level = 深度 + 1（根为 1）。 */
 const treeAriaLevel = computed(() => props.row.depth + 1)
 
-/** 主标题可见面：URL 标题缩短；契约 title/url 不改。完整 URL 归悬浮卡，勿挂原生 title。 */
+/** 主标题可见面：URL 标题缩短；契约 title/url 不改，勿挂原生 title。 */
 const bookmarkTitleDisplay = computed(() => {
   if (props.row.kind !== 'bookmark') {
     return ''
@@ -236,25 +211,6 @@ function handleBookmarkActivate(event: MouseEvent | KeyboardEvent) {
   })
 }
 
-function hoverCardId(): string {
-  return props.row.chromeId
-}
-
-function emitHoverInterest(): void {
-  const fields = props.hoverDetailFields
-  if (!fields) {
-    return
-  }
-  emit('hoverInterest', { cardId: hoverCardId(), fields })
-}
-
-function emitHoverLoseInterest(): void {
-  if (!props.hoverDetailFields) {
-    return
-  }
-  emit('hoverLoseInterest', hoverCardId())
-}
-
 function onTreeRowFocus(): void {
   emit('treeFocus', props.row.chromeId)
 }
@@ -285,16 +241,10 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
     :aria-level="treeAriaLevel"
     :aria-expanded="row.kind === 'folder' ? row.expanded === true : undefined"
     :tabindex="treeTabIndex"
-    :class="[
-      row.kind === 'bookmark' ? 'tree-row--bookmark' : 'tree-row--folder',
-      { 'tree-row--hover-active': hoverFocusActive === true }
-    ]"
+    :class="row.kind === 'bookmark' ? 'tree-row--bookmark' : 'tree-row--folder'"
     :data-memory-item-id="row.kind === 'bookmark' ? row.memoryItemId : undefined"
-    :interestfor="rowInterestFor"
     :style="rowStyle"
     @focus="onTreeRowFocus"
-    @interest="emitHoverInterest"
-    @loseinterest="emitHoverLoseInterest"
     @keydown="row.kind === 'folder' ? onFolderKeydown($event) : onBookmarkTreeKeydown($event)"
   >
     <template v-if="row.kind === 'folder'">
@@ -324,7 +274,6 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
       :activate-aria-label="bookmarkActivateAriaLabel"
       :detail-export-active="showDetailExportSelection === true && Boolean(row.memoryItemId)"
       :detail-export-selected="detailExportSelected === true"
-      :hover-focus-active="hoverFocusActive === true"
       @activate="handleBookmarkActivate"
     >
       <template #title>

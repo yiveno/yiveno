@@ -11,7 +11,6 @@ import {
 
 import { useBookmarkOgPreviewVirtualList } from '@/pages/vault/use-bookmark-og-preview-virtual-list'
 
-import type { BookmarkVaultIndexNode } from '@/core/memory/bookmark-vault-index'
 import {
   buildExcerptVaultRowMetrics,
   EXCERPT_VAULT_TITLED_ROW_HEIGHT,
@@ -41,17 +40,6 @@ import {
   isVaultLoadSentinelInRange,
   VAULT_FLAT_LIST_LOAD_ROOT_MARGIN_PX
 } from '@/pages/vault/vault-flat-list-infinite'
-import VaultItemHoverDetailCard from '@/pages/vault/VaultItemHoverDetailCard.vue'
-import {
-  buildVaultHoverDetailFields,
-  resolveBookmarkFolderPath,
-  resolveChromeIdForVaultFolderPath,
-  type VaultHoverDetailFields
-} from '@/pages/vault/vault-item-hover-detail'
-import {
-  useVaultItemHoverDetail,
-  vaultHoverDetailAnchorName
-} from '@/pages/vault/use-vault-item-hover-detail'
 import { createVaultVirtualScrollHandler } from '@/pages/vault/use-vault-virtual-scroll'
 import { isVaultBatchSelectableItem } from '@/pages/vault/vault-batch-selection'
 
@@ -66,8 +54,6 @@ const props = withDefaults(
     detailExportSelectionRevision: number
     /** 本 owner auto_extract URL 索引（徽标）。 */
     autoExtractIndex?: ReadonlyMap<string, AutoExtractIndexEntry>
-    /** 书签索引节点表（文件夹路径现算；可空）。 */
-    bookmarkNodeById?: ReadonlyMap<string, BookmarkVaultIndexNode> | null
     /** 尚有未加载条目 → 启用底部哨兵预取。 */
     hasMore?: boolean
     /** loadMore 进行中（忙碌守卫由父级维护）。 */
@@ -154,37 +140,6 @@ const { previewObjectUrlFor } = useBookmarkOgPreviewVirtualList({
 })
 
 const handleScroll = createVaultVirtualScrollHandler(scrollTop)
-
-const {
-  hoverPreviewId,
-  hoverInterestDelay,
-  hoverVisible,
-  hoverActiveCardId,
-  hoverFields,
-  hoverAnchorName,
-  onCardInterest,
-  onCardLoseInterest,
-  dismissHover
-} = useVaultItemHoverDetail({
-  isDisabled: () => props.detailExportMode
-})
-
-watch(
-  () => props.detailExportMode,
-  active => {
-    if (active) {
-      dismissHover()
-    }
-  }
-)
-
-/** 行集变化（检索空结果 / 换页）时收起；卡片已从 DOM 移除但 Teleport 悬浮层仍在。 */
-watch(
-  () => props.rows.map(row => row.id).join('\0'),
-  () => {
-    dismissHover()
-  }
-)
 
 let resizeObserver: ResizeObserver | null = null
 /** 底部预取哨兵（无缝 loadMore）。 */
@@ -400,53 +355,6 @@ function isDetailExportSelected(id: string): boolean {
   return props.selectedDetailExportIds.has(id)
 }
 
-function buildHoverFieldsForRow(row: ExcerptVaultListRow): VaultHoverDetailFields {
-  let folderPath: string | null = null
-  if (row.kind === 'bookmark' && props.bookmarkNodeById) {
-    const chromeId = resolveChromeIdForVaultFolderPath(props.bookmarkNodeById, {
-      chromeBookmarkId: row.chromeBookmarkId ?? null,
-      memoryItemId: row.chromeOnly ? null : row.id
-    })
-    if (chromeId) {
-      folderPath = resolveBookmarkFolderPath(
-        props.bookmarkNodeById,
-        chromeId,
-        t('vault_folder_unnamed')
-      )
-    }
-  }
-  return buildVaultHoverDetailFields({
-    kind: row.kind === 'bookmark' ? 'bookmark' : 'text_excerpt',
-    title: row.title,
-    excerpt: row.excerpt,
-    note: row.note,
-    url: row.sourceUrl ?? null,
-    domain: row.domain ?? null,
-    sourceTitle: row.kind === 'text_excerpt' ? (row.sourceLabel ?? row.pageTitle ?? null) : null,
-    folderPath,
-    savedAtIso: row.savedAt,
-    updatedAtIso: row.chromeOnly ? null : row.updatedAt,
-    regionPreviewMemoryItemId: row.kind === 'text_excerpt' && !row.chromeOnly ? row.id : null,
-    chromeOnly: row.chromeOnly === true
-  })
-}
-
-function handleRowInterest(row: ExcerptVaultListRow): void {
-  onCardInterest(row.id, buildHoverFieldsForRow(row))
-}
-
-function handleRowLoseInterest(row: ExcerptVaultListRow): void {
-  onCardLoseInterest(row.id)
-}
-
-function excerptRowHoverStyle(row: ExcerptVaultListRow): Record<string, string> {
-  return {
-    ...excerptRowStyle(row),
-    'anchor-name': vaultHoverDetailAnchorName(row.id),
-    'interest-delay': hoverInterestDelay
-  }
-}
-
 function excerptExtractHref(row: ExcerptVaultListRow): string | null {
   if (row.isAutoExtract) {
     return null
@@ -534,7 +442,6 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
     props.detailExportSelectionRevision,
     isDetailExportSelected(row.id),
     excerptExtractHref(row),
-    hoverActiveCardId.value === row.id,
     highlightTermsMemoKey.value
   ]
 }
@@ -577,7 +484,6 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
     <div
       ref="scrollContainerRef"
       class="excerpt-vault-scroll"
-      :class="{ 'excerpt-vault-scroll--hover-focus': hoverVisible }"
       role="list"
       :aria-label="listAriaLabel || t('vault_tab_excerpts')"
       @scroll="handleScroll"
@@ -594,15 +500,11 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
             v-memo="excerptRowMemoDeps(row)"
             class="excerpt-vault-item"
             :class="{
-              'excerpt-vault-item--hover-active': hoverActiveCardId === row.id,
               'excerpt-vault-item--titled': excerptVaultRowUsesTitledHeight(row)
             }"
             :data-memory-item-id="row.id"
             role="listitem"
-            :interestfor="detailExportMode ? undefined : hoverPreviewId"
-            :style="excerptRowHoverStyle(row)"
-            @interest="handleRowInterest(row)"
-            @loseinterest="handleRowLoseInterest(row)"
+            :style="excerptRowStyle(row)"
           >
             <AppVaultItemCard
               :href="row.href"
@@ -612,7 +514,6 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
                 isVaultBatchSelectableItem({ kind: row.kind, chromeOnly: row.chromeOnly })
               "
               :detail-export-selected="isDetailExportSelected(row.id)"
-              :hover-focus-active="hoverActiveCardId === row.id"
               :item-kind="row.kind === 'bookmark' ? 'bookmark' : 'text_excerpt'"
               :fill-height="row.kind === 'bookmark'"
               @activate="emit('activate', $event, row)"
@@ -803,13 +704,6 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
           {{ t('vault_list_end') }}
         </p>
       </div>
-      <VaultItemHoverDetailCard
-        :preview-id="hoverPreviewId"
-        :anchor-name="hoverAnchorName"
-        :visible="hoverVisible"
-        :fields="hoverFields"
-        :highlight-terms="highlightTerms"
-      />
       <!-- 须在滚动容器内：scroll-state / 命名 timeline 只命中子孙 -->
       <AppScrollJump :target="scrollContainerRef" />
     </div>
@@ -835,24 +729,6 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
 
   /* 内层真滚动：对称 gutter；外层 panel 在 --inner-scroll 时已取消 gutter */
   scrollbar-gutter: stable both-edges;
-}
-
-/* 悬浮详情可见：其余卡降对比；换卡时父级类保持，不闪 */
-.excerpt-vault-scroll--hover-focus .excerpt-vault-item:not(.excerpt-vault-item--hover-active) {
-  opacity: 0.82;
-  transition: opacity var(--motion-duration-short) var(--motion-easing-standard);
-}
-
-.excerpt-vault-scroll--hover-focus .excerpt-vault-item--hover-active {
-  opacity: 1;
-  transition: opacity var(--motion-duration-short) var(--motion-easing-standard);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .excerpt-vault-scroll--hover-focus .excerpt-vault-item:not(.excerpt-vault-item--hover-active),
-  .excerpt-vault-scroll--hover-focus .excerpt-vault-item--hover-active {
-    transition: none;
-  }
 }
 
 .excerpt-vault-spacer {

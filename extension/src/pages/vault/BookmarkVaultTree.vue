@@ -1,17 +1,13 @@
 <script setup lang="ts">
 import { computed, markRaw, nextTick, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 
-import type {
-  BookmarkVaultIndex,
-  BookmarkVaultVisibleRow
-} from '@/core/memory/bookmark-vault-index'
+import type { BookmarkVaultIndex } from '@/core/memory/bookmark-vault-index'
 import {
   buildBookmarkVaultNodeMap,
   collectAllFolderIdsFromIndex,
   collectDefaultExpandedFolderIdsFromIndex,
   flattenBookmarkVaultVisibleRows
 } from '@/core/memory/bookmark-vault-index'
-import { extractDomainFromUrl } from '@/core/memory/payload'
 import { flattenBookmarkVaultSearchVisibleRows } from '@/core/memory/bookmark-vault-tree-search'
 import {
   buildBookmarkVaultRowMetrics,
@@ -31,13 +27,6 @@ import { buildBookmarkVaultRowMemoDeps } from '@/pages/vault/bookmark-vault-tree
 import BookmarkVaultTreeRow from '@/pages/vault/BookmarkVaultTreeRow.vue'
 import type { AutoExtractIndexEntry } from '@/pages/vault/vault-auto-extract-index'
 import { resolveAutoExtractEntryForUrl } from '@/pages/vault/vault-auto-extract-index'
-import VaultItemHoverDetailCard from '@/pages/vault/VaultItemHoverDetailCard.vue'
-import {
-  buildVaultHoverDetailFields,
-  resolveBookmarkFolderPath,
-  type VaultHoverDetailFields
-} from '@/pages/vault/vault-item-hover-detail'
-import { useVaultItemHoverDetail } from '@/pages/vault/use-vault-item-hover-detail'
 import { createVaultVirtualScrollHandler } from '@/pages/vault/use-vault-virtual-scroll'
 import { useBookmarkOgPreviewVirtualList } from '@/pages/vault/use-bookmark-og-preview-virtual-list'
 import AppScrollJump from '@/ui/AppScrollJump.vue'
@@ -49,11 +38,6 @@ const props = withDefaults(
     index: BookmarkVaultIndex
     /** 全库搜索词；空=完整树 + 用户展开态 */
     query?: string
-    /**
-     * 外壳是否把树表面当作可见（保活宿主 v-show）。
-     * 隐藏时须收起 Teleport 悬浮卡，否则切平铺/检索后卡片仍留在 body。
-     */
-    surfaceActive?: boolean
     /** 全量导入完成后才展示「未同步」 */
     showUnsyncedFlags?: boolean
     /** detail export 多选 id 集合 */
@@ -71,7 +55,6 @@ const props = withDefaults(
   }>(),
   {
     query: '',
-    surfaceActive: true,
     highlightTerms: () => [],
     memoryOwnerId: null
   }
@@ -369,75 +352,11 @@ watch(
 
 const handleScroll = createVaultVirtualScrollHandler(scrollTop)
 
-const {
-  hoverPreviewId,
-  hoverInterestDelay,
-  hoverVisible,
-  hoverActiveCardId,
-  hoverFields,
-  hoverAnchorName,
-  onCardInterest,
-  onCardLoseInterest,
-  dismissHover
-} = useVaultItemHoverDetail({
-  isDisabled: () => props.showDetailExportSelection === true
-})
-
-watch(
-  () => props.showDetailExportSelection === true,
-  active => {
-    if (active) {
-      dismissHover()
-    }
-  }
-)
-
-watch(
-  () => props.surfaceActive,
-  active => {
-    if (!active) {
-      dismissHover()
-    }
-  }
-)
-
 function bookmarkExtractHref(row: (typeof renderedRows.value)[number]): string | null {
   if (row.kind !== 'bookmark' || !props.autoExtractIndex) {
     return null
   }
   return resolveAutoExtractEntryForUrl(props.autoExtractIndex, row.url)?.href ?? null
-}
-
-function buildHoverFieldsForBookmarkRow(
-  row: BookmarkVaultVisibleRow
-): VaultHoverDetailFields | null {
-  if (row.kind !== 'bookmark') {
-    return null
-  }
-  let domain: string | null = null
-  if (row.url) {
-    try {
-      domain = extractDomainFromUrl(row.url)
-    } catch {
-      domain = null
-    }
-  }
-  const folderPath = resolveBookmarkFolderPath(
-    nodeById.value,
-    row.chromeId,
-    t('vault_folder_unnamed')
-  )
-  return buildVaultHoverDetailFields({
-    kind: 'bookmark',
-    title: row.title,
-    note: row.note ?? null,
-    url: row.url ?? null,
-    domain,
-    folderPath,
-    savedAtIso: row.savedAt ?? null,
-    updatedAtIso: null,
-    chromeOnly: !row.memoryItemId
-  })
 }
 
 const highlightTermsMemoKey = computed(() => (props.highlightTerms ?? []).join('\0'))
@@ -453,7 +372,6 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
     exportSelected,
     showUnsyncedFlags: props.showUnsyncedFlags === true,
     extractedHref: bookmarkExtractHref(row),
-    hoverFocusActive: hoverActiveCardId.value === row.chromeId,
     highlightTermsKey: highlightTermsMemoKey.value,
     treeTabIndex: treeRowTabIndex(row.chromeId)
   })
@@ -465,7 +383,6 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
     <div
       ref="scrollContainerRef"
       class="bookmark-tree-scroll"
-      :class="{ 'bookmark-tree-scroll--hover-focus': hoverVisible }"
       role="tree"
       :aria-label="t('vault_bookmark_tree_aria')"
       @scroll="handleScroll"
@@ -490,13 +407,9 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
             "
             :detail-export-selection-disabled="row.kind === 'bookmark' && !row.memoryItemId"
             :extracted-detail-href="bookmarkExtractHref(row)"
-            :hover-detail-fields="buildHoverFieldsForBookmarkRow(row)"
-            :hover-focus-active="hoverActiveCardId === row.chromeId"
             :highlight-terms="highlightTerms"
             :tree-tab-index="treeRowTabIndex(row.chromeId)"
             :data-tree-chrome-id="row.chromeId"
-            :hover-preview-id="showDetailExportSelection === true ? undefined : hoverPreviewId"
-            :hover-interest-delay="hoverInterestDelay"
             :preview-object-url="
               row.kind === 'bookmark' && row.memoryItemId
                 ? previewObjectUrlFor(row.memoryItemId)
@@ -506,19 +419,10 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
             @toggle-folder="toggleFolder"
             @open-bookmark="$emit('openBookmark', $event)"
             @toggle-detail-export-selection="$emit('toggleDetailExportSelection', $event)"
-            @hover-interest="onCardInterest($event.cardId, $event.fields)"
-            @hover-lose-interest="onCardLoseInterest"
             @tree-focus="onTreeRowFocus"
           />
         </div>
       </div>
-      <VaultItemHoverDetailCard
-        :preview-id="hoverPreviewId"
-        :anchor-name="hoverAnchorName"
-        :visible="hoverVisible"
-        :fields="hoverFields"
-        :highlight-terms="highlightTerms"
-      />
       <!-- 须在滚动容器内：scroll-state / 命名 timeline 只命中子孙 -->
       <AppScrollJump :target="scrollContainerRef" />
     </div>
@@ -547,24 +451,6 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
 
   /* 内层真滚动：对称 gutter（与摘录列表同口径） */
   scrollbar-gutter: stable both-edges;
-}
-
-/* 悬浮详情可见：其余行降对比；换卡时父级类保持，不闪 */
-.bookmark-tree-scroll--hover-focus .tree-row:not(.tree-row--hover-active) {
-  opacity: 0.82;
-  transition: opacity var(--motion-duration-short) var(--motion-easing-standard);
-}
-
-.bookmark-tree-scroll--hover-focus .tree-row--hover-active {
-  opacity: 1;
-  transition: opacity var(--motion-duration-short) var(--motion-easing-standard);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bookmark-tree-scroll--hover-focus .tree-row:not(.tree-row--hover-active),
-  .bookmark-tree-scroll--hover-focus .tree-row--hover-active {
-    transition: none;
-  }
 }
 
 .bookmark-tree-spacer {
