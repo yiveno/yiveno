@@ -59,35 +59,50 @@
   --yiveno-semantic-error: var(--danger);
   --yiveno-primary-alpha-10: color-mix(in srgb, var(--accent) 10%, transparent);
 
-  /* ── Highlight 暖纸摘录卡语义色（浅=暖米白纸张；深=低饱和暖炭纸，preview.html 方案 B 正本） ── */
-  --highlight-paper-bg: light-dark(#fbf9f3, #25241e);
-  --highlight-paper-hover: light-dark(#f6f1e4, #2d2b23);
-  --highlight-paper-border: light-dark(#e3dac6, #464135);
-  --highlight-paper-border-hover: light-dark(#cbbd9f, #645c49);
-  --highlight-paper-rail: light-dark(#c9973b, #cfa95f);
-  --highlight-paper-accent: light-dark(#8a6118, #dfc07f);
-  --highlight-paper-accent-hover: light-dark(#6e4c10, #eed399);
-  --highlight-paper-note-bg: light-dark(#f3ede0, #1f1e18);
-  --highlight-paper-note-border: light-dark(#e6dcc6, #3c372c);
-  --highlight-paper-note-text: light-dark(#3a3326, #ddd6c7);
-  --highlight-paper-meta-muted: light-dark(#6c675b, #a6a092);
-  --highlight-paper-action-tray-bg: light-dark(
+  /* ── 资产身份色（浅/深 light-dark 合并；彻底独立于 --accent 与预设染色） ── */
+  /* 划重点：赭黄系（浅=暖米白纸张；深=低饱和暖炭纸） */
+  --asset-highlight: light-dark(#8a6118, #dfc07f);
+  --asset-highlight-hover: light-dark(#6e4c10, #eed399);
+  --asset-highlight-on: light-dark(#fdf8ec, #1c180f);
+  --asset-highlight-bg: light-dark(#fbf9f3, #25241e);
+  --asset-highlight-bg-hover: light-dark(#f6f1e4, #2d2b23);
+  --asset-highlight-border: light-dark(#e3dac6, #464135);
+  --asset-highlight-border-hover: light-dark(#cbbd9f, #645c49);
+  --asset-highlight-rail: light-dark(#c9973b, #cfa95f);
+  --asset-highlight-note-bg: light-dark(#f3ede0, #1f1e18);
+  --asset-highlight-note-border: light-dark(#e6dcc6, #3c372c);
+  --asset-highlight-note-text: light-dark(#3a3326, #ddd6c7);
+  --asset-highlight-meta-muted: light-dark(#6c675b, #a6a092);
+  --asset-highlight-action-tray-bg: light-dark(
     color-mix(in srgb, #fbf9f3 96%, #ffffff),
     color-mix(in srgb, #2d2b23 96%, #1f1e18)
   );
-  --highlight-paper-selected-bg: light-dark(#f4e9cf, #332d1f);
-  --highlight-paper-selected-border: light-dark(#b88424, #cfa95f);
-  --highlight-paper-on-accent: light-dark(#fdf8ec, #1c180f);
-  --highlight-paper-control-border: light-dark(#9e8658, #8c7b5a);
-  --highlight-paper-selected-note-bg: light-dark(#faf4e6, #262218);
-  --highlight-paper-selected-note-border: light-dark(#dfd0ae, #524732);
-  --highlight-paper-focus-ring: color-mix(
-    in srgb,
-    var(--highlight-paper-selected-border) 72%,
-    transparent
-  );
-  --highlight-hit-bg: light-dark(#f3e4a8, color-mix(in srgb, #d8b25c 30%, #25241e));
-  --highlight-hit-fg: light-dark(#222018, #f3ead4);
+  --asset-highlight-selected-bg: light-dark(#f4e9cf, #332d1f);
+  --asset-highlight-selected-border: light-dark(#b88424, #cfa95f);
+  --asset-highlight-selected-note-bg: light-dark(#faf4e6, #262218);
+  --asset-highlight-selected-note-border: light-dark(#dfd0ae, #524732);
+  --asset-highlight-control-border: light-dark(#9e8658, #8c7b5a);
+  --asset-highlight-hit-bg: light-dark(#f3e4a8, color-mix(in srgb, #d8b25c 30%, #25241e));
+  --asset-highlight-hit-fg: light-dark(#222018, #f3ead4);
+
+  /* 书签：青玉系（浅=清透青玉纸底；深=沉静深青玉石底） */
+  --asset-bookmark: light-dark(#24665d, #84ccc0);
+  --asset-bookmark-hover: light-dark(#19524a, #a2dfd5);
+  --asset-bookmark-on: light-dark(#effaf7, #0c221e);
+  --asset-bookmark-bg: light-dark(#f4f9f7, #1b2523);
+  --asset-bookmark-bg-hover: light-dark(#e9f3f0, #212e2b);
+  --asset-bookmark-border: light-dark(#cfe0da, #344a45);
+  --asset-bookmark-border-hover: light-dark(#acc9bf, #4b6b63);
+  --asset-bookmark-preview-bg: light-dark(#e6f1ed, #16201e);
+  --asset-bookmark-note-bg: light-dark(#e9f2ef, #17201e);
+  --asset-bookmark-note-border: light-dark(#d3e3dd, #2d413c);
+  --asset-bookmark-note-text: light-dark(#223330, #cfe0dc);
+  --asset-bookmark-meta-muted: light-dark(#526965, #90aba5);
+  --asset-bookmark-selected-bg: light-dark(#e0f0eb, #223430);
+  --asset-bookmark-selected-border: light-dark(#24665d, #69bfb2);
+  --asset-bookmark-control-border: light-dark(#668780, #6c8c85);
+  --asset-bookmark-hit-bg: light-dark(#c9ece3, color-mix(in srgb, #69bfb2 30%, #1b2523));
+  --asset-bookmark-hit-fg: light-dark(#162926, #e2f5f1);
 }
 
 /*

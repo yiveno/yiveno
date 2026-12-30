@@ -18,7 +18,7 @@
   align-items: center;
   width: var(--type-card-corner-icon-size);
   height: var(--type-card-corner-icon-size);
-  color: var(--accent);
+  color: var(--card-asset-color, var(--asset-bookmark));
   line-height: 0;
   pointer-events: none;
 }

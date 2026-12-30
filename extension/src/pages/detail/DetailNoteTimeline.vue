@@ -1726,7 +1726,7 @@ function foldAriaLabel(): string {
   width: var(--detail-note-dot-size);
   height: var(--detail-note-dot-size);
   margin-block-start: var(--detail-note-dot-offset);
-  border: var(--detail-note-line) solid var(--detail-note-accent-override, var(--accent));
+  border: var(--detail-note-line) solid var(--detail-note-accent-override, var(--asset-bookmark));
   border-radius: 50%;
 
   /* 空心用容器底色遮竖线；禁止 transparent；遮罩仅圆盘本身 */
@@ -1736,7 +1736,7 @@ function foldAriaLabel(): string {
 }
 
 .detail-note-dot--latest {
-  background: var(--detail-note-accent-override, var(--accent));
+  background: var(--detail-note-accent-override, var(--asset-bookmark));
 }
 
 .detail-note-dot--skeleton {
@@ -1913,7 +1913,7 @@ function foldAriaLabel(): string {
 }
 
 .detail-note-body--editable:focus-visible {
-  outline: 2px solid var(--detail-note-focus-ring-override, var(--accent));
+  outline: 2px solid var(--detail-note-focus-ring-override, var(--focus-ring));
   outline-offset: 2px;
 }
 
@@ -2078,7 +2078,7 @@ function foldAriaLabel(): string {
   0% {
     background-color: color-mix(
       in srgb,
-      var(--detail-note-accent-override, var(--accent)) 18%,
+      var(--detail-note-accent-override, var(--asset-bookmark)) 18%,
       transparent
     );
   }
@@ -2086,7 +2086,7 @@ function foldAriaLabel(): string {
   55% {
     background-color: color-mix(
       in srgb,
-      var(--detail-note-accent-override, var(--accent)) 10%,
+      var(--detail-note-accent-override, var(--asset-bookmark)) 10%,
       transparent
     );
   }

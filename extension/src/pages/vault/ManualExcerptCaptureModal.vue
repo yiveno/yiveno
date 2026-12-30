@@ -762,9 +762,9 @@ function onBodyPaste(event: ClipboardEvent): void {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border: 1px solid var(--highlight-paper-border);
+  border: 1px solid var(--asset-highlight-border);
   border-radius: var(--radius-lg);
-  background: var(--highlight-paper-bg);
+  background: var(--asset-highlight-bg);
   overflow: hidden;
   transition:
     border-color var(--motion-duration-fast) var(--motion-easing-standard),
@@ -772,8 +772,8 @@ function onBodyPaste(event: ClipboardEvent): void {
 }
 
 .manual-excerpt-paper-card:focus-within {
-  border-color: var(--highlight-paper-border-hover);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--highlight-paper-rail) 40%, transparent);
+  border-color: var(--asset-highlight-border-hover);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--asset-highlight-rail) 40%, transparent);
 }
 
 /* ── 纸眉：必填标题 + 显性定宽生成按钮（所有 --app-input-* 挂于本层向下继承） ── */
@@ -784,9 +784,9 @@ function onBodyPaste(event: ClipboardEvent): void {
   --app-input-height: var(--manual-excerpt-title-input-height);
   --app-input-padding: 0;
   --app-input-radius: 0;
-  --app-input-color: var(--highlight-paper-note-text);
-  --app-input-placeholder-color: var(--highlight-paper-meta-muted);
-  --app-input-caret-color: var(--highlight-paper-accent);
+  --app-input-color: var(--asset-highlight-note-text);
+  --app-input-placeholder-color: var(--asset-highlight-meta-muted);
+  --app-input-caret-color: var(--asset-highlight);
   --app-input-font-size: var(--text-meta);
   --app-input-font-weight: var(--font-weight-medium);
   --app-input-line-height: var(--manual-excerpt-title-leading);
@@ -798,7 +798,7 @@ function onBodyPaste(event: ClipboardEvent): void {
   min-width: 0;
   min-height: var(--manual-excerpt-brow-min-height);
   padding: var(--space-2xs) var(--space-xs) var(--space-2xs) var(--manual-excerpt-card-pad-x);
-  border-bottom: 1px dashed var(--highlight-paper-note-border);
+  border-bottom: 1px dashed var(--asset-highlight-note-border);
 }
 
 .manual-excerpt-title-input {
@@ -823,7 +823,7 @@ function onBodyPaste(event: ClipboardEvent): void {
   font-weight: var(--font-weight-medium);
   line-height: 1;
   white-space: nowrap;
-  color: var(--highlight-paper-accent);
+  color: var(--asset-highlight);
   background: var(--manual-excerpt-chip-bg);
   cursor: pointer;
   transition:
@@ -834,8 +834,8 @@ function onBodyPaste(event: ClipboardEvent): void {
 }
 
 .manual-excerpt-gen-btn:hover:not(:disabled) {
-  border-color: var(--highlight-paper-rail);
-  color: var(--highlight-paper-accent-hover);
+  border-color: var(--asset-highlight-rail);
+  color: var(--asset-highlight-hover);
   background: var(--manual-excerpt-chip-bg-hover);
 }
 
@@ -850,9 +850,9 @@ function onBodyPaste(event: ClipboardEvent): void {
 }
 
 .manual-excerpt-gen-btn[data-generating='true'] {
-  border-color: color-mix(in srgb, var(--danger) 45%, var(--highlight-paper-border));
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--asset-highlight-border));
   color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 12%, var(--highlight-paper-bg));
+  background: color-mix(in srgb, var(--danger) 12%, var(--asset-highlight-bg));
 }
 
 /* ── 纸心：必填内容主角 + 仅贴正文 3px 赭黄引文轨 ── */
@@ -885,7 +885,7 @@ function onBodyPaste(event: ClipboardEvent): void {
   font-size: var(--text-caption);
   font-weight: var(--font-weight-semibold);
   line-height: var(--leading-snug);
-  color: var(--highlight-paper-accent);
+  color: var(--asset-highlight);
   cursor: pointer;
 }
 
@@ -899,7 +899,7 @@ function onBodyPaste(event: ClipboardEvent): void {
   font-size: var(--text-highlight-count);
   font-weight: var(--font-weight-semibold);
   line-height: 1;
-  color: var(--highlight-paper-accent);
+  color: var(--asset-highlight);
   background: var(--manual-excerpt-chip-bg);
 }
 
@@ -915,7 +915,7 @@ function onBodyPaste(event: ClipboardEvent): void {
   font-variant-numeric: tabular-nums;
   line-height: var(--leading-tight);
   white-space: nowrap;
-  color: var(--highlight-paper-meta-muted);
+  color: var(--asset-highlight-meta-muted);
 }
 
 .manual-excerpt-char-meter[data-warn='true'] {
@@ -943,7 +943,7 @@ function onBodyPaste(event: ClipboardEvent): void {
 
 .manual-excerpt-paper-card[data-has-body='true'] .manual-excerpt-quote-rail,
 .manual-excerpt-card-core:focus-within .manual-excerpt-quote-rail {
-  background: var(--highlight-paper-rail);
+  background: var(--asset-highlight-rail);
 }
 
 /* 正文容器：所有 --app-textarea-* 挂于本层向下继承，保持透明底 + 15px 正本字阶 */
@@ -960,8 +960,8 @@ function onBodyPaste(event: ClipboardEvent): void {
   --app-textarea-overflow-y: auto;
   --app-textarea-field-sizing: content;
   --app-textarea-color: var(--on-surface);
-  --app-textarea-placeholder-color: var(--highlight-paper-meta-muted);
-  --app-textarea-caret-color: var(--highlight-paper-accent);
+  --app-textarea-placeholder-color: var(--asset-highlight-meta-muted);
+  --app-textarea-caret-color: var(--asset-highlight);
   --app-textarea-font-size: var(--text-highlight-body);
   --app-textarea-line-height: var(--manual-excerpt-body-leading);
 
@@ -986,8 +986,8 @@ function onBodyPaste(event: ClipboardEvent): void {
   flex-direction: column;
   flex-shrink: 0;
   min-width: 0;
-  border-top: 1px solid var(--highlight-paper-note-border);
-  background: var(--highlight-paper-note-bg);
+  border-top: 1px solid var(--asset-highlight-note-border);
+  background: var(--asset-highlight-note-bg);
 }
 
 .manual-excerpt-foot-row {
@@ -997,9 +997,9 @@ function onBodyPaste(event: ClipboardEvent): void {
   --app-input-height: var(--manual-excerpt-foot-input-height);
   --app-input-padding: 0;
   --app-input-radius: 0;
-  --app-input-color: var(--highlight-paper-note-text);
-  --app-input-placeholder-color: var(--highlight-paper-meta-muted);
-  --app-input-caret-color: var(--highlight-paper-accent);
+  --app-input-color: var(--asset-highlight-note-text);
+  --app-input-placeholder-color: var(--asset-highlight-meta-muted);
+  --app-input-caret-color: var(--asset-highlight);
   --app-input-font-size: var(--text-meta);
   --app-input-line-height: var(--leading-snug);
 
@@ -1013,7 +1013,7 @@ function onBodyPaste(event: ClipboardEvent): void {
 
 .manual-excerpt-foot-row--note {
   min-height: var(--manual-excerpt-foot-note-height);
-  border-bottom: 1px solid color-mix(in srgb, var(--highlight-paper-note-border) 75%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--asset-highlight-note-border) 75%, transparent);
 }
 
 .manual-excerpt-foot-row--source {
@@ -1023,7 +1023,7 @@ function onBodyPaste(event: ClipboardEvent): void {
 }
 
 .manual-excerpt-foot-row:focus-within {
-  background: color-mix(in srgb, var(--highlight-paper-bg) 55%, var(--highlight-paper-note-bg));
+  background: color-mix(in srgb, var(--asset-highlight-bg) 55%, var(--asset-highlight-note-bg));
 }
 
 .manual-excerpt-foot-icon {
@@ -1033,12 +1033,12 @@ function onBodyPaste(event: ClipboardEvent): void {
   align-items: center;
   width: var(--space-md);
   height: var(--space-md);
-  color: var(--highlight-paper-meta-muted);
+  color: var(--asset-highlight-meta-muted);
   cursor: pointer;
 }
 
 .manual-excerpt-foot-row:focus-within .manual-excerpt-foot-icon {
-  color: var(--highlight-paper-accent);
+  color: var(--asset-highlight);
 }
 
 .manual-excerpt-note-input,
@@ -1058,7 +1058,7 @@ function onBodyPaste(event: ClipboardEvent): void {
   font-weight: var(--font-weight-medium);
   line-height: var(--leading-snug);
   white-space: nowrap;
-  color: var(--highlight-paper-accent);
+  color: var(--asset-highlight);
   background: var(--manual-excerpt-chip-bg);
 }
 
@@ -1097,8 +1097,12 @@ function onBodyPaste(event: ClipboardEvent): void {
 
 .manual-excerpt-affix-btn {
   --app-icon-button-size: var(--manual-excerpt-slot-size);
+  --app-icon-button-color: var(--asset-highlight-meta-muted);
+  --app-icon-button-hover-color: var(--asset-highlight);
+  --app-icon-button-hover-bg: var(--asset-highlight-bg-hover);
+  --app-icon-button-active-bg: var(--asset-highlight-selected-bg);
 
-  color: var(--highlight-paper-meta-muted);
+  color: var(--asset-highlight-meta-muted);
 }
 
 /* ── 底栏左侧状态位：常态干净无文案，仅错误/触顶原地标红 ── */

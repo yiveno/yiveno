@@ -87,7 +87,7 @@ const EXEMPT_SELECTOR_REASONS: ReadonlyArray<{
   {
     pathIncludes: 'MemoryTypeIcon.vue',
     selectorIncludes: 'memory-type-icon--muted',
-    reason: 'tone=muted 显式弱化；accent 态另有 --accent'
+    reason: 'tone=muted 显式弱化；默认态走资产身份色 --asset-highlight / --asset-bookmark'
   },
   {
     pathIncludes: 'AppAccountIdentityChip.vue',
@@ -291,7 +291,9 @@ describe('icon-accent 契约（批 V6）', () => {
 
   it('原语锚点：AppIconButton / AppEmptyState / AppMenuButton iconOnly 吃 accent', () => {
     const iconBtn = readFileSync(join(UI_ROOT, 'AppIconButton.vue'), 'utf8')
-    expect(iconBtn).toMatch(/\.app-icon-button\s*\{[^}]*color:\s*var\(--accent\)/s)
+    expect(iconBtn).toMatch(
+      /\.app-icon-button\s*\{[^}]*color:\s*var\((?:--app-icon-button-color,\s*var\()?--accent\)/s
+    )
     expect(iconBtn).not.toMatch(
       /\.app-icon-button\s*\{[^}]*color:\s*var\(--on-surface(?:-muted)?\)/s
     )

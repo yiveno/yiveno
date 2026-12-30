@@ -493,29 +493,61 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 }
 
 /*
- * 邻域卡壳：书签/摘录同底同描边同 hover，避免类型染色造成斑马纹与双套交互态。
- * 类型区分靠角标 icon + 内容形；划重点另加 3px 左色带（type-card-chrome）。
+ * 邻域卡壳：两类资产各自承接身份色 token（书签青玉 / 划重点赭黄），彻底独立于 --accent。
  */
 .recall-card-shell--bookmark {
-  border-color: var(--border);
-  background: var(--surface-card);
+  --recall-card-asset: var(--asset-bookmark);
+  --recall-card-asset-hover: var(--asset-bookmark-hover);
+  --recall-card-bg: var(--asset-bookmark-bg);
+  --recall-card-bg-hover: var(--asset-bookmark-bg-hover);
+  --recall-card-border: var(--asset-bookmark-border);
+  --recall-card-border-hover: var(--asset-bookmark-border-hover);
+  --recall-card-selected-bg: var(--asset-bookmark-selected-bg);
+  --recall-card-selected-border: var(--asset-bookmark-selected-border);
+  --recall-card-note-bg: var(--asset-bookmark-note-bg);
+  --recall-card-note-border: var(--asset-bookmark-note-border);
+  --recall-hit-bg: var(--asset-bookmark-hit-bg);
+  --recall-hit-fg: var(--asset-bookmark-hit-fg);
+  --vault-hit-bg: var(--asset-bookmark-hit-bg);
+  --vault-hit-fg: var(--asset-bookmark-hit-fg);
+
+  border-color: var(--asset-bookmark-border);
+  background: var(--asset-bookmark-bg);
   box-shadow: var(--shadow-card-xs);
 }
 
 .recall-card-shell--excerpt {
-  border-color: var(--highlight-paper-border);
-  background: var(--highlight-paper-bg);
+  --recall-card-asset: var(--asset-highlight);
+  --recall-card-asset-hover: var(--asset-highlight-hover);
+  --recall-card-bg: var(--asset-highlight-bg);
+  --recall-card-bg-hover: var(--asset-highlight-bg-hover);
+  --recall-card-border: var(--asset-highlight-border);
+  --recall-card-border-hover: var(--asset-highlight-border-hover);
+  --recall-card-selected-bg: var(--asset-highlight-selected-bg);
+  --recall-card-selected-border: var(--asset-highlight-selected-border);
+  --recall-card-note-bg: var(--asset-highlight-note-bg);
+  --recall-card-note-border: var(--asset-highlight-note-border);
+  --recall-hit-bg: var(--asset-highlight-hit-bg);
+  --recall-hit-fg: var(--asset-highlight-hit-fg);
+  --vault-hit-bg: var(--asset-highlight-hit-bg);
+  --vault-hit-fg: var(--asset-highlight-hit-fg);
+
+  border-color: var(--asset-highlight-border);
+  background: var(--asset-highlight-bg);
   box-shadow: var(--shadow-card-xs);
 }
 
 /*
  * Top Pick：仅视觉略强调（产品 §0.1.1）；禁止「就是它 / most likely」文案。
- * 不用左侧加粗轨（易读成引用条/选中态，单卡时尤吵）→ 一圈细 accent 描边 + 浅底 wash。
- * 弱于键盘选中（inset 2px ring）；摘录类型仍保留自有 ≤1px 左轨，不叠厚。
+ * 跟资产自身身份色阶微提亮，不混入页面 --accent。
  */
 .recall-card-shell--top {
-  border-color: color-mix(in srgb, var(--accent) 58%, var(--border));
-  background: color-mix(in srgb, var(--surface-accent-soft) 70%, var(--surface-card));
+  border-color: color-mix(
+    in srgb,
+    var(--recall-card-selected-border) 68%,
+    var(--recall-card-border)
+  );
+  background: color-mix(in srgb, var(--recall-card-selected-bg) 70%, var(--recall-card-bg));
   box-shadow: var(--shadow-card-sm);
 }
 
@@ -524,33 +556,38 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 }
 
 .recall-card-shell--top:hover {
-  background: color-mix(in srgb, var(--surface-accent-soft) 55%, var(--surface-chrome));
+  background: color-mix(in srgb, var(--recall-card-selected-bg) 82%, var(--recall-card-bg-hover));
 }
 
 .recall-card-shell.is-keyboard-selected {
   /* 用内描边，避免 outline-offset 被 .recall-body overflow 裁切 */
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 2px var(--accent);
-  background: var(--surface-accent-soft);
+  border-color: var(--recall-card-selected-border);
+  box-shadow: inset 0 0 0 2px var(--recall-card-selected-border);
+  background: var(--recall-card-selected-bg);
 }
 
 /* 悬停预览可见：锚定卡描边+底色聚焦（与 Vault 注意力同口径；不锁滚动） */
 .recall-card-shell--hover-preview-focus {
-  border-color: var(--border-strong);
-  background: var(--surface-chrome);
+  border-color: var(--recall-card-border-hover);
+  background: var(--recall-card-bg-hover);
 }
 
 .recall-card-shell--hover-preview-focus.recall-card-shell--excerpt {
   box-shadow: var(--shadow-card-xs);
 }
 
-.recall-card-shell--bookmark:hover,
+.recall-card-shell--bookmark:hover {
+  border-color: var(--asset-bookmark-border-hover);
+  background: var(--asset-bookmark-bg-hover);
+}
+
 .recall-card-shell--excerpt:hover {
-  background: var(--surface-chrome);
+  border-color: var(--asset-highlight-border-hover);
+  background: var(--asset-highlight-bg-hover);
 }
 
 .recall-card-shell.is-keyboard-selected:hover {
-  background: var(--surface-accent-soft);
+  background: var(--recall-card-selected-bg);
 }
 
 .recall-card {
@@ -580,7 +617,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 }
 
 .recall-card-bookmark-favicon--placeholder {
-  color: var(--accent);
+  color: var(--asset-bookmark);
 }
 
 .recall-card-title--bookmark-hero {
@@ -623,19 +660,43 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 
 .recall-card--sibling {
   padding: var(--space-sm);
-  border: 1px solid var(--border);
+  border: 1px solid var(--asset-bookmark-border);
   border-radius: var(--radius-lg);
-  background: var(--surface-card);
+  background: var(--asset-bookmark-bg);
   box-shadow: var(--shadow-card-xs-soft);
+}
+
+.recall-card--sibling.recall-card--bookmark {
+  --recall-card-asset: var(--asset-bookmark);
+  --recall-hit-bg: var(--asset-bookmark-hit-bg);
+  --recall-hit-fg: var(--asset-bookmark-hit-fg);
+  --vault-hit-bg: var(--asset-bookmark-hit-bg);
+  --vault-hit-fg: var(--asset-bookmark-hit-fg);
+
+  border-color: var(--asset-bookmark-border);
+  background: var(--asset-bookmark-bg);
 }
 
 .recall-card--sibling.recall-card--excerpt {
+  --recall-card-asset: var(--asset-highlight);
+  --recall-hit-bg: var(--asset-highlight-hit-bg);
+  --recall-hit-fg: var(--asset-highlight-hit-fg);
+  --vault-hit-bg: var(--asset-highlight-hit-bg);
+  --vault-hit-fg: var(--asset-highlight-hit-fg);
+
+  border-color: var(--asset-highlight-border);
+  background: var(--asset-highlight-bg);
   box-shadow: var(--shadow-card-xs-soft);
 }
 
-.recall-card--sibling:hover,
+.recall-card--sibling.recall-card--bookmark:hover {
+  border-color: var(--asset-bookmark-border-hover);
+  background: var(--asset-bookmark-bg-hover);
+}
+
 .recall-card--sibling.recall-card--excerpt:hover {
-  background: var(--surface-chrome);
+  border-color: var(--asset-highlight-border-hover);
+  background: var(--asset-highlight-bg-hover);
 }
 
 .recall-sibling-item {
@@ -715,7 +776,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 .recall-card-note-label {
   margin-right: var(--space-2xs);
   font-weight: var(--font-weight-semibold);
-  color: var(--accent);
+  color: var(--recall-card-asset, var(--asset-bookmark));
 }
 
 /* 命中解释：顶边再抬一层，与正文预览拉开；底边跟内容收口（全文靠悬停预览） */
@@ -821,8 +882,8 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 }
 
 .recall-card-open-source {
-  /* icon 色经 --app-icon-color（禁 :deep） */
-  --app-icon-color: var(--accent);
+  /* icon 色经 --app-icon-color（禁 :deep）；仅摘录卡挂载，吃赭黄身份色 */
+  --app-icon-color: var(--asset-highlight);
 
   position: absolute;
   right: var(--space-xs);
@@ -835,18 +896,19 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   min-height: 2rem;
   margin: 0;
   padding: 0 var(--space-sm);
-  border: 1px solid var(--border);
+  border: 1px solid var(--asset-highlight-note-border);
   border-radius: var(--radius-sm);
   font-family: inherit;
   font-size: var(--text-meta);
   white-space: nowrap;
-  color: var(--on-surface);
-  background: var(--surface-chrome);
+  color: var(--asset-highlight-note-text);
+  background: var(--asset-highlight-note-bg);
   cursor: pointer;
 }
 
 .recall-card-open-source:hover {
-  background: color-mix(in srgb, var(--on-surface) 8%, var(--surface-chrome));
+  border-color: var(--asset-highlight-border-hover);
+  background: var(--asset-highlight-bg-hover);
 }
 
 .recall-card-open-source:focus-visible {
@@ -871,17 +933,17 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   min-width: 1.75rem;
   margin: 0;
   padding: var(--space-2xs) var(--space-2xs);
-  border: 1px solid var(--border);
+  border: 1px solid var(--recall-card-note-border, var(--asset-bookmark-border));
   border-radius: var(--radius-sm);
   font-family: inherit;
-  color: var(--accent);
-  background: var(--surface-chrome);
+  color: var(--recall-card-asset, var(--asset-bookmark));
+  background: var(--recall-card-note-bg, var(--asset-bookmark-note-bg));
   cursor: pointer;
 }
 
 .recall-duplicate-more:hover {
-  color: var(--accent-hover);
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface-chrome));
+  color: var(--recall-card-asset-hover, var(--asset-bookmark-hover));
+  background: var(--recall-card-bg-hover, var(--asset-bookmark-bg-hover));
 }
 
 .recall-duplicate-more:focus-visible {
@@ -890,7 +952,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 }
 
 .recall-card-group.is-expanded .recall-duplicate-more {
-  border-color: var(--accent);
+  border-color: var(--recall-card-selected-border, var(--asset-bookmark-selected-border));
 }
 
 .recall-duplicate-more-count {

@@ -55,15 +55,15 @@ const label = computed(() => t(labelKey[props.state]))
 }
 
 .memory-cloud-sync--synced {
-  color: var(--cloud-sync-muted, var(--on-surface-muted));
+  color: var(--cloud-sync-muted, var(--asset-highlight-meta-muted));
 }
 
 .memory-cloud-sync--unsynced {
-  color: var(--cloud-sync-unsynced, var(--accent));
+  color: var(--cloud-sync-unsynced, var(--asset-highlight));
 }
 
 .memory-cloud-sync--syncing {
-  color: var(--cloud-sync-muted, var(--on-surface-muted));
+  color: var(--cloud-sync-muted, var(--asset-highlight-meta-muted));
 }
 
 .memory-cloud-sync__cloud {
@@ -74,7 +74,7 @@ const label = computed(() => t(labelKey[props.state]))
   position: absolute;
   right: -1px;
   bottom: -1px;
-  color: var(--accent);
+  color: var(--cloud-sync-unsynced, var(--asset-highlight));
   animation: yiveno-spin var(--motion-duration-spin) var(--motion-easing-linear) infinite;
 }
 

@@ -107,7 +107,12 @@ const resolvedPreviewObjectUrl = computed(() => props.previewObjectUrl ?? intern
       </p>
       <div v-if="mode === 'library'" class="type-card-bookmark-doc__meta-row">
         <span class="type-card-bookmark-doc__origin">
-          <AppIcon name="bookmark" size="14px" aria-hidden="true" />
+          <AppIcon
+            name="bookmark"
+            size="14px"
+            class="type-card-bookmark-doc__origin-icon"
+            aria-hidden="true"
+          />
           <p v-if="domain" class="type-card-bookmark-doc__origin-domain">
             <VaultHighlightText :text="domain" :terms="highlightTerms" />
           </p>

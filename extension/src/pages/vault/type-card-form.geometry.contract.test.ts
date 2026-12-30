@@ -68,29 +68,34 @@ describe('type-card-form-b · library 模式（Vault 暖纸摘录卡）', () => 
     expect(footerPos).toBeGreaterThan(notePos)
 
     expect(css).toMatch(
-      /\.type-card-highlight-quote__quote::before\s*\{[\s\S]*?background:\s*var\(--highlight-paper-rail\)/
+      /\.type-card-highlight-quote__quote::before\s*\{[\s\S]*?background:\s*var\(--asset-highlight-rail\)/
     )
     expect(css).toMatch(
       /\.type-card-highlight-quote__body\s*\{[\s\S]*?font-size:\s*var\(--text-highlight-body\)/
     )
 
-    // 暖纸底色/边框/选中态在 AppVaultItemCard.vue scoped 内生效，防被基础 --surface / 冷绿选中覆盖
+    // 暖纸/书签底色/边框/选中态在 AppVaultItemCard.vue scoped 内走资产身份 token，防被 --surface / --accent 覆盖
     const card = readUi('AppVaultItemCard.vue')
     expect(card).toMatch(
-      /\.app-vault-item-card--highlight-quote\s+\.app-vault-item-card__body\s*\{[\s\S]*?border-color:\s*var\(--highlight-paper-border\)[\s\S]*?background:\s*var\(--highlight-paper-bg\)/
+      /\.app-vault-item-card--bookmark-doc\s+\.app-vault-item-card__body\s*\{[\s\S]*?border-color:\s*var\(--asset-bookmark-border\)[\s\S]*?background:\s*var\(--asset-bookmark-bg\)/
     )
     expect(card).toMatch(
-      /\.app-vault-item-card--highlight-quote\.app-vault-item-card--selected[\s\S]*?border-color:\s*var\(--highlight-paper-selected-border\)[\s\S]*?background:\s*var\(--highlight-paper-selected-bg\)/
+      /\.app-vault-item-card--highlight-quote\s+\.app-vault-item-card__body\s*\{[\s\S]*?border-color:\s*var\(--asset-highlight-border\)[\s\S]*?background:\s*var\(--asset-highlight-bg\)/
+    )
+    expect(card).toMatch(
+      /\.app-vault-item-card--highlight-quote\.app-vault-item-card--selected[\s\S]*?border-color:\s*var\(--asset-highlight-selected-border\)[\s\S]*?background:\s*var\(--asset-highlight-selected-bg\)/
     )
     expect(css).toMatch(
-      /\.type-card-select-mark--footer-icon\.type-card-select-mark--on\s*\{[\s\S]*?background:\s*var\(--highlight-paper-accent\)/
+      /\.type-card-select-mark--footer-icon\.type-card-select-mark--on\s*\{[\s\S]*?background:\s*var\(--asset-highlight\)/
     )
 
-    // 暖黄命中高亮通过 CSS 变量注入 VaultHighlightText（不影响书签卡）
+    // 命中高亮按资产类型通过 CSS 变量注入 VaultHighlightText
     const hitText = readUi('VaultHighlightText.vue')
     expect(hitText).toMatch(/var\(--vault-hit-bg,/)
-    expect(css).toMatch(/--vault-hit-bg:\s*var\(--highlight-hit-bg\)/)
-    expect(css).toMatch(/--vault-hit-fg:\s*var\(--highlight-hit-fg\)/)
+    expect(css).toMatch(/--vault-hit-bg:\s*var\(--asset-highlight-hit-bg\)/)
+    expect(css).toMatch(/--vault-hit-fg:\s*var\(--asset-highlight-hit-fg\)/)
+    expect(css).toMatch(/--vault-hit-bg:\s*var\(--asset-bookmark-hit-bg\)/)
+    expect(css).toMatch(/--vault-hit-fg:\s*var\(--asset-bookmark-hit-fg\)/)
   })
 
   it('批注最新一条契约：有才显、单行截断 + 总数、无派生标题', () => {

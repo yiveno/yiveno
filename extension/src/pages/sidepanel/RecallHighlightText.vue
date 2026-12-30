@@ -17,12 +17,12 @@ defineProps<{
 
 <style scoped>
 .recall-hit {
-  /* 对齐 VaultHighlightText：字色继承，仅 accent 低透明底纹 */
+  /* 命中底色按资产卡片经 --recall-hit-* 注入（默认书签青玉浅荧光，不引 --accent） */
   margin: 0;
   padding: 0;
   border-radius: var(--radius-xs);
-  color: inherit;
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--recall-hit-fg, inherit);
+  background: var(--recall-hit-bg, var(--asset-bookmark-hit-bg));
   box-decoration-break: clone;
 }
 </style>

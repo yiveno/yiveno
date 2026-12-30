@@ -37,6 +37,9 @@ const iconName = computed(() => {
     class="memory-type-icon"
     :class="{
       'memory-type-icon--accent': (tone ?? 'accent') === 'accent',
+      'memory-type-icon--highlight': (tone ?? 'accent') === 'accent' && target === 'text_excerpt',
+      'memory-type-icon--bookmark': (tone ?? 'accent') === 'accent' && target === 'bookmark',
+      'memory-type-icon--all': (tone ?? 'accent') === 'accent' && target === 'all',
       'memory-type-icon--muted': tone === 'muted'
     }"
     role="img"
@@ -58,8 +61,16 @@ const iconName = computed(() => {
   line-height: 0;
 }
 
-.memory-type-icon--accent {
-  color: var(--memory-type-icon-color, var(--accent));
+.memory-type-icon--highlight {
+  color: var(--memory-type-icon-color, var(--asset-highlight));
+}
+
+.memory-type-icon--bookmark {
+  color: var(--memory-type-icon-color, var(--asset-bookmark));
+}
+
+.memory-type-icon--all {
+  color: var(--memory-type-icon-color, currentColor);
 }
 
 .memory-type-icon--muted {

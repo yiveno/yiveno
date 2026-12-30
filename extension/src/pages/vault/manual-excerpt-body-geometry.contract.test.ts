@@ -98,10 +98,10 @@ describe('手动录入暖纸留档卡（方案 B）几何与表单契约', () =>
     expect(vue).toMatch(/size="lg"/)
     expect(vue).toMatch(/body-overflow="hidden"/)
     expect(vue).toMatch(/chrome="borderless"/)
-    expect(vue).toMatch(/var\(--highlight-paper-bg\)/)
-    expect(vue).toMatch(/var\(--highlight-paper-border\)/)
-    expect(vue).toMatch(/var\(--highlight-paper-rail\)/)
-    expect(vue).toMatch(/var\(--highlight-paper-note-bg\)/)
+    expect(vue).toMatch(/var\(--asset-highlight-bg\)/)
+    expect(vue).toMatch(/var\(--asset-highlight-border\)/)
+    expect(vue).toMatch(/var\(--asset-highlight-rail\)/)
+    expect(vue).toMatch(/var\(--asset-highlight-note-bg\)/)
     expect(vue).toMatch(/@media\s*\(width\s*<=\s*420px\)/)
 
     // 顺序契约：纸眉标题 → 纸心必填内容 → 纸脚（批注在上、来源在下）

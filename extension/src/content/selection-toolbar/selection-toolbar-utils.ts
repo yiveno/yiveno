@@ -304,13 +304,14 @@ fns.createToolbarIconButton = function createToolbarIconButton(
 
 const TOOLBAR_MEMORY_TYPE_ICON_PX = 16
 
-/** 保存回响行类型示意（16px · accent）；可达名走 label，叙述文案仍在正文行。 */
+/** 保存回响行类型示意（16px · 资产身份色）；可达名走 label，叙述文案仍在正文行。 */
 fns.createToolbarMemoryTypeIconSpan = function createToolbarMemoryTypeIconSpan(
   icon: AppIconName,
   label: string
 ): HTMLSpanElement {
   const span = document.createElement('span')
   span.className = 'saved-echo-type-icon'
+  span.dataset.assetKind = icon === 'bookmark' ? 'bookmark' : 'highlight'
   span.setAttribute('role', 'img')
   span.title = label
   span.setAttribute('aria-label', label)
@@ -342,6 +343,7 @@ fns.applyToolbarMemoryTypeIcon = function applyToolbarMemoryTypeIcon(
 ): void {
   span.title = label
   span.setAttribute('aria-label', label)
+  span.dataset.assetKind = icon === 'bookmark' ? 'bookmark' : 'highlight'
   const next = fns.createToolbarMemoryTypeIconSpan(icon, label)
   span.replaceChildren(...next.childNodes)
 }

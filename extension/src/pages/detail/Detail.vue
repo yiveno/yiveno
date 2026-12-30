@@ -995,7 +995,7 @@ onBeforeUnmount(() => {
         -->
         <article
           v-if="detailSkeletonKind === 'bookmark'"
-          class="detail-article detail-pending detail-pending--bookmark"
+          class="detail-article detail-article--bookmark detail-pending detail-pending--bookmark"
           aria-hidden="true"
         >
           <!-- DEF-23：loading 镜像 ready——标题单行 + 元信息第二行 -->
@@ -1129,7 +1129,10 @@ onBeforeUnmount(() => {
         :description="t('detail_wrong_type_body')"
       />
 
-      <article v-else-if="viewState === 'ready' && bookmark" class="detail-article">
+      <article
+        v-else-if="viewState === 'ready' && bookmark"
+        class="detail-article detail-article--bookmark"
+      >
         <div class="detail-meta-stack">
           <div class="detail-page-row">
             <span class="detail-page" :title="bookmark.payload.title.trim() || undefined">
@@ -1521,7 +1524,7 @@ onBeforeUnmount(() => {
 
 .detail-header-meta__link {
   text-decoration: none;
-  color: var(--accent);
+  color: var(--asset-highlight);
 }
 
 /* 云同步态固定在行末；三态同几何，切换不跳 */
@@ -1641,7 +1644,7 @@ onBeforeUnmount(() => {
 
 .detail-type {
   font-weight: var(--font-weight-semibold);
-  color: var(--accent);
+  color: var(--asset-bookmark);
 }
 
 .detail-type--icon,
@@ -1862,7 +1865,7 @@ onBeforeUnmount(() => {
 }
 
 .detail-tag-chip:hover {
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+  border-color: var(--asset-highlight-border-hover);
   color: var(--on-surface);
 }
 
@@ -1882,7 +1885,7 @@ onBeforeUnmount(() => {
   font-size: inherit;
   font-weight: var(--font-weight-semibold);
   line-height: inherit;
-  color: var(--accent-hover);
+  color: var(--asset-highlight);
   background: transparent;
   cursor: pointer;
 }
@@ -1904,97 +1907,123 @@ onBeforeUnmount(() => {
   color: currentColor;
 }
 
-/* 划重点详情暖纸色阶：页头操作、类型图标与云同步对齐重点本暖纸卡（书签详情不动） */
+/* 书签详情青玉色阶：独立于设置重点色，与书签列表卡同源 --asset-bookmark-* */
+.detail-article--bookmark {
+  --app-icon-button-color: var(--asset-bookmark);
+  --app-icon-button-hover-color: var(--asset-bookmark-hover);
+  --app-icon-button-hover-bg: var(--asset-bookmark-bg-hover);
+  --app-icon-button-active-bg: var(--asset-bookmark-selected-bg);
+  --memory-type-icon-color: var(--asset-bookmark);
+  --detail-note-bg-override: var(--asset-bookmark-note-bg);
+  --detail-note-border-override: var(--asset-bookmark-note-border);
+  --detail-note-muted-override: var(--asset-bookmark-meta-muted);
+  --detail-note-accent-override: var(--asset-bookmark);
+  --detail-note-count-opacity: 1;
+  --detail-note-text-override: var(--asset-bookmark-note-text);
+  --detail-note-line-override: color-mix(in srgb, var(--asset-bookmark) 32%, transparent);
+  --detail-note-control-border-override: var(--asset-bookmark-control-border);
+  --detail-note-border-hover-override: var(--asset-bookmark-border-hover);
+
+  border-color: var(--asset-bookmark-border);
+  background: var(--asset-bookmark-bg);
+  box-shadow: var(--shadow-card-xs-soft);
+}
+
+.detail-article--bookmark .detail-meta,
+.detail-article--bookmark .detail-page {
+  color: var(--asset-bookmark-meta-muted);
+}
+
+.detail-article--bookmark .detail-note {
+  border: 1px solid var(--asset-bookmark-note-border);
+  background: var(--asset-bookmark-note-bg);
+}
+
+.detail-article--bookmark .detail-note-label {
+  color: var(--asset-bookmark-meta-muted);
+}
+
+/* 划重点详情暖纸色阶：页头操作、类型图标与云同步对齐重点本暖纸卡（--asset-highlight-*） */
 .detail-reading--excerpt {
-  --app-icon-button-color: var(--highlight-paper-accent);
-  --app-icon-button-hover-color: var(--highlight-paper-accent-hover);
-  --app-icon-button-hover-bg: var(--highlight-paper-hover);
-  --app-icon-button-active-bg: var(--highlight-paper-selected-bg);
-  --app-icon-button-focus-ring: var(--highlight-paper-focus-ring);
-  --memory-type-icon-color: var(--highlight-paper-accent);
-  --cloud-sync-muted: var(--highlight-paper-meta-muted);
-  --cloud-sync-unsynced: var(--highlight-paper-accent);
+  --app-icon-button-color: var(--asset-highlight);
+  --app-icon-button-hover-color: var(--asset-highlight-hover);
+  --app-icon-button-hover-bg: var(--asset-highlight-bg-hover);
+  --app-icon-button-active-bg: var(--asset-highlight-selected-bg);
+  --memory-type-icon-color: var(--asset-highlight);
+  --cloud-sync-muted: var(--asset-highlight-meta-muted);
+  --cloud-sync-unsynced: var(--asset-highlight);
 }
 
 .detail-reading--excerpt .detail-header-meta {
-  color: var(--highlight-paper-meta-muted);
+  color: var(--asset-highlight-meta-muted);
 }
 
 .detail-reading--excerpt .detail-header-meta__item + .detail-header-meta__item::before {
-  color: var(--highlight-paper-meta-muted);
+  color: var(--asset-highlight-meta-muted);
 }
 
 .detail-reading--excerpt .detail-header-meta__link,
 .detail-reading--excerpt .detail-header-meta .detail-extracted-badge {
-  color: var(--highlight-paper-accent);
+  color: var(--asset-highlight);
 }
 
-.detail-reading--excerpt .detail-header-meta .detail-extracted-badge:focus-visible {
-  outline-color: var(--highlight-paper-focus-ring);
-}
-
-/* 划重点详情暖纸阅读卡：100% 复用 --highlight-paper-* token，与重点本暖纸卡一脉相承 */
+/* 划重点详情暖纸阅读卡：100% 复用 --asset-highlight-* token，与重点本暖纸卡一脉相承 */
 .detail-article--excerpt {
   --detail-excerpt-rail-width: 3px;
   --detail-excerpt-rail-indent: 14px;
   --detail-excerpt-mode-pad: 3px;
   --detail-excerpt-mode-btn-pad-x: 11px;
   --detail-excerpt-mode-btn-radius: 6px;
-  --detail-note-bg-override: var(--highlight-paper-note-bg);
-  --detail-note-border-override: var(--highlight-paper-note-border);
-  --detail-note-muted-override: var(--highlight-paper-meta-muted);
-  --detail-note-accent-override: var(--highlight-paper-accent);
+  --detail-note-bg-override: var(--asset-highlight-note-bg);
+  --detail-note-border-override: var(--asset-highlight-note-border);
+  --detail-note-muted-override: var(--asset-highlight-meta-muted);
+  --detail-note-accent-override: var(--asset-highlight);
   --detail-note-count-opacity: 1;
-  --detail-note-text-override: var(--highlight-paper-note-text);
-  --detail-note-line-override: color-mix(in srgb, var(--highlight-paper-rail) 38%, transparent);
-  --detail-note-control-border-override: var(--highlight-paper-control-border);
-  --detail-note-border-hover-override: var(--highlight-paper-border-hover);
-  --detail-note-focus-ring-override: var(--highlight-paper-focus-ring);
-  --ex-md-surface: var(--highlight-paper-note-bg);
-  --ex-md-border: var(--highlight-paper-note-border);
-  --ex-md-quote-border: var(--highlight-paper-rail);
-  --ex-md-quote-bg: var(--highlight-paper-note-bg);
-  --ex-md-quote-color: var(--highlight-paper-note-text);
-  --ex-md-marker-color: var(--highlight-paper-accent);
-  --ex-md-link-color: var(--highlight-paper-accent);
-  --ex-md-link-hover: var(--highlight-paper-accent-hover);
+  --detail-note-text-override: var(--asset-highlight-note-text);
+  --detail-note-line-override: color-mix(in srgb, var(--asset-highlight-rail) 38%, transparent);
+  --detail-note-control-border-override: var(--asset-highlight-control-border);
+  --detail-note-border-hover-override: var(--asset-highlight-border-hover);
+  --ex-md-surface: var(--asset-highlight-note-bg);
+  --ex-md-border: var(--asset-highlight-note-border);
+  --ex-md-quote-border: var(--asset-highlight-rail);
+  --ex-md-quote-bg: var(--asset-highlight-note-bg);
+  --ex-md-quote-color: var(--asset-highlight-note-text);
+  --ex-md-marker-color: var(--asset-highlight);
+  --ex-md-link-color: var(--asset-highlight);
+  --ex-md-link-hover: var(--asset-highlight-hover);
 
-  border-color: var(--highlight-paper-border);
-  background: var(--highlight-paper-bg);
+  border-color: var(--asset-highlight-border);
+  background: var(--asset-highlight-bg);
   box-shadow: var(--shadow-card-xs-soft);
 }
 
 .detail-article--excerpt .detail-context {
   padding-left: var(--detail-excerpt-rail-indent);
-  color: var(--highlight-paper-meta-muted);
+  color: var(--asset-highlight-meta-muted);
 }
 
 .detail-article--excerpt .detail-excerpt-mode {
   padding: var(--detail-excerpt-mode-pad);
-  border: 1px solid var(--highlight-paper-note-border);
-  background: var(--highlight-paper-note-bg);
+  border: 1px solid var(--asset-highlight-note-border);
+  background: var(--asset-highlight-note-bg);
 }
 
 .detail-article--excerpt .detail-excerpt-mode__btn {
   padding: 0 var(--detail-excerpt-mode-btn-pad-x);
   border: 1px solid transparent;
   border-radius: var(--detail-excerpt-mode-btn-radius);
-  color: var(--highlight-paper-meta-muted);
+  color: var(--asset-highlight-meta-muted);
 }
 
 .detail-article--excerpt .detail-excerpt-mode__btn:hover {
   color: var(--on-surface);
 }
 
-.detail-article--excerpt .detail-excerpt-mode__btn:focus-visible {
-  outline-color: var(--highlight-paper-focus-ring);
-}
-
 .detail-article--excerpt .detail-excerpt-mode__btn[aria-pressed='true'],
 .detail-article--excerpt .detail-excerpt-mode__btn.list-selection-item--selected {
-  border-color: var(--highlight-paper-border);
+  border-color: var(--asset-highlight-border);
   color: var(--on-surface);
-  background: var(--highlight-paper-bg);
+  background: var(--asset-highlight-bg);
   box-shadow: var(--shadow-card-xs);
 }
 
@@ -2002,7 +2031,7 @@ onBeforeUnmount(() => {
 .detail-article--excerpt
   .detail-excerpt-mode__btn.list-selection-item--selected
   .detail-excerpt-mode__icon {
-  color: var(--highlight-paper-accent);
+  color: var(--asset-highlight);
 }
 
 /* 3px 赭黄引文轨只及正文高，不包排版切换条、复制行与批注区 */
@@ -2018,23 +2047,19 @@ onBeforeUnmount(() => {
   left: 0;
   width: var(--detail-excerpt-rail-width);
   border-radius: var(--radius-full);
-  background: var(--highlight-paper-rail);
+  background: var(--asset-highlight-rail);
   content: '';
   pointer-events: none;
 }
 
 .detail-article--excerpt .detail-tag-chip {
-  border-color: var(--highlight-paper-note-border);
-  color: var(--highlight-paper-note-text);
-  background: var(--highlight-paper-note-bg);
+  border-color: var(--asset-highlight-note-border);
+  color: var(--asset-highlight-note-text);
+  background: var(--asset-highlight-note-bg);
 }
 
 .detail-article--excerpt .detail-tag-chip:hover {
-  border-color: var(--highlight-paper-border-hover);
+  border-color: var(--asset-highlight-border-hover);
   color: var(--on-surface);
-}
-
-.detail-article--excerpt .detail-tag-chip:focus-visible {
-  outline-color: var(--highlight-paper-focus-ring);
 }
 </style>

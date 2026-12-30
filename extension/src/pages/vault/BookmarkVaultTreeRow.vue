@@ -375,7 +375,7 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
 }
 
 .tree-folder:hover {
-  background: var(--surface-chrome);
+  background: var(--asset-bookmark-bg-hover);
 }
 
 .tree-row--folder:focus-visible {
@@ -391,7 +391,7 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
   align-items: center;
   width: 18px;
   height: 18px;
-  color: var(--accent);
+  color: var(--asset-bookmark);
 }
 
 /* 仅 icon 本体：收起朝右 / 展开朝下（覆盖全局 0↔180 show-more 约定） */
@@ -410,11 +410,11 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
   align-items: center;
   width: 20px;
   height: 20px;
-  color: var(--accent);
+  color: var(--asset-bookmark);
 }
 
 .tree-icon--folder {
-  color: var(--accent-hover);
+  color: var(--asset-bookmark-hover);
 }
 
 .tree-folder-title {

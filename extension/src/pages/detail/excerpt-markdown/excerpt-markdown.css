@@ -131,12 +131,12 @@
 
 .ex-md-link {
   text-decoration: underline;
-  color: var(--ex-md-link-color, var(--accent));
+  color: var(--ex-md-link-color, var(--asset-highlight));
   text-underline-offset: 2px;
 }
 
 .ex-md-link:hover {
-  color: var(--ex-md-link-hover, var(--accent-hover));
+  color: var(--ex-md-link-hover, var(--asset-highlight-hover));
 }
 
 /* 远程图片：详情排版直接渲染 img；失败/不安全协议回退占位 */
@@ -239,12 +239,12 @@
 .ex-md-remote-img__action {
   font-size: var(--text-meta);
   text-decoration: underline;
-  color: var(--accent);
+  color: var(--ex-md-link-color, var(--asset-highlight));
   text-underline-offset: 2px;
 }
 
 .ex-md-remote-img__action:hover {
-  color: var(--accent-hover);
+  color: var(--ex-md-link-hover, var(--asset-highlight-hover));
 }
 
 .ex-md-remote-img-inline-link {
@@ -340,12 +340,12 @@
 .ex-md-img-ph__action {
   font-size: var(--text-meta);
   text-decoration: underline;
-  color: var(--accent);
+  color: var(--ex-md-link-color, var(--asset-highlight));
   text-underline-offset: 2px;
 }
 
 .ex-md-img-ph__action:hover {
-  color: var(--accent-hover);
+  color: var(--ex-md-link-hover, var(--asset-highlight-hover));
 }
 
 .ex-md-img-ph__btn {
@@ -359,13 +359,13 @@
   font-size: var(--text-meta);
   text-decoration: underline;
   text-underline-offset: 2px;
-  color: var(--accent);
+  color: var(--ex-md-link-color, var(--asset-highlight));
   background: transparent;
   cursor: pointer;
 }
 
 .ex-md-img-ph__btn:hover {
-  color: var(--accent-hover);
+  color: var(--ex-md-link-hover, var(--asset-highlight-hover));
 }
 
 .ex-md-img-ph__btn:disabled {
@@ -388,10 +388,10 @@
 
 .ex-md-img-ph__status-link {
   text-decoration: underline;
-  color: var(--accent);
+  color: var(--ex-md-link-color, var(--asset-highlight));
   text-underline-offset: 2px;
 }
 
 .ex-md-img-ph__status-link:hover {
-  color: var(--accent-hover);
+  color: var(--ex-md-link-hover, var(--asset-highlight-hover));
 }

@@ -158,8 +158,12 @@
 
 .saved-echo-type-icon {
   flex-shrink: 0;
-  color: var(--accent);
+  color: var(--asset-highlight);
   line-height: 0;
+}
+
+.saved-echo-type-icon[data-asset-kind='bookmark'] {
+  color: var(--asset-bookmark);
 }
 
 /* 无回响：完整回收布局；不碰全局 .is-hidden */

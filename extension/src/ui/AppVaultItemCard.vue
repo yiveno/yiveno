@@ -295,51 +295,77 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   background: var(--surface-chrome);
 }
 
+/* 资产身份色变量：书签默认走青玉系，划重点覆写为赭黄系；不引用 --accent */
+.app-vault-item-card--bookmark,
+.app-vault-item-card--bookmark-doc {
+  --card-asset-color: var(--asset-bookmark);
+  --card-asset-hover: var(--asset-bookmark-hover);
+  --card-asset-on: var(--asset-bookmark-on);
+  --card-asset-selected-bg: var(--asset-bookmark-selected-bg);
+  --card-asset-selected-border: var(--asset-bookmark-selected-border);
+  --card-asset-control-border: var(--asset-bookmark-control-border);
+}
+
+.app-vault-item-card--excerpt,
+.app-vault-item-card--highlight-quote {
+  --card-asset-color: var(--asset-highlight);
+  --card-asset-hover: var(--asset-highlight-hover);
+  --card-asset-on: var(--asset-highlight-on);
+  --card-asset-selected-bg: var(--asset-highlight-selected-bg);
+  --card-asset-selected-border: var(--asset-highlight-selected-border);
+  --card-asset-control-border: var(--asset-highlight-control-border);
+}
+
+/* 书签文档卡壳层：青玉身份色阶，彻底独立于设置重点色 */
+.app-vault-item-card--bookmark-doc .app-vault-item-card__body {
+  border-color: var(--asset-bookmark-border);
+  background: var(--asset-bookmark-bg);
+  box-shadow: var(--shadow-card-xs-soft);
+}
+
+.app-vault-item-card--bookmark-doc:hover .app-vault-item-card__body,
+.app-vault-item-card--bookmark-doc.app-vault-item-card--hover-focus .app-vault-item-card__body {
+  border-color: var(--asset-bookmark-border-hover);
+  background: var(--asset-bookmark-bg-hover);
+}
+
 /* 暖纸摘录卡壳层（方案 B 正本：同 scoped 层级覆写，防被基础 --surface / --border 盖掉） */
 .app-vault-item-card--highlight-quote .app-vault-item-card__body {
-  border-color: var(--highlight-paper-border);
-  background: var(--highlight-paper-bg);
+  border-color: var(--asset-highlight-border);
+  background: var(--asset-highlight-bg);
   box-shadow: var(--shadow-card-xs-soft);
 }
 
 .app-vault-item-card--highlight-quote:hover .app-vault-item-card__body,
 .app-vault-item-card--highlight-quote.app-vault-item-card--hover-focus .app-vault-item-card__body {
-  border-color: var(--highlight-paper-border-hover);
-  background: var(--highlight-paper-hover);
+  border-color: var(--asset-highlight-border-hover);
+  background: var(--asset-highlight-bg-hover);
 }
 
-.app-vault-item-card--detail-export.app-vault-item-card--selected .app-vault-item-card__body {
-  border-color: var(--accent);
-  background: var(--surface-accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-
+.app-vault-item-card--detail-export.app-vault-item-card--selected .app-vault-item-card__body,
 .app-vault-item-card--detail-export.app-vault-item-card--selected:hover .app-vault-item-card__body {
-  border-color: var(--accent);
-  background: var(--surface-accent-soft);
+  border-color: var(--card-asset-selected-border, var(--asset-bookmark-selected-border));
+  background: var(--card-asset-selected-bg, var(--asset-bookmark-selected-bg));
+  box-shadow: inset 0 0 0 1px
+    var(--card-asset-selected-border, var(--asset-bookmark-selected-border));
 }
 
-/* 暖纸摘录卡选中态：跟随暖赭纸色阶，不套冷绿书签选中底 */
+/* 暖纸摘录卡选中态：跟随暖赭纸色阶，不套书签选中底 */
 .app-vault-item-card--highlight-quote.app-vault-item-card--selected .app-vault-item-card__body,
 .app-vault-item-card--highlight-quote.app-vault-item-card--selected:hover
   .app-vault-item-card__body {
-  border-color: var(--highlight-paper-selected-border);
-  background: var(--highlight-paper-selected-bg);
-  box-shadow: inset 0 0 0 1px var(--highlight-paper-selected-border);
+  border-color: var(--asset-highlight-selected-border);
+  background: var(--asset-highlight-selected-bg);
+  box-shadow: inset 0 0 0 1px var(--asset-highlight-selected-border);
 }
 
 /*
  * 键盘聚焦主激活钮（或树内 focus-within）时卡片外环可见。
- * 内嵌焦点环：不出 border-box，避免被虚拟列表 overflow:auto 裁切。
+ * 内嵌焦点环：不出 border-box，避免被虚拟列表 overflow:auto 裁切；焦点环归页面重点色体系。
  */
 .app-vault-item-card:has(.app-vault-item-card__activate:focus-visible) .app-vault-item-card__body {
   outline: 2px solid transparent; /* forced-colors：box-shadow 被抑时仍可见 */
   box-shadow: inset 0 0 0 2px var(--focus-ring);
-}
-
-.app-vault-item-card--excerpt:has(.app-vault-item-card__activate:focus-visible)
-  .app-vault-item-card__body {
-  box-shadow: inset 0 0 0 2px var(--highlight-paper-focus-ring);
 }
 
 /*
@@ -357,7 +383,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   box-sizing: border-box;
   width: 14px;
   height: 14px;
-  border: 1.5px solid var(--border-control);
+  border: 1.5px solid var(--card-asset-control-border, var(--asset-bookmark-control-border));
   border-radius: var(--radius-full);
   color: transparent;
   background: var(--surface);
@@ -365,9 +391,9 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
 }
 
 .app-vault-item-card__selected-mark--on {
-  border-color: var(--accent);
-  color: var(--on-accent);
-  background: var(--accent);
+  border-color: var(--card-asset-color, var(--asset-bookmark));
+  color: var(--card-asset-on, var(--asset-bookmark-on));
+  background: var(--card-asset-color, var(--asset-bookmark));
 }
 
 .app-vault-item-card__selected-check {
@@ -383,7 +409,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   flex-shrink: 0;
   justify-content: center;
   align-items: center;
-  color: var(--accent);
+  color: var(--card-asset-color, var(--asset-bookmark));
 }
 
 .app-vault-item-card__title {
@@ -418,9 +444,9 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   right: var(--highlight-action-offset);
   gap: var(--space-3xs);
   padding: var(--space-3xs);
-  border: 1px solid var(--border);
+  border: 1px solid var(--asset-highlight-border);
   border-radius: var(--radius-sm);
-  background: var(--highlight-paper-action-tray-bg);
+  background: var(--asset-highlight-action-tray-bg);
   box-shadow: var(--shadow-card-xs);
 }
 </style>

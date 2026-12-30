@@ -32,8 +32,13 @@
   --type-card-highlight-meta-leading: 1.35;
 }
 
-/* —— 书签：网页文档卡 —— */
+/* —— 书签：网页文档卡（青玉身份色阶） —— */
 .type-card-bookmark-doc {
+  --vault-hit-bg: var(--asset-bookmark-hit-bg);
+  --vault-hit-fg: var(--asset-bookmark-hit-fg);
+  --vault-hit-pad-x: var(--space-3xs);
+  --vault-hit-weight: var(--font-weight-semibold);
+
   display: flex;
   align-items: stretch;
   gap: var(--space-sm);
@@ -68,7 +73,7 @@
   width: var(--type-card-preview-width);
   height: var(--type-card-preview-height);
   border-radius: var(--type-card-preview-radius);
-  background: var(--surface-chrome);
+  background: var(--asset-bookmark-preview-bg);
   overflow: hidden;
 }
 
@@ -85,7 +90,7 @@
   align-items: center;
   width: 100%;
   height: 100%;
-  color: var(--accent);
+  color: var(--asset-bookmark);
 }
 
 .type-card-bookmark-doc--mode-library .type-card-bookmark-doc__main {
@@ -108,7 +113,7 @@
   margin: 0;
   font-size: var(--text-caption);
   line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
+  color: var(--asset-bookmark-meta-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -129,7 +134,7 @@
   margin: 0;
   font-size: var(--text-meta);
   line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
+  color: var(--asset-bookmark-meta-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -140,7 +145,7 @@
   margin: 0;
   font-size: var(--text-meta);
   line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
+  color: var(--asset-bookmark-meta-muted);
   white-space: nowrap;
 }
 
@@ -173,7 +178,7 @@ a.type-card-bookmark-doc__title--link {
 }
 
 a.type-card-bookmark-doc__title--link:hover {
-  color: var(--accent);
+  color: var(--asset-bookmark-hover);
   text-decoration: underline;
 }
 
@@ -193,7 +198,12 @@ a.type-card-bookmark-doc__title--link:hover {
   min-width: 0;
   font-size: var(--text-body);
   line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
+  color: var(--asset-bookmark-meta-muted);
+}
+
+.type-card-bookmark-doc__origin-icon {
+  flex-shrink: 0;
+  color: var(--asset-bookmark);
 }
 
 .type-card-bookmark-doc__origin-domain {
@@ -209,18 +219,18 @@ a.type-card-bookmark-doc__title--link:hover {
   margin: 0;
   font-size: var(--text-body);
   line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
+  color: var(--asset-bookmark-meta-muted);
   white-space: nowrap;
 }
 
 /* —— 划重点：暖纸摘录卡（方案 B · 内容定高、无固定高、无展开入口） —— */
 .type-card-highlight-quote {
-  --vault-hit-bg: var(--highlight-hit-bg);
-  --vault-hit-fg: var(--highlight-hit-fg);
+  --vault-hit-bg: var(--asset-highlight-hit-bg);
+  --vault-hit-fg: var(--asset-highlight-hit-fg);
   --vault-hit-pad-x: var(--space-3xs);
   --vault-hit-weight: var(--font-weight-semibold);
-  --cloud-sync-muted: var(--highlight-paper-meta-muted);
-  --cloud-sync-unsynced: var(--highlight-paper-accent);
+  --cloud-sync-muted: var(--asset-highlight-meta-muted);
+  --cloud-sync-unsynced: var(--asset-highlight);
 
   display: flex;
   flex-direction: column;
@@ -263,7 +273,7 @@ a.type-card-bookmark-doc__title--link:hover {
   font-size: var(--text-caption);
   font-weight: var(--font-weight-semibold);
   line-height: var(--type-card-highlight-meta-leading);
-  color: var(--highlight-paper-meta-muted);
+  color: var(--asset-highlight-meta-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -284,7 +294,7 @@ a.type-card-bookmark-doc__title--link:hover {
   left: 0;
   width: var(--type-card-highlight-rail-width);
   border-radius: var(--radius-full);
-  background: var(--highlight-paper-rail);
+  background: var(--asset-highlight-rail);
   transition: background var(--motion-duration-short) var(--motion-easing-standard);
   content: '';
   pointer-events: none;
@@ -318,10 +328,10 @@ a.type-card-bookmark-doc__title--link:hover {
   gap: var(--type-card-highlight-note-gap);
   min-width: 0;
   padding: var(--type-card-highlight-note-pad-y) var(--type-card-highlight-note-pad-x);
-  border: 1px solid var(--highlight-paper-note-border);
+  border: 1px solid var(--asset-highlight-note-border);
   border-radius: var(--radius-sm);
-  background: var(--highlight-paper-note-bg);
-  color: var(--highlight-paper-note-text);
+  background: var(--asset-highlight-note-bg);
+  color: var(--asset-highlight-note-text);
   font-size: var(--text-meta);
   font-weight: var(--font-weight-regular);
   line-height: var(--type-card-highlight-note-leading);
@@ -329,7 +339,7 @@ a.type-card-bookmark-doc__title--link:hover {
 
 .type-card-highlight-quote__note-icon {
   flex-shrink: 0;
-  color: var(--highlight-paper-accent);
+  color: var(--asset-highlight);
 }
 
 .type-card-highlight-quote__note-text {
@@ -346,7 +356,7 @@ a.type-card-bookmark-doc__title--link:hover {
   font-size: var(--text-highlight-count);
   font-weight: var(--font-weight-medium);
   font-variant-numeric: tabular-nums;
-  color: var(--highlight-paper-accent);
+  color: var(--asset-highlight);
   white-space: nowrap;
 }
 
@@ -359,7 +369,7 @@ a.type-card-bookmark-doc__title--link:hover {
   min-width: 0;
   font-size: var(--text-caption);
   line-height: var(--type-card-highlight-meta-leading);
-  color: var(--highlight-paper-meta-muted);
+  color: var(--asset-highlight-meta-muted);
 }
 
 .type-card-highlight-quote__origin {
@@ -385,7 +395,7 @@ a.type-card-bookmark-doc__title--link:hover {
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  color: var(--highlight-paper-accent);
+  color: var(--asset-highlight);
   opacity: 1;
   transition: opacity var(--motion-duration-fast) var(--motion-easing-standard);
 }
@@ -416,7 +426,7 @@ a.type-card-bookmark-doc__title--link:hover {
   padding-left: var(--type-card-highlight-quote-indent);
   font-size: var(--text-meta);
   line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
+  color: var(--asset-highlight-meta-muted);
 }
 
 .type-card-highlight-quote__secondary-origin {
@@ -432,7 +442,7 @@ a.type-card-bookmark-doc__title--link:hover {
   white-space: nowrap;
 }
 
-/* 多选：图位 / 页脚 icon 原地勾选圆 */
+/* 多选：图位 / 页脚 icon 原地勾选圆（按资产身份着色，不引 --accent） */
 .type-card-select-mark {
   position: absolute;
   inset: 0;
@@ -441,17 +451,17 @@ a.type-card-bookmark-doc__title--link:hover {
   justify-content: center;
   align-items: center;
   box-sizing: border-box;
-  border: 1.5px solid var(--border-control);
+  border: 1.5px solid var(--asset-bookmark-control-border);
   border-radius: var(--radius-full);
   color: transparent;
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  background: color-mix(in srgb, var(--asset-bookmark-bg) 88%, transparent);
   pointer-events: none;
 }
 
 .type-card-select-mark--on {
-  border-color: var(--accent);
-  color: var(--on-accent);
-  background: var(--accent);
+  border-color: var(--asset-bookmark);
+  color: var(--asset-bookmark-on);
+  background: var(--asset-bookmark);
 }
 
 .type-card-select-mark--preview {
@@ -461,8 +471,8 @@ a.type-card-bookmark-doc__title--link:hover {
 .type-card-select-mark--footer-icon {
   position: absolute;
   inset: 0;
-  border-color: var(--highlight-paper-control-border);
-  background: var(--highlight-paper-bg);
+  border-color: var(--asset-highlight-control-border);
+  background: var(--asset-highlight-bg);
   opacity: 0;
   transition:
     opacity var(--motion-duration-fast) var(--motion-easing-standard),
@@ -472,9 +482,9 @@ a.type-card-bookmark-doc__title--link:hover {
 }
 
 .type-card-select-mark--footer-icon.type-card-select-mark--on {
-  border-color: var(--highlight-paper-accent);
-  color: var(--highlight-paper-on-accent);
-  background: var(--highlight-paper-accent);
+  border-color: var(--asset-highlight);
+  color: var(--asset-highlight-on);
+  background: var(--asset-highlight);
 }
 
 .app-vault-item-card--detail-export .type-card-bookmark-doc__preview .app-vault-item-favicon,
@@ -493,13 +503,13 @@ a.type-card-bookmark-doc__title--link:hover {
 /* 暖纸卡选中/勾选态：引文轨与批注槽同步跟随暖赭纸色阶（卡壳底色/边框归属 AppVaultItemCard.vue scoped） */
 .app-vault-item-card--highlight-quote.app-vault-item-card--selected
   .type-card-highlight-quote__quote::before {
-  background: var(--highlight-paper-selected-border);
+  background: var(--asset-highlight-selected-border);
 }
 
 .app-vault-item-card--highlight-quote.app-vault-item-card--selected
   .type-card-highlight-quote__note {
-  border-color: var(--highlight-paper-selected-note-border);
-  background: var(--highlight-paper-selected-note-bg);
+  border-color: var(--asset-highlight-selected-note-border);
+  background: var(--asset-highlight-selected-note-bg);
 }
 
 @media (prefers-reduced-motion: reduce) {

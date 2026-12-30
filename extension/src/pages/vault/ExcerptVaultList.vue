@@ -760,7 +760,7 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
   contain-intrinsic-size: auto 108px;
 }
 
-/* 暖纸摘录卡悬停工具条按钮（preview.html 方案 B 正本：26px 方钮、零位移） */
+/* 暖纸摘录卡悬停工具条按钮（preview.html 方案 B 正本：26px 方钮、零位移，吃赭黄身份色） */
 .excerpt-card-act-btn {
   --excerpt-act-btn-size: 26px;
   --excerpt-act-btn-radius: 6px;
@@ -773,7 +773,7 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
   padding: 0;
   border: none;
   border-radius: var(--excerpt-act-btn-radius);
-  color: var(--accent);
+  color: var(--asset-highlight);
   background: transparent;
   cursor: pointer;
   transition:
@@ -782,12 +782,12 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
 }
 
 .excerpt-card-act-btn:hover {
-  color: var(--accent-hover);
-  background: var(--surface-chrome);
+  color: var(--asset-highlight-hover);
+  background: var(--asset-highlight-bg-hover);
 }
 
 .excerpt-card-act-btn--danger {
-  color: var(--on-surface-muted);
+  color: var(--asset-highlight-meta-muted);
 }
 
 .excerpt-card-act-btn--danger:hover {

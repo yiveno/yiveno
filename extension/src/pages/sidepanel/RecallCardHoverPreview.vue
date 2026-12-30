@@ -203,7 +203,11 @@ const interestDelayStyle = computed(() => ({
   <aside
     :id="previewId"
     class="recall-card-hover-preview"
-    :class="{ 'recall-card-hover-preview--ready': showPreviewContent }"
+    :class="{
+      'recall-card-hover-preview--ready': showPreviewContent,
+      'recall-card-hover-preview--bookmark': card.itemKind === 'bookmark',
+      'recall-card-hover-preview--excerpt': card.itemKind === 'text_excerpt'
+    }"
     :style="{
       ...interestDelayStyle,
       'position-anchor': anchorName
@@ -236,7 +240,12 @@ const interestDelayStyle = computed(() => ({
             loading="lazy"
             decoding="async"
           />
-          <AppIcon v-else :name="kindIcon" :size="MEMORY_TYPE_ICON_SIZE" />
+          <AppIcon
+            v-else
+            class="recall-card-hover-preview__type-icon"
+            :name="kindIcon"
+            :size="MEMORY_TYPE_ICON_SIZE"
+          />
           <p class="recall-card-hover-preview__title">{{ card.title }}</p>
         </div>
         <p v-if="card.excerpt" class="recall-card-hover-preview__excerpt">{{ card.excerpt }}</p>
@@ -283,11 +292,25 @@ const interestDelayStyle = computed(() => ({
   margin-block-start: var(--space-xs);
 }
 
-/* Top Layer（popover）：免写 z-index */
+/* Top Layer（popover）：免写 z-index；按资产类型取身份底/边，不依赖 --accent */
 .recall-card-hover-preview--ready {
-  border: 1px solid var(--border);
-  background: var(--surface-card);
+  border: 1px solid var(--asset-bookmark-border);
+  background: var(--asset-bookmark-bg);
   box-shadow: var(--shadow-ink-sm);
+}
+
+.recall-card-hover-preview--ready.recall-card-hover-preview--excerpt {
+  border-color: var(--asset-highlight-border);
+  background: var(--asset-highlight-bg);
+}
+
+.recall-card-hover-preview__type-icon {
+  flex: 0 0 auto;
+  color: var(--asset-bookmark);
+}
+
+.recall-card-hover-preview--excerpt .recall-card-hover-preview__type-icon {
+  color: var(--asset-highlight);
 }
 
 .recall-card-hover-preview__body {

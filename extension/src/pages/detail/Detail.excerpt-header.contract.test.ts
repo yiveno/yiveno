@@ -63,7 +63,7 @@ describe('Detail 摘录页头改版契约', () => {
 
   it('书签 ready 块仍自含标题元信息，不受摘录页头改版搬迁', () => {
     const bookmarkBlock = vue.match(
-      /<article v-else-if="viewState === 'ready' && bookmark"[\s\S]*?<\/article>/
+      /<article\s+v-else-if="viewState === 'ready' && bookmark"[\s\S]*?<\/article>/
     )?.[0]
     expect(bookmarkBlock).toBeTruthy()
     expect(bookmarkBlock).toContain('detail-meta-stack')
@@ -72,15 +72,20 @@ describe('Detail 摘录页头改版契约', () => {
     expect(bookmarkBlock).not.toContain('detail-article--excerpt')
   })
 
-  it('划重点详情采用暖纸色阶与正文 3px 赭黄引文轨（复用 --highlight-paper-*）', () => {
+  it('划重点与书签详情分别采用赭黄/青玉资产身份色阶（--asset-highlight-* / --asset-bookmark-*）', () => {
     expect(vue).toContain('detail-reading--excerpt')
     expect(vue).toContain('detail-article--excerpt')
+    expect(vue).toContain('detail-article--bookmark')
     expect(vue).toMatch(
-      /\.detail-article--excerpt\s*\{[\s\S]*?border-color:\s*var\(--highlight-paper-border\)[\s\S]*?background:\s*var\(--highlight-paper-bg\)/
+      /\.detail-article--excerpt\s*\{[\s\S]*?border-color:\s*var\(--asset-highlight-border\)[\s\S]*?background:\s*var\(--asset-highlight-bg\)/
     )
     expect(vue).toMatch(
-      /\.detail-article--excerpt\s+\.detail-excerpt-body::before\s*\{[\s\S]*?background:\s*var\(--highlight-paper-rail\)/
+      /\.detail-article--excerpt\s+\.detail-excerpt-body::before\s*\{[\s\S]*?background:\s*var\(--asset-highlight-rail\)/
     )
-    expect(vue).toMatch(/--detail-note-bg-override:\s*var\(--highlight-paper-note-bg\)/)
+    expect(vue).toMatch(/--detail-note-bg-override:\s*var\(--asset-highlight-note-bg\)/)
+    expect(vue).toMatch(
+      /\.detail-article--bookmark\s*\{[\s\S]*?border-color:\s*var\(--asset-bookmark-border\)[\s\S]*?background:\s*var\(--asset-bookmark-bg\)/
+    )
+    expect(vue).toMatch(/--detail-note-bg-override:\s*var\(--asset-bookmark-note-bg\)/)
   })
 })

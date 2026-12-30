@@ -58,7 +58,7 @@
  */
 a.lib-item-title--link {
   text-decoration: none;
-  color: var(--accent);
+  color: var(--card-asset-color, var(--asset-bookmark));
   cursor: pointer;
   pointer-events: auto;
 }
@@ -106,10 +106,10 @@ a.lib-item-title--link:focus-visible {
   min-width: 0;
 }
 
-/* 手动录入占位 icon：几何同 favicon 14px；色吃 accent（批 V6 icon 契约） */
+/* 手动录入占位 icon：几何同 favicon 14px；色吃资产身份色 */
 .lib-item-source-row__manual-icon {
   flex-shrink: 0;
-  color: var(--accent);
+  color: var(--card-asset-color, var(--asset-highlight));
 }
 
 /*
@@ -158,7 +158,7 @@ a.lib-item-title--link:focus-visible {
   gap: var(--space-2xs);
   font-size: var(--text-caption);
   font-weight: var(--font-weight-semibold);
-  color: var(--accent-hover);
+  color: var(--card-asset-hover, var(--asset-bookmark-hover));
 }
 
 .lib-item-flag--button {

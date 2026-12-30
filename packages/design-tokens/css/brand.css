@@ -86,32 +86,50 @@
   --shadow-card-xs-soft:
     0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent),
     0 2px 6px color-mix(in srgb, var(--ink) 3%, transparent);
-  /* ── Highlight 暖纸摘录卡语义色（preview.html 方案 B 正本参数；深色双档由扩展主题层覆写） ── */
-  --highlight-paper-bg: #fbf9f3;
-  --highlight-paper-hover: #f6f1e4;
-  --highlight-paper-border: #e3dac6;
-  --highlight-paper-border-hover: #cbbd9f;
-  --highlight-paper-rail: #c9973b;
-  --highlight-paper-accent: #8a6118;
-  --highlight-paper-accent-hover: #6e4c10;
-  --highlight-paper-note-bg: #f3ede0;
-  --highlight-paper-note-border: #e6dcc6;
-  --highlight-paper-note-text: #3a3326;
-  --highlight-paper-meta-muted: #6c675b;
-  --highlight-paper-action-tray-bg: color-mix(in srgb, #fbf9f3 96%, #ffffff);
-  --highlight-paper-selected-bg: #f4e9cf;
-  --highlight-paper-selected-border: #b88424;
-  --highlight-paper-on-accent: #fdf8ec;
-  --highlight-paper-control-border: #9e8658;
-  --highlight-paper-selected-note-bg: #faf4e6;
-  --highlight-paper-selected-note-border: #dfd0ae;
-  --highlight-paper-focus-ring: color-mix(
-    in srgb,
-    var(--highlight-paper-selected-border) 72%,
-    transparent
-  );
-  --highlight-hit-bg: #f3e4a8;
-  --highlight-hit-fg: #222018;
+  /*
+   * ── 资产身份色（与 --accent 重点色彻底分离；不读 --accent / --surface / --border） ──
+   * 划重点 = 赭黄系（--asset-highlight*，含底/轨/批注衬底/选中/命中派生）；
+   * 书签   = 青玉系（--asset-bookmark*，含底/边框/托盘/批注衬底/选中/命中派生）。
+   * 浅色基准定义于本文件；深色双档由扩展主题层经 light-dark() 覆写。
+   */
+  --asset-highlight: #8a6118;
+  --asset-highlight-hover: #6e4c10;
+  --asset-highlight-on: #fdf8ec;
+  --asset-highlight-bg: #fbf9f3;
+  --asset-highlight-bg-hover: #f6f1e4;
+  --asset-highlight-border: #e3dac6;
+  --asset-highlight-border-hover: #cbbd9f;
+  --asset-highlight-rail: #c9973b;
+  --asset-highlight-note-bg: #f3ede0;
+  --asset-highlight-note-border: #e6dcc6;
+  --asset-highlight-note-text: #3a3326;
+  --asset-highlight-meta-muted: #6c675b;
+  --asset-highlight-action-tray-bg: color-mix(in srgb, #fbf9f3 96%, #ffffff);
+  --asset-highlight-selected-bg: #f4e9cf;
+  --asset-highlight-selected-border: #b88424;
+  --asset-highlight-selected-note-bg: #faf4e6;
+  --asset-highlight-selected-note-border: #dfd0ae;
+  --asset-highlight-control-border: #9e8658;
+  --asset-highlight-hit-bg: #f3e4a8;
+  --asset-highlight-hit-fg: #222018;
+
+  --asset-bookmark: #24665d;
+  --asset-bookmark-hover: #19524a;
+  --asset-bookmark-on: #effaf7;
+  --asset-bookmark-bg: #f4f9f7;
+  --asset-bookmark-bg-hover: #e9f3f0;
+  --asset-bookmark-border: #cfe0da;
+  --asset-bookmark-border-hover: #acc9bf;
+  --asset-bookmark-preview-bg: #e6f1ed;
+  --asset-bookmark-note-bg: #e9f2ef;
+  --asset-bookmark-note-border: #d3e3dd;
+  --asset-bookmark-note-text: #223330;
+  --asset-bookmark-meta-muted: #526965;
+  --asset-bookmark-selected-bg: #e0f0eb;
+  --asset-bookmark-selected-border: #24665d;
+  --asset-bookmark-control-border: #668780;
+  --asset-bookmark-hit-bg: #c9ece3;
+  --asset-bookmark-hit-fg: #162926;
   --shadow-card-sm: 0 1px 3px color-mix(in srgb, var(--ink) 7%, transparent);
   --shadow-menu:
     0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent),
@@ -245,27 +263,27 @@
 
   /*
    * 手动录入暖纸留档卡（preview.html 方案 B 正本参数，与列表卡 B 同语言）：
-   * 衍生色经 color-mix 跟随 --highlight-paper-*（浅/深双档自动同构）。
+   * 衍生色经 color-mix 跟随 --asset-highlight-*（浅/深双档自动同构，不依赖 --accent）。
    */
   --manual-excerpt-rail-idle: color-mix(
     in srgb,
-    var(--highlight-paper-rail) 36%,
-    var(--highlight-paper-border)
+    var(--asset-highlight-rail) 36%,
+    var(--asset-highlight-border)
   );
   --manual-excerpt-chip-bg: color-mix(
     in srgb,
-    var(--highlight-paper-rail) 15%,
-    var(--highlight-paper-bg)
+    var(--asset-highlight-rail) 15%,
+    var(--asset-highlight-bg)
   );
   --manual-excerpt-chip-bg-hover: color-mix(
     in srgb,
-    var(--highlight-paper-rail) 22%,
-    var(--highlight-paper-bg)
+    var(--asset-highlight-rail) 22%,
+    var(--asset-highlight-bg)
   );
   --manual-excerpt-gen-border: color-mix(
     in srgb,
-    var(--highlight-paper-rail) 42%,
-    var(--highlight-paper-border)
+    var(--asset-highlight-rail) 42%,
+    var(--asset-highlight-border)
   );
   --manual-excerpt-rail-width: 3px;
   --manual-excerpt-rail-inset-y: 3px;
