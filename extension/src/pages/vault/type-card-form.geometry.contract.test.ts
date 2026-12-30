@@ -39,6 +39,7 @@ describe('type-card-form-b · library 模式（Vault 暖纸摘录卡）', () => 
   it('无定高契约：Highlight 卡片内容定高，严禁固定高 / 主区定高 / 满高左轨', () => {
     const css = readUi('type-card-form.css')
     const list = readPage('ExcerptVaultList.vue')
+    const card = readUi('AppVaultItemCard.vue')
 
     expect(css).not.toMatch(/--type-card-highlight-card-height/)
     expect(css).not.toMatch(/--type-card-highlight-main-height/)
@@ -48,10 +49,24 @@ describe('type-card-form-b · library 模式（Vault 暖纸摘录卡）', () => 
     expect(css).not.toMatch(/\.type-card-highlight-quote__main\b/)
     expect(css).toMatch(/\.type-card-highlight-quote__body\s*\{[\s\S]*?-webkit-line-clamp:\s*3/)
     expect(css).toMatch(/@container\s+highlight-card\s*\(max-width:\s*380px\)/)
+    // 批注/页脚整行不纵向压缩；原话仍单行省略
+    expect(css).toMatch(
+      /\.type-card-highlight-quote__note\s*\{[\s\S]*?flex-shrink:\s*0[\s\S]*?line-height:/
+    )
+    expect(css).toMatch(
+      /\.type-card-highlight-quote__footer\s*\{[\s\S]*?flex-shrink:\s*0[\s\S]*?line-height:/
+    )
 
-    // 列表仅对书签行固定 stride / fillHeight；Highlight 行由内容定高
+    // 列表仅对书签行固定 stride / fillHeight；Highlight 行由内容定高、禁钉实测内联高
     expect(list).toMatch(/:fill-height="row\.kind === 'bookmark'"/)
     expect(list).toMatch(/if\s*\(row\.kind === 'bookmark'\)\s*\{[\s\S]*?height:/)
+    expect(list).not.toMatch(/height: `\$\{measured\}px`/)
+    expect(card).toMatch(
+      /\.app-vault-item-card--highlight-quote\s+\.app-vault-item-card__content\s*\{[\s\S]*?height:\s*auto/
+    )
+    expect(card).toMatch(
+      /\.app-vault-item-card--highlight-quote\s+\.app-vault-item-card__content\s*>\s*\.lib-item-row--footer\s*\{[\s\S]*?margin-top:\s*0/
+    )
   })
 
   it('结构顺序与赭黄引文轨契约：标题小字在正文上方，引文轨只及正文高', () => {

@@ -1,5 +1,6 @@
 /**
- * 重点本选中几何契约：选中前后卡片高度恒定；虚拟列表缓存/钉高断滚动爆闪反馈环。
+ * 重点本选中几何契约：选中前后卡片高度恒定；虚拟列表实测只喂 spacer，
+ * Highlight DOM 内容定高（不钉内联 height），断滚动爆闪反馈环。
  * @vitest-environment happy-dom
  */
 import { readFileSync } from 'node:fs'
@@ -44,15 +45,19 @@ describe('选中高度几何 · 源码契约', () => {
     )
   })
 
-  it('虚拟列表：实测钉高 + 拒估高回落 + memo 不跟全局 selection revision + overflow-anchor none', () => {
+  it('虚拟列表：Highlight 内容定高不钉内联高 + 拒估高回落 + memo 不跟全局 selection revision + overflow-anchor none', () => {
     const list = readList()
     const core = readCore()
     expect(core).toMatch(/shouldAcceptExcerptMeasuredStride/)
     expect(core).toMatch(/excerptVaultRowContentFingerprint/)
     expect(list).toMatch(/shouldAcceptExcerptMeasuredStride/)
     expect(list).toMatch(/excerptVaultRowContentFingerprint/)
-    expect(list).toMatch(/measuredRowStrides\.value\.get\(row\.id\)/)
-    expect(list).toMatch(/height: `\$\{measured\}px`/)
+    expect(list).toMatch(/measuredRowStrides/)
+    // Highlight 行不写内联固定 height（实测只喂 spacer）；仅书签钉 stride
+    expect(list).toMatch(
+      /function excerptRowStyle[\s\S]*?if\s*\(row\.kind === 'bookmark'\)\s*\{[\s\S]*?height:[\s\S]*?return \{\}/
+    )
+    expect(list).not.toMatch(/height: `\$\{measured\}px`/)
     expect(list).toMatch(/overflow-anchor:\s*none/)
     expect(list).toMatch(/isDetailExportSelected\(row\.id\)/)
     expect(list).not.toMatch(/props\.detailExportSelectionRevision/)

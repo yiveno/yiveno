@@ -395,9 +395,10 @@ a.type-card-bookmark-doc__title--link:hover {
   line-clamp: 3;
 }
 
-/* 最新批注槽：有才显；原话单行截断 + 右侧总数；层级高于来源 */
+/* 最新批注槽：有才显；原话单行省略 + 右侧总数；整行不纵向压缩/裁切 */
 .type-card-highlight-quote__note {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: var(--type-card-highlight-note-gap);
   min-width: 0;
@@ -437,6 +438,7 @@ a.type-card-bookmark-doc__title--link:hover {
 /* 页脚来源时间：紧贴正文/批注下方，不再沉底脱节 */
 .type-card-highlight-quote__footer {
   display: flex;
+  flex-shrink: 0;
   justify-content: space-between;
   align-items: center;
   gap: var(--type-card-highlight-meta-gap);

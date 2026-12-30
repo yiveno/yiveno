@@ -233,6 +233,8 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
 }
 
 .app-vault-item-card--highlight-quote .app-vault-item-card__content {
+  /* 内容高：禁 height:100% 随行壳撑高 / 被钉高行裁切 */
+  height: auto;
   padding: 0;
 }
 
@@ -243,6 +245,11 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   .app-vault-item-card__content
   > .lib-item-row--split:first-of-type {
   min-height: 0;
+}
+
+/* 暖纸卡页脚紧贴批注/正文，禁 margin-top:auto 沉底撑空 */
+.app-vault-item-card--highlight-quote .app-vault-item-card__content > .lib-item-row--footer {
+  margin-top: 0;
 }
 
 .app-vault-item-card__badge {

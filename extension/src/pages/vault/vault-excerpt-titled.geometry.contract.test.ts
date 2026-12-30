@@ -29,7 +29,7 @@ describe('Vault 摘录暖纸卡内容定高几何契约', () => {
     expect(getExcerptVaultRowStride(true)).toBe(100 + BOOKMARK_VAULT_ROW_GAP_PX)
   })
 
-  it('列表：--titled class + TypeCardHighlightQuote；contain-intrinsic 108；尾槽 100', () => {
+  it('列表：--titled class + TypeCardHighlightQuote；contain-intrinsic 108；尾槽 100；卡间仅 padding-bottom gap', () => {
     const vue = read('ExcerptVaultList.vue')
     expect(vue).toMatch(/'excerpt-vault-item--titled':\s*excerptVaultRowUsesTitledHeight\(row\)/)
     expect(vue).toMatch(/TypeCard[\s\S]*?mode="library"/)
@@ -38,6 +38,11 @@ describe('Vault 摘录暖纸卡内容定高几何契约', () => {
       /\.excerpt-vault-item--titled\s*\{[\s\S]*?contain-intrinsic-size:\s*auto\s+108px/
     )
     expect(vue).toMatch(/\.excerpt-vault-tail\s*\{[\s\S]*?min-height:\s*100px/)
+    // 卡间间距统一：仅 padding-bottom = --vault-list-row-gap；Highlight 不钉内联高
+    expect(vue).toMatch(
+      /\.excerpt-vault-item\s*\{[\s\S]*?margin:\s*0[\s\S]*?padding-bottom:\s*var\(--vault-list-row-gap/
+    )
+    expect(vue).not.toMatch(/height: `\$\{measured\}px`/)
   })
 
   it('type-card-form：无固定高、引文区 3 行截断、无展开入口', () => {

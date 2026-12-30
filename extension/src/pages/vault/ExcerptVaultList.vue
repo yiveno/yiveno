@@ -357,16 +357,12 @@ onUnmounted(() => {
 })
 
 /**
- * 书签行恒定 stride；Highlight 一旦有实测即钉死行高，
- * 选中态重绘 / content-visibility 不得改几何（缓存与 DOM 一致）。
+ * 书签行恒定 stride；Highlight 暖纸卡 DOM 由内容定高，不写内联固定高度。
+ * 实测 stride 只喂 spacer / visibleSlice（拒 CV 估高回落），避免钉高 + overflow:hidden 裁批注。
  */
 function excerptRowStyle(row: ExcerptVaultListRow): Record<string, string> {
   if (row.kind === 'bookmark') {
     return { height: `${getExcerptVaultRowStrideForRow(row)}px` }
-  }
-  const measured = measuredRowStrides.value.get(row.id)
-  if (measured !== undefined && measured > 0) {
-    return { height: `${measured}px` }
   }
   return {}
 }
@@ -495,7 +491,6 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
     props.detailExportMode,
     // 只跟本行选中布尔：全局 revision 会逼全部可见行重绘 → RO 改缓存 → 滚动爆闪
     isDetailExportSelected(row.id),
-    measuredRowStrides.value.get(row.id) ?? 0,
     excerptExtractHref(row),
     highlightTermsMemoKey.value
   ]
@@ -804,7 +799,11 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
   box-sizing: border-box;
   min-width: 0;
 
-  /* 与书签树 .tree-row 一致：stride 含 gap，padding 留缝，卡片不填满间距 */
+  /*
+   * 卡间间距统一：stride 含 gap，仅用 padding-bottom 留缝（= --space-xs = 8px），
+   * 禁额外 margin / 行壳 min-height 撑缝。
+   */
+  margin: 0;
   padding-bottom: var(--vault-list-row-gap, var(--space-xs));
   content-visibility: auto;
 
