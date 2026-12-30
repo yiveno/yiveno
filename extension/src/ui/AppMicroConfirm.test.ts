@@ -433,6 +433,7 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
       'pages/settings/SettingsPersonalizationPanel.vue',
       'pages/settings/SettingsSectionPanels.vue',
       'pages/shared/LoginMigrationDialog.vue',
+      'pages/sidepanel/RecallResultCard.vue',
       'pages/vault/ExcerptVaultList.vue',
       'pages/vault/Vault.vue',
       'ui/AppMicroConfirm.vue',
@@ -548,6 +549,7 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
     expect(discoveredCopyFiles).toEqual([
       'pages/detail/Detail.vue',
       'pages/settings/SettingsPersonalizationPanel.vue',
+      'pages/sidepanel/RecallResultCard.vue',
       'pages/vault/ExcerptVaultList.vue',
       'pages/vault/Vault.vue'
     ])
@@ -605,6 +607,134 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
     expect(persSrc).not.toMatch(
       /triggerMicroConfirm\(COPY_INSTRUCTION_CHANNEL,\s*'error',\s*\{[^}]*confetti:\s*true/
     )
+
+    // 5. SidePanel Recall 卡悬停复制（通道 recall:card-copy:<id>）
+    const recallSrc = readFileSync(
+      resolve(EXTENSION_SRC, 'pages/sidepanel/RecallResultCard.vue'),
+      'utf8'
+    )
+    expect(recallSrc).toMatch(
+      /triggerMicroConfirm\(channel,\s*'success',\s*\{[\s\S]*?label:\s*t\('micro_confirm_copied'\)[\s\S]*?confetti:\s*true/
+    )
+    expect(recallSrc).toMatch(
+      /triggerMicroConfirm\(channel,\s*'error',\s*\{[\s\S]*?label:\s*t\('micro_confirm_copy_failed'\)/
+    )
+    expect(recallSrc).not.toMatch(
+      /triggerMicroConfirm\(channel,\s*'error',\s*\{[^}]*confetti:\s*true/
+    )
+  })
+
+  it('slot / icon 模式传 class 与透传属性：无 Extraneous non-props warn 且落到 .mc-stage 根节点', async () => {
+    const vueSrc = readFileSync(resolve(EXTENSION_SRC, 'ui/AppMicroConfirm.vue'), 'utf8')
+    expect(vueSrc).toMatch(
+      /defineOptions\(\{\s*name:\s*'AppMicroConfirm',\s*inheritAttrs:\s*false\s*\}\)/
+    )
+    expect(vueSrc).toMatch(
+      /<span[\s\S]*?ref="stageRef"[\s\S]*?v-bind="\$attrs"[\s\S]*?class="mc-stage"/
+    )
+
+    // 枚举全仓 mode="slot" 调用点，锁无多余布局 class 传参
+    function collectVueFiles(dir: string, out: string[] = []): string[] {
+      for (const ent of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, ent.name)
+        if (ent.isDirectory()) {
+          collectVueFiles(full, out)
+        } else if (ent.name.endsWith('.vue') && !ent.name.includes('.test.')) {
+          out.push(full)
+        }
+      }
+      return out
+    }
+
+    const slotTagRe = /<AppMicroConfirm\b[^>]*\bmode=["']slot["'][^>]*>/g
+    const slotFiles: string[] = []
+    for (const abs of collectVueFiles(EXTENSION_SRC)) {
+      const src = readFileSync(abs, 'utf8')
+      const matches = src.match(slotTagRe)
+      if (!matches) {
+        continue
+      }
+      const rel = relative(EXTENSION_SRC, abs).split('\\').join('/')
+      slotFiles.push(rel)
+      for (const tag of matches) {
+        expect(tag, `${rel}: slot 模式不应传冗余 class`).not.toMatch(/\s:?class=/)
+      }
+    }
+    expect(slotFiles.sort()).toEqual([
+      'pages/detail/DetailNoteFormModal.vue',
+      'pages/detail/DetailNoteTimeline.vue',
+      'pages/settings/SettingsSectionPanels.vue',
+      'ui/AppSwitch.vue'
+    ])
+
+    const timelineSrc = readFileSync(
+      resolve(EXTENSION_SRC, 'pages/detail/DetailNoteTimeline.vue'),
+      'utf8'
+    )
+    expect(timelineSrc).not.toContain('detail-note-edit-mc')
+
+    // 运行时挂载 slot / icon 两种模式并传入 class / style / data-testid，断言零 Vue warn
+    const warnings: string[] = []
+    const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => {
+      warnings.push(args.map(String).join(' '))
+    })
+    const mounted: Array<{ app: App; root: HTMLElement }> = []
+    try {
+      for (const mode of ['slot', 'icon'] as const) {
+        const root = document.createElement('div')
+        document.body.appendChild(root)
+        const channel = `test:attrs-${mode}`
+        const app = createApp({
+          setup() {
+            return () =>
+              h(
+                AppMicroConfirm,
+                {
+                  mode,
+                  channel,
+                  size: '16px',
+                  class: 'custom-host-class',
+                  style: { marginInlineEnd: '4px' },
+                  'data-testid': `mc-${mode}-attrs`
+                },
+                mode === 'icon' ? { default: () => h('span', 'I') } : undefined
+              )
+          }
+        })
+        app.config.warnHandler = msg => {
+          warnings.push(msg)
+        }
+        app.mount(root)
+        mounted.push({ app, root })
+
+        const stage = root.querySelector('.mc-stage') as HTMLElement | null
+        expect(stage, `mode=${mode} 应渲染 .mc-stage`).not.toBeNull()
+        expect(stage?.classList.contains('custom-host-class')).toBe(true)
+        expect(stage?.classList.contains('mc-stage--slot')).toBe(mode === 'slot')
+        expect(stage?.getAttribute('data-testid')).toBe(`mc-${mode}-attrs`)
+        expect(stage?.style.marginInlineEnd).toBe('4px')
+        expect(stage?.style.getPropertyValue('--mc-icon-size')).toBe('16px')
+
+        mockStageRect(stage!)
+        triggerMicroConfirm(channel, 'success', { label: '已保存' })
+        await nextTick()
+        const floatLabel = document.body.querySelector(
+          '[data-testid="mc-float-label"]'
+        ) as HTMLElement | null
+        expect(floatLabel?.textContent?.trim()).toBe('已保存')
+        expect(floatLabel?.classList.contains('custom-host-class')).toBe(false)
+      }
+
+      expect(warnings).toEqual([])
+      expect(warnings.some(msg => msg.includes('Extraneous non-props'))).toBe(false)
+    } finally {
+      for (const item of mounted) {
+        item.app.unmount()
+        item.root.remove()
+      }
+      resetMicroConfirmForTests()
+      consoleWarnSpy.mockRestore()
+    }
   })
 
   it('其他日常操作（开关 / 重命名 / 批注）保持 L1 微确认，不开散花', () => {

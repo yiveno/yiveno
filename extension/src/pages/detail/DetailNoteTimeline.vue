@@ -1402,7 +1402,6 @@ function foldAriaLabel(): string {
                   <div class="detail-note-item-actions">
                     <AppMicroConfirm
                       mode="slot"
-                      class="detail-note-edit-mc"
                       :channel="`detail:note-edit:${entry.id}`"
                       size="16px"
                     />
@@ -1772,10 +1771,6 @@ function foldAriaLabel(): string {
   justify-items: start;
   gap: var(--space-2xs);
   min-width: 0;
-}
-
-.detail-note-edit-mc {
-  flex-shrink: 0;
 }
 
 /*

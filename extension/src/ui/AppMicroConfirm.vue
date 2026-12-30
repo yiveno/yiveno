@@ -23,7 +23,7 @@ import type { AppIconName } from '@/ui/icons/icon-paths'
 import { getMicroConfirmChannel } from '@/ui/use-micro-confirm'
 import '@/ui/micro-confirm.css'
 
-defineOptions({ name: 'AppMicroConfirm' })
+defineOptions({ name: 'AppMicroConfirm', inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
@@ -237,6 +237,7 @@ defineExpose({
 <template>
   <span
     ref="stageRef"
+    v-bind="$attrs"
     class="mc-stage"
     :class="{ 'mc-stage--slot': mode === 'slot' }"
     :style="stageStyle"
