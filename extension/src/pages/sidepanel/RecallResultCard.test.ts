@@ -356,6 +356,20 @@ describe('RecallResultCard 焦点环与内距（排版批）', () => {
     expect(style).toMatch(/\.recall-card-body\s*\{[^}]*margin:\s*0\s+0\s+var\(--space-xs\)/)
     expect(style).toMatch(/\.recall-card-reason\s*\{[^}]*margin:\s*var\(--space-2xs\)\s+0\s+0/)
   })
+
+  it('资产身份色：书签青玉 / 划重点赭黄与列表混排同语言，不引用 --accent 或预设表面变量', () => {
+    const source = readFileSync(RESULT_CARD_VUE_PATH, 'utf8')
+    const styleMatch = source.match(/<style scoped>([\s\S]*?)<\/style>/)
+    const style = styleMatch?.[1] ?? ''
+
+    expect(style).toMatch(
+      /\.recall-card-shell--bookmark\s*\{[\s\S]*?--recall-card-asset:\s*var\(--asset-bookmark\)[\s\S]*?background:\s*var\(--asset-bookmark-bg\)/
+    )
+    expect(style).toMatch(
+      /\.recall-card-shell--excerpt\s*\{[\s\S]*?--recall-card-asset:\s*var\(--asset-highlight\)[\s\S]*?background:\s*var\(--asset-highlight-bg\)/
+    )
+    expect(style).not.toMatch(/var\(\s*--(?:accent|surface-accent-soft|border|surface-card)\b/)
+  })
 })
 
 /**

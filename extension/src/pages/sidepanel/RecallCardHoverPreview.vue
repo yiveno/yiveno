@@ -294,12 +294,22 @@ const interestDelayStyle = computed(() => ({
 
 /* Top Layer（popover）：免写 z-index；按资产类型取身份底/边，不依赖 --accent */
 .recall-card-hover-preview--ready {
+  --recall-preview-shot-bg: var(--asset-bookmark-preview-bg);
+  --recall-preview-shot-border: var(--asset-bookmark-note-border);
+  --recall-preview-meta-muted: var(--asset-bookmark-meta-muted);
+  --recall-preview-note-text: var(--asset-bookmark-note-text);
+
   border: 1px solid var(--asset-bookmark-border);
   background: var(--asset-bookmark-bg);
   box-shadow: var(--shadow-ink-sm);
 }
 
 .recall-card-hover-preview--ready.recall-card-hover-preview--excerpt {
+  --recall-preview-shot-bg: var(--asset-highlight-note-bg);
+  --recall-preview-shot-border: var(--asset-highlight-note-border);
+  --recall-preview-meta-muted: var(--asset-highlight-meta-muted);
+  --recall-preview-note-text: var(--asset-highlight-note-text);
+
   border-color: var(--asset-highlight-border);
   background: var(--asset-highlight-bg);
 }
@@ -325,9 +335,9 @@ const interestDelayStyle = computed(() => ({
   aspect-ratio: 16 / 9;
   width: 100%;
   max-height: 160px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--recall-preview-shot-border, var(--asset-bookmark-note-border));
   border-radius: var(--radius-sm, 6px);
-  background: color-mix(in srgb, var(--on-surface) 6%, var(--surface-2));
+  background: var(--recall-preview-shot-bg, var(--asset-bookmark-preview-bg));
   overflow: hidden;
 }
 
@@ -336,7 +346,7 @@ const interestDelayStyle = computed(() => ({
   width: 100%;
   height: 100%;
   object-fit: contain;
-  background: var(--surface-chrome);
+  background: var(--recall-preview-shot-bg, var(--asset-bookmark-preview-bg));
   vertical-align: top;
 }
 
@@ -376,7 +386,7 @@ const interestDelayStyle = computed(() => ({
   margin: 0;
   font-size: var(--text-caption);
   line-height: 1.45;
-  color: var(--on-surface-muted);
+  color: var(--recall-preview-note-text, var(--asset-bookmark-note-text));
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 5;
@@ -388,7 +398,7 @@ const interestDelayStyle = computed(() => ({
   align-items: baseline;
   gap: var(--space-xs);
   font-size: var(--text-caption);
-  color: var(--on-surface-muted);
+  color: var(--recall-preview-meta-muted, var(--asset-bookmark-meta-muted));
 }
 
 .recall-card-hover-preview__saved {
@@ -400,7 +410,7 @@ const interestDelayStyle = computed(() => ({
   margin: 0;
   font-size: var(--text-caption);
   line-height: 1.4;
-  color: var(--on-surface-muted);
+  color: var(--recall-preview-meta-muted, var(--asset-bookmark-meta-muted));
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

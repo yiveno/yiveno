@@ -265,7 +265,14 @@ defineExpose({
       <p v-if="error" class="gs-recall__error ui-muted-meta" role="alert">{{ error }}</p>
 
       <div v-if="primaryCard" class="gs-recall__results" aria-live="polite">
-        <article class="gs-recall__card gs-recall__card--primary">
+        <article
+          class="gs-recall__card gs-recall__card--primary"
+          :class="
+            primaryCard.itemKind === 'text_excerpt'
+              ? 'gs-recall__card--excerpt'
+              : 'gs-recall__card--bookmark'
+          "
+        >
           <button
             type="button"
             class="gs-recall__card-hit"
@@ -283,7 +290,15 @@ defineExpose({
           </button>
         </article>
 
-        <article v-if="secondaryCard" class="gs-recall__card gs-recall__card--secondary">
+        <article
+          v-if="secondaryCard"
+          class="gs-recall__card gs-recall__card--secondary"
+          :class="
+            secondaryCard.itemKind === 'text_excerpt'
+              ? 'gs-recall__card--excerpt'
+              : 'gs-recall__card--bookmark'
+          "
+        >
           <button
             type="button"
             class="gs-recall__card-hit"
@@ -535,10 +550,29 @@ defineExpose({
 }
 
 .gs-recall__card {
-  border: 1px solid var(--border);
+  --gs-card-bg-hover: var(--asset-bookmark-bg-hover);
+  --gs-card-border-hover: var(--asset-bookmark-border-hover);
+  --gs-card-meta-muted: var(--asset-bookmark-meta-muted);
+  --gs-card-note-text: var(--asset-bookmark-note-text);
+
+  border: 1px solid var(--asset-bookmark-border);
   border-radius: var(--radius-lg);
-  background: var(--surface-card);
+  background: var(--asset-bookmark-bg);
   overflow: hidden;
+}
+
+.gs-recall__card--excerpt {
+  --gs-card-bg-hover: var(--asset-highlight-bg-hover);
+  --gs-card-border-hover: var(--asset-highlight-border-hover);
+  --gs-card-meta-muted: var(--asset-highlight-meta-muted);
+  --gs-card-note-text: var(--asset-highlight-note-text);
+
+  border-color: var(--asset-highlight-border);
+  background: var(--asset-highlight-bg);
+}
+
+.gs-recall__card:hover {
+  border-color: var(--gs-card-border-hover);
 }
 
 .gs-recall__card--secondary {
@@ -560,7 +594,7 @@ defineExpose({
 
 .gs-recall__card-hit:hover,
 .gs-recall__card-hit:focus-visible {
-  background: color-mix(in srgb, var(--on-surface) 4%, transparent);
+  background: var(--gs-card-bg-hover);
 }
 
 .gs-recall__card-hit:focus-visible {
@@ -577,12 +611,19 @@ defineExpose({
 }
 
 .gs-recall__card-host,
-.gs-recall__card-reason,
+.gs-recall__card-reason {
+  margin: 0;
+  font-size: var(--text-caption);
+  line-height: var(--leading-snug);
+  color: var(--gs-card-meta-muted);
+  overflow-wrap: anywhere;
+}
+
 .gs-recall__card-preview {
   margin: 0;
   font-size: var(--text-caption);
   line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
+  color: var(--gs-card-note-text);
   overflow-wrap: anywhere;
 }
 

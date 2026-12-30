@@ -462,9 +462,9 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   position: relative;
   min-width: 0;
   max-width: 100%;
-  border: 1px solid var(--border);
+  border: 1px solid var(--asset-bookmark-border);
   border-radius: var(--radius-lg);
-  background: var(--surface-card);
+  background: var(--asset-bookmark-bg);
 }
 
 /*
@@ -506,6 +506,8 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   --recall-card-selected-border: var(--asset-bookmark-selected-border);
   --recall-card-note-bg: var(--asset-bookmark-note-bg);
   --recall-card-note-border: var(--asset-bookmark-note-border);
+  --recall-card-note-text: var(--asset-bookmark-note-text);
+  --recall-card-meta-muted: var(--asset-bookmark-meta-muted);
   --recall-hit-bg: var(--asset-bookmark-hit-bg);
   --recall-hit-fg: var(--asset-bookmark-hit-fg);
   --vault-hit-bg: var(--asset-bookmark-hit-bg);
@@ -527,6 +529,8 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   --recall-card-selected-border: var(--asset-highlight-selected-border);
   --recall-card-note-bg: var(--asset-highlight-note-bg);
   --recall-card-note-border: var(--asset-highlight-note-border);
+  --recall-card-note-text: var(--asset-highlight-note-text);
+  --recall-card-meta-muted: var(--asset-highlight-meta-muted);
   --recall-hit-bg: var(--asset-highlight-hit-bg);
   --recall-hit-fg: var(--asset-highlight-hit-fg);
   --vault-hit-bg: var(--asset-highlight-hit-bg);
@@ -535,6 +539,16 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   border-color: var(--asset-highlight-border);
   background: var(--asset-highlight-bg);
   box-shadow: var(--shadow-card-xs);
+}
+
+.recall-card-shell--bookmark:hover {
+  border-color: var(--asset-bookmark-border-hover);
+  background: var(--asset-bookmark-bg-hover);
+}
+
+.recall-card-shell--excerpt:hover {
+  border-color: var(--asset-highlight-border-hover);
+  background: var(--asset-highlight-bg-hover);
 }
 
 /*
@@ -556,6 +570,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 }
 
 .recall-card-shell--top:hover {
+  border-color: var(--recall-card-selected-border);
   background: color-mix(in srgb, var(--recall-card-selected-bg) 82%, var(--recall-card-bg-hover));
 }
 
@@ -574,16 +589,6 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 
 .recall-card-shell--hover-preview-focus.recall-card-shell--excerpt {
   box-shadow: var(--shadow-card-xs);
-}
-
-.recall-card-shell--bookmark:hover {
-  border-color: var(--asset-bookmark-border-hover);
-  background: var(--asset-bookmark-bg-hover);
-}
-
-.recall-card-shell--excerpt:hover {
-  border-color: var(--asset-highlight-border-hover);
-  background: var(--asset-highlight-bg-hover);
 }
 
 .recall-card-shell.is-keyboard-selected:hover {
@@ -643,7 +648,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   font-size: var(--text-caption);
   font-weight: var(--font-weight-semibold);
   line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
+  color: var(--recall-card-meta-muted, var(--asset-bookmark-meta-muted));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -668,6 +673,13 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 
 .recall-card--sibling.recall-card--bookmark {
   --recall-card-asset: var(--asset-bookmark);
+  --recall-card-asset-hover: var(--asset-bookmark-hover);
+  --recall-card-bg-hover: var(--asset-bookmark-bg-hover);
+  --recall-card-note-bg: var(--asset-bookmark-note-bg);
+  --recall-card-note-border: var(--asset-bookmark-note-border);
+  --recall-card-note-text: var(--asset-bookmark-note-text);
+  --recall-card-meta-muted: var(--asset-bookmark-meta-muted);
+  --recall-card-selected-border: var(--asset-bookmark-selected-border);
   --recall-hit-bg: var(--asset-bookmark-hit-bg);
   --recall-hit-fg: var(--asset-bookmark-hit-fg);
   --vault-hit-bg: var(--asset-bookmark-hit-bg);
@@ -679,6 +691,13 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 
 .recall-card--sibling.recall-card--excerpt {
   --recall-card-asset: var(--asset-highlight);
+  --recall-card-asset-hover: var(--asset-highlight-hover);
+  --recall-card-bg-hover: var(--asset-highlight-bg-hover);
+  --recall-card-note-bg: var(--asset-highlight-note-bg);
+  --recall-card-note-border: var(--asset-highlight-note-border);
+  --recall-card-note-text: var(--asset-highlight-note-text);
+  --recall-card-meta-muted: var(--asset-highlight-meta-muted);
+  --recall-card-selected-border: var(--asset-highlight-selected-border);
   --recall-hit-bg: var(--asset-highlight-hit-bg);
   --recall-hit-fg: var(--asset-highlight-hit-fg);
   --vault-hit-bg: var(--asset-highlight-hit-bg);
@@ -760,7 +779,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   margin: 0 0 var(--space-2xs);
   font-size: var(--text-meta);
   line-height: var(--leading-snug);
-  color: var(--on-surface);
+  color: var(--recall-card-note-text, var(--asset-bookmark-note-text));
   overflow: hidden;
   -webkit-line-clamp: 2;
   line-clamp: 2;
@@ -786,8 +805,12 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   font-size: var(--text-meta);
   line-height: var(--leading-relaxed);
 
-  /* 与出处 .recall-card-subtitle--provenance 同级 78%，扫读「为何贴合」不糊成灰墙 */
-  color: color-mix(in srgb, var(--on-surface) 78%, var(--on-surface-muted));
+  /* 与出处 .recall-card-subtitle--provenance 同级 78%，吃资产身份次级色 */
+  color: color-mix(
+    in srgb,
+    var(--on-surface) 78%,
+    var(--recall-card-meta-muted, var(--asset-bookmark-meta-muted))
+  );
   overflow: hidden;
   overflow-wrap: anywhere;
   -webkit-line-clamp: 2;
@@ -806,7 +829,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   gap: var(--space-2xs);
   margin: 0;
   font-size: var(--text-caption);
-  color: var(--on-surface-muted);
+  color: var(--recall-card-meta-muted, var(--asset-bookmark-meta-muted));
   overflow-wrap: anywhere;
 }
 
@@ -835,7 +858,11 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   margin: 0;
   font-size: var(--text-meta);
   font-weight: var(--font-weight-medium);
-  color: color-mix(in srgb, var(--on-surface) 78%, var(--on-surface-muted));
+  color: color-mix(
+    in srgb,
+    var(--on-surface) 78%,
+    var(--recall-card-meta-muted, var(--asset-bookmark-meta-muted))
+  );
   overflow: hidden;
 }
 
@@ -858,7 +885,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   margin: var(--space-2xs) 0 0;
   font-size: var(--text-caption);
   line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
+  color: var(--recall-card-meta-muted, var(--asset-bookmark-meta-muted));
 }
 
 .recall-card-saved--inline {

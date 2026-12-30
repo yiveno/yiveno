@@ -6,6 +6,8 @@ import { getMemoryItemDisplay, type RecallMatch } from '@/core/recall/recall-res
 /** Getting Started 页内结果卡（轻量，非 Side Panel 全卡）。 */
 export interface GettingStartedRecallCard {
   id: string
+  /** 资产种类：驱动划重点赭黄 / 书签青玉身份色 */
+  itemKind?: 'bookmark' | 'text_excerpt'
   title: string
   /** 展示用 host 或副标题 */
   host: string
@@ -48,6 +50,7 @@ export function mapGettingStartedRecallCard(
   const preview = display.excerpt?.trim() || display.note?.trim() || undefined
   return {
     id: match.item.id,
+    itemKind: match.item.type === 'text_excerpt' ? 'text_excerpt' : 'bookmark',
     title: display.title,
     host,
     url,
