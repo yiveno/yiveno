@@ -31,8 +31,8 @@ export const MICRO_CONFIRM_ERROR_HOLD_MS = 1500 as const
 
 /** 上浮状态文案参数（Teleport→body 的 fixed 浮层；不写死业务文案，由调用方传 label） */
 export const MICRO_CONFIRM_LABEL_FLOAT_PX = 6 as const
-/** icon 与浮文间距（加大以免遮挡原控件；CSS --mc-label-gap 须同值） */
-export const MICRO_CONFIRM_LABEL_GAP_PX = 12 as const
+/** icon 与浮文间距（正上方留空以免遮挡原控件；CSS --mc-label-gap 须同值） */
+export const MICRO_CONFIRM_LABEL_GAP_PX = 16 as const
 export const MICRO_CONFIRM_LABEL_ENTER_MS = 150 as const
 export const MICRO_CONFIRM_LABEL_EXIT_MS = 150 as const
 /** 视口边缘安全距（近顶翻边 / 左右钳制） */

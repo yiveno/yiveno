@@ -16,9 +16,9 @@
   --mc-draw-easing: var(--motion-easing-emphasized, cubic-bezier(0.16, 1, 0.3, 1));
   --mc-restore-easing: var(--motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
 
-  /* icon 上方浮现状态文案（对齐 micro-confirm.ts：上浮 6px 淡入；与 icon 间距 12px） */
+  /* icon 上方浮现状态文案（对齐 micro-confirm.ts：上浮 6px 淡入；与 icon 间距 16px） */
   --mc-label-float: 6px;
-  --mc-label-gap: 12px;
+  --mc-label-gap: 16px;
   --mc-label-enter-duration: var(--motion-duration-short, 150ms);
   --mc-label-exit-duration: var(--motion-duration-short, 150ms);
 

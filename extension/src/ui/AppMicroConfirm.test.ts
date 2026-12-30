@@ -373,14 +373,14 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
     }
   })
 
-  it('浮现文案 fixed 顶层正上方居中、可传 labelIcon、与 stage 间距 12px', () => {
+  it('浮现文案 fixed 顶层正上方居中、可传 labelIcon、与 stage 间距 16px', () => {
     const css = readFileSync(resolve(EXTENSION_SRC, 'ui/micro-confirm.css'), 'utf8')
     const vue = readFileSync(resolve(EXTENSION_SRC, 'ui/AppMicroConfirm.vue'), 'utf8')
     const core = readFileSync(resolve(EXTENSION_SRC, 'core/feedback/micro-confirm.ts'), 'utf8')
     const hook = readFileSync(resolve(EXTENSION_SRC, 'ui/use-micro-confirm.ts'), 'utf8')
     expect(css).toContain('--mc-label-float: 6px;')
-    expect(css).toContain('--mc-label-gap: 12px;')
-    expect(core).toMatch(/MICRO_CONFIRM_LABEL_GAP_PX\s*=\s*12/)
+    expect(css).toContain('--mc-label-gap: 16px;')
+    expect(core).toMatch(/MICRO_CONFIRM_LABEL_GAP_PX\s*=\s*16/)
     expect(vue).toContain('MICRO_CONFIRM_LABEL_GAP_PX')
     expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?position:\s*fixed/)
     expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?translate\(-50%/)
@@ -433,6 +433,7 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
       'pages/settings/SettingsPersonalizationPanel.vue',
       'pages/settings/SettingsSectionPanels.vue',
       'pages/shared/LoginMigrationDialog.vue',
+      'pages/vault/ExcerptVaultList.vue',
       'pages/vault/Vault.vue',
       'ui/AppMicroConfirm.vue',
       'ui/AppSwitch.vue'
@@ -547,6 +548,7 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
     expect(discoveredCopyFiles).toEqual([
       'pages/detail/Detail.vue',
       'pages/settings/SettingsPersonalizationPanel.vue',
+      'pages/vault/ExcerptVaultList.vue',
       'pages/vault/Vault.vue'
     ])
 
@@ -574,7 +576,22 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
       /triggerMicroConfirm\('vault:batch-copy',\s*'error',\s*\{[^}]*confetti:\s*true/
     )
 
-    // 3. Settings 偏好与了解复制指令
+    // 3. Vault 摘录卡悬停复制（通道 vault:highlight-copy:<id>）
+    const excerptListSrc = readFileSync(
+      resolve(EXTENSION_SRC, 'pages/vault/ExcerptVaultList.vue'),
+      'utf8'
+    )
+    expect(excerptListSrc).toMatch(
+      /triggerMicroConfirm\(channel,\s*'success',\s*\{[\s\S]*?label:\s*t\('micro_confirm_copied'\)[\s\S]*?confetti:\s*true/
+    )
+    expect(excerptListSrc).toMatch(
+      /triggerMicroConfirm\(channel,\s*'error',\s*\{[\s\S]*?label:\s*t\('micro_confirm_copy_failed'\)/
+    )
+    expect(excerptListSrc).not.toMatch(
+      /triggerMicroConfirm\(channel,\s*'error',\s*\{[^}]*confetti:\s*true/
+    )
+
+    // 4. Settings 偏好与了解复制指令
     const persSrc = readFileSync(
       resolve(EXTENSION_SRC, 'pages/settings/SettingsPersonalizationPanel.vue'),
       'utf8'
