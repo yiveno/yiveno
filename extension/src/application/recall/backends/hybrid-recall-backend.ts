@@ -446,12 +446,16 @@ async function finalizeKeywordResult(
       currentTabDomain: pageContext.currentTabDomain
     }
   )
-  matches.sort((a, b) => {
-    if (b.score !== a.score) {
-      return b.score - a.score
-    }
-    return b.item.updatedAt.localeCompare(a.item.updatedAt)
-  })
+  // 约束邻域：base 已按类型代选分层交付；裸 score 重排会打散分层（弱 tag 摘录反弹）。
+  // 非约束 / Omnibox 等仍按 score 稳定二次序（服务 Outcome 对与后续门）。
+  if (!shouldRecallByConstraintNeighborhood(effectiveParsed)) {
+    matches.sort((a, b) => {
+      if (b.score !== a.score) {
+        return b.score - a.score
+      }
+      return b.item.updatedAt.localeCompare(a.item.updatedAt)
+    })
+  }
   // §7.2 P3：本机 Outcome 对软调整（正例须内容佐证）。
   // Omnibox 模式（ADR-007）：单次命中即走，无多轮 Outcome 历史，跳过以省内存 + IDB 读。
   const deliveryCorroboration = corroborationTermsFromParsed(effectiveParsed)

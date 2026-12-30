@@ -286,6 +286,16 @@ function appendTypeSelectionSemanticAlsoPossible(input: {
   return added
 }
 
+/** 纯约束媒体分层：书签 → 媒体实证摘录 → 其它 → 存量弱 tag 摘录。 */
+const PURE_CONSTRAINT_TIER_BOOKMARK = 0
+const PURE_CONSTRAINT_TIER_EMPIRICAL_EXCERPT = 1
+const PURE_CONSTRAINT_TIER_TRAILING = 2
+const PURE_CONSTRAINT_TIER_STALE_TAG_EXCERPT = 3
+
+function withDeliveryOrderTier(match: RecallMatch, tier: number): RecallMatch {
+  return { ...match, deliveryOrderTier: tier }
+}
+
 function orderPureConstraintMediaTypeSelection(
   matches: readonly RecallMatch[],
   typeAnchor: RecallObjectType,
@@ -306,7 +316,7 @@ function orderPureConstraintMediaTypeSelection(
   const trailing: RecallMatch[] = []
   for (const match of matches) {
     if (match.item.type === 'bookmark') {
-      leading.push(match)
+      leading.push(withDeliveryOrderTier(match, PURE_CONSTRAINT_TIER_BOOKMARK))
       continue
     }
     if (
@@ -314,13 +324,13 @@ function orderPureConstraintMediaTypeSelection(
       itemHasExplicitObjectTypeTag(match.item, typeAnchor)
     ) {
       if (memoryItemEmpiricalMediaObjectTypes(match.item).has(typeAnchor)) {
-        empiricalExcerpts.push(match)
+        empiricalExcerpts.push(withDeliveryOrderTier(match, PURE_CONSTRAINT_TIER_EMPIRICAL_EXCERPT))
       } else {
-        staleTagExcerpts.push(match)
+        staleTagExcerpts.push(withDeliveryOrderTier(match, PURE_CONSTRAINT_TIER_STALE_TAG_EXCERPT))
       }
       continue
     }
-    trailing.push(match)
+    trailing.push(withDeliveryOrderTier(match, PURE_CONSTRAINT_TIER_TRAILING))
   }
   return [...leading, ...empiricalExcerpts, ...trailing, ...staleTagExcerpts]
 }
@@ -381,13 +391,22 @@ export function clueExplicitlyContainsDiversityHost(clue: string, host: string):
 
 /**
  * 同分时书签优先于摘录（仅动 top1 之后；top1 不动）。
+ * 池内若已打 deliveryOrderTier（纯约束媒体分层），只在同层内按 score；禁止跨层抬升。
  */
 function preferBookmarkOnEqualScoreKeepTop1(pool: readonly RecallMatch[]): RecallMatch[] {
   if (pool.length <= 1) {
     return [...pool]
   }
   const head = pool[0]!
+  const restHasTier = pool.some(match => match.deliveryOrderTier !== undefined)
   const rest = [...pool.slice(1)].sort((a, b) => {
+    if (restHasTier) {
+      const tierA = a.deliveryOrderTier ?? Number.MAX_SAFE_INTEGER
+      const tierB = b.deliveryOrderTier ?? Number.MAX_SAFE_INTEGER
+      if (tierA !== tierB) {
+        return tierA - tierB
+      }
+    }
     if (b.score !== a.score) {
       return b.score - a.score
     }

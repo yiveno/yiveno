@@ -693,3 +693,141 @@ describe('纠错十四-H1 · 同曲 URL 摘录去重', () => {
     expect(result.topPick?.item.id).toBe(quoteExcerpt.id)
   })
 })
+
+describe('纯约束媒体分层保序（score 重排不得跨层）', () => {
+  const matchSong = (item: MemoryItem) => memoryItemMatchesObjectType(item, 'song')
+  const pureSongOpts = {
+    typeAnchor: 'song' as const,
+    objectTypes: ['song'] as RecallObjectType[],
+    matchesObjectType: matchSong,
+    matchesObjectTypeForHardGate: matchSong,
+    typeHardGateApplied: true as const
+  }
+
+  function deliveredIds(result: ReturnType<typeof buildRecallResult>): string[] {
+    return [result.topPick?.item.id, ...result.alsoPossible.map(m => m.item.id)].filter(
+      (id): id is string => Boolean(id)
+    )
+  }
+
+  it('纯约束 song：高分存量弱 tag 摘录不得排在媒体书签之前', () => {
+    const olderSongBm = createBookmarkMemoryItem({
+      ...baseContext,
+      payload: {
+        title: '温柔 - 五月天',
+        url: 'https://music.example.com/track/wenrou-older'
+      }
+    })
+    olderSongBm.id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1600'
+    olderSongBm.clues.tags = ['song']
+    olderSongBm.updatedAt = '2026-01-01T00:00:00.000Z'
+
+    const newerSongBm = createBookmarkMemoryItem({
+      ...baseContext,
+      payload: {
+        title: '突然好想你 - 五月天',
+        url: 'https://music.example.com/track/turan'
+      }
+    })
+    newerSongBm.id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1601'
+    newerSongBm.clues.tags = ['song']
+    newerSongBm.updatedAt = '2026-06-01T00:00:00.000Z'
+
+    // 新保存、score 更高的存量弱 tag 摘录（无媒体实证正文）
+    const weakTagExcerpt = createTextExcerptMemoryItem({
+      ...baseContext,
+      payload: {
+        selectedText: '今晚心情随笔，想起一些旧事。',
+        sourceUrl: 'https://notes.example.com/diary/breakup-mood',
+        pageTitle: '心情碎碎念',
+        domain: 'notes.example.com'
+      },
+      captureEntry: 'context_menu'
+    })
+    weakTagExcerpt.id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1602'
+    weakTagExcerpt.clues.tags = ['song', 'diary']
+    weakTagExcerpt.clues.summary = 'Personal diary about breakup, not a track page.'
+    weakTagExcerpt.updatedAt = '2026-12-01T00:00:00.000Z'
+
+    const result = buildRecallResult(
+      '前几天听过的歌',
+      [
+        {
+          item: weakTagExcerpt,
+          score: RECALL_TOP_PICK_MIN_SCORE + 30,
+          matchedFields: ['title']
+        },
+        {
+          item: olderSongBm,
+          score: RECALL_TOP_PICK_MIN_SCORE + 8,
+          matchedFields: ['title']
+        },
+        {
+          item: newerSongBm,
+          score: RECALL_TOP_PICK_MIN_SCORE + 12,
+          matchedFields: ['title']
+        }
+      ],
+      pureSongOpts
+    )
+
+    const ids = deliveredIds(result)
+    expect(ids).toContain(olderSongBm.id)
+    expect(ids).toContain(newerSongBm.id)
+    expect(ids).toContain(weakTagExcerpt.id)
+    const firstBookmarkIdx = Math.min(ids.indexOf(olderSongBm.id), ids.indexOf(newerSongBm.id))
+    expect(ids.indexOf(weakTagExcerpt.id)).toBeGreaterThan(firstBookmarkIdx)
+    // 两枚书签均须排在弱 tag 摘录之前（跨层 score 不得抬升摘录）
+    expect(ids.indexOf(olderSongBm.id)).toBeLessThan(ids.indexOf(weakTagExcerpt.id))
+    expect(ids.indexOf(newerSongBm.id)).toBeLessThan(ids.indexOf(weakTagExcerpt.id))
+  })
+
+  it('对偶：非约束路径仍可按 score 重排 rest（高分项可居低分书签前）', () => {
+    const head = createBookmarkMemoryItem({
+      ...baseContext,
+      payload: { title: '主题命中头卡', url: 'https://example.com/head-topic' }
+    })
+    head.id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1610'
+
+    const lowBookmark = createBookmarkMemoryItem({
+      ...baseContext,
+      payload: { title: '主题旁支书签', url: 'https://example.com/side-topic' }
+    })
+    lowBookmark.id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1611'
+
+    const highExcerpt = createTextExcerptMemoryItem({
+      ...baseContext,
+      payload: {
+        selectedText: '主题词密集摘录正文，用于非约束 score 重排对偶。',
+        sourceUrl: 'https://example.com/excerpt-topic',
+        pageTitle: '主题摘录页',
+        domain: 'example.com'
+      },
+      captureEntry: 'context_menu'
+    })
+    highExcerpt.id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1612'
+
+    // 无 typeAnchor / 无 contentTerms：不走纯约束分层，rest 仍按 score 重排
+    const result = buildRecallResult('主题命中', [
+      {
+        item: head,
+        score: RECALL_TOP_PICK_MIN_SCORE + 40,
+        matchedFields: ['title']
+      },
+      {
+        item: lowBookmark,
+        score: RECALL_TOP_PICK_MIN_SCORE + 5,
+        matchedFields: ['title']
+      },
+      {
+        item: highExcerpt,
+        score: RECALL_TOP_PICK_MIN_SCORE + 25,
+        matchedFields: ['textExcerpt']
+      }
+    ])
+
+    const ids = deliveredIds(result)
+    expect(ids[0]).toBe(head.id)
+    expect(ids.indexOf(highExcerpt.id)).toBeLessThan(ids.indexOf(lowBookmark.id))
+  })
+})

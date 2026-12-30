@@ -72,6 +72,11 @@ export interface RecallMatch {
   noteProvenance?: NoteProvenance
   /** 单卡结构化命中与差异证据（判定层只读透出；零排序副作用）。 */
   evidence?: RecallMatchEvidence
+  /**
+   * 纯约束媒体分层序（仅交付池保序；越小越靠前）。
+   * 有此标记时多样性重排只在同层内按 score，禁止跨层抬升。
+   */
+  deliveryOrderTier?: number
 }
 
 /** Recall 结果中同键重复组（代表项外挂）。 */
