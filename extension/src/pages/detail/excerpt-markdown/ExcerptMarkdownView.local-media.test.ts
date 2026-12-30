@@ -252,8 +252,8 @@ describe('ExcerptRemoteImage · 本机优先', () => {
     expect(root.querySelector('img')).toBeNull()
     expect(root.textContent).toContain('Needs a signed-in session to fetch this image')
     const btn = root.querySelector<HTMLButtonElement>('button.ex-md-img-ph__btn')
-    // icon 优先：可见字清空，同源 aria-label / title
-    expect(btn?.textContent?.trim()).toBe('')
+    // block 占位：refresh + 重试文案（行内纯 icon 另测）；同源 aria-label / title
+    expect(btn?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Try again')
     expect(btn?.getAttribute('aria-label')).toBe('Try again')
     expect(btn?.getAttribute('title')).toBe('Try again')
     btn!.click()

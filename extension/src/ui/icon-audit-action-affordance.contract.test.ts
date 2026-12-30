@@ -105,7 +105,7 @@ describe('Icon 审计 · P1 一致化契约', () => {
       /handleExportLocalMemory[\s\S]{0,160}<AppIcon name="download"[\s\S]{0,220}settings_login_migration_export/
     )
     expect(settingsVue).toMatch(
-      /handlePickRestoreBackupFile[\s\S]{0,160}<AppIcon name="upload"[\s\S]{0,220}settings_privacy_restore/
+      /data-testid="settings-restore-backup"[\s\S]{0,120}@click="handlePickRestoreBackupFile"[\s\S]{0,200}'upload'[\s\S]{0,360}settings_privacy_restore/
     )
   })
 

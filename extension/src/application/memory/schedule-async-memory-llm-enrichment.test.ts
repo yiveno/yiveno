@@ -173,9 +173,9 @@ describe('runAsyncMemoryLlmEnrichment', () => {
     const written = (putEnrichmentClues.mock.calls as unknown as MemoryItem[][])[0]?.[0]
     expect(written?.updatedAt).toBe(item.updatedAt)
     expect(written?.clues.summary).toBe('BBC WWII video about Hitler')
-    expect(written?.clues.keywords).toEqual(
-      expect.arrayContaining(['war', 'documentary', 'Hitler'])
-    )
+    // Hitler 属 retired enrichment seed，落库前 scrub；保留非退役关键词
+    expect(written?.clues.keywords).toEqual(expect.arrayContaining(['war', 'documentary']))
+    expect(written?.clues.keywords).not.toEqual(expect.arrayContaining(['Hitler']))
   })
 
   it('LLM 降级时不写回', async () => {

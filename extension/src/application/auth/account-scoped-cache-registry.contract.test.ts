@@ -95,6 +95,8 @@ const GLOBAL_OR_NON_ACCOUNT_KEYS: Readonly<Record<string, string>> = {
   'yiveno:privacy_prefs': '隐私确认偏好（本机；删号路径另清）',
   'yiveno:residual_provenance': '身份残留 provenance（本机）',
   'yiveno:sign_out_remap_notice': '退出回迁提示（一次性 UI）',
+  'yiveno:detail_delete_success_notice':
+    '详情删除成功一次性提示（chrome.storage.session；回重点本消费；非账号桶）',
   'yiveno:pending_vault_purge': '退出/清库半毁脏标记；SW 启动补清',
   'yiveno:signout_remap_marker': '回迁 marker（本机）',
   'yiveno:behavior_history_import': '浏览习惯导入进度（本机）',

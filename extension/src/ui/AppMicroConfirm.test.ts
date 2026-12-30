@@ -436,6 +436,7 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
       'pages/sidepanel/RecallResultCard.vue',
       'pages/vault/ExcerptVaultList.vue',
       'pages/vault/Vault.vue',
+      'ui/AppConfirmModal.vue',
       'ui/AppMicroConfirm.vue',
       'ui/AppSwitch.vue'
     ])

@@ -653,6 +653,11 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     tier: '随改动收敛'
   },
   {
+    from: 'pages/vault/ExcerptVaultList.vue',
+    to: 'infrastructure/browser/active-tab-reader',
+    tier: '随改动收敛'
+  },
+  {
     from: 'pages/vault/Vault.vue',
     to: 'infrastructure/auth/watch-auth-session-storage',
     tier: '随改动收敛'

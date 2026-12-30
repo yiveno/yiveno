@@ -64,8 +64,9 @@ describe('Side Panel 修正批契约（Gemini 看图校准）', () => {
   })
 
   it('P4：「都不是」为 AppButton text 幽灵钮，非 outlined / pill', () => {
+    // 须锚定 opening tag 上的 class，避免从前一个 outlined AppButton 贪婪吞到 dismiss
     const dismissBlock = conversationSource.match(
-      /<AppButton[\s\S]*?class="assistant-turn-dismiss"[\s\S]*?<\/AppButton>/
+      /<AppButton\b(?=[^>]*\bclass="assistant-turn-dismiss")[^>]*>[\s\S]*?<\/AppButton>/
     )
     expect(dismissBlock?.[0]).toBeTruthy()
     expect(dismissBlock?.[0]).toContain('variant="text"')

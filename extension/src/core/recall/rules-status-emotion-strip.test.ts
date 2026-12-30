@@ -56,14 +56,15 @@ const neuro = excerpt({
 })
 const songA = excerpt({
   id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-  title: '晴天',
-  text: '周杰伦 晴天',
+  // R1b：song tag 须词面/媒体实证；裸「晴天」不足以过类型门
+  title: '晴天 song',
+  text: '周杰伦 晴天 song',
   tags: ['song']
 })
 const songB = excerpt({
   id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
-  title: '安静',
-  text: '周杰伦 安静',
+  title: '安静 song',
+  text: '周杰伦 安静 song',
   tags: ['song']
 })
 
