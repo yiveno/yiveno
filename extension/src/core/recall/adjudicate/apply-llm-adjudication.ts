@@ -45,7 +45,7 @@ function appendPriorTailAfterKept(
 /** 类型代选打开时，裁决/契合重排后仍须挡摘录占首。 */
 function withTypeSelectionHeadGuard(prior: RecallResult, ordered: RecallMatch[]): RecallMatch[] {
   const typeAnchor = prior.parsed?.typeAnchor
-  if (!typeAnchor || !shouldApplyTypeHardGate(typeAnchor, prior.clue)) {
+  if (!typeAnchor || !shouldApplyTypeHardGate(typeAnchor, prior.clue, prior.parsed)) {
     return ordered
   }
   return preferNonExcerptTypeSelectionHead(ordered)

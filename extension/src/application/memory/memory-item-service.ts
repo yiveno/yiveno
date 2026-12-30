@@ -438,7 +438,7 @@ export class MemoryItemService {
           const hardGateClue = input.parsed.raw || input.rawClue
           const typeHardGateLocked =
             Boolean(typeAnchor) &&
-            shouldApplyTypeHardGate(typeAnchor!, hardGateClue) &&
+            shouldApplyTypeHardGate(typeAnchor!, hardGateClue, input.parsed) &&
             !merged.some(item => memoryItemMatchesObjectTypeForHardGate(item, typeAnchor!))
           if (keywordProbe.length === 0 && !typeBridgeProbe) {
             logger.info('Memory', 'Recall 候选：倒排预过滤无关键词命中，降级全表扫', {

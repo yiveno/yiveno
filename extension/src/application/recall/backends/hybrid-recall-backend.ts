@@ -507,7 +507,9 @@ async function finalizeKeywordResult(
   // 降级交付门与 Hybrid 主路径同参：typeAnchor 硬门 + 硬门口径类型判定（禁止漏参复活异类）
   const hardGateClue = effectiveParsed.raw || displayClue
   const typeAnchor = effectiveParsed.typeAnchor
-  const applyHardGate = Boolean(typeAnchor && shouldApplyTypeHardGate(typeAnchor, hardGateClue))
+  const applyHardGate = Boolean(
+    typeAnchor && shouldApplyTypeHardGate(typeAnchor, hardGateClue, effectiveParsed)
+  )
   const keywordBuilt = buildRecallResult(displayClue, withConditionBoosts, {
     contentTerms: deliveryCorroboration.contentTerms,
     ...(deliveryCorroboration.bridgeTerms.length > 0
@@ -1375,7 +1377,8 @@ export async function fuseHybridMatches(input: {
   const typeAnchorForSemantic = input.parsed.typeAnchor
   const hardGateClueForSemantic = input.parsed.raw || input.displayClue
   const applyHardGateForSemantic = Boolean(
-    typeAnchorForSemantic && shouldApplyTypeHardGate(typeAnchorForSemantic, hardGateClueForSemantic)
+    typeAnchorForSemantic &&
+    shouldApplyTypeHardGate(typeAnchorForSemantic, hardGateClueForSemantic, input.parsed)
   )
   const typePreferIds =
     applyHardGateForSemantic && typeAnchorForSemantic
@@ -1557,11 +1560,16 @@ export async function fuseHybridMatches(input: {
     memoryItemMatchesObjectType
   )
 
-  // 类型硬门：属性词不得跨类型凑数；空集诚实弃答（不再降级关键词绕过类型）
+  // 类型硬门：属性词不得跨类型凑数；空集诚实弃答；hedged 关硬门
   const typeAnchor = effectiveParsed.typeAnchor
   const hardGateClue = effectiveParsed.raw || input.displayClue
-  const applyHardGate = Boolean(typeAnchor && shouldApplyTypeHardGate(typeAnchor, hardGateClue))
-  afterPairs = filterMatchesByTypeAnchor(afterPairs, typeAnchor, { clue: hardGateClue })
+  const applyHardGate = Boolean(
+    typeAnchor && shouldApplyTypeHardGate(typeAnchor, hardGateClue, effectiveParsed)
+  )
+  afterPairs = filterMatchesByTypeAnchor(afterPairs, typeAnchor, {
+    clue: hardGateClue,
+    parsed: effectiveParsed
+  })
   if (applyHardGate && afterPairs.length === 0) {
     input.trace('info', 'Hybrid：类型硬门空集，诚实弃答', { typeAnchor })
     // 枚举新增：类型硬门空集仍须留可读 hybrid 观测

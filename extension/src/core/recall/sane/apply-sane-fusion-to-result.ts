@@ -130,7 +130,7 @@ export function applySaneFusionToResult(input: {
   // 类型代选：融合重排后仍挡摘录占首（与 A0 交付门同口径）
   const typeAnchor = input.a0Result.parsed?.typeAnchor
   const orderedMatches =
-    typeAnchor && shouldApplyTypeHardGate(typeAnchor, input.a0Result.clue)
+    typeAnchor && shouldApplyTypeHardGate(typeAnchor, input.a0Result.clue, input.a0Result.parsed)
       ? preferNonExcerptTypeSelectionHead(orderedRaw)
       : orderedRaw
 

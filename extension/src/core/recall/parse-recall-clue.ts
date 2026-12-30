@@ -10,6 +10,11 @@ import {
   extractExcludeObjectTypes,
   reconcileObjectTypesWithExclude
 } from '@/core/recall/exclude-object-types'
+import {
+  applyRulesHedgeCertainty,
+  maskHedgeSurfaces,
+  stripHedgeSurfacesFromContentTerms
+} from '@/core/recall/hedged-soft-gate'
 import { normalizeRecallText } from '@/core/recall/keyword-filter'
 import {
   clueHasObjectTypeFormUncertainty,
@@ -509,9 +514,13 @@ export function parseRecallClue(
     ...noteHits.spans
   ]
 
-  // filler → 状态/情绪：后者须在抽 contentTerms 前盖掉，避免「心情很差」整块硬佐证
-  const residue = maskStatusEmotionSurfaces(maskFillerSurfaces(maskSpans(normalized, allSpans)))
-  const rawContentTerms = normalizeRulesContentTerms(extractContentTerms(residue))
+  // filler → 对冲词面 → 状态/情绪：抽 contentTerms 前盖掉，避免「好像/maybe」误触佐证
+  const residue = maskStatusEmotionSurfaces(
+    maskHedgeSurfaces(maskFillerSurfaces(maskSpans(normalized, allSpans)))
+  )
+  const rawContentTerms = normalizeRulesContentTerms(
+    stripHedgeSurfacesFromContentTerms(extractContentTerms(residue))
+  )
 
   const timeLabel = timeHits.values[0]
   let objectTypes = objectHits.values as RecallObjectType[]
@@ -602,7 +611,8 @@ export function parseRecallClue(
     ...(fitContext.length > 0 ? { fitContext } : {})
   }
 
-  return ParsedRecallClueSchema.parse(parsed)
+  // 对冲词面 → certainty hedge（与 LLM 路径同账本；消费侧软门读此标记）
+  return applyRulesHedgeCertainty(raw, ParsedRecallClueSchema.parse(parsed))
 }
 
 /** 线索明示 bookmark(s)/bookmarked 时补上 objectType（行为长句可能先占满 span）。 */

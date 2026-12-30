@@ -49,6 +49,7 @@ import {
   clueExcludesObjectType,
   filterMatchesByExcludeObjectTypes
 } from '@/core/recall/exclude-object-types'
+import { isObjectTypeHedged, isTimeRangeHedged } from '@/core/recall/hedged-soft-gate'
 import { hasRecallTopicAnchor, withRecallTopic } from '@/core/recall/recall-topic'
 import { mergeTopicLookupWithKeywordMatches, topicLookup } from '@/core/recall/topic-lookup'
 import type { TopicDescriptor } from '@/core/recall/parse-recall-clue-types'
@@ -329,11 +330,14 @@ export function resolveEffectiveTimeConfidence(
   return timeConfidenceForRelativeLabel(range.label)
 }
 
-/** 是否应对命中列表做时间硬排除。 */
+/** 是否应对命中列表做时间硬排除。hedged → 永不硬筛（软加分见 applyParsedClueScoreBoosts）。 */
 export function shouldHardFilterByTime(
   parsed: ParsedRecallClue,
   range: RecallTimeRange | undefined = parsed.timeRange
 ): boolean {
+  if (isTimeRangeHedged(parsed)) {
+    return false
+  }
   return resolveEffectiveTimeConfidence(parsed, range) === 'high'
 }
 
@@ -430,8 +434,17 @@ const STRONG_VIDEO_CLUE_PATTERN =
  * - article：硬门（证据含无冲突 tag 的摘录/书签载体）
  * - video：仅强表面硬门（clip 口语不硬切，避免误杀摘录）
  * - quote/page/bookmark：易与资产 kind / excerpt 词面混淆 → 仅软排
+ * - certainty.objectTypes[type]=hedge：关硬门（软加分保留）
  */
-export function shouldApplyTypeHardGate(typeAnchor: RecallObjectType, clue: string): boolean {
+export function shouldApplyTypeHardGate(
+  typeAnchor: RecallObjectType,
+  clue: string,
+  parsed?: ParsedRecallClue
+): boolean {
+  // 对冲类型：不得硬淘汰（excludeObjectTypes 硬排除仍另走）
+  if (parsed && isObjectTypeHedged(parsed, typeAnchor)) {
+    return false
+  }
   // 否定+类型：对被排除类型不开硬门（防「不要视频」反转成 video 硬门）
   if (clueExcludesObjectType(clue, typeAnchor)) {
     return false
@@ -530,12 +543,12 @@ export function memoryItemMatchesObjectTypeForHardGate(
 export function filterMatchesByTypeAnchor(
   matches: readonly RecallMatch[],
   typeAnchor: RecallObjectType | undefined,
-  options: { clue?: string } = {}
+  options: { clue?: string; parsed?: ParsedRecallClue } = {}
 ): RecallMatch[] {
   if (!typeAnchor) {
     return [...matches]
   }
-  if (!shouldApplyTypeHardGate(typeAnchor, options.clue ?? '')) {
+  if (!shouldApplyTypeHardGate(typeAnchor, options.clue ?? '', options.parsed)) {
     return [...matches]
   }
   return matches.filter(match => memoryItemMatchesObjectTypeForHardGate(match.item, typeAnchor))
@@ -559,8 +572,11 @@ export function shouldRecallByConstraintNeighborhood(parsed: ParsedRecallClue): 
   const hasType = Boolean(parsed.objectTypes && parsed.objectTypes.length > 0)
   const hasRecentSaved = Boolean(parsed.behaviorHints?.includes('recently_saved'))
   const hasTime = Boolean(parsed.timeRange)
-  // 纯低置信时间 + 无类型 + 无刚存 → 不进约束邻域（「上次那个」假 top_pick 止血）
+  // 纯低置信/对冲时间 + 无类型 + 无刚存 → 不进约束邻域（「上次那个」/「好像上周」假 top_pick 止血）
   if (hasTime && !hasType && !hasRecentSaved) {
+    if (isTimeRangeHedged(parsed)) {
+      return false
+    }
     const confidence = resolveEffectiveTimeConfidence(parsed, parsed.timeRange)
     if (confidence !== 'high') {
       return false
@@ -606,16 +622,18 @@ function getConstraintFilteredPool(
 ): MemoryItem[] {
   const range = effectiveParsedTimeRange(parsed, nowMs)
   const types = parsed.objectTypes
-  const timeConfidence = resolveEffectiveTimeConfidence(parsed, range)
 
   let pool = items
   if (types && types.length > 0) {
-    // 与交付类型硬门同口径（article 认载体；不依赖摘录正文 enrichment 打标）
-    pool = pool.filter(item =>
-      types.some(type => memoryItemMatchesObjectTypeForHardGate(item, type))
-    )
+    // hedged 类型不硬筛；仅 firm 类型参与硬门
+    const firmTypes = types.filter(type => !isObjectTypeHedged(parsed, type))
+    if (firmTypes.length > 0) {
+      pool = pool.filter(item =>
+        firmTypes.some(type => memoryItemMatchesObjectTypeForHardGate(item, type))
+      )
+    }
   }
-  if (range && timeConfidence === 'high') {
+  if (range && shouldHardFilterByTime(parsed, range)) {
     pool = pool.filter(item => memoryItemInTimeRange(item, range))
   }
   return pool
@@ -633,15 +651,18 @@ export function recallMatchesByConstraintNeighborhood(
   const range = effectiveParsedTimeRange(parsed, nowMs)
   const types = parsed.objectTypes
   const timeConfidence = resolveEffectiveTimeConfidence(parsed, range)
+  const softTimeRank = Boolean(range) && (timeConfidence === 'low' || isTimeRangeHedged(parsed))
+  const hedgedTypes = (types ?? []).filter(type => isObjectTypeHedged(parsed, type))
+  const firmTypes = (types ?? []).filter(type => !isObjectTypeHedged(parsed, type))
 
   let pool = items
-  if (types && types.length > 0) {
-    // 与交付类型硬门同口径（article 认载体；不依赖摘录正文 enrichment 打标）
+  if (firmTypes.length > 0) {
+    // 与交付类型硬门同口径；hedged 类型不参与硬筛
     pool = pool.filter(item =>
-      types.some(type => memoryItemMatchesObjectTypeForHardGate(item, type))
+      firmTypes.some(type => memoryItemMatchesObjectTypeForHardGate(item, type))
     )
   }
-  if (range && timeConfidence === 'high') {
+  if (range && shouldHardFilterByTime(parsed, range)) {
     pool = pool.filter(item => memoryItemInTimeRange(item, range))
   }
 
@@ -650,7 +671,20 @@ export function recallMatchesByConstraintNeighborhood(
   }
 
   const ranked = pool.toSorted((left, right) => {
-    if (range && timeConfidence === 'low') {
+    if (hedgedTypes.length > 0) {
+      const leftType = hedgedTypes.some(type => memoryItemMatchesObjectTypeForHardGate(left, type))
+        ? 1
+        : 0
+      const rightType = hedgedTypes.some(type =>
+        memoryItemMatchesObjectTypeForHardGate(right, type)
+      )
+        ? 1
+        : 0
+      if (rightType !== leftType) {
+        return rightType - leftType
+      }
+    }
+    if (range && softTimeRank) {
       const leftIn = memoryItemInTimeRange(left, range) ? 1 : 0
       const rightIn = memoryItemInTimeRange(right, range) ? 1 : 0
       if (rightIn !== leftIn) {
@@ -665,7 +699,7 @@ export function recallMatchesByConstraintNeighborhood(
     const ageGapDays = Math.max(0, (newestMs - itemCreatedMs(item)) / (24 * 60 * 60 * 1000))
     // 最新 = Top Pick 门槛；越旧分越低，仍可进 Also Possible
     let score = Math.max(1, RECALL_TOP_PICK_MIN_SCORE - index - Math.floor(ageGapDays))
-    if (range && timeConfidence === 'low' && !memoryItemInTimeRange(item, range)) {
+    if (range && softTimeRank && !memoryItemInTimeRange(item, range)) {
       score = Math.max(1, score - CONSTRAINT_OUT_OF_RANGE_SCORE_PENALTY)
     }
     return {
@@ -724,10 +758,12 @@ export function applyParsedClueScoreBoosts(
     }
   }
 
+  // low 置信或 hedged：窗内软加分（hedged 不硬筛，命中仍靠前）
   const softTimeRange = parsed.timeRange
   if (
     softTimeRange &&
-    resolveEffectiveTimeConfidence(parsed, softTimeRange) === 'low' &&
+    (resolveEffectiveTimeConfidence(parsed, softTimeRange) === 'low' ||
+      isTimeRangeHedged(parsed)) &&
     memoryItemInTimeRange(match.item, softTimeRange)
   ) {
     boost += RECALL_ORCHESTRATION_TIME_SOFT_IN_RANGE_BOOST
@@ -833,7 +869,7 @@ function buildConstraintDeliveryOptions(
 } {
   const typeAnchor = parsed.typeAnchor
   const applyHardGate = Boolean(
-    typeAnchor && shouldApplyTypeHardGate(typeAnchor, parsed.raw || rawClue)
+    typeAnchor && shouldApplyTypeHardGate(typeAnchor, parsed.raw || rawClue, parsed)
   )
   return {
     ...(typeAnchor ? { typeAnchor } : {}),
@@ -931,9 +967,10 @@ export function recallByKeywordWithParsedClue(
 
     // 类型/时间约束邻域空池 → 诚实弃答（禁止缺 emptyKind；与类型硬门空集同口径）
     if (constraintMatches.length === 0 && constraintPool.length === 0) {
-      const hasTypeConstraint = Boolean(parsed.objectTypes && parsed.objectTypes.length > 0)
+      const firmTypes = (parsed.objectTypes ?? []).filter(type => !isObjectTypeHedged(parsed, type))
+      const hasTypeConstraint = firmTypes.length > 0
       const range = effectiveParsedTimeRange(parsed, nowMs)
-      const hasHardTime = Boolean(range) && resolveEffectiveTimeConfidence(parsed, range) === 'high'
+      const hasHardTime = Boolean(range) && shouldHardFilterByTime(parsed, range)
       if (hasTypeConstraint || hasHardTime) {
         return injectTopic(
           {
@@ -1041,13 +1078,14 @@ export function recallByKeywordWithParsedClue(
     ? matches.map(match => applyParsedClueScoreBoosts(match, effectiveParsed, nowMs))
     : matches
 
-  // 类型硬门：属性词弱匹配不得跨类型凑数；空集 → 诚实 no_match
+  // 类型硬门：属性词弱匹配不得跨类型凑数；空集 → 诚实 no_match；hedged 关硬门
   const typeAnchor = effectiveParsed.typeAnchor ?? parsed.typeAnchor
   const applyHardGate = Boolean(
-    typeAnchor && shouldApplyTypeHardGate(typeAnchor, effectiveParsed.raw || raw)
+    typeAnchor && shouldApplyTypeHardGate(typeAnchor, effectiveParsed.raw || raw, effectiveParsed)
   )
   rescored = filterMatchesByTypeAnchor(rescored, typeAnchor, {
-    clue: effectiveParsed.raw || raw
+    clue: effectiveParsed.raw || raw,
+    parsed: effectiveParsed
   })
 
   if (applyHardGate && rescored.length === 0) {
