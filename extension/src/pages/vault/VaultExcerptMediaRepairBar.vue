@@ -345,15 +345,17 @@ watch(showContent, () => {
         size="var(--text-body)"
         :aria-label="t('vault_excerpt_media_repair_progress_aria')"
       />
-      <AppIconButton
+      <AppButton
         type="button"
+        variant="outlined"
         data-testid="vault-excerpt-media-repair-cancel"
         :title="t('vault_excerpt_media_repair_cancel')"
         :aria-label="t('vault_excerpt_media_repair_cancel')"
         @click="handleCancelClick"
       >
-        <AppIcon name="close" size="18px" />
-      </AppIconButton>
+        <AppIcon name="square" size="16px" />
+        <span>{{ t('vault_excerpt_media_repair_cancel') }}</span>
+      </AppButton>
     </div>
 
     <div

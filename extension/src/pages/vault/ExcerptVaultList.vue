@@ -20,7 +20,7 @@ import {
 import { resolveBookmarkVaultVisibleSlice } from '@/core/memory/bookmark-vault-virtual-list'
 import { isOpenableExternalSourceUrl } from '@/infrastructure/browser/active-tab-reader'
 import { t } from '@/infrastructure/i18n/t'
-import AppIconButton from '@/ui/AppIconButton.vue'
+import AppButton from '@/ui/AppButton.vue'
 import AppMicroConfirm from '@/ui/AppMicroConfirm.vue'
 import AppScrollJump from '@/ui/AppScrollJump.vue'
 import AppSkeleton from '@/ui/AppSkeleton.vue'
@@ -686,14 +686,16 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
         </template>
         <div v-else-if="loadingMoreError" class="excerpt-vault-load-more-error" role="alert">
           <p class="excerpt-vault-load-status">{{ loadingMoreError }}</p>
-          <AppIconButton
+          <AppButton
             type="button"
+            variant="outlined"
             :title="t('vault_retry')"
             :aria-label="t('vault_retry')"
             @click="emit('loadMore')"
           >
-            <AppIcon name="refresh" size="20px" />
-          </AppIconButton>
+            <AppIcon name="refresh" size="18px" />
+            <span>{{ t('vault_retry') }}</span>
+          </AppButton>
         </div>
         <p
           v-else-if="showEndNote"

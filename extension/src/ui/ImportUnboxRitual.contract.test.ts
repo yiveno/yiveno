@@ -284,10 +284,10 @@ describe('ImportUnboxRitual 契约', () => {
     expect(shelfBrand!).not.toContain('shelfTitle')
     expect(shelfBrand!).not.toContain('shelfCounter')
 
-    // 2) 底栏状态纯文案；撤销 AppIconButton + aria/title；左右 padding
+    // 2) 底栏状态纯文案；撤销 outlined AppButton（icon + 文案）+ aria/title；左右 padding
     expect(vue).toContain('import-unbox-ritual__status')
-    expect(vue).toContain('AppIconButton')
-    expect(vue).toContain('import-unbox-ritual__undo-icon')
+    expect(vue).toContain('AppButton')
+    expect(vue).toContain('import-unbox-ritual__undo-action')
     expect(vue).toContain(':title="labels.undo"')
     expect(vue).toContain(':aria-label="labels.undo"')
     expect(vue).not.toContain('import-unbox-ritual__count-btn')
@@ -360,7 +360,7 @@ describe('ImportUnboxRitual 契约', () => {
     const actionsStyle = vue.match(/\.import-unbox-ritual__actions\s*\{([\s\S]*?)\}/)?.[1]
     expect(actionsStyle!).toMatch(/align-items:\s*center/)
     expect(actionsStyle!).toContain('min-height: var(--iur-chrome-row)')
-    expect(vue).toContain('--app-icon-button-size: var(--iur-chrome-row)')
+    expect(vue).toContain('min-height: var(--iur-chrome-row)')
     // 标题前状态点：成功绿 / 有失败红 / 进行中中性；与标题同行居中
     expect(vue).toContain('titleDotTone')
     expect(vue).toContain('import-unbox-ritual__dot--ok')

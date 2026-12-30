@@ -1019,14 +1019,17 @@ const understandingSkeletonShowExpired = computed(
 
     <div v-if="loadState === 'error'" class="settings-card-stack">
       <p class="settings-error" role="alert">{{ t('settings_personalization_load_error') }}</p>
-      <AppIconButton
+      <AppButton
         type="button"
+        variant="outlined"
+        class="settings-retry-btn"
         :title="t('action_retry')"
         :aria-label="t('action_retry')"
         @click="reload"
       >
         <AppIcon name="refresh" size="18px" />
-      </AppIconButton>
+        <span>{{ t('action_retry') }}</span>
+      </AppButton>
     </div>
 
     <div class="settings-card-stack" :aria-busy="loadState === 'loading'">
@@ -1386,16 +1389,18 @@ const understandingSkeletonShowExpired = computed(
                 :hint="t('settings_personalization_clear_all_hint')"
               >
                 <template #value>
-                  <AppIconButton
+                  <AppButton
                     v-if="!clearAllConfirm"
                     type="button"
+                    variant="outlined"
                     tone="danger"
                     :title="t('settings_personalization_clear_all_btn')"
                     :aria-label="t('settings_personalization_clear_all_btn')"
                     @click="clearAllConfirm = true"
                   >
                     <AppIcon name="delete" size="18px" />
-                  </AppIconButton>
+                    <span>{{ t('settings_personalization_clear_all_btn') }}</span>
+                  </AppButton>
                   <AppButtonGroup v-else justify="end">
                     <AppButton type="button" variant="text" @click="clearAllConfirm = false">
                       {{ t('common_cancel') }}

@@ -348,13 +348,17 @@ fns.applyToolbarMemoryTypeIcon = function applyToolbarMemoryTypeIcon(
   span.replaceChildren(...next.childNodes)
 }
 
-/** 更新纯 icon 钮无障碍名；禁止 textContent 冲掉 SVG。 */
+/** 更新工具条图标钮无障碍名（带 .saved-undo-label 时同步可见短文案，不冲掉 SVG）。 */
 fns.setToolbarIconButtonLabel = function setToolbarIconButtonLabel(
   button: HTMLButtonElement,
   label: string
 ): void {
   button.title = label
   button.setAttribute('aria-label', label)
+  const labelEl = button.querySelector<HTMLElement>('.saved-undo-label')
+  if (labelEl) {
+    labelEl.textContent = label
+  }
 }
 
 /** 划词主条动作：可见图标 + title/aria-label；aria 随动作 id 不变。 */

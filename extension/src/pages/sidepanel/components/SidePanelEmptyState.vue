@@ -2,7 +2,6 @@
 import AppButton from '@/ui/AppButton.vue'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppEmptyState from '@/ui/AppEmptyState.vue'
-import AppIconButton from '@/ui/AppIconButton.vue'
 import AppLinearProgress from '@/ui/AppLinearProgress.vue'
 import AppSpinner from '@/ui/AppSpinner.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
@@ -60,14 +59,16 @@ void props
         :description="t('popup_vault_probe_failed_body')"
       >
         <template #action>
-          <AppIconButton
+          <AppButton
             type="button"
+            variant="outlined"
             :title="t('action_retry')"
             :aria-label="t('action_retry')"
             @click="emit('probeMemoryVault')"
           >
             <AppIcon name="refresh" size="18px" />
-          </AppIconButton>
+            <span>{{ t('action_retry') }}</span>
+          </AppButton>
         </template>
       </AppEmptyState>
       <!-- unknown：与瘦身邀请同高一行占位，禁猜欢迎语 / 提前挂 CTA -->
@@ -170,16 +171,18 @@ void props
           "
           #action
         >
-          <AppIconButton
+          <AppButton
             v-if="idleEmptyDisplay.showRetry"
             type="button"
+            variant="outlined"
             :disabled="cloudPullRetryBusy"
             :title="t('action_retry')"
             :aria-label="t('action_retry')"
             @click="emit('retryCloudPull')"
           >
             <AppIcon name="refresh" size="18px" />
-          </AppIconButton>
+            <span>{{ t('action_retry') }}</span>
+          </AppButton>
           <AppButtonGroup v-else-if="showEmptyImportCta || showEmptyBookmarkSettingsCta">
             <AppButton
               type="button"

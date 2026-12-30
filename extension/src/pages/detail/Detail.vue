@@ -30,13 +30,16 @@ import { resolveTextExcerptSource } from '@/core/memory/text-excerpt-source'
 import { getUILanguage, t } from '@/infrastructure/i18n/t'
 import { tMemoryError } from '@/infrastructure/i18n/memory-error'
 import {
+  callBackground,
   deleteMemoryItem,
   getMemoryItem,
   listAutoExtractIndex,
+  listMemoryItems,
   listNoteEntries,
   recordMemoryOpen,
   updateMemoryTitle
 } from '@/infrastructure/messaging/background-client'
+import type { GetBookmarkVaultTreeResponse } from '@/core/messaging/import-messages'
 import { formatNoteTimelineCreatedAt } from '@/pages/detail/format-note-timeline-created-at'
 import { isNoteEntryAlive } from '@/core/memory/note-entry'
 import { isOpenableExternalSourceUrl } from '@/infrastructure/browser/active-tab-reader'
@@ -48,6 +51,8 @@ import { writeDetailDeleteSuccessNotice } from '@/infrastructure/storage/detail-
 import { formatRelativeTime } from '@/core/i18n/format-relative-time'
 import { resolveMemoryCloudSyncVisualState } from '@/core/memory/memory-cloud-sync-visual'
 import AppPageHeader from '@/ui/AppPageHeader.vue'
+import AppVaultItemFavicon from '@/ui/AppVaultItemFavicon.vue'
+import { useBookmarkOgPreviewCard } from '@/ui/use-bookmark-og-preview-card'
 import {
   handlePageHeaderOpenProbeConsole,
   handlePageHeaderSignIn
@@ -62,6 +67,13 @@ import MemoryCloudSyncIcon from '@/ui/MemoryCloudSyncIcon.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import { detectMarkdown } from '@/core/excerpt-format/detect-markdown'
 import { buildDetailBookmarkOpenTraceLabel } from '@/pages/detail/detail-bookmark-open-trace'
+import {
+  formatBookmarkDisplayUrl,
+  resolveBookmarkFolderPath,
+  resolveBookmarkSummaryDisplay,
+  selectSameSiteBookmarks,
+  type SameSiteBookmarkEntry
+} from '@/pages/detail/detail-bookmark-context'
 import {
   resolveDetailCaptureKindLabelKey,
   shouldShowDetailMetaUpdatedAt
@@ -120,6 +132,49 @@ const noteClientCap = computed(() =>
 )
 
 const autoExtractEntry = ref<AutoExtractIndexEntry | null>(null)
+/** 书签同 URL 自动提炼摘录（书签自身无 clues.summary 时兜底提供正文摘要）。 */
+const bookmarkAutoExtractItem = ref<TextExcerptMemoryItem | null>(null)
+/** 书签来源文件夹路径（来自 Chrome 书签树索引；缺省不占位）。 */
+const bookmarkFolderPath = ref<string[]>([])
+/** 同站其他收藏列表（缺省不渲染附栏）。 */
+const sameSiteBookmarks = ref<SameSiteBookmarkEntry[]>([])
+/** 书签 OG 图加载失败兜底（回退页头紧凑 Favicon，不占大位）。 */
+const bookmarkOgBroken = ref(false)
+/** 并发加载世代计数器，防切条目竞态回写。 */
+let bookmarkContextGen = 0
+
+const bookmarkOgPreviewUrl = useBookmarkOgPreviewCard({
+  enabled: computed(() => viewState.value === 'ready' && Boolean(bookmark.value)),
+  ownerId: computed(() => bookmark.value?.ownerId),
+  memoryItemId: computed(() => bookmark.value?.id)
+})
+
+watch(bookmarkOgPreviewUrl, () => {
+  bookmarkOgBroken.value = false
+})
+
+/** 有可用 OG 图才展示顶部 16:9 大图；无图或加载失败退回页头 Favicon。 */
+const showBookmarkOgPreview = computed(() =>
+  Boolean(bookmark.value && bookmarkOgPreviewUrl.value && !bookmarkOgBroken.value)
+)
+
+/** 书签正文摘要（优先自身 clues.summary，其次同 URL 自动提炼摘录）。 */
+const bookmarkSummary = computed(() => {
+  const current = bookmark.value
+  if (!current) {
+    return null
+  }
+  return resolveBookmarkSummaryDisplay(current, bookmarkAutoExtractItem.value)
+})
+
+/** 书签精简展示 URL（主操作条右侧轻提示）。 */
+const bookmarkDisplayUrl = computed(() => {
+  const current = bookmark.value
+  if (!current) {
+    return ''
+  }
+  return formatBookmarkDisplayUrl(current.payload.url)
+})
 
 const showExtractedBadge = computed(() => {
   const current = excerpt.value
@@ -308,7 +363,6 @@ const excerptSourceDisplay = computed(() => {
 
 /**
  * 页头是否走摘录改版壳：ready 摘录、或 loading 且非书签骨架。
- * 书签 / 异常空态仍用固定「摘录详情」页头（布局不动）。
  */
 const showExcerptPageHeader = computed(() => {
   if (viewState.value === 'ready' && excerpt.value) {
@@ -319,6 +373,140 @@ const showExcerptPageHeader = computed(() => {
   }
   return false
 })
+
+/**
+ * 页头是否走书签青玉档案页壳（方案 A 骨架：外置大标题 + 域名/时间/打开记录 + 文件夹路径）。
+ * ready 书签、或 loading 且书签骨架走本壳；异常空态仍用固定页头。
+ */
+const showBookmarkPageHeader = computed(() => {
+  if (viewState.value === 'ready' && bookmark.value) {
+    return true
+  }
+  if (viewState.value === 'loading' && detailSkeletonKind.value === 'bookmark') {
+    return true
+  }
+  return false
+})
+
+/** 同站其他收藏列表使用的紧凑日期（月日或年月日）。 */
+function formatBookmarkShortDate(raw: string): string {
+  const date = new Date(raw)
+  if (Number.isNaN(date.getTime())) {
+    return ''
+  }
+  const sameYear = date.getFullYear() === new Date().getFullYear()
+  return date.toLocaleDateString(getUILanguage(), {
+    ...(sameYear ? {} : { year: 'numeric' }),
+    month: 'short',
+    day: 'numeric'
+  })
+}
+
+async function copyBookmarkUrl(): Promise<void> {
+  const url = bookmark.value?.payload.url
+  if (!url) {
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(url)
+    triggerMicroConfirm('detail:copy-bookmark-url', 'success', {
+      label: t('micro_confirm_copied'),
+      labelIcon: 'content_copy',
+      announce: t('detail_bookmark_copy_link_done')
+    })
+  } catch {
+    triggerMicroConfirm('detail:copy-bookmark-url', 'error', {
+      label: t('micro_confirm_copy_failed'),
+      labelIcon: 'circle_alert',
+      announce: t('detail_bookmark_copy_link_failed')
+    })
+    showToastError(t('detail_bookmark_copy_link_failed'))
+  }
+}
+
+async function refreshBookmarkContext(current: BookmarkMemoryItem): Promise<void> {
+  const gen = ++bookmarkContextGen
+  bookmarkFolderPath.value = []
+  sameSiteBookmarks.value = []
+  bookmarkAutoExtractItem.value = null
+  bookmarkOgBroken.value = false
+
+  const detailPageUrl = chrome.runtime.getURL('detail.html')
+
+  // 1. 来源文件夹路径（来自书签树索引；无权限或未命中静默降级不占位）
+  const folderTask = (async () => {
+    try {
+      const response = (await callBackground(
+        'GET_BOOKMARK_VAULT_TREE',
+        {}
+      )) as GetBookmarkVaultTreeResponse
+      if (gen !== bookmarkContextGen) {
+        return
+      }
+      if (response.ok && 'index' in response) {
+        bookmarkFolderPath.value = resolveBookmarkFolderPath(response.index, {
+          id: current.id,
+          chromeBookmarkId: current.payload.chromeBookmarkId,
+          url: current.payload.url
+        })
+      }
+    } catch {
+      // 忽略：无书签树权限或读失败时不展示文件夹路径
+    }
+  })()
+
+  // 2. 同站其他收藏（本机已入库书签按域名归集）
+  const sameSiteTask = (async () => {
+    const domain = current.payload.domain.trim()
+    if (!domain) {
+      return
+    }
+    try {
+      const response = await listMemoryItems({
+        type: 'bookmark',
+        query: domain,
+        limit: 50
+      })
+      if (gen !== bookmarkContextGen) {
+        return
+      }
+      if (response.ok && 'items' in response) {
+        sameSiteBookmarks.value = selectSameSiteBookmarks(response.items, current, detailPageUrl)
+      }
+    } catch {
+      // 忽略：同站附栏非关键路径，失败不阻塞详情
+    }
+  })()
+
+  // 3. 正文摘要兜底：自身无 clues.summary 时查同 URL 自动提炼摘录
+  const summaryTask = (async () => {
+    if (current.clues.summary?.trim()) {
+      return
+    }
+    try {
+      const indexResp = await listAutoExtractIndex()
+      if (gen !== bookmarkContextGen || !indexResp.ok || !('entries' in indexResp)) {
+        return
+      }
+      const index = buildAutoExtractUrlIndex(indexResp.entries, detailPageUrl)
+      const matched = resolveAutoExtractEntryForUrl(index, current.payload.url)
+      if (!matched) {
+        return
+      }
+      const detailResp = await getMemoryItem({ id: matched.id })
+      if (gen !== bookmarkContextGen) {
+        return
+      }
+      if (detailResp.ok && 'item' in detailResp && detailResp.item.type === 'text_excerpt') {
+        bookmarkAutoExtractItem.value = detailResp.item
+      }
+    } catch {
+      // 忽略：无提炼摘录时降级为诚实索引提示
+    }
+  })()
+
+  await Promise.all([folderTask, sameSiteTask, summaryTask])
+}
 
 async function openTagInVault(tag: string): Promise<void> {
   const query = tag.trim()
@@ -374,11 +562,16 @@ async function loadDetail() {
 
     item.value = response.item
     if (response.item.type === 'bookmark') {
-      // 进书签详情本身不记 openCount；点「打开书签」才记
+      // 进书签详情本身不记 openCount；点「打开原文」才记
       viewState.value = 'ready'
       autoExtractEntry.value = null
+      void refreshBookmarkContext(response.item)
     } else if (response.item.type === 'text_excerpt') {
       viewState.value = 'ready'
+      bookmarkContextGen += 1
+      bookmarkFolderPath.value = []
+      sameSiteBookmarks.value = []
+      bookmarkAutoExtractItem.value = null
       void refreshDetailAutoExtractBadge(response.item)
       void refreshCloudSyncContext()
       void refreshDeleteNotesSnapshot(response.item.id)
@@ -792,7 +985,13 @@ onBeforeUnmount(() => {
       />
     </header>
 
-    <div class="detail-reading" :class="{ 'detail-reading--excerpt': showExcerptPageHeader }">
+    <div
+      class="detail-reading"
+      :class="{
+        'detail-reading--excerpt': showExcerptPageHeader,
+        'detail-reading--bookmark': showBookmarkPageHeader
+      }"
+    >
       <header class="detail-header">
         <!-- 摘录改版页头：大标题=摘录标题；删除居右；二级信息单行缺项不占位 -->
         <template v-if="showExcerptPageHeader">
@@ -972,7 +1171,104 @@ onBeforeUnmount(() => {
           </p>
         </template>
 
-        <!-- 书签 / 空态：固定页头标题；副标题旧槽已退役（摘录改版） -->
+        <!-- 书签青玉档案页头（方案 A 骨架：外置大标题 + 域名/时间/打开记录 + 文件夹路径） -->
+        <template v-else-if="showBookmarkPageHeader">
+          <div class="detail-header-title-row">
+            <span
+              v-if="viewState === 'ready' && bookmark && !showBookmarkOgPreview"
+              class="detail-bookmark-favicon"
+              aria-hidden="true"
+            >
+              <AppVaultItemFavicon
+                :page-url="bookmark.payload.url"
+                fallback-icon="bookmark"
+                :size="20"
+              />
+            </span>
+            <h1
+              class="detail-title ui-page-title"
+              :title="
+                viewState === 'ready' && bookmark
+                  ? bookmark.payload.title.trim() || undefined
+                  : undefined
+              "
+            >
+              <template v-if="viewState === 'loading'">&nbsp;</template>
+              <template v-else-if="bookmark">{{
+                bookmark.payload.title.trim() || '\u00a0'
+              }}</template>
+            </h1>
+          </div>
+
+          <p v-if="viewState === 'ready' && bookmark" class="detail-header-meta">
+            <MemoryTypeIcon
+              class="detail-header-meta__type"
+              target="bookmark"
+              :label="t('type_label_bookmark')"
+            />
+            <a
+              v-if="bookmark.payload.domain"
+              class="detail-header-meta__item detail-header-meta__link"
+              :href="bookmark.payload.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              :title="bookmark.payload.domain"
+              @click.prevent="openBookmarkOriginal"
+              >{{ bookmark.payload.domain }}</a
+            >
+            <span v-if="bookmarkSavedAtLabel" class="detail-header-meta__item">{{
+              bookmarkSavedAtLabel
+            }}</span>
+            <span
+              v-if="bookmarkOpenTraceLabel"
+              class="detail-header-meta__item detail-bookmark-open-trace"
+              :title="bookmarkOpenTraceLabel"
+              >{{ bookmarkOpenTraceLabel }}</span
+            >
+          </p>
+          <p
+            v-else-if="viewState === 'loading'"
+            class="detail-header-meta detail-header-meta--slot"
+          >
+            <MemoryTypeIcon
+              class="detail-header-meta__type"
+              target="bookmark"
+              :label="t('type_label_bookmark')"
+            />
+            <span class="detail-value-slot detail-value-slot--domain" />
+            <span class="detail-value-slot detail-value-slot--time" />
+          </p>
+
+          <nav
+            v-if="viewState === 'ready' && bookmark && bookmarkFolderPath.length > 0"
+            class="detail-bookmark-folder"
+            :aria-label="t('detail_bookmark_folder_aria')"
+          >
+            <AppIcon
+              name="folder"
+              size="12px"
+              class="detail-bookmark-folder__icon"
+              aria-hidden="true"
+            />
+            <span
+              v-for="(segment, idx) in bookmarkFolderPath"
+              :key="`${idx}-${segment}`"
+              class="detail-bookmark-folder__entry"
+            >
+              <span v-if="idx > 0" class="detail-bookmark-folder__sep" aria-hidden="true">/</span>
+              <span
+                :class="
+                  idx === bookmarkFolderPath.length - 1
+                    ? 'detail-bookmark-folder__leaf'
+                    : 'detail-bookmark-folder__segment'
+                "
+                >{{ segment }}</span
+              >
+            </span>
+          </nav>
+        </template>
+
+        <!-- 异常空态：固定页头标题；副标题旧槽已退役 -->
         <template v-else>
           <h1 class="detail-title ui-page-title">{{ t('detail_title') }}</h1>
         </template>
@@ -998,49 +1294,50 @@ onBeforeUnmount(() => {
           class="detail-article detail-article--bookmark detail-pending detail-pending--bookmark"
           aria-hidden="true"
         >
-          <!-- DEF-23：loading 镜像 ready——标题单行 + 元信息第二行 -->
-          <div class="detail-meta-stack">
-            <div class="detail-page-row">
-              <span class="detail-value-slot detail-value-slot--page" />
-            </div>
-            <div class="detail-meta">
-              <MemoryTypeIcon
-                class="detail-type detail-type--icon"
-                target="bookmark"
-                :label="t('type_label_bookmark')"
+          <div class="detail-bookmark-body">
+            <p class="detail-bookmark-index-only ui-muted-meta">
+              <AppIcon
+                name="info"
+                size="16px"
+                class="detail-bookmark-index-only__icon"
+                aria-hidden="true"
               />
-              <span class="detail-value-slot detail-value-slot--domain" />
-              <span class="detail-value-slot detail-value-slot--time" />
-            </div>
-          </div>
+              <span>{{ t('detail_bookmark_index_only') }}</span>
+            </p>
 
-          <p class="detail-bookmark-index-only ui-muted-meta">
-            {{ t('detail_bookmark_index_only') }}
-          </p>
-
-          <section class="detail-note" :aria-label="t('detail_note_label')">
-            <div class="detail-note-head">
-              <h2 class="detail-note-label">{{ t('detail_note_label') }}</h2>
-              <!-- DEF-21：与 ready AppIconButton 同几何，禁标题行跳 -->
-              <AppIconButton
-                type="button"
-                disabled
-                :title="t('detail_note_add_aria')"
-                :aria-label="t('detail_note_add_aria')"
-              >
-                <AppIcon name="edit_note" size="18px" />
-              </AppIconButton>
+            <div class="detail-actions detail-actions--bookmark-primary">
+              <div class="detail-actions-primary">
+                <AppButton type="button" variant="filled" disabled>
+                  <AppIcon name="open_in_new" size="18px" />
+                  {{ t('detail_open_bookmark') }}
+                </AppButton>
+                <AppButton
+                  type="button"
+                  variant="outlined"
+                  class="detail-bookmark-copy-btn"
+                  disabled
+                >
+                  <AppIcon name="content_copy" size="16px" />
+                  {{ t('detail_bookmark_copy_link') }}
+                </AppButton>
+              </div>
             </div>
-            <div class="detail-value-slot detail-value-slot--note" />
-          </section>
 
-          <div class="detail-actions">
-            <div class="detail-actions-primary">
-              <AppButton type="button" variant="filled" disabled>
-                <AppIcon name="open_in_new" size="18px" />
-                {{ t('detail_open_bookmark') }}
-              </AppButton>
-            </div>
+            <section class="detail-note" :aria-label="t('detail_note_label')">
+              <div class="detail-note-head">
+                <h2 class="detail-note-label">{{ t('detail_note_label') }}</h2>
+                <!-- DEF-21：与 ready AppIconButton 同几何，禁标题行跳 -->
+                <AppIconButton
+                  type="button"
+                  :title="t('detail_note_add_aria')"
+                  :aria-label="t('detail_note_add_aria')"
+                  disabled
+                >
+                  <AppIcon name="message_square_plus" size="18px" />
+                </AppIconButton>
+              </div>
+              <div class="detail-value-slot detail-value-slot--note" />
+            </section>
           </div>
         </article>
       </template>
@@ -1077,15 +1374,17 @@ onBeforeUnmount(() => {
       >
         <template #action>
           <AppButtonGroup>
-            <AppIconButton
+            <AppButton
               type="button"
+              variant="outlined"
               data-testid="detail-not-found-retry"
               :title="t('detail_retry')"
               :aria-label="t('detail_retry')"
               @click="loadDetail"
             >
               <AppIcon name="refresh" size="18px" />
-            </AppIconButton>
+              <span>{{ t('detail_retry') }}</span>
+            </AppButton>
             <AppButton
               type="button"
               data-testid="detail-not-found-open-vault"
@@ -1110,15 +1409,17 @@ onBeforeUnmount(() => {
         :description="errorMessage"
       >
         <template #action>
-          <AppIconButton
+          <AppButton
             type="button"
+            variant="outlined"
             data-testid="detail-error-retry"
             :title="t('detail_retry')"
             :aria-label="t('detail_retry')"
             @click="loadDetail"
           >
             <AppIcon name="refresh" size="18px" />
-          </AppIconButton>
+            <span>{{ t('detail_retry') }}</span>
+          </AppButton>
         </template>
       </AppEmptyState>
 
@@ -1129,63 +1430,137 @@ onBeforeUnmount(() => {
         :description="t('detail_wrong_type_body')"
       />
 
-      <article
-        v-else-if="viewState === 'ready' && bookmark"
-        class="detail-article detail-article--bookmark"
-      >
-        <div class="detail-meta-stack">
-          <div class="detail-page-row">
-            <span class="detail-page" :title="bookmark.payload.title.trim() || undefined">
-              {{ bookmark.payload.title.trim() || '\u00a0' }}
+      <template v-else-if="viewState === 'ready' && bookmark">
+        <article class="detail-article detail-article--bookmark">
+          <!-- ① OG 预览图大图：有才显；无图由页头紧凑 Favicon 兜底，不占大位 -->
+          <figure v-if="showBookmarkOgPreview" class="detail-bookmark-og">
+            <img
+              class="detail-bookmark-og__img"
+              :src="bookmarkOgPreviewUrl!"
+              :alt="bookmark.payload.title"
+              loading="eager"
+              decoding="async"
+              @error="bookmarkOgBroken = true"
+            />
+          </figure>
+
+          <div class="detail-bookmark-body">
+            <!-- ② 提炼正文摘要一段；无摘要退回诚实索引提示（内容定高） -->
+            <section
+              v-if="bookmarkSummary"
+              class="detail-bookmark-summary"
+              :aria-label="t('detail_bookmark_summary_label')"
+            >
+              <div class="detail-bookmark-summary__head">
+                <h2 class="detail-bookmark-summary__label">
+                  <AppIcon name="note" size="14px" aria-hidden="true" />
+                  <span>{{ t('detail_bookmark_summary_label') }}</span>
+                </h2>
+                <span class="detail-bookmark-summary__hint">{{
+                  t('detail_bookmark_summary_from_page')
+                }}</span>
+              </div>
+              <p class="detail-bookmark-summary__text">{{ bookmarkSummary.text }}</p>
+            </section>
+            <p v-else class="detail-bookmark-index-only ui-muted-meta">
+              <AppIcon
+                name="info"
+                size="16px"
+                class="detail-bookmark-index-only__icon"
+                aria-hidden="true"
+              />
+              <span>{{ t('detail_bookmark_index_only') }}</span>
+            </p>
+
+            <!-- 吸收方案 B 主按钮前移：置摘要紧下方、批注上方，看懂即刻直达原文 -->
+            <div class="detail-actions detail-actions--bookmark-primary">
+              <div class="detail-actions-primary">
+                <AppButton
+                  type="button"
+                  :title="t('detail_open_bookmark')"
+                  :aria-label="t('detail_open_bookmark')"
+                  variant="filled"
+                  @click="openBookmarkOriginal"
+                >
+                  <AppIcon name="open_in_new" size="18px" />
+                  {{ t('detail_open_bookmark') }}
+                </AppButton>
+                <AppButton
+                  type="button"
+                  variant="outlined"
+                  class="detail-bookmark-copy-btn"
+                  :title="t('detail_bookmark_copy_link')"
+                  :aria-label="t('detail_bookmark_copy_link')"
+                  @click="copyBookmarkUrl"
+                >
+                  <AppMicroConfirm channel="detail:copy-bookmark-url" size="16px">
+                    <AppIcon name="content_copy" size="16px" />
+                  </AppMicroConfirm>
+                  {{ t('detail_bookmark_copy_link') }}
+                </AppButton>
+              </div>
+              <span
+                v-if="bookmarkDisplayUrl"
+                class="detail-bookmark-url-hint"
+                :title="bookmark.payload.url"
+                >{{ bookmarkDisplayUrl }}</span
+              >
+            </div>
+
+            <DetailNoteTimeline
+              :memory-item-id="bookmark.id"
+              :client-max="noteClientCap"
+              :context-title="bookmark.payload.title"
+              @changed="onNoteTimelineChanged"
+            />
+
+            <p v-if="errorMessage" class="detail-inline-error" role="alert">{{ errorMessage }}</p>
+          </div>
+        </article>
+
+        <!-- ④ 同站其他收藏（方案 A 置卡外次级附栏，缺省不占位） -->
+        <section
+          v-if="sameSiteBookmarks.length > 0"
+          class="detail-bookmark-related"
+          :aria-label="t('detail_bookmark_same_site_title')"
+        >
+          <div class="detail-bookmark-related__head">
+            <h2 class="detail-bookmark-related__title">
+              <AppIcon name="globe" size="14px" aria-hidden="true" />
+              <span>{{ t('detail_bookmark_same_site_title') }}</span>
+            </h2>
+            <span class="detail-bookmark-related__meta">
+              {{ bookmark.payload.domain }} ·
+              {{ t('detail_bookmark_same_site_count', [String(sameSiteBookmarks.length)]) }}
             </span>
           </div>
-          <div class="detail-meta">
-            <MemoryTypeIcon
-              class="detail-type detail-type--icon"
-              target="bookmark"
-              :label="t('type_label_bookmark')"
-            />
-            <span v-if="bookmark.payload.domain" class="detail-domain">{{
-              bookmark.payload.domain
-            }}</span>
-            <span v-if="bookmarkSavedAtLabel" class="detail-time">{{ bookmarkSavedAtLabel }}</span>
-            <span
-              v-if="bookmarkOpenTraceLabel"
-              class="detail-bookmark-open-trace"
-              :title="bookmarkOpenTraceLabel"
-              >{{ bookmarkOpenTraceLabel }}</span
-            >
-          </div>
-        </div>
-
-        <p class="detail-bookmark-index-only ui-muted-meta">
-          {{ t('detail_bookmark_index_only') }}
-        </p>
-
-        <DetailNoteTimeline
-          :memory-item-id="bookmark.id"
-          :client-max="noteClientCap"
-          :context-title="bookmark.payload.title"
-          @changed="onNoteTimelineChanged"
-        />
-
-        <p v-if="errorMessage" class="detail-inline-error" role="alert">{{ errorMessage }}</p>
-
-        <div class="detail-actions">
-          <div class="detail-actions-primary">
-            <AppButton
-              type="button"
-              :title="t('detail_open_bookmark')"
-              :aria-label="t('detail_open_bookmark')"
-              variant="filled"
-              @click="openBookmarkOriginal"
-            >
-              <AppIcon name="open_in_new" size="18px" />
-              {{ t('detail_open_bookmark') }}
-            </AppButton>
-          </div>
-        </div>
-      </article>
+          <ul class="detail-bookmark-related__list">
+            <li v-for="entry in sameSiteBookmarks" :key="entry.id">
+              <a class="detail-bookmark-related__link" :href="entry.href" :title="entry.title">
+                <AppIcon
+                  name="bookmark"
+                  size="14px"
+                  class="detail-bookmark-related__icon"
+                  aria-hidden="true"
+                />
+                <span class="detail-bookmark-related__item-title">{{ entry.title }}</span>
+                <time
+                  v-if="formatBookmarkShortDate(entry.savedAt)"
+                  class="detail-bookmark-related__date"
+                  :datetime="entry.savedAt"
+                  >{{ formatBookmarkShortDate(entry.savedAt) }}</time
+                >
+                <AppIcon
+                  name="chevron_right"
+                  size="14px"
+                  class="detail-bookmark-related__arrow"
+                  aria-hidden="true"
+                />
+              </a>
+            </li>
+          </ul>
+        </section>
+      </template>
 
       <article
         v-else-if="viewState === 'ready' && excerpt"
@@ -1908,12 +2283,94 @@ onBeforeUnmount(() => {
 }
 
 /* 书签详情青玉色阶：独立于设置重点色，与书签列表卡同源 --asset-bookmark-* */
-.detail-article--bookmark {
+.detail-reading--bookmark {
   --app-icon-button-color: var(--asset-bookmark);
   --app-icon-button-hover-color: var(--asset-bookmark-hover);
   --app-icon-button-hover-bg: var(--asset-bookmark-bg-hover);
   --app-icon-button-active-bg: var(--asset-bookmark-selected-bg);
+  --app-button-filled-bg: var(--asset-bookmark);
+  --app-button-filled-hover-bg: var(--asset-bookmark-hover);
+  --app-button-filled-color: var(--asset-bookmark-on);
+  --app-button-outlined-border: var(--asset-bookmark-border);
+  --app-button-outlined-border-hover: var(--asset-bookmark-border-hover);
+  --app-button-outlined-color: var(--asset-bookmark);
+  --app-button-outlined-hover-color: var(--asset-bookmark-hover);
+  --app-button-outlined-hover-bg: var(--asset-bookmark-bg-hover);
+  --app-button-outlined-active-bg: var(--asset-bookmark-selected-bg);
+  --app-button-focus-ring: color-mix(in srgb, var(--asset-bookmark) 70%, transparent);
   --memory-type-icon-color: var(--asset-bookmark);
+}
+
+.detail-reading--bookmark .detail-header-meta {
+  color: var(--asset-bookmark-meta-muted);
+}
+
+.detail-reading--bookmark .detail-header-meta__item + .detail-header-meta__item::before {
+  color: var(--asset-bookmark-meta-muted);
+}
+
+.detail-reading--bookmark .detail-header-meta__link {
+  color: var(--asset-bookmark);
+}
+
+.detail-reading--bookmark .detail-header-meta__link:focus-visible {
+  border-radius: var(--radius-xs);
+  outline: 2px solid color-mix(in srgb, var(--asset-bookmark) 70%, transparent);
+  outline-offset: 2px;
+}
+
+/* 无 OG 图态：页头左侧紧凑青玉 Favicon 兜底托盘（36×36，不占大位） */
+.detail-bookmark-favicon {
+  display: inline-flex;
+  flex-shrink: 0;
+  justify-content: center;
+  align-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--asset-bookmark-border);
+  border-radius: var(--radius-sm);
+  color: var(--asset-bookmark);
+  background: var(--asset-bookmark-preview-bg);
+}
+
+/* 来源文件夹路径面包屑：缺省不挂载；青玉嵌槽轻收 */
+.detail-bookmark-folder {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs);
+  max-width: 100%;
+  margin-top: var(--space-xs);
+  padding: var(--space-3xs) var(--space-xs);
+  border: 1px solid var(--asset-bookmark-note-border);
+  border-radius: var(--radius-xs);
+  font-size: var(--text-caption);
+  line-height: var(--leading-snug);
+  color: var(--asset-bookmark-meta-muted);
+  background: var(--asset-bookmark-note-bg);
+}
+
+.detail-bookmark-folder__icon {
+  flex-shrink: 0;
+  color: var(--asset-bookmark);
+}
+
+.detail-bookmark-folder__entry {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.detail-bookmark-folder__sep {
+  opacity: 0.55;
+}
+
+.detail-bookmark-folder__leaf {
+  font-weight: var(--font-weight-medium);
+  color: var(--asset-bookmark-note-text);
+}
+
+.detail-article--bookmark {
   --detail-note-bg-override: var(--asset-bookmark-note-bg);
   --detail-note-border-override: var(--asset-bookmark-note-border);
   --detail-note-muted-override: var(--asset-bookmark-meta-muted);
@@ -1924,14 +2381,112 @@ onBeforeUnmount(() => {
   --detail-note-control-border-override: var(--asset-bookmark-control-border);
   --detail-note-border-hover-override: var(--asset-bookmark-border-hover);
 
+  gap: 0;
+  padding: 0;
   border-color: var(--asset-bookmark-border);
   background: var(--asset-bookmark-bg);
   box-shadow: var(--shadow-card-xs-soft);
 }
 
-.detail-article--bookmark .detail-meta,
-.detail-article--bookmark .detail-page {
+/* 通栏 16:9 OG 大图：仅自身 overflow:hidden（不给 .detail-article 加 overflow） */
+.detail-bookmark-og {
+  width: 100%;
+  margin: 0;
+  aspect-ratio: 16 / 9;
+  border-bottom: 1px solid var(--asset-bookmark-border);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--asset-bookmark-preview-bg);
+  overflow: hidden;
+}
+
+.detail-bookmark-og__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.detail-bookmark-body {
+  display: grid;
+  gap: var(--space-md);
+  min-width: 0;
+  padding: var(--space-md);
+}
+
+.detail-bookmark-summary {
+  display: grid;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.detail-bookmark-summary__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.detail-bookmark-summary__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  margin: 0;
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-semibold);
+  color: var(--asset-bookmark);
+}
+
+.detail-bookmark-summary__hint {
+  font-size: var(--text-caption);
   color: var(--asset-bookmark-meta-muted);
+}
+
+.detail-bookmark-summary__text {
+  margin: 0;
+  font-size: var(--text-reading-body);
+  line-height: 1.72;
+  color: var(--on-surface);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* 无摘要兜底：内容定高，不写 min-height / height */
+.detail-bookmark-index-only {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: var(--space-sm);
+  border: 1px dashed var(--asset-bookmark-border);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-meta);
+  color: var(--asset-bookmark-meta-muted);
+  background: color-mix(in srgb, var(--asset-bookmark-note-bg) 55%, transparent);
+}
+
+.detail-bookmark-index-only__icon {
+  flex-shrink: 0;
+  margin-top: var(--space-3xs);
+  color: var(--asset-bookmark);
+}
+
+.detail-actions--bookmark-primary {
+  align-items: center;
+}
+
+.detail-bookmark-copy-btn {
+  min-width: 108px;
+}
+
+.detail-bookmark-url-hint {
+  flex: 0 1 240px;
+  min-width: 0;
+  font-size: var(--text-caption);
+  color: var(--asset-bookmark-meta-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .detail-article--bookmark .detail-note {
@@ -1941,6 +2496,134 @@ onBeforeUnmount(() => {
 
 .detail-article--bookmark .detail-note-label {
   color: var(--asset-bookmark-meta-muted);
+}
+
+/* 同站其他收藏（方案 A 置卡外次级附栏） */
+.detail-bookmark-related {
+  display: grid;
+  gap: var(--space-xs);
+  margin-top: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+}
+
+.detail-bookmark-related__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.detail-bookmark-related__title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  margin: 0;
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-semibold);
+  color: var(--asset-bookmark-meta-muted);
+}
+
+.detail-bookmark-related__meta {
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-medium);
+  color: var(--asset-bookmark);
+  font-variant-numeric: tabular-nums;
+}
+
+.detail-bookmark-related__list {
+  display: grid;
+  gap: var(--space-2xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detail-bookmark-related__link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  color: var(--on-surface);
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-easing-standard),
+    border-color var(--motion-duration-fast) var(--motion-easing-standard);
+}
+
+.detail-bookmark-related__link:hover {
+  border-color: var(--asset-bookmark-border);
+  background: var(--asset-bookmark-bg-hover);
+}
+
+.detail-bookmark-related__link:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--asset-bookmark) 70%, transparent);
+  outline-offset: 2px;
+}
+
+.detail-bookmark-related__icon {
+  flex-shrink: 0;
+  color: var(--asset-bookmark);
+}
+
+.detail-bookmark-related__item-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--text-meta);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-snug);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.detail-bookmark-related__date {
+  flex-shrink: 0;
+  font-size: var(--text-caption);
+  color: var(--asset-bookmark-meta-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.detail-bookmark-related__arrow {
+  flex-shrink: 0;
+  color: var(--asset-bookmark-meta-muted);
+}
+
+@media (width <= 480px) {
+  .detail-bookmark-body {
+    padding: var(--space-sm);
+  }
+
+  .detail-actions--bookmark-primary {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .detail-actions--bookmark-primary .detail-actions-primary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .detail-bookmark-url-hint {
+    flex: none;
+    max-width: 100%;
+  }
+
+  .detail-bookmark-related {
+    padding: var(--space-sm);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detail-bookmark-related__link {
+    transition: none;
+  }
 }
 
 /* 划重点详情暖纸色阶：页头操作、类型图标与云同步对齐重点本暖纸卡（--asset-highlight-*） */

@@ -8,7 +8,6 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import AppButton from '@/ui/AppButton.vue'
-import AppIconButton from '@/ui/AppIconButton.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppLinearProgress from '@/ui/AppLinearProgress.vue'
 import AppSpinner from '@/ui/AppSpinner.vue'
@@ -226,15 +225,17 @@ const progressValue = computed((): number | null => {
             </p>
             <span v-else class="cold-start-gate__status-spacer" aria-hidden="true" />
             <div class="cold-start-gate__actions">
-              <AppIconButton
+              <AppButton
                 v-if="readFailed"
                 type="button"
+                variant="outlined"
                 :title="t('cold_start_gate_retry')"
                 :aria-label="t('cold_start_gate_retry')"
                 @click="emit('retry')"
               >
                 <AppIcon name="refresh" size="18px" />
-              </AppIconButton>
+                <span>{{ t('cold_start_gate_retry') }}</span>
+              </AppButton>
               <AppButton
                 v-else-if="stalled"
                 type="button"

@@ -57,3 +57,110 @@ describe('Icon 审计 · P0 强猜义立修契约', () => {
     )
   })
 })
+
+describe('Icon 审计 · P1 一致化契约', () => {
+  it('2-14..2-21：Settings 危险/低频行尾按钮全部为 AppButton icon + 文案', () => {
+    const settingsVue = readExt('pages/settings/SettingsSectionPanels.vue')
+    const persVue = readExt('pages/settings/SettingsPersonalizationPanel.vue')
+
+    expect(settingsVue).toMatch(
+      /openDeleteAccountDialog[\s\S]{0,160}<AppIcon name="delete"[\s\S]{0,220}settings_privacy_delete_account/
+    )
+    expect(settingsVue).toMatch(
+      /handleClearLocalMemory[\s\S]{0,160}<AppIcon name="delete"[\s\S]{0,240}settings_data_clear_device_action/
+    )
+    expect(settingsVue).toMatch(
+      /handleDeleteCloudMemory[\s\S]{0,160}<AppIcon name="delete"[\s\S]{0,220}settings_privacy_delete_cloud/
+    )
+    expect(settingsVue).toMatch(
+      /handleDeleteDualThreadContributedSketches[\s\S]{0,160}<AppIcon name="delete"[\s\S]{0,220}settings_login_migration_delete/
+    )
+    expect(settingsVue).toMatch(
+      /handleClearLocalRecallAdaptation[\s\S]{0,160}<AppIcon name="eraser"[\s\S]{0,240}settings_personalization_clear_all_btn/
+    )
+    expect(settingsVue).toMatch(
+      /handleClearBehaviorHistory[\s\S]{0,160}<AppIcon name="eraser"[\s\S]{0,220}settings_personalization_clear_all_btn/
+    )
+    expect(persVue).toMatch(
+      /v-if="!clearAllConfirm"[\s\S]{0,600}<AppIcon name="delete"[\s\S]{0,160}settings_personalization_clear_all_btn/
+    )
+    expect(settingsVue).toMatch(
+      /handleClearPagePreviewCache[\s\S]{0,160}<AppIcon name="brush_cleaning"[\s\S]{0,240}settings_media_clear_previews_action/
+    )
+    expect(settingsVue).toMatch(
+      /handleExportLocalMemory[\s\S]{0,160}<AppIcon name="download"[\s\S]{0,220}settings_login_migration_export/
+    )
+    expect(settingsVue).toMatch(
+      /handlePickRestoreBackupFile[\s\S]{0,160}<AppIcon name="upload"[\s\S]{0,220}settings_privacy_restore/
+    )
+  })
+
+  it('2-9..2-13：弹窗/修复条/拆箱仪式/框选撤销/Toast 补文案且去 ban 歧义', () => {
+    const recallVue = readExt('pages/sidepanel/components/RecallConversation.vue')
+    expect(recallVue).not.toMatch(/portrait-pending-cluster[\s\S]*?<AppIcon name="ban"/)
+    expect(recallVue).toMatch(
+      /portraitApproveCluster[\s\S]{0,160}<AppIcon name="check"[\s\S]{0,120}t\('portrait_approve'\)/
+    )
+    expect(recallVue).toMatch(
+      /portraitDeclineCluster[\s\S]{0,160}<AppIcon name="close"[\s\S]{0,120}t\('portrait_decline'\)/
+    )
+
+    const repairVue = readExt('pages/vault/VaultExcerptMediaRepairBar.vue')
+    expect(repairVue).toMatch(
+      /<AppButton[\s\S]{0,360}data-testid="vault-excerpt-media-repair-cancel"[\s\S]{0,360}<AppIcon name="square"[\s\S]{0,160}t\('vault_excerpt_media_repair_cancel'\)/
+    )
+
+    const unboxVue = readExt('ui/ImportUnboxRitual.vue')
+    expect(unboxVue).toMatch(
+      /<AppButton[\s\S]{0,360}data-testid="import-unbox-ritual-undo"[\s\S]{0,360}<AppIcon name="undo"[\s\S]{0,160}labels\.undo/
+    )
+
+    const renderTs = readExt('content/selection-toolbar/selection-toolbar-render.ts')
+    const utilsTs = readExt('content/selection-toolbar/selection-toolbar-utils.ts')
+    expect(renderTs).toContain('saved-undo-label')
+    expect(utilsTs).toContain('.saved-undo-label')
+
+    const toastVue = readExt('ui/AppToast.vue')
+    expect(toastVue).toMatch(
+      /<AppIcon v-if="props\.action\.icon"[\s\S]{0,120}<span>\{\{\s*props\.action\.label\s*\}\}<\/span>/
+    )
+  })
+
+  it('2-22：12 处独立错误/空态重试统一为 refresh + 重试文案（行内小图/状态行保留纯 icon）', () => {
+    const standaloneRetryFiles = [
+      'pages/sidepanel/components/ColdStartGate.vue',
+      'pages/sidepanel/components/SidePanelEmptyState.vue',
+      'pages/sidepanel/components/RecallConversation.vue',
+      'pages/vault/VaultResultContent.vue',
+      'pages/vault/ExcerptVaultList.vue',
+      'pages/detail/Detail.vue',
+      'pages/detail/DetailNoteTimeline.vue',
+      'pages/review/ReviewPage.vue',
+      'pages/getting-started/GettingStartedBookmarksPanel.vue'
+    ]
+    for (const rel of standaloneRetryFiles) {
+      const src = readExt(rel)
+      expect(src, `${rel} 不得再有裸 AppIconButton refresh 重试`).not.toMatch(
+        /<AppIconButton\b[\s\S]{0,360}<AppIcon name="refresh"/
+      )
+      expect(src, `${rel} 应使用 AppButton + refresh`).toMatch(
+        /<AppButton\b[\s\S]{0,520}<AppIcon name="refresh"/
+      )
+    }
+
+    const settingsVue = readExt('pages/settings/SettingsSectionPanels.vue')
+    expect(settingsVue).not.toMatch(
+      /<AppIconButton\b[\s\S]{0,280}action_retry[\s\S]{0,280}<AppIcon name="refresh"/
+    )
+
+    const persVue = readExt('pages/settings/SettingsPersonalizationPanel.vue')
+    expect(persVue).toMatch(
+      /loadState === 'error'[\s\S]{0,420}<AppButton[\s\S]{0,360}<AppIcon name="refresh"[\s\S]{0,120}t\('action_retry'\)/
+    )
+
+    const imgPhVue = readExt('pages/detail/excerpt-markdown/ExcerptRemoteImagePlaceholder.vue')
+    expect(imgPhVue).toMatch(
+      /<figure[\s\S]*?<AppIcon name="refresh" size="14px" \/>\s*\{\{\s*retryLabel\s*\}\}/
+    )
+  })
+})

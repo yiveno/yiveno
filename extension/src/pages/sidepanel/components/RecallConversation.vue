@@ -1185,9 +1185,10 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             </div>
           </section>
 
-          <AppIconButton
+          <AppButton
             v-if="turn.tone === 'error' && turn.retryClue"
             type="button"
+            variant="outlined"
             class="assistant-turn-retry"
             :disabled="pending"
             :title="t('action_retry')"
@@ -1195,7 +1196,8 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             @click="emit('retryTurn', { clue: turn.retryClue })"
           >
             <AppIcon name="refresh" size="18px" />
-          </AppIconButton>
+            <span>{{ t('action_retry') }}</span>
+          </AppButton>
 
           <!--
             快速反馈区：追问芯片（硬收窄）+「都不是」（否定本轮候选）同区异形。
@@ -1286,8 +1288,10 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
           </p>
         </header>
         <AppButtonGroup class="portrait-pending-cluster__actions">
-          <AppIconButton
+          <AppButton
             type="button"
+            variant="outlined"
+            class="portrait-pending-action"
             :disabled="
               cluster.items.some(item => (portraitBusyFactIds ?? []).includes(item.factId))
             "
@@ -1301,7 +1305,11 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                 ? t('settings_privacy_working')
                 : t('portrait_approve')
             "
-            :aria-label="t('portrait_approve')"
+            :aria-label="
+              cluster.items.some(item => (portraitBusyFactIds ?? []).includes(item.factId))
+                ? t('settings_privacy_working')
+                : t('portrait_approve')
+            "
             @click="
               emit(
                 'portraitApproveCluster',
@@ -1309,10 +1317,13 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
               )
             "
           >
-            <AppIcon name="check" size="18px" />
-          </AppIconButton>
-          <AppIconButton
+            <AppIcon name="check" size="16px" />
+            <span>{{ t('portrait_approve') }}</span>
+          </AppButton>
+          <AppButton
             type="button"
+            variant="outlined"
+            class="portrait-pending-action"
             :disabled="
               cluster.items.some(item => (portraitBusyFactIds ?? []).includes(item.factId))
             "
@@ -1326,7 +1337,11 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                 ? t('settings_privacy_working')
                 : t('portrait_decline')
             "
-            :aria-label="t('portrait_decline')"
+            :aria-label="
+              cluster.items.some(item => (portraitBusyFactIds ?? []).includes(item.factId))
+                ? t('settings_privacy_working')
+                : t('portrait_decline')
+            "
             @click="
               emit(
                 'portraitDeclineCluster',
@@ -1334,8 +1349,9 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
               )
             "
           >
-            <AppIcon name="ban" size="18px" />
-          </AppIconButton>
+            <AppIcon name="close" size="16px" />
+            <span>{{ t('portrait_decline') }}</span>
+          </AppButton>
           <AppIconButton
             type="button"
             :title="expandedPendingClusterIds.has(cluster.clusterId) ? collapseLabel : expandLabel"
@@ -1366,8 +1382,10 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
           >
             <span>{{ item.value }}</span>
             <AppButtonGroup class="portrait-summary__actions">
-              <AppIconButton
+              <AppButton
                 type="button"
+                variant="outlined"
+                class="portrait-pending-action"
                 :disabled="(portraitBusyFactIds ?? []).includes(item.factId)"
                 :aria-busy="(portraitBusyFactIds ?? []).includes(item.factId) ? 'true' : undefined"
                 :title="
@@ -1375,13 +1393,20 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                     ? t('settings_privacy_working')
                     : t('portrait_approve')
                 "
-                :aria-label="t('portrait_approve')"
+                :aria-label="
+                  (portraitBusyFactIds ?? []).includes(item.factId)
+                    ? t('settings_privacy_working')
+                    : t('portrait_approve')
+                "
                 @click="emit('portraitApprove', item.factId)"
               >
-                <AppIcon name="check" size="18px" />
-              </AppIconButton>
-              <AppIconButton
+                <AppIcon name="check" size="16px" />
+                <span>{{ t('portrait_approve') }}</span>
+              </AppButton>
+              <AppButton
                 type="button"
+                variant="outlined"
+                class="portrait-pending-action"
                 :disabled="(portraitBusyFactIds ?? []).includes(item.factId)"
                 :aria-busy="(portraitBusyFactIds ?? []).includes(item.factId) ? 'true' : undefined"
                 :title="
@@ -1389,11 +1414,16 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                     ? t('settings_privacy_working')
                     : t('portrait_decline')
                 "
-                :aria-label="t('portrait_decline')"
+                :aria-label="
+                  (portraitBusyFactIds ?? []).includes(item.factId)
+                    ? t('settings_privacy_working')
+                    : t('portrait_decline')
+                "
                 @click="emit('portraitDecline', item.factId)"
               >
-                <AppIcon name="ban" size="18px" />
-              </AppIconButton>
+                <AppIcon name="close" size="16px" />
+                <span>{{ t('portrait_decline') }}</span>
+              </AppButton>
             </AppButtonGroup>
           </li>
         </ul>
@@ -1417,8 +1447,10 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
           >
             <span>{{ item.value }}</span>
             <AppButtonGroup class="portrait-summary__actions">
-              <AppIconButton
+              <AppButton
                 type="button"
+                variant="outlined"
+                class="portrait-pending-action"
                 :disabled="(portraitBusyFactIds ?? []).includes(item.factId)"
                 :aria-busy="(portraitBusyFactIds ?? []).includes(item.factId) ? 'true' : undefined"
                 :title="
@@ -1426,13 +1458,20 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                     ? t('settings_privacy_working')
                     : t('portrait_approve')
                 "
-                :aria-label="t('portrait_approve')"
+                :aria-label="
+                  (portraitBusyFactIds ?? []).includes(item.factId)
+                    ? t('settings_privacy_working')
+                    : t('portrait_approve')
+                "
                 @click="emit('portraitApprove', item.factId)"
               >
-                <AppIcon name="check" size="18px" />
-              </AppIconButton>
-              <AppIconButton
+                <AppIcon name="check" size="16px" />
+                <span>{{ t('portrait_approve') }}</span>
+              </AppButton>
+              <AppButton
                 type="button"
+                variant="outlined"
+                class="portrait-pending-action"
                 :disabled="(portraitBusyFactIds ?? []).includes(item.factId)"
                 :aria-busy="(portraitBusyFactIds ?? []).includes(item.factId) ? 'true' : undefined"
                 :title="
@@ -1440,11 +1479,16 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                     ? t('settings_privacy_working')
                     : t('portrait_decline')
                 "
-                :aria-label="t('portrait_decline')"
+                :aria-label="
+                  (portraitBusyFactIds ?? []).includes(item.factId)
+                    ? t('settings_privacy_working')
+                    : t('portrait_decline')
+                "
                 @click="emit('portraitDecline', item.factId)"
               >
-                <AppIcon name="ban" size="18px" />
-              </AppIconButton>
+                <AppIcon name="close" size="16px" />
+                <span>{{ t('portrait_decline') }}</span>
+              </AppButton>
             </AppButtonGroup>
           </li>
         </ul>
@@ -1743,13 +1787,20 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-2xs) var(--space-xs);
   min-width: 0;
   font-size: var(--text-meta);
   line-height: var(--leading-snug);
   color: var(--on-surface);
   overflow-wrap: anywhere;
+}
+
+.portrait-pending-action {
+  min-height: 32px;
+  padding: 0 var(--space-xs);
+  font-size: var(--text-meta);
+  white-space: nowrap;
 }
 
 .portrait-pending-modal__hidden-title {

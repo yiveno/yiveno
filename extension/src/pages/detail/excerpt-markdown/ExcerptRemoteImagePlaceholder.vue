@@ -163,6 +163,7 @@ function onActionClick(): void {
         @click="onActionClick"
       >
         <AppIcon name="refresh" size="14px" />
+        {{ retryLabel }}
       </button>
       <a
         v-if="node.imageHref"

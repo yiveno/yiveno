@@ -233,8 +233,12 @@ fns.ensureToolbarHost = function ensureToolbarHost(): void {
   toolbarState.savedUndoButton = fns.createToolbarIconButton(
     'undo',
     undoLabelInit,
-    'saved-undo-button saved-undo-button--icon is-hidden'
+    'saved-undo-button is-hidden'
   )
+  const savedUndoLabelEl = document.createElement('span')
+  savedUndoLabelEl.className = 'saved-undo-label'
+  savedUndoLabelEl.textContent = undoLabelInit
+  toolbarState.savedUndoButton!.appendChild(savedUndoLabelEl)
   toolbarState.savedUndoButton!.addEventListener(
     'mousedown',
     fns.preserveSelectionOnMouseDown as EventListener

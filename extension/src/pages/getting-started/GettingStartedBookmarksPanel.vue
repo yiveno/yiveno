@@ -27,7 +27,6 @@ import {
 import { markInstallOnboardingDone } from '@/infrastructure/storage/install-onboarding-storage'
 import AppButton from '@/ui/AppButton.vue'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
-import AppIconButton from '@/ui/AppIconButton.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppLinearProgress from '@/ui/AppLinearProgress.vue'
 import AppSpinner from '@/ui/AppSpinner.vue'
@@ -477,8 +476,9 @@ onUnmounted(() => {
           <p class="gs-bookmarks__consent-body">
             {{ consentLoadError || t('getting_started_consent_load_failed') }}
           </p>
-          <AppIconButton
+          <AppButton
             type="button"
+            variant="tonal"
             class="gs-bookmarks__consent-cta"
             :disabled="consentBusy"
             :title="t('getting_started_consent_retry')"
@@ -486,7 +486,8 @@ onUnmounted(() => {
             @click="loadConsentFromSettings"
           >
             <AppIcon name="refresh" size="18px" />
-          </AppIconButton>
+            <span>{{ t('getting_started_consent_retry') }}</span>
+          </AppButton>
         </div>
       </template>
 
@@ -568,8 +569,9 @@ onUnmounted(() => {
             {{ t('getting_started_consent_failed_title') }}
           </h2>
           <p class="gs-bookmarks__consent-body">{{ consentFailedBody }}</p>
-          <AppIconButton
+          <AppButton
             type="button"
+            variant="tonal"
             class="gs-bookmarks__consent-cta"
             :disabled="consentBusy"
             :title="t('getting_started_consent_retry')"
@@ -577,7 +579,8 @@ onUnmounted(() => {
             @click="handleAuthorize"
           >
             <AppIcon name="refresh" size="18px" />
-          </AppIconButton>
+            <span>{{ t('getting_started_consent_retry') }}</span>
+          </AppButton>
         </div>
       </template>
 

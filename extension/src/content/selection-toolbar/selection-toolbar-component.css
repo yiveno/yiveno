@@ -98,6 +98,10 @@
 }
 
 .saved-undo-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2xs);
   justify-self: start;
   box-sizing: border-box;
   min-width: 28px;
@@ -113,19 +117,10 @@
     BlinkMacSystemFont,
     'Segoe UI',
     sans-serif;
+  white-space: nowrap;
   color: var(--accent-hover);
   background: transparent;
   cursor: pointer;
-}
-
-/* 纯 icon：固定热区，态切换零位移 */
-.saved-undo-button--icon {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
 }
 
 .saved-undo-button:hover:not(:disabled) {

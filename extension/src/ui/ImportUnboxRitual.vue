@@ -19,8 +19,8 @@ import {
   type ImportUnboxFailureItem,
   type ImportUnboxRitualLabels
 } from '@/ui/import-unbox-ritual-meta'
+import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
-import AppIconButton from '@/ui/AppIconButton.vue'
 import {
   applyImportUnboxPreviewSealed,
   applyImportUnboxSettledVisual,
@@ -982,17 +982,19 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="import-unbox-ritual__actions">
-        <AppIconButton
+        <AppButton
           v-if="showUndo && !isPreview && !isUndone && !isUndoing"
           type="button"
-          class="import-unbox-ritual__undo-icon"
+          variant="outlined"
+          class="import-unbox-ritual__undo-action"
           data-testid="import-unbox-ritual-undo"
           :title="labels.undo"
           :aria-label="labels.undo"
           @click="handleUndoClick"
         >
-          <AppIcon name="undo" size="18px" />
-        </AppIconButton>
+          <AppIcon name="undo" size="16px" />
+          <span>{{ labels.undo }}</span>
+        </AppButton>
       </div>
     </footer>
 
@@ -1284,8 +1286,12 @@ button.import-unbox-ritual__fail-summary:hover {
   min-width: var(--iur-chrome-row);
 }
 
-.import-unbox-ritual__undo-icon {
-  --app-icon-button-size: var(--iur-chrome-row);
+.import-unbox-ritual__undo-action {
+  min-height: var(--iur-chrome-row);
+  height: var(--iur-chrome-row);
+  padding: 0 var(--space-sm);
+  font: var(--iur-chrome-font);
+  white-space: nowrap;
 }
 
 /* 失败明细：浅色警示底（禁黑底）；舞台失败文案不重复） */

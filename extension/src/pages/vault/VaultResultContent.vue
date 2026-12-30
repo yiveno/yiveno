@@ -316,14 +316,16 @@ function flatSkeletonPreset(index: number): (typeof FLAT_SKELETON_LINE_PRESETS)[
 
     <div v-else-if="result.kind === 'error'" class="vault-error-block" role="alert">
       <p class="vault-error">{{ result.message }}</p>
-      <AppIconButton
+      <AppButton
         type="button"
+        variant="outlined"
         :title="t('vault_retry')"
         :aria-label="t('vault_retry')"
         @click="emit('retry')"
       >
-        <AppIcon name="refresh" size="22px" />
-      </AppIconButton>
+        <AppIcon name="refresh" size="18px" />
+        <span>{{ t('vault_retry') }}</span>
+      </AppButton>
     </div>
 
     <template v-else-if="result.kind === 'tree'">
@@ -386,19 +388,30 @@ function flatSkeletonPreset(index: number): (typeof FLAT_SKELETON_LINE_PRESETS)[
       >
         <p class="vault-empty-title">{{ t('vault_bookmark_import_failed_title') }}</p>
         <p class="vault-empty-copy ui-muted-meta">{{ result.importSurface.reason }}</p>
-        <AppIconButton
+        <AppButton
           type="button"
+          variant="outlined"
           :disabled="retryingBookmarkImport"
+          :aria-busy="retryingBookmarkImport ? 'true' : undefined"
           :title="
             retryingBookmarkImport
               ? t('vault_bookmark_import_progress_indeterminate')
               : t('vault_bookmark_import_retry')
           "
-          :aria-label="t('vault_bookmark_import_retry')"
+          :aria-label="
+            retryingBookmarkImport
+              ? t('vault_bookmark_import_progress_indeterminate')
+              : t('vault_bookmark_import_retry')
+          "
           @click="emit('retryBookmarkImport')"
         >
           <AppIcon name="refresh" size="18px" />
-        </AppIconButton>
+          <span>{{
+            retryingBookmarkImport
+              ? t('vault_bookmark_import_progress_indeterminate')
+              : t('vault_bookmark_import_retry')
+          }}</span>
+        </AppButton>
       </div>
       <AppEmptyState
         v-else-if="result.importSurface.type === 'empty' && emptyVaultCloudCopy"
@@ -426,14 +439,16 @@ function flatSkeletonPreset(index: number): (typeof FLAT_SKELETON_LINE_PRESETS)[
           </div>
         </template>
         <template v-if="emptyVaultCloudCopy.showRetry" #action>
-          <AppIconButton
+          <AppButton
             type="button"
+            variant="outlined"
             :title="t('action_retry')"
             :aria-label="t('action_retry')"
             @click="emit('retryCloudPull')"
           >
             <AppIcon name="refresh" size="18px" />
-          </AppIconButton>
+            <span>{{ t('action_retry') }}</span>
+          </AppButton>
         </template>
       </AppEmptyState>
       <AppEmptyState
@@ -480,14 +495,16 @@ function flatSkeletonPreset(index: number): (typeof FLAT_SKELETON_LINE_PRESETS)[
           </div>
         </template>
         <template v-if="emptyVaultCloudCopy.showRetry" #action>
-          <AppIconButton
+          <AppButton
             type="button"
+            variant="outlined"
             :title="t('action_retry')"
             :aria-label="t('action_retry')"
             @click="emit('retryCloudPull')"
           >
             <AppIcon name="refresh" size="18px" />
-          </AppIconButton>
+            <span>{{ t('action_retry') }}</span>
+          </AppButton>
         </template>
       </AppEmptyState>
       <AppEmptyState
@@ -794,6 +811,7 @@ function flatSkeletonPreset(index: number): (typeof FLAT_SKELETON_LINE_PRESETS)[
 .vault-empty {
   display: grid;
   gap: var(--space-xs);
+  justify-items: start;
   padding: var(--space-lg) var(--space-xs);
 }
 

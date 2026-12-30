@@ -2972,6 +2972,9 @@
   "settings_media_clear_previews": {
     "message": "清理页面预览缓存"
   },
+  "settings_media_clear_previews_action": {
+    "message": "清理"
+  },
   "settings_media_clear_previews_hint": {
     "message": "只清可重建的页面截图。划重点图片不会删；要清图请逐条删划重点。",
     "description": "UI string"
@@ -3026,7 +3029,37 @@
     "message": "这个页面还不支持这类条目。请从重点本再打开一次。"
   },
   "detail_open_bookmark": {
-    "message": "书签"
+    "message": "打开原文"
+  },
+  "detail_bookmark_copy_link": {
+    "message": "复制链接"
+  },
+  "detail_bookmark_copy_link_done": {
+    "message": "已复制链接"
+  },
+  "detail_bookmark_copy_link_failed": {
+    "message": "没能复制链接。再试一次。"
+  },
+  "detail_bookmark_folder_aria": {
+    "message": "来源文件夹路径"
+  },
+  "detail_bookmark_summary_label": {
+    "message": "正文摘要"
+  },
+  "detail_bookmark_summary_from_page": {
+    "message": "提炼自原页正文"
+  },
+  "detail_bookmark_same_site_title": {
+    "message": "同站其他收藏"
+  },
+  "detail_bookmark_same_site_count": {
+    "message": "$1 条",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
   },
   "detail_bookmark_index_only": {
     "message": "这里只存了索引信息，原页内容没有存进来。"
@@ -5906,6 +5939,9 @@
   },
   "settings_data_clear_device": {
     "message": "清空这台设备上的资料"
+  },
+  "settings_data_clear_device_action": {
+    "message": "清空本地资料"
   },
   "settings_data_clear_device_confirm": {
     "message": "将永久删除本机由 Yiveno 保存的划重点、图片、书签索引、偏好与行为数据。云端副本（如有）与 Chrome 书签本体不动。未同步内容无法恢复。继续？"

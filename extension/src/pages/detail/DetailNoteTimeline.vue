@@ -6,6 +6,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import AppButton from '@/ui/AppButton.vue'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppConfirmModal from '@/ui/AppConfirmModal.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
@@ -1216,14 +1217,16 @@ function foldAriaLabel(): string {
 
       <div v-else-if="loadError" class="detail-note-error" role="alert">
         <p class="detail-inline-error">{{ loadError }}</p>
-        <AppIconButton
+        <AppButton
           type="button"
+          variant="outlined"
           :title="t('detail_retry')"
           :aria-label="t('detail_retry')"
           @click="loadEntries()"
         >
           <AppIcon name="refresh" size="18px" />
-        </AppIconButton>
+          <span>{{ t('detail_retry') }}</span>
+        </AppButton>
       </div>
 
       <template v-else>
@@ -1939,6 +1942,7 @@ function foldAriaLabel(): string {
 .detail-note-error {
   display: grid;
   gap: var(--space-sm);
+  justify-items: start;
   min-width: 0;
 }
 

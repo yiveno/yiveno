@@ -98,4 +98,28 @@ describe('AppToast 无障碍角色', () => {
       expect(toast?.getAttribute('aria-live')).toBe('polite')
     }
   })
+
+  it('带 icon 的 action 同时渲染图标与可见文案（2-13）', async () => {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const app = createApp({
+      render() {
+        return h(AppToast, {
+          id: 2,
+          tone: 'info',
+          message: 'Removed',
+          action: { label: 'Undo', icon: 'undo', onClick: vi.fn() }
+        })
+      }
+    })
+    app.mount(root)
+    mounts.push({ app, root })
+    await nextTick()
+
+    const actionBtn = root.querySelector('.app-toast__action')
+    expect(actionBtn).toBeTruthy()
+    expect(actionBtn?.querySelector('svg')).toBeTruthy()
+    expect(actionBtn?.textContent?.trim()).toBe('Undo')
+    expect(actionBtn?.getAttribute('aria-label')).toBe('Undo')
+  })
 })

@@ -20,7 +20,6 @@ import { getUILanguage, t } from '@/infrastructure/i18n/t'
 import { fetchDailyReview } from '@/infrastructure/messaging/background-client'
 import AppButton from '@/ui/AppButton.vue'
 import AppEmptyState from '@/ui/AppEmptyState.vue'
-import AppIconButton from '@/ui/AppIconButton.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppPageHeader from '@/ui/AppPageHeader.vue'
 import {
@@ -250,14 +249,16 @@ onMounted(() => {
       :description="errorMessage || t('review_load_failed')"
     >
       <template #action>
-        <AppIconButton
+        <AppButton
           type="button"
+          variant="outlined"
           :title="t('review_retry')"
           :aria-label="t('review_retry')"
           @click="loadReview"
         >
           <AppIcon name="refresh" size="18px" />
-        </AppIconButton>
+          <span>{{ t('review_retry') }}</span>
+        </AppButton>
       </template>
     </AppEmptyState>
 

@@ -70,13 +70,13 @@ function handleFocusOut(event: FocusEvent): void {
       v-if="props.action"
       type="button"
       class="app-toast__action"
-      :class="{ 'app-toast__action--icon': Boolean(props.action.icon) }"
+      :class="{ 'app-toast__action--with-icon': Boolean(props.action.icon) }"
       :title="props.action.label"
       :aria-label="props.action.label"
       @click="handleAction"
     >
-      <AppIcon v-if="props.action.icon" :name="props.action.icon" size="18px" />
-      <template v-else>{{ props.action.label }}</template>
+      <AppIcon v-if="props.action.icon" :name="props.action.icon" size="16px" />
+      <span>{{ props.action.label }}</span>
     </button>
     <button
       type="button"
@@ -136,14 +136,15 @@ function handleFocusOut(event: FocusEvent): void {
   cursor: pointer;
 }
 
-/* 纯 icon 动作：与 dismiss 同热区 40×40，无可见文案 */
-.app-toast__action--icon {
+/* 带图标的动作钮（如 5s 撤销）：图标与文案并排，保持可点击高 */
+.app-toast__action--with-icon {
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
+  gap: var(--space-2xs);
+  min-height: 36px;
+  padding: 0 var(--space-xs);
+  white-space: nowrap;
 }
 
 .app-toast__action:hover {

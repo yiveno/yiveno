@@ -2973,6 +2973,9 @@
   "settings_media_clear_previews": {
     "message": "Clear page preview cache"
   },
+  "settings_media_clear_previews_action": {
+    "message": "Clear"
+  },
   "settings_media_clear_previews_hint": {
     "message": "Removes rebuildable page screenshots only. Highlight images stay until you delete those highlights.",
     "description": "UI string"
@@ -3027,7 +3030,37 @@
     "message": "This item type isn’t supported on this page. Open it again from Vault."
   },
   "detail_open_bookmark": {
-    "message": "Bookmark"
+    "message": "Open original"
+  },
+  "detail_bookmark_copy_link": {
+    "message": "Copy link"
+  },
+  "detail_bookmark_copy_link_done": {
+    "message": "Link copied"
+  },
+  "detail_bookmark_copy_link_failed": {
+    "message": "Couldn’t copy link. Try again."
+  },
+  "detail_bookmark_folder_aria": {
+    "message": "Source folder path"
+  },
+  "detail_bookmark_summary_label": {
+    "message": "Summary"
+  },
+  "detail_bookmark_summary_from_page": {
+    "message": "Distilled from page"
+  },
+  "detail_bookmark_same_site_title": {
+    "message": "More from this site"
+  },
+  "detail_bookmark_same_site_count": {
+    "message": "$1 saved",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
   },
   "detail_bookmark_index_only": {
     "message": "Only index info is saved here—the original page content isn’t stored."
@@ -5908,6 +5941,9 @@
   },
   "settings_data_clear_device": {
     "message": "Clear data on this device"
+  },
+  "settings_data_clear_device_action": {
+    "message": "Clear local data"
   },
   "settings_data_clear_device_confirm": {
     "message": "This permanently deletes highlights, images, bookmark index, preferences, and behavior data stored by Yiveno on this device. Cloud copies (if any) and Chrome bookmarks stay. Unsynced data cannot be restored. Continue?"
