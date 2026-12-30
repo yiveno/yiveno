@@ -4993,6 +4993,9 @@
   "import_open_aria": {
     "message": "Import highlights"
   },
+  "import_open_short": {
+    "message": "Import"
+  },
   "import_open_bookmark_manager": {
     "message": "Open bookmark manager"
   },

@@ -27,6 +27,14 @@ describe('Icon 审计 · P0 强猜义立修契约', () => {
     )
   })
 
+  it('2-7：Vault 浏览工具栏「导入划重点」使用 file_input + 短文案「导入」，不再用 upload', () => {
+    const vaultVue = readExt('pages/vault/Vault.vue')
+    expect(vaultVue).not.toMatch(/vault-import-highlights[\s\S]{0,400}name="upload"/)
+    expect(vaultVue).toMatch(
+      /<AppButton[\s\S]{0,360}data-testid="vault-import-highlights"[\s\S]{0,420}<AppIcon name="file_input"[\s\S]{0,180}t\('import_open_short'\)/
+    )
+  })
+
   it('2-1 / 2-2 / 2-3：Settings 快捷键外跳、账号退出、设备退出均为 icon + 文案（设备用 logout 非 delete）', () => {
     const settingsVue = readExt('pages/settings/SettingsSectionPanels.vue')
     expect(settingsVue).toMatch(

@@ -455,6 +455,7 @@ export const MESSAGE_KEYS = [
   'import_modal_title',
   'import_open_aria',
   'import_open_bookmark_manager',
+  'import_open_short',
   'import_parsing_aria',
   'import_parsing_file',
   'import_pick_files',

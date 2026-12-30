@@ -49,6 +49,7 @@ export const APP_ICON_NAMES = [
   'eraser',
   'expand_more',
   'eye',
+  'file_input',
   'flip_vertical',
   'fold_vertical',
   'folder',
@@ -145,6 +146,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   eraser: 'Eraser',
   expand_more: 'ChevronDown',
   eye: 'Eye',
+  file_input: 'FileInput',
   flip_vertical: 'FlipVertical2',
   fold_vertical: 'FoldVertical',
   folder: 'Folder',
@@ -427,6 +429,13 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
       }
     ],
     ['circle', { cx: '12', cy: '12', r: '3' }]
+  ] as const,
+  // Lucide FileInput：Vault 导入划重点（消除 upload 云上传歧义）
+  file_input: [
+    ['path', { d: 'M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4' }],
+    ['path', { d: 'M14 2v4a2 2 0 0 0 2 2h4' }],
+    ['path', { d: 'M2 15h10' }],
+    ['path', { d: 'm9 18 3-3-3-3' }]
   ] as const,
   flip_vertical: [
     ['path', { d: 'M12 3v18' }],

@@ -2404,9 +2404,10 @@ onUnmounted(() => {
                       <AppIcon name="plus" size="22px" />
                     </AppMicroConfirm>
                   </AppIconButton>
-                  <AppIconButton
+                  <AppButton
                     v-if="showToolbarImport"
                     type="button"
+                    variant="text"
                     class="vault-import-highlights-btn"
                     data-testid="vault-import-highlights"
                     :title="t('import_open_aria')"
@@ -2414,10 +2415,11 @@ onUnmounted(() => {
                     :disabled="toolbarBrowseActionDisabled"
                     @click="openImportHighlightsModal"
                   >
-                    <AppMicroConfirm channel="vault:import-done" size="22px">
-                      <AppIcon name="upload" size="22px" />
+                    <AppMicroConfirm channel="vault:import-done" size="18px">
+                      <AppIcon name="file_input" size="18px" />
                     </AppMicroConfirm>
-                  </AppIconButton>
+                    <span>{{ t('import_open_short') }}</span>
+                  </AppButton>
                   <AppButton
                     v-if="showToolbarEdit"
                     type="button"
@@ -2790,8 +2792,8 @@ onUnmounted(() => {
  * 浏览工具行：搜索可收缩；操作组 shrink:0 占位恒定（展开/收起/有值零偏移）。
  */
 .vault-toolbar-browse {
-  /* 预留浏览操作组（含带短文案批量编辑钮）宽，搜框 max-width 不吃掉操作组 */
-  --vault-toolbar-browse-actions-reserve: calc(168px + var(--space-xs));
+  /* 预留浏览操作组（含导入与批量编辑短文案钮）宽，搜框 max-width 不吃掉操作组 */
+  --vault-toolbar-browse-actions-reserve: calc(224px + var(--space-xs));
 
   display: flex;
   flex-wrap: nowrap;
@@ -3008,7 +3010,8 @@ onUnmounted(() => {
   box-shadow: none;
 }
 
-/* 浏览组操作：常态无描边，仅 accent 色（批 V5.1）；批量编辑为 icon+短文案 */
+/* 浏览组操作：常态无描边，仅 accent 色（批 V5.1）；导入/批量编辑为 icon+短文案 */
+.vault-import-highlights-btn,
 .vault-batch-enter-btn {
   --app-button-text-min-height: 40px;
   --app-button-text-padding: 0 var(--space-xs);
@@ -3016,6 +3019,7 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
+.vault-import-highlights-btn,
 .vault-batch-enter-btn,
 .vault-tree-expand-toggle {
   flex-shrink: 0;
@@ -3023,6 +3027,7 @@ onUnmounted(() => {
   color: var(--accent);
 }
 
+.vault-import-highlights-btn:hover:not(:disabled),
 .vault-batch-enter-btn:hover:not(:disabled),
 .vault-tree-expand-toggle:hover:not(:disabled) {
   color: var(--accent);

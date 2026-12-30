@@ -48,12 +48,15 @@ describe('icon-paths', () => {
     expect(APP_ICON_LUCIDE_SOURCE.bell).toBe('Bell')
   })
 
-  it('Markdown 视图切换图标 eye / code 登记完整', () => {
+  it('Markdown 视图切换图标 eye / code 与导入 file_input 登记完整', () => {
     expect(APP_ICON_NAMES).toContain('eye')
     expect(APP_ICON_NAMES).toContain('code')
+    expect(APP_ICON_NAMES).toContain('file_input')
     expect(APP_ICON_LUCIDE_SOURCE.eye).toBe('Eye')
     expect(APP_ICON_LUCIDE_SOURCE.code).toBe('Code')
+    expect(APP_ICON_LUCIDE_SOURCE.file_input).toBe('FileInput')
     expect(getAppIconNodes('eye').length).toBeGreaterThan(0)
     expect(getAppIconNodes('code').length).toBeGreaterThan(0)
+    expect(getAppIconNodes('file_input').length).toBeGreaterThan(0)
   })
 })

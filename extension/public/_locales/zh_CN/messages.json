@@ -4991,6 +4991,9 @@
   "import_open_aria": {
     "message": "导入划重点"
   },
+  "import_open_short": {
+    "message": "导入"
+  },
   "import_open_bookmark_manager": {
     "message": "打开书签管理器"
   },
