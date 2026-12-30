@@ -25,16 +25,22 @@ function emptyParts(): RecallCardModel['titleParts'] {
 function baseCard(
   partial: Partial<RecallCardModel> & Pick<RecallCardModel, 'id' | 'itemKind' | 'typeLabel'>
 ): RecallCardModel {
-  return {
+  const detailType = partial.itemKind === 'bookmark' ? 'bookmark' : 'excerpt'
+  const card: RecallCardModel = {
     title: 'Sample title',
     subtitle: 'example.com',
-    url: 'https://example.com/page',
+    url: `chrome-extension://test/detail.html?id=${partial.id}&type=${detailType}`,
     titleParts: emptyParts(),
     subtitleParts: emptyParts(),
     excerptParts: emptyParts(),
     noteParts: emptyParts(),
     ...partial
   }
+  // 书签默认带原文；摘录仅调用方显式传 sourceUrl
+  if (card.itemKind === 'bookmark' && card.sourceUrl === undefined) {
+    card.sourceUrl = 'https://example.com/page'
+  }
+  return card
 }
 
 type MountResult = { app: App; root: HTMLElement }
@@ -450,6 +456,106 @@ describe('RecallResultCard 无展开全文按钮', () => {
     expect(excerpt.root.querySelector('.recall-card-body-expand')).toBeNull()
     expect(bookmark.root.querySelector('.recall-card-body-expand')).toBeNull()
     expect(excerpt.root.querySelector('.recall-card-shell--has-expand')).toBeNull()
+  })
+})
+
+/**
+ * 定版三出口：卡面→详情；标题链→原文当前页；悬停打开原文→新标签；无原文划重点标题不做链。
+ */
+describe('RecallResultCard 三出口契约', () => {
+  const mounts: MountResult[] = []
+
+  beforeEach(() => {
+    vi.stubGlobal('chrome', {
+      runtime: {
+        getURL: (path: string) => `chrome-extension://test${path}`
+      },
+      i18n: {
+        getUILanguage: () => 'en',
+        getMessage: (key: string) => key
+      }
+    })
+  })
+
+  afterEach(() => {
+    for (const m of mounts.splice(0)) {
+      m.app.unmount()
+      m.root.remove()
+    }
+    vi.unstubAllGlobals()
+  })
+
+  it('挂载：书签卡面 role=link；标题链指向原文；打开原文钮存在', async () => {
+    const mounted = mountCard(
+      baseCard({
+        id: 'bm-exits',
+        itemKind: 'bookmark',
+        typeLabel: 'Bookmark',
+        sourceUrl: 'https://example.com/original'
+      })
+    )
+    mounts.push(mounted)
+    await nextTick()
+
+    const surface = mounted.root.querySelector('.recall-card')
+    expect(surface?.getAttribute('role')).toBe('link')
+    expect(surface?.getAttribute('tabindex')).toBe('0')
+
+    const titleLink = mounted.root.querySelector(
+      '[data-testid="recall-card-title-link"]'
+    ) as HTMLAnchorElement | null
+    expect(titleLink).toBeTruthy()
+    expect(titleLink?.getAttribute('href')).toBe('https://example.com/original')
+    expect(mounted.root.querySelector('[data-testid="recall-action-open"]')).toBeTruthy()
+    expect(mounted.root.querySelector('[data-testid="recall-action-copy"]')).toBeTruthy()
+  })
+
+  it('挂载：有来源划重点标题为链；无来源划重点标题不做链', async () => {
+    const withSource = mountCard(
+      baseCard({
+        id: 'ex-src-title',
+        itemKind: 'text_excerpt',
+        typeLabel: 'Text excerpt',
+        title: 'Titled excerpt',
+        excerpt: 'body',
+        sourceUrl: 'https://example.com/src',
+        titleParts: [{ text: 'Titled excerpt', hit: false }]
+      })
+    )
+    mounts.push(withSource)
+
+    const noSource = mountCard(
+      baseCard({
+        id: 'ex-nosrc-title',
+        itemKind: 'text_excerpt',
+        typeLabel: 'Text excerpt',
+        title: 'Manual titled',
+        isManualSource: true,
+        excerpt: 'manual body',
+        titleParts: [{ text: 'Manual titled', hit: false }]
+      })
+    )
+    mounts.push(noSource)
+    await nextTick()
+
+    expect(
+      withSource.root.querySelector('[data-testid="recall-card-title-link"]')?.getAttribute('href')
+    ).toBe('https://example.com/src')
+    expect(noSource.root.querySelector('[data-testid="recall-card-title-link"]')).toBeNull()
+    expect(noSource.root.querySelector('[data-testid="recall-action-open"]')).toBeNull()
+  })
+
+  it('样式契约：卡面非嵌套 <a>；标题链可聚焦；Enter 与卡面同路径', () => {
+    const source = readFileSync(RESULT_CARD_VUE_PATH, 'utf8')
+    expect(source).toMatch(/role="link"/)
+    expect(source).toMatch(/data-testid="recall-card-title-link"/)
+    expect(source).toMatch(/emitOpenAction\('card'/)
+    expect(source).toMatch(/emitOpenAction\('title'/)
+    expect(source).toMatch(/emitOpenAction\('hover_open'/)
+    expect(source).toMatch(/event\.key !== 'Enter' && event\.key !== ' '/)
+    expect(source).toMatch(/resolveRecallCardOpenAction/)
+    // 外层卡面不再用 <a href=...> 包死，避免嵌套标题链
+    expect(source).not.toMatch(/<a\s[^>]*class="recall-card"/)
   })
 })
 

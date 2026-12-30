@@ -4,7 +4,7 @@ import { getMemoryItemOpenHref } from '@/core/recall/memory-open-href'
 
 /**
  * Vault 专用：入库书签详情页地址（带 type=bookmark 首帧骨架）。
- * Recall / Omnibox 仍走 `getMemoryItemOpenHref` 直开原 URL，禁止共用本函数。
+ * Omnibox 直开仍走 `getMemoryItemOpenHref`；Recall 卡面主激活走 `getMemoryItemDetailHref`。
  */
 export function buildVaultBookmarkDetailHref(detailPageUrl: string, memoryItemId: string): string {
   const url = new URL(detailPageUrl)

@@ -9,7 +9,7 @@ import {
 } from '@/core/recall/explain-recall-match'
 import { buildRecallCardHighlightParts } from '@/core/recall/highlight-recall-text'
 import { formatRecallSavedTime } from '@/core/recall/format-recall-saved-time'
-import { getMemoryItemOpenHref } from '@/core/recall/memory-open-href'
+import { getMemoryItemDetailHref } from '@/core/recall/memory-open-href'
 import { getUILanguage } from '@/infrastructure/i18n/t'
 import type { RecallCardModel } from '@/pages/sidepanel/RecallResultCard.vue'
 
@@ -89,18 +89,22 @@ export function toRecallMatchCard(
     !match.item.payload.domain?.trim() &&
     !match.item.payload.sourceLabel?.trim()
 
+  const sourceUrl =
+    match.item.type === 'bookmark'
+      ? match.item.payload.url.trim()
+      : match.item.payload.sourceUrl?.trim() || ''
+
   return {
     id: match.item.id,
     ownerId: match.item.ownerId,
     itemKind: match.item.type === 'bookmark' ? 'bookmark' : 'text_excerpt',
     title: display.title,
     subtitle: display.subtitle,
-    url: getMemoryItemOpenHref(match.item, {
+    // 卡面主激活 → Yiveno 详情；原文走 sourceUrl（标题链 / 悬停打开原文）
+    url: getMemoryItemDetailHref(match.item, {
       detailPageUrl: options.detailPageUrl
     }),
-    ...(match.item.type === 'text_excerpt' && match.item.payload.sourceUrl?.trim()
-      ? { sourceUrl: match.item.payload.sourceUrl.trim() }
-      : {}),
+    ...(sourceUrl ? { sourceUrl } : {}),
     ...(isManualSource ? { isManualSource: true } : {}),
     typeLabel: display.typeLabel,
     ...(savedTimeIso ? { savedAtIso: savedTimeIso } : {}),

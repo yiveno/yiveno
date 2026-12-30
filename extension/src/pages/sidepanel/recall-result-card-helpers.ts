@@ -211,7 +211,7 @@ export function renderFramingWithShownCount(
   )
 }
 
-/** Match → 结果卡模型（detail 页 URL 与壳内一致）。 */
+/** Match → 结果卡模型（`url`=详情页主激活；`sourceUrl`=原文三出口）。 */
 export function toMatchCard(
   match: RecallMatch,
   resultClue: string,

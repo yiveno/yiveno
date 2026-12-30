@@ -4,8 +4,9 @@ import type { MemoryItem } from '@/core/memory/memory-item'
 export const OMNIBOX_OPEN_HTML = 'omnibox-open.html'
 
 /**
- * 计算命中项应打开的地址。
+ * 计算命中项应打开的地址（Omnibox / 直开原文语义）。
  * 书签 → 原 URL；摘录 → 扩展详情页 `detail.html?id=`。
+ * Recall 卡面主激活进详情请用 `getMemoryItemDetailHref`。
  *
  * @param detailPageUrl `chrome.runtime.getURL('detail.html')` 或等价绝对路径
  */
@@ -21,6 +22,21 @@ export function getMemoryItemOpenHref(
   url.searchParams.set('id', item.id)
   // DEF-22：首帧骨架按 type 分流，禁等 IDB 再换摘录/书签壳
   url.searchParams.set('type', 'excerpt')
+  return url.href
+}
+
+/**
+ * 计算命中项的 Yiveno 详情页地址（Recall / Vault 卡面主激活）。
+ * 书签 / 摘录一律 `detail.html?id=&type=`；Omnibox 直开仍走 `getMemoryItemOpenHref`。
+ */
+export function getMemoryItemDetailHref(
+  item: MemoryItem,
+  options: { detailPageUrl: string }
+): string {
+  const url = new URL(options.detailPageUrl)
+  url.searchParams.set('id', item.id)
+  // DEF-22：首帧骨架按 type 分流，禁等 IDB 再换摘录/书签壳
+  url.searchParams.set('type', item.type === 'bookmark' ? 'bookmark' : 'excerpt')
   return url.href
 }
 

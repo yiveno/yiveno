@@ -49,21 +49,25 @@ function excerptMatch(text = 'Selected passage'): RecallMatch {
 }
 
 describe('toRecallMatchCard', () => {
-  it('书签 → itemKind bookmark，detail URL 走 memory-open-href', () => {
-    const card = toRecallMatchCard(bookmarkMatch(), 'react hooks', mockT, { detailPageUrl })
+  it('书签 → itemKind bookmark；url=详情；sourceUrl=原文', () => {
+    const match = bookmarkMatch()
+    const card = toRecallMatchCard(match, 'react hooks', mockT, { detailPageUrl })
 
     expect(card.itemKind).toBe('bookmark')
     expect(card.title).toBeTruthy()
-    expect(card.url).toBe('https://example.com/doc')
-    expect(card.sourceUrl).toBeUndefined()
+    expect(card.url).toContain('detail.html')
+    expect(card.url).toContain(`id=${match.item.id}`)
+    expect(card.url).toContain('type=bookmark')
+    expect(card.sourceUrl).toBe('https://example.com/doc')
     expect(card.reasonCodes).toEqual(['title', 'url'])
     expect(card.telemetryRank).toBeUndefined()
   })
 
-  it('摘录 detail URL 走 memory-open-href，并透传 sourceUrl', () => {
+  it('摘录 url=详情，并透传 sourceUrl', () => {
     const card = toRecallMatchCard(excerptMatch(), 'passage', mockT, { detailPageUrl })
 
     expect(card.url).toContain('detail.html')
+    expect(card.url).toContain('type=excerpt')
     expect(card.sourceUrl).toBe('https://example.com/a')
   })
 

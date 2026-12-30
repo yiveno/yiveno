@@ -82,7 +82,7 @@ describe('vault-bookmark-detail-href', () => {
     ).toEqual({ kind: 'source', url: 'https://example.com/a' })
   })
 
-  it('守卫：getMemoryItemOpenHref 书签仍返回原 URL（Recall 语义）', () => {
+  it('守卫：getMemoryItemOpenHref 书签仍返回原 URL（Omnibox / 直开语义）', () => {
     const item = createBookmarkMemoryItem({
       ...baseContext,
       payload: { title: 'Retention', url: 'https://example.com/retention' }

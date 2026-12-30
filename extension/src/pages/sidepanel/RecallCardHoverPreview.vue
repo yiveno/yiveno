@@ -51,7 +51,7 @@ const kindIcon = computed(() => resolveMemoryItemKindIcon(props.card.itemKind))
 
 /**
  * 悬停预览查图 / 域名用的外部 URL。
- * 摘录卡 `card.url` 多为 detail.html；截图按 sourceUrl 存，须优先读 sourceUrl。
+ * 卡面 `url` 恒为 detail.html；截图按 sourceUrl（书签/摘录原文）存。
  */
 function resolveHoverPreviewLookupUrl(card: RecallCardModel): string | null {
   const fromSource = card.sourceUrl?.trim()
@@ -231,9 +231,9 @@ const interestDelayStyle = computed(() => ({
       <div class="recall-card-hover-preview__meta">
         <div class="recall-card-hover-preview__title-row">
           <img
-            v-if="card.url && card.itemKind === 'bookmark'"
+            v-if="card.itemKind === 'bookmark' && resolveHoverPreviewLookupUrl(card)"
             class="recall-card-hover-preview__favicon"
-            :src="getChromeFaviconUrl(card.url, 32)"
+            :src="getChromeFaviconUrl(resolveHoverPreviewLookupUrl(card)!, 32)"
             alt=""
             width="16"
             height="16"

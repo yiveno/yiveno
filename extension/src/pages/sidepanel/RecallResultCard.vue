@@ -14,7 +14,7 @@ import {
   buildRecallEvidencePayload,
   scheduleRecallEvidenceWhenVisible
 } from '@/pages/sidepanel/recall-result-card-evidence'
-import { resolveRecallCardClickAction } from '@/pages/sidepanel/recall-result-card-interaction'
+import { resolveRecallCardOpenAction } from '@/pages/sidepanel/recall-result-card-interaction'
 import {
   RECALL_CARD_PREVIEW_HOVER_DELAY_MS,
   recallHoverPreviewAnchorName,
@@ -31,10 +31,12 @@ export interface RecallCardModel {
   itemKind: 'bookmark' | 'text_excerpt'
   title: string
   subtitle: string
+  /** Yiveno 详情页 URL（卡面主激活 / Enter）。 */
   url: string
   /**
-   * 摘录源站 URL（悬停托盘「打开原文」）；书签无——主 `url` 已是源站。
-   * 契约：与 MemoryItem.payload.sourceUrl 一致，不经展示缩短。
+   * 原文 URL（标题链当前页打开；悬停托盘「打开原文」新标签）。
+   * 书签 = payload.url；摘录 = payload.sourceUrl；无则不定标题链 / 打开原文钮。
+   * 契约：不经展示缩短。
    */
   sourceUrl?: string
   /** 手动无来源摘录：页脚图标走 keyboard，且无原文链接。 */
@@ -146,7 +148,7 @@ function copyConfirmChannel(id: string): string {
 
 function canCopyCard(target: RecallCardModel): boolean {
   return target.itemKind === 'bookmark'
-    ? Boolean(target.url.trim())
+    ? Boolean(target.sourceUrl?.trim())
     : Boolean(target.excerpt?.trim())
 }
 
@@ -155,7 +157,7 @@ function copyCardLabel(target: RecallCardModel): string {
 }
 
 function openSourceUrlFor(target: RecallCardModel): string | null {
-  const raw = target.itemKind === 'bookmark' ? target.url : target.sourceUrl
+  const raw = target.sourceUrl
   if (!raw || !isOpenableExternalSourceUrl(raw)) {
     return null
   }
@@ -166,26 +168,63 @@ function hasHoverActions(target: RecallCardModel): boolean {
   return canCopyCard(target) || Boolean(openSourceUrlFor(target))
 }
 
-function handleOpen(event: MouseEvent, id: string, url: string, rank?: number): void {
-  event.preventDefault()
-  const action = resolveRecallCardClickAction({
-    memoryItemId: id,
-    url,
-    ...(rank !== undefined ? { rank } : {}),
-    metaKey: event.metaKey,
-    ctrlKey: event.ctrlKey
+function emitOpenAction(
+  exit: 'card' | 'title' | 'hover_open',
+  target: RecallCardModel,
+  modifiers: { metaKey?: boolean; ctrlKey?: boolean } = {}
+): void {
+  const action = resolveRecallCardOpenAction({
+    exit,
+    memoryItemId: target.id,
+    detailUrl: target.url,
+    sourceUrl: openSourceUrlFor(target),
+    metaKey: modifiers.metaKey === true,
+    ctrlKey: modifiers.ctrlKey === true,
+    ...(target.telemetryRank !== undefined ? { rank: target.telemetryRank } : {})
   })
-
   if (action.type === 'noop') {
     return
   }
   emit('open', action.payload)
 }
 
+/** 卡面主激活 → 详情；Enter/Space 同路径（标题链 / 托盘自行承接，勿二次触发）。 */
+function handleCardActivate(event: MouseEvent | KeyboardEvent, target: RecallCardModel): void {
+  if (event.target instanceof Element) {
+    if (
+      event.target.closest('[data-testid="recall-card-title-link"]') ||
+      event.target.closest('[data-testid="recall-card-actions"]') ||
+      event.target.closest('.recall-duplicate-more')
+    ) {
+      return
+    }
+  }
+  if (event instanceof KeyboardEvent) {
+    if (event.key !== 'Enter' && event.key !== ' ') {
+      return
+    }
+    event.preventDefault()
+    emitOpenAction('card', target)
+    return
+  }
+  event.preventDefault()
+  emitOpenAction('card', target, { metaKey: event.metaKey, ctrlKey: event.ctrlKey })
+}
+
+/** 标题链 → 原文当前页（⌘/Ctrl 新标签）；禁冒泡到卡面。 */
+function handleTitleOpen(event: MouseEvent, target: RecallCardModel): void {
+  event.preventDefault()
+  event.stopPropagation()
+  emitOpenAction('title', target, { metaKey: event.metaKey, ctrlKey: event.ctrlKey })
+}
+
 async function handleCopyCard(event: MouseEvent, target: RecallCardModel): Promise<void> {
   event.preventDefault()
   event.stopPropagation()
-  const text = target.itemKind === 'bookmark' ? target.url.trim() : (target.excerpt?.trim() ?? '')
+  const text =
+    target.itemKind === 'bookmark'
+      ? (target.sourceUrl?.trim() ?? '')
+      : (target.excerpt?.trim() ?? '')
   if (!text) {
     return
   }
@@ -207,20 +246,11 @@ async function handleCopyCard(event: MouseEvent, target: RecallCardModel): Promi
   }
 }
 
-/** 悬停托盘「打开原文」：默认新标签，保留 Side Panel。 */
+/** 悬停托盘「打开原文」：固定新标签，保留 Side Panel。 */
 function handleOpenSource(event: MouseEvent, target: RecallCardModel): void {
   event.preventDefault()
   event.stopPropagation()
-  const sourceUrl = openSourceUrlFor(target)
-  if (!sourceUrl) {
-    return
-  }
-  emit('open', {
-    id: target.id,
-    url: sourceUrl,
-    openInNewTab: true,
-    ...(target.telemetryRank !== undefined ? { rank: target.telemetryRank } : {})
-  })
+  emitOpenAction('hover_open', target)
 }
 
 const cardGroupRef = ref<HTMLElement | null>(null)
@@ -287,7 +317,10 @@ function handleMoreClick(event: MouseEvent): void {
       :interestfor="hoverPreviewId"
       :style="hoverShellStyle"
     >
-      <a
+      <!--
+        卡面非 <a>：标题链需可嵌套聚焦的原文 <a>；主激活走 role=link + Enter/Space。
+      -->
+      <div
         :id="resultDomId"
         class="recall-card"
         :class="{
@@ -296,10 +329,12 @@ function handleMoreClick(event: MouseEvent): void {
           'recall-card--excerpt': card.itemKind === 'text_excerpt',
           'recall-card--bookmark': card.itemKind === 'bookmark'
         }"
-        :href="card.url"
+        role="link"
+        tabindex="0"
         :title="bookmarkNativeTitle"
-        rel="noopener noreferrer"
-        @click="handleOpen($event, card.id, card.url, card.telemetryRank)"
+        :aria-label="card.title || undefined"
+        @click.stop="handleCardActivate($event, card)"
+        @keydown="handleCardActivate($event, card)"
       >
         <div class="recall-card__inner">
           <TypeCard
@@ -314,7 +349,7 @@ function handleMoreClick(event: MouseEvent): void {
             :origin-label="
               card.itemKind === 'text_excerpt' ? card.subtitle || undefined : undefined
             "
-            :page-url="card.url"
+            :page-url="card.sourceUrl || undefined"
             :owner-id="card.itemKind === 'bookmark' ? card.ownerId : undefined"
             :memory-item-id="card.itemKind === 'bookmark' ? card.id : undefined"
             :domain="card.subtitle"
@@ -323,8 +358,22 @@ function handleMoreClick(event: MouseEvent): void {
             :saved-at-title="card.savedAtTitle"
           >
             <template v-if="card.itemKind === 'bookmark'" #title>
+              <a
+                v-if="openSourceUrlFor(card)"
+                class="type-card-bookmark-doc__title type-card-bookmark-doc__title--link"
+                data-testid="recall-card-title-link"
+                :href="openSourceUrlFor(card)!"
+                :title="card.title || undefined"
+                rel="noopener noreferrer"
+                @click="handleTitleOpen($event, card)"
+                @keydown.stop
+              >
+                <RecallHighlightText v-if="card.titleParts.length > 0" :parts="card.titleParts" />
+                <template v-else>{{ card.title }}</template>
+              </a>
               <component
                 :is="topPick ? 'h2' : 'h3'"
+                v-else
                 class="type-card-bookmark-doc__title"
                 :title="card.title || undefined"
               >
@@ -335,11 +384,23 @@ function handleMoreClick(event: MouseEvent): void {
             <template v-if="card.itemKind === 'bookmark' && card.subtitleParts.length > 0" #domain>
               <RecallHighlightText :parts="card.subtitleParts" />
             </template>
-            <template
-              v-if="card.itemKind === 'text_excerpt' && card.titleParts.length > 0"
-              #formalTitle
-            >
-              <RecallHighlightText :parts="card.titleParts" />
+            <template v-if="card.itemKind === 'text_excerpt' && card.title.trim()" #formalTitle>
+              <a
+                v-if="openSourceUrlFor(card)"
+                class="recall-card-title-link"
+                data-testid="recall-card-title-link"
+                :href="openSourceUrlFor(card)!"
+                rel="noopener noreferrer"
+                @click="handleTitleOpen($event, card)"
+                @keydown.stop
+              >
+                <RecallHighlightText v-if="card.titleParts.length > 0" :parts="card.titleParts" />
+                <template v-else>{{ card.title }}</template>
+              </a>
+              <template v-else>
+                <RecallHighlightText v-if="card.titleParts.length > 0" :parts="card.titleParts" />
+                <template v-else>{{ card.title }}</template>
+              </template>
             </template>
             <template v-if="card.itemKind === 'text_excerpt' && card.excerptParts.length > 0" #body>
               <RecallHighlightText :parts="card.excerptParts" />
@@ -451,9 +512,9 @@ function handleMoreClick(event: MouseEvent): void {
             </template>
           </div>
         </div>
-      </a>
+      </div>
 
-      <!-- 右上角零跳变悬停操作托盘：复制 / 打开原文（与 <a> 同级，禁嵌套） -->
+      <!-- 右上角零跳变悬停操作托盘：复制 / 打开原文（与卡面同级，禁嵌套） -->
       <div
         v-if="hasHoverActions(card)"
         class="recall-card-actions"
@@ -515,16 +576,18 @@ function handleMoreClick(event: MouseEvent): void {
           'recall-sibling-item--bookmark': sibling.itemKind === 'bookmark'
         }"
       >
-        <a
+        <div
           class="recall-card recall-card--sibling"
           :class="{
             'recall-card--excerpt': sibling.itemKind === 'text_excerpt',
             'recall-card--bookmark': sibling.itemKind === 'bookmark'
           }"
-          :href="sibling.url"
+          role="link"
+          tabindex="0"
           :title="bookmarkNativeTitleFor(sibling)"
-          rel="noopener noreferrer"
-          @click="handleOpen($event, sibling.id, sibling.url, sibling.telemetryRank)"
+          :aria-label="sibling.title || undefined"
+          @click.stop="handleCardActivate($event, sibling)"
+          @keydown="handleCardActivate($event, sibling)"
         >
           <div class="recall-card__inner">
             <TypeCard
@@ -543,7 +606,7 @@ function handleMoreClick(event: MouseEvent): void {
               :origin-label="
                 sibling.itemKind === 'text_excerpt' ? sibling.subtitle || undefined : undefined
               "
-              :page-url="sibling.url"
+              :page-url="sibling.sourceUrl || undefined"
               :domain="sibling.subtitle"
               :owner-id="sibling.itemKind === 'bookmark' ? sibling.ownerId : undefined"
               :memory-item-id="sibling.itemKind === 'bookmark' ? sibling.id : undefined"
@@ -552,7 +615,27 @@ function handleMoreClick(event: MouseEvent): void {
               :saved-at-title="sibling.savedAtTitle"
             >
               <template v-if="sibling.itemKind === 'bookmark'" #title>
-                <h3 class="type-card-bookmark-doc__title" :title="sibling.title || undefined">
+                <a
+                  v-if="openSourceUrlFor(sibling)"
+                  class="type-card-bookmark-doc__title type-card-bookmark-doc__title--link"
+                  data-testid="recall-card-title-link"
+                  :href="openSourceUrlFor(sibling)!"
+                  :title="sibling.title || undefined"
+                  rel="noopener noreferrer"
+                  @click="handleTitleOpen($event, sibling)"
+                  @keydown.stop
+                >
+                  <RecallHighlightText
+                    v-if="sibling.titleParts.length > 0"
+                    :parts="sibling.titleParts"
+                  />
+                  <template v-else>{{ sibling.title }}</template>
+                </a>
+                <h3
+                  v-else
+                  class="type-card-bookmark-doc__title"
+                  :title="sibling.title || undefined"
+                >
                   <RecallHighlightText
                     v-if="sibling.titleParts.length > 0"
                     :parts="sibling.titleParts"
@@ -567,10 +650,31 @@ function handleMoreClick(event: MouseEvent): void {
                 <RecallHighlightText :parts="sibling.subtitleParts" />
               </template>
               <template
-                v-if="sibling.itemKind === 'text_excerpt' && sibling.titleParts.length > 0"
+                v-if="sibling.itemKind === 'text_excerpt' && sibling.title.trim()"
                 #formalTitle
               >
-                <RecallHighlightText :parts="sibling.titleParts" />
+                <a
+                  v-if="openSourceUrlFor(sibling)"
+                  class="recall-card-title-link"
+                  data-testid="recall-card-title-link"
+                  :href="openSourceUrlFor(sibling)!"
+                  rel="noopener noreferrer"
+                  @click="handleTitleOpen($event, sibling)"
+                  @keydown.stop
+                >
+                  <RecallHighlightText
+                    v-if="sibling.titleParts.length > 0"
+                    :parts="sibling.titleParts"
+                  />
+                  <template v-else>{{ sibling.title }}</template>
+                </a>
+                <template v-else>
+                  <RecallHighlightText
+                    v-if="sibling.titleParts.length > 0"
+                    :parts="sibling.titleParts"
+                  />
+                  <template v-else>{{ sibling.title }}</template>
+                </template>
               </template>
               <template
                 v-if="sibling.itemKind === 'text_excerpt' && sibling.excerptParts.length > 0"
@@ -662,7 +766,7 @@ function handleMoreClick(event: MouseEvent): void {
               </p>
             </div>
           </div>
-        </a>
+        </div>
         <div
           v-if="hasHoverActions(sibling)"
           class="recall-card-actions"
@@ -753,10 +857,39 @@ function handleMoreClick(event: MouseEvent): void {
 
 /*
  * 焦点环画在圆角壳上（对齐 AppVaultItemCard）：内描边贴合 --radius-lg。
- * 可聚焦的是壳内 <a.recall-card>；:focus 清默认环，仅 :focus-visible 出环 → 鼠标点击不常驻。
+ * 可聚焦的是壳内 .recall-card（role=link）；:focus 清默认环，仅 :focus-visible 出环 → 鼠标点击不常驻。
+ * 标题链另为可聚焦 <a>，焦点环走自身 :focus-visible。
  */
 .recall-card:focus {
   outline: none;
+}
+
+.recall-card-title-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.recall-card-title-link:hover {
+  text-decoration: underline;
+}
+
+.recall-card-title-link:focus {
+  outline: none;
+}
+
+.recall-card-title-link:focus-visible {
+  border-radius: var(--radius-2xs);
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+
+a.type-card-bookmark-doc__title--link:focus {
+  outline: none;
+}
+
+a.type-card-bookmark-doc__title--link:focus-visible {
+  border-radius: var(--radius-2xs);
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
 }
 
 .recall-card-shell:has(> .recall-card:focus-visible) {
@@ -940,6 +1073,7 @@ function handleMoreClick(event: MouseEvent): void {
   text-decoration: none;
   color: inherit;
   background: transparent;
+  cursor: pointer;
   container-type: inline-size;
   container-name: recall-card;
 }

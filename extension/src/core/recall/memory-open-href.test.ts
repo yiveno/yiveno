@@ -5,6 +5,7 @@ import {
   createTextExcerptMemoryItem
 } from '@/core/memory/create-memory-item'
 import {
+  getMemoryItemDetailHref,
   getMemoryItemOpenHref,
   getOmniboxSuggestContent,
   tryParseMemoryItemIdFromOpenHref,
@@ -42,6 +43,30 @@ describe('memory-open-href', () => {
     expect(href).toContain('/detail.html?id=')
     expect(href).toContain(item.id)
     expect(href).toContain('type=excerpt')
+  })
+
+  it('getMemoryItemDetailHref：书签 / 摘录一律详情页带 type', () => {
+    const bookmark = createBookmarkMemoryItem({
+      ...baseContext,
+      payload: { title: 'Retention', url: 'https://example.com/retention' }
+    })
+    const bookmarkHref = getMemoryItemDetailHref(bookmark, { detailPageUrl })
+    expect(bookmarkHref).toContain('/detail.html?')
+    expect(bookmarkHref).toContain(`id=${bookmark.id}`)
+    expect(bookmarkHref).toContain('type=bookmark')
+    expect(bookmarkHref).not.toBe('https://example.com/retention')
+
+    const excerpt = createTextExcerptMemoryItem({
+      ...baseContext,
+      payload: {
+        selectedText: 'Key paragraph',
+        sourceUrl: 'https://notes.example.com/post',
+        pageTitle: 'Notes'
+      }
+    })
+    const excerptHref = getMemoryItemDetailHref(excerpt, { detailPageUrl })
+    expect(excerptHref).toBe(getMemoryItemOpenHref(excerpt, { detailPageUrl }))
+    expect(excerptHref).toContain('type=excerpt')
   })
 
   it('tryParseNavigableUrl 接受 http 与扩展详情页', () => {
