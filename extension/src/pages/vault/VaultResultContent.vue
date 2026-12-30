@@ -226,6 +226,17 @@ const treeFolderSkeletonHeightPx = BOOKMARK_VAULT_FOLDER_ROW_HEIGHT + BOOKMARK_V
 const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_ROW_GAP_PX
 /** 平铺骨架：对齐摘录双行内容高，禁 loading→ready 因 --titled 撑高下推 */
 const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
+
+/** 平铺骨架多行错落宽度预设（确定性循环，镜像首行长、尾行短的自然段落节奏）。 */
+const FLAT_SKELETON_LINE_PRESETS = [
+  { line1: '92%', line2: '62%', origin: '26%' },
+  { line1: '86%', line2: '54%', origin: '22%' },
+  { line1: '95%', line2: '70%', origin: '30%' }
+] as const
+
+function flatSkeletonPreset(index: number): (typeof FLAT_SKELETON_LINE_PRESETS)[number] {
+  return FLAT_SKELETON_LINE_PRESETS[index % FLAT_SKELETON_LINE_PRESETS.length]!
+}
 </script>
 
 <template>
@@ -247,7 +258,7 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
           :key="`tree-skel-${index}`"
           :class="
             treeSkeletonRowKind(index) === 'bookmark'
-              ? 'vault-skeleton-card vault-skeleton-card--tree'
+              ? 'vault-skeleton-tree-bookmark-row'
               : 'vault-skeleton-folder-row'
           "
           :style="{
@@ -258,15 +269,24 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
             }px`
           }"
         >
-          <template v-if="treeSkeletonRowKind(index) === 'bookmark'">
-            <div class="vault-skeleton-card__main">
-              <AppSkeleton width="62%" height="14px" />
+          <div
+            v-if="treeSkeletonRowKind(index) === 'bookmark'"
+            class="vault-skeleton-card vault-skeleton-card--tree"
+          >
+            <AppSkeleton width="96px" height="100%" radius="var(--radius-sm)" />
+            <div class="vault-skeleton-card__body">
+              <div class="vault-skeleton-card__main">
+                <AppSkeleton width="78%" height="14px" />
+              </div>
+              <div class="vault-skeleton-card__footer">
+                <div class="vault-skeleton-card__origin">
+                  <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
+                  <AppSkeleton width="36%" height="12px" />
+                </div>
+                <AppSkeleton width="48px" height="12px" />
+              </div>
             </div>
-            <div class="vault-skeleton-card__footer">
-              <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
-              <AppSkeleton width="28%" height="12px" />
-            </div>
-          </template>
+          </div>
           <template v-else>
             <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
             <AppSkeleton width="48%" height="12px" />
@@ -281,12 +301,15 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
           :style="{ height: `${flatSkeletonCardHeightPx}px` }"
         >
           <div class="vault-skeleton-card__main vault-skeleton-card__main--titled">
-            <AppSkeleton width="62%" height="14px" />
-            <AppSkeleton width="78%" height="14px" />
+            <AppSkeleton :width="flatSkeletonPreset(index).line1" height="14px" />
+            <AppSkeleton :width="flatSkeletonPreset(index).line2" height="14px" />
           </div>
           <div class="vault-skeleton-card__footer">
-            <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
-            <AppSkeleton width="28%" height="12px" />
+            <div class="vault-skeleton-card__origin">
+              <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
+              <AppSkeleton :width="flatSkeletonPreset(index).origin" height="12px" />
+            </div>
+            <AppSkeleton width="56px" height="12px" />
           </div>
         </li>
       </ul>
@@ -320,7 +343,7 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
             :key="`import-skel-${index}`"
             :class="
               treeSkeletonRowKind(index) === 'bookmark'
-                ? 'vault-skeleton-card vault-skeleton-card--tree'
+                ? 'vault-skeleton-tree-bookmark-row'
                 : 'vault-skeleton-folder-row'
             "
             :style="{
@@ -331,15 +354,24 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
               }px`
             }"
           >
-            <template v-if="treeSkeletonRowKind(index) === 'bookmark'">
-              <div class="vault-skeleton-card__main">
-                <AppSkeleton width="62%" height="14px" />
+            <div
+              v-if="treeSkeletonRowKind(index) === 'bookmark'"
+              class="vault-skeleton-card vault-skeleton-card--tree"
+            >
+              <AppSkeleton width="96px" height="100%" radius="var(--radius-sm)" />
+              <div class="vault-skeleton-card__body">
+                <div class="vault-skeleton-card__main">
+                  <AppSkeleton width="78%" height="14px" />
+                </div>
+                <div class="vault-skeleton-card__footer">
+                  <div class="vault-skeleton-card__origin">
+                    <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
+                    <AppSkeleton width="36%" height="12px" />
+                  </div>
+                  <AppSkeleton width="48px" height="12px" />
+                </div>
               </div>
-              <div class="vault-skeleton-card__footer">
-                <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
-                <AppSkeleton width="28%" height="12px" />
-              </div>
-            </template>
+            </div>
             <template v-else>
               <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
               <AppSkeleton width="48%" height="12px" />
@@ -617,7 +649,7 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
 .vault-skeleton-card {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: space-between;
   gap: var(--space-xs);
   box-sizing: border-box;
   padding: var(--space-sm);
@@ -633,19 +665,29 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
   min-height: calc(var(--text-body) * var(--leading-snug));
 }
 
-/* 平铺摘录双行主槽：与 .lib-item-excerpt-stack 两行同高 */
+/* 平铺摘录双行主槽：与 .lib-item-excerpt-stack 两行同高，行间留 --space-xs 呼吸距 */
 .vault-skeleton-card__main--titled {
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: stretch;
-  gap: 0;
+  gap: var(--space-xs);
   min-height: calc(var(--text-body) * var(--leading-snug) * 2);
 }
 
 .vault-skeleton-card__footer {
   display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.vault-skeleton-card__origin {
+  display: flex;
+  flex: 1 1 auto;
   align-items: center;
   gap: var(--space-2xs);
+  min-width: 0;
 }
 
 .vault-skeleton-list--tree {
@@ -663,9 +705,25 @@ const flatSkeletonCardHeightPx = EXCERPT_VAULT_TITLED_ROW_HEIGHT
   padding: 0 var(--space-xs) var(--space-xs) 0;
 }
 
+.vault-skeleton-tree-bookmark-row {
+  box-sizing: border-box;
+  padding-bottom: var(--space-xs);
+}
+
+/* 树内书签卡：镜像 TypeCardBookmarkDocument（左缩略图 + 右标题/页脚），填满卡片净高 96 */
 .vault-skeleton-card--tree {
-  /* 树内书签卡：padding-bottom 计入 stride，与 BookmarkVaultTreeRow 对齐 */
-  padding-bottom: calc(var(--space-sm) + var(--space-xs));
+  flex-direction: row;
+  align-items: stretch;
+  gap: var(--space-sm);
+  height: 100%;
+}
+
+.vault-skeleton-card__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
 }
 
 .vault-refresh-overlay {

@@ -401,6 +401,25 @@ describe('G-1 AppSkeleton 白名单 + 禁自建 shimmer', () => {
   it('绿灯：全仓无 AppSkeleton 外自建 shimmer', () => {
     expect(findCustomShimmerViolations()).toEqual([])
   })
+
+  it('AppSkeleton：左→右全幅柔光扫过（无 200% 截断）+ 默认圆角 --radius-xs', () => {
+    const source = readFileSync(join(SRC_ROOT, 'ui/AppSkeleton.vue'), 'utf8')
+    expect(source).toMatch(/radius:\s*'var\(--radius-xs\)'/)
+    expect(source).toMatch(/0%\s*\{\s*transform:\s*translateX\(-100%\)/)
+    expect(source).toMatch(/100%\s*\{\s*transform:\s*translateX\(100%\)/)
+    expect(source).not.toMatch(/background-size:\s*200%/)
+  })
+
+  it('Vault 平铺骨架双行正文留 --space-xs 行距（禁回退 gap: 0）', () => {
+    const resultVue = readFileSync(join(SRC_ROOT, 'pages/vault/VaultResultContent.vue'), 'utf8')
+    const listVue = readFileSync(join(SRC_ROOT, 'pages/vault/ExcerptVaultList.vue'), 'utf8')
+    expect(resultVue).toMatch(
+      /\.vault-skeleton-card__main--titled\s*\{[\s\S]*?gap:\s*var\(--space-xs\)/
+    )
+    expect(listVue).toMatch(
+      /\.excerpt-vault-load-more-skel__main--titled\s*\{[\s\S]*?gap:\s*var\(--space-xs\)/
+    )
+  })
 })
 
 describe('G-2+ 可见加载文案（自动提取 key）', () => {

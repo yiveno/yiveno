@@ -770,12 +770,15 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
               <div
                 class="excerpt-vault-load-more-skel__main excerpt-vault-load-more-skel__main--titled"
               >
+                <AppSkeleton width="92%" height="14px" />
                 <AppSkeleton width="62%" height="14px" />
-                <AppSkeleton width="78%" height="14px" />
               </div>
               <div class="excerpt-vault-load-more-skel__footer">
-                <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
-                <AppSkeleton width="28%" height="12px" />
+                <div class="excerpt-vault-load-more-skel__origin">
+                  <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
+                  <AppSkeleton width="26%" height="12px" />
+                </div>
+                <AppSkeleton width="56px" height="12px" />
               </div>
             </li>
           </ul>
@@ -959,29 +962,43 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
 .excerpt-vault-load-more-skel__card {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: space-between;
   gap: var(--space-xs);
   box-sizing: border-box;
   margin: 0;
   padding: var(--space-sm);
-  padding-bottom: calc(var(--space-sm) + var(--vault-list-row-gap, var(--space-xs)));
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
 }
 
-.excerpt-vault-load-more-skel__main,
-.excerpt-vault-load-more-skel__footer {
+.excerpt-vault-load-more-skel__main {
   display: flex;
   align-items: center;
   gap: var(--space-2xs);
 }
 
+.excerpt-vault-load-more-skel__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.excerpt-vault-load-more-skel__origin {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+
 .excerpt-vault-load-more-skel__main--titled {
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: stretch;
-  gap: 0;
+  gap: var(--space-xs);
   min-height: calc(var(--text-body) * var(--leading-snug) * 2);
 }
 
