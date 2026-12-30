@@ -44,6 +44,7 @@ export function buildSettingsPageController(input: {
     accountDeviceRenameDraft: state.accountDeviceRenameDraft,
     accountDeviceRenameError: state.accountDeviceRenameError,
     revokeDeviceDialogOpen: state.revokeDeviceDialogOpen,
+    revokeDeviceError: state.revokeDeviceError,
     pendingRevokeDevice: state.pendingRevokeDevice,
     managePlanBusy: state.managePlanBusy,
     managePlanError: state.managePlanError,

@@ -66,6 +66,8 @@ export function useSettingsPageStateB() {
   const accountDeviceRenameDraft = ref('')
   const accountDeviceRenameError = ref('')
   const revokeDeviceDialogOpen = ref(false)
+  /** 吊销设备确认弹窗专用错误；禁止透传到列表区 accountDevicesError。 */
+  const revokeDeviceError = ref('')
   const pendingRevokeDevice = ref<AccountDeviceListItem | null>(null)
   const managePlanBusy = ref(false)
   const managePlanError = ref('')
@@ -388,6 +390,7 @@ export function useSettingsPageStateB() {
     accountDeviceRenameDraft,
     accountDeviceRenameError,
     revokeDeviceDialogOpen,
+    revokeDeviceError,
     pendingRevokeDevice,
     managePlanBusy,
     managePlanError,

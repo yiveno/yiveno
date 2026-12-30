@@ -48,6 +48,7 @@ const {
   dataWorking,
   deleteAccountDialogOpen,
   revokeDeviceDialogOpen,
+  revokeDeviceError,
   pendingRevokeDevice,
   accountDevicesBusyId,
   dismissDeleteAfterExport,
@@ -433,6 +434,7 @@ const signOutButtonsDisabled = computed(
     :confirm-loading-label="t('settings_account_devices_revoke')"
     confirm-tone="danger"
     confirm-icon="delete"
+    :error="revokeDeviceError || undefined"
     :loading="Boolean(pendingRevokeDevice && accountDevicesBusyId === pendingRevokeDevice.deviceId)"
     @close="closeRevokeDeviceDialog"
     @confirm="confirmRevokeAccountDevice"

@@ -77,6 +77,7 @@ export type SettingsPageWireAccountDeps = Pick<
   | 'restoreFileInputRef'
   | 'restoreWorking'
   | 'revokeDeviceDialogOpen'
+  | 'revokeDeviceError'
   | 'runningIncrementalSync'
   | 'savingImagePrivacyAck'
   | 'savingPreferredName'

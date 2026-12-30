@@ -39,6 +39,8 @@ export type UseSettingsPageAccountDeps = {
   accountDeviceRenameError: Ref<string>
   pendingRevokeDevice: Ref<AccountDeviceListItem | null>
   revokeDeviceDialogOpen: Ref<boolean>
+  /** 吊销确认弹窗专用错误；勿与列表 accountDevicesError 混用。 */
+  revokeDeviceError: Ref<string>
   preferredName: Ref<string>
   preferredNameDraft: Ref<string>
   preferredNameError: Ref<string>
@@ -104,6 +106,7 @@ export function useSettingsPageAccount(
     accountDeviceRenameError,
     pendingRevokeDevice,
     revokeDeviceDialogOpen,
+    revokeDeviceError,
     preferredName,
     preferredNameDraft,
     preferredNameError,
@@ -212,7 +215,7 @@ export function useSettingsPageAccount(
 
   /**
    * 保存称呼（空/纯空白 = 清空）。
-   * pending 防重复；失败回滚展示旧值 + 诚实提示。
+   * pending 防重复；失败保留编辑态与草稿、行内显因、保存钮切重试；红叉不双报 toast。
    */
   async function savePreferredName(): Promise<void> {
     if (!preferredNameEditable.value || savingPreferredName.value) {
@@ -230,24 +233,21 @@ export function useSettingsPageAccount(
     try {
       const response = await updatePreferredName({ preferredName: draft })
       if (!response.ok) {
-        preferredName.value = previous
-        preferredNameDraft.value = previous
-        preferredNameEditing.value = false
-        preferredNameError.value = ''
-        const errMsg = tAccountSyncError(response.errorCode)
+        // 失败：不回滚草稿、不退出编辑；原因贴保存钮旁；红叉单报
+        preferredNameError.value = tAccountSyncError(response.errorCode)
         void nextTick(() => {
-          triggerMicroConfirm('settings:rename-preferred-name', 'error', {
+          triggerMicroConfirm('settings:rename-preferred-name-save', 'error', {
             label: t('micro_confirm_save_failed'),
             labelIcon: 'circle_alert',
-            announce: errMsg
+            announce: preferredNameError.value
           })
         })
-        showToastError(errMsg)
         return
       }
       preferredName.value = response.preferredName
       preferredNameEditing.value = false
       preferredNameDraft.value = response.preferredName
+      preferredNameError.value = ''
       void nextTick(() => {
         triggerMicroConfirm('settings:rename-preferred-name', 'success', {
           label: t('micro_confirm_saved'),
@@ -256,30 +256,25 @@ export function useSettingsPageAccount(
         })
       })
     } catch {
-      preferredName.value = previous
-      preferredNameDraft.value = previous
-      preferredNameEditing.value = false
-      preferredNameError.value = ''
-      const errMsg = t('settings_error_update')
+      preferredNameError.value = t('settings_error_update')
       void nextTick(() => {
-        triggerMicroConfirm('settings:rename-preferred-name', 'error', {
+        triggerMicroConfirm('settings:rename-preferred-name-save', 'error', {
           label: t('micro_confirm_save_failed'),
           labelIcon: 'circle_alert',
-          announce: errMsg
+          announce: preferredNameError.value
         })
       })
-      showToastError(errMsg)
     } finally {
       savingPreferredName.value = false
     }
   }
 
-  /** 失焦自动保存。 */
+  /**
+   * 失焦：显式保存/取消钮已接线，失焦不再自动保存，
+   * 避免点取消时 blur 抢先提交、失败态被冲掉。
+   */
   function onPreferredNameBlur(): void {
-    if (!preferredNameEditing.value || savingPreferredName.value) {
-      return
-    }
-    void savePreferredName()
+    // 有意留空：编辑态只认 Enter / 保存钮 / Esc / 取消钮
   }
 
   /** 回车保存；Esc 取消。 */
@@ -295,10 +290,13 @@ export function useSettingsPageAccount(
     }
   }
 
-  /** 草稿输入：硬挡超长（maxlength 外再截断防御）。 */
+  /** 草稿输入：硬挡超长（maxlength 外再截断防御）；改稿清失败态。 */
   function onPreferredNameDraftInput(value: string): void {
     preferredNameDraft.value =
       value.length > PREFERRED_NAME_MAX_LENGTH ? value.slice(0, PREFERRED_NAME_MAX_LENGTH) : value
+    if (preferredNameError.value) {
+      preferredNameError.value = ''
+    }
   }
 
   async function saveRenameAccountDevice(): Promise<void> {
@@ -359,28 +357,32 @@ export function useSettingsPageAccount(
   function openRevokeDeviceDialog(device: AccountDeviceListItem): void {
     if (device.isCurrent) return
     pendingRevokeDevice.value = device
+    revokeDeviceError.value = ''
     revokeDeviceDialogOpen.value = true
   }
 
   function closeRevokeDeviceDialog(): void {
     revokeDeviceDialogOpen.value = false
     pendingRevokeDevice.value = null
+    revokeDeviceError.value = ''
   }
 
   async function confirmRevokeAccountDevice(): Promise<void> {
     const device = pendingRevokeDevice.value
     if (!device || accountDevicesBusyId.value) return
     accountDevicesBusyId.value = device.deviceId
+    revokeDeviceError.value = ''
     try {
       const response = await revokeAccountDevice({ deviceId: device.deviceId })
       if (!response.ok) {
-        accountDevicesError.value = formatAccountDevicesError(response)
+        // 失败留窗；专用错误通道（禁透传列表 accountDevicesError）
+        revokeDeviceError.value = formatAccountDevicesError(response)
         return
       }
       accountDevices.value = accountDevices.value.filter(d => d.deviceId !== device.deviceId)
       closeRevokeDeviceDialog()
     } catch {
-      accountDevicesError.value = formatAccountDevicesError({
+      revokeDeviceError.value = formatAccountDevicesError({
         errorCode: 'ACCOUNT_DEVICES_FAILED',
         error: 'offline'
       })

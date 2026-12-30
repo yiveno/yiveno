@@ -2,13 +2,17 @@
 /**
  * 确认类 Modal：薄封装 AppModal，固定 Cancel + Confirm 操作区。
  * 危险确认：确认钮必含 icon+文案+danger；取消纯文案（无 icon）。
+ * error 非空：确认钮文案自动切「重试」+ 失败红叉（不另报 toast）。
  */
 import { computed, nextTick, useId, useTemplateRef, watch } from 'vue'
 
+import { t } from '@/infrastructure/i18n/t'
 import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
+import AppMicroConfirm from '@/ui/AppMicroConfirm.vue'
 import AppModal from '@/ui/AppModal.vue'
 import type { AppIconName } from '@/ui/icons/icon-paths'
+import { triggerMicroConfirm } from '@/ui/use-micro-confirm'
 
 defineOptions({ name: 'AppConfirmModal' })
 
@@ -43,7 +47,7 @@ const props = withDefaults(
     loading?: boolean
     /** 额外禁用确认按钮（如未勾选同意） */
     confirmDisabled?: boolean
-    /** 错误文案（显示在 actions 上方） */
+    /** 错误文案（显示在 actions 上方）；非空时确认钮切重试 + 红叉 */
     error?: string | undefined
     /** Esc 关闭 */
     closeOnEscape?: boolean
@@ -61,6 +65,9 @@ const emit = defineEmits<{
   close: []
   confirm: []
 }>()
+
+/** 确认钮微确认通道（同页同时仅一确认弹层）。 */
+const CONFIRM_MICRO_CHANNEL = 'app-confirm-modal:confirm'
 
 const bodyId = useId()
 
@@ -89,12 +96,29 @@ const resolvedConfirmIcon = computed<AppIconName | null>(() => {
   return null
 })
 
-/** 确认可见文案：busy 时换 loading 文案（slot 自管，避免 busyLabel 吞掉 icon） */
+/** error 非空 → 确认钮切重试态（busy 文案优先）。 */
+const isRetryState = computed(() => Boolean(props.error && !props.loading))
+
+/** 确认可见文案：busy → loading；失败 → 重试；否则原 label */
 const confirmVisibleLabel = computed(() => {
   if (props.loading && props.confirmLoadingLabel) {
     return props.confirmLoadingLabel
   }
+  if (isRetryState.value) {
+    return t('action_retry')
+  }
   return props.confirmLabel
+})
+
+/** title/aria：重试态用 action_retry，避免仍读原确认文案 */
+const confirmTitle = computed(() => (isRetryState.value ? t('action_retry') : props.confirmLabel))
+
+/** 确认钮 icon：重试态 refresh；否则原 resolved */
+const confirmDisplayIcon = computed<AppIconName | null>(() => {
+  if (isRetryState.value) {
+    return 'refresh'
+  }
+  return resolvedConfirmIcon.value
 })
 
 const cancelButtonRef = useTemplateRef<InstanceType<typeof AppButton>>('cancelButtonRef')
@@ -118,6 +142,23 @@ watch(
     button?.focus()
   },
   { immediate: true }
+)
+
+/** error 新入：确认钮失败红叉（不另 toast）。 */
+watch(
+  () => props.error,
+  (next, prev) => {
+    if (!props.open || !next || next === prev) {
+      return
+    }
+    void nextTick(() => {
+      triggerMicroConfirm(CONFIRM_MICRO_CHANNEL, 'error', {
+        label: t('micro_confirm_save_failed'),
+        labelIcon: 'circle_alert',
+        announce: next
+      })
+    })
+  }
 )
 </script>
 
@@ -152,12 +193,14 @@ watch(
         :tone="confirmTone"
         :busy="loading"
         :disabled="confirmDisabled"
-        :title="confirmLabel"
+        :title="confirmTitle"
         :variant="resolvedConfirmVariant"
         data-testid="app-confirm-modal-confirm"
         @click="emit('confirm')"
       >
-        <AppIcon v-if="resolvedConfirmIcon" :name="resolvedConfirmIcon" size="18px" />
+        <AppMicroConfirm :channel="CONFIRM_MICRO_CHANNEL" size="18px">
+          <AppIcon v-if="confirmDisplayIcon" :name="confirmDisplayIcon" size="18px" />
+        </AppMicroConfirm>
         <span>{{ confirmVisibleLabel }}</span>
       </AppButton>
     </template>

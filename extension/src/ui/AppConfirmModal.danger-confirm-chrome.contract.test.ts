@@ -74,7 +74,7 @@ describe('AppConfirmModal 危险确认 chrome 契约', () => {
   it('共享组件：danger 确认渲染 AppIcon + 文案；取消槽无 AppIcon', () => {
     expect(confirmModalSource).toMatch(/confirmTone === 'danger'/)
     expect(confirmModalSource).toMatch(/resolvedConfirmIcon/)
-    expect(confirmModalSource).toMatch(/<AppIcon[\s\S]*v-if="resolvedConfirmIcon"/)
+    expect(confirmModalSource).toMatch(/<AppIcon[\s\S]*v-if="confirmDisplayIcon"/)
     expect(confirmModalSource).toMatch(/data-testid="app-confirm-modal-confirm"/)
     // 取消钮模板段不得夹 AppIcon
     const actions = confirmModalSource.match(/<template #actions>[\s\S]*?<\/template>/)

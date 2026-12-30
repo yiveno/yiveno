@@ -1088,13 +1088,32 @@ button.settings-privacy-banner__link {
 
 .settings-preferred-name-value--editing {
   flex: 1;
-  justify-content: stretch;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-2xs);
   min-width: 0;
 }
 
 .settings-preferred-name-input {
-  width: 100%;
+  flex: 1 1 10rem;
+  width: auto;
   max-width: 16rem;
+  min-width: 0;
+}
+
+.settings-preferred-name-actions {
+  flex-shrink: 0;
+}
+
+/* 失败原因贴保存钮旁（禁另报 toast） */
+.settings-preferred-name-error {
+  max-width: 12rem;
+  margin: 0;
+  font-size: var(--text-caption);
+  line-height: var(--leading-snug);
+  color: var(--danger);
+  overflow-wrap: anywhere;
 }
 
 .settings-preferred-name-text {

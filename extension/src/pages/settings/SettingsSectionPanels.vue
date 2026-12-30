@@ -65,6 +65,8 @@ const {
   preferredNameError,
   savingPreferredName,
   startEditPreferredName,
+  cancelEditPreferredName,
+  savePreferredName,
   onPreferredNameBlur,
   onPreferredNameKeydown,
   onPreferredNameDraftInput,
@@ -944,11 +946,53 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                     :maxlength="PREFERRED_NAME_MAX_LENGTH"
                     :disabled="savingPreferredName"
                     :invalid="Boolean(preferredNameError)"
-                    :error="preferredNameError || ''"
                     @update:model-value="onPreferredNameDraftInput"
                     @blur="onPreferredNameBlur"
                     @keydown="onPreferredNameKeydown"
                   />
+                  <AppButtonGroup
+                    class="settings-preferred-name-actions"
+                    justify="end"
+                    :wrap="false"
+                  >
+                    <span
+                      v-if="preferredNameError"
+                      class="settings-preferred-name-error"
+                      role="alert"
+                      >{{ preferredNameError }}</span
+                    >
+                    <AppIconButton
+                      type="button"
+                      :disabled="savingPreferredName"
+                      :aria-busy="savingPreferredName ? 'true' : undefined"
+                      :title="
+                        preferredNameError
+                          ? t('action_retry')
+                          : t('settings_account_devices_rename_save')
+                      "
+                      :aria-label="
+                        preferredNameError
+                          ? t('action_retry')
+                          : t('settings_account_devices_rename_save')
+                      "
+                      data-testid="settings-preferred-name-save"
+                      @click="savePreferredName"
+                    >
+                      <AppMicroConfirm channel="settings:rename-preferred-name-save" size="18px">
+                        <AppIcon :name="preferredNameError ? 'refresh' : 'check'" size="18px" />
+                      </AppMicroConfirm>
+                    </AppIconButton>
+                    <AppIconButton
+                      type="button"
+                      :disabled="savingPreferredName"
+                      :title="t('settings_account_devices_rename_cancel')"
+                      :aria-label="t('settings_account_devices_rename_cancel')"
+                      data-testid="settings-preferred-name-cancel"
+                      @click="cancelEditPreferredName"
+                    >
+                      <AppIcon name="close" size="18px" />
+                    </AppIconButton>
+                  </AppButtonGroup>
                 </div>
                 <div
                   v-else
