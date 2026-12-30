@@ -52,6 +52,7 @@ const {
   busyLocked,
   detectedFormatLabel,
   resetToIdle,
+  retryLastIngest,
   ingestFiles,
   undoLastImport
 } = useImportHighlights()
@@ -321,7 +322,7 @@ async function handleUnboxUndo(): Promise<void> {
           <AppButton type="button" @click="() => void openSettingsRestore()">
             {{ t('import_backup_open_settings_restore') }}
           </AppButton>
-          <AppButton type="button" variant="outlined" @click="resetToIdle">
+          <AppButton type="button" variant="outlined" @click="retryLastIngest">
             {{ t('import_error_retry') }}
           </AppButton>
         </AppButtonGroup>
@@ -329,7 +330,7 @@ async function handleUnboxUndo(): Promise<void> {
 
       <template v-else-if="phase === 'error'">
         <p class="import-highlights-error">{{ t(errorMessageKey) }}</p>
-        <AppButton type="button" variant="outlined" @click="resetToIdle">
+        <AppButton type="button" variant="outlined" @click="retryLastIngest">
           {{ t('import_error_retry') }}
         </AppButton>
       </template>

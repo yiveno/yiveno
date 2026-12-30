@@ -1321,9 +1321,23 @@ a.type-card-bookmark-doc__title--link:focus-visible {
     color var(--motion-duration-fast) var(--motion-easing-standard);
 }
 
-.recall-card-act-btn:hover {
+.recall-card-act-btn:hover:not(:disabled) {
   color: var(--recall-card-asset-hover, var(--asset-bookmark-hover));
   background: var(--recall-card-bg-hover, var(--asset-bookmark-bg-hover));
+}
+
+.recall-card-act-btn:active:not(:disabled) {
+  color: var(--recall-card-asset-hover, var(--asset-bookmark-hover));
+  background: color-mix(
+    in srgb,
+    var(--recall-card-asset, var(--asset-bookmark)) calc(var(--state-pressed-opacity) * 100%),
+    transparent
+  );
+}
+
+.recall-card-act-btn:disabled {
+  filter: var(--disabled-filter);
+  cursor: not-allowed;
 }
 
 .recall-card-act-btn:focus-visible {
@@ -1352,9 +1366,18 @@ a.type-card-bookmark-doc__title--link:focus-visible {
   cursor: pointer;
 }
 
-.recall-duplicate-more:hover {
+.recall-duplicate-more:hover:not(:disabled) {
   color: var(--recall-card-asset-hover, var(--asset-bookmark-hover));
   background: var(--recall-card-bg-hover, var(--asset-bookmark-bg-hover));
+}
+
+.recall-duplicate-more:active:not(:disabled) {
+  color: var(--recall-card-asset-hover, var(--asset-bookmark-hover));
+  background: color-mix(
+    in srgb,
+    var(--recall-card-asset, var(--asset-bookmark)) calc(var(--state-pressed-opacity) * 100%),
+    transparent
+  );
 }
 
 .recall-duplicate-more:focus-visible {

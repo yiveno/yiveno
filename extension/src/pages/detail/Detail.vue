@@ -876,40 +876,37 @@ async function confirmDelete() {
   deleting.value = true
   deleteConfirmError.value = ''
   errorMessage.value = ''
-  deleteConfirmOpen.value = false
+  // 成功前不关确认窗：失败切重试 + 原因贴钮旁（禁提前关）
 
   shredApiOutcome.value = 'pending'
   const playRitual = interfaceAnimationEnabled()
-  if (playRitual) {
-    shredSheet.value = buildDetailShredSheet(current)
-    shredActive.value = true
-  } else {
-    shredSheet.value = null
-  }
 
   try {
     const response = await deleteMemoryItem({ id: current.id })
     if (!response.ok) {
       shredApiOutcome.value = 'failure'
       const msg = tMemoryError(response.errorCode)
-      errorMessage.value = msg
-      if (!playRitual) {
-        // 动画总开关关 / RM：失败停留本页红错不返回
-        finishShredRestored()
-      }
+      deleteConfirmError.value = msg
+      // 页级红错不与弹窗双报；弹窗内已有 error+重试
       return
     }
     shredApiOutcome.value = 'success'
-    if (!playRitual) {
+    deleteConfirmOpen.value = false
+    if (playRitual) {
+      shredSheet.value = buildDetailShredSheet(current)
+      shredActive.value = true
+    } else {
+      shredSheet.value = null
       // 动画总开关关 / RM：删除成功后直接返回重点本
       finishShredSuccess(true)
     }
     // 有仪式：等 DetailShredderRitual @done 后停留约 600ms 自动返回
   } catch {
     shredApiOutcome.value = 'failure'
-    errorMessage.value = t('detail_delete_failed')
-    if (!playRitual) {
-      finishShredRestored()
+    deleteConfirmError.value = t('detail_delete_failed')
+  } finally {
+    if (deleteConfirmOpen.value) {
+      deleting.value = false
     }
   }
 }
@@ -1352,7 +1349,7 @@ onBeforeUnmount(() => {
             </p>
 
             <div class="detail-actions detail-actions--bookmark-primary">
-              <div class="detail-actions-primary">
+              <AppButtonGroup class="detail-actions-primary">
                 <AppButton type="button" variant="filled" disabled>
                   <AppIcon name="open_in_new" size="18px" />
                   {{ t('detail_open_bookmark') }}
@@ -1366,7 +1363,7 @@ onBeforeUnmount(() => {
                   <AppIcon name="content_copy" size="16px" />
                   {{ t('detail_bookmark_copy_link') }}
                 </AppButton>
-              </div>
+              </AppButtonGroup>
             </div>
 
             <section class="detail-note" :aria-label="t('detail_note_label')">
@@ -1520,7 +1517,7 @@ onBeforeUnmount(() => {
 
             <!-- 吸收方案 B 主按钮前移：置摘要紧下方、批注上方，看懂即刻直达原文 -->
             <div class="detail-actions detail-actions--bookmark-primary">
-              <div class="detail-actions-primary">
+              <AppButtonGroup class="detail-actions-primary">
                 <AppButton
                   type="button"
                   :title="t('detail_open_bookmark')"
@@ -1544,7 +1541,7 @@ onBeforeUnmount(() => {
                   </AppMicroConfirm>
                   {{ t('detail_bookmark_copy_link') }}
                 </AppButton>
-              </div>
+              </AppButtonGroup>
               <span
                 v-if="bookmarkDisplayUrl"
                 class="detail-bookmark-url-hint"
@@ -1756,7 +1753,7 @@ onBeforeUnmount(() => {
       confirm-tone="danger"
       confirm-icon="delete"
       :error="deleteConfirmError || undefined"
-      :loading="deleting && !shredActive"
+      :loading="deleting"
       @close="closeDeleteConfirm"
       @confirm="confirmDelete"
     >

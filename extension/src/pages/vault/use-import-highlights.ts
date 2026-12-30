@@ -101,6 +101,8 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
   const undoInFlight = ref(false)
   const importCandidates = shallowRef<ImportCandidate[]>([])
   const backupContent = ref<string | null>(null)
+  /** 最近一次选中的文件；失败重试可直接再 ingest，勿逼用户重选。 */
+  const lastIngestFiles = shallowRef<File[]>([])
 
   const canConfirm = computed(() => canConfirmImportPreview(preview.value))
   /** 解析 / 落库进行中：禁关弹窗、禁重复确认（真实忙态；不演进度条）。 */
@@ -124,12 +126,23 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     undoInFlight.value = false
     importCandidates.value = []
     backupContent.value = null
+    lastIngestFiles.value = []
+  }
+
+  /** 失败重试：有保留文件则直接再解析；否则回 idle 让用户重选。 */
+  function retryLastIngest(): void {
+    if (lastIngestFiles.value.length > 0) {
+      void ingestFiles(lastIngestFiles.value)
+      return
+    }
+    resetToIdle()
   }
 
   async function ingestFiles(files: readonly File[]): Promise<void> {
     if (files.length === 0 || busyLocked.value) {
       return
     }
+    lastIngestFiles.value = [...files]
     const stepTimeoutMs = deps.ingestStepTimeoutMs ?? IMPORT_INGEST_STEP_TIMEOUT_MS
     const acc = createEmptyParseAccumulator()
     importFileLabel.value = files.length === 1 ? files[0]!.name : files.map(f => f.name).join(', ')
@@ -280,6 +293,7 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     isBackupImport,
     detectedFormatLabel,
     resetToIdle,
+    retryLastIngest,
     ingestFiles,
     confirmImport,
     undoLastImport

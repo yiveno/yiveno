@@ -875,18 +875,45 @@ function sourceOriginIconLabel(row: ExcerptVaultListRow): string | undefined {
     color var(--motion-duration-fast) var(--motion-easing-standard);
 }
 
-.excerpt-card-act-btn:hover {
+.excerpt-card-act-btn:hover:not(:disabled) {
   color: var(--asset-highlight-hover);
   background: var(--asset-highlight-bg-hover);
+}
+
+.excerpt-card-act-btn:active:not(:disabled) {
+  color: var(--asset-highlight-hover);
+  background: color-mix(
+    in srgb,
+    var(--asset-highlight) calc(var(--state-pressed-opacity) * 100%),
+    transparent
+  );
 }
 
 .excerpt-card-act-btn--danger {
   color: var(--asset-highlight-meta-muted);
 }
 
-.excerpt-card-act-btn--danger:hover {
+.excerpt-card-act-btn--danger:hover:not(:disabled) {
   color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  background: color-mix(
+    in srgb,
+    var(--danger) calc(var(--state-hover-opacity) * 100%),
+    transparent
+  );
+}
+
+.excerpt-card-act-btn--danger:active:not(:disabled) {
+  color: var(--danger);
+  background: color-mix(
+    in srgb,
+    var(--danger) calc(var(--state-pressed-opacity) * 100%),
+    transparent
+  );
+}
+
+.excerpt-card-act-btn:disabled {
+  filter: var(--disabled-filter);
+  cursor: not-allowed;
 }
 
 .excerpt-card-act-btn:focus-visible {

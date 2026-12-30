@@ -1094,6 +1094,10 @@ defineExpose({ focus, startVoiceDictation })
   background: color-mix(in srgb, var(--accent) 88%, var(--on-surface) 12%);
 }
 
+.recall-voice-permission__allow:active:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-hover) 88%, var(--on-surface));
+}
+
 .recall-voice-permission__allow:disabled {
   filter: var(--disabled-filter);
   cursor: default;
@@ -1121,7 +1125,20 @@ defineExpose({ focus, startVoiceDictation })
 
 .recall-voice-permission__dismiss:hover:not(:disabled) {
   color: var(--accent-hover);
-  background: color-mix(in srgb, var(--on-surface) 6%, transparent);
+  background: color-mix(
+    in srgb,
+    var(--on-surface) calc(var(--state-hover-opacity) * 100%),
+    transparent
+  );
+}
+
+.recall-voice-permission__dismiss:active:not(:disabled) {
+  color: var(--accent-hover);
+  background: color-mix(
+    in srgb,
+    var(--on-surface) calc(var(--state-pressed-opacity) * 100%),
+    transparent
+  );
 }
 
 .recall-voice-permission__dismiss:disabled {
@@ -1433,7 +1450,20 @@ defineExpose({ focus, startVoiceDictation })
 
 .recall-voice-button:hover:not(:disabled) {
   color: var(--accent-hover);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  background: color-mix(
+    in srgb,
+    var(--accent) calc(var(--state-hover-opacity) * 100%),
+    transparent
+  );
+}
+
+.recall-voice-button:active:not(:disabled) {
+  color: var(--accent-hover);
+  background: color-mix(
+    in srgb,
+    var(--accent) calc(var(--state-pressed-opacity) * 100%),
+    transparent
+  );
 }
 
 .recall-voice-stop-glyph {
@@ -1487,6 +1517,10 @@ defineExpose({ focus, startVoiceDictation })
 
 .recall-send-button:hover:not(:disabled) {
   background: var(--accent-hover);
+}
+
+.recall-send-button:active:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-hover) 88%, var(--on-surface));
 }
 
 @media (prefers-reduced-motion: reduce) {

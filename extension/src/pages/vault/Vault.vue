@@ -11,6 +11,7 @@ import {
   watch
 } from 'vue'
 import { releaseFocusFromSubtree } from '@/ui/a11y-release-focus'
+import AppButton from '@/ui/AppButton.vue'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppInput from '@/ui/AppInput.vue'
@@ -2059,8 +2060,7 @@ async function confirmDeleteMemoryItem() {
   const signal = shredAbort.signal
   window.addEventListener('keydown', handleShredEscapeKeydown)
 
-  dismissDeleteConfirmAfterSuccess()
-
+  // 成功前不关确认窗：失败可切重试；碎纸仪式与弹窗 loading 并行
   try {
     const result = await runVaultDeleteShredder(
       buildVaultShredItems(ids),
@@ -2085,14 +2085,15 @@ async function confirmDeleteMemoryItem() {
       signal
     )
 
-    if (result.failCount > 0) {
-      shredFailBanner.value = t('vault_delete_shred_fail_count', [String(result.failCount)])
-    }
-
     if (result.failCount === 0) {
+      dismissDeleteConfirmAfterSuccess()
       exitBatchMode()
     } else {
-      // 保留失败行选中态清理；失败行已标红
+      const failMsg = t('vault_delete_shred_fail_count', [String(result.failCount)])
+      shredFailBanner.value = failMsg
+      deleteConfirmError.value = failMsg
+      // 仅保留失败 id，便于确认钮重试
+      pendingDeleteIds.value = [...result.failedIds]
       const next = new Set(selectedDetailExportIds.value)
       for (const id of ids) {
         if (!result.failedIds.includes(id)) next.delete(id)
@@ -2102,7 +2103,9 @@ async function confirmDeleteMemoryItem() {
     }
     focusVaultListAfterShred()
   } catch {
-    shredFailBanner.value = t('vault_delete_failed')
+    const failMsg = t('vault_delete_failed')
+    shredFailBanner.value = failMsg
+    deleteConfirmError.value = failMsg
   } finally {
     window.removeEventListener('keydown', handleShredEscapeKeydown)
     batchDeleting.value = false
@@ -2116,6 +2119,16 @@ async function confirmDeleteMemoryItem() {
       refreshVisibleVaultPanel()
     }
   }
+}
+
+/** 碎纸失败 banner 一键重试：对仍挂起的失败 id 再跑确认删除。 */
+function retryShredFailedDeletes(): void {
+  if (batchDeleting.value || pendingDeleteIds.value.length < 1) {
+    return
+  }
+  shredFailBanner.value = ''
+  deleteConfirmOpen.value = true
+  void confirmDeleteMemoryItem()
 }
 
 /**
@@ -2565,7 +2578,7 @@ onUnmounted(() => {
       confirm-tone="danger"
       confirm-icon="delete"
       :error="deleteConfirmError || undefined"
-      :loading="batchDeleting && !shreddingDelete"
+      :loading="batchDeleting"
       :confirm-loading-label="t('detail_deleting')"
       @close="closeDeleteConfirm"
       @confirm="confirmDeleteMemoryItem"
@@ -2576,8 +2589,9 @@ onUnmounted(() => {
       class="vault-shred-chrome"
       data-testid="vault-delete-shredder-chrome"
     >
-      <button
+      <AppButton
         type="button"
+        variant="outlined"
         class="vault-shred-skip"
         data-testid="vault-delete-shredder-skip"
         :title="t('vault_delete_shred_skip')"
@@ -2585,16 +2599,29 @@ onUnmounted(() => {
         @click="skipVaultShred"
       >
         {{ t('vault_delete_shred_skip') }}
-      </button>
+      </AppButton>
     </div>
-    <p
+    <div
       v-if="shredFailBanner"
       class="vault-shred-fail"
       data-testid="vault-delete-shredder-fail"
       role="alert"
     >
-      {{ shredFailBanner }}
-    </p>
+      <span>{{ shredFailBanner }}</span>
+      <AppButton
+        type="button"
+        variant="outlined"
+        tone="danger"
+        data-testid="vault-delete-shredder-fail-retry"
+        :title="t('action_retry')"
+        :aria-label="t('action_retry')"
+        :disabled="batchDeleting || pendingDeleteIds.length < 1"
+        @click="retryShredFailedDeletes"
+      >
+        <AppIcon name="refresh" size="18px" />
+        <span>{{ t('action_retry') }}</span>
+      </AppButton>
+    </div>
   </main>
 </template>
 
@@ -2623,23 +2650,16 @@ onUnmounted(() => {
 }
 
 .vault-shred-skip {
-  border: 1px solid var(--border);
-  background: var(--surface-card);
-  color: var(--on-surface);
-  border-radius: var(--radius);
-  padding: var(--space-dsr-skip-pad-y) var(--space-dsr-skip-pad-x);
-  font: inherit;
+  /* 尺寸口径留给 AppButton；仅覆写碎纸跳过字号 */
   font-size: var(--text-dsr-skip);
-  cursor: pointer;
-}
-
-.vault-shred-skip:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 
 .vault-shred-fail {
+  display: flex;
   flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
   margin: 0 0 var(--space-sm);
   padding: var(--space-xs) var(--space-dsr-skip-pad-x);
   border-radius: var(--radius);

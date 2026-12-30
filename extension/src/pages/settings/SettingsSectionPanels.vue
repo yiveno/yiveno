@@ -135,6 +135,8 @@ const {
   handleOpenShortcutsPage,
   handlePickRestoreBackupFile,
   handleRestoreBackupFileSelected,
+  pendingRestoreFile,
+  restoreError,
   handleSelectionToolbarActionToggle,
   handleSelectionToolbarActionsReorder,
   handleVoiceRecallOpenToggle,
@@ -2577,24 +2579,45 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :aria-label="t('settings_privacy_restore')"
                   @change="handleRestoreBackupFileSelected"
                 />
-                <AppButton
-                  type="button"
-                  variant="outlined"
-                  :disabled="restoreWorking || exportWorking || dataWorking || signingOut"
-                  :aria-busy="restoreWorking ? 'true' : undefined"
-                  :title="
-                    restoreWorking ? t('settings_privacy_working') : t('settings_privacy_restore')
-                  "
-                  :aria-label="
-                    restoreWorking ? t('settings_privacy_working') : t('settings_privacy_restore')
-                  "
-                  @click="handlePickRestoreBackupFile"
-                >
-                  <AppIcon name="upload" size="18px" />
-                  <span>{{
-                    restoreWorking ? t('settings_privacy_working') : t('settings_privacy_restore')
+                <AppButtonGroup justify="end" :wrap="false">
+                  <span v-if="restoreError" class="settings-preferred-name-error" role="alert">{{
+                    restoreError
                   }}</span>
-                </AppButton>
+                  <AppButton
+                    type="button"
+                    variant="outlined"
+                    :disabled="restoreWorking || exportWorking || dataWorking || signingOut"
+                    :aria-busy="restoreWorking ? 'true' : undefined"
+                    :title="
+                      restoreWorking
+                        ? t('settings_privacy_working')
+                        : restoreError && pendingRestoreFile
+                          ? t('action_retry')
+                          : t('settings_privacy_restore')
+                    "
+                    :aria-label="
+                      restoreWorking
+                        ? t('settings_privacy_working')
+                        : restoreError && pendingRestoreFile
+                          ? t('action_retry')
+                          : t('settings_privacy_restore')
+                    "
+                    data-testid="settings-restore-backup"
+                    @click="handlePickRestoreBackupFile"
+                  >
+                    <AppIcon
+                      :name="restoreError && pendingRestoreFile ? 'refresh' : 'upload'"
+                      size="18px"
+                    />
+                    <span>{{
+                      restoreWorking
+                        ? t('settings_privacy_working')
+                        : restoreError && pendingRestoreFile
+                          ? t('action_retry')
+                          : t('settings_privacy_restore')
+                    }}</span>
+                  </AppButton>
+                </AppButtonGroup>
               </div>
             </div>
           </div>

@@ -497,6 +497,15 @@ defineExpose({
   );
 }
 
+.gs-recall__oral-shuffle:active:not(:disabled) {
+  color: var(--accent-hover);
+  background: color-mix(
+    in srgb,
+    var(--accent) calc(var(--state-pressed-opacity) * 100%),
+    transparent
+  );
+}
+
 .gs-recall__oral-shuffle:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
@@ -534,9 +543,21 @@ defineExpose({
   overflow-wrap: anywhere;
 }
 
-.gs-recall__suggestion:hover,
-.gs-recall__suggestion:focus-visible {
-  background: color-mix(in srgb, var(--on-surface) 8%, var(--surface-card));
+.gs-recall__suggestion:hover:not(:disabled),
+.gs-recall__suggestion:focus-visible:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--on-surface) calc(var(--state-hover-opacity) * 100%),
+    var(--surface-card)
+  );
+}
+
+.gs-recall__suggestion:active:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--on-surface) calc(var(--state-pressed-opacity) * 100%),
+    var(--surface-card)
+  );
 }
 
 .gs-recall__suggestion:focus-visible {

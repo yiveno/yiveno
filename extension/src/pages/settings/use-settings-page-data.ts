@@ -1,5 +1,5 @@
 /** 设置页域：导出 / 恢复 / 清本地库 / 媒体用量（纯重构，零行为变化）。 */
-import type { Ref } from 'vue'
+import { ref, type Ref } from 'vue'
 import {
   authSignOut,
   clearLocalMemory,
@@ -66,6 +66,10 @@ export type UseSettingsPageDataApi = {
   handleClearPagePreviewCache: () => Promise<void>
   handlePickRestoreBackupFile: () => void
   handleRestoreBackupFileSelected: (event: Event) => Promise<void>
+  /** 失败后保留的文件引用；有值时可一键重试。 */
+  pendingRestoreFile: Ref<File | null>
+  restoreError: Ref<string>
+  retryRestoreBackupFile: () => Promise<void>
   handleClearLocalMemory: () => void
   handleClearLocalRecallAdaptation: () => void
   executeClearLocalMemory: () => Promise<boolean>
@@ -97,6 +101,10 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
     refreshSyncStatus,
     applySignedOutUiState
   } = deps
+
+  /** 恢复失败保留 File，便于直接重试（勿逼重选）。 */
+  const pendingRestoreFile = ref<File | null>(null)
+  const restoreError = ref('')
 
   async function handleExportLocalMemory() {
     if (exportWorking.value || dataWorking.value || restoreWorking.value) {
@@ -182,12 +190,25 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
     }
   }
 
-  /** 触发本地 Backup 恢复文件选择。 */
+  /** 触发本地 Backup 恢复文件选择；若已有失败保留文件则直接重试。 */
   function handlePickRestoreBackupFile(): void {
     if (restoreWorking.value || dataWorking.value || exportWorking.value) {
       return
     }
+    if (pendingRestoreFile.value && restoreError.value) {
+      void retryRestoreBackupFile()
+      return
+    }
     restoreFileInputRef.value?.click()
+  }
+
+  /** 用保留的 File 直接再跑恢复。 */
+  async function retryRestoreBackupFile(): Promise<void> {
+    const file = pendingRestoreFile.value
+    if (!file || restoreWorking.value) {
+      return
+    }
+    await runRestoreBackupFile(file)
   }
 
   /** 读取所选 Backup JSON 或退出保全 zip 并恢复（merge/upsert）。 */
@@ -197,10 +218,17 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
       return
     }
     const file = input.files?.[0]
+    // 清空 input 值以便同名文件可再选；File 对象另存 pendingRestoreFile
     input.value = ''
     if (!file || restoreWorking.value) {
       return
     }
+    await runRestoreBackupFile(file)
+  }
+
+  async function runRestoreBackupFile(file: File): Promise<void> {
+    pendingRestoreFile.value = file
+    restoreError.value = ''
     restoreWorking.value = true
     try {
       const isZip =
@@ -235,6 +263,7 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
             t('settings_privacy_restore_images_partial', [String(imageFailures.length)])
           )
         }
+        pendingRestoreFile.value = null
         await Promise.all([refreshSyncStatus(), loadMemoryMediaUsage()])
         return
       }
@@ -242,7 +271,7 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
       const content = await file.text()
       const response = await importLocalMemory({ content })
       if (!response.ok) {
-        showToastError(tLocalMemoryImportError(response.errorCode))
+        restoreError.value = tLocalMemoryImportError(response.errorCode)
         return
       }
       const skipped = response.skippedItems + response.skippedNotes
@@ -253,12 +282,13 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
         notesCount: response.restoredNotes,
         showUndo: false
       })
+      pendingRestoreFile.value = null
       await Promise.all([refreshSyncStatus(), loadMemoryMediaUsage()])
     } catch (error) {
       if (error instanceof LocalMemoryImportError) {
-        showToastError(tLocalMemoryImportError(error.errorCode))
+        restoreError.value = tLocalMemoryImportError(error.errorCode)
       } else {
-        showToastError(t('error_local_import_failed'))
+        restoreError.value = t('error_local_import_failed')
       }
     } finally {
       restoreWorking.value = false
@@ -349,6 +379,9 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
     handleClearPagePreviewCache,
     handlePickRestoreBackupFile,
     handleRestoreBackupFileSelected,
+    pendingRestoreFile,
+    restoreError,
+    retryRestoreBackupFile,
     handleClearLocalMemory,
     handleClearLocalRecallAdaptation,
     executeClearLocalMemory,

@@ -64,6 +64,7 @@ const editError = ref('')
 /** Esc / 点删除时跳过失焦自动保存 */
 let suppressBlurSave = false
 const deleteConfirmOpen = ref(false)
+const deleteConfirmError = ref('')
 /** 待删条目（与编辑态解耦；确认弹窗用） */
 const pendingDeleteId = ref<string | null>(null)
 /** 拖选判定：pointerdown 坐标；移动超阈值或选区非空则不进编辑 */
@@ -965,13 +966,16 @@ function openDeleteConfirm(entryId: string): void {
     cancelInlineEdit({ force: true })
   }
   pendingDeleteId.value = entryId
+  deleteConfirmError.value = ''
   deleteConfirmOpen.value = true
 }
 
 function closeDeleteConfirm(): void {
   if (editSaving.value) return
+  if (pendingDeleteId.value && isDeleting(pendingDeleteId.value)) return
   deleteConfirmOpen.value = false
   pendingDeleteId.value = null
+  deleteConfirmError.value = ''
 }
 
 /**
@@ -1024,10 +1028,18 @@ async function commitDelete(entryId: string): Promise<void> {
 
 async function confirmDeleteNote(): Promise<void> {
   const entryId = pendingDeleteId.value
+  if (!entryId) return
+  deleteConfirmError.value = ''
+  loadError.value = ''
+  // 成功前不关窗：失败写 error 切重试
+  await commitDelete(entryId)
+  if (loadError.value) {
+    deleteConfirmError.value = loadError.value
+    return
+  }
   deleteConfirmOpen.value = false
   pendingDeleteId.value = null
-  if (!entryId) return
-  await commitDelete(entryId)
+  deleteConfirmError.value = ''
 }
 
 /**
@@ -1443,6 +1455,7 @@ function foldAriaLabel(): string {
       :confirm-label="t('detail_note_delete_confirm_aria')"
       confirm-tone="danger"
       confirm-icon="delete"
+      :error="deleteConfirmError || undefined"
       :loading="Boolean(pendingDeleteId && isDeleting(pendingDeleteId))"
       @close="closeDeleteConfirm"
       @confirm="confirmDeleteNote"
