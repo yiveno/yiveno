@@ -11,18 +11,13 @@ const props = withDefaults(
   defineProps<{
     /** 非多选模式下的跳转链接（由 @activate 侧处理打开） */
     href?: string | undefined
-    /**
-     * 主激活钮 aria-label（标题/摘录瘦身摘要；role=button 所需）。
-     * 完整真相走悬浮详情卡，不挂原生 title。
-     */
+    /** 主激活钮 aria-label（标题/摘录瘦身摘要；role=button 所需）；不挂原生 title。 */
     activateAriaLabel?: string | undefined
     /** detail export 多选模式 */
     detailExportActive?: boolean
     detailExportSelected?: boolean
     /** 虚拟列表行内填满高度（书签树） */
     fillHeight?: boolean
-    /** 悬浮详情锚定本卡：边框 + 底色强调（注意力聚焦） */
-    hoverFocusActive?: boolean
     /**
      * 条目类型 paint（左色带等）；混排类型示意走列表行内 16px 槽，禁止角标 overlay。
      * 未传则无类型 paint（如文件夹行不用本卡）。
@@ -36,7 +31,6 @@ const props = withDefaults(
   }>(),
   {
     fillHeight: false,
-    hoverFocusActive: false,
     itemKind: null,
     treeEmbedded: false
   }
@@ -89,7 +83,6 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
       'app-vault-item-card--detail-export': props.detailExportActive === true,
       'app-vault-item-card--selected':
         props.detailExportActive === true && props.detailExportSelected === true,
-      'app-vault-item-card--hover-focus': props.hoverFocusActive === true,
       'app-vault-item-card--excerpt': props.itemKind === 'text_excerpt',
       'app-vault-item-card--highlight-quote': props.itemKind === 'text_excerpt',
       'app-vault-item-card--bookmark': props.itemKind === 'bookmark',
@@ -289,12 +282,6 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   background: var(--surface-chrome);
 }
 
-/* 悬浮详情锚定：描边 + 底色强调（弱于多选选中）；摘录保留类型左轨 */
-.app-vault-item-card--hover-focus .app-vault-item-card__body {
-  border-color: var(--border-strong);
-  background: var(--surface-chrome);
-}
-
 /* 资产身份色变量：书签默认走青玉系，划重点覆写为赭黄系；不引用 --accent */
 .app-vault-item-card--bookmark,
 .app-vault-item-card--bookmark-doc {
@@ -323,8 +310,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   box-shadow: var(--shadow-card-xs-soft);
 }
 
-.app-vault-item-card--bookmark-doc:hover .app-vault-item-card__body,
-.app-vault-item-card--bookmark-doc.app-vault-item-card--hover-focus .app-vault-item-card__body {
+.app-vault-item-card--bookmark-doc:hover .app-vault-item-card__body {
   border-color: var(--asset-bookmark-border-hover);
   background: var(--asset-bookmark-bg-hover);
 }
@@ -336,8 +322,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   box-shadow: var(--shadow-card-xs-soft);
 }
 
-.app-vault-item-card--highlight-quote:hover .app-vault-item-card__body,
-.app-vault-item-card--highlight-quote.app-vault-item-card--hover-focus .app-vault-item-card__body {
+.app-vault-item-card--highlight-quote:hover .app-vault-item-card__body {
   border-color: var(--asset-highlight-border-hover);
   background: var(--asset-highlight-bg-hover);
 }
