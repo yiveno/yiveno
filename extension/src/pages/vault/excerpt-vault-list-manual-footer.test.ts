@@ -1,6 +1,5 @@
 /**
- * 平铺卡页脚：手动无来源显示 manual 出处文案；有 URL 显示来源域；无 isManualSourcePlaceholder Vue warn。
- * TypeCard 后页脚走 TypeCardHighlightQuote（highlighter + originLabel），不再有 keyboard 专用 class。
+ * 平铺卡页脚：手动无来源仅 keyboard icon+title/aria；有 URL 保留域名文案；无录入方式可见文案。
  * @vitest-environment happy-dom
  */
 import { createApp, h, nextTick, type App } from 'vue'
@@ -24,6 +23,7 @@ function excerptRow(overrides: Partial<ExcerptVaultListRow> = {}): ExcerptVaultL
     savedAtLabel: 'Jan 15',
     savedAtTitle: 'Jan 15, 2026, 10:00 AM',
     updatedAt: '2026-01-15T10:00:00.000Z',
+    captureKind: 'manual',
     ...overrides
   }
 }
@@ -86,19 +86,31 @@ describe('ExcerptVaultList 手动来源页脚', () => {
     vueWarns.push(`${msg}\n${trace}`)
   }
 
-  it('手动无来源：footer 渲染 originLabel（manual 文案）', async () => {
+  it('手动无来源：无 originLabel 可见文案；keyboard glyph 带 title/aria', async () => {
     const m = mountList([excerptRow()], captureWarn)
     mounts.push(m)
     await nextTick()
 
-    const origin = m.root.querySelector('.type-card-highlight-quote__origin-label')
-    expect(origin).toBeTruthy()
-    expect(origin?.textContent?.trim().length ?? 0).toBeGreaterThan(0)
+    const originLabel = m.root.querySelector('.type-card-highlight-quote__origin-label')
+    expect(originLabel).toBeNull()
+
+    const glyph = m.root.querySelector('.type-card-highlight-quote__origin-glyph')
+    expect(glyph).toBeTruthy()
+    expect(glyph?.getAttribute('role')).toBe('img')
+    expect(glyph?.getAttribute('title')).toBe('detail_capture_kind_manual')
+    expect(glyph?.getAttribute('aria-label')).toBe('detail_capture_kind_manual')
+    expect(m.root.textContent ?? '').not.toContain('detail_capture_kind_manual')
   })
 
-  it('有 sourceUrl：footer 仍有 origin 行（域/来源文案）', async () => {
+  it('有 sourceUrl：footer 仍有域名文案；录入方式仅 icon title', async () => {
     const m = mountList(
-      [excerptRow({ sourceUrl: 'https://example.com/x', domain: 'example.com' })],
+      [
+        excerptRow({
+          captureKind: 'selection',
+          sourceUrl: 'https://example.com/x',
+          domain: 'example.com'
+        })
+      ],
       captureWarn
     )
     mounts.push(m)
@@ -107,14 +119,20 @@ describe('ExcerptVaultList 手动来源页脚', () => {
     const origin = m.root.querySelector('.type-card-highlight-quote__origin-label')
     expect(origin).toBeTruthy()
     expect(origin?.textContent ?? '').toContain('example.com')
+
+    const glyph = m.root.querySelector('.type-card-highlight-quote__origin-glyph')
+    expect(glyph?.getAttribute('title')).toBe('detail_capture_kind_selection')
+    expect(glyph?.getAttribute('aria-label')).toBe('detail_capture_kind_selection')
+    expect(origin?.textContent ?? '').not.toContain('detail_capture_kind_selection')
   })
 
-  it('渲染时不出现 isManualSourcePlaceholder 未定义 Vue warn', async () => {
+  it('渲染时不出现未定义 Vue warn', async () => {
     const m = mountList(
       [
         excerptRow(),
         excerptRow({
           id: 'excerpt-2',
+          captureKind: 'selection',
           sourceUrl: 'https://example.com/y',
           domain: 'example.com'
         })
@@ -124,6 +142,6 @@ describe('ExcerptVaultList 手动来源页脚', () => {
     mounts.push(m)
     await nextTick()
 
-    expect(vueWarns.some(w => w.includes('isManualSourcePlaceholder'))).toBe(false)
+    expect(vueWarns).toEqual([])
   })
 })

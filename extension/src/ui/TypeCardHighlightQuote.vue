@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import type { MemoryCloudSyncVisualState } from '@/core/memory/memory-cloud-sync-visual'
 import { t } from '@/infrastructure/i18n/t'
 import AppIcon from '@/ui/icons/AppIcon.vue'
+import type { AppIconName } from '@/ui/icons/icon-paths'
 import MemoryCloudSyncIcon from '@/ui/MemoryCloudSyncIcon.vue'
 import type { TypeCardSurfaceMode } from '@/ui/type-card-form-types'
 import VaultHighlightText from '@/ui/VaultHighlightText.vue'
@@ -19,8 +20,12 @@ const props = withDefaults(
     latestNote?: string | null | undefined
     /** 存活批注总数（>=1 与 latestNote 配套展示）。 */
     noteCount?: number | undefined
-    /** 手动无来源摘录：页脚图标用 keyboard，否则 highlighter。 */
+    /** 手动无来源摘录：页脚图标用 keyboard，否则 highlighter（可被 originIcon 覆盖）。 */
     isManualSource?: boolean | undefined
+    /** 录入方式纯 icon（优先于 isManualSource 二元回退）。 */
+    originIcon?: AppIconName | undefined
+    /** 录入方式 title/aria；有则纯 icon 可访问，无可见录入文案。 */
+    originIconLabel?: string | undefined
     originLabel?: string | undefined
     savedAtLabel?: string | undefined
     savedAtDatetime?: string | undefined
@@ -67,6 +72,13 @@ const noteCountLabel = computed(() => {
   }
   return t('vault_highlight_note_count_many', [String(count)])
 })
+
+/** 页脚录入方式 icon：显式 originIcon 优先，否则手动 keyboard / 划选 highlighter。 */
+const resolvedOriginIcon = computed(
+  (): AppIconName => props.originIcon ?? (props.isManualSource ? 'keyboard' : 'highlighter')
+)
+
+const resolvedOriginIconLabel = computed(() => props.originIconLabel?.trim() || '')
 </script>
 
 <template>
@@ -105,13 +117,20 @@ const noteCountLabel = computed(() => {
 
     <div v-if="mode === 'library'" class="type-card-highlight-quote__footer">
       <span class="type-card-highlight-quote__origin">
-        <span class="type-card-highlight-quote__origin-slot" aria-hidden="true">
-          <span class="type-card-highlight-quote__origin-glyph">
-            <AppIcon :name="isManualSource ? 'keyboard' : 'highlighter'" size="13px" />
+        <span class="type-card-highlight-quote__origin-slot">
+          <span
+            class="type-card-highlight-quote__origin-glyph"
+            :role="resolvedOriginIconLabel ? 'img' : undefined"
+            :title="resolvedOriginIconLabel || undefined"
+            :aria-label="resolvedOriginIconLabel || undefined"
+            :aria-hidden="resolvedOriginIconLabel ? undefined : true"
+          >
+            <AppIcon :name="resolvedOriginIcon" size="13px" />
           </span>
           <span
             class="type-card-select-mark type-card-select-mark--footer-icon"
             :class="{ 'type-card-select-mark--on': detailExportActive && detailExportSelected }"
+            aria-hidden="true"
           >
             <AppIcon v-if="detailExportActive && detailExportSelected" name="check" size="9px" />
           </span>
@@ -143,9 +162,15 @@ const noteCountLabel = computed(() => {
       class="type-card-highlight-quote__footer"
     >
       <span class="type-card-highlight-quote__origin">
-        <span class="type-card-highlight-quote__origin-slot" aria-hidden="true">
-          <span class="type-card-highlight-quote__origin-glyph">
-            <AppIcon :name="isManualSource ? 'keyboard' : 'highlighter'" size="13px" />
+        <span class="type-card-highlight-quote__origin-slot">
+          <span
+            class="type-card-highlight-quote__origin-glyph"
+            :role="resolvedOriginIconLabel ? 'img' : undefined"
+            :title="resolvedOriginIconLabel || undefined"
+            :aria-label="resolvedOriginIconLabel || undefined"
+            :aria-hidden="resolvedOriginIconLabel ? undefined : true"
+          >
+            <AppIcon :name="resolvedOriginIcon" size="13px" />
           </span>
         </span>
         <p v-if="originLabel || $slots.origin" class="type-card-highlight-quote__origin-label">

@@ -532,7 +532,6 @@ export const MESSAGE_KEYS = [
   'manual_excerpt_source_auto_badge',
   'manual_excerpt_source_auto_undo',
   'manual_excerpt_source_label',
-  'manual_excerpt_source_manual',
   'manual_excerpt_source_placeholder',
   'manual_excerpt_title',
   'manual_excerpt_title_field_label',

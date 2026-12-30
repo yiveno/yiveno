@@ -31,6 +31,10 @@ import AppIcon from '@/ui/icons/AppIcon.vue'
 import TypeCard from '@/ui/TypeCard.vue'
 import { triggerMicroConfirm } from '@/ui/use-micro-confirm'
 import { resolveMemoryCloudSyncVisualState } from '@/core/memory/memory-cloud-sync-visual'
+import {
+  resolveDetailCaptureKindIcon,
+  resolveDetailCaptureKindLabelKey
+} from '@/pages/detail/detail-excerpt-header-meta'
 import type { MemoryCloudSyncContext } from '@/pages/shared/use-memory-cloud-sync-context'
 import {
   resolveAutoExtractEntryForUrl,
@@ -38,6 +42,7 @@ import {
 } from '@/pages/vault/vault-auto-extract-index'
 import { buildVaultCardActivateAriaLabel } from '@/pages/vault/vault-card-activate-aria-label'
 import type { ExcerptVaultListRow } from '@/pages/vault/vault-excerpt-list-rows'
+import type { AppIconName } from '@/ui/icons/icon-paths'
 import {
   isVaultLoadSentinelInRange,
   VAULT_FLAT_LIST_LOAD_ROOT_MARGIN_PX
@@ -512,20 +517,47 @@ function rowCloudSyncState(row: ExcerptVaultListRow) {
   })
 }
 
-/** 页脚文案：域名优先，否则来源说明；摘录无来源时补手动占位。 */
+/** 页脚可见文案：仅域名/来源说明；录入方式走纯 icon，禁可见「手动录入」等。 */
 function sourceFooterLabel(row: ExcerptVaultListRow): string | null {
-  if (row.domain || row.sourceLabel) {
-    return row.domain || row.sourceLabel || null
-  }
-  if (row.kind === 'text_excerpt') {
-    return t('manual_excerpt_source_manual')
-  }
-  return null
+  return row.domain || row.sourceLabel || null
 }
 
-/** 摘录无 URL/域名/说明 → 页脚「手动录入」占位（配 keyboard icon，同 favicon 14px）。 */
-function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
-  return row.kind === 'text_excerpt' && !row.sourceUrl && !row.domain && !row.sourceLabel
+/** 无出处（无 URL/域名/说明）→ 与旧手动占位同条件。 */
+function isEmptyProvenance(row: ExcerptVaultListRow): boolean {
+  return !row.sourceUrl && !row.domain && !row.sourceLabel
+}
+
+/**
+ * 摘录录入方式纯 icon。
+ * 非 selection 的 captureKind 优先；无出处保 keyboard 占位等高。
+ */
+function sourceOriginIcon(row: ExcerptVaultListRow): AppIconName | undefined {
+  if (row.kind !== 'text_excerpt') {
+    return undefined
+  }
+  if (row.captureKind && row.captureKind !== 'selection') {
+    return resolveDetailCaptureKindIcon(row.captureKind) ?? undefined
+  }
+  if (isEmptyProvenance(row)) {
+    return 'keyboard'
+  }
+  return resolveDetailCaptureKindIcon(row.captureKind ?? 'selection') ?? 'highlighter'
+}
+
+/** 录入方式 title/aria；与 Detail 同源 detail_capture_kind_*。 */
+function sourceOriginIconLabel(row: ExcerptVaultListRow): string | undefined {
+  if (row.kind !== 'text_excerpt') {
+    return undefined
+  }
+  if (row.captureKind && row.captureKind !== 'selection') {
+    const key = resolveDetailCaptureKindLabelKey(row.captureKind)
+    return key ? t(key) : undefined
+  }
+  if (isEmptyProvenance(row)) {
+    return t('detail_capture_kind_manual')
+  }
+  const key = resolveDetailCaptureKindLabelKey(row.captureKind ?? 'selection')
+  return key ? t(key) : undefined
 }
 </script>
 
@@ -587,13 +619,16 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
                   "
                   :note-count="row.kind === 'text_excerpt' ? row.noteCount : undefined"
                   :is-manual-source="
-                    row.kind === 'text_excerpt' ? isManualSourcePlaceholder(row) : undefined
+                    row.kind === 'text_excerpt'
+                      ? row.captureKind === 'manual' || isEmptyProvenance(row)
+                      : undefined
+                  "
+                  :origin-icon="row.kind === 'text_excerpt' ? sourceOriginIcon(row) : undefined"
+                  :origin-icon-label="
+                    row.kind === 'text_excerpt' ? sourceOriginIconLabel(row) : undefined
                   "
                   :origin-label="
-                    row.kind === 'text_excerpt'
-                      ? sourceFooterLabel(row) ||
-                        (isManualSourcePlaceholder(row) ? t('manual_excerpt_source_manual') : '')
-                      : undefined
+                    row.kind === 'text_excerpt' ? sourceFooterLabel(row) || undefined : undefined
                   "
                   :saved-at-label="row.savedAtLabel"
                   :saved-at-datetime="row.savedAt"

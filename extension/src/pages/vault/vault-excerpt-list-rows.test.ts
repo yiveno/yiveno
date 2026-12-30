@@ -94,7 +94,7 @@ describe('vault-excerpt-list-rows', () => {
     expect(excerptRow?.href).toContain(excerpt.id)
   })
 
-  it('手动无来源：无 sourceUrl/domain；有 sourceLabel 写入行', () => {
+  it('手动无来源：无 sourceUrl/domain；有 sourceLabel 写入行；captureKind=manual', () => {
     const bare = {
       id: 'm2',
       type: 'text_excerpt',
@@ -102,7 +102,7 @@ describe('vault-excerpt-list-rows', () => {
         selectedText: 'hand text',
         pageTitle: ''
       },
-      clues: {},
+      clues: { captureEntry: 'manual' },
       createdAt: '2026-01-15T10:00:00.000Z',
       updatedAt: '2026-01-15T10:00:00.000Z'
     } as MemoryItem
@@ -114,7 +114,7 @@ describe('vault-excerpt-list-rows', () => {
         pageTitle: '',
         sourceLabel: 'meeting notes'
       },
-      clues: {},
+      clues: { captureEntry: 'manual' },
       createdAt: '2026-01-15T10:00:00.000Z',
       updatedAt: '2026-01-15T10:00:00.000Z'
     } as MemoryItem
@@ -123,8 +123,10 @@ describe('vault-excerpt-list-rows', () => {
     expect(bareRow?.sourceUrl).toBeUndefined()
     expect(bareRow?.domain).toBeUndefined()
     expect(bareRow?.sourceLabel).toBeUndefined()
+    expect(bareRow?.captureKind).toBe('manual')
     expect(labeledRow?.sourceLabel).toBe('meeting notes')
     expect(labeledRow?.sourceUrl).toBeUndefined()
+    expect(labeledRow?.captureKind).toBe('manual')
   })
 
   it('批注摘要：优先取 noteSummaries 最新原话与总数；无摘要回退 clues.note（总数 1）', () => {

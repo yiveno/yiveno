@@ -1,9 +1,10 @@
 /**
- * Detail 摘录页头：捕获方式 key + 创建/更新时间去重。
+ * Detail 摘录页头：捕获方式 key / 纯 icon + 创建/更新时间去重。
  */
 import { describe, expect, it } from 'vitest'
 
 import {
+  resolveDetailCaptureKindIcon,
   resolveDetailCaptureKindLabelKey,
   shouldShowDetailMetaUpdatedAt
 } from '@/pages/detail/detail-excerpt-header-meta'
@@ -18,6 +19,17 @@ describe('resolveDetailCaptureKindLabelKey', () => {
     )
     expect(resolveDetailCaptureKindLabelKey(null)).toBeNull()
     expect(resolveDetailCaptureKindLabelKey(undefined)).toBeNull()
+  })
+})
+
+describe('resolveDetailCaptureKindIcon', () => {
+  it('四类捕获方式各映射独立 icon；未知 null', () => {
+    expect(resolveDetailCaptureKindIcon('selection')).toBe('highlighter')
+    expect(resolveDetailCaptureKindIcon('manual')).toBe('keyboard')
+    expect(resolveDetailCaptureKindIcon('screenshot')).toBe('image')
+    expect(resolveDetailCaptureKindIcon('auto_extract')).toBe('sparkles')
+    expect(resolveDetailCaptureKindIcon(null)).toBeNull()
+    expect(resolveDetailCaptureKindIcon(undefined)).toBeNull()
   })
 })
 

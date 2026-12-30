@@ -5,6 +5,7 @@
 import '@/ui/type-card-form.css'
 
 import type { MemoryCloudSyncVisualState } from '@/core/memory/memory-cloud-sync-visual'
+import type { AppIconName } from '@/ui/icons/icon-paths'
 import TypeCardBookmarkDocument from '@/ui/TypeCardBookmarkDocument.vue'
 import TypeCardHighlightQuote from '@/ui/TypeCardHighlightQuote.vue'
 import type { TypeCardMemoryKind, TypeCardSurfaceMode } from '@/ui/type-card-form-types'
@@ -26,6 +27,8 @@ withDefaults(
     latestNote?: string | null | undefined
     noteCount?: number | undefined
     isManualSource?: boolean | undefined
+    originIcon?: AppIconName | undefined
+    originIconLabel?: string | undefined
     savedAtLabel?: string | undefined
     savedAtDatetime?: string | undefined
     savedAtTitle?: string | undefined
@@ -96,6 +99,8 @@ const emit = defineEmits<{
     :latest-note="latestNote"
     :note-count="noteCount"
     :is-manual-source="isManualSource"
+    :origin-icon="originIcon"
+    :origin-icon-label="originIconLabel"
     :origin-label="originLabel"
     :saved-at-label="savedAtLabel"
     :saved-at-datetime="savedAtDatetime"

@@ -74,6 +74,7 @@ import {
   type SameSiteBookmarkEntry
 } from '@/pages/detail/detail-bookmark-context'
 import {
+  resolveDetailCaptureKindIcon,
   resolveDetailCaptureKindLabelKey,
   shouldShowDetailMetaUpdatedAt
 } from '@/pages/detail/detail-excerpt-header-meta'
@@ -320,9 +321,14 @@ const bookmarkOpenTraceLabel = computed(() => {
   return t('detail_bookmark_open_count', [String(count)])
 })
 
-/** 录入方式文案 key；缺省不占位。 */
+/** 录入方式 title/aria key；缺省不占位。 */
 const excerptCaptureKindLabelKey = computed(() =>
   resolveDetailCaptureKindLabelKey(excerptSource.value?.kind ?? null)
+)
+
+/** 录入方式纯 icon；与 label key 成对。 */
+const excerptCaptureKindIcon = computed(() =>
+  resolveDetailCaptureKindIcon(excerptSource.value?.kind ?? null)
 )
 
 /** 摘录页头云同步三态；不适用（未登录/未开同步/非摘录）→ null。 */
@@ -1129,9 +1135,16 @@ onBeforeUnmount(() => {
               </span>
               <time :datetime="excerpt.updatedAt">{{ updatedAtLabels.relative }}</time>
             </span>
-            <span v-if="excerptCaptureKindLabelKey" class="detail-header-meta__item">{{
-              t(excerptCaptureKindLabelKey)
-            }}</span>
+            <span
+              v-if="excerptCaptureKindIcon && excerptCaptureKindLabelKey"
+              class="detail-header-meta__item detail-header-meta__capture-kind"
+              data-testid="detail-meta-capture-kind"
+              role="img"
+              :title="t(excerptCaptureKindLabelKey)"
+              :aria-label="t(excerptCaptureKindLabelKey)"
+            >
+              <AppIcon :name="excerptCaptureKindIcon" size="12px" />
+            </span>
             <a
               v-if="excerptSourceDisplay?.href"
               class="detail-header-meta__item detail-header-meta__link"
@@ -1921,6 +1934,16 @@ onBeforeUnmount(() => {
 .detail-header-meta__time-icon {
   display: inline-flex;
   flex-shrink: 0;
+  color: inherit;
+}
+
+/* 录入方式纯 icon：无可见文案；title/aria 同源 detail_capture_kind_* */
+.detail-header-meta__capture-kind {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  overflow: visible;
+  text-overflow: clip;
   color: inherit;
 }
 

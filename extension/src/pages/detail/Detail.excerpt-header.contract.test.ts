@@ -58,6 +58,19 @@ describe('Detail 摘录页头改版契约', () => {
     expect(vue).toContain('AppIcon name="delete" size="18px"')
   })
 
+  it('录入方式纯 icon+title/aria；二级行无录入方式可见文案插值', () => {
+    expect(vue).toContain('excerptCaptureKindIcon')
+    expect(vue).toContain('resolveDetailCaptureKindIcon')
+    expect(vue).toContain('detail-header-meta__capture-kind')
+    expect(vue).toContain('data-testid="detail-meta-capture-kind"')
+    expect(vue).toMatch(
+      /detail-meta-capture-kind[\s\S]*?:title="t\(excerptCaptureKindLabelKey\)"[\s\S]*?:aria-label="t\(excerptCaptureKindLabelKey\)"/
+    )
+    expect(vue).not.toMatch(
+      /class="detail-header-meta__item">\{\{\s*t\(excerptCaptureKindLabelKey\)\s*\}\}/
+    )
+  })
+
   it('二级行末尾挂条目云同步三态 icon；无浏览器 offline 监听', () => {
     expect(vue).toContain('MemoryCloudSyncIcon')
     expect(vue).toContain('excerptCloudSyncState')
