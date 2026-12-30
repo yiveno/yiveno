@@ -5167,10 +5167,13 @@
     "message": "添加划重点"
   },
   "manual_excerpt_body_label": {
-    "message": "内容"
+    "message": "摘录内容"
+  },
+  "manual_excerpt_body_required": {
+    "message": "必填"
   },
   "manual_excerpt_body_placeholder": {
-    "message": "把要留下的文字粘贴或打在这里。"
+    "message": "粘贴或写下要留档的重点文字。若内含链接，会自动填进下方来源…"
   },
   "manual_excerpt_source_label": {
     "message": "来源"
@@ -5178,11 +5181,14 @@
   "manual_excerpt_note_label": {
     "message": "批注"
   },
+  "manual_excerpt_note_placeholder": {
+    "message": "加一句批注（选填），方便以后凭印象找到…"
+  },
   "manual_excerpt_title_field_label": {
     "message": "标题"
   },
   "manual_excerpt_title_field_placeholder": {
-    "message": "自己写，或点右侧生成"
+    "message": "标题（选填，留空自动取首句）"
   },
   "manual_excerpt_generate_title": {
     "message": "生成标题"
@@ -5190,11 +5196,53 @@
   "manual_excerpt_generate_title_ai_off": {
     "message": "请先在设置中开启 AI，才能生成标题。"
   },
+  "manual_excerpt_generate_title_need_body": {
+    "message": "先填写内容后可生成标题。"
+  },
+  "manual_excerpt_generate_title_stop_short": {
+    "message": "停止"
+  },
   "manual_excerpt_cancel_title": {
     "message": "停止生成标题"
   },
   "manual_excerpt_title_generating": {
-    "message": "正在生成标题"
+    "message": "正在根据内容生成标题…"
+  },
+  "manual_excerpt_title_auto_cue": {
+    "message": "留空标题时，存好会自动取首句作为标题"
+  },
+  "manual_excerpt_title_ai_off_cue": {
+    "message": "设置中 AI 已关 · 留空标题仍自动取首句"
+  },
+  "manual_excerpt_title_generated_cue": {
+    "message": "标题已自动生成，可直接点纸眉修改"
+  },
+  "manual_excerpt_title_filled_badge": {
+    "message": "已填标题"
+  },
+  "manual_excerpt_optional_summary": {
+    "message": "三项皆选填"
+  },
+  "manual_excerpt_source_auto_badge": {
+    "message": "已识别"
+  },
+  "manual_excerpt_source_auto_cue": {
+    "message": "已从粘贴内容自动填入来源"
+  },
+  "manual_excerpt_source_auto_undo": {
+    "message": "撤销"
+  },
+  "manual_excerpt_save_disabled_reason": {
+    "message": "先填写内容即可存好"
+  },
+  "manual_excerpt_save_ready_auto_title": {
+    "message": "留空标题将自动取首句"
+  },
+  "manual_excerpt_save_ready_with_title": {
+    "message": "已就绪，可存好"
+  },
+  "manual_excerpt_clear_body": {
+    "message": "清空内容"
   },
   "manual_excerpt_clear_title": {
     "message": "清空标题"
@@ -5341,7 +5389,7 @@
     }
   },
   "manual_excerpt_source_placeholder": {
-    "message": "比如：会议记录、某本书，或粘贴链接"
+    "message": "来源（选填 · 链接、书名或出处）"
   },
   "manual_excerpt_hint": {
     "message": "存好后，之后凭记得的细节可以帮你找回来。"

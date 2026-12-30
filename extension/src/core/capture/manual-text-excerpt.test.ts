@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import {
   deriveManualExcerptTitle,
+  extractUrlFromManualPaste,
+  MANUAL_TEXT_EXCERPT_SOURCE_MAX_LENGTH,
   MANUAL_TEXT_EXCERPT_TITLE_MAX_LENGTH,
   normalizeManualTextExcerpt
 } from '@/core/capture/manual-text-excerpt'
@@ -108,5 +110,29 @@ describe('normalizeManualTextExcerpt', () => {
     expect(normalizeManualTextExcerpt({ text: 'body' })?.note).toBeUndefined()
     const long = 'x'.repeat(600)
     expect(normalizeManualTextExcerpt({ text: 'body', note: long })?.note).toBe(long)
+  })
+})
+
+describe('extractUrlFromManualPaste', () => {
+  it('识别段落末尾或行内首个 http(s) 链接并剥离尾标点', () => {
+    expect(
+      extractUrlFromManualPaste('先留档，再重逢。\n\nhttps://yiveno.com/notes/capture。')
+    ).toEqual({
+      href: 'https://yiveno.com/notes/capture',
+      domain: 'yiveno.com'
+    })
+
+    expect(extractUrlFromManualPaste('参考（https://www.example.com/a?x=1），再看第二段')).toEqual({
+      href: 'https://www.example.com/a?x=1',
+      domain: 'www.example.com'
+    })
+  })
+
+  it('无链接、非 http(s) 或超来源上限返回 null', () => {
+    expect(extractUrlFromManualPaste('纯文字没有链接')).toBeNull()
+    expect(extractUrlFromManualPaste('example.com/no-scheme')).toBeNull()
+    expect(extractUrlFromManualPaste('javascript:alert(1)')).toBeNull()
+    const tooLong = `https://example.com/${'a'.repeat(MANUAL_TEXT_EXCERPT_SOURCE_MAX_LENGTH)}`
+    expect(extractUrlFromManualPaste(tooLong)).toBeNull()
   })
 })

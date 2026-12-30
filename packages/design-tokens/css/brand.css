@@ -226,29 +226,45 @@
   /** 同步状态行内联进度条最大宽度 */
   --progress-inline-max-width: 200px;
 
-  /*
-   * Vault 手动录入正文框封顶（遗留别名；主路径已改 flex 剩余高）。
-   */
-  --manual-excerpt-body-max-height: 40vh;
-
   /* AppModal size=lg：宽 ≈ sm(420)×1.15；高上限 92vh */
   --app-modal-width-lg: 30.1875rem;
   --app-modal-max-height-lg: 92vh;
 
   /*
-   * 手动摘录弹窗控件：比弹窗 surface-card 深一档（浅色=paper；深色同构 surface）。
-   * 焦点再加深；禁描边，靠底色差。
+   * 手动录入暖纸留档卡（preview.html 方案 B 正本参数，与列表卡 B 同语言）：
+   * 衍生色经 color-mix 跟随 --highlight-paper-*（浅/深双档自动同构）。
    */
-  --manual-excerpt-control-bg: var(--surface);
-  --manual-excerpt-control-bg-focus: var(--surface-2);
-  --manual-excerpt-required: var(--accent);
-  /* 附注定高（约 2 行 + 浮动 label 顶垫） */
-  --manual-excerpt-note-height: calc(
-    var(--text-caption) * var(--leading-snug) + var(--space-2xs) + var(--text-body) *
-      var(--leading-relaxed) * 2 + 2 * var(--space-sm)
+  --manual-excerpt-rail-idle: color-mix(
+    in srgb,
+    var(--highlight-paper-rail) 36%,
+    var(--highlight-paper-border)
   );
-  /*
-   * 浮动 label 顶垫：caption 行高 + 间距，保证输入/placeholder 整体下移不与 label 叠。
-   */
-  --manual-excerpt-label-pad-top: calc(var(--text-caption) * var(--leading-snug) + var(--space-xs));
+  --manual-excerpt-chip-bg: color-mix(
+    in srgb,
+    var(--highlight-paper-rail) 15%,
+    var(--highlight-paper-bg)
+  );
+  --manual-excerpt-chip-bg-hover: color-mix(
+    in srgb,
+    var(--highlight-paper-rail) 22%,
+    var(--highlight-paper-bg)
+  );
+  --manual-excerpt-gen-border: color-mix(
+    in srgb,
+    var(--highlight-paper-rail) 42%,
+    var(--highlight-paper-border)
+  );
+  --manual-excerpt-rail-width: 3px;
+  --manual-excerpt-body-min-height: 118px;
+  --manual-excerpt-body-max-height: 214px;
+  --manual-excerpt-brow-min-height: 36px;
+  --manual-excerpt-foot-note-height: 36px;
+  --manual-excerpt-foot-source-height: 34px;
+  --manual-excerpt-gen-btn-width: 82px;
+  --manual-excerpt-gen-btn-width-narrow: 76px;
+  --manual-excerpt-gen-btn-height: 24px;
+  --manual-excerpt-slot-size: 24px;
+  --manual-excerpt-card-pad-x: 14px;
+  --manual-excerpt-card-pad-y: 10px;
+  --manual-excerpt-card-gap: 10px;
 }

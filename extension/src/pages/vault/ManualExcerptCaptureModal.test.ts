@@ -1,6 +1,9 @@
 /**
- * ManualExcerptCaptureModal：附注可选、抛弃确认、duplicate/失败保留草稿、成功 emit saved。
- * 标题仅 sparkles 点击生成；body 清空联动 llm；终止方块作废在途。
+ * ManualExcerptCaptureModal（方案 B · 暖纸留档卡）：
+ * - 空内容存好禁用 + 底栏明示禁用原因；必填内容校验不放行空提交
+ * - 标题可空（留空保存不传 title，由后端 derived 首句兜底不留空）；手填优先 user；显性生成按钮 llm；AI 关禁用明示原因
+ * - 粘贴含 http(s) 链接自动识别填来源 + 可撤销 + 不覆盖手填来源；含图 HTML 粘贴保持 Markdown 转换
+ * - 批注单行一句话；抛弃确认；duplicate/失败保留草稿；成功 emit saved
  */
 import { createApp, h, nextTick, type App } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -43,7 +46,7 @@ async function mountModal(): Promise<MountResult> {
     }
   })
   app.mount(root)
-  // 等 watch(open) 内 fetchUserSettings settle，否则 sparkles 仍禁用
+  // 等 watch(open) 内 fetchUserSettings settle
   await Promise.resolve()
   await Promise.resolve()
   await nextTick()
@@ -93,13 +96,25 @@ function findSource(): HTMLInputElement {
   return input as HTMLInputElement
 }
 
-function findNote(): HTMLTextAreaElement {
-  const area = modalRoot().querySelector('#manual-excerpt-note')
-  expect(area).toBeTruthy()
-  return area as HTMLTextAreaElement
+function findNote(): HTMLInputElement {
+  const input = modalRoot().querySelector('#manual-excerpt-note')
+  expect(input).toBeTruthy()
+  return input as HTMLInputElement
 }
 
-function findClearButton(ariaKey: string): HTMLButtonElement | undefined {
+function findGenButton(): HTMLButtonElement {
+  const btn = modalRoot().querySelector('.manual-excerpt-gen-btn')
+  expect(btn, 'generate title button').toBeTruthy()
+  return btn as HTMLButtonElement
+}
+
+function findFooterReason(): HTMLElement {
+  const reason = modalRoot().querySelector('.manual-excerpt-footer-reason')
+  expect(reason, 'footer reason').toBeTruthy()
+  return reason as HTMLElement
+}
+
+function findAriaButton(ariaKey: string): HTMLButtonElement | undefined {
   return [...modalRoot().querySelectorAll('button')].find(
     button => button.getAttribute('aria-label') === ariaKey
   ) as HTMLButtonElement | undefined
@@ -155,11 +170,22 @@ describe('ManualExcerptCaptureModal', () => {
     }
   })
 
-  it('空正文时保存禁用', async () => {
+  it('空正文或纯空白时保存禁用、底栏明示禁用原因，且不可提交', async () => {
     const m = await mountModal()
     mounts.push(m)
     await nextTick()
+
     expect(findSaveButton().disabled).toBe(true)
+    expect(findFooterReason().getAttribute('data-tone')).toBe('blocked')
+    expect(findFooterReason().textContent).toContain('manual_excerpt_save_disabled_reason')
+
+    // 即使填了标题/来源/批注，正文为空仍禁保存
+    await setFieldValue(findTitle(), 'Only title')
+    await setFieldValue(findBody(), '   \n\t  ')
+    expect(findSaveButton().disabled).toBe(true)
+    findSaveButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+    expect(captureManualTextExcerptMock).not.toHaveBeenCalled()
   })
 
   it('空表单点取消直接 emit close，不出现确认弹窗', async () => {
@@ -213,7 +239,7 @@ describe('ManualExcerptCaptureModal', () => {
     expect(findSource().value).toBe('meeting notes')
   })
 
-  it('附注有内容时点取消先确认', async () => {
+  it('批注有内容时点取消先确认', async () => {
     const m = await mountModal()
     mounts.push(m)
     await nextTick()
@@ -241,7 +267,6 @@ describe('ManualExcerptCaptureModal', () => {
     findButtonByLabel('manual_excerpt_discard_keep').dispatchEvent(
       new MouseEvent('click', { bubbles: true })
     )
-    // AppModal.syncDialogOpen 先 await nextTick 再 dialog.close()
     await nextTick()
     await nextTick()
 
@@ -283,7 +308,7 @@ describe('ManualExcerptCaptureModal', () => {
     expect(m.onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('有备注：payload 带 trim 后 note', async () => {
+  it('有批注：单行输入 trim 后进 payload', async () => {
     captureManualTextExcerptMock.mockResolvedValue({
       ok: true,
       item: { id: 'new' },
@@ -293,8 +318,10 @@ describe('ManualExcerptCaptureModal', () => {
     mounts.push(m)
     await nextTick()
 
+    const noteEl = findNote()
+    expect(noteEl.tagName).toBe('INPUT')
     await setFieldValue(findBody(), 'fresh text')
-    await setFieldValue(findNote(), '  keep this  ')
+    await setFieldValue(noteEl, '  keep this  ')
 
     findSaveButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
@@ -308,7 +335,7 @@ describe('ManualExcerptCaptureModal', () => {
     expect(m.onSaved).toHaveBeenCalledTimes(1)
   })
 
-  it('无备注 / 纯空白：payload 不带 note 且仍可保存', async () => {
+  it('无批注 / 纯空白：payload 不带 note 且仍可保存', async () => {
     captureManualTextExcerptMock.mockResolvedValue({
       ok: true,
       item: { id: 'new' },
@@ -330,7 +357,7 @@ describe('ManualExcerptCaptureModal', () => {
     expect(m.onSaved).toHaveBeenCalledTimes(1)
   })
 
-  it('duplicate 后取消仍弹确认，且保留草稿', async () => {
+  it('duplicate 后底栏原地报红且保留草稿，取消仍弹确认', async () => {
     captureManualTextExcerptMock.mockResolvedValue({
       ok: true,
       item: { id: 'x' },
@@ -351,7 +378,8 @@ describe('ManualExcerptCaptureModal', () => {
 
     expect(m.onSaved).not.toHaveBeenCalled()
     expect(m.onClose).not.toHaveBeenCalled()
-    expect(modalRoot().textContent).toContain('manual_excerpt_duplicate')
+    expect(findFooterReason().getAttribute('data-tone')).toBe('error')
+    expect(findFooterReason().textContent).toContain('manual_excerpt_duplicate')
 
     await clickClose()
     expect(m.onClose).not.toHaveBeenCalled()
@@ -361,7 +389,7 @@ describe('ManualExcerptCaptureModal', () => {
     expect(findNote().value).toBe('kept note')
   })
 
-  it('失败后取消仍弹确认，且保留草稿', async () => {
+  it('失败后底栏原地报红且保留草稿，取消仍弹确认', async () => {
     captureManualTextExcerptMock.mockResolvedValue({
       ok: false,
       errorCode: 'MEMORY_OPERATION_FAILED'
@@ -378,7 +406,8 @@ describe('ManualExcerptCaptureModal', () => {
     await Promise.resolve()
     await nextTick()
 
-    expect(modalRoot().textContent).toContain('manual_excerpt_failed')
+    expect(findFooterReason().getAttribute('data-tone')).toBe('error')
+    expect(findFooterReason().textContent).toContain('manual_excerpt_failed')
 
     await clickClose()
     expect(m.onClose).not.toHaveBeenCalled()
@@ -416,14 +445,13 @@ describe('ManualExcerptCaptureModal', () => {
 
     await setFieldValue(findBody(), 'keep draft')
 
-    // AppModal 默认 closeOnBackdrop=false；原生 dialog 无 .app-modal-backdrop 节点
     expect(modalRoot().querySelector('.app-modal-backdrop')).toBeNull()
     expect(m.onClose).not.toHaveBeenCalled()
     expect(discardConfirmVisible()).toBe(false)
     expect(findBody().value).toBe('keep draft')
   })
 
-  it('输入正文不自动生成；空内容无 sparkles；点 sparkles → 保存 titleSource=llm', async () => {
+  it('显性生成按钮空正文恒定占位禁用；输入正文可用且不自动触发；点击生成 → 保存 titleSource=llm', async () => {
     captureManualTextExcerptMock.mockResolvedValue({
       ok: true,
       item: { id: 'new' },
@@ -433,15 +461,18 @@ describe('ManualExcerptCaptureModal', () => {
     mounts.push(m)
     await nextTick()
 
-    expect(findClearButton('manual_excerpt_generate_title')).toBeUndefined()
+    const genBtn = findGenButton()
+    expect(genBtn.disabled).toBe(true)
+    expect(genBtn.getAttribute('aria-label')).toBe('manual_excerpt_generate_title_need_body')
 
     await setFieldValue(findBody(), 'enough body for sparkles title')
     await nextTick()
     expect(completeManualExcerptTitleMock).not.toHaveBeenCalled()
+    expect(genBtn.disabled).toBe(false)
+    expect(genBtn.getAttribute('aria-label')).toBe('manual_excerpt_generate_title')
+    expect(findFooterReason().textContent).toContain('manual_excerpt_save_ready_auto_title')
 
-    const generateBtn = findClearButton('manual_excerpt_generate_title')
-    expect(generateBtn).toBeTruthy()
-    generateBtn!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    genBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
     await Promise.resolve()
     await Promise.resolve()
@@ -449,6 +480,7 @@ describe('ManualExcerptCaptureModal', () => {
 
     expect(completeManualExcerptTitleMock).toHaveBeenCalledTimes(1)
     expect(findTitle().value).toBe('Auto proposition')
+    expect(findFooterReason().textContent).toContain('manual_excerpt_save_ready_with_title')
 
     findSaveButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
@@ -462,7 +494,38 @@ describe('ManualExcerptCaptureModal', () => {
     })
   })
 
-  it('用户改标题 → 保存 titleSource=user；生成中保存取消在途且晚到不写标题', async () => {
+  it('AI 关闭时生成按钮禁用并明示原因，留空标题仍可保存（交后端 derived 兜底不留空）', async () => {
+    fetchUserSettingsMock.mockResolvedValue({
+      ok: true,
+      settings: { aiFeaturesEnabled: false }
+    })
+    captureManualTextExcerptMock.mockResolvedValue({
+      ok: true,
+      item: { id: 'new' },
+      duplicate: false
+    })
+    const m = await mountModal()
+    mounts.push(m)
+    await nextTick()
+
+    await setFieldValue(findBody(), 'body while ai is off')
+    const genBtn = findGenButton()
+    expect(genBtn.disabled).toBe(true)
+    expect(genBtn.getAttribute('aria-label')).toBe('manual_excerpt_generate_title_ai_off')
+    expect(modalRoot().textContent).toContain('manual_excerpt_title_ai_off_cue')
+
+    findSaveButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+    await Promise.resolve()
+    await nextTick()
+
+    expect(captureManualTextExcerptMock).toHaveBeenCalledWith({
+      text: 'body while ai is off'
+    })
+    expect(m.onSaved).toHaveBeenCalledTimes(1)
+  })
+
+  it('手填标题优先（titleSource=user）；生成中保存取消在途且晚到不写标题', async () => {
     captureManualTextExcerptMock.mockResolvedValue({
       ok: true,
       item: { id: 'new' },
@@ -500,9 +563,7 @@ describe('ManualExcerptCaptureModal', () => {
     await nextTick()
     await setFieldValue(findBody(), 'enough body while generating')
     await nextTick()
-    findClearButton('manual_excerpt_generate_title')!.dispatchEvent(
-      new MouseEvent('click', { bubbles: true })
-    )
+    findGenButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
 
     findSaveButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
@@ -518,7 +579,7 @@ describe('ManualExcerptCaptureModal', () => {
     expect(findTitle().value).toBe('')
   })
 
-  it('生成中点终止：晚到响应不写标题；可再次生成', async () => {
+  it('生成中点停止：晚到响应不写标题；可再次生成', async () => {
     let resolvePending!: (value: { ok: true; title: string }) => void
     const pendingPromise = new Promise<{ ok: true; title: string }>(resolve => {
       resolvePending = resolve
@@ -532,19 +593,16 @@ describe('ManualExcerptCaptureModal', () => {
 
     await setFieldValue(findBody(), 'enough body for cancel')
     await nextTick()
-    findClearButton('manual_excerpt_generate_title')!.dispatchEvent(
-      new MouseEvent('click', { bubbles: true })
-    )
+    findGenButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
 
-    expect(findClearButton('manual_excerpt_cancel_title')).toBeTruthy()
-    findClearButton('manual_excerpt_cancel_title')!.dispatchEvent(
-      new MouseEvent('click', { bubbles: true })
-    )
+    const stopBtn = findAriaButton('manual_excerpt_cancel_title')
+    expect(stopBtn).toBeTruthy()
+    stopBtn!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
 
     expect(findTitle().value).toBe('')
-    expect(findClearButton('manual_excerpt_generate_title')).toBeTruthy()
+    expect(findGenButton().getAttribute('data-generating')).toBe('false')
 
     resolvePending({ ok: true, title: 'Late after cancel' })
     await Promise.resolve()
@@ -552,9 +610,7 @@ describe('ManualExcerptCaptureModal', () => {
     await nextTick()
     expect(findTitle().value).toBe('')
 
-    findClearButton('manual_excerpt_generate_title')!.dispatchEvent(
-      new MouseEvent('click', { bubbles: true })
-    )
+    findGenButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
     await Promise.resolve()
     await Promise.resolve()
@@ -562,16 +618,14 @@ describe('ManualExcerptCaptureModal', () => {
     expect(findTitle().value).toBe('Second title')
   })
 
-  it('body 清空：llm 标题清掉；user 手写保留', async () => {
+  it('body 清空：llm 标题清掉且生成按钮回禁用；user 手写保留', async () => {
     const m = await mountModal()
     mounts.push(m)
     await nextTick()
 
     await setFieldValue(findBody(), 'enough body for llm clear')
     await nextTick()
-    findClearButton('manual_excerpt_generate_title')!.dispatchEvent(
-      new MouseEvent('click', { bubbles: true })
-    )
+    findGenButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
     await Promise.resolve()
     await Promise.resolve()
@@ -581,7 +635,7 @@ describe('ManualExcerptCaptureModal', () => {
     await setFieldValue(findBody(), '')
     await nextTick()
     expect(findTitle().value).toBe('')
-    expect(findClearButton('manual_excerpt_generate_title')).toBeUndefined()
+    expect(findGenButton().disabled).toBe(true)
 
     m.app.unmount()
     m.root.remove()
@@ -602,28 +656,54 @@ describe('ManualExcerptCaptureModal', () => {
     mounts.push(m)
     await nextTick()
 
-    expect(findClearButton('manual_excerpt_clear_title')).toBeUndefined()
+    expect(findAriaButton('manual_excerpt_clear_title')).toBeUndefined()
 
     await setFieldValue(findBody(), 'enough body for clear title')
     await nextTick()
-    findClearButton('manual_excerpt_generate_title')!.dispatchEvent(
-      new MouseEvent('click', { bubbles: true })
-    )
+    findGenButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
     await Promise.resolve()
     await Promise.resolve()
     await nextTick()
     expect(completeManualExcerptTitleMock).toHaveBeenCalledTimes(1)
     expect(findTitle().value).toBe('Auto proposition')
-    expect(findClearButton('manual_excerpt_clear_title')).toBeTruthy()
+    expect(findAriaButton('manual_excerpt_clear_title')).toBeTruthy()
 
-    findClearButton('manual_excerpt_clear_title')!.dispatchEvent(
+    findAriaButton('manual_excerpt_clear_title')!.dispatchEvent(
       new MouseEvent('click', { bubbles: true })
     )
     await nextTick()
     expect(findTitle().value).toBe('')
-    expect(findClearButton('manual_excerpt_clear_title')).toBeUndefined()
+    expect(findAriaButton('manual_excerpt_clear_title')).toBeUndefined()
     expect(completeManualExcerptTitleMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('粘贴含链接文本自动识别填来源并支持撤销；已有来源时不覆盖', async () => {
+    const m = await mountModal()
+    mounts.push(m)
+    await nextTick()
+
+    const body = findBody()
+    dispatchPlainPaste(body, '先留档，再重逢。\nhttps://yiveno.com/notes/capture')
+    await nextTick()
+
+    expect(findSource().value).toBe('https://yiveno.com/notes/capture')
+    expect(modalRoot().querySelector('.manual-excerpt-auto-src-pill')).toBeTruthy()
+
+    const undoBtn = modalRoot().querySelector('.manual-excerpt-undo-btn') as HTMLButtonElement
+    expect(undoBtn).toBeTruthy()
+    undoBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+
+    expect(findSource().value).toBe('')
+    expect(modalRoot().querySelector('.manual-excerpt-auto-src-pill')).toBeNull()
+
+    // 已有手填来源时不覆盖
+    await setFieldValue(findSource(), '设计评审纪要')
+    dispatchPlainPaste(body, '另一段带链接 https://example.com/should-not-overwrite')
+    await nextTick()
+    expect(findSource().value).toBe('设计评审纪要')
+    expect(modalRoot().querySelector('.manual-excerpt-auto-src-pill')).toBeNull()
   })
 
   it('含图 html 粘贴后正文含图片语法', async () => {
@@ -662,6 +742,19 @@ describe('ManualExcerptCaptureModal', () => {
 function dispatchHtmlPaste(target: HTMLTextAreaElement, html: string): boolean {
   const transfer = new DataTransfer()
   transfer.setData('text/html', html)
+  const event = new ClipboardEvent('paste', {
+    bubbles: true,
+    cancelable: true,
+    clipboardData: transfer
+  })
+  target.dispatchEvent(event)
+  return event.defaultPrevented
+}
+
+/** 构造带 text/plain 的 paste 事件。 */
+function dispatchPlainPaste(target: HTMLTextAreaElement, text: string): boolean {
+  const transfer = new DataTransfer()
+  transfer.setData('text/plain', text)
   const event = new ClipboardEvent('paste', {
     bubbles: true,
     cancelable: true,

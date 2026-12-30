@@ -5171,8 +5171,11 @@
   "manual_excerpt_body_label": {
     "message": "Content"
   },
+  "manual_excerpt_body_required": {
+    "message": "Required"
+  },
   "manual_excerpt_body_placeholder": {
-    "message": "Paste or type the text you want to keep."
+    "message": "Paste or type what you want to keep. Links in pasted text fill the source."
   },
   "manual_excerpt_source_label": {
     "message": "Source"
@@ -5180,11 +5183,14 @@
   "manual_excerpt_note_label": {
     "message": "Note"
   },
+  "manual_excerpt_note_placeholder": {
+    "message": "Add a one-line note (optional) to find it later…"
+  },
   "manual_excerpt_title_field_label": {
     "message": "Title"
   },
   "manual_excerpt_title_field_placeholder": {
-    "message": "Write one, or generate a title"
+    "message": "Title (optional — uses first line if left blank)"
   },
   "manual_excerpt_generate_title": {
     "message": "Generate title"
@@ -5192,11 +5198,53 @@
   "manual_excerpt_generate_title_ai_off": {
     "message": "Turn on AI in Settings to generate a title."
   },
+  "manual_excerpt_generate_title_need_body": {
+    "message": "Add content first to generate a title."
+  },
+  "manual_excerpt_generate_title_stop_short": {
+    "message": "Stop"
+  },
   "manual_excerpt_cancel_title": {
     "message": "Stop generating title"
   },
   "manual_excerpt_title_generating": {
-    "message": "Generating title"
+    "message": "Generating title…"
+  },
+  "manual_excerpt_title_auto_cue": {
+    "message": "Leave blank to use the first line as the title."
+  },
+  "manual_excerpt_title_ai_off_cue": {
+    "message": "AI is off in Settings — leaving blank still uses the first line."
+  },
+  "manual_excerpt_title_generated_cue": {
+    "message": "Title generated from content — edit anytime."
+  },
+  "manual_excerpt_title_filled_badge": {
+    "message": "Title set"
+  },
+  "manual_excerpt_optional_summary": {
+    "message": "All three optional"
+  },
+  "manual_excerpt_source_auto_badge": {
+    "message": "Detected"
+  },
+  "manual_excerpt_source_auto_cue": {
+    "message": "Source filled from pasted link."
+  },
+  "manual_excerpt_source_auto_undo": {
+    "message": "Undo"
+  },
+  "manual_excerpt_save_disabled_reason": {
+    "message": "Add content above to save"
+  },
+  "manual_excerpt_save_ready_auto_title": {
+    "message": "Uses first line as title if blank"
+  },
+  "manual_excerpt_save_ready_with_title": {
+    "message": "Ready to save"
+  },
+  "manual_excerpt_clear_body": {
+    "message": "Clear content"
   },
   "manual_excerpt_clear_title": {
     "message": "Clear title"
@@ -5343,7 +5391,7 @@
     }
   },
   "manual_excerpt_source_placeholder": {
-    "message": "For example: meeting notes, a book, or a link"
+    "message": "Source (optional — link, book, or where it came from)"
   },
   "manual_excerpt_hint": {
     "message": "Once saved, Yiveno helps you find it later from details you remember."

@@ -134,3 +134,35 @@ function resolveManualSourceFields(source: string | undefined): {
 
   return { ...optionalProp('sourceLabel', trimmed) }
 }
+
+const PASTED_HTTP_URL_PATTERN = /https?:\/\/[^\s<>"'()（）【】《》]+/i
+const TRAILING_URL_PUNCTUATION = /[.,;:!?，。；：！？\]}]+$/
+
+export interface ExtractedManualPasteUrl {
+  href: string
+  domain: string
+}
+
+/**
+ * 从手动粘贴文本中识别首个 http(s) 链接，供来源字段自动填充。
+ * - 仅接受 http / https，绝不伪造非 http(s) 链接；
+ * - 剥离句末中英文标点；超出来源上限时放弃自动填充，避免截断坏链。
+ */
+export function extractUrlFromManualPaste(text: string): ExtractedManualPasteUrl | null {
+  const match = text.match(PASTED_HTTP_URL_PATTERN)
+  if (!match) {
+    return null
+  }
+  const raw = match[0].replace(TRAILING_URL_PUNCTUATION, '')
+  const parsed = URL.parse(raw)
+  if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')) {
+    return null
+  }
+  if (parsed.href.length > MANUAL_TEXT_EXCERPT_SOURCE_MAX_LENGTH) {
+    return null
+  }
+  return {
+    href: parsed.href,
+    domain: extractDomainFromUrl(parsed.href)
+  }
+}
