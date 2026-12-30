@@ -168,6 +168,7 @@ import {
   withObjectTypeCorroborationOptions
 } from '@/core/recall/content-term-corroboration'
 import { filterMatchesByExcludeContentTerms } from '@/core/recall/exclude-content-terms'
+import { filterMatchesByExcludeObjectTypes } from '@/core/recall/exclude-object-types'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import type { ParsedRecallClue, RecallClueIntent } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
@@ -1463,14 +1464,23 @@ export async function fuseHybridMatches(input: {
   )
   // 明确排除硬过滤（与 keyword 同规；软佐证不保证排除，故此处硬切）
   softRanked = filterMatchesByExcludeContentTerms(softRanked, input.parsed.excludeContentTerms)
-  const hardCorroboratedCount = filterMatchesByExcludeContentTerms(
-    filterMatchesByContentTermCorroboration(
-      fused,
-      deliveryCorroboration.contentTerms,
-      input.noteMatches,
-      corroborationBridgeOpts
+  softRanked = filterMatchesByExcludeObjectTypes(
+    softRanked,
+    input.parsed.excludeObjectTypes,
+    memoryItemMatchesObjectType
+  )
+  const hardCorroboratedCount = filterMatchesByExcludeObjectTypes(
+    filterMatchesByExcludeContentTerms(
+      filterMatchesByContentTermCorroboration(
+        fused,
+        deliveryCorroboration.contentTerms,
+        input.noteMatches,
+        corroborationBridgeOpts
+      ),
+      input.parsed.excludeContentTerms
     ),
-    input.parsed.excludeContentTerms
+    input.parsed.excludeObjectTypes,
+    memoryItemMatchesObjectType
   ).length
   let effectiveParsed = input.parsed
   let timeSoftReopen = false
@@ -1486,16 +1496,25 @@ export async function fuseHybridMatches(input: {
       corroborationBridgeOpts
     )
     softRanked = filterMatchesByExcludeContentTerms(softRanked, effectiveParsed.excludeContentTerms)
+    softRanked = filterMatchesByExcludeObjectTypes(
+      softRanked,
+      effectiveParsed.excludeObjectTypes,
+      memoryItemMatchesObjectType
+    )
     input.trace('info', 'Hybrid：硬佐证空窗，已做一次时间 soft 回退', {
       afterSoftCount: softRanked.length,
-      afterHardCount: filterMatchesByExcludeContentTerms(
-        filterMatchesByContentTermCorroboration(
-          fused,
-          deliveryCorroboration.contentTerms,
-          input.noteMatches,
-          corroborationBridgeOpts
+      afterHardCount: filterMatchesByExcludeObjectTypes(
+        filterMatchesByExcludeContentTerms(
+          filterMatchesByContentTermCorroboration(
+            fused,
+            deliveryCorroboration.contentTerms,
+            input.noteMatches,
+            corroborationBridgeOpts
+          ),
+          effectiveParsed.excludeContentTerms
         ),
-        effectiveParsed.excludeContentTerms
+        effectiveParsed.excludeObjectTypes,
+        memoryItemMatchesObjectType
       ).length
     })
   }
@@ -1532,6 +1551,11 @@ export async function fuseHybridMatches(input: {
     corroborationBridgeOpts
   )
   afterPairs = filterMatchesByExcludeContentTerms(afterPairs, effectiveParsed.excludeContentTerms)
+  afterPairs = filterMatchesByExcludeObjectTypes(
+    afterPairs,
+    effectiveParsed.excludeObjectTypes,
+    memoryItemMatchesObjectType
+  )
 
   // 类型硬门：属性词不得跨类型凑数；空集诚实弃答（不再降级关键词绕过类型）
   const typeAnchor = effectiveParsed.typeAnchor

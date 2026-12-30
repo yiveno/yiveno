@@ -18,6 +18,10 @@ import {
 import { normalizeRecallText } from '@/core/recall/keyword-filter'
 import { reconcilePositiveAndExcludeTerms } from '@/core/recall/exclude-content-terms'
 import {
+  extractExcludeObjectTypes,
+  reconcileObjectTypesWithExclude
+} from '@/core/recall/exclude-object-types'
+import {
   clueImpliesSongObjectType,
   dropWeakPageObjectType,
   extractContentTerms,
@@ -234,6 +238,16 @@ export function mapLlmProposalToParsedClue(
   objectTypes = dropWeakPageObjectType(normalized, objectTypes)
   objectTypes = reinforceBookmarkObjectType(normalized, objectTypes)
   objectTypes = reinforceSongObjectType(normalized, objectTypes)
+  // 否定类型：reinforce 之后再摘除，确保不得进 objectTypes / typeAnchor
+  const excludeObjectTypesRaw = extractExcludeObjectTypes(normalized)
+  const headObjectType = objectTypes[0]
+  const reconciledObjectTypes = reconcileObjectTypesWithExclude({
+    objectTypes,
+    excludeObjectTypes: excludeObjectTypesRaw,
+    ...(headObjectType ? { typeAnchor: headObjectType } : {})
+  })
+  objectTypes = reconciledObjectTypes.objectTypes
+  const excludeObjectTypes = reconciledObjectTypes.excludeObjectTypes
   behaviorHints = reinforceRecentlySavedBehavior(normalized, behaviorHints)
 
   const noteHint = proposal.noteHint === true ? true : undefined
@@ -409,7 +423,7 @@ export function mapLlmProposalToParsedClue(
   const hasObject = objectTypes.length > 0
   const hasBehavior = behaviorHints.length > 0
   const hasNote = noteHint === true
-  const typeAnchor = hasObject ? objectTypes[0] : undefined
+  const typeAnchor = reconciledObjectTypes.typeAnchor
   const certainty = mapProposalCertainty(proposal)
 
   // 纠错十六：闭集兜底 preferenceOperator（排除具名站点活动问句）
@@ -480,6 +494,7 @@ export function mapLlmProposalToParsedClue(
     ...(noteHint ? { noteHint } : {}),
     ...(portraitQuery ? { portraitQuery } : {}),
     ...(excludeContentTerms.length > 0 ? { excludeContentTerms } : {}),
+    ...(excludeObjectTypes.length > 0 ? { excludeObjectTypes } : {}),
     ...(bridgeTerms.length > 0 ? { bridgeTerms } : {}),
     ...(fitContext.length > 0 ? { fitContext } : {}),
     ...(softAvoidContext.length > 0 ? { softAvoidContext } : {}),

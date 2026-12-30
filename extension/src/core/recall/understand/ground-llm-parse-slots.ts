@@ -1,3 +1,7 @@
+import {
+  clueExcludesObjectType,
+  extractExcludeObjectTypes
+} from '@/core/recall/exclude-object-types'
 import { normalizeRecallText } from '@/core/recall/keyword-filter'
 import {
   clueImpliesSongObjectType,
@@ -306,11 +310,17 @@ export function groundObjectTypes(
     return undefined
   }
 
+  // 否定+类型 → 不得进正向 objectTypes（与规则路径同口径）
+  const excluded = new Set(extractExcludeObjectTypes(normalized))
+
   const kept = new Set<RecallObjectType>()
   const strongSongSurface = clueImpliesSongObjectType(normalized)
   const videoGenreSurface = clueHasVideoGenreSurface(normalized)
 
   for (const type of types ?? []) {
+    if (excluded.has(type)) {
+      continue
+    }
     if (type === 'song') {
       // 仅 clueOnly 歧义（music/音乐/track…）且无强曲目 → 拒 LLM song（合成音乐引擎）
       if (!strongSongSurface && clueHasOnlyClueOnlySongAmbiguousSurface(normalized)) {
@@ -337,23 +347,30 @@ export function groundObjectTypes(
     if (entry.value === 'page' || entry.clueOnly) {
       continue
     }
+    if (excluded.has(entry.value)) {
+      continue
+    }
+    // 否定辖域内的类型表面不补正向
+    if (clueExcludesObjectType(normalized, entry.value)) {
+      continue
+    }
     if (clueHasSurface(normalized, entry.surface)) {
       kept.add(entry.value)
     }
   }
 
   // page：仅强表面（网站/website/webpage）可自动补；弱「页面/网页/page」不够
-  if (hasStrongPageEvidence(normalized)) {
+  if (!excluded.has('page') && hasStrongPageEvidence(normalized)) {
     kept.add('page')
   }
 
   // 隐式 song 表面：词典未列「情歌」等时仍补全（与 reinforce 同口径）
-  if (strongSongSurface) {
+  if (!excluded.has('song') && strongSongSurface) {
     kept.add('song')
   }
 
   // video 子体裁（含 clueOnly 纪录片/documentary）：线索点名即落地
-  if (videoGenreSurface) {
+  if (!excluded.has('video') && videoGenreSurface) {
     kept.add('video')
   }
 

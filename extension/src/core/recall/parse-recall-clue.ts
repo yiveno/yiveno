@@ -6,6 +6,10 @@
  */
 
 import { applyRuleExcludeToContentTerms } from '@/core/recall/exclude-content-terms'
+import {
+  extractExcludeObjectTypes,
+  reconcileObjectTypesWithExclude
+} from '@/core/recall/exclude-object-types'
 import { normalizeRecallText } from '@/core/recall/keyword-filter'
 import {
   clueHasObjectTypeFormUncertainty,
@@ -528,6 +532,17 @@ export function parseRecallClue(
     objectTypes = []
   }
 
+  // 否定+类型表面 → excludeObjectTypes；与正向冲突时排除优先并摘除锚
+  const excludeObjectTypesRaw = extractExcludeObjectTypes(normalized)
+  const headObjectType = objectTypes[0]
+  const reconciledObjectTypes = reconcileObjectTypesWithExclude({
+    objectTypes,
+    excludeObjectTypes: excludeObjectTypesRaw,
+    ...(headObjectType ? { typeAnchor: headObjectType } : {})
+  })
+  objectTypes = reconciledObjectTypes.objectTypes
+  const excludeObjectTypes = reconciledObjectTypes.excludeObjectTypes
+
   // 明确排除跨度 → excludeContentTerms；否则仅剥孤立否定标记，不猜排除范围
   const { contentTerms: excludedTerms, excludeContentTerms } = applyRuleExcludeToContentTerms(
     normalized,
@@ -563,7 +578,7 @@ export function parseRecallClue(
   const hasBehavior = behaviorHints.length > 0
   const hasNote = noteHint === true
   const hasContent = contentTerms.length > 0
-  const typeAnchor = hasObject ? objectTypes[0] : undefined
+  const typeAnchor = reconciledObjectTypes.typeAnchor
   const fitContext = contentTerms.length === 0 ? salvageEmotionFitPhrasesFromClue(raw) : []
 
   const parsed: ParsedRecallClue = {
@@ -583,6 +598,7 @@ export function parseRecallClue(
     ...(hasBehavior ? { behaviorHints } : {}),
     ...(noteHint ? { noteHint } : {}),
     ...(excludeContentTerms.length > 0 ? { excludeContentTerms } : {}),
+    ...(excludeObjectTypes.length > 0 ? { excludeObjectTypes } : {}),
     ...(fitContext.length > 0 ? { fitContext } : {})
   }
 

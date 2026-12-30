@@ -269,6 +269,12 @@ export const ParsedRecallClueSchema = z.object({
    */
   excludeContentTerms: z.array(z.string()).optional(),
   /**
+   * 用户**明确要求排除**的对象类型（闭集 · 与 objectTypes 同源）。
+   * 来自否定+类型表面（不要视频 / not videos / 别给我歌）；不得进 objectTypes / typeAnchor。
+   * 与 objectTypes 冲突时本槽优先并摘除正向锚；检索侧硬剔除命中类型的候选（无 soft 回退）。
+   */
+  excludeObjectTypes: z.array(RecallObjectTypeSchema).optional(),
+  /**
    * 处境契合软槽（LLM 抽取；不进检索硬门 / ConditionSlot）。
    * 描述用户当下处境、动机、期望调性；仅供契合重排与理解回声。
    */

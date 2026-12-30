@@ -13,6 +13,10 @@ import {
   normalizeExcludeContentTerms,
   reconcilePositiveAndExcludeTerms
 } from '@/core/recall/exclude-content-terms'
+import {
+  normalizeExcludeObjectTypes,
+  reconcileObjectTypesWithExclude
+} from '@/core/recall/exclude-object-types'
 import { normalizeRecallText } from '@/core/recall/keyword-filter'
 import { parseRecallClue, resolveRecallClueConfidence } from '@/core/recall/parse-recall-clue'
 import {
@@ -208,6 +212,7 @@ export function buildEffectiveRecallRaw(
  * 合并两轮 ParsedRecallClue（槽位规则见产品文档 §7.0）。
  * - contentTerms：并集；若本轮明确 exclude 命中 prior 正词 → 从正词侧拿掉（纠错优先）
  * - excludeContentTerms：并集，再与正词做冲突消解（同轮双挂仍保正词）
+ * - excludeObjectTypes：并集；与 objectTypes 冲突时排除优先并摘除正向锚
  * - timeRange / objectTypes：本轮有则覆盖
  * - behaviorHints：并集
  * - noteHint：OR
@@ -276,12 +281,12 @@ export function mergeParsedRecallClues(
   })
   const timeRange = current.timeRange ?? accumulated.timeRange
   const timeConfidence = current.timeRange ? current.timeConfidence : accumulated.timeConfidence
-  const objectTypes: RecallObjectType[] | undefined =
+  const objectTypesRaw: RecallObjectType[] =
     current.objectTypes && current.objectTypes.length > 0
       ? current.objectTypes
-      : accumulated.objectTypes
+      : (accumulated.objectTypes ?? [])
   // 类型锚：本轮有则覆盖；否则随 objectTypes 派生 / 继承
-  const typeAnchor =
+  const typeAnchorRaw =
     current.typeAnchor ??
     (current.objectTypes && current.objectTypes.length > 0
       ? current.objectTypes[0]
@@ -289,6 +294,20 @@ export function mergeParsedRecallClues(
         (accumulated.objectTypes && accumulated.objectTypes.length > 0
           ? accumulated.objectTypes[0]
           : undefined)))
+  // excludeObjectTypes：多轮并集；与正向冲突时排除优先并摘除锚
+  const excludeObjectTypesMerged = normalizeExcludeObjectTypes([
+    ...(accumulated.excludeObjectTypes ?? []),
+    ...(current.excludeObjectTypes ?? [])
+  ])
+  const reconciledObjectTypes = reconcileObjectTypesWithExclude({
+    objectTypes: objectTypesRaw,
+    excludeObjectTypes: excludeObjectTypesMerged,
+    ...(typeAnchorRaw ? { typeAnchor: typeAnchorRaw } : {})
+  })
+  const objectTypes =
+    reconciledObjectTypes.objectTypes.length > 0 ? reconciledObjectTypes.objectTypes : undefined
+  const typeAnchor = reconciledObjectTypes.typeAnchor
+  const excludeObjectTypes = reconciledObjectTypes.excludeObjectTypes
   const behaviorHints = unionBehaviorHints(accumulated.behaviorHints, current.behaviorHints)
   const noteHint = current.noteHint === true || accumulated.noteHint === true ? true : undefined
   // 偏好算子：本轮有则覆盖；无则继承 accumulated
@@ -333,6 +352,7 @@ export function mergeParsedRecallClues(
     ...(preferenceTarget ? { preferenceTarget } : {}),
     ...(noteHint ? { noteHint } : {}),
     ...(excludeContentTerms.length > 0 ? { excludeContentTerms } : {}),
+    ...(excludeObjectTypes.length > 0 ? { excludeObjectTypes } : {}),
     ...(bridgeTerms.length > 0 ? { bridgeTerms } : {}),
     ...(fitContext && fitContext.length > 0 ? { fitContext } : {}),
     ...(softAvoidContext && softAvoidContext.length > 0 ? { softAvoidContext } : {}),

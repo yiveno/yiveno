@@ -45,6 +45,10 @@ import {
 } from '@/core/recall/content-term-corroboration'
 import type { NoteMatchSet } from '@/core/recall/note-match'
 import { filterMatchesByExcludeContentTerms } from '@/core/recall/exclude-content-terms'
+import {
+  clueExcludesObjectType,
+  filterMatchesByExcludeObjectTypes
+} from '@/core/recall/exclude-object-types'
 import { hasRecallTopicAnchor, withRecallTopic } from '@/core/recall/recall-topic'
 import { mergeTopicLookupWithKeywordMatches, topicLookup } from '@/core/recall/topic-lookup'
 import type { TopicDescriptor } from '@/core/recall/parse-recall-clue-types'
@@ -428,6 +432,10 @@ const STRONG_VIDEO_CLUE_PATTERN =
  * - quote/page/bookmark：易与资产 kind / excerpt 词面混淆 → 仅软排
  */
 export function shouldApplyTypeHardGate(typeAnchor: RecallObjectType, clue: string): boolean {
+  // 否定+类型：对被排除类型不开硬门（防「不要视频」反转成 video 硬门）
+  if (clueExcludesObjectType(clue, typeAnchor)) {
+    return false
+  }
   switch (typeAnchor) {
     case 'song':
     case 'poem':
@@ -779,6 +787,12 @@ export function applyTimeFilterThenContentCorroborationWithSoftReopen(
   )
   // 明确排除：词面命中任一 excludeContentTerms → 硬剔除（不因排除空池做时间 soft 回退）
   corroborated = filterMatchesByExcludeContentTerms(corroborated, parsed.excludeContentTerms)
+  // 类型排除：命中 excludeObjectTypes → 硬剔除（与内容排除同级；无 soft 回退）
+  corroborated = filterMatchesByExcludeObjectTypes(
+    corroborated,
+    parsed.excludeObjectTypes,
+    memoryItemMatchesObjectType
+  )
   if (!shouldAttemptTimeSoftReopen(parsed, corroborated.length)) {
     return { matches: corroborated, effectiveParsed: parsed, timeSoftReopen: false }
   }
@@ -791,6 +805,11 @@ export function applyTimeFilterThenContentCorroborationWithSoftReopen(
     corroborationOpts
   )
   corroborated = filterMatchesByExcludeContentTerms(corroborated, softParsed.excludeContentTerms)
+  corroborated = filterMatchesByExcludeObjectTypes(
+    corroborated,
+    softParsed.excludeObjectTypes,
+    memoryItemMatchesObjectType
+  )
   return {
     matches: corroborated,
     effectiveParsed: softParsed,
