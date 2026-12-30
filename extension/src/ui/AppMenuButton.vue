@@ -319,6 +319,14 @@ onBeforeUnmount(() => {
   );
 }
 
+.app-menu-button__trigger--outlined:active:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--on-surface) calc(var(--state-pressed-opacity) * 100%),
+    transparent
+  );
+}
+
 .app-menu-button__trigger--filled {
   border-color: var(--accent);
   color: var(--on-accent);
@@ -331,6 +339,11 @@ onBeforeUnmount(() => {
   background: var(--accent-hover);
 }
 
+.app-menu-button__trigger--filled:active:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-hover) 88%, var(--on-surface));
+  border-color: color-mix(in srgb, var(--accent-hover) 88%, var(--on-surface));
+}
+
 .app-menu-button__trigger--tonal {
   color: var(--on-surface);
   background: color-mix(in srgb, var(--accent) 16%, var(--surface-raised));
@@ -339,6 +352,10 @@ onBeforeUnmount(() => {
 .app-menu-button__trigger--tonal:hover:not(:disabled),
 .app-menu-button__trigger--tonal.app-menu-button__trigger--open:not(:disabled) {
   background: color-mix(in srgb, var(--accent) 24%, var(--surface-raised));
+}
+
+.app-menu-button__trigger--tonal:active:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 32%, var(--surface-raised));
 }
 
 .app-menu-button__trigger--text {
@@ -382,11 +399,28 @@ onBeforeUnmount(() => {
   );
 }
 
+.app-menu-button__trigger--icon-only.app-menu-button__trigger--outlined:active:not(:disabled) {
+  color: var(--app-menu-icon-only-hover-color, var(--accent-hover));
+  background: color-mix(
+    in srgb,
+    var(--accent) calc(var(--state-pressed-opacity) * 100%),
+    transparent
+  );
+}
+
 .app-menu-button__trigger--text:hover:not(:disabled),
 .app-menu-button__trigger--text.app-menu-button__trigger--open:not(:disabled) {
   background: color-mix(
     in srgb,
     var(--on-surface) calc(var(--state-hover-opacity) * 100%),
+    transparent
+  );
+}
+
+.app-menu-button__trigger--text:active:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--on-surface) calc(var(--state-pressed-opacity) * 100%),
     transparent
   );
 }
@@ -478,8 +512,16 @@ onBeforeUnmount(() => {
   transition: background-color var(--motion-duration-fast) var(--motion-easing-standard);
 }
 
-.app-menu-button__item:hover {
+.app-menu-button__item:hover:not(:disabled) {
   background: var(--list-selection-roving-fill);
+}
+
+.app-menu-button__item:active:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--on-surface) calc(var(--state-pressed-opacity) * 100%),
+    transparent
+  );
 }
 
 /* 焦点=当前项：list-selection-item--roving（list-selection.css） */

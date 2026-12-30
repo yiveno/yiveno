@@ -91,12 +91,21 @@ withDefaults(
   color: var(--danger);
 }
 
-.app-icon-button--danger:hover:not(:disabled),
-.app-icon-button--danger:active:not(:disabled) {
+.app-icon-button--danger:hover:not(:disabled) {
   color: var(--danger);
   background: color-mix(
     in srgb,
     var(--danger) calc(var(--state-hover-opacity) * 100%),
+    transparent
+  );
+}
+
+/* danger pressed 与 hover 拆档：同色相 12%（--state-pressed-opacity） */
+.app-icon-button--danger:active:not(:disabled) {
+  color: var(--danger);
+  background: color-mix(
+    in srgb,
+    var(--danger) calc(var(--state-pressed-opacity) * 100%),
     transparent
   );
 }

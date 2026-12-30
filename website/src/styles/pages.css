@@ -212,15 +212,29 @@ body[data-chrome='default'] #main {
   text-decoration: none;
   cursor: pointer;
   transition:
-    background var(--motion-duration-short),
-    border-color var(--motion-duration-short),
-    color var(--motion-duration-short),
-    opacity var(--motion-duration-short);
+    background-color var(--motion-duration-fast) var(--motion-easing-standard),
+    border-color var(--motion-duration-fast) var(--motion-easing-standard),
+    color var(--motion-duration-fast) var(--motion-easing-standard),
+    opacity var(--motion-duration-fast) var(--motion-easing-standard);
 }
 
-.ui-btn:hover,
-.ui-btn:focus-visible {
+@media (prefers-reduced-motion: reduce) {
+  .ui-btn {
+    transition: none;
+  }
+}
+
+.ui-btn:hover:not(:disabled),
+.ui-btn:focus-visible:not(:disabled) {
   background: var(--ui-btn-bg-hover, color-mix(in srgb, var(--accent) 12%, var(--surface)));
+  border-color: var(--ui-btn-border-hover, color-mix(in srgb, var(--accent) 35%, var(--border)));
+}
+
+.ui-btn:active:not(:disabled) {
+  background: var(
+    --ui-btn-bg-active,
+    color-mix(in srgb, var(--accent) calc(var(--state-pressed-opacity) * 100%), var(--surface))
+  );
   border-color: var(--ui-btn-border-hover, color-mix(in srgb, var(--accent) 35%, var(--border)));
 }
 
@@ -231,7 +245,7 @@ body[data-chrome='default'] #main {
 
 .ui-btn:disabled {
   filter: var(--disabled-filter);
-  cursor: default;
+  cursor: not-allowed;
 }
 
 .ui-btn--primary {
@@ -240,10 +254,22 @@ body[data-chrome='default'] #main {
   color: var(--ui-btn-primary-fg, var(--on-accent));
 }
 
-.ui-btn--primary:hover,
-.ui-btn--primary:focus-visible {
+.ui-btn--primary:hover:not(:disabled),
+.ui-btn--primary:focus-visible:not(:disabled) {
   background: var(--ui-btn-primary-bg-hover, var(--accent-hover));
   border-color: var(--ui-btn-primary-border-hover, var(--accent-hover));
+  color: var(--ui-btn-primary-fg, var(--on-accent));
+}
+
+.ui-btn--primary:active:not(:disabled) {
+  background: var(
+    --ui-btn-primary-bg-active,
+    color-mix(in srgb, var(--accent-hover) 88%, var(--on-surface))
+  );
+  border-color: var(
+    --ui-btn-primary-bg-active,
+    color-mix(in srgb, var(--accent-hover) 88%, var(--on-surface))
+  );
   color: var(--ui-btn-primary-fg, var(--on-accent));
 }
 
@@ -253,15 +279,37 @@ body[data-chrome='default'] #main {
   color: var(--accent);
 }
 
+.ui-btn--ghost:hover:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--accent) calc(var(--state-hover-opacity) * 100%),
+    transparent
+  );
+}
+
+.ui-btn--ghost:active:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--accent) calc(var(--state-pressed-opacity) * 100%),
+    transparent
+  );
+}
+
 .ui-btn--danger {
   color: var(--danger);
   border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
   background: color-mix(in srgb, var(--danger) 6%, var(--surface));
 }
 
-.ui-btn--danger:hover,
-.ui-btn--danger:focus-visible {
+.ui-btn--danger:hover:not(:disabled),
+.ui-btn--danger:focus-visible:not(:disabled) {
   background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
+  color: var(--danger);
+}
+
+.ui-btn--danger:active:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 22%, var(--surface));
   border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
   color: var(--danger);
 }

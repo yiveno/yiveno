@@ -134,6 +134,9 @@ function handleFocusOut(event: FocusEvent): void {
   color: var(--accent);
   background: transparent;
   cursor: pointer;
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-easing-standard),
+    color var(--motion-duration-fast) var(--motion-easing-standard);
 }
 
 /* 带图标的动作钮（如 5s 撤销）：图标与文案并排，保持可点击高 */
@@ -147,7 +150,7 @@ function handleFocusOut(event: FocusEvent): void {
   white-space: nowrap;
 }
 
-.app-toast__action:hover {
+.app-toast__action:hover:not(:disabled) {
   color: var(--accent-hover);
   background: color-mix(
     in srgb,
@@ -156,9 +159,23 @@ function handleFocusOut(event: FocusEvent): void {
   );
 }
 
+.app-toast__action:active:not(:disabled) {
+  color: var(--accent-hover);
+  background: color-mix(
+    in srgb,
+    var(--accent) calc(var(--state-pressed-opacity) * 100%),
+    transparent
+  );
+}
+
 .app-toast__action:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+.app-toast__action:disabled {
+  filter: var(--disabled-filter);
+  cursor: not-allowed;
 }
 
 /* ghost 小关闭：去圈；icon 吃 accent（批 V6）；语气色留给左侧 status icon */
@@ -181,7 +198,7 @@ function handleFocusOut(event: FocusEvent): void {
     color var(--motion-duration-fast) var(--motion-easing-standard);
 }
 
-.app-toast__dismiss:hover {
+.app-toast__dismiss:hover:not(:disabled) {
   color: var(--accent-hover);
   background: color-mix(
     in srgb,
@@ -190,10 +207,11 @@ function handleFocusOut(event: FocusEvent): void {
   );
 }
 
-.app-toast__dismiss:active {
+.app-toast__dismiss:active:not(:disabled) {
+  color: var(--accent-hover);
   background: color-mix(
     in srgb,
-    var(--on-surface) calc(var(--state-pressed-opacity) * 100%),
+    var(--accent) calc(var(--state-pressed-opacity) * 100%),
     transparent
   );
 }
@@ -201,6 +219,11 @@ function handleFocusOut(event: FocusEvent): void {
 .app-toast__dismiss:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+.app-toast__dismiss:disabled {
+  filter: var(--disabled-filter);
+  cursor: not-allowed;
 }
 
 @keyframes app-toast-enter {
@@ -218,6 +241,7 @@ function handleFocusOut(event: FocusEvent): void {
     animation: none;
   }
 
+  .app-toast__action,
   .app-toast__dismiss {
     transition: none;
   }
