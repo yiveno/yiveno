@@ -56,6 +56,7 @@ const REQUIRED_BOOKMARK_TOKENS = [
   '--asset-bookmark-note-border',
   '--asset-bookmark-note-text',
   '--asset-bookmark-meta-muted',
+  '--asset-bookmark-action-tray-bg',
   '--asset-bookmark-selected-bg',
   '--asset-bookmark-selected-border',
   '--asset-bookmark-control-border',

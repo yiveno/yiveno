@@ -39,7 +39,14 @@ function baseCard(
 
 type MountResult = { app: App; root: HTMLElement }
 
-function mountCard(card: RecallCardModel, extra?: { expanded?: boolean }): MountResult {
+function mountCard(
+  card: RecallCardModel,
+  extra?: {
+    expanded?: boolean
+    nearMatch?: boolean
+    onRequestDelete?: (c: RecallCardModel) => void
+  }
+): MountResult {
   const root = document.createElement('div')
   document.body.appendChild(root)
   const app = createApp(RecallResultCard, {
@@ -48,10 +55,12 @@ function mountCard(card: RecallCardModel, extra?: { expanded?: boolean }): Mount
     keyboardSelected: false,
     topPick: false,
     compact: false,
+    nearMatch: extra?.nearMatch ?? false,
     expanded: extra?.expanded ?? false,
     expandLabel: 'Show more',
     collapseLabel: 'Show less',
-    noteFieldLabel: 'Note'
+    noteFieldLabel: 'Note',
+    ...(extra?.onRequestDelete ? { onRequestDelete: extra.onRequestDelete } : {})
   })
   app.mount(root)
   return { app, root }
@@ -195,35 +204,36 @@ describe('RecallResultCard UIUX-20 布局（角标/pill 不挤正文）', () => 
     )
     expect(style).not.toMatch(/padding-right:\s*9rem/)
 
-    // type-card-form-b：无角标抬顶；pill 仍抬底
+    // H2 + B2：无角标抬顶、无底栏大 pill 挤压；操作收口至右上零跳变悬停托盘；376px 窄栏容器查询紧凑内边距
     expect(style).not.toMatch(/recall-type-chip--corner/)
     expect(source).toMatch(/type-card-form\.css/)
-    expect(style).toMatch(
-      /\.recall-card-shell--has-open-source\s*>\s*\.recall-card\s*\{[^}]*padding-bottom\s*:/
-    )
-    expect(style).toMatch(
-      /\.recall-sibling-item--has-open-source\s*>\s*\.recall-card\s*\{[^}]*padding-bottom\s*:/
-    )
+    expect(style).toMatch(/container-name:\s*recall-card/)
+    expect(style).toMatch(/@container\s+recall-card\s*\(max-width:\s*376px\)/)
+    expect(style).toMatch(/\.recall-card-actions\s*\{[\s\S]*?position:\s*absolute/)
+    expect(style).toMatch(/\.recall-card-proof\s*\{[\s\S]*?border-top:/)
+    expect(style).toMatch(/\.recall-card-shell--near\s*\{[\s\S]*?border-style:\s*dashed/)
 
     /**
-     * 360px Side Panel：实测卡宽约 315px；水平仅常规 padding（摘录左 md=16、右 sm=12），
-     * 正文有效宽 ≥ 315 - 16 - 12 = 287 ≥ 200。封顶：水平额外挤压合计不得超过 115px。
+     * 360px Side Panel：实测卡宽约 315px；窄栏容器查询收紧至左右 11px，
+     * 正文有效宽 ≥ 315 - 11 - 11 = 293 ≥ 200。封顶：水平额外挤压合计不得超过 115px。
      */
     const PANEL_CARD_WIDTH_PX = 315
-    const EXCERPT_PAD_LEFT_PX = 16
-    const BASE_PAD_RIGHT_PX = 12
+    const NARROW_PAD_X_PX = 11
     const MAX_EXTRA_HORIZONTAL_SQUEEZE_PX = 115
-    const bodyWidth =
-      PANEL_CARD_WIDTH_PX - EXCERPT_PAD_LEFT_PX - BASE_PAD_RIGHT_PX - 0 /* 全高 L/R 挤压已移除 */
+    const bodyWidth = PANEL_CARD_WIDTH_PX - NARROW_PAD_X_PX * 2
     expect(bodyWidth).toBeGreaterThanOrEqual(200)
-    expect(EXCERPT_PAD_LEFT_PX + BASE_PAD_RIGHT_PX).toBeLessThanOrEqual(
-      MAX_EXTRA_HORIZONTAL_SQUEEZE_PX
-    )
+    expect(NARROW_PAD_X_PX * 2).toBeLessThanOrEqual(MAX_EXTRA_HORIZONTAL_SQUEEZE_PX)
   })
 
-  it('挂载：书签卡 / 无来源摘录 / 有来源摘录结构正确', async () => {
+  it('挂载：书签 B2 / 无来源摘录 H2 / 有来源+批注摘录 H2 + 近似命中结构正确', async () => {
     const bookmark = mountCard(
-      baseCard({ id: 'bm-layout', itemKind: 'bookmark', typeLabel: 'Bookmark' })
+      baseCard({
+        id: 'bm-layout',
+        itemKind: 'bookmark',
+        typeLabel: 'Bookmark',
+        reasonLine: 'Title contains "WAL"'
+      }),
+      { nearMatch: true }
     )
     mounts.push(bookmark)
 
@@ -232,41 +242,62 @@ describe('RecallResultCard UIUX-20 布局（角标/pill 不挤正文）', () => 
         id: 'ex-nosrc',
         itemKind: 'text_excerpt',
         typeLabel: 'Text excerpt',
+        title: '',
+        isManualSource: true,
         excerpt: 'Excerpt without source url should still read full width'
       })
     )
     mounts.push(excerptNoSource)
 
+    const onRequestDelete = vi.fn()
     const excerptWithSource = mountCard(
       baseCard({
         id: 'ex-src',
         itemKind: 'text_excerpt',
         typeLabel: 'Text excerpt',
-        excerpt: 'Excerpt with open-original pill at the corner only',
-        sourceUrl: 'https://example.com/original'
-      })
+        title: 'SQLite WAL Notes',
+        excerpt: 'Excerpt with hover tray actions',
+        note: 'Remember busy_timeout',
+        sourceUrl: 'https://example.com/original',
+        reasonLine: 'Excerpt contains "WAL"'
+      }),
+      { onRequestDelete }
     )
     mounts.push(excerptWithSource)
     await nextTick()
 
     const bmShell = bookmark.root.querySelector('.recall-card-shell')
     expect(bmShell?.classList.contains('recall-card-shell--bookmark')).toBe(true)
-    expect(bmShell?.classList.contains('recall-card-shell--has-open-source')).toBe(false)
+    expect(bmShell?.classList.contains('recall-card-shell--near')).toBe(true)
     expect(bmShell?.querySelector('.type-card-bookmark-doc')).toBeTruthy()
-    expect(bmShell?.querySelector('.recall-card-open-source')).toBeNull()
-    expect(bmShell?.querySelector('.recall-card-bookmark-hero')).toBeNull()
+    expect(bmShell?.querySelector('.recall-card-proof')).toBeTruthy()
+    expect(bmShell?.querySelector('.recall-card-near-badge')).toBeTruthy()
+    expect(bmShell?.querySelector('[data-testid="recall-action-copy"]')).toBeTruthy()
+    expect(bmShell?.querySelector('[data-testid="recall-action-open"]')).toBeTruthy()
+    expect(bmShell?.querySelector('[data-testid="recall-action-delete"]')).toBeTruthy()
 
     const noSrcShell = excerptNoSource.root.querySelector('.recall-card-shell')
-    expect(noSrcShell?.classList.contains('recall-card-shell--has-open-source')).toBe(false)
     expect(noSrcShell?.querySelector('.type-card-highlight-quote')).toBeTruthy()
-    expect(noSrcShell?.querySelector('.recall-card-open-source')).toBeNull()
-    expect(noSrcShell?.querySelector('.recall-card-eyebrow')).toBeNull()
+    expect(noSrcShell?.querySelector('.type-card-highlight-quote__formal-title')).toBeNull()
+    expect(noSrcShell?.querySelector('.type-card-highlight-quote__note')).toBeNull()
+    expect(noSrcShell?.querySelector('[data-testid="recall-action-copy"]')).toBeTruthy()
+    expect(noSrcShell?.querySelector('[data-testid="recall-action-open"]')).toBeNull()
+    expect(noSrcShell?.querySelector('[data-testid="recall-action-delete"]')).toBeTruthy()
 
     const srcShell = excerptWithSource.root.querySelector('.recall-card-shell')
-    expect(srcShell?.classList.contains('recall-card-shell--has-open-source')).toBe(true)
     expect(srcShell?.querySelector('.type-card-highlight-quote')).toBeTruthy()
-    expect(srcShell?.querySelector('.recall-card-open-source')).toBeTruthy()
-    expect(srcShell?.querySelector('.recall-card-eyebrow')).toBeNull()
+    expect(
+      srcShell?.querySelector('.type-card-highlight-quote__formal-title')?.textContent
+    ).toContain('SQLite WAL Notes')
+    expect(srcShell?.querySelector('.type-card-highlight-quote__note')).toBeTruthy()
+    expect(srcShell?.querySelector('.recall-card-proof')).toBeTruthy()
+    expect(srcShell?.querySelector('[data-testid="recall-action-open"]')).toBeTruthy()
+
+    const deleteBtn = srcShell?.querySelector(
+      '[data-testid="recall-action-delete"]'
+    ) as HTMLButtonElement | null
+    deleteBtn?.click()
+    expect(onRequestDelete).toHaveBeenCalledTimes(1)
   })
 
   it('挂载：摘录无正式标题时仅正文，不留空标题槽', async () => {
@@ -290,7 +321,7 @@ describe('RecallResultCard UIUX-20 布局（角标/pill 不挤正文）', () => 
     )
   })
 
-  it('挂载：sibling 有来源摘录带 has-open-source，无全高右缩进依赖', async () => {
+  it('挂载：sibling 摘录与书签各自承接资产壳与悬停三钮托盘', async () => {
     const mounted = mountCard(
       baseCard({
         id: 'group-layout',
@@ -323,9 +354,9 @@ describe('RecallResultCard UIUX-20 布局（角标/pill 不挤正文）', () => 
 
     const siblings = mounted.root.querySelectorAll('.recall-sibling-item')
     expect(siblings.length).toBe(2)
-    expect(siblings[0]?.classList.contains('recall-sibling-item--has-open-source')).toBe(true)
-    expect(siblings[0]?.querySelector('.recall-card-open-source')).toBeTruthy()
-    expect(siblings[1]?.classList.contains('recall-sibling-item--has-open-source')).toBe(false)
+    expect(siblings[0]?.classList.contains('recall-sibling-item--excerpt')).toBe(true)
+    expect(siblings[0]?.querySelector('[data-testid="recall-action-open"]')).toBeTruthy()
+    expect(siblings[1]?.classList.contains('recall-sibling-item--bookmark')).toBe(true)
     expect(siblings[1]?.querySelector('.type-card-bookmark-doc')).toBeTruthy()
   })
 })

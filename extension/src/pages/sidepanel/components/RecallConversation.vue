@@ -30,7 +30,7 @@ import {
   visibleCandidateCards
 } from '@/pages/sidepanel/recall-result-card-helpers'
 import ClueFormattedText from '@/pages/sidepanel/composer/ClueFormattedText.vue'
-import RecallResultCard from '@/pages/sidepanel/RecallResultCard.vue'
+import RecallResultCard, { type RecallCardModel } from '@/pages/sidepanel/RecallResultCard.vue'
 import RecallUnderstandingEcho from '@/pages/sidepanel/components/RecallUnderstandingEcho.vue'
 import { formatPortraitClusterMemberLine } from '@/core/portrait/render-portrait-summary'
 import { t } from '@/infrastructure/i18n/t'
@@ -64,6 +64,7 @@ const emit = defineEmits<{
     }
   ]
   toggleExpand: [cardId: string]
+  requestDelete: [card: RecallCardModel]
   dismiss: []
   showMore: [turnId: string, mode: RecallShowMoreMode]
   useSuggestion: [value: string]
@@ -274,6 +275,10 @@ function handleEvidenceVisible(payload: {
 
 function handleToggleExpand(cardId: string): void {
   emit('toggleExpand', cardId)
+}
+
+function handleRequestDelete(card: RecallCardModel): void {
+  emit('requestDelete', card)
 }
 
 function remainingCount(turn: AssistantTurn): number {
@@ -912,6 +917,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                 @open="handleOpen"
                 @evidence-visible="handleEvidenceVisible"
                 @toggle-expand="() => handleToggleExpand(turn.primaryCard!.id)"
+                @request-delete="handleRequestDelete"
               />
             </div>
 
@@ -922,6 +928,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                 result-dom-id="conversation-related-guess-card"
                 :keyboard-selected="false"
                 compact
+                near-match
                 :expanded="expandedDuplicateGroupId === turn.relatedGuessCard.id"
                 :expand-label="expandLabel"
                 :collapse-label="collapseLabel"
@@ -929,6 +936,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                 @open="handleOpen"
                 @evidence-visible="handleEvidenceVisible"
                 @toggle-expand="() => handleToggleExpand(turn.relatedGuessCard!.id)"
+                @request-delete="handleRequestDelete"
               />
             </div>
 
@@ -973,6 +981,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                     :keyboard-selected="false"
                     :top-pick="turn.tone === 'confident' && index === 0"
                     :compact="!(turn.tone === 'confident' && index === 0)"
+                    :near-match="turn.tone === 'uncertain'"
                     :expanded="expandedDuplicateGroupId === item.id"
                     :expand-label="expandLabel"
                     :collapse-label="collapseLabel"
@@ -980,6 +989,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                     @open="handleOpen"
                     @evidence-visible="handleEvidenceVisible"
                     @toggle-expand="() => handleToggleExpand(item.id)"
+                    @request-delete="handleRequestDelete"
                   />
                 </li>
                 <!-- SANE：仅 pending 时灰占位；完成后不留灰块 -->

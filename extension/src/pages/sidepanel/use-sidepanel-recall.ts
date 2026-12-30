@@ -56,6 +56,7 @@ export type UseSidepanelRecallOptions = {
   resetComposerSessionFields: () => void
   dismissFirstDataEncouragement: () => void
   probeMemoryVault: () => void | Promise<void>
+  showToastSuccess?: (message: string) => void
   /** 预填自动提交占位；assembler 在 handleSendTurn 就绪后改写。 */
   autoSubmitPrefillClueBox: { current: (clueText: string) => void }
 }
@@ -89,6 +90,7 @@ export function useSidepanelRecall(options: UseSidepanelRecallOptions) {
     resetComposerSessionFields,
     dismissFirstDataEncouragement,
     probeMemoryVault,
+    showToastSuccess,
     autoSubmitPrefillClueBox
   } = options
   void _pageContextExpanded.value
@@ -225,7 +227,16 @@ export function useSidepanelRecall(options: UseSidepanelRecallOptions) {
     toggleDuplicateGroup,
     handleCardOpen,
     handleEvidenceVisible,
-    handleDismissCandidates
+    handleDismissCandidates,
+    deleteConfirmOpen,
+    deleteConfirmLoading,
+    deleteConfirmError,
+    deleteConfirmTitle,
+    deleteConfirmBody,
+    deleteConfirmLabel,
+    handleCardRequestDelete,
+    closeCardDeleteConfirm,
+    confirmCardDelete
   } = useRecallResultCards({
     conversationTurns,
     dialogState,
@@ -236,7 +247,8 @@ export function useSidepanelRecall(options: UseSidepanelRecallOptions) {
     threadFindTitleDisplay,
     recallTelemetry,
     finalizeOpenDwell,
-    nextTurnId
+    nextTurnId,
+    ...(showToastSuccess ? { showToastSuccess } : {})
   })
 
   /** 续找时附带 session status；首轮 / 新会话后首轮不带。 */
@@ -541,6 +553,15 @@ export function useSidepanelRecall(options: UseSidepanelRecallOptions) {
     handleCardOpen,
     handleEvidenceVisible,
     handleDismissCandidates,
+    deleteConfirmOpen,
+    deleteConfirmLoading,
+    deleteConfirmError,
+    deleteConfirmTitle,
+    deleteConfirmBody,
+    deleteConfirmLabel,
+    handleCardRequestDelete,
+    closeCardDeleteConfirm,
+    confirmCardDelete,
     continuingContextStatus,
     clearThreadPivotStrip,
     startNewFindSession,

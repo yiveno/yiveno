@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { DREAMING_PREFER_READ_ENABLED } from '@/core/dreaming/dreaming-constants'
 import AppButton from '@/ui/AppButton.vue'
+import AppConfirmModal from '@/ui/AppConfirmModal.vue'
 import AppScrollJump from '@/ui/AppScrollJump.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import { getEffectiveUiLocale, t } from '@/infrastructure/i18n/t'
@@ -79,6 +80,15 @@ const {
   handleCardOpen,
   handleEvidenceVisible,
   handleDismissCandidates,
+  deleteConfirmOpen,
+  deleteConfirmLoading,
+  deleteConfirmError,
+  deleteConfirmTitle,
+  deleteConfirmBody,
+  deleteConfirmLabel,
+  handleCardRequestDelete,
+  closeCardDeleteConfirm,
+  confirmCardDelete,
   clue,
   setClueInputRef,
   isRecallRefreshing,
@@ -280,6 +290,7 @@ const {
           @open="handleCardOpen"
           @evidence-visible="handleEvidenceVisible"
           @toggle-expand="toggleDuplicateGroup"
+          @request-delete="handleCardRequestDelete"
           @dismiss="handleDismissCandidates"
           @show-more="handleShowMoreMatches"
           @use-suggestion="handleUseSuggestion"
@@ -356,6 +367,21 @@ const {
         @voice-auto-flags-clear="clearVoiceRecallAutoFlags"
       />
     </div>
+
+    <AppConfirmModal
+      :open="deleteConfirmOpen"
+      :title="deleteConfirmTitle"
+      :body="deleteConfirmBody"
+      :cancel-label="t('common_cancel')"
+      :confirm-label="deleteConfirmLabel"
+      confirm-tone="danger"
+      confirm-icon="delete"
+      :error="deleteConfirmError || undefined"
+      :loading="deleteConfirmLoading"
+      :confirm-loading-label="t('detail_deleting')"
+      @close="closeCardDeleteConfirm"
+      @confirm="confirmCardDelete"
+    />
   </main>
 </template>
 

@@ -30,6 +30,12 @@
   --type-card-highlight-body-leading: 1.48;
   --type-card-highlight-note-leading: 1.38;
   --type-card-highlight-meta-leading: 1.35;
+  --type-card-recall-stack-gap: 6px;
+  --type-card-recall-stack-gap-narrow: 5px;
+  --type-card-recall-bookmark-gap: 11px;
+  --type-card-recall-bookmark-gap-narrow: 9px;
+  --type-card-recall-title-leading: 1.36;
+  --type-card-recall-highlight-leading-narrow: 1.46;
 }
 
 /* —— 书签：网页文档卡（青玉身份色阶） —— */
@@ -56,15 +62,48 @@
   --type-card-preview-width: var(--type-card-preview-width-narrow);
   --type-card-preview-height: var(--type-card-preview-height-narrow);
 
+  gap: var(--type-card-recall-bookmark-gap);
   min-height: var(--type-card-preview-height-narrow);
   max-height: none;
+}
+
+.type-card-bookmark-doc--mode-recall .type-card-bookmark-doc__preview {
+  box-sizing: border-box;
+  border: 1px solid var(--asset-bookmark-note-border);
 }
 
 .type-card-bookmark-doc--mode-recall .type-card-bookmark-doc__main {
   min-height: var(--type-card-preview-height-narrow);
   max-height: none;
-  justify-content: flex-start;
-  gap: 2px;
+  justify-content: space-between;
+  gap: var(--space-2xs);
+}
+
+.type-card-bookmark-doc--mode-recall .type-card-bookmark-doc__title {
+  display: -webkit-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: var(--type-card-recall-title-leading);
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.type-card-bookmark-doc__meta-row--recall {
+  gap: var(--space-xs);
+}
+
+.type-card-bookmark-doc__meta-row--recall .type-card-bookmark-doc__origin,
+.type-card-bookmark-doc__meta-row--recall .type-card-bookmark-doc__saved {
+  font-size: var(--text-caption);
+  line-height: var(--type-card-highlight-meta-leading);
+  font-variant-numeric: tabular-nums;
+}
+
+@container recall-card (max-width: 376px) {
+  .type-card-bookmark-doc--mode-recall {
+    gap: var(--type-card-recall-bookmark-gap-narrow);
+  }
 }
 
 .type-card-bookmark-doc__preview {
@@ -253,9 +292,20 @@ a.type-card-bookmark-doc__title--link:hover {
 }
 
 .type-card-highlight-quote--mode-recall {
-  gap: var(--space-2xs);
+  gap: var(--type-card-recall-stack-gap);
   min-height: 0;
   max-height: none;
+}
+
+@container recall-card (max-width: 376px) {
+  .type-card-highlight-quote--mode-recall {
+    gap: var(--type-card-recall-stack-gap-narrow);
+  }
+
+  .type-card-highlight-quote--mode-recall .type-card-highlight-quote__body {
+    font-size: var(--text-body);
+    line-height: var(--type-card-recall-highlight-leading-narrow);
+  }
 }
 
 .type-card-highlight-quote__lead {
@@ -315,8 +365,8 @@ a.type-card-bookmark-doc__title--link:hover {
 }
 
 .type-card-highlight-quote--mode-recall .type-card-highlight-quote__body {
-  font-size: var(--text-body);
-  line-height: var(--leading-relaxed);
+  font-size: var(--text-highlight-body);
+  line-height: var(--type-card-highlight-body-leading);
   -webkit-line-clamp: 3;
   line-clamp: 3;
 }

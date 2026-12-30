@@ -102,7 +102,7 @@ describe('type-card-form-b · library 模式（Vault 暖纸摘录卡）', () => 
     const quote = readUi('TypeCardHighlightQuote.vue')
     const css = readUi('type-card-form.css')
 
-    expect(quote).toMatch(/v-if="showNoteInLibrary"\s+class="type-card-highlight-quote__note"/)
+    expect(quote).toMatch(/v-if="showNote"\s+class="type-card-highlight-quote__note"/)
     expect(quote).toMatch(/class="type-card-highlight-quote__note-text"/)
     expect(quote).toMatch(/class="type-card-highlight-quote__note-count"/)
     expect(quote).toMatch(/vault_highlight_note_count_one/)
@@ -166,19 +166,24 @@ describe('type-card-form-b · recall 模式（Side Panel）', () => {
     expect(TYPE_CARD_BOOKMARK_RECALL_PREVIEW_HEIGHT_PX).toBe(54)
   })
 
-  it('CSS recall：紧凑无定高；书签线索行', () => {
+  it('CSS recall：H2 暖纸摘录 + B2 OG 预览 2 行标题 + ≤376px 窄栏紧凑容器查询', () => {
     const css = readUi('type-card-form.css')
     expect(css).toMatch(/\.type-card-bookmark-doc--mode-recall/)
     expect(css).toMatch(/\.type-card-highlight-quote--mode-recall/)
     expect(css).toMatch(/\.type-card-bookmark-doc__clue-row/)
     expect(css).toMatch(/\.type-card-highlight-quote__secondary/)
     expect(css).toMatch(/\.type-card-highlight-quote--mode-recall[\s\S]*?max-height:\s*none/)
+    expect(css).toMatch(/@container\s+recall-card\s*\(max-width:\s*376px\)/)
+    expect(css).toMatch(
+      /\.type-card-bookmark-doc--mode-recall\s+\.type-card-bookmark-doc__title[\s\S]*?-webkit-line-clamp:\s*2/
+    )
   })
 
-  it('Recall：划重点 recall 不重复 formal 标题（组件内 mode 门控）', () => {
+  it('Recall：H2 暖纸摘录同源（有正式标题才显、有批注才显暖纸批注槽）', () => {
     const quote = readUi('TypeCardHighlightQuote.vue')
-    expect(quote).toMatch(/showFormalTitleInLibrary/)
-    expect(quote).toMatch(/props\.mode === 'library'/)
+    expect(quote).toMatch(/const showFormalTitle = computed/)
+    expect(quote).toMatch(/const showNote = computed/)
+    expect(quote).not.toMatch(/showFormalTitleInLibrary/)
   })
 
   it('无角标 overlay', () => {

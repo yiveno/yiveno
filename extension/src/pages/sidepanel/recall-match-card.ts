@@ -83,6 +83,12 @@ export function toRecallMatchCard(
         )
       : undefined
 
+  const isManualSource =
+    match.item.type === 'text_excerpt' &&
+    !match.item.payload.sourceUrl?.trim() &&
+    !match.item.payload.domain?.trim() &&
+    !match.item.payload.sourceLabel?.trim()
+
   return {
     id: match.item.id,
     ownerId: match.item.ownerId,
@@ -95,6 +101,8 @@ export function toRecallMatchCard(
     ...(match.item.type === 'text_excerpt' && match.item.payload.sourceUrl?.trim()
       ? { sourceUrl: match.item.payload.sourceUrl.trim() }
       : {}),
+    ...(isManualSource ? { isManualSource: true } : {}),
+    ...(isBehaviorPreferenceCard ? { isBehaviorSynthetic: true } : {}),
     typeLabel: display.typeLabel,
     ...(savedTimeIso ? { savedAtIso: savedTimeIso } : {}),
     reasonLine: explanation.reasonLine,

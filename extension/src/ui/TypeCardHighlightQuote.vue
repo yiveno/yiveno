@@ -39,25 +39,26 @@ const props = withDefaults(
   }
 )
 
-/** recall 不展示 formal 标题行（正文主体，标题不重复）。 */
-const showFormalTitleInLibrary = computed(
-  () => props.mode === 'library' && Boolean(props.formalTitle?.trim())
-)
+/** H2 暖纸摘录同源：有正式标题（user/llm）才显，无则不留空槽。 */
+const showFormalTitle = computed(() => Boolean(props.formalTitle?.trim()))
 
-/** library 列表卡：有批注才显，仅显最新一条原话 + 总数。 */
+/** 有存活批注才显暖纸批注槽，无批注不占空槽。 */
 const normalizedLatestNote = computed(() => props.latestNote?.trim() ?? '')
 
-const showNoteInLibrary = computed(
-  () => props.mode === 'library' && normalizedLatestNote.value.length > 0
-)
+const showNote = computed(() => normalizedLatestNote.value.length > 0)
 
 const resolvedNoteCount = computed(() => {
-  if (!showNoteInLibrary.value) {
+  if (!showNote.value) {
     return 0
   }
   const count = props.noteCount ?? 0
-  return count > 0 ? count : 1
+  if (props.mode === 'library') {
+    return count > 0 ? count : 1
+  }
+  return count > 0 ? count : 0
 })
+
+const showNoteCount = computed(() => resolvedNoteCount.value > 0)
 
 const noteCountLabel = computed(() => {
   const count = resolvedNoteCount.value
@@ -71,7 +72,7 @@ const noteCountLabel = computed(() => {
 <template>
   <div class="type-card-highlight-quote" :class="`type-card-highlight-quote--mode-${mode}`">
     <div class="type-card-highlight-quote__lead">
-      <p v-if="showFormalTitleInLibrary" class="type-card-highlight-quote__formal-title">
+      <p v-if="showFormalTitle" class="type-card-highlight-quote__formal-title">
         <slot name="formalTitle">
           <VaultHighlightText :text="formalTitle!" :terms="highlightTerms" />
         </slot>
@@ -85,7 +86,7 @@ const noteCountLabel = computed(() => {
       </div>
     </div>
 
-    <div v-if="showNoteInLibrary" class="type-card-highlight-quote__note">
+    <div v-if="showNote" class="type-card-highlight-quote__note">
       <AppIcon
         name="edit_note"
         size="13px"
@@ -93,9 +94,13 @@ const noteCountLabel = computed(() => {
         aria-hidden="true"
       />
       <p class="type-card-highlight-quote__note-text">
-        <VaultHighlightText :text="normalizedLatestNote" :terms="highlightTerms" />
+        <slot name="note">
+          <VaultHighlightText :text="normalizedLatestNote" :terms="highlightTerms" />
+        </slot>
       </p>
-      <span class="type-card-highlight-quote__note-count">{{ noteCountLabel }}</span>
+      <span v-if="showNoteCount" class="type-card-highlight-quote__note-count">{{
+        noteCountLabel
+      }}</span>
     </div>
 
     <div v-if="mode === 'library'" class="type-card-highlight-quote__footer">
@@ -130,22 +135,33 @@ const noteCountLabel = computed(() => {
         />
       </span>
     </div>
+    <div v-else-if="$slots.secondary" class="type-card-highlight-quote__secondary">
+      <slot name="secondary" />
+    </div>
     <div
-      v-else-if="originLabel || savedAtLabel || $slots.secondary"
-      class="type-card-highlight-quote__secondary"
+      v-else-if="originLabel || savedAtLabel || $slots.origin"
+      class="type-card-highlight-quote__footer"
     >
-      <slot name="secondary">
-        <span v-if="originLabel" class="type-card-highlight-quote__secondary-origin">
-          <VaultHighlightText :text="originLabel" :terms="highlightTerms" />
+      <span class="type-card-highlight-quote__origin">
+        <span class="type-card-highlight-quote__origin-slot" aria-hidden="true">
+          <span class="type-card-highlight-quote__origin-glyph">
+            <AppIcon :name="isManualSource ? 'keyboard' : 'highlighter'" size="13px" />
+          </span>
         </span>
+        <p v-if="originLabel || $slots.origin" class="type-card-highlight-quote__origin-label">
+          <slot name="origin">
+            <VaultHighlightText :text="originLabel!" :terms="highlightTerms" />
+          </slot>
+        </p>
+      </span>
+      <span v-if="savedAtLabel" class="lib-item-source-row__meta">
         <time
-          v-if="savedAtLabel"
-          class="type-card-highlight-quote__secondary-time"
+          class="lib-item-saved-at"
           :datetime="savedAtDatetime"
           :title="savedAtTitle || undefined"
           >{{ savedAtLabel }}</time
         >
-      </slot>
+      </span>
     </div>
   </div>
 </template>

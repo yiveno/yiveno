@@ -125,6 +125,7 @@
   --asset-bookmark-note-border: #d3e3dd;
   --asset-bookmark-note-text: #223330;
   --asset-bookmark-meta-muted: #526965;
+  --asset-bookmark-action-tray-bg: color-mix(in srgb, #f4f9f7 96%, #ffffff);
   --asset-bookmark-selected-bg: #e0f0eb;
   --asset-bookmark-selected-border: #24665d;
   --asset-bookmark-control-border: #668780;

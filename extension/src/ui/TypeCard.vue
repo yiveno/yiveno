@@ -79,6 +79,9 @@ const emit = defineEmits<{
     <template v-if="$slots.titleTrailing" #titleTrailing>
       <slot name="titleTrailing" />
     </template>
+    <template v-if="$slots.domain" #domain>
+      <slot name="domain" />
+    </template>
     <template v-if="$slots.matchClue" #matchClue>
       <slot name="matchClue" />
     </template>
@@ -105,6 +108,12 @@ const emit = defineEmits<{
     </template>
     <template v-if="$slots.formalTitle" #formalTitle>
       <slot name="formalTitle" />
+    </template>
+    <template v-if="$slots.note" #note>
+      <slot name="note" />
+    </template>
+    <template v-if="$slots.origin" #origin>
+      <slot name="origin" />
     </template>
     <template v-if="$slots.secondary" #secondary>
       <slot name="secondary" />

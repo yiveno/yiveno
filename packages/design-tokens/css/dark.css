@@ -98,6 +98,10 @@
   --asset-bookmark-note-border: light-dark(#d3e3dd, #2d413c);
   --asset-bookmark-note-text: light-dark(#223330, #cfe0dc);
   --asset-bookmark-meta-muted: light-dark(#526965, #90aba5);
+  --asset-bookmark-action-tray-bg: light-dark(
+    color-mix(in srgb, #f4f9f7 96%, #ffffff),
+    color-mix(in srgb, #212e2b 96%, #16201e)
+  );
   --asset-bookmark-selected-bg: light-dark(#e0f0eb, #223430);
   --asset-bookmark-selected-border: light-dark(#24665d, #69bfb2);
   --asset-bookmark-control-border: light-dark(#668780, #6c8c85);

@@ -1489,6 +1489,21 @@
   "recall_card_preview_aria": {
     "message": "Preview of this saved page"
   },
+  "recall_card_copy_link": {
+    "message": "Copy link"
+  },
+  "recall_card_delete_bookmark_aria": {
+    "message": "Remove bookmark from vault"
+  },
+  "recall_card_delete_bookmark_title": {
+    "message": "Remove bookmark"
+  },
+  "recall_card_delete_bookmark_confirm": {
+    "message": "Remove this bookmark from your vault? Your Chrome bookmark stays untouched."
+  },
+  "recall_card_near_badge": {
+    "message": "Near match"
+  },
   "popup_duplicate_group_bookmark": {
     "message": "$1 identical bookmarks",
     "placeholders": {

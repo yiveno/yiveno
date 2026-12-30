@@ -1489,6 +1489,21 @@
   "recall_card_preview_aria": {
     "message": "这条已存页面的预览"
   },
+  "recall_card_copy_link": {
+    "message": "复制链接"
+  },
+  "recall_card_delete_bookmark_aria": {
+    "message": "从重点本移除书签"
+  },
+  "recall_card_delete_bookmark_title": {
+    "message": "移除书签"
+  },
+  "recall_card_delete_bookmark_confirm": {
+    "message": "从重点本移除这条书签？不会影响 Chrome 原有书签。"
+  },
+  "recall_card_near_badge": {
+    "message": "近似命中"
+  },
   "popup_duplicate_group_bookmark": {
     "message": "$1 个相同书签",
     "placeholders": {

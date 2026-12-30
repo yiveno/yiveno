@@ -102,9 +102,6 @@ const resolvedPreviewObjectUrl = computed(() => props.previewObjectUrl ?? intern
         </p>
         <slot name="titleTrailing" />
       </div>
-      <p v-if="mode === 'recall' && domain" class="type-card-bookmark-doc__domain-line">
-        <VaultHighlightText :text="domain" :terms="highlightTerms" />
-      </p>
       <div v-if="mode === 'library'" class="type-card-bookmark-doc__meta-row">
         <span class="type-card-bookmark-doc__origin">
           <AppIcon
@@ -126,21 +123,39 @@ const resolvedPreviewObjectUrl = computed(() => props.previewObjectUrl ?? intern
         >
       </div>
       <div
-        v-else-if="mode === 'recall' && (matchClue || savedAtLabel || $slots.matchClue)"
-        class="type-card-bookmark-doc__clue-row"
+        v-else-if="mode === 'recall' && (domain || savedAtLabel || $slots.domain)"
+        class="type-card-bookmark-doc__meta-row type-card-bookmark-doc__meta-row--recall"
       >
-        <p v-if="matchClue || $slots.matchClue" class="type-card-bookmark-doc__clue-text">
-          <slot name="matchClue">
-            {{ matchClue }}
-          </slot>
-        </p>
+        <span class="type-card-bookmark-doc__origin">
+          <AppIcon
+            name="bookmark"
+            size="12px"
+            class="type-card-bookmark-doc__origin-icon"
+            aria-hidden="true"
+          />
+          <p v-if="domain || $slots.domain" class="type-card-bookmark-doc__origin-domain">
+            <slot name="domain">
+              <VaultHighlightText :text="domain!" :terms="highlightTerms" />
+            </slot>
+          </p>
+        </span>
         <time
           v-if="savedAtLabel"
-          class="type-card-bookmark-doc__clue-time"
+          class="type-card-bookmark-doc__saved"
           :datetime="savedAtDatetime"
           :title="savedAtTitle || undefined"
           >{{ savedAtLabel }}</time
         >
+      </div>
+      <div
+        v-if="mode === 'recall' && (matchClue || $slots.matchClue)"
+        class="type-card-bookmark-doc__clue-row"
+      >
+        <p class="type-card-bookmark-doc__clue-text">
+          <slot name="matchClue">
+            {{ matchClue }}
+          </slot>
+        </p>
       </div>
     </div>
   </div>
