@@ -6,9 +6,14 @@
 :root {
   --dsr-cutline-ink: light-dark(rgb(34 44 36 / 36%), rgb(196 214 202 / 34%));
   --dsr-cutline-glint: light-dark(rgb(255 255 255 / 78%), rgb(12 18 15 / 62%));
-  --dsr-strip-paper: light-dark(#ffffff, #27322c);
+  /* 列表碎纸底/缝/轨跟随资产身份色阶（划重点暖纸赭黄 / 书签青玉），禁止回退 --accent */
+  --dsr-strip-paper: var(--asset-highlight-bg);
+  --dsr-strip-paper-bookmark: var(--asset-bookmark-bg);
   --dsr-strip-paper-kraft: light-dark(#fbf6ec, #302b24);
   --dsr-strip-seam: light-dark(#aeb9b0, #4d5d53);
+  --dsr-strip-seam-highlight: var(--asset-highlight-border);
+  --dsr-strip-seam-bookmark: var(--asset-bookmark-border);
+  --dsr-cloned-rail-bg: var(--asset-highlight-rail);
   --dsr-strip-curl-shade: light-dark(rgb(25 36 32 / 18%), rgb(0 0 0 / 46%));
   --dsr-strip-curl-glint: light-dark(rgb(255 255 255 / 16%), rgb(215 232 221 / 10%));
   --dsr-strip-pile-shadow: light-dark(rgb(25 36 32 / 14%), rgb(0 0 0 / 40%));

@@ -78,6 +78,7 @@ const ASSET_SURFACE_FILES = [
   'extension/src/ui/VaultHighlightText.vue',
   'extension/src/ui/MemoryTypeIcon.vue',
   'extension/src/ui/MemoryCloudSyncIcon.vue',
+  'extension/src/ui/delete-shredder-ritual.css',
   'extension/src/pages/vault/ExcerptVaultList.vue',
   'extension/src/pages/vault/BookmarkVaultTreeRow.vue',
   'extension/src/pages/vault/ManualExcerptCaptureModal.vue',

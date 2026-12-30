@@ -63,20 +63,197 @@ type StripSpec = {
   restTopY: number
 }
 
-function buildFoldStrips(
+type CardSurfaceSnapshot = {
+  backgroundColor: string
+  borderColor: string
+  borderRadius: string
+  color: string
+  fontFamily: string
+}
+
+/** 克隆切片需同步的资产身份自定义属性（portal 挂 document.body 时仍保原卡色阶） */
+const CARD_IDENTITY_CSS_VARS = [
+  '--card-asset-color',
+  '--card-asset-hover',
+  '--card-asset-on',
+  '--card-asset-selected-bg',
+  '--card-asset-selected-border',
+  '--card-asset-control-border',
+  '--vault-hit-bg',
+  '--vault-hit-fg',
+  '--cloud-sync-muted',
+  '--cloud-sync-unsynced'
+] as const
+
+function isVisibleCssColor(value: string | null | undefined): boolean {
+  if (!value) return false
+  const normalized = value.trim().toLowerCase()
+  if (
+    !normalized ||
+    normalized === 'transparent' ||
+    normalized === 'none' ||
+    normalized === 'initial' ||
+    normalized === 'inherit' ||
+    normalized === 'unset'
+  ) {
+    return false
+  }
+  if (/^rgba?\(\s*0\s*[,\s]\s*0\s*[,\s]\s*0\s*(?:,|\/)\s*0(?:\.0+)?\s*\)$/.test(normalized)) {
+    return false
+  }
+  return true
+}
+
+function readComputedStyleSafe(el: Element, pseudo?: string): CSSStyleDeclaration | null {
+  try {
+    return window.getComputedStyle(el, pseudo)
+  } catch {
+    return null
+  }
+}
+
+function resolveCardSurfaceSnapshot(cardEl: HTMLElement): CardSurfaceSnapshot {
+  const surfaceEl = cardEl.querySelector<HTMLElement>('.app-vault-item-card__body') ?? cardEl
+  const surfaceCs = readComputedStyleSafe(surfaceEl)
+  const cardCs = readComputedStyleSafe(cardEl)
+
+  const pickColor = (primary: string | undefined, secondary: string | undefined): string => {
+    if (isVisibleCssColor(primary)) return primary!.trim()
+    if (isVisibleCssColor(secondary)) return secondary!.trim()
+    return ''
+  }
+
+  const surfaceBorderWidth = surfaceCs ? Number.parseFloat(surfaceCs.borderTopWidth) : 0
+  const cardBorderWidth = cardCs ? Number.parseFloat(cardCs.borderTopWidth) : 0
+  const borderColor = pickColor(
+    surfaceBorderWidth > 0 ? surfaceCs?.borderTopColor : undefined,
+    cardBorderWidth > 0 ? cardCs?.borderTopColor : undefined
+  )
+
+  const borderRadius =
+    surfaceCs?.borderRadius && surfaceCs.borderRadius !== '0px'
+      ? surfaceCs.borderRadius
+      : cardCs?.borderRadius && cardCs.borderRadius !== '0px'
+        ? cardCs.borderRadius
+        : ''
+
+  return {
+    backgroundColor: pickColor(surfaceCs?.backgroundColor, cardCs?.backgroundColor),
+    borderColor,
+    borderRadius,
+    color: pickColor(surfaceCs?.color, cardCs?.color),
+    fontFamily: surfaceCs?.fontFamily || cardCs?.fontFamily || ''
+  }
+}
+
+/**
+ * 克隆原卡片并固化当前计算样式（暖纸底 / 赭黄轨 / 青玉书签底 / 选中态 / 批注槽），
+ * 确保切片挂进 body portal 后外观与碎前完全一致，绝不回退主题色。
+ */
+function buildClonedCardTemplate(cardEl: HTMLElement, cardW: number, cardH: number): HTMLElement {
+  const clone = cardEl.cloneNode(true) as HTMLElement
+  clone.classList.add('dsr-fold-strip__clone')
+  clone.setAttribute('aria-hidden', 'true')
+
+  const origRootCs = readComputedStyleSafe(cardEl)
+  if (origRootCs) {
+    for (const cssVar of CARD_IDENTITY_CSS_VARS) {
+      const val = origRootCs.getPropertyValue(cssVar).trim()
+      if (val) {
+        clone.style.setProperty(cssVar, val)
+      }
+    }
+  }
+
+  const origNodes: Element[] = [cardEl, ...Array.from(cardEl.querySelectorAll('*'))]
+  const cloneNodes: Element[] = [clone, ...Array.from(clone.querySelectorAll('*'))]
+  const pairCount = Math.min(origNodes.length, cloneNodes.length)
+
+  for (let idx = 0; idx < pairCount; idx++) {
+    const src = origNodes[idx]!
+    const dst = cloneNodes[idx]!
+    dst.removeAttribute('id')
+    dst.removeAttribute('name')
+    dst.removeAttribute('for')
+    dst.removeAttribute('autofocus')
+    if (dst instanceof HTMLElement) {
+      if (dst.hasAttribute('tabindex') || dst.tagName === 'BUTTON' || dst.tagName === 'A') {
+        dst.tabIndex = -1
+      }
+    }
+
+    const cs = readComputedStyleSafe(src)
+    if (!cs) continue
+    const dstStyle = (dst as HTMLElement | SVGElement).style
+    if (!dstStyle) continue
+
+    if (isVisibleCssColor(cs.color)) {
+      dstStyle.color = cs.color
+    }
+    if (isVisibleCssColor(cs.backgroundColor)) {
+      dstStyle.backgroundColor = cs.backgroundColor
+    }
+    if (cs.backgroundImage && cs.backgroundImage !== 'none') {
+      dstStyle.backgroundImage = cs.backgroundImage
+    }
+    if (Number.parseFloat(cs.borderTopWidth) > 0 && isVisibleCssColor(cs.borderTopColor)) {
+      dstStyle.borderTopColor = cs.borderTopColor
+    }
+    if (Number.parseFloat(cs.borderRightWidth) > 0 && isVisibleCssColor(cs.borderRightColor)) {
+      dstStyle.borderRightColor = cs.borderRightColor
+    }
+    if (Number.parseFloat(cs.borderBottomWidth) > 0 && isVisibleCssColor(cs.borderBottomColor)) {
+      dstStyle.borderBottomColor = cs.borderBottomColor
+    }
+    if (Number.parseFloat(cs.borderLeftWidth) > 0 && isVisibleCssColor(cs.borderLeftColor)) {
+      dstStyle.borderLeftColor = cs.borderLeftColor
+    }
+    if (cs.boxShadow && cs.boxShadow !== 'none') {
+      dstStyle.boxShadow = cs.boxShadow
+    }
+    if (cs.opacity && cs.opacity !== '1') {
+      dstStyle.opacity = cs.opacity
+    }
+
+    // 固化划重点引文左轨 ::before 计算色（常规赭黄轨 / 选中态深赭轨）
+    if (src.classList.contains('type-card-highlight-quote__quote')) {
+      const beforeCs = readComputedStyleSafe(src, '::before')
+      if (beforeCs && isVisibleCssColor(beforeCs.backgroundColor)) {
+        dstStyle.setProperty('--dsr-cloned-rail-bg', beforeCs.backgroundColor)
+      }
+    }
+  }
+
+  clone.style.position = 'absolute'
+  clone.style.top = '0'
+  clone.style.left = '0'
+  clone.style.width = `${cardW.toFixed(1)}px`
+  clone.style.height = `${cardH.toFixed(1)}px`
+  clone.style.margin = '0'
+  clone.style.visibility = 'visible'
+  clone.style.pointerEvents = 'none'
+  return clone
+}
+
+function buildFallbackPrintTemplate(
   spec: ListShredRowSpec,
+  surface: CardSurfaceSnapshot,
   cardW: number,
-  cardH: number,
-  seed: number
-): { strips: StripSpec[]; stripW: number; count: number } {
-  const { count, stripW } = resolveStripLayout(cardW, 8)
+  cardH: number
+): HTMLDivElement {
   const printTemplate = document.createElement('div')
   printTemplate.className = 'dsr-fold-strip__print'
   printTemplate.style.width = `${cardW.toFixed(1)}px`
   printTemplate.style.height = `${cardH.toFixed(1)}px`
+  if (surface.color) {
+    printTemplate.style.color = surface.color
+  }
+  if (surface.fontFamily) {
+    printTemplate.style.fontFamily = surface.fontFamily
+  }
   // 真实标题/摘录按列对齐切片；禁止重复拼接模拟文本
   printTemplate.innerHTML = `
-    <span class="dsr-fold-strip__rail"></span>
+    ${spec.isBookmark ? '' : '<span class="dsr-fold-strip__rail"></span>'}
     <div class="dsr-fold-strip__top">
       <span class="dsr-fold-strip__pill">${escapeHtml(spec.kindLabel)}</span>
       <p class="dsr-fold-strip__title">${escapeHtml(spec.title)}</p>
@@ -87,23 +264,49 @@ function buildFoldStrips(
       <span>${escapeHtml(spec.savedAt)}</span>
     </div>
   `
+  return printTemplate
+}
+
+function buildFoldStrips(
+  cardEl: HTMLElement,
+  spec: ListShredRowSpec,
+  surface: CardSurfaceSnapshot,
+  cardW: number,
+  cardH: number,
+  seed: number
+): { strips: StripSpec[]; stripW: number; count: number } {
+  const { count, stripW } = resolveStripLayout(cardW, 8)
+  const sliceTemplate =
+    cardEl.childElementCount > 0
+      ? buildClonedCardTemplate(cardEl, cardW, cardH)
+      : buildFallbackPrintTemplate(spec, surface, cardW, cardH)
 
   const strips: StripSpec[] = []
   for (let i = 0; i < count; i++) {
     const el = document.createElement('div')
-    el.className = spec.isBookmark ? 'dsr-fold-strip dsr-fold-strip--bookmark' : 'dsr-fold-strip'
+    el.className = spec.isBookmark
+      ? 'dsr-fold-strip dsr-fold-strip--bookmark'
+      : 'dsr-fold-strip dsr-fold-strip--highlight'
     el.style.width = `${stripW.toFixed(2)}px`
     el.style.height = `${cardH.toFixed(1)}px`
     el.style.left = `${(i * stripW).toFixed(2)}px`
     el.style.opacity = String(STRIP_OPACITY_LOCKED)
     el.style.transform = 'perspective(380px) translate3d(0px, 0px, 0px) rotateX(0deg) scaleY(1)'
     el.style.transformOrigin = 'center top'
+    // 继承卡片当前计算底色与边色，保证常规/选中/深浅色均直接碎，不闪切色板
+    if (surface.backgroundColor) {
+      el.style.backgroundColor = surface.backgroundColor
+    }
+    if (surface.borderColor) {
+      el.style.borderRightColor = surface.borderColor
+      el.style.borderBottomColor = surface.borderColor
+    }
 
-    const print = printTemplate.cloneNode(true) as HTMLDivElement
-    print.style.left = `${(-i * stripW).toFixed(2)}px`
+    const slice = sliceTemplate.cloneNode(true) as HTMLElement
+    slice.style.left = `${(-i * stripW).toFixed(2)}px`
     const curl = document.createElement('span')
     curl.className = 'dsr-fold-strip__curl'
-    el.append(print, curl)
+    el.append(slice, curl)
 
     const tier = LIST_STRIP_TIER_ORDER[(i + seed * 3) % LIST_STRIP_TIER_ORDER.length]!
     const pileThicknessRatio = 0.17 + ((i * 11 + seed * 7) % 9) * 0.011
@@ -163,6 +366,7 @@ export function playListRowShred(input: {
   input.slotEl.style.minHeight = `${slotH.toFixed(1)}px`
   input.slotEl.style.overflow = 'hidden'
 
+  const surface = resolveCardSurfaceSnapshot(input.cardEl)
   const portal = document.createElement('div')
   portal.className = 'dsr-vault-portal'
   portal.setAttribute('aria-hidden', 'true')
@@ -177,7 +381,7 @@ export function playListRowShred(input: {
   portal.style.zIndex = '100'
   portal.style.pointerEvents = 'none'
   portal.style.overflow = 'hidden'
-  portal.style.borderRadius = 'var(--radius-lg, 12px)'
+  portal.style.borderRadius = surface.borderRadius || 'var(--radius-lg, 12px)'
   portal.style.background = 'transparent'
   portal.style.boxSizing = 'border-box'
 
@@ -217,6 +421,9 @@ export function playListRowShred(input: {
   stripsEl.style.zIndex = '3'
   stripsEl.style.pointerEvents = 'none'
   stripsEl.style.overflow = 'hidden'
+  if (surface.borderRadius) {
+    stripsEl.style.borderRadius = surface.borderRadius
+  }
 
   const floorEl = document.createElement('div')
   floorEl.className = 'dsr-row-pile-floor'
@@ -233,7 +440,14 @@ export function playListRowShred(input: {
   portal.append(cutlinesEl, stripsEl, floorEl)
   resolvePortalParent().appendChild(portal)
 
-  const { strips, stripW, count } = buildFoldStrips(input.spec, cardW, cardH, input.rowSeed)
+  const { strips, stripW, count } = buildFoldStrips(
+    input.cardEl,
+    input.spec,
+    surface,
+    cardW,
+    cardH,
+    input.rowSeed
+  )
   cutlinesEl.innerHTML = buildCutlinesSvg(cardW, cardH, count, stripW)
   cutlinesEl.style.clipPath = 'inset(0px 100% 0px 0px)'
 

@@ -21,6 +21,15 @@ const orchestrate = readFileSync(
   'utf8'
 )
 const detailRitual = readFileSync(resolve(import.meta.dirname, 'DetailShredderRitual.vue'), 'utf8')
+const ritualCss = readFileSync(resolve(import.meta.dirname, 'delete-shredder-ritual.css'), 'utf8')
+const tokenCss = readFileSync(
+  resolve(import.meta.dirname, '../../../packages/design-tokens/css/delete-shredder.css'),
+  'utf8'
+)
+
+function stripComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1')
+}
 
 describe('delete-shredder-ritual 契约（共享层）', () => {
   it('判定入口统一走 interfaceAnimationEnabled()', () => {
@@ -82,5 +91,48 @@ describe('delete-shredder-ritual 契约（共享层）', () => {
     expect(listPlay).toContain('禁止重复拼接')
     expect(detailPlay).toContain('禁止重复拼接')
     expect(detailPlay).not.toMatch(/\$\{band\.text\}.*\$\{band\.text\}/)
+  })
+
+  it('碎纸层零 --accent 引用：切条保持卡片资产身份外观（暖纸底/赭黄轨/青玉书签）与计算样式克隆', () => {
+    const forbiddenAccentRe = /--(?:accent(?:-hover)?|on-accent|surface-accent-soft)\b/
+    const shredderSources = [
+      ['packages/design-tokens/css/delete-shredder.css', tokenCss],
+      ['extension/src/ui/delete-shredder-ritual.css', ritualCss],
+      ['extension/src/ui/delete-shredder-list-play.ts', listPlay],
+      ['extension/src/ui/delete-shredder-detail-play.ts', detailPlay],
+      ['extension/src/ui/delete-shredder-vault-orchestrate.ts', orchestrate],
+      ['extension/src/ui/delete-shredder-ritual-physics.ts', physics],
+      ['extension/src/ui/DetailShredderRitual.vue', detailRitual]
+    ] as const
+
+    for (const [label, src] of shredderSources) {
+      expect(stripComments(src), `${label} 禁止引用 --accent* / --surface-accent-soft`).not.toMatch(
+        forbiddenAccentRe
+      )
+    }
+
+    // token 层：碎纸纸面/纸缝/克隆轨全部绑定资产身份 token
+    expect(tokenCss).toContain('--dsr-strip-paper: var(--asset-highlight-bg)')
+    expect(tokenCss).toContain('--dsr-strip-paper-bookmark: var(--asset-bookmark-bg)')
+    expect(tokenCss).toContain('--dsr-strip-seam-highlight: var(--asset-highlight-border)')
+    expect(tokenCss).toContain('--dsr-strip-seam-bookmark: var(--asset-bookmark-border)')
+    expect(tokenCss).toContain('--dsr-cloned-rail-bg: var(--asset-highlight-rail)')
+
+    // 结构样式层：书签纸条不再套牛皮纸色；赭黄轨与元信息走资产身份 token；克隆轨吃 --dsr-cloned-rail-bg
+    expect(ritualCss).toMatch(
+      /\.dsr-fold-strip--bookmark\s*\{[^}]*var\(--dsr-strip-paper-bookmark\)/s
+    )
+    expect(ritualCss).not.toMatch(/\.dsr-fold-strip--bookmark\s*\{[^}]*--dsr-strip-paper-kraft/s)
+    expect(ritualCss).toMatch(
+      /\.dsr-fold-strip__rail\s*\{[^}]*background:\s*var\(--asset-highlight-rail\)/s
+    )
+    expect(ritualCss).toMatch(
+      /\.dsr-fold-strip__clone\s+\.type-card-highlight-quote__quote::before\s*\{[^}]*background:\s*var\(--dsr-cloned-rail-bg\)/s
+    )
+
+    // 列表播放层：真实卡片克隆切片 + 继承计算样式与 ::before 轨色
+    expect(listPlay).toContain('cardEl.cloneNode(true)')
+    expect(listPlay).toContain('window.getComputedStyle')
+    expect(listPlay).toContain('--dsr-cloned-rail-bg')
   })
 })

@@ -173,4 +173,126 @@ describe('playListRowShred 槽位占位 + portal 中帧可见性', () => {
     await runtime.done
     expect(document.body.querySelector('.dsr-vault-portal')).toBeNull()
   })
+
+  it('真实划重点暖纸卡：克隆原卡切片并继承当前计算暖纸底、批注底与赭黄轨色', async () => {
+    const { slotEl, cardEl } = mountRow()
+    cardEl.className =
+      'app-vault-item-card app-vault-item-card--excerpt app-vault-item-card--highlight-quote'
+    cardEl.id = 'vault-card-orig'
+    cardEl.innerHTML = `
+      <div class="app-vault-item-card__body" style="background-color: rgb(251, 249, 243); border: 1px solid rgb(227, 218, 198); border-radius: 12px; color: rgb(34, 44, 36);">
+        <div class="type-card-highlight-quote">
+          <div class="type-card-highlight-quote__quote">
+            <p class="type-card-highlight-quote__body">暖纸摘录正文应原样被切条。</p>
+          </div>
+          <div class="type-card-highlight-quote__note" style="background-color: rgb(243, 237, 224); color: rgb(58, 51, 38);">
+            个人批注不丢色
+          </div>
+          <div class="type-card-highlight-quote__footer" style="color: rgb(108, 103, 91);">yiveno.com</div>
+        </div>
+      </div>
+    `
+    const quoteEl = cardEl.querySelector<HTMLElement>('.type-card-highlight-quote__quote')!
+    const origGetComputedStyle = window.getComputedStyle.bind(window)
+    const getComputedStyleSpy = vi
+      .spyOn(window, 'getComputedStyle')
+      .mockImplementation((el: Element, pseudo?: string | null) => {
+        if (el === quoteEl && pseudo === '::before') {
+          return {
+            backgroundColor: 'rgb(201, 151, 59)',
+            getPropertyValue: () => ''
+          } as unknown as CSSStyleDeclaration
+        }
+        return origGetComputedStyle(el, pseudo ?? undefined)
+      })
+
+    try {
+      const runtime = playListRowShred({
+        slotEl,
+        cardEl,
+        spec: {
+          title: '忽略的兜底标题',
+          excerpt: '忽略的兜底正文',
+          kindLabel: '划重点',
+          domain: 'yiveno.com',
+          savedAt: '今天',
+          isBookmark: false
+        },
+        rowSeed: 2,
+        startDelayMs: 0
+      })
+
+      await vi.advanceTimersByTimeAsync(LIST_CUTLINES_MS + 20)
+      const portal = document.body.querySelector<HTMLElement>('.dsr-vault-portal')
+      const stripEls = Array.from(portal?.querySelectorAll<HTMLElement>('.dsr-fold-strip') ?? [])
+      expect(stripEls.length).toBeGreaterThanOrEqual(40)
+
+      const firstStrip = stripEls[0]!
+      expect(firstStrip.classList.contains('dsr-fold-strip--highlight')).toBe(true)
+      expect(firstStrip.style.backgroundColor).toBe('rgb(251, 249, 243)')
+      expect(firstStrip.style.borderRightColor).toBe('rgb(227, 218, 198)')
+      // 真实克隆切片而非降级伪模板
+      expect(firstStrip.querySelector('.dsr-fold-strip__print')).toBeNull()
+      const cloneRoot = firstStrip.querySelector<HTMLElement>('.dsr-fold-strip__clone')
+      expect(cloneRoot).toBeTruthy()
+      expect(cloneRoot?.getAttribute('id')).toBeNull()
+      expect(cloneRoot?.style.visibility).toBe('visible')
+      expect(cloneRoot?.textContent).toContain('暖纸摘录正文应原样被切条。')
+      expect(cloneRoot?.textContent).toContain('个人批注不丢色')
+
+      const clonedBody = cloneRoot?.querySelector<HTMLElement>('.app-vault-item-card__body')
+      expect(clonedBody?.style.backgroundColor).toBe('rgb(251, 249, 243)')
+      const clonedNote = cloneRoot?.querySelector<HTMLElement>('.type-card-highlight-quote__note')
+      expect(clonedNote?.style.backgroundColor).toBe('rgb(243, 237, 224)')
+      const clonedQuote = cloneRoot?.querySelector<HTMLElement>('.type-card-highlight-quote__quote')
+      expect(clonedQuote?.style.getPropertyValue('--dsr-cloned-rail-bg')).toBe('rgb(201, 151, 59)')
+
+      runtime.cancel()
+      await runtime.done
+    } finally {
+      getComputedStyleSpy.mockRestore()
+    }
+  })
+
+  it('选中态青玉书签卡：碎纸条保留选中青玉底与边色，不切回牛皮纸或主题色', async () => {
+    const { slotEl, cardEl } = mountRow()
+    cardEl.className =
+      'app-vault-item-card app-vault-item-card--bookmark app-vault-item-card--bookmark-doc app-vault-item-card--selected'
+    cardEl.innerHTML = `
+      <div class="app-vault-item-card__body" style="background-color: rgb(224, 240, 235); border: 1px solid rgb(36, 102, 93); border-radius: 12px;">
+        <div class="type-card-bookmark-doc">
+          <p class="type-card-bookmark-doc__title">青玉书签原样碎纸</p>
+        </div>
+      </div>
+    `
+
+    const runtime = playListRowShred({
+      slotEl,
+      cardEl,
+      spec: {
+        title: '青玉书签原样碎纸',
+        excerpt: '',
+        kindLabel: '书签',
+        domain: 'developer.chrome.com',
+        savedAt: '昨天',
+        isBookmark: true
+      },
+      rowSeed: 3,
+      startDelayMs: 0
+    })
+
+    await vi.advanceTimersByTimeAsync(LIST_CUTLINES_MS + 20)
+    const portal = document.body.querySelector<HTMLElement>('.dsr-vault-portal')
+    const strip = portal?.querySelector<HTMLElement>('.dsr-fold-strip')
+    expect(strip).toBeTruthy()
+    expect(strip?.classList.contains('dsr-fold-strip--bookmark')).toBe(true)
+    expect(strip?.style.backgroundColor).toBe('rgb(224, 240, 235)')
+    expect(strip?.style.borderRightColor).toBe('rgb(36, 102, 93)')
+    expect(strip?.querySelector('.dsr-fold-strip__clone')?.textContent).toContain(
+      '青玉书签原样碎纸'
+    )
+
+    runtime.cancel()
+    await runtime.done
+  })
 })
