@@ -79,6 +79,8 @@ export function filterKeywordMatchesBeforeCollapse(
       string,
       import('@/core/recall/keyword-filter').RecallLinkStatusHint
     > // 类型与 keyword-filter.RecallLinkStatusHint 对齐
+    /** 桥接词集合（仅用于 evidence 形态标注，不影响打分） */
+    bridgeTerms?: readonly string[]
   } = {}
 ): RecallMatch[] {
   const scoreOpts = {
@@ -89,7 +91,8 @@ export function filterKeywordMatchesBeforeCollapse(
     ...(options.noteMatches === undefined ? {} : { noteMatches: options.noteMatches }),
     ...(options.linkStatusByItemId === undefined
       ? {}
-      : { linkStatusByItemId: options.linkStatusByItemId })
+      : { linkStatusByItemId: options.linkStatusByItemId }),
+    ...(options.bridgeTerms === undefined ? {} : { bridgeTerms: options.bridgeTerms })
   }
 
   return filterMemoryItemsByKeyword(items, clue, scoreOpts)

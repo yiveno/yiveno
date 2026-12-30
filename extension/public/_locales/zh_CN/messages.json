@@ -1489,17 +1489,173 @@
   "recall_card_copy_link": {
     "message": "复制链接"
   },
-  "recall_card_delete_bookmark_aria": {
-    "message": "从重点本移除书签"
-  },
-  "recall_card_delete_bookmark_title": {
-    "message": "移除书签"
-  },
-  "recall_card_delete_bookmark_confirm": {
-    "message": "从重点本移除这条书签？不会影响 Chrome 原有书签。"
-  },
   "recall_card_near_badge": {
     "message": "近似命中"
+  },
+  "recall_proof_match_line": {
+    "message": "对上：$detail$",
+    "placeholders": {
+      "detail": {
+        "content": "$1"
+      }
+    }
+  },
+  "recall_proof_diff_line": {
+    "message": "差异：$detail$",
+    "placeholders": {
+      "detail": {
+        "content": "$1"
+      }
+    }
+  },
+  "recall_proof_hit_kind_inflection": {
+    "message": "词形"
+  },
+  "recall_proof_hit_kind_acronym": {
+    "message": "缩写"
+  },
+  "recall_proof_hit_kind_fuzzy": {
+    "message": "近似词"
+  },
+  "recall_proof_hit_kind_bridge": {
+    "message": "桥接"
+  },
+  "recall_proof_term_with_kind": {
+    "message": "$term$（$kind$）",
+    "placeholders": {
+      "term": {
+        "content": "$1"
+      },
+      "kind": {
+        "content": "$2"
+      }
+    }
+  },
+  "recall_proof_field_contains": {
+    "message": "$field$含「$terms$」",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      },
+      "terms": {
+        "content": "$2"
+      }
+    }
+  },
+  "recall_proof_current_tab_domain": {
+    "message": "来源与当前标签页同域（$domain$）",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "recall_proof_current_tab_domain_generic": {
+    "message": "来源与当前标签页同域"
+  },
+  "recall_proof_time_saved_match": {
+    "message": "$label$保存",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      }
+    }
+  },
+  "recall_proof_time_opened_match": {
+    "message": "$label$看过",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      }
+    }
+  },
+  "recall_proof_time_diff": {
+    "message": "存自$actual$（非$expected$）",
+    "placeholders": {
+      "actual": {
+        "content": "$1"
+      },
+      "expected": {
+        "content": "$2"
+      }
+    }
+  },
+  "recall_proof_age_today": {
+    "message": "今天"
+  },
+  "recall_proof_age_yesterday": {
+    "message": "昨天"
+  },
+  "recall_proof_age_day_before_yesterday": {
+    "message": "前天"
+  },
+  "recall_proof_age_days_ago": {
+    "message": "$count$天前",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "recall_proof_age_week_one": {
+    "message": "1周前"
+  },
+  "recall_proof_age_weeks_ago": {
+    "message": "$count$周前",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "recall_proof_age_month_one": {
+    "message": "1个月前"
+  },
+  "recall_proof_age_months_ago": {
+    "message": "$count$个月前",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "recall_proof_age_year_one": {
+    "message": "1年前"
+  },
+  "recall_proof_age_years_ago": {
+    "message": "$count$年前",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "recall_proof_title_missing": {
+    "message": "标题未含「$terms$」",
+    "placeholders": {
+      "terms": {
+        "content": "$1"
+      }
+    }
+  },
+  "recall_proof_body_missing": {
+    "message": "正文未含「$terms$」",
+    "placeholders": {
+      "terms": {
+        "content": "$1"
+      }
+    }
+  },
+  "recall_proof_source_host_diff": {
+    "message": "来自$actual$（非$expected$）",
+    "placeholders": {
+      "actual": {
+        "content": "$1"
+      },
+      "expected": {
+        "content": "$2"
+      }
+    }
   },
   "popup_duplicate_group_bookmark": {
     "message": "$1 个相同书签",
@@ -3589,6 +3745,9 @@
   "explain_field_domain": {
     "message": "域名"
   },
+  "explain_field_current_tab_domain": {
+    "message": "当前标签页域名"
+  },
   "explain_field_url": {
     "message": "URL"
   },
@@ -3642,6 +3801,9 @@
   },
   "explain_field_short_domain": {
     "message": "域名"
+  },
+  "explain_field_short_current_tab_domain": {
+    "message": "当前页"
   },
   "explain_field_short_url": {
     "message": "短链"
@@ -5306,6 +5468,12 @@
   },
   "detail_meta_created_at_icon": {
     "message": "创建时间"
+  },
+  "detail_meta_saved_at_icon": {
+    "message": "收藏时间"
+  },
+  "detail_meta_last_opened_at_icon": {
+    "message": "最近打开"
   },
   "detail_meta_updated_at_icon": {
     "message": "最后编辑"

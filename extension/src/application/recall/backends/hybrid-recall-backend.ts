@@ -47,6 +47,7 @@ import {
   shouldOfferRecallFollowUpChips
 } from '@/core/recall/gate-recall-follow-up-chips'
 import { renderBehaviorPreferenceRulesBaseline } from '@/core/behavior/render-behavior-preference-framing'
+import { attachEvidenceToRecallResult } from '@/core/recall/attach-recall-match-evidence'
 import { buildRecallFramingFacts } from '@/core/recall/build-recall-framing-facts'
 import { RECALL_RESULT_PAGE_SIZE } from '@/core/recall/build-recall-result'
 import { getSessionEpoch } from '@/core/identity/session-epoch'
@@ -1240,7 +1241,10 @@ export async function fuseHybridMatches(input: {
     filterKeywordMatchesBeforeCollapse(input.items, input.filterClue, {
       ...(input.noteMatches ? { noteMatches: input.noteMatches } : {}),
       ...(input.linkStatusByItemId ? { linkStatusByItemId: input.linkStatusByItemId } : {}),
-      ...(evalOverrides?.minScore === undefined ? {} : { minScore: evalOverrides.minScore })
+      ...(evalOverrides?.minScore === undefined ? {} : { minScore: evalOverrides.minScore }),
+      ...(deliveryCorroboration.bridgeTerms.length > 0
+        ? { bridgeTerms: deliveryCorroboration.bridgeTerms }
+        : {})
     })
       .map(match => applyParsedClueScoreBoosts(match, input.parsed))
       .filter(match => !isGenericOnlyHitAgainstSpecificClue(input.filterClue, match.item)),
@@ -2899,7 +2903,13 @@ export class HybridRecallBackend implements RecallBackend {
       }
     }
 
-    const enriched = enrichEmptyRecallResult(withMeta, items, effectiveParsedForFraming)
+    const enrichedRaw = enrichEmptyRecallResult(withMeta, items, effectiveParsedForFraming)
+    const enriched = attachEvidenceToRecallResult(enrichedRaw, {
+      parsed: effectiveParsedForFraming,
+      rawParsedBeforeReopen: merged,
+      nowMs: pipelineStartedAt,
+      timeSoftReopen
+    })
 
     // narrow 与 framing LLM 输入互不依赖（narrow 看芯片/邻域宽；framing 看 facts）→ 并行
     // 已知权衡：并行可能同轮双计 hosted LLM 配额（竞态）；不改计数实现，记为已知取舍。

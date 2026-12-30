@@ -5,6 +5,7 @@
 
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { resolveMemoryItemSavedAtMs } from '@/core/memory/memory-item-saved-at'
+import { attachEvidenceToRecallResult } from '@/core/recall/attach-recall-match-evidence'
 import {
   RECALL_COLLAPSE_BACKFILL_EXTRA,
   RECALL_RESULT_POOL_LIMIT,
@@ -952,9 +953,12 @@ export function recallByKeywordWithParsedClue(
           limit: poolLimit + RECALL_COLLAPSE_BACKFILL_EXTRA
         })
         // 约束邻域交付仍过类型代选合格门（书签优先；无合格 → 诚实空）
-        return injectTopic(
-          buildRecallResult(raw, collapsed, buildConstraintDeliveryOptions(parsed, raw)),
-          parsed
+        return attachEvidenceToRecallResult(
+          injectTopic(
+            buildRecallResult(raw, collapsed, buildConstraintDeliveryOptions(parsed, raw)),
+            parsed
+          ),
+          { parsed, rawParsedBeforeReopen: parsed, nowMs }
         )
       }
     }
@@ -967,9 +971,12 @@ export function recallByKeywordWithParsedClue(
     const collapsed = collapseRecallMatches(constraintMatches, {
       limit: poolLimit + RECALL_COLLAPSE_BACKFILL_EXTRA
     })
-    return injectTopic(
-      buildRecallResult(raw, collapsed, buildConstraintDeliveryOptions(parsed, raw)),
-      parsed
+    return attachEvidenceToRecallResult(
+      injectTopic(
+        buildRecallResult(raw, collapsed, buildConstraintDeliveryOptions(parsed, raw)),
+        parsed
+      ),
+      { parsed, rawParsedBeforeReopen: parsed, nowMs }
     )
   }
 
@@ -982,17 +989,20 @@ export function recallByKeywordWithParsedClue(
   const effectiveLinkStatus =
     options.behaviorProfile === 'omnibox' ? undefined : options.linkStatusByItemId
 
+  const preDeliveryCorroboration = corroborationTermsFromParsed(parsed)
   let scored = filterKeywordMatchesBeforeCollapse(items, filterClue, {
     nowMs,
     ...(options.behaviorProfile ? { behaviorProfile: options.behaviorProfile } : {}),
     ...(effectiveNoteMatches ? { noteMatches: effectiveNoteMatches } : {}),
-    ...(effectiveLinkStatus ? { linkStatusByItemId: effectiveLinkStatus } : {})
+    ...(effectiveLinkStatus ? { linkStatusByItemId: effectiveLinkStatus } : {}),
+    ...(preDeliveryCorroboration.bridgeTerms.length > 0
+      ? { bridgeTerms: preDeliveryCorroboration.bridgeTerms }
+      : {})
   }).map(match => applyParsedClueScoreBoosts(match, parsed, nowMs))
   const effectiveContentForGenericGate = effectiveContentTermsForRecall(parsed)
   if (shouldApplyGenericOnlyHitAgainstSpecificClue(filterClue, effectiveContentForGenericGate)) {
     scored = scored.filter(match => !isGenericOnlyHitAgainstSpecificClue(filterClue, match.item))
   }
-  const preDeliveryCorroboration = corroborationTermsFromParsed(parsed)
   const preDeliveryDf = buildContentTermDocumentFrequency(
     items,
     preDeliveryCorroboration.contentTerms,
@@ -1075,11 +1085,11 @@ export function recallByKeywordWithParsedClue(
     ...(parsed.noteHint === true ? { noteHint: true } : {})
   })
   const withTopic = injectTopic(result, parsed)
-  if (!timeSoftReopen) {
-    return withTopic
-  }
-  return {
-    ...withTopic,
-    parsed: effectiveParsed
-  }
+  const resultWithParsed = timeSoftReopen ? { ...withTopic, parsed: effectiveParsed } : withTopic
+  return attachEvidenceToRecallResult(resultWithParsed, {
+    parsed: effectiveParsed,
+    rawParsedBeforeReopen: parsed,
+    nowMs,
+    timeSoftReopen
+  })
 }

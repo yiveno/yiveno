@@ -41,11 +41,7 @@ type MountResult = { app: App; root: HTMLElement }
 
 function mountCard(
   card: RecallCardModel,
-  extra?: {
-    expanded?: boolean
-    nearMatch?: boolean
-    onRequestDelete?: (c: RecallCardModel) => void
-  }
+  extra?: { expanded?: boolean; nearMatch?: boolean }
 ): MountResult {
   const root = document.createElement('div')
   document.body.appendChild(root)
@@ -59,8 +55,7 @@ function mountCard(
     expanded: extra?.expanded ?? false,
     expandLabel: 'Show more',
     collapseLabel: 'Show less',
-    noteFieldLabel: 'Note',
-    ...(extra?.onRequestDelete ? { onRequestDelete: extra.onRequestDelete } : {})
+    noteFieldLabel: 'Note'
   })
   app.mount(root)
   return { app, root }
@@ -204,9 +199,10 @@ describe('RecallResultCard UIUX-20 布局（角标/pill 不挤正文）', () => 
     )
     expect(style).not.toMatch(/padding-right:\s*9rem/)
 
-    // H2 + B2：无角标抬顶、无底栏大 pill 挤压；操作收口至右上零跳变悬停托盘；376px 窄栏容器查询紧凑内边距
+    // H2 + B2：type-card-form.css 须在 <script setup> 非 scoped 导入，严禁进 <style scoped> 导致子组件样式失效
+    expect(source).toMatch(/import\s+['"]@\/ui\/type-card-form\.css['"]/)
+    expect(style).not.toMatch(/@import\s+url\(['"]@\/ui\/type-card-form\.css['"]\)/)
     expect(style).not.toMatch(/recall-type-chip--corner/)
-    expect(source).toMatch(/type-card-form\.css/)
     expect(style).toMatch(/container-name:\s*recall-card/)
     expect(style).toMatch(/@container\s+recall-card\s*\(max-width:\s*376px\)/)
     expect(style).toMatch(/\.recall-card-actions\s*\{[\s\S]*?position:\s*absolute/)
@@ -249,7 +245,6 @@ describe('RecallResultCard UIUX-20 布局（角标/pill 不挤正文）', () => 
     )
     mounts.push(excerptNoSource)
 
-    const onRequestDelete = vi.fn()
     const excerptWithSource = mountCard(
       baseCard({
         id: 'ex-src',
@@ -260,8 +255,7 @@ describe('RecallResultCard UIUX-20 布局（角标/pill 不挤正文）', () => 
         note: 'Remember busy_timeout',
         sourceUrl: 'https://example.com/original',
         reasonLine: 'Excerpt contains "WAL"'
-      }),
-      { onRequestDelete }
+      })
     )
     mounts.push(excerptWithSource)
     await nextTick()
@@ -274,7 +268,7 @@ describe('RecallResultCard UIUX-20 布局（角标/pill 不挤正文）', () => 
     expect(bmShell?.querySelector('.recall-card-near-badge')).toBeTruthy()
     expect(bmShell?.querySelector('[data-testid="recall-action-copy"]')).toBeTruthy()
     expect(bmShell?.querySelector('[data-testid="recall-action-open"]')).toBeTruthy()
-    expect(bmShell?.querySelector('[data-testid="recall-action-delete"]')).toBeTruthy()
+    expect(bmShell?.querySelector('[data-testid="recall-action-delete"]')).toBeNull()
 
     const noSrcShell = excerptNoSource.root.querySelector('.recall-card-shell')
     expect(noSrcShell?.querySelector('.type-card-highlight-quote')).toBeTruthy()
@@ -282,7 +276,7 @@ describe('RecallResultCard UIUX-20 布局（角标/pill 不挤正文）', () => 
     expect(noSrcShell?.querySelector('.type-card-highlight-quote__note')).toBeNull()
     expect(noSrcShell?.querySelector('[data-testid="recall-action-copy"]')).toBeTruthy()
     expect(noSrcShell?.querySelector('[data-testid="recall-action-open"]')).toBeNull()
-    expect(noSrcShell?.querySelector('[data-testid="recall-action-delete"]')).toBeTruthy()
+    expect(noSrcShell?.querySelector('[data-testid="recall-action-delete"]')).toBeNull()
 
     const srcShell = excerptWithSource.root.querySelector('.recall-card-shell')
     expect(srcShell?.querySelector('.type-card-highlight-quote')).toBeTruthy()
@@ -292,12 +286,7 @@ describe('RecallResultCard UIUX-20 布局（角标/pill 不挤正文）', () => 
     expect(srcShell?.querySelector('.type-card-highlight-quote__note')).toBeTruthy()
     expect(srcShell?.querySelector('.recall-card-proof')).toBeTruthy()
     expect(srcShell?.querySelector('[data-testid="recall-action-open"]')).toBeTruthy()
-
-    const deleteBtn = srcShell?.querySelector(
-      '[data-testid="recall-action-delete"]'
-    ) as HTMLButtonElement | null
-    deleteBtn?.click()
-    expect(onRequestDelete).toHaveBeenCalledTimes(1)
+    expect(srcShell?.querySelector('[data-testid="recall-action-delete"]')).toBeNull()
   })
 
   it('挂载：摘录无正式标题时仅正文，不留空标题槽', async () => {
@@ -461,5 +450,82 @@ describe('RecallResultCard 无展开全文按钮', () => {
     expect(excerpt.root.querySelector('.recall-card-body-expand')).toBeNull()
     expect(bookmark.root.querySelector('.recall-card-body-expand')).toBeNull()
     expect(excerpt.root.querySelector('.recall-card-shell--has-expand')).toBeNull()
+  })
+})
+
+describe('RecallResultCard 对上行 + 差异行渲染与任意宽度布局契约', () => {
+  const mounts: MountResult[] = []
+
+  beforeEach(() => {
+    vi.stubGlobal('chrome', {
+      runtime: {
+        getURL: (path: string) => `chrome-extension://test${path}`
+      },
+      i18n: {
+        getUILanguage: () => 'en',
+        getMessage: (key: string) => key
+      }
+    })
+  })
+
+  afterEach(() => {
+    for (const m of mounts.splice(0)) {
+      m.app.unmount()
+      m.root.remove()
+    }
+    vi.unstubAllGlobals()
+  })
+
+  it('近似卡逐行渲染对上行与差异行，空维整块不渲染', async () => {
+    const withProof = mountCard(
+      baseCard({
+        id: 'bm-proof',
+        itemKind: 'bookmark',
+        typeLabel: 'Bookmark',
+        matchLines: [{ dimension: 'title', text: '对上：标题含「SQLite」' }],
+        diffLines: [{ dimension: 'time', text: '差异：存自3周前（非上周）' }],
+        reasonLine: '对上：标题含「SQLite」；差异：存自3周前（非上周）'
+      }),
+      { nearMatch: true }
+    )
+    mounts.push(withProof)
+
+    const emptyProof = mountCard(
+      baseCard({
+        id: 'bm-empty-proof',
+        itemKind: 'bookmark',
+        typeLabel: 'Bookmark'
+      })
+    )
+    mounts.push(emptyProof)
+    await nextTick()
+
+    const matchItems = withProof.root.querySelectorAll(
+      '[data-testid="recall-proof-match-list"] .recall-card-proof-row--match'
+    )
+    const diffItems = withProof.root.querySelectorAll(
+      '[data-testid="recall-proof-diff-list"] .recall-card-proof-row--diff'
+    )
+    expect(matchItems).toHaveLength(1)
+    expect(matchItems[0]?.textContent).toContain('对上：标题含「SQLite」')
+    expect(diffItems).toHaveLength(1)
+    expect(diffItems[0]?.textContent).toContain('差异：存自3周前（非上周）')
+    expect(withProof.root.querySelector('.recall-card-near-badge')).toBeTruthy()
+    expect(withProof.root.querySelector('.recall-card-reason')).toBeNull()
+
+    expect(emptyProof.root.querySelector('.recall-card-proof')).toBeNull()
+  })
+
+  it('样式契约：对上/差异行支持任意宽度安全折行（min-width:0 / overflow-wrap / 窄容器全宽）', () => {
+    const source = readFileSync(RESULT_CARD_VUE_PATH, 'utf8')
+    const styleMatch = source.match(/<style scoped>([\s\S]*?)<\/style>/)
+    expect(styleMatch?.[1]).toBeTruthy()
+    const style = styleMatch![1]!
+
+    expect(style).toMatch(/\.recall-card-proof__body\s*\{[\s\S]*?min-width:\s*0/)
+    expect(style).toMatch(/\.recall-card-proof-text\s*\{[\s\S]*?overflow-wrap:\s*anywhere/)
+    expect(style).toMatch(
+      /@container\s+recall-card\s*\(max-width:\s*376px\)\s*\{[\s\S]*?\.recall-card-proof__body\s*\{[\s\S]*?flex-basis:\s*100%/
+    )
   })
 })

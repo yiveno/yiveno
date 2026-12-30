@@ -12,6 +12,7 @@ import {
   normalizeRecallText,
   tokenizeRecallClue
 } from '@/core/recall/keyword-filter'
+import type { RecallFieldTermHit } from '@/core/recall/recall-match-evidence'
 
 const FIELD_LABEL_KEYS: Record<string, MessageKey> = {
   title: 'explain_field_title',
@@ -23,6 +24,7 @@ const FIELD_LABEL_KEYS: Record<string, MessageKey> = {
   sourceLabel: 'explain_field_source_label',
   summary: 'explain_field_summary',
   domain: 'explain_field_domain',
+  currentTabDomain: 'explain_field_current_tab_domain',
   url: 'explain_field_url',
   keywords: 'explain_field_keywords',
   tags: 'explain_field_tags',
@@ -47,6 +49,7 @@ const FIELD_SHORT_LABEL_KEYS: Record<string, MessageKey> = {
   sourceLabel: 'explain_field_short_source_label',
   summary: 'explain_field_short_summary',
   domain: 'explain_field_short_domain',
+  currentTabDomain: 'explain_field_short_current_tab_domain',
   url: 'explain_field_short_url',
   keywords: 'explain_field_short_keywords',
   tags: 'explain_field_short_tags',
@@ -70,6 +73,7 @@ const FIELD_PRIORITY: Record<string, number> = {
   sourceLabel: 20,
   summary: 16,
   domain: 14,
+  currentTabDomain: 14,
   url: 10,
   keywords: 12,
   tags: 12,
@@ -188,7 +192,17 @@ export function findMatchedClueToken(input: {
   item?: MemoryItem
   /** 命题命中的 matchedTerms（primaryField 为 memory_note 时用）。 */
   noteMatchedTerms?: string[]
+  /** 判定层透出的逐字段命中词（提供时优先直接消费，不再展示层反查）。 */
+  fieldHits?: Record<string, RecallFieldTermHit[]>
 }): string | null {
+  const precomputed = input.fieldHits?.[input.primaryField]
+  if (precomputed && precomputed.length > 0) {
+    const best = [...precomputed].sort((a, b) => b.term.length - a.term.length)[0]
+    if (best?.term.trim()) {
+      return best.term.trim()
+    }
+  }
+
   const tokens = tokenizeRecallClue(input.clue)
   if (tokens.length === 0) {
     return null
@@ -231,6 +245,8 @@ export function explainRecallMatch(
     noteMatchedTerms?: string[]
     /** 该匹配是否仅靠命题锚通过佐证门（sole-corroboration 规则用）。 */
     soleNoteCorroboration?: boolean
+    /** 判定层透出的逐字段命中词（提供时优先直接消费，不再展示层反查）。 */
+    fieldHits?: Record<string, RecallFieldTermHit[]>
   },
   translate: TranslateFn
 ): RecallMatchExplanation {
@@ -267,7 +283,8 @@ export function explainRecallMatch(
               clue: input.clue,
               primaryField,
               ...optionalItem(input.item),
-              ...(input.noteMatchedTerms ? { noteMatchedTerms: input.noteMatchedTerms } : {})
+              ...(input.noteMatchedTerms ? { noteMatchedTerms: input.noteMatchedTerms } : {}),
+              ...(input.fieldHits ? { fieldHits: input.fieldHits } : {})
             })
             // 时间轴覆盖命中：归因带节点创建日期（历史节点可区分；投影路径无日期）
             if (primaryField === 'note' && input.item) {

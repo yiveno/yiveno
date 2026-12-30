@@ -35,7 +35,11 @@ export function applyCurrentTabDomainBoost(
       score: match.score + CURRENT_TAB_DOMAIN_BOOST,
       matchedFields: match.matchedFields.includes('currentTabDomain')
         ? match.matchedFields
-        : [...match.matchedFields, 'currentTabDomain']
+        : [...match.matchedFields, 'currentTabDomain'],
+      evidence: {
+        ...(match.evidence ?? {}),
+        currentTabDomain: currentTabDomain.trim()
+      }
     }
   })
 }

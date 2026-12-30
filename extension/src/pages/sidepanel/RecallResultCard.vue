@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 
+import '@/ui/type-card-form.css'
+
+import type { RecallCardProofLine } from '@/core/recall/build-recall-card-proof'
 import type { RecallHighlightPart } from '@/core/recall/highlight-recall-text'
 import { isOpenableExternalSourceUrl } from '@/infrastructure/browser/active-tab-reader'
 import { t } from '@/infrastructure/i18n/t'
@@ -36,8 +39,6 @@ export interface RecallCardModel {
   sourceUrl?: string
   /** 手动无来源摘录：页脚图标走 keyboard，且无原文链接。 */
   isManualSource?: boolean
-  /** 行为偏好合成卡：非库内持久化 MemoryItem，不提供删除动作。 */
-  isBehaviorSynthetic?: boolean
   excerpt?: string
   note?: string
   typeLabel: string
@@ -55,8 +56,12 @@ export interface RecallCardModel {
   savedAtLabel?: string
   /** 保存时间绝对值（title / 读屏） */
   savedAtTitle?: string
-  /** 命中理由单行（Explain；TTE ECS） */
+  /** 命中理由单行（Explain 汇总；TTE ECS 与旧调用兼容） */
   reasonLine?: string
+  /** 逐维命中理由（对上行） */
+  matchLines?: RecallCardProofLine[]
+  /** 逐维差异句（差异行；空维不产出） */
+  diffLines?: RecallCardProofLine[]
   /** 匹配字段键（TTE reason codes） */
   reasonCodes?: string[]
   /**
@@ -89,7 +94,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   open: [payload: { id: string; url: string; openInNewTab: boolean; rank?: number }]
   toggleExpand: []
-  requestDelete: [card: RecallCardModel]
   evidenceVisible: [
     payload: {
       memoryItemId: string
@@ -112,6 +116,14 @@ const reasonAriaLabel = computed(() => {
   }
   return t('recall_card_match_reason_aria', reason)
 })
+
+function hasStructuredProofLines(target: RecallCardModel): boolean {
+  return (target.matchLines?.length ?? 0) > 0 || (target.diffLines?.length ?? 0) > 0
+}
+
+function hasCardProofSection(target: RecallCardModel, isNear?: boolean): boolean {
+  return hasStructuredProofLines(target) || Boolean(target.reasonLine?.trim()) || Boolean(isNear)
+}
 
 /** 书签悬停：完整标题 + 路径（多行省略时靠 title 读全量） */
 function bookmarkNativeTitleFor(target: RecallCardModel): string | undefined {
@@ -142,12 +154,6 @@ function copyCardLabel(target: RecallCardModel): string {
   return target.itemKind === 'bookmark' ? t('recall_card_copy_link') : t('detail_copy_original')
 }
 
-function deleteCardLabel(target: RecallCardModel): string {
-  return target.itemKind === 'bookmark'
-    ? t('recall_card_delete_bookmark_aria')
-    : t('vault_delete_excerpt_aria')
-}
-
 function openSourceUrlFor(target: RecallCardModel): string | null {
   const raw = target.itemKind === 'bookmark' ? target.url : target.sourceUrl
   if (!raw || !isOpenableExternalSourceUrl(raw)) {
@@ -156,12 +162,8 @@ function openSourceUrlFor(target: RecallCardModel): string | null {
   return raw
 }
 
-function canDeleteCard(target: RecallCardModel): boolean {
-  return !target.isBehaviorSynthetic
-}
-
 function hasHoverActions(target: RecallCardModel): boolean {
-  return canCopyCard(target) || Boolean(openSourceUrlFor(target)) || canDeleteCard(target)
+  return canCopyCard(target) || Boolean(openSourceUrlFor(target))
 }
 
 function handleOpen(event: MouseEvent, id: string, url: string, rank?: number): void {
@@ -219,12 +221,6 @@ function handleOpenSource(event: MouseEvent, target: RecallCardModel): void {
     openInNewTab: true,
     ...(target.telemetryRank !== undefined ? { rank: target.telemetryRank } : {})
   })
-}
-
-function handleRequestDelete(event: MouseEvent, target: RecallCardModel): void {
-  event.preventDefault()
-  event.stopPropagation()
-  emit('requestDelete', target)
 }
 
 const cardGroupRef = ref<HTMLElement | null>(null)
@@ -377,27 +373,87 @@ function handleMoreClick(event: MouseEvent): void {
           </p>
 
           <div
-            v-if="card.reasonLine || nearMatch"
+            v-if="hasCardProofSection(card, nearMatch)"
             class="recall-card-proof"
-            :class="{ 'recall-card-proof--compact': compact }"
+            :class="{
+              'recall-card-proof--compact': compact,
+              'recall-card-proof--structured': hasStructuredProofLines(card)
+            }"
+            :aria-label="reasonAriaLabel"
           >
-            <p
-              v-if="card.reasonLine"
-              class="recall-card-reason"
-              :class="{ 'recall-card-reason--compact': compact }"
-              :aria-label="reasonAriaLabel"
-            >
-              <AppIcon name="check" size="12px" class="recall-card-proof-icon" aria-hidden="true" />
-              <span class="recall-card-reason-text">{{ card.reasonLine }}</span>
-            </p>
-            <span v-if="nearMatch" class="recall-card-near-badge">
-              {{ t('recall_card_near_badge') }}
-            </span>
+            <template v-if="hasStructuredProofLines(card)">
+              <div class="recall-card-proof__body">
+                <ul
+                  v-if="card.matchLines && card.matchLines.length > 0"
+                  class="recall-card-proof-list recall-card-proof-list--match"
+                  data-testid="recall-proof-match-list"
+                >
+                  <li
+                    v-for="(line, idx) in card.matchLines"
+                    :key="`match-${line.dimension}-${idx}`"
+                    class="recall-card-proof-row recall-card-proof-row--match"
+                    :class="{ 'recall-card-proof-row--compact': compact }"
+                    :data-proof-dim="line.dimension"
+                  >
+                    <AppIcon
+                      name="check"
+                      size="12px"
+                      class="recall-card-proof-icon"
+                      aria-hidden="true"
+                    />
+                    <span class="recall-card-proof-text">{{ line.text }}</span>
+                  </li>
+                </ul>
+                <ul
+                  v-if="card.diffLines && card.diffLines.length > 0"
+                  class="recall-card-proof-list recall-card-proof-list--diff"
+                  data-testid="recall-proof-diff-list"
+                >
+                  <li
+                    v-for="(line, idx) in card.diffLines"
+                    :key="`diff-${line.dimension}-${idx}`"
+                    class="recall-card-proof-row recall-card-proof-row--diff"
+                    :class="{ 'recall-card-proof-row--compact': compact }"
+                    :data-proof-dim="line.dimension"
+                  >
+                    <AppIcon
+                      name="info"
+                      size="12px"
+                      class="recall-card-proof-icon recall-card-proof-icon--diff"
+                      aria-hidden="true"
+                    />
+                    <span class="recall-card-proof-text">{{ line.text }}</span>
+                  </li>
+                </ul>
+              </div>
+              <span v-if="nearMatch" class="recall-card-near-badge">
+                {{ t('recall_card_near_badge') }}
+              </span>
+            </template>
+            <template v-else>
+              <p
+                v-if="card.reasonLine"
+                class="recall-card-reason"
+                :class="{ 'recall-card-reason--compact': compact }"
+                :aria-label="reasonAriaLabel"
+              >
+                <AppIcon
+                  name="check"
+                  size="12px"
+                  class="recall-card-proof-icon"
+                  aria-hidden="true"
+                />
+                <span class="recall-card-reason-text">{{ card.reasonLine }}</span>
+              </p>
+              <span v-if="nearMatch" class="recall-card-near-badge">
+                {{ t('recall_card_near_badge') }}
+              </span>
+            </template>
           </div>
         </div>
       </a>
 
-      <!-- 右上角零跳变悬停操作托盘：复制 / 打开原文 / 删除（与 <a> 同级，禁嵌套） -->
+      <!-- 右上角零跳变悬停操作托盘：复制 / 打开原文（与 <a> 同级，禁嵌套） -->
       <div
         v-if="hasHoverActions(card)"
         class="recall-card-actions"
@@ -429,17 +485,6 @@ function handleMoreClick(event: MouseEvent): void {
           @click="handleOpenSource($event, card)"
         >
           <AppIcon name="open_in_new" size="14px" />
-        </button>
-        <button
-          v-if="canDeleteCard(card)"
-          type="button"
-          class="recall-card-act-btn recall-card-act-btn--danger"
-          data-testid="recall-action-delete"
-          :title="deleteCardLabel(card)"
-          :aria-label="deleteCardLabel(card)"
-          @click="handleRequestDelete($event, card)"
-        >
-          <AppIcon name="delete" size="14px" />
         </button>
       </div>
 
@@ -553,8 +598,53 @@ function handleMoreClick(event: MouseEvent): void {
               <span class="recall-card-note-label">{{ noteFieldLabel }}</span>
               <RecallHighlightText :parts="sibling.noteParts" />
             </p>
-            <div v-if="sibling.reasonLine" class="recall-card-proof recall-card-proof--compact">
+            <div
+              v-if="hasCardProofSection(sibling)"
+              class="recall-card-proof recall-card-proof--compact"
+              :class="{ 'recall-card-proof--structured': hasStructuredProofLines(sibling) }"
+            >
+              <div v-if="hasStructuredProofLines(sibling)" class="recall-card-proof__body">
+                <ul
+                  v-if="sibling.matchLines && sibling.matchLines.length > 0"
+                  class="recall-card-proof-list recall-card-proof-list--match"
+                >
+                  <li
+                    v-for="(line, idx) in sibling.matchLines"
+                    :key="`sib-match-${line.dimension}-${idx}`"
+                    class="recall-card-proof-row recall-card-proof-row--match recall-card-proof-row--compact"
+                    :data-proof-dim="line.dimension"
+                  >
+                    <AppIcon
+                      name="check"
+                      size="12px"
+                      class="recall-card-proof-icon"
+                      aria-hidden="true"
+                    />
+                    <span class="recall-card-proof-text">{{ line.text }}</span>
+                  </li>
+                </ul>
+                <ul
+                  v-if="sibling.diffLines && sibling.diffLines.length > 0"
+                  class="recall-card-proof-list recall-card-proof-list--diff"
+                >
+                  <li
+                    v-for="(line, idx) in sibling.diffLines"
+                    :key="`sib-diff-${line.dimension}-${idx}`"
+                    class="recall-card-proof-row recall-card-proof-row--diff recall-card-proof-row--compact"
+                    :data-proof-dim="line.dimension"
+                  >
+                    <AppIcon
+                      name="info"
+                      size="12px"
+                      class="recall-card-proof-icon recall-card-proof-icon--diff"
+                      aria-hidden="true"
+                    />
+                    <span class="recall-card-proof-text">{{ line.text }}</span>
+                  </li>
+                </ul>
+              </div>
               <p
+                v-else-if="sibling.reasonLine"
                 class="recall-card-reason recall-card-reason--compact"
                 :aria-label="
                   sibling.reasonLine
@@ -608,17 +698,6 @@ function handleMoreClick(event: MouseEvent): void {
           >
             <AppIcon name="open_in_new" size="14px" />
           </button>
-          <button
-            v-if="canDeleteCard(sibling)"
-            type="button"
-            class="recall-card-act-btn recall-card-act-btn--danger"
-            data-testid="recall-action-delete"
-            :title="deleteCardLabel(sibling)"
-            :aria-label="deleteCardLabel(sibling)"
-            @click="handleRequestDelete($event, sibling)"
-          >
-            <AppIcon name="delete" size="14px" />
-          </button>
         </div>
       </li>
     </ul>
@@ -633,8 +712,6 @@ function handleMoreClick(event: MouseEvent): void {
 </template>
 
 <style scoped>
-@import url('@/ui/type-card-form.css');
-
 .recall-card-group {
   --recall-card-pad-top: 11px;
   --recall-card-pad-x: 13px;
@@ -868,11 +945,14 @@ function handleMoreClick(event: MouseEvent): void {
 }
 
 .recall-card__inner {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: var(--recall-card-proof-gap);
+  width: 100%;
   min-width: 0;
   padding: var(--recall-card-pad-top) var(--recall-card-pad-x) var(--recall-card-pad-bottom);
+  overflow: hidden;
 }
 
 @container recall-card (max-width: 376px) {
@@ -959,14 +1039,15 @@ function handleMoreClick(event: MouseEvent): void {
   color: var(--recall-card-asset, var(--asset-bookmark));
 }
 
-/* 全宽底栏命中依据 / 近似状态区：两类资产统一落底，360px 零挤压 */
+/* 全宽底栏命中依据 / 近似状态区：两类资产统一落底，任意宽度零挤压 */
 .recall-card-proof {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-2xs) var(--space-xs);
   min-width: 0;
+  max-width: 100%;
   padding-top: var(--recall-card-proof-pad-top);
   border-top: 1px solid color-mix(in srgb, var(--recall-card-border) 72%, transparent);
 }
@@ -975,27 +1056,89 @@ function handleMoreClick(event: MouseEvent): void {
   padding-top: var(--recall-card-proof-pad-top-narrow);
 }
 
+.recall-card-proof__body {
+  display: flex;
+  flex: 1 1 160px;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.recall-card-proof-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recall-card-proof-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2xs);
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--text-caption);
+  line-height: var(--leading-snug);
+}
+
+.recall-card-proof-row--match {
+  font-weight: var(--font-weight-medium);
+  color: var(--recall-card-asset, var(--asset-bookmark));
+}
+
+.recall-card-proof-row--diff {
+  color: var(--recall-card-meta-muted, var(--asset-bookmark-meta-muted));
+}
+
+.recall-card-proof-text {
+  display: -webkit-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.recall-card-proof-row--compact .recall-card-proof-text {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+@container recall-card (max-width: 376px) {
+  .recall-card-proof__body {
+    flex-basis: 100%;
+  }
+}
+
 .recall-card-proof-icon {
   flex-shrink: 0;
   margin-top: var(--space-3xs);
   color: var(--recall-card-asset, var(--asset-bookmark));
 }
 
-/* 命中解释：全宽行内配对号；保留 --space-2xs 契约并按需截断 */
+.recall-card-proof-icon--diff {
+  color: var(--recall-card-meta-muted, var(--asset-bookmark-meta-muted));
+}
+
+/* 命中解释：全宽行内配对号（对齐 preview 资产色）；保留 --space-2xs 契约并按需截断 */
 .recall-card-reason {
-  display: flex;
-  flex: 1 1 auto;
+  display: inline-flex;
+  flex: 1 1 140px;
   align-items: flex-start;
   gap: var(--space-2xs);
   min-width: 0;
   margin: var(--space-2xs) 0 0;
   font-size: var(--text-caption);
+  font-weight: var(--font-weight-medium);
   line-height: var(--leading-snug);
-  color: color-mix(
-    in srgb,
-    var(--on-surface) 78%,
-    var(--recall-card-meta-muted, var(--asset-bookmark-meta-muted))
-  );
+  color: var(--recall-card-asset, var(--asset-bookmark));
 }
 
 .recall-card-proof > .recall-card-reason {
@@ -1031,7 +1174,7 @@ function handleMoreClick(event: MouseEvent): void {
 }
 
 /*
- * 右上角悬停快捷操作托盘：复制 / 打开原文 / 删除。
+ * 右上角悬停快捷操作托盘：复制 / 打开原文（隐藏删除）。
  * 绝对定位 + 纯 opacity 切换，零位移、零撑高（与 Vault 暖纸卡同口径）。
  */
 .recall-card-actions {
@@ -1093,15 +1236,6 @@ function handleMoreClick(event: MouseEvent): void {
 .recall-card-act-btn:hover {
   color: var(--recall-card-asset-hover, var(--asset-bookmark-hover));
   background: var(--recall-card-bg-hover, var(--asset-bookmark-bg-hover));
-}
-
-.recall-card-act-btn--danger {
-  color: var(--recall-card-meta-muted, var(--asset-bookmark-meta-muted));
-}
-
-.recall-card-act-btn--danger:hover {
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 
 .recall-card-act-btn:focus-visible {

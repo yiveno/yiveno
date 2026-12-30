@@ -162,7 +162,8 @@ function stripDuplicateGroup(match: RecallMatch): RecallMatch {
     item: match.item,
     score: match.score,
     matchedFields: match.matchedFields,
-    ...(match.noteProvenance ? { noteProvenance: match.noteProvenance } : {})
+    ...(match.noteProvenance ? { noteProvenance: match.noteProvenance } : {}),
+    ...(match.evidence ? { evidence: match.evidence } : {})
   }
 }
 

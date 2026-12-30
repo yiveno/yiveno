@@ -1,8 +1,9 @@
 import type { TranslateFn } from '@/core/i18n/translate'
+import { resolveMemoryItemSavedAtIso } from '@/core/memory/memory-item-saved-at'
+import { buildRecallCardProof } from '@/core/recall/build-recall-card-proof'
 import type { RecallMatch } from '@/core/recall/recall-result'
 import { getMemoryItemDisplay } from '@/core/recall/recall-result'
 import {
-  explainRecallMatch,
   getRecallMatchFieldShortLabel,
   truncateRecallExplainText
 } from '@/core/recall/explain-recall-match'
@@ -18,6 +19,8 @@ export interface RecallMatchCardOptions {
   rank?: number
   /** detail 页绝对 URL（`chrome.runtime.getURL('detail.html')`）。 */
   detailPageUrl: string
+  /** 可选基准时钟 ms（单测固定时钟用）。 */
+  nowMs?: number
 }
 
 /**
@@ -30,19 +33,10 @@ export function toRecallMatchCard(
   options: RecallMatchCardOptions
 ): RecallCardModel {
   const display = getMemoryItemDisplay(match.item, t)
-  const explanation = explainRecallMatch(
-    {
-      clue: resultClue,
-      matchedFields: match.matchedFields,
-      item: match.item,
-      ...(match.noteProvenance
-        ? {
-            noteMatchedTerms: match.noteProvenance.matchedTerms,
-            soleNoteCorroboration: match.noteProvenance.soleCorroboration
-          }
-        : {})
-    },
-    t
+  const proof = buildRecallCardProof(
+    match,
+    t,
+    options.nowMs !== undefined ? { nowMs: options.nowMs } : undefined
   )
   const highlights = buildRecallCardHighlightParts({
     clue: resultClue,
@@ -51,7 +45,8 @@ export function toRecallMatchCard(
     title: display.title,
     subtitle: display.subtitle,
     ...(display.excerpt === undefined ? {} : { excerpt: display.excerpt }),
-    ...(display.note === undefined ? {} : { note: display.note })
+    ...(display.note === undefined ? {} : { note: display.note }),
+    ...(match.evidence?.fieldHits ? { fieldHits: match.evidence.fieldHits } : {})
   })
 
   const duplicateTotalCount = match.duplicateGroup?.totalCount
@@ -62,14 +57,18 @@ export function toRecallMatchCard(
         : t('popup_duplicate_group_excerpt', String(duplicateTotalCount))
       : undefined
 
-  // 行为合成卡：无真实保存时间；有最近访问则展示「最近访问」，否则隐藏该行
+  // 行为合成卡：无真实保存时间；有最近访问则展示「最近访问」，否则隐藏该行。
+  // 普通条目统一走 resolveMemoryItemSavedAtIso（书签优先 chromeCreatedAt，否则 createdAt）。
   const isBehaviorPreferenceCard = match.matchedFields.includes('behavior_preference')
   const behaviorLastVisitIso = match.item.clues.lastOpenedAt?.trim() || undefined
-  const savedTimeIso = isBehaviorPreferenceCard ? behaviorLastVisitIso : match.item.createdAt
+  const savedTimeIso = isBehaviorPreferenceCard
+    ? behaviorLastVisitIso
+    : (match.evidence?.time?.savedAtIso ?? resolveMemoryItemSavedAtIso(match.item))
   const savedLabels = savedTimeIso
     ? formatRecallSavedTime(savedTimeIso, {
         t,
-        locale: getUILanguage()
+        locale: getUILanguage(),
+        ...(options.nowMs !== undefined ? { nowMs: options.nowMs } : {})
       })
     : null
 
@@ -78,7 +77,8 @@ export function toRecallMatchCard(
       ? match.duplicateGroup.siblings.map(sibling =>
           toRecallMatchCard(sibling, resultClue, t, {
             detailPageUrl: options.detailPageUrl,
-            includeSiblings: false
+            includeSiblings: false,
+            ...(options.nowMs !== undefined ? { nowMs: options.nowMs } : {})
           })
         )
       : undefined
@@ -102,10 +102,11 @@ export function toRecallMatchCard(
       ? { sourceUrl: match.item.payload.sourceUrl.trim() }
       : {}),
     ...(isManualSource ? { isManualSource: true } : {}),
-    ...(isBehaviorPreferenceCard ? { isBehaviorSynthetic: true } : {}),
     typeLabel: display.typeLabel,
     ...(savedTimeIso ? { savedAtIso: savedTimeIso } : {}),
-    reasonLine: explanation.reasonLine,
+    ...(proof.summaryLine ? { reasonLine: proof.summaryLine } : {}),
+    ...(proof.matchLines.length > 0 ? { matchLines: proof.matchLines } : {}),
+    ...(proof.diffLines.length > 0 ? { diffLines: proof.diffLines } : {}),
     reasonCodes: [...new Set(match.matchedFields)],
     ...(savedLabels
       ? {

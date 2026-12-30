@@ -181,4 +181,73 @@ describe('toRecallMatchCard', () => {
     expect(card.savedAtLabel).toBeUndefined()
     expect(card.savedAtIso).toBeUndefined()
   })
+
+  it('保存时间口径统一 resolveMemoryItemSavedAtIso（书签优先 chromeCreatedAt）', () => {
+    const match: RecallMatch = {
+      item: createBookmarkMemoryItem({
+        ...baseContext,
+        now: () => '2026-10-28T06:00:00.000Z',
+        payload: {
+          title: 'Chrome star bookmark',
+          url: 'https://example.com/star',
+          chromeCreatedAt: '2026-10-06T08:00:00.000Z'
+        }
+      }),
+      score: 30,
+      matchedFields: ['title']
+    }
+
+    const card = toRecallMatchCard(match, 'star', mockT, {
+      detailPageUrl,
+      nowMs: Date.parse('2026-10-28T12:00:00.000Z')
+    })
+
+    expect(card.savedAtIso).toBe('2026-10-06T08:00:00.000Z')
+  })
+
+  it('透传对上行与差异行，且 outcomePair 单独存在时不渲染 reasonLine/matchLines', () => {
+    const match: RecallMatch = {
+      item: createBookmarkMemoryItem({
+        ...baseContext,
+        now: () => '2026-10-06T08:00:00.000Z',
+        payload: {
+          title: 'SQLite docs',
+          url: 'https://sqlite.org/docs',
+          chromeCreatedAt: '2026-10-06T08:00:00.000Z'
+        }
+      }),
+      score: 25,
+      matchedFields: ['title', 'outcomePair'],
+      evidence: {
+        fieldHits: { title: [{ term: 'sqlite', kind: 'exact' }] },
+        time: {
+          targetLabel: 'last_week',
+          targetFrom: '2026-10-21T00:00:00.000Z',
+          targetTo: '2026-10-27T23:59:59.999Z',
+          inRange: false,
+          savedAtIso: '2026-10-06T08:00:00.000Z',
+          nowMs: Date.parse('2026-10-28T12:00:00.000Z'),
+          relaxed: true
+        }
+      }
+    }
+
+    const card = toRecallMatchCard(match, 'sqlite', mockT, {
+      detailPageUrl,
+      nowMs: Date.parse('2026-10-28T12:00:00.000Z')
+    })
+    expect(card.matchLines).toHaveLength(1)
+    expect(card.diffLines).toHaveLength(1)
+    expect(card.reasonLine).not.toContain('outcomePair')
+
+    const outcomeOnly: RecallMatch = {
+      item: match.item,
+      score: 12,
+      matchedFields: ['outcomePair']
+    }
+    const emptyCard = toRecallMatchCard(outcomeOnly, 'sqlite', mockT, { detailPageUrl })
+    expect(emptyCard.matchLines).toBeUndefined()
+    expect(emptyCard.diffLines).toBeUndefined()
+    expect(emptyCard.reasonLine).toBeUndefined()
+  })
 })

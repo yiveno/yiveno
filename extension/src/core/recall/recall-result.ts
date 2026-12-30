@@ -20,7 +20,17 @@ import type {
 } from '@/core/recall/understand/understand-recall-clue'
 import type { RecallVisibleProgressStage } from '@/core/recall/visible-progress'
 import type { RecallRerankStatus } from '@/core/recall/adjudicate/llm-adjudicate-types'
+import type { RecallMatchEvidence } from '@/core/recall/recall-match-evidence'
 import type { SaneFusionMeta } from '@/core/recall/sane/sane-types'
+
+export type {
+  RecallDimensionGaps,
+  RecallFieldHitKind,
+  RecallFieldTermHit,
+  RecallMatchEvidence,
+  RecallTimeEvidence,
+  RecallTimeMatchSource
+} from '@/core/recall/recall-match-evidence'
 
 /**
  * 命题出处（随 RecallMatch 走；设计稿 §1.1 + 本批扩展）。
@@ -60,6 +70,8 @@ export interface RecallMatch {
   duplicateGroup?: RecallDuplicateGroup
   /** 命题出处（有命题命中时才出现）。 */
   noteProvenance?: NoteProvenance
+  /** 单卡结构化命中与差异证据（判定层只读透出；零排序副作用）。 */
+  evidence?: RecallMatchEvidence
 }
 
 /** Recall 结果中同键重复组（代表项外挂）。 */

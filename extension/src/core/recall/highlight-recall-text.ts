@@ -1,4 +1,5 @@
 import { findMatchedClueToken, pickPrimaryMatchedField } from '@/core/recall/explain-recall-match'
+import type { RecallFieldTermHit } from '@/core/recall/recall-match-evidence'
 import type { MemoryItem } from '@/core/memory/memory-item'
 
 /** 高亮片段：hit 为命中子串。 */
@@ -95,6 +96,8 @@ export function buildRecallCardHighlightParts(input: {
   subtitle: string
   excerpt?: string
   note?: string
+  /** 判定层透出的逐字段命中词（提供时优先直接消费，不再展示层反查）。 */
+  fieldHits?: Record<string, RecallFieldTermHit[]>
 }): {
   titleParts: RecallHighlightPart[]
   subtitleParts: RecallHighlightPart[]
@@ -110,7 +113,8 @@ export function buildRecallCardHighlightParts(input: {
       : findMatchedClueToken({
           clue: input.clue,
           primaryField,
-          item: input.item
+          item: input.item,
+          ...(input.fieldHits ? { fieldHits: input.fieldHits } : {})
         })
 
   const plain = (text: string): RecallHighlightPart[] => (text ? [{ text, hit: false }] : [])

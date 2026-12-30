@@ -5,6 +5,12 @@ import { isShellBookmarkTitle, weakAnchorScorePenalty } from '@/core/memory/corp
 import { resolveTextExcerptSource } from '@/core/memory/text-excerpt-source'
 import { DREAMING_SEMANTIC_NOTE_MATCH_MIN_SIMILARITY } from '@/core/dreaming/dreaming-constants'
 import type { NoteMatchSet } from '@/core/recall/note-match'
+import {
+  mergeFieldHitsMaps,
+  mergeFieldTermHits,
+  type RecallFieldHitKind,
+  type RecallFieldTermHit
+} from '@/core/recall/recall-match-evidence'
 import type { RecallMatch } from '@/core/recall/recall-result'
 import {
   CONTENT_COVERAGE_RATIO_SCALE,
@@ -596,6 +602,47 @@ function fieldTextHitsNeedle(
   return false
 }
 
+/**
+ * 判断精确命中形态（零打分变更，仅补充命中形态元数据）。
+ * 优先级：exact > acronym > inflection > host exact。
+ */
+function detectExactTokenHitKind(
+  fieldText: string,
+  compactField: string,
+  token: string,
+  compactToken: string,
+  originalField = ''
+): Extract<RecallFieldHitKind, 'exact' | 'inflection' | 'acronym'> | null {
+  if (fieldTextHitsNeedle(fieldText, compactField, token, compactToken)) {
+    return 'exact'
+  }
+  // 短词：原文形态缩写（JavaScript→js；React Native→rn）
+  if (shortLatinTokenHitsField(originalField || fieldText, token)) {
+    return 'acronym'
+  }
+  // 拉丁屈折：线索 disagreed 对齐字段 disagree（通解，非专名表）
+  for (const variant of latinInflectionVariants(token)) {
+    if (variant === token) {
+      continue
+    }
+    if (fieldTextHitsNeedle(fieldText, compactField, variant, compactRecallText(variant))) {
+      return 'inflection'
+    }
+  }
+  // host 对齐：www. 与裸域等价（domain / url 字段常见形态差）
+  if (looksLikeRecallHostClue(compactToken)) {
+    const tokenHost = stripRecallHostWwwPrefix(compactToken.split('/')[0] ?? compactToken)
+    const fieldHost = stripRecallHostWwwPrefix(compactField.split('/')[0] ?? compactField)
+    if (tokenHost.length >= 4 && fieldHost.includes(tokenHost)) {
+      return 'exact'
+    }
+    if (tokenHost.length >= 4 && stripRecallHostWwwPrefix(compactField).includes(tokenHost)) {
+      return 'exact'
+    }
+  }
+  return null
+}
+
 function exactTokenHit(
   fieldText: string,
   compactField: string,
@@ -605,34 +652,9 @@ function exactTokenHit(
   /** 原文（保留大小写）；供 CamelCase 缩写匹配 */
   originalField = ''
 ): boolean {
-  if (fieldTextHitsNeedle(fieldText, compactField, token, compactToken)) {
-    return true
-  }
-  // 短词：原文形态缩写（JavaScript→js；React Native→rn）
-  if (shortLatinTokenHitsField(originalField || fieldText, token)) {
-    return true
-  }
-  // 拉丁屈折：线索 disagreed 对齐字段 disagree（通解，非专名表）
-  for (const variant of latinInflectionVariants(token)) {
-    if (variant === token) {
-      continue
-    }
-    if (fieldTextHitsNeedle(fieldText, compactField, variant, compactRecallText(variant))) {
-      return true
-    }
-  }
-  // host 对齐：www. 与裸域等价（domain / url 字段常见形态差）
-  if (looksLikeRecallHostClue(compactToken)) {
-    const tokenHost = stripRecallHostWwwPrefix(compactToken.split('/')[0] ?? compactToken)
-    const fieldHost = stripRecallHostWwwPrefix(compactField.split('/')[0] ?? compactField)
-    if (tokenHost.length >= 4 && fieldHost.includes(tokenHost)) {
-      return true
-    }
-    if (tokenHost.length >= 4 && stripRecallHostWwwPrefix(compactField).includes(tokenHost)) {
-      return true
-    }
-  }
-  return false
+  return (
+    detectExactTokenHitKind(fieldText, compactField, token, compactToken, originalField) !== null
+  )
 }
 
 /** 从 CamelCase / PascalCase 词抽取首字母缩写（JavaScript → js）。 */
@@ -1055,21 +1077,68 @@ interface PreparedRecallToken extends RecallToken {
 }
 
 /**
+ * 规整单字段命中词列表：优先保留非 ngram 命中；整句 phrase 已 exact 命中时折叠其同态子词碎片。
+ */
+function finalizeFieldHitEntries(
+  primary: readonly RecallFieldTermHit[],
+  ngram: readonly RecallFieldTermHit[]
+): RecallFieldTermHit[] {
+  const base =
+    primary.length > 0
+      ? mergeFieldTermHits(undefined, primary)
+      : mergeFieldTermHits(undefined, ngram)
+  if (base.length <= 1) {
+    return base
+  }
+  const exactPhrases = base
+    .filter(entry => entry.kind === 'exact' && entry.term.includes(' '))
+    .map(entry => entry.term.toLowerCase())
+  if (exactPhrases.length === 0) {
+    return base
+  }
+  return base.filter(entry => {
+    if (entry.kind !== 'exact' || entry.term.includes(' ')) {
+      return true
+    }
+    const lower = entry.term.toLowerCase()
+    return !exactPhrases.some(phrase => phrase !== lower && phrase.includes(lower))
+  })
+}
+
+/**
  * 对单个 MemoryItem 用已拆好的 token 打分（列表 Filter 时只 tokenize 一次）。
  * 语义与 {@link scoreMemoryItem} 相同。
  * @param originalClue 原始线索（保留大小写；供 case-fit 软加权）
+ * @param bridgeTermSet 桥接词集合（仅用于透出 kind='bridge'，不影响打分）
  */
 function scoreMemoryItemWithTokens(
   item: MemoryItem,
   tokens: RecallToken[],
   options: RecallScoreOptions = {},
-  originalClue = ''
+  originalClue = '',
+  bridgeTermSet?: ReadonlySet<string>
 ): RecallMatch {
   const matchedFields = new Set<string>()
+  const primaryFieldHits = new Map<string, RecallFieldTermHit[]>()
+  const ngramFieldHits = new Map<string, RecallFieldTermHit[]>()
   let score = 0
 
   if (tokens.length === 0) {
     return { item, score: 0, matchedFields: [] }
+  }
+
+  const pushHit = (
+    sink: Map<string, RecallFieldTermHit[]>,
+    fieldName: string,
+    term: string,
+    kind: RecallFieldHitKind
+  ): void => {
+    const list = sink.get(fieldName)
+    if (list) {
+      list.push({ term, kind })
+    } else {
+      sink.set(fieldName, [{ term, kind }])
+    }
   }
 
   const preparedTokens: PreparedRecallToken[] = tokens.map(entry => ({
@@ -1102,6 +1171,10 @@ function scoreMemoryItemWithTokens(
     const { token, kind, compactToken } = prepared
     let tokenHit = false
     let hitNote = false
+    const isBridgeToken =
+      bridgeTermSet !== undefined &&
+      bridgeTermSet.size > 0 &&
+      (bridgeTermSet.has(token) || bridgeTermSet.has(compactToken))
     const countsForCoverage =
       kind !== 'ngram' &&
       token.length >= CONTENT_COVERAGE_TERM_MIN_LEN &&
@@ -1111,11 +1184,24 @@ function scoreMemoryItemWithTokens(
     }
 
     for (const field of fields) {
-      if (!exactTokenHit(field.text, field.compact, token, compactToken, field.original)) {
+      const hitKind = detectExactTokenHitKind(
+        field.text,
+        field.compact,
+        token,
+        compactToken,
+        field.original
+      )
+      if (!hitKind) {
         continue
       }
 
       matchedFields.add(field.field)
+      const resolvedHitKind: RecallFieldHitKind = isBridgeToken ? 'bridge' : hitKind
+      if (kind === 'ngram') {
+        pushHit(ngramFieldHits, field.field, token, resolvedHitKind)
+      } else {
+        pushHit(primaryFieldHits, field.field, token, resolvedHitKind)
+      }
       tokenHit = true
       if (field.field === 'note') {
         hitNote = true
@@ -1183,12 +1269,13 @@ function scoreMemoryItemWithTokens(
 
   // 已有实体命中时，才允许错别字类模糊补分
   if (exactScore > 0) {
-    for (const { compactToken } of fuzzyCandidates) {
+    for (const { token, compactToken } of fuzzyCandidates) {
       for (const field of fields) {
         if (!hasFuzzySubstring(field.compact, compactToken, 1)) {
           continue
         }
         matchedFields.add(field.field)
+        pushHit(primaryFieldHits, field.field, token, 'fuzzy')
         score += field.weight * FUZZY_SCORE_FACTOR
       }
     }
@@ -1214,10 +1301,23 @@ function scoreMemoryItemWithTokens(
     }
   }
 
+  const fieldHits: Record<string, RecallFieldTermHit[]> = {}
+  for (const fieldName of matchedFields) {
+    const finalized = finalizeFieldHitEntries(
+      primaryFieldHits.get(fieldName) ?? [],
+      ngramFieldHits.get(fieldName) ?? []
+    )
+    if (finalized.length > 0) {
+      fieldHits[fieldName] = finalized
+    }
+  }
+  const hasFieldHits = Object.keys(fieldHits).length > 0
+
   return {
     item,
     score,
-    matchedFields: [...matchedFields]
+    matchedFields: [...matchedFields],
+    ...(hasFieldHits ? { evidence: { fieldHits } } : {})
   }
 }
 
@@ -1382,6 +1482,8 @@ export function filterMemoryItemsByKeyword(
     noteMatches?: NoteMatchSet
     /** 死链巡检结论；omnibox 档位忽略。 */
     linkStatusByItemId?: ReadonlyMap<string, RecallLinkStatusHint>
+    /** 桥接词集合（仅用于 evidence 形态标注 kind='bridge'，不影响打分） */
+    bridgeTerms?: readonly string[]
   } = {}
 ): RecallMatch[] {
   const limit = options.limit ?? 6
@@ -1396,12 +1498,22 @@ export function filterMemoryItemsByKeyword(
   }
   // 整表只分词一次，避免 N 次重复 tokenize
   const tokens = tokenizeRecallClueDetailed(clue)
+  const bridgeTermSet =
+    options.bridgeTerms && options.bridgeTerms.length > 0
+      ? new Set(
+          options.bridgeTerms.flatMap(raw => {
+            const norm = normalizeRecallText(raw)
+            const compact = compactRecallText(raw)
+            return compact && compact !== norm ? [norm, compact] : norm ? [norm] : []
+          })
+        )
+      : undefined
   // 纵深防御：omnibox 忽略 noteMatches（与 orchestrate 同理）
   const noteMatches = options.behaviorProfile === 'omnibox' ? undefined : options.noteMatches
 
   return items
     .map(item => {
-      const base = scoreMemoryItemWithTokens(item, tokens, scoreOptions, clue)
+      const base = scoreMemoryItemWithTokens(item, tokens, scoreOptions, clue, bridgeTermSet)
       const provenance = noteMatches?.get(item.id)
       if (!provenance) {
         return base
@@ -1418,11 +1530,29 @@ export function filterMemoryItemsByKeyword(
               }),
               provenance.matchedTerms
             )
+      const noteFieldHits: Record<string, RecallFieldTermHit[]> | undefined =
+        provenance.matchedTerms.length > 0
+          ? {
+              memory_note: provenance.matchedTerms.map(term => ({
+                term,
+                kind: 'exact'
+              }))
+            }
+          : undefined
+      const mergedFieldHits = mergeFieldHitsMaps(base.evidence?.fieldHits, noteFieldHits)
+      const mergedEvidence =
+        mergedFieldHits || base.evidence
+          ? {
+              ...(base.evidence ?? {}),
+              ...(mergedFieldHits ? { fieldHits: mergedFieldHits } : {})
+            }
+          : undefined
       return {
         ...base,
         score: base.score + noteScore,
         matchedFields: [...base.matchedFields, 'memory_note'],
-        noteProvenance: provenance
+        noteProvenance: provenance,
+        ...(mergedEvidence ? { evidence: mergedEvidence } : {})
       }
     })
     .filter(match => {

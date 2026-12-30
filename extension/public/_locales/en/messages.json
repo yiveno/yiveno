@@ -1489,17 +1489,173 @@
   "recall_card_copy_link": {
     "message": "Copy link"
   },
-  "recall_card_delete_bookmark_aria": {
-    "message": "Remove bookmark from vault"
-  },
-  "recall_card_delete_bookmark_title": {
-    "message": "Remove bookmark"
-  },
-  "recall_card_delete_bookmark_confirm": {
-    "message": "Remove this bookmark from your vault? Your Chrome bookmark stays untouched."
-  },
   "recall_card_near_badge": {
     "message": "Near match"
+  },
+  "recall_proof_match_line": {
+    "message": "Matched: $detail$",
+    "placeholders": {
+      "detail": {
+        "content": "$1"
+      }
+    }
+  },
+  "recall_proof_diff_line": {
+    "message": "Diff: $detail$",
+    "placeholders": {
+      "detail": {
+        "content": "$1"
+      }
+    }
+  },
+  "recall_proof_hit_kind_inflection": {
+    "message": "inflection"
+  },
+  "recall_proof_hit_kind_acronym": {
+    "message": "acronym"
+  },
+  "recall_proof_hit_kind_fuzzy": {
+    "message": "fuzzy"
+  },
+  "recall_proof_hit_kind_bridge": {
+    "message": "bridge"
+  },
+  "recall_proof_term_with_kind": {
+    "message": "$term$ ($kind$)",
+    "placeholders": {
+      "term": {
+        "content": "$1"
+      },
+      "kind": {
+        "content": "$2"
+      }
+    }
+  },
+  "recall_proof_field_contains": {
+    "message": "$field$ contains “$terms$”",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      },
+      "terms": {
+        "content": "$2"
+      }
+    }
+  },
+  "recall_proof_current_tab_domain": {
+    "message": "same site as current tab ($domain$)",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "recall_proof_current_tab_domain_generic": {
+    "message": "same site as current tab"
+  },
+  "recall_proof_time_saved_match": {
+    "message": "saved $label$",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      }
+    }
+  },
+  "recall_proof_time_opened_match": {
+    "message": "opened $label$",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      }
+    }
+  },
+  "recall_proof_time_diff": {
+    "message": "saved $actual$ (not $expected$)",
+    "placeholders": {
+      "actual": {
+        "content": "$1"
+      },
+      "expected": {
+        "content": "$2"
+      }
+    }
+  },
+  "recall_proof_age_today": {
+    "message": "today"
+  },
+  "recall_proof_age_yesterday": {
+    "message": "yesterday"
+  },
+  "recall_proof_age_day_before_yesterday": {
+    "message": "2 days ago"
+  },
+  "recall_proof_age_days_ago": {
+    "message": "$count$ days ago",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "recall_proof_age_week_one": {
+    "message": "1 week ago"
+  },
+  "recall_proof_age_weeks_ago": {
+    "message": "$count$ weeks ago",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "recall_proof_age_month_one": {
+    "message": "1 month ago"
+  },
+  "recall_proof_age_months_ago": {
+    "message": "$count$ months ago",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "recall_proof_age_year_one": {
+    "message": "1 year ago"
+  },
+  "recall_proof_age_years_ago": {
+    "message": "$count$ years ago",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "recall_proof_title_missing": {
+    "message": "title missing “$terms$”",
+    "placeholders": {
+      "terms": {
+        "content": "$1"
+      }
+    }
+  },
+  "recall_proof_body_missing": {
+    "message": "excerpt missing “$terms$”",
+    "placeholders": {
+      "terms": {
+        "content": "$1"
+      }
+    }
+  },
+  "recall_proof_source_host_diff": {
+    "message": "from $actual$ (not $expected$)",
+    "placeholders": {
+      "actual": {
+        "content": "$1"
+      },
+      "expected": {
+        "content": "$2"
+      }
+    }
   },
   "popup_duplicate_group_bookmark": {
     "message": "$1 identical bookmarks",
@@ -3590,6 +3746,9 @@
   "explain_field_domain": {
     "message": "domain"
   },
+  "explain_field_current_tab_domain": {
+    "message": "current tab domain"
+  },
   "explain_field_url": {
     "message": "URL"
   },
@@ -3643,6 +3802,9 @@
   },
   "explain_field_short_domain": {
     "message": "domain"
+  },
+  "explain_field_short_current_tab_domain": {
+    "message": "current tab"
   },
   "explain_field_short_url": {
     "message": "URL"
@@ -5308,6 +5470,12 @@
   },
   "detail_meta_created_at_icon": {
     "message": "Created"
+  },
+  "detail_meta_saved_at_icon": {
+    "message": "Saved"
+  },
+  "detail_meta_last_opened_at_icon": {
+    "message": "Last opened"
   },
   "detail_meta_updated_at_icon": {
     "message": "Last edited"
