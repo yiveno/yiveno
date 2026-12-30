@@ -1068,15 +1068,23 @@ const understandingSkeletonShowExpired = computed(
                 >
                   <AppIcon name="undo" />
                 </AppIconButton>
-                <AppIconButton
+                <AppButton
                   type="button"
+                  variant="outlined"
+                  class="settings-personalization-ai-btn"
                   :disabled="!canTriggerOptimize"
+                  :aria-busy="aiActionBusy ? 'true' : undefined"
                   :title="optimizeButtonTitle"
                   :aria-label="optimizeButtonTitle"
                   @click="handleOptimizeClick"
                 >
-                  <AppIcon :name="aiActionIcon" />
-                </AppIconButton>
+                  <AppIcon :name="aiActionIcon" size="18px" />
+                  <span>{{
+                    aiActionBusy
+                      ? t('settings_personalization_ai_busy')
+                      : t('settings_personalization_ai_optimize')
+                  }}</span>
+                </AppButton>
               </AppButtonGroup>
             </div>
           </div>
@@ -1623,6 +1631,18 @@ const understandingSkeletonShowExpired = computed(
 
 .settings-personalization-ai-anchor--busy {
   --app-icon-animation: yiveno-spin var(--motion-duration-spin) var(--motion-easing-linear) infinite;
+}
+
+.settings-personalization-ai-btn {
+  min-height: 36px;
+  padding: 0 var(--space-sm);
+  font-size: var(--text-meta);
+  white-space: nowrap;
+  background: var(--surface-raised);
+}
+
+.settings-personalization-ai-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--on-surface) 6%, var(--surface-raised));
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -77,7 +77,7 @@ describe('selection-toolbar-chrome 同源契约', () => {
     expect(implSrc).toContain('SELECTION_TOOLBAR_ACTION_ICONS.note')
     expect(SELECTION_TOOLBAR_ACTION_ICONS).toEqual({
       save: 'bookmark_add',
-      find: 'format_quote',
+      find: 'search',
       note: 'edit_note'
     })
   })

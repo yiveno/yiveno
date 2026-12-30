@@ -11,6 +11,7 @@ import {
   watch
 } from 'vue'
 import { releaseFocusFromSubtree } from '@/ui/a11y-release-focus'
+import AppButton from '@/ui/AppButton.vue'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppInput from '@/ui/AppInput.vue'
@@ -2417,9 +2418,10 @@ onUnmounted(() => {
                       <AppIcon name="upload" size="22px" />
                     </AppMicroConfirm>
                   </AppIconButton>
-                  <AppIconButton
+                  <AppButton
                     v-if="showToolbarEdit"
                     type="button"
+                    variant="text"
                     class="vault-batch-enter-btn"
                     data-testid="vault-batch-enter"
                     :disabled="toolbarBrowseEditDisabled"
@@ -2427,8 +2429,9 @@ onUnmounted(() => {
                     :aria-label="t('vault_batch_enter_aria')"
                     @click="enterBatchMode"
                   >
-                    <AppIcon name="square_pen" size="22px" />
-                  </AppIconButton>
+                    <AppIcon name="list_checks" size="18px" />
+                    <span>{{ t('vault_batch_enter') }}</span>
+                  </AppButton>
                 </AppButtonGroup>
               </div>
             </template>
@@ -2787,8 +2790,8 @@ onUnmounted(() => {
  * 浏览工具行：搜索可收缩；操作组 shrink:0 占位恒定（展开/收起/有值零偏移）。
  */
 .vault-toolbar-browse {
-  /* 预留最多两枚 40 操作 icon + 组内 gap，搜框 max-width 不吃掉操作组 */
-  --vault-toolbar-browse-actions-reserve: calc(80px + var(--space-xs));
+  /* 预留浏览操作组（含带短文案批量编辑钮）宽，搜框 max-width 不吃掉操作组 */
+  --vault-toolbar-browse-actions-reserve: calc(168px + var(--space-xs));
 
   display: flex;
   flex-wrap: nowrap;
@@ -3005,7 +3008,14 @@ onUnmounted(() => {
   box-shadow: none;
 }
 
-/* 浏览组操作 icon：常态无描边，仅 accent 色（批 V5.1） */
+/* 浏览组操作：常态无描边，仅 accent 色（批 V5.1）；批量编辑为 icon+短文案 */
+.vault-batch-enter-btn {
+  --app-button-text-min-height: 40px;
+  --app-button-text-padding: 0 var(--space-xs);
+
+  white-space: nowrap;
+}
+
 .vault-batch-enter-btn,
 .vault-tree-expand-toggle {
   flex-shrink: 0;

@@ -785,10 +785,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
               </template>
             </AppFieldRow>
 
-            <!-- 无左栏 label：与按钮文案重复；右对齐外跳钮，不留空槽 -->
+            <!-- 无左栏 label：右对齐外跳钮，icon + 文案自明 -->
             <div class="settings-shortcuts-open-row">
-              <AppIconButton
+              <AppButton
                 type="button"
+                variant="outlined"
                 :disabled="openingShortcuts"
                 :aria-busy="openingShortcuts ? 'true' : undefined"
                 :title="
@@ -804,7 +805,12 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 @click="handleOpenShortcutsPage"
               >
                 <AppIcon name="open_in_new" size="18px" />
-              </AppIconButton>
+                <span>{{
+                  openingShortcuts
+                    ? t('settings_opening_shortcuts')
+                    : t('settings_open_shortcuts_action')
+                }}</span>
+              </AppButton>
             </div>
           </div>
         </section>
@@ -826,9 +832,10 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           class="settings-section-head__action-slot"
           :aria-hidden="!(accountSectionState === 'ready' && signedIn) ? 'true' : undefined"
         >
-          <AppIconButton
+          <AppButton
             v-if="accountSectionState === 'ready' && signedIn"
             type="button"
+            variant="outlined"
             class="settings-section-head__action"
             :title="
               openingSignOut || signingOut
@@ -845,7 +852,12 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
             @click="openSignOutDialog"
           >
             <AppIcon name="logout" size="18px" />
-          </AppIconButton>
+            <span>{{
+              openingSignOut || signingOut
+                ? t('settings_account_signing_out')
+                : t('settings_account_sign_out')
+            }}</span>
+          </AppButton>
         </div>
       </div>
 
@@ -1137,17 +1149,19 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                           <AppIcon name="edit_note" size="18px" />
                         </AppMicroConfirm>
                       </AppIconButton>
-                      <AppIconButton
+                      <AppButton
                         v-if="!device.isCurrent"
                         type="button"
+                        variant="outlined"
                         tone="danger"
                         :disabled="Boolean(accountDevicesBusyId)"
                         :title="t('settings_account_devices_revoke')"
                         :aria-label="t('settings_account_devices_revoke')"
                         @click="openRevokeDeviceDialog(device)"
                       >
-                        <AppIcon name="delete" size="18px" />
-                      </AppIconButton>
+                        <AppIcon name="logout" size="18px" />
+                        <span>{{ t('settings_account_devices_revoke') }}</span>
+                      </AppButton>
                     </AppButtonGroup>
                   </template>
                 </div>

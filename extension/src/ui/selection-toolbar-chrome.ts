@@ -9,7 +9,7 @@ import type { SelectionToolbarActionId } from '@/core/settings/selection-toolbar
 /** 与注入菜单 createIconActionButton 同源的动作图标。 */
 export const SELECTION_TOOLBAR_ACTION_ICONS: Record<SelectionToolbarActionId, AppIconName> = {
   save: 'bookmark_add',
-  find: 'format_quote',
+  find: 'search',
   note: 'edit_note'
 }
 

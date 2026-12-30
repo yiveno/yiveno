@@ -3,6 +3,7 @@
  * Side Panel 顶栏横幅栈（离线 / 登出 remap / 冷启动后释放）。
  * 从 SidePanel.vue 垂直抽出，零行为。
  */
+import AppButton from '@/ui/AppButton.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppLinearProgress from '@/ui/AppLinearProgress.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
@@ -83,9 +84,10 @@ function isBannerRendered(id: SidepanelBannerId): boolean {
               : t('sidepanel_sign_out_remap_flush_failed')
           }}
         </p>
-        <AppIconButton
+        <AppButton
           v-if="!signOutRemapNotice.flushOk"
           type="button"
+          variant="outlined"
           class="recall-website-connect-cta"
           :disabled="signOutRemapExportBusy"
           :aria-busy="signOutRemapExportBusy ? 'true' : undefined"
@@ -94,11 +96,20 @@ function isBannerRendered(id: SidepanelBannerId): boolean {
               ? t('settings_privacy_working')
               : t('sidepanel_sign_out_remap_export')
           "
-          :aria-label="t('sidepanel_sign_out_remap_export')"
+          :aria-label="
+            signOutRemapExportBusy
+              ? t('settings_privacy_working')
+              : t('sidepanel_sign_out_remap_export')
+          "
           @click="emit('exportAfterSignOutRemap')"
         >
           <AppIcon name="download" size="18px" />
-        </AppIconButton>
+          <span>{{
+            signOutRemapExportBusy
+              ? t('settings_privacy_working')
+              : t('sidepanel_sign_out_remap_export')
+          }}</span>
+        </AppButton>
       </section>
 
       <section

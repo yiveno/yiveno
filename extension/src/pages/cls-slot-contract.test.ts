@@ -252,15 +252,12 @@ describe('CLS 槽 · Settings DEF-03~09', () => {
     expect(vue).not.toMatch(/settings_voice_recall_open_hint[\s\S]{0,200}#extra-hint/)
   })
 
-  it('快捷键外跳行：无重复 label 空槽；纯 icon open_in_new + aria/title', () => {
+  it('快捷键外跳行：无重复 label 空槽；outlined open_in_new + 文案 + aria/title', () => {
     const vue = readSrc('settings/SettingsSectionPanels.vue')
     const css = readSrc('settings/settings-panel.css')
     expect(vue).not.toMatch(/AppFieldRow[^>]*settings_open_shortcuts/)
     expect(vue).toMatch(
-      /settings-shortcuts-open-row[\s\S]*?AppIconButton[\s\S]*?settings_open_shortcuts_action[\s\S]*?AppIcon name="open_in_new"/
-    )
-    expect(vue).not.toMatch(
-      /settings-shortcuts-open-row[\s\S]*\{\{\s*t\('settings_open_shortcuts_action'\)\s*\}\}/
+      /settings-shortcuts-open-row[\s\S]*?AppButton[\s\S]*?variant="outlined"[\s\S]*?settings_open_shortcuts_action[\s\S]*?AppIcon name="open_in_new"[\s\S]*?t\('settings_open_shortcuts_action'\)/
     )
     expect(css).toMatch(/\.settings-shortcuts-open-row\s*\{[\s\S]*?justify-content:\s*flex-end/)
   })
