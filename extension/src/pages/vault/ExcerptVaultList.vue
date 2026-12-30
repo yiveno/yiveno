@@ -626,6 +626,8 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
                   :body="row.excerpt ?? ''"
                   :page-url="row.sourceUrl"
                   :preview-object-url="row.kind === 'bookmark' ? previewObjectUrlFor(row.id) : null"
+                  :owner-id="row.kind === 'bookmark' ? row.ownerId : undefined"
+                  :memory-item-id="row.kind === 'bookmark' && !row.chromeOnly ? row.id : undefined"
                   :title-href="row.kind === 'bookmark' ? row.sourceUrl : undefined"
                   :domain="row.domain || row.sourceLabel || ''"
                   :formal-title="row.kind === 'text_excerpt' ? row.title : undefined"

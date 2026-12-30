@@ -63,5 +63,12 @@ describe('bookmark-og-preview-display 几何契约', () => {
     expect(composable).toMatch(/onUnmounted/)
     expect(composable).toMatch(/bookmarkOgPreviewStatusNeedsPoll/)
     expect(composable).toMatch(/BOOKMARK_OG_PREVIEW_POLL_INTERVAL_MS/)
+    expect(composable).toMatch(/ensureBookmarkOgPreviewEnqueue/)
+  })
+
+  it('平铺 TypeCard：传 ownerId+memoryItemId，无 previewObjectUrl 时可自加载 bkog', () => {
+    const list = readPage('ExcerptVaultList.vue')
+    expect(list).toMatch(/:owner-id="row\.kind === 'bookmark' \? row\.ownerId/)
+    expect(list).toMatch(/:memory-item-id="row\.kind === 'bookmark' && !row\.chromeOnly \? row\.id/)
   })
 })

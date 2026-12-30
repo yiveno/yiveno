@@ -502,6 +502,7 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
                 ? previewObjectUrlFor(row.memoryItemId)
                 : null
             "
+            :memory-owner-id="memoryOwnerId"
             @toggle-folder="toggleFolder"
             @open-bookmark="$emit('openBookmark', $event)"
             @toggle-detail-export-selection="$emit('toggleDetailExportSelection', $event)"

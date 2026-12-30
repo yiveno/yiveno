@@ -725,6 +725,11 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
   },
   {
     from: 'pages/vault/use-bookmark-og-preview-virtual-list.ts',
+    to: 'application/memory/bookmark-og-preview-enqueue-service',
+    tier: '随改动收敛'
+  },
+  {
+    from: 'pages/vault/use-bookmark-og-preview-virtual-list.ts',
     to: 'application/memory/load-bookmark-og-preview-display',
     tier: '随改动收敛'
   },
@@ -802,6 +807,11 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     from: 'ui/ImportUnboxRitual.vue',
     to: 'infrastructure/identity/device-session-service',
     tier: '随改动收敛'
+  },
+  {
+    from: 'ui/use-bookmark-og-preview-card.ts',
+    to: 'application/memory/bookmark-og-preview-enqueue-service',
+    tier: 'ui原语存量'
   },
   {
     from: 'ui/use-bookmark-og-preview-card.ts',

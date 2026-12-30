@@ -40,7 +40,9 @@ export function extractMetaNameFromHtml(html: string, name: string): string | un
 export function resolveOgImageUrlFromHtml(html: string, pageUrl: string): string | null {
   const raw =
     extractMetaPropertyFromHtml(html, OG_IMAGE_PROP) ??
-    extractMetaNameFromHtml(html, 'twitter:image')
+    extractMetaPropertyFromHtml(html, 'og:image:url') ??
+    extractMetaNameFromHtml(html, 'twitter:image') ??
+    extractMetaNameFromHtml(html, 'twitter:image:src')
   if (!raw) {
     return null
   }

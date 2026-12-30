@@ -3,6 +3,7 @@
  */
 import { onUnmounted, shallowRef, watch, type ComputedRef } from 'vue'
 
+import { ensureBookmarkOgPreviewEnqueue } from '@/application/memory/bookmark-og-preview-enqueue-service'
 import {
   BOOKMARK_OG_PREVIEW_MAX_ABSENT_POLLS,
   BOOKMARK_OG_PREVIEW_POLL_INTERVAL_MS,
@@ -104,6 +105,10 @@ export function useBookmarkOgPreviewVirtualList(options: {
         snap.status === 'absent' ? (absentAttemptsByItemId.get(key.memoryItemId) ?? 0) + 1 : 0
       if (snap.status === 'absent') {
         absentAttemptsByItemId.set(key.memoryItemId, absentAttempts)
+        // 首轮 absent：补入队（Reddit 等入库时 fetch 被拦 → 库内无 bkog）
+        if (absentAttempts === 1) {
+          ensureBookmarkOgPreviewEnqueue(key.ownerId, key.memoryItemId)
+        }
       } else {
         absentAttemptsByItemId.delete(key.memoryItemId)
       }

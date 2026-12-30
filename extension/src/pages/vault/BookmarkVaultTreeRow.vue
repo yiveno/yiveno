@@ -46,6 +46,8 @@ const props = withDefaults(
     highlightTerms?: readonly string[]
     /** bkog 预览 ObjectURL；无则 favicon 托盘 */
     previewObjectUrl?: string | null
+    /** Memory owner（无 previewObjectUrl 时 TypeCard 自加载 bkog） */
+    memoryOwnerId?: string | null
     /** 树 roving tabindex：当前焦点行 */
     treeTabIndex?: 0 | -1
   }>(),
@@ -331,6 +333,8 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
           mode="library"
           :page-url="row.url"
           :preview-object-url="previewObjectUrl"
+          :owner-id="memoryOwnerId ?? undefined"
+          :memory-item-id="row.kind === 'bookmark' ? (row.memoryItemId ?? undefined) : undefined"
           :title="bookmarkTitleDisplay"
           :title-href="row.url"
           :domain="bookmarkDomain"

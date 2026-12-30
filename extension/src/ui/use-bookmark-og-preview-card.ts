@@ -3,6 +3,7 @@
  */
 import { onUnmounted, ref, watch, type Ref } from 'vue'
 
+import { ensureBookmarkOgPreviewEnqueue } from '@/application/memory/bookmark-og-preview-enqueue-service'
 import {
   BOOKMARK_OG_PREVIEW_MAX_ABSENT_POLLS,
   BOOKMARK_OG_PREVIEW_POLL_INTERVAL_MS,
@@ -73,6 +74,9 @@ export function useBookmarkOgPreviewCard(options: {
 
       if (snap.status === 'absent') {
         absentAttempts += 1
+        if (absentAttempts === 1) {
+          ensureBookmarkOgPreviewEnqueue(ownerId, memoryItemId)
+        }
       } else {
         absentAttempts = 0
       }
