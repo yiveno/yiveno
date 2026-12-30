@@ -1749,14 +1749,14 @@ describe('纠错七 · bridge 出口 / 子体裁空保留 / Lyria / fit / 覆盖
     expect(memoryItemMatchesObjectType(lyria, 'song')).toBe(false)
     expect(detectObjectTypesFromText(lyria.clues.title ?? '')).not.toContain('song')
 
-    // R1b：无媒体实证时单 song tag 不过硬门；有听歌实证才过
+    // R1b+：pathname song/songs token = 媒体实证（与 summary 词面并集）；无 tag 亦认实证
     const qqBare = bookmark({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a7',
       title: 'QQ音乐 - 温柔',
       url: 'https://y.qq.com/n/ryqq/songDetail/001',
       tags: []
     })
-    expect(memoryItemMatchesObjectType(qqBare, 'song')).toBe(false)
+    expect(memoryItemMatchesObjectType(qqBare, 'song')).toBe(true)
     const qqTaggedOnly = bookmark({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a71',
       title: 'QQ音乐 - 温柔',
@@ -1764,7 +1764,7 @@ describe('纠错七 · bridge 出口 / 子体裁空保留 / Lyria / fit / 覆盖
       tags: ['song'],
       dirtySongTag: true
     })
-    expect(memoryItemMatchesObjectType(qqTaggedOnly, 'song')).toBe(false)
+    expect(memoryItemMatchesObjectType(qqTaggedOnly, 'song')).toBe(true)
     const qqTaggedWithEvidence = bookmark({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a72',
       title: 'QQ音乐 - 温柔',
