@@ -792,7 +792,7 @@ onBeforeUnmount(() => {
       />
     </header>
 
-    <div class="detail-reading">
+    <div class="detail-reading" :class="{ 'detail-reading--excerpt': showExcerptPageHeader }">
       <header class="detail-header">
         <!-- 摘录改版页头：大标题=摘录标题；删除居右；二级信息单行缺项不占位 -->
         <template v-if="showExcerptPageHeader">
@@ -1186,7 +1186,7 @@ onBeforeUnmount(() => {
 
       <article
         v-else-if="viewState === 'ready' && excerpt"
-        class="detail-article"
+        class="detail-article detail-article--excerpt"
         :class="{
           'detail-article--shredding': shredActive,
           'detail-content--returning': deleteReturning
@@ -1212,7 +1212,9 @@ onBeforeUnmount(() => {
               @click="excerptViewMode = 'formatted'"
               @keydown="onExcerptModeKeydown($event, 'formatted')"
             >
-              <AppIcon name="stacks" size="16px" />
+              <span class="detail-excerpt-mode__icon" aria-hidden="true">
+                <AppIcon name="stacks" size="16px" />
+              </span>
               {{ t('detail_excerpt_view_formatted') }}
             </button>
             <button
@@ -1224,7 +1226,9 @@ onBeforeUnmount(() => {
               @click="excerptViewMode = 'original'"
               @keydown="onExcerptModeKeydown($event, 'original')"
             >
-              <AppIcon name="format_quote" size="16px" />
+              <span class="detail-excerpt-mode__icon" aria-hidden="true">
+                <AppIcon name="format_quote" size="16px" />
+              </span>
               {{ t('detail_excerpt_view_original') }}
             </button>
           </div>
@@ -1891,5 +1895,146 @@ onBeforeUnmount(() => {
 .detail-header-meta .detail-extracted-badge:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+.detail-excerpt-mode__icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: currentColor;
+}
+
+/* 划重点详情暖纸色阶：页头操作、类型图标与云同步对齐重点本暖纸卡（书签详情不动） */
+.detail-reading--excerpt {
+  --app-icon-button-color: var(--highlight-paper-accent);
+  --app-icon-button-hover-color: var(--highlight-paper-accent-hover);
+  --app-icon-button-hover-bg: var(--highlight-paper-hover);
+  --app-icon-button-active-bg: var(--highlight-paper-selected-bg);
+  --app-icon-button-focus-ring: var(--highlight-paper-focus-ring);
+  --memory-type-icon-color: var(--highlight-paper-accent);
+  --cloud-sync-muted: var(--highlight-paper-meta-muted);
+  --cloud-sync-unsynced: var(--highlight-paper-accent);
+}
+
+.detail-reading--excerpt .detail-header-meta {
+  color: var(--highlight-paper-meta-muted);
+}
+
+.detail-reading--excerpt .detail-header-meta__item + .detail-header-meta__item::before {
+  color: var(--highlight-paper-meta-muted);
+}
+
+.detail-reading--excerpt .detail-header-meta__link,
+.detail-reading--excerpt .detail-header-meta .detail-extracted-badge {
+  color: var(--highlight-paper-accent);
+}
+
+.detail-reading--excerpt .detail-header-meta .detail-extracted-badge:focus-visible {
+  outline-color: var(--highlight-paper-focus-ring);
+}
+
+/* 划重点详情暖纸阅读卡：100% 复用 --highlight-paper-* token，与重点本暖纸卡一脉相承 */
+.detail-article--excerpt {
+  --detail-excerpt-rail-width: 3px;
+  --detail-excerpt-rail-indent: 14px;
+  --detail-excerpt-mode-pad: 3px;
+  --detail-excerpt-mode-btn-pad-x: 11px;
+  --detail-excerpt-mode-btn-radius: 6px;
+  --detail-note-bg-override: var(--highlight-paper-note-bg);
+  --detail-note-border-override: var(--highlight-paper-note-border);
+  --detail-note-muted-override: var(--highlight-paper-meta-muted);
+  --detail-note-accent-override: var(--highlight-paper-accent);
+  --detail-note-count-opacity: 1;
+  --detail-note-text-override: var(--highlight-paper-note-text);
+  --detail-note-line-override: color-mix(in srgb, var(--highlight-paper-rail) 38%, transparent);
+  --detail-note-control-border-override: var(--highlight-paper-control-border);
+  --detail-note-border-hover-override: var(--highlight-paper-border-hover);
+  --detail-note-focus-ring-override: var(--highlight-paper-focus-ring);
+  --ex-md-surface: var(--highlight-paper-note-bg);
+  --ex-md-border: var(--highlight-paper-note-border);
+  --ex-md-quote-border: var(--highlight-paper-rail);
+  --ex-md-quote-bg: var(--highlight-paper-note-bg);
+  --ex-md-quote-color: var(--highlight-paper-note-text);
+  --ex-md-marker-color: var(--highlight-paper-accent);
+  --ex-md-link-color: var(--highlight-paper-accent);
+  --ex-md-link-hover: var(--highlight-paper-accent-hover);
+
+  border-color: var(--highlight-paper-border);
+  background: var(--highlight-paper-bg);
+  box-shadow: var(--shadow-card-xs-soft);
+}
+
+.detail-article--excerpt .detail-context {
+  padding-left: var(--detail-excerpt-rail-indent);
+  color: var(--highlight-paper-meta-muted);
+}
+
+.detail-article--excerpt .detail-excerpt-mode {
+  padding: var(--detail-excerpt-mode-pad);
+  border: 1px solid var(--highlight-paper-note-border);
+  background: var(--highlight-paper-note-bg);
+}
+
+.detail-article--excerpt .detail-excerpt-mode__btn {
+  padding: 0 var(--detail-excerpt-mode-btn-pad-x);
+  border: 1px solid transparent;
+  border-radius: var(--detail-excerpt-mode-btn-radius);
+  color: var(--highlight-paper-meta-muted);
+}
+
+.detail-article--excerpt .detail-excerpt-mode__btn:hover {
+  color: var(--on-surface);
+}
+
+.detail-article--excerpt .detail-excerpt-mode__btn:focus-visible {
+  outline-color: var(--highlight-paper-focus-ring);
+}
+
+.detail-article--excerpt .detail-excerpt-mode__btn[aria-pressed='true'],
+.detail-article--excerpt .detail-excerpt-mode__btn.list-selection-item--selected {
+  border-color: var(--highlight-paper-border);
+  color: var(--on-surface);
+  background: var(--highlight-paper-bg);
+  box-shadow: var(--shadow-card-xs);
+}
+
+.detail-article--excerpt .detail-excerpt-mode__btn[aria-pressed='true'] .detail-excerpt-mode__icon,
+.detail-article--excerpt
+  .detail-excerpt-mode__btn.list-selection-item--selected
+  .detail-excerpt-mode__icon {
+  color: var(--highlight-paper-accent);
+}
+
+/* 3px 赭黄引文轨只及正文高，不包排版切换条、复制行与批注区 */
+.detail-article--excerpt .detail-excerpt-body {
+  position: relative;
+  padding-left: var(--detail-excerpt-rail-indent);
+}
+
+.detail-article--excerpt .detail-excerpt-body::before {
+  position: absolute;
+  top: var(--space-2xs);
+  bottom: var(--space-2xs);
+  left: 0;
+  width: var(--detail-excerpt-rail-width);
+  border-radius: var(--radius-full);
+  background: var(--highlight-paper-rail);
+  content: '';
+  pointer-events: none;
+}
+
+.detail-article--excerpt .detail-tag-chip {
+  border-color: var(--highlight-paper-note-border);
+  color: var(--highlight-paper-note-text);
+  background: var(--highlight-paper-note-bg);
+}
+
+.detail-article--excerpt .detail-tag-chip:hover {
+  border-color: var(--highlight-paper-border-hover);
+  color: var(--on-surface);
+}
+
+.detail-article--excerpt .detail-tag-chip:focus-visible {
+  outline-color: var(--highlight-paper-focus-ring);
 }
 </style>

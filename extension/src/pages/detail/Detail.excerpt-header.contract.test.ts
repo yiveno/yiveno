@@ -69,5 +69,18 @@ describe('Detail 摘录页头改版契约', () => {
     expect(bookmarkBlock).toContain('detail-meta-stack')
     expect(bookmarkBlock).toContain("t('type_label_bookmark')")
     expect(bookmarkBlock).not.toMatch(/detail-delete|handleDelete/)
+    expect(bookmarkBlock).not.toContain('detail-article--excerpt')
+  })
+
+  it('划重点详情采用暖纸色阶与正文 3px 赭黄引文轨（复用 --highlight-paper-*）', () => {
+    expect(vue).toContain('detail-reading--excerpt')
+    expect(vue).toContain('detail-article--excerpt')
+    expect(vue).toMatch(
+      /\.detail-article--excerpt\s*\{[\s\S]*?border-color:\s*var\(--highlight-paper-border\)[\s\S]*?background:\s*var\(--highlight-paper-bg\)/
+    )
+    expect(vue).toMatch(
+      /\.detail-article--excerpt\s+\.detail-excerpt-body::before\s*\{[\s\S]*?background:\s*var\(--highlight-paper-rail\)/
+    )
+    expect(vue).toMatch(/--detail-note-bg-override:\s*var\(--highlight-paper-note-bg\)/)
   })
 })

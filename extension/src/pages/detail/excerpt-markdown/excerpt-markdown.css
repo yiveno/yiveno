@@ -46,18 +46,20 @@
 .ex-md-pre {
   margin: 0 0 0.9em;
   padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--ex-md-border, transparent);
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
   font-size: var(--text-meta);
   line-height: var(--leading-relaxed);
   color: var(--on-surface);
-  background: var(--surface-2);
+  background: var(--ex-md-surface, var(--surface-2));
   overflow-x: auto;
   overscroll-behavior: contain;
 }
 
 .ex-md-pre code {
   padding: 0;
+  border: 0;
   font-family: inherit;
   font-size: inherit;
   background: transparent;
@@ -65,23 +67,31 @@
 
 .ex-md-code {
   padding: 0.1em 0.35em;
+  border: 1px solid var(--ex-md-border, transparent);
   border-radius: var(--radius-xs);
   font-family: var(--font-mono);
   font-size: 0.92em;
-  background: var(--surface-2);
+  background: var(--ex-md-surface, var(--surface-2));
 }
 
 .ex-md-quote {
   margin: 0 0 0.9em;
-  padding: 0.15em 0 0.15em var(--space-md);
-  border-left: 3px solid var(--border-strong);
-  color: var(--on-surface-muted);
+  padding: var(--space-xs) var(--space-sm);
+  border-left: 3px solid var(--ex-md-quote-border, var(--border-strong));
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  color: var(--ex-md-quote-color, var(--on-surface-muted));
+  background: var(--ex-md-quote-bg, transparent);
 }
 
 .ex-md-ul,
 .ex-md-ol {
   margin: 0 0 0.9em;
   padding-left: 1.4em;
+}
+
+.ex-md-ul li::marker,
+.ex-md-ol li::marker {
+  color: var(--ex-md-marker-color, inherit);
 }
 
 .ex-md-ul .ex-md-p,
@@ -92,7 +102,7 @@
 .ex-md-hr {
   margin: 1em 0;
   border: 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--ex-md-border, var(--border));
 }
 
 .ex-md-table-wrap {
@@ -110,23 +120,23 @@
 .ex-md-table th,
 .ex-md-table td {
   padding: var(--space-2xs) var(--space-sm);
-  border: 1px solid var(--border);
+  border: 1px solid var(--ex-md-border, var(--border));
   vertical-align: top;
 }
 
 .ex-md-table th {
   font-weight: var(--font-weight-semibold);
-  background: var(--surface-2);
+  background: var(--ex-md-surface, var(--surface-2));
 }
 
 .ex-md-link {
   text-decoration: underline;
-  color: var(--accent);
+  color: var(--ex-md-link-color, var(--accent));
   text-underline-offset: 2px;
 }
 
 .ex-md-link:hover {
-  color: var(--accent-hover);
+  color: var(--ex-md-link-hover, var(--accent-hover));
 }
 
 /* 远程图片：详情排版直接渲染 img；失败/不安全协议回退占位 */

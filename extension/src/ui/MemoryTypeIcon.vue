@@ -59,7 +59,7 @@ const iconName = computed(() => {
 }
 
 .memory-type-icon--accent {
-  color: var(--accent);
+  color: var(--memory-type-icon-color, var(--accent));
 }
 
 .memory-type-icon--muted {

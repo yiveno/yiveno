@@ -1473,7 +1473,7 @@ function foldAriaLabel(): string {
    * （约 offset+半径；space-sm=12 时半径 6，再加 meta 行居中 offset）。
    */
   --detail-note-line-span-below: calc(var(--space-md) + var(--detail-note-line-top));
-  --detail-note-surface: var(--surface-raised);
+  --detail-note-surface: var(--detail-note-bg-override, var(--surface-raised));
 
   /* 动画局部时长（私有档；勿升全局 motion.css） */
   --detail-note-enter-dur: 240ms;
@@ -1514,6 +1514,7 @@ function foldAriaLabel(): string {
   min-height: 0;
   max-height: var(--detail-note-cap, 100vh);
   padding: var(--space-md);
+  border: 1px solid var(--detail-note-border-override, transparent);
   border-radius: var(--radius-lg);
   background: var(--detail-note-surface);
   overflow: hidden;
@@ -1550,13 +1551,14 @@ function foldAriaLabel(): string {
   margin: 0;
   font-size: var(--text-caption);
   font-weight: var(--font-weight-semibold);
-  color: var(--on-surface-muted);
+  color: var(--detail-note-muted-override, var(--on-surface-muted));
 }
 
 .detail-note-count {
   margin-inline-start: var(--space-2xs);
-  font-weight: 500;
-  opacity: 0.7;
+  font-weight: var(--font-weight-semibold);
+  color: var(--detail-note-accent-override, inherit);
+  opacity: var(--detail-note-count-opacity, 0.7);
 }
 
 .detail-note-head-actions {
@@ -1583,7 +1585,7 @@ function foldAriaLabel(): string {
   font-size: var(--text-meta);
   line-height: var(--leading-relaxed);
   text-align: start;
-  color: var(--on-surface-muted);
+  color: var(--detail-note-muted-override, var(--on-surface-muted));
   background: transparent;
 }
 
@@ -1646,7 +1648,7 @@ function foldAriaLabel(): string {
   line-height: var(--leading-snug);
   text-align: end;
   white-space: nowrap;
-  color: var(--on-surface-muted);
+  color: var(--detail-note-muted-override, var(--on-surface-muted));
   cursor: default;
   transition: opacity var(--detail-note-dur) var(--detail-note-ease);
 }
@@ -1662,7 +1664,7 @@ function foldAriaLabel(): string {
   min-height: calc(var(--text-caption) * var(--leading-snug));
   font-size: var(--text-caption);
   line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
+  color: var(--detail-note-muted-override, var(--on-surface-muted));
   opacity: 0.65;
   overflow: hidden;
 }
@@ -1692,7 +1694,7 @@ function foldAriaLabel(): string {
   bottom: calc(-1 * var(--detail-note-line-span-below));
   left: 50%;
   width: var(--detail-note-line);
-  background: var(--border);
+  background: var(--detail-note-line-override, var(--border));
   transform: translateX(-50%) scaleY(var(--rail-scale, 1));
   transform-origin: top center;
   transition: transform var(--rail-dur, var(--detail-note-enter-dur)) var(--detail-note-ease);
@@ -1724,7 +1726,7 @@ function foldAriaLabel(): string {
   width: var(--detail-note-dot-size);
   height: var(--detail-note-dot-size);
   margin-block-start: var(--detail-note-dot-offset);
-  border: var(--detail-note-line) solid var(--accent);
+  border: var(--detail-note-line) solid var(--detail-note-accent-override, var(--accent));
   border-radius: 50%;
 
   /* 空心用容器底色遮竖线；禁止 transparent；遮罩仅圆盘本身 */
@@ -1734,7 +1736,7 @@ function foldAriaLabel(): string {
 }
 
 .detail-note-dot--latest {
-  background: var(--accent);
+  background: var(--detail-note-accent-override, var(--accent));
 }
 
 .detail-note-dot--skeleton {
@@ -1817,9 +1819,9 @@ function foldAriaLabel(): string {
 .detail-note-inline-textarea {
   --app-textarea-padding: 0;
   --app-textarea-padding-right: 28px;
-  --app-textarea-border: 1px solid var(--border-control);
-  --app-textarea-border-hover: var(--border-strong);
-  --app-textarea-focus-border: var(--focus-ring);
+  --app-textarea-border: 1px solid var(--detail-note-control-border-override, var(--border-control));
+  --app-textarea-border-hover: var(--detail-note-border-hover-override, var(--border-strong));
+  --app-textarea-focus-border: var(--detail-note-focus-ring-override, var(--focus-ring));
   --app-textarea-radius: var(--radius-xs);
   --app-textarea-max-height: calc(var(--text-body) * var(--leading-relaxed) * 8);
   --app-textarea-overflow-y: auto;
@@ -1885,6 +1887,7 @@ function foldAriaLabel(): string {
   font-size: var(--text-body);
   line-height: var(--leading-relaxed);
   white-space: pre-wrap;
+  color: var(--detail-note-text-override, var(--on-surface));
   transition: opacity var(--detail-note-dur) var(--detail-note-ease);
   overflow: hidden;
   overflow-wrap: anywhere;
@@ -1903,14 +1906,14 @@ function foldAriaLabel(): string {
   border-radius: var(--radius-xs);
   font: inherit;
   text-align: start;
-  color: inherit;
+  color: var(--detail-note-text-override, inherit);
   background: transparent;
   cursor: text;
   appearance: none;
 }
 
 .detail-note-body--editable:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--detail-note-focus-ring-override, var(--accent));
   outline-offset: 2px;
 }
 
@@ -2073,11 +2076,19 @@ function foldAriaLabel(): string {
 
 @keyframes detail-note-ink-flash {
   0% {
-    background-color: color-mix(in srgb, var(--accent) 18%, transparent);
+    background-color: color-mix(
+      in srgb,
+      var(--detail-note-accent-override, var(--accent)) 18%,
+      transparent
+    );
   }
 
   55% {
-    background-color: color-mix(in srgb, var(--accent) 10%, transparent);
+    background-color: color-mix(
+      in srgb,
+      var(--detail-note-accent-override, var(--accent)) 10%,
+      transparent
+    );
   }
 
   100% {

@@ -50,8 +50,8 @@ withDefaults(
   border-radius: var(--radius);
   font: inherit;
 
-  /* 常态吃 accent；随 Appearance 强调色预设切换（批 V6） */
-  color: var(--accent);
+  /* 常态吃 accent；随 Appearance 强调色预设切换（批 V6），支持宿主经 --app-icon-button-* 覆写 */
+  color: var(--app-icon-button-color, var(--accent));
   background: transparent;
   cursor: pointer;
   transition:
@@ -67,25 +67,23 @@ withDefaults(
 }
 
 .app-icon-button:hover:not(:disabled) {
-  color: var(--accent-hover);
-  background: color-mix(
-    in srgb,
-    var(--accent) calc(var(--state-hover-opacity) * 100%),
-    transparent
+  color: var(--app-icon-button-hover-color, var(--accent-hover));
+  background: var(
+    --app-icon-button-hover-bg,
+    color-mix(in srgb, var(--accent) calc(var(--state-hover-opacity) * 100%), transparent)
   );
 }
 
 .app-icon-button:active:not(:disabled) {
-  color: var(--accent-hover);
-  background: color-mix(
-    in srgb,
-    var(--accent) calc(var(--state-pressed-opacity) * 100%),
-    transparent
+  color: var(--app-icon-button-hover-color, var(--accent-hover));
+  background: var(
+    --app-icon-button-active-bg,
+    color-mix(in srgb, var(--accent) calc(var(--state-pressed-opacity) * 100%), transparent)
   );
 }
 
 .app-icon-button:focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: 2px solid var(--app-icon-button-focus-ring, var(--focus-ring));
   outline-offset: 2px;
 }
 
