@@ -111,12 +111,6 @@ export function isObjectTypeHedged(
   return map[type] === 'hedge' || map[normalizeRecallText(type)] === 'hedge'
 }
 
-/** 当前 typeAnchor（或唯一 objectType）是否对冲。 */
-export function isTypeAnchorHedged(parsed: ParsedRecallClue): boolean {
-  const anchor = parsed.typeAnchor ?? parsed.objectTypes?.[0]
-  return isObjectTypeHedged(parsed, anchor)
-}
-
 /**
  * 规则路径：对冲词面 → 给已填槽打 hedge（与 LLM 整句对冲同口径）。
  * 无对冲表面 → 原样；不发明 firm；已有 certainty 时只补缺槽。

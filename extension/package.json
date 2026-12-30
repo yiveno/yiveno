@@ -64,6 +64,7 @@
     "@types/node": "^24.19.4",
     "@vitejs/plugin-basic-ssl": "^2.3.0",
     "@vitejs/plugin-vue": "^6.1.1",
+    "@vue/test-utils": "^2.6.0",
     "@vue/tsconfig": "^0.9.1",
     "fake-indexeddb": "^6.2.8",
     "happy-dom": "^21.0.4",

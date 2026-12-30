@@ -7,14 +7,6 @@
  * - 失败态严禁散花，仅显示红叉 1.5s。
  */
 
-/** 操作反馈提示集合五层定义。 */
-export type OperationFeedbackTier =
-  | 'micro_confirm' // L1：纯本地极快常规操作（收藏 / 置顶 / 重命名 / 批注 / 即时设置）
-  | 'confetti' // L2：复制类（全站复制成功）与低频正向节点（首次保存 / 导入完成 / 导出完成 / 里程碑条数）
-  | 'in_progress' // L3：耗时可感知异步过程（加载 / 刷新 / 解析 / 云同步）
-  | 'ritual' // L4：高权重交付或不可逆收尾（包裹导出 / 拆箱导入 / 碎纸删除）
-  | 'error' // L5：本地瞬时失败红叉 1.5s 或持久错误归因（字段错 / 横幅 / Toast）
-
 export type MicroConfirmState = 'idle' | 'success' | 'error'
 export type MicroConfirmOutcome = 'success' | 'error'
 

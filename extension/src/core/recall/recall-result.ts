@@ -23,14 +23,7 @@ import type { RecallRerankStatus } from '@/core/recall/adjudicate/llm-adjudicate
 import type { RecallMatchEvidence } from '@/core/recall/recall-match-evidence'
 import type { SaneFusionMeta } from '@/core/recall/sane/sane-types'
 
-export type {
-  RecallDimensionGaps,
-  RecallFieldHitKind,
-  RecallFieldTermHit,
-  RecallMatchEvidence,
-  RecallTimeEvidence,
-  RecallTimeMatchSource
-} from '@/core/recall/recall-match-evidence'
+export type { RecallMatchEvidence } from '@/core/recall/recall-match-evidence'
 
 /**
  * 命题出处（随 RecallMatch 走；设计稿 §1.1 + 本批扩展）。

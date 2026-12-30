@@ -5,11 +5,7 @@
  */
 
 import type { Env } from '../../types/env'
-import {
-  readPeriodUsageCount,
-  resolveQuotaPeriodBinding,
-  utcYearMonth
-} from './quota-billing-cycle'
+import { readPeriodUsageCount, resolveQuotaPeriodBinding } from './quota-billing-cycle'
 
 /** Free：每日 extract 调用上限。 */
 export const AI_EXTRACT_FREE_DAILY_CAP = 5
@@ -183,10 +179,4 @@ export async function commitExtractQuota(
     dailyUsed: nextDailyUsed,
     dailyRemaining: Math.max(0, peeked.dailyLimit - nextDailyUsed)
   }
-}
-
-/** 单测：当前自然月旧键形。 */
-export function buildExtractLegacyCalendarKeyForTests(userId: string, date = new Date()): string {
-  const ym = utcYearMonth(date) ?? '1970-01'
-  return `extract_ai:${userId}:m:${ym}`
 }

@@ -32,6 +32,7 @@ export const OMNIBOX_IDLE_DEFAULT_DESCRIPTION = 'Yiveno' as const
 /**
  * @deprecated idle default 已改为品牌字常量；保留导出避免 watch 半截图 / 旧 listener 引用时 MISSING_EXPORT 卡死产包。
  * 参数保留仅为兼容旧签名，忽略。
+ * @lintignore 有意保留导出（watch 半截图安全阀），非死代码
  */
 export function formatOmniboxDefaultSuggestionDescription(
   _openRecallShortcut?: string | null,

@@ -53,8 +53,6 @@ import type {
   ListMemoryItemsMessage,
   SearchVaultItemsMessage,
   GetMemoryItemMessage,
-  GetPagePreviewMessage,
-  GetRegionPreviewMessage,
   DeleteMemoryItemMessage,
   UpdateMemoryTitleMessage,
   CompleteManualExcerptTitleMessage,
@@ -547,22 +545,6 @@ export async function exportDetailExport(
   payload: ExportDetailExportMessage['payload']
 ): Promise<MemoryBackgroundResponse> {
   return callBackground('EXPORT_DETAIL_EXPORT', payload) as Promise<MemoryBackgroundResponse>
-}
-
-/**
- * @deprecated 改用 callBackground('GET_PAGE_PREVIEW', …) 悬停浮层：取本机页面预览（回传 data URL；消息通道 JSON 序列化）。 */
-export async function getPagePreview(
-  payload: GetPagePreviewMessage['payload']
-): Promise<MemoryBackgroundResponse> {
-  return callBackground('GET_PAGE_PREVIEW', payload) as Promise<MemoryBackgroundResponse>
-}
-
-/**
- * @deprecated 改用 callBackground('GET_REGION_PREVIEW', …) Vault 悬浮详情：按 memoryItemId 取本机框选裁剪 JPEG（回传 data URL）。 */
-export async function getRegionPreview(
-  payload: GetRegionPreviewMessage['payload']
-): Promise<MemoryBackgroundResponse> {
-  return callBackground('GET_REGION_PREVIEW', payload) as Promise<MemoryBackgroundResponse>
 }
 
 /**
