@@ -24,6 +24,12 @@ export const OMNIBOX_SUGGEST_LIMIT = 6
 export const OMNIBOX_MEMORY_SUGGEST_LIMIT = OMNIBOX_SUGGEST_LIMIT - 1
 
 /**
+ * 无命中 / 空输入 / 注册初值时的 idle default 描述。
+ * Chrome `omnibox.setDefaultSuggestion` **拒绝空 description**；用品牌字占位，**禁止** Tip 教程式文案。
+ */
+export const OMNIBOX_IDLE_DEFAULT_DESCRIPTION = 'Yiveno' as const
+
+/**
  * Omnibox default 行友情提示（平台强制 C 位；非 CTA）。
  * 有真实快捷键才括号展示，禁止写死 manifest 建议键。
  * 保留导出：避免 watch 半截图 / 旧 listener 引用时 MISSING_EXPORT 卡死产包。

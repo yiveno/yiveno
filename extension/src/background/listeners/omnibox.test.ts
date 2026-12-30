@@ -52,6 +52,7 @@ import {
   registerOmniboxListeners,
   resetOmniboxListenersForTests
 } from '@/background/listeners/omnibox'
+import { OMNIBOX_IDLE_DEFAULT_DESCRIPTION } from '@/core/recall/omnibox-suggest'
 
 const BOOKMARK_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 
@@ -140,14 +141,16 @@ describe('omnibox listeners', () => {
     })
   })
 
-  it('registerOmniboxListeners 只注册一次；default 空（无 Tip）', () => {
+  it('registerOmniboxListeners 只注册一次；idle default = 品牌字（无 Tip）', () => {
     registerOmniboxListeners()
     registerOmniboxListeners()
 
     expect(onInputChangedAddListener).toHaveBeenCalledTimes(1)
     expect(onInputEnteredAddListener).toHaveBeenCalledTimes(1)
     expect(setDefaultSuggestion).toHaveBeenCalledTimes(1)
-    expect(setDefaultSuggestion).toHaveBeenCalledWith({ description: '' })
+    expect(setDefaultSuggestion).toHaveBeenCalledWith({
+      description: OMNIBOX_IDLE_DEFAULT_DESCRIPTION
+    })
   })
 
   it('无命中 CTA 使用 commands.getAll 真实快捷键；未绑定则省略', async () => {
@@ -172,7 +175,9 @@ describe('omnibox listeners', () => {
     const rows = suggest.mock.calls[0]?.[0] as chrome.omnibox.SuggestResult[]
     expect(rows).toHaveLength(1)
     expect(rows[0]?.description).toContain('Ctrl+Shift+Y')
-    expect(setDefaultSuggestion).toHaveBeenCalledWith({ description: '' })
+    expect(setDefaultSuggestion).toHaveBeenCalledWith({
+      description: OMNIBOX_IDLE_DEFAULT_DESCRIPTION
+    })
 
     resetOmniboxListenersForTests()
     setDefaultSuggestion.mockClear()

@@ -11,6 +11,7 @@ import {
   buildOmniboxHandoffContent,
   escapeOmniboxXml,
   formatOmniboxNoMatchSuggestionDescription,
+  OMNIBOX_IDLE_DEFAULT_DESCRIPTION,
   recallResultToOmniboxSuggests,
   tryParseOmniboxHandoffClue
 } from '@/core/recall/omnibox-suggest'
@@ -85,9 +86,14 @@ async function getNoMatchSuggestionDescription(): Promise<string> {
   return escapeOmniboxXml(formatOmniboxNoMatchSuggestionDescription(shortcut, t))
 }
 
-/** 清空 default 行（平台强制 C 位；禁再填 Tip 教程式文案）。 */
-function clearOmniboxDefaultSuggestion(): void {
-  void chrome.omnibox.setDefaultSuggestion({ description: '' })
+/**
+ * 复位 idle default 行（平台强制 C 位；禁 Tip 教程式文案）。
+ * Chrome 拒空 `description` → 品牌字占位 {@link OMNIBOX_IDLE_DEFAULT_DESCRIPTION}。
+ */
+function resetOmniboxIdleDefaultSuggestion(): void {
+  void chrome.omnibox.setDefaultSuggestion({
+    description: OMNIBOX_IDLE_DEFAULT_DESCRIPTION
+  })
 }
 
 /**
@@ -148,7 +154,7 @@ async function recordOpenBestEffort(memoryItemId: string | null | undefined): Pr
  * 新键入会换新的 suggest 回调；过期请求用 requestId 丢弃，勿再抢先清空。
  *
  * **有命中：** 首条 Memory 升到 default 描述（直接出结果；回车仍为线索字面 → Top Pick）；
- * 其余 Memory + 末行换赛道 CTA 进 `suggest`。**无命中：** default 空 + 可点无命中 CTA。
+ * 其余 Memory + 末行换赛道 CTA 进 `suggest`。**无命中：** idle default（品牌字）+ 可点无命中 CTA。
  */
 async function handleOmniboxInputChanged(
   requestId: number,
@@ -162,7 +168,7 @@ async function handleOmniboxInputChanged(
 
   if (!clue) {
     lastOmniboxLookup = null
-    clearOmniboxDefaultSuggestion()
+    resetOmniboxIdleDefaultSuggestion()
     suggest([])
     return
   }
@@ -208,8 +214,8 @@ async function handleOmniboxInputChanged(
     locale: getUILanguage()
   })
   if (suggests.length === 0) {
-    // default 空（非 Tip）；可点 SuggestResult = 无命中 CTA → handoff；content ≠ 输入字面。
-    clearOmniboxDefaultSuggestion()
+    // idle default（非 Tip）；可点 SuggestResult = 无命中 CTA → handoff；content ≠ 输入字面。
+    resetOmniboxIdleDefaultSuggestion()
     suggest([
       {
         content: buildOmniboxHandoffContent(clue),
@@ -221,8 +227,9 @@ async function handleOmniboxInputChanged(
 
   // 首条升 default；其余（含末行换赛道 CTA）进 suggest
   const [first, ...rest] = suggests
+  const defaultDescription = first?.description?.trim() || OMNIBOX_IDLE_DEFAULT_DESCRIPTION
   void chrome.omnibox.setDefaultSuggestion({
-    description: first?.description ?? ''
+    description: defaultDescription
   })
   suggest(rest)
 }
@@ -313,7 +320,7 @@ export function registerOmniboxListeners(): void {
   }
   listenersRegistered = true
 
-  clearOmniboxDefaultSuggestion()
+  resetOmniboxIdleDefaultSuggestion()
 
   chrome.omnibox.onInputChanged.addListener((text, suggest) => {
     const requestId = beginOmniboxInputChangedRequest()
@@ -328,7 +335,7 @@ export function registerOmniboxListeners(): void {
         suggest([])
         return
       }
-      clearOmniboxDefaultSuggestion()
+      resetOmniboxIdleDefaultSuggestion()
       suggest([
         {
           content: buildOmniboxHandoffContent(clue),

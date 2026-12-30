@@ -11,6 +11,7 @@ import {
   formatOmniboxNoMatchSuggestionDescription,
   formatOmniboxPrimaryMatch,
   getOmniboxTypePrefix,
+  OMNIBOX_IDLE_DEFAULT_DESCRIPTION,
   OMNIBOX_MEMORY_SUGGEST_LIMIT,
   OMNIBOX_SUGGEST_LIMIT,
   formatOmniboxSwitchTrackSuggestionDescription,
@@ -32,6 +33,10 @@ const detailPageUrl = 'chrome-extension://abcdefghijklmnopqrstuvwxyzabcdef/detai
 const suggestOptions = { detailPageUrl, translate: testTranslateEn }
 
 describe('omnibox-suggest', () => {
+  it('idle default description 非空（Chrome 拒空串）', () => {
+    expect(OMNIBOX_IDLE_DEFAULT_DESCRIPTION.trim().length).toBeGreaterThan(0)
+  })
+
   it('handoff content 编解码往返且 ≠ 线索字面', () => {
     const content = buildOmniboxHandoffContent('jh & space')
     expect(content).not.toBe('jh & space')
