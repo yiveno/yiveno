@@ -1,5 +1,5 @@
 /**
- * Detail 书签 ready 契约：渲染块、进页不记 open、点开原页才记、附注共用。
+ * Detail 书签 ready 契约：方案 A 青玉档案骨架 + 主按钮前移、进页不记 open、点开原页才记、附注共用。
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -19,19 +19,48 @@ describe('Detail 书签 ready 契约', () => {
     )
   })
 
-  it('书签 ready：标题/类型/域名/时间/索引明示/附注/打开原页；无删除', () => {
+  it('书签 ready：外置青玉页头（无图 Favicon / 域名 / 时间 / 文件夹路径）+ 通栏 OG 图 + 摘要/索引 + 前移主按钮 + 批注 + 卡外同站收藏；无删除', () => {
+    expect(vue).toContain('showBookmarkPageHeader')
+    expect(vue).toContain('detail-reading--bookmark')
+    expect(vue).toContain('detail-bookmark-favicon')
+    expect(vue).toContain('detail-bookmark-folder')
+    expect(vue).toContain('detail-bookmark-og')
+    expect(vue).toContain('detail-bookmark-summary')
+    expect(vue).toContain('detail-bookmark-related')
     expect(vue).toMatch(/viewState === 'ready' && bookmark/)
     expect(vue).toContain("t('type_label_bookmark')")
     expect(vue).toContain("t('detail_bookmark_index_only')")
     expect(vue).toContain("t('detail_open_bookmark')")
+    expect(vue).toContain("t('detail_bookmark_copy_link')")
     expect(vue).toContain('openBookmarkOriginal')
-    // 书签 ready 块内不得出现删除钮（摘录 article 可能跨行写 v-else-if，按整块 </article> 截）
-    const bookmarkBlock = vue.match(
-      /<article v-else-if="viewState === 'ready' && bookmark"[\s\S]*?<\/article>/
+
+    const bookmarkTemplate = vue.match(
+      /<template v-else-if="viewState === 'ready' && bookmark">[\s\S]*?<\/template>/
     )
-    expect(bookmarkBlock?.[0]).toBeTruthy()
-    expect(bookmarkBlock?.[0]).not.toMatch(/detail-delete|handleDelete|detail_delete/)
-    expect(bookmarkBlock?.[0]).not.toMatch(/detail_copy_original|excerptViewMode/)
+    expect(bookmarkTemplate?.[0]).toBeTruthy()
+    const block = bookmarkTemplate![0]
+    // 书签 ready 块内不得出现删除钮
+    expect(block).not.toMatch(/detail-delete|handleDelete|detail_delete/)
+    expect(block).not.toMatch(/detail_copy_original|excerptViewMode/)
+    // 主按钮前移：位于摘要/索引提示之后、批注时间轴之前
+    expect(block).toMatch(
+      /detail-bookmark-summary[\s\S]*?detail-bookmark-index-only[\s\S]*?detail-actions--bookmark-primary[\s\S]*?detail_open_bookmark[\s\S]*?<DetailNoteTimeline/
+    )
+    // 同站其他收藏在青玉主卡 </article> 之外，且包含头栏域名计数、行尾日期与右箭头
+    expect(block).toMatch(/<\/article>[\s\S]*?class="detail-bookmark-related"/)
+    expect(block).toContain('detail-bookmark-related__meta')
+    expect(block).toContain('detail-bookmark-related__date')
+    expect(block).toContain('detail-bookmark-related__arrow')
+    // 防复发：同站附栏用 flex 列 + 全链路 min-width: 0，避免无约束 grid 被长标题撑出右界
+    expect(vue).toMatch(
+      /\.detail-bookmark-related\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*min-width:\s*0/
+    )
+    expect(vue).toMatch(
+      /\.detail-bookmark-related__list\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*min-width:\s*0/
+    )
+    expect(vue).toMatch(
+      /\.detail-bookmark-related__item-title\s*\{[^}]*flex:\s*1\s+1\s+0;[^}]*text-overflow:\s*ellipsis/
+    )
   })
 
   it('附注绑当前 item（摘录与书签共用 DetailNoteTimeline）', () => {
@@ -69,25 +98,29 @@ describe('Detail 书签 ready 契约', () => {
     )
   })
 
-  it('骨架 bookmark 壳镜像 ready：索引明示槽 + 附注区 + 主按钮', () => {
+  it('骨架 bookmark 壳镜像 ready：索引明示槽 + 前移主动作条 + 附注区（不猜 OG 图）', () => {
     expect(vue).toMatch(
-      /detailSkeletonKind === 'bookmark'[\s\S]*?detail_bookmark_index_only[\s\S]*?detail-note[\s\S]*?detail_open_bookmark/
+      /detailSkeletonKind === 'bookmark'[\s\S]*?detail_bookmark_index_only[\s\S]*?detail-actions--bookmark-primary[\s\S]*?detail_open_bookmark[\s\S]*?detail-note/
     )
     expect(vue).toMatch(
       /detailSkeletonKind === 'bookmark'[\s\S]*?detail_note_add_aria[\s\S]*?disabled/
     )
-  })
-
-  it('行为痕迹进 detail-meta；无独立槽行、无 --slot', () => {
-    expect(vue).not.toContain('detail-bookmark-open-trace--slot')
-    // ready：痕迹在 detail-meta 内与类型/域名/时间同行
-    expect(vue).toMatch(
-      /viewState === 'ready' && bookmark[\s\S]*?class="detail-meta"[\s\S]*?v-if="bookmarkOpenTraceLabel"[\s\S]*?detail-bookmark-open-trace/
-    )
-    // 书签骨架块（摘录 loading 不再挂假 article）：无痕迹槽；附注后直接 actions
     const skeletonBlock = vue.match(/detailSkeletonKind === 'bookmark'[\s\S]*?<\/article>/)?.[0]
     expect(skeletonBlock).toBeTruthy()
+    expect(skeletonBlock).not.toContain('detail-bookmark-og')
     expect(skeletonBlock).not.toContain('detail-bookmark-open-trace')
-    expect(skeletonBlock).toMatch(/detail-note[\s\S]*?<\/section>\s*<div class="detail-actions"/)
+  })
+
+  it('行为痕迹与两个时间进页头 detail-header-meta（对齐重点详情 calendar_plus / history icon）；无独立槽行', () => {
+    expect(vue).not.toContain('detail-bookmark-open-trace--slot')
+    expect(vue).toContain("t('detail_meta_saved_at_icon')")
+    expect(vue).toContain("t('detail_meta_last_opened_at_icon')")
+    expect(vue).toMatch(
+      /showBookmarkPageHeader[\s\S]*?data-testid="detail-bookmark-meta-saved-at"[\s\S]*?name="calendar_plus"[\s\S]*?data-testid="detail-bookmark-meta-last-opened-at"[\s\S]*?name="history"/
+    )
+    // ready：打开次数痕迹在书签页头 detail-header-meta 内与两个时间/域名同行
+    expect(vue).toMatch(
+      /showBookmarkPageHeader[\s\S]*?class="detail-header-meta"[\s\S]*?v-if="bookmarkOpenTraceLabel"[\s\S]*?detail-bookmark-open-trace/
+    )
   })
 })

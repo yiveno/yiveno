@@ -120,7 +120,6 @@ export function useSidePanelPage() {
     resetComposerSessionFields: composer.resetComposerSessionFields,
     dismissFirstDataEncouragement: coldStart.dismissFirstDataEncouragement,
     probeMemoryVault: coldStart.probeMemoryVault,
-    showToastSuccess,
     autoSubmitPrefillClueBox
   })
   commitSendTurnBox.current = recall.commitSendTurn

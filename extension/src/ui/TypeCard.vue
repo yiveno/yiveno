@@ -2,6 +2,8 @@
 /**
  * 类型卡唯一入口：2 类型 × 2 模式（library / recall）。
  */
+import '@/ui/type-card-form.css'
+
 import type { MemoryCloudSyncVisualState } from '@/core/memory/memory-cloud-sync-visual'
 import TypeCardBookmarkDocument from '@/ui/TypeCardBookmarkDocument.vue'
 import TypeCardHighlightQuote from '@/ui/TypeCardHighlightQuote.vue'

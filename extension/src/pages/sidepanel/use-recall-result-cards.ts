@@ -4,7 +4,7 @@
  * 纯派生见 recall-result-card-helpers.ts。
  */
 
-import { computed, nextTick, type ComputedRef, type Ref, ref } from 'vue'
+import { nextTick, type ComputedRef, type Ref, ref } from 'vue'
 
 import { RECALL_RESULT_PAGE_SIZE } from '@/core/recall/build-recall-result'
 import {
@@ -23,7 +23,6 @@ import {
   recordOpenConfirmOutcomePairLazy
 } from '@/pages/sidepanel/recall-outcome-lazy'
 import {
-  deleteMemoryItem,
   navigateActiveTab,
   portraitPromoteOnConfirm,
   portraitRefuteOnDismiss,
@@ -33,7 +32,6 @@ import {
 import { markFirstRecallOpenDone } from '@/infrastructure/storage/first-recall-onboarding-storage'
 import { t } from '@/infrastructure/i18n/t'
 import type { createRecallTelemetryRecorder } from '@/infrastructure/analytics/recall-telemetry-recorder'
-import type { RecallCardModel } from '@/pages/sidepanel/RecallResultCard.vue'
 import type { ConversationTurn, AssistantTurn } from '@/pages/sidepanel/recall-conversation-types'
 import {
   formatRankedReplyText,
@@ -51,7 +49,6 @@ export type UseRecallResultCardsOptions = {
   recallTelemetry: ReturnType<typeof createRecallTelemetryRecorder>
   finalizeOpenDwell: () => void
   nextTurnId: () => string
-  showToastSuccess?: (message: string) => void
 }
 
 export type UseRecallResultCardsResult = {
@@ -78,15 +75,6 @@ export type UseRecallResultCardsResult = {
     openInNewTab?: boolean,
     rank?: number
   ) => void
-  deleteConfirmOpen: ComputedRef<boolean>
-  deleteConfirmLoading: Ref<boolean>
-  deleteConfirmError: Ref<string>
-  deleteConfirmTitle: ComputedRef<string>
-  deleteConfirmBody: ComputedRef<string>
-  deleteConfirmLabel: ComputedRef<string>
-  handleCardRequestDelete: (card: RecallCardModel) => void
-  closeCardDeleteConfirm: () => void
-  confirmCardDelete: () => Promise<void>
 }
 
 /** Side Panel 结果卡交互（须 shell 响应式态）。 */
@@ -103,140 +91,11 @@ export function useRecallResultCards(
     threadFindTitleDisplay,
     recallTelemetry,
     finalizeOpenDwell,
-    nextTurnId,
-    showToastSuccess
+    nextTurnId
   } = options
 
   /** 当前展开的重复组代表 id；同时只展开一组。 */
   const expandedDuplicateGroupId = ref<string | null>(null)
-  /** 单卡悬停删除待确认条目。 */
-  const pendingDeleteCard = ref<RecallCardModel | null>(null)
-  const deleteConfirmLoading = ref(false)
-  const deleteConfirmError = ref('')
-  const deleteConfirmOpen = computed(() => pendingDeleteCard.value !== null)
-  const deleteConfirmTitle = computed(() =>
-    pendingDeleteCard.value?.itemKind === 'bookmark'
-      ? t('recall_card_delete_bookmark_title')
-      : t('detail_delete')
-  )
-  const deleteConfirmBody = computed(() =>
-    pendingDeleteCard.value?.itemKind === 'bookmark'
-      ? t('recall_card_delete_bookmark_confirm')
-      : t('vault_delete_confirm')
-  )
-  const deleteConfirmLabel = computed(() =>
-    pendingDeleteCard.value?.itemKind === 'bookmark'
-      ? t('recall_card_delete_bookmark_title')
-      : t('detail_delete')
-  )
-
-  function handleCardRequestDelete(card: RecallCardModel): void {
-    if (deleteConfirmLoading.value) {
-      return
-    }
-    deleteConfirmError.value = ''
-    pendingDeleteCard.value = card
-  }
-
-  function closeCardDeleteConfirm(): void {
-    if (deleteConfirmLoading.value) {
-      return
-    }
-    pendingDeleteCard.value = null
-    deleteConfirmError.value = ''
-  }
-
-  function pruneDeletedCardFromList(
-    cards: RecallCardModel[],
-    deletedId: string
-  ): RecallCardModel[] {
-    const next: RecallCardModel[] = []
-    for (const card of cards) {
-      if (card.id === deletedId) {
-        continue
-      }
-      if (card.siblings && card.siblings.length > 0) {
-        const nextSiblings = card.siblings.filter(sibling => sibling.id !== deletedId)
-        if (nextSiblings.length !== card.siblings.length) {
-          const nextTotal = Math.max(1, (card.duplicateTotalCount ?? nextSiblings.length + 1) - 1)
-          const updated: RecallCardModel = { ...card }
-          if (nextTotal >= 2 && nextSiblings.length > 0) {
-            updated.duplicateTotalCount = nextTotal
-            updated.siblings = nextSiblings
-          } else {
-            delete updated.duplicateTotalCount
-            delete updated.duplicateLabel
-            delete updated.siblings
-          }
-          next.push(updated)
-          continue
-        }
-      }
-      next.push(card)
-    }
-    return next
-  }
-
-  function removeDeletedCardFromTurns(deletedId: string): void {
-    if (expandedDuplicateGroupId.value === deletedId) {
-      expandedDuplicateGroupId.value = null
-    }
-    conversationTurns.value = conversationTurns.value.map(turn => {
-      if (turn.role !== 'assistant') {
-        return turn
-      }
-      let changed = false
-      const nextTurn: AssistantTurn = { ...turn }
-      if (turn.primaryCard?.id === deletedId) {
-        nextTurn.primaryCard = null
-        changed = true
-      }
-      if (turn.relatedGuessCard?.id === deletedId) {
-        nextTurn.relatedGuessCard = null
-        changed = true
-      }
-      if (turn.candidateCards && turn.candidateCards.length > 0) {
-        const pruned = pruneDeletedCardFromList(turn.candidateCards, deletedId)
-        if (pruned !== turn.candidateCards) {
-          const removedTopLevel = turn.candidateCards.length - pruned.length
-          nextTurn.candidateCards = pruned
-          if (removedTopLevel > 0) {
-            if (nextTurn.rankedTotalCount !== undefined) {
-              nextTurn.rankedTotalCount = Math.max(0, nextTurn.rankedTotalCount - removedTopLevel)
-            }
-            if (nextTurn.visibleCount !== undefined) {
-              nextTurn.visibleCount = Math.min(nextTurn.visibleCount, pruned.length)
-            }
-          }
-          changed = true
-        }
-      }
-      return changed ? nextTurn : turn
-    })
-  }
-
-  async function confirmCardDelete(): Promise<void> {
-    const target = pendingDeleteCard.value
-    if (!target || deleteConfirmLoading.value) {
-      return
-    }
-    deleteConfirmLoading.value = true
-    deleteConfirmError.value = ''
-    try {
-      const response = await deleteMemoryItem({ id: target.id })
-      if (!response.ok && response.errorCode !== 'MEMORY_NOT_FOUND') {
-        deleteConfirmError.value = t('vault_delete_failed')
-        return
-      }
-      removeDeletedCardFromTurns(target.id)
-      pendingDeleteCard.value = null
-      showToastSuccess?.(t('vault_delete_success'))
-    } catch {
-      deleteConfirmError.value = t('vault_delete_failed')
-    } finally {
-      deleteConfirmLoading.value = false
-    }
-  }
 
   /** Show more 单入口：再展一页 / 展完 / 收回到默认页，并刷新文案区间。 */
   function handleShowMoreMatches(turnId: string, mode: RecallShowMoreMode = 'page'): void {
@@ -487,15 +346,6 @@ export function useRecallResultCards(
     handleCardOpen,
     handleEvidenceVisible,
     handleDismissCandidates,
-    handleRecallResultOpen,
-    deleteConfirmOpen,
-    deleteConfirmLoading,
-    deleteConfirmError,
-    deleteConfirmTitle,
-    deleteConfirmBody,
-    deleteConfirmLabel,
-    handleCardRequestDelete,
-    closeCardDeleteConfirm,
-    confirmCardDelete
+    handleRecallResultOpen
   }
 }

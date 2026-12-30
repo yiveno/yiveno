@@ -66,7 +66,6 @@ import { triggerMicroConfirm } from '@/ui/use-micro-confirm'
 import MemoryCloudSyncIcon from '@/ui/MemoryCloudSyncIcon.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import { detectMarkdown } from '@/core/excerpt-format/detect-markdown'
-import { buildDetailBookmarkOpenTraceLabel } from '@/pages/detail/detail-bookmark-open-trace'
 import {
   formatBookmarkDisplayUrl,
   resolveBookmarkFolderPath,
@@ -261,21 +260,6 @@ const showOpenSource = computed(() => {
   return Boolean(url && isOpenableExternalSourceUrl(url))
 })
 
-/** 详情时间展示口径（摘录 createdAt / 书签收藏时间 / 最近打开共用）。 */
-function formatDetailDateTime(raw: string): string {
-  const date = new Date(raw)
-  if (Number.isNaN(date.getTime())) {
-    return raw
-  }
-  return date.toLocaleString(getUILanguage(), {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
-}
-
 /** 摘录页头创建时间：相对主文案 + 绝对悬停。 */
 const createdAtLabels = computed(() => {
   const raw = excerpt.value?.createdAt
@@ -294,28 +278,46 @@ const updatedAtLabels = computed(() => {
   return formatRelativeTime(current.updatedAt, { t, locale: getUILanguage() })
 })
 
-/** 书签收藏时间：payload.chromeCreatedAt 优先，否则 createdAt。 */
-const bookmarkSavedAtLabel = computed(() => {
-  const current = bookmark.value
-  if (!current) {
-    return ''
-  }
-  const raw = current.payload.chromeCreatedAt?.trim() || current.createdAt
-  return formatDetailDateTime(raw)
-})
-
-/** 书签行为痕迹：openCount>0 或 lastOpenedAt 才显示。 */
-const bookmarkOpenTraceLabel = computed(() => {
+/** 书签收藏时刻 ISO：payload.chromeCreatedAt 优先，否则 createdAt。 */
+const bookmarkSavedAtIso = computed(() => {
   const current = bookmark.value
   if (!current) {
     return null
   }
-  return buildDetailBookmarkOpenTraceLabel({
-    openCount: current.clues.openCount ?? 0,
-    lastOpenedAt: current.clues.lastOpenedAt,
-    formatOpenedAt: formatDetailDateTime,
-    t
-  })
+  return current.payload.chromeCreatedAt?.trim() || current.createdAt || null
+})
+
+/** 书签页头收藏时间：与重点详情对齐，相对主文案 + 绝对悬停。 */
+const bookmarkSavedAtLabels = computed(() => {
+  const raw = bookmarkSavedAtIso.value
+  if (!raw) {
+    return null
+  }
+  return formatRelativeTime(raw, { t, locale: getUILanguage() })
+})
+
+/** 书签页头最近打开时刻 ISO；未打开不占位。 */
+const bookmarkLastOpenedAtIso = computed(() => {
+  const raw = bookmark.value?.clues.lastOpenedAt?.trim()
+  return raw && raw.length > 0 ? raw : null
+})
+
+/** 书签页头最近打开时间：与重点详情对齐，相对主文案 + 绝对悬停。 */
+const bookmarkLastOpenedAtLabels = computed(() => {
+  const raw = bookmarkLastOpenedAtIso.value
+  if (!raw) {
+    return null
+  }
+  return formatRelativeTime(raw, { t, locale: getUILanguage() })
+})
+
+/** 书签打开次数痕迹：openCount>0 才显示（最近打开时间已独立配 history icon 展示）。 */
+const bookmarkOpenTraceLabel = computed(() => {
+  const count = bookmark.value?.clues.openCount ?? 0
+  if (count <= 0) {
+    return null
+  }
+  return t('detail_bookmark_open_count', [String(count)])
 })
 
 /** 录入方式文案 key；缺省不占位。 */
@@ -1206,6 +1208,46 @@ onBeforeUnmount(() => {
               target="bookmark"
               :label="t('type_label_bookmark')"
             />
+            <span
+              v-if="bookmarkSavedAtLabels && bookmarkSavedAtIso"
+              class="detail-header-meta__item detail-header-meta__time"
+              data-testid="detail-bookmark-meta-saved-at"
+              :title="bookmarkSavedAtLabels.absolute"
+            >
+              <span
+                class="detail-header-meta__time-icon"
+                role="img"
+                :title="t('detail_meta_saved_at_icon')"
+                :aria-label="t('detail_meta_saved_at_icon')"
+              >
+                <AppIcon name="calendar_plus" size="12px" />
+              </span>
+              <time :datetime="bookmarkSavedAtIso">{{ bookmarkSavedAtLabels.relative }}</time>
+            </span>
+            <span
+              v-if="bookmarkLastOpenedAtLabels && bookmarkLastOpenedAtIso"
+              class="detail-header-meta__item detail-header-meta__time"
+              data-testid="detail-bookmark-meta-last-opened-at"
+              :title="bookmarkLastOpenedAtLabels.absolute"
+            >
+              <span
+                class="detail-header-meta__time-icon"
+                role="img"
+                :title="t('detail_meta_last_opened_at_icon')"
+                :aria-label="t('detail_meta_last_opened_at_icon')"
+              >
+                <AppIcon name="history" size="12px" />
+              </span>
+              <time :datetime="bookmarkLastOpenedAtIso">{{
+                bookmarkLastOpenedAtLabels.relative
+              }}</time>
+            </span>
+            <span
+              v-if="bookmarkOpenTraceLabel"
+              class="detail-header-meta__item detail-bookmark-open-trace"
+              :title="bookmarkOpenTraceLabel"
+              >{{ bookmarkOpenTraceLabel }}</span
+            >
             <a
               v-if="bookmark.payload.domain"
               class="detail-header-meta__item detail-header-meta__link"
@@ -1215,15 +1257,6 @@ onBeforeUnmount(() => {
               :title="bookmark.payload.domain"
               @click.prevent="openBookmarkOriginal"
               >{{ bookmark.payload.domain }}</a
-            >
-            <span v-if="bookmarkSavedAtLabel" class="detail-header-meta__item">{{
-              bookmarkSavedAtLabel
-            }}</span>
-            <span
-              v-if="bookmarkOpenTraceLabel"
-              class="detail-header-meta__item detail-bookmark-open-trace"
-              :title="bookmarkOpenTraceLabel"
-              >{{ bookmarkOpenTraceLabel }}</span
             >
           </p>
           <p
@@ -2203,9 +2236,9 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 
-/* 行为痕迹：进 detail-meta 同行；无痕迹不多占高；过长单行 ellipsis */
+/* 打开次数痕迹：进 detail-header-meta 同行自然排布，不推远后续域名 */
 .detail-bookmark-open-trace {
-  flex: 1 1 6rem;
+  flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
   white-space: nowrap;
@@ -2498,10 +2531,13 @@ onBeforeUnmount(() => {
   color: var(--asset-bookmark-meta-muted);
 }
 
-/* 同站其他收藏（方案 A 置卡外次级附栏） */
+/* 同站其他收藏（方案 A 置卡外次级附栏；flex 列 + 全链路 min-width:0 锁死宽度防长标题撑飞右栏） */
 .detail-bookmark-related {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-xs);
+  min-width: 0;
+  max-width: 100%;
   margin-top: var(--space-md);
   padding: var(--space-sm) var(--space-md);
   border: 1px solid var(--border);
@@ -2515,6 +2551,8 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   align-items: center;
   gap: var(--space-xs);
+  min-width: 0;
+  padding: 0 var(--space-2xs);
 }
 
 .detail-bookmark-related__title {
@@ -2528,25 +2566,40 @@ onBeforeUnmount(() => {
 }
 
 .detail-bookmark-related__meta {
+  min-width: 0;
+  max-width: 100%;
   font-size: var(--text-caption);
   font-weight: var(--font-weight-medium);
   color: var(--asset-bookmark);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .detail-bookmark-related__list {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-2xs);
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.detail-bookmark-related__list > li {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .detail-bookmark-related__link {
   display: flex;
+  box-sizing: border-box;
   align-items: center;
   gap: var(--space-xs);
+  width: 100%;
   min-width: 0;
+  max-width: 100%;
   padding: var(--space-xs) var(--space-sm);
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -2573,7 +2626,7 @@ onBeforeUnmount(() => {
 }
 
 .detail-bookmark-related__item-title {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   font-size: var(--text-meta);
   font-weight: var(--font-weight-medium);
@@ -2588,6 +2641,7 @@ onBeforeUnmount(() => {
   font-size: var(--text-caption);
   color: var(--asset-bookmark-meta-muted);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .detail-bookmark-related__arrow {

@@ -34,7 +34,11 @@ describe('Detail 摘录页头改版契约', () => {
     expect(vue).toContain('DetailNoteTimeline')
     expect(vue).toMatch(/v-if="excerptTags\.length > 0"/)
     expect(vue).not.toMatch(/syncBannerKind|detail-sync-banner|retryExcerptSync/)
-    expect(vue).not.toMatch(/keywords|entities|summary|阅读时长|word count/i)
+    const excerptReady = vue.match(
+      /v-else-if="viewState === 'ready' && excerpt"[\s\S]*?(?=<DetailShredderRitual|<AppConfirmModal|<\/main>)/
+    )?.[0]
+    expect(excerptReady).toBeTruthy()
+    expect(excerptReady).not.toMatch(/keywords|entities|summary|阅读时长|word count/i)
   })
 
   it('页头标题可换行；编辑/删除同尺并排；二级行无打开痕迹', () => {
@@ -61,13 +65,14 @@ describe('Detail 摘录页头改版契约', () => {
     expect(vue).not.toMatch(/readBrowserOnline|subscribeBrowserOnline|header_offline/)
   })
 
-  it('书签 ready 块仍自含标题元信息，不受摘录页头改版搬迁', () => {
+  it('书签 ready 走独立青玉档案页头与卡面，不含删除且不混用划重点暖纸', () => {
+    expect(vue).toContain('showBookmarkPageHeader')
+    expect(vue).toContain('detail-reading--bookmark')
     const bookmarkBlock = vue.match(
-      /<article\s+v-else-if="viewState === 'ready' && bookmark"[\s\S]*?<\/article>/
+      /<template v-else-if="viewState === 'ready' && bookmark">[\s\S]*?<\/template>/
     )?.[0]
     expect(bookmarkBlock).toBeTruthy()
-    expect(bookmarkBlock).toContain('detail-meta-stack')
-    expect(bookmarkBlock).toContain("t('type_label_bookmark')")
+    expect(bookmarkBlock).toContain('detail-article--bookmark')
     expect(bookmarkBlock).not.toMatch(/detail-delete|handleDelete/)
     expect(bookmarkBlock).not.toContain('detail-article--excerpt')
   })

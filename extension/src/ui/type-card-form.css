@@ -8,6 +8,8 @@
   --type-card-preview-radius: var(--radius-sm);
   --type-card-preview-width-narrow: 72px;
   --type-card-preview-height-narrow: 54px;
+  --type-card-preview-width-xs: 56px;
+  --type-card-preview-height-xs: 42px;
 
   /* 划重点暖纸摘录卡几何（preview.html 方案 B 正本参数，逐项搬运不重调） */
   --type-card-highlight-pad-top: 10px;
@@ -34,6 +36,7 @@
   --type-card-recall-stack-gap-narrow: 5px;
   --type-card-recall-bookmark-gap: 11px;
   --type-card-recall-bookmark-gap-narrow: 9px;
+  --type-card-recall-bookmark-gap-xs: 8px;
   --type-card-recall-title-leading: 1.36;
   --type-card-recall-highlight-leading-narrow: 1.46;
 }
@@ -62,6 +65,7 @@
   --type-card-preview-width: var(--type-card-preview-width-narrow);
   --type-card-preview-height: var(--type-card-preview-height-narrow);
 
+  align-items: flex-start;
   gap: var(--type-card-recall-bookmark-gap);
   min-height: var(--type-card-preview-height-narrow);
   max-height: none;
@@ -69,6 +73,7 @@
 
 .type-card-bookmark-doc--mode-recall .type-card-bookmark-doc__preview {
   box-sizing: border-box;
+  flex: 0 0 auto;
   border: 1px solid var(--asset-bookmark-note-border);
 }
 
@@ -93,7 +98,12 @@
   gap: var(--space-xs);
 }
 
-.type-card-bookmark-doc__meta-row--recall .type-card-bookmark-doc__origin,
+.type-card-bookmark-doc__meta-row--recall .type-card-bookmark-doc__origin {
+  font-size: var(--text-caption);
+  line-height: var(--type-card-highlight-meta-leading);
+  overflow: hidden;
+}
+
 .type-card-bookmark-doc__meta-row--recall .type-card-bookmark-doc__saved {
   font-size: var(--text-caption);
   line-height: var(--type-card-highlight-meta-leading);
@@ -103,6 +113,20 @@
 @container recall-card (max-width: 376px) {
   .type-card-bookmark-doc--mode-recall {
     gap: var(--type-card-recall-bookmark-gap-narrow);
+  }
+}
+
+@container recall-card (max-width: 280px) {
+  .type-card-bookmark-doc--mode-recall {
+    --type-card-preview-width: var(--type-card-preview-width-xs);
+    --type-card-preview-height: var(--type-card-preview-height-xs);
+
+    gap: var(--type-card-recall-bookmark-gap-xs);
+    min-height: var(--type-card-preview-height-xs);
+  }
+
+  .type-card-bookmark-doc--mode-recall .type-card-bookmark-doc__main {
+    min-height: var(--type-card-preview-height-xs);
   }
 }
 
@@ -428,6 +452,7 @@ a.type-card-bookmark-doc__title--link:hover {
   align-items: center;
   gap: var(--type-card-highlight-origin-gap);
   min-width: 0;
+  overflow: hidden;
 }
 
 /* 原地勾选槽：15px 固定槽，浏览态显类型图标，编辑态原地淡显勾选圆 → 零跳变 */
@@ -459,12 +484,17 @@ a.type-card-bookmark-doc__title--link:hover {
 }
 
 .type-card-highlight-quote__footer .lib-item-source-row__meta {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
   gap: var(--type-card-highlight-origin-gap);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .type-card-highlight-quote__footer .lib-item-saved-at {
   color: inherit;
+  white-space: nowrap;
 }
 
 .type-card-highlight-quote__secondary {
@@ -550,14 +580,16 @@ a.type-card-bookmark-doc__title--link:hover {
   opacity: 1;
 }
 
-/* 暖纸卡选中/勾选态：引文轨与批注槽同步跟随暖赭纸色阶（卡壳底色/边框归属 AppVaultItemCard.vue scoped） */
+/* 暖纸卡选中/勾选态：引文轨与批注槽同步跟随暖赭纸色阶（Vault 与 Recall 同口径） */
 .app-vault-item-card--highlight-quote.app-vault-item-card--selected
-  .type-card-highlight-quote__quote::before {
+  .type-card-highlight-quote__quote::before,
+.recall-card-shell--excerpt.is-keyboard-selected .type-card-highlight-quote__quote::before {
   background: var(--asset-highlight-selected-border);
 }
 
 .app-vault-item-card--highlight-quote.app-vault-item-card--selected
-  .type-card-highlight-quote__note {
+  .type-card-highlight-quote__note,
+.recall-card-shell--excerpt.is-keyboard-selected .type-card-highlight-quote__note {
   border-color: var(--asset-highlight-selected-note-border);
   background: var(--asset-highlight-selected-note-bg);
 }

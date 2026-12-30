@@ -101,21 +101,28 @@ const isDisabled = computed(() => props.disabled || props.busy)
 }
 
 .app-button:focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: 2px solid var(--app-button-focus-ring, var(--focus-ring));
   outline-offset: 2px;
 }
 
 .app-button--filled {
-  color: var(--on-accent);
-  background: var(--accent);
+  color: var(--app-button-filled-color, var(--on-accent));
+  background: var(--app-button-filled-bg, var(--accent));
 }
 
 .app-button--filled:hover:not(:disabled) {
-  background: var(--accent-hover);
+  background: var(--app-button-filled-hover-bg, var(--accent-hover));
 }
 
 .app-button--filled:active:not(:disabled) {
-  background: color-mix(in srgb, var(--accent-hover) 88%, var(--on-surface));
+  background: var(
+    --app-button-filled-active-bg,
+    color-mix(
+      in srgb,
+      var(--app-button-filled-hover-bg, var(--accent-hover)) 88%,
+      var(--on-surface)
+    )
+  );
 }
 
 /* 危险确认：实心危险色，与 outlined 取消明确区分 */
@@ -150,25 +157,34 @@ const isDisabled = computed(() => props.disabled || props.busy)
 }
 
 .app-button--outlined {
-  border-color: var(--border-strong);
-  color: var(--on-surface);
+  border-color: var(--app-button-outlined-border, var(--border-strong));
+  color: var(--app-button-outlined-color, var(--on-surface));
   background: transparent;
 }
 
 .app-button--outlined:hover:not(:disabled) {
-  background: color-mix(
-    in srgb,
-    var(--on-surface) calc(var(--state-hover-opacity) * 100%),
-    transparent
+  border-color: var(
+    --app-button-outlined-border-hover,
+    var(--app-button-outlined-border, var(--border-strong))
+  );
+  color: var(
+    --app-button-outlined-hover-color,
+    var(--app-button-outlined-color, var(--on-surface))
+  );
+  background: var(
+    --app-button-outlined-hover-bg,
+    color-mix(in srgb, var(--on-surface) calc(var(--state-hover-opacity) * 100%), transparent)
   );
 }
 
 .app-button--outlined:active:not(:disabled) {
-  color: var(--on-surface);
-  background: color-mix(
-    in srgb,
-    var(--on-surface) calc(var(--state-pressed-opacity) * 100%),
-    transparent
+  color: var(
+    --app-button-outlined-hover-color,
+    var(--app-button-outlined-color, var(--on-surface))
+  );
+  background: var(
+    --app-button-outlined-active-bg,
+    color-mix(in srgb, var(--on-surface) calc(var(--state-pressed-opacity) * 100%), transparent)
   );
 }
 
