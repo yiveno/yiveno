@@ -1487,8 +1487,8 @@ function foldAriaLabel(): string {
   --detail-note-action-size: 40px;
 
   /*
-   * loading 三条骨架 / 空附注同下限（时间行≈meta+caption + 正文槽 2×body + 两档 gap）。
-   * loading→empty 只填充，不塌列表区。
+   * 仅 loading 三条骨架下限（时间行≈meta+caption + 正文槽 2×body + 两档 gap）。
+   * 空附注不复用本下限，避免无批注时出现大面积空白。
    */
   --detail-note-pending-list-min: calc(
     3 *
@@ -1573,9 +1573,9 @@ function foldAriaLabel(): string {
 }
 
 .detail-note-empty {
-  /* 与三条骨架同下限：loading→空附注只填充，不塌列表区高度 */
+  /* 空态按内容定高（标题行 + 一句空文案），禁止复用骨架下限或撑满 */
   box-sizing: border-box;
-  min-height: var(--detail-note-pending-list-min);
+  min-height: 0;
   margin: 0;
   padding: 0;
   border: 0;

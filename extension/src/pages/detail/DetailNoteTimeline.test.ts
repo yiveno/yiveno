@@ -657,4 +657,34 @@ describe('DetailNoteTimeline 行为', () => {
     expect(SOURCE).toContain('top: var(--detail-note-line-top)')
     expect(SOURCE).toContain('margin-block-start: var(--detail-note-dot-offset)')
   })
+
+  it('无批注空状态：仅标题行+一句空文案，不复用骨架大下限，两处新增入口均可打开弹窗', async () => {
+    listNoteEntriesMock.mockResolvedValue({ ok: true, noteEntries: [] })
+    const m = mountTimeline()
+    mounts.push(m)
+    await waitReady(m.root)
+
+    expect(m.root.querySelector('.detail-note-list')).toBeNull()
+    expect(m.root.querySelector('.detail-note-fold')).toBeNull()
+    expect(m.root.querySelector('.detail-note-count')?.textContent?.trim()).toBe('0')
+
+    const emptyBtn = m.root.querySelector('.detail-note-empty--action') as HTMLButtonElement
+    const addBtn = m.root.querySelector('.detail-note-add') as HTMLButtonElement
+    expect(emptyBtn).toBeTruthy()
+    expect(emptyBtn.textContent?.trim()).toBe('detail_note_empty')
+    expect(emptyBtn.style.minHeight).toBe('')
+    expect(emptyBtn.style.height).toBe('')
+    expect(addBtn).toBeTruthy()
+    expect(addBtn.disabled).toBe(false)
+
+    // 空状态样式不再复用三条骨架下限
+    const emptyStyleBlock = SOURCE.match(/\.detail-note-empty\s*\{[^}]+\}/)?.[0] ?? ''
+    expect(emptyStyleBlock).toContain('min-height: 0')
+    expect(emptyStyleBlock).not.toContain('--detail-note-pending-list-min')
+
+    // 入口 1：标题行新增钮打开弹窗
+    addBtn.click()
+    await nextTick()
+    expect(document.querySelector('#detail-note-form-body')).toBeTruthy()
+  })
 })
