@@ -232,11 +232,41 @@ function serializeNode(node: Node, baseHref: string, ctx: WalkCtx): string {
     return inner
   }
 
+  // H1–H6 → ATX `#` 标题（非 setext / 其它语法）；富文本粘贴同走本序列化
+  const headingLevel = headingLevelFromTag(tag)
+  if (headingLevel != null) {
+    const text = collapseWs(serializeNodeList(el.childNodes, baseHref, ctx))
+    if (!text) {
+      return ''
+    }
+    return ensureBlockBreak(`${'#'.repeat(headingLevel)} ${text}`)
+  }
+
   const inner = serializeNodeList(el.childNodes, baseHref, ctx)
   if (BLOCK_TAGS.has(tag)) {
     return ensureBlockBreak(inner)
   }
   return inner
+}
+
+/** `H1`…`H6` → 1…6；其它标签 null。 */
+function headingLevelFromTag(tag: string): 1 | 2 | 3 | 4 | 5 | 6 | null {
+  switch (tag) {
+    case 'H1':
+      return 1
+    case 'H2':
+      return 2
+    case 'H3':
+      return 3
+    case 'H4':
+      return 4
+    case 'H5':
+      return 5
+    case 'H6':
+      return 6
+    default:
+      return null
+  }
 }
 
 function serializeImg(img: HTMLImageElement, baseHref: string, figcaptionText?: string): string {

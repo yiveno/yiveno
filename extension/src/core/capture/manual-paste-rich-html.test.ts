@@ -22,6 +22,18 @@ describe('convertPastedRichHtmlToMarkdown', () => {
     expect(md!.indexOf('![')).toBeLessThan(md!.indexOf('After cats'))
   })
 
+  it('富文本粘贴复用同链路：H2 输出 ATX ##', () => {
+    const html = `
+      <h2>Section</h2>
+      <p>Lead</p>
+      <img src="https://cdn.example.com/a.png" alt="a" />
+    `
+    const md = convertPastedRichHtmlToMarkdown(html)
+    expect(md).not.toBeNull()
+    expect(md).toContain('## Section')
+    expect(md).toContain('![a](https://cdn.example.com/a.png)')
+  })
+
   it('协议相对地址解析为 https', () => {
     const html = `<p>x</p><img src="//upload.example.org/a.png" alt="a" /><p>y</p>`
     const md = convertPastedRichHtmlToMarkdown(html)

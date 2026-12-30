@@ -78,4 +78,16 @@ describe('detectMarkdown', () => {
   it('region_capture 无图纯文本仍恒否', () => {
     expect(detectMarkdown('## Title\n\n- a\n- b', 'region_capture')).toBe(false)
   })
+
+  it('ATX 标题行 ≥3 为强信号 → 真', () => {
+    expect(detectMarkdown(['# A', '## B', '### C'].join('\n'))).toBe(true)
+  })
+
+  it('ATX 标题行仅 2 条仍须凑其它类信号', () => {
+    expect(detectMarkdown(['# A', '## B', '', 'plain prose only'].join('\n'))).toBe(false)
+  })
+
+  it('region_capture 多 ATX 无图仍恒否', () => {
+    expect(detectMarkdown(['# A', '## B', '### C'].join('\n'), 'region_capture')).toBe(false)
+  })
 })

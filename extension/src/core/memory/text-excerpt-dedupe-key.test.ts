@@ -32,4 +32,10 @@ describe('text-excerpt-dedupe-key', () => {
     const labelOnly = buildTextExcerptDedupeKey({ selectedText: 't', sourceLabel: 'ignored' })
     expect(url).not.toBe(labelOnly)
   })
+
+  it('ATX 标题前缀参与去重键（与复制原文同吃 selectedText 字面）', () => {
+    const withAtx = buildTextExcerptDedupeKey({ selectedText: '## Cats\n\nbody' })
+    const plain = buildTextExcerptDedupeKey({ selectedText: 'Cats\n\nbody' })
+    expect(withAtx).not.toBe(plain)
+  })
 })

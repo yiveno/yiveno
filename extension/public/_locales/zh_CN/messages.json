@@ -3310,6 +3310,9 @@
   "detail_copy_original_done": {
     "message": "已复制"
   },
+  "detail_heading_scale_nav_aria": {
+    "message": "标题导航"
+  },
   "detail_excerpt_image_not_saved": {
     "message": "图片尚未入库"
   },

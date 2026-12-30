@@ -31,6 +31,7 @@ function alignStyle(align: MdAlign | undefined): Record<string, string> | undefi
       :key="'h-' + index"
       class="ex-md-heading"
       :data-level="block.level"
+      :data-heading-idx="block.headingIdx"
     >
       <ExcerptMarkdownInline :nodes="block.children" />
     </component>

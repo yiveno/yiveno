@@ -3311,6 +3311,9 @@
   "detail_copy_original_done": {
     "message": "Copied"
   },
+  "detail_heading_scale_nav_aria": {
+    "message": "Headings"
+  },
   "detail_excerpt_image_not_saved": {
     "message": "Image not saved yet"
   },

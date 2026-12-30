@@ -91,6 +91,7 @@ export const MESSAGE_KEYS = [
   'detail_capture_kind_selection',
   'detail_copy_original',
   'detail_copy_original_done',
+  'detail_heading_scale_nav_aria',
   'detail_copy_original_failed',
   'detail_delete',
   'detail_delete_confirm',

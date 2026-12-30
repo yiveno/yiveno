@@ -60,7 +60,13 @@ export interface MdProjectedListItem {
  * 容器块在投影后改持 `MdProjectedBlock`，以便嵌套占位。
  */
 export type MdProjectedBlock =
-  | { type: 'heading'; level: 1 | 2 | 3 | 4 | 5 | 6; children: MdInline[] }
+  | {
+      type: 'heading'
+      level: 1 | 2 | 3 | 4 | 5 | 6
+      children: MdInline[]
+      /** 详情标题刻度导航锚点；annotate 后写入。 */
+      headingIdx?: number
+    }
   | { type: 'paragraph'; children: MdInline[] }
   | { type: 'ul'; items: MdProjectedListItem[] }
   | { type: 'ol'; start: number; items: MdProjectedListItem[] }

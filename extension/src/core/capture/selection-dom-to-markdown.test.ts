@@ -210,6 +210,40 @@ describe('selection-dom-to-markdown', () => {
     ])
     root.remove()
   })
+
+  it('H1–H6 输出 ATX # 标题（非 setext）', () => {
+    const root = mount(`
+      <h1>One</h1>
+      <h2>Two</h2>
+      <h3>Three</h3>
+      <h6>Six</h6>
+    `)
+    const md = serializeRootToMarkdown(root, 'https://example.com/')
+    expect(md).toContain('# One')
+    expect(md).toContain('## Two')
+    expect(md).toContain('### Three')
+    expect(md).toContain('###### Six')
+    expect(md).not.toMatch(/^One\n=+/m)
+    expect(md).not.toMatch(/^Two\n-+/m)
+    root.remove()
+  })
+
+  it('标题 + 图：保序且标题为 ATX（复制原文/去重键吃 selectedText 字面）', () => {
+    const root = mount(`
+      <h2>Cats</h2>
+      <p>Before</p>
+      <img src="https://cdn.example.com/a.png" alt="chart" />
+      <p>After</p>
+    `)
+    const md = serializeRootToMarkdown(root, 'https://example.com/')
+    expect(md).toContain('## Cats')
+    expect(md.indexOf('## Cats')).toBeLessThan(md.indexOf('Before'))
+    expect(md.indexOf('Before')).toBeLessThan(md.indexOf('!['))
+    expect(md.indexOf('![')).toBeLessThan(md.indexOf('After'))
+    // 去重键 / 复制原文均以 selectedText 字面为准：含 ATX 前缀
+    expect(md.startsWith('## Cats') || md.includes('\n## Cats')).toBe(true)
+    root.remove()
+  })
 })
 
 describe('detectMarkdown · 含图选区（含 region_capture）', () => {

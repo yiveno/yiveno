@@ -30,6 +30,11 @@ const TOGGLE_SURFACES: ReadonlyArray<{
     id: 'app-scroll-jump-inert',
     path: 'src/ui/AppScrollJump.vue',
     mustContain: /:inert="jumpInert/
+  },
+  {
+    id: 'detail-heading-scale-inert',
+    path: 'src/pages/detail/heading-scale/DetailHeadingScaleNav.vue',
+    mustContain: /:inert="navInert/
   }
 ]
 

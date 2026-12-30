@@ -81,6 +81,8 @@ import {
 import { useMemoryCloudSyncContext } from '@/pages/shared/use-memory-cloud-sync-context'
 import { readDetailSkeletonKindFromLocation } from '@/pages/detail/detail-skeleton-kind'
 import DetailNoteTimeline from '@/pages/detail/DetailNoteTimeline.vue'
+import DetailHeadingScaleNav from '@/pages/detail/heading-scale/DetailHeadingScaleNav.vue'
+import type { HeadingScaleItem } from '@/pages/detail/heading-scale/heading-scale'
 import ExcerptMarkdownView from '@/pages/detail/excerpt-markdown/ExcerptMarkdownView.vue'
 import ExcerptPlainView from '@/pages/detail/excerpt-markdown/ExcerptPlainView.vue'
 import {
@@ -197,13 +199,31 @@ const excerptLooksMarkdown = computed(() => {
 /** formatted = 排版；original = 原文 pre-wrap。仅 Markdown 时出现切换。 */
 const excerptViewMode = ref<'formatted' | 'original'>('formatted')
 
+/** 排版态标题刻度项（≥3）；书签/原文/不足时为空。 */
+const headingScaleItems = ref<HeadingScaleItem[]>([])
+
 const EXCERPT_VIEW_MODES = ['formatted', 'original'] as const
 
 watch(excerptLooksMarkdown, looks => {
   if (!looks) {
     excerptViewMode.value = 'formatted'
+    headingScaleItems.value = []
   }
 })
+
+watch(excerptViewMode, mode => {
+  if (mode !== 'formatted') {
+    headingScaleItems.value = []
+  }
+})
+
+function onHeadingScaleItems(items: HeadingScaleItem[]): void {
+  if (excerptViewMode.value !== 'formatted') {
+    headingScaleItems.value = []
+    return
+  }
+  headingScaleItems.value = items
+}
 
 /** 摘录视图双钮：方向键切换选中并移焦；首尾停住。 */
 function onExcerptModeKeydown(
@@ -979,6 +999,12 @@ onBeforeUnmount(() => {
 <template>
   <AppToastHost />
   <AppScrollJump target="document" />
+  <DetailHeadingScaleNav
+    v-if="headingScaleItems.length > 0"
+    :items="headingScaleItems"
+    :suppressed="shredActive || deleteReturning"
+    :collapse-expanded="deleteConfirmOpen"
+  />
   <main class="detail-shell">
     <!-- 顶栏与金库/设置同宽外层；阅读栏另居中，切页 Logo/右上图标零横跳 -->
     <header class="detail-chrome-header">
@@ -1665,6 +1691,7 @@ onBeforeUnmount(() => {
             :source="excerpt.payload.selectedText"
             :owner-id="excerpt.ownerId"
             :memory-item-id="excerpt.id"
+            @heading-scale-items="onHeadingScaleItems"
           />
           <ExcerptPlainView v-else :source="excerpt.payload.selectedText" />
         </div>
