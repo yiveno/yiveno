@@ -1,4 +1,8 @@
 import {
+  formatPriorSummaryForLlmPrompt,
+  type RecallDialogPriorSummary
+} from '@/core/recall/dialog-correction'
+import {
   NON_RECALL_IDENTITY_SELF_NAME_POLICY,
   NON_RECALL_REPLY_DELETE_NEVER_POLICY,
   NON_RECALL_REPLY_IDENTITY_POLICY_LINES
@@ -11,6 +15,11 @@ export type BuildLlmParseClueMessagesOptions = {
    * 缺省 en。
    */
   replyLanguage?: StickyReplyLanguage
+  /**
+   * 多轮 prior 约束摘要（注入 user，保 system 静态）。
+   * 首轮 / 无约束 → 不传。
+   */
+  priorSummary?: RecallDialogPriorSummary | null
 }
 
 /**
@@ -31,6 +40,7 @@ export function buildLlmParseClueMessages(
     replyLanguage === 'zh'
       ? 'Target reply language: Simplified Chinese (zh). When filling reply_if_non_recall, write in Simplified Chinese.'
       : 'Target reply language: American English (en). When filling reply_if_non_recall, write in American English.'
+  const priorBlock = formatPriorSummaryForLlmPrompt(options.priorSummary ?? null)
   return [
     {
       role: 'system',
@@ -97,7 +107,13 @@ export function buildLlmParseClueMessages(
     },
     {
       role: 'user',
-      content: `${replyLanguageLine}
+      content: priorBlock
+        ? `${replyLanguageLine}
+${priorBlock}
+
+Clue:
+${clue}`
+        : `${replyLanguageLine}
 Clue:
 ${clue}`
     }

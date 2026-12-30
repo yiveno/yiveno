@@ -1,3 +1,7 @@
+import {
+  hashRecallDialogPriorSummary,
+  type RecallDialogPriorSummary
+} from '@/core/recall/dialog-correction'
 import { buildLlmParseClueMessages } from '@/core/recall/understand/build-llm-parse-prompt'
 import { buildNonRecallCannedFallback } from '@/core/recall/understand/build-non-recall-canned-fallback'
 import { type ClueFlowTrace, noopClueFlowTrace } from '@/core/recall/understand/clue-flow-trace'
@@ -118,6 +122,10 @@ export interface ParseRecallClueWithLlmOptions {
    * 目标回复语言（放 user 消息保 system 静态；缓存键含此段防串语）。
    */
   replyLanguage?: StickyReplyLanguage
+  /**
+   * 多轮 prior 约束摘要（注入 user；缓存键带哈希防同句纠正串轮）。
+   */
+  priorSummary?: RecallDialogPriorSummary | null
 }
 
 /** 从提议取非召回回复候选（新字段优先，兼容旧 assistantReply）。 */
@@ -177,7 +185,12 @@ export async function parseRecallClueWithLlm(
   const useCache = options.useCache !== false
   const skipNonRecallReply = options.skipNonRecallReply === true
   const replyLanguage: StickyReplyLanguage = options.replyLanguage ?? 'en'
-  const messages = buildLlmParseClueMessages(clue, { replyLanguage })
+  const priorSummary = options.priorSummary ?? null
+  const priorHash = hashRecallDialogPriorSummary(priorSummary)
+  const messages = buildLlmParseClueMessages(clue, {
+    replyLanguage,
+    ...(priorSummary ? { priorSummary } : {})
+  })
 
   const applyNonRecallReply = (proposal: LlmParsedClueProposal): LlmParsedClueProposal => {
     if (!isNonRecallIntent(proposal.intent) || proposal.crisis_flag) {
@@ -204,11 +217,12 @@ export async function parseRecallClueWithLlm(
 
   // 1) cache 命中：跳过解析 LLM；非召回直接用缓存回复，不再二次调用
   if (useCache) {
-    const cached = getCachedLlmParse(clue, { nowMs, replyLanguage })
+    const cached = getCachedLlmParse(clue, { nowMs, replyLanguage, priorHash })
     if (cached) {
       trace('info', 'LLM 解析：cache 命中，跳过 completer', {
         clue,
         replyLanguage,
+        priorHash,
         contentTerms: cached.contentTerms
       })
       const withReply = applyNonRecallReply(cached)
@@ -269,6 +283,7 @@ export async function parseRecallClueWithLlm(
       setCachedLlmParse(clue, proposal, {
         nowMs: Date.now(),
         replyLanguage,
+        priorHash,
         ...(model !== undefined ? { model } : {})
       })
     } else {

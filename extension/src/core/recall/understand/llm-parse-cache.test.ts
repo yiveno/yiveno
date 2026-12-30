@@ -154,10 +154,21 @@ describe('llm-parse-cache', () => {
     expect(getCachedLlmParse('cloudflare', { nowMs: 1001, promptVersion: 'v2' })).toBeNull()
   })
 
-  it('buildLlmParseCacheKey：含版本段；空 clue → null', () => {
-    expect(buildLlmParseCacheKey('  Hello ', 'abcd1234')).toBe('abcd1234:en:hello')
-    expect(buildLlmParseCacheKey('  Hello ', 'abcd1234', 'zh')).toBe('abcd1234:zh:hello')
+  it('buildLlmParseCacheKey：含版本段+priorHash；空 clue → null', () => {
+    expect(buildLlmParseCacheKey('  Hello ', 'abcd1234')).toBe('abcd1234:en:none:hello')
+    expect(buildLlmParseCacheKey('  Hello ', 'abcd1234', 'zh')).toBe('abcd1234:zh:none:hello')
+    expect(buildLlmParseCacheKey('  Hello ', 'abcd1234', 'en', 'priorabc')).toBe(
+      'abcd1234:en:priorabc:hello'
+    )
     expect(buildLlmParseCacheKey('   ', 'abcd1234')).toBeNull()
+  })
+
+  it('priorHash 不同 → 缓存键不串', () => {
+    const a = buildLlmParseCacheKey('记错了是 vue', 'v1', 'zh', 'hashA')
+    const b = buildLlmParseCacheKey('记错了是 vue', 'v1', 'zh', 'hashB')
+    const none = buildLlmParseCacheKey('记错了是 vue', 'v1', 'zh', 'none')
+    expect(a).not.toBe(b)
+    expect(a).not.toBe(none)
   })
 
   it('getLlmParsePromptVersion：与当前 parse system 哈希一致', () => {
@@ -234,7 +245,7 @@ describe('llm-parse-cache', () => {
       lastWrittenModel: 'model-a',
       entries: [
         {
-          cacheKey: 'v1:en:bad',
+          cacheKey: 'v1:en:none:bad',
           normalizedClue: 'bad',
           // contentTerms 缺 → Zod 失败丢弃
           proposal: { intent: 'recall', confidence: 'high' } as never,
@@ -242,7 +253,7 @@ describe('llm-parse-cache', () => {
           model: 'model-a'
         },
         {
-          cacheKey: 'v1:en:good',
+          cacheKey: 'v1:en:none:good',
           normalizedClue: 'good',
           proposal: baseProposal,
           insertedAt: 1000,

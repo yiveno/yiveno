@@ -1887,6 +1887,8 @@ export class HybridRecallBackend implements RecallBackend {
       ...(isOmniboxEntry ? { forceMode: 'lexical' as const, skipRulesIntent: true } : {}),
       ...(isMcpEntry ? { skipNonRecallReply: true } : {}),
       replyLanguage: stickyReply,
+      // 多轮 prior：注入 LLM + 规则纠正抽取 + 缓存键哈希
+      ...(accumulated ? { accumulated } : {}),
       trace
     })
     const understandMs = Date.now() - understandStartedAt

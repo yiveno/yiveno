@@ -10,6 +10,10 @@ import {
 } from '@/core/recall/condition-credibility'
 import { dropContentTermsNearDuplicateOfExcluded } from '@/core/recall/content-term-near-duplicate'
 import {
+  applyDialogCorrectionToConditions,
+  hasDialogCorrectionSignal
+} from '@/core/recall/dialog-correction'
+import {
   normalizeExcludeContentTerms,
   reconcilePositiveAndExcludeTerms
 } from '@/core/recall/exclude-content-terms'
@@ -31,8 +35,13 @@ import {
 /** 主题明显切换：本轮实质内容词与 prior 无重叠时，不强行并入旧线索。 */
 export function isClearTopicSwitch(
   accumulated: ParsedRecallClue,
-  current: ParsedRecallClue
+  current: ParsedRecallClue,
+  currentUtterance?: string
 ): boolean {
+  // 纠正信号豁免：exclude 命中 prior 正词 / 纠正句式 → 不清 accumulated
+  if (hasDialogCorrectionSignal(accumulated, current, currentUtterance)) {
+    return false
+  }
   const currentTerms = current.contentTerms
     .map(term => normalizeRecallText(term))
     .filter((term): term is string => Boolean(term))
@@ -243,8 +252,8 @@ export function mergeParsedRecallClues(
     turnExcludeNormalized.filter(term => priorPositiveNormalized.has(term))
   )
 
-  // 主题明显切换：本轮内容词替换 prior，不强行并入旧线索
-  const topicSwitch = isClearTopicSwitch(accumulated, current)
+  // 主题明显切换：本轮内容词替换 prior，不强行并入旧线索（纠正豁免见 isClearTopicSwitch）
+  const topicSwitch = isClearTopicSwitch(accumulated, current, current.raw)
   const contentTermsMerged = (
     topicSwitch
       ? [...current.contentTerms]
@@ -368,7 +377,12 @@ export function mergeRecallDialogTurn(
   const effectiveRaw = buildEffectiveRecallRaw(input.priorUserUtterances, currentUtterance)
   const mergeMode: RecallDialogMergeMode = input.accumulated ? 'refine' : 'initial'
   const topicSwitch =
-    Boolean(input.accumulated) && isClearTopicSwitch(input.accumulated!, input.currentParsed)
+    Boolean(input.accumulated) &&
+    isClearTopicSwitch(input.accumulated!, input.currentParsed, currentUtterance)
+  const isCorrection =
+    Boolean(input.accumulated) &&
+    !topicSwitch &&
+    hasDialogCorrectionSignal(input.accumulated!, input.currentParsed, currentUtterance)
   // 主题切换：有效原文只用本轮，避免旧句永久污染 filter / embed
   const rawForMerge = topicSwitch ? currentUtterance : effectiveRaw
   const mergedBase = mergeParsedRecallClues(
@@ -379,12 +393,22 @@ export function mergeRecallDialogTurn(
   const turnIndex = input.priorUserUtterances.length
   const nowMs = input.nowMs ?? Date.now()
   // 主题切换：条件从本轮重算，不继承旧槽
-  const conditions = mergeSessionConditions({
+  let conditions = mergeSessionConditions({
     existing: topicSwitch ? [] : (input.priorConditions ?? []),
     incomingParsed: input.currentParsed,
     turnIndex: topicSwitch ? 0 : turnIndex,
     nowMs
   })
+  // 纠正：新值 source=correction；旧值 applyCredibilityEvent(correction)+inactive
+  if (isCorrection && input.accumulated) {
+    conditions = applyDialogCorrectionToConditions({
+      conditions,
+      prior: input.accumulated,
+      current: input.currentParsed,
+      turnIndex,
+      nowMs
+    })
+  }
   // 细化词按轮次衰减：久未再提的正词退出检索 contentTerms（条件 boost 仍可弱加分）
   const decayTurn = topicSwitch ? 0 : turnIndex
   const decayedTerms = decayContentTermsByTurn(mergedBase.contentTerms, conditions, decayTurn)

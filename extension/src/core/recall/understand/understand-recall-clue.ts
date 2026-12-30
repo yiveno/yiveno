@@ -5,6 +5,11 @@
  * **不是**离线主 NLU，也不是第二套口语听懂引擎。不碰数据平面。见产品 §0.1.0 / §0.1.4。
  */
 
+import {
+  applyRulesDialogCorrection,
+  buildRecallDialogPriorSummary,
+  type RecallDialogPriorSummary
+} from '@/core/recall/dialog-correction'
 import { buildFilterClueFromParsed } from '@/core/recall/orchestrate-keyword-recall'
 import { parseRecallClue } from '@/core/recall/parse-recall-clue'
 import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
@@ -127,6 +132,13 @@ export interface UnderstandRecallClueOptions {
    * 目标回复语言（唯一决策点已决议；传给 LLM user 消息 / 规则降级 canned / 缓存键）。
    */
   replyLanguage?: StickyReplyLanguage
+  /**
+   * 多轮 prior 约束摘要（或直接传 accumulated 由入口派生）。
+   * 注入 LLM user；规则降级纠正抽取；缓存键带哈希。
+   */
+  priorSummary?: RecallDialogPriorSummary | null
+  /** 便捷：从 accumulated 派生 priorSummary（priorSummary 优先）。 */
+  accumulated?: ParsedRecallClue | null
 }
 
 /** 规则解析后补非召回 intent + 降级回复；skip 时原样返回。 */
@@ -221,11 +233,14 @@ export async function understandRecallClue(
 
   const skipRulesIntent = options.skipRulesIntent === true
   const replyLanguage: StickyReplyLanguage = options.replyLanguage ?? 'en'
+  const priorSummary =
+    options.priorSummary ?? buildRecallDialogPriorSummary(options.accumulated ?? null)
+  const priorParsed = options.accumulated ?? null
 
   // 无 completer，或强制/判定为 lexical（如纯 URL）→ 规则
   if (!options.complete || mode === 'lexical') {
     const reason = !options.complete ? 'no_llm_completer' : 'mode_lexical'
-    const rawParsed = parseRecallClue(raw, { nowMs })
+    const rawParsed = applyRulesDialogCorrection(raw, parseRecallClue(raw, { nowMs }), priorParsed)
     const { parsed, rulesIntent, rulesIntentSignal } = applyRulesIntent(
       raw,
       rawParsed,
@@ -239,6 +254,7 @@ export async function understandRecallClue(
       filterClue,
       rulesIntent,
       rulesIntentSignal,
+      hasPrior: Boolean(priorSummary),
       ...summarizeParsed(parsed)
     })
     return {
@@ -252,7 +268,7 @@ export async function understandRecallClue(
     }
   }
 
-  trace('info', '理解层：尝试 LLM（默认主路径）', { mode })
+  trace('info', '理解层：尝试 LLM（默认主路径）', { mode, hasPrior: Boolean(priorSummary) })
   try {
     const parsed = await parseRecallClueWithLlm(raw, {
       nowMs,
@@ -260,6 +276,7 @@ export async function understandRecallClue(
       ...(options.completeDetailed ? { completeDetailed: options.completeDetailed } : {}),
       ...(options.skipNonRecallReply ? { skipNonRecallReply: true } : {}),
       replyLanguage,
+      ...(priorSummary ? { priorSummary } : {}),
       trace
     })
     const filterClue = buildFilterClueFromParsed(parsed)
@@ -278,7 +295,7 @@ export async function understandRecallClue(
       filterClue
     }
   } catch (error) {
-    const rawParsed = parseRecallClue(raw, { nowMs })
+    const rawParsed = applyRulesDialogCorrection(raw, parseRecallClue(raw, { nowMs }), priorParsed)
     const { parsed, rulesIntent, rulesIntentSignal } = applyRulesIntent(
       raw,
       rawParsed,

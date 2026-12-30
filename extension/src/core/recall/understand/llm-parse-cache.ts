@@ -226,18 +226,21 @@ export function clearLlmParsePromptVersionMemo(): void {
 
 /**
  * 拼缓存键。空 clue → null。
- * 格式：`{promptVersion}:{replyLanguage}:{normalizedClue}`（含目标语言防串语）。
+ * 格式：`{promptVersion}:{replyLanguage}:{priorHash}:{normalizedClue}`
+ * （含目标语言 + prior 摘要哈希，防同句纠正串轮）。
  */
 export function buildLlmParseCacheKey(
   rawClue: string,
   promptVersion: string,
-  replyLanguage: StickyReplyLanguage = 'en'
+  replyLanguage: StickyReplyLanguage = 'en',
+  priorHash: string = 'none'
 ): string | null {
   const normalized = rawClue.trim().toLowerCase()
   if (!normalized) {
     return null
   }
-  return `${promptVersion}:${replyLanguage}:${normalized}`
+  const priorSegment = priorHash.trim() || 'none'
+  return `${promptVersion}:${replyLanguage}:${priorSegment}:${normalized}`
 }
 
 type CacheLookupOptions = {
@@ -248,6 +251,8 @@ type CacheLookupOptions = {
   promptVersion?: string
   /** 目标回复语言（缓存键段；防串语）。 */
   replyLanguage?: StickyReplyLanguage
+  /** prior 摘要哈希（无 prior → `none`；防同句纠正串轮）。 */
+  priorHash?: string
 }
 
 type CacheWriteOptions = {
@@ -258,6 +263,8 @@ type CacheWriteOptions = {
   promptVersion?: string
   /** 目标回复语言（缓存键段；防串语）。 */
   replyLanguage?: StickyReplyLanguage
+  /** prior 摘要哈希（无 prior → `none`）。 */
+  priorHash?: string
 }
 
 /**
@@ -270,7 +277,8 @@ export function getCachedLlmParse(
 ): LlmParsedClueProposal | null {
   const promptVersion = options.promptVersion ?? getLlmParsePromptVersion()
   const replyLanguage: StickyReplyLanguage = options.replyLanguage ?? 'en'
-  const cacheKey = buildLlmParseCacheKey(rawClue, promptVersion, replyLanguage)
+  const priorHash = options.priorHash ?? 'none'
+  const cacheKey = buildLlmParseCacheKey(rawClue, promptVersion, replyLanguage, priorHash)
   if (!cacheKey) {
     return null
   }
@@ -324,7 +332,8 @@ export function setCachedLlmParse(
 ): void {
   const promptVersion = options.promptVersion ?? getLlmParsePromptVersion()
   const replyLanguage: StickyReplyLanguage = options.replyLanguage ?? 'en'
-  const cacheKey = buildLlmParseCacheKey(rawClue, promptVersion, replyLanguage)
+  const priorHash = options.priorHash ?? 'none'
+  const cacheKey = buildLlmParseCacheKey(rawClue, promptVersion, replyLanguage, priorHash)
   if (!cacheKey) {
     return
   }
