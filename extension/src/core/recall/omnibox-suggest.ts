@@ -30,19 +30,14 @@ export const OMNIBOX_MEMORY_SUGGEST_LIMIT = OMNIBOX_SUGGEST_LIMIT - 1
 export const OMNIBOX_IDLE_DEFAULT_DESCRIPTION = 'Yiveno' as const
 
 /**
- * Omnibox default 行友情提示（平台强制 C 位；非 CTA）。
- * 有真实快捷键才括号展示，禁止写死 manifest 建议键。
- * 保留导出：避免 watch 半截图 / 旧 listener 引用时 MISSING_EXPORT 卡死产包。
+ * @deprecated idle default 已改为品牌字常量；保留导出避免 watch 半截图 / 旧 listener 引用时 MISSING_EXPORT 卡死产包。
+ * 参数保留仅为兼容旧签名，忽略。
  */
 export function formatOmniboxDefaultSuggestionDescription(
-  openRecallShortcut: string | null | undefined,
-  translate: TranslateFn
+  _openRecallShortcut?: string | null,
+  _translate?: TranslateFn
 ): string {
-  const shortcut = openRecallShortcut?.trim() ?? ''
-  if (shortcut.length > 0) {
-    return translate('omnibox_default_suggestion_with_shortcut', shortcut)
-  }
-  return translate('omnibox_default_suggestion')
+  return OMNIBOX_IDLE_DEFAULT_DESCRIPTION
 }
 
 /**

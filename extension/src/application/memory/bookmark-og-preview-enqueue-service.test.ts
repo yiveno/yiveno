@@ -8,7 +8,7 @@ const {
   readOgImageUrlFromOpenTab,
   fetchPageHtmlSnippetForMeta
 } = vi.hoisted(() => ({
-  putRefsMany: vi.fn(async () => 1),
+  putRefsMany: vi.fn(async (_refs: unknown) => 1),
   getRef: vi.fn(async () => null),
   getById: vi.fn(),
   kickExcerptMediaQueue: vi.fn(),
@@ -64,20 +64,25 @@ describe('bookmark-og-preview-enqueue-service', () => {
 
   it('优先已开标签 og，不拉 HTML', async () => {
     readOgImageUrlFromOpenTab.mockResolvedValue('https://cdn.example.com/from-tab.jpg')
-    const item = createBookmarkMemoryItem({
-      ownerId: OWNER,
-      sourceLocalProfileId: OWNER,
-      id: ITEM_ID,
-      payload: {
-        title: 't',
-        url: 'https://www.reddit.com/r/worldnews/comments/x/y/'
-      }
-    })
+    const item = {
+      ...createBookmarkMemoryItem({
+        ownerId: OWNER,
+        sourceLocalProfileId: OWNER,
+        payload: {
+          title: 't',
+          url: 'https://www.reddit.com/r/worldnews/comments/x/y/'
+        }
+      }),
+      id: ITEM_ID
+    }
     scheduleBookmarkOgPreviewEnqueue(item)
     await vi.waitFor(() => expect(putRefsMany).toHaveBeenCalled())
     expect(fetchPageHtmlSnippetForMeta).not.toHaveBeenCalled()
     expect(kickExcerptMediaQueue).toHaveBeenCalled()
-    const refs = putRefsMany.mock.calls[0]?.[0] as Array<{ sourceUrl: string; refKey: string }>
+    const refs = putRefsMany.mock.calls[0]?.[0] as unknown as Array<{
+      sourceUrl: string
+      refKey: string
+    }>
     expect(refs[0]?.refKey).toBe('bkog')
     expect(refs[0]?.sourceUrl).toBe('https://cdn.example.com/from-tab.jpg')
   })
@@ -87,26 +92,30 @@ describe('bookmark-og-preview-enqueue-service', () => {
     fetchPageHtmlSnippetForMeta.mockResolvedValue(
       '<head><meta property="og:image" content="https://cdn.example.com/from-html.png" /></head>'
     )
-    const item = createBookmarkMemoryItem({
-      ownerId: OWNER,
-      sourceLocalProfileId: OWNER,
-      id: ITEM_ID,
-      payload: { title: 't', url: 'https://example.com/a' }
-    })
+    const item = {
+      ...createBookmarkMemoryItem({
+        ownerId: OWNER,
+        sourceLocalProfileId: OWNER,
+        payload: { title: 't', url: 'https://example.com/a' }
+      }),
+      id: ITEM_ID
+    }
     scheduleBookmarkOgPreviewEnqueue(item)
     await vi.waitFor(() => expect(putRefsMany).toHaveBeenCalled())
-    const refs = putRefsMany.mock.calls[0]?.[0] as Array<{ sourceUrl: string }>
+    const refs = putRefsMany.mock.calls[0]?.[0] as unknown as Array<{ sourceUrl: string }>
     expect(refs[0]?.sourceUrl).toBe('https://cdn.example.com/from-html.png')
   })
 
   it('ensure：按 id 读书签后补入队', async () => {
     readOgImageUrlFromOpenTab.mockResolvedValue('https://cdn.example.com/ensure.jpg')
-    const item = createBookmarkMemoryItem({
-      ownerId: OWNER,
-      sourceLocalProfileId: OWNER,
-      id: ITEM_ID,
-      payload: { title: 't', url: 'https://example.com/b' }
-    })
+    const item = {
+      ...createBookmarkMemoryItem({
+        ownerId: OWNER,
+        sourceLocalProfileId: OWNER,
+        payload: { title: 't', url: 'https://example.com/b' }
+      }),
+      id: ITEM_ID
+    }
     getById.mockResolvedValue(item)
     ensureBookmarkOgPreviewEnqueue(OWNER, ITEM_ID)
     await vi.waitFor(() => expect(putRefsMany).toHaveBeenCalled())
