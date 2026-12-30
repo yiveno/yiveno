@@ -109,6 +109,11 @@ export class FetchFailureError extends Error {
   readonly url: string
   readonly detail: string
   readonly status?: number
+  /** push 部分失败：服务端已确认处理的请求前缀条数（含跳过 stale） */
+  readonly confirmedCount?: number
+  /** push 部分失败：实际 upsert 写入条数 */
+  readonly written?: number
+  readonly failedCount?: number
 
   constructor(input: {
     failureKind: FetchFailureKind
@@ -116,6 +121,9 @@ export class FetchFailureError extends Error {
     message: string
     detail?: string
     status?: number
+    confirmedCount?: number
+    written?: number
+    failedCount?: number
   }) {
     super(input.message)
     this.name = 'FetchFailureError'
@@ -125,6 +133,15 @@ export class FetchFailureError extends Error {
       input.detail ?? buildFetchFailureDetail(input.failureKind, input.url, input.status)
     if (input.status !== undefined) {
       this.status = input.status
+    }
+    if (input.confirmedCount !== undefined) {
+      this.confirmedCount = input.confirmedCount
+    }
+    if (input.written !== undefined) {
+      this.written = input.written
+    }
+    if (input.failedCount !== undefined) {
+      this.failedCount = input.failedCount
     }
   }
 }
@@ -145,14 +162,26 @@ export function classifyFetchFailure(error: unknown, url: string): FetchFailureE
 }
 
 /** HTTP 非 2xx 工厂；message 通常为 errorCode。 */
-export function httpFetchFailure(url: string, status: number, message: string): FetchFailureError {
+export function httpFetchFailure(
+  url: string,
+  status: number,
+  message: string,
+  extras?: {
+    confirmedCount?: number
+    written?: number
+    failedCount?: number
+  }
+): FetchFailureError {
   const sanitized = sanitizeUrlForLog(url)
   return new FetchFailureError({
     failureKind: 'http',
     url: sanitized,
     message,
     status,
-    detail: buildFetchFailureDetail('http', sanitized, status)
+    detail: buildFetchFailureDetail('http', sanitized, status),
+    ...(extras?.confirmedCount !== undefined ? { confirmedCount: extras.confirmedCount } : {}),
+    ...(extras?.written !== undefined ? { written: extras.written } : {}),
+    ...(extras?.failedCount !== undefined ? { failedCount: extras.failedCount } : {})
   })
 }
 

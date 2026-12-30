@@ -195,7 +195,7 @@ describe('replaceMemoryItems 非破坏顺序', () => {
     // 各用例自行 spy
   })
 
-  test('第二批 upsert 失败 → 抛 memory_upsert_failed 且旧集完整保留、未删旧行', async () => {
+  test('第二批 upsert 失败 → 抛 memory_upsert_partial_failed 且旧集完整保留、未删旧行', async () => {
     const oldRows = [makeRow(1), makeRow(2), makeRow(3)]
     const state: MockState = {
       rows: [...oldRows],
@@ -213,9 +213,11 @@ describe('replaceMemoryItems 非破坏顺序', () => {
     await expect(
       replaceMemoryItems(env, OWNER, incoming, {
         allowDestructiveShrink: true,
-        upsertBatchSize: 1
+        upsertBatchSize: 1,
+        upsertMaxRetries: 0,
+        upsertSleep: async () => {}
       })
-    ).rejects.toThrow('memory_upsert_failed')
+    ).rejects.toThrow('memory_upsert_partial_failed')
 
     // 第一批已写入 10；旧 1/2/3 仍在；未进入 delete
     expect(state.rows.map(r => r.id).sort()).toEqual(

@@ -125,7 +125,7 @@ vi.mock('@/application/sync/bookmark-note-asset-sync', () => ({
   annotationToAssetPayload: (row: { urlKey: string }) => row,
   mergeRemoteBookmarkNotes: (...args: unknown[]) => mergeNotesMock(...args),
   pushAssetsWithBookmarkNoteChunks: (...args: unknown[]) => pushChunksMock(...args),
-  BOOKMARK_NOTE_PUSH_CHUNK_SIZE: 2000
+  BOOKMARK_NOTE_PUSH_CHUNK_SIZE: 200
 }))
 
 vi.mock('@/infrastructure/indexeddb/bookmark-note-annotation-repository', () => ({

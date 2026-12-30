@@ -198,8 +198,8 @@ describe('pushRemoteMemoryItemsResilient', () => {
     }
   })
 
-  it('P0-12：2001 条第 2 片 500 → partial 仅前 2000', async () => {
-    const items = Array.from({ length: 2001 }, (_, i) =>
+  it('P0-12：201 条第 2 片 500 → partial 仅前 200', async () => {
+    const items = Array.from({ length: 201 }, (_, i) =>
       makeItem(
         i + 1,
         `2026-01-01T00:${String(Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}.000Z`
@@ -209,8 +209,8 @@ describe('pushRemoteMemoryItemsResilient', () => {
       'fetch',
       vi.fn(async (_url: string, init?: RequestInit) => {
         const body = JSON.parse(String(init?.body ?? '{}')) as { items: Array<{ id: string }> }
-        if (body.items.length === 2000) {
-          return new Response(JSON.stringify({ success: true, data: { written: 2000 } }), {
+        if (body.items.length === 200) {
+          return new Response(JSON.stringify({ success: true, data: { written: 200 } }), {
             status: 200,
             headers: { 'Content-Type': 'application/json' }
           })
@@ -228,9 +228,45 @@ describe('pushRemoteMemoryItemsResilient', () => {
     } catch (error) {
       expect(error).toBeInstanceOf(MemorySyncPushPartialTransientError)
       const partial = (error as MemorySyncPushPartialTransientError).partial
-      expect(partial.written).toBe(2000)
-      expect(partial.pushedItems).toHaveLength(2000)
-      expect(partial.pushedItems.map(item => item.id)).not.toContain(items[2000]!.id)
+      expect(partial.written).toBe(200)
+      expect(partial.pushedItems).toHaveLength(200)
+      expect(partial.pushedItems.map(item => item.id)).not.toContain(items[200]!.id)
+    }
+  })
+
+  it('服务端 memory_upsert_partial_failed：只收 confirmedCount 前缀，不假报全成功', async () => {
+    const items = Array.from({ length: 5 }, (_, i) =>
+      makeItem(i + 1, `2026-01-01T00:00:0${i}.000Z`)
+    )
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        return new Response(
+          JSON.stringify({
+            error: 'memory_upsert_partial_failed',
+            written: 2,
+            confirmedCount: 3,
+            failedCount: 2,
+            requested: 5
+          }),
+          { status: 500, headers: { 'Content-Type': 'application/json' } }
+        )
+      })
+    )
+
+    try {
+      await pushRemoteMemoryItemsResilient('token', items)
+      expect.unreachable('should throw')
+    } catch (error) {
+      expect(error).toBeInstanceOf(MemorySyncPushPartialTransientError)
+      const partial = (error as MemorySyncPushPartialTransientError).partial
+      expect(partial.written).toBe(2)
+      expect(partial.pushedItems.map(item => item.id)).toEqual([
+        items[0]!.id,
+        items[1]!.id,
+        items[2]!.id
+      ])
+      expect(partial.pushedItems.map(item => item.id)).not.toContain(items[3]!.id)
     }
   })
 })

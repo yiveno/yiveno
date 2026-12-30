@@ -13,6 +13,7 @@ import {
   replaceMemoryItems,
   restoreMemoryItemsFromLatestBackup,
   deleteAllCloudMemoryForOwner,
+  MemoryUpsertPartialError,
   upsertMemoryItems
 } from '../data-access/memory-items'
 import { getSyncAssetStatus, pullSyncAssets, upsertSyncAssets } from '../data-access/sync-assets'
@@ -233,6 +234,27 @@ memorySyncRouter.post('/push', async c => {
     const written = await upsertMemoryItems(c.env, items)
     return c.json({ success: true, data: { written } })
   } catch (err) {
+    if (err instanceof MemoryUpsertPartialError) {
+      logErrorMessage('[MemorySync] push 部分失败', {
+        userId,
+        written: err.written,
+        confirmedCount: err.confirmedCount,
+        failedCount: err.failedCount,
+        requested: err.requested,
+        failedOffset: err.failedOffset
+      })
+      return c.json(
+        {
+          error: 'memory_upsert_partial_failed',
+          written: err.written,
+          confirmedCount: err.confirmedCount,
+          failedCount: err.failedCount,
+          requested: err.requested,
+          failedOffset: err.failedOffset
+        },
+        500
+      )
+    }
     const msg = err instanceof Error ? err.message : String(err)
     logErrorMessage('[MemorySync] push 异常', { detail: msg, userId })
     if (msg === 'memory_upsert_owner_mismatch') {

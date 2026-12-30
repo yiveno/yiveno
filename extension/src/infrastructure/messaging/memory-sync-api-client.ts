@@ -165,7 +165,27 @@ async function memorySyncFetch<T>(
       typeof (body as { error: unknown }).error === 'string'
         ? (body as { error: string }).error
         : `http_${response.status}`
-    throw httpFetchFailure(url, response.status, errorCode)
+    const bodyObj =
+      typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : null
+    const confirmedCount =
+      bodyObj &&
+      typeof bodyObj.confirmedCount === 'number' &&
+      Number.isFinite(bodyObj.confirmedCount)
+        ? Math.max(0, Math.floor(bodyObj.confirmedCount))
+        : undefined
+    const written =
+      bodyObj && typeof bodyObj.written === 'number' && Number.isFinite(bodyObj.written)
+        ? Math.max(0, Math.floor(bodyObj.written))
+        : undefined
+    const failedCount =
+      bodyObj && typeof bodyObj.failedCount === 'number' && Number.isFinite(bodyObj.failedCount)
+        ? Math.max(0, Math.floor(bodyObj.failedCount))
+        : undefined
+    throw httpFetchFailure(url, response.status, errorCode, {
+      ...(confirmedCount !== undefined ? { confirmedCount } : {}),
+      ...(written !== undefined ? { written } : {}),
+      ...(failedCount !== undefined ? { failedCount } : {})
+    })
   }
 
   if (
@@ -247,8 +267,12 @@ export type MemorySyncPushBatchProgress = {
   total: number
 }
 
-/** Worker 单次 /push 上限；与服务端切片一致。 */
-export const MEMORY_SYNC_PUSH_BATCH_SIZE = 2000 as const
+/**
+ * 扩展 HTTP /push 切片；与 Worker `MEMORY_SYNC_IN_FILTER_BATCH_SIZE`（200）对齐。
+ * 单次 HTTP body 仍可至 MEMORY_SYNC_BATCH_MAX=2000，但客户端主动按 200 切，
+ * 避免服务端一次 `.in(id)` 超 PostgREST/Warp header 上限。
+ */
+export const MEMORY_SYNC_PUSH_BATCH_SIZE = 200 as const
 
 /**
  * 单次 HTTP /push（调用方负责切片与隔离策略）。
@@ -268,7 +292,7 @@ export async function pushRemoteMemoryItemsHttpBatch(
   })
 }
 
-/** 批量 upsert 到云端（增量上云，非整侧 replace）；自动按 2000 批切开。 */
+/** 批量 upsert 到云端（增量上云，非整侧 replace）；自动按 200 批切开。 */
 export async function pushRemoteMemoryItems(
   accessToken: string,
   items: MemoryItem[],

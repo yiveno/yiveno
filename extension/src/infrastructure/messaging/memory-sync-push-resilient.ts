@@ -140,7 +140,39 @@ function rethrowWithPartial(partial: ResilientPushResult, error: unknown): never
 }
 
 /**
- * 对单片（≤2000）递归二分：成功收下；单条确定性拒绝 → 死信；瞬时/鉴权带 partial 上抛。
+ * 服务端单请求内部分批已落库：按 confirmedCount 前缀收成成功，剩余作瞬时失败上抛。
+ * 水位只认已确认前缀；禁止把未确认条目当成功。
+ */
+function partialFromServerConfirmedPrefix(
+  items: readonly MemoryItem[],
+  error: FetchFailureError
+): MemorySyncPushPartialTransientError | null {
+  if (error.message !== 'memory_upsert_partial_failed') {
+    return null
+  }
+  const confirmed =
+    typeof error.confirmedCount === 'number' && Number.isFinite(error.confirmedCount)
+      ? Math.max(0, Math.min(items.length, Math.floor(error.confirmedCount)))
+      : 0
+  if (confirmed <= 0) {
+    return null
+  }
+  const confirmedItems = items.slice(0, confirmed)
+  return new MemorySyncPushPartialTransientError(
+    {
+      written:
+        typeof error.written === 'number' && Number.isFinite(error.written)
+          ? Math.max(0, Math.floor(error.written))
+          : confirmedItems.length,
+      pushedItems: [...confirmedItems],
+      isolated: []
+    },
+    error
+  )
+}
+
+/**
+ * 对单片（≤200）递归二分：成功收下；单条确定性拒绝 → 死信；瞬时/鉴权带 partial 上抛。
  */
 async function pushSliceWithBinarySplit(
   accessToken: string,
@@ -160,6 +192,12 @@ async function pushSliceWithBinarySplit(
   } catch (error) {
     if (isPushAuthLinkageFailure(error)) {
       throw error
+    }
+    if (error instanceof FetchFailureError) {
+      const serverPartial = partialFromServerConfirmedPrefix(items, error)
+      if (serverPartial) {
+        throw serverPartial
+      }
     }
     if (isDeterministicPushBatchReject(error)) {
       if (items.length === 1) {
@@ -195,7 +233,7 @@ async function pushSliceWithBinarySplit(
 }
 
 /**
- * 增量弹性 push：2000 切片 + 确定性拒绝二分隔离。
+ * 增量弹性 push：200 切片 + 确定性拒绝二分隔离。
  * 瞬时失败：若已有部分成功 → MemorySyncPushPartialTransientError；否则原样抛。
  */
 export async function pushRemoteMemoryItemsResilient(

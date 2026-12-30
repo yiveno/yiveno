@@ -7,7 +7,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { createSupabaseClient } from '../data-access/supabase'
-import { MEMORY_SYNC_BATCH_MAX, MEMORY_SYNC_PAGE_SIZE } from '../schemas/memory-item'
+import { MEMORY_SYNC_IN_FILTER_BATCH_SIZE, MEMORY_SYNC_PAGE_SIZE } from '../schemas/memory-item'
 import type { BookmarkNoteAsset, NoteEntryAsset, UserPreferenceAsset } from '../schemas/sync-asset'
 import { getMediaAssetStatusFields } from './sync-media'
 import type { Env } from '../types/env'
@@ -355,8 +355,8 @@ export async function upsertSyncAssets(
   const supabase = requireClient(env)
   const batchSize =
     typeof options.batchSize === 'number' && options.batchSize > 0
-      ? options.batchSize
-      : MEMORY_SYNC_BATCH_MAX
+      ? Math.min(options.batchSize, MEMORY_SYNC_IN_FILTER_BATCH_SIZE)
+      : MEMORY_SYNC_IN_FILTER_BATCH_SIZE
 
   let writtenPreferences = 0
   if (input.preference) {

@@ -21,8 +21,8 @@ import type {
 import { pushRemoteSyncAssets } from '@/infrastructure/messaging/memory-sync-api-client'
 import { logger } from '@/infrastructure/logging/logger'
 
-/** 与 Worker MEMORY_SYNC_BATCH_MAX 对齐。 */
-export const BOOKMARK_NOTE_PUSH_CHUNK_SIZE = 2000 as const
+/** 与 Worker MEMORY_SYNC_IN_FILTER_BATCH_SIZE 对齐（PostgREST `.in` 安全批）。 */
+export const BOOKMARK_NOTE_PUSH_CHUNK_SIZE = 200 as const
 
 export type BookmarkNoteGenerationGuard = () => Promise<boolean>
 

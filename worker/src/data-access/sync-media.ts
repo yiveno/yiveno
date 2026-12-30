@@ -5,8 +5,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { createSupabaseClient } from './supabase'
-import type {
-  MediaBlobStateSchema} from '../schemas/sync-media';
+import type { MediaBlobStateSchema } from '../schemas/sync-media'
 import {
   MEDIA_CLOUD_QUOTA_BYTES,
   MEDIA_ORIG_MAX_BYTES,
@@ -16,7 +15,7 @@ import {
   type MediaBlobVariant,
   type UserMediaRefAsset
 } from '../schemas/sync-media'
-import { MEMORY_SYNC_PAGE_SIZE } from '../schemas/memory-item'
+import { MEMORY_SYNC_IN_FILTER_BATCH_SIZE, MEMORY_SYNC_PAGE_SIZE } from '../schemas/memory-item'
 import type { Env } from '../types/env'
 import { error as logErrorMessage, info } from '../utils/logger'
 
@@ -475,7 +474,7 @@ export async function pullMediaRefs(
   return { refs: rows.map(rowToRef) }
 }
 
-/** replace 物理删条目后：该 item 下 refs 一律墓碑化。 */
+/** replace 物理删条目后：该 item 下 refs 一律墓碑化（`.in` 按 ≤200 分批）。 */
 export async function tombstoneMediaRefsForMemoryItems(
   env: Env,
   ownerId: string,
@@ -484,24 +483,37 @@ export async function tombstoneMediaRefsForMemoryItems(
   if (memoryItemIds.length === 0) return 0
   const supabase = requireClient(env)
   const nowIso = new Date().toISOString()
-  const { data, error } = await supabase
-    .from('user_media_refs')
-    .update({ deleted_at: nowIso, updated_at: nowIso })
-    .eq('owner_id', ownerId)
-    .in('memory_item_id', memoryItemIds)
-    .is('deleted_at', null)
-    .select('sha256')
+  const shaSet = new Set<string>()
+  let tombstoned = 0
+  for (let i = 0; i < memoryItemIds.length; i += MEMORY_SYNC_IN_FILTER_BATCH_SIZE) {
+    const slice = memoryItemIds.slice(i, i + MEMORY_SYNC_IN_FILTER_BATCH_SIZE)
+    const { data, error } = await supabase
+      .from('user_media_refs')
+      .update({ deleted_at: nowIso, updated_at: nowIso })
+      .eq('owner_id', ownerId)
+      .in('memory_item_id', slice)
+      .is('deleted_at', null)
+      .select('sha256')
 
-  if (error) {
-    logErrorMessage('[SyncMedia] replace 墓碑 refs 失败', { detail: error.message, ownerId })
-    throw new Error('media_ref_tombstone_failed')
+    if (error) {
+      logErrorMessage('[SyncMedia] replace 墓碑 refs 失败', {
+        detail: error.message,
+        ownerId,
+        count: slice.length,
+        offset: i
+      })
+      throw new Error('media_ref_tombstone_failed')
+    }
+    for (const row of (data as { sha256: string }[] | null) ?? []) {
+      shaSet.add(row.sha256)
+    }
+    tombstoned += data?.length ?? 0
   }
 
-  const shaSet = new Set((data as { sha256: string }[] | null)?.map(r => r.sha256) ?? [])
   for (const sha256 of shaSet) {
     await recomputeBlobTombstonesForSha256(supabase, ownerId, sha256)
   }
-  return data?.length ?? 0
+  return tombstoned
 }
 
 export async function getMediaAssetStatusFields(

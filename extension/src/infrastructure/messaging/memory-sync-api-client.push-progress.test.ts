@@ -34,7 +34,7 @@ describe('pushRemoteMemoryItems 批次进度', () => {
   })
 
   it('分子只随真实批次完成推进；失败前不跳满格', async () => {
-    const items = Array.from({ length: 2001 }, (_, i) => makeItem(i))
+    const items = Array.from({ length: 201 }, (_, i) => makeItem(i))
     const progressLog: Array<{ processed: number; total: number }> = []
     let call = 0
 
@@ -43,7 +43,7 @@ describe('pushRemoteMemoryItems 批次进度', () => {
       vi.fn(async () => {
         call += 1
         if (call === 1) {
-          return new Response(JSON.stringify({ success: true, data: { written: 2000 } }), {
+          return new Response(JSON.stringify({ success: true, data: { written: 200 } }), {
             status: 200,
             headers: { 'Content-Type': 'application/json' }
           })
@@ -60,7 +60,7 @@ describe('pushRemoteMemoryItems 批次进度', () => {
       })
     ).rejects.toThrow()
 
-    expect(progressLog).toEqual([{ processed: 2000, total: 2001 }])
+    expect(progressLog).toEqual([{ processed: 200, total: 201 }])
     expect(progressLog[0]!.processed).toBeLessThan(progressLog[0]!.total)
   })
 

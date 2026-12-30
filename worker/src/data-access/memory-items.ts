@@ -8,7 +8,12 @@ import { createSupabaseClient } from '../data-access/supabase'
 import { deleteAllMediaDataForOwner, tombstoneMediaRefsForMemoryItems } from './sync-media'
 import { deleteAllSyncAssetsForOwner } from './sync-assets'
 import { deleteAllMediaObjectsForOwner } from '../services/media/r2-presign'
-import { MEMORY_SYNC_PAGE_SIZE, MemoryItemSchema, type MemoryItem } from '../schemas/memory-item'
+import {
+  MEMORY_SYNC_IN_FILTER_BATCH_SIZE,
+  MEMORY_SYNC_PAGE_SIZE,
+  MemoryItemSchema,
+  type MemoryItem
+} from '../schemas/memory-item'
 import type { Env } from '../types/env'
 import { error as logErrorMessage, info } from '../utils/logger'
 
@@ -325,12 +330,189 @@ async function listAllMemoryItemRowsForOwner(
   return rows
 }
 
-/** 默认 upsert 批大小；单测可经 options.batchSize 缩小以注入「第二批失败」。 */
-export const MEMORY_UPSERT_BATCH_SIZE = 2000
+/**
+ * 默认 upsert / `.in(id)` 批大小（≤200，避 PostgREST/Warp header 上限）。
+ * 单测可经 options.batchSize 缩小以注入「第二批失败」。
+ */
+export const MEMORY_UPSERT_BATCH_SIZE = MEMORY_SYNC_IN_FILTER_BATCH_SIZE
+
+/** 单批瞬时失败最大重试次数（不含首次）。 */
+export const MEMORY_UPSERT_BATCH_MAX_RETRIES = 3
+
+/** 部分批已落库后失败：成功前缀条数明示，禁止客户端假报全成功。 */
+export class MemoryUpsertPartialError extends Error {
+  readonly written: number
+  readonly confirmedCount: number
+  readonly failedCount: number
+  readonly requested: number
+  readonly failedOffset: number
+
+  constructor(input: {
+    written: number
+    confirmedCount: number
+    failedCount: number
+    requested: number
+    failedOffset: number
+    causeMessage?: string
+  }) {
+    super('memory_upsert_partial_failed')
+    this.name = 'MemoryUpsertPartialError'
+    this.written = input.written
+    this.confirmedCount = input.confirmedCount
+    this.failedCount = input.failedCount
+    this.requested = input.requested
+    this.failedOffset = input.failedOffset
+    if (input.causeMessage) {
+      this.cause = new Error(input.causeMessage)
+    }
+  }
+}
+
+/** Warp/PostgREST header / URI 超限类：不重试同尺寸，直接拆小或明示失败。 */
+export function isPostgrestHeaderLimitError(detail: string): boolean {
+  return /header|request header|431|414|uri too long|query string|request.*too large|headers.*too large|connection (closed|reset)|econnreset|socket hang up/i.test(
+    detail
+  )
+}
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms))
+}
+
+type UpsertClient = NonNullable<ReturnType<typeof requireClient>>
 
 /**
- * Upsert 批量 MemoryItem（调用方已校验 owner）；自动按批切开。
+ * 单批：读现有 updated_at → 条件守卫 → upsert。
+ * 返回本批实际写入条数（跳过 stale 不计）。
+ */
+async function upsertMemoryItemsOneBatch(
+  supabase: UpsertClient,
+  slice: MemoryItem[],
+  offset: number
+): Promise<number> {
+  const ids = slice.map(item => item.id)
+  const { data: existingRows, error: existingError } = await supabase
+    .from('memory_items')
+    .select('id, owner_id, updated_at')
+    .in('id', ids)
+  if (existingError) {
+    logErrorMessage('[MemorySync] upsert 读现有 updated_at 失败', {
+      detail: existingError.message,
+      count: ids.length,
+      offset
+    })
+    throw new Error(existingError.message || 'memory_upsert_failed')
+  }
+  const existingById = new Map<string, { ownerId: string; updatedAt: string }>()
+  for (const row of (existingRows as Array<{
+    id: string
+    owner_id: string
+    updated_at: string
+  }> | null) ?? []) {
+    try {
+      existingById.set(row.id, {
+        ownerId: row.owner_id,
+        updatedAt: toIsoDateTime(row.updated_at)
+      })
+    } catch {
+      existingById.set(row.id, {
+        ownerId: row.owner_id,
+        updatedAt: row.updated_at
+      })
+    }
+  }
+  const accepted = slice.filter(item => {
+    const existing = existingById.get(item.id)
+    if (existing == null) {
+      return true
+    }
+    if (existing.ownerId !== item.ownerId) {
+      logErrorMessage('[MemorySync] upsert 拒绝跨 owner 覆写', {
+        id: item.id,
+        incomingOwnerId: item.ownerId,
+        existingOwnerId: existing.ownerId
+      })
+      throw new Error('memory_upsert_owner_mismatch')
+    }
+    return item.updatedAt >= existing.updatedAt
+  })
+  if (accepted.length === 0) {
+    return 0
+  }
+  const rows = accepted.map(item => memoryItemToRow(item))
+  const { error } = await supabase.from('memory_items').upsert(rows, { onConflict: 'id' })
+  if (error) {
+    logErrorMessage('[MemorySync] upsert 失败', {
+      detail: error.message,
+      count: rows.length,
+      offset
+    })
+    throw new Error(error.message || 'memory_upsert_failed')
+  }
+  return accepted.length
+}
+
+/**
+ * 带有限次退避重试执行单批；超限类错误不重试同尺寸，批>1 时对半拆小。
+ */
+async function upsertMemoryItemsOneBatchWithRetry(
+  supabase: UpsertClient,
+  slice: MemoryItem[],
+  offset: number,
+  options: { maxRetries: number; sleep?: (ms: number) => Promise<void> }
+): Promise<number> {
+  const sleep = options.sleep ?? sleepMs
+  let lastDetail = 'memory_upsert_failed'
+  for (let attempt = 0; attempt <= options.maxRetries; attempt += 1) {
+    try {
+      return await upsertMemoryItemsOneBatch(supabase, slice, offset)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      if (msg === 'memory_upsert_owner_mismatch') {
+        throw err
+      }
+      lastDetail = msg
+      if (isPostgrestHeaderLimitError(msg)) {
+        if (slice.length <= 1) {
+          throw err
+        }
+        // 超限不重试同尺寸：对半拆小顺序执行
+        const mid = Math.ceil(slice.length / 2)
+        const leftWritten = await upsertMemoryItemsOneBatchWithRetry(
+          supabase,
+          slice.slice(0, mid),
+          offset,
+          options
+        )
+        const rightWritten = await upsertMemoryItemsOneBatchWithRetry(
+          supabase,
+          slice.slice(mid),
+          offset + mid,
+          options
+        )
+        return leftWritten + rightWritten
+      }
+      if (attempt >= options.maxRetries) {
+        throw err
+      }
+      const delayMs = Math.min(1000 * 2 ** attempt, 4000)
+      logErrorMessage('[MemorySync] upsert 单批重试', {
+        detail: msg,
+        offset,
+        count: slice.length,
+        attempt: attempt + 1,
+        delayMs
+      })
+      await sleep(delayMs)
+    }
+  }
+  throw new Error(lastDetail)
+}
+
+/**
+ * Upsert 批量 MemoryItem（调用方已校验 owner）；按 ≤200 批切开顺序执行。
  * 条件守卫：云端已有行且 existing.updated_at > incoming.updated_at → 跳过（旧编辑不覆新值）。
+ * 单批失败只重试该批；已成功批落库；再失败抛 MemoryUpsertPartialError（confirmedCount=已确认前缀）。
  */
 export async function upsertMemoryItems(
   env: Env,
@@ -338,6 +520,10 @@ export async function upsertMemoryItems(
   options: {
     /** 覆盖默认批大小（仅测试注入用） */
     batchSize?: number
+    /** 覆盖单批最大重试次数（仅测试注入用） */
+    maxRetries?: number
+    /** 覆盖 sleep（仅测试注入用） */
+    sleep?: (ms: number) => Promise<void>
   } = {}
 ): Promise<number> {
   if (items.length === 0) {
@@ -345,79 +531,59 @@ export async function upsertMemoryItems(
   }
 
   const supabase = requireClient(env)
-  const batchSize =
+  // 测试可注入更小批；生产默认与误传更大值均封顶到 IN_FILTER 上限。
+  const effectiveBatchSize =
     typeof options.batchSize === 'number' && options.batchSize > 0
-      ? options.batchSize
+      ? Math.min(options.batchSize, MEMORY_SYNC_IN_FILTER_BATCH_SIZE)
       : MEMORY_UPSERT_BATCH_SIZE
+  const maxRetries =
+    typeof options.maxRetries === 'number' && options.maxRetries >= 0
+      ? options.maxRetries
+      : MEMORY_UPSERT_BATCH_MAX_RETRIES
+
   let written = 0
-  for (let i = 0; i < items.length; i += batchSize) {
-    const slice = items.slice(i, i + batchSize)
-    const ids = slice.map(item => item.id)
-    const { data: existingRows, error: existingError } = await supabase
-      .from('memory_items')
-      .select('id, owner_id, updated_at')
-      .in('id', ids)
-    if (existingError) {
-      logErrorMessage('[MemorySync] upsert 读现有 updated_at 失败', {
-        detail: existingError.message,
-        count: ids.length,
-        offset: i
+  let confirmedCount = 0
+  for (let i = 0; i < items.length; i += effectiveBatchSize) {
+    const slice = items.slice(i, i + effectiveBatchSize)
+    try {
+      const batchWritten = await upsertMemoryItemsOneBatchWithRetry(supabase, slice, i, {
+        maxRetries,
+        ...(options.sleep ? { sleep: options.sleep } : {})
       })
+      written += batchWritten
+      confirmedCount += slice.length
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      if (msg === 'memory_upsert_owner_mismatch') {
+        throw err
+      }
+      logErrorMessage('[MemorySync] upsert 单批最终失败', {
+        detail: msg,
+        offset: i,
+        failedCount: slice.length,
+        confirmedCount,
+        written,
+        requested: items.length
+      })
+      if (confirmedCount > 0) {
+        throw new MemoryUpsertPartialError({
+          written,
+          confirmedCount,
+          failedCount: slice.length,
+          requested: items.length,
+          failedOffset: i,
+          causeMessage: msg
+        })
+      }
       throw new Error('memory_upsert_failed')
     }
-    const existingById = new Map<string, { ownerId: string; updatedAt: string }>()
-    for (const row of (existingRows as Array<{
-      id: string
-      owner_id: string
-      updated_at: string
-    }> | null) ?? []) {
-      try {
-        existingById.set(row.id, {
-          ownerId: row.owner_id,
-          updatedAt: toIsoDateTime(row.updated_at)
-        })
-      } catch {
-        existingById.set(row.id, {
-          ownerId: row.owner_id,
-          updatedAt: row.updated_at
-        })
-      }
-    }
-    const accepted = slice.filter(item => {
-      const existing = existingById.get(item.id)
-      if (existing == null) {
-        return true
-      }
-      if (existing.ownerId !== item.ownerId) {
-        logErrorMessage('[MemorySync] upsert 拒绝跨 owner 覆写', {
-          id: item.id,
-          incomingOwnerId: item.ownerId,
-          existingOwnerId: existing.ownerId
-        })
-        throw new Error('memory_upsert_owner_mismatch')
-      }
-      return item.updatedAt >= existing.updatedAt
-    })
-    if (accepted.length === 0) {
-      continue
-    }
-    const rows = accepted.map(item => memoryItemToRow(item))
-    const { error } = await supabase.from('memory_items').upsert(rows, { onConflict: 'id' })
-    if (error) {
-      logErrorMessage('[MemorySync] upsert 失败', {
-        detail: error.message,
-        count: rows.length,
-        offset: i
-      })
-      throw new Error('memory_upsert_failed')
-    }
-    written += accepted.length
   }
 
   info('[MemorySync] upsert 成功', {
     requested: items.length,
     written,
-    skippedStale: items.length - written
+    skippedStale: items.length - written,
+    batches: Math.ceil(items.length / effectiveBatchSize)
   })
   return written
 }
@@ -435,6 +601,10 @@ export async function replaceMemoryItems(
     allowDestructiveShrink?: boolean
     /** 覆盖 upsert 批大小（仅测试注入用） */
     upsertBatchSize?: number
+    /** 覆盖 upsert 单批重试次数（仅测试注入用） */
+    upsertMaxRetries?: number
+    /** 覆盖 upsert sleep（仅测试注入用） */
+    upsertSleep?: (ms: number) => Promise<void>
   } = {}
 ): Promise<{ backupId: string; written: number }> {
   const supabase = requireClient(env)
@@ -478,12 +648,18 @@ export async function replaceMemoryItems(
   // 中途 upsert 失败时云端旧集合仍完整（可能多出已写入的新 id，但旧行不丢）。
   if (items.length > 0) {
     await upsertMemoryItems(env, items, {
-      ...(typeof options.upsertBatchSize === 'number' ? { batchSize: options.upsertBatchSize } : {})
+      ...(typeof options.upsertBatchSize === 'number'
+        ? { batchSize: options.upsertBatchSize }
+        : {}),
+      ...(typeof options.upsertMaxRetries === 'number'
+        ? { maxRetries: options.upsertMaxRetries }
+        : {}),
+      ...(options.upsertSleep ? { sleep: options.upsertSleep } : {})
     })
   }
 
   const incomingIds = [...new Set(items.map(item => item.id))]
-  const verifyBatchSize = 200
+  const verifyBatchSize = MEMORY_SYNC_IN_FILTER_BATCH_SIZE
   let verified = 0
   for (let i = 0; i < incomingIds.length; i += verifyBatchSize) {
     const slice = incomingIds.slice(i, i + verifyBatchSize)
@@ -509,7 +685,7 @@ export async function replaceMemoryItems(
 
   const incomingIdSet = new Set(incomingIds)
   const staleIds = snapshot.map(row => row.id).filter(id => !incomingIdSet.has(id))
-  const deleteBatchSize = 500
+  const deleteBatchSize = MEMORY_SYNC_IN_FILTER_BATCH_SIZE
   for (let i = 0; i < staleIds.length; i += deleteBatchSize) {
     const slice = staleIds.slice(i, i + deleteBatchSize)
     const { error: deleteError } = await supabase

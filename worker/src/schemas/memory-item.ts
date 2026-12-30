@@ -103,8 +103,15 @@ export const MemoryItemSchema = z.discriminatedUnion('type', [
 
 export type MemoryItem = z.infer<typeof MemoryItemSchema>
 
-/** 同步批量上限（与扩展 bulk import 对齐）。 */
+/** 同步批量上限（与扩展 bulk import 对齐；单次 HTTP body 上限，≠ PostgREST `.in` 批）。 */
 export const MEMORY_SYNC_BATCH_MAX = 2000 as const
+
+/**
+ * PostgREST `.in(...)` / upsert 安全批大小。
+ * 超过此数拼进 URL 易触 Warp/PostgREST header 上限（连接关闭 → memory_upsert_failed）。
+ * id 查询与 upsert 均须按此切开；扩展 HTTP push 切片亦对齐。
+ */
+export const MEMORY_SYNC_IN_FILTER_BATCH_SIZE = 200 as const
 
 /**
  * 云同步 pull 压力点边界（摘录+书签设计压力档）。

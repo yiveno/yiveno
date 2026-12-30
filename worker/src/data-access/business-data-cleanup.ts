@@ -26,7 +26,8 @@ type BackupRowMeta = {
 const DEFAULT_BACKUP_KEEP_PER_OWNER = 5
 const DEFAULT_SOFT_DELETE_RETENTION_DAYS = 180
 const BACKUP_PAGE_SIZE = 1000
-const DELETE_BATCH_SIZE = 500
+/** 与 MEMORY_SYNC_IN_FILTER_BATCH_SIZE 对齐：避 PostgREST `.in` header 上限。 */
+const DELETE_BATCH_SIZE = 200
 
 function requireClient(env: Env): CleanupClient {
   const client = createSupabaseClient(env)
