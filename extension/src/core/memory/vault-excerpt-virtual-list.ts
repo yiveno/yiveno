@@ -53,6 +53,49 @@ export function getExcerptVaultRowStrideForRow(
   return getExcerptVaultRowStride(excerptVaultRowUsesTitledHeight(row))
 }
 
+/**
+ * 是否写入新实测 stride。
+ * 断环：已有实测时忽略 <1px 抖动，并拒绝回落到未实测估高（content-visibility 重绘瞬态）。
+ */
+export function shouldAcceptExcerptMeasuredStride(
+  previous: number | undefined,
+  nextRounded: number,
+  intrinsicFloor: number = getExcerptVaultRowStride(true)
+): boolean {
+  if (nextRounded <= 0) {
+    return false
+  }
+  if (previous === undefined) {
+    return true
+  }
+  if (Math.abs(previous - nextRounded) < 1) {
+    return false
+  }
+  // 选中重绘时 CV 可能短暂报 contain-intrinsic≈估高；已有更大实测则不降级
+  if (nextRounded <= intrinsicFloor && previous > intrinsicFloor) {
+    return false
+  }
+  return true
+}
+
+/** 行内容指纹：内容变才允许清缓存重测；选中态不进指纹。 */
+export function excerptVaultRowContentFingerprint(row: {
+  id: string
+  excerpt?: string | null | undefined
+  title?: string | null | undefined
+  note?: string | null | undefined
+  latestNote?: string | null | undefined
+  noteCount?: number | null | undefined
+}): string {
+  return [
+    row.id,
+    row.excerpt ?? '',
+    row.title ?? '',
+    row.latestNote ?? row.note ?? '',
+    String(row.noteCount ?? 0)
+  ].join('\0')
+}
+
 /** 摘录列表行 metrics（书签定高、摘录优先使用实测内容高度）。 */
 export function buildExcerptVaultRowMetrics(
   rows: readonly ExcerptVaultRowHeightInput[],

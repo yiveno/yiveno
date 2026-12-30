@@ -7,10 +7,12 @@ import {
 import {
   buildExcerptVaultRowMetrics,
   EXCERPT_VAULT_TITLED_ROW_HEIGHT,
+  excerptVaultRowContentFingerprint,
   excerptVaultRowUsesTitledHeight,
   getExcerptVaultRowContentHeight,
   getExcerptVaultRowStride,
-  getExcerptVaultRowStrideForRow
+  getExcerptVaultRowStrideForRow,
+  shouldAcceptExcerptMeasuredStride
 } from '@/core/memory/vault-excerpt-virtual-list'
 import { resolveBookmarkVaultVisibleSlice } from '@/core/memory/bookmark-vault-virtual-list'
 
@@ -86,6 +88,36 @@ describe('vault-excerpt-virtual-list', () => {
     expect(getExcerptVaultRowContentHeight(true)).toBe(EXCERPT_VAULT_TITLED_ROW_HEIGHT)
     expect(getExcerptVaultRowStrideForRow({ kind: 'text_excerpt', title: 'x' })).toBe(
       getExcerptVaultRowStride(true)
+    )
+  })
+
+  it('实测 stride：拒 <1px 抖动与估高回落，断选中重绘反馈环', () => {
+    const floor = getExcerptVaultRowStride(true)
+    expect(shouldAcceptExcerptMeasuredStride(undefined, 160)).toBe(true)
+    expect(shouldAcceptExcerptMeasuredStride(160, 160)).toBe(false)
+    expect(shouldAcceptExcerptMeasuredStride(160, 160.4)).toBe(false)
+    expect(shouldAcceptExcerptMeasuredStride(160, floor)).toBe(false)
+    expect(shouldAcceptExcerptMeasuredStride(160, 172)).toBe(true)
+    expect(shouldAcceptExcerptMeasuredStride(undefined, 0)).toBe(false)
+  })
+
+  it('内容指纹忽略选中；正文/批注变才变', () => {
+    const base = {
+      id: 'h1',
+      excerpt: 'body',
+      title: 'T',
+      note: 'n',
+      latestNote: 'n',
+      noteCount: 1
+    }
+    expect(excerptVaultRowContentFingerprint(base)).toBe(
+      excerptVaultRowContentFingerprint({ ...base })
+    )
+    expect(excerptVaultRowContentFingerprint(base)).not.toBe(
+      excerptVaultRowContentFingerprint({ ...base, excerpt: 'other' })
+    )
+    expect(excerptVaultRowContentFingerprint(base)).not.toBe(
+      excerptVaultRowContentFingerprint({ ...base, latestNote: 'n2' })
     )
   })
 })

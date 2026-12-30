@@ -83,7 +83,7 @@ describe('type-card-form-b · library 模式（Vault 暖纸摘录卡）', () => 
       /\.app-vault-item-card--highlight-quote\s+\.app-vault-item-card__body\s*\{[\s\S]*?border-color:\s*var\(--asset-highlight-border\)[\s\S]*?background:\s*var\(--asset-highlight-bg\)/
     )
     expect(card).toMatch(
-      /\.app-vault-item-card--highlight-quote\.app-vault-item-card--selected[\s\S]*?border-color:\s*var\(--asset-highlight-selected-border\)[\s\S]*?background:\s*var\(--asset-highlight-selected-bg\)/
+      /\.app-vault-item-card--highlight-quote\.app-vault-item-card--selected[\s\S]*?border-color:\s*var\(--asset-highlight-selected-border\)[\s\S]*?background:\s*var\(--asset-highlight-selected-bg\)[\s\S]*?box-shadow:\s*var\(--shadow-card-xs-soft\),\s*inset 0 0 0 1px/
     )
     expect(css).toMatch(
       /\.type-card-select-mark--footer-icon\.type-card-select-mark--on\s*\{[\s\S]*?background:\s*var\(--asset-highlight\)/

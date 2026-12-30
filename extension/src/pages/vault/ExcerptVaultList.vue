@@ -14,8 +14,10 @@ import { useBookmarkOgPreviewVirtualList } from '@/pages/vault/use-bookmark-og-p
 import {
   buildExcerptVaultRowMetrics,
   EXCERPT_VAULT_TITLED_ROW_HEIGHT,
+  excerptVaultRowContentFingerprint,
   excerptVaultRowUsesTitledHeight,
-  getExcerptVaultRowStrideForRow
+  getExcerptVaultRowStrideForRow,
+  shouldAcceptExcerptMeasuredStride
 } from '@/core/memory/vault-excerpt-virtual-list'
 import { resolveBookmarkVaultVisibleSlice } from '@/core/memory/bookmark-vault-virtual-list'
 import { isOpenableExternalSourceUrl } from '@/infrastructure/browser/active-tab-reader'
@@ -50,7 +52,10 @@ const props = withDefaults(
     rows: readonly ExcerptVaultListRow[]
     detailExportMode: boolean
     selectedDetailExportIds: Set<string>
-    /** 多选变更时递增，配合 v-memo 避免无关行重绘。 */
+    /**
+     * 多选变更 revision（父级仍递增下发；本列表 v-memo 只跟本行选中布尔，
+     * 避免全局 revision 逼全部可见行重绘触发高度缓存反馈环）。
+     */
     detailExportSelectionRevision: number
     /** 本 owner auto_extract URL 索引（徽标）。 */
     autoExtractIndex?: ReadonlyMap<string, AutoExtractIndexEntry>
@@ -107,10 +112,55 @@ const scrollTop = shallowRef(0)
 const viewportHeight = shallowRef(480)
 /** Highlight 卡片内容定高：实测 stride 缓存（id → px，含底部 gap）。 */
 const measuredRowStrides = shallowRef<Map<string, number>>(new Map())
+/** 内容指纹：仅内容变才清缓存重测；选中态不进指纹。 */
+const measuredContentFingerprintById = new Map<string, string>()
 const observedRowElById = new Map<string, HTMLElement>()
 let rowHeightObserver: ResizeObserver | null = null
 
 const rowMetrics = computed(() => buildExcerptVaultRowMetrics(props.rows, measuredRowStrides.value))
+
+/** 内容变 → 丢掉该行实测，允许重测；选中 revision 不触发。 */
+watch(
+  () => props.rows,
+  rows => {
+    const alive = new Set<string>()
+    let changed = false
+    const nextMeasured = new Map(measuredRowStrides.value)
+    for (const row of rows) {
+      if (row.kind !== 'text_excerpt') {
+        continue
+      }
+      alive.add(row.id)
+      const fingerprint = excerptVaultRowContentFingerprint(row)
+      const prevFp = measuredContentFingerprintById.get(row.id)
+      if (prevFp !== undefined && prevFp !== fingerprint) {
+        measuredContentFingerprintById.delete(row.id)
+        if (nextMeasured.delete(row.id)) {
+          changed = true
+        }
+      }
+      measuredContentFingerprintById.set(row.id, fingerprint)
+    }
+    for (const id of [...measuredContentFingerprintById.keys()]) {
+      if (!alive.has(id)) {
+        measuredContentFingerprintById.delete(id)
+        if (nextMeasured.delete(id)) {
+          changed = true
+        }
+      }
+    }
+    for (const id of [...nextMeasured.keys()]) {
+      if (!alive.has(id)) {
+        nextMeasured.delete(id)
+        changed = true
+      }
+    }
+    if (changed) {
+      measuredRowStrides.value = nextMeasured
+    }
+  },
+  { immediate: true }
+)
 
 const visibleSlice = computed(() =>
   resolveBookmarkVaultVisibleSlice(
@@ -220,14 +270,11 @@ watch(
   }
 )
 
-/** 同步单条 Highlight 行实测高，变化 ≥1px 才更新缓存避免循环重排。 */
+/** 同步单条 Highlight 行实测高；拒绝 CV 估高回落，断选中→重测→scroll 反馈环。 */
 function recordMeasuredRowHeight(id: string, height: number): void {
   const rounded = Math.round(height)
-  if (rounded <= 0) {
-    return
-  }
   const prev = measuredRowStrides.value.get(id)
-  if (prev !== undefined && Math.abs(prev - rounded) < 1) {
+  if (!shouldAcceptExcerptMeasuredStride(prev, rounded)) {
     return
   }
   const next = new Map(measuredRowStrides.value)
@@ -309,10 +356,17 @@ onUnmounted(() => {
   disconnectLoadMoreObserver()
 })
 
-/** 书签行保持固定 stride；Highlight 暖纸卡由内容定高，不写内联固定高度。 */
+/**
+ * 书签行恒定 stride；Highlight 一旦有实测即钉死行高，
+ * 选中态重绘 / content-visibility 不得改几何（缓存与 DOM 一致）。
+ */
 function excerptRowStyle(row: ExcerptVaultListRow): Record<string, string> {
   if (row.kind === 'bookmark') {
     return { height: `${getExcerptVaultRowStrideForRow(row)}px` }
+  }
+  const measured = measuredRowStrides.value.get(row.id)
+  if (measured !== undefined && measured > 0) {
+    return { height: `${measured}px` }
   }
   return {}
 }
@@ -439,8 +493,9 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
     row.pageTitle,
     props.announceItemType,
     props.detailExportMode,
-    props.detailExportSelectionRevision,
+    // 只跟本行选中布尔：全局 revision 会逼全部可见行重绘 → RO 改缓存 → 滚动爆闪
     isDetailExportSelected(row.id),
+    measuredRowStrides.value.get(row.id) ?? 0,
     excerptExtractHref(row),
     highlightTermsMemoKey.value
   ]
@@ -755,6 +810,9 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
 
   /* 书签文档卡：stride = 96+8 */
   contain-intrinsic-size: auto 104px;
+
+  /* 禁浏览器滚动锚定：选中重绘时勿因高度抖动改 scrollTop */
+  overflow-anchor: none;
 }
 
 .excerpt-vault-item--titled {

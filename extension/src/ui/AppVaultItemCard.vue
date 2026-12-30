@@ -327,12 +327,17 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   background: var(--asset-highlight-bg-hover);
 }
 
+/*
+ * 选中态只换边框色 / 底色 / 内描边；保留外阴影，禁改 border-width / padding / 行高。
+ * 几何恒定 → 虚拟列表实测缓存与 scrollTop 修正不断环。
+ */
 .app-vault-item-card--detail-export.app-vault-item-card--selected .app-vault-item-card__body,
 .app-vault-item-card--detail-export.app-vault-item-card--selected:hover .app-vault-item-card__body {
   border-color: var(--card-asset-selected-border, var(--asset-bookmark-selected-border));
   background: var(--card-asset-selected-bg, var(--asset-bookmark-selected-bg));
-  box-shadow: inset 0 0 0 1px
-    var(--card-asset-selected-border, var(--asset-bookmark-selected-border));
+  box-shadow:
+    var(--shadow-card-xs-soft),
+    inset 0 0 0 1px var(--card-asset-selected-border, var(--asset-bookmark-selected-border));
 }
 
 /* 暖纸摘录卡选中态：跟随暖赭纸色阶，不套书签选中底 */
@@ -341,7 +346,9 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   .app-vault-item-card__body {
   border-color: var(--asset-highlight-selected-border);
   background: var(--asset-highlight-selected-bg);
-  box-shadow: inset 0 0 0 1px var(--asset-highlight-selected-border);
+  box-shadow:
+    var(--shadow-card-xs-soft),
+    inset 0 0 0 1px var(--asset-highlight-selected-border);
 }
 
 /*
