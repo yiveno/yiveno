@@ -669,11 +669,13 @@ function onBodyPaste(event: ClipboardEvent): void {
               <button
                 type="button"
                 class="manual-excerpt-undo-btn"
+                :title="t('manual_excerpt_source_auto_undo')"
+                :aria-label="t('manual_excerpt_source_auto_undo')"
                 :disabled="saving"
                 @mousedown.prevent
                 @click="undoAutoDetectedSource"
               >
-                {{ t('manual_excerpt_source_auto_undo') }}
+                <AppIcon name="undo" size="12px" />
               </button>
             </span>
             <span class="manual-excerpt-affix-slot">
@@ -1063,20 +1065,24 @@ function onBodyPaste(event: ClipboardEvent): void {
 }
 
 .manual-excerpt-undo-btn {
-  padding: 0 2px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
   border: none;
-  font-family: inherit;
-  font-size: inherit;
-  font-weight: var(--font-weight-semibold);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  border-radius: var(--radius-full);
   color: inherit;
   background: transparent;
   cursor: pointer;
 }
 
+.manual-excerpt-undo-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, currentcolor 12%, transparent);
+}
+
 .manual-excerpt-undo-btn:focus-visible {
-  border-radius: var(--radius-2xs);
   outline: 2px solid var(--focus-ring);
 }
 

@@ -140,9 +140,13 @@ function variantFor(action: LoginMigrationRecommendedAction | 'delete'): 'filled
         :busy-label="t('settings_privacy_working')"
         :disabled="loading"
         variant="outlined"
+        tone="danger"
+        :title="t('settings_login_migration_delete')"
+        :aria-label="t('settings_login_migration_delete')"
         @click="openDeleteConfirm"
       >
-        {{ t('settings_login_migration_delete') }}
+        <AppIcon name="delete" size="18px" />
+        <span>{{ t('settings_login_migration_delete') }}</span>
       </AppButton>
       <p class="settings-sign-out-option-hint">{{ t('settings_login_migration_delete_hint') }}</p>
     </div>

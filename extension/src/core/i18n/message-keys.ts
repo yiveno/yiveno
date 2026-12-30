@@ -715,7 +715,6 @@ export const MESSAGE_KEYS = [
   'popup_outcome_exit_pick_prompt',
   'popup_outcome_exit_prompt',
   'popup_outcome_exit_prompt_with_title',
-  'popup_outcome_exit_skip',
   'popup_recall_echo_aria_sep',
   'popup_recall_echo_behavior_half_read',
   'popup_recall_echo_behavior_often_opened',

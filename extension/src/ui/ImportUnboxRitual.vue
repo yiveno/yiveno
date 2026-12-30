@@ -21,6 +21,7 @@ import {
 } from '@/ui/import-unbox-ritual-meta'
 import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
 import {
   applyImportUnboxPreviewSealed,
   applyImportUnboxSettledVisual,
@@ -1006,9 +1007,15 @@ onBeforeUnmount(() => {
     >
       <div class="import-unbox-ritual__fail-drawer-head">
         <span>{{ labels.failDrawerTitle }}</span>
-        <button type="button" class="import-unbox-ritual__skip" @click="toggleFailDrawer">
-          {{ labels.failDrawerClose }}
-        </button>
+        <AppIconButton
+          type="button"
+          class="import-unbox-ritual__fail-drawer-close"
+          :title="labels.failDrawerClose"
+          :aria-label="labels.failDrawerClose"
+          @click="toggleFailDrawer"
+        >
+          <AppIcon name="close" size="16px" />
+        </AppIconButton>
       </div>
       <ul class="import-unbox-ritual__fail-list">
         <li v-for="(item, index) in failureItems" :key="index">
@@ -1314,6 +1321,10 @@ button.import-unbox-ritual__fail-summary:hover {
   font-size: var(--text-caption);
   font-weight: 600;
   color: var(--epr-danger);
+}
+
+.import-unbox-ritual__fail-drawer-close {
+  --app-icon-button-size: 28px;
 }
 
 .import-unbox-ritual__fail-list {

@@ -122,9 +122,6 @@ function emitOutcomeExitFound(): void {
         <AppButton type="button" variant="outlined" @click="emit('outcomeExitNone')">
           {{ t('popup_outcome_exit_none') }}
         </AppButton>
-        <AppButton type="button" variant="text" @click="emit('outcomeExitSkip')">
-          {{ t('popup_outcome_exit_skip') }}
-        </AppButton>
       </AppButtonGroup>
     </div>
 

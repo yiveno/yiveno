@@ -1218,9 +1218,6 @@
   "popup_outcome_exit_none": {
     "message": "None of these"
   },
-  "popup_outcome_exit_skip": {
-    "message": "Skip"
-  },
   "popup_outcome_exit_close": {
     "message": "Dismiss"
   },

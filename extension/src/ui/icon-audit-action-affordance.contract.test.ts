@@ -164,3 +164,59 @@ describe('Icon 审计 · P1 一致化契约', () => {
     )
   })
 })
+
+describe('Icon 审计 · P2 去噪与微调契约', () => {
+  it('1-1：ImportUnboxRitual 失败明细抽屉关闭改为纯 close icon + title/aria-label', () => {
+    const unboxVue = readExt('ui/ImportUnboxRitual.vue')
+    expect(unboxVue).toMatch(
+      /import-unbox-ritual__fail-drawer-head[\s\S]{0,280}<AppIconButton[\s\S]{0,260}:title="labels\.failDrawerClose"[\s\S]{0,120}:aria-label="labels\.failDrawerClose"[\s\S]{0,140}<AppIcon name="close"/
+    )
+    expect(unboxVue).not.toMatch(
+      /import-unbox-ritual__fail-drawer-head[\s\S]{0,280}\{\{\s*labels\.failDrawerClose\s*\}\}/
+    )
+  })
+
+  it('1-2：SidePanelFloatDock 结果退出条移除底栏冗余「跳过」，保留右上角 close', () => {
+    const dockVue = readExt('pages/sidepanel/components/SidePanelFloatDock.vue')
+    expect(dockVue).not.toContain('popup_outcome_exit_skip')
+    expect(dockVue).toMatch(
+      /recall-outcome-exit__header[\s\S]{0,360}@click="emit\('outcomeExitSkip'\)"[\s\S]{0,120}<AppIcon name="close"/
+    )
+  })
+
+  it('1-3：ManualExcerptCaptureModal 自动识别来源药丸内撤销改为纯 undo icon + title/aria-label', () => {
+    const modalVue = readExt('pages/vault/ManualExcerptCaptureModal.vue')
+    expect(modalVue).toMatch(
+      /class="manual-excerpt-undo-btn"[\s\S]{0,260}:title="t\('manual_excerpt_source_auto_undo'\)"[\s\S]{0,120}:aria-label="t\('manual_excerpt_source_auto_undo'\)"[\s\S]{0,180}<AppIcon name="undo"/
+    )
+    expect(modalVue).not.toMatch(
+      /manual-excerpt-undo-btn[\s\S]{0,280}\{\{\s*t\('manual_excerpt_source_auto_undo'\)\s*\}\}/
+    )
+  })
+
+  it('③ 微调：Detail Markdown 切换用 eye/code；LoginMigrationDialog 一级删除补 delete + danger', () => {
+    const detailVue = readExt('pages/detail/Detail.vue')
+    expect(detailVue).toMatch(
+      /excerptViewMode = 'formatted'[\s\S]{0,240}<AppIcon name="eye"[\s\S]{0,120}detail_excerpt_view_formatted/
+    )
+    expect(detailVue).toMatch(
+      /excerptViewMode = 'original'[\s\S]{0,240}<AppIcon name="code"[\s\S]{0,120}detail_excerpt_view_original/
+    )
+
+    const migrationVue = readExt('pages/shared/LoginMigrationDialog.vue')
+    expect(migrationVue).toMatch(
+      /tone="danger"[\s\S]{0,280}@click="openDeleteConfirm"[\s\S]{0,120}<AppIcon name="delete"[\s\S]{0,120}settings_login_migration_delete/
+    )
+  })
+
+  it('已定版四项保持不变（破坏性确认/批注行删除/复制散花/新增批注）', () => {
+    const confirmVue = readExt('ui/AppConfirmModal.vue')
+    expect(confirmVue).toContain('resolvedConfirmIcon')
+    expect(confirmVue).toContain('confirmVisibleLabel')
+    const timelineVue = readExt('pages/detail/DetailNoteTimeline.vue')
+    expect(timelineVue).toContain('name="delete_key"')
+    expect(timelineVue).toContain('name="message_square_plus"')
+    const detailVue = readExt('pages/detail/Detail.vue')
+    expect(detailVue).toMatch(/AppMicroConfirm[\s\S]{0,120}<AppIcon name="content_copy"/)
+  })
+})

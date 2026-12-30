@@ -38,6 +38,7 @@ export const APP_ICON_NAMES = [
   'cloud',
   'cloud_check',
   'cloud_off',
+  'code',
   'content_copy',
   'contrast',
   'database',
@@ -47,6 +48,7 @@ export const APP_ICON_NAMES = [
   'edit_note',
   'eraser',
   'expand_more',
+  'eye',
   'flip_vertical',
   'fold_vertical',
   'folder',
@@ -132,6 +134,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   cloud: 'Cloud',
   cloud_check: 'CloudCheck',
   cloud_off: 'CloudOff',
+  code: 'Code',
   content_copy: 'Copy',
   contrast: 'Contrast',
   database: 'Database',
@@ -141,6 +144,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   edit_note: 'Pen',
   eraser: 'Eraser',
   expand_more: 'ChevronDown',
+  eye: 'Eye',
   flip_vertical: 'FlipVertical2',
   fold_vertical: 'FoldVertical',
   folder: 'Folder',
@@ -351,6 +355,11 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78' }],
     ['path', { d: 'm2 2 20 20' }]
   ] as const,
+  // Lucide Code：Markdown 原文视图切换
+  code: [
+    ['path', { d: 'm16 18 6-6-6-6' }],
+    ['path', { d: 'm8 6-6 6 6 6' }]
+  ] as const,
   content_copy: [
     ['rect', { width: '8', height: '4', x: '8', y: '2', rx: '1', ry: '1' }],
     ['path', { d: 'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2' }]
@@ -409,6 +418,16 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ]
   ] as const,
   expand_more: [['path', { d: 'm6 9 6 6 6-6' }]] as const,
+  // Lucide Eye：Markdown 排版阅读视图切换
+  eye: [
+    [
+      'path',
+      {
+        d: 'M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0'
+      }
+    ],
+    ['circle', { cx: '12', cy: '12', r: '3' }]
+  ] as const,
   flip_vertical: [
     ['path', { d: 'M12 3v18' }],
     ['path', { d: 'm16 7-4-4-4 4' }],

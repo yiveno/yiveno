@@ -1591,7 +1591,7 @@ onBeforeUnmount(() => {
               @keydown="onExcerptModeKeydown($event, 'formatted')"
             >
               <span class="detail-excerpt-mode__icon" aria-hidden="true">
-                <AppIcon name="stacks" size="16px" />
+                <AppIcon name="eye" size="16px" />
               </span>
               {{ t('detail_excerpt_view_formatted') }}
             </button>
@@ -1605,7 +1605,7 @@ onBeforeUnmount(() => {
               @keydown="onExcerptModeKeydown($event, 'original')"
             >
               <span class="detail-excerpt-mode__icon" aria-hidden="true">
-                <AppIcon name="format_quote" size="16px" />
+                <AppIcon name="code" size="16px" />
               </span>
               {{ t('detail_excerpt_view_original') }}
             </button>

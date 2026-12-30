@@ -1218,9 +1218,6 @@
   "popup_outcome_exit_none": {
     "message": "都不是"
   },
-  "popup_outcome_exit_skip": {
-    "message": "跳过"
-  },
   "popup_outcome_exit_close": {
     "message": "关闭"
   },

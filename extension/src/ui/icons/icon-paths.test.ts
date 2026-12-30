@@ -47,4 +47,13 @@ describe('icon-paths', () => {
     expect(APP_ICON_LUCIDE_SOURCE.database).toBe('Database')
     expect(APP_ICON_LUCIDE_SOURCE.bell).toBe('Bell')
   })
+
+  it('Markdown 视图切换图标 eye / code 登记完整', () => {
+    expect(APP_ICON_NAMES).toContain('eye')
+    expect(APP_ICON_NAMES).toContain('code')
+    expect(APP_ICON_LUCIDE_SOURCE.eye).toBe('Eye')
+    expect(APP_ICON_LUCIDE_SOURCE.code).toBe('Code')
+    expect(getAppIconNodes('eye').length).toBeGreaterThan(0)
+    expect(getAppIconNodes('code').length).toBeGreaterThan(0)
+  })
 })
