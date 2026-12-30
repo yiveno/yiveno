@@ -436,16 +436,6 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     tier: '随改动收敛'
   },
   {
-    from: 'pages/sidepanel/RecallCardHoverPreview.vue',
-    to: 'infrastructure/browser/active-tab-reader',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/sidepanel/RecallCardHoverPreview.vue',
-    to: 'infrastructure/browser/chrome-favicon',
-    tier: '随改动收敛'
-  },
-  {
     from: 'pages/sidepanel/RecallResultCard.vue',
     to: 'infrastructure/browser/active-tab-reader',
     tier: '随改动收敛'

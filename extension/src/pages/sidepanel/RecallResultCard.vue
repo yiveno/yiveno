@@ -15,12 +15,6 @@ import {
   scheduleRecallEvidenceWhenVisible
 } from '@/pages/sidepanel/recall-result-card-evidence'
 import { resolveRecallCardOpenAction } from '@/pages/sidepanel/recall-result-card-interaction'
-import {
-  RECALL_CARD_PREVIEW_HOVER_DELAY_MS,
-  recallHoverPreviewAnchorName,
-  recallHoverPreviewElementId
-} from '@/pages/sidepanel/recall-card-hover-preview'
-import RecallCardHoverPreview from '@/pages/sidepanel/RecallCardHoverPreview.vue'
 import RecallHighlightText from '@/pages/sidepanel/RecallHighlightText.vue'
 import TypeCard from '@/ui/TypeCard.vue'
 
@@ -256,22 +250,6 @@ function handleOpenSource(event: MouseEvent, target: RecallCardModel): void {
 const cardGroupRef = ref<HTMLElement | null>(null)
 let stopEvidenceObserver: (() => void) | undefined
 
-/** 子浮层实际露内容（有图 ready）；无图时不拉聚焦描边 */
-const hoverPreviewLayerPresent = ref(false)
-
-const hoverPreviewId = computed(() => recallHoverPreviewElementId(props.card.id))
-const hoverPreviewAnchorName = computed(() => recallHoverPreviewAnchorName(props.card.id))
-
-/** 壳：interestfor + 实例锚名；延迟与 §6.2.6 同源 */
-const hoverShellStyle = computed(() => ({
-  'anchor-name': hoverPreviewAnchorName.value,
-  'interest-delay': `${RECALL_CARD_PREVIEW_HOVER_DELAY_MS}ms`
-}))
-
-function onHoverPreviewLayerPresenceChange(present: boolean): void {
-  hoverPreviewLayerPresent.value = present
-}
-
 onMounted(() => {
   stopEvidenceObserver = scheduleRecallEvidenceWhenVisible(
     () => cardGroupRef.value,
@@ -311,11 +289,8 @@ function handleMoreClick(event: MouseEvent): void {
         'recall-card-shell--near': nearMatch,
         'recall-card-shell--excerpt': card.itemKind === 'text_excerpt',
         'recall-card-shell--bookmark': card.itemKind === 'bookmark',
-        'recall-card-shell--hover-preview-focus': hoverPreviewLayerPresent,
         'is-keyboard-selected': keyboardSelected
       }"
-      :interestfor="hoverPreviewId"
-      :style="hoverShellStyle"
     >
       <!--
         卡面非 <a>：标题链需可嵌套聚焦的原文 <a>；主激活走 role=link + Enter/Space。
@@ -805,13 +780,6 @@ function handleMoreClick(event: MouseEvent): void {
         </div>
       </li>
     </ul>
-
-    <RecallCardHoverPreview
-      :card="card"
-      :preview-id="hoverPreviewId"
-      :anchor-name="hoverPreviewAnchorName"
-      @layer-presence-change="onHoverPreviewLayerPresenceChange"
-    />
   </div>
 </template>
 
@@ -1047,24 +1015,10 @@ a.type-card-bookmark-doc__title--link:focus-visible {
   background: var(--recall-card-selected-bg);
 }
 
-/* 悬停预览可见：锚定卡描边+底色聚焦（与 Vault 注意力同口径；不锁滚动） */
-.recall-card-shell--hover-preview-focus {
-  border-color: var(--recall-card-border-hover);
-  background: var(--recall-card-bg-hover);
-}
-
-.recall-card-shell--hover-preview-focus.recall-card-shell--excerpt {
-  box-shadow: var(--shadow-card-xs);
-}
-
 .recall-card-shell.is-keyboard-selected:hover {
   background: var(--recall-card-selected-bg);
 }
 
-/*
- * container-type 挂在内层 <a.recall-card> 而非外层 shell，
- * 避免 contain:layout 干扰壳上的 anchor-name 悬停预览定位。
- */
 .recall-card {
   display: block;
   min-width: 0;

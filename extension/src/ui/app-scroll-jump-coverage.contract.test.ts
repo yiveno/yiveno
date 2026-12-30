@@ -36,7 +36,6 @@ const EXEMPT_NO_MOUNT = [
   ['pages/settings/SettingsPageDialogs.vue', 'Settings 弹窗叠层'],
   ['pages/shared/LoginMigrationDialog.vue', '登录迁移短弹窗'],
   ['pages/sidepanel/components/RecallComposer.vue', 'composer 内部滚'],
-  ['pages/sidepanel/RecallCardHoverPreview.vue', '短预览浮层'],
   ['pages/sidepanel/RecallResultCard.vue', '卡内摘要滚'],
   ['pages/sidepanel/components/RecallConversation.vue', '菜单/quick-feedback 非本组件'],
   ['pages/settings/SettingsPersonalizationPanel.vue', 'textarea/短预览内部滚']

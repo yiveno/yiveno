@@ -845,7 +845,6 @@ export const MESSAGE_KEYS = [
   'recall_card_last_visited',
   'recall_card_match_reason_aria',
   'recall_card_near_badge',
-  'recall_card_preview_aria',
   'recall_card_saved',
   'recall_collapse_earlier_turns',
   'recall_echo_exclude_clue',

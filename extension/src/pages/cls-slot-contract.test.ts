@@ -451,24 +451,6 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
     )
   })
 
-  it('DEF-17：悬停预览有图才露内容；无空截图槽占位', () => {
-    const vue = readSrc('sidepanel/RecallCardHoverPreview.vue')
-    expect(vue).toMatch(/recall-card-hover-preview__shot/)
-    expect(vue).toMatch(/aspect-ratio:\s*16\s*\/\s*9/)
-    expect(vue).toMatch(/data-shot-ready/)
-    // 内容门控：showPreviewContent（ready+有图+popover open）；禁 placement JS 空挂
-    expect(vue).toMatch(/v-if="showPreviewContent"/)
-    expect(vue).toMatch(/popover="hint"/)
-    expect(vue).not.toMatch(/v-if="visible && placement"/)
-    // 有图才挂内容 → 槽内 img 恒在；width/height 预留减 CLS
-    expect(vue).toMatch(
-      /class="recall-card-hover-preview__shot"[\s\S]*?<img[\s\S]*?:src="objectUrl!"/
-    )
-    expect(vue).toMatch(
-      /class="recall-card-hover-preview__shot"[\s\S]*?<img[\s\S]*?width="320"[\s\S]*?height="180"/
-    )
-  })
-
   it('DEF-18：冷启动门禁进度条下固定两行状态区', () => {
     const vue = readSrc('sidepanel/components/ColdStartGate.vue')
     expect(vue).toContain('data-testid="cold-start-gate-status"')

@@ -86,7 +86,6 @@ const ASSET_SURFACE_FILES = [
   'extension/src/pages/detail/DetailNoteTimeline.vue',
   'extension/src/pages/detail/excerpt-markdown/excerpt-markdown.css',
   'extension/src/pages/sidepanel/RecallResultCard.vue',
-  'extension/src/pages/sidepanel/RecallCardHoverPreview.vue',
   'extension/src/pages/sidepanel/RecallHighlightText.vue'
 ] as const
 
@@ -341,17 +340,11 @@ describe('资产身份色底层契约（--asset-highlight / --asset-bookmark）'
     expect(fails, fails.join('\n')).toEqual([])
   })
 
-  it('Recall 结果卡（Side Panel / 悬停预览 / Getting Started）同资产同身份色，零预设表面/边框漂移', () => {
+  it('Recall 结果卡（Side Panel / Getting Started）同资产同身份色，零预设表面/边框漂移', () => {
     const recallCardCss = stripCssComments(
       extractStyleCss(
         readRepo('extension/src/pages/sidepanel/RecallResultCard.vue'),
         'extension/src/pages/sidepanel/RecallResultCard.vue'
-      )
-    )
-    const hoverPreviewCss = stripCssComments(
-      extractStyleCss(
-        readRepo('extension/src/pages/sidepanel/RecallCardHoverPreview.vue'),
-        'extension/src/pages/sidepanel/RecallCardHoverPreview.vue'
       )
     )
     const gsRecallCss = stripCssComments(
@@ -361,12 +354,11 @@ describe('资产身份色底层契约（--asset-highlight / --asset-bookmark）'
       )
     )
 
-    // RecallResultCard & RecallCardHoverPreview 自身不得再引用随 accent 预设漂移的 --border / --surface-card / --surface-chrome / --surface-2
+    // RecallResultCard 自身不得再引用随 accent 预设漂移的 --border / --surface-card / --surface-chrome / --surface-2
     const presetDriftingSurfaceRe = /var\(\s*--(?:border|surface-card|surface-chrome|surface-2)\b/
     expect(recallCardCss).not.toMatch(presetDriftingSurfaceRe)
-    expect(hoverPreviewCss).not.toMatch(presetDriftingSurfaceRe)
 
-    // 两类资产主卡、sibling、悬停预览均绑定 --asset-bookmark-* / --asset-highlight-*
+    // 两类资产主卡、sibling 均绑定 --asset-bookmark-* / --asset-highlight-*
     expect(recallCardCss).toMatch(
       /\.recall-card-shell--bookmark\s*\{[\s\S]*?border-color:\s*var\(--asset-bookmark-border\)[\s\S]*?background:\s*var\(--asset-bookmark-bg\)/
     )
@@ -378,12 +370,6 @@ describe('资产身份色底层契约（--asset-highlight / --asset-bookmark）'
     )
     expect(recallCardCss).toMatch(
       /\.recall-card--sibling\.recall-card--excerpt\s*\{[\s\S]*?background:\s*var\(--asset-highlight-bg\)/
-    )
-    expect(hoverPreviewCss).toMatch(
-      /\.recall-card-hover-preview--ready\s*\{[\s\S]*?border:\s*1px solid var\(--asset-bookmark-border\)[\s\S]*?background:\s*var\(--asset-bookmark-bg\)/
-    )
-    expect(hoverPreviewCss).toMatch(
-      /\.recall-card-hover-preview--ready\.recall-card-hover-preview--excerpt\s*\{[\s\S]*?border-color:\s*var\(--asset-highlight-border\)[\s\S]*?background:\s*var\(--asset-highlight-bg\)/
     )
 
     // Getting Started 页内 Recall 结果卡按 itemKind 分书签青玉 / 划重点赭黄

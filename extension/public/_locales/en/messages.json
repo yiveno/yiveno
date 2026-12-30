@@ -1483,9 +1483,6 @@
       }
     }
   },
-  "recall_card_preview_aria": {
-    "message": "Preview of this saved page"
-  },
   "recall_card_copy_link": {
     "message": "Copy link"
   },

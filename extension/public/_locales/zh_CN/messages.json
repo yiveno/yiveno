@@ -1483,9 +1483,6 @@
       }
     }
   },
-  "recall_card_preview_aria": {
-    "message": "这条已存页面的预览"
-  },
   "recall_card_copy_link": {
     "message": "复制链接"
   },
