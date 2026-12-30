@@ -5188,7 +5188,7 @@
     "message": "标题"
   },
   "manual_excerpt_title_field_placeholder": {
-    "message": "标题（选填，留空自动取首句）"
+    "message": "输入标题，或点右侧生成"
   },
   "manual_excerpt_generate_title": {
     "message": "生成标题"
@@ -5206,40 +5206,16 @@
     "message": "停止生成标题"
   },
   "manual_excerpt_title_generating": {
-    "message": "正在根据内容生成标题…"
-  },
-  "manual_excerpt_title_auto_cue": {
-    "message": "留空标题时，存好会自动取首句作为标题"
-  },
-  "manual_excerpt_title_ai_off_cue": {
-    "message": "设置中 AI 已关 · 留空标题仍自动取首句"
-  },
-  "manual_excerpt_title_generated_cue": {
-    "message": "标题已自动生成，可直接点纸眉修改"
-  },
-  "manual_excerpt_title_filled_badge": {
-    "message": "已填标题"
-  },
-  "manual_excerpt_optional_summary": {
-    "message": "三项皆选填"
+    "message": "正在生成标题…"
   },
   "manual_excerpt_source_auto_badge": {
     "message": "已识别"
   },
-  "manual_excerpt_source_auto_cue": {
-    "message": "已从粘贴内容自动填入来源"
-  },
   "manual_excerpt_source_auto_undo": {
     "message": "撤销"
   },
-  "manual_excerpt_save_disabled_reason": {
-    "message": "先填写内容即可存好"
-  },
-  "manual_excerpt_save_ready_auto_title": {
-    "message": "留空标题将自动取首句"
-  },
-  "manual_excerpt_save_ready_with_title": {
-    "message": "已就绪，可存好"
+  "manual_excerpt_save_need_required": {
+    "message": "请先填写标题和内容"
   },
   "manual_excerpt_clear_body": {
     "message": "清空内容"

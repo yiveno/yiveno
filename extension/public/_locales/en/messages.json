@@ -5190,7 +5190,7 @@
     "message": "Title"
   },
   "manual_excerpt_title_field_placeholder": {
-    "message": "Title (optional — uses first line if left blank)"
+    "message": "Enter a title, or generate one"
   },
   "manual_excerpt_generate_title": {
     "message": "Generate title"
@@ -5210,38 +5210,14 @@
   "manual_excerpt_title_generating": {
     "message": "Generating title…"
   },
-  "manual_excerpt_title_auto_cue": {
-    "message": "Leave blank to use the first line as the title."
-  },
-  "manual_excerpt_title_ai_off_cue": {
-    "message": "AI is off in Settings — leaving blank still uses the first line."
-  },
-  "manual_excerpt_title_generated_cue": {
-    "message": "Title generated from content — edit anytime."
-  },
-  "manual_excerpt_title_filled_badge": {
-    "message": "Title set"
-  },
-  "manual_excerpt_optional_summary": {
-    "message": "All three optional"
-  },
   "manual_excerpt_source_auto_badge": {
     "message": "Detected"
-  },
-  "manual_excerpt_source_auto_cue": {
-    "message": "Source filled from pasted link."
   },
   "manual_excerpt_source_auto_undo": {
     "message": "Undo"
   },
-  "manual_excerpt_save_disabled_reason": {
-    "message": "Add content above to save"
-  },
-  "manual_excerpt_save_ready_auto_title": {
-    "message": "Uses first line as title if blank"
-  },
-  "manual_excerpt_save_ready_with_title": {
-    "message": "Ready to save"
+  "manual_excerpt_save_need_required": {
+    "message": "Add a title and content to save."
   },
   "manual_excerpt_clear_body": {
     "message": "Clear content"

@@ -75,6 +75,19 @@
     color-mix(in srgb, #fbf9f3 96%, #ffffff),
     color-mix(in srgb, #2d2b23 96%, #1f1e18)
   );
+  --highlight-paper-selected-bg: light-dark(#f4e9cf, #332d1f);
+  --highlight-paper-selected-border: light-dark(#b88424, #cfa95f);
+  --highlight-paper-on-accent: light-dark(#fdf8ec, #1c180f);
+  --highlight-paper-control-border: light-dark(#9e8658, #8c7b5a);
+  --highlight-paper-selected-note-bg: light-dark(#faf4e6, #262218);
+  --highlight-paper-selected-note-border: light-dark(#dfd0ae, #524732);
+  --highlight-paper-focus-ring: color-mix(
+    in srgb,
+    var(--highlight-paper-selected-border) 72%,
+    transparent
+  );
+  --highlight-hit-bg: light-dark(#f3e4a8, color-mix(in srgb, #d8b25c 30%, #25241e));
+  --highlight-hit-fg: light-dark(#222018, #f3ead4);
 }
 
 /*

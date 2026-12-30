@@ -73,6 +73,24 @@ describe('type-card-form-b · library 模式（Vault 暖纸摘录卡）', () => 
     expect(css).toMatch(
       /\.type-card-highlight-quote__body\s*\{[\s\S]*?font-size:\s*var\(--text-highlight-body\)/
     )
+
+    // 暖纸底色/边框/选中态在 AppVaultItemCard.vue scoped 内生效，防被基础 --surface / 冷绿选中覆盖
+    const card = readUi('AppVaultItemCard.vue')
+    expect(card).toMatch(
+      /\.app-vault-item-card--highlight-quote\s+\.app-vault-item-card__body\s*\{[\s\S]*?border-color:\s*var\(--highlight-paper-border\)[\s\S]*?background:\s*var\(--highlight-paper-bg\)/
+    )
+    expect(card).toMatch(
+      /\.app-vault-item-card--highlight-quote\.app-vault-item-card--selected[\s\S]*?border-color:\s*var\(--highlight-paper-selected-border\)[\s\S]*?background:\s*var\(--highlight-paper-selected-bg\)/
+    )
+    expect(css).toMatch(
+      /\.type-card-select-mark--footer-icon\.type-card-select-mark--on\s*\{[\s\S]*?background:\s*var\(--highlight-paper-accent\)/
+    )
+
+    // 暖黄命中高亮通过 CSS 变量注入 VaultHighlightText（不影响书签卡）
+    const hitText = readUi('VaultHighlightText.vue')
+    expect(hitText).toMatch(/var\(--vault-hit-bg,/)
+    expect(css).toMatch(/--vault-hit-bg:\s*var\(--highlight-hit-bg\)/)
+    expect(css).toMatch(/--vault-hit-fg:\s*var\(--highlight-hit-fg\)/)
   })
 
   it('批注最新一条契约：有才显、单行截断 + 总数、无派生标题', () => {

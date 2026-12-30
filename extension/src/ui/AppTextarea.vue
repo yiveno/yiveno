@@ -154,7 +154,7 @@ defineExpose({
   margin: 0;
   border: var(--app-textarea-border, 1px solid var(--border-control));
   border-radius: var(--app-textarea-radius, var(--radius));
-  color: var(--on-surface);
+  color: var(--app-textarea-color, var(--on-surface));
   background: var(--app-textarea-bg, var(--surface-card));
 
   /* clip 不触发「一轴 visible → 另一轴变 auto」；禁横滚出壳 */
@@ -243,11 +243,12 @@ defineExpose({
   border-radius: inherit;
   outline: none;
   font-family: inherit;
-  font-size: var(--text-body);
-  line-height: var(--leading-relaxed);
+  font-size: var(--app-textarea-font-size, var(--text-body));
+  line-height: var(--app-textarea-line-height, var(--leading-relaxed));
   white-space: pre-wrap;
   color: inherit;
   background: transparent;
+  caret-color: var(--app-textarea-caret-color, auto);
   overflow: clip var(--app-textarea-overflow-y, visible);
   overflow-wrap: anywhere;
   word-break: normal;
@@ -260,7 +261,7 @@ defineExpose({
 }
 
 .app-textarea::placeholder {
-  color: var(--on-surface-muted);
+  color: var(--app-textarea-placeholder-color, var(--on-surface-muted));
 }
 
 .app-textarea:disabled {

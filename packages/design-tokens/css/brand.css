@@ -99,6 +99,19 @@
   --highlight-paper-note-text: #3a3326;
   --highlight-paper-meta-muted: #6c675b;
   --highlight-paper-action-tray-bg: color-mix(in srgb, #fbf9f3 96%, #ffffff);
+  --highlight-paper-selected-bg: #f4e9cf;
+  --highlight-paper-selected-border: #b88424;
+  --highlight-paper-on-accent: #fdf8ec;
+  --highlight-paper-control-border: #9e8658;
+  --highlight-paper-selected-note-bg: #faf4e6;
+  --highlight-paper-selected-note-border: #dfd0ae;
+  --highlight-paper-focus-ring: color-mix(
+    in srgb,
+    var(--highlight-paper-selected-border) 72%,
+    transparent
+  );
+  --highlight-hit-bg: #f3e4a8;
+  --highlight-hit-fg: #222018;
   --shadow-card-sm: 0 1px 3px color-mix(in srgb, var(--ink) 7%, transparent);
   --shadow-menu:
     0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent),
@@ -255,16 +268,25 @@
     var(--highlight-paper-border)
   );
   --manual-excerpt-rail-width: 3px;
+  --manual-excerpt-rail-inset-y: 3px;
   --manual-excerpt-body-min-height: 118px;
   --manual-excerpt-body-max-height: 214px;
   --manual-excerpt-brow-min-height: 36px;
+  --manual-excerpt-title-input-height: 26px;
   --manual-excerpt-foot-note-height: 36px;
   --manual-excerpt-foot-source-height: 34px;
+  --manual-excerpt-foot-input-height: 28px;
   --manual-excerpt-gen-btn-width: 82px;
   --manual-excerpt-gen-btn-width-narrow: 76px;
   --manual-excerpt-gen-btn-height: 24px;
+  --manual-excerpt-gen-pad-x: 7px;
   --manual-excerpt-slot-size: 24px;
   --manual-excerpt-card-pad-x: 14px;
   --manual-excerpt-card-pad-y: 10px;
   --manual-excerpt-card-gap: 10px;
+  --manual-excerpt-tight-gap: 6px;
+  --manual-excerpt-req-pill-height: 17px;
+  --manual-excerpt-req-pill-pad-x: 6px;
+  --manual-excerpt-body-leading: 1.56;
+  --manual-excerpt-title-leading: 1.35;
 }

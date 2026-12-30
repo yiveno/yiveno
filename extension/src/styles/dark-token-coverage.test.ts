@@ -66,7 +66,16 @@ export const THEME_SENSITIVE_TOKENS = [
   '--highlight-paper-note-border',
   '--highlight-paper-note-text',
   '--highlight-paper-meta-muted',
-  '--highlight-paper-action-tray-bg'
+  '--highlight-paper-action-tray-bg',
+  '--highlight-paper-selected-bg',
+  '--highlight-paper-selected-border',
+  '--highlight-paper-on-accent',
+  '--highlight-paper-control-border',
+  '--highlight-paper-selected-note-bg',
+  '--highlight-paper-selected-note-border',
+  '--highlight-paper-focus-ring',
+  '--highlight-hit-bg',
+  '--highlight-hit-fg'
 ] as const
 
 /** 任意选择器内出现 `--token:` 即视为已覆盖。 */

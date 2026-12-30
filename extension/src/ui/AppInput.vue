@@ -167,7 +167,7 @@ defineExpose({
   padding: var(--app-input-padding, 0 var(--space-sm));
   border: var(--app-input-border, 1px solid var(--border-control));
   border-radius: var(--app-input-radius, var(--radius));
-  color: var(--on-surface);
+  color: var(--app-input-color, var(--on-surface));
   background: var(--app-input-bg, var(--surface-card));
   box-shadow: var(--app-input-shadow, none);
 }
@@ -200,17 +200,22 @@ defineExpose({
 }
 
 /*
- * borderless：边框/outline/shadow 本组件钉死；padding 仍走 --app-input-padding（宿主可对称内边距）。
- * 特异性高于默认 .app-input / :hover / :focus-within，避免与宿主平局后双线。
+ * borderless：静态选择器钉死 gap/padding/border（禁在交互伪类里改几何，过 no-motion-on-interaction）；
+ * 交互态仅清 outline/shadow，避免默认焦点描边冒出来。
  */
 .app-input--borderless,
-.app-input--borderless:hover:not(.app-input--disabled),
-.app-input--borderless:focus-within:not(.app-input--invalid),
-.app-input--borderless.app-input--invalid,
-.app-input--borderless.app-input--invalid:focus-within {
+.app-input--borderless.app-input--invalid {
   gap: 0;
   padding: var(--app-input-padding, 0);
   border: none;
+  outline: none;
+  outline-offset: 0;
+  box-shadow: none;
+}
+
+.app-input--borderless:hover:not(.app-input--disabled),
+.app-input--borderless:focus-within:not(.app-input--invalid),
+.app-input--borderless.app-input--invalid:focus-within {
   outline: none;
   outline-offset: 0;
   box-shadow: none;
@@ -234,14 +239,17 @@ defineExpose({
   border-radius: 0;
   outline: none;
   font-family: inherit;
-  font-size: var(--text-body);
-  line-height: var(--leading-relaxed);
+  font-size: var(--app-input-font-size, var(--text-body));
+  font-weight: var(--app-input-font-weight, inherit);
+  line-height: var(--app-input-line-height, var(--leading-relaxed));
   color: inherit;
   background: transparent;
+  caret-color: var(--app-input-caret-color, auto);
 }
 
 .app-input__control::placeholder {
-  color: var(--on-surface-muted);
+  font-weight: var(--font-weight-regular);
+  color: var(--app-input-placeholder-color, var(--on-surface-muted));
 }
 
 .app-input__control:disabled {

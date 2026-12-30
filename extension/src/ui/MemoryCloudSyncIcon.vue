@@ -55,15 +55,15 @@ const label = computed(() => t(labelKey[props.state]))
 }
 
 .memory-cloud-sync--synced {
-  color: var(--on-surface-muted);
+  color: var(--cloud-sync-muted, var(--on-surface-muted));
 }
 
 .memory-cloud-sync--unsynced {
-  color: var(--accent);
+  color: var(--cloud-sync-unsynced, var(--accent));
 }
 
 .memory-cloud-sync--syncing {
-  color: var(--on-surface-muted);
+  color: var(--cloud-sync-muted, var(--on-surface-muted));
 }
 
 .memory-cloud-sync__cloud {

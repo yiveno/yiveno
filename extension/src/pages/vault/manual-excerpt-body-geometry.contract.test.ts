@@ -1,9 +1,9 @@
 /**
  * Vault 手动录入弹窗契约（方案 B · 暖纸留档卡）：
  * 1) 旧四块浮动 label 表单与旧 token 清零不留双轨；
- * 2) 暖纸留档卡正本参数与列表卡 B 同语言（--highlight-paper-*、118px/214px、3px 赭黄轨、单行批注）；
- * 3) 标题必有语义（手填优先 user / AI 生成 llm / 留空或 AI 关 derived 兜底不留空）；
- * 4) 必填校验（空内容拒绝保存 + UI 存好禁用且明示原因）；
+ * 2) 100% 还原 preview.html 暖纸色值与间距：--app-input-bg: transparent 挂父级包裹层彻底去白底；
+ * 3) 标题与内容均必填（手填优先 user / AI 生成 llm；core 层兜底不留空）；
+ * 4) 移除多余三句引导文案（无 sub-cue、常态底栏安静零说教）；
  * 5) 360px 窄宽适配与零跳变。
  */
 import { readFileSync } from 'node:fs'
@@ -59,10 +59,11 @@ describe('手动录入暖纸留档卡（方案 B）几何与表单契约', () =>
     expect(vue).not.toMatch(/manual-excerpt-float-label/)
     expect(vue).not.toMatch(/manual-excerpt-body-shell/)
     expect(vue).not.toMatch(/manual-excerpt-note-wrap/)
+    expect(vue).not.toMatch(/manual-excerpt-sub-cue/)
     expect(vue).not.toMatch(/40vh/)
   })
 
-  it('token 正本参数搬运：暖纸卡片几何 + 118px/214px + 3px 轨 + 定宽生成钮', () => {
+  it('token 正本参数搬运：暖纸卡片几何 + 118px/214px + 3px 轨 + 透明输入包裹层去白底', () => {
     const brand = readFileSync(brandCssPath, 'utf8')
     expect(brand).toMatch(/--app-modal-width-lg:\s*30\.1875rem/)
     expect(brand).toMatch(/--app-modal-max-height-lg:\s*92vh/)
@@ -70,13 +71,23 @@ describe('手动录入暖纸留档卡（方案 B）几何与表单契约', () =>
     expect(brand).toMatch(/--manual-excerpt-body-max-height:\s*214px/)
     expect(brand).toMatch(/--manual-excerpt-rail-width:\s*3px/)
     expect(brand).toMatch(/--manual-excerpt-brow-min-height:\s*36px/)
+    expect(brand).toMatch(/--manual-excerpt-title-input-height:\s*26px/)
     expect(brand).toMatch(/--manual-excerpt-foot-note-height:\s*36px/)
     expect(brand).toMatch(/--manual-excerpt-foot-source-height:\s*34px/)
+    expect(brand).toMatch(/--manual-excerpt-foot-input-height:\s*28px/)
     expect(brand).toMatch(/--manual-excerpt-gen-btn-width:\s*82px/)
     expect(brand).toMatch(/--manual-excerpt-gen-btn-width-narrow:\s*76px/)
+
+    const vue = readFileSync(modalVuePath, 'utf8')
+    // 关键：--app-input-bg: transparent 必须挂在父级原生 DOM 节点，避免多根 AppInput 漏继承导致白底
+    expect(vue).toMatch(/\.manual-excerpt-card-brow\s*\{[\s\S]*?--app-input-bg:\s*transparent/)
+    expect(vue).toMatch(/\.manual-excerpt-foot-row\s*\{[\s\S]*?--app-input-bg:\s*transparent/)
+    expect(vue).toMatch(
+      /\.manual-excerpt-body-scroll\s*\{[\s\S]*?--app-textarea-bg:\s*transparent[\s\S]*?--app-textarea-font-size:\s*var\(--text-highlight-body\)/
+    )
   })
 
-  it('与列表卡 B 同语言：暖纸语义 token、纸眉→纸心(赭黄轨)→纸脚(批注上来源下)、单行批注、360px 窄宽', async () => {
+  it('与列表卡 B 同语言：纸眉(标题必填)→纸心(内容必填+赭黄轨)→纸脚(单行批注+来源)、360px 窄宽、移除三句冗余文案', async () => {
     const appModal = readFileSync(appModalPath, 'utf8')
     expect(appModal).toMatch(/\.app-modal\s*\{[\s\S]*?overflow:\s*hidden/)
     expect(appModal).toMatch(
@@ -91,9 +102,6 @@ describe('手动录入暖纸留档卡（方案 B）几何与表单契约', () =>
     expect(vue).toMatch(/var\(--highlight-paper-border\)/)
     expect(vue).toMatch(/var\(--highlight-paper-rail\)/)
     expect(vue).toMatch(/var\(--highlight-paper-note-bg\)/)
-    expect(vue).toMatch(/--app-textarea-min-height:\s*var\(--manual-excerpt-body-min-height\)/)
-    expect(vue).toMatch(/--app-textarea-max-height:\s*var\(--manual-excerpt-body-max-height\)/)
-    expect(vue).toMatch(/--app-textarea-overflow-y:\s*auto/)
     expect(vue).toMatch(/@media\s*\(width\s*<=\s*420px\)/)
 
     // 顺序契约：纸眉标题 → 纸心必填内容 → 纸脚（批注在上、来源在下）
@@ -117,25 +125,22 @@ describe('手动录入暖纸留档卡（方案 B）几何与表单契约', () =>
     expect(document.body.querySelector('.manual-excerpt-paper-card')).toBeTruthy()
     expect(document.body.querySelector('.manual-excerpt-quote-rail')).toBeTruthy()
     expect(document.body.querySelector('.manual-excerpt-gen-btn')).toBeTruthy()
-    expect(document.body.querySelector('.manual-excerpt-req-pill')).toBeTruthy()
-    expect(document.body.querySelector('.manual-excerpt-footer-reason')).toBeTruthy()
+    // 纸眉标题 + 纸心内容 均有必填徽标
+    expect(document.body.querySelectorAll('.manual-excerpt-req-pill').length).toBe(2)
     // 批注严格回归单行 input，不再是双行 textarea
     const noteEl = document.body.querySelector('#manual-excerpt-note')
     expect(noteEl?.tagName).toBe('INPUT')
-    // 零旧浮动 label
+    // 零旧浮动 label，零冗余引导条，常态底栏安静无文案
     expect(document.body.querySelectorAll('.manual-excerpt-float-label').length).toBe(0)
+    expect(document.body.querySelector('.manual-excerpt-sub-cue')).toBeNull()
+    expect(document.body.querySelector('.manual-excerpt-footer-status')?.textContent?.trim()).toBe(
+      ''
+    )
   })
 
-  it('标题必有与必填校验契约：空内容拒绝保存+UI禁用明示原因；任意非空内容必得非空标题（手填优先、留空/AI关 derived 兜底）', async () => {
-    // 1. 必填校验（core 层）
+  it('标题必有与双必填校验契约：core 必填校验与标题来源；UI 缺标题或缺内容均禁保存', async () => {
     expect(normalizeManualTextExcerpt({ text: '' })).toBeNull()
     expect(normalizeManualTextExcerpt({ text: '   \n\t  ', title: 'has title' })).toBeNull()
-
-    // 2. 标题必有（留空 / AI 关 → derived 首句兜底不留空；手填优先 user；AI 生成 llm）
-    const derived = normalizeManualTextExcerpt({ text: '第一行即兜底标题\n第二行补充' })
-    expect(derived).not.toBeNull()
-    expect(derived!.title).toBe('第一行即兜底标题')
-    expect(derived!.titleSource).toBe('derived')
 
     const userLocked = normalizeManualTextExcerpt({
       text: '第一行正文',
@@ -153,7 +158,12 @@ describe('手动录入暖纸留档卡（方案 B）几何与表单契约', () =>
     expect(llmGenerated?.title).toBe('AI 生成标题')
     expect(llmGenerated?.titleSource).toBe('llm')
 
-    // 3. UI 必填校验：空正文时存好禁用且底栏直接可见原因
+    // 后端兜底：即使旧调用方未传标题，仍 derived 首句兜底不留空
+    const derived = normalizeManualTextExcerpt({ text: '第一行即兜底标题\n第二行补充' })
+    expect(derived?.title).toBe('第一行即兜底标题')
+    expect(derived?.titleSource).toBe('derived')
+
+    // UI 双必填校验：仅填内容不填标题 → 存好仍禁用
     const root = document.createElement('div')
     document.body.appendChild(root)
     const app = createApp({
@@ -166,12 +176,14 @@ describe('手动录入暖纸留档卡（方案 B）几何与表单契约', () =>
     await nextTick()
     await nextTick()
 
+    const body = document.body.querySelector('#manual-excerpt-body') as HTMLTextAreaElement
+    body.value = '有内容但还没写标题'
+    body.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+
     const saveBtn = [...document.body.querySelectorAll('button')].find(
       b => b.textContent?.trim() === 'manual_excerpt_save'
     ) as HTMLButtonElement | undefined
-    const reason = document.body.querySelector('.manual-excerpt-footer-reason')
     expect(saveBtn?.disabled).toBe(true)
-    expect(reason?.getAttribute('data-tone')).toBe('blocked')
-    expect(reason?.textContent).toContain('manual_excerpt_save_disabled_reason')
   })
 })

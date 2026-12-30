@@ -33,12 +33,13 @@ const parts = computed(() => splitTextByHighlightTerms(props.text, props.terms))
 
 <style scoped>
 .vault-search-hit {
-  /* 覆盖 UA mark 默认黄底；不改色、不加 padding，避免撑高/改字宽 */
+  /* 默认低透明底纹；暖纸摘录卡通过 --vault-hit-* 注入暖黄荧光底色（零 :deep） */
   margin: 0;
-  padding: 0;
+  padding: 0 var(--vault-hit-pad-x, 0);
   border-radius: var(--radius-xs);
-  color: inherit;
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  font-weight: var(--vault-hit-weight, inherit);
+  color: var(--vault-hit-fg, inherit);
+  background: var(--vault-hit-bg, color-mix(in srgb, var(--accent) 18%, transparent));
   box-decoration-break: clone;
 }
 </style>

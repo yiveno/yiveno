@@ -295,19 +295,37 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   background: var(--surface-chrome);
 }
 
+/* 暖纸摘录卡壳层（方案 B 正本：同 scoped 层级覆写，防被基础 --surface / --border 盖掉） */
+.app-vault-item-card--highlight-quote .app-vault-item-card__body {
+  border-color: var(--highlight-paper-border);
+  background: var(--highlight-paper-bg);
+  box-shadow: var(--shadow-card-xs-soft);
+}
+
+.app-vault-item-card--highlight-quote:hover .app-vault-item-card__body,
+.app-vault-item-card--highlight-quote.app-vault-item-card--hover-focus .app-vault-item-card__body {
+  border-color: var(--highlight-paper-border-hover);
+  background: var(--highlight-paper-hover);
+}
+
 .app-vault-item-card--detail-export.app-vault-item-card--selected .app-vault-item-card__body {
   border-color: var(--accent);
   background: var(--surface-accent-soft);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
-.app-vault-item-card--detail-export.app-vault-item-card--selected.app-vault-item-card--excerpt
-  .app-vault-item-card__body {
-  box-shadow: inset 0 0 0 1px var(--accent);
+.app-vault-item-card--detail-export.app-vault-item-card--selected:hover .app-vault-item-card__body {
+  border-color: var(--accent);
+  background: var(--surface-accent-soft);
 }
 
-.app-vault-item-card--detail-export.app-vault-item-card--selected:hover .app-vault-item-card__body {
-  background: var(--surface-accent-soft);
+/* 暖纸摘录卡选中态：跟随暖赭纸色阶，不套冷绿书签选中底 */
+.app-vault-item-card--highlight-quote.app-vault-item-card--selected .app-vault-item-card__body,
+.app-vault-item-card--highlight-quote.app-vault-item-card--selected:hover
+  .app-vault-item-card__body {
+  border-color: var(--highlight-paper-selected-border);
+  background: var(--highlight-paper-selected-bg);
+  box-shadow: inset 0 0 0 1px var(--highlight-paper-selected-border);
 }
 
 /*
@@ -321,7 +339,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
 
 .app-vault-item-card--excerpt:has(.app-vault-item-card__activate:focus-visible)
   .app-vault-item-card__body {
-  box-shadow: inset 0 0 0 2px var(--focus-ring);
+  box-shadow: inset 0 0 0 2px var(--highlight-paper-focus-ring);
 }
 
 /*
