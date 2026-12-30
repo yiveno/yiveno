@@ -69,21 +69,47 @@ const PROFILE = '22222222-2222-4222-8222-222222222222'
 const NOW = '2026-12-22T00:00:00.000Z'
 const NOW_MS = Date.parse(NOW)
 
-function bookmark(input: { id: string; title: string; url: string; tags?: string[] }): MemoryItem {
+function bookmark(input: {
+  id: string
+  title: string
+  url: string
+  tags?: string[]
+  summary?: string
+  /** 脏 song tag 负例：不注入媒体实证 summary */
+  dirtySongTag?: boolean
+}): MemoryItem {
   const item = createBookmarkMemoryItem({
     ownerId: OWNER,
     sourceLocalProfileId: PROFILE,
     now: () => NOW,
     payload: { title: input.title, url: input.url }
   })
+  const tags = input.tags ?? []
+  const summary =
+    input.summary ??
+    (!input.dirtySongTag && tags.some(tag => tag.trim().toLowerCase() === 'song')
+      ? '听歌曲目'
+      : undefined)
   return {
     ...item,
     id: input.id,
-    clues: { ...item.clues, title: input.title, tags: input.tags ?? [] }
+    clues: {
+      ...item.clues,
+      title: input.title,
+      tags,
+      ...(summary ? { summary } : {})
+    }
   }
 }
 
-function excerpt(input: { id: string; title: string; text: string; tags?: string[] }): MemoryItem {
+function excerpt(input: {
+  id: string
+  title: string
+  text: string
+  tags?: string[]
+  summary?: string
+  dirtySongTag?: boolean
+}): MemoryItem {
   const item = createTextExcerptMemoryItem({
     ownerId: OWNER,
     sourceLocalProfileId: PROFILE,
@@ -96,6 +122,12 @@ function excerpt(input: { id: string; title: string; text: string; tags?: string
     },
     captureEntry: 'context_menu'
   })
+  const tags = input.tags ?? []
+  const summary =
+    input.summary ??
+    (!input.dirtySongTag && tags.some(tag => tag.trim().toLowerCase() === 'song')
+      ? '听歌曲目'
+      : undefined)
   return {
     ...item,
     id: input.id,
@@ -103,7 +135,8 @@ function excerpt(input: { id: string; title: string; text: string; tags?: string
       ...item.clues,
       title: input.title,
       textExcerpt: input.text,
-      tags: input.tags ?? []
+      tags,
+      ...(summary ? { summary } : {})
     }
   }
 }
@@ -620,7 +653,7 @@ describe('纠错三 · 纯类型+情绪代选占首', () => {
 
 describe('纠错 · 类型证据走内容理解（无 host 表）', () => {
   it('非名单来源：内容证据（tag/标题词面）仍归 song', () => {
-    // 库外构造：自建站 URL 不在任何平台名单；靠 enrichment tag + 标题词面
+    // 库外构造：自建站 URL 不在任何平台名单；靠 enrichment tag + 非 clueOnly 标题词面
     const indie = createTextExcerptMemoryItem({
       ownerId: OWNER,
       sourceLocalProfileId: PROFILE,
@@ -628,7 +661,7 @@ describe('纠错 · 类型证据走内容理解（无 host 表）', () => {
       payload: {
         selectedText: '某一段温柔的旋律备注',
         sourceUrl: 'https://indie-label.example.org/releases/wenrou',
-        pageTitle: '温柔 - 五月天（歌曲页摘录）',
+        pageTitle: '温柔 - 五月天（听歌曲目摘录）',
         domain: 'indie-label.example.org'
       },
       captureEntry: 'context_menu'
@@ -1716,7 +1749,7 @@ describe('纠错七 · bridge 出口 / 子体裁空保留 / Lyria / fit / 覆盖
     expect(memoryItemMatchesObjectType(lyria, 'song')).toBe(false)
     expect(detectObjectTypesFromText(lyria.clues.title ?? '')).not.toContain('song')
 
-    // 音乐 clueOnly 后：无 song tag 的 QQ音乐 标题 alone 不过硬门；有 tag 仍过（条目侧解耦）
+    // R1b：无媒体实证时单 song tag 不过硬门；有听歌实证才过
     const qqBare = bookmark({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a7',
       title: 'QQ音乐 - 温柔',
@@ -1724,13 +1757,22 @@ describe('纠错七 · bridge 出口 / 子体裁空保留 / Lyria / fit / 覆盖
       tags: []
     })
     expect(memoryItemMatchesObjectType(qqBare, 'song')).toBe(false)
-    const qqTagged = bookmark({
+    const qqTaggedOnly = bookmark({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a71',
       title: 'QQ音乐 - 温柔',
       url: 'https://y.qq.com/n/ryqq/songDetail/001',
-      tags: ['song']
+      tags: ['song'],
+      dirtySongTag: true
     })
-    expect(memoryItemMatchesObjectType(qqTagged, 'song')).toBe(true)
+    expect(memoryItemMatchesObjectType(qqTaggedOnly, 'song')).toBe(false)
+    const qqTaggedWithEvidence = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a72',
+      title: 'QQ音乐 - 温柔',
+      url: 'https://y.qq.com/n/ryqq/songDetail/002',
+      tags: ['song'],
+      summary: '听歌曲目：温柔'
+    })
+    expect(memoryItemMatchesObjectType(qqTaggedWithEvidence, 'song')).toBe(true)
 
     const appleBase = bookmark({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a8',
@@ -2432,9 +2474,10 @@ describe('纠错十二 · 交付门 / 回填 v14 / 云 pull scrub', () => {
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0100',
       title: 'FedEx delivery update',
       text: 'Package status changed; no media.',
-      tags: ['song', 'shipping']
+      tags: ['song', 'shipping'],
+      dirtySongTag: true,
+      summary: 'Shipping notification thread, not audio.'
     })
-    gmailSongOnly.clues.summary = 'Shipping notification thread, not audio.'
     const scrubbed = mergeEnrichmentIntoMemoryItem(gmailSongOnly)
     expect(scrubbed.item.clues.tags).not.toContain('song')
     expect(scrubbed.item.clues.tags).toContain('shipping')
@@ -2445,9 +2488,10 @@ describe('纠错十二 · 交付门 / 回填 v14 / 云 pull scrub', () => {
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0101',
       title: 'Invoice #4412',
       text: 'Payment due next week.',
-      tags: ['song', 'billing']
+      tags: ['song', 'billing'],
+      dirtySongTag: true,
+      summary: 'Billing email snippet without music cues.'
     })
-    remote.clues.summary = 'Billing email snippet without music cues.'
     const [persisted] = scrubMemoryItemsForPersist([remote])
     expect(persisted!.clues.tags).not.toContain('song')
     expect(persisted!.clues.tags).toContain('billing')

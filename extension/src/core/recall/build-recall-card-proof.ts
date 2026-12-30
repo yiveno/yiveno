@@ -13,7 +13,8 @@ import type { TranslateFn } from '@/core/i18n/translate'
 import {
   formatDatedNoteExplain,
   formatExplainInterpolationForDisplay,
-  getRecallMatchFieldLabel
+  getRecallMatchFieldLabel,
+  pickPrimaryMatchedField
 } from '@/core/recall/explain-recall-match'
 import { recallTimeLabelMessageKey } from '@/core/recall/format-recall-understanding-echo'
 import type { RecallRelativeTimeLabel } from '@/core/recall/parse-recall-clue-lexicon'
@@ -248,14 +249,20 @@ export function buildRecallCardProof(
   const matchLines: RecallCardProofLine[] = []
   const diffLines: RecallCardProofLine[] = []
 
-  // 1. 特殊主路径：行为偏好 / 约束邻域
-  if (matchedSet.has('behavior_preference')) {
+  // 1. 特殊主路径：行为偏好 / 约束邻域（R1b：仅 primary 为邻域时才出「符合此类型」，禁虚标）
+  const primaryField = pickPrimaryMatchedField(
+    [...matchedSet],
+    match.noteProvenance?.soleCorroboration === undefined
+      ? undefined
+      : { soleNoteCorroboration: match.noteProvenance.soleCorroboration }
+  )
+  if (primaryField === 'behavior_preference') {
     const detail = translate('explain_reason_behavior_preference')
     matchLines.push({
       dimension: 'behavior',
       text: translate('recall_proof_match_line', [detail])
     })
-  } else if (matchedSet.has('constraint_neighborhood')) {
+  } else if (primaryField === 'constraint_neighborhood') {
     const detail = translate('explain_reason_constraint_neighborhood')
     matchLines.push({
       dimension: 'constraint',

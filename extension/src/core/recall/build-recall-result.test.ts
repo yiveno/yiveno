@@ -600,6 +600,7 @@ describe('纠错十四-H1 · 同曲 URL 摘录去重', () => {
       payload: { title: '温柔 - 五月天', url: `${songTrackUrl}/` }
     })
     item.clues.tags = ['song']
+    item.clues.summary = '听歌曲目：温柔'
     item.id = id
     return item
   }
@@ -616,6 +617,7 @@ describe('纠错十四-H1 · 同曲 URL 摘录去重', () => {
       captureEntry: 'context_menu'
     })
     item.clues.tags = ['song']
+    item.clues.summary = '听歌歌词摘录：温柔'
     item.id = id
     return item
   }
@@ -720,6 +722,7 @@ describe('纯约束媒体分层保序（score 重排不得跨层）', () => {
     })
     olderSongBm.id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1600'
     olderSongBm.clues.tags = ['song']
+    olderSongBm.clues.summary = '听歌曲目：温柔'
     olderSongBm.updatedAt = '2026-01-01T00:00:00.000Z'
 
     const newerSongBm = createBookmarkMemoryItem({
@@ -731,6 +734,7 @@ describe('纯约束媒体分层保序（score 重排不得跨层）', () => {
     })
     newerSongBm.id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1601'
     newerSongBm.clues.tags = ['song']
+    newerSongBm.clues.summary = '听歌曲目：突然好想你'
     newerSongBm.updatedAt = '2026-06-01T00:00:00.000Z'
 
     // 新保存、score 更高的存量弱 tag 摘录（无媒体实证正文）
@@ -774,12 +778,8 @@ describe('纯约束媒体分层保序（score 重排不得跨层）', () => {
     const ids = deliveredIds(result)
     expect(ids).toContain(olderSongBm.id)
     expect(ids).toContain(newerSongBm.id)
-    expect(ids).toContain(weakTagExcerpt.id)
-    const firstBookmarkIdx = Math.min(ids.indexOf(olderSongBm.id), ids.indexOf(newerSongBm.id))
-    expect(ids.indexOf(weakTagExcerpt.id)).toBeGreaterThan(firstBookmarkIdx)
-    // 两枚书签均须排在弱 tag 摘录之前（跨层 score 不得抬升摘录）
-    expect(ids.indexOf(olderSongBm.id)).toBeLessThan(ids.indexOf(weakTagExcerpt.id))
-    expect(ids.indexOf(newerSongBm.id)).toBeLessThan(ids.indexOf(weakTagExcerpt.id))
+    // R1b：单 song 弱 tag 无媒体实证 → 硬门不放行，不得进歌曲交付池
+    expect(ids).not.toContain(weakTagExcerpt.id)
   })
 
   it('对偶：非约束路径仍可按 score 重排 rest（高分项可居低分书签前）', () => {

@@ -5,7 +5,11 @@
  */
 
 import { scheduleAsyncMemoryEmbedding } from '@/application/memory/schedule-async-memory-embedding'
-import { enrichInputFromMemoryItem, enrichMemoryClues } from '@/core/memory/enrich-memory-clues'
+import {
+  enrichInputFromMemoryItem,
+  enrichMemoryClues,
+  mergeEnrichmentIntoMemoryItem
+} from '@/core/memory/enrich-memory-clues'
 import { getEnrichmentReuseKey } from '@/core/memory/derive-memory-duplicate-key'
 import {
   extractDomainEnrichmentProfile,
@@ -158,10 +162,15 @@ async function applyReusedEnrichmentFields(
   })
 
   const nextClues = applyMergedEnrichmentToClues(item.clues, merged)
+  // R1b：落库前再跑规则 scrub（清无媒体实证的 song 等脏类型 tag）
+  const scrubbed = mergeEnrichmentIntoMemoryItem({
+    ...item,
+    clues: nextClues
+  }).item
   const changed =
-    !sameStringListIgnoreCase(nextClues.tags ?? [], item.clues.tags) ||
-    !sameStringListIgnoreCase(nextClues.keywords ?? [], item.clues.keywords) ||
-    !sameStringListIgnoreCase(nextClues.entities ?? [], item.clues.entities)
+    !sameStringListIgnoreCase(scrubbed.clues.tags ?? [], item.clues.tags) ||
+    !sameStringListIgnoreCase(scrubbed.clues.keywords ?? [], item.clues.keywords) ||
+    !sameStringListIgnoreCase(scrubbed.clues.entities ?? [], item.clues.entities)
 
   if (!changed) {
     logger.info('MemoryEnrichment', '复用 enrichment 无新增字段', {
@@ -172,17 +181,14 @@ async function applyReusedEnrichmentFields(
     return 'unchanged'
   }
 
-  const nextItem: MemoryItem = {
-    ...item,
-    clues: nextClues
-  }
+  const nextItem: MemoryItem = scrubbed
   await repository.putEnrichmentClues(nextItem)
   // 使用任务启动时 epoch，禁止写后就地捕获导致守卫恒真
   if (!shouldDiscardStaleEpochWrite('enrichment_reuse_cache', epochAtStart)) {
     setCachedEnrichmentReuse(reuseKey, {
-      tags: merged.tags,
-      keywords: merged.keywords,
-      entities: merged.entities
+      tags: nextItem.clues.tags,
+      keywords: nextItem.clues.keywords,
+      entities: nextItem.clues.entities
     })
   }
   rememberDomainProfileFromItem(nextItem, getDomainEnrichmentReuseKey(nextItem), epochAtStart)
@@ -190,9 +196,9 @@ async function applyReusedEnrichmentFields(
     itemId: item.id,
     reuseKey,
     reuseSource,
-    tagCount: merged.tags.length,
-    keywordCount: merged.keywords.length,
-    entityCount: merged.entities.length
+    tagCount: nextItem.clues.tags.length,
+    keywordCount: nextItem.clues.keywords.length,
+    entityCount: nextItem.clues.entities.length
   })
   return 'written'
 }
@@ -394,11 +400,17 @@ export async function runAsyncMemoryLlmEnrichment(
       logger.info('MemoryEnrichment', '丢弃提议标题：用户已锁定', { itemId })
     }
 
+    // R1b：落库前 scrub 无媒体实证的 song 等脏类型 tag
+    const scrubbed = mergeEnrichmentIntoMemoryItem({
+      ...latest,
+      clues: nextClues
+    }).item
+
     const changed =
-      !sameStringListIgnoreCase(nextClues.tags ?? [], latest.clues.tags) ||
-      !sameStringListIgnoreCase(nextClues.keywords ?? [], latest.clues.keywords) ||
-      !sameStringListIgnoreCase(nextClues.entities ?? [], latest.clues.entities) ||
-      (result.merged.summary !== undefined && result.merged.summary !== latest.clues.summary) ||
+      !sameStringListIgnoreCase(scrubbed.clues.tags ?? [], latest.clues.tags) ||
+      !sameStringListIgnoreCase(scrubbed.clues.keywords ?? [], latest.clues.keywords) ||
+      !sameStringListIgnoreCase(scrubbed.clues.entities ?? [], latest.clues.entities) ||
+      (result.merged.summary !== undefined && scrubbed.clues.summary !== latest.clues.summary) ||
       titleWritten
 
     if (!changed) {
@@ -406,11 +418,8 @@ export async function runAsyncMemoryLlmEnrichment(
       return 'unchanged'
     }
 
-    const nextItem: MemoryItem = {
-      ...latest,
-      clues: nextClues
-      // 不改 updatedAt：enrichment ≠ 用户内容变更
-    }
+    const nextItem: MemoryItem = scrubbed
+    // 不改 updatedAt：enrichment ≠ 用户内容变更（mergeEnrichmentIntoMemoryItem 已保持）
     await repository.putEnrichmentClues(nextItem)
 
     if (
@@ -420,9 +429,9 @@ export async function runAsyncMemoryLlmEnrichment(
     ) {
       // reuse/donor 路径禁止带标题（标题是条目特异命题）——缓存亦不存 title
       setCachedEnrichmentReuse(reuseKey, {
-        tags: nextClues.tags ?? [],
-        keywords: nextClues.keywords ?? [],
-        entities: nextClues.entities ?? []
+        tags: nextItem.clues.tags ?? [],
+        keywords: nextItem.clues.keywords ?? [],
+        entities: nextItem.clues.entities ?? []
       })
     }
     rememberDomainProfileFromItem(nextItem, domainKey, epochAtStart)
@@ -436,10 +445,10 @@ export async function runAsyncMemoryLlmEnrichment(
       itemId,
       path: result.path,
       usedDomainProfile: Boolean(domainProfile),
-      tagCount: nextClues.tags?.length ?? 0,
-      keywordCount: nextClues.keywords?.length ?? 0,
-      entityCount: nextClues.entities?.length ?? 0,
-      hasSummary: Boolean(nextClues.summary),
+      tagCount: nextItem.clues.tags?.length ?? 0,
+      keywordCount: nextItem.clues.keywords?.length ?? 0,
+      entityCount: nextItem.clues.entities?.length ?? 0,
+      hasSummary: Boolean(nextItem.clues.summary),
       titleWritten,
       wantTitle
     })

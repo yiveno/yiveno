@@ -32,6 +32,7 @@ function excerpt(input: {
   title: string
   text: string
   tags?: string[]
+  summary?: string
   createdAt?: string
 }): MemoryItem {
   const createdAt = input.createdAt ?? '2026-12-01T10:00:00.000Z'
@@ -47,6 +48,10 @@ function excerpt(input: {
     },
     captureEntry: 'context_menu'
   })
+  const tags = [...item.clues.tags, ...(input.tags ?? [])]
+  const summary =
+    input.summary ??
+    (tags.some(tag => tag.trim().toLowerCase() === 'song') ? '听歌曲目' : undefined)
   return {
     ...item,
     id: input.id,
@@ -56,7 +61,8 @@ function excerpt(input: {
       ...item.clues,
       title: input.title,
       textExcerpt: input.text,
-      tags: [...item.clues.tags, ...(input.tags ?? [])]
+      tags,
+      ...(summary ? { summary } : {})
     }
   }
 }
@@ -193,7 +199,12 @@ describe('typeAnchor · video 硬门不挡书签形态视频内容', () => {
     url: string
     domain: string
     tags?: string[]
+    summary?: string
   }): MemoryItem {
+    const tags = input.tags ?? []
+    const summary =
+      input.summary ??
+      (tags.some(tag => tag.trim().toLowerCase() === 'song') ? '听歌曲目' : undefined)
     const item = createBookmarkMemoryItem({
       ownerId: OWNER,
       sourceLocalProfileId: PROFILE,
@@ -203,7 +214,10 @@ describe('typeAnchor · video 硬门不挡书签形态视频内容', () => {
         url: input.url,
         domain: input.domain
       },
-      ...(input.tags ? { clues: { tags: input.tags } } : {})
+      clues: {
+        ...(tags.length > 0 ? { tags } : {}),
+        ...(summary ? { summary } : {})
+      }
     })
     return { ...item, id: input.id }
   }

@@ -114,6 +114,21 @@ describe('mergeMemoryClueEnrichment', () => {
     expect(merged.summary).toBe('Generative audio tool, not a track')
   })
 
+  it('R1b：proposal.tags 内闭集类型与 objectType 不一致时丢弃', () => {
+    const merged = mergeMemoryClueEnrichment({
+      existing: { tags: ['bookmark'] },
+      rule: { tags: [], keywords: [], entities: [] },
+      proposal: {
+        objectType: 'article',
+        tags: ['song', 'glacier'],
+        summary: 'Glacier notes'
+      }
+    })
+    expect(merged.tags).toContain('article')
+    expect(merged.tags).toContain('glacier')
+    expect(merged.tags).not.toContain('song')
+  })
+
   it('空 summary 槽可写入 proposal.summary', () => {
     const merged = mergeMemoryClueEnrichment({
       rule,

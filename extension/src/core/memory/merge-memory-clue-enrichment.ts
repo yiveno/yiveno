@@ -48,23 +48,53 @@ export type MergedMemoryClueEnrichment = {
 }
 
 /**
+ * LLM proposal.tags 中的闭集 objectType slug：只允许与 proposal.objectType 一致。
+ * 不一致或无 objectType 时丢弃类型 tag；自由主题 tag 不受影响。
+ */
+export function filterLlmProposalObjectTypeTags(
+  tags: readonly string[] | undefined,
+  objectType: string | undefined
+): string[] {
+  if (!tags || tags.length === 0) {
+    return []
+  }
+  const allowed =
+    objectType && OBJECT_TYPE_TAG_SET.has(objectType.trim().toLowerCase())
+      ? objectType.trim().toLowerCase()
+      : null
+  return tags.filter(tag => {
+    const key = tag.trim().toLowerCase()
+    if (!key) {
+      return false
+    }
+    if (!OBJECT_TYPE_TAG_SET.has(key)) {
+      return true
+    }
+    if (key === 'bookmark') {
+      return true
+    }
+    return allowed !== null && key === allowed
+  })
+}
+
+/**
  * Merge 策略（Normative）：
  * 1. tags / keywords / entities：existing → rule → proposal 保序并集（大小写不敏感去重）
  * 2. proposal.objectType 追加进 tags；若 LLM 给出互斥 objectType → **覆盖**规则钉的其它闭集类型 tag（保留 bookmark）
- * 3. summary：existing 非空则保留；否则采用 proposal.summary
- * 4. 永不产出 note / embedding（调用方勿把本结果写进这两项）
+ * 3. proposal.tags 内闭集类型 tag 须与 objectType 一致，否则落库前丢弃（R1b）
+ * 4. summary：existing 非空则保留；否则采用 proposal.summary
+ * 5. 永不产出 note / embedding（调用方勿把本结果写进这两项）
  */
 export function mergeMemoryClueEnrichment(
   input: MergeMemoryClueEnrichmentInput
 ): MergedMemoryClueEnrichment {
   const proposal = input.proposal ?? null
-  const proposalTags = [
-    ...(proposal?.objectType ? [proposal.objectType] : []),
-    ...(proposal?.tags ?? [])
-  ]
+  const llmObjectTypeRaw = proposal?.objectType?.trim()
+  const filteredProposalTags = filterLlmProposalObjectTypeTags(proposal?.tags, llmObjectTypeRaw)
+  const proposalTags = [...(llmObjectTypeRaw ? [llmObjectTypeRaw] : []), ...filteredProposalTags]
 
   let tags = mergeUniqueStrings(input.existing?.tags, input.rule.tags, proposalTags)
-  const llmObjectType = proposal?.objectType?.trim().toLowerCase()
+  const llmObjectType = llmObjectTypeRaw?.toLowerCase()
   if (llmObjectType && OBJECT_TYPE_TAG_SET.has(llmObjectType)) {
     // LLM 互斥 objectType 覆盖规则 song 等误钉（纠错七 · Lyria）
     tags = tags.filter(tag => {

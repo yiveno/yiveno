@@ -55,6 +55,7 @@ import { mergeTopicLookupWithKeywordMatches, topicLookup } from '@/core/recall/t
 import type { TopicDescriptor } from '@/core/recall/parse-recall-clue-types'
 import { TopicDescriptorSchema } from '@/core/recall/parse-recall-clue-types'
 
+import { memoryItemEmpiricalMediaObjectTypes } from '@/core/memory/enrich-memory-clues'
 import {
   parseRecallClue,
   resolveRelativeTimeRange,
@@ -365,8 +366,9 @@ export function filterMatchesByParsedTimeRange(
  * **认：** tags（enrichment objectType）/ title / summary(synopsis) / note / pageTitle / sourceLabel
  * **不认：** selectedText / textExcerpt（正文污染）；url / domain / host（仅软排，不作硬门）
  * **不认 keywords：** 词面兜底不再拼 clues.keywords（纠错九；防 song 残留放行 Lyria）。
+ * R1b：song 词面复核用 `excludeTags`，避免 song tag 自引用冒充媒体实证。
  */
-function collectItemMatchBlob(item: MemoryItem): string {
+function collectItemMatchBlob(item: MemoryItem, options: { excludeTags?: boolean } = {}): string {
   const { clues } = item
   // 时间轴覆盖优先；无覆盖才用 clues.note 投影（禁止双计）
   const override = getAliveNoteBodiesOverride(item)
@@ -380,7 +382,7 @@ function collectItemMatchBlob(item: MemoryItem): string {
     clues.title,
     clues.summary,
     ...noteParts,
-    ...clues.tags,
+    ...(options.excludeTags ? [] : clues.tags),
     ...(item.type === 'bookmark'
       ? [item.payload.title]
       : [item.payload.pageTitle, item.payload.sourceLabel ?? ''])
@@ -468,11 +470,30 @@ export function shouldApplyTypeHardGate(
   }
 }
 
+/** 条目是否仅有弱 song tag（无媒体实证 / 非 clueOnly 词面）——可软加分，不可单独过硬门。 */
+export function memoryItemHasWeakSongTagOnly(item: MemoryItem): boolean {
+  const tags = item.clues.tags.map(tag => normalizeRecallText(tag))
+  if (!tags.includes('song')) {
+    return false
+  }
+  if (memoryItemEmpiricalMediaObjectTypes(item).has('song')) {
+    return false
+  }
+  const blob = collectItemMatchBlob(item, { excludeTags: true })
+  const surfaces = OBJECT_TYPE_SURFACES.get('song') ?? []
+  if (surfaces.some(surface => surface.length > 0 && itemBlobHasSurface(blob, surface))) {
+    return false
+  }
+  return true
+}
+
 /**
  * 条目是否像指定对象类型（软加分 / 约束邻域主证据）。
  *
  * 证据规则（内容理解 · 无 host 表）：
  * - bookmark（objectType）：资产 kind → MemoryItem.type === 'bookmark'
+ * - song（R1b）：单 song tag 不够；须媒体实证（scrub 同源）或非 clueOnly 词面；
+ *   单 tag 仅弱信号见 {@link memoryItemHasWeakSongTagOnly}
  * - 其余：tags 含 slug（enrichment objectType），或紧凑字段词典词面
  *   （title / summary / note / pageTitle；跳过 clueOnly；ASCII 词边界）
  * - **禁止** host/domain/URL 路径作硬门放行或拦截（域名仅软排）
@@ -497,17 +518,31 @@ export function memoryItemMatchesObjectType(
       tag !== 'bookmark' && tag !== objectType && closedObjectSlugs.has(tag as RecallObjectType)
   )
 
-  if (tags.includes(objectType)) {
+  if (objectType === 'song') {
     // enrich 后存量 song+page 脏 tag：读时不得再认 song（纠错八）
-    if (objectType === 'song' && hasSummary && hasOtherMutexTypeTag) {
+    if (hasSummary && hasOtherMutexTypeTag) {
       return false
     }
-    return true
+    const hasEmpirical = memoryItemEmpiricalMediaObjectTypes(item).has('song')
+    // 词面复核不含 tags，避免 song tag 自引用冒充实证
+    const songBlob = collectItemMatchBlob(item, { excludeTags: true })
+    const songSurfaces = OBJECT_TYPE_SURFACES.get('song') ?? []
+    const hasSurface = songSurfaces.some(
+      surface => surface.length > 0 && itemBlobHasSurface(songBlob, surface)
+    )
+    // R1b：单 song tag 不单独过门；须实证或词面
+    if (hasEmpirical || hasSurface) {
+      // 纠错七：已 enrich 无 song tag → 不走纯词面兜底（实证仍认）
+      if (!tags.includes('song') && hasSummary && !hasEmpirical) {
+        return false
+      }
+      return true
+    }
+    return false
   }
 
-  // 已 enrich 无 song tag → 不走词面兜底过 song 硬门（纠错七 · Lyria）
-  if (objectType === 'song' && hasSummary) {
-    return false
+  if (tags.includes(objectType)) {
+    return true
   }
 
   const blob = collectItemMatchBlob(item)
@@ -723,6 +758,9 @@ export function applyParsedClueScoreBoosts(
   let boost = 0
 
   if (parsed.objectTypes?.some(type => memoryItemMatchesObjectType(match.item, type))) {
+    boost += RECALL_ORCHESTRATION_OBJECT_TYPE_BOOST
+  } else if (parsed.objectTypes?.includes('song') && memoryItemHasWeakSongTagOnly(match.item)) {
+    // R1b：单 song 脏/弱 tag 仅软加分，不构成硬门通过
     boost += RECALL_ORCHESTRATION_OBJECT_TYPE_BOOST
   }
 

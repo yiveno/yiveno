@@ -97,7 +97,8 @@ describe('memory-enrichment-proposal', () => {
   test('parse 带 context 时落地过滤', () => {
     const proposal = parseEnrichmentProposalText(
       JSON.stringify({
-        tags: ['video'],
+        objectType: 'video',
+        tags: ['video', 'archive'],
         keywords: ['wwii', '幽灵词'],
         entities: ['Hitler', '虚构实体']
       }),
@@ -106,8 +107,10 @@ describe('memory-enrichment-proposal', () => {
         text: 'wwii archival footage'
       }
     )
+    // R1b：闭集类型 tag 仅与 objectType 一致时保留；自由 tag archive 保留
     expect(proposal).toEqual({
-      tags: ['video'],
+      objectType: 'video',
+      tags: ['video', 'archive'],
       keywords: ['wwii'],
       entities: ['Hitler']
     })

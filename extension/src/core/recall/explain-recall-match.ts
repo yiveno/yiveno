@@ -304,8 +304,13 @@ export function explainRecallMatch(
               : translate('explain_reason_field_related', fieldLabel)
           })()
 
+  // R1b：constraint_neighborhood 仅作主因时可述「符合此类型」；不作次要虚标
   const secondaryLabels = uniqueFields
-    .filter(field => field !== primaryField)
+    .filter(
+      field =>
+        field !== primaryField &&
+        !(field === 'constraint_neighborhood' && primaryField !== 'constraint_neighborhood')
+    )
     .map(field => getRecallMatchFieldLabel(field, translate))
     .filter((label): label is string => Boolean(label))
   const secondary =

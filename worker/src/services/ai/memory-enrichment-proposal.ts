@@ -331,7 +331,17 @@ export function filterEnrichmentProposal(
   context: EnrichmentCompleteRequest
 ): MemoryEnrichmentProposal {
   const haystack = buildGroundingHaystack(context)
-  const tags = dropCjkTokens(proposal.tags)
+  const tagsRaw = dropCjkTokens(proposal.tags)
+  // R1b：闭集 objectType 类 tag 只允许与 objectType 一致；其余自由 tag 保留
+  const objectTypeKey = proposal.objectType?.trim().toLowerCase()
+  const closedObjectTypes = new Set(OBJECT_TYPES.map(value => value.toLowerCase()))
+  const tags = tagsRaw?.filter(token => {
+    const key = token.trim().toLowerCase()
+    if (!closedObjectTypes.has(key)) {
+      return true
+    }
+    return Boolean(objectTypeKey) && key === objectTypeKey
+  })
   const keywordsRaw = dropCjkTokens(proposal.keywords)
   const entitiesRaw = dropCjkTokens(proposal.entities)
   const keywords = keywordsRaw?.filter(token =>

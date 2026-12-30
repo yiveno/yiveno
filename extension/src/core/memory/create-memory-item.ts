@@ -4,6 +4,7 @@ import type { CaptureEntry } from '@/core/memory/capture-entry'
 import { isPageSelectionCaptureEntry } from '@/core/memory/manual-excerpt-title'
 import type { MemoryCluesInput } from '@/core/memory/clues'
 import {
+  dropSongTagsWithoutEmpiricalEvidence,
   enrichMemoryClues,
   mergeUniqueStrings,
   type EnrichMemoryCluesInput
@@ -170,7 +171,7 @@ export function createBookmarkMemoryItem(input: BookmarkBuildInput): BookmarkMem
     tags: mergeUniqueStrings(clues?.tags, ['bookmark'])
   }
 
-  return {
+  const created: BookmarkMemoryItem = {
     ...draftBeforeEnrichment,
     clues: buildClues(
       cluesWithBookmarkType,
@@ -182,6 +183,8 @@ export function createBookmarkMemoryItem(input: BookmarkBuildInput): BookmarkMem
       input.captureEntry
     )
   }
+  // R1b：创建时仅清无媒体实证的 song 脏 tag
+  return dropSongTagsWithoutEmpiricalEvidence(created)
 }
 
 /** 创建 Text Excerpt MemoryItem（纯函数，不含持久化）。 */
@@ -251,10 +254,12 @@ export function createTextExcerptMemoryItem(input: TextExcerptBuildInput): TextE
     ...(input.clues?.note !== undefined ? { note: input.clues.note } : {})
   })
 
-  return {
+  const created: TextExcerptMemoryItem = {
     ...draftBeforeEnrichment,
     clues: buildClues(clues, clueDefaults, input.captureEntry)
   }
+  // R1b：创建时仅清无媒体实证的 song 脏 tag
+  return dropSongTagsWithoutEmpiricalEvidence(created)
 }
 
 export type CreateBookmarkInput = Omit<BookmarkBuildInput, 'ownerId' | 'sourceLocalProfileId'>

@@ -360,6 +360,10 @@ function scrubStaleObjectTypeTags(input: {
     if (key === 'bookmark' && input.isBookmark) {
       return true
     }
+    // R1b：song 无媒体实证（title/summary/note 非 clueOnly 词面）→ 一律清掉；幂等
+    if (key === 'song' && !empiricalMedia.has('song')) {
+      return false
+    }
     if (keep.has(key)) {
       return true
     }
@@ -368,9 +372,6 @@ function scrubStaleObjectTypeTags(input: {
     }
     if (dualMedia && MUTEX_MEDIA_OBJECT_TYPE_TAGS.has(key)) {
       return empiricalMedia.has(key)
-    }
-    if (hasThemeTags && key === 'song' && !empiricalMedia.has('song')) {
-      return false
     }
     if (mutexWinner && key === mutexWinner) {
       return true
@@ -393,12 +394,7 @@ export function mergeEnrichmentIntoMemoryItem(item: MemoryItem): {
 } {
   const enrichInput = enrichInputFromMemoryItem(item)
   const enrichment = guardRuleEnrichmentWhenTraced(item, enrichMemoryClues(enrichInput))
-  const titleForScrub = item.type === 'bookmark' ? item.payload.title : undefined
-  const scrubBlob = buildEnrichmentScrubEvidenceBlob({
-    title: titleForScrub,
-    summary: item.clues.summary,
-    note: item.clues.note
-  })
+  const scrubBlob = buildMemoryItemEnrichmentScrubBlob(item)
   const mergedTags = scrubStaleObjectTypeTags({
     tags: mergeUniqueStrings(
       item.clues.tags,
@@ -450,12 +446,33 @@ export function mergeEnrichmentIntoMemoryItem(item: MemoryItem): {
 
 /** 标题 / summary / 附注拼出的类型实证 blob（与 scrub 同源）。 */
 export function buildMemoryItemEnrichmentScrubBlob(item: MemoryItem): string {
-  const titleForScrub = item.type === 'bookmark' ? item.payload.title : undefined
+  // 书签认 payload.title；摘录认 clues.title（页面标题派生），与规则打标同源
+  const titleForScrub = item.type === 'bookmark' ? item.payload.title : item.clues.title
   return buildEnrichmentScrubEvidenceBlob({
     title: titleForScrub,
     summary: item.clues.summary,
     note: item.clues.note
   })
+}
+
+/**
+ * 创建路径轻量 scrub：仅去掉无媒体实证的 song tag（不跑全量 merge，避免误伤刚打上的 poem 等）。
+ */
+export function dropSongTagsWithoutEmpiricalEvidence<T extends MemoryItem>(item: T): T {
+  const hasSongTag = item.clues.tags.some(tag => tag.trim().toLowerCase() === 'song')
+  if (!hasSongTag) {
+    return item
+  }
+  if (memoryItemEmpiricalMediaObjectTypes(item).has('song')) {
+    return item
+  }
+  return {
+    ...item,
+    clues: {
+      ...item.clues,
+      tags: item.clues.tags.filter(tag => tag.trim().toLowerCase() !== 'song')
+    }
+  }
 }
 
 /** 条目在 scrub blob 上经规则仍成立的互斥媒体类型（song/video）。 */
