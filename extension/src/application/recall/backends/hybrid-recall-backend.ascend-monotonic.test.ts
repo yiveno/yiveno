@@ -55,6 +55,10 @@ vi.mock('@/infrastructure/browser/browser-online', async importOriginal => {
 
 import { fuseHybridMatches } from '@/application/recall/backends/hybrid-recall-backend'
 import { createRecallFlowTrace } from '@/application/recall/create-recall-flow-trace'
+import {
+  ASCEND_RELATIVE_SEMANTIC_MIN_COSINE,
+  HYBRID_STRONG_SEMANTIC_MIN_COSINE
+} from '@/core/recall/hybrid-fusion'
 
 const OWNER = '11111111-1111-4111-8111-111111111111'
 const PROFILE = '22222222-2222-4222-8222-222222222222'
@@ -116,27 +120,43 @@ describe('fuseHybridMatches · J6 ascend 真池单调（真实形态）', () => 
     getClueLlmCompleterMock.mockReturnValue(async () => ({ reply: 'ok', chips: [] }))
   })
 
-  it('真实形态 soft∪hard：ascend 纯语义出卡；基线⊆ascend', async () => {
+  it('真实量级 cos：ascend 相对排序出卡；基线⊆ascend；matchedFields=embedding', async () => {
     const queryVector = makeSeedUnitVector('j6-ascend-mono-query', DIM)
-    const overscroll = realMorphBookmark({
-      id: 'dddddddd-dddd-4ddd-8ddd-ddddddddd801',
-      title: 'CSS overscroll-behavior',
-      url: 'https://developer.mozilla.org/en-US/docs/Web/CSS/overscroll-behavior',
-      embedding: makeVectorAtCosine(queryVector, 0.65, 'overscroll-j6')
-    })
-    const antTabs = realMorphBookmark({
-      id: 'dddddddd-dddd-4ddd-8ddd-ddddddddd802',
-      title: 'Ant Design - Components - Tabs',
-      url: 'https://ant.design/components/tabs',
-      embedding: makeVectorAtCosine(queryVector, 0.62, 'ant-tabs-j6')
-    })
-    const anchorPos = realMorphBookmark({
-      id: 'dddddddd-dddd-4ddd-8ddd-ddddddddd803',
-      title: 'CSS anchor positioning',
-      url: 'https://developer.chrome.com/blog/anchor-positioning-api',
-      embedding: makeVectorAtCosine(queryVector, 0.61, 'anchor-j6')
-    })
-    const items = [overscroll, antTabs, anchorPos]
+    const targetCos = [
+      {
+        id: 'dddddddd-dddd-4ddd-8ddd-ddddddddd801',
+        title: 'CSS overscroll-behavior',
+        url: 'https://developer.mozilla.org/en-US/docs/Web/CSS/overscroll-behavior',
+        cos: 0.393,
+        seed: 'overscroll-j6'
+      },
+      {
+        id: 'dddddddd-dddd-4ddd-8ddd-ddddddddd802',
+        title: 'Ant Design - Components - Tabs',
+        url: 'https://ant.design/components/tabs',
+        cos: 0.395,
+        seed: 'ant-tabs-j6'
+      },
+      {
+        id: 'dddddddd-dddd-4ddd-8ddd-ddddddddd803',
+        title: 'CSS anchor positioning',
+        url: 'https://developer.chrome.com/blog/anchor-positioning-api',
+        cos: 0.429,
+        seed: 'anchor-j6'
+      }
+    ] as const
+    for (const row of targetCos) {
+      expect(row.cos).toBeLessThan(HYBRID_STRONG_SEMANTIC_MIN_COSINE)
+      expect(row.cos).toBeGreaterThanOrEqual(ASCEND_RELATIVE_SEMANTIC_MIN_COSINE)
+    }
+    const items = targetCos.map(row =>
+      realMorphBookmark({
+        id: row.id,
+        title: row.title,
+        url: row.url,
+        embedding: makeVectorAtCosine(queryVector, row.cos, row.seed)
+      })
+    )
 
     const ascendClue = "any frontend framework docs, doesn't matter which"
     let ascendParsed = parseRecallClue(ascendClue, { nowMs: NOW_MS })
@@ -182,12 +202,12 @@ describe('fuseHybridMatches · J6 ascend 真池单调（真实形态）', () => 
     }
     expect(ascendFused!.result.outcome).toBe('need_a_clue')
     expect(ascendFused!.result.topPick).toBeNull()
-    expect(ascendIds).toEqual(expect.arrayContaining([overscroll.id, antTabs.id, anchorPos.id]))
-    const semanticOnlyCount = [
+    expect(ascendIds).toEqual(expect.arrayContaining(items.map(item => item.id)))
+    const delivered = [
       ...(ascendFused!.result.topPick ? [ascendFused!.result.topPick] : []),
       ...ascendFused!.result.alsoPossible
-    ].filter(m => m.matchedFields.includes('semantic_only')).length
-    expect(semanticOnlyCount).toBeGreaterThanOrEqual(3)
+    ]
+    expect(delivered.every(m => m.matchedFields.includes('embedding'))).toBe(true)
     expect(getClueLlmCompleterMock).toHaveBeenCalled()
   })
 })

@@ -19,6 +19,8 @@ import {
   minDistinctiveCompactHitsForStrongDelivery
 } from '@/core/recall/content-term-corroboration'
 import {
+  ASCEND_RELATIVE_SEMANTIC_DELIVERY_LIMIT,
+  ASCEND_RELATIVE_SEMANTIC_MIN_COSINE,
   HYBRID_CORROBORATED_DELIVERY_MIN_COSINE,
   HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE,
   HYBRID_STRONG_SEMANTIC_MIN_COSINE
@@ -611,6 +613,14 @@ export function buildRecallResult(
      */
     ascendWiden?: boolean
     /**
+     * 升维相对排序绝对下限（默认 {@link ASCEND_RELATIVE_SEMANTIC_MIN_COSINE}；仅测试覆盖）。
+     */
+    ascendRelativeMinCosine?: number
+    /**
+     * 升维相对排序交付上限（默认 {@link ASCEND_RELATIVE_SEMANTIC_DELIVERY_LIMIT}；≤5）。
+     */
+    ascendRelativeDeliveryLimit?: number
+    /**
      * 词面文档频（全库/语料）；与 corpusDocumentCount 成对，供区分性主题词（IDF）。
      */
     termDocumentFrequency?: ReadonlyMap<string, number>
@@ -874,6 +884,57 @@ export function buildRecallResult(
         }).map(match => ({
           ...match,
           matchedFields: [...new Set([...match.matchedFields, 'semantic_only'])]
+        }))
+        return {
+          outcome: 'need_a_clue',
+          topPick: null,
+          alsoPossible: pool,
+          totalRankedCount: pool.length,
+          clue,
+          ...(topic ? { topic } : {})
+        }
+      }
+    }
+    /**
+     * J6 纠错轮3：升维相对排序交付（不改全局 0.60/0.48）。
+     * 载体池内按 cos 名次有界交付；仅 embedding 解释（禁宣称主题命中）；无载体或全低于下限 → 诚实空。
+     */
+    if (
+      ascendWiden &&
+      Boolean(ascendCarrierTypes) &&
+      hasCorroborationTerms &&
+      options?.allowPureSemanticDelivery === true &&
+      similarityById &&
+      similarityById.size > 0
+    ) {
+      const relativeFloor = options?.ascendRelativeMinCosine ?? ASCEND_RELATIVE_SEMANTIC_MIN_COSINE
+      const relativeLimit =
+        options?.ascendRelativeDeliveryLimit ?? ASCEND_RELATIVE_SEMANTIC_DELIVERY_LIMIT
+      const relativeCandidates = collapsedGroups
+        .filter(match => {
+          if (!ascendCarrierTypes!.some(type => itemMatchesAscendCarrier(match.item, type))) {
+            return false
+          }
+          const similarity = similarityById.get(match.item.id) ?? 0
+          return Number.isFinite(similarity) && similarity >= relativeFloor
+        })
+        .toSorted((left, right) => {
+          const leftCos = similarityById.get(left.item.id) ?? 0
+          const rightCos = similarityById.get(right.item.id) ?? 0
+          if (rightCos !== leftCos) {
+            return rightCos - leftCos
+          }
+          return right.item.updatedAt.localeCompare(left.item.updatedAt)
+        })
+        .slice(0, Math.max(0, relativeLimit))
+      if (relativeCandidates.length > 0) {
+        const pool = buildRankedRecallPool(relativeCandidates, {
+          withTopConflictFilter: false,
+          clue
+        }).map(match => ({
+          ...match,
+          // 仅 embedding：解释走「相关含义」，不得写主题词面对上
+          matchedFields: ['embedding']
         }))
         return {
           outcome: 'need_a_clue',

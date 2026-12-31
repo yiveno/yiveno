@@ -14,7 +14,13 @@ import {
 import { isConceptGrainContentTerm } from '@/core/recall/content-term-concept-grain'
 import { buildRecallCardProof } from '@/core/recall/build-recall-card-proof'
 import { buildRecallResult } from '@/core/recall/build-recall-result'
-import { HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE } from '@/core/recall/hybrid-fusion'
+import { explainRecallMatch } from '@/core/recall/explain-recall-match'
+import {
+  ASCEND_RELATIVE_SEMANTIC_DELIVERY_LIMIT,
+  ASCEND_RELATIVE_SEMANTIC_MIN_COSINE,
+  HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE,
+  HYBRID_STRONG_SEMANTIC_MIN_COSINE
+} from '@/core/recall/hybrid-fusion'
 import { mergeRecallDialogTurn } from '@/core/recall/merge-recall-dialog-turn'
 import {
   memoryItemInTimeRange,
@@ -456,7 +462,7 @@ describe('recall-correction-recall-ascend · A4 升维定义 + 交付单调（J6
     }
   })
 
-  it('配对单调 + 纯语义：真实形态经软∪硬载体出 need_a_clue', () => {
+  it('纠错轮3：真实量级 cos 相对排序出卡 + 单调 + 上限≤5', () => {
     const ascendClue = "any frontend framework docs, doesn't matter which"
     const baseClue = 'frontend framework docs'
     let ascendParsed = parseRecallClue(ascendClue, { nowMs: NOW_MS })
@@ -471,23 +477,18 @@ describe('recall-correction-recall-ascend · A4 升维定义 + 交付单调（J6
       { item: antTabs, score: 11, matchedFields: ['title'] },
       { item: anchorPos, score: 10, matchedFields: ['title'] }
     ]
-    const cos = new Map([
-      [overscroll.id, 0.65],
-      [antTabs.id, 0.62],
-      [anchorPos.id, 0.61]
+    // VM 实测 bge-m3 量级（宽类别升维稀释）
+    const realCos = new Map([
+      [anchorPos.id, 0.429],
+      [antTabs.id, 0.395],
+      [overscroll.id, 0.393]
     ])
-    // (a) 单调：加 objectTypes 后仍在载体池（相对无类型过滤不收窄）
-    const withoutTypes = buildRecallResult(ascendClue, matches, {
-      contentTerms: ascendParsed.contentTerms,
-      matchesObjectType: memoryItemMatchesObjectType,
-      matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate,
-      typeHardGateApplied: false,
-      ascendWiden: true,
-      allowPureSemanticDelivery: true,
-      semanticSimilarityById: cos,
-      pureSemanticMinCosine: HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
-    })
-    const withTypes = buildRecallResult(ascendClue, matches, {
+    for (const cos of realCos.values()) {
+      expect(cos).toBeLessThan(HYBRID_STRONG_SEMANTIC_MIN_COSINE)
+      expect(cos).toBeGreaterThanOrEqual(ASCEND_RELATIVE_SEMANTIC_MIN_COSINE)
+    }
+
+    const ascendResult = buildRecallResult(ascendClue, matches, {
       contentTerms: ascendParsed.contentTerms,
       objectTypes: ascendParsed.objectTypes ?? ['article'],
       matchesObjectType: memoryItemMatchesObjectType,
@@ -495,50 +496,27 @@ describe('recall-correction-recall-ascend · A4 升维定义 + 交付单调（J6
       typeHardGateApplied: false,
       ascendWiden: true,
       allowPureSemanticDelivery: true,
-      semanticSimilarityById: cos,
-      pureSemanticMinCosine: HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
+      semanticSimilarityById: realCos
     })
-    const withoutIds = new Set(rankedPool(withoutTypes).map(m => m.item.id))
-    for (const id of rankedPool(withTypes).map(m => m.item.id)) {
-      // 有类型信息时池只增不减相对「能出的」：此处验三条仍在 withTypes
-      expect([overscroll.id, antTabs.id, anchorPos.id]).toContain(id)
-    }
-    expect(rankedPool(withTypes).map(m => m.item.id)).toEqual(
+    expect(ascendResult.outcome).toBe('need_a_clue')
+    expect(ascendResult.topPick).toBeNull()
+    const ascendPool = rankedPool(ascendResult)
+    expect(ascendPool.length).toBeGreaterThanOrEqual(3)
+    expect(ascendPool.length).toBeLessThanOrEqual(ASCEND_RELATIVE_SEMANTIC_DELIVERY_LIMIT)
+    expect(ascendPool.map(m => m.item.id)).toEqual(
       expect.arrayContaining([overscroll.id, antTabs.id, anchorPos.id])
     )
-    // withoutTypes 无 objectTypes → ascendCarrier 不开；有类型后池不空
-    expect(rankedPool(withTypes).length).toBeGreaterThanOrEqual(withoutIds.size)
-
-    // (b) 纯语义出口
-    expect(withTypes.outcome).toBe('need_a_clue')
-    expect(withTypes.topPick).toBeNull()
-    expect(rankedPool(withTypes).every(m => m.matchedFields.includes('semantic_only'))).toBe(true)
-
-    // 强语义独立门：同真实形态 + strongSemanticItemIds
-    const strongOnly = buildRecallResult(ascendClue, matches, {
-      contentTerms: ascendParsed.contentTerms,
-      objectTypes: ['article'],
-      matchesObjectType: memoryItemMatchesObjectType,
-      matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate,
-      typeHardGateApplied: false,
-      ascendWiden: true,
-      allowPureSemanticDelivery: true,
-      // 压到纯语义门槛下，逼走强语义门（≥0.48）
-      semanticSimilarityById: new Map([
-        [overscroll.id, 0.5],
-        [antTabs.id, 0.49],
-        [anchorPos.id, 0.48]
-      ]),
-      pureSemanticMinCosine: HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE,
-      strongSemanticItemIds: new Set([overscroll.id, antTabs.id, anchorPos.id])
-    })
-    expect(strongOnly.outcome).toBe('need_a_clue')
-    expect(rankedPool(strongOnly).map(m => m.item.id)).toEqual(
-      expect.arrayContaining([overscroll.id, antTabs.id, anchorPos.id])
+    // 相对路径：仅 embedding，解释不得宣称主题命中
+    expect(ascendPool.every(m => m.matchedFields.includes('embedding'))).toBe(true)
+    expect(ascendPool.every(m => !m.matchedFields.includes('semantic_only'))).toBe(true)
+    const headExplain = explainRecallMatch(
+      { clue: ascendClue, matchedFields: ascendPool[0]!.matchedFields },
+      testTranslateEn
     )
+    expect(headExplain.reasonLine.toLowerCase()).not.toMatch(/contains|含「/)
 
-    // ascend ⊇ 基线硬门（基线可能空）
-    const baseWithAnchor = buildRecallResult(baseClue, matches, {
+    // 单调：ascend ⊇ 无算子基线
+    const baseResult = buildRecallResult(baseClue, matches, {
       contentTerms: baseParsed.contentTerms,
       objectTypes: baseParsed.objectTypes ?? ['article'],
       typeAnchor: 'article',
@@ -546,16 +524,68 @@ describe('recall-correction-recall-ascend · A4 升维定义 + 交付单调（J6
       matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate,
       typeHardGateApplied: true,
       allowPureSemanticDelivery: true,
-      semanticSimilarityById: cos,
-      pureSemanticMinCosine: HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
+      semanticSimilarityById: realCos
     })
-    const ascendIds = new Set(rankedPool(withTypes).map(m => m.item.id))
-    for (const id of rankedPool(baseWithAnchor).map(m => m.item.id)) {
+    const ascendIds = new Set(ascendPool.map(m => m.item.id))
+    for (const id of rankedPool(baseResult).map(m => m.item.id)) {
       expect(ascendIds.has(id)).toBe(true)
     }
+
+    // 上限：造 8 条载体，交付 ≤5
+    const extras = Array.from({ length: 5 }, (_, i) =>
+      realMorphBookmark({
+        id: `dddddddd-dddd-4ddd-8ddd-ddddddddd21${i}`,
+        title: `CSS layout note ${i}`,
+        url: `https://example.org/css-layout-${i}`
+      })
+    )
+    const wideMatches: RecallMatch[] = [
+      ...matches,
+      ...extras.map((item, i) => ({ item, score: 9 - i, matchedFields: ['title'] as string[] }))
+    ]
+    const wideCos = new Map(realCos)
+    for (const [i, item] of extras.entries()) {
+      wideCos.set(item.id, 0.4 - i * 0.01)
+    }
+    const capped = buildRecallResult(ascendClue, wideMatches, {
+      contentTerms: ascendParsed.contentTerms,
+      objectTypes: ['article'],
+      matchesObjectType: memoryItemMatchesObjectType,
+      matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate,
+      typeHardGateApplied: false,
+      ascendWiden: true,
+      allowPureSemanticDelivery: true,
+      semanticSimilarityById: wideCos
+    })
+    expect(rankedPool(capped).length).toBeLessThanOrEqual(ASCEND_RELATIVE_SEMANTIC_DELIVERY_LIMIT)
   })
 
-  it('负例：软硬皆 false 高 cos / 强语义集内仍不出；低 cos；无 ascend；软路径仍绿', () => {
+  it('负例三件：全低于下限空；非载体高 cos 不出；无 ascend 同池不出', () => {
+    const matches: RecallMatch[] = [
+      { item: overscroll, score: 12, matchedFields: ['title'] },
+      { item: antTabs, score: 11, matchedFields: ['title'] }
+    ]
+    // (a) 载体全在下限以下 → 诚实空
+    const belowFloor = buildRecallResult(
+      "any frontend framework docs, doesn't matter which",
+      matches,
+      {
+        contentTerms: ['frontend', 'framework'],
+        objectTypes: ['article'],
+        matchesObjectType: memoryItemMatchesObjectType,
+        matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate,
+        typeHardGateApplied: false,
+        ascendWiden: true,
+        allowPureSemanticDelivery: true,
+        semanticSimilarityById: new Map([
+          [overscroll.id, ASCEND_RELATIVE_SEMANTIC_MIN_COSINE - 0.05],
+          [antTabs.id, 0.1]
+        ])
+      }
+    )
+    expect(rankedPool(belowFloor)).toEqual([])
+
+    // (b) 非载体高 cos → 不出
     const noEvidence = bookmark({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa201',
       title: '晴天',
@@ -564,9 +594,8 @@ describe('recall-correction-recall-ascend · A4 升维定义 + 交付单调（J6
     })
     expect(memoryItemMatchesObjectType(noEvidence, 'article')).toBe(false)
     expect(memoryItemMatchesObjectTypeForHardGate(noEvidence, 'article')).toBe(false)
-
-    const blocked = buildRecallResult(
-      'any docs',
+    const nonCarrier = buildRecallResult(
+      "any frontend framework docs, doesn't matter which",
       [{ item: noEvidence, score: 12, matchedFields: [] }],
       {
         contentTerms: ['frontend'],
@@ -580,41 +609,73 @@ describe('recall-correction-recall-ascend · A4 升维定义 + 交付单调（J6
         strongSemanticItemIds: new Set([noEvidence.id])
       }
     )
-    expect(rankedPool(blocked)).toEqual([])
+    expect(rankedPool(nonCarrier)).toEqual([])
 
-    const lowCos = buildRecallResult(
-      'any docs',
-      [{ item: overscroll, score: 12, matchedFields: ['title'] }],
-      {
-        contentTerms: ['frontend', 'framework'],
-        objectTypes: ['article'],
-        matchesObjectType: memoryItemMatchesObjectType,
-        matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate,
-        typeHardGateApplied: false,
-        ascendWiden: true,
-        allowPureSemanticDelivery: true,
-        semanticSimilarityById: new Map([[overscroll.id, 0.4]]),
-        strongSemanticItemIds: new Set([overscroll.id])
-      }
-    )
-    expect(rankedPool(lowCos)).toEqual([])
-
-    const noAscend = buildRecallResult(
-      'frontend framework',
-      [{ item: overscroll, score: 12, matchedFields: ['title'] }],
-      {
-        contentTerms: ['frontend', 'framework'],
-        objectTypes: ['article'],
-        matchesObjectType: memoryItemMatchesObjectType,
-        matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate,
-        typeHardGateApplied: false,
-        allowPureSemanticDelivery: true,
-        semanticSimilarityById: new Map([[overscroll.id, 0.65]])
-      }
-    )
+    // (c) 无 ascend 同池同真实 cos → 不出（新路径不泄漏）
+    const noAscend = buildRecallResult('frontend framework docs', matches, {
+      contentTerms: ['frontend', 'framework'],
+      objectTypes: ['article'],
+      matchesObjectType: memoryItemMatchesObjectType,
+      matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate,
+      typeHardGateApplied: false,
+      allowPureSemanticDelivery: true,
+      semanticSimilarityById: new Map([
+        [overscroll.id, 0.429],
+        [antTabs.id, 0.395]
+      ])
+    })
     expect(rankedPool(noAscend)).toEqual([])
+  })
 
-    // 软判定路径覆盖（旧 article 夹具）仍可出
+  it('精确护栏：M-A3 无 React 库 + 无 ascend 保持诚实空；D 组 expect_empty 不污染', () => {
+    // M-A3 allow_empty：库无 React，精确线索不得因相对路径假命中前端近似
+    const mA3Clue = 'React concurrent rendering docs'
+    const mA3Parsed = parseRecallClue(mA3Clue, { nowMs: NOW_MS })
+    expect(mA3Parsed.dialogOperators ?? []).not.toContain('ascend_widen')
+    const mA3 = buildRecallResult(
+      mA3Clue,
+      [
+        { item: overscroll, score: 12, matchedFields: ['title'] },
+        { item: antTabs, score: 11, matchedFields: ['title'] },
+        { item: anchorPos, score: 10, matchedFields: ['title'] }
+      ],
+      {
+        contentTerms: mA3Parsed.contentTerms,
+        objectTypes: mA3Parsed.objectTypes ?? ['article'],
+        matchesObjectType: memoryItemMatchesObjectType,
+        matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate,
+        typeHardGateApplied: false,
+        allowPureSemanticDelivery: true,
+        semanticSimilarityById: new Map([
+          [overscroll.id, 0.429],
+          [antTabs.id, 0.395],
+          [anchorPos.id, 0.393]
+        ])
+      }
+    )
+    expect(rankedPool(mA3)).toEqual([])
+
+    // D 组 expect_empty：无升维算子的空期望线索，同池真实 cos 不得被新路径污染
+    const dEmptyClue = 'quantum chromodynamics lattice notes'
+    const dParsed = parseRecallClue(dEmptyClue, { nowMs: NOW_MS })
+    expect(dParsed.dialogOperators ?? []).not.toContain('ascend_widen')
+    const dEmpty = buildRecallResult(
+      dEmptyClue,
+      [{ item: overscroll, score: 12, matchedFields: ['title'] }],
+      {
+        contentTerms: dParsed.contentTerms.length > 0 ? dParsed.contentTerms : ['quantum'],
+        objectTypes: ['article'],
+        matchesObjectType: memoryItemMatchesObjectType,
+        matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate,
+        typeHardGateApplied: false,
+        allowPureSemanticDelivery: true,
+        semanticSimilarityById: new Map([[overscroll.id, 0.42]])
+      }
+    )
+    expect(rankedPool(dEmpty)).toEqual([])
+  })
+
+  it('旧高 cos 夹具：纯语义出口仍覆盖（不得替代真实量级用例）', () => {
     expect(memoryItemMatchesObjectType(softArticleHit, 'article')).toBe(true)
     const softPath = buildRecallResult(
       "any frontend framework docs, doesn't matter which",
@@ -632,6 +693,7 @@ describe('recall-correction-recall-ascend · A4 升维定义 + 交付单调（J6
       }
     )
     expect(rankedPool(softPath).map(m => m.item.id)).toContain(softArticleHit.id)
+    expect(rankedPool(softPath)[0]?.matchedFields).toContain('semantic_only')
   })
 })
 

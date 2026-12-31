@@ -84,6 +84,18 @@ export const HYBRID_STRONG_SEMANTIC_MIN_COSINE = 0.48
 export const HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE = 0.6
 
 /**
+ * 升维相对排序交付绝对下限（仅 `ascend_widen`；不改 0.60/0.48）。
+ * 依据：与语义近邻入池门槛同量级（{@link HYBRID_MIN_COSINE_SIMILARITY}=0.28），
+ * 挡住噪声硬凑；宽类别升维实测期望 cos≈0.39–0.48 仍过。
+ */
+export const ASCEND_RELATIVE_SEMANTIC_MIN_COSINE = HYBRID_MIN_COSINE_SIMILARITY
+
+/**
+ * 升维相对排序交付上限（≤首屏页尺寸；永不 top_pick）。
+ */
+export const ASCEND_RELATIVE_SEMANTIC_DELIVERY_LIMIT = 5
+
+/**
  * corroborated 交付余弦下限：候选 cos **已知**且低于本值时不经 corroborated 交付
  *（content/bridge 票数不变；cos 缺失不拦截）。
  * 标定依据（2026-12-20 扩样）：corroborated 假命中约 0.3342–0.4369；
