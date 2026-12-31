@@ -193,9 +193,11 @@ export const RECALL_OBJECT_TYPE_LEXICON: RecallLexiconEntry<RecallObjectType>[] 
   // clip：口语线索可指视频；条目侧不用（标题 “clip 1201” 等假阳性）
   { surface: 'clip', value: 'video', clueOnly: true },
 
-  // code
+  // code（长表面优先：code docs 勿被 docs→article 抢走）
   { surface: 'source code', value: 'code' },
   { surface: 'code snippet', value: 'code' },
+  { surface: 'code docs', value: 'code' },
+  { surface: 'code doc', value: 'code' },
   { surface: 'snippet', value: 'code' },
   { surface: 'repository', value: 'code' },
   { surface: 'gist', value: 'code' },
@@ -221,7 +223,7 @@ export const RECALL_OBJECT_TYPE_LEXICON: RecallLexiconEntry<RecallObjectType>[] 
   { surface: 'login info', value: 'password' },
   { surface: 'password', value: 'password' },
 
-  // quote
+  // quote（划重点/重点 = 载体维 quote · Q11 A4）
   { surface: 'highlight', value: 'quote' },
   { surface: 'quotation', value: 'quote' },
   { surface: 'excerpts', value: 'quote' },
@@ -260,17 +262,22 @@ export const RECALL_OBJECT_TYPE_LEXICON: RecallLexiconEntry<RecallObjectType>[] 
   { surface: '影片', value: 'video' },
   // 纪录片：与 documentary 同口径 clueOnly（条目 enrichment 不钉）
   { surface: '纪录片', value: 'video', clueOnly: true },
-  { surface: '代码', value: 'code' },
+  { surface: '代码文档', value: 'code' },
   { surface: '代码片段', value: 'code' },
   { surface: '源码', value: 'code' },
+  { surface: '代码', value: 'code' },
   { surface: '命令', value: 'command' },
   { surface: '指令', value: 'command' },
-  { surface: '页面', value: 'page', clueOnly: true },
-  { surface: '网页', value: 'page', clueOnly: true },
+  // 网页/页面：资产 kind 型 type-only 须进 objectTypes（I3）；不再 clueOnly 弱剥
+  { surface: '页面', value: 'page' },
+  { surface: '网页', value: 'page' },
   { surface: '网站', value: 'page' },
   { surface: '链接', value: 'page', clueOnly: true },
   { surface: '密码', value: 'password' },
   { surface: '口令', value: 'password' },
+  { surface: '划重点', value: 'quote' },
+  { surface: '的重点', value: 'quote' },
+  { surface: '重点', value: 'quote' },
   { surface: '引文', value: 'quote' },
   { surface: '摘录', value: 'quote' },
   { surface: '金句', value: 'quote' },
@@ -479,10 +486,15 @@ export const RECALL_CLUE_FILLER_SURFACES: string[] = [
   '我存的',
   '我看的',
   '我收藏的',
+  '我划的',
+  '我划',
   '存过',
   '看过',
+  '听过',
   '收藏过',
   '读过',
+  '划的',
+  '划',
   '收藏',
   '找找',
   // 听/找 残留动作（类型词剥后常见；勿把整句 CJK 实体当内容词）
@@ -700,6 +712,10 @@ export const RECALL_RULES_CONTENT_RESIDUAL_NOISE: string[] = [
   '想看',
   '讲',
   '的',
+  '看',
+  '听',
+  '存',
+  '文档',
   'im',
   "i'm",
   'need',

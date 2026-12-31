@@ -270,7 +270,7 @@ export async function understandRecallClue(
 
   trace('info', '理解层：尝试 LLM（默认主路径）', { mode, hasPrior: Boolean(priorSummary) })
   try {
-    const parsed = await parseRecallClueWithLlm(raw, {
+    const llmParsed = await parseRecallClueWithLlm(raw, {
       nowMs,
       complete: options.complete,
       ...(options.completeDetailed ? { completeDetailed: options.completeDetailed } : {}),
@@ -279,6 +279,8 @@ export async function understandRecallClue(
       ...(priorSummary ? { priorSummary } : {}),
       trace
     })
+    // I1：LLM 成功仍走确定性纠正兜底（提案漏 exclude / 仍带旧类型时以规则为准）
+    const parsed = applyRulesDialogCorrection(raw, llmParsed, priorParsed)
     const filterClue = buildFilterClueFromParsed(parsed)
     trace('info', '理解层：LLM 成功', {
       source: 'llm',

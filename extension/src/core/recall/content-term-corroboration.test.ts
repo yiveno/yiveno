@@ -222,7 +222,14 @@ describe('content-term-corroboration', () => {
   it('shouldAttemptTimeSoftReopen：high + 有 contentTerms + 0 佐证 → true', () => {
     expect(shouldAttemptTimeSoftReopen(yesterdayHighParsed, 0)).toBe(true)
     expect(shouldAttemptTimeSoftReopen(yesterdayHighParsed, 1)).toBe(false)
-    expect(shouldAttemptTimeSoftReopen({ ...yesterdayHighParsed, contentTerms: [] }, 0)).toBe(false)
+    // type-only + 时间仍可 soft（C2）；无类型无内容则否
+    expect(shouldAttemptTimeSoftReopen({ ...yesterdayHighParsed, contentTerms: [] }, 0)).toBe(true)
+    expect(
+      shouldAttemptTimeSoftReopen(
+        { ...yesterdayHighParsed, contentTerms: [], objectTypes: undefined },
+        0
+      )
+    ).toBe(false)
   })
 
   it('shouldAttemptTimeSoftReopen：刚存无 timeRange 仍可 soft', () => {

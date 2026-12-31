@@ -53,6 +53,14 @@ const DAY_MS = 24 * 60 * 60 * 1000
 /** 解析可选时钟（单测固定 now，避免日期漂移）。 */
 export interface ParseRecallClueOptions {
   nowMs?: number
+  /** IANA 时区；缺省 = 运行时本地时区（取不到再 UTC）。 */
+  timeZone?: string
+}
+
+/** 相对时间日界选项（T2）。 */
+export interface ResolveRelativeTimeRangeOptions {
+  /** IANA 时区；缺省 = 运行时本地；再缺省 UTC。 */
+  timeZone?: string
 }
 
 type MatchedSpan = {
@@ -60,21 +68,88 @@ type MatchedSpan = {
   end: number
 }
 
-function startOfUtcDay(ms: number): number {
-  const date = new Date(ms)
-  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
+/** 解析日界时区：显式 → 运行时本地 → UTC。 */
+export function resolveRecallDayBoundaryTimeZone(timeZone?: string): string {
+  if (timeZone && timeZone.trim()) {
+    return timeZone.trim()
+  }
+  try {
+    const resolved = Intl.DateTimeFormat().resolvedOptions().timeZone
+    if (resolved && resolved.trim()) {
+      return resolved
+    }
+  } catch {
+    // ignore
+  }
+  return 'UTC'
+}
+
+/**
+ * 指定时区当日 00:00:00 的 UTC 瞬时（T2 本地日界）。
+ * 用 formatToParts 迭代收敛，覆盖跨时区 / 夏令时边界。
+ */
+export function startOfZonedDay(ms: number, timeZone?: string): number {
+  const tz = resolveRecallDayBoundaryTimeZone(timeZone)
+  const dtf = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23'
+  })
+  const partsOf = (instant: number) => {
+    const parts = dtf.formatToParts(new Date(instant))
+    const read = (type: Intl.DateTimeFormatPartTypes): number =>
+      Number(parts.find(part => part.type === type)?.value ?? NaN)
+    return {
+      year: read('year'),
+      month: read('month'),
+      day: read('day'),
+      hour: read('hour'),
+      minute: read('minute'),
+      second: read('second')
+    }
+  }
+  const target = partsOf(ms)
+  // 初值：按目标 Y-M-D 的 UTC 午夜估；再按区偏移收敛
+  let guess = Date.UTC(target.year, target.month - 1, target.day, 0, 0, 0)
+  for (let i = 0; i < 4; i++) {
+    const seen = partsOf(guess)
+    const seenAsUtc = Date.UTC(
+      seen.year,
+      seen.month - 1,
+      seen.day,
+      seen.hour,
+      seen.minute,
+      seen.second
+    )
+    const wantAsUtc = Date.UTC(target.year, target.month - 1, target.day, 0, 0, 0)
+    const delta = seenAsUtc - wantAsUtc
+    if (delta === 0) {
+      break
+    }
+    guess -= delta
+  }
+  return guess
 }
 
 function toIso(ms: number): string {
   return new Date(ms).toISOString()
 }
 
-/** 将相对时间标签换成 UTC 日界闭区间。 */
+/**
+ * 将相对时间标签换成日界闭区间（绝对 from/to ISO）。
+ * T2：默认用户本地时区日界；可注入 timeZone。只许首次解析调用（T1）。
+ */
 export function resolveRelativeTimeRange(
   label: RecallRelativeTimeLabel,
-  nowMs: number
+  nowMs: number,
+  options: ResolveRelativeTimeRangeOptions = {}
 ): RecallTimeRange {
-  const todayStart = startOfUtcDay(nowMs)
+  const todayStart = startOfZonedDay(nowMs, options.timeZone)
 
   switch (label) {
     case 'today':
@@ -495,6 +570,7 @@ export function parseRecallClue(
   }
 
   const nowMs = options.nowMs ?? Date.now()
+  const timeZone = options.timeZone
   const normalized = normalizeRecallText(raw)
 
   // 各类词典共用占用表，按 surface 长度优先，避免交叉重叠误吞
@@ -527,12 +603,16 @@ export function parseRecallClue(
   let behaviorHints = behaviorHits.values as RecallBehaviorHint[]
   const noteHint = noteHits.values.length > 0 ? true : undefined
 
-  // page：与 LLM grounding 同规——仅强表面撑类型；弱 page/site/link 只剥词不进硬门
+  // page：资产 kind（网页/页面）保留；英文弱 page/site/link 只剥词不进硬门
   objectTypes = dropWeakPageObjectType(normalized, objectTypes)
   // 「just bookmarked」整句先被行为词典占满时，仍补上 bookmark 类型意图
   objectTypes = reinforceBookmarkObjectType(normalized, objectTypes)
   // 「缓解心情的歌」等：量词/的+歌 作类型锚（词典已登记；再兜底一次）
   objectTypes = reinforceSongObjectType(normalized, objectTypes)
+  // code docs / 代码文档：code 优先，摘掉伴随的 article（禁 docs→article 抢锚）
+  if (objectTypes.includes('code') && objectTypes.includes('article')) {
+    objectTypes = objectTypes.filter(type => type !== 'article')
+  }
   // 「recently collected」若时间词先占 recently，仍补 recently_saved
   behaviorHints = reinforceRecentlySavedBehavior(normalized, behaviorHints)
 
@@ -576,7 +656,9 @@ export function parseRecallClue(
     timeLabelForSuppress = undefined
   }
   const effectiveTimeRange = timeLabelForSuppress
-    ? resolveRelativeTimeRange(timeLabelForSuppress, nowMs)
+    ? resolveRelativeTimeRange(timeLabelForSuppress, nowMs, {
+        ...(timeZone ? { timeZone } : {})
+      })
     : undefined
   const effectiveTimeConfidence = timeLabelForSuppress
     ? timeConfidenceForRelativeLabel(timeLabelForSuppress)
@@ -697,12 +779,57 @@ export function reinforceSongObjectType(
   return objectTypes
 }
 
-/** page 强表面（与 ground-llm-parse-slots 同闭集）。 */
+/** 始终够强的 page 表面（网站/website…）。 */
 const STRONG_PAGE_SURFACES = ['网站', 'website', 'webpage', 'web page'] as const
 
 /**
- * 弱 page 表面不撑 typeAnchor / objectTypes 硬门（产品：page 仅强表面）。
- * 弱词仍可由词典占 span，避免漏进 contentTerms。
+ * 网页/页面：须搭配资产 framing 才撑 objectTypes（I3 type-only）；
+ * 否则「前端页面性能」「网页里的内容」会误钉 page。
+ */
+const KIND_PAGE_SURFACES = ['网页', '页面'] as const
+const PAGE_ASSET_FRAMING_SURFACES = [
+  '我存的',
+  '我存过',
+  '存过的',
+  '存的',
+  '存过',
+  '收藏的',
+  '收藏过',
+  '书签',
+  'saved',
+  'bookmarked',
+  'collected',
+  'pages i saved',
+  'webpages i',
+  'webpage i'
+] as const
+
+/** 线索是否具备 page 资产 kind 证据（供 dropWeak / grounding 共用）。 */
+export function hasAssetPageObjectTypeEvidence(normalizedClue: string): boolean {
+  if (
+    STRONG_PAGE_SURFACES.some(surface => {
+      const needle = normalizeRecallText(surface)
+      return Boolean(needle) && normalizedClue.includes(needle)
+    })
+  ) {
+    return true
+  }
+  const hasKind = KIND_PAGE_SURFACES.some(surface => {
+    const needle = normalizeRecallText(surface)
+    return Boolean(needle) && normalizedClue.includes(needle)
+  })
+  if (!hasKind) {
+    return false
+  }
+  return PAGE_ASSET_FRAMING_SURFACES.some(surface => {
+    const needle = normalizeRecallText(surface)
+    return Boolean(needle) && normalizedClue.includes(needle)
+  })
+}
+
+/**
+ * 弱 page 表面不撑 typeAnchor / objectTypes；
+ * 网站/website 或「存的网页」类资产 framing 保留。
  */
 export function dropWeakPageObjectType(
   normalizedClue: string,
@@ -711,11 +838,7 @@ export function dropWeakPageObjectType(
   if (!objectTypes.includes('page')) {
     return objectTypes
   }
-  const hasStrong = STRONG_PAGE_SURFACES.some(surface => {
-    const needle = normalizeRecallText(surface)
-    return Boolean(needle) && normalizedClue.includes(needle)
-  })
-  if (hasStrong) {
+  if (hasAssetPageObjectTypeEvidence(normalizedClue)) {
     return objectTypes
   }
   return objectTypes.filter(type => type !== 'page')

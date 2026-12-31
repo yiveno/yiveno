@@ -417,6 +417,8 @@ async function finalizeKeywordResult(
     conditionTurn?: number
     /** DEV：listForKeywordRecall 来源（仅观测；不改交付） */
     itemsSource?: BridgeCorroborationItemsSource
+    /** T3：判定链固定 reference now（贯通 orchestrate / 条件 boost） */
+    nowMs?: number
   }
 ): Promise<{
   result: RecallResult
@@ -426,9 +428,11 @@ async function finalizeKeywordResult(
 }> {
   const linkStatusByItemId =
     options?.behaviorProfile === 'omnibox' ? undefined : options?.linkStatusByItemId
+  const nowMs = options?.nowMs
   const base = recallByKeywordWithParsedClue(items, displayClue, {
     candidateLimit: RECALL_RESULT_POOL_LIMIT,
     parsed,
+    ...(nowMs !== undefined ? { nowMs } : {}),
     ...(options?.behaviorProfile ? { behaviorProfile: options.behaviorProfile } : {}),
     ...(options?.noteMatches ? { noteMatches: options.noteMatches } : {}),
     ...(linkStatusByItemId ? { linkStatusByItemId } : {})
@@ -439,7 +443,8 @@ async function finalizeKeywordResult(
     (parsed.timeConfidence === 'high' ||
       (Boolean(parsed.behaviorHints?.includes('recently_saved')) &&
         parsed.timeConfidence !== 'low')) &&
-    retrievalContentTerms(parsed).length > 0
+    (retrievalContentTerms(parsed).length > 0 ||
+      Boolean(parsed.objectTypes && parsed.objectTypes.length > 0))
   const matches = applyPageContextToMatches(
     [...(base.topPick ? [base.topPick] : []), ...base.alsoPossible],
     {
@@ -485,11 +490,21 @@ async function finalizeKeywordResult(
     : await applyStoredOutcomePairsToMatches(matches, pairClue, {
         contentTerms: deliveryCorroboration.contentTerms
       })
-  const corroborated = filterMatchesByContentTermCorroboration(
+  let corroborated = filterMatchesByContentTermCorroboration(
     withPairs,
     deliveryCorroboration.contentTerms,
     options?.noteMatches,
     corroborationOpts
+  )
+  // I2：pairs 后再收口 exclude（与 Hybrid 主路径同规；防二次交付漏滤）
+  corroborated = filterMatchesByExcludeContentTerms(
+    corroborated,
+    effectiveParsed.excludeContentTerms
+  )
+  corroborated = filterMatchesByExcludeObjectTypes(
+    corroborated,
+    effectiveParsed.excludeObjectTypes,
+    memoryItemMatchesObjectType
   )
   // A 层条件 boost：Omnibox / 行为偏好不走；无条件时原样
   const withConditionBoosts =
@@ -499,6 +514,7 @@ async function finalizeKeywordResult(
       ? corroborated
       : applySessionConditionBoosts(corroborated, options.conditions, {
           currentTurn: options.conditionTurn ?? 0,
+          ...(nowMs !== undefined ? { nowMs } : {}),
           ...(effectiveParsed.timeRange ? { timeRange: effectiveParsed.timeRange } : {})
         })
   const keywordLeader = detectSaneKeywordLeader(
@@ -689,6 +705,8 @@ export function fuseKeywordAndSemanticPools(input: {
   conditions?: readonly ScoredCondition[]
   /** 当前轮次（相关度衰减）；缺省 = 0 */
   conditionTurn?: number
+  /** T3：时间硬筛 / 条件 boost 的 reference now */
+  nowMs?: number
 }): RecallMatch[] {
   return fuseScoredPools(input)
 }
@@ -706,9 +724,16 @@ function fuseScoredPools(input: {
   conditions?: readonly ScoredCondition[]
   /** 当前轮次（相关度衰减）；缺省 = 0 */
   conditionTurn?: number
+  /** T3：时间硬筛 / 条件 boost 的 reference now */
+  nowMs?: number
 }): RecallMatch[] {
-  const keywordTimed = filterMatchesByParsedTimeRange(input.keywordMatches, input.parsed)
-  const semanticTimed = filterMatchesByParsedTimeRange(input.semanticMatches, input.parsed)
+  const fuseNowMs = input.nowMs ?? Date.now()
+  const keywordTimed = filterMatchesByParsedTimeRange(input.keywordMatches, input.parsed, fuseNowMs)
+  const semanticTimed = filterMatchesByParsedTimeRange(
+    input.semanticMatches,
+    input.parsed,
+    fuseNowMs
+  )
   if (semanticTimed.length === 0 && keywordTimed.length === 0) {
     return []
   }
@@ -778,7 +803,7 @@ function fuseScoredPools(input: {
   })
 
   const withPageContext = applyPageContextToMatches(
-    guardedFused.map(match => applyParsedClueScoreBoosts(match, input.parsed)),
+    guardedFused.map(match => applyParsedClueScoreBoosts(match, input.parsed, fuseNowMs)),
     {
       pageContextMode: input.pageContextMode ?? 'none',
       currentTabDomain: input.currentTabDomain
@@ -803,6 +828,7 @@ function fuseScoredPools(input: {
     input.conditions && input.conditions.length > 0
       ? applySessionConditionBoosts(withStale, input.conditions, {
           currentTurn: input.conditionTurn ?? 0,
+          nowMs: fuseNowMs,
           ...(input.parsed.timeRange ? { timeRange: input.parsed.timeRange } : {})
         })
       : withStale
@@ -1203,6 +1229,8 @@ export async function fuseHybridMatches(input: {
   rawIntent?: RecallClueIntent | null
   /** DEV 死因：Gate A+ 结果枚举（short_circuit / bypass_vault_hit / …） */
   gateA?: string | null
+  /** T3：判定链固定 reference now */
+  nowMs?: number
 }): Promise<{
   result: RecallResult
   effectiveParsed: ParsedRecallClue
@@ -1253,7 +1281,7 @@ export async function fuseHybridMatches(input: {
         ? { bridgeTerms: deliveryCorroboration.bridgeTerms }
         : {})
     })
-      .map(match => applyParsedClueScoreBoosts(match, input.parsed))
+      .map(match => applyParsedClueScoreBoosts(match, input.parsed, input.nowMs ?? Date.now()))
       .filter(match => !isGenericOnlyHitAgainstSpecificClue(input.filterClue, match.item)),
     { limit: HYBRID_KEYWORD_POOL, noteMatchTerms: retrievalTerms }
   )
@@ -1414,7 +1442,8 @@ export async function fuseHybridMatches(input: {
           score: scoreFromCosineSimilarity(neighbor.similarity),
           matchedFields: ['embedding']
         },
-        input.parsed
+        input.parsed,
+        input.nowMs ?? Date.now()
       )
     ]
   })
@@ -1452,7 +1481,8 @@ export async function fuseHybridMatches(input: {
       ...(input.linkStatusByItemId ? { linkStatusByItemId: input.linkStatusByItemId } : {}),
       ...(input.conditions && input.conditions.length > 0
         ? { conditions: input.conditions, conditionTurn: input.conditionTurn ?? 0 }
-        : {})
+        : {}),
+      ...(input.nowMs !== undefined ? { nowMs: input.nowMs } : {})
     })
 
   let fused = fuseWithParsed(input.parsed)
@@ -1897,6 +1927,7 @@ export class HybridRecallBackend implements RecallBackend {
       replyLanguage: stickyReply,
       // 多轮 prior：注入 LLM + 规则纠正抽取 + 缓存键哈希
       ...(accumulated ? { accumulated } : {}),
+      nowMs: pipelineStartedAt,
       trace
     })
     const understandMs = Date.now() - understandStartedAt
@@ -2700,7 +2731,8 @@ export class HybridRecallBackend implements RecallBackend {
         {
           ...(linkStatusByItemId.size > 0 ? { linkStatusByItemId } : {}),
           ...(sessionConditions.length > 0 ? { conditions: sessionConditions, conditionTurn } : {}),
-          itemsSource: candidateItemsSource
+          itemsSource: candidateItemsSource,
+          nowMs: pipelineStartedAt
         }
       )
       result = finalized.result
@@ -2719,7 +2751,8 @@ export class HybridRecallBackend implements RecallBackend {
         {
           skipOutcomePairs: true,
           behaviorProfile: 'omnibox',
-          itemsSource: candidateItemsSource
+          itemsSource: candidateItemsSource,
+          nowMs: pipelineStartedAt
         }
       )
       result = finalized.result
@@ -2749,7 +2782,8 @@ export class HybridRecallBackend implements RecallBackend {
           ...(sessionConditions.length > 0 ? { conditions: sessionConditions, conditionTurn } : {}),
           itemsSource: candidateItemsSource,
           rawIntent: understood.parsed.intent ?? null,
-          gateA: nonRecallGateTiming.nonRecallGate ?? null
+          gateA: nonRecallGateTiming.nonRecallGate ?? null,
+          nowMs: pipelineStartedAt
         })) ?? null
 
       if (hybrid) {
@@ -2771,7 +2805,8 @@ export class HybridRecallBackend implements RecallBackend {
             ...(sessionConditions.length > 0
               ? { conditions: sessionConditions, conditionTurn }
               : {}),
-            itemsSource: candidateItemsSource
+            itemsSource: candidateItemsSource,
+            nowMs: pipelineStartedAt
           }
         )
         result = finalized.result

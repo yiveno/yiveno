@@ -2155,7 +2155,8 @@ export function softPenalizeMatchesByContentTermCorroboration(
 }
 
 /**
- * high 时间硬筛（含刚存合成）+ 非空有效 contentTerms + 佐证后 0 条 → 应尝试一次时间 soft 回退。
+ * high 时间硬筛（含刚存合成）+ 佐证/邻域后 0 条 → 应尝试一次时间 soft 回退。
+ * 有内容词，或 type-only（C2：前几天划的重点窗内无货）均可触发。
  */
 export function shouldAttemptTimeSoftReopen(
   parsed: ParsedRecallClue,
@@ -2164,7 +2165,9 @@ export function shouldAttemptTimeSoftReopen(
   if (corroboratedCount > 0) {
     return false
   }
-  if (retrievalContentTerms(parsed).length === 0) {
+  const hasContent = retrievalContentTerms(parsed).length > 0
+  const hasType = Boolean(parsed.objectTypes && parsed.objectTypes.length > 0)
+  if (!hasContent && !hasType) {
     return false
   }
   const hasTimeConstraint =

@@ -17,10 +17,72 @@ import {
   normalizeExcludeObjectTypes,
   reconcileObjectTypesWithExclude
 } from '@/core/recall/exclude-object-types'
+import { clueHasHedgeSurface } from '@/core/recall/hedged-soft-gate'
 import { normalizeRecallText } from '@/core/recall/keyword-filter'
 import { extractContentTerms } from '@/core/recall/parse-recall-clue'
+import { RECALL_OBJECT_TYPE_LEXICON } from '@/core/recall/parse-recall-clue-lexicon'
 import type { ParsedRecallClue, RecallObjectType } from '@/core/recall/parse-recall-clue-types'
 import { ParsedRecallClueSchema } from '@/core/recall/parse-recall-clue-types'
+
+/** 载体维：按 item.type 判定（Q1）。 */
+const CARRIER_OBJECT_TYPES = new Set<RecallObjectType>(['bookmark', 'quote'])
+
+/** 条目指示词（这部/这个…）：只排除条目，不升级整类。 */
+const ITEM_DEIXIS_PATTERN = /这[部个首张篇条]|那[部个首张篇条]|this\s+one|that\s+one/iu
+
+/** 还是X吧 / 还是X：类型改回。 */
+const ZH_RESTORE_TYPE = /还是(.+?)(?:吧|了)?$/u
+
+/** 英文 not X but Y */
+const EN_NOT_X_BUT_Y = /\bnot\s+(.+?)\s+but\s+(.+)$/iu
+
+/** 短句排除专用「歌」等（与 exclude-object-types 同口径）。 */
+const EXCLUDE_ONLY_TYPE_SURFACES: ReadonlyArray<{ surface: string; value: RecallObjectType }> = [
+  { surface: '歌', value: 'song' }
+]
+
+/** 表面 → 闭集类型（长表面优先）。 */
+function mapSurfaceSpanToObjectTypes(span: string): RecallObjectType[] {
+  const normalized = normalizeRecallText(span)
+  if (!normalized) {
+    return []
+  }
+  if (ITEM_DEIXIS_PATTERN.test(normalized)) {
+    return []
+  }
+  const surfaces = [
+    ...RECALL_OBJECT_TYPE_LEXICON.map(entry => ({ surface: entry.surface, value: entry.value })),
+    ...EXCLUDE_ONLY_TYPE_SURFACES
+  ].toSorted((a, b) => b.surface.length - a.surface.length)
+
+  const hit = new Set<RecallObjectType>()
+  for (const { surface, value } of surfaces) {
+    const needle = normalizeRecallText(surface)
+    if (!needle) continue
+    if (normalized.includes(needle)) {
+      hit.add(value)
+      break
+    }
+  }
+  return [...hit]
+}
+
+function isCarrierType(type: RecallObjectType): boolean {
+  return CARRIER_OBJECT_TYPES.has(type)
+}
+
+/** 同维替换：只动载体维或媒体维。 */
+function replaceTypesSameDimension(
+  priorTypes: readonly RecallObjectType[],
+  nextTypes: readonly RecallObjectType[]
+): RecallObjectType[] {
+  if (nextTypes.length === 0) {
+    return [...priorTypes]
+  }
+  const nextIsCarrier = nextTypes.every(isCarrierType)
+  const kept = priorTypes.filter(type => isCarrierType(type) !== nextIsCarrier)
+  return normalizeExcludeObjectTypes([...kept, ...nextTypes])
+}
 
 /**
  * 传给 LLM 的 compact prior 约束摘要（无 raw / bridge / fit）。
@@ -147,66 +209,160 @@ export function hasDialogCorrectionSignal(
   return clueHasDialogCorrectionSurface(utterance)
 }
 
-/** 规则路径：从中文纠正句式抽出旧值排除 / 新值正词。 */
-export function extractChineseCorrectionSlots(clue: string): {
+export type DialogCorrectionSlots = {
   excludeContentTerms: string[]
   contentTerms: string[]
-  mode: 'not_x_is_y' | 'misremember_is_y' | 'said_wrong_is_y' | 'actually_is_y' | null
-} {
+  excludeObjectTypes: RecallObjectType[]
+  objectTypes: RecallObjectType[]
+  /** 改回某类型时，从 exclude 里拿掉这些（B2）。 */
+  restoreObjectTypes: RecallObjectType[]
+  /** 条目指示否定：禁止升级整类 exclude（A2）。 */
+  itemDeixisOnly: boolean
+  mode:
+    | 'not_x_is_y'
+    | 'misremember_is_y'
+    | 'said_wrong_is_y'
+    | 'actually_is_y'
+    | 'restore_type'
+    | 'en_not_x_but_y'
+    | null
+}
+
+function emptyCorrectionSlots(): DialogCorrectionSlots {
+  return {
+    excludeContentTerms: [],
+    contentTerms: [],
+    excludeObjectTypes: [],
+    objectTypes: [],
+    restoreObjectTypes: [],
+    itemDeixisOnly: false,
+    mode: null
+  }
+}
+
+/** 从跨度抽类型；闭集外 → 内容词（播客等）。 */
+function slotsFromOldNewSpans(
+  oldSpan: string,
+  newSpan: string,
+  mode: DialogCorrectionSlots['mode']
+): DialogCorrectionSlots {
+  if (ITEM_DEIXIS_PATTERN.test(normalizeRecallText(oldSpan))) {
+    return { ...emptyCorrectionSlots(), itemDeixisOnly: true, mode }
+  }
+  const oldTypes = mapSurfaceSpanToObjectTypes(oldSpan)
+  const newTypes = mapSurfaceSpanToObjectTypes(newSpan)
+  const oldContent = normalizeExcludeContentTerms(extractContentTerms(oldSpan)).filter(term => {
+    // 类型表面已映射则不进内容排除（歌→song，勿残留「歌」内容词干扰）
+    return oldTypes.length === 0 || mapSurfaceSpanToObjectTypes(term).length === 0
+  })
+  const newContent = extractContentTerms(newSpan)
+    .map(t => normalizeRecallText(t))
+    .filter(Boolean)
+    .filter(term => mapSurfaceSpanToObjectTypes(term).length === 0)
+
+  return {
+    excludeContentTerms: oldTypes.length > 0 ? [] : oldContent,
+    contentTerms: newTypes.length > 0 ? [] : newContent,
+    excludeObjectTypes: oldTypes,
+    objectTypes: newTypes,
+    restoreObjectTypes: [],
+    itemDeixisOnly: false,
+    mode
+  }
+}
+
+/** 规则路径：从纠正句式抽出旧值排除 / 新值正词 / 类型槽。 */
+export function extractChineseCorrectionSlots(clue: string): DialogCorrectionSlots {
   const normalized = normalizeRecallText(clue)
   if (!normalized) {
-    return { excludeContentTerms: [], contentTerms: [], mode: null }
+    return emptyCorrectionSlots()
+  }
+
+  // 条目指示单独句：不是这部 / 不是这个
+  if (
+    /^(?:记错了|说岔了)?(?:，|,)?不是这[部个首张篇条]$/u.test(normalized) ||
+    /^(?:记错了|说岔了)?(?:，|,)?不是那[部个首张篇条]$/u.test(normalized)
+  ) {
+    return { ...emptyCorrectionSlots(), itemDeixisOnly: true, mode: 'not_x_is_y' }
+  }
+
+  const restore = ZH_RESTORE_TYPE.exec(normalized)
+  if (restore?.[1]) {
+    const restored = mapSurfaceSpanToObjectTypes(restore[1])
+    if (restored.length > 0) {
+      return {
+        ...emptyCorrectionSlots(),
+        objectTypes: restored,
+        restoreObjectTypes: restored,
+        mode: 'restore_type'
+      }
+    }
   }
 
   const notMatch = ZH_NOT_X_IS_Y.exec(normalized)
   if (notMatch?.[1] && notMatch[2]) {
-    return {
-      excludeContentTerms: normalizeExcludeContentTerms(extractContentTerms(notMatch[1])),
-      contentTerms: extractContentTerms(notMatch[2])
-        .map(t => normalizeRecallText(t))
-        .filter(Boolean),
-      mode: 'not_x_is_y'
-    }
+    return slotsFromOldNewSpans(notMatch[1], notMatch[2], 'not_x_is_y')
+  }
+
+  const enNotBut = EN_NOT_X_BUT_Y.exec(normalized)
+  if (enNotBut?.[1] && enNotBut[2]) {
+    return slotsFromOldNewSpans(enNotBut[1], enNotBut[2], 'en_not_x_but_y')
   }
 
   const misremember = ZH_MISREMEMBER_IS_Y.exec(normalized)
   if (misremember?.[1]) {
+    const newTypes = mapSurfaceSpanToObjectTypes(misremember[1])
     return {
-      excludeContentTerms: [],
-      contentTerms: extractContentTerms(misremember[1])
-        .map(t => normalizeRecallText(t))
-        .filter(Boolean),
+      ...emptyCorrectionSlots(),
+      contentTerms:
+        newTypes.length > 0
+          ? []
+          : extractContentTerms(misremember[1])
+              .map(t => normalizeRecallText(t))
+              .filter(Boolean),
+      objectTypes: newTypes,
       mode: 'misremember_is_y'
     }
   }
 
   const saidWrong = ZH_SAID_WRONG_IS_Y.exec(normalized)
   if (saidWrong?.[1]) {
+    const newTypes = mapSurfaceSpanToObjectTypes(saidWrong[1])
     return {
-      excludeContentTerms: [],
-      contentTerms: extractContentTerms(saidWrong[1])
-        .map(t => normalizeRecallText(t))
-        .filter(Boolean),
+      ...emptyCorrectionSlots(),
+      contentTerms:
+        newTypes.length > 0
+          ? []
+          : extractContentTerms(saidWrong[1])
+              .map(t => normalizeRecallText(t))
+              .filter(Boolean),
+      objectTypes: newTypes,
       mode: 'said_wrong_is_y'
     }
   }
 
   const actually = ZH_ACTUALLY_IS_Y.exec(normalized)
   if (actually?.[1]) {
+    const newTypes = mapSurfaceSpanToObjectTypes(actually[1])
     return {
-      excludeContentTerms: [],
-      contentTerms: extractContentTerms(actually[1])
-        .map(t => normalizeRecallText(t))
-        .filter(Boolean),
+      ...emptyCorrectionSlots(),
+      contentTerms:
+        newTypes.length > 0
+          ? []
+          : extractContentTerms(actually[1])
+              .map(t => normalizeRecallText(t))
+              .filter(Boolean),
+      objectTypes: newTypes,
       mode: 'actually_is_y'
     }
   }
 
-  return { excludeContentTerms: [], contentTerms: [], mode: null }
+  return emptyCorrectionSlots()
 }
 
 /**
- * 规则降级：有 prior 时，纠正句式 → 旧正词进 exclude、新值进 content。
+ * 规则降级：有 prior 时，纠正句式 → 旧正词进 exclude、新值进 content；
+ * 类型词映射闭集时确定性写入 excludeObjectTypes / objectTypes（I1；LLM 提案冲突时本函数优先）。
  * 无 prior 时仅落地「不是X是Y」显式跨度。
  */
 export function applyRulesDialogCorrection(
@@ -220,10 +376,19 @@ export function applyRulesDialogCorrection(
     return parsed
   }
 
+  // A2：条目指示否定不升级整类
+  if (slots.itemDeixisOnly) {
+    return parsed
+  }
+
+  const hedged = clueHasHedgeSurface(clue)
+
   const newContent =
     slots.contentTerms.length > 0
       ? slots.contentTerms
-      : parsed.contentTerms.map(t => normalizeRecallText(t)).filter(Boolean)
+      : slots.objectTypes.length > 0
+        ? []
+        : parsed.contentTerms.map(t => normalizeRecallText(t)).filter(Boolean)
 
   const excludeFromCorrection = [...slots.excludeContentTerms]
   if (
@@ -231,33 +396,138 @@ export function applyRulesDialogCorrection(
     (slots.mode === 'misremember_is_y' ||
       slots.mode === 'said_wrong_is_y' ||
       slots.mode === 'actually_is_y' ||
+      slots.mode === 'restore_type' ||
       (surfaceOnly && slots.mode === null))
   ) {
     const newSet = new Set(newContent)
     for (const term of prior.contentTerms) {
       const normalized = normalizeRecallText(term)
       if (normalized && !newSet.has(normalized)) {
+        // 类型纠正时丢掉 prior 框架残留（听过/看过），勿当内容硬佐证
+        if (slots.objectTypes.length > 0 && mapSurfaceSpanToObjectTypes(normalized).length === 0) {
+          const framing = new Set(['听过', '看过', '存过', '读过', '听', '看', '存', '文档'])
+          if (framing.has(normalized)) {
+            continue
+          }
+        }
         excludeFromCorrection.push(normalized)
       }
     }
   }
 
+  // 类型纠正：prior 同维旧类型进 exclude；改回则从 exclude 拿掉
+  let nextObjectTypes = [...(parsed.objectTypes ?? [])]
+  let nextExcludeTypes = normalizeExcludeObjectTypes(parsed.excludeObjectTypes)
+
+  if (slots.mode === 'restore_type' && slots.restoreObjectTypes.length > 0) {
+    const restoreSet = new Set(slots.restoreObjectTypes)
+    nextExcludeTypes = nextExcludeTypes.filter(type => !restoreSet.has(type))
+    // 同维其它正向类型改 exclude（还是歌吧 → video 进 exclude）
+    if (prior) {
+      const priorSameDim = (prior.objectTypes ?? []).filter(
+        type => isCarrierType(type) === isCarrierType(slots.restoreObjectTypes[0]!)
+      )
+      for (const old of priorSameDim) {
+        if (!restoreSet.has(old)) {
+          nextExcludeTypes.push(old)
+        }
+      }
+      // 纠正链上已 exclude 的同维类型：恢复目标以外保留 exclude
+      for (const old of prior.excludeObjectTypes ?? []) {
+        if (
+          !restoreSet.has(old) &&
+          isCarrierType(old) === isCarrierType(slots.restoreObjectTypes[0]!)
+        ) {
+          nextExcludeTypes.push(old)
+        }
+      }
+      // 当前链上的 media 正向（如 video）在改回 song 时应 exclude
+      for (const cur of parsed.objectTypes ?? []) {
+        if (
+          !restoreSet.has(cur) &&
+          isCarrierType(cur) === isCarrierType(slots.restoreObjectTypes[0]!)
+        ) {
+          nextExcludeTypes.push(cur)
+        }
+      }
+    }
+    nextObjectTypes = replaceTypesSameDimension(
+      prior?.objectTypes ?? parsed.objectTypes ?? [],
+      slots.restoreObjectTypes
+    )
+    nextExcludeTypes = normalizeExcludeObjectTypes(nextExcludeTypes)
+  } else if (slots.excludeObjectTypes.length > 0 || slots.objectTypes.length > 0) {
+    if (!hedged) {
+      nextExcludeTypes = normalizeExcludeObjectTypes([
+        ...nextExcludeTypes,
+        ...slots.excludeObjectTypes,
+        // misremember 等无显式旧类型跨度时，排除 prior 同维类型
+        ...(prior && slots.objectTypes.length > 0 && slots.excludeObjectTypes.length === 0
+          ? (prior.objectTypes ?? []).filter(
+              type => isCarrierType(type) === isCarrierType(slots.objectTypes[0]!)
+            )
+          : [])
+      ])
+    } else {
+      // B3：对冲纠正不硬 exclude 旧类型
+      nextExcludeTypes = nextExcludeTypes.filter(type => !slots.excludeObjectTypes.includes(type))
+    }
+    if (slots.objectTypes.length > 0) {
+      nextObjectTypes = replaceTypesSameDimension(
+        prior?.objectTypes ?? parsed.objectTypes ?? [],
+        slots.objectTypes
+      )
+    }
+  }
+
+  // 闭集外新值（播客）：不回退旧类型；旧类型仍 exclude；正向类型摘掉旧值
+  if (
+    !hedged &&
+    slots.mode === 'not_x_is_y' &&
+    slots.excludeObjectTypes.length > 0 &&
+    slots.objectTypes.length === 0 &&
+    slots.contentTerms.length > 0
+  ) {
+    nextExcludeTypes = normalizeExcludeObjectTypes([
+      ...nextExcludeTypes,
+      ...slots.excludeObjectTypes
+    ])
+    nextObjectTypes = nextObjectTypes.filter(type => !slots.excludeObjectTypes.includes(type))
+  }
+
   const reconciled = reconcilePositiveAndExcludeTerms({
-    contentTerms: newContent.length > 0 ? newContent : parsed.contentTerms,
+    contentTerms:
+      newContent.length > 0 ? newContent : slots.objectTypes.length > 0 ? [] : parsed.contentTerms,
     excludeContentTerms: [...(parsed.excludeContentTerms ?? []), ...excludeFromCorrection]
   })
 
   const reconciledTypes = reconcileObjectTypesWithExclude({
-    objectTypes: parsed.objectTypes ?? [],
-    excludeObjectTypes: normalizeExcludeObjectTypes(parsed.excludeObjectTypes),
-    ...(parsed.typeAnchor ? { typeAnchor: parsed.typeAnchor } : {})
+    objectTypes: nextObjectTypes,
+    excludeObjectTypes: nextExcludeTypes,
+    ...(nextObjectTypes[0] ? { typeAnchor: nextObjectTypes[0] } : {})
   })
+
+  let certainty = parsed.certainty
+  if (hedged && reconciledTypes.objectTypes.length > 0) {
+    const objectMap = { ...(certainty?.objectTypes ?? {}) }
+    for (const type of reconciledTypes.objectTypes) {
+      objectMap[type] = 'hedge'
+    }
+    // 旧类型保留在正向时也标 hedge（降权）
+    for (const type of slots.excludeObjectTypes) {
+      if (reconciledTypes.objectTypes.includes(type)) {
+        objectMap[type] = 'hedge'
+      }
+    }
+    certainty = { ...certainty, objectTypes: objectMap }
+  }
 
   const {
     excludeContentTerms: _dropExclude,
     excludeObjectTypes: _dropExcludeTypes,
     objectTypes: _dropTypes,
     typeAnchor: _dropAnchor,
+    certainty: _dropCertainty,
     ...rest
   } = parsed
   return ParsedRecallClueSchema.parse({
@@ -270,7 +540,8 @@ export function applyRulesDialogCorrection(
     ...(reconciledTypes.typeAnchor ? { typeAnchor: reconciledTypes.typeAnchor } : {}),
     ...(reconciledTypes.excludeObjectTypes.length > 0
       ? { excludeObjectTypes: reconciledTypes.excludeObjectTypes }
-      : {})
+      : {}),
+    ...(certainty ? { certainty } : {})
   })
 }
 

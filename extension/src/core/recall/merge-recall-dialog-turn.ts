@@ -288,8 +288,18 @@ export function mergeParsedRecallClues(
     const normalized = normalizeRecallText(term)
     return Boolean(normalized) && !contentNorm.has(normalized) && !excludeNorm.has(normalized)
   })
-  const timeRange = current.timeRange ?? accumulated.timeRange
-  const timeConfidence = current.timeRange ? current.timeConfidence : accumulated.timeConfidence
+  // T1：同 label 保留首次绝对区间，禁止后续轮次用新 now 重解析导致窗口漂移
+  const timeRange =
+    current.timeRange &&
+    accumulated.timeRange &&
+    current.timeRange.label === accumulated.timeRange.label
+      ? accumulated.timeRange
+      : (current.timeRange ?? accumulated.timeRange)
+  const timeConfidence = current.timeRange
+    ? current.timeRange.label === accumulated.timeRange?.label
+      ? accumulated.timeConfidence
+      : current.timeConfidence
+    : accumulated.timeConfidence
   const objectTypesRaw: RecallObjectType[] =
     current.objectTypes && current.objectTypes.length > 0
       ? current.objectTypes
@@ -303,10 +313,12 @@ export function mergeParsedRecallClues(
         (accumulated.objectTypes && accumulated.objectTypes.length > 0
           ? accumulated.objectTypes[0]
           : undefined)))
-  // excludeObjectTypes：多轮并集；与正向冲突时排除优先并摘除锚
+  // excludeObjectTypes：多轮并集；本轮显式「恢复」的类型从并集摘掉（B2 还是歌吧）
+  const currentExclude = normalizeExcludeObjectTypes(current.excludeObjectTypes)
+  const currentPositives = new Set(normalizeExcludeObjectTypes(current.objectTypes ?? []))
   const excludeObjectTypesMerged = normalizeExcludeObjectTypes([
-    ...(accumulated.excludeObjectTypes ?? []),
-    ...(current.excludeObjectTypes ?? [])
+    ...(accumulated.excludeObjectTypes ?? []).filter(type => !currentPositives.has(type)),
+    ...currentExclude
   ])
   const reconciledObjectTypes = reconcileObjectTypesWithExclude({
     objectTypes: objectTypesRaw,

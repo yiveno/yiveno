@@ -47,7 +47,8 @@ import type { NoteMatchSet } from '@/core/recall/note-match'
 import { filterMatchesByExcludeContentTerms } from '@/core/recall/exclude-content-terms'
 import {
   clueExcludesObjectType,
-  filterMatchesByExcludeObjectTypes
+  filterMatchesByExcludeObjectTypes,
+  itemHitsExcludeObjectTypes
 } from '@/core/recall/exclude-object-types'
 import { isObjectTypeHedged, isTimeRangeHedged } from '@/core/recall/hedged-soft-gate'
 import { hasRecallTopicAnchor, withRecallTopic } from '@/core/recall/recall-topic'
@@ -488,10 +489,45 @@ export function memoryItemHasWeakSongTagOnly(item: MemoryItem): boolean {
 }
 
 /**
+ * 代码文档形态信号（I4）：title/summary/keywords/tags 内容理解，禁止 host 枚举。
+ * 文档站/组件库/API 参考类；换库仍成立。
+ */
+const CODE_DOC_MORPHOLOGY_SURFACES: readonly string[] = [
+  'api reference',
+  'api documentation',
+  'component reference',
+  'component api',
+  'web docs',
+  'web api',
+  'components',
+  'documentation',
+  'api docs',
+  'hooks',
+  'props',
+  'typescript',
+  'javascript api',
+  '组件文档',
+  '接口文档',
+  '组件库',
+  '组件',
+  'api'
+]
+
+function memoryItemHasCodeDocMorphology(item: MemoryItem): boolean {
+  const blob = collectItemMatchBlob(item, { excludeTags: false })
+  return CODE_DOC_MORPHOLOGY_SURFACES.some(
+    surface => surface.length > 0 && itemBlobHasSurface(blob, surface)
+  )
+}
+
+/**
  * 条目是否像指定对象类型（软加分 / 约束邻域主证据）。
  *
  * 证据规则（内容理解 · 无 host 表）：
  * - bookmark（objectType）：资产 kind → MemoryItem.type === 'bookmark'
+ * - page：载体维别名 → bookmark item（I3）；亦认 page tag / 词面
+ * - quote：载体维 → text_excerpt item（划重点）；亦认 quote tag / 词面
+ * - code：tag/词面，或文档形态信号（I4；禁止 article 载体兜底复制）
  * - song（R1b）：单 song tag 不够；须媒体实证（scrub 同源）或非 clueOnly 词面；
  *   单 tag 仅弱信号见 {@link memoryItemHasWeakSongTagOnly}
  * - 其余：tags 含 slug（enrichment objectType），或紧凑字段词典词面
@@ -509,6 +545,18 @@ export function memoryItemMatchesObjectType(
   if (objectType === 'bookmark') {
     return item.type === 'bookmark'
   }
+  // page：网页/页面 type-only → 书签载体（I3）
+  if (objectType === 'page') {
+    if (item.type === 'bookmark') {
+      return true
+    }
+  }
+  // quote / 划重点：text_excerpt 载体（I3 · Q11 A4）
+  if (objectType === 'quote') {
+    if (item.type === 'text_excerpt') {
+      return true
+    }
+  }
 
   const tags = item.clues.tags.map(tag => normalizeRecallText(tag))
   const hasSummary = Boolean(item.clues.summary?.trim())
@@ -517,6 +565,19 @@ export function memoryItemMatchesObjectType(
     tag =>
       tag !== 'bookmark' && tag !== objectType && closedObjectSlugs.has(tag as RecallObjectType)
   )
+
+  if (objectType === 'code') {
+    if (tags.includes('code')) {
+      return true
+    }
+    const blob = collectItemMatchBlob(item)
+    const surfaces = OBJECT_TYPE_SURFACES.get('code') ?? []
+    if (surfaces.some(surface => surface.length > 0 && itemBlobHasSurface(blob, surface))) {
+      return true
+    }
+    // I4：无 code tag 时靠文档形态信号；禁止 article 载体兜底
+    return memoryItemHasCodeDocMorphology(item)
+  }
 
   if (objectType === 'song') {
     // enrich 后存量 song+page 脏 tag：读时不得再认 song（纠错八）
@@ -553,6 +614,7 @@ export function memoryItemMatchesObjectType(
 /**
  * 硬门用类型证据：在软证据之上，article 额外认「无冲突媒体 tag 的摘录/书签载体」。
  * 新闻书签常无 article 词面，硬切不得整池清空；软排仍靠字面/标签区分。
+ * **禁止**把 article 载体兜底复制给 code（I4）。
  */
 export function memoryItemMatchesObjectTypeForHardGate(
   item: MemoryItem,
@@ -671,6 +733,12 @@ function getConstraintFilteredPool(
   if (range && shouldHardFilterByTime(parsed, range)) {
     pool = pool.filter(item => memoryItemInTimeRange(item, range))
   }
+  if (parsed.excludeObjectTypes && parsed.excludeObjectTypes.length > 0) {
+    pool = pool.filter(
+      item =>
+        !itemHitsExcludeObjectTypes(item, parsed.excludeObjectTypes, memoryItemMatchesObjectType)
+    )
+  }
   return pool
 }
 
@@ -700,11 +768,19 @@ export function recallMatchesByConstraintNeighborhood(
   if (range && shouldHardFilterByTime(parsed, range)) {
     pool = pool.filter(item => memoryItemInTimeRange(item, range))
   }
+  // I2：excludeObjectTypes 在约束邻域收口硬滤（与 keyword/hybrid 交付同规）
+  if (parsed.excludeObjectTypes && parsed.excludeObjectTypes.length > 0) {
+    pool = pool.filter(
+      item =>
+        !itemHitsExcludeObjectTypes(item, parsed.excludeObjectTypes, memoryItemMatchesObjectType)
+    )
+  }
 
   if (pool.length === 0) {
     return []
   }
 
+  // Q3：同层 savedAt 近因；同分以 id tie-break
   const ranked = pool.toSorted((left, right) => {
     if (hedgedTypes.length > 0) {
       const leftType = hedgedTypes.some(type => memoryItemMatchesObjectTypeForHardGate(left, type))
@@ -726,7 +802,11 @@ export function recallMatchesByConstraintNeighborhood(
         return rightIn - leftIn
       }
     }
-    return itemCreatedMs(right) - itemCreatedMs(left)
+    const byTime = itemCreatedMs(right) - itemCreatedMs(left)
+    if (byTime !== 0) {
+      return byTime
+    }
+    return left.id.localeCompare(right.id)
   })
   const newestMs = itemCreatedMs(ranked[0]!)
 
@@ -995,20 +1075,43 @@ export function recallByKeywordWithParsedClue(
     const constraintLinkStatus =
       options.behaviorProfile === 'omnibox' ? undefined : options.linkStatusByItemId
 
-    const constraintMatches = applyStalePenaltiesToMatches(
+    let effectiveConstraintParsed = parsed
+    let constraintTimeSoftReopen = false
+    let constraintMatches = applyStalePenaltiesToMatches(
       recallMatchesByConstraintNeighborhood(items, parsed, nowMs).map(match =>
         applyParsedClueScoreBoosts(match, parsed, nowMs)
       ),
       constraintLinkStatus,
       options.behaviorProfile
     )
+    let activeConstraintPool = constraintPool
+
+    // C2：type-only + 时间硬窗空 → 一次 soft reopen（明示，不静默空）
+    if (
+      constraintMatches.length === 0 &&
+      activeConstraintPool.length === 0 &&
+      shouldAttemptTimeSoftReopen(parsed, 0)
+    ) {
+      constraintTimeSoftReopen = true
+      effectiveConstraintParsed = parsedClueForTimeSoftReopen(parsed)
+      activeConstraintPool = getConstraintFilteredPool(items, effectiveConstraintParsed, nowMs)
+      constraintMatches = applyStalePenaltiesToMatches(
+        recallMatchesByConstraintNeighborhood(items, effectiveConstraintParsed, nowMs).map(match =>
+          applyParsedClueScoreBoosts(match, effectiveConstraintParsed, nowMs)
+        ),
+        constraintLinkStatus,
+        options.behaviorProfile
+      )
+    }
 
     // 类型/时间约束邻域空池 → 诚实弃答（禁止缺 emptyKind；与类型硬门空集同口径）
-    if (constraintMatches.length === 0 && constraintPool.length === 0) {
-      const firmTypes = (parsed.objectTypes ?? []).filter(type => !isObjectTypeHedged(parsed, type))
+    if (constraintMatches.length === 0 && activeConstraintPool.length === 0) {
+      const firmTypes = (effectiveConstraintParsed.objectTypes ?? []).filter(
+        type => !isObjectTypeHedged(effectiveConstraintParsed, type)
+      )
       const hasTypeConstraint = firmTypes.length > 0
-      const range = effectiveParsedTimeRange(parsed, nowMs)
-      const hasHardTime = Boolean(range) && shouldHardFilterByTime(parsed, range)
+      const range = effectiveParsedTimeRange(effectiveConstraintParsed, nowMs)
+      const hasHardTime = Boolean(range) && shouldHardFilterByTime(effectiveConstraintParsed, range)
       if (hasTypeConstraint || hasHardTime) {
         return injectTopic(
           {
@@ -1017,11 +1120,11 @@ export function recallByKeywordWithParsedClue(
             alsoPossible: [],
             totalRankedCount: 0,
             clue: raw,
-            parsed,
+            parsed: effectiveConstraintParsed,
             emptyKind: 'constrained_none',
             relatedGuess: null
           },
-          parsed
+          effectiveConstraintParsed
         )
       }
     }
@@ -1029,14 +1132,23 @@ export function recallByKeywordWithParsedClue(
     // TopicLookup：约束邻域池中补充 topic 相关条目（并集 · 不删现有）。
     // 注意：用过滤后的 constraintPool 而非全量 items，避免 TopicLookup 绕过时间过滤。
     // D3-C：Gap 5 Topic 语义化——topicEmbedding 从 parsed.topic 透传；有则走 embedding 路径，无则走词法路径。
-    if (parsed.topic && constraintPool.length < items.length) {
+    if (effectiveConstraintParsed.topic && activeConstraintPool.length < items.length) {
       // 仅在约束邻域有实质过滤时调用 TopicLookup（全量池无需补充）。
       const topicDescriptor: TopicDescriptor = {
-        displayName: parsed.topic.terms.length > 0 ? parsed.topic.terms.join(' ') : '(weak topic)',
-        tokens: parsed.topic.terms,
-        ...(parsed.topic.embedding ? { embedding: parsed.topic.embedding } : {})
+        displayName:
+          effectiveConstraintParsed.topic.terms.length > 0
+            ? effectiveConstraintParsed.topic.terms.join(' ')
+            : '(weak topic)',
+        tokens: effectiveConstraintParsed.topic.terms,
+        ...(effectiveConstraintParsed.topic.embedding
+          ? { embedding: effectiveConstraintParsed.topic.embedding }
+          : {})
       }
-      const topicResult = topicLookup(constraintPool, topicDescriptor, parsed.topic.embedding)
+      const topicResult = topicLookup(
+        activeConstraintPool,
+        topicDescriptor,
+        effectiveConstraintParsed.topic.embedding
+      )
       if (!topicResult.topicSkipped && topicResult.topicMatches.length > 0) {
         const merged = mergeTopicLookupWithKeywordMatches(constraintMatches, topicResult)
         const sorted = merged.sort((left, right) => {
@@ -1047,13 +1159,23 @@ export function recallByKeywordWithParsedClue(
           limit: poolLimit + RECALL_COLLAPSE_BACKFILL_EXTRA
         })
         // 约束邻域交付仍过类型代选合格门（书签优先；无合格 → 诚实空）
-        return attachEvidenceToRecallResult(
-          injectTopic(
-            buildRecallResult(raw, collapsed, buildConstraintDeliveryOptions(parsed, raw)),
-            parsed
-          ),
-          { parsed, rawParsedBeforeReopen: parsed, nowMs }
+        const topicDelivered = injectTopic(
+          {
+            ...buildRecallResult(
+              raw,
+              collapsed,
+              buildConstraintDeliveryOptions(effectiveConstraintParsed, raw)
+            ),
+            parsed: effectiveConstraintParsed
+          },
+          effectiveConstraintParsed
         )
+        return attachEvidenceToRecallResult(topicDelivered, {
+          parsed: effectiveConstraintParsed,
+          rawParsedBeforeReopen: parsed,
+          nowMs,
+          ...(constraintTimeSoftReopen ? { timeSoftReopen: true } : {})
+        })
       }
     }
     constraintMatches.sort((left, right) => {
@@ -1065,13 +1187,23 @@ export function recallByKeywordWithParsedClue(
     const collapsed = collapseRecallMatches(constraintMatches, {
       limit: poolLimit + RECALL_COLLAPSE_BACKFILL_EXTRA
     })
-    return attachEvidenceToRecallResult(
-      injectTopic(
-        buildRecallResult(raw, collapsed, buildConstraintDeliveryOptions(parsed, raw)),
-        parsed
-      ),
-      { parsed, rawParsedBeforeReopen: parsed, nowMs }
+    const delivered = injectTopic(
+      {
+        ...buildRecallResult(
+          raw,
+          collapsed,
+          buildConstraintDeliveryOptions(effectiveConstraintParsed, raw)
+        ),
+        parsed: effectiveConstraintParsed
+      },
+      effectiveConstraintParsed
     )
+    return attachEvidenceToRecallResult(delivered, {
+      parsed: effectiveConstraintParsed,
+      rawParsedBeforeReopen: parsed,
+      nowMs,
+      ...(constraintTimeSoftReopen ? { timeSoftReopen: true } : {})
+    })
   }
 
   const filterClue = buildFilterClueFromParsed(parsed)

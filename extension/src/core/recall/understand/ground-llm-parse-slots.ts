@@ -251,8 +251,23 @@ const OBJECT_TYPE_FORM_UNCERTAINTY_PATTERNS: readonly RegExp[] = [
   /(?:video|article|song).{0,16}(?:or|\/).{0,8}(?:video|article|song)/i
 ]
 
-/** page 强表面：明确把「网站/webpage」当要找的对象形态（弱「页面/网页/page」不够）。 */
+/** 始终够强的 page 表面（与 parse-recall-clue 同闭集）。 */
 const STRONG_PAGE_SURFACES = ['网站', 'website', 'webpage', 'web page'] as const
+/** 网页/页面须搭配资产 framing（防「前端页面」误钉）。 */
+const KIND_PAGE_SURFACES = ['网页', '页面'] as const
+const PAGE_ASSET_FRAMING_SURFACES = [
+  '我存的',
+  '我存过',
+  '存过的',
+  '存的',
+  '存过',
+  '收藏的',
+  '收藏过',
+  '书签',
+  'saved',
+  'bookmarked',
+  'collected'
+] as const
 
 /** 线索是否明示对象形态不确定。 */
 export function clueHasObjectTypeFormUncertainty(clue: string): boolean {
@@ -260,12 +275,18 @@ export function clueHasObjectTypeFormUncertainty(clue: string): boolean {
   return OBJECT_TYPE_FORM_UNCERTAINTY_PATTERNS.some(pattern => pattern.test(normalized))
 }
 
-/** page 是否有足够强的形态证据（排除弱场景名词）。 */
+/** page 是否有足够资产 kind 证据（网站 或 存的网页；英文弱 page/site/link 不够）。 */
 function hasStrongPageEvidence(normalizedClue: string): boolean {
-  return STRONG_PAGE_SURFACES.some(surface => clueHasSurface(normalizedClue, surface))
+  if (STRONG_PAGE_SURFACES.some(surface => clueHasSurface(normalizedClue, surface))) {
+    return true
+  }
+  if (!KIND_PAGE_SURFACES.some(surface => clueHasSurface(normalizedClue, surface))) {
+    return false
+  }
+  return PAGE_ASSET_FRAMING_SURFACES.some(surface => clueHasSurface(normalizedClue, surface))
 }
 
-/** 某类型在线索中是否有非 clueOnly 词面支撑（page 另走强证据）。 */
+/** 某类型在线索中是否有非 clueOnly 词面支撑（page 另走资产 kind 证据）。 */
 function hasObjectTypeSurfaceEvidence(normalizedClue: string, type: RecallObjectType): boolean {
   if (type === 'page') {
     return hasStrongPageEvidence(normalizedClue)
@@ -297,7 +318,7 @@ function clueHasOnlyClueOnlySongAmbiguousSurface(normalizedClue: string): boolea
 /**
  * 只保留线索中确有词典词面支撑的对象类型；词面命中时可补全模型漏提的类型。
  * - 形式不确定套话 → 整槽留空（不猜、不堆叠）
- * - page 仅认强表面（网站/website/webpage）；弱「页面/网页/page」不撑类型、不自动补
+ * - page 认资产 kind（网站/网页/页面/website/webpage）；英文弱 page/site/link 不撑类型
  * - song：仅 clueOnly 歧义词且无强曲目表面时拒绝 LLM 提议（纠错十九 · S3）；隐式曲目仍放行
  * - video：子体裁（电影/纪录片/documentary…）允许落地，即使 documentary 为 clueOnly
  */
@@ -359,9 +380,14 @@ export function groundObjectTypes(
     }
   }
 
-  // page：仅强表面（网站/website/webpage）可自动补；弱「页面/网页/page」不够
+  // page：资产 kind 表面可自动补；英文弱 page/site/link 不够
   if (!excluded.has('page') && hasStrongPageEvidence(normalized)) {
     kept.add('page')
+  }
+
+  // code docs：code 优先于伴随 article
+  if (kept.has('code') && kept.has('article')) {
+    kept.delete('article')
   }
 
   // 隐式 song 表面：词典未列「情歌」等时仍补全（与 reinforce 同口径）

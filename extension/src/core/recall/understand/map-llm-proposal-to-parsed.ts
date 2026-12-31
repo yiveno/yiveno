@@ -238,6 +238,9 @@ export function mapLlmProposalToParsedClue(
   objectTypes = dropWeakPageObjectType(normalized, objectTypes)
   objectTypes = reinforceBookmarkObjectType(normalized, objectTypes)
   objectTypes = reinforceSongObjectType(normalized, objectTypes)
+  if (objectTypes.includes('code') && objectTypes.includes('article')) {
+    objectTypes = objectTypes.filter(type => type !== 'article')
+  }
   // 否定类型：reinforce 之后再摘除，确保不得进 objectTypes / typeAnchor
   const excludeObjectTypesRaw = extractExcludeObjectTypes(normalized)
   const headObjectType = objectTypes[0]
