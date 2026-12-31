@@ -98,7 +98,7 @@ function empiricalMediaObjectTypes(blob: string): Set<string> {
  * 从 URL pathname 切出小写 token（camelCase / 连字符 / 下划线）。
  * 只看 pathname，忽略 host / query / hash；解析失败或空 URL → 空序列。
  */
-function pathnameTokensFromUrl(rawUrl: string): string[] {
+export function pathnameTokensFromUrl(rawUrl: string): string[] {
   const trimmed = rawUrl.trim()
   if (!trimmed) {
     return []
@@ -130,9 +130,53 @@ function pathnameTokensFromUrl(rawUrl: string): string[] {
   }
 }
 
-/** pathname token 精确等于 song/songs → song 实证（本批只做 song，不扩 video/poem）。 */
+/** pathname token 精确等于 song/songs → song 实证（无 host 名单）。 */
 function empiricalSongFromUrlPath(rawUrl: string): boolean {
   return pathnameTokensFromUrl(rawUrl).some(token => token === 'song' || token === 'songs')
+}
+
+/** video URL 路径形态：pathname token / watch+v / 媒体后缀 / v_<opaque>.html（无 host 名单）。 */
+const VIDEO_PATHNAME_TOKENS = new Set(['video', 'videos', 'movie', 'movies', 'film', 'films'])
+const VIDEO_FILE_EXT_RE = /\.(?:mp4|webm|mov|m4v|m3u8)$/i
+const OPAQUE_VIDEO_PAGE_RE = /^v_([a-z0-9]{6,})\.html$/i
+
+function empiricalVideoFromUrlPath(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim()
+  if (!trimmed) {
+    return false
+  }
+  try {
+    const url = new URL(trimmed)
+    const tokens = pathnameTokensFromUrl(trimmed)
+    if (tokens.some(token => VIDEO_PATHNAME_TOKENS.has(token))) {
+      return true
+    }
+    const hasWatchToken = tokens.includes('watch')
+    const vParam = url.searchParams.get('v')
+    if (hasWatchToken && vParam !== null && vParam.trim().length > 0) {
+      return true
+    }
+    if (VIDEO_FILE_EXT_RE.test(url.pathname.toLowerCase())) {
+      return true
+    }
+    const segments = url.pathname.split('/').filter(Boolean)
+    const lastRaw = segments[segments.length - 1] ?? ''
+    let last = lastRaw
+    try {
+      last = decodeURIComponent(lastRaw)
+    } catch {
+      // 非法百分号编码：保留原末段
+    }
+    const opaqueMatch = OPAQUE_VIDEO_PAGE_RE.exec(last)
+    if (!opaqueMatch) {
+      return false
+    }
+    const opaque = opaqueMatch[1]!.toLowerCase()
+    // ≥6 位小写字母数字混合（须同时含字母与数字）
+    return /[a-z]/.test(opaque) && /[0-9]/.test(opaque)
+  } catch {
+    return false
+  }
 }
 
 /** 书签 payload.url；摘录 payload.sourceUrl + clues.sourceUrl。 */
@@ -162,7 +206,9 @@ function empiricalMediaObjectTypesFromItemUrls(item: MemoryItem): Set<string> {
   for (const url of memoryItemEvidenceUrls(item)) {
     if (empiricalSongFromUrlPath(url)) {
       out.add('song')
-      break
+    }
+    if (empiricalVideoFromUrlPath(url)) {
+      out.add('video')
     }
   }
   return out
@@ -290,12 +336,15 @@ function appendCanonicalKeywordsForTypes(
 /**
  * 根据原始字段推断 enrichment。
  * 调用方负责与已有 clues 合并。
- * **objectType 打标：** 仅 title + note（+ 书签无长正文）；**不含** `text`（摘录 selectedText）——
- * 防正文偶发「歌曲/视频」污染 tags，冒充实 capture 类型证据。
+ * **objectType 打标：** title + note 词面，外加 input.url 的 video 结构形态（与 empirical 同源）；
+ * **不含** `text`（摘录 selectedText）——防正文偶发「歌曲/视频」污染 tags，冒充实 capture 类型证据。
  */
 export function enrichMemoryClues(input: EnrichMemoryCluesInput): MemoryClueEnrichment {
   const typeBlob = [input.title, input.note].filter(Boolean).join('\n')
-  const objectTypes = detectObjectTypesFromText(typeBlob)
+  const objectTypes = [...detectObjectTypesFromText(typeBlob)]
+  if (input.url?.trim() && empiricalVideoFromUrlPath(input.url) && !objectTypes.includes('video')) {
+    objectTypes.push('video')
+  }
   const keywords: string[] = []
   appendCanonicalKeywordsForTypes(keywords, objectTypes)
 
@@ -551,7 +600,8 @@ export function dropSongTagsWithoutEmpiricalEvidence<T extends MemoryItem>(item:
 
 /**
  * 条目仍成立的互斥媒体类型（song/video/poem）：
- * title/summary/note 实证 blob ∪ URL pathname 的 song/songs token（无 host 名单）。
+ * title/summary/note 实证 blob ∪ URL 结构形态（song pathname token；video pathname/watch+v/后缀/opaque 页）。
+ * 无 host 名单。video 读侧硬门 / scrub / 解释徽标均经此单源。
  */
 export function memoryItemEmpiricalMediaObjectTypes(item: MemoryItem): Set<string> {
   const out = empiricalMediaObjectTypes(buildMemoryItemEnrichmentScrubBlob(item))

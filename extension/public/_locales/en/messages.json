@@ -1577,6 +1577,9 @@
       }
     }
   },
+  "recall_proof_type_unconfirmed_diff": {
+    "message": "type not confirmed"
+  },
   "recall_proof_age_today": {
     "message": "today"
   },

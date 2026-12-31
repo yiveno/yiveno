@@ -193,6 +193,7 @@ const EN: Record<string, string> = {
   recall_proof_time_saved_match: 'saved $1',
   recall_proof_time_opened_match: 'opened $1',
   recall_proof_time_diff: 'saved $1 (not $2)',
+  recall_proof_type_unconfirmed_diff: 'type not confirmed',
   recall_proof_age_today: 'today',
   recall_proof_age_yesterday: 'yesterday',
   recall_proof_age_day_before_yesterday: '2 days ago',

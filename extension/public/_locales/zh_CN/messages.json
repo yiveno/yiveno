@@ -1577,6 +1577,9 @@
       }
     }
   },
+  "recall_proof_type_unconfirmed_diff": {
+    "message": "类型尚未确认"
+  },
   "recall_proof_age_today": {
     "message": "今天"
   },

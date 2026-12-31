@@ -329,6 +329,15 @@ export function buildRecallCardProof(
     })
   }
 
+  // 4b. 类型未确认差异（V5 有界未知层：matchedFields 含 type_unconfirmed；不挂 Fits this type）
+  if (matchedSet.has('type_unconfirmed')) {
+    const detail = translate('recall_proof_type_unconfirmed_diff')
+    diffLines.push({
+      dimension: 'constraint',
+      text: translate('recall_proof_diff_line', [detail])
+    })
+  }
+
   // 5. 时间维对上 / 差异（仅当判定层透出相对时间比对时输出）
   // J5：time_soft_out_of_range 由判定层写入 matchedFields；解释层经 evidence.time.inRange=false
   // 走既有 recall_proof_time_diff 明示保存时间差（不新增术语 / 不映射 Search）

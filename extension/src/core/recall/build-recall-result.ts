@@ -36,6 +36,16 @@ import {
 import type { MemoryItem } from '@/core/memory/memory-item'
 
 /**
+ * bare video 有界未知层 matchedFields 标记（与约束邻域单落点同源）。
+ * 交付须放行但永不 top_pick、永不挂 Fits this type。
+ */
+export const RECALL_TYPE_UNCONFIRMED_FIELD = 'type_unconfirmed'
+
+function isTypeUnconfirmedMatch(match: RecallMatch): boolean {
+  return match.matchedFields.includes(RECALL_TYPE_UNCONFIRMED_FIELD)
+}
+
+/**
  * 第一屏 / 每批「Show more」条数（互异组）。
  * 产品：默认短名单，可续展；不是结果全集上限。
  * eval `in_topk` k≤5 对齐本常量。
@@ -138,6 +148,18 @@ function itemQualifiesTypeSelectionDelivery(
     return itemHasExplicitObjectTypeTag(item, typeAnchor)
   }
   return true
+}
+
+/** 类型代选合格，或有界未知层书签（type_unconfirmed）放行。 */
+function matchQualifiesTypeSelectionOrUnknownLayer(
+  match: RecallMatch,
+  typeAnchor: RecallObjectType,
+  matchesObjectTypeForHardGate: (item: MemoryItem, objectType: RecallObjectType) => boolean
+): boolean {
+  if (isTypeUnconfirmedMatch(match) && match.item.type === 'bookmark') {
+    return true
+  }
+  return itemQualifiesTypeSelectionDelivery(match.item, typeAnchor, matchesObjectTypeForHardGate)
 }
 
 /** 类型代选场景下的「摘录」：含用户 text_excerpt 与 auto_extract。 */
@@ -797,10 +819,15 @@ export function buildRecallResult(
   const typeConstrainedGroups =
     options?.typeHardGateApplied === true && matchesObjectTypeForHardGate
       ? typeAnchor
-        ? collapsedGroups.filter(match => matchesObjectTypeForHardGate(match.item, typeAnchor))
+        ? collapsedGroups.filter(
+            match =>
+              isTypeUnconfirmedMatch(match) || matchesObjectTypeForHardGate(match.item, typeAnchor)
+          )
         : objectTypes && objectTypes.length > 0
-          ? collapsedGroups.filter(match =>
-              objectTypes.some(type => matchesObjectTypeForHardGate(match.item, type))
+          ? collapsedGroups.filter(
+              match =>
+                isTypeUnconfirmedMatch(match) ||
+                objectTypes.some(type => matchesObjectTypeForHardGate(match.item, type))
             )
           : collapsedGroups
       : collapsedGroups
@@ -889,7 +916,7 @@ export function buildRecallResult(
   let groups = mediaSafeStrongGroups
   if (applyTypeSelection && typeAnchor && matchesObjectTypeForHardGate) {
     const qualified = mediaSafeStrongGroups.filter(match =>
-      itemQualifiesTypeSelectionDelivery(match.item, typeAnchor, matchesObjectTypeForHardGate)
+      matchQualifiesTypeSelectionOrUnknownLayer(match, typeAnchor, matchesObjectTypeForHardGate)
     )
     const mediaDeduped = dropMediaExcerptsSharingQualifiedBookmarkCanonicalUrl(
       qualified,
@@ -947,7 +974,7 @@ export function buildRecallResult(
       })
       if (applyTypeSelection && typeAnchor && matchesObjectTypeForHardGate) {
         const qualifiedPure = pureSemanticGroups.filter(match =>
-          itemQualifiesTypeSelectionDelivery(match.item, typeAnchor, matchesObjectTypeForHardGate)
+          matchQualifiesTypeSelectionOrUnknownLayer(match, typeAnchor, matchesObjectTypeForHardGate)
         )
         pureSemanticGroups = preferNonExcerptTypeSelectionHead(
           dropMediaExcerptsSharingQualifiedBookmarkCanonicalUrl(
@@ -1102,6 +1129,11 @@ export function buildRecallResult(
 
   // J5：软窗外条目永不冒充 top_pick 假装窗内（罚分后再加成仍可能 ≥ 门槛）
   if (best.matchedFields.includes('time_soft_out_of_range')) {
+    return demoteToNeedAClue()
+  }
+
+  // V5：有界未知层永不 top_pick（类型未确认）
+  if (isTypeUnconfirmedMatch(best)) {
     return demoteToNeedAClue()
   }
 

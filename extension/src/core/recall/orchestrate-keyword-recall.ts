@@ -8,7 +8,9 @@ import { resolveMemoryItemSavedAtMs } from '@/core/memory/memory-item-saved-at'
 import { attachEvidenceToRecallResult } from '@/core/recall/attach-recall-match-evidence'
 import {
   RECALL_COLLAPSE_BACKFILL_EXTRA,
+  RECALL_RESULT_PAGE_SIZE,
   RECALL_RESULT_POOL_LIMIT,
+  RECALL_TYPE_UNCONFIRMED_FIELD,
   buildRecallResult,
   filterKeywordMatchesBeforeCollapse
 } from '@/core/recall/build-recall-result'
@@ -56,7 +58,10 @@ import { mergeTopicLookupWithKeywordMatches, topicLookup } from '@/core/recall/t
 import type { TopicDescriptor } from '@/core/recall/parse-recall-clue-types'
 import { TopicDescriptorSchema } from '@/core/recall/parse-recall-clue-types'
 
-import { memoryItemEmpiricalMediaObjectTypes } from '@/core/memory/enrich-memory-clues'
+import {
+  memoryItemEmpiricalMediaObjectTypes,
+  pathnameTokensFromUrl
+} from '@/core/memory/enrich-memory-clues'
 import {
   parseRecallClue,
   resolveRelativeTimeRange,
@@ -553,9 +558,11 @@ function memoryItemHasCodeDocMorphology(item: MemoryItem): boolean {
  * - code：tag/词面，或文档形态信号（I4；禁止 article 载体兜底复制）
  * - song（R1b）：单 song tag 不够；须媒体实证（scrub 同源）或非 clueOnly 词面；
  *   单 tag 仅弱信号见 {@link memoryItemHasWeakSongTagOnly}
+ * - video：tag / 词面 / URL 结构实证（{@link memoryItemEmpiricalMediaObjectTypes} 单源）；
+ *   不设「单 tag 不够」（存量 video tag 行为不变）；**禁止** article 载体兜底复制
  * - 其余：tags 含 slug（enrichment objectType），或紧凑字段词典词面
  *   （title / summary / note / pageTitle；跳过 clueOnly；ASCII 词边界）
- * - **禁止** host/domain/URL 路径作硬门放行或拦截（域名仅软排）
+ * - **禁止** host/domain 名单作硬门放行或拦截；URL 结构形态仅经 empirical 单源
  *
  * 注意：article 软加分**不含**「凡摘录/书签皆文章」——否则全库齐加分压扁排序。
  * 硬门空集判定另见 {@link memoryItemMatchesObjectTypeForHardGate}。
@@ -625,6 +632,21 @@ export function memoryItemMatchesObjectType(
     return false
   }
 
+  if (objectType === 'video') {
+    // 存量 video tag 单独成立（不设 song 式「单 tag 不够」）
+    if (tags.includes('video')) {
+      return true
+    }
+    if (memoryItemEmpiricalMediaObjectTypes(item).has('video')) {
+      return true
+    }
+    const videoBlob = collectItemMatchBlob(item)
+    const videoSurfaces = OBJECT_TYPE_SURFACES.get('video') ?? []
+    return videoSurfaces.some(
+      surface => surface.length > 0 && itemBlobHasSurface(videoBlob, surface)
+    )
+  }
+
   if (tags.includes(objectType)) {
     return true
   }
@@ -637,7 +659,7 @@ export function memoryItemMatchesObjectType(
 /**
  * 硬门用类型证据：在软证据之上，article 额外认「无冲突媒体 tag 的摘录/书签载体」。
  * 新闻书签常无 article 词面，硬切不得整池清空；软排仍靠字面/标签区分。
- * **禁止**把 article 载体兜底复制给 code（I4）。
+ * **禁止**把 article 载体兜底复制给 code（I4）或 video（非默认媒体类，不对称）。
  */
 export function memoryItemMatchesObjectTypeForHardGate(
   item: MemoryItem,
@@ -654,6 +676,121 @@ export function memoryItemMatchesObjectTypeForHardGate(
     return false
   }
   return item.type === 'text_excerpt' || item.type === 'bookmark'
+}
+
+/** 未知层 pathname 冲突 token（精确轴护栏；工具页/文档/登录等）。 */
+const BARE_VIDEO_UNKNOWN_CONFLICT_PATH_TOKENS = new Set([
+  'article',
+  'articles',
+  'blog',
+  'post',
+  'posts',
+  'docs',
+  'doc',
+  'tool',
+  'tools',
+  'api',
+  'reference',
+  'help',
+  'support',
+  'login',
+  'auth'
+])
+
+/** 未知层正向非 video 闭集（tag/词面；不含 page/quote 载体兜底）。 */
+const BARE_VIDEO_UNKNOWN_CONFLICT_OBJECT_TYPES = [
+  'article',
+  'code',
+  'song',
+  'poem',
+  'command',
+  'password',
+  'page',
+  'quote'
+] as const
+
+/**
+ * bare video 有界未知层：条目是否带正向非 video 冲突证据（不得补位）。
+ * page/quote 只认 tag/词面，不认载体兜底（否则全书签皆冲突）。
+ */
+export function memoryItemHasBareVideoUnknownLayerConflict(item: MemoryItem): boolean {
+  const tags = item.clues.tags.map(tag => normalizeRecallText(tag))
+  for (const type of BARE_VIDEO_UNKNOWN_CONFLICT_OBJECT_TYPES) {
+    if (tags.includes(type)) {
+      return true
+    }
+  }
+  const blob = collectItemMatchBlob(item, { excludeTags: true })
+  for (const type of BARE_VIDEO_UNKNOWN_CONFLICT_OBJECT_TYPES) {
+    const surfaces = OBJECT_TYPE_SURFACES.get(type) ?? []
+    if (surfaces.some(surface => surface.length > 0 && itemBlobHasSurface(blob, surface))) {
+      return true
+    }
+  }
+  if (memoryItemHasCodeDocMorphology(item)) {
+    return true
+  }
+  const empirical = memoryItemEmpiricalMediaObjectTypes(item)
+  if (empirical.has('song') || empirical.has('poem')) {
+    return true
+  }
+  if (item.type === 'bookmark') {
+    const url = item.payload.url.trim()
+    if (
+      url &&
+      pathnameTokensFromUrl(url).some(token => BARE_VIDEO_UNKNOWN_CONFLICT_PATH_TOKENS.has(token))
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+/** firm video + 无内容词 → 允许在证据池空时触发未知层。 */
+function shouldFillBareVideoUnknownLayer(parsed: ParsedRecallClue): boolean {
+  const firmTypes = (parsed.objectTypes ?? []).filter(type => !isObjectTypeHedged(parsed, type))
+  if (firmTypes.length === 0 || !firmTypes.every(type => type === 'video')) {
+    return false
+  }
+  return retrievalContentTerms(parsed).length === 0
+}
+
+/**
+ * 类型未知、无冲突证据的书签补位（need_a_clue 层；上限 pageSize）。
+ * 仍过 exclude / firm 时间硬筛；不挂 constraint_neighborhood。
+ */
+function collectBareVideoUnknownLayerMatches(
+  items: readonly MemoryItem[],
+  parsed: ParsedRecallClue,
+  nowMs: number,
+  limit: number
+): RecallMatch[] {
+  const range = effectiveParsedTimeRange(parsed, nowMs)
+  let candidates = items.filter(item => item.type === 'bookmark')
+  candidates = candidates.filter(item => !memoryItemMatchesObjectTypeForHardGate(item, 'video'))
+  candidates = candidates.filter(item => !memoryItemHasBareVideoUnknownLayerConflict(item))
+  if (parsed.excludeObjectTypes && parsed.excludeObjectTypes.length > 0) {
+    candidates = candidates.filter(
+      item =>
+        !itemHitsExcludeObjectTypes(item, parsed.excludeObjectTypes, memoryItemMatchesObjectType)
+    )
+  }
+  if (range && shouldHardFilterByTime(parsed, range)) {
+    candidates = candidates.filter(item => memoryItemInTimeRange(item, range))
+  }
+  const ranked = candidates.toSorted((left, right) => {
+    const byTime = itemCreatedMs(right) - itemCreatedMs(left)
+    if (byTime !== 0) {
+      return byTime
+    }
+    return left.id.localeCompare(right.id)
+  })
+  return ranked.slice(0, limit).map((item, index) => ({
+    item,
+    // 地板 < top_pick 门槛，交付侧再以 type_unconfirmed 降级兜底
+    score: Math.max(1, CONSTRAINT_SOFT_OUT_OF_RANGE_SCORE_FLOOR - index),
+    matchedFields: [RECALL_TYPE_UNCONFIRMED_FIELD]
+  }))
 }
 
 /**
@@ -789,15 +926,21 @@ export function recallMatchesByConstraintNeighborhood(
       firmTypes.some(type => memoryItemMatchesObjectTypeForHardGate(item, type))
     )
   }
-  if (range && shouldHardFilterByTime(parsed, range)) {
-    pool = pool.filter(item => memoryItemInTimeRange(item, range))
-  }
   // I2：excludeObjectTypes 在约束邻域收口硬滤（与 keyword/hybrid 交付同规）
   if (parsed.excludeObjectTypes && parsed.excludeObjectTypes.length > 0) {
     pool = pool.filter(
       item =>
         !itemHitsExcludeObjectTypes(item, parsed.excludeObjectTypes, memoryItemMatchesObjectType)
     )
+  }
+
+  // V5：firm video + 无内容词 + 有证据池空 → 有界未知层补位（单落点；不复制到 getConstraintFilteredPool）
+  if (pool.length === 0 && shouldFillBareVideoUnknownLayer(parsed)) {
+    return collectBareVideoUnknownLayerMatches(items, parsed, nowMs, RECALL_RESULT_PAGE_SIZE)
+  }
+
+  if (range && shouldHardFilterByTime(parsed, range)) {
+    pool = pool.filter(item => memoryItemInTimeRange(item, range))
   }
 
   if (pool.length === 0) {

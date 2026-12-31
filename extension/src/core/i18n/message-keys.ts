@@ -876,6 +876,7 @@ export const MESSAGE_KEYS = [
   'recall_proof_time_opened_match',
   'recall_proof_time_saved_match',
   'recall_proof_title_missing',
+  'recall_proof_type_unconfirmed_diff',
   'recall_show_all_earlier_turns_count',
   'recall_show_earlier_turns_count',
   'region_capture_confirm_aria',

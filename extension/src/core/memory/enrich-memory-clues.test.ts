@@ -87,15 +87,23 @@ describe('enrichMemoryClues', () => {
     ).toContain('song')
   })
 
-  it('仅 YouTube host、标题无类型词 → 不钉 video', () => {
-    const result = enrichMemoryClues({
+  it('仅 host、无类型词且无 video URL 形态 → 不钉 video；watch+v 形态钉 video（非 host 名单）', () => {
+    const hostOnly = enrichMemoryClues({
       title: 'Lo-fi beats',
-      url: 'https://www.youtube.com/watch?v=abc',
+      url: 'https://www.youtube.com/channel/UC123',
       domain: 'youtube.com'
     })
-    expect(result.tags).not.toContain('video')
-    expect(result.tags).not.toContain('song')
-    expect(result.keywords).toEqual([])
+    expect(hostOnly.tags).not.toContain('video')
+    expect(hostOnly.tags).not.toContain('song')
+    expect(hostOnly.keywords).toEqual([])
+
+    const watchMorph = enrichMemoryClues({
+      title: 'Lo-fi beats',
+      url: 'https://example.org/watch?v=abc123',
+      domain: 'example.org'
+    })
+    expect(watchMorph.tags).toContain('video')
+    expect(watchMorph.keywords).toEqual(expect.arrayContaining(['video']))
   })
 
   it('标题仅含 clip 不打 video（clueOnly；防 diversity 假阳性）', () => {
@@ -150,25 +158,25 @@ describe('enrichMemoryClues', () => {
     expect(merged.clues.keywords).toEqual(expect.arrayContaining(['retries']))
   })
 
-  it('无类型词面时不发明 video/topic/entity', () => {
+  it('无类型词面时不发明 topic/entity；watch+v 形态可钉 video（非 host 名单）', () => {
     const result = enrichMemoryClues({
       title: 'Why Hitler still casts a shadow after 80 years - BBC News',
       url: 'https://www.youtube.com/watch?v=hitler',
       domain: 'youtube.com'
     })
-    expect(result.tags).toEqual([])
+    expect(result.tags).toEqual(['video'])
     expect(result.entities).toEqual([])
-    expect(result.keywords).toEqual([])
+    expect(result.keywords).toEqual(['video'])
     expect(result.keywords).not.toEqual(expect.arrayContaining(['wwii', 'Hitler', 'BBC']))
   })
 
-  it('city title does not invent economy topic keywords', () => {
+  it('city title does not invent economy topic keywords（watch+v 仅钉 video）', () => {
     const result = enrichMemoryClues({
       title: 'Will Changchun become a bankrupt capital city as growth slows?',
       url: 'https://www.youtube.com/watch?v=_weXNUQ5NS4',
       domain: 'www.youtube.com'
     })
-    expect(result.tags).not.toContain('video')
+    expect(result.tags).toEqual(['video'])
     expect(result.entities).toEqual([])
     expect(result.keywords).not.toEqual(expect.arrayContaining(['economy', 'Changchun']))
   })
@@ -415,9 +423,9 @@ describe('mergeEnrichmentIntoMemoryItem', () => {
     expect(merged.item.clues.keywords).not.toEqual(
       expect.arrayContaining(['wwii', 'Hitler', 'BBC', 'world war ii'])
     )
-    // 无正文类型词：scrub 掉旧 host 钉的 video
-    expect(merged.item.clues.tags).not.toContain('video')
-    expect(merged.item.clues.keywords).not.toContain('video')
+    // watch+v 形态实证：保留 video；仍清退役 topic/entity seed 与 youtube 同义 keyword
+    expect(merged.item.clues.tags).toContain('video')
+    expect(merged.item.clues.keywords).toContain('video')
     expect(merged.item.clues.keywords).not.toContain('youtube')
   })
 
