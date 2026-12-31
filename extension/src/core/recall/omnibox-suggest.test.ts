@@ -103,8 +103,10 @@ describe('omnibox-suggest', () => {
     expect(suggest?.description).toContain('<match>Retention analysis</match>')
     expect(suggest?.description).toContain('<url>example.com</url>')
     expect(suggest?.description).toContain('Bookmark')
-    // 相对时间：刚存 / Xm ago / 月日（如 7/22）等
-    expect(suggest?.description).toMatch(/ago|just now|\d{1,2}\/\d{1,2}|Yesterday|Day before/i)
+    // 相对时间：刚存 / Xm ago / 月日（如 7/22）；过窗回落绝对日（如 2026-7-22）
+    expect(suggest?.description).toMatch(
+      /ago|just now|\d{1,2}\/\d{1,2}|Yesterday|Day before|\d{4}-\d{1,2}-\d{1,2}/i
+    )
     expect(suggest?.description).toContain('title')
     // 不再堆长句 Explain / Y· 前缀
     expect(suggest?.description).not.toContain('Y·Bookmark')
