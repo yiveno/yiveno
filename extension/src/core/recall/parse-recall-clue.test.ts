@@ -13,8 +13,11 @@ import { hasRecallTopicAnchor, withRecallTopic } from '@/core/recall/recall-topi
 const NOW_MS = Date.parse('2026-07-28T12:00:00.000Z')
 
 describe('resolveRelativeTimeRange', () => {
+  // 本批 T2：默认本地日界；下列断言钉 UTC 口径须显式注入 timeZone
+  const UTC = { timeZone: 'UTC' } as const
+
   it('yesterday 落在 UTC 日历日闭区间', () => {
-    expect(resolveRelativeTimeRange('yesterday', NOW_MS)).toEqual({
+    expect(resolveRelativeTimeRange('yesterday', NOW_MS, UTC)).toEqual({
       from: '2026-07-27T00:00:00.000Z',
       to: '2026-07-27T23:59:59.999Z',
       label: 'yesterday'
@@ -22,7 +25,7 @@ describe('resolveRelativeTimeRange', () => {
   })
 
   it('day before yesterday 落在前天', () => {
-    expect(resolveRelativeTimeRange('day_before_yesterday', NOW_MS)).toEqual({
+    expect(resolveRelativeTimeRange('day_before_yesterday', NOW_MS, UTC)).toEqual({
       from: '2026-07-26T00:00:00.000Z',
       to: '2026-07-26T23:59:59.999Z',
       label: 'day_before_yesterday'
@@ -30,7 +33,7 @@ describe('resolveRelativeTimeRange', () => {
   })
 
   it('last_month 约 2–6 周滚动窗', () => {
-    expect(resolveRelativeTimeRange('last_month', NOW_MS)).toEqual({
+    expect(resolveRelativeTimeRange('last_month', NOW_MS, UTC)).toEqual({
       from: '2026-05-29T00:00:00.000Z',
       to: '2026-07-13T23:59:59.999Z',
       label: 'last_month'
@@ -38,7 +41,7 @@ describe('resolveRelativeTimeRange', () => {
   })
 
   it('few_months_ago 约 1.5–6 个月滚动窗', () => {
-    expect(resolveRelativeTimeRange('few_months_ago', NOW_MS)).toEqual({
+    expect(resolveRelativeTimeRange('few_months_ago', NOW_MS, UTC)).toEqual({
       from: '2026-01-29T00:00:00.000Z',
       to: '2026-06-12T23:59:59.999Z',
       label: 'few_months_ago'

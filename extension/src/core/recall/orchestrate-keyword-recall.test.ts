@@ -451,7 +451,7 @@ describe('recallByKeywordWithParsedClue', () => {
     expect(boosted.score).toBe(20 + RECALL_ORCHESTRATION_OBJECT_TYPE_BOOST)
   })
 
-  it('有 timeRange 时窗外同类不得成为 Top Pick（时间硬过滤）', () => {
+  it('有 timeRange 时窗外同类：硬筛空后 soft reopen 明示放宽（C2），无时间仍可出', () => {
     const outOfRange = createBookmarkMemoryItem({
       ownerId: OWNER,
       sourceLocalProfileId: PROFILE,
@@ -464,19 +464,27 @@ describe('recallByKeywordWithParsedClue', () => {
     })
 
     const yesterdayClue = 'The video I watched yesterday'
-    expect(parseRecallClue(yesterdayClue, { nowMs: NOW_MS }).timeRange?.label).toBe('yesterday')
+    const yesterdayParsed = parseRecallClue(yesterdayClue, { nowMs: NOW_MS, timeZone: 'UTC' })
+    expect(yesterdayParsed.timeRange?.label).toBe('yesterday')
+    expect(yesterdayParsed.timeConfidence).toBe('high')
     const yesterday = recallByKeywordWithParsedClue([outOfRange], yesterdayClue, {
-      nowMs: NOW_MS
+      nowMs: NOW_MS,
+      parsed: yesterdayParsed
     })
-    expect(yesterday.outcome).toBe('no_match')
-    expect(yesterday.topPick).toBeNull()
+    // 窗内硬空 → soft reopen 出卡并降 timeConfidence；禁止冒充窗内硬命中
+    expect(yesterday.parsed?.timeConfidence).toBe('low')
+    expect(yesterday.outcome).not.toBe('no_match')
+    expect(yesterday.topPick?.item.id ?? yesterday.alsoPossible[0]?.item.id).toBe(outOfRange.id)
 
     const todayClue = 'The videos I watched today'
-    expect(parseRecallClue(todayClue, { nowMs: NOW_MS }).timeRange?.label).toBe('today')
+    const todayParsed = parseRecallClue(todayClue, { nowMs: NOW_MS, timeZone: 'UTC' })
+    expect(todayParsed.timeRange?.label).toBe('today')
     const today = recallByKeywordWithParsedClue([outOfRange], todayClue, {
-      nowMs: NOW_MS
+      nowMs: NOW_MS,
+      parsed: todayParsed
     })
-    expect(today.outcome).toBe('no_match')
+    expect(today.parsed?.timeConfidence).toBe('low')
+    expect(today.outcome).not.toBe('no_match')
 
     const noTime = recallByKeywordWithParsedClue([outOfRange], 'videos', { nowMs: NOW_MS })
     expect(parseRecallClue('videos', { nowMs: NOW_MS }).timeRange).toBeUndefined()
