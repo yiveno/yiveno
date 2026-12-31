@@ -306,6 +306,8 @@ describe('recall-correction-recall-ascend · C3 软窗不硬空（J5）', () => 
     const proof = buildRecallCardProof(soft!, testTranslateEn, { nowMs: NOW_MS })
     expect(proof.diffLines.some(line => line.dimension === 'time')).toBe(true)
     const blob = [...proof.matchLines, ...proof.diffLines].map(l => l.text).join(' ')
+    // J5 纠错轮2：须含时间差表述（现行 EN：saved … ago (not …)）
+    expect(blob).toMatch(/saved .+ ago \(not .+\)/i)
     expect(blob).not.toMatch(/\bSearch\b/)
     expect(blob).not.toContain('搜索')
   })
@@ -352,21 +354,55 @@ describe('recall-correction-recall-ascend · C3 软窗不硬空（J5）', () => 
 })
 
 describe('recall-correction-recall-ascend · A4 升维定义 + 交付单调（J6）', () => {
-  const ant = bookmark({
+  /** 真实库形态：tags=bookmark、无 summary、标题无 article 词面（软 false / 硬 true） */
+  function realMorphBookmark(input: {
+    id: string
+    title: string
+    url: string
+    savedAt?: string
+  }): MemoryItem {
+    const item = bookmark({
+      id: input.id,
+      title: input.title,
+      url: input.url,
+      tags: ['bookmark'],
+      savedAt: input.savedAt ?? '2026-12-20T11:00:00.000Z'
+    })
+    item.clues.tags = ['bookmark']
+    delete item.clues.summary
+    const blob = `${input.title}`.toLowerCase()
+    if (/\barticle\b/.test(blob)) {
+      throw new Error(`fixture 标题含 article 词面: ${input.id}`)
+    }
+    return item
+  }
+
+  const overscroll = realMorphBookmark({
     id: 'dddddddd-dddd-4ddd-8ddd-ddddddddd201',
+    title: 'CSS overscroll-behavior',
+    url: 'https://developer.mozilla.org/en-US/docs/Web/CSS/overscroll-behavior'
+  })
+  const antTabs = realMorphBookmark({
+    id: 'dddddddd-dddd-4ddd-8ddd-ddddddddd202',
+    title: 'Ant Design - Components - Tabs',
+    url: 'https://ant.design/components/tabs',
+    savedAt: '2026-12-19T11:00:00.000Z'
+  })
+  const anchorPos = realMorphBookmark({
+    id: 'dddddddd-dddd-4ddd-8ddd-ddddddddd203',
+    title: 'CSS anchor positioning',
+    url: 'https://developer.chrome.com/blog/anchor-positioning-api',
+    savedAt: '2026-12-18T11:00:00.000Z'
+  })
+
+  // 旧 article+summary 夹具：仅覆盖软判定路径，不得替代真实形态
+  const softArticleHit = bookmark({
+    id: 'dddddddd-dddd-4ddd-8ddd-ddddddddd299',
     title: 'Ant Design - Components - Button',
     url: 'https://ant.design/components/button',
     tags: ['article'],
     summary: 'Button component API for Ant Design UI library',
     savedAt: '2026-12-20T11:00:00.000Z'
-  })
-  const mdn = bookmark({
-    id: 'dddddddd-dddd-4ddd-8ddd-ddddddddd202',
-    title: 'MDN - CSS overscroll-behavior',
-    url: 'https://developer.mozilla.org/en-US/docs/Web/CSS/overscroll-behavior',
-    tags: ['article'],
-    summary: 'CSS overscroll behavior documentation',
-    savedAt: '2026-12-19T11:00:00.000Z'
   })
 
   it("Aa 显式标记升维：doesn't matter → ascend_widen", () => {
@@ -411,7 +447,16 @@ describe('recall-correction-recall-ascend · A4 升维定义 + 交付单调（J6
     expect(assessment.ascend).toBe(false)
   })
 
-  it('配对单调性：ascend 交付 ⊇ 去算子同池（need_a_clue）', () => {
+  it('真实形态前置：软 false / 硬 true（防夹具漂移假绿）', () => {
+    for (const item of [overscroll, antTabs, anchorPos]) {
+      expect(item.clues.tags).toEqual(['bookmark'])
+      expect(item.clues.summary).toBeUndefined()
+      expect(memoryItemMatchesObjectType(item, 'article')).toBe(false)
+      expect(memoryItemMatchesObjectTypeForHardGate(item, 'article')).toBe(true)
+    }
+  })
+
+  it('配对单调 + 纯语义：真实形态经软∪硬载体出 need_a_clue', () => {
     const ascendClue = "any frontend framework docs, doesn't matter which"
     const baseClue = 'frontend framework docs'
     let ascendParsed = parseRecallClue(ascendClue, { nowMs: NOW_MS })
@@ -422,14 +467,27 @@ describe('recall-correction-recall-ascend · A4 升维定义 + 交付单调（J6
     const baseParsed = parseRecallClue(baseClue, { nowMs: NOW_MS })
 
     const matches: RecallMatch[] = [
-      { item: ant, score: 12, matchedFields: ['summary'] },
-      { item: mdn, score: 11, matchedFields: ['summary'] }
+      { item: overscroll, score: 12, matchedFields: ['title'] },
+      { item: antTabs, score: 11, matchedFields: ['title'] },
+      { item: anchorPos, score: 10, matchedFields: ['title'] }
     ]
     const cos = new Map([
-      [ant.id, 0.65],
-      [mdn.id, 0.62]
+      [overscroll.id, 0.65],
+      [antTabs.id, 0.62],
+      [anchorPos.id, 0.61]
     ])
-    const ascendResult = buildRecallResult(ascendClue, matches, {
+    // (a) 单调：加 objectTypes 后仍在载体池（相对无类型过滤不收窄）
+    const withoutTypes = buildRecallResult(ascendClue, matches, {
+      contentTerms: ascendParsed.contentTerms,
+      matchesObjectType: memoryItemMatchesObjectType,
+      matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate,
+      typeHardGateApplied: false,
+      ascendWiden: true,
+      allowPureSemanticDelivery: true,
+      semanticSimilarityById: cos,
+      pureSemanticMinCosine: HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
+    })
+    const withTypes = buildRecallResult(ascendClue, matches, {
       contentTerms: ascendParsed.contentTerms,
       objectTypes: ascendParsed.objectTypes ?? ['article'],
       matchesObjectType: memoryItemMatchesObjectType,
@@ -440,6 +498,46 @@ describe('recall-correction-recall-ascend · A4 升维定义 + 交付单调（J6
       semanticSimilarityById: cos,
       pureSemanticMinCosine: HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
     })
+    const withoutIds = new Set(rankedPool(withoutTypes).map(m => m.item.id))
+    for (const id of rankedPool(withTypes).map(m => m.item.id)) {
+      // 有类型信息时池只增不减相对「能出的」：此处验三条仍在 withTypes
+      expect([overscroll.id, antTabs.id, anchorPos.id]).toContain(id)
+    }
+    expect(rankedPool(withTypes).map(m => m.item.id)).toEqual(
+      expect.arrayContaining([overscroll.id, antTabs.id, anchorPos.id])
+    )
+    // withoutTypes 无 objectTypes → ascendCarrier 不开；有类型后池不空
+    expect(rankedPool(withTypes).length).toBeGreaterThanOrEqual(withoutIds.size)
+
+    // (b) 纯语义出口
+    expect(withTypes.outcome).toBe('need_a_clue')
+    expect(withTypes.topPick).toBeNull()
+    expect(rankedPool(withTypes).every(m => m.matchedFields.includes('semantic_only'))).toBe(true)
+
+    // 强语义独立门：同真实形态 + strongSemanticItemIds
+    const strongOnly = buildRecallResult(ascendClue, matches, {
+      contentTerms: ascendParsed.contentTerms,
+      objectTypes: ['article'],
+      matchesObjectType: memoryItemMatchesObjectType,
+      matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate,
+      typeHardGateApplied: false,
+      ascendWiden: true,
+      allowPureSemanticDelivery: true,
+      // 压到纯语义门槛下，逼走强语义门（≥0.48）
+      semanticSimilarityById: new Map([
+        [overscroll.id, 0.5],
+        [antTabs.id, 0.49],
+        [anchorPos.id, 0.48]
+      ]),
+      pureSemanticMinCosine: HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE,
+      strongSemanticItemIds: new Set([overscroll.id, antTabs.id, anchorPos.id])
+    })
+    expect(strongOnly.outcome).toBe('need_a_clue')
+    expect(rankedPool(strongOnly).map(m => m.item.id)).toEqual(
+      expect.arrayContaining([overscroll.id, antTabs.id, anchorPos.id])
+    )
+
+    // ascend ⊇ 基线硬门（基线可能空）
     const baseWithAnchor = buildRecallResult(baseClue, matches, {
       contentTerms: baseParsed.contentTerms,
       objectTypes: baseParsed.objectTypes ?? ['article'],
@@ -451,40 +549,25 @@ describe('recall-correction-recall-ascend · A4 升维定义 + 交付单调（J6
       semanticSimilarityById: cos,
       pureSemanticMinCosine: HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
     })
-    const ascendIds = new Set(rankedPool(ascendResult).map(m => m.item.id))
-    const baseIds = rankedPool(baseWithAnchor).map(m => m.item.id)
-    // 单调：基线能出的，升维也须能出（至少 need_a_clue 池）
-    for (const id of baseIds) {
+    const ascendIds = new Set(rankedPool(withTypes).map(m => m.item.id))
+    for (const id of rankedPool(baseWithAnchor).map(m => m.item.id)) {
       expect(ascendIds.has(id)).toBe(true)
     }
-    expect(ascendResult.outcome).toBe('need_a_clue')
-    expect(ascendResult.topPick).toBeNull()
   })
 
-  it('负例：cos<0.48 空；错类型空；无 ascend 不变；ascend 语义卡永不 top_pick', () => {
-    const matches: RecallMatch[] = [{ item: ant, score: 12, matchedFields: ['summary'] }]
-    const lowCos = buildRecallResult('any docs', matches, {
-      contentTerms: ['frontend', 'framework'],
-      objectTypes: ['article'],
-      matchesObjectType: memoryItemMatchesObjectType,
-      matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate,
-      typeHardGateApplied: false,
-      ascendWiden: true,
-      allowPureSemanticDelivery: true,
-      semanticSimilarityById: new Map([[ant.id, 0.4]]),
-      strongSemanticItemIds: new Set([ant.id])
-    })
-    expect(rankedPool(lowCos)).toEqual([])
-
-    const wrongType = bookmark({
+  it('负例：软硬皆 false 高 cos / 强语义集内仍不出；低 cos；无 ascend；软路径仍绿', () => {
+    const noEvidence = bookmark({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa201',
       title: '晴天',
       url: 'https://y.qq.com/x',
       tags: ['song']
     })
-    const wrong = buildRecallResult(
+    expect(memoryItemMatchesObjectType(noEvidence, 'article')).toBe(false)
+    expect(memoryItemMatchesObjectTypeForHardGate(noEvidence, 'article')).toBe(false)
+
+    const blocked = buildRecallResult(
       'any docs',
-      [{ item: wrongType, score: 12, matchedFields: [] }],
+      [{ item: noEvidence, score: 12, matchedFields: [] }],
       {
         contentTerms: ['frontend'],
         objectTypes: ['article'],
@@ -493,20 +576,62 @@ describe('recall-correction-recall-ascend · A4 升维定义 + 交付单调（J6
         typeHardGateApplied: false,
         ascendWiden: true,
         allowPureSemanticDelivery: true,
-        semanticSimilarityById: new Map([[wrongType.id, 0.7]])
+        semanticSimilarityById: new Map([[noEvidence.id, 0.7]]),
+        strongSemanticItemIds: new Set([noEvidence.id])
       }
     )
-    expect(rankedPool(wrong)).toEqual([])
+    expect(rankedPool(blocked)).toEqual([])
 
-    const noAscend = buildRecallResult('frontend framework', matches, {
-      contentTerms: ['frontend', 'framework'],
-      objectTypes: ['article'],
-      matchesObjectType: memoryItemMatchesObjectType,
-      typeHardGateApplied: false,
-      allowPureSemanticDelivery: true,
-      semanticSimilarityById: new Map([[ant.id, 0.65]])
-    })
+    const lowCos = buildRecallResult(
+      'any docs',
+      [{ item: overscroll, score: 12, matchedFields: ['title'] }],
+      {
+        contentTerms: ['frontend', 'framework'],
+        objectTypes: ['article'],
+        matchesObjectType: memoryItemMatchesObjectType,
+        matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate,
+        typeHardGateApplied: false,
+        ascendWiden: true,
+        allowPureSemanticDelivery: true,
+        semanticSimilarityById: new Map([[overscroll.id, 0.4]]),
+        strongSemanticItemIds: new Set([overscroll.id])
+      }
+    )
+    expect(rankedPool(lowCos)).toEqual([])
+
+    const noAscend = buildRecallResult(
+      'frontend framework',
+      [{ item: overscroll, score: 12, matchedFields: ['title'] }],
+      {
+        contentTerms: ['frontend', 'framework'],
+        objectTypes: ['article'],
+        matchesObjectType: memoryItemMatchesObjectType,
+        matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate,
+        typeHardGateApplied: false,
+        allowPureSemanticDelivery: true,
+        semanticSimilarityById: new Map([[overscroll.id, 0.65]])
+      }
+    )
     expect(rankedPool(noAscend)).toEqual([])
+
+    // 软判定路径覆盖（旧 article 夹具）仍可出
+    expect(memoryItemMatchesObjectType(softArticleHit, 'article')).toBe(true)
+    const softPath = buildRecallResult(
+      "any frontend framework docs, doesn't matter which",
+      [{ item: softArticleHit, score: 12, matchedFields: ['summary'] }],
+      {
+        contentTerms: ['frontend', 'framework'],
+        objectTypes: ['article'],
+        matchesObjectType: memoryItemMatchesObjectType,
+        matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate,
+        typeHardGateApplied: false,
+        ascendWiden: true,
+        allowPureSemanticDelivery: true,
+        semanticSimilarityById: new Map([[softArticleHit.id, 0.65]]),
+        pureSemanticMinCosine: HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
+      }
+    )
+    expect(rankedPool(softPath).map(m => m.item.id)).toContain(softArticleHit.id)
   })
 })
 

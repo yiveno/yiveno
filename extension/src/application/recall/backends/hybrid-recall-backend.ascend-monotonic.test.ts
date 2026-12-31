@@ -1,6 +1,5 @@
 /**
- * J6：hybrid 真池 ascend ⊇ baseline 配对单调 + 纯语义出口证据。
- * 夹具标题/摘要禁 frontend/framework 字面；cos≥0.60。
+ * J6 纠错轮2：hybrid 真池 ascend ⊇ baseline；夹具真实形态 tags=bookmark、无 summary。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -10,7 +9,11 @@ import {
   applyBroadThemeBrowseNormalization,
   isBroadThemeBrowseClue
 } from '@/core/recall/broad-theme-browse'
-import { buildFilterClueFromParsed } from '@/core/recall/orchestrate-keyword-recall'
+import {
+  buildFilterClueFromParsed,
+  memoryItemMatchesObjectType,
+  memoryItemMatchesObjectTypeForHardGate
+} from '@/core/recall/orchestrate-keyword-recall'
 import { parseRecallClue } from '@/core/recall/parse-recall-clue'
 import { HYBRID_FAKE_EMBEDDING_DIM } from '../../../../tests/eval/hybrid-fake-embedding'
 import {
@@ -70,28 +73,29 @@ function withEmbedding(item: MemoryItem, embedding: number[]): MemoryItem {
   }
 }
 
-function articleBookmark(input: {
+/** 真实库形态：tags=['bookmark']、无 summary、标题无 article / frontend / framework */
+function realMorphBookmark(input: {
   id: string
   title: string
   url: string
-  summary: string
   embedding: number[]
 }): MemoryItem {
+  const blob = input.title.toLowerCase()
+  if (/\b(article|frontend|framework)\b/.test(blob)) {
+    throw new Error(`fixture 含禁字面: ${input.id}`)
+  }
   const item = createBookmarkMemoryItem({
     ownerId: OWNER,
     sourceLocalProfileId: PROFILE,
     now: () => '2026-12-20T11:00:00.000Z',
     payload: { title: input.title, url: input.url },
-    clues: { tags: ['article'], summary: input.summary }
+    clues: { tags: ['bookmark'] }
   })
   item.id = input.id
-  item.clues.tags = ['article']
-  item.clues.summary = input.summary
-  // 禁字面：夹具正文不得含 frontend / framework（与真实库形态一致）
-  const blob = `${input.title} ${input.summary}`.toLowerCase()
-  if (/\bfrontend\b/.test(blob) || /\bframework\b/.test(blob)) {
-    throw new Error(`fixture 含禁字面: ${input.id}`)
-  }
+  item.clues.tags = ['bookmark']
+  delete item.clues.summary
+  expect(memoryItemMatchesObjectType(item, 'article')).toBe(false)
+  expect(memoryItemMatchesObjectTypeForHardGate(item, 'article')).toBe(true)
   return withEmbedding(item, input.embedding)
 }
 
@@ -105,30 +109,34 @@ function poolIds(result: {
   ]
 }
 
-describe('fuseHybridMatches · J6 ascend 真池单调', () => {
+describe('fuseHybridMatches · J6 ascend 真池单调（真实形态）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     getWorkerApiAccessTokenMock.mockResolvedValue('tok-j6-ascend-mono')
     getClueLlmCompleterMock.mockReturnValue(async () => ({ reply: 'ok', chips: [] }))
   })
 
-  it('ascend vs 无算子同池：交付 ⊇；纯语义出口触发（cos≥0.60 · 无 frontend/framework 字面）', async () => {
+  it('真实形态 soft∪hard：ascend 纯语义出卡；基线⊆ascend', async () => {
     const queryVector = makeSeedUnitVector('j6-ascend-mono-query', DIM)
-    const ant = articleBookmark({
+    const overscroll = realMorphBookmark({
       id: 'dddddddd-dddd-4ddd-8ddd-ddddddddd801',
-      title: 'Ant Design - Components - Button',
-      url: 'https://ant.design/components/button',
-      summary: 'Button component API for Ant Design UI library',
-      embedding: makeVectorAtCosine(queryVector, 0.65, 'ant-j6')
-    })
-    const mdn = articleBookmark({
-      id: 'dddddddd-dddd-4ddd-8ddd-ddddddddd802',
-      title: 'MDN - CSS overscroll-behavior',
+      title: 'CSS overscroll-behavior',
       url: 'https://developer.mozilla.org/en-US/docs/Web/CSS/overscroll-behavior',
-      summary: 'CSS overscroll behavior documentation',
-      embedding: makeVectorAtCosine(queryVector, 0.62, 'mdn-j6')
+      embedding: makeVectorAtCosine(queryVector, 0.65, 'overscroll-j6')
     })
-    const items = [ant, mdn]
+    const antTabs = realMorphBookmark({
+      id: 'dddddddd-dddd-4ddd-8ddd-ddddddddd802',
+      title: 'Ant Design - Components - Tabs',
+      url: 'https://ant.design/components/tabs',
+      embedding: makeVectorAtCosine(queryVector, 0.62, 'ant-tabs-j6')
+    })
+    const anchorPos = realMorphBookmark({
+      id: 'dddddddd-dddd-4ddd-8ddd-ddddddddd803',
+      title: 'CSS anchor positioning',
+      url: 'https://developer.chrome.com/blog/anchor-positioning-api',
+      embedding: makeVectorAtCosine(queryVector, 0.61, 'anchor-j6')
+    })
+    const items = [overscroll, antTabs, anchorPos]
 
     const ascendClue = "any frontend framework docs, doesn't matter which"
     let ascendParsed = parseRecallClue(ascendClue, { nowMs: NOW_MS })
@@ -172,16 +180,14 @@ describe('fuseHybridMatches · J6 ascend 真池单调', () => {
     for (const id of baseIds) {
       expect(ascendIds).toContain(id)
     }
-    // 期望条目经纯语义出口进 need_a_clue（永不 top_pick）
     expect(ascendFused!.result.outcome).toBe('need_a_clue')
     expect(ascendFused!.result.topPick).toBeNull()
-    expect(ascendIds).toEqual(expect.arrayContaining([ant.id, mdn.id]))
+    expect(ascendIds).toEqual(expect.arrayContaining([overscroll.id, antTabs.id, anchorPos.id]))
     const semanticOnlyCount = [
       ...(ascendFused!.result.topPick ? [ascendFused!.result.topPick] : []),
       ...ascendFused!.result.alsoPossible
     ].filter(m => m.matchedFields.includes('semantic_only')).length
-    expect(semanticOnlyCount).toBeGreaterThanOrEqual(2)
-    // completer 在场 → allowPureSemanticDelivery 生产解锁
+    expect(semanticOnlyCount).toBeGreaterThanOrEqual(3)
     expect(getClueLlmCompleterMock).toHaveBeenCalled()
   })
 })

@@ -780,10 +780,12 @@ export function buildRecallResult(
     const similarityById = options?.semanticSimilarityById
     const pureMin = options?.pureSemanticMinCosine ?? HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
     const ascendWiden = options?.ascendWiden === true
-    // J6：升维载体用软类型判定（matchesObjectType），生产在 applyHardGate=false 时仍可达
-    const ascendCarrierMatcher = matchesObjectType ?? matchesObjectTypeForHardGate
+    // J6 纠错轮2：升维载体 = 软∪硬（禁软独占短路硬判定；bookmark 真形态硬过软不过）
+    const hasAscendCarrierMatchers = Boolean(matchesObjectType || matchesObjectTypeForHardGate)
+    const itemMatchesAscendCarrier = (item: MemoryItem, type: RecallObjectType): boolean =>
+      Boolean(matchesObjectType?.(item, type) || matchesObjectTypeForHardGate?.(item, type))
     const ascendCarrierTypes =
-      ascendWiden && objectTypes && objectTypes.length > 0 && ascendCarrierMatcher
+      ascendWiden && objectTypes && objectTypes.length > 0 && hasAscendCarrierMatchers
         ? objectTypes
         : undefined
     const pureSemanticGateOpen =
@@ -797,7 +799,7 @@ export function buildRecallResult(
     ) {
       const carrierPool = ascendCarrierTypes
         ? collapsedGroups.filter(match =>
-            ascendCarrierTypes.some(type => ascendCarrierMatcher!(match.item, type))
+            ascendCarrierTypes.some(type => itemMatchesAscendCarrier(match.item, type))
           )
         : typeConstrainedGroups
       // 纯语义出口也过类型约束；媒体锚时过滤摘录（禁复活占首）；类型代选时合格门 + 占首
@@ -842,6 +844,7 @@ export function buildRecallResult(
       }
     }
     // J6：ascend + 强语义(cos≥0.48) + objectType 三齐 → need_a_clue 佐证出口（永不 top_pick）
+    // 载体同口径软∪硬（禁仅 matchesObjectType）
     if (
       ascendWiden &&
       hasCorroborationTerms &&
@@ -850,7 +853,7 @@ export function buildRecallResult(
       similarityById.size > 0 &&
       objectTypes &&
       objectTypes.length > 0 &&
-      matchesObjectType &&
+      hasAscendCarrierMatchers &&
       strongSemanticItemIds &&
       strongSemanticItemIds.size > 0
     ) {
@@ -862,7 +865,7 @@ export function buildRecallResult(
         if (similarity < HYBRID_STRONG_SEMANTIC_MIN_COSINE) {
           return false
         }
-        return objectTypes.some(type => matchesObjectType(match.item, type))
+        return objectTypes.some(type => itemMatchesAscendCarrier(match.item, type))
       })
       if (ascendStrongGroups.length > 0) {
         const pool = buildRankedRecallPool(ascendStrongGroups, {
