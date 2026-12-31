@@ -4,9 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import {
-  createBookmarkMemoryItem
-} from '@/core/memory/create-memory-item'
+import { createBookmarkMemoryItem } from '@/core/memory/create-memory-item'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import {
   applyRulesDialogCorrection,
@@ -104,8 +102,8 @@ function mergeTurn(
 }
 
 describe('recall-correction-recall-ascend · C1 纠正 peel（J1–J3）', () => {
-  const positives = [
-    { clue: '不是 Zoom，是流星雨那篇', expectContent: ['流星雨'], expectTypes: [] as string[] },
+  const positives: Array<{ clue: string; expectContent: string[]; expectTypes: string[] }> = [
+    { clue: '不是 Zoom，是流星雨那篇', expectContent: ['流星雨'], expectTypes: [] },
     { clue: '不是爵士是民谣那首', expectContent: ['民谣'], expectTypes: [] },
     { clue: '不是喜剧是悬疑那部', expectContent: ['悬疑'], expectTypes: [] },
     { clue: '不是 React 是 Vue 那篇', expectContent: ['vue'], expectTypes: [] },
@@ -124,7 +122,7 @@ describe('recall-correction-recall-ascend · C1 纠正 peel（J1–J3）', () =>
       expectContent: ['meteor'],
       expectTypes: ['article']
     }
-  ] as const
+  ]
 
   it.each(positives)(
     '正例 $clue → 干净 content + 类型共存',
