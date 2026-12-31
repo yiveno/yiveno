@@ -9,8 +9,7 @@ import {
   ParsedRecallClueSchema,
   type ConditionCertainty,
   type ParsedClueCertainty,
-  type ParsedRecallClue,
-  type RecallObjectType
+  type ParsedRecallClue
 } from '@/core/recall/parse-recall-clue-types'
 
 /** 对话算子闭集（规则表面检测；非 LLM 开放分类）。 */
@@ -327,18 +326,4 @@ export function contentTermsForAscendWidenMerge(
   // 纯算子轮无新主题：不并入 prior 细词（避免放宽变收窄）；留空走类型/邻域
   void accumulated
   return []
-}
-
-/** 类型是否在 parsed 上有硬门级证据匹配（交付分层 / 解释诚实共用）。 */
-export function itemHasHedgedTypeEvidence(
-  itemMatches: (type: RecallObjectType) => boolean,
-  parsed: ParsedRecallClue
-): boolean {
-  const hedged = (parsed.objectTypes ?? []).filter(
-    type => parsed.certainty?.objectTypes?.[type] === 'hedge'
-  )
-  if (hedged.length === 0) {
-    return false
-  }
-  return hedged.some(type => itemMatches(type))
 }
