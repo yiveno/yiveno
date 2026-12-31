@@ -97,6 +97,13 @@ export const ASCEND_RELATIVE_SEMANTIC_MIN_COSINE = 0.28
 export const ASCEND_RELATIVE_SEMANTIC_DELIVERY_LIMIT = 5
 
 /**
+ * 升维全表回填上限（按 cos 降序截断）。
+ * 依据：交付上限 {@link ASCEND_RELATIVE_SEMANTIC_DELIVERY_LIMIT}=5 的 2 倍，
+ * 给折叠/去重留余量；禁无上限全量灌 collapsed。
+ */
+export const ASCEND_RELATIVE_BACKFILL_LIMIT = ASCEND_RELATIVE_SEMANTIC_DELIVERY_LIMIT * 2
+
+/**
  * corroborated 交付余弦下限：候选 cos **已知**且低于本值时不经 corroborated 交付
  *（content/bridge 票数不变；cos 缺失不拦截）。
  * 标定依据（2026-12-20 扩样）：corroborated 假命中约 0.3342–0.4369；

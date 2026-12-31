@@ -49,13 +49,15 @@ import {
 import { renderBehaviorPreferenceRulesBaseline } from '@/core/behavior/render-behavior-preference-framing'
 import { attachEvidenceToRecallResult } from '@/core/recall/attach-recall-match-evidence'
 import { buildRecallFramingFacts } from '@/core/recall/build-recall-framing-facts'
-import { RECALL_RESULT_PAGE_SIZE } from '@/core/recall/build-recall-result'
 import { getSessionEpoch } from '@/core/identity/session-epoch'
 import { buildClueEmbeddingText } from '@/core/recall/build-clue-embedding-text'
 import {
+  applyAscendRelativeFallbackAfterAdjudicate,
+  buildAscendRelativeDeliveryResult,
   buildRecallResult,
   filterKeywordMatchesBeforeCollapse,
   RECALL_COLLAPSE_BACKFILL_EXTRA,
+  RECALL_RESULT_PAGE_SIZE,
   RECALL_RESULT_POOL_LIMIT
 } from '@/core/recall/build-recall-result'
 import { collapseRecallMatches } from '@/core/recall/collapse-recall-duplicates'
@@ -66,6 +68,7 @@ import {
 } from '@/core/recall/extract-composer-narrow-examples'
 import {
   cosineSimilarity,
+  ASCEND_RELATIVE_BACKFILL_LIMIT,
   ASCEND_RELATIVE_SEMANTIC_MIN_COSINE,
   HYBRID_KEYWORD_POOL,
   HYBRID_MIN_COSINE_SIMILARITY,
@@ -1239,6 +1242,8 @@ export async function fuseHybridMatches(input: {
   effectiveParsed: ParsedRecallClue
   timeSoftReopen: boolean
   keywordLeader: SaneKeywordLeaderSignal
+  /** 纠错轮5：ascend 相对池快照，供裁决判空后回落（非 ascend 为 null）。 */
+  ascendRelativeFallback: RecallResult | null
 } | null> {
   // 代际须在读 accessToken 之前捕获
   const hybridEmbedEpochAtStart = getSessionEpoch()
@@ -1635,7 +1640,8 @@ export async function fuseHybridMatches(input: {
       timeSoftReopen,
       keywordLeader: detectSaneKeywordLeader(
         keywordScored.map(m => ({ id: m.item.id, score: m.score }))
-      )
+      ),
+      ascendRelativeFallback: null
     }
   }
 
@@ -1643,18 +1649,17 @@ export async function fuseHybridMatches(input: {
     limit: RECALL_RESULT_POOL_LIMIT + RECALL_COLLAPSE_BACKFILL_EXTRA,
     noteMatchTerms: retrievalTerms
   })
+  const ascendWidenActive = effectiveParsed.dialogOperators?.includes('ascend_widen') === true
+  const fuseNowMs = input.nowMs ?? Date.now()
   /**
-   * J6 纠错轮4：升维时相对路径载体须从全表 cos 回填。
-   * 语义 Top-K 截断后期望条目（cos≈0.39）常不在 collapsed；全表回填过下限的软∪硬载体。
+   * J6 纠错轮4/5：升维全表 cos 回填载体。
+   * 纠错轮5：与 afterPairs 同口径过硬滤（exclude 内容/类型、typeAnchor、时间窗、页 restrict），
+   * 再按 cos 降序有界取前 {@link ASCEND_RELATIVE_BACKFILL_LIMIT}。
    */
-  if (
-    effectiveParsed.dialogOperators?.includes('ascend_widen') &&
-    effectiveParsed.objectTypes &&
-    effectiveParsed.objectTypes.length > 0
-  ) {
+  if (ascendWidenActive && effectiveParsed.objectTypes && effectiveParsed.objectTypes.length > 0) {
     const carrierTypes = effectiveParsed.objectTypes
     const collapsedIds = new Set(collapsed.map(match => match.item.id))
-    const ascendBackfill: RecallMatch[] = []
+    let ascendBackfill: RecallMatch[] = []
     for (const item of input.items) {
       if (collapsedIds.has(item.id)) {
         continue
@@ -1676,41 +1681,76 @@ export async function fuseHybridMatches(input: {
         score: scoreFromCosineSimilarity(similarity),
         matchedFields: ['embedding']
       })
-      collapsedIds.add(item.id)
     }
+    // 硬滤枚举（与 afterPairs 同口径；boost/soft penalty 非硬删不在此列）
+    ascendBackfill = filterMatchesByExcludeContentTerms(
+      ascendBackfill,
+      effectiveParsed.excludeContentTerms
+    )
+    ascendBackfill = filterMatchesByExcludeObjectTypes(
+      ascendBackfill,
+      effectiveParsed.excludeObjectTypes,
+      memoryItemMatchesObjectType
+    )
+    ascendBackfill = filterMatchesByTypeAnchor(ascendBackfill, typeAnchor, {
+      clue: hardGateClue,
+      parsed: effectiveParsed
+    })
+    ascendBackfill = filterMatchesByParsedTimeRange(ascendBackfill, effectiveParsed, fuseNowMs)
+    ascendBackfill = applyPageContextToMatches(ascendBackfill, {
+      pageContextMode: input.pageContextMode ?? 'none',
+      currentTabDomain: input.currentTabDomain
+    })
+    ascendBackfill = ascendBackfill
+      .toSorted((left, right) => {
+        const leftCos = fullCosineById.get(left.item.id) ?? 0
+        const rightCos = fullCosineById.get(right.item.id) ?? 0
+        if (rightCos !== leftCos) {
+          return rightCos - leftCos
+        }
+        return right.item.updatedAt.localeCompare(left.item.updatedAt)
+      })
+      .slice(0, ASCEND_RELATIVE_BACKFILL_LIMIT)
     if (ascendBackfill.length > 0) {
       collapsed = [...collapsed, ...ascendBackfill]
       input.trace('info', 'Hybrid：升维相对路径全表回填载体', {
         backfillCount: ascendBackfill.length,
+        backfillLimit: ASCEND_RELATIVE_BACKFILL_LIMIT,
         carrierTypes
       })
     }
   }
-  // 交付与死因环统一传全池 cos（含门槛下真实值；禁只用近邻表导致 0.12 记成 null）
-  const result = buildRecallResult(input.displayClue, collapsed, {
+  const ascendDeliveryOpts = {
     contentTerms: deliveryCorroboration.contentTerms,
     ...(deliveryCorroboration.bridgeTerms.length > 0
       ? { bridgeTerms: deliveryCorroboration.bridgeTerms }
       : {}),
+    ...(objectTypeOpts ?? {}),
+    ...(applyHardGate || ascendWidenActive
+      ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
+      : {}),
+    semanticSimilarityById: fullCosineById,
+    ...(ascendWidenActive ? { ascendWiden: true as const } : {})
+  }
+  // 交付与死因环统一传全池 cos（含门槛下真实值；禁只用近邻表导致 0.12 记成 null）
+  const result = buildRecallResult(input.displayClue, collapsed, {
+    ...ascendDeliveryOpts,
     ...(input.noteMatches ? { noteMatches: input.noteMatches } : {}),
     ...(evalOverrides?.topPickMinScore === undefined
       ? {}
       : { topPickMinScore: evalOverrides.topPickMinScore }),
     ...(strongSemanticItemIds.size > 0 ? { strongSemanticItemIds } : {}),
-    ...(objectTypeOpts ?? {}),
     ...(typeAnchor ? { typeAnchor } : {}),
-    // J6：升维时即使去锚也须透传硬门判定器，供载体过滤回落
-    ...(applyHardGate || effectiveParsed.dialogOperators?.includes('ascend_widen')
-      ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
-      : {}),
-    semanticSimilarityById: fullCosineById,
     typeHardGateApplied: applyHardGate,
     allowPureSemanticDelivery,
-    ...(effectiveParsed.dialogOperators?.includes('ascend_widen') ? { ascendWiden: true } : {}),
     termDocumentFrequency: hybridCorpusDistinctiveness.termDocumentFrequency,
     corpusDocumentCount: hybridCorpusDistinctiveness.corpusDocumentCount,
     ...(effectiveParsed.noteHint === true ? { noteHint: true } : {})
   })
+  // 纠错轮5（B）：无论 groups 是否非空，都预建相对池快照供裁决判空回落
+  const ascendRelativeFallback = ascendWidenActive
+    ? buildAscendRelativeDeliveryResult(input.displayClue, collapsed, ascendDeliveryOpts)
+    : null
   // DEV 旁路：复用本轮已持有的 queryVector × item.embedding 本地 cos（无新 embed 请求）
   const hybridDevObs = import.meta.env.DEV
     ? {
@@ -1768,7 +1808,8 @@ export async function fuseHybridMatches(input: {
       result,
       effectiveParsed,
       timeSoftReopen,
-      keywordLeader: deliveryHardEmptyLeader
+      keywordLeader: deliveryHardEmptyLeader,
+      ascendRelativeFallback
     }
   }
   recordBridgeCorroborationObservation({
@@ -1800,7 +1841,8 @@ export async function fuseHybridMatches(input: {
     timeSoftReopen,
     keywordLeader: detectSaneKeywordLeader(
       keywordScored.map(m => ({ id: m.item.id, score: m.score }))
-    )
+    ),
+    ascendRelativeFallback
   }
 }
 
@@ -2753,6 +2795,8 @@ export class HybridRecallBackend implements RecallBackend {
     let keywordLeaderForSane: SaneKeywordLeaderSignal = keywordLeader
     /** SANE 是否将异步跑 A1（A0 先返回）。 */
     let saneShouldRunAsync = false
+    /** 纠错轮5（B）：Hybrid 预建的升维相对池；裁决判空后回落。 */
+    let ascendRelativeFallback: RecallResult | null = null
 
     // DEV 观测：listForKeywordRecall 来源（旁路写入 bridge 判定；不改交付）
     const candidateItemsSource: BridgeCorroborationItemsSource = listedResult.source
@@ -2840,6 +2884,7 @@ export class HybridRecallBackend implements RecallBackend {
         effectiveParsedForFraming = hybrid.effectiveParsed
         timeSoftReopen = hybrid.timeSoftReopen
         keywordLeader = hybrid.keywordLeader
+        ascendRelativeFallback = hybrid.ascendRelativeFallback
       } else {
         const finalized = await finalizeKeywordResult(
           normalizedClue,
@@ -2956,6 +3001,16 @@ export class HybridRecallBackend implements RecallBackend {
             latencyMs: adjudicated.meta.latencyMs,
             outcome: result.outcome,
             emptyKind: result.emptyKind ?? null
+          })
+        }
+        // 纠错轮5（B）：裁决判空后回落升维相对池（仅 ascend；非 ascend 仍诚实空）
+        const beforeFallbackOutcome = result.outcome
+        result = applyAscendRelativeFallbackAfterAdjudicate(result, ascendRelativeFallback, {
+          ascendWiden: effectiveParsedForFraming.dialogOperators?.includes('ascend_widen') === true
+        })
+        if (beforeFallbackOutcome === 'no_match' && result.outcome === 'need_a_clue') {
+          trace('info', 'Hybrid：裁决判空后回落升维相对交付', {
+            fallbackCount: result.alsoPossible.length
           })
         }
       }

@@ -1,19 +1,20 @@
 /**
- * 纠错轮4：生产形态升维 — 全量级池 + LLM parsed + fuse 全链。
- * 门控真值：修复前 expectedInCollapsed=false（语义 Top-K 截断）；修复后回填出卡。
+ * 纠错轮4/5：生产形态升维 — 全量级池 + LLM parsed + fuse 全链 + 裁决判空回落。
+ * 纠错轮5（B）：1 词面强佐证非期望 + 期望语义载体 + 裁决 none → 回落相对出卡。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createBookmarkMemoryItem } from '@/core/memory/create-memory-item'
 import type { MemoryItem } from '@/core/memory/memory-item'
+import { applyLlmAdjudicationToResult } from '@/core/recall/adjudicate/apply-llm-adjudication'
 import {
   applyBroadThemeBrowseNormalization,
   isBroadThemeBrowseClue
 } from '@/core/recall/broad-theme-browse'
-import * as buildRecallResultMod from '@/core/recall/build-recall-result'
+import { applyAscendRelativeFallbackAfterAdjudicate } from '@/core/recall/build-recall-result'
 import {
+  ASCEND_RELATIVE_BACKFILL_LIMIT,
   ASCEND_RELATIVE_SEMANTIC_DELIVERY_LIMIT,
-  ASCEND_RELATIVE_SEMANTIC_MIN_COSINE,
   HYBRID_SEMANTIC_NEIGHBOR_LIMIT,
   HYBRID_STRONG_SEMANTIC_MIN_COSINE
 } from '@/core/recall/hybrid-fusion'
@@ -78,20 +79,9 @@ const NOW_MS = Date.parse('2026-12-31T15:30:00.000Z')
 const DIM = HYBRID_FAKE_EMBEDDING_DIM
 const ASCEND_CLUE = "any frontend framework docs, doesn't matter which"
 
-type GateProbe = {
-  label: string
-  ascendWiden: boolean
-  ascendCarrierTypes: string[] | undefined
-  hasCorroborationTerms: boolean
-  allowPureSemanticDelivery: boolean
-  similarityByIdSize: number
-  expectedInCollapsed: boolean
-  collapsedSize: number
-  outcome: string
-  deliveredExpected: boolean
-  deliveredIds: string[]
-  deliveredFields: string[][]
-}
+const LEXICAL_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee01'
+const BELOW_FLOOR_ID = 'ffffffff-ffff-4fff-8fff-fffffffffff01'
+const EXCLUDE_RESURRECT_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee99'
 
 function withEmbedding(item: MemoryItem, embedding: number[]): MemoryItem {
   return {
@@ -154,30 +144,34 @@ function buildProdScalePool(queryVector: number[]): {
   items: MemoryItem[]
   expectedIds: string[]
   expectedCos: Map<string, number>
+  songIds: string[]
+  lexicalId: string
 } {
+  // 纠错轮5：期望 cos 0.44–0.48（VM 实测量级）；词面强佐证非期望 cos≈0.39
   const expected = [
     {
       id: 'dddddddd-dddd-4ddd-8ddd-ddddddddd901',
       title: 'CSS overscroll-behavior',
       url: 'https://developer.mozilla.org/en-US/docs/Web/CSS/overscroll-behavior',
-      cos: 0.393
+      cos: 0.469
     },
     {
       id: 'dddddddd-dddd-4ddd-8ddd-ddddddddd902',
       title: 'Ant Design - Components - Tabs',
       url: 'https://ant.design/components/tabs',
-      cos: 0.395
+      cos: 0.445
     },
     {
       id: 'dddddddd-dddd-4ddd-8ddd-ddddddddd903',
       title: 'CSS anchor positioning',
       url: 'https://developer.chrome.com/blog/anchor-positioning-api',
-      cos: 0.429
+      cos: 0.476
     }
   ]
   for (const row of expected) {
     expect(row.cos).toBeLessThan(HYBRID_STRONG_SEMANTIC_MIN_COSINE)
-    expect(row.cos).toBeGreaterThanOrEqual(ASCEND_RELATIVE_SEMANTIC_MIN_COSINE)
+    expect(row.cos).toBeGreaterThanOrEqual(0.44)
+    expect(row.cos).toBeLessThanOrEqual(0.48)
   }
   const expectedItems = expected.map(row => {
     const item = bookmark({
@@ -192,8 +186,27 @@ function buildProdScalePool(queryVector: number[]): {
     return item
   })
 
+  // 1 条词面强佐证非期望：标题含 framework，cos≈0.39（低于期望、可过相对下限）
+  const lexicalItem = bookmark({
+    id: LEXICAL_ID,
+    title: 'Lyric creation framework notes',
+    url: 'https://example.org/lyric-creation-framework',
+    tags: ['bookmark'],
+    embedding: makeVectorAtCosine(queryVector, 0.394, 'lexical-fw')
+  })
+  expect(memoryItemMatchesObjectTypeForHardGate(lexicalItem, 'article')).toBe(true)
+
+  const belowFloor = bookmark({
+    id: BELOW_FLOOR_ID,
+    title: 'Quiet article below floor',
+    url: 'https://notes.example.org/below-floor',
+    tags: ['bookmark'],
+    embedding: makeVectorAtCosine(queryVector, 0.2, 'below-floor')
+  })
+
   const distractors: MemoryItem[] = []
-  for (let i = 0; i < 30; i++) {
+  const songIds: string[] = []
+  for (let i = 0; i < 28; i++) {
     distractors.push(
       bookmark({
         id: `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaab${String(i).padStart(3, '0')}`,
@@ -205,9 +218,11 @@ function buildProdScalePool(queryVector: number[]): {
     )
   }
   for (let i = 0; i < 20; i++) {
+    const id = `bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbb${String(i).padStart(3, '0')}`
+    songIds.push(id)
     distractors.push(
       bookmark({
-        id: `bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbb${String(i).padStart(3, '0')}`,
+        id,
         title: `Unrelated high-cos song ${i}`,
         url: `https://music.example.org/track-${i}`,
         tags: ['song'],
@@ -226,159 +241,135 @@ function buildProdScalePool(queryVector: number[]): {
       })
     )
   }
-  const items = [...expectedItems, ...distractors]
+  const items = [...expectedItems, lexicalItem, belowFloor, ...distractors]
   expect(items.length).toBeGreaterThanOrEqual(60)
+  expect(ASCEND_RELATIVE_BACKFILL_LIMIT).toBe(ASCEND_RELATIVE_SEMANTIC_DELIVERY_LIMIT * 2)
   return {
     items,
     expectedIds: expected.map(row => row.id),
-    expectedCos: new Map(expected.map(row => [row.id, row.cos]))
+    expectedCos: new Map(expected.map(row => [row.id, row.cos])),
+    songIds,
+    lexicalId: LEXICAL_ID
   }
 }
 
-function deriveGateProbe(input: {
-  label: string
-  collapsed: RecallMatch[]
-  options: Parameters<typeof buildRecallResultMod.buildRecallResult>[2]
-  result: RecallResult
-  expectedIds: string[]
-}): GateProbe {
-  const options = input.options ?? {}
-  const objectTypes = options.objectTypes
-  const matchesObjectType = options.matchesObjectType
-  const matchesObjectTypeForHardGate = options.matchesObjectTypeForHardGate
-  const ascendWiden = options.ascendWiden === true
-  const hasAscendCarrierMatchers = Boolean(matchesObjectType || matchesObjectTypeForHardGate)
-  const ascendCarrierTypes =
-    ascendWiden && objectTypes && objectTypes.length > 0 && hasAscendCarrierMatchers
-      ? [...objectTypes]
-      : undefined
-  const contentTerms = options.contentTerms ?? []
-  const bridgeTerms = options.bridgeTerms ?? []
-  const hasCorroborationTerms = contentTerms.length > 0 || bridgeTerms.length > 0
-  const similarityById = options.semanticSimilarityById
-  const collapsedIds = new Set(input.collapsed.map(m => m.item.id))
-  const deliveredMatches = [
-    ...(input.result.topPick ? [input.result.topPick] : []),
-    ...input.result.alsoPossible
+function deliveredIds(result: RecallResult): string[] {
+  return [
+    ...(result.topPick ? [result.topPick.item.id] : []),
+    ...result.alsoPossible.map(m => m.item.id)
   ]
-  const delivered = deliveredMatches.map(m => m.item.id)
-  return {
-    label: input.label,
-    ascendWiden,
-    ascendCarrierTypes,
-    hasCorroborationTerms,
-    allowPureSemanticDelivery: options.allowPureSemanticDelivery === true,
-    similarityByIdSize: similarityById?.size ?? 0,
-    expectedInCollapsed: input.expectedIds.every(id => collapsedIds.has(id)),
-    collapsedSize: input.collapsed.length,
-    outcome: input.result.outcome,
-    deliveredExpected: input.expectedIds.some(id => delivered.includes(id)),
-    deliveredIds: delivered.slice(0, 8),
-    deliveredFields: deliveredMatches.slice(0, 8).map(m => [...m.matchedFields])
-  }
 }
 
-describe('fuseHybridMatches · 纠错轮4 生产形态升维', () => {
+describe('fuseHybridMatches · 纠错轮5 生产形态升维（裁决回落）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     getWorkerApiAccessTokenMock.mockResolvedValue('tok-j6-ascend-prod')
     getClueLlmCompleterMock.mockReturnValue(async () => ({ reply: 'ok', chips: [] }))
   })
 
-  it('门控真值表 + 修复后出卡（全量级池 / LLM parsed / 真实 cos / fuse 全链）', async () => {
-    const queryVector = makeSeedUnitVector('j6-ascend-prod-query', DIM)
-    const { items, expectedIds, expectedCos } = buildProdScalePool(queryVector)
+  it('B：词面 groups 非空 + 裁决判空 → 修复前诚实空；回落后期望出卡', async () => {
+    const queryVector = makeSeedUnitVector('j6-ascend-prod-c5', DIM)
+    const { items, expectedIds, songIds, lexicalId } = buildProdScalePool(queryVector)
+    expect(HYBRID_SEMANTIC_NEIGHBOR_LIMIT).toBeGreaterThan(0)
 
-    // 修复前门控依据：期望 cos 名次被 ≥30 个更高 cos 干扰挤出语义 Top-K
-    const higherCosCount = items.filter(item => {
-      if (expectedIds.includes(item.id)) return false
-      const emb = item.clues.embedding
-      if (!emb) return false
-      // 干扰项构造 cos≥0.45 > 期望最高 0.429
-      return !expectedIds.includes(item.id)
-    }).length
-    expect(higherCosCount).toBeGreaterThan(HYBRID_SEMANTIC_NEIGHBOR_LIMIT)
-    for (const cos of expectedCos.values()) {
-      expect(cos).toBeLessThan(0.45)
+    const parsed = llmAscendParsed('article')
+    expect(parsed.dialogOperators).toContain('ascend_widen')
+
+    const fused = await fuseHybridMatches({
+      displayClue: ASCEND_CLUE,
+      pairClue: ASCEND_CLUE,
+      items,
+      filterClue: buildFilterClueFromParsed(parsed),
+      parsed,
+      clueEmbeddingText: 'frontend framework docs',
+      queryVector,
+      trace: createRecallFlowTrace('RecallFlow'),
+      nowMs: NOW_MS
+    })
+    expect(fused).not.toBeNull()
+    const a0 = fused!.result
+    const fallback = fused!.ascendRelativeFallback
+    expect(fallback).not.toBeNull()
+    expect(fallback!.outcome).toBe('need_a_clue')
+    expect(fallback!.topPick).toBeNull()
+    expect(expectedIds.some(id => deliveredIds(fallback!).includes(id))).toBe(true)
+    expect(fallback!.alsoPossible.length).toBeLessThanOrEqual(
+      ASCEND_RELATIVE_SEMANTIC_DELIVERY_LIMIT
+    )
+    expect(fallback!.alsoPossible.every(m => m.matchedFields.includes('embedding'))).toBe(true)
+
+    // 生产形态：词面强佐证使 groups 非空 → a0 常为 top_pick / 非空邻域（相对路径未独占交付）
+    const a0Ids = deliveredIds(a0)
+    expect(a0Ids.length).toBeGreaterThan(0)
+
+    // 裁决判空（verdict=none）→ 修复前诚实空（实测）
+    const pool: RecallMatch[] = [...(a0.topPick ? [a0.topPick] : []), ...a0.alsoPossible]
+    const emptied = applyLlmAdjudicationToResult(a0, pool, {
+      mode: 'topic',
+      verdict: 'none',
+      verdictConsistent: true,
+      candidates: pool.map(match => ({
+        id: match.item.id,
+        judgment: 'unrelated' as const,
+        reason: 'not the intended docs'
+      }))
+    })
+    expect(emptied.outcome).toBe('no_match')
+    expect(deliveredIds(emptied)).toHaveLength(0)
+
+    // 非 ascend 不得回落
+    const noAscendRecover = applyAscendRelativeFallbackAfterAdjudicate(emptied, fallback, {
+      ascendWiden: false
+    })
+    expect(noAscendRecover.outcome).toBe('no_match')
+
+    // 回落后出卡
+    const recovered = applyAscendRelativeFallbackAfterAdjudicate(emptied, fallback, {
+      ascendWiden: true
+    })
+    expect(recovered.outcome).toBe('need_a_clue')
+    expect(recovered.topPick).toBeNull()
+    const recoveredIds = deliveredIds(recovered)
+    expect(expectedIds.some(id => recoveredIds.includes(id))).toBe(true)
+    expect(recoveredIds.length).toBeLessThanOrEqual(ASCEND_RELATIVE_SEMANTIC_DELIVERY_LIMIT)
+    // 负例：高 cos 非载体 song id 不得出现
+    for (const songId of songIds) {
+      expect(recoveredIds.includes(songId), songId).toBe(false)
     }
-
-    const probes: GateProbe[] = []
-    const cells: Array<{
-      label: string
-      objectTypes: 'article' | 'empty'
-      completer: boolean
-    }> = [
-      { label: 'article+completer', objectTypes: 'article', completer: true },
-      { label: 'article+noCompleter', objectTypes: 'article', completer: false },
-      { label: 'emptyTypes+completer', objectTypes: 'empty', completer: true },
-      { label: 'emptyTypes+noCompleter', objectTypes: 'empty', completer: false }
-    ]
-
-    for (const cell of cells) {
-      getClueLlmCompleterMock.mockReturnValue(
-        cell.completer ? async () => ({ reply: 'ok', chips: [] }) : null
-      )
-      const parsed = llmAscendParsed(cell.objectTypes)
-      expect(parsed.dialogOperators).toContain('ascend_widen')
-
-      const spy = vi.spyOn(buildRecallResultMod, 'buildRecallResult')
-      const fused = await fuseHybridMatches({
-        displayClue: ASCEND_CLUE,
-        pairClue: ASCEND_CLUE,
-        items,
-        filterClue: buildFilterClueFromParsed(parsed),
-        parsed,
-        clueEmbeddingText: 'frontend framework docs',
-        queryVector,
-        trace: createRecallFlowTrace('RecallFlow'),
-        nowMs: NOW_MS
-      })
-      expect(fused).not.toBeNull()
-      const lastCall = spy.mock.calls.at(-1)
-      expect(lastCall).toBeTruthy()
-      const probe = deriveGateProbe({
-        label: cell.label,
-        collapsed: lastCall![1] as RecallMatch[],
-        options: lastCall![2] as Parameters<typeof buildRecallResultMod.buildRecallResult>[2],
-        result: fused!.result,
-        expectedIds
-      })
-      probes.push(probe)
-      spy.mockRestore()
-
-      // 修复后：全部门控可开 + 期望进 collapsed + 出卡
-      expect(probe.ascendWiden, cell.label).toBe(true)
-      expect(probe.ascendCarrierTypes, cell.label).toEqual(['article'])
-      expect(probe.hasCorroborationTerms, cell.label).toBe(true)
-      expect(probe.similarityByIdSize, cell.label).toBeGreaterThan(0)
-      expect(probe.expectedInCollapsed, cell.label).toBe(true)
-      expect(probe.outcome, cell.label).toBe('need_a_clue')
-      expect(fused!.result.topPick, cell.label).toBeNull()
-      expect(probe.deliveredExpected, cell.label).toBe(true)
-      expect(probe.deliveredIds.length, cell.label).toBeLessThanOrEqual(
-        ASCEND_RELATIVE_SEMANTIC_DELIVERY_LIMIT
-      )
-      expect(
-        probe.deliveredFields.every(fields => fields.includes('embedding')),
-        cell.label
-      ).toBe(true)
-      // 相对路径不锁 completer
-      if (!cell.completer) {
-        expect(probe.allowPureSemanticDelivery, cell.label).toBe(false)
-        expect(probe.deliveredExpected, cell.label).toBe(true)
-      }
+    // 低于下限载体不出
+    expect(recoveredIds.includes(BELOW_FLOOR_ID)).toBe(false)
+    // 词面非期望可在相对池按 cos 名次出现，但不得升 top_pick
+    expect(recovered.topPick).toBeNull()
+    if (recoveredIds.includes(lexicalId)) {
+      const lex = recovered.alsoPossible.find(m => m.item.id === lexicalId)
+      expect(lex?.matchedFields).toEqual(['embedding'])
     }
-
-    expect(probes).toHaveLength(4)
   })
 
-  it('负例：无 ascend 同池不出；非载体高 cos 不出；D 组 expect_empty 不污染', async () => {
-    const queryVector = makeSeedUnitVector('j6-ascend-prod-neg', DIM)
+  it('emptyTypes + completer 缺席：回落仍可达；负例 D / 无 ascend', async () => {
+    const queryVector = makeSeedUnitVector('j6-ascend-prod-c5b', DIM)
     const { items, expectedIds } = buildProdScalePool(queryVector)
+    getClueLlmCompleterMock.mockReturnValue(null)
 
-    getClueLlmCompleterMock.mockReturnValue(async () => ({ reply: 'ok', chips: [] }))
+    const parsed = llmAscendParsed('empty')
+    expect(parsed.dialogOperators).toContain('ascend_widen')
+    const fused = await fuseHybridMatches({
+      displayClue: ASCEND_CLUE,
+      pairClue: ASCEND_CLUE,
+      items,
+      filterClue: buildFilterClueFromParsed(parsed),
+      parsed,
+      clueEmbeddingText: 'frontend framework docs',
+      queryVector,
+      trace: createRecallFlowTrace('RecallFlow'),
+      nowMs: NOW_MS
+    })
+    expect(fused?.ascendRelativeFallback).not.toBeNull()
+    expect(expectedIds.some(id => deliveredIds(fused!.ascendRelativeFallback!).includes(id))).toBe(
+      true
+    )
 
-    // 无 ascend：精确线索
+    // 无 ascend
     const noAscendClue = 'React concurrent rendering docs'
     let noAscendParsed = mapLlmProposalToParsedClue(
       noAscendClue,
@@ -404,11 +395,8 @@ describe('fuseHybridMatches · 纠错轮4 生产形态升维', () => {
       trace: createRecallFlowTrace('RecallFlow'),
       nowMs: NOW_MS
     })
-    const noAscendIds = [
-      ...(noAscendFused?.result.topPick ? [noAscendFused.result.topPick.item.id] : []),
-      ...((noAscendFused?.result.alsoPossible ?? []).map(m => m.item.id) ?? [])
-    ]
-    expect(expectedIds.some(id => noAscendIds.includes(id))).toBe(false)
+    expect(noAscendFused?.ascendRelativeFallback ?? null).toBeNull()
+    expect(expectedIds.some(id => deliveredIds(noAscendFused!.result).includes(id))).toBe(false)
 
     // D 组 expect_empty
     const dClue = 'quantum chromodynamics lattice notes'
@@ -436,10 +424,40 @@ describe('fuseHybridMatches · 纠错轮4 生产形态升维', () => {
       trace: createRecallFlowTrace('RecallFlow'),
       nowMs: NOW_MS
     })
-    const dIds = [
-      ...(dFused?.result.topPick ? [dFused.result.topPick.item.id] : []),
-      ...((dFused?.result.alsoPossible ?? []).map(m => m.item.id) ?? [])
-    ]
-    expect(expectedIds.some(id => dIds.includes(id))).toBe(false)
+    expect(dFused?.ascendRelativeFallback ?? null).toBeNull()
+    expect(deliveredIds(dFused!.result).some(id => expectedIds.includes(id))).toBe(false)
+  })
+
+  it('硬滤：excludeContentTerms 条目经回填不复活', async () => {
+    const queryVector = makeSeedUnitVector('j6-ascend-prod-c5-ex', DIM)
+    const { items, expectedIds } = buildProdScalePool(queryVector)
+    const excluded = bookmark({
+      id: EXCLUDE_RESURRECT_ID,
+      title: 'Forbidden framework article reserved',
+      url: 'https://exclude.example.org/forbidden-framework',
+      tags: ['bookmark'],
+      embedding: makeVectorAtCosine(queryVector, 0.47, 'exclude-fw')
+    })
+    // 保证硬过 article，且词面可被 exclude 命中
+    expect(memoryItemMatchesObjectTypeForHardGate(excluded, 'article')).toBe(true)
+
+    const parsed = {
+      ...llmAscendParsed('article'),
+      excludeContentTerms: ['forbidden']
+    }
+    const fused = await fuseHybridMatches({
+      displayClue: ASCEND_CLUE,
+      pairClue: ASCEND_CLUE,
+      items: [...items, excluded],
+      filterClue: buildFilterClueFromParsed(parsed),
+      parsed,
+      clueEmbeddingText: 'frontend framework docs',
+      queryVector,
+      trace: createRecallFlowTrace('RecallFlow'),
+      nowMs: NOW_MS
+    })
+    const fallbackIds = deliveredIds(fused!.ascendRelativeFallback!)
+    expect(fallbackIds.includes(EXCLUDE_RESURRECT_ID)).toBe(false)
+    expect(expectedIds.some(id => fallbackIds.includes(id))).toBe(true)
   })
 })

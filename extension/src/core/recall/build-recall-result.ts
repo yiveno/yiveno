@@ -508,6 +508,128 @@ export function applyFirstScreenDiversityRerank(
   return [...firstScreen, ...remainingOverflow]
 }
 
+export type AscendRelativeDeliveryOptions = {
+  contentTerms?: readonly string[]
+  bridgeTerms?: readonly string[]
+  objectTypes?: readonly RecallObjectType[]
+  matchesObjectType?: (item: MemoryItem, objectType: RecallObjectType) => boolean
+  matchesObjectTypeForHardGate?: (item: MemoryItem, objectType: RecallObjectType) => boolean
+  semanticSimilarityById?: ReadonlyMap<string, number>
+  ascendWiden?: boolean
+  ascendRelativeMinCosine?: number
+  ascendRelativeDeliveryLimit?: number
+  topic?: TopicDescriptor
+}
+
+/**
+ * 升维相对排序交付（纠错轮3–5）：载体池按 cos 有界；仅 embedding 解释；永不 top_pick。
+ * 供 groups 空路径与裁决判空回落共用。
+ */
+export function buildAscendRelativeDeliveryResult(
+  clue: string,
+  collapsedGroups: RecallMatch[],
+  options?: AscendRelativeDeliveryOptions
+): RecallResult | null {
+  const ascendWiden = options?.ascendWiden === true
+  const objectTypes = options?.objectTypes
+  const matchesObjectType = options?.matchesObjectType
+  const matchesObjectTypeForHardGate = options?.matchesObjectTypeForHardGate
+  const hasAscendCarrierMatchers = Boolean(matchesObjectType || matchesObjectTypeForHardGate)
+  const ascendCarrierTypes =
+    ascendWiden && objectTypes && objectTypes.length > 0 && hasAscendCarrierMatchers
+      ? objectTypes
+      : undefined
+  const contentTerms = options?.contentTerms ?? []
+  const bridgeTerms = options?.bridgeTerms ?? []
+  const hasCorroborationTerms = contentTerms.length > 0 || bridgeTerms.length > 0
+  const similarityById = options?.semanticSimilarityById
+  if (
+    !ascendWiden ||
+    !ascendCarrierTypes ||
+    !hasCorroborationTerms ||
+    !similarityById ||
+    similarityById.size === 0
+  ) {
+    return null
+  }
+  const itemMatchesAscendCarrier = (item: MemoryItem, type: RecallObjectType): boolean =>
+    Boolean(matchesObjectType?.(item, type) || matchesObjectTypeForHardGate?.(item, type))
+  const relativeFloor = options?.ascendRelativeMinCosine ?? ASCEND_RELATIVE_SEMANTIC_MIN_COSINE
+  const relativeLimit =
+    options?.ascendRelativeDeliveryLimit ?? ASCEND_RELATIVE_SEMANTIC_DELIVERY_LIMIT
+  const relativeCandidates = collapsedGroups
+    .filter(match => {
+      if (!ascendCarrierTypes.some(type => itemMatchesAscendCarrier(match.item, type))) {
+        return false
+      }
+      const similarity = similarityById.get(match.item.id) ?? 0
+      return Number.isFinite(similarity) && similarity >= relativeFloor
+    })
+    .toSorted((left, right) => {
+      const leftCos = similarityById.get(left.item.id) ?? 0
+      const rightCos = similarityById.get(right.item.id) ?? 0
+      if (rightCos !== leftCos) {
+        return rightCos - leftCos
+      }
+      return right.item.updatedAt.localeCompare(left.item.updatedAt)
+    })
+    .slice(0, Math.max(0, relativeLimit))
+  if (relativeCandidates.length === 0) {
+    return null
+  }
+  const topic = options?.topic
+  const pool = buildRankedRecallPool(relativeCandidates, {
+    withTopConflictFilter: false,
+    clue
+  }).map(match => ({
+    ...match,
+    matchedFields: ['embedding'] as string[]
+  }))
+  return {
+    outcome: 'need_a_clue',
+    topPick: null,
+    alsoPossible: pool,
+    totalRankedCount: pool.length,
+    clue,
+    ...(topic ? { topic } : {})
+  }
+}
+
+/**
+ * 纠错轮5（B）：裁决把 top_pick/邻域判空 → no_match 后，仅 ascend + 相对池非空时回落相对交付。
+ * 非 ascend 不得借此放宽；回落仍 need_a_clue / 有界 / 永不 top_pick。
+ */
+export function applyAscendRelativeFallbackAfterAdjudicate(
+  result: RecallResult,
+  fallback: RecallResult | null | undefined,
+  options: { ascendWiden: boolean }
+): RecallResult {
+  if (!options.ascendWiden || !fallback) {
+    return result
+  }
+  if (result.outcome !== 'no_match') {
+    return result
+  }
+  if (fallback.outcome !== 'need_a_clue' || fallback.alsoPossible.length === 0) {
+    return result
+  }
+  // 回落邻域不沿用裁决弃答 emptyKind / evidenceReason
+  const {
+    emptyKind: _emptyKind,
+    relatedGuess: _relatedGuess,
+    adjudicationEvidenceReason: _reason,
+    ...rest
+  } = fallback
+  void _emptyKind
+  void _relatedGuess
+  void _reason
+  return {
+    ...rest,
+    topPick: null,
+    relatedGuess: null
+  }
+}
+
 /**
  * 从已折叠组构建排序池（≤ {@link RECALL_RESULT_MAX_VISIBLE_DOM}）。
  * - withTopConflictFilter：相对头名做同键互斥（top_pick 路径）
@@ -896,55 +1018,28 @@ export function buildRecallResult(
       }
     }
     /**
-     * J6 纠错轮3/4：升维相对排序交付（不改全局 0.60/0.48）。
-     * 载体池内按 cos 名次有界交付；仅 embedding 解释（禁宣称主题命中）；无载体或全低于下限 → 诚实空。
-     * 纠错轮4：相对路径不依赖 completer（用户显式升维 + need_a_clue + 有界 + 永不 top_pick）。
+     * J6 纠错轮3/4/5：升维相对排序交付（不改全局 0.60/0.48）。
+     * groups 空时直接相对交付；groups 非空被裁决判空时由
+     * {@link applyAscendRelativeFallbackAfterAdjudicate} 回落同一构建。
      */
-    if (
-      ascendWiden &&
-      Boolean(ascendCarrierTypes) &&
-      hasCorroborationTerms &&
-      similarityById &&
-      similarityById.size > 0
-    ) {
-      const relativeFloor = options?.ascendRelativeMinCosine ?? ASCEND_RELATIVE_SEMANTIC_MIN_COSINE
-      const relativeLimit =
-        options?.ascendRelativeDeliveryLimit ?? ASCEND_RELATIVE_SEMANTIC_DELIVERY_LIMIT
-      const relativeCandidates = collapsedGroups
-        .filter(match => {
-          if (!ascendCarrierTypes!.some(type => itemMatchesAscendCarrier(match.item, type))) {
-            return false
-          }
-          const similarity = similarityById.get(match.item.id) ?? 0
-          return Number.isFinite(similarity) && similarity >= relativeFloor
-        })
-        .toSorted((left, right) => {
-          const leftCos = similarityById.get(left.item.id) ?? 0
-          const rightCos = similarityById.get(right.item.id) ?? 0
-          if (rightCos !== leftCos) {
-            return rightCos - leftCos
-          }
-          return right.item.updatedAt.localeCompare(left.item.updatedAt)
-        })
-        .slice(0, Math.max(0, relativeLimit))
-      if (relativeCandidates.length > 0) {
-        const pool = buildRankedRecallPool(relativeCandidates, {
-          withTopConflictFilter: false,
-          clue
-        }).map(match => ({
-          ...match,
-          // 仅 embedding：解释走「相关含义」，不得写主题词面对上
-          matchedFields: ['embedding']
-        }))
-        return {
-          outcome: 'need_a_clue',
-          topPick: null,
-          alsoPossible: pool,
-          totalRankedCount: pool.length,
-          clue,
-          ...(topic ? { topic } : {})
-        }
-      }
+    const relativeDelivery = buildAscendRelativeDeliveryResult(clue, collapsedGroups, {
+      ...(contentTerms && contentTerms.length > 0 ? { contentTerms } : {}),
+      ...(bridgeTerms && bridgeTerms.length > 0 ? { bridgeTerms } : {}),
+      ...(objectTypes ? { objectTypes } : {}),
+      ...(matchesObjectType ? { matchesObjectType } : {}),
+      ...(matchesObjectTypeForHardGate ? { matchesObjectTypeForHardGate } : {}),
+      ...(similarityById ? { semanticSimilarityById: similarityById } : {}),
+      ascendWiden,
+      ...(options?.ascendRelativeMinCosine !== undefined
+        ? { ascendRelativeMinCosine: options.ascendRelativeMinCosine }
+        : {}),
+      ...(options?.ascendRelativeDeliveryLimit !== undefined
+        ? { ascendRelativeDeliveryLimit: options.ascendRelativeDeliveryLimit }
+        : {}),
+      ...(topic ? { topic } : {})
+    })
+    if (relativeDelivery) {
+      return relativeDelivery
     }
     return emptyRecallResult(clue, topic)
   }
