@@ -136,6 +136,18 @@ export const ConditionCertaintySchema = z.enum([
 export type ConditionCertainty = z.infer<typeof ConditionCertaintySchema>
 
 /**
+ * 对话算子（规则表面检测；与 preferenceOperator 分计）。
+ * - ascend_widen：升维/放宽（都行 / 也行 / doesn't matter）
+ * - hedge_type_substitute：对冲类型替代（好像是电影来着）
+ */
+export const RecallDialogOperatorSchema = z.enum([
+  'ascend_widen', // 升维 / 放宽
+  'hedge_type_substitute' // 对冲类型替代
+])
+
+export type RecallDialogOperator = z.infer<typeof RecallDialogOperatorSchema>
+
+/**
  * 各槽位表达确定度（LLM 抽取；缺失默认 neutral）。
  * behaviorHints / noteHint 不抽（非用户陈述条件）。
  */
@@ -252,6 +264,11 @@ export const ParsedRecallClueSchema = z.object({
    * 偏好目标；有 preferenceOperator 时通常有值；缺省按 site。
    */
   preferenceTarget: PreferenceTargetSchema.optional(),
+  /**
+   * 对话算子（升维/放宽 / 对冲类型替代）；缺省 = 无算子。
+   * 规则表面检测；残片不得进 contentTerms（见 recall-dialog-operators）。
+   */
+  dialogOperators: z.array(RecallDialogOperatorSchema).optional(),
   /** true = 线索指向附注（MemoryItem.clues.note） */
   noteHint: z.boolean().optional(),
   /** 剥掉时间/类型/行为/附注指向词与填充词后的检索词。 */

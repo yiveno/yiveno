@@ -17,6 +17,12 @@ import {
 } from '@/core/recall/hedged-soft-gate'
 import { normalizeRecallText } from '@/core/recall/keyword-filter'
 import {
+  applyDialogOperators,
+  clueHasAscendWidenOperator,
+  maskDialogOperatorSurfaces,
+  stripDialogOperatorSurfacesFromContentTerms
+} from '@/core/recall/recall-dialog-operators'
+import {
   clueHasObjectTypeFormUncertainty,
   dropMisleadingNoteContentTerm,
   shouldSuppressLexiconTimeBindingForStatusFraming
@@ -385,10 +391,15 @@ export function extractContentTermsAfterCluePeel(text: string): string[] {
   if (!normalized.trim()) {
     return []
   }
-  // 顺序对齐规则路径：先类型占位，再 filler / 状态，再抽词 + 框前缀
+  // 顺序对齐规则路径：类型 → filler → 算子 → 状态 → 抽词 + 框前缀
   return normalizeRulesContentTerms(
-    extractContentTerms(
-      maskStatusEmotionSurfaces(maskFillerSurfaces(maskObjectTypeSurfaces(normalized)))
+    stripDialogOperatorSurfacesFromContentTerms(
+      extractContentTerms(
+        maskStatusEmotionSurfaces(
+          maskDialogOperatorSurfaces(maskFillerSurfaces(maskObjectTypeSurfaces(normalized)))
+        )
+      ),
+      { stripAscendFragments: clueHasAscendWidenOperator(text) }
     )
   )
 }
@@ -590,12 +601,17 @@ export function parseRecallClue(
     ...noteHits.spans
   ]
 
-  // filler → 对冲词面 → 状态/情绪：抽 contentTerms 前盖掉，避免「好像/maybe」误触佐证
+  // filler → 算子/话语 → 对冲 → 状态/情绪：抽 contentTerms 前盖掉，避免算子残片误触佐证
   const residue = maskStatusEmotionSurfaces(
-    maskHedgeSurfaces(maskFillerSurfaces(maskSpans(normalized, allSpans)))
+    maskHedgeSurfaces(
+      maskDialogOperatorSurfaces(maskFillerSurfaces(maskSpans(normalized, allSpans)))
+    )
   )
   const rawContentTerms = normalizeRulesContentTerms(
-    stripHedgeSurfacesFromContentTerms(extractContentTerms(residue))
+    stripDialogOperatorSurfacesFromContentTerms(
+      stripHedgeSurfacesFromContentTerms(extractContentTerms(residue)),
+      { stripAscendFragments: clueHasAscendWidenOperator(raw) }
+    )
   )
 
   const timeLabel = timeHits.values[0]
@@ -693,8 +709,12 @@ export function parseRecallClue(
     ...(fitContext.length > 0 ? { fitContext } : {})
   }
 
-  // 对冲词面 → certainty hedge（与 LLM 路径同账本；消费侧软门读此标记）
-  return applyRulesHedgeCertainty(raw, ParsedRecallClueSchema.parse(parsed))
+  // 对冲词面 → certainty hedge；再落对话算子（升维/坚定/对冲类型替代残片剥离）
+  return applyDialogOperators(
+    raw,
+    applyRulesHedgeCertainty(raw, ParsedRecallClueSchema.parse(parsed)),
+    null
+  )
 }
 
 /** 线索明示 bookmark(s)/bookmarked 时补上 objectType（行为长句可能先占满 span）。 */

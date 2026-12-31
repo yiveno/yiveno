@@ -781,6 +781,9 @@ export function recallMatchesByConstraintNeighborhood(
   }
 
   // Q3：同层 savedAt 近因；同分以 id tie-break
+  // I5：对冲类型有证据层排在无证据层之前（deliveryOrderTier 保序，下游不得冲毁）
+  const HEDGED_TYPE_EVIDENCE_TIER = 0
+  const HEDGED_TYPE_NO_EVIDENCE_TIER = 1
   const ranked = pool.toSorted((left, right) => {
     if (hedgedTypes.length > 0) {
       const leftType = hedgedTypes.some(type => memoryItemMatchesObjectTypeForHardGate(left, type))
@@ -817,10 +820,28 @@ export function recallMatchesByConstraintNeighborhood(
     if (range && softTimeRank && !memoryItemInTimeRange(item, range)) {
       score = Math.max(1, score - CONSTRAINT_OUT_OF_RANGE_SCORE_PENALTY)
     }
+    const hasTypeEvidence =
+      hedgedTypes.length > 0 &&
+      hedgedTypes.some(type => memoryItemMatchesObjectTypeForHardGate(item, type))
+    const firmOnly =
+      firmTypes.length > 0 &&
+      firmTypes.some(type => memoryItemMatchesObjectTypeForHardGate(item, type))
+    // 类型解释诚实：仅真实类型证据才挂 constraint_neighborhood（Fits this type）
+    const matchedFields =
+      hasTypeEvidence || firmOnly || hedgedTypes.length === 0
+        ? (['constraint_neighborhood'] as string[])
+        : ([] as string[])
     return {
       item,
       score,
-      matchedFields: ['constraint_neighborhood']
+      matchedFields,
+      ...(hedgedTypes.length > 0
+        ? {
+            deliveryOrderTier: hasTypeEvidence
+              ? HEDGED_TYPE_EVIDENCE_TIER
+              : HEDGED_TYPE_NO_EVIDENCE_TIER
+          }
+        : {})
     }
   })
 }
@@ -1178,7 +1199,13 @@ export function recallByKeywordWithParsedClue(
         })
       }
     }
+    // I5：有 deliveryOrderTier 时禁止 boost/stale 冲毁对冲类型分层序
     constraintMatches.sort((left, right) => {
+      const tierLeft = left.deliveryOrderTier
+      const tierRight = right.deliveryOrderTier
+      if (tierLeft !== undefined && tierRight !== undefined && tierLeft !== tierRight) {
+        return tierLeft - tierRight
+      }
       if (right.score !== left.score) {
         return right.score - left.score
       }

@@ -16,6 +16,7 @@ import {
   type RecallObjectType
 } from '@/core/recall/parse-recall-clue-types'
 import { resolveRecallClueConfidence } from '@/core/recall/parse-recall-clue'
+import { parsedHasAscendWiden } from '@/core/recall/recall-dialog-operators'
 import { withRecallTopic } from '@/core/recall/recall-topic'
 
 /** 「关于…的东西 / stuff about… / things about…」宽包装。 */
@@ -40,10 +41,11 @@ function primaryTypeSurface(type: RecallObjectType, clue: string): string {
 /**
  * 是否宽主题浏览请求（单主题 / 类型-only 宽包装）。
  * 有时间硬窗、排除词、多内容词或行为刚存 → 否。
+ * 显式升维算子（any X doesn't matter / X 都行）→ 去锚宽浏览（I6），不受长度/多词上限卡死。
  */
 export function isBroadThemeBrowseClue(parsed: ParsedRecallClue, clue: string): boolean {
   const trimmed = clue.trim()
-  if (!trimmed || trimmed.length > BROAD_CLUE_MAX_CHARS) {
+  if (!trimmed) {
     return false
   }
   if (parsed.timeRange || (parsed.excludeContentTerms?.length ?? 0) > 0) {
@@ -59,6 +61,13 @@ export function isBroadThemeBrowseClue(parsed: ParsedRecallClue, clue: string): 
 
   const content = (parsed.contentTerms ?? []).filter(term => !isGenericTopicTerm(term))
   const types = parsed.objectTypes ?? []
+  // I6：升维算子 → 主题词保留、类型去锚（不因算子残片触发假空）
+  if (parsedHasAscendWiden(parsed) && content.length >= 1) {
+    return true
+  }
+  if (trimmed.length > BROAD_CLUE_MAX_CHARS) {
+    return false
+  }
   const wrapper = BROAD_WRAPPER_PATTERN.test(trimmed)
 
   // 类型-only + 宽包装（「关于代码的东西」）：去锚浏览。

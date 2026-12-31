@@ -488,6 +488,7 @@ export const RECALL_CLUE_FILLER_SURFACES: string[] = [
   '我收藏的',
   '我划的',
   '我划',
+  '存的', // 「存的播客」→ 剥框留类型/主题残片
   '存过',
   '看过',
   '听过',
@@ -497,6 +498,7 @@ export const RECALL_CLUE_FILLER_SURFACES: string[] = [
   '划',
   '收藏',
   '找找',
+  '哪篇', // 「随便哪篇…都行」量词框
   // 听/找 残留动作（类型词剥后常见；勿把整句 CJK 实体当内容词）
   '来听',
   '想听',
@@ -687,6 +689,7 @@ export const RECALL_RULES_CONTENT_RESIDUAL_NOISE: string[] = [
   '不是',
   '别',
   '要',
+  '那', // 「那视频也行」类型占位后指示残留（整词；不子串）
   '现在',
   '有点',
   '真的',

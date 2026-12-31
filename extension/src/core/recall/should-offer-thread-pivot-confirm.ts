@@ -4,6 +4,11 @@
  */
 
 import { parseRecallClue } from '@/core/recall/parse-recall-clue'
+import {
+  isDialogOperatorOrDiscourseTerm,
+  parsedHasAscendWiden,
+  parsedHasHedgeTypeSubstitute
+} from '@/core/recall/recall-dialog-operators'
 
 /** 距上次提交冷却后，才允许「短句但无重叠」触发确认。 */
 export const THREAD_PIVOT_COOLDOWN_MS = 5 * 60 * 1000
@@ -74,6 +79,7 @@ function hasLiteralOverlap(clueTerms: readonly string[], anchorTerms: readonly s
 /**
  * 是否应在发送前出示 Keep refining / Start new。
  * 无锚点词、有字面重叠、或线索太像短收窄 → false。
+ * 升维/放宽 / 对冲类型替代 / 非重叠词全是算子残片 → false（I3）。
  */
 export function shouldOfferThreadPivotConfirm(input: ShouldOfferThreadPivotConfirmInput): boolean {
   const trimmed = input.clue.trim()
@@ -82,8 +88,18 @@ export function shouldOfferThreadPivotConfirm(input: ShouldOfferThreadPivotConfi
   }
 
   const parsed = parseRecallClue(trimmed)
+  if (parsedHasAscendWiden(parsed) || parsedHasHedgeTypeSubstitute(parsed)) {
+    return false
+  }
   const clueTerms = parsed.contentTerms
   if (hasLiteralOverlap(clueTerms, input.anchorTerms)) {
+    return false
+  }
+  // 非重叠词全部是算子/话语残片 → 不当新找
+  const nonOverlap = clueTerms.filter(
+    term => !input.anchorTerms.some(anchor => anchor.toLowerCase() === term.toLowerCase())
+  )
+  if (nonOverlap.length > 0 && nonOverlap.every(term => isDialogOperatorOrDiscourseTerm(term))) {
     return false
   }
 

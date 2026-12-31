@@ -13,6 +13,7 @@ import {
 import { buildFilterClueFromParsed } from '@/core/recall/orchestrate-keyword-recall'
 import { parseRecallClue } from '@/core/recall/parse-recall-clue'
 import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
+import { applyDialogOperators } from '@/core/recall/recall-dialog-operators'
 import { classifyRulesClueIntent } from '@/core/recall/understand/classify-rules-clue-intent'
 import {
   HostedCompleteError,
@@ -240,7 +241,11 @@ export async function understandRecallClue(
   // 无 completer，或强制/判定为 lexical（如纯 URL）→ 规则
   if (!options.complete || mode === 'lexical') {
     const reason = !options.complete ? 'no_llm_completer' : 'mode_lexical'
-    const rawParsed = applyRulesDialogCorrection(raw, parseRecallClue(raw, { nowMs }), priorParsed)
+    const rawParsed = applyDialogOperators(
+      raw,
+      applyRulesDialogCorrection(raw, parseRecallClue(raw, { nowMs }), priorParsed),
+      priorParsed
+    )
     const { parsed, rulesIntent, rulesIntentSignal } = applyRulesIntent(
       raw,
       rawParsed,
@@ -279,8 +284,12 @@ export async function understandRecallClue(
       ...(priorSummary ? { priorSummary } : {}),
       trace
     })
-    // I1：LLM 成功仍走确定性纠正兜底（提案漏 exclude / 仍带旧类型时以规则为准）
-    const parsed = applyRulesDialogCorrection(raw, llmParsed, priorParsed)
+    // I1：LLM 成功仍走确定性纠正兜底；再落对话算子（升维/对冲类型替代）
+    const parsed = applyDialogOperators(
+      raw,
+      applyRulesDialogCorrection(raw, llmParsed, priorParsed),
+      priorParsed
+    )
     const filterClue = buildFilterClueFromParsed(parsed)
     trace('info', '理解层：LLM 成功', {
       source: 'llm',
@@ -297,7 +306,11 @@ export async function understandRecallClue(
       filterClue
     }
   } catch (error) {
-    const rawParsed = applyRulesDialogCorrection(raw, parseRecallClue(raw, { nowMs }), priorParsed)
+    const rawParsed = applyDialogOperators(
+      raw,
+      applyRulesDialogCorrection(raw, parseRecallClue(raw, { nowMs }), priorParsed),
+      priorParsed
+    )
     const { parsed, rulesIntent, rulesIntentSignal } = applyRulesIntent(
       raw,
       rawParsed,

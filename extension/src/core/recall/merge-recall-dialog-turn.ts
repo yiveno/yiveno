@@ -29,8 +29,16 @@ import {
   type PreferenceOperator,
   type PreferenceTarget,
   type RecallBehaviorHint,
+  type RecallDialogOperator,
   type RecallObjectType
 } from '@/core/recall/parse-recall-clue-types'
+import {
+  applyDialogOperators,
+  clueHasDiscourseMarker,
+  contentTermsForAscendWidenMerge,
+  parsedHasAscendWiden,
+  parsedHasHedgeTypeSubstitute
+} from '@/core/recall/recall-dialog-operators'
 
 /** 主题明显切换：本轮实质内容词与 prior 无重叠时，不强行并入旧线索。 */
 export function isClearTopicSwitch(
@@ -40,6 +48,10 @@ export function isClearTopicSwitch(
 ): boolean {
   // 纠正信号豁免：exclude 命中 prior 正词 / 纠正句式 → 不清 accumulated
   if (hasDialogCorrectionSignal(accumulated, current, currentUtterance)) {
+    return false
+  }
+  // 升维/放宽 / 对冲类型替代：放宽或软替代，不当换题清线程
+  if (parsedHasAscendWiden(current) || parsedHasHedgeTypeSubstitute(current)) {
     return false
   }
   const currentTerms = current.contentTerms
@@ -254,14 +266,39 @@ export function mergeParsedRecallClues(
 
   // 主题明显切换：本轮内容词替换 prior，不强行并入旧线索（纠正豁免见 isClearTopicSwitch）
   const topicSwitch = isClearTopicSwitch(accumulated, current, current.raw)
+  const ascendWiden = parsedHasAscendWiden(current) || parsedHasHedgeTypeSubstitute(current)
+  // 话语收窄（想起来了，CSS 的）：本轮实质词替换 prior 宽主题，不并集粘连
+  const discourseNarrow =
+    clueHasDiscourseMarker(current.raw) &&
+    current.contentTerms.length > 0 &&
+    !ascendWiden &&
+    !topicSwitch
   const contentTermsMerged = (
-    topicSwitch
+    topicSwitch || discourseNarrow
       ? [...current.contentTerms]
-      : unionUniqueStrings(accumulated.contentTerms, current.contentTerms)
+      : ascendWiden
+        ? contentTermsForAscendWidenMerge(accumulated, current)
+        : unionUniqueStrings(accumulated.contentTerms, current.contentTerms)
   ).filter(term => {
     const normalized = normalizeRecallText(term)
     return !normalized || !dropPositiveForTurnExclude.has(normalized)
   })
+  // 对话算子：本轮有则并入；升维/对冲替代轮保留本轮算子
+  const dialogOperators: RecallDialogOperator[] | undefined = (() => {
+    const merged = new Set<RecallDialogOperator>([
+      ...(accumulated.dialogOperators ?? []),
+      ...(current.dialogOperators ?? [])
+    ])
+    if (ascendWiden) {
+      // 放宽后 prior 升维标记可清，只留本轮仍有效的算子
+      return current.dialogOperators && current.dialogOperators.length > 0
+        ? [...current.dialogOperators]
+        : merged.size > 0
+          ? [...merged]
+          : undefined
+    }
+    return merged.size > 0 ? [...merged] : undefined
+  })()
   const excludeMerged = unionUniqueStrings(
     accumulated.excludeContentTerms ?? [],
     current.excludeContentTerms ?? []
@@ -371,6 +408,7 @@ export function mergeParsedRecallClues(
     ...(behaviorHints ? { behaviorHints } : {}),
     ...(preferenceOperator ? { preferenceOperator } : {}),
     ...(preferenceTarget ? { preferenceTarget } : {}),
+    ...(dialogOperators && dialogOperators.length > 0 ? { dialogOperators } : {}),
     ...(noteHint ? { noteHint } : {}),
     ...(excludeContentTerms.length > 0 ? { excludeContentTerms } : {}),
     ...(excludeObjectTypes.length > 0 ? { excludeObjectTypes } : {}),
@@ -388,18 +426,24 @@ export function mergeRecallDialogTurn(
   const currentUtterance = input.currentUtterance.trim()
   const effectiveRaw = buildEffectiveRecallRaw(input.priorUserUtterances, currentUtterance)
   const mergeMode: RecallDialogMergeMode = input.accumulated ? 'refine' : 'initial'
+  // 本轮再跑算子（带 prior）：对冲类型替代 / 升维残片需看 accumulated
+  const currentParsed = applyDialogOperators(
+    currentUtterance,
+    input.currentParsed,
+    input.accumulated ?? null
+  )
   const topicSwitch =
     Boolean(input.accumulated) &&
-    isClearTopicSwitch(input.accumulated!, input.currentParsed, currentUtterance)
+    isClearTopicSwitch(input.accumulated!, currentParsed, currentUtterance)
   const isCorrection =
     Boolean(input.accumulated) &&
     !topicSwitch &&
-    hasDialogCorrectionSignal(input.accumulated!, input.currentParsed, currentUtterance)
+    hasDialogCorrectionSignal(input.accumulated!, currentParsed, currentUtterance)
   // 主题切换：有效原文只用本轮，避免旧句永久污染 filter / embed
   const rawForMerge = topicSwitch ? currentUtterance : effectiveRaw
   const mergedBase = mergeParsedRecallClues(
     topicSwitch ? null : input.accumulated,
-    input.currentParsed,
+    currentParsed,
     rawForMerge
   )
   const turnIndex = input.priorUserUtterances.length
@@ -407,7 +451,7 @@ export function mergeRecallDialogTurn(
   // 主题切换：条件从本轮重算，不继承旧槽
   let conditions = mergeSessionConditions({
     existing: topicSwitch ? [] : (input.priorConditions ?? []),
-    incomingParsed: input.currentParsed,
+    incomingParsed: currentParsed,
     turnIndex: topicSwitch ? 0 : turnIndex,
     nowMs
   })
@@ -416,7 +460,7 @@ export function mergeRecallDialogTurn(
     conditions = applyDialogCorrectionToConditions({
       conditions,
       prior: input.accumulated,
-      current: input.currentParsed,
+      current: currentParsed,
       turnIndex,
       nowMs
     })
