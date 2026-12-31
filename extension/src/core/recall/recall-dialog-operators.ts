@@ -94,6 +94,76 @@ export function clueHasAscendWidenOperator(clue: string): boolean {
   return ASCEND_WIDEN_PATTERN.test(normalized)
 }
 
+/** 升维三信号判定（A4 · 不靠词表扩词）。 */
+export type AscendWidenSignal =
+  | 'explicit_marker' // ① 显式扩围（any / doesn't matter / 都行）
+  | 'hypernym_relax' // ② 类别上位 + 放宽语气
+  | 'category_replaces_instance' // ③ 类别名词替代 prior 实例
+
+export type AscendWidenAssessment = {
+  ascend: boolean
+  /** high = 显式标记；low = 仅②/③，默认当升维 */
+  confidence: 'high' | 'low'
+  signals: AscendWidenSignal[]
+}
+
+/** 类别/上位放松语气（非词表扩围；与 ASCEND_WIDEN 分计）。 */
+const HYPERNYM_RELAX_TONE_RE =
+  /\b(?:any|some|whatever|whichever)\b|之类|一类|都行|也行|无所谓|随便/i
+
+/** 类别名词表面（③ 须与 prior 实例替换同现；非整句特判）。 */
+const CATEGORY_NOUN_RE =
+  /\bframeworks?\b|\blibraries?\b|\bdocs?\b|\barticles?\b|框架|库|文档|一类|之类/i
+
+/**
+ * A4 升维定义：三信号带置信。
+ * ①显式闭集标记；②上位+放宽语气；③类别词替代 prior 实例。
+ * 低置信（仅②/③）默认当升维。禁止把无关换题误标升维。
+ */
+export function assessAscendWiden(input: {
+  clue: string
+  parsed: ParsedRecallClue
+  prior?: ParsedRecallClue | null
+}): AscendWidenAssessment {
+  const signals: AscendWidenSignal[] = []
+  const normalized = normalizeRecallText(input.clue)
+
+  if (clueHasAscendWidenOperator(input.clue)) {
+    signals.push('explicit_marker')
+  }
+
+  const content = (input.parsed.contentTerms ?? [])
+    .map(term => normalizeRecallText(term))
+    .filter(Boolean)
+  // ②：放宽语气 + 有主题词（不靠 docs 字面 alone）
+  if (content.length >= 1 && HYPERNYM_RELAX_TONE_RE.test(normalized)) {
+    signals.push('hypernym_relax')
+  }
+
+  const prior = input.prior
+  if (prior && content.length > 0 && CATEGORY_NOUN_RE.test(normalized)) {
+    const priorContent = new Set(
+      (prior.contentTerms ?? []).map(term => normalizeRecallText(term)).filter(Boolean)
+    )
+    const replacedInstance = [...priorContent].some(term => !content.includes(term))
+    const hasNewCategoryTerm = content.some(term => !priorContent.has(term))
+    // ③：须类别名词 + prior 实例被替；另须放宽语气或显式标记，防换题误升维
+    if (
+      replacedInstance &&
+      hasNewCategoryTerm &&
+      (HYPERNYM_RELAX_TONE_RE.test(normalized) || signals.includes('explicit_marker'))
+    ) {
+      signals.push('category_replaces_instance')
+    }
+  }
+
+  if (signals.length === 0) {
+    return { ascend: false, confidence: 'low', signals: [] }
+  }
+  const confidence = signals.includes('explicit_marker') ? 'high' : 'low'
+  return { ascend: true, confidence, signals }
+}
+
 /** 线索是否含话语标记（想起来了 / 来着 一类）。 */
 export function clueHasDiscourseMarker(clue: string): boolean {
   const normalized = normalizeRecallText(clue)
@@ -207,7 +277,8 @@ export function applyDialogOperators(
   parsed: ParsedRecallClue,
   prior: ParsedRecallClue | null = null
 ): ParsedRecallClue {
-  const ascendWiden = clueHasAscendWidenOperator(clue)
+  const ascendAssessment = assessAscendWiden({ clue, parsed, prior })
+  const ascendWiden = ascendAssessment.ascend
   const hedgeSubstitute = clueLooksLikeHedgeTypeSubstitute(clue, parsed)
   const firm = clueHasFirmMarker(clue)
 

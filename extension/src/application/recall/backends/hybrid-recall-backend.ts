@@ -538,6 +538,7 @@ async function finalizeKeywordResult(
       ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
       : {}),
     typeHardGateApplied: applyHardGate,
+    ...(effectiveParsed.dialogOperators?.includes('ascend_widen') ? { ascendWiden: true } : {}),
     termDocumentFrequency: keywordDeliveryDf.termDocumentFrequency,
     corpusDocumentCount: keywordDeliveryDf.corpusDocumentCount,
     ...(effectiveParsed.noteHint === true ? { noteHint: true } : {}),
@@ -1659,6 +1660,7 @@ export async function fuseHybridMatches(input: {
     semanticSimilarityById: fullCosineById,
     typeHardGateApplied: applyHardGate,
     allowPureSemanticDelivery,
+    ...(effectiveParsed.dialogOperators?.includes('ascend_widen') ? { ascendWiden: true } : {}),
     termDocumentFrequency: hybridCorpusDistinctiveness.termDocumentFrequency,
     corpusDocumentCount: hybridCorpusDistinctiveness.corpusDocumentCount,
     ...(effectiveParsed.noteHint === true ? { noteHint: true } : {})

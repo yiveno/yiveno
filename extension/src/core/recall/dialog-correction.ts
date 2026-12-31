@@ -17,9 +17,10 @@ import {
   normalizeExcludeObjectTypes,
   reconcileObjectTypesWithExclude
 } from '@/core/recall/exclude-object-types'
+import { isConceptGrainContentTerm } from '@/core/recall/content-term-concept-grain'
 import { clueHasHedgeSurface } from '@/core/recall/hedged-soft-gate'
 import { normalizeRecallText } from '@/core/recall/keyword-filter'
-import { extractContentTerms } from '@/core/recall/parse-recall-clue'
+import { extractContentTermsAfterCluePeel } from '@/core/recall/parse-recall-clue'
 import { RECALL_OBJECT_TYPE_LEXICON } from '@/core/recall/parse-recall-clue-lexicon'
 import type { ParsedRecallClue, RecallObjectType } from '@/core/recall/parse-recall-clue-types'
 import { ParsedRecallClueSchema } from '@/core/recall/parse-recall-clue-types'
@@ -240,7 +241,17 @@ function emptyCorrectionSlots(): DialogCorrectionSlots {
   }
 }
 
-/** 从跨度抽类型；闭集外 → 内容词（播客等）。 */
+/**
+ * 纠正跨度抽词：peel 口径（类型→filler→算子→状态），残差可与类型共存。
+ * J1/J2：检出类型时剥类型词面后主题残差仍进 content/exclude；仅残差空才是纯类型纠正。
+ */
+function peelContentTermsFromCorrectionSpan(span: string): string[] {
+  return normalizeExcludeContentTerms(extractContentTermsAfterCluePeel(span)).filter(
+    term => mapSurfaceSpanToObjectTypes(term).length === 0
+  )
+}
+
+/** 从跨度抽类型；闭集外 → 内容词（播客等）；类型与内容可共存。 */
 function slotsFromOldNewSpans(
   oldSpan: string,
   newSpan: string,
@@ -251,24 +262,65 @@ function slotsFromOldNewSpans(
   }
   const oldTypes = mapSurfaceSpanToObjectTypes(oldSpan)
   const newTypes = mapSurfaceSpanToObjectTypes(newSpan)
-  const oldContent = normalizeExcludeContentTerms(extractContentTerms(oldSpan)).filter(term => {
-    // 类型表面已映射则不进内容排除（歌→song，勿残留「歌」内容词干扰）
-    return oldTypes.length === 0 || mapSurfaceSpanToObjectTypes(term).length === 0
-  })
-  const newContent = extractContentTerms(newSpan)
-    .map(t => normalizeRecallText(t))
-    .filter(Boolean)
-    .filter(term => mapSurfaceSpanToObjectTypes(term).length === 0)
+  // 残差始终保留：类型纠正不清零主题（流星雨文章 → article + 流星雨）
+  const oldContent = peelContentTermsFromCorrectionSpan(oldSpan)
+  const newContent = peelContentTermsFromCorrectionSpan(newSpan)
 
   return {
-    excludeContentTerms: oldTypes.length > 0 ? [] : oldContent,
-    contentTerms: newTypes.length > 0 ? [] : newContent,
+    excludeContentTerms: oldContent,
+    contentTerms: newContent,
     excludeObjectTypes: oldTypes,
     objectTypes: newTypes,
     restoreObjectTypes: [],
     itemDeixisOnly: false,
     mode
   }
+}
+
+/** 单跨度新值（记错了/说岔了/其实是）：peel + 类型共存。 */
+function slotsFromNewSpanOnly(
+  newSpan: string,
+  mode: DialogCorrectionSlots['mode']
+): DialogCorrectionSlots {
+  const newTypes = mapSurfaceSpanToObjectTypes(newSpan)
+  return {
+    ...emptyCorrectionSlots(),
+    contentTerms: peelContentTermsFromCorrectionSpan(newSpan),
+    objectTypes: newTypes,
+    mode
+  }
+}
+
+/**
+ * J3：slots 词须过概念粒度；过不了则 peel 修复，再不行保留 LLM 干净词。
+ * 禁止「展示隐藏、检索生效」粘连词进入 merged contentTerms。
+ */
+function resolveCorrectionContentTerms(input: {
+  slotsContent: readonly string[]
+  llmContent: readonly string[]
+  hasObjectTypes: boolean
+}): string[] {
+  const fromSlots = input.slotsContent
+    .map(term => normalizeRecallText(term))
+    .filter(Boolean)
+    .flatMap(term => {
+      if (isConceptGrainContentTerm(term)) {
+        return [term]
+      }
+      // 粘连词再 peel 一次（那篇/那首…）
+      return peelContentTermsFromCorrectionSpan(term).filter(isConceptGrainContentTerm)
+    })
+  if (fromSlots.length > 0) {
+    return [...new Set(fromSlots)]
+  }
+  if (input.hasObjectTypes) {
+    return []
+  }
+  const fromLlm = input.llmContent
+    .map(term => normalizeRecallText(term))
+    .filter(Boolean)
+    .filter(isConceptGrainContentTerm)
+  return [...new Set(fromLlm)]
 }
 
 /** 规则路径：从纠正句式抽出旧值排除 / 新值正词 / 类型槽。 */
@@ -311,50 +363,17 @@ export function extractChineseCorrectionSlots(clue: string): DialogCorrectionSlo
 
   const misremember = ZH_MISREMEMBER_IS_Y.exec(normalized)
   if (misremember?.[1]) {
-    const newTypes = mapSurfaceSpanToObjectTypes(misremember[1])
-    return {
-      ...emptyCorrectionSlots(),
-      contentTerms:
-        newTypes.length > 0
-          ? []
-          : extractContentTerms(misremember[1])
-              .map(t => normalizeRecallText(t))
-              .filter(Boolean),
-      objectTypes: newTypes,
-      mode: 'misremember_is_y'
-    }
+    return slotsFromNewSpanOnly(misremember[1], 'misremember_is_y')
   }
 
   const saidWrong = ZH_SAID_WRONG_IS_Y.exec(normalized)
   if (saidWrong?.[1]) {
-    const newTypes = mapSurfaceSpanToObjectTypes(saidWrong[1])
-    return {
-      ...emptyCorrectionSlots(),
-      contentTerms:
-        newTypes.length > 0
-          ? []
-          : extractContentTerms(saidWrong[1])
-              .map(t => normalizeRecallText(t))
-              .filter(Boolean),
-      objectTypes: newTypes,
-      mode: 'said_wrong_is_y'
-    }
+    return slotsFromNewSpanOnly(saidWrong[1], 'said_wrong_is_y')
   }
 
   const actually = ZH_ACTUALLY_IS_Y.exec(normalized)
   if (actually?.[1]) {
-    const newTypes = mapSurfaceSpanToObjectTypes(actually[1])
-    return {
-      ...emptyCorrectionSlots(),
-      contentTerms:
-        newTypes.length > 0
-          ? []
-          : extractContentTerms(actually[1])
-              .map(t => normalizeRecallText(t))
-              .filter(Boolean),
-      objectTypes: newTypes,
-      mode: 'actually_is_y'
-    }
+    return slotsFromNewSpanOnly(actually[1], 'actually_is_y')
   }
 
   return emptyCorrectionSlots()
@@ -383,12 +402,12 @@ export function applyRulesDialogCorrection(
 
   const hedged = clueHasHedgeSurface(clue)
 
-  const newContent =
-    slots.contentTerms.length > 0
-      ? slots.contentTerms
-      : slots.objectTypes.length > 0
-        ? []
-        : parsed.contentTerms.map(t => normalizeRecallText(t)).filter(Boolean)
+  // J3：slots 粘连词 peel 修复或回退 LLM 干净词；禁止展示隐藏检索生效
+  const newContent = resolveCorrectionContentTerms({
+    slotsContent: slots.contentTerms,
+    llmContent: parsed.contentTerms,
+    hasObjectTypes: slots.objectTypes.length > 0
+  })
 
   const excludeFromCorrection = [...slots.excludeContentTerms]
   if (
@@ -495,10 +514,20 @@ export function applyRulesDialogCorrection(
     nextObjectTypes = nextObjectTypes.filter(type => !slots.excludeObjectTypes.includes(type))
   }
 
+  // J4：显式 not_x_is_y / en_not_x_but_y 时硬排除以 old span 残差收口；
+  // LLM 超出跨度的 prior-only exclude（如「录制」）不无核对硬排除。
+  const groundedHardExclude =
+    slots.mode === 'not_x_is_y' || slots.mode === 'en_not_x_but_y'
+      ? normalizeExcludeContentTerms(excludeFromCorrection)
+      : normalizeExcludeContentTerms([
+          ...(parsed.excludeContentTerms ?? []),
+          ...excludeFromCorrection
+        ])
+
   const reconciled = reconcilePositiveAndExcludeTerms({
     contentTerms:
       newContent.length > 0 ? newContent : slots.objectTypes.length > 0 ? [] : parsed.contentTerms,
-    excludeContentTerms: [...(parsed.excludeContentTerms ?? []), ...excludeFromCorrection]
+    excludeContentTerms: groundedHardExclude
   })
 
   const reconciledTypes = reconcileObjectTypesWithExclude({

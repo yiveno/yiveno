@@ -51,6 +51,7 @@ import {
   type RecallClueConfidence,
   type RecallObjectType,
   type RecallTimeConfidence,
+  type RecallTimeField,
   type RecallTimeRange
 } from '@/core/recall/parse-recall-clue-types'
 
@@ -241,6 +242,52 @@ export function timeConfidenceForRelativeLabel(
       // 未知 label 保守走软排，避免误硬空
       return 'low'
   }
+}
+
+/**
+ * 时间约束字段归属（动词明示才绑；裸时间 → ambiguous）。
+ * 听过/看过/读过 → saved（行为侧口径，汇报须写明）。
+ */
+export function resolveRecallTimeField(clue: string): RecallTimeField {
+  const normalized = normalizeRecallText(clue)
+  if (!normalized) {
+    return 'ambiguous'
+  }
+  // 发表/发布优先于泛「看过」
+  if (
+    /发表|发布|刊登|出版/.test(normalized) ||
+    /\bpublished\b|\bpublication\b|\breleased\b/.test(normalized)
+  ) {
+    return 'published'
+  }
+  if (/划重点|批注|我划的|划的重点|\bhighlight(?:ed|s)?\b/.test(normalized)) {
+    return 'highlighted'
+  }
+  // 保存 / 行为侧（听过/看过/读过 → saved）
+  if (
+    /存的|保存|收藏|听过|看过|读过|听的|看的|读的|刚存|刚收/.test(normalized) ||
+    /\bsaved\b|\bstored\b|\bbookmarked\b|\bwatched\b|\blistened\b|\bread\b/.test(normalized)
+  ) {
+    return 'saved'
+  }
+  return 'ambiguous'
+}
+
+/**
+ * 字段层是否允许时间硬筛。
+ * - undefined：兼容旧路径（无 field 标记不拦截硬筛）
+ * - published/highlighted 无可靠存储 → 永不硬筛
+ * - ambiguous 不硬门
+ * - saved → 允许硬筛
+ */
+export function timeFieldAllowsHardFilter(field: RecallTimeField | undefined): boolean {
+  if (field === undefined) {
+    return true
+  }
+  if (field === 'ambiguous' || field === 'published' || field === 'highlighted') {
+    return false
+  }
+  return field === 'saved'
 }
 
 function sortLexiconBySurfaceLengthDesc<T extends string>(
@@ -671,14 +718,20 @@ export function parseRecallClue(
   ) {
     timeLabelForSuppress = undefined
   }
-  const effectiveTimeRange = timeLabelForSuppress
+  const timeField = timeLabelForSuppress ? resolveRecallTimeField(raw) : undefined
+  const baseTimeRange = timeLabelForSuppress
     ? resolveRelativeTimeRange(timeLabelForSuppress, nowMs, {
         ...(timeZone ? { timeZone } : {})
       })
     : undefined
-  const effectiveTimeConfidence = timeLabelForSuppress
+  const effectiveTimeRange =
+    baseTimeRange && timeField ? { ...baseTimeRange, field: timeField } : baseTimeRange
+  // published/highlighted/ambiguous：降软，禁止静默按保存时间硬筛
+  const labelConfidence = timeLabelForSuppress
     ? timeConfidenceForRelativeLabel(timeLabelForSuppress)
     : undefined
+  const effectiveTimeConfidence =
+    timeField && !timeFieldAllowsHardFilter(timeField) ? 'low' : labelConfidence
 
   const hasTime = Boolean(effectiveTimeRange)
   const hasObject = objectTypes.length > 0

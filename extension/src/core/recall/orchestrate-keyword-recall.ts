@@ -60,7 +60,8 @@ import { memoryItemEmpiricalMediaObjectTypes } from '@/core/memory/enrich-memory
 import {
   parseRecallClue,
   resolveRelativeTimeRange,
-  timeConfidenceForRelativeLabel
+  timeConfidenceForRelativeLabel,
+  timeFieldAllowsHardFilter
 } from '@/core/recall/parse-recall-clue'
 import {
   RECALL_OBJECT_TYPE_CANONICAL_SURFACES,
@@ -89,8 +90,14 @@ export const RECALL_ORCHESTRATION_RECENTLY_SAVED_BOOST = 5
 /** 低置信时间：落在中心窗内的软加成（ADR-011）。 */
 export const RECALL_ORCHESTRATION_TIME_SOFT_IN_RANGE_BOOST = 12
 
-/** 约束邻域：低置信窗外条目相对窗内的分差（仍可进邻域）。 */
+/**
+ * 约束邻域：低置信窗外条目相对窗内的分差（仍可进邻域）。
+ * J5：罚分后地板须 ≥ RECALL_MIN_MATCH_SCORE，避免整池压到交付阈值下形成假诚实空；
+ * 且仍 < RECALL_TOP_PICK_MIN_SCORE，窗外永不冒充 top_pick。
+ */
 const CONSTRAINT_OUT_OF_RANGE_SCORE_PENALTY = 20
+/** 软窗外交付地板（need_a_clue 可进；禁压到 1 被下游丢弃）。 */
+const CONSTRAINT_SOFT_OUT_OF_RANGE_SCORE_FLOOR = 10
 
 const OFTEN_OPENED_MIN_COUNT = 3
 const RECENTLY_SAVED_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
@@ -284,7 +291,12 @@ export function memoryItemSavedAtMs(item: MemoryItem): number | null {
   return resolveMemoryItemSavedAtMs(item)
 }
 
-/** createdAt / chromeCreatedAt / lastOpenedAt 是否落在时间窗内。 */
+/**
+ * 条目是否落在时间窗内（J7 · 按 timeRange.field 收口）。
+ * - saved：只判保存侧（createdAt / chromeCreatedAt）
+ * - published / highlighted：无可靠存储 → 永不硬命中（调用方须已降软）
+ * - ambiguous / 缺省：多字段软判（createdAt / lastOpenedAt / chromeCreatedAt）
+ */
 export function memoryItemInTimeRange(item: MemoryItem, timeRange: RecallTimeRange): boolean {
   const fromMs = Date.parse(timeRange.from)
   const toMs = Date.parse(timeRange.to)
@@ -292,11 +304,18 @@ export function memoryItemInTimeRange(item: MemoryItem, timeRange: RecallTimeRan
     return false
   }
 
-  const candidates = [
+  const field = timeRange.field
+  if (field === 'published' || field === 'highlighted') {
+    // 无发表/划重点时刻存储：禁止静默映射保存时间
+    return false
+  }
+
+  const savedSide = [
     item.createdAt,
-    item.clues.lastOpenedAt,
     item.type === 'bookmark' ? item.payload.chromeCreatedAt : undefined
   ]
+  const candidates = field === 'saved' ? savedSide : [...savedSide, item.clues.lastOpenedAt]
+
   for (const value of candidates) {
     const ms = parseIsoMs(value)
     if (ms !== null && ms >= fromMs && ms <= toMs) {
@@ -338,6 +357,10 @@ export function shouldHardFilterByTime(
   range: RecallTimeRange | undefined = parsed.timeRange
 ): boolean {
   if (isTimeRangeHedged(parsed)) {
+    return false
+  }
+  // J7：ambiguous/published/highlighted 不硬门（无存储或字段未明示）
+  if (range && !timeFieldAllowsHardFilter(range.field)) {
     return false
   }
   return resolveEffectiveTimeConfidence(parsed, range) === 'high'
@@ -692,7 +715,8 @@ export function effectiveParsedTimeRange(
     return parsed.timeRange
   }
   if (parsed.behaviorHints?.includes('recently_saved')) {
-    return resolveRelativeTimeRange('recent', nowMs)
+    // 刚存合成窗：默认 saved 字段（行为侧）
+    return { ...resolveRelativeTimeRange('recent', nowMs), field: 'saved' as const }
   }
   return undefined
 }
@@ -817,8 +841,19 @@ export function recallMatchesByConstraintNeighborhood(
     const ageGapDays = Math.max(0, (newestMs - itemCreatedMs(item)) / (24 * 60 * 60 * 1000))
     // 最新 = Top Pick 门槛；越旧分越低，仍可进 Also Possible
     let score = Math.max(1, RECALL_TOP_PICK_MIN_SCORE - index - Math.floor(ageGapDays))
-    if (range && softTimeRank && !memoryItemInTimeRange(item, range)) {
-      score = Math.max(1, score - CONSTRAINT_OUT_OF_RANGE_SCORE_PENALTY)
+    const softOutOfRange =
+      Boolean(range) &&
+      softTimeRank &&
+      // published/highlighted 无存储可比：不按 saved 窗外罚分
+      range!.field !== 'published' &&
+      range!.field !== 'highlighted' &&
+      !memoryItemInTimeRange(item, range!)
+    if (softOutOfRange) {
+      // J5：地板保住 need_a_clue 交付，禁压到 1 假诚实空
+      score = Math.max(
+        CONSTRAINT_SOFT_OUT_OF_RANGE_SCORE_FLOOR,
+        score - CONSTRAINT_OUT_OF_RANGE_SCORE_PENALTY
+      )
     }
     const hasTypeEvidence =
       hedgedTypes.length > 0 &&
@@ -829,8 +864,13 @@ export function recallMatchesByConstraintNeighborhood(
     // 类型解释诚实：仅真实类型证据才挂 constraint_neighborhood（Fits this type）
     const matchedFields =
       hasTypeEvidence || firmOnly || hedgedTypes.length === 0
-        ? (['constraint_neighborhood'] as string[])
-        : ([] as string[])
+        ? ([
+            'constraint_neighborhood',
+            ...(softOutOfRange ? (['time_soft_out_of_range'] as const) : [])
+          ] as string[])
+        : softOutOfRange
+          ? (['time_soft_out_of_range'] as string[])
+          : ([] as string[])
     return {
       item,
       score,
@@ -1005,6 +1045,7 @@ function buildConstraintDeliveryOptions(
   matchesObjectType?: typeof memoryItemMatchesObjectType
   matchesObjectTypeForHardGate?: typeof memoryItemMatchesObjectTypeForHardGate
   typeHardGateApplied: boolean
+  ascendWiden?: boolean
 } {
   const typeAnchor = parsed.typeAnchor
   const applyHardGate = Boolean(
@@ -1021,7 +1062,8 @@ function buildConstraintDeliveryOptions(
     ...(applyHardGate
       ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
       : {}),
-    typeHardGateApplied: applyHardGate
+    typeHardGateApplied: applyHardGate,
+    ...(parsed.dialogOperators?.includes('ascend_widen') ? { ascendWiden: true } : {})
   }
 }
 
@@ -1334,6 +1376,7 @@ export function recallByKeywordWithParsedClue(
       ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
       : {}),
     typeHardGateApplied: applyHardGate,
+    ...(parsed.dialogOperators?.includes('ascend_widen') ? { ascendWiden: true } : {}),
     termDocumentFrequency: deliveryDf.termDocumentFrequency,
     corpusDocumentCount: deliveryDf.corpusDocumentCount,
     ...(parsed.noteHint === true ? { noteHint: true } : {})

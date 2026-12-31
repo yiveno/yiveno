@@ -326,14 +326,21 @@ export function mergeParsedRecallClues(
     return Boolean(normalized) && !contentNorm.has(normalized) && !excludeNorm.has(normalized)
   })
   // T1：同 label 保留首次绝对区间，禁止后续轮次用新 now 重解析导致窗口漂移
+  // J7：同 label 跨字段纠正（存的→发表的）移 field，不沿用旧 field 挡期望
   const timeRange =
     current.timeRange &&
     accumulated.timeRange &&
     current.timeRange.label === accumulated.timeRange.label
-      ? accumulated.timeRange
+      ? current.timeRange.field && current.timeRange.field !== accumulated.timeRange.field
+        ? {
+            ...accumulated.timeRange,
+            field: current.timeRange.field
+          }
+        : accumulated.timeRange
       : (current.timeRange ?? accumulated.timeRange)
   const timeConfidence = current.timeRange
-    ? current.timeRange.label === accumulated.timeRange?.label
+    ? current.timeRange.label === accumulated.timeRange?.label &&
+      (!current.timeRange.field || current.timeRange.field === accumulated.timeRange?.field)
       ? accumulated.timeConfidence
       : current.timeConfidence
     : accumulated.timeConfidence

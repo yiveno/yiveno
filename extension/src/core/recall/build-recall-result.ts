@@ -20,7 +20,8 @@ import {
 } from '@/core/recall/content-term-corroboration'
 import {
   HYBRID_CORROBORATED_DELIVERY_MIN_COSINE,
-  HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
+  HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE,
+  HYBRID_STRONG_SEMANTIC_MIN_COSINE
 } from '@/core/recall/hybrid-fusion'
 import type { NoteMatchSet } from '@/core/recall/note-match'
 import type { RecallObjectType, TopicDescriptor } from '@/core/recall/parse-recall-clue-types'
@@ -606,6 +607,10 @@ export function buildRecallResult(
      */
     pureSemanticMinCosine?: number
     /**
+     * J6：升维/放宽算子。ascend+broad 去锚后仍须解锁纯语义/强语义出口（交付单调不收窄）。
+     */
+    ascendWiden?: boolean
+    /**
      * 词面文档频（全库/语料）；与 corpusDocumentCount 成对，供区分性主题词（IDF）。
      */
     termDocumentFrequency?: ReadonlyMap<string, number>
@@ -771,17 +776,30 @@ export function buildRecallResult(
 
   if (groups.length === 0) {
     // 受控纯语义出口（四重锁）：过类型硬门 + 高余弦 + 在线裁决 completer + 仅 need_a_clue
+    // J6：ascend+broad 去锚后以 objectTypes 载体过滤解锁，永不关已有出口；仅 need_a_clue
     const similarityById = options?.semanticSimilarityById
     const pureMin = options?.pureSemanticMinCosine ?? HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
+    const ascendWiden = options?.ascendWiden === true
+    const ascendCarrierTypes =
+      ascendWiden && objectTypes && objectTypes.length > 0 && matchesObjectTypeForHardGate
+        ? objectTypes
+        : undefined
+    const pureSemanticGateOpen =
+      options?.typeHardGateApplied === true || Boolean(ascendCarrierTypes)
     if (
       hasCorroborationTerms &&
-      options?.typeHardGateApplied === true &&
+      pureSemanticGateOpen &&
       options?.allowPureSemanticDelivery === true &&
       similarityById &&
       similarityById.size > 0
     ) {
+      const carrierPool = ascendCarrierTypes
+        ? collapsedGroups.filter(match =>
+            ascendCarrierTypes.some(type => matchesObjectTypeForHardGate!(match.item, type))
+          )
+        : typeConstrainedGroups
       // 纯语义出口也过类型约束；媒体锚时过滤摘录（禁复活占首）；类型代选时合格门 + 占首
-      let pureSemanticGroups = typeConstrainedGroups.filter(match => {
+      let pureSemanticGroups = carrierPool.filter(match => {
         const similarity = similarityById.get(match.item.id) ?? 0
         if (similarity < pureMin) {
           return false
@@ -807,7 +825,51 @@ export function buildRecallResult(
         const pool = buildRankedRecallPool(pureSemanticGroups, {
           withTopConflictFilter: false,
           clue
-        })
+        }).map(match => ({
+          ...match,
+          matchedFields: [...new Set([...match.matchedFields, 'semantic_only'])]
+        }))
+        return {
+          outcome: 'need_a_clue',
+          topPick: null,
+          alsoPossible: pool,
+          totalRankedCount: pool.length,
+          clue,
+          ...(topic ? { topic } : {})
+        }
+      }
+    }
+    // J6：ascend + 强语义(cos≥0.48) + objectType 三齐 → need_a_clue 佐证出口（永不 top_pick）
+    if (
+      ascendWiden &&
+      hasCorroborationTerms &&
+      options?.allowPureSemanticDelivery === true &&
+      similarityById &&
+      similarityById.size > 0 &&
+      objectTypes &&
+      objectTypes.length > 0 &&
+      matchesObjectType &&
+      strongSemanticItemIds &&
+      strongSemanticItemIds.size > 0
+    ) {
+      const ascendStrongGroups = collapsedGroups.filter(match => {
+        if (!strongSemanticItemIds.has(match.item.id)) {
+          return false
+        }
+        const similarity = similarityById.get(match.item.id) ?? 0
+        if (similarity < HYBRID_STRONG_SEMANTIC_MIN_COSINE) {
+          return false
+        }
+        return objectTypes.some(type => matchesObjectType(match.item, type))
+      })
+      if (ascendStrongGroups.length > 0) {
+        const pool = buildRankedRecallPool(ascendStrongGroups, {
+          withTopConflictFilter: false,
+          clue
+        }).map(match => ({
+          ...match,
+          matchedFields: [...new Set([...match.matchedFields, 'semantic_only'])]
+        }))
         return {
           outcome: 'need_a_clue',
           topPick: null,
@@ -874,6 +936,11 @@ export function buildRecallResult(
 
   // 有词面命中但未达 Top Pick：Need A Clue（强佐证邻域，请用户再补线索）
   if (best.score < topPickMinScore) {
+    return demoteToNeedAClue()
+  }
+
+  // J5：软窗外条目永不冒充 top_pick 假装窗内（罚分后再加成仍可能 ≥ 门槛）
+  if (best.matchedFields.includes('time_soft_out_of_range')) {
     return demoteToNeedAClue()
   }
 

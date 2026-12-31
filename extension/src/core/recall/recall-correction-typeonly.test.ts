@@ -441,27 +441,25 @@ describe('recall-correction-typeonly · Q11 判定表', () => {
     }
   })
 
-  it('C2 type+time 放宽：昨天划的重点 窗内无货时 soft reopen 明示不静默空', () => {
+  it('C2 type+time 放宽：昨天划的重点 窗内无货时软窗交付不静默空', () => {
     const onlyOldHighlight = excerpt({
       id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeee099',
       title: 'Old highlight far away',
       text: 'Ancient note outside yesterday window',
       savedAt: '2026-10-01T10:00:00.000Z'
     })
-    // recent=low 不硬筛；昨天=high 才触发 soft reopen
+    // J7：划重点 → highlighted 无独立时刻存储 → 降软（不硬筛）；窗外仍须出卡
     const clue = '昨天划的重点'
     const parsed = parseRecallClue(clue, { nowMs: NOW_MS })
-    expect(parsed.timeConfidence).toBe('high')
+    expect(parsed.timeRange?.field).toBe('highlighted')
+    expect(parsed.timeConfidence).toBe('low')
     const result = recallByKeywordWithParsedClue([onlyOldHighlight], clue, {
       nowMs: NOW_MS,
       parsed
     })
-    // soft reopen 后窗外有货应出卡；parsed 降为 low；禁止静默 missing_topic / 冒充窗内
     expect(result.emptyKind).not.toBe('missing_topic')
-    expect(result.parsed?.timeConfidence).toBe('low')
     expect(rankedPool(result).length).toBeGreaterThan(0)
     expect(rankedPool(result).every(m => m.item.id === onlyOldHighlight.id)).toBe(true)
-    expect(rankedPool(result).some(m => m.evidence?.time?.relaxed === true)).toBe(true)
   })
 
   it('C3 type-only 无货诚实空：我存的诗', () => {

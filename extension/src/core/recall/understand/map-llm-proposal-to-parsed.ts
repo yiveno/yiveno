@@ -31,9 +31,11 @@ import {
   reinforceRecentlySavedBehavior,
   reinforceSongObjectType,
   resolveRecallClueConfidence,
+  resolveRecallTimeField,
   resolveRelativeTimeRange,
   songObjectTypeCompoundSurfacesInClue,
-  timeConfidenceForRelativeLabel
+  timeConfidenceForRelativeLabel,
+  timeFieldAllowsHardFilter
 } from '@/core/recall/parse-recall-clue'
 import { salvageEmotionFitPhrasesFromClue } from '@/core/recall/parse-recall-clue-lexicon'
 import {
@@ -230,8 +232,13 @@ export function mapLlmProposalToParsedClue(
   const modelTimeEmpty = proposal.timeLabel == null || proposal.timeLabel === undefined
   const timeLabel =
     fitContext.length > 0 && modelTimeEmpty ? undefined : groundTimeLabel(clue, proposal.timeLabel)
-  const timeRange = timeLabel ? resolveRelativeTimeRange(timeLabel, nowMs) : undefined
-  const timeConfidence = timeLabel ? timeConfidenceForRelativeLabel(timeLabel) : undefined
+  const timeField = timeLabel ? resolveRecallTimeField(clue) : undefined
+  const baseTimeRange = timeLabel ? resolveRelativeTimeRange(timeLabel, nowMs) : undefined
+  const timeRange =
+    baseTimeRange && timeField ? { ...baseTimeRange, field: timeField } : baseTimeRange
+  const labelTimeConfidence = timeLabel ? timeConfidenceForRelativeLabel(timeLabel) : undefined
+  const timeConfidence =
+    timeField && !timeFieldAllowsHardFilter(timeField) ? 'low' : labelTimeConfidence
 
   let objectTypes = groundObjectTypes(clue, proposal.objectTypes ?? undefined) ?? []
   let behaviorHints = groundBehaviorHints(clue, proposal.behaviorHints ?? undefined) ?? []

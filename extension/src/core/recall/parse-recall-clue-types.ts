@@ -190,12 +190,33 @@ export const RecallTopicSchema = z.object({
 
 export type RecallTopic = z.infer<typeof RecallTopicSchema>
 
+/**
+ * 时间约束字段归属（台账 recall-time-field-layers）。
+ * - saved：保存/行为侧（存的/听过/看过/读过）
+ * - published：发表/发布（无存储时须降软，禁止静默映射 saved）
+ * - highlighted：划重点/批注时刻
+ * - ambiguous：裸时间（去年那篇）— 只软加分不硬门
+ */
+export const RecallTimeFieldSchema = z.enum([
+  'saved', // 保存 / 行为侧
+  'published', // 发表 / 发布
+  'highlighted', // 划重点 / 批注
+  'ambiguous' // 裸时间，字段未明示
+])
+
+export type RecallTimeField = z.infer<typeof RecallTimeFieldSchema>
+
 /** 相对时间窗（ISO 8601），闭区间 [from, to]。 */
 export const RecallTimeRangeSchema = z.object({
   from: z.string().datetime(),
   to: z.string().datetime(),
   /** 命中的相对时间标签，便于调试与追问模板。 */
-  label: z.string().min(1)
+  label: z.string().min(1),
+  /**
+   * 字段归属；缺省按历史三字段 OR（兼容）。
+   * 有值时 memoryItemInTimeRange 按 field 收口。
+   */
+  field: RecallTimeFieldSchema.optional()
 })
 
 export type RecallTimeRange = z.infer<typeof RecallTimeRangeSchema>
