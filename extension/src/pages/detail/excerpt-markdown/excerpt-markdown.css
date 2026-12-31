@@ -3,6 +3,8 @@
  */
 
 .ex-md {
+  --ex-md-heading-scale-land-ms: 800ms;
+
   font-size: var(--text-reading-body);
   line-height: 1.7;
   color: var(--on-surface);
@@ -22,6 +24,28 @@
   font-weight: var(--font-weight-semibold);
   line-height: var(--leading-tight);
   color: var(--on-surface);
+}
+
+/* 标题刻度跳转落点确认：赭黄 12% → 透明（仅背景，零 CLS） */
+.ex-md-heading.ex-md-heading--scale-land {
+  animation: ex-md-heading-scale-land var(--ex-md-heading-scale-land-ms)
+    var(--motion-easing-standard) both;
+}
+
+@keyframes ex-md-heading-scale-land {
+  from {
+    background-color: color-mix(in srgb, var(--asset-highlight) 12%, transparent);
+  }
+
+  to {
+    background-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ex-md-heading.ex-md-heading--scale-land {
+    animation: none;
+  }
 }
 
 .ex-md-heading:first-child {
