@@ -208,7 +208,7 @@ describe('memoryItemInTimeRange / objectType', () => {
 
 describe('applyParsedClueScoreBoosts', () => {
   it('时间窗内条目不再靠时间软加成（已硬过滤）；类型仍可加成', () => {
-    // 动词绑 saved + 日历级 yesterday → high 硬筛；裸 yesterday 走 ambiguous 软排（J7）
+    // 动词绑 saved + 日历级 yesterday → high 硬筛（日历级无动词亦默认 saved，非 ambiguous）
     const parsed = parseRecallClue('yesterday saved Li Bai poem', { nowMs: NOW_MS })
     expect(parsed.timeRange?.field).toBe('saved')
     expect(parsed.timeConfidence).toBe('high')

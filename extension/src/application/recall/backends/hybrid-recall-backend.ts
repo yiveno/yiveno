@@ -534,7 +534,8 @@ async function finalizeKeywordResult(
     ...(options?.noteMatches ? { noteMatches: options.noteMatches } : {}),
     ...(objectTypeOpts ?? {}),
     ...(typeAnchor ? { typeAnchor } : {}),
-    ...(applyHardGate
+    // J6：升维时即使去锚也须透传硬门判定器，供载体过滤回落
+    ...(applyHardGate || effectiveParsed.dialogOperators?.includes('ascend_widen')
       ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
       : {}),
     typeHardGateApplied: applyHardGate,
@@ -1654,7 +1655,8 @@ export async function fuseHybridMatches(input: {
     ...(strongSemanticItemIds.size > 0 ? { strongSemanticItemIds } : {}),
     ...(objectTypeOpts ?? {}),
     ...(typeAnchor ? { typeAnchor } : {}),
-    ...(applyHardGate
+    // J6：升维时即使去锚也须透传硬门判定器，供载体过滤回落
+    ...(applyHardGate || effectiveParsed.dialogOperators?.includes('ascend_widen')
       ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
       : {}),
     semanticSimilarityById: fullCosineById,

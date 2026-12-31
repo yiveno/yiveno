@@ -780,8 +780,10 @@ export function buildRecallResult(
     const similarityById = options?.semanticSimilarityById
     const pureMin = options?.pureSemanticMinCosine ?? HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
     const ascendWiden = options?.ascendWiden === true
+    // J6：升维载体用软类型判定（matchesObjectType），生产在 applyHardGate=false 时仍可达
+    const ascendCarrierMatcher = matchesObjectType ?? matchesObjectTypeForHardGate
     const ascendCarrierTypes =
-      ascendWiden && objectTypes && objectTypes.length > 0 && matchesObjectTypeForHardGate
+      ascendWiden && objectTypes && objectTypes.length > 0 && ascendCarrierMatcher
         ? objectTypes
         : undefined
     const pureSemanticGateOpen =
@@ -795,7 +797,7 @@ export function buildRecallResult(
     ) {
       const carrierPool = ascendCarrierTypes
         ? collapsedGroups.filter(match =>
-            ascendCarrierTypes.some(type => matchesObjectTypeForHardGate!(match.item, type))
+            ascendCarrierTypes.some(type => ascendCarrierMatcher!(match.item, type))
           )
         : typeConstrainedGroups
       // 纯语义出口也过类型约束；媒体锚时过滤摘录（禁复活占首）；类型代选时合格门 + 占首

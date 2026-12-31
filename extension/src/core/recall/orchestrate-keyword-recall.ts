@@ -1059,7 +1059,8 @@ function buildConstraintDeliveryOptions(
           matchesObjectType: memoryItemMatchesObjectType
         }
       : {}),
-    ...(applyHardGate
+    // J6：升维时即使去锚也须透传硬门判定器
+    ...(applyHardGate || parsed.dialogOperators?.includes('ascend_widen')
       ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
       : {}),
     typeHardGateApplied: applyHardGate,
@@ -1372,7 +1373,8 @@ export function recallByKeywordWithParsedClue(
     ...(effectiveNoteMatches ? { noteMatches: effectiveNoteMatches } : {}),
     ...(deliveryObjectTypeOpts ?? {}),
     ...(typeAnchor ? { typeAnchor } : {}),
-    ...(applyHardGate
+    // J6：升维时即使去锚也须透传硬门判定器
+    ...(applyHardGate || parsed.dialogOperators?.includes('ascend_widen')
       ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
       : {}),
     typeHardGateApplied: applyHardGate,

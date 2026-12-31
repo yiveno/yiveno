@@ -107,18 +107,19 @@ export type AscendWidenAssessment = {
   signals: AscendWidenSignal[]
 }
 
-/** 类别/上位放松语气（非词表扩围；与 ASCEND_WIDEN 分计）。 */
-const HYPERNYM_RELAX_TONE_RE =
-  /\b(?:any|some|whatever|whichever)\b|之类|一类|都行|也行|无所谓|随便/i
+/**
+ * 放宽语气（J8：单独 some 不升维；与 ASCEND_WIDEN 闭集分计）。
+ * any/whatever 仅作语气信号，须另有类别上位才构成②。
+ */
+const HYPERNYM_RELAX_TONE_RE = /\b(?:any|whatever|whichever)\b|之类|一类|都行|也行|无所谓|随便/i
 
-/** 类别名词表面（③ 须与 prior 实例替换同现；非整句特判）。 */
-const CATEGORY_NOUN_RE =
-  /\bframeworks?\b|\blibraries?\b|\bdocs?\b|\barticles?\b|框架|库|文档|一类|之类/i
+/** 中文类别框（③ 最小表面；不扩英文名词词表）。 */
+const ZH_CATEGORY_FRAME_RE = /一类|之类/
 
 /**
- * A4 升维定义：三信号带置信。
- * ①显式闭集标记；②上位+放宽语气；③类别词替代 prior 实例。
- * 低置信（仅②/③）默认当升维。禁止把无关换题误标升维。
+ * A4 升维定义：三信号带置信（J8 收紧）。
+ * ①显式闭集标记；②放宽语气 + 类别上位（objectTypes 或中文一类/之类）；③prior 实例被类别框替代。
+ * 低置信（仅②/③）默认当升维。禁止 some 单独 / 无关换题误标升维。
  */
 export function assessAscendWiden(input: {
   clue: string
@@ -135,23 +136,28 @@ export function assessAscendWiden(input: {
   const content = (input.parsed.contentTerms ?? [])
     .map(term => normalizeRecallText(term))
     .filter(Boolean)
-  // ②：放宽语气 + 有主题词（不靠 docs 字面 alone）
-  if (content.length >= 1 && HYPERNYM_RELAX_TONE_RE.test(normalized)) {
+  const hasRelaxTone = HYPERNYM_RELAX_TONE_RE.test(normalized)
+  // 类别上位：形态类别槽 或 中文一类/之类（不靠 framework/docs 词表堆）
+  const hasHypernymRelation =
+    Boolean(input.parsed.objectTypes && input.parsed.objectTypes.length > 0) ||
+    ZH_CATEGORY_FRAME_RE.test(normalized)
+  // ②：须同时放宽语气 + 类别上位
+  if (content.length >= 1 && hasRelaxTone && hasHypernymRelation) {
     signals.push('hypernym_relax')
   }
 
   const prior = input.prior
-  if (prior && content.length > 0 && CATEGORY_NOUN_RE.test(normalized)) {
+  if (prior && content.length > 0 && ZH_CATEGORY_FRAME_RE.test(normalized)) {
     const priorContent = new Set(
       (prior.contentTerms ?? []).map(term => normalizeRecallText(term)).filter(Boolean)
     )
     const replacedInstance = [...priorContent].some(term => !content.includes(term))
     const hasNewCategoryTerm = content.some(term => !priorContent.has(term))
-    // ③：须类别名词 + prior 实例被替；另须放宽语气或显式标记，防换题误升维
+    // ③：中文类别框 + prior 实例被替；另须放宽语气或显式标记
     if (
       replacedInstance &&
       hasNewCategoryTerm &&
-      (HYPERNYM_RELAX_TONE_RE.test(normalized) || signals.includes('explicit_marker'))
+      (hasRelaxTone || signals.includes('explicit_marker'))
     ) {
       signals.push('category_replaces_instance')
     }

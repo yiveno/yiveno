@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
+import { testTranslateEn } from '@/core/i18n/test-translate-en'
 import { createBookmarkMemoryItem } from '@/core/memory/create-memory-item'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import {
@@ -11,6 +12,7 @@ import {
   extractChineseCorrectionSlots
 } from '@/core/recall/dialog-correction'
 import { isConceptGrainContentTerm } from '@/core/recall/content-term-concept-grain'
+import { buildRecallCardProof } from '@/core/recall/build-recall-card-proof'
 import { buildRecallResult } from '@/core/recall/build-recall-result'
 import { HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE } from '@/core/recall/hybrid-fusion'
 import { mergeRecallDialogTurn } from '@/core/recall/merge-recall-dialog-turn'
@@ -286,6 +288,28 @@ describe('recall-correction-recall-ascend · C3 软窗不硬空（J5）', () => 
     ).toBe(true)
   })
 
+  it('J5 解释层：软窗外卡经 evidence.time 出 recall_proof_time_diff（不新增术语）', () => {
+    const t1 = mergeTurn(null, '前几天听过的歌')
+    const t2 = mergeTurn(t1.merged, '记错了，不是歌，是看的电影', ['前几天听过的歌'], t1.conditions)
+    const result = recallByKeywordWithParsedClue(
+      [...outMovies, song],
+      '记错了，不是歌，是看的电影',
+      {
+        nowMs: NOW_MS,
+        parsed: t2.merged
+      }
+    )
+    const soft = rankedPool(result).find(
+      m => m.matchedFields.includes('time_soft_out_of_range') && m.evidence?.time?.inRange === false
+    )
+    expect(soft).toBeTruthy()
+    const proof = buildRecallCardProof(soft!, testTranslateEn, { nowMs: NOW_MS })
+    expect(proof.diffLines.some(line => line.dimension === 'time')).toBe(true)
+    const blob = [...proof.matchLines, ...proof.diffLines].map(l => l.text).join(' ')
+    expect(blob).not.toMatch(/\bSearch\b/)
+    expect(blob).not.toContain('搜索')
+  })
+
   it('窗内优先：有窗内同类时窗内可 top_pick，窗外仍可进邻域', () => {
     const t1 = mergeTurn(null, '前几天听过的歌')
     const t2 = mergeTurn(t1.merged, '记错了，不是歌，是看的电影', ['前几天听过的歌'], t1.conditions)
@@ -356,13 +380,27 @@ describe('recall-correction-recall-ascend · A4 升维定义 + 交付单调（J6
     expect(assessment.signals).toContain('explicit_marker')
   })
 
-  it('Ab 低置信默认升维：放宽语气 + 类别词 → ascend', () => {
+  it('Ab 低置信默认升维：真路径 找一类 framework（无显式闭集）', () => {
     const prior = parseRecallClue('React docs', { nowMs: NOW_MS })
-    const clue = '一类 framework 文档也行'
+    const clue = '找一类 framework'
+    // 真路径：parse → applyDialogOperators（非手工拼中间态）
     const parsed = applyDialogOperators(clue, parseRecallClue(clue, { nowMs: NOW_MS }), prior)
+    expect(clueHasAscendWidenOperator(clue)).toBe(false)
+    expect(parsed.dialogOperators).toContain('ascend_widen')
     const assessment = assessAscendWiden({ clue, parsed, prior })
     expect(assessment.ascend).toBe(true)
-    expect(assessment.confidence).toBe('high') // 也行 ∈ 显式闭集
+    expect(assessment.confidence).toBe('low')
+    expect(assessment.signals).toEqual(
+      expect.arrayContaining(['hypernym_relax', 'category_replaces_instance'])
+    )
+  })
+
+  it('J8 负例：some React docs 不升维、线索原样', () => {
+    const clue = 'some React docs'
+    const parsed = parseRecallClue(clue, { nowMs: NOW_MS })
+    expect(parsed.dialogOperators ?? []).not.toContain('ascend_widen')
+    expect(assessAscendWiden({ clue, parsed }).ascend).toBe(false)
+    expect(parsed.raw).toBe(clue)
   })
 
   it('Ac 无升维信号：精确线索行为不变', () => {
