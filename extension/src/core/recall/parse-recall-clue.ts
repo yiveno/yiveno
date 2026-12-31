@@ -245,8 +245,9 @@ export function timeConfidenceForRelativeLabel(
 }
 
 /**
- * 时间约束字段归属（动词明示才绑；裸时间 → ambiguous）。
- * 听过/看过/读过 → saved（行为侧口径，汇报须写明）。
+ * 时间约束字段归属（动词明示优先；听过/看过/读过 → saved 行为侧）。
+ * 年尺度裸时间 / 裸「那篇」→ ambiguous（不硬门、不静默映射 saved）。
+ * 日历级（昨天/上周…）无动词时默认 saved，保留 ADR-011 硬筛。
  */
 export function resolveRecallTimeField(clue: string): RecallTimeField {
   const normalized = normalizeRecallText(clue)
@@ -270,7 +271,15 @@ export function resolveRecallTimeField(clue: string): RecallTimeField {
   ) {
     return 'saved'
   }
-  return 'ambiguous'
+  // 年尺度 / 远距裸时间，或仅指示「那篇」无行为动词 → ambiguous
+  if (
+    /去年|前年|很久以前|long ago|a long time ago|few months|几个月前|前几个月/.test(normalized) ||
+    /(?:^|[，,\s])(?:那篇|这篇)(?:$|[，,\s])/.test(normalized)
+  ) {
+    return 'ambiguous'
+  }
+  // 日历级无动词：默认保存侧（ADR-011 硬筛可继续）
+  return 'saved'
 }
 
 /**

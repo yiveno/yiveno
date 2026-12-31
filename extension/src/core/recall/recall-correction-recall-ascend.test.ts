@@ -489,8 +489,9 @@ describe('recall-correction-recall-ascend · time 字段层（J7）', () => {
     }
   })
 
-  it('去年那篇 → ambiguous 不硬门', () => {
+  it('去年那篇 → ambiguous 不硬门；昨天文章默认 saved 可硬筛', () => {
     expect(resolveRecallTimeField('去年那篇')).toBe('ambiguous')
+    expect(resolveRecallTimeField('昨天的文章')).toBe('saved')
   })
 
   it('跨字段纠正：存的→发表的 移 field，不 excluded/overridden 挡期望', () => {
