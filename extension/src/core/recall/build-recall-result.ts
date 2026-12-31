@@ -896,14 +896,14 @@ export function buildRecallResult(
       }
     }
     /**
-     * J6 纠错轮3：升维相对排序交付（不改全局 0.60/0.48）。
+     * J6 纠错轮3/4：升维相对排序交付（不改全局 0.60/0.48）。
      * 载体池内按 cos 名次有界交付；仅 embedding 解释（禁宣称主题命中）；无载体或全低于下限 → 诚实空。
+     * 纠错轮4：相对路径不依赖 completer（用户显式升维 + need_a_clue + 有界 + 永不 top_pick）。
      */
     if (
       ascendWiden &&
       Boolean(ascendCarrierTypes) &&
       hasCorroborationTerms &&
-      options?.allowPureSemanticDelivery === true &&
       similarityById &&
       similarityById.size > 0
     ) {

@@ -66,6 +66,7 @@ import {
 } from '@/core/recall/extract-composer-narrow-examples'
 import {
   cosineSimilarity,
+  ASCEND_RELATIVE_SEMANTIC_MIN_COSINE,
   HYBRID_KEYWORD_POOL,
   HYBRID_MIN_COSINE_SIMILARITY,
   HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE,
@@ -1638,10 +1639,53 @@ export async function fuseHybridMatches(input: {
     }
   }
 
-  const collapsed = collapseRecallMatches(afterPairs, {
+  let collapsed = collapseRecallMatches(afterPairs, {
     limit: RECALL_RESULT_POOL_LIMIT + RECALL_COLLAPSE_BACKFILL_EXTRA,
     noteMatchTerms: retrievalTerms
   })
+  /**
+   * J6 纠错轮4：升维时相对路径载体须从全表 cos 回填。
+   * 语义 Top-K 截断后期望条目（cos≈0.39）常不在 collapsed；全表回填过下限的软∪硬载体。
+   */
+  if (
+    effectiveParsed.dialogOperators?.includes('ascend_widen') &&
+    effectiveParsed.objectTypes &&
+    effectiveParsed.objectTypes.length > 0
+  ) {
+    const carrierTypes = effectiveParsed.objectTypes
+    const collapsedIds = new Set(collapsed.map(match => match.item.id))
+    const ascendBackfill: RecallMatch[] = []
+    for (const item of input.items) {
+      if (collapsedIds.has(item.id)) {
+        continue
+      }
+      const similarity = fullCosineById.get(item.id) ?? 0
+      if (!Number.isFinite(similarity) || similarity < ASCEND_RELATIVE_SEMANTIC_MIN_COSINE) {
+        continue
+      }
+      const isCarrier = carrierTypes.some(
+        type =>
+          memoryItemMatchesObjectType(item, type) ||
+          memoryItemMatchesObjectTypeForHardGate(item, type)
+      )
+      if (!isCarrier) {
+        continue
+      }
+      ascendBackfill.push({
+        item,
+        score: scoreFromCosineSimilarity(similarity),
+        matchedFields: ['embedding']
+      })
+      collapsedIds.add(item.id)
+    }
+    if (ascendBackfill.length > 0) {
+      collapsed = [...collapsed, ...ascendBackfill]
+      input.trace('info', 'Hybrid：升维相对路径全表回填载体', {
+        backfillCount: ascendBackfill.length,
+        carrierTypes
+      })
+    }
+  }
   // 交付与死因环统一传全池 cos（含门槛下真实值；禁只用近邻表导致 0.12 记成 null）
   const result = buildRecallResult(input.displayClue, collapsed, {
     contentTerms: deliveryCorroboration.contentTerms,
