@@ -84,7 +84,6 @@ function excerpt(input: {
     sourceLocalProfileId: PROFILE,
     now: () => savedAt,
     payload: {
-      title: input.title,
       selectedText: input.text,
       sourceUrl: input.url ?? 'https://zoom.us/rec/share/demo',
       pageTitle: input.title
