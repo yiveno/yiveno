@@ -30,8 +30,8 @@ describe('buildMergedMemoryEnrichment', () => {
     })
     expect(result.path).toBe('rule_only')
     expect(result.proposal).toBeNull()
-    // 禁止 host→类型表：仅 YouTube 域名不钉 video（ADR-005）
-    expect(result.merged.tags).not.toContain('video')
+    // watch+v 结构形态钉 video（非 host 名单）；仍不发明 entity
+    expect(result.merged.tags).toContain('video')
     expect(result.merged.entities).toEqual([])
   })
 
@@ -89,8 +89,8 @@ describe('buildMergedMemoryEnrichment', () => {
       requestLlmProposal: true
     })
     expect(result.path).toBe('llm_failed_degraded')
-    // 降级规则同样不靠 host 钉类型
-    expect(result.merged.tags).not.toContain('video')
+    // 降级规则：watch+v 形态仍钉 video（非 host 名单）
+    expect(result.merged.tags).toContain('video')
   })
 
   it('日配额耗尽时返回 quota_exceeded', async () => {

@@ -251,11 +251,11 @@ describe('typeAnchor · video 硬门不挡书签形态视频内容', () => {
       domain: 'music.163.com',
       tags: ['song']
     })
-    // host 在「旧名单」但无 video 内容证据 → 不得硬门认 video
+    // host 在「旧名单」但无 video URL 形态 / 词面 → 不得硬门认 video
     const musicHostEssay = bookmark({
       id: 'abababab-abab-4aba-8aba-abababababab',
       title: '音乐产业报告',
-      url: 'https://www.youtube.com/watch?v=report',
+      url: 'https://www.youtube.com/channel/UCreport',
       domain: 'www.youtube.com'
     })
     expect(memoryItemMatchesObjectType(movie, 'video')).toBe(true)
@@ -474,14 +474,19 @@ describe('typeAnchor · video 硬门不挡书签形态视频内容', () => {
       ...result.alsoPossible.map(match => match.item.id)
     ]
 
-    // 无 video 证据的 X 帖：类型硬门拦截（即使标题含 documentary、语义近邻 ≥0.48）
+    // 无 video 证据：硬门不认；type-only 证据池空 → 有界未知层 need_a_clue（无徽标、非 top_pick）
     const blocked = recallByKeywordWithParsedClue([xTweet], clue, {
       nowMs: NOW_MS,
       parsed
     })
-    expect(poolIds(blocked)).not.toContain(xTweet.id)
-    expect(blocked.outcome).toBe('no_match')
+    expect(blocked.outcome).toBe('need_a_clue')
+    expect(blocked.topPick).toBeNull()
+    expect(poolIds(blocked)).toContain(xTweet.id)
+    const unknown = blocked.alsoPossible.find(match => match.item.id === xTweet.id)
+    expect(unknown?.matchedFields).toContain('type_unconfirmed')
+    expect(unknown?.matchedFields).not.toContain('constraint_neighborhood')
 
+    // 有证据池非空时未知层不进；X 帖仍不过硬门
     const hit = recallByKeywordWithParsedClue([bbcDoc, xTweet], clue, {
       nowMs: NOW_MS,
       parsed
