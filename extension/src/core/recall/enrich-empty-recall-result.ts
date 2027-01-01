@@ -1,10 +1,12 @@
 /**
  * no_match 后判定「约束下库空」并可选挂载最近同类猜测（真实 MemoryItem）。
  * 不改 Filter 内核；只补充 emptyKind / relatedGuess。
- * soft/hedged 时间：窗外同类不得整池变硬空——回落 need_a_clue 近邻明示（与首轮窗外出卡同口径）。
+ * soft/hedged 时间：先尝试类型证据回收（优先于窗内同类 unconstrained 短路）；
+ * 窗外同类不得整池变硬空——回落 need_a_clue 近邻明示（与首轮窗外出卡同口径）。
  */
 
 import type { MemoryItem } from '@/core/memory/memory-item'
+import { itemHitsExcludeObjectTypes } from '@/core/recall/exclude-object-types'
 import { isTimeRangeHedged } from '@/core/recall/hedged-soft-gate'
 import {
   applyParsedClueScoreBoosts,
@@ -101,7 +103,12 @@ export function findRelatedGuessMatches(
     return []
   }
 
-  const sameType = items.filter(item => types.some(type => memoryItemMatchesObjectType(item, type)))
+  // I2 同规：guess/软回收池也硬滤 excludeObjectTypes（禁复制第二套判定）
+  const sameType = items.filter(
+    item =>
+      types.some(type => memoryItemMatchesObjectType(item, type)) &&
+      !itemHitsExcludeObjectTypes(item, parsed.excludeObjectTypes, memoryItemMatchesObjectType)
+  )
   if (sameType.length === 0) {
     return []
   }
@@ -202,6 +209,18 @@ function recoverSoftTimeTypeEvidenceDelivery(
     return null
   }
 
+  // 空结果软回收：明示差异，永不 top_pick（窗内无关同类亦不得冒充钉死）
+  if (delivered.outcome === 'top_pick' && delivered.topPick) {
+    return {
+      ...delivered,
+      outcome: 'need_a_clue',
+      topPick: null,
+      alsoPossible: [delivered.topPick, ...delivered.alsoPossible],
+      parsed,
+      relatedGuess: null
+    }
+  }
+
   return {
     ...delivered,
     parsed,
@@ -211,7 +230,8 @@ function recoverSoftTimeTypeEvidenceDelivery(
 
 /**
  * 为 no_match 结果挂上 emptyKind；强约束且窗内无同类时挂 relatedGuess。
- * soft/hedged：窗外同类回落 need_a_clue（有界 ≤pageSize），不整池硬空。
+ * soft/hedged：回收优先于窗内同类判定；成功则 need_a_clue（有界 ≤pageSize），不整池硬空。
+ * firm：窗内有同类仍 unconstrained；窗外仍 constrained_none + 单卡 guess。
  */
 export function enrichEmptyRecallResult(
   result: RecallResult,
@@ -265,19 +285,20 @@ export function enrichEmptyRecallResult(
     }
   }
 
+  // soft/hedged：先尝试类型证据回收。窗内有无关同类时不得被 hasConstrainedMemoryHit
+  // 提前 unconstrained 短路（真机「不是歌是电影」假空：窗内无关 video 挡掉窗外电影回收）。
+  const softRecovered = recoverSoftTimeTypeEvidenceDelivery(result, items, parsed)
+  if (softRecovered) {
+    return softRecovered
+  }
+
   if (hasConstrainedMemoryHit(items, parsed)) {
-    // 强约束下其实有条目，但本轮 Filter 未命中 → 仍当模糊空，避免误报「库空」
+    // firm / 回收失败：强约束下其实有条目，但本轮 Filter 未命中 → 仍当模糊空，避免误报「库空」
     return {
       ...result,
       emptyKind: 'unconstrained',
       relatedGuess: null
     }
-  }
-
-  // soft/hedged：窗外同类须近邻明示交付（纠正轮不得比首轮更严）
-  const softRecovered = recoverSoftTimeTypeEvidenceDelivery(result, items, parsed)
-  if (softRecovered) {
-    return softRecovered
   }
 
   // firm 硬空：挂最近一条同类猜测（UI 单卡）。
