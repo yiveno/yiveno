@@ -221,7 +221,52 @@ function scheduleLocateExcerptInTab(
   })()
 }
 
-/** 详情页：新标签打开原网页，并在加载完成后通知 content script 定位高亮划词原文。 */
+function stripUrlHash(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl)
+    parsed.hash = ''
+    return parsed.href
+  } catch {
+    return null
+  }
+}
+
+function pickMostRecentlyActiveTab(tabs: chrome.tabs.Tab[]): chrome.tabs.Tab | undefined {
+  let best: chrome.tabs.Tab | undefined
+  let bestLastAccessed = -1
+  for (const tab of tabs) {
+    if (typeof tab.id !== 'number') continue
+    const accessed = typeof tab.lastAccessed === 'number' ? tab.lastAccessed : -1
+    if (
+      !best ||
+      accessed > bestLastAccessed ||
+      (accessed === bestLastAccessed && Boolean(tab.active) && !best.active)
+    ) {
+      best = tab
+      bestLastAccessed = accessed
+    }
+  }
+  return best
+}
+
+async function findMatchingSourceTab(targetUrl: string): Promise<chrome.tabs.Tab | undefined> {
+  if (typeof chrome.tabs.query !== 'function') {
+    return undefined
+  }
+  const targetNormalized = stripUrlHash(targetUrl)
+  if (!targetNormalized) {
+    return undefined
+  }
+  const allTabs = await chrome.tabs.query({})
+  const matched = allTabs.filter(tab => {
+    const candidateUrl = tab.url || tab.pendingUrl
+    if (!candidateUrl) return false
+    return stripUrlHash(candidateUrl) === targetNormalized
+  })
+  return pickMostRecentlyActiveTab(matched)
+}
+
+/** 详情页：优先复用已打开的原网页标签（去 hash 精确匹配，不刷新页面），无匹配再新开标签，并通知 content script 定位高亮划词原文。 */
 export async function handleOpenSourceAndLocateExcerpt(
   payload: OpenSourceAndLocateExcerptPayload
 ): Promise<OpenSourceAndLocateExcerptResponse> {
@@ -237,9 +282,24 @@ export async function handleOpenSourceAndLocateExcerpt(
   }
 
   try {
+    const existingTab = await findMatchingSourceTab(payload.url)
+    if (existingTab && typeof existingTab.id === 'number') {
+      const updatedTab = await chrome.tabs.update(existingTab.id, { active: true })
+      if (typeof existingTab.windowId === 'number' && chrome.windows?.update) {
+        await chrome.windows.update(existingTab.windowId, { focused: true })
+      }
+      scheduleLocateExcerptInTab(updatedTab ?? existingTab, payload)
+      flowOk('Nav', '回到原文位置', startedAt, {
+        ok: true,
+        tabId: existingTab.id,
+        reused: true
+      })
+      return { ok: true }
+    }
+
     const tab = await chrome.tabs.create({ url: payload.url, active: true })
     scheduleLocateExcerptInTab(tab, payload)
-    flowOk('Nav', '回到原文位置', startedAt, { ok: true, tabId: tab?.id })
+    flowOk('Nav', '回到原文位置', startedAt, { ok: true, tabId: tab?.id, reused: false })
     return { ok: true }
   } catch (error) {
     flowFail('Nav', '回到原文位置', startedAt, error)

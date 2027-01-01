@@ -150,7 +150,7 @@ export type OpenSourceAndLocateExcerptPayload = z.infer<
   typeof openSourceAndLocateExcerptPayloadSchema
 >
 
-/** 新标签打开原网页并在加载后通知 content script 定位并高亮划词原文。 */
+/** 优先复用已打开的原网页标签（去 hash 精确匹配、不刷新），无匹配则新标签打开原网页，并通知 content script 定位并高亮划词原文。 */
 export type OpenSourceAndLocateExcerptMessage = {
   scope: BackgroundMessageScope
   type: 'OPEN_SOURCE_AND_LOCATE_EXCERPT'

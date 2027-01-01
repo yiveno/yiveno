@@ -124,36 +124,48 @@ describe('commands-handler', () => {
     expect(sessionSet).toHaveBeenCalled()
   })
 
-  it('handleOpenSourceAndLocateExcerpt：新标签打开原页并在加载完成后发 LOCATE_EXCERPT_IN_PAGE', async () => {
+  it('handleOpenSourceAndLocateExcerpt：无匹配已有标签时新标签打开原页并在加载完成后发 LOCATE_EXCERPT_IN_PAGE', async () => {
     const { handleOpenSourceAndLocateExcerpt } =
       await import('@/background/handlers/commands-handler')
+    const baseUrl = 'https://example.com/article'
     const sendMessage = vi.fn(async () => ({ ok: true, found: true }))
     let updatedListener: ((tabId: number, changeInfo: { status?: string }) => void) | undefined
     const addListener = vi.fn((fn: (tabId: number, changeInfo: { status?: string }) => void) => {
       updatedListener = fn
     })
     const removeListener = vi.fn()
+    const tabsQuery = vi.fn(async () => [
+      { id: 10, url: `${baseUrl}/other`, status: 'complete', windowId: 1 }
+    ])
+    const tabsUpdate = vi.fn(async () => undefined)
     const tabsCreateLocate = vi.fn(async () => ({ id: 99, status: 'loading' }))
+    const windowsUpdate = vi.fn(async () => undefined)
 
     vi.stubGlobal('chrome', {
       commands: { getAll },
       tabs: {
+        query: tabsQuery,
+        update: tabsUpdate,
         create: tabsCreateLocate,
         sendMessage,
         onUpdated: { addListener, removeListener }
-      }
+      },
+      windows: { update: windowsUpdate }
     })
 
     const response = await handleOpenSourceAndLocateExcerpt({
-      url: 'https://example.com/article',
+      url: baseUrl,
       selectedText: 'Target excerpt text',
       contextBefore: 'Before ctx',
       contextAfter: 'After ctx'
     })
 
     expect(response).toEqual({ ok: true })
+    expect(tabsQuery).toHaveBeenCalledWith({})
+    expect(tabsUpdate).not.toHaveBeenCalled()
+    expect(windowsUpdate).not.toHaveBeenCalled()
     expect(tabsCreateLocate).toHaveBeenCalledWith({
-      url: 'https://example.com/article',
+      url: baseUrl,
       active: true
     })
     expect(addListener).toHaveBeenCalledTimes(1)
@@ -169,6 +181,134 @@ describe('commands-handler', () => {
       })
     })
     expect(removeListener).toHaveBeenCalledTimes(1)
+  })
+
+  it('handleOpenSourceAndLocateExcerpt：命中已有同 URL 标签（去 hash 比较）时切过去聚焦并直接定位，不新开也不刷新', async () => {
+    const { handleOpenSourceAndLocateExcerpt } =
+      await import('@/background/handlers/commands-handler')
+    const baseUrl = 'https://example.com/article'
+    const existingUrl = `${baseUrl}?id=42#old-section`
+    const targetUrl = `${baseUrl}?id=42#new-section`
+    const sendMessage = vi.fn(async () => ({ ok: true, found: true }))
+    const tabsQuery = vi.fn(async () => [
+      {
+        id: 12,
+        windowId: 5,
+        url: existingUrl,
+        status: 'complete',
+        lastAccessed: 2000
+      }
+    ])
+    const tabsUpdate = vi.fn(async () => ({
+      id: 12,
+      windowId: 5,
+      url: existingUrl,
+      status: 'complete',
+      active: true
+    }))
+    const tabsCreateLocate = vi.fn(async () => ({ id: 99, status: 'loading' }))
+    const windowsUpdate = vi.fn(async () => undefined)
+
+    vi.stubGlobal('chrome', {
+      commands: { getAll },
+      tabs: {
+        query: tabsQuery,
+        update: tabsUpdate,
+        create: tabsCreateLocate,
+        sendMessage
+      },
+      windows: { update: windowsUpdate }
+    })
+
+    const response = await handleOpenSourceAndLocateExcerpt({
+      url: targetUrl,
+      selectedText: 'Target excerpt text',
+      contextBefore: 'Before ctx',
+      contextAfter: 'After ctx'
+    })
+
+    expect(response).toEqual({ ok: true })
+    expect(tabsCreateLocate).not.toHaveBeenCalled()
+    expect(tabsUpdate).toHaveBeenCalledWith(12, { active: true })
+    expect(windowsUpdate).toHaveBeenCalledWith(5, { focused: true })
+    await vi.waitFor(() => {
+      expect(sendMessage).toHaveBeenCalledWith(12, {
+        scope: 'content',
+        type: 'LOCATE_EXCERPT_IN_PAGE',
+        selectedText: 'Target excerpt text',
+        contextBefore: 'Before ctx',
+        contextAfter: 'After ctx'
+      })
+    })
+  })
+
+  it('handleOpenSourceAndLocateExcerpt：多个匹配标签时切最近活跃（lastAccessed 最大）的标签', async () => {
+    const { handleOpenSourceAndLocateExcerpt } =
+      await import('@/background/handlers/commands-handler')
+    const baseUrl = 'https://example.com/article'
+    const headingUrl = `${baseUrl}#heading`
+    const otherUrl = `${baseUrl}/different`
+    const sendMessage = vi.fn(async () => ({ ok: true, found: true }))
+    const tabsQuery = vi.fn(async () => [
+      {
+        id: 21,
+        windowId: 2,
+        url: baseUrl,
+        status: 'complete',
+        lastAccessed: 1000
+      },
+      {
+        id: 22,
+        windowId: 3,
+        url: headingUrl,
+        status: 'complete',
+        lastAccessed: 5000
+      },
+      {
+        id: 23,
+        windowId: 3,
+        url: otherUrl,
+        status: 'complete',
+        lastAccessed: 9999
+      }
+    ])
+    const tabsUpdate = vi.fn(async () => ({
+      id: 22,
+      windowId: 3,
+      url: headingUrl,
+      status: 'complete',
+      active: true
+    }))
+    const tabsCreateLocate = vi.fn(async () => ({ id: 99, status: 'loading' }))
+    const windowsUpdate = vi.fn(async () => undefined)
+
+    vi.stubGlobal('chrome', {
+      commands: { getAll },
+      tabs: {
+        query: tabsQuery,
+        update: tabsUpdate,
+        create: tabsCreateLocate,
+        sendMessage
+      },
+      windows: { update: windowsUpdate }
+    })
+
+    const response = await handleOpenSourceAndLocateExcerpt({
+      url: baseUrl,
+      selectedText: 'Target excerpt text'
+    })
+
+    expect(response).toEqual({ ok: true })
+    expect(tabsCreateLocate).not.toHaveBeenCalled()
+    expect(tabsUpdate).toHaveBeenCalledWith(22, { active: true })
+    expect(windowsUpdate).toHaveBeenCalledWith(3, { focused: true })
+    await vi.waitFor(() => {
+      expect(sendMessage).toHaveBeenCalledWith(22, {
+        scope: 'content',
+        type: 'LOCATE_EXCERPT_IN_PAGE',
+        selectedText: 'Target excerpt text'
+      })
+    })
   })
 
   it('handleOpenSourceAndLocateExcerpt：拒绝非 http(s) URL', async () => {
