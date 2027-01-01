@@ -2,7 +2,7 @@
  * P1-13：upsert 唯一约束竞态、deleteBillingEvent 上抛、payment.failed FK 23503 容错。
  */
 
-import { afterEach, describe, expect, jest, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test'
 import * as supabaseJs from '@supabase/supabase-js'
 
 import type { Env } from '../types/env'
@@ -32,6 +32,9 @@ function makeThen(result: QueryResult): {
 }
 
 describe('P1-13 upsertSubscription / deleteBillingEvent / payment.failed FK', () => {
+  beforeEach(() => {
+    jest.restoreAllMocks()
+  })
   afterEach(() => {
     jest.restoreAllMocks()
   })
@@ -48,6 +51,7 @@ describe('P1-13 upsertSubscription / deleteBillingEvent / payment.failed FK', ()
     let insertCount = 0
     let updateCount = 0
 
+    // 同一 chain 上 passthrough：避免 update().eq() 返回缺 select 的短链（CI 并行下易踩）
     jest.spyOn(supabaseJs, 'createClient').mockReturnValue({
       from: () => {
         const chain: Record<string, unknown> = {}
@@ -56,7 +60,7 @@ describe('P1-13 upsertSubscription / deleteBillingEvent / payment.failed FK', ()
           chain[key] = passthrough
         }
         chain.maybeSingle = async () => {
-          selectCount++
+          selectCount += 1
           if (selectCount === 1) {
             return { data: null, error: null }
           }
@@ -69,25 +73,12 @@ describe('P1-13 upsertSubscription / deleteBillingEvent / payment.failed FK', ()
           return { data: null, error: { code: '23505', message: 'duplicate' } }
         }
         chain.insert = () => {
-          insertCount++
-          const insertChain = {
-            select: () => ({
-              single: async () => {
-                return { data: null, error: { code: '23505', message: 'duplicate' } }
-              }
-            })
-          }
-          return insertChain
+          insertCount += 1
+          return chain
         }
         chain.update = () => {
-          updateCount++
-          return {
-            eq: () => ({
-              select: () => ({
-                single: async () => ({ data: updated, error: null })
-              })
-            })
-          }
+          updateCount += 1
+          return chain
         }
         return chain
       }
