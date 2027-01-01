@@ -22,7 +22,8 @@ import {
 } from '@/core/messaging/account-sync-messages'
 import {
   parseNavigateActiveTabPayload,
-  parseOpenRecallShellPayload
+  parseOpenRecallShellPayload,
+  parseOpenSourceAndLocateExcerptPayload
 } from '@/core/messaging/commands-messages'
 import {
   parseBackdateMemorySavedAtPayload,
@@ -139,7 +140,8 @@ import {
   handleGetExtensionCommands,
   handleNavigateActiveTab,
   handleOpenChromeShortcutsPage,
-  handleOpenRecallShell
+  handleOpenRecallShell,
+  handleOpenSourceAndLocateExcerpt
 } from '@/background/handlers/commands-handler'
 import { handleGetDailyReview } from '@/background/handlers/daily-review-handler'
 import {
@@ -753,6 +755,14 @@ export const MESSAGE_MAP: Record<string, MessageMapEntry> = {
     schemaFromParse(parseNavigateActiveTabPayload),
     async payload =>
       handleNavigateActiveTab(payload as Parameters<typeof handleNavigateActiveTab>[0])
+  ),
+  OPEN_SOURCE_AND_LOCATE_EXCERPT: entry(
+    'OPEN_SOURCE_AND_LOCATE_EXCERPT',
+    schemaFromParse(parseOpenSourceAndLocateExcerptPayload),
+    async payload =>
+      handleOpenSourceAndLocateExcerpt(
+        payload as Parameters<typeof handleOpenSourceAndLocateExcerpt>[0]
+      )
   ),
   GET_USER_SETTINGS: entry('GET_USER_SETTINGS', noPayloadSchema, async () =>
     handleGetUserSettings()

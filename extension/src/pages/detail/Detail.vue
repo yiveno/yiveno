@@ -389,6 +389,33 @@ const excerptSourceDisplay = computed(() => {
   return { label, href }
 })
 
+const locatingSource = ref(false)
+
+/** 详情页来源旁「回到原文位置」：新标签打开原页并在页内定位高亮划词原文。 */
+async function locateExcerptInSource(): Promise<void> {
+  const current = excerpt.value
+  const href = excerptSourceDisplay.value?.href
+  if (!current || !href || locatingSource.value) {
+    return
+  }
+  locatingSource.value = true
+  try {
+    const response = await callBackground('OPEN_SOURCE_AND_LOCATE_EXCERPT', {
+      url: href,
+      selectedText: current.payload.selectedText,
+      ...(current.payload.contextBefore ? { contextBefore: current.payload.contextBefore } : {}),
+      ...(current.payload.contextAfter ? { contextAfter: current.payload.contextAfter } : {})
+    })
+    if (!response.ok) {
+      showToastError(t('detail_locate_source_failed'))
+    }
+  } catch {
+    showToastError(t('detail_locate_source_failed'))
+  } finally {
+    locatingSource.value = false
+  }
+}
+
 /**
  * 页头是否走摘录改版壳：ready 摘录、或 loading 且非书签骨架。
  */
@@ -1147,15 +1174,30 @@ onBeforeUnmount(() => {
             >
               <AppIcon :name="excerptCaptureKindIcon" size="12px" />
             </span>
-            <a
+            <span
               v-if="excerptSourceDisplay?.href"
-              class="detail-header-meta__item detail-header-meta__link"
-              :href="excerptSourceDisplay.href"
-              target="_blank"
-              rel="noopener noreferrer"
-              :title="excerptSourceDisplay.label"
-              >{{ excerptSourceDisplay.label }}</a
+              class="detail-header-meta__item detail-header-meta__source"
             >
+              <a
+                class="detail-header-meta__link"
+                :href="excerptSourceDisplay.href"
+                target="_blank"
+                rel="noopener noreferrer"
+                :title="excerptSourceDisplay.label"
+                >{{ excerptSourceDisplay.label }}</a
+              >
+              <AppIconButton
+                type="button"
+                class="detail-locate-source"
+                data-testid="detail-locate-source"
+                :title="t('detail_locate_source')"
+                :aria-label="t('detail_locate_source')"
+                :disabled="locatingSource"
+                @click="locateExcerptInSource"
+              >
+                <AppIcon name="locate_fixed" size="14px" />
+              </AppIconButton>
+            </span>
             <span
               v-else-if="excerptSourceDisplay"
               class="detail-header-meta__item"
@@ -1975,6 +2017,27 @@ onBeforeUnmount(() => {
   margin-right: var(--space-xs);
   color: var(--on-surface-muted);
   content: '·';
+}
+
+.detail-header-meta__source {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  overflow: visible;
+}
+
+.detail-header-meta__source .detail-header-meta__link {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.detail-locate-source {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
 }
 
 .detail-header-meta__link {

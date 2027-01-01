@@ -135,18 +135,58 @@ export type OpenRecallShellResponse =
       error?: string
     }
 
+export const openSourceAndLocateExcerptPayloadSchema = z.object({
+  /** 原网页 URL（仅允许 http / https） */
+  url: z.string().min(1).max(4000),
+  /** 划词原文，用于原页定位与高亮 */
+  selectedText: z.string().min(1).max(20000),
+  /** 划词前文上下文（多命中消歧） */
+  contextBefore: z.string().max(2000).optional(),
+  /** 划词后文上下文（多命中消歧） */
+  contextAfter: z.string().max(2000).optional()
+})
+
+export type OpenSourceAndLocateExcerptPayload = z.infer<
+  typeof openSourceAndLocateExcerptPayloadSchema
+>
+
+/** 新标签打开原网页并在加载后通知 content script 定位并高亮划词原文。 */
+export type OpenSourceAndLocateExcerptMessage = {
+  scope: BackgroundMessageScope
+  type: 'OPEN_SOURCE_AND_LOCATE_EXCERPT'
+  payload: OpenSourceAndLocateExcerptPayload
+}
+
+export type OpenSourceAndLocateExcerptResponse =
+  | {
+      ok: true
+    }
+  | {
+      ok: false
+      errorCode: CommandsErrorCode
+      error?: string
+    }
+
 export type CommandsBackgroundMessage =
   | GetExtensionCommandsMessage
   | OpenChromeShortcutsPageMessage
   | OpenRecallShellMessage
   | NavigateActiveTabMessage
+  | OpenSourceAndLocateExcerptMessage
 
 export type CommandsBackgroundResponse =
   | GetExtensionCommandsResponse
   | OpenChromeShortcutsPageResponse
   | OpenRecallShellResponse
   | NavigateActiveTabResponse
+  | OpenSourceAndLocateExcerptResponse
 
 export function parseNavigateActiveTabPayload(value: unknown): NavigateActiveTabPayload {
   return navigateActiveTabPayloadSchema.parse(value)
+}
+
+export function parseOpenSourceAndLocateExcerptPayload(
+  value: unknown
+): OpenSourceAndLocateExcerptPayload {
+  return openSourceAndLocateExcerptPayloadSchema.parse(value)
 }

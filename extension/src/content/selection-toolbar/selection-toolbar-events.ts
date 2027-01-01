@@ -15,10 +15,12 @@ import {
 } from '@/content/selection-toolbar/selection-toolbar-guards'
 import { createSelectionToolbarScrollDismissHandler } from '@/content/selection-toolbar/selection-toolbar-scroll'
 import {
+  parseContentLocateExcerptMessage,
   parseContentSelectionCommandMessage,
   parseContentSelectionErrorMessage,
   parseContentStartRegionCaptureMessage,
   parseContentVoiceFeedbackMessage,
+  type ContentLocateExcerptResponse,
   type ContentSelectionCommandResponse,
   type ContentSelectionErrorResponse,
   type ContentStartRegionCaptureResponse,
@@ -35,6 +37,7 @@ import {
   USER_SETTINGS_STORAGE_KEY
 } from '@/content/selection-toolbar/selection-toolbar-settings-lite'
 import { setHighlightSaveRitualInterfaceAnimationPreferenceIfMounted } from '@/content/selection-toolbar/highlight-save-ritual'
+import { locateExcerptInPage } from '@/content/selection-toolbar/locate-excerpt'
 import type { AccentPreference } from '@/core/settings/accent-preference'
 import type { ColorModePreference } from '@/core/settings/color-mode'
 import { setContentScriptUiLocale } from '@/infrastructure/i18n/content-script-i18n'
@@ -55,8 +58,30 @@ fns.handleRuntimeMessage = function handleRuntimeMessage(
       | ContentSelectionErrorResponse
       | ContentVoiceFeedbackResponse
       | ContentStartRegionCaptureResponse
+      | ContentLocateExcerptResponse
   ) => void
 ): boolean {
+  const locateExcerpt = parseContentLocateExcerptMessage(message)
+  if (locateExcerpt) {
+    const notFoundText = fns.safeT('locate_excerpt_not_found') || '原页面已变化，没找到当时划的内容'
+    void locateExcerptInPage({
+      selectedText: locateExcerpt.selectedText,
+      ...(locateExcerpt.contextBefore ? { contextBefore: locateExcerpt.contextBefore } : {}),
+      ...(locateExcerpt.contextAfter ? { contextAfter: locateExcerpt.contextAfter } : {}),
+      onNotFound: () => {
+        fns.handleShowVoiceFeedback(notFoundText)
+      }
+    })
+      .then(result => {
+        sendResponse({ ok: true, found: result.found })
+      })
+      .catch(() => {
+        fns.handleShowVoiceFeedback(notFoundText)
+        sendResponse({ ok: true, found: false })
+      })
+    return true
+  }
+
   const voiceFeedback = parseContentVoiceFeedbackMessage(message)
   if (voiceFeedback) {
     const shown = fns.handleShowVoiceFeedback(voiceFeedback.message, voiceFeedback.title)

@@ -67,6 +67,20 @@ export type ContentVoiceFeedbackResponse = {
   shown: boolean
 }
 
+/** SW → content：回到原文位置并在页内定位高亮划词片段。 */
+export type ContentLocateExcerptMessage = {
+  scope: ContentMessageScope
+  type: 'LOCATE_EXCERPT_IN_PAGE'
+  selectedText: string
+  contextBefore?: string
+  contextAfter?: string
+}
+
+export type ContentLocateExcerptResponse = {
+  ok: true
+  found: boolean
+}
+
 export type ContentSelectionCommandSuccessResponse = {
   ok: true
   /** 无选区等：已忽略，调用方勿当失败提示 */
@@ -167,6 +181,42 @@ export function parseContentStartRegionCaptureMessage(
     return null
   }
   return { scope: CONTENT_MESSAGE_SCOPE, type: 'START_REGION_CAPTURE' }
+}
+
+export function parseContentLocateExcerptMessage(
+  value: unknown
+): ContentLocateExcerptMessage | null {
+  if (!isRecord(value) || value.scope !== CONTENT_MESSAGE_SCOPE) {
+    return null
+  }
+  if (value.type !== 'LOCATE_EXCERPT_IN_PAGE' || typeof value.selectedText !== 'string') {
+    return null
+  }
+  if (value.selectedText.trim().length < 1) {
+    return null
+  }
+  const message: ContentLocateExcerptMessage = {
+    scope: CONTENT_MESSAGE_SCOPE,
+    type: 'LOCATE_EXCERPT_IN_PAGE',
+    selectedText: value.selectedText
+  }
+  if ('contextBefore' in value && value.contextBefore !== undefined) {
+    if (typeof value.contextBefore !== 'string') {
+      return null
+    }
+    if (value.contextBefore.length > 0) {
+      message.contextBefore = value.contextBefore
+    }
+  }
+  if ('contextAfter' in value && value.contextAfter !== undefined) {
+    if (typeof value.contextAfter !== 'string') {
+      return null
+    }
+    if (value.contextAfter.length > 0) {
+      message.contextAfter = value.contextAfter
+    }
+  }
+  return message
 }
 
 export function isContentScopedMessage(

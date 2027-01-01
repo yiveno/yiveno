@@ -3248,6 +3248,15 @@
   "detail_open_source": {
     "message": "Original"
   },
+  "detail_locate_source": {
+    "message": "Locate in original page"
+  },
+  "detail_locate_source_failed": {
+    "message": "Couldn’t open the original page. Try again."
+  },
+  "locate_excerpt_not_found": {
+    "message": "The original page has changed — couldn’t find the highlighted text."
+  },
   "detail_delete": {
     "message": "Delete highlight"
   },

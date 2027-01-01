@@ -3247,6 +3247,15 @@
   "detail_open_source": {
     "message": "原文"
   },
+  "detail_locate_source": {
+    "message": "回到原文位置"
+  },
+  "detail_locate_source_failed": {
+    "message": "打不开原网页。再试一次。"
+  },
+  "locate_excerpt_not_found": {
+    "message": "原页面已变化，没找到当时划的内容"
+  },
   "detail_delete": {
     "message": "删除划重点"
   },

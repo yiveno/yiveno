@@ -69,6 +69,7 @@ export const APP_ICON_NAMES = [
   'list_checks',
   'list_x',
   'loader_circle',
+  'locate_fixed',
   'logout',
   'looks_one',
   'looks_two',
@@ -166,6 +167,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   list_checks: 'ListChecks',
   list_x: 'ListX',
   loader_circle: 'LoaderCircle',
+  locate_fixed: 'LocateFixed',
   logout: 'LogOut',
   looks_one: 'custom-step-1',
   looks_two: 'custom-step-2',
@@ -571,6 +573,14 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
   ] as const,
   // Lucide LoaderCircle：内容刷新等待（模糊遮罩中心）
   loader_circle: [['path', { d: 'M21 12a9 9 0 1 1-6.219-8.56' }]] as const,
+  locate_fixed: [
+    ['line', { x1: '2', x2: '5', y1: '12', y2: '12' }],
+    ['line', { x1: '19', x2: '22', y1: '12', y2: '12' }],
+    ['line', { x1: '12', x2: '12', y1: '2', y2: '5' }],
+    ['line', { x1: '12', x2: '12', y1: '19', y2: '22' }],
+    ['circle', { cx: '12', cy: '12', r: '7' }],
+    ['circle', { cx: '12', cy: '12', r: '3' }]
+  ] as const,
   /** Lucide LogOut：账号区退出登录 */
   logout: [
     ['path', { d: 'm16 17 5-5-5-5' }],
