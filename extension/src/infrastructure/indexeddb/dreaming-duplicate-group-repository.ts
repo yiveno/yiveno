@@ -91,6 +91,99 @@ export class DreamingDuplicateGroupRepository {
   }
 
   /**
+   * 批量并入多条 Capture 预处理链接：同批同 foldKey 先在内存中合并，单事务读写落盘。
+   * 用于批量导入等高吞吐路径，避免逐条开事务与刷屏日志。
+   */
+  async upsertLinks(
+    links: readonly DreamingDuplicateGroupLink[],
+    nowMs: number = Date.now()
+  ): Promise<number> {
+    if (links.length === 0) {
+      return 0
+    }
+    await this.ensureReady()
+    const nowIso = new Date(nowMs).toISOString()
+
+    // 先在内存中按组 id 归并同批重复链接，减少同事务内对同一 key 的重复 get/put
+    const grouped = new Map<
+      string,
+      {
+        id: string
+        ownerId: string
+        foldKey: string
+        enrichmentReuseKey: string | null
+        embedReuseKey: string | null
+        sourceMemoryItemIds: string[]
+        sourceIdSet: Set<string>
+      }
+    >()
+    for (const link of links) {
+      const existing = grouped.get(link.id)
+      if (!existing) {
+        grouped.set(link.id, {
+          id: link.id,
+          ownerId: link.ownerId,
+          foldKey: link.foldKey,
+          enrichmentReuseKey: link.enrichmentReuseKey,
+          embedReuseKey: link.embedReuseKey,
+          sourceMemoryItemIds: [link.sourceMemoryItemId],
+          sourceIdSet: new Set([link.sourceMemoryItemId])
+        })
+      } else {
+        existing.enrichmentReuseKey = link.enrichmentReuseKey
+        existing.embedReuseKey = link.embedReuseKey
+        if (!existing.sourceIdSet.has(link.sourceMemoryItemId)) {
+          existing.sourceIdSet.add(link.sourceMemoryItemId)
+          existing.sourceMemoryItemIds.push(link.sourceMemoryItemId)
+        }
+      }
+    }
+
+    const entries = [...grouped.values()]
+    await indexedDBManager.withTransaction(
+      DREAMING_DUPLICATE_GROUP_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(DREAMING_DUPLICATE_GROUP_STORE)
+        const existingRaws = await Promise.all(
+          entries.map(entry => requestToPromise(store.get(entry.id)))
+        )
+        const puts: Promise<IDBValidKey>[] = []
+        for (let index = 0; index < entries.length; index += 1) {
+          const entry = entries[index]!
+          const existing = parseGroup(existingRaws[index])
+          const mergedIds = existing ? [...existing.sourceMemoryItemIds] : []
+          const mergedSet = new Set(mergedIds)
+          for (const sourceId of entry.sourceMemoryItemIds) {
+            if (!mergedSet.has(sourceId)) {
+              mergedSet.add(sourceId)
+              mergedIds.push(sourceId)
+            }
+          }
+          const record: DreamingDuplicateGroupRecord = {
+            id: entry.id,
+            ownerId: entry.ownerId,
+            foldKey: entry.foldKey,
+            enrichmentReuseKey: entry.enrichmentReuseKey,
+            embedReuseKey: entry.embedReuseKey,
+            sourceMemoryItemIds: mergedIds,
+            updatedAt: nowIso
+          }
+          const parsed = DreamingDuplicateGroupRecordSchema.parse(record)
+          puts.push(requestToPromise(store.put(parsed)))
+        }
+        await Promise.all(puts)
+      }
+    )
+
+    logger.info('Dreaming', 'duplicate-group 已批量更新', {
+      groups: entries.length,
+      links: links.length
+    })
+    return entries.length
+  }
+
+  /**
    * 从各组去掉已删除源 id；成员空则删组。
    * 同步合并且仅部分条目消失时用（非整桶清）。
    */

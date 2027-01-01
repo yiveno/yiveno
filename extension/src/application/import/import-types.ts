@@ -27,6 +27,8 @@ export type ImportReport = {
   failures: ImportFailureEntry[]
   noteOverflowCount: number
   notesMergedCount: number
+  /** 用户在导入过程中主动取消；已入库部分保留并可整批撤销 */
+  cancelled?: boolean | undefined
 }
 
 export type ImportUndoResult = {

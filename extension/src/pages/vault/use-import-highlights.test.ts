@@ -436,4 +436,75 @@ describe('useImportHighlights', () => {
     expect(flow.phase.value).toBe('error')
     expect(flow.errorMessageKey.value).toBe('import_error_all_files_unreadable')
   })
+
+  it('导入中透传 onProgress 更新真实 done/total，并支持 cancelImport 中止信号', async () => {
+    const candidates: ImportCandidate[] = Array.from({ length: 4 }, (_, i) => ({
+      text: `item-${i}`,
+      tags: [],
+      originPath: `batch.md#${i}`,
+      dedupeKey: `k-${i}`
+    }))
+
+    const state: {
+      capturedSignal?: AbortSignal
+      resolveCommit?: (report: ImportReport) => void
+      progressCb?: (done: number, total: number) => void
+    } = {}
+
+    const deps = baseDeps({
+      parseFile: vi.fn(async () => ({
+        kind: 'candidates' as const,
+        detectedFormat: 'markdown',
+        candidates,
+        skipped: []
+      })),
+      preview: vi.fn(async () => ({
+        newCount: 4,
+        duplicateCount: 0,
+        withinBatchDuplicateCount: 0,
+        sampleNewEntries: []
+      })),
+      commit: vi.fn((_c, meta, onProgress) => {
+        state.capturedSignal = meta.signal
+        state.progressCb = onProgress
+        return new Promise<ImportReport>(resolve => {
+          state.resolveCommit = resolve
+        })
+      }),
+      readFileBytes: vi.fn(async () => new Uint8Array([1]))
+    })
+
+    const flow = useImportHighlights(deps)
+    const ingestPromise = flow.ingestFiles([makeFile('batch.md')])
+
+    await vi.waitFor(() => {
+      expect(flow.phase.value).toBe('importing')
+    })
+    expect(flow.importProgress.value).toEqual({ done: 0, total: 4 })
+
+    state.progressCb?.(2, 4)
+    expect(flow.importProgress.value).toEqual({ done: 2, total: 4 })
+
+    expect(state.capturedSignal?.aborted).toBe(false)
+    flow.cancelImport()
+    expect(flow.importCancelling.value).toBe(true)
+    expect(state.capturedSignal?.aborted).toBe(true)
+
+    state.resolveCommit?.({
+      batchId: 'cancelled-batch',
+      importedCount: 2,
+      duplicateCount: 0,
+      failedCount: 0,
+      failures: [],
+      noteOverflowCount: 0,
+      notesMergedCount: 0,
+      cancelled: true
+    })
+
+    await ingestPromise
+    expect(flow.phase.value).toBe('done')
+    expect(flow.importCancelling.value).toBe(false)
+    expect(flow.importReport.value?.cancelled).toBe(true)
+    expect(flow.importReport.value?.importedCount).toBe(2)
+  })
 })

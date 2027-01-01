@@ -103,6 +103,9 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
   const backupContent = ref<string | null>(null)
   /** 最近一次选中的文件；失败重试可直接再 ingest，勿逼用户重选。 */
   const lastIngestFiles = shallowRef<File[]>([])
+  const importProgress = ref<{ done: number; total: number }>({ done: 0, total: 0 })
+  const importCancelling = ref(false)
+  let activeAbortController: AbortController | null = null
 
   const canConfirm = computed(() => canConfirmImportPreview(preview.value))
   /** 解析 / 落库进行中：禁关弹窗、禁重复确认（真实忙态；不演进度条）。 */
@@ -127,6 +130,10 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     importCandidates.value = []
     backupContent.value = null
     lastIngestFiles.value = []
+    importProgress.value = { done: 0, total: 0 }
+    importCancelling.value = false
+    activeAbortController?.abort()
+    activeAbortController = null
   }
 
   /** 失败重试：有保留文件则直接再解析；否则回 idle 让用户重选。 */
@@ -213,14 +220,27 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
       return
     }
     phase.value = 'importing'
+    importCancelling.value = false
+    importProgress.value = backup
+      ? { done: 0, total: 0 }
+      : { done: 0, total: importCandidates.value.length }
+    const controller = backup ? null : new AbortController()
+    activeAbortController = controller
     try {
       const report = backup
         ? await deps.commitBackup(backup, {
             fileName: importFileLabel.value || 'backup.json'
           })
-        : await deps.commit(importCandidates.value, {
-            fileName: importFileLabel.value || 'import'
-          })
+        : await deps.commit(
+            importCandidates.value,
+            {
+              fileName: importFileLabel.value || 'import',
+              signal: controller!.signal
+            },
+            (done, total) => {
+              importProgress.value = { done, total }
+            }
+          )
       // Backup 跳过已在 commit 报告内；普通导入把 parse skipped 并入完成态失败摞
       importReport.value = backup
         ? report
@@ -229,7 +249,18 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     } catch {
       phase.value = 'error'
       errorMessageKey.value = 'import_error_commit_failed'
+    } finally {
+      activeAbortController = null
+      importCancelling.value = false
     }
+  }
+
+  function cancelImport(): void {
+    if (phase.value !== 'importing' || !activeAbortController || importCancelling.value) {
+      return
+    }
+    importCancelling.value = true
+    activeAbortController.abort()
   }
 
   /** 仅封箱态手动重试边界（生产路径由 ingest 自动落库） */
@@ -288,6 +319,8 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     undoPerformed,
     undoFailed,
     undoErrorKey,
+    importProgress,
+    importCancelling,
     canConfirm,
     busyLocked,
     isBackupImport,
@@ -296,6 +329,7 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     retryLastIngest,
     ingestFiles,
     confirmImport,
+    cancelImport,
     undoLastImport
   }
 }

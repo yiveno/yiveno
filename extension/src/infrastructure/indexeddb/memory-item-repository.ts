@@ -1,6 +1,9 @@
 import { CodedError } from '@/core/common/coded-error'
 import { getTextExcerptSourceIdentity } from '@/core/memory/text-excerpt-source'
-import { normalizeExcerptDedupeText } from '@/core/memory/text-excerpt-dedupe-key'
+import {
+  buildTextExcerptDedupeKey,
+  normalizeExcerptDedupeText
+} from '@/core/memory/text-excerpt-dedupe-key'
 import { normalizeBookmarkSyncUrl } from '@/core/memory/bookmark-vault-tree'
 import {
   isCloudSyncableMemoryItem,
@@ -393,6 +396,18 @@ export interface AutoExtractLookupResult {
   scannedCount: number
 }
 
+export type CreateTextExcerptBatchResultItem =
+  { ok: true; item: MemoryItem; duplicate: boolean } | { ok: false; error: unknown }
+
+export interface CreateTextExcerptsBatchOptions {
+  ownerId?: string
+  localProfileId?: string
+  dedupeMap?: Map<string, MemoryItem>
+  deferSideEffects?: boolean
+}
+
+const DREAMING_DUPLICATE_GROUP_BATCH_CHUNK_SIZE = 2000
+
 export class MemoryItemRepository {
   /** 确保数据库已初始化。 */
   async ensureReady(): Promise<void> {
@@ -536,6 +551,210 @@ export class MemoryItemRepository {
       item: found.item,
       duplicate: false,
       mediaRefCount: found.mediaRefCount
+    }
+  }
+
+  /**
+   * 一次性加载当前 owner 全部未软删 text_excerpt 的去重映射（dedupeKey -> 最新 MemoryItem）。
+   * 供批量导入预先拉取去重集合，避免逐条 getAll / getById 事务。
+   */
+  async loadActiveTextExcerptDedupeMap(ownerId?: string): Promise<Map<string, MemoryItem>> {
+    await this.ensureReady()
+    const resolvedOwnerId = ownerId ?? (await getCurrentOwnerId())
+    await this.ensureExcerptDedupeSourceKeysBackfilled(resolvedOwnerId)
+
+    return indexedDBManager.withTransaction(MEMORY_ITEM_STORE, 'readonly', async transaction => {
+      const store = transaction.objectStore(MEMORY_ITEM_STORE)
+      const index = store.index(MEMORY_ITEM_INDEX_BY_OWNER_TYPE_UPDATED)
+      const raws = await idbIndexGetAllValues(index, {
+        query: IDBKeyRange.bound(
+          [resolvedOwnerId, 'text_excerpt', ''],
+          [resolvedOwnerId, 'text_excerpt', '\uffff']
+        ),
+        direction: 'next'
+      })
+
+      const dedupeMap = new Map<string, MemoryItem>()
+      for (const raw of raws) {
+        const item = safeParseMemoryItem(raw)
+        if (!item || item.type !== 'text_excerpt' || item.deletedAt != null) {
+          continue
+        }
+        const key = buildTextExcerptDedupeKey(item.payload)
+        const prev = dedupeMap.get(key)
+        if (!prev || item.updatedAt.localeCompare(prev.updatedAt) > 0) {
+          dedupeMap.set(key, item)
+        }
+      }
+      return dedupeMap
+    })
+  }
+
+  /**
+   * 批量写入 Text Excerpt（单事务多 put + 批量去重 + 单条失败隔离）。
+   * - 复用外部传入的 `dedupeMap`（若有）并就地写入新条目，跨分块天然去重；
+   * - 单条校验/构建失败只记该条 `{ ok: false, error }`，不阻塞同块其余条目；
+   * - 整块单事务 put 异常时自动回退逐条 put，保留单条失败语义不整批回滚；
+   * - `deferSideEffects: true` 时由调用方收尾统一调 {@link applyBatchTextExcerptSideEffects}。
+   */
+  async createTextExcerptsBatch(
+    inputs: readonly CreateTextExcerptInput[],
+    options: CreateTextExcerptsBatchOptions = {}
+  ): Promise<CreateTextExcerptBatchResultItem[]> {
+    if (inputs.length === 0) {
+      return []
+    }
+
+    const ownerId = options.ownerId ?? (await getCurrentOwnerId())
+    const localProfileId =
+      options.localProfileId ?? (await getOrCreateLocalProfile()).localProfileId
+    await this.ensureReady()
+    const dedupeMap = options.dedupeMap ?? (await this.loadActiveTextExcerptDedupeMap(ownerId))
+
+    const results = new Array<CreateTextExcerptBatchResultItem>(inputs.length)
+    const pendingWrites: Array<{ index: number; dedupeKey: string; item: MemoryItem }> = []
+
+    for (let i = 0; i < inputs.length; i += 1) {
+      const input = inputs[i]
+      if (!input) {
+        results[i] = { ok: false, error: new Error('missing_input') }
+        continue
+      }
+      let toPersist: MemoryItem
+      try {
+        const candidate = createTextExcerptMemoryItem({
+          ...input,
+          ownerId,
+          sourceLocalProfileId: localProfileId
+        })
+        toPersist = normalizeMemoryItemForPersist(candidate)
+      } catch (error) {
+        results[i] = { ok: false, error }
+        continue
+      }
+
+      if (toPersist.type !== 'text_excerpt') {
+        results[i] = { ok: false, error: new Error('createTextExcerptsBatch 期望 text_excerpt') }
+        continue
+      }
+
+      const dedupeKey = buildTextExcerptDedupeKey(toPersist.payload)
+      const existing = dedupeMap.get(dedupeKey)
+      if (existing) {
+        results[i] = { ok: true, item: existing, duplicate: true }
+        continue
+      }
+
+      dedupeMap.set(dedupeKey, toPersist)
+      pendingWrites.push({ index: i, dedupeKey, item: toPersist })
+      results[i] = { ok: true, item: toPersist, duplicate: false }
+    }
+
+    const createdItems: MemoryItem[] = []
+    if (pendingWrites.length > 0) {
+      try {
+        await indexedDBManager.withTransaction(
+          MEMORY_ITEM_STORE,
+          'readwrite',
+          async transaction => {
+            const store = transaction.objectStore(MEMORY_ITEM_STORE)
+            await Promise.all(pendingWrites.map(entry => requestToPromise(store.put(entry.item))))
+          }
+        )
+        for (const entry of pendingWrites) {
+          createdItems.push(entry.item)
+        }
+      } catch {
+        // 整块单事务异常时降级逐条写入，保证单条失败隔离且不整批回滚
+        for (const entry of pendingWrites) {
+          try {
+            await indexedDBManager.withTransaction(
+              MEMORY_ITEM_STORE,
+              'readwrite',
+              async transaction => {
+                const store = transaction.objectStore(MEMORY_ITEM_STORE)
+                await requestToPromise(store.put(entry.item))
+              }
+            )
+            createdItems.push(entry.item)
+          } catch (error) {
+            dedupeMap.delete(entry.dedupeKey)
+            results[entry.index] = { ok: false, error }
+          }
+        }
+      }
+    }
+
+    if (createdItems.length > 0) {
+      bumpMemoryUrlRevision()
+      reconcilePendingVaultPurgeAfterOwnerWrite(ownerId)
+      if (options.deferSideEffects !== true) {
+        await this.applyBatchTextExcerptSideEffects(ownerId, createdItems)
+      }
+    }
+
+    return results
+  }
+
+  /**
+   * 批量写入后的派生副作用：倒排索引（小批增量 / 大批 markDirty 延后重建）与 Dreaming duplicate-group（分块单事务）。
+   * 派生失败独立捕获，绝不阻塞或回滚已落库的主条目。
+   */
+  async applyBatchTextExcerptSideEffects(
+    ownerId: string,
+    items: readonly MemoryItem[]
+  ): Promise<void> {
+    const activeItems = items.filter(item => item.deletedAt == null)
+    if (activeItems.length === 0) {
+      return
+    }
+
+    try {
+      if (activeItems.length > KEYWORD_INDEX_PUT_MANY_INCREMENTAL_MAX) {
+        await keywordIndexRepository.markDirty(ownerId)
+      } else {
+        const diffs = activeItems.map(item => ({
+          itemId: item.id,
+          previousTokens: [] as string[],
+          nextTokens: extractDocumentIndexTokens(item)
+        }))
+        const hasTokens = diffs.some(diff => diff.nextTokens.length > 0)
+        if (hasTokens) {
+          const applied = await keywordIndexRepository.applyItemTokenDiffs({
+            ownerId,
+            diffs
+          })
+          if (!applied.applied) {
+            await keywordIndexRepository.markDirty(ownerId)
+          }
+        }
+      }
+    } catch (error) {
+      logger.warn('Memory', '批量导入倒排索引更新失败（主条目已落库，标 dirty 待重建）', {
+        ownerId,
+        count: activeItems.length,
+        error: error instanceof Error ? error.message : String(error)
+      })
+      try {
+        await keywordIndexRepository.markDirty(ownerId)
+      } catch {
+        // best effort
+      }
+    }
+
+    try {
+      for (let i = 0; i < activeItems.length; i += DREAMING_DUPLICATE_GROUP_BATCH_CHUNK_SIZE) {
+        const chunk = activeItems.slice(i, i + DREAMING_DUPLICATE_GROUP_BATCH_CHUNK_SIZE)
+        await dreamingDuplicateGroupRepository.upsertLinks(
+          chunk.map(item => buildCaptureDreamingPreprocess(item))
+        )
+      }
+    } catch (error) {
+      logger.warn('Dreaming', 'duplicate-group 批量写入失败（主条目已落库）', {
+        ownerId,
+        count: activeItems.length,
+        error: error instanceof Error ? error.message : String(error)
+      })
     }
   }
 

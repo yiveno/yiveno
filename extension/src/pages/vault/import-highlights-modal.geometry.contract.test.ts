@@ -23,12 +23,12 @@ describe('导入划重点弹窗几何契约', () => {
     expect(vue).toMatch(/body-overflow="hidden"/)
   })
 
-  it('无 progressbar 角色 / 百分比进度文案；预览+完成同舞台 ImportUnboxRitual', () => {
+  it('导入中展示真实进度条与取消入口（禁假百分比）；预览+完成同舞台 ImportUnboxRitual', () => {
     const vue = readFileSync(modalVuePath, 'utf8')
-    expect(vue).not.toMatch(/AppLinearProgress/)
-    expect(vue).not.toMatch(/role=["']progressbar["']/)
-    expect(vue).not.toMatch(/import_importing_progress/)
-    expect(vue).not.toMatch(/importProgress(?:Done|Total|Ratio)/)
+    expect(vue).toMatch(/AppLinearProgress/)
+    expect(vue).toMatch(/import_importing_progress/)
+    expect(vue).toMatch(/importProgress\.done \/ importProgress\.total/)
+    expect(vue).toMatch(/cancelImport/)
     expect(vue).toMatch(/ImportUnboxRitual/)
     expect(vue).toMatch(/:act="ritualAct"/)
     expect(vue).toMatch(/import_unbox_shelved_count/)

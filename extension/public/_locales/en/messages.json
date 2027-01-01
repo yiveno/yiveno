@@ -5077,6 +5077,14 @@
   "import_bookmark_html_step3": {
     "message": "Turn on Auto-add Chrome bookmarks in Yiveno Settings so new bookmarks show up here."
   },
+  "import_done_cancelled": {
+    "message": "Import cancelled. Kept $COUNT$ saved item(s) (you can undo the batch).",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
   "import_done_duplicate": {
     "message": "Skipped duplicates: $COUNT$",
     "placeholders": {
@@ -5160,6 +5168,23 @@
   },
   "import_importing_aria": {
     "message": "Importing highlights"
+  },
+  "import_importing_cancelling": {
+    "message": "Cancelling…"
+  },
+  "import_importing_progress": {
+    "message": "Importing $DONE$ of $TOTAL$",
+    "placeholders": {
+      "DONE": {
+        "content": "$1"
+      },
+      "TOTAL": {
+        "content": "$2"
+      }
+    }
+  },
+  "import_importing_progress_aria": {
+    "message": "Highlight import progress"
   },
   "import_modal_description": {
     "message": "Add highlights from files you already have."

@@ -5075,6 +5075,14 @@
   "import_bookmark_html_step3": {
     "message": "在 Yiveno 设置中开启「自动收录 Chrome 书签」，新书签会出现在这里。"
   },
+  "import_done_cancelled": {
+    "message": "已取消导入，已保留已入库的 $COUNT$ 条（可撤销整批）",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
   "import_done_duplicate": {
     "message": "跳过重复：$COUNT$",
     "placeholders": {
@@ -5158,6 +5166,23 @@
   },
   "import_importing_aria": {
     "message": "正在导入划重点"
+  },
+  "import_importing_cancelling": {
+    "message": "正在取消…"
+  },
+  "import_importing_progress": {
+    "message": "正在导入 $DONE$ / $TOTAL$",
+    "placeholders": {
+      "DONE": {
+        "content": "$1"
+      },
+      "TOTAL": {
+        "content": "$2"
+      }
+    }
+  },
+  "import_importing_progress_aria": {
+    "message": "导入划重点进度"
   },
   "import_modal_description": {
     "message": "从已有文件批量添加划重点。"

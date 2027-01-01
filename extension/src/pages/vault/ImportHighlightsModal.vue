@@ -18,6 +18,7 @@ import { useImportHighlights } from '@/pages/vault/use-import-highlights'
 import AppButton from '@/ui/AppButton.vue'
 import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
+import AppLinearProgress from '@/ui/AppLinearProgress.vue'
 import AppModal from '@/ui/AppModal.vue'
 import AppSpinner from '@/ui/AppSpinner.vue'
 import type { ImportUnboxRitualLabels } from '@/ui/import-unbox-ritual-meta'
@@ -40,6 +41,8 @@ const dragActive = ref(false)
 const {
   phase,
   parsingFileName,
+  importProgress,
+  importCancelling,
   parseAccumulator,
   preview,
   importReport,
@@ -54,6 +57,7 @@ const {
   resetToIdle,
   retryLastIngest,
   ingestFiles,
+  cancelImport,
   undoLastImport
 } = useImportHighlights()
 
@@ -243,15 +247,50 @@ async function handleUnboxUndo(): Promise<void> {
 
       <template v-else-if="phase === 'parsing' || phase === 'importing'">
         <div class="import-highlights-center">
-          <AppSpinner
-            size="var(--text-title)"
-            :aria-label="
-              phase === 'importing' ? t('import_importing_aria') : t('import_parsing_aria')
-            "
-          />
-          <p v-if="phase === 'parsing'" class="import-highlights-status">
-            {{ t('import_parsing_file', [parsingFileName]) }}
-          </p>
+          <template v-if="phase === 'importing' && importProgress.total > 0">
+            <div class="import-highlights-progress">
+              <AppLinearProgress
+                :value="importProgress.done / importProgress.total"
+                :sheen="!importCancelling"
+                :aria-label="t('import_importing_progress_aria')"
+                :aria-value-text="
+                  t('import_importing_progress', [
+                    String(importProgress.done),
+                    String(importProgress.total)
+                  ])
+                "
+              />
+            </div>
+            <p class="import-highlights-status">
+              {{
+                importCancelling
+                  ? t('import_importing_cancelling')
+                  : t('import_importing_progress', [
+                      String(importProgress.done),
+                      String(importProgress.total)
+                    ])
+              }}
+            </p>
+            <AppButton
+              type="button"
+              variant="outlined"
+              :disabled="importCancelling"
+              @click="cancelImport"
+            >
+              {{ t('common_cancel') }}
+            </AppButton>
+          </template>
+          <template v-else>
+            <AppSpinner
+              size="var(--text-title)"
+              :aria-label="
+                phase === 'importing' ? t('import_importing_aria') : t('import_parsing_aria')
+              "
+            />
+            <p v-if="phase === 'parsing'" class="import-highlights-status">
+              {{ t('import_parsing_file', [parsingFileName]) }}
+            </p>
+          </template>
         </div>
       </template>
 
@@ -274,6 +313,12 @@ async function handleUnboxUndo(): Promise<void> {
                 String(undoResult.retainedEditedCount)
               ])
             }}
+          </p>
+          <p
+            v-else-if="importReport?.cancelled"
+            class="import-highlights-undo-result ui-muted-meta"
+          >
+            {{ t('import_done_cancelled', [String(importReport.importedCount)]) }}
           </p>
           <p
             v-else-if="importReport && importReport.noteOverflowCount > 0"
@@ -439,6 +484,11 @@ async function handleUnboxUndo(): Promise<void> {
 .import-highlights-status {
   margin: 0;
   text-align: center;
+}
+
+.import-highlights-progress {
+  width: 100%;
+  max-width: 22rem;
 }
 
 .import-highlights-warn {
