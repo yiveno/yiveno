@@ -41,7 +41,7 @@ describe('micro-confirm 定版参数契约（对齐 artifacts/micro-confirm/prev
     expect(MICRO_CONFIRM_SUCCESS_HOLD_MS).toBe(1200)
     expect(MICRO_CONFIRM_ERROR_HOLD_MS).toBe(1500)
     expect(MICRO_CONFIRM_LABEL_FLOAT_PX).toBe(6)
-    expect(MICRO_CONFIRM_LABEL_GAP_PX).toBe(16)
+    expect(MICRO_CONFIRM_LABEL_GAP_PX).toBe(8)
     expect(MICRO_CONFIRM_LABEL_EDGE_PAD_PX).toBe(8)
     expect(MICRO_CONFIRM_LABEL_ENTER_MS).toBe(150)
     expect(MICRO_CONFIRM_LABEL_EXIT_MS).toBe(150)
