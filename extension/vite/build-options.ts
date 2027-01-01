@@ -33,14 +33,18 @@ export function createBuildOptions(options: { includeProbeConsole?: boolean } = 
       chunkFileNames: 'assets/[name]-[hash].js',
       assetFileNames: 'assets/[name]-[hash][extname]',
       /**
-       * Side Panel 首帧 i18n 轻量图必须与 Zod 分 chunk（Batch E2）。
-       * 多入口共享时 Rolldown 会把 t/getEffectiveUiLocale 与 user-settings(Zod)
-       * 打进同一 schemas-*；强制拆开后首帧只拉 extension-i18n-lite。
+       * Side Panel 首帧分包（Batch E2）：
+       * - i18n 轻量图必须与 Zod 分 chunk（防 schemas-* 误并）
+       * - application 单独成块，禁与 sync-status-view 等首帧共享块合并
+       *   （多入口共享时 Rolldown 会把 vault/settings 的 application 并进首帧依赖块）
        */
       manualChunks(id: string): string | undefined {
         const norm = id.replaceAll('\\', '/')
         if (norm.includes('node_modules/zod')) {
           return 'zod'
+        }
+        if (norm.includes('/src/application/')) {
+          return 'extension-application'
         }
         const i18nLiteMarkers = [
           '/infrastructure/i18n/t.ts',

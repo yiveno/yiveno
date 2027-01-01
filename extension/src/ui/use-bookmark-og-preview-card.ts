@@ -1,15 +1,12 @@
 /**
  * 单卡书签 bkog：挂载读图，卸载 revoke；未终态短轮询（Recall / 无虚拟列表托管时）。
+ * application 依赖动态 import：避免 TypeCard → 首帧静态闭包拖入 application。
  */
 import { onUnmounted, ref, watch, type Ref } from 'vue'
 
-import { ensureBookmarkOgPreviewEnqueue } from '@/application/memory/bookmark-og-preview-enqueue-service'
-import {
-  BOOKMARK_OG_PREVIEW_MAX_ABSENT_POLLS,
-  BOOKMARK_OG_PREVIEW_POLL_INTERVAL_MS,
-  bookmarkOgPreviewStatusNeedsPoll,
-  loadBookmarkOgPreviewDisplaySnapshot
-} from '@/application/memory/load-bookmark-og-preview-display'
+/** 与 load-bookmark-og-preview-display 同口径（本 composable 内联，免静态拉 application）。 */
+const BOOKMARK_OG_PREVIEW_POLL_INTERVAL_MS = 2_000 as const
+const BOOKMARK_OG_PREVIEW_MAX_ABSENT_POLLS = 15 as const
 
 export function useBookmarkOgPreviewCard(options: {
   enabled: Ref<boolean>
@@ -54,7 +51,8 @@ export function useBookmarkOgPreviewCard(options: {
       return
     }
     try {
-      const snap = await loadBookmarkOgPreviewDisplaySnapshot(ownerId, memoryItemId)
+      const display = await import('@/application/memory/load-bookmark-og-preview-display')
+      const snap = await display.loadBookmarkOgPreviewDisplaySnapshot(ownerId, memoryItemId)
       if (gen !== generation) {
         snap.revokeAll()
         return
@@ -75,6 +73,8 @@ export function useBookmarkOgPreviewCard(options: {
       if (snap.status === 'absent') {
         absentAttempts += 1
         if (absentAttempts === 1) {
+          const { ensureBookmarkOgPreviewEnqueue } =
+            await import('@/application/memory/bookmark-og-preview-enqueue-service')
           ensureBookmarkOgPreviewEnqueue(ownerId, memoryItemId)
         }
       } else {
@@ -82,7 +82,7 @@ export function useBookmarkOgPreviewCard(options: {
       }
 
       if (
-        bookmarkOgPreviewStatusNeedsPoll(snap.status, {
+        display.bookmarkOgPreviewStatusNeedsPoll(snap.status, {
           absentAttempts,
           maxAbsentAttempts: BOOKMARK_OG_PREVIEW_MAX_ABSENT_POLLS
         })
@@ -92,13 +92,9 @@ export function useBookmarkOgPreviewCard(options: {
         clearPoll()
       }
     } catch {
+      // 加载失败按 absent 限次轮询（与 bookmarkOgPreviewStatusNeedsPoll('absent') 同口径）
       absentAttempts += 1
-      if (
-        bookmarkOgPreviewStatusNeedsPoll('absent', {
-          absentAttempts,
-          maxAbsentAttempts: BOOKMARK_OG_PREVIEW_MAX_ABSENT_POLLS
-        })
-      ) {
+      if (absentAttempts < BOOKMARK_OG_PREVIEW_MAX_ABSENT_POLLS) {
         schedulePoll(gen)
       }
     }
