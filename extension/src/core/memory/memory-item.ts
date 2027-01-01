@@ -15,6 +15,11 @@ const memoryItemBaseSchema = z.object({
   clues: MemoryCluesSchema,
   /** 创建时间（ISO） */
   createdAt: z.iso.datetime(),
+  /**
+   * 落盘衍生排序键（= resolveMemoryItemSavedAtIso，三位毫秒 ISO；写入时派生，不上云）。
+   * 旧库回填前可缺省。
+   */
+  savedAt: z.iso.datetime().optional(),
   /** 最近更新时间（ISO） */
   updatedAt: z.iso.datetime(),
   /** 软删时间；null/缺省 = 未删 */

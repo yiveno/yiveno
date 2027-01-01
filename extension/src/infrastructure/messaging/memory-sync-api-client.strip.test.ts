@@ -31,11 +31,13 @@ describe('stripLocalOnlyClueFieldsForCloud', () => {
     expect(item.payload.dedupeSourceKey).toBe('https://example.com/strip')
     expect(item.clues.embedding).toEqual([0.1, 0.2])
 
-    const stripped = stripLocalOnlyClueFieldsForCloud(item)
+    const withLocalSavedAt = { ...item, savedAt: '2026-07-20T08:00:00.000Z' }
+    const stripped = stripLocalOnlyClueFieldsForCloud(withLocalSavedAt)
     expect(stripped.type).toBe('text_excerpt')
     if (stripped.type !== 'text_excerpt') {
       return
     }
+    expect(stripped.savedAt).toBeUndefined()
     expect(stripped.payload.dedupeSourceKey).toBeUndefined()
     expect(stripped.clues.embedding).toBeUndefined()
     expect(stripped.clues.embeddingModel).toBeUndefined()
@@ -43,5 +45,6 @@ describe('stripLocalOnlyClueFieldsForCloud', () => {
     expect(stripped.clues.embeddingTextVersion).toBeUndefined()
     // 本机原件不变
     expect(item.payload.dedupeSourceKey).toBe('https://example.com/strip')
+    expect(withLocalSavedAt.savedAt).toBe('2026-07-20T08:00:00.000Z')
   })
 })

@@ -35,17 +35,18 @@ export function stripLocalOnlyClueFieldsForCloud(item: MemoryItem): MemoryItem {
   delete clues.embeddingModel
   delete clues.embeddingDim
   delete clues.embeddingTextVersion
-  if (item.type === 'text_excerpt') {
-    const payload = { ...item.payload }
+  const { savedAt: _dropSavedAt, ...baseItem } = item
+  if (baseItem.type === 'text_excerpt') {
+    const payload = { ...baseItem.payload }
     delete payload.dedupeSourceKey
     return {
-      ...item,
+      ...baseItem,
       clues,
       payload
     }
   }
   return {
-    ...item,
+    ...baseItem,
     clues
   }
 }

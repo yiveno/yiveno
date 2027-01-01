@@ -2,6 +2,8 @@
 export const MEMORY_DATABASE_NAME = 'YivenoMemoryDB' as const
 
 /**
+ * v18：`memory_items` 新增 `by_owner_saved_at` / `by_owner_type_saved_at` 索引与 `saved_at_backfill_meta`
+ * 完成标记表（build-only + contains guard；upgrade 仅建索引不扫表，ADR-022；存量应用层分批幂等回填）。
  * v17：附注时间轴 `note_entries`（按节点 id；云同步 asset `noteEntries`；Backup 含；
  * 升级只建表与索引，存量 clues.note / bookmark annotation 由应用层幂等回填，不在 upgrade 扫 memory_items）。
  * v16：书签附注真相源 `bookmark_note_annotations`（按 owner+urlKey；云同步 asset；Backup 含；
@@ -18,7 +20,7 @@ export const MEMORY_DATABASE_NAME = 'YivenoMemoryDB' as const
  * v7：命题向量派生表 `memory_note_embeddings`（可重算缓存；不进 Backup；恢复后重建）。
  * v6：死链巡检派生表 `memory_link_status`（可重算；不进 Backup）。
  */
-export const MEMORY_DATABASE_VERSION = 17 as const
+export const MEMORY_DATABASE_VERSION = 18 as const
 
 export const MEMORY_ITEM_STORE = 'memory_items' as const
 
@@ -245,6 +247,24 @@ export const MEMORY_ITEM_INDEX_BY_OWNER_CHROME_BOOKMARK = 'by_owner_chrome_bookm
  * 摘录保存去重收窄到同来源身份候选集（禁止写锁内扫全类型）。
  */
 export const MEMORY_ITEM_INDEX_BY_OWNER_TYPE_DEDUPE_SOURCE = 'by_owner_type_dedupe_source' as const
+
+/** ownerId + savedAt，全部 tab 按保存时间倒序游标分页。 */
+export const MEMORY_ITEM_INDEX_BY_OWNER_SAVED_AT = 'by_owner_saved_at' as const
+
+/** ownerId + type + savedAt，按类型 + 保存时间倒序游标分页。 */
+export const MEMORY_ITEM_INDEX_BY_OWNER_TYPE_SAVED_AT = 'by_owner_type_saved_at' as const
+
+/**
+ * memory_items.savedAt 存量回填完成标记（每 owner 一条；本地-only）。
+ * keyPath = ownerId。
+ */
+export const SAVED_AT_BACKFILL_META_STORE = 'saved_at_backfill_meta' as const
+
+/** savedAt 回填 schema 版本；规则升级时递增以触发重跑。 */
+export const SAVED_AT_BACKFILL_SCHEMA_VERSION = 1 as const
+
+/** savedAt 存量回填单批扫描/写回上限（避免单事务长锁）。 */
+export const SAVED_AT_BACKFILL_BATCH_SIZE = 500 as const
 
 /** 每批 bulk 写入条数（单事务 putMany）。 */
 export const MEMORY_ITEM_BULK_IMPORT_BATCH_SIZE = 2000 as const

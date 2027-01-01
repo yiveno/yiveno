@@ -5,10 +5,13 @@ import {
   MEMORY_DATABASE_VERSION,
   MEMORY_ITEM_INDEX_BY_OWNER,
   MEMORY_ITEM_INDEX_BY_OWNER_CHROME_BOOKMARK,
+  MEMORY_ITEM_INDEX_BY_OWNER_SAVED_AT,
   MEMORY_ITEM_INDEX_BY_OWNER_TYPE_DEDUPE_SOURCE,
+  MEMORY_ITEM_INDEX_BY_OWNER_TYPE_SAVED_AT,
   MEMORY_ITEM_INDEX_BY_OWNER_TYPE_UPDATED,
   MEMORY_ITEM_INDEX_BY_OWNER_UPDATED,
   MEMORY_ITEM_STORE,
+  SAVED_AT_BACKFILL_META_STORE,
   DREAMING_DUPLICATE_GROUP_STORE,
   MEMORY_LINK_STATUS_INDEX_BY_OWNER_CHECKED,
   MEMORY_LINK_STATUS_STORE,
@@ -339,6 +342,23 @@ export function upgradeMemoryDatabase(
     }
     if (!database.objectStoreNames.contains(NOTE_ENTRIES_BACKFILL_META_STORE)) {
       database.createObjectStore(NOTE_ENTRIES_BACKFILL_META_STORE, { keyPath: 'ownerId' })
+    }
+  }
+
+  // v18：savedAt 排序索引 + 回填完成标记 meta（build-only + contains guard；绝不扫 memory_items，ADR-022）。
+  if (oldVersion < 18 && newVersion >= 18) {
+    if (!store.indexNames.contains(MEMORY_ITEM_INDEX_BY_OWNER_SAVED_AT)) {
+      store.createIndex(MEMORY_ITEM_INDEX_BY_OWNER_SAVED_AT, ['ownerId', 'savedAt'], {
+        unique: false
+      })
+    }
+    if (!store.indexNames.contains(MEMORY_ITEM_INDEX_BY_OWNER_TYPE_SAVED_AT)) {
+      store.createIndex(MEMORY_ITEM_INDEX_BY_OWNER_TYPE_SAVED_AT, ['ownerId', 'type', 'savedAt'], {
+        unique: false
+      })
+    }
+    if (!database.objectStoreNames.contains(SAVED_AT_BACKFILL_META_STORE)) {
+      database.createObjectStore(SAVED_AT_BACKFILL_META_STORE, { keyPath: 'ownerId' })
     }
   }
 }
