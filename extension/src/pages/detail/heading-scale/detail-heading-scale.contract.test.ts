@@ -1,5 +1,5 @@
 /**
- * 详情标题刻度导航契约：触发条件 / 几何避让 / 保真 / 零 CLS / 动效时长与直达。
+ * 详情标题刻度导航契约：触发条件 / 几何避让 / 保真 / 零 CLS / 悬停刻度交互。
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -12,10 +12,9 @@ import {
   HEADING_SCALE_MIN_WIDTH_PX
 } from '@/pages/detail/heading-scale/heading-scale'
 import {
-  HEADING_SCALE_HOVER_INTENT_MS,
+  HEADING_SCALE_LABEL_ENTER_MS,
+  HEADING_SCALE_LABEL_LEAVE_MS,
   HEADING_SCALE_LANDING_FLASH_MS,
-  HEADING_SCALE_PANEL_ENTER_MS,
-  HEADING_SCALE_PANEL_LEAVE_MS,
   HEADING_SCALE_SCROLL_MAX_MS,
   HEADING_SCALE_TICK_HOVER_MS
 } from '@/pages/detail/heading-scale/heading-scale-motion'
@@ -47,7 +46,6 @@ describe('detail-heading-scale 契约', () => {
     expect(detailVue).toContain('DetailHeadingScaleNav')
     expect(detailVue).toContain('headingScaleItems.length > 0')
     expect(detailVue).toContain('excerptViewMode')
-    // 书签 article 分支不得挂刻度
     const bookmarkBlock = detailVue.match(
       /detail-article--bookmark[\s\S]*?(?=detail-article--excerpt|DetailShredderRitual)/
     )?.[0]
@@ -55,7 +53,7 @@ describe('detail-heading-scale 契约', () => {
     expect(detailVue).toMatch(/@heading-scale-items="onHeadingScaleItems"/)
   })
 
-  it('几何：底边距≥132 避让 AppScrollJump；z 胶囊 base+5 / 展开 dropdown', () => {
+  it('几何：底边距≥132 避让 AppScrollJump；与滚动指示器同右缘+shell 宽居中；无外边框', () => {
     expect(scaleTs).toContain(`HEADING_SCALE_INSET_BOTTOM_PX = ${HEADING_SCALE_INSET_BOTTOM_PX}`)
     expect(HEADING_SCALE_INSET_BOTTOM_PX).toBeGreaterThanOrEqual(132)
     expect(navVue).toContain('HEADING_SCALE_INSET_BOTTOM_PX')
@@ -63,6 +61,10 @@ describe('detail-heading-scale 契约', () => {
     expect(navVue).toContain('z-index: var(--z-dropdown)')
     expect(navVue).toContain(`HEADING_SCALE_MIN_WIDTH_PX`)
     expect(HEADING_SCALE_MIN_WIDTH_PX).toBe(900)
+    expect(navVue).toContain("right: 'var(--space-md)'")
+    expect(navVue).toContain("width: 'var(--scroll-jump-shell-width)'")
+    expect(navVue).toMatch(/detail-heading-scale__rail[\s\S]*?border:\s*0/)
+    expect(navVue).not.toMatch(/detail-heading-scale__rail[\s\S]*?border:\s*1px solid/)
   })
 
   it('保真：标题 data-heading-idx；ATX 序列化；detect ≥3 强信号', () => {
@@ -73,11 +75,12 @@ describe('detail-heading-scale 契约', () => {
     expect(detectTs).toContain('countAtxHeadingLines')
   })
 
-  it('交互：shred/deleteReturning 抑制；弹窗收起展开；inert + releaseFocus', () => {
+  it('交互：shred/deleteReturning 抑制；弹窗收起悬停；inert + releaseFocus', () => {
     expect(detailVue).toContain(':suppressed="shredActive || deleteReturning"')
     expect(detailVue).toContain(':collapse-expanded="deleteConfirmOpen"')
     expect(navVue).toContain(':inert="navInert || undefined"')
     expect(navVue).toContain('releaseFocusFromSubtree')
+    expect(navVue).toContain('clearHoverPreview')
   })
 
   it('零 CLS：不改 detail-reading 宽', () => {
@@ -86,30 +89,35 @@ describe('detail-heading-scale 契约', () => {
     expect(navVue).not.toMatch(/\.detail-reading/)
   })
 
-  it('动效时长锁：意图 80 / 进 180 / 出 120 / 刻度 150 / 滚 600 / 落点 800', () => {
-    expect(HEADING_SCALE_HOVER_INTENT_MS).toBe(80)
-    expect(HEADING_SCALE_PANEL_ENTER_MS).toBe(180)
-    expect(HEADING_SCALE_PANEL_LEAVE_MS).toBe(120)
+  it('悬停刻度：左侧标题 + 仅当前条上下间距拉开 + 加粗；手型指针；无整表展开', () => {
+    expect(navVue).toContain('detail-heading-scale__tick-label')
+    expect(navVue).toContain('detail-heading-scale__tick--preview')
+    expect(navVue).toContain('margin-block: var(--space-xs)')
+    expect(navVue).toContain('height: 4px')
+    expect(navVue).toContain('background: var(--surface)')
+    expect(navVue).toMatch(/\.detail-heading-scale__tick\s*\{[\s\S]*?cursor:\s*pointer/)
+    expect(navVue).not.toContain('detail-heading-scale--rail-hot')
+    expect(navVue).not.toContain('currentIdx')
+    expect(navVue).not.toContain('detail-heading-scale__panel')
+    expect(navVue).not.toContain('detail-heading-scale-panel')
+  })
+
+  it('动效时长锁：标题进 120 / 出 90 / 刻度 150 / 滚 600 / 落点 800', () => {
+    expect(HEADING_SCALE_LABEL_ENTER_MS).toBe(120)
+    expect(HEADING_SCALE_LABEL_LEAVE_MS).toBe(90)
     expect(HEADING_SCALE_TICK_HOVER_MS).toBe(150)
     expect(HEADING_SCALE_SCROLL_MAX_MS).toBe(600)
     expect(HEADING_SCALE_LANDING_FLASH_MS).toBe(800)
-    expect(motionTs).toContain('HEADING_SCALE_HOVER_INTENT_MS = 80')
-    expect(motionTs).toContain('HEADING_SCALE_PANEL_ENTER_MS = 180')
-    expect(motionTs).toContain('HEADING_SCALE_PANEL_LEAVE_MS = 120')
+    expect(motionTs).toContain('HEADING_SCALE_LABEL_ENTER_MS = 120')
+    expect(motionTs).toContain('HEADING_SCALE_LABEL_LEAVE_MS = 90')
     expect(motionTs).toContain('HEADING_SCALE_TICK_HOVER_MS = 150')
     expect(motionTs).toContain('HEADING_SCALE_SCROLL_MAX_MS = 600')
     expect(motionTs).toContain('HEADING_SCALE_LANDING_FLASH_MS = 800')
-    expect(navVue).toContain('data-hover-intent-ms="80"')
-    expect(navVue).toContain('data-panel-enter-ms="180"')
-    expect(navVue).toContain('data-panel-leave-ms="120"')
+    expect(navVue).toContain('data-label-enter-ms="120"')
+    expect(navVue).toContain('data-label-leave-ms="90"')
     expect(navVue).toContain('data-tick-hover-ms="150"')
     expect(navVue).toContain('data-scroll-max-ms="600"')
     expect(navVue).toContain('data-landing-flash-ms="800"')
-    expect(navVue).toContain('translateX(6px) scale(0.98)')
-    expect(navVue).toContain('transform-origin: right center')
-    expect(navVue).toContain('gap: 0')
-    expect(navVue).toContain('tick-bar::after')
-    expect(navVue).toContain('width: 35%')
     expect(mdCss).toContain('ex-md-heading--scale-land')
     expect(mdCss).toContain('--ex-md-heading-scale-land-ms: 800ms')
     expect(mdCss).toMatch(/asset-highlight\)\s*12%/)
@@ -120,7 +128,5 @@ describe('detail-heading-scale 契约', () => {
     expect(navVue).toContain('shouldAnimateHeadingScale')
     expect(navVue).toMatch(/!motionEnabled\.value[\s\S]*?scrollIntoView\(\{\s*behavior:\s*'auto'/)
     expect(navVue).toMatch(/!motionEnabled\.value[\s\S]*?clearLandingFlash/)
-    expect(navVue).toContain(':css="motionEnabled"')
-    expect(navVue).toContain('HEADING_SCALE_HOVER_INTENT_MS')
   })
 })

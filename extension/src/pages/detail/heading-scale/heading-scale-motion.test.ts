@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  HEADING_SCALE_HOVER_INTENT_MS,
+  HEADING_SCALE_LABEL_ENTER_MS,
+  HEADING_SCALE_LABEL_LEAVE_MS,
   HEADING_SCALE_LANDING_FLASH_MS,
-  HEADING_SCALE_PANEL_ENTER_MS,
-  HEADING_SCALE_PANEL_LEAVE_MS,
   HEADING_SCALE_SCROLL_MAX_MS,
   HEADING_SCALE_TICK_HOVER_MS,
   easeOutCubic,
@@ -14,9 +13,8 @@ import {
 
 describe('heading-scale-motion', () => {
   it('时长常量锁定', () => {
-    expect(HEADING_SCALE_HOVER_INTENT_MS).toBe(80)
-    expect(HEADING_SCALE_PANEL_ENTER_MS).toBe(180)
-    expect(HEADING_SCALE_PANEL_LEAVE_MS).toBe(120)
+    expect(HEADING_SCALE_LABEL_ENTER_MS).toBe(120)
+    expect(HEADING_SCALE_LABEL_LEAVE_MS).toBe(90)
     expect(HEADING_SCALE_TICK_HOVER_MS).toBe(150)
     expect(HEADING_SCALE_SCROLL_MAX_MS).toBe(600)
     expect(HEADING_SCALE_LANDING_FLASH_MS).toBe(800)

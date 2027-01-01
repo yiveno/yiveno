@@ -2,16 +2,13 @@
  * 标题刻度导航动效常量与滚动计划（纯函数；契约锁时长 / 直达分支）。
  */
 
-/** hover 意图延迟（防误触）。 */
-export const HEADING_SCALE_HOVER_INTENT_MS = 80 as const
+/** 悬停标题淡入。 */
+export const HEADING_SCALE_LABEL_ENTER_MS = 120 as const
 
-/** 弹窗进入时长。 */
-export const HEADING_SCALE_PANEL_ENTER_MS = 180 as const
+/** 悬停标题淡出。 */
+export const HEADING_SCALE_LABEL_LEAVE_MS = 90 as const
 
-/** 弹窗退出时长。 */
-export const HEADING_SCALE_PANEL_LEAVE_MS = 120 as const
-
-/** 刻度 hover 加长加深。 */
+/** 刻度 hover：间距拉开 / 线加粗。 */
 export const HEADING_SCALE_TICK_HOVER_MS = 150 as const
 
 /** 平滑滚动时长上限。 */
@@ -47,7 +44,7 @@ export function resolveHeadingScaleScrollDurationMs(distancePx: number): number 
 }
 
 /**
- * 是否播刻度动效：动画总开关关或 Reduced Motion → false（弹窗直显、跳转直达、无落点高亮）。
+ * 是否播刻度动效：动画总开关关或 Reduced Motion → false（跳转直达、无落点高亮）。
  */
 export function shouldAnimateHeadingScale(motionEnabled: boolean): boolean {
   return motionEnabled
