@@ -104,7 +104,7 @@ describe('resolveMicroConfirmLabelPlacement', () => {
   const labelSize = { width: 64, height: 22 }
   const viewport = { width: 400, height: 600 }
 
-  it('空间足够时贴 icon 正上方；left=水平中点（配合 translateX -50%）', () => {
+  it('空间足够时贴 icon 正上方；left=左缘使中线对齐控件中点', () => {
     const placement = resolveMicroConfirmLabelPlacement({
       stage: { left: 100, top: 120, right: 118, bottom: 138, width: 18 },
       labelSize,
@@ -113,7 +113,8 @@ describe('resolveMicroConfirmLabelPlacement', () => {
     })
     expect(placement.side).toBe('above')
     expect(placement.top).toBe(120 - MICRO_CONFIRM_LABEL_GAP_PX - 22)
-    expect(placement.left).toBe(100 + 9)
+    // mid=109；左缘=109-32
+    expect(placement.left).toBe(100 + 9 - 32)
   })
 
   it('近顶边翻到 icon 下方', () => {
@@ -127,15 +128,14 @@ describe('resolveMicroConfirmLabelPlacement', () => {
     expect(placement.top).toBe(28 + MICRO_CONFIRM_LABEL_GAP_PX)
   })
 
-  it('近左右缘水平钳制进安全区；end 锚右缘再钳', () => {
+  it('近左右缘水平钳制进安全区；end 右缘对齐后再钳', () => {
     const nearLeft = resolveMicroConfirmLabelPlacement({
       stage: { left: 2, top: 120, right: 20, bottom: 138, width: 18 },
       labelSize,
       viewport,
       align: 'center'
     })
-    // 中点钳到 edgePad + halfWidth
-    expect(nearLeft.left).toBe(MICRO_CONFIRM_LABEL_EDGE_PAD_PX + 32)
+    expect(nearLeft.left).toBe(MICRO_CONFIRM_LABEL_EDGE_PAD_PX)
 
     const nearRight = resolveMicroConfirmLabelPlacement({
       stage: { left: 380, top: 120, right: 398, bottom: 138, width: 18 },
@@ -143,8 +143,9 @@ describe('resolveMicroConfirmLabelPlacement', () => {
       viewport,
       align: 'end'
     })
-    // 右缘锚点钳到 viewport - edgePad
-    expect(nearRight.left).toBe(400 - MICRO_CONFIRM_LABEL_EDGE_PAD_PX)
+    // preferred=398-64=334 越右缘安全区 → 钳到 viewport-edgePad-width=328
+    expect(nearRight.left).toBe(400 - MICRO_CONFIRM_LABEL_EDGE_PAD_PX - 64)
+    expect(nearRight.left + 64).toBe(400 - MICRO_CONFIRM_LABEL_EDGE_PAD_PX)
   })
 })
 

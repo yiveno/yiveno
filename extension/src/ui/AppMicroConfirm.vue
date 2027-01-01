@@ -108,26 +108,34 @@ function readViewportSize(): { width: number; height: number } {
   }
 }
 
+/** 优先锚到可见热区（按钮），避免只量 14px icon stage 时与 26/40 热区视觉中心不一致的错觉。 */
+function resolvePlacementHost(stage: HTMLElement): HTMLElement {
+  const host = stage.closest(
+    'button, [role="button"], .app-icon-button, .excerpt-card-act-btn, .recall-card-act-btn'
+  )
+  return host instanceof HTMLElement ? host : stage
+}
+
 function updateLabelPlacement(): void {
   const stage = stageRef.value
   const label = labelRef.value
   if (!stage || !label || !resolvedLabel.value) {
     return
   }
-  const stageRect = stage.getBoundingClientRect()
-  const labelRect = label.getBoundingClientRect()
-  const width = labelRect.width > 0 ? labelRect.width : label.offsetWidth
-  const height = labelRect.height > 0 ? labelRect.height : label.offsetHeight
+  const hostRect = resolvePlacementHost(stage).getBoundingClientRect()
+  // offset* 不受 transform 影响；避免动画期 getBoundingClientRect 量宽不稳
+  const width = label.offsetWidth || label.getBoundingClientRect().width
+  const height = label.offsetHeight || label.getBoundingClientRect().height
   if (width <= 0 || height <= 0) {
     return
   }
   const placement = resolveMicroConfirmLabelPlacement({
     stage: {
-      left: stageRect.left,
-      top: stageRect.top,
-      right: stageRect.right,
-      bottom: stageRect.bottom,
-      width: stageRect.width
+      left: hostRect.left,
+      top: hostRect.top,
+      right: hostRect.right,
+      bottom: hostRect.bottom,
+      width: hostRect.width
     },
     labelSize: { width, height },
     viewport: readViewportSize(),
@@ -279,10 +287,7 @@ defineExpose({
       :key="`label-${resolvedRunKey}-${resolvedLabelIcon ?? 'text'}`"
       ref="labelRef"
       class="mc-float-label"
-      :class="{
-        'mc-float-label--end': labelAlign === 'end',
-        'mc-float-label--below': labelSide === 'below'
-      }"
+      :class="{ 'mc-float-label--below': labelSide === 'below' }"
       :style="labelStyle"
       :data-mc-label-state="resolvedState"
       data-testid="mc-float-label"

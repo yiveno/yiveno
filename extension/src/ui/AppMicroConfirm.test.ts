@@ -367,8 +367,8 @@ describe('AppMicroConfirm + useMicroConfirm 交互契约', () => {
 
     expect(label!.classList.contains('mc-float-label--below')).toBe(true)
     expect(label!.style.top).toBe(`${22 + MICRO_CONFIRM_LABEL_GAP_PX}px`)
-    // center 锚点 = stage 水平中点（40+9）；配合 CSS translateX(-50%)
-    expect(label!.style.left).toBe('49px')
+    // 左缘 = 中点(40+9) - 半宽(32) = 17；水平不靠 translateX
+    expect(label!.style.left).toBe('17px')
   })
 })
 
@@ -399,17 +399,18 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
     expect(core).toMatch(/MICRO_CONFIRM_LABEL_GAP_PX\s*=\s*16/)
     expect(vue).toContain('MICRO_CONFIRM_LABEL_GAP_PX')
     expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?position:\s*fixed/)
-    expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?translate\(-50%/)
-    expect(css).toMatch(
-      /prefers-reduced-motion:\s*reduce[\s\S]*?\.mc-float-label\[data-mc-label-state='success'\][\s\S]*?translate\(-50%,\s*0\)/
-    )
-    expect(css).toContain('mc-label-float-in-center')
+    expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?transform:\s*translateY\(0\)/)
+    expect(css).not.toMatch(/\.mc-float-label\s*\{[\s\S]*?translate\(-50%/)
+    expect(css).toContain('mc-label-float-in')
+    expect(css).not.toContain('mc-label-float-in-center')
     expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?pointer-events:\s*none/)
     expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?white-space:\s*nowrap/)
     expect(css).toMatch(/\.mc-float-label\[data-mc-label-state='error'\][\s\S]*?var\(--danger\)/)
     expect(vue).toMatch(/<Teleport\s+to="body">/)
     expect(vue).toContain('resolveMicroConfirmLabelPlacement')
+    expect(vue).toContain('resolvePlacementHost')
     expect(vue).toContain('mc-float-label--below')
+    expect(vue).not.toContain('mc-float-label--end')
     expect(vue).toContain('resolvedLabelIcon')
     expect(vue).toContain('mc-float-label__icon')
     expect(hook).toContain('labelIcon?: AppIconName')

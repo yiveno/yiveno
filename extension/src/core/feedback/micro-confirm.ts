@@ -44,9 +44,9 @@ export type MicroConfirmLabelPlacementInput = {
 export type MicroConfirmLabelPlacement = {
   side: 'above' | 'below'
   /**
-   * CSS `left` 锚点（配合 transform）：
-   * - center → 控件水平中点 + `translateX(-50%)`（正上方居中，宽变也不偏）
-   * - end → 控件右缘 + `translateX(-100%)`
+   * CSS `left` = 浮层**左缘**（水平不再靠 translateX；动画只动 translateY）：
+   * - center → 相对控件水平中点居中后钳制
+   * - end → 右缘对齐控件右缘后钳制
    */
   left: number
   top: number
@@ -54,8 +54,8 @@ export type MicroConfirmLabelPlacement = {
 
 /**
  * 计算浮现文案 fixed 坐标：
- * - 默认贴 icon 正上方居中；近顶不够高则翻到下方；
- * - 水平按 center/end 锚定后钳进视口左右安全区（锚点制，避免量宽偏小导致视觉偏右）。
+ * - 默认贴控件正上方居中；近顶不够高则翻到下方；
+ * - 水平直接算左缘并钳进视口（避免「中点锚 + translateX」与动画 transform 抢同一属性导致偏一侧）。
  */
 export function resolveMicroConfirmLabelPlacement(
   input: MicroConfirmLabelPlacementInput
@@ -71,11 +71,11 @@ export function resolveMicroConfirmLabelPlacement(
   const maxTop = Math.max(edgePadPx, viewport.height - edgePadPx - labelSize.height)
   const top = Math.min(Math.max(unclampedTop, edgePadPx), maxTop)
 
+  const minLeft = edgePadPx
+  const maxLeft = Math.max(minLeft, viewport.width - edgePadPx - labelSize.width)
+
   if (align === 'end') {
-    // left = 浮层右缘；配合 translateX(-100%)
-    const preferred = stage.right
-    const minLeft = edgePadPx + labelSize.width
-    const maxLeft = Math.max(minLeft, viewport.width - edgePadPx)
+    const preferred = stage.right - labelSize.width
     return {
       side,
       left: Math.min(Math.max(preferred, minLeft), maxLeft),
@@ -83,14 +83,11 @@ export function resolveMicroConfirmLabelPlacement(
     }
   }
 
-  // left = 浮层水平中点；配合 translateX(-50%)
   const mid = stage.left + stage.width / 2
-  const half = labelSize.width / 2
-  const minMid = edgePadPx + half
-  const maxMid = Math.max(minMid, viewport.width - edgePadPx - half)
+  const preferred = mid - labelSize.width / 2
   return {
     side,
-    left: Math.min(Math.max(mid, minMid), maxMid),
+    left: Math.min(Math.max(preferred, minLeft), maxLeft),
     top
   }
 }
