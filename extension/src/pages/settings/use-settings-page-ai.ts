@@ -54,7 +54,6 @@ export type UseSettingsPageAiDeps = {
   dataError: Ref<string>
   confirmDialogError: Ref<string>
   confirmDialogAction: Ref<SettingsConfirmAction | null>
-  showToastSuccess: (message: string) => void
 }
 
 export type UseSettingsPageAiApi = {
@@ -102,8 +101,7 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
     settingsError,
     dataError,
     confirmDialogError,
-    confirmDialogAction,
-    showToastSuccess
+    confirmDialogAction
   } = deps
 
   /** AI 功能开关（线索理解 + Capture enrichment）。 */
@@ -422,7 +420,6 @@ export function useSettingsPageAi(deps: UseSettingsPageAiDeps): UseSettingsPageA
         lastSuccessAtIso: null,
         lastAttemptFailed: false
       }
-      showToastSuccess(t('settings_dual_thread_delete_contributed_done'))
       return true
     } catch {
       const message = t('settings_dual_thread_delete_failed')

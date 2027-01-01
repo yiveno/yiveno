@@ -1,12 +1,19 @@
 <script setup lang="ts">
 /**
- * Toast 宿主：popover=manual 进 Top Layer，避免祖先 stacking / 裁切压过浮层。
+ * Tips 宿主：popover=manual 进 Top Layer，避免祖先 stacking / 裁切压过浮层。
  * 有队列时 showPopover；空队列 hidePopover；读屏由单条 Toast 承担（Host 不重复）。
+ * 同时最多一条；入场滑入+淡入 / 退场淡出；RM 与动画总开关关 → 直达。
  */
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import AppToast from '@/ui/AppToast.vue'
-import { useAppToast } from '@/ui/use-app-toast'
+import { interfaceAnimationEnabled } from '@/ui/interface-animation'
+import {
+  APP_TOAST_ENTER_MS,
+  APP_TOAST_EXIT_MS,
+  APP_TOAST_SLIDE_PX,
+  useAppToast
+} from '@/ui/use-app-toast'
 
 defineOptions({ name: 'AppToastHost' })
 
@@ -22,6 +29,10 @@ const props = withDefaults(
 
 const { toasts } = useAppToast()
 const hostEl = ref<HTMLElement | null>(null)
+const motionEnabled = computed(() => interfaceAnimationEnabled())
+const current = computed(() => toasts.value[0] ?? null)
+/** 与 scoped CSS --app-toast-* 字面量同步；契约锁常量名 */
+void [APP_TOAST_ENTER_MS, APP_TOAST_EXIT_MS, APP_TOAST_SLIDE_PX]
 
 function syncPopoverOpen(open: boolean): void {
   const el = hostEl.value
@@ -62,15 +73,24 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <div ref="hostEl" class="app-toast-host" popover="manual" :style="{ top: props.topOffset }">
-      <AppToast
-        v-for="item in toasts"
-        :id="item.id"
-        :key="item.id"
-        :tone="item.tone"
-        :message="item.message"
-        v-bind="item.action ? { action: item.action } : {}"
-      />
+    <div
+      ref="hostEl"
+      class="app-toast-host"
+      :class="{ 'app-toast-host--instant': !motionEnabled }"
+      popover="manual"
+      :style="{ top: props.topOffset }"
+    >
+      <Transition name="app-toast">
+        <AppToast
+          v-if="current"
+          :id="current.id"
+          :key="current.id"
+          :tone="current.tone"
+          :message="current.message"
+          :dismissible="current.dismissible"
+          v-bind="current.action ? { action: current.action } : {}"
+        />
+      </Transition>
     </div>
   </Teleport>
 </template>
@@ -82,6 +102,11 @@ onBeforeUnmount(() => {
  * Top Layer：免写 z-index（UA 顶层；勿再叠 --z-toast）。
  */
 .app-toast-host {
+  /* 时长/位移与 APP_TOAST_* 常量同步（禁 v-bind：stylelint） */
+  --app-toast-enter-ms: 180ms;
+  --app-toast-exit-ms: 120ms;
+  --app-toast-slide-px: -8px;
+
   position: fixed;
 
   /* inset 须在 right/left 之前，否则简写覆盖长写 */
@@ -103,5 +128,47 @@ onBeforeUnmount(() => {
 
 .app-toast-host:popover-open {
   display: flex;
+}
+
+.app-toast-enter-active {
+  animation: app-toast-enter var(--app-toast-enter-ms) var(--motion-easing-emphasized);
+}
+
+.app-toast-leave-active {
+  animation: app-toast-leave var(--app-toast-exit-ms) var(--motion-easing-standard);
+}
+
+@keyframes app-toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--app-toast-slide-px));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes app-toast-leave {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+.app-toast-host--instant .app-toast-enter-active,
+.app-toast-host--instant .app-toast-leave-active {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-toast-enter-active,
+  .app-toast-leave-active {
+    animation: none;
+  }
 }
 </style>

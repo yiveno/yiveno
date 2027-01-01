@@ -3,6 +3,8 @@ import { t } from '@/infrastructure/i18n/t'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import type { AppIconName } from '@/ui/icons/icon-paths'
 import {
+  APP_TOAST_HEIGHT_PX,
+  APP_TOAST_ICON_PX,
   dismissToast,
   pauseToastDismiss,
   resumeToastDismiss,
@@ -16,6 +18,7 @@ const props = defineProps<{
   id: number
   tone: AppToastTone
   message: string
+  dismissible: boolean
   action?: AppToastAction
 }>()
 
@@ -23,10 +26,18 @@ const iconByTone: Record<AppToastTone, AppIconName> = {
   info: 'info',
   success: 'check_circle',
   warning: 'triangle_alert',
-  error: 'circle_alert'
+  error: 'circle_alert',
+  progress: 'loader_circle'
 }
 
+const iconSize = `${APP_TOAST_ICON_PX}px`
+/** 与 scoped CSS `height: 36px` 同步；契约锁常量名 */
+void APP_TOAST_HEIGHT_PX
+
 function handleDismiss(): void {
+  if (!props.dismissible) {
+    return
+  }
   dismissToast(props.id)
 }
 
@@ -56,15 +67,28 @@ function handleFocusOut(event: FocusEvent): void {
 <template>
   <div
     class="app-toast ui-toast"
-    :class="[`app-toast--${props.tone}`, `ui-toast--${props.tone}`]"
+    :class="[
+      `app-toast--${props.tone}`,
+      `ui-toast--${props.tone}`,
+      {
+        'app-toast--dismissible': props.dismissible,
+        'app-toast--progress': props.tone === 'progress'
+      }
+    ]"
     :role="props.tone === 'error' ? 'alert' : 'status'"
     :aria-live="props.tone === 'error' ? undefined : 'polite'"
+    :aria-busy="props.tone === 'progress' ? 'true' : undefined"
     @pointerenter="handlePause"
     @pointerleave="handleResume"
     @focusin="handlePause"
     @focusout="handleFocusOut"
   >
-    <AppIcon class="app-toast__icon ui-toast__tone-fg" :name="iconByTone[props.tone]" size="18px" />
+    <AppIcon
+      class="app-toast__icon ui-toast__tone-fg"
+      :class="{ 'app-toast__icon--spin': props.tone === 'progress' }"
+      :name="iconByTone[props.tone]"
+      :size="iconSize"
+    />
     <p class="app-toast__message">{{ props.message }}</p>
     <button
       v-if="props.action"
@@ -79,12 +103,13 @@ function handleFocusOut(event: FocusEvent): void {
       <span>{{ props.action.label }}</span>
     </button>
     <button
+      v-if="props.dismissible"
       type="button"
       class="app-toast__dismiss"
       :aria-label="t('app_toast_dismiss')"
       @click="handleDismiss"
     >
-      <AppIcon name="close" size="16px" />
+      <AppIcon name="close" size="14px" />
     </button>
   </div>
 </template>
@@ -93,21 +118,27 @@ function handleFocusOut(event: FocusEvent): void {
 .app-toast {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-xs);
+  gap: var(--space-2xs);
   box-sizing: border-box;
   width: fit-content;
   max-width: min(420px, calc(100vw - var(--space-lg) * 2));
-  padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-md);
+
+  /* 几何常量与 APP_TOAST_HEIGHT_PX=36 同步（禁 v-bind：stylelint） */
+  height: 36px;
+  padding: 0 var(--space-sm) 0 var(--space-sm);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-full);
   background: var(--surface-raised);
-  box-shadow: var(--shadow-ink-sm);
+  box-shadow: var(--shadow-popover-sm);
   pointer-events: auto;
-  animation: app-toast-enter var(--motion-duration-medium) var(--motion-easing-emphasized);
 }
 
 .app-toast__icon {
   flex-shrink: 0;
+}
+
+.app-toast__icon--spin {
+  animation: yiveno-spin var(--motion-duration-spin) var(--motion-easing-linear) infinite;
 }
 
 /* 四态着色 → design-tokens .ui-toast--* + .ui-toast__tone-fg */
@@ -116,21 +147,23 @@ function handleFocusOut(event: FocusEvent): void {
   flex: 0 1 auto;
   min-width: 0;
   margin: 0;
-  font-size: var(--text-body);
-  line-height: var(--leading-relaxed);
+  font-size: var(--text-meta);
+  line-height: 1;
   color: var(--on-surface);
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .app-toast__action {
   flex-shrink: 0;
   margin: 0;
-  padding: var(--space-2xs) var(--space-xs);
+  padding: 0 var(--space-2xs);
   border: 0;
-  border-radius: var(--radius);
-  font-size: var(--text-body);
+  border-radius: var(--radius-full);
+  font-size: var(--text-meta);
   font-weight: 600;
-  line-height: var(--leading-relaxed);
+  line-height: 1;
   color: var(--accent);
   background: transparent;
   cursor: pointer;
@@ -139,13 +172,13 @@ function handleFocusOut(event: FocusEvent): void {
     color var(--motion-duration-fast) var(--motion-easing-standard);
 }
 
-/* 带图标的动作钮（如 5s 撤销）：图标与文案并排，保持可点击高 */
+/* 带图标的动作钮（如撤销）：图标与文案并排，吃满胶囊高 */
 .app-toast__action--with-icon {
   display: inline-flex;
   justify-content: center;
   align-items: center;
   gap: var(--space-2xs);
-  min-height: 36px;
+  height: 28px;
   padding: 0 var(--space-xs);
   white-space: nowrap;
 }
@@ -178,18 +211,18 @@ function handleFocusOut(event: FocusEvent): void {
   cursor: not-allowed;
 }
 
-/* ghost 小关闭：去圈；icon 吃 accent（批 V6）；语气色留给左侧 status icon */
+/* ghost 小关闭：胶囊内 28 触达；icon 吃 accent */
 .app-toast__dismiss {
   display: inline-flex;
   flex-shrink: 0;
   justify-content: center;
   align-items: center;
-  width: 40px;
-  height: 40px;
+  width: 28px;
+  height: 28px;
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-full);
   color: var(--accent);
   background: transparent;
   cursor: pointer;
@@ -226,18 +259,8 @@ function handleFocusOut(event: FocusEvent): void {
   cursor: not-allowed;
 }
 
-@keyframes app-toast-enter {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .app-toast {
+  .app-toast__icon--spin {
     animation: none;
   }
 

@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const resolveLoginMigrationMock = vi.hoisted(() => vi.fn())
 const fetchLoginMigrationStatusMock = vi.hoisted(() => vi.fn())
-const showToastSuccessMock = vi.hoisted(() => vi.fn())
 const downloadLocalMemoryBackupMock = vi.hoisted(() => vi.fn())
 const assembleLoginMigrationLocalMemoryBackupMock = vi.hoisted(() => vi.fn())
 
@@ -33,13 +32,6 @@ vi.mock('@/infrastructure/i18n/background-error', () => ({
   tAccountSyncError: (code: string) => code
 }))
 
-vi.mock('@/ui/use-app-toast', () => ({
-  useAppToast: () => ({
-    success: showToastSuccessMock,
-    error: vi.fn()
-  })
-}))
-
 import { useLoginMigrationDialog } from '@/pages/shared/use-login-migration-dialog'
 
 type Harness = {
@@ -59,7 +51,6 @@ describe('useLoginMigrationDialog action 置位', () => {
   beforeEach(() => {
     resolveLoginMigrationMock.mockReset()
     fetchLoginMigrationStatusMock.mockReset()
-    showToastSuccessMock.mockReset()
     downloadLocalMemoryBackupMock.mockReset()
   })
 

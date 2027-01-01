@@ -39,7 +39,6 @@ export type UseSettingsPageConfirmDeps = {
   accountDisplayName: Ref<string>
   dualThreadDeleteWorking: Ref<boolean>
   behaviorClearBusy: Ref<boolean>
-  showToastSuccess: (message: string) => void
   showToastError: (message: string) => void
   refreshSyncStatus: () => Promise<void>
   loadSyncContext: () => Promise<void>
@@ -96,7 +95,6 @@ export function useSettingsPageConfirm(
     accountDisplayName,
     dualThreadDeleteWorking,
     behaviorClearBusy,
-    showToastSuccess,
     showToastError,
     refreshSyncStatus,
     loadSyncContext,
@@ -126,7 +124,6 @@ export function useSettingsPageConfirm(
         confirmDialogError.value = tAccountSyncError(response.errorCode)
         return false
       }
-      showToastSuccess(t('settings_privacy_delete_cloud_done', [String(response.deletedItems)]))
       syncEnabled.value = false
       await refreshSyncStatus()
       return true
@@ -169,12 +166,6 @@ export function useSettingsPageConfirm(
         return
       }
       deleteAccountDialogOpen.value = false
-      showToastSuccess(
-        t('settings_privacy_delete_account_done', [
-          String(response.deletedItems),
-          String(response.clearedLocalCount)
-        ])
-      )
       signedIn.value = false
       accountEmail.value = ''
       accountDisplayName.value = ''

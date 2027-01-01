@@ -38,7 +38,6 @@ export type UseSettingsPageSyncActionsDeps = {
   syncIconSpinning: ComputedRef<boolean>
   syncRuntimeReadSeqCell: { value: number }
   showToastError: (message: string) => void
-  showToastSuccess: (message: string) => void
   bumpSyncEnabledWriteEpoch: () => void
   refreshSyncStatus: () => Promise<void>
   loadSyncContext: () => Promise<void>
@@ -71,7 +70,6 @@ export function useSettingsPageSyncActions(
     syncIconSpinning,
     syncRuntimeReadSeqCell,
     showToastError,
-    showToastSuccess,
     bumpSyncEnabledWriteEpoch,
     refreshSyncStatus,
     loadSyncContext
@@ -187,9 +185,7 @@ export function useSettingsPageSyncActions(
         void loadSyncRuntime()
         return
       }
-      // 0·0 说「已是最新」；有进出量只说「已同步」（计数留在日志/状态刷新，不进 Toast）
-      const upToDate = response.pulled === 0 && response.pushed === 0
-      showToastSuccess(upToDate ? t('settings_sync_now_up_to_date') : t('settings_sync_now_done'))
+      // 同步完成靠状态刷新自显；不叠成功 tips
       await refreshSyncStatus()
     } catch {
       showToastError(

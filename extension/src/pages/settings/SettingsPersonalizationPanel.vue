@@ -127,12 +127,7 @@ const PREFERENCE_ERROR_MESSAGE_KEYS: Record<PreferenceErrorCode, MessageKey> = {
   PREFERENCE_OPTIMIZE_FAILED: 'settings_personalization_err_optimize_failed'
 }
 
-const {
-  success: showToastSuccess,
-  error: showToastError,
-  info: showToastInfo,
-  show: showToast
-} = useAppToast()
+const { error: showToastError, info: showToastInfo, show: showToast } = useAppToast()
 
 const AUTOSAVE_MS = 800
 /** 保存成功后合并自动提炼（本机模板）；避免连敲重复解析 */
@@ -543,7 +538,7 @@ async function runAutoExtract(text: string): Promise<void> {
     lastAutoExtractText = trimmed
     const added = writeRes.chipsWritten
     if (added > 0) {
-      showToastSuccess(props.t('settings_personalization_auto_extract_added', [String(added)]))
+      // 芯片列表自显新增；不叠成功 tips
       const factRes = await listPortraitUnderstanding()
       if (factRes.ok) {
         applyUnderstandingFacts(factRes.facts, factRes.noteCount)
@@ -787,7 +782,6 @@ async function undoDeleteFact(factId: string, restoreFact: PortraitFactRecord): 
     showToastError(props.t('settings_personalization_err_failed'))
     return
   }
-  showToastSuccess(props.t('settings_personalization_undo_done'))
   await reload()
 }
 
@@ -803,7 +797,6 @@ async function handleClearAll(): Promise<void> {
       return
     }
     clearAllConfirm.value = false
-    showToastSuccess(props.t('settings_personalization_cleared_all'))
     await reload()
   } finally {
     clearAllBusy.value = false

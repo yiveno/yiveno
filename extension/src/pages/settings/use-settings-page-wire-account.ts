@@ -93,7 +93,6 @@ export function useSettingsPageWireAccount(deps: SettingsPageWireAccountDeps) {
     savingPreferredName,
     savingSync,
     showToastError,
-    showToastSuccess,
     signOutBusyAction,
     signOutDialogBusy,
     signOutDialogOpen,
@@ -280,7 +279,6 @@ export function useSettingsPageWireAccount(deps: SettingsPageWireAccountDeps) {
     syncIconSpinning,
     syncRuntimeReadSeqCell,
     showToastError,
-    showToastSuccess,
     bumpSyncEnabledWriteEpoch,
     refreshSyncStatus,
     loadSyncContext
@@ -390,7 +388,6 @@ export function useSettingsPageWireAccount(deps: SettingsPageWireAccountDeps) {
     restoreFileInputRef,
     accountDisplayName,
     accountEmail,
-    showToastSuccess,
     showToastError,
     refreshSyncStatus,
     applySignedOutUiState
@@ -434,7 +431,6 @@ export function useSettingsPageWireAccount(deps: SettingsPageWireAccountDeps) {
     accountDisplayName,
     dualThreadDeleteWorking,
     behaviorClearBusy,
-    showToastSuccess,
     showToastError,
     refreshSyncStatus,
     loadSyncContext,

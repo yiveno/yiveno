@@ -118,6 +118,5 @@ export type SettingsPageWireAccountDeps = Pick<
   loadVaultInventoryCounts: () => Promise<void>
   refreshCommandsIfReturnedFromShortcuts: () => void
   showToastError: (message: string) => void
-  showToastSuccess: (message: string) => void
   syncIconSpinning: import('vue').ComputedRef<boolean>
 }

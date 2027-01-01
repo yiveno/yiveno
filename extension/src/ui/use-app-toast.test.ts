@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  APP_TOAST_SUCCESS_HOLD_MS,
+  completeAppToast,
   dismissToast,
+  isAppToastDismissible,
+  MAX_VISIBLE_TOASTS,
   pauseToastDismiss,
   resetAppToastStateForTests,
   resumeToastDismiss,
@@ -9,7 +13,7 @@ import {
   useAppToast
 } from '@/ui/use-app-toast'
 
-describe('useAppToast', () => {
+describe('useAppToast · tips 胶囊契约', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     resetAppToastStateForTests()
@@ -20,15 +24,18 @@ describe('useAppToast', () => {
     vi.useRealTimers()
   })
 
-  it('展示 success toast 并在默认时长后自动消失', () => {
+  it('成功收口默认 1.2s 后自动消失且不可关', () => {
     const { toasts, success } = useAppToast()
     success('Copied to clipboard')
 
     expect(toasts.value).toHaveLength(1)
     expect(toasts.value[0]?.tone).toBe('success')
-    expect(toasts.value[0]?.message).toBe('Copied to clipboard')
+    expect(toasts.value[0]?.dismissible).toBe(false)
+    expect(isAppToastDismissible('success', false)).toBe(false)
 
-    vi.advanceTimersByTime(3200)
+    vi.advanceTimersByTime(APP_TOAST_SUCCESS_HOLD_MS - 1)
+    expect(toasts.value).toHaveLength(1)
+    vi.advanceTimersByTime(1)
     expect(toasts.value).toHaveLength(0)
   })
 
@@ -56,41 +63,67 @@ describe('useAppToast', () => {
     expect(toasts.value).toHaveLength(1)
     expect(toasts.value[0]?.tone).toBe('warning')
     expect(toasts.value[0]?.message).toBe('Sync paused')
+    expect(toasts.value[0]?.dismissible).toBe(false)
   })
 
-  it('最多保留 3 条可见 toast', () => {
+  it('同时最多一条：新替旧', () => {
     const { toasts } = useAppToast()
     showAppToast({ tone: 'info', message: 'one' })
     showAppToast({ tone: 'info', message: 'two' })
-    showAppToast({ tone: 'info', message: 'three' })
-    showAppToast({ tone: 'info', message: 'four' })
+    showAppToast({ tone: 'error', message: 'three' })
 
-    expect(toasts.value.map(item => item.message)).toEqual(['two', 'three', 'four'])
+    expect(MAX_VISIBLE_TOASTS).toBe(1)
+    expect(toasts.value).toHaveLength(1)
+    expect(toasts.value[0]?.message).toBe('three')
+    expect(toasts.value[0]?.tone).toBe('error')
   })
 
-  it('error 默认 6000ms 后自动消失', () => {
+  it('error 默认粘住不自动消失且可关', () => {
     const { toasts, error } = useAppToast()
-    error('Could not open settings')
+    const id = error('Could not open settings')
 
     expect(toasts.value).toHaveLength(1)
-    vi.advanceTimersByTime(5999)
+    expect(toasts.value[0]?.dismissible).toBe(true)
+    expect(isAppToastDismissible('error', false)).toBe(true)
+    vi.advanceTimersByTime(60_000)
     expect(toasts.value).toHaveLength(1)
-    vi.advanceTimersByTime(1)
+    dismissToast(id)
     expect(toasts.value).toHaveLength(0)
   })
 
-  it('success 默认 3200ms 后自动消失', () => {
-    const { toasts, success } = useAppToast()
-    success('Saved')
+  it('进行中不可关、粘住；complete 转成功 1.2s 消失', () => {
+    const { toasts, progress } = useAppToast()
+    const id = progress('Syncing…')
 
+    expect(toasts.value[0]?.tone).toBe('progress')
+    expect(toasts.value[0]?.dismissible).toBe(false)
+    expect(isAppToastDismissible('progress', false)).toBe(false)
+    vi.advanceTimersByTime(10_000)
     expect(toasts.value).toHaveLength(1)
-    vi.advanceTimersByTime(3199)
-    expect(toasts.value).toHaveLength(1)
-    vi.advanceTimersByTime(1)
+
+    expect(completeAppToast(id, 'Synced')).toBe(true)
+    expect(toasts.value[0]?.tone).toBe('success')
+    expect(toasts.value[0]?.message).toBe('Synced')
+    expect(toasts.value[0]?.dismissible).toBe(false)
+
+    vi.advanceTimersByTime(APP_TOAST_SUCCESS_HOLD_MS)
     expect(toasts.value).toHaveLength(0)
   })
 
-  it('显式 durationMs 覆盖语气默认值', () => {
+  it('需决策（带 action）露出关闭钮', () => {
+    const { toasts } = useAppToast()
+    showAppToast({
+      tone: 'success',
+      message: 'Deleted',
+      durationMs: 5000,
+      action: { label: 'Undo', onClick: () => undefined }
+    })
+
+    expect(toasts.value[0]?.dismissible).toBe(true)
+    expect(isAppToastDismissible('success', true)).toBe(true)
+  })
+
+  it('显式 durationMs 覆盖语气默认值（含 error 可限时）', () => {
     const { toasts } = useAppToast()
     showAppToast({ tone: 'error', message: 'Brief error', durationMs: 1000 })
 
@@ -109,28 +142,6 @@ describe('useAppToast', () => {
     expect(secondId).toBe(firstId)
     expect(toasts.value).toHaveLength(1)
     expect(toasts.value[0]?.id).toBe(firstId)
-  })
-
-  it('同文案不同 tone 新增一条', () => {
-    const { toasts } = useAppToast()
-    showAppToast({ tone: 'error', message: 'Import failed' })
-    showAppToast({ tone: 'warning', message: 'Import failed' })
-
-    expect(toasts.value).toHaveLength(2)
-    expect(toasts.value.map(item => item.tone)).toEqual(['error', 'warning'])
-  })
-
-  it('去重后计时重置：推进旧时长仍在、推进新时长后消失', () => {
-    const { toasts } = useAppToast()
-    showAppToast({ tone: 'success', message: 'Saved', durationMs: 2000 })
-    vi.advanceTimersByTime(1500)
-    showAppToast({ tone: 'success', message: 'Saved', durationMs: 2000 })
-
-    vi.advanceTimersByTime(1500)
-    expect(toasts.value).toHaveLength(1)
-
-    vi.advanceTimersByTime(500)
-    expect(toasts.value).toHaveLength(0)
   })
 
   it('悬停期间不消失，移出后按剩余毫秒续计消失', () => {

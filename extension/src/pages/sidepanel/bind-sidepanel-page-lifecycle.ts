@@ -23,7 +23,7 @@ export type SidepanelLifecycleParts = {
   sidePanelUnmountedBox: { current: boolean }
   isBrowserOnline: Ref<boolean>
   preferredName: Ref<string>
-  showToastSuccess: (message: string) => void
+  showToastInfo: (message: string) => void
   coldStart: {
     showColdStartGate: ComputedRef<boolean> | Ref<boolean>
     handleRecallPrefillStorageChanged: (
@@ -93,7 +93,7 @@ export function bindSidepanelPageLifecycle(parts: SidepanelLifecycleParts): void
     sidePanelUnmountedBox,
     isBrowserOnline,
     preferredName,
-    showToastSuccess,
+    showToastInfo,
     coldStart,
     identity,
     composer,
@@ -167,7 +167,7 @@ export function bindSidepanelPageLifecycle(parts: SidepanelLifecycleParts): void
       const wasOnline = isBrowserOnline.value
       isBrowserOnline.value = online
       if (!wasOnline && online) {
-        showToastSuccess(t('sidepanel_back_online'))
+        showToastInfo(t('sidepanel_back_online'))
       }
     })
     void nextTick(() => {

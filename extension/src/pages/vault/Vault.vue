@@ -368,7 +368,7 @@ const batchSelectAllBusy = ref(false)
  */
 const fetchedMatchingSelectableIds = shallowRef<string[] | null>(null)
 
-const { error: showToastError, info: showToastInfo, success: showToastSuccess } = useAppToast()
+const { error: showToastError, info: showToastInfo } = useAppToast()
 
 /** 空库云拉回失败：入队开同步重试。 */
 async function handleRetryCloudPull(): Promise<void> {
@@ -970,7 +970,7 @@ function handleVaultExportMenuSelect(id: string): void {
   void runDetailExportAction(format, 'download')
 }
 
-/** 编辑态复制 icon：所选 → 剪贴板（Markdown）；成功 toast。 */
+/** 编辑态复制 icon：所选 → 剪贴板（Markdown）；成功走微确认/散花，不叠 tips。 */
 function handleVaultBatchCopy(): void {
   if (!batchActionsEnabled.value) {
     return
@@ -1769,16 +1769,17 @@ async function retryBookmarkImport(): Promise<void> {
 /** 防并发重入消费详情删除成功提示标记。 */
 let consumingDetailDeleteNotice = false
 
-/** 页面可见时一次性消费详情页删除成功标记并弹出 toast 提示。 */
+/**
+ * 页面可见时一次性消费详情页删除成功标记。
+ * 碎纸仪式已是成功证据，不再叠 tips 报喜。
+ */
 async function consumePendingDetailDeleteNotice(): Promise<void> {
   if (document.visibilityState !== 'visible' || consumingDetailDeleteNotice) {
     return
   }
   consumingDetailDeleteNotice = true
   try {
-    if (await consumeDetailDeleteSuccessNotice()) {
-      showToastSuccess(t('vault_delete_success'))
-    }
+    await consumeDetailDeleteSuccessNotice()
   } catch {
     // 忽略：提示标记读取失败不影响重点本正常使用
   } finally {

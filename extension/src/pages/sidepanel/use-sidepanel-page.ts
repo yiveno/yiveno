@@ -27,7 +27,7 @@ import type { RecallResult } from '@/core/recall/recall-result'
 /** Side Panel 页状态与动作（从 SidePanel.vue 拆出；纯重构零行为）。 */
 export function useSidePanelPage() {
   const loginMigration = useLoginMigrationDialog()
-  const { error: showToastError, success: showToastSuccess } = useAppToast()
+  const { error: showToastError, info: showToastInfo } = useAppToast()
 
   const conversationTurns = ref<ConversationTurn[]>([])
   const dialogState = ref<RecallDialogState>({
@@ -130,7 +130,7 @@ export function useSidePanelPage() {
     sidePanelUnmountedBox,
     isBrowserOnline,
     preferredName,
-    showToastSuccess,
+    showToastInfo,
     coldStart,
     identity,
     composer,
@@ -156,7 +156,7 @@ export function useSidePanelPage() {
     conversationTurns,
     dialogState,
     showToastError,
-    showToastSuccess,
+    showToastInfo,
     t,
     getEffectiveUiLocale,
     createAssistantTurn

@@ -23,6 +23,7 @@ describe('ui-utilities 共享契约', () => {
     expect(css).toMatch(/\.ui-focus-ring--radius-sm:focus-visible\s*\{/)
     expect(css).toMatch(/\.ui-focus-ring--radius-2px:focus-visible\s*\{/)
     expect(css).toMatch(/\.ui-toast--info\s*\{/)
+    expect(css).toMatch(/\.ui-toast--progress\s*\{/)
     expect(css).toMatch(/\.ui-toast--success\s*\{/)
     expect(css).toMatch(/\.ui-toast--warning\s*\{/)
     expect(css).toMatch(/\.ui-toast--error\s*\{/)
@@ -46,8 +47,13 @@ describe('ui-utilities 共享契约', () => {
     )
   })
 
-  it('toast 四态挂钩 semantic token', () => {
-    expect(css).toMatch(/--ui-toast-tone:\s*var\(--yiveno-semantic-info\)/)
+  it('toast 态挂钩 semantic token（含 progress=info 色相）', () => {
+    expect(css).toMatch(
+      /\.ui-toast--info\s*\{[^}]*--ui-toast-tone:\s*var\(--yiveno-semantic-info\)/
+    )
+    expect(css).toMatch(
+      /\.ui-toast--progress\s*\{[^}]*--ui-toast-tone:\s*var\(--yiveno-semantic-info\)/
+    )
     expect(css).toMatch(/--ui-toast-tone:\s*var\(--yiveno-semantic-success\)/)
     expect(css).toMatch(/--ui-toast-tone:\s*var\(--yiveno-semantic-warning\)/)
     expect(css).toMatch(/--ui-toast-tone:\s*var\(--yiveno-semantic-error\)/)

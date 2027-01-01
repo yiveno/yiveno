@@ -123,7 +123,6 @@ export function useSettingsPageWirePrefs(
     | 'voiceRecallOpenEnabled'
     | 'voiceResultNotificationEnabled'
   > & {
-    showToastSuccess: (message: string) => void
     t: typeof import('@/infrastructure/i18n/t').t
   }
 ) {
@@ -208,7 +207,6 @@ export function useSettingsPageWirePrefs(
     selectionAutoTitleEnabled,
     settingsError,
     settingsState,
-    showToastSuccess,
     signedIn,
     syncEnabled,
     syncRuntime,
@@ -445,8 +443,7 @@ export function useSettingsPageWirePrefs(
     settingsError,
     dataError,
     confirmDialogError,
-    confirmDialogAction,
-    showToastSuccess
+    confirmDialogAction
   })
 
   const {

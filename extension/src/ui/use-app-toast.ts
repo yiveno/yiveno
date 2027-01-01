@@ -10,12 +10,12 @@ import {
 } from '@/core/auto-dismiss-pause'
 
 /**
- * 页内 toast 规则：
- * - 壳级操作失败（导航、设置、导入导出、账号同步等）统一走 toast（error 语气）。
- * - 会话内失败（Recall 失败轮等）走气泡，不走 toast。
+ * 页内 tips（AppToast）规则：
+ * - 只报进行中 / 错误 / 需决策（带 action）；成功报喜留给仪式与微确认，不叠 tips。
+ * - 壳级失败统一 error；会话内 Recall 失败走气泡，不走 tips。
  */
-/** Toast 语气：info=中性提示；success=操作成功；warning=需注意；error=失败可重试 */
-export type AppToastTone = 'info' | 'success' | 'warning' | 'error'
+/** tips 语气：progress=进行中；info/warning=轻知悉；success=完成收口；error=失败粘住 */
+export type AppToastTone = 'info' | 'success' | 'warning' | 'error' | 'progress'
 
 export interface AppToastAction {
   /** 按钮文案；有 icon 时作 aria-label / title */
@@ -30,24 +30,37 @@ export interface AppToastItem {
   id: number
   tone: AppToastTone
   message: string
-  /** 可选操作（如撤销） */
+  /** 可选操作（如撤销）= 需决策 */
   action?: AppToastAction
+  /** 是否展示关闭钮：仅错误 / 需决策 */
+  dismissible: boolean
 }
 
 export interface AppToastShowInput {
   tone: AppToastTone
   message: string
-  /** 自动消失毫秒；未传时按语气：error=6000，其余=3200 */
+  /**
+   * 自动消失毫秒。
+   * - 未传：progress/error 粘住；success=1200；info/warning=3200
+   * - `<=0`：强制粘住
+   */
   durationMs?: number
-  /** 可选操作按钮 */
+  /** 可选操作按钮（有则视为需决策，露出关闭钮） */
   action?: AppToastAction
 }
 
-/** info / success / warning 默认停留时长 */
+/** 完成态成功胶囊默认停留（对齐微确认成功 hold） */
+export const APP_TOAST_SUCCESS_HOLD_MS = 1200
+/** info / warning 默认停留 */
 const DEFAULT_DURATION_MS = 3200
-/** error 默认停留时长（更长，便于读完再关） */
-const ERROR_DURATION_MS = 6000
-const MAX_VISIBLE_TOASTS = 3
+/** 同时最多一条；新替旧 */
+export const MAX_VISIBLE_TOASTS = 1
+/** 胶囊几何（契约锁） */
+export const APP_TOAST_HEIGHT_PX = 36
+export const APP_TOAST_ICON_PX = 16
+export const APP_TOAST_ENTER_MS = 180
+export const APP_TOAST_EXIT_MS = 120
+export const APP_TOAST_SLIDE_PX = 8
 
 const toasts: Ref<AppToastItem[]> = ref([])
 const dismissTimers = new Map<number, ReturnType<typeof setTimeout>>()
@@ -55,12 +68,26 @@ const dismissTimers = new Map<number, ReturnType<typeof setTimeout>>()
 const dismissPauseById = new Map<number, AutoDismissPauseState>()
 let nextToastId = 0
 
-/** 解析停留时长：显式 durationMs 优先，否则按语气分流。 */
-function resolveDurationMs(tone: AppToastTone, durationMs?: number): number {
+/** 错误 / 带 action（需决策）可关；进行中与纯成功收口不可关。 */
+export function isAppToastDismissible(tone: AppToastTone, hasAction: boolean): boolean {
+  return tone === 'error' || hasAction
+}
+
+/**
+ * 解析停留时长：显式 durationMs 优先；`null` = 粘住不自动消失。
+ * progress / error 默认粘住；success 默认 1.2s；其余 3.2s。
+ */
+function resolveDurationMs(tone: AppToastTone, durationMs?: number): number | null {
   if (durationMs !== undefined) {
-    return durationMs
+    return durationMs <= 0 ? null : durationMs
   }
-  return tone === 'error' ? ERROR_DURATION_MS : DEFAULT_DURATION_MS
+  if (tone === 'progress' || tone === 'error') {
+    return null
+  }
+  if (tone === 'success') {
+    return APP_TOAST_SUCCESS_HOLD_MS
+  }
+  return DEFAULT_DURATION_MS
 }
 
 function clearDismissTimer(id: number): void {
@@ -97,7 +124,15 @@ function scheduleDismiss(id: number, durationMs: number): void {
   dismissTimers.set(id, timer)
 }
 
-/** 悬停 / 聚焦：暂停自动消失倒计时。 */
+function clearAllToasts(): void {
+  for (const id of [...dismissTimers.keys()]) {
+    clearDismissTimer(id)
+  }
+  dismissPauseById.clear()
+  toasts.value = []
+}
+
+/** 悬停 / 聚焦：暂停自动消失倒计时（粘住项无计时器则 no-op）。 */
 export function pauseToastDismiss(id: number): void {
   if (!toasts.value.some(item => item.id === id)) {
     return
@@ -126,34 +161,83 @@ export function resumeToastDismiss(id: number): void {
   scheduleDismiss(id, remaining)
 }
 
-/** 展示一条页内 toast（须页面已挂载 `AppToastHost`）。同 tone+message 去重并重置计时。 */
+/**
+ * 展示一条页内 tips（须页面已挂载 `AppToastHost`）。
+ * 同时最多一条：新条目直接替换旧条目。
+ */
 export function showAppToast(input: AppToastShowInput): number {
   const message = input.message.trim()
   if (!message) {
     return -1
   }
 
+  const hasAction = input.action != null
   const durationMs = resolveDurationMs(input.tone, input.durationMs)
-  // 带 action 的 toast 不做同文去重（撤销态各自独立）
-  if (input.action == null) {
+  // 带 action 的 tips 不做同文去重（撤销态各自独立）
+  if (!hasAction) {
     const existing = toasts.value.find(item => item.tone === input.tone && item.message === message)
     if (existing) {
-      resetAutoDismissPause(ensurePauseState(existing.id, durationMs), durationMs)
-      scheduleDismiss(existing.id, durationMs)
+      if (durationMs == null) {
+        clearDismissTimer(existing.id)
+        dismissPauseById.delete(existing.id)
+      } else {
+        resetAutoDismissPause(ensurePauseState(existing.id, durationMs), durationMs)
+        scheduleDismiss(existing.id, durationMs)
+      }
       return existing.id
     }
   }
+
+  // 新替旧：先清空再入队
+  clearAllToasts()
 
   const id = ++nextToastId
   const item: AppToastItem = {
     id,
     tone: input.tone,
     message,
+    dismissible: isAppToastDismissible(input.tone, hasAction),
     ...(input.action ? { action: input.action } : {})
   }
-  toasts.value = [...toasts.value, item].slice(-MAX_VISIBLE_TOASTS)
-  scheduleDismiss(id, durationMs)
+  toasts.value = [item]
+  if (durationMs != null) {
+    scheduleDismiss(id, durationMs)
+  }
   return id
+}
+
+/**
+ * 进行中 → 成功收口：原地换成 success 胶囊，默认 1.2s 后消失。
+ * 目标不存在则 no-op。
+ */
+export function completeAppToast(
+  id: number,
+  message: string,
+  durationMs: number = APP_TOAST_SUCCESS_HOLD_MS
+): boolean {
+  const text = message.trim()
+  const existing = toasts.value.find(item => item.id === id)
+  if (!existing) {
+    return false
+  }
+  if (!text) {
+    dismissToast(id)
+    return true
+  }
+  const next: AppToastItem = {
+    id: existing.id,
+    tone: 'success',
+    message: text,
+    dismissible: false
+  }
+  toasts.value = [next]
+  clearDismissTimer(id)
+  dismissPauseById.delete(id)
+  const hold = durationMs <= 0 ? null : durationMs
+  if (hold != null) {
+    scheduleDismiss(id, hold)
+  }
+  return true
 }
 
 /** 手动关闭 toast。 */
@@ -163,11 +247,13 @@ export function dismissToast(id: number): void {
   toasts.value = toasts.value.filter(item => item.id !== id)
 }
 
-/** 页内 toast 控制器；同一扩展页单例队列。 */
+/** 页内 tips 控制器；同一扩展页单例队列。 */
 export function useAppToast() {
   return {
     toasts,
     show: showAppToast,
+    complete: completeAppToast,
+    progress: (message: string) => showAppToast({ tone: 'progress', message }),
     success: (message: string, durationMs?: number) => {
       const input: AppToastShowInput = { tone: 'success', message }
       if (durationMs !== undefined) {

@@ -49,10 +49,15 @@
 }
 
 /*
- * Toast 四态着色真源：设 --ui-toast-tone；
+ * Toast / tips 态着色真源：设 --ui-toast-tone；
  * 前景（扩展 icon）/ 背景（官网 mark）各挂子类。
+ * progress 进行中与 info 同色相（克制中性）。
  */
 .ui-toast--info {
+  --ui-toast-tone: var(--yiveno-semantic-info);
+}
+
+.ui-toast--progress {
   --ui-toast-tone: var(--yiveno-semantic-info);
 }
 

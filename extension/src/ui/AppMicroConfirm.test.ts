@@ -516,9 +516,10 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
     expect(detailSrc).not.toContain("showToastSuccess(t('detail_copy_original_done'))")
 
     const vaultSrc = readFileSync(resolve(EXTENSION_SRC, 'pages/vault/Vault.vue'), 'utf8')
-    // 复制成功走微确认；删除成功仍可 Toast（与复制双轨无关）
+    // 复制成功走微确认；删除成功走碎纸仪式，均不叠 tips
     expect(vaultSrc).not.toMatch(/batch-copy[\s\S]{0,500}showToastSuccess/)
     expect(vaultSrc).not.toMatch(/micro_confirm_copied[\s\S]{0,120}showToastSuccess/)
+    expect(vaultSrc).not.toContain('showToastSuccess')
 
     const persSrc = readFileSync(
       resolve(EXTENSION_SRC, 'pages/settings/SettingsPersonalizationPanel.vue'),

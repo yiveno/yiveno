@@ -54,7 +54,6 @@ export type UseSettingsPageDataDeps = {
   restoreFileInputRef: Ref<HTMLInputElement | null>
   accountDisplayName: Ref<string>
   accountEmail: Ref<string>
-  showToastSuccess: (message: string) => void
   showToastError: (message: string) => void
   refreshSyncStatus: () => Promise<void>
   applySignedOutUiState: () => void
@@ -96,7 +95,6 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
     restoreFileInputRef,
     accountDisplayName,
     accountEmail,
-    showToastSuccess,
     showToastError,
     refreshSyncStatus,
     applySignedOutUiState
@@ -181,7 +179,6 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
         showToastError(t('settings_media_clear_previews_failed'))
         return
       }
-      showToastSuccess(t('settings_media_clear_previews_done', [String(response.cleared)]))
       void loadMemoryMediaUsage()
     } catch {
       showToastError(t('settings_media_clear_previews_failed'))
@@ -324,7 +321,6 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
           return false
         }
         applySignedOutUiState()
-        showToastSuccess(t('settings_data_clear_local_done', [String(response.clearedCount)]))
         await refreshSyncStatus()
         return true
       }
@@ -337,11 +333,6 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
       chromeBookmarkSyncEnabled.value = false
       if (response.syncDisabled) {
         syncEnabled.value = false
-        showToastSuccess(
-          t('settings_data_clear_local_done_sync_off', [String(response.clearedCount)])
-        )
-      } else {
-        showToastSuccess(t('settings_data_clear_local_done', [String(response.clearedCount)]))
       }
       await refreshSyncStatus()
       return true
@@ -361,7 +352,6 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
         confirmDialogError.value = tAccountSyncError(response.errorCode)
         return false
       }
-      showToastSuccess(t('settings_data_clear_recall_adaptation_done'))
       return true
     } catch {
       confirmDialogError.value = t('settings_error_local_recall_adaptation_clear')

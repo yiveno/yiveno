@@ -17,19 +17,17 @@ export { shouldShowAccountSyncFacts, shouldShowAccountSyncProHint }
 
 /** 设置页状态与动作（从 Settings.vue 拆出，供分区子组件复用）。 */
 export function useSettingsPage() {
-  const { success: showToastSuccess, error: showToastError } = useAppToast()
+  const { error: showToastError } = useAppToast()
   const state = useSettingsPageState()
   const shell = useSettingsPageShell(state, showToastError)
 
   const prefs = useSettingsPageWirePrefs({
     ...state,
-    showToastSuccess,
     t
   })
 
   const account = useSettingsPageWireAccount({
     ...state,
-    showToastSuccess,
     showToastError,
     loadHostedQuota: prefs.loadHostedQuota,
     loadVaultInventoryCounts: prefs.loadVaultInventoryCounts,

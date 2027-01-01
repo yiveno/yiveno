@@ -46,6 +46,11 @@ const EXEMPT_SELECTOR_REASONS: ReadonlyArray<{
   },
   {
     pathIncludes: 'AppToast.vue',
+    selectorIncludes: 'app-toast--progress',
+    reason: '语义色：Toast progress'
+  },
+  {
+    pathIncludes: 'AppToast.vue',
     selectorIncludes: 'app-toast--success',
     reason: '语义色：Toast success'
   },

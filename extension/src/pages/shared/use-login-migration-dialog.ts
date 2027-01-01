@@ -14,7 +14,6 @@ import {
 } from '@/infrastructure/browser/download-local-memory-envelope'
 import { tAccountSyncError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
-import { useAppToast } from '@/ui/use-app-toast'
 import { triggerMicroConfirm } from '@/ui/use-micro-confirm'
 import type { LoginMigrationRecommendedAction } from '@/application/identity/login-migration'
 import type { LoginMigrationAction } from '@/core/messaging/account-sync-messages'
@@ -23,7 +22,6 @@ import type { LoginMigrationAction } from '@/core/messaging/account-sync-message
 export type { LoginMigrationAction }
 
 export function useLoginMigrationDialog() {
-  const { success: showToastSuccess } = useAppToast()
   const loginMigrationOpen = ref(false)
   const loginMigrationLoading = ref(false)
   /** 与 loading 同步：标明哪颗按钮 busy */
@@ -170,7 +168,6 @@ export function useLoginMigrationDialog() {
         loginMigrationError.value = t('settings_error_login_migration')
         return
       }
-      showToastSuccess(t('settings_login_migration_delete_done', [String(response.deletedCount)]))
       loginMigrationOpen.value = false
       loginMigrationDeleteAfterExportOpen.value = false
     } catch {
