@@ -2169,7 +2169,7 @@
     "message": "Couldn't sync the MCP switch to the cloud. Local setting still saved—try again when you're online."
   },
   "settings_privacy_sync_confirm": {
-    "message": "Turning on cloud sync aligns highlights on this device with your Yiveno cloud account, syncing local highlights, your written preferences, and bookmark notes with full bookmark URLs (including query strings) as needed. When you confirm the current privacy notice, images saved with your highlights may also be stored in Yiveno cloud storage as separate files (not the text database). Bookmark entries themselves stay local from this browser."
+    "message": "Turning on cloud sync aligns highlights on this device with your Yiveno cloud account, syncing local highlights (including up to 64 characters before and after each web highlight for in-situ positioning), your written preferences, and bookmark notes with full bookmark URLs (including query strings) as needed. When you confirm the current privacy notice, images saved with your highlights may also be stored in Yiveno cloud storage as separate files (not the text database). Bookmark entries themselves stay local from this browser."
   },
   "settings_sync_asset_preference_merge_blocked": {
     "message": "Your written preferences on this device and in the cloud are both long, so they can't be combined yet (over 20,000 characters). Highlight sync still works. Shorten either copy, then sync again."

@@ -1,6 +1,7 @@
 /**
  * 划词浮层共享可变状态（render / position / actions / events 共用）。
  */
+import type { HighlightAnchor } from '@/core/capture/highlight-anchor'
 import type { CaptureEchoUiPresentation } from '@/core/recall/capture-echo-ui'
 import { ECHO_AUTO_COLLAPSE_MS } from '@/core/recall/capture-echo-ui'
 import type { NormalizedTextExcerptSelection } from '@/core/capture/text-excerpt-selection'
@@ -41,6 +42,7 @@ export interface PendingSelectionCapture {
   selectedText: string
   contextBefore?: string
   contextAfter?: string
+  anchor?: HighlightAnchor
   anchorRect: { top: number; left: number; width: number; height: number }
   /** 快照时的滚动量（附注滚动跟随用） */
   scrollX: number

@@ -1253,7 +1253,7 @@ export class MemoryItemRepository {
     return this.put(updated)
   }
 
-  /** 软删除 MemoryItem。 */
+  /** 软删除 MemoryItem（摘录同步剥离原位锚点，避免墓碑残留）。 */
   async softDelete(id: string): Promise<MemoryItem | null> {
     const ownerId = await getCurrentOwnerId()
     const existing = await this.getById(id, ownerId, { includeDeleted: true })
@@ -1264,11 +1264,23 @@ export class MemoryItemRepository {
       return existing
     }
 
-    const deleted: MemoryItem = {
-      ...existing,
-      deletedAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    }
+    const now = new Date().toISOString()
+    const deleted: MemoryItem =
+      existing.type === 'text_excerpt' && existing.payload.anchor !== undefined
+        ? {
+            ...existing,
+            payload: (() => {
+              const { anchor: _dropAnchor, ...rest } = existing.payload
+              return rest
+            })(),
+            deletedAt: now,
+            updatedAt: now
+          }
+        : {
+            ...existing,
+            deletedAt: now,
+            updatedAt: now
+          }
 
     const persisted = await this.put(deleted)
     // 软删即释放媒体（共享 blob 引用计数归零才物理删）

@@ -1,5 +1,6 @@
 import { CodedError } from '@/core/common/coded-error'
 import { optionalProp } from '@/core/common/optional-props'
+import type { HighlightAnchor } from '@/core/capture/highlight-anchor'
 import { normalizeTextExcerptSelection } from '@/core/capture/text-excerpt-selection'
 import type { CaptureEntry } from '@/core/memory/capture-entry'
 import type { MemoryItem } from '@/core/memory/memory-item'
@@ -15,6 +16,7 @@ export interface CaptureTextExcerptFromPageInput {
   pageTitle: string
   contextBefore?: string
   contextAfter?: string
+  anchor?: HighlightAnchor
   captureEntry: CaptureEntry
   tabId?: number
 }
@@ -37,13 +39,15 @@ export async function captureTextExcerptFromPage(
     let selection = normalizeTextExcerptSelection({
       selectedText: input.selectionText,
       ...optionalProp('contextBefore', input.contextBefore),
-      ...optionalProp('contextAfter', input.contextAfter)
+      ...optionalProp('contextAfter', input.contextAfter),
+      ...optionalProp('anchor', input.anchor)
     })
 
     if (
       input.tabId != null &&
       input.contextBefore === undefined &&
-      input.contextAfter === undefined
+      input.contextAfter === undefined &&
+      input.anchor === undefined
     ) {
       try {
         const fromPage = await readSelectionContextFromTab(input.tabId)
@@ -51,7 +55,8 @@ export async function captureTextExcerptFromPage(
           selection = normalizeTextExcerptSelection({
             selectedText: fromPage.selectedText || input.selectionText,
             ...optionalProp('contextBefore', fromPage.contextBefore),
-            ...optionalProp('contextAfter', fromPage.contextAfter)
+            ...optionalProp('contextAfter', fromPage.contextAfter),
+            ...optionalProp('anchor', fromPage.anchor)
           })
         }
       } catch (error) {
@@ -74,7 +79,8 @@ export async function captureTextExcerptFromPage(
           sourceUrl: input.sourceUrl,
           pageTitle: input.pageTitle.trim() || input.sourceUrl,
           ...optionalProp('contextBefore', selection.contextBefore),
-          ...optionalProp('contextAfter', selection.contextAfter)
+          ...optionalProp('contextAfter', selection.contextAfter),
+          ...optionalProp('anchor', selection.anchor)
         },
         captureEntry: input.captureEntry
       },
@@ -86,7 +92,8 @@ export async function captureTextExcerptFromPage(
       entry: input.captureEntry,
       textPreview: previewText(selection.selectedText),
       duplicate: result.duplicate,
-      mediaRefCount: result.mediaRefCount
+      mediaRefCount: result.mediaRefCount,
+      hasAnchor: Boolean(selection.anchor)
     })
     return result
   } catch (error) {

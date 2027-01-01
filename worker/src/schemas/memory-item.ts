@@ -65,6 +65,28 @@ const BookmarkPayloadSchema = z.object({
   chromeCreatedAt: z.iso.datetime().optional()
 })
 
+/** 网页划重点原位锚点（与 extension HighlightAnchorSchema 同构；严禁含 textFragment）。 */
+const HighlightAnchorSchema = z.object({
+  normVersion: z.number().int().positive(),
+  quote: z.object({
+    exact: z.string().min(1).max(10_000),
+    prefix: z.string().max(64),
+    suffix: z.string().max(64)
+  }),
+  position: z
+    .object({
+      start: z.number().int().nonnegative(),
+      end: z.number().int().nonnegative()
+    })
+    .refine(pos => pos.end >= pos.start, { message: 'position.end must be >= position.start' }),
+  xpath: z.object({
+    startContainer: z.string().min(1).max(2048),
+    startOffset: z.number().int().nonnegative(),
+    endContainer: z.string().min(1).max(2048),
+    endOffset: z.number().int().nonnegative()
+  })
+})
+
 const TextExcerptPayloadSchema = z.object({
   selectedText: z.string().min(1),
   sourceUrl: z.url().optional(),
@@ -72,6 +94,7 @@ const TextExcerptPayloadSchema = z.object({
   domain: z.string().min(1).optional(),
   contextBefore: z.string().optional(),
   contextAfter: z.string().optional(),
+  anchor: HighlightAnchorSchema.optional(),
   sourceLabel: z.string().min(1).optional(),
   origin: TextExcerptOriginSchema.optional()
 })

@@ -89,4 +89,86 @@ describe('MemoryItemSchema（云同步入站）', () => {
     })
     expect(parsed.success).toBe(true)
   })
+
+  test('带原位锚点 anchor 的网页摘录可通过并完整保留', () => {
+    const anchor = {
+      normVersion: 1,
+      quote: {
+        exact: 'in-situ anchor',
+        prefix: 'before ',
+        suffix: ' after'
+      },
+      position: {
+        start: 7,
+        end: 21
+      },
+      xpath: {
+        startContainer: '/html/body/p[1]/text()[1]',
+        startOffset: 7,
+        endContainer: '/html/body/p[1]/text()[1]',
+        endOffset: 21
+      }
+    }
+    const parsed = MemoryItemSchema.safeParse({
+      ...excerptBase,
+      payload: {
+        selectedText: 'in-situ anchor',
+        sourceUrl: 'https://example.com/a',
+        pageTitle: 'Example',
+        domain: 'example.com',
+        anchor
+      },
+      clues: { ...excerptBase.clues, captureEntry: 'selection_toolbar' }
+    })
+    expect(parsed.success).toBe(true)
+    if (parsed.success && parsed.data.type === 'text_excerpt') {
+      expect(parsed.data.payload.anchor).toEqual(anchor)
+    }
+  })
+
+  test('anchor 违反 64 字符封顶或偏移非法时拒绝', () => {
+    const overCap = MemoryItemSchema.safeParse({
+      ...excerptBase,
+      payload: {
+        selectedText: 'x',
+        pageTitle: '',
+        anchor: {
+          normVersion: 1,
+          quote: {
+            exact: 'x',
+            prefix: 'p'.repeat(65),
+            suffix: ''
+          },
+          position: { start: 0, end: 1 },
+          xpath: {
+            startContainer: '/html/body/p[1]/text()[1]',
+            startOffset: 0,
+            endContainer: '/html/body/p[1]/text()[1]',
+            endOffset: 1
+          }
+        }
+      }
+    })
+    expect(overCap.success).toBe(false)
+
+    const badPos = MemoryItemSchema.safeParse({
+      ...excerptBase,
+      payload: {
+        selectedText: 'x',
+        pageTitle: '',
+        anchor: {
+          normVersion: 1,
+          quote: { exact: 'x', prefix: '', suffix: '' },
+          position: { start: 10, end: 5 },
+          xpath: {
+            startContainer: '/html/body/p[1]/text()[1]',
+            startOffset: 0,
+            endContainer: '/html/body/p[1]/text()[1]',
+            endOffset: 1
+          }
+        }
+      }
+    })
+    expect(badPos.success).toBe(false)
+  })
 })

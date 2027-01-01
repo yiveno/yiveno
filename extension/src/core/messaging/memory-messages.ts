@@ -4,6 +4,7 @@ import { CaptureEntrySchema } from '@/core/memory/capture-entry'
 import { SupportedMemoryItemTypeSchema } from '@/core/memory/memory-item-type'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import type { MemoryItemNoteSummary, NoteEntry } from '@/core/memory/note-entry'
+import { HighlightAnchorSchema } from '@/core/memory/payload'
 import type { CaptureEchoUiPresentation } from '@/core/recall/capture-echo-ui'
 import type { DetailExport } from '@/core/recall/detail-export'
 import { RECALL_RESULT_POOL_LIMIT } from '@/core/recall/build-recall-result'
@@ -41,6 +42,8 @@ const captureTextExcerptPayloadSchema = z.object({
   pageTitle: z.string(),
   contextBefore: z.string().optional(),
   contextAfter: z.string().optional(),
+  /** 捕获侧原位锚点（三件套 + normVersion；可选，不含 textFragment）。 */
+  anchor: HighlightAnchorSchema.optional(),
   /** 用户附注（写入 clues.note；非独立 note 类型）。 */
   note: z.string().trim().max(500).optional(),
   captureEntry: CaptureEntrySchema.optional(),

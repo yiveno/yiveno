@@ -98,11 +98,14 @@ export type ContentSelectionCommandErrorResponse = {
 export type ContentSelectionCommandResponse =
   ContentSelectionCommandSuccessResponse | ContentSelectionCommandErrorResponse
 
-/** 页内选区快照（含图 Markdown）；供右键等路径经 page API 读取。 */
+import type { HighlightAnchor } from '@/core/capture/highlight-anchor'
+
+/** 页内选区快照（含图 Markdown + 原位锚点）；供右键等路径经 page API 读取。 */
 export type SelectionToolbarSelectionContext = {
   selectedText: string
   contextBefore?: string
   contextAfter?: string
+  anchor?: HighlightAnchor
 }
 
 /** 页内 API：供 SW executeScript 调用。 */

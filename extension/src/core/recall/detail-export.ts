@@ -6,6 +6,7 @@ import { z } from 'zod'
 
 import { stripSignedUrlQueryParams } from '@/core/excerpt-format/excerpt-media-url'
 import type { MemoryItem } from '@/core/memory/memory-item'
+import { HighlightAnchorSchema } from '@/core/memory/payload'
 import { DETAIL_EXPORT_MIN_ITEMS } from '@/core/recall/detail-export-limits'
 
 export { MCP_DETAIL_EXPORT_MAX_ITEMS } from '@/core/recall/detail-export-limits'
@@ -19,7 +20,8 @@ const detailExportExcerptItemSchema = z.object({
   pageTitle: z.string(),
   domain: z.string().min(1).optional(),
   sourceLabel: z.string().min(1).optional(),
-  note: z.string().optional()
+  note: z.string().optional(),
+  anchor: HighlightAnchorSchema.optional()
 })
 
 const detailExportBookmarkItemSchema = z.object({
@@ -70,7 +72,8 @@ export function mapMemoryItemToDetailExportItem(item: MemoryItem): DetailExportI
       ...(sourceUrl ? { sourceUrl } : {}),
       ...(item.payload.domain ? { domain: item.payload.domain } : {}),
       ...(sourceLabel ? { sourceLabel } : {}),
-      ...(note ? { note } : {})
+      ...(note ? { note } : {}),
+      ...(item.payload.anchor ? { anchor: item.payload.anchor } : {})
     }
   }
   return {

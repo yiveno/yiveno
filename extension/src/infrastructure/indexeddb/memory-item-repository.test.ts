@@ -1441,4 +1441,69 @@ describe('memory-item-repository', () => {
       expect(reloaded?.type === 'bookmark' && reloaded.payload.title).toBe('书签原网页标题')
     })
   })
+
+  describe('5-101-4 原位锚点：随删清除与存量无锚点容忍', () => {
+    it('createTextExcerpt 保存锚点；softDelete 墓碑行立即剥离 payload.anchor', async () => {
+      const anchor = {
+        normVersion: 1 as const,
+        quote: {
+          exact: 'anchored highlight',
+          prefix: 'before ',
+          suffix: ' after'
+        },
+        position: { start: 7, end: 25 },
+        xpath: {
+          startContainer: '/html/body/p[1]/text()[1]',
+          startOffset: 7,
+          endContainer: '/html/body/p[1]/text()[1]',
+          endOffset: 25
+        }
+      }
+
+      const { item } = await memoryItemRepository.createTextExcerpt({
+        payload: {
+          selectedText: 'anchored highlight',
+          sourceUrl: 'https://example.com/article',
+          pageTitle: 'Anchor Delete',
+          anchor
+        },
+        captureEntry: 'selection_toolbar',
+        now: () => '2026-07-22T06:00:00.000Z'
+      })
+
+      const stored = await memoryItemRepository.getById(item.id)
+      expect(stored?.type === 'text_excerpt' && stored.payload.anchor).toEqual(anchor)
+
+      await memoryItemRepository.softDelete(item.id)
+
+      expect(await memoryItemRepository.getById(item.id)).toBeNull()
+      const tombstone = await memoryItemRepository.getById(item.id, undefined, {
+        includeDeleted: true
+      })
+      expect(tombstone?.deletedAt).toBeTruthy()
+      expect(tombstone?.type).toBe('text_excerpt')
+      if (tombstone?.type === 'text_excerpt') {
+        expect(tombstone.payload.anchor).toBeUndefined()
+      }
+    })
+
+    it('存量无锚点摘录写入与读取正常，不回填不报错', async () => {
+      const { item } = await memoryItemRepository.createTextExcerpt({
+        payload: {
+          selectedText: 'legacy highlight without anchor',
+          sourceUrl: 'https://example.com/a',
+          pageTitle: 'Legacy'
+        },
+        captureEntry: 'selection_toolbar',
+        now: () => '2026-07-22T06:00:00.000Z'
+      })
+
+      const fetched = await memoryItemRepository.getById(item.id)
+      expect(fetched?.type).toBe('text_excerpt')
+      if (fetched?.type === 'text_excerpt') {
+        expect(fetched.payload.anchor).toBeUndefined()
+        expect(fetched.payload.selectedText).toBe('legacy highlight without anchor')
+      }
+    })
+  })
 })

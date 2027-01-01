@@ -1,4 +1,5 @@
 /** 划词浮层保存/找/框选动作。 */
+import type { HighlightAnchor } from '@/core/capture/highlight-anchor'
 import type { CaptureEntry } from '@/core/memory/capture-entry-model'
 import { buildRegionConfirmSelection } from '@/core/capture/region-confirm'
 import type { NormalizedTextExcerptSelection } from '@/core/capture/text-excerpt-selection'
@@ -28,6 +29,7 @@ type PersistExcerptInput = {
   selectedText: string
   contextBefore?: string
   contextAfter?: string
+  anchor?: HighlightAnchor
   note?: string
   captureEntry: CaptureEntry
   regionCapture?: {
@@ -101,6 +103,7 @@ fns.persistExcerptCapture = async function persistExcerptCapture(
       pageTitle: document.title,
       ...(input.contextBefore ? { contextBefore: input.contextBefore } : {}),
       ...(input.contextAfter ? { contextAfter: input.contextAfter } : {}),
+      ...(input.anchor ? { anchor: input.anchor } : {}),
       ...(input.note === undefined ? {} : { note: input.note }),
       captureEntry: input.captureEntry,
       ...(input.regionCapture ? { regionCapture: input.regionCapture } : {}),
@@ -383,6 +386,7 @@ fns.handleSaveClick = async function handleSaveClick(
     selectedText,
     ...(capture?.contextBefore ? { contextBefore: capture.contextBefore } : {}),
     ...(capture?.contextAfter ? { contextAfter: capture.contextAfter } : {}),
+    ...(capture?.anchor ? { anchor: capture.anchor } : {}),
     ...(note === undefined ? {} : { note }),
     captureEntry:
       options.captureEntry ??

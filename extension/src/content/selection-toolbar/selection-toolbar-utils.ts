@@ -1,4 +1,5 @@
 /** 划词浮层通用守卫与选区快照。 */
+import type { HighlightAnchor } from '@/core/capture/highlight-anchor'
 import { remainingEchoCollapseMs } from '@/core/recall/capture-echo-ui'
 import { extractRichSelectionFromSelection } from '@/core/capture/extract-rich-selection'
 import { extractSelectionContextOnPage } from '@/infrastructure/browser/selection-context-page'
@@ -172,6 +173,7 @@ fns.extractCaptureSelection = function extractCaptureSelection(): {
   selectedText: string
   contextBefore?: string
   contextAfter?: string
+  anchor?: HighlightAnchor
 } | null {
   const rich = extractRichSelectionFromSelection(window.getSelection(), window.location.href)
   if (rich) {
@@ -199,7 +201,8 @@ fns.capturePendingSelection = function capturePendingSelection(): void {
     scrollX: window.scrollX,
     scrollY: window.scrollY,
     ...(context?.contextBefore ? { contextBefore: context.contextBefore } : {}),
-    ...(context?.contextAfter ? { contextAfter: context.contextAfter } : {})
+    ...(context?.contextAfter ? { contextAfter: context.contextAfter } : {}),
+    ...(context?.anchor ? { anchor: context.anchor } : {})
   }
 }
 

@@ -256,7 +256,8 @@ export async function handleCaptureTextExcerpt(
           sourceUrl: input.sourceUrl,
           pageTitle: input.pageTitle,
           contextBefore: input.contextBefore,
-          contextAfter: input.contextAfter
+          contextAfter: input.contextAfter,
+          ...optionalProp('anchor', input.anchor)
         },
         ...optionalProp('clues', input.note ? { note: input.note } : undefined),
         captureEntry: input.captureEntry ?? 'context_menu'

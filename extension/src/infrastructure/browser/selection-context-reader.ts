@@ -1,4 +1,5 @@
 import { optionalProp } from '@/core/common/optional-props'
+import { sanitizeHighlightAnchor, type HighlightAnchor } from '@/core/capture/highlight-anchor'
 import { SELECTION_TOOLBAR_PAGE_API_KEY } from '@/core/messaging/content-messages'
 import { extractSelectionContextOnPage } from '@/infrastructure/browser/selection-context-page'
 import { ensureSelectionToolbarContentScript } from '@/infrastructure/browser/selection-toolbar-command'
@@ -8,10 +9,11 @@ export interface TabSelectionContext {
   selectedText: string
   contextBefore?: string
   contextAfter?: string
+  anchor?: HighlightAnchor
 }
 
 /**
- * 经划词页 API 读取富选区（含图 Markdown）。
+ * 经划词页 API 读取富选区（含图 Markdown + 原位锚点）。
  * 必须自包含（供 executeScript 序列化）。
  */
 function readSelectionContextViaPageApi(apiKey: string): TabSelectionContext | null {
@@ -22,6 +24,7 @@ function readSelectionContextViaPageApi(apiKey: string): TabSelectionContext | n
           selectedText?: string
           contextBefore?: string
           contextAfter?: string
+          anchor?: HighlightAnchor
         } | null
       }
     | undefined
@@ -39,13 +42,14 @@ function readSelectionContextViaPageApi(apiKey: string): TabSelectionContext | n
   return {
     selectedText,
     ...(result.contextBefore ? { contextBefore: String(result.contextBefore) } : {}),
-    ...(result.contextAfter ? { contextAfter: String(result.contextAfter) } : {})
+    ...(result.contextAfter ? { contextAfter: String(result.contextAfter) } : {}),
+    ...(result.anchor && typeof result.anchor === 'object' ? { anchor: result.anchor } : {})
   }
 }
 
 /**
  * 从标签页读取选区上下文；失败时返回 null（由调用方回退到 selectionText）。
- * 优先注入划词脚本 → 页内富选区 API（含图）；再回退自包含纯文本 extract。
+ * 优先注入划词脚本 → 页内富选区 API（含图 + 锚点）；再回退自包含纯文本 extract。
  * 仅 Background 在 activeTab 上下文调用。
  */
 export async function readSelectionContextFromTab(
@@ -65,7 +69,8 @@ export async function readSelectionContextFromTab(
         return {
           selectedText,
           ...optionalProp('contextBefore', rich.contextBefore),
-          ...optionalProp('contextAfter', rich.contextAfter)
+          ...optionalProp('contextAfter', rich.contextAfter),
+          ...optionalProp('anchor', sanitizeHighlightAnchor(rich.anchor))
         }
       }
     }
@@ -95,10 +100,12 @@ export async function readSelectionContextFromTab(
     'contextBefore' in result && result.contextBefore ? String(result.contextBefore) : undefined
   const contextAfter =
     'contextAfter' in result && result.contextAfter ? String(result.contextAfter) : undefined
+  const anchor = 'anchor' in result ? sanitizeHighlightAnchor(result.anchor) : undefined
 
   return {
     selectedText,
     ...optionalProp('contextBefore', contextBefore),
-    ...optionalProp('contextAfter', contextAfter)
+    ...optionalProp('contextAfter', contextAfter),
+    ...optionalProp('anchor', anchor)
   }
 }
