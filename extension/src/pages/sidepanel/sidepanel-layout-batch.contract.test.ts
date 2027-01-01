@@ -28,7 +28,7 @@ describe('Side Panel 排版批契约', () => {
   })
 
   it('顶栏工具行 gap 收紧 + 次行 text 钮压高（CSS 变量接口，禁 :deep）', () => {
-    expect(shellCssSource).toMatch(/--app-page-header-nav-gap:\s*0/)
+    expect(shellCssSource).toMatch(/--app-page-header-nav-gap:\s*var\(--space-2xs\)/)
     expect(shellCssSource).toMatch(/--app-button-text-min-height:\s*32px/)
     expect(sidePanelSource).not.toMatch(/:deep\(\.app-page-header__nav\)/)
     expect(sidePanelSource).not.toMatch(/:deep\(\.app-button--text\)/)
