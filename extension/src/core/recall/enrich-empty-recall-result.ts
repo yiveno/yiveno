@@ -1,20 +1,28 @@
 /**
  * no_match 后判定「约束下库空」并可选挂载最近同类猜测（真实 MemoryItem）。
  * 不改 Filter 内核；只补充 emptyKind / relatedGuess。
+ * soft/hedged 时间：窗外同类不得整池变硬空——回落 need_a_clue 近邻明示（与首轮窗外出卡同口径）。
  */
 
 import type { MemoryItem } from '@/core/memory/memory-item'
+import { isTimeRangeHedged } from '@/core/recall/hedged-soft-gate'
 import {
+  applyParsedClueScoreBoosts,
   memoryItemInTimeRange,
   memoryItemMatchesObjectType,
+  memoryItemMatchesObjectTypeForHardGate,
+  recallMatchesByConstraintNeighborhood,
+  shouldApplyTypeHardGate,
+  shouldHardFilterByTime,
   shouldRecallByConstraintNeighborhood
 } from '@/core/recall/orchestrate-keyword-recall'
+import { buildRecallResult, RECALL_RESULT_PAGE_SIZE } from '@/core/recall/build-recall-result'
 import { hasRecallTopicAnchor } from '@/core/recall/recall-topic'
 import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
 
 /**
- * 强约束：时间+类型，或仅类型锚硬门（产品文档 §7.0 约束下库空）。
+ * 强约束：时间+类型，或仅 typeAnchor 硬门（产品文档 §7.0 约束下库空）。
  * typeAnchor 单独即可触发类型诚实弃答（无歌曲存量 → 按类型归因）。
  */
 export function hasStrongRecallConstraints(parsed: ParsedRecallClue): boolean {
@@ -37,6 +45,17 @@ function itemRecencyMs(item: MemoryItem): number {
   }
   const created = Date.parse(item.createdAt)
   return Number.isNaN(created) ? 0 : created
+}
+
+/** low / hedged 时间：不得把类型证据池整池变成硬空交付。 */
+export function isSoftOrHedgedRecallTime(parsed: ParsedRecallClue): boolean {
+  if (isTimeRangeHedged(parsed)) {
+    return true
+  }
+  if (!parsed.timeRange && !parsed.behaviorHints?.includes('recently_saved')) {
+    return false
+  }
+  return !shouldHardFilterByTime(parsed)
 }
 
 /** 库内是否存在同时满足时间窗与对象类型的痕迹（仅类型锚时只查类型证据）。 */
@@ -65,25 +84,26 @@ export function hasConstrainedMemoryHit(items: MemoryItem[], parsed: ParsedRecal
 }
 
 /**
- * 最近一条同类痕迹（忽略时间窗）；优先窗外，否则取库内最新同类。
- * 无真实条目时返回 null（禁止编造）。
+ * 同类痕迹按近因有界（≤ limit）；优先窗外，否则库内最新同类。
+ * 无真实条目时返回空（禁止编造）。
  */
-export function findRelatedGuessMatch(
+export function findRelatedGuessMatches(
   items: MemoryItem[],
-  parsed: ParsedRecallClue
-): RecallMatch | null {
+  parsed: ParsedRecallClue,
+  limit: number = RECALL_RESULT_PAGE_SIZE
+): RecallMatch[] {
   const types = parsed.typeAnchor
     ? [parsed.typeAnchor]
     : parsed.objectTypes && parsed.objectTypes.length > 0
       ? parsed.objectTypes
       : undefined
   if (!types || types.length === 0) {
-    return null
+    return []
   }
 
   const sameType = items.filter(item => types.some(type => memoryItemMatchesObjectType(item, type)))
   if (sameType.length === 0) {
-    return null
+    return []
   }
 
   const timeRange = parsed.timeRange
@@ -93,20 +113,105 @@ export function findRelatedGuessMatch(
       : sameType.filter(item => !memoryItemInTimeRange(item, timeRange))
 
   const pool = outsideWindow.length > 0 ? outsideWindow : sameType
-  const best = [...pool].sort((left, right) => itemRecencyMs(right) - itemRecencyMs(left))[0]
-  if (!best) {
+  const ranked = [...pool].sort((left, right) => itemRecencyMs(right) - itemRecencyMs(left))
+  const cap = Math.max(0, Math.floor(limit))
+  return ranked.slice(0, cap).map(item => ({
+    item,
+    score: 0,
+    matchedFields: ['related_guess']
+  }))
+}
+
+/**
+ * 最近一条同类痕迹（忽略时间窗）；优先窗外，否则取库内最新同类。
+ * 无真实条目时返回 null（禁止编造）。
+ */
+export function findRelatedGuessMatch(
+  items: MemoryItem[],
+  parsed: ParsedRecallClue
+): RecallMatch | null {
+  return findRelatedGuessMatches(items, parsed, 1)[0] ?? null
+}
+
+/**
+ * soft/hedged 时间下：用约束邻域或同类有界池回落 need_a_clue（明示窗外差异），禁 no_match 单卡 guess。
+ */
+function recoverSoftTimeTypeEvidenceDelivery(
+  result: RecallResult,
+  items: MemoryItem[],
+  parsed: ParsedRecallClue
+): RecallResult | null {
+  if (!isSoftOrHedgedRecallTime(parsed)) {
+    return null
+  }
+  if (!shouldRecallByConstraintNeighborhood(parsed) && !parsed.typeAnchor) {
+    return null
+  }
+
+  const nowMs = parsed.timeRange?.to ? Date.parse(parsed.timeRange.to) : Date.now()
+  const effectiveNow = Number.isFinite(nowMs) ? nowMs : Date.now()
+
+  let matches = recallMatchesByConstraintNeighborhood(items, parsed, effectiveNow).map(match =>
+    applyParsedClueScoreBoosts(match, parsed, effectiveNow)
+  )
+
+  if (matches.length === 0) {
+    // 邻域空但软类型仍有证据：按近因有界回落（不得只挂 1 张 guess 藏掉同类）
+    const guesses = findRelatedGuessMatches(items, parsed, RECALL_RESULT_PAGE_SIZE)
+    const types = parsed.typeAnchor ? [parsed.typeAnchor] : (parsed.objectTypes ?? [])
+    const evidence = guesses.filter(guess =>
+      types.some(type => memoryItemMatchesObjectTypeForHardGate(guess.item, type))
+    )
+    const pool = evidence.length > 0 ? evidence : guesses
+    if (pool.length === 0) {
+      return null
+    }
+    matches = pool.map((guess, index) => {
+      const hard = types.some(type => memoryItemMatchesObjectTypeForHardGate(guess.item, type))
+      return {
+        item: guess.item,
+        // 地板保住 need_a_clue；窗外永不 top_pick
+        score: Math.max(1, 10 - index),
+        matchedFields: hard
+          ? ['constraint_neighborhood', 'time_soft_out_of_range']
+          : ['related_guess', 'time_soft_out_of_range']
+      }
+    })
+  }
+
+  const typeAnchor = parsed.typeAnchor
+  const hardGateClue = parsed.raw || result.clue
+  const applyHardGate = Boolean(
+    typeAnchor && shouldApplyTypeHardGate(typeAnchor, hardGateClue, parsed)
+  )
+  const delivered = buildRecallResult(result.clue, matches, {
+    ...(parsed.objectTypes && parsed.objectTypes.length > 0
+      ? {
+          objectTypes: parsed.objectTypes,
+          matchesObjectType: memoryItemMatchesObjectType
+        }
+      : {}),
+    ...(typeAnchor ? { typeAnchor } : {}),
+    ...(applyHardGate
+      ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
+      : {}),
+    typeHardGateApplied: applyHardGate
+  })
+
+  if (delivered.outcome === 'no_match' || delivered.totalRankedCount === 0) {
     return null
   }
 
   return {
-    item: best,
-    score: 0,
-    matchedFields: ['related_guess']
+    ...delivered,
+    parsed,
+    relatedGuess: null
   }
 }
 
 /**
  * 为 no_match 结果挂上 emptyKind；强约束且窗内无同类时挂 relatedGuess。
+ * soft/hedged：窗外同类回落 need_a_clue（有界 ≤pageSize），不整池硬空。
  */
 export function enrichEmptyRecallResult(
   result: RecallResult,
@@ -169,6 +274,14 @@ export function enrichEmptyRecallResult(
     }
   }
 
+  // soft/hedged：窗外同类须近邻明示交付（纠正轮不得比首轮更严）
+  const softRecovered = recoverSoftTimeTypeEvidenceDelivery(result, items, parsed)
+  if (softRecovered) {
+    return softRecovered
+  }
+
+  // firm 硬空：挂最近一条同类猜测（UI 单卡）。
+  // soft/hedged 多同类已在上方回落 need_a_clue 全池；多候选枚举见 findRelatedGuessMatches。
   return {
     ...result,
     emptyKind: 'constrained_none',

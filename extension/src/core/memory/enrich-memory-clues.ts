@@ -95,8 +95,10 @@ function empiricalMediaObjectTypes(blob: string): Set<string> {
 }
 
 /**
- * 从 URL pathname 切出小写 token（camelCase / 连字符 / 下划线）。
+ * 从 URL pathname 切出小写 token（camelCase / 连字符 / 下划线 / 点号）。
  * 只看 pathname，忽略 host / query / hash；解析失败或空 URL → 空序列。
+ * 点号：使 `/video.html`、`/movie.html`、`/watch.html`、`/clip.mp4` 尾斜杠形态成立；
+ * 子串规则不变（`videographer` 仍整段、不拆出 `video`）。
  */
 export function pathnameTokensFromUrl(rawUrl: string): string[] {
   const trimmed = rawUrl.trim()
@@ -117,7 +119,7 @@ export function pathnameTokensFromUrl(rawUrl: string): string[] {
         // 非法百分号编码：保留原段继续拆
       }
       const camelBroken = decoded.replace(/([a-z0-9])([A-Z])/g, '$1\0$2')
-      for (const part of camelBroken.split(/[-_\0]+/)) {
+      for (const part of camelBroken.split(/[-_.\0]+/)) {
         const token = part.trim().toLowerCase()
         if (token) {
           tokens.push(token)
@@ -156,7 +158,9 @@ function empiricalVideoFromUrlPath(rawUrl: string): boolean {
     if (hasWatchToken && vParam !== null && vParam.trim().length > 0) {
       return true
     }
-    if (VIDEO_FILE_EXT_RE.test(url.pathname.toLowerCase())) {
+    // 尾斜杠：/clip.mp4/ 仍认媒体后缀（与 token 点号切分互补）
+    const pathnameForExt = url.pathname.toLowerCase().replace(/\/+$/, '')
+    if (VIDEO_FILE_EXT_RE.test(pathnameForExt)) {
       return true
     }
     const segments = url.pathname.split('/').filter(Boolean)

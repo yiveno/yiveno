@@ -4,7 +4,9 @@ import { createBookmarkMemoryItem } from '@/core/memory/create-memory-item'
 import {
   enrichEmptyRecallResult,
   findRelatedGuessMatch,
-  hasStrongRecallConstraints
+  findRelatedGuessMatches,
+  hasStrongRecallConstraints,
+  isSoftOrHedgedRecallTime
 } from '@/core/recall/enrich-empty-recall-result'
 import { shouldRecallByConstraintNeighborhood } from '@/core/recall/orchestrate-keyword-recall'
 import { hasRecallTopicAnchor } from '@/core/recall/recall-topic'
@@ -81,8 +83,10 @@ describe('enrichEmptyRecallResult', () => {
     expect(result.relatedGuess).toBeNull()
   })
 
-  it('窗内无同类 → constrained_none + 最近同类猜测', () => {
+  it('firm 窗内无同类 → constrained_none + 最近同类猜测', () => {
     const parsed = parseRecallClue('the movie I watched yesterday', { nowMs: NOW_MS })
+    expect(parsed.timeConfidence).toBe('high')
+    expect(isSoftOrHedgedRecallTime(parsed)).toBe(false)
     const older = videoBookmark('2026-07-01T10:00:00.000Z', 'Old film notes')
     const result = enrichEmptyRecallResult(
       {
@@ -97,6 +101,31 @@ describe('enrichEmptyRecallResult', () => {
     )
     expect(result.emptyKind).toBe('constrained_none')
     expect(result.relatedGuess?.item.id).toBe(older.id)
+  })
+
+  it('soft/hedged 窗外同类 → 回落 need_a_clue 全池，不得只挂 1 张 guess', () => {
+    const parsed = parseRecallClue('the movie I watched a few days ago', { nowMs: NOW_MS })
+    expect(isSoftOrHedgedRecallTime(parsed)).toBe(true)
+    const older = videoBookmark('2026-07-01T10:00:00.000Z', 'Old film notes')
+    const older2 = videoBookmark('2026-07-02T10:00:00.000Z', 'Older film notes 2')
+    const result = enrichEmptyRecallResult(
+      {
+        outcome: 'no_match',
+        topPick: null,
+        alsoPossible: [],
+        totalRankedCount: 0,
+        clue: parsed.raw,
+        emptyKind: 'constrained_none',
+        relatedGuess: null
+      },
+      [older, older2],
+      parsed
+    )
+    expect(result.outcome).not.toBe('no_match')
+    expect(result.relatedGuess == null).toBe(true)
+    const pool = [...(result.topPick ? [result.topPick] : []), ...result.alsoPossible]
+    expect(pool.map(m => m.item.id)).toEqual(expect.arrayContaining([older.id, older2.id]))
+    expect(findRelatedGuessMatches([older, older2], parsed).length).toBe(2)
   })
 
   it('窗内已有同类 → 不报库空（避免误伤 Filter 漏检）', () => {

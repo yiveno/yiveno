@@ -8,17 +8,24 @@ import { createBookmarkMemoryItem } from '@/core/memory/create-memory-item'
 import {
   enrichMemoryClues,
   memoryItemEmpiricalMediaObjectTypes,
-  mergeEnrichmentIntoMemoryItem
+  mergeEnrichmentIntoMemoryItem,
+  pathnameTokensFromUrl
 } from '@/core/memory/enrich-memory-clues'
 import { buildRecallCardProof } from '@/core/recall/build-recall-card-proof'
 import { RECALL_TYPE_UNCONFIRMED_FIELD } from '@/core/recall/build-recall-result'
 import { applyRulesDialogCorrection } from '@/core/recall/dialog-correction'
 import {
+  enrichEmptyRecallResult,
+  findRelatedGuessMatches,
+  isSoftOrHedgedRecallTime
+} from '@/core/recall/enrich-empty-recall-result'
+import {
   memoryItemHasBareVideoUnknownLayerConflict,
   memoryItemMatchesObjectType,
   memoryItemMatchesObjectTypeForHardGate,
   recallByKeywordWithParsedClue,
-  recallMatchesByConstraintNeighborhood
+  recallMatchesByConstraintNeighborhood,
+  shouldHardFilterByTime
 } from '@/core/recall/orchestrate-keyword-recall'
 import { parseRecallClue } from '@/core/recall/parse-recall-clue'
 import { mergeRecallDialogTurn } from '@/core/recall/merge-recall-dialog-turn'
@@ -218,6 +225,73 @@ describe('recall-bare-video-evidence · V1/V2 结构实证单源', () => {
       ).toBe(false)
     }
   })
+
+  it('pathname 点号切分：/video.html /movie.html /watch.html?v= /clip.mp4/ 成立；子串不破', () => {
+    expect(pathnameTokensFromUrl('https://example.com/video.html')).toEqual(
+      expect.arrayContaining(['video', 'html'])
+    )
+    expect(pathnameTokensFromUrl('https://example.com/movie.html')).toEqual(
+      expect.arrayContaining(['movie', 'html'])
+    )
+    expect(pathnameTokensFromUrl('https://example.com/watch.html?v=abc')).toEqual(
+      expect.arrayContaining(['watch', 'html'])
+    )
+    expect(pathnameTokensFromUrl('https://example.com/clip.mp4/')).toEqual(
+      expect.arrayContaining(['clip', 'mp4'])
+    )
+    for (const url of [
+      'https://example.com/video.html',
+      'https://example.com/movie.html',
+      'https://example.com/watch.html?v=abc123',
+      'https://example.com/media/clip.mp4/'
+    ]) {
+      expect(
+        memoryItemEmpiricalMediaObjectTypes(
+          bookmark({
+            id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbf07' + url.length,
+            title: 'x',
+            url,
+            tags: ['bookmark']
+          })
+        ).has('video'),
+        url
+      ).toBe(true)
+    }
+    expect(
+      memoryItemEmpiricalMediaObjectTypes(
+        bookmark({
+          id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbf079',
+          title: 'x',
+          url: 'https://example.com/videographer/interview',
+          tags: ['bookmark']
+        })
+      ).has('video')
+    ).toBe(false)
+  })
+
+  it('冲突 token：song.html / login.html 点号切分后仍精确命中', () => {
+    expect(pathnameTokensFromUrl('https://example.com/song.html')).toEqual(
+      expect.arrayContaining(['song', 'html'])
+    )
+    expect(pathnameTokensFromUrl('https://example.com/auth/login.html')).toEqual(
+      expect.arrayContaining(['login', 'html'])
+    )
+    const songPage = bookmark({
+      id: 'cccccccc-cccc-4ccc-8ccc-ccccccccs001',
+      title: 'track page',
+      url: 'https://example.com/song.html',
+      tags: ['bookmark']
+    })
+    expect(memoryItemEmpiricalMediaObjectTypes(songPage).has('song')).toBe(true)
+    expect(memoryItemMatchesObjectTypeForHardGate(songPage, 'video')).toBe(false)
+    const loginPage = bookmark({
+      id: 'cccccccc-cccc-4ccc-8ccc-ccccccccs002',
+      title: 'Sign in',
+      url: 'https://example.com/auth/login.html',
+      tags: ['bookmark']
+    })
+    expect(memoryItemHasBareVideoUnknownLayerConflict(loginPage)).toBe(true)
+  })
 })
 
 describe('recall-bare-video-evidence · V4 写侧 + scrub 保 tag', () => {
@@ -349,6 +423,43 @@ describe('recall-bare-video-evidence · V5 有界未知层', () => {
   })
 })
 
+/** C3 快照原形态：5 电影(12/18) + Netflix(12/19) + 5 歌曲(12/14)；三者皆在 recent 窗外 */
+function fixtureC3Vault(): {
+  movies: MemoryItem[]
+  netflix: MemoryItem
+  songs: MemoryItem[]
+  vault: MemoryItem[]
+} {
+  const movies = Array.from({ length: 5 }, (_, i) =>
+    bookmark({
+      id: `bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbm00${i + 1}`,
+      title: `神奇四侠-电影-完整版视频在线观看-爱奇艺${i ? `-${i + 1}` : ''}`,
+      url: `https://www.iqiyi.com/v_19rrk1p7o${i + 1}k.html?audioid=3&lt=2`,
+      tags: ['video', 'bookmark'],
+      keywords: ['video'],
+      savedAt: '2026-12-18T12:00:00.000Z'
+    })
+  )
+  const netflix = bookmark({
+    id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbc003',
+    title: 'Netflix Hong Kong SAR China - Watch TV Shows Online, Watch Movies Online',
+    url: 'https://www.netflix.com/hk-en/',
+    tags: ['video', 'bookmark'],
+    savedAt: '2026-12-19T12:00:00.000Z'
+  })
+  const songs = Array.from({ length: 5 }, (_, i) =>
+    bookmark({
+      id: `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa00${i + 1}`,
+      title: `晴天${i + 1} - 周杰伦`,
+      url: `https://y.qq.com/n/ryqq/songDetail/qingtian${i + 1}`,
+      tags: ['song', 'bookmark'],
+      summary: '听歌曲目：晴天',
+      savedAt: '2026-12-14T09:00:00.000Z'
+    })
+  )
+  return { movies, netflix, songs, vault: [...movies, netflix, ...songs] }
+}
+
 describe('recall-bare-video-evidence · C3 集成 + F1 逐门账本', () => {
   it('F1 逐门账本：池构建/硬门/交付均过（改前即应出卡层）', () => {
     const f1 = fixtureF1()
@@ -391,5 +502,80 @@ describe('recall-bare-video-evidence · C3 集成 + F1 逐门账本', () => {
     expect(pool.length).toBeGreaterThan(0)
     expect(pool.every(m => !memoryItemMatchesObjectType(m.item, 'song'))).toBe(true)
     expect(pool.some(m => m.item.id === f1.id || m.item.id === f2.id)).toBe(true)
+  })
+
+  it('C3 全链：5 电影+Netflix+5 歌；dialog merge；电影在 ranked、歌曲零、非 no_match 单 Netflix guess', () => {
+    const { movies, netflix, songs, vault } = fixtureC3Vault()
+    const t1 = mergeTurn(null, '前几天听过的歌')
+    const t2 = mergeTurn(t1.merged, '记错了，不是歌，是看的电影', ['前几天听过的歌'], t1.conditions)
+
+    // 逐门账本（生产形态）
+    const neighborhood = recallMatchesByConstraintNeighborhood(vault, t2.merged, NOW_MS)
+    const firmVideoIds = neighborhood
+      .filter(m => memoryItemMatchesObjectTypeForHardGate(m.item, 'video'))
+      .map(m => m.item.id)
+    expect(firmVideoIds).toEqual(expect.arrayContaining(movies.map(m => m.id)))
+    expect(firmVideoIds).toContain(netflix.id)
+    expect(shouldHardFilterByTime(t2.merged)).toBe(false)
+    expect(isSoftOrHedgedRecallTime(t2.merged)).toBe(true)
+
+    const raw = recallByKeywordWithParsedClue(vault, '记错了，不是歌，是看的电影', {
+      nowMs: NOW_MS,
+      parsed: t2.merged
+    })
+    const result = enrichEmptyRecallResult(raw, vault, t2.merged)
+    expect(result.outcome).not.toBe('no_match')
+    const pool = rankedPool(result)
+    expect(pool.some(m => movies.some(movie => movie.id === m.item.id))).toBe(true)
+    expect(pool.every(m => !songs.some(song => song.id === m.item.id))).toBe(true)
+    expect(pool.every(m => !memoryItemMatchesObjectType(m.item, 'song'))).toBe(true)
+  })
+
+  it('C3 soft 假空回收：强制 no_match 后 enrich 回落电影近邻（不得只挂 Netflix guess）', () => {
+    const { movies, netflix, songs, vault } = fixtureC3Vault()
+    const t1 = mergeTurn(null, '前几天听过的歌')
+    const t2 = mergeTurn(t1.merged, '记错了，不是歌，是看的电影', ['前几天听过的歌'], t1.conditions)
+    expect(isSoftOrHedgedRecallTime(t2.merged)).toBe(true)
+
+    const forcedEmpty: RecallResult = {
+      outcome: 'no_match',
+      topPick: null,
+      alsoPossible: [],
+      totalRankedCount: 0,
+      clue: '记错了，不是歌，是看的电影',
+      parsed: t2.merged,
+      emptyKind: 'constrained_none',
+      relatedGuess: null
+    }
+    const recovered = enrichEmptyRecallResult(forcedEmpty, vault, t2.merged)
+    expect(recovered.outcome).not.toBe('no_match')
+    const pool = rankedPool(recovered)
+    expect(pool.some(m => movies.some(movie => movie.id === m.item.id))).toBe(true)
+    expect(pool.map(m => m.item.id)).toContain(netflix.id)
+    expect(pool.every(m => !songs.some(song => song.id === m.item.id))).toBe(true)
+    // guess 有界 API：≤pageSize；须含 Netflix + 至少一张电影（不得只留 1）
+    const guesses = findRelatedGuessMatches(vault, t2.merged)
+    expect(guesses.length).toBeGreaterThan(1)
+    expect(guesses.length).toBeLessThanOrEqual(5)
+    expect(guesses.some(g => g.item.id === netflix.id)).toBe(true)
+    expect(guesses.some(g => movies.some(m => m.id === g.item.id))).toBe(true)
+  })
+
+  it('负例 firm「昨天看的电影」窗外：硬筛语义保留；歌曲零；不得 top_pick 假装窗内', () => {
+    const { songs, vault } = fixtureC3Vault()
+    const parsed = parseRecallClue('昨天看的电影', { nowMs: NOW_MS })
+    expect(parsed.timeConfidence).toBe('high')
+    expect(shouldHardFilterByTime(parsed)).toBe(true)
+    expect(isSoftOrHedgedRecallTime(parsed)).toBe(false)
+    const matches = recallMatchesByConstraintNeighborhood(vault, parsed, NOW_MS)
+    expect(matches.every(m => !songs.some(s => s.id === m.item.id))).toBe(true)
+    const result = recallByKeywordWithParsedClue(vault, '昨天看的电影', {
+      nowMs: NOW_MS,
+      parsed
+    })
+    const pool = rankedPool(result)
+    expect(pool.every(m => !memoryItemMatchesObjectType(m.item, 'song'))).toBe(true)
+    // soft reopen 可出近邻；窗外不得冒充 top_pick
+    expect(result.outcome).not.toBe('top_pick')
   })
 })
