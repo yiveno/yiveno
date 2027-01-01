@@ -5836,7 +5836,7 @@
     "message": "处理中…"
   },
   "settings_personalization_ai_optimize": {
-    "message": "优化表达"
+    "message": "用 AI 优化总结并重新生成当前内容"
   },
   "settings_personalization_ai_optimize_ai_off": {
     "message": "请先在设置中开启 AI，才能优化表达。"

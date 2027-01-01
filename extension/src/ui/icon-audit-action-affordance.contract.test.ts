@@ -64,11 +64,12 @@ describe('Icon 审计 · P0 强猜义立修契约', () => {
     )
   })
 
-  it('2-5：Settings 偏好文本域 AI「优化表达」为 sparkles/loader_circle + 短文案', () => {
+  it('2-5：Settings 偏好文本域 AI「优化表达」为纯 sparkles/loader_circle icon + title/aria', () => {
     const persVue = readExt('pages/settings/SettingsPersonalizationPanel.vue')
     expect(persVue).toMatch(
-      /<AppButton[\s\S]{0,420}class="settings-personalization-ai-btn"[\s\S]{0,360}<AppIcon :name="aiActionIcon"[\s\S]{0,240}settings_personalization_ai_optimize/
+      /<AppIconButton[\s\S]{0,420}class="settings-personalization-ai-btn"[\s\S]{0,360}:title="optimizeButtonTitle"[\s\S]{0,120}:aria-label="optimizeButtonTitle"[\s\S]{0,200}<AppIcon :name="aiActionIcon"/
     )
+    expect(persVue).not.toMatch(/class="settings-personalization-ai-btn"[\s\S]{0,360}<span>\{\{/)
   })
 })
 

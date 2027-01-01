@@ -5838,7 +5838,7 @@
     "message": "Working…"
   },
   "settings_personalization_ai_optimize": {
-    "message": "Optimize wording"
+    "message": "Use AI to refine this summary and regenerate the current content"
   },
   "settings_personalization_ai_optimize_ai_off": {
     "message": "Turn on AI in Settings to optimize wording."
