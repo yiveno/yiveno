@@ -399,12 +399,6 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     tier: '随改动收敛'
   },
   {
-    from: 'pages/shared/LoginMigrationDialog.vue',
-    to: 'application/identity/login-migration',
-    tier: '随改动收敛',
-    typeOnly: true
-  },
-  {
     from: 'pages/shared/bootstrap-extension-ui.ts',
     to: 'infrastructure/storage/nlg-gate-metrics-storage',
     tier: '随改动收敛'
@@ -418,12 +412,6 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     from: 'pages/shared/use-login-migration-dialog.ts',
     to: 'application/capture/assemble-local-memory-export',
     tier: '随改动收敛'
-  },
-  {
-    from: 'pages/shared/use-login-migration-dialog.ts',
-    to: 'application/identity/login-migration',
-    tier: '随改动收敛',
-    typeOnly: true
   },
   {
     from: 'pages/shared/use-login-migration-dialog.ts',
