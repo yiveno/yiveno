@@ -391,10 +391,14 @@ const excerptSourceDisplay = computed(() => {
 
 const locatingSource = ref(false)
 
-/** 详情页来源旁「回到原文位置」：新标签打开原页并在页内定位高亮划词原文。 */
+/** 详情页正文卡操作行「回到原文位置」：新标签打开原页并在页内定位高亮划词原文。 */
 async function locateExcerptInSource(): Promise<void> {
   const current = excerpt.value
-  const href = excerptSourceDisplay.value?.href
+  const sourceUrl = current?.payload.sourceUrl
+  const href =
+    sourceUrl && isOpenableExternalSourceUrl(sourceUrl)
+      ? sourceUrl
+      : excerptSourceDisplay.value?.href
   if (!current || !href || locatingSource.value) {
     return
   }
@@ -1174,30 +1178,15 @@ onBeforeUnmount(() => {
             >
               <AppIcon :name="excerptCaptureKindIcon" size="12px" />
             </span>
-            <span
+            <a
               v-if="excerptSourceDisplay?.href"
-              class="detail-header-meta__item detail-header-meta__source"
+              class="detail-header-meta__item detail-header-meta__link"
+              :href="excerptSourceDisplay.href"
+              target="_blank"
+              rel="noopener noreferrer"
+              :title="excerptSourceDisplay.label"
+              >{{ excerptSourceDisplay.label }}</a
             >
-              <a
-                class="detail-header-meta__link"
-                :href="excerptSourceDisplay.href"
-                target="_blank"
-                rel="noopener noreferrer"
-                :title="excerptSourceDisplay.label"
-                >{{ excerptSourceDisplay.label }}</a
-              >
-              <AppIconButton
-                type="button"
-                class="detail-locate-source"
-                data-testid="detail-locate-source"
-                :title="t('detail_locate_source')"
-                :aria-label="t('detail_locate_source')"
-                :disabled="locatingSource"
-                @click="locateExcerptInSource"
-              >
-                <AppIcon name="locate_fixed" size="14px" />
-              </AppIconButton>
-            </span>
             <span
               v-else-if="excerptSourceDisplay"
               class="detail-header-meta__item"
@@ -1721,7 +1710,7 @@ onBeforeUnmount(() => {
           {{ excerpt.payload.contextAfter }}…
         </p>
 
-        <!-- 复制 + 关闭：正文下居左纯 icon -->
+        <!-- 复制 + 回到原文位置 + 关闭：正文下居左纯 icon 同行 -->
         <div class="detail-excerpt-copy-row">
           <AppIconButton
             type="button"
@@ -1733,6 +1722,18 @@ onBeforeUnmount(() => {
             <AppMicroConfirm channel="detail:copy-original" size="18px">
               <AppIcon name="content_copy" size="18px" />
             </AppMicroConfirm>
+          </AppIconButton>
+          <AppIconButton
+            v-if="showOpenSource"
+            type="button"
+            class="detail-locate-source"
+            data-testid="detail-locate-source"
+            :title="t('detail_locate_source')"
+            :aria-label="t('detail_locate_source')"
+            :disabled="locatingSource"
+            @click="locateExcerptInSource"
+          >
+            <AppIcon name="locate_fixed" size="18px" />
           </AppIconButton>
           <AppIconButton
             type="button"
@@ -1768,23 +1769,6 @@ onBeforeUnmount(() => {
         </div>
 
         <p v-if="errorMessage" class="detail-inline-error" role="alert">{{ errorMessage }}</p>
-
-        <!-- 无原文链不占底栏；来源亦在页头二级行链接呈现 -->
-        <div v-if="showOpenSource" class="detail-actions">
-          <div class="detail-actions-primary">
-            <AppButton
-              :href="excerpt.payload.sourceUrl"
-              target="_blank"
-              rel="noopener noreferrer"
-              :title="t('detail_open_source')"
-              :aria-label="t('detail_open_source')"
-              variant="filled"
-            >
-              <AppIcon name="open_in_new" size="18px" />
-              {{ t('detail_open_source') }}
-            </AppButton>
-          </div>
-        </div>
       </article>
 
       <DetailShredderRitual
@@ -2019,27 +2003,6 @@ onBeforeUnmount(() => {
   content: '·';
 }
 
-.detail-header-meta__source {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3xs);
-  overflow: visible;
-}
-
-.detail-header-meta__source .detail-header-meta__link {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.detail-locate-source {
-  flex-shrink: 0;
-  width: 24px;
-  height: 24px;
-  min-width: 24px;
-  min-height: 24px;
-}
-
 .detail-header-meta__link {
   text-decoration: none;
   color: var(--asset-highlight);
@@ -2224,6 +2187,7 @@ onBeforeUnmount(() => {
 }
 
 .detail-copy,
+.detail-locate-source,
 .detail-close {
   flex-shrink: 0;
 }

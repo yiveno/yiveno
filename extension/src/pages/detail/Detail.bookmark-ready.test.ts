@@ -85,8 +85,8 @@ describe('Detail 书签 ready 契约', () => {
     expect(vue).not.toMatch(/min-height:\s*calc\(\s*100vh/)
   })
 
-  it('摘录底栏：无原文不占位；actions 不叠 margin 加大附注下空白', () => {
-    expect(vue).toMatch(/v-if="showOpenSource"[\s\S]*?class="detail-actions"/)
+  it('摘录无原文链不占定位入口；actions 不叠 margin 加大附注下空白', () => {
+    expect(vue).toMatch(/v-if="showOpenSource"[\s\S]*?class="detail-locate-source"/)
     const actions = vue.match(/\.detail-actions \{[^}]+\}/)?.[0] ?? ''
     expect(actions).toContain('margin-top: 0')
     expect(actions).not.toMatch(/margin-top:\s*var\(--space-2xs\)/)

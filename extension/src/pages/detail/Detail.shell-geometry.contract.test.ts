@@ -143,7 +143,7 @@ describe('Detail 壳几何 · CLS（detail-shell）', () => {
     expect(vue).toMatch(/v-if="excerptTags\.length > 0"[\s\S]*?class="detail-tags"/)
     expect(vue).toMatch(/v-if="excerpt\.payload\.contextBefore"/)
     expect(vue).toMatch(/v-if="excerpt\.payload\.contextAfter"/)
-    expect(vue).toMatch(/v-if="showOpenSource"[\s\S]*?class="detail-actions"/)
+    expect(vue).toMatch(/v-if="showOpenSource"[\s\S]*?class="detail-locate-source"/)
     expect(vue).toMatch(/v-if="bookmarkOpenTraceLabel"/)
     expect(vue).not.toMatch(/\.detail-bookmark-index-only\s*\{[^}]*(?:min-)?height:/)
     const bookmarkNoteSlot = extractCssBlock(vue, /\.detail-value-slot--note\s*\{[^}]+\}/)
