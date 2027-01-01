@@ -4,7 +4,8 @@
  * 铁律：
  * - 宿主控件 :hover / :focus / :active 严禁 translate / scale / rotate；
  * - 图标三层原地重叠，零布局位移（CLS = 0）；
- * - prefers-reduced-motion: reduce 零过渡直接瞬换对勾 / 红叉，散花由 JS 关闭。
+ * - 浮文纯 CSS Anchor Positioning 定位（外层 translateX(-50%) 锚按钮中线，内层管浮入动画），零 JS 量测；
+ * - prefers-reduced-motion: reduce 零过渡直接瞬换对勾 / 红叉，散花由 JS 关闭，浮文居中不变。
  */
 
 :root {
@@ -16,7 +17,7 @@
   --mc-draw-easing: var(--motion-easing-emphasized, cubic-bezier(0.16, 1, 0.3, 1));
   --mc-restore-easing: var(--motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
 
-  /* icon 上方浮现状态文案（对齐 micro-confirm.ts：上浮 6px 淡入；与 icon 间距 8px） */
+  /* 控件上方浮现状态文案（对齐 micro-confirm.ts：上浮 6px 淡入；与宿主控件间距 8px） */
   --mc-label-float: 6px;
   --mc-label-gap: 8px;
   --mc-label-enter-duration: var(--motion-duration-short, 150ms);
@@ -39,6 +40,22 @@
   width: var(--mc-icon-size, 18px);
   height: var(--mc-icon-size, 18px);
   vertical-align: middle;
+  anchor-name: --mc-label-anchor;
+  anchor-scope: --mc-label-anchor;
+}
+
+/* 按钮宿主含 .mc-stage 时由按钮热区承担锚点（中线与顶边对齐按钮，gap=8 相对按钮）；独立 slot 由 .mc-stage 自锚 */
+:is(button, [role='button'], .app-icon-button, .excerpt-card-act-btn, .recall-card-act-btn):has(
+  .mc-stage
+) {
+  anchor-name: --mc-label-anchor;
+  anchor-scope: --mc-label-anchor;
+}
+
+:is(button, [role='button'], .app-icon-button, .excerpt-card-act-btn, .recall-card-act-btn)
+  .mc-stage {
+  anchor-name: none;
+  anchor-scope: none;
 }
 
 .mc-stage--slot {
@@ -169,14 +186,31 @@
 }
 
 /*
- * 浮现文案：Teleport→body + position:fixed（left/top 由 JS 钳制）。
- * 脱离祖先 overflow/transform 裁切；近顶翻至下方（--below）；近左右缘水平钳制。
+ * 浮现文案外层：纯 CSS Anchor Positioning + translateX(-50%) 锚定按钮中线；
+ * 不做任何动画，避免与内层浮入动画抢 transform，Reduced Motion 下居中不变。
+ * 近顶由原生 position-try-fallbacks: flip-block 翻转；不做 JS 水平钳制。
  */
 .mc-float-label {
   position: fixed;
-  top: 0;
-  left: 0;
+  inset: auto;
+  bottom: calc(anchor(top) + var(--mc-label-gap));
+  left: anchor(center);
   z-index: calc(var(--z-toast, 60) + 5);
+  transform: translateX(-50%);
+  pointer-events: none;
+  user-select: none;
+  position-anchor: --mc-label-anchor;
+  position-try-fallbacks: flip-block;
+}
+
+.mc-float-label--end {
+  right: anchor(right);
+  left: auto;
+  transform: none;
+}
+
+/* 浮现文案内层：仅管视觉外观与竖直浮入/淡出动画 */
+.mc-float-label__inner {
   display: inline-flex;
   align-items: center;
   gap: var(--space-3xs);
@@ -191,54 +225,33 @@
   background: var(--surface-card);
   box-shadow: var(--shadow-card-xs);
   opacity: 0;
-
-  /* 水平由 JS left=左缘负责；transform 只做竖直浮入，避免与居中抢同一属性 */
   transform: translateY(0);
   transition:
     opacity var(--mc-label-exit-duration) var(--mc-restore-easing),
     transform var(--mc-label-exit-duration) var(--mc-restore-easing);
-  pointer-events: none;
-  user-select: none;
 }
 
 .mc-float-label__icon {
   flex-shrink: 0;
-  color: currentColor;
+  color: currentcolor;
 }
 
-.mc-float-label[data-mc-label-state='success'] {
+.mc-float-label[data-mc-label-state='success'] .mc-float-label__inner {
   border-color: color-mix(in srgb, var(--yiveno-semantic-success) 32%, var(--border));
   color: var(--yiveno-semantic-success);
   animation: mc-label-float-in var(--mc-label-enter-duration) var(--mc-draw-easing) forwards;
 }
 
-.mc-float-label[data-mc-label-state='error'] {
+.mc-float-label[data-mc-label-state='error'] .mc-float-label__inner {
   border-color: color-mix(in srgb, var(--danger) 38%, var(--border));
   color: var(--danger);
   animation: mc-label-float-in var(--mc-label-enter-duration) var(--mc-draw-easing) forwards;
-}
-
-.mc-float-label--below[data-mc-label-state='success'],
-.mc-float-label--below[data-mc-label-state='error'] {
-  animation-name: mc-label-float-in-below;
 }
 
 @keyframes mc-label-float-in {
   0% {
     opacity: 0;
     transform: translateY(var(--mc-label-float));
-  }
-
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes mc-label-float-in-below {
-  0% {
-    opacity: 0;
-    transform: translateY(calc(-1 * var(--mc-label-float)));
   }
 
   100% {
@@ -264,7 +277,7 @@
   will-change: transform, opacity;
 }
 
-/* 减动效：零过渡直接瞬换对勾 / 红叉（停留时长由 JS 保持 1.2s / 1.5s） */
+/* 减动效：零过渡直接瞬换对勾 / 红叉（停留时长由 JS 保持 1.2s / 1.5s；外层居中 transform 保持不变） */
 @media (prefers-reduced-motion: reduce) {
   .mc-stage--slot,
   .mc-layer,
@@ -288,13 +301,13 @@
     stroke-dashoffset: 0;
   }
 
-  .mc-float-label {
+  .mc-float-label__inner {
     transition: none;
     animation: none;
   }
 
-  .mc-float-label[data-mc-label-state='success'],
-  .mc-float-label[data-mc-label-state='error'] {
+  .mc-float-label[data-mc-label-state='success'] .mc-float-label__inner,
+  .mc-float-label[data-mc-label-state='error'] .mc-float-label__inner {
     opacity: 1;
     transform: translateY(0);
     animation: none;

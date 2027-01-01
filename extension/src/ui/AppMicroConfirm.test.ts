@@ -14,7 +14,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   MICRO_CONFIRM_CONFETTI_COUNT,
   MICRO_CONFIRM_ERROR_HOLD_MS,
-  MICRO_CONFIRM_LABEL_EDGE_PAD_PX,
   MICRO_CONFIRM_LABEL_EXIT_MS,
   MICRO_CONFIRM_LABEL_GAP_PX,
   MICRO_CONFIRM_SUCCESS_HOLD_MS
@@ -309,303 +308,58 @@ describe('AppMicroConfirm + useMicroConfirm 交互契约', () => {
     expect(document.querySelector('.mc-float-label')).toBeNull()
   })
 
-  it('浮现文案 Teleport→body，祖先 overflow:hidden 裁不到；近顶翻至下方', async () => {
-    const clip = document.createElement('div')
-    clip.style.cssText = 'overflow:hidden;height:36px;width:120px;position:relative;'
-    document.body.appendChild(clip)
-
+  it('2-101-3：浮文双层纯 CSS 结构（外层定位无内联 left/top，内层承载文案与浮入动画）', async () => {
     const root = document.createElement('div')
-    clip.appendChild(root)
+    document.body.appendChild(root)
     const app = createApp({
       setup() {
         return () =>
-          h(AppMicroConfirm, { channel: 'test:clip' }, () =>
-            h('span', { class: 'test-base-icon' }, 'base')
-          )
+          h('button', { type: 'button', class: 'excerpt-card-act-btn' }, [
+            h(AppMicroConfirm, { channel: 'test:css-center', size: '14px' }, () =>
+              h('span', { class: 'test-base-icon' }, 'base')
+            )
+          ])
       }
     })
     app.mount(root)
-    apps.push({ app, root: clip })
+    apps.push({ app, root })
+
+    triggerMicroConfirm('test:css-center', 'success', { label: '已复制' })
+    await nextTick()
 
     const stage = root.querySelector<HTMLElement>('.mc-stage')!
-    vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue({
-      x: 40,
-      y: 4,
-      left: 40,
-      top: 4,
-      right: 58,
-      bottom: 22,
-      width: 18,
-      height: 18,
-      toJSON: () => ({})
-    })
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 400 })
-    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 600 })
-
-    triggerMicroConfirm('test:clip', 'success', { label: '已复制' })
-    await nextTick()
-
-    const label = document.querySelector<HTMLElement>('[data-testid="mc-float-label"]')
+    const label = stage.querySelector<HTMLElement>('[data-testid="mc-float-label"]')
     expect(label).toBeTruthy()
-    expect(label!.querySelector('.mc-float-label__icon')).toBeNull()
-    expect(clip.contains(label)).toBe(false)
-    expect(label!.parentElement).toBe(document.body)
-    // jsdom 常给 0×0；mock 尺寸后 resize 触发重算，近顶应翻到下方
-    vi.spyOn(label!, 'getBoundingClientRect').mockReturnValue({
-      x: 0,
-      y: 0,
-      left: 0,
-      top: 0,
-      right: 64,
-      bottom: 22,
-      width: 64,
-      height: 22,
-      toJSON: () => ({})
+    expect(label!.style.left).toBe('')
+    expect(label!.style.top).toBe('')
+    expect(label!.classList.contains('mc-float-label--end')).toBe(false)
+    const inner = label!.querySelector<HTMLElement>('.mc-float-label__inner')
+    expect(inner).toBeTruthy()
+    expect(inner!.textContent?.trim()).toBe('已复制')
+    expect(inner!.querySelector('.mc-float-label__icon')).toBeNull()
+    expect(MICRO_CONFIRM_LABEL_GAP_PX).toBe(8)
+  })
+
+  it('label-align="end" 仅通过纯 CSS 修饰类切换右缘对齐，不写内联像素', async () => {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const app = createApp({
+      setup() {
+        return () =>
+          h(AppMicroConfirm, { channel: 'test:css-end', mode: 'slot', labelAlign: 'end' })
+      }
     })
-    window.dispatchEvent(new Event('resize'))
-    vi.advanceTimersByTime(16)
+    app.mount(root)
+    apps.push({ app, root })
+
+    triggerMicroConfirm('test:css-end', 'success', { label: '已生效' })
     await nextTick()
 
-    expect(label!.classList.contains('mc-float-label--below')).toBe(true)
-    expect(label!.style.top).toBe(`${22 + MICRO_CONFIRM_LABEL_GAP_PX}px`)
-    // 左缘 = 中点(40+9) - 半宽(32) = 17；水平不靠 translateX
-    expect(label!.style.left).toBe('17px')
-  })
-
-  it('2-101-3：Vault/Recall/Settings 三复制入口浮文中线≤1px 且上下 gap=8（含 RM）', async () => {
-    const LABEL_W = 64
-    const LABEL_H = 22
-    const entries = [
-      {
-        name: 'vault',
-        channel: 'vault:copy:geo-1',
-        buttonClass: 'excerpt-card-act-btn',
-        buttonRect: { left: 120, top: 160, width: 28, height: 28 }
-      },
-      {
-        name: 'recall',
-        channel: 'recall:copy:geo-1',
-        buttonClass: 'recall-card-act-btn',
-        buttonRect: { left: 180, top: 200, width: 26, height: 26 }
-      },
-      {
-        name: 'settings',
-        channel: 'settings:copy-instruction',
-        buttonClass: 'app-icon-button',
-        buttonRect: { left: 240, top: 140, width: 40, height: 40 }
-      }
-    ] as const
-
-    async function assertCopyGeometry(opts: {
-      entry: (typeof entries)[number]
-      side: 'above' | 'below'
-      reducedMotion: boolean
-    }): Promise<void> {
-      mockMatchMedia(opts.reducedMotion)
-      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 })
-      Object.defineProperty(window, 'innerHeight', { configurable: true, value: 700 })
-
-      const root = document.createElement('div')
-      document.body.appendChild(root)
-      const app = createApp({
-        setup() {
-          return () =>
-            h(
-              'button',
-              {
-                type: 'button',
-                class: opts.entry.buttonClass,
-                'data-testid': `copy-geo-${opts.entry.name}`
-              },
-              [
-                h(AppMicroConfirm, { channel: opts.entry.channel, size: '14px' }, () =>
-                  h('span', { class: 'test-base-icon' }, 'base')
-                )
-              ]
-            )
-        }
-      })
-      app.mount(root)
-      apps.push({ app, root })
-
-      const button = root.querySelector<HTMLElement>('button')!
-      const stage = root.querySelector<HTMLElement>('.mc-stage')!
-      const { left, top, width, height } = opts.entry.buttonRect
-      const buttonTop =
-        opts.side === 'above' ? top : Math.min(top, MICRO_CONFIRM_LABEL_GAP_PX + LABEL_H - 1)
-      const rect = {
-        x: left,
-        y: buttonTop,
-        left,
-        top: buttonTop,
-        right: left + width,
-        bottom: buttonTop + height,
-        width,
-        height,
-        toJSON: () => ({})
-      }
-      vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(rect)
-      // stage 故意偏一侧：必须锚按钮热区，不能锚 14px icon stage
-      vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue({
-        x: left + 2,
-        y: buttonTop + 2,
-        left: left + 2,
-        top: buttonTop + 2,
-        right: left + 16,
-        bottom: buttonTop + 16,
-        width: 14,
-        height: 14,
-        toJSON: () => ({})
-      })
-
-      triggerMicroConfirm(opts.entry.channel, 'success', { label: '已复制' })
-      await nextTick()
-
-      const label = document.querySelector<HTMLElement>('[data-testid="mc-float-label"]')
-      expect(label, `${opts.entry.name} 应出现浮文`).toBeTruthy()
-      Object.defineProperty(label!, 'offsetWidth', { configurable: true, value: LABEL_W })
-      Object.defineProperty(label!, 'offsetHeight', { configurable: true, value: LABEL_H })
-      vi.spyOn(label!, 'getBoundingClientRect').mockReturnValue({
-        x: 0,
-        y: 0,
-        left: 0,
-        top: 0,
-        right: LABEL_W,
-        bottom: LABEL_H,
-        width: LABEL_W,
-        height: LABEL_H,
-        toJSON: () => ({})
-      })
-      window.dispatchEvent(new Event('resize'))
-      vi.advanceTimersByTime(32)
-      await nextTick()
-
-      const labelLeft = Number.parseFloat(label!.style.left)
-      const labelTop = Number.parseFloat(label!.style.top)
-      expect(Number.isFinite(labelLeft)).toBe(true)
-      expect(Number.isFinite(labelTop)).toBe(true)
-
-      const buttonMid = left + width / 2
-      const labelMid = labelLeft + LABEL_W / 2
-      expect(
-        Math.abs(labelMid - buttonMid),
-        `${opts.entry.name}/${opts.side}/rm=${opts.reducedMotion} 中线偏差`
-      ).toBeLessThanOrEqual(1)
-
-      if (opts.side === 'above') {
-        expect(label!.classList.contains('mc-float-label--below')).toBe(false)
-        expect(buttonTop - (labelTop + LABEL_H)).toBe(MICRO_CONFIRM_LABEL_GAP_PX)
-        expect(MICRO_CONFIRM_LABEL_GAP_PX).toBe(8)
-      } else {
-        expect(label!.classList.contains('mc-float-label--below')).toBe(true)
-        expect(labelTop - (buttonTop + height)).toBe(MICRO_CONFIRM_LABEL_GAP_PX)
-      }
-
-      app.unmount()
-      root.remove()
-      apps.splice(
-        apps.findIndex(item => item.app === app),
-        1
-      )
-      resetMicroConfirmForTests()
-    }
-
-    for (const entry of entries) {
-      for (const side of ['above', 'below'] as const) {
-        for (const reducedMotion of [false, true]) {
-          await assertCopyGeometry({ entry, side, reducedMotion })
-        }
-      }
-    }
-  })
-
-  it('2-101-3 追加：靠边复制钮左/右缘 8/16/24 中线≤1（edgePad=2 居中优先）', async () => {
-    expect(MICRO_CONFIRM_LABEL_EDGE_PAD_PX).toBe(2)
-    const LABEL_W = 40
-    const LABEL_H = 22
-    const BTN_W = 28
-    const BTN_H = 28
-    const VP_W = 400
-    const channel = 'vault:copy:edge-geo'
-
-    async function assertEdgeInset(inset: 8 | 16 | 24, side: 'left' | 'right'): Promise<void> {
-      mockMatchMedia(false)
-      Object.defineProperty(window, 'innerWidth', { configurable: true, value: VP_W })
-      Object.defineProperty(window, 'innerHeight', { configurable: true, value: 700 })
-
-      const root = document.createElement('div')
-      document.body.appendChild(root)
-      const app = createApp({
-        setup() {
-          return () =>
-            h(
-              'button',
-              { type: 'button', class: 'excerpt-card-act-btn', 'data-testid': 'copy-edge-geo' },
-              [
-                h(AppMicroConfirm, { channel, size: '14px' }, () =>
-                  h('span', { class: 'test-base-icon' }, 'base')
-                )
-              ]
-            )
-        }
-      })
-      app.mount(root)
-      apps.push({ app, root })
-
-      const button = root.querySelector<HTMLElement>('button')!
-      const left = side === 'left' ? inset : VP_W - inset - BTN_W
-      const top = 160
-      vi.spyOn(button, 'getBoundingClientRect').mockReturnValue({
-        x: left,
-        y: top,
-        left,
-        top,
-        right: left + BTN_W,
-        bottom: top + BTN_H,
-        width: BTN_W,
-        height: BTN_H,
-        toJSON: () => ({})
-      })
-
-      triggerMicroConfirm(channel, 'success', { label: '已复制' })
-      await nextTick()
-      const label = document.querySelector<HTMLElement>('[data-testid="mc-float-label"]')
-      expect(label).toBeTruthy()
-      Object.defineProperty(label!, 'offsetWidth', { configurable: true, value: LABEL_W })
-      Object.defineProperty(label!, 'offsetHeight', { configurable: true, value: LABEL_H })
-      vi.spyOn(label!, 'getBoundingClientRect').mockReturnValue({
-        x: 0,
-        y: 0,
-        left: 0,
-        top: 0,
-        right: LABEL_W,
-        bottom: LABEL_H,
-        width: LABEL_W,
-        height: LABEL_H,
-        toJSON: () => ({})
-      })
-      window.dispatchEvent(new Event('resize'))
-      vi.advanceTimersByTime(32)
-      await nextTick()
-
-      const labelLeft = Number.parseFloat(label!.style.left)
-      const labelMid = labelLeft + LABEL_W / 2
-      const buttonMid = left + BTN_W / 2
-      expect(Math.abs(labelMid - buttonMid), `${side} inset=${inset}`).toBeLessThanOrEqual(1)
-
-      app.unmount()
-      root.remove()
-      apps.splice(
-        apps.findIndex(item => item.app === app),
-        1
-      )
-      resetMicroConfirmForTests()
-    }
-
-    for (const inset of [8, 16, 24] as const) {
-      await assertEdgeInset(inset, 'left')
-      await assertEdgeInset(inset, 'right')
-    }
+    const label = root.querySelector<HTMLElement>('[data-testid="mc-float-label"]')
+    expect(label).toBeTruthy()
+    expect(label!.classList.contains('mc-float-label--end')).toBe(true)
+    expect(label!.style.left).toBe('')
+    expect(label!.style.top).toBe('')
   })
 })
 
@@ -626,7 +380,7 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
     }
   })
 
-  it('浮现文案 fixed 顶层正上方居中、可传 labelIcon、与 stage 间距 8px', () => {
+  it('2-101-3 铁律：浮现文案纯 CSS Anchor + 外层 translateX(-50%) + 内层浮入动画，零 JS 量测/定位', () => {
     const css = readFileSync(resolve(EXTENSION_SRC, 'ui/micro-confirm.css'), 'utf8')
     const vue = readFileSync(resolve(EXTENSION_SRC, 'ui/AppMicroConfirm.vue'), 'utf8')
     const core = readFileSync(resolve(EXTENSION_SRC, 'core/feedback/micro-confirm.ts'), 'utf8')
@@ -634,22 +388,47 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
     expect(css).toContain('--mc-label-float: 6px;')
     expect(css).toContain('--mc-label-gap: 8px;')
     expect(core).toMatch(/MICRO_CONFIRM_LABEL_GAP_PX\s*=\s*8/)
-    expect(core).toMatch(/MICRO_CONFIRM_LABEL_EDGE_PAD_PX\s*=\s*2/)
-    expect(vue).toContain('MICRO_CONFIRM_LABEL_GAP_PX')
-    expect(vue).toContain('MICRO_CONFIRM_LABEL_EDGE_PAD_PX')
+    expect(core).not.toContain('resolveMicroConfirmLabelPlacement')
+    expect(core).not.toContain('MICRO_CONFIRM_LABEL_EDGE_PAD_PX')
+
+    // CSS 外层：Anchor Positioning + translateX(-50%) 居中，不做动画
+    expect(css).toMatch(/anchor-name:\s*--mc-label-anchor/)
+    expect(css).toMatch(/anchor-scope:\s*--mc-label-anchor/)
     expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?position:\s*fixed/)
-    expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?transform:\s*translateY\(0\)/)
-    expect(css).not.toMatch(/\.mc-float-label\s*\{[\s\S]*?translate\(-50%/)
-    expect(css).toContain('mc-label-float-in')
-    expect(css).not.toContain('mc-label-float-in-center')
+    expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?position-anchor:\s*--mc-label-anchor/)
+    expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?left:\s*anchor\(center\)/)
+    expect(css).toMatch(
+      /\.mc-float-label\s*\{[\s\S]*?bottom:\s*calc\(anchor\(top\)\s*\+\s*var\(--mc-label-gap\)\)/
+    )
+    expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?transform:\s*translateX\(-50%\)/)
     expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?pointer-events:\s*none/)
-    expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?white-space:\s*nowrap/)
-    expect(css).toMatch(/\.mc-float-label\[data-mc-label-state='error'\][\s\S]*?var\(--danger\)/)
-    expect(vue).toMatch(/<Teleport\s+to="body">/)
-    expect(vue).toContain('resolveMicroConfirmLabelPlacement')
-    expect(vue).toContain('resolvePlacementHost')
-    expect(vue).toContain('mc-float-label--below')
-    expect(vue).not.toContain('mc-float-label--end')
+
+    // CSS 内层：视觉外观 + 浮入动画，与外层 translateX(-50%) 彻底解耦
+    expect(css).toMatch(/\.mc-float-label__inner\s*\{[\s\S]*?white-space:\s*nowrap/)
+    expect(css).toMatch(/\.mc-float-label__inner\s*\{[\s\S]*?transform:\s*translateY\(0\)/)
+    expect(css).toMatch(
+      /\.mc-float-label\[data-mc-label-state='error'\]\s+\.mc-float-label__inner[\s\S]*?var\(--danger\)/
+    )
+    expect(css).toContain('mc-label-float-in')
+    expect(css).not.toContain('mc-float-label--below')
+    expect(css).not.toContain('mc-label-float-in-below')
+
+    // Reduced Motion 只停内层动画，不得清除外层 .mc-float-label 的 translateX(-50%)
+    const rmBlock = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'))
+    expect(rmBlock).toContain('.mc-float-label__inner')
+    expect(rmBlock).not.toMatch(/\.mc-float-label\s*\{/)
+
+    // AppMicroConfirm.vue 零 JS 量测/定位/scroll/resize/Teleport
+    expect(vue).not.toMatch(/<Teleport/)
+    expect(vue).not.toContain('getBoundingClientRect')
+    expect(vue).not.toContain('offsetWidth')
+    expect(vue).not.toContain('offsetHeight')
+    expect(vue).not.toContain('resolveMicroConfirmLabelPlacement')
+    expect(vue).not.toContain('resolvePlacementHost')
+    expect(vue).not.toContain('requestAnimationFrame')
+    expect(vue).not.toContain('addEventListener')
+    expect(vue).toContain('mc-float-label__inner')
+    expect(vue).toContain('mc-float-label--end')
     expect(vue).toContain('resolvedLabelIcon')
     expect(vue).toContain('mc-float-label__icon')
     expect(hook).toContain('labelIcon?: AppIconName')

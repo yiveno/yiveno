@@ -21,80 +21,14 @@ export const MICRO_CONFIRM_RESTORE_MS = 150 as const
 export const MICRO_CONFIRM_SUCCESS_HOLD_MS = 1200 as const
 export const MICRO_CONFIRM_ERROR_HOLD_MS = 1500 as const
 
-/** 上浮状态文案参数（Teleport→body 的 fixed 浮层；不写死业务文案，由调用方传 label） */
+/** 上浮状态文案参数（纯 CSS Anchor Positioning 定位；不写死业务文案，由调用方传 label） */
 export const MICRO_CONFIRM_LABEL_FLOAT_PX = 6 as const
-/** icon 与浮文间距（正上方留空以免遮挡原控件；CSS --mc-label-gap 须同值） */
+/** 宿主控件与浮文间距（正上方留空以免遮挡原控件；CSS --mc-label-gap 须同值） */
 export const MICRO_CONFIRM_LABEL_GAP_PX = 8 as const
 export const MICRO_CONFIRM_LABEL_ENTER_MS = 150 as const
 export const MICRO_CONFIRM_LABEL_EXIT_MS = 150 as const
-/**
- * 视口边缘安全距（近顶翻边 / 左右钳制）。
- * 居中优先：浮文可探入边距；仅左缘/右缘真出视口（越此 pad）才钳。
- * 过大 pad（曾 8）会在靠边复制钮上把居中左缘顶成与按钮左对齐。
- */
-export const MICRO_CONFIRM_LABEL_EDGE_PAD_PX = 2 as const
 
 export type MicroConfirmLabelAlign = 'center' | 'end'
-
-export type MicroConfirmLabelPlacementInput = {
-  stage: { left: number; top: number; right: number; bottom: number; width: number }
-  labelSize: { width: number; height: number }
-  viewport: { width: number; height: number }
-  align: MicroConfirmLabelAlign
-  gapPx?: number
-  edgePadPx?: number
-}
-
-export type MicroConfirmLabelPlacement = {
-  side: 'above' | 'below'
-  /**
-   * CSS `left` = 浮层**左缘**（水平不再靠 translateX；动画只动 translateY）：
-   * - center → 相对控件水平中点居中后钳制
-   * - end → 右缘对齐控件右缘后钳制
-   */
-  left: number
-  top: number
-}
-
-/**
- * 计算浮现文案 fixed 坐标：
- * - 默认贴控件正上方居中；近顶不够高则翻到下方；
- * - 水平直接算左缘；居中优先，仅真出视口才按 edgePad 钳（避免「中点锚 + translateX」与动画抢位，亦避免安全距吃掉居中）。
- */
-export function resolveMicroConfirmLabelPlacement(
-  input: MicroConfirmLabelPlacementInput
-): MicroConfirmLabelPlacement {
-  const gapPx = input.gapPx ?? MICRO_CONFIRM_LABEL_GAP_PX
-  const edgePadPx = input.edgePadPx ?? MICRO_CONFIRM_LABEL_EDGE_PAD_PX
-  const { stage, labelSize, viewport, align } = input
-
-  const needAbove = labelSize.height + gapPx + edgePadPx
-  const side: 'above' | 'below' = stage.top >= needAbove ? 'above' : 'below'
-  const unclampedTop =
-    side === 'above' ? stage.top - gapPx - labelSize.height : stage.bottom + gapPx
-  const maxTop = Math.max(edgePadPx, viewport.height - edgePadPx - labelSize.height)
-  const top = Math.min(Math.max(unclampedTop, edgePadPx), maxTop)
-
-  const minLeft = edgePadPx
-  const maxLeft = Math.max(minLeft, viewport.width - edgePadPx - labelSize.width)
-
-  if (align === 'end') {
-    const preferred = stage.right - labelSize.width
-    return {
-      side,
-      left: Math.min(Math.max(preferred, minLeft), maxLeft),
-      top
-    }
-  }
-
-  const mid = stage.left + stage.width / 2
-  const preferred = mid - labelSize.width / 2
-  return {
-    side,
-    left: Math.min(Math.max(preferred, minLeft), maxLeft),
-    top
-  }
-}
 
 /** 散花粒子参数（严格对齐 preview.html 定版：12 粒 · 4px · 600ms · 360° 四周散开） */
 export const MICRO_CONFIRM_CONFETTI_COUNT = 12 as const

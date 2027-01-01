@@ -18,7 +18,6 @@ import {
   MICRO_CONFIRM_CROSS_STROKE_MS,
   MICRO_CONFIRM_DRAW_MS,
   MICRO_CONFIRM_ERROR_HOLD_MS,
-  MICRO_CONFIRM_LABEL_EDGE_PAD_PX,
   MICRO_CONFIRM_LABEL_ENTER_MS,
   MICRO_CONFIRM_LABEL_EXIT_MS,
   MICRO_CONFIRM_LABEL_FLOAT_PX,
@@ -27,7 +26,6 @@ import {
   MICRO_CONFIRM_RESTORE_MS,
   MICRO_CONFIRM_SUCCESS_HOLD_MS,
   resolveMicroConfirmBehavior,
-  resolveMicroConfirmLabelPlacement,
   resolveSaveCelebrationKind
 } from '@/core/feedback/micro-confirm'
 
@@ -42,7 +40,6 @@ describe('micro-confirm 定版参数契约（对齐 artifacts/micro-confirm/prev
     expect(MICRO_CONFIRM_ERROR_HOLD_MS).toBe(1500)
     expect(MICRO_CONFIRM_LABEL_FLOAT_PX).toBe(6)
     expect(MICRO_CONFIRM_LABEL_GAP_PX).toBe(8)
-    expect(MICRO_CONFIRM_LABEL_EDGE_PAD_PX).toBe(2)
     expect(MICRO_CONFIRM_LABEL_ENTER_MS).toBe(150)
     expect(MICRO_CONFIRM_LABEL_EXIT_MS).toBe(150)
   })
@@ -97,110 +94,6 @@ describe('resolveMicroConfirmBehavior', () => {
       shouldBurstConfetti: false,
       instantSwap: false
     })
-  })
-})
-
-describe('resolveMicroConfirmLabelPlacement', () => {
-  const labelSize = { width: 64, height: 22 }
-  const viewport = { width: 400, height: 600 }
-
-  it('空间足够时贴 icon 正上方；left=左缘使中线对齐控件中点', () => {
-    const placement = resolveMicroConfirmLabelPlacement({
-      stage: { left: 100, top: 120, right: 118, bottom: 138, width: 18 },
-      labelSize,
-      viewport,
-      align: 'center'
-    })
-    expect(placement.side).toBe('above')
-    expect(placement.top).toBe(120 - MICRO_CONFIRM_LABEL_GAP_PX - 22)
-    // mid=109；左缘=109-32
-    expect(placement.left).toBe(100 + 9 - 32)
-  })
-
-  it('近顶边翻到 icon 下方', () => {
-    const placement = resolveMicroConfirmLabelPlacement({
-      stage: { left: 100, top: 10, right: 118, bottom: 28, width: 18 },
-      labelSize,
-      viewport,
-      align: 'center'
-    })
-    expect(placement.side).toBe('below')
-    expect(placement.top).toBe(28 + MICRO_CONFIRM_LABEL_GAP_PX)
-  })
-
-  it('近左右缘：仅真出视口才钳；end 右缘对齐后再钳', () => {
-    // preferred=-22 真出左视口 → 钳到 edgePad(2)
-    const nearLeft = resolveMicroConfirmLabelPlacement({
-      stage: { left: 2, top: 120, right: 20, bottom: 138, width: 18 },
-      labelSize,
-      viewport,
-      align: 'center'
-    })
-    expect(nearLeft.left).toBe(MICRO_CONFIRM_LABEL_EDGE_PAD_PX)
-
-    const nearRight = resolveMicroConfirmLabelPlacement({
-      stage: { left: 380, top: 120, right: 398, bottom: 138, width: 18 },
-      labelSize,
-      viewport,
-      align: 'end'
-    })
-    // preferred=398-64=334；maxLeft=400-2-64=334 → 贴边不额外内缩
-    expect(nearRight.left).toBe(400 - MICRO_CONFIRM_LABEL_EDGE_PAD_PX - 64)
-    expect(nearRight.left + 64).toBe(400 - MICRO_CONFIRM_LABEL_EDGE_PAD_PX)
-  })
-
-  it('2-101-3 追加：靠边 8/16/24（左右对称）居中优先，中线偏差≤1；旧 pad=8 会吃居中', () => {
-    const btnW = 28
-    const edgeLabel = { width: 40, height: 22 }
-    const vp = { width: 400, height: 600 }
-
-    // 根因复现：left=8 + 旧 pad=8 → 浮文左缘被顶回 8，与按钮左对齐，中线偏 6
-    const regress = resolveMicroConfirmLabelPlacement({
-      stage: { left: 8, top: 120, right: 8 + btnW, bottom: 148, width: btnW },
-      labelSize: edgeLabel,
-      viewport: vp,
-      align: 'center',
-      edgePadPx: 8
-    })
-    expect(regress.left).toBe(8)
-    expect(Math.abs(regress.left + edgeLabel.width / 2 - (8 + btnW / 2))).toBeGreaterThan(1)
-
-    for (const inset of [8, 16, 24] as const) {
-      const leftStage = {
-        left: inset,
-        top: 120,
-        right: inset + btnW,
-        bottom: 148,
-        width: btnW
-      }
-      const leftPlace = resolveMicroConfirmLabelPlacement({
-        stage: leftStage,
-        labelSize: edgeLabel,
-        viewport: vp,
-        align: 'center'
-      })
-      const leftMid = leftPlace.left + edgeLabel.width / 2
-      const btnMid = inset + btnW / 2
-      expect(Math.abs(leftMid - btnMid), `左缘 inset=${inset}`).toBeLessThanOrEqual(1)
-
-      const rightInsetLeft = vp.width - inset - btnW
-      const rightStage = {
-        left: rightInsetLeft,
-        top: 120,
-        right: rightInsetLeft + btnW,
-        bottom: 148,
-        width: btnW
-      }
-      const rightPlace = resolveMicroConfirmLabelPlacement({
-        stage: rightStage,
-        labelSize: edgeLabel,
-        viewport: vp,
-        align: 'center'
-      })
-      const rightMid = rightPlace.left + edgeLabel.width / 2
-      const rightBtnMid = rightInsetLeft + btnW / 2
-      expect(Math.abs(rightMid - rightBtnMid), `右缘 inset=${inset}`).toBeLessThanOrEqual(1)
-    }
   })
 })
 
