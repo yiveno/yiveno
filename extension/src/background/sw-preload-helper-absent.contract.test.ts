@@ -82,8 +82,8 @@ describe('SW 产物：preload-helper 缺席契约', () => {
 
   it('dist/background.js 静态闭包无 preload-helper / __vitePreload / 运行时 import(', () => {
     if (!existsSync(join(DIST_ROOT, 'background.js'))) {
-      // watch 未产出时跳过产物断言；源断言仍强制
-      expect(existsSync(join(DIST_ROOT, 'background.js'))).toBe(true)
+      // quality-check 不 build dist：产物断言 skip；源断言仍强制。
+      // 有 dist 时本用例强制；CI 由 build-test Verify dist + 下方显式 vitest 兜底。
       return
     }
     const graph = bfsStaticImportGraph('background.js')

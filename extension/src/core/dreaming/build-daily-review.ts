@@ -3,6 +3,7 @@
  * 无 IDB / chrome / 网络 / LLM；分组、排序、关系句、推荐理由均由规则产出。
  */
 
+import { mapGetOrInsertComputed } from '@/core/common/map-get-or-insert-computed'
 import {
   hasMemoryNoteSourceCitation,
   type MemoryNoteRecord
@@ -486,7 +487,7 @@ function pickStale(
     if (!staleSourceIds.has(note.sourceMemoryItemId)) {
       continue
     }
-    notesBySource.getOrInsertComputed(note.sourceMemoryItemId, () => []).push(note)
+    mapGetOrInsertComputed(notesBySource, note.sourceMemoryItemId, () => []).push(note)
   }
   if (notesBySource.size === 0) {
     return null

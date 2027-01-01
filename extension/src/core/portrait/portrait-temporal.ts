@@ -7,6 +7,7 @@
  * 矛盾新证据给旧推断标 validTo 失效（与 contested 有争议区分）。
  */
 
+import { mapGetOrInsertComputed } from '@/core/common/map-get-or-insert-computed'
 import { EXCLUSIVE_CONDITION_SLOTS, type ConditionSlot } from '@/core/recall/condition-credibility'
 import {
   fillPortraitFactTemporalFields,
@@ -242,7 +243,7 @@ export function applyExclusiveSlotContradictionInvalidation(
     if (!isPortraitFactTemporallyActive(fact, nowMs)) {
       continue
     }
-    bySlot.getOrInsertComputed(fact.slot, () => []).push(fact)
+    mapGetOrInsertComputed(bySlot, fact.slot, () => []).push(fact)
   }
 
   const updates = new Map<string, PortraitFactRecord>()

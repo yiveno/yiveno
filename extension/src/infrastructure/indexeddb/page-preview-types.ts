@@ -109,12 +109,22 @@ export const PAGE_PREVIEW_JPEG_QUALITY = 0.5
  * ArrayBuffer → data URL（base64）。
  * 扩展消息通道 JSON 序列化，Blob/ArrayBuffer 到不了面板；须编成字符串再回传。
  * 空 bytes（byteLength 0）返回空字符串。
+ * 分块 String.fromCharCode：单次 apply 有参数上限（块大小 0x8000）。
+ * 不依赖 Uint8Array.toBase64（CI vitest/Node 可能无该 API）。
  */
 export function bytesToDataUrl(bytes: ArrayBuffer, mimeType: string): string {
   if (bytes.byteLength === 0) {
     return ''
   }
-  return `data:${mimeType};base64,${new Uint8Array(bytes).toBase64()}`
+  const CHUNK = 0x8000
+  const view = new Uint8Array(bytes)
+  let binary = ''
+  for (let offset = 0; offset < view.length; offset += CHUNK) {
+    const end = Math.min(offset + CHUNK, view.length)
+    const chunk = view.subarray(offset, end)
+    binary += String.fromCharCode.apply(null, chunk as unknown as number[])
+  }
+  return `data:${mimeType};base64,${btoa(binary)}`
 }
 
 /**

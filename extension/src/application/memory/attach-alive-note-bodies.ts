@@ -2,6 +2,7 @@
  * Recall / 倒排：把全部存活时间轴正文挂到 MemoryItem（WeakMap 覆盖，不改 clues.note 投影）。
  */
 
+import { mapGetOrInsertComputed } from '@/core/common/map-get-or-insert-computed'
 import { withAliveNoteBodies, type AliveNoteBody } from '@/core/memory/alive-note-bodies-override'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { isNoteEntryAlive } from '@/core/memory/note-entry'
@@ -24,11 +25,11 @@ export async function loadAliveNoteBodiesMaps(ownerId: string): Promise<AliveNot
     if (!body) continue
     const entry: AliveNoteBody = { body, createdAt: row.createdAt }
     if (row.anchorKind === 'memory_item' && row.memoryItemId) {
-      byMemoryItemId.getOrInsertComputed(row.memoryItemId, () => []).push(entry)
+      mapGetOrInsertComputed(byMemoryItemId, row.memoryItemId, () => []).push(entry)
       continue
     }
     if (row.anchorKind === 'bookmark_url' && row.urlKey) {
-      byUrlKey.getOrInsertComputed(row.urlKey, () => []).push(entry)
+      mapGetOrInsertComputed(byUrlKey, row.urlKey, () => []).push(entry)
     }
   }
   return { byMemoryItemId, byUrlKey }

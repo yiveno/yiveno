@@ -380,7 +380,14 @@ export async function captureVisibleTabRegionJpeg(input: {
 }
 
 async function blobToDataUrl(blob: Blob): Promise<string> {
-  // happy-dom 尚无 Blob.bytes；用 arrayBuffer + Uint8Array.toBase64（Chrome 140 / Node 22+）
-  const bytes = new Uint8Array(await blob.arrayBuffer())
-  return `data:${blob.type || 'image/jpeg'};base64,${bytes.toBase64()}`
+  // happy-dom 尚无 Blob.bytes；手写 base64，不依赖 Uint8Array.toBase64（CI vitest/Node 可能无）
+  const buffer = await blob.arrayBuffer()
+  const CHUNK = 0x8000
+  const view = new Uint8Array(buffer)
+  let binary = ''
+  for (let offset = 0; offset < view.length; offset += CHUNK) {
+    const end = Math.min(offset + CHUNK, view.length)
+    binary += String.fromCharCode.apply(null, view.subarray(offset, end) as unknown as number[])
+  }
+  return `data:${blob.type || 'image/jpeg'};base64,${btoa(binary)}`
 }

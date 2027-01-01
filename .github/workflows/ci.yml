@@ -131,7 +131,7 @@ jobs:
           test -f dist-prod/manifest.json || { echo "dist-prod/manifest.json missing"; exit 1; }
           test -f dist-prod/background.js || { echo "dist-prod/background.js missing"; exit 1; }
 
-      # Batch E/E2 闭包契约：CI 有 dist 必须跑；本地无 dist 仍 skip（见测试内 YIVENO_REQUIRE_DIST）
+      # Batch E/E2 + SW preload 闭包：CI 有 dist 必须跑；本地无 dist 仍 skip（见测试内 YIVENO_REQUIRE_DIST）
       - name: Batch E/E2 dist contracts
         working-directory: extension
         env:
@@ -139,7 +139,8 @@ jobs:
         run: |
           bunx vitest run \
             src/tests/batch-e-dist-bundle.contract.test.ts \
-            src/tests/batch-e2-sidepanel-closure.contract.test.ts
+            src/tests/batch-e2-sidepanel-closure.contract.test.ts \
+            src/background/sw-preload-helper-absent.contract.test.ts
 
       # prod-strip：须有 dist-prod；YIVENO_REQUIRE_DIST_PROD=1 禁 skipIf 假绿
       - name: Prod-strip dist-prod contracts

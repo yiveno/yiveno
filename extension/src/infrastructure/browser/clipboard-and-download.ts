@@ -64,7 +64,12 @@ export function downloadBinaryFile(input: {
   })
 }
 
-/** base64 → Uint8Array（扩展页解码 SW 回传的 zip）。 */
+/** base64 → Uint8Array（扩展页解码 SW 回传的 zip）。不依赖 Uint8Array.fromBase64。 */
 export function base64ToUint8Array(base64: string): Uint8Array {
-  return Uint8Array.fromBase64(base64)
+  const binary = atob(base64)
+  const out = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i += 1) {
+    out[i] = binary.charCodeAt(i)
+  }
+  return out
 }

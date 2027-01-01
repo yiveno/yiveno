@@ -50,8 +50,15 @@ function assertExportErrorCode(error: unknown): DetailExportError['errorCode'] {
   return 'DETAIL_EXPORT_OPERATION_FAILED'
 }
 
+/** 不依赖 Uint8Array.toBase64（CI vitest/Node 可能无该 API）。 */
 function bytesToBase64(bytes: Uint8Array): string {
-  return bytes.toBase64()
+  let binary = ''
+  const chunk = 0x8000
+  for (let i = 0; i < bytes.length; i += chunk) {
+    const slice = bytes.subarray(i, i + chunk)
+    binary += String.fromCharCode(...slice)
+  }
+  return btoa(binary)
 }
 
 function clonePackWithExcerptText(

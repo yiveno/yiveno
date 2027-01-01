@@ -1,5 +1,6 @@
 import { invalidateChromeBookmarkRepairCompletion } from '@/application/capture/chrome-bookmark-repair-session-gate'
 import { isCodedError } from '@/core/common/coded-error'
+import { mapGetOrInsertComputed } from '@/core/common/map-get-or-insert-computed'
 import {
   CHROME_BOOKMARK_IMPORT_STORAGE_KEY,
   ChromeBookmarkImportStateSchema,
@@ -105,7 +106,7 @@ async function sweepDuplicateLiveChromeBookmarkRows(): Promise<number> {
     if (!chromeId) {
       continue
     }
-    groups.getOrInsertComputed(chromeId, () => []).push(item)
+    mapGetOrInsertComputed(groups, chromeId, () => []).push(item)
   }
 
   const idsToDelete: string[] = []
