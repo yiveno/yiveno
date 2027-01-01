@@ -32,8 +32,11 @@ describe('Settings 称呼编辑不抢草稿契约', () => {
     )
     expect(lifecycle).toContain('watchPreferredNameStorage')
     expect(lifecycle).toMatch(/preferredNameEditing\.value\s*\|\|\s*savingPreferredName\.value/)
-    // 失败：不回滚草稿、不退出编辑；原因贴钮旁 + micro confirm（非静默 toast）
+    // 失败：不回滚草稿、不退出编辑；原地红边+浮文显因（非 toast / 非 error micro confirm）
     expect(account).not.toMatch(/preferredName\.value\s*=\s*previous/)
-    expect(account).toContain("triggerMicroConfirm('settings:rename-preferred-name-save', 'error'")
+    expect(account).toContain('preferredNameError.value = tAccountSyncError(response.errorCode)')
+    expect(account).not.toContain(
+      "triggerMicroConfirm('settings:rename-preferred-name-save', 'error'"
+    )
   })
 })

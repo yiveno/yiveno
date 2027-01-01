@@ -760,6 +760,7 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
       }
     }
     expect(slotFiles.sort()).toEqual([
+      'pages/detail/Detail.vue',
       'pages/detail/DetailNoteFormModal.vue',
       'pages/detail/DetailNoteTimeline.vue',
       'pages/settings/SettingsSectionPanels.vue',
