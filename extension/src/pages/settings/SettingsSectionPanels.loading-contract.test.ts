@@ -197,6 +197,7 @@ function basePage(overrides: Record<string, unknown> = {}) {
     loadAccountDevices: vi.fn(),
     startRenameAccountDevice: vi.fn(),
     cancelRenameAccountDevice: vi.fn(),
+    onAccountDeviceRenameDraftInput: vi.fn(),
     saveRenameAccountDevice: vi.fn(),
     openRevokeDeviceDialog: vi.fn(),
     revokeDeviceError: refOf(''),

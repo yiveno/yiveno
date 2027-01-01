@@ -65,6 +65,7 @@ export type UseSettingsPageAccountApi = {
   loadAccountDevices: () => Promise<void>
   startRenameAccountDevice: (device: AccountDeviceListItem) => void
   cancelRenameAccountDevice: () => void
+  onAccountDeviceRenameDraftInput: (value: string) => void
   preferredNameEditable: ComputedRef<boolean>
   loadPreferredName: () => Promise<void>
   startEditPreferredName: () => void
@@ -168,6 +169,14 @@ export function useSettingsPageAccount(
     accountDeviceRenameError.value = ''
   }
 
+  /** 设备名草稿输入：硬挡 64 字上限；改稿即清失败态。 */
+  function onAccountDeviceRenameDraftInput(value: string): void {
+    accountDeviceRenameDraft.value = value.length > 64 ? value.slice(0, 64) : value
+    if (accountDeviceRenameError.value) {
+      accountDeviceRenameError.value = ''
+    }
+  }
+
   /** 有登录会话（含匿名试用）才可编辑称呼；未登录不假装已同步。 */
   const preferredNameEditable = computed(() => signedIn.value)
 
@@ -215,7 +224,7 @@ export function useSettingsPageAccount(
 
   /**
    * 保存称呼（空/纯空白 = 清空）。
-   * pending 防重复；失败保留编辑态与草稿、行内显因、保存钮切重试；红叉不双报 toast。
+   * pending 防重复；失败保留编辑态与草稿、原地红边+浮文显因；禁 toast 双报。
    */
   async function savePreferredName(): Promise<void> {
     if (!preferredNameEditable.value || savingPreferredName.value) {
@@ -233,15 +242,8 @@ export function useSettingsPageAccount(
     try {
       const response = await updatePreferredName({ preferredName: draft })
       if (!response.ok) {
-        // 失败：不回滚草稿、不退出编辑；原因贴保存钮旁；红叉单报
+        // 失败：不回滚草稿、不退出编辑；原地红边+浮文显因，禁 toast 双报
         preferredNameError.value = tAccountSyncError(response.errorCode)
-        void nextTick(() => {
-          triggerMicroConfirm('settings:rename-preferred-name-save', 'error', {
-            label: t('micro_confirm_save_failed'),
-            labelIcon: 'circle_alert',
-            announce: preferredNameError.value
-          })
-        })
         return
       }
       preferredName.value = response.preferredName
@@ -257,29 +259,25 @@ export function useSettingsPageAccount(
       })
     } catch {
       preferredNameError.value = t('settings_error_update')
-      void nextTick(() => {
-        triggerMicroConfirm('settings:rename-preferred-name-save', 'error', {
-          label: t('micro_confirm_save_failed'),
-          labelIcon: 'circle_alert',
-          announce: preferredNameError.value
-        })
-      })
     } finally {
       savingPreferredName.value = false
     }
   }
 
-  /**
-   * 失焦：显式保存/取消钮已接线，失焦不再自动保存，
-   * 避免点取消时 blur 抢先提交、失败态被冲掉。
-   */
+  /** 失焦自动保存（内联编辑标准）。 */
   function onPreferredNameBlur(): void {
-    // 有意留空：编辑态只认 Enter / 保存钮 / Esc / 取消钮
+    if (!preferredNameEditing.value || savingPreferredName.value) {
+      return
+    }
+    void savePreferredName()
   }
 
-  /** 回车保存；Esc 取消。 */
+  /** 回车保存（IME 守卫）；Esc 取消。 */
   function onPreferredNameKeydown(event: KeyboardEvent): void {
     if (event.key === 'Enter') {
+      if (event.isComposing || event.keyCode === 229) {
+        return
+      }
       event.preventDefault()
       void savePreferredName()
       return
@@ -302,14 +300,14 @@ export function useSettingsPageAccount(
   async function saveRenameAccountDevice(): Promise<void> {
     const deviceId = accountDeviceRenameId.value
     if (!deviceId || accountDevicesBusyId.value) return
+    const currentDevice = accountDevices.value.find(d => d.deviceId === deviceId)
     const name = accountDeviceRenameDraft.value.trim()
+    if (currentDevice && name === currentDevice.name.trim()) {
+      cancelRenameAccountDevice()
+      return
+    }
     if (!name || name.length > 64) {
       accountDeviceRenameError.value = t('settings_account_devices_name_invalid')
-      triggerMicroConfirm(`settings:rename-device-save:${deviceId}`, 'error', {
-        label: t('micro_confirm_save_failed'),
-        labelIcon: 'circle_alert',
-        announce: accountDeviceRenameError.value
-      })
       return
     }
     accountDevicesBusyId.value = deviceId
@@ -321,11 +319,6 @@ export function useSettingsPageAccount(
           response.error === 'invalid_name'
             ? t('settings_account_devices_name_invalid')
             : formatAccountDevicesError(response)
-        triggerMicroConfirm(`settings:rename-device-save:${deviceId}`, 'error', {
-          label: t('micro_confirm_save_failed'),
-          labelIcon: 'circle_alert',
-          announce: accountDeviceRenameError.value
-        })
         return
       }
       accountDevices.value = accountDevices.value.map(d =>
@@ -343,11 +336,6 @@ export function useSettingsPageAccount(
       accountDeviceRenameError.value = formatAccountDevicesError({
         errorCode: 'ACCOUNT_DEVICES_FAILED',
         error: 'offline'
-      })
-      triggerMicroConfirm(`settings:rename-device-save:${deviceId}`, 'error', {
-        label: t('micro_confirm_save_failed'),
-        labelIcon: 'circle_alert',
-        announce: accountDeviceRenameError.value
       })
     } finally {
       accountDevicesBusyId.value = null
@@ -483,6 +471,7 @@ export function useSettingsPageAccount(
     loadAccountDevices,
     startRenameAccountDevice,
     cancelRenameAccountDevice,
+    onAccountDeviceRenameDraftInput,
     preferredNameEditable,
     loadPreferredName,
     startEditPreferredName,

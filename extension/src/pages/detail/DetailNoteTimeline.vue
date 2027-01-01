@@ -11,8 +11,8 @@ import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppConfirmModal from '@/ui/AppConfirmModal.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
+import AppInlineEditable from '@/ui/AppInlineEditable.vue'
 import AppMicroConfirm from '@/ui/AppMicroConfirm.vue'
-import AppTextarea from '@/ui/AppTextarea.vue'
 import { triggerMicroConfirm } from '@/ui/use-micro-confirm'
 import {
   deleteNoteEntry,
@@ -55,23 +55,16 @@ const expandedList = ref(false)
 /** 新增弹窗（编辑改为节点内联） */
 const formOpen = ref(false)
 
-/** 内联编辑：单条；失焦保存退出；Esc 恢复原文；空内容红框不保存 */
+/** 内联编辑：单条；接入 AppInlineEditable（失焦保存退出 / Esc 恢复 / 失败原地红边+浮文） */
 const editingId = ref<string | null>(null)
 const editDraft = ref('')
 const editBaseline = ref('')
 const editSaving = ref(false)
 const editError = ref('')
-/** Esc / 点删除时跳过失焦自动保存 */
-let suppressBlurSave = false
 const deleteConfirmOpen = ref(false)
 const deleteConfirmError = ref('')
 /** 待删条目（与编辑态解耦；确认弹窗用） */
 const pendingDeleteId = ref<string | null>(null)
-/** 拖选判定：pointerdown 坐标；移动超阈值或选区非空则不进编辑 */
-let bodyPointerDown: { x: number; y: number } | null = null
-const BODY_DRAG_THRESHOLD_PX = 4
-/** 与展示态同高起步，靠 field-sizing 随内容长高，避免进编辑跳三行 */
-const EDIT_COMPOSE_ROWS = 1
 /** 清空 / 空失焦：红框不写库，留在编辑态 */
 const editEmptyInvalid = ref(false)
 
@@ -773,7 +766,6 @@ function cancelInlineEdit(options?: { force?: boolean }): void {
   editBaseline.value = ''
   editError.value = ''
   editEmptyInvalid.value = false
-  bodyPointerDown = null
 }
 
 function beginInlineEdit(entry: NoteEntry): void {
@@ -788,43 +780,6 @@ function beginInlineEdit(entry: NoteEntry): void {
   editDraft.value = entry.body ?? ''
   editError.value = ''
   editEmptyInvalid.value = false
-  suppressBlurSave = false
-  void nextTick(() => {
-    const el = document.getElementById(`detail-note-edit-${entry.id}`)
-    if (el instanceof HTMLTextAreaElement) {
-      el.focus()
-      const len = el.value.length
-      el.setSelectionRange(len, len)
-    }
-  })
-}
-
-function onBodyPointerDown(event: PointerEvent): void {
-  bodyPointerDown = { x: event.clientX, y: event.clientY }
-}
-
-function shouldIgnoreBodyActivate(event: MouseEvent): boolean {
-  const sel = typeof window.getSelection === 'function' ? window.getSelection() : null
-  if (sel && !sel.isCollapsed && (sel.toString() || '').length > 0) {
-    return true
-  }
-  if (bodyPointerDown) {
-    const dx = Math.abs(event.clientX - bodyPointerDown.x)
-    const dy = Math.abs(event.clientY - bodyPointerDown.y)
-    if (dx > BODY_DRAG_THRESHOLD_PX || dy > BODY_DRAG_THRESHOLD_PX) {
-      return true
-    }
-  }
-  return false
-}
-
-function onBodyActivate(entry: NoteEntry, event: MouseEvent): void {
-  if (shouldIgnoreBodyActivate(event)) {
-    bodyPointerDown = null
-    return
-  }
-  bodyPointerDown = null
-  beginInlineEdit(entry)
 }
 
 /** 弹窗新增成功：reload + 进场墨迹 + 原地微确认 */
@@ -924,45 +879,21 @@ function onClearInlineEdit(): void {
   editDraft.value = ''
   editEmptyInvalid.value = true
   editError.value = ''
-  void nextTick(() => {
-    const id = editingId.value
-    if (!id) return
-    const el = document.getElementById(`detail-note-edit-${id}`)
-    if (el instanceof HTMLTextAreaElement) {
-      el.focus()
-    }
-  })
 }
 
-function onInlineDraftInput(): void {
-  if (editDraft.value.trim()) {
+function onInlineDraftInput(value: string): void {
+  editDraft.value = value
+  if (value.trim()) {
     editEmptyInvalid.value = false
   }
-}
-
-function onInlineEditKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    suppressBlurSave = true
-    cancelInlineEdit()
+  if (editError.value) {
+    editError.value = ''
   }
-}
-
-/** 失焦自动保存；Esc / 删除入口会置 suppress 跳过 */
-async function onInlineEditBlur(): Promise<void> {
-  await nextTick()
-  if (suppressBlurSave) {
-    suppressBlurSave = false
-    return
-  }
-  if (!editingId.value || editSaving.value) return
-  await saveInlineEdit()
 }
 
 function openDeleteConfirm(entryId: string): void {
   if (editSaving.value || isDeleting(entryId)) return
   if (editingId.value === entryId) {
-    suppressBlurSave = true
     cancelInlineEdit({ force: true })
   }
   pendingDeleteId.value = entryId
@@ -1318,73 +1249,60 @@ function foldAriaLabel(): string {
               <div class="detail-note-content">
                 <div class="detail-note-body-row">
                   <div class="detail-note-body-wrap">
-                    <div
-                      v-if="isEditing(entry.id)"
-                      class="detail-note-inline-edit"
-                      data-testid="detail-note-inline-edit"
-                    >
-                      <AppTextarea
-                        :id="`detail-note-edit-${entry.id}`"
-                        v-model="editDraft"
-                        class="detail-note-inline-textarea"
-                        :class="{ 'detail-note-inline-textarea--empty': editEmptyInvalid }"
-                        :rows="EDIT_COMPOSE_ROWS"
-                        :maxlength="editEffectiveMax"
-                        :invalid="editEmptyInvalid"
-                        :disabled="editSaving || isDeleting(entry.id)"
-                        :aria-label="t('detail_note_edit_aria')"
-                        resize="none"
-                        @keydown="onInlineEditKeydown"
-                        @blur="onInlineEditBlur"
-                        @update:model-value="onInlineDraftInput"
-                      />
-                      <AppIconButton
-                        v-if="editDraft.length > 0"
-                        type="button"
-                        class="detail-note-inline-clear"
-                        data-testid="detail-note-inline-clear"
-                        :title="t('common_close')"
-                        :aria-label="t('common_close')"
-                        :disabled="editSaving || isDeleting(entry.id)"
-                        @mousedown.prevent="onClearInlineEdit"
-                      >
-                        <AppIcon name="close" size="14px" />
-                      </AppIconButton>
-                      <p v-if="editError" class="detail-note-inline-error" role="alert">
-                        {{ editError }}
-                      </p>
-                    </div>
-                    <div v-else class="detail-note-body-stack">
+                    <div class="detail-note-body-stack">
                       <div
                         class="detail-note-body-clip"
                         :class="{
-                          'detail-note-body-clip--expanded': expandedBodies.has(entry.id),
+                          'detail-note-body-clip--expanded':
+                            isEditing(entry.id) || expandedBodies.has(entry.id),
                           'detail-note-body-clip--clamped':
-                            !expandedBodies.has(entry.id) && overflowIds.has(entry.id)
+                            !isEditing(entry.id) &&
+                            !expandedBodies.has(entry.id) &&
+                            overflowIds.has(entry.id)
                         }"
                         :data-note-id="entry.id"
                       >
-                        <button
-                          :id="`detail-note-body-${entry.id}`"
-                          type="button"
-                          class="detail-note-body detail-note-body--editable"
-                          :title="t('detail_note_edit_aria')"
+                        <AppInlineEditable
+                          class="detail-note-inline"
+                          :display-value="entry.body"
+                          :editing="isEditing(entry.id)"
+                          :draft="editDraft"
+                          :saving="editSaving"
+                          :disabled="isDeleting(entry.id)"
+                          :multiline="true"
+                          :maxlength="editEffectiveMax"
+                          :invalid="editEmptyInvalid"
+                          :error="editError"
+                          :clearable="true"
+                          :clear-label="t('common_close')"
                           :aria-label="t('detail_note_edit_aria')"
-                          :class="{
+                          :display-id="`detail-note-body-${entry.id}`"
+                          :editor-id="`detail-note-edit-${entry.id}`"
+                          :display-class="{
+                            'detail-note-body': true,
+                            'detail-note-body--editable': true,
                             'detail-note-body--expanded': expandedBodies.has(entry.id),
                             'detail-note-body--fade': bodyFadeIds.has(entry.id)
                           }"
-                          @pointerdown="onBodyPointerDown"
-                          @click="onBodyActivate(entry, $event)"
-                        >
-                          {{ entry.body }}
-                        </button>
+                          editor-class="detail-note-inline-edit"
+                          editor-test-id="detail-note-inline-edit"
+                          clear-test-id="detail-note-inline-clear"
+                          error-test-id="detail-note-inline-error"
+                          @start="beginInlineEdit(entry)"
+                          @update:draft="onInlineDraftInput"
+                          @commit="saveInlineEdit"
+                          @cancel="cancelInlineEdit"
+                          @clear="onClearInlineEdit"
+                        />
                       </div>
                       <!--
                         展开全文：截断下方独立行放 icon；双态单入口 chevron 翻转。
                       -->
                       <AppIconButton
-                        v-if="overflowIds.has(entry.id) || expandedBodies.has(entry.id)"
+                        v-if="
+                          !isEditing(entry.id) &&
+                          (overflowIds.has(entry.id) || expandedBodies.has(entry.id))
+                        "
                         type="button"
                         class="detail-note-body-toggle"
                         :title="
@@ -1816,59 +1734,26 @@ function foldAriaLabel(): string {
   }
 }
 
-.detail-note-inline-edit {
-  position: relative;
-  display: grid;
-  gap: var(--space-2xs);
-  min-width: 0;
-}
+/* 接入共享内联编辑组件：仅注入批注暖纸/青玉色阶 token，零重复样式与 :deep */
+.detail-note-inline {
+  --inline-edit-font-size: var(--text-body);
+  --inline-edit-line-height: var(--leading-relaxed);
+  --inline-edit-padding-y: 0;
+  --inline-edit-padding-x: 0;
+  --inline-edit-textarea-padding-right: 28px;
+  --inline-edit-border: var(--detail-note-control-border-override, var(--border-control));
+  --inline-edit-border-hover: var(--detail-note-border-hover-override, var(--border-strong));
+  --inline-edit-focus-ring: var(--detail-note-focus-ring-override, var(--focus-ring));
+  --inline-edit-pencil-color: var(--detail-note-accent-override, var(--on-surface-muted));
+  --inline-edit-hover-bg: color-mix(
+    in srgb,
+    var(--detail-note-accent-override, var(--on-surface)) 8%,
+    transparent
+  );
+  --inline-edit-max-height: calc(var(--text-body) * var(--leading-relaxed) * 8);
+  --inline-edit-overflow-y: auto;
 
-/*
- * 零偏移：与 .detail-note-body 同字号/行高/内边距；仅边框示意可输入。
- * 展示态预留透明 1px 边，进编辑换色不推内容。
- */
-.detail-note-inline-textarea {
-  --app-textarea-padding: 0;
-  --app-textarea-padding-right: 28px;
-  --app-textarea-border: 1px solid var(--detail-note-control-border-override, var(--border-control));
-  --app-textarea-border-hover: var(--detail-note-border-hover-override, var(--border-strong));
-  --app-textarea-focus-border: var(--detail-note-focus-ring-override, var(--focus-ring));
-  --app-textarea-radius: var(--radius-xs);
-  --app-textarea-max-height: calc(var(--text-body) * var(--leading-relaxed) * 8);
-  --app-textarea-overflow-y: auto;
-  --app-textarea-bg: transparent;
-  --app-textarea-bg-hover: transparent;
-  --app-textarea-focus-bg: transparent;
-  --app-textarea-focus-shadow: none;
-
-  box-sizing: border-box;
   width: 100%;
-  max-width: 100%;
-  font-size: var(--text-body);
-  line-height: var(--leading-relaxed);
-}
-
-.detail-note-inline-textarea :deep(.app-textarea) {
-  font-size: var(--text-body);
-  line-height: var(--leading-relaxed);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.detail-note-inline-clear {
-  --app-icon-button-size: 28px;
-
-  position: absolute;
-  top: 0;
-  right: 0;
-  z-index: calc(var(--z-base) + 1);
-}
-
-.detail-note-inline-error {
-  margin: 0;
-  font-size: var(--text-meta);
-  line-height: var(--leading-snug);
-  color: var(--danger);
 }
 
 /*
@@ -1876,6 +1761,7 @@ function foldAriaLabel(): string {
  * 短文无 overflow 不挂 --clamped，避免空高。line-clamp 与高度同帧切换。
  */
 .detail-note-body-clip {
+  width: 100%;
   min-width: 0;
   height: auto;
 
@@ -1890,6 +1776,7 @@ function foldAriaLabel(): string {
 
 .detail-note-body-clip--expanded {
   height: auto;
+  overflow: visible;
 }
 
 .detail-note-body {
@@ -1908,24 +1795,7 @@ function foldAriaLabel(): string {
 
 .detail-note-body--editable {
   display: -webkit-box;
-  box-sizing: border-box;
-  width: 100%;
-  padding: 0;
-
-  /* 预留 1px，与编辑态边框同盒，进编辑零偏移 */
-  border: 1px solid transparent;
-  border-radius: var(--radius-xs);
-  font: inherit;
-  text-align: start;
   color: var(--detail-note-text-override, inherit);
-  background: transparent;
-  cursor: text;
-  appearance: none;
-}
-
-.detail-note-body--editable:focus-visible {
-  outline: 2px solid var(--detail-note-focus-ring-override, var(--focus-ring));
-  outline-offset: 2px;
 }
 
 .detail-note-body--expanded {

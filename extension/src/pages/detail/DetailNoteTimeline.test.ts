@@ -280,7 +280,7 @@ describe('DetailNoteTimeline 行为', () => {
     expect(m.root.querySelector('[data-testid="detail-note-delete"]')).toBeTruthy()
     expect(m.root.querySelector('[data-testid="detail-note-inline-save"]')).toBeNull()
     expect(SOURCE).toContain('delete_key')
-    expect(SOURCE).toContain('onInlineEditBlur')
+    expect(SOURCE).toContain('AppInlineEditable')
     expect(SOURCE).not.toContain('detail-note-inline-delete')
     await deleteNoteViaRowConfirm(m.root, 'd1')
     expect(deleteNoteEntryMock).toHaveBeenCalledWith(expect.objectContaining({ noteEntryId: 'd1' }))
@@ -340,7 +340,7 @@ describe('DetailNoteTimeline 行为', () => {
     expect(m.root.querySelector('[data-testid="detail-note-inline-edit"]')).toBeTruthy()
     expect(SOURCE).toContain('editEmptyInvalid')
     expect(SOURCE).toContain('detail-note-inline-clear')
-    expect(SOURCE).toContain('--app-textarea-padding: 0')
+    expect(SOURCE).toContain('--inline-edit-padding-y: 0')
   })
 
   it('内联编辑：失焦自动保存后退出编辑框回文本态', async () => {
@@ -370,6 +370,33 @@ describe('DetailNoteTimeline 行为', () => {
     })
     expect(SOURCE).toContain('cancelInlineEdit({ force: true })')
     expect(SOURCE).toContain('triggerMicroConfirm(`detail:note-edit:${entryId}`')
+  })
+
+  it('内联编辑：保存失败原地红边 + 浮文，草稿不丢且留在编辑态', async () => {
+    listNoteEntriesMock.mockResolvedValue({
+      ok: true,
+      noteEntries: [entry({ id: 'ef', body: 'orig', createdAt: '2026-12-18T10:00:00.000Z' })]
+    })
+    updateNoteEntryMock.mockResolvedValue({ ok: false, errorCode: 'NETWORK' })
+    const m = mountTimeline()
+    mounts.push(m)
+    await waitReady(m.root)
+    ;(m.root.querySelector('#detail-note-body-ef') as HTMLElement).click()
+    await nextTick()
+    const textarea = m.root.querySelector('#detail-note-edit-ef') as HTMLTextAreaElement
+    textarea.value = 'unsaved draft'
+    textarea.dispatchEvent(new Event('input'))
+    await nextTick()
+    textarea.dispatchEvent(new FocusEvent('blur', { bubbles: true }))
+    await vi.waitFor(() => {
+      expect(m.root.querySelector('.app-inline-editable__error-float')?.textContent).toContain(
+        'err:NETWORK'
+      )
+    })
+    expect(m.root.querySelector('[data-testid="detail-note-inline-edit"]')).toBeTruthy()
+    expect((m.root.querySelector('#detail-note-edit-ef') as HTMLTextAreaElement).value).toBe(
+      'unsaved draft'
+    )
   })
 
   it('连续删除多条：各自经确认后 API，不互相阻塞', async () => {
@@ -537,8 +564,8 @@ describe('DetailNoteTimeline 行为', () => {
     expect(SOURCE).toContain('openAddForm')
     expect(SOURCE).toContain('mode="add"')
     expect(SOURCE).toContain('beginInlineEdit')
-    expect(SOURCE).toContain('onInlineEditBlur')
-    expect(SOURCE).toContain('shouldIgnoreBodyActivate')
+    expect(SOURCE).toContain('AppInlineEditable')
+    expect(SOURCE).toContain('@commit="saveInlineEdit"')
     expect(SOURCE).toContain('detail-note-item-actions')
     expect(SOURCE).toContain('name="delete_key"')
     expect(SOURCE).toContain('data-testid="detail-note-delete"')

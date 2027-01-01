@@ -1,0 +1,219 @@
+/**
+ * 全站内联编辑共享样式（A 类可逆文本：批注 / 手动摘录标题 / 账户称呼 / 设备名称）。
+ * 铁律：
+ * - hover 淡背景 + 右上角铅笔 icon 示意 100% 纯 CSS，零 JS 样式交互；
+ * - 展示态预留 1px 透明边框并与编辑态共用同一套字号 / 行高 / 内边距，切换零布局位移（CLS = 0）；
+ * - 失败态原地红边 + 纯 CSS Anchor Positioning 浮文（position-try-fallbacks: flip-block），不推挤下方布局；
+ * - :hover / :focus / :active 严禁 translate / scale / rotate。
+ */
+
+.app-inline-editable {
+  position: relative;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.app-inline-editable--inline {
+  display: inline-block;
+}
+
+.app-inline-editable__trigger {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(
+    --inline-edit-min-height,
+    calc(
+      var(--inline-edit-font-size, var(--text-body)) *
+        var(--inline-edit-line-height, var(--leading-relaxed)) + var(--inline-edit-padding-y, 0px) *
+        2 + 2px
+    )
+  );
+  margin: 0;
+  padding: var(--inline-edit-padding-y, 0) var(--inline-edit-padding-x, 0);
+  border: 1px solid transparent;
+  border-radius: var(--inline-edit-radius, var(--radius-xs));
+  font-family: inherit;
+  font-size: var(--inline-edit-font-size, var(--text-body));
+  font-weight: var(--inline-edit-font-weight, inherit);
+  line-height: var(--inline-edit-line-height, var(--leading-relaxed));
+  letter-spacing: var(--inline-edit-letter-spacing, inherit);
+  text-align: var(--inline-edit-text-align, start);
+  color: var(--inline-edit-color, inherit);
+  background: transparent;
+  cursor: text;
+  appearance: none;
+  transition: background-color var(--motion-duration-fast) var(--motion-easing-standard);
+}
+
+.app-inline-editable__trigger--single {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-inline-editable__trigger--wrap {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+
+.app-inline-editable__trigger--placeholder {
+  color: var(--inline-edit-placeholder-color, var(--on-surface-muted));
+}
+
+.app-inline-editable__trigger:hover:not(:disabled),
+.app-inline-editable__trigger:focus-visible:not(:disabled) {
+  background: var(
+    --inline-edit-hover-bg,
+    color-mix(in srgb, var(--on-surface) calc(var(--state-hover-opacity, 0.06) * 100%), transparent)
+  );
+}
+
+.app-inline-editable__trigger:focus-visible {
+  outline: 2px solid var(--inline-edit-focus-ring, var(--focus-ring));
+  outline-offset: 2px;
+}
+
+.app-inline-editable__trigger:disabled {
+  cursor: default;
+}
+
+/* 右上角铅笔示意：绝对定位不占文档流，hover / focus-visible 纯 CSS 显现 */
+.app-inline-editable__pencil {
+  position: absolute;
+  top: var(--inline-edit-pencil-top, 2px);
+  right: var(--inline-edit-pencil-right, 2px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--inline-edit-pencil-color, var(--on-surface-muted));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-duration-fast) var(--motion-easing-standard);
+}
+
+.app-inline-editable__trigger:hover:not(:disabled) .app-inline-editable__pencil,
+.app-inline-editable__trigger:focus-visible:not(:disabled) .app-inline-editable__pencil {
+  opacity: 1;
+}
+
+.app-inline-editable__editor {
+  position: relative;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  anchor-name: --inline-edit-anchor;
+  anchor-scope: --inline-edit-anchor;
+}
+
+/* 单行编辑框：严格复用展示态字号 / 行高 / 内边距，零位移 */
+.app-inline-editable__input {
+  --app-input-height: auto;
+  --app-input-padding: var(--inline-edit-padding-y, 0) var(--inline-edit-padding-x, 0);
+  --app-input-font-size: var(--inline-edit-font-size, var(--text-body));
+  --app-input-font-weight: var(--inline-edit-font-weight, inherit);
+  --app-input-line-height: var(--inline-edit-line-height, var(--leading-relaxed));
+  --app-input-radius: var(--inline-edit-radius, var(--radius-xs));
+  --app-input-border: 1px solid var(--inline-edit-border, var(--border-control));
+  --app-input-border-hover: var(--inline-edit-border-hover, var(--border-strong));
+  --app-input-focus-border: var(--inline-edit-focus-ring, var(--focus-ring));
+  --app-input-bg: var(--inline-edit-bg, transparent);
+  --app-input-bg-hover: var(--inline-edit-bg, transparent);
+  --app-input-focus-bg: var(--inline-edit-bg, transparent);
+  --app-input-focus-shadow: none;
+
+  min-height: var(
+    --inline-edit-min-height,
+    calc(
+      var(--inline-edit-font-size, var(--text-body)) *
+        var(--inline-edit-line-height, var(--leading-relaxed)) + var(--inline-edit-padding-y, 0px) *
+        2 + 2px
+    )
+  );
+  letter-spacing: var(--inline-edit-letter-spacing, inherit);
+}
+
+.app-inline-editable__input--align-end {
+  --app-input-text-align: end;
+}
+
+/* 多行编辑框：与展示态同字号 / 行高 / 内边距，靠 field-sizing 贴合内容高 */
+.app-inline-editable__textarea {
+  --app-textarea-padding: var(--inline-edit-padding-y, 0) var(--inline-edit-padding-x, 0);
+  --app-textarea-padding-right: var(
+    --inline-edit-textarea-padding-right,
+    var(--inline-edit-padding-x, 0)
+  );
+  --app-textarea-font-size: var(--inline-edit-font-size, var(--text-body));
+  --app-textarea-line-height: var(--inline-edit-line-height, var(--leading-relaxed));
+  --app-textarea-radius: var(--inline-edit-radius, var(--radius-xs));
+  --app-textarea-border: 1px solid var(--inline-edit-border, var(--border-control));
+  --app-textarea-border-hover: var(--inline-edit-border-hover, var(--border-strong));
+  --app-textarea-focus-border: var(--inline-edit-focus-ring, var(--focus-ring));
+  --app-textarea-bg: var(--inline-edit-bg, transparent);
+  --app-textarea-bg-hover: var(--inline-edit-bg, transparent);
+  --app-textarea-focus-bg: var(--inline-edit-bg, transparent);
+  --app-textarea-focus-shadow: none;
+  --app-textarea-max-height: var(--inline-edit-max-height, none);
+  --app-textarea-overflow-y: var(--inline-edit-overflow-y, visible);
+
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+}
+
+.app-inline-editable__clear {
+  --app-icon-button-size: 28px;
+
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: calc(var(--z-base) + 1);
+}
+
+/* 保存失败浮文：纯 CSS Anchor Positioning 锚定编辑框上方，零布局位移 */
+.app-inline-editable__error-float {
+  position: fixed;
+  inset: auto;
+  bottom: calc(anchor(top) + var(--space-xs));
+  left: anchor(left);
+  z-index: calc(var(--z-toast, 60) + 5);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  max-width: min(anchor-size(width), 24rem);
+  padding: var(--space-3xs) var(--space-xs);
+  border: 1px solid color-mix(in srgb, var(--danger) 38%, var(--border));
+  border-radius: var(--radius-xs);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-medium, 500);
+  line-height: var(--leading-snug);
+  color: var(--danger);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-card-xs);
+  pointer-events: none;
+  position-anchor: --inline-edit-anchor;
+  position-try-fallbacks: flip-block;
+}
+
+.app-inline-editable__error-float--end {
+  right: anchor(right);
+  left: auto;
+}
+
+.app-inline-editable__error-icon {
+  flex-shrink: 0;
+  color: currentcolor;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-inline-editable__trigger,
+  .app-inline-editable__pencil {
+    transition: none;
+  }
+}

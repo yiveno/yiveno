@@ -1047,7 +1047,7 @@ button.settings-privacy-banner__link {
 .settings-device-row__name {
   display: flex;
   flex-wrap: nowrap;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-2xs);
   min-width: 0;
   max-width: 100%;
@@ -1057,6 +1057,19 @@ button.settings-privacy-banner__link {
 .settings-device-row__name-text {
   flex: 0 1 auto;
   min-width: 0;
+}
+
+.settings-device-row__name-inline {
+  --inline-edit-font-size: var(--text-body);
+  --inline-edit-font-weight: var(--font-weight-semibold);
+  --inline-edit-line-height: var(--leading-snug);
+  --inline-edit-padding-y: var(--space-3xs);
+  --inline-edit-padding-x: var(--space-xs);
+  --inline-edit-radius: var(--radius-sm);
+  --inline-edit-pencil-top: 2px;
+  --inline-edit-pencil-right: 2px;
+
+  margin-inline-start: calc(-1 * var(--space-xs));
 }
 
 .settings-device-row__meta {
@@ -1070,14 +1083,9 @@ button.settings-privacy-banner__link {
   margin-top: 0;
 }
 
-.settings-device-row--editing .settings-field-row__copy {
-  display: flex;
-  align-items: center;
-}
-
 .settings-preferred-name-value {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: flex-end;
   align-items: center;
   gap: var(--space-2xs);
@@ -1086,27 +1094,23 @@ button.settings-privacy-banner__link {
   min-height: 40px;
 }
 
-.settings-preferred-name-value--editing {
-  flex: 1;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: var(--space-2xs);
-  min-width: 0;
-}
+.settings-preferred-name-inline {
+  --inline-edit-font-size: var(--text-body);
+  --inline-edit-font-weight: var(--font-weight-regular);
+  --inline-edit-line-height: var(--leading-snug);
+  --inline-edit-padding-y: var(--space-2xs);
+  --inline-edit-padding-x: var(--space-md);
+  --inline-edit-radius: var(--radius-sm);
+  --inline-edit-text-align: end;
+  --inline-edit-pencil-top: 2px;
+  --inline-edit-pencil-right: 2px;
 
-.settings-preferred-name-input {
-  flex: 1 1 10rem;
-  width: auto;
+  flex: 0 1 auto;
+  min-width: 6rem;
   max-width: 16rem;
-  min-width: 0;
 }
 
-.settings-preferred-name-actions {
-  flex-shrink: 0;
-}
-
-/* 失败原因贴保存钮旁（禁另报 toast） */
+/* 备份恢复失败原因贴按钮旁（禁另报 toast） */
 .settings-preferred-name-error {
   max-width: 12rem;
   margin: 0;

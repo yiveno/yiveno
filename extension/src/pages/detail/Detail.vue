@@ -5,7 +5,7 @@ import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppEmptyState from '@/ui/AppEmptyState.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppConfirmModal from '@/ui/AppConfirmModal.vue'
-import AppInput from '@/ui/AppInput.vue'
+import AppInlineEditable from '@/ui/AppInlineEditable.vue'
 import DetailShredderRitual from '@/ui/DetailShredderRitual.vue'
 import type { DetailShredSheetInput } from '@/ui/delete-shredder-detail-play'
 import { DETAIL_DELETE_AUTO_RETURN_DELAY_MS } from '@/ui/delete-shredder-ritual-physics'
@@ -670,6 +670,7 @@ const excerptHeaderTitle = computed(() => {
 const titleEditing = ref(false)
 const titleDraft = ref('')
 const titleSaving = ref(false)
+const titleError = ref('')
 const titleEditInputId = 'detail-excerpt-title-edit'
 
 function beginEditExcerptTitle(): void {
@@ -678,14 +679,15 @@ function beginEditExcerptTitle(): void {
   }
   // 待生成时编辑框从空开始，不预填派生截断
   titleDraft.value = isManualTitlePending.value ? '' : excerptHeaderTitle.value
+  titleError.value = ''
   titleEditing.value = true
-  void nextTick(() => {
-    const host = document.getElementById(titleEditInputId)
-    if (host instanceof HTMLInputElement) {
-      host.focus()
-      host.select()
-    }
-  })
+}
+
+function onExcerptTitleDraftInput(value: string): void {
+  titleDraft.value = value
+  if (titleError.value) {
+    titleError.value = ''
+  }
 }
 
 function cancelEditExcerptTitle(): void {
@@ -694,6 +696,7 @@ function cancelEditExcerptTitle(): void {
   }
   titleEditing.value = false
   titleDraft.value = ''
+  titleError.value = ''
 }
 
 async function saveEditExcerptTitle(): Promise<void> {
@@ -712,20 +715,18 @@ async function saveEditExcerptTitle(): Promise<void> {
     return
   }
   titleSaving.value = true
+  titleError.value = ''
   try {
     const response = await updateMemoryTitle({ id: current.id, title: next })
     if (!response.ok || !('item' in response) || !response.item) {
-      triggerMicroConfirm('detail:rename-title-save', 'error', {
-        label: t('micro_confirm_save_failed'),
-        labelIcon: 'circle_alert',
-        announce: t('detail_excerpt_title_save_failed')
-      })
-      showToastError(t('detail_excerpt_title_save_failed'))
+      // 失败留在编辑态、保留草稿、原地红边+浮文（禁 toast 双报）
+      titleError.value = t('detail_excerpt_title_save_failed')
       return
     }
     item.value = response.item
     titleEditing.value = false
     titleDraft.value = ''
+    titleError.value = ''
     void nextTick(() => {
       triggerMicroConfirm('detail:rename-title', 'success', {
         label: t('micro_confirm_saved'),
@@ -734,26 +735,9 @@ async function saveEditExcerptTitle(): Promise<void> {
       })
     })
   } catch {
-    triggerMicroConfirm('detail:rename-title-save', 'error', {
-      label: t('micro_confirm_save_failed'),
-      labelIcon: 'circle_alert',
-      announce: t('detail_excerpt_title_save_failed')
-    })
-    showToastError(t('detail_excerpt_title_save_failed'))
+    titleError.value = t('detail_excerpt_title_save_failed')
   } finally {
     titleSaving.value = false
-  }
-}
-
-function onExcerptTitleKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Enter') {
-    event.preventDefault()
-    void saveEditExcerptTitle()
-    return
-  }
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    cancelEditExcerptTitle()
   }
 }
 
@@ -1028,56 +1012,46 @@ onBeforeUnmount(() => {
             class="detail-header-title-row"
             :class="{ 'detail-content--returning': deleteReturning }"
           >
-            <template v-if="viewState === 'ready' && titleEditing && isManualExcerpt">
-              <AppInput
-                :id="titleEditInputId"
-                v-model="titleDraft"
-                class="detail-title-edit-input"
-                type="text"
+            <template v-if="viewState === 'ready' && isManualExcerpt">
+              <AppInlineEditable
+                class="detail-title ui-page-title detail-title-inline"
+                :class="{ 'detail-title--pending': isManualTitlePending && !titleEditing }"
+                :display-value="isManualTitlePending ? '' : excerptHeaderTitle"
+                :placeholder="t('detail_excerpt_title_generating')"
+                :is-placeholder="isManualTitlePending"
+                :editing="titleEditing"
+                :draft="titleDraft"
+                :saving="titleSaving"
+                :error="titleError"
                 :maxlength="MANUAL_TEXT_EXCERPT_TITLE_MAX_LENGTH"
-                :disabled="titleSaving"
-                @keydown="onExcerptTitleKeydown"
+                :wrap-display="true"
+                :aria-label="t('detail_edit_excerpt_title')"
+                :display-title="
+                  !isManualTitlePending && excerptHeaderTitle
+                    ? excerptHeaderTitle
+                    : t('detail_edit_excerpt_title')
+                "
+                :editor-id="titleEditInputId"
+                display-test-id="detail-title-inline-trigger"
+                editor-test-id="detail-title-inline-edit"
+                error-test-id="detail-title-inline-error"
+                role="heading"
+                aria-level="1"
+                :aria-busy="isManualTitlePending && !titleEditing ? 'true' : undefined"
+                @start="beginEditExcerptTitle"
+                @update:draft="onExcerptTitleDraftInput"
+                @commit="saveEditExcerptTitle"
+                @cancel="cancelEditExcerptTitle"
               />
-              <AppButtonGroup>
-                <AppIconButton
-                  type="button"
-                  class="detail-title-edit"
-                  :title="t('detail_save_excerpt_title')"
-                  :aria-label="t('detail_save_excerpt_title')"
-                  :disabled="titleSaving"
-                  @click="saveEditExcerptTitle"
-                >
-                  <AppMicroConfirm channel="detail:rename-title-save" size="14px">
-                    <AppIcon name="check" size="14px" />
-                  </AppMicroConfirm>
-                </AppIconButton>
-                <AppIconButton
-                  type="button"
-                  class="detail-title-edit"
-                  :title="t('detail_cancel_excerpt_title_edit')"
-                  :aria-label="t('detail_cancel_excerpt_title_edit')"
-                  :disabled="titleSaving"
-                  @click="cancelEditExcerptTitle"
-                >
-                  <AppIcon name="close" size="14px" />
-                </AppIconButton>
-              </AppButtonGroup>
             </template>
             <template v-else>
               <h1
                 class="detail-title ui-page-title"
-                :class="{ 'detail-title--pending': viewState === 'ready' && isManualTitlePending }"
                 :title="
-                  viewState === 'ready' && !isManualTitlePending && excerptHeaderTitle
-                    ? excerptHeaderTitle
-                    : undefined
+                  viewState === 'ready' && excerptHeaderTitle ? excerptHeaderTitle : undefined
                 "
-                :aria-busy="viewState === 'ready' && isManualTitlePending ? 'true' : undefined"
               >
                 <template v-if="viewState === 'loading'">&nbsp;</template>
-                <template v-else-if="isManualTitlePending">{{
-                  t('detail_excerpt_title_generating')
-                }}</template>
                 <template v-else>{{ excerptHeaderTitle || '\u00a0' }}</template>
               </h1>
             </template>
@@ -1085,19 +1059,12 @@ onBeforeUnmount(() => {
               class="detail-title-actions"
               :class="{ 'detail-title-actions--shredding': shredActive }"
             >
-              <AppIconButton
-                v-if="viewState === 'ready' && isManualExcerpt && !titleEditing"
-                type="button"
-                class="detail-title-edit"
-                :title="t('detail_edit_excerpt_title')"
-                :aria-label="t('detail_edit_excerpt_title')"
-                :disabled="titleSaving"
-                @click="beginEditExcerptTitle"
-              >
-                <AppMicroConfirm channel="detail:rename-title" size="18px">
-                  <AppIcon name="edit_note" size="18px" />
-                </AppMicroConfirm>
-              </AppIconButton>
+              <AppMicroConfirm
+                v-if="viewState === 'ready' && isManualExcerpt"
+                mode="slot"
+                channel="detail:rename-title"
+                size="16px"
+              />
               <AppIconButton
                 type="button"
                 class="detail-delete"
@@ -1900,7 +1867,19 @@ onBeforeUnmount(() => {
   color: color-mix(in srgb, var(--on-surface-muted) 72%, transparent);
 }
 
-.detail-header-title-row .detail-title-edit-input {
+.detail-header-title-row .detail-title-inline {
+  --inline-edit-font-size: var(--text-title);
+  --inline-edit-font-weight: var(--font-weight-semibold);
+  --inline-edit-line-height: var(--leading-snug);
+  --inline-edit-padding-y: 0;
+  --inline-edit-padding-x: var(--space-2xs);
+  --inline-edit-border: var(--asset-highlight-control-border);
+  --inline-edit-border-hover: var(--asset-highlight-border-hover);
+  --inline-edit-focus-ring: var(--asset-highlight);
+  --inline-edit-hover-bg: var(--asset-highlight-bg-hover);
+  --inline-edit-pencil-color: var(--asset-highlight);
+  --inline-edit-placeholder-color: color-mix(in srgb, var(--on-surface-muted) 72%, transparent);
+
   flex: 1 1 auto;
   min-width: 0;
 }

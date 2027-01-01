@@ -51,6 +51,7 @@ export function buildSettingsPageController(input: {
     loadAccountDevices: account.loadAccountDevices,
     startRenameAccountDevice: account.startRenameAccountDevice,
     cancelRenameAccountDevice: account.cancelRenameAccountDevice,
+    onAccountDeviceRenameDraftInput: account.onAccountDeviceRenameDraftInput,
     saveRenameAccountDevice: account.saveRenameAccountDevice,
     openRevokeDeviceDialog: account.openRevokeDeviceDialog,
     closeRevokeDeviceDialog: account.closeRevokeDeviceDialog,

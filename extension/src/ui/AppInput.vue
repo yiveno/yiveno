@@ -242,6 +242,7 @@ defineExpose({
   font-size: var(--app-input-font-size, var(--text-body));
   font-weight: var(--app-input-font-weight, inherit);
   line-height: var(--app-input-line-height, var(--leading-relaxed));
+  text-align: var(--app-input-text-align, start);
   color: inherit;
   background: transparent;
   caret-color: var(--app-input-caret-color, auto);

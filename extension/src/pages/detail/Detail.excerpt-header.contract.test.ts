@@ -9,12 +9,16 @@ import { describe, expect, it } from 'vitest'
 const vue = readFileSync(resolve(import.meta.dirname, 'Detail.vue'), 'utf8')
 
 describe('Detail 摘录页头改版契约', () => {
-  it('页头大标题走 excerptHeaderTitle / 生成中占位；手动才有编辑入口', () => {
+  it('页头大标题走 excerptHeaderTitle / 生成中占位；手动标题走共享内联编辑', () => {
     expect(vue).toContain('showExcerptPageHeader')
     expect(vue).toContain('excerptHeaderTitle')
     expect(vue).toContain("t('detail_excerpt_title_generating')")
-    expect(vue).toMatch(/v-if="viewState === 'ready' && isManualExcerpt && !titleEditing"/)
+    expect(vue).toContain('AppInlineEditable')
+    expect(vue).toMatch(/v-if="viewState === 'ready' && isManualExcerpt"/)
     expect(vue).toContain('beginEditExcerptTitle')
+    expect(vue).toContain('saveEditExcerptTitle')
+    expect(vue).toContain('cancelEditExcerptTitle')
+    expect(vue).toContain('titleError')
     expect(vue).toContain('isFormalExcerptTitleSource')
     expect(vue).toContain('isManualTitlePending')
   })
@@ -41,7 +45,7 @@ describe('Detail 摘录页头改版契约', () => {
     expect(excerptReady).not.toMatch(/keywords|entities|summary|阅读时长|word count/i)
   })
 
-  it('页头标题可换行；编辑/删除同尺并排；二级行无打开痕迹', () => {
+  it('页头标题可换行；删除居右；二级行无打开痕迹', () => {
     expect(vue).toContain('detail-title-actions')
     expect(vue).toContain('overflow-wrap: anywhere')
     expect(vue).toContain('text-box-trim: none')
@@ -54,7 +58,7 @@ describe('Detail 摘录页头改版契约', () => {
     expect(vue).toContain("t('detail_meta_created_at_icon')")
     expect(vue).toContain("t('detail_meta_updated_at_icon')")
     expect(vue).toMatch(/\.detail-header-meta\s*\{[\s\S]*?flex-wrap:\s*wrap/)
-    expect(vue).toContain('AppIcon name="edit_note" size="18px"')
+    expect(vue).toContain('detail-title-inline')
     expect(vue).toContain('AppIcon name="delete" size="18px"')
   })
 

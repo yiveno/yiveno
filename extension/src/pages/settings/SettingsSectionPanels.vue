@@ -8,7 +8,7 @@ import {
   SETTINGS_HASH_CHROME_BOOKMARK_SYNC
 } from '@/core/settings/settings-sections'
 import { PREFERRED_NAME_MAX_LENGTH } from '@/core/identity/preferred-name'
-import AppInput from '@/ui/AppInput.vue'
+import AppInlineEditable from '@/ui/AppInlineEditable.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppAccountIdentityChip from '@/ui/AppAccountIdentityChip.vue'
 import { resolveUiLocale, type UiLocalePreference } from '@/core/i18n/ui-locale'
@@ -48,14 +48,6 @@ function bindRestoreFileInput(el: Element | ComponentPublicInstance | null): voi
   page.restoreFileInputRef.value = el as HTMLInputElement | null
 }
 
-/** 称呼输入框实例（聚焦全选）。 */
-function bindPreferredNameInput(el: Element | ComponentPublicInstance | null): void {
-  page.preferredNameInputRef.value = el as {
-    focus: () => void
-    inputEl?: HTMLInputElement | null
-  } | null
-}
-
 const {
   accountDisplayName,
   preferredName,
@@ -67,8 +59,6 @@ const {
   startEditPreferredName,
   cancelEditPreferredName,
   savePreferredName,
-  onPreferredNameBlur,
-  onPreferredNameKeydown,
   onPreferredNameDraftInput,
   accountEmail,
   accountSectionState,
@@ -82,6 +72,7 @@ const {
   loadAccountDevices,
   startRenameAccountDevice,
   cancelRenameAccountDevice,
+  onAccountDeviceRenameDraftInput,
   saveRenameAccountDevice,
   openRevokeDeviceDialog,
   managePlanBusy,
@@ -923,10 +914,10 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
         >
           <AppOutlinedGroupLabel>{{ t('settings_account_details_heading') }}</AppOutlinedGroupLabel>
           <div class="settings-group__card">
-            <!-- 称呼：账号资料；行内编辑；与 displayName 解耦、无兜底 -->
+            <!-- 称呼：账号资料；内联编辑；与 displayName 解耦、无兜底 -->
             <AppFieldRow :label="t('settings_account_preferred_name')">
               <template #value>
-                <!-- 无快照：骨架；有快照：loading 直出；ready 后可编辑 -->
+                <!-- 无快照：骨架；有快照：loading 直出；ready 后可内联编辑 -->
                 <div
                   v-if="showPreferredNameSkeleton"
                   class="settings-preferred-name-value"
@@ -936,72 +927,40 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   <span class="settings-value-slot__line settings-value-slot__line--mid" />
                 </div>
                 <div
-                  v-else-if="preferredNameEditing && accountSectionState === 'ready'"
-                  class="settings-preferred-name-value settings-preferred-name-value--editing"
-                >
-                  <AppInput
-                    :ref="bindPreferredNameInput"
-                    class="settings-preferred-name-input"
-                    :model-value="preferredNameDraft"
-                    :aria-label="t('settings_account_preferred_name')"
-                    :placeholder="t('settings_account_preferred_name_placeholder')"
-                    :maxlength="PREFERRED_NAME_MAX_LENGTH"
-                    :disabled="savingPreferredName"
-                    :invalid="Boolean(preferredNameError)"
-                    @update:model-value="onPreferredNameDraftInput"
-                    @blur="onPreferredNameBlur"
-                    @keydown="onPreferredNameKeydown"
-                  />
-                  <AppButtonGroup
-                    class="settings-preferred-name-actions"
-                    justify="end"
-                    :wrap="false"
-                  >
-                    <span
-                      v-if="preferredNameError"
-                      class="settings-preferred-name-error"
-                      role="alert"
-                      >{{ preferredNameError }}</span
-                    >
-                    <AppIconButton
-                      type="button"
-                      :disabled="savingPreferredName"
-                      :aria-busy="savingPreferredName ? 'true' : undefined"
-                      :title="
-                        preferredNameError
-                          ? t('action_retry')
-                          : t('settings_account_devices_rename_save')
-                      "
-                      :aria-label="
-                        preferredNameError
-                          ? t('action_retry')
-                          : t('settings_account_devices_rename_save')
-                      "
-                      data-testid="settings-preferred-name-save"
-                      @click="savePreferredName"
-                    >
-                      <AppMicroConfirm channel="settings:rename-preferred-name-save" size="18px">
-                        <AppIcon :name="preferredNameError ? 'refresh' : 'check'" size="18px" />
-                      </AppMicroConfirm>
-                    </AppIconButton>
-                    <AppIconButton
-                      type="button"
-                      :disabled="savingPreferredName"
-                      :title="t('settings_account_devices_rename_cancel')"
-                      :aria-label="t('settings_account_devices_rename_cancel')"
-                      data-testid="settings-preferred-name-cancel"
-                      @click="cancelEditPreferredName"
-                    >
-                      <AppIcon name="close" size="18px" />
-                    </AppIconButton>
-                  </AppButtonGroup>
-                </div>
-                <div
                   v-else
                   class="settings-preferred-name-value"
                   data-testid="settings-preferred-name-value"
                 >
+                  <AppMicroConfirm
+                    mode="slot"
+                    channel="settings:rename-preferred-name"
+                    size="16px"
+                  />
+                  <AppInlineEditable
+                    v-if="showPreferredNameEdit"
+                    class="settings-preferred-name-inline"
+                    :display-value="preferredName"
+                    :placeholder="t('settings_account_preferred_name_placeholder')"
+                    :is-placeholder="!preferredName"
+                    :editing="preferredNameEditing"
+                    :draft="preferredNameDraft"
+                    :saving="savingPreferredName"
+                    :maxlength="PREFERRED_NAME_MAX_LENGTH"
+                    align="end"
+                    :invalid="Boolean(preferredNameError)"
+                    :error="preferredNameError"
+                    :aria-label="t('settings_account_preferred_name_edit')"
+                    :editor-aria-label="t('settings_account_preferred_name')"
+                    display-test-id="settings-preferred-name-trigger"
+                    editor-test-id="settings-preferred-name-editor"
+                    error-test-id="settings-preferred-name-error"
+                    @start="startEditPreferredName"
+                    @update:draft="onPreferredNameDraftInput"
+                    @commit="savePreferredName"
+                    @cancel="cancelEditPreferredName"
+                  />
                   <span
+                    v-else
                     class="settings-preferred-name-text"
                     :class="{
                       'settings-preferred-name-text--empty': !preferredName
@@ -1009,18 +968,6 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   >
                     {{ preferredName || t('settings_account_preferred_name_placeholder') }}
                   </span>
-                  <AppIconButton
-                    v-if="showPreferredNameEdit"
-                    type="button"
-                    :title="t('settings_account_preferred_name_edit')"
-                    :aria-label="t('settings_account_preferred_name_edit')"
-                    :disabled="savingPreferredName"
-                    @click="startEditPreferredName"
-                  >
-                    <AppMicroConfirm channel="settings:rename-preferred-name" size="18px">
-                      <AppIcon name="edit_note" size="18px" />
-                    </AppMicroConfirm>
-                  </AppIconButton>
                 </div>
               </template>
             </AppFieldRow>
@@ -1127,101 +1074,66 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   }"
                 >
                   <div class="settings-field-row__copy">
-                    <template v-if="accountDeviceRenameId === device.deviceId">
-                      <AppInput
-                        v-model="accountDeviceRenameDraft"
-                        :aria-label="t('settings_account_devices_rename')"
+                    <div class="settings-field-row__label settings-device-row__name">
+                      <AppInlineEditable
+                        class="settings-device-row__name-text settings-device-row__name-inline"
+                        :display-value="device.name"
+                        :editing="accountDeviceRenameId === device.deviceId"
+                        :draft="accountDeviceRenameDraft"
+                        :saving="accountDevicesBusyId === device.deviceId"
+                        :disabled="
+                          Boolean(accountDevicesBusyId && accountDevicesBusyId !== device.deviceId)
+                        "
                         :maxlength="64"
-                        :invalid="Boolean(accountDeviceRenameError)"
-                        :error="accountDeviceRenameError || ''"
-                      />
-                    </template>
-                    <template v-else>
-                      <p class="settings-field-row__label settings-device-row__name">
-                        <span
-                          class="settings-device-row__name-text ui-ellipsis"
-                          :title="device.name"
-                          >{{ device.name }}</span
-                        >
-                        <span v-if="device.isCurrent" class="settings-device-row__badge">
-                          {{ t('settings_account_devices_current') }}
-                        </span>
-                      </p>
-                      <p
-                        class="settings-field-row__hint settings-device-row__meta"
-                        :title="formatAccountDeviceMeta(device)"
-                      >
-                        {{ formatAccountDeviceMeta(device) }}
-                      </p>
-                    </template>
-                  </div>
-                  <template v-if="accountDeviceRenameId === device.deviceId">
-                    <AppButtonGroup
-                      class="settings-device-row__actions"
-                      justify="end"
-                      :wrap="false"
-                    >
-                      <AppIconButton
-                        type="button"
-                        :disabled="accountDevicesBusyId === device.deviceId"
-                        :aria-busy="accountDevicesBusyId === device.deviceId ? 'true' : undefined"
-                        :title="t('settings_account_devices_rename_save')"
-                        :aria-label="t('settings_account_devices_rename_save')"
-                        @click="saveRenameAccountDevice"
-                      >
-                        <AppMicroConfirm
-                          :channel="`settings:rename-device-save:${device.deviceId}`"
-                          size="18px"
-                        >
-                          <AppIcon name="check" size="18px" />
-                        </AppMicroConfirm>
-                      </AppIconButton>
-                      <AppIconButton
-                        type="button"
-                        :disabled="accountDevicesBusyId === device.deviceId"
-                        :title="t('settings_account_devices_rename_cancel')"
-                        :aria-label="t('settings_account_devices_rename_cancel')"
-                        @click="cancelRenameAccountDevice"
-                      >
-                        <AppIcon name="close" size="18px" />
-                      </AppIconButton>
-                    </AppButtonGroup>
-                  </template>
-                  <template v-else>
-                    <AppButtonGroup
-                      class="settings-device-row__actions"
-                      justify="end"
-                      :wrap="false"
-                    >
-                      <AppIconButton
-                        type="button"
-                        :disabled="Boolean(accountDevicesBusyId)"
-                        :title="t('settings_account_devices_rename')"
+                        :invalid="
+                          accountDeviceRenameId === device.deviceId &&
+                          Boolean(accountDeviceRenameError)
+                        "
+                        :error="
+                          accountDeviceRenameId === device.deviceId ? accountDeviceRenameError : ''
+                        "
                         :aria-label="t('settings_account_devices_rename')"
-                        @click="startRenameAccountDevice(device)"
-                      >
-                        <AppMicroConfirm
-                          :channel="`settings:rename-device:${device.deviceId}`"
-                          size="18px"
-                        >
-                          <AppIcon name="edit_note" size="18px" />
-                        </AppMicroConfirm>
-                      </AppIconButton>
-                      <AppButton
-                        v-if="!device.isCurrent"
-                        type="button"
-                        variant="outlined"
-                        tone="danger"
-                        :disabled="Boolean(accountDevicesBusyId)"
-                        :title="t('settings_account_devices_revoke')"
-                        :aria-label="t('settings_account_devices_revoke')"
-                        @click="openRevokeDeviceDialog(device)"
-                      >
-                        <AppIcon name="logout" size="18px" />
-                        <span>{{ t('settings_account_devices_revoke') }}</span>
-                      </AppButton>
-                    </AppButtonGroup>
-                  </template>
+                        :display-title="device.name"
+                        :editor-aria-label="t('settings_account_devices_rename')"
+                        :display-test-id="`settings-device-name-${device.deviceId}`"
+                        :editor-test-id="`settings-device-editor-${device.deviceId}`"
+                        :error-test-id="`settings-device-error-${device.deviceId}`"
+                        @start="startRenameAccountDevice(device)"
+                        @update:draft="onAccountDeviceRenameDraftInput"
+                        @commit="saveRenameAccountDevice"
+                        @cancel="cancelRenameAccountDevice"
+                      />
+                      <span v-if="device.isCurrent" class="settings-device-row__badge">
+                        {{ t('settings_account_devices_current') }}
+                      </span>
+                    </div>
+                    <p
+                      class="settings-field-row__hint settings-device-row__meta"
+                      :title="formatAccountDeviceMeta(device)"
+                    >
+                      {{ formatAccountDeviceMeta(device) }}
+                    </p>
+                  </div>
+                  <AppButtonGroup class="settings-device-row__actions" justify="end" :wrap="false">
+                    <AppMicroConfirm
+                      mode="slot"
+                      :channel="`settings:rename-device:${device.deviceId}`"
+                      size="16px"
+                    />
+                    <AppButton
+                      v-if="!device.isCurrent"
+                      type="button"
+                      variant="outlined"
+                      tone="danger"
+                      :disabled="Boolean(accountDevicesBusyId)"
+                      :title="t('settings_account_devices_revoke')"
+                      :aria-label="t('settings_account_devices_revoke')"
+                      @click="openRevokeDeviceDialog(device)"
+                    >
+                      <AppIcon name="logout" size="18px" />
+                      <span>{{ t('settings_account_devices_revoke') }}</span>
+                    </AppButton>
+                  </AppButtonGroup>
                 </div>
               </template>
             </div>

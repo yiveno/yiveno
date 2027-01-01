@@ -48,7 +48,6 @@ describe('P0 · savePreferredName 失败保留编辑态', () => {
       account.indexOf('async function savePreferredName'),
       account.indexOf('function onPreferredNameBlur')
     )
-    expect(saveFn).toContain("triggerMicroConfirm('settings:rename-preferred-name-save', 'error'")
     expect(saveFn).not.toContain('showToastError')
     expect(saveFn).toContain('preferredNameError.value = tAccountSyncError')
     expect(saveFn).toContain("preferredNameError.value = t('settings_error_update')")
@@ -60,12 +59,14 @@ describe('P0 · savePreferredName 失败保留编辑态', () => {
     expect(failOk?.[1]).not.toMatch(/preferredNameEditing\.value\s*=\s*false/)
   })
 
-  it('编辑态保存钮失败切重试 + 原因贴钮旁', () => {
+  it('编辑态接入 AppInlineEditable：原地红边 + 浮文承载失败原因', () => {
     const panels = readSettings('SettingsSectionPanels.vue')
-    expect(panels).toContain('data-testid="settings-preferred-name-save"')
-    expect(panels).toMatch(/preferredNameError\s*\n\s*\?\s*t\('action_retry'\)/)
-    expect(panels).toContain('settings-preferred-name-error')
-    expect(panels).toContain("preferredNameError ? 'refresh' : 'check'")
+    expect(panels).toContain('AppInlineEditable')
+    expect(panels).toContain('display-test-id="settings-preferred-name-trigger"')
+    expect(panels).toContain('editor-test-id="settings-preferred-name-editor"')
+    expect(panels).toContain('error-test-id="settings-preferred-name-error"')
+    expect(panels).toContain(':error="preferredNameError"')
+    expect(panels).toContain(':invalid="Boolean(preferredNameError)"')
   })
 })
 
