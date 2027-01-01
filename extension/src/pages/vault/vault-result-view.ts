@@ -99,6 +99,8 @@ export interface DeriveVaultResultViewInput {
   showingBookmarkTreeBrowse: boolean
   listRows: readonly ExcerptVaultListRow[]
   listTotal: number
+  /** 游标分页模式显式覆盖 hasMore（缺省按 listTotal > listRows.length 推导）。 */
+  hasMoreOverride?: boolean | undefined
   hasActiveVaultQuery: boolean
   emptyTitle: string
   emptyBody: string
@@ -150,7 +152,10 @@ export function deriveVaultResultView(input: DeriveVaultResultViewInput): VaultR
     }
   }
 
-  const hasMore = shouldShowVaultListCapNote(input.listTotal, input.listRows.length)
+  const hasMore =
+    input.hasMoreOverride !== undefined
+      ? input.hasMoreOverride
+      : shouldShowVaultListCapNote(input.listTotal, input.listRows.length)
   return {
     kind: 'flat',
     rows: input.listRows,

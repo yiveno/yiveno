@@ -3,7 +3,6 @@ import { normalizeBookmarkSyncUrl } from '@/core/memory/bookmark-vault-tree'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { extractDomainFromUrl } from '@/core/memory/payload'
 import { sliceVaultPage } from '@/core/memory/vault-list-pagination'
-import { resolveMemoryItemSavedAtIso } from '@/core/memory/memory-item-saved-at'
 
 /** Vault 读路径专用：合成 Memory 的占位 owner（不入库）。 */
 export const VAULT_SYNTHETIC_BOOKMARK_OWNER_ID = '00000000-0000-4000-8000-0000000000b1'
@@ -171,30 +170,6 @@ function memoryItemPrimaryUrl(item: MemoryItem): string | null {
     return item.payload.sourceUrl ?? null
   }
   return null
-}
-
-/** 按保存时间排序（书签用 chromeCreatedAt / createdAt）。 */
-export function sortVaultAssetsBySavedAt(
-  items: readonly MemoryItem[],
-  sort: VaultBrowseSort = 'newest'
-): MemoryItem[] {
-  const ranked = [...items]
-  ranked.sort((left, right) => {
-    const cmp = resolveMemoryItemSavedAtIso(left).localeCompare(resolveMemoryItemSavedAtIso(right))
-    return sort === 'oldest' ? cmp : -cmp
-  })
-  return ranked
-}
-
-/**
- * 并集总数公式：摘录数 + 书签叶子数 − 同 URL 重叠数。
- * （与 {@link unionMemoryItemsWithChromeBookmarkLeaves} 结果长度一致，供单测对账。）
- */
-export function countVaultUnionAfterUrlDedup(
-  memoryItems: readonly MemoryItem[],
-  leaves: readonly VaultChromeBookmarkLeaf[]
-): number {
-  return unionMemoryItemsWithChromeBookmarkLeaves(memoryItems, leaves).length
 }
 
 /** 浏览/搜索命中全集 → 分页切片。 */

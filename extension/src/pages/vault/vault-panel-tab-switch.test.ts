@@ -1,26 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  createBookmarkMemoryItem,
-  createTextExcerptMemoryItem
-} from '@/core/memory/create-memory-item'
 import { deriveVaultResultView } from '@/pages/vault/vault-result-view'
 import type { ExcerptVaultListRow } from '@/pages/vault/vault-excerpt-list-rows'
 import { shouldSetExcerptListLoadingOnFlatReload } from '@/pages/vault/vault-excerpt-list-loading'
 import {
-  buildBrowseFlatSliceFromUnionCache,
-  canSyncApplyBrowseFlatFromUnionCache,
   canSyncShowBookmarkTree,
-  filterBrowseUnionToExcerptAssets,
   resolveReadyTabSwitchLoadingFlags,
   shouldSetLoadStateLoadingOnPanelLoad
 } from '@/pages/vault/vault-panel-tab-switch'
-
-const baseContext = {
-  ownerId: '11111111-1111-4111-8111-111111111111',
-  sourceLocalProfileId: '22222222-2222-4222-8222-222222222222',
-  now: () => '2026-01-01T00:00:00.000Z'
-}
 
 function stubRow(id: string): ExcerptVaultListRow {
   return {
@@ -68,100 +55,6 @@ describe('resolveReadyTabSwitchLoadingFlags（防复发契约）', () => {
       setLoadStateLoading: true,
       setExcerptListLoading: true
     })
-  })
-})
-
-describe('canSyncApplyBrowseFlatFromUnionCache', () => {
-  it('无 query 且并集已加载时，全部 / 摘录可同步派生', () => {
-    expect(
-      canSyncApplyBrowseFlatFromUnionCache({
-        hasActiveVaultQuery: false,
-        activeFilter: 'all',
-        browseUnionAssetsLength: 3
-      })
-    ).toBe(true)
-    expect(
-      canSyncApplyBrowseFlatFromUnionCache({
-        hasActiveVaultQuery: false,
-        activeFilter: 'text_excerpt',
-        browseUnionAssetsLength: 3
-      })
-    ).toBe(true)
-  })
-
-  it('有 query / 并集空 / 书签筛选不可同步派生平铺', () => {
-    expect(
-      canSyncApplyBrowseFlatFromUnionCache({
-        hasActiveVaultQuery: true,
-        activeFilter: 'all',
-        browseUnionAssetsLength: 3
-      })
-    ).toBe(false)
-    expect(
-      canSyncApplyBrowseFlatFromUnionCache({
-        hasActiveVaultQuery: false,
-        activeFilter: 'all',
-        browseUnionAssetsLength: 0
-      })
-    ).toBe(false)
-    expect(
-      canSyncApplyBrowseFlatFromUnionCache({
-        hasActiveVaultQuery: false,
-        activeFilter: 'bookmark',
-        browseUnionAssetsLength: 3
-      })
-    ).toBe(false)
-  })
-})
-
-describe('filterBrowseUnionToExcerptAssets / buildBrowseFlatSliceFromUnionCache', () => {
-  const excerptA = createTextExcerptMemoryItem({
-    ...baseContext,
-    payload: {
-      selectedText: 'a',
-      sourceUrl: 'https://ex.example/e1',
-      pageTitle: 'E1'
-    }
-  })
-  const bookmarkB = createBookmarkMemoryItem({
-    ...baseContext,
-    payload: {
-      title: 'B',
-      url: 'https://bk.example/b1',
-      domain: 'bk.example'
-    }
-  })
-  const excerptC = createTextExcerptMemoryItem({
-    ...baseContext,
-    payload: {
-      selectedText: 'c',
-      sourceUrl: 'https://ex.example/e2',
-      pageTitle: 'E2'
-    }
-  })
-  const union = [excerptA, bookmarkB, excerptC]
-
-  it('摘录过滤只留 text_excerpt', () => {
-    expect(filterBrowseUnionToExcerptAssets(union).map(item => item.id)).toEqual([
-      excerptA.id,
-      excerptC.id
-    ])
-  })
-
-  it('全部切片 total=并集长；摘录切片 total=摘录数', () => {
-    const allSlice = buildBrowseFlatSliceFromUnionCache({
-      activeFilter: 'all',
-      browseUnionAssets: union
-    })
-    expect(allSlice.total).toBe(3)
-    expect(allSlice.items.map(item => item.id)).toEqual([excerptA.id, bookmarkB.id, excerptC.id])
-
-    const excerptSlice = buildBrowseFlatSliceFromUnionCache({
-      activeFilter: 'text_excerpt',
-      browseUnionAssets: union
-    })
-    expect(excerptSlice.total).toBe(2)
-    expect(excerptSlice.items.map(item => item.id)).toEqual([excerptA.id, excerptC.id])
   })
 })
 

@@ -51,6 +51,10 @@ import type {
 } from '@/core/messaging/import-messages'
 import type {
   ListMemoryItemsMessage,
+  ListSelectableExcerptIdsMessage,
+  ListSelectableExcerptIdsSuccessResponse,
+  ListVaultUnionPageMessage,
+  ListVaultUnionPageSuccessResponse,
   SearchVaultItemsMessage,
   GetMemoryItemMessage,
   DeleteMemoryItemMessage,
@@ -236,6 +240,24 @@ export async function listMemoryItems(
   payload?: ListMemoryItemsMessage['payload']
 ): Promise<MemoryBackgroundResponse> {
   return callBackground('LIST_MEMORY_ITEMS', payload) as Promise<MemoryBackgroundResponse>
+}
+
+/** 全部 tab 两路游标归并分页（首屏 + 滚动续页；单页 O(limit)）。 */
+export async function listVaultUnionPage(
+  payload?: ListVaultUnionPageMessage['payload']
+): Promise<ListVaultUnionPageSuccessResponse | MemoryItemErrorResponse> {
+  return callBackground('LIST_VAULT_UNION_PAGE', payload) as Promise<
+    ListVaultUnionPageSuccessResponse | MemoryItemErrorResponse
+  >
+}
+
+/** 全部/摘录 tab 批量全选：轻量游标分页返回活跃摘录 ID。 */
+export async function listSelectableExcerptIds(
+  payload?: ListSelectableExcerptIdsMessage['payload']
+): Promise<ListSelectableExcerptIdsSuccessResponse | MemoryItemErrorResponse> {
+  return callBackground('LIST_SELECTABLE_EXCERPT_IDS', payload) as Promise<
+    ListSelectableExcerptIdsSuccessResponse | MemoryItemErrorResponse
+  >
 }
 
 /**

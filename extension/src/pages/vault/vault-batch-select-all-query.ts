@@ -1,14 +1,19 @@
 /**
  * Vault 编辑态全选：按当前筛选（tab / 搜索）解析全部可匹配摘录 ID。
- * 不依赖虚拟列表已加载分页；有完整缓存时同步返回，否则由调用方拉全集。
+ * 不依赖虚拟列表已加载分页；浏览态走 LIST_SELECTABLE_EXCERPT_IDS 游标分页，
+ * 搜索态走 SEARCH_VAULT_ITEMS 分页，均不拉全量正文。
  */
 
 import type { MemoryItem } from '@/core/memory/memory-item'
+import type { VaultUnionKey } from '@/core/memory/vault-union-cursor-merge'
 import type { VaultTypeFilter } from '@/core/memory/vault-tabs'
 import { isVaultBatchSelectableItem } from '@/pages/vault/vault-batch-selection'
 
-/** 单页拉取上限（与 SEARCH_VAULT_ITEMS schema max 对齐）。 */
+/** 搜索态单页拉取上限（与 SEARCH_VAULT_ITEMS schema max 对齐）。 */
 export const VAULT_BATCH_SELECT_ALL_PAGE_LIMIT = 500 as const
+
+/** 浏览态游标全选单页 ID 上限（与 SW DEFAULT_SELECTABLE_EXCERPT_IDS_LIMIT 对齐，单页 < 1MB）。 */
+export const VAULT_BATCH_SELECT_ALL_CURSOR_LIMIT = 2000 as const
 
 export type VaultBatchMatchingSelectableIdsResult = {
   /** 当前筛选下可进全选的摘录 id（保序）。 */
@@ -29,39 +34,30 @@ export function listVaultBatchSelectableIdsFromMemoryItems(items: readonly Memor
 }
 
 /**
- * 尝试从本机已持有的并集 / 已加载切片解析匹配全集。
- * - 浏览「全部」且持有完整 browseUnionAssets → 摘录 id 全集
- * - 浏览「摘录」且持有完整并集缓存 → 摘录 id 全集
- * - 已加载条数覆盖 listTotal → 从已加载项抽摘录 id（搜索态含书签命中时亦适用）
+ * 尝试从本机已加载切片或已知计数解析匹配全集。
+ * - 书签 tab 只读 → 空集且 complete=true
+ * - 浏览态已知 selectableExcerptCount === 0 → 空集且 complete=true（无需额外 IPC）
+ * - 已加载条数覆盖 listTotal → 从已加载项抽摘录 id（小库首屏已全量，无需额外 IPC）
  */
 export function resolveVaultBatchMatchingSelectableIdsFromCache(input: {
   activeFilter: VaultTypeFilter
   hasQuery: boolean
-  browseUnionAssets: readonly MemoryItem[]
   loadedItems: readonly MemoryItem[]
   listTotal: number
+  /** 全部 tab 由 LIST_VAULT_UNION_PAGE 返回的活跃摘录总数（可选）。 */
+  selectableExcerptCount?: number | null | undefined
 }): VaultBatchMatchingSelectableIdsResult {
-  const { activeFilter, hasQuery, browseUnionAssets, loadedItems, listTotal } = input
+  const { activeFilter, hasQuery, loadedItems, listTotal, selectableExcerptCount } = input
 
   if (activeFilter === 'bookmark') {
     return { ids: [], complete: true }
   }
 
-  if (!hasQuery && browseUnionAssets.length > 0) {
-    if (activeFilter === 'all' || activeFilter === 'text_excerpt') {
-      // 浏览并集缓存在首屏即写满全集；loadMore 只切片不改并集。
-      return {
-        ids: listVaultBatchSelectableIdsFromMemoryItems(
-          activeFilter === 'text_excerpt'
-            ? browseUnionAssets.filter(item => item.type === 'text_excerpt')
-            : browseUnionAssets
-        ),
-        complete: true
-      }
-    }
+  if (!hasQuery && selectableExcerptCount === 0) {
+    return { ids: [], complete: true }
   }
 
-  if (listTotal >= 0 && loadedItems.length >= listTotal && listTotal >= 0) {
+  if (listTotal >= 0 && loadedItems.length >= listTotal) {
     // 已加载覆盖页头总数：命中集已齐（含搜索混排里的书签）。
     return {
       ids: listVaultBatchSelectableIdsFromMemoryItems(loadedItems),
@@ -83,9 +79,14 @@ export function shouldDisableVaultBatchSelectAll(input: {
   loadedSelectableCount: number
   loadedCount: number
   listTotal: number
+  /** 全部 tab 游标接口返回的活跃摘录总数；已知时优先以它为准。 */
+  selectableExcerptCount?: number | null | undefined
 }): boolean {
   if (input.busy) {
     return true
+  }
+  if (input.selectableExcerptCount !== undefined && input.selectableExcerptCount !== null) {
+    return input.selectableExcerptCount === 0
   }
   if (input.matchingComplete) {
     return input.matchingCount === 0
@@ -105,8 +106,14 @@ export type VaultBatchSelectAllListPage = {
   total: number
 }
 
+export type VaultBatchSelectAllCursorPage = {
+  ids: readonly string[]
+  nextCursor: VaultUnionKey | null
+  hasMore: boolean
+}
+
 /**
- * 分页拉齐当前筛选下全部可选项 id（搜索或无并集缓存的浏览）。
+ * 分页拉齐当前筛选下全部可选项 id（搜索态走 offset 分页）。
  * listPage(offset, limit) 须与当前 tab/搜索/排序口径一致。
  */
 export async function fetchVaultBatchMatchingSelectableIds(input: {
@@ -131,6 +138,40 @@ export async function fetchVaultBatchMatchingSelectableIds(input: {
     if (page.items.length < pageLimit) {
       break
     }
+  }
+
+  return ids
+}
+
+/**
+ * 游标分页拉齐全部活跃摘录 ID（浏览态「全部」/「摘录」tab 全选走 LIST_SELECTABLE_EXCERPT_IDS）。
+ * 不拉条目正文；按游标顺序去重拼接，防并发写造成重复或死循环。
+ */
+export async function fetchVaultBatchSelectableExcerptIdsByCursor(input: {
+  listPage: (cursor: VaultUnionKey | null, limit: number) => Promise<VaultBatchSelectAllCursorPage>
+  pageLimit?: number
+}): Promise<string[]> {
+  const pageLimit = input.pageLimit ?? VAULT_BATCH_SELECT_ALL_CURSOR_LIMIT
+  const seen = new Set<string>()
+  const ids: string[] = []
+  let cursor: VaultUnionKey | null = null
+
+  while (true) {
+    const page = await input.listPage(cursor, pageLimit)
+    for (const id of page.ids) {
+      if (seen.has(id)) {
+        continue
+      }
+      seen.add(id)
+      ids.push(id)
+    }
+    if (!page.hasMore || !page.nextCursor) {
+      break
+    }
+    if (cursor && page.nextCursor.savedAt === cursor.savedAt && page.nextCursor.id === cursor.id) {
+      break
+    }
+    cursor = page.nextCursor
   }
 
   return ids

@@ -7,10 +7,8 @@ import {
 import {
   chromeBookmarkLeafToSyntheticMemoryItem,
   collectChromeBookmarkLeavesFromIndex,
-  countVaultUnionAfterUrlDedup,
   isVaultSyntheticBookmarkItem,
   paginateVaultUnionAssets,
-  sortVaultAssetsBySavedAt,
   unionMemoryItemsWithChromeBookmarkLeaves,
   type VaultChromeBookmarkLeaf
 } from '@/core/memory/vault-asset-union'
@@ -70,7 +68,7 @@ describe('vault-asset-union', () => {
     expect(fromLeaf.payload.title).toBe('Attention Economy Is a Lie')
   })
 
-  it('全部总数 = 摘录数 + 书签数 − 同 URL 重叠', () => {
+  it('并集去重：摘录数 + 书签记忆数 + 未入库书签叶子数，同 URL 与已对齐叶子不重复', () => {
     const excerpt = createTextExcerptMemoryItem({
       ...baseContext,
       payload: {
@@ -104,11 +102,11 @@ describe('vault-asset-union', () => {
         memoryItemId: memoryBookmark.id
       })
     ]
-    const memoryItems = [excerpt, memoryBookmark]
-    const total = countVaultUnionAfterUrlDedup(memoryItems, leaves)
-    // 摘录1 + 书签记忆1 + 树独有1；同 URL 与已对齐叶子不重复
-    expect(total).toBe(3)
-    expect(total).toBe(unionMemoryItemsWithChromeBookmarkLeaves(memoryItems, leaves).length)
+    const unioned = unionMemoryItemsWithChromeBookmarkLeaves([excerpt, memoryBookmark], leaves)
+    expect(unioned).toHaveLength(3)
+    const pages = paginateVaultItems(unioned, 2)
+    expect(concatVaultPages(pages)).toEqual(unioned)
+    expect(paginateVaultUnionAssets(unioned, 0, 2)).toEqual(unioned.slice(0, 2))
   })
 
   it('同 URL 双存在时只出现一次且为 memory item 形态', () => {
@@ -131,43 +129,6 @@ describe('vault-asset-union', () => {
     expect(unioned).toHaveLength(1)
     expect(unioned[0]?.id).toBe(excerpt.id)
     expect(isVaultSyntheticBookmarkItem(unioned[0]!)).toBe(false)
-  })
-
-  it('按保存时间排序；分页并集不重不漏', () => {
-    const older = createTextExcerptMemoryItem({
-      ...baseContext,
-      now: () => '2026-01-01T00:00:00.000Z',
-      payload: {
-        selectedText: 'old',
-        sourceUrl: 'https://example.com/old',
-        pageTitle: 'Old'
-      }
-    })
-    const newerLeaf = leaf({
-      chromeId: '8',
-      title: 'New bookmark',
-      url: 'https://example.com/new',
-      savedAt: '2026-06-01T00:00:00.000Z'
-    })
-    const mid = createTextExcerptMemoryItem({
-      ...baseContext,
-      now: () => '2026-03-01T00:00:00.000Z',
-      payload: {
-        selectedText: 'mid',
-        sourceUrl: 'https://example.com/mid',
-        pageTitle: 'Mid'
-      }
-    })
-    const unioned = sortVaultAssetsBySavedAt(
-      unionMemoryItemsWithChromeBookmarkLeaves([older, mid], [newerLeaf]),
-      'newest'
-    )
-    expect(
-      unioned.map(item => (item.type === 'bookmark' ? 'bookmark' : item.payload.sourceUrl))
-    ).toEqual(['bookmark', 'https://example.com/mid', 'https://example.com/old'])
-    const pages = paginateVaultItems(unioned, 2)
-    expect(concatVaultPages(pages)).toEqual(unioned)
-    expect(paginateVaultUnionAssets(unioned, 0, 2)).toEqual(unioned.slice(0, 2))
   })
 
   it('collectChromeBookmarkLeavesFromIndex 只收 bookmark 叶子', () => {
