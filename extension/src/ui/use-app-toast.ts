@@ -188,6 +188,24 @@ export function showAppToast(input: AppToastShowInput): number {
     }
   }
 
+  // 进行中进度更新：原地改文案保住同一 id，避免每页销毁重建重置入场动画导致不可见
+  if (!hasAction && input.tone === 'progress') {
+    const activeProgress = toasts.value.find(
+      item => item.tone === 'progress' && item.action == null
+    )
+    if (activeProgress) {
+      toasts.value = [{ ...activeProgress, message }]
+      if (durationMs == null) {
+        clearDismissTimer(activeProgress.id)
+        dismissPauseById.delete(activeProgress.id)
+      } else {
+        resetAutoDismissPause(ensurePauseState(activeProgress.id, durationMs), durationMs)
+        scheduleDismiss(activeProgress.id, durationMs)
+      }
+      return activeProgress.id
+    }
+  }
+
   // 新替旧：先清空再入队
   clearAllToasts()
 

@@ -325,4 +325,168 @@ describe('ExcerptVaultList 置底按钮游标分页验收', () => {
     expect(scrollToSpy).not.toHaveBeenCalled()
     expect(toast.toasts.value).toHaveLength(0)
   })
+
+  it('真机等价回归：1611 条变高摘录游标分页 + ResizeObserver 动态增高 + 哨兵并发，点置底到达真底部 ≤2px 且最后一条可见', async () => {
+    const REAL_TOTAL = 1611
+    const MEASURED_EXCERPT_STRIDE_PX = 188
+    const baseRow = makeRows(0, 1)[0]!
+    const excerptRows: ExcerptVaultListRow[] = Array.from({ length: REAL_TOTAL }, (_, i) => ({
+      ...baseRow,
+      id: `stress-${String(i).padStart(5, '0')}`,
+      kind: 'text_excerpt',
+      title: `Stress ${String(i).padStart(5, '0')}`,
+      subtitle: `Stress excerpt body #${i}`,
+      excerpt: `Long multi-line excerpt content for stress item ${i} that renders taller than initial 108px estimate.`,
+      note: i % 3 === 0 ? `Note on item ${i}` : ''
+    }))
+
+    // 模拟真实 ResizeObserver：每当摘录行挂载进虚拟窗口，回写实测高 188px（> 估高 108px）
+    globalThis.ResizeObserver = class {
+      private cb: ResizeObserverCallback
+      constructor(cb: ResizeObserverCallback) {
+        this.cb = cb
+      }
+      observe(target: Element) {
+        if (target instanceof HTMLElement && target.dataset.memoryItemId) {
+          queueMicrotask(() => {
+            this.cb(
+              [
+                {
+                  target,
+                  contentRect: { height: MEASURED_EXCERPT_STRIDE_PX } as DOMRectReadOnly,
+                  borderBoxSize: [{ blockSize: MEASURED_EXCERPT_STRIDE_PX, inlineSize: 600 }]
+                } as unknown as ResizeObserverEntry
+              ],
+              this as unknown as ResizeObserver
+            )
+          })
+        }
+      }
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver
+
+    // 捕获哨兵 IO 回调以便模拟哨兵与置底循环并发续页
+    const sentinelCallbacks: IntersectionObserverCallback[] = []
+    globalThis.IntersectionObserver = class {
+      constructor(cb: IntersectionObserverCallback) {
+        sentinelCallbacks.push(cb)
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof IntersectionObserver
+    const triggerSentinel = () => {
+      const cb = sentinelCallbacks[sentinelCallbacks.length - 1]
+      cb?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)
+    }
+
+    const rows = shallowRef<ExcerptVaultListRow[]>(excerptRows.slice(0, PAGE_SIZE))
+    const hasMore = ref(true)
+    const loadingMore = ref(false)
+    const loadingMoreError = ref('')
+    const totalCount = ref<number | null>(REAL_TOTAL)
+    const toast = useAppToast()
+    const progressToastIds = new Set<number>()
+    const progressMessages: string[] = []
+
+    // 复刻 Vault.vue 共享在途 Promise 的 loadMoreExcerpts 语义
+    let inFlight: Promise<void> | null = null
+    let actualPageFetches = 0
+    const loadMorePage = vi.fn(async () => {
+      if (inFlight) {
+        return inFlight
+      }
+      if (!hasMore.value) {
+        return
+      }
+      loadingMore.value = true
+      let task: Promise<void> | null = null
+      task = (async () => {
+        actualPageFetches += 1
+        await new Promise(resolve => setTimeout(resolve, 4))
+        const nextEnd = Math.min(REAL_TOTAL, rows.value.length + PAGE_SIZE)
+        rows.value = excerptRows.slice(0, nextEnd)
+        hasMore.value = nextEnd < REAL_TOTAL
+        const activeToast = toast.toasts.value[0]
+        if (activeToast && activeToast.tone === 'progress') {
+          progressToastIds.add(activeToast.id)
+          progressMessages.push(activeToast.message)
+        }
+      })().finally(() => {
+        loadingMore.value = false
+        if (inFlight === task) {
+          inFlight = null
+        }
+      })
+      inFlight = task
+      return task
+    })
+
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const app = createApp({
+      setup() {
+        return () =>
+          h(ExcerptVaultList, {
+            rows: rows.value,
+            detailExportMode: false,
+            selectedDetailExportIds: new Set<string>(),
+            detailExportSelectionRevision: 0,
+            hasMore: hasMore.value,
+            loadingMore: loadingMore.value,
+            loadingMoreError: loadingMoreError.value,
+            totalCount: totalCount.value,
+            listResetKey: 'all:',
+            loadMorePage,
+            onLoadMore: () => {
+              void loadMorePage()
+            }
+          })
+      }
+    })
+    app.mount(root)
+    mounts.push(app)
+    await nextTick()
+
+    const scrollEl = root.querySelector<HTMLElement>('.excerpt-vault-scroll')!
+    const { getScrollTop, getScrollHeight } = bindVirtualScrollGeometry(scrollEl)
+
+    // 先由哨兵触发一页并发续载（模拟用户刚接近哨兵或哨兵已忙时点击置底）
+    triggerSentinel()
+    expect(loadingMore.value).toBe(true)
+
+    const bottomBtn = root.querySelector<HTMLButtonElement>(
+      '[data-testid="app-scroll-jump-bottom"]'
+    )!
+    bottomBtn.click()
+    // 按钮自身上的 pointerdown / touchstart 不得误触发中止
+    bottomBtn.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    bottomBtn.dispatchEvent(new Event('touchstart', { bubbles: true }))
+
+    // 续载中途再模拟哨兵并发触发一次
+    await new Promise(resolve => setTimeout(resolve, 10))
+    triggerSentinel()
+
+    await flushFrames(24)
+
+    // 1611 条 = 首屏 200 + 8 页续载（全量加载，无误判失败）
+    expect(actualPageFetches).toBe(8)
+    expect(rows.value).toHaveLength(REAL_TOTAL)
+    expect(hasMore.value).toBe(false)
+    expect(loadingMoreError.value).toBe('')
+    // 进度 tips 全程保住同一 id（不重置入场动画）且有 counted 进度
+    expect(progressToastIds.size).toBe(1)
+    expect(progressMessages.length).toBeGreaterThan(0)
+    expect(progressMessages.some(msg => msg.includes('/1611'))).toBe(true)
+    // 完成后 toast 已清理且无 error toast
+    expect(toast.toasts.value).toHaveLength(0)
+
+    // 实测高回写后仍稳定收敛到真底部 ≤2px
+    const maxScrollTop = getScrollHeight() - CLIENT_HEIGHT
+    expect(Math.abs(getScrollTop() - maxScrollTop)).toBeLessThanOrEqual(2)
+    // 第 1611 条（stress-01610）在虚拟列表可见窗口内渲染
+    const lastItemEl = root.querySelector<HTMLElement>('[data-memory-item-id="stress-01610"]')
+    expect(lastItemEl).toBeTruthy()
+  })
 })

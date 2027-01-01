@@ -24,6 +24,7 @@ import {
   runPaginatedJumpToBottom,
   scrollAppJumpTargetToBottom,
   scrollAppJumpTargetToTop,
+  scrollAppJumpTargetToTrueBottom,
   type AppScrollJumpTarget,
   type ScrollJumpBottomProgress
 } from '@/ui/app-scroll-jump'
@@ -238,7 +239,13 @@ function abortBottomLoad(): void {
   loadingToBottom.value = false
 }
 
-/** 续载期间监听用户主动滚动意图：滚轮、触摸、拖动滚动条/列表点击、方向/翻页键。 */
+function isEventInsideJumpHost(event: Event): boolean {
+  return Boolean(
+    hostEl.value && event.target instanceof Node && hostEl.value.contains(event.target)
+  )
+}
+
+/** 续载期间监听用户主动滚动意图：滚轮、触摸、拖动滚动条/列表点击、方向/翻页键（点击胶囊本身不中止）。 */
 function bindManualAbortListeners(target: AppScrollJumpTarget | null): void {
   teardownManualAbortListeners()
   if (target == null) {
@@ -246,9 +253,14 @@ function bindManualAbortListeners(target: AppScrollJumpTarget | null): void {
   }
   const scrollEventHost: EventTarget = target === 'document' ? window : target
   const onWheel = (): void => abortBottomLoad()
-  const onTouchStart = (): void => abortBottomLoad()
+  const onTouchStart = (event: Event): void => {
+    if (isEventInsideJumpHost(event)) {
+      return
+    }
+    abortBottomLoad()
+  }
   const onPointerDown = (event: Event): void => {
-    if (hostEl.value && event.target instanceof Node && hostEl.value.contains(event.target)) {
+    if (isEventInsideJumpHost(event)) {
       return
     }
     abortBottomLoad()
@@ -339,11 +351,42 @@ function handleJumpTop(): void {
   })
 }
 
+async function waitForVirtualLayoutSettle(): Promise<void> {
+  await nextTick()
+  await new Promise<void>(resolve => {
+    requestAnimationFrame(() => resolve())
+  })
+  await nextTick()
+}
+
 async function handleJumpBottom(): Promise<void> {
   if (loadingToBottom.value) {
     return
   }
   if (!props.hasMore || !props.loadMorePage) {
+    if (props.loadMorePage) {
+      const controller = new AbortController()
+      bottomLoadAbort = controller
+      bindManualAbortListeners(props.target)
+      try {
+        const reached = await scrollAppJumpTargetToTrueBottom(props.target, {
+          signal: controller.signal,
+          waitForLayout: waitForVirtualLayoutSettle
+        })
+        if (reached && !controller.signal.aborted) {
+          emit('jumpBottom')
+        }
+      } finally {
+        if (bottomLoadAbort === controller) {
+          bottomLoadAbort = null
+          teardownManualAbortListeners()
+        }
+        requestAnimationFrame(() => {
+          syncProgress()
+        })
+      }
+      return
+    }
     scrollAppJumpTargetToBottom(props.target)
     emit('jumpBottom')
     requestAnimationFrame(() => {
@@ -370,36 +413,51 @@ async function handleJumpBottom(): Promise<void> {
       onProgress: showBottomLoadProgressToast
     })
 
-    if (bottomLoadAbort === controller) {
-      bottomLoadAbort = null
-    }
-    teardownManualAbortListeners()
-    dismissProgressToast()
-    loadingToBottom.value = false
-
     if (outcome === 'aborted' || controller.signal.aborted) {
+      if (bottomLoadAbort === controller) {
+        bottomLoadAbort = null
+      }
+      teardownManualAbortListeners()
+      dismissProgressToast()
+      loadingToBottom.value = false
       return
     }
 
     if (outcome === 'failed') {
+      if (bottomLoadAbort === controller) {
+        bottomLoadAbort = null
+      }
+      teardownManualAbortListeners()
+      dismissProgressToast()
+      loadingToBottom.value = false
       const errorText = props.loadMoreError?.trim() || t('ui_scroll_to_bottom_load_failed')
       toast.error(errorText)
-      await nextTick()
-      scrollAppJumpTargetToBottom(props.target)
+      await scrollAppJumpTargetToTrueBottom(props.target, {
+        waitForLayout: waitForVirtualLayoutSettle
+      })
       requestAnimationFrame(() => {
         syncProgress()
       })
       return
     }
 
-    await nextTick()
-    await new Promise<void>(resolve => {
-      requestAnimationFrame(() => resolve())
-    })
+    await waitForVirtualLayoutSettle()
     if (controller.signal.aborted) {
       return
     }
-    scrollAppJumpTargetToBottom(props.target)
+    const reached = await scrollAppJumpTargetToTrueBottom(props.target, {
+      signal: controller.signal,
+      waitForLayout: waitForVirtualLayoutSettle
+    })
+    if (bottomLoadAbort === controller) {
+      bottomLoadAbort = null
+    }
+    teardownManualAbortListeners()
+    dismissProgressToast()
+    loadingToBottom.value = false
+    if (!reached || controller.signal.aborted) {
+      return
+    }
     emit('jumpBottom')
     requestAnimationFrame(() => {
       syncProgress()

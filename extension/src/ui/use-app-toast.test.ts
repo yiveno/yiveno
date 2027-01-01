@@ -159,4 +159,18 @@ describe('useAppToast · tips 胶囊契约', () => {
     vi.advanceTimersByTime(1)
     expect(toasts.value).toHaveLength(0)
   })
+
+  it('连续 progress 更新原地改文案并保持同一 id（防高频续页重置入场动画）', () => {
+    const { toasts, progress } = useAppToast()
+    const id1 = progress('Loading 200/1611')
+    const id2 = progress('Loading 400/1611')
+    const id3 = progress('Loading 1611/1611')
+
+    expect(id2).toBe(id1)
+    expect(id3).toBe(id1)
+    expect(toasts.value).toHaveLength(1)
+    expect(toasts.value[0]?.id).toBe(id1)
+    expect(toasts.value[0]?.message).toBe('Loading 1611/1611')
+    expect(toasts.value[0]?.tone).toBe('progress')
+  })
 })

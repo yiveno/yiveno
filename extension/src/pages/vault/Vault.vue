@@ -1659,9 +1659,18 @@ async function refreshFlatListSilent(): Promise<void> {
   }
 }
 
-/** 「加载更多」：全部 tab 走游标续页，其余走 offset 分页追加；busy 中连点直接返回；失败写行内重试。 */
+/** 进行中的 loadMore 请求 Promise（哨兵与置底循环并发时共享同一请求，避免早退误判停滞）。 */
+let loadMoreExcerptsInFlight: Promise<void> | null = null
+
+/** 「加载更多」：全部 tab 走游标续页，其余走 offset 分页追加；并发调用共享在途 Promise；失败写行内重试。 */
 async function loadMoreExcerpts(): Promise<void> {
-  if (loadingMoreExcerpts.value || showingBookmarkTreeBrowse.value) {
+  if (showingBookmarkTreeBrowse.value) {
+    return
+  }
+  if (loadMoreExcerptsInFlight) {
+    return loadMoreExcerptsInFlight
+  }
+  if (loadingMoreExcerpts.value) {
     return
   }
   if (isAllBrowseMode.value) {
@@ -1674,10 +1683,55 @@ async function loadMoreExcerpts(): Promise<void> {
   loadingMoreExcerpts.value = true
   loadingMoreExcerptsError.value = ''
   const requestToken = ++excerptListRequestToken
-  try {
-    if (hasActiveVaultQuery.value) {
-      const response = await searchVaultItems(
-        buildSearchVaultPayload(VAULT_LIST_LIMIT, listRows.value.length)
+  let task: Promise<void> | null = null
+  task = (async () => {
+    try {
+      if (hasActiveVaultQuery.value) {
+        const response = await searchVaultItems(
+          buildSearchVaultPayload(VAULT_LIST_LIMIT, listRows.value.length)
+        )
+        if (requestToken !== excerptListRequestToken) {
+          return
+        }
+        if (!response.ok) {
+          loadingMoreExcerptsError.value = tMemoryError(response.errorCode)
+          return
+        }
+        if (!('items' in response)) {
+          loadingMoreExcerptsError.value = t('vault_invalid_response')
+          return
+        }
+        items.value = [...items.value, ...response.items]
+        listTotal.value = response.total
+        mergeNoteSummaries(response.noteSummaries, false)
+        rebuildListRows()
+        return
+      }
+
+      if (isAllBrowseMode.value) {
+        const response = await listVaultUnionPage({
+          limit: VAULT_UNION_PAGE_LIMIT,
+          cursor: unionPageState.value.nextCursor,
+          sort: VAULT_BROWSE_SORT
+        })
+        if (requestToken !== excerptListRequestToken) {
+          return
+        }
+        if (!response.ok) {
+          loadingMoreExcerptsError.value = tMemoryError(response.errorCode)
+          return
+        }
+        const nextState = appendVaultUnionNextPage(unionPageState.value, response)
+        unionPageState.value = nextState
+        items.value = [...nextState.items]
+        listTotal.value = nextState.total
+        mergeNoteSummaries(response.noteSummaries, false)
+        rebuildListRows()
+        return
+      }
+
+      const response = await listMemoryItems(
+        buildBrowseListPayload(VAULT_LIST_LIMIT, listRows.value.length)
       )
       if (requestToken !== excerptListRequestToken) {
         return
@@ -1694,54 +1748,17 @@ async function loadMoreExcerpts(): Promise<void> {
       listTotal.value = response.total
       mergeNoteSummaries(response.noteSummaries, false)
       rebuildListRows()
-      return
+    } catch {
+      loadingMoreExcerptsError.value = tMemoryError('MEMORY_OPERATION_FAILED')
     }
-
-    if (isAllBrowseMode.value) {
-      const response = await listVaultUnionPage({
-        limit: VAULT_UNION_PAGE_LIMIT,
-        cursor: unionPageState.value.nextCursor,
-        sort: VAULT_BROWSE_SORT
-      })
-      if (requestToken !== excerptListRequestToken) {
-        return
-      }
-      if (!response.ok) {
-        loadingMoreExcerptsError.value = tMemoryError(response.errorCode)
-        return
-      }
-      const nextState = appendVaultUnionNextPage(unionPageState.value, response)
-      unionPageState.value = nextState
-      items.value = [...nextState.items]
-      listTotal.value = nextState.total
-      mergeNoteSummaries(response.noteSummaries, false)
-      rebuildListRows()
-      return
-    }
-
-    const response = await listMemoryItems(
-      buildBrowseListPayload(VAULT_LIST_LIMIT, listRows.value.length)
-    )
-    if (requestToken !== excerptListRequestToken) {
-      return
-    }
-    if (!response.ok) {
-      loadingMoreExcerptsError.value = tMemoryError(response.errorCode)
-      return
-    }
-    if (!('items' in response)) {
-      loadingMoreExcerptsError.value = t('vault_invalid_response')
-      return
-    }
-    items.value = [...items.value, ...response.items]
-    listTotal.value = response.total
-    mergeNoteSummaries(response.noteSummaries, false)
-    rebuildListRows()
-  } catch {
-    loadingMoreExcerptsError.value = tMemoryError('MEMORY_OPERATION_FAILED')
-  } finally {
+  })().finally(() => {
     loadingMoreExcerpts.value = false
-  }
+    if (loadMoreExcerptsInFlight === task) {
+      loadMoreExcerptsInFlight = null
+    }
+  })
+  loadMoreExcerptsInFlight = task
+  return task
 }
 
 /** 书签同步失败后重试：sync OFF 时只 toast 指路；否则复用 ENSURE。 */

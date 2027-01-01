@@ -32,6 +32,83 @@ export { resolveScrollProgress, resolveScrollProgressDashLength }
 export const scrollAppJumpTargetToTop = scrollJumpTargetToTop
 export const scrollAppJumpTargetToBottom = scrollJumpTargetToBottom
 
+/** 瞬时滚到底（用于虚拟列表真底收敛，避免 smooth 动画扫过千条未测行撑高 scrollHeight）。 */
+export function scrollAppJumpTargetToBottomInstant(target: AppScrollJumpTarget | null): void {
+  if (target == null) {
+    return
+  }
+  if (target === 'document') {
+    const geometry = readAppScrollJumpGeometry('document')
+    window.scrollTo({ top: geometry?.maxScrollTop ?? 0, behavior: 'auto' })
+    return
+  }
+  target.scrollTo({ top: target.scrollHeight, behavior: 'auto' })
+}
+
+export interface ScrollToTrueBottomOptions {
+  signal?: AbortSignal | undefined
+  /** 最大收敛轮次（防异常布局抖动死循环） */
+  maxPasses?: number | undefined
+  /** 距真底容差（px） */
+  tolerancePx?: number | undefined
+  /** 每轮瞬时滚底后等待虚拟列表渲染与 ResizeObserver 回写高度 */
+  waitForLayout?: (() => Promise<void>) | undefined
+}
+
+const DEFAULT_TRUE_BOTTOM_MAX_PASSES = 10
+const DEFAULT_TRUE_BOTTOM_TOLERANCE_PX = 2
+
+/**
+ * 虚拟列表真底收敛：每轮瞬时跳到当前 scrollHeight，等待一帧虚拟窗口渲染与 RO 回写实测行高，
+ * 若 scrollHeight 增长或距底 > tolerancePx 则续跳，直至稳定到达真底部或被用户中止。
+ */
+export async function scrollAppJumpTargetToTrueBottom(
+  target: AppScrollJumpTarget | null,
+  options: ScrollToTrueBottomOptions = {}
+): Promise<boolean> {
+  if (target == null || options.signal?.aborted) {
+    return false
+  }
+  const maxPasses = Math.max(1, Math.trunc(options.maxPasses ?? DEFAULT_TRUE_BOTTOM_MAX_PASSES))
+  const tolerancePx = Math.max(0, options.tolerancePx ?? DEFAULT_TRUE_BOTTOM_TOLERANCE_PX)
+  const waitForLayout =
+    options.waitForLayout ??
+    (() =>
+      new Promise<void>(resolve => {
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => resolve())
+        } else {
+          setTimeout(resolve, 16)
+        }
+      }))
+
+  for (let pass = 0; pass < maxPasses; pass += 1) {
+    if (options.signal?.aborted) {
+      return false
+    }
+    const before = readAppScrollJumpGeometry(target)
+    if (!before) {
+      return false
+    }
+    scrollAppJumpTargetToBottomInstant(target)
+    await waitForLayout()
+    if (options.signal?.aborted) {
+      return false
+    }
+    const after = readAppScrollJumpGeometry(target)
+    if (!after) {
+      return false
+    }
+    const remainingPx = Math.max(0, after.maxScrollTop - after.scrollTop)
+    const heightDeltaPx = Math.abs(after.scrollHeight - before.scrollHeight)
+    if (remainingPx <= tolerancePx && heightDeltaPx <= tolerancePx) {
+      return true
+    }
+  }
+
+  return !options.signal?.aborted
+}
+
 /** 测试/探针：当前是否会走瞬时跳（reduced-motion）。 */
 export function appScrollJumpUsesInstantBehavior(): boolean {
   return prefersReducedMotion()

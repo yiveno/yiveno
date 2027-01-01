@@ -422,4 +422,80 @@ describe('app-scroll-jump', () => {
       expect(calls).toBe(1)
     })
   })
+
+  describe('scrollAppJumpTargetToTrueBottom', () => {
+    it('虚拟列表滚底后 scrollHeight 因实测行高动态增长时自动收敛到真底 ≤2px', async () => {
+      const { scrollAppJumpTargetToTrueBottom } = await import('@/ui/app-scroll-jump')
+      const el = document.createElement('div')
+      let currentScrollTop = 0
+      let currentScrollHeight = 174_000
+      const clientHeight = 480
+
+      Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => clientHeight })
+      Object.defineProperty(el, 'scrollHeight', {
+        configurable: true,
+        get: () => currentScrollHeight
+      })
+      Object.defineProperty(el, 'scrollTop', {
+        configurable: true,
+        get: () => currentScrollTop,
+        set: (v: number) => {
+          currentScrollTop = Math.max(0, Math.min(v, currentScrollHeight - clientHeight))
+        }
+      })
+
+      let pass = 0
+      const scrollToSpy = vi.fn((options?: ScrollToOptions | number) => {
+        const targetTop = typeof options === 'number' ? options : (options?.top ?? 0)
+        currentScrollTop = Math.max(0, Math.min(targetTop, currentScrollHeight - clientHeight))
+        pass += 1
+        // 模拟 ResizeObserver 在前两轮滚底后把新渲染的末尾卡片实测行高回写，总高增长
+        if (pass === 1) {
+          currentScrollHeight = 175_400
+        } else if (pass === 2) {
+          currentScrollHeight = 175_960
+        }
+      })
+      el.scrollTo = scrollToSpy as unknown as HTMLElement['scrollTo']
+
+      const reached = await scrollAppJumpTargetToTrueBottom(el, {
+        waitForLayout: async () => undefined
+      })
+
+      expect(reached).toBe(true)
+      expect(scrollToSpy).toHaveBeenCalledTimes(3)
+      expect(Math.abs(currentScrollTop - (currentScrollHeight - clientHeight))).toBeLessThanOrEqual(
+        2
+      )
+    })
+
+    it('signal 中止时立刻停止收敛并返回 false', async () => {
+      const { scrollAppJumpTargetToTrueBottom } = await import('@/ui/app-scroll-jump')
+      const el = document.createElement('div')
+      const controller = new AbortController()
+      let currentScrollTop = 0
+      let currentScrollHeight = 10_000
+      Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => 500 })
+      Object.defineProperty(el, 'scrollHeight', {
+        configurable: true,
+        get: () => currentScrollHeight
+      })
+      Object.defineProperty(el, 'scrollTop', {
+        configurable: true,
+        get: () => currentScrollTop
+      })
+      el.scrollTo = vi.fn(() => {
+        currentScrollTop = 9500
+        currentScrollHeight = 12_000
+        controller.abort()
+      }) as unknown as HTMLElement['scrollTo']
+
+      const reached = await scrollAppJumpTargetToTrueBottom(el, {
+        signal: controller.signal,
+        waitForLayout: async () => undefined
+      })
+
+      expect(reached).toBe(false)
+    })
+  })
 })
