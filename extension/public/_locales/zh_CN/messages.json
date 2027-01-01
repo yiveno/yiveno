@@ -5167,6 +5167,9 @@
   "import_importing_aria": {
     "message": "正在导入划重点"
   },
+  "import_importing_cancel": {
+    "message": "取消导入"
+  },
   "import_importing_cancelling": {
     "message": "正在取消…"
   },
@@ -6287,22 +6290,6 @@
   "ui_scroll_to_bottom": {
     "message": "到底部"
   },
-  "ui_scroll_to_bottom_loading_counted": {
-    "message": "正在加载剩余内容… $1/$2",
-    "placeholders": {
-      "loaded": {
-        "content": "$1",
-        "example": "400"
-      },
-      "total": {
-        "content": "$2",
-        "example": "1558"
-      }
-    }
-  },
-  "ui_scroll_to_bottom_loading_indeterminate": {
-    "message": "正在加载剩余内容…"
-  },
   "ui_scroll_to_bottom_load_failed": {
     "message": "未能加载剩余内容，已停在当前底部，请重试。"
   },
@@ -6662,5 +6649,21 @@
         "content": "$1"
       }
     }
+  },
+  "ui_scroll_to_bottom_progress_counted": {
+    "message": "正在接续剩余内容… $1/$2",
+    "placeholders": {
+      "loaded": {
+        "content": "$1",
+        "example": "400"
+      },
+      "total": {
+        "content": "$2",
+        "example": "1558"
+      }
+    }
+  },
+  "ui_scroll_to_bottom_progress_indeterminate": {
+    "message": "正在接续剩余内容…"
   }
 }

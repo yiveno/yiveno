@@ -5169,6 +5169,9 @@
   "import_importing_aria": {
     "message": "Importing highlights"
   },
+  "import_importing_cancel": {
+    "message": "Cancel import"
+  },
   "import_importing_cancelling": {
     "message": "Cancelling…"
   },
@@ -6289,22 +6292,6 @@
   "ui_scroll_to_bottom": {
     "message": "Jump to bottom"
   },
-  "ui_scroll_to_bottom_loading_counted": {
-    "message": "Loading remaining items… $1/$2",
-    "placeholders": {
-      "loaded": {
-        "content": "$1",
-        "example": "400"
-      },
-      "total": {
-        "content": "$2",
-        "example": "1558"
-      }
-    }
-  },
-  "ui_scroll_to_bottom_loading_indeterminate": {
-    "message": "Loading remaining items…"
-  },
   "ui_scroll_to_bottom_load_failed": {
     "message": "Couldn’t load the rest. Stopped at the current bottom — try again."
   },
@@ -6664,5 +6651,21 @@
         "content": "$1"
       }
     }
+  },
+  "ui_scroll_to_bottom_progress_counted": {
+    "message": "Getting remaining items… $1/$2",
+    "placeholders": {
+      "loaded": {
+        "content": "$1",
+        "example": "400"
+      },
+      "total": {
+        "content": "$2",
+        "example": "1558"
+      }
+    }
+  },
+  "ui_scroll_to_bottom_progress_indeterminate": {
+    "message": "Getting remaining items…"
   }
 }

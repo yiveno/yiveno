@@ -277,7 +277,7 @@ async function handleUnboxUndo(): Promise<void> {
               :disabled="importCancelling"
               @click="cancelImport"
             >
-              {{ t('common_cancel') }}
+              {{ t('import_importing_cancel') }}
             </AppButton>
           </template>
           <template v-else>

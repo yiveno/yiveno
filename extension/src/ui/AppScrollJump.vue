@@ -298,8 +298,8 @@ function waitForLoadingMoreIdle(signal: AbortSignal): Promise<void> {
 function showBottomLoadProgressToast(progress: ScrollJumpBottomProgress): void {
   const message =
     progress.mode === 'counted'
-      ? t('ui_scroll_to_bottom_loading_counted', [String(progress.loaded), String(progress.total)])
-      : t('ui_scroll_to_bottom_loading_indeterminate')
+      ? t('ui_scroll_to_bottom_progress_counted', [String(progress.loaded), String(progress.total)])
+      : t('ui_scroll_to_bottom_progress_indeterminate')
   progressToastId = toast.progress(message)
 }
 

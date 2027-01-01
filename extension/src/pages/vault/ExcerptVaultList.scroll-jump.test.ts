@@ -204,7 +204,7 @@ describe('ExcerptVaultList 置底按钮游标分页验收', () => {
     expect(rows.value).toHaveLength(TOTAL_ITEMS)
     expect(hasMore.value).toBe(false)
     expect(progressHistory.length).toBeGreaterThan(0)
-    expect(progressHistory[0]).toContain('ui_scroll_to_bottom_loading_counted')
+    expect(progressHistory[0]).toContain('ui_scroll_to_bottom_progress_counted')
     expect(toast.toasts.value).toHaveLength(0)
 
     // 最终 scrollTop 到达 scrollHeight - clientHeight 容差内
