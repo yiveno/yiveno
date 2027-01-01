@@ -1,7 +1,7 @@
 # Cursor Hooks（Yiveno 项目级）
 
 > **配置：** [`.cursor/hooks.json`](../hooks.json)  
-> **Agent 开机上下文：** 以 [`.cursor/rules/session-boot.mdc`](../rules/session-boot.mdc)（`alwaysApply`）为准，**不依赖** hook 注入。
+> **Agent 开机上下文：** 当下读 `yiveno-docs/specs/product/CURRENT.md`；[`.cursor/rules/session-boot.mdc`](../rules/session-boot.mdc) 为指针+冻结（description），**不依赖** hook 注入。
 
 | Hook                   | 脚本                       | 作用                                                                     |
 | ---------------------- | -------------------------- | ------------------------------------------------------------------------ |

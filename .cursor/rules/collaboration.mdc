@@ -1,11 +1,11 @@
 ---
-description: 协作·高频核（分工/打包/在线·接管/禁令）；详规见 collaboration-ops.mdc
-alwaysApply: true
+description: 协作·高频核（分工/在线·接管/UI 硬条款）；详规见 collaboration-ops.mdc；打包归属见 project.mdc
+alwaysApply: false
 ---
 
 # 协作（用户 / 阿黄 / Gemini / gb / Antigravity）
 
-> 详规（测试分工 / UI 流水线 / 检查点）→ `collaboration-ops.mdc`。本批目标/基线/锁只写执行提示词头。
+> 详规（测试分工 / UI 流水线 / 检查点）→ `collaboration-ops.mdc`。本批目标/基线/锁只写执行提示词头。打包/`build*`/watch 归属见 `project.mdc`（与本文件去重，只留一处）。
 
 ## 分工与授权
 
@@ -17,12 +17,10 @@ alwaysApply: true
 
 阿黄↔gb 不直连。**提示词=全部授权**；锚点漂移先停汇报，勿自行改提示词。
 
-## 打包 / 门禁 / 模式
+## 模式
 
-- gb **不**跑 `build` / `build:*` / `build:watch` / 产物命令；维护者常驻 watch 出 `dist/`；`dist-prod` 用户自打；禁叠第二份 watch。
-- push 的 pre-push **只跑门禁**（typecheck/test/knip/doc:check），不打包。检验分级见 `collaboration-ops.mdc`。
-- `dist/` 疑似未更新 → 查 watch 或问用户；**禁** gb 重打。
 - **在线（默认）**：不要求 chrome-devtools MCP；UI 用户亲眼验。**接管**：用户口令「接管」→ MCP 按提示词范围；「停/交还」→回手动。禁从消息来源推断模式。
+- push 的 pre-push **只跑门禁**（typecheck/test/knip/doc:check），不打包。检验分级见 `collaboration-ops.mdc`。
 
 ## UI / 产品面硬条款（每批默认；Brief 豁免须明示）
 
@@ -33,4 +31,4 @@ alwaysApply: true
 5. **举例=类指针**：抽通用机制，禁针对单例特例分支。
 6. **产品面文案**：过 `product-surface-label-policy`（`i18n:check`）；失败文案带下一步。
 
-任务纪律见 `session-boot.mdc`。外壳共识：重度 Chrome 用户第一反应能对上；不发明需说明书的外壳隐喻。
+任务纪律见 `session-boot.mdc` / `agent-core.mdc`。外壳共识：重度 Chrome 用户第一反应能对上；不发明需说明书的外壳隐喻。

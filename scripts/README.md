@@ -35,7 +35,7 @@
 
 ### `doc:check` → `check-doc-drift.mjs`
 
-**作用：** 防止 message type / CURRENT / session-boot / ESLint 铁律在文档与代码之间漂移。**只读校验**（漂移则 exit 1；**不**自动改写文件）。session-boot 同步写入用 `bun run sync:ide-boot`（无 `--check`）。
+**作用：** 防止 message type / CURRENT / session-boot 指针 / ESLint 铁律在文档与代码之间漂移。**只读校验**（漂移则 exit 1；**不**自动改写文件）。`sync:ide-boot` 只校指针契约（**不再**把 CURRENT 复制进 `session-boot`）。
 
 **校验项：**
 
@@ -43,7 +43,7 @@
 - `message-handler.ts` 中的 type 在 `core/messaging/*.ts` 中有 Zod schema 定义
 - 产品文档 §4 核心 type 已在 registry 中登记
 - `CURRENT.md` 存在且包含「最后更新：YYYY-MM-DD」
-- `session-boot.mdc`「当下」块与 CURRENT 同步（内调 `sync-ide-boot.mjs --check`）
+- `session-boot.mdc` 指针契约（指向 CURRENT；禁 SYNC 复制块 /「当下」表；内调 `sync-ide-boot.mjs --check`）
 - **GATE-01**：`check-eslint-architecture-gate.mjs`（仓根 / extension cwd 铁律一致 + 红绿探针）
 - **ES-1**：`check-es1-vue-template-gate.mjs`（allowlist ≤10 + 红绿探针）
 
@@ -52,8 +52,8 @@
 ```bash
 bun run doc:check                    # 仅校验；漂移 / 铁律失败 → exit 1
 bun run doc:check:all                # = doc:check + doc:check:consistency + docs:check-diagrams
-bun run sync:ide-boot                # 需要写入 session-boot 时另跑
-bun run sync:ide-boot --check        # 仅校验 session-boot ↔ CURRENT
+bun run sync:ide-boot                # 校 CURRENT + session-boot 指针（不再写入复制块）
+bun run sync:ide-boot --check        # 同上（门禁用）
 ```
 
 **CI / pre-push：** 走 `doc:check:all`（`.github/workflows/ci.yml` quality-check；`.husky/pre-push` 常驻）。
@@ -185,18 +185,18 @@ bun run watch              # = env:sync:dev + 启动 mprocs
 
 ### `sync-ide-boot.mjs`
 
-**作用：** 将 `yiveno-docs/specs/product/CURRENT.md` 的「当下」块同步至 `.cursor/rules/session-boot.mdc`。
+**作用：** 校验 `CURRENT.md` 存在且含更新日期，并强制 `session-boot.mdc` **只留指针**（禁 SYNC 复制块 /「当下」状态表）。
 
-**背景：** `CURRENT.md` 是当下焦点的唯一手写源；`session-boot.mdc` 是 Cursor 每会话自动注入的「当下事实」。本脚本消除两处手双写。
+**背景：** `CURRENT.md` 是当下焦点的唯一手写源。5-102-3 起**不再**把当下复制进 rules（复制即漂移）；`session-boot.mdc` 仅指针 + 冻结铁律（description 触发）。
 
 **运行：**
 
 ```bash
-bun run sync:ide-boot         # 同步（如有差异则写入）
-bun run sync:ide-boot --check  # 仅校验，不同步
+bun run sync:ide-boot         # 校 CURRENT + session-boot 指针（不再写入复制块）
+bun run sync:ide-boot --check  # 同上（门禁用）
 ```
 
-**触发：** 每次修改 `CURRENT.md` 后手动执行；`doc:check` 中的 `--check` 模式用于 CI 漂移检测。
+**触发：** 换波次只改 `CURRENT.md`；`doc:check` 内调 `--check` 防 rules 再复制当下。
 
 ---
 

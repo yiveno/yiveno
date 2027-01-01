@@ -3,8 +3,8 @@
  * 文档 ↔ 代码漂移门禁：
  * 1. background message type：registry ↔ handler ↔ messaging schema
  * 2. 产品文档 §4 核心 type 表 ⊆ registry（读文档仓；缺失时 skip）
- * 3. CURRENT.md 存在且含更新日期（读文档仓；缺失时降级校验 session-boot.mdc 块结构与日期）
- * 4. session-boot.mdc「当下」块与 CURRENT 同步（sync-ide-boot --check）
+ * 3. CURRENT.md 存在且含更新日期（读文档仓；缺失时降级校验 session-boot 指针契约）
+ * 4. session-boot.mdc 指针契约（只指向 CURRENT，禁复制当下；sync-ide-boot --check）
  */
 import { readFileSync, existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
@@ -30,8 +30,9 @@ const CURRENT_PATH = join(docsRoot, 'specs/product/CURRENT.md')
 const SESSION_BOOT_PATH = join(root, '.cursor/rules/session-boot.mdc')
 const SYNC_SCRIPT = join(root, 'scripts/sync-ide-boot.mjs')
 
-const BOOT_START = '<!-- SYNC:IDE_BOOT:START -->'
-const BOOT_END = '<!-- SYNC:IDE_BOOT:END -->'
+const CURRENT_POINTER = 'yiveno-docs/specs/product/CURRENT.md'
+const LEGACY_BOOT_START = '<!-- SYNC:IDE_BOOT:START -->'
+const LEGACY_BOOT_END = '<!-- SYNC:IDE_BOOT:END -->'
 
 const MESSAGING_SCHEMA_FILES = [
   'extension/src/core/messaging/background-messages.ts',
@@ -113,7 +114,7 @@ function extractLastUpdatedDate(text) {
   return match?.[1] ?? null
 }
 
-/** 单仓降级校验：文档仓不可用时校验 session-boot.mdc 同步块完整且含合法日期。 */
+/** 单仓降级校验：文档仓不可用时校验 session-boot 指针契约（禁 SYNC 复制块）。 */
 function checkSessionBootFallback(bootPath) {
   const errs = []
   if (!existsSync(bootPath)) {
@@ -121,18 +122,16 @@ function checkSessionBootFallback(bootPath) {
     return { errors: errs, date: null }
   }
   const text = read(bootPath)
-  const startIdx = text.indexOf(BOOT_START)
-  const endIdx = text.indexOf(BOOT_END)
-  if (startIdx < 0 || endIdx < 0 || endIdx <= startIdx) {
-    errs.push(`session-boot.mdc 缺少或损坏 ${BOOT_START} / ${BOOT_END} 标记`)
-    return { errors: errs, date: null }
+  if (text.includes(LEGACY_BOOT_START) || text.includes(LEGACY_BOOT_END)) {
+    errs.push('session-boot.mdc 仍含 SYNC:IDE_BOOT 复制块（当下只读 CURRENT.md）')
   }
-  const block = text.slice(startIdx, endIdx)
-  const date = extractLastUpdatedDate(block)
-  if (!date) {
-    errs.push('session-boot.mdc 同步块缺少合法「最后更新：YYYY-MM-DD」')
+  if (!text.includes(CURRENT_POINTER)) {
+    errs.push(`session-boot.mdc 缺少当下指针：${CURRENT_POINTER}`)
   }
-  return { errors: errs, date }
+  if (/^\| \*\*主线\*\* \|/m.test(text) || text.includes('## 当下')) {
+    errs.push('session-boot.mdc 仍含「当下」状态表；禁复制')
+  }
+  return { errors: errs, date: null }
 }
 
 const errors = []
@@ -255,5 +254,5 @@ if (es1Gate.status !== 0) {
 const registryCount = existsSync(REGISTRY_PATH) ? loadRegistry(REGISTRY_PATH).length : 0
 const sec4Summary = section4Checked ? '§4 core ⊆ registry' : '§4 skipped (no docs-repo)'
 console.log(
-  `✅ doc-drift ok（registry ${registryCount} types · CURRENT ${currentDateLabel} · session-boot synced · ${sec4Summary} · GATE-01 · ES-1）`
+  `✅ doc-drift ok（registry ${registryCount} types · CURRENT ${currentDateLabel} · session-boot pointer · ${sec4Summary} · GATE-01 · ES-1）`
 )

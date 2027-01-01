@@ -5,18 +5,18 @@ alwaysApply: true
 
 # Yiveno 项目规则
 
-用中文回复。精简、工程化。沟通用词：`dev-chinese-plain-core.mdc` + 本仓 `dev-chinese-plain.mdc`。
+用中文回复。精简、工程化。沟通：`dev-chinese-plain-core.mdc` + 本仓 `dev-chinese-plain.mdc`。
 
-**Org L0（只读 sync）：** `agent-core`+`docs-sync-iron` 常驻；其余 L0 按 description 触发（见 `ORG_L0_SYNC.md`）。**本文件=本仓 L2 高频核**；与产品文档冲突以产品文档为准。仓归属：Org `yiveno` / [`yiveno/yiveno`](https://github.com/yiveno/yiveno) / [yiveno.com](https://yiveno.com)。
+**Org L0（只读 sync）：** `agent-core`+`docs-sync-iron` 常驻；其余 L0 按 description（`ORG_L0_SYNC.md`）。**本文件=本仓 L2 高频核**；与产品文档冲突以产品文档为准。仓：Org `yiveno` / [`yiveno/yiveno`](https://github.com/yiveno/yiveno) / [yiveno.com](https://yiveno.com)。
 
-**权威序：** `session-boot` > 术语表 > `CURRENT.md`（→`sync:ide-boot`）> 产品文档 §0–§7 > ADR > 设计标准 > 本文件 > 其它。改术语先改术语表；改行为先改产品文档；不可逆补 ADR+CURRENT；改视觉先改设计标准。详规 → `project-deep.mdc`。
+**术语唯一权威：** `yiveno-docs/specs/product/Yiveno-术语表.md`（速查 `terminology.mdc`）。**权威序：** 术语表 > `CURRENT.md`（当下唯一源；`session-boot` 只指针）> 产品文档 §0–§7 > ADR > 设计标准 > 本文件 > 其它。改术语先改术语表；改行为先改产品文档；不可逆补 ADR+CURRENT；改视觉先改设计标准。详规 → `project-deep.mdc`。
 
 ### 文档路径表（原则见 `docs-sync-iron.mdc`）
 
 | 改动面 | 文档 |
 | --- | --- |
 | 术语/禁用词 | 术语表 |
-| 换波次 | `CURRENT.md` → `sync:ide-boot` |
+| 换波次 | `CURRENT.md`（禁复制进 rules；`sync:ide-boot` 校指针） |
 | 不可逆分叉 | ADR + 产品文档 |
 | 可见/契约分面 | 分面原则 + 产品文档 §0.1.3 |
 | 产品行为/协议/分层 | 产品文档 Normative |
@@ -54,5 +54,5 @@ alwaysApply: true
 ## 术语 UI / 批执行 / 代码
 
 - 对外 Highlight 定版；禁 Search；文案 `t()`+`_locales/en|zh_CN`；禁写死自然语言与 `getMessage||fallback`。失败→`errorCode`+`t()`。`:hover/:focus/:active` 禁 translate/scale/rotate（浮层例外见产品文档）。加载占位见设计标准 §5.6。
-- **批核：** 禁 heredoc（提示词写明时）；pathspec commit 方括号索引；几何/token/icon/焦点纪律见 `collaboration.mdc`。
+- **批核：** 禁 heredoc（提示词写明时）；pathspec 方括号索引；几何/token/icon/焦点见 `collaboration.mdc`。
 - TS 禁 `any`/`as any`；Zod 校验外部数据；注释中文；可见截断靠 CSS 不靠固定字数硬截；业务 log 见工程约定；Vue `defineOptions({ name })`；锁文件跟踪 `bun.lock`。
