@@ -3,7 +3,7 @@
  * CSS 变量见 css/scroll-jump.css；SVG 环路径由此处数值生成，禁止两端各写一套。
  */
 
-/** 单段热区边长（对齐 AppIconButton 40） */
+/** 单段热区边长（滚动跳转独立几何；不跟 AppIconButton 默认 32） */
 export const SCROLL_JUMP_SEG_PX = 40
 
 /** 段间分隔线厚度 */

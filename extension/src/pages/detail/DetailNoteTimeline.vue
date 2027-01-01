@@ -1398,8 +1398,8 @@ function foldAriaLabel(): string {
   --detail-note-ink-dur: 560ms;
   --detail-note-ease: var(--motion-easing-emphasized);
 
-  /* 与 AppIconButton 热区同宽（≥32）；供首行对齐与操作列预留算式 */
-  --detail-note-action-size: 40px;
+  /* 与 AppIconButton 热区同宽（默认 32）；供首行对齐与操作列预留算式 */
+  --detail-note-action-size: var(--app-icon-button-size, 32px);
 
   /*
    * 仅 loading 三条骨架下限（时间行≈meta+caption + 正文槽 2×body + 两档 gap）。
@@ -1480,8 +1480,8 @@ function foldAriaLabel(): string {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 0;
-  min-height: 40px;
+  gap: var(--space-2xs);
+  min-height: var(--app-icon-button-size, 32px);
 }
 
 .detail-note-fold,
@@ -1687,13 +1687,10 @@ function foldAriaLabel(): string {
 }
 
 /*
- * 行尾操作：微确认槽 + 纯 icon 删除；热区 28 与正文首行光学对齐；
+ * 行尾操作：微确认槽 + 纯 icon 删除；热区跟全站 token（默认 32），与正文首行光学对齐；
  * 有 hover 时默认淡出，hover/focus-within 显现。
  */
 .detail-note-item-actions {
-  --detail-note-action-size: 28px;
-  --app-icon-button-size: var(--detail-note-action-size);
-
   display: flex;
   flex-shrink: 0;
   flex-direction: row;

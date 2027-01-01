@@ -170,8 +170,7 @@
 }
 
 .app-inline-editable__clear {
-  --app-icon-button-size: 28px;
-
+  /* 跟全站 AppIconButton 热区 token（默认 32）；禁再压到 28 */
   position: absolute;
   top: 0;
   right: 0;

@@ -1597,7 +1597,7 @@ const understandingSkeletonShowExpired = computed(
   --app-textarea-min-height: var(--app-textarea-height);
   --app-textarea-max-height: 280px;
   --app-textarea-padding-right: calc(
-    (var(--app-icon-button-size, 40px) * 2) + var(--space-2xs) + var(--space-sm)
+    (var(--app-icon-button-size, 32px) * 2) + var(--space-2xs) + var(--space-sm)
   );
   --app-textarea-padding-bottom: calc(var(--space-section) + var(--space-2xs));
   --app-textarea-overflow-y: auto;

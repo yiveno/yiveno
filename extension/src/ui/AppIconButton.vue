@@ -36,15 +36,17 @@ withDefaults(
 
 <style scoped>
 /*
- * 常态只显 icon：无边框/无圆形或方形描边/无圆底；热区默认 40×40；hover/active 浅底。
- * 宿主可覆写 --app-icon-button-size（宽高同值；Vault 行内动作 28）。
+ * 常态只显 icon：无边框/无圆形或方形描边/无圆底；热区默认 32×32（token）；
+ * 字形尺寸由 slot 内 AppIcon 决定，本盒靠居中留白形成触达（不放大 icon）。
+ * 宿主可覆写 --app-icon-button-size（宽高同值；复合槽位如 Vault 查找壳可 40）。
  */
 .app-icon-button {
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  width: var(--app-icon-button-size, 40px);
-  height: var(--app-icon-button-size, 40px);
+  box-sizing: border-box;
+  width: var(--app-icon-button-size, 32px);
+  height: var(--app-icon-button-size, 32px);
   padding: 0;
   border: none;
   border-radius: var(--radius);

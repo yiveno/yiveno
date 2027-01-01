@@ -365,13 +365,14 @@ onBeforeUnmount(() => {
   background: transparent;
 }
 
-/* 纯 icon：对齐 AppIconButton 40；常态无可见描边（批 V5.1） */
+/* 纯 icon：对齐 AppIconButton 热区 token（默认 32）；常态无可见描边（批 V5.1） */
 .app-menu-button__trigger--icon-only {
   gap: 0;
-  width: 40px;
-  min-width: 40px;
-  height: 40px;
-  min-height: 40px;
+  box-sizing: border-box;
+  width: var(--app-icon-button-size, 32px);
+  min-width: var(--app-icon-button-size, 32px);
+  height: var(--app-icon-button-size, 32px);
+  min-height: var(--app-icon-button-size, 32px);
   padding: 0;
   border-radius: var(--radius);
 }

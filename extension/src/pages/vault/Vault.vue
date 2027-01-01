@@ -3036,8 +3036,10 @@ onUnmounted(() => {
  * 浏览工具行：搜索可收缩；操作组 shrink:0 占位恒定（展开/收起/有值零偏移）。
  */
 .vault-toolbar-browse {
-  /* 预留浏览操作组（纯 icon×4 + gap）宽，搜框 max-width 不吃掉操作组 */
-  --vault-toolbar-browse-actions-reserve: calc(160px + 3 * var(--space-xs));
+  /* 预留浏览操作组（纯 icon×4×32 + gap×3）宽，搜框 max-width 不吃掉操作组 */
+  --vault-toolbar-browse-actions-reserve: calc(
+    (4 * var(--app-icon-button-size, 32px)) + (3 * var(--space-xs))
+  );
 
   display: flex;
   flex-wrap: nowrap;

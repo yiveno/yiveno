@@ -344,8 +344,8 @@ button.settings-privacy-banner__link {
 }
 
 /**
- * 立即同步：盒 32×32 落在 40px 行内；focus-visible inset。
- * 选择器含 .app-icon-button 以压过组件 scoped 40×40。
+ * 立即同步：盒跟全站热区 32，落在 40px 行内；focus-visible inset。
+ * 选择器含 .app-icon-button 以压过组件 scoped 尺寸。
  */
 .settings-sync-status-row .app-icon-button.settings-sync-status-row__refresh {
   flex-shrink: 0;

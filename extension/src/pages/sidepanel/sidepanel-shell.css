@@ -61,11 +61,11 @@
 }
 
 /*
- * 顶栏工具行收紧：图标间距压到 0（热区仍 40×40 叠边）；
- * 经 --app-page-header-nav-gap（tools column-gap 与组件默认同值，旧 :deep 已删）。
+ * 顶栏工具行：icon 钮视觉间距 4–8（2-101-10）；热区默认 32，不叠边。
+ * --app-page-header-nav-gap 对齐 AppPageHeader 组间距（旧 :deep 已删）。
  */
 .recall-header-top {
-  --app-page-header-nav-gap: 0;
+  --app-page-header-nav-gap: var(--space-2xs);
 
   margin-bottom: 0;
 }

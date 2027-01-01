@@ -579,7 +579,9 @@ onUnmounted(() => {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 0;
+
+  /* 相邻 icon 钮视觉间距 4（热区 32；禁 gap:0 叠边造成「四周空、钮间远」） */
+  gap: var(--space-2xs);
 }
 
 /* 金库入口：角标叠右下角，不占工具行宽 */
@@ -590,7 +592,7 @@ onUnmounted(() => {
   overflow: visible;
 }
 
-/* 操作组与导航组之间留一小段，组内仍叠热区 */
+/* 操作组与导航组之间再留一段（组内已有 --space-2xs） */
 .app-page-header__nav-group--ops + .app-page-header__nav-group--pages {
   margin-left: var(--space-2xs);
 }

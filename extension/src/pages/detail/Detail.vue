@@ -2234,7 +2234,7 @@ onBeforeUnmount(() => {
   gap: var(--space-xs);
   min-width: 0;
 
-  /* DEF-21：与 AppIconButton 40×40 同高，loading/ready 零跳 */
+  /* DEF-21：与 AppIconButton 热区同高，loading/ready 零跳 */
   min-height: 40px;
 }
 

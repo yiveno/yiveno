@@ -145,7 +145,7 @@ const {
 
 <template>
   <!--
-    顶栏实测：壳 padding-top=space-sm；AppPageHeader=AppIconButton 40px。
+    顶栏实测：壳 padding-top=space-sm；AppPageHeader 行高仍跟身份胶囊 40px。
     Teleport fixed 相对视口 → 抬到顶栏下方再加 space-md 间距。
   -->
   <AppToastHost top-offset="calc(var(--space-sm) + 40px + var(--space-md))" />

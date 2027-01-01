@@ -1323,10 +1323,6 @@ button.import-unbox-ritual__fail-summary:hover {
   color: var(--epr-danger);
 }
 
-.import-unbox-ritual__fail-drawer-close {
-  --app-icon-button-size: 28px;
-}
-
 .import-unbox-ritual__fail-list {
   margin: 0;
   padding: 0;

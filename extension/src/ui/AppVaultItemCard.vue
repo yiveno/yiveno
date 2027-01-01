@@ -111,7 +111,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
           编辑态：Telegram 式圆形对号，锚定页脚来源 favicon 位（左下）；
           overlay 不占流式宽 → 模式切换零跳位；aria 仍在主激活 checkbox。
         -->
-        <!-- 标题区；操作绝对定位不占行高（触控 28px 零重排） -->
+        <!-- 标题区；操作绝对定位不占行高（热区跟全站 token，零重排） -->
         <div class="lib-item-row lib-item-row--split">
           <div class="lib-item-row__start">
             <span v-if="$slots.leading" class="app-vault-item-card__leading">
@@ -150,7 +150,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
 /*
  * 指针设备：右侧按实际操作项占位（不盖标题/标记）；内容默认隐，悬停/聚焦从右滑入+淡入。
  * 位移经 CSS 变量写在非交互选择器上（浮层入场例外 · 产品文档 §3）；避 stylelint 交互态 transform。
- * 操作层 position:absolute：触控目标 28px 不抬高首行，虚拟列表行高仍 71。
+ * 操作层 position:absolute：触控目标跟全站 icon 热区，不抬高首行，虚拟列表行高仍 71。
  */
 @media (hover: hover) {
   .lib-item-actions {
@@ -418,11 +418,9 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
 
 .lib-item-actions {
   /*
-   * AUD-05 触控：右侧图标钮 ≥28px（--app-icon-button-size，禁 :deep）。
+   * 右侧图标钮跟全站热区 token（≥32；禁 :deep）。
    * 绝对定位 → 不抬高首行 / 不改 BOOKMARK_VAULT_ROW_HEIGHT=71 列表节奏。
    */
-  --app-icon-button-size: 28px;
-
   position: absolute;
   top: var(--space-sm);
   right: var(--space-sm);
@@ -441,7 +439,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
 
   top: var(--highlight-action-offset);
   right: var(--highlight-action-offset);
-  gap: var(--space-3xs);
+  gap: var(--space-2xs);
   padding: var(--space-3xs);
   border: 1px solid var(--asset-highlight-border);
   border-radius: var(--radius-sm);

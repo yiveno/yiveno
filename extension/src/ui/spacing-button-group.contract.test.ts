@@ -78,21 +78,21 @@ export const SPACING_AB_ALLOWLIST: ReadonlyArray<{
     file: 'extension/src/ui/AppPageHeader.vue',
     pattern: 'A',
     reason:
-      '页头导航图标簇刻意 gap:0（40×40 热区邻接，见 .app-page-header__nav-group）；非文本按钮组标准间距场景'
-  },
-  {
-    file: 'extension/src/pages/detail/DetailNoteTimeline.vue',
-    pattern: 'A',
-    line: 969,
-    reason:
-      '附注区标题行图标簇刻意 gap:0（.detail-note-head-actions；展开/新增 40×40 热区邻接）；与 AppPageHeader 同属非文本按钮组标准间距场景，改 AppButtonGroup 会变成 --space-xs 视觉重设计'
+      '页头导航图标簇（.app-page-header__nav-group）自管 gap:--space-2xs（热区 32；2-101-10）；非文本按钮组，包 AppButtonGroup 会改页头 DOM 壳'
   },
   {
     file: 'extension/src/pages/detail/Detail.vue',
     pattern: 'A',
-    line: 1088,
+    line: 1082,
     reason:
       '页头标题行 .detail-title-actions：编辑/删除两枚 AppIconButton；gap 已由该容器 --space-xs 承担，包 AppButtonGroup 无间距收益且会改页头 DOM 壳'
+  },
+  {
+    file: 'extension/src/pages/detail/Detail.vue',
+    pattern: 'A',
+    line: 1684,
+    reason:
+      '摘录正文下 .detail-excerpt-copy-row：复制/关闭两枚 AppIconButton；gap 已由该容器 --space-2xs 承担（2-101-10），包 AppButtonGroup 无间距收益'
   }
 ]
 

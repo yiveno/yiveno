@@ -153,6 +153,13 @@
   --on-sage-fg: #c4e0d2;
   --on-sage-bright: #e8f2ea;
 
+  /*
+   * 纯 icon 钮热区边长（2-101-10）：默认 32；靠盒内居中留白形成 ≥32 触达，
+   * 不放大字形。相邻 icon 钮视觉间距 4–8（--space-2xs / --space-xs）。
+   * 宿主可覆写 --app-icon-button-size（不得 <32，除非复合控件槽位如 Vault 查找 40 壳）。
+   */
+  --app-icon-button-size: 32px;
+
   /* ── Spacing（自研；对齐 DESIGN.md，扩展密度保留 3xs/2xs） ── */
   --space-3xs: 2px; /* 发丝间距 / 微对齐（原字面 2px） */
   --space-2xs: 4px;
