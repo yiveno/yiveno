@@ -5,6 +5,7 @@ worker/.wrangler/
 # getPlatformProxy / 仓根探针也会写 .wrangler/
 .wrangler/
 dist/
+.signal/
 dist-prod/
 .DS_Store
 **/.DS_Store
