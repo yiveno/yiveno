@@ -12,6 +12,10 @@ import {
 import { noteEntryRepository } from '@/infrastructure/indexeddb/note-entry-repository'
 import { appendNoteEntry } from '@/application/memory/note-timeline-service'
 import { searchVaultByOmniboxKeyword } from '@/application/vault/vault-keyword-search'
+import {
+  listSelectableExcerptIds,
+  listVaultUnionPage
+} from '@/application/vault/vault-union-page-service'
 import { capturePagePreviewOnSave } from '@/application/memory/page-preview-capture-service'
 import { recordMemoryOpen } from '@/application/memory/record-memory-open'
 import {
@@ -35,6 +39,8 @@ import {
   parseGetPagePreviewPayload,
   parseGetRegionPreviewPayload,
   parseListMemoryItemsPayload,
+  parseListSelectableExcerptIdsPayload,
+  parseListVaultUnionPagePayload,
   parseSearchVaultItemsPayload,
   parseRecordRecallDismissPayload,
   parseRecordRecallSettlePayload,
@@ -82,6 +88,7 @@ import { flowFail, flowOk, flowStart, previewText } from '@/infrastructure/loggi
 import { logger } from '@/infrastructure/logging/logger'
 import { addChromeBookmarkDeleteTombstone } from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
 import { bumpExcerptCaptureCount } from '@/infrastructure/storage/first-recall-onboarding-storage'
+import { bumpMemoryUrlRevision } from '@/infrastructure/memory/memory-url-revision'
 import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
 import { ZodError } from 'zod'
 
@@ -441,6 +448,80 @@ export async function handleListMemoryItems(payload: unknown): Promise<MemoryBac
   }
 }
 
+/** 全部 tab 两路游标归并分页（全序 (savedAt DESC, id DESC)；UI 出口剥 embedding）。 */
+export async function handleListVaultUnionPage(
+  payload: unknown
+): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('Memory', '分页归并全部并集')
+  try {
+    const options = parseListVaultUnionPagePayload(payload)
+    const result = await listVaultUnionPage({
+      ...optionalProp('limit', options?.limit),
+      ...(options?.cursor !== undefined ? { cursor: options.cursor } : {}),
+      ...optionalProp('sort', options?.sort)
+    })
+    const items = stripMemoryItemsEmbeddingsForUi(result.items)
+    const noteSummaries = await collectNoteSummariesForListedItems(items)
+    flowOk('Memory', '分页归并全部并集', startedAt, {
+      count: items.length,
+      total: result.total,
+      selectableExcerptCount: result.selectableExcerptCount,
+      hasMore: result.hasMore,
+      bookmarkCacheHit: result.bookmarkCacheHit,
+      usedSavedAtIndex: result.usedSavedAtIndex,
+      sort: options?.sort ?? 'newest'
+    })
+    return {
+      ok: true,
+      items,
+      nextCursor: result.nextCursor,
+      hasMore: result.hasMore,
+      total: result.total,
+      selectableExcerptCount: result.selectableExcerptCount,
+      bookmarkStructureHash: result.bookmarkStructureHash,
+      memoryUrlRevision: result.memoryUrlRevision,
+      ...(Object.keys(noteSummaries).length > 0 ? { noteSummaries } : {})
+    }
+  } catch (error) {
+    flowFail('Memory', '分页归并全部并集', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
+/** 全部/摘录 tab 批量全选：轻量游标分页返回活跃摘录 ID 列表。 */
+export async function handleListSelectableExcerptIds(
+  payload: unknown
+): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('Memory', '列出可选摘录 ID')
+  try {
+    const options = parseListSelectableExcerptIdsPayload(payload)
+    const result = await listSelectableExcerptIds({
+      ...optionalProp('limit', options?.limit),
+      ...(options?.cursor !== undefined ? { cursor: options.cursor } : {}),
+      ...optionalProp('sort', options?.sort)
+    })
+    flowOk('Memory', '列出可选摘录 ID', startedAt, {
+      count: result.ids.length,
+      total: result.total,
+      selectableExcerptCount: result.selectableExcerptCount,
+      hasMore: result.hasMore,
+      usedSavedAtIndex: result.usedSavedAtIndex,
+      sort: options?.sort ?? 'newest'
+    })
+    return {
+      ok: true,
+      ids: result.ids,
+      nextCursor: result.nextCursor,
+      hasMore: result.hasMore,
+      selectableExcerptCount: result.selectableExcerptCount,
+      total: result.total
+    }
+  } catch (error) {
+    flowFail('Memory', '列出可选摘录 ID', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
 /**
  * 「已提炼」徽标轻量索引（仅 id + sourceUrl）。
  */
@@ -559,6 +640,7 @@ export async function handleDeleteMemoryItem(payload: unknown): Promise<MemoryBa
 export async function handleBumpMemoryVaultRevision(): Promise<MemoryBackgroundResponse> {
   const startedAt = flowStart('Memory', '库修订信号')
   try {
+    bumpMemoryUrlRevision()
     const revision = await bumpMemoryVaultRevision()
     flowOk('Memory', '库修订信号', startedAt, { revision })
     return { ok: true, revision }

@@ -64,6 +64,8 @@ import {
   parseKickMediaByteDownloadPayload,
   parseListMemoryItemsPayload,
   parseListNoteEntriesPayload,
+  parseListSelectableExcerptIdsPayload,
+  parseListVaultUnionPagePayload,
   parseRecordMemoryOpenPayload,
   parseRecordRecallDismissPayload,
   parseRecordRecallSettlePayload,
@@ -184,6 +186,8 @@ import {
   handleListAutoExtractIndex,
   handleListMemoryItems,
   handleListNoteEntries,
+  handleListSelectableExcerptIds,
+  handleListVaultUnionPage,
   handleRecordMemoryOpen,
   handleRecordRecallDismiss,
   handleRecordRecallSettle,
@@ -491,6 +495,20 @@ export const MESSAGE_MAP: Record<string, MessageMapEntry> = {
     'LIST_MEMORY_ITEMS',
     schemaFromParse(parseListMemoryItemsPayload),
     async payload => handleListMemoryItems(payload as Parameters<typeof handleListMemoryItems>[0])
+  ),
+  LIST_VAULT_UNION_PAGE: entry(
+    'LIST_VAULT_UNION_PAGE',
+    schemaFromParse(parseListVaultUnionPagePayload),
+    async payload =>
+      handleListVaultUnionPage(payload as Parameters<typeof handleListVaultUnionPage>[0])
+  ),
+  LIST_SELECTABLE_EXCERPT_IDS: entry(
+    'LIST_SELECTABLE_EXCERPT_IDS',
+    schemaFromParse(parseListSelectableExcerptIdsPayload),
+    async payload =>
+      handleListSelectableExcerptIds(
+        payload as Parameters<typeof handleListSelectableExcerptIds>[0]
+      )
   ),
   LIST_AUTO_EXTRACT_INDEX: entry('LIST_AUTO_EXTRACT_INDEX', noPayloadSchema, async () =>
     handleListAutoExtractIndex()

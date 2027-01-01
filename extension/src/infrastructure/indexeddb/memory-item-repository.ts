@@ -65,6 +65,7 @@ import {
 import { reconcilePendingVaultPurgeAfterOwnerWrite } from '@/infrastructure/identity/reconcile-pending-vault-purge-on-owner-write'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { logger } from '@/infrastructure/logging/logger'
+import { bumpMemoryUrlRevision } from '@/infrastructure/memory/memory-url-revision'
 import { readChromeBookmarkDeleteTombstoneIds } from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
 import {
   extractDocumentIndexTokens,
@@ -528,6 +529,7 @@ export class MemoryItemRepository {
       return { item: found.item, duplicate: true, mediaRefCount: 0 }
     }
 
+    bumpMemoryUrlRevision()
     // 复用 put 的 token-diff + dreaming-link 副作用（新建路径；无 previous）
     await this.applyPutSideEffects(found.item, null)
     return {
@@ -780,6 +782,7 @@ export class MemoryItemRepository {
         await requestToPromise(store.put(item))
       }
     })
+    bumpMemoryUrlRevision()
 
     const byOwner = new Map<string, typeof validated>()
     for (const item of validated) {
@@ -1907,6 +1910,232 @@ export class MemoryItemRepository {
     })
   }
 
+  /**
+   * 单次轻量扫描当前 owner 活跃条目的规范化主 URL 集合与计数（不跑全行 Zod）。
+   * 供全部 tab B 路互斥书签缓存与顶栏总数 / 可选摘录数共享，避免重复扫表。
+   */
+  async getActiveUrlAndCountSummaryLightweight(ownerId?: string): Promise<{
+    activeMemoryUrls: Set<string>
+    activeMemoryCount: number
+    activeExcerptCount: number
+  }> {
+    await this.ensureReady()
+    const resolvedOwnerId = ownerId ?? (await getCurrentOwnerId())
+
+    return indexedDBManager.withTransaction(MEMORY_ITEM_STORE, 'readonly', async transaction => {
+      const store = transaction.objectStore(MEMORY_ITEM_STORE)
+      const index = store.index(MEMORY_ITEM_INDEX_BY_OWNER)
+      const raws = await idbIndexGetAllValues(index, {
+        query: IDBKeyRange.only(resolvedOwnerId),
+        direction: 'next'
+      })
+
+      const activeMemoryUrls = new Set<string>()
+      let activeMemoryCount = 0
+      let activeExcerptCount = 0
+
+      for (const raw of raws) {
+        if (!isLightweightActiveMemoryRow(raw, resolvedOwnerId)) {
+          continue
+        }
+        const record = raw as Record<string, unknown>
+        activeMemoryCount += 1
+        if (record.type === 'text_excerpt') {
+          activeExcerptCount += 1
+        }
+        const payload = record.payload
+        if (payload && typeof payload === 'object') {
+          const rawUrl =
+            record.type === 'bookmark'
+              ? (payload as Record<string, unknown>).url
+              : (payload as Record<string, unknown>).sourceUrl
+          if (typeof rawUrl === 'string' && rawUrl.length > 0) {
+            const normalized = normalizeBookmarkSyncUrl(rawUrl)
+            if (normalized) {
+              activeMemoryUrls.add(normalized)
+            }
+          }
+        }
+      }
+
+      return {
+        activeMemoryUrls,
+        activeMemoryCount,
+        activeExcerptCount
+      }
+    })
+  }
+
+  /**
+   * 按 savedAt keyset 游标轻量分页返回活跃摘录 ID（供全部/摘录 tab 批量全选，不跑全行 Zod）。
+   * 回填完成走 by_owner_type_saved_at；未完成回退 by_owner_type_updated 同口径排序切片。
+   */
+  async listActiveExcerptIdsPageBySavedAtCursor(
+    options: {
+      ownerId?: string
+      limit?: number
+      cursor?: MemoryItemSavedAtCursor | null
+      sort?: ListMemoryItemsSort
+    } = {}
+  ): Promise<{
+    ids: string[]
+    nextCursor: MemoryItemSavedAtCursor | null
+    hasMore: boolean
+    usedSavedAtIndex: boolean
+  }> {
+    await this.ensureReady()
+    const ownerId = options.ownerId ?? (await getCurrentOwnerId())
+    const rawLimit = options.limit ?? 2000
+    const limit = Number.isFinite(rawLimit)
+      ? Math.max(0, Math.trunc(rawLimit))
+      : rawLimit > 0
+        ? Number.MAX_SAFE_INTEGER
+        : 0
+    if (limit === 0) {
+      return {
+        ids: [],
+        nextCursor: null,
+        hasMore: false,
+        usedSavedAtIndex: await this.isSavedAtIndexReady(ownerId)
+      }
+    }
+
+    const sort: ListMemoryItemsSort = options.sort ?? 'newest'
+    const cursorSavedAt = options.cursor ? normalizeIsoDatetimeMs(options.cursor.savedAt) : null
+    const cursorId = options.cursor?.id ?? null
+
+    return indexedDBManager.withTransaction(
+      [MEMORY_ITEM_STORE, SAVED_AT_BACKFILL_META_STORE],
+      'readonly',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_ITEM_STORE)
+        let indexReady = false
+        if (
+          store.indexNames.contains(MEMORY_ITEM_INDEX_BY_OWNER_TYPE_SAVED_AT) &&
+          transaction.objectStoreNames.contains(SAVED_AT_BACKFILL_META_STORE)
+        ) {
+          const rawMeta = await requestToPromise(
+            transaction.objectStore(SAVED_AT_BACKFILL_META_STORE).get(ownerId)
+          )
+          indexReady = parseSavedAtBackfillMeta(rawMeta, ownerId) != null
+        }
+
+        if (indexReady) {
+          const index = store.index(MEMORY_ITEM_INDEX_BY_OWNER_TYPE_SAVED_AT)
+          const direction: IDBCursorDirection = sort === 'oldest' ? 'next' : 'prev'
+          let lower: unknown[]
+          let upper: unknown[]
+          if (cursorSavedAt == null) {
+            lower = [ownerId, 'text_excerpt', '']
+            upper = [ownerId, 'text_excerpt', '\uffff']
+          } else if (sort === 'oldest') {
+            lower = [ownerId, 'text_excerpt', cursorSavedAt]
+            upper = [ownerId, 'text_excerpt', '\uffff']
+          } else {
+            lower = [ownerId, 'text_excerpt', '']
+            upper = [ownerId, 'text_excerpt', cursorSavedAt]
+          }
+          const range = IDBKeyRange.bound(lower, upper, false, false)
+
+          const collected: Array<{ id: string; savedAt: string }> = []
+          await new Promise<void>((resolve, reject) => {
+            const request = index.openCursor(range, direction)
+            request.onsuccess = () => {
+              const idbCursor = request.result
+              if (!idbCursor) {
+                resolve()
+                return
+              }
+              const key = idbCursor.key as unknown[]
+              const entrySavedAt = String(key[2] ?? '')
+              const entryId = String(idbCursor.primaryKey)
+
+              if (cursorSavedAt != null && cursorId != null && entrySavedAt === cursorSavedAt) {
+                const alreadySeen = sort === 'oldest' ? entryId <= cursorId : entryId >= cursorId
+                if (alreadySeen) {
+                  idbCursor.continue()
+                  return
+                }
+              }
+
+              if (isLightweightActiveMemoryRow(idbCursor.value, ownerId, 'text_excerpt')) {
+                collected.push({ id: entryId, savedAt: entrySavedAt })
+                if (collected.length > limit) {
+                  resolve()
+                  return
+                }
+              }
+              idbCursor.continue()
+            }
+            request.onerror = () =>
+              reject(request.error ?? new Error('IndexedDB 摘录 ID 游标读取失败'))
+          })
+
+          const hasMore = collected.length > limit
+          const page = hasMore ? collected.slice(0, limit) : collected
+          const last = page[page.length - 1]
+          return {
+            ids: page.map(entry => entry.id),
+            nextCursor: hasMore && last ? { savedAt: last.savedAt, id: last.id } : null,
+            hasMore,
+            usedSavedAtIndex: true
+          }
+        }
+
+        // 门控回退路径：按 by_owner_type_updated 读全量 → 同口径 (savedAt, id) 排序 + keyset 切片
+        const fallbackIndex = store.index(MEMORY_ITEM_INDEX_BY_OWNER_TYPE_UPDATED)
+        const raws = await idbIndexGetAllValues(fallbackIndex, {
+          query: IDBKeyRange.bound(
+            [ownerId, 'text_excerpt', ''],
+            [ownerId, 'text_excerpt', '\uffff']
+          ),
+          direction: 'next'
+        })
+
+        const entries: Array<{ id: string; savedAt: string }> = []
+        for (const raw of raws) {
+          if (!isLightweightActiveMemoryRow(raw, ownerId, 'text_excerpt')) {
+            continue
+          }
+          const record = raw as Record<string, unknown>
+          const id = String(record.id)
+          const rawSavedAt =
+            typeof record.savedAt === 'string' && record.savedAt.length > 0
+              ? record.savedAt
+              : typeof record.createdAt === 'string'
+                ? record.createdAt
+                : ''
+          entries.push({ id, savedAt: normalizeIsoDatetimeMs(rawSavedAt) })
+        }
+
+        entries.sort((left, right) => {
+          const timeCmp = compareIdbString(left.savedAt, right.savedAt)
+          const cmp = timeCmp !== 0 ? timeCmp : compareIdbString(left.id, right.id)
+          return sort === 'oldest' ? cmp : -cmp
+        })
+
+        const filtered =
+          cursorSavedAt != null && cursorId != null
+            ? entries.filter(entry => {
+                const timeCmp = compareIdbString(entry.savedAt, cursorSavedAt)
+                const cmp = timeCmp !== 0 ? timeCmp : compareIdbString(entry.id, cursorId)
+                return sort === 'oldest' ? cmp > 0 : cmp < 0
+              })
+            : entries
+
+        const hasMore = filtered.length > limit
+        const page = hasMore ? filtered.slice(0, limit) : filtered
+        const last = page[page.length - 1]
+        return {
+          ids: page.map(entry => entry.id),
+          nextCursor: hasMore && last ? { savedAt: last.savedAt, id: last.id } : null,
+          hasMore,
+          usedSavedAtIndex: false
+        }
+      }
+    )
+  }
+
   async countActiveByOwner(type?: SupportedMemoryItemType, query?: string): Promise<number> {
     await this.ensureReady()
     const ownerId = await getCurrentOwnerId()
@@ -2306,6 +2535,7 @@ export class MemoryItemRepository {
         }
       }
     )
+    bumpMemoryUrlRevision()
 
     // 整侧覆盖后倒排需重建；留 dirty 占位供后续 ensureReady
     await keywordIndexRepository.clearOwnerIndex(ownerId)
@@ -2476,6 +2706,7 @@ export class MemoryItemRepository {
     }
 
     if (deletedIds.length > 0) {
+      bumpMemoryUrlRevision()
       await memoryMediaRepository.releaseMediaForMemoryItems(ownerId, deletedIds)
     }
 
@@ -2492,6 +2723,7 @@ export class MemoryItemRepository {
       const store = transaction.objectStore(MEMORY_ITEM_STORE)
       await requestToPromise(store.put(validated))
     })
+    bumpMemoryUrlRevision()
 
     reconcilePendingVaultPurgeAfterOwnerWrite(validated.ownerId)
     await this.applyPutSideEffects(validated, previous)

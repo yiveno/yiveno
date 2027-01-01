@@ -5,6 +5,7 @@ import { SupportedMemoryItemTypeSchema } from '@/core/memory/memory-item-type'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import type { MemoryItemNoteSummary, NoteEntry } from '@/core/memory/note-entry'
 import { HighlightAnchorSchema } from '@/core/memory/payload'
+import type { VaultUnionCursor, VaultUnionKey } from '@/core/memory/vault-union-cursor-merge'
 import type { CaptureEchoUiPresentation } from '@/core/recall/capture-echo-ui'
 import type { DetailExport } from '@/core/recall/detail-export'
 import { RECALL_RESULT_POOL_LIMIT } from '@/core/recall/build-recall-result'
@@ -92,6 +93,36 @@ const listMemoryItemsPayloadSchema = z
      * 缺省/false：保持分页 + 并行 count 的 total 口径。
      */
     all: z.boolean().optional()
+  })
+  .optional()
+
+const vaultUnionKeySchema = z.object({
+  savedAt: z.string().min(1),
+  id: z.string().min(1)
+})
+
+const vaultUnionCursorSchema = z.object({
+  memoryCursor: vaultUnionKeySchema.nullable(),
+  bookmarkCursor: vaultUnionKeySchema.nullable(),
+  memoryExhausted: z.boolean().optional(),
+  bookmarkExhausted: z.boolean().optional()
+})
+
+/** 全部 tab 两路游标归并分页参数（默认 limit=100、sort=newest；上限 500 保证单页 < 1MB）。 */
+const listVaultUnionPagePayloadSchema = z
+  .object({
+    limit: z.number().int().positive().max(500).optional(),
+    cursor: vaultUnionCursorSchema.nullable().optional(),
+    sort: z.enum(['newest', 'oldest']).optional()
+  })
+  .optional()
+
+/** 全部/摘录 tab 可选摘录 ID 轻量游标分页参数（默认 limit=2000、上限 10000 保证单页 < 1MB）。 */
+const listSelectableExcerptIdsPayloadSchema = z
+  .object({
+    limit: z.number().int().positive().max(10_000).optional(),
+    cursor: vaultUnionKeySchema.nullable().optional(),
+    sort: z.enum(['newest', 'oldest']).optional()
   })
   .optional()
 
@@ -313,6 +344,20 @@ export type ListMemoryItemsMessage = {
   payload?: z.infer<typeof listMemoryItemsPayloadSchema>
 }
 
+/** 全部 tab 两路游标归并分页（全序 (savedAt DESC, id DESC)；UI 出口剥 embedding）。 */
+export type ListVaultUnionPageMessage = {
+  scope: BackgroundMessageScope
+  type: 'LIST_VAULT_UNION_PAGE'
+  payload?: z.infer<typeof listVaultUnionPagePayloadSchema>
+}
+
+/** 全部/摘录 tab 批量全选：轻量游标分页返回活跃摘录 ID 列表。 */
+export type ListSelectableExcerptIdsMessage = {
+  scope: BackgroundMessageScope
+  type: 'LIST_SELECTABLE_EXCERPT_IDS'
+  payload?: z.infer<typeof listSelectableExcerptIdsPayloadSchema>
+}
+
 /** Vault 全局关键词检索（Omnibox 本机离线打分；返回分页切片 + 全集 total；UI 出口剥 embedding）。 */
 export type SearchVaultItemsMessage = {
   scope: BackgroundMessageScope
@@ -506,6 +551,8 @@ export type MemoryBackgroundMessage =
   | CaptureEchoOpenClickedMessage
   | SelectionFindClickedMessage
   | ListMemoryItemsMessage
+  | ListVaultUnionPageMessage
+  | ListSelectableExcerptIdsMessage
   | SearchVaultItemsMessage
   | ListAutoExtractIndexMessage
   | GetMemoryItemMessage
@@ -730,9 +777,37 @@ export type CompleteManualExcerptTitleSuccessResponse = {
   title: string
 }
 
+/** 全部 tab 两路游标归并分页响应。 */
+export type ListVaultUnionPageSuccessResponse = {
+  ok: true
+  items: MemoryItem[]
+  nextCursor: VaultUnionCursor | null
+  hasMore: boolean
+  /** 并集总数 = 活跃 Memory 数 + 互斥未入库书签数 */
+  total: number
+  /** 活跃摘录总数（供批量全选计数展示） */
+  selectableExcerptCount: number
+  bookmarkStructureHash: string
+  memoryUrlRevision: number
+  /** 本页摘录条目最新存活批注原话 + 总数（可选，后向兼容）。 */
+  noteSummaries?: Record<string, MemoryItemNoteSummary>
+}
+
+/** 活跃摘录 ID 轻量分页响应。 */
+export type ListSelectableExcerptIdsSuccessResponse = {
+  ok: true
+  ids: string[]
+  nextCursor: VaultUnionKey | null
+  hasMore: boolean
+  selectableExcerptCount: number
+  total: number
+}
+
 export type MemoryBackgroundResponse =
   | MemoryItemSuccessResponse
   | MemoryItemListSuccessResponse
+  | ListVaultUnionPageSuccessResponse
+  | ListSelectableExcerptIdsSuccessResponse
   | ListNoteEntriesSuccessResponse
   | ListAutoExtractIndexSuccessResponse
   | MemoryDismissSuccessResponse
@@ -778,6 +853,14 @@ export function parseGetExcerptMediaRepairInventoryPayload(value: unknown) {
 
 export function parseListMemoryItemsPayload(value: unknown) {
   return listMemoryItemsPayloadSchema.parse(value)
+}
+
+export function parseListVaultUnionPagePayload(value: unknown) {
+  return listVaultUnionPagePayloadSchema.parse(value)
+}
+
+export function parseListSelectableExcerptIdsPayload(value: unknown) {
+  return listSelectableExcerptIdsPayloadSchema.parse(value)
 }
 
 export function parseSearchVaultItemsPayload(value: unknown) {
