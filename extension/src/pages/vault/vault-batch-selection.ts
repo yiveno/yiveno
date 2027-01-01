@@ -103,9 +103,6 @@ export function areAllMatchingVaultItemsSelected(
   return matchingIds.every(id => selected.has(id))
 }
 
-/** @deprecated 语义已改为匹配全集；保留别名以免旧测试/调用漏改。 */
-export const areAllVisibleVaultItemsSelected = areAllMatchingVaultItemsSelected
-
 /**
  * 全选 = 写入匹配全集 id；已全选再点 → 空集（取消全选）。
  * matchingIds 须为当前筛选下全部可选摘录，不依赖虚拟列表已加载页。
