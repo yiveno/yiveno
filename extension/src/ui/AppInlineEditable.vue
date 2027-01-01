@@ -3,13 +3,16 @@
  * 共享内联编辑组件（A 类可逆文本统一入口）：
  * - 展示态：点击进入编辑，hover 淡背景 + 右上角铅笔 icon 纯 CSS 示意，cursor: text，拖选文本不误触；
  * - 编辑态：同字号 / 同行高 / 同盒模型零位移；单行 Enter（IME 守卫）/ 失焦自动保存；Esc 取消恢复；
- * - 失败态：原地红边 + 纯 CSS Anchor 浮文，草稿不丢且留在编辑态。
+ * - 微反馈：成功微确认与失败浮文统一纯 CSS Anchor 锚定组件本身，支持 12 方向 placement（默认 top 正上方居中），近边自动翻转。
  */
-import { computed, nextTick, ref, useAttrs, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useAttrs, watch } from 'vue'
+import type { MicroConfirmState, MicroFeedbackPlacement } from '@/core/feedback/micro-confirm'
 import AppIcon from '@/ui/icons/AppIcon.vue'
+import type { AppIconName } from '@/ui/icons/icon-paths'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppInput from '@/ui/AppInput.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
+import { getMicroConfirmChannel } from '@/ui/use-micro-confirm'
 import '@/ui/inline-editable.css'
 
 defineOptions({ name: 'AppInlineEditable' })
@@ -34,13 +37,17 @@ const props = withDefaults(
     multiline?: boolean
     /** 单行展示是否允许自然换行（如详情页大标题）；默认单行省略 */
     wrapDisplay?: boolean
-    /** 文本与浮文对齐方向 */
+    /** 文本对齐方向 */
     align?: 'start' | 'end'
+    /** 微反馈浮文 12 方向定位（默认 top 正上方居中，近边纯 CSS 自动翻转） */
+    placement?: MicroFeedbackPlacement
+    /** 保存成功微确认具名通道（锚定内联编辑元素本身） */
+    confirmChannel?: string
     /** 最大字数 */
     maxlength?: number
     /** 原地红边（含空值校验失败或保存失败） */
     invalid?: boolean
-    /** 失败浮文文案（非空时在编辑框上方浮出并自动标红边） */
+    /** 失败浮文文案（非空时浮出并自动标红边） */
     error?: string
     /** 是否在编辑框右上角显示清空按钮（批注等场景） */
     clearable?: boolean
@@ -68,6 +75,8 @@ const props = withDefaults(
     clearTestId?: string
     /** 失败浮文 data-testid */
     errorTestId?: string
+    /** 保存成功微确认浮文 data-testid */
+    confirmTestId?: string
     /** 是否按 inline-block 排布 */
     inline?: boolean
   }>(),
@@ -79,6 +88,7 @@ const props = withDefaults(
     multiline: false,
     wrapDisplay: false,
     align: 'start',
+    placement: 'top',
     invalid: false,
     error: '',
     clearable: false,
@@ -96,10 +106,40 @@ const emit = defineEmits<{
   clear: []
 }>()
 
+const rootRef = ref<HTMLElement | null>(null)
 const inputCompRef = ref<{ focus: () => void; inputEl?: HTMLInputElement | null } | null>(null)
 const textareaCompRef = ref<{ focus: () => void; textareaEl?: HTMLTextAreaElement | null } | null>(
   null
 )
+
+const confirmChannelHandle = computed(() =>
+  props.confirmChannel ? getMicroConfirmChannel(props.confirmChannel) : null
+)
+const confirmState = computed<MicroConfirmState>(() =>
+  confirmChannelHandle.value ? confirmChannelHandle.value.state.value : 'idle'
+)
+const confirmLabel = computed<string>(() =>
+  confirmChannelHandle.value ? confirmChannelHandle.value.label.value.trim() : ''
+)
+const confirmLabelIcon = computed<AppIconName | null>(() =>
+  confirmChannelHandle.value ? confirmChannelHandle.value.labelIcon.value : null
+)
+const confirmRunKey = computed<number>(() =>
+  confirmChannelHandle.value ? confirmChannelHandle.value.runKey.value : 0
+)
+
+onMounted(() => {
+  confirmChannelHandle.value?.bindAnchor(rootRef.value)
+})
+
+watch(confirmChannelHandle, (next, prev) => {
+  prev?.bindAnchor(null)
+  next?.bindAnchor(rootRef.value)
+})
+
+onBeforeUnmount(() => {
+  confirmChannelHandle.value?.bindAnchor(null)
+})
 
 /** Esc / 取消时抑制紧随的失焦自动保存 */
 let suppressBlurCommit = false
@@ -243,7 +283,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="app-inline-editable" :class="{ 'app-inline-editable--inline': inline }">
+  <div ref="rootRef" class="app-inline-editable" :class="{ 'app-inline-editable--inline': inline }">
     <div
       v-if="editing"
       class="app-inline-editable__editor"
@@ -294,16 +334,6 @@ defineExpose({
       >
         <AppIcon name="close" size="14px" />
       </AppIconButton>
-      <div
-        v-if="error"
-        class="app-inline-editable__error-float"
-        :class="{ 'app-inline-editable__error-float--end': align === 'end' }"
-        :data-testid="errorTestId"
-        role="alert"
-      >
-        <AppIcon name="circle_alert" size="12px" class="app-inline-editable__error-icon" />
-        <span>{{ error }}</span>
-      </div>
     </div>
     <button
       v-else
@@ -330,5 +360,36 @@ defineExpose({
         <AppIcon name="edit_note" size="12px" />
       </span>
     </button>
+    <div
+      v-if="editing && error"
+      class="app-inline-editable__float app-inline-editable__error-float"
+      :data-placement="placement"
+      :data-testid="errorTestId"
+      role="alert"
+    >
+      <span class="app-inline-editable__error-inner">
+        <AppIcon name="circle_alert" size="12px" class="app-inline-editable__error-icon" />
+        <span>{{ error }}</span>
+      </span>
+    </div>
+    <span
+      v-if="confirmLabel && !error"
+      :key="`confirm-${confirmRunKey}-${confirmLabelIcon ?? 'text'}`"
+      class="app-inline-editable__float app-inline-editable__confirm-float"
+      :data-placement="placement"
+      :data-mc-label-state="confirmState"
+      :data-testid="confirmTestId || 'inline-confirm-float'"
+      aria-hidden="true"
+    >
+      <span class="app-inline-editable__confirm-inner">
+        <AppIcon
+          v-if="confirmLabelIcon"
+          :name="confirmLabelIcon"
+          size="12px"
+          class="app-inline-editable__confirm-icon"
+        />
+        <span>{{ confirmLabel }}</span>
+      </span>
+    </span>
   </div>
 </template>

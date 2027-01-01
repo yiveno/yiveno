@@ -186,9 +186,9 @@
 }
 
 /*
- * 浮现文案外层：纯 CSS Anchor Positioning + translateX(-50%) 锚定按钮中线；
+ * 浮现文案外层：纯 CSS Anchor Positioning 锚定动作元素本身（12 方向，默认 top 正上方居中）；
  * 不做任何动画，避免与内层浮入动画抢 transform，Reduced Motion 下居中不变。
- * 近顶由原生 position-try-fallbacks: flip-block 翻转；不做 JS 水平钳制。
+ * 近边由原生 position-try-fallbacks（flip-block / flip-inline）自动翻转，零 JS 量测。
  */
 .mc-float-label {
   position: fixed;
@@ -203,13 +203,126 @@
   position-try-fallbacks: flip-block;
 }
 
-.mc-float-label--end {
-  right: anchor(right);
-  left: auto;
+.mc-float-label[data-placement='topLeft'] {
+  bottom: calc(anchor(top) + var(--mc-label-gap));
+  left: anchor(left);
   transform: none;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline;
 }
 
-/* 浮现文案内层：仅管视觉外观与竖直浮入/淡出动画 */
+.mc-float-label--end,
+.mc-float-label[data-placement='topRight'] {
+  right: anchor(right);
+  bottom: calc(anchor(top) + var(--mc-label-gap));
+  left: auto;
+  transform: none;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline;
+}
+
+.mc-float-label[data-placement='bottom'] {
+  top: calc(anchor(bottom) + var(--mc-label-gap));
+  bottom: auto;
+  left: anchor(center);
+  transform: translateX(-50%);
+  position-try-fallbacks: flip-block;
+}
+
+.mc-float-label[data-placement='bottomLeft'] {
+  top: calc(anchor(bottom) + var(--mc-label-gap));
+  bottom: auto;
+  left: anchor(left);
+  transform: none;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline;
+}
+
+.mc-float-label[data-placement='bottomRight'] {
+  top: calc(anchor(bottom) + var(--mc-label-gap));
+  right: anchor(right);
+  bottom: auto;
+  left: auto;
+  transform: none;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline;
+}
+
+.mc-float-label[data-placement='left'] {
+  top: anchor(center);
+  right: calc(anchor(left) + var(--mc-label-gap));
+  bottom: auto;
+  left: auto;
+  transform: translateY(-50%);
+  position-try-fallbacks: flip-inline;
+}
+
+.mc-float-label[data-placement='leftTop'] {
+  top: anchor(top);
+  right: calc(anchor(left) + var(--mc-label-gap));
+  bottom: auto;
+  left: auto;
+  transform: none;
+  position-try-fallbacks:
+    flip-inline,
+    flip-block,
+    flip-inline flip-block;
+}
+
+.mc-float-label[data-placement='leftBottom'] {
+  top: auto;
+  right: calc(anchor(left) + var(--mc-label-gap));
+  bottom: anchor(bottom);
+  left: auto;
+  transform: none;
+  position-try-fallbacks:
+    flip-inline,
+    flip-block,
+    flip-inline flip-block;
+}
+
+.mc-float-label[data-placement='right'] {
+  top: anchor(center);
+  right: auto;
+  bottom: auto;
+  left: calc(anchor(right) + var(--mc-label-gap));
+  transform: translateY(-50%);
+  position-try-fallbacks: flip-inline;
+}
+
+.mc-float-label[data-placement='rightTop'] {
+  top: anchor(top);
+  right: auto;
+  bottom: auto;
+  left: calc(anchor(right) + var(--mc-label-gap));
+  transform: none;
+  position-try-fallbacks:
+    flip-inline,
+    flip-block,
+    flip-inline flip-block;
+}
+
+.mc-float-label[data-placement='rightBottom'] {
+  top: auto;
+  right: auto;
+  bottom: anchor(bottom);
+  left: calc(anchor(right) + var(--mc-label-gap));
+  transform: none;
+  position-try-fallbacks:
+    flip-inline,
+    flip-block,
+    flip-inline flip-block;
+}
+
+/* 浮现文案内层：仅管视觉外观与方向浮入/淡出动画 */
 .mc-float-label__inner {
   display: inline-flex;
   align-items: center;
@@ -248,6 +361,21 @@
   animation: mc-label-float-in var(--mc-label-enter-duration) var(--mc-draw-easing) forwards;
 }
 
+.mc-float-label[data-placement^='bottom'][data-mc-label-state='success'] .mc-float-label__inner,
+.mc-float-label[data-placement^='bottom'][data-mc-label-state='error'] .mc-float-label__inner {
+  animation-name: mc-label-float-in-down;
+}
+
+.mc-float-label[data-placement^='left'][data-mc-label-state='success'] .mc-float-label__inner,
+.mc-float-label[data-placement^='left'][data-mc-label-state='error'] .mc-float-label__inner {
+  animation-name: mc-label-float-in-left;
+}
+
+.mc-float-label[data-placement^='right'][data-mc-label-state='success'] .mc-float-label__inner,
+.mc-float-label[data-placement^='right'][data-mc-label-state='error'] .mc-float-label__inner {
+  animation-name: mc-label-float-in-right;
+}
+
 @keyframes mc-label-float-in {
   0% {
     opacity: 0;
@@ -257,6 +385,42 @@
   100% {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes mc-label-float-in-down {
+  0% {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--mc-label-float)));
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mc-label-float-in-left {
+  0% {
+    opacity: 0;
+    transform: translateX(var(--mc-label-float));
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes mc-label-float-in-right {
+  0% {
+    opacity: 0;
+    transform: translateX(calc(-1 * var(--mc-label-float)));
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateX(0);
   }
 }
 

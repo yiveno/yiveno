@@ -931,11 +931,6 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   class="settings-preferred-name-value"
                   data-testid="settings-preferred-name-value"
                 >
-                  <AppMicroConfirm
-                    mode="slot"
-                    channel="settings:rename-preferred-name"
-                    size="16px"
-                  />
                   <AppInlineEditable
                     v-if="showPreferredNameEdit"
                     class="settings-preferred-name-inline"
@@ -947,6 +942,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                     :saving="savingPreferredName"
                     :maxlength="PREFERRED_NAME_MAX_LENGTH"
                     align="end"
+                    confirm-channel="settings:rename-preferred-name"
                     :invalid="Boolean(preferredNameError)"
                     :error="preferredNameError"
                     :aria-label="t('settings_account_preferred_name_edit')"
@@ -954,6 +950,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                     display-test-id="settings-preferred-name-trigger"
                     editor-test-id="settings-preferred-name-editor"
                     error-test-id="settings-preferred-name-error"
+                    confirm-test-id="settings-preferred-name-confirm"
                     @start="startEditPreferredName"
                     @update:draft="onPreferredNameDraftInput"
                     @commit="savePreferredName"
@@ -1085,6 +1082,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                           Boolean(accountDevicesBusyId && accountDevicesBusyId !== device.deviceId)
                         "
                         :maxlength="64"
+                        :confirm-channel="`settings:rename-device:${device.deviceId}`"
                         :invalid="
                           accountDeviceRenameId === device.deviceId &&
                           Boolean(accountDeviceRenameError)
@@ -1098,6 +1096,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                         :display-test-id="`settings-device-name-${device.deviceId}`"
                         :editor-test-id="`settings-device-editor-${device.deviceId}`"
                         :error-test-id="`settings-device-error-${device.deviceId}`"
+                        :confirm-test-id="`settings-device-confirm-${device.deviceId}`"
                         @start="startRenameAccountDevice(device)"
                         @update:draft="onAccountDeviceRenameDraftInput"
                         @commit="saveRenameAccountDevice"
@@ -1115,11 +1114,6 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                     </p>
                   </div>
                   <AppButtonGroup class="settings-device-row__actions" justify="end" :wrap="false">
-                    <AppMicroConfirm
-                      mode="slot"
-                      :channel="`settings:rename-device:${device.deviceId}`"
-                      size="16px"
-                    />
                     <AppButton
                       v-if="!device.isCurrent"
                       type="button"

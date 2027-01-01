@@ -14,7 +14,8 @@ import {
   MICRO_CONFIRM_CROSS_PATH_1,
   MICRO_CONFIRM_CROSS_PATH_2,
   type MicroConfirmLabelAlign,
-  type MicroConfirmState
+  type MicroConfirmState,
+  type MicroFeedbackPlacement
 } from '@/core/feedback/micro-confirm'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import type { AppIconName } from '@/ui/icons/icon-paths'
@@ -35,7 +36,9 @@ const props = withDefaults(
     label?: string
     /** 受控浮文左侧 icon（与 channel.labelIcon 二选一；组件不写死语义） */
     labelIcon?: AppIconName | null
-    /** 浮现文案水平对齐：center=正上方居中；end=右缘对齐锚点右缘 */
+    /** 浮现文案 12 方向定位（默认 top 正上方居中，近边由纯 CSS position-try-fallbacks 自动翻转） */
+    placement?: MicroFeedbackPlacement
+    /** 兼容旧参：水平对齐（center=top，end=topRight；显式传 placement 时以 placement 为准） */
     labelAlign?: MicroConfirmLabelAlign
     /** icon=包裹默认图标原地 morph；slot=固定宽高静默预留槽 */
     mode?: 'icon' | 'slot'
@@ -77,6 +80,13 @@ const resolvedLabelIcon = computed<AppIconName | null>(() => {
     return channelHandle.value.labelIcon.value
   }
   return props.labelIcon ?? null
+})
+
+const resolvedPlacement = computed<MicroFeedbackPlacement>(() => {
+  if (props.placement) {
+    return props.placement
+  }
+  return props.labelAlign === 'end' ? 'topRight' : 'top'
 })
 
 const resolvedSize = computed(() =>
@@ -153,7 +163,8 @@ defineExpose({
       v-if="resolvedLabel"
       :key="`label-${resolvedRunKey}-${resolvedLabelIcon ?? 'text'}`"
       class="mc-float-label"
-      :class="{ 'mc-float-label--end': labelAlign === 'end' }"
+      :class="{ 'mc-float-label--end': resolvedPlacement === 'topRight' }"
+      :data-placement="resolvedPlacement"
       :data-mc-label-state="resolvedState"
       data-testid="mc-float-label"
       aria-hidden="true"

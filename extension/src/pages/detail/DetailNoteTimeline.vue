@@ -826,11 +826,6 @@ async function saveInlineEdit(): Promise<void> {
   }
   if (body.length > editEffectiveMax.value) {
     editError.value = tMemoryError('MEMORY_NOTE_TOO_LONG')
-    triggerMicroConfirm(`detail:note-edit:${entryId}`, 'error', {
-      label: t('micro_confirm_save_failed'),
-      labelIcon: 'circle_alert',
-      announce: editError.value
-    })
     return
   }
 
@@ -844,11 +839,6 @@ async function saveInlineEdit(): Promise<void> {
     })
     if (!response.ok) {
       editError.value = tMemoryError(response.errorCode)
-      triggerMicroConfirm(`detail:note-edit:${entryId}`, 'error', {
-        label: t('micro_confirm_save_failed'),
-        labelIcon: 'circle_alert',
-        announce: editError.value
-      })
       return
     }
     // force：editSaving 仍为 true 时也须退出，否则失焦保存后卡在编辑框
@@ -864,11 +854,6 @@ async function saveInlineEdit(): Promise<void> {
     emit('changed')
   } catch {
     editError.value = t('detail_note_save_failed')
-    triggerMicroConfirm(`detail:note-edit:${entryId}`, 'error', {
-      label: t('micro_confirm_save_failed'),
-      labelIcon: 'circle_alert',
-      announce: editError.value
-    })
   } finally {
     editSaving.value = false
   }
@@ -1271,6 +1256,7 @@ function foldAriaLabel(): string {
                           :disabled="isDeleting(entry.id)"
                           :multiline="true"
                           :maxlength="editEffectiveMax"
+                          :confirm-channel="`detail:note-edit:${entry.id}`"
                           :invalid="editEmptyInvalid"
                           :error="editError"
                           :clearable="true"
@@ -1278,6 +1264,7 @@ function foldAriaLabel(): string {
                           :aria-label="t('detail_note_edit_aria')"
                           :display-id="`detail-note-body-${entry.id}`"
                           :editor-id="`detail-note-edit-${entry.id}`"
+                          confirm-test-id="detail-note-inline-confirm"
                           :display-class="{
                             'detail-note-body': true,
                             'detail-note-body--editable': true,
@@ -1330,11 +1317,6 @@ function foldAriaLabel(): string {
                     </div>
                   </div>
                   <div class="detail-note-item-actions">
-                    <AppMicroConfirm
-                      mode="slot"
-                      :channel="`detail:note-edit:${entry.id}`"
-                      size="16px"
-                    />
                     <AppIconButton
                       type="button"
                       tone="danger"

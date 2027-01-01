@@ -325,6 +325,16 @@ describe('Detail 摘录标题（A2：手动摘录 + 网页划重点）内联编�
         m.root.querySelector('[data-testid="detail-title-inline-trigger"]')?.textContent?.trim()
       ).toBe('我改的划重点标题')
     })
+    await vi.waitFor(() => {
+      const confirmFloat = m.root.querySelector<HTMLElement>(
+        '[data-testid="detail-title-inline-confirm"]'
+      )
+      expect(confirmFloat).toBeTruthy()
+      expect(confirmFloat?.textContent?.trim()).toBe('micro_confirm_saved')
+      expect(confirmFloat?.getAttribute('data-placement')).toBe('top')
+      expect(confirmFloat?.closest('.detail-title-inline')).toBeTruthy()
+    })
+    expect(m.root.querySelector('.detail-title-actions .mc-stage')).toBeNull()
   })
 
   it('网页划重点：Esc 取消编辑并恢复原网页标题，不触发保存', async () => {

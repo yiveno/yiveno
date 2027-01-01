@@ -30,6 +30,24 @@ export const MICRO_CONFIRM_LABEL_EXIT_MS = 150 as const
 
 export type MicroConfirmLabelAlign = 'center' | 'end'
 
+/** 微反馈 12 方向定位（对齐 Ant Design Tooltip；默认 top 正上方居中，近边由纯 CSS position-try-fallbacks 自动翻转） */
+export const MICRO_FEEDBACK_PLACEMENTS = [
+  'top',
+  'topLeft',
+  'topRight',
+  'bottom',
+  'bottomLeft',
+  'bottomRight',
+  'left',
+  'leftTop',
+  'leftBottom',
+  'right',
+  'rightTop',
+  'rightBottom'
+] as const
+
+export type MicroFeedbackPlacement = (typeof MICRO_FEEDBACK_PLACEMENTS)[number]
+
 /** 散花粒子参数（严格对齐 preview.html 定版：12 粒 · 4px · 600ms · 360° 四周散开） */
 export const MICRO_CONFIRM_CONFETTI_COUNT = 12 as const
 export const MICRO_CONFIRM_CONFETTI_BASE_SIZE_PX = 4 as const

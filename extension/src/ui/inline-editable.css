@@ -1,17 +1,21 @@
 /**
- * 全站内联编辑共享样式（A 类可逆文本：批注 / 手动摘录标题 / 账户称呼 / 设备名称）。
+ * 全站内联编辑共享样式（A 类可逆文本：批注 / 划重点标题 / 账户称呼 / 设备名称）。
  * 铁律：
  * - hover 淡背景 + 右上角铅笔 icon 示意 100% 纯 CSS，零 JS 样式交互；
  * - 展示态预留 1px 透明边框并与编辑态共用同一套字号 / 行高 / 内边距，切换零布局位移（CLS = 0）；
- * - 失败态原地红边 + 纯 CSS Anchor Positioning 浮文（position-try-fallbacks: flip-block），不推挤下方布局；
+ * - 微反馈浮文（成功微确认 + 失败提示）统一纯 CSS Anchor Positioning 锚定 .app-inline-editable 本体，支持 12 方向 placement（默认 top 正上方居中），近边自动翻转；
  * - :hover / :focus / :active 严禁 translate / scale / rotate。
  */
 
 .app-inline-editable {
+  --inline-edit-float-gap: var(--mc-label-gap, 8px);
+
   position: relative;
   display: block;
   min-width: 0;
   max-width: 100%;
+  anchor-name: --inline-edit-anchor;
+  anchor-scope: --inline-edit-anchor;
 }
 
 .app-inline-editable--inline {
@@ -107,8 +111,6 @@
   display: block;
   min-width: 0;
   max-width: 100%;
-  anchor-name: --inline-edit-anchor;
-  anchor-scope: --inline-edit-anchor;
 }
 
 /* 单行编辑框：严格复用展示态字号 / 行高 / 内边距，零位移 */
@@ -176,44 +178,258 @@
   z-index: calc(var(--z-base) + 1);
 }
 
-/* 保存失败浮文：纯 CSS Anchor Positioning 锚定编辑框上方，零布局位移 */
-.app-inline-editable__error-float {
+/* 微反馈浮文外层（成功微确认 + 失败提示共用）：纯 CSS Anchor Positioning 12 方向定位，默认 top 正上方居中 */
+.app-inline-editable__float {
   position: fixed;
   inset: auto;
-  bottom: calc(anchor(top) + var(--space-xs));
-  left: anchor(left);
+  bottom: calc(anchor(top) + var(--inline-edit-float-gap));
+  left: anchor(center);
   z-index: calc(var(--z-toast, 60) + 5);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3xs);
-  max-width: min(anchor-size(width), 24rem);
-  padding: var(--space-3xs) var(--space-xs);
-  border: 1px solid color-mix(in srgb, var(--danger) 38%, var(--border));
-  border-radius: var(--radius-xs);
-  font-size: var(--text-caption);
-  font-weight: var(--font-weight-medium, 500);
-  line-height: var(--leading-snug);
-  color: var(--danger);
-  background: var(--surface-card);
-  box-shadow: var(--shadow-card-xs);
+  transform: translateX(-50%);
   pointer-events: none;
+  user-select: none;
   position-anchor: --inline-edit-anchor;
   position-try-fallbacks: flip-block;
 }
 
-.app-inline-editable__error-float--end {
-  right: anchor(right);
-  left: auto;
+.app-inline-editable__float[data-placement='topLeft'] {
+  bottom: calc(anchor(top) + var(--inline-edit-float-gap));
+  left: anchor(left);
+  transform: none;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline;
 }
 
-.app-inline-editable__error-icon {
+.app-inline-editable__float[data-placement='topRight'] {
+  right: anchor(right);
+  bottom: calc(anchor(top) + var(--inline-edit-float-gap));
+  left: auto;
+  transform: none;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline;
+}
+
+.app-inline-editable__float[data-placement='bottom'] {
+  top: calc(anchor(bottom) + var(--inline-edit-float-gap));
+  bottom: auto;
+  left: anchor(center);
+  transform: translateX(-50%);
+  position-try-fallbacks: flip-block;
+}
+
+.app-inline-editable__float[data-placement='bottomLeft'] {
+  top: calc(anchor(bottom) + var(--inline-edit-float-gap));
+  bottom: auto;
+  left: anchor(left);
+  transform: none;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline;
+}
+
+.app-inline-editable__float[data-placement='bottomRight'] {
+  top: calc(anchor(bottom) + var(--inline-edit-float-gap));
+  right: anchor(right);
+  bottom: auto;
+  left: auto;
+  transform: none;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline;
+}
+
+.app-inline-editable__float[data-placement='left'] {
+  top: anchor(center);
+  right: calc(anchor(left) + var(--inline-edit-float-gap));
+  bottom: auto;
+  left: auto;
+  transform: translateY(-50%);
+  position-try-fallbacks: flip-inline;
+}
+
+.app-inline-editable__float[data-placement='leftTop'] {
+  top: anchor(top);
+  right: calc(anchor(left) + var(--inline-edit-float-gap));
+  bottom: auto;
+  left: auto;
+  transform: none;
+  position-try-fallbacks:
+    flip-inline,
+    flip-block,
+    flip-inline flip-block;
+}
+
+.app-inline-editable__float[data-placement='leftBottom'] {
+  top: auto;
+  right: calc(anchor(left) + var(--inline-edit-float-gap));
+  bottom: anchor(bottom);
+  left: auto;
+  transform: none;
+  position-try-fallbacks:
+    flip-inline,
+    flip-block,
+    flip-inline flip-block;
+}
+
+.app-inline-editable__float[data-placement='right'] {
+  top: anchor(center);
+  right: auto;
+  bottom: auto;
+  left: calc(anchor(right) + var(--inline-edit-float-gap));
+  transform: translateY(-50%);
+  position-try-fallbacks: flip-inline;
+}
+
+.app-inline-editable__float[data-placement='rightTop'] {
+  top: anchor(top);
+  right: auto;
+  bottom: auto;
+  left: calc(anchor(right) + var(--inline-edit-float-gap));
+  transform: none;
+  position-try-fallbacks:
+    flip-inline,
+    flip-block,
+    flip-inline flip-block;
+}
+
+.app-inline-editable__float[data-placement='rightBottom'] {
+  top: auto;
+  right: auto;
+  bottom: anchor(bottom);
+  left: calc(anchor(right) + var(--inline-edit-float-gap));
+  transform: none;
+  position-try-fallbacks:
+    flip-inline,
+    flip-block,
+    flip-inline flip-block;
+}
+
+.app-inline-editable__error-inner,
+.app-inline-editable__confirm-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  padding: var(--space-3xs) var(--space-xs);
+  border-radius: var(--radius-xs);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-medium, 500);
+  line-height: var(--leading-tight);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-card-xs);
+}
+
+.app-inline-editable__error-inner {
+  max-width: min(anchor-size(width), 24rem);
+  border: 1px solid color-mix(in srgb, var(--danger) 38%, var(--border));
+  line-height: var(--leading-snug);
+  color: var(--danger);
+}
+
+.app-inline-editable__confirm-inner {
+  border: 1px solid color-mix(in srgb, var(--yiveno-semantic-success) 32%, var(--border));
+  white-space: nowrap;
+  color: var(--yiveno-semantic-success);
+  opacity: 0;
+  transform: translateY(0);
+  transition:
+    opacity var(--mc-label-exit-duration, var(--motion-duration-short))
+      var(--mc-restore-easing, var(--motion-easing-standard)),
+    transform var(--mc-label-exit-duration, var(--motion-duration-short))
+      var(--mc-restore-easing, var(--motion-easing-standard));
+}
+
+.app-inline-editable__confirm-float[data-mc-label-state='success']
+  .app-inline-editable__confirm-inner {
+  animation: inline-edit-float-in var(--mc-label-enter-duration, var(--motion-duration-short))
+    var(--mc-draw-easing, var(--motion-easing-emphasized)) forwards;
+}
+
+.app-inline-editable__confirm-float[data-placement^='bottom'][data-mc-label-state='success']
+  .app-inline-editable__confirm-inner {
+  animation-name: inline-edit-float-in-down;
+}
+
+.app-inline-editable__confirm-float[data-placement^='left'][data-mc-label-state='success']
+  .app-inline-editable__confirm-inner {
+  animation-name: inline-edit-float-in-left;
+}
+
+.app-inline-editable__confirm-float[data-placement^='right'][data-mc-label-state='success']
+  .app-inline-editable__confirm-inner {
+  animation-name: inline-edit-float-in-right;
+}
+
+.app-inline-editable__error-icon,
+.app-inline-editable__confirm-icon {
   flex-shrink: 0;
   color: currentcolor;
 }
 
+@keyframes inline-edit-float-in {
+  0% {
+    opacity: 0;
+    transform: translateY(var(--mc-label-float, 6px));
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes inline-edit-float-in-down {
+  0% {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--mc-label-float, 6px)));
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes inline-edit-float-in-left {
+  0% {
+    opacity: 0;
+    transform: translateX(var(--mc-label-float, 6px));
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes inline-edit-float-in-right {
+  0% {
+    opacity: 0;
+    transform: translateX(calc(-1 * var(--mc-label-float, 6px)));
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .app-inline-editable__trigger,
-  .app-inline-editable__pencil {
+  .app-inline-editable__pencil,
+  .app-inline-editable__confirm-inner {
     transition: none;
+  }
+
+  .app-inline-editable__confirm-float[data-mc-label-state='success']
+    .app-inline-editable__confirm-inner {
+    opacity: 1;
+    transform: translateY(0);
+    animation: none;
   }
 }

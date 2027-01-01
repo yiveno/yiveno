@@ -13,7 +13,12 @@ import { resolve } from 'node:path'
 import { createApp, defineComponent, nextTick, ref, type App } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import {
+  MICRO_FEEDBACK_PLACEMENTS,
+  type MicroFeedbackPlacement
+} from '@/core/feedback/micro-confirm'
 import AppInlineEditable from '@/ui/AppInlineEditable.vue'
+import { resetMicroConfirmForTests, triggerMicroConfirm } from '@/ui/use-micro-confirm'
 
 const VUE_SOURCE = readFileSync(resolve(import.meta.dirname, 'AppInlineEditable.vue'), 'utf8')
 const CSS_SOURCE = readFileSync(resolve(import.meta.dirname, 'inline-editable.css'), 'utf8')
@@ -28,6 +33,7 @@ describe('AppInlineEditable 行为与 CSS 铁律契约', () => {
       m.app.unmount()
       m.root.remove()
     }
+    resetMicroConfirmForTests()
   })
 
   function mountHarness(
@@ -35,6 +41,8 @@ describe('AppInlineEditable 行为与 CSS 铁律契约', () => {
       initial?: string
       multiline?: boolean
       align?: 'start' | 'end'
+      placement?: MicroFeedbackPlacement
+      confirmChannel?: string
       clearable?: boolean
       failCommit?: boolean
     } = {}
@@ -68,6 +76,8 @@ describe('AppInlineEditable 行为与 CSS 铁律契约', () => {
           error,
           multiline: options.multiline ?? false,
           align: options.align ?? 'start',
+          placement: options.placement,
+          confirmChannel: options.confirmChannel,
           clearable: options.clearable ?? false,
           onStart() {
             draft.value = value.value
@@ -94,12 +104,15 @@ describe('AppInlineEditable 行为与 CSS 铁律契约', () => {
           :error="error"
           :multiline="multiline"
           :align="align"
+          :placement="placement"
+          :confirm-channel="confirmChannel"
           :clearable="clearable"
           clear-label="清空"
           aria-label="编辑标题"
           display-test-id="inline-trigger"
           editor-test-id="inline-editor"
           error-test-id="inline-error"
+          confirm-test-id="inline-confirm"
           clear-test-id="inline-clear"
           @start="onStart"
           @update:draft="onDraft"
@@ -203,15 +216,79 @@ describe('AppInlineEditable 行为与 CSS 铁律契约', () => {
     expect(h.editing.value).toBe(true)
     expect(input.value).toBe('待保留草稿')
     expect(input.getAttribute('aria-invalid')).toBe('true')
-    const floatErr = h.root.querySelector('[data-testid="inline-error"]')
+    const floatErr = h.root.querySelector<HTMLElement>('[data-testid="inline-error"]')
     expect(floatErr?.textContent).toContain('保存失败，请重试')
     expect(floatErr?.classList.contains('app-inline-editable__error-float')).toBe(true)
+    expect(floatErr?.getAttribute('data-placement')).toBe('top')
+    expect(floatErr?.style.left).toBe('')
+    expect(floatErr?.style.top).toBe('')
   })
 
-  it('纯 CSS 铁律与零布局位移契约', () => {
-    // 禁 JS hover / 样式交互
-    expect(VUE_SOURCE).not.toMatch(/mouseenter|mouseleave|mouseover|mouseout|getBoundingClientRect/)
-    // 纯 CSS cursor: text + hover 淡背景 + 右上角铅笔 opacity 0->1
+  it('微反馈浮文支持默认 top 与 bottom / right 方向，且内置成功微确认锚定本体无内联像素', async () => {
+    const hTop = mountHarness({ confirmChannel: 'inline:test-top' })
+    const hBottom = mountHarness({
+      placement: 'bottom',
+      confirmChannel: 'inline:test-bottom',
+      failCommit: true
+    })
+    const hRight = mountHarness({
+      placement: 'right',
+      confirmChannel: 'inline:test-right',
+      failCommit: true
+    })
+    await nextTick()
+
+    triggerMicroConfirm('inline:test-top', 'success', { label: '已保存', labelIcon: 'check' })
+    triggerMicroConfirm('inline:test-bottom', 'success', { label: '已保存', labelIcon: 'check' })
+    triggerMicroConfirm('inline:test-right', 'success', { label: '已保存', labelIcon: 'check' })
+    await nextTick()
+
+    const topConfirm = hTop.root.querySelector<HTMLElement>('[data-testid="inline-confirm"]')
+    expect(topConfirm).toBeTruthy()
+    expect(topConfirm!.getAttribute('data-placement')).toBe('top')
+    expect(topConfirm!.getAttribute('data-mc-label-state')).toBe('success')
+    expect(topConfirm!.textContent?.trim()).toBe('已保存')
+    expect(topConfirm!.style.left).toBe('')
+    expect(topConfirm!.style.top).toBe('')
+    expect(topConfirm!.closest('.app-inline-editable')).toBeTruthy()
+
+    const bottomConfirm = hBottom.root.querySelector<HTMLElement>('[data-testid="inline-confirm"]')
+    expect(bottomConfirm?.getAttribute('data-placement')).toBe('bottom')
+    expect(bottomConfirm?.style.left).toBe('')
+    expect(bottomConfirm?.style.top).toBe('')
+
+    const rightConfirm = hRight.root.querySelector<HTMLElement>('[data-testid="inline-confirm"]')
+    expect(rightConfirm?.getAttribute('data-placement')).toBe('right')
+    expect(rightConfirm?.style.left).toBe('')
+    expect(rightConfirm?.style.top).toBe('')
+
+    ;(hBottom.root.querySelector('[data-testid="inline-trigger"]') as HTMLButtonElement).click()
+    await nextTick()
+    const bottomInput = hBottom.root.querySelector('input') as HTMLInputElement
+    bottomInput.dispatchEvent(new FocusEvent('blur', { bubbles: true }))
+    await nextTick()
+    await nextTick()
+    const bottomErr = hBottom.root.querySelector<HTMLElement>('[data-testid="inline-error"]')
+    expect(bottomErr?.getAttribute('data-placement')).toBe('bottom')
+    expect(bottomErr?.style.left).toBe('')
+    expect(bottomErr?.style.top).toBe('')
+
+    ;(hRight.root.querySelector('[data-testid="inline-trigger"]') as HTMLButtonElement).click()
+    await nextTick()
+    const rightInput = hRight.root.querySelector('input') as HTMLInputElement
+    rightInput.dispatchEvent(new FocusEvent('blur', { bubbles: true }))
+    await nextTick()
+    await nextTick()
+    const rightErr = hRight.root.querySelector<HTMLElement>('[data-testid="inline-error"]')
+    expect(rightErr?.getAttribute('data-placement')).toBe('right')
+    expect(rightErr?.style.left).toBe('')
+    expect(rightErr?.style.top).toBe('')
+  })
+
+  it('纯 CSS 铁律、12 方向 placement 与近顶自动翻转契约', () => {
+    expect(VUE_SOURCE).not.toMatch(
+      /mouseenter|mouseleave|mouseover|mouseout|getBoundingClientRect|offsetWidth|offsetHeight/
+    )
     expect(CSS_SOURCE).toContain('cursor: text')
     expect(CSS_SOURCE).toMatch(/\.app-inline-editable__trigger:hover:not\(:disabled\)/)
     expect(CSS_SOURCE).toMatch(
@@ -220,13 +297,27 @@ describe('AppInlineEditable 行为与 CSS 铁律契约', () => {
     expect(CSS_SOURCE).toMatch(
       /\.app-inline-editable__trigger:hover:not\(:disabled\)\s+\.app-inline-editable__pencil[\s\S]*?opacity:\s*1/
     )
-    // 禁 hover 位移/缩放/旋转（去除注释后校验实际样式规则）
     const cssRulesOnly = CSS_SOURCE.replace(/\/\*[\s\S]*?\*\//g, '')
-    expect(cssRulesOnly).not.toMatch(/translate|scale\(|rotate\(/)
-    // 展示态预留 1px transparent 边 + 浮文纯 CSS Anchor Positioning 不占文档流
+    const interactiveBlocks =
+      cssRulesOnly.match(/[^}]*:(?:hover|focus(?:-visible)?|active)[^{]*\{[^}]*\}/g) ?? []
+    for (const block of interactiveBlocks) {
+      expect(block).not.toMatch(/translate|scale\(|rotate\(/)
+    }
     expect(CSS_SOURCE).toContain('border: 1px solid transparent')
-    expect(CSS_SOURCE).toContain('anchor-name: --inline-edit-anchor')
+    expect(CSS_SOURCE).toMatch(
+      /\.app-inline-editable\s*\{[\s\S]*?anchor-name:\s*--inline-edit-anchor/
+    )
+    expect(CSS_SOURCE).toMatch(
+      /\.app-inline-editable\s*\{[\s\S]*?anchor-scope:\s*--inline-edit-anchor/
+    )
     expect(CSS_SOURCE).toContain('position-anchor: --inline-edit-anchor')
     expect(CSS_SOURCE).toContain('position-try-fallbacks: flip-block')
+    expect(CSS_SOURCE).toContain('position-try-fallbacks: flip-inline')
+    for (const dir of MICRO_FEEDBACK_PLACEMENTS) {
+      if (dir === 'top') continue
+      expect(CSS_SOURCE, `缺少 placement=${dir}`).toContain(
+        `.app-inline-editable__float[data-placement='${dir}']`
+      )
+    }
   })
 })

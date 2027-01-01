@@ -16,7 +16,8 @@ import {
   MICRO_CONFIRM_ERROR_HOLD_MS,
   MICRO_CONFIRM_LABEL_EXIT_MS,
   MICRO_CONFIRM_LABEL_GAP_PX,
-  MICRO_CONFIRM_SUCCESS_HOLD_MS
+  MICRO_CONFIRM_SUCCESS_HOLD_MS,
+  MICRO_FEEDBACK_PLACEMENTS
 } from '@/core/feedback/micro-confirm'
 import AppMicroConfirm from '@/ui/AppMicroConfirm.vue'
 import {
@@ -358,8 +359,48 @@ describe('AppMicroConfirm + useMicroConfirm 交互契约', () => {
     const label = root.querySelector<HTMLElement>('[data-testid="mc-float-label"]')
     expect(label).toBeTruthy()
     expect(label!.classList.contains('mc-float-label--end')).toBe(true)
+    expect(label!.getAttribute('data-placement')).toBe('topRight')
     expect(label!.style.left).toBe('')
     expect(label!.style.top).toBe('')
+  })
+
+  it('2-101-6：placement 默认 top，支持 bottom / right 等 12 方向且零内联定位像素', async () => {
+    const cases = [
+      { channel: 'test:pl-default', placement: undefined, expected: 'top' },
+      { channel: 'test:pl-bottom', placement: 'bottom' as const, expected: 'bottom' },
+      { channel: 'test:pl-right', placement: 'right' as const, expected: 'right' }
+    ]
+    for (const c of cases) {
+      const root = document.createElement('div')
+      document.body.appendChild(root)
+      const app = createApp({
+        setup() {
+          return () =>
+            h('button', { type: 'button' }, [
+              h(
+                AppMicroConfirm,
+                {
+                  channel: c.channel,
+                  ...(c.placement ? { placement: c.placement } : {}),
+                  size: '16px'
+                },
+                () => h('span', 'icon')
+              )
+            ])
+        }
+      })
+      app.mount(root)
+      apps.push({ app, root })
+
+      triggerMicroConfirm(c.channel, 'success', { label: '已保存' })
+      await nextTick()
+
+      const label = root.querySelector<HTMLElement>('[data-testid="mc-float-label"]')
+      expect(label).toBeTruthy()
+      expect(label!.getAttribute('data-placement')).toBe(c.expected)
+      expect(label!.style.left).toBe('')
+      expect(label!.style.top).toBe('')
+    }
   })
 })
 
@@ -410,6 +451,14 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
       /\.mc-float-label\[data-mc-label-state='error'\]\s+\.mc-float-label__inner[\s\S]*?var\(--danger\)/
     )
     expect(css).toContain('mc-label-float-in')
+    expect(css).toContain('position-try-fallbacks: flip-block')
+    expect(css).toContain('position-try-fallbacks: flip-inline')
+    for (const dir of MICRO_FEEDBACK_PLACEMENTS) {
+      if (dir === 'top') continue
+      expect(css, `micro-confirm.css 缺少 placement=${dir}`).toContain(
+        `.mc-float-label[data-placement='${dir}']`
+      )
+    }
     expect(css).not.toContain('mc-float-label--below')
     expect(css).not.toContain('mc-label-float-in-below')
 
@@ -475,6 +524,7 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
       'pages/vault/ExcerptVaultList.vue',
       'pages/vault/Vault.vue',
       'ui/AppConfirmModal.vue',
+      'ui/AppInlineEditable.vue',
       'ui/AppMicroConfirm.vue',
       'ui/AppSwitch.vue'
     ])
@@ -760,9 +810,7 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
       }
     }
     expect(slotFiles.sort()).toEqual([
-      'pages/detail/Detail.vue',
       'pages/detail/DetailNoteFormModal.vue',
-      'pages/detail/DetailNoteTimeline.vue',
       'pages/settings/SettingsSectionPanels.vue',
       'ui/AppSwitch.vue'
     ])

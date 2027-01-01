@@ -1049,10 +1049,12 @@ onBeforeUnmount(() => {
                     ? excerptHeaderTitle
                     : t('detail_edit_excerpt_title')
                 "
+                confirm-channel="detail:rename-title"
                 :editor-id="titleEditInputId"
                 display-test-id="detail-title-inline-trigger"
                 editor-test-id="detail-title-inline-edit"
                 error-test-id="detail-title-inline-error"
+                confirm-test-id="detail-title-inline-confirm"
                 role="heading"
                 aria-level="1"
                 :aria-busy="isManualTitlePending && !titleEditing ? 'true' : undefined"
@@ -1077,12 +1079,6 @@ onBeforeUnmount(() => {
               class="detail-title-actions"
               :class="{ 'detail-title-actions--shredding': shredActive }"
             >
-              <AppMicroConfirm
-                v-if="viewState === 'ready' && excerpt"
-                mode="slot"
-                channel="detail:rename-title"
-                size="16px"
-              />
               <AppIconButton
                 type="button"
                 class="detail-delete"
