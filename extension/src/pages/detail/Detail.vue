@@ -45,7 +45,8 @@ import { isNoteEntryAlive } from '@/core/memory/note-entry'
 import { isOpenableExternalSourceUrl } from '@/infrastructure/browser/active-tab-reader'
 import {
   openExtensionVaultPage,
-  returnToExtensionVaultAfterDelete
+  returnToExtensionVaultAfterDelete,
+  returnToExtensionVaultAndCloseCurrent
 } from '@/infrastructure/browser/extension-pages'
 import { writeDetailDeleteSuccessNotice } from '@/infrastructure/storage/detail-delete-notice-storage'
 import { formatRelativeTime } from '@/core/i18n/format-relative-time'
@@ -556,6 +557,16 @@ async function handleOpenVault() {
   vaultOpenError.value = ''
   try {
     await openExtensionVaultPage()
+  } catch {
+    vaultOpenError.value = t('error_open_vault')
+  }
+}
+
+/** 读完关闭：回重点本并关当前详情标签；无确认弹窗 */
+async function closeDetailPage(): Promise<void> {
+  vaultOpenError.value = ''
+  try {
+    await returnToExtensionVaultAndCloseCurrent()
   } catch {
     vaultOpenError.value = t('error_open_vault')
   }
@@ -1672,7 +1683,7 @@ onBeforeUnmount(() => {
           {{ excerpt.payload.contextAfter }}…
         </p>
 
-        <!-- 复制：正文下居左 icon（参考 GPT） -->
+        <!-- 复制 + 关闭：正文下居左纯 icon -->
         <div class="detail-excerpt-copy-row">
           <AppIconButton
             type="button"
@@ -1684,6 +1695,15 @@ onBeforeUnmount(() => {
             <AppMicroConfirm channel="detail:copy-original" size="18px">
               <AppIcon name="content_copy" size="18px" />
             </AppMicroConfirm>
+          </AppIconButton>
+          <AppIconButton
+            type="button"
+            class="detail-close"
+            :title="t('common_close')"
+            :aria-label="t('common_close')"
+            @click="closeDetailPage"
+          >
+            <AppIcon name="close" size="18px" />
           </AppIconButton>
         </div>
 
@@ -2140,10 +2160,12 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: flex-start;
   align-items: center;
+  gap: var(--space-2xs);
   min-height: 40px;
 }
 
-.detail-copy {
+.detail-copy,
+.detail-close {
   flex-shrink: 0;
 }
 

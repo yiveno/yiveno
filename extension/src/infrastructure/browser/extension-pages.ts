@@ -33,10 +33,10 @@ export async function openExtensionVaultPage(options?: { query?: string }): Prom
 }
 
 /**
- * 详情删除完成后返回重点本并关闭当前已删详情标签页：
+ * 返回重点本并关闭当前详情标签页（读完关闭 / 删除后返回共用）：
  * 先激活已有 vault 标签页（不重载不改址，天然保持列表滚动位置），再温和关闭当前 detail 标签页。
  */
-export async function returnToExtensionVaultAfterDelete(): Promise<void> {
+export async function returnToExtensionVaultAndCloseCurrent(): Promise<void> {
   await openExtensionVaultPage()
   try {
     const currentTab = await chrome.tabs?.getCurrent?.()
@@ -46,6 +46,11 @@ export async function returnToExtensionVaultAfterDelete(): Promise<void> {
   } catch {
     // 忽略：关闭当前标签失败不影响已切回重点本
   }
+}
+
+/** 详情删除完成后返回重点本并关闭当前已删详情标签页（同 returnToExtensionVaultAndCloseCurrent）。 */
+export async function returnToExtensionVaultAfterDelete(): Promise<void> {
+  await returnToExtensionVaultAndCloseCurrent()
 }
 
 /**

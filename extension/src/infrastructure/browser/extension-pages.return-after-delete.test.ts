@@ -1,6 +1,7 @@
 /**
- * 详情删除完成后返回重点本：先激活已有 vault 标签页（不重载不改址以保持列表滚动位置），
- * 成功后温和关闭当前已删 detail 标签页；激活失败时抛出且不关当前标签页。
+ * 返回重点本并关闭当前详情标签页（读完关闭 / 删除后返回共用）：
+ * 先激活已有 vault 标签页（不重载不改址以保持列表滚动位置），
+ * 成功后温和关闭当前 detail 标签页；激活失败时抛出且不关当前标签页。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -12,9 +13,12 @@ vi.mock('@/infrastructure/browser/extension-tab', () => ({
   focusOrOpenSettingsTab: vi.fn()
 }))
 
-import { returnToExtensionVaultAfterDelete } from '@/infrastructure/browser/extension-pages'
+import {
+  returnToExtensionVaultAfterDelete,
+  returnToExtensionVaultAndCloseCurrent
+} from '@/infrastructure/browser/extension-pages'
 
-describe('returnToExtensionVaultAfterDelete', () => {
+describe('returnToExtensionVaultAndCloseCurrent', () => {
   const originalChrome = globalThis.chrome
 
   beforeEach(() => {
@@ -34,7 +38,7 @@ describe('returnToExtensionVaultAfterDelete', () => {
       tabs: { getCurrent, remove }
     } as unknown as typeof chrome
 
-    await returnToExtensionVaultAfterDelete()
+    await returnToExtensionVaultAndCloseCurrent()
 
     expect(focusOrOpenVaultTab).toHaveBeenCalledTimes(1)
     expect(focusOrOpenVaultTab).toHaveBeenCalledWith(undefined)
@@ -50,7 +54,19 @@ describe('returnToExtensionVaultAfterDelete', () => {
       tabs: { getCurrent, remove }
     } as unknown as typeof chrome
 
-    await expect(returnToExtensionVaultAfterDelete()).rejects.toThrow('OPEN_VAULT_FAILED')
+    await expect(returnToExtensionVaultAndCloseCurrent()).rejects.toThrow('OPEN_VAULT_FAILED')
     expect(remove).not.toHaveBeenCalled()
+  })
+
+  it('删除后返回别名复用同一关页路径', async () => {
+    focusOrOpenVaultTab.mockResolvedValue(true)
+    const getCurrent = vi.fn().mockResolvedValue({ id: 7 })
+    const remove = vi.fn().mockResolvedValue(undefined)
+    globalThis.chrome = {
+      tabs: { getCurrent, remove }
+    } as unknown as typeof chrome
+
+    await returnToExtensionVaultAfterDelete()
+    expect(remove).toHaveBeenCalledWith(7)
   })
 })
