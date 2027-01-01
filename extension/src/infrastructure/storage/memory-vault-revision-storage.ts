@@ -3,7 +3,6 @@
  * 供可见 UI（如 Side Panel 空态）经 `storage.onChanged` 重探；非全库总线。
  */
 
-import { bumpMemoryUrlRevision } from '@/infrastructure/memory/memory-url-revision'
 import {
   LEGACY_MEMORY_REVISION_PRE_VAULT_KEY,
   MEMORY_VAULT_REVISION_LOCAL_KEY
@@ -50,6 +49,5 @@ async function readMemoryVaultRevision(): Promise<number> {
 export async function bumpMemoryVaultRevision(): Promise<number> {
   const next = (await readMemoryVaultRevision()) + 1
   await chrome.storage.local.set({ [MEMORY_VAULT_REVISION_LOCAL_KEY]: next })
-  bumpMemoryUrlRevision()
   return next
 }
