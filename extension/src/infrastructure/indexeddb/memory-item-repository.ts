@@ -723,8 +723,17 @@ export class MemoryItemRepository {
   async listByOwner(options: ListMemoryItemsOptions = {}): Promise<MemoryItem[]> {
     await this.ensureReady()
     const ownerId = await getCurrentOwnerId()
-    const limit = options.limit ?? 100
-    const offset = options.offset ?? 0
+    const rawLimit = options.limit ?? 100
+    const limit = Number.isFinite(rawLimit)
+      ? Math.max(0, Math.trunc(rawLimit))
+      : rawLimit > 0
+        ? Number.MAX_SAFE_INTEGER
+        : 0
+    if (limit === 0) {
+      return []
+    }
+    const rawOffset = options.offset ?? 0
+    const offset = Number.isFinite(rawOffset) ? Math.max(0, Math.trunc(rawOffset)) : 0
     const includeDeleted = options.includeDeleted ?? false
     const cursorDirection = options.sort === 'oldest' ? 'next' : 'prev'
     const normalizedQuery = options.query ? normalizeRecallText(options.query) : ''
@@ -740,31 +749,71 @@ export class MemoryItemRepository {
       const upper = options.type ? [ownerId, options.type, '\uffff'] : [ownerId, '\uffff']
       const range = IDBKeyRange.bound(lower, upper)
 
-      // Chrome 141+ 批读；有软删/query 过滤时在 JS 侧分页（条目无大二进制）
-      const raws = await idbIndexGetAllValues(index, {
-        query: range,
-        direction: cursorDirection
-      })
       const items: MemoryItem[] = []
       let skipped = 0
-      for (const raw of raws) {
-        const item = safeParseMemoryItem(raw)
-        if (
-          !item ||
-          !(includeDeleted || item.deletedAt == null) ||
-          !memoryItemMatchesVaultQuery(item, normalizedQuery)
-        ) {
-          continue
+      let advanced = false
+
+      await new Promise<void>((resolve, reject) => {
+        const request = index.openCursor(range, cursorDirection)
+
+        request.onsuccess = () => {
+          const cursor = request.result
+          if (!cursor) {
+            resolve()
+            return
+          }
+
+          if (normalizedQuery) {
+            // query 扫描：先过滤再计数 offset，凑满 limit 立即早停
+            const item = safeParseMemoryItem(cursor.value)
+            if (
+              item &&
+              (includeDeleted || item.deletedAt == null) &&
+              memoryItemMatchesVaultQuery(item, normalizedQuery)
+            ) {
+              if (skipped < offset) {
+                skipped += 1
+              } else {
+                items.push(item)
+                if (items.length >= limit) {
+                  resolve()
+                  return
+                }
+              }
+            }
+            cursor.continue()
+            return
+          }
+
+          // 无 query：索引游标 advance(offset) + limit 早停；软删不占首部 offset 且窗口内续读补齐
+          if (offset > 0 && !advanced) {
+            if (!includeDeleted) {
+              const head = safeParseMemoryItem(cursor.value)
+              if (!head || head.deletedAt != null) {
+                cursor.continue()
+                return
+              }
+            }
+            advanced = true
+            cursor.advance(offset)
+            return
+          }
+
+          const item = safeParseMemoryItem(cursor.value)
+          if (item && (includeDeleted || item.deletedAt == null)) {
+            items.push(item)
+            if (items.length >= limit) {
+              resolve()
+              return
+            }
+          }
+
+          cursor.continue()
         }
-        if (skipped < offset) {
-          skipped += 1
-          continue
-        }
-        items.push(item)
-        if (items.length >= limit) {
-          break
-        }
-      }
+
+        request.onerror = () => reject(request.error ?? new Error('IndexedDB 游标读取失败'))
+      })
+
       return items
     })
   }
@@ -983,16 +1032,14 @@ export class MemoryItemRepository {
   }
 
   /**
-   * 更新手动摘录正式标题：clues.title + titleSource=user；更新 updatedAt。
+   * 更新摘录（网页划重点 / 手动摘录）正式标题：clues.title + titleSource=user；更新 updatedAt。
+   * 仅改 Yiveno 内标题，不动 payload.pageTitle 等原文证据；书签保持只读拒绝更新。
    * 倒排 token 随 put 增量更新。空标题拒绝（调用方应先校验）。
    */
   async updateTitle(id: string, title: string): Promise<MemoryItem | null> {
     const ownerId = await getCurrentOwnerId()
     const existing = await this.getById(id, ownerId)
     if (!existing || existing.type !== 'text_excerpt') {
-      return null
-    }
-    if (existing.clues.captureEntry !== 'manual') {
       return null
     }
 
