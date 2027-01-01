@@ -90,14 +90,14 @@ export const SPACING_AB_ALLOWLIST: ReadonlyArray<{
   {
     file: 'extension/src/pages/detail/Detail.vue',
     pattern: 'A',
-    line: 1715,
+    line: 1663,
     reason:
       '摘录正文下 .detail-excerpt-copy-row：复制↔回到原文；gap 已由该容器 --space-2xs 承担（2-101-10），包 AppButtonGroup 无间距收益'
   },
   {
     file: 'extension/src/pages/detail/Detail.vue',
     pattern: 'A',
-    line: 1726,
+    line: 1674,
     reason:
       '摘录正文下 .detail-excerpt-copy-row：回到原文↔关闭；同簇第三钮，理由同上（2-101-9 增 locate 后相邻对）'
   }
