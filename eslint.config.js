@@ -272,6 +272,22 @@ const chromeTabsCallSelectors = [
   }
 ]
 
+/** pages：禁 JS 写 style.top/left 做布局定位（仪式/浮层在 content 与 ui ritual，不进 pages） */
+const pagesJsGeometryPositionSelectors = [
+  {
+    selector:
+      "AssignmentExpression[left.type='MemberExpression'][left.property.name='top'][left.object.type='MemberExpression'][left.object.property.name='style']",
+    message:
+      'pages 禁 JS 写 style.top 定位；布局用 CSS/token。选区工具栏 / 删除碎纸仪式等放 content 或 ui ritual'
+  },
+  {
+    selector:
+      "AssignmentExpression[left.type='MemberExpression'][left.property.name='left'][left.object.type='MemberExpression'][left.object.property.name='style']",
+    message:
+      'pages 禁 JS 写 style.left 定位；布局用 CSS/token。选区工具栏 / 删除碎纸仪式等放 content 或 ui ritual'
+  }
+]
+
 const storageRestrictionSelectors = [
   {
     selector: "CallExpression[callee.object.name='localStorage']",
@@ -728,14 +744,15 @@ export default [
     }
   },
 
-  // pages：在上一块 syntax 基础上叠加 chrome.tabs（同层合并，避免后置覆盖丢 bookmarks）
+  // pages：在上一块 syntax 基础上叠加 chrome.tabs + JS 几何定位禁令（同层合并，避免后置覆盖丢 bookmarks）
   {
     files: ['extension/src/pages/**/*.{ts,tsx,vue,js}'],
     rules: {
       'no-restricted-syntax': [
         'error',
         ...extensionBookmarksAndStorageSyntax,
-        ...chromeTabsCallSelectors
+        ...chromeTabsCallSelectors,
+        ...pagesJsGeometryPositionSelectors
       ]
     }
   },

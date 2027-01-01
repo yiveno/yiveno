@@ -26,7 +26,7 @@ alwaysApply: false
 
 1. **icon 优先**：高频/通用/可逆 → 纯 icon + 同源 `title`/`aria-label`；破坏性确认 = icon+文案+危险色（取消纯文案），见 ops / 设计标准 §6.2.15 C。
 2. **只编码不回归（UI 批默认）**：不新建 fixture、不量测截图、不自行扩大 MCP 产品回归；门禁冒烟仍按检查点。
-3. **几何/token**：只用现有 design token；禁硬编码间距/色冒充定稿。
+3. **几何/token（部分已机械化）**：CSS 间距/色 → SL-2 / design-token-guards；交互几何 → `no-motion-on-interaction`；pages 禁 `style.top/left` → eslint；`height:\`${measured}px\`` → G-GEO-JS 契约。**仍靠 description / 提示词：** 规格状态矩阵×几何合同、组件样式自包含、汇报证据表（难全仓机械卡）。
 4. **焦点即选中 / 选中底贴边 / 内缩短条 / 双态单入口 / 删清 icon 语义 / Pro 胶囊炫彩**：详设计标准 §6.2.* 与 `collaboration-ops.mdc`（linter/共享 CSS 已覆盖处不在此复述）。
 5. **举例=类指针**：抽通用机制，禁针对单例特例分支。
 6. **产品面文案**：过 `product-surface-label-policy`（`i18n:check`）；失败文案带下一步。

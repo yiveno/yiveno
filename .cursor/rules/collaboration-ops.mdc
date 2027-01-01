@@ -36,8 +36,10 @@ alwaysApply: false
 
 1. **逐状态**写清（适用者列全，不适用写 N/A）：加载、空态、列表、编辑、新增、确认、错误。
 2. 每状态写明：**容器 padding**、**内部 gap**、**控件高度**与**宽度约束**。
-3. **间距与颜色只用现有 token**；禁止硬编码 `rem`/`px` 间距与硬编码色值（`#…` / `rgb()` 等）冒充定稿。
+3. **间距与颜色只用现有 token**；禁止硬编码 `rem`/`px` 间距与硬编码色值（`#…` / `rgb()` 等）冒充定稿。（CSS 面：SL-2 / design-token-guards 已硬卡；**规格矩阵/自包含/汇报证据表仍靠本 description**。）
 4. **icon 优先：** 与上节「UI 定版约束清单 #1」同口径；纯 icon 仅高频通用可逆（须同源 `aria-label` + `title`；热区 ≥ `AppIconButton` 默认 32×32，相邻视觉间距 4–8px）；**破坏性确认** = icon+文案+危险色（删 trash-2 / 清 eraser / 退 logout），取消纯文案——见设计标准 §6.2.15 C / `AppConfirmModal`。
+
+**JS 量测定位已卡：** G-GEO-JS（禁 measured 估高钉）+ pages eslint 禁 `style.top/left`。仪式/选区浮层（content、delete-shredder、export-parcel）不在 pages 禁令内。
 
 Muse 写提示词时未齐 → Cursor **硬停**汇报「规格未完成」，不自行脑补几何。
 

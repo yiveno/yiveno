@@ -43,3 +43,4 @@ git diff -- path
 
 - 仍遵守：未经用户要求不 commit / 不 push；不改 git config。
 - 本规则优先于「为省事用 git 还原文件」的任何捷径。
+- **不可 pre-commit 机械化：** `checkout` / `restore` / `reset --hard` 发生在 hook 之前；仓内无可靠拦截点。落点=本文件 description 触发 + 仓外执行纪律；`require-clean-worktree` 只挡发布面脏树，不挡静默丢 WIP。

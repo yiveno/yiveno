@@ -54,6 +54,9 @@ jobs:
       - name: Doc drift check
         run: bun run doc:check:all
 
+      - name: No artifact commit (tracked dist/zip)
+        run: bun run check:no-artifact-commit:tracked
+
       - name: Knip
         run: bun run knip
 

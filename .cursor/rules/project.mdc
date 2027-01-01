@@ -54,5 +54,5 @@ alwaysApply: true
 ## 术语 UI / 批执行 / 代码
 
 - 对外 Highlight 定版；禁 Search；文案 `t()`+`_locales/en|zh_CN`；禁写死自然语言与 `getMessage||fallback`。失败→`errorCode`+`t()`。`:hover/:focus/:active` 禁 translate/scale/rotate（浮层例外见产品文档）。加载占位见设计标准 §5.6。
-- **批核：** 禁 heredoc（提示词写明时）；pathspec 方括号索引；几何/token/icon/焦点见 `collaboration.mdc`。
+- **批核：** pathspec 提交 / 禁 heredoc → 仓外 prompt-check（仓内无法可靠判定 shell 写法）；方括号索引仍由 commit-msg 硬卡；几何/token → SL-2 / G-* / G-GEO-JS + `collaboration.mdc` description。
 - TS 禁 `any`/`as any`；Zod 校验外部数据；注释中文；可见截断靠 CSS 不靠固定字数硬截；业务 log 见工程约定；Vue `defineOptions({ name })`；锁文件跟踪 `bun.lock`。

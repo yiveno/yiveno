@@ -251,8 +251,19 @@ if (es1Gate.status !== 0) {
   process.exit(es1Gate.status ?? 1)
 }
 
+/** D-DOCS-BATCH：行为面未交付改动 ↔ yiveno-docs 同批迹象（警告级，不失败） */
+const DOCS_BATCH_WARN = join(root, 'scripts/check-docs-batch-sync-warn.mjs')
+const docsBatchWarn = spawnSync(process.execPath, [DOCS_BATCH_WARN], {
+  cwd: root,
+  stdio: 'inherit'
+})
+if (docsBatchWarn.status !== 0) {
+  // 脚本约定 exit 0；非 0 仅表示脚本自身故障
+  process.exit(docsBatchWarn.status ?? 1)
+}
+
 const registryCount = existsSync(REGISTRY_PATH) ? loadRegistry(REGISTRY_PATH).length : 0
 const sec4Summary = section4Checked ? '§4 core ⊆ registry' : '§4 skipped (no docs-repo)'
 console.log(
-  `✅ doc-drift ok（registry ${registryCount} types · CURRENT ${currentDateLabel} · session-boot pointer · ${sec4Summary} · GATE-01 · ES-1）`
+  `✅ doc-drift ok（registry ${registryCount} types · CURRENT ${currentDateLabel} · session-boot pointer · ${sec4Summary} · GATE-01 · ES-1 · docs-batch-warn）`
 )
