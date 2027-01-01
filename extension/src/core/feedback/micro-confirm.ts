@@ -27,8 +27,12 @@ export const MICRO_CONFIRM_LABEL_FLOAT_PX = 6 as const
 export const MICRO_CONFIRM_LABEL_GAP_PX = 8 as const
 export const MICRO_CONFIRM_LABEL_ENTER_MS = 150 as const
 export const MICRO_CONFIRM_LABEL_EXIT_MS = 150 as const
-/** 视口边缘安全距（近顶翻边 / 左右钳制） */
-export const MICRO_CONFIRM_LABEL_EDGE_PAD_PX = 8 as const
+/**
+ * 视口边缘安全距（近顶翻边 / 左右钳制）。
+ * 居中优先：浮文可探入边距；仅左缘/右缘真出视口（越此 pad）才钳。
+ * 过大 pad（曾 8）会在靠边复制钮上把居中左缘顶成与按钮左对齐。
+ */
+export const MICRO_CONFIRM_LABEL_EDGE_PAD_PX = 2 as const
 
 export type MicroConfirmLabelAlign = 'center' | 'end'
 
@@ -55,7 +59,7 @@ export type MicroConfirmLabelPlacement = {
 /**
  * 计算浮现文案 fixed 坐标：
  * - 默认贴控件正上方居中；近顶不够高则翻到下方；
- * - 水平直接算左缘并钳进视口（避免「中点锚 + translateX」与动画 transform 抢同一属性导致偏一侧）。
+ * - 水平直接算左缘；居中优先，仅真出视口才按 edgePad 钳（避免「中点锚 + translateX」与动画抢位，亦避免安全距吃掉居中）。
  */
 export function resolveMicroConfirmLabelPlacement(
   input: MicroConfirmLabelPlacementInput

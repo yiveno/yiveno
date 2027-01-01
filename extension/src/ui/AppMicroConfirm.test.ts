@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   MICRO_CONFIRM_CONFETTI_COUNT,
   MICRO_CONFIRM_ERROR_HOLD_MS,
+  MICRO_CONFIRM_LABEL_EDGE_PAD_PX,
   MICRO_CONFIRM_LABEL_EXIT_MS,
   MICRO_CONFIRM_LABEL_GAP_PX,
   MICRO_CONFIRM_SUCCESS_HOLD_MS
@@ -517,6 +518,95 @@ describe('AppMicroConfirm + useMicroConfirm 交互契约', () => {
       }
     }
   })
+
+  it('2-101-3 追加：靠边复制钮左/右缘 8/16/24 中线≤1（edgePad=2 居中优先）', async () => {
+    expect(MICRO_CONFIRM_LABEL_EDGE_PAD_PX).toBe(2)
+    const LABEL_W = 40
+    const LABEL_H = 22
+    const BTN_W = 28
+    const BTN_H = 28
+    const VP_W = 400
+    const channel = 'vault:copy:edge-geo'
+
+    async function assertEdgeInset(inset: 8 | 16 | 24, side: 'left' | 'right'): Promise<void> {
+      mockMatchMedia(false)
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: VP_W })
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: 700 })
+
+      const root = document.createElement('div')
+      document.body.appendChild(root)
+      const app = createApp({
+        setup() {
+          return () =>
+            h(
+              'button',
+              { type: 'button', class: 'excerpt-card-act-btn', 'data-testid': 'copy-edge-geo' },
+              [
+                h(AppMicroConfirm, { channel, size: '14px' }, () =>
+                  h('span', { class: 'test-base-icon' }, 'base')
+                )
+              ]
+            )
+        }
+      })
+      app.mount(root)
+      apps.push({ app, root })
+
+      const button = root.querySelector<HTMLElement>('button')!
+      const left = side === 'left' ? inset : VP_W - inset - BTN_W
+      const top = 160
+      vi.spyOn(button, 'getBoundingClientRect').mockReturnValue({
+        x: left,
+        y: top,
+        left,
+        top,
+        right: left + BTN_W,
+        bottom: top + BTN_H,
+        width: BTN_W,
+        height: BTN_H,
+        toJSON: () => ({})
+      })
+
+      triggerMicroConfirm(channel, 'success', { label: '已复制' })
+      await nextTick()
+      const label = document.querySelector<HTMLElement>('[data-testid="mc-float-label"]')
+      expect(label).toBeTruthy()
+      Object.defineProperty(label!, 'offsetWidth', { configurable: true, value: LABEL_W })
+      Object.defineProperty(label!, 'offsetHeight', { configurable: true, value: LABEL_H })
+      vi.spyOn(label!, 'getBoundingClientRect').mockReturnValue({
+        x: 0,
+        y: 0,
+        left: 0,
+        top: 0,
+        right: LABEL_W,
+        bottom: LABEL_H,
+        width: LABEL_W,
+        height: LABEL_H,
+        toJSON: () => ({})
+      })
+      window.dispatchEvent(new Event('resize'))
+      vi.advanceTimersByTime(32)
+      await nextTick()
+
+      const labelLeft = Number.parseFloat(label!.style.left)
+      const labelMid = labelLeft + LABEL_W / 2
+      const buttonMid = left + BTN_W / 2
+      expect(Math.abs(labelMid - buttonMid), `${side} inset=${inset}`).toBeLessThanOrEqual(1)
+
+      app.unmount()
+      root.remove()
+      apps.splice(
+        apps.findIndex(item => item.app === app),
+        1
+      )
+      resetMicroConfirmForTests()
+    }
+
+    for (const inset of [8, 16, 24] as const) {
+      await assertEdgeInset(inset, 'left')
+      await assertEdgeInset(inset, 'right')
+    }
+  })
 })
 
 describe('操作反馈迁移反双轨与架构红线契约', () => {
@@ -544,7 +634,9 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
     expect(css).toContain('--mc-label-float: 6px;')
     expect(css).toContain('--mc-label-gap: 8px;')
     expect(core).toMatch(/MICRO_CONFIRM_LABEL_GAP_PX\s*=\s*8/)
+    expect(core).toMatch(/MICRO_CONFIRM_LABEL_EDGE_PAD_PX\s*=\s*2/)
     expect(vue).toContain('MICRO_CONFIRM_LABEL_GAP_PX')
+    expect(vue).toContain('MICRO_CONFIRM_LABEL_EDGE_PAD_PX')
     expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?position:\s*fixed/)
     expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?transform:\s*translateY\(0\)/)
     expect(css).not.toMatch(/\.mc-float-label\s*\{[\s\S]*?translate\(-50%/)
