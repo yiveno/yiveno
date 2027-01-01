@@ -586,7 +586,6 @@ async function handleCopyInstruction(): Promise<void> {
     }
     triggerMicroConfirm(COPY_INSTRUCTION_CHANNEL, 'success', {
       label: props.t('micro_confirm_copied'),
-      labelIcon: 'content_copy',
       confetti: true,
       announce: props.t('settings_personalization_instruction_copied')
     })

@@ -227,7 +227,6 @@ async function handleCopyCard(event: MouseEvent, target: RecallCardModel): Promi
     await navigator.clipboard.writeText(text)
     triggerMicroConfirm(channel, 'success', {
       label: t('micro_confirm_copied'),
-      labelIcon: 'content_copy',
       confetti: true,
       announce: t('micro_confirm_copied')
     })

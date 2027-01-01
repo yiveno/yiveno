@@ -261,7 +261,6 @@ async function copySelectedTextOriginal(): Promise<void> {
     await navigator.clipboard.writeText(text)
     triggerMicroConfirm('detail:copy-original', 'success', {
       label: t('micro_confirm_copied'),
-      labelIcon: 'content_copy',
       confetti: true,
       announce: t('detail_copy_original_done')
     })
@@ -439,7 +438,6 @@ async function copyBookmarkUrl(): Promise<void> {
     await navigator.clipboard.writeText(url)
     triggerMicroConfirm('detail:copy-bookmark-url', 'success', {
       label: t('micro_confirm_copied'),
-      labelIcon: 'content_copy',
       announce: t('detail_bookmark_copy_link_done')
     })
   } catch {

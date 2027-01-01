@@ -237,16 +237,15 @@ describe('AppMicroConfirm + useMicroConfirm 交互契约', () => {
     await nextTick()
     expect(document.querySelector('.mc-float-label')).toBeNull()
 
-    // 传入成功 label + labelIcon：Teleport→body；与对勾同步停留 1200ms，随后切 idle 并在 150ms 淡出后移除
+    // 复制成功浮文定版：无 icon、居中；Teleport→body；与对勾同步停留 1200ms，随后切 idle 并在 150ms 淡出后移除
     triggerMicroConfirm('test:float-label', 'success', {
-      label: '已复制',
-      labelIcon: 'content_copy'
+      label: '已复制'
     })
     await nextTick()
     const okLabel = document.querySelector<HTMLElement>('.mc-float-label')
     expect(okLabel).toBeTruthy()
-    expect(okLabel!.textContent?.trim()).toContain('已复制')
-    expect(okLabel!.querySelector('.mc-float-label__icon')).toBeTruthy()
+    expect(okLabel!.textContent?.replace(/\u200B/g, '').trim()).toBe('已复制')
+    expect(okLabel!.querySelector('.mc-float-label__icon')).toBeNull()
     expect(okLabel!.getAttribute('data-mc-label-state')).toBe('success')
 
     vi.advanceTimersByTime(MICRO_CONFIRM_SUCCESS_HOLD_MS)
@@ -256,6 +255,20 @@ describe('AppMicroConfirm + useMicroConfirm 交互契约', () => {
     )
 
     vi.advanceTimersByTime(MICRO_CONFIRM_LABEL_EXIT_MS)
+    await nextTick()
+    expect(document.querySelector('.mc-float-label')).toBeNull()
+
+    // 非复制浮文仍可传 labelIcon（口径不变）
+    triggerMicroConfirm('test:float-label', 'success', {
+      label: '已保存',
+      labelIcon: 'check'
+    })
+    await nextTick()
+    const savedLabel = document.querySelector<HTMLElement>('.mc-float-label')
+    expect(savedLabel?.textContent?.trim()).toContain('已保存')
+    expect(savedLabel?.querySelector('.mc-float-label__icon')).toBeTruthy()
+
+    vi.advanceTimersByTime(MICRO_CONFIRM_SUCCESS_HOLD_MS + MICRO_CONFIRM_LABEL_EXIT_MS)
     await nextTick()
     expect(document.querySelector('.mc-float-label')).toBeNull()
 
@@ -285,7 +298,9 @@ describe('AppMicroConfirm + useMicroConfirm 交互契约', () => {
 
     triggerMicroConfirm('test:rm-label', 'success', { label: 'Copied', confetti: true })
     await nextTick()
-    expect(document.querySelector('.mc-float-label')?.textContent?.trim()).toBe('Copied')
+    const rmLabel = document.querySelector<HTMLElement>('.mc-float-label')
+    expect(rmLabel?.textContent?.replace(/\u200B/g, '').trim()).toBe('Copied')
+    expect(rmLabel?.querySelector('.mc-float-label__icon')).toBeNull()
     expect(document.querySelectorAll('.mc-particle').length).toBe(0)
 
     vi.advanceTimersByTime(MICRO_CONFIRM_SUCCESS_HOLD_MS)
@@ -331,6 +346,7 @@ describe('AppMicroConfirm + useMicroConfirm 交互契约', () => {
 
     const label = document.querySelector<HTMLElement>('[data-testid="mc-float-label"]')
     expect(label).toBeTruthy()
+    expect(label!.querySelector('.mc-float-label__icon')).toBeNull()
     expect(clip.contains(label)).toBe(false)
     expect(label!.parentElement).toBe(document.body)
     // jsdom 常给 0×0；mock 尺寸后 resize 触发重算，近顶应翻到下方
@@ -623,6 +639,22 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
     expect(recallSrc).not.toMatch(
       /triggerMicroConfirm\(channel,\s*'error',\s*\{[^}]*confetti:\s*true/
     )
+
+    // 2-101-1：复制成功浮文一律不传 labelIcon（失败 circle_alert / 其它浮文 icon 不变）
+    for (const [rel, src] of [
+      ['pages/detail/Detail.vue', detailSrc],
+      ['pages/vault/Vault.vue', vaultSrc],
+      ['pages/vault/ExcerptVaultList.vue', excerptListSrc],
+      ['pages/settings/SettingsPersonalizationPanel.vue', persSrc],
+      ['pages/sidepanel/RecallResultCard.vue', recallSrc]
+    ] as const) {
+      expect(src, `${rel} 复制成功不得紧跟 labelIcon`).not.toMatch(
+        /label:\s*(?:props\.)?t\('micro_confirm_copied'\),\s*labelIcon\s*:/
+      )
+      expect(src, `${rel} 不得再写 content_copy 浮文 icon`).not.toMatch(
+        /labelIcon:\s*'content_copy'/
+      )
+    }
   })
 
   it('slot / icon 模式传 class 与透传属性：无 Extraneous non-props warn 且落到 .mc-stage 根节点', async () => {
