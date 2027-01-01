@@ -7,7 +7,7 @@ alwaysApply: true
 
 用中文回复。精简、工程化。沟通：`dev-chinese-plain-core.mdc` + 本仓 `dev-chinese-plain.mdc`。
 
-**Org L0（只读 sync）：** `agent-core`+`docs-sync-iron` 常驻；其余 L0 按 description（`ORG_L0_SYNC.md`）。**本文件=本仓 L2 高频核**；与产品文档冲突以产品文档为准。仓：Org `yiveno` / [`yiveno/yiveno`](https://github.com/yiveno/yiveno) / [yiveno.com](https://yiveno.com)。
+**Org L0（只读 sync）：** `agent-core`+`docs-sync-iron` 常驻；其余 L0 按 description（habit 类 globs 仅 L2；见 `.cursor/rules/README.md` · `ORG_L0_SYNC.md`）。**本文件=本仓 L2 高频核**；与产品文档冲突以产品文档为准。仓：Org `yiveno` / [`yiveno/yiveno`](https://github.com/yiveno/yiveno) / [yiveno.com](https://yiveno.com)。
 
 **术语唯一权威：** `yiveno-docs/specs/product/Yiveno-术语表.md`（速查 `terminology.mdc`）。**权威序：** 术语表 > `CURRENT.md`（当下唯一源；`session-boot` 只指针）> 产品文档 §0–§7 > ADR > 设计标准 > 本文件 > 其它。改术语先改术语表；改行为先改产品文档；不可逆补 ADR+CURRENT；改视觉先改设计标准。详规 → `project-deep.mdc`。
 

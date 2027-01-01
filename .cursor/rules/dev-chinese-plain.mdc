@@ -1,5 +1,6 @@
 ---
-description: 在撰写或修改工程文档、ADR、审计/设计报告、Mermaid 图表，或讨论/改动账号鉴权与跨端登录桥（auth、session、mint、handoff、STATUS_PROBE、lease、OTP、absorb）及 Omnibox handoff 用语时加载。提供本仓鉴权域标准中文对照表与图表规范入口。
+description: 讨论/改动账号鉴权与跨端登录桥（auth、session、mint、handoff、STATUS_PROBE、lease、OTP、absorb）及 Omnibox handoff 用语，或撰写 ADR/审计报告/Mermaid 时加载（鉴权面分散，不硬绑代码 globs）。提供本仓鉴权域标准中文对照表与图表规范入口。
+globs: docs/**
 alwaysApply: false
 ---
 

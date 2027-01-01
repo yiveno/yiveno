@@ -22,10 +22,9 @@ const probePaths = probeArg
 function isArtifactPath(file) {
   if (!file) return false
   const n = file.replaceAll('\\', '/')
-  if (n === 'dist' || n.startsWith('dist/')) return true
-  if (n === 'dist-prod' || n.startsWith('dist-prod/')) return true
-  if (n === 'website/dist' || n.startsWith('website/dist/')) return true
-  if (n === 'extension/dist' || n.startsWith('extension/dist/')) return true
+  // 与 .gitignore `dist/` / `dist-prod/` 口径一致：任意层级路径段命中即拦
+  const segments = n.split('/').filter(Boolean)
+  if (segments.some(s => s === 'dist' || s === 'dist-prod')) return true
   if (/\.zip$/i.test(n)) return true
   return false
 }
@@ -67,5 +66,5 @@ if (offenders.length > 0) {
 }
 
 console.log(
-  `✅ check-no-artifact-commit ok（${probePaths ? 'probe' : mode} · 无 dist/dist-prod/website/dist/*.zip）`
+  `✅ check-no-artifact-commit ok（${probePaths ? 'probe' : mode} · 无任意路径段 dist|dist-prod / *.zip）`
 )

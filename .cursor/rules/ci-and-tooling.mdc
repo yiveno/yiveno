@@ -1,5 +1,5 @@
 ---
-description: 在改 CI、husky、tsconfig、knip、package scripts 或排查门禁失败时加载。含质量门禁三层、Extension TS 工程图、CI 检查矩阵、本地命令与 Knip 说明。
+globs: .github/**,.husky/**,package.json,knip.json,tsconfig.base.json,eslint.config.js,.lintstagedrc.js
 alwaysApply: false
 ---
 

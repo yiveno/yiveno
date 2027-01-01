@@ -7,29 +7,29 @@
 
 ## 总览
 
-| 脚本                                 | 触发                                                        | 类别                                           |
-| ------------------------------------ | ----------------------------------------------------------- | ---------------------------------------------- |
-| `check-doc-drift.mjs`                | `doc:check`（经 `doc:check:all`）                           | CI / pre-push 门禁                             |
-| `check-doc-code-consistency.mjs`     | `doc:check:consistency`                                     | CI 门禁                                        |
-| `check-eslint-architecture-gate.mjs` | `doc:check` 内调（GATE-01）                                 | CI 门禁                                        |
-| `check-es1-vue-template-gate.mjs`    | `doc:check` 内调（ES-1）                                    | CI 门禁                                        |
-| `check-env-contract.mjs`             | `env:contract:check`                                        | CI / pre-push 门禁                             |
-| `sync-diagrams.mjs`                  | `docs:sync-diagrams` / `docs:check-diagrams`                | CI（经 `doc:check:all`） / Agent 工具          |
-| `diagram-change-impact.mjs`          | `docs:diagram-impact`                                       | Agent 工具（**不**改图、**不**进 CI 失败门禁） |
-| `check-commit-message.mjs`           | `.husky/commit-msg`                                         | git 门禁                                       |
-| `check-rag-memorysim-blobs.mjs`      | `.husky/pre-commit`                                         | git 门禁                                       |
-| `check-no-artifact-commit.mjs`       | `.husky/pre-commit` + CI `check:no-artifact-commit:tracked` | git / CI 门禁（禁 dist*/zip 入库）             |
-| `check-docs-batch-sync-warn.mjs`     | `doc:check` 内调（警告级）                                  | 行为面未交付 ↔ docs 同批迹象警告               |
-| `gate-baseline/*`                    | `lint:incremental` / `test:must:incremental` / lint-staged  | 存量红基线 + 增量判定（只拦新增）              |
-| `run-knip.mjs`                       | `knip` / `knip:extension`                                   | CI / 周检门禁（固定仓根 cwd）                  |
-| `dev-env.mjs`                        | `env:sync*` / `env:check*`                                  | 工具                                           |
-| `sync-ide-boot.mjs`                  | `sync:ide-boot`                                             | 工具                                           |
-| `sync-brand-assets.mjs`              | `sync:brand-assets`                                         | 工具                                           |
-| `setup-git-lfs.sh`                   | `setup:git-lfs`                                             | 工具                                           |
-| `tte-summarize-telemetry.mjs`        | `tte:summarize`                                             | 研究工具                                       |
-| `dev-green-check.mjs`                | `dev:check`                                                 | 本地绿检                                       |
-| `reranker-2b0`（eval 目录）          | `reranker:2b0:*`                                            | 研究工具（非 CI；Workers AI reranker 探针）    |
-| `llm-adjudicate-2b1`（eval 目录）    | `llm-adjudicate:2b1`                                        | 研究工具（非 CI；条件 LLM 裁决离线探针）       |
+| 脚本                                 | 触发                                                        | 类别                                                        |
+| ------------------------------------ | ----------------------------------------------------------- | ----------------------------------------------------------- |
+| `check-doc-drift.mjs`                | `doc:check`（经 `doc:check:all`）                           | CI / pre-push 门禁                                          |
+| `check-doc-code-consistency.mjs`     | `doc:check:consistency`                                     | CI 门禁                                                     |
+| `check-eslint-architecture-gate.mjs` | `doc:check` 内调（GATE-01）                                 | CI 门禁                                                     |
+| `check-es1-vue-template-gate.mjs`    | `doc:check` 内调（ES-1）                                    | CI 门禁                                                     |
+| `check-env-contract.mjs`             | `env:contract:check`                                        | CI / pre-push 门禁                                          |
+| `sync-diagrams.mjs`                  | `docs:sync-diagrams` / `docs:check-diagrams`                | CI（经 `doc:check:all`） / Agent 工具                       |
+| `diagram-change-impact.mjs`          | `docs:diagram-impact`                                       | Agent 工具（**不**改图、**不**进 CI 失败门禁）              |
+| `check-commit-message.mjs`           | `.husky/commit-msg`                                         | git 门禁                                                    |
+| `check-rag-memorysim-blobs.mjs`      | `.husky/pre-commit`                                         | git 门禁                                                    |
+| `check-no-artifact-commit.mjs`       | `.husky/pre-commit` + CI `check:no-artifact-commit:tracked` | git / CI 门禁（任意路径段 dist\|dist-prod 或 zip 入库即拦） |
+| `check-docs-batch-sync-warn.mjs`     | `doc:check` 内调（警告级）                                  | 行为面未交付 ↔ docs 同批迹象警告                            |
+| `gate-baseline/*`                    | `lint:incremental` / `test:must:incremental` / lint-staged  | 存量红基线 + 增量判定（只拦新增）                           |
+| `run-knip.mjs`                       | `knip` / `knip:extension`                                   | CI / 周检门禁（固定仓根 cwd）                               |
+| `dev-env.mjs`                        | `env:sync*` / `env:check*`                                  | 工具                                                        |
+| `sync-ide-boot.mjs`                  | `sync:ide-boot`                                             | 工具                                                        |
+| `sync-brand-assets.mjs`              | `sync:brand-assets`                                         | 工具                                                        |
+| `setup-git-lfs.sh`                   | `setup:git-lfs`                                             | 工具                                                        |
+| `tte-summarize-telemetry.mjs`        | `tte:summarize`                                             | 研究工具                                                    |
+| `dev-green-check.mjs`                | `dev:check`                                                 | 本地绿检                                                    |
+| `reranker-2b0`（eval 目录）          | `reranker:2b0:*`                                            | 研究工具（非 CI；Workers AI reranker 探针）                 |
+| `llm-adjudicate-2b1`（eval 目录）    | `llm-adjudicate:2b1`                                        | 研究工具（非 CI；条件 LLM 裁决离线探针）                    |
 
 ---
 
@@ -190,7 +190,7 @@ bun run watch              # = env:sync:dev + 启动 mprocs
 
 **作用：** 校验 `CURRENT.md` 存在且含更新日期，并强制 `session-boot.mdc` **只留指针**（禁 SYNC 复制块 /「当下」状态表）。
 
-**背景：** `CURRENT.md` 是当下焦点的唯一手写源。5-102-3 起**不再**把当下复制进 rules（复制即漂移）；`session-boot.mdc` 仅指针 + 冻结铁律（description 触发）。
+**背景：** `CURRENT.md` 是当下焦点的唯一手写源。5-102-3 起**不再**把当下复制进 rules（复制即漂移）；`session-boot.mdc` 仅指针 + 冻结铁律（description 意图触发；习惯类 globs 见 `.cursor/rules/README.md`）。
 
 **运行：**
 

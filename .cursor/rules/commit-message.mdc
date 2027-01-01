@@ -1,5 +1,6 @@
 ---
 description: 在生成或修改 git commit message、执行 git commit / git push、或修复 commitlint / check-commit-message hook 报错时加载。提供 Yiveno 本仓 commit-msg 校验路径与方括号文件索引示例。
+globs: .husky/commit-msg,commitlint.config.cjs,scripts/check-commit-message.mjs
 alwaysApply: false
 ---
 
