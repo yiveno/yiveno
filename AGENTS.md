@@ -7,19 +7,26 @@
 
 ## 当前 AI 工具
 
-Yiveno 维护者当前 AI 编程工具 = **Cursor**（唯一激活的 IDE 入口）。Cursor 自动加载 `.cursor/rules/*.mdc`，无需任何额外启动文件。
+现行分工（非单一 IDE）：
 
-其它 IDE（Claude Code / Gemini CLI / Codex CLI 等）的历史薄指针已删除（见 ADR-013）。
+| 角色     | 工具                            | 入口                                                                            |
+| -------- | ------------------------------- | ------------------------------------------------------------------------------- |
+| 主力编码 | **Gemini**                      | 根目录 [`GEMINI.md`](./GEMINI.md)（须人工读 rules；不自动加载 `.cursor/rules`） |
+| 机械批量 | **gb**（Grok Build，原 Cursor） | 自动加载 `.cursor/rules/*.mdc`                                                  |
+| 场外参谋 | **Antigravity**                 | 审计/复核；不走改码主路径                                                       |
+
+历史其它 IDE 薄指针删除见 ADR-013；**现已恢复** `GEMINI.md` 为 Gemini 入口（与 ADR-013 变更记录一致）。
 
 ## 权威入口（开机必读，按序）
 
-1. **Cursor 开机层**（alwaysApply · 自动注入）：`.cursor/rules/session-boot.mdc`
-2. **Yiveno 硬规则（单一权威）**：`.cursor/rules/project.mdc`
-3. **术语（唯一权威）**：`yiveno-docs/specs/product/Yiveno-术语表.md`
-4. **当下焦点（唯一手写源）**：`yiveno-docs/specs/product/CURRENT.md` → `bun run sync:ide-boot`
-5. **产品行为契约**：`yiveno-docs/specs/product/Yiveno-产品文档-v4.0.md` §0–§7
-6. **架构决策（ADR）**：`yiveno-docs/decisions/adr/`
-7. **视觉/品牌（Normative）**：`yiveno-docs/specs/design/Yiveno-设计标准-v1.md`
+1. **Gemini 入口**（薄指针）：[`GEMINI.md`](./GEMINI.md)
+2. **gb / Cursor 开机层**（alwaysApply · 自动注入）：`.cursor/rules/session-boot.mdc`
+3. **Yiveno 硬规则（单一权威）**：`.cursor/rules/project.mdc`
+4. **术语（唯一权威）**：`yiveno-docs/specs/product/Yiveno-术语表.md`
+5. **当下焦点（唯一手写源）**：`yiveno-docs/specs/product/CURRENT.md` → `bun run sync:ide-boot`
+6. **产品行为契约**：`yiveno-docs/specs/product/Yiveno-产品文档-v4.0.md` §0–§7
+7. **架构决策（ADR）**：`yiveno-docs/decisions/adr/`
+8. **视觉/品牌（Normative）**：`yiveno-docs/specs/design/Yiveno-设计标准-v1.md`
 
 冲突时遵循权威优先级（见 `project.mdc`）。
 

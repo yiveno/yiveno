@@ -177,12 +177,13 @@ yiveno/                             # Monorepo 根目录
 │   └── design/brand-assets/       # LFS 品牌母本与截图脚本（散文正本全量在 yiveno-docs）
 │
 ├── supabase/                       # 数据库迁移
-├── .cursor/rules/                  # Cursor Agent 规则（唯一激活 IDE 入口）
+├── .cursor/rules/                  # AI 硬规则（gb alwaysApply；Gemini 经 GEMINI.md 入口）
 ├── .github/                        # CI、PR 模板
 ├── .husky/                         # pre-commit / pre-push
 ├── .agents/skills/                 # 本地 Agent Skills（gitignore）
 │
 ├── AGENTS.md                       # 跨 IDE 薄指针
+├── GEMINI.md                       # Gemini 开工入口（薄指针）
 ├── CHROMEWEBSTORE.md               # CWS 上架元数据
 ├── eslint.config.js
 ├── knip.json

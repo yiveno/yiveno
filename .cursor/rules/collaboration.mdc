@@ -1,9 +1,9 @@
 ---
-description: 三方协作·高频核（分工/打包/在线·接管/禁令）；详规见 collaboration-ops.mdc
+description: 协作·高频核（分工/打包/在线·接管/禁令）；详规见 collaboration-ops.mdc
 alwaysApply: true
 ---
 
-# 三方协作（用户 / Muse / Cursor）
+# 协作（用户 / 阿黄 / Gemini / gb / Antigravity）
 
 > 详规（测试分工 / UI 流水线 / 检查点）→ `collaboration-ops.mdc`。本批目标/基线/锁只写执行提示词头。
 
@@ -12,16 +12,16 @@ alwaysApply: true
 | 方 | 做 | 不做 |
 | --- | --- | --- |
 | **用户** | Brief/拍板；全部 commit/push；任何环境打包；确认验收 | — |
-| **Muse** | 自包含提示词；验收汇报；台账 | 不改码；不替用户决策 |
-| **Cursor** | 只做提示词范围；按格式汇报 | 不揣测范围外；不决策；**禁**代跑/重启 `build*` / `build:watch` |
+| **阿黄** | 自包含提示词；验收汇报；台账 | 不改码；不替用户决策 |
+| **gb** | 只做提示词范围；按格式汇报 | 不揣测范围外；不决策；**禁**代跑/重启 `build*` / `build:watch` |
 
-Muse↔Cursor 不直连。**提示词=全部授权**；锚点漂移先停汇报，勿自行改提示词。
+阿黄↔gb 不直连。**提示词=全部授权**；锚点漂移先停汇报，勿自行改提示词。
 
 ## 打包 / 门禁 / 模式
 
-- Cursor **不**跑 `build` / `build:*` / `build:watch` / 产物命令；维护者常驻 watch 出 `dist/`；`dist-prod` 用户自打；禁叠第二份 watch。
+- gb **不**跑 `build` / `build:*` / `build:watch` / 产物命令；维护者常驻 watch 出 `dist/`；`dist-prod` 用户自打；禁叠第二份 watch。
 - push 的 pre-push **只跑门禁**（typecheck/test/knip/doc:check），不打包。检验分级见 `collaboration-ops.mdc`。
-- `dist/` 疑似未更新 → 查 watch 或问用户；**禁** Cursor 重打。
+- `dist/` 疑似未更新 → 查 watch 或问用户；**禁** gb 重打。
 - **在线（默认）**：不要求 chrome-devtools MCP；UI 用户亲眼验。**接管**：用户口令「接管」→ MCP 按提示词范围；「停/交还」→回手动。禁从消息来源推断模式。
 
 ## UI / 产品面硬条款（每批默认；Brief 豁免须明示）
