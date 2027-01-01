@@ -400,6 +400,9 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
     expect(vue).toContain('MICRO_CONFIRM_LABEL_GAP_PX')
     expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?position:\s*fixed/)
     expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?translate\(-50%/)
+    expect(css).toMatch(
+      /prefers-reduced-motion:\s*reduce[\s\S]*?\.mc-float-label\[data-mc-label-state='success'\][\s\S]*?translate\(-50%,\s*0\)/
+    )
     expect(css).toContain('mc-label-float-in-center')
     expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?pointer-events:\s*none/)
     expect(css).toMatch(/\.mc-float-label\s*\{[\s\S]*?white-space:\s*nowrap/)
@@ -653,6 +656,20 @@ describe('操作反馈迁移反双轨与架构红线契约', () => {
       )
       expect(src, `${rel} 不得再写 content_copy 浮文 icon`).not.toMatch(
         /labelIcon:\s*'content_copy'/
+      )
+    }
+
+    // 2-101-1：复制浮文定版左右居中——复制通道宿主不得 label-align="end"
+    for (const [rel, src] of [
+      ['pages/vault/ExcerptVaultList.vue', excerptListSrc],
+      ['pages/settings/SettingsPersonalizationPanel.vue', persSrc],
+      ['pages/sidepanel/RecallResultCard.vue', recallSrc]
+    ] as const) {
+      expect(src, `${rel} 复制 AppMicroConfirm 须默认居中`).not.toMatch(
+        /<AppMicroConfirm\b[^>]*copy[^>]*label-align=["']end["']|<AppMicroConfirm\b[^>]*label-align=["']end["'][^>]*copy/i
+      )
+      expect(src, `${rel} 复制通道旁不得 label-align=end`).not.toMatch(
+        /copyConfirmChannel\([^)]*\)[^>]{0,120}label-align=["']end["']|COPY_INSTRUCTION_CHANNEL[^>]{0,80}label-align=["']end["']/
       )
     }
   })

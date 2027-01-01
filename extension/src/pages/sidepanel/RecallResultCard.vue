@@ -506,7 +506,7 @@ function handleMoreClick(event: MouseEvent): void {
           :aria-label="copyCardLabel(card)"
           @click="handleCopyCard($event, card)"
         >
-          <AppMicroConfirm :channel="copyConfirmChannel(card.id)" size="14px" label-align="end">
+          <AppMicroConfirm :channel="copyConfirmChannel(card.id)" size="14px">
             <AppIcon name="content_copy" size="14px" />
           </AppMicroConfirm>
         </button>
@@ -757,11 +757,7 @@ function handleMoreClick(event: MouseEvent): void {
             :aria-label="copyCardLabel(sibling)"
             @click="handleCopyCard($event, sibling)"
           >
-            <AppMicroConfirm
-              :channel="copyConfirmChannel(sibling.id)"
-              size="14px"
-              label-align="end"
-            >
+            <AppMicroConfirm :channel="copyConfirmChannel(sibling.id)" size="14px">
               <AppIcon name="content_copy" size="14px" />
             </AppMicroConfirm>
           </button>

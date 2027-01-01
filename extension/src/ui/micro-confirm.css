@@ -334,7 +334,14 @@
   .mc-float-label[data-mc-label-state='success'],
   .mc-float-label[data-mc-label-state='error'] {
     opacity: 1;
-    transform: translateY(0);
+
+    /* 保留水平锚点：center=-50%，勿写成仅 translateY 导致贴左 */
+    transform: translate(-50%, 0);
     animation: none;
+  }
+
+  .mc-float-label--end[data-mc-label-state='success'],
+  .mc-float-label--end[data-mc-label-state='error'] {
+    transform: translate(-100%, 0);
   }
 }

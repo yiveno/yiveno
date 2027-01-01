@@ -1527,7 +1527,7 @@ const understandingSkeletonShowExpired = computed(
           "
           @click="handleCopyInstruction"
         >
-          <AppMicroConfirm :channel="COPY_INSTRUCTION_CHANNEL" label-align="end" size="18px">
+          <AppMicroConfirm :channel="COPY_INSTRUCTION_CHANNEL" size="18px">
             <AppIcon name="content_copy" size="18px" />
           </AppMicroConfirm>
         </AppIconButton>

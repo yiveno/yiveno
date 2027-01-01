@@ -692,11 +692,7 @@ function sourceOriginIconLabel(row: ExcerptVaultListRow): string | undefined {
                   :aria-label="t('detail_copy_original')"
                   @click="handleCopyExcerpt(row)"
                 >
-                  <AppMicroConfirm
-                    :channel="copyConfirmChannel(row.id)"
-                    size="14px"
-                    label-align="end"
-                  >
+                  <AppMicroConfirm :channel="copyConfirmChannel(row.id)" size="14px">
                     <AppIcon name="content_copy" size="14px" />
                   </AppMicroConfirm>
                 </button>
