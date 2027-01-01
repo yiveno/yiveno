@@ -533,17 +533,36 @@ export async function handleDeleteMemoryItem(payload: unknown): Promise<MemoryBa
 
     invalidateBookmarkSyncAlignmentCache()
     invalidateBookmarkVaultTreeOnChromeChange()
-    void bumpMemoryVaultRevision().catch(error => {
-      logger.warn('Memory', '库修订信号更新失败', error)
-    })
+    if (input.suppressVaultRevisionBump !== true) {
+      void bumpMemoryVaultRevision().catch(error => {
+        logger.warn('Memory', '库修订信号更新失败', error)
+      })
+    }
     // 框选裁剪：best-effort 顺带删，失败不挡删除响应
     void regionPreviewRepository.deleteByMemoryItemId(item.id).catch(error => {
       logger.warn('RegionPreview', '删除条目后清框选裁剪失败', error)
     })
-    flowOk('Memory', '删除条目', startedAt, { id: item.id, type: item.type })
+    flowOk('Memory', '删除条目', startedAt, {
+      id: item.id,
+      type: item.type,
+      suppressVaultRevisionBump: input.suppressVaultRevisionBump === true
+    })
     return { ok: true, item }
   } catch (error) {
     flowFail('Memory', '删除条目', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
+/** 批删收尾：统一 bump 一次 vaultRevision。 */
+export async function handleBumpMemoryVaultRevision(): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('Memory', '库修订信号')
+  try {
+    const revision = await bumpMemoryVaultRevision()
+    flowOk('Memory', '库修订信号', startedAt, { revision })
+    return { ok: true, revision }
+  } catch (error) {
+    flowFail('Memory', '库修订信号', startedAt, error)
     return toErrorResponse('MEMORY_OPERATION_FAILED', error)
   }
 }

@@ -2887,6 +2887,15 @@
       }
     }
   },
+  "vault_batch_delete_progress": {
+    "message": "Shredded $1/$2"
+  },
+  "vault_batch_delete_progress_aria": {
+    "message": "Batch delete progress"
+  },
+  "vault_batch_delete_progress_failed": {
+    "message": "Failed $1"
+  },
   "vault_export": {
     "message": "Export"
   },

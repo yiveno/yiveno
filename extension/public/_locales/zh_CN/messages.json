@@ -2886,6 +2886,15 @@
       }
     }
   },
+  "vault_batch_delete_progress": {
+    "message": "已粉碎 $1/$2"
+  },
+  "vault_batch_delete_progress_aria": {
+    "message": "批量删除进度"
+  },
+  "vault_batch_delete_progress_failed": {
+    "message": "失败 $1"
+  },
   "vault_export": {
     "message": "导出"
   },

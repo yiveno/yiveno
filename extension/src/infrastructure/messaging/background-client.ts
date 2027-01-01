@@ -54,6 +54,7 @@ import type {
   SearchVaultItemsMessage,
   GetMemoryItemMessage,
   DeleteMemoryItemMessage,
+  BumpMemoryVaultRevisionSuccessResponse,
   UpdateMemoryTitleMessage,
   CompleteManualExcerptTitleMessage,
   RecordMemoryOpenMessage,
@@ -406,6 +407,16 @@ export async function deleteMemoryItem(
   payload: DeleteMemoryItemMessage['payload']
 ): Promise<MemoryBackgroundResponse> {
   return callBackground('DELETE_MEMORY_ITEM', payload) as Promise<MemoryBackgroundResponse>
+}
+
+/**
+ * @deprecated 改用 callBackground('BUMP_MEMORY_VAULT_REVISION', …) 批删收尾统一 bump 库修订信号。 */
+export async function bumpMemoryVaultRevisionSignal(): Promise<
+  BumpMemoryVaultRevisionSuccessResponse | MemoryItemErrorResponse
+> {
+  return callBackground('BUMP_MEMORY_VAULT_REVISION') as Promise<
+    BumpMemoryVaultRevisionSuccessResponse | MemoryItemErrorResponse
+  >
 }
 
 /**

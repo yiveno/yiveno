@@ -35,13 +35,18 @@ describe('AppLinearProgress 样式契约（G1）', () => {
     expect(source).toContain('v-if="showInfo"')
   })
 
-  it('确定态 scaleX 过渡用中时长 + 标准缓动', () => {
+  it('确定态 scaleX 过渡用中时长 + 标准缓动；instant / RM 直达', () => {
     expect(source).toContain(
       'transition: transform var(--motion-duration-medium) var(--motion-easing-standard)'
     )
     expect(source).toContain('transform-origin: left center')
     expect(source).toContain('scaleX(${clampedRatio})')
     expect(source).not.toMatch(/transition:\s*width\b/)
+    expect(source).toContain('instant?: boolean')
+    expect(source).toContain('app-linear-progress--instant')
+    expect(source).toMatch(
+      /\.app-linear-progress--instant\s+\.app-linear-progress__bar\s*\{[\s\S]*?transition:\s*none/
+    )
   })
 
   it('流光：sheen 默认 false；伪元素 transform；满格不流光', () => {

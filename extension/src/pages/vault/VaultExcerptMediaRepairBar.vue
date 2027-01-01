@@ -4,11 +4,12 @@
  * 定高槽位——有/无内容同几何，禁推挤列表；计数为 0 时槽空（无可见文案）。
  * 云端拉回未排空时显示「拉回中」，不显示「存本机」（抑制盘点时序误报）。
  */
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
 
 import { STORAGE_KEYS } from '@yiveno/types'
 
 import { resolveExcerptMediaRepairBarSurface } from '@/core/memory/excerpt-media-repair-prompt-visibility'
+import { VAULT_BATCH_DELETE_SUPPRESS_INVENTORY_KEY } from '@/pages/vault/vault-batch-delete-progress'
 import { t } from '@/infrastructure/i18n/t'
 import {
   cancelExcerptMediaRepair,
@@ -29,6 +30,13 @@ import AppSpinner from '@/ui/AppSpinner.vue'
 defineOptions({ name: 'VaultExcerptMediaRepairBar' })
 
 type Phase = 'idle' | 'running' | 'summary'
+
+/** 多条批删期间推迟 vaultRevision 盘点；批末 suppress 落回后统一 force 一次。 */
+const suppressInventoryDuringBatchDelete = inject<Ref<boolean> | undefined>(
+  VAULT_BATCH_DELETE_SUPPRESS_INVENTORY_KEY,
+  undefined
+)
+let deferredInventoryAfterBatchDelete = false
 
 const excerptCount = ref(0)
 const imageCount = ref(0)
@@ -206,6 +214,10 @@ function handleStorageChanged(
   if (areaName === 'local') {
     if (MEMORY_VAULT_REVISION_LOCAL_KEY in changes || STORAGE_KEYS.SYNC_RUNTIME in changes) {
       if (phase.value !== 'running') {
+        if (suppressInventoryDuringBatchDelete?.value === true) {
+          deferredInventoryAfterBatchDelete = true
+          return
+        }
         void refreshInventory(true)
       }
     }
@@ -218,9 +230,25 @@ function handleStorageChanged(
     void refreshProgress()
   }
   if (EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY in changes && phase.value !== 'running') {
+    if (suppressInventoryDuringBatchDelete?.value === true) {
+      deferredInventoryAfterBatchDelete = true
+      return
+    }
     void refreshInventory(false)
   }
 }
+
+watch(
+  () => suppressInventoryDuringBatchDelete?.value === true,
+  (suppressing, wasSuppressing) => {
+    if (wasSuppressing && !suppressing && deferredInventoryAfterBatchDelete) {
+      deferredInventoryAfterBatchDelete = false
+      if (phase.value !== 'running') {
+        void refreshInventory(true)
+      }
+    }
+  }
+)
 
 onMounted(() => {
   void (async () => {

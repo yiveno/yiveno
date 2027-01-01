@@ -74,6 +74,33 @@ describe('runVaultDeleteShredder', () => {
     expect(playListRowShred).not.toHaveBeenCalled()
   })
 
+  it('onProgress：分子=成功+失败；分母=选中数；只随完成事件单调增', async () => {
+    const progress: Array<{ done: number; total: number; failCount: number }> = []
+    await runVaultDeleteShredder(
+      [makeItem('ok-1'), makeItem('fail-1'), makeItem('ok-2'), makeItem('fail-2')],
+      {
+        deleteOne: async id => (id.startsWith('fail') ? 'fail' : 'ok'),
+        findRowEls: () => null,
+        getScrollRoot: () => null,
+        removeLocally: () => {},
+        markFailed: () => {},
+        onProgress: (done, total, failCount) => {
+          progress.push({ done, total, failCount })
+        }
+      }
+    )
+    expect(progress).toEqual([
+      { done: 1, total: 4, failCount: 0 },
+      { done: 2, total: 4, failCount: 1 },
+      { done: 3, total: 4, failCount: 1 },
+      { done: 4, total: 4, failCount: 2 }
+    ])
+    for (let i = 1; i < progress.length; i++) {
+      expect(progress[i]!.done).toBeGreaterThan(progress[i - 1]!.done)
+      expect(progress[i]!.total).toBe(4)
+    }
+  })
+
   it('多行批删 + 屏外项：在播行未全完前不提前 removeLocally；全部 done 后统一收拢', async () => {
     interfaceAnimationEnabled.mockReturnValue(true)
     const resolvers: Array<() => void> = []

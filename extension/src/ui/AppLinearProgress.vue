@@ -35,11 +35,17 @@ const props = withDefaults(
      * 条内进度文案（如剩余占比「88%」）；有值则叠层显示，不改变 value 语义。
      */
     infoLabel?: string | undefined
+    /**
+     * 无填充过渡（动画总开关关 / RM / 批删直达）：transform 瞬时到位。
+     * 默认 false：保留确定态 scaleX 过渡。
+     */
+    instant?: boolean | undefined
   }>(),
   {
     tone: 'accent',
     spectrum: 'discrete',
-    sheen: false
+    sheen: false,
+    instant: false
   }
 )
 
@@ -87,7 +93,8 @@ const showInfo = computed(() => {
       'app-linear-progress--warning': spectrum !== 'battery' && tone === 'warning',
       'app-linear-progress--danger': spectrum !== 'battery' && tone === 'danger',
       'app-linear-progress--sheen': showSheen,
-      'app-linear-progress--info': showInfo
+      'app-linear-progress--info': showInfo,
+      'app-linear-progress--instant': instant
     }"
     :style="rootStyle"
     role="progressbar"
@@ -203,7 +210,17 @@ const showInfo = computed(() => {
   }
 }
 
-/** 减少动效：停流光；宽度过渡直落 */
+/** 动画总开关关 / 调用方 instant：填充直达，无过渡 */
+.app-linear-progress--instant .app-linear-progress__bar {
+  transition: none;
+}
+
+.app-linear-progress--instant.app-linear-progress--sheen .app-linear-progress__bar::after {
+  animation: none;
+  content: none;
+}
+
+/** 减少动效：停流光；填充过渡直落 */
 @media (prefers-reduced-motion: reduce) {
   .app-linear-progress__bar {
     transition: none;

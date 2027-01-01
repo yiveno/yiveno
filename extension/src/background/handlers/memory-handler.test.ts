@@ -8,6 +8,7 @@ import {
   handleCaptureManualTextExcerpt,
   handleCaptureTextExcerpt,
   handleClearPagePreviewCache,
+  handleBumpMemoryVaultRevision,
   handleDeleteMemoryItem,
   handleGetMemoryItem,
   handleGetMemoryMediaUsage,
@@ -397,6 +398,46 @@ describe('memory-handler', () => {
 
     const fetched = await handleGetMemoryItem({ id: captured.item.id })
     expect(fetched.ok).toBe(false)
+  })
+
+  it('批删：suppressVaultRevisionBump 不 bump；BUMP_MEMORY_VAULT_REVISION 恰一次', async () => {
+    const first = await handleCaptureTextExcerpt({
+      selectedText: 'batch suppress a',
+      sourceUrl: 'https://example.com/a',
+      pageTitle: 'A'
+    })
+    const second = await handleCaptureTextExcerpt({
+      selectedText: 'batch suppress b',
+      sourceUrl: 'https://example.com/b',
+      pageTitle: 'B'
+    })
+    expect(first.ok && second.ok).toBe(true)
+    if (!first.ok || !('item' in first) || !second.ok || !('item' in second)) {
+      return
+    }
+
+    const revisionStorage = await import('@/infrastructure/storage/memory-vault-revision-storage')
+    const bumpSpy = vi.spyOn(revisionStorage, 'bumpMemoryVaultRevision')
+
+    const d1 = await handleDeleteMemoryItem({
+      id: first.item.id,
+      suppressVaultRevisionBump: true
+    })
+    const d2 = await handleDeleteMemoryItem({
+      id: second.item.id,
+      suppressVaultRevisionBump: true
+    })
+    expect(d1.ok && d2.ok).toBe(true)
+    expect(bumpSpy).not.toHaveBeenCalled()
+
+    const bumped = await handleBumpMemoryVaultRevision()
+    expect(bumped.ok).toBe(true)
+    if (!bumped.ok || !('revision' in bumped)) {
+      return
+    }
+    expect(bumpSpy).toHaveBeenCalledOnce()
+    expect(bumped.revision).toBeGreaterThan(0)
+    bumpSpy.mockRestore()
   })
 
   it('handleDeleteMemoryItem 允许删书签并写墓碑、失效缓存', async () => {

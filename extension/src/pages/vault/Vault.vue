@@ -5,6 +5,7 @@ import {
   nextTick,
   onMounted,
   onUnmounted,
+  provide,
   ref,
   shallowRef,
   useId,
@@ -16,6 +17,7 @@ import AppButtonGroup from '@/ui/AppButtonGroup.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppInput from '@/ui/AppInput.vue'
 import AppConfirmModal from '@/ui/AppConfirmModal.vue'
+import AppLinearProgress from '@/ui/AppLinearProgress.vue'
 import AppMenuButton from '@/ui/AppMenuButton.vue'
 import AppSectionTabs from '@/ui/AppSectionTabs.vue'
 import { resolveMemoryTypeFilterIcon } from '@/ui/icons/memory-type-icons'
@@ -75,6 +77,7 @@ import {
 import { t } from '@/infrastructure/i18n/t'
 import { tMemoryError } from '@/infrastructure/i18n/memory-error'
 import {
+  bumpMemoryVaultRevisionSignal,
   deleteMemoryItem,
   ensureChromeBookmarksImportedMessage,
   fetchBookmarkVaultTree,
@@ -152,7 +155,13 @@ import {
 import { prepareExportParcelRitual } from '@/ui/use-export-parcel-ritual'
 import { runVaultDeleteShredder } from '@/ui/delete-shredder-vault-orchestrate'
 import type { VaultDeleteShredItem } from '@/ui/delete-shredder-vault-orchestrate'
+import { interfaceAnimationEnabled } from '@/ui/interface-animation'
 import '@/ui/delete-shredder-ritual.css'
+import {
+  shouldShowVaultBatchDeleteFailCount,
+  VAULT_BATCH_DELETE_SUPPRESS_INVENTORY_KEY,
+  vaultBatchDeleteProgressRatio
+} from '@/pages/vault/vault-batch-delete-progress'
 import {
   copyDetailExportToClipboard,
   prepareDetailExport
@@ -325,6 +334,32 @@ const importHighlightsModalOpen = ref(false)
 const detailExportExporting = ref(false)
 /** 批量删除进行中（确认框 loading）。 */
 const batchDeleting = ref(false)
+/** 批删进度：分母=选中总数；分子=已完成（成功+失败）。 */
+const batchDeleteProgressTotal = ref(0)
+const batchDeleteProgressDone = ref(0)
+const batchDeleteProgressFailCount = ref(0)
+/**
+ * 多条批删期间抑制媒体条逐条盘点；单条删除保持既有即时盘点。
+ * 批末随 vaultRevision 单次 bump 触发统一盘点。
+ */
+const suppressMediaInventoryDuringBatchDelete = ref(false)
+provide(VAULT_BATCH_DELETE_SUPPRESS_INVENTORY_KEY, suppressMediaInventoryDuringBatchDelete)
+
+const batchDeleteProgressRatio = computed(() =>
+  vaultBatchDeleteProgressRatio(batchDeleteProgressDone.value, batchDeleteProgressTotal.value)
+)
+const batchDeleteProgressLabel = computed(() =>
+  t('vault_batch_delete_progress', [
+    String(batchDeleteProgressDone.value),
+    String(batchDeleteProgressTotal.value)
+  ])
+)
+const batchDeleteProgressFailLabel = computed(() =>
+  shouldShowVaultBatchDeleteFailCount(batchDeleteProgressFailCount.value)
+    ? t('vault_batch_delete_progress_failed', [String(batchDeleteProgressFailCount.value)])
+    : ''
+)
+const batchDeleteProgressInstant = computed(() => !interfaceAnimationEnabled())
 /** 全选正在按筛选拉匹配全集（防连点）。 */
 const batchSelectAllBusy = ref(false)
 /**
@@ -2171,8 +2206,13 @@ async function confirmDeleteMemoryItem() {
     return
   }
 
+  const isMultiBatch = ids.length > 1
   batchDeleting.value = true
   shreddingDelete.value = true
+  suppressMediaInventoryDuringBatchDelete.value = isMultiBatch
+  batchDeleteProgressTotal.value = ids.length
+  batchDeleteProgressDone.value = 0
+  batchDeleteProgressFailCount.value = 0
   deleteConfirmError.value = ''
   shredFailBanner.value = ''
   shredFailedIds.value = new Set()
@@ -2181,6 +2221,8 @@ async function confirmDeleteMemoryItem() {
   const signal = shredAbort.signal
   window.addEventListener('keydown', handleShredEscapeKeydown)
 
+  let batchNeedsRevisionBump = false
+
   // 成功前不关确认窗：失败可切重试；碎纸仪式与弹窗 loading 并行
   try {
     const result = await runVaultDeleteShredder(
@@ -2188,11 +2230,18 @@ async function confirmDeleteMemoryItem() {
       {
         deleteOne: async id => {
           try {
-            const response = await deleteMemoryItem({ id })
+            const response = await deleteMemoryItem({
+              id,
+              ...(isMultiBatch ? { suppressVaultRevisionBump: true } : {})
+            })
             if (!response.ok) {
-              if (response.errorCode === 'MEMORY_NOT_FOUND') return 'not_found'
+              if (response.errorCode === 'MEMORY_NOT_FOUND') {
+                if (isMultiBatch) batchNeedsRevisionBump = true
+                return 'not_found'
+              }
               return 'fail'
             }
+            if (isMultiBatch) batchNeedsRevisionBump = true
             return 'ok'
           } catch {
             return 'fail'
@@ -2201,7 +2250,12 @@ async function confirmDeleteMemoryItem() {
         findRowEls: findVaultShredRowEls,
         getScrollRoot: getVaultShredScrollRoot,
         removeLocally: removeExcerptRowLocally,
-        markFailed: markVaultShredFailed
+        markFailed: markVaultShredFailed,
+        onProgress: (done, total, failCount) => {
+          batchDeleteProgressDone.value = done
+          batchDeleteProgressTotal.value = total
+          batchDeleteProgressFailCount.value = failCount
+        }
       },
       signal
     )
@@ -2229,9 +2283,18 @@ async function confirmDeleteMemoryItem() {
     deleteConfirmError.value = failMsg
   } finally {
     window.removeEventListener('keydown', handleShredEscapeKeydown)
-    batchDeleting.value = false
+    // 先结束碎纸锁，再统一 bump，使面板/媒体条只吃批末一次 revision
     shreddingDelete.value = false
     shredAbort = null
+    if (isMultiBatch && batchNeedsRevisionBump) {
+      try {
+        await bumpMemoryVaultRevisionSignal()
+      } catch {
+        // bump 失败不挡关闭；本地列表已收敛
+      }
+    }
+    suppressMediaInventoryDuringBatchDelete.value = false
+    batchDeleting.value = false
     if (showingBookmarkTreeBrowse.value) {
       scheduleBookmarkTreeRefresh()
     }
@@ -2708,7 +2771,31 @@ onUnmounted(() => {
       :confirm-loading-label="t('detail_deleting')"
       @close="closeDeleteConfirm"
       @confirm="confirmDeleteMemoryItem"
-    />
+    >
+      <div
+        v-if="batchDeleting && batchDeleteProgressTotal > 0"
+        class="vault-batch-delete-progress"
+        data-testid="vault-batch-delete-progress"
+      >
+        <AppLinearProgress
+          :value="batchDeleteProgressRatio"
+          :info-label="batchDeleteProgressLabel"
+          :aria-label="t('vault_batch_delete_progress_aria')"
+          :aria-value-text="batchDeleteProgressLabel"
+          :instant="batchDeleteProgressInstant"
+          :sheen="false"
+          data-testid="vault-batch-delete-progress-bar"
+        />
+        <p
+          v-if="batchDeleteProgressFailLabel"
+          class="vault-batch-delete-progress__fail"
+          data-testid="vault-batch-delete-progress-fail"
+          role="status"
+        >
+          {{ batchDeleteProgressFailLabel }}
+        </p>
+      </div>
+    </AppConfirmModal>
 
     <div
       v-if="shreddingDelete"
@@ -2794,6 +2881,22 @@ onUnmounted(() => {
   color: var(--danger);
   font-size: var(--text-dsr-skip);
   line-height: 1.4;
+}
+
+.vault-batch-delete-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  margin-top: var(--space-sm);
+}
+
+.vault-batch-delete-progress__fail {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
 }
 
 .vault-header {

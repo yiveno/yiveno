@@ -108,7 +108,12 @@ const getMemoryItemPayloadSchema = z.object({
 })
 
 const deleteMemoryItemPayloadSchema = z.object({
-  id: z.uuid()
+  id: z.uuid(),
+  /**
+   * 批删逐条软删时抑制 vaultRevision bump；批末由 BUMP_MEMORY_VAULT_REVISION 统一一次。
+   * 单条删除勿传（默认 bump，路径不变）。
+   */
+  suppressVaultRevisionBump: z.boolean().optional()
 })
 
 /** 手动重试单张摘录媒体图（failed → pending → 踢队列）。 */
@@ -335,6 +340,12 @@ export type DeleteMemoryItemMessage = {
   payload: z.infer<typeof deleteMemoryItemPayloadSchema>
 }
 
+/** 批删收尾：统一 bump 一次 vaultRevision（触发盘点/面板刷新）。 */
+export type BumpMemoryVaultRevisionMessage = {
+  scope: BackgroundMessageScope
+  type: 'BUMP_MEMORY_VAULT_REVISION'
+}
+
 /** 更新 MemoryItem 的 clues.note（兼容：非空追加时间轴节点）。 */
 export type UpdateMemoryNoteMessage = {
   scope: BackgroundMessageScope
@@ -496,6 +507,7 @@ export type MemoryBackgroundMessage =
   | ListAutoExtractIndexMessage
   | GetMemoryItemMessage
   | DeleteMemoryItemMessage
+  | BumpMemoryVaultRevisionMessage
   | UpdateMemoryNoteMessage
   | UpdateMemoryTitleMessage
   | CompleteManualExcerptTitleMessage
@@ -703,6 +715,12 @@ export type ClearPagePreviewCacheSuccessResponse = {
   cleared: number
 }
 
+/** 批删收尾 bump vaultRevision。 */
+export type BumpMemoryVaultRevisionSuccessResponse = {
+  ok: true
+  revision: number
+}
+
 /** 手动摘录弹窗轻量命题标题成功。 */
 export type CompleteManualExcerptTitleSuccessResponse = {
   ok: true
@@ -729,6 +747,7 @@ export type MemoryBackgroundResponse =
   | CancelExcerptMediaRepairSuccessResponse
   | GetMemoryMediaUsageSuccessResponse
   | ClearPagePreviewCacheSuccessResponse
+  | BumpMemoryVaultRevisionSuccessResponse
   | CompleteManualExcerptTitleSuccessResponse
   | MemoryItemErrorResponse
 

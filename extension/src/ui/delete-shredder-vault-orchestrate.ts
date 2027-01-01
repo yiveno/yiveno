@@ -28,6 +28,10 @@ export type VaultDeleteShredHooks = {
   removeLocally: (id: string) => void
   /** 失败行原地标红 */
   markFailed: (id: string) => void
+  /**
+   * 真实完成进度：done = 已完成数（成功+失败），total = 选中总数，failCount = 累计失败。
+   * 仅在每条 deleteOne 结算后触发；禁定时器假推进。
+   */
   onProgress?: (done: number, total: number, failCount: number) => void
 }
 
@@ -70,6 +74,10 @@ export async function runVaultDeleteShredder(
   let visibleShredIndex = 0
   const batchStartedAt = performance.now()
 
+  const emitProgress = (): void => {
+    hooks.onProgress?.(successCount + failCount, total, failCount)
+  }
+
   for (const item of items) {
     if (signal?.aborted) break
 
@@ -78,7 +86,7 @@ export async function runVaultDeleteShredder(
       failCount += 1
       failedIds.push(item.id)
       hooks.markFailed(item.id)
-      hooks.onProgress?.(successCount, total, failCount)
+      emitProgress()
       continue
     }
 
@@ -88,14 +96,14 @@ export async function runVaultDeleteShredder(
 
     if (!animEnabled || signal?.aborted) {
       hooks.removeLocally(item.id)
-      hooks.onProgress?.(successCount, total, failCount)
+      emitProgress()
       continue
     }
 
     const els = hooks.findRowEls(item.id)
     // 虚拟窗外或 overscan 屏外行：只计数，待整批仪式结束统一 removeLocally（不提前抽塌列表）
     if (!els || !isSlotInVisibleScrollViewport(els.slotEl, scrollRoot)) {
-      hooks.onProgress?.(successCount, total, failCount)
+      emitProgress()
       continue
     }
 
@@ -105,7 +113,7 @@ export async function runVaultDeleteShredder(
     const remainingCap = Math.max(0, listBatchTotalMs(Math.max(1, visibleShredIndex)) - elapsed)
     // 封顶：若已无预算则只计数，待整批收尾统一移除
     if (remainingCap < 120) {
-      hooks.onProgress?.(successCount, total, failCount)
+      emitProgress()
       continue
     }
 
@@ -119,7 +127,7 @@ export async function runVaultDeleteShredder(
       ...(signal ? { signal } : {})
     })
     activeRuntimes.push(runtime)
-    hooks.onProgress?.(successCount, total, failCount)
+    emitProgress()
   }
 
   // 等待全部在播行完成三步+堆积停留（或到总封顶 / 用户跳过），再统一移除成功行避免中途塌陷
@@ -149,7 +157,7 @@ export async function runVaultDeleteShredder(
     for (const id of succeededIds) {
       hooks.removeLocally(id)
     }
-    hooks.onProgress?.(successCount, total, failCount)
+    emitProgress()
   }
 
   return { successCount, failCount, failedIds }
