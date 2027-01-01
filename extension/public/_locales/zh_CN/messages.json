@@ -2845,7 +2845,7 @@
     "message": "全选"
   },
   "vault_batch_select_all_hint": {
-    "message": "全选当前视图可见项"
+    "message": "全选当前筛选下的全部条目"
   },
   "vault_batch_deselect_all": {
     "message": "取消全选"

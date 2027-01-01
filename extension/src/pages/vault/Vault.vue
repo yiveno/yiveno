@@ -165,7 +165,7 @@ import {
 } from '@/infrastructure/storage/detail-delete-notice-storage'
 import {
   applyVaultBatchSelectAllOrClear,
-  areAllVisibleVaultItemsSelected,
+  areAllMatchingVaultItemsSelected,
   countVaultBatchSelectionByKind,
   isVaultBatchActionEnabled,
   isVaultBatchSelectableItem,
@@ -175,6 +175,11 @@ import {
   vaultBatchDeleteConfirmPlaceholders,
   type VaultBatchItemKind
 } from '@/pages/vault/vault-batch-selection'
+import {
+  fetchVaultBatchMatchingSelectableIds,
+  resolveVaultBatchMatchingSelectableIdsFromCache,
+  shouldDisableVaultBatchSelectAll
+} from '@/pages/vault/vault-batch-select-all-query'
 import {
   formatVaultBatchCountBadge,
   resolveVaultHeaderCountMode,
@@ -320,6 +325,13 @@ const importHighlightsModalOpen = ref(false)
 const detailExportExporting = ref(false)
 /** 批量删除进行中（确认框 loading）。 */
 const batchDeleting = ref(false)
+/** 全选正在按筛选拉匹配全集（防连点）。 */
+const batchSelectAllBusy = ref(false)
+/**
+ * 异步全选拉回的匹配可选 id 缓存；切 tab/搜索清空。
+ * 并集/已加载已覆盖全集时优先走同步解析，不依赖本缓存。
+ */
+const fetchedMatchingSelectableIds = shallowRef<string[] | null>(null)
 
 const { error: showToastError, info: showToastInfo, success: showToastSuccess } = useAppToast()
 
@@ -620,21 +632,58 @@ const batchActionsEnabled = computed(() =>
 
 const batchActionsDisabledHint = computed(() => t('vault_batch_actions_disabled_hint'))
 
-const allVisibleSelected = computed(() =>
-  areAllVisibleVaultItemsSelected(exportableDetailExportIds.value, selectedDetailExportIds.value)
-)
+/** 当前筛选下匹配可选 id（优先完整缓存；否则用上次全选拉回的全集）。 */
+const matchingSelectableIdsForSelectAll = computed(() => {
+  const fromCache = resolveVaultBatchMatchingSelectableIdsFromCache({
+    activeFilter: activeFilter.value,
+    hasQuery: hasActiveVaultQuery.value,
+    browseUnionAssets: browseUnionAssets.value,
+    loadedItems: items.value,
+    listTotal: listTotal.value
+  })
+  if (fromCache.complete) {
+    return { ids: fromCache.ids, complete: true as const }
+  }
+  const fetched = fetchedMatchingSelectableIds.value
+  if (fetched) {
+    return { ids: fetched, complete: true as const }
+  }
+  return { ids: fromCache.ids, complete: false as const }
+})
+
+const allMatchingSelected = computed(() => {
+  const resolved = matchingSelectableIdsForSelectAll.value
+  if (!resolved.complete) {
+    return false
+  }
+  return areAllMatchingVaultItemsSelected(resolved.ids, selectedDetailExportIds.value)
+})
 
 const batchSelectAllLabel = computed(() =>
-  allVisibleSelected.value ? t('vault_batch_deselect_all') : t('vault_batch_select_all')
+  allMatchingSelected.value ? t('vault_batch_deselect_all') : t('vault_batch_select_all')
 )
 
 const batchSelectAllHint = computed(() =>
-  allVisibleSelected.value ? t('vault_batch_deselect_all_hint') : t('vault_batch_select_all_hint')
+  allMatchingSelected.value ? t('vault_batch_deselect_all_hint') : t('vault_batch_select_all_hint')
 )
 
-/** 未全选 = list_checks（全选）；已全选 = list_x（取消全选）。 */
-const batchSelectAllIcon = computed(() =>
-  allVisibleSelected.value ? ('list_x' as const) : ('list_checks' as const)
+/** 处理中 = loader；未全选 = list_checks；已全选 = list_x。 */
+const batchSelectAllIcon = computed(() => {
+  if (batchSelectAllBusy.value) {
+    return 'loader_circle' as const
+  }
+  return allMatchingSelected.value ? ('list_x' as const) : ('list_checks' as const)
+})
+
+const batchSelectAllDisabled = computed(() =>
+  shouldDisableVaultBatchSelectAll({
+    busy: batchSelectAllBusy.value,
+    matchingComplete: matchingSelectableIdsForSelectAll.value.complete,
+    matchingCount: matchingSelectableIdsForSelectAll.value.ids.length,
+    loadedSelectableCount: exportableDetailExportIds.value.length,
+    loadedCount: items.value.length,
+    listTotal: listTotal.value
+  })
 )
 
 /** 书签树展开/收起单 icon（仅书签 tab 树浏览；状态由保活树上报）。 */
@@ -752,7 +801,11 @@ const vaultBatchCopyHint = computed(() => {
   return t('vault_batch_copy_hint', [String(detailExportSelectedCount.value)])
 })
 
-/** 当前选中 id → 类型（仅可见可选项；树浏览一律书签）。 */
+/**
+ * 当前选中 id → 类型。
+ * 已加载行优先；未加载但在选中集内的 id 按 text_excerpt（编辑态仅摘录可选），
+ * 保证删除/构成统计覆盖全选匹配全集。
+ */
 const selectedIdToKind = computed(() => {
   const map = new Map<string, VaultBatchItemKind>()
   if (showingBookmarkTreeBrowse.value) {
@@ -769,6 +822,11 @@ const selectedIdToKind = computed(() => {
       map.set(row.id, row.kind)
     }
   }
+  for (const id of selectedDetailExportIds.value) {
+    if (!map.has(id)) {
+      map.set(id, 'text_excerpt')
+    }
+  }
   return map
 })
 
@@ -783,11 +841,14 @@ function enterBatchMode(): void {
 function exitBatchMode(): void {
   detailExportMode.value = false
   selectedDetailExportIds.value = new Set()
+  fetchedMatchingSelectableIds.value = null
+  batchSelectAllBusy.value = false
   bumpDetailExportSelectionRevision()
 }
 
 /** 切视图清空选中并轻提示（仅当原先在操作模式）。 */
 function clearBatchSelectionForViewChange(): void {
+  fetchedMatchingSelectableIds.value = null
   if (!detailExportMode.value && selectedDetailExportIds.value.size === 0) {
     return
   }
@@ -798,12 +859,72 @@ function clearBatchSelectionForViewChange(): void {
   }
 }
 
-function handleBatchSelectAllOrClear(): void {
-  selectedDetailExportIds.value = applyVaultBatchSelectAllOrClear(
-    exportableDetailExportIds.value,
-    selectedDetailExportIds.value
-  )
-  bumpDetailExportSelectionRevision()
+/** 按当前筛选拉匹配可选全集（搜索分页 / 浏览 all:true；不改列表已加载切片）。 */
+async function queryMatchingSelectableIdsForSelectAll(): Promise<string[]> {
+  const fromCache = resolveVaultBatchMatchingSelectableIdsFromCache({
+    activeFilter: activeFilter.value,
+    hasQuery: hasActiveVaultQuery.value,
+    browseUnionAssets: browseUnionAssets.value,
+    loadedItems: items.value,
+    listTotal: listTotal.value
+  })
+  if (fromCache.complete) {
+    return fromCache.ids
+  }
+
+  if (hasActiveVaultQuery.value) {
+    return fetchVaultBatchMatchingSelectableIds({
+      listPage: async (offset, limit) => {
+        const response = await searchVaultItems(buildSearchVaultPayload(limit, offset))
+        if (!response.ok || !('items' in response)) {
+          throw new Error(response.ok ? 'invalid_search' : response.errorCode)
+        }
+        return { items: response.items, total: response.total }
+      }
+    })
+  }
+
+  // 浏览态无并集缓存：LIST all=true（排序/类型与列表一致）
+  const type = vaultFilterToListType(activeFilter.value)
+  const response = await listMemoryItems({
+    ...(type ? { type } : {}),
+    all: true,
+    sort: VAULT_BROWSE_SORT
+  })
+  if (!response.ok || !('items' in response)) {
+    throw new Error(response.ok ? 'invalid_list' : response.errorCode)
+  }
+  return listVaultBatchSelectableIds(response.items.map(item => ({ id: item.id, kind: item.type })))
+}
+
+async function handleBatchSelectAllOrClear(): Promise<void> {
+  if (batchSelectAllBusy.value) {
+    return
+  }
+  const resolved = matchingSelectableIdsForSelectAll.value
+  if (
+    resolved.complete &&
+    areAllMatchingVaultItemsSelected(resolved.ids, selectedDetailExportIds.value)
+  ) {
+    selectedDetailExportIds.value = new Set()
+    bumpDetailExportSelectionRevision()
+    return
+  }
+
+  batchSelectAllBusy.value = true
+  try {
+    const matchingIds = await queryMatchingSelectableIdsForSelectAll()
+    fetchedMatchingSelectableIds.value = matchingIds
+    selectedDetailExportIds.value = applyVaultBatchSelectAllOrClear(
+      matchingIds,
+      selectedDetailExportIds.value
+    )
+    bumpDetailExportSelectionRevision()
+  } catch {
+    showToastError(tMemoryError('MEMORY_OPERATION_FAILED'))
+  } finally {
+    batchSelectAllBusy.value = false
+  }
 }
 
 function handleVaultExportMenuSelect(id: string): void {
@@ -2505,10 +2626,15 @@ onUnmounted(() => {
                   data-testid="vault-batch-select-all"
                   :title="batchSelectAllHint"
                   :aria-label="batchSelectAllLabel"
-                  :disabled="exportableDetailExportIds.length === 0"
+                  :disabled="batchSelectAllDisabled"
+                  :aria-busy="batchSelectAllBusy ? 'true' : undefined"
                   @click="handleBatchSelectAllOrClear"
                 >
-                  <AppIcon :name="batchSelectAllIcon" size="22px" />
+                  <AppIcon
+                    :name="batchSelectAllIcon"
+                    size="22px"
+                    :class="{ 'vault-batch-select-all-icon--spin': batchSelectAllBusy }"
+                  />
                 </AppIconButton>
               </AppButtonGroup>
             </template>
@@ -3087,6 +3213,16 @@ onUnmounted(() => {
 
   /* 真滚动在子列表：外层勿再占 gutter，避免右侧重叠预留 */
   scrollbar-gutter: auto;
+}
+
+:deep(.vault-batch-select-all-icon--spin) {
+  animation: yiveno-spin var(--motion-duration-spin) var(--motion-easing-linear) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :deep(.vault-batch-select-all-icon--spin) {
+    animation: none;
+  }
 }
 
 @media (width <= 640px) {

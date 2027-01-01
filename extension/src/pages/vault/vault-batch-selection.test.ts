@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   applyVaultBatchSelectAllOrClear,
-  areAllVisibleVaultItemsSelected,
+  areAllMatchingVaultItemsSelected,
   countVaultBatchSelectionByKind,
   isVaultBatchActionEnabled,
   isVaultBatchSelectableItem,
@@ -21,12 +21,14 @@ describe('vault-batch-selection', () => {
       expect(resolveVaultExportScopeMode('operation')).toBe('selected')
     })
 
-    it('全选只覆盖可见 id；再点变为取消全选', () => {
-      const visible = ['a', 'b', 'c']
-      const selected = applyVaultBatchSelectAllOrClear(visible, new Set(['a']))
-      expect([...selected]).toEqual(['a', 'b', 'c'])
-      expect(areAllVisibleVaultItemsSelected(visible, selected)).toBe(true)
-      const cleared = applyVaultBatchSelectAllOrClear(visible, selected)
+    it('全选覆盖匹配全集 id（含未加载）；再点变为取消全选', () => {
+      const matching = ['a', 'b', 'c', 'unloaded']
+      const selected = applyVaultBatchSelectAllOrClear(matching, new Set(['a']))
+      expect([...selected]).toEqual(['a', 'b', 'c', 'unloaded'])
+      expect(areAllMatchingVaultItemsSelected(matching, selected)).toBe(true)
+      // 仅已加载子集已勾 ≠ 全选完成
+      expect(areAllMatchingVaultItemsSelected(matching, new Set(['a', 'b', 'c']))).toBe(false)
+      const cleared = applyVaultBatchSelectAllOrClear(matching, selected)
       expect(cleared.size).toBe(0)
     })
   })

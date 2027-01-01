@@ -51,14 +51,14 @@ export function isVaultBatchSelectableItem(input: {
   return input.kind === 'text_excerpt' && input.chromeOnly !== true
 }
 
-/** 当前平铺可见行里可进全选的 id（仅摘录）。 */
+/** 当前行集里可进全选的 id（仅摘录；可用于已加载切片或匹配全集）。 */
 export function listVaultBatchSelectableIds(
   rows: readonly { id: string; kind: string; chromeOnly?: boolean | undefined }[]
 ): string[] {
   return rows.filter(isVaultBatchSelectableItem).map(row => row.id)
 }
 
-/** 按 id→类型表统计选中构成；缺映射的 id 不计入（不对看不见/未知项动手）。 */
+/** 按 id→类型表统计选中构成；缺映射的 id 不计入（调用方须先补齐未加载选中项的类型）。 */
 export function countVaultBatchSelectionByKind(
   selectedIds: ReadonlySet<string>,
   idToKind: ReadonlyMap<string, VaultBatchItemKind>
@@ -86,26 +86,38 @@ export function vaultBatchDeleteConfirmPlaceholders(
   return [String(composition.total)]
 }
 
-/** 当前视图可见可选项是否已全部勾上。 */
-export function areAllVisibleVaultItemsSelected(
-  visibleIds: readonly string[],
+/**
+ * 当前筛选下匹配可选项是否已全部勾上（含未加载分页条目）。
+ * matchingIds = 按 tab/搜索口径得到的可选全集，不限于已渲染批次。
+ */
+export function areAllMatchingVaultItemsSelected(
+  matchingIds: readonly string[],
   selected: ReadonlySet<string>
 ): boolean {
-  if (visibleIds.length === 0) {
+  if (matchingIds.length === 0) {
     return false
   }
-  return visibleIds.every(id => selected.has(id))
+  if (selected.size !== matchingIds.length) {
+    return false
+  }
+  return matchingIds.every(id => selected.has(id))
 }
 
-/** 全选仅作用可见 id；取消全选 → 空集。 */
+/** @deprecated 语义已改为匹配全集；保留别名以免旧测试/调用漏改。 */
+export const areAllVisibleVaultItemsSelected = areAllMatchingVaultItemsSelected
+
+/**
+ * 全选 = 写入匹配全集 id；已全选再点 → 空集（取消全选）。
+ * matchingIds 须为当前筛选下全部可选摘录，不依赖虚拟列表已加载页。
+ */
 export function applyVaultBatchSelectAllOrClear(
-  visibleIds: readonly string[],
+  matchingIds: readonly string[],
   selected: ReadonlySet<string>
 ): Set<string> {
-  if (areAllVisibleVaultItemsSelected(visibleIds, selected)) {
+  if (areAllMatchingVaultItemsSelected(matchingIds, selected)) {
     return new Set()
   }
-  return new Set(visibleIds)
+  return new Set(matchingIds)
 }
 
 /**

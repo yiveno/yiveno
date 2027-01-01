@@ -2846,7 +2846,7 @@
     "message": "Select all"
   },
   "vault_batch_select_all_hint": {
-    "message": "Select all items in this view"
+    "message": "Select all matching items in this view"
   },
   "vault_batch_deselect_all": {
     "message": "Clear selection"
