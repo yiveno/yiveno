@@ -46,8 +46,21 @@ describe.skipIf(!hasDist || !requireDist)('Batch E2 sidepanel 首帧闭包契约
     )
     const zodFiles = report.files.filter(file => file.hasZodRuntime)
     const idbOpenFiles = report.files.filter(file => file.hasIndexedDbOpen)
+    const appParents = [
+      ...new Set(
+        report.files
+          .filter(file => file.applicationSources.length > 0)
+          .map(file => {
+            const parent = report.staticImporter[file.relativePath]
+            return parent ? `${parent} → ${file.relativePath}` : `(entry) ${file.relativePath}`
+          })
+      )
+    ]
 
-    expect(application, `application 仍在首帧：\n${application.join('\n')}`).toEqual([])
+    expect(
+      application,
+      `application 仍在首帧：\n静态边：\n${appParents.join('\n')}\n来源：\n${application.join('\n')}`
+    ).toEqual([])
     expect(indexeddb, `indexeddb 仍在首帧：\n${indexeddb.join('\n')}`).toEqual([])
     expect(
       zodFiles.map(file => file.relativePath),

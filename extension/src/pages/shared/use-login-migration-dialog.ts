@@ -15,8 +15,10 @@ import {
 import { tAccountSyncError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
 import { triggerMicroConfirm } from '@/ui/use-micro-confirm'
-import type { LoginMigrationRecommendedAction } from '@/application/identity/login-migration'
-import type { LoginMigrationAction } from '@/core/messaging/account-sync-messages'
+import type {
+  LoginMigrationAction,
+  LoginMigrationRecommendedAction
+} from '@/core/messaging/account-sync-messages'
 
 /** 当前进行中的迁移动作（供分按钮 busy）；类型权威在 account-sync-messages。 */
 export type { LoginMigrationAction }

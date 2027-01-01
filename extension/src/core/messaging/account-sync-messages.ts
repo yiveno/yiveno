@@ -131,6 +131,11 @@ export const LoginMigrationActionSchema = z.enum([
 
 export type LoginMigrationAction = z.infer<typeof LoginMigrationActionSchema>
 
+/** 门闸推荐主按钮：全部源 local/anonymous → import；任一 account/unknown → export。 */
+export const LoginMigrationRecommendedActionSchema = z.enum(['import', 'export'])
+
+export type LoginMigrationRecommendedAction = z.infer<typeof LoginMigrationRecommendedActionSchema>
+
 export type GetLoginMigrationStatusMessage = {
   scope: BackgroundMessageScope
   type: 'GET_LOGIN_MIGRATION_STATUS'
@@ -144,7 +149,7 @@ export type GetLoginMigrationStatusResponse =
       sourceOwnerIds: string[]
       bookmarkCount: number
       /** 推荐动作：全部源 local/anonymous → import；任一 account/unknown → export */
-      recommendedAction: 'import' | 'export'
+      recommendedAction: LoginMigrationRecommendedAction
     }
   | {
       ok: false

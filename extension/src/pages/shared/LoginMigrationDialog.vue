@@ -7,8 +7,10 @@ import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppMicroConfirm from '@/ui/AppMicroConfirm.vue'
 import AppModal from '@/ui/AppModal.vue'
 import { t } from '@/infrastructure/i18n/t'
-import type { LoginMigrationRecommendedAction } from '@/application/identity/login-migration'
-import type { LoginMigrationAction } from '@/pages/shared/use-login-migration-dialog'
+import type {
+  LoginMigrationAction,
+  LoginMigrationRecommendedAction
+} from '@/core/messaging/account-sync-messages'
 
 defineOptions({ name: 'LoginMigrationDialog' })
 

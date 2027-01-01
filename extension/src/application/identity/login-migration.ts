@@ -57,8 +57,9 @@ import { behaviorStatsRepository } from '@/infrastructure/indexeddb/behavior-sta
 import { regionPreviewRepository } from '@/infrastructure/indexeddb/region-preview-repository'
 import { listPortraitSuppressions } from '@/infrastructure/storage/portrait-suppression-storage'
 
-/** 残留决策推荐动作。 */
-export type LoginMigrationRecommendedAction = 'import' | 'export'
+import type { LoginMigrationRecommendedAction } from '@/core/messaging/account-sync-messages'
+
+export type { LoginMigrationRecommendedAction }
 
 export interface LoginMigrationSummary {
   /** 是否需要弹窗 */

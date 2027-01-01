@@ -20,6 +20,8 @@ export type SidepanelClosureReport = {
     indexeddbSources: string[]
     zodSources: string[]
   }>
+  /** 静态边 child→parent（仅排障；契约断言仍看 files） */
+  staticImporter: Record<string, string>
 }
 
 function normalizeSource(source: string): string {
@@ -80,6 +82,8 @@ export function collectSidepanelFirstFrameClosure(distRoot: string): SidepanelCl
   const queue = ['sidepanel.js']
   const seen = new Set<string>()
   const files: SidepanelClosureReport['files'] = []
+  /** child → parent：首个发现该静态边的父文件（排障用） */
+  const staticImporter = new Map<string, string>()
 
   while (queue.length > 0) {
     const relativePath = queue.shift()!
@@ -102,6 +106,7 @@ export function collectSidepanelFirstFrameClosure(distRoot: string): SidepanelCl
           : resolve(baseDir, asset).replace(/^\.\//, '')
       const normalized = next.replace(/\\/g, '/')
       if (!seen.has(normalized)) {
+        staticImporter.set(normalized, relativePath)
         queue.push(normalized)
       }
     }
@@ -110,6 +115,7 @@ export function collectSidepanelFirstFrameClosure(distRoot: string): SidepanelCl
   return {
     entryPath,
     totalGzipBytes: files.reduce((sum, file) => sum + file.gzipBytes, 0),
-    files
+    files,
+    staticImporter: Object.fromEntries(staticImporter)
   }
 }

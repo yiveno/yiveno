@@ -35,16 +35,24 @@ export function createBuildOptions(options: { includeProbeConsole?: boolean } = 
       /**
        * Side Panel 首帧分包（Batch E2）：
        * - i18n 轻量图必须与 Zod 分 chunk（防 schemas-* 误并）
-       * - application 单独成块，禁与 sync-status-view 等首帧共享块合并
-       *   （多入口共享时 Rolldown 会把 vault/settings 的 application 并进首帧依赖块）
+       * - 钉死 sync-status / cloud-sync 视觉纯函数块，避免多入口共享时与
+       *   vault/settings 的 application 并进同一共享块（首帧闭包误吸）
+       * - 禁止再把全部 application 粘成 extension-application 大包：
+       *   生产多入口下任一边/环依赖会让该大包被 sidepanel 静态 from 拉进首帧
        */
       manualChunks(id: string): string | undefined {
         const norm = id.replaceAll('\\', '/')
         if (norm.includes('node_modules/zod')) {
           return 'zod'
         }
-        if (norm.includes('/src/application/')) {
-          return 'extension-application'
+        const syncStatusViewMarkers = [
+          '/core/identity/sync-status-view.ts',
+          '/core/identity/sync-runtime.ts',
+          '/core/identity/empty-vault-sync-surface.ts',
+          '/core/memory/memory-cloud-sync-visual.ts'
+        ] as const
+        if (syncStatusViewMarkers.some(marker => norm.includes(marker))) {
+          return 'sync-status-view'
         }
         const i18nLiteMarkers = [
           '/infrastructure/i18n/t.ts',
